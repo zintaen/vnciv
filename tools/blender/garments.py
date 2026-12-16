@@ -391,17 +391,28 @@ def shirt_open(D, inner_col=W, outer_col=W, inner_tint=0, outer_tint=1, outer_fa
     # 4. Crisp 3D notched lapels framing the open front edge cleanly outside top/inner_top
     lcol = lapel_col if lapel_col is not None else outer_col
     ltint = outer_tint if lapel_col is None else 0
+    # 7-station notched lapel profile: (u along drop, inner_x, outer_x) — crisp collar-to-lapel V-notch at u=0.26
+    lap_prof = (
+        (0.00, 0.052, 0.072),
+        (0.18, 0.050, 0.076),
+        (0.26, 0.048, 0.058),
+        (0.36, 0.046, 0.088),
+        (0.58, 0.042, 0.082),
+        (0.80, 0.038, 0.072),
+        (1.00, 0.034, 0.058),
+    )
     for sx in (1, -1):
-        pts_in = [(sx * (0.052 - 0.016 * u), D.y["neck"] - 0.056 - 0.145 * u, D.neck_z + 0.16) for u in np.linspace(0.0, 1.0, 5)]
-        pts_out = [(sx * (0.082 - 0.018 * u), D.y["neck"] - 0.060 - 0.145 * u, D.neck_z + 0.16) for u in np.linspace(0.0, 1.0, 5)]
+        pts_in = [(sx * xi, D.y["neck"] - 0.054 - 0.148 * u, D.neck_z + 0.16) for u, xi, _ in lap_prof]
+        pts_out = [(sx * xo, D.y["neck"] - 0.058 - 0.148 * u, D.neck_z + 0.16) for u, _, xo in lap_prof]
         lap_in = snap_on_trunk(D, pts_in, offset=0.015, piece_names=("inner_top",), clamp_z_front=True)
         lap_in_t = snap_on_trunk(D, pts_in, offset=0.0040, piece_names=("top",), clamp_z_front=True)
         lap_in[:, 2] = np.maximum(lap_in[:, 2], lap_in_t[:, 2])
-        lap_out = snap_on_trunk(D, pts_out, offset=0.018, piece_names=("inner_top",), clamp_z_front=True)
-        lap_out_t = snap_on_trunk(D, pts_out, offset=0.0045, piece_names=("top",), clamp_z_front=True)
+        lap_out = snap_on_trunk(D, pts_out, offset=0.0185, piece_names=("inner_top",), clamp_z_front=True)
+        lap_out_t = snap_on_trunk(D, pts_out, offset=0.0048, piece_names=("top",), clamp_z_front=True)
         lap_out[:, 2] = np.maximum(lap_out[:, 2], lap_out_t[:, 2])
+        n_st = len(lap_prof)
         Vl = [tuple(p) for p in lap_in] + [tuple(p) for p in lap_out]
-        Fl = [(k, k + 1, k + 6, k + 5) for k in range(4)]
+        Fl = [(k, k + 1, k + n_st + 1, k + n_st) for k in range(n_st - 1)]
         Vl, Fl = two_sided(Vl, Fl, back=0.0032)
         D.add_mesh("lapel", Vl, Fl, lcol, D.nearest_w(Vl), tint=ltint, fab=outer_fab, ratio=1.0)
         if lapel_trim:
@@ -596,10 +607,22 @@ def apron_tailored(D, col, fab="canvas", tint=2, neck_strap=True, waist_only=Fal
     D.add_mesh("buckle", Vk, Fk, col, D.nearest_w(Vk), tint=tint, fab=fab, ratio=1.0)
     if pocket:
         pk_p = snap_on_trunk(D, [(0.0, D.y["waist"] - 0.10, D.neck_z + 0.16)], offset=0.006, piece_names=("apron",), clamp_z_front=True)[0]
-        Vp, Fp = P(bevel(box(0.118, 0.088, 0.012), 0.0025, 1), _m(*pk_p))
+        trim_col = "#28221e" if col != "#2b231e" else "#5c4a38"
+        Vp, Fp = P(bevel(box(0.122, 0.090, 0.012), 0.0025, 1), _m(*pk_p))
         D.add_mesh("pocket", Vp, Fp, col, D.nearest_w(Vp), tint=tint, fab=fab, ratio=1.0)
-        Vt, Ft = P(bevel(box(0.122, 0.014, 0.014), 0.002, 1), _m(*(pk_p + [0.0, 0.038, 0.001])))
-        D.add_mesh("pocket_flap", Vt, Ft, "#28221e" if col != "#2b231e" else "#5c4a38", D.nearest_w(Vt), fab="leather", ratio=1.0)
+        Vt, Ft = P(bevel(box(0.126, 0.013, 0.014), 0.002, 1), _m(*(pk_p + [0.0, 0.039, 0.001])))
+        D.add_mesh("pocket_flap", Vt, Ft, trim_col, D.nearest_w(Vt), fab="leather", ratio=1.0)
+        # Vertical center pocket divider seam + metallic corner tack rivets
+        Vd, Fd = P(bevel(box(0.0048, 0.084, 0.0045), 0.001, 1), _m(*(pk_p + [0.0, -0.001, 0.0065])))
+        D.add_mesh("pocket_flap", Vd, Fd, trim_col, D.nearest_w(Vd), fab="leather", ratio=1.0)
+        for sx in (1, -1):
+            Vr, Fr = P(sphere(0.0032, 6, 4), _m(*(pk_p + [sx * 0.056, 0.039, 0.0085])))
+            D.add_mesh("pocket_btn", Vr, Fr, "#c8a454", "hips", mat=0)
+    if not waist_only:
+        bib_pts = snap_on_trunk(D, [(x, y_top - 0.004, D.neck_z + 0.16) for x in np.linspace(-0.090, 0.090, 5)],
+                                offset=0.004, piece_names=("apron",), clamp_z_front=True)
+        Vbh, Fbh = P(sweep(bib_pts.tolist(), 0.0038, 5), _m())
+        D.add_mesh("piping", Vbh, Fbh, "#28221e" if col != "#2b231e" else "#5c4a38", D.nearest_w(Vbh), fab="leather", ratio=1.0)
 
 
 def utility_belt(D, belt_col="#231e1b", buckle_col="#d8b23c", off=0.014, star_buckle=False,
@@ -610,16 +633,22 @@ def utility_belt(D, belt_col="#231e1b", buckle_col="#d8b23c", off=0.014, star_bu
     bh = 0.068 if support_belt else 0.020
     D.garment("belt", D.bottom(y + bh, y - bh), belt_col, off=off, cover=False, ratio=0.45, fab="leather")
     bz = snap_on_trunk(D, [(0.0, y, D.neck_z + 0.16)], offset=0.008, piece_names=("belt", "trousers", "top"), clamp_z_front=True)[0]
-    V_bk, F_bk = P(bevel(box(0.046, 0.034, 0.010), 0.002, 1), _m(*bz))
+    V_bk, F_bk = P(bevel(box(0.050, 0.036, 0.009), 0.002, 1), _m(*bz))
     D.add_mesh("buckle", V_bk, F_bk, buckle_col, "hips", mat=0)
+    V_bi, F_bi = P(bevel(box(0.036, 0.022, 0.006), 0.0012, 1), _m(*(bz + [0.0, 0.0, 0.0028])))
+    D.add_mesh("buckle", V_bi, F_bi, "#2a241e" if star_buckle else "#1e1b18", "hips", fab="leather", ratio=1.0)
+    V_bp, F_bp = P(box(0.0055, 0.026, 0.006), _m(*(bz + [0.0, 0.0, 0.0048])))
+    D.add_mesh("buckle", V_bp, F_bp, buckle_col, "hips", mat=0)
     # 3D leather keeper loops around front/sides of belt
     for ang_l in (-0.95, -0.45, 0.45, 0.95):
         lp = snap_on_trunk(D, [(0.16 * sin(ang_l), y, D.neck_z + 0.14 * cos(ang_l))], offset=0.006, piece_names=("belt", "trousers"))[0]
         Vl, Fl = P(bevel(box(0.010, bh * 1.15, 0.010), 0.0015, 1), _m(*lp, 0, ang_l, 0))
         D.add_mesh("buckle", Vl, Fl, belt_col, D.nearest_w(Vl), fab="leather", ratio=1.0)
     if star_buckle:
-        Vs, Fs = P(cyl(0.009, 0.009, 0.004, 10), _m(*(bz + [0.0, 0.0, 0.005]), pi / 2, 0, 0))
+        Vs, Fs = P(cyl(0.011, 0.011, 0.005, 10), _m(*(bz + [0.0, 0.0, 0.0058]), pi / 2, 0, 0))
         D.add_mesh("buckle_star", Vs, Fs, "#e4ba3b", "hips", mat=0)
+        Vst, Fst = P(cyl(0.006, 0.003, 0.004, 5), _m(*(bz + [0.0, 0.0, 0.0075]), pi / 2, 0, 0))
+        D.add_mesh("buckle_star", Vst, Fst, "#f4d258", "hips", mat=0)
     if holster:
         hp = snap_on_trunk(D, [(-0.152, y - 0.025, D.neck_z + 0.01)], offset=0.014, piece_names=("belt", "trousers"))[0]
         Vh, Fh = P(bevel(box(0.032, 0.095, 0.052), 0.005, 1), _m(*hp))
@@ -730,21 +759,37 @@ def footwear(D, style="sneakers", col="#26282e", sole_col="#e6e4de", boot_h=0.10
         inst = fp[np.abs(fp[:, 2] - inst_z) < 0.028]
         y_inst = float(inst[:, 1].max()) + 0.007 if len(inst) else (ANKLE * 0.65)
         if style in ("sneakers", "boots"):
-            # Crisp 3 lace cross-bars + padded tongue accent along instep
+            # Crisp 3 lace cross-bars + padded tongue accent + eyelet/toe-cap trim
             for lk in range(3):
                 lz = z0 + (0.48 + lk * 0.11) * fd
                 li = fp[np.abs(fp[:, 2] - lz) < 0.020]
                 ly = float(li[:, 1].max()) + 0.0075 if len(li) else y_inst - lk * 0.010
                 Vl, Fl = P(bevel(box(0.36 * fw, 0.0055, 0.010), 0.0012, 1), _m(cx, ly, lz, 0.28, 0, 0))
                 D.add_mesh("shoe_trim", Vl, Fl, "#ecebe4" if style == "sneakers" else "#2a241e", f"foot_{s}", fab="cotton", ratio=1.0)
+            # Toe-cap bumper / welt seam along front toe
+            toe_pts = [(cx - 0.34 * fw, y_hi + 0.003, z0 + 0.78 * fd),
+                       (cx, y_hi + 0.005, z1 - 0.003),
+                       (cx + 0.34 * fw, y_hi + 0.003, z0 + 0.78 * fd)]
+            Vtc, Ftc = P(sweep(toe_pts, 0.0045, 5), _m())
+            D.add_mesh("shoe_trim", Vtc, Ftc, sole_col if style == "sneakers" else "#161517", f"foot_{s}", fab="plastic", ratio=1.0)
+            if style == "boots":
+                for hk in range(2):
+                    for ex in (1, -1):
+                        Vh, Fh = P(sphere(0.0032, 6, 4), _m(cx + ex * 0.022, ANKLE + 0.028 + hk * 0.026, z0 + 0.34 * fd))
+                        D.add_mesh("buckle", Vh, Fh, "#b89c4c", f"foot_{s}", mat=0)
             # Top ankle collar cuff around boot/sneaker opening
             y_cuff = (ANKLE + boot_h - 0.010) if style == "boots" else (ANKLE + 0.036)
             Vc, Fc = P(cyl(0.044, 0.046, 0.018, 12), _m(cx, y_cuff, z0 + 0.22 * fd))
             D.add_mesh("shoe_trim", Vc, Fc, "#1c1e22" if style == "boots" else sole_col, f"foot_{s}", fab="leather" if style == "boots" else "cotton", ratio=1.0)
         elif style == "dress":
-            # Crisp dress-shoe instep strap / apron seam
+            # Crisp dress-shoe instep strap + stitched cap-toe seam + sole welt rim
             Vs, Fs = P(bevel(box(0.54 * fw, 0.005, 0.014), 0.0012, 1), _m(cx, y_inst, inst_z, 0.25, 0, 0))
             D.add_mesh("shoe_trim", Vs, Fs, "#141212", f"foot_{s}", fab="leather", ratio=1.0)
+            tz_c = z0 + 0.72 * fd
+            ti = fp[np.abs(fp[:, 2] - tz_c) < 0.020]
+            ty_c = float(ti[:, 1].max()) + 0.006 if len(ti) else (y_hi + 0.016)
+            Vct, Fct = P(bevel(box(0.56 * fw, 0.004, 0.008), 0.001, 1), _m(cx, ty_c, tz_c, 0.22, 0, 0))
+            D.add_mesh("shoe_trim", Vct, Fct, "#141212", f"foot_{s}", fab="leather", ratio=1.0)
         elif style == "clogs":
             # Kitchen/hospital clog heel strap arc
             Vc, Fc = P(bevel(box(0.68 * fw, 0.012, 0.016), 0.002, 1), _m(cx, ANKLE * 0.55, z0 + 0.12 * fd))
@@ -911,7 +956,7 @@ def hand_clipboard(D, board_col="#3a3028", paper_col="#f3f2ec", clip_col="#c6ccd
 
 
 def chest_pockets(D, col=W, tint=1, fab="cotton", flaps=True, pens=False, side="both"):
-    """Raised 3D chest pockets (optional flaps + pen clip) conformed onto buttoned dress/work shirts."""
+    """Raised 3D chest pockets (welt hem, optional buttoned flaps + pen clip) conformed onto dress/work shirts."""
     py = D.y["neck"] - 0.185
     sides = (1, -1) if side == "both" else ((1,) if side in ("L", 1) else (-1,))
     for sx in sides:
@@ -921,6 +966,11 @@ def chest_pockets(D, col=W, tint=1, fab="cotton", flaps=True, pens=False, side="
         if flaps:
             Vf, Ff = P(bevel(box(0.056, 0.020, 0.010), 0.0015, 1), _m(*(pt + [0.0, 0.024, 0.002]), -0.05, sx * 0.18, 0))
             D.add_mesh("pocket_flap", Vf, Ff, col, D.nearest_w(Vf), tint=tint, fab=fab, ratio=1.0)
+            Vb, Fb = P(sphere(0.0036, 6, 4), _m(*(pt + [0.0, 0.020, 0.008])))
+            D.add_mesh("pocket_btn", Vb, Fb, "#dcd6c8", "spine", mat=0)
+        else:
+            Vw, Fw = P(bevel(box(0.054, 0.010, 0.0095), 0.0012, 1), _m(*(pt + [0.0, 0.026, 0.001]), -0.05, sx * 0.18, 0))
+            D.add_mesh("pocket_flap", Vw, Fw, col, D.nearest_w(Vw), tint=tint, fab=fab, ratio=1.0)
         if pens and sx > 0:
             for k, pc in enumerate(("#1d4a8c", "#c82c2c")):
                 Vpn, Fpn = P(cyl(0.0028, 0.0028, 0.042, 5), _m(*(pt + [(k - 0.5) * 0.010, 0.028, 0.003])))

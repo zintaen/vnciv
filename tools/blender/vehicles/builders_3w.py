@@ -26,14 +26,79 @@ from vehicles.core import (
 )
 
 
-def _coil_spring(A, mat, x, y0, z0, y1, z1, r=0.022, coils=4):
-    """Compact stacked shock spring coils + central damper shaft."""
-    A.add(sweep([(x, y0, z0), (x, y1, z1)], r * 0.40, 6), "steel_dark")
+def _coil_spring(A, mat, x, y0, z0, y1, z1, r=0.022, coils=5):
+    """Helical shock coil spring + central damper shaft + end clevis mounts."""
     dy, dz = y1 - y0, z1 - z0
+    ln = hypot(dy, dz) or 1e-4
     ang_x = atan2(-dz, dy)
-    for k in range(coils):
-        t = 0.18 + 0.64 * k / max(1, coils - 1)
-        A.add(cyl(r, r, 0.011, 10), mat, M(x, y0 + dy * t, z0 + dz * t, ang_x))
+    A.add(sweep([(x, y0, z0), (x, y1, z1)], r * 0.36, 6), "steel_dark")
+    A.add(cyl(r * 0.56, r * 0.56, r * 0.90, 8), "alu", M(x, y0, z0, 0, 0, pi / 2))
+    A.add(cyl(r * 0.56, r * 0.56, r * 0.90, 8), "alu", M(x, y1, z1, 0, 0, pi / 2))
+    u_y, u_z = dy / ln, dz / ln
+    e2_y, e2_z = -u_z, u_y
+    n_pts = max(16, coils * 5)
+    pts = []
+    for k in range(n_pts + 1):
+        u = k / n_pts
+        t = 0.14 + 0.72 * u
+        a = 2.0 * pi * coils * u
+        pts.append((x + cos(a) * r * 0.88, y0 + dy * t + sin(a) * r * 0.88 * e2_y, z0 + dz * t + sin(a) * r * 0.88 * e2_z))
+    A.add(sweep(pts, max(0.0038, r * 0.21), 5), mat)
+
+
+def _add_quilted_cushion(A, w, h, d, center, pitch=0.0, mat="#7a262c", seam_mat="#54181c", nx=3, nz=2):
+    """Plush beveled leather cushion with piped border, diamond quilt seams & recessed tuft buttons."""
+    cx, cy, cz = center
+    m_base = M(cx, cy, cz, pitch)
+    A.add(hs_bevel(box(w, h, d), min(0.018, h * 0.25), 2), mat, m_base)
+    # Piped perimeter trim around top face + diagonal criss-cross quilting ribs + tuft buttons
+    hw, hh, hd = w * 0.48, h * 0.50, d * 0.48
+    A.add(sweep([(-hw, hh, -hd), (hw, hh, -hd), (hw, hh, hd), (-hw, hh, hd), (-hw, hh, -hd)], 0.0055, 4), seam_mat, m_base)
+    for ix in range(nx):
+        x0 = -hw * 0.78 + ix * (1.56 * hw / max(1, nx - 1))
+        for sgn in (1, -1):
+            x1 = max(-hw * 0.92, min(hw * 0.92, x0 + sgn * hw * 0.42))
+            A.add(sweep([(x0, hh + 0.002, -hd * 0.86), (x1, hh + 0.002, hd * 0.86)], 0.0032, 4), seam_mat, m_base)
+    for ix in range(nx):
+        bx = -hw * 0.60 + ix * (1.20 * hw / max(1, nx - 1))
+        for iz in range(nz):
+            bz = -hd * 0.50 + iz * (1.00 * hd / max(1, nz - 1))
+            A.add(cyl(0.007, 0.007, 0.006, 6), "plastic_black", m_base @ M(bx, hh + 0.002, bz))
+
+
+def _add_canopy_fringe(A, w_half, y_edge, z0, z1, n_sc=12, mat_a="#265341", mat_b="#ede7d5", tint_a=0, tint_b=0, drop=0.034, sides_only=False):
+    """Tight pleated striped canvas awning valance + fine scalloped hem along canopy eaves."""
+    seg_z = (z1 - z0) / n_sc
+    for sx in (1, -1):
+        for k in range(n_sc):
+            zz = z0 + (k + 0.5) * seg_z
+            mat = mat_a if k % 2 == 0 else mat_b
+            tt = tint_a if k % 2 == 0 else tint_b
+            A.add(box(0.013, drop * 0.54, seg_z * 0.96), mat, M(sx * w_half, y_edge - drop * 0.24, zz), flat=True, tint=tt)
+            A.add(cyl(min(seg_z * 0.44, drop * 0.42), min(seg_z * 0.44, drop * 0.42), 0.011, 8), mat,
+                  M(sx * w_half, y_edge - drop * 0.52, zz, 0, 0, pi / 2), tint=tt)
+    if sides_only:
+        return
+    nx_sc = max(8, int(round(n_sc * 0.85)))
+    seg_x = (w_half * 1.94) / nx_sc
+    for zz in (z0, z1):
+        for k in range(nx_sc):
+            xx = -w_half * 0.97 + (k + 0.5) * seg_x
+            mat = mat_a if k % 2 == 0 else mat_b
+            tt = tint_a if k % 2 == 0 else tint_b
+            A.add(box(seg_x * 0.96, drop * 0.54, 0.013), mat, M(xx, y_edge - drop * 0.24, zz), flat=True, tint=tt)
+            A.add(cyl(min(seg_x * 0.44, drop * 0.42), min(seg_x * 0.44, drop * 0.42), 0.011, 8), mat,
+                  M(xx, y_edge - drop * 0.52, zz, pi / 2), tint=tt)
+
+
+def _add_vintage_lamp(A, x, y, z, r=0.045, depth=0.068, shell_mat="chrome", visor=True):
+    """Vintage bullet chrome/brass headlamp with stepped rim, optional hood visor & glowing lens."""
+    prof = [(0.0, 0.0), (r * 0.58, depth * 0.14), (r * 0.92, depth * 0.48), (r, depth * 0.86), (r * 0.90, depth)]
+    A.add(lathe(prof, 12), shell_mat, M(x, y, z - depth * 0.42, pi / 2))
+    A.add(cyl(r * 1.05, r * 1.05, 0.012, 12), "chrome", M(x, y, z + depth * 0.45, pi / 2))
+    A.add(cyl(r * 0.88, r * 0.88, 0.010, 12), "glass_lamp", M(x, y, z + depth * 0.50, pi / 2))
+    if visor:
+        A.add(box(r * 1.50, 0.008, 0.028), "chrome", M(x, y + r * 0.96, z + depth * 0.54, 0.15), bev=0.002)
 
 
 def _fender_arc(A, cx, cy, cz, r_in, r_out, hw, a0, a1, n=7, mat="paint", tint=1):
@@ -131,8 +196,10 @@ def _build_xichlo(B, sp):
     for sx in (1, -1):
         b.add(sweep([(sx * spring_x, rw, zf - 0.22), (sx * spring_x, rw + 0.065, zf), (sx * spring_x, rw, zf + 0.22)], 0.012, 6), "steel_dark")
         b.add(sweep([(sx * spring_x, rw + 0.065, zf + 0.18), (sx * spring_x, 0.36, 0.12), spine_mid], 0.015, 8), "paint", tint=1)
-        _fender_arc(b, sx * wx, rw, zf, rw + 0.026, rw + 0.048, 0.036, 0.35, 2.55, n=8, mat="chrome", tint=0)
-        b.add(sweep([(sx * (wx - 0.032), rw, zf), (sx * wx, rw + rw + 0.03, zf)], 0.005, 5), "chrome")
+        _fender_arc(b, sx * wx, rw, zf, rw + 0.026, rw + 0.048, 0.036, 0.30, 2.60, n=8, mat="chrome" if not canopy else "paint", tint=(0 if not canopy else 1))
+        for fa in (0.72, 2.18):
+            b.add(sweep([(sx * (wx - 0.032), rw, zf),
+                         (sx * wx, rw + sin(fa) * (rw + 0.036), zf + cos(fa) * (rw + 0.036))], 0.0045, 5), "chrome")
 
     if box_cargo:
         # 1950s French Triporteur Peugeot wooden/steel front cargo crate
@@ -154,15 +221,14 @@ def _build_xichlo(B, sp):
             for kz in range(3):
                 yp = y0_b + 0.08 + kz * 0.11
                 b.add(box(bw - 0.02, 0.095, 0.024), "wood_weathered", M(0, yp, zz), flat=True)
-        # Hinged metal/wood lid slightly crowned + leather straps + chrome badge + front bumper & round lamp
+        # Hinged metal/wood lid slightly crowned + leather straps + chrome badge + front bumper & vintage lamp
         b.add(hs_bevel(box(bw + 0.01, 0.032, blen + 0.01), 0.008, 2), "paint", M(0, y1_b + 0.018, zc_b), tint=1)
         for sx in (1, -1):
             b.add(box(0.032, 0.042, 0.12), "leather_tan", M(sx * 0.18, y1_b + 0.02, z_box1 - 0.04), flat=True)
         b.add(sweep([(-0.28, 0.40, z_box1), (-0.26, 0.44, L * 0.5 - 0.02), (0.26, 0.44, L * 0.5 - 0.02), (0.28, 0.40, z_box1)], 0.013, 6), "steel_dark")
-        b.add(cyl(0.048, 0.048, 0.055, 12), "chrome", M(0, 0.50, L * 0.5 - 0.04, pi / 2))
-        b.add(sphere(0.042, 10, 6), "glass_lamp", M(0, 0.50, L * 0.5 - 0.01))
+        _add_vintage_lamp(b, 0.0, 0.50, L * 0.5 - 0.035, r=0.046, depth=0.065, shell_mat="chrome", visor=True)
     else:
-        # Classic Vietnamese Xích lô sculpted carriage tub + lower cushion + recessed footboard + tall folding striped canopy
+        # Classic Vietnamese Xích lô sculpted carriage tub + diamond-quilted cushion + stepped footboard + striped canopy
         z_tub0, z_tub1 = 0.06, zf + 0.18
         zt_mid = 0.5 * (z_tub0 + z_tub1)
         tub_w = wx * 1.68
@@ -174,26 +240,24 @@ def _build_xichlo(B, sp):
             b.add(sweep([(sx * (tub_w * 0.51), 0.74, z_tub0 + 0.06), (sx * (tub_w * 0.51), 0.74, z_tub1 - 0.18),
                          (sx * (tub_w * 0.51), 0.66, z_tub1 + 0.02)], 0.018, 8), "chrome")
             b.add(box(0.032, 0.040, 0.052), "lens_amber", M(sx * (tub_w * 0.52), 0.65, z_tub1 - 0.02), flat=True)
-        # Tufted burgundy passenger cushion (top at y=0.50m -> head_top=1.31m) + backrest + forward stepped footboard
-        b.add(hs_bevel(box(tub_w - 0.10, 0.085, 0.48), 0.020, 2), "#7a262c", M(0, 0.458, zt_mid - 0.04))
-        b.add(hs_bevel(box(tub_w - 0.12, 0.40, 0.060), 0.016, 2), "#7a262c", M(0, 0.73, z_tub0 + 0.08, -0.18))
-        for rx in (-0.22, -0.07, 0.07, 0.22):
-            b.add(box(0.012, 0.34, 0.015), "#54181c", M(rx, 0.73, z_tub0 + 0.112, -0.18), flat=True)
+        # Diamond-quilted buttoned burgundy passenger cushion (top at y=0.50m -> head_top=1.31m) + quilted backrest
+        _add_quilted_cushion(b, tub_w - 0.10, 0.085, 0.48, (0, 0.458, zt_mid - 0.04), pitch=0.0, nx=4, nz=3)
+        _add_quilted_cushion(b, tub_w - 0.12, 0.060, 0.40, (0, 0.73, z_tub0 + 0.08), pitch=pi / 2 - 0.18, nx=4, nz=3)
         # Stepped footboard ahead of front axle at y=0.25m + side supports
         b.add(box(tub_w - 0.16, 0.028, 0.26), "wood_weathered", M(0, 0.25, z_tub1 + 0.12, -0.08), flat=True)
         for sx in (1, -1):
             b.add(sweep([(sx * (tub_w * 0.40), y_tub_bot + 0.02, z_tub1 - 0.04), (sx * (tub_w * 0.40), 0.25, z_tub1 + 0.20)], 0.013, 6), "paint", tint=1)
-        # Front swan-neck carriage bumper bar + brass bullet lamp
+        # Front swan-neck carriage bumper bar + vintage chrome/brass bullet headlamp
         b.add(sweep([(-0.28, 0.25, z_tub1 + 0.22), (-0.22, 0.34, L * 0.5 - 0.03),
                      (0.22, 0.34, L * 0.5 - 0.03), (0.28, 0.25, z_tub1 + 0.22)], 0.014, 8), "paint", tint=1)
-        b.add(cyl(0.044, 0.044, 0.042, 12), "gold_leaf", M(0, 0.38, L * 0.5 - 0.04, pi / 2))
-        b.add(sphere(0.038, 10, 6), "glass_lamp", M(0, 0.38, L * 0.5 - 0.015))
+        b.add(box(0.026, 0.040, 0.022), "chrome", M(0, 0.36, L * 0.5 - 0.035), flat=True)
+        _add_vintage_lamp(b, 0.0, 0.40, L * 0.5 - 0.035, r=0.044, depth=0.065, shell_mat="chrome", visor=True)
         B.anchors["seat2"] = (0.0, 0.50, zt_mid - 0.06)
 
         if canopy:
             # Iconic Hanoi/Saigon striped green & cream folding canopy raised cleanly (>=12cm headroom above head_top=1.31m)
-            can_peak = max(H + 0.06, 1.44)
-            h_can_base = can_peak - 0.28
+            can_peak = max(H + 0.08, 1.45)
+            h_can_base = can_peak - 0.27
             n_stripes = 7
             z_can_b, z_can_m, z_can_f = z_tub0 + 0.02, zt_mid - 0.06, zt_mid + 0.22
             for si in range(n_stripes):
@@ -202,43 +266,60 @@ def _build_xichlo(B, sp):
                 for k in range(3):
                     a = a0 + (a1 - a0) * k / 2
                     s_grid.append([
-                        ((tub_w * 0.52) * cos(a), h_can_base + 0.275 * sin(a), z_can_b),
-                        ((tub_w * 0.52) * cos(a), h_can_base + 0.015 + 0.275 * sin(a), z_can_m),
-                        ((tub_w * 0.52) * cos(a), h_can_base + 0.030 + 0.275 * sin(a), z_can_f),
+                        ((tub_w * 0.52) * cos(a), h_can_base + 0.270 * sin(a), z_can_b),
+                        ((tub_w * 0.52) * cos(a), h_can_base + 0.015 + 0.270 * sin(a), z_can_m),
+                        ((tub_w * 0.52) * cos(a), h_can_base + 0.030 + 0.270 * sin(a), z_can_f),
                     ])
                 b.add(solid_loft(s_grid, 0.008), "#265341" if si % 2 == 0 else "#ede7d5")
-            b.add(sweep([((tub_w * 0.525) * cos(a), h_can_base + 0.01 + 0.28 * sin(a), z_can_f)
+            # Scalloped striped awning fringe trim + front lip + 5 curved chrome inner ribs + V-struts
+            _add_canopy_fringe(b, tub_w * 0.52, h_can_base + 0.010, z_can_b + 0.01, z_can_f - 0.01, n_sc=9, drop=0.032, sides_only=True)
+            b.add(sweep([((tub_w * 0.525) * cos(a), h_can_base + 0.012 + 0.275 * sin(a), z_can_f)
                          for a in [i * pi / 12 for i in range(13)]], 0.012, 6), "#ede7d5")
-            for bz, dy_z in ((z_can_b + 0.02, 0.0), (z_can_m, 0.015), (z_can_f - 0.03, 0.025)):
-                b.add(sweep([((tub_w * 0.50) * cos(a), h_can_base + dy_z + 0.265 * sin(a), bz)
-                             for a in [i * pi / 12 for i in range(13)]], 0.009, 6), "chrome")
+            for kz in range(5):
+                t_r = kz / 4.0
+                bz = z_can_b + 0.02 + (z_can_f - z_can_b - 0.05) * t_r
+                dy_z = 0.025 * t_r
+                b.add(sweep([((tub_w * 0.50) * cos(a), h_can_base + dy_z + 0.260 * sin(a), bz)
+                             for a in [i * pi / 12 for i in range(13)]], 0.0085, 6), "chrome")
             for sx in (1, -1):
                 b.add(sweep([(sx * (tub_w * 0.51), 0.72, z_tub1 - 0.14), (sx * (tub_w * 0.50), h_can_base + 0.025, z_can_f - 0.03)], 0.009, 6), "chrome")
                 b.add(sweep([(sx * (tub_w * 0.51), 0.72, z_tub0 + 0.06), (sx * (tub_w * 0.50), h_can_base, z_can_b + 0.02)], 0.009, 6), "chrome")
+                b.add(sweep([(sx * (tub_w * 0.51), 0.72, z_tub1 - 0.14), (sx * (tub_w * 0.50), h_can_base + 0.015, z_can_m)], 0.007, 5), "chrome")
 
-    # Rear triangle stays, mudguard, sprung leather saddle, rack, taillight & rear plate
+    # Rear triangle stays, spoke-stayed mudguard, sprung leather saddle, tubular luggage rack, taillight & plate
     for sx in (1, -1):
         b.add(sweep([(sx * 0.040, bb[1], bb[2]), (sx * 0.055, rw, zr)], 0.013, 8), "paint", tint=1)
         b.add(sweep([(sx * 0.032, seat_y - 0.08, seat_z), (sx * 0.055, rw, zr)], 0.011, 8), "paint", tint=1)
-    _fender_arc(b, 0.0, rw, zr, rw + 0.026, rw + 0.050, 0.042, 0.35, 2.55, n=10, mat="paint", tint=1)
+        for fa in (0.70, 2.22):
+            b.add(sweep([(sx * 0.048, rw, zr), (sx * 0.032, rw + sin(fa) * (rw + 0.038), zr + cos(fa) * (rw + 0.038))], 0.0042, 4), "chrome")
+    _fender_arc(b, 0.0, rw, zr, rw + 0.026, rw + 0.050, 0.042, 0.30, 2.60, n=10, mat="paint", tint=1)
     b.add(cyl(0.013, 0.013, 0.09, 8), "chrome", M(0, seat_y - 0.05, seat_z + 0.01))
     b.add(hs_subd(loft([rsec(0.13, seat_y - 0.04, seat_y, seat_z + 0.10, 0.02),
                         rsec(0.22, seat_y - 0.04, seat_y, seat_z - 0.11, 0.03)]), 1, 0.008), "leather_tan")
     for sx in (1, -1):
         _coil_spring(b, "chrome", sx * 0.052, seat_y - 0.06, seat_z - 0.07, seat_y - 0.02, seat_z - 0.07, r=0.015, coils=3)
-    # Rear luggage rack over rear wheel
+    # Open tubular chrome rear luggage rack over rear wheel
+    ry_rk = rw * 2 + 0.05
+    b.add(sweep([(-0.085, ry_rk, zr + 0.16), (-0.085, ry_rk, zr - 0.15), (0.085, ry_rk, zr - 0.15), (0.085, ry_rk, zr + 0.16)], 0.007, 6), "chrome")
+    for rx_r in (-0.042, 0.0, 0.042):
+        b.add(sweep([(rx_r, ry_rk, zr - 0.15), (rx_r, ry_rk, zr + 0.16)], 0.005, 5), "chrome")
+    for rz_r in (-0.09, 0.02, 0.13):
+        b.add(sweep([(-0.085, ry_rk, zr + rz_r), (0.085, ry_rk, zr + rz_r)], 0.005, 5), "chrome")
     for sx in (1, -1):
-        b.add(sweep([(sx * 0.085, rw * 2 + 0.05, zr - 0.15), (sx * 0.085, rw * 2 + 0.05, zr + 0.16)], 0.007, 6), "chrome")
-        b.add(sweep([(sx * 0.085, rw * 2 + 0.04, zr - 0.12), (sx * 0.055, rw, zr)], 0.006, 6), "chrome")
-    b.add(box(0.17, 0.012, 0.28), "chrome", M(0, rw * 2 + 0.05, zr + 0.01), flat=True)
+        b.add(sweep([(sx * 0.085, ry_rk - 0.01, zr - 0.12), (sx * 0.055, rw, zr)], 0.006, 6), "chrome")
+        b.add(sweep([(sx * 0.085, ry_rk - 0.01, zr + 0.14), (sx * 0.055, rw, zr)], 0.006, 6), "chrome")
 
     if pedals:
         # Working crankset + opposing crank arms + counter-rotating pedals + drive chain
         fx = 0.145
         dy0, dz0 = 0.042, 0.145
         arm_r = hypot(dy0, dz0)
+        dx_c = -0.052
         crank_a = Asset(f"{B.vid}_crank", B.vid, ground=False, pbr=True)
-        crank_a.add(cyl(0.070, 0.070, 0.010, 18), "alu", M(0.055, 0, 0, 0, 0, pi / 2))
+        crank_a.add(sweep([(dx_c, sin(2 * pi * k / 18) * 0.070, cos(2 * pi * k / 18) * 0.070) for k in range(19)], 0.0045, 4, scale_y=0.55), "alu")
+        for k in range(5):
+            a = 2 * pi * k / 5
+            crank_a.add(sweep([(dx_c, sin(a) * 0.016, cos(a) * 0.016), (dx_c, sin(a) * 0.066, cos(a) * 0.066)], 0.005, 4), "alu")
         crank_a.add(cyl(0.015, 0.015, 2 * fx + 0.02, 8), "steel", M(0, 0, 0, 0, 0, pi / 2))
         crank_a.add(sweep([(fx, 0, 0), (fx, dy0, dz0)], 0.010, 6), "alu")
         crank_a.add(sweep([(-fx, 0, 0), (-fx, -dy0, -dz0)], 0.010, 6), "alu")
@@ -249,19 +330,22 @@ def _build_xichlo(B, sp):
         ped_r.add(hs_bevel(box(0.086, 0.022, 0.092), 0.004, 2), "rubber", M(-0.015, 0, 0))
         ped_r.add(cyl(0.006, 0.006, 0.036, 6), "steel", M(0.012, 0, 0, 0, 0, pi / 2))
         B.set_crank(bb, arm_r, {"L": (fx + 0.02, dy0, dz0), "R": (-(fx + 0.02), -dy0, -dz0)}, crank_a, ped_l, ped_r)
-        b.add(cyl(0.028, 0.028, 0.012, 12), "steel", M(0.055, rw, zr, 0, 0, pi / 2))
-        b.add(sweep([(0.055, bb[1] + 0.06, bb[2]), (0.055, rw + 0.024, zr)], 0.005, 6), "steel_dark")
-        b.add(sweep([(0.055, bb[1] - 0.06, bb[2]), (0.055, rw - 0.024, zr)], 0.005, 6), "steel_dark")
+        b.add(cyl(0.028, 0.028, 0.012, 12), "steel", M(dx_c, rw, zr, 0, 0, pi / 2))
+        b.add(sweep([(dx_c, bb[1] + 0.06, bb[2]), (dx_c, rw + 0.024, zr)], 0.005, 6), "steel_dark")
+        b.add(sweep([(dx_c, bb[1] - 0.06, bb[2]), (dx_c, rw - 0.024, zr)], 0.005, 6), "steel_dark")
         B.anchors["foot_l"] = (fx + 0.02, bb[1] + dy0, bb[2] + dz0)
         B.anchors["foot_r"] = (-(fx + 0.02), bb[1] - dy0, bb[2] - dz0)
     else:
-        # Motorized xích lô máy: compact engine block, cooling fins, exhaust pipe, fuel tank & footpegs
+        # Motorized xích lô máy: compact engine block, cooling fins, clutch cover, tapered chrome muffler & tank
         if has_engine:
             b.add(hs_bevel(box(0.20, 0.16, 0.22), 0.016, 2), "alu", M(0, bb[1] - 0.02, bb[2] + 0.02))
-            for kf in range(4):
-                b.add(box(0.14, 0.012, 0.12), "steel_dark", M(0, bb[1] + 0.06 + kf * 0.018, bb[2] + 0.04), flat=True)
+            for sx in (1, -1):
+                b.add(cyl(0.056, 0.056, 0.028, 10), "alu", M(sx * 0.104, bb[1] - 0.02, bb[2] + 0.02, 0, 0, pi / 2))
+            for kf in range(6):
+                b.add(box(0.145, 0.008, 0.125), "steel_dark", M(0, bb[1] + 0.055 + kf * 0.015, bb[2] + 0.04), flat=True)
             b.add(sweep([(-0.09, bb[1], bb[2]), (-0.13, 0.22, zr + 0.15)], 0.015, 8), "chrome")
-            b.add(cyl(0.032, 0.036, 0.36, 12), "chrome", M(-0.135, 0.25, zr - 0.02, pi / 2 - 0.06))
+            b.add(cyl(0.032, 0.036, 0.30, 12), "chrome", M(-0.135, 0.25, zr - 0.01, pi / 2 - 0.06))
+            b.add(cyl(0.036, 0.020, 0.065, 12), "steel_dark", M(-0.135, 0.26, zr - 0.19, pi / 2 - 0.06))
             b.add(hs_subd(box(0.16, 0.13, 0.26), 1, 0.015), "paint", M(0, 0.66, head_z - 0.18), tint=1)
         for sx in (1, -1):
             b.add(cyl(0.011, 0.011, 0.06, 6), "steel", M(sx * 0.14, seat_y - 0.40, seat_z + 0.35, 0, 0, pi / 2))
@@ -301,11 +385,13 @@ def _build_xe_lam(B, sp):
     for sx, nm in ((1, "l"), (-1, "r")):
         B.wheel("wheel_r" + nm, (sx * w_rear_x, rw, zr), rw, 0.12, style=w_style, side=sx)
 
-    # Front fork & curved painted mudguard under steer pivot
+    # Front fork, twin chrome fender stays & curved painted mudguard under steer pivot
     st_part = B.part("steer")
     st_part.add(sweep([(0.055, rw, zf), (0.055, rw + 0.36, zf - 0.09)], 0.020, 8), "alu")
     st_part.add(sweep([(-0.055, rw, zf), (-0.055, rw + 0.36, zf - 0.09)], 0.020, 8), "alu")
     _fender_arc(st_part, 0.0, rw, zf, rw + 0.035, rw + 0.068, 0.085, 0.25, 2.35, n=8, mat="paint", tint=1)
+    for sx in (1, -1):
+        st_part.add(sweep([(sx * 0.055, rw, zf), (sx * 0.072, rw + 0.06, zf + rw + 0.04)], 0.0045, 4), "chrome")
 
     b = B.part("body", ground=True)
     g = B.part("glass")
@@ -341,11 +427,9 @@ def _build_xe_lam(B, sp):
     b.add(hs_bevel(box(cab_w * 0.62, 0.055, 0.06), 0.012, 2), "chrome" if not open_cab else "plastic_black", M(0, y_floor + 0.04, L * 0.5 - 0.02))
     if open_cab:
         for sx in (1, -1):
-            b.add(cyl(0.052, 0.056, 0.045, 12), "chrome", M(sx * 0.24, y_belt - 0.08, L * 0.5 - 0.04, pi / 2))
-            b.add(sphere(0.045, 10, 6), "glass_lamp", M(sx * 0.24, y_belt - 0.08, L * 0.5 - 0.02))
+            _add_vintage_lamp(b, sx * 0.24, y_belt - 0.08, L * 0.5 - 0.04, r=0.048, depth=0.055, shell_mat="chrome", visor=False)
     else:
-        b.add(cyl(0.062, 0.066, 0.05, 14), "chrome", M(0, y_belt - 0.06, L * 0.5 - 0.03, pi / 2))
-        b.add(sphere(0.054, 10, 6), "glass_lamp", M(0, y_belt - 0.06, L * 0.5 - 0.008))
+        _add_vintage_lamp(b, 0.0, y_belt - 0.06, L * 0.5 - 0.03, r=0.058, depth=0.065, shell_mat="chrome", visor=True)
         b.add(hs_bevel(box(0.14, 0.15, 0.026), 0.006, 2), "alu", M(0, y_belt - 0.22, L * 0.5 - 0.02))
         for k in range(3):
             b.add(box(0.012, 0.12, 0.014), "chrome", M(-0.036 + k * 0.036, y_belt - 0.22, L * 0.5 - 0.006), flat=True)
@@ -434,14 +518,20 @@ def _build_xe_lam(B, sp):
     wc = CAR["wheel_c"]
     _add_steering_wheel(B, (0.0, seat_y + wc[1], seat_z + wc[2]), tilt=-0.52, r=0.145, handlebar_style=not open_cab)
 
-    # Underbody chassis frame, rear differential axle, leaf springs, muffler & under-bed spare tire
+    # Underbody chassis frame, rear differential axle, leaf springs, EV battery OR muffler & under-bed spare tire
     for sx in (1, -1):
         b.add(box(0.048, 0.065, L * 0.72), "steel_dark", M(sx * 0.26, rw + 0.12, zr + 0.45), flat=True)
         for li in range(3):
             b.add(box(0.042, 0.012, 0.56 - li * 0.10), "steel_dark", M(sx * 0.36, rw + 0.065 - li * 0.014, zr), flat=True)
     b.add(cyl(0.032, 0.032, (w_rear_x - 0.05) * 2, 10), "steel_dark", M(0, rw, zr, 0, 0, pi / 2))
     b.add(sphere(0.072, 10, 6), "steel_dark", M(0, rw, zr))
-    b.add(cyl(0.042, 0.042, 0.36, 10), "steel", M(-0.18, rw + 0.06, zr + 0.26, pi / 2))
+    if open_cab:
+        # Tuk-Tuk EV: underbody battery tray & electric drive unit (strictly NO exhaust pipe!)
+        b.add(hs_bevel(box(0.44, 0.11, 0.48), 0.012, 2), "plastic_black", M(0, rw + 0.05, zr + 0.52))
+        b.add(cyl(0.062, 0.062, 0.22, 10), "alu", M(0, rw + 0.02, zr + 0.20, 0, 0, pi / 2))
+    else:
+        b.add(cyl(0.042, 0.042, 0.30, 12), "steel_dark", M(-0.18, rw + 0.06, zr + 0.26, pi / 2))
+        b.add(cyl(0.042, 0.022, 0.07, 10), "chrome", M(-0.18, rw + 0.06, zr + 0.08, pi / 2))
     b.add(cyl(rw * 0.85, rw * 0.85, 0.09, 14), "tyre", M(0, rw + 0.04, zr))
 
     # Rear cargo/passenger bed + canopy + tailgate
@@ -469,46 +559,54 @@ def _build_xe_lam(B, sp):
         b.add(hs_bevel(box(0.48, 0.085, 0.38), 0.018, 2), "vinyl", M(0, y_bed + 0.25, bench_z))
         B.anchors["seat2"] = (0.0, y_bed + 0.29, bench_z)
     elif open_cab:
-        # Tuk-Tuk forward-facing rear 2-passenger bench (`seat2`/`seat3` at y_bed + 0.29 -> 15+cm headroom) + canopy
+        # Tuk-Tuk forward-facing rear 2-passenger quilted bench (`seat2`/`seat3` at y_bed + 0.29 -> >=15cm headroom) + ribbed canopy + fringe
         b.add(box(bed_w - 0.18, 0.21, 0.38), "steel_dark", M(0, y_bed + 0.105, zr - 0.08), flat=True)
-        b.add(hs_bevel(box(bed_w - 0.14, 0.095, 0.42), 0.020, 2), "vinyl", M(0, y_bed + 0.245, zr - 0.08))
-        b.add(hs_bevel(box(bed_w - 0.16, 0.38, 0.075), 0.018, 2), "vinyl", M(0, y_bed + 0.47, zr - 0.29, -0.14))
+        _add_quilted_cushion(b, bed_w - 0.14, 0.095, 0.42, (0, y_bed + 0.245, zr - 0.08), mat="vinyl", seam_mat="#181a1e", nx=4, nz=2)
+        _add_quilted_cushion(b, bed_w - 0.16, 0.075, 0.38, (0, y_bed + 0.47, zr - 0.29), pitch=pi / 2 - 0.14, mat="vinyl", seam_mat="#181a1e", nx=4, nz=2)
         b.add(box(bed_w, 0.38, 0.04), "paint", M(0, y_bed + 0.21, z_bed1), flat=True, tint=1)
         B.anchors["seat2"] = (0.25, y_bed + 0.29, zr - 0.08)
         B.anchors["seat3"] = (-0.25, y_bed + 0.29, zr - 0.08)
-        # Canopy supports & multi-ribbed Tuk-Tuk roof up to H
         for sx in (1, -1):
-            for pz in (z_bed0 - 0.08, z_bed1 + 0.08):
-                b.add(cyl(0.016, 0.016, H - y_bed - 0.34, 8), "chrome", M(sx * (bed_w * 0.46), 0.5 * (H + y_bed + 0.28), pz))
-        can_secs = [rsec(bed_w * 0.96, H - 0.09, H, zz, 0.09) for zz in (z_bed1 - 0.04, bed_zc, z_bed0 + 0.04)]
+            for pz in (z_bed0 - 0.08, bed_zc, z_bed1 + 0.08):
+                b.add(cyl(0.015, 0.015, H - y_bed - 0.34, 8), "chrome", M(sx * (bed_w * 0.46), 0.5 * (H + y_bed + 0.28), pz))
+        can_secs = [rsec(bed_w * 0.96, H - 0.085, H, zz, 0.09) for zz in (z_bed1 - 0.04, bed_zc, z_bed0 + 0.04)]
         b.add(hs_subd(loft(can_secs), 1, 0.010), "paint", tint=1)
+        for rz_t in (z_bed1 + 0.04, z_bed1 + bed_len * 0.35, z_bed1 + bed_len * 0.65, z_bed0 - 0.04):
+            b.add(sweep([(-bed_w * 0.46, H - 0.088, rz_t), (0.0, H - 0.068, rz_t), (bed_w * 0.46, H - 0.088, rz_t)], 0.009, 6), "chrome")
+        _add_canopy_fringe(b, bed_w * 0.48, H - 0.084, z_bed1 - 0.02, z_bed0 + 0.02, n_sc=14,
+                           mat_a="paint", mat_b="#ebe5d6", tint_a=1, tint_b=0, drop=0.032)
         b.add(hs_bevel(box(bed_w * 0.88, 0.04, 0.14), 0.01, 2), "chrome", M(0, y_floor - 0.07, z_bed1 - 0.05))
     else:
-        # Xe Lam Lambretta U-bench + forward-facing rear passenger cushions (`seat2`/`seat3` at y=0.67m, raised canopy H_can=1.66m -> 14cm headroom)
-        H_can = max(H + 0.04, 1.66)
+        # Xe Lam Lambretta U-bench + quilted rear cushions (`seat2`/`seat3` at y=0.67m, raised ribbed canopy H_can=1.68m -> 13cm headroom)
+        H_can = max(H + 0.06, 1.68)
         seat_p_y = y_bed + 0.29
         seat_p_z = zr - 0.12
         for sx in (1, -1):
             b.add(box(0.24, 0.21, bed_len - 0.22), "steel_dark", M(sx * (bed_w * 0.38), y_bed + 0.105, bed_zc), flat=True)
-            b.add(hs_bevel(box(0.26, 0.075, bed_len - 0.18), 0.016, 2), "vinyl", M(sx * (bed_w * 0.38), y_bed + 0.245, bed_zc))
+            _add_quilted_cushion(b, 0.26, 0.075, bed_len - 0.18, (sx * (bed_w * 0.38), y_bed + 0.245, bed_zc), mat="vinyl", seam_mat="#181a1e", nx=2, nz=4)
             b.add(hs_bevel(box(0.06, 0.24, bed_len - 0.22), 0.012, 2), "vinyl", M(sx * (bed_w * 0.47), y_bed + 0.44, bed_zc))
             for pz in (z_bed0 - 0.05, bed_zc, z_bed1 + 0.05):
                 b.add(cyl(0.015, 0.015, H_can - y_bed - 0.32, 8), upper_col, M(sx * (bed_w * 0.47), 0.5 * (H_can + y_bed + 0.24), pz))
             b.add(box(0.032, 0.13, bed_len - 0.06), upper_col, M(sx * (bed_w * 0.47), y_bed + 0.56, bed_zc), flat=True)
-        # Forward-facing dual passenger cushions & rear backrests so seat2/seat3 (+Z forward) sit comfortably clear of bulkhead & sides
+            b.add(sweep([(sx * (bed_w * 0.44), y_bed + side_h, z_bed1 + 0.02),
+                         (sx * (bed_w * 0.44), y_bed + side_h + 0.18, z_bed1 + 0.02)], 0.010, 5), "chrome")
         for sx in (1, -1):
             b.add(box(0.38, 0.21, 0.36), "steel_dark", M(sx * 0.25, y_bed + 0.105, seat_p_z), flat=True)
-            b.add(hs_bevel(box(0.40, 0.08, 0.38), 0.018, 2), "vinyl", M(sx * 0.25, seat_p_y - 0.038, seat_p_z))
-            b.add(hs_bevel(box(0.38, 0.36, 0.075), 0.016, 2), "vinyl", M(sx * 0.25, seat_p_y + 0.19, seat_p_z - 0.19, -0.10))
-        # Arched canopy roof & striped valance
-        roof_secs = [rsec(bed_w * 0.98, H_can - 0.075, H_can, zz, 0.11) for zz in (z_bed1 - 0.04, bed_zc, z_bed0 + 0.04)]
+            _add_quilted_cushion(b, 0.40, 0.08, 0.38, (sx * 0.25, seat_p_y - 0.038, seat_p_z), mat="vinyl", seam_mat="#181a1e", nx=2, nz=2)
+            _add_quilted_cushion(b, 0.38, 0.075, 0.36, (sx * 0.25, seat_p_y + 0.19, seat_p_z - 0.19), pitch=pi / 2 - 0.10, mat="vinyl", seam_mat="#181a1e", nx=2, nz=2)
+        # Arched striped canopy roof + curved interior structural ribs + scalloped fringe valance
+        roof_secs = [rsec(bed_w * 0.98, H_can - 0.065, H_can, zz, 0.11) for zz in (z_bed1 - 0.04, bed_zc, z_bed0 + 0.04)]
         b.add(hs_subd(loft(roof_secs), 1, 0.010), upper_col)
-        for sx in (1, -1):
-            for k in range(7):
-                zz = z_bed1 + 0.08 + k * (bed_len - 0.16) / 6
-                b.add(box(0.022, 0.09, (bed_len - 0.16) / 7), "paint" if k % 2 == 0 else "#ebe5d6",
-                      M(sx * (bed_w * 0.49), H_can - 0.10, zz), flat=True, tint=(1 if k % 2 == 0 else 0))
-        # Rear boarding footstep
+        n_st_x = 9
+        for si in range(n_st_x):
+            x_a = -bed_w * 0.46 + si * (bed_w * 0.92 / n_st_x)
+            x_b = x_a + (bed_w * 0.92 / n_st_x)
+            b.add(box(x_b - x_a, 0.012, bed_len + 0.04), "paint" if si % 2 == 0 else "#ebe5d6",
+                  M(0.5 * (x_a + x_b), H_can + 0.004, bed_zc), flat=True, tint=(1 if si % 2 == 0 else 0))
+        for rz_c in (z_bed1 + 0.04, z_bed1 + bed_len * 0.35, z_bed1 + bed_len * 0.65, z_bed0 - 0.04):
+            b.add(sweep([(-bed_w * 0.46, H_can - 0.068, rz_c), (0.0, H_can - 0.052, rz_c), (bed_w * 0.46, H_can - 0.068, rz_c)], 0.009, 6), "chrome")
+        _add_canopy_fringe(b, bed_w * 0.49, H_can - 0.064, z_bed1 - 0.01, z_bed0 + 0.01, n_sc=16,
+                           mat_a="paint", mat_b="#ebe5d6", tint_a=1, tint_b=0, drop=0.034)
         b.add(box(bed_w * 0.62, 0.028, 0.18), "steel_dark", M(0, y_floor - 0.08, -L * 0.5 + 0.04), flat=True)
         B.anchors["seat2"] = (0.25, seat_p_y, seat_p_z)
         B.anchors["seat3"] = (-0.25, seat_p_y, seat_p_z)
@@ -547,7 +645,7 @@ def _build_ba_gac(B, sp):
     for sx, nm in ((1, "l"), (-1, "r")):
         B.wheel("wheel_r" + nm, (sx * w_rear_x, rw, zr), rw, 0.125, style="steel_cap", side=sx)
 
-    # Moto front fork, rubber gaiters, gauges, headlamp, handlebars & mirrors
+    # Moto front fork, rubber gaiters, gauges, vintage chrome headlamp, blinkers, handlebars & mirrors
     st_part = B.part("steer")
     st_part.add(sweep([(-gx - 0.02, gy, gz), (-gx * 0.45, gy + 0.01, gz + 0.02), (0, gy - 0.01, gz + 0.03),
                        (gx * 0.45, gy + 0.01, gz + 0.02), (gx + 0.02, gy, gz)], 0.015, 10), "chrome")
@@ -557,25 +655,33 @@ def _build_ba_gac(B, sp):
         st_part.add(cyl(0.028, 0.028, 0.18, 10), "rubber", M(sx * 0.072, rw + 0.22, zf - 0.08, rake))
         st_part.add(sweep([(sx * (gx - 0.05), gy + 0.02, gz + 0.02), (sx * (gx + 0.04), gy + 0.18, gz + 0.03)], 0.0055, 6), "steel_dark")
         st_part.add(hs_bevel(box(0.095, 0.062, 0.028), 0.006, 2), "plastic_black", M(sx * (gx + 0.05), gy + 0.20, gz + 0.03))
-        st_part.add(box(0.046, 0.052, 0.024), "lens_amber", M(sx * 0.11, gy - 0.04, gz + 0.15, -0.15, sx * 0.2), flat=True)
-    # Square moto headlamp housing + twin speedo gauges + front fender
-    st_part.add(hs_bevel(box(0.18, 0.11, 0.09), 0.012, 2), "plastic_black", M(0, gy - 0.04, gz + 0.13, -0.14))
+        st_part.add(sweep([(sx * 0.082, gy - 0.04, gz + 0.11), (sx * 0.132, gy - 0.035, gz + 0.12)], 0.0055, 5), "chrome")
+        st_part.add(cyl(0.018, 0.015, 0.026, 8), "chrome", M(sx * 0.135, gy - 0.035, gz + 0.12, pi / 2))
+        st_part.add(cyl(0.016, 0.016, 0.014, 8), "lens_amber", M(sx * 0.135, gy - 0.035, gz + 0.134, pi / 2))
+        st_part.add(sweep([(sx * 0.068, rw, zf), (sx * 0.068, rw + 0.08, zf + rw + 0.04)], 0.0045, 4), "chrome")
+    # Chrome-bezeled rectangular/round vintage headlamp + twin chrome speedometer pods + spoke fender
+    st_part.add(hs_bevel(box(0.185, 0.115, 0.088), 0.014, 2), "chrome", M(0, gy - 0.04, gz + 0.13, -0.14))
     st_part.add(box(0.145, 0.082, 0.022), "glass_lamp", M(0, gy - 0.04, gz + 0.175, -0.14), flat=True)
     for sx in (1, -1):
-        st_part.add(cyl(0.032, 0.032, 0.028, 10), "chrome", M(sx * 0.042, gy + 0.04, gz + 0.08, -0.4))
+        st_part.add(cyl(0.032, 0.028, 0.034, 12), "chrome", M(sx * 0.042, gy + 0.04, gz + 0.08, -0.45))
+        st_part.add(cyl(0.026, 0.026, 0.008, 12), "#161e28", M(sx * 0.042, gy + 0.056, gz + 0.072, -0.45))
     _fender_arc(st_part, 0.0, rw, zf, rw + 0.038, rw + 0.066, 0.064, 0.42, 2.38, n=7, mat="paint", tint=1)
 
     b = B.part("body", ground=True)
-    # Moto backbone, leg-shield mud aprons, teardrop tank, vertical engine, exhaust & saddle
+    # Moto backbone, leg-shield mud aprons, teardrop tank, finned vertical engine, tapered muffler & saddle
     b.add(sweep([(0, 0.84, zf - 0.31), (0, 0.50, S[2] + 0.22), (0, 0.42, S[2]), (0, S[1] - 0.08, S[2] - 0.18)], 0.040, 10), "paint", tint=1)
     for sx in (1, -1):
         b.add(hs_bevel(box(0.16, 0.34, 0.045), 0.01, 2), "paint", M(sx * 0.18, 0.62, zf - 0.38, 0, sx * 0.15), tint=1)
     tank = loft([rsec(0.18, 0.66, 0.78, S[2] + 0.10, 0.04), rsec(0.28, 0.68, 0.86, S[2] + 0.32, 0.07), rsec(0.18, 0.72, 0.86, S[2] + 0.52, 0.05)])
     b.add(hs_subd(tank, 1, 0.008), "paint", tint=1)
     b.add(hs_bevel(box(0.22, 0.22, 0.24), 0.018, 2), "alu", M(0, 0.36, S[2] + 0.26))
-    for k in range(5):
-        b.add(box(0.15, 0.012, 0.14), "steel_dark", M(0, 0.49 + k * 0.020, S[2] + 0.28), flat=True)
-    b.add(cyl(0.034, 0.030, 0.44, 12), "chrome", M(-0.15, 0.26, S[2] - 0.10, pi / 2 - 0.05))
+    for sx in (1, -1):
+        b.add(cyl(0.065, 0.065, 0.036, 12), "alu", M(sx * 0.118, 0.34, S[2] + 0.26, 0, 0, pi / 2))
+    for k in range(6):
+        b.add(box(0.16, 0.009, 0.145), "steel_dark", M(0, 0.48 + k * 0.017, S[2] + 0.28), flat=True)
+    b.add(sweep([(-0.08, 0.44, S[2] + 0.34), (-0.14, 0.25, S[2] + 0.14)], 0.015, 6), "chrome")
+    b.add(cyl(0.034, 0.032, 0.38, 12), "chrome", M(-0.15, 0.26, S[2] - 0.08, pi / 2 - 0.05))
+    b.add(cyl(0.032, 0.018, 0.07, 12), "steel_dark", M(-0.15, 0.27, S[2] - 0.30, pi / 2 - 0.05))
     b.add(hs_subd(loft([rsec(0.26, S[1] - 0.065, S[1], S[2] + 0.14, 0.04),
                         rsec(0.26, S[1] - 0.065, S[1], S[2] - 0.20, 0.04)]), 1, 0.008), "vinyl")
     for sx in (1, -1):
@@ -589,12 +695,14 @@ def _build_ba_gac(B, sp):
     bed_len = z_bed0 - z_bed1
     bed_w = Wd - 0.06
     for sx in (1, -1):
-        b.add(box(0.050, 0.065, bed_len), "steel_dark", M(sx * 0.33, 0.42, bed_zc), flat=True)
+        b.add(box(0.050, 0.065, bed_len + 0.24), "steel_dark", M(sx * 0.33, 0.42, bed_zc + 0.12), flat=True)
+        b.add(sweep([(sx * 0.33, 0.42, z_bed0), (sx * 0.09, 0.42, S[2] + 0.10)], 0.022, 6), "steel_dark")
         for li in range(3):
             b.add(box(0.042, 0.012, 0.56 - li * 0.10), "steel_dark", M(sx * 0.33, rw + 0.055 - li * 0.014, zr), flat=True)
-        _coil_spring(b, "chrome", sx * 0.37, rw + 0.02, zr - 0.04, 0.46, zr - 0.04, r=0.024, coils=4)
+        _coil_spring(b, "chrome", sx * 0.37, rw + 0.02, zr - 0.04, 0.46, zr - 0.04, r=0.024, coils=5)
         rf_pts = [(sx * w_rear_x, rw + sin(a) * (rw + 0.052), zr + cos(a) * (rw + 0.052)) for a in [0.45 + 2.24 * k / 10 for k in range(11)]]
         b.add(sweep(rf_pts, 0.074, 8, scale_y=0.22), "steel_dark")
+        b.add(box(0.16, 0.15, 0.014), "rubber", M(sx * w_rear_x, rw - 0.09, zr - rw - 0.04), flat=True)
     b.add(cyl(0.024, 0.024, (S[2] + 0.12) - zr, 8), "steel_dark", M(0, rw + 0.04, 0.5 * (S[2] + 0.12 + zr), pi / 2))
     b.add(cyl(0.034, 0.034, w_rear_x * 1.85, 10), "steel_dark", M(0, rw, zr, 0, 0, pi / 2))
     b.add(sphere(0.078, 10, 6), "steel_dark", M(0, rw, zr))

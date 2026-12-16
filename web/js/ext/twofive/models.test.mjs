@@ -68,7 +68,7 @@ console.log("twofive cues ok");
   }
   assert.ok(checked >= 20, `expected >= 20 lod_k person archetypes, got ${checked}`);
   assert.equal(figScale(modelFor("main", "school")), 0.888);
-  assert.equal(figScale(modelFor("kit", "walker_school_boy")), 1.351);
+  assert.equal(figScale(modelFor("kit", "walker_school_boy")), 1.374);
   assert.equal(figScale(modelFor("char", "child")), 1);
   assert.equal(figScale(modelFor("main", "scooter")), 1);
   assert.equal(figScale(modelFor("kith", "lma_ngomon")), 1);

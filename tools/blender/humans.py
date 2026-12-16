@@ -900,17 +900,32 @@ class Dresser:
         return ids
 
     def shell(self, name, mask, col, off, tint=0, cover=True, ratio=None, bump=0.0, seed=1):
-        """A shell along the normals (hair caps); `bump` adds deterministic lumpy noise (curls)."""
+        """A shell along the normals (hair caps); tapers smoothly at the hairline border so caps sit flush on skin."""
         B, V = self.B, self.V
         ids, F = _sub(mask, B.body_faces)
         P = V[ids]
-        o = np.full(len(ids), off)
+        ring = border_rings(len(ids), F, 2)
+        taper = np.where(ring == 0, 0.48, np.where(ring == 1, 0.82, 1.0)) if name == "hair" else np.ones(len(ids))
+        o = off * taper
         if bump:
             p = P * 90 + seed
-            o += bump * (0.5 + 0.5 * np.sin(p[:, 0]) * np.sin(p[:, 1] * 1.3) * np.sin(p[:, 2] * 0.9))
-        P = relax(P + self.N[ids] * o[:, None], F, 3, V[ids], self.N[ids], 0.8 * off)
-        pin = np.where(border_rings(len(ids), F, 1) == 0, 0.0, 1.0)
-        self.pieces.append(Piece(name, P, F, np.tile(hexc(col), (len(ids), 1)), np.full(len(ids), tint), B.W18[ids], ratio=ratio, mat=3, FU=body_uv(), src=ids, keep=pin))
+            o += bump * taper * (0.5 + 0.5 * np.sin(p[:, 0]) * np.sin(p[:, 1] * 1.3) * np.sin(p[:, 2] * 0.9))
+        dmin = (0.42 * off) if name == "hair" else (0.8 * off)
+        P = relax(P + self.N[ids] * o[:, None], F, 3, V[ids], self.N[ids], np.minimum(0.9 * o, dmin) if name == "hair" else dmin)
+        pin = np.where(ring == 0, 0.0, 1.0)
+        C = np.tile(hexc(col), (len(ids), 1))
+        if name == "hair":
+            hv = self.inbody & (self.headw > 0.5)
+            head_top = float(V[hv, 1].max())
+            zf = float(V[hv & (V[:, 1] > head_top - 0.06), 2].max())
+            zb = float(V[hv, 2].min())
+            zc = 0.5 * (zf + zb)
+            # Singularity-free dome UV inside single strand column [0.03, 0.22] (never triggers fract(u*4) or crown wrap seams)
+            FU = [tuple((float(np.clip(0.125 + 0.08 * P[i][0] / np.sqrt(P[i][0] ** 2 + (P[i][2] - zc) ** 2 + 0.045 ** 2), 0.03, 0.22)),
+                         float(np.clip(0.08 + (head_top - P[i][1]) / 0.24 * 0.36, 0.08, 0.44))) for i in f) for f in F]
+        else:
+            FU = body_uv()
+        self.pieces.append(Piece(name, P, F, C, np.full(len(ids), tint), B.W18[ids], ratio=ratio, mat=3, FU=FU, src=ids, keep=pin))
         if cover:
             self.covered |= erode(mask, B.nbr, 4)
         return ids
@@ -1060,8 +1075,8 @@ class Dresser:
             P[tuck_deep] -= self.N[ids][tuck_deep] * 0.012
         if tuck_edge.any():
             P[tuck_edge] -= self.N[ids][tuck_edge] * 0.010
-        sm_crown, *_ = self.scalp(front=-0.012, nape=0.0, sides=0.0)
-        sk_crown = sm_crown[ids]
+        sm_crown_raw, *_ = self.scalp(front=0.002, nape=0.010, sides=0.018)
+        sk_crown = erode(sm_crown_raw, B.nbr, 1)[ids]
         if sk_crown.any():
             P[sk_crown] -= self.N[ids][sk_crown] * 0.0060
         cut = self.head_cut()
@@ -1108,9 +1123,10 @@ class Dresser:
         cut_in = erode(cut, B.nbr, 1)
         r1 = cut | (np.array([any(cut[j] for j in B.nbr[i]) for i in range(len(V))]) & self.inbody)
         region = r1 | (np.array([any(r1[j] for j in B.nbr[i]) for i in range(len(V))]) & self.inbody)
-        smask, *_ = self.scalp(front=0.012, nape=0.0, sides=0.03)
-        sm_crown, *_ = self.scalp(front=-0.012, nape=0.0, sides=0.0)
-        region = region & ~erode(smask, B.nbr, 4)
+        smask, *_ = self.scalp(front=0.014, nape=0.010, sides=0.028)
+        sm_crown_raw, *_ = self.scalp(front=0.008, nape=0.012, sides=0.022)
+        sm_crown = erode(sm_crown_raw, B.nbr, 1)
+        region = region & ~erode(smask, B.nbr, 3)
         for _ in range(2):
             fill = np.array([sum(region[j] for j in B.nbr[i]) >= 3 for i in range(len(V))]) & self.inbody & ~region
             region |= fill
@@ -1170,17 +1186,22 @@ class Dresser:
             d = Q - c
             d /= np.linalg.norm(d, axis=1, keepdims=True)
             fw = d[:, 2]
-            # Crisp dark pupil, warm chestnut iris, dark limbal ring, upper-lid shadow & subtle corneal glint
-            c_eye = np.tile(hexc("#ebe5dc"), (len(Q), 1))
-            c_eye[d[:, 1] > 0.35] *= 0.88
-            limbal = (fw > 0.73) & (fw <= 0.80)
-            iris = (fw > 0.80) & (fw <= 0.92)
-            pupil = fw > 0.92
-            glint = (fw > 0.87) & (d[:, 0] > 0.12) & (d[:, 1] > 0.14)
-            c_eye[limbal] = hexc("#1b130f")
-            c_eye[iris] = hexc("#3e2819")
-            c_eye[pupil] = hexc("#0d0907")
-            c_eye[glint] = hexc("#e2ded6")
+            # Crisp dark pupil, warm radial chestnut iris, dark limbal ring, lid shadow & focused corneal catchlight
+            c_eye = np.tile(hexc("#ebe6de"), (len(Q), 1))
+            c_eye[d[:, 1] > 0.22] *= 0.87
+            c_eye[np.abs(d[:, 0]) > 0.56] *= 0.91
+            limbal = (fw > 0.72) & (fw <= 0.795)
+            iris_out = (fw > 0.795) & (fw <= 0.86)
+            iris_in = (fw > 0.86) & (fw <= 0.925)
+            pupil = fw > 0.925
+            bounce = (fw > 0.81) & (fw <= 0.91) & (d[:, 1] < -0.08)
+            glint = (fw > 0.88) & (d[:, 0] > 0.08) & (d[:, 0] < 0.38) & (d[:, 1] > 0.10) & (d[:, 1] < 0.36)
+            c_eye[limbal] = hexc("#18100c")
+            c_eye[iris_out] = hexc("#352012")
+            c_eye[iris_in] = hexc("#543822")
+            c_eye[bounce] = hexc("#6b472b")
+            c_eye[pupil] = hexc("#080605")
+            c_eye[glint] = hexc("#faf8f4")
             C[np.nonzero(side)[0]] = c_eye
         W = np.zeros((len(P), NB))
         W[:, BI["head"]] = 1

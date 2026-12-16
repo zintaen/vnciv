@@ -276,7 +276,7 @@ function texPatch(s, full, mode = "", packed = false, faceSet = null) {
 ${s.fragmentShader.includes("uniform float uLamps;") ? "" : "uniform float uLamps;\n"}` + FSH)
     .replace("#include <color_fragment>", `#include <color_fragment>
       ${mode === "hide" ? "if (vMat < 1.5 && vFab > 6.0) discard;" : ""}
-      float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.88 : vMat < 3.5 ? 0.85 : 0.82;
+      float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.88 : vMat < 3.5 ? 0.95 : 0.82;
       if (vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) { vec4 t = texture2D(${SK}, vUv2); diffuseColor.rgb *= t.rgb * 1.44; tRough = t.a; }
       if (uOn > 0.5) {
         if (vMat > 0.5 && vMat < 1.5) { }
@@ -313,17 +313,17 @@ ${s.fragmentShader.includes("uniform float uLamps;") ? "" : "uniform float uLamp
         } else if (vMat > 1.5 && vMat < 2.5) { // cloth: subtle sunlit silhouette rim separation
           float rimC = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.8);
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.05, 0.99, 0.90) * rimC * 0.14 * dayK;
-        } else if (vMat > 2.5 && vMat < 3.5) { // hair: subtle sunlit edge sheen
+        } else if (vMat > 2.5 && vMat < 3.5) { // hair: subtle matte edge sheen
           float rimH = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.2);
-          totalEmissiveRadiance += vec3(0.14, 0.12, 0.10) * rimH * dayK;
+          totalEmissiveRadiance += vec3(0.035, 0.030, 0.025) * rimH * dayK;
         } }`);
 }
-/** Hair cards ("real", near figures): strand atlas alpha-tested, both sides, Kajiya–Kay-style highlight along the
+/** Hair cards ("real", near figures): strand atlas alpha-tested, both sides, soft Kajiya–Kay-style highlight along the
  * strand (the tangent from the UV's v direction). */
 let cardMat = null;
 function cardMaterial() {
   if (cardMat) return cardMat;
-  cardMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: DoubleSide, alphaTest: 0.4 });
+  cardMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, side: DoubleSide, alphaTest: 0.4 });
   cardMat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, TEX);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\n")
@@ -335,7 +335,7 @@ function cardMaterial() {
           float t2 = dot(Traw, Traw);
           if (t2 > 1e-10) {
             vec3 T = Traw * inversesqrt(t2), V = normalize(vViewPosition), H = normalize(V + normalize(vec3(0.3, 1.0, 0.4)));
-            float th = dot(T, H); totalEmissiveRadiance += vec3(0.55, 0.5, 0.45) * pow(sqrt(max(0.0, 1.0 - th * th)), 120.0) * 0.1;
+            float th = dot(T, H); totalEmissiveRadiance += vec3(0.55, 0.5, 0.45) * pow(sqrt(max(0.0, 1.0 - th * th)), 120.0) * 0.035;
           } }`);
   };
   cardMat.customProgramCacheKey = () => "people-cards";
@@ -1092,15 +1092,17 @@ class Character {
         const p = this.panels[pi];
         const ang = p.a.rotation.x, w = p.prev === null ? 0 : (ang - p.prev) / dt;
         p.prev = ang;
+        const isFront = p.a.name === "flap_F";
+        const gravX = isFront ? -0.56 * ang : -0.45 * ang;
         const phase = tNow + pi * 1.4;
-        const breeze = Math.sin(phase * 2.6) * 0.07 + Math.sin(phase * 5.1) * 0.035;
-        const sgn = p.a.name === "flap_F" ? 1 : -0.45;
-        const target = -w * 0.04 + sgn * Math.min(0.40, sp * 0.085) + breeze * (0.55 + Math.min(0.75, sp * 0.14));
-        p.v += (62 * (target - p.x) - 9 * p.v) * dt; p.x += p.v * dt;
-        p.x = Math.max(-0.45, Math.min(0.45, p.x));
-        if (sp > 2.0) p.a.rotation.x += sgn * Math.min(0.18, (sp - 2.0) * 0.025);
-        p.b.rotation.x += p.x;
-        const targetZ = Math.max(-0.24, Math.min(0.24, dyaw * 0.04 + (Math.sin(phase * 3.1) * 0.04 + Math.cos(phase * 5.7) * 0.025) * (0.6 + Math.min(0.9, sp * 0.16))));
+        const breeze = Math.sin(phase * 2.4) * 0.030 + Math.sin(phase * 4.8) * 0.015;
+        const sgn = isFront ? 1.0 : 0.28;
+        const target = -w * 0.025 + sgn * Math.min(0.20, sp * 0.048) + breeze * (0.45 + Math.min(0.55, sp * 0.12));
+        p.v += (54 * (target - p.x) - 10 * p.v) * dt; p.x += p.v * dt;
+        p.x = Math.max(isFront ? -0.18 : -0.14, Math.min(isFront ? 0.24 : 0.20, p.x));
+        if (sp > 2.0) p.a.rotation.x += (isFront ? 0.4 : 0.35) * Math.min(0.08, (sp - 2.0) * 0.015);
+        p.b.rotation.x += gravX + p.x;
+        const targetZ = Math.max(-0.12, Math.min(0.12, dyaw * 0.025 + (Math.sin(phase * 2.9) * 0.022 + Math.cos(phase * 5.3) * 0.014) * (0.5 + Math.min(0.7, sp * 0.12))));
         p.rz += (targetZ - p.rz) * Math.min(1, dt * 8);
         p.b.rotation.z = p.rz;
       }

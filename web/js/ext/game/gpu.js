@@ -1398,7 +1398,7 @@ function build(m, one = false) {
       const mode = g.char?.mode || "";
       const FT = (mode === "face" && g.char?.faceTex) ? g.char.faceTex : T;
       N.roughnessNode = Fn((_, builder) => {
-        const baseR = select(vChar.x.lessThan(0.5), float(0.18), select(vChar.x.lessThan(1.5), float(0.6), select(vChar.x.lessThan(2.5), float(0.88), select(vChar.x.lessThan(3.5), float(0.85), float(0.82))))).toVar();
+        const baseR = select(vChar.x.lessThan(0.5), float(0.18), select(vChar.x.lessThan(1.5), float(0.6), select(vChar.x.lessThan(2.5), float(0.88), select(vChar.x.lessThan(3.5), float(0.95), float(0.82))))).toVar();
         if (!builder.hasGeometryAttribute("uv")) return baseR;
         const uOn = T.uOn ? live(() => T.uOn.value) : float(0), uFace = FT.uFace ? live(() => FT.uFace.value) : float(0), skinOn = mode === "face" ? uFace : uOn;
         const vUv = uv(), fabT = mod(floor(vChar.y.add(0.5)), 16.0);
@@ -1783,7 +1783,7 @@ function build(m, one = false) {
         const T = normalize(dFdx(p).mul(dFdy(vUv).y).sub(dFdy(p).mul(dFdx(vUv).y)));
         const V = normalize(cameraPosition.sub(positionWorld)), H = normalize(V.add(normalize(vec3(0.3, 1.0, 0.4))));
         const th = dot(T, H);
-        em.addAssign(vec3(0.55, 0.5, 0.45).mul(pow(sqrt(max(0.0, float(1).sub(th.mul(th)))), 120.0)).mul(0.1));
+        em.addAssign(vec3(0.55, 0.5, 0.45).mul(pow(sqrt(max(0.0, float(1).sub(th.mul(th)))), 120.0)).mul(0.035));
       }
 
       if (isStd && (g.people || g.char)) {
@@ -1795,7 +1795,7 @@ function build(m, one = false) {
         const rim = pow(float(1).sub(ndv), 2.5);
         const skinGlow = vc.mul(vec3(0.085, 0.036, 0.024).add(vec3(0.18, 0.065, 0.035).mul(float(0.35).add(rim.mul(0.65))))).mul(float(0.65).add(dayK.mul(0.35)));
         const clothGlow = vc.mul(vec3(1.05, 0.99, 0.90)).mul(pow(float(1).sub(ndv), 2.8)).mul(0.14).mul(dayK);
-        const hairGlow = vec3(0.14, 0.12, 0.10).mul(pow(float(1).sub(ndv), 3.2)).mul(dayK);
+        const hairGlow = vec3(0.035, 0.030, 0.025).mul(pow(float(1).sub(ndv), 3.2)).mul(dayK);
         em.addAssign(select(vChar.x.greaterThan(0.5).and(vChar.x.lessThan(1.5)), skinGlow,
           select(vChar.x.greaterThan(1.5).and(vChar.x.lessThan(2.5)), clothGlow,
             select(vChar.x.greaterThan(2.5).and(vChar.x.lessThan(3.5)), hairGlow, vec3(0)))));

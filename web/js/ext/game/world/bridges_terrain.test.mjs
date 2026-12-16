@@ -158,6 +158,8 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
     const tA = deckLift(sceneRows(reg, id).filter((r) => meta(r.asset)), meta);
     const br = detectOsmBridges(C, () => 0, tA, sp0);
     assert.equal(br.hasBridges, true, `${id} has OSM bridges`);
+    const sbCity = bridgeStructures(br.bridges, () => 0, C.roads);
+    assert.ok(sbCity.position.length > 0 && sbCity.position.every(Number.isFinite), `${id} bridgeStructures valid`);
     if (id === "dn") {
       // Cầu Rồng mid-span should NOT get extra OSM lift on top of Tier-A
       assert.equal(br.lift(50, 0), 0, "dn: Cầu Rồng mid-span excluded by Tier-A");
@@ -198,7 +200,7 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   assert.equal(tmWater.res, 64);
   assert.ok(tmWater.walls.index.length > 0 && tmWater.walls.index.length % 6 === 0, "quay wall quads emitted");
   near(tmWater.heightAt(80, 0), 2.0, 1e-3); // dry bank
-  near(tmWater.heightAt(18, 0), Math.min(2.0 - 0.5, 2.12 - 1.4), 1e-3); // carved riverbed = 0.72 m
+  near(tmWater.heightAt(18, 0), Math.min(2.0 - 0.5, 2.12 - 2.2), 1e-3); // carved riverbed = -0.08 m
   near(tmWater.heightAt(0, 0), 2.0, 1e-3); // C.land island stays crisp uncarved land!
   // Check UV tiling size/40 at base grid corners
   const uvs = tmWater.terrain.uv;
@@ -395,6 +397,110 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   assert.ok(meshCount >= 5, `C14 tile built water, walk, kerb, road, marks, and bridgeStructures meshes (got ${meshCount})`);
   det.dispose();
   assert.equal(det.count, 0, "C14 detail disposed cleanly");
+}
+
+// 8. Dual-carriageway parallel bridges suppress overlapping inner parapets while keeping outer parapets
+{
+  const bProbe = [1, -40, 0, 40, 0];
+  const probe = detectOsmBridges({ roads: [bProbe], edges: new Map([[bProbe, { flags: 8 }]]) }, () => 0);
+  const hw = probe.bridges[0].segments[0].fullHw;
+  const hSep = hw * 0.72; // twin decks ~1.44 * hw apart (inner parapets fall inside sibling deck)
+  const b0 = [1, -40, -hSep, 40, -hSep];
+  const b1 = [1, -40, hSep, 40, hSep];
+  const resTwin = detectOsmBridges(
+    { roads: [b0, b1], edges: new Map([[b0, { flags: 8 }], [b1, { flags: 8 }]]) },
+    () => 0,
+  );
+  const sbTwin = bridgeStructures(resTwin.bridges, () => 0);
+  let outerTopVerts = 0;
+  let innerTopVerts = 0;
+  for (let i = 0; i < sbTwin.position.length; i += 3) {
+    const e = sbTwin.position[i];
+    const y = sbTwin.position[i + 1];
+    const n = -sbTwin.position[i + 2];
+    const deckY = resTwin.lift(e, -hSep);
+    if (y > deckY + 0.15) {
+      if (Math.abs(n) > hSep + hw - 0.05) outerTopVerts++;
+      else innerTopVerts++;
+    }
+  }
+  assert.ok(outerTopVerts > 0, "twin parallel bridges keep outer parapets");
+  assert.equal(innerTopVerts, 0, `twin parallel bridges suppress overlapping inner parapets (got ${innerTopVerts})`);
+
+  // Exact dual-carriageway dimensions (10.25 m apart, fullHw = 7.25 m -> y = ±5.125)
+  const twin725 = [
+    { id: 0, segments: [{ ax: -30, ay: -5.125, bx: 30, by: -5.125, len: 60, tx: 1, ty: 0, za: 3, zb: 3, cls: 2, w: 9, fullHw: 7.25 }], ramps: [] },
+    { id: 1, segments: [{ ax: -30, ay: 5.125, bx: 30, by: 5.125, len: 60, tx: 1, ty: 0, za: 3, zb: 3, cls: 2, w: 9, fullHw: 7.25 }], ramps: [] },
+  ];
+  const sb725 = bridgeStructures(twin725, () => 0);
+  let outer725 = 0, inner725 = 0;
+  for (let i = 0; i < sb725.position.length; i += 3) {
+    const y = sb725.position[i + 1];
+    const n = -sb725.position[i + 2];
+    if (y > 3.15) {
+      if (Math.abs(n) > 12.3) outer725++;
+      else inner725++;
+    }
+  }
+  assert.ok(outer725 > 0, "10.25 m twin (fullHw=7.25) keeps outer parapets");
+  assert.equal(inner725, 0, `10.25 m twin (fullHw=7.25) has 0 inner parapet verts (got ${inner725})`);
+}
+
+// 9. Cross-road parapet masking: at-grade junction masks parapet (|dz| < 1.4), elevated overpass (z = 5 m over z = 0) keeps both parapets
+{
+  const crossRoad = [3, 0, -20, 0, 20];
+  const over5m = [{ id: 0, segments: [{ ax: -20, ay: 0, bx: 20, by: 0, len: 40, tx: 1, ty: 0, za: 5, zb: 5, cls: 2, w: 9, fullHw: 7.25 }], ramps: [] }];
+  const sbOver = bridgeStructures(over5m, () => 0, [crossRoad]);
+  let overNeg = 0, overPos = 0;
+  for (let i = 0; i < sbOver.index.length; i += 3) {
+    const a = sbOver.index[i] * 3, b = sbOver.index[i + 1] * 3, c = sbOver.index[i + 2] * 3;
+    const minE = Math.min(sbOver.position[a], sbOver.position[b], sbOver.position[c]);
+    const maxE = Math.max(sbOver.position[a], sbOver.position[b], sbOver.position[c]);
+    const maxY = Math.max(sbOver.position[a + 1], sbOver.position[b + 1], sbOver.position[c + 1]);
+    const nMid = -(sbOver.position[a + 2] + sbOver.position[b + 2] + sbOver.position[c + 2]) / 3;
+    if (maxY > 5.15 && minE <= 0 && maxE >= 0) {
+      if (nMid < 0) overNeg++;
+      else overPos++;
+    }
+  }
+  assert.ok(overNeg > 0 && overPos > 0, "z=5 m overpass over z=0 road keeps both parapets intact");
+
+  const atGrade = [{ id: 0, segments: [{ ax: -20, ay: 0, bx: 20, by: 0, len: 40, tx: 1, ty: 0, za: 0.5, zb: 0.5, cls: 2, w: 9, fullHw: 7.25 }], ramps: [] }];
+  const sbGrade = bridgeStructures(atGrade, () => 0, [crossRoad]);
+  let gradeCrossTris = 0;
+  for (let i = 0; i < sbGrade.index.length; i += 3) {
+    const a = sbGrade.index[i] * 3, b = sbGrade.index[i + 1] * 3, c = sbGrade.index[i + 2] * 3;
+    const minE = Math.min(sbGrade.position[a], sbGrade.position[b], sbGrade.position[c]);
+    const maxE = Math.max(sbGrade.position[a], sbGrade.position[b], sbGrade.position[c]);
+    const maxY = Math.max(sbGrade.position[a + 1], sbGrade.position[b + 1], sbGrade.position[c + 1]);
+    if (maxY > 0.65 && minE <= 0 && maxE >= 0) gradeCrossTris++;
+  }
+  assert.equal(gradeCrossTris, 0, `at-grade cross-road (|dz|=0.5 < 1.4) masks parapet at junction (got ${gradeCrossTris})`);
+
+  const bMain = [2, -30, 0, 30, 0];
+  const rAbut = [3, -29, -20, -29, 20]; // crosses near abutment where bridge lift < 1.4 m (at-grade)
+  const rUnder = [3, 0, -20, 0, 20]; // crosses under mid-span where bridge lift >= 2.4 m (overpass)
+  const roads = [bMain, rAbut, rUnder];
+  const resCross = detectOsmBridges({ roads, edges: new Map([[bMain, { flags: 8 }]]) }, () => 0);
+  const sbCross = bridgeStructures(resCross.bridges, () => 0, roads);
+  let abutParaTris = 0;
+  let midParaTris = 0;
+  for (let i = 0; i < sbCross.index.length; i += 3) {
+    const a = sbCross.index[i] * 3, b = sbCross.index[i + 1] * 3, c = sbCross.index[i + 2] * 3;
+    const minE = Math.min(sbCross.position[a], sbCross.position[b], sbCross.position[c]);
+    const maxE = Math.max(sbCross.position[a], sbCross.position[b], sbCross.position[c]);
+    const maxRel = Math.max(
+      sbCross.position[a + 1] - resCross.lift(sbCross.position[a], 0),
+      sbCross.position[b + 1] - resCross.lift(sbCross.position[b], 0),
+      sbCross.position[c + 1] - resCross.lift(sbCross.position[c], 0),
+    );
+    if (maxRel > 0.15) {
+      if (minE <= -29 && maxE >= -29) abutParaTris++;
+      if (minE <= 0 && maxE >= 0) midParaTris++;
+    }
+  }
+  assert.equal(abutParaTris, 0, `at-grade junction cross-road masks abutment parapet (got ${abutParaTris})`);
+  assert.ok(midParaTris > 0, "elevated overpass keeps parapets intact over underpass cross-road");
 }
 
 console.log("bridges_terrain.test.mjs ok");

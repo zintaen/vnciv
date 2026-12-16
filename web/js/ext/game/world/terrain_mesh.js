@@ -69,7 +69,7 @@ export function buildTerrainMesh({
       const h0 = ground0(e, n);
       const wb = effWaterAt ? effWaterAt(e, n) : null;
       if (water) water[j * w + i] = wb;
-      const h = wb ? Math.min(h0 - 0.5, (wb.level ?? h0) - 1.4) : h0;
+      const h = wb ? Math.min(h0 - 0.5, (wb.level ?? h0) - 2.2) : h0;
       pushVert(e, h, n);
     }
   }
@@ -103,7 +103,7 @@ export function buildTerrainMesh({
     const hTop = Math.max(ground0(e, n), ground0(e + dx * 1.5, n + dy * 1.5));
     const wb = water[q] || effWaterAt(qe, qn);
     const wl = wb?.level ?? ground0(e, n);
-    const hLow = Math.min(hTop - 0.5, wl - 1.4);
+    const hLow = Math.min(hTop - 0.5, wl - 2.2);
     const c = {
       e, n, hTop, hLow,
       top: pushVert(e, hTop, n),

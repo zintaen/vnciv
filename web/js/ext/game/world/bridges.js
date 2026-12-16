@@ -578,10 +578,106 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
  * for detected OSM bridges: 0.65 m concrete deck slab (`#b0a898`), 0.95 m parapets/guardrails
  * (`#c8c0b2` / `#8e877a`) outside road+sidewalk half-width, and piers every ~28 m on spans > 24 m down to `ground0(x, y) - 2.0`.
  */
-export function bridgeStructures(bridges = [], ground0 = () => 0) {
+export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) {
   const pos = [];
   const col = [];
   const idx = [];
+
+  // Flatten all bridge segments and index them in a 40 m spatial grid for O(1) junction/twin masking
+  const allSegs = [];
+  const bridgeGrid = new Map();
+  const addGrid = (grid, cell, x0, y0, x1, y1, val) => {
+    for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) {
+      for (let gy = Math.floor(y0 / cell); gy <= Math.floor(y1 / cell); gy++) {
+        const k = cellKey(gx, gy);
+        (grid.get(k) || grid.set(k, []).get(k)).push(val);
+      }
+    }
+  };
+  const visitGrid = (grid, cell, x, y, fn) => {
+    const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+    for (let ix = gx - 1; ix <= gx + 1; ix++) {
+      for (let iy = gy - 1; iy <= gy + 1; iy++) {
+        const list = grid.get(cellKey(ix, iy));
+        if (list) for (let i = 0; i < list.length; i++) if (fn(list[i])) return true;
+      }
+    }
+    return false;
+  };
+
+  for (let brIdx = 0; brIdx < (bridges || []).length; brIdx++) {
+    const segs = bridges[brIdx]?.segments || [];
+    for (let segIdx = 0; segIdx < segs.length; segIdx++) {
+      const seg = segs[segIdx];
+      const ax = seg.ax, ay = seg.ay, bx = seg.bx, by = seg.by;
+      const len = seg.len ?? Math.hypot(bx - ax, by - ay);
+      if (len < 0.1) continue;
+      const fullHw = seg.fullHw ?? ((seg.w ?? ROAD_W[seg.cls ?? 3] ?? 6) + SIDEWALK(seg.cls ?? 3)) * 0.5;
+      const za = seg.za ?? ground0(ax, ay);
+      const zb = seg.zb ?? ground0(bx, by);
+      const flatSeg = {
+        brIdx, segIdx, ax, ay, bx, by, len,
+        tx: (bx - ax) / len, ty: (by - ay) / len,
+        fullHw, za, zb,
+      };
+      allSegs.push(flatSeg);
+      const pad = fullHw + 1.5;
+      addGrid(bridgeGrid, CELL, Math.min(ax, bx) - pad, Math.min(ay, by) - pad, Math.max(ax, bx) + pad, Math.max(ay, by) + pad, flatSeg);
+    }
+  }
+
+  const inBridgeFootprint = (x, y, rtx, rty) => visitGrid(bridgeGrid, CELL, x, y, (b) => {
+    if (Math.abs(rtx * b.tx + rty * b.ty) <= 0.85) return false; // keep crossing streets even when centered on bridge
+    const sProj = (x - b.ax) * b.tx + (y - b.ay) * b.ty;
+    if (sProj < -0.6 || sProj > b.len + 0.6) return false;
+    const perp = Math.abs((x - b.ax) * (-b.ty) + (y - b.ay) * b.tx);
+    return perp < b.fullHw + 0.6;
+  });
+
+  // Build 30 m spatial grid over non-bridge road segments when `roads` is supplied
+  const ROAD_CELL = 30;
+  let roadGrid = null;
+  if (roads?.length && allSegs.length) {
+    roadGrid = new Map();
+    for (const row of roads) {
+      if (!row || row.length < 5 || row[0] > 6) continue;
+      const hw = (row.w ?? ROAD_W[row[0]] ?? 4) * 0.5;
+      for (let i = 1; i + 3 < row.length; i += 2) {
+        const ax = row[i], ay = row[i + 1], bx = row[i + 2], by = row[i + 3];
+        const rLen = Math.hypot(bx - ax, by - ay);
+        if (rLen < 0.1) continue;
+        const rmx = (ax + bx) * 0.5, rmy = (ay + by) * 0.5;
+        if (inBridgeFootprint(rmx, rmy, (bx - ax) / rLen, (by - ay) / rLen)) continue;
+        const rSeg = [ax, ay, bx, by, rLen, hw];
+        const pad = hw + 1.0;
+        addGrid(roadGrid, ROAD_CELL, Math.min(ax, bx) - pad, Math.min(ay, by) - pad, Math.max(ax, bx) + pad, Math.max(ay, by) + pad, rSeg);
+      }
+    }
+  }
+
+  const isParapetMasked = (px, py, pz, brIdx, segIdx) => {
+    const hitBridge = visitGrid(bridgeGrid, CELL, px, py, (other) => {
+      if (other.brIdx === brIdx && Math.abs(other.segIdx - segIdx) <= 1) return false;
+      const sProj = (px - other.ax) * other.tx + (py - other.ay) * other.ty;
+      if (sProj < -0.6 || sProj > other.len + 0.6) return false;
+      const perp = Math.abs((px - other.ax) * (-other.ty) + (py - other.ay) * other.tx);
+      if (perp >= other.fullHw + 0.55) return false;
+      const tOther = clamp(sProj / other.len, 0, 1);
+      const zOther = other.za + (other.zb - other.za) * tOther;
+      return Math.abs(zOther - pz) < 2.2;
+    });
+    if (hitBridge) return true;
+    if (!roadGrid) return false;
+    return visitGrid(roadGrid, ROAD_CELL, px, py, (r) => {
+      const [rax, ray, rbx, rby, rLen, rHw] = r;
+      const dx = rbx - rax, dy = rby - ray;
+      const sProj = ((px - rax) * dx + (py - ray) * dy) / rLen;
+      if (sProj < -0.5 || sProj > rLen + 0.5) return false;
+      const perp = Math.abs((px - rax) * (-dy) + (py - ray) * dx) / rLen;
+      if (perp >= rHw + 0.45) return false;
+      return Math.abs(ground0(px, py) - pz) < 1.4;
+    });
+  };
 
   const pushQuad = (a, b, c, d, color) => {
     const base = pos.length / 3;
@@ -634,7 +730,8 @@ export function bridgeStructures(bridges = [], ground0 = () => 0) {
     }
   };
 
-  for (const br of bridges || []) {
+  for (let brIdx = 0; brIdx < (bridges || []).length; brIdx++) {
+    const br = bridges[brIdx];
     const segs = br.segments || [];
     if (!segs.length) continue;
     let cumSpan = 0;
@@ -647,7 +744,8 @@ export function bridgeStructures(bridges = [], ground0 = () => 0) {
     }
     let nextPierIdx = 0;
 
-    for (const seg of segs) {
+    for (let segIdx = 0; segIdx < segs.length; segIdx++) {
+      const seg = segs[segIdx];
       const ax = seg.ax, ay = seg.ay, bx = seg.bx, by = seg.by;
       const len = seg.len ?? Math.hypot(bx - ax, by - ay);
       if (len < 0.1) continue;
@@ -655,41 +753,89 @@ export function bridgeStructures(bridges = [], ground0 = () => 0) {
       const slabHw = fullHw + 0.38;
       const za = seg.za ?? ground0(ax, ay);
       const zb = seg.zb ?? ground0(bx, by);
+      const tx = (bx - ax) / len, ty = (by - ay) / len;
+      const nx = -ty, ny = tx;
 
-      // 1. 0.65 m concrete deck slab (#b0a898) sitting cleanly under road/sidewalk top
-      const slabTopA = za + 0.08, slabBotA = slabTopA - SLAB_THICK;
-      const slabTopB = zb + 0.08, slabBotB = slabTopB - SLAB_THICK;
-      pushBoxPrism(ax, ay, bx, by, -slabHw, slabHw, slabBotA, slabTopA, slabBotB, slabTopB, COL_SLAB, COL_SLAB, COL_SLAB_UNDERSIDE);
+      // 1. 0.65 m concrete deck slab (#b0a898) clamped on twin bridges so slab edges never bleed across
+      const mx = (ax + bx) * 0.5, my = (ay + by) * 0.5, zMid = (za + zb) * 0.5;
+      let oNeg = -slabHw, oPos = slabHw;
+      visitGrid(bridgeGrid, CELL, mx, my, (other) => {
+        if (other.brIdx === brIdx) return false;
+        const sProj = (mx - other.ax) * other.tx + (my - other.ay) * other.ty;
+        if (sProj < -0.6 || sProj > other.len + 0.6) return false;
+        const tOther = clamp(sProj / other.len, 0, 1);
+        const ox = other.ax + (other.bx - other.ax) * tOther;
+        const oy = other.ay + (other.by - other.ay) * tOther;
+        const zOther = other.za + (other.zb - other.za) * tOther;
+        if (Math.abs(zOther - zMid) >= 2.2) return false;
+        const projLat = (ox - mx) * nx + (oy - my) * ny;
+        if (projLat > 0 && projLat < slabHw + other.fullHw) {
+          oPos = Math.min(oPos, Math.max(fullHw * 0.45, projLat * 0.5 + 0.15));
+        } else if (projLat < 0 && -projLat < slabHw + other.fullHw) {
+          oNeg = Math.max(oNeg, -Math.min(slabHw, Math.max(fullHw * 0.45, -projLat * 0.5 + 0.15)));
+        }
+        return false;
+      });
 
-      // 2. 0.95 m parapets/guardrails outside road+sidewalk half-width (#c8c0b2 lower wall + #8e877a upper guardrail)
+      const slabTopA = za + 0.02, slabBotA = slabTopA - SLAB_THICK;
+      const slabTopB = zb + 0.02, slabBotB = slabTopB - SLAB_THICK;
+      pushBoxPrism(ax, ay, bx, by, oNeg, oPos, slabBotA, slabTopA, slabBotB, slabTopB, COL_SLAB, COL_SLAB, COL_SLAB_UNDERSIDE);
+
+      // 2. 0.95 m parapets/guardrails outside road+sidewalk half-width, masked at junctions and twin bridges
       const pInner = fullHw + 0.04, pOuter = fullHw + 0.34;
       const deckTopA = za + 0.14, deckTopB = zb + 0.14;
       const midParaH = PARAPET_H * 0.72; // 0.684 m concrete parapet + 0.266 m top rail = 0.95 m
+      const nSteps = Math.max(1, Math.ceil(len / 2.5));
       for (const sd of [-1, 1]) {
         const o0 = sd > 0 ? pInner : -pOuter;
         const o1 = sd > 0 ? pOuter : -pInner;
-        pushBoxPrism(ax, ay, bx, by, o0, o1, deckTopA - 0.06, deckTopA + midParaH, deckTopB - 0.06, deckTopB + midParaH, COL_PARAPET, COL_PARAPET);
-        pushBoxPrism(ax, ay, bx, by, o0 - 0.02, o1 + 0.02, deckTopA + midParaH, deckTopA + PARAPET_H, deckTopB + midParaH, deckTopB + PARAPET_H, COL_RAIL, COL_RAIL);
+        const latOff = sd * (fullHw + 0.19);
+        const ptOk = (t) => {
+          const px = ax + (bx - ax) * t + nx * latOff;
+          const py = ay + (by - ay) * t + ny * latOff;
+          const pz = deckTopA + (deckTopB - deckTopA) * t;
+          return !isParapetMasked(px, py, pz, brIdx, segIdx);
+        };
+        let runStart = -1;
+        for (let k = 0; k <= nSteps; k++) {
+          let ok = false;
+          if (k < nSteps) {
+            const t0 = k / nSteps, t1 = (k + 1) / nSteps;
+            ok = ptOk(t0) && ptOk((t0 + t1) * 0.5) && ptOk(t1);
+          }
+          if (ok && runStart < 0) runStart = k;
+          if (!ok && runStart >= 0) {
+            const ts = runStart / nSteps, te = k / nSteps;
+            const rax = ax + (bx - ax) * ts, ray = ay + (by - ay) * ts;
+            const rbx = ax + (bx - ax) * te, rby = ay + (by - ay) * te;
+            const rza = deckTopA + (deckTopB - deckTopA) * ts;
+            const rzb = deckTopA + (deckTopB - deckTopA) * te;
+            pushBoxPrism(rax, ray, rbx, rby, o0, o1, rza - 0.06, rza + midParaH, rzb - 0.06, rzb + midParaH, COL_PARAPET, COL_PARAPET);
+            pushBoxPrism(rax, ray, rbx, rby, o0 - 0.02, o1 + 0.02, rza + midParaH, rza + PARAPET_H, rzb + midParaH, rzb + PARAPET_H, COL_RAIL, COL_RAIL);
+            runStart = -1;
+          }
+        }
       }
 
       // 3. Piers every ~28 m on spans > 24 m extending down to ground0(x, y) - 2.0
       const segEnd = cumSpan + len;
-      const tx = (bx - ax) / len, ty = (by - ay) / len;
       while (nextPierIdx < pierTargets.length && pierTargets[nextPierIdx] <= segEnd + 1e-6) {
         const s = pierTargets[nextPierIdx++];
         const t = clamp((s - cumSpan) / len, 0, 1);
         const px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
         const deckZ = za + (zb - za) * t;
         const yBot = ground0(px, py) - 2.0;
-        const yTop = deckZ + 0.08 - SLAB_THICK + 0.1;
+        const yTop = deckZ + 0.02 - SLAB_THICK + 0.1;
         if (yTop > yBot + 0.2) {
           if (fullHw > 5.5) {
-            const nx = -ty, ny = tx, lat = fullHw * 0.52;
+            const lat = fullHw * 0.52;
             pushPierColumn(px - nx * lat, py - ny * lat, tx, ty, 1.35, 1.35, yBot, yTop);
             pushPierColumn(px + nx * lat, py + ny * lat, tx, ty, 1.35, 1.35, yBot, yTop);
-            // Pier cap beam supporting full deck width
+            // Pier cap beam clamped within [oNeg * 0.9, oPos * 0.9]
             const capAx = px - tx * 0.8, capAy = py - ty * 0.8, capBx = px + tx * 0.8, capBy = py + ty * 0.8;
-            pushBoxPrism(capAx, capAy, capBx, capBy, -(fullHw * 0.82), fullHw * 0.82, yTop - 0.65, yTop, yTop - 0.65, yTop, COL_SLAB, COL_PIER, COL_PIER_BASE);
+            const capNeg = Math.max(oNeg * 0.9, -(fullHw * 0.82));
+            const capPos = Math.min(oPos * 0.9, fullHw * 0.82);
+            pushBoxPrism(capAx, capAy, capBx, capBy, capNeg, capPos, yTop - 0.65, yTop, yTop - 0.65, yTop, COL_SLAB, COL_PIER, COL_PIER_BASE);
           } else {
             pushPierColumn(px, py, tx, ty, 1.3, Math.min(fullHw * 1.15, 2.8), yBot, yTop);
           }

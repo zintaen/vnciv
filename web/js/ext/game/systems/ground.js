@@ -23,7 +23,7 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
   const size = half * 2 + 1200;
   const hasWater = !sea && !!(C.water?.length || C.rivers?.length);
   const hasRelief = w.hasRelief ?? (relief > 15);
-  let gg, tm = null;
+  let gg, wallGeo = null;
   if (!sea && (hasWater || hasRelief)) {
     let waterAt = null;
     if (hasWater) {
@@ -42,7 +42,7 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
     }
     const res = hasWater ? 64 : 48;
     let onRamp = null;
-    if (hasRelief && C.roads?.length) {
+    if (hasRelief && relief > 4 && C.roads?.length) {
       const rampLines = [];
       for (const r of C.roads) {
         if (r[0] > 4 || r.length < 5 || (C.edges?.get(r.src)?.flags & 8)) continue;
@@ -58,7 +58,7 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
         onRamp = (e, n) => rg.clear(e, n, 1) < 0;
       }
     }
-    tm = buildTerrainMesh({
+    const tm = buildTerrainMesh({
       half,
       size,
       res,
@@ -76,6 +76,8 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
     gg.userData.own = true;
     for (const k in gg.attributes) gg.attributes[k].onUpload(drop);
     gg.index?.onUpload(drop);
+    if (tm.walls?.index?.length) wallGeo = geo(tm.walls, false);
+    else if (tm.walls) free(tm.walls.position, tm.walls.color, tm.walls.uv, tm.walls.index);
   } else {
     gg = new PlaneGeometry(size, size, 1, 1);
     gg.rotateX(-Math.PI / 2);
@@ -89,17 +91,18 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
   w.bakeMs = performance.now() - tb0;
   const groundM = new Mesh(gg, surfaced(grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true), SURF.slab)); // (stone slabs, grass and bare soil: lmdraw.js)
   groundM.receiveShadow = true; scene.add(groundM);
-  if (tm?.walls?.index?.length) {
+  if (wallGeo) {
     const qMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
     qMat.userData.pbr = { roughness: 0.88 };
-    const qMesh = new Mesh(geo(tm.walls, false), track(surfaced(grounded(qMat, 0.45), SURF.slab)));
+    const qMesh = new Mesh(wallGeo, track(surfaced(grounded(qMat, 0.45), SURF.slab)));
     qMesh.name = "quays";
     qMesh.receiveShadow = true;
     w.markRefl?.(qMesh);
     scene.add(qMesh);
+    wallGeo = null;
   }
   if (w.osmBridges?.hasBridges) {
-    const sb = bridgeStructures(w.osmBridges.bridges, ground0);
+    const sb = bridgeStructures(w.osmBridges.bridges, ground0, C.roads);
     if (sb.index.length) {
       const bMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
       bMat.userData.pbr = { roughness: 0.86 };
@@ -109,6 +112,8 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
       bMesh.receiveShadow = true;
       w.markRefl?.(bMesh);
       scene.add(bMesh);
+    } else {
+      free(sb.position, sb.color, sb.index);
     }
   }
   const wmat = Object.assign(waterMat(), { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });

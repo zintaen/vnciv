@@ -358,20 +358,48 @@ register("scene", { id: "gate", order: 980, build(w) {
   const realStreet = { walk: null, road: null };
   let cleanTexP = null, cleanStreet = null;
   const pullTex = (clean) => loadTextures(renderer, clean).then((T) => {
-    if (w.disposed) return;
+    if (w.disposed) {
+      for (const t of Object.values(T)) for (const x of Object.values(t)) x?.dispose?.();
+      return;
+    }
+    const kept = new Set(), keptSources = new Set();
+    const keepTex = (x, rep2) => {
+      if (rep2) {
+        const c = releaseTexCpu(keep(x.clone()));
+        c.repeat.set(rep2, rep2);
+        kept.add(c);
+        if (c.source) keptSources.add(c.source);
+        return c;
+      }
+      if (!kept.has(x)) {
+        releaseTexCpu(keep(x));
+        kept.add(x);
+        if (x.source) keptSources.add(x.source);
+      }
+      return x;
+    };
+    const sharedClean = new Map();
     for (const [m, name, mode] of w.texUse) {
       const t = T[name];
       if (!t?.albedo) continue;
-      const own = (x, rep2) => { const c = releaseTexCpu(keep(x.clone())); if (rep2) c.repeat.set(rep2, rep2); return c; };
-      if (mode === 1 && !m.userData.cleanMap) m.userData.cleanMap = own(t.albedo);
-      else if (mode === 3 && !m.roughnessMap) { m.roughnessMap = own(t.albedo, 4.4); m.needsUpdate = true; } // (the glass; every other surface on real: the atlas, lmdraw.js surfaced)
+      if (mode === 1 && !m.userData.cleanMap) {
+        let tex = sharedClean.get(name);
+        if (!tex) { tex = keepTex(t.albedo); sharedClean.set(name, tex); }
+        m.userData.cleanMap = tex;
+      } else if (mode === 3 && !m.roughnessMap) {
+        m.roughnessMap = keepTex(t.albedo, 4.4);
+        m.needsUpdate = true;
+      } // (the glass; every other surface on real: the atlas, lmdraw.js surfaced)
     }
     // the street tiles' sidewalks and carriageways wear the same (detail/draw.js: no seam at the square's edge)
     if (clean) {
-      const st = (n) => T[n]?.albedo ? { map: releaseTexCpu(keep(T[n].albedo.clone())), normalMap: T[n].normal ? releaseTexCpu(keep(T[n].normal.clone())) : null } : null;
+      const st = (n) => T[n]?.albedo ? { map: keepTex(T[n].albedo), normalMap: T[n].normal ? keepTex(T[n].normal) : null } : null;
       cleanStreet ||= { walk: st("paving"), road: st("asphalt") };
     }
-    for (const t of Object.values(T)) for (const x of Object.values(t)) x.dispose();
+    for (const t of Object.values(T)) for (const x of Object.values(t)) {
+      if (!x || kept.has(x) || (x.source && keptSources.has(x.source))) continue;
+      x.dispose();
+    }
   }).catch((e) => console.warn("game: textures", e));
   w.applyTex = (clean) => {
     if (clean && !cleanTexP) cleanTexP = pullTex(true).then(() => { if (!w.disposed && w.lodTier === "clean") swapMaps(true); });

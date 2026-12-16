@@ -96,6 +96,13 @@ export function createDetail(o) {
     for (const m of all) { delete m.userData.look; track(m); }
     return { fac, layer, thing, bridge, wire, fence, kit, all };
   })();
+  const clearStreetTex = () => {
+    lastTex = null;
+    for (const k of ["walk", "road"]) {
+      const m = mats.layer[k];
+      if (m.map || m.normalMap) { m.map = null; m.normalMap = null; m.needsUpdate = true; }
+    }
+  };
   const syncGlass = () => {
     const lookMats = o.look?.(), wl = lookMats?.[MAT.SHOP]?.emissiveIntensity;
     if (wl != null) for (const k2 of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS]) mats.fac[k2].emissiveIntensity = wl;
@@ -222,7 +229,7 @@ export function createDetail(o) {
     if (rv.length) add(ribbons(rv.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.07 }), gr), mats.layer.water);
     yield "water";
     if (tileBridges?.length) {
-      const sb = bridgeStructures(tileBridges, baseLift);
+      const sb = bridgeStructures(tileBridges, baseLift, p.roads);
       if (sb.index.length) {
         const bm = new Mesh(geo(sb, false), mats.bridge);
         bm.castShadow = true;
@@ -508,7 +515,7 @@ export function createDetail(o) {
   function update(mx, my, how) {
     if (dead) return;
     const fr = o.frame(), k = `${fr.x},${fr.y},${o.half()}`, tn = now();
-    if (k !== frameKey) { frameKey = k; for (const e of [...tiles.values()]) { drop(e); e.sim?.close(); tiles.delete(e.key); } last = null; rects(); setMaskFrame(F()); } // (a new scene: its square and frame)
+    if (k !== frameKey) { frameKey = k; clearStreetTex(); for (const e of [...tiles.values()]) { drop(e); e.sim?.close(); tiles.delete(e.key); } last = null; rects(); setMaskFrame(F()); } // (a new scene: its square and frame)
     let moved = false;
     for (const e of [...tiles.values()]) {
       if (!e.born) continue;
@@ -525,10 +532,10 @@ export function createDetail(o) {
     }
     for (const e of tiles.values()) if (e.kit && e.died == null) { const sd = (2 * e.H) / M_; relevel(e, Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd))); }
     if (how === "walk" && !busy && (!last || Math.hypot(mx - last[0], my - last[1]) > 1)) { last = [mx, my]; select(mx, my); }
-    const tx = o.streetTex?.(); // the square's paving and asphalt on the tiles' sidewalks and carriageways (no seam at its edge)
-    if (tx && tx !== lastTex) {
+    const tx = o.streetTex?.() || null; // the square's paving and asphalt on the tiles' sidewalks and carriageways (no seam at its edge)
+    if (tx !== lastTex) {
       lastTex = tx;
-      for (const [k, t] of [["walk", tx.walk], ["road", tx.road]]) {
+      for (const [k, t] of [["walk", tx?.walk], ["road", tx?.road]]) {
         const m = mats.layer[k], next = t?.map || null, nextN = t?.normalMap || null;
         if (m.map !== next) { m.map = next; m.needsUpdate = true; }
         if (m.normalMap !== nextN) { m.normalMap = nextN; if (nextN) m.normalScale.set(0.8, 0.8); m.needsUpdate = true; }

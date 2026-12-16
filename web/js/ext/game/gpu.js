@@ -835,6 +835,33 @@ function build(m, one = false) {
     if (g.box) N.maskShadowNode = bool(true);
   }
 
+  const surfacePbrCoords = (sf, builder) => {
+    const sfTon = sf.kind === "roof" && builder.hasGeometryAttribute("uv") ? uv().x.greaterThan(500.0) : bool(false);
+    let sfQ;
+    if (sf.kind === "roof" && builder.hasGeometryAttribute("uv")) {
+      sfQ = select(sfTon, vec2(uv().y, uv().x.sub(1000.0)).div(sf.alt.tile), uv().div(sf.slot.tile));
+    } else if (sf.kind === "wall") {
+      const sfCr = cross(dFdx(positionWorld), dFdy(positionWorld));
+      const sfCrL = length(sfCr);
+      const sfF = select(sfCrL.greaterThan(1e-9), sfCr.div(sfCrL), normalize(normalWorldGeometry));
+      const sfH = sfF.xz, sfL = length(sfH);
+      sfQ = select(sfL.greaterThan(0.5), vec2(dot(positionWorld.xz, vec2(sfH.y.negate(), sfH.x).div(sfL)), positionWorld.y), vec2(positionWorld.x, positionWorld.z.negate())).div(sf.slot.tile);
+    } else {
+      sfQ = vec2(positionWorld.x, positionWorld.z.negate()).div(sf.slot.tile);
+    }
+    const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
+    const sfM = sf.kind === "wall" && m.map && builder.hasGeometryAttribute("uv")
+      ? smoothstep(0.45, 0.7, dot(texSample(() => m.map, uv(), "map").rgb, vec3(0.3, 0.59, 0.11)))
+      : float(1);
+    return { sfTon, sfQ, dqX, dqY, sfM };
+  };
+  const surfacePbrOrm = (sf, builder) => {
+    const c0 = surfacePbrCoords(sf, builder);
+    const orm0 = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(c0.sfQ).grad(c0.dqX, c0.dqY).rgb;
+    const sfOrm = sf.alt ? select(c0.sfTon, texHandle(() => sf.alt.orm.value, "sfAltOrm", "2d").sample(c0.sfQ).grad(c0.dqX, c0.dqY).rgb, orm0) : orm0;
+    return { ...c0, sfOn: live(() => sf.pbr.on.value), sfOrm };
+  };
+
   // --- Fragment state shared across color / normal / roughness / metalness / emissive ------------------------------
   const frag = {
     rough: null,
@@ -974,18 +1001,15 @@ function build(m, one = false) {
       });
     }
 
-    // Dedicated 1024x1024 world & roof PBR triplets (lmdraw.js surfaced)
+    // Dedicated world, facade & roof PBR triplets (lmdraw.js surfaced)
     if (g.surface?.pbr && isStd) {
-      const sf = g.surface, P = sf.pbr, sfOn = live(() => P.on.value);
-      const sfTon = sf.kind === "roof" && builder.hasGeometryAttribute("uv") ? uv().x.greaterThan(500.0) : bool(false);
-      const sfQ = sf.kind === "roof" && builder.hasGeometryAttribute("uv")
-        ? select(sfTon, vec2(uv().y, uv().x.sub(1000.0)).div(sf.alt.tile), uv().div(sf.slot.tile))
-        : vec2(positionWorld.x, positionWorld.z.negate()).div(sf.slot.tile);
-      const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
-      const orm0 = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
-      const sfOrm = sf.alt ? select(sfTon, texHandle(() => sf.alt.orm.value, "sfAltOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb, orm0) : orm0;
+      const sf = g.surface;
+      const { sfTon, sfQ, dqX, dqY, sfM, sfOn, sfOrm } = surfacePbrOrm(sf, builder);
       const hasMap = !!(m.map && builder.hasGeometryAttribute("uv"));
-      if (hasMap) {
+      if (sf.kind === "wall") {
+        const sfA = texHandle(() => sf.slot.albedo.value, "sfAlb", "2d").sample(sfQ).grad(dqX, dqY).rgb.div(0.842);
+        c.assign(select(sfOn.greaterThan(0.5), c.mul(mix(vec3(1), sfA.mul(mix(float(1), sfOrm.r, 0.35)), sfM.mul(0.88))), c));
+      } else if (hasMap) {
         c.assign(select(sfOn.greaterThan(0.5), c.mul(mix(float(1), sfOrm.r, 0.25)), c));
       } else {
         const alb0 = texHandle(() => sf.slot.albedo.value, "sfAlb", "2d").sample(sfQ).grad(dqX, dqY).rgb.div(0.842);
@@ -1283,22 +1307,31 @@ function build(m, one = false) {
           return clamp(select(glOn.greaterThan(0.5), mix(fPbr.b, max(fPbr.b, gOrm.b.mul(0.65)), float(0.25).add(fWin.mul(0.75))), fPbr.b), 0.0, 1.0);
         })();
       } else {
-        N.roughnessNode = Fn((_, builder) => (builder.hasGeometryAttribute("uv") ? clamp(texSample(() => facPbrHint.pbr, uv(), "facPbr").g, 0.04, 1.0) : float(m.roughness ?? 0.85)))();
-        N.metalnessNode = Fn((_, builder) => (builder.hasGeometryAttribute("uv") ? clamp(texSample(() => facPbrHint.pbr, uv(), "facPbr").b, 0.0, 1.0) : float(m.metalness ?? 0.0)))();
+        N.roughnessNode = Fn((_, builder) => {
+          const baseR = builder.hasGeometryAttribute("uv") ? clamp(texSample(() => facPbrHint.pbr, uv(), "facPbr").g, 0.04, 1.0) : float(m.roughness ?? 0.85);
+          if (g.surface?.pbr) {
+            const { sfOn, sfM, sfOrm } = surfacePbrOrm(g.surface, builder);
+            return clamp(select(sfOn.greaterThan(0.5), mix(baseR, sfOrm.g, sfM), baseR), 0.04, 1.0);
+          }
+          return baseR;
+        })();
+        N.metalnessNode = Fn((_, builder) => {
+          const baseM = builder.hasGeometryAttribute("uv") ? clamp(texSample(() => facPbrHint.pbr, uv(), "facPbr").b, 0.0, 1.0) : float(m.metalness ?? 0.0);
+          if (g.surface?.pbr) {
+            const { sfOn, sfM, sfOrm } = surfacePbrOrm(g.surface, builder);
+            return clamp(select(sfOn.greaterThan(0.5), mix(baseM, sfOrm.b, sfM), baseM), 0.0, 1.0);
+          }
+          return baseM;
+        })();
       }
     } else if (g.surface?.pbr) {
-      const sf = g.surface, P = sf.pbr;
+      const sf = g.surface;
       N.roughnessNode = Fn((_, builder) => {
-        const sfOn = live(() => P.on.value);
-        const sfTon = sf.kind === "roof" && builder.hasGeometryAttribute("uv") ? uv().x.greaterThan(500.0) : bool(false);
-        const sfQ = sf.kind === "roof" && builder.hasGeometryAttribute("uv")
-          ? select(sfTon, vec2(uv().y, uv().x.sub(1000.0)).div(sf.alt.tile), uv().div(sf.slot.tile))
-          : vec2(positionWorld.x, positionWorld.z.negate()).div(sf.slot.tile);
-        const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
-        const orm0 = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
-        const sfOrm = sf.alt ? select(sfTon, texHandle(() => sf.alt.orm.value, "sfAltOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb, orm0) : orm0;
+        const { sfM, sfOn, sfOrm } = surfacePbrOrm(sf, builder);
         const isGrass = !sf.alt && sf.cls === 15;
-        let r = sf.wet ? mix(float(0.86), float(0.96), clamp(sfOrm.g.sub(0.55).div(0.40), 0.0, 1.0)) : sfOrm.g;
+        let r = sf.wet ? mix(float(0.86), float(0.96), clamp(sfOrm.g.sub(0.55).div(0.40), 0.0, 1.0))
+          : sf.kind === "wall" ? mix(float(m.roughness ?? 0.85), sfOrm.g, sfM)
+            : sfOrm.g;
         if (isGrass) {
           const sfMac = lmFbm(positionWorld.xz.mul(0.085)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.26).add(3.7)).mul(0.35));
           r = r.mul(mix(1.08, 0.90, sfMac));
@@ -1313,15 +1346,9 @@ function build(m, one = false) {
         return select(sfOn.greaterThan(0.5), clamp(r, 0.04, 1.0), float(m.roughness ?? 0.85));
       })();
       N.metalnessNode = Fn((_, builder) => {
-        const sfOn = live(() => P.on.value);
-        const sfTon = sf.kind === "roof" && builder.hasGeometryAttribute("uv") ? uv().x.greaterThan(500.0) : bool(false);
-        const sfQ = sf.kind === "roof" && builder.hasGeometryAttribute("uv")
-          ? select(sfTon, vec2(uv().y, uv().x.sub(1000.0)).div(sf.alt.tile), uv().div(sf.slot.tile))
-          : vec2(positionWorld.x, positionWorld.z.negate()).div(sf.slot.tile);
-        const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
-        const orm0 = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
-        const sfOrm = sf.alt ? select(sfTon, texHandle(() => sf.alt.orm.value, "sfAltOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb, orm0) : orm0;
-        return select(sfOn.greaterThan(0.5), clamp(sfOrm.b, 0.0, 1.0), float(m.metalness ?? 0.0));
+        const { sfM, sfOn, sfOrm } = surfacePbrOrm(sf, builder);
+        const sfB = sf.kind === "wall" ? mix(float(m.metalness ?? 0.0), sfOrm.b, sfM) : sfOrm.b;
+        return select(sfOn.greaterThan(0.5), clamp(sfB, 0.0, 1.0), float(m.metalness ?? 0.0));
       })();
     } else if (g.surface?.kind === "lm" && g.surface.tex && g.surface.tile && g.surface.rough && g.surface.metal) {
       const sf = g.surface, T = sf.tex;
@@ -1498,35 +1525,9 @@ function build(m, one = false) {
         const nOffW = select(isLeaf.and(uFolOn.greaterThan(0.5)), leafW, select(isBark.and(uBarkOn.greaterThan(0.5)), barkW, vec3(0)));
         nView.assign(normalize(nView.add(nOffW.transformNormalByViewMatrix(cameraViewMatrix))));
       }
-      if (useFacPbr && builder.hasGeometryAttribute("uv")) {
-        const fPbr = texSample(() => facPbrHint.pbr, uv(), "facPbr").rgb;
-        const fWin = smoothstep(0.25, 0.65, fPbr.r);
-        const dp1 = dFdx(positionWorld), dp2 = dFdy(positionWorld), duv1 = dFdx(uv()), duv2 = dFdy(uv());
-        const det = duv1.x.mul(duv2.y).sub(duv1.y.mul(duv2.x));
-        const Nw0 = normalize(cross(dp1, dp2).add(1e-9));
-        const Vw = positionWorld.sub(cameraPosition);
-        const Nw = select(dot(Nw0, Vw).greaterThan(0), Nw0.negate(), Nw0);
-        const sg = select(det.greaterThan(0), float(1), float(-1));
-        const hasDet = abs(det).greaterThan(1e-8);
-        const fTw = select(hasDet, normalize(dp1.mul(duv2.y).sub(dp2.mul(duv1.y)).mul(sg).add(1e-9)), normalize(cross(vec3(0, 1, 0), Nw).add(1e-9)));
-        const fBw = select(hasDet, normalize(dp2.mul(duv1.x).sub(dp1.mul(duv2.x)).mul(sg).add(1e-9)), normalize(cross(Nw, fTw)));
-        const fn0 = texSample(() => facPbrHint.nrm, uv(), "facNrm").xyz.mul(2).sub(1);
-        let fn = fn0;
-        if (g.glassPbr) {
-          const glOn = live(() => g.glassPbr.on.value);
-          const gn = texHandle(() => g.glassPbr.tex.normal.value, "glNrm", "2d").sample(uv().mul(4.4)).xyz.mul(2).sub(1);
-          fn = select(glOn.greaterThan(0.5), vec3(fn0.xy.add(gn.xy.mul(float(0.45).add(fWin.mul(0.35)))), fn0.z), fn0);
-        }
-        const fnW = fTw.mul(fn.x).add(fBw.mul(fn.y)).mul(float(0.85).mul(float(1).sub(fWin.mul(0.7))));
-        nView.assign(normalize(nView.add(fnW.transformNormalByViewMatrix(cameraViewMatrix))));
-      }
       if (g.surface?.pbr && isStd) {
         const sf = g.surface, P = sf.pbr, sfOn = live(() => P.on.value);
-        const sfTon = sf.kind === "roof" && builder.hasGeometryAttribute("uv") ? uv().x.greaterThan(500.0) : bool(false);
-        const sfQ = sf.kind === "roof" && builder.hasGeometryAttribute("uv")
-          ? select(sfTon, vec2(uv().y, uv().x.sub(1000.0)).div(sf.alt.tile), uv().div(sf.slot.tile))
-          : vec2(positionWorld.x, positionWorld.z.negate()).div(sf.slot.tile);
-        const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
+        const { sfTon, sfQ, dqX, dqY, sfM } = surfacePbrCoords(sf, builder);
         const nrm0 = texHandle(() => sf.slot.normal.value, "sfNrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
         const sfB = sf.alt ? select(sfTon, texHandle(() => sf.alt.normal.value, "sfAltNrm", "2d").sample(sfQ).grad(dqX, dqY).rgb, nrm0) : nrm0;
         const sfN = normalize(normalWorldGeometry).mul(faceDirection);
@@ -1538,9 +1539,10 @@ function build(m, one = false) {
         const isRoadN = !sf.alt && (sf.cls === 7 || sf.cls === 16);
         const sfNear = float(1).sub(smoothstep(16.0, 56.0, length(cameraPosition.sub(positionWorld))));
         const str = sf.kind === "roof" ? float(0.85)
-          : isRoadN ? float(0.82).mul(mix(0.45, 1.0, sfNear))
-            : isGrassN ? float(0.80).mul(mix(0.45, 1.0, sfNear))
-              : float(0.82);
+          : sf.kind === "wall" ? float(0.82).mul(mix(0.45, 1.0, sfNear)).mul(sfM)
+            : isRoadN ? float(0.82).mul(mix(0.45, 1.0, sfNear))
+              : isGrassN ? float(0.80).mul(mix(0.45, 1.0, sfNear))
+                : float(0.82);
         const sfW = normalize(sfN.add(sfT.mul(sfI).mul(sfB.x.mul(2).sub(1)).add(sfB2.mul(sfI).mul(sfB.y.mul(2).sub(1))).mul(str))).toVar();
         if (sf.wet) {
           const uWet = live(() => sf.wet.uWet.value), uRain = live(() => sf.wet.uRain.value), uTm = live(() => sf.wet.uTime.value);
@@ -1604,6 +1606,28 @@ function build(m, one = false) {
           : float(0.8);
         const sfW = normalize(sfN.add(sfT.mul(sfI).mul(sfB.x.mul(2).sub(1)).add(sfB2.mul(sfI).mul(sfB.y.mul(2).sub(1))).mul(sfNStr).mul(sfM)));
         nView.assign(select(lmOn.greaterThan(0.5), sfW.transformNormalByViewMatrix(cameraViewMatrix), nView));
+      }
+      if (useFacPbr && builder.hasGeometryAttribute("uv")) {
+        const fPbr = texSample(() => facPbrHint.pbr, uv(), "facPbr").rgb;
+        const fWin = smoothstep(0.25, 0.65, fPbr.r);
+        const dp1 = dFdx(positionWorld), dp2 = dFdy(positionWorld), duv1 = dFdx(uv()), duv2 = dFdy(uv());
+        const det = duv1.x.mul(duv2.y).sub(duv1.y.mul(duv2.x));
+        const Nw0 = normalize(cross(dp1, dp2).add(1e-9));
+        const Vw = positionWorld.sub(cameraPosition);
+        const Nw = select(dot(Nw0, Vw).greaterThan(0), Nw0.negate(), Nw0);
+        const sg = select(det.greaterThan(0), float(1), float(-1));
+        const hasDet = abs(det).greaterThan(1e-8);
+        const fTw = select(hasDet, normalize(dp1.mul(duv2.y).sub(dp2.mul(duv1.y)).mul(sg).add(1e-9)), normalize(cross(vec3(0, 1, 0), Nw).add(1e-9)));
+        const fBw = select(hasDet, normalize(dp2.mul(duv1.x).sub(dp1.mul(duv2.x)).mul(sg).add(1e-9)), normalize(cross(Nw, fTw)));
+        const fn0 = texSample(() => facPbrHint.nrm, uv(), "facNrm").xyz.mul(2).sub(1);
+        let fn = fn0;
+        if (g.glassPbr) {
+          const glOn = live(() => g.glassPbr.on.value);
+          const gn = texHandle(() => g.glassPbr.tex.normal.value, "glNrm", "2d").sample(uv().mul(4.4)).xyz.mul(2).sub(1);
+          fn = select(glOn.greaterThan(0.5), vec3(fn0.xy.add(gn.xy.mul(float(0.45).add(fWin.mul(0.35)))), fn0.z), fn0);
+        }
+        const fnW = fTw.mul(fn.x).add(fBw.mul(fn.y)).mul(float(0.85).mul(float(1).sub(fWin.mul(0.7))));
+        nView.assign(normalize(nView.add(fnW.transformNormalByViewMatrix(cameraViewMatrix))));
       }
       if (g.leafy) {
         const lw = positionWorld.mul(2.1);

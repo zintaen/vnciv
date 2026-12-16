@@ -63,8 +63,10 @@ function makeTextSprite(text, { color = "#f8fafc", bg = "rgba(15, 23, 42, 0.84)"
 export function createViewer() {
   const cv3 = document.createElement("canvas");
   cv3.id = "view3d";
+  cv3.className = "studio-view3d";
   const cvF = document.createElement("canvas");
   cvF.id = "flat";
+  cvF.className = "studio-flat-canvas";
   cvF.width = 400;
   cvF.height = 400;
 
@@ -131,9 +133,53 @@ export function createViewer() {
   let objB = null;
   let abMode = false;
   let fig = null;
+  let renderTick = null;
+  let studioEnvTex = null;
   let activeMaterials = [];
   const box = new THREE.Box3();
   let flatHeadingTurn = 0;
+
+  function getStudioEnv() {
+    if (studioEnvTex) return studioEnvTex;
+    const pmrem = new THREE.PMREMGenerator(R);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color("#2a3444");
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(20, 24, 16),
+      new THREE.MeshBasicMaterial({ color: "#93abc7", side: THREE.BackSide }),
+    );
+    const floorDisk = new THREE.Mesh(
+      new THREE.CircleGeometry(18, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: "#3b3832" }),
+    );
+    floorDisk.position.y = -4;
+    const topSoftbox = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 14).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: "#fffbf2", side: THREE.DoubleSide }),
+    );
+    topSoftbox.position.set(0, 10, 0);
+    const keyPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, 6),
+      new THREE.MeshBasicMaterial({ color: "#fff4df", side: THREE.DoubleSide }),
+    );
+    keyPanel.position.set(8, 5, 9);
+    keyPanel.lookAt(0, 0, 0);
+    const rimPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(12, 5),
+      new THREE.MeshBasicMaterial({ color: "#c2dbf7", side: THREE.DoubleSide }),
+    );
+    rimPanel.position.set(-9, 4, -8);
+    rimPanel.lookAt(0, 0, 0);
+    envScene.add(skyDome, floorDisk, topSoftbox, keyPanel, rimPanel);
+    studioEnvTex = pmrem.fromScene(envScene, 0.04).texture;
+    envScene.traverse((n) => {
+      n.geometry?.dispose?.();
+      n.material?.dispose?.();
+    });
+    pmrem.dispose();
+    return studioEnvTex;
+  }
 
   function place() {
     const { yaw, pitch, dist, target } = orbit;
@@ -165,7 +211,7 @@ export function createViewer() {
       orbit.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
     } else {
       orbit.yaw -= dx * 0.01;
-      orbit.pitch = Math.max(-0.2, Math.min(1.5, orbit.pitch + dy * 0.01));
+      orbit.pitch = Math.max(-1.15, Math.min(1.5, orbit.pitch + dy * 0.01));
     }
     place();
   };
@@ -367,7 +413,7 @@ export function createViewer() {
     sun.target.position.copy(orbit.baseTarget);
     sun.shadow.camera.updateProjectionMatrix();
     cam.far = Math.max(200, span * 60);
-    cam.near = Math.max(0.01, span / 250);
+    cam.near = Math.max(0.01, Math.min(0.04, span / 250));
     cam.updateProjectionMatrix();
     place();
 
@@ -377,18 +423,18 @@ export function createViewer() {
     applyEnvironment();
   }
 
-  function showObject(o, turn = 0, preserveOrbit = false) {
+  function showObject(o, turn = 0, preserveOrbit = false, boundsTarget = null) {
     clearCurrentObject();
     obj = o;
     scene.add(o);
     o.traverse((n) => {
-      if (n.isMesh) n.castShadow = true;
+      if (n.isMesh && !/_glass$/i.test(n.name) && !n.userData?.noShadow) n.castShadow = true;
     });
     activeMaterials = collectMaterials(o);
     applyWireframe();
 
     o.updateMatrixWorld(true);
-    const b = new THREE.Box3().setFromObject(o);
+    const b = new THREE.Box3().setFromObject(boundsTarget || o);
     if (b.isEmpty()) b.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5));
     boxHelper = new THREE.Box3Helper(b.clone(), "#f4ba17");
     boxHelper.layers.set(1);
@@ -396,6 +442,7 @@ export function createViewer() {
     scene.add(boxHelper);
 
     frameBounds(b, turn, preserveOrbit);
+    return b;
   }
 
   function updateFlatCam() {
@@ -420,7 +467,9 @@ export function createViewer() {
     const w = cv3.clientWidth;
     const h = cv3.clientHeight;
     if (!w || !h) return;
-    if (fig) fig.update(state.animPaused ? 0 : dt * state.animSpeed);
+    const animDt = state.animPaused ? 0 : dt * state.animSpeed;
+    if (fig) fig.update(animDt);
+    if (renderTick) renderTick(dt, animDt);
     if (state.autoRotate && !drag) {
       orbit.yaw += dt * 0.6;
       place();
@@ -545,6 +594,7 @@ export function createViewer() {
   }
 
   async function buildCatalog3d(a, rec, { pair = 0, lod = 0, turn = 0, preserveOrbit = false, clip = null } = {}) {
+    renderTick = null;
     const built = await buildCatalogObject(a, rec, { pair, lod, clip });
     fig = built.loadedFig;
     showObject(built.object, turn, preserveOrbit);
@@ -707,6 +757,7 @@ export function createViewer() {
   }
 
   function showStagedUpload(staged, opts = {}, turn = 0, preserveOrbit = true) {
+    renderTick = null;
     fig = null;
     const { root, size, min } = buildStagedRoot(staged, opts);
     showObject(root, turn, preserveOrbit);
@@ -714,6 +765,7 @@ export function createViewer() {
   }
 
   async function showSideBySideForCatalog(a, rec, staged, opts = {}, { pair = 0, lod = 0, turn = 0, preserveOrbit = true } = {}) {
+    renderTick = null;
     const built = await buildCatalogObject(a, rec, { pair, lod });
     const stagedBuilt = buildStagedRoot(staged, opts);
     clearCurrentObject();
@@ -791,6 +843,26 @@ export function createViewer() {
       fig.play(C.hasClip(clipName) ? clipName : "idle", 0.15);
     },
     refreshTheme: () => applyEnvironment(),
+    getStudioEnv,
+    showExternalObject: (o, { turn = 0, preserveOrbit = false, boundsTarget = null } = {}) => {
+      fig = null;
+      return showObject(o, turn, preserveOrbit, boundsTarget);
+    },
+    setCameraPose: (eye, target) => {
+      orbit.target.set(target.x, target.y, target.z);
+      const dx = eye.x - target.x;
+      const dy = eye.y - target.y;
+      const dz = eye.z - target.z;
+      orbit.dist = Math.max(0.05, Math.hypot(dx, dy, dz));
+      orbit.pitch = Math.max(-1.45, Math.min(1.5, Math.asin(Math.max(-0.999, Math.min(0.999, dy / orbit.dist)))));
+      orbit.yaw = Math.atan2(dx, dz);
+      place();
+    },
+    setRenderTick: (fn) => { renderTick = typeof fn === "function" ? fn : null; },
+    refreshMaterials: () => {
+      activeMaterials = obj ? [...collectMaterials(obj), ...(objB ? collectMaterials(objB) : [])] : [];
+      applyWireframe();
+    },
     buildCatalog3d,
     parseUploadedGlb,
     showStagedUpload,

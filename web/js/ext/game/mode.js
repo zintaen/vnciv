@@ -313,7 +313,7 @@ class Session {
     const soft = isSoft || (!gpu && isSoftwareGpu(rendererName(this.world.renderer)));
     this._rekind = lifeMod ? (ms) => { if (this.world && this.C) this.world.setLifeKinds?.(lifeMod.kindsFor(this.C, lifeVm, ms ?? Date.now())); } : null;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
-    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
+    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
     this._syncDrs();
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this), onMapillary: this.onMapillary.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
@@ -326,9 +326,9 @@ class Session {
     const st = this.save.pos?.city === id ? this.save.pos : this.world.start;
     [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.camT = null; this.vel = [0, 0]; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
     this.yaw = st.yaw; this.ph = this.face = this.yaw;
-    const liveWorldP = this.live.onWorld(this.world, C);
+    this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
-    const liveInitP = this.live.init(this.lookCode()).then((ok) => {
+    this.live.init(this.lookCode()).then((ok) => {
       if (ok && S === this && this.C === C) {
         if (!finalFigure(this.me)) this.setLook(this.lookCode());
         const w0 = this.world;
@@ -362,11 +362,6 @@ class Session {
     try {
       const isClean = gfxGet() === "plain" || gfxGet() === "clean" || this.world.lodTier === "clean" || this.look?.state?.().tier === "clean";
       import("./world/ktx2.js").then((k) => k.prewarmKtx2?.()).catch(() => {});
-      if (!gpu) {
-        await Promise.race([Promise.all([liveInitP, liveWorldP]).catch(() => {}), new Promise((r) => setTimeout(r, 12000))]);
-        if (S !== this || this.C !== C) return false;
-        this.update(0, performance.now() / 1000);
-      }
       if (!isClean) {
         await this.world.prewarmPbr?.(nextTurn);
         if (S !== this || this.C !== C) return false;
@@ -381,13 +376,15 @@ class Session {
         } else if (gpu && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
           await this.world.renderer.compileAsync(this.world.scene, this.world.camera);
         }
-        if (!gpu && S === this && this.C === C && this.world) {
-          // Warm-draw frustum-visible scene + crowd + vehicles + labels before hiding .gm-loading
-          // so post-load frames on software / non-parallel WebGL do not stall the main thread.
+        if (soft && S === this && this.C === C && this.world) {
+          // On software WebGL (SwiftShader/llvmpipe), warm-draw and flush the GPU queue before
+          // hiding .gm-loading so JIT shader compilation finishes inside the load window instead
+          // of stalling the first post-load rAF frames.
           await nextTurn();
           if (S === this && this.C === C && this.world) {
             this.clearTop();
             this.world.draw(this.camD ?? this.dist);
+            this.world.renderer?.getContext?.()?.finish?.();
           }
         }
       } catch { /* compiled on first draw instead */ }

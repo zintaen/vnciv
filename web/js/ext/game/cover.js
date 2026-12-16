@@ -807,8 +807,8 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
       arrs[kindIdx].push(x, y, z, yaw, sx, sy, cIdx);
     };
 
-    // 1. Lush Sunwind grass, wildflower & sunflower clusters on city parks, waterbanks, and countryside meadows (step = 0.66m)
-    const step = 0.66;
+    // 1. Lush Sunwind grass, wildflower & sunflower clusters on city parks, waterbanks, and countryside meadows (step = 0.66m; 1.32m on clean tier)
+    const step = world.lodTier === "clean" ? 1.32 : 0.66;
     const i0 = Math.floor(xMin / step), i1 = Math.floor((xMax - 1e-6) / step);
     const j0 = Math.floor(yMin / step), j1 = Math.floor((yMax - 1e-6) / step);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {

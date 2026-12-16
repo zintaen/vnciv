@@ -996,41 +996,71 @@ def hair_cards(bid, style, col, n=120, seed=5):
 
 # --- outfits (each a function of a Dresser; paint A / B as noted) -----------------------------------------------------
 def shoes(D, col=DARK):
-    D.garment("shoes", D.feet(ANKLE + 0.035), col, off=0.007, ratio=0.1, floor=0.0, fab="leather")
+    GM.footwear(D, "dress", col)
 
 
-def sandals(D, col="#3b2f28"):
-    """Clean Vietnamese flip-flop/sandal soles + curved dorsal straps (full foot length, seated flush at y=0.0)."""
+def sandals(D, col="#3b2f28", style="thong"):
+    """Contoured anatomical Vietnamese sandal/flip-flop/quai-hậu soles & straps (strictly flush at y=0.0)."""
     B = D.B
     for s in ("L", "R"):
         fb = B.body[B.W18[B.body, HU.BI[f"foot_{s}"]] > 0.5]
         fp = D.V[fb]
         x0, x1 = float(fp[:, 0].min()), float(fp[:, 0].max())
         z0, z1 = float(fp[:, 2].min()), float(fp[:, 2].max())
-        cx = 0.5 * (x0 + x1)
-        z_lo = z0 - 0.005
-        z_hi = z1 + 0.003
-        cz = 0.5 * (z_lo + z_hi)
-        z_len = max(0.20, z_hi - z_lo)
-        w_so = max(0.072, (x1 - x0) * 0.96)
-        V_so, F_so = P(hs_bevel(box(w_so, 0.0065, z_len), 0.0022, 1), M(cx, 0.00325, cz))
-        V_so_arr = np.asarray(V_so, dtype=float)
-        V_so_arr[:, 1] = np.maximum(V_so_arr[:, 1], 0.0)
-        D.add_mesh("sandals", V_so_arr, F_so, col, f"foot_{s}", fab="leather", ratio=1.0)
+        cx, fw, fd = 0.5 * (x0 + x1), max(0.068, (x1 - x0) * 0.98), max(0.20, (z1 - z0) + 0.008)
+        z_lo, z_hi = z0 - 0.005, z1 + 0.003
+        prof = [
+            (z_lo, 0.34 * fw),
+            (z_lo + 0.22 * fd, 0.39 * fw),
+            (z_lo + 0.44 * fd, 0.32 * fw),
+            (z_lo + 0.68 * fd, 0.49 * fw),
+            (z_lo + 0.88 * fd, 0.44 * fw),
+            (z_hi, 0.26 * fw),
+        ]
+        n_p = len(prof)
+        ring_xz = [(cx - w_i, z_i) for z_i, w_i in prof] + [(cx + w_i, z_i) for z_i, w_i in reversed(prof)]
+        m_r = len(ring_xz)
+        sh = 0.0075 if style == "quai_hau" else 0.0065
+        V_so = [(px, 0.0, pz) for px, pz in ring_xz] + [(px, sh, pz) for px, pz in ring_xz]
+        F_so = []
+        for k in range(m_r):
+            k2 = (k + 1) % m_r
+            F_so.append((k, k2, k2 + m_r, k + m_r))
+        for k in range(n_p - 1):
+            r0, r1, l0, l1 = k, k + 1, m_r - 1 - k, m_r - 2 - k
+            F_so.append((r0, l0, l1, r1))
+            F_so.append((r0 + m_r, r1 + m_r, l1 + m_r, l0 + m_r))
+        F_so.append((0, 1, m_r - 2, m_r - 1))
+        F_so.append((n_p - 1, n_p, n_p + 1, n_p - 2))
+        D.add_mesh("sandals", np.asarray(V_so, dtype=float), F_so, col, f"foot_{s}", fab="leather", ratio=1.0)
         zm = z0 + 0.58 * (z1 - z0)
         inst = fp[np.abs(fp[:, 2] - zm) < 0.025]
         y_top = float(inst[:, 1].max()) + 0.004 if len(inst) else 0.038
         sx_sign = 1.0 if s == "L" else -1.0
-        y_base = 0.005
         st_pts = [
-            (x0 + 0.004, y_base, zm - 0.005),
+            (x0 + 0.004, 0.005, zm - 0.005),
             (cx - 0.024, y_top - 0.003, zm + 0.004),
             (cx + 0.004 * sx_sign, y_top + 0.005, zm + 0.012),
             (cx + 0.024, y_top - 0.003, zm + 0.004),
-            (x1 - 0.004, y_base, zm - 0.005),
+            (x1 - 0.004, 0.005, zm - 0.005),
         ]
-        V_st, F_st = P(sweep(st_pts, 0.0052, 6), M())
+        V_st, F_st = P(sweep(st_pts, 0.0052, 5), M())
         D.add_mesh("strap", V_st, F_st, col, f"foot_{s}", fab="leather", ratio=1.0)
+        if style == "quai_hau":
+            za = z0 + 0.14 * fd
+            yh = float(fp[np.abs(fp[:, 2] - za) < 0.030, 1].max()) if len(fp) else 0.055
+            yh = min(ANKLE + 0.012, max(0.042, yh * 0.72))
+            hs_pts = [
+                (x0 + 0.005, 0.006, z0 + 0.25 * fd),
+                (cx - 0.030, yh, z0 + 0.04 * fd),
+                (cx, yh + 0.004, z0 - 0.004),
+                (cx + 0.030, yh, z0 + 0.04 * fd),
+                (x1 - 0.005, 0.006, z0 + 0.25 * fd),
+            ]
+            V_hs, F_hs = P(sweep(hs_pts, 0.0046, 5), M())
+            D.add_mesh("shoe_trim", V_hs, F_hs, col, f"foot_{s}", fab="leather", ratio=1.0)
+            V_bk, F_bk = P(box(0.008, 0.012, 0.014), M(cx + sx_sign * 0.034, yh * 0.88, z0 + 0.18 * fd))
+            D.add_mesh("buckle", V_bk, F_bk, "#d6b85a", f"foot_{s}", mat=0, ratio=1.0)
 
 
 def trousers(D, tint=2, col=W, cuff=None, loose=False, waist=None, fab="khaki", off=None, flare=None, ratio=0.35, straight_leg=None):
@@ -1340,6 +1370,9 @@ def aodai(D):
     (side slits) to mid-calf on the flap bones, cleanly overlapped so trousers never clip."""
     shirt(D, "long", hem=D.y["waist"] - 0.045, neck=-0.005, front_drop=0.0, off=0.010, fab="silk", binding=False, ratio=0.52)
     collar(D, h=0.040, off=0.008, fab="silk", style="mandarin")
+    cb = _snap_on_trunk(D, [(0.0, D.y["neck"] - 0.018, D.neck_z + 0.14)], offset=0.004, piece_names=("collar", "top"), clamp_z_front=True)[0]
+    Vc, Fc = P(sphere(0.0045, 6, 4), M(*cb, 0, 0, 0, 1.0, 1.0, 0.55))
+    D.add_mesh("button", Vc, Fc, "#f3efe4", "spine", mat=0)
     top_p = next(p for p in reversed(D.pieces) if p.name == "top")
     y0 = REST["flap_F"].y + 0.015
     top_waist = top_p.V[np.abs(top_p.V[:, 1] - y0) < 0.03]
@@ -1372,12 +1405,16 @@ def aodai(D):
 
 
 def ao_ba_ba(D, tint=1, col=W, fab="cotton"):
-    """áo bà ba: snug round-neck long-sleeved tunic draped past the hip with crisp buttoned front placket."""
+    """áo bà ba: snug round-neck long-sleeved tunic draped past the hip with crisp buttoned front placket & twin patch pockets."""
     hem = D.y["hip"] - 0.095
     shirt(D, "long", hem=hem, neck=0.025, front_drop=0.032, off=0.017, tint=tint, col=col, smooth=8, fab=fab,
-          hem_flare=(D.y["waist"], hem, 0.018), ratio=0.48)
+          hem_flare=(D.y["waist"], hem, 0.018), ratio=0.46)
     _placket(D, col=col, tint=tint, y_bot=hem + 0.03, fab=fab)
     buttons(D, 5, "#dcd6c8")
+    for sx in (1, -1):
+        pk = _snap_on_trunk(D, [(sx * 0.090, D.y["waist"] - 0.055, D.neck_z + 0.16)], offset=0.0035, piece_names=("top",), clamp_z_front=True)[0]
+        Vp, Fp = P(hs_bevel(box(0.058, 0.064, 0.009), 0.002, 1), M(*pk, 0.04, sx * 0.18, 0))
+        D.add_mesh("pocket", Vp, Fp, col, D.nearest_w(Vp), tint=tint, fab=fab, ratio=1.0)
 
 
 def hi_vis(D):
@@ -1402,10 +1439,17 @@ def tie(D, col="#7a2a2a"):
     D.add_mesh("tie", Vk, Fk, col, "spine", ratio=1.0)
 
 
-def belt(D, col="#2d221b"):
+def belt(D, col="#2d221b", buckle_col="#d8b23c"):
     y = D.y["waist"] - 0.035
     m = D.bottom(y + 0.018, y - 0.018)
-    D.garment("belt", m, col, off=0.012, cover=False, ratio=0.5, fab="leather")
+    D.garment("belt", m, col, off=0.012, cover=False, ratio=0.42, fab="leather")
+    bz = _snap_on_trunk(D, [(0.0, y, D.neck_z + 0.16)], offset=0.007, piece_names=("belt", "trousers", "top"), clamp_z_front=True)[0]
+    V_bk, F_bk = P(hs_bevel(box(0.040, 0.028, 0.008), 0.0018, 1), M(*bz))
+    D.add_mesh("buckle", V_bk, F_bk, buckle_col, "hips", mat=0)
+    for sx in (-0.045, 0.045):
+        lp = _snap_on_trunk(D, [(sx, y, D.neck_z + 0.15)], offset=0.005, piece_names=("belt", "trousers"), clamp_z_front=True)[0]
+        Vl, Fl = P(box(0.009, 0.032, 0.008), M(*lp, 0, sx * 2.2, 0))
+        D.add_mesh("buckle", Vl, Fl, col, "hips", fab="leather", ratio=1.0)
 
 
 def red_scarf(D):
@@ -1463,6 +1507,8 @@ def backpack(D):
         sn_str = _snap_on_trunk(D, raw_str, offset=0.0055, piece_names=("top",))
         V, F = P(sweep(sn_str.tolist(), 0.0065, 6), M())
         D.add_mesh("backpack_strap", V, F, "#2b303a", D.nearest_w(V), fab="canvas")
+        V_c, F_c = P(hs_bevel(box(0.020, 0.022, 0.010), 0.002, 1), M(*(sn_str[3] + [0.0, 0.0, 0.004])))
+        D.add_mesh("buckle", V_c, F_c, "#1e2024", D.nearest_w(V_c), fab="plastic")
 
 
 # --- skirts, bands, wraps (everyday sets and the ethnic dress of CHARS.md "Ethnic dress references") ------------------
@@ -1543,20 +1589,32 @@ def silver_ring(D, r=0.006):
 CHARS = []  # (id, body, fn, meta)
 
 
-GM.bind_helpers(drape=drape, drape_cloth=drape_cloth, skirt=skirt, skirt_w=skirt_w, sandals=sandals)
+GM.bind_helpers(drape=drape, drape_cloth=drape_cloth, skirt=skirt, skirt_w=skirt_w, sandals=sandals, neck_loop=neck_loop)
+
+SECTORS = {
+    "safety": "An ninh & Trật tự",
+    "health_edu": "Y tế & Giáo dục",
+    "office_tech": "Văn phòng & Công nghệ",
+    "transport": "Giao thông & Vận tải",
+    "food_service": "Ẩm thực & Dịch vụ",
+    "trades_env": "Kỹ thuật, Xây dựng & Môi trường",
+    "agri_culture_life": "Nông nghiệp, Văn hóa & Đời sống",
+}
 
 
 def char(cid, bid, note, paints, skin=1, hair_style="short", hat=None, props=(), alias=None, role="adult", hair_col=HAIR,
-         life=None, face=None, glasses=None):
+         life=None, face=None, glasses=None, sector=None, label_vi=None):
     """life: where the living layers place this character (schema of vnkit_d.py's LIFE: regions, where, months, hours,
     weather, group, share; ethnic dress also `people` and `source`), written to chars.json characters[id].life."""
+    assert sector in SECTORS, f"{cid}: invalid sector {sector!r}"
+    assert label_vi and isinstance(label_vi, str), f"{cid}: label_vi required"
     fid = face or ("face_" + bid if ("face_" + bid) in FACES else next(k for k, v in FACES.items() if v["body"] == bid))
     assert FACES[fid]["body"] == bid, f"{cid}: face {fid} targets {FACES[fid]['body']}, not {bid}"
 
     def deco(fn):
         CHARS.append((cid, bid, fn, dict(note=note, paints=list(paints), skin=SKINS[skin], hair=hair_style, hair_col=hair_col,
                                          hat=hat, props=list(props), alias=alias or {}, role=role, body=bid,
-                                         face=fid, glasses=glasses,
+                                         face=fid, glasses=glasses, sector=sector, label_vi=label_vi,
                                          life=dict(dict(cls="people", regions=None, months=None, hours=None, weather=None, group=[1, 2]), **(life or {})))))
         return fn
     return deco
@@ -1611,28 +1669,33 @@ def _uniform_top(D, col=W, tint=1, sleeve="short", fab="cotton", tab_col="#b8282
     buttons(D, 4, btn_col)
 
 
-@char("man", "m1", "man: crisp crew-neck tee (paint A), straight chinos (paint B), sneakers", ("#3f7cc0", "#2b2a33"), face="face_m1")
+@char("man", "m1", "man: crisp crew-neck tee (paint A), straight chinos (paint B), sneakers", ("#3f7cc0", "#2b2a33"), face="face_m1",
+      sector="agri_culture_life", label_vi="Thanh niên phố")
 def c_man(D):
     shirt(D, "short", neck=0.03, front_drop=0.04, binding=True)
+    GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=False, side="L")
     GM.trousers_tailored(D, "straight", fab="denim")
     GM.footwear(D, "sneakers", "#2b2e36", "#eceae2")
 
 
-@char("woman", "f1", "woman: tailored blouse (paint A), straight trousers (paint B), sandals, long hair", ("#d9667a", "#3b4f74"), skin=0, hair_style="long", face="face_f1")
+@char("woman", "f1", "woman: tailored blouse (paint A), straight trousers (paint B), sandals, long hair", ("#d9667a", "#3b4f74"), skin=0, hair_style="long", face="face_f1",
+      sector="agri_culture_life", label_vi="Phụ nữ trẻ")
 def c_woman(D):
     shirt(D, "short", neck=0.035, front_drop=0.05, binding=True)
     GM.trousers_tailored(D, "straight", fab="cotton")
-    sandals(D)
+    sandals(D, style="quai_hau")
 
 
-@char("aodai", "f1", "áo dài (paint A) with front and back panels on their own bones, white trousers, sandals", ("#c23b4e", "#f7f3ea"), skin=0, hair_style="long", face="face_f5")
+@char("aodai", "f1", "áo dài (paint A) with front and back panels on their own bones, white trousers, sandals", ("#c23b4e", "#f7f3ea"), skin=0, hair_style="long", face="face_f5",
+      sector="agri_culture_life", label_vi="Phụ nữ mặc áo dài")
 def c_aodai(D):
     aodai(D)
     trousers(D, tint=0, col="#f7f3ea", loose=True, off=0.008, flare=0.014, waist=REST["flap_F"].y + 0.02, fab="silk", ratio=0.38, straight_leg=False)
-    sandals(D, "#d9c7a8")
+    sandals(D, "#d9c7a8", style="quai_hau")
 
 
-@char("farmer", "m1", "farmer: áo bà ba (paint A), khăn rằn, rolled calf trousers (paint B), sandals, nón lá", ("#4a4038", "#2a2622"), skin=2, hat="hat_nonla", face="face_m7")
+@char("farmer", "m1", "farmer: áo bà ba (paint A), khăn rằn, rolled calf trousers (paint B), sandals, nón lá", ("#4a4038", "#2a2622"), skin=2, hat="hat_nonla", face="face_m7",
+      sector="agri_culture_life", label_vi="Nông dân (Nam)")
 def c_farmer(D):
     ao_ba_ba(D)
     GM.trousers_tailored(D, "rolled", loose=True, fab="cotton", ratio=0.40)
@@ -1640,51 +1703,59 @@ def c_farmer(D):
     khan_ran(D)
 
 
-@char("vendor", "f2", "street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole", ("#6d8f6a", "#2a2622"), skin=1, hair_style="bun", hat="hat_nonla", face="face_f2")
+@char("vendor", "f2", "street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole", ("#6d8f6a", "#2a2622"), skin=1, hair_style="bun", hat="hat_nonla", face="face_f2",
+      sector="food_service", label_vi="Tiểu thương / Bán hàng rong")
 def c_vendor(D):
     ao_ba_ba(D)
     trousers(D, loose=True, straight_leg=False)
     sandals(D)
 
 
-@char("office", "m1", "office worker: tailored long-sleeved collared shirt (paint A) tucked in, tie, belt, straight trousers (paint B), dress shoes", ("#f3f1ec", "#2f3542"), face="face_m1")
+@char("office", "m1", "office worker: tailored long-sleeved collared shirt (paint A) tucked in, tie, belt, straight trousers (paint B), dress shoes", ("#f3f1ec", "#2f3542"), face="face_m1",
+      sector="office_tech", label_vi="Nhân viên văn phòng (Nam)")
 def c_office(D):
-    shirt(D, "long", tucked=True, neck=-0.012, front_drop=0.0, ratio=0.52)
+    shirt(D, "long", tucked=True, neck=-0.012, front_drop=0.0, ratio=0.50)
     collar(D, h=0.034)
     _placket(D, col=W, tint=1, fab="cotton")
     buttons(D, 4, "#e6e2d8")
-    GM.trousers_tailored(D, "straight", fab="wool", ratio=0.44)
+    GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=False, side="L", pens=True)
+    GM.trousers_tailored(D, "straight", fab="wool", ratio=0.42)
     belt(D)
     tie(D)
     GM.footwear(D, "dress", "#221e1b")
 
 
-@char("worker", "m2", "construction worker: long work shirt (paint A), hi-vis vest, cargo trousers with knee pads (paint B), boots, hard hat", ("#3b5a7a", "#3a3d46"), skin=2, hat="hat_hard", face="face_m2")
+@char("worker", "m2", "construction worker: long work shirt (paint A), hi-vis vest, cargo trousers with knee pads (paint B), boots, hard hat", ("#3b5a7a", "#3a3d46"), skin=2, hat="hat_hard", face="face_m2",
+      sector="trades_env", label_vi="Công nhân xây dựng")
 def c_worker(D):
-    shirt(D, "long", tucked=True, neck=0.018, front_drop=0.03, smooth=4, ratio=0.68)
+    shirt(D, "long", tucked=True, neck=0.018, front_drop=0.03, smooth=4, ratio=0.45)
     hi_vis(D)
-    GM.trousers_tailored(D, "cargo", fab="canvas", cargo_pockets=True, knee_pads=True)
+    GM.trousers_tailored(D, "cargo", fab="canvas", ratio=0.34, cargo_pockets=True, knee_pads=True)
+    GM.utility_belt(D, belt_col="#2a221c", tool_loops=True, pouches=1)
     GM.footwear(D, "boots", "#3a3029", boot_h=0.095)
 
 
 @char("elder", "el", "elderly woman: raw silk áo bà ba (paint A), wide trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
       ("#4a3b4f", "#2e2a28"), skin=1, hair_style="bun", props=["prop_cane"], alias={"idle": "idle_old", "walk": "walk_old", "run": "walk_old", "sprint": "walk_old"},
-      role="elderly", hair_col="#b9b6ae", face="face_el")
+      role="elderly", hair_col="#b9b6ae", face="face_el", sector="agri_culture_life", label_vi="Bà cụ (Áo bà ba)")
 def c_elder(D):
     ao_ba_ba(D, fab="raw_silk")
     trousers(D, loose=True, fab="raw_silk", straight_leg=False)
     sandals(D)
 
 
-@char("farmer_f", "f1", "farmer (woman): áo bà ba (paint A), khăn rằn, rolled calf trousers (paint B), sandals, nón lá", ("#3d4a5c", "#2a2622"), skin=2, hair_style="bun", hat="hat_nonla", face="face_f1")
+@char("farmer_f", "f1", "farmer (woman): áo bà ba (paint A), khăn rằn, rolled calf trousers (paint B), sandals, nón lá", ("#3d4a5c", "#2a2622"), skin=2, hair_style="bun", hat="hat_nonla", face="face_f1",
+      sector="agri_culture_life", label_vi="Nông dân (Nữ)")
 def c_farmer_f(D):
     c_farmer(D)
 
 
-@char("office_f", "f1", "office worker (woman): long-sleeved silk blouse (paint A) tucked in, belt, straight wool trousers (paint B), shoes", ("#f1ece4", "#2f3542"), skin=0, hair_style="long", face="face_f5")
+@char("office_f", "f1", "office worker (woman): long-sleeved silk blouse (paint A) tucked in, silk neck scarf, belt, straight wool trousers (paint B), shoes", ("#f1ece4", "#2f3542"), skin=0, hair_style="long", face="face_f5",
+      sector="office_tech", label_vi="Nhân viên văn phòng (Nữ)")
 def c_office_f(D):
     shirt(D, "long", tucked=True, neck=0.02, front_drop=0.04, fab="silk")
     collar(D, h=0.030, fab="silk")
+    GM.neck_scarf(D, "#b83042")
     GM.trousers_tailored(D, "straight", fab="wool")
     belt(D)
     GM.footwear(D, "dress", "#221e1b")
@@ -1700,7 +1771,8 @@ def poncho(D):
     collar(D, col=W, tint=1, h=0.042, off=0.010, fab="raincoat", style="mandarin")
 
 
-@char("rider", "m2", "motorbike rider in a rain poncho (paint A) over straight trousers (paint B), helmet", ("#3f7cc0", "#3a3d46"), skin=1, hat="hat_helmet", face="face_m2")
+@char("rider", "m2", "motorbike rider in a rain poncho (paint A) over straight trousers (paint B), helmet", ("#3f7cc0", "#3a3d46"), skin=1, hat="hat_helmet", face="face_m2",
+      sector="transport", label_vi="Người đi xe máy (Áo mưa)")
 def c_rider(D):
     poncho(D)
     GM.trousers_tailored(D, "straight", fab="denim")
@@ -1708,10 +1780,12 @@ def c_rider(D):
 
 
 @char("child", "ch", "school child: white collared shirt, navy straight trousers, red scarf, backpack (paint A); own walk, run and `play` (hops)", ("#e05a3a", "#24304f"),
-      role="child", alias={"walk": "walk_child", "run": "run_child", "sprint": "run_child"}, face="face_ch")
+      role="child", alias={"walk": "walk_child", "run": "run_child", "sprint": "run_child"}, face="face_ch",
+      sector="health_edu", label_vi="Học sinh tiểu học")
 def c_child(D):
     shirt(D, "short", tint=0, col="#f7f5ef", neck=-0.008, front_drop=0.0, ratio=0.45)
     collar(D, col="#f7f5ef", tint=0, h=0.028, fab="cotton", style="folded")
+    GM.chest_pockets(D, col="#f7f5ef", tint=0, fab="cotton", flaps=False, side="L")
     GM.trousers_tailored(D, "straight", tint=0, col="#24304f", fab="cotton", ratio=0.38)
     GM.footwear(D, "sneakers", "#252a38", "#e9e6e0")
     red_scarf(D)
@@ -1726,7 +1800,8 @@ def floral(V):
 
 
 @char("pyjama_f", "f1", "woman in a bộ đồ bộ: matching flower-print short-sleeved top and loose trousers (paint A), flip-flops", ("#d77a8c", "#d77a8c"), skin=1, hair_style="long",
-      life=dict(where=["city", "town", "market", "village"], hours=[5, 22], group=[1, 3], share=0.12), face="face_f1")
+      life=dict(where=["city", "town", "market", "village"], hours=[5, 22], group=[1, 3], share=0.12), face="face_f1",
+      sector="agri_culture_life", label_vi="Phụ nữ mặc đồ bộ")
 def c_pyjama_f(D):
     shirt(D, "short", neck=0.035, front_drop=0.04)
     D.pieces[-1].C *= floral(D.pieces[-1].V)[:, None]
@@ -1737,7 +1812,8 @@ def c_pyjama_f(D):
 
 @char("sunjacket_f", "f1", "woman in an áo chống nắng: long-sleeved hooded sun jacket (paint A), cloth face mask, wrap skirt to the ankle (paint B), sandals",
       ("#e7a9b8", "#4b5a78"), skin=1, hair_style="shaved",
-      life=dict(where=["city", "town", "highway", "market"], hours=[7, 17], weather="dry", group=[1, 2], share=0.12), face="face_f1")
+      life=dict(where=["city", "town", "highway", "market"], hours=[7, 17], weather="dry", group=[1, 2], share=0.12), face="face_f1",
+      sector="transport", label_vi="Phụ nữ mặc áo chống nắng")
 def c_sunjacket_f(D):
     shirt(D, "long", hem=D.y["hip"] - 0.06, neck=0.0, front_drop=0.0, off=0.02, smooth=10)
     trousers(D, loose=True, straight_leg=False)
@@ -1750,20 +1826,23 @@ def c_sunjacket_f(D):
 
 
 @char("shorts_m", "m1", "man in a T-shirt (paint A) and tailored knee-length shorts (paint B), sandals", ("#e4a33a", "#4a5a6a"), skin=2,
-      life=dict(where=["city", "town", "village", "coast", "market"], months=[4, 5, 6, 7, 8, 9, 10], weather="dry", group=[1, 3], share=0.15), face="face_m7")
+      life=dict(where=["city", "town", "village", "coast", "market"], months=[4, 5, 6, 7, 8, 9, 10], weather="dry", group=[1, 3], share=0.15), face="face_m7",
+      sector="agri_culture_life", label_vi="Nam mặc đồ thường ngày")
 def c_shorts_m(D):
     shirt(D, "short", neck=0.03, front_drop=0.04, binding=True)
     GM.trousers_tailored(D, "shorts", fab="khaki")
-    sandals(D, "#2b2a33")
+    sandals(D, "#2b2a33", style="quai_hau")
 
 
 @char("elder_m", "el_m", "older man: linen short-sleeved shirt (paint A) with buttons, straight trousers (paint B), cap, sandals", ("#f2f0ea", "#3a3631"), skin=2, hat="hat_cap",
-      hair_col="#9c978f", life=dict(where=["city", "town", "village", "market"], hours=[5, 20], group=[1, 3], share=0.1), face="face_el_m")
+      hair_col="#9c978f", life=dict(where=["city", "town", "village", "market"], hours=[5, 20], group=[1, 3], share=0.1), face="face_el_m",
+      sector="agri_culture_life", label_vi="Ông cụ")
 def c_elder_m(D):
     shirt(D, "short", neck=0.0, front_drop=0.03, fab="linen")
     collar(D, h=0.03, fab="linen")
     _placket(D, col=W, tint=1, fab="linen")
     buttons(D, 4, "#dcd6c8")
+    GM.chest_pockets(D, col=W, tint=1, fab="linen", flaps=True, side="both")
     GM.trousers_tailored(D, "straight", fab="linen")
     sandals(D)
 
@@ -1774,11 +1853,15 @@ def quilt(V):
 
 
 @char("winter_m", "m1", "man in a padded winter jacket (paint A, quilted) with a stand collar, straight trousers (paint B), shoes", ("#2f4a3a", "#2b2a33"), skin=1,
-      life=dict(regions=["red_river", "north_mountains"], where=["city", "town", "village", "market", "highland"], months=[11, 12, 1, 2, 3], weather="cold", group=[1, 3], share=0.3), face="face_m1")
+      life=dict(regions=["red_river", "north_mountains"], where=["city", "town", "village", "market", "highland"], months=[11, 12, 1, 2, 3], weather="cold", group=[1, 3], share=0.3), face="face_m1",
+      sector="agri_culture_life", label_vi="Người mặc áo khoác phao")
 def c_winter_m(D):
     shirt(D, "long", hem=D.y["hip"] - 0.04, neck=0.0, front_drop=0.0, off=0.030, smooth=14, fab="plastic")
     D.pieces[-1].C *= quilt(D.pieces[-1].V)[:, None]
     collar(D, col=W, tint=1, h=0.052, off=0.014, style="mandarin")
+    z_pts = _snap_on_trunk(D, [(0.0, D.y["neck"] - 0.038 - k * 0.062, D.neck_z + 0.15) for k in range(7)], offset=0.0040, clamp_z_front=True)
+    V_z, F_z = P(sweep(z_pts.tolist(), 0.0055, 5), M())
+    D.add_mesh("zipper", V_z, F_z, "#202328", D.nearest_w(V_z), fab="plastic", ratio=1.0)
     GM.trousers_tailored(D, "straight", fab="denim")
     GM.footwear(D, "sneakers", "#23252a", "#dfdcd4")
 
@@ -1791,7 +1874,8 @@ NM = dict(regions=["north_mountains"], where=["village", "market", "highland", "
 @char("hmong_f", "f1", "H'Mông Hoa woman (Bắc Hà): indigo jacket with embroidered sleeve bands, pleated calf-length skirt with batik and embroidered bands, front apron, red belt, embroidered headcloth, black leg wraps, silver neck ring",
       ("#ffffff", "#ffffff"), skin=1, hair_style="shaved",
       life=dict(NM, share=0.3, people="H'Mông Hoa", source=["https://vietnamnet.vn/en/young-mong-stylist-reconstructs-ethnic-costume-2160973.html",
-                                                            "https://vietnamtourism.com/vi/van-hoa-h-mong-tai-viet-nam-cho-vai-thu-cong-va-homestay-o-v"]), face="face_f1")
+                                                            "https://vietnamtourism.com/vi/van-hoa-h-mong-tai-viet-nam-cho-vai-thu-cong-va-homestay-o-v"]), face="face_f1",
+      sector="agri_culture_life", label_vi="Phụ nữ H'Mông Hoa")
 def c_hmong_f(D):
     shirt(D, "long", tint=0, col=INDIGO, hem=D.y["waist"] - 0.03, neck=0.02, front_drop=0.03, off=0.012)
     for lo, c in ((0.0, "#c8263a"), (0.035, "#2f8a4a"), (0.07, "#e2b623")):
@@ -1813,7 +1897,8 @@ def c_hmong_f(D):
 @char("thai_f", "f1", "Thái woman: snug dark blouse (xửa cóm) with silver buttons at the shoulder, long black tube skirt (xỉn), indigo khăn piêu with embroidered ends, sandals",
       ("#ffffff", "#ffffff"), skin=1, hair_style="shaved",
       life=dict(NM, share=0.3, people="Thái", source=["https://baovanhoa.vn/dan-toc-ton-giao/trang-phuc-phu-nu-thai-net-dep-van-hoa-doc-dao-cua-xu-thanh-209757.html",
-                                                       "https://en.vietnamplus.vn/thai-ethnic-group-dresses-to-impress-post55974.vnp"]), face="face_f5")
+                                                       "https://en.vietnamplus.vn/thai-ethnic-group-dresses-to-impress-post55974.vnp"]), face="face_f5",
+      sector="agri_culture_life", label_vi="Phụ nữ Thái")
 def c_thai_f(D):
     shirt(D, "long", tint=0, col=NAVY_BLACK, hem=D.y["waist"] - 0.06, neck=0.01, front_drop=0.02, off=0.006, smooth=4)
     for k in range(4):  # silver buttons from the neck along the left shoulder
@@ -1833,7 +1918,8 @@ def c_thai_f(D):
 @char("dao_f", "f2", "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with a red embroidered collar and placket and red pom-poms, belt, black trousers embroidered on the lower legs, leg wraps",
       ("#ffffff", "#ffffff"), skin=2, hair_style="bun",
       life=dict(NM, share=0.2, people="Dao Đỏ", source=["https://special.nhandan.vn/trang-phuc-truyen-thong-cua-nguoi-Dao-Do/index.html",
-                                                         "https://vnexpress.net/ve-ruc-ro-cua-trang-phuc-phu-nu-dao-do-2932135.html"]), face="face_f6")
+                                                         "https://vnexpress.net/ve-ruc-ro-cua-trang-phuc-phu-nu-dao-do-2932135.html"]), face="face_f6",
+      sector="agri_culture_life", label_vi="Phụ nữ Dao Đỏ")
 def c_dao_f(D):
     shirt(D, "long", tint=0, col=NAVY_BLACK, hem=D.y["hip"] - 0.06, neck=0.02, front_drop=0.04, off=0.014, smooth=8)
     band(D, "#c8263a", D.y["waist"], 9.0, lambda V: (np.abs(V[:, 0]) < 0.03) & (V[:, 2] > D.neck_z))  # placket
@@ -1862,7 +1948,8 @@ def c_dao_f(D):
 @char("ede_f", "f1", "Ê Đê woman: indigo pullover short-sleeved top with red / white / yellow stripe bands at the collar, sleeves and hem, wrapped skirt to the heel with the same bands",
       ("#ffffff", "#ffffff"), skin=2, hair_style="bun",
       life=dict(regions=["highlands"], where=["village", "market", "highland", "field"], hours=[5, 19], group=[1, 3], share=0.3, people="Ê Đê",
-                source=["https://vietnam.vnanet.vn/english/tin-tuc/traditional-costumes-of-the-ede-316190.html"]), face="face_f1")
+                source=["https://vietnam.vnanet.vn/english/tin-tuc/traditional-costumes-of-the-ede-316190.html"]), face="face_f1",
+      sector="agri_culture_life", label_vi="Phụ nữ Ê Đê")
 def c_ede_f(D):
     hem = D.y["waist"] - 0.05
     shirt(D, "short", tint=0, col=NAVY_BLACK, hem=hem, neck=0.025, front_drop=0.03, off=0.012)
@@ -1880,7 +1967,8 @@ def c_ede_f(D):
 # --- M3-A migrated Vietnamese street / craft / temple / ethnic / school archetypes -----------------------------------
 @char("vendor_ganh", "f2", "gánh hàng rong vendor: linen áo bà ba (paint A), khăn rằn, black trousers (paint B), nón lá, shoulder pole prop (`prop_ganh`)",
       ("#5f7a58", "#242226"), skin=1, hair_style="bun", hat="hat_nonla", props=["prop_ganh"],
-      life=dict(where=["city", "town", "market", "village"], hours=[4, 20], group=[1, 2], share=0.14), face="face_f2")
+      life=dict(where=["city", "town", "market", "village"], hours=[4, 20], group=[1, 2], share=0.14), face="face_f2",
+      sector="food_service", label_vi="Cô bán gánh hàng rong")
 def c_vendor_ganh(D):
     ao_ba_ba(D, fab="linen")
     khan_ran(D)
@@ -1890,9 +1978,11 @@ def c_vendor_ganh(D):
 
 @char("artisan", "m2", "craft artisan (nghệ nhân): linen work shirt (paint A), tailored canvas workshop apron with pocket, straight trousers (paint B), boots",
       ("#7a5c44", "#2b2a30"), skin=2, hair_style="side_part",
-      life=dict(where=["village", "town", "market", "city"], hours=[6, 20], group=[1, 2], share=0.08), face="face_m6")
+      life=dict(where=["village", "town", "market", "city"], hours=[6, 20], group=[1, 2], share=0.08), face="face_m6",
+      sector="trades_env", label_vi="Nghệ nhân thủ công")
 def c_artisan(D):
     shirt(D, "short", neck=0.02, front_drop=0.04, fab="linen")
+    collar(D, h=0.028, fab="linen")
     GM.trousers_tailored(D, "straight", fab="denim")
     GM.apron_tailored(D, "#4b3828", fab="canvas", tint=0)
     GM.footwear(D, "dress", "#2e241d")
@@ -1900,7 +1990,8 @@ def c_artisan(D):
 
 @char("monk", "m1", "Buddhist monk (sư thầy): shaved head, brown/ochre linen áo tràng tunic (paint A) and long robe skirt (paint B), sandals",
       ("#7a5534", "#5c3f26"), skin=1, hair_style="shaved",
-      life=dict(where=["city", "town", "village"], hours=[5, 19], group=[1, 2], share=0.06), face="face_m1")
+      life=dict(where=["city", "town", "village"], hours=[5, 19], group=[1, 2], share=0.06), face="face_m1",
+      sector="agri_culture_life", label_vi="Sư thầy")
 def c_monk(D):
     shirt(D, "long", tint=1, col=W, hem=D.y["knee"] - 0.06, neck=0.005, front_drop=0.03, off=0.020, smooth=12, fab="linen")
     collar(D, col=W, tint=1, h=0.032, off=0.010, fab="linen", style="mandarin")
@@ -1911,7 +2002,8 @@ def c_monk(D):
 
 @char("monk_khmer", "m1", "Khmer Theravada monk (sư Khmer): shaved head, saffron raw-silk draped robe (paint A) and wrap (paint B), sandals",
       ("#d97f1e", "#b56114"), skin=2, hair_style="shaved",
-      life=dict(regions=["mekong"], where=["village", "town", "city"], hours=[5, 19], group=[1, 3], share=0.08), face="face_m7")
+      life=dict(regions=["mekong"], where=["village", "town", "city"], hours=[5, 19], group=[1, 3], share=0.08), face="face_m7",
+      sector="agri_culture_life", label_vi="Sư Khmer")
 def c_monk_khmer(D):
     shirt(D, "none", tint=1, col=W, hem=D.y["waist"] - 0.06, neck=0.01, front_drop=0.03, off=0.018, smooth=10, fab="raw_silk")
     sash_m = D.top(D.y["waist"] - 0.03, 9.0, 0.01, 0.03) & (D.V[:, 0] > -0.14)
@@ -1923,7 +2015,8 @@ def c_monk_khmer(D):
 
 @char("tay_f", "f1", "Tày woman: indigo áo chàm tunic (paint A), brocade waist sash (paint B), silver neck ring, headwrap, black trousers, shoes",
       ("#262f4a", "#1e2230"), skin=1, hair_style="bun",
-      life=dict(NM, share=0.25, people="Tày", source=["https://vietnam.vnanet.vn/english/tin-tuc/traditional-costume-of-the-tay-people-346032.html"]), face="face_f5")
+      life=dict(NM, share=0.25, people="Tày", source=["https://vietnam.vnanet.vn/english/tin-tuc/traditional-costume-of-the-tay-people-346032.html"]), face="face_f5",
+      sector="agri_culture_life", label_vi="Phụ nữ Tày")
 def c_tay_f(D):
     shirt(D, "long", tint=1, col=W, hem=D.y["knee"] + 0.04, neck=0.015, front_drop=0.03, off=0.018, smooth=8, fab="linen",
           hem_flare=(D.y["waist"], D.y["knee"] + 0.04, 0.016))
@@ -1936,7 +2029,8 @@ def c_tay_f(D):
 
 @char("cham_f", "f1", "Chăm woman: long satin tunic (paint A), diagonal brocade sash (paint B), brocade-trimmed ankle skirt, traditional white headwrap, sandals",
       ("#f4efe4", "#8c2638"), skin=2, hair_style="long",
-      life=dict(regions=["central_coast", "mekong"], where=["village", "town", "market"], hours=[5, 19], group=[1, 3], share=0.18, people="Chăm"), face="face_f5")
+      life=dict(regions=["central_coast", "mekong"], where=["village", "town", "market"], hours=[5, 19], group=[1, 3], share=0.18, people="Chăm"), face="face_f5",
+      sector="agri_culture_life", label_vi="Phụ nữ Chăm")
 def c_cham_f(D):
     shirt(D, "long", tint=1, col=W, hem=D.y["knee"] - 0.05, neck=0.02, front_drop=0.03, off=0.012, smooth=10, fab="satin")
     sash_m = D.top(D.y["hip"] - 0.02, D.y["shoulder"] + 0.06, 0.02, 0.03) & (D.V[:, 0] < 0.14)
@@ -1951,7 +2045,8 @@ def c_cham_f(D):
 
 @char("elder_f", "el", "elderly woman (bà cụ): raw silk áo bà ba (paint A), dark silk trousers (paint B), black headwrap, walking stick (`prop_cane`)",
       ("#4f382f", "#262322"), skin=1, hair_style="bun", props=["prop_cane"], role="elderly", hair_col="#b9b6ae",
-      life=dict(where=["village", "town", "city", "market"], hours=[5, 19], group=[1, 2], share=0.08), face="face_el")
+      life=dict(where=["village", "town", "city", "market"], hours=[5, 19], group=[1, 2], share=0.08), face="face_el",
+      sector="agri_culture_life", label_vi="Bà cụ (Khăn đóng)")
 def c_elder_f(D):
     ao_ba_ba(D, fab="raw_silk")
     trousers(D, loose=True, fab="raw_silk", straight_leg=False)
@@ -1961,47 +2056,54 @@ def c_elder_f(D):
 
 @char("student_aodai", "f1", "female high-school student: white silk áo dài (paint A) with articulated panels (`flap_F`/`flap_B`), white trousers (paint B), ponytail, sandals",
       ("#f8f6f0", "#f8f6f0"), skin=0, hair_style="ponytail",
-      life=dict(where=["city", "town"], months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[6, 18], group=[1, 4], share=0.08), face="face_f1")
+      life=dict(where=["city", "town"], months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[6, 18], group=[1, 4], share=0.08), face="face_f1",
+      sector="health_edu", label_vi="Nữ sinh áo dài")
 def c_student_aodai(D):
     aodai(D)
     trousers(D, tint=2, col=W, loose=True, off=0.008, flare=0.014, waist=REST["flap_F"].y + 0.02, fab="silk", ratio=0.38, straight_leg=False)
-    sandals(D, "#d9c7a8")
+    sandals(D, "#d9c7a8", style="quai_hau")
 
 
-@char("school_boy", "m1", "school boy: crisp white short-sleeved collared shirt (paint A), navy straight trousers (paint B), canvas backpack, shoes",
+@char("school_boy", "m1", "school boy: crisp white short-sleeved collared shirt (paint A), navy straight trousers (paint B), belt, canvas backpack, sneakers",
       ("#f5f4ee", "#232f4f"), skin=1, hair_style="side_part",
-      life=dict(where=["city", "town", "village"], months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[6, 18], group=[1, 4], share=0.08), face="face_m1")
+      life=dict(where=["city", "town", "village"], months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[6, 18], group=[1, 4], share=0.08), face="face_m1",
+      sector="health_edu", label_vi="Nam sinh")
 def c_school_boy(D):
-    shirt(D, "short", tint=1, tucked=True, neck=-0.010, front_drop=0.0, fab="cotton", ratio=0.48)
+    shirt(D, "short", tint=1, tucked=True, neck=-0.010, front_drop=0.0, fab="cotton", ratio=0.46)
     collar(D, tint=1, h=0.032, style="folded")
     _placket(D, tint=1, fab="cotton")
     buttons(D, 4, "#e6e2d8")
-    GM.trousers_tailored(D, "straight", tint=2, fab="cotton", ratio=0.40)
+    GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=False, side="L")
+    GM.trousers_tailored(D, "straight", tint=2, fab="cotton", ratio=0.38)
+    belt(D, "#231f1c")
     backpack(D)
     GM.footwear(D, "sneakers", "#22242a", "#e6e4de")
 
 
 @char("xeom_driver", "m2", "ride-hail / xe ôm driver: waterproof windbreaker (paint A), straight denim trousers (paint B), motorbike helmet, sneakers",
       ("#2f8e4a", "#2b2f38"), skin=2, hair_style="short", hat="hat_helmet",
-      life=dict(where=["city", "town", "highway", "market"], hours=[5, 23], group=[1, 2], share=0.14), face="face_m2")
+      life=dict(where=["city", "town", "highway", "market"], hours=[5, 23], group=[1, 2], share=0.14), face="face_m2",
+      sector="transport", label_vi="Tài xế xe công nghệ")
 def c_xeom_driver(D):
-    shirt(D, "long", neck=-0.008, front_drop=0.0, off=0.016, smooth=6, fab="raincoat", ratio=0.52)
+    shirt(D, "long", neck=-0.008, front_drop=0.0, off=0.016, smooth=6, fab="raincoat", ratio=0.48)
     collar(D, tint=1, h=0.036, off=0.010, fab="raincoat", style="mandarin")
     band(D, "#1c4a2b", D.y["neck"] - 0.08, 9.0, lambda V: (V[:, 1] > D.y["shoulder"] + 0.01))
     z_pts = _snap_on_trunk(D, [(0.0, D.y["neck"] - 0.038 - k * 0.062, D.neck_z + 0.15) for k in range(7)], offset=0.0038, clamp_z_front=True)
-    V_z, F_z = P(sweep(z_pts.tolist(), 0.0055, 6), M())
+    V_z, F_z = P(sweep(z_pts.tolist(), 0.0055, 5), M())
     D.add_mesh("zipper", V_z, F_z, "#202328", D.nearest_w(V_z), fab="plastic", ratio=1.0)
     ry = D.y["neck"] - 0.135
     r_pts = _snap_on_trunk(D, [(-0.11 + k * 0.0275, ry, D.neck_z + 0.15) for k in range(9)], offset=0.0036, clamp_z_front=True)
-    V_r, F_r = P(sweep(r_pts.tolist(), 0.0045, 6), M())
+    V_r, F_r = P(sweep(r_pts.tolist(), 0.0045, 5), M())
     D.add_mesh("reflective_trim", V_r, F_r, "#dce4ea", D.nearest_w(V_r), fab="plastic", ratio=1.0)
-    GM.trousers_tailored(D, "straight", fab="denim", ratio=0.40)
+    GM.chest_pockets(D, col=W, tint=1, fab="raincoat", flaps=True, side="both")
+    GM.trousers_tailored(D, "straight", fab="denim", ratio=0.38)
     GM.footwear(D, "sneakers", "#23252a", "#dedbd4")
 
 
 @char("hmong_m", "m1", "H'Mông man: indigo linen jacket (paint A) with embroidered sleeve bands, wide trousers (paint B), red sash, indigo cap, shoes",
       ("#262c48", "#1b1c26"), skin=1, hair_style="short",
-      life=dict(NM, share=0.2, people="H'Mông"), face="face_m7")
+      life=dict(NM, share=0.2, people="H'Mông"), face="face_m7",
+      sector="agri_culture_life", label_vi="Nam giới H'Mông")
 def c_hmong_m(D):
     shirt(D, "long", tint=1, col=W, hem=D.y["waist"] - 0.04, neck=0.02, front_drop=0.03, off=0.014, fab="linen")
     for lo, c in ((0.0, "#c8263a"), (0.035, "#e2b623")):
@@ -2014,7 +2116,8 @@ def c_hmong_m(D):
 
 @char("dao_m", "m2", "Dao man: long dark indigo linen tunic (paint A) with red collar/placket, black trousers (paint B), indigo headwrap, shoes",
       ("#1b1c26", "#1b1c26"), skin=2, hair_style="shaved",
-      life=dict(NM, share=0.15, people="Dao"), face="face_m6")
+      life=dict(NM, share=0.15, people="Dao"), face="face_m6",
+      sector="agri_culture_life", label_vi="Nam giới Dao")
 def c_dao_m(D):
     shirt(D, "long", tint=1, col=W, hem=D.y["hip"] - 0.06, neck=0.02, front_drop=0.04, off=0.016, smooth=8, fab="linen")
     band(D, "#c8263a", D.y["waist"], 9.0, lambda V: (np.abs(V[:, 0]) < 0.03) & (V[:, 2] > D.neck_z))
@@ -2026,7 +2129,8 @@ def c_dao_m(D):
 
 @char("fisherman", "m2", "fisherman: weathered burlap áo bà ba (paint A), rolled calf trousers (paint B), khăn rằn, nón lá, sandals",
       ("#466078", "#2d2a26"), skin=3, hair_style="undercut", hat="hat_nonla",
-      life=dict(regions=["central_coast", "mekong", "red_river"], where=["coast", "port", "village"], hours=[4, 19], group=[1, 3], share=0.14), face="face_m6")
+      life=dict(regions=["central_coast", "mekong", "red_river"], where=["coast", "port", "village"], hours=[4, 19], group=[1, 3], share=0.14), face="face_m6",
+      sector="agri_culture_life", label_vi="Ngư dân")
 def c_fisherman(D):
     ao_ba_ba(D, fab="burlap")
     GM.trousers_tailored(D, "rolled", loose=True, fab="canvas")
@@ -2036,38 +2140,46 @@ def c_fisherman(D):
 
 @char("guard", "m1", "security guard (bảo vệ): collared uniform shirt (paint A), epaulettes, duty belt, straight khaki trousers (paint B), cap, shoes",
       ("#6e849c", "#263244"), skin=1, hair_style="slick_back", hat="hat_cap",
-      life=dict(where=["city", "town", "port"], hours=[6, 22], group=[1, 2], share=0.06), face="face_m7")
+      life=dict(where=["city", "town", "port"], hours=[6, 22], group=[1, 2], share=0.06), face="face_m7",
+      sector="safety", label_vi="Bảo vệ")
 def c_guard(D):
     _uniform_top(D, col=W, tint=1, sleeve="short", fab="cotton", tab_col=None, ep_col="#1e2a3c", bar_col="#d8dde4",
                  crest_col="#d8b23c", btn_col="#d8dde4", crest=True, nameplate=True)
+    GM.whistle_cord(D, "#dce2ea", "#c8cfd8")
     GM.trousers_tailored(D, "straight", tint=2, fab="khaki")
     GM.utility_belt(D, baton=True, radio=True)
     GM.footwear(D, "dress", "#1d1e22")
 
 
-@char("porter", "m2", "dock/market porter (bốc vác): rugged burlap work shirt (paint A), cargo trousers (paint B), khăn rằn, shoulder towel, boots",
+@char("porter", "m2", "dock/market porter (bốc vác): rugged burlap work shirt (paint A), cargo trousers (paint B), khăn rằn, shoulder towel, lumbar support belt, boots",
       ("#5a5248", "#2e2c2a"), skin=2, hair_style="short",
-      life=dict(where=["port", "market", "town", "city"], hours=[4, 20], group=[1, 3], share=0.08), face="face_m2")
+      life=dict(where=["port", "market", "town", "city"], hours=[4, 20], group=[1, 3], share=0.08), face="face_m2",
+      sector="trades_env", label_vi="Công nhân bốc vác")
 def c_porter(D):
     shirt(D, "short", tint=1, neck=0.03, front_drop=0.04, fab="burlap")
     khan_ran(D)
+    GM.shoulder_towel(D, col="#dcd6c8", side=-1, checkered=True)
     GM.trousers_tailored(D, "cargo", tint=2, loose=True, fab="canvas", cargo_pockets=True)
+    GM.utility_belt(D, belt_col="#24201c", support_belt=True)
     GM.footwear(D, "boots", "#3a3029", boot_h=0.085)
 
 
-@char("police", "m1", "urban patrol officer (Công an phường): olive collared uniform shirt, epaulettes, red collar tabs, chest badge, duty belt + holster, straight trousers, boots, kepi cap",
+@char("police", "m1", "urban patrol officer (Công an phường): olive collared uniform shirt, epaulettes, red collar tabs, whistle lanyard, chest badge, duty belt + holster, straight trousers, boots, kepi cap",
       ("#6b7c4f", "#4f5e3a"), skin=1, hair_style="short", hat="hat_police",
-      life=dict(where=["city", "town"], hours=[6, 22], share=0.02), face="face_m1")
+      life=dict(where=["city", "town"], hours=[6, 22], share=0.02), face="face_m1",
+      sector="safety", label_vi="Công an phường")
 def c_police(D):
     _uniform_top(D, col=W, tint=1, sleeve="short", fab="cotton")
-    GM.trousers_tailored(D, "straight", tint=2, fab="wool", ratio=0.45)
-    GM.utility_belt(D, belt_col="#2b2019", buckle_col="#e0b844", holster=True)
+    GM.whistle_cord(D)
+    GM.trousers_tailored(D, "straight", tint=2, fab="wool", ratio=0.42)
+    GM.utility_belt(D, belt_col="#2b2019", buckle_col="#e0b844", holster=True, baton=True, radio=True)
     GM.footwear(D, "boots", "#1b1a1c", boot_h=0.095)
 
 
-@char("doctor", "m1", "bác sĩ 115: open white medical lab coat (paint A) over teal V-neck scrubs (paint B), notched lapels, stethoscope, 115 chest badge, straight trousers, shoes",
+@char("doctor", "m1", "bác sĩ 115: open white medical lab coat (paint A) over teal V-neck scrubs (paint B), notched lapels, stethoscope, clipboard, 115 chest badge, straight trousers, shoes",
       ("#f4f6f8", "#2d5a7b"), skin=1, hair_style="side_part",
-      life=dict(where=["city", "town"], hours=[0, 24], group=[1, 2], share=0.04), face="face_m7")
+      life=dict(where=["city", "town"], hours=[0, 24], group=[1, 2], share=0.04), face="face_m7",
+      sector="health_edu", label_vi="Bác sĩ 115")
 def c_doctor(D):
     GM.shirt_open(D, inner_col=W, outer_col=W, inner_tint=2, outer_tint=1, outer_fab="cotton",
                   sleeve="long", slit_w=0.042, y_open_bot=D.y["neck"] - 0.145, skirt_len=0.28)
@@ -2096,31 +2208,35 @@ def c_doctor(D):
     for w_x, h_y in ((0.022, 0.007), (0.007, 0.020)):
         V_c, F_c = P(box(w_x, h_y, 0.004), M(*(bp_pt + [0.0, 0.0, 0.003]), -0.06, 0.18))
         D.add_mesh("badge_115_cross", V_c, F_c, "#d62828", "spine", mat=0, ratio=1.0)
-    GM.trousers_tailored(D, "straight", tint=2, fab="cotton", off=0.0095, ratio=0.42)
+    GM.hand_clipboard(D)
+    GM.trousers_tailored(D, "straight", tint=2, fab="cotton", off=0.0095, ratio=0.40)
     GM.footwear(D, "dress", "#22242a")
 
 
 # --- 26 new Vietnamese societal professions (total 64 chars) ----------------------------------------------------------
-@char("csgt", "m_ath", "Cảnh sát giao thông (CSGT): goldenrod K07 shirt & trousers, red rank tabs & epaulettes, reflective green Sam Browne cross-sash, duty belt w/ holster & radio, boots, CSGT kepi",
+@char("csgt", "m_ath", "Cảnh sát giao thông (CSGT): goldenrod K07 shirt & trousers, red rank tabs & epaulettes, whistle lanyard, reflective green Sam Browne cross-sash, duty belt w/ holster & radio, boots, CSGT kepi",
       ("#c6a456", "#b29046"), skin=1, hair_style="short", hat="hat_csgt",
-      life=dict(where=["city", "town", "highway"], hours=[6, 22], share=0.02), face="face_m3")
+      life=dict(where=["city", "town", "highway"], hours=[6, 22], share=0.02), face="face_m3",
+      sector="safety", label_vi="Cảnh sát giao thông")
 def c_csgt(D):
     _uniform_top(D, col=W, tint=1, sleeve="short", fab="cotton")
+    GM.whistle_cord(D)
     GM.cross_sash(D, col="#b5ec42", stripe_col="#eef2f5")
-    GM.trousers_tailored(D, "straight", tint=2, fab="wool", ratio=0.44)
-    GM.utility_belt(D, belt_col="#1e1c1a", buckle_col="#e0b844", holster=True, radio=True)
+    GM.trousers_tailored(D, "straight", tint=2, fab="wool", ratio=0.42)
+    GM.utility_belt(D, belt_col="#1e1c1a", buckle_col="#e0b844", holster=True, baton=True, radio=True)
     GM.footwear(D, "boots", "#1b1a1c", boot_h=0.095)
 
 
 @char("firefighter", "m_ath", "Lính cứu hỏa PCCC: navy flame-resistant turnout coat & cargo trousers with neon-lime & silver reflective bands, knee pads, utility belt w/ radio & pouches, boots, fire helmet",
       ("#1e2b42", "#1a2438"), skin=2, hair_style="short", hat="hat_fire",
-      life=dict(where=["city", "town"], hours=[0, 24], share=0.015), face="face_m3")
+      life=dict(where=["city", "town"], hours=[0, 24], share=0.015), face="face_m3",
+      sector="safety", label_vi="Lính cứu hỏa PCCC")
 def c_firefighter(D):
-    shirt(D, "long", tint=1, hem=D.y["hip"] - 0.06, neck=-0.005, front_drop=0.0, off=0.020, smooth=5, fab="raincoat", ratio=0.42)
+    shirt(D, "long", tint=1, hem=D.y["hip"] - 0.06, neck=-0.005, front_drop=0.0, off=0.020, smooth=5, fab="raincoat", ratio=0.38)
     collar(D, col=W, tint=1, h=0.044, off=0.012, fab="raincoat", style="mandarin")
     GM.vest_tailored(D, "#1e2b42", fab="raincoat", tint=1, off=0.024, pockets=2, front_zip=True,
                      stripes=(D.y["waist"] + 0.01, D.y["waist"] + 0.115), stripe_col="#c9ea2c")
-    GM.trousers_tailored(D, "cargo", tint=2, fab="raincoat", ratio=0.32, cargo_pockets=True, knee_pads=True, knee_col="#16181c",
+    GM.trousers_tailored(D, "cargo", tint=2, fab="raincoat", ratio=0.28, cargo_pockets=True, knee_pads=True, knee_col="#16181c",
                          leg_stripes=((D.y["knee"] - 0.14, "#c9ea2c"), (D.y["knee"] - 0.10, "#eef2f5")))
     GM.utility_belt(D, belt_col="#22201e", support_belt=True, radio=True, pouches=2)
     GM.footwear(D, "boots", "#1a1a1c", boot_h=0.115)
@@ -2128,64 +2244,75 @@ def c_firefighter(D):
 
 @char("soldier", "m_ath", "Bộ đội QĐND: olive drab military jacket & cargo trousers, red-yellow collar tabs & epaulettes, star-buckle belt w/ canteen & pouches, combat boots, pith helmet",
       ("#4d5e3a", "#445433"), skin=2, hair_style="short", hat="hat_military",
-      life=dict(where=["town", "village", "highland"], hours=[5, 22], share=0.02), face="face_m3")
+      life=dict(where=["town", "village", "highland"], hours=[5, 22], share=0.02), face="face_m3",
+      sector="safety", label_vi="Bộ đội")
 def c_soldier(D):
     _uniform_top(D, col=W, tint=1, sleeve="long", fab="canvas", tab_col="#c8262a", ep_col="#c8262a", bar_col="#e4ba3b", crest=False, nameplate=False)
-    GM.trousers_tailored(D, "cargo", tint=2, fab="canvas", cargo_pockets=True)
+    GM.trousers_tailored(D, "cargo", tint=2, fab="canvas", ratio=0.36, cargo_pockets=True)
     GM.utility_belt(D, belt_col="#39432b", buckle_col="#e0b844", star_buckle=True, canteen=True, pouches=2)
     GM.footwear(D, "boots", "#28221c", boot_h=0.105)
 
 
 @char("militia", "m_slim", "Dân quân tự vệ: navy collared uniform shirt & straight trousers, DQTV shoulder boards, chest crest, duty belt, boots, square-star garrison cap",
       ("#253759", "#1e2d4a"), skin=1, hair_style="short", hat="hat_militia",
-      life=dict(where=["city", "town", "village"], hours=[6, 22], share=0.02), face="face_m4")
+      life=dict(where=["city", "town", "village"], hours=[6, 22], share=0.02), face="face_m4",
+      sector="safety", label_vi="Dân quân tự vệ")
 def c_militia(D):
     _uniform_top(D, col=W, tint=1, sleeve="short", fab="cotton", tab_col="#2a4678", ep_col="#1d2f52", bar_col="#e4ba3b", crest_col="#e4ba3b")
+    GM.whistle_cord(D, "#dce2ea", "#d0d6de")
     GM.trousers_tailored(D, "straight", tint=2, fab="cotton")
-    GM.utility_belt(D, belt_col="#1e1c1b", pouches=1)
+    GM.utility_belt(D, belt_col="#1e1c1b", pouches=2)
     GM.footwear(D, "boots", "#1d1c1e", boot_h=0.095)
 
 
-@char("nurse", "f_slim", "Y tá / Điều dưỡng: sky-blue clinical scrub tunic (paint A) with white collar trim & lanyard, straight scrub trousers (paint B), clean sneakers, surgical cap",
+@char("nurse", "f_slim", "Y tá / Điều dưỡng: sky-blue clinical scrub tunic (paint A) with white collar trim & lanyard, chest pocket pens, clipboard, straight scrub trousers (paint B), clean sneakers, surgical cap",
       ("#5ca6c8", "#488cac"), skin=0, hair_style="bun", hat="hat_surgical",
-      life=dict(where=["city", "town"], hours=[0, 24], group=[1, 2], share=0.04), face="face_f3")
+      life=dict(where=["city", "town"], hours=[0, 24], group=[1, 2], share=0.04), face="face_f3",
+      sector="health_edu", label_vi="Y tá / Điều dưỡng")
 def c_nurse(D):
-    shirt(D, "short", tint=1, hem=D.y["hip"] - 0.04, neck=0.022, front_drop=0.07, fab="cotton", ratio=0.50)
+    shirt(D, "short", tint=1, hem=D.y["hip"] - 0.04, neck=0.022, front_drop=0.07, fab="cotton", ratio=0.48)
     ring_tube(D, neck_loop(D, lift=-0.001, out=0.002), 0.0045, "#f4f6f8", tint=0)
+    GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=False, side="R", pens=True)
     GM.lanyard(D, card_col="#ffffff", strap_col="#235c88")
-    GM.trousers_tailored(D, "straight", tint=2, fab="cotton")
+    GM.hand_clipboard(D, "#2b4d6e", "#f4f6f8", "#cfd6de")
+    GM.trousers_tailored(D, "straight", tint=2, fab="cotton", ratio=0.38)
     GM.footwear(D, "sneakers", "#f2f4f6", "#e4e6e8")
 
 
 @char("pharmacist", "f_tall", "Dược sĩ: crisp white open medical coat (paint A) over teal blouse, notched lapels, lanyard, straight trousers (paint B), glasses, dress shoes",
       ("#f6f8fa", "#2b4252"), skin=0, hair_style="ponytail", glasses="prop_glasses_rect",
-      life=dict(where=["city", "town"], hours=[7, 21], group=[1, 2], share=0.03), face="face_f4")
+      life=dict(where=["city", "town"], hours=[7, 21], group=[1, 2], share=0.03), face="face_f4",
+      sector="health_edu", label_vi="Dược sĩ")
 def c_pharmacist(D):
     GM.shirt_open(D, inner_col="#3a8a8e", outer_col=W, inner_tint=0, outer_tint=1, outer_fab="cotton",
                   sleeve="long", slit_w=0.054, y_open_bot=D.y["neck"] - 0.16, skirt_len=0.22)
+    GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=False, side="R", pens=True)
     GM.lanyard(D, card_col="#ffffff", strap_col="#2d7a7e")
-    GM.trousers_tailored(D, "straight", tint=2, fab="cotton")
+    GM.trousers_tailored(D, "straight", tint=2, fab="cotton", ratio=0.34)
     GM.footwear(D, "dress", "#262322")
 
 
 @char("teacher_f", "f1", "Cô giáo: graceful silk áo dài (paint A) with articulated panels, white silk trousers (paint B), sandals, round glasses, lesson folder",
       ("#d47a8e", "#f7f3ea"), skin=0, hair_style="layered_long", glasses="prop_glasses_round",
-      life=dict(where=["city", "town", "village"], hours=[6, 18], group=[1, 2], share=0.04), face="face_f5")
+      life=dict(where=["city", "town", "village"], hours=[6, 18], group=[1, 2], share=0.04), face="face_f5",
+      sector="health_edu", label_vi="Cô giáo")
 def c_teacher_f(D):
     aodai(D)
     trousers(D, tint=2, col="#f7f3ea", loose=True, off=0.008, flare=0.014, waist=REST["flap_F"].y + 0.02, fab="silk", ratio=0.38, straight_leg=False)
-    sandals(D, "#c9b292")
+    sandals(D, "#c9b292", style="quai_hau")
     GM.hand_folder(D, "#6e4e34")
 
 
 @char("teacher_m", "m2", "Thầy giáo: sky-blue collared dress shirt (paint A) tucked in, burgundy tie, belt, straight dark trousers (paint B), glasses, leather folder, dress shoes",
       ("#d2e2f2", "#28303e"), skin=1, hair_style="side_part", glasses="prop_glasses_rect",
-      life=dict(where=["city", "town", "village"], hours=[6, 18], group=[1, 2], share=0.04), face="face_m6")
+      life=dict(where=["city", "town", "village"], hours=[6, 18], group=[1, 2], share=0.04), face="face_m6",
+      sector="health_edu", label_vi="Thầy giáo")
 def c_teacher_m(D):
-    shirt(D, "long", tint=1, tucked=True, neck=-0.012, front_drop=0.0, fab="cotton", ratio=0.52)
+    shirt(D, "long", tint=1, tucked=True, neck=-0.012, front_drop=0.0, fab="cotton", ratio=0.50)
     collar(D, col=W, tint=1, h=0.034, fab="cotton")
     _placket(D, col=W, tint=1, fab="cotton")
     buttons(D, 4, "#e6e4de")
+    GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=False, side="L", pens=True)
     tie(D, "#7b262c")
     GM.trousers_tailored(D, "straight", tint=2, fab="wool")
     belt(D)
@@ -2195,7 +2322,8 @@ def c_teacher_m(D):
 
 @char("univ_student", "m_slim", "Sinh viên: open plaid/denim overshirt (paint A) over white tee, lanyard, cargo/straight jeans (paint B), backpack, sneakers, glasses",
       ("#4d6b8e", "#2d384a"), skin=1, hair_style="undercut", glasses="prop_glasses_rect",
-      life=dict(where=["city", "town"], hours=[6, 22], group=[1, 4], share=0.08), face="face_m4")
+      life=dict(where=["city", "town"], hours=[6, 22], group=[1, 4], share=0.08), face="face_m4",
+      sector="health_edu", label_vi="Sinh viên")
 def c_univ_student(D):
     GM.shirt_open(D, inner_col="#f3f2ee", outer_col=W, inner_tint=0, outer_tint=1, outer_fab="cotton",
                   sleeve="long", slit_w=0.052, neck=0.012, front_drop=0.105)
@@ -2207,12 +2335,13 @@ def c_univ_student(D):
 
 @char("businessman", "m_ath", "Doanh nhân: tailored open wool suit blazer (paint A) with notched lapels over crisp shirt & silk tie, straight trousers (paint B), briefcase, dress shoes",
       ("#253042", "#222938"), skin=1, hair_style="slick_back",
-      life=dict(where=["city"], hours=[7, 21], group=[1, 2], share=0.06), face="face_m3")
+      life=dict(where=["city"], hours=[7, 21], group=[1, 2], share=0.06), face="face_m3",
+      sector="office_tech", label_vi="Doanh nhân")
 def c_businessman(D):
     GM.shirt_open(D, inner_col="#f6f5f0", outer_col=W, inner_tint=0, outer_tint=1, outer_fab="wool",
                   sleeve="long", slit_w=0.045, y_open_bot=D.y["waist"] - 0.01, tie_col="#8c242c")
     collar(D, col=W, tint=1, h=0.036, fab="wool", style="folded")
-    GM.trousers_tailored(D, "straight", tint=2, fab="wool", ratio=0.45)
+    GM.trousers_tailored(D, "straight", tint=2, fab="wool", ratio=0.42)
     belt(D)
     GM.hand_briefcase(D, "#221d1a")
     GM.footwear(D, "dress", "#1c1917")
@@ -2220,20 +2349,22 @@ def c_businessman(D):
 
 @char("engineer", "m1", "Kỹ sư công trường: light-blue collared shirt (paint A), slate engineering pocket vest, straight trousers (paint B), rolled blueprint, boots, hard hat, glasses",
       ("#b8d0e4", "#363c46"), skin=2, hair_style="short", hat="hat_hard", glasses="prop_glasses_rect",
-      life=dict(where=["city", "town", "port"], hours=[6, 19], group=[1, 2], share=0.05), face="face_m7")
+      life=dict(where=["city", "town", "port"], hours=[6, 19], group=[1, 2], share=0.05), face="face_m7",
+      sector="office_tech", label_vi="Kỹ sư công trường")
 def c_engineer(D):
-    shirt(D, "long", tint=1, tucked=True, neck=-0.008, front_drop=0.0, fab="cotton", ratio=0.52)
+    shirt(D, "long", tint=1, tucked=True, neck=-0.008, front_drop=0.0, fab="cotton", ratio=0.46)
     collar(D, col=W, tint=1, h=0.032, fab="cotton")
     GM.vest_tailored(D, "#2f3d52", fab="canvas", tint=0, off=0.022, pockets=4, front_zip=True,
                      stripes=(D.y["waist"] + 0.03,), stripe_col="#e4eaee")
-    GM.trousers_tailored(D, "cargo", tint=2, fab="khaki", cargo_pockets=True)
+    GM.trousers_tailored(D, "cargo", tint=2, fab="khaki", ratio=0.36, cargo_pockets=True)
     GM.hand_blueprint(D)
     GM.footwear(D, "boots", "#342a22", boot_h=0.09)
 
 
 @char("tech_dev", "m_slim", "Lập trình viên: open casual dark overshirt (paint A) over dark tee, badge lanyard, rolled denim trousers (paint B), backpack, sneakers, glasses",
       ("#343c48", "#262b34"), skin=0, hair_style="side_part", glasses="prop_glasses_rect",
-      life=dict(where=["city"], hours=[8, 23], group=[1, 3], share=0.06), face="face_m4")
+      life=dict(where=["city"], hours=[8, 23], group=[1, 3], share=0.06), face="face_m4",
+      sector="office_tech", label_vi="Lập trình viên")
 def c_tech_dev(D):
     GM.shirt_open(D, inner_col="#23252c", outer_col=W, inner_tint=0, outer_tint=1, outer_fab="cotton",
                   sleeve="long", slit_w=0.052, neck=0.012, front_drop=0.105)
@@ -2243,12 +2374,14 @@ def c_tech_dev(D):
     GM.footwear(D, "sneakers", "#23262c", "#eae8e2")
 
 
-@char("bank_staff", "f_slim", "Nhân viên ngân hàng: tailored open waistcoat/blazer (paint A) with gold-piped lapels over crisp blouse, lanyard, straight trousers (paint B), dress shoes",
+@char("bank_staff", "f_slim", "Nhân viên ngân hàng: tailored open waistcoat/blazer (paint A) with gold-piped lapels over crisp blouse, knotted silk scarf, lanyard, straight trousers (paint B), dress shoes",
       ("#283654", "#212c44"), skin=0, hair_style="bun",
-      life=dict(where=["city", "town"], hours=[7, 19], group=[1, 2], share=0.04), face="face_f7")
+      life=dict(where=["city", "town"], hours=[7, 19], group=[1, 2], share=0.04), face="face_f7",
+      sector="office_tech", label_vi="Nhân viên ngân hàng")
 def c_bank_staff(D):
     GM.shirt_open(D, inner_col="#f7f5f0", outer_col=W, inner_tint=0, outer_tint=1, outer_fab="wool",
                   sleeve="short", slit_w=0.042, y_open_bot=D.y["waist"] - 0.01, tie_col="#c42b38", lapel_trim="#e2be4a", waistcoat=True)
+    GM.neck_scarf(D, "#c42b38", "#e2be4a")
     GM.lanyard(D, card_col="#ffffff", strap_col="#1e3c78")
     GM.trousers_tailored(D, "straight", tint=2, fab="wool")
     GM.footwear(D, "dress", "#1d1a1c")
@@ -2256,31 +2389,34 @@ def c_bank_staff(D):
 
 @char("shipper", "m_slim", "Shipper giao hàng: bright courier windbreaker jacket (paint A) with silver reflective stripe, straight trousers (paint B), insulated thermal delivery box, sneakers, helmet, sunglasses",
       ("#e85820", "#252932"), skin=2, hair_style="short", hat="hat_helmet", glasses="prop_sunglasses",
-      life=dict(where=["city", "town", "market"], hours=[6, 22], group=[1, 2], share=0.08), face="face_m4")
+      life=dict(where=["city", "town", "market"], hours=[6, 22], group=[1, 2], share=0.08), face="face_m4",
+      sector="transport", label_vi="Shipper giao hàng")
 def c_shipper(D):
-    shirt(D, "long", tint=1, neck=-0.008, front_drop=0.0, off=0.016, smooth=6, fab="raincoat", ratio=0.52)
+    shirt(D, "long", tint=1, neck=-0.008, front_drop=0.0, off=0.016, smooth=6, fab="raincoat", ratio=0.48)
     collar(D, tint=1, h=0.036, off=0.010, fab="raincoat", style="mandarin")
     band(D, "#22252b", D.y["neck"] - 0.08, 9.0, lambda V: (V[:, 1] > D.y["shoulder"] + 0.01))
     z_pts = _snap_on_trunk(D, [(0.0, D.y["neck"] - 0.038 - k * 0.062, D.neck_z + 0.15) for k in range(7)], offset=0.0038, clamp_z_front=True)
-    V_z, F_z = P(sweep(z_pts.tolist(), 0.0055, 6), M())
+    V_z, F_z = P(sweep(z_pts.tolist(), 0.0055, 5), M())
     D.add_mesh("zipper", V_z, F_z, "#202328", D.nearest_w(V_z), fab="plastic", ratio=1.0)
     ry = D.y["neck"] - 0.135
     r_pts = _snap_on_trunk(D, [(-0.11 + k * 0.0275, ry, D.neck_z + 0.15) for k in range(9)], offset=0.0036, clamp_z_front=True)
-    V_r, F_r = P(sweep(r_pts.tolist(), 0.0045, 6), M())
+    V_r, F_r = P(sweep(r_pts.tolist(), 0.0045, 5), M())
     D.add_mesh("reflective_trim", V_r, F_r, "#eef2f5", D.nearest_w(V_r), fab="plastic", ratio=1.0)
-    GM.trousers_tailored(D, "straight", tint=2, fab="denim")
+    GM.trousers_tailored(D, "straight", tint=2, fab="denim", ratio=0.38)
     GM.delivery_box(D, col="#e85824", trim="#22252b")
     GM.footwear(D, "sneakers", "#23262c", "#eae8e2")
 
 
 @char("taxi_driver", "m2", "Tài xế taxi: crisp collared dress shirt (paint A) with dark tie & chest badge, belt, straight dark wool trousers (paint B), dress shoes",
       ("#f2f4f7", "#232834"), skin=1, hair_style="slick_back",
-      life=dict(where=["city", "town"], hours=[5, 24], group=[1, 2], share=0.05), face="face_m2")
+      life=dict(where=["city", "town"], hours=[5, 24], group=[1, 2], share=0.05), face="face_m2",
+      sector="transport", label_vi="Tài xế taxi")
 def c_taxi_driver(D):
-    shirt(D, "short", tint=1, tucked=True, neck=-0.012, front_drop=0.0, fab="cotton", ratio=0.52)
+    shirt(D, "short", tint=1, tucked=True, neck=-0.012, front_drop=0.0, fab="cotton", ratio=0.50)
     collar(D, col=W, tint=1, h=0.034, fab="cotton")
     _placket(D, col=W, tint=1, fab="cotton")
     buttons(D, 4, "#dce0e5")
+    GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=True, side="both", pens=True)
     tie(D, "#223456")
     bp_pt = _snap_on_trunk(D, [(0.082, D.y["neck"] - 0.150, D.neck_z + 0.16)], offset=0.0042, clamp_z_front=True)[0]
     V_b, F_b = P(hs_bevel(box(0.048, 0.018, 0.006), 0.0018, 1), M(*bp_pt, -0.06, 0.18))
@@ -2292,40 +2428,46 @@ def c_taxi_driver(D):
 
 @char("cyclo_driver", "el_m", "Bác xích lô: faded buttoned cotton shirt (paint A), rolled trousers (paint B), checkered shoulder towel, sandals, olive cap",
       ("#6c7a5c", "#3a4034"), skin=3, hair_style="short", hair_col="#9c978f", hat="hat_cap",
-      life=dict(where=["city", "town", "market"], hours=[5, 20], group=[1, 2], share=0.04), face="face_el_m")
+      life=dict(where=["city", "town", "market"], hours=[5, 20], group=[1, 2], share=0.04), face="face_el_m",
+      sector="transport", label_vi="Bác xích lô")
 def c_cyclo_driver(D):
     shirt(D, "short", tint=1, neck=0.01, front_drop=0.03, fab="cotton")
     collar(D, col=W, tint=1, h=0.028, fab="cotton")
     _placket(D, col=W, tint=1, fab="cotton")
     buttons(D, 4, "#dcd6c8")
+    GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=True, side="L")
     GM.shoulder_towel(D, col="#ebe6dc", checkered=True)
     GM.trousers_tailored(D, "rolled", tint=2, loose=True, fab="cotton")
     sandals(D, "#2b2622")
 
 
-@char("chef", "m_heavy", "Đầu bếp: double-breasted white chef tunic (paint A) with mandarin collar, waist bib apron, dark charcoal checked kitchen trousers (paint B), clogs, chef toque",
+@char("chef", "m_heavy", "Đầu bếp: double-breasted white chef tunic (paint A) with mandarin collar & crimson chef neckerchief, waist bib apron, dark charcoal checked kitchen trousers (paint B), clogs, chef toque",
       ("#f6f5f2", "#2c2e34"), skin=1, hair_style="short", hat="hat_chef",
-      life=dict(where=["city", "town", "market"], hours=[6, 22], group=[1, 2], share=0.03), face="face_m5")
+      life=dict(where=["city", "town", "market"], hours=[6, 22], group=[1, 2], share=0.03), face="face_m5",
+      sector="food_service", label_vi="Đầu bếp")
 def c_chef(D):
-    shirt(D, "long", tint=1, neck=-0.010, front_drop=0.0, off=0.016, fab="cotton", ratio=0.52)
+    shirt(D, "long", tint=1, neck=-0.010, front_drop=0.0, off=0.016, fab="cotton", ratio=0.48)
     collar(D, col=W, tint=1, h=0.034, off=0.008, fab="cotton", style="mandarin")
     ring_tube(D, _snap_on_trunk(D, neck_loop(D, "top", lift=0.002, out=0.004), offset=0.0045, piece_names=("collar", "top")), 0.0065, "#23262e", name="binding")
+    GM.neck_scarf(D, "#c42c2a", "#f4f2ec", chef_style=True)
     for sx in (-0.032, 0.032):
         pts = _snap_on_trunk(D, [(sx, D.y["neck"] - 0.13 - 0.055 * k, D.neck_z + 0.16) for k in range(4)], offset=0.0038, clamp_z_front=True)
         for bp in pts:
             Vb, Fb = P(sphere(0.0058, 6, 4), M(*bp, 0, 0, 0, 1.0, 1.0, 0.55))
             D.add_mesh("button", Vb, Fb, "#26282e", "spine", mat=0)
-    GM.trousers_tailored(D, "checked", tint=2, fab="cotton")
+    GM.trousers_tailored(D, "checked", tint=2, fab="cotton", ratio=0.38)
     GM.apron_tailored(D, "#ebe8e0", fab="cotton", tint=0, waist_only=True, off=0.032)
     GM.footwear(D, "clogs", "#222428")
 
 
-@char("barista_waiter", "f_slim", "Nhân viên pha chế / Phục vụ: crisp collared shirt (paint A), full bib coffee apron with pocket, straight dark trousers (paint B), sneakers",
+@char("barista_waiter", "f_slim", "Nhân viên pha chế / Phục vụ: crisp collared shirt (paint A), bow neckerchief, full bib coffee apron with pocket, straight dark trousers (paint B), sneakers",
       ("#f4f1ea", "#24262c"), skin=0, hair_style="ponytail",
-      life=dict(where=["city", "town"], hours=[6, 23], group=[1, 3], share=0.05), face="face_f3")
+      life=dict(where=["city", "town"], hours=[6, 23], group=[1, 3], share=0.05), face="face_f3",
+      sector="food_service", label_vi="Nhân viên pha chế / Phục vụ")
 def c_barista_waiter(D):
     shirt(D, "short", tint=1, neck=0.0, front_drop=0.02, fab="cotton")
     collar(D, col=W, tint=1, h=0.030, fab="cotton")
+    GM.neck_scarf(D, "#3b2c22")
     GM.apron_tailored(D, "#3b2c22", fab="canvas", tint=0)
     GM.trousers_tailored(D, "straight", tint=2, fab="cotton")
     GM.footwear(D, "sneakers", "#23252a", "#eae8e2")
@@ -2333,7 +2475,8 @@ def c_barista_waiter(D):
 
 @char("barber_salon", "m_ath", "Thợ cắt tóc: fitted black salon tee (paint A), waist apron with scissor holster belt, straight dark jeans (paint B), sneakers",
       ("#22242a", "#262a34"), skin=1, hair_style="undercut",
-      life=dict(where=["city", "town"], hours=[8, 22], group=[1, 2], share=0.03), face="face_m3")
+      life=dict(where=["city", "town"], hours=[8, 22], group=[1, 2], share=0.03), face="face_m3",
+      sector="food_service", label_vi="Thợ cắt tóc")
 def c_barber_salon(D):
     shirt(D, "short", tint=1, neck=0.026, front_drop=0.03, fab="cotton", binding=True)
     GM.trousers_tailored(D, "straight", tint=2, fab="denim")
@@ -2344,68 +2487,75 @@ def c_barber_salon(D):
 
 @char("tour_guide", "f_tall", "Hướng dẫn viên du lịch: polo shirt (paint A), multi-pocket khaki guide vest, lanyard pass, crossbody satchel, straight trousers (paint B), sneakers, sunhat, sunglasses",
       ("#e68c2e", "#4b453a"), skin=1, hair_style="wavy_mid", hat="hat_sunhat", glasses="prop_sunglasses",
-      life=dict(where=["city", "town", "coast"], hours=[7, 20], group=[1, 3], share=0.04), face="face_f4")
+      life=dict(where=["city", "town", "coast"], hours=[7, 20], group=[1, 3], share=0.04), face="face_f4",
+      sector="food_service", label_vi="Hướng dẫn viên du lịch")
 def c_tour_guide(D):
-    shirt(D, "short", tint=1, tucked=True, neck=-0.005, front_drop=0.02, fab="cotton")
+    shirt(D, "short", tint=1, tucked=True, neck=-0.005, front_drop=0.02, fab="cotton", ratio=0.45)
     collar(D, col=W, tint=1, h=0.028, fab="cotton")
     GM.vest_tailored(D, "#c8b48c", fab="khaki", tint=0, off=0.022, pockets=4, front_zip=True)
     GM.lanyard(D, card_col="#ffffff", strap_col="#d63a28")
-    GM.trousers_tailored(D, "straight", tint=2, fab="khaki")
+    GM.trousers_tailored(D, "straight", tint=2, fab="khaki", ratio=0.36)
     GM.satchel_bag(D, "#5c4632", side=1)
     GM.footwear(D, "sneakers", "#f2f0ea", "#d8d6ce")
 
 
 @char("mechanic", "m_heavy", "Thợ sửa xe / Cơ khí: oil-weathered navy work jacket (paint A) over grey tee, cargo trousers with knee pads (paint B), tool belt + wiping rag, boots, cap",
       ("#2e3e56", "#2a303c"), skin=2, hair_style="short", hat="hat_cap",
-      life=dict(where=["city", "town", "highway"], hours=[7, 21], group=[1, 2], share=0.04), face="face_m8")
+      life=dict(where=["city", "town", "highway"], hours=[7, 21], group=[1, 2], share=0.04), face="face_m8",
+      sector="trades_env", label_vi="Thợ sửa xe / Cơ khí")
 def c_mechanic(D):
     GM.shirt_open(D, inner_col="#7c828a", outer_col=W, inner_tint=0, outer_tint=1, outer_fab="canvas",
                   sleeve="long", slit_w=0.045, neck=0.010, front_drop=0.095)
     collar(D, col=W, tint=1, h=0.032, fab="canvas", style="folded")
-    GM.trousers_tailored(D, "cargo", tint=2, fab="canvas", cargo_pockets=True, knee_pads=True, knee_col="#1e2024")
+    GM.trousers_tailored(D, "cargo", tint=2, fab="canvas", ratio=0.34, cargo_pockets=True, knee_pads=True, knee_col="#1e2024")
     GM.utility_belt(D, belt_col="#2b221c", tool_loops=True, rag=True, pouches=1)
     GM.footwear(D, "boots", "#28221e", boot_h=0.095)
 
 
 @char("electrician", "m2", "Thợ điện lực (EVN): bright EVN orange uniform shirt & trousers (paint A / B) with reflective torso & leg bands, tool pouch belt, insulated boots, hard hat",
       ("#eb6b1c", "#2d3d54"), skin=2, hair_style="short", hat="hat_hard",
-      life=dict(where=["city", "town", "highway"], hours=[7, 19], group=[1, 2], share=0.03), face="face_m6")
+      life=dict(where=["city", "town", "highway"], hours=[7, 19], group=[1, 2], share=0.03), face="face_m6",
+      sector="trades_env", label_vi="Thợ điện lực (EVN)")
 def c_electrician(D):
-    shirt(D, "long", tint=1, tucked=True, neck=-0.008, front_drop=0.0, fab="canvas", ratio=0.52)
+    shirt(D, "long", tint=1, tucked=True, neck=-0.008, front_drop=0.0, fab="canvas", ratio=0.46)
     collar(D, col=W, tint=1, h=0.032, fab="canvas")
     _placket(D, col=W, tint=1, fab="canvas")
+    GM.chest_pockets(D, col=W, tint=1, fab="canvas", flaps=True, side="both")
     ry = D.y["neck"] - 0.140
     r_pts = _snap_on_trunk(D, [(-0.11 + k * 0.0275, ry, D.neck_z + 0.15) for k in range(9)], offset=0.0038, clamp_z_front=True)
-    V_r, F_r = P(sweep(r_pts.tolist(), 0.0055, 6), M())
+    V_r, F_r = P(sweep(r_pts.tolist(), 0.0055, 5), M())
     D.add_mesh("reflective_trim", V_r, F_r, "#e8eef3", D.nearest_w(V_r), fab="plastic", ratio=1.0)
-    GM.trousers_tailored(D, "cargo", tint=2, fab="canvas", cargo_pockets=True, leg_stripes=((D.y["knee"] - 0.14, "#e8eef3"),))
+    GM.trousers_tailored(D, "cargo", tint=2, fab="canvas", ratio=0.34, cargo_pockets=True, leg_stripes=((D.y["knee"] - 0.14, "#e8eef3"),))
     GM.utility_belt(D, belt_col="#2e241c", pouches=2, tool_loops=True)
     GM.footwear(D, "boots", "#26221e", boot_h=0.10)
 
 
 @char("sanitation", "f2", "Công nhân vệ sinh môi trường: emerald uniform shirt & trousers (paint A / B) with bright lime safety vest, protective face mask, boots, nón lá",
       ("#246a42", "#1e5636"), skin=2, hair_style="bun", hat="hat_nonla",
-      life=dict(where=["city", "town", "market"], hours=[3, 18], group=[1, 3], share=0.04), face="face_f6")
+      life=dict(where=["city", "town", "market"], hours=[3, 18], group=[1, 3], share=0.04), face="face_f6",
+      sector="trades_env", label_vi="Công nhân vệ sinh môi trường")
 def c_sanitation(D):
-    shirt(D, "long", tint=1, tucked=True, neck=0.015, front_drop=0.03, fab="cotton", ratio=0.58)
+    shirt(D, "long", tint=1, tucked=True, neck=0.015, front_drop=0.03, fab="cotton", ratio=0.42)
     GM.vest_tailored(D, "#c8df2c", fab="hivis", tint=0, off=0.022, pockets=2, front_zip=True,
                      stripes=(D.y["waist"] + 0.020, D.y["waist"] + 0.120), shoulder_braces=False)
     V = D.V
     face = D.inbody & (D.headw > 0.5) & (V[:, 2] > D.neck_z + 0.03) & (V[:, 1] < D.y["neck"] + 0.115) & (V[:, 1] > D.y["neck"] + 0.01)
-    D.garment("mask", face, "#dce8ec", off=0.006, ratio=0.4, smooth=6)
-    GM.trousers_tailored(D, "straight", tint=2, fab="canvas", leg_stripes=((D.y["knee"] - 0.14, "#eef2f5"),))
+    D.garment("mask", face, "#dce8ec", off=0.006, ratio=0.36, smooth=6)
+    GM.trousers_tailored(D, "straight", tint=2, fab="canvas", ratio=0.30, leg_stripes=((D.y["knee"] - 0.14, "#eef2f5"),))
     GM.footwear(D, "boots", "#202224", boot_h=0.11)
 
 
-@char("factory_worker", "f2", "Công nhân khu công nghiệp: sky-blue zip work jacket (paint A) with white collar & lanyard pass, dark straight trousers (paint B), sneakers, cap",
+@char("factory_worker", "f2", "Công nhân khu công nghiệp: sky-blue zip work jacket (paint A) with white collar & lanyard pass, chest pocket, dark straight trousers (paint B), sneakers, cap",
       ("#4e82b4", "#242c3c"), skin=1, hair_style="ponytail", hat="hat_cap",
-      life=dict(where=["city", "town", "highway"], hours=[5, 22], group=[2, 4], share=0.06), face="face_f2")
+      life=dict(where=["city", "town", "highway"], hours=[5, 22], group=[2, 4], share=0.06), face="face_f2",
+      sector="trades_env", label_vi="Công nhân khu công nghiệp")
 def c_factory_worker(D):
-    shirt(D, "long", tint=1, neck=-0.008, front_drop=0.0, off=0.014, fab="cotton", ratio=0.52)
+    shirt(D, "long", tint=1, neck=-0.008, front_drop=0.0, off=0.014, fab="cotton", ratio=0.48)
     collar(D, col="#f3f4f6", tint=0, h=0.032, fab="cotton")
     z_pts = _snap_on_trunk(D, [(0.0, D.y["neck"] - 0.038 - k * 0.062, D.neck_z + 0.15) for k in range(7)], offset=0.0038, clamp_z_front=True)
-    V_z, F_z = P(sweep(z_pts.tolist(), 0.005, 6), M())
+    V_z, F_z = P(sweep(z_pts.tolist(), 0.005, 5), M())
     D.add_mesh("zipper", V_z, F_z, "#26282e", D.nearest_w(V_z), fab="plastic", ratio=1.0)
+    GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=True, side="L", pens=True)
     GM.lanyard(D, card_col="#ffffff", strap_col="#1e4682")
     GM.trousers_tailored(D, "straight", tint=2, fab="cotton")
     GM.footwear(D, "sneakers", "#282c34", "#eceae2")
@@ -2413,20 +2563,22 @@ def c_factory_worker(D):
 
 @char("artist_photographer", "m_slim", "Nhiếp ảnh gia: oatmeal shirt (paint A), olive field vest with 4 pockets, 3D DSLR camera on neck strap, camera satchel, straight trousers (paint B), sneakers, sunhat, round glasses",
       ("#dcd2be", "#3c3b36"), skin=1, hair_style="curly", hat="hat_sunhat", glasses="prop_glasses_round",
-      life=dict(where=["city", "town", "coast"], hours=[6, 21], group=[1, 2], share=0.03), face="face_m4")
+      life=dict(where=["city", "town", "coast"], hours=[6, 21], group=[1, 2], share=0.03), face="face_m4",
+      sector="office_tech", label_vi="Nhiếp ảnh gia")
 def c_artist_photographer(D):
-    shirt(D, "short", tint=1, tucked=True, neck=0.015, front_drop=0.03, fab="linen")
+    shirt(D, "short", tint=1, tucked=True, neck=0.015, front_drop=0.03, fab="linen", ratio=0.45)
     collar(D, col=W, tint=1, h=0.030, fab="linen")
     GM.vest_tailored(D, "#586246", fab="canvas", tint=0, off=0.022, pockets=4, front_zip=True)
     GM.dslr_camera(D)
-    GM.trousers_tailored(D, "cargo", tint=2, fab="khaki", cargo_pockets=True)
+    GM.trousers_tailored(D, "cargo", tint=2, fab="khaki", ratio=0.36, cargo_pockets=True)
     GM.satchel_bag(D, "#3e3428", side=-1)
     GM.footwear(D, "sneakers", "#34322e", "#e8e4da")
 
 
 @char("athlete_jogger", "f_tall", "Người chạy bộ: breathable athletic tech tee (paint A), running shorts (paint B), white-soled sneakers, sports cap",
       ("#e8583c", "#242834"), skin=1, hair_style="ponytail", hat="hat_cap",
-      life=dict(where=["city", "town", "coast"], hours=[5, 21], group=[1, 3], share=0.06), face="face_f4")
+      life=dict(where=["city", "town", "coast"], hours=[5, 21], group=[1, 3], share=0.06), face="face_f4",
+      sector="agri_culture_life", label_vi="Người chạy bộ")
 def c_athlete_jogger(D):
     shirt(D, "short", tint=1, hem=D.y["hip"] - 0.02, neck=0.036, front_drop=0.045, fab="cotton", binding=True)
     GM.trousers_tailored(D, "shorts", tint=2, fab="cotton")
@@ -4956,6 +5108,7 @@ LOD1_SKIP_MICRO = {
     "binding", "steth_tip", "piping", "chest_badge", "chest_crest", "badge_115_cross",
     "placket", "epaulette_bar", "buckle", "pocket", "pocket_flap", "lapel",
     "knee_pad", "sole", "zipper", "reflective_trim", "badge", "badge_115", "rag",
+    "shoe_trim", "whistle_cord", "clipboard_paper", "scarf_knot",
 }
 
 
@@ -5205,9 +5358,9 @@ def write_table(man):
     path = os.path.join(OUT, "CHARS.md")
     head_txt = open(path).read().split("## Contents")[0] if os.path.exists(path) else "# Characters and drivable vehicles\n\n"
     out = [f"## Contents (mirrors chars.json; total {man['total_bytes'] / 1024:.0f} kB)\n",
-           "\n### Characters\n\n| id | body | role | scale | tris LOD0 / LOD1 / LOD2 | hair | hat | default props | note |\n|---|---|---|---|---|---|---|---|---|"]
+           "\n### Characters\n\n| id | sector | label_vi | body | role | scale | tris LOD0 / LOD1 / LOD2 | hair | hat | default props | note |\n|---|---|---|---|---|---|---|---|---|---|---|"]
     for k, c in man["characters"].items():
-        out.append(f"| `{k}` | {c['body']} | {c['role']} | {c['scale']} | {c['tris']} / {c['lod1_tris']} / {c['lod2_tris']} | {c['hair']}{' (swappable)' if c['swap_hair'] else ''} | {c['hat'] or '—'} | {', '.join(c['props']) or '—'} | {c['note']} |")
+        out.append(f"| `{k}` | {c['sector']} | {c['label_vi']} | {c['body']} | {c['role']} | {c['scale']} | {c['tris']} / {c['lod1_tris']} / {c['lod2_tris']} | {c['hair']}{' (swappable)' if c['swap_hair'] else ''} | {c['hat'] or '—'} | {', '.join(c['props']) or '—'} | {c['note']} |")
     out.append("\n### Clips\n\n| clip | s | loop | speed m/s | props | ground |\n|---|---|---|---|---|---|")
     for k, c in man["clips"].items():
         out.append(f"| `{k}` | {c['duration']} | yes | {c.get('speed', '—')} | {', '.join(c.get('props', [])) or '—'} | {c['ground']} |")
@@ -5272,6 +5425,7 @@ def main():
         "rig": {"leg": list(LEG), "arm": list(ARM), "ankle": ANKLE, "hip": REST["hips"].y, "grip": GRIP, "seat_hip": SEAT_HIP, "head_top": round(HEAD_TOP, 4), "head_z": round(HEAD_Z_REF, 4)},
         "skins": SKINS, "hairs": HAIRS, "hats": HATS, "hair": hair_meta,
         "layouts": {"bike": BIKE, "car": CAR, "stool": STOOL},
+        "sectors": SECTORS,
         "characters": chars_meta, "clips": clips_meta, "props": props_meta, "vehicles": veh_meta,
     }
     with open(os.path.join(OUT, "chars.json"), "w") as f:

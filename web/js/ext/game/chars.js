@@ -558,7 +558,6 @@ export function loadChars() {
         return parseGlbRaw(raw);
       }));
       for (const p of batch) ingest(lb, p);
-      await new Promise((r) => setTimeout(r, 0));
     }
     if (vIdx >= 0) {
       const vRaw = raws[vIdx]; raws[vIdx] = null;
@@ -623,7 +622,7 @@ export function setCharQuality(q) {
     if (!n.isMesh || isDecorMesh(n)) return;
     n.material = isVarMesh(n) ? wear(n.material, q === "real") : (/_glass$/.test(n.name) ? gw : L.veh);
   });
-  for (const cr of crowds) { const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }
+  for (const cr of crowds) { cr.setShadows?.(q !== "clean"); const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }
   old.dispose(); oldV?.dispose(); oldC?.dispose(); oldCS?.dispose();
 }
 export const charQuality = () => L?.quality || null;
@@ -1939,6 +1938,17 @@ export class Crowd {
     if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); }
     this.parent.add(mesh);
     b.mesh = mesh; b.cap = cap;
+  }
+
+  /** Enable or disable shadow casting on crowd batches when graphics tier changes. */
+  setShadows(on) {
+    this.o.shadows = !!on;
+    for (const b of this.batches.values()) {
+      if (!b.mesh) continue;
+      b.mesh.castShadow = this.o.shadows;
+      if (b.skinned && this.o.shadows && !b.mesh.customDepthMaterial) b.mesh.customDepthMaterial = crowdDepthMaterial();
+    }
+    for (const pb of this.propBatches.values()) if (pb.mesh) pb.mesh.castShadow = this.o.shadows;
   }
 
   update(dt, eye, anchor = null) {

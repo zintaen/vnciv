@@ -1,0 +1,858 @@
+"""Core geometry, materials, wheel generator, articulated pivot builder, and GLB emitter
+for the 100% PDF Vietnamese vehicle catalog (tools/blender/vehicles/).
+
+Coordinate convention (Three.js world space, converted at mesh build inside Asset):
+  +X = vehicle LEFT (LHD driver side, 2W kickstand side)
+  +Y = UP (ground contact y = 0)
+  +Z = FORWARD
+"""
+from __future__ import annotations
+
+import math
+import os
+import sys
+from math import atan2, cos, pi, radians, sin, sqrt
+
+import bmesh
+import bpy
+from mathutils import Euler, Matrix, Vector
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_BLENDER_DIR = os.path.dirname(_HERE)
+if _BLENDER_DIR not in sys.path:
+    sys.path.insert(0, _BLENDER_DIR)
+
+from chars_glb import GLB  # noqa: E402
+from vnkit_lib import (  # noqa: E402
+    MAT,
+    Asset,
+    M,
+    box,
+    capsule,
+    cone,
+    cyl,
+    hexc,
+    hip,
+    lathe,
+    loft,
+    prism,
+    sphere,
+    sweep,
+    xf,
+)
+
+def list_q(q):
+    return [float(q.x), float(q.y), float(q.z), float(q.w)]
+
+# Register automotive/interior PBR materials (reuses vnkit_lib.Asset pipeline seamlessly)
+MAT.setdefault("leather_tan", ("#7c5334", 0.56, 0.0))
+MAT.setdefault("leather_cream", ("#d6cbb6", 0.54, 0.0))
+MAT.setdefault("leather_black", ("#1e2024", 0.48, 0.0))
+MAT.setdefault("carpet", ("#25272b", 0.94, 0.0))
+MAT.setdefault("wood_trim", ("#6a3b22", 0.34, 0.0))
+MAT.setdefault("led_drl", ("#f4f8ff", 0.08, 0.0))
+MAT.setdefault("paint_trim", ("#ffffff", 0.36, 0.25))
+MAT.setdefault("chrome_dark", ("#555a62", 0.22, 0.95))
+Asset.LAMP_MAT["led_drl"] = 1
+
+# Ergonomic rider constants kept compatible with tools/blender/chars.py & chars.js clips
+KB = 1.18
+BIKE0 = dict(seat=(0.0, 0.66, -0.15), foot_y=0.32, foot=(0.14, 0.3), grip=(0.25, 0.9, 0.16), lean=0.18)
+BIKE = dict(
+    seat=tuple(round(c * KB, 4) for c in BIKE0["seat"]),
+    foot_y=round(BIKE0["foot_y"] * KB, 4),
+    foot=tuple(round(c * KB, 4) for c in BIKE0["foot"]),
+    grip=tuple(round(c * KB, 4) for c in BIKE0["grip"]),
+    lean=BIKE0["lean"],
+)
+CAR = dict(seat_h=0.17, floor=0.05, foot=(0.13, 0.60), grip=(0.15, 0.36, 0.33), recline=-0.20, wheel_c=(0.0, 0.36, 0.33))
+SEAT_HIP = 0.09
+HEAD_TOP = 1.66
+HIP = 0.85
+
+
+def E(x=0.0, y=0.0, z=0.0):
+    return Euler((x, y, z), "XYZ").to_quaternion()
+
+
+def rsec(w, y0, y1, z, c=0.12):
+    x = w * 0.5
+    c = min(c, max(0.002, x * 0.9), max(0.002, (y1 - y0) * 0.45))
+    return [
+        (x, y0 + c, z),
+        (x, y1 - c, z),
+        (x - c, y1, z),
+        (-x + c, y1, z),
+        (-x, y1 - c, z),
+        (-x, y0 + c, z),
+        (-x + c, y0, z),
+        (x - c, y0, z),
+    ]
+
+
+def rsec_xy(w, h, z=0.0, cy=0.0, c=0.04):
+    return rsec(w, cy - h * 0.5, cy + h * 0.5, z, c=c)
+
+
+def solid_loft(grid, thick=0.008):
+    nu, nv = len(grid), len(grid[0])
+    V0 = [Vector(p) for row in grid for p in row]
+    N = [Vector((0, 0, 0)) for _ in V0]
+    for i in range(nu - 1):
+        for j in range(nv - 1):
+            a, b, c, d = i * nv + j, (i + 1) * nv + j, (i + 1) * nv + j + 1, i * nv + j + 1
+            n = (V0[b] - V0[a]).cross(V0[c] - V0[a]) + (V0[c] - V0[a]).cross(V0[d] - V0[a])
+            if n.length > 1e-10:
+                n.normalize()
+                for idx in (a, b, c, d):
+                    N[idx] += n
+    ht = thick * 0.5
+    V = [tuple(p + (n.normalized() if n.length > 1e-8 else Vector((0, 1, 0))) * ht) for p, n in zip(V0, N)]
+    V += [tuple(p - (n.normalized() if n.length > 1e-8 else Vector((0, 1, 0))) * ht) for p, n in zip(V0, N)]
+    m = nu * nv
+    F = []
+    for i in range(nu - 1):
+        for j in range(nv - 1):
+            a, b, c, d = i * nv + j, (i + 1) * nv + j, (i + 1) * nv + j + 1, i * nv + j + 1
+            F.append((a, b, c, d))
+            F.append((m + a, m + d, m + c, m + b))
+    for i in range(nu - 1):
+        F.append((i * nv, (i + 1) * nv, m + (i + 1) * nv, m + i * nv))
+        F.append(((i + 1) * nv + nv - 1, i * nv + nv - 1, m + i * nv + nv - 1, m + (i + 1) * nv + nv - 1))
+    for j in range(nv - 1):
+        F.append((j + 1, j, m + j, m + j + 1))
+        F.append(((nu - 1) * nv + j, (nu - 1) * nv + j + 1, m + (nu - 1) * nv + j + 1, m + (nu - 1) * nv + j))
+    return V, F
+
+
+def mirror_x_part(part):
+    """Mirror (V, F) across X = 0 while reversing winding to preserve outward normals."""
+    V, F = part
+    return [(-v[0], v[1], v[2]) for v in V], [tuple(reversed(f)) for f in F]
+
+
+def hs_bevel(part, off=0.008, seg=2, min_angle=32, profile=0.85):
+    V, F = part
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in V]
+    for f in F:
+        bm.faces.new([vs[i] for i in f])
+    bm.normal_update()
+    lim = radians(min_angle)
+    edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) >= lim]
+    if edges:
+        bmesh.ops.bevel(bm, geom=edges, offset=off, segments=max(2, seg), profile=profile, affect="EDGES", clamp_overlap=True)
+    bm.verts.index_update()
+    V2 = [tuple(v.co) for v in bm.verts]
+    F2 = [tuple(v.index for v in f.verts) for f in bm.faces]
+    bm.free()
+    return V2, F2
+
+
+def hs_subd(part, levels=1, support_w=0.010, min_angle=35, creases=None, mirror_x=False):
+    V, F = part
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in V]
+    for f in F:
+        bm.faces.new([vs[i] for i in f])
+    bm.normal_update()
+    if support_w > 0:
+        lim = radians(min_angle)
+        edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) >= lim]
+        if edges:
+            bmesh.ops.bevel(bm, geom=edges, offset=support_w, segments=2, profile=1.0, affect="EDGES", clamp_overlap=True)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    me = bpy.data.meshes.new("_HS_SubD")
+    bm.to_mesh(me)
+    if creases is not None:
+        cvals = [max(0.0, min(1.0, float(creases(e)))) for e in bm.edges]
+        cr = me.attributes.new("crease_edge", "FLOAT", "EDGE")
+        cr.data.foreach_set("value", cvals)
+    bm.free()
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    ob = bpy.data.objects.new("_HS_SubD", me)
+    bpy.context.scene.collection.objects.link(ob)
+    try:
+        if mirror_x:
+            mir = ob.modifiers.new("Mirror", "MIRROR")
+            mir.use_axis = (True, False, False)
+            mir.use_clip = True
+            mir.use_mirror_merge = True
+            mir.merge_threshold = 0.001
+        sub = ob.modifiers.new("SubD", "SUBSURF")
+        sub.levels = levels
+        sub.render_levels = levels
+        sub.uv_smooth = "PRESERVE_CORNERS"
+        dg = bpy.context.evaluated_depsgraph_get()
+        me2 = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=False, depsgraph=dg)
+        V2 = [tuple(v.co) for v in me2.vertices]
+        F2 = [tuple(p.vertices) for p in me2.polygons]
+        bpy.data.meshes.remove(me2)
+        return V2, F2
+    finally:
+        bpy.data.objects.remove(ob, do_unlink=True)
+        bpy.data.meshes.remove(me)
+
+
+def _machined_spoke(p0, p1, w_half, thick, side_x):
+    dy, dz = p1[1] - p0[1], p1[2] - p0[2]
+    ry, rz = -dz, dy
+    ln = sqrt(ry * ry + rz * rz) or 1.0
+    uy, uz = ry / ln, rz / ln
+    w0, w1 = w_half, w_half * 0.72
+    x_in, x_out = p0[0] - side_x * thick * 0.5, p0[0] + side_x * thick * 0.5
+    x1_in, x1_out = p1[0] - side_x * thick * 0.35, p1[0] + side_x * thick * 0.35
+    V = [
+        (x_out, p0[1] - uy * w0, p0[2] - uz * w0),
+        (x_out, p0[1] + uy * w0, p0[2] + uz * w0),
+        (x1_out, p1[1] + uy * w1, p1[2] + uz * w1),
+        (x1_out, p1[1] - uy * w1, p1[2] - uz * w1),
+        (x_in, p0[1] - uy * w0, p0[2] - uz * w0),
+        (x_in, p0[1] + uy * w0, p0[2] + uz * w0),
+        (x1_in, p1[1] + uy * w1, p1[2] + uz * w1),
+        (x1_in, p1[1] - uy * w1, p1[2] - uz * w1),
+    ]
+    F = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 3, 7, 4), (1, 5, 6, 2), (0, 4, 5, 1), (3, 2, 6, 7)]
+    if side_x > 0:
+        F = [f[::-1] for f in F]
+    return V, F
+
+
+def _revolve_ring_x(prof, seg=24):
+    V, F = [], []
+    m = len(prof)
+    for k in range(seg):
+        a = 2 * pi * k / seg
+        sa, ca = sin(a), cos(a)
+        for r_p, x_p in prof:
+            V.append((x_p, sa * r_p, ca * r_p))
+    for k in range(seg):
+        k2 = (k + 1) % seg
+        b0, b1 = k * m, k2 * m
+        for i in range(m):
+            i2 = (i + 1) % m
+            F.append((b0 + i, b0 + i2, b1 + i2, b1 + i))
+    return V, F
+
+
+def wheel_styled(
+    A,
+    r,
+    w,
+    style="alloy5",
+    rim="alu",
+    spoke_c="alu",
+    caliper="plastic_red",
+    ri_ratio=0.68,
+    side=0,
+    show_caliper=False,
+    dual=False,
+    whitewall=False,
+    seg=22,
+):
+    """Build a detailed wheel at local origin, axle along X, bottom at y = -r."""
+    if dual:
+        s_out = 1 if side == 0 else side
+        for d_x, d_side in ((0.0, s_out), (-s_out * w * 1.06, 0)):
+            tw_sub = Asset("_sub", A.pack, ground=False, pbr=True)
+            wheel_styled(tw_sub, r, w * 0.90, style="heavy", rim=rim, spoke_c=spoke_c, ri_ratio=ri_ratio, side=d_side, dual=False, seg=seg)
+            V_s, F_s = xf((tw_sub.V, tw_sub.F), M(d_x, 0, 0))
+            o = len(A.V)
+            A.V.extend(V_s); A.UV.extend([None] * len(V_s)); A.FL.extend([0.0] * len(V_s)); A.NN.extend([None] * len(V_s))
+            for fi, f in enumerate(F_s):
+                A.F.append(tuple(idx + o for idx in f))
+                A.fc.append(tw_sub.fc[fi]); A.ft.append(tw_sub.ft[fi]); A.ff.append(tw_sub.ff[fi])
+                A.fuv.append(None); A.fmat.append(None); A.flamp.append(0)
+        A.add(cyl(r * 0.24, r * 0.24, w * 1.1, 14), "steel_dark", M(-s_out * w * 0.52, 0, 0, 0, 0, pi / 2))
+        return
+
+    if style in ("bicycle_road", "bicycle_city", "bicycle_mtb"):
+        n = 28
+        disc = style == "bicycle_mtb"
+        nsp = 28 if style == "bicycle_city" else 32
+        tire_r = r - w * 0.40
+        rim_r = r - w * (0.95 if disc else 1.15)
+        for mat_key, rad, hw, tw in (
+            ("tyre", tire_r, w * (0.52 if disc else 0.46), w * (0.48 if disc else 0.42)),
+            ("chrome" if style == "bicycle_city" else rim, rim_r, w * 0.36, w * 0.34),
+        ):
+            secs = []
+            for k in range(n):
+                a = 2 * pi * k / n
+                cy, cz = sin(a) * rad, cos(a) * rad
+                ny, nz = sin(a), cos(a)
+                secs.append([
+                    (-hw, cy - ny * tw * 0.6, cz - nz * tw * 0.6),
+                    (0.0, cy - ny * tw, cz - nz * tw),
+                    (hw, cy - ny * tw * 0.6, cz - nz * tw * 0.6),
+                    (hw * 0.72, cy + ny * tw, cz + nz * tw),
+                    (-hw * 0.72, cy + ny * tw, cz + nz * tw),
+                ])
+            V, F = [], []
+            m = len(secs[0])
+            for s in secs:
+                V.extend(s)
+            for k in range(n):
+                k2 = (k + 1) % n
+                for i in range(m):
+                    i2 = (i + 1) % m
+                    F.append((k * m + i, k2 * m + i, k2 * m + i2, k * m + i2))
+            A.add((V, F), mat_key)
+        A.add(cyl(0.020, 0.020, w + 0.048, 14), "alu", M(0, 0, 0, 0, 0, pi / 2))
+        for sx in (1, -1):
+            A.add(cyl(0.032, 0.032, 0.007, 16), "chrome", M(sx * 0.022, 0, 0, 0, 0, pi / 2))
+            A.add(cyl(0.010, 0.010, 0.014, 8), "steel", M(sx * (w * 0.5 + 0.028), 0, 0, 0, 0, pi / 2))
+        if disc:
+            A.add(cyl(0.080, 0.080, 0.004, 18), "steel", M(0.030, 0, 0, 0, 0, pi / 2))
+        for k in range(nsp):
+            a = 2 * pi * k / nsp
+            sx = 1 if k % 2 == 0 else -1
+            tang = a + (0.28 if (k // 2) % 2 == 0 else -0.28)
+            p0 = (sx * 0.021, sin(a) * 0.028, cos(a) * 0.028)
+            p1 = (0.0, sin(tang) * rim_r, cos(tang) * rim_r)
+            A.add(sweep([p0, p1], 0.0020, 4), "chrome")
+        return
+
+    # Automobile / Motorcycle / Heavy tire ring
+    ri = r * (0.72 if style == "wire" else 0.74 if style == "sport" else 0.62 if style == "heavy" else ri_ratio)
+    hw = w * 0.5
+    prof = [
+        (ri, -hw * 0.78),
+        (r * 0.84, -hw * 0.98),
+        (r * 0.94, -hw),
+        (r * 0.985, -hw * 0.86),
+        (r, -hw * 0.42),
+        (r * 0.986, -hw * 0.28),
+        (r, -hw * 0.14),
+        (r, hw * 0.14),
+        (r * 0.986, hw * 0.28),
+        (r, hw * 0.42),
+        (r * 0.985, hw * 0.86),
+        (r * 0.94, hw),
+        (r * 0.84, hw * 0.98),
+        (ri, hw * 0.78),
+    ]
+    A.add(_revolve_ring_x(prof, seg), "tyre")
+    if style == "offroad":
+        # Chunky off-road tread blocks
+        for k in range(18):
+            a = 2 * pi * k / 18
+            A.add(box(w * 0.86, 0.018, 0.042), "tyre", M(0, sin(a) * r, cos(a) * r, -a, 0, 0), flat=True)
+    if whitewall:
+        s_out = 1 if side == 0 else side
+        ww = [(ri * 1.02, s_out * hw * 0.88), (ri * 1.15, s_out * hw * 0.94), (ri * 1.15, s_out * hw * 0.82), (ri * 1.02, s_out * hw * 0.78)]
+        A.add(_revolve_ring_x(ww, seg), "leather_cream")
+
+    rim_mat = "chrome" if style in ("wire", "steel_cap") else "steel_dark" if style == "offroad" else rim
+    rprof = [
+        (ri * 0.90, -hw * 0.74),
+        (ri * 1.02, -hw * 0.84),
+        (ri * 1.02, -hw * 0.72),
+        (ri * 0.91, -hw * 0.62),
+        (ri * 0.86, 0.0),
+        (ri * 0.91, hw * 0.62),
+        (ri * 1.02, hw * 0.72),
+        (ri * 1.02, hw * 0.84),
+        (ri * 0.90, hw * 0.74),
+    ]
+    A.add(_revolve_ring_x(rprof, seg), rim_mat)
+
+    if style == "wire":
+        A.add(cyl(r * 0.15, r * 0.15, w * 0.80, 14), "alu", M(0, 0, 0, 0, 0, pi / 2))
+        for sx in (1, -1):
+            A.add(cyl(r * 0.21, r * 0.21, 0.007, 16), "chrome", M(sx * hw * 0.56, 0, 0, 0, 0, pi / 2))
+        A.add(cyl(r * 0.34, r * 0.34, 0.008, 16), "steel", M(hw * 0.62, 0, 0, 0, 0, pi / 2))
+        if show_caliper:
+            A.add(box(0.036, r * 0.22, r * 0.13), caliper, M(hw * 0.66, r * 0.30, r * 0.15), bev=0.005)
+        nsp = 24
+        for k in range(nsp):
+            a = 2 * pi * k / nsp
+            sx = 1 if k % 2 == 0 else -1
+            tang = a + (0.28 if (k // 2) % 2 == 0 else -0.28)
+            p0 = (sx * hw * 0.54, sin(a) * r * 0.18, cos(a) * r * 0.18)
+            p1 = (0.0, sin(tang) * ri * 0.90, cos(tang) * ri * 0.90)
+            A.add(sweep([p0, p1], 0.0023, 4), "chrome")
+        return
+
+    s_out = 1 if side == 0 else side
+    sxs = (1, -1) if side == 0 else (side,)
+
+    if style == "steel_cap":
+        # Vintage pressed steel wheel + convex chrome center dog-dish hubcap
+        for sx in sxs:
+            hx = sx * hw * 0.56
+            A.add(cyl(ri * 0.88, ri * 0.88, w * 0.08, 18), "steel_dark", M(hx * 0.85, 0, 0, 0, 0, pi / 2))
+            A.add(cyl(ri * 0.44, ri * 0.50, 0.036, 16), "chrome", M(hx * 1.15, 0, 0, 0, 0, sx * pi / 2))
+            A.add(cyl(ri * 0.22, ri * 0.32, 0.020, 14), "paint", M(hx * 1.24, 0, 0, 0, 0, sx * pi / 2), tint=1)
+        return
+
+    if style == "heavy":
+        # Commercial heavy truck / city bus dished wheel + multi-hole ring + bolted hub
+        for sx in sxs:
+            hx = sx * hw * 0.48
+            A.add(cyl(ri * 0.88, ri * 0.88, w * 0.10, 18), rim, M(hx * 0.72, 0, 0, 0, 0, pi / 2))
+            A.add(cyl(ri * 0.34, ri * 0.38, w * 0.24, 14), "steel_dark", M(hx * 1.05, 0, 0, 0, 0, sx * pi / 2))
+            A.add(cyl(ri * 0.20, ri * 0.20, w * 0.30, 12), "steel", M(hx * 1.15, 0, 0, 0, 0, pi / 2))
+            for k in range(8):
+                a = 2 * pi * k / 8
+                A.add(cyl(r * 0.022, r * 0.022, 0.024, 6), "chrome", M(hx * 1.14, sin(a) * ri * 0.45, cos(a) * ri * 0.45, 0, 0, pi / 2))
+        return
+
+    # Ventilated brake rotor & optional performance caliper
+    rotor_x = s_out * hw * 0.22 if side != 0 else 0.0
+    A.add(cyl(r * 0.44, r * 0.44, 0.010, 18), "steel", M(rotor_x, 0, 0, 0, 0, pi / 2))
+    A.add(cyl(r * 0.24, r * 0.26, 0.016, 14), "steel_dark", M(rotor_x + s_out * 0.005, 0, 0, 0, 0, pi / 2))
+    if show_caliper or style == "sport":
+        A.add(box(0.044, r * 0.26, r * 0.15), caliper, M(rotor_x + s_out * 0.012, r * 0.34, r * 0.16), bev=0.006)
+
+    sp_map = {"alloy5": (5, 0.0, 0.032), "alloy5twin": (5, 0.11, 0.024), "alloy6": (6, 0.09, 0.024), "offroad": (6, 0.0, 0.040), "alloy10": (10, 0.0, 0.020), "sport": (10, 0.05, 0.020)}
+    sp_n, sp_split, sp_w = sp_map.get(style, (5, 0.0, 0.032))
+    sp_mat = "steel_dark" if style == "offroad" else spoke_c
+    for sx in sxs:
+        hx = sx * hw * (0.48 if side == 0 else 0.58)
+        rx_out = sx * hw * (0.58 if side == 0 else 0.72)
+        A.add(cyl(r * 0.17, r * 0.20, w * 0.20, 14), sp_mat, M(hx, 0, 0, 0, 0, pi / 2))
+        A.add(cyl(r * 0.095, r * 0.095, 0.016, 12), "chrome", M(rx_out, 0, 0, 0, 0, pi / 2))
+        offs = (-sp_split, sp_split) if sp_split > 0 else (0.0,)
+        for k in range(sp_n):
+            a = 2 * pi * k / sp_n
+            for off_a in offs:
+                p0 = (hx, sin(a) * r * 0.14, cos(a) * r * 0.14)
+                p1 = (rx_out * 0.94, sin(a + off_a) * ri * 0.90, cos(a + off_a) * ri * 0.90)
+                A.add(_machined_spoke(p0, p1, r * sp_w, r * 0.044, sx), sp_mat, flat=True)
+            if k < 5:
+                la = 2 * pi * k / 5 + 0.314
+                A.add(cyl(r * 0.020, r * 0.020, 0.018, 6), "chrome", M(rx_out * 0.96, sin(la) * r * 0.10, cos(la) * r * 0.10, 0, 0, pi / 2))
+
+
+class PivotHandle:
+    """World-space authored parts attached to a named kinematic GLB pivot (door, trunk, kickstand, steer, crane)."""
+
+    def __init__(self, vid, name, parent="root", pos=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0), extras=None):
+        self.vid = vid
+        self.name = name
+        self.parent = parent
+        self.pos = tuple(float(c) for c in pos)
+        self.rot = tuple(float(c) for c in rot)
+        self.extras = dict(extras or {})
+        self.parts = {}
+
+    def part(self, sub="main"):
+        key = self.name if sub == "main" else f"{self.name}_{sub}"
+        if key not in self.parts:
+            self.parts[key] = Asset(f"{self.vid}_{key}", self.vid, ground=False, pbr=True)
+        return self.parts[key]
+
+    def glass(self):
+        return self.part("glass")
+
+
+class ArticulatedVB:
+    """Articulated vehicle builder supporting kinematic hinges (doors, trunks, kickstands, booms),
+    steering wheels, wheel arrays, pedal cranks, calibrated multi-seat anchors, and license plates."""
+
+    def __init__(self, vid, spec=None):
+        self.vid = vid
+        self.spec = spec or {}
+        self.parts = {}
+        self.pivots = []
+        self._pivot_map = {}
+        self.wheels = []
+        self.anchors = {}
+        self.plates = {}
+        self.steer = None
+        self.steering = None
+        self.crank = None
+        self.kickstand_meta = None
+        self._uniform_scale = 1.0
+
+    def part(self, name, ground=False):
+        if name not in self.parts:
+            self.parts[name] = Asset(f"{self.vid}_{name}", self.vid, ground=ground, pbr=True)
+        return self.parts[name]
+
+    def pivot(self, name, parent="root", pos=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0), extras=None):
+        if name in self._pivot_map:
+            return self._pivot_map[name]
+        h = PivotHandle(self.vid, name, parent=parent, pos=pos, rot=rot, extras=extras)
+        self.pivots.append(h)
+        self._pivot_map[name] = h
+        return h
+
+    def add_hinged_door(self, name, hinge_pos, open_axis="y", open_angle=1.05, kind="hinged", slide_dir=None):
+        """Create a door pivot (`door_fl`, `door_fr`, `door_rl`, `door_rr`, `door_f`, `door_m`).
+        For sliding doors (MPVs/minibuses), kind='slide' with slide_dir=(dx, dy, dz) in meters.
+        """
+        extras = {"joint": "door", "doorKind": kind, "openAxis": open_axis, "openAngle": round(float(open_angle), 4)}
+        if slide_dir is not None:
+            extras["slideDir"] = [round(float(c), 4) for c in slide_dir]
+        return self.pivot(name, parent="root", pos=hinge_pos, extras=extras)
+
+    def add_trunk(self, name="trunk", hinge_pos=(0.0, 1.0, -1.8), open_axis="x", open_angle=-1.05, kind="decklid"):
+        extras = {"joint": "trunk", "trunkKind": kind, "openAxis": open_axis, "openAngle": round(float(open_angle), 4)}
+        return self.pivot(name, parent="root", pos=hinge_pos, extras=extras)
+
+    def set_kickstand(self, pivot_pos, fx=0.25, fz_off=-0.16, lean_rz=-0.145, strut_r=0.011):
+        """Add an articulated 2W left-side kickstand (`kickstand` pivot) in retracted horizontal-back pose
+        at angle 0, with exact deployed quaternion rotation & foot contact touching y = 0 at Rz(lean_rz)."""
+        px, py, pz = (float(c) for c in pivot_pos)
+        fz = pz + fz_off
+        # When whole vehicle rotates by Rz(lean_rz), (fx, fy, 0) lands at y = fx*sin(lean_rz) + fy*cos(lean_rz) = 0
+        fy = max(0.008, -fx * math.tan(lean_rz))
+        v_dep = Vector((fx - px, fy - py, fz - pz))
+        length = max(0.14, v_dep.length)
+        # Retracted rest vector: tucked neatly backward & slightly upward/inward along swingarm
+        v_ret = Vector((0.025, 0.022, -1.0)).normalized() * length
+        q_dep = v_ret.normalized().rotation_difference(v_dep.normalized())
+        e_dep = q_dep.to_euler("XYZ")
+
+        kh = self.pivot(
+            "kickstand",
+            parent="root",
+            pos=(px, py, pz),
+            extras={
+                "joint": "kickstand",
+                "deployedRot": [round(float(e_dep.x), 4), round(float(e_dep.y), 4), round(float(e_dep.z), 4)],
+                "deployedQuat": [round(float(q_dep.x), 4), round(float(q_dep.y), 4), round(float(q_dep.z), 4), round(float(q_dep.w), 4)],
+                "leanRz": round(float(lean_rz), 4),
+                "footLocal": [round(float(v_ret.x), 4), round(float(v_ret.y), 4), round(float(v_ret.z), 4)],
+                "pivotPos": [round(px, 4), round(py, 4), round(pz, 4)],
+            },
+        )
+        m_part = kh.part()
+        p0 = (px, py, pz)
+        p1 = (px + v_ret.x, py + v_ret.y, pz + v_ret.z)
+        m_part.add(sweep([p0, p1], strut_r, 8), "steel_dark")
+        m_part.add(cyl(strut_r * 1.4, strut_r * 1.4, 0.026, 8), "steel", M(*p0, 0, 0, pi / 2))
+        m_part.add(box(0.044, 0.012, 0.048), "steel_dark", M(*p1), flat=True)
+        # Small spring hook tangent
+        m_part.add(sweep([p0, (px - 0.02, py + 0.03, pz + 0.04)], strut_r * 0.45, 5), "chrome")
+        self.kickstand_meta = {
+            "pivot": [round(px, 4), round(py, 4), round(pz, 4)],
+            "lean_rz": round(float(lean_rz), 4),
+            "length": round(length, 4),
+            "deployed_rot": [round(float(e_dep.x), 4), round(float(e_dep.y), 4), round(float(e_dep.z), 4)],
+        }
+        return kh
+
+    def wheel(self, name, pos, r, w, steer=False, under=None, style="alloy5", **kw):
+        A = Asset(f"{self.vid}_{name}", self.vid, ground=False, pbr=True)
+        wheel_styled(A, r, w, style=style, **kw)
+        self.wheels.append(dict(name=name, pos=tuple(pos), r=float(r), w=float(w), steer=bool(steer), asset=A, under=under))
+
+    def plate(self, kind, pos, rot=(0.0, 0.0, 0.0), size=(0.33, 0.165)):
+        self.plates[f"plate_{kind}"] = dict(pos=tuple(pos), rot=tuple(rot), size=tuple(size))
+
+    def set_crank(self, pos, arm_r, pedals, crank_asset, pedal_l_asset, pedal_r_asset):
+        self.crank = dict(pos=tuple(pos), arm_r=float(arm_r), pedals=pedals, crank_asset=crank_asset, pedal_l_asset=pedal_l_asset, pedal_r_asset=pedal_r_asset)
+
+    def scale(self, k):
+        """Uniformly scale geometry, wheels, pivots, crank, seats & plates (e.g., 2W KB=1.18)."""
+        self._uniform_scale *= k
+        assets = list(self.parts.values()) + [w["asset"] for w in self.wheels]
+        for ph in self.pivots:
+            assets += list(ph.parts.values())
+        if self.crank:
+            assets += [self.crank["crank_asset"], self.crank["pedal_l_asset"], self.crank["pedal_r_asset"]]
+        for A in assets:
+            A.V = [tuple(c * k for c in v) for v in A.V]
+        for w in self.wheels:
+            w["pos"] = tuple(c * k for c in w["pos"])
+            w["r"] *= k
+            w["w"] *= k
+        for ph in self.pivots:
+            ph.pos = tuple(c * k for c in ph.pos)
+            if "pivotPos" in ph.extras:
+                ph.extras["pivotPos"] = [round(c * k, 4) for c in ph.extras["pivotPos"]]
+            if "footLocal" in ph.extras:
+                ph.extras["footLocal"] = [round(c * k, 4) for c in ph.extras["footLocal"]]
+            if "slideDir" in ph.extras:
+                ph.extras["slideDir"] = [round(c * k, 4) for c in ph.extras["slideDir"]]
+        if self.kickstand_meta:
+            self.kickstand_meta["pivot"] = [round(c * k, 4) for c in self.kickstand_meta["pivot"]]
+            self.kickstand_meta["length"] = round(self.kickstand_meta["length"] * k, 4)
+        if self.crank:
+            self.crank["pos"] = tuple(c * k for c in self.crank["pos"])
+            self.crank["arm_r"] *= k
+            self.crank["pedals"] = {sd: tuple(c * k for c in p) for sd, p in self.crank["pedals"].items()}
+        self.anchors = {a: tuple(c * k for c in p) for a, p in self.anchors.items()}
+        self.plates = {n: dict(pos=tuple(c * k for c in pl["pos"]), rot=pl["rot"], size=tuple(s * k for s in pl["size"])) for n, pl in self.plates.items()}
+        if self.steer:
+            self.steer["pos"] = tuple(c * k for c in self.steer["pos"])
+        if self.steering:
+            self.steering["pos"] = tuple(c * k for c in self.steering["pos"])
+
+    def _pivot_world_mat(self, name, cache):
+        if name in cache:
+            return cache[name]
+        if name == "root":
+            m = Matrix.Identity(4)
+        elif name == "steer" and self.steer:
+            sp = Vector(self.steer["pos"])
+            m = Matrix.Translation(sp) @ E(*self.steer["rake"] if isinstance(self.steer["rake"], (tuple, list)) else (self.steer["rake"], 0.0, 0.0)).to_matrix().to_4x4()
+        elif name == "steering" and self.steering:
+            sp = Vector(self.steering["pos"])
+            tl = self.steering["tilt"]
+            m = Matrix.Translation(sp) @ E(*(tl if isinstance(tl, (tuple, list)) else (tl, 0.0, 0.0))).to_matrix().to_4x4()
+        else:
+            ph = self._pivot_map[name]
+            pm = self._pivot_world_mat(ph.parent, cache)
+            m = pm @ Matrix.Translation(Vector(ph.pos)) @ E(*ph.rot).to_matrix().to_4x4()
+        cache[name] = m
+        return m
+
+    def emit_to_glb(self, g: GLB, col):
+        """Build all Blender meshes, bake AO, convert pivot parts to local space, and write GLB nodes."""
+        vid = self.vid
+        spec = self.spec
+        cat = spec.get("category", "car")
+        root = g.node(vid, None, extras={"kind": "vehicle", "id": vid, "category": cat})
+        node_map = {"root": root}
+        world_mats = {"root": Matrix.Identity(4)}
+        tris = verts = 0
+        all_pts = []
+
+        def _collect_pts(asset):
+            for v in asset.V:
+                all_pts.append(v)
+
+        if self.steer:
+            sp = Vector(self.steer["pos"])
+            rk = self.steer["rake"]
+            rake_e = rk if isinstance(rk, (tuple, list)) else (rk, 0.0, 0.0)
+            node_map["steer"] = g.node(
+                f"{vid}_steer",
+                root,
+                translation=list(sp),
+                rotation=list_q(E(*rake_e)),
+                extras={"joint": "steer", "rake": float(rk[0] if isinstance(rk, (tuple, list)) else rk)},
+            )
+            world_mats["steer"] = Matrix.Translation(sp) @ E(*rake_e).to_matrix().to_4x4()
+
+        if self.steering:
+            sp = Vector(self.steering["pos"])
+            tl = self.steering["tilt"]
+            tilt_e = tl if isinstance(tl, (tuple, list)) else (tl, 0.0, 0.0)
+            node_map["steering"] = g.node(
+                f"{vid}_steering",
+                root,
+                translation=list(sp),
+                rotation=list_q(E(*tilt_e)),
+                extras={"joint": "steering"},
+            )
+            world_mats["steering"] = Matrix.Translation(sp) @ E(*tilt_e).to_matrix().to_4x4()
+
+        # Static parts (steer, steer_glass, steering are converted relative to their pivots; others under root)
+        for name, A in self.parts.items():
+            if not A.F:
+                continue
+            _collect_pts(A)
+            rec = A.build(col)
+            if name in ("steer", "steer_glass") and "steer" in node_map:
+                inv = world_mats["steer"].inverted()
+                inv3 = inv.to_3x3()
+                rec["loops"] = [(tuple(inv @ Vector(p)), tuple((inv3 @ Vector(n)).normalized()), c) for p, n, c in rec["loops"]]
+                leaf_name = f"{vid}_steer_mesh" if name == "steer" else f"{vid}_{name}"
+                g.leaf(rec, node_map["steer"], leaf_name, extras={"part": name, "tint": rec["tint"]})
+            elif name == "steering" and "steering" in node_map:
+                inv = world_mats["steering"].inverted()
+                # steering part is typically authored in steering local space, detect if centered near origin:
+                xs = [p[0] for p in A.V]
+                zs = [p[2] for p in A.V]
+                if max(abs(x) for x in xs) < 0.35 and max(abs(z) for z in zs) < 0.35:
+                    pass
+                else:
+                    inv3 = inv.to_3x3()
+                    rec["loops"] = [(tuple(inv @ Vector(p)), tuple((inv3 @ Vector(n)).normalized()), c) for p, n, c in rec["loops"]]
+                g.leaf(rec, node_map["steering"], f"{vid}_steering_mesh", extras={"part": name, "tint": rec["tint"]})
+            else:
+                g.leaf(rec, root, f"{vid}_{name}", extras={"part": name, "tint": rec["tint"]})
+            tris += rec["tri_count"]
+            verts += rec["verts"]
+
+        # Articulated pivots (doors, trunks, kickstands, booms, drums, etc.)
+        joints_meta = []
+        if "steer" in node_map:
+            joints_meta.append({"name": "steer", "joint": "steer"})
+        if "steering" in node_map:
+            joints_meta.append({"name": "steering", "joint": "steering"})
+
+        for ph in self.pivots:
+            p_node = node_map.get(ph.parent, root)
+            pm = self._pivot_world_mat(ph.parent, world_mats)
+            wm = self._pivot_world_mat(ph.name, world_mats)
+            lm = pm.inverted() @ wm
+            t_loc, r_loc, _ = lm.decompose()
+            p_idx = g.node(
+                f"{vid}_{ph.name}",
+                p_node,
+                translation=[float(c) for c in t_loc],
+                rotation=list_q(r_loc),
+                extras=ph.extras,
+            )
+            node_map[ph.name] = p_idx
+            inv = wm.inverted()
+            inv3 = inv.to_3x3()
+            for sub_name, A in ph.parts.items():
+                if not A.F:
+                    continue
+                _collect_pts(A)
+                rec = A.build(col)
+                rec["loops"] = [(tuple(inv @ Vector(p)), tuple((inv3 @ Vector(n)).normalized()), c) for p, n, c in rec["loops"]]
+                g.leaf(rec, p_idx, f"{vid}_{sub_name}_mesh" if not sub_name.endswith("_glass") else f"{vid}_{sub_name}", extras={"part": sub_name, "tint": rec["tint"]})
+                tris += rec["tri_count"]
+                verts += rec["verts"]
+            joints_meta.append({"name": ph.name, **ph.extras})
+
+        # Wheels
+        wheels_meta = []
+        for w in self.wheels:
+            if not w["asset"].F:
+                continue
+            pos = Vector(w["pos"])
+            for v in w["asset"].V:
+                all_pts.append(tuple(pos + Vector(v)))
+            rec = w["asset"].build(col)
+            parent_name = w["under"] or "root"
+            parent_idx = node_map.get(parent_name, root)
+            if parent_name != "root" and parent_name in world_mats:
+                local = world_mats[parent_name].inverted() @ pos
+            else:
+                local = pos
+            wn = g.node(
+                f"{vid}_{w['name']}",
+                parent_idx,
+                translation=[float(c) for c in local],
+                extras={"joint": "wheel", "r": round(w["r"], 4), "steer": bool(w["steer"] or w["under"] == "steer")},
+            )
+            g.leaf(rec, wn, f"{vid}_{w['name']}_mesh")
+            wheels_meta.append(dict(node=w["name"], r=round(w["r"], 4), steer=bool(w["steer"] or w["under"] == "steer"), pos=[round(float(c), 3) for c in pos]))
+            tris += rec["tri_count"]
+            verts += rec["verts"]
+
+        # Crank & Pedals (bicycles / e-bikes / mopeds / xichlo)
+        crank_meta = None
+        if self.crank:
+            cr = self.crank
+            cn = g.node(f"{vid}_crank", root, translation=[float(c) for c in cr["pos"]], extras={"joint": "crank", "r": round(cr["arm_r"], 4)})
+            if cr["crank_asset"].F:
+                for v in cr["crank_asset"].V:
+                    all_pts.append(tuple(Vector(cr["pos"]) + Vector(v)))
+                crec = cr["crank_asset"].build(col)
+                g.leaf(crec, cn, f"{vid}_crank_mesh")
+                tris += crec["tri_count"]
+                verts += crec["verts"]
+            for sd, pr_asset in (("L", cr["pedal_l_asset"]), ("R", cr["pedal_r_asset"])):
+                p_off = Vector(cr["pos"]) + Vector(cr["pedals"][sd])
+                for v in pr_asset.V:
+                    all_pts.append(tuple(p_off + Vector(v)))
+                pn = g.node(f"{vid}_pedal_{sd}", cn, translation=[float(c) for c in cr["pedals"][sd]], extras={"joint": f"pedal_{sd}"})
+                if pr_asset.F:
+                    prec = pr_asset.build(col)
+                    g.leaf(prec, pn, f"{vid}_pedal_{sd}_mesh")
+                    tris += prec["tri_count"]
+                    verts += prec["verts"]
+            crank_meta = dict(pos=[round(float(c), 3) for c in cr["pos"]], r=round(cr["arm_r"], 4))
+            joints_meta.append({"name": "crank", "joint": "crank"})
+
+        # Seat / grip / foot anchors
+        anchors_meta = {}
+        for k, p in self.anchors.items():
+            g.node(f"{vid}_{k}", root, translation=[float(c) for c in p], extras={"anchor": k})
+            anchors_meta[k] = [round(float(c), 3) for c in p]
+
+        # Plates
+        plates_meta = {}
+        for pk, pl in self.plates.items():
+            g.node(
+                f"{vid}_{pk}",
+                root,
+                translation=[float(c) for c in pl["pos"]],
+                rotation=list_q(E(*pl["rot"])),
+                extras={"plate": pk.split("_", 1)[1], "size": [round(float(s), 4) for s in pl["size"]]},
+            )
+            plates_meta[pk] = {
+                "pos": [round(float(c), 4) for c in pl["pos"]],
+                "rot": [round(float(r), 4) for r in pl["rot"]],
+                "size": [round(float(s), 4) for s in pl["size"]],
+            }
+
+        lo = [min(p[i] for p in all_pts) for i in range(3)]
+        hi = [max(p[i] for p in all_pts) for i in range(3)]
+        zs = [w["pos"][2] for w in self.wheels]
+        clip_main = spec.get("clip", "drive")
+        seats_meta = {}
+        for k in anchors_meta:
+            if not k.startswith("seat"):
+                continue
+            if k == "seat":
+                seats_meta[k] = clip_main
+            elif cat in ("bicycle", "ebike", "moto"):
+                seats_meta[k] = "pillion"
+            else:
+                seats_meta[k] = "passenger"
+
+        return {
+            "id": vid,
+            "name": spec.get("name", vid),
+            "brand": spec.get("brand", ""),
+            "country": spec.get("country", ""),
+            "era": spec.get("era", ""),
+            "pdf_section": spec.get("pdf_section", ""),
+            "pack": spec.get("pack", ""),
+            "category": cat,
+            "chassis": spec.get("chassis", cat),
+            "dims_m": spec.get("dims_m", [round(hi[2] - lo[2], 3), round(hi[0] - lo[0], 3), round(hi[1] - lo[1], 3)]),
+            "actual_size": [round(hi[i] - lo[i], 3) for i in range(3)],
+            "bbox_min": [round(lo[i], 4) for i in range(3)],
+            "bbox_max": [round(hi[i], 4) for i in range(3)],
+            "wheelbase": round(max(zs) - min(zs), 3) if zs else 0.0,
+            "seats": seats_meta,
+            "anchors": anchors_meta,
+            "joints": joints_meta,
+            "kickstand": self.kickstand_meta,
+            "crank": crank_meta,
+            "wheels": wheels_meta,
+            "plates": plates_meta,
+            "paints": spec.get("paints", []),
+            "colors": spec.get("colors", ["#d8dde2", "#1e2128", "#b42424"]),
+            "vn_law_class": spec.get("vn_law_class", ""),
+            "vn_law_sub": spec.get("vn_law_sub", ""),
+            "ref_sheet": spec.get("ref_sheet"),
+            "ref_exact": bool(spec.get("ref_exact", False)),
+            "glass": any(k == "glass" or k.endswith("_glass") for k in list(self.parts) + [s for ph in self.pivots for s in ph.parts]),
+            "verts": verts,
+            "tris": tris,
+        }
+
+
+def build_pack(pack_name, specs, builder_fn, out_dir):
+    """Compile a list of vehicle specs into `<out_dir>/<pack_name>.glb.gz` and return pack metadata dict."""
+    import gzip
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    col = bpy.data.collections.new(pack_name)
+    bpy.context.scene.collection.children.link(col)
+    g = GLB()
+    meta_map = {}
+    for sp in specs:
+        B = ArticulatedVB(sp["id"], sp)
+        builder_fn(B, sp)
+        meta_map[sp["id"]] = B.emit_to_glb(g, col)
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, f"{pack_name}.glb.gz")
+    raw = g.write(None)
+    gz = gzip.compress(raw, 9, mtime=0)
+    with open(out_path, "wb") as f:
+        f.write(gz)
+    print(f"pack {pack_name}: {len(specs)} vehicles, glb={len(raw)} B, gz={len(gz)} B ({out_path})")
+    return {
+        "pack": pack_name,
+        "file": f"{pack_name}.glb.gz",
+        "count": len(specs),
+        "glb_bytes": len(raw),
+        "bytes": len(gz),
+        "vehicles": meta_map,
+    }

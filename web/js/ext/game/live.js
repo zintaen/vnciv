@@ -11,7 +11,7 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, hasChar, charSpec, hasProp, isCharsLoaded } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, isCharsLoaded } from "./chars.js";
 import { vnHour, now as clockNow } from "../../core/clock.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
@@ -671,8 +671,8 @@ export function createLive(S) {
     if (docked.length) parked = [...docked];
     if (!(await init()) || my !== gen) return;
     if (docked.length) drawParked();
-    const isClean = charQuality() === "clean";
-    crowd = new Crowd(w.scene, { near: isClean ? 12 : 36, nearR: isClean ? 30 : 48, farR: FAR, frames: 8, lod2R: 70, shadows: true,
+    const isClean = w.lodTier === "clean" || charQuality() === "clean";
+    crowd = new Crowd(w.scene, { near: isClean ? 12 : 36, nearR: isClean ? 30 : 48, farR: FAR, frames: 8, lod2R: 70, shadows: !isClean,
       renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
     const get = (f) => fetch(new URL(`data/${f}`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -881,7 +881,7 @@ export function createLive(S) {
   }
   function syncHeroTraffic(dt) {
     if (!world || !vehicleIds().length) return;
-    const isClean = charQuality() === "clean";
+    const isClean = world.lodTier === "clean" || charQuality() === "clean";
     const rEnter = isClean ? 22 : 34, rExit = isClean ? 26 : 38, cap = isClean ? 6 : 14;
     const cands = [];
     for (const a of nearAgents) {
@@ -1586,9 +1586,11 @@ export function createLive(S) {
     return ev;
   }
   function setQuality(q) {
+    setCharQuality(q);
     if (!crowd?.o) return;
     crowd.o.near = q === "clean" ? 12 : 36;
     crowd.o.nearR = q === "clean" ? 30 : 48;
+    crowd.setShadows?.(q !== "clean");
   }
   return {
     init, onWorld, drop, figure, frame, nearVehicle, nearAnyVehicle, mapTrafficKind, mapTrafficVehicle, getOn,

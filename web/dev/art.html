@@ -9,36 +9,38 @@
   <style>
     :root {
       --ink: #efe4c6; --ink-dim: #b9ab88; --gold: #c9a45c; --gold-bright: #ecd08e; --bg: #0b1520; --card: #121d29;
+      --hdr-top: #24364a; --hdr-bot: #131e2a; --hdr-ink: #efe4c6; --hdr-ink-dim: #b9ab88;
+      --btn-top: #3a5068; --btn-bot: #223244;
+      --gold-line: rgba(201, 164, 92, 0.4); --gold-line-soft: rgba(201, 164, 92, 0.3);
+      --accent-ink: #ecd08e; --err: #f08a6a;
       --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
       --sans: -apple-system, "Segoe UI", system-ui, sans-serif;
     }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 var(--sans); }
-    body.light { --bg: #d9cfb8; --card: #e8dfcb; --ink: #2a2116; --ink-dim: #6b5d45; }
+    body.light { --bg: #d9cfb8; --card: #e8dfcb; --ink: #2a2116; --ink-dim: #6b5d45; --accent-ink: #7a5a1c; }
     header {
-      position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 8px 16px;
-      background: linear-gradient(180deg, #24364a, #131e2a); border-bottom: 1px solid var(--gold); color: #efe4c6;
+      position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px;
+      background: linear-gradient(180deg, var(--hdr-top), var(--hdr-bot)); border-bottom: 1px solid var(--gold); color: var(--hdr-ink);
     }
     header h1 { margin: 0; font: normal 17px var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--gold-bright); }
     header nav { display: flex; flex-wrap: wrap; gap: 4px 12px; }
     header a { color: var(--gold-bright); text-decoration: none; font-size: 12px; }
     header a:hover { text-decoration: underline; }
-    header label { font-size: 12px; color: #b9ab88; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+    header label { font-size: 12px; color: var(--hdr-ink-dim); display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
     header .spacer { flex: 1; }
-    header button { font: 12px var(--serif); color: var(--gold-bright); background: linear-gradient(180deg, #3a5068, #223244); border: 1px solid var(--gold); border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+    header button { font: 12px var(--serif); color: var(--gold-bright); background: linear-gradient(180deg, var(--btn-top), var(--btn-bot)); border: 1px solid var(--gold); border-radius: 4px; padding: 4px 12px; cursor: pointer; }
     main { padding: 8px 16px 60px; }
-    section { margin: 18px 0 28px; }
-    section > h2 { margin: 0 0 4px; font: normal 18px var(--serif); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); border-bottom: 1px solid rgba(201,164,92,.4); padding-bottom: 4px; }
-    section > p { margin: 4px 0 10px; color: var(--ink-dim); max-width: 980px; }
-    .tier { margin: 10px 0 18px; }
-    .tier h3 { margin: 0 0 6px; font: normal 13px var(--serif); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-bright); }
-    body.light .tier h3 { color: #7a5a1c; }
+    section { margin: 16px 0 24px; }
+    section > h2 { margin: 0 0 4px; font: normal 18px var(--serif); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); border-bottom: 1px solid var(--gold-line); padding-bottom: 4px; }
+    section > p { margin: 4px 0 12px; color: var(--ink-dim); max-width: 980px; }
+    .tier { margin: 8px 0 16px; }
+    .tier h3 { margin: 0 0 8px; font: normal 13px var(--serif); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
     .tier h3 .muted { color: var(--ink-dim); font: 12px var(--sans); letter-spacing: 0; text-transform: none; margin-left: 8px; }
-    .scroll { overflow-x: auto; background: var(--card); border: 1px solid rgba(201,164,92,.3); border-radius: 6px; padding: 6px; }
+    .scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--gold-line-soft); border-radius: 6px; padding: 8px; }
     canvas { display: block; }
-    .err { color: #f08a6a; }
-    code { color: var(--gold-bright); }
-    body.light code { color: #7a5a1c; }
+    .err { color: var(--err); }
+    code { color: var(--accent-ink); }
   </style>
 </head>
 <body>

@@ -4,6 +4,8 @@ Never part of the site: tools/build.py leaves web/dev out, and nothing here is r
   GET  /dev-api/source?kind=kit|char&id=<name>[&sandbox=1]      the entity's source record (packs/<pack>.json, chars.json)
   GET  /dev-api/overview[&sandbox=1]                             dashboard overview: tools, CDN sync, packs, textures, backups
   GET  /dev-api/export-model?kind=kit|char&id=<name>[&sandbox=1] download uncompressed .glb of one asset for Blender
+  GET  /dev-api/vehicle-ref?id=<vid>                             local vehicle 6-view reference sheet (read-only)
+  GET  /dev-api/npc-ref?sector=<key>                             local NPC profession / faces reference sheet (read-only)
   GET  /dev-api/backups[&sandbox=1]                              list automatic local backups
   GET  /dev-api/jobs                                             list local background pipeline jobs
   GET  /dev-api/job?id=<job_id>                                  status + log tail of one background pipeline job
@@ -50,6 +52,20 @@ CDN_THRESHOLD = 200 << 10  # tools/store.py WEB_MIN threshold (200 KiB)
 GAME = "web/assets/game"
 PACKS = f"{GAME}/packs"
 CHARS = f"{GAME}/chars/chars.json"
+VEHICLES_MANIFEST = f"{GAME}/vehicles/manifest.json"
+VEHICLE_REFS_REL = Path(".gemini") / "antigravity" / "brain" / "3920aacf-42d7-453b-9ad5-d55974bfcd3a" / "vehicle_refs" / "refs_index.json"
+NPC_REFS_DIR_REL = Path(".gemini") / "antigravity" / "brain" / "3920aacf-42d7-453b-9ad5-d55974bfcd3a"
+NPC_REF_FILES = {
+    "safety": "npc_ref_g1_safety_1797377044620.jpg",
+    "health_edu": "npc_ref_g2_health_edu_1797377054295.jpg",
+    "office_tech": "npc_ref_g3_office_tech_1797377042070.jpg",
+    "transport": "npc_ref_g4_transport_1797377047916.jpg",
+    "food_service": "npc_ref_g5_food_service_1797377042462.jpg",
+    "trades_env": "npc_ref_g6_trades_env_1797377041517.jpg",
+    "agri_culture_life": "npc_ref_g7_agri_culture_life_1797377046710.jpg",
+    "faces_hats": "npc_ref_faces_hats_1797377068659.jpg",
+    "faces_hats_detail": "npc_ref_faces_hats_1797377048553.jpg",
+}
 BACKUP_DIR = Path.home() / ".cache" / "vnciv-dev-backups"
 MAX_BACKUPS = 40
 # folder → file suffixes a swap may replace there (the asset folders the catalog's archetypes reference)
@@ -674,10 +690,85 @@ def _textures_summary(root: Path, out: Path, status_by_rel: dict[str, str]) -> l
     return rows
 
 
+def _vehicles_manifest_summary(root: Path, out: Path) -> tuple[bool, int]:
+    mp = _read_out_or_root(VEHICLES_MANIFEST, root, out)
+    if not mp.is_file():
+        return False, 0
+    try:
+        doc = json.loads(mp.read_text(encoding="utf-8"))
+        total = int(doc.get("total_vehicles") or len(doc.get("vehicles") or {}))
+        return True, total
+    except Exception:
+        return False, 0
+
+
+def _vehicle_ref_path(vid: str | None, root: Path, out: Path) -> Path | None:
+    if not isinstance(vid, str) or not ID_RE.fullmatch(vid):
+        return None
+    env_idx = os.environ.get("VNCIV_VEHICLE_REFS_INDEX")
+    idx_path = Path(env_idx) if env_idx else (Path.home() / VEHICLE_REFS_REL)
+    if not idx_path.is_file() or idx_path.is_symlink():
+        return None
+    try:
+        refs = json.loads(idx_path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not isinstance(refs, dict):
+        return None
+    brain_root = idx_path.parent.parent.resolve()
+    allowed: dict[Path, Path] = {}
+    allowed_by_name: dict[str, Path] = {}
+    for p_str in refs.values():
+        if not isinstance(p_str, str) or not p_str:
+            continue
+        cp = Path(p_str)
+        if cp.is_symlink():
+            continue
+        rp = cp.resolve()
+        if rp.is_relative_to(brain_root) and rp.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and rp.is_file():
+            allowed[rp] = rp
+            allowed_by_name[rp.name] = rp
+    cand_str = refs.get(vid)
+    if not cand_str:
+        mp = _read_out_or_root(VEHICLES_MANIFEST, root, out)
+        if mp.is_file():
+            try:
+                man = json.loads(mp.read_text(encoding="utf-8"))
+                cand_str = (man.get("vehicles") or {}).get(vid, {}).get("ref_sheet")
+            except Exception:
+                cand_str = None
+    if not isinstance(cand_str, str) or not cand_str:
+        return None
+    if "/" not in cand_str and "\\" not in cand_str:
+        return allowed_by_name.get(cand_str)
+    cp = Path(cand_str)
+    if cp.is_symlink():
+        return None
+    return allowed.get(cp.resolve())
+
+
+def _npc_ref_path(sector: str | None) -> Path | None:
+    if not isinstance(sector, str) or sector not in NPC_REF_FILES:
+        return None
+    env_dir = os.environ.get("VNCIV_NPC_REFS_DIR")
+    base_dir = Path(env_dir) if env_dir else (Path.home() / NPC_REFS_DIR_REL)
+    if not base_dir.is_dir() or base_dir.is_symlink():
+        return None
+    base_resolved = base_dir.resolve()
+    cand = base_resolved / NPC_REF_FILES[sector]
+    if cand.is_symlink() or not cand.is_file():
+        return None
+    rp = cand.resolve()
+    if not rp.is_relative_to(base_resolved) or rp.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+        return None
+    return rp
+
+
 def overview(root: Path = ROOT, out: Path | None = None, backup_dir: Path | None = None) -> dict:
     out = out or root
     blender_path = _find_blender()
     cdn, status_by_rel = _cdn_summary(root, out)
+    veh_ready, veh_total = _vehicles_manifest_summary(root, out)
     return {
         "tools": {
             "blender": bool(blender_path),
@@ -689,6 +780,8 @@ def overview(root: Path = ROOT, out: Path | None = None, backup_dir: Path | None
         "packs": _packs_summary(root, out, status_by_rel),
         "textures": _textures_summary(root, out, status_by_rel),
         "backups": list_backups(backup_dir),
+        "vehicles_manifest": veh_ready,
+        "vehicles_total": veh_total,
     }
 
 
@@ -848,6 +941,18 @@ def reply_binary(h, data: bytes, filename: str, mime: str = "model/gltf-binary")
     h.wfile.write(data)
 
 
+def reply_image(h, path: Path):
+    ext = path.suffix.lower()
+    mime = "image/png" if ext == ".png" else "image/webp" if ext == ".webp" else "image/jpeg"
+    data = path.read_bytes()
+    h.send_response(200)
+    h.send_header("Content-Type", mime)
+    h.send_header("Content-Length", str(len(data)))
+    h.send_header("Cache-Control", "no-store")
+    h.end_headers()
+    h.wfile.write(data)
+
+
 def _float_arg(q: dict, key: str, default: float) -> float:
     raw = q.get(key)
     if raw is None or raw == "":
@@ -903,6 +1008,16 @@ def handle(h, root: Path = ROOT):
                 return reply(h, 200, {"jobs": list_jobs()})
             if u.path == "/dev-api/job":
                 return reply(h, 200, get_job(q.get("id")))
+            if u.path == "/dev-api/vehicle-ref":
+                ref_path = _vehicle_ref_path(q.get("id"), root, out)
+                if not ref_path:
+                    return reply(h, 404, {"error": "vehicle reference not found"})
+                return reply_image(h, ref_path)
+            if u.path == "/dev-api/npc-ref":
+                ref_path = _npc_ref_path(q.get("sector"))
+                if not ref_path:
+                    return reply(h, 404, {"error": "npc reference not found"})
+                return reply_image(h, ref_path)
             return reply(h, 404, {"error": "no such endpoint"})
 
         if h.command != "POST" or u.path not in (

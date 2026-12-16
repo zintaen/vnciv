@@ -1,4 +1,4 @@
-// Photo Mode & Landmark Passport Album: ../photo.js, loaded lazily on P (.gm-photobar / .gm-dialog).
+// Photo Mode, Tethered Aerial Drone & Landmark Passport Album: ../photo.js, loaded lazily on P (.gm-photobar / .gm-dialog).
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
 import { addKey } from "../keys.js";
@@ -28,6 +28,8 @@ addKey({ action: "photomode", default: "p", order: 36, group: () => t("Camera"),
 register("feature", {
   id: "photo",
   order: 38,
+  near: (S, best) => (S.photo?.isActive?.() ? null : best),
+  hidden: (S) => { S.keys?.delete?.("du"); S.keys?.delete?.("dd"); },
   back: (S) => (S.photo?.isActive?.() ? (S.photo.close(), true) : undefined),
   exit: (S) => { S.photo?.dispose(); S.photo = null; S.photoP = null; S._photoCss?.remove(); S._photoCss = null; },
 });

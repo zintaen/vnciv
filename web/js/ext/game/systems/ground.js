@@ -1,32 +1,116 @@
 // The ground: a warm paved base with a faint grain (and the ground bake), the parks, the water, islands and reefs, the
 // rivers, the streets (sidewalk band, kerb line, carriageway, zebras and markings) and the rail; the water's shader.
-import { DoubleSide, HalfFloatType, LinearFilter, MeshLambertMaterial, Mesh, PerspectiveCamera, Plane, PlaneGeometry, Vector2, Vector3, WebGLRenderTarget } from "../../../vendor/three/three.module.js";
+import { BufferAttribute, BufferGeometry, DoubleSide, HalfFloatType, LinearFilter, MeshLambertMaterial, Mesh, PerspectiveCamera, Plane, PlaneGeometry, Vector2, Vector3, WebGLRenderTarget } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { polygons, polygonBorders, ribbons, zebras, markings, offsetRow, topOf } from "../geom.js";
 import { setSky as groundSky } from "../ground.js";
 import { kitInfo } from "../assets.js";
 import { rng } from "../logic.js";
 import { ROAD, GROUND, WATER, PARK, WALK, KERB, geo, noiseTex, groundBake, GB, grounded, waterMat, RAINU } from "../world/materials.js";
-import { PAVE, SIDEWALK, ROAD_W, lanesOn } from "../../../core/space.js";
+import { PAVE, SIDEWALK, ROAD_W, lanesOn, polyGrid, segGrid } from "../../../core/space.js";
+import { free } from "../../../core/util.js";
 import { SURF, surfaced } from "../lmdraw.js";
-import { wear } from "../look/shade.js";
+import { wear, track } from "../look/shade.js";
 import { isSoftwareGpu, rendererName } from "../look/tier.js";
+import { buildTerrainMesh } from "../world/terrain_mesh.js";
+import { bridgeStructures } from "../world/bridges.js";
+
+function drop() { free(this.array); this.array = null; }
 
 register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
   const { C, half, relief, ground0, ground, sea, allB, scene, camera, renderer, keep, aniso, zebraW } = w;
-  // ground: a warm paved base with a faint grain
-  const size = half * 2 + 1200, gseg = relief > 15 ? 48 : 1;
-  const gg = new PlaneGeometry(size, size, gseg, gseg);
-  gg.rotateX(-Math.PI / 2);
-  if (gseg > 1) { const p = gg.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground0(p.getX(i), -p.getZ(i)) - 0.3); gg.computeVertexNormals(); }
-  else gg.translate(0, -0.3, 0);
-  const uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * size / 40, uv.getY(i) * size / 40);
+  // ground: a warm paved base with a faint grain (marching-squares carved riverbanks + fine relief where present)
+  const size = half * 2 + 1200;
+  const hasWater = !sea && !!(C.water?.length || C.rivers?.length);
+  const hasRelief = w.hasRelief ?? (relief > 15);
+  let gg, tm = null;
+  if (!sea && (hasWater || hasRelief)) {
+    let waterAt = null;
+    if (hasWater) {
+      const wPoly = polyGrid(C.water || []);
+      const lPoly = C.land?.length ? polyGrid(C.land) : null;
+      const rSegs = (C.rivers || []).some((r) => r[0] > 0)
+        ? segGrid((C.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)
+        : null;
+      waterAt = (e, n) => {
+        if (lPoly && lPoly.inside(e, n) >= 0) return null;
+        const inPoly = wPoly.inside(e, n) >= 0;
+        const inRiver = rSegs ? rSegs.clear(e, n, 1) < 0 : false;
+        if (!inPoly && !inRiver) return null;
+        return { level: ground0(e, n) + (inPoly ? 0.12 : 0.11), atSea: false };
+      };
+    }
+    const res = hasWater ? 64 : 48;
+    let onRamp = null;
+    if (hasRelief && C.roads?.length) {
+      const rampLines = [];
+      for (const r of C.roads) {
+        if (r[0] > 4 || r.length < 5 || (C.edges?.get(r.src)?.flags & 8)) continue;
+        for (let i = 1; i + 3 < r.length; i += 2) {
+          const ax = r[i], ay = r[i + 1], bx = r[i + 2], by = r[i + 3], L = Math.hypot(bx - ax, by - ay);
+          if (L > 1 && Math.abs(ground0(bx, by) - ground0(ax, ay)) > Math.max(1.2, L * 0.075)) {
+            rampLines.push([r[0], ax, ay, bx, by]);
+          }
+        }
+      }
+      if (rampLines.length) {
+        const rg = segGrid(rampLines, (r) => (r.w ?? ROAD_W[r[0]] ?? 4) * 0.5 + 2 + (2 * size) / res);
+        onRamp = (e, n) => rg.clear(e, n, 1) < 0;
+      }
+    }
+    tm = buildTerrainMesh({
+      half,
+      size,
+      res,
+      ground0: (e, n) => ground0(e, n) - 0.3,
+      waterAt,
+      sea: false,
+      onRamp,
+      hasRelief,
+    });
+    gg = new BufferGeometry();
+    gg.setAttribute("position", new BufferAttribute(tm.terrain.position, 3));
+    gg.setAttribute("uv", new BufferAttribute(tm.terrain.uv, 2));
+    gg.setIndex(new BufferAttribute(tm.terrain.index, 1));
+    gg.computeVertexNormals();
+    gg.userData.own = true;
+    for (const k in gg.attributes) gg.attributes[k].onUpload(drop);
+    gg.index?.onUpload(drop);
+  } else {
+    gg = new PlaneGeometry(size, size, 1, 1);
+    gg.rotateX(-Math.PI / 2);
+    gg.translate(0, -0.3, 0);
+    const uv = gg.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * size) / 40, (uv.getY(i) * size) / 40);
+  }
   const gtex = keep(noiseTex(3, 236, 12)); gtex.anisotropy = aniso;
   const tb0 = performance.now();
   GB.uGB.value = keep(groundBake(C, allB, half, 1024)); GB.uGHalf.value = half;
   w.bakeMs = performance.now() - tb0;
   const groundM = new Mesh(gg, surfaced(grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true), SURF.slab)); // (stone slabs, grass and bare soil: lmdraw.js)
   groundM.receiveShadow = true; scene.add(groundM);
+  if (tm?.walls?.index?.length) {
+    const qMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+    qMat.userData.pbr = { roughness: 0.88 };
+    const qMesh = new Mesh(geo(tm.walls, false), track(surfaced(grounded(qMat, 0.45), SURF.slab)));
+    qMesh.name = "quays";
+    qMesh.receiveShadow = true;
+    w.markRefl?.(qMesh);
+    scene.add(qMesh);
+  }
+  if (w.osmBridges?.hasBridges) {
+    const sb = bridgeStructures(w.osmBridges.bridges, ground0);
+    if (sb.index.length) {
+      const bMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+      bMat.userData.pbr = { roughness: 0.86 };
+      const bMesh = new Mesh(geo(sb, false), track(surfaced(bMat, SURF.slab)));
+      bMesh.name = "osm-bridges";
+      bMesh.castShadow = true;
+      bMesh.receiveShadow = true;
+      w.markRefl?.(bMesh);
+      scene.add(bMesh);
+    }
+  }
   const wmat = Object.assign(waterMat(), { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   wmat.uniforms.uGB.value = GB.uGB.value; wmat.uniforms.uGHalf.value = half; wmat.uniforms.uOpaque.value = sea ? 1 : 0;
   const waterMeshes = [];

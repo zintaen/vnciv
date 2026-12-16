@@ -13,6 +13,7 @@ import {
   ACESFilmicToneMapping, Color, Fog, PCFShadowMap, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene, WebGLRenderer, OrthographicCamera, Vector3, Vector4,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { deckLift, densify } from "./landmarks.js";
+import { detectOsmBridges } from "./world/bridges.js";
 import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome, disposeFacadeCache } from "./world/materials.js";
@@ -79,20 +80,44 @@ export async function buildWorld(C, opts) {
   // Hoàng Sa (occupier_built, game_city.py OCCUPIED): the structures a foreign force built during the occupation are
   // drawn plain grey, without the kit's Vietnamese shop fronts, tanks or street life (no traffic, walkers, vendors)
   const occ = !!C.occupier_built;
-  const ter = C.terrain, relief = ter?.z?.length ? Math.max(...ter.z) - Math.min(...ter.z) : 0;
-  const base = ter?.z?.length ? Math.min(...ter.z) : 0;
-  // coarse elevation (ETOPO) only where the city has real relief; flat otherwise (a 1.8 km grid would only tilt streets)
-  const ground0 = relief > 15 ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;
-  // a modelled bridge's raised deck (landmarks.js deckLift): the streets on it, the walkers, vehicles and the player
-  // follow it through ground(); the terrain, the water and the models themselves stand on ground0
-  const lift = deckLift((C.lmRows || []).filter((r) => kitInfo(r.asset)), kitInfo); // (kit.json: no need for the model itself)
+  const ter = opts.relief?.z?.length ? opts.relief : C.terrain;
+  let zMin = Infinity, zMax = -Infinity;
+  if (ter?.z?.length) {
+    for (let i = 0; i < ter.z.length; i++) {
+      const z = ter.z[i];
+      if (z < zMin) zMin = z;
+      if (z > zMax) zMax = z;
+    }
+  } else {
+    zMin = 0; zMax = 0;
+  }
+  const relief = ter?.z?.length ? zMax - zMin : 0;
+  const base = ter?.z?.length ? zMin : 0;
+  const fineDem = (ter?.step_m ?? 1800) <= 100;
+  const hasRelief = relief > (fineDem ? 2 : 15);
+  // fine Copernicus DEM (step_m <= 100 m) when relief > 2 m, or coarse ETOPO only where relief > 15 m; flat otherwise
+  const ground0 = hasRelief ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;
+  // modelled tier-A bridges (landmarks.js deckLift) and automatic OSM bridge decks/ramps (world/bridges.js):
+  // streets, walkers, vehicles and the player follow ground(); terrain, water and landmark models stand on ground0
+  const tierALift = deckLift((C.lmRows || []).filter((r) => kitInfo(r.asset)), kitInfo); // (kit.json: no need for the model itself)
+  const osmBridges = detectOsmBridges(C, ground0, tierALift, sp0);
+  let lift = null;
+  if (tierALift && osmBridges.hasBridges) {
+    lift = (x, y) => Math.max(tierALift(x, y), osmBridges.lift(x, y));
+    lift.boxes = [...tierALift.boxes, ...osmBridges.lift.boxes];
+  } else if (tierALift) {
+    lift = tierALift;
+  } else if (osmBridges.hasBridges) {
+    lift = osmBridges.lift;
+  }
   if (lift && C.roads) C.roads = densify(C.roads, lift);
   const ground = lift ? (x, y) => ground0(x, y) + lift(x, y) : ground0;
   // the world under construction (see above). far — C14: off the square's own ground (half + 580 m: the country layer
   // comes up there) the ground and the buildings are the stream's (setFar: the country layer's terrain, the street
   // tiles' buildings), for the player and the traffic. lawn — the parks' and islands' polygons as drawn (systems/ground.js,
   // geom.js topOf).
-  const w = { C, opts, pause, half, allB, sea, occ, relief, base, ground0, ground, zebraW, sp0, sched, far: null, lawn: null, REFL_LAYER, markRefl, gpuInited: !opts.gpu };
+  const w = { C, opts, pause, half, allB, sea, occ, relief, base, ground0, ground, zebraW, sp0, sched, far: null, lawn: null, REFL_LAYER, markRefl, gpuInited: !opts.gpu,
+    osmBridges, slopedGround: hasRelief, hasRelief, popRec: opts.pop || null, popDensity: opts.popDensity ?? null };
   const groundAll = (x, y) => (w.far?.ground && (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) ? w.far.ground(x, y) ?? ground(x, y) : ground(x, y));
   // the one surface every foot and wheel stands on (core/space.js surfaceOf): the street ribbons as drawn below
   // (carriageway, kerb, sidewalk band on ground(), so on a raised bridge deck too), a park's lawn, else the base

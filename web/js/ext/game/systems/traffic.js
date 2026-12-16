@@ -5,6 +5,7 @@
 import { Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { rng, planVehicles, roadEnds, vehicleAt } from "../logic.js";
+import { effectiveDensity, buildingShareDensity, crowdTargets, roadLengthM } from "../density.js";
 import { VEH, mixFor, pick, agentPaint } from "../../street/mix.js";
 import { hex3 } from "../geom.js";
 import { getAsset } from "../assets.js";
@@ -18,17 +19,23 @@ register("scene", { id: "traffic", order: 800, build(w) {
   const tStats = w.trafficStats = { culled: 0, drawn: 0 };
   // --- things that move: positions = f(t, seed) ---------------------------------------------------------------------
   // a share of the vehicles and the sidewalk walkers live near the player (planned here, re-planned when they walk far)
-  const LOCAL_V = occ ? 0 : 150; // (G1.6: denser near the player)
-  const nearRows = (x, y, R, maxCls) => C.drive.filter((row) => { if (row[0] > maxCls) return false; for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < R && Math.abs(row[i + 1] - y) < R) return true; return false; });
+  const driveRows = C.drive || [];
+  const laneM = 2 * roadLengthM(driveRows, 4);
+  const popD = w.popRec
+    ? effectiveDensity(w.popRec.busiest, w.popRec.around)
+    : (w.popDensity ?? buildingShareDensity(w.allB || C.buildings, C.half_m || 1500));
+  const targetV = crowdTargets(popD, { laneM }).vehicles;
+  const LOCAL_V = occ ? 0 : Math.min(150, Math.round(targetV * (150 / 420))); // (G1.6: denser near the player)
+  const nearRows = (x, y, R, maxCls) => driveRows.filter((row) => { if (row[0] > maxCls) return false; for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < R && Math.abs(row[i + 1] - y) < R) return true; return false; });
   // (G1.6: the nearest streets fill first, two passes, so the street the player stands on is busy)
   const rowD = (row, x, y) => { let d = Infinity; for (let i = 1; i + 1 < row.length; i += 2) d = Math.min(d, Math.hypot(row[i] - x, row[i + 1] - y)); return d; };
-  const ends = roadEnds(C.drive); // (G1.7: short streets drive on through their junctions)
+  const ends = roadEnds(driveRows); // (G1.7: short streets drive on through their junctions)
   const localV = (x, y, seed) => {
     const near = nearRows(x, y, 260, 4).map((row) => [Math.min(row[0], 3), ...row.slice(1)]).sort((a, b) => rowD(a, x, y) - rowD(b, x, y)), out = [];
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < near.length && out.length < LOCAL_V; i++) out.push(...planVehicles([near[i]], seed + i * 7 + pass * 1009, LOCAL_V - out.length, 0.22, ends));
     return out;
   };
-  const vehicles = occ ? [] : planVehicles(C.drive, 11, 420 - LOCAL_V, 1, ends);
+  const vehicles = occ ? [] : planVehicles(driveRows, 11, Math.max(0, targetV - LOCAL_V), 1, ends);
   const lv = localV(start.x, start.y, 17);
   for (let i = 0; i < LOCAL_V && lv.length; i++) vehicles.push({ ...lv[i % lv.length], off: lv[i % lv.length].off + (i >= lv.length ? 37 * i : 0), local: true });
   const relane = (v) => { v.lane = Math.sign(v.lane || 1) * (VEH[v.kind].cls === "bike" ? Math.abs(v.lane) + 0.9 : Math.abs(v.lane)); };

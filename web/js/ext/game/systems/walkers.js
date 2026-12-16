@@ -6,13 +6,19 @@ import { register } from "../registry.js";
 import { zebraSpots, hex3 } from "../geom.js";
 import { getAsset, needLevel } from "../assets.js";
 import { LOOK } from "../logic.js";
+import { effectiveDensity, buildingShareDensity, crowdTargets, roadLengthM } from "../density.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, out3 } from "../world/materials.js";
 import { sidewalkWalkers, crossingWalkers, separate, onZebra, crossing, stepRound, stepNpcCrowd, syncWalkerPools, hasWalkerLevels } from "../world/place.js";
 import { WALK_V } from "../../../core/util.js";
 
 register("scene", { id: "walkers", order: 950, build(w) {
   const { C, occ, sp, start, crowd, pl, pool, carNear, surface, zebraW } = w;
-  const LOCAL_W = occ ? 0 : 220; // (G1.6: denser near the player)
+  const sidewalkM = 2 * roadLengthM(C.roads || [], 5);
+  const popD = w.popRec
+    ? effectiveDensity(w.popRec.busiest, w.popRec.around)
+    : (w.popDensity ?? buildingShareDensity(w.allB || C.buildings, C.half_m || 1500));
+  const targetW = crowdTargets(popD, { sidewalkM }).walkers;
+  const LOCAL_W = occ ? 0 : targetW; // (G1.6: denser near the player)
   const sideAt = crowd.length, own = zebraSpots(C.lines, zebraW);
   let spots = own, fsp = sp;
   const localW = (x, y, seed) => {

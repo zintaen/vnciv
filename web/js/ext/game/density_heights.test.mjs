@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { debiasGhslRows, touchingBuildings } from "./heights.js";
+import { effectiveDensity, buildingShareDensity, localDensityAt, crowdTargets, parkCrowdCount, roadLengthM } from "./density.js";
+import { crowds } from "./world/place.js";
+
+const rect = (hDm, src, x0, y0, w, h) => [hDm, src, x0, y0, x0 + w, y0, x0 + w, y0 + h, x0, y0 + h];
+
+// 1. debiasGhslRows: non-mutating copy & mapped source preservation
+{
+  const input = [
+    rect(480, 1, 5, 5, 40, 40),   // 1600 m^2 @ 48 m mapped tower
+    rect(160, 3, 60, 10, 20, 20), // 400 m^2 GHSL large detached (attached=false, area=400 >= 220)
+    rect(160, 3, 10, 60, 4, 5),   // 20 m^2 GHSL detached tiny (< 25 m^2 -> always 1 floor = 32 dm)
+    rect(192, 3, 60, 60, 10, 15), // 150 m^2 GHSL detached mid (< 220 m^2 -> max 2 floors <= 64 dm)
+    rect(70, 4, 200, 10, 10, 10), // MS mapped height preserved
+    rect(0, 0, 220, 10, 10, 10),  // zero height preserved
+  ];
+  const snap = JSON.stringify(input);
+  const out = debiasGhslRows(input);
+  assert.equal(JSON.stringify(input), snap, "debiasGhslRows must not mutate input");
+  assert.equal(out[0][0], 480, "src=1 unchanged");
+  assert.equal(out[4][0], 70, "src=4 unchanged");
+  assert.equal(out[5][0], 0, "src=0 unchanged");
+  assert.equal(out[2][0], 32, "detached < 25 m^2 forced to 1 floor (32 dm)");
+  assert.ok(out[3][0] >= 32 && out[3][0] <= 64, `detached < 220 m^2 capped at 2 floors (got ${out[3][0]})`);
+  // Because cell (0,0) has a huge 48 m mapped tower in a cell_h~16 m cell, unmappedShare hits 0.35 -> 400m2 GHSL shrinks!
+  assert.ok(out[1][0] < 160, `tall mapped tower shrinks src=3 cell siblings (got ${out[1][0]} < 160)`);
+  assert.equal(out[1][0] % 32, 0, "de-biased height snaps to integer 3.2 m floors (multiples of 32 dm)");
+}
+
+// 2. Attached vs detached + tag rules
+{
+  const attachedRows = [
+    rect(160, 3, 10, 10, 10, 15),     // 150 m^2
+    rect(160, 3, 20.4, 10, 10, 15),   // within 0.4 m < 0.8 m pad -> attached!
+    rect(160, 3, 60, 60, 10, 15),     // 40 m away -> detached (< 220 m^2 -> capped <= 64)
+  ];
+  const att = touchingBuildings(attachedRows);
+  assert.deepEqual(att, [true, true, false]);
+  const deb = debiasGhslRows(attachedRows);
+  assert.ok(deb[2][0] <= 64, `detached <220 capped <= 64 (got ${deb[2][0]})`);
+  // Attached row can exceed 2 floors when GHSL cell height is high (16 m = 5 floors)
+  assert.ok(deb[0][0] >= 96 && deb[1][0] >= 96, `attached row keeps proportional height (got ${deb[0][0]}, ${deb[1][0]})`);
+
+  // Different minHeight keeps vertically separated parts detached
+  const stackedTags = [{ min: 0 }, { min: 12 }, {}];
+  assert.deepEqual(touchingBuildings(attachedRows, stackedTags), [false, false, false]);
+
+  // Religious tag -> 64 dm, shed -> 32 dm
+  const tagRows = [rect(192, 3, 5, 5, 25, 25), rect(192, 3, 50, 50, 8, 8)];
+  const tagMeta = [{ type: "religious" }, { building: "shed" }];
+  const tOut = debiasGhslRows(tagRows, tagMeta);
+  assert.equal(tOut[0][0], 64);
+  assert.equal(tOut[1][0], 32);
+}
+
+// 3. Real scene perf + parity check on hcm.json
+{
+  const hcm = JSON.parse(readFileSync(new URL("../../../data/game/hcm.json", import.meta.url)));
+  const t0 = performance.now();
+  const out = debiasGhslRows(hcm.buildings.slice(0, 6000));
+  const dt = performance.now() - t0;
+  assert.equal(out.length, Math.min(6000, hcm.buildings.length));
+  assert.ok(dt < 500, `debiasGhslRows fast enough on 6k buildings (${dt.toFixed(1)} ms)`);
+  const src3 = out.filter((r) => r[1] === 3 && r[0] > 0);
+  assert.ok(src3.every((r) => r[0] >= 32), "every positive src=3 row >= 1 floor (32 dm)");
+}
+
+// 4. density.js checks
+{
+  assert.equal(effectiveDensity(0, 0), 0);
+  assert.equal(Math.round(effectiveDensity(8000, 2000)), 4000);
+  assert.equal(Math.round(effectiveDensity(500, 4000)), Math.round(Math.sqrt(2000 * 4000)));
+
+  assert.equal(buildingShareDensity([], 1500), 0);
+  const sparse = [rect(32, 1, 0, 0, 10, 10)];
+  const dense = [rect(320, 1, 0, 0, 400, 400)];
+  assert.ok(buildingShareDensity(dense, 1500) > buildingShareDensity(sparse, 1500));
+
+  const pop = JSON.parse(readFileSync(new URL("../../../data/game/pop.json", import.meta.url)));
+  const hcmPop = pop.cities.hcm;
+  const laiPop = pop.cities["lai-chau"];
+  assert.ok(localDensityAt(hcmPop, 1500, 0, 0) > localDensityAt(laiPop, 1500, 0, 0));
+
+  const busy = crowdTargets(effectiveDensity(hcmPop.busiest, hcmPop.around), { sidewalkM: 50000, laneM: 80000 });
+  assert.equal(busy.walkers, 220);
+  assert.equal(busy.vehicles, 420);
+
+  const quiet = crowdTargets(0, { sidewalkM: 50000, laneM: 80000 });
+  assert.equal(quiet.walkers, 12);
+  assert.equal(quiet.vehicles, 16);
+
+  const capped = crowdTargets(20000, { sidewalkM: 30, laneM: 75 });
+  assert.equal(capped.walkers, 5);
+  assert.equal(capped.vehicles, 3);
+
+  const empty = crowdTargets(20000, { sidewalkM: 0, laneM: 0 });
+  assert.equal(empty.walkers, 0);
+  assert.equal(empty.vehicles, 0);
+
+  assert.equal(roadLengthM([[1, 0, 0, 100, 0], [5, 0, 0, 50, 0]], 4), 100);
+  assert.equal(roadLengthM([[1, 0, 0, 100, 0], [5, 0, 0, 50, 0]], 5), 150);
+}
+
+// 5. parkCrowdCount & crowds(C, sp, popRec)
+{
+  const pop = JSON.parse(readFileSync(new URL("../../../data/game/pop.json", import.meta.url)));
+  const hcmPop = pop.cities.hcm;
+  const bigPark = [0, 0, 200, 0, 200, 200, 0, 200];
+  const tinyPatch = [0, 0, 3, 0, 3, 3, 0, 3];
+  assert.equal(parkCrowdCount(null, 1500, bigPark), 0);
+  assert.equal(parkCrowdCount(hcmPop, 1500, tinyPatch), 0);
+  const cnt = parkCrowdCount(hcmPop, 1500, bigPark);
+  assert.ok(cnt > 0 && cnt <= 48, `parkCrowdCount in [1..48] (got ${cnt})`);
+
+  const sp = { wet: () => false, hit: () => false, clear: () => 5 };
+  const manyParks = Array.from({ length: 10 }, (_, i) => {
+    const ox = -1200 + i * 240;
+    return [ox, 0, ox + 200, 0, ox + 200, 200, ox, 200];
+  });
+  const baseOnly = crowds({ half_m: 1500, parks: manyParks }, sp, null);
+  assert.equal(baseOnly.length, 0);
+  const filled = crowds({ half_m: 1500, parks: manyParks }, sp, hcmPop);
+  assert.ok(filled.length > 0 && filled.length <= 160, `scene park crowd capped <= 160 (got ${filled.length})`);
+}
+
+console.log("density_heights ok");

@@ -9,6 +9,7 @@ import { hidden } from "../landmarks.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { getAsset, kitPlaces, kitInfo } from "../assets.js";
 import { lookTags, blocker } from "../logic.js";
+import { debiasGhslRows } from "../heights.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, geo, freeGeoScratch, M, merge, instanced, cachedFacade, prewarmPbr, COLONIAL_WIKI, holed } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { frontProps } from "../world/place.js";
@@ -47,13 +48,16 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   const midXY = (b) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return [x / n, y / n]; };
   const mid = (b) => { const [x, y] = midXY(b); return Math.floor(x / 2) * 65536 + Math.floor(y / 2); };
   const cleared = (b) => clear.length > 0 && clear.some(([x, y, r]) => { const [mx, my] = midXY(b); return Math.hypot(mx - x, my - y) < r; });
-  for (const row of allB) { if (lmHide(row) || (under.size && under.has(mid(row))) || hideAt(row) || cleared(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
-  const ta0 = performance.now(), grid = heightGrid(allB, half);
+  const tags = lookTags(C.look);
+  const alreadyDebiased = !!C.ghslDebiased || (C.rules || []).some((r) => typeof r === "string" && r.includes("unmappedShare"));
+  const debiasedB = alreadyDebiased ? allB : debiasGhslRows(allB, tags);
+  for (const row of debiasedB) { if (lmHide(row) || (under.size && under.has(mid(row))) || hideAt(row) || cleared(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
+  const ta0 = performance.now(), grid = heightGrid(debiasedB, half);
   // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):
   // TP.HCM Notre-Dame cathedral, Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc
   // Bộ Phủ, St Joseph's Cathedral, National Museum of Vietnamese History. A styling rule, not a heritage map.
   const coAt = (C.landmarks || []).filter((l) => COLONIAL_WIKI.has(l.wiki));
-  const bopt = { tags: lookTags(C.look), roadD, old: oldFabric(allB, C.zones), detail: !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null };
+  const bopt = { tags, roadD, old: oldFabric(debiasedB, C.zones), detail: !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null, slopedGround: !!w.slopedGround };
   const isClean = w.lodTier === "clean" || occ;
   const pxFor = (k) => (isClean ? 64 : (k === "shop" || k === "house" ? 256 : 128));
   const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => cachedFacade(w.renderer, k, pxFor(k), s, aniso));
@@ -151,7 +155,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   }
   if (occ) { bgeo.kit.length = 0; bgeo.blocks.length = 0; bgeo.tanks.length = 0; }
   w.aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
-  const block = blocker(allB, half);
+  const block = blocker(debiasedB, half);
   // rooftop water tanks (stainless, on a small stand)
   const nt = bgeo.tanks.length / 5, TK = bgeo.tanks;
   let tankM = null;

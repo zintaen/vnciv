@@ -71,23 +71,23 @@ def E(x=0.0, y=0.0, z=0.0):
 # ================================================= bodies and outfits ================================================
 # MakeHuman macro settings (race asian). m1/f1 are the player's bodies (swappable hair); the others expand body diversity.
 BODIES = {
-    "m1": dict(gender=1.0, age=0.5, muscle=0.55, weight=0.5, height=0.51),
-    "f1": dict(gender=0.0, age=0.5, muscle=0.45, weight=0.45, height=0.545),
-    "m2": dict(gender=1.0, age=0.62, muscle=0.5, weight=0.66, height=0.45),
-    "f2": dict(gender=0.0, age=0.66, muscle=0.45, weight=0.6, height=0.5),
-    "el": dict(gender=0.0, age=0.9, muscle=0.35, weight=0.45, height=0.48),
+    "m1": dict(gender=1.0, age=0.5, muscle=0.55, weight=0.5, height=0.525),
+    "f1": dict(gender=0.0, age=0.5, muscle=0.45, weight=0.45, height=0.56),
+    "m2": dict(gender=1.0, age=0.62, muscle=0.5, weight=0.66, height=0.50),
+    "f2": dict(gender=0.0, age=0.66, muscle=0.45, weight=0.6, height=0.535),
+    "el": dict(gender=0.0, age=0.9, muscle=0.35, weight=0.45, height=0.52),
     "ch": dict(gender=0.5, age=0.17, muscle=0.5, weight=0.45, height=0.6),
-    "m_slim": dict(gender=1.0, age=0.36, muscle=0.38, weight=0.35, height=0.56,
+    "m_slim": dict(gender=1.0, age=0.36, muscle=0.38, weight=0.35, height=0.64,
                    extra={"bodyshapes/bodyshapes-elvs-man-lean-column": 0.65, "stomach/stomach-tone-incr": 0.30}),
-    "m_ath": dict(gender=1.0, age=0.44, muscle=0.84, weight=0.52, height=0.68,
+    "m_ath": dict(gender=1.0, age=0.44, muscle=0.84, weight=0.52, height=0.62,
                   extra={"bodyshapes/bodyshapes-elvs-man-invert-triangle": 0.55, "torso/torso-vshape-incr": 0.40, "stomach/stomach-tone-incr": 0.40}),
-    "m_heavy": dict(gender=1.0, age=0.68, muscle=0.50, weight=0.80, height=0.46,
+    "m_heavy": dict(gender=1.0, age=0.68, muscle=0.50, weight=0.80, height=0.525,
                     extra={"bodyshapes/bodyshapes-elvs-man-apple": 0.50, "stomach/stomach-tone-decr": 0.40}),
-    "f_slim": dict(gender=0.0, age=0.35, muscle=0.35, weight=0.34, height=0.57,
+    "f_slim": dict(gender=0.0, age=0.35, muscle=0.35, weight=0.34, height=0.665,
                    extra={"bodyshapes/bodyshapes-elvs-fem-neat-hourglass": 0.55}),
-    "f_tall": dict(gender=0.0, age=0.42, muscle=0.60, weight=0.44, height=0.67,
+    "f_tall": dict(gender=0.0, age=0.42, muscle=0.60, weight=0.44, height=0.675,
                    extra={"bodyshapes/bodyshapes-elvs-fem-lean-column": 0.50}),
-    "el_m": dict(gender=1.0, age=0.88, muscle=0.32, weight=0.42, height=0.44,
+    "el_m": dict(gender=1.0, age=0.88, muscle=0.32, weight=0.42, height=0.49,
                  extra={"torso/torso-scale-depth-incr": 0.15}),
 }
 # 18 distinct sculpted faces built from MakeHuman head/jaw/cheek/nose/eye/lip targets and paired with the 10 face textures.
@@ -199,7 +199,7 @@ def drape_cloth(D, V, F, col, bone_w, tint=0, colors=None, ratio=0.7, fab="cotto
     return ref["V"], ref["F"], ref["W"], ref["C"], ref["FU"]
 
 
-def drape(D, y0, y1, th0, th1, off, back=False, rows=14, cols=14, widen=0.0, below=None, ys=None):
+def drape(D, y0, y1, th0, th1, off, back=False, rows=14, cols=14, widen=0.0, below=None, ys=None, drape_relax=1.0):
     """A sheet hanging around the body from y0 down to y1 over the angles th0..th1 (radians, 0 = straight ahead,
     or straight back when back=True): each row sits `off` outside the body at its height, never closer to the axis
     than the row above (so it hangs from the hips / head instead of following the legs or neck).
@@ -229,7 +229,7 @@ def drape(D, y0, y1, th0, th1, off, back=False, rows=14, cols=14, widen=0.0, bel
             r = np.concatenate([[r[0]], (r[:-2] + 2 * r[1:-1] + r[2:]) / 4, [r[-1]]])
         r = r + off
         if prev is not None:
-            r = np.maximum(r, prev)
+            r = np.maximum(r, prev * drape_relax)
         prev = r
         sz = -1 if back else 1
         V += [(r[i] * sin(th[i]), y, c[1] + sz * r[i] * cos(th[i])) for i in range(cols)]
@@ -253,8 +253,9 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
     alpha-mapped hair cards UV-mapped along strand flow into hair_m's 4 strand columns.
     Returns (V, F, C, W, FU) in three.js coordinates."""
     is_long_back = style in ("long", "layered_long", "bangs_long", "wavy_mid", "bob")
+    is_short_m = style in ("short", "side_part", "slick_back", "undercut")
     front = (-0.012 if style not in ("bun", "topknot", "slick_back") else -0.008) + (0.002 if female else 0.0)
-    mask, top, zf, zb = D.scalp(front=front, nape=(-0.05 if female or is_long_back else 0.0), sides=(0.0 if female or style in ("bob", "wavy_mid", "twin_braids") else 0.025))
+    mask, top, zf, zb = D.scalp(front=front, nape=(-0.05 if female or is_long_back else -0.01), sides=(0.0 if (female or is_short_m or style in ("bob", "wavy_mid", "twin_braids")) else 0.025))
     ids, F_sc = HU._sub(mask, D.B.body_faces)
     P_sc = D.V[ids] + D.N[ids] * 0.004
     FU_sc = HU.body_uv()
@@ -298,19 +299,18 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
 
         # Layer specs: (spacing, density, card_width, segs, resample, tip_scale, off_n, cols_range, shade_mul)
         n_res = 7 if is_long_back else (6 if style in ("ponytail", "twin_braids") else 5)
-        is_short_m = style in ("short", "side_part", "slick_back", "undercut")
-        w0 = 0.023 if is_short_m else 0.036
-        w1 = 0.016 if is_short_m else 0.026
-        o0 = 0.0022 if is_short_m else 0.0045
-        o1 = 0.0048 if is_short_m else 0.0075
+        w0 = 0.017 if is_short_m else 0.027
+        w1 = 0.013 if is_short_m else 0.020
+        o0 = 0.0018 if is_short_m else 0.0042
+        o1 = 0.0040 if is_short_m else 0.0068
         if layers >= 2:
             layer_cfgs = [
-                (0.022, 3400.0 * card_scale, w0, 2, n_res + 1, 0.60, o0, (0, 2), 0.80),
-                (0.026, 2200.0 * card_scale, w1, 2, n_res + 1, 0.48, o1, (2, 4), 0.96),
+                (0.022, 3400.0 * card_scale, w0, 2, n_res + 1, 0.36 if is_short_m else 0.50, o0, (0, 2), 0.80),
+                (0.026, 2200.0 * card_scale, w1, 2, n_res + 1, 0.32 if is_short_m else 0.42, o1, (2, 4), 0.96),
             ]
         else:
             layer_cfgs = [
-                (0.042, 950.0 * card_scale, w0, 1, max(4, n_res - 1), 0.56, o0, (0, 3), 0.86),
+                (0.042, 950.0 * card_scale, w0, 1, max(4, n_res - 1), 0.45, o0, (0, 3), 0.86),
             ]
 
         Vs_all, Fs_all, Cs_all, UVs_all = [], [], [], []
@@ -356,26 +356,26 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
                 rad /= np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-4)
                 front_m = P3[:, 2] > crown3[2] + 0.025
                 back_m = P3[:, 2] < crown3[2] - 0.01
-                part_sx = np.tanh(P3[:, 0] * 8.0)[:, None] * np.array([0.36, 0.0, 0.0])
+                part_sx = np.tanh(P3[:, 0] * 10.0)[:, None] * np.array([0.52, 0.0, 0.0])
                 if style == "bangs_long":
-                    flow0 = np.where(front_m[:, None], np.array([0.0, -0.82, 0.35]),
+                    flow0 = np.where(front_m[:, None], np.array([0.0, -0.78, 0.22]),
                                      np.where(back_m[:, None], rad * 0.55 + np.array([0.0, -0.55, -0.35]),
                                               rad * 0.70 + np.array([0.0, -0.55, -0.25])))
                 else:
-                    flow0 = np.where(front_m[:, None], part_sx + np.array([0.0, -0.45, -0.32]),
+                    flow0 = np.where(front_m[:, None], part_sx + np.array([0.0, -0.42, -0.48]),
                                      np.where(back_m[:, None], rad * 0.55 + np.array([0.0, -0.55, -0.35]),
                                               rad * 0.70 + np.array([0.0, -0.55, -0.25])))
                 flow0 /= np.maximum(np.linalg.norm(flow0, axis=1, keepdims=True), 1e-6)
                 if style == "bob":
-                    lengths = np.where(front_m, 0.14, np.where(back_m, 0.19, 0.18)) * rng.uniform(0.92, 1.05, n_g)
+                    lengths = np.where(front_m, 0.13, np.where(back_m, 0.19, 0.18)) * rng.uniform(0.92, 1.05, n_g)
                 elif style == "wavy_mid":
-                    lengths = np.where(front_m, 0.15, np.where(back_m, 0.25, 0.22)) * rng.uniform(0.90, 1.08, n_g)
+                    lengths = np.where(front_m, 0.14, np.where(back_m, 0.25, 0.22)) * rng.uniform(0.90, 1.08, n_g)
                 elif style == "layered_long":
-                    lengths = np.where(front_m, 0.17, np.where(back_m, 0.35, 0.26)) * rng.uniform(0.84, 1.10, n_g)
+                    lengths = np.where(front_m, 0.15, np.where(back_m, 0.35, 0.26)) * rng.uniform(0.84, 1.10, n_g)
                 elif style == "bangs_long":
-                    lengths = np.where(front_m, 0.068, np.where(back_m, 0.34, 0.27)) * rng.uniform(0.90, 1.06, n_g)
+                    lengths = np.where(front_m, 0.048, np.where(back_m, 0.34, 0.27)) * rng.uniform(0.90, 1.06, n_g)
                 else:
-                    lengths = np.where(front_m, 0.16, np.where(back_m, 0.34, 0.27)) * rng.uniform(0.90, 1.08, n_g)
+                    lengths = np.where(front_m, 0.14, np.where(back_m, 0.34, 0.27)) * rng.uniform(0.90, 1.08, n_g)
                 ds = lengths / (pts_n - 1)
                 pts3 = np.zeros((n_g, pts_n, 3), dtype=np.float64)
                 p = P3 + N3 * (off_n + 0.0015)
@@ -483,30 +483,32 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
                 rad[:, 1] = 0.0
                 rad /= np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-4)
                 front_m = P3[:, 2] > crown3[2] + 0.025
+                nape_m = (P3[:, 1] < head_c3[1] - 0.005) & (P3[:, 2] < head_c3[2])
                 if style == "slick_back":
-                    flow0 = np.array([0.0, -0.25, -1.0]) + rad * 0.25
-                    lengths = np.where(front_m, 0.055, 0.042) * rng.uniform(0.90, 1.06, n_g)
+                    flow0 = np.array([0.0, -0.28, -1.0]) + rad * 0.15
+                    lengths = np.where(nape_m, 0.022, np.where(front_m, 0.048, 0.036)) * rng.uniform(0.90, 1.05, n_g)
                 elif style == "side_part":
-                    part_dir = np.where((P3[:, 0] > -0.025)[:, None], np.array([0.75, -0.52, -0.08]), np.array([-0.70, -0.58, -0.14]))
-                    flow0 = part_dir + rad * 0.25
-                    lengths = np.where(front_m, 0.042, 0.032) * rng.uniform(0.90, 1.04, n_g)
+                    part_dir = np.where((P3[:, 0] > -0.025)[:, None], np.array([0.75, -0.52, -0.15]), np.array([-0.70, -0.58, -0.18]))
+                    flow0 = part_dir + rad * 0.15
+                    lengths = np.where(nape_m, 0.020, np.where(front_m, 0.038, 0.028)) * rng.uniform(0.90, 1.04, n_g)
                 elif style == "undercut":
                     top_m = (P3[:, 1] > top - 0.055) & (np.abs(P3[:, 0]) < 0.058)
-                    flow0 = np.where(top_m[:, None], np.array([0.15, -0.18, -0.95]), np.array([0.0, -0.95, -0.15]))
-                    lengths = np.where(top_m, 0.062, 0.015) * rng.uniform(0.88, 1.06, n_g)
+                    flow0 = np.where(top_m[:, None], np.array([0.15, -0.22, -0.95]), np.array([0.0, -0.95, -0.10]))
+                    lengths = np.where(nape_m, 0.012, np.where(top_m, 0.052, 0.014)) * rng.uniform(0.88, 1.04, n_g)
                 else:
-                    flow0 = np.where(front_m[:, None], np.array([0.28, -0.65, 0.22]) + rad * 0.40, np.array([0.0, -0.92, -0.20]) + rad * 0.45)
-                    lengths = np.where(front_m, 0.028, 0.034) * rng.uniform(0.88, 1.06, n_g)
+                    flow0 = np.where(front_m[:, None], np.array([0.28, -0.65, 0.12]) + rad * 0.25, np.array([0.0, -0.95, -0.10]) + rad * 0.22)
+                    lengths = np.where(nape_m, 0.018, np.where(front_m, 0.026, 0.028)) * rng.uniform(0.88, 1.05, n_g)
                 flow0 /= np.maximum(np.linalg.norm(flow0, axis=1, keepdims=True), 1e-6)
                 ds = lengths / (pts_n - 1)
                 pts3 = np.zeros((n_g, pts_n, 3), dtype=np.float64)
-                p = P3 + N3 * (off_n + 0.002)
+                p = P3 + N3 * (off_n + 0.001)
                 pts3[:, 0] = p
                 for k in range(1, pts_n):
                     p = p + flow0 * ds[:, None]
                     rel_h = p - head_c3
                     dist_h = np.linalg.norm(rel_h, axis=1, keepdims=True)
-                    p = np.where(dist_h < (head_r + 0.004), head_c3 + rel_h / np.maximum(dist_h, 1e-6) * (head_r + 0.004), p)
+                    p = np.where(dist_h < (head_r + 0.003), head_c3 + rel_h / np.maximum(dist_h, 1e-6) * (head_r + 0.003), p)
+                    p = np.where(dist_h > (head_r + 0.015), head_c3 + rel_h / np.maximum(dist_h, 1e-6) * (head_r + 0.015), p)
                     pts3[:, k] = p
                 write_curved_guides(hair_ob, pts3)
 
@@ -521,7 +523,7 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
                 BH.set_inputs(roll, {"Roll Radius": 0.012, "Roll Length": 0.06})
             frizz = BH.add_asset(hair_ob, "Frizz Hair Curves")
             BH.set_inputs(frizz, {"Distance": 0.0038 if style == "curly" else (0.0005 if style == "bun" else 0.0009), "Shape": -0.35})
-            BH.add_cards(hair_ob, surf_ob, width=width, segments=segs, bend=pi / 7, resample=resamp, root_scale=1.0, tip_scale=(0.78 if is_bun_knot else tip_sc))
+            BH.add_cards(hair_ob, surf_ob, width=width, segments=segs, bend=(pi / 11 if is_short_m else pi / 7), resample=resamp, root_scale=1.0, tip_scale=(0.78 if is_bun_knot else tip_sc))
 
             hair_ob.update_tag()
             dg = bpy.context.evaluated_depsgraph_get()
@@ -546,15 +548,27 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
                     if push_e.any():
                         idx_u = np.nonzero(upper_m)[0][push_e]
                         V_c[idx_u] = sk_c3 + (rel_e[push_e] / np.maximum(norm_e[push_e], 1e-6)) * sk_rad3
-                # Enforce strict face, cheek, jaw, and neck clearance so no card pierces cheeks, mouth, chin, or throat
-                brow_y = float(D.V[D.B.eye_obj[1], 1].mean()) + 0.016
+                # Enforce strict forehead/brow/eye/cheek/jaw/neck clearance so no card slices forehead, eyes, cheeks, or mouth
+                eye_y = float(D.V[D.B.eye_obj[1], 1].mean())
+                brow_y = eye_y + 0.052
                 neck_y = D.y["neck"]
-                face_zone = (V_c[:, 1] <= top - 0.135) & (V_c[:, 1] > neck_y - 0.02)
+                if is_short_m:
+                    # Keep short nape/occiput cards tightly hugged onto the back skull (no spiky horizontal quills)
+                    nape_c = (V_c[:, 1] < head_c3[1] + 0.01) & (V_c[:, 2] < sk_c3[2])
+                    if nape_c.any():
+                        rel_n = V_c[nape_c] - head_c3
+                        dn = np.linalg.norm(rel_n, axis=1, keepdims=True)
+                        too_far = dn[:, 0] > head_r + 0.012
+                        if too_far.any():
+                            ni = np.nonzero(nape_c)[0][too_far]
+                            V_c[ni] = head_c3 + rel_n[too_far] / np.maximum(dn[too_far], 1e-6) * (head_r + 0.012)
+                face_top = brow_y + 0.012
+                face_zone = (V_c[:, 1] <= face_top) & (V_c[:, 1] > neck_y - 0.02)
                 if face_zone.any():
-                    t_jaw = np.clip((top - 0.135 - V_c[face_zone, 1]) / max(0.08, (top - 0.135) - neck_y), 0.0, 1.0)
-                    jaw_rx = 0.084 - 0.022 * t_jaw
-                    in_front = (V_c[face_zone, 2] > sk_c3[2] + 0.004) & (
-                        (V_c[face_zone, 1] < brow_y) | (style != "bangs_long")
+                    t_jaw = np.clip((face_top - V_c[face_zone, 1]) / max(0.08, face_top - neck_y), 0.0, 1.0)
+                    jaw_rx = 0.088 - 0.020 * t_jaw
+                    in_front = (V_c[face_zone, 2] > sk_c3[2] - 0.002) & (
+                        (V_c[face_zone, 1] < eye_y + 0.026) | (style != "bangs_long")
                     )
                     idx_f = np.nonzero(face_zone)[0][in_front]
                     if len(idx_f):
@@ -563,10 +577,10 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
                         too_close_x = np.abs(x_f) < rx_f
                         if style in ("twin_braids", "bob", "wavy_mid", "long", "layered_long", "bangs_long"):
                             V_c[idx_f[too_close_x], 0] = np.where(x_f[too_close_x] >= 0, rx_f[too_close_x], -rx_f[too_close_x])
-                            deep_front = V_c[idx_f, 2] > sk_c3[2] + 0.032
-                            V_c[idx_f[deep_front], 2] = sk_c3[2] + 0.032
+                            deep_front = V_c[idx_f, 2] > sk_c3[2] + 0.012
+                            V_c[idx_f[deep_front], 2] = sk_c3[2] + 0.012
                         else:
-                            V_c[idx_f, 2] = np.minimum(V_c[idx_f, 2], sk_c3[2] + 0.005)
+                            V_c[idx_f, 2] = np.minimum(V_c[idx_f, 2], sk_c3[2] + 0.002)
                 if style != "twin_braids":
                     neck_zone = (V_c[:, 1] <= neck_y + 0.05) & (V_c[:, 1] > D.y["shoulder"] - 0.04)
                     if neck_zone.any():
@@ -675,7 +689,7 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
         bpy.data.scenes.remove(sc)
 
 
-def _sculpt_hair_clumps(D, style, col, female=False):
+def _sculpt_hair_clumps(D, style, col, female=False, under_hat=False, under_wrap=False):
     """Build compact, closed-manifold sculpted 3D hair locks/buns/braids/capes matching each style silhouette cleanly
     around the cranium (zero un-alpha-tested flat card shards, clean root-to-tip tonal depth). Returns (V, F, C, W, FU)."""
     sk_v = D.V[D.inbody & (D.headw > 0.5)]
@@ -753,18 +767,24 @@ def _sculpt_hair_clumps(D, style, col, female=False):
                 F_l.append((rings[i][s], rings[i][s2], rings[i + 1][s2], rings[i + 1][s]))
         add_piece(np.array(V_l), F_l, np.array(C_l))
 
+    hp_sc = next((p for p in reversed(D.pieces) if p.name == "hair"), None)
+    V_cap = hp_sc.V if hp_sc is not None else sk_v
+    N_cap = HU.vnormals(hp_sc.V, hp_sc.F) if hp_sc is not None else D.N[D.inbody & (D.headw > 0.5)]
+
     def add_cranium_lock(phi0, th0, phi1, th1, arch_h=0.0025, w=0.017, t_h=0.0019, k_pts=6, s0=0.92, s1=1.03):
         pts, rds = [], []
         for k in range(k_pts):
             u = k / max(1, k_pts - 1)
             ph = phi0 + (phi1 - phi0) * u
             th = th0 + (th1 - th0) * u
-            off = 0.0008 + arch_h * sin(pi * (0.08 + 0.84 * u))
-            p, _ = cranium_pt(ph, th, off=off)
-            pts.append(p)
+            p_raw, n_raw = cranium_pt(ph, th, off=0.015)
+            j = int(np.argmin(((V_cap - p_raw) ** 2).sum(1)))
+            n_loc = N_cap[j] if np.linalg.norm(N_cap[j]) > 1e-4 else n_raw
+            off_c = (t_h + 0.0014) + arch_h * sin(pi * (0.08 + 0.84 * u))
+            pts.append(V_cap[j] + n_loc * off_c)
             taper = 0.55 + 0.50 * sin(pi * (0.08 + 0.84 * u))
             rds.append((w * taper, t_h * (0.7 + 0.3 * sin(pi * u))))
-        add_lock(pts, rds, seg=8, shade0=s0, shade1=s1, ridge=0.03)
+        add_lock(pts, rds, seg=6, shade0=s0, shade1=s1, ridge=0.03)
 
     if style == "short":
         for p0, t0, p1, t1, w in (
@@ -793,9 +813,9 @@ def _sculpt_hair_clumps(D, style, col, female=False):
         add_cranium_lock(-0.15, 1.15, 0.15, 1.95, arch_h=0.011, w=0.028, t_h=0.0075, k_pts=4, s0=0.76, s1=1.02)
     elif style == "slick_back":
         for px in (-0.52, -0.26, 0.0, 0.26, 0.52):
-            add_cranium_lock(px, 0.48, px * 1.12, 1.72, arch_h=0.009, w=0.019, t_h=0.0065, k_pts=5, s0=0.80, s1=1.08)
+            add_cranium_lock(px, 0.48, px * 1.12, 1.72, arch_h=0.0040, w=0.018, t_h=0.0036, k_pts=5, s0=0.80, s1=1.08)
         for sx in (1, -1):
-            add_cranium_lock(sx * 0.85, 0.40, sx * 1.65, 0.22, arch_h=0.006, w=0.016, t_h=0.005, k_pts=4, s0=0.74, s1=0.98)
+            add_cranium_lock(sx * 0.85, 0.40, sx * 1.65, 0.22, arch_h=0.0038, w=0.016, t_h=0.0035, k_pts=4, s0=0.74, s1=0.98)
     elif style == "pixie":
         for p0, t0, p1, t1, w in (
             (-0.35, 0.92, 0.28, 0.50, 0.019), (0.08, 1.05, 0.72, 0.52, 0.019),
@@ -810,23 +830,26 @@ def _sculpt_hair_clumps(D, style, col, female=False):
         for k in range(20):
             ph = -2.75 + 5.50 * (k % 10) / 9 + rng_c.uniform(-0.15, 0.15)
             th = 0.26 + 0.95 * (k // 10) * 0.68 + rng_c.uniform(-0.08, 0.14)
-            pos, _ = cranium_pt(ph, min(1.38, th), off=0.008)
-            r_c = rng_c.uniform(0.017, 0.023)
+            if (under_hat or under_wrap) and th > 0.32:
+                continue
+            pos, _ = cranium_pt(ph, min(1.38, th), off=(0.003 if under_hat or under_wrap else 0.008))
+            r_c = rng_c.uniform(0.011, 0.014) if (under_hat or under_wrap) else rng_c.uniform(0.017, 0.023)
             m_c = M(*pos, rng_c.uniform(0, 3), rng_c.uniform(0, 3), 0.0, r_c, r_c * 0.76, r_c)
             Vp, Fp = xf((V_sp, F_sp), m_c)
             Vp = np.asarray(Vp, dtype=float)
             sh = 0.74 + 0.28 * ((Vp[:, 1] - (top - 0.10)) / 0.12).clip(0.0, 1.0)
             add_piece(Vp, Fp, (base_c[None, :] * sh[:, None]).clip(0.0, 1.0))
     elif style in ("bun", "topknot", "ponytail", "twin_braids"):
-        knot_c3 = np.array([0.0, top + 0.012, zc - 0.010]) if style == "topknot" else np.array([0.0, top - 0.088, zb - 0.024])
-        for px in (-1.25, -0.75, -0.25, 0.25, 0.75, 1.25):
-            if style == "topknot":
-                add_cranium_lock(px, 0.34, px * 0.40, 1.35, arch_h=0.0022, w=0.017, t_h=0.0020, k_pts=7, s0=0.82, s1=1.0)
-            else:
-                phi_end = (pi - abs(px) * 0.08) * (1 if px >= 0 else -1)
-                add_cranium_lock(px, 0.48, phi_end, 0.14, arch_h=0.0022, w=0.017, t_h=0.0020, k_pts=7, s0=0.82, s1=1.0)
+        knot_c3 = np.array([0.0, top + 0.012, zc - 0.010]) if style == "topknot" else np.array([0.0, top - (0.094 if (under_hat or under_wrap) else 0.088), zb - (0.016 if under_hat else (0.020 if under_wrap else 0.024))])
+        if not (under_hat or under_wrap):
+            for px in (-1.25, -0.75, -0.25, 0.25, 0.75, 1.25):
+                if style == "topknot":
+                    add_cranium_lock(px, 0.34, px * 0.40, 1.35, arch_h=0.0022, w=0.017, t_h=0.0020, k_pts=7, s0=0.82, s1=1.0)
+                else:
+                    phi_end = (pi - abs(px) * 0.08) * (1 if px >= 0 else -1)
+                    add_cranium_lock(px, 0.48, phi_end, 0.14, arch_h=0.0022, w=0.017, t_h=0.0020, k_pts=7, s0=0.82, s1=1.0)
         if style in ("bun", "topknot"):
-            r_coil = 0.035 if style == "topknot" else 0.043
+            r_coil = 0.032 if (under_hat or under_wrap) else (0.035 if style == "topknot" else 0.043)
             coil_pts, coil_rds = [], []
             n_co = 18
             for k in range(n_co):
@@ -835,11 +858,11 @@ def _sculpt_hair_clumps(D, style, col, female=False):
                 if style == "topknot":
                     pt = knot_c3 + np.array([r_coil * 0.72 * cos(a), 0.010 * sin(a * 0.7) + wob, r_coil * 0.72 * sin(a)])
                 else:
-                    pt = knot_c3 + np.array([r_coil * 0.80 * cos(a), r_coil * 0.65 * sin(a) + wob, -0.010 + 0.006 * cos(a * 2)])
+                    pt = knot_c3 + np.array([r_coil * 0.80 * cos(a), r_coil * 0.65 * sin(a) + wob, -0.008 + 0.005 * cos(a * 2)])
                 coil_pts.append(pt)
-                coil_rds.append((0.017, 0.015))
+                coil_rds.append((0.014 if (under_hat or under_wrap) else 0.017, 0.012 if (under_hat or under_wrap) else 0.015))
             add_lock(coil_pts, coil_rds, seg=7, shade0=0.80, shade1=1.04, ridge=0.14)
-            Vc, Fc = P(sphere(0.036 if style == "topknot" else 0.043, 10, 8), M(*knot_c3, 0, 0, 0, 1.10, 0.90, 0.88))
+            Vc, Fc = P(sphere(0.030 if (under_hat or under_wrap) else (0.036 if style == "topknot" else 0.043), 10, 8), M(*knot_c3, 0, 0, 0, 1.10, 0.90, 0.86))
             Vc = np.array(Vc)
             sh_c = 0.76 + 0.24 * ((Vc[:, 1] - knot_c3[1] + 0.04) / 0.08).clip(0.0, 1.0)
             add_piece(Vc, Fc, (base_c[None, :] * sh_c[:, None]).clip(0.0, 1.0))
@@ -932,13 +955,16 @@ def _sculpt_hair_clumps(D, style, col, female=False):
         add_piece(cape_V2, cape_F2, cape_C.clip(0.0, 1.0))
 
         # Sleek temple sweeps hugging behind cheekbones/ears seamlessly into back cape (never poking forward across collarbone)
-        for sx in (1, -1):
-            add_cranium_lock(sx * 0.18, 0.88, sx * 1.48, 0.10, arch_h=0.0045, w=0.014, t_h=0.0038, k_pts=7, s0=0.86, s1=1.06)
-            add_cranium_lock(sx * 0.35, 0.62, sx * 1.62, -0.02, arch_h=0.004, w=0.012, t_h=0.0035, k_pts=7, s0=0.86, s1=1.04)
-        if style == "bangs_long":
+        if not (under_hat or under_wrap):
+            for sx in (1, -1):
+                add_cranium_lock(sx * 0.18, 0.88, sx * 1.48, 0.10, arch_h=0.0045, w=0.014, t_h=0.0038, k_pts=7, s0=0.86, s1=1.06)
+                add_cranium_lock(sx * 0.35, 0.62, sx * 1.62, -0.02, arch_h=0.004, w=0.012, t_h=0.0035, k_pts=7, s0=0.86, s1=1.04)
+        if style == "bangs_long" and not (under_hat or under_wrap):
             for px in (-0.42, -0.21, 0.0, 0.21, 0.42):
                 add_cranium_lock(px * 0.5, 0.85, px, 0.26, arch_h=0.005, w=0.016, t_h=0.0038, k_pts=6, s0=0.86, s1=1.05)
 
+    if not Vs:
+        return np.zeros((0, 3), dtype=float), [], np.zeros((0, 3), dtype=float), np.zeros((0, HU.NB)), []
     Vs_arr = np.array(Vs, dtype=float)
     Cs_arr = np.array(Cs, dtype=float)
     W_arr = neck_w(D, Vs_arr) if style in NECK_HAIRS else np.zeros((len(Vs_arr), HU.NB))
@@ -948,17 +974,22 @@ def _sculpt_hair_clumps(D, style, col, female=False):
     return Vs_arr, Fs, Cs_arr, W_arr, FU_arr
 
 
-def hair(D, style, col=HAIR, cover=False, long_to=None, female=False):
+def hair(D, style, col=HAIR, cover=False, long_to=None, female=False, under_hat=False):
     """One hair style on the body of D (pieces named hair*): fitted scalp under-cap + sculpted manifold hair volumes
     (zero un-alpha-tested flat card polygons; alpha-tested Hair Cards remain in cards_* for 'real' tier)."""
+    under_wrap = any(p.name == "headwrap" for p in D.pieces)
     if style == "shaved":
         mask, *_ = D.scalp(front=0.012, nape=0.0, sides=0.03)
         D.shell("hair", mask, "#4a423c", 0.006, cover=cover, ratio=0.6)
         return
     is_long_back = style in ("long", "layered_long", "bangs_long", "wavy_mid", "bob")
     front = (-0.010 if style not in ("bun", "topknot", "slick_back") else -0.006) + (0.002 if female else 0.0)
-    mask, top, zf, zb = D.scalp(front=front, nape=(-0.05 if female or is_long_back else 0.0), sides=(0.0 if female or style in ("bob", "wavy_mid", "twin_braids") else 0.025))
-    D.shell("hair", mask, col, 0.0125 if style == "short" else 0.011, cover=cover, ratio=0.52)
+    sides_h = 0.018 if under_wrap else (0.0 if female or style in ("bob", "wavy_mid", "twin_braids", "short", "side_part", "slick_back", "undercut") else 0.025)
+    front_h = 0.008 if under_wrap else front
+    nape_h = 0.03 if under_wrap else (-0.05 if female or is_long_back else 0.0)
+    mask, top, zf, zb = D.scalp(front=front_h, nape=nape_h, sides=sides_h)
+    cap_off = 0.0045 if under_wrap else (0.0075 if under_hat else (0.0095 if style == "short" else 0.0095))
+    D.shell("hair", mask, col, cap_off, cover=cover, ratio=0.35)
     hp = D.pieces[-1]
     zc = 0.5 * (zf + zb)
     up_k = np.clip((hp.V[:, 1] - (top - 0.11)) / 0.11, 0.0, 1.0)
@@ -967,9 +998,22 @@ def hair(D, style, col=HAIR, cover=False, long_to=None, female=False):
     else:
         wave_s = 0.88 + 0.14 * np.sin(np.arctan2(hp.V[:, 0], hp.V[:, 2] - zc) * 14.0) * (0.3 + 0.7 * up_k)
         hp.C = (hp.C * wave_s[:, None]).clip(0.0, 1.0)
-    Vs, Fs, Cs, Wt, UVs = _sculpt_hair_clumps(D, style, col, female=female)
-    if len(Vs):
-        D.add_mesh(f"hair_{style}", Vs, Fs, col, Wt, colors=Cs, ratio=0.40, mat=3, FU=UVs, custom_uv=True)
+    # Keep headwrap strictly outside hair scalp cap (zero bald skull clip or temple/hair poke)
+    if under_wrap:
+        Nh = HU.vnormals(hp.V, hp.F)
+        for pw in D.pieces:
+            if pw.name in ("headwrap", "headwrap_band"):
+                for vi in range(len(pw.V)):
+                    j = int(np.argmin(((hp.V - pw.V[vi]) ** 2).sum(1)))
+                    dist = float(((pw.V[vi] - hp.V[j]) * Nh[j]).sum())
+                    req = 0.0055 if pw.name == "headwrap" else 0.0065
+                    if dist < req:
+                        pw.V[vi] += Nh[j] * (req - dist)
+    skip_clumps = under_wrap and style in ("short", "side_part", "slick_back", "undercut")
+    if not skip_clumps:
+        Vs, Fs, Cs, Wt, UVs = _sculpt_hair_clumps(D, style, col, female=female, under_hat=under_hat, under_wrap=under_wrap)
+        if len(Vs):
+            D.add_mesh(f"hair_{style}", Vs, Fs, col, Wt, colors=Cs, ratio=0.30, mat=3, FU=UVs, custom_uv=True)
 
 
 CARD_LEN = {
@@ -1377,7 +1421,8 @@ def aodai(D):
     y0 = REST["flap_F"].y + 0.015
     top_waist = top_p.V[np.abs(top_p.V[:, 1] - y0) < 0.03]
     for nm, bk, bone in (("panel_f", False, "flap_F"), ("panel_b", True, "flap_B")):
-        V, F = drape(D, y0, 0.3, -0.96, 0.96, 0.030, back=bk, rows=15, cols=14, widen=0.30, below=D.arm)
+        V, F = drape(D, y0, 0.3, -0.96, 0.96, 0.022 if bk else 0.028, back=bk, rows=15, cols=14,
+                     widen=0.14 if bk else 0.22, below=D.arm, drape_relax=0.96 if bk else 1.0)
         # Snap top two panel rows seamlessly outside the bodice hem so zero waist step or clipping occurs
         if len(top_waist):
             ctr_w = top_waist[:, [0, 2]].mean(0)
@@ -1575,11 +1620,34 @@ def sleeve(V):
     return np.abs(V[:, 0]) > 0.19
 
 
-def headwrap(D, col, off=0.035, tint=0, nape=0.0, front=0.0, sides=0.0):
-    """A cloth wound or tied over the head (khăn): a shell over the scalp, the hair beneath it."""
-    mask, *_ = D.scalp(front=front, nape=nape, sides=sides)
-    D.shell("headwrap", mask, col, off, tint=tint, cover=False, ratio=0.35)
-    D.pieces[-1].tint = np.full(len(D.pieces[-1].V), tint % 4 + 8)  # (cloth, not hair)
+def headwrap(D, col, off=0.0165, tint=0, nape=0.0, front=-0.002, sides=0.004, fold=True, fab="cotton", band_col=None):
+    """A cloth wound or tied snugly over the head & hairline (khăn): contoured cloth shell hugging the hair cap with folded cuff band."""
+    front_eff = max(front, -0.002)
+    mask, top, zf, zb = D.scalp(front=front_eff, nape=nape, sides=sides, notch_ear=False)
+    D.garment("headwrap", mask, col, tint=tint, off=max(off, 0.0165), cover=False, smooth=5, ratio=0.45, fab=fab, cloth_sim=False, solidify=0.0020)
+    hw_p = D.pieces[-1]
+    ring = HU.border_rings(len(hw_p.V), hw_p.F, 1)
+    edge = (ring == 0)
+    if edge.any():
+        zc = 0.5 * (zf + zb)
+        if fold:
+            ang_e = np.arctan2(hw_p.V[edge, 0], hw_p.V[edge, 2] - zc)
+            pts_e = hw_p.V[edge]
+            order = np.argsort(ang_e)
+            n_b = 22
+            a_grid = np.linspace(-pi, pi, n_b, endpoint=False)
+            pts_b = np.column_stack([np.interp(a_grid, ang_e[order], pts_e[order, c], period=2 * pi) for c in range(3)])
+            for _ in range(4):
+                pts_b = (np.roll(pts_b, 1, 0) + 2 * pts_b + np.roll(pts_b, -1, 0)) / 4
+            ctr_b = np.array([0.0, pts_b[:, 1].mean(), zc])
+            rad_b = pts_b - ctr_b; rad_b[:, 1] = 0.0
+            rad_b /= np.maximum(np.linalg.norm(rad_b, axis=1, keepdims=True), 1e-6)
+            pts_b += rad_b * 0.0038 + np.array([0.0, 0.0055, 0.0])
+            front_b = pts_b[:, 2] > zc + 0.01
+            pts_b[front_b, 1] = np.maximum(pts_b[front_b, 1], top - 0.070)
+            ring_tube(D, pts_b, 0.0055, band_col or col, tint=tint, fab=fab, seg=7, name="headwrap_band")
+            D.pieces[-1].W = np.zeros((len(D.pieces[-1].V), HU.NB))
+            D.pieces[-1].W[:, HU.BI["head"]] = 1.0
 
 
 def silver_ring(D, r=0.006):
@@ -1603,7 +1671,7 @@ SECTORS = {
 
 
 def char(cid, bid, note, paints, skin=1, hair_style="short", hat=None, props=(), alias=None, role="adult", hair_col=HAIR,
-         life=None, face=None, glasses=None, sector=None, label_vi=None):
+         life=None, face=None, glasses=None, sector=None, label_vi=None, hat_col=None):
     """life: where the living layers place this character (schema of vnkit_d.py's LIFE: regions, where, months, hours,
     weather, group, share; ethnic dress also `people` and `source`), written to chars.json characters[id].life."""
     assert sector in SECTORS, f"{cid}: invalid sector {sector!r}"
@@ -1613,7 +1681,7 @@ def char(cid, bid, note, paints, skin=1, hair_style="short", hat=None, props=(),
 
     def deco(fn):
         CHARS.append((cid, bid, fn, dict(note=note, paints=list(paints), skin=SKINS[skin], hair=hair_style, hair_col=hair_col,
-                                         hat=hat, props=list(props), alias=alias or {}, role=role, body=bid,
+                                         hat=hat, **({"hat_col": hat_col} if hat_col else {}), props=list(props), alias=alias or {}, role=role, body=bid,
                                          face=fid, glasses=glasses, sector=sector, label_vi=label_vi,
                                          life=dict(dict(cls="people", regions=None, months=None, hours=None, weather=None, group=[1, 2]), **(life or {})))))
         return fn
@@ -1725,7 +1793,7 @@ def c_office(D):
     GM.footwear(D, "dress", "#221e1b")
 
 
-@char("worker", "m2", "construction worker: long work shirt (paint A), hi-vis vest, cargo trousers with knee pads (paint B), boots, hard hat", ("#3b5a7a", "#3a3d46"), skin=2, hat="hat_hard", face="face_m2",
+@char("worker", "m2", "construction worker: long work shirt (paint A), hi-vis vest, cargo trousers with knee pads (paint B), boots, hard hat", ("#3b5a7a", "#3a3d46"), skin=2, hat="hat_hard", hat_col="#f2c230", face="face_m2",
       sector="trades_env", label_vi="Công nhân xây dựng")
 def c_worker(D):
     shirt(D, "long", tucked=True, neck=0.018, front_drop=0.03, smooth=4, ratio=0.45)
@@ -1762,13 +1830,17 @@ def c_office_f(D):
 
 
 def poncho(D):
-    """áo mưa: a fitted waterproof collared rain coat to mid-thigh (paint A),
-    contouring cleanly to the shoulders & arms so seated scooter riders never clip their forearms."""
-    hem = D.y["hip"] - 0.10
+    """áo mưa: a loose waterproof hooded rain poncho draped past the hips (paint A) with flowing cape drape over upper torso & resting rear hood."""
+    hem = D.y["hip"] - 0.14
     mask = D.top(hem, D.y["wrist"] + 0.025, neck=0.0, front_drop=0.0)
-    D.garment("poncho", mask, W, tint=1, off=0.018, cover=True,
-              ratio=0.22, smooth=5, fab="raincoat", cloth_sim=False, solidify=0.0036)
+    D.garment("poncho", mask, W, tint=1, off=0.028, hem_flare=(D.y["shoulder"] - 0.06, hem, 0.056), cover=True,
+              ratio=0.26, smooth=8, fab="raincoat", cloth_sim=False, solidify=0.0036)
     collar(D, col=W, tint=1, h=0.042, off=0.010, fab="raincoat", style="mandarin")
+    pts_hd = _snap_on_trunk(D, [(-0.085, D.y["neck"] - 0.02, D.neck_z - 0.05),
+                                (0.0, D.y["neck"] - 0.075, D.neck_z - 0.115),
+                                (0.085, D.y["neck"] - 0.02, D.neck_z - 0.05)], offset=0.018, piece_names=("poncho",))
+    Vh, Fh = P(sweep(pts_hd.tolist(), 0.024, 7), M())
+    D.add_mesh("hood_back", Vh, Fh, W, D.nearest_w(Vh), tint=1, fab="raincoat", ratio=1.0)
 
 
 @char("rider", "m2", "motorbike rider in a rain poncho (paint A) over straight trousers (paint B), helmet", ("#3f7cc0", "#3a3d46"), skin=1, hat="hat_helmet", face="face_m2",
@@ -1810,18 +1882,23 @@ def c_pyjama_f(D):
     sandals(D, "#3d4a5c")
 
 
-@char("sunjacket_f", "f1", "woman in an áo chống nắng: long-sleeved hooded sun jacket (paint A), cloth face mask, wrap skirt to the ankle (paint B), sandals",
-      ("#e7a9b8", "#4b5a78"), skin=1, hair_style="shaved",
+@char("sunjacket_f", "f1", "woman in an áo chống nắng: long-sleeved hooded sun jacket (paint A), 3/4 scooter helmet, cloth face mask, wrap skirt to the ankle (paint B), sandals",
+      ("#e7a9b8", "#4b5a78"), skin=1, hair_style="ponytail", hat="hat_helmet_34",
       life=dict(where=["city", "town", "highway", "market"], hours=[7, 17], weather="dry", group=[1, 2], share=0.12), face="face_f1",
       sector="transport", label_vi="Phụ nữ mặc áo chống nắng")
 def c_sunjacket_f(D):
     shirt(D, "long", hem=D.y["hip"] - 0.06, neck=0.0, front_drop=0.0, off=0.02, smooth=10)
+    collar(D, col=W, tint=1, h=0.042, off=0.010, fab="cotton", style="mandarin")
+    pts_hd = _snap_on_trunk(D, [(-0.078, D.y["neck"] - 0.02, D.neck_z - 0.05),
+                                (0.0, D.y["neck"] - 0.065, D.neck_z - 0.105),
+                                (0.078, D.y["neck"] - 0.02, D.neck_z - 0.05)], offset=0.015, piece_names=("top",))
+    Vh, Fh = P(sweep(pts_hd.tolist(), 0.020, 7), M())
+    D.add_mesh("hood_back", Vh, Fh, W, D.nearest_w(Vh), tint=1, fab="cotton", ratio=1.0)
     trousers(D, loose=True, straight_leg=False)
     skirt(D, D.y["waist"] - 0.01, ANKLE + 0.09, tint=2, off=0.022, flare=0.05)
-    headwrap(D, W, off=0.03, tint=1, nape=-0.08, sides=0.12)
     V = D.V
-    face = D.inbody & (D.headw > 0.5) & (V[:, 2] > D.neck_z + 0.03) & (V[:, 1] < D.y["neck"] + 0.115) & (V[:, 1] > D.y["neck"] + 0.01)
-    D.garment("mask", face, "#e9e6e0", off=0.006, ratio=0.4, smooth=6)
+    face = D.inbody & (D.headw > 0.5) & (V[:, 2] > D.neck_z + 0.03) & (V[:, 1] < D.y["neck"] + 0.110) & (V[:, 1] > D.y["neck"] + 0.012)
+    D.garment("mask", face, "#e9e6e0", off=0.0075, ratio=0.45, smooth=8)
     sandals(D)
 
 
@@ -1872,7 +1949,7 @@ NM = dict(regions=["north_mountains"], where=["village", "market", "highland", "
 
 
 @char("hmong_f", "f1", "H'Mông Hoa woman (Bắc Hà): indigo jacket with embroidered sleeve bands, pleated calf-length skirt with batik and embroidered bands, front apron, red belt, embroidered headcloth, black leg wraps, silver neck ring",
-      ("#ffffff", "#ffffff"), skin=1, hair_style="shaved",
+      ("#ffffff", "#ffffff"), skin=1, hair_style="bun",
       life=dict(NM, share=0.3, people="H'Mông Hoa", source=["https://vietnamnet.vn/en/young-mong-stylist-reconstructs-ethnic-costume-2160973.html",
                                                             "https://vietnamtourism.com/vi/van-hoa-h-mong-tai-viet-nam-cho-vai-thu-cong-va-homestay-o-v"]), face="face_f1",
       sector="agri_culture_life", label_vi="Phụ nữ H'Mông Hoa")
@@ -1889,13 +1966,12 @@ def c_hmong_f(D):
           bands=((y1 - 0.01, y1 + 0.08 * h, "#c8263a"), (y1 + 0.1 * h, y1 + 0.2 * h, "#e2b623"), (y1 + 0.22 * h, y1 + 0.38 * h, "#d0558f"), (y1 + 0.4 * h, y1 + 0.46 * h, "#2f8a4a")))
     skirt(D, y0 + 0.01, y1 + 0.04, NAVY_BLACK, off=0.045, flare=0.07, th=(-0.6, 0.6), cols=8, rows=8, name="apron", bands=((y1, y1 + 0.06, "#d0558f"),))
     D.garment("belt", D.bottom(D.y["waist"] + 0.03, D.y["waist"] - 0.05), "#c8263a", off=0.03, cover=False, ratio=0.4, smooth=8)
-    headwrap(D, "#d0558f", off=0.04, nape=-0.03, sides=0.05)
-    band(D, "#c8263a", 0, D.y["neck"] + 0.16)
+    headwrap(D, "#d0558f", off=0.0155, nape=-0.02, front=-0.016, sides=0.004, fab="brocade", band_col="#c8263a")
     shoes(D, "#17171d")
 
 
 @char("thai_f", "f1", "Thái woman: snug dark blouse (xửa cóm) with silver buttons at the shoulder, long black tube skirt (xỉn), indigo khăn piêu with embroidered ends, sandals",
-      ("#ffffff", "#ffffff"), skin=1, hair_style="shaved",
+      ("#ffffff", "#ffffff"), skin=1, hair_style="bun",
       life=dict(NM, share=0.3, people="Thái", source=["https://baovanhoa.vn/dan-toc-ton-giao/trang-phuc-phu-nu-thai-net-dep-van-hoa-doc-dao-cua-xu-thanh-209757.html",
                                                        "https://en.vietnamplus.vn/thai-ethnic-group-dresses-to-impress-post55974.vnp"]), face="face_f5",
       sector="agri_culture_life", label_vi="Phụ nữ Thái")
@@ -1907,11 +1983,14 @@ def c_thai_f(D):
         D.add_mesh("button", V, F, SILVER, "spine", mat=0)
     trousers(D, tint=0, col="#121216", cuff=ANKLE + 0.1)
     skirt(D, D.y["waist"] - 0.02, ANKLE + 0.07, "#121216", off=0.014, flare=0.025)
-    headwrap(D, INDIGO, off=0.03, nape=-0.02, sides=0.06)
+    headwrap(D, INDIGO, off=0.0155, nape=-0.015, front=-0.016, sides=0.004, fab="linen", band_col="#2f8a4a")
     zb = D.V[D.inbody & (D.headw > 0.5), 2].min()
-    for k, c in enumerate(("#c8263a", "#e2b623", "#2f8a4a")):  # the piêu's embroidered ends hanging at the nape
-        V, F = P(box(0.05, 0.11, 0.008), M(-0.055 + 0.055 * k, D.y["neck"] + 0.02, zb - 0.03, 0.15))
-        D.add_mesh("pieu_end", V, F, c, "head")
+    for k, c in enumerate(("#c8263a", "#e2b623", "#2f8a4a")):  # draped embroidered piêu ribbon strips down the nape
+        ribbon = [(-0.040 + 0.040 * k, D.y["neck"] + 0.070 - 0.025 * j, zb - 0.018 - 0.004 * j) for j in range(4)]
+        Vr = [(p[0] - 0.016, p[1], p[2]) for p in ribbon] + [(p[0] + 0.016, p[1], p[2]) for p in ribbon]
+        Fr = [(j, j + 1, j + 5, j + 4) for j in range(3)]
+        Vr, Fr = two_sided(Vr, Fr, back=0.003)
+        D.add_mesh("pieu_end", Vr, Fr, c, "head", fab="brocade", ratio=1.0)
     sandals(D)
 
 
@@ -1924,24 +2003,24 @@ def c_dao_f(D):
     shirt(D, "long", tint=0, col=NAVY_BLACK, hem=D.y["hip"] - 0.06, neck=0.02, front_drop=0.04, off=0.014, smooth=8)
     band(D, "#c8263a", D.y["waist"], 9.0, lambda V: (np.abs(V[:, 0]) < 0.03) & (V[:, 2] > D.neck_z))  # placket
     band(D, "#c8263a", D.y["neck"] - 0.08, 9.0, lambda V: (np.abs(V[:, 0]) < 0.12) & (V[:, 2] > D.neck_z))  # collar
-    for k in range(5):
-        y = D.y["neck"] - 0.1 - 0.06 * k
-        z = D.V[D.B.body][np.abs(D.V[D.B.body, 1] - y) < 0.01][:, 2].max() + 0.03
-        V, F = P(sphere(0.016, 6, 4), M(-0.04, y, z))
-        D.add_mesh("pompom", V, F, "#e0303a", "spine")
+    pm_pts = _snap_on_trunk(D, [(-0.042, D.y["neck"] - 0.095 - 0.055 * k, D.neck_z + 0.16) for k in range(5)],
+                            offset=0.008, piece_names=("top",), clamp_z_front=True)
+    for pt in pm_pts:
+        V, F = P(sphere(0.012, 7, 5), M(*pt))
+        D.add_mesh("pompom", V, F, "#e0303a", D.nearest_w(V), fab="wool")
     trousers(D, tint=0, col="#141418")
     for k, c in enumerate(("#c8263a", "#e2b623", "#f0ede4", "#c8263a")):
         band(D, c, ANKLE + 0.06 + 0.03 * k, ANKLE + 0.085 + 0.03 * k)
     skirt(D, D.y["waist"] - 0.02, D.y["knee"] - 0.02, NAVY_BLACK, off=0.024, flare=0.04)
     D.garment("belt", D.bottom(D.y["waist"] + 0.02, D.y["waist"] - 0.04), "#c8263a", off=0.03, cover=False, ratio=0.4, smooth=8)
-    headwrap(D, "#d02a2a", off=0.05, nape=-0.03, sides=0.08)
+    headwrap(D, "#d02a2a", off=0.016, nape=-0.02, front=-0.016, sides=0.004, fab="cotton")
     _, top, _, zb = D.scalp()
-    V, F = P(sphere(0.064, 10, 8), M(0, top - 0.075, zb - 0.025, 0, 0, 0, 1.15, 0.9, 0.9))  # over the bun
-    D.add_mesh("headwrap_bun", V, F, "#d02a2a", "head")
+    V, F = P(sphere(0.046, 10, 8), M(0, top - 0.092, zb - 0.018, 0, 0, 0, 1.15, 0.9, 0.85))  # snug wrap over the bun
+    D.add_mesh("headwrap_bun", V, F, "#d02a2a", "head", fab="cotton")
     for k in range(5):
-        a = -0.9 + 0.45 * k
-        V, F = P(sphere(0.02, 6, 4), M(0.1 * sin(a), D.y["neck"] + 0.06, zb - 0.01 + 0.04 * (1 - cos(a))))
-        D.add_mesh("tassel", V, F, "#e8343a", "head")
+        a = -0.8 + 0.4 * k
+        V, F = P(sphere(0.012, 6, 4), M(0.085 * sin(a), D.y["neck"] + 0.065, zb - 0.012 + 0.032 * (1 - cos(a))))
+        D.add_mesh("tassel", V, F, "#e8343a", "head", fab="wool")
     shoes(D, "#17171d")
 
 
@@ -1993,9 +2072,11 @@ def c_artisan(D):
       life=dict(where=["city", "town", "village"], hours=[5, 19], group=[1, 2], share=0.06), face="face_m1",
       sector="agri_culture_life", label_vi="Sư thầy")
 def c_monk(D):
-    shirt(D, "long", tint=1, col=W, hem=D.y["knee"] - 0.06, neck=0.005, front_drop=0.03, off=0.020, smooth=12, fab="linen")
+    hem = D.y["knee"] - 0.06
+    shirt(D, "long", tint=1, col=W, hem=hem, neck=0.005, front_drop=0.03, off=0.026,
+          hem_flare=(D.y["shoulder"] - 0.10, hem, 0.034), smooth=14, fab="linen")
     collar(D, col=W, tint=1, h=0.032, off=0.010, fab="linen", style="mandarin")
-    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.05, W, tint=2, off=0.024, flare=0.06, fab="linen")
+    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.05, W, tint=2, off=0.026, flare=0.06, fab="linen")
     trousers(D, tint=2, loose=True, fab="linen", straight_leg=False)
     sandals(D, "#4a3828")
 
@@ -2005,9 +2086,24 @@ def c_monk(D):
       life=dict(regions=["mekong"], where=["village", "town", "city"], hours=[5, 19], group=[1, 3], share=0.08), face="face_m7",
       sector="agri_culture_life", label_vi="Sư Khmer")
 def c_monk_khmer(D):
-    shirt(D, "none", tint=1, col=W, hem=D.y["waist"] - 0.06, neck=0.01, front_drop=0.03, off=0.018, smooth=10, fab="raw_silk")
-    sash_m = D.top(D.y["waist"] - 0.03, 9.0, 0.01, 0.03) & (D.V[:, 0] > -0.14)
+    shirt(D, "none", tint=1, col=W, hem=D.y["waist"] - 0.06, neck=0.01, front_drop=0.03, off=0.020, smooth=10, fab="raw_silk")
+    sash_m = D.top(D.y["waist"] - 0.03, 9.0, 0.01, 0.03) & (D.arm < 0.28) & (D.V[:, 1] < D.y["shoulder"] + 0.012) & ((D.V[:, 0] > -0.04) | (D.V[:, 1] < D.y["waist"] + 0.13))
     D.garment("sash", sash_m, W, tint=2, off=0.024, cover=False, ratio=0.35, smooth=8, fab="raw_silk")
+    sp_k = D.pieces[-1]
+    sr_k = HU.border_rings(len(sp_k.V), sp_k.F, 1)
+    sb_k = (sr_k == 0)
+    if sb_k.any():
+        adj_s = [[] for _ in range(len(sp_k.V))]
+        for f_ in sp_k.F:
+            for a_, b_ in zip(f_, f_[1:] + f_[:1]):
+                adj_s[a_].append(b_); adj_s[b_].append(a_)
+        for _ in range(4):
+            Vn = sp_k.V.copy()
+            for vi in np.nonzero(sb_k)[0]:
+                nbs = [u for u in adj_s[vi] if sb_k[u]]
+                if len(nbs) >= 2:
+                    Vn[vi] = 0.5 * sp_k.V[vi] + 0.5 * sp_k.V[nbs].mean(0)
+            sp_k.V[sb_k] = Vn[sb_k]
     skirt(D, D.y["waist"] - 0.01, ANKLE + 0.04, W, tint=2, off=0.024, flare=0.04, fab="raw_silk")
     trousers(D, tint=2, loose=True, fab="cotton", straight_leg=False)
     sandals(D, "#4a3828")
@@ -2023,7 +2119,7 @@ def c_tay_f(D):
     D.garment("sash", D.bottom(D.y["waist"] + 0.03, D.y["waist"] - 0.04), "#2b426b", tint=2, off=0.026, cover=False, ratio=0.4, smooth=8, fab="brocade")
     silver_ring(D)
     trousers(D, tint=2, loose=True, fab="cotton")
-    headwrap(D, INDIGO, off=0.035, nape=-0.02, sides=0.05)
+    headwrap(D, INDIGO, off=0.0155, nape=-0.02, front=-0.016, sides=0.004, fab="linen")
     shoes(D, "#17171d")
 
 
@@ -2039,18 +2135,20 @@ def c_cham_f(D):
     y1 = ANKLE + 0.03
     skirt(D, D.y["waist"] - 0.02, y1, "#1b1c26", off=0.018, flare=0.04, fab="brocade",
           bands=((y1, y1 + 0.04, "#c8263a"), (y1 + 0.045, y1 + 0.08, "#e2b623")))
-    headwrap(D, "#f2eee6", off=0.03, nape=-0.02, sides=0.05)
+    headwrap(D, "#f2eee6", off=0.0155, nape=-0.02, front=-0.016, sides=0.004, fab="cotton")
     sandals(D)
 
 
-@char("elder_f", "el", "elderly woman (bà cụ): raw silk áo bà ba (paint A), dark silk trousers (paint B), black headwrap, walking stick (`prop_cane`)",
-      ("#4f382f", "#262322"), skin=1, hair_style="bun", props=["prop_cane"], role="elderly", hair_col="#b9b6ae",
+@char("elder_f", "el", "elderly woman (bà cụ): raw silk áo bà ba (paint A), dark silk trousers (paint B), black headwrap, walking stick (`prop_cane`); stoops through `idle_old`/`walk_old`",
+      ("#4f382f", "#262322"), skin=1, hair_style="bun", props=["prop_cane"],
+      alias={"idle": "idle_old", "walk": "walk_old", "run": "walk_old", "sprint": "walk_old"},
+      role="elderly", hair_col="#b9b6ae",
       life=dict(where=["village", "town", "city", "market"], hours=[5, 19], group=[1, 2], share=0.08), face="face_el",
       sector="agri_culture_life", label_vi="Bà cụ (Khăn đóng)")
 def c_elder_f(D):
     ao_ba_ba(D, fab="raw_silk")
     trousers(D, loose=True, fab="raw_silk", straight_leg=False)
-    headwrap(D, "#1b1a1c", off=0.028, nape=-0.03, sides=0.05)
+    headwrap(D, "#1b1a1c", off=0.0165, nape=-0.02, front=0.006, sides=0.006, fab="satin")
     sandals(D)
 
 
@@ -2110,12 +2208,12 @@ def c_hmong_m(D):
         band(D, c, D.y["wrist"] + 0.04 + lo, D.y["wrist"] + 0.07 + lo, sleeve)
     D.garment("belt", D.bottom(D.y["waist"] + 0.02, D.y["waist"] - 0.04), "#c8263a", off=0.026, cover=False, ratio=0.4, smooth=8, fab="brocade")
     trousers(D, tint=2, loose=True, fab="linen", straight_leg=False)
-    headwrap(D, INDIGO, off=0.03, nape=-0.01, sides=0.04)
+    headwrap(D, INDIGO, off=0.015, front=-0.012, nape=0.01, sides=0.01, fab="linen")
     shoes(D, "#17171d")
 
 
 @char("dao_m", "m2", "Dao man: long dark indigo linen tunic (paint A) with red collar/placket, black trousers (paint B), indigo headwrap, shoes",
-      ("#1b1c26", "#1b1c26"), skin=2, hair_style="shaved",
+      ("#1b1c26", "#1b1c26"), skin=2, hair_style="short",
       life=dict(NM, share=0.15, people="Dao"), face="face_m6",
       sector="agri_culture_life", label_vi="Nam giới Dao")
 def c_dao_m(D):
@@ -2123,7 +2221,7 @@ def c_dao_m(D):
     band(D, "#c8263a", D.y["waist"], 9.0, lambda V: (np.abs(V[:, 0]) < 0.03) & (V[:, 2] > D.neck_z))
     band(D, "#c8263a", D.y["neck"] - 0.08, 9.0, lambda V: (np.abs(V[:, 0]) < 0.12) & (V[:, 2] > D.neck_z))
     trousers(D, tint=2, loose=True, fab="linen", straight_leg=False)
-    headwrap(D, NAVY_BLACK, off=0.035, nape=-0.02, sides=0.05)
+    headwrap(D, NAVY_BLACK, off=0.0155, front=-0.014, nape=-0.01, sides=0.005, fab="linen")
     shoes(D, "#17171d")
 
 
@@ -2138,8 +2236,8 @@ def c_fisherman(D):
     sandals(D)
 
 
-@char("guard", "m1", "security guard (bảo vệ): collared uniform shirt (paint A), epaulettes, duty belt, straight khaki trousers (paint B), cap, shoes",
-      ("#6e849c", "#263244"), skin=1, hair_style="slick_back", hat="hat_cap",
+@char("guard", "m1", "security guard (bảo vệ): collared uniform shirt (paint A), epaulettes, duty belt, straight khaki trousers (paint B), navy cap, shoes",
+      ("#6e849c", "#263244"), skin=1, hair_style="slick_back", hat="hat_cap", hat_col="#1e2a3c",
       life=dict(where=["city", "town", "port"], hours=[6, 22], group=[1, 2], share=0.06), face="face_m7",
       sector="safety", label_vi="Bảo vệ")
 def c_guard(D):
@@ -2227,16 +2325,17 @@ def c_csgt(D):
     GM.footwear(D, "boots", "#1b1a1c", boot_h=0.095)
 
 
-@char("firefighter", "m_ath", "Lính cứu hỏa PCCC: navy flame-resistant turnout coat & cargo trousers with neon-lime & silver reflective bands, knee pads, utility belt w/ radio & pouches, boots, fire helmet",
-      ("#1e2b42", "#1a2438"), skin=2, hair_style="short", hat="hat_fire",
+@char("firefighter", "m_ath", "Lính cứu hỏa PCCC: tan-khaki flame-resistant turnout coat & cargo trousers with twin neon-lime & silver reflective bands, dark collar & knee pads, utility belt w/ radio & pouches, boots, fire helmet",
+      ("#b89358", "#a8844c"), skin=2, hair_style="short", hat="hat_fire",
       life=dict(where=["city", "town"], hours=[0, 24], share=0.015), face="face_m3",
       sector="safety", label_vi="Lính cứu hỏa PCCC")
 def c_firefighter(D):
-    shirt(D, "long", tint=1, hem=D.y["hip"] - 0.06, neck=-0.005, front_drop=0.0, off=0.020, smooth=5, fab="raincoat", ratio=0.38)
-    collar(D, col=W, tint=1, h=0.044, off=0.012, fab="raincoat", style="mandarin")
-    GM.vest_tailored(D, "#1e2b42", fab="raincoat", tint=1, off=0.024, pockets=2, front_zip=True,
-                     stripes=(D.y["waist"] + 0.01, D.y["waist"] + 0.115), stripe_col="#c9ea2c")
-    GM.trousers_tailored(D, "cargo", tint=2, fab="raincoat", ratio=0.28, cargo_pockets=True, knee_pads=True, knee_col="#16181c",
+    shirt(D, "long", tint=1, hem=D.y["hip"] - 0.06, neck=-0.005, front_drop=0.0, off=0.020, smooth=5, fab="canvas", ratio=0.38)
+    band(D, "#c9ea2c", D.y["elbow"] + 0.02, D.y["elbow"] + 0.055, sleeve)
+    collar(D, col="#1e2228", tint=0, h=0.044, off=0.012, fab="canvas", style="mandarin")
+    GM.vest_tailored(D, "#b89358", fab="canvas", tint=1, off=0.024, pockets=2, front_zip=True,
+                     stripes=(D.y["waist"] + 0.010, D.y["waist"] + 0.120), stripe_col="#c9ea2c")
+    GM.trousers_tailored(D, "cargo", tint=2, fab="canvas", ratio=0.28, cargo_pockets=True, knee_pads=True, knee_col="#16181c",
                          leg_stripes=((D.y["knee"] - 0.14, "#c9ea2c"), (D.y["knee"] - 0.10, "#eef2f5")))
     GM.utility_belt(D, belt_col="#22201e", support_belt=True, radio=True, pouches=2)
     GM.footwear(D, "boots", "#1a1a1c", boot_h=0.115)
@@ -2265,13 +2364,14 @@ def c_militia(D):
     GM.footwear(D, "boots", "#1d1c1e", boot_h=0.095)
 
 
-@char("nurse", "f_slim", "Y tá / Điều dưỡng: sky-blue clinical scrub tunic (paint A) with white collar trim & lanyard, chest pocket pens, clipboard, straight scrub trousers (paint B), clean sneakers, surgical cap",
-      ("#5ca6c8", "#488cac"), skin=0, hair_style="bun", hat="hat_surgical",
+@char("nurse", "f_slim", "Y tá / Điều dưỡng (Thông tư 45): crisp white clinical blouse (paint A) with sky-blue lapel/collar & pocket trim, lanyard, clipboard, sky-blue trousers (paint B), white sneakers, white surgical cap",
+      ("#f5f7f9", "#6ba6d0"), skin=0, hair_style="bun", hat="hat_surgical",
       life=dict(where=["city", "town"], hours=[0, 24], group=[1, 2], share=0.04), face="face_f3",
       sector="health_edu", label_vi="Y tá / Điều dưỡng")
 def c_nurse(D):
-    shirt(D, "short", tint=1, hem=D.y["hip"] - 0.04, neck=0.022, front_drop=0.07, fab="cotton", ratio=0.48)
-    ring_tube(D, neck_loop(D, lift=-0.001, out=0.002), 0.0045, "#f4f6f8", tint=0)
+    GM.shirt_open(D, inner_col="#f5f7f9", outer_col=W, inner_tint=0, outer_tint=1, outer_fab="cotton",
+                  sleeve="long", slit_w=0.040, y_open_bot=D.y["neck"] - 0.135, lapel_trim="#4e98c8", skirt_len=0.11)
+    collar(D, col=W, tint=1, h=0.032, fab="cotton", style="folded")
     GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=False, side="R", pens=True)
     GM.lanyard(D, card_col="#ffffff", strap_col="#235c88")
     GM.hand_clipboard(D, "#2b4d6e", "#f4f6f8", "#cfd6de")
@@ -2292,8 +2392,8 @@ def c_pharmacist(D):
     GM.footwear(D, "dress", "#262322")
 
 
-@char("teacher_f", "f1", "Cô giáo: graceful silk áo dài (paint A) with articulated panels, white silk trousers (paint B), sandals, round glasses, lesson folder",
-      ("#d47a8e", "#f7f3ea"), skin=0, hair_style="layered_long", glasses="prop_glasses_round",
+@char("teacher_f", "f1", "Cô giáo: graceful pastel-teal silk áo dài (paint A) with articulated panels, light aqua silk trousers (paint B), sandals, round glasses, lesson folder",
+      ("#74b6b2", "#a8d4d2"), skin=0, hair_style="layered_long", glasses="prop_glasses_round",
       life=dict(where=["city", "town", "village"], hours=[6, 18], group=[1, 2], share=0.04), face="face_f5",
       sector="health_edu", label_vi="Cô giáo")
 def c_teacher_f(D):
@@ -2347,15 +2447,15 @@ def c_businessman(D):
     GM.footwear(D, "dress", "#1c1917")
 
 
-@char("engineer", "m1", "Kỹ sư công trường: light-blue collared shirt (paint A), slate engineering pocket vest, straight trousers (paint B), rolled blueprint, boots, hard hat, glasses",
-      ("#b8d0e4", "#363c46"), skin=2, hair_style="short", hat="hat_hard", glasses="prop_glasses_rect",
+@char("engineer", "m1", "Kỹ sư công trường: khaki-tan collared shirt (paint A), bright lime safety vest, dark cargo trousers (paint B), rolled blueprint, boots, white hard hat, glasses",
+      ("#c4b698", "#2f352e"), skin=2, hair_style="short", hat="hat_hard", hat_col="#f4f6f8", glasses="prop_glasses_rect",
       life=dict(where=["city", "town", "port"], hours=[6, 19], group=[1, 2], share=0.05), face="face_m7",
       sector="office_tech", label_vi="Kỹ sư công trường")
 def c_engineer(D):
     shirt(D, "long", tint=1, tucked=True, neck=-0.008, front_drop=0.0, fab="cotton", ratio=0.46)
     collar(D, col=W, tint=1, h=0.032, fab="cotton")
-    GM.vest_tailored(D, "#2f3d52", fab="canvas", tint=0, off=0.022, pockets=4, front_zip=True,
-                     stripes=(D.y["waist"] + 0.03,), stripe_col="#e4eaee")
+    GM.vest_tailored(D, "#c6e62e", fab="hivis", tint=0, off=0.022, pockets=4, front_zip=True,
+                     stripes=(D.y["waist"] + 0.025, D.y["waist"] + 0.125), stripe_col="#eef2f5")
     GM.trousers_tailored(D, "cargo", tint=2, fab="khaki", ratio=0.36, cargo_pockets=True)
     GM.hand_blueprint(D)
     GM.footwear(D, "boots", "#342a22", boot_h=0.09)
@@ -2380,15 +2480,15 @@ def c_tech_dev(D):
       sector="office_tech", label_vi="Nhân viên ngân hàng")
 def c_bank_staff(D):
     GM.shirt_open(D, inner_col="#f7f5f0", outer_col=W, inner_tint=0, outer_tint=1, outer_fab="wool",
-                  sleeve="short", slit_w=0.042, y_open_bot=D.y["waist"] - 0.01, tie_col="#c42b38", lapel_trim="#e2be4a", waistcoat=True)
+                  sleeve="short", slit_w=0.042, y_open_bot=D.y["waist"] - 0.01, tie_col=None, lapel_trim="#e2be4a", waistcoat=True)
     GM.neck_scarf(D, "#c42b38", "#e2be4a")
     GM.lanyard(D, card_col="#ffffff", strap_col="#1e3c78")
     GM.trousers_tailored(D, "straight", tint=2, fab="wool")
     GM.footwear(D, "dress", "#1d1a1c")
 
 
-@char("shipper", "m_slim", "Shipper giao hàng: bright courier windbreaker jacket (paint A) with silver reflective stripe, straight trousers (paint B), insulated thermal delivery box, sneakers, helmet, sunglasses",
-      ("#e85820", "#252932"), skin=2, hair_style="short", hat="hat_helmet", glasses="prop_sunglasses",
+@char("shipper", "m_slim", "Shipper giao hàng: bright courier windbreaker jacket (paint A) with silver reflective stripe, straight trousers (paint B), insulated thermal delivery box, sneakers, 3/4 open-face helmet, sunglasses",
+      ("#e85820", "#252932"), skin=2, hair_style="short", hat="hat_helmet_34", glasses="prop_sunglasses",
       life=dict(where=["city", "town", "market"], hours=[6, 22], group=[1, 2], share=0.08), face="face_m4",
       sector="transport", label_vi="Shipper giao hàng")
 def c_shipper(D):
@@ -2407,8 +2507,8 @@ def c_shipper(D):
     GM.footwear(D, "sneakers", "#23262c", "#eae8e2")
 
 
-@char("taxi_driver", "m2", "Tài xế taxi: crisp collared dress shirt (paint A) with dark tie & chest badge, belt, straight dark wool trousers (paint B), dress shoes",
-      ("#f2f4f7", "#232834"), skin=1, hair_style="slick_back",
+@char("taxi_driver", "m2", "Tài xế taxi: pale-cyan collared dress shirt (paint A) with navy shoulder epaulettes, dark tie & chest badge, belt, straight dark wool trousers (paint B), dress shoes",
+      ("#8ec2de", "#252c38"), skin=1, hair_style="slick_back",
       life=dict(where=["city", "town"], hours=[5, 24], group=[1, 2], share=0.05), face="face_m2",
       sector="transport", label_vi="Tài xế taxi")
 def c_taxi_driver(D):
@@ -2416,8 +2516,12 @@ def c_taxi_driver(D):
     collar(D, col=W, tint=1, h=0.034, fab="cotton")
     _placket(D, col=W, tint=1, fab="cotton")
     buttons(D, 4, "#dce0e5")
+    for sx in (1, -1):
+        pts_ep = _snap_on_trunk(D, [(sx * (0.068 + 0.024 * k), D.y["shoulder"] + 0.066 - 0.008 * k, D.neck_z + 0.01) for k in range(3)], offset=0.0035, piece_names=("top",))
+        V_ep, F_ep = P(sweep(pts_ep.tolist(), 0.0085, 5), M())
+        D.add_mesh("epaulette", V_ep, F_ep, "#1e2e4a", D.nearest_w(V_ep), fab="cotton", ratio=1.0)
     GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=True, side="both", pens=True)
-    tie(D, "#223456")
+    tie(D, "#1e3050")
     bp_pt = _snap_on_trunk(D, [(0.082, D.y["neck"] - 0.150, D.neck_z + 0.16)], offset=0.0042, clamp_z_front=True)[0]
     V_b, F_b = P(hs_bevel(box(0.048, 0.018, 0.006), 0.0018, 1), M(*bp_pt, -0.06, 0.18))
     D.add_mesh("chest_badge", V_b, F_b, "#2466a8", "spine", mat=0)
@@ -2426,8 +2530,8 @@ def c_taxi_driver(D):
     GM.footwear(D, "dress", "#1d1a18")
 
 
-@char("cyclo_driver", "el_m", "Bác xích lô: faded buttoned cotton shirt (paint A), rolled trousers (paint B), checkered shoulder towel, sandals, olive cap",
-      ("#6c7a5c", "#3a4034"), skin=3, hair_style="short", hair_col="#9c978f", hat="hat_cap",
+@char("cyclo_driver", "el_m", "Bác xích lô: faded chambray buttoned cotton shirt (paint A), khaki shorts (paint B), checkered shoulder towel, sandals, olive-khaki sunhat",
+      ("#5a6e82", "#9e8c68"), skin=3, hair_style="short", hair_col="#9c978f", hat="hat_sunhat",
       life=dict(where=["city", "town", "market"], hours=[5, 20], group=[1, 2], share=0.04), face="face_el_m",
       sector="transport", label_vi="Bác xích lô")
 def c_cyclo_driver(D):
@@ -2437,7 +2541,7 @@ def c_cyclo_driver(D):
     buttons(D, 4, "#dcd6c8")
     GM.chest_pockets(D, col=W, tint=1, fab="cotton", flaps=True, side="L")
     GM.shoulder_towel(D, col="#ebe6dc", checkered=True)
-    GM.trousers_tailored(D, "rolled", tint=2, loose=True, fab="cotton")
+    GM.trousers_tailored(D, "shorts", tint=2, loose=True, fab="khaki")
     sandals(D, "#2b2622")
 
 
@@ -2460,15 +2564,14 @@ def c_chef(D):
     GM.footwear(D, "clogs", "#222428")
 
 
-@char("barista_waiter", "f_slim", "Nhân viên pha chế / Phục vụ: crisp collared shirt (paint A), bow neckerchief, full bib coffee apron with pocket, straight dark trousers (paint B), sneakers",
-      ("#f4f1ea", "#24262c"), skin=0, hair_style="ponytail",
+@char("barista_waiter", "f_slim", "Nhân viên pha chế / Phục vụ: indigo denim collared shirt (paint A), tan-brown canvas full bib apron with pockets, charcoal trousers (paint B), sneakers, dark cap",
+      ("#364e6c", "#282b32"), skin=0, hair_style="ponytail", hat="hat_cap", hat_col="#282b32",
       life=dict(where=["city", "town"], hours=[6, 23], group=[1, 3], share=0.05), face="face_f3",
       sector="food_service", label_vi="Nhân viên pha chế / Phục vụ")
 def c_barista_waiter(D):
-    shirt(D, "short", tint=1, neck=0.0, front_drop=0.02, fab="cotton")
-    collar(D, col=W, tint=1, h=0.030, fab="cotton")
-    GM.neck_scarf(D, "#3b2c22")
-    GM.apron_tailored(D, "#3b2c22", fab="canvas", tint=0)
+    shirt(D, "short", tint=1, neck=0.0, front_drop=0.02, fab="denim")
+    collar(D, col=W, tint=1, h=0.030, fab="denim")
+    GM.apron_tailored(D, "#7a5436", fab="canvas", tint=0)
     GM.trousers_tailored(D, "straight", tint=2, fab="cotton")
     GM.footwear(D, "sneakers", "#23252a", "#eae8e2")
 
@@ -2512,19 +2615,35 @@ def c_mechanic(D):
     GM.footwear(D, "boots", "#28221e", boot_h=0.095)
 
 
-@char("electrician", "m2", "Thợ điện lực (EVN): bright EVN orange uniform shirt & trousers (paint A / B) with reflective torso & leg bands, tool pouch belt, insulated boots, hard hat",
-      ("#eb6b1c", "#2d3d54"), skin=2, hair_style="short", hat="hat_hard",
+@char("electrician", "m2", "Thợ điện lực (EVN): bright EVN orange uniform shirt & trousers (paint A / B) with wide silver reflective chest, arm & leg bands, tool pouch belt, insulated boots, white hard hat",
+      ("#eb6b1c", "#eb6b1c"), skin=2, hair_style="short", hat="hat_hard", hat_col="#f4f6f8",
       life=dict(where=["city", "town", "highway"], hours=[7, 19], group=[1, 2], share=0.03), face="face_m6",
       sector="trades_env", label_vi="Thợ điện lực (EVN)")
 def c_electrician(D):
     shirt(D, "long", tint=1, tucked=True, neck=-0.008, front_drop=0.0, fab="canvas", ratio=0.46)
+    band(D, "#e8eef3", D.y["elbow"] + 0.04, D.y["elbow"] + 0.075, sleeve)
     collar(D, col=W, tint=1, h=0.032, fab="canvas")
     _placket(D, col=W, tint=1, fab="canvas")
     GM.chest_pockets(D, col=W, tint=1, fab="canvas", flaps=True, side="both")
-    ry = D.y["neck"] - 0.140
-    r_pts = _snap_on_trunk(D, [(-0.11 + k * 0.0275, ry, D.neck_z + 0.15) for k in range(9)], offset=0.0038, clamp_z_front=True)
-    V_r, F_r = P(sweep(r_pts.tolist(), 0.0055, 5), M())
-    D.add_mesh("reflective_trim", V_r, F_r, "#e8eef3", D.nearest_w(V_r), fab="plastic", ratio=1.0)
+    ry = D.y["neck"] - 0.145
+    n_seg = 24
+    tr_p = next((p for p in reversed(D.pieces) if p.name == "top"), None)
+    if tr_p is not None:
+        Vt_e = tr_p.V[D.arm[tr_p.src] < 0.40] if tr_p.src is not None else tr_p.V
+        sl = Vt_e[np.abs(Vt_e[:, 1] - ry) < 0.035]
+        if len(sl) >= 6:
+            cx_e, cz_e = float(sl[:, 0].mean()), float(sl[:, 2].mean())
+            ang_e = np.arctan2(sl[:, 0] - cx_e, sl[:, 2] - cz_e)
+            ring_p = []
+            for k_e in range(n_seg):
+                a_e = 2 * pi * k_e / n_seg
+                near_e = sl[np.abs((ang_e - a_e + pi) % (2 * pi) - pi) < 0.30]
+                rad_e = (float(np.hypot(near_e[:, 0] - cx_e, near_e[:, 2] - cz_e).max()) if len(near_e) else 0.14) + 0.0045
+                ring_p.append((cx_e + rad_e * sin(a_e), ry, cz_e + rad_e * cos(a_e)))
+            Vr_b = [(px, py - 0.015, pz) for px, py, pz in ring_p] + [(px, py + 0.015, pz) for px, py, pz in ring_p]
+            Fr_b = [(k_e, (k_e + 1) % n_seg, (k_e + 1) % n_seg + n_seg, k_e + n_seg) for k_e in range(n_seg)]
+            Vr_b, Fr_b = two_sided(Vr_b, Fr_b, back=0.002)
+            D.add_mesh("reflective_trim", Vr_b, Fr_b, "#e8eef3", D.nearest_w(Vr_b), fab="plastic", ratio=1.0)
     GM.trousers_tailored(D, "cargo", tint=2, fab="canvas", ratio=0.34, cargo_pockets=True, leg_stripes=((D.y["knee"] - 0.14, "#e8eef3"),))
     GM.utility_belt(D, belt_col="#2e241c", pouches=2, tool_loops=True)
     GM.footwear(D, "boots", "#26221e", boot_h=0.10)
@@ -2540,7 +2659,7 @@ def c_sanitation(D):
                      stripes=(D.y["waist"] + 0.020, D.y["waist"] + 0.120), shoulder_braces=False)
     V = D.V
     face = D.inbody & (D.headw > 0.5) & (V[:, 2] > D.neck_z + 0.03) & (V[:, 1] < D.y["neck"] + 0.115) & (V[:, 1] > D.y["neck"] + 0.01)
-    D.garment("mask", face, "#dce8ec", off=0.006, ratio=0.36, smooth=6)
+    D.garment("mask", face, "#dce8ec", off=0.0075, ratio=0.36, smooth=6)
     GM.trousers_tailored(D, "straight", tint=2, fab="canvas", ratio=0.30, leg_stripes=((D.y["knee"] - 0.14, "#eef2f5"),))
     GM.footwear(D, "boots", "#202224", boot_h=0.11)
 
@@ -2575,12 +2694,12 @@ def c_artist_photographer(D):
     GM.footwear(D, "sneakers", "#34322e", "#e8e4da")
 
 
-@char("athlete_jogger", "f_tall", "Người chạy bộ: breathable athletic tech tee (paint A), running shorts (paint B), white-soled sneakers, sports cap",
+@char("athlete_jogger", "f_tall", "Người chạy bộ: breathable sleeveless athletic singlet (paint A), running shorts (paint B), white-soled sneakers, sports cap",
       ("#e8583c", "#242834"), skin=1, hair_style="ponytail", hat="hat_cap",
       life=dict(where=["city", "town", "coast"], hours=[5, 21], group=[1, 3], share=0.06), face="face_f4",
       sector="agri_culture_life", label_vi="Người chạy bộ")
 def c_athlete_jogger(D):
-    shirt(D, "short", tint=1, hem=D.y["hip"] - 0.02, neck=0.036, front_drop=0.045, fab="cotton", binding=True)
+    shirt(D, "none", tint=1, hem=D.y["hip"] - 0.02, neck=0.042, front_drop=0.060, fab="cotton", binding=True)
     GM.trousers_tailored(D, "shorts", tint=2, fab="cotton")
     GM.footwear(D, "sneakers", "#242a34", "#f6f7f8")
 
@@ -2607,8 +2726,11 @@ def dress(cid, bid, fn, meta):
     D.beard = 0.22 if BODIES[bid]["gender"] > 0.5 and BODIES[bid]["age"] >= 0.5 else 0
     D.aged = BODIES[bid]["age"] >= 0.8
     fn(D)
-    if bid not in SWAP:
-        hair(D, meta["hair"], meta["hair_col"], cover=True, female=BODIES[bid]["gender"] < 0.5)
+    if any(p.name == "headwrap" for p in D.pieces):
+        meta["headwrap"] = True
+    if bid not in SWAP or meta.get("headwrap"):
+        under_hat = bool(meta["hat"] and meta["hat"] != "hat_nonla")
+        hair(D, meta["hair"], meta["hair_col"], cover=True, female=BODIES[bid]["gender"] < 0.5, under_hat=under_hat)
     # no skin deep under the hair (every swappable style covers the shaved scalp): decimated skin cannot poke through
     mask, *_ = D.scalp(front=0.012, nape=0.0, sides=0.03)
     D.covered |= HU.erode(mask, D.B.nbr, 4)
@@ -2731,98 +2853,105 @@ def _kepi_hat(A, crown_col, band_col="#b82824"):
     A.add(_brow_visor(0.086, 0.108, y0=-0.004, reach=0.044, droop=0.014, ang_half=0.86, thick=0.006), "#16171a", M_hat)
 
 
-@prop("hat_nonla", "head", "nón lá: refined conical palm-leaf hat with inner bamboo headband, leaf ribs, holding rings, and curved chin ribbon")
+@prop("hat_nonla", "head", "nón lá: seated conical palm-leaf hat resting cleanly over the crown with snug elliptical bamboo headband, leaf ribs, holding rings & chin ribbon")
 def p_nonla(A):
     t, zc = HEAD_TOP, HEAD_Z_REF
-    yb = t - 0.056
+    M_nl = M(0, t - 0.092, zc, -0.06, 0, 0)
     prof = [
-        (0.0, yb + 0.156),
-        (0.095, yb + 0.079),
-        (0.188, yb + 0.002),
-        (0.191, yb - 0.003),
-        (0.185, yb - 0.006),
-        (0.180, yb - 0.002),
-        (0.090, yb + 0.073),
-        (0.0, yb + 0.146),
+        (0.0, 0.148),
+        (0.100, 0.074),
+        (0.198, 0.002),
+        (0.201, -0.003),
+        (0.195, -0.006),
+        (0.190, -0.002),
+        (0.095, 0.068),
+        (0.0, 0.138),
     ]
-    A.add(lathe(prof, 22), "#e6d3a0", M(0, 0, zc))
-    A.add(lathe([(0.092, t - 0.038), (0.096, t - 0.038), (0.096, t - 0.020), (0.092, t - 0.020)], 16), "#9f844e", M(0, 0, zc))
+    A.add(lathe(prof, 20), "#e6d3a0", M_nl)
+    # Snug elliptical inner bamboo headband hugging forehead & crown (zero floating ring)
+    A.add(lathe([(0.076, 0.022), (0.080, 0.022), (0.080, 0.040), (0.076, 0.040)], 16), "#9f844e", M_nl @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.24))
     for k in range(12):
         a = 2 * pi * (k + 0.5) / 12
-        L = sqrt(0.188 ** 2 + 0.154 ** 2)
-        tilt = atan2(0.188, 0.154)
+        L = sqrt(0.198 ** 2 + 0.146 ** 2)
+        tilt = atan2(0.198, 0.146)
         A.add(cyl(0.0018, 0.0011, L, 4), "#c9b277" if k % 2 else "#d9c590",
-              M(sin(a) * 0.094, yb + 0.079, zc + cos(a) * 0.094, 0, a, 0) @ M(0, 0, 0.0011, -tilt, 0, 0))
+              M_nl @ M(sin(a) * 0.099, 0.075, cos(a) * 0.099, 0, a, 0) @ M(0, 0, 0.0011, -tilt, 0, 0))
     for k in range(1, 5):
-        r = 0.187 * (1 - k / 5)
-        A.add(lathe([(r + 0.0018, yb + 0.154 * k / 5 - 0.0022), (r - 0.0022, yb + 0.154 * k / 5 + 0.0022)], 16), "#cdb67c", M(0, 0, zc))
+        r = 0.197 * (1 - k / 5)
+        A.add(lathe([(r + 0.0018, 0.146 * k / 5 - 0.0022), (r - 0.0022, 0.146 * k / 5 + 0.0022)], 16), "#cdb67c", M_nl)
     for sx in (1, -1):
-        rib = [(sx * (0.078 - 0.004 * u - 0.074 * (u ** 3.2)),
-                (yb + 0.022) + (t - 0.228 - (yb + 0.022)) * (u ** 0.85),
-                (zc - 0.004) + 0.062 * (u ** 1.25)) for u in np.linspace(0.0, 1.0, 6)]
-        A.add(sweep(rib, 0.0025, 5), "#8a2f3a")
+        rib = [(sx * (0.070 - 0.003 * u - 0.067 * (u ** 3.0)),
+                (t - 0.070) + (t - 0.226 - (t - 0.070)) * (u ** 0.85),
+                (zc - 0.004) + 0.060 * (u ** 1.25)) for u in np.linspace(0.0, 1.0, 6)]
+        A.add(sweep(rib, 0.0024, 5), "#8a2f3a")
 
 
-@prop("hat_helmet", "head", "mũ bảo hiểm nửa đầu: compact ABS half-shell motorbike helmet with inner liner, welded peak visor, vents & chin strap")
+@prop("hat_helmet", "head", "mũ bảo hiểm nửa đầu: compact ABS half-shell motorbike helmet (paint-tinted) with inner liner, welded peak visor, vents & chin strap")
 def p_helmet(A):
     t, zc = HEAD_TOP, HEAD_Z_REF - 0.002
-    M_sh = M(0, t - 0.066, zc, -0.07, 0, 0)
-    prof_out = [(0.0, 0.094), (0.042, 0.088), (0.072, 0.068), (0.088, 0.036), (0.093, 0.0),
-                (0.086, -0.003), (0.082, 0.034), (0.066, 0.062), (0.038, 0.080), (0.0, 0.085)]
-    A.add(lathe(prof_out, 20), W, M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.22))
-    A.add(cyl(1.0, 1.0, 0.009, 20), "#1f2126", M_sh @ M(0, 0.002, 0, 0, 0, 0, 0.094, 1.0, 0.115))
+    M_sh = M(0, t - 0.065, zc, -0.06, 0, 0)
+    prof_out = [(0.0, 0.092), (0.041, 0.086), (0.070, 0.066), (0.086, 0.035), (0.090, 0.0),
+                (0.084, -0.003), (0.080, 0.033), (0.064, 0.060), (0.036, 0.078), (0.0, 0.083)]
+    A.add(lathe(prof_out, 18), W, M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.21), tint=1)
+    A.add(cyl(1.0, 1.0, 0.009, 18), "#1f2126", M_sh @ M(0, 0.002, 0, 0, 0, 0, 0.091, 1.0, 0.111))
     for sx in (1, -1):
-        A.add(sweep([(sx * 0.028, 0.069, 0.056), (sx * 0.030, 0.082, 0.028), (sx * 0.030, 0.088, 0.0), (sx * 0.030, 0.080, -0.032), (sx * 0.028, 0.066, -0.058)], 0.0032, 5), "#24272c", M_sh)
-    A.add(_brow_visor(0.093, 0.113, y0=0.002, reach=0.036, droop=0.009, ang_half=0.84, thick=0.0055), "#222428", M_sh)
+        A.add(sweep([(sx * 0.027, 0.067, 0.055), (sx * 0.029, 0.080, 0.027), (sx * 0.029, 0.086, 0.0), (sx * 0.029, 0.078, -0.031), (sx * 0.027, 0.064, -0.056)], 0.0030, 5), "#24272c", M_sh)
+    A.add(_brow_visor(0.090, 0.109, y0=0.002, reach=0.035, droop=0.009, ang_half=0.84, thick=0.0055), "#222428", M_sh)
     for sx in (1, -1):
-        ch_str = [(sx * (0.080 - 0.010 * u - 0.070 * (u ** 3.0)),
+        ch_str = [(sx * (0.078 - 0.010 * u - 0.068 * (u ** 3.0)),
                    (t - 0.082) + (t - 0.224 - (t - 0.082)) * (u ** 0.90),
                    (zc + 0.004) + 0.048 * (u ** 1.3)) for u in np.linspace(0.0, 1.0, 6)]
         A.add(sweep(ch_str, 0.0032, 5), "#1d1f24")
     A.add(hs_bevel(box(0.020, 0.011, 0.014), 0.002, 1), "#2b2e34", M(0.0, t - 0.224, zc + 0.052))
 
 
-@prop("hat_helmet_34", "head", "mũ bảo hiểm 3/4: wraparound open-face motorbike helmet with temple ear pads & curved cylindrical brow shield")
+@prop("hat_helmet_34", "head", "mũ bảo hiểm 3/4: contoured wraparound open-face motorbike helmet (paint-tinted) with rounded temple shells & arched brow visor")
 def p_helmet_34(A):
     t, zc = HEAD_TOP, HEAD_Z_REF - 0.003
     M_sh = M(0, t - 0.068, zc, -0.04, 0, 0)
-    prof_34 = [(0.0, 0.098), (0.044, 0.092), (0.076, 0.070), (0.094, 0.035), (0.098, 0.0),
-               (0.092, -0.004), (0.087, 0.032), (0.070, 0.064), (0.040, 0.084), (0.0, 0.090)]
-    A.add(lathe(prof_34, 20), W, M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.20))
-    A.add(cyl(1.0, 1.0, 0.010, 20), "#1b1d22", M_sh @ M(0, 0.001, 0, 0, 0, 0, 0.099, 1.0, 0.119))
+    prof_34 = [(0.0, 0.095), (0.043, 0.089), (0.074, 0.068), (0.090, 0.034), (0.094, 0.0),
+               (0.088, -0.004), (0.083, 0.031), (0.068, 0.062), (0.039, 0.081), (0.0, 0.087)]
+    A.add(lathe(prof_34, 18), W, M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.21), tint=1)
+    A.add(cyl(1.0, 1.0, 0.010, 18), "#1b1d22", M_sh @ M(0, 0.001, 0, 0, 0, 0, 0.095, 1.0, 0.115))
     for sx in (1, -1):
-        A.add(hs_bevel(box(0.014, 0.056, 0.070), 0.006, 1), "#22252b", M_sh @ M(sx * 0.090, -0.026, -0.018))
-    # Contoured curved cylindrical brow visor/shield wrapping smoothly +5mm outside dome shell (zero shell bleed)
+        A.add(sphere(0.030, 8, 6), W, M_sh @ M(sx * 0.070, -0.024, -0.018, 0.0, 0.0, sx * 0.12, 0.42, 0.92, 1.05), tint=1)
+    # Contoured arched dark-smoked brow shield wrapping +4mm outside shell front
     v_ang = [(-0.88 + 1.76 * k / 12) for k in range(13)]
     v_V, v_F = [], []
-    rx_s, rz_s = 0.103, 0.124
+    rx_s, rz_s = 0.098, 0.118
     for a in v_ang:
         ca, sa = cos(a), sin(a)
-        arch = max(0.0, ca) ** 0.75
+        arch = max(0.0, ca) ** 0.72
         x, z = rx_s * sa, rz_s * ca
         v_V.extend([
-            (x * 1.03, 0.002 + 0.006 * (1.0 - arch), z * 1.03),
-            (x * 0.99, 0.012 + 0.022 * arch, z * 1.02 - 0.003),
-            (x * 0.96, 0.012 + 0.022 * arch, z * 0.98 - 0.003),
-            (x * 0.985, 0.002 + 0.006 * (1.0 - arch), z * 0.985),
+            (x * 1.02, -0.010 + 0.010 * (1.0 - arch), z * 1.02),
+            (x * 0.99, 0.012 + 0.018 * arch, z * 1.01 - 0.003),
+            (x * 0.96, 0.012 + 0.018 * arch, z * 0.98 - 0.003),
+            (x * 0.98, -0.010 + 0.010 * (1.0 - arch), z * 0.98),
         ])
     for k in range(12):
         for i in range(4):
             i2 = (i + 1) % 4
             v_F.append((k * 4 + i, (k + 1) * 4 + i, (k + 1) * 4 + i2, k * 4 + i2))
     v_F.extend([(0, 3, 2, 1), (48, 49, 50, 51)])
-    A.add((v_V, v_F), "#222e3a", M_sh)
+    A.add((v_V, v_F), "#1d2630", M_sh)
+    for sx in (1, -1):
+        ch_str = [(sx * (0.080 - 0.010 * u - 0.070 * (u ** 3.0)),
+                   (t - 0.092) + (t - 0.224 - (t - 0.092)) * (u ** 0.90),
+                   (zc + 0.004) + 0.046 * (u ** 1.3)) for u in np.linspace(0.0, 1.0, 6)]
+        A.add(sweep(ch_str, 0.0030, 5), "#1d1f24")
 
 
-@prop("hat_cap", "head", "snug baseball cap with anatomical elliptical crown & welded curved peak visor")
+@prop("hat_cap", "head", "snug baseball cap (paint-tinted) with anatomical elliptical crown & welded curved peak visor")
 def p_cap(A):
     t, zc = HEAD_TOP, HEAD_Z_REF - 0.002
-    M_sh = M(0, t - 0.064, zc, -0.07, 0, 0)
-    prof_cap = [(0.0, 0.086), (0.036, 0.081), (0.064, 0.062), (0.080, 0.032), (0.084, 0.0),
-                (0.078, -0.002), (0.074, 0.028), (0.058, 0.056), (0.0, 0.077)]
-    A.add(lathe(prof_cap, 20), W, M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.26))
-    A.add(sphere(0.0075, 8, 5), W, M_sh @ M(0, 0.087, 0, 0, 0, 0, 1.0, 0.65, 1.0))
-    A.add(_brow_visor(0.084, 0.106, y0=0.002, reach=0.058, droop=0.012, ang_half=0.82, thick=0.005), W, M_sh)
+    M_sh = M(0, t - 0.064, zc, -0.05, 0, 0)
+    prof_cap = [(0.0, 0.095), (0.041, 0.090), (0.070, 0.070), (0.086, 0.036), (0.090, 0.0),
+                (0.083, -0.002), (0.079, 0.029), (0.062, 0.058), (0.0, 0.079)]
+    A.add(lathe(prof_cap, 18), W, M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.24), tint=1)
+    A.add(cyl(1.0, 1.0, 0.006, 18), "#1f2228", M_sh @ M(0, 0.0, 0, 0, 0, 0, 0.088, 1.0, 0.109))
+    A.add(sphere(0.0075, 8, 5), W, M_sh @ M(0, 0.096, 0, 0, 0, 0, 1.0, 0.65, 1.0), tint=1)
+    A.add(_brow_visor(0.089, 0.110, y0=0.001, reach=0.056, droop=0.012, ang_half=0.82, thick=0.005), W, M_sh, tint=1)
 
 
 @prop("hat_police", "head", "mũ kê-pi công an: tailored olive crown, red cap band, gold piping & chin cord, star wreath emblem, glossy black peak visor")
@@ -2849,72 +2978,114 @@ def p_military(A):
     A.add(sweep([(0.096 * sin(a), 0.008, 0.113 * cos(a)) for a in c_ang], 0.0028, 5), "#422f20", M_sh)
 
 
-@prop("hat_militia", "head", "mũ sao vuông dân quân tự vệ: navy garrison cap with folded crown & silver/red DQTV square star emblem")
+@prop("hat_militia", "head", "mũ sao vuông dân quân tự vệ: navy peaked field cap with centered gold-bordered DQTV square star emblem")
 def p_militia(A):
     t, zc = HEAD_TOP, HEAD_Z_REF - 0.002
-    M_sh = M(0, t - 0.061, zc, -0.05, 0, 0)
-    prof_g = [(0.084, 0.0), (0.082, 0.040), (0.072, 0.071), (0.056, 0.082), (0.0, 0.083)]
-    A.add(lathe(prof_g, 20), "#233352", M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.28))
-    A.add(hs_bevel(box(0.018, 0.018, 0.005), 0.0015, 1), "#1d3566", M_sh @ M(0.032, 0.032, 0.104, -0.1, 0.25, 0))
-    A.add(sphere(0.006, 6, 4), "#e0b844", M_sh @ M(0.032, 0.032, 0.107, 0, 0, 0, 1.0, 1.0, 0.5))
+    M_sh = M(0, t - 0.063, zc, -0.04, 0, 0)
+    prof_g = [(0.089, 0.0), (0.087, 0.036), (0.076, 0.066), (0.058, 0.079), (0.0, 0.082)]
+    A.add(lathe(prof_g, 20), "#1f3256", M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.24))
+    A.add(cyl(1.0, 1.0, 0.012, 20), "#172542", M_sh @ M(0, 0.005, 0, 0, 0, 0, 0.090, 1.0, 0.111))
+    A.add(_brow_visor(0.089, 0.110, y0=0.001, reach=0.048, droop=0.012, ang_half=0.84, thick=0.0055), "#152238", M_sh)
+    A.add(hs_bevel(box(0.022, 0.022, 0.004), 0.0015, 1), "#e0b844", M_sh @ M(0.0, 0.035, 0.106, -0.14, 0, 0))
+    A.add(hs_bevel(box(0.017, 0.017, 0.004), 0.0012, 1), "#1b3466", M_sh @ M(0.0, 0.035, 0.108, -0.14, 0, 0))
+    A.add(sphere(0.0055, 6, 4), "#e8c852", M_sh @ M(0.0, 0.035, 0.110, 0, 0, 0, 1.0, 1.0, 0.5))
 
 
-@prop("hat_hard", "head", "hard hat (worker / engineer): sleek yellow ABS safety shell, dark inner harness rim, crown ribs & welded peak visor")
+@prop("hat_hard", "head", "hard hat (worker / engineer / electrician): ABS safety shell (paint-tinted), dark inner harness rim, crown ribs & welded peak visor")
 def p_hard(A):
     t, zc = HEAD_TOP, HEAD_Z_REF - 0.003
     M_sh = M(0, t - 0.062, zc, -0.04, 0, 0)
-    prof_h = [(0.0, 0.090), (0.040, 0.086), (0.070, 0.068), (0.088, 0.038), (0.094, 0.0),
-              (0.088, -0.003), (0.082, 0.034), (0.064, 0.062), (0.036, 0.078), (0.0, 0.082)]
-    A.add(lathe(prof_h, 20), "#f2c230", M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.21))
-    A.add(cyl(1.0, 1.0, 0.009, 20), "#e0b020", M_sh @ M(0, 0.002, 0, 0, 0, 0, 0.096, 1.0, 0.116))
-    A.add(cyl(1.0, 1.0, 0.011, 18), "#24262b", M_sh @ M(0, -0.002, 0, 0, 0, 0, 0.084, 1.0, 0.104))
+    prof_h = [(0.0, 0.090), (0.040, 0.086), (0.070, 0.068), (0.088, 0.038), (0.093, 0.0),
+              (0.087, -0.003), (0.081, 0.034), (0.064, 0.062), (0.036, 0.078), (0.0, 0.082)]
+    A.add(lathe(prof_h, 18), W, M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.21), tint=1)
+    A.add(cyl(1.0, 1.0, 0.009, 18), W, M_sh @ M(0, 0.002, 0, 0, 0, 0, 0.095, 1.0, 0.115), tint=1)
+    A.add(cyl(1.0, 1.0, 0.011, 16), "#24262b", M_sh @ M(0, -0.002, 0, 0, 0, 0, 0.084, 1.0, 0.104))
     for x_rib, r_rad, h_off in ((0.0, 0.0075, 0.0025), (-0.026, 0.0045, 0.001), (0.026, 0.0045, 0.001)):
         rib = [((x_rib), (0.090 + h_off) * cos((-0.86 + 1.72 * k / 8) * 0.65),
                 (0.112 + h_off) * sin(-0.86 + 1.72 * k / 8) * 0.85) for k in range(9)]
-        A.add(sweep(rib, r_rad, 5), "#e5b522", M_sh)
-    A.add(_brow_visor(0.095, 0.115, y0=0.002, reach=0.040, droop=0.011, ang_half=0.86, thick=0.0055), "#e8b824", M_sh)
+        A.add(sweep(rib, r_rad, 5), W, M_sh, tint=1)
+    A.add(_brow_visor(0.094, 0.114, y0=0.002, reach=0.040, droop=0.011, ang_half=0.86, thick=0.0055), W, M_sh, tint=1)
 
 
-@prop("hat_fire", "head", "mũ cứu hỏa PCCC: crimson protective helmet with central crown crest, reflective stripe, rear neck shield & face visor")
+@prop("hat_fire", "head", "mũ cứu hỏa PCCC: crimson protective helmet with central crown crest, reflective stripe, seamless wraparound neck shroud & face visor")
 def p_fire(A):
     t, zc = HEAD_TOP, HEAD_Z_REF - 0.003
-    M_sh = M(0, t - 0.062, zc, -0.04, 0, 0)
-    prof_f = [(0.116, -0.008), (0.098, 0.003), (0.092, 0.040), (0.072, 0.072), (0.038, 0.092), (0.0, 0.096)]
+    M_sh = M(0, t - 0.063, zc, -0.04, 0, 0)
+    prof_f = [(0.114, -0.007), (0.097, 0.003), (0.091, 0.040), (0.072, 0.072), (0.038, 0.092), (0.0, 0.096)]
     A.add(lathe(prof_f, 20), "#c82622", M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.18))
     A.add(hs_bevel(box(0.020, 0.024, 0.165), 0.005, 1), "#b01f1c", M_sh @ M(0, 0.088, 0))
-    A.add(cyl(1.0, 1.0, 0.010, 20), "#e8d430", M_sh @ M(0, 0.014, 0, 0, 0, 0, 0.097, 1.0, 0.114))
-    A.add(hs_bevel(box(0.165, 0.085, 0.012), 0.005, 1), "#b8201e", M_sh @ M(0, -0.035, -0.105, -0.25, 0, 0))
-    A.add(_brow_visor(0.098, 0.118, y0=0.000, reach=0.044, droop=0.015, ang_half=0.92, thick=0.0055), "#22303c", M_sh)
+    A.add(cyl(1.0, 1.0, 0.010, 20), "#e8d430", M_sh @ M(0, 0.014, 0, 0, 0, 0, 0.096, 1.0, 0.113))
+    # Seamless wraparound Nomex neck shroud welded flush underneath rear 210° brim
+    sh_ang = [pi + (-1.75 + 3.50 * k / 12) for k in range(13)]
+    sh_V, sh_F = [], []
+    for k_r, (ry, rx_n, rz_n) in enumerate(((0.001, 0.096, 0.113), (-0.034, 0.104, 0.122), (-0.074, 0.112, 0.130))):
+        for a_s in sh_ang:
+            sh_V.append((rx_n * sin(a_s), ry, rz_n * cos(a_s)))
+    for k_r in range(2):
+        for k_c in range(12):
+            i0 = k_r * 13 + k_c
+            sh_F.append((i0, i0 + 1, i0 + 14, i0 + 13))
+    sh_n = len(sh_V)
+    sh_V_out = [(p[0] * 1.02, p[1], p[2] * 1.02) for p in sh_V]
+    sh_V_in = [(p[0] * 0.96, p[1], p[2] * 0.96) for p in sh_V]
+    sh_V = sh_V_out + sh_V_in
+    sh_F = sh_F + [tuple(i + sh_n for i in reversed(f)) for f in sh_F]
+    for k_c in range(12):
+        b0, b1 = 26 + k_c, 26 + k_c + 1
+        sh_F.append((b0, b0 + sh_n, b1 + sh_n, b1))
+    A.add((sh_V, sh_F), "#22252b", M_sh)
+    A.add(_brow_visor(0.097, 0.117, y0=0.000, reach=0.044, droop=0.015, ang_half=0.92, thick=0.0055), "#22303c", M_sh)
 
 
-@prop("hat_chef", "head", "mũ bếp trưởng: fitted white headband with softly domed puffy pleated chef toque crown")
+@prop("hat_chef", "head", "mũ bếp trưởng: fitted white headband with 14 vertical pleats & softly domed toque crown")
 def p_chef(A):
     t, zc = HEAD_TOP, HEAD_Z_REF - 0.002
-    M_sh = M(0, t - 0.060, zc, -0.03, 0, 0)
-    prof_c = [(0.087, 0.0), (0.084, 0.028), (0.086, 0.052), (0.084, 0.076), (0.072, 0.095), (0.044, 0.104), (0.0, 0.106)]
-    A.add(lathe(prof_c, 20), "#f5f4f0", M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.24))
+    M_sh = M(0, t - 0.062, zc, -0.03, 0, 0)
+    A.add(cyl(1.0, 1.0, 0.032, 22), "#e9e7e0", M_sh @ M(0, 0.014, 0, 0, 0, 0, 0.088, 1.0, 0.109))
+    prof_c = [(0.087, 0.028, 0.0), (0.092, 0.056, 0.055), (0.092, 0.086, 0.065), (0.076, 0.106, 0.045), (0.046, 0.115, 0.015), (0.0, 0.118, 0.0)]
+    n_seg = 28
+    cV, cF = [], []
+    for k_r, (rad_c, y_c, amp) in enumerate(prof_c):
+        if k_r == len(prof_c) - 1:
+            c_top = len(cV)
+            cV.append((0.0, y_c, 0.0))
+        else:
+            for j_s in range(n_seg):
+                a_c = 2 * pi * j_s / n_seg
+                r_pl = rad_c * (1.0 + amp * cos(14 * a_c))
+                cV.append((r_pl * sin(a_c), y_c, r_pl * 1.22 * cos(a_c)))
+    for k_r in range(len(prof_c) - 2):
+        for j_s in range(n_seg):
+            j2 = (j_s + 1) % n_seg
+            i0 = k_r * n_seg
+            cF.append((i0 + j_s, i0 + j2, i0 + n_seg + j2, i0 + n_seg + j_s))
+    last_r = (len(prof_c) - 2) * n_seg
+    for j_s in range(n_seg):
+        cF.append((last_r + j_s, last_r + (j_s + 1) % n_seg, c_top))
+    A.add((cV, cF), "#f6f5f1", M_sh)
 
 
-@prop("hat_surgical", "head", "mũ phẫu thuật: snug teal medical scrub cap sitting cleanly above brow/nape")
+@prop("hat_surgical", "head", "mũ phẫu thuật: crisp white scrub cap with sky-blue trim band & tailored rear bun pouch")
 def p_surgical(A):
-    t, zc = HEAD_TOP, HEAD_Z_REF - 0.002
-    M_sh = M(0, t - 0.058, zc, -0.05, 0, 0)
-    prof_s = [(0.078, 0.0), (0.077, 0.032), (0.068, 0.058), (0.042, 0.073), (0.0, 0.077)]
-    A.add(lathe(prof_s, 18), "#4a9ab0", M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.28))
-    A.add(hs_bevel(box(0.055, 0.016, 0.014), 0.004, 1), "#3c869c", M_sh @ M(0, 0.006, -0.098))
+    t, zc = HEAD_TOP, HEAD_Z_REF - 0.003
+    M_sh = M(0, t - 0.065, zc, -0.05, 0, 0)
+    prof_s = [(0.088, 0.0), (0.087, 0.032), (0.076, 0.060), (0.048, 0.077), (0.0, 0.081)]
+    A.add(lathe(prof_s, 20), "#f5f7f9", M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.26))
+    A.add(cyl(1.0, 1.0, 0.015, 20), "#4e98c8", M_sh @ M(0, 0.006, 0, 0, 0, 0, 0.089, 1.0, 0.112))
+    A.add(sphere(0.050, 12, 8), "#f5f7f9", M_sh @ M(0, 0.002, -0.086, 0, 0, 0, 0.96, 0.88, 0.88))
 
 
-@prop("hat_sunhat", "head", "mũ tai bèo / rộng vành: woven khaki sunhat with dark ribbon band & floppy wide brim")
+@prop("hat_sunhat", "head", "mũ tai bèo / rộng vành: woven khaki safari/sunhat with dark ribbon band & floppy wide brim")
 def p_sunhat(A):
-    t, zc = HEAD_TOP, HEAD_Z_REF - 0.002
-    M_sh = M(0, t - 0.058, zc, -0.05, 0, 0)
-    prof_sun = [(0.148, -0.020), (0.122, -0.008), (0.086, 0.002), (0.082, 0.042), (0.066, 0.070), (0.0, 0.080)]
-    A.add(lathe(prof_sun, 20), "#cdb37a", M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.15))
-    A.add(cyl(1.0, 1.0, 0.014, 20), "#3a2e24", M_sh @ M(0, 0.010, 0, 0, 0, 0, 0.087, 1.0, 0.102))
+    t, zc = HEAD_TOP, HEAD_Z_REF - 0.003
+    M_sh = M(0, t - 0.062, zc, -0.05, 0, 0)
+    prof_sun = [(0.155, -0.020), (0.125, -0.008), (0.091, 0.002), (0.088, 0.046), (0.072, 0.076), (0.0, 0.086)]
+    A.add(lathe(prof_sun, 22), "#cdb37a", M_sh @ M(0, 0, 0, 0, 0, 0, 1.0, 1.0, 1.24))
+    A.add(cyl(1.0, 1.0, 0.015, 22), "#3a2e24", M_sh @ M(0, 0.010, 0, 0, 0, 0, 0.092, 1.0, 0.114))
 
 
 def _eyewear_frames(A, style="rect", frame_col="#23262c", lens_col=None):
-    """Build anatomical spectacles or sunglasses seated cleanly across SK nose bridge (z=0.1415) & ears."""
+    """Build anatomical spectacles or contoured Wayfarer sunglasses seated cleanly across SK nose bridge & ears."""
     ey, ez, z_f = 1.4605, 0.1415, HEAD_Z_REF
     if style == "round":
         for sx in (1, -1):
@@ -2922,28 +3093,48 @@ def _eyewear_frames(A, style="rect", frame_col="#23262c", lens_col=None):
             ring = [(cx + 0.0175 * cos(2 * pi * k / 14), ey + 0.0165 * sin(2 * pi * k / 14), z_f + (ez - z_f)) for k in range(15)]
             A.add(sweep(ring, 0.0020, 5), frame_col)
         A.add(sweep([(-0.011, ey + 0.002, ez), (0.0, ey + 0.005, ez + 0.001), (0.011, ey + 0.002, ez)], 0.0020, 5), frame_col)
+    elif style == "sunglasses":
+        fw, fh = 0.039, 0.023
+        for sx in (1, -1):
+            cx = sx * 0.0295
+            x0, x1, y0, y1 = cx - fw * 0.5, cx + fw * 0.5, ey - fh * 0.5, ey + fh * 0.5
+            zin, zout = ez + 0.001, ez - 0.0045
+            zL, zR = (zout, zin) if sx > 0 else (zin, zout)
+            pts = [
+                (x0 - (0.002 if sx < 0 else 0.0), y1 + 0.001, zL),
+                (x1 + (0.002 if sx > 0 else 0.0), y1 + 0.001, zR),
+                (x1 - (0.001 if sx > 0 else 0.0), y0 + 0.002, zR - 0.001),
+                (x0 + (0.001 if sx < 0 else 0.0), y0 + 0.002, zL - 0.001),
+                (x0 - (0.002 if sx < 0 else 0.0), y1 + 0.001, zL),
+            ]
+            A.add(sweep(pts, 0.0026, 6), frame_col)
+            # Curved glossy smoked Wayfarer lens shell + subtle reflection glint strip
+            lV = [
+                (x0 + 0.001, y1, zL - 0.0005), (x1 - 0.001, y1, zR - 0.0005),
+                (x1 - 0.002, y0 + 0.003, zR - 0.0015), (x0 + 0.002, y0 + 0.003, zL - 0.0015),
+            ]
+            lV, lF = two_sided(lV, [(0, 3, 2, 1)], back=0.0018)
+            A.add((lV, lF), lens_col or "#0b0d12")
+            A.add(sweep([(cx - 0.006 * sx, y1 - 0.004, 0.5 * (zL + zR) + 0.0008),
+                         (cx + 0.007 * sx, y0 + 0.006, 0.5 * (zL + zR) + 0.0002)], 0.0010, 4), "#2c3442")
+        A.add(hs_bevel(box(0.024, 0.0055, 0.005), 0.0012, 1), frame_col, M(0.0, ey + 0.007, ez + 0.0012))
     else:
-        fw, fh = (0.037, 0.021) if style == "sunglasses" else (0.036, 0.021)
+        fw, fh = 0.036, 0.021
         for sx in (1, -1):
             cx = sx * 0.0290
             x0, x1, y0, y1 = cx - fw * 0.5, cx + fw * 0.5, ey - fh * 0.5, ey + fh * 0.5
-            # Slight Wayfarer brow flare & tapered lower cheek edge for sunglasses
-            dx_top = sx * 0.003 if style == "sunglasses" else 0.0
-            dy_bot = 0.0025 if style == "sunglasses" else 0.0
-            pts = [(x0, y1, ez), (x1 + (dx_top if sx > 0 else 0.0), y1, ez),
-                   (x1, y0 + dy_bot, ez), (x0 - (dx_top if sx < 0 else 0.0), y0 + dy_bot, ez), (x0, y1, ez)]
-            A.add(sweep(pts, 0.0020 if style == "sunglasses" else 0.0018, 5), frame_col)
-            if lens_col:
-                A.add(box(fw - 0.002, fh - 0.004, 0.0020), lens_col, M(cx, ey + 0.001, ez - 0.0006))
+            pts = [(x0, y1, ez), (x1, y1, ez), (x1, y0, ez), (x0, y0, ez), (x0, y1, ez)]
+            A.add(sweep(pts, 0.0018, 5), frame_col)
         A.add(hs_bevel(box(0.022, 0.0045, 0.004), 0.001, 1), frame_col, M(0.0, ey + 0.006, ez + 0.0005))
     # Temple arms sweeping cleanly outside cheekbones and hooking over ears
-    x_hinge = 0.0485 if style == "sunglasses" else 0.0465
+    x_hinge = 0.0495 if style == "sunglasses" else 0.0465
+    z_hinge = ez - 0.004 if style == "sunglasses" else ez - 0.002
     for sx in (1, -1):
-        arm = [(sx * x_hinge, ey + 0.003, ez - 0.002),
+        arm = [(sx * x_hinge, ey + 0.003, z_hinge),
                (sx * 0.070, ey + 0.005, ez - 0.045),
                (sx * 0.076, ey + 0.007, z_f + 0.004),
                (sx * 0.075, ey - 0.012, z_f - 0.022)]
-        A.add(sweep(arm, 0.0019, 5), frame_col)
+        A.add(sweep(arm, 0.0022 if style == "sunglasses" else 0.0019, 5), frame_col)
 
 
 @prop("prop_glasses_rect", "head", "rectangular slate-gunmetal reading glasses seated over eyes and ears")
@@ -3101,8 +3292,8 @@ class Pose:
         for s in "LR":
             d = (h.inverted() @ self.wr["thigh_" + s]) @ Vector((0, -1, 0))  # (in the hips' frame: a roll turns them over)
             ang.append(atan2(d.z, -d.y))
-        self.world_rot("flap_F", h @ E(-max(max(ang), 0) * 0.92 - 0.05))
-        self.world_rot("flap_B", h @ E(max(-min(ang), 0) * 0.78 + 0.05))
+        self.world_rot("flap_F", h @ E(-max(max(ang), 0) * 1.18 - 0.08))
+        self.world_rot("flap_B", h @ E(max(-min(ang), 0) * 0.22 + 0.02))
 
 
 def frame(direction, front):
@@ -3213,7 +3404,8 @@ def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.
     s.q["upperarm_R"] = E(arm0 - arm * c, 0, -0.095)
     s.q["forearm_L"] = E(-elbow - pump * arm * max(0, -c), 0, 0)  # pump: the elbow bends more as the arm comes forward
     s.q["forearm_R"] = E(-elbow - pump * arm * max(0, c), 0, 0)
-    s.curl(0.24)
+    s.curl(0.36, "L")
+    s.curl(0.44, "R", thumb=0.40)
     return s
 
 
@@ -3228,7 +3420,8 @@ def stand(u, drop=0.008, sway=0.012, stoop=0.0, back=0.0, width=0.105):
     s.q["upperarm_R"] = E(-0.02 + 0.032 * sin(2 * pi * u - 1), -0.04, -0.085 - 0.012 * sin(4 * pi * u))
     s.q["forearm_L"] = E(-0.22 - 0.03 * sin(4 * pi * u), 0, 0)
     s.q["forearm_R"] = E(-0.26 - 0.03 * sin(4 * pi * u + 0.5), 0, 0)
-    s.curl(0.22)
+    s.curl(0.38, "L")
+    s.curl(0.46, "R", thumb=0.42)
     return s
 
 
@@ -5097,7 +5290,7 @@ def quat_track(vals):
     return out
 
 
-LOD = {0: 1.0, 1: 0.058, 2: 0.036}  # LOD1 (~850-1,200 tris, all packs < 200 KiB), LOD2 (~200-460 tris)
+LOD = {0: 1.0, 1: 0.046, 2: 0.036}  # LOD1 (~850-1,250 tris, every pack <= 190 KiB), LOD2 (~200-460 tris)
 LOD2_SILHOUETTE = {
     "skin", "hair", "top", "inner_top", "trousers", "vest", "skirt", "apron", "poncho",
     "shoes", "sneakers", "boots", "clogs", "sandals", "coat_skirt", "panel_F", "panel_B",
@@ -5109,6 +5302,7 @@ LOD1_SKIP_MICRO = {
     "placket", "epaulette_bar", "buckle", "pocket", "pocket_flap", "lapel",
     "knee_pad", "sole", "zipper", "reflective_trim", "badge", "badge_115", "rag",
     "shoe_trim", "whistle_cord", "clipboard_paper", "scarf_knot",
+    "band", "headwrap_band", "lanyard_strap", "lanyard_card", "dslr_strap",
 }
 
 
@@ -5121,9 +5315,11 @@ def lod_mesh(D, lod, col, name):
         base = p.ratio if p.ratio is not None else 0.3
         r = base * LOD[lod] if lod else base
         if lod and p.name == "skin":
-            r = 0.024 if lod == 1 else 0.008
+            r = 0.018 if lod == 1 else 0.008
         if lod == 1 and p.name == "hair":
-            r = min(1.0, base * 0.11)
+            r = min(1.0, base * 0.08)
+        if lod == 1 and p.name == "headwrap":
+            r = min(r, 0.016)
         if lod and p.name.startswith("hair_"):
             continue
         if lod and p.name in ("lashes", "eyes"):
@@ -5133,8 +5329,9 @@ def lod_mesh(D, lod, col, name):
         if lod == 1 and (p.name in LOD1_SKIP_MICRO or len(p.V) < 400):
             if p.name in LOD1_SKIP_MICRO:
                 continue
-            r = min(1.0, base * 0.30)
-        parts.append(HU.decimate(p, min(1.0, r), sub, keep=(lod <= 1), uv=(lod <= 1)))
+            r = min(1.0, base * 0.16)
+        keep_pin = (lod == 0) or (lod == 1 and p.name in ("skin", "top"))
+        parts.append(HU.decimate(p, min(1.0, r), sub, keep=keep_pin, uv=(lod <= 1)))
     return HU.merge(parts, getattr(D, "morphs", None) if lod == 0 else None)
 
 
@@ -5149,14 +5346,14 @@ def build_people(col_root):
     for cid, bid, fn, meta in CHARS:
         D, scale = dress(cid, bid, fn, meta)
         m0 = lod_mesh(D, 0, col, cid)
-        if bid in SWAP:  # LOD1 carries the default hair (far crowds use the defaults)
+        if bid in SWAP and not meta.get("headwrap"):  # LOD1 carries the default hair (far crowds use the defaults)
             hair(D, meta["hair"], meta["hair_col"], cover=False, female=BODIES[bid]["gender"] < 0.5)
         m1 = lod_mesh(D, 1, col, cid + "_lod1")
         m2 = lod_mesh(D, 2, col, cid + "_lod2")
         meshes += [(cid, "char", m0), (cid, "lod1", m1), (cid, "lod2", m2)]
         dy, hs, dz = head_fit(bid)
         chars_meta[cid] = dict({k: v for k, v in meta.items() if k != "hair_col"}, scale=round(scale, 4), hat_fit=[round(dy, 4), round(hs, 4), round(dz, 4)],
-                               swap_hair=bid in SWAP)
+                               swap_hair=(bid in SWAP) and not meta.get("headwrap"))
         print(f"  {cid}: body {bid}, scale {scale:.3f}, LOD0 {len(m0['T'])} tris, LOD1 {len(m1['T'])}, LOD2 {len(m2['T'])}")
     hair_meta = {}
     for bid in SWAP:

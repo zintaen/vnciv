@@ -48,16 +48,16 @@ FACE_VARIANTS = {
     "child": dict(gender=0.5, age=0.17, muscle=0.50, weight=0.45, height=0.60),
 }
 FACE_STYLE = {
-    "young_m_clean": dict(tone=(1.00, 0.985, 0.97), brow=0.66, lash=0.74, brow_rgb=(0.20, 0.14, 0.11), lip=(0.042, -0.055, -0.052), lip_line=0.22, jaw=0.028, mustache=0.0, wing=0.0, age_k=0.0),
-    "young_m_sharp": dict(tone=(0.985, 0.965, 0.94), brow=0.72, lash=0.78, brow_rgb=(0.18, 0.13, 0.10), lip=(0.036, -0.058, -0.056), lip_line=0.24, jaw=0.055, mustache=0.0, wing=0.0, age_k=0.10),
-    "mid_m_weathered": dict(tone=(0.955, 0.935, 0.905), brow=0.68, lash=0.74, brow_rgb=(0.21, 0.16, 0.13), lip=(0.032, -0.055, -0.055), lip_line=0.24, jaw=0.110, mustache=0.0, wing=0.0, age_k=0.92),
-    "mid_m_mustache": dict(tone=(0.960, 0.942, 0.915), brow=0.70, lash=0.74, brow_rgb=(0.20, 0.15, 0.12), lip=(0.030, -0.055, -0.055), lip_line=0.23, jaw=0.095, mustache=0.76, wing=0.0, age_k=0.95),
-    "elder_m": dict(tone=(0.945, 0.928, 0.902), brow=0.46, lash=0.64, brow_rgb=(0.48, 0.44, 0.40), lip=(0.022, -0.048, -0.048), lip_line=0.22, jaw=0.065, mustache=0.36, wing=0.0, age_k=1.35),
-    "young_f_soft": dict(tone=(1.015, 0.995, 0.985), brow=0.58, lash=0.80, brow_rgb=(0.22, 0.16, 0.13), lip=(0.105, -0.082, -0.068), lip_line=0.20, jaw=0.0, mustache=0.0, wing=0.18, age_k=0.0),
-    "young_f_makeup": dict(tone=(1.018, 0.994, 0.982), brow=0.64, lash=0.88, brow_rgb=(0.19, 0.13, 0.11), lip=(0.155, -0.155, -0.135), lip_line=0.25, jaw=0.0, mustache=0.0, wing=0.58, age_k=0.0),
-    "mid_f_warm": dict(tone=(0.982, 0.962, 0.940), brow=0.58, lash=0.76, brow_rgb=(0.24, 0.18, 0.14), lip=(0.092, -0.075, -0.065), lip_line=0.21, jaw=0.0, mustache=0.0, wing=0.12, age_k=0.80),
-    "elder_f": dict(tone=(0.960, 0.942, 0.920), brow=0.42, lash=0.64, brow_rgb=(0.48, 0.44, 0.40), lip=(0.055, -0.055, -0.050), lip_line=0.20, jaw=0.0, mustache=0.0, wing=0.0, age_k=1.28),
-    "child": dict(tone=(1.015, 0.995, 0.980), brow=0.50, lash=0.74, brow_rgb=(0.24, 0.18, 0.14), lip=(0.088, -0.052, -0.044), lip_line=0.16, jaw=0.0, mustache=0.0, wing=0.0, age_k=0.0),
+    "young_m_clean": dict(tone=(1.00, 0.985, 0.97), brow=0.84, lash=0.76, brow_rgb=(0.11, 0.08, 0.07), lip=(0.042, -0.055, -0.052), lip_line=0.22, jaw=0.028, mustache=0.0, wing=0.0, age_k=0.0),
+    "young_m_sharp": dict(tone=(0.985, 0.965, 0.94), brow=0.90, lash=0.80, brow_rgb=(0.10, 0.07, 0.06), lip=(0.036, -0.058, -0.056), lip_line=0.24, jaw=0.055, mustache=0.0, wing=0.0, age_k=0.10),
+    "mid_m_weathered": dict(tone=(0.955, 0.935, 0.905), brow=0.86, lash=0.76, brow_rgb=(0.12, 0.09, 0.07), lip=(0.032, -0.055, -0.055), lip_line=0.24, jaw=0.110, mustache=0.0, wing=0.0, age_k=0.92),
+    "mid_m_mustache": dict(tone=(0.960, 0.942, 0.915), brow=0.88, lash=0.76, brow_rgb=(0.11, 0.08, 0.07), lip=(0.030, -0.055, -0.055), lip_line=0.23, jaw=0.095, mustache=0.94, wing=0.0, age_k=0.95),
+    "elder_m": dict(tone=(0.945, 0.928, 0.902), brow=0.64, lash=0.66, brow_rgb=(0.35, 0.32, 0.29), lip=(0.022, -0.048, -0.048), lip_line=0.22, jaw=0.065, mustache=0.52, wing=0.0, age_k=1.35),
+    "young_f_soft": dict(tone=(1.015, 0.995, 0.985), brow=0.76, lash=0.82, brow_rgb=(0.13, 0.09, 0.08), lip=(0.105, -0.082, -0.068), lip_line=0.20, jaw=0.0, mustache=0.0, wing=0.18, age_k=0.0),
+    "young_f_makeup": dict(tone=(1.018, 0.994, 0.982), brow=0.84, lash=0.90, brow_rgb=(0.11, 0.08, 0.07), lip=(0.155, -0.155, -0.135), lip_line=0.25, jaw=0.0, mustache=0.0, wing=0.58, age_k=0.0),
+    "mid_f_warm": dict(tone=(0.982, 0.962, 0.940), brow=0.76, lash=0.78, brow_rgb=(0.14, 0.10, 0.08), lip=(0.092, -0.075, -0.065), lip_line=0.21, jaw=0.0, mustache=0.0, wing=0.12, age_k=0.80),
+    "elder_f": dict(tone=(0.960, 0.942, 0.920), brow=0.60, lash=0.66, brow_rgb=(0.36, 0.33, 0.30), lip=(0.055, -0.055, -0.050), lip_line=0.20, jaw=0.0, mustache=0.0, age_k=1.28),
+    "child": dict(tone=(1.015, 0.995, 0.980), brow=0.68, lash=0.74, brow_rgb=(0.14, 0.10, 0.08), lip=(0.088, -0.052, -0.044), lip_line=0.16, jaw=0.0, mustache=0.0, wing=0.0, age_k=0.0),
 }
 BLENDER = shutil.which("blender") or ("/opt/homebrew/bin/blender" if os.path.exists("/opt/homebrew/bin/blender") else None)
 
@@ -871,10 +871,10 @@ def face_tex(n, baked_n=None, baked_ao=None, variant="young_f_soft", _maps=None)
     # Organic eyebrow fiber texture (noise-warped + soft core blend, zero artificial zebra stripes)
     strand_noise = fbm(n, 128, 3, 79 + v_idx * 7)
     fine_grain = fbm(n, 256, 2, 103 + v_idx * 11)
-    hairs = 0.58 + 0.42 * (0.60 * strand_noise + 0.40 * (np.sin(yy * 2100.0 + sl * xx * 760.0 + 7.5 * strand_noise) * 0.5 + 0.5))
-    hairs_core = 0.68 + 0.32 * fine_grain
-    br_core = np.clip((R["brow"] - 0.14) / 0.52, 0.0, 1.0)
-    br_alpha = np.clip(br_core * st["brow"] * (0.55 * hairs + 0.45 * hairs_core), 0.0, 0.84)
+    hairs = 0.62 + 0.38 * (0.60 * strand_noise + 0.40 * (np.sin(yy * 2100.0 + sl * xx * 760.0 + 7.5 * strand_noise) * 0.5 + 0.5))
+    hairs_core = 0.74 + 0.26 * fine_grain
+    br_core = np.clip((R["brow"] - 0.12) / 0.50, 0.0, 1.0)
+    br_alpha = np.clip((br_core ** 0.82) * st["brow"] * (0.45 * hairs + 0.55 * hairs_core), 0.0, 0.93)
     br_rgb = np.array(st["brow_rgb"], dtype=np.float64)[None, None, :]
     col = col * (1.0 - br_alpha[..., None]) + br_rgb * br_alpha[..., None]
     # Orbital crease + upper lid fold depth + nostril/alar contour shading
@@ -898,9 +898,9 @@ def face_tex(n, baked_n=None, baked_ao=None, variant="young_f_soft", _maps=None)
     mouth_corner = np.exp(-((np.abs(xx - 0.5) - 0.041) / 0.0055) ** 2 - ((yy - 0.316) / 0.005) ** 2)
     under_lip = np.exp(-((xx - 0.5) / 0.028) ** 2 - ((yy - 0.278) / 0.007) ** 2)
     col *= (1 - st["lip_line"] * mouth_part - 0.12 * mouth_corner - 0.055 * under_lip - 0.06 * edge - 0.03 * lp * lip_lines)[..., None]
-    # Crisp 1024px eyelash line + outer lash ticks + gentle lower-outer lash shadow + makeup wing
-    lash_ticks = 0.82 + 0.18 * (np.sin(xx * 950.0 + sl * yy * 420.0) * 0.5 + 0.5)
-    lash_str = (st["lash"] * R["lash"] * lash_ticks).clip(0.0, 0.90)
+    # Crisp 1024px eyelash line + soft natural lash edge + gentle lower-outer lash shadow + makeup wing
+    lash_ticks = 0.88 + 0.12 * fine_grain
+    lash_str = (st["lash"] * R["lash"] * lash_ticks).clip(0.0, 0.92)
     lash_str = np.maximum(lash_str, st["lash"] * 0.22 * R["lower_lash"])
     if st.get("wing", 0.0) > 0:
         lash_str = np.maximum(lash_str, st["wing"] * R["wing"])
@@ -919,12 +919,12 @@ def face_tex(n, baked_n=None, baked_ao=None, variant="young_f_soft", _maps=None)
     if st["mustache"] > 0:
         dx_m = xx - 0.5
         must_y = 0.3545 - 0.0022 * (dx_m / 0.048) ** 2
-        must_h = 0.0078 * (1.0 - 0.40 * np.clip(np.abs(dx_m) / 0.050, 0.0, 1.0))
-        must_m = np.exp(-((yy - must_y) / np.maximum(must_h, 0.0025)) ** 2) * np.clip((0.052 - np.abs(dx_m)) / 0.014, 0.0, 1.0)
-        must_m *= (1.0 - np.clip(lp_s * 1.5, 0, 1)) * (1.0 - np.clip(nostril_m * 1.8, 0, 1))
-        m_hairs = 0.58 + 0.42 * (0.60 * strand_noise + 0.40 * (np.sin(dx_m * 2200.0 + sl * (yy - must_y) * 950.0 + 6.5 * strand_noise) * 0.5 + 0.5))
-        must_alpha = np.clip(st["mustache"] * must_m * m_hairs, 0.0, 0.84)
-        must_rgb = np.array([0.42, 0.39, 0.36] if age_k > 1.1 else [0.15, 0.12, 0.10])[None, None, :]
+        must_h = 0.0086 * (1.0 - 0.38 * np.clip(np.abs(dx_m) / 0.052, 0.0, 1.0))
+        must_m = np.exp(-((yy - must_y) / np.maximum(must_h, 0.0026)) ** 2) * np.clip((0.054 - np.abs(dx_m)) / 0.014, 0.0, 1.0)
+        must_m *= (1.0 - np.clip(lp_s * 1.4, 0, 1)) * (1.0 - np.clip(nostril_m * 1.8, 0, 1))
+        m_hairs = 0.68 + 0.32 * (0.55 * strand_noise + 0.45 * (np.sin(dx_m * 2200.0 + sl * (yy - must_y) * 950.0 + 6.5 * strand_noise) * 0.5 + 0.5))
+        must_alpha = np.clip(st["mustache"] * (must_m ** 0.85) * m_hairs, 0.0, 0.92)
+        must_rgb = np.array([0.32, 0.29, 0.27] if age_k > 1.1 else [0.09, 0.07, 0.06])[None, None, :]
         col = col * (1.0 - must_alpha[..., None]) + must_rgb * must_alpha[..., None]
         must_mask_all = must_alpha
     # Natural mid-age & elder creases (forehead lines, glabella, crow's feet, under-eye, nasolabial)

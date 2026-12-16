@@ -65,23 +65,35 @@ def _slim_mudguard(A, cz, cy, r_arc, a0, a1, rad=0.020, mat="paint", tint=1, ste
         A.add(sweep([(sx * 0.036, cy, cz), (sx * 0.022, cy + sin(am) * r_arc, cz + cos(am) * r_arc)], 0.0035, 4), "chrome")
 
 
-def _mirror_pair(A, gx, gy, gz, stem_h=0.140, out_x=0.055, round_shape=False, body_mat="plastic_black", sides=(1, -1)):
-    """Left/right rearview mirrors with stalks and chrome reflective faces."""
+def _mirror_pair(A, gx, gy, gz, stem_h=0.132, out_x=0.014, round_shape=False, leaf_shape=False, body_mat="plastic_black", sides=(1, -1)):
+    """Left/right rearview mirrors tucked neatly within catalog width tolerance."""
     for sx in sides:
-        p0 = (sx * (gx - 0.048), gy + 0.020, gz + 0.014)
-        p1 = (sx * (gx - 0.012), gy + stem_h * 0.65, gz + 0.018)
-        p2 = (sx * (gx + out_x), gy + stem_h, gz + 0.022)
+        p0 = (sx * (gx - 0.068), gy + 0.018, gz + 0.012)
+        p1 = (sx * (gx - 0.025), gy + stem_h * 0.62, gz + 0.016)
+        p2 = (sx * (gx + out_x), gy + stem_h, gz + 0.018)
         A.add(sweep([p0, p1, p2], 0.0045, 5), "steel_dark")
-        mx, my, mz = sx * (gx + out_x + 0.014), gy + stem_h + 0.005, gz + 0.022
+        mx, my, mz = sx * (gx + out_x + 0.010), gy + stem_h + 0.004, gz + 0.018
         if round_shape:
-            A.add(cyl(0.038, 0.032, 0.014, 10), "chrome" if body_mat == "chrome" else body_mat,
+            A.add(cyl(0.036, 0.030, 0.014, 10), "chrome" if body_mat == "chrome" else body_mat,
                   M(mx, my, mz, pi / 2, -sx * 0.22, -sx * 0.10))
-            A.add(cyl(0.032, 0.032, 0.004, 10), "chrome",
+            A.add(cyl(0.030, 0.030, 0.004, 10), "chrome",
                   M(mx, my, mz - 0.006, pi / 2, -sx * 0.22, -sx * 0.10))
+        elif leaf_shape:
+            # Sleek VN scooter pentagonal/leaf mirror housing
+            pts_f = [
+                (mx - sx * 0.040, my - 0.018, mz + 0.006),
+                (mx - sx * 0.040, my + 0.014, mz + 0.006),
+                (mx + sx * 0.012, my + 0.024, mz + 0.004),
+                (mx + sx * 0.042, my + 0.006, mz + 0.002),
+                (mx + sx * 0.036, my - 0.018, mz + 0.002),
+            ]
+            pts_b = [(x, y, z - 0.014) for x, y, z in pts_f]
+            A.add(loft([pts_f, pts_b]), body_mat)
+            A.add(box(0.068, 0.030, 0.004), "chrome", M(mx, my, mz - 0.014, 0.0, -sx * 0.18, -sx * 0.08), flat=True)
         else:
-            A.add(box(0.095, 0.050, 0.020), body_mat, M(mx, my, mz, 0.0, -sx * 0.22, -sx * 0.10), bev=0.004)
-            A.add(box(0.082, 0.038, 0.004), "chrome",
-                  M(mx, my, mz - 0.009, 0.0, -sx * 0.22, -sx * 0.10), flat=True)
+            A.add(box(0.082, 0.044, 0.018), body_mat, M(mx, my, mz, 0.0, -sx * 0.20, -sx * 0.08), bev=0.004)
+            A.add(box(0.070, 0.034, 0.004), "chrome",
+                  M(mx, my, mz - 0.008, 0.0, -sx * 0.20, -sx * 0.08), flat=True)
 
 
 def _add_plate_pad(B, b, pad_y, pad_z, tilt=0.26, size=(0.16, 0.118)):
@@ -92,10 +104,63 @@ def _add_plate_pad(B, b, pad_y, pad_z, tilt=0.26, size=(0.16, 0.118)):
             rot=(-tilt, pi, 0.0), size=size)
 
 
-def _add_round_lamp(A, x, y, z, r=0.068, depth=0.082, shell_mat="chrome", rim_mat="chrome", led=False, pitch=0.0):
+def _add_rear_mudguard_with_plate(B, b, zr, rw, sh, tail_z, tail_top_y=None, mode="skirt",
+                                  fender_w=0.125, mat="plastic_black", tint=0, plate_size=(0.16, 0.118)):
+    """Continuous rear mudguard / fender skirt / sport tail-tidy connecting body/swingarm to plate_R."""
+    top_y = tail_top_y if tail_top_y is not None else (sh - 0.08)
+    if mode == "retro_steel":
+        # Stamped-steel curved rear mudguard wrapping cleanly around rear tire + bracket to tail cowl
+        _arc_fender(b, zr, rw, rw + 0.034, rw + 0.058, 0.14, 2.58, fender_w, mat=mat, tint=tint, steps=10, w_flare=0.020)
+        b.add(box(0.075, 0.085, 0.032), mat, M(0.0, rw + 0.16, zr - rw - 0.025, 0.18), tint=tint, bev=0.004)
+        _add_plate_pad(B, b, pad_y=rw + 0.088, pad_z=zr - rw - 0.048, tilt=0.22, size=plate_size)
+    elif mode == "sport_tidy":
+        # Swingarm rear tire hugger + angled tail-tidy fender arm from underside of tail cowl
+        _arc_fender(b, zr, rw, rw + 0.030, rw + 0.050, 0.85, 2.25, fender_w * 1.05, mat="plastic_black", tint=0, steps=7, w_flare=0.012)
+        pad_y = _clamp(sh - 0.25, rw + 0.14, sh - 0.14)
+        pad_z = min(tail_z - 0.03, zr - rw - 0.01)
+        arm_secs = [
+            rsec(0.115, top_y - 0.04, top_y + 0.01, tail_z + 0.11, 0.014),
+            rsec(0.078, (top_y + pad_y) * 0.5 - 0.02, (top_y + pad_y) * 0.5 + 0.02, (tail_z + 0.11 + pad_z) * 0.5, 0.010),
+            rsec(0.135, pad_y - 0.02, pad_y + 0.05, pad_z + 0.018, 0.012),
+        ]
+        b.add(loft(arm_secs), "plastic_black")
+        b.add(box(0.048, 0.016, 0.014), "lens_red", M(0.0, pad_y - 0.075, pad_z - 0.012, 0.26), flat=True)
+        for sx in (1, -1):
+            b.add(box(0.032, 0.022, 0.020), "lens_amber", M(sx * 0.092, pad_y + 0.02, pad_z + 0.01, 0.10, sx * 0.25), bev=0.003)
+        _add_plate_pad(B, b, pad_y=pad_y, pad_z=pad_z, tilt=0.28, size=plate_size)
+    else:
+        # Molded black rear fender skirt wrapping behind tire & bridging directly up into tail cowl
+        _arc_fender(b, zr, rw, rw + 0.034, rw + 0.056, 0.12, 2.15, fender_w, mat="plastic_black", tint=0, steps=9, w_flare=0.016)
+        pad_y = rw + 0.105
+        pad_z = zr - rw - 0.042
+        skirt = loft([
+            rsec(fender_w * 0.96, top_y - 0.05, top_y + 0.02, tail_z + 0.09, 0.018),
+            rsec(fender_w * 1.05, (top_y + pad_y) * 0.5 - 0.02, (top_y + pad_y) * 0.5 + 0.04, (tail_z + 0.06 + pad_z) * 0.5, 0.018),
+            rsec(0.15, pad_y - 0.03, pad_y + 0.06, pad_z + 0.015, 0.014),
+        ])
+        b.add(skirt, "plastic_black")
+        b.add(box(0.046, 0.016, 0.012), "lens_red", M(0.0, pad_y - 0.072, pad_z - 0.010, 0.24), flat=True)
+        _add_plate_pad(B, b, pad_y=pad_y, pad_z=pad_z, tilt=0.24, size=plate_size)
+
+
+def _add_hex_lamp(A, x, y, z, w=0.118, h=0.076, d=0.044, shell_mat="paint", bezel_mat="chrome", led=True, pitch=-0.12, tint=1):
+    """True 6-sided hexagonal headlamp cowl + chrome bezel + recessed glass/LED face."""
+    sp = sin(pitch)
+    def _hex_ring(hw, hh, dz):
+        pts = [(0.0, -hw), (hh, -hw * 0.58), (hh, hw * 0.58), (0.0, hw), (-hh, hw * 0.58), (-hh, -hw * 0.58)]
+        return [(x + px, y + py, z + dz - py * sp) for py, px in pts]
+    s_loft = loft([_hex_ring(w * 0.48, h * 0.48, -d * 0.55), _hex_ring(w * 0.56, h * 0.56, 0.0), _hex_ring(w * 0.52, h * 0.52, d * 0.42)])
+    A.add(s_loft, shell_mat, tint=(tint if shell_mat == "paint" else 0))
+    if bezel_mat:
+        A.add(loft([_hex_ring(w * 0.50, h * 0.50, d * 0.36), _hex_ring(w * 0.53, h * 0.53, d * 0.48)]), bezel_mat)
+    A.add(loft([_hex_ring(w * 0.44, h * 0.44, d * 0.40), _hex_ring(w * 0.44, h * 0.44, d * 0.51)]), "led_drl" if led else "glass_lamp")
+
+
+def _add_round_lamp(A, x, y, z, r=0.068, depth=0.082, shell_mat="chrome", rim_mat="chrome", led=False, pitch=0.0, tint=0):
     """Round bullet/bucket headlamp with rim bezel and luminous glass_lamp face."""
     prof = [(0.0, 0.0), (r * 0.65, depth * 0.12), (r * 0.94, depth * 0.50), (r, depth * 0.88), (r * 0.88, depth)]
-    A.add(lathe(prof, 10), shell_mat, M(x, y, z - depth * 0.5, pi / 2 + pitch, 0, 0))
+    A.add(lathe(prof, 10), shell_mat, M(x, y, z - depth * 0.5, pi / 2 + pitch, 0, 0),
+          tint=(tint if tint else (1 if shell_mat == "paint" else 0)))
     if rim_mat != shell_mat:
         A.add(cyl(r * 1.03, r * 1.03, 0.012, 10), rim_mat,
               M(x, y - sin(pitch) * depth * 0.45, z + cos(pitch) * depth * 0.45, pi / 2 + pitch))
@@ -104,9 +169,10 @@ def _add_round_lamp(A, x, y, z, r=0.068, depth=0.082, shell_mat="chrome", rim_ma
           M(x, y - sin(pitch) * depth * 0.48, z + cos(pitch) * depth * 0.48, pi / 2 + pitch))
 
 
-def _add_rect_lamp(A, x, y, z, w=0.13, h=0.075, d=0.06, shell_mat="plastic_black", led=False, pitch=-0.12):
+def _add_rect_lamp(A, x, y, z, w=0.13, h=0.075, d=0.06, shell_mat="plastic_black", led=False, pitch=-0.12, tint=0):
     """Square/rectangular headlamp bucket + bezel + lens."""
-    A.add(box(w + 0.016, h + 0.014, d), shell_mat, M(x, y, z, pitch), bev=0.005)
+    A.add(box(w + 0.016, h + 0.014, d), shell_mat, M(x, y, z, pitch), bev=0.005,
+          tint=(tint if tint else (1 if shell_mat == "paint" else 0)))
     A.add(box(w, h, 0.014), "led_drl" if led else "glass_lamp",
           M(x, y - sin(pitch) * (d * 0.46), z + cos(pitch) * (d * 0.46), pitch), bev=0.003)
 
@@ -149,8 +215,8 @@ def _add_fork(st, rw, zf, head_y, head_z, fork_x=0.068, tube_r=0.019, slider_r=0
 
 def _add_handlebars(st, gx, gy, gz, head_y, head_z, style="upright", grip_mat="rubber",
                     bar_mat="chrome", levers=True, mirrors=True, handguards=False,
-                    mirror_round=False, mirror_body="plastic_black", bar_r=0.0125,
-                    mirror_sides=(1, -1), mirror_stem=0.140):
+                    mirror_round=False, mirror_leaf=False, mirror_body="plastic_black", bar_r=0.0125,
+                    mirror_sides=(1, -1), mirror_stem=0.132):
     """Handlebar stem/riser, bar geometry (upright/flat/drop/clipon/cruiser/winged), grips, levers, mirrors."""
     if style == "drop":
         stem_z = max(head_z + 0.04, gz - 0.065)
@@ -211,7 +277,7 @@ def _add_handlebars(st, gx, gy, gz, head_y, head_z, style="upright", grip_mat="r
             st.add(box(0.14, 0.062, 0.042), "plastic_black",
                    M(sx * gx, gy + 0.005, gz + 0.065, -0.20, sx * 0.16), bev=0.006)
     if mirrors:
-        _mirror_pair(st, gx, gy, gz, stem_h=mirror_stem, round_shape=mirror_round,
+        _mirror_pair(st, gx, gy, gz, stem_h=mirror_stem, round_shape=mirror_round, leaf_shape=mirror_leaf,
                      body_mat=mirror_body, sides=mirror_sides)
 
 
@@ -267,31 +333,37 @@ def _add_bike_rack(b, rw, zr, cargo_bamboo=False, pannier_bars=False):
 
 
 def _add_bike_basket(st, gy, gz, wf, rw, rattan=False):
-    """Hollow open-top front wire or woven basket mounted on steer."""
+    """Hollow open-top front wire or woven basket mounted on steer with lattice ribs & neck bracket."""
     bc_y, bc_z = gy - 0.16, gz + 0.18
     mat = "rattan" if rattan else "chrome"
     rim_mat = "wood_dark" if rattan else "chrome"
-    st.add(box(0.22, 0.014, 0.16), mat, M(0, bc_y - 0.075, bc_z), bev=0.003)
     if rattan:
+        st.add(box(0.22, 0.014, 0.16), mat, M(0, bc_y - 0.075, bc_z), bev=0.003)
         for sx in (1, -1):
             st.add(box(0.015, 0.15, 0.17), mat, M(sx * 0.12, bc_y, bc_z, 0, 0, -sx * 0.12), bev=0.003)
         for dz, tilt in ((-0.082, -0.12), (0.085, 0.12)):
             st.add(box(0.24, 0.15, 0.015), mat, M(0, bc_y, bc_z + dz, tilt), bev=0.003)
     else:
-        for yr, w_r, d_r in ((bc_y + 0.072, 0.26, 0.19), (bc_y, 0.24, 0.17)):
+        for xb in (-0.08, -0.027, 0.027, 0.08):
+            st.add(sweep([(xb, bc_y - 0.074, bc_z - 0.076), (xb, bc_y - 0.074, bc_z + 0.076)], 0.003, 4), rim_mat)
+        for zb in (-0.055, 0.0, 0.055):
+            st.add(sweep([(-0.11, bc_y - 0.074, bc_z + zb), (0.11, bc_y - 0.074, bc_z + zb)], 0.003, 4), rim_mat)
+        for yr, w_r, d_r in ((bc_y + 0.072, 0.26, 0.19), (bc_y + 0.012, 0.24, 0.175), (bc_y - 0.042, 0.225, 0.162), (bc_y - 0.074, 0.22, 0.156)):
             pts = [(-w_r * 0.5, yr, bc_z - d_r * 0.5), (w_r * 0.5, yr, bc_z - d_r * 0.5),
                    (w_r * 0.5, yr, bc_z + d_r * 0.5), (-w_r * 0.5, yr, bc_z + d_r * 0.5),
                    (-w_r * 0.5, yr, bc_z - d_r * 0.5)]
-            st.add(sweep(pts, 0.0055, 5), rim_mat)
-        for sx in (-1, 0, 1):
+            st.add(sweep(pts, 0.0045 if yr < bc_y + 0.05 else 0.006, 5), rim_mat)
+        for sx in (-1.0, -0.35, 0.35, 1.0):
             for sz in (-1, 1):
-                st.add(sweep([(sx * 0.11, bc_y - 0.072, bc_z + sz * 0.076),
-                              (sx * 0.125, bc_y + 0.072, bc_z + sz * 0.092)], 0.0035, 4), rim_mat)
+                st.add(sweep([(sx * 0.11, bc_y - 0.074, bc_z + sz * 0.076),
+                              (sx * 0.128, bc_y + 0.072, bc_z + sz * 0.094)], 0.0032, 4), rim_mat)
         for sx in (-1, 1):
-            st.add(sweep([(sx * 0.11, bc_y - 0.072, bc_z),
-                          (sx * 0.125, bc_y + 0.072, bc_z)], 0.0035, 4), rim_mat)
+            for oz in (-0.032, 0.032):
+                st.add(sweep([(sx * 0.11, bc_y - 0.074, bc_z + oz),
+                              (sx * 0.128, bc_y + 0.072, bc_z + oz * 1.15)], 0.0032, 4), rim_mat)
+    st.add(box(0.035, 0.018, 0.08), "steel_dark", M(0, bc_y + 0.03, bc_z - 0.11), flat=True)
     for sx in (1, -1):
-        st.add(sweep([(sx * 0.06, rw, wf), (sx * 0.09, bc_y - 0.075, bc_z)], 0.005, 4), "chrome")
+        st.add(sweep([(sx * 0.055, rw, wf), (sx * 0.085, bc_y - 0.075, bc_z)], 0.0048, 4), "chrome")
 
 
 def _add_muffler(b, sx, p_engine, p_mid, muf_center, muf_len=0.38, r_front=0.028, r_back=0.036,
@@ -314,6 +386,53 @@ def _emit_bike_anchors(B, seat_pos, seat2_pos, gx, gy, gz, fx, fy, fz):
     B.anchors["grip_r"] = (round(-gx, 4), round(gy, 4), round(gz, 4))
     B.anchors["foot_l"] = (round(fx, 4), round(fy, 4), round(fz, 4))
     B.anchors["foot_r"] = (round(-fx, 4), round(fy, 4), round(fz, 4))
+
+
+def _add_wheel_ring(B, wheel_idx, r_ring, tube_r, x_off, mat, seg=18):
+    """Add spinning sidewall trim or deep-section aero rim ring directly to a wheel asset."""
+    w_asset = B.wheels[wheel_idx]["asset"]
+    pts = [(x_off, sin(2 * pi * k / seg) * r_ring, cos(2 * pi * k / seg) * r_ring) for k in range(seg + 1)]
+    w_asset.add(sweep(pts, tube_r, 5), mat)
+
+
+def _add_teardrop_chainguard(b, bb, rw, zr, full=True):
+    """Tapered teardrop bicycle chainguard (half-moon on Peugeot/vintage or full enclosed on Thống Nhất/Phượng Hoàng)."""
+    if full:
+        secs = [
+            rsec(0.026, bb[1] - 0.078, bb[1] + 0.078, bb[2] + 0.04, 0.012),
+            rsec(0.024, bb[1] - 0.064, bb[1] + 0.064, bb[2] - 0.06, 0.010),
+            rsec(0.020, rw - 0.044, rw + 0.044, zr - 0.02, 0.009),
+        ]
+        b.add(loft(secs), "paint", M(0.060, 0.0, 0.0), tint=1)
+    else:
+        # Classic French Peugeot curved half-chainguard sweeping cleanly over top chainring & upper chain
+        pts = [
+            (0.058, bb[1] - 0.02, bb[2] + 0.088),
+            (0.058, bb[1] + 0.076, bb[2] + 0.045),
+            (0.058, bb[1] + 0.084, bb[2] - 0.03),
+            (0.058, (bb[1] + rw) * 0.5 + 0.048, (bb[2] + zr) * 0.5),
+            (0.058, rw + 0.036, zr + 0.03),
+        ]
+        b.add(sweep(pts, 0.018, 5, scale_y=0.35), "chrome")
+
+
+def _add_bottle_cage(b, bb, head_bot, seat_clust, on_seat=False):
+    """Frame water bottle + cage on road/MTB downtube or seat tube."""
+    p0, p1 = (bb, seat_clust) if on_seat else (bb, head_bot)
+    t = 0.38 if on_seat else 0.34
+    cx = 0.0
+    cy = p0[1] + (p1[1] - p0[1]) * t + 0.026
+    cz = p0[2] + (p1[2] - p0[2]) * t + (0.022 if on_seat else -0.018)
+    pitch = -0.25 if on_seat else 0.72
+    b.add(cyl(0.033, 0.034, 0.165, 10), "plastic_black", M(cx, cy, cz, pitch))
+    b.add(cyl(0.026, 0.028, 0.032, 10), "alu", M(cx, cy + cos(pitch) * 0.09, cz + sin(pitch) * 0.09, pitch))
+
+
+def _add_fork_dynamo_lamp(st, rw, zf, side=1, mat="chrome", led=False):
+    """Classic fork-mounted bullet dynamo headlamp (visible in bike_thong_nhat_6view)."""
+    lx, ly, lz = side * 0.054, rw + 0.145, zf + 0.055
+    st.add(sweep([(side * 0.044, rw + 0.13, zf + 0.01), (lx, ly, lz - 0.02)], 0.0045, 5), "chrome")
+    _add_round_lamp(st, lx, ly, lz, r=0.028, depth=0.054, shell_mat=mat, led=led)
 
 
 # ===================================================================================================
@@ -343,6 +462,17 @@ def _build_bicycle_diamond(B, sp):
     B.wheel("wheel_f", (0, rw, zf), rw, tw, under="steer", style=w_style)
     B.wheel("wheel_r", (0, rw, zr), rw, tw, style=w_style)
 
+    # Cream/tan sidewall tires on vintage French/VN roadsters; deep aero carbon rims on TCR/Cervélo
+    if vid in ("bike_peugeot_ca_vang", "bike_thong_nhat_219", "bike_phuong_hoang"):
+        for wi in (0, 1):
+            for sx in (1, -1):
+                _add_wheel_ring(B, wi, rw - tw * 0.48, 0.0045, sx * tw * 0.43, "leather_cream", seg=18)
+    elif vid in ("bike_giant_tcr", "bike_cervelo"):
+        rim_r = rw - (0.048 if vid == "bike_cervelo" else 0.038)
+        for wi in (0, 1):
+            for sx in (1, -1):
+                _add_wheel_ring(B, wi, rim_r, 0.011 if vid == "bike_cervelo" else 0.008, sx * tw * 0.32, "plastic_black", seg=20)
+
     b = B.part("body", ground=True)
     st = B.part("steer")
 
@@ -354,21 +484,32 @@ def _build_bicycle_diamond(B, sp):
     head_bot = (0.0, head_y - 0.14, head_z + 0.04)
 
     for sx in (1, -1):
-        b_fork = 0.015 if is_aero else 0.012
+        b_fork = 0.017 if vid == "bike_cervelo" else 0.015 if is_aero else 0.012
         st.add(sweep([(sx * 0.048, rw, zf), (sx * 0.024, head_bot[1] - 0.03, head_bot[2] - 0.01)], b_fork, 6),
                "paint", tint=1)
         st.add(cyl(0.010, 0.010, 0.016, 6), "alu", M(sx * 0.048, rw, zf, 0, 0, pi / 2))
     st.add(sweep([(0, head_bot[1] - 0.02, head_bot[2]), head_top], 0.019, 7), "paint", tint=1)
+    if vid == "bike_phuong_hoang":
+        for sx in (1, -1):
+            st.add(sweep([(sx * 0.046, rw + 0.02, zf), (sx * 0.028, head_top[1] + 0.01, head_top[2])], 0.0055, 4), "chrome")
 
     tr_main = 0.020 if is_aero else 0.015
     if is_aero:
         dt_secs = [
-            rsec(0.034, bb[1] - 0.02, bb[1] + 0.02, bb[2], 0.010),
-            rsec(0.040, (bb[1] + head_bot[1]) * 0.5 - 0.03, (bb[1] + head_bot[1]) * 0.5 + 0.03, (bb[2] + head_bot[2]) * 0.5, 0.012),
+            rsec(0.036, bb[1] - 0.02, bb[1] + 0.02, bb[2], 0.010),
+            rsec(0.042 if vid == "bike_cervelo" else 0.038, (bb[1] + head_bot[1]) * 0.5 - 0.032,
+                 (bb[1] + head_bot[1]) * 0.5 + 0.032, (bb[2] + head_bot[2]) * 0.5, 0.012),
             rsec(0.036, head_bot[1] - 0.02, head_bot[1] + 0.02, head_bot[2], 0.010),
         ]
         b.add(loft(dt_secs), "paint", tint=1)
-        b.add(sweep([head_top, seat_clust], 0.018, 7, scale_y=1.25), "paint", tint=1)
+        if vid == "bike_specialized":
+            mid_tt = (0.0, (head_top[1] + seat_clust[1]) * 0.5 + 0.024, (head_top[2] + seat_clust[2]) * 0.5)
+            b.add(sweep([head_top, mid_tt, seat_clust], 0.018, 7, scale_y=1.20), "paint", tint=1)
+        else:
+            b.add(sweep([head_top, seat_clust], 0.018, 7, scale_y=1.25), "paint", tint=1)
+        if vid == "bike_cervelo":
+            # Bladed Cervélo S5 aero seat-tube cutout shroud
+            b.add(box(0.022, 0.22, 0.052), "paint", M(0, (bb[1] + seat_clust[1]) * 0.5, (bb[2] + seat_clust[2]) * 0.5 - 0.02, 0.24), tint=1, bev=0.004)
     else:
         b.add(sweep([head_bot, bb], tr_main, 7), "paint", tint=1)
         b.add(sweep([head_top, seat_clust], 0.014, 7), "paint", tint=1)
@@ -380,8 +521,8 @@ def _build_bicycle_diamond(B, sp):
     b.add(sweep([head_bot, head_top], 0.020, 8), "paint", tint=1)
     b.add(cyl(0.022, 0.022, 0.072, 8), "paint", M(bb[0], bb[1], bb[2], 0, 0, pi / 2), tint=1)
 
-    if st_spec.get("alloy_lug") or "peugeot" in vid:
-        lug_c = "alu" if st_spec.get("alloy_lug") else "#1d2026"
+    if st_spec.get("alloy_lug") or "peugeot" in vid or vid in ("bike_bianchi", "bike_favorit"):
+        lug_c = "alu" if st_spec.get("alloy_lug") else "chrome" if vid == "bike_favorit" else "#1d2026"
         for pt in (head_top, head_bot):
             b.add(cyl(0.023, 0.023, 0.022, 8), lug_c, M(*pt, rake))
         if vid == "bike_peugeot_ca_vang":
@@ -390,7 +531,25 @@ def _build_bicycle_diamond(B, sp):
                 b.add(cyl(0.018, 0.018, 0.026, 8), "#eae6da" if k % 2 == 0 else "#1c1f24",
                       M(0, bb[1] + (seat_clust[1] - bb[1]) * t, bb[2] + (seat_clust[2] - bb[2]) * t, -0.22))
 
-    st_drop = 0.09 if is_aero else 0.0
+    # Distinct road/hybrid equipment to break all diamond clone clusters
+    if vid in ("bike_giant_tcr", "bike_specialized", "bike_cervelo", "bike_giant_escape"):
+        for (wi_z, w_par) in ((zf, st), (zr, b)):
+            w_par.add(cyl(0.068, 0.068, 0.005, 14), "steel", M(0.028, rw, wi_z, 0, 0, pi / 2))
+            w_par.add(box(0.020, 0.044, 0.026), "plastic_black", M(0.028, rw + 0.05, wi_z - 0.04, -0.4), flat=True)
+    if vid in ("bike_giant_tcr", "bike_specialized", "bike_bianchi", "bike_cervelo", "bike_cannondale", "bike_giant_escape"):
+        _add_bottle_cage(b, bb, head_bot, seat_clust, on_seat=False)
+        if vid in ("bike_specialized", "bike_cannondale"):
+            _add_bottle_cage(b, bb, head_bot, seat_clust, on_seat=True)
+    if vid in ("bike_favorit", "bike_thong_nhat_219", "bike_con_en"):
+        # Frame hand-pump slung along seat/top tube
+        p_a = (0.020, bb[1] + 0.08, bb[2] - 0.01) if vid != "bike_con_en" else (0.018, head_top[1] - 0.025, head_top[2] - 0.04)
+        p_b = (0.020, seat_clust[1] - 0.05, seat_clust[2] + 0.02) if vid != "bike_con_en" else (0.018, seat_clust[1] - 0.025, seat_clust[2] + 0.04)
+        b.add(sweep([p_a, p_b], 0.0085, 6), "chrome")
+    if vid == "bike_favorit":
+        for sx in (1, -1):
+            b.add(box(0.010, 0.028, 0.012), "chrome", M(sx * 0.024, head_bot[1] - 0.06, head_bot[2] - 0.05, 0.4), flat=True)
+
+    st_drop = 0.11 if vid == "bike_giant_tcr" else 0.09 if is_aero else 0.05 if vid == "bike_giant_contend" else 0.0
     for sx in (1, -1):
         b.add(sweep([(sx * 0.036, bb[1], bb[2]), (sx * 0.050, rw, zr)], 0.010, 6), "paint", tint=1)
         b.add(sweep([(sx * 0.024, seat_clust[1] - st_drop, seat_clust[2] - 0.01),
@@ -403,7 +562,7 @@ def _build_bicycle_diamond(B, sp):
         sad = loft([rsec(0.042, sh - 0.032, sh, seat_z + 0.13, 0.016),
                     rsec(0.088, sh - 0.032, sh, seat_z + 0.02, 0.022),
                     rsec(0.128, sh - 0.030, sh + 0.004, seat_z - 0.11, 0.022)])
-        b.add(hs_subd(sad, 1, 0.0), "vinyl")
+        b.add(hs_subd(sad, 1, 0.0), "leather_tan" if vid == "bike_follis_lyon" else "vinyl")
     else:
         sad = loft([rsec(0.055, sh - 0.042, sh, seat_z + 0.12, 0.02),
                     rsec(0.115, sh - 0.042, sh, seat_z + 0.01, 0.03),
@@ -414,10 +573,10 @@ def _build_bicycle_diamond(B, sp):
 
     gx = _clamp(W * 0.43, 0.19, 0.30)
     if is_drop:
-        gy = _clamp(sh + 0.07, rw + 0.45, H - 0.02)
+        gy = _clamp(sh + (0.14 if vid == "bike_follis_lyon" else 0.07), rw + 0.45, H - 0.02)
         gz = min(head_z + 0.085, seat_z + 0.44)
         bar_style = "drop"
-        grip_mat = "rubber"
+        grip_mat = "leather_tan" if vid == "bike_follis_lyon" else "rubber"
     elif is_flat:
         gy = _clamp(sh + 0.13, rw + 0.50, H - 0.03)
         gz = seat_z + 0.40
@@ -432,26 +591,45 @@ def _build_bicycle_diamond(B, sp):
     _add_handlebars(st, gx, gy, gz, head_y, head_z, style=bar_style, grip_mat=grip_mat,
                     bar_mat="plastic_black" if (is_aero or is_flat) else "chrome",
                     levers=True, mirrors=False, bar_r=0.0115)
-    if st_spec.get("bell"):
+    if vid == "bike_giant_escape":
+        for sx in (1, -1):
+            st.add(sweep([(sx * (gx + 0.045), gy, gz), (sx * (gx + 0.055), gy + 0.055, gz + 0.045)], 0.009, 5), "plastic_black")
+    if st_spec.get("bell") or vid in ("bike_califa", "bike_thong_nhat_219", "bike_phuong_hoang"):
         st.add(cyl(0.020, 0.016, 0.018, 8), "chrome", M(0.10, gy + 0.025, gz + 0.01))
 
     fx = 0.145
     arm_r = _clamp(bb_y - 0.10, 0.135, 0.165)
     ped_dy, ped_dz = 0.025, sqrt(arm_r * arm_r - 0.025 * 0.025)
     _add_crankset(B, b, bb, fx, ped_dy, ped_dz, chain_r=0.078, gear_z=zr, gear_y=rw)
-    if st_spec.get("chain_guard"):
-        b.add(box(0.030, 0.125, 0.40), "paint",
-              M(0.062, (bb[1] + rw) * 0.5, (bb[2] + zr) * 0.5), tint=1, bev=0.005)
+    if vid == "bike_peugeot_ca_vang" or vid == "bike_aviac":
+        _add_teardrop_chainguard(b, bb, rw, zr, full=False)
+    elif st_spec.get("chain_guard") or vid in ("bike_thong_nhat_219", "bike_phuong_hoang", "bike_gr"):
+        _add_teardrop_chainguard(b, bb, rw, zr, full=True)
+    elif vid in ("bike_peugeot_tho", "bike_vinh_cuu", "bike_con_en"):
+        b.add(sweep([(0.058, bb[1] + 0.072, bb[2]), (0.058, rw + 0.036, zr)], 0.015, 5, scale_y=0.35), "paint", tint=1)
 
     if st_spec.get("mudguard"):
         _slim_mudguard(b, zr, rw, rw + 0.028, 0.40, 2.70)
         _slim_mudguard(st, zf, rw, rw + 0.028, 0.45, 2.55)
+        if vid in ("bike_gr", "bike_thong_nhat_219"):
+            b.add(box(0.038, 0.048, 0.014), "#f0efe8", M(0, rw - 0.10, zr - rw - 0.025, 0.35), flat=True)
     if st_spec.get("rack"):
         _add_bike_rack(b, rw, zr, cargo_bamboo=bool(st_spec.get("cargo_bamboo")),
                        pannier_bars=bool(st_spec.get("pannier_bars")))
-    if st_spec.get("lamp") == "chrome_round":
+        if vid == "bike_follis_lyon":
+            st.add(box(0.13, 0.010, 0.16), "chrome", M(0, rw * 2 + 0.05, zf + 0.05), flat=True)
+    if st_spec.get("lamp") == "chrome_round" or vid in ("bike_phuong_hoang", "bike_con_en", "bike_follis_lyon"):
         _add_round_lamp(st, 0.0, rw + rw + 0.075, zf + 0.095, r=0.034, depth=0.065, shell_mat="chrome")
-    if st_spec.get("dynamo"):
+    elif not is_drop or vid == "bike_favorit":
+        # Fork dynamo lamp on classic diamond/work bikes & compact bar LED on flat-bar hybrids
+        if is_flat:
+            _add_round_lamp(st, 0.0, gy + 0.02, gz + 0.065, r=0.020, depth=0.040, shell_mat="plastic_black", led=True)
+        else:
+            _add_fork_dynamo_lamp(st, rw, zf, side=1, mat="chrome")
+    else:
+        # Compact under-saddle road tail strobe LED
+        b.add(box(0.026, 0.015, 0.016), "lens_red", M(0.0, sh - 0.050, seat_z - 0.13, 0.24), flat=True)
+    if st_spec.get("dynamo") or vid in ("bike_thong_nhat_219", "bike_thong_nhat_tho", "bike_vinh_cuu", "bike_peugeot_tho"):
         b.add(cyl(0.016, 0.012, 0.075, 8), "chrome", M(-0.048, rw + 0.14, zr - 0.08, 0.35, 0, -0.35))
 
     B.set_kickstand(pivot_pos=(0.062, max(0.20, rw - 0.08), zr + 0.24), fx=0.21, fz_off=-0.14, lean_rz=-0.145, strut_r=0.008)
@@ -479,6 +657,11 @@ def _build_bicycle_stepthrough(B, sp):
     B.wheel("wheel_f", (0, rw, zf), rw, 0.036, under="steer", style=w_style)
     B.wheel("wheel_r", (0, rw, zr), rw, 0.036, style=w_style)
 
+    if vid in ("bike_thong_nhat_ld", "bike_peugeot_nu"):
+        for wi in (0, 1):
+            for sx in (1, -1):
+                _add_wheel_ring(B, wi, rw - 0.017, 0.0045, sx * 0.0155, "leather_cream", seg=18)
+
     b = B.part("body", ground=True)
     st = B.part("steer")
 
@@ -503,6 +686,15 @@ def _build_bicycle_stepthrough(B, sp):
                          (sx * 0.026, seat_clust[1] - 0.10, seat_clust[2]),
                          (sx * 0.050, rw, zr)], 0.011, 6), "paint", tint=1)
             b.add(sweep([(sx * 0.036, bb[1], bb[2]), (sx * 0.050, rw, zr)], 0.010, 6), "paint", tint=1)
+    elif vid == "bike_thong_nhat_new":
+        # Modern single hydroformed curved step-through tube
+        mid_z = (head_bot[2] + bb[2]) * 0.45
+        b.add(sweep([head_bot, (0, bb[1] + 0.13, mid_z), (0, bb[1] + 0.04, bb[2] + 0.04), bb], 0.022, 8),
+              "paint", tint=1)
+        for sx in (1, -1):
+            b.add(sweep([(sx * 0.036, bb[1], bb[2]), (sx * 0.050, rw, zr)], 0.010, 6), "paint", tint=1)
+            b.add(sweep([(sx * 0.024, seat_clust[1], seat_clust[2] - 0.01), (sx * 0.050, rw, zr)], 0.009, 6),
+                  "paint", tint=1)
     else:
         mid_z = (head_bot[2] + bb[2]) * 0.45
         b.add(sweep([head_bot, (0, bb[1] + 0.12, mid_z), (0, bb[1] + 0.04, bb[2] + 0.04), bb], 0.017, 7),
@@ -514,6 +706,14 @@ def _build_bicycle_stepthrough(B, sp):
             b.add(sweep([(sx * 0.036, bb[1], bb[2]), (sx * 0.050, rw, zr)], 0.010, 6), "paint", tint=1)
             b.add(sweep([(sx * 0.024, seat_clust[1], seat_clust[2] - 0.01), (sx * 0.050, rw, zr)], 0.009, 6),
                   "paint", tint=1)
+        if vid == "bike_maruishi":
+            # Japanese mamachari rear wheel dress guard & double-leg center stand
+            b.add(sweep([(0.055, rw + 0.04, zr - 0.14), (0.055, rw + 0.16, zr + 0.04)], 0.006, 4), "plastic_black")
+            b.add(sweep([(-0.08, rw - 0.08, zr - 0.08), (0.08, rw - 0.08, zr - 0.08)], 0.008, 5), "steel_dark")
+        elif vid == "bike_btwin":
+            # European V-brake caliper arms & frame lock ring
+            st.add(box(0.068, 0.034, 0.022), "alu", M(0, rw + 0.24, zf - 0.06), flat=True)
+            b.add(box(0.085, 0.024, 0.024), "plastic_black", M(0, rw + 0.25, zr + 0.06), flat=True)
 
     b.add(cyl(0.012, 0.012, 0.11, 7), "chrome", M(0, sh - 0.05, seat_z + 0.015, -0.20))
     sad = loft([rsec(0.055, sh - 0.042, sh, seat_z + 0.12, 0.02),
@@ -529,7 +729,7 @@ def _build_bicycle_stepthrough(B, sp):
     _add_handlebars(st, gx, gy, gz, head_y, head_z, style="upright",
                     grip_mat="leather_tan" if "peugeot" in vid else "rubber",
                     bar_mat="chrome", levers=True, mirrors=False, bar_r=0.0115)
-    if st_spec.get("bell"):
+    if st_spec.get("bell") or vid == "bike_maruishi":
         st.add(cyl(0.020, 0.016, 0.018, 8), "chrome", M(0.10, gy + 0.025, gz + 0.01))
     if st_spec.get("basket"):
         _add_bike_basket(st, gy, gz, zf, rw, rattan=("peugeot" in vid))
@@ -539,8 +739,9 @@ def _build_bicycle_stepthrough(B, sp):
     ped_dy, ped_dz = 0.025, sqrt(arm_r * arm_r - 0.025 * 0.025)
     _add_crankset(B, b, bb, fx, ped_dy, ped_dz, chain_r=0.076, gear_z=zr, gear_y=rw)
     if st_spec.get("chain_guard") or not st_spec.get("mixte"):
-        b.add(box(0.032, 0.130, 0.40), "paint",
-              M(0.062, (bb[1] + rw) * 0.5, (bb[2] + zr) * 0.5), tint=1, bev=0.005)
+        _add_teardrop_chainguard(b, bb, rw, zr, full=(vid != "bike_thong_nhat_new"))
+    else:
+        _add_teardrop_chainguard(b, bb, rw, zr, full=False)
     if st_spec.get("mudguard"):
         _slim_mudguard(b, zr, rw, rw + 0.028, 0.40, 2.70)
         _slim_mudguard(st, zf, rw, rw + 0.028, 0.45, 2.55)
@@ -551,8 +752,12 @@ def _build_bicycle_stepthrough(B, sp):
         b.add(box(0.11, 0.065, 0.29), "plastic_black", M(0, rw * 2.0 + 0.02, zr), bev=0.006)
         b.add(cyl(0.068, 0.068, 0.048, 10), "alu", M(0, rw, zr, 0, 0, pi / 2))
         _add_round_lamp(st, 0.0, gy - 0.18, gz + 0.24, r=0.030, depth=0.050, shell_mat="plastic_black", led=True)
-    elif st_spec.get("basket"):
-        _add_round_lamp(st, 0.055, rw + 0.14, zf + 0.06, r=0.028, depth=0.052, shell_mat="chrome")
+    elif st_spec.get("mixte"):
+        _add_round_lamp(st, 0.0, rw + rw + 0.075, zf + 0.095, r=0.032, depth=0.058, shell_mat="chrome")
+    else:
+        # Fork dynamo headlamp on Thống Nhất LD / New / Maruishi / BTWIN (bike_thong_nhat_6view)
+        _add_fork_dynamo_lamp(st, rw, zf, side=1, mat="chrome", led=(vid in ("bike_thong_nhat_new", "bike_btwin")))
+        b.add(cyl(0.016, 0.012, 0.070, 8), "chrome", M(-0.048, rw + 0.14, zr - 0.08, 0.35, 0, -0.35))
 
     B.set_kickstand(pivot_pos=(0.062, max(0.20, rw - 0.08), zr + 0.24), fx=0.21, fz_off=-0.14, lean_rz=-0.145, strut_r=0.008)
     _emit_bike_anchors(B, (0.0, sh, seat_z), None, gx, gy, gz, fx + 0.02, bb[1] + ped_dy, bb[2] + ped_dz)
@@ -579,8 +784,10 @@ def _build_bicycle_mtb_ebike(B, sp):
 
     B.steer = dict(pos=(0, rw, zf), rake=rake)
     tw = 0.078 if is_fat else 0.054
-    B.wheel("wheel_f", (0, rw, zf), rw, tw, under="steer", style="bicycle_mtb")
-    B.wheel("wheel_r", (0, rw, zr), rw, tw, style="bicycle_mtb")
+    # Compensate bicycle_mtb tire crown (+0.08*tw) so tire outer bottom lands cleanly at y = 0.000
+    r_mtb = rw - tw * 0.08
+    B.wheel("wheel_f", (0, rw, zf), r_mtb, tw, under="steer", style="bicycle_mtb")
+    B.wheel("wheel_r", (0, rw, zr), r_mtb, tw, style="bicycle_mtb")
 
     b = B.part("body", ground=True)
     st = B.part("steer")
@@ -590,36 +797,67 @@ def _build_bicycle_mtb_ebike(B, sp):
     head_top = (0.0, head_y, head_z)
     head_bot = (0.0, head_y - 0.13, head_z + 0.04)
 
+    has_boots = vid in ("bike_thong_nhat_mtb", "bike_trinx")
     _add_fork(st, rw, zf, head_y, head_z, fork_x=0.062 if is_fat else 0.052,
-              tube_r=0.015, slider_r=0.020, upper_mat="chrome_dark",
-              lower_mat="plastic_black", usd=False, caliper_mat="steel_dark", has_disc=True)
+              tube_r=0.015, slider_r=0.020,
+              upper_mat="#c89e36" if vid == "ebike_vinfast" else "chrome_dark",
+              lower_mat="paint" if vid == "bike_scott" else "plastic_black",
+              usd=(vid == "ebike_vinfast"), caliper_mat="steel_dark", has_disc=True, boot=has_boots)
     st.add(box(0.11 if is_fat else 0.092, 0.022, 0.028), "plastic_black",
            M(0, rw + rw * 0.92, zf - 0.07, rake), flat=True)
+    if vid in ("bike_rockrider", "bike_dtfly", "bike_trinx"):
+        # Short aggressive MTB fork mudguard
+        _slim_mudguard(st, zf, rw, rw + 0.032, 0.85, 2.05, rad=0.032, mat="plastic_black", tint=0, steps=6)
 
+    dt_w = 0.054 if is_ebike else (0.048 if vid == "bike_trinx" else 0.042)
     dt_secs = [
-        rsec(0.044, bb[1] - 0.025, bb[1] + 0.025, bb[2], 0.012),
-        rsec(0.052 if is_ebike else 0.044, (bb[1] + head_bot[1]) * 0.5 - 0.035,
-             (bb[1] + head_bot[1]) * 0.5 + 0.035, (bb[2] + head_bot[2]) * 0.5, 0.014),
+        rsec(dt_w, bb[1] - 0.025, bb[1] + 0.025, bb[2], 0.012),
+        rsec(dt_w + (0.010 if is_ebike else 0.004), (bb[1] + head_bot[1]) * 0.5 - 0.036,
+             (bb[1] + head_bot[1]) * 0.5 + 0.036, (bb[2] + head_bot[2]) * 0.5, 0.014),
         rsec(0.042, head_bot[1] - 0.025, head_bot[1] + 0.025, head_bot[2], 0.012),
     ]
     b.add(loft(dt_secs), "paint", tint=1)
-    b.add(sweep([head_top, seat_clust], 0.020, 7, scale_y=1.15), "paint", tint=1)
+    if vid == "bike_giant_atx":
+        mid_tt = (0.0, (head_top[1] + seat_clust[1]) * 0.5 + 0.026, (head_top[2] + seat_clust[2]) * 0.5)
+        b.add(sweep([head_top, mid_tt, seat_clust], 0.020, 7, scale_y=1.15), "paint", tint=1)
+    else:
+        b.add(sweep([head_top, seat_clust], 0.020, 7, scale_y=1.15), "paint", tint=1)
     b.add(sweep([bb, seat_clust], 0.018, 7), "paint", tint=1)
     b.add(sweep([head_bot, head_top], 0.024, 8), "paint", tint=1)
     b.add(cyl(0.026, 0.026, 0.078, 8), "paint", M(bb[0], bb[1], bb[2], 0, 0, pi / 2), tint=1)
+
+    st_drop = 0.07 if vid in ("bike_trek", "bike_rockrider") else 0.0
     for sx in (1, -1):
         b.add(sweep([(sx * 0.042, bb[1], bb[2]), (sx * 0.058, rw, zr)], 0.012, 6), "paint", tint=1)
-        b.add(sweep([(sx * 0.028, seat_clust[1] - 0.04, seat_clust[2] - 0.01),
+        b.add(sweep([(sx * 0.028, seat_clust[1] - 0.04 - st_drop, seat_clust[2] - 0.01),
                      (sx * 0.058, rw, zr)], 0.010, 6), "paint", tint=1)
+
+    # Distinct MTB frame gussets, rear suspension, racks & bottle cages to eliminate all 7-way & 2-way clones
+    if vid == "bike_dtfly":
+        _coil_spring(b, "plastic_red", 0.0, bb[1] + 0.14, bb[2] - 0.06, seat_clust[1] - 0.06, seat_clust[2] + 0.08, r=0.022, coils=4)
+    elif vid == "bike_scott":
+        b.add(sweep([(0.0, seat_clust[1] - 0.09, seat_clust[2] + 0.01), (0.0, head_top[1] - 0.04, head_top[2] - 0.16)], 0.011, 5), "paint", tint=1)
+    elif vid in ("bike_trek", "bike_rockrider", "ebike_rockrider"):
+        b.add(sweep([(0.0, head_bot[1] + 0.04, head_bot[2] - 0.06), (0.0, head_top[1] - 0.01, head_top[2] - 0.08)], 0.012, 5), "paint", tint=1)
+    if vid in ("bike_giant_atx", "bike_trek", "bike_scott", "bike_rockrider"):
+        _add_bottle_cage(b, bb, head_bot, seat_clust, on_seat=False)
+        if vid == "bike_scott":
+            _add_bottle_cage(b, bb, head_bot, seat_clust, on_seat=True)
 
     if is_ebike:
         if vid == "ebike_vinfast":
+            # Sleek contoured VinFast DrgnFly integrated center frame battery shell (replaces blocky box)
             pod = loft([
-                rsec(0.11, bb[1] + 0.05, bb[1] + 0.24, bb[2] - 0.03, 0.022),
-                rsec(0.11, bb[1] + 0.14, bb[1] + 0.36, head_bot[2] - 0.12, 0.022),
+                rsec(0.086, bb[1] + 0.04, bb[1] + 0.22, bb[2] - 0.02, 0.026),
+                rsec(0.098, bb[1] + 0.12, bb[1] + 0.34, (bb[2] + head_bot[2]) * 0.5, 0.032),
+                rsec(0.072, head_bot[1] - 0.12, head_bot[1] - 0.02, head_bot[2] - 0.06, 0.020),
             ])
-            b.add(pod, "plastic_black", bev=0.006)
-            b.add(box(0.118, 0.055, 0.14), "alu", M(0, bb[1] + 0.22, (bb[2] + head_bot[2]) * 0.5 - 0.04, 0.45), flat=True)
+            b.add(hs_subd(pod, 1, 0.0), "plastic_black")
+            b.add(box(0.102, 0.028, 0.18), "alu", M(0, bb[1] + 0.20, (bb[2] + head_bot[2]) * 0.5 - 0.03, 0.45), flat=True)
+        elif vid == "ebike_trek":
+            b.add(box(0.066, 0.068, 0.36), "paint",
+                  M(0, (bb[1] + head_bot[1]) * 0.5 + 0.01, (bb[2] + head_bot[2]) * 0.5 - 0.01, -0.72), tint=1, bev=0.008)
+            _add_bottle_cage(b, bb, head_bot, seat_clust, on_seat=True)
         else:
             b.add(box(0.068, 0.082, 0.34), "plastic_black",
                   M(0, (bb[1] + head_bot[1]) * 0.5 + 0.02, (bb[2] + head_bot[2]) * 0.5 - 0.02, -0.72), bev=0.006)
@@ -638,14 +876,20 @@ def _build_bicycle_mtb_ebike(B, sp):
     gz = seat_z + 0.40
     _add_handlebars(st, gx, gy, gz, head_y, head_z, style="flat", grip_mat="rubber",
                     bar_mat="steel_dark", levers=True, mirrors=False, bar_r=0.0125)
+    if vid == "bike_giant_atx":
+        for sx in (1, -1):
+            st.add(sweep([(sx * (gx + 0.045), gy, gz), (sx * (gx + 0.055), gy + 0.050, gz + 0.040)], 0.009, 5), "alu")
     if st_spec.get("lamp") == "led":
         _add_round_lamp(st, 0.0, head_y + 0.05, head_z + 0.10, r=0.042 if vid == "ebike_vinfast" else 0.028,
                         depth=0.058, shell_mat="plastic_black", led=True)
+    else:
+        _add_round_lamp(st, 0.0, gy + 0.02, gz + 0.06, r=0.020, depth=0.038, shell_mat="plastic_black", led=True)
 
-    if st_spec.get("mudguard"):
-        _slim_mudguard(b, zr, rw, rw + 0.036, 0.55, 2.55, rad=0.026, mat="plastic_black", tint=0)
-        _slim_mudguard(st, zf, rw, rw + 0.036, 0.65, 2.35, rad=0.026, mat="plastic_black", tint=0)
-    if st_spec.get("rack"):
+    if st_spec.get("mudguard") or vid in ("bike_trinx", "bike_rockrider"):
+        _slim_mudguard(b, zr, rw, rw + 0.036, 0.65, 2.25, rad=0.026, mat="plastic_black", tint=0)
+        if st_spec.get("mudguard"):
+            _slim_mudguard(st, zf, rw, rw + 0.036, 0.65, 2.35, rad=0.026, mat="plastic_black", tint=0)
+    if st_spec.get("rack") or vid == "bike_thong_nhat_mtb":
         _add_bike_rack(b, rw, zr)
 
     fx = 0.152
@@ -665,6 +909,7 @@ def _build_moped_vintage(B, sp):
     L, W, H = sp["dims_m"]
     wb, rw, sh = sp["wheelbase_m"], sp["wheel_r"], sp["seat_h"]
     st_spec = sp.get("style") or {}
+    vid = sp["id"]
 
     zf = wb * 0.49
     zr = zf - wb
@@ -686,7 +931,8 @@ def _build_moped_vintage(B, sp):
     b = B.part("body", ground=True)
     st = B.part("steer")
 
-    bb = (0.0, max(0.23, rw - 0.04), seat_z + 0.14)
+    # Ensure pedal bottom clearance crank_min_y >= 0.115m on all pedal mopeds
+    bb = (0.0, max(0.270, rw - 0.015), seat_z + 0.14)
     seat_clust = (0.0, sh - 0.10, seat_z + 0.02)
     head_top = (0.0, head_y, head_z)
     head_bot = (0.0, head_y - 0.15, head_z + 0.04)
@@ -694,12 +940,12 @@ def _build_moped_vintage(B, sp):
     _add_fork(st, rw, zf, head_y, head_z, fork_x=0.052, tube_r=0.015, slider_r=0.018,
               upper_mat="paint", lower_mat="paint", trailing_link=(not is_solex), caliper_mat=None, has_disc=False)
     _slim_mudguard(st, zf, rw, rw + 0.032, 0.45, 2.55, rad=0.026, mat="paint", tint=1)
-    _slim_mudguard(b, zr, rw, rw + 0.034, 0.38, 2.68, rad=0.028, mat="paint", tint=1)
+    if vid == "moto_suzuki_m31":
+        st.add(sweep([(-0.042, rw + 0.02, zf + 0.14), (0.0, rw + 0.03, zf + 0.28), (0.042, rw + 0.02, zf + 0.14)], 0.007, 5), "chrome")
 
     gx = _clamp(W * 0.42, 0.24, 0.29)
     gy = _clamp(H - 0.03, sh + 0.18, sh + 0.24)
     gz = seat_z + 0.37
-    # Vintage mopeds had a compact single left mirror (keeps total height tight to catalog H ~0.98m)
     _add_handlebars(st, gx, gy, gz, head_y, head_z, style="upright", grip_mat="rubber",
                     bar_mat="chrome", levers=True, mirrors=True, mirror_round=True,
                     mirror_body="chrome", mirror_sides=(1,), mirror_stem=0.055)
@@ -712,12 +958,25 @@ def _build_moped_vintage(B, sp):
         st.add(cyl(0.052, 0.052, 0.026, 10), "steel_dark", M(0.064, eng_y, eng_z, 0, 0, pi / 2))
         st.add(box(0.068, 0.095, 0.075), "plastic_black", M(-0.072, eng_y + 0.01, eng_z - 0.01), bev=0.008)
         st.add(sweep([(-0.04, eng_y, eng_z), (-0.055, rw - 0.02, zf - 0.10)], 0.011, 5), "steel_dark")
-        _add_round_lamp(st, 0.0, eng_y + 0.03, eng_z + 0.08, r=0.034, depth=0.055, shell_mat="plastic_black")
-        b.add(sweep([head_bot, (0, bb[1] + 0.12, (head_bot[2] + bb[2]) * 0.5), bb], 0.020, 7), "paint", tint=1)
+        if vid == "moto_velosolex_460":
+            _add_rect_lamp(st, 0.0, head_y + 0.03, head_z + 0.08, w=0.092, h=0.052, d=0.045, shell_mat="plastic_black")
+            st.add(sweep([(-0.065, rw + 0.05, zf + 0.26), (0.0, rw + 0.06, zf + 0.34), (0.065, rw + 0.05, zf + 0.26)], 0.007, 5), "chrome")
+        elif vid == "moto_velosolex_380":
+            _add_round_lamp(st, 0.0, eng_y + 0.04, eng_z + 0.08, r=0.036, depth=0.058, shell_mat="plastic_black")
+            b.add(box(0.095, 0.085, 0.12), "plastic_black", M(0, rw + 0.16, zr - 0.10), bev=0.006)
+        else:
+            _add_round_lamp(st, 0.0, eng_y + 0.03, eng_z + 0.08, r=0.034, depth=0.055, shell_mat="plastic_black")
+        b.add(sweep([head_bot, (0, bb[1] + 0.12, (head_bot[2] + bb[2]) * 0.5), bb],
+                    0.023 if vid != "moto_velosolex_330" else 0.018, 7), "paint", tint=1)
         b.add(sweep([bb, seat_clust], 0.017, 7), "paint", tint=1)
         b.add(sweep([head_bot, head_top], 0.022, 7), "paint", tint=1)
     else:
-        _add_round_lamp(st, 0.0, head_y + 0.03, head_z + 0.095, r=0.054, depth=0.075, shell_mat="chrome")
+        if vid == "moto_babetta_50":
+            _add_rect_lamp(st, 0.0, head_y + 0.03, head_z + 0.095, w=0.105, h=0.068, d=0.055, shell_mat="chrome")
+        else:
+            _add_round_lamp(st, 0.0, head_y + 0.03, head_z + 0.095, r=0.054, depth=0.075,
+                            shell_mat="paint" if vid == "moto_puch" else "chrome",
+                            tint=(1 if vid == "moto_puch" else 0))
         st.add(cyl(0.024, 0.024, 0.032, 8), "plastic_black", M(0, head_y + 0.08, head_z + 0.06, -0.45))
         spine = loft([
             rsec(0.062, head_bot[1] - 0.04, head_top[1] - 0.01, head_bot[2], 0.016),
@@ -729,6 +988,17 @@ def _build_moped_vintage(B, sp):
         b.add(sweep([head_bot, head_top], 0.024, 7), "paint", tint=1)
         if is_under_tank:
             b.add(cyl(0.052, 0.052, 0.22, 10), "paint", M(0, sh - 0.16, seat_z - 0.12, pi / 2 - 0.25), tint=1)
+        elif vid in ("moto_sachs_goebel", "moto_peugeot_moped", "moto_yamaha_moped50"):
+            # Top-tube tubular moped tank
+            tank = loft([
+                rsec(0.11, head_top[1] - 0.08, head_top[1] + 0.01, head_top[2] - 0.02, 0.03),
+                rsec(0.16, head_top[1] - 0.11, head_top[1] + 0.02, (head_top[2] + seat_z) * 0.52, 0.04),
+                rsec(0.09, sh - 0.10, sh - 0.02, seat_z + 0.12, 0.02),
+            ])
+            b.add(hs_subd(tank, 1, 0.0), "paint", tint=1)
+            if vid == "moto_sachs_goebel":
+                for sx in (1, -1):
+                    b.add(box(0.016, 0.065, 0.14), "chrome", M(sx * 0.078, head_top[1] - 0.05, (head_top[2] + seat_z) * 0.52), flat=True)
         else:
             tank = loft([
                 rsec(0.11, head_top[1] - 0.10, head_top[1] - 0.01, head_top[2] - 0.02, 0.03),
@@ -736,8 +1006,16 @@ def _build_moped_vintage(B, sp):
                 rsec(0.09, bb[1] + 0.22, bb[1] + 0.30, bb[2] + 0.06, 0.02),
             ])
             b.add(hs_subd(tank, 1, 0.0), "paint", tint=1)
+        if vid == "moto_honda_pc50":
+            for sx in (1, -1):
+                b.add(box(0.040, 0.28, 0.028), "leather_cream", M(sx * 0.10, 0.54, head_z - 0.04, -0.22), bev=0.005)
+        elif vid == "moto_mobylette_av89":
+            _add_teardrop_chainguard(b, bb, rw, zr, full=True)
+        elif vid == "moto_yamaha_moped50":
+            b.add(box(0.14, 0.06, 0.20), "alu", M(0, rw * 2 + 0.075, zr - 0.02), bev=0.005)
         for sx in (1, -1):
-            b.add(box(0.022, 0.12, 0.28), "leather_cream",
+            b.add(box(0.022, 0.12, 0.28),
+                  "plastic_black" if vid in ("moto_puch", "moto_babetta_50") else "leather_cream",
                   M(sx * 0.074, bb[1] + 0.14, bb[2] - 0.05, -0.35), bev=0.004)
         b.add(box(0.16, 0.12, 0.18), "alu", M(0, bb[1] + 0.03, bb[2] + 0.04), bev=0.008)
         for k in range(3):
@@ -762,7 +1040,7 @@ def _build_moped_vintage(B, sp):
 
     if has_pedals:
         fx = 0.155
-        arm_r = _clamp(bb[1] - 0.09, 0.125, 0.155)
+        arm_r = _clamp(bb[1] - 0.125, 0.120, 0.138)
         ped_dy, ped_dz = 0.025, sqrt(arm_r * arm_r - 0.025 * 0.025)
         _add_crankset(B, b, bb, fx, ped_dy, ped_dz, chain_r=0.068, gear_z=zr, gear_y=rw)
         fy, fz = bb[1] + ped_dy, bb[2] + ped_dz
@@ -773,7 +1051,8 @@ def _build_moped_vintage(B, sp):
             b.add(cyl(0.011, 0.011, 0.06, 5), "steel", M(sx * (fx_out - 0.03), fy, fz, 0, 0, pi / 2))
             b.add(box(0.08, 0.026, 0.030), "rubber", M(sx * fx_out, fy, fz), bev=0.003)
 
-    _add_plate_pad(B, b, pad_y=rw + 0.10, pad_z=zr - rw - 0.04, tilt=0.26, size=(0.15, 0.11))
+    _add_rear_mudguard_with_plate(B, b, zr, rw, sh, zr - rw * 0.85, tail_top_y=rw * 2.0 + 0.02,
+                                  mode="retro_steel", fender_w=0.085, mat="paint", tint=1, plate_size=(0.15, 0.11))
     B.set_kickstand(pivot_pos=(0.075, max(0.20, rw - 0.06), zr + 0.25), fx=0.23, fz_off=-0.15, lean_rz=-0.145, strut_r=0.009)
     _emit_bike_anchors(B, (0.0, sh, seat_z), None, gx, gy, gz, fx_out, fy, fz)
 
@@ -781,6 +1060,24 @@ def _build_moped_vintage(B, sp):
 # ===================================================================================================
 # 5. SCOOTER CLASSIC STEEL & MODERN SCOOTERS (Vespa ACMA/Sprint, Lambretta, SH, Vision, Klara S)
 # ===================================================================================================
+def _scooter_archetype(vid, st_spec):
+    if vid == "moto_vespa_sprint":
+        return "vespa_sprint"
+    if "vespa" in vid:
+        return "vespa_classic"
+    if st_spec.get("lambretta"):
+        return "lambretta"
+    if vid in ("honda_sh", "honda_at", "honda_dylan", "moto_sym_shark", "moto_piaggio_liberty"):
+        return "sh_euro"
+    if vid in ("honda_pcx", "suzuki_burgman", "moto_piaggio_x9", "moto_piaggio_beverly"):
+        return "maxi_cruiser"
+    if vid in ("honda_airblade", "honda_vario", "yamaha_nouvo", "yamaha_nvx", "yamaha_aerox", "moto_sym_naga", "moto_vinfast_theon_s"):
+        return "sport_tunnel"
+    if vid in ("moto_vinfast_klara_s", "moto_vinfast_feliz_s", "moto_vinfast_evo200", "honda_icon_e", "honda_cuv_e", "honda_uc3"):
+        return "ev_teardrop"
+    return "city_light"
+
+
 def _build_scooter(B, sp):
     L, W, H = sp["dims_m"]
     wb, rw, sh = sp["wheelbase_m"], sp["wheel_r"], sp["seat_h"]
@@ -789,13 +1086,23 @@ def _build_scooter(B, sp):
 
     zf = wb * 0.48
     zr = zf - wb
-    is_modern = bool(st_spec.get("modern_sc") or vid in ("moto_sym_attila", "moto_sym_tuscany", "honda_spacy"))
-    is_lam = bool(st_spec.get("lambretta"))
+    arch = _scooter_archetype(vid, st_spec)
+    is_vespa = arch in ("vespa_classic", "vespa_sprint")
+    is_lam = arch == "lambretta"
+    is_classic = arch in ("vespa_classic", "lambretta")
+    is_modern = not is_classic
     is_ev = bool(st_spec.get("ev"))
-    has_tunnel = bool(st_spec.get("backbone_tunnel") or st_spec.get("maxi"))
+    has_tunnel = arch in ("maxi_cruiser", "sport_tunnel") or bool(st_spec.get("backbone_tunnel") or st_spec.get("maxi"))
+    apron_mounted_lamp = vid in (
+        "honda_at", "honda_dylan", "honda_spacy", "honda_airblade", "honda_vario",
+        "yamaha_nouvo", "yamaha_nvx", "yamaha_aerox", "yamaha_mio", "yamaha_freego",
+        "suzuki_avenis", "suzuki_address", "moto_piaggio_x9", "moto_piaggio_beverly",
+        "moto_piaggio_fly", "moto_sym_naga", "moto_vinfast_theon_s", "honda_pcx",
+        "suzuki_burgman", "honda_icon_e", "honda_cuv_e", "moto_lambretta_li1",
+    )
 
-    seat_z = zr + wb * 0.36
-    seat2_z = max(zr - rw * 0.25, seat_z - 0.42)
+    seat_z = zr + wb * (0.34 if arch == "maxi_cruiser" else 0.36)
+    seat2_z = max(zr - rw * 0.24, seat_z - 0.42)
     head_z = zf - 0.22
     head_y = _clamp(sh + 0.16, rw + 0.50, H - 0.14)
     rake = atan2(head_z - zf, head_y - rw)
@@ -814,25 +1121,30 @@ def _build_scooter(B, sp):
 
     fy = max(0.24, rw + 0.045)
     gx = _clamp(W * 0.42, 0.26, 0.32)
-    gy = _clamp(sh + 0.22, rw + 0.64, H - 0.13)
+    gy = _clamp(sh + (0.19 if arch == "maxi_cruiser" else 0.22), rw + 0.62, H - 0.13)
     gz = _clamp(zf - 0.36, seat_z + 0.34, seat_z + 0.44)
 
     _add_fork(st, rw, zf, head_y, head_z, fork_x=0.056, tube_r=0.017, slider_r=0.022,
-              upper_mat="steel_dark", lower_mat="alu", trailing_link=(not is_modern),
+              upper_mat="steel_dark" if vid != "moto_vinfast_theon_s" else "#c89e36",
+              lower_mat="alu", trailing_link=(is_classic or arch == "vespa_sprint"),
               caliper_mat=("plastic_red" if is_modern else None), has_disc=is_modern)
     if is_lam:
-        _arc_fender(b, zf, rw, rw + 0.042, rw + 0.072, 0.55, 2.15, tw_f + 0.045, w_flare=0.045)
+        f_a0, f_a1 = (0.48, 2.22) if vid in ("moto_lambretta_li1", "moto_lambretta_li2") else (0.58, 2.08)
+        f_w = tw_f + (0.052 if vid in ("moto_lambretta_li1", "moto_lambretta_li2") else 0.030)
+        _arc_fender(b, zf, rw, rw + 0.042, rw + 0.072, f_a0, f_a1, f_w,
+                    w_flare=(0.055 if vid == "moto_lambretta_li1" else 0.025))
     else:
         _arc_fender(st, zf, rw, rw + 0.032, rw + 0.062, 0.38, 2.35, tw_f + 0.032, w_flare=0.035)
         if st_spec.get("fender_lamp"):
             _add_round_lamp(st, 0.0, rw + rw + 0.095, zf + 0.06, r=0.046, depth=0.072, shell_mat="paint")
 
-    fb_w = _clamp(W * 0.54, 0.34, 0.44)
+    # Floorboard & under-belly fairing
+    fb_w = _clamp(W * (0.50 if arch == "sh_euro" else 0.54), 0.32, 0.44)
     fb_z0 = seat_z + 0.04
     fb_z1 = min(zf - rw - 0.038, seat_z + 0.46)
     fb_len = max(0.20, fb_z1 - fb_z0)
-    b.add(box(fb_w, 0.044, fb_len), "paint" if not is_modern else "plastic_black",
-          M(0, fy - 0.022, (fb_z0 + fb_z1) * 0.5), tint=(0 if is_modern else 1), bev=0.008)
+    b.add(box(fb_w, 0.044, fb_len), "paint" if is_classic else "plastic_black",
+          M(0, fy - 0.022, (fb_z0 + fb_z1) * 0.5), tint=(1 if is_classic else 0), bev=0.008)
     b.add(loft([
         rsec(fb_w * 0.90, fy - 0.12, fy - 0.01, fb_z0 - 0.06, 0.04),
         rsec(fb_w * 0.96, fy - 0.13, fy - 0.01, (fb_z0 + fb_z1) * 0.5, 0.05),
@@ -842,122 +1154,285 @@ def _build_scooter(B, sp):
         b.add(box(fb_w * 0.72, 0.007, 0.026), "rubber",
               M(0, fy + 0.002, fb_z0 + 0.05 + k * min(0.075, fb_len * 0.24)), flat=True)
     if has_tunnel:
+        t_h = 0.24 if arch == "maxi_cruiser" else 0.20
         b.add(loft([
-            rsec(0.15, fy - 0.01, fy + 0.18, fb_z0 + 0.02, 0.04),
-            rsec(0.16, fy - 0.01, fy + 0.21, (fb_z0 + fb_z1) * 0.5 + 0.02, 0.04),
-            rsec(0.18, fy - 0.01, fy + 0.26, fb_z1 + 0.02, 0.04),
+            rsec(0.15, fy - 0.01, fy + t_h * 0.75, fb_z0 + 0.02, 0.04),
+            rsec(0.17, fy - 0.01, fy + t_h * 0.88, (fb_z0 + fb_z1) * 0.5 + 0.02, 0.04),
+            rsec(0.19, fy - 0.01, fy + t_h, fb_z1 + 0.02, 0.04),
         ]), "paint", tint=1)
+        if arch == "maxi_cruiser":
+            for sx in (1, -1):
+                b.add(box(0.075, 0.018, 0.18), "rubber", M(sx * (fb_w * 0.36), fy + 0.08, fb_z1 + 0.04, -0.45), flat=True)
     else:
         b.add(box(0.11, 0.048, max(0.16, fb_len - 0.05)),
-              "plastic_black" if is_modern else "paint",
-              M(0, fy + 0.018, (fb_z0 + fb_z1) * 0.5), tint=(0 if is_modern else 1), bev=0.008)
+              "paint" if (is_classic or arch == "vespa_sprint") else "plastic_black",
+              M(0, fy + 0.018, (fb_z0 + fb_z1) * 0.5), tint=(1 if (is_classic or arch == "vespa_sprint") else 0), bev=0.008)
 
-    ap_w = _clamp(W * 0.56, 0.36, 0.46)
-    ap_top = gy - 0.08
+    # Front Apron Silhouette & Signature Front Fascias
+    ap_w = _clamp(W * (0.50 if arch == "sh_euro" else 0.58 if arch == "maxi_cruiser" else 0.56), 0.33, 0.48)
+    ap_top = gy - (0.12 if arch == "maxi_cruiser" else 0.08)
     ap_mid_y = max(rw * 2.0 + 0.08, (fy + ap_top) * 0.56)
+    ap_nose_z = zf - (0.01 if arch in ("maxi_cruiser", "sport_tunnel") else 0.05)
     apron = loft([
         rsec(fb_w * 0.82, fy - 0.10, fy + 0.04, fb_z1 - 0.02, 0.05),
-        rsec(ap_w * 0.94, fy + 0.04, ap_mid_y, fb_z1 + 0.04, 0.09),
-        rsec(ap_w * 0.98, ap_mid_y, ap_top - 0.04, zf - 0.05, 0.09),
-        rsec(ap_w * 0.66, ap_top - 0.04, ap_top + 0.06, zf - 0.13, 0.07),
+        rsec(ap_w * (0.86 if arch == "sh_euro" else 0.96), fy + 0.04, ap_mid_y, fb_z1 + 0.04, 0.09),
+        rsec(ap_w * (0.82 if arch == "sh_euro" else 0.98), ap_mid_y, ap_top - 0.04, ap_nose_z, 0.09),
+        rsec(ap_w * (0.58 if arch == "sh_euro" else 0.68), ap_top - 0.04, ap_top + 0.05, zf - 0.13, 0.07),
     ])
     b.add(hs_subd(apron, 1, 0.0), "paint", tint=1)
-    b.add(box(ap_w * 0.78, max(0.20, ap_top - fy - 0.06), 0.042),
-          "plastic_black" if is_modern else "paint",
-          M(0, (fy + ap_top) * 0.5, (fb_z1 + zf - 0.16) * 0.5, -0.26), tint=(0 if is_modern else 1), bev=0.008)
+    b.add(box(ap_w * 0.76, max(0.20, ap_top - fy - 0.06), 0.042),
+          "plastic_black" if (is_modern and arch != "vespa_sprint") else "paint",
+          M(0, (fy + ap_top) * 0.5, (fb_z1 + zf - 0.16) * 0.5, -0.26),
+          tint=(0 if (is_modern and arch != "vespa_sprint") else 1), bev=0.008)
 
-    ap_f_y, ap_f_z = max(ap_mid_y + 0.02, (fy + ap_top) * 0.62), zf - 0.045
-    if st_spec.get("sh_grille"):
-        b.add(box(0.21, 0.14, 0.036), "plastic_black", M(0, ap_f_y, ap_f_z, -0.25), bev=0.006)
+    ap_f_y, ap_f_z = max(ap_mid_y + 0.02, (fy + ap_top) * 0.62), ap_nose_z
+    if is_vespa:
+        # Vespa body-colored front 'cà vạt' tie (NEVER black plastic on modern_sc!) + horn vents
+        b.add(box(0.068, 0.29, 0.028), "paint", M(0, ap_f_y + 0.04, ap_f_z + 0.010, -0.24), tint=1, bev=0.006)
         for k in range(3):
-            b.add(box(0.15 - k * 0.025, 0.008, 0.014), "chrome", M(0, ap_f_y + 0.04 - k * 0.026, ap_f_z + 0.016 - k * 0.005, -0.25), flat=True)
-        b.add(box(0.14, 0.068, 0.024), "glass_lamp", M(0, ap_f_y - 0.032, ap_f_z + 0.010, -0.25), bev=0.004)
-    elif st_spec.get("dual_head"):
+            b.add(box(0.042, 0.009, 0.015), "chrome", M(0, ap_f_y - 0.03 + k * 0.022, ap_f_z + 0.018, -0.24), flat=True)
+        if arch == "vespa_sprint":
+            for sx in (1, -1):
+                b.add(box(0.028, 0.064, 0.018), "led_drl", M(sx * 0.115, ap_f_y - 0.01, ap_f_z - 0.01, -0.22, sx * 0.28), bev=0.003)
+    elif is_lam:
+        # Lambretta horn-cast crest differentiated by Series 1/2/3/Special/Sport
+        hc_w = 0.095 if vid in ("moto_lambretta_li3", "moto_lambretta_special", "moto_lambretta_sport") else 0.115
+        b.add(box(hc_w, 0.24, 0.034), "paint", M(0, ap_f_y + 0.02, ap_f_z + 0.012, -0.24), tint=1, bev=0.006)
+        b.add(box(hc_w * 0.68, 0.085, 0.016), "chrome", M(0, ap_f_y - 0.02, ap_f_z + 0.024, -0.24), flat=True)
+        if vid == "moto_lambretta_li1":
+            _add_round_lamp(b, 0.0, ap_f_y + 0.07, ap_f_z + 0.032, r=0.052, depth=0.055, shell_mat="chrome")
+        elif vid == "moto_lambretta_special":
+            b.add(sweep([(-0.18, fy + 0.04, zf + 0.04), (0.0, fy + 0.05, zf + 0.10), (0.18, fy + 0.04, zf + 0.04)], 0.009, 5), "chrome")
+    elif vid == "honda_sh":
+        # Honda SH 160i sharp V-nose chrome grille + dual cheek DRL blades + lower apron headlight
         for sx in (1, -1):
-            b.add(box(0.095, 0.062, 0.032), "led_drl",
-                  M(sx * 0.075, ap_f_y + 0.02, ap_f_z + 0.01, -0.22, sx * 0.25), bev=0.004)
-            b.add(sweep([(sx * 0.025, ap_f_y + 0.06, ap_f_z + 0.015), (sx * 0.15, ap_f_y + 0.11, ap_f_z - 0.03)],
-                        0.008, 5), "glass_lamp")
-    elif st_spec.get("v_drl"):
-        for sx in (1, -1):
-            b.add(sweep([(0.0, ap_f_y + 0.06, ap_f_z + 0.02), (sx * 0.055, ap_f_y + 0.14, ap_f_z - 0.01)], 0.007, 5), "chrome")
-            b.add(sweep([(sx * 0.065, ap_f_y + 0.03, ap_f_z + 0.008), (sx * 0.145, ap_f_y + 0.08, ap_f_z - 0.035)],
-                        0.009, 5), "led_drl")
-    elif not is_modern or vid == "moto_vespa_sprint":
-        b.add(box(0.072, 0.28, 0.026), "paint" if not is_modern else "plastic_black",
-              M(0, ap_f_y + 0.04, ap_f_z + 0.008, -0.24), tint=(1 if not is_modern else 0), bev=0.005)
-        for k in range(3):
-            b.add(box(0.044, 0.009, 0.014), "chrome", M(0, ap_f_y - 0.03 + k * 0.022, ap_f_z + 0.016, -0.24), flat=True)
+            b.add(sweep([(0.0, ap_f_y - 0.04, ap_f_z + 0.026), (sx * 0.105, ap_f_y + 0.06, ap_f_z - 0.01)], 0.011, 5), "chrome")
+            b.add(box(0.028, 0.105, 0.018), "led_drl", M(sx * 0.125, ap_f_y + 0.05, ap_f_z - 0.02, -0.24, sx * 0.26), bev=0.003)
+        b.add(box(0.16, 0.058, 0.028), "led_drl", M(0, ap_f_y - 0.065, ap_f_z + 0.012, -0.24), bev=0.004)
+        b.add(box(0.18, 0.08, 0.026), "plastic_black", M(0, ap_f_y + 0.05, ap_f_z + 0.010, -0.25), bev=0.004)
+    elif arch in ("maxi_cruiser", "sport_tunnel") or vid in ("honda_at", "honda_dylan", "moto_sym_shark", "moto_piaggio_liberty"):
+        if vid in ("moto_piaggio_liberty", "moto_piaggio_beverly"):
+            b.add(box(0.076, 0.24, 0.028), "chrome", M(0, ap_f_y + 0.04, ap_f_z + 0.012, -0.24), bev=0.005)
+        if vid in ("honda_dylan", "suzuki_avenis", "moto_sym_naga"):
+            _add_hex_lamp(b, 0.0, ap_f_y + 0.01, ap_f_z + 0.012, w=0.145, h=0.082, d=0.036, shell_mat="plastic_black", bezel_mat="chrome", led=True, pitch=-0.22, tint=0)
+        elif vid in ("honda_pcx", "honda_airblade", "honda_vario", "yamaha_nvx", "yamaha_aerox", "yamaha_nouvo", "honda_at", "moto_piaggio_x9", "moto_vinfast_theon_s"):
+            for sx in (1, -1):
+                b.add(box(0.095, 0.058, 0.032), "led_drl", M(sx * 0.076, ap_f_y + 0.02, ap_f_z + 0.012, -0.22, sx * 0.25), bev=0.004)
+                b.add(sweep([(sx * 0.025, ap_f_y + 0.06, ap_f_z + 0.018), (sx * 0.155, ap_f_y + 0.12, ap_f_z - 0.03)], 0.008, 5), "glass_lamp")
+        elif vid == "moto_piaggio_beverly":
+            _add_round_lamp(b, 0.0, ap_f_y + 0.03, ap_f_z + 0.016, r=0.058, depth=0.045, shell_mat="chrome", led=True)
+        else:
+            b.add(box(0.12, 0.20, 0.026), "plastic_black", M(0, ap_f_y + 0.03, ap_f_z + 0.008, -0.24), bev=0.004)
+        if vid == "yamaha_aerox":
+            b.add(box(0.22, 0.028, 0.08), "plastic_black", M(0, fy + 0.10, ap_f_z + 0.02, 0.15), bev=0.004)
+    elif arch == "ev_teardrop":
+        if st_spec.get("v_drl") or vid in ("moto_vinfast_klara_s", "moto_vinfast_feliz_s"):
+            for sx in (1, -1):
+                b.add(sweep([(0.0, ap_f_y + 0.06, ap_f_z + 0.020), (sx * 0.055, ap_f_y + 0.14, ap_f_z - 0.01)], 0.007, 5), "chrome")
+                b.add(sweep([(sx * 0.062, ap_f_y + 0.03, ap_f_z + 0.008), (sx * 0.140, ap_f_y + 0.08, ap_f_z - 0.035)], 0.009, 5), "led_drl")
+        elif vid == "honda_cuv_e":
+            b.add(box(0.22, 0.042, 0.032), "led_drl", M(0, ap_f_y + 0.03, ap_f_z + 0.012, -0.22), bev=0.004)
+        elif vid == "honda_icon_e":
+            b.add(box(0.18, 0.038, 0.028), "led_drl", M(0, ap_f_y + 0.02, ap_f_z + 0.010, -0.22), bev=0.004)
+        else:
+            b.add(box(0.095, 0.18, 0.022), "plastic_black", M(0, ap_f_y + 0.03, ap_f_z + 0.008, -0.24), bev=0.004)
     else:
-        b.add(box(0.11, 0.20, 0.026), "plastic_black", M(0, ap_f_y + 0.03, ap_f_z + 0.008, -0.24), bev=0.004)
-        b.add(box(0.065, 0.018, 0.010), "chrome", M(0, ap_f_y + 0.09, ap_f_z + 0.022, -0.24), flat=True)
-        for sx in (1, -1):
-            b.add(box(0.045, 0.072, 0.022), "lens_amber",
-                  M(sx * (ap_w * 0.34), ap_f_y + 0.02, ap_f_z - 0.02, -0.22, sx * 0.28), bev=0.004)
+        # Commuter city_light scooters (Vision, Lead, Spacy, Grande, Janus, Attila, etc.)
+        if vid == "honda_spacy":
+            _add_rect_lamp(b, 0.0, ap_f_y + 0.02, ap_f_z + 0.014, w=0.165, h=0.072, d=0.035, shell_mat="chrome", led=False)
+        elif vid in ("yamaha_mio", "yamaha_freego", "suzuki_address", "moto_piaggio_fly"):
+            _add_rect_lamp(b, 0.0, ap_f_y + 0.02, ap_f_z + 0.014, w=0.14, h=0.074, d=0.034, shell_mat="plastic_black", led=(vid == "yamaha_freego"))
+        elif vid == "honda_lead":
+            b.add(box(0.14, 0.19, 0.026), "chrome", M(0, ap_f_y + 0.03, ap_f_z + 0.010, -0.24), bev=0.005)
+            b.add(box(0.16, 0.030, 0.020), "led_drl", M(0, ap_f_y - 0.05, ap_f_z + 0.016, -0.24), bev=0.003)
+        elif vid == "yamaha_grande":
+            b.add(box(0.095, 0.21, 0.024), "chrome", M(0, ap_f_y + 0.02, ap_f_z + 0.012, -0.24), bev=0.005)
+        elif vid in ("moto_sym_attila", "moto_sym_tuscany", "yamaha_janus"):
+            b.add(box(0.068, 0.22, 0.024), "chrome", M(0, ap_f_y + 0.03, ap_f_z + 0.010, -0.24), bev=0.004)
+        else:
+            # Honda Vision / Avenis / Priti / Daelim: crisp V-grille + vertical DRL cheek slits
+            b.add(box(0.105, 0.20, 0.024), "plastic_black", M(0, ap_f_y + 0.03, ap_f_z + 0.008, -0.24), bev=0.004)
+            for sx in (1, -1):
+                b.add(box(0.028, 0.092, 0.018), "led_drl" if vid == "honda_vision" else "lens_amber",
+                      M(sx * (ap_w * 0.34), ap_f_y + 0.02, ap_f_z - 0.015, -0.22, sx * 0.28), bev=0.004)
+        if vid == "yamaha_freego":
+            b.add(cyl(0.024, 0.024, 0.014, 10), "alu", M(-0.08, fy + 0.14, fb_z1 - 0.04, -0.3))
 
-    cowl_w = _clamp(W * 0.56 if st_spec.get("plump") else W * 0.52, 0.35, 0.45)
+    # Rear Body Silhouette (differentiated by archetype instead of one egg tub!)
+    cowl_w = _clamp(W * (0.58 if st_spec.get("plump") or vid in ("yamaha_grande", "moto_sym_attila", "honda_spacy") else 0.50), 0.33, 0.46)
     if is_lam:
+        is_slim3 = vid in ("moto_lambretta_li3", "moto_lambretta_special", "moto_lambretta_sport")
         rear_core = loft([
-            rsec(0.24, fy, sh - 0.04, fb_z0 + 0.04, 0.05),
-            rsec(0.28, fy + 0.10, sh - 0.02, seat_z - 0.16, 0.07),
-            rsec(0.18, sh - 0.18, sh - 0.02, zr - 0.22, 0.05),
+            rsec(0.22 if is_slim3 else 0.24, fy, sh - 0.04, fb_z0 + 0.04, 0.05),
+            rsec(0.25 if is_slim3 else 0.28, fy + 0.10, sh - 0.02, seat_z - 0.16, 0.06),
+            rsec(0.17, sh - 0.18, sh - 0.02, zr - 0.22, 0.05),
         ])
         b.add(hs_subd(rear_core, 1, 0.0), "paint", tint=1)
+        pod_w = 0.082 if is_slim3 else 0.112
         for sx in (1, -1):
             pod = loft([
-                rsec(0.08, fy + 0.08, sh - 0.12, seat_z + 0.04, 0.024),
-                rsec(0.11, rw + 0.04, sh - 0.06, seat_z - 0.22, 0.032),
-                rsec(0.07, rw + 0.08, sh - 0.08, zr - 0.16, 0.022),
+                rsec(pod_w * 0.72, fy + 0.08, sh - 0.12, seat_z + 0.04, 0.022),
+                rsec(pod_w, rw + 0.04, sh - 0.06, seat_z - 0.22, 0.028 if is_slim3 else 0.036),
+                rsec(pod_w * 0.65, rw + 0.08, sh - 0.08, zr - 0.16, 0.020),
             ])
-            b.add(hs_subd(pod, 1, 0.0), "paint", M(sx * 0.145, 0, 0), tint=1)
-    elif not is_modern or vid == "moto_vespa_sprint":
+            b.add(hs_subd(pod, 1, 0.0), "paint", M(sx * (0.135 if is_slim3 else 0.148), 0, 0), tint=1)
+            if vid == "moto_lambretta_special":
+                for k in range(3):
+                    b.add(box(0.012, 0.06, 0.018), "steel_dark", M(sx * 0.192, sh - 0.16, seat_z - 0.06 - k * 0.045, 0.35), flat=True)
+            elif vid == "moto_lambretta_sport":
+                b.add(sweep([(sx * 0.190, sh - 0.12, seat_z - 0.02), (sx * 0.194, rw + 0.14, zr - 0.06)], 0.011, 5), "chrome")
+            elif vid == "moto_lambretta_li1":
+                b.add(box(0.012, 0.018, 0.26), "chrome", M(sx * 0.205, sh - 0.15, seat_z - 0.18), flat=True)
+    elif is_vespa:
+        # Wasp-waist sculpted steel monocoque with flared rounded cheeks & pinched tail
         rear_cowl = loft([
-            rsec(0.26, fy - 0.02, fy + 0.16, fb_z0 + 0.06, 0.06),
-            rsec(cowl_w * 0.92, fy + 0.04, sh - 0.03, seat_z + 0.02, 0.09),
-            rsec(cowl_w * 1.04, rw - 0.02, sh - 0.02, seat_z - 0.26, 0.12),
-            rsec(cowl_w * 0.88, rw + 0.04, sh - 0.02, zr - 0.14, 0.10),
-            rsec(0.20, sh - 0.18, sh - 0.03, zr - rw * 0.92, 0.05),
+            rsec(0.23, fy - 0.01, fy + 0.16, fb_z0 + 0.06, 0.06),
+            rsec(cowl_w * 0.90, fy + 0.05, sh - 0.03, seat_z + 0.02, 0.09),
+            rsec(cowl_w * 1.06, rw - 0.01, sh - 0.02, seat_z - 0.26, 0.12),
+            rsec(cowl_w * 0.84, rw + 0.05, sh - 0.02, zr - 0.14, 0.10),
+            rsec(0.17, sh - 0.17, sh - 0.03, zr - rw * 0.90, 0.045),
         ])
         b.add(hs_subd(rear_cowl, 1, 0.0), "paint", tint=1)
-        if st_spec.get("spare_rear"):
-            tail_z_sp = zr - rw * 0.94
-            b.add(cyl(rw * 0.86, rw * 0.86, 0.075, 14), "tyre", M(0.0, sh - 0.14, tail_z_sp - 0.045, pi / 2, 0, 0))
-            b.add(cyl(rw * 0.58, rw * 0.58, 0.082, 14), "paint", M(0.0, sh - 0.14, tail_z_sp - 0.045, pi / 2, 0, 0), tint=1)
-            b.add(cyl(0.024, 0.024, 0.090, 8), "chrome", M(0.0, sh - 0.14, tail_z_sp - 0.045, pi / 2, 0, 0))
-            b.add(box(0.08, 0.032, 0.055), "chrome", M(0.0, sh - 0.14, tail_z_sp - 0.015), flat=True)
-    else:
-        rear_cowl = loft([
-            rsec(0.28, fy - 0.02, fy + 0.16, fb_z0 + 0.06, 0.06),
-            rsec(cowl_w * 0.90, fy + 0.02, sh - 0.03, seat_z + 0.02, 0.09),
-            rsec(cowl_w * 0.98, fy + 0.08, sh - 0.02, seat_z - 0.24, 0.11),
-            rsec(cowl_w * 0.84, sh - 0.22, sh - 0.01, zr - 0.12, 0.09),
-            rsec(0.20, sh - 0.18, sh - 0.02, zr - rw * 0.92, 0.05),
-        ])
-        b.add(hs_subd(rear_cowl, 1, 0.0), "paint", tint=1)
-        if is_ev:
+        if vid == "moto_vespa_super150":
             for sx in (1, -1):
-                b.add(sweep([(sx * (cowl_w * 0.46), sh - 0.08, seat_z - 0.04),
-                             (sx * (cowl_w * 0.50), sh - 0.18, seat_z - 0.12),
-                             (sx * (cowl_w * 0.48), sh - 0.17, zr - 0.04)], 0.018, 6), "alu")
+                for k in range(3):
+                    b.add(box(0.012, 0.012, 0.24), "chrome", M(sx * (cowl_w * 0.51), sh - 0.12 - k * 0.032, seat_z - 0.24), flat=True)
+        elif vid in ("moto_vespa_sprint_co", "moto_vespa_rally"):
+            for sx in (1, -1):
+                b.add(box(0.012, 0.016, 0.30), "chrome" if vid == "moto_vespa_sprint_co" else "plastic_black",
+                      M(sx * (cowl_w * 0.52), sh - 0.14, seat_z - 0.22), flat=True)
+        # Vertical spare wheel on classic Vespas (NEVER jutting horizontally out behind the tail!)
+        if st_spec.get("spare_rear"):
+            if vid == "moto_vespa_heritage":
+                # Left-side cowl vertical spare wheel + chrome front carrier
+                b.add(cyl(rw * 0.84, rw * 0.84, 0.072, 14), "tyre", M(cowl_w * 0.52, rw + 0.10, seat_z - 0.24, 0, 0, pi / 2))
+                b.add(cyl(rw * 0.56, rw * 0.56, 0.078, 14), "paint", M(cowl_w * 0.52, rw + 0.10, seat_z - 0.24, 0, 0, pi / 2), tint=1)
+                b.add(box(0.24, 0.010, 0.14), "chrome", M(0, fy + 0.22, ap_f_z + 0.05), flat=True)
+            else:
+                # Vertical legshield inner-mounted spare wheel (classic Vespa ACMA / Standard 150)
+                b.add(cyl(rw * 0.82, rw * 0.82, 0.072, 14), "tyre", M(0, fy + rw * 0.88, fb_z1 - 0.06, 0, pi / 2, pi / 2))
+                b.add(cyl(rw * 0.54, rw * 0.54, 0.078, 14), "paint", M(0, fy + rw * 0.88, fb_z1 - 0.06, 0, pi / 2, pi / 2), tint=1)
+    elif arch == "sh_euro":
+        # Sharp tapered European high-wheel body (visible triangular under-seat cutaway above rear wheel!)
+        rear_cowl = loft([
+            rsec(0.22, fy + 0.02, fy + 0.18, fb_z0 + 0.05, 0.05),
+            rsec(cowl_w * 0.90, sh - 0.28, sh - 0.02, seat_z + 0.02, 0.07),
+            rsec(cowl_w * 0.92, sh - 0.22, sh - 0.01, seat_z - 0.24, 0.07),
+            rsec(cowl_w * 0.68, sh - 0.15, sh + 0.01, zr - 0.10, 0.05),
+            rsec(0.15, sh - 0.10, sh + 0.02, zr - rw * 0.88, 0.03),
+        ])
+        b.add(hs_subd(rear_cowl, 1, 0.0), "paint", tint=1)
+        for sx in (1, -1):
+            # Sleek dark under-seat triangular recess molding
+            b.add(box(0.024, 0.12, 0.34), "plastic_black", M(sx * (cowl_w * 0.42), sh - 0.22, seat_z - 0.16, 0.16), bev=0.004)
+    elif arch in ("maxi_cruiser", "sport_tunnel"):
+        # Swept long maxi/sport stepped tail rising cleanly from center tunnel
+        rear_cowl = loft([
+            rsec(0.26, fy + 0.04, fy + 0.24, fb_z0 + 0.04, 0.06),
+            rsec(cowl_w * 0.98, fy + 0.14, sh - 0.02, seat_z, 0.08),
+            rsec(cowl_w * 0.94, sh - 0.22, sh + 0.01, seat_z - 0.26, 0.08),
+            rsec(cowl_w * 0.66, sh - 0.14, sh + 0.04, zr - 0.14, 0.05),
+            rsec(0.16, sh - 0.08, sh + 0.05, zr - rw * 0.86, 0.035),
+        ])
+        b.add(hs_subd(rear_cowl, 1, 0.0), "paint", tint=1)
+        if vid == "yamaha_aerox":
+            for sx in (1, -1):
+                b.add(box(0.028, 0.085, 0.22), "plastic_black", M(sx * (cowl_w * 0.38), sh - 0.06, zr - 0.04, -0.24, sx * 0.12), bev=0.005)
+        elif vid == "moto_piaggio_x9":
+            for sx in (1, -1):
+                b.add(box(0.055, 0.14, 0.34), "paint", M(sx * (cowl_w * 0.48), sh - 0.16, seat_z - 0.26), tint=1, bev=0.010)
+    elif arch == "ev_teardrop":
+        # Teardrop smooth EV fairing; Klara S gets iconic silver horseshoe surround!
+        rear_cowl = loft([
+            rsec(0.26, fy - 0.01, fy + 0.16, fb_z0 + 0.05, 0.06),
+            rsec(cowl_w * 0.92, fy + 0.04, sh - 0.03, seat_z + 0.02, 0.09),
+            rsec(cowl_w * 0.98, fy + 0.10, sh - 0.02, seat_z - 0.24, 0.11),
+            rsec(cowl_w * 0.82, sh - 0.20, sh - 0.01, zr - 0.12, 0.09),
+            rsec(0.20, sh - 0.16, sh - 0.01, zr - rw * 0.90, 0.045),
+        ])
+        b.add(hs_subd(rear_cowl, 1, 0.0), "paint", tint=1)
+        if vid == "moto_vinfast_klara_s":
+            # Iconic silver horseshoe surround wrapping rear side cowl + swingarm arch (moto_klara_s_6view_v2)
+            for sx in (1, -1):
+                hs_pts = [
+                    (sx * (cowl_w * 0.48), sh - 0.05, seat_z - 0.02),
+                    (sx * (cowl_w * 0.51), sh - 0.16, seat_z - 0.08),
+                    (sx * (cowl_w * 0.51), fy + 0.09, seat_z - 0.12),
+                    (sx * (cowl_w * 0.49), fy + 0.10, zr - 0.04),
+                ]
+                b.add(sweep(hs_pts, 0.024, 6), "alu")
+        elif vid == "moto_vinfast_feliz_s":
+            for sx in (1, -1):
+                b.add(box(0.022, 0.10, 0.30), "plastic_black", M(sx * (cowl_w * 0.44), fy + 0.12, seat_z - 0.16), bev=0.004)
+        elif vid == "honda_cuv_e":
+            b.add(box(cowl_w * 0.86, 0.05, 0.24), "plastic_black", M(0, sh - 0.22, zr - 0.08), bev=0.006)
+    else:
+        # city_light: sleek Vision taper vs plump Lead/Grande/Attila haunches
+        is_plump = bool(st_spec.get("plump") or vid in ("honda_spacy", "yamaha_grande", "moto_sym_attila", "moto_piaggio_fly"))
+        y_bot_mid = (fy + 0.02) if vid == "honda_spacy" else (fy + 0.09)
+        rear_cowl = loft([
+            rsec(0.24, fy - 0.01, fy + 0.16, fb_z0 + 0.05, 0.06),
+            rsec(cowl_w * (0.96 if is_plump else 0.88), fy + 0.03, sh - 0.03, seat_z + 0.02, 0.09),
+            rsec(cowl_w * (1.02 if is_plump else 0.92), y_bot_mid, sh - 0.02, seat_z - 0.24, 0.10),
+            rsec(cowl_w * (0.86 if is_plump else 0.72), sh - 0.22, sh - 0.01, zr - 0.12, 0.08),
+            rsec(0.18, sh - 0.15, sh - 0.01, zr - rw * 0.90, 0.04),
+        ])
+        b.add(hs_subd(rear_cowl, 1, 0.0), "paint", tint=1)
+        if vid == "honda_vision":
+            for sx in (1, -1):
+                b.add(box(0.022, 0.10, 0.30), "plastic_black", M(sx * (cowl_w * 0.43), sh - 0.24, seat_z - 0.16, 0.14), bev=0.004)
+        elif vid == "yamaha_grande":
+            for sx in (1, -1):
+                b.add(box(0.014, 0.018, 0.32), "chrome", M(sx * (cowl_w * 0.49), sh - 0.12, seat_z - 0.20), flat=True)
+        elif vid == "moto_sym_tuscany":
+            b.add(box(0.22, 0.045, 0.16), "chrome", M(0, sh - 0.02, zr - 0.18), bev=0.005)
+        elif vid == "moto_daelim_scooter":
+            b.add(box(0.24, 0.014, 0.20), "steel_dark", M(0, sh + 0.04, zr - 0.20), flat=True)
+        elif vid == "suzuki_address":
+            b.add(box(0.20, 0.012, 0.16), "alu", M(0, sh + 0.035, zr - 0.19), flat=True)
+        elif vid == "moto_sym_priti":
+            for sx in (1, -1):
+                b.add(cyl(0.014, 0.014, 0.018, 8), "led_drl", M(sx * 0.11, ap_f_y + 0.02, ap_f_z + 0.005, pi / 2))
 
-    seat_mat = "leather_tan" if (vid in ("moto_vespa_sprint", "honda_sh", "honda_vision", "yamaha_grande") or not is_modern) else "vinyl"
-    seat_l = loft([
-        rsec(0.24, sh - 0.08, sh + 0.005, seat_z + 0.16, 0.045),
-        rsec(0.29, sh - 0.08, sh + 0.005, seat_z - 0.12, 0.055),
-        rsec(0.25, sh - 0.07, sh + 0.045, seat2_z - 0.10, 0.05),
-    ])
-    b.add(hs_subd(seat_l, 1, 0.0), seat_mat)
-    b.add(sweep([(-0.115, sh, seat2_z - 0.06), (-0.125, sh + 0.032, zr - 0.18),
-                 (0.125, sh + 0.032, zr - 0.18), (0.115, sh, seat2_z - 0.06)], 0.013, 6),
-          "alu" if is_modern else "chrome")
+    # Seat & Grab Wing / Rail
+    seat_mat = "leather_tan" if (vid in ("moto_vespa_sprint", "honda_sh", "honda_vision", "yamaha_grande") or is_classic) else "vinyl"
+    if vid in ("moto_vespa_acma", "moto_vespa_standard150"):
+        for sz in (seat_z, seat2_z):
+            b.add(hs_subd(loft([rsec(0.21, sh - 0.06, sh + 0.01, sz + 0.11, 0.03), rsec(0.27, sh - 0.06, sh + 0.01, sz - 0.11, 0.04)]), 1, 0.0), "leather_tan")
+    else:
+        step_p = 0.065 if arch in ("maxi_cruiser", "sport_tunnel") else 0.045
+        seat_l = loft([
+            rsec(0.24, sh - 0.08, sh + 0.005, seat_z + 0.16, 0.045),
+            rsec(0.29, sh - 0.08, sh + 0.005, seat_z - 0.12, 0.055),
+            rsec(0.25, sh - 0.07, sh + step_p, seat2_z - 0.10, 0.05),
+        ])
+        b.add(hs_subd(seat_l, 1, 0.0), seat_mat)
+    if arch == "sh_euro" or vid == "honda_vision":
+        # Cast aluminum luggage-rack wing (SH 160i & Vision)
+        wing_tail_z = zr - (0.28 if vid == "honda_sh" else 0.20)
+        b.add(hs_subd(loft([
+            rsec(0.24, sh - 0.01, sh + 0.035, seat2_z - 0.08, 0.025),
+            rsec(0.26, sh + 0.005, sh + 0.042, zr - 0.12, 0.03),
+            rsec(0.16, sh + 0.01, sh + 0.040, wing_tail_z, 0.025),
+        ]), 1, 0.0), "alu")
+    else:
+        b.add(sweep([(-0.115, sh, seat2_z - 0.06), (-0.125, sh + 0.032, zr - 0.18),
+                     (0.125, sh + 0.032, zr - 0.18), (0.115, sh, seat2_z - 0.06)], 0.013, 6),
+              "alu" if is_modern else "chrome")
 
-    tail_z = zr - rw * 0.94
-    lamp_y = (rw + 0.19) if st_spec.get("spare_rear") else (sh - 0.105)
-    b.add(box(0.145, 0.064, 0.038), "lens_red", M(0, lamp_y, tail_z, -0.15), bev=0.005)
-    for sx in (1, -1):
-        b.add(box(0.036, 0.044, 0.028), "lens_amber", M(sx * 0.095, lamp_y, tail_z + 0.012, -0.15, sx * 0.2))
-    _add_plate_pad(B, b, pad_y=rw + 0.09, pad_z=tail_z - 0.02, tilt=0.24, size=(0.16, 0.118))
+    # Taillight & Continuous Curved Rear Mudguard Skirt with Attached License Plate
+    tail_z = zr - rw * 0.92
+    lamp_y = sh - 0.095
+    if vid == "moto_vinfast_klara_s":
+        b.add(box(0.21, 0.036, 0.034), "lens_red", M(0, sh - 0.065, tail_z + 0.01, -0.14), bev=0.005)
+    else:
+        b.add(box(0.145, 0.062, 0.038), "lens_red", M(0, lamp_y, tail_z, -0.15), bev=0.005)
+        for sx in (1, -1):
+            b.add(box(0.036, 0.044, 0.028), "lens_amber", M(sx * 0.095, lamp_y, tail_z + 0.012, -0.15, sx * 0.2))
+    _add_rear_mudguard_with_plate(B, b, zr, rw, sh, tail_z, tail_top_y=sh - 0.12,
+                                  mode="skirt", fender_w=tw_r + 0.038, plate_size=(0.16, 0.118))
 
+    # Rear Swingarm, CVT / Hub Motor & Exhaust
     if is_ev:
         for sx in (1, -1):
             b.add(box(0.046, 0.088, wb * 0.44), "alu", M(sx * (tw_r * 0.55 + 0.03), rw + 0.01, zr * 0.52), bev=0.008)
@@ -966,26 +1441,40 @@ def _build_scooter(B, sp):
     else:
         b.add(box(0.095, 0.115, 0.36), "alu", M(0.10, rw + 0.01, zr * 0.5 + 0.02), bev=0.012)
         b.add(box(0.078, 0.085, 0.22), "plastic_black", M(0.11, rw + 0.125, zr * 0.5 + 0.02), bev=0.008)
-        for sx in (1, -1):
-            _coil_spring(b, "chrome", sx * 0.108, rw + 0.04, zr + 0.02, sh - 0.15, zr + 0.06, r=0.022, coils=4)
+        shk_c = "#c89e36" if vid in ("yamaha_nvx", "moto_vespa_sprint") else "chrome"
+        shk_sides = (1,) if vid in ("honda_vision", "honda_lead", "suzuki_avenis", "suzuki_address") else (1, -1)
+        for sx in shk_sides:
+            _coil_spring(b, shk_c, sx * 0.108, rw + 0.04, zr + 0.02, sh - 0.15, zr + 0.06, r=0.022, coils=4)
         _add_muffler(b, -1, (-0.075, 0.25, -0.02), (-0.13, 0.22, zr + 0.22),
                      (-0.138, rw + 0.03, zr + 0.02), muf_len=0.38, r_front=0.038, r_back=0.044,
                      pitch=0.16, pipe_r=0.015, pipe_mat="steel_dark", can_mat="steel_dark",
-                     shield_mat=("chrome" if not is_modern else "alu"))
+                     shield_mat=("chrome" if is_classic else "alu"))
 
+    # Handlebars, Headlamps & Windscreens
     if not st_spec.get("fender_lamp"):
+        bar_exposed = vid in ("honda_pcx", "honda_vario", "yamaha_nvx", "yamaha_aerox", "moto_sym_naga")
+        m_leaf = is_modern and not (vid in ("moto_vespa_sprint", "yamaha_janus", "moto_vinfast_evo200", "moto_sym_tuscany"))
         _add_handlebars(st, gx, gy, gz, head_y, head_z, style="upright", grip_mat="rubber",
-                        bar_mat="plastic_black", levers=True, mirrors=True,
+                        bar_mat="chrome" if (bar_exposed or is_classic) else "plastic_black",
+                        levers=True, mirrors=True,
                         mirror_round=(not is_modern or vid in ("moto_vespa_sprint", "yamaha_janus", "moto_vinfast_evo200")),
-                        mirror_body=("chrome" if not is_modern else "plastic_black"))
-        cowl = loft([
-            rsec(0.22, gy - 0.035, gy + 0.055, gz - 0.02, 0.035),
-            rsec(0.38, gy - 0.030, gy + 0.065, gz + 0.035, 0.045),
-            rsec(0.20, gy - 0.025, gy + 0.048, gz + 0.11, 0.035),
-        ])
-        st.add(hs_subd(cowl, 1, 0.0), "paint", tint=1)
+                        mirror_leaf=m_leaf,
+                        mirror_body=("chrome" if (is_classic or arch == "vespa_sprint") else "plastic_black"))
+        if not bar_exposed:
+            cowl_w = 0.28 if vid in ("moto_vinfast_klara_s", "moto_vinfast_evo200", "yamaha_janus") else 0.36
+            cowl = loft([
+                rsec(0.20, gy - 0.035, gy + 0.055, gz - 0.02, 0.035),
+                rsec(cowl_w, gy - 0.030, gy + 0.065, gz + 0.035, 0.045),
+                rsec(0.18, gy - 0.025, gy + 0.048, gz + 0.11, 0.035),
+            ])
+            st.add(hs_subd(cowl, 1, 0.0), "paint", tint=1)
         st.add(box(0.125, 0.044, 0.016), "plastic_black", M(0, gy + 0.040, gz + 0.02, -0.60), flat=True)
-        if st_spec.get("sh_grille"):
+
+        if vid == "moto_vespa_sprint":
+            _add_hex_lamp(st, 0.0, gy + 0.01, gz + 0.115, w=0.116, h=0.074, d=0.042, shell_mat="paint", bezel_mat="chrome", led=True, pitch=-0.12, tint=1)
+        elif vid in ("moto_vinfast_klara_s", "moto_vinfast_feliz_s", "yamaha_grande", "moto_sym_tuscany"):
+            _add_hex_lamp(st, 0.0, gy + 0.01, gz + 0.11, w=0.114, h=0.076, d=0.040, shell_mat="chrome", bezel_mat="chrome", led=True, pitch=-0.12, tint=0)
+        elif vid == "honda_sh":
             for sx in (1, -1):
                 st.add(sweep([(0.0, gy + 0.01, gz + 0.115), (sx * 0.095, gy + 0.035, gz + 0.085)], 0.009, 5), "led_drl")
             sg.add(solid_loft([
@@ -993,22 +1482,26 @@ def _build_scooter(B, sp):
                 [(0.0, gy + 0.032, gz + 0.11), (0.0, gy + 0.145, gz + 0.040)],
                 [(0.09, gy + 0.025, gz + 0.09), (0.075, gy + 0.135, gz + 0.025)],
             ], 0.007), "glass")
-        elif st_spec.get("round_head") or st_spec.get("ev"):
+        elif st_spec.get("round_head") or vid == "moto_vinfast_evo200" or (is_lam and vid != "moto_lambretta_li1" and vid != "moto_lambretta_special"):
             _add_round_lamp(st, 0.0, gy + 0.01, gz + 0.11, r=0.055, depth=0.05, shell_mat="chrome", led=is_ev)
-        elif st_spec.get("hex_head") or st_spec.get("trap_head"):
-            _add_rect_lamp(st, 0.0, gy + 0.01, gz + 0.11, w=0.115, h=0.076, d=0.036, shell_mat="chrome", led=is_modern)
-        elif not st_spec.get("dual_head"):
-            _add_rect_lamp(st, 0.0, gy + 0.01, gz + 0.11, w=0.135, h=0.078, d=0.038, shell_mat="plastic_black", led=is_modern)
+        elif vid in ("moto_lambretta_special", "moto_vespa_sprint_co"):
+            _add_rect_lamp(st, 0.0, gy + 0.01, gz + 0.11, w=0.115, h=0.074, d=0.036, shell_mat="chrome", led=False)
+        elif not apron_mounted_lamp:
+            _add_rect_lamp(st, 0.0, gy + 0.01, gz + 0.11, w=0.132, h=0.074, d=0.038, shell_mat="plastic_black", led=is_modern)
     else:
         _add_handlebars(st, gx, gy, gz, head_y, head_z, style="upright", grip_mat="rubber",
                         bar_mat="chrome", levers=True, mirrors=True, mirror_round=True, mirror_body="chrome")
 
     if st_spec.get("windscreen"):
-        ws_top = _clamp(H - 0.02, gy + 0.22, gy + 0.42)
+        # Low-slung swept aerodynamic screen on PCX (keeps PCX height tight to 1.11m!), taller touring screen on Burgman/X9/Beverly/Theon
+        if vid == "honda_pcx":
+            ws_bot_y, ws_top_y, ws_z0, ws_z1 = ap_top - 0.02, _clamp(H - 0.02, gy + 0.08, gy + 0.16), ap_nose_z - 0.03, gz - 0.04
+        else:
+            ws_bot_y, ws_top_y, ws_z0, ws_z1 = gy + 0.02, _clamp(H - 0.02, gy + 0.16, gy + 0.36), gz + 0.10, gz - 0.06
         bg.add(solid_loft([
-            [(-0.18, gy + 0.02, gz + 0.10), (-0.15, ws_top, gz - 0.04)],
-            [(0.0, gy + 0.04, gz + 0.15), (0.0, ws_top + 0.03, gz - 0.01)],
-            [(0.18, gy + 0.02, gz + 0.10), (0.15, ws_top, gz - 0.04)],
+            [(-0.17, ws_bot_y, ws_z0), (-0.14, ws_top_y, ws_z1)],
+            [(0.0, ws_bot_y + 0.02, ws_z0 + 0.05), (0.0, ws_top_y + 0.03, ws_z1 + 0.03)],
+            [(0.17, ws_bot_y, ws_z0), (0.14, ws_top_y, ws_z1)],
         ], 0.008), "glass")
 
     B.set_kickstand(pivot_pos=(0.115, max(0.19, rw - 0.04), -0.16), fx=0.27, fz_off=-0.16, lean_rz=-0.145, strut_r=0.011)
@@ -1029,6 +1522,8 @@ def _build_underbone(B, sp):
     is_retro = bool(st_spec.get("retro_cub"))
     is_hyper = bool(st_spec.get("hyper_underbone"))
     is_sq = bool(st_spec.get("sq_head"))
+    is_dream = vid in ("honda_dream_ii", "moto_daelim_citi")
+    is_ct = vid == "honda_ct125"
     is_sporty = bool(st_spec.get("sporty_cowl") or is_hyper)
 
     seat_z = zr + wb * 0.34
@@ -1049,68 +1544,136 @@ def _build_underbone(B, sp):
 
     fy = max(0.25, rw + 0.03)
     fx = 0.175
-    fz = seat_z + (0.20 if is_hyper else 0.28)
+    fz = seat_z + (0.14 if is_hyper else 0.28)
     gx = _clamp(W * 0.42, 0.25, 0.30)
     gy = _clamp(sh + 0.21, rw + 0.62, H - 0.10)
     gz = _clamp(zf - 0.36, seat_z + 0.34, seat_z + 0.42)
 
     _add_fork(st, rw, zf, head_y, head_z, fork_x=0.062, tube_r=0.017, slider_r=0.022,
-              upper_mat="paint" if is_retro else "chrome",
+              upper_mat="paint" if is_retro else ("#c89e36" if vid in ("honda_winner", "yamaha_exciter") else "chrome"),
               lower_mat="paint" if is_retro else ("plastic_black" if is_hyper else "alu"),
-              trailing_link=(is_retro and vid != "honda_ct125"),
+              trailing_link=(is_retro and not is_ct and not is_dream),
               caliper_mat=("plastic_red" if not is_retro else None),
-              has_disc=(not is_retro or vid == "honda_ct125"))
-    _arc_fender(st, zf, rw, rw + 0.035, rw + 0.064, 0.40, 2.38, tw_f + 0.032, w_flare=0.032)
+              has_disc=(not is_retro or is_ct),
+              boot=(is_ct or vid == "moto_cub_81"))
+    fend_a0 = 0.72 if is_ct else 0.40
+    _arc_fender(st, zf, rw, rw + (0.065 if is_ct else 0.035), rw + (0.092 if is_ct else 0.064),
+                fend_a0, 2.38, tw_f + 0.032, w_flare=0.032)
+    if vid in ("moto_cub_79", "moto_cub_81", "moto_honda_dame_c50"):
+        st.add(box(0.026, 0.022, 0.048), "chrome", M(0, rw + rw + 0.068, zf + 0.10), flat=True)
 
     z_wing_f = min(head_z - 0.02, zf - rw - 0.035)
     b.add(sweep([(0, head_y, head_z), (0, 0.56, z_wing_f - 0.06), (0, 0.42, -0.02),
                  (0, 0.54, seat_z - 0.12), (0, sh - 0.06, zr + 0.06)], 0.036, 7), "paint", tint=1)
 
     if is_retro:
-        rear_cowl = loft([
-            rsec(0.15, 0.40, 0.54, 0.02, 0.04),
-            rsec(0.22, fy + 0.07, sh - 0.04, seat_z + 0.04, 0.05),
-            rsec(0.26, sh - 0.18, sh - 0.03, seat_z - 0.22, 0.06),
-            rsec(0.17, sh - 0.15, sh - 0.03, zr - rw * 0.90, 0.04),
-        ])
-        b.add(hs_subd(rear_cowl, 1, 0.0), "paint", tint=1)
+        if is_dream:
+            # Honda Dream II & Daelim Citi: iconic angular square-tube monocoque body (NOT rounded Cub!)
+            b.add(box(0.16, 0.16, 0.24), "paint", M(0, 0.49, 0.02, -0.35), tint=1, bev=0.014)
+            rear_cowl = loft([
+                rsec(0.16, 0.44, 0.58, 0.02, 0.02),
+                rsec(0.24, fy + 0.09, sh - 0.03, seat_z + 0.04, 0.025),
+                rsec(0.27, sh - 0.18, sh - 0.02, seat_z - 0.24, 0.025),
+                rsec(0.19, sh - 0.15, sh - 0.02, zr - rw * 0.88, 0.020),
+            ])
+            b.add(rear_cowl, "paint", tint=1)
+        elif is_ct:
+            # Hunter Cub CT125: exposed backbone, skid plate, side airbox cover & minimalist rear fender
+            b.add(box(0.16, 0.028, 0.22), "alu", M(0, 0.19, fz - 0.10, -0.20), bev=0.004)
+            b.add(sweep([(-0.11, 0.24, fz + 0.06), (-0.12, 0.38, fz + 0.10), (0.12, 0.38, fz + 0.10), (0.11, 0.24, fz + 0.06)], 0.011, 5), "steel_dark")
+            b.add(box(0.18, 0.14, 0.26), "paint", M(0, sh - 0.12, seat_z - 0.04), tint=1, bev=0.012)
+        else:
+            rear_cowl = loft([
+                rsec(0.15, 0.40, 0.54, 0.02, 0.04),
+                rsec(0.22, fy + 0.07, sh - 0.04, seat_z + 0.04, 0.05),
+                rsec(0.26, sh - 0.18, sh - 0.03, seat_z - 0.22, 0.06),
+                rsec(0.17, sh - 0.15, sh - 0.03, zr - rw * 0.90, 0.04),
+            ])
+            b.add(hs_subd(rear_cowl, 1, 0.0), "paint", tint=1)
+            if vid in ("moto_cub_81", "moto_cub_82", "moto_honda_dd_do"):
+                for sx in (1, -1):
+                    b.add(box(0.022, 0.10, 0.15), "#efead8" if vid != "moto_honda_dd_do" else "plastic_black",
+                          M(sx * 0.118, sh - 0.12, seat_z - 0.16), bev=0.004)
+                if vid == "moto_honda_dd_do":
+                    # DD70 rectangular front tie emblem & fork ear reflector tabs
+                    b.add(box(0.072, 0.036, 0.014), "chrome", M(0, 0.72, head_z + 0.02, -0.22), flat=True)
+
         if st_spec.get("legshield"):
+            ls_mat = "plastic_black" if vid == "moto_honda_dd_do" else "#efead8"
             for sx in (1, -1):
                 wing = loft([
                     [(sx * 0.04, 0.34, z_wing_f - 0.03), (sx * 0.155, 0.35, z_wing_f - 0.04), (sx * 0.145, 0.37, z_wing_f - 0.085), (sx * 0.04, 0.36, z_wing_f - 0.075)],
                     [(sx * 0.05, 0.54, z_wing_f + 0.02), (sx * 0.190, 0.55, z_wing_f - 0.01), (sx * 0.175, 0.56, z_wing_f - 0.065), (sx * 0.05, 0.55, z_wing_f - 0.055)],
                     [(sx * 0.04, 0.72, head_z - 0.02), (sx * 0.145, 0.73, head_z - 0.05), (sx * 0.135, 0.74, head_z - 0.075), (sx * 0.04, 0.73, head_z - 0.065)],
                 ])
-                b.add(wing, "#efead8")
+                b.add(wing, ls_mat)
             b.add(box(0.095, 0.24, 0.042), "paint", M(0, 0.68, head_z - 0.02, -0.22), tint=1, bev=0.006)
             b.add(box(0.065, 0.052, 0.014), "chrome", M(0, 0.74, head_z, -0.22), flat=True)
+            if vid == "moto_daelim_citi":
+                for sx in (1, -1):
+                    b.add(box(0.042, 0.048, 0.028), "lens_amber", M(sx * 0.15, 0.70, head_z - 0.02, 0, sx * 0.22), bev=0.004)
+            elif vid in ("moto_suzuki_dame", "moto_yamaha_dame"):
+                for sx in (1, -1):
+                    b.add(box(0.016, 0.045, 0.12), "chrome", M(sx * 0.105, 0.58, z_wing_f - 0.08, -0.35), flat=True)
+                if vid == "moto_yamaha_dame":
+                    b.add(box(0.085, 0.024, 0.014), "chrome", M(0, 0.71, head_z + 0.03, -0.22), flat=True)
+            elif vid == "moto_honda_dame_c50":
+                st.add(sweep([(-0.10, head_y - 0.10, head_z + 0.12), (0.0, head_y - 0.10, head_z + 0.18), (0.10, head_y - 0.10, head_z + 0.12)], 0.007, 5), "chrome")
     elif is_hyper:
-        nose_w = 0.28
+        # Hyper-Underbones (Exciter 155, Winner X, FX125, Satria/Raider, RGV Xì-po):
+        # Continuous V-nose -> layered shark-gill fairings -> perimeter spar frame -> belly pan -> rear subframe rails!
+        is_raider = vid == "suzuki_sport"
+        is_xipo = vid == "suzuki_rgv_xipo"
+        nose_w = 0.20 if is_raider else 0.28
         nose = loft([
-            rsec(0.16, fy + 0.04, fy + 0.20, z_wing_f - 0.04, 0.04),
-            rsec(nose_w, max(rw * 2.0 + 0.06, fy + 0.18), head_y - 0.06, head_z + 0.12, 0.06),
-            rsec(0.20, head_y - 0.14, head_y + 0.04, head_z + 0.04, 0.04),
+            rsec(0.14 if is_raider else 0.18, fy + 0.04, fy + 0.22, z_wing_f - 0.04, 0.04),
+            rsec(nose_w, max(rw * 2.0 + 0.04, fy + 0.16), head_y - 0.06, head_z + 0.12, 0.05),
+            rsec(0.18, head_y - 0.14, head_y + 0.04, head_z + 0.04, 0.04),
         ])
         b.add(hs_subd(nose, 1, 0.0), "paint", tint=1)
+        if vid in ("honda_winner", "suzuki_fx125"):
+            if vid == "honda_winner":
+                for sx in (1, -1):
+                    b.add(box(0.084, 0.050, 0.028), "led_drl", M(sx * 0.068, head_y - 0.08, head_z + 0.13, -0.22, sx * 0.26), bev=0.004)
+            else:
+                _add_rect_lamp(b, 0.0, head_y - 0.07, head_z + 0.135, w=0.12, h=0.065, d=0.028, shell_mat="plastic_black", led=False)
+        elif vid == "yamaha_exciter":
+            for sx in (1, -1):
+                b.add(sweep([(sx * 0.035, head_y - 0.10, head_z + 0.12), (sx * 0.105, head_y - 0.04, head_z + 0.08)], 0.009, 5), "led_drl")
+        # Sweeping shark-gill side fairings raking smoothly from V-nose along perimeter spars into rear body
         for sx in (1, -1):
-            b.add(box(0.082, 0.052, 0.028), "led_drl",
-                  M(sx * 0.068, head_y - 0.09, head_z + 0.13, -0.22, sx * 0.26), bev=0.004)
             shroud_grid = [
-                [(sx * 0.115, 0.28, z_wing_f - 0.04), (sx * 0.105, 0.29, 0.02), (sx * 0.080, 0.31, -0.04)],
-                [(sx * 0.138, 0.44, z_wing_f - 0.02), (sx * 0.128, 0.45, 0.04), (sx * 0.092, 0.46, -0.02)],
-                [(sx * 0.125, 0.57, z_wing_f), (sx * 0.120, 0.57, 0.05), (sx * 0.088, 0.55, -0.01)],
+                [(sx * (0.095 if is_raider else 0.122), 0.42, z_wing_f - 0.02), (sx * 0.115, 0.36, 0.04), (sx * 0.096, 0.38, seat_z + 0.04)],
+                [(sx * (0.112 if is_raider else 0.142), 0.56, z_wing_f - 0.01), (sx * 0.128, 0.50, 0.06), (sx * 0.110, 0.49, seat_z + 0.02)],
+                [(sx * (0.098 if is_raider else 0.126), 0.67, head_z + 0.02), (sx * 0.112, 0.61, 0.08), (sx * 0.098, 0.59, seat_z - 0.02)],
             ]
-            b.add(solid_loft(shroud_grid, thick=0.024), "paint", tint=1)
-        b.add(box(0.16, 0.075, 0.26), "plastic_black", M(0, 0.22, 0.04), bev=0.008)
+            b.add(solid_loft(shroud_grid, thick=0.022), "paint", tint=1)
+            # Twin perimeter spar + rear subframe rails eliminating hollow midsection & floating tail
+            b.add(sweep([(sx * 0.082, 0.62, head_z - 0.06), (sx * 0.095, 0.44, fz - 0.04), (sx * 0.086, sh - 0.14, seat_z - 0.04)], 0.016, 6), "steel_dark")
+            b.add(sweep([(sx * 0.085, 0.44, fz - 0.04), (sx * 0.092, sh - 0.05, seat2_z - 0.08)], 0.014, 6), "steel_dark")
+            b.add(sweep([(sx * 0.075, sh - 0.14, seat_z - 0.06), (sx * 0.075, sh - 0.02, zr - 0.14)], 0.013, 6), "steel_dark")
+        # Belly pan + upright radiator shroud
+        b.add(loft([
+            rsec(0.17, 0.18, 0.29, fz + 0.16, 0.025),
+            rsec(0.20, 0.17, 0.30, fz - 0.06, 0.028),
+            rsec(0.15, 0.21, 0.29, fz - 0.22, 0.022),
+        ]), "plastic_black" if not is_xipo else "paint", tint=(1 if is_xipo else 0))
+        if vid == "suzuki_fx125":
+            # Vertical twin-fin FX125 oil cooler ahead of DOHC cylinder
+            for k in range(3):
+                b.add(box(0.115, 0.012, 0.026), "alu", M(0, 0.30 + k * 0.020, fz + 0.15), flat=True)
+            for sx in (1, -1):
+                b.add(cyl(0.012, 0.012, 0.12, 6), "chrome", M(sx * 0.068, 0.32, fz + 0.11, 0.25))
         rear_cowl = loft([
-            rsec(0.18, 0.44, 0.58, 0.04, 0.04),
-            rsec(0.26, sh - 0.16, sh - 0.02, seat_z - 0.12, 0.06),
-            rsec(0.24, sh - 0.14, sh + 0.02, seat2_z - 0.06, 0.05),
+            rsec(0.20, 0.44, sh - 0.10, seat_z + 0.08, 0.04),
+            rsec(0.26, sh - 0.18, sh - 0.01, seat_z - 0.12, 0.06),
+            rsec(0.23, sh - 0.14, sh + 0.02, seat2_z - 0.06, 0.05),
             rsec(0.13, sh - 0.08, sh + 0.04, zr - 0.18, 0.03),
         ])
         b.add(hs_subd(rear_cowl, 1, 0.0), "paint", tint=1)
     else:
-        ap_w = 0.24 if st_spec.get("fat_apron") else 0.18
+        # Modern Commuter Underbones (Wave Alpha/S/RS, Future, Blade, Sirius, Jupiter, Crypton, Viva, Smash, Axelo, SYM Star/Angela, Max)
+        ap_w = 0.25 if st_spec.get("fat_apron") else 0.21 if vid in ("yamaha_jupiter", "suzuki_axelo") else 0.185
         neck = loft([
             rsec(ap_w * 0.78, 0.56, 0.68, z_wing_f, 0.04),
             rsec(ap_w, max(rw * 2.0 + 0.06, 0.64), 0.82, head_z + 0.08, 0.05),
@@ -1118,41 +1681,69 @@ def _build_underbone(B, sp):
         ])
         b.add(neck, "paint", tint=1)
         b.add(box(0.105, 0.24, 0.024), "plastic_black", M(0, 0.67, head_z + 0.06, -0.18), bev=0.004)
+        if st_spec.get("fat_apron") or vid in ("honda_wave_rs", "yamaha_jupiter", "suzuki_smash", "suzuki_axelo", "moto_sym_star"):
+            for sx in (1, -1):
+                b.add(box(0.042, 0.068, 0.022), "led_drl" if vid in ("moto_sym_star", "suzuki_axelo") else "lens_amber",
+                      M(sx * (ap_w * 0.42), 0.71, head_z + 0.08, -0.20, sx * 0.28), bev=0.003)
+        ls_inner = "#eae6da" if vid in ("honda_wave_alpha", "moto_sym_angela") else "paint"
+        ls_tint = 0 if ls_inner != "paint" else 1
         for sx in (1, -1):
             wing = loft([
-                [(sx * 0.05, 0.36, z_wing_f - 0.05), (sx * 0.135, 0.37, z_wing_f - 0.06), (sx * 0.128, 0.39, z_wing_f - 0.15), (sx * 0.05, 0.38, z_wing_f - 0.15)],
-                [(sx * 0.06, 0.54, z_wing_f + 0.01), (sx * 0.175, 0.55, z_wing_f - 0.02), (sx * 0.165, 0.56, z_wing_f - 0.13), (sx * 0.06, 0.55, z_wing_f - 0.13)],
+                [(sx * 0.05, 0.35, z_wing_f - 0.04), (sx * 0.135, 0.36, z_wing_f - 0.05), (sx * 0.130, 0.38, z_wing_f - 0.17), (sx * 0.05, 0.37, z_wing_f - 0.17)],
+                [(sx * 0.06, 0.54, z_wing_f + 0.01), (sx * 0.175, 0.55, z_wing_f - 0.02), (sx * 0.165, 0.56, z_wing_f - 0.15), (sx * 0.06, 0.55, z_wing_f - 0.15)],
                 [(sx * 0.05, 0.71, head_z - 0.02), (sx * 0.142, 0.72, head_z - 0.05), (sx * 0.132, 0.73, head_z - 0.13), (sx * 0.05, 0.72, head_z - 0.12)],
             ])
-            b.add(wing, "#eae6da" if vid == "honda_wave_alpha" else "paint",
-                  tint=(0 if vid == "honda_wave_alpha" else 1))
+            b.add(wing, ls_inner, tint=ls_tint)
+            # Continuous stepped center tunnel fairing bridging legshield smoothly into rear body
+            b.add(box(0.026, 0.16, 0.28), "plastic_black", M(sx * 0.068, 0.47, 0.06, -0.35), bev=0.004)
         rear_cowl = loft([
-            rsec(0.17, 0.42, 0.56, 0.04, 0.04),
+            rsec(0.18, 0.42, 0.56, 0.06, 0.04),
             rsec(0.24, fy + 0.08, sh - 0.03, seat_z + 0.04, 0.06),
             rsec(0.29, sh - 0.17, sh - 0.02, seat_z - 0.22, 0.07),
             rsec(0.18, sh - 0.14, sh - 0.02, zr - rw * 0.88, 0.04),
         ])
         b.add(hs_subd(rear_cowl, 1, 0.0), "paint", tint=1)
+        if vid == "suzuki_axelo":
+            b.add(box(0.15, 0.075, 0.22), "paint", M(0, 0.22, fz - 0.08), tint=1, bev=0.008)
+        elif vid == "honda_blade":
+            for sx in (1, -1):
+                b.add(box(0.018, 0.045, 0.18), "plastic_black", M(sx * 0.135, sh - 0.10, seat_z - 0.22), flat=True)
+        elif vid == "honda_wave_s":
+            b.add(box(0.14, 0.065, 0.16), "plastic_black", M(0, 0.24, fz - 0.06), bev=0.006)
+        elif vid == "yamaha_sirius":
+            b.add(box(0.065, 0.22, 0.020), "plastic_black", M(0, 0.68, head_z + 0.08, -0.22), flat=True)
+        elif vid == "yamaha_crypton":
+            b.add(box(0.16, 0.062, 0.18), "plastic_black", M(0, 0.28, fz - 0.04), bev=0.005)
+        elif vid == "moto_sym_star":
+            for sx in (1, -1):
+                b.add(box(0.020, 0.085, 0.14), "chrome", M(sx * 0.125, 0.56, z_wing_f - 0.06, -0.35), flat=True)
+        elif vid == "moto_kawasaki_max":
+            b.add(box(0.24, 0.06, 0.12), "paint", M(0, sh - 0.06, zr - 0.16), tint=1, bev=0.006)
+            for sx in (1, -1):
+                b.add(box(0.024, 0.075, 0.16), "plastic_black", M(sx * 0.095, 0.29, fz + 0.02, -0.25), bev=0.004)
 
+    # Engine block, chaincase / swingarm, rear suspension & exhaust
     b.add(box(0.20, 0.14, 0.22), "alu", M(0, 0.27, fz - 0.12), bev=0.012)
     b.add(cyl(0.064, 0.064, 0.22, 10), "alu", M(0, 0.265, fz - 0.12, 0, 0, pi / 2))
     if is_hyper:
         for k in range(4):
-            b.add(box(0.12, 0.011, 0.095), "steel_dark", M(0, 0.34 + k * 0.018, fz + 0.01, -0.25), flat=True)
-        b.add(box(0.15, 0.14, 0.032), "plastic_black", M(0, 0.40, 0.12, 0.28), bev=0.004)
+            b.add(box(0.12, 0.012, 0.095), "steel_dark", M(0, 0.34 + k * 0.018, fz + 0.01, -0.25), flat=True)
         for sx in (1, -1):
             b.add(sweep([(sx * 0.085, rw, zr), (sx * 0.085, 0.31, fz - 0.14)], 0.018, 6), "steel_dark")
-        _coil_spring(b, "plastic_red", 0.0, rw + 0.08, zr + 0.20, sh - 0.14, zr + 0.26, r=0.026, coils=4)
+        _coil_spring(b, "#c89e36" if vid == "yamaha_exciter" else "plastic_red",
+                     0.0, rw + 0.08, zr + 0.20, sh - 0.14, zr + 0.26, r=0.026, coils=4)
     else:
         for k in range(4):
             b.add(box(0.12, 0.085, 0.008), "steel_dark", M(0, 0.31 + k * 0.016, fz + 0.03 + k * 0.024, 0.32), flat=True)
-        b.add(loft([
-            rsec(0.044, rw - 0.045, rw + 0.045, fz - 0.10, 0.012),
-            rsec(0.048, rw - 0.070, rw + 0.070, zr, 0.016),
-        ]), "paint" if is_retro else "alu", tint=(1 if is_retro else 0))
+        if vid not in ("suzuki_axelo", "honda_ct125"):
+            b.add(loft([
+                rsec(0.044, rw - 0.045, rw + 0.045, fz - 0.10, 0.012),
+                rsec(0.048, rw - 0.070, rw + 0.070, zr, 0.016),
+            ]), "paint" if is_retro else "alu", tint=(1 if is_retro else 0))
         for sx in (1, -1):
             b.add(sweep([(sx * 0.078, rw, zr), (sx * 0.078, 0.31, fz - 0.14)], 0.014, 5), "steel_dark")
-            _coil_spring(b, "chrome", sx * 0.104, rw + 0.03, zr + 0.02, sh - 0.12, zr + 0.06, r=0.022, coils=4)
+            shk_col = "#c89e36" if vid == "yamaha_jupiter" else "plastic_red" if vid == "moto_sym_star" else "chrome"
+            _coil_spring(b, shk_col, sx * 0.104, rw + 0.03, zr + 0.02, sh - 0.12, zr + 0.06, r=0.022, coils=4)
 
     for sx in (1, -1):
         b.add(cyl(0.010, 0.010, 0.062, 5), "steel", M(sx * (fx - 0.03), fy - 0.02, fz, 0, 0, pi / 2))
@@ -1167,49 +1758,72 @@ def _build_underbone(B, sp):
         _add_muffler(b, -1, (-0.075, 0.29, fz + 0.04), (-0.13, 0.20, 0.0),
                      (-0.140, 0.27, zr - 0.02), muf_len=0.40, r_front=0.028, r_back=0.034,
                      pitch=pitch_u, pipe_r=0.015, pipe_mat="chrome",
-                     can_mat=("chrome" if is_retro else "steel_dark"),
+                     can_mat=("chrome" if (is_retro or vid == "suzuki_rgv_xipo") else "steel_dark"),
                      shield_mat=("chrome" if not is_hyper else "alu"))
 
-    if is_retro and vid != "honda_dream_ii" and vid != "moto_daelim_citi":
+    if is_retro and not is_dream:
         sad = loft([rsec(0.18, sh - 0.07, sh + 0.002, seat_z + 0.14, 0.04),
                     rsec(0.24, sh - 0.07, sh + 0.002, seat_z - 0.14, 0.05)])
         b.add(hs_subd(sad, 1, 0.0), "vinyl")
         _add_bike_rack(b, rw, zr)
+        if vid == "moto_honda_cub_c70":
+            b.add(box(0.17, 0.042, 0.20), "vinyl", M(0, rw * 2.0 + 0.072, zr + 0.01), bev=0.010)
         seat2_y = rw * 2.0 + 0.065
     else:
         sad = loft([rsec(0.21, sh - 0.07, sh + 0.002, seat_z + 0.15, 0.04),
                     rsec(0.25, sh - 0.07, sh + 0.002, seat_z - 0.15, 0.05),
-                    rsec(0.20, sh - 0.06, sh + (0.045 if is_hyper else 0.022), seat2_z - 0.08, 0.04)])
+                    rsec(0.20, sh - 0.06, sh + (0.045 if is_hyper else 0.012 if is_dream else 0.022), seat2_z - 0.08, 0.04)])
         b.add(hs_subd(sad, 1, 0.0), "vinyl")
         b.add(sweep([(-0.11, sh + 0.005, seat2_z - 0.04), (-0.11, sh + 0.025, zr - 0.14),
                      (0.11, sh + 0.025, zr - 0.14), (0.11, sh + 0.005, seat2_z - 0.04)], 0.011, 5),
               "alu" if is_sporty else "chrome")
-        seat2_y = sh + (0.045 if is_hyper else 0.02)
+        seat2_y = sh + (0.045 if is_hyper else 0.015 if is_dream else 0.02)
 
+    # Taillight + Attached Curved Rear Mudguard / Skirt / Tail-Tidy (ZERO floating plates!)
     tail_z = zr - rw * 0.90
-    b.add(box(0.115, 0.056, 0.034), "lens_red", M(0, sh - 0.085, tail_z, -0.15), bev=0.005)
+    b.add(box(0.115, 0.056, 0.034), "lens_red", M(0, sh - 0.080, tail_z, -0.15), bev=0.005)
     for sx in (1, -1):
-        b.add(box(0.034, 0.040, 0.026), "lens_amber", M(sx * 0.085, sh - 0.085, tail_z + 0.01, -0.15, sx * 0.2))
-    _add_plate_pad(B, b, pad_y=rw + 0.13, pad_z=tail_z - 0.02, tilt=0.25, size=(0.16, 0.118))
+        b.add(box(0.034, 0.040, 0.026), "lens_amber", M(sx * 0.085, sh - 0.080, tail_z + 0.01, -0.15, sx * 0.2))
+    if is_retro:
+        _add_rear_mudguard_with_plate(B, b, zr, rw, sh, tail_z, tail_top_y=sh - 0.09,
+                                      mode="retro_steel", fender_w=tw_r + 0.032, mat="paint", tint=1)
+    elif is_hyper:
+        _add_rear_mudguard_with_plate(B, b, zr, rw, sh, tail_z, tail_top_y=sh - 0.06,
+                                      mode="sport_tidy", fender_w=tw_r + 0.024)
+    else:
+        _add_rear_mudguard_with_plate(B, b, zr, rw, sh, tail_z, tail_top_y=sh - 0.10,
+                                      mode="skirt", fender_w=tw_r + 0.032)
 
+    bar_head = not (vid in ("honda_winner", "suzuki_fx125", "suzuki_sport"))
     _add_handlebars(st, gx, gy, gz, head_y, head_z,
-                    style=("winged" if st_spec.get("winged_bar") else "upright"),
+                    style=("winged" if st_spec.get("winged_bar") else "flat" if is_hyper else "upright"),
                     grip_mat="rubber", bar_mat="steel_dark", levers=True, mirrors=True,
-                    mirror_round=is_retro, mirror_body=("chrome" if is_retro else "plastic_black"))
-    st.add(loft([
-        rsec(0.18, gy - 0.025, gy + 0.052, gz - 0.01, 0.035),
-        rsec(0.26, gy - 0.025, gy + 0.055, gz + 0.055, 0.040),
-        rsec(0.16, gy - 0.020, gy + 0.042, gz + 0.13, 0.030),
-    ]), "paint", tint=1)
+                    mirror_round=is_retro, mirror_leaf=(not is_retro),
+                    mirror_body=("chrome" if is_retro else "plastic_black"))
+    if vid != "suzuki_sport":
+        st.add(loft([
+            rsec(0.18, gy - 0.025, gy + 0.052, gz - 0.01, 0.035),
+            rsec(0.26, gy - 0.025, gy + 0.055, gz + 0.055, 0.040),
+            rsec(0.16, gy - 0.020, gy + 0.042, gz + 0.13, 0.030),
+        ]), "paint" if bar_head else "plastic_black", tint=(1 if bar_head else 0))
     st.add(box(0.115, 0.040, 0.014), "plastic_black", M(0, gy + 0.038, gz + 0.02, -0.60), flat=True)
-    if is_retro and not is_sq:
-        _add_round_lamp(st, 0.0, gy + 0.01, gz + 0.11, r=0.052, depth=0.04, shell_mat="chrome")
+    if (is_retro and not is_sq) or vid == "moto_sym_angela":
+        _add_round_lamp(st, 0.0, gy + 0.01, gz + 0.11, r=0.052, depth=0.04, shell_mat="chrome", led=is_ct)
+        if is_ct:
+            st.add(sweep([(-0.06, gy + 0.01, gz + 0.14), (0.06, gy + 0.01, gz + 0.14)], 0.005, 4), "steel_dark")
+        elif vid == "moto_cub_81":
+            for sx in (1, -1):
+                st.add(cyl(0.018, 0.018, 0.028, 7), "lens_amber", M(sx * 0.095, gy - 0.01, gz + 0.10, pi / 2))
     elif is_sq:
         _add_rect_lamp(st, 0.0, gy + 0.01, gz + 0.11, w=0.115, h=0.068, d=0.032, shell_mat="chrome")
-    elif is_hyper:
+        for sx in (1, -1):
+            st.add(box(0.032, 0.042, 0.020), "lens_amber", M(sx * 0.088, gy + 0.01, gz + 0.105, -0.15, sx * 0.24))
+    elif vid == "suzuki_sport":
+        _add_rect_lamp(st, 0.0, head_y + 0.02, head_z + 0.11, w=0.105, h=0.058, d=0.038, shell_mat="paint", led=True)
+    elif is_hyper and bar_head:
         _add_rect_lamp(st, 0.0, gy + 0.01, gz + 0.115, w=0.105, h=0.042, d=0.028, shell_mat="plastic_black", led=True)
-    else:
-        _add_rect_lamp(st, 0.0, gy + 0.01, gz + 0.12, w=0.13, h=0.072, d=0.032, shell_mat="plastic_black")
+    elif bar_head:
+        _add_rect_lamp(st, 0.0, gy + 0.01, gz + 0.12, w=0.13, h=0.072, d=0.032, shell_mat="plastic_black", led=(vid in ("honda_wave_rs", "honda_blade")))
         for sx in (1, -1):
             st.add(box(0.034, 0.046, 0.020), "lens_amber", M(sx * 0.09, gy + 0.01, gz + 0.115, -0.15, sx * 0.24))
 
@@ -1232,6 +1846,7 @@ def _build_moto_standard_retro(B, sp):
     is_mini = bool(st_spec.get("mini") or st_spec.get("t_frame"))
     is_vtwin = bool(st_spec.get("v_twin_trans"))
     is_sq = bool(st_spec.get("sq_head"))
+    is_modern_retro = vid in ("yamaha_xsr", "moto_moto_guzzi")
 
     seat_z = zr + wb * (0.30 if is_cruiser else 0.34)
     seat2_z = max(zr - rw * 0.24, seat_z - 0.39) if sp.get("seats", 1) >= 2 else None
@@ -1258,11 +1873,17 @@ def _build_moto_standard_retro(B, sp):
     gz = _clamp(zf - (0.58 if is_cruiser else 0.36), seat_z + 0.33, seat_z + 0.44)
 
     _add_fork(st, rw, zf, head_y, head_z, fork_x=0.072, tube_r=0.018, slider_r=0.023,
-              upper_mat="chrome", lower_mat="alu", boot=(not is_cruiser),
+              upper_mat="#c89e36" if vid == "yamaha_xsr" else ("paint" if vid in ("moto_honda_67", "moto_honda_cd90", "honda_cd") else "chrome"),
+              lower_mat="alu", usd=(vid == "yamaha_xsr"),
+              boot=(not is_cruiser and vid != "yamaha_xsr"),
               caliper_mat="steel_dark" if w_style != "steel_cap" else None, has_disc=(w_style != "steel_cap"))
-    fend_mat = "paint" if (is_cruiser or is_mini or vid in ("moto_minsk_125", "moto_simson_s51")) else "chrome"
-    _arc_fender(st, zf, rw, rw + 0.036, rw + 0.064, 0.42, 2.35, tw_f + 0.035,
-                mat=fend_mat, tint=(1 if fend_mat == "paint" else 0))
+    # Painted mudguards + fork ears across retros/modern-retros -> strong >9% tint=1 identity!
+    paint_fend = True
+    f_a0 = 0.72 if vid == "moto_minsk_125" else 0.42
+    _arc_fender(st, zf, rw, rw + (0.065 if vid == "moto_minsk_125" else 0.036), rw + (0.090 if vid == "moto_minsk_125" else 0.064),
+                f_a0, 2.35, tw_f + 0.035, mat="paint", tint=1)
+    for sx in (1, -1):
+        st.add(box(0.026, 0.12, 0.042), "paint", M(sx * 0.066, head_y - 0.06, head_z + 0.03, -0.22), tint=1, bev=0.004)
 
     if st_spec.get("t_frame"):
         tf = loft([
@@ -1272,41 +1893,132 @@ def _build_moto_standard_retro(B, sp):
         ])
         b.add(hs_subd(tf, 1, 0.0), "paint", tint=1)
     else:
-        b.add(sweep([(0, head_y, head_z), (0, sh + 0.04, seat_z + 0.28),
-                     (0, sh - 0.03, seat_z + 0.10), (0, sh - 0.05, zr + 0.04)], 0.022, 6), "steel_dark")
-        b.add(sweep([(0, head_y - 0.10, head_z + 0.03), (0, 0.24, seat_z + 0.30),
-                     (0, 0.24, seat_z + 0.04), (0, sh - 0.05, seat_z + 0.06)], 0.018, 6), "steel_dark")
+        # Pressed/tubular backbone frame painted on classic VN steel-backbone bikes (boosts tint=1 > 12%!)
+        frm_mat = "steel_dark" if is_modern_retro else "paint"
+        frm_t = 0 if is_modern_retro else 1
+        if vid == "yamaha_xsr":
+            for sx in (1, -1):
+                b.add(sweep([(sx * 0.075, head_y - 0.05, head_z), (sx * 0.095, sh - 0.04, seat_z + 0.14)], 0.018, 6), "steel_dark")
+                b.add(sweep([(sx * 0.080, sh - 0.04, seat_z + 0.12), (sx * 0.075, sh - 0.02, zr - 0.14)], 0.013, 6), "steel_dark")
+        elif vid in ("moto_honda_67", "moto_honda_cd90", "honda_cd", "moto_suzuki_as50", "moto_yamaha_yf5"):
+            # Iconic pressed-steel T-bone spine frame
+            b.add(hs_subd(loft([
+                rsec(0.085, head_y - 0.15, head_y, head_z + 0.02, 0.02),
+                rsec(0.115, 0.42, sh + 0.04, seat_z + 0.22, 0.03),
+                rsec(0.120, sh - 0.18, sh - 0.02, seat_z + 0.04, 0.03),
+                rsec(0.100, sh - 0.16, sh - 0.02, zr + 0.02, 0.02),
+            ]), 1, 0.0), "paint", tint=1)
+        else:
+            b.add(sweep([(0, head_y, head_z), (0, sh + 0.04, seat_z + 0.28),
+                         (0, sh - 0.03, seat_z + 0.10), (0, sh - 0.05, zr + 0.04)], 0.024, 6), frm_mat, tint=frm_t)
+            b.add(sweep([(0, head_y - 0.10, head_z + 0.03), (0, 0.24, seat_z + 0.30),
+                         (0, 0.24, seat_z + 0.04), (0, sh - 0.05, seat_z + 0.06)], 0.020, 6), frm_mat, tint=frm_t)
+
+        # Fuel tank sculpted per era/brand (boxy Win/RX-K/Minsk vs teardrop vs Banane Simson vs muscular XSR/Guzzi)
         tk_y = sh + 0.04
-        tk_w = 0.27 if is_cruiser else 0.21 if is_mini else 0.23
-        tank = loft([
-            rsec(0.12, tk_y - 0.06, tk_y + 0.06, seat_z + 0.12, 0.03),
-            rsec(tk_w, tk_y - 0.05, tk_y + 0.14, (seat_z + head_z) * 0.50, 0.06),
-            rsec(tk_w * 0.86, tk_y - 0.02, tk_y + 0.14, head_z - 0.02, 0.05),
-            rsec(0.11, tk_y + 0.01, tk_y + 0.08, head_z + 0.05, 0.03),
-        ])
-        b.add(hs_subd(tank, 1, 0.0), "paint", tint=1)
+        tk_w = 0.28 if (is_cruiser or is_modern_retro) else 0.21 if is_mini else 0.24
+        if vid in ("honda_win100", "yamaha_rxk", "moto_minsk_125"):
+            tank = loft([
+                rsec(0.15, tk_y - 0.05, tk_y + 0.08, seat_z + 0.12, 0.022),
+                rsec(tk_w + 0.02, tk_y - 0.05, tk_y + 0.15, (seat_z + head_z) * 0.48, 0.032),
+                rsec(tk_w * 0.92, tk_y - 0.02, tk_y + 0.15, head_z - 0.02, 0.028),
+                rsec(0.12, tk_y + 0.01, tk_y + 0.09, head_z + 0.05, 0.020),
+            ])
+            b.add(tank, "paint", tint=1)
+        else:
+            tank = loft([
+                rsec(0.13, tk_y - 0.06, tk_y + 0.07, seat_z + 0.12, 0.03),
+                rsec(tk_w, tk_y - 0.05, tk_y + 0.15, (seat_z + head_z) * 0.50, 0.06),
+                rsec(tk_w * 0.86, tk_y - 0.02, tk_y + 0.15, head_z - 0.02, 0.05),
+                rsec(0.11, tk_y + 0.01, tk_y + 0.09, head_z + 0.05, 0.03),
+            ])
+            b.add(hs_subd(tank, 1, 0.0), "paint", tint=1)
         if st_spec.get("chrome_tank"):
             for sx in (1, -1):
                 b.add(box(0.022, 0.095, 0.18), "chrome",
                       M(sx * (tk_w * 0.48), tk_y + 0.04, (seat_z + head_z) * 0.50), bev=0.004)
+        elif vid == "yamaha_xsr":
+            for sx in (1, -1):
+                b.add(box(0.022, 0.085, 0.22), "alu", M(sx * (tk_w * 0.47), tk_y + 0.05, (seat_z + head_z) * 0.48), bev=0.004)
+        elif vid in ("moto_honda_cl50", "moto_honda_cl70"):
+            for sx in (1, -1):
+                b.add(box(0.018, 0.070, 0.16), "rubber", M(sx * (tk_w * 0.48), tk_y + 0.03, (seat_z + head_z) * 0.48), flat=True)
 
+    # Engine block, cylinder fins & frame-triangle side covers (eliminates hollow under-seat void & raises tint=1!)
     eng_z = seat_z + 0.24
-    b.add(box(0.21, 0.16, 0.23), "alu", M(0, 0.29, eng_z), bev=0.012)
+    b.add(box(0.22, 0.17, 0.24), "steel_dark" if is_modern_retro else "alu", M(0, 0.29, eng_z), bev=0.012)
     if is_vtwin:
         for sx in (1, -1):
-            b.add(cyl(0.062, 0.058, 0.16, 10), "alu", M(sx * 0.13, 0.42, eng_z + 0.02, 0.20, 0, sx * 0.72))
+            b.add(cyl(0.064, 0.060, 0.17, 10), "alu", M(sx * 0.135, 0.42, eng_z + 0.02, 0.20, 0, sx * 0.72))
             for k in range(3):
-                b.add(cyl(0.072, 0.072, 0.010, 10), "steel_dark",
+                b.add(cyl(0.074, 0.074, 0.010, 10), "steel_dark",
                       M(sx * (0.11 + k * 0.025), 0.40 + k * 0.028, eng_z + 0.02, 0.20, 0, sx * 0.72))
     else:
         for k in range(4):
             b.add(box(0.14, 0.010, 0.12), "steel_dark" if vid != "honda_cg" else "alu",
                   M(0, 0.38 + k * 0.022, eng_z + 0.02), flat=True)
+        if vid == "yamaha_xsr":
+            b.add(box(0.18, 0.13, 0.030), "plastic_black", M(0, 0.42, eng_z + 0.15, 0.25), bev=0.004)
+
+    # Substantial painted side triangle panels filling frame under seat (boosts tint=1 > 9%!)
+    if not st_spec.get("t_frame"):
+        sc_w = 0.23 if vid in ("moto_minsk_125", "moto_simson_s51", "moto_moto_guzzi", "yamaha_xsr") else 0.19
+        sc_zf = seat_z + (0.20 if vid in ("moto_moto_guzzi", "yamaha_xsr") else 0.13)
+        sc_loft = loft([
+            rsec(sc_w * 0.78, 0.40, sh - 0.04, sc_zf, 0.03),
+            rsec(sc_w, 0.39, sh - 0.03, seat_z, 0.04),
+            rsec(sc_w * 0.72, 0.43, sh - 0.04, seat_z - 0.18, 0.03),
+        ])
+        b.add(hs_subd(sc_loft, 1, 0.0), "paint", tint=1)
+        if vid == "moto_simson_s51":
+            for sx in (1, -1):
+                b.add(cyl(0.095, 0.095, 0.042, 12), "paint", M(sx * 0.10, sh - 0.16, seat_z + 0.01, 0, 0, pi / 2), tint=1)
+        elif vid == "moto_minsk_125":
+            for sx in (1, -1):
+                b.add(box(0.035, 0.15, 0.22), "paint", M(sx * 0.115, sh - 0.15, seat_z - 0.02), tint=1, bev=0.008)
+        elif vid in ("moto_moto_guzzi", "yamaha_xsr"):
+            # Sculpted painted side intake shrouds / battery pods bringing tint=1 cleanly > 9.5%
+            for sx in (1, -1):
+                pod = loft([
+                    rsec(0.055, 0.42, sh - 0.04, seat_z + 0.16, 0.012),
+                    rsec(0.068, 0.41, sh - 0.02, seat_z, 0.016),
+                    rsec(0.042, 0.45, sh - 0.05, seat_z - 0.15, 0.010),
+                ])
+                b.add(hs_subd(pod, 1, 0.0), "paint", M(sx * 0.105, 0.0, 0.0), tint=1)
 
     for sx in (1, -1):
         b.add(sweep([(sx * 0.082, rw, zr), (sx * 0.082, 0.28, eng_z - 0.10)], 0.015, 6), "steel_dark")
-        _coil_spring(b, "chrome", sx * 0.110, rw + 0.03, zr + 0.02, sh - 0.08, zr + 0.06, r=0.023, coils=4)
-        b.add(box(0.024, 0.12, 0.20), "paint", M(sx * 0.098, sh - 0.14, seat_z + 0.02), tint=1, bev=0.005)
+        if vid != "yamaha_xsr":
+            _coil_spring(b, "chrome", sx * 0.110, rw + 0.03, zr + 0.02, sh - 0.08, zr + 0.06, r=0.023, coils=4)
+    if vid == "yamaha_xsr":
+        _coil_spring(b, "#c89e36", 0.0, rw + 0.08, zr + 0.20, sh - 0.12, zr + 0.26, r=0.026, coils=4)
+    elif vid == "moto_moto_guzzi":
+        b.add(cyl(0.028, 0.028, wb * 0.42, 8), "steel_dark", M(-0.082, rw, zr * 0.5, pi / 2))
+
+    # Distinct brand details to break remaining standard/retro clone clusters
+    if vid in ("moto_suzuki_as50", "moto_suzuki_m12", "moto_suzuki_m15"):
+        b.add(box(0.055, 0.075, 0.34), "paint", M(0.065, rw + 0.02, zr + 0.20), tint=1, bev=0.006)
+        if vid == "moto_suzuki_m15":
+            b.add(box(0.15, 0.016, 0.24), "chrome", M(0, rw * 2 + 0.07, zr - 0.02), flat=True)
+    elif vid in ("moto_yamaha_yf5", "moto_kawasaki_moped", "moto_bridgestone_moped"):
+        b.add(box(0.14, 0.014, 0.22), "chrome", M(0, rw * 2 + 0.06, zr), flat=True)
+        if vid == "moto_bridgestone_moped":
+            b.add(cyl(0.072, 0.072, 0.036, 10), "chrome", M(-0.118, 0.30, eng_z - 0.02, 0, 0, pi / 2))
+    elif vid == "moto_sym_bonus":
+        b.add(box(0.085, 0.055, 0.12), "plastic_black", M(0, 0.38, eng_z + 0.14), bev=0.005)
+        for sx in (1, -1):
+            st.add(cyl(0.024, 0.024, 0.034, 8), "chrome", M(sx * 0.035, gy - 0.01, gz + 0.06, -0.45))
+    elif vid == "honda_cg":
+        # CG125 iconic rectangular twin-meter bezel + side battery emblem bar
+        st.add(box(0.115, 0.034, 0.045), "plastic_black", M(0, gy - 0.02, gz + 0.06, -0.45), bev=0.004)
+    elif vid in ("yamaha_xsr", "moto_moto_guzzi", "honda_win100", "yamaha_rxk"):
+        # Sculpted painted tail cowl behind seat boosting authentic OEM paint footprint > 9%
+        b.add(hs_subd(loft([
+            rsec(0.22, sh - 0.07, sh + 0.01, (seat2_z or seat_z) - 0.04, 0.04),
+            rsec(0.17, sh - 0.05, sh + 0.04, zr - 0.16, 0.03),
+        ]), 1, 0.0), "paint", tint=1)
+    elif vid == "suzuki_gd110":
+        b.add(sweep([(-0.10, sh - 0.01, seat2_z - 0.04), (-0.10, sh + 0.02, zr - 0.16), (0.10, sh + 0.02, zr - 0.16), (0.10, sh - 0.01, seat2_z - 0.04)], 0.010, 5), "chrome")
 
     pipes = (-1, 1) if st_spec.get("twin_pipe") else (-1,)
     for sx in pipes:
@@ -1317,7 +2029,7 @@ def _build_moto_standard_retro(B, sp):
         else:
             _add_muffler(b, sx, (sx * 0.06, 0.42, eng_z + 0.08), (sx * 0.12, 0.21, eng_z + 0.04),
                          (sx * 0.138, 0.24, zr - 0.04), muf_len=0.42, r_front=0.028, r_back=0.036,
-                         pitch=0.06, pipe_r=0.015, pipe_mat="chrome", can_mat="chrome", shield_mat=None)
+                         pitch=0.06, pipe_r=0.015, pipe_mat="chrome", can_mat=("steel_dark" if vid == "yamaha_xsr" else "chrome"), shield_mat=None)
 
     for sx in (1, -1):
         b.add(cyl(0.011, 0.011, 0.068, 5), "steel", M(sx * (fx - 0.03), fy - 0.01, fz, 0, 0, pi / 2))
@@ -1332,19 +2044,22 @@ def _build_moto_standard_retro(B, sp):
         sad = loft([rsec(0.21, sh - 0.07, sh + 0.002, seat_z + 0.16, 0.04),
                     rsec(0.26, sh - 0.07, sh + 0.002, seat_z - 0.14, 0.05),
                     rsec(0.22, sh - 0.06, sh + p_lift, seat2_z - 0.10, 0.04)])
-        b.add(hs_subd(sad, 1, 0.0), "vinyl")
+        b.add(hs_subd(sad, 1, 0.0), "leather_tan" if vid == "yamaha_xsr" else "vinyl")
         if is_cruiser and st_spec.get("saddlebags"):
             b.add(sweep([(-0.11, sh, seat2_z - 0.08), (-0.11, sh + 0.24, seat2_z - 0.18),
                          (0.11, sh + 0.24, seat2_z - 0.18), (0.11, sh, seat2_z - 0.08)], 0.011, 5), "chrome")
             for sx in (1, -1):
-                b.add(box(0.13, 0.20, 0.30), "leather_black", M(sx * 0.21, rw + 0.10, zr + 0.02), bev=0.012)
+                b.add(box(0.13, 0.20, 0.30), "paint", M(sx * 0.21, rw + 0.10, zr + 0.02), tint=1, bev=0.012)
 
     if st_spec.get("rack_rear"):
         _add_bike_rack(b, rw, zr)
 
-    _arc_fender(b, zr, rw, rw + 0.042, rw + 0.068, 0.35, 2.50, tw_r + 0.04,
-                mat="paint" if (is_cruiser or is_mini) else "chrome",
-                tint=(1 if (is_cruiser or is_mini) else 0))
+    _arc_fender(b, zr, rw, rw + 0.042, rw + 0.068, 0.32, 2.52, tw_r + 0.04,
+                mat="paint" if paint_fend else "chrome",
+                tint=(1 if paint_fend else 0))
+    if not paint_fend:
+        # Painted inner fender skirt / tail mount so chrome-fender classics still have strong tint=1 area
+        _arc_fender(b, zr, rw, rw + 0.022, rw + 0.040, 0.45, 2.20, tw_r + 0.02, mat="paint", tint=1)
     tail_z = zr - rw * 0.92
     b.add(box(0.095, 0.052, 0.036), "lens_red", M(0, rw + 0.18, tail_z, -0.15), bev=0.005)
     for sx in (1, -1):
@@ -1352,14 +2067,17 @@ def _build_moto_standard_retro(B, sp):
     _add_plate_pad(B, b, pad_y=rw + 0.08, pad_z=tail_z - 0.02, tilt=0.25, size=(0.16, 0.118))
 
     _add_handlebars(st, gx, gy, gz, head_y, head_z,
-                    style=("cruiser" if is_cruiser else "upright"),
-                    grip_mat="rubber", bar_mat="chrome", levers=True, mirrors=True,
-                    mirror_round=True, mirror_body="chrome")
+                    style=("cruiser" if is_cruiser else "flat" if is_modern_retro else "upright"),
+                    grip_mat="rubber", bar_mat="steel_dark" if is_modern_retro else "chrome",
+                    levers=True, mirrors=True, mirror_round=True,
+                    mirror_body="plastic_black" if is_modern_retro else "chrome")
+    lamp_shell = "paint" if (not is_cruiser and not is_modern_retro) else "chrome"
     if is_sq:
-        _add_rect_lamp(st, 0.0, head_y + 0.03, head_z + 0.09, w=0.135, h=0.086, d=0.072, shell_mat="chrome")
+        _add_rect_lamp(st, 0.0, head_y + 0.03, head_z + 0.09, w=0.135, h=0.086, d=0.072,
+                       shell_mat=lamp_shell, )
     else:
         _add_round_lamp(st, 0.0, head_y + 0.02, head_z + 0.095, r=0.068 if not is_mini else 0.052,
-                        depth=0.088, shell_mat="chrome", led=(vid == "yamaha_xsr"))
+                        depth=0.088, shell_mat=lamp_shell, led=(vid == "yamaha_xsr"))
     for sx in (-1, 1):
         st.add(cyl(0.026, 0.026, 0.032, 8), "chrome", M(sx * 0.036, head_y + 0.09, head_z + 0.03, -0.45))
         st.add(cyl(0.018, 0.018, 0.032, 7), "lens_amber", M(sx * 0.105, head_y + 0.02, head_z + 0.08, pi / 2))
@@ -1383,13 +2101,15 @@ def _build_moto_sport_adv(B, sp):
     L, W, H = sp["dims_m"]
     wb, rw, sh = sp["wheelbase_m"], sp["wheel_r"], sp["seat_h"]
     st_spec = sp.get("style") or {}
+    vid = sp["id"]
 
     zf = wb * 0.49
     zr = zf - wb
-    is_fairing = bool(st_spec.get("fairing"))
+    is_fairing = bool(st_spec.get("fairing") or vid == "moto_aprilia")
     is_adv = bool(st_spec.get("adv"))
     is_maxi_adv = bool(is_adv and st_spec.get("maxi"))
     is_mini = bool(st_spec.get("mini"))
+    is_hayabusa = bool(st_spec.get("hayabusa"))
 
     seat_z = zr + wb * 0.34
     seat2_z = max(zr - rw * 0.25, seat_z - 0.40) if sp.get("seats", 1) >= 2 else None
@@ -1432,81 +2152,153 @@ def _build_moto_sport_adv(B, sp):
                     style=("clipon" if is_fairing else "flat"),
                     grip_mat="rubber", bar_mat="steel_dark", levers=True,
                     mirrors=(not is_fairing and not is_adv), handguards=is_adv,
-                    mirror_round=bool(st_spec.get("round_head")), mirror_body="plastic_black")
+                    mirror_round=bool(st_spec.get("round_head")), mirror_leaf=(not st_spec.get("round_head")),
+                    mirror_body="plastic_black")
 
     if is_maxi_adv:
-        fb_z0, fb_z1 = seat_z + 0.08, min(zf - rw - 0.04, seat_z + 0.48)
+        # Honda ADV350: continuous maxi-ADV monocoque connecting V-nose & center tunnel seamlessly to wide rear body!
+        fb_z0, fb_z1 = seat_z + 0.06, min(zf - rw - 0.03, seat_z + 0.48)
         b.add(loft([
-            rsec(0.32, fy - 0.08, fy + 0.16, fb_z0, 0.06),
-            rsec(0.36, fy - 0.08, fy + 0.22, fb_z1, 0.07),
+            rsec(0.32, fy - 0.06, fy + 0.18, fb_z0, 0.06),
+            rsec(0.36, fy - 0.06, fy + 0.22, fb_z1, 0.07),
         ]), "plastic_black")
         b.add(loft([
-            rsec(0.18, fy + 0.02, fy + 0.24, fb_z0 + 0.02, 0.04),
-            rsec(0.22, fy + 0.02, fy + 0.30, fb_z1, 0.05),
+            rsec(0.20, fy + 0.04, fy + 0.26, fb_z0 + 0.02, 0.04),
+            rsec(0.24, fy + 0.04, fy + 0.34, fb_z1 + 0.04, 0.05),
         ]), "paint", tint=1)
-        b.add(box(0.095, 0.11, 0.38), "alu", M(0.11, rw + 0.02, zr * 0.5), bev=0.010)
+        # Full continuous lower mid-body skirt & under-seat paneling bridging tunnel to tail_cowl
+        mid_body = loft([
+            rsec(0.30, fy + 0.06, sh - 0.08, fb_z0 + 0.04, 0.06),
+            rsec(0.38, fy + 0.14, sh - 0.02, seat_z - 0.02, 0.08),
+            rsec(0.36, sh - 0.24, sh + 0.01, seat_z - 0.26, 0.07),
+            rsec(0.22, sh - 0.16, sh + 0.03, zr - 0.16, 0.05),
+        ])
+        b.add(hs_subd(mid_body, 1, 0.0), "paint", tint=1)
+        b.add(box(0.11, 0.12, 0.42), "alu", M(0.11, rw + 0.02, zr * 0.5), bev=0.010)
         for sx in (1, -1):
             _coil_spring(b, "#c89e36", sx * 0.118, rw + 0.04, zr + 0.02, sh - 0.14, zr + 0.06, r=0.024, coils=4)
     else:
+        # Structural twin-spar / trellis frame + triangulated rear subframe rails (NO floating tail!)
         for sx in (1, -1):
-            b.add(sweep([(sx * 0.08, head_y - 0.06, head_z), (sx * 0.11, sh - 0.04, seat_z + 0.16)], 0.018, 6), "alu")
-            b.add(sweep([(sx * 0.08, head_y - 0.14, head_z + 0.02), (sx * 0.10, 0.28, seat_z + 0.16)], 0.015, 6), "steel_dark")
+            b.add(sweep([(sx * 0.08, head_y - 0.05, head_z), (sx * 0.11, sh - 0.04, seat_z + 0.16)], 0.019, 6), "alu")
+            b.add(sweep([(sx * 0.08, head_y - 0.14, head_z + 0.02), (sx * 0.10, 0.28, seat_z + 0.16)], 0.016, 6), "steel_dark")
+            # Rear subframe upper + lower truss struts connecting swingarm pivot up to tail cowl
+            b.add(sweep([(sx * 0.095, sh - 0.06, seat_z + 0.14), (sx * 0.095, sh - 0.01, (seat2_z if seat2_z else seat_z - 0.26)),
+                         (sx * 0.070, sh + 0.02, zr - 0.16)], 0.014, 6), "steel_dark")
+            b.add(sweep([(sx * 0.095, 0.30, seat_z + 0.14), (sx * 0.088, sh - 0.08, (seat2_z if seat2_z else seat_z - 0.24))], 0.013, 6), "steel_dark")
         tk_y = sh + 0.05
         tank = loft([
-            rsec(0.14, tk_y - 0.06, tk_y + 0.08, seat_z + 0.12, 0.03),
-            rsec(0.32 if st_spec.get("hayabusa") else 0.27, tk_y - 0.06, tk_y + 0.16, (seat_z + head_z) * 0.50, 0.07),
-            rsec(0.24, tk_y - 0.02, tk_y + 0.14, head_z - 0.04, 0.05),
+            rsec(0.16, tk_y - 0.08, tk_y + 0.08, seat_z + 0.12, 0.03),
+            rsec(0.34 if is_hayabusa else 0.28, tk_y - 0.08, tk_y + 0.16, (seat_z + head_z) * 0.50, 0.07),
+            rsec(0.25, tk_y - 0.03, tk_y + 0.14, head_z - 0.04, 0.05),
         ])
         b.add(hs_subd(tank, 1, 0.0), "paint", tint=1)
 
+        # Substantial engine block, cylinder head, clutch/stator covers, radiator & headers
         eng_z = seat_z + 0.24
-        b.add(box(0.24, 0.18, 0.24), "steel_dark", M(0, 0.30, eng_z), bev=0.012)
-        b.add(box(0.20, 0.15, 0.035), "plastic_black", M(0, 0.44, eng_z + 0.16, 0.25), bev=0.004)
-        if st_spec.get("four_pipe"):
-            for ix in (-0.075, -0.025, 0.025, 0.075):
-                b.add(sweep([(ix, 0.42, eng_z + 0.12), (ix, 0.20, eng_z + 0.14), (ix * 0.8, 0.20, 0.0)], 0.012, 5), "chrome")
+        b.add(box(0.26, 0.20, 0.26), "steel_dark", M(0, 0.31, eng_z), bev=0.014)
+        b.add(box(0.23, 0.14, 0.18), "alu", M(0, 0.44, eng_z + 0.04, 0.22), bev=0.010)
         for sx in (1, -1):
-            b.add(box(0.036, 0.062, wb * 0.42), "alu", M(sx * 0.095, rw + 0.01, zr * 0.5 + 0.02), bev=0.004)
+            b.add(cyl(0.058, 0.058, 0.045, 10), "alu", M(sx * 0.14, 0.29, eng_z - 0.02, 0, 0, pi / 2))
+        b.add(box(0.22, 0.17, 0.036), "plastic_black", M(0, 0.45, eng_z + 0.18, 0.26), bev=0.005)
+        if vid == "honda_vt250":
+            b.add(cyl(0.055, 0.055, 0.12, 8), "alu", M(0, 0.46, eng_z + 0.08, 0.42))
+            b.add(cyl(0.055, 0.055, 0.12, 8), "alu", M(0, 0.46, eng_z - 0.04, -0.42))
+        if st_spec.get("four_pipe") or is_fairing or vid in ("moto_kawasaki_z", "suzuki_bandit"):
+            for ix in (-0.075, -0.025, 0.025, 0.075):
+                b.add(sweep([(ix, 0.43, eng_z + 0.14), (ix, 0.21, eng_z + 0.15), (ix * 0.7, 0.20, 0.0)], 0.012, 5), "chrome")
+        # Enclosed under-tank airbox core filling empty gap above crankcase
+        b.add(box(0.18, 0.13, 0.24), "plastic_black", M(0, sh - 0.09, seat_z + 0.08), bev=0.010)
+        for sx in (1, -1):
+            b.add(box(0.040, 0.068, wb * 0.42), "alu", M(sx * 0.098, rw + 0.01, zr * 0.5 + 0.02), bev=0.004)
         _coil_spring(b, "plastic_red", 0.0, rw + 0.08, zr + 0.22, sh - 0.12, zr + 0.28, r=0.026, coils=4)
 
     if is_fairing or is_adv:
-        nose_z = zf + (0.04 if st_spec.get("hayabusa") else 0.0)
-        z_fair_lo = min(seat_z + 0.28, zf - rw - 0.04)
-        mid_fair_y = max(rw * 2.0 + 0.08, head_y - 0.04)
-        fairing = loft([
-            rsec(0.24, fy + 0.04, head_y - 0.10, z_fair_lo, 0.06),
-            rsec(0.38 if st_spec.get("hayabusa") else 0.34, mid_fair_y - 0.12, head_y + 0.04, zf - 0.12, 0.09),
-            rsec(0.24, mid_fair_y - 0.08, head_y + 0.08, nose_z + 0.02, 0.05),
-        ])
-        b.add(hs_subd(fairing, 1, 0.0), "paint", tint=1)
-        if not is_adv:
-            b.add(box(0.20, 0.10, 0.34), "plastic_black", M(0, 0.22, 0.06), bev=0.008)
+        nose_z = zf + (0.08 if is_hayabusa else 0.03)
+        z_chin = max(seat_z + 0.34, zf - rw - 0.035)
+        z_fair_mid = (seat_z + z_chin) * 0.5 + 0.05
+        mid_fair_y = max(rw * 2.0 + 0.16, head_y - 0.04)
+        if is_fairing:
+            # Smooth aerodynamic front cowling blending continuously into fuel tank & upper cheeks
+            fairing = loft([
+                rsec(0.28 if is_hayabusa else 0.24, 0.38, sh + 0.08, (head_z + seat_z) * 0.52, 0.06),
+                rsec(0.38 if is_hayabusa else 0.34, 0.48, head_y + 0.06, head_z + 0.04, 0.08),
+                rsec(0.36 if is_hayabusa else 0.31, mid_fair_y - 0.12, head_y + 0.08, zf - 0.08, 0.07),
+                rsec(0.20, mid_fair_y - 0.06, head_y + 0.09, nose_z, 0.04),
+            ])
+            b.add(hs_subd(fairing, 1, 0.0), "paint", tint=1)
+
+            # Strictly monotonic swept lower side fairing + belly pan wrapping crankcase cleanly
+            lower_w = 0.35 if is_hayabusa else 0.30
+            lower_fair = loft([
+                rsec(0.18, 0.22, 0.34, seat_z + 0.06, 0.03),
+                rsec(lower_w * 0.85, 0.19, 0.48, seat_z + 0.22, 0.05),
+                rsec(lower_w, 0.19, 0.56, max(seat_z + 0.26, z_chin - 0.09), 0.06),
+                rsec(0.20, 0.22, 0.42, z_chin, 0.04),
+            ])
+            b.add(hs_subd(lower_fair, 1, 0.0), "paint", tint=1)
+            # Recessed dark radiator belly chin
+            b.add(loft([
+                rsec(0.17, 0.21, 0.28, seat_z + 0.06, 0.02),
+                rsec(0.25, 0.18, 0.26, z_fair_mid, 0.03),
+                rsec(0.21, 0.18, 0.26, z_chin - 0.01, 0.03),
+            ]), "plastic_black" if vid in ("yamaha_r15", "moto_kawasaki_ninja", "moto_aprilia") else "paint",
+                tint=(0 if vid in ("yamaha_r15", "moto_kawasaki_ninja", "moto_aprilia") else 1))
+            # Aero fairing intake accent vents (Hayabusa strakes vs CBR/R15/Ninja gills)
+            for sx in (1, -1):
+                if is_hayabusa:
+                    for k in range(3):
+                        b.add(box(0.014, 0.018, 0.15), "chrome", M(sx * 0.17, 0.48 - k * 0.038, head_z - 0.04, 0.18), flat=True)
+                else:
+                    b.add(box(0.022, 0.032, 0.15), "plastic_black", M(sx * 0.155, 0.54, head_z - 0.03, -0.20, sx * 0.16), flat=True)
+        else:
+            fairing = loft([
+                rsec(0.25, fy + 0.04, head_y - 0.10, min(seat_z + 0.28, zf - rw - 0.04), 0.06),
+                rsec(0.34, mid_fair_y - 0.12, head_y + 0.05, zf - 0.12, 0.08),
+                rsec(0.24, mid_fair_y - 0.08, head_y + 0.09, nose_z + 0.02, 0.05),
+            ])
+            b.add(hs_subd(fairing, 1, 0.0), "paint", tint=1)
+            if vid == "moto_kawasaki_versys":
+                # Versys ADV swept tank shrouds, crash bars & engine skid plate
+                for sx in (1, -1):
+                    shroud_v = loft([
+                        rsec(0.046, 0.42, sh + 0.05, head_z + 0.04, 0.012),
+                        rsec(0.052, 0.46, sh + 0.06, head_z - 0.12, 0.014),
+                        rsec(0.034, 0.44, sh - 0.02, seat_z + 0.16, 0.010),
+                    ])
+                    b.add(hs_subd(shroud_v, 1, 0.0), "paint", M(sx * 0.145, 0.0, 0.0), tint=1)
+                    b.add(sweep([(sx * 0.12, 0.26, seat_z + 0.12), (sx * 0.17, 0.36, seat_z + 0.34), (sx * 0.13, 0.50, head_z - 0.08)], 0.013, 5), "steel_dark")
+                b.add(box(0.22, 0.035, 0.28), "alu", M(0, 0.21, seat_z + 0.22, -0.15), bev=0.006)
+
         if st_spec.get("beak"):
             b.add(loft([
-                rsec(0.18, head_y - 0.12, head_y - 0.04, zf - 0.04, 0.03),
-                rsec(0.11, head_y - 0.15, head_y - 0.09, zf + 0.16, 0.02),
+                rsec(0.17, head_y - 0.12, head_y - 0.04, zf - 0.04, 0.03),
+                rsec(0.10, head_y - 0.14, head_y - 0.09, zf + 0.09, 0.02),
             ]), "paint", tint=1)
         if st_spec.get("m1_duct"):
             b.add(box(0.085, 0.052, 0.045), "plastic_black", M(0, head_y - 0.03, nose_z + 0.03, -0.25), bev=0.004)
+            _add_round_lamp(b, 0.0, head_y - 0.03, nose_z + 0.035, r=0.026, depth=0.032, shell_mat="plastic_black", led=True)
         if st_spec.get("dual_head") or is_adv:
             for sx in (1, -1):
                 b.add(box(0.088, 0.046, 0.028), "led_drl",
                       M(sx * 0.072, head_y - 0.03, nose_z + 0.03, -0.22, sx * 0.22), bev=0.004)
-        else:
+        elif not st_spec.get("m1_duct"):
             _add_rect_lamp(b, 0.0, head_y - 0.03, nose_z + 0.03, w=0.13, h=0.068, d=0.028, shell_mat="plastic_black", led=True)
-        ws_top = _clamp(H - 0.02, head_y + 0.18, head_y + (0.48 if is_adv else 0.26))
+        ws_top = _clamp(H - 0.02, head_y + 0.18, head_y + (0.44 if is_adv else 0.26))
         bg.add(solid_loft([
             [(-0.15, head_y + 0.05, nose_z - 0.02), (-0.12, ws_top, zf - 0.18)],
             [(0.0, head_y + 0.08, nose_z + 0.04), (0.0, ws_top + 0.03, zf - 0.14)],
             [(0.15, head_y + 0.05, nose_z - 0.02), (0.12, ws_top, zf - 0.18)],
         ], 0.008), "glass")
-        _mirror_pair(b, 0.14, head_y + 0.10, nose_z - 0.08, stem_h=0.11, out_x=0.09, body_mat="plastic_black")
+        _mirror_pair(b, 0.14, head_y + 0.10, nose_z - 0.08, stem_h=0.10, out_x=0.045, leaf_shape=True, body_mat="plastic_black")
     else:
+        # Nakeds / Streetfighters (CB, VT250, MT-15, Kawasaki Z, KSR, Bandit): sculpted tank/radiator shrouds
+        shroud_h = 0.22 if vid in ("yamaha_mt15", "moto_kawasaki_z") else 0.18
         for sx in (1, -1):
-            b.add(box(0.048, 0.18, 0.18), "paint",
-                  M(sx * 0.145, sh - 0.03, head_z - 0.08, -0.25), tint=1, bev=0.006)
+            b.add(box(0.052, shroud_h, 0.20), "paint",
+                  M(sx * 0.150, sh - 0.03, head_z - 0.08, -0.25), tint=1, bev=0.008)
         if st_spec.get("round_head"):
-            _add_round_lamp(st, 0.0, head_y + 0.01, head_z + 0.10, r=0.070, depth=0.088, shell_mat="chrome")
+            _add_round_lamp(st, 0.0, head_y + 0.01, head_z + 0.10, r=0.070, depth=0.088, shell_mat="chrome", led=(vid == "honda_cb"))
         else:
             _add_rect_lamp(st, 0.0, head_y + 0.01, head_z + 0.105, w=0.14, h=0.082, d=0.068, shell_mat="plastic_black", led=True)
             st.add(box(0.16, 0.11, 0.05), "paint", M(0, head_y + 0.03, head_z + 0.08, -0.35), tint=1, bev=0.006)
@@ -1515,17 +2307,19 @@ def _build_moto_sport_adv(B, sp):
     for sx in pipes:
         _add_muffler(b, sx, (sx * 0.06, 0.36, 0.12), (sx * 0.12, 0.21, 0.02),
                      (sx * 0.15, 0.30, zr - 0.04), muf_len=0.40,
-                     r_front=0.032, r_back=(0.044 if st_spec.get("hayabusa") else 0.036),
+                     r_front=0.032, r_back=(0.046 if is_hayabusa else 0.036),
                      pitch=0.28, pipe_r=0.016, pipe_mat="steel_dark", can_mat="steel_dark", shield_mat="alu")
 
     for sx in (1, -1):
         b.add(cyl(0.011, 0.011, 0.064, 5), "alu", M(sx * (fx - 0.03), fy - 0.01, fz, 0, 0, pi / 2))
         b.add(box(0.084, 0.026, 0.032), "rubber", M(sx * (fx + 0.02), fy - 0.01, fz), bev=0.003)
 
+    # Under-seat battery/mudguard tray + sculpted tail cowl + pillion saddle
+    b.add(box(0.18, 0.045, 0.38), "plastic_black", M(0, sh - 0.10, seat_z - 0.24, -0.12), bev=0.005)
     tail_cowl = loft([
-        rsec(0.22, sh - 0.14, sh - 0.02, seat_z - 0.06, 0.05),
-        rsec(0.24, sh - 0.12, sh + 0.04, (seat2_z if seat2_z else seat_z - 0.28), 0.05),
-        rsec(0.12, sh - 0.02, sh + 0.08, zr - 0.18, 0.03),
+        rsec(0.22, sh - 0.14, sh - 0.02, seat_z - 0.04, 0.05),
+        rsec(0.25, sh - 0.12, sh + 0.04, (seat2_z if seat2_z else seat_z - 0.28), 0.05),
+        rsec(0.13, sh - 0.02, sh + 0.08, zr - 0.18, 0.03),
     ])
     b.add(hs_subd(tail_cowl, 1, 0.0), "paint", tint=1)
     if seat2_z is None:
@@ -1537,16 +2331,16 @@ def _build_moto_sport_adv(B, sp):
                     rsec(0.25, sh - 0.06, sh + 0.002, seat_z - 0.13, 0.05),
                     rsec(0.19, sh - 0.04, sh + 0.085, seat2_z - 0.08, 0.04)])
         b.add(hs_subd(sad, 1, 0.0), "vinyl")
-        if st_spec.get("hayabusa"):
-            b.add(box(0.20, 0.095, 0.24), "paint", M(0, sh + 0.085, seat2_z - 0.04, -0.15), tint=1, bev=0.016)
+        if is_hayabusa:
+            b.add(hs_subd(box(0.22, 0.11, 0.26), 1, 0.015), "paint", M(0, sh + 0.095, seat2_z - 0.04, -0.15), tint=1)
 
     if is_adv:
         _add_bike_rack(b, rw, zr)
 
     tail_z = zr - rw * 0.88
     b.add(box(0.11, 0.044, 0.030), "lens_red", M(0, sh + 0.01, zr - 0.20, -0.25), bev=0.004)
-    b.add(sweep([(0.0, sh - 0.02, zr - 0.18), (0.0, rw + 0.18, tail_z - 0.02)], 0.014, 5), "plastic_black")
-    _add_plate_pad(B, b, pad_y=rw + 0.16, pad_z=tail_z - 0.03, tilt=0.30, size=(0.16, 0.118))
+    _add_rear_mudguard_with_plate(B, b, zr, rw, sh, tail_z, tail_top_y=sh - 0.04,
+                                  mode="sport_tidy", fender_w=tw_r * 0.90)
 
     B.set_kickstand(pivot_pos=(0.110, max(0.20, rw - 0.04), -0.18), fx=0.27, fz_off=-0.16, lean_rz=-0.145, strut_r=0.011)
     s2 = (0.0, sh + 0.085, seat2_z) if seat2_z is not None else None

@@ -866,7 +866,7 @@ _heavy(P14, "truck_fuso_canter", "Mitsubishi Fuso Canter", "Mitsubishi Fuso", "N
 _heavy(P14, "truck_hyundai_porter", "Hyundai Porter H150 (1.5 tấn)", "Hyundai", "Hàn Quốc", "Hiện đại", "3.2 Xe tải nhẹ Hyundai", "truck_box", (5.17, 1.74, 2.62), 2.64, 0.34, 2, ("#f2f3f0", "#22559c"), body_type="box", doors=("door_fl", "door_fr"), trunk="cargo_double")
 _heavy(P14, "truck_hyundai_mighty", "Hyundai New Mighty (Tải trung)", "Hyundai", "Hàn Quốc", "Hiện đại", "3.2 Xe tải Hyundai", "truck_box", (6.65, 2.10, 2.98), 3.73, 0.42, 2, ("#f2f3f0", "#22559c", "#2d6e58"), body_type="tarpaulin", doors=("door_fl", "door_fr"), trunk="cargo_double")
 _heavy(P14, "truck_kia_frontier", "Kia Frontier K200/K250", "Kia", "Hàn Quốc / VN", "Hiện đại", "3.2 Kia Frontier", "truck_box", (5.28, 1.78, 2.55), 2.81, 0.35, 2, ("#f2f3f0", "#22559c", "#2d6e46"), body_type="tarpaulin", doors=("door_fl", "door_fr"), trunk="cargo_double")
-_heavy(P14, "van_iveco_daily", "Iveco Daily Plus (Minibus/Van)", "Iveco", "Ý", "Hiện đại", "3.2 Iveco", "bus_city", (6.08, 2.17, 2.75), 3.52, 0.38, 4, ("#f4f3ee", "#1d4a84", "#4b515c"), nose_cab=True, doors=("door_f",))
+_heavy(P14, "van_iveco_daily", "Iveco Daily Plus (Minibus/Van)", "Iveco", "Ý", "Hiện đại", "3.2 Iveco", "bus_city", (6.08, 2.17, 2.75), 3.52, 0.38, 4, ("#f4f3ee", "#1d4a84", "#4b515c"), nose_cab=True, doors=("door_fl", "door_f"), trunk="barn")
 _heavy(P14, "truck_thaco_ollin", "Thaco Ollin", "Thaco Truck", "Việt Nam", "Hiện đại", "3.2 Thaco Truck", "truck_box", (6.95, 2.12, 3.05), 3.80, 0.42, 2, ("#22559c", "#f2f3f0", "#2d6a46"), body_type="box", doors=("door_fl", "door_fr"), trunk="cargo_double")
 _heavy(P14, "truck_faw_flatbed", "FAW Xe tải mui bạt", "FAW", "Trung Quốc", "Hiện đại", "3.2 FAW", "truck_box", (8.80, 2.45, 3.45), 5.00, 0.48, 2, ("#26589c", "#f2f3f0", "#8e2428"), body_type="tarpaulin", doors=("door_fl", "door_fr"), trunk="cargo_double")
 _heavy(P14, "truck_foton_auman", "Foton Auman C160/C240", "Foton", "Trung Quốc", "Hiện đại", "3.2 Foton", "truck_box", (9.20, 2.48, 3.55), 5.20, 0.50, 2, ("#c82d2d", "#22559c", "#f2f3f0"), body_type="tarpaulin", doors=("door_fl", "door_fr"), trunk="cargo_double")
@@ -886,6 +886,18 @@ BY_ID = {}
 BRANDS = []
 _seen_brands = set()
 
+_EXACT_CAR_REFS = frozenset({
+    "car_vinfast_vf3",
+    "car_hyundai_i10",
+    "car_toyota_vios",
+    "car_mazda_3",
+    "car_vinfast_vfe34",
+    "car_toyota_fortuner",
+    "car_vinfast_vf8",
+    "car_mitsu_xpander",
+    "car_ford_ranger",
+})
+
 for _sp in CATALOG:
     _paints = paints_for(_sp)
     _sp["paints"] = _paints
@@ -893,11 +905,15 @@ for _sp in CATALOG:
     _law_cls, _law_sub = vn_law_for(_sp)
     _sp["vn_law_class"] = _law_cls
     _sp["vn_law_sub"] = _law_sub
-    if _sp.get("ref_sheet"):
-        _sp["ref_exact"] = True
-    else:
-        _sp["ref_exact"] = False
+    _has_explicit_ref = bool(_sp.get("ref_sheet"))
+    if not _has_explicit_ref:
         _sp["ref_sheet"] = _REFS[_archetype_ref_key(_sp)]
+    if _sp["category"] == "car":
+        _sp["ref_exact"] = _sp["id"] in _EXACT_CAR_REFS
+    elif _sp["id"] == "bus_thaco_city":
+        _sp["ref_exact"] = False
+    else:
+        _sp["ref_exact"] = _has_explicit_ref
     assert isinstance(_sp["ref_sheet"], str) and _sp["ref_sheet"] and "/" not in _sp["ref_sheet"] and "\\" not in _sp["ref_sheet"], f"bad ref_sheet for {_sp['id']}"
     _p = _sp["pack"]
     if _p not in PACKS:

@@ -200,12 +200,24 @@ def validate(packs_filter=None, out_dir=None):
                     elif f"{vid}_trunk" not in by_name:
                         errors.append(f"{vid}: missing trunk pivot {vid}_trunk")
                 # Check roof headroom for seated driver unless open-top jeep/roadster
-                if "seat" in anchors and not st.get("open_top") and not st.get("body") == "jeep_open" and cat == "car":
+                if "seat" in anchors and not st.get("open_top") and st.get("body") != "jeep_open" and cat in ("car", "bus", "truck"):
                     seat_y = anchors["seat"][1]
                     # Seated eye/head height is ~0.82m above hip, slightly reclined (-0.06m vs upright)
                     head_top = seat_y + SEAT_HIP + 0.72
                     if head_top > hi[1] - 0.02:
                         errors.append(f"{vid}: driver head_top={head_top:.3f} clips roof hi_y={hi[1]:.3f}")
+            if cat == "trike":
+                if sp["builder"] == "trike_xe_lam":
+                    check_seats = ("seat", "seat2", "seat3", "seat4")
+                elif st.get("canopy"):
+                    check_seats = ("seat2", "seat3", "seat4")
+                else:
+                    check_seats = ()
+                for sk in check_seats:
+                    if sk in anchors:
+                        head_top = anchors[sk][1] + SEAT_HIP + 0.72
+                        if head_top > hi[1] - 0.04:
+                            errors.append(f"{vid}: {sk} head_top={head_top:.3f} clips roof hi_y={hi[1]:.3f}")
 
     if not packs_filter and checked != len(CATALOG):
         errors.append(f"Total checked {checked} != CATALOG {len(CATALOG)}")

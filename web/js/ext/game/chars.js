@@ -44,10 +44,15 @@ const url = (p) => new URL(`assets/game/chars/${p}`, E().base).href;
 let man = null, lib = null, L = null; // L: the loaded library (sync access once loadChars() resolved)
 let wantQ = null; // the look's tier when setCharQuality came before the load
 let inFlightChars = 0, inFlightCards = 0;
+const srgbToLin = (u) => (u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4);
 const hexCache = new Map();
 const hex3 = (h) => {
   let c = hexCache.get(h);
-  if (!c) hexCache.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]));
+  if (!c) hexCache.set(h, (c = [
+    srgbToLin(parseInt(h.slice(1, 3), 16) / 255),
+    srgbToLin(parseInt(h.slice(3, 5), 16) / 255),
+    srgbToLin(parseInt(h.slice(5, 7), 16) / 255),
+  ]));
   return c;
 };
 
@@ -61,6 +66,10 @@ export function prunePaintedCache() {
     for (const m of c.meshes) if (m?.geometry) used.add(m.geometry);
     if (c.cards?.geometry) used.add(c.cards.geometry);
     if (c.faceMesh?.geometry) used.add(c.faceMesh.geometry);
+    for (const o of c.propObjs.values()) if (o?.geometry) used.add(o.geometry);
+  }
+  for (const cr of crowds) {
+    for (const pb of cr.propBatches.values()) if (pb.geo) used.add(pb.geo);
   }
   for (const v of liveVehicles) {
     v.object?.traverse?.((n) => { if (n.isMesh && n.geometry) used.add(n.geometry); });
@@ -118,13 +127,19 @@ function freeUnusedAttr(g, a) {
  * 1 skin, 2 cloth, 3 hair → also a "mat" attribute (the real-quality shading). */
 function prep(g, people = false) {
   const c = g.attributes.color, tint = new Uint8Array(c.count), mat = people ? new Uint8Array(c.count) : null;
+  let tintMask = 0;
   for (let i = 0; i < c.count; i++) {
     const v = Math.round(c.getComponent(i, 3) * (people ? 16 : 2));
-    tint[i] = v & 3; if (people) mat[i] = v >> 2;
+    const t = v & 3;
+    tint[i] = t; if (t) tintMask |= 1 << t;
+    if (people) mat[i] = v >> 2;
   }
-  g.setAttribute("color", new BufferAttribute(f32(c, 3), 3));
+  const col = f32(c, 3);
+  for (let i = 0; i < col.length; i++) col[i] = srgbToLin(col[i]);
+  g.setAttribute("color", new BufferAttribute(col, 3));
   freeUnusedAttr(g, c);
   g.setAttribute("tint", new BufferAttribute(tint, 1, false));
+  g.userData._tintMask = tintMask;
   if (people) g.setAttribute("mat", new BufferAttribute(mat, 1, false));
   const rmSrc = g.attributes._rm;
   if (rmSrc) {
@@ -163,9 +178,9 @@ function hairTint(g, hex) {
   out = paint(g);
   const base = g.attributes.color.array, n = base.length / 3, c = hex3(hex), col = new Float32Array(n * 3);
   let m = 0;
-  for (let i = 0; i < n; i++) m += base[i * 3] * 0.3 + base[i * 3 + 1] * 0.59 + base[i * 3 + 2] * 0.11;
+  for (let i = 0; i < n; i++) m += base[i * 3] * 0.2126 + base[i * 3 + 1] * 0.7152 + base[i * 3 + 2] * 0.0722;
   m = m / n || 1;
-  for (let i = 0; i < n; i++) { const l = (base[i * 3] * 0.3 + base[i * 3 + 1] * 0.59 + base[i * 3 + 2] * 0.11) / m; for (let k = 0; k < 3; k++) col[i * 3 + k] = Math.min(1, c[k] * l); }
+  for (let i = 0; i < n; i++) { const l = (base[i * 3] * 0.2126 + base[i * 3 + 1] * 0.7152 + base[i * 3 + 2] * 0.0722) / m; for (let k = 0; k < 3; k++) col[i * 3 + k] = Math.min(1, c[k] * l); }
   out.setAttribute("color", new BufferAttribute(col, 3));
   out.userData._ownColor = true;
   paintedCache.set(key, out);
@@ -245,7 +260,7 @@ vec3 pnorm(vec3 n, vec3 p, vec2 uv, vec3 m) { // a tangent frame from screen der
   float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
   return normalize(mat3(T * k, B * k, n) * m);
 }
-vec2 fabUv(vec2 uv) { float t = mod(floor(vFab + 0.5), 16.0); return (fract(uv * ${REP}) + vec2(mod(t, 4.0), floor(t / 4.0))) / vec2(4.0, 4.0); }
+vec2 fabUv(vec2 uv) { float t = mod(floor(vFab + 0.5), 16.0); return (fract(uv * ${REP}) + vec2(mod(t, 4.0), 3.0 - floor(t / 4.0))) / vec2(4.0, 4.0); }
 vec4 fabTex(sampler2D tx, vec2 uv) { return textureGrad(tx, fabUv(uv), dFdx(uv * ${REP}) / vec2(4.0, 4.0), dFdy(uv * ${REP}) / vec2(4.0, 4.0)); }
 `;
 /** mode "": LOD0/LOD1 as is; "hide": LOD0 without its head skin (fab 16+: the face tier draws it); "face": the face tier
@@ -260,9 +275,9 @@ function texPatch(s, full, mode = "", packed = false, faceSet = null) {
   s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 ${s.fragmentShader.includes("uniform float uLamps;") ? "" : "uniform float uLamps;\n"}` + FSH)
     .replace("#include <color_fragment>", `#include <color_fragment>
-      ${mode === "hide" ? "if (vMat > 0.5 && vMat < 1.5 && vFab > 6.0) discard;" : ""}
-      float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.88 : vMat < 3.5 ? 0.5 : 0.82;
-      if (vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) { vec4 t = texture2D(${SK}, vUv2); diffuseColor.rgb *= t.rgb * 1.18; tRough = t.a; }
+      ${mode === "hide" ? "if (vMat < 1.5 && vFab > 6.0) discard;" : ""}
+      float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.88 : vMat < 3.5 ? 0.85 : 0.82;
+      if (vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) { vec4 t = texture2D(${SK}, vUv2); diffuseColor.rgb *= t.rgb * 1.44; tRough = t.a; }
       if (uOn > 0.5) {
         if (vMat > 0.5 && vMat < 1.5) { }
         else if (vMat > 1.5 && vMat < 2.5) {
@@ -316,9 +331,12 @@ function cardMaterial() {
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\nuniform sampler2D tHair; uniform float uOn;\n")
       .replace("#include <alphatest_fragment>", `{ vec4 h = uOn > 0.5 ? texture2D(tHair, vUv2) : vec4(1.0, 1.0, 1.0, step(0.5, fract(vUv2.x * 40.0))); diffuseColor.rgb *= 0.62 + 0.3 * h.r; if (h.a < 0.4) discard; }`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        { vec3 p = -vViewPosition; vec3 T = normalize(dFdx(p) * dFdy(vUv2).y - dFdy(p) * dFdx(vUv2).y);
-          vec3 V = normalize(vViewPosition), H = normalize(V + normalize(vec3(0.3, 1.0, 0.4)));
-          float th = dot(T, H); totalEmissiveRadiance += vec3(0.55, 0.5, 0.45) * pow(sqrt(max(0.0, 1.0 - th * th)), 120.0) * 0.1; }`);
+        { vec3 p = -vViewPosition; vec3 Traw = dFdx(p) * dFdy(vUv2).y - dFdy(p) * dFdx(vUv2).y;
+          float t2 = dot(Traw, Traw);
+          if (t2 > 1e-10) {
+            vec3 T = Traw * inversesqrt(t2), V = normalize(vViewPosition), H = normalize(V + normalize(vec3(0.3, 1.0, 0.4)));
+            float th = dot(T, H); totalEmissiveRadiance += vec3(0.55, 0.5, 0.45) * pow(sqrt(max(0.0, 1.0 - th * th)), 120.0) * 0.1;
+          } }`);
   };
   cardMat.customProgramCacheKey = () => "people-cards";
   cardMat.userData.gm = { hair: { tex: TEX } };
@@ -787,10 +805,24 @@ class Character {
 
   tpl() { return [L.chars, L.lod1, L.lod2][this.lod]; }
 
+  _propGeo(p, g, a, b, skin) {
+    const m = g.userData._tintMask || 0;
+    if (!m || (!a && !b && !skin)) return g;
+    const isHat = !isGlassesProp(p) && (p === this.hat || /^hat_|helmet/i.test(p));
+    const ha = (m & 2) ? ((isHat && this.spec.hat_col) || a) : null;
+    const hb = (m & 4) ? b : null;
+    const hs = (m & 8) ? skin : null;
+    return (!ha && !hb && !hs) ? g : painted(g, ha, hb, hs);
+  }
+
   /** Repaint (paint A, paint B as #rrggbb; the skin tone stays unless given). */
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
     this.mesh.geometry = painted(this.tpl().get(this.id).mesh.geometry, a, b, skin);
+    if (this.propObjs) for (const [p, o] of this.propObjs) {
+      const t = L.props.get(p);
+      if (t) o.geometry = this._propGeo(p, t.geometry, a, b, skin);
+    }
     if (this.faceMesh && this.faceSkin !== skin) { const on = true; this.face(false); this.face(on); }
     this.faceSkin = skin;
     this.layers();
@@ -799,7 +831,7 @@ class Character {
   /** "real" quality, near figures: hair cards for the current style (none under an enclosing hat; visible under nón lá, surgical cap, or glasses; none in clean). */
   layers() {
     const style = this.spec.swap_hair ? this.hairStyle : this.spec.hair;
-    const hideCards = this.hat && this.hatVisible && isEnclosingHat(this.hat);
+    const hideCards = !!this.spec.headwrap || (this.hat && this.hatVisible && isEnclosingHat(this.hat));
     const key = this.cardsAllowed && !this.lod && L.quality === "real" && !hideCards ? `cards_${style}_${this.spec.body}` : null;
     if (key === this.cardsKey) return;
     this.cards?.removeFromParent(); this.cards = null;
@@ -1003,6 +1035,7 @@ class Character {
       const bone = this.object.getObjectByName(L.m.props[p].bone);
       if (!bone) continue;
       const o = t.clone();
+      o.geometry = this._propGeo(p, t.geometry, this.pa?.[0], this.pa?.[1], this.skin);
       if (L.m.props[p].bone === "head") { // hats and eyewear are made for the reference head: fit this body's height, width/depth & skull Z center
         const [dy, hs, dz = 0] = this.spec.hat_fit, top = L.m.rig.head_top - L.m.bones_rest.head[1];
         const zref = (L.m.rig.head_z ?? L.m.bones_rest.head[2]) - L.m.bones_rest.head[2];
@@ -1061,10 +1094,10 @@ class Character {
         p.prev = ang;
         const phase = tNow + pi * 1.4;
         const breeze = Math.sin(phase * 2.6) * 0.07 + Math.sin(phase * 5.1) * 0.035;
-        const sgn = p.a.name === "flap_F" ? 1 : -1;
-        const target = -w * 0.05 + sgn * Math.min(0.42, sp * 0.085) + breeze * (0.55 + Math.min(0.75, sp * 0.14));
+        const sgn = p.a.name === "flap_F" ? 1 : -0.45;
+        const target = -w * 0.04 + sgn * Math.min(0.40, sp * 0.085) + breeze * (0.55 + Math.min(0.75, sp * 0.14));
         p.v += (62 * (target - p.x) - 9 * p.v) * dt; p.x += p.v * dt;
-        p.x = Math.max(-0.65, Math.min(0.65, p.x));
+        p.x = Math.max(-0.45, Math.min(0.45, p.x));
         if (sp > 2.0) p.a.rotation.x += sgn * Math.min(0.18, (sp - 2.0) * 0.025);
         p.b.rotation.x += p.x;
         const targetZ = Math.max(-0.24, Math.min(0.24, dyaw * 0.04 + (Math.sin(phase * 3.1) * 0.04 + Math.cos(phase * 5.7) * 0.025) * (0.6 + Math.min(0.9, sp * 0.16))));
@@ -1949,18 +1982,24 @@ export class Crowd {
     return b;
   }
 
-  propBatch(pid) {
-    let pb = this.propBatches.get(pid);
-    if (!pb) { pb = { geo: L.props.get(pid).geometry, mesh: null, cap: 0, n: 0 }; this.propBatches.set(pid, pb); }
-    if (pb.n >= pb.cap) {
-      const cap = Math.max(16, pb.cap * 2), old = pb.mesh;
-      const mesh = new InstancedMesh(pb.geo, L.plain, cap);
+  propBatch(pid, a = null, b = null, skin = null) {
+    const base = L.props.get(pid).geometry, m = base.userData._tintMask || 0;
+    const pa = (m & 2) ? a : null, pb = (m & 4) ? b : null, ps = (m & 8) ? skin : null;
+    const key = (pa || pb || ps) ? `${pid}|${pa}|${pb}|${ps}` : pid;
+    let batch = this.propBatches.get(key);
+    if (!batch) {
+      batch = { geo: (pa || pb || ps) ? painted(base, pa, pb, ps) : base, mesh: null, cap: 0, n: 0 };
+      this.propBatches.set(key, batch);
+    }
+    if (batch.n >= batch.cap) {
+      const cap = Math.max(16, batch.cap * 2), old = batch.mesh;
+      const mesh = new InstancedMesh(batch.geo, L.plain, cap);
       mesh.castShadow = this.o.shadows; mesh.frustumCulled = false;
       if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); }
       this.parent.add(mesh);
-      pb.mesh = mesh; pb.cap = cap;
+      batch.mesh = mesh; batch.cap = cap;
     }
-    return pb;
+    return batch;
   }
 
   grow(b) {
@@ -2121,7 +2160,9 @@ export class Crowd {
           for (let pi = 0; pi < pose.props.length; pi++) {
             const [pid, pm, skipLod2] = pose.props[pi];
             if (lod > 1 && skipLod2) continue;
-            const pbBatch = this.propBatch(pid);
+            const isHat = !isGlassesProp(pid) && /^hat_|helmet/i.test(pid);
+            const ha = (isHat && L.m.characters[h.char]?.hat_col) || h.paints[0];
+            const pbBatch = this.propBatch(pid, ha, h.paints[1], h.skin);
             pbBatch.mesh.setMatrixAt(pbBatch.n++, _pm.multiplyMatrices(_m, pm));
           }
         } else {

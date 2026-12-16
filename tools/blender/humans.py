@@ -246,9 +246,9 @@ def skeleton():
 
 
 LIP_CLOSURE = {
-    "expression/units/asian/mouth-open": -0.09,
-    "mouth/mouth-scale-vert-decr": 0.28,
-    "mouth/mouth-lowerlip-middle-up": 0.30,
+    "expression/units/asian/mouth-open": -0.05,
+    "mouth/mouth-scale-vert-decr": 0.10,
+    "mouth/mouth-lowerlip-middle-up": 0.16,
 }
 
 
@@ -667,6 +667,36 @@ class Dresser:
         P = P + N * o[:, None]
         if smooth:
             P = relax(P, F, smooth, V[ids], self.N[ids], np.where(cov_mask > 0.3, 0.002, 0.6 * o))
+        if name in ("top", "inner_top", "vest", "poncho", "robe", "tunic") and not open_front:
+            y_lo_c, y_hi_c = self.y["waist"] + 0.045, self.y["shoulder"] - 0.020
+            chest_mask = (self.arm[ids] < 0.28) & (P[:, 2] > self.neck_z + 0.025) & (P[:, 1] > y_lo_c) & (P[:, 1] < y_hi_c)
+            if chest_mask.any():
+                P_ref = P.copy()
+                torso_f = (self.arm[ids] < 0.28) & (P_ref[:, 2] > self.neck_z + 0.025)
+                tf_idx = np.nonzero(torso_f)[0]
+                for ci in np.nonzero(chest_mask)[0]:
+                    py, px, pz = P_ref[ci, 1], P_ref[ci, 0], P_ref[ci, 2]
+                    band = tf_idx[np.abs(P_ref[tf_idx, 1] - py) < 0.024]
+                    if len(band) >= 4:
+                        lx = band[(P_ref[band, 0] < -0.022) & (P_ref[band, 0] > -0.12)]
+                        rx = band[(P_ref[band, 0] > 0.022) & (P_ref[band, 0] < 0.12)]
+                        if len(lx) and len(rx):
+                            li, ri = lx[np.argmax(P_ref[lx, 2])], rx[np.argmax(P_ref[rx, 2])]
+                            xL, zL = P_ref[li, 0], P_ref[li, 2]
+                            xR, zR = P_ref[ri, 0], P_ref[ri, 2]
+                            if xL <= px <= xR and (xR - xL) > 0.02:
+                                t_x = (px - xL) / (xR - xL)
+                                z_bridge = zL + (zR - zL) * t_x
+                                fade = min(1.0, (y_hi_c - py) / 0.032) * min(1.0, (py - y_lo_c) / 0.035)
+                                if z_bridge > pz:
+                                    P[ci, 2] = max(P[ci, 2], pz + 0.90 * fade * (z_bridge - pz))
+                    if py < self.y["shoulder"] - 0.085:
+                        col_pts = tf_idx[(np.abs(P_ref[tf_idx, 0] - px) < 0.026) & (P_ref[tf_idx, 1] > py) & (P_ref[tf_idx, 1] <= py + 0.075)]
+                        if len(col_pts):
+                            z_up = float(P_ref[col_pts, 2].max())
+                            if z_up > P[ci, 2]:
+                                fade_u = min(1.0, (py - y_lo_c) / 0.045)
+                                P[ci, 2] += 0.34 * fade_u * (z_up - P[ci, 2])
         # Smooth the neckline contour in 3D along its open boundary curve + smooth height without radial pinch
         edge = (ring == 0) & neck & (self.arm[ids] < 0.25)
         if open_front:
@@ -1068,7 +1098,7 @@ class Dresser:
         LV, LF = np.vstack([self.V[lids], self.V[lids]]), LF + [tuple(i + len(lids) for i in reversed(f)) for f in LF]
         LU = LU + [tuple(reversed(u)) for u in LU]
         W = np.zeros((len(LV), NB)); W[:, BI["head"]] = 1
-        self.pieces.append(Piece("lashes", LV, LF, np.tile(hexc("#1c1715"), (len(LV), 1)), np.zeros(len(LV)), W, ratio=1.0, mat=0, FU=LU, src=np.concatenate([lids, lids])))
+        self.pieces.append(Piece("lashes", LV, LF, np.tile(hexc("#1c1715"), (len(LV), 1)), np.zeros(len(LV)), W, ratio=1.0, mat=0, FU=LU, src=np.concatenate([lids, lids]), fabv=np.full(len(LV), 8)))
 
     def face(self, brows=0.65, stubble=None):
         """The face tier's mesh: the head skin (2 rings past the cut, tapered cleanly over LOD0's neck edge), denser,
@@ -1157,7 +1187,7 @@ class Dresser:
         self.pieces.append(Piece("eyes", P, F, C, np.zeros(len(P)), W, ratio=1.0, mat=0, src=ref))
 
     # --- hair -----------------------------------------------------------------------------------------------------
-    def scalp(self, front=0.05, nape=0.0, sides=0.03):
+    def scalp(self, front=0.05, nape=0.0, sides=0.03, notch_ear=True):
         """The scalp region: head vertices above a hairline (y) that runs from the brow (+front) at the forehead
         down to the nape at the back; temples above the ears."""
         V, y = self.V, self.y
@@ -1171,8 +1201,11 @@ class Dresser:
         nape_y = y["neck"] + 0.06 + nape
         line = np.where(t < 0.42, (brow + front) + (side - brow - front) * smooth01(t / 0.42),
                         np.where(t < 0.62, side, side + (nape_y - side) * np.clip((t - 0.62) / 0.25, 0, 1)))
-        ear = (np.abs(V[:, 0]) > 0.064) & (V[:, 2] > zb + 0.38 * (zf - zb)) & (V[:, 2] < zb + 0.68 * (zf - zb)) & (V[:, 1] < head_top - 0.115 + sides)
-        return hv & (V[:, 1] >= line) & ~ear, head_top, zf, zb
+        if notch_ear:
+            ear_y_hi = head_top - 0.115 + min(sides, 0.025)
+            ear = (np.abs(V[:, 0]) > 0.064) & (V[:, 2] > zb + 0.38 * (zf - zb)) & (V[:, 2] < zb + 0.68 * (zf - zb)) & (V[:, 1] < ear_y_hi)
+            return hv & (V[:, 1] >= line) & ~ear, head_top, zf, zb
+        return hv & (V[:, 1] >= line), head_top, zf, zb
 
 
 # ================================================= Blender: decimate + read back =====================================

@@ -317,28 +317,31 @@ def wheel_styled(
     # Automobile / Motorcycle / Heavy tire ring
     ri = r * (0.72 if style == "wire" else 0.74 if style == "sport" else 0.62 if style == "heavy" else ri_ratio)
     hw = w * 0.5
+    r_tire = r - 0.006 if style == "offroad" else r
     prof = [
         (ri, -hw * 0.78),
-        (r * 0.84, -hw * 0.98),
-        (r * 0.94, -hw),
-        (r * 0.985, -hw * 0.86),
-        (r, -hw * 0.42),
-        (r * 0.986, -hw * 0.28),
-        (r, -hw * 0.14),
-        (r, hw * 0.14),
-        (r * 0.986, hw * 0.28),
-        (r, hw * 0.42),
-        (r * 0.985, hw * 0.86),
-        (r * 0.94, hw),
-        (r * 0.84, hw * 0.98),
+        (r_tire * 0.84, -hw * 0.98),
+        (r_tire * 0.94, -hw),
+        (r_tire * 0.985, -hw * 0.86),
+        (r_tire, -hw * 0.42),
+        (r_tire * 0.986, -hw * 0.28),
+        (r_tire, -hw * 0.14),
+        (r_tire, hw * 0.14),
+        (r_tire * 0.986, hw * 0.28),
+        (r_tire, hw * 0.42),
+        (r_tire * 0.985, hw * 0.86),
+        (r_tire * 0.94, hw),
+        (r_tire * 0.84, hw * 0.98),
         (ri, hw * 0.78),
     ]
     A.add(_revolve_ring_x(prof, seg), "tyre")
     if style == "offroad":
-        # Chunky off-road tread blocks
-        for k in range(18):
-            a = 2 * pi * k / 18
-            A.add(box(w * 0.86, 0.018, 0.042), "tyre", M(0, sin(a) * r, cos(a) * r, -a, 0, 0), flat=True)
+        # Chunky off-road tread blocks seated strictly inside outer radius r (local Y=circumferential, Z=radial)
+        lug_t, lug_c = 0.014, 0.036
+        r_lug = sqrt(max(0.01, r * r - (lug_c * 0.5) ** 2)) - lug_t * 0.5 - 0.0001
+        for k in range(20):
+            a = 2 * pi * k / 20
+            A.add(box(w * 0.86, lug_c, lug_t), "tyre", M(0, sin(a) * r_lug, cos(a) * r_lug, -a, 0, 0), flat=True)
     if whitewall:
         s_out = 1 if side == 0 else side
         ww = [(ri * 1.02, s_out * hw * 0.88), (ri * 1.15, s_out * hw * 0.94), (ri * 1.15, s_out * hw * 0.82), (ri * 1.02, s_out * hw * 0.78)]

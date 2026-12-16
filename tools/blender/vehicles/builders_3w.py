@@ -93,8 +93,8 @@ def _build_xichlo(B, sp):
     zf = zr + wb
     wx = Wd * 0.5 - 0.042
     for sx, nm in ((1, "l"), (-1, "r")):
-        B.wheel("wheel_f" + nm, (sx * wx, rw, zf), rw, 0.046, steer=True, style="wire", side=sx)
-    B.wheel("wheel_r", (0.0, rw, zr), rw, 0.052, style="wire")
+        B.wheel("wheel_f" + nm, (sx * wx, rw, zf), rw, 0.046, steer=True, style="wire", side=sx, seg=24)
+    B.wheel("wheel_r", (0.0, rw, zr), rw, 0.052, style="wire", seg=24)
 
     # Rear rider saddle + handlebar grips aligned to BIKE ride/pedal ergonomics
     seat_y = 0.78
@@ -111,6 +111,10 @@ def _build_xichlo(B, sp):
         st_part.add(cyl(0.021, 0.021, 0.11, 10), "rubber", M(sx * gx, gy, gz, 0, 0, pi / 2))
         st_part.add(sweep([(sx * (gx - 0.05), gy - 0.008, gz + 0.03), (sx * (gx + 0.02), gy - 0.010, gz + 0.05)], 0.0055, 6), "alu")
     st_part.add(cyl(0.020, 0.016, 0.018, 12), "gold_leaf", M(0.11, gy + 0.025, gz + 0.015))
+    if box_cargo or canopy:
+        # Vintage left chrome rearview mirror (matches classic VN xichlo / Peugeot triporteur height)
+        st_part.add(sweep([(gx - 0.05, gy + 0.015, gz + 0.01), (gx - 0.03, gy + 0.12, gz + 0.018)], 0.0045, 5), "chrome")
+        st_part.add(cyl(0.036, 0.032, 0.012, 10), "chrome", M(gx - 0.03, gy + 0.135, gz + 0.02, pi / 2, -0.18, -0.08))
 
     b = B.part("body", ground=True)
     # Headtube lug & swan-neck under-frame uniting rear bicycle triangle with front axle
@@ -158,49 +162,59 @@ def _build_xichlo(B, sp):
         b.add(cyl(0.048, 0.048, 0.055, 12), "chrome", M(0, 0.50, L * 0.5 - 0.04, pi / 2))
         b.add(sphere(0.042, 10, 6), "glass_lamp", M(0, 0.50, L * 0.5 - 0.01))
     else:
-        # Classic Vietnamese Xích lô sculpted carriage tub + tufted seat + footboard + folding striped canopy
-        z_tub0, z_tub1 = 0.06, zf + 0.24
+        # Classic Vietnamese Xích lô sculpted carriage tub + lower cushion + recessed footboard + tall folding striped canopy
+        z_tub0, z_tub1 = 0.06, zf + 0.18
         zt_mid = 0.5 * (z_tub0 + z_tub1)
         tub_w = wx * 1.68
-        b.add(hs_subd(loft([rsec(tub_w, 0.39, 0.64, z_tub0, 0.05), rsec(tub_w, 0.39, 0.64, z_tub1, 0.05)]), 1, 0.010), "paint", tint=1)
-        b.add(hs_bevel(box(tub_w + 0.02, 0.64, 0.065), 0.014, 2), "paint", M(0, 0.85, z_tub0 + 0.02, -0.18), tint=1)
+        y_tub_bot = rw + 0.04
+        b.add(hs_subd(loft([rsec(tub_w, y_tub_bot, 0.54, z_tub0, 0.05), rsec(tub_w, y_tub_bot, 0.54, z_tub1, 0.05)]), 1, 0.010), "paint", tint=1)
+        b.add(hs_bevel(box(tub_w + 0.02, 0.44, 0.060), 0.014, 2), "paint", M(0, 0.72, z_tub0 + 0.02, -0.18), tint=1)
         for sx in (1, -1):
-            b.add(hs_bevel(box(0.042, 0.32, z_tub1 - z_tub0 - 0.08), 0.009, 2), "paint", M(sx * (tub_w * 0.5), 0.75, zt_mid), tint=1)
-            b.add(sweep([(sx * (tub_w * 0.51), 0.91, z_tub0 + 0.06), (sx * (tub_w * 0.51), 0.91, z_tub1 - 0.22),
-                         (sx * (tub_w * 0.51), 0.84, z_tub1)], 0.020, 8), "chrome")
-            b.add(box(0.032, 0.042, 0.055), "lens_amber", M(sx * (tub_w * 0.52), 0.82, z_tub1 - 0.04), flat=True)
-        # Tufted burgundy passenger cushion + backrest + side bolsters + wooden footboard
-        b.add(hs_bevel(box(tub_w - 0.10, 0.09, 0.52), 0.022, 2), "#7a262c", M(0, 0.63, zt_mid - 0.04))
-        b.add(hs_bevel(box(tub_w - 0.12, 0.46, 0.065), 0.018, 2), "#7a262c", M(0, 0.90, z_tub0 + 0.09, -0.18))
+            b.add(hs_bevel(box(0.042, 0.24, z_tub1 - z_tub0 - 0.06), 0.009, 2), "paint", M(sx * (tub_w * 0.5), 0.60, zt_mid), tint=1)
+            b.add(sweep([(sx * (tub_w * 0.51), 0.74, z_tub0 + 0.06), (sx * (tub_w * 0.51), 0.74, z_tub1 - 0.18),
+                         (sx * (tub_w * 0.51), 0.66, z_tub1 + 0.02)], 0.018, 8), "chrome")
+            b.add(box(0.032, 0.040, 0.052), "lens_amber", M(sx * (tub_w * 0.52), 0.65, z_tub1 - 0.02), flat=True)
+        # Tufted burgundy passenger cushion (top at y=0.50m -> head_top=1.31m) + backrest + forward stepped footboard
+        b.add(hs_bevel(box(tub_w - 0.10, 0.085, 0.48), 0.020, 2), "#7a262c", M(0, 0.458, zt_mid - 0.04))
+        b.add(hs_bevel(box(tub_w - 0.12, 0.40, 0.060), 0.016, 2), "#7a262c", M(0, 0.73, z_tub0 + 0.08, -0.18))
         for rx in (-0.22, -0.07, 0.07, 0.22):
-            b.add(box(0.012, 0.40, 0.016), "#54181c", M(rx, 0.90, z_tub0 + 0.122, -0.18), flat=True)
-        b.add(box(tub_w - 0.14, 0.028, 0.28), "wood_weathered", M(0, 0.38, z_tub1 + 0.04, -0.10), flat=True)
+            b.add(box(0.012, 0.34, 0.015), "#54181c", M(rx, 0.73, z_tub0 + 0.112, -0.18), flat=True)
+        # Stepped footboard ahead of front axle at y=0.25m + side supports
+        b.add(box(tub_w - 0.16, 0.028, 0.26), "wood_weathered", M(0, 0.25, z_tub1 + 0.12, -0.08), flat=True)
+        for sx in (1, -1):
+            b.add(sweep([(sx * (tub_w * 0.40), y_tub_bot + 0.02, z_tub1 - 0.04), (sx * (tub_w * 0.40), 0.25, z_tub1 + 0.20)], 0.013, 6), "paint", tint=1)
         # Front swan-neck carriage bumper bar + brass bullet lamp
-        b.add(sweep([(-0.28, 0.38, z_tub1 + 0.06), (-0.22, 0.45, L * 0.5 - 0.03),
-                     (0.22, 0.45, L * 0.5 - 0.03), (0.28, 0.38, z_tub1 + 0.06)], 0.014, 8), "paint", tint=1)
-        b.add(cyl(0.044, 0.044, 0.042, 12), "gold_leaf", M(0, 0.49, L * 0.5 - 0.04, pi / 2))
-        b.add(sphere(0.038, 10, 6), "glass_lamp", M(0, 0.49, L * 0.5 - 0.015))
-        B.anchors["seat2"] = (0.0, 0.64, zt_mid - 0.06)
+        b.add(sweep([(-0.28, 0.25, z_tub1 + 0.22), (-0.22, 0.34, L * 0.5 - 0.03),
+                     (0.22, 0.34, L * 0.5 - 0.03), (0.28, 0.25, z_tub1 + 0.22)], 0.014, 8), "paint", tint=1)
+        b.add(cyl(0.044, 0.044, 0.042, 12), "gold_leaf", M(0, 0.38, L * 0.5 - 0.04, pi / 2))
+        b.add(sphere(0.038, 10, 6), "glass_lamp", M(0, 0.38, L * 0.5 - 0.015))
+        B.anchors["seat2"] = (0.0, 0.50, zt_mid - 0.06)
 
         if canopy:
-            # Iconic Hanoi/Saigon striped green & cream folding canopy + chrome bows (peak = H)
-            h_can_base = H - 0.36
+            # Iconic Hanoi/Saigon striped green & cream folding canopy raised cleanly (>=12cm headroom above head_top=1.31m)
+            can_peak = max(H + 0.06, 1.44)
+            h_can_base = can_peak - 0.28
             n_stripes = 7
+            z_can_b, z_can_m, z_can_f = z_tub0 + 0.02, zt_mid - 0.06, zt_mid + 0.22
             for si in range(n_stripes):
                 a0, a1 = pi * si / n_stripes, pi * (si + 1) / n_stripes
                 s_grid = []
                 for k in range(3):
                     a = a0 + (a1 - a0) * k / 2
-                    s_grid.append([((tub_w * 0.52) * cos(a), h_can_base + 0.355 * sin(a), zz) for zz in (z_tub0 + 0.02, zt_mid - 0.10, zt_mid + 0.18)])
+                    s_grid.append([
+                        ((tub_w * 0.52) * cos(a), h_can_base + 0.275 * sin(a), z_can_b),
+                        ((tub_w * 0.52) * cos(a), h_can_base + 0.015 + 0.275 * sin(a), z_can_m),
+                        ((tub_w * 0.52) * cos(a), h_can_base + 0.030 + 0.275 * sin(a), z_can_f),
+                    ])
                 b.add(solid_loft(s_grid, 0.008), "#265341" if si % 2 == 0 else "#ede7d5")
-            b.add(sweep([((tub_w * 0.525) * cos(a), h_can_base - 0.02 + 0.36 * sin(a), zt_mid + 0.18)
+            b.add(sweep([((tub_w * 0.525) * cos(a), h_can_base + 0.01 + 0.28 * sin(a), z_can_f)
                          for a in [i * pi / 12 for i in range(13)]], 0.012, 6), "#ede7d5")
-            for bz in (z_tub0 + 0.04, zt_mid - 0.08, zt_mid + 0.14):
-                b.add(sweep([((tub_w * 0.50) * cos(a), h_can_base + 0.34 * sin(a), bz)
+            for bz, dy_z in ((z_can_b + 0.02, 0.0), (z_can_m, 0.015), (z_can_f - 0.03, 0.025)):
+                b.add(sweep([((tub_w * 0.50) * cos(a), h_can_base + dy_z + 0.265 * sin(a), bz)
                              for a in [i * pi / 12 for i in range(13)]], 0.009, 6), "chrome")
             for sx in (1, -1):
-                b.add(sweep([(sx * (tub_w * 0.51), 0.91, z_tub1 - 0.18), (sx * (tub_w * 0.50), h_can_base, zt_mid + 0.14)], 0.009, 6), "chrome")
-                b.add(sweep([(sx * (tub_w * 0.51), 0.90, z_tub0 + 0.06), (sx * (tub_w * 0.50), h_can_base, z_tub0 + 0.04)], 0.009, 6), "chrome")
+                b.add(sweep([(sx * (tub_w * 0.51), 0.72, z_tub1 - 0.14), (sx * (tub_w * 0.50), h_can_base + 0.025, z_can_f - 0.03)], 0.009, 6), "chrome")
+                b.add(sweep([(sx * (tub_w * 0.51), 0.72, z_tub0 + 0.06), (sx * (tub_w * 0.50), h_can_base, z_can_b + 0.02)], 0.009, 6), "chrome")
 
     # Rear triangle stays, mudguard, sprung leather saddle, rack, taillight & rear plate
     for sx in (1, -1):
@@ -297,23 +311,32 @@ def _build_xe_lam(B, sp):
     g = B.part("glass")
     intr = B.part("interior")
 
-    z_cab_f = zf - 0.05
-    z_cab_b = zf - 0.96
+    z_cab_f = zf - 0.02
+    z_cab_b = zf - 1.04
     z_bed0 = z_cab_b - 0.04
     z_bed1 = -L * 0.5 + 0.06
-    y_floor = rw + 0.14
-    y_belt = 0.88
+    y_floor = rw + 0.10
+    y_belt = 0.85
     cab_w = Wd * 0.86 if open_cab else Wd * 0.88
     upper_col = "paint" if open_cab else "#ebe5d6"
     upper_tint = 1 if open_cab else 0
 
-    # Sculpted rounded vintage legshield nose cowl + horn grille + headlamp + windshield
+    # Sculpted rounded Lambretta/Piaggio legshield nose cowl OUTSIDE hollow footwell (z_fw_wall = z_cab_f + 0.08)
+    z_fw_wall = z_cab_f + 0.08
     nose_secs = [
-        rsec(cab_w * 0.72, y_floor - 0.06, y_belt - 0.04, L * 0.5 - 0.03, 0.14),
-        rsec(cab_w * 0.96, y_floor - 0.04, y_belt + 0.02, z_cab_f + 0.02, 0.18),
-        rsec(cab_w, y_floor - 0.02, y_belt + 0.04, z_cab_f - 0.16, 0.14),
+        rsec(cab_w * 0.76, y_floor - 0.04, y_belt - 0.06, L * 0.5 - 0.02, 0.16),
+        rsec(cab_w * 0.96, y_floor - 0.03, y_belt + 0.02, z_fw_wall + 0.10, 0.20),
+        rsec(cab_w, y_floor - 0.02, y_belt + 0.03, z_fw_wall, 0.16),
     ]
     b.add(hs_subd(loft(nose_secs), 1, 0.010), "paint", tint=1)
+    # Curved wrap-around front cheek wings framing the hollow cab footwell back to A-pillars
+    for sx in (1, -1):
+        cheek_grid = [
+            [(sx * (cab_w * 0.44), y_floor, z_fw_wall + 0.02), (sx * (cab_w * 0.48), y_floor, z_cab_f - 0.14)],
+            [(sx * (cab_w * 0.49), y_belt - 0.12, z_fw_wall + 0.02), (sx * (cab_w * 0.49), y_belt - 0.08, z_cab_f - 0.14)],
+            [(sx * (cab_w * 0.47), y_belt + 0.03, z_fw_wall), (sx * (cab_w * 0.47), y_belt + 0.03, z_cab_f - 0.14)],
+        ]
+        b.add(solid_loft(cheek_grid, 0.032), "paint", tint=1)
     # Front bumper bar & classic round headlamp + horn grille crest
     b.add(hs_bevel(box(cab_w * 0.62, 0.055, 0.06), 0.012, 2), "chrome" if not open_cab else "plastic_black", M(0, y_floor + 0.04, L * 0.5 - 0.02))
     if open_cab:
@@ -329,25 +352,31 @@ def _build_xe_lam(B, sp):
     for sx in (1, -1):
         b.add(box(0.052, 0.045, 0.034), "lens_amber", M(sx * (cab_w * 0.34), y_belt - 0.04, L * 0.5 - 0.06, 0, sx * 0.28), flat=True)
 
-    # Upper cab windshield frame, A/B pillars, and cab roof (leaving OPEN door apertures!)
-    y_cab_top = H - 0.04 if open_cab or flat_bed else H - 0.10
-    z_ws_bot = z_cab_f - 0.14
-    z_ws_top = z_cab_f - 0.32
-    b.add(box(cab_w * 0.94, 0.065, 0.08), upper_col, M(0, y_belt + 0.03, z_ws_bot), flat=True, tint=upper_tint)
+    # Curved upper cab windshield frame, A/B pillars, and domed cab roof (leaving OPEN door apertures!)
+    y_cab_top = H - 0.06 if open_cab else H - 0.03 if flat_bed else H - 0.10
+    z_ws_bot = z_fw_wall - 0.04
+    z_ws_top = z_fw_wall - 0.22
+    b.add(hs_subd(loft([
+        rsec(cab_w * 0.88, y_belt - 0.01, y_belt + 0.055, z_ws_bot + 0.04, 0.08),
+        rsec(cab_w * 0.94, y_belt - 0.01, y_belt + 0.055, z_ws_bot - 0.04, 0.06),
+    ]), 1, 0.006), upper_col, tint=upper_tint)
     for sx in (1, -1):
-        b.add(sweep([(sx * cab_w * 0.46, y_belt + 0.03, z_ws_bot), (sx * cab_w * 0.43, y_cab_top - 0.04, z_ws_top)], 0.028, 6), upper_col, tint=upper_tint)
-        b.add(box(0.055, y_cab_top - y_floor, 0.065), upper_col, M(sx * (cab_w * 0.46), 0.5 * (y_cab_top + y_floor), z_cab_b + 0.03), flat=True, tint=upper_tint)
+        b.add(sweep([(sx * cab_w * 0.45, y_belt + 0.03, z_ws_bot), (sx * cab_w * 0.42, y_cab_top - 0.04, z_ws_top)], 0.026, 8), upper_col, tint=upper_tint)
+        b.add(hs_bevel(box(0.052, y_cab_top - y_floor, 0.062), 0.010, 2), upper_col, M(sx * (cab_w * 0.46), 0.5 * (y_cab_top + y_floor), z_cab_b + 0.03), tint=upper_tint)
         # Cab door sill step
-        b.add(box(0.08, 0.05, z_cab_f - z_cab_b - 0.18), "paint", M(sx * (cab_w * 0.46), y_floor + 0.01, 0.5 * (z_cab_f + z_cab_b) - 0.08), flat=True, tint=1)
+        b.add(box(0.08, 0.045, z_ws_bot - z_cab_b - 0.08), "paint", M(sx * (cab_w * 0.46), y_floor + 0.01, 0.5 * (z_ws_bot + z_cab_b) - 0.04), flat=True, tint=1)
 
-    # Front windshield glass + wiper + rear cab bulkhead wall & rear cab window
-    ws_grid = [[(wx, y_belt + 0.05, z_ws_bot + 0.01 - 0.03 * (wx * wx)), (wx * 0.94, y_cab_top - 0.05, z_ws_top + 0.01 - 0.03 * (wx * wx))]
+    # Curved wrap windshield glass + wiper + rear cab bulkhead wall & rear cab window
+    ws_grid = [[(wx, y_belt + 0.05, z_ws_bot + 0.02 - 0.06 * (wx * wx)), (wx * 0.94, y_cab_top - 0.05, z_ws_top + 0.02 - 0.06 * (wx * wx))]
                for wx in (-cab_w * 0.42, -cab_w * 0.14, cab_w * 0.14, cab_w * 0.42)]
     g.add(solid_loft(ws_grid, 0.012), "glass")
     b.add(box(0.38, 0.014, 0.014), "rubber", M(0.12, y_belt + 0.10, z_ws_bot + 0.02, 0, 0, 0.24), flat=True)
-    # Cab roof cap
-    cab_roof = loft([rsec(cab_w * 0.90, y_cab_top - 0.05, y_cab_top + 0.02, z_cab_b, 0.06),
-                     rsec(cab_w * 0.88, y_cab_top - 0.05, y_cab_top + 0.02, z_ws_top + 0.05, 0.08)])
+    # Domed SubD cab roof cap
+    cab_roof = loft([
+        rsec(cab_w * 0.90, y_cab_top - 0.055, y_cab_top + 0.015, z_cab_b, 0.10),
+        rsec(cab_w * 0.92, y_cab_top - 0.055, y_cab_top + 0.030, 0.5 * (z_cab_b + z_ws_top), 0.12),
+        rsec(cab_w * 0.86, y_cab_top - 0.055, y_cab_top + 0.015, z_ws_top + 0.05, 0.12),
+    ])
     b.add(hs_subd(cab_roof, 1, 0.008), upper_col, tint=upper_tint)
     if open_cab:
         # Sunvisor brow overhanging windshield on Tuk-Tuk
@@ -361,46 +390,46 @@ def _build_xe_lam(B, sp):
 
     # Openable half-doors on Xe Lam & Vespa Apé (`door_fl`, `door_fr`)
     if "door_fl" in doors or "door_fr" in doors:
-        z_dh_f = z_ws_bot - 0.02
+        z_dh_f = z_ws_bot - 0.04
         z_dh_b = z_cab_b + 0.06
         d_len = z_dh_f - z_dh_b
         d_zc = 0.5 * (z_dh_f + z_dh_b)
-        d_h_lo = y_belt - (y_floor + 0.04)
-        d_yc = (y_floor + 0.04) + d_h_lo * 0.5
+        d_h_lo = y_belt - (y_floor + 0.03)
+        d_yc = (y_floor + 0.03) + d_h_lo * 0.5
         for dname, sx, ang in (("door_fl", 1, -1.12), ("door_fr", -1, 1.12)):
             if dname not in doors:
                 continue
             dh = B.add_hinged_door(dname, hinge_pos=(sx * (cab_w * 0.47), d_yc, z_dh_f), open_axis="y", open_angle=ang)
             dp = dh.part()
             # Lower painted steel skin + interior card + chrome pull handle + mirror
-            dp.add(hs_bevel(box(0.042, d_h_lo, d_len), 0.008, 2), "paint", M(sx * (cab_w * 0.47), d_yc, d_zc), tint=1)
+            dp.add(hs_bevel(box(0.042, d_h_lo, d_len), 0.009, 2), "paint", M(sx * (cab_w * 0.47), d_yc, d_zc), tint=1)
             dp.add(box(0.018, d_h_lo * 0.78, d_len * 0.84), "leather_tan", M(sx * (cab_w * 0.45), d_yc, d_zc), flat=True)
             dp.add(box(0.020, 0.022, 0.11), "chrome", M(sx * (cab_w * 0.495), y_belt - 0.08, z_dh_b + 0.12), flat=True)
             # Upper window frame + clear side door glass
             win_h = y_cab_top - y_belt - 0.08
             dp.add(box(0.026, win_h, 0.032), upper_col, M(sx * (cab_w * 0.46), y_belt + win_h * 0.5, z_dh_b + 0.016), flat=True, tint=upper_tint)
-            dp.add(box(0.026, 0.032, d_len * 0.78), upper_col, M(sx * (cab_w * 0.46), y_cab_top - 0.06, d_zc - 0.04), flat=True, tint=upper_tint)
-            dh.glass().add(box(0.014, win_h - 0.04, d_len * 0.74), "glass", M(sx * (cab_w * 0.46), y_belt + win_h * 0.48, d_zc - 0.03))
+            dp.add(box(0.026, 0.032, d_len * 0.76), upper_col, M(sx * (cab_w * 0.46), y_cab_top - 0.06, d_zc - 0.04), flat=True, tint=upper_tint)
+            dh.glass().add(box(0.014, win_h - 0.04, d_len * 0.72), "glass", M(sx * (cab_w * 0.46), y_belt + win_h * 0.48, d_zc - 0.03))
             # Exterior side mirror on front door corner
-            dp.add(sweep([(sx * (cab_w * 0.48), y_belt + 0.04, z_dh_f - 0.06), (sx * (cab_w * 0.57), y_belt + 0.12, z_dh_f - 0.05)], 0.007, 6), "chrome")
-            dp.add(hs_bevel(box(0.045, 0.11, 0.065), 0.008, 2), "plastic_black", M(sx * (cab_w * 0.57), y_belt + 0.14, z_dh_f - 0.05))
+            dp.add(sweep([(sx * (cab_w * 0.48), y_belt + 0.04, z_dh_f - 0.06), (sx * (cab_w * 0.55), y_belt + 0.12, z_dh_f - 0.05)], 0.007, 6), "chrome")
+            dp.add(hs_bevel(box(0.042, 0.10, 0.060), 0.008, 2), "plastic_black", M(sx * (cab_w * 0.55), y_belt + 0.14, z_dh_f - 0.05))
     elif open_cab:
         # Open-cab Tuk-Tuk tubular side entry safety rails + side mirrors
         for sx in (1, -1):
             b.add(sweep([(sx * (cab_w * 0.47), y_floor + 0.18, z_ws_bot - 0.08),
                          (sx * (cab_w * 0.47), y_floor + 0.24, z_cab_b + 0.04)], 0.014, 6), "chrome")
-            b.add(sweep([(sx * (cab_w * 0.47), y_belt + 0.06, z_ws_bot - 0.04), (sx * (cab_w * 0.56), y_belt + 0.14, z_ws_bot - 0.03)], 0.007, 6), "steel_dark")
-            b.add(hs_bevel(box(0.045, 0.10, 0.06), 0.008, 2), "plastic_black", M(sx * (cab_w * 0.56), y_belt + 0.16, z_ws_bot - 0.03))
+            b.add(sweep([(sx * (cab_w * 0.47), y_belt + 0.06, z_ws_bot - 0.04), (sx * (cab_w * 0.54), y_belt + 0.14, z_ws_bot - 0.03)], 0.007, 6), "steel_dark")
+            b.add(hs_bevel(box(0.042, 0.10, 0.06), 0.008, 2), "plastic_black", M(sx * (cab_w * 0.54), y_belt + 0.16, z_ws_bot - 0.03))
 
-    # Cab hollow interior, dashboard, driver seat & steering
-    intr.add(box(cab_w * 0.86, 0.04, z_cab_f - z_cab_b + 0.04), "carpet", M(0, y_floor, 0.5 * (z_cab_f + z_cab_b)), flat=True)
-    intr.add(hs_bevel(box(cab_w * 0.78, 0.22, 0.22), 0.02, 2), "plastic_black", M(0, y_belt - 0.10, z_ws_bot - 0.04))
-    intr.add(cyl(0.042, 0.042, 0.02, 12), "alu", M(0, y_belt - 0.02, z_ws_bot - 0.15, pi / 2 - 0.4))
-    intr.add(sweep([(0.12, y_floor + 0.02, z_ws_bot - 0.22), (0.14, y_floor + 0.28, z_ws_bot - 0.28)], 0.009, 6), "steel_dark")
+    # Cab hollow interior, high-tucked dashboard (clear of CAR feet at seat_z+0.60+0.16!), driver seat & steering
+    intr.add(box(cab_w * 0.86, 0.04, z_fw_wall - z_cab_b + 0.02), "carpet", M(0, y_floor, 0.5 * (z_fw_wall + z_cab_b)), flat=True)
+    intr.add(hs_bevel(box(cab_w * 0.74, 0.14, 0.14), 0.02, 2), "plastic_black", M(0, y_belt - 0.04, z_ws_bot - 0.02))
+    intr.add(cyl(0.042, 0.042, 0.02, 12), "alu", M(0, y_belt + 0.01, z_ws_bot - 0.09, pi / 2 - 0.4))
+    intr.add(sweep([(0.12, y_floor + 0.02, z_ws_bot - 0.20), (0.14, y_floor + 0.28, z_ws_bot - 0.24)], 0.009, 6), "steel_dark")
     seat_y = y_floor + 0.18
-    seat_z = z_cab_b + 0.30
-    intr.add(hs_bevel(box(0.46, 0.10, 0.42), 0.02, 2), "vinyl", M(0, seat_y - 0.04, seat_z))
-    intr.add(hs_bevel(box(0.44, 0.48, 0.09), 0.018, 2), "vinyl", M(0, seat_y + 0.22, seat_z - 0.20, -0.10))
+    seat_z = z_cab_b + 0.22
+    intr.add(hs_bevel(box(0.46, 0.095, 0.40), 0.02, 2), "vinyl", M(0, seat_y - 0.04, seat_z))
+    intr.add(hs_bevel(box(0.44, 0.46, 0.085), 0.018, 2), "vinyl", M(0, seat_y + 0.21, seat_z - 0.17, -0.08))
     B.anchors["seat"] = (0.0, seat_y, seat_z)
     wc = CAR["wheel_c"]
     _add_steering_wheel(B, (0.0, seat_y + wc[1], seat_z + wc[2]), tilt=-0.52, r=0.145, handlebar_style=not open_cab)
@@ -419,62 +448,70 @@ def _build_xe_lam(B, sp):
     bed_w = Wd - 0.04
     bed_len = z_bed0 - z_bed1
     bed_zc = 0.5 * (z_bed0 + z_bed1)
-    y_bed = y_floor + 0.08
+    y_bed = y_floor + 0.06
     b.add(box(bed_w, 0.055, bed_len), "steel_dark", M(0, y_bed - 0.025, bed_zc), flat=True)
     for k in range(5):
         px = (-0.40 + k * 0.20) * bed_w
         b.add(box(bed_w * 0.17, 0.018, bed_len - 0.06), "wood_weathered", M(px, y_bed + 0.01, bed_zc), flat=True)
     # Rear wheel arches in bed side skirts
-    side_h = 0.34 if flat_bed else 0.42
+    side_h = 0.34 if flat_bed else 0.40
     for sx in (1, -1):
         b.add(hs_bevel(box(0.038, side_h, bed_len), 0.006, 2), "paint", M(sx * (bed_w * 0.5 - 0.02), y_bed + side_h * 0.5, bed_zc), tint=1)
         b.add(box(0.028, 0.055, 0.42), "rubber", M(sx * (bed_w * 0.5 + 0.006), rw + rw + 0.04, zr), flat=True)
     b.add(box(bed_w, side_h + 0.04, 0.036), "paint", M(0, y_bed + side_h * 0.5, z_bed0), flat=True, tint=1)
 
     if flat_bed:
-        # Vespa Apé cargo rack + raised rear bed passenger bench (`seat2` at y_bed + 0.36)
-        b.add(sweep([(-bed_w * 0.44, y_bed + side_h, z_bed0), (-bed_w * 0.44, y_cab_top - 0.12, z_bed0),
-                     (bed_w * 0.44, y_cab_top - 0.12, z_bed0), (bed_w * 0.44, y_bed + side_h, z_bed0)], 0.016, 6), "steel_dark")
+        # Vespa Apé cargo rack + lower rear bed passenger bench (`seat2` at y_bed + 0.29 -> head_top=1.47m < 1.56m roof)
+        b.add(sweep([(-bed_w * 0.44, y_bed + side_h, z_bed0), (-bed_w * 0.44, y_cab_top - 0.10, z_bed0),
+                     (bed_w * 0.44, y_cab_top - 0.10, z_bed0), (bed_w * 0.44, y_bed + side_h, z_bed0)], 0.016, 6), "steel_dark")
         bench_z = zr - 0.08
-        b.add(box(0.42, 0.26, 0.32), "steel_dark", M(0, y_bed + 0.14, bench_z), flat=True)
-        b.add(hs_bevel(box(0.48, 0.10, 0.38), 0.018, 2), "vinyl", M(0, y_bed + 0.31, bench_z))
-        B.anchors["seat2"] = (0.0, y_bed + 0.36, bench_z)
+        b.add(box(0.42, 0.22, 0.32), "steel_dark", M(0, y_bed + 0.11, bench_z), flat=True)
+        b.add(hs_bevel(box(0.48, 0.085, 0.38), 0.018, 2), "vinyl", M(0, y_bed + 0.25, bench_z))
+        B.anchors["seat2"] = (0.0, y_bed + 0.29, bench_z)
     elif open_cab:
-        # Tuk-Tuk forward-facing rear 2-passenger bench (`seat2`/`seat3` at y_bed + 0.36) + canopy
-        b.add(box(bed_w - 0.18, 0.26, 0.38), "steel_dark", M(0, y_bed + 0.14, zr - 0.06), flat=True)
-        b.add(hs_bevel(box(bed_w - 0.14, 0.11, 0.44), 0.022, 2), "vinyl", M(0, y_bed + 0.305, zr - 0.06))
-        b.add(hs_bevel(box(bed_w - 0.16, 0.40, 0.08), 0.020, 2), "vinyl", M(0, y_bed + 0.54, zr - 0.28, -0.14))
-        b.add(box(bed_w, 0.38, 0.04), "paint", M(0, y_bed + 0.22, z_bed1), flat=True, tint=1)
-        B.anchors["seat2"] = (0.25, y_bed + 0.36, zr - 0.06)
-        B.anchors["seat3"] = (-0.25, y_bed + 0.36, zr - 0.06)
+        # Tuk-Tuk forward-facing rear 2-passenger bench (`seat2`/`seat3` at y_bed + 0.29 -> 15+cm headroom) + canopy
+        b.add(box(bed_w - 0.18, 0.21, 0.38), "steel_dark", M(0, y_bed + 0.105, zr - 0.08), flat=True)
+        b.add(hs_bevel(box(bed_w - 0.14, 0.095, 0.42), 0.020, 2), "vinyl", M(0, y_bed + 0.245, zr - 0.08))
+        b.add(hs_bevel(box(bed_w - 0.16, 0.38, 0.075), 0.018, 2), "vinyl", M(0, y_bed + 0.47, zr - 0.29, -0.14))
+        b.add(box(bed_w, 0.38, 0.04), "paint", M(0, y_bed + 0.21, z_bed1), flat=True, tint=1)
+        B.anchors["seat2"] = (0.25, y_bed + 0.29, zr - 0.08)
+        B.anchors["seat3"] = (-0.25, y_bed + 0.29, zr - 0.08)
         # Canopy supports & multi-ribbed Tuk-Tuk roof up to H
         for sx in (1, -1):
             for pz in (z_bed0 - 0.08, z_bed1 + 0.08):
-                b.add(cyl(0.016, 0.016, H - y_bed - 0.36, 8), "chrome", M(sx * (bed_w * 0.46), 0.5 * (H + y_bed + 0.28), pz))
-        can_secs = [rsec(bed_w * 0.96, H - 0.10, H, zz, 0.08) for zz in (z_bed1 - 0.04, bed_zc, z_bed0 + 0.04)]
+                b.add(cyl(0.016, 0.016, H - y_bed - 0.34, 8), "chrome", M(sx * (bed_w * 0.46), 0.5 * (H + y_bed + 0.28), pz))
+        can_secs = [rsec(bed_w * 0.96, H - 0.09, H, zz, 0.09) for zz in (z_bed1 - 0.04, bed_zc, z_bed0 + 0.04)]
         b.add(hs_subd(loft(can_secs), 1, 0.010), "paint", tint=1)
-        b.add(hs_bevel(box(bed_w * 0.88, 0.04, 0.14), 0.01, 2), "chrome", M(0, y_floor - 0.08, z_bed1 - 0.05))
+        b.add(hs_bevel(box(bed_w * 0.88, 0.04, 0.14), 0.01, 2), "chrome", M(0, y_floor - 0.07, z_bed1 - 0.05))
     else:
-        # Xe Lam Lambretta facing longitudinal passenger benches (`seat2`/`seat3` at y_bed + 0.35)
+        # Xe Lam Lambretta U-bench + forward-facing rear passenger cushions (`seat2`/`seat3` at y=0.67m, raised canopy H_can=1.66m -> 14cm headroom)
+        H_can = max(H + 0.04, 1.66)
+        seat_p_y = y_bed + 0.29
+        seat_p_z = zr - 0.12
         for sx in (1, -1):
-            b.add(box(0.28, 0.26, bed_len - 0.20), "steel_dark", M(sx * (bed_w * 0.34), y_bed + 0.14, bed_zc), flat=True)
-            b.add(hs_bevel(box(0.32, 0.08, bed_len - 0.16), 0.018, 2), "vinyl", M(sx * (bed_w * 0.34), y_bed + 0.31, bed_zc))
-            b.add(hs_bevel(box(0.06, 0.26, bed_len - 0.20), 0.012, 2), "vinyl", M(sx * (bed_w * 0.46), y_bed + 0.52, bed_zc))
+            b.add(box(0.24, 0.21, bed_len - 0.22), "steel_dark", M(sx * (bed_w * 0.38), y_bed + 0.105, bed_zc), flat=True)
+            b.add(hs_bevel(box(0.26, 0.075, bed_len - 0.18), 0.016, 2), "vinyl", M(sx * (bed_w * 0.38), y_bed + 0.245, bed_zc))
+            b.add(hs_bevel(box(0.06, 0.24, bed_len - 0.22), 0.012, 2), "vinyl", M(sx * (bed_w * 0.47), y_bed + 0.44, bed_zc))
             for pz in (z_bed0 - 0.05, bed_zc, z_bed1 + 0.05):
-                b.add(cyl(0.015, 0.015, H - y_bed - 0.36, 8), upper_col, M(sx * (bed_w * 0.47), 0.5 * (H + y_bed + 0.28), pz))
-            b.add(box(0.032, 0.14, bed_len - 0.06), upper_col, M(sx * (bed_w * 0.47), y_bed + 0.62, bed_zc), flat=True)
-        # Canopy roof & striped valance
-        roof_secs = [rsec(bed_w * 0.98, H - 0.09, H, zz, 0.08) for zz in (z_bed1 - 0.04, bed_zc, z_bed0 + 0.04)]
+                b.add(cyl(0.015, 0.015, H_can - y_bed - 0.32, 8), upper_col, M(sx * (bed_w * 0.47), 0.5 * (H_can + y_bed + 0.24), pz))
+            b.add(box(0.032, 0.13, bed_len - 0.06), upper_col, M(sx * (bed_w * 0.47), y_bed + 0.56, bed_zc), flat=True)
+        # Forward-facing dual passenger cushions & rear backrests so seat2/seat3 (+Z forward) sit comfortably clear of bulkhead & sides
+        for sx in (1, -1):
+            b.add(box(0.38, 0.21, 0.36), "steel_dark", M(sx * 0.25, y_bed + 0.105, seat_p_z), flat=True)
+            b.add(hs_bevel(box(0.40, 0.08, 0.38), 0.018, 2), "vinyl", M(sx * 0.25, seat_p_y - 0.038, seat_p_z))
+            b.add(hs_bevel(box(0.38, 0.36, 0.075), 0.016, 2), "vinyl", M(sx * 0.25, seat_p_y + 0.19, seat_p_z - 0.19, -0.10))
+        # Arched canopy roof & striped valance
+        roof_secs = [rsec(bed_w * 0.98, H_can - 0.075, H_can, zz, 0.11) for zz in (z_bed1 - 0.04, bed_zc, z_bed0 + 0.04)]
         b.add(hs_subd(loft(roof_secs), 1, 0.010), upper_col)
         for sx in (1, -1):
             for k in range(7):
                 zz = z_bed1 + 0.08 + k * (bed_len - 0.16) / 6
                 b.add(box(0.022, 0.09, (bed_len - 0.16) / 7), "paint" if k % 2 == 0 else "#ebe5d6",
-                      M(sx * (bed_w * 0.49), H - 0.11, zz), flat=True, tint=(1 if k % 2 == 0 else 0))
+                      M(sx * (bed_w * 0.49), H_can - 0.10, zz), flat=True, tint=(1 if k % 2 == 0 else 0))
         # Rear boarding footstep
-        b.add(box(bed_w * 0.62, 0.028, 0.18), "steel_dark", M(0, y_floor - 0.10, -L * 0.5 + 0.04), flat=True)
-        B.anchors["seat2"] = (bed_w * 0.26, y_bed + 0.35, zr - 0.04)
-        B.anchors["seat3"] = (-bed_w * 0.26, y_bed + 0.35, zr - 0.04)
+        b.add(box(bed_w * 0.62, 0.028, 0.18), "steel_dark", M(0, y_floor - 0.08, -L * 0.5 + 0.04), flat=True)
+        B.anchors["seat2"] = (0.25, seat_p_y, seat_p_z)
+        B.anchors["seat3"] = (-0.25, seat_p_y, seat_p_z)
 
     # Openable drop rear `trunk` tailgate on Xe Lam & Vespa Apé
     if has_trunk:

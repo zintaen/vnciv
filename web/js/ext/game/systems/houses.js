@@ -10,6 +10,7 @@ import { SURF, surfaced } from "../lmdraw.js";
 import { getAsset, kitPlaces, kitInfo } from "../assets.js";
 import { lookTags, blocker } from "../logic.js";
 import { debiasGhslRows } from "../heights.js";
+import { wear } from "../look/shade.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, geo, freeGeoScratch, M, merge, instanced, cachedFacade, prewarmPbr, COLONIAL_WIKI, holed } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { frontProps } from "../world/place.js";
@@ -85,43 +86,29 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   // tile and material; the fade is by each vertex's distance). One-instance InstancedMeshes: the fade is a per-instance
   // attribute.
   const tileLod = [], tileOne = (g, mat, c) => {
-    const m = new InstancedMesh(g, mat, 1);
+    const matFor = Array.isArray(mat) ? mat.map((m) => wear(m)) : wear(mat);
+    const m = new InstancedMesh(g, matFor, 1);
     m.setMatrixAt(0, tmpM.makeTranslation(c.x, 0, c.z)); m.computeBoundingSphere();
     g.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(4), 4));
-    m.castShadow = m.receiveShadow = true; scene.add(m);
+    m.userData.cast0 = true; m.castShadow = w.lodTier !== "clean"; m.receiveShadow = true;
+    scene.add(m);
     return m;
   };
   const totalFarRows = tileRows.reduce((s, r) => s + r.length, 0);
   let farAccum = totalFarRows ? createFarAccum(totalFarRows) : null;
-  const buildScratch = createBuildScratch();
   let farM = null;
   try {
     for (const rows of tileRows) {
-      const b = buildings(rows, ground, { ...bopt, farInto: farAccum, scratch: buildScratch }); // (the far boxes accumulated in the same pass)
+      const b = buildings(rows, ground, { ...bopt, farInto: farAccum, metaOnly: true }); // (the far boxes + tile metadata; near geometry built lazily on demand)
       bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v);
       for (const o of b.kit) bgeo.kit.push(o);
       for (const o of b.blocks) bgeo.blocks.push(o);
       for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
-      const bg = geo(b, false);
-      bg.computeBoundingBox();
-      const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
-      bg.translate(-c.x, 0, -c.z); // (the instance carries the centre: the shader's distance is to it)
-      for (const gr of b.groups) if (gr.mat !== MAT.DETAIL) bg.addGroup(gr.start, gr.count, gr.mat);
-      const t = { c, near: tileOne(bg, facadeMats, c), detail: null, far: null };
-      t.r = Math.hypot(bg.boundingBox.max.x - bg.boundingBox.min.x, bg.boundingBox.max.z - bg.boundingBox.min.z) / 2;
-      const dg = b.groups.find((gr) => gr.mat === MAT.DETAIL);
-      if (dg) {
-        const g2 = new BufferGeometry();
-        for (const k in bg.attributes) if (k !== "lodF") g2.setAttribute(k, bg.attributes[k]);
-        g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
-        t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
+      if (b.bounds) {
+        const { minX, maxX, minZ, maxZ } = b.bounds;
+        tileLod.push({ rows, c: new Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2), r: Math.hypot(maxX - minX, maxZ - minZ) / 2 + 2, near: null, detail: null });
       }
-      w.markRefl?.(t.near); w.markRefl?.(t.detail);
-      tileLod.push(t);
     }
-    free(grid.h);
-    bopt.grid = null; // (the AO grid, megabytes: closures of this scope would keep it for the scene's life)
-    freeBuildScratch(buildScratch);
     if (farAccum && farAccum.b.n) {
       const fb = finishFarAccum(farAccum);
       farAccum = null;
@@ -132,24 +119,70 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     }
   } finally {
     freeFarAccum(farAccum);
-    freeBuildScratch(buildScratch);
     freeGeoScratch();
   }
+  let unbuiltTiles = tileLod.length;
+  if (unbuiltTiles === 0 && bopt.grid) { free(bopt.grid.h); bopt.grid = null; }
   /** [far boxes beyond, details within] in metres from the camera to a tile's centre (≥ the tile's half diagonal) */
   function TILE_D() { return w.lodTier === "clean" ? [280, 200] : [420, 240]; }
+  function stampLod(t, D, Dd) {
+    // (negative = by each vertex's distance, assets.js: a tile is ~250 m across)
+    if (t.near) {
+      const a = t.near.geometry.attributes.lodF.array;
+      a[0] = 0; a[1] = 0; a[2] = -D * 0.9; a[3] = -D * 1.1;
+      t.near.geometry.attributes.lodF.needsUpdate = true;
+    }
+    if (t.detail) {
+      const b = t.detail.geometry.attributes.lodF.array;
+      b[0] = 0; b[1] = 0; b[2] = -Dd * 0.9; b[3] = -Dd * 1.1;
+      t.detail.geometry.attributes.lodF.needsUpdate = true;
+    }
+  }
+  function buildTile(t, lazyScratch, D, Dd) {
+    const b = buildings(t.rows, ground, { ...bopt, scratch: lazyScratch });
+    const bg = geo(b, false);
+    bg.computeBoundingBox();
+    const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
+    bg.translate(-c.x, 0, -c.z); // (the instance carries the centre: the shader's distance is to it)
+    for (const gr of b.groups) if (gr.mat !== MAT.DETAIL) bg.addGroup(gr.start, gr.count, gr.mat);
+    t.c = c;
+    t.r = Math.hypot(bg.boundingBox.max.x - bg.boundingBox.min.x, bg.boundingBox.max.z - bg.boundingBox.min.z) / 2;
+    t.near = tileOne(bg, facadeMats, c);
+    const dg = b.groups.find((gr) => gr.mat === MAT.DETAIL);
+    if (dg) {
+      const g2 = new BufferGeometry();
+      for (const k in bg.attributes) if (k !== "lodF") g2.setAttribute(k, bg.attributes[k]);
+      g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
+      t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
+    }
+    stampLod(t, D, Dd);
+    w.markRefl?.(t.near); w.markRefl?.(t.detail);
+    t.rows = null;
+    if (--unbuiltTiles === 0 && bopt.grid) { free(bopt.grid.h); bopt.grid = null; }
+  }
   let tileKey = "";
   /** Each draw: which of a tile's meshes are in, and (on a tier change) their fades. */
   function tilesLod() {
     const [D, Dd] = TILE_D(), key = `${D}|${Dd}`, cp = camera.position;
-    for (const t of tileLod) {
-      if (key !== tileKey) {
-        // (negative = by each vertex's distance, assets.js: a tile is ~250 m across)
-        t.near.geometry.attributes.lodF.array.set([0, 0, -D * 0.9, -D * 1.1]);
-        t.detail?.geometry.attributes.lodF.array.set([0, 0, -Dd * 0.9, -Dd * 1.1]);
-        for (const m of [t.near, t.detail]) if (m) m.geometry.attributes.lodF.needsUpdate = true;
+    let lazyScratch = null;
+    try {
+      for (const t of tileLod) {
+        let d = Math.hypot(t.c.x - cp.x, t.c.z - cp.z);
+        if (d - t.r < D * 1.1 + 1 && !t.near && t.rows) {
+          lazyScratch ||= createBuildScratch(false);
+          buildTile(t, lazyScratch, D, Dd);
+          d = Math.hypot(t.c.x - cp.x, t.c.z - cp.z);
+        } else if (t.near && key !== tileKey) {
+          stampLod(t, D, Dd);
+        }
+        if (t.near) {
+          const r = t.r; // (nearest and farthest parts: d ∓ r)
+          t.near.visible = d - r < D * 1.1 + 1;
+          if (t.detail) t.detail.visible = d - r < Dd * 1.1 + 1;
+        }
       }
-      const d = Math.hypot(t.c.x - cp.x, t.c.z - cp.z), r = t.r; // (nearest and farthest parts: d ∓ r)
-      t.near.visible = d - r < D * 1.1 + 1; if (t.detail) t.detail.visible = d - r < Dd * 1.1 + 1;
+    } finally {
+      if (lazyScratch) { freeBuildScratch(lazyScratch); freeGeoScratch(); }
     }
     if (farM && key !== tileKey) { farM.geometry.attributes.lodF.array.set([-D * 0.9, -D * 1.1, 0, 0]); farM.geometry.attributes.lodF.needsUpdate = true; }
     tileKey = key;
@@ -183,6 +216,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     draw: tilesLod,
     setDay({ lit }) { for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = lit * WINDOW_GLOW; }, // (windows with the lamps: systems/sky.js lit)
     uploadAll(off) { for (const t of tileLod) for (const m of [t.near, t.detail]) if (m && !m.visible) { m.visible = true; off.push(m); } },
+    dispose() { if (bopt.grid) { free(bopt.grid.h); bopt.grid = null; } tileLod.length = 0; farM = null; },
   };
 } });
 

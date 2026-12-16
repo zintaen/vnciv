@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { convexHull, orientedBox, clipHalf, makeRoof, polygonArea } from "./roofs.js";
-import { buildings, MAT, kitq, NO_KIT, inside, heightGrid } from "./geom.js";
+import { buildings, MAT, kitq, NO_KIT, inside, heightGrid, createBuildScratch, freeBuildScratch, createFarAccum, finishFarAccum } from "./geom.js";
 import { buildBuildings } from "./detail/worker.js";
 
 const near = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -334,6 +334,67 @@ const vertsOfMat = (mesh, matId) => {
   const hg = heightGrid([row], 50, 2);
   near(hg.at(15, 15), 12);
   near(hg.at(5, 15), 0);
+}
+
+// --- 7. Phase 6: buildings({ metaOnly: true }) parity, createBuildScratch(false), heightGrid Uint16 decimetres ---
+{
+  // heightGrid stores heights in Uint16Array decimetres and clamps at 65535 (6553.5 m)
+  const hgDec = heightGrid([
+    [123, 1, 0, 0, 8, 0, 8, 8, 0, 8],
+    [4612, 1, 12, 0, 20, 0, 20, 8, 12, 8],
+    [700000, 1, 24, 0, 32, 0, 32, 8, 24, 8],
+  ], 50, 2);
+  assert.ok(hgDec.h instanceof Uint16Array, "heightGrid.h uses Uint16Array");
+  near(hgDec.at(4, 4), 12.3, 1e-6);
+  near(hgDec.at(16, 4), 461.2, 1e-6);
+  near(hgDec.at(28, 4), 6553.5, 1e-6);
+  assert.equal(hgDec.at(-40, 0), 0);
+
+  // createBuildScratch(false) omits .far and freeBuildScratch accepts null .far
+  const scNearOnly = createBuildScratch(false);
+  assert.ok(scNearOnly.near && scNearOnly.far === null, "createBuildScratch(false) skips far scratch");
+  freeBuildScratch(scNearOnly);
+
+  // metaOnly: true parity across tube+kit, mid+block, pitched roof, flat roof+tanks, invalid rows, farInto, and withFar
+  const rows = [
+    [100, 1, 0, 0, 4, 0, 4, 15, 0, 15],        // tube -> kit front + potential tank
+    [160, 1, 20, 0, 40, 0, 40, 20, 20, 20],   // mid -> block + potential tank
+    [70, 1, -20, 10, -4, 10, -7, 19, -17, 19], // trapezoid house -> pitched hip
+    [80, 1, 5, -18, 13, -18, 13, -10, 5, -10], // flat tube/house -> tank candidate
+    [50, 1, 0, 0, 1, 1],                       // invalid (< 3 pts)
+  ];
+  const roads = [[4, -40, -3, 60, -3]];
+  const ground = (x, y) => 0.05 * x - 0.02 * y;
+  const grid = heightGrid(rows, 100, 3);
+  const fullOpts = { roads, grid, slopedGround: true, roofs: { house: { hip: 1 } } };
+
+  const full = buildings(rows, ground, { ...fullOpts, withFar: true });
+  const meta = buildings(rows, ground, { ...fullOpts, metaOnly: true, withFar: true });
+  assert.equal(meta.n, full.n, "metaOnly n matches");
+  assert.deepEqual(meta.styles, full.styles, "metaOnly styles match");
+  assert.deepEqual(meta.tanks, full.tanks, "metaOnly tanks match");
+  assert.deepEqual(meta.kit, full.kit, "metaOnly kit matches");
+  assert.deepEqual(meta.blocks, full.blocks, "metaOnly blocks match");
+  assert.equal(meta.position, undefined, "metaOnly omits near vertex position buffer");
+  assert.equal(meta.index, undefined, "metaOnly omits near index buffer");
+  for (const k of ["position", "color", "uv", "kitc", "index", "groups", "n"]) {
+    assert.deepEqual(meta.far[k], full.far[k], `metaOnly withFar.${k} matches`);
+  }
+  assert.deepEqual(meta.bounds, { minX: -20, maxX: 40, minZ: -20, maxZ: 18 }, "metaOnly Three-space bounds match");
+
+  // farInto accumulation parity with metaOnly: true
+  const accFull = createFarAccum(rows.length), accMeta = createFarAccum(rows.length);
+  buildings(rows, ground, { ...fullOpts, farInto: accFull });
+  buildings(rows, ground, { ...fullOpts, farInto: accMeta, metaOnly: true });
+  const farFull = finishFarAccum(accFull), farMeta = finishFarAccum(accMeta);
+  for (const k of ["position", "color", "uv", "kitc", "index", "groups"]) {
+    assert.deepEqual(farMeta[k], farFull[k], `metaOnly farInto.${k} matches`);
+  }
+
+  // Empty/invalid-only input returns bounds: null
+  const emptyMeta = buildings([[50, 1, 0, 0, 1, 1]], () => 0, { metaOnly: true });
+  assert.equal(emptyMeta.n, 0);
+  assert.equal(emptyMeta.bounds, null);
 }
 
 console.log("roofs tests passed");

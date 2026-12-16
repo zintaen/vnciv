@@ -159,11 +159,11 @@ export function oldFabric(rows, zones, cell = 60) {
  * at(x, y) → metres (0 outside). Used by aoAt for the wall shading baked into vertex colours.
  */
 export function heightGrid(rows, half, cell = 3) {
-  const n = Math.max(1, Math.ceil((2 * half) / cell)), h = new Float32Array(n * n);
+  const n = Math.max(1, Math.ceil((2 * half) / cell)), h = new Uint16Array(n * n);
   const ix = (v) => Math.floor((v + half) / cell);
   for (const row of rows) {
     if (row.length < 8) continue;
-    const H = heightOf(row);
+    const H = Math.min(65535, Math.round(heightOf(row) * 10));
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, cx = 0, cy = 0;
     for (let i = 2; i + 1 < row.length; i += 2) { x0 = Math.min(x0, row[i]); x1 = Math.max(x1, row[i]); y0 = Math.min(y0, row[i + 1]); y1 = Math.max(y1, row[i + 1]); cx += row[i]; cy += row[i + 1]; }
     let hit = false;
@@ -172,7 +172,7 @@ export function heightGrid(rows, half, cell = 3) {
     }
     if (!hit) { const m = (row.length - 2) >> 1, i = ix(cx / m), j = ix(cy / m); if (i >= 0 && j >= 0 && i < n && j < n) h[j * n + i] = Math.max(h[j * n + i], H); }
   }
-  return { n, cell, half, h, at: (x, y) => { const i = ix(x), j = ix(y); return i < 0 || j < 0 || i >= n || j >= n ? 0 : h[j * n + i]; } };
+  return { n, cell, half, h, at: (x, y) => { const i = ix(x), j = ix(y); return i < 0 || j < 0 || i >= n || j >= n ? 0 : h[j * n + i] * 0.1; } };
 }
 const AO_D = [2, 3.5, 6, 9, 14, 21, 30], AO_A = [-0.75, 0, 0.75].map((a) => [Math.cos(a), Math.sin(a)]);
 /**
@@ -218,10 +218,10 @@ export function pickRoof(shares, r, fallback = "flat") {
   return fallback;
 }
 /** Allocate reusable geometry scratch buffers for per-tile buildings() calls; release via freeBuildScratch(). */
-export function createBuildScratch() {
+export function createBuildScratch(withFar = true) {
   return {
     near: { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) },
-    far: { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) },
+    far: withFar ? { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) } : null,
   };
 }
 /** Release ArrayBuffers held by a createBuildScratch() instance. */
@@ -251,7 +251,7 @@ export function freeFarAccum(acc) {
   for (const a of acc.idx) free(a.a);
 }
 export function buildings(rows, ground = () => 0, opts = {}) {
-  const sc = opts.scratch, keep = !!sc;
+  const sc = opts.scratch, keep = !!sc, metaOnly = !!opts.metaOnly;
   const scratchPass = (slot) => {
     if (slot) {
       slot.b.reset();
@@ -260,7 +260,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     }
     return { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) };
   };
-  const near = scratchPass(sc?.near), b = near.b, idx = near.idx, kit = [], blocks = [];
+  const near = metaOnly ? null : scratchPass(sc?.near), b = near?.b, idx = near?.idx, kit = [], blocks = [];
   // opts.withFar: the far version too (`far`, what opts.far draws: {far, detail: false, blocks: false}), in the same pass
   const farAccum = !opts.far ? (opts.farInto || null) : null;
   const F = farAccum || (opts.withFar && !opts.far ? scratchPass(sc?.far) : null);
@@ -268,7 +268,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
   const tanks = [], styles = {};
-  let n = 0;
+  let n = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   const quad = (m, a, c, d, e) => idx[m].push(a, c, d, a, d, e);
   rows.forEach((row, k) => {
     let pts = ring(row, 2);
@@ -325,7 +325,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     // R3.B: isolated small footprints without a road-facing shop front (front < 0, h >= 3): pick their front-most /
     // longest non-party side wall to carry MAT.HOUSE residential facade details instead of flat grey plaster
     let altFront = -1;
-    if (!opts.far && front < 0 && h >= 3 && (st === "tube" || st === "plain" || (st === "hall" && Math.abs(area) < 400))) {
+    if (!metaOnly && !opts.far && front < 0 && h >= 3 && (st === "tube" || st === "plain" || (st === "hall" && Math.abs(area) < 400))) {
       let bestScore = -Infinity;
       for (let i = 0; i < m; i++) {
         const A = pts[i], B = pts[(i + 1) % m], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
@@ -391,6 +391,21 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       }
     }
     if (kh) kh.roof = roof === "flat" && hsh(k, 14) % 100 < 25 ? "terrace" : roof;
+    if (metaOnly) {
+      for (let i = 0; i < m; i++) {
+        const px = pts[i].x, pz = -pts[i].y;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (pz < minZ) minZ = pz;
+        if (pz > maxZ) maxZ = pz;
+      }
+      if ((!roofObj || roofObj.rise <= 0) && !opts.far && (st === "tube" || st === "house" || st === "mid") && hsh(k, 7) % 100 < (st === "mid" ? 70 : 45)) {
+        const off = Math.min(box.L * 0.3, 2.5), sgn = hsh(k, 8) % 2 ? 1 : -1;
+        tanks.push(box.cx + box.ux * off * sgn, top0, -(box.cy + box.uy * off * sgn), kh ? cx : NO_KIT, kh ? cy : NO_KIT);
+      }
+      n++;
+      return;
+    }
     for (let i = 0; i < m; i++) {
       const A = pts[i], B = pts[(i + 1) % m], L = Math.hypot(B.x - A.x, B.y - A.y);
       // baked AO: the wall's foot darker in a narrow lane than on an open street, its top lit unless a taller neighbour stands over it
@@ -646,8 +661,13 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     b.tag = null;
     n++;
   });
+  if (metaOnly) {
+    const o = { n, tanks, kit, blocks, styles, bounds: n ? { minX, maxX, minZ, maxZ } : null };
+    if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep && !!sc?.far, false), n };
+    return o;
+  }
   const o = { ...pack(b, idx, keep, keep), n, tanks, kit, blocks, styles };
-  if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep, false), n };
+  if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep && !!sc?.far, false), n };
   return o;
 }
 /** A Buf and its index lists by material → {position, color, uv, kitc, index, groups}. */

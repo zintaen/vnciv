@@ -372,7 +372,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     else if (st === "house") roof = isOld || r < 45 ? "hip" : "flat";
     else if (st === "hall") roof = r < 70 ? "tonlow" : "flat";
     roof = lookRoof(tag) ?? roof;
-    let roofObj = null;
+    let roofObj = null, pitched = false;
     if (opts.far || box.W < 2.5 || roof === "flat") {
       roof = "flat";
     } else {
@@ -383,11 +383,22 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         : "gabled";
       const minFill = st === "house" ? 0.55 : 0.65;
       const across = tag?.roofOrientation === "across";
-      const outer = pts.map((p) => [p.x, p.y]);
-      roofObj = makeRoof(outer, [], shape, rise, minFill, across);
-      if (!roofObj || roofObj.rise <= 0) {
-        roof = "flat";
-        roofObj = null;
+      const isSimpleQuad = metaOnly && m === 4 && rise > 0.15 && shape !== "hipped" && Math.abs(area) > 1 && Math.abs(area) / (box.L * box.W) > Math.max(minFill, 0.72) &&
+        ((pts[1].x - pts[0].x) * (pts[2].y - pts[1].y) - (pts[1].y - pts[0].y) * (pts[2].x - pts[1].x) > 0) &&
+        ((pts[2].x - pts[1].x) * (pts[3].y - pts[2].y) - (pts[2].y - pts[1].y) * (pts[3].x - pts[2].x) > 0) &&
+        ((pts[3].x - pts[2].x) * (pts[0].y - pts[3].y) - (pts[3].y - pts[2].y) * (pts[0].x - pts[3].x) > 0) &&
+        ((pts[0].x - pts[3].x) * (pts[1].y - pts[0].y) - (pts[0].y - pts[3].y) * (pts[1].x - pts[0].x) > 0);
+      if (isSimpleQuad) {
+        pitched = true;
+      } else {
+        const outer = pts.map((p) => [p.x, p.y]);
+        roofObj = makeRoof(outer, [], shape, rise, minFill, across);
+        if (!roofObj || roofObj.rise <= 0) {
+          roof = "flat";
+          roofObj = null;
+        } else {
+          pitched = true;
+        }
       }
     }
     if (kh) kh.roof = roof === "flat" && hsh(k, 14) % 100 < 25 ? "terrace" : roof;
@@ -399,7 +410,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         if (pz < minZ) minZ = pz;
         if (pz > maxZ) maxZ = pz;
       }
-      if ((!roofObj || roofObj.rise <= 0) && !opts.far && (st === "tube" || st === "house" || st === "mid") && hsh(k, 7) % 100 < (st === "mid" ? 70 : 45)) {
+      if (!pitched && !opts.far && (st === "tube" || st === "house" || st === "mid") && hsh(k, 7) % 100 < (st === "mid" ? 70 : 45)) {
         const off = Math.min(box.L * 0.3, 2.5), sgn = hsh(k, 8) % 2 ? 1 : -1;
         tanks.push(box.cx + box.ux * off * sgn, top0, -(box.cy + box.uy * off * sgn), kh ? cx : NO_KIT, kh ? cy : NO_KIT);
       }

@@ -352,6 +352,44 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   assert.ok(world.ground(60, 0) > world.ground(-60, 0), "fine DEM slopes ground0 along x");
   world.dispose(true);
 
+  // Flat alluvial city (cRelief <= 15 AND 100m DSM relief < 50) must stay truly flat (immune to canopy bias)
+  const flatCityDsm = { n: 5, step_m: 100, z: Array.from({ length: 25 }, (_, i) => 3 + (i % 5) * 5) }; // oRelief = 20 < 50
+  const worldFlat = await buildWorld(
+    {
+      id: "hn", name: "FlatTest", half_m: 120, base: "land",
+      roads: [rW, bRow, rE], buildings: [], buildings_ms: [],
+      water: [[-30, -100, 30, -100, 30, 100, -30, 100]], rivers: [], parks: [], rail: [], land: [], reefs: [],
+      coreRoads: {
+        nodes: [{ x: -60, y: 0, e: [0] }, { x: 60, y: 0, e: [0] }],
+        edges: [{ id: 0, a: 0, b: 1, cls: 2, flags: 8, oneway: 0, lanesF: 1, lanesB: 1, width: 8, pts: new Float64Array([-60, 0, 60, 0]) }],
+        restr: new Map(), signs: [], plates: [], strings: [],
+      },
+      terrain: { n: 2, step_m: 1800, z: [10, 17, 10, 17] }, // bare-earth cRelief = 7 <= 15
+    },
+    { renderer: fakeRenderer, relief: flatCityDsm, lodTier: "clean" },
+  );
+  assert.equal(worldProbe.slopedGround, false, "flat delta ignores 100m DSM < 50m canopy bias");
+  assert.equal(worldProbe.hasRelief, false);
+  assert.equal(worldFlat.ground(-60, 50), 0, "flat delta ground stays 0 off bridges");
+  assert.equal(worldFlat.ground(60, 50), 0, "flat delta ground stays 0 across dry land");
+  worldFlat.dispose(true);
+
+  // Karst/coastal city with strong 100m DEM relief >= 50m still activates fine relief even when coarse ETOPO <= 15m
+  const karstDem = { n: 5, step_m: 100, z: Array.from({ length: 25 }, (_, i) => (i % 5) * 14) }; // oRelief = 56 >= 50
+  const worldKarst = await buildWorld(
+    {
+      id: "ninh-binh", name: "KarstTest", half_m: 120, base: "land",
+      roads: [rW, rE], buildings: [], buildings_ms: [],
+      water: [], rivers: [], parks: [], rail: [], land: [], reefs: [],
+      terrain: { n: 2, step_m: 1800, z: [1, 4, 1, 4] }, // coarse relief = 3 <= 15
+    },
+    { renderer: fakeRenderer, relief: karstDem, lodTier: "clean" },
+  );
+  assert.equal(worldProbe.slopedGround, true, "100m DEM >= 50m relief activates fine terrain");
+  assert.equal(worldProbe.hasRelief, true);
+  assert.ok(worldKarst.ground(60, 0) > worldKarst.ground(-60, 0), "karst slopes ground0 along x");
+  worldKarst.dispose(true);
+
   // Test detail/draw.js elevates C14 bridge tile roads & builds/disposes bridgeStructures cleanly
   const { createDetail } = await import("../detail/draw.js");
   const { configure: cfgTiles } = await import("../detail/tiles.js");

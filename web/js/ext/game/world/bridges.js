@@ -422,6 +422,7 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
     const outSegs = [];
     for (const s of compSegs) {
       const ea = evalSegAt(s, 0), eb = evalSegAt(s, 1);
+      const na = nodeVals.get(s.na), nb = nodeVals.get(s.nb);
       outSegs.push({
         ax: s.ax, ay: s.ay, bx: s.bx, by: s.by,
         len: s.len, cls: s.cls, w: s.w, fullHw: s.fullHw,
@@ -429,8 +430,11 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
       });
       liftedSegs.push({
         kind: "bridge",
-        seg: s,
-        evalSegAt,
+        ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, len: s.len,
+        zBaseA: na.zBase, zBaseB: nb.zBase,
+        cBaseA: na.cBase, cBaseB: nb.cBase,
+        dEndA: na.dEnd, dEndB: nb.dEnd,
+        spanLen, peakArch,
         reach: s.fullHw + 0.9,
         x0: Math.min(s.ax, s.bx) - s.fullHw - 1,
         y0: Math.min(s.ay, s.by) - s.fullHw - 1,
@@ -504,7 +508,14 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
         zDeck,
         reach: ds.fullHw + 0.9,
       };
-      liftedSegs.push(rObj);
+      liftedSegs.push({
+        kind: "ramp",
+        ax: rax, ay: ray, bx: rbx, by: rby, len: ds.len,
+        d0,
+        rampLen,
+        zDeck,
+        reach: ds.fullHw + 0.9,
+      });
       rampEntries.push(rObj);
       boxes.push([
         Math.min(rax, endX) - ds.fullHw - 1,
@@ -528,12 +539,11 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
   const grid = new Map();
   for (let i = 0; i < liftedSegs.length; i++) {
     const item = liftedSegs[i];
-    const s = item.seg;
     const reach = item.reach;
-    const x0 = item.x0 ?? Math.min(s.ax, s.bx) - reach;
-    const y0 = item.y0 ?? Math.min(s.ay, s.by) - reach;
-    const x1 = item.x1 ?? Math.max(s.ax, s.bx) + reach;
-    const y1 = item.y1 ?? Math.max(s.ay, s.by) + reach;
+    const x0 = item.x0 ?? Math.min(item.ax, item.bx) - reach;
+    const y0 = item.y0 ?? Math.min(item.ay, item.by) - reach;
+    const x1 = item.x1 ?? Math.max(item.ax, item.bx) + reach;
+    const y1 = item.y1 ?? Math.max(item.ay, item.by) + reach;
     for (let gx = Math.floor(x0 / CELL); gx <= Math.floor(x1 / CELL); gx++) {
       for (let gy = Math.floor(y0 / CELL); gy <= Math.floor(y1 / CELL); gy++) {
         const k = cellKey(gx, gy);
@@ -542,6 +552,11 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
     }
   }
 
+  return { lift: createBridgeLift(liftedSegs, grid, ground0, boxes), bridges, hasBridges: bridges.length > 0 };
+}
+
+/** Module-level lift evaluator closing only over compact numeric segment descriptors (frees builder graph/arrays). */
+function createBridgeLift(liftedSegs, grid, ground0, boxes) {
   function lift(x, y) {
     const list = grid.get(cellKey(Math.floor(x / CELL), Math.floor(y / CELL)));
     if (!list) return 0;
@@ -549,15 +564,21 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
     const g0 = ground0(x, y);
     for (let k = 0; k < list.length; k++) {
       const item = liftedSegs[list[k]];
-      const s = item.seg;
-      const dx = s.bx - s.ax, dy = s.by - s.ay, L = s.len || Math.hypot(dx, dy) || 1;
-      const sProj = ((x - s.ax) * dx + (y - s.ay) * dy) / L;
+      const dx = item.bx - item.ax, dy = item.by - item.ay, L = item.len || Math.hypot(dx, dy) || 1;
+      const sProj = ((x - item.ax) * dx + (y - item.ay) * dy) / L;
       if (sProj < -1.0 || sProj > L + 1.0) continue;
-      const perp = Math.abs((x - s.ax) * (-dy) + (y - s.ay) * dx) / L;
+      const perp = Math.abs((x - item.ax) * (-dy) + (y - item.ay) * dx) / L;
       if (perp > item.reach) continue;
       const t = clamp(sProj / L, 0, 1);
       if (item.kind === "bridge") {
-        const h = item.evalSegAt(s, t).lift;
+        const d = Math.min(item.dEndA + t * L, item.dEndB + (1 - t) * L);
+        const uSym = clamp(d / item.spanLen, 0, 0.5);
+        const archS = Math.sin(Math.PI * uSym) ** 2;
+        const zBase = item.zBaseA + (item.zBaseB - item.zBaseA) * t;
+        const cBase = item.cBaseA + (item.cBaseB - item.cBaseA) * t;
+        const clearance = cBase + (item.peakArch - cBase) * archS;
+        const targetZ = Math.max(g0, zBase) + clearance;
+        const h = Math.max(0, targetZ - g0);
         if (h > best) best = h;
       } else {
         const d = item.d0 + t * L;
@@ -569,8 +590,7 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
     return best;
   }
   lift.boxes = boxes;
-
-  return { lift, bridges, hasBridges: bridges.length > 0 };
+  return lift;
 }
 
 /**

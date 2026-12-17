@@ -80,20 +80,25 @@ export async function buildWorld(C, opts) {
   // Hoàng Sa (occupier_built, game_city.py OCCUPIED): the structures a foreign force built during the occupation are
   // drawn plain grey, without the kit's Vietnamese shop fronts, tanks or street life (no traffic, walkers, vendors)
   const occ = !!C.occupier_built;
-  const ter = opts.relief?.z?.length ? opts.relief : C.terrain;
-  let zMin = Infinity, zMax = -Infinity;
-  if (ter?.z?.length) {
-    for (let i = 0; i < ter.z.length; i++) {
-      const z = ter.z[i];
-      if (z < zMin) zMin = z;
-      if (z > zMax) zMax = z;
+  const spanOf = (t) => {
+    if (!t?.z?.length) return [0, 0, 0];
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < t.z.length; i++) {
+      const z = t.z[i];
+      if (z < lo) lo = z;
+      if (z > hi) hi = z;
     }
-  } else {
-    zMin = 0; zMax = 0;
-  }
-  const relief = ter?.z?.length ? zMax - zMin : 0;
-  const base = ter?.z?.length ? zMin : 0;
-  const fineDem = (ter?.step_m ?? 1800) <= 100;
+    return [lo, hi, hi - lo];
+  };
+  const cTer = C.terrain, optTer = opts.relief?.z?.length ? opts.relief : null;
+  const [cMin, , cRelief] = spanOf(cTer), [oMin, , oRelief] = spanOf(optTer);
+  // Activate Copernicus 100 m relief only when bare-earth C.terrain confirms >15 m relief, fine grid relief >= 50 m (karst/coast),
+  // <=50 m sampling (immune to coarse DSM canopy spikes), or no C.terrain exists; flat deltas stay truly flat.
+  const useFine = !!optTer && (cRelief > 15 || oRelief >= 50 || (optTer.step_m ?? 1800) <= 50 || !cTer?.z?.length);
+  const ter = useFine ? optTer : cTer;
+  const relief = useFine ? oRelief : cRelief;
+  const base = ter?.z?.length ? (useFine ? oMin : cMin) : 0;
+  const fineDem = useFine && (ter?.step_m ?? 1800) <= 100;
   const hasRelief = relief > (fineDem ? 2 : 15);
   // fine Copernicus DEM (step_m <= 100 m) when relief > 2 m, or coarse ETOPO only where relief > 15 m; flat otherwise
   const ground0 = hasRelief ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;

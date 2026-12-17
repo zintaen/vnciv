@@ -17,6 +17,66 @@ import { bridgeStructures } from "../world/bridges.js";
 
 function drop() { free(this.array); this.array = null; }
 
+/** Build carved terrain + quay wall geometries in an isolated scope so spatial water/ramp grids do not outlive build(). */
+function buildCarvedGround(C, half, size, relief, ground0, hasWater, hasRelief) {
+  let waterAt = null;
+  if (hasWater) {
+    const wPoly = polyGrid(C.water || []);
+    const lPoly = C.land?.length ? polyGrid(C.land) : null;
+    const rSegs = (C.rivers || []).some((r) => r[0] > 0)
+      ? segGrid((C.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)
+      : null;
+    waterAt = (e, n) => {
+      if (lPoly && lPoly.inside(e, n) >= 0) return null;
+      const inPoly = wPoly.inside(e, n) >= 0;
+      const inRiver = rSegs ? rSegs.clear(e, n, 1) < 0 : false;
+      if (!inPoly && !inRiver) return null;
+      return { level: ground0(e, n) + (inPoly ? 0.12 : 0.11), atSea: false };
+    };
+  }
+  const res = hasWater ? 64 : 48;
+  let onRamp = null;
+  if (hasRelief && relief > 4 && C.roads?.length) {
+    const rampLines = [];
+    for (const r of C.roads) {
+      if (r[0] > 4 || r.length < 5 || (C.edges?.get(r.src)?.flags & 8)) continue;
+      for (let i = 1; i + 3 < r.length; i += 2) {
+        const ax = r[i], ay = r[i + 1], bx = r[i + 2], by = r[i + 3], L = Math.hypot(bx - ax, by - ay);
+        if (L > 1 && Math.abs(ground0(bx, by) - ground0(ax, ay)) > Math.max(1.2, L * 0.075)) {
+          rampLines.push([r[0], ax, ay, bx, by]);
+        }
+      }
+    }
+    if (rampLines.length) {
+      const rg = segGrid(rampLines, (r) => (r.w ?? ROAD_W[r[0]] ?? 4) * 0.5 + 2 + (2 * size) / res);
+      onRamp = (e, n) => rg.clear(e, n, 1) < 0;
+    }
+  }
+  const tm = buildTerrainMesh({
+    half,
+    size,
+    res,
+    ground0: (e, n) => ground0(e, n) - 0.3,
+    waterAt,
+    sea: false,
+    onRamp,
+    hasRelief,
+    needHeightAt: false,
+  });
+  const gg = new BufferGeometry();
+  gg.setAttribute("position", new BufferAttribute(tm.terrain.position, 3));
+  gg.setAttribute("uv", new BufferAttribute(tm.terrain.uv, 2));
+  gg.setIndex(new BufferAttribute(tm.terrain.index, 1));
+  gg.computeVertexNormals();
+  gg.userData.own = true;
+  for (const k in gg.attributes) gg.attributes[k].onUpload(drop);
+  gg.index?.onUpload(drop);
+  let wallGeo = null;
+  if (tm.walls?.index?.length) wallGeo = geo(tm.walls, false);
+  else if (tm.walls) free(tm.walls.position, tm.walls.color, tm.walls.uv, tm.walls.index);
+  return { gg, wallGeo };
+}
+
 register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, build(w) {
   const { C, half, relief, ground0, ground, sea, allB, scene, camera, renderer, keep, aniso, zebraW } = w;
   // ground: a warm paved base with a faint grain (marching-squares carved riverbanks + fine relief where present)
@@ -25,59 +85,7 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
   const hasRelief = w.hasRelief ?? (relief > 15);
   let gg, wallGeo = null;
   if (!sea && (hasWater || hasRelief)) {
-    let waterAt = null;
-    if (hasWater) {
-      const wPoly = polyGrid(C.water || []);
-      const lPoly = C.land?.length ? polyGrid(C.land) : null;
-      const rSegs = (C.rivers || []).some((r) => r[0] > 0)
-        ? segGrid((C.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)
-        : null;
-      waterAt = (e, n) => {
-        if (lPoly && lPoly.inside(e, n) >= 0) return null;
-        const inPoly = wPoly.inside(e, n) >= 0;
-        const inRiver = rSegs ? rSegs.clear(e, n, 1) < 0 : false;
-        if (!inPoly && !inRiver) return null;
-        return { level: ground0(e, n) + (inPoly ? 0.12 : 0.11), atSea: false };
-      };
-    }
-    const res = hasWater ? 64 : 48;
-    let onRamp = null;
-    if (hasRelief && relief > 4 && C.roads?.length) {
-      const rampLines = [];
-      for (const r of C.roads) {
-        if (r[0] > 4 || r.length < 5 || (C.edges?.get(r.src)?.flags & 8)) continue;
-        for (let i = 1; i + 3 < r.length; i += 2) {
-          const ax = r[i], ay = r[i + 1], bx = r[i + 2], by = r[i + 3], L = Math.hypot(bx - ax, by - ay);
-          if (L > 1 && Math.abs(ground0(bx, by) - ground0(ax, ay)) > Math.max(1.2, L * 0.075)) {
-            rampLines.push([r[0], ax, ay, bx, by]);
-          }
-        }
-      }
-      if (rampLines.length) {
-        const rg = segGrid(rampLines, (r) => (r.w ?? ROAD_W[r[0]] ?? 4) * 0.5 + 2 + (2 * size) / res);
-        onRamp = (e, n) => rg.clear(e, n, 1) < 0;
-      }
-    }
-    const tm = buildTerrainMesh({
-      half,
-      size,
-      res,
-      ground0: (e, n) => ground0(e, n) - 0.3,
-      waterAt,
-      sea: false,
-      onRamp,
-      hasRelief,
-    });
-    gg = new BufferGeometry();
-    gg.setAttribute("position", new BufferAttribute(tm.terrain.position, 3));
-    gg.setAttribute("uv", new BufferAttribute(tm.terrain.uv, 2));
-    gg.setIndex(new BufferAttribute(tm.terrain.index, 1));
-    gg.computeVertexNormals();
-    gg.userData.own = true;
-    for (const k in gg.attributes) gg.attributes[k].onUpload(drop);
-    gg.index?.onUpload(drop);
-    if (tm.walls?.index?.length) wallGeo = geo(tm.walls, false);
-    else if (tm.walls) free(tm.walls.position, tm.walls.color, tm.walls.uv, tm.walls.index);
+    ({ gg, wallGeo } = buildCarvedGround(C, half, size, relief, ground0, hasWater, hasRelief));
   } else {
     gg = new PlaneGeometry(size, size, 1, 1);
     gg.rotateX(-Math.PI / 2);

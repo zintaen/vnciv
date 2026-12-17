@@ -35,6 +35,7 @@ export function buildTerrainMesh({
   onRamp = null,
   hasRelief = false,
   land = null,
+  needHeightAt = true,
 } = {}) {
   const S = size;
   const halfExtent = S * 0.5;
@@ -83,8 +84,8 @@ export function buildTerrainMesh({
   const wallUv = [];
   const wallIdx = [];
   const crossings = new Map();
-  const cellTris = new Map();
-  const mixed = new Set();
+  const cellTris = needHeightAt ? new Map() : null;
+  const mixed = needHeightAt ? new Set() : null;
 
   const crossing = (p, q) => {
     const k = p < q ? `${p}-${q}` : `${q}-${p}`;
@@ -156,7 +157,7 @@ export function buildTerrainMesh({
         idx.push(a, c, b, b, c, d);
         continue;
       }
-      mixed.add(a);
+      if (mixed) mixed.add(a);
       const t0 = idx.length;
       const border = [];
       for (let k = 0; k < 4; k++) {
@@ -188,11 +189,11 @@ export function buildTerrainMesh({
         }
       }
       if (runs.length === 4) fan(runs.map((r) => r.from.low));
-      cellTris.set(a, [t0, idx.length]);
+      if (cellTris) cellTris.set(a, [t0, idx.length]);
     }
   }
 
-  const heightAt = (e, n) => {
+  const heightAt = needHeightAt ? (e, n) => {
     const fi = Math.min(gridRes - 1e-6, Math.max(0, ((e + halfExtent) / S) * gridRes));
     const fj = Math.min(gridRes - 1e-6, Math.max(0, ((halfExtent - n) / S) * gridRes));
     const i = Math.floor(fi), j = Math.floor(fj), fx = fi - i, fy = fj - j;
@@ -216,7 +217,7 @@ export function buildTerrainMesh({
     const Z = (ii, jj) => H(jj * w + ii);
     const A = Z(i, j), B = Z(i + 1, j), C = Z(i, j + 1), D = Z(i + 1, j + 1);
     return fx + fy <= 1 ? A + fx * (B - A) + fy * (C - A) : D + (1 - fx) * (C - D) + (1 - fy) * (B - D);
-  };
+  } : null;
 
   const nVerts = pos.length / 3;
   const nWallVerts = wallPos.length / 3;

@@ -109,6 +109,9 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
         tileLod.push({ rows, c: new Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2), r: Math.hypot(maxX - minX, maxZ - minZ) / 2 + 2, near: null, detail: null });
       }
     }
+    tiles.clear();
+    tileRows.length = 0;
+    under.clear();
     if (farAccum && farAccum.b.n) {
       const fb = finishFarAccum(farAccum);
       farAccum = null;

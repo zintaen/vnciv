@@ -31,6 +31,7 @@ from .game_city import (MS, OSM_DATE, PBF, AREA_TAGS, height_dm, simplify_ring, 
                         sea_rings, chain, ms_new, num, flat, inside_ring)
 from . import core_roads as CR
 from . import game_look as LK
+from .game_ghsl import debias_ghsl_buildings
 
 INTERIM = ROOT / "data" / "interim" / "osmfull" / "streets"  # (own cache: more building tags than data/interim/streets)
 OUT_DIR = ROOT / "web" / "dev" / "streets"  # served by `pipeline serve` at /dev/streets/ (the deploy drops web/dev)
@@ -676,6 +677,7 @@ def tile(key):
                 drop.add(k)
     osm_all = [r for k, r in enumerate(ob) if r and k not in drop] + [r for r in cb if r] + [r for r, _ in parts]
     rows_b, rows_bc, rows_m, rows_mc, look_rows = [], [], [], [], []
+    tags_b, tags_bc, tags_m, tags_mc = [], [], [], []
     with_h = 0
     def hgt(i):  # OSM height or levels (src 1, 2), else the GHSL cell average (src 3), else none
         h, src = height_dm(g["bld"].attr[i])
@@ -693,6 +695,7 @@ def tile(key):
         with_h += src in (1, 2)
         row = [h, src] + flat(r)
         rows_b.append(row)
+        tags_b.append(g["bld"].attr[i])
         if not src:
             pending.append((row, g["bld"].attr[i], r))
         put_look(r, g["bld"].attr[i])
@@ -700,6 +703,7 @@ def tile(key):
         h, src = height_dm(t)
         row = [h, src] + flat(r)
         rows_b.append(row)
+        tags_b.append(t)
         if not src:
             pending.append((row, t, r))
         put_look(r, t)
@@ -708,6 +712,7 @@ def tile(key):
         if r:
             h, src = hgt(i)
             rows_bc.append([h, src] + flat(r))
+            tags_bc.append(g["bld"].attr[i])
             if not src:
                 pending.append((rows_bc[-1], g["bld"].attr[i], r))
     ms_rings = [r or [(0, 0)] for r in om + cm]
@@ -726,8 +731,10 @@ def tile(key):
         if k < len(own_m):
             ms_h += row[1] == 4
             rows_m.append(row)
+            tags_m.append(None)
         else:
             rows_mc.append(row)
+            tags_mc.append(None)
     n_ms_own, n_ms_ctx = len(rows_m), len(rows_mc)
     # Google Open Buildings: only where neither OSM nor a kept Microsoft footprint is (centres both ways, box IoU ≤ 0.3,
     # no vertex of one inside the other)
@@ -748,9 +755,16 @@ def tile(key):
         if k < len(own_g):
             gob_ghsl += row[1] == 3
             rows_m.append(row)
+            tags_m.append(None)
         else:
             rows_mc.append(row)
+            tags_mc.append(None)
     n_g_own = len(rows_m) - n_ms_own
+    # de-bias GHSL cell averages across own + context footprints using mapped heights in each 100 m bin
+    all_rows = rows_b + rows_bc + rows_m + rows_mc
+    all_tags = tags_b + tags_bc + tags_m + tags_mc
+    for orig, deb in zip(all_rows, debias_ghsl_buildings(all_rows, tags=all_tags)):
+        orig[0] = deb[0]
     # settlement (infer.json) by the tile's own footprints per km², then the illustrative heights
     dens = (n_own_b + len(rows_m)) / ((2 * H / 1000) ** 2)
     IF = g["infer"]

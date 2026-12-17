@@ -683,16 +683,29 @@ globalThis.fetch = async (u) => {
     sd.geometry.dispose(); sd.material.dispose(); wm.dispose(); wr.dispose();
   }
 
-  // 9. M0-C: 1024x1024 World & Roof PBR contracts (detailFiles tiering, MAT.PITCH dual ngoi/ton, MAT.GLASS PBR, world surfaces <= 14 frag inputs, look/shade.js sync)
+  // 9. M0-C + Facade/Flat-Roof PBR contracts (detailFiles tiering, facade_wall/roof_flat < 200 kB, MAT.PITCH dual ngoi/ton, MAT.GLASS PBR, world/facade surfaces <= 14 frag inputs, look/shade.js sync)
   {
-    const { detailFiles, facade } = await import("./world/materials.js");
+    const { ShaderLib, ShaderChunk } = await import("../../vendor/three/three.module.js");
+    const { detailFiles, facade, WORLD_PBR } = await import("./world/materials.js");
+    const { setKtxRenderer } = await import("./world/ktx2.js");
     const { twin, sync } = await import("./look/shade.js");
     const cleanList = detailFiles(true, true);
     const realList = detailFiles(true, false);
+    assert.equal(cleanList.length, 6, "clean tier stays at 6 albedo-only KTX2 maps");
     assert.ok(cleanList.every(([, k, f]) => k === "albedo" && f.endsWith("_albedo.ktx2")), "clean tier loads albedo-only KTX2");
-    assert.equal(realList.length, 21, "real tier loads 7x3 = 21 PBR textures");
-    for (const n of ["asphalt", "paving", "grass", "tiles", "glass", "roof_ngoi", "roof_ton"]) {
+    assert.equal(realList.length, 27, "real tier loads 9x3 = 27 PBR textures");
+    for (const n of ["asphalt", "paving", "grass", "tiles", "glass", "roof_ngoi", "roof_ton", "facade_wall", "roof_flat"]) {
       for (const k of ["albedo", "normal", "orm"]) assert.ok(realList.some(([rn, rk]) => rn === n && rk === k), `real detailFiles includes ${n}_${k}`);
+    }
+    assert.equal(WORLD_PBR.facade_wall.tile, 3.0, "WORLD_PBR.facade_wall tile is 3.0 m");
+    assert.equal(WORLD_PBR.roof_flat.tile, 3.2, "WORLD_PBR.roof_flat tile is 3.2 m");
+    for (const n of ["facade_wall", "roof_flat"]) {
+      for (const k of ["albedo", "normal", "orm"]) {
+        for (const ext of ["webp", "ktx2"]) {
+          const bytes = readF(new URL(`assets/game/tex/${n}_${k}.${ext}`, WEB));
+          assert.ok(bytes.length > 0 && bytes.length < 200 * 1024, `${n}_${k}.${ext} exists and < 200 kB (got ${bytes.length} B)`);
+        }
+      }
     }
 
     const mainSig = (src, label) => {
@@ -722,6 +735,96 @@ globalThis.fetch = async (u) => {
     pb.material = pitchInst.material; pb.camera = cam; pb.build();
     const pLocs = mainSig(pb.fragmentShader, "M0C-pitch-roof").match(/@location\(\s*\d+\s*\)/g) || [];
     assert.ok(pLocs.length > 0 && pLocs.length <= 14, `MAT.PITCH fragment inputs must be <= 14 (got ${pLocs.length})`);
+
+    // Building facade walls (SURF.plaster, "wall" -> WORLD_PBR.facade_wall) WebGL + WebGPU + sync
+    const fsWall = facade("shop", 64, 11);
+    const wallBase = surfaced(holed(new THREE.MeshLambertMaterial({
+      vertexColors: true, map: fsWall.map, emissiveMap: fsWall.lit, emissive: new Color("#fff"), emissiveIntensity: 0,
+    }), "box"), SURF.plaster, "wall");
+    const wallStd = twin(wallBase, true);
+    for (const sid of ["standard", "physical"]) {
+      const wSh = {
+        shaderID: sid,
+        uniforms: {},
+        vertexShader: ShaderLib.standard.vertexShader,
+        fragmentShader: ShaderLib.standard.fragmentShader,
+      };
+      wallStd.onBeforeCompile(wSh, {});
+      assert.ok(wSh.uniforms.uSfAlb === WORLD_PBR.facade_wall.albedo && wSh.uniforms.uSfNrm === WORLD_PBR.facade_wall.normal && wSh.uniforms.uSfOrm === WORLD_PBR.facade_wall.orm, `facade_wall (${sid}) binds WORLD_PBR.facade_wall triplet`);
+      assert.ok(wSh.fragmentShader.includes("/ 3.00") && wSh.fragmentShader.includes("mix(roughnessFactor, sfOrm.g, sfM)"), `facade_wall (${sid}) preserves window/rail PBR via sfM mask`);
+      assert.ok(!wSh.fragmentShader.includes("vSfU.x > 500.0"), `facade_wall (${sid}) does not dispatch pitched roof`);
+    }
+    // Also verify surfaced(..., "wall") compiles cleanly without USE_MAP (no bare vMapUv outside #ifdef USE_MAP)
+    const wallNoMap = surfaced(new THREE.MeshStandardMaterial({ vertexColors: true }), SURF.plaster, "wall");
+    const wallNoMapSh = { shaderID: "standard", uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+    wallNoMap.onBeforeCompile(wallNoMapSh, {});
+    const expandChunksWall = (src, d = 0) => d > 8 ? src : src.replace(/#include\s+<([^>]+)>/g, (_, k) => expandChunksWall(ShaderChunk[k] || "", d + 1));
+    const nmLines = expandChunksWall(wallNoMapSh.fragmentShader).split("\n");
+    let useMapDepth = 0, unguardedVMapUv = false;
+    for (const ln of nmLines) {
+      const t = ln.trim();
+      if (/^#(if|ifdef)\b/.test(t) && t.includes("USE_MAP")) useMapDepth++;
+      else if (/^#endif\b/.test(t) && useMapDepth > 0) useMapDepth--;
+      else if (useMapDepth === 0 && t.includes("vMapUv")) unguardedVMapUv = true;
+    }
+    assert.ok(!unguardedVMapUv, "facade_wall GLSL must guard vMapUv inside #ifdef USE_MAP");
+    const wallInst = new THREE.InstancedMesh(gBase, nodeOf(wallBase, new THREE.InstancedMesh(gBase, wallBase, 1)), 1);
+    checkBuild("facade-wall", wallInst);
+    sc.add(wallInst);
+    const fwb = new THREE.WGSLNodeBuilder(wallInst, makeRenderer(true), sc);
+    fwb.material = wallInst.material; fwb.camera = cam; fwb.build();
+    const fwLocs = mainSig(fwb.fragmentShader, "facade-wall").match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(fwLocs.length > 0 && fwLocs.length <= 14, `facade_wall WGSL fragment inputs must be <= 14 (got ${fwLocs.length})`);
+    sc.remove(wallInst);
+
+    // Flat roofs (SURF.plaster without "wall" -> WORLD_PBR.roof_flat) WebGL + WebGPU
+    const flatRoofBase = surfaced(holed(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), "box"), SURF.plaster);
+    const flatRoofStd = twin(flatRoofBase, true);
+    const frSh = { shaderID: "standard", uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+    flatRoofStd.onBeforeCompile(frSh, {});
+    assert.ok(frSh.uniforms.uSfAlb === WORLD_PBR.roof_flat.albedo && frSh.uniforms.uSfNrm === WORLD_PBR.roof_flat.normal && frSh.uniforms.uSfOrm === WORLD_PBR.roof_flat.orm, "roof_flat binds WORLD_PBR.roof_flat triplet");
+    assert.ok(frSh.fragmentShader.includes("/ 3.20") && frSh.fragmentShader.includes("sfOrm.g"), "roof_flat WebGL samples 3.20 m tile & ORM roughness");
+    const flatRoofInst = new THREE.InstancedMesh(gBase, nodeOf(flatRoofBase, new THREE.InstancedMesh(gBase, flatRoofBase, 1)), 1);
+    checkBuild("roof-flat", flatRoofInst);
+    sc.add(flatRoofInst);
+    const frb = new THREE.WGSLNodeBuilder(flatRoofInst, makeRenderer(true), sc);
+    frb.material = flatRoofInst.material; frb.camera = cam; frb.build();
+    const frLocs = mainSig(frb.fragmentShader, "roof-flat").match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(frLocs.length > 0 && frLocs.length <= 14, `roof_flat WGSL fragment inputs must be <= 14 (got ${frLocs.length})`);
+    sc.remove(flatRoofInst);
+
+    // look/shade.js twin/sync propagates emissiveIntensity & dynamic maps on facade_wall and roof_flat twins
+    wallBase.emissiveIntensity = 0.75;
+    sync();
+    assert.equal(wallStd.emissiveIntensity, 0.75, "look/shade.js sync propagates facade_wall emissiveIntensity to Standard twin");
+    const tmpTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    tmpTex.needsUpdate = true;
+    flatRoofBase.map = tmpTex;
+    sync();
+    assert.equal(flatRoofStd.map, tmpTex, "look/shade.js sync propagates roof_flat map to Standard twin");
+
+    // onKtxRendererChange cleans all 9 REAL_NAMES in WORLD_PBR
+    const prevQs = docMock.querySelector;
+    docMock.querySelector = () => null;
+    try {
+      let disposedCount = 0;
+      for (const n of ["asphalt", "paving", "grass", "tiles", "glass", "roof_ngoi", "roof_ton", "facade_wall", "roof_flat"]) {
+        for (const k of ["albedo", "normal", "orm"]) {
+          WORLD_PBR[n][k].value = { dispose: () => { disposedCount++; } };
+        }
+      }
+      WORLD_PBR.on.value = 1;
+      setKtxRenderer({ isWebGLRenderer: true });
+      setKtxRenderer({ isWebGLRenderer: true });
+      assert.equal(disposedCount, 27, "onKtxRendererChange disposes all 27 WORLD_PBR textures across 9 REAL_NAMES");
+      assert.equal(WORLD_PBR.on.value, 0, "onKtxRendererChange resets WORLD_PBR.on");
+      for (const n of ["facade_wall", "roof_flat"]) {
+        for (const k of ["albedo", "normal", "orm"]) assert.equal(WORLD_PBR[n][k].value, null, `WORLD_PBR.${n}.${k} nulled on renderer change`);
+      }
+      setKtxRenderer(null);
+    } finally {
+      docMock.querySelector = prevQs;
+    }
 
     // MAT.GLASS PBR WebGL + WebGPU
     const fg = facade("glass", 64, 15);
@@ -760,7 +863,7 @@ globalThis.fetch = async (u) => {
     lam.normalMap = tex;
     sync();
     assert.equal(stdTwin.normalMap, tex, "look/shade.js sync propagates normalMap");
-    pitchBase.dispose(); glassMat.dispose(); fg.map.dispose(); fg.lit.dispose(); lam.dispose();
+    pitchBase.dispose(); wallBase.dispose(); wallNoMap.dispose(); flatRoofBase.dispose(); fsWall.map.dispose(); fsWall.lit.dispose(); tmpTex.dispose(); glassMat.dispose(); fg.map.dispose(); fg.lit.dispose(); lam.dispose();
   }
 
   // 10. M1-A: Multi-trim BatchedMesh (lmTrimBatch) floodlight/window sync + WebGPU TSL parity (<= 14 frag inputs, ORM preserved)

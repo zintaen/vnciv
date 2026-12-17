@@ -4,7 +4,9 @@
 // road, not only the street a thing is planted along), never in a building or in water (lamps may stand on bridges).
 import { pathOf, along, planCrowd, walkerAt, toLocal as toLocalL } from "../logic.js";
 import { rng, angDiff, turnTo } from "../../../core/util.js";
-import { scatter } from "../geom.js";
+import { scatter, inside } from "../geom.js";
+import { parkCrowdCount } from "../density.js";
+import { ringMetrics } from "../heights.js";
 import { widthOf } from "../../../core/space.js";
 
 /** Kerb-side spots every `every` m along the rows of classes `cls`, on sides `side` (+1 right), `gap` m off the
@@ -241,14 +243,37 @@ export function stalls(C, sp) {
 
 // --- people and boats (the f(t) ones the 3D draws; the shared sim's vehicles are core/sim.js) ---------------------
 
-/** Circling crowds at the markets and landmarks (logic.js planCrowd), less any whose loop (±15 %, checked every metre or so) touches a
- *  carriageway, a building or water. */
-export function crowds(C, sp) {
+/** Circling crowds at the markets, landmarks, and WorldPop-scaled parks (logic.js planCrowd), less any whose loop (±15 %,
+ *  checked every metre or so) touches a carriageway, a building or water. */
+export function crowds(C, sp, popRec = null) {
   const out = [];
   (C.markets || []).forEach((m, k) => out.push(...planCrowd(m.x, m.y, 14, 14, 100 + k)));
   for (const l of C.landmarks || []) out.push(...planCrowd(l.x, l.y, 8, 20, 300 + out.length));
   const ok = (o) => { const n = Math.ceil(o.rad * 7.3); for (let k = 0; k < n; k++) { const a = (k / n) * 6.2832; for (const f of [0.85, 1, 1.15]) { const x = o.x + Math.cos(a) * o.rad * f, y = o.y + Math.sin(a) * o.rad * f; if (sp.wet(x, y) || sp.hit(x, y, 0.3) || sp.clear(x, y) < 0.3) return false; } } return true; };
-  return out.filter(ok);
+  const kept = out.filter(ok);
+  if (popRec && C.parks?.length) {
+    const half = C.half_m || 1500;
+    let parkAdded = 0;
+    for (let pi = 0; pi < C.parks.length && parkAdded < 96; pi++) {
+      const ring = C.parks[pi];
+      const target = Math.min(32, 96 - parkAdded, parkCrowdCount(popRec, half, ring));
+      if (target <= 0) continue;
+      const m = ringMetrics(ring, 0);
+      const r = rng(701 + pi * 97);
+      let placed = 0;
+      for (let tries = 0; tries < target * 12 && placed < target; tries++) {
+        const x = m.minX + r() * (m.maxX - m.minX);
+        const y = m.minY + r() * (m.maxY - m.minY);
+        if (!inside(ring, x, y)) continue;
+        const walker = { x, y, a: r() * 6.283, rad: 1.8 + r() * 4.5, w: (r() < 0.5 ? -1 : 1) * (0.04 + r() * 0.08), ph: r() * 6.283 };
+        if (!ok(walker)) continue;
+        kept.push(walker);
+        placed++;
+        parkAdded++;
+      }
+    }
+  }
+  return kept;
 }
 
 /** A walker's position at time t (s) → out [x, y, heading]: circling (logic.js walkerAt), back and forth on one

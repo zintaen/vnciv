@@ -52,7 +52,7 @@ export function loadDetail(real = true) {
     if (texSeq !== seq) { disposeTexCpu(a); disposeTexCpu(n); return; }
     a.anisotropy = n.anisotropy = 8;
     // on the GPU: the CPU copy goes (2 × 7 MB of transcoded mip levels, or the decoded WebP twins)
-    for (const t of [a, n]) releaseTexCpu(t, true);
+    for (const t of [a, n]) { t.userData = { ...t.userData, shared: true }; releaseTexCpu(t, true); }
     TEX.lmAlb.value = a; TEX.lmNrm.value = n; TEX.lmOn.value = 1;
   }).catch((e) => console.warn("game: landmark textures", e));
 }
@@ -417,13 +417,13 @@ if (lmOn > 0.5) {
 #endif
 }`;
 };
-const PBR_SLOT = { [SURF.tiles]: "tiles", [SURF.paving]: "paving", [SURF.grass]: "grass", [SURF.asphalt]: "asphalt" };
+const PBR_SLOT = { [SURF.tiles]: "tiles", [SURF.paving]: "paving", [SURF.grass]: "grass", [SURF.asphalt]: "asphalt", [SURF.plaster]: "roof_flat" };
 const lmNoiseDecls = (s) => [
   !s.fragmentShader.includes("float lmH(") && "float lmH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
   !s.fragmentShader.includes("float lmN2(") && "float lmN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lmH(i), lmH(i + vec2(1.0, 0.0)), f.x), mix(lmH(i + vec2(0.0, 1.0)), lmH(i + vec2(1.0, 1.0)), f.x), f.y); }",
   !s.fragmentShader.includes("float lmFbm(") && "float lmFbm(vec2 p) { return lmN2(p) * 0.55 + lmN2(p * 2.07 + 3.1) * 0.3 + lmN2(p * 4.3 + 7.7) * 0.15; }",
 ].filter(Boolean).join("\n");
-const SF_PBR_FN = (slot, alt, isRoad = false, isGrass = false) => {
+const SF_PBR_FN = (slot, alt, isRoad = false, isGrass = false, isWall = false) => {
   const t0 = slot.tile.toFixed(2);
   if (alt) {
     const t1 = alt.tile.toFixed(2);
@@ -449,6 +449,38 @@ if (uSfOn > 0.5) {
 #ifdef STANDARD
   roughnessFactor = clamp(sfOrm.g, 0.04, 1.0);
   metalnessFactor = clamp(sfOrm.b, 0.0, 1.0);
+#endif
+}`;
+  }
+  if (isWall) {
+    return `#include <normal_fragment_maps>
+if (uSfOn > 0.5) {
+  vec3 sfN = normalize(vSfN) * faceDirection;
+  vec3 sfCr = cross(dFdx(vSfP), dFdy(vSfP));
+  float sfCrL = length(sfCr);
+  vec3 sfF = sfCrL > 1e-9 ? sfCr / sfCrL : sfN; // (the face's own normal: a vertex normal shared with a roof leans up)
+  vec2 sfH = sfF.xz; float sfL = length(sfH);
+  vec2 sfQ = (sfL > 0.5 ? vec2(dot(vSfP.xz, vec2(-sfH.y, sfH.x) / sfL), vSfP.y) : vec2(vSfP.x, -vSfP.z)) / ${t0};
+  vec2 dqX = dFdx(sfQ), dqY = dFdy(sfQ);
+  vec3 sfB = textureGrad(uSfNrm, sfQ, dqX, dqY).rgb;
+  vec3 sfOrm = textureGrad(uSfOrm, sfQ, dqX, dqY).rgb;
+  vec3 sfA = textureGrad(uSfAlb, sfQ, dqX, dqY).rgb / 0.842;
+#ifdef USE_MAP
+  float sfM = smoothstep(0.45, 0.7, dot(texture2D(map, vMapUv).rgb, vec3(0.3, 0.59, 0.11)));
+#else
+  float sfM = 1.0;
+#endif
+  diffuseColor.rgb *= mix(vec3(1.0), sfA * mix(1.0, sfOrm.r, 0.35), sfM * 0.88);
+  vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP);
+  vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * dqX.x + c1 * dqY.x, sfB2 = c2 * dqX.y + c1 * dqY.y;
+  float sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
+  float sfNear = 1.0 - smoothstep(16.0, 56.0, length(cameraPosition - vSfP));
+  float sfNStr = 0.82 * mix(0.45, 1.0, sfNear);
+  vec3 sfW = normalize(sfN + sfNStr * sfM * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
+  normal = normalize((viewMatrix * vec4(sfW, 0.0)).xyz);
+#ifdef STANDARD
+  roughnessFactor = clamp(mix(roughnessFactor, sfOrm.g, sfM), 0.04, 1.0);
+  metalnessFactor = clamp(mix(metalnessFactor, sfOrm.b, sfM), 0.0, 1.0);
 #endif
 }`;
   }
@@ -504,14 +536,15 @@ ${isRoad ? "float sfPud = 0.0; vec2 sfPudRip = vec2(0.0);\n" : ""}if (uSfOn > 0.
 #endif
 }`;
 };
-/** The atlas or dedicated 1024^2 PBR triplet on a street material m (its own patches kept: they run first), class cls of SURF, kind flat|wall|roof. */
+/** The atlas or dedicated PBR triplet on a street material m (its own patches kept: they run first), class cls of SURF, kind flat|wall|roof. */
 export function surfaced(m, cls, kind = "flat") {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey;
-  const pbrKey = kind === "roof" ? "roof_ngoi" : kind === "flat" ? PBR_SLOT[cls] : null;
+  const pbrKey = kind === "roof" ? "roof_ngoi" : kind === "wall" ? "facade_wall" : kind === "flat" ? PBR_SLOT[cls] : null;
   const slot = pbrKey ? WORLD_PBR[pbrKey] : null;
   const alt = kind === "roof" ? WORLD_PBR.roof_ton : null;
-  const isRoad = !alt && (cls === SURF.asphalt || cls === SURF.paving);
-  const isGrass = !alt && cls === SURF.grass;
+  const isWall = kind === "wall";
+  const isRoad = !alt && !isWall && (cls === SURF.asphalt || cls === SURF.paving);
+  const isGrass = !alt && !isWall && cls === SURF.grass;
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
     if (s.shaderID !== "standard" && s.shaderID !== "physical") return; // (the clean look's Lambert twin, look/shade.js: small pre-atlas maps; on a software renderer the atlas's samples slowed every frame)
@@ -530,14 +563,14 @@ export function surfaced(m, cls, kind = "flat") {
         isRoad && !s.fragmentShader.includes("uniform float uRain;") && "uniform float uRain;",
         isRoad && !s.fragmentShader.includes("uniform float uRainTime;") && "uniform float uRainTime;",
         isRoad && !s.fragmentShader.includes("uniform float uLamps;") && "uniform float uLamps;",
-        !alt && lmNoiseDecls(s),
+        !alt && !isWall && lmNoiseDecls(s),
       ].filter(Boolean).join("\n");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 varying vec3 vSfP; varying vec3 vSfN; varying vec2 vSfU;
 uniform float uSfOn; uniform sampler2D uSfAlb; uniform sampler2D uSfNrm; uniform sampler2D uSfOrm;
 ${pbrDecls}
 ${alt ? "uniform sampler2D uSfAltAlb; uniform sampler2D uSfAltNrm; uniform sampler2D uSfAltOrm;" : ""}`)
-        .replace("#include <normal_fragment_maps>", SF_PBR_FN(slot, alt, isRoad, isGrass));
+        .replace("#include <normal_fragment_maps>", SF_PBR_FN(slot, alt, isRoad, isGrass, isWall));
       if (isRoad) {
         s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
 #ifdef STANDARD

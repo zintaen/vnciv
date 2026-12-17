@@ -19,7 +19,7 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
     const lab = label(l.name, null, { plain: true }); lab.position.set(l.x, g + 26, -l.y); scene.add(lab);
     items.push({ kind: "landmark", data: l, x: l.x, y: l.y, r: 45, lab, mk });
   }
-  const crowd = occ ? [] : crowds(C, sp), stalls = occ ? [] : marketStalls(C, sp); // (world/place.js: off carriageways, buildings and water; occupier_built: none)
+  const crowd = occ ? [] : crowds(C, sp, w.popRec), stalls = occ ? [] : marketStalls(C, sp); // (world/place.js: off carriageways, buildings and water; occupier_built: none)
   for (const m of C.markets || []) {
     const lab = label(m.name, null, { plain: true }); lab.position.set(m.x, ground(m.x, m.y) + 8, -m.y); scene.add(lab);
     items.push({ kind: "market", data: m, x: m.x, y: m.y, r: 16, lab });

@@ -67,12 +67,11 @@ export function buildBuildings(m) {
         rg.push(m.rowGround[idx] ?? 0);
         return true;
       });
-      let gi = 0;
-      gr = () => rg[gi++] ?? 0;
+      gr = (_x, _y, idx) => rg[idx] ?? 0;
     } else {
+      const rg = m.rowGround;
       rows = m.rows.filter((r) => ((r.length - 2) >> 1) >= 3);
-      let gi = 0;
-      gr = () => m.rowGround[gi++] ?? 0;
+      gr = (_x, _y, idx) => rg[idx] ?? 0;
     }
   } else if (m.hv && m.H && m.N) {
     const hv = m.hv, H = m.H, N = m.N, P1 = N + 1;

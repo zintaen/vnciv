@@ -37,6 +37,8 @@ import { mapillaryCreditHtml } from "./world/mapillary.js";
 import { createDrs } from "./drs.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
 const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-shoulder offset (m)
+const DRONE_VERT = { " ": "du", e: "du", shift: "dd", q: "dd" }; // Photo Mode drone altitude keys
+const DRONE_ACT = { jump: "du", use: "du", shoulder: "dd", run: "dd" };
 const VEHICLE_PROMPT = {
   bicycle: "Get on the bicycle",
   xichlo: "Get on the cyclo",
@@ -220,6 +222,7 @@ class Session {
   failed() { const l = this.$(".gm-loading"); l.textContent = t("This city could not load. Check the connection and try again."); l.hidden = false; }
   /** Let the shown scene go (G5d: the country stream, the locals and the renderer outlive it: nothing re-created). */
   release() {
+    this.photo?.toggleDrone?.(false);
     this.live.drop(); this.stream?.root.removeFromParent(); this.stream?.attach(null); this.me?.removeFromParent(); this.me?.userData.dispose?.();
     if (this.look) { const st = this.look.state(); this.look.dispose(); this.lastLook = { state: () => st }; this.look = null; } // (its tier and probe carry over: attachLook prev; only the state, not the old scene)
     if (this.renderer && this.world?.renderer === this.renderer) keepPrograms(this.renderer);
@@ -286,9 +289,9 @@ class Session {
     let late = [];
     const kit = Promise.all([kitA, lmReg, import("./landmarks.js")]).then(([A, reg, LM]) => { A.setAssetTier?.(initTier); return A.scenePlan(id, LM.buildModels(reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [])); })
       .then(async (p) => { late = p.late; return (await kitA).loadKit(p.first); }).catch((e) => console.warn("game: no asset kit", e));
-    let look = null, sched = [null, null]; // (sched: the timetables: trains and ferries on them; offline = none)
+    let look = null, sched = [null, null], relief = null, pop = null; // (sched: the timetables: trains and ferries on them; offline = none)
     let coreRoads = null; // (the world core's OSM roads: lanes and widths for the drawn streets, plates and signs; none = class widths)
-    try { [C, , look, sched, coreRoads] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)]), loadRoads(id, { base: new URL("data/core/roads/", document.baseURI).href })]); C = { ...C, look, coreRoads, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [], statues: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier === "C" && /^Tượng/i.test(r.name) && !/Bồ Câu|Bông lúa/i.test(r.name) && Number.isFinite(r.x)) /* (a figure: not the dove, not the rice ear) */ || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
+    try { [C, , look, sched, coreRoads, relief, pop] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)]), loadRoads(id, { base: new URL("data/core/roads/", document.baseURI).href }), K.loadRelief?.(id) ?? null, K.loadPop?.(id) ?? null]); C = { ...C, look, coreRoads, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [], statues: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier === "C" && /^Tượng/i.test(r.name) && !/Bồ Câu|Bông lúa/i.test(r.name) && Number.isFinite(r.x)) /* (a figure: not the dove, not the rice ear) */ || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
@@ -308,7 +311,7 @@ class Session {
     this.C = C; this.cityId = id;
     this._mlyCredit = false; this._streamAttr = null;
     let lifeMod = null, lifeVm = null;
-    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier, onMapillary: this.onMapillary.bind(this) });
+    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], relief, pop, pause: idleTurn, lodTier: initTier, onMapillary: this.onMapillary.bind(this) });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     const soft = isSoft || (!gpu && isSoftwareGpu(rendererName(this.world.renderer)));
@@ -487,6 +490,15 @@ class Session {
       if (e.key !== "Escape") e.stopPropagation();
       if (this.capture && e.type === "keydown") return this.capture(e); // (the Controls tab waits for a new key: mode/settings.js)
       const typing = e.target.closest?.("input, select, textarea"), k = e.key.toLowerCase(), en = entryOf(k); // (keys.js: the player's bindings)
+      const droneOn = !!this.photo?.isDroneActive?.();
+      const dCode = DRONE_VERT[k] || DRONE_ACT[en?.action];
+      if (dCode && !typing && !this.dialogOpen() && (droneOn || (e.type === "keyup" && this.keys.has(dCode)))) {
+        this.inputT = performance.now();
+        if (e.type === "keydown") this.keys.add(dCode); else this.keys.delete(dCode);
+        e.preventDefault();
+        this.kick();
+        return;
+      }
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
         this.inputT = performance.now(); // (any game key is input: a fun toy's key claimed below too, not only the walk's)
         // (Enter opens the chat: features/chat.js; use is E, keys.js)
@@ -498,7 +510,7 @@ class Session {
       if (typing) return;
       const code = MOVE[en?.action] || { arrowup: "f", arrowdown: "b", arrowleft: "l", arrowright: "r" }[k];
       if (!code) return;
-      if (code !== "run" && e.target.closest?.("button") && e.target !== this.canvas) return;
+      if (code !== "run" && !droneOn && e.target.closest?.("button") && e.target !== this.canvas) return;
       this.inputT = performance.now();
       if (e.type === "keydown") this.keys.add(code); else this.keys.delete(code);
       if (code !== "run") e.preventDefault();
@@ -522,9 +534,11 @@ class Session {
     this.canvas.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" && e.button === 2) {
         try { this.canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
-        this.rMouse = true;
-        this.inputT = performance.now();
-        this.hooks("mouseBtn", 2, true);
+        if (!this.photo?.isDroneActive?.()) {
+          this.rMouse = true;
+          this.inputT = performance.now();
+          this.hooks("mouseBtn", 2, true);
+        }
         this.canvas.focus({ preventScroll: true });
         this.kick();
         return;
@@ -551,7 +565,7 @@ class Session {
         pinch = 1;
       } else {
         this.yaw += (e.clientX - p[0]) * 0.006;
-        this.pitch = Math.max(this.fp ? -1.1 : 0.02, Math.min(1.45, this.pitch + (e.clientY - p[1]) * 0.004)); // (first person: up to 73° up)
+        this.pitch = Math.max(this.fp || this.photo?.isDroneActive?.() ? -1.1 : 0.02, Math.min(1.45, this.pitch + (e.clientY - p[1]) * 0.004)); // (first person / drone: up to 73° up)
         this.orbitT = performance.now() / 1000; // (the view stays where it was turned: no swing back while dragging or soon after)
         ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       }
@@ -565,7 +579,7 @@ class Session {
       ptrs.delete(e.pointerId);
       if (ptrs.size < 2) pinch = 0;
       if (lDown && e.pointerId === lDown.id) {
-        if (e.type === "pointerup" && !lDown.moved && performance.now() - lDown.t < 260 && !this.dialogOpen() && !this.panelOpen()) {
+        if (e.type === "pointerup" && !lDown.moved && performance.now() - lDown.t < 260 && !this.dialogOpen() && !this.panelOpen() && !this.photo?.isDroneActive?.()) {
           this.hooks("mouseClick", 0);
         }
         lDown = null;
@@ -643,18 +657,19 @@ class Session {
     const k = this.keys;
     const gp = this.gp?.poll();
     const uiOpen = this.dialogOpen() || this.panelOpen();
+    const drone = !!this.photo?.isDroneActive?.();
     if (gp?.active) this.inputT = performance.now();
     if (gp && !uiOpen && (gp.camX || gp.camY)) {
       this.yaw += gp.camX * 2.4 * dt;
-      this.pitch = Math.max(this.fp ? -1.1 : 0.02, Math.min(1.45, this.pitch + gp.camY * 1.6 * dt));
+      this.pitch = Math.max(this.fp || drone ? -1.1 : 0.02, Math.min(1.45, this.pitch + gp.camY * 1.6 * dt));
       this.orbitT = ts;
     }
-    const ix = ((k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0)) || (!uiOpen && gp ? gp.moveX : 0);
-    const iy = ((k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0)) || (!uiOpen && gp ? gp.moveY : 0);
-    const run = k.has("run") || (!uiOpen && gp ? gp.throttle > 0.45 : false);
+    const ix = drone ? 0 : (((k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0)) || (!uiOpen && gp ? gp.moveX : 0));
+    const iy = drone ? 0 : (((k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0)) || (!uiOpen && gp ? gp.moveY : 0));
+    const run = !drone && (k.has("run") || (!uiOpen && gp ? gp.throttle > 0.45 : false));
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
-    if (gp && !uiOpen) {
+    if (gp && !uiOpen && !drone) {
       if (gp.lbPressed) this.swapShoulder();
       if (gp.rbPressed) this.nextView();
       if (car) {
@@ -685,8 +700,13 @@ class Session {
     let s = null, g, moved = 0;
     const F = this.fun, pace = this.swim ? SWIM : F?.s.on && F.s.toys.charge && F.held.has("charge") && !F.b?.air ? F.m.CHARGE_PACE : paceOf(lookChar(this.lookCode()).id, !!F?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
     if (car) this.vel[0] = this.vel[1] = 0;
-    const lm = this.answer("livingMove", dt, ts);
-    if (car && !lm) { // G5d: riding any vehicle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
+    const lm = drone ? null : this.answer("livingMove", dt, ts);
+    if (drone) {
+      this.vel[0] = this.vel[1] = 0;
+      g = this.world.surface(this.px, this.py);
+      const wl = this.world.water?.(this.px, this.py) ?? null;
+      if (wl != null && this.sink) g += (wl - SWIM_D - g) * this.sink;
+    } else if (car && !lm) { // G5d: riding any vehicle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
       const di = this.answer("driveInput") || {};
       const gpGas = !uiOpen && gp ? Math.max(gp.throttle || 0, Math.max(0, gp.moveY || 0)) : 0;
       const gpBrk = !uiOpen && gp ? Math.max(gp.brake || 0, Math.max(0, -(gp.moveY || 0))) : 0;
@@ -796,68 +816,105 @@ class Session {
     // camera: third person behind the player; the arm stops short of the first building volume on it (scene blocks
     // and the street tiles' buildings), so the camera is never inside or behind a wall (no persistent dither: the
     // see-through hole is off, world/materials.js HOLE)
-    const fp = this.fp && !car; // first person (V, mode/settings.js firstPerson): on foot only
-    this.me.visible = !fp;
-    if (fp) { // the eye at the head, looking along the view's heading; a drag up or down tilts it (pitch, from the arm's rest)
-      const e = g + EYE, d = Math.max(-1.3, Math.min(1.3, this.pitch - L.CAM.pitch)), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
-      this.camT = null; this.camF = 1; this.camD = 8; // (the post chain's focus: the street a few steps ahead sharp)
-      this.world.camera.position.set(this.px, e, -this.py);
-      this.world.camera.lookAt(this.px + sy * Math.cos(d), e - Math.sin(d), -(this.py + cy * Math.cos(d)));
-    } else {
-      const B = this.world.block, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), ty = g + L.CAM.aim;
-      // over a shoulder (O, mode/settings.js swapShoulder): the rig moves SHOULDER m to the player's right or left, short of a wall
-      const so = (this.shoulder || 0) * SHOULDER, sh = so ? B.ray(this.px, this.py, L.CAM.aim + (this.funZ || 0), this.px + cy * so, this.py - sy * so, L.CAM.aim + (this.funZ || 0)) : 0;
-      const tx = this.px + cy * so * sh, py = this.py - sy * so * sh, tz = -py;
-      // trailing follow (logic.js CAM_LAG): the boom hangs from a pivot that eases after the player, so a run pulls the view
-      // out a little and a turn swings it round; a jump (a spawn, a trip, getting on a vehicle far off) snaps it
-      const P = (this.camT ||= [tx, py, ty]);
-      if (!(dt > 0) || Math.hypot(P[0] - tx, P[1] - py, P[2] - ty) > 25) P.splice(0, 3, tx, py, ty);
-      else { const k = 1 - Math.exp(-dt / L.CAM_LAG); P[0] += (tx - P[0]) * k; P[1] += (py - P[1]) * k; P[2] += (ty - P[2]) * k; }
-      const lx = P[0] - tx, ly = P[1] - py, lz = P[2] - ty;
-      let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist * (1 - (1 - SWIM_CAM) * (this.sink || 0)), pit = this.pitch, arm = 1, len = want;
-      let ex = 0, ey = 0, ez = 0;
-      const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
-      const cast = (p) => {
-        const c = Math.cos(p) * want;
-        ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(p) * want; len = Math.hypot(ex, ey, ez);
-        arm = B.ray(tx, py, L.CAM.aim + hz, tx + ex, py + ey, L.CAM.aim + hz + ez);
-        return arm * len >= Math.min(len, 6);
+    if (drone) {
+      const df = ((k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0)) || (!uiOpen && gp ? gp.moveY : 0);
+      const dr = ((k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0)) || (!uiOpen && gp ? gp.moveX : 0);
+      const du = (k.has("du") ? 1 : 0) - (k.has("dd") ? 1 : 0);
+      const dSprint = !uiOpen && gp ? gp.throttle > 0.45 : false;
+      const W = this.world;
+      const dEnv = {
+        ground: (x, y) => Math.max(W.ground(x, y), W.water?.(x, y) ?? -Infinity),
+        hit: (x, y, r) => (W.block?.built || W.block?.hit)?.(x, y, r) ?? false,
+        top: (x, y, r) => W.block?.top?.(x, y, r) ?? 0,
       };
-      // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens: the least rise that clears
-      // (0.05 rad steps, then halved 4 times: a rise that follows the wall's edge smoothly, not in 0.7 m steps); it rises at
-      // once and settles back gently (~0.25 s), so an edge at the arm's tip no longer flips it each frame
-      while (!cast(pit) && pit < 1.35) pit = Math.min(1.35, pit + 0.05);
-      if (pit > this.pitch && pit < 1.35) {
-        let lo = Math.max(this.pitch, pit - 0.05);
-        for (let i = 0; i < 4; i++) { const m = (lo + pit) / 2; if (cast(m)) pit = m; else lo = m; }
-        cast(pit);
+      const d = this.photo.stepDrone(dt, { forward: df, right: dr, up: du, sprint: dSprint, yaw: this.yaw, pitch: this.pitch }, dEnv);
+      if (d) {
+        this.me.visible = true;
+        const dg = W.ground(d.x, d.y);
+        const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw);
+        if (this.photo.getDroneView?.() === "fpv") {
+          const cp = Math.cos(d.pitch), spPitch = Math.sin(d.pitch);
+          const gx = d.x + sy * 0.25, gy = d.y + cy * 0.25, gz = d.z - 0.05;
+          W.camera.position.set(gx, gz, -gy);
+          W.camera.lookAt(gx + sy * cp * 10, gz - spPitch * 10, -(gy + cy * cp * 10));
+        } else {
+          const pChase = Math.max(-0.85, Math.min(1.35, d.pitch)), cpC = Math.cos(pChase), spC = Math.sin(pChase), chaseD = 4.2;
+          const rawX = d.x - sy * cpC * chaseD, rawY = d.y - cy * cpC * chaseD, rawZ = d.z + spC * chaseD + 0.35;
+          const cg = dEnv.ground(rawX, rawY), safeZ = Math.max(cg + 0.6, rawZ);
+          const rayF = W.block?.ray ? W.block.ray(d.x, d.y, Math.max(0.2, d.z - dg), rawX, rawY, Math.max(0.2, safeZ - cg)) : 1;
+          const f = rayF < 1 ? Math.max(0.25, rayF * 0.9) : 1;
+          const cx = d.x + (rawX - d.x) * f, cy2 = d.y + (rawY - d.y) * f, cz = d.z + (safeZ - d.z) * f;
+          W.camera.position.set(cx, Math.max(dEnv.ground(cx, cy2) + 0.6, cz), -cy2);
+          W.camera.lookAt(d.x, d.z + 0.05, -d.y);
+        }
+        this.camD = Math.max(16, d.alt * 1.5);
+        if (Math.abs(this.fov - W.camera.fov) > 0.01) { W.camera.fov = this.fov; W.camera.updateProjectionMatrix(); }
+        W.view(d.x, d.y, dg);
       }
-      const up = pit - this.pitch, u0 = this.camUp ?? up; // (the rise over the player's own pitch: a drag still turns at once)
-      this.camUp = up >= u0 || !(dt > 0) ? up : u0 + (up - u0) * Math.min(1, dt * 4);
-      if (this.camUp !== up) cast(this.pitch + this.camUp);
-      const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
-      const f0 = this.camF ?? f; this.camF = f < f0 ? f : f0 + (f - f0) * Math.min(1, dt * 4); // (in at once, out gently)
-      this.camD = len * this.camF;
-      this.world.camera.position.set(tx + ex * this.camF, ty + ez * this.camF, tz - ey * this.camF);
-      this.world.camera.lookAt(tx, ty, tz);
-    }
-    if (this.shakeT > 0) {
-      this.shakeT = Math.max(0, this.shakeT - rawDt);
-      this.shakePhase += rawDt * 58;
-      const sk = this.shakeDur > 0 ? (this.shakeT / this.shakeDur) ** 2 : 0;
-      const amp = this.shakeMag * sk * 0.24;
-      if (amp > 1e-4) {
-        this.world.camera.translateX(Math.sin(this.shakePhase * 1.13) * amp);
-        this.world.camera.translateY(Math.cos(this.shakePhase * 1.71) * amp * 0.72);
+    } else {
+      const fp = this.fp && !car; // first person (V, mode/settings.js firstPerson): on foot only
+      this.me.visible = !fp;
+      if (fp) { // the eye at the head, looking along the view's heading; a drag up or down tilts it (pitch, from the arm's rest)
+        const e = g + EYE, d = Math.max(-1.3, Math.min(1.3, this.pitch - L.CAM.pitch)), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+        this.camT = null; this.camF = 1; this.camD = 8; // (the post chain's focus: the street a few steps ahead sharp)
+        this.world.camera.position.set(this.px, e, -this.py);
+        this.world.camera.lookAt(this.px + sy * Math.cos(d), e - Math.sin(d), -(this.py + cy * Math.cos(d)));
+      } else {
+        const B = this.world.block, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), ty = g + L.CAM.aim;
+        // over a shoulder (O, mode/settings.js swapShoulder): the rig moves SHOULDER m to the player's right or left, short of a wall
+        const so = (this.shoulder || 0) * SHOULDER, sh = so ? B.ray(this.px, this.py, L.CAM.aim + (this.funZ || 0), this.px + cy * so, this.py - sy * so, L.CAM.aim + (this.funZ || 0)) : 0;
+        const tx = this.px + cy * so * sh, py = this.py - sy * so * sh, tz = -py;
+        // trailing follow (logic.js CAM_LAG): the boom hangs from a pivot that eases after the player, so a run pulls the view
+        // out a little and a turn swings it round; a jump (a spawn, a trip, getting on a vehicle far off) snaps it
+        const P = (this.camT ||= [tx, py, ty]);
+        if (!(dt > 0) || Math.hypot(P[0] - tx, P[1] - py, P[2] - ty) > 25) P.splice(0, 3, tx, py, ty);
+        else { const k = 1 - Math.exp(-dt / L.CAM_LAG); P[0] += (tx - P[0]) * k; P[1] += (py - P[1]) * k; P[2] += (ty - P[2]) * k; }
+        const lx = P[0] - tx, ly = P[1] - py, lz = P[2] - ty;
+        let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist * (1 - (1 - SWIM_CAM) * (this.sink || 0)), pit = this.pitch, arm = 1, len = want;
+        let ex = 0, ey = 0, ez = 0;
+        const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
+        const cast = (p) => {
+          const c = Math.cos(p) * want;
+          ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(p) * want; len = Math.hypot(ex, ey, ez);
+          arm = B.ray(tx, py, L.CAM.aim + hz, tx + ex, py + ey, L.CAM.aim + hz + ez);
+          return arm * len >= Math.min(len, 6);
+        };
+        // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens: the least rise that clears
+        // (0.05 rad steps, then halved 4 times: a rise that follows the wall's edge smoothly, not in 0.7 m steps); it rises at
+        // once and settles back gently (~0.25 s), so an edge at the arm's tip no longer flips it each frame
+        while (!cast(pit) && pit < 1.35) pit = Math.min(1.35, pit + 0.05);
+        if (pit > this.pitch && pit < 1.35) {
+          let lo = Math.max(this.pitch, pit - 0.05);
+          for (let i = 0; i < 4; i++) { const m = (lo + pit) / 2; if (cast(m)) pit = m; else lo = m; }
+          cast(pit);
+        }
+        const up = pit - this.pitch, u0 = this.camUp ?? up; // (the rise over the player's own pitch: a drag still turns at once)
+        this.camUp = up >= u0 || !(dt > 0) ? up : u0 + (up - u0) * Math.min(1, dt * 4);
+        if (this.camUp !== up) cast(this.pitch + this.camUp);
+        const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
+        const f0 = this.camF ?? f; this.camF = f < f0 ? f : f0 + (f - f0) * Math.min(1, dt * 4); // (in at once, out gently)
+        this.camD = len * this.camF;
+        this.world.camera.position.set(tx + ex * this.camF, ty + ez * this.camF, tz - ey * this.camF);
+        this.world.camera.lookAt(tx, ty, tz);
       }
-      if (this.shakeT <= 0) { this.shakeMag = 0; this.shakeDur = 0; }
+      if (this.shakeT > 0) {
+        this.shakeT = Math.max(0, this.shakeT - rawDt);
+        this.shakePhase += rawDt * 58;
+        const sk = this.shakeDur > 0 ? (this.shakeT / this.shakeDur) ** 2 : 0;
+        const amp = this.shakeMag * sk * 0.24;
+        if (amp > 1e-4) {
+          this.world.camera.translateX(Math.sin(this.shakePhase * 1.13) * amp);
+          this.world.camera.translateY(Math.cos(this.shakePhase * 1.71) * amp * 0.72);
+        }
+        if (this.shakeT <= 0) { this.shakeMag = 0; this.shakeDur = 0; }
+      }
+      // the field of view widens a little with speed: +2° running, up to +8° at a vehicle's speed
+      const sp = car ? Math.abs(car.st.v) : moved, fovT = this.fov + (car ? 8 * Math.min(1, sp / 12) : sp > pace[0] + 0.5 ? 2 : 0);
+      const cam = this.world.camera, fv = cam.fov + (fovT - cam.fov) * (dt > 0 ? 1 - Math.exp(-dt / 0.3) : 1);
+      if (Math.abs(fv - cam.fov) > 0.01) { cam.fov = fv; cam.updateProjectionMatrix(); }
+      const hs = this.C.half_m;
+      if (Math.abs(this.px) < hs && Math.abs(this.py) < hs) this.world.view(this.px, this.py, g); else this.world.follow(this.px, this.py, g); // (out on the road: no re-planning)
     }
-    // the field of view widens a little with speed: +2° running, up to +8° at a vehicle's speed
-    const sp = car ? Math.abs(car.st.v) : moved, fovT = this.fov + (car ? 8 * Math.min(1, sp / 12) : sp > pace[0] + 0.5 ? 2 : 0);
-    const cam = this.world.camera, fv = cam.fov + (fovT - cam.fov) * (dt > 0 ? 1 - Math.exp(-dt / 0.3) : 1);
-    if (Math.abs(fv - cam.fov) > 0.01) { cam.fov = fv; cam.updateProjectionMatrix(); }
-    const hs = this.C.half_m;
-    if (Math.abs(this.px) < hs && Math.abs(this.py) < hs) this.world.view(this.px, this.py, g); else this.world.follow(this.px, this.py, g); // (out on the road: no re-planning)
     // what is near: a prompt
     if (ts - this.nearT > 0.25) { this.nearT = ts; this.checkNear(clock); }
     this.sendPos();

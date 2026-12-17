@@ -90,6 +90,13 @@ export function releaseTexCpu(t, eager = false) {
       t.onUpdate = null;
       if (gen !== epoch) return;
       freeTexCpuData(t);
+      if ((t.isCompressedTexture || t.isCompressedArrayTexture) && typeof t.addEventListener === "function") {
+        const onDisp = () => {
+          t.removeEventListener("dispose", onDisp);
+          if ((t.isCompressedTexture || t.isCompressedArrayTexture) && (!t.mipmaps || !t.mipmaps.length)) t.version = 0;
+        };
+        t.addEventListener("dispose", onDisp);
+      }
     };
   }
   if (eager && R?.isWebGLRenderer && !R.getContext?.()?.isContextLost?.()) {

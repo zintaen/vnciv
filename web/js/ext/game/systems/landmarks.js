@@ -103,7 +103,7 @@ function freeBatch(mesh, bd) {
   if (bd?.data) free(bd.data);
 }
 
-register("scene", { id: "landmarks", order: 300, build(w) {
+register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
   const { C, ground, ground0, scene, camera, renderer } = w;
   const lmRows = C.lmRows || [];
   const lodObjs = []; // (kit models with LOD levels: none placed here since the tier-A landmarks, lmdraw.js)

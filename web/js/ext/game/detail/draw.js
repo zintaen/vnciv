@@ -29,9 +29,11 @@ import { detailWorker } from "./spawn.js";
 import { buildBuildings } from "./worker.js";
 import { decodeRoads, DRIVEN } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
-import { polyGrid, segGrid, surfaceOf, PAVE, SIDEWALK } from "../../../core/space.js";
+import { polyGrid, segGrid, surfaceOf, rowEdges, PAVE, SIDEWALK } from "../../../core/space.js";
 import { createSharedSim } from "../../../core/simclient.js";
 import { free, hashStr } from "../../../core/util.js";
+import { densify } from "../landmarks.js";
+import { detectOsmBridges, bridgeStructures } from "../world/bridges.js";
 
 /** Draw / simulate ranges (map units): tiles within `r` are drawn (dropped past 1.3 × r), sims within `sim`. */
 export const RANGE = { r: 6, sim: 2.5 };
@@ -85,12 +87,22 @@ export function createDetail(o) {
     const flat = (u, f = -1) => { const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: u }); m.userData.look = false; return m; };
     const layer = { water: tileFade(flat(2, 0)), walk: tileFade(surfaced(flat(-2), SURF.paving)), kerb: tileFade(surfaced(flat(-3), SURF.slab)), road: tileFade(surfaced(flat(-4), SURF.asphalt)), mark: tileFade(flat(-6)) };
     const thing = tileFade(new MeshLambertMaterial({ vertexColors: true }));
+    const bridgeMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+    bridgeMat.userData.look = false; bridgeMat.userData.pbr = { roughness: 0.86 };
+    const bridge = tileFade(surfaced(bridgeMat, SURF.slab));
     const wire = tileFade(wireMat({ vertexColors: true })), fence = tileFade(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
     const kit = rmBind(new MeshLambertMaterial({ vertexColors: true })); kit.onBeforeCompile = kitPatch; kit.customProgramCacheKey = () => "kit"; kit.userData.gm = { ...kit.userData.gm, kit: {}, rm: RMU, lod: LODU, batch: BATCHU }; tileFade(kit);
-    const all = [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, wire, fence, kit];
+    const all = [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, bridge, wire, fence, kit];
     for (const m of all) { delete m.userData.look; track(m); }
-    return { fac, layer, thing, wire, fence, kit, all };
+    return { fac, layer, thing, bridge, wire, fence, kit, all };
   })();
+  const clearStreetTex = () => {
+    lastTex = null;
+    for (const k of ["walk", "road"]) {
+      const m = mats.layer[k];
+      if (m.map || m.normalMap) { m.map = null; m.normalMap = null; m.needsUpdate = true; }
+    }
+  };
   const syncGlass = () => {
     const lookMats = o.look?.(), wl = lookMats?.[MAT.SHOP]?.emissiveIntensity;
     if (wl != null) for (const k2 of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS]) mats.fac[k2].emissiveIntensity = wl;
@@ -174,12 +186,36 @@ export function createDetail(o) {
       return u + w <= 1 ? hv[k] + u * (hv[k + 1] - hv[k]) + w * (hv[k + P1] - hv[k]) : hv[k + P1 + 1] + (1 - u) * (hv[k + P1] - hv[k + P1 + 1]) + (1 - w) * (hv[k + 1] - hv[k + P1 + 1]);
     };
     const hl = o.half(), ramp = !hl ? () => LIFT : (x, y) => { const [lx, ly] = f.toL(x + ox, y + oy); return LIFT * Math.max(0, Math.min(1, (Math.max(Math.abs(lx), Math.abs(ly)) - hl) / LIFT_RAMP)); };
-    const lift = (x, y) => gr(x, y) + ramp(x, y), g = new Group();
+    const baseLift = (x, y) => gr(x, y) + ramp(x, y), g = new Group();
+    let bridgeLift = null, tileBridges = null;
+    if (p.core?.ways?.some((w) => (w[2] & 8) !== 0)) {
+      try {
+        const tileCore = decodeRoads(p.core);
+        const tileEdges = rowEdges(p.roads, tileCore.edges);
+        e.wet ??= [polyGrid(p.water || []), segGrid((p.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)];
+        const tileLand = p.land?.length ? polyGrid(p.land) : null;
+        const tileSp = { wet: (x, y) => (e.wet[0].inside(x, y) >= 0 && !(tileLand && tileLand.inside(x, y) >= 0)) || e.wet[1].clear(x, y, 1) < 0 };
+        const br = detectOsmBridges({ roads: p.roads, edges: tileEdges, coreRoads: tileCore }, baseLift, null, tileSp);
+        if (br.hasBridges) {
+          bridgeLift = br.lift;
+          tileBridges = br.bridges;
+          const prevRoads = p.roads;
+          const nextRoads = densify(prevRoads, bridgeLift);
+          for (let i = 0; i < nextRoads.length; i++) {
+            if (nextRoads[i] !== prevRoads[i] && prevRoads[i].ln) nextRoads[i].ln = prevRoads[i].ln;
+          }
+          p.roads = nextRoads;
+          e.rg = null; e.FR = null; e.surf = null;
+        }
+      } catch { /* older or malformed tile core */ }
+    }
+    const lift = bridgeLift ? (x, y) => baseLift(x, y) + bridgeLift(x, y) : baseLift;
     g.visible = false;
     e.ramp = ramp;
+    e.brLift = bridgeLift;
     g.position.set(ox, 0, -oy);
     e.g = g; e.fa = 0; e.lift = lift;
-    const sf = (x, y) => (e.surf ??= surfaceOf(p.roads, lift, { width: D.widthOf, off: (u, v) => -ramp(u, v) }))(x, y); // (poles, lamps and street trees stand on the sidewalk as drawn)
+    const sf = (x, y) => (e.surf ??= surfaceOf(p.roads, lift, { width: D.widthOf, off: (u, v) => -ramp(u, v) - (bridgeLift ? bridgeLift(u, v) : 0) }))(x, y); // (poles, lamps and street trees stand on the sidewalk as drawn)
     yield "ground";
     // streets: sidewalk band, kerb, carriageway, markings (the scenes' widths and colours)
     // (o.roadK: the atlas's 2.5D world draws its streets wider than true, as the 2D map's roads; the role-play true)
@@ -192,6 +228,18 @@ export function createDetail(o) {
     const rv = (p.rivers || []).filter((r) => r[0] > 0);
     if (rv.length) add(ribbons(rv.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.07 }), gr), mats.layer.water);
     yield "water";
+    if (tileBridges?.length) {
+      const sb = bridgeStructures(tileBridges, baseLift, p.roads);
+      if (sb.index.length) {
+        const bm = new Mesh(geo(sb, false), mats.bridge);
+        bm.castShadow = true;
+        bm.receiveShadow = true;
+        g.add(bm);
+      } else {
+        free(sb.position, sb.color, sb.index);
+      }
+      yield "bridges";
+    }
     const RS = 400; // (road rows a slice)
     for (let i = 0; i < p.roads.length; i += RS) {
       const rs = p.roads.slice(i, i + RS);
@@ -410,9 +458,20 @@ export function createDetail(o) {
   }
   function drop(e) {
     if (e.g) {
-      e.g.traverse((n) => { if (!n.isMesh && !n.isLine) return; n.onBeforeRender = null; if (n.isInstancedMesh) free(n.instanceMatrix.array); if (n.geometry.userData.painted) dropPainted(n.geometry); else if (n.geometry.userData.own) n.geometry.dispose(); });
+      e.g.traverse((n) => {
+        if (!n.isMesh && !n.isLine) return;
+        n.onBeforeRender = null;
+        if (n.isInstancedMesh) free(n.instanceMatrix.array);
+        if (n.geometry.userData.painted) dropPainted(n.geometry);
+        else if (n.geometry.userData.own) {
+          free(n.geometry.index?.array);
+          for (const k in n.geometry.attributes) free(n.geometry.attributes[k].array);
+          n.geometry.dispose();
+        }
+      });
       e.g.removeFromParent(); e.g = null;
     }
+    e.brLift = null;
   }
   /** Out of range or a new scene: off the mask at once, faded out (dropped at once when not drawn yet). */
   function retire(e, at = now()) {
@@ -428,6 +487,14 @@ export function createDetail(o) {
     stats.tiles = n; stats.buildings = 0; stats.km = 0;
     for (const e of tiles.values()) if (e.plan && e.died == null) { stats.buildings += e.plan.stats.buildings + e.plan.stats.ms; stats.km += e.plan.stats.km; }
   }
+  const clearFrame = () => {
+    clearStreetTex();
+    for (const e of [...tiles.values()]) { drop(e); e.sim?.close(); tiles.delete(e.key); }
+    pending.clear();
+    last = null;
+    frameKey = "";
+    rects();
+  };
 
   async function select(mx, my) {
     busy = true;
@@ -456,7 +523,7 @@ export function createDetail(o) {
   function update(mx, my, how) {
     if (dead) return;
     const fr = o.frame(), k = `${fr.x},${fr.y},${o.half()}`, tn = now();
-    if (k !== frameKey) { frameKey = k; for (const e of [...tiles.values()]) { drop(e); e.sim?.close(); tiles.delete(e.key); } last = null; rects(); setMaskFrame(F()); } // (a new scene: its square and frame)
+    if (k !== frameKey) { clearFrame(); frameKey = k; setMaskFrame(F()); } // (a new scene: its square and frame)
     let moved = false;
     for (const e of [...tiles.values()]) {
       if (!e.born) continue;
@@ -473,10 +540,10 @@ export function createDetail(o) {
     }
     for (const e of tiles.values()) if (e.kit && e.died == null) { const sd = (2 * e.H) / M_; relevel(e, Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd))); }
     if (how === "walk" && !busy && (!last || Math.hypot(mx - last[0], my - last[1]) > 1)) { last = [mx, my]; select(mx, my); }
-    const tx = o.streetTex?.(); // the square's paving and asphalt on the tiles' sidewalks and carriageways (no seam at its edge)
-    if (tx && tx !== lastTex) {
+    const tx = o.streetTex?.() || null; // the square's paving and asphalt on the tiles' sidewalks and carriageways (no seam at its edge)
+    if (tx !== lastTex) {
       lastTex = tx;
-      for (const [k, t] of [["walk", tx.walk], ["road", tx.road]]) {
+      for (const [k, t] of [["walk", tx?.walk], ["road", tx?.road]]) {
         const m = mats.layer[k], next = t?.map || null, nextN = t?.normalMap || null;
         if (m.map !== next) { m.map = next; m.needsUpdate = true; }
         if (m.normalMap !== nextN) { m.normalMap = nextN; if (nextN) m.normalScale.set(0.8, 0.8); m.needsUpdate = true; }
@@ -494,7 +561,7 @@ export function createDetail(o) {
     const [X, Y] = F().toM(x, y);
     for (const e of at(X, Y)) {
       if (!e.lift) continue;
-      e.surf ??= surfaceOf(e.plan.roads, e.lift, { width: D.widthOf, off: (u, v) => -e.ramp(u, v) });
+      e.surf ??= surfaceOf(e.plan.roads, e.lift, { width: D.widthOf, off: (u, v) => -e.ramp(u, v) - (e.brLift ? e.brLift(u, v) : 0) });
       return e.surf(X - e.ox, Y - e.oy);
     }
     return null;
@@ -693,7 +760,7 @@ export function createDetail(o) {
     Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, heads, signs, zebras, piece, foot, surface, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, heads, signs, zebras, piece, foot, surface, clearStreetTex, clearFrame, dispose, stats, root, get count() { return tiles.size; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

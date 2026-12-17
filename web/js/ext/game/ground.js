@@ -116,6 +116,7 @@ export function loadGroundTextures(G) {
     const one = (k, srgb) => (ktxOK() ? loadKTX2(base + `${k}_${N}.ktx2`, { priority: 1 }).then((t) => { // (one 8-layer array, GPU-compressed)
       if (texSeq !== seq) { disposeTexCpu(t); return null; }
       t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8;
+      t.userData = { ...t.userData, shared: true };
       return releaseTexCpu(t, true);
     }) : Promise.reject(new Error("no KTX2"))).catch(() => webp(k, srgb));
     const webp = async (k, srgb) => { // (two files of 4 layers each, stacked into one strip: one bitmap, sliced by texImage3D)

@@ -13,6 +13,7 @@ import {
   ACESFilmicToneMapping, Color, Fog, PCFShadowMap, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene, WebGLRenderer, OrthographicCamera, Vector3, Vector4,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { deckLift, densify } from "./landmarks.js";
+import { detectOsmBridges } from "./world/bridges.js";
 import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome, disposeFacadeCache } from "./world/materials.js";
@@ -79,20 +80,49 @@ export async function buildWorld(C, opts) {
   // Hoàng Sa (occupier_built, game_city.py OCCUPIED): the structures a foreign force built during the occupation are
   // drawn plain grey, without the kit's Vietnamese shop fronts, tanks or street life (no traffic, walkers, vendors)
   const occ = !!C.occupier_built;
-  const ter = C.terrain, relief = ter?.z?.length ? Math.max(...ter.z) - Math.min(...ter.z) : 0;
-  const base = ter?.z?.length ? Math.min(...ter.z) : 0;
-  // coarse elevation (ETOPO) only where the city has real relief; flat otherwise (a 1.8 km grid would only tilt streets)
-  const ground0 = relief > 15 ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;
-  // a modelled bridge's raised deck (landmarks.js deckLift): the streets on it, the walkers, vehicles and the player
-  // follow it through ground(); the terrain, the water and the models themselves stand on ground0
-  const lift = deckLift((C.lmRows || []).filter((r) => kitInfo(r.asset)), kitInfo); // (kit.json: no need for the model itself)
+  const spanOf = (t) => {
+    if (!t?.z?.length) return [0, 0, 0];
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < t.z.length; i++) {
+      const z = t.z[i];
+      if (z < lo) lo = z;
+      if (z > hi) hi = z;
+    }
+    return [lo, hi, hi - lo];
+  };
+  const cTer = C.terrain, optTer = opts.relief?.z?.length ? opts.relief : null;
+  const [cMin, , cRelief] = spanOf(cTer), [oMin, , oRelief] = spanOf(optTer);
+  // Activate Copernicus 100 m relief only when bare-earth C.terrain confirms >15 m relief, fine grid relief >= 50 m (karst/coast),
+  // <=50 m sampling (immune to coarse DSM canopy spikes), or no C.terrain exists; flat deltas stay truly flat.
+  const useFine = !!optTer && (cRelief > 15 || oRelief >= 50 || (optTer.step_m ?? 1800) <= 50 || !cTer?.z?.length);
+  const ter = useFine ? optTer : cTer;
+  const relief = useFine ? oRelief : cRelief;
+  const base = ter?.z?.length ? (useFine ? oMin : cMin) : 0;
+  const fineDem = useFine && (ter?.step_m ?? 1800) <= 100;
+  const hasRelief = relief > (fineDem ? 2 : 15);
+  // fine Copernicus DEM (step_m <= 100 m) when relief > 2 m, or coarse ETOPO only where relief > 15 m; flat otherwise
+  const ground0 = hasRelief ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;
+  // modelled tier-A bridges (landmarks.js deckLift) and automatic OSM bridge decks/ramps (world/bridges.js):
+  // streets, walkers, vehicles and the player follow ground(); terrain, water and landmark models stand on ground0
+  const tierALift = deckLift((C.lmRows || []).filter((r) => kitInfo(r.asset)), kitInfo); // (kit.json: no need for the model itself)
+  const osmBridges = detectOsmBridges(C, ground0, tierALift, sp0);
+  let lift = null;
+  if (tierALift && osmBridges.hasBridges) {
+    lift = (x, y) => Math.max(tierALift(x, y), osmBridges.lift(x, y));
+    lift.boxes = [...tierALift.boxes, ...osmBridges.lift.boxes];
+  } else if (tierALift) {
+    lift = tierALift;
+  } else if (osmBridges.hasBridges) {
+    lift = osmBridges.lift;
+  }
   if (lift && C.roads) C.roads = densify(C.roads, lift);
   const ground = lift ? (x, y) => ground0(x, y) + lift(x, y) : ground0;
   // the world under construction (see above). far — C14: off the square's own ground (half + 580 m: the country layer
   // comes up there) the ground and the buildings are the stream's (setFar: the country layer's terrain, the street
   // tiles' buildings), for the player and the traffic. lawn — the parks' and islands' polygons as drawn (systems/ground.js,
   // geom.js topOf).
-  const w = { C, opts, pause, half, allB, sea, occ, relief, base, ground0, ground, zebraW, sp0, sched, far: null, lawn: null, REFL_LAYER, markRefl, gpuInited: !opts.gpu };
+  const w = { C, opts, pause, half, allB, sea, occ, relief, base, ground0, ground, zebraW, sp0, sched, far: null, lawn: null, REFL_LAYER, markRefl, gpuInited: !opts.gpu,
+    osmBridges, slopedGround: hasRelief, hasRelief, popRec: opts.pop || null, popDensity: opts.popDensity ?? null };
   const groundAll = (x, y) => (w.far?.ground && (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) ? w.far.ground(x, y) ?? ground(x, y) : ground(x, y));
   // the one surface every foot and wheel stands on (core/space.js surfaceOf): the street ribbons as drawn below
   // (carriageway, kerb, sidewalk band on ground(), so on a raised bridge deck too), a park's lawn, else the base
@@ -335,18 +365,27 @@ register("scene", { id: "gate", order: 980, build(w) {
   const pullTex = (clean) => loadTextures(renderer, clean).then((T) => {
     const dropAll = () => { for (const t of Object.values(T)) for (const x of Object.values(t)) disposeTexCpu(x); };
     if (w.disposed) { dropAll(); return; }
-    const used = new Set();
+    const used = new Set(), sharedClean = new Map();
     const own = (x, rep2) => {
       used.add(x);
-      const c = keep(x.clone());
-      if (rep2) c.repeat.set(rep2, rep2);
-      return c;
+      if (rep2) {
+        const c = keep(x.clone());
+        c.repeat.set(rep2, rep2);
+        return c;
+      }
+      return x;
     };
     for (const [m, name, mode] of w.texUse) {
       const t = T[name];
       if (!t?.albedo) continue;
-      if (mode === 1 && !m.userData.cleanMap) m.userData.cleanMap = own(t.albedo);
-      else if (mode === 3 && !m.roughnessMap) { m.roughnessMap = own(t.albedo, 4.4); m.needsUpdate = true; } // (the glass; every other surface on real: the atlas, lmdraw.js surfaced)
+      if (mode === 1 && !m.userData.cleanMap) {
+        let tex = sharedClean.get(name);
+        if (!tex) { tex = own(t.albedo); sharedClean.set(name, tex); }
+        m.userData.cleanMap = tex;
+      } else if (mode === 3 && !m.roughnessMap) {
+        m.roughnessMap = own(t.albedo, 4.4);
+        m.needsUpdate = true;
+      } // (the glass; every other surface on real: the atlas, lmdraw.js surfaced)
     }
     // the street tiles' sidewalks and carriageways wear the same (detail/draw.js: no seam at the square's edge)
     if (clean) {
@@ -355,7 +394,7 @@ register("scene", { id: "gate", order: 980, build(w) {
     }
     const seen = new Set();
     for (const t of Object.values(T)) for (const x of Object.values(t)) {
-      if (seen.has(x)) continue;
+      if (!x || seen.has(x)) continue;
       seen.add(x);
       if (used.has(x)) releaseTexCpu(keep(x), true);
       else disposeTexCpu(x);

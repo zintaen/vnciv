@@ -40,48 +40,73 @@ def hexc(h):
 RM0 = (0.8, 0.0)  # a plain hex colour: matte dielectric (what the Lambert kit material shows)
 MAT = {
     "paint": ("#ffffff", 0.32, 0.0),        # tinted car/moto paint (the instance paint multiplies the white)
-    "paint_matte": ("#ffffff", 0.6, 0.0),   # tinted plastic panels
+    "paint_matte": ("#ffffff", 0.50, 0.0),  # tinted satin/matte plastic & painted panels
     "chrome": ("#d8dade", 0.12, 1.0),
-    "alu": ("#b9bdc2", 0.35, 1.0),          # brushed / cast aluminium (wheels, cases)
-    "steel": ("#8c9096", 0.45, 1.0),
-    "steel_dark": ("#3c3f44", 0.55, 0.9),
-    "rust": ("#7a4a2e", 0.9, 0.3),
-    "rubber": ("#1e1d1c", 0.92, 0.0),
-    "tyre": ("#232120", 0.88, 0.0),
-    "vinyl": ("#2a2622", 0.55, 0.0),        # seat vinyl
-    "plastic_black": ("#222428", 0.5, 0.0),
+    "alu": ("#b9bdc2", 0.32, 1.0),          # brushed / cast aluminium (wheels, cases)
+    "steel": ("#8c9096", 0.42, 1.0),
+    "steel_dark": ("#3c3f44", 0.52, 0.9),
+    "bronze": ("#6c5838", 0.34, 0.90),      # cast temple bronze (incense urns, bells, statues)
+    "bronze_patina": ("#566e5e", 0.58, 0.62),  # aged green-verdigris temple bronze / copper roofs
+    "brass": ("#cfa240", 0.25, 0.95),       # polished brass fittings, candlesticks, finials
+    "copper": ("#b5643e", 0.28, 0.95),      # hammered copper alembics & roof trim
+    "rust": ("#7a4a2e", 0.88, 0.32),
+    "rubber": ("#1e1d1c", 0.90, 0.0),
+    "tyre": ("#232120", 0.86, 0.0),
+    "vinyl": ("#2a2622", 0.50, 0.0),        # seat vinyl
+    "plastic_black": ("#222428", 0.45, 0.0),
     "glass": ("#2a3a46", 0.05, 0.0),
     "glass_lamp": ("#f6f1dc", 0.08, 0.0),
-    "lens_red": ("#b42a24", 0.15, 0.0),
-    "lens_amber": ("#e8902a", 0.15, 0.0),
-    "beacon": ("#e03434", 0.12, 0.0),
-    "bamboo": ("#c9a66b", 0.62, 0.0),
-    "bamboo_old": ("#9c8158", 0.75, 0.0),
-    "rattan": ("#b8925a", 0.7, 0.0),
-    "leaf_hat": ("#e6d5a2", 0.7, 0.0),      # dried palm leaf of a nón lá
-    "wood": ("#8a5a34", 0.7, 0.0),
-    "wood_dark": ("#5a3a22", 0.75, 0.0),
-    "wood_weathered": ("#7d6a55", 0.85, 0.0),
-    "wood_lacquer_red": ("#8e1f17", 0.3, 0.0),
-    "gold_leaf": ("#d4a63a", 0.3, 1.0),
-    "tar": ("#2b2620", 0.6, 0.0),           # dầu rái / hắc ín coating
-    "ceramic_glaze": ("#5b4a32", 0.18, 0.0),
-    "terracotta": ("#a85a36", 0.85, 0.0),
-    "plastic_red": ("#c8302a", 0.42, 0.0),
-    "plastic_blue": ("#2a62b0", 0.42, 0.0),
-    "fabric": ("#ffffff", 0.9, 0.0),
-    "canvas": ("#d8cfb8", 0.9, 0.0),
-    "straw": ("#d9bf6e", 0.95, 0.0),
-    "rice_grain": ("#d8b44a", 0.9, 0.0),
-    "concrete": ("#a8a49c", 0.92, 0.0),
-    "stone": ("#8f8c86", 0.88, 0.0),
-    "brick": ("#9c4a30", 0.9, 0.0),
-    "water": ("#3d5a5a", 0.05, 0.0),
-    "sign_red": ("#d3262a", 0.35, 0.0),    # retro-reflective sheeting
-    "sign_blue": ("#1f5fa8", 0.35, 0.0),
-    "sign_yellow": ("#f4c20d", 0.35, 0.0),
-    "sign_white": ("#f2f2ee", 0.35, 0.0),
-    "galv": ("#a9adb0", 0.5, 0.85),          # galvanised post
+    "lens_red": ("#b42a24", 0.12, 0.0),
+    "lens_amber": ("#e8902a", 0.12, 0.0),
+    "beacon": ("#e03434", 0.10, 0.0),
+    "bamboo": ("#c9a66b", 0.52, 0.0),
+    "bamboo_old": ("#9c8158", 0.72, 0.0),
+    "rattan": ("#b8925a", 0.68, 0.0),
+    "leaf_hat": ("#e6d5a2", 0.68, 0.0),     # dried palm leaf of a nón lá
+    "wood": ("#8a5a34", 0.68, 0.0),
+    "wood_dark": ("#5a3a22", 0.72, 0.0),
+    "wood_weathered": ("#7d6a55", 0.86, 0.0),
+    "wood_lacquer_red": ("#8e1f17", 0.22, 0.0),
+    "lacquer_black": ("#1e1815", 0.18, 0.0),  # glossy sơn mài lacquered panels & boards
+    "lacquer_gold": ("#d6a83a", 0.22, 0.88),  # sơn thếp vàng relief trim
+    "gold_leaf": ("#d4a63a", 0.26, 1.0),
+    "tar": ("#2b2620", 0.38, 0.0),          # dầu rái / hắc ín damp caulked hull coating
+    "hull_damp": ("#322c24", 0.24, 0.0),    # wet river waterline planking
+    "hull_wood": ("#6b4428", 0.56, 0.0),    # oiled timber vessel hull
+    "ceramic_glaze": ("#5b4a32", 0.15, 0.0),
+    "ceramic_white": ("#edeae2", 0.20, 0.0),  # porcelain / ceramic insulators / bowls
+    "terracotta": ("#a85a36", 0.88, 0.0),
+    "terracotta_matte": ("#a85432", 0.88, 0.0),
+    "plastic_red": ("#c8302a", 0.34, 0.0),
+    "plastic_blue": ("#2a62b0", 0.34, 0.0),
+    "fabric": ("#ffffff", 0.90, 0.0),
+    "canvas": ("#d8cfb8", 0.90, 0.0),
+    "straw": ("#d9bf6e", 0.94, 0.0),
+    "rice_grain": ("#d8b44a", 0.88, 0.0),
+    "concrete": ("#a8a49c", 0.93, 0.0),
+    "stone": ("#8f8c86", 0.90, 0.0),
+    "stone_weathered": ("#78756e", 0.92, 0.0),
+    "stone_moss": ("#58634e", 0.95, 0.0),   # damp mossy stone / tidal limestone
+    "brick": ("#9c4a30", 0.90, 0.0),
+    "water": ("#3d5a5a", 0.04, 0.0),
+    "sign_red": ("#d3262a", 0.26, 0.0),     # crisp retro-reflective sheeting
+    "sign_blue": ("#1f5fa8", 0.26, 0.0),
+    "sign_yellow": ("#f4c20d", 0.26, 0.0),
+    "sign_white": ("#f2f2ee", 0.26, 0.0),
+    "sign_lacquer": ("#f4f2ec", 0.16, 0.0),  # glossy backlit / enameled signboard face
+    "galv": ("#a9adb0", 0.46, 0.85),        # galvanised post
+    "leaf_glossy": ("#3f7a3a", 0.38, 0.0),
+    "leaf_matte": ("#5a8f42", 0.56, 0.0),
+    "leaf_palm": ("#4c8a36", 0.42, 0.0),
+    "leaf_rice": ("#5c9e42", 0.62, 0.0),
+    "petal_soft": ("#f4d8e4", 0.42, 0.0),
+    "bark_smooth": ("#7c7060", 0.72, 0.0),
+    "bark_fissured": ("#5e4e3f", 0.88, 0.0),
+    "bark_palm": ("#8c7a64", 0.82, 0.0),
+    "bark_bamboo": ("#7a9a3c", 0.44, 0.0),
+    "soil_wet": ("#3a3026", 0.76, 0.0),
+    "soil_dry": ("#8a6a4a", 0.92, 0.0),
+    "salt_crystal": ("#f2f4f0", 0.32, 0.0),
 }
 
 
@@ -421,7 +446,7 @@ class Asset:
         self.fuv, self.fmat, self.flamp, self.has_trim = [], [], [], False
 
     def add(self, part, col, m=None, tint=0, flat=False, bev=0.0, uv=None, flutter=None, nrm=None,
-            trim=None, mat=None, tile=None, sheet=None, lamp=None):
+            trim=None, mat=None, tile=None, sheet=None, lamp=None, rough=None, metal=None):
         """uv / flutter / nrm (leaf cards, vnkit_c_foliage.py): per vertex of the part (after m), the atlas UV
         (foliage_atlas.py; parts without one point at its white cell), the flutter weight 0..1 and a shading normal
         (else the corner normal).
@@ -462,13 +487,21 @@ class Asset:
         lamp_code = int(lamp) if lamp is not None else self.LAMP_MAT.get(col, 0)
 
         if col in MAT:
-            col, rough, metal = MAT[col]
+            col, m_rough, m_metal = MAT[col]
             self.pbr = True
+            rough = m_rough if rough is None else rough
+            metal = m_metal if metal is None else metal
         elif binfo is not None:
-            rough, metal = binfo["roughness"], binfo["metalness"]
+            if rough is None:
+                rough = binfo["roughness"]
+            if metal is None:
+                metal = binfo["metalness"]
         else:
-            rough, metal = RM0
-        c = hexc(col) + (rough, metal)
+            if rough is not None or metal is not None:
+                self.pbr = True
+            rough = RM0[0] if rough is None else rough
+            metal = RM0[1] if metal is None else metal
+        c = hexc(col) + (float(rough), float(metal))
         for fi, f in enumerate(F):
             self.F.append(tuple(i + o for i in f))
             self.fc.append(c)

@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-baotang_mythuat.glb.gz",
-  "bytes": 638292,
+  "bytes": 638293,
   "glb_bytes": 3004896,
   "assets": [
    "lma_baotang_mythuat"
@@ -89,7 +89,7 @@
    "materials": {
     "glass_dark": [
      "#1a2a36",
-     0.1,
+     0.06,
      0.0,
      "glass"
     ],
@@ -127,7 +127,7 @@
      "file": "lma-hcm-baotang_mythuat.glb.gz",
      "tris": 35080,
      "verts": 63439,
-     "bytes": 638292,
+     "bytes": 638293,
      "screen": 0.25
     },
     {

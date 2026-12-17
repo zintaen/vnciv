@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-hanoi-motcot.glb.gz",
-  "bytes": 77894,
+  "bytes": 77891,
   "glb_bytes": 321616,
   "assets": [
    "lma_motcot"
@@ -134,8 +134,8 @@
     ],
     "gilt": [
      "#c99a3a",
-     0.35,
-     0.8,
+     0.26,
+     0.9,
      "gilt"
     ],
     "motcot_brick": [
@@ -152,25 +152,25 @@
     ],
     "motcot_gilt": [
      "#c39a3e",
-     0.35,
-     0.8,
+     0.24,
+     0.92,
      "gilt"
     ],
     "motcot_glaze": [
      "#3f7a5a",
-     0.3,
+     0.18,
      0.0,
      "plain"
     ],
     "motcot_lacquer": [
      "#8a2a1c",
-     0.45,
+     0.22,
      0.0,
      "lacquer"
     ],
     "motcot_lotus": [
      "#4d7a3a",
-     0.8,
+     0.36,
      0.0,
      "plain"
     ],
@@ -200,7 +200,7 @@
     ],
     "motcot_water": [
      "#3c5a4e",
-     0.05,
+     0.04,
      0.0,
      "plain"
     ],
@@ -232,7 +232,7 @@
      "file": "lma-vn-hanoi-motcot.glb.gz",
      "tris": 5592,
      "verts": 6478,
-     "bytes": 77894,
+     "bytes": 77891,
      "screen": 0.25
     },
     {
@@ -240,7 +240,7 @@
      "file": "lod/lma-vn-hanoi-motcot-l1.glb.gz",
      "tris": 2796,
      "verts": 4263,
-     "bytes": 60819,
+     "bytes": 60817,
      "screen": 0.1
     },
     {
@@ -248,7 +248,7 @@
      "file": "lod/lma-vn-hanoi-motcot-l2.glb.gz",
      "tris": 1118,
      "verts": 1795,
-     "bytes": 29964,
+     "bytes": 29965,
      "screen": 0.04
     },
     {
@@ -256,7 +256,7 @@
      "file": "lod/lma-vn-hanoi-motcot-l3.glb.gz",
      "tris": 384,
      "verts": 647,
-     "bytes": 10936,
+     "bytes": 10935,
      "screen": 0
     }
    ]

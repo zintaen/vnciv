@@ -60,61 +60,104 @@
 
   <div class="studio-shell">
     <aside class="studio-rail" id="studio-rail" aria-label="Điều hướng chính">
-      <nav class="cs-side-nav" aria-label="Danh mục chính">
-        <ul class="cs-side-nav-list" id="main-nav">
+      <nav class="cs-side-nav" id="studio-nav" aria-label="Danh mục chính">
+        <ul class="cs-side-nav-list" id="nav-top">
           <li>
             <button type="button" class="cs-side-nav-item" data-view="overview" aria-current="page">
               <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg></span>
               <span class="cs-side-nav-label">Tổng quan</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" class="cs-side-nav-item" data-view="entities">
-              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 21v-9m0 0 8-4.5M12 12 4 7.5"/></svg></span>
-              <span class="cs-side-nav-label">Thực thể 2D/3D</span>
-              <span class="cs-side-nav-badge" id="nav-count">0</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" class="cs-side-nav-item" data-view="vehicles">
-              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 17H3v-4l2-5h11l3 5v4h-2"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/><path d="M9.5 17.5h5"/></svg></span>
-              <span class="cs-side-nav-label">Phương tiện giao thông</span>
-              <span class="cs-side-nav-badge" id="nav-vehicles-count">-</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" class="cs-side-nav-item" data-view="people">
-              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg></span>
-              <span class="cs-side-nav-label">Con người &amp; Nghề nghiệp</span>
-              <span class="cs-side-nav-badge" id="nav-people-count">-</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" class="cs-side-nav-item" data-view="packs">
-              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Z"/><path d="M3 7.5 12 12l9-4.5"/></svg></span>
-              <span class="cs-side-nav-label">Gói 3D &amp; Ngân sách</span>
-              <span class="cs-side-nav-badge" id="nav-packs-count">-</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" class="cs-side-nav-item" data-view="textures">
-              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-6 6-2-2-5 5"/></svg></span>
-              <span class="cs-side-nav-label">Textures &amp; Sprite 2D</span>
-              <span class="cs-side-nav-badge" id="nav-tex-count">-</span>
-            </button>
-          </li>
-          <li>
-            <button type="button" class="cs-side-nav-item" data-view="pipeline">
-              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3m0 12v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M3 12h3m12 0h3M4.9 19.1l2.1-2.1m10-10 2.1-2.1"/><circle cx="12" cy="12" r="4"/></svg></span>
-              <span class="cs-side-nav-label">Pipeline &amp; Đồng bộ</span>
-              <span class="cs-side-nav-badge" id="nav-cdn-badge">0</span>
+              <span class="cs-side-nav-badge" id="nav-total-count">854</span>
             </button>
           </li>
         </ul>
 
         <div class="cs-side-nav-group">
-          <div class="cs-side-nav-group-label">Nhóm thực thể</div>
-          <ul class="cs-side-nav-list" id="domain-nav"></ul>
+          <div class="cs-side-nav-group-label">Danh mục Tài nguyên</div>
+          <ul class="cs-side-nav-list" id="resource-nav">
+            <li>
+              <button type="button" class="cs-side-nav-item" data-view="vehicles" title="Luật GT 2024 taxonomy">
+                <span class="cs-side-nav-icon cs-tone" data-tone="amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 17H3v-4l2-5h11l3 5v4h-2"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/><path d="M9.5 17.5h5"/></svg></span>
+                <span class="cs-side-nav-label">Phương tiện</span>
+                <span class="cs-side-nav-badge" id="nav-vehicles-count">-</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="cs-side-nav-item" data-view="people" title="41-bone rig &amp; ngành nghề">
+                <span class="cs-side-nav-icon cs-tone" data-tone="blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg></span>
+                <span class="cs-side-nav-label">Con người</span>
+                <span class="cs-side-nav-badge" id="nav-people-count">-</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="cs-side-nav-item" data-entity-group="animal">
+                <span class="cs-side-nav-icon cs-tone" data-tone="teal" aria-hidden="true"><span class="studio-domain-dot"></span></span>
+                <span class="cs-side-nav-label">Động vật</span>
+                <span class="cs-side-nav-badge" id="nav-grp-animal">-</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="cs-side-nav-item" data-entity-group="flora">
+                <span class="cs-side-nav-icon cs-tone" data-tone="teal" aria-hidden="true"><span class="studio-domain-dot"></span></span>
+                <span class="cs-side-nav-label">Cây cối</span>
+                <span class="cs-side-nav-badge" id="nav-grp-flora">-</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="cs-side-nav-item" data-entity-group="building_structure">
+                <span class="cs-side-nav-icon cs-tone" data-tone="magenta" aria-hidden="true"><span class="studio-domain-dot"></span></span>
+                <span class="cs-side-nav-label">Công trình &amp; Di tích</span>
+                <span class="cs-side-nav-badge" id="nav-grp-building_structure">-</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="cs-side-nav-item" data-entity-group="prop">
+                <span class="cs-side-nav-icon cs-tone" data-tone="amber" aria-hidden="true"><span class="studio-domain-dot"></span></span>
+                <span class="cs-side-nav-label">Đạo cụ phố</span>
+                <span class="cs-side-nav-badge" id="nav-grp-prop">-</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="cs-side-nav-item" data-entity-group="vessel_rail">
+                <span class="cs-side-nav-icon cs-tone" data-tone="violet" aria-hidden="true"><span class="studio-domain-dot"></span></span>
+                <span class="cs-side-nav-label">Tàu thuyền &amp; Đường sắt</span>
+                <span class="cs-side-nav-badge" id="nav-grp-vessel_rail">-</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="cs-side-nav-item" data-entity-group="fx">
+                <span class="cs-side-nav-icon cs-tone" data-tone="magenta" aria-hidden="true"><span class="studio-domain-dot"></span></span>
+                <span class="cs-side-nav-label">Hiệu ứng</span>
+                <span class="cs-side-nav-badge" id="nav-grp-fx">-</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <div class="cs-side-nav-group">
+          <div class="cs-side-nav-group-label">Công cụ</div>
+          <ul class="cs-side-nav-list" id="tools-nav">
+            <li>
+              <button type="button" class="cs-side-nav-item" data-view="packs">
+                <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Z"/><path d="M3 7.5 12 12l9-4.5"/></svg></span>
+                <span class="cs-side-nav-label">Gói 3D &amp; Ngân sách</span>
+                <span class="cs-side-nav-badge" id="nav-packs-count">-</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="cs-side-nav-item" data-view="textures">
+                <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-6 6-2-2-5 5"/></svg></span>
+                <span class="cs-side-nav-label">Textures &amp; Sprite 2D</span>
+                <span class="cs-side-nav-badge" id="nav-tex-count">-</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="cs-side-nav-item" data-view="pipeline">
+                <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3m0 12v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M3 12h3m12 0h3M4.9 19.1l2.1-2.1m10-10 2.1-2.1"/><circle cx="12" cy="12" r="4"/></svg></span>
+                <span class="cs-side-nav-label">Pipeline &amp; Đồng bộ</span>
+                <span class="cs-side-nav-badge" id="nav-cdn-badge">0</span>
+              </button>
+            </li>
+          </ul>
         </div>
       </nav>
     </aside>
@@ -129,19 +172,20 @@
               <label class="cs-field-label cs-caption" for="q">Tìm thực thể</label>
               <input id="q" class="cs-input" data-size="sm" type="search" placeholder="Tên tiếng Việt, id, tiếng Anh…">
             </div>
+            <div id="entity-group-bar" class="studio-rail-group-bar" hidden>
+              <span class="cs-badge" data-variant="soft" data-tone="primary" data-size="sm" id="entity-group-badge"><span class="cs-badge-label"></span></span>
+              <button type="button" id="btn-all-entities" class="cs-button" data-variant="ghost" data-size="sm">Tất cả (328)</button>
+            </div>
             <div class="studio-filter-row">
-              <select id="dom" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo nhóm"><option value="">Mọi nhóm</option></select>
-              <select id="uf" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo nâng cấp">
+              <select id="uf" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo trạng thái">
                 <option value="">Mọi trạng thái</option>
                 <option value="non_pbr">Chưa lên PBR</option>
                 <option value="pbr">Đã PBR</option>
-                <option value="char">Nhân vật Rigged</option>
+                <option value="has_6view">Đã có 6 góc</option>
+                <option value="no_6view">Thiếu 6 góc</option>
                 <option value="no_sprite">Thiếu Sprite 2D</option>
                 <option value="tinted">Có phần nhuộm màu</option>
               </select>
-            </div>
-            <div class="studio-filter-row">
-              <select id="pack-filter" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo gói 3D"><option value="">Mọi gói 3D</option></select>
               <select id="sort" class="cs-input studio-select" data-size="sm" aria-label="Sắp xếp">
                 <option value="name">Tên A–Z</option>
                 <option value="tris_desc">Tam giác giảm dần</option>
@@ -149,6 +193,7 @@
                 <option value="pack">Theo gói 3D</option>
               </select>
             </div>
+            <select id="pack-filter" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo gói 3D"><option value="">Mọi gói 3D</option></select>
             <div class="studio-rail-meta">
               <span id="count" class="cs-caption">0 thực thể</span>
               <button type="button" id="btn-reset-filters" class="cs-button" data-variant="ghost" data-size="sm" hidden>Xóa lọc</button>

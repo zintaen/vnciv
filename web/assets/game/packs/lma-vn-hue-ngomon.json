@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-hue-ngomon.glb.gz",
-  "bytes": 374667,
+  "bytes": 374681,
   "glb_bytes": 1468168,
   "assets": [
    "lma_ngomon"
@@ -110,8 +110,8 @@
     ],
     "gilt": [
      "#c99a3a",
-     0.35,
-     0.8,
+     0.26,
+     0.9,
      "gilt"
     ],
     "hue_base_damp": [
@@ -152,31 +152,31 @@
     ],
     "hue_gilt": [
      "#b8913c",
-     0.35,
-     0.8,
+     0.24,
+     0.92,
      "gilt"
     ],
     "hue_lacquer_red": [
      "#8e2a20",
-     0.45,
+     0.22,
      0.0,
      "lacquer"
     ],
     "hue_lattice": [
      "#6e2a1e",
-     0.6,
+     0.56,
      0.0,
      "wood"
     ],
     "hue_ridge_hoang": [
      "#a8741a",
-     0.4,
+     0.24,
      0.0,
      "plain"
     ],
     "hue_ridge_thanh": [
      "#2f5a50",
-     0.4,
+     0.24,
      0.0,
      "plain"
     ],
@@ -194,13 +194,13 @@
     ],
     "hue_tile_hoang": [
      "#c98f1e",
-     0.35,
+     0.2,
      0.0,
      "yinyang"
     ],
     "hue_tile_thanh": [
      "#3c7466",
-     0.35,
+     0.2,
      0.0,
      "yinyang"
     ],
@@ -226,7 +226,7 @@
      "file": "lma-vn-hue-ngomon.glb.gz",
      "tris": 26792,
      "verts": 29644,
-     "bytes": 374667,
+     "bytes": 374681,
      "screen": 0.25
     },
     {
@@ -234,7 +234,7 @@
      "file": "lod/lma-vn-hue-ngomon-l1.glb.gz",
      "tris": 12690,
      "verts": 14226,
-     "bytes": 215093,
+     "bytes": 215109,
      "screen": 0.1
     },
     {
@@ -242,7 +242,7 @@
      "file": "lod/lma-vn-hue-ngomon-l2.glb.gz",
      "tris": 3206,
      "verts": 3765,
-     "bytes": 64678,
+     "bytes": 64681,
      "screen": 0.04
     },
     {
@@ -250,7 +250,7 @@
      "file": "lod/lma-vn-hue-ngomon-l3.glb.gz",
      "tris": 1607,
      "verts": 2128,
-     "bytes": 34928,
+     "bytes": 34929,
      "screen": 0
     }
    ]

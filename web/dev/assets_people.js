@@ -4,7 +4,19 @@
 // clipNames, setCharQuality, setHatVisible, setFace), and displays /dev-api/npc-ref reference sheets.
 import * as THREE from "../js/vendor/three/three.module.js";
 import * as C from "../js/ext/game/chars.js";
-import { ICONS, badge, esc, fmtBytes, fmtInt, showToast } from "./assets_ui.js";
+import {
+  ICONS,
+  badge,
+  esc,
+  fmtBytes,
+  fmtInt,
+  showToast,
+  refSheetsStore,
+  renderRefToggleHtml,
+  renderRefComparePaneHtml,
+  openRefZoomModal,
+  wireRefCompareControls,
+} from "./assets_ui.js";
 
 const CHARS_URL = "../assets/game/chars/chars.json";
 const REVIEW_STORAGE_KEY = "vnciv-people-review-v1";
@@ -184,8 +196,8 @@ function faceCompatibleFor(faceId, body, charId) {
   if (!faceId) return false;
   if (faceId === "face_ch") return body === "ch" || charId === "school_boy" || charId === "child";
   if (body === "ch") return false;
-  if (MALE_BODIES.has(body)) return /^face_(m\d+|el_m)$/.test(faceId);
-  if (FEMALE_BODIES.has(body)) return /^face_(f\d+|el)$/.test(faceId);
+  if (MALE_BODIES.has(body)) return /^face_(m(?:\d+|_.*)?|el_m(?:_.*)?)$/.test(faceId);
+  if (FEMALE_BODIES.has(body)) return /^face_(f(?:\d+|_.*)?|el(?!_m)(?:_.*)?)$/.test(faceId);
   return true;
 }
 
@@ -272,6 +284,8 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
     quality: "real",
     activeFace: "",
     activePaints: null,
+    refViewMode: "3d",
+    refSource: "auto",
     selectSeq: 0,
   };
 
@@ -491,7 +505,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
       ws.innerHTML = `<div class="cs-empty-state">
         <div class="cs-empty-state-icon">${ICONS.person}</div>
         <h3 class="cs-empty-state-title">Chọn một nhân vật ở cột bên trái</h3>
-        <p class="cs-empty-state-description">Kiểm tra chi tiết trang phục, 18 khuôn mặt, mũ nón, 27 động tác trên 1 khung xương chung 41 xương và đối chiếu bảng tham chiếu ngành nghề.</p>
+        <p class="cs-empty-state-description">Kiểm tra chi tiết trang phục, khuôn mặt, mũ nón, 27 động tác trên 1 khung xương chung 41 xương và đối chiếu bảng tham chiếu ngành nghề.</p>
       </div>`;
       return;
     }
@@ -505,6 +519,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
     const faceOptions = compatFaces.length ? compatFaces : [it.face];
     const refSectorUrl = `/dev-api/npc-ref?sector=${encodeURIComponent(it.sector)}`;
     const refFacesUrl = "/dev-api/npc-ref?sector=faces_hats";
+    const refInfo = refSheetsStore.lookup("person", [it.id], { realUrl: refSectorUrl });
     const fileInfo = man.files?.[`people-${it.id}`];
     const paints = S.activePaints || it.paints;
     const propsList = Array.isArray(it.spec?.props) ? it.spec.props : [];
@@ -541,19 +556,22 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
           </div>
         </div>
 
-        <div class="studio-people-stage-grid studio-stage-wide">
+        <div class="studio-people-stage-grid studio-stage-wide" data-stage-mode="${esc(S.refViewMode)}">
           <div class="cs-card studio-viewport-card">
             <div class="studio-viewport-toolbar">
-              <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Góc camera nhân vật">
-                ${[
-                  ["full", "Toàn thân"],
-                  ["face", "Cận mặt 18 khuôn mặt"],
-                  ["3/4", "3/4"],
-                  ["front", "Trước"],
-                  ["rear", "Sau"],
-                  ["left", "Trái"],
-                  ["right", "Phải"],
-                ].map(([k, lb]) => `<button type="button" class="cs-segmented-control-item" data-pcam="${k}" ${S.camPreset === k ? "data-pressed" : ""}><span class="cs-segmented-control-label">${lb}</span></button>`).join("")}
+              <div class="studio-inline-row">
+                ${renderRefToggleHtml(S.refViewMode)}
+                <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Góc camera nhân vật">
+                  ${[
+                    ["full", "Toàn thân"],
+                    ["face", `Cận mặt (${allFaces.length})`],
+                    ["3/4", "3/4"],
+                    ["front", "Trước"],
+                    ["rear", "Sau"],
+                    ["left", "Trái"],
+                    ["right", "Phải"],
+                  ].map(([k, lb]) => `<button type="button" class="cs-segmented-control-item" data-pcam="${k}" ${S.camPreset === k ? "data-pressed" : ""}><span class="cs-segmented-control-label">${lb}</span></button>`).join("")}
+                </div>
               </div>
               <div class="studio-inline-row">
                 <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Ánh sáng">
@@ -566,13 +584,23 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
               </div>
             </div>
 
-            <div class="studio-viewport-wrap">
-              <div class="studio-viewport-overlay">
-                <span class="cs-badge" data-variant="soft" data-tone="primary" data-size="sm">
-                  <span class="cs-badge-label">${S.loadingChar ? "Đang nạp mô hình nhân vật…" : S.charError ? `Lỗi: ${esc(S.charError)}` : "Kéo trái: xoay · Shift/Phải: dịch · Cuộn: phóng"}</span>
-                </span>
+            <div class="studio-compare-stage" data-compare-view="${esc(S.refViewMode)}">
+              <div class="studio-compare-3d">
+                <div class="studio-viewport-overlay">
+                  <span class="cs-badge" data-variant="soft" data-tone="primary" data-size="sm">
+                    <span class="cs-badge-label">${S.loadingChar ? "Đang nạp mô hình nhân vật…" : S.charError ? `Lỗi: ${esc(S.charError)}` : "Kéo trái: xoay · Shift/Phải: dịch · Cuộn: phóng"}</span>
+                  </span>
+                </div>
+                <div id="people-v3-host"></div>
               </div>
-              <div id="people-v3-host"></div>
+              <div id="people-ref-host" class="studio-compare-ref-host" ${S.refViewMode === "3d" ? "hidden" : ""}>${renderRefComparePaneHtml({
+                viewMode: S.refViewMode,
+                sourceMode: S.refSource,
+                refInfo,
+                title: `6 góc · ${it.labelVi}`,
+                subtitle: it.id,
+                extraActionsHtml: `<button type="button" class="cs-button" data-variant="ghost" data-size="sm" data-open-npc-ref="${esc(refFacesUrl)}" data-ref-title="Bảng tham chiếu khuôn mặt &amp; mũ nón">Bảng mặt &amp; mũ</button>`,
+              })}</div>
             </div>
 
             <div class="studio-anim-bar">
@@ -595,7 +623,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
             <div class="cs-card studio-2d-card">
               <div class="cs-card-header"><h3 class="cs-card-title">Thử khuôn mặt &amp; màu áo quần</h3></div>
               <div class="cs-field">
-                <label class="cs-field-label cs-caption" for="people-face-sel">Khuôn mặt tương thích (${faceOptions.length}/18)</label>
+                <label class="cs-field-label cs-caption" for="people-face-sel">Khuôn mặt tương thích (${faceOptions.length}/${allFaces.length})</label>
                 <select id="people-face-sel" class="cs-input studio-select" data-size="sm">
                   ${faceOptions.map((fid) => `<option value="${esc(fid)}" ${(S.activeFace || it.face) === fid ? "selected" : ""}>${esc(fid)}${fid === it.face ? " (mặc định)" : ""}</option>`).join("")}
                 </select>
@@ -607,13 +635,14 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
               </div>
             </div>
 
-            <div class="cs-card studio-2d-card">
+            <div class="cs-card studio-2d-card studio-side-ref-card" id="people-side-ref-card">
               <div class="cs-card-header"><h3 class="cs-card-title">Ảnh tham chiếu ngành nghề</h3></div>
               <button type="button" class="studio-people-ref-thumb" data-open-npc-ref="${esc(refSectorUrl)}" data-ref-title="Tham chiếu nhóm: ${esc(it.sectorLabel)}">
                 <img src="${esc(refSectorUrl)}" alt="Tham chiếu ${esc(it.sectorLabel)}" loading="lazy">
               </button>
               <div class="studio-inline-row">
-                <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-open-npc-ref="${esc(refFacesUrl)}" data-ref-title="Bảng tham chiếu 18 khuôn mặt &amp; mũ nón">Xem bảng 18 khuôn mặt &amp; mũ</button>
+                <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="people-btn-split-ref">Chia đôi 3D ↔ 6 góc</button>
+                <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-open-npc-ref="${esc(refFacesUrl)}" data-ref-title="Bảng tham chiếu khuôn mặt &amp; mũ nón">Xem bảng khuôn mặt &amp; mũ</button>
               </div>
             </div>
 
@@ -661,6 +690,53 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
   function wireWorkspaceEvents(it) {
     const ws = document.getElementById("people-workspace");
     if (!ws) return;
+
+    const refSectorUrl = `/dev-api/npc-ref?sector=${encodeURIComponent(it.sector)}`;
+    const refFacesUrl = "/dev-api/npc-ref?sector=faces_hats";
+    const bindNpcRefModalButtons = () => {
+      ws.querySelectorAll("[data-open-npc-ref]").forEach((btn) => {
+        btn.onclick = () => openRefZoomModal({
+          title: btn.dataset.refTitle || "Ảnh tham chiếu",
+          subtitle: `${it.id} · ${it.labelVi}`,
+          url: btn.dataset.openNpcRef,
+        });
+      });
+    };
+    const mountPeopleRefControls = () => {
+      const refHost = document.getElementById("people-ref-host");
+      if (!refHost) return;
+      wireRefCompareControls(ws, {
+        getState: () => S,
+        title: `Tham chiếu 6 góc · ${it.labelVi}`,
+        subtitle: it.id,
+        onRerenderPane: async (mode) => {
+          if (mode !== "3d" && !refSheetsStore.loaded && !refSheetsStore.missing) {
+            await refSheetsStore.load({ force: true });
+          }
+          const latestRef = refSheetsStore.lookup("person", [it.id], { realUrl: refSectorUrl });
+          refHost.hidden = mode === "3d";
+          refHost.innerHTML = renderRefComparePaneHtml({
+            viewMode: S.refViewMode,
+            sourceMode: S.refSource,
+            refInfo: latestRef,
+            title: `6 góc · ${it.labelVi}`,
+            subtitle: it.id,
+            extraActionsHtml: `<button type="button" class="cs-button" data-variant="ghost" data-size="sm" data-open-npc-ref="${esc(refFacesUrl)}" data-ref-title="Bảng tham chiếu khuôn mặt &amp; mũ nón">Bảng mặt &amp; mũ</button>`,
+          });
+          bindNpcRefModalButtons();
+          mountPeopleRefControls();
+        },
+      });
+    };
+    bindNpcRefModalButtons();
+    mountPeopleRefControls();
+
+    const splitRefBtn = document.getElementById("people-btn-split-ref");
+    if (splitRefBtn) {
+      splitRefBtn.onclick = () => {
+        ws.querySelector('[data-ref-view="split"]')?.click();
+      };
+    }
 
     const btnPrev = document.getElementById("people-btn-prev");
     const btnNext = document.getElementById("people-btn-next");
@@ -792,31 +868,6 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
         }
       };
     }
-
-    ws.querySelectorAll("[data-open-npc-ref]").forEach((btn) => {
-      btn.onclick = () => {
-        const modal = document.getElementById("modal-root");
-        const url = btn.dataset.openNpcRef;
-        const title = btn.dataset.refTitle || "Ảnh tham chiếu";
-        if (!modal || !url) return;
-        modal.innerHTML = `
-          <div class="studio-modal-host" role="dialog" aria-modal="true" aria-labelledby="npc-ref-title">
-            <div class="studio-modal-backdrop" data-close="1"></div>
-            <div class="studio-modal-panel studio-veh-ref-modal">
-              <div class="cs-dialog-header">
-                <div class="cs-dialog-heading">
-                  <h2 class="cs-dialog-title" id="npc-ref-title">${esc(title)}</h2>
-                  <p class="cs-dialog-description studio-mono">${esc(it.id)} · ${esc(it.labelVi)}</p>
-                </div>
-                <button type="button" class="cs-dialog-close" data-close="1" aria-label="Đóng">${ICONS.close}</button>
-              </div>
-              <img class="studio-veh-ref-full" src="${esc(url)}" alt="${esc(title)}">
-            </div>
-          </div>
-        `;
-        modal.querySelectorAll("[data-close]").forEach((x) => { x.onclick = () => { modal.innerHTML = ""; }; });
-      };
-    });
 
     const updateReview = (patch) => {
       const prev = reviews[it.id] || { status: "pending", note: "" };

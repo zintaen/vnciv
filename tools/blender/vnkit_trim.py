@@ -306,9 +306,11 @@ def _blur(a, r=1):
     return out
 
 
-def _normal_from_height(h, strength):
+def _normal_from_height(h, strength, fine=None, fine_strength=0.0):
     """Height field (row 0 = top) -> OpenGL +Y-up tangent-space normal map in 0..1."""
     import numpy as np
+    if fine is not None and fine_strength:
+        h = h + fine * fine_strength
     dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5 * strength
     dy = (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * 0.5 * strength
     n = np.stack([-dx, -dy, np.ones_like(h)], -1)
@@ -322,16 +324,18 @@ def _gen_plaster(rng, h, w):
     import numpy as np
     blotch = _noise_x_tileable(rng, h, w, 12, 12)
     grain = _noise_x_tileable(rng, h, w, 140, 60, 1.2)
+    pore = _noise_x_tileable(rng, h, w, 260, 110, 0.9)
     streak_col = _blur(rng.standard_normal((1, w)), 2) * np.clip(_noise_x_tileable(rng, h, w, 8, 2) + 0.2, 0, 1)
     y_norm = np.linspace(0, 1, h)[:, None]
-    damp_foot = np.exp(-((1.0 - y_norm) * 5.0) ** 2) * 0.08
-    lum = 0.90 + blotch * 0.055 + grain * 0.025 - np.clip(streak_col, 0, 1) * 0.05 - damp_foot
-    alb = np.stack([lum * 1.0, lum * 0.99, lum * 0.97], -1)
-    height = blotch * 0.25 + grain * 0.15 - np.clip(streak_col, 0, 1) * 0.2
-    ao = np.clip(0.95 + blotch * 0.05 - damp_foot * 0.8, 0.72, 1.0)
-    rough = np.clip(0.88 - blotch * 0.04 + damp_foot * 0.4, 0.75, 0.96)
+    damp_foot = np.exp(-((1.0 - y_norm) * 4.5) ** 2) * 0.11
+    moss_foot = np.clip(_noise_x_tileable(rng, h, w, 18, 8) - 0.18, 0, 1) * damp_foot * 1.4
+    lum = 0.90 + blotch * 0.06 + grain * 0.03 + pore * 0.015 - np.clip(streak_col, 0, 1) * 0.065 - damp_foot
+    alb = np.stack([lum * (1.0 - moss_foot * 0.45), lum * (0.99 - moss_foot * 0.12), lum * (0.97 - moss_foot * 0.55)], -1)
+    height = blotch * 0.28 + grain * 0.18 + pore * 0.10 - np.clip(streak_col, 0, 1) * 0.22
+    ao = np.clip(0.95 + blotch * 0.05 - damp_foot * 0.95 - moss_foot * 0.25, 0.64, 1.0)
+    rough = np.clip(0.86 - blotch * 0.04 + damp_foot * 0.5 + pore * 0.04, 0.74, 0.97)
     metal = np.zeros((h, w))
-    return alb, _normal_from_height(height, 3.0), ao, rough, metal
+    return alb, _normal_from_height(height, 3.6), ao, rough, metal
 
 
 def _gen_brick(rng, h, w):
@@ -354,11 +358,12 @@ def _gen_brick(rng, h, w):
     brick_col = base_rgb * (1.0 + tint[..., None] + burn[..., None] + grain[..., None] * 0.10) + salt[..., None]
     mortar_col = np.array([0.74, 0.71, 0.65]) + grain[..., None] * 0.04
     alb = np.where(mortar[..., None], mortar_col, brick_col)
-    height = np.where(mortar, -0.45, bevel * 0.35 + grain * 0.08)
-    ao = np.where(mortar, 0.58, 0.75 + bevel * 0.25)
-    rough = np.where(mortar, 0.95, np.clip(0.88 - bevel * 0.04 + grain * 0.04, 0.78, 0.96))
+    micro = _noise_x_tileable(rng, h, w, 220, 100, 0.9) * 0.06
+    height = np.where(mortar, -0.50, bevel * 0.38 + grain * 0.10 + micro)
+    ao = np.where(mortar, 0.50, 0.74 + bevel * 0.26)
+    rough = np.where(mortar, 0.96, np.clip(0.88 - bevel * 0.05 + grain * 0.05, 0.78, 0.97))
     metal = np.zeros((h, w))
-    return alb, _normal_from_height(height, 4.5), ao, rough, metal
+    return alb, _normal_from_height(height, 5.2), ao, rough, metal
 
 
 def _gen_stone(rng, h, w):
@@ -400,10 +405,10 @@ def _gen_stone(rng, h, w):
         np.where(joint, 0.50, 0.76 + btint + grain * 0.05 + blotch * 0.04),
     )
     alb = np.stack([lum * 1.0, lum * 0.99, lum * 0.96], -1)
-    ao = np.where(is_corn, np.clip(0.70 + profile * 0.30, 0.62, 1.0), np.where(joint, 0.55, 0.78 + bevel * 0.22))
-    rough = np.where(is_corn, 0.78, np.where(joint, 0.92, 0.84)) + grain * 0.04
+    ao = np.where(is_corn, np.clip(0.66 + profile * 0.34, 0.56, 1.0), np.where(joint, 0.48, 0.76 + bevel * 0.24))
+    rough = np.where(is_corn, 0.80, np.where(joint, 0.94, 0.88)) + grain * 0.05
     metal = np.zeros((h, w))
-    return alb, _normal_from_height(height, 4.0), ao, np.clip(rough, 0.65, 0.96), metal
+    return alb, _normal_from_height(height, 4.8), ao, np.clip(rough, 0.65, 0.97), metal
 
 
 def _gen_ton(rng, h, w, waves=16.0):
@@ -442,10 +447,10 @@ def _gen_ngoi(rng, h, w, rows=4, per=8, moss_amt=0.18, neutral=False):
     base = np.array([0.84, 0.78, 0.74]) if neutral else np.array([0.70, 0.32, 0.20])
     alb = base * (1.0 + tint[..., None] + grain[..., None] * 0.08 + t[..., None] * 0.08 - shade[..., None] - joint[..., None] * 0.18)
     alb = alb * (1.0 - lichen[..., None] * np.array([0.35, 0.10, 0.45]))
-    ao = np.clip(0.88 - shade * 1.4 - joint * 0.25 + t * 0.1, 0.42, 1.0)
-    rough = np.clip(0.72 + lichen * 0.22 + grain * 0.05, 0.58, 0.92)
+    ao = np.clip(0.86 - shade * 1.5 - joint * 0.28 + t * 0.12, 0.38, 1.0)
+    rough = np.clip(0.76 + lichen * 0.20 + grain * 0.06, 0.62, 0.95)
     metal = np.zeros((h, w))
-    return alb, _normal_from_height(height + grain * 0.04, 4.5), ao, rough, metal
+    return alb, _normal_from_height(height + grain * 0.06, 5.2), ao, rough, metal
 
 
 def _gen_shutter(rng, h, w, leaves=2, slats=12.0, tint_rgb=(1.0, 0.97, 0.91)):
@@ -600,10 +605,10 @@ def _gen_wood_planks(rng, h, w, planks=6, dark=False, pegged=True):
     lum_mod = 1.0 + ptint + (fine_grain - 0.5) * 0.14 + micro * 0.06 - seam * 0.34 - pegs * 0.16
     alb = base * lum_mod[..., None]
     height = (fine_grain * 0.18 + micro * 0.08) * (~seam) - seam * 0.45 + pegs * 0.10
-    ao = np.where(seam, 0.48, np.clip(0.86 + fine_grain * 0.12 - pegs * 0.15, 0.55, 1.0))
-    rough = np.clip((0.66 if dark else 0.76) + (1.0 - fine_grain) * 0.10 + seam * 0.18, 0.48, 0.95)
+    ao = np.where(seam, 0.42, np.clip(0.85 + fine_grain * 0.14 - pegs * 0.18, 0.50, 1.0))
+    rough = np.clip((0.52 if dark else 0.74) + (1.0 - fine_grain) * 0.12 + seam * 0.24, 0.42, 0.95)
     metal = np.zeros((h, w))
-    return alb, _normal_from_height(height, 4.2), ao, rough, metal
+    return alb, _normal_from_height(height, 4.8), ao, rough, metal
 
 
 def _gen_da_ong(rng, h, w):
@@ -702,10 +707,10 @@ def _gen_son_thep_vang(rng, h, w):
     top_rgb = np.where(is_gold[..., None], gold_rgb, lacquer_rgb)
     alb = np.where(is_top[..., None], top_rgb, stone_rgb)
     height = np.where(is_top, np.where(is_gold, 0.75, 0.15) + fine, np.where(lotus_band, lotus_arch * 0.55, np.where(stone_joint, -0.4, 0.25)) + fine)
-    ao = np.where(is_top, np.where(is_gold, 0.95, 0.78), np.where(stone_joint, 0.55, 0.82 + lotus_arch * 0.15))
-    rough = np.where(is_top, np.where(is_gold, 0.28, 0.36), np.where(stone_joint, 0.92, 0.82))
-    metal = np.where(is_top & is_gold, 0.88, 0.0)
-    return alb, _normal_from_height(height, 4.5), ao, np.clip(rough, 0.20, 0.96), metal
+    ao = np.where(is_top, np.where(is_gold, 0.95, 0.76), np.where(stone_joint, 0.48, 0.80 + lotus_arch * 0.18))
+    rough = np.where(is_top, np.where(is_gold, 0.22, 0.20), np.where(stone_joint, 0.94, 0.86))
+    metal = np.where(is_top & is_gold, 0.92, 0.0)
+    return alb, _normal_from_height(height, 5.2), ao, np.clip(rough, 0.16, 0.97), metal
 
 
 def _gen_cua_buc_ban(rng, h, w):
@@ -767,11 +772,11 @@ def _gen_gach_bong(rng, h, w):
     alb = np.where(center[..., None], c_terra, np.where(ring[..., None], c_dark, np.where(star[..., None], c_sage, np.where(corner[..., None], c_terra, c_cream))))
     grain = _noise_x_tileable(rng, h, w, 120, 40, 1.2) * 0.03
     alb = np.where(grout[..., None], np.array([0.62, 0.60, 0.56]), alb + grain[..., None])
-    height = np.where(grout, -0.35, 0.15 + grain * 0.4)
-    ao = np.where(grout, 0.60, 0.92 + grain * 0.5)
-    rough = np.where(grout, 0.88, 0.56 + np.abs(grain))
+    height = np.where(grout, -0.40, 0.18 + grain * 0.45)
+    ao = np.where(grout, 0.52, 0.92 + grain * 0.5)
+    rough = np.where(grout, 0.90, 0.38 + np.abs(grain) * 1.4)
     metal = np.zeros((h, w))
-    return alb, _normal_from_height(height, 3.0), ao, np.clip(rough, 0.4, 0.95), metal
+    return alb, _normal_from_height(height, 3.6), ao, np.clip(rough, 0.30, 0.96), metal
 
 
 def _gen_lan_can_sat(rng, h, w):
@@ -847,11 +852,11 @@ def _gen_granite(rng, h, w):
     btint = rng.normal(0, 0.035, (rows, cols))[row, col]
     lum = np.where(joint, 0.34, 0.78 + btint + speck * 0.14 + vein * 0.06)
     alb = np.stack([lum * 0.98, lum * 0.98, lum * 1.00], -1)
-    height = np.where(joint, -0.35, bevel * 0.25 + speck * 0.03)
-    ao = np.where(joint, 0.52, 0.90 + bevel * 0.10)
-    rough = np.where(joint, 0.82, np.clip(0.24 + np.abs(speck) * 0.08, 0.16, 0.45))
-    metal = np.where(joint, 0.0, 0.06)
-    return alb, _normal_from_height(height, 3.0), ao, rough, metal
+    height = np.where(joint, -0.40, bevel * 0.28 + speck * 0.03)
+    ao = np.where(joint, 0.48, 0.90 + bevel * 0.10)
+    rough = np.where(joint, 0.86, np.clip(0.18 + np.abs(speck) * 0.08, 0.14, 0.40))
+    metal = np.where(joint, 0.0, 0.08)
+    return alb, _normal_from_height(height, 3.5), ao, rough, metal
 
 
 def _gen_son_ngoai_that(rng, h, w):
@@ -881,10 +886,10 @@ def _gen_inox(rng, h, w):
     lum = 0.82 + rib * 0.10 + brush - weld * 0.16
     alb = np.stack([lum * 0.97, lum * 0.99, lum * 1.02], -1)
     height = rib * 0.75 + brush * 0.2 - weld * 0.15
-    ao = np.clip(0.84 + rib * 0.16 - weld * 0.22, 0.60, 1.0)
-    rough = np.clip(0.20 + (1.0 - rib) * 0.06 + weld * 0.28 + np.abs(brush) * 0.6, 0.14, 0.65)
-    metal = np.where(weld, 0.75, 0.92)
-    return alb, _normal_from_height(height, 4.5), ao, rough, metal
+    ao = np.clip(0.84 + rib * 0.16 - weld * 0.26, 0.55, 1.0)
+    rough = np.clip(0.16 + (1.0 - rib) * 0.05 + weld * 0.30 + np.abs(brush) * 0.6, 0.12, 0.62)
+    metal = np.where(weld, 0.78, 0.95)
+    return alb, _normal_from_height(height, 5.0), ao, rough, metal
 
 
 def _gen_chuong_cop(rng, h, w):
@@ -984,10 +989,10 @@ def _gen_phu_dieu_khmer(rng, h, w):
     is_hi = band_bars | (top_half & (flame > 0.28)) | ((~top_half) & scale_mask)
     alb = np.where(is_hi[..., None], gold_hi, gold_lo) + grain[..., None]
     height = np.where(band_bars, 0.85, np.where(top_half, flame * 0.75, np.where(scale_mask, 0.45 + vs * 0.35, 0.10)))
-    ao = np.where(is_hi, 0.92, 0.62)
-    rough = np.where(is_hi, 0.30, 0.55) + np.abs(grain)
-    metal = np.where(is_hi, 0.82, 0.35)
-    return alb, _normal_from_height(height, 4.8), ao, np.clip(rough, 0.20, 0.85), metal
+    ao = np.where(is_hi, 0.94, 0.56)
+    rough = np.where(is_hi, 0.24, 0.52) + np.abs(grain)
+    metal = np.where(is_hi, 0.90, 0.38)
+    return alb, _normal_from_height(height, 5.4), ao, np.clip(rough, 0.18, 0.85), metal
 
 
 def _gen_ngoi_khmer(rng, h, w):
@@ -1009,10 +1014,10 @@ def _gen_ngoi_khmer(rng, h, w):
     shade = np.where(under, 0.25 * np.clip(1.0 - (t - edge) / 0.32, 0, 1), 0.0)
     base = np.array([0.80, 0.42, 0.22])
     alb = base * (1.0 + tint[..., None] + grain[..., None] * 0.07 + t[..., None] * 0.08 - shade[..., None])
-    ao = np.clip(0.90 - shade * 1.4 + t * 0.08, 0.42, 1.0)
-    rough = np.clip(0.50 + shade * 0.3 + grain * 0.05, 0.38, 0.82)
+    ao = np.clip(0.90 - shade * 1.5 + t * 0.10, 0.38, 1.0)
+    rough = np.clip(0.40 + shade * 0.35 + grain * 0.06, 0.32, 0.82)
     metal = np.zeros((h, w))
-    return alb, _normal_from_height(height + grain * 0.03, 4.8), ao, rough, metal
+    return alb, _normal_from_height(height + grain * 0.04, 5.4), ao, rough, metal
 
 
 def _gen_tranh_la(rng, h, w):

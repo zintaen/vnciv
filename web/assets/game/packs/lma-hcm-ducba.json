@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-ducba.glb.gz",
-  "bytes": 690586,
+  "bytes": 690587,
   "glb_bytes": 2834720,
   "assets": [
    "lma_ducba"
@@ -193,7 +193,7 @@
     ],
     "glass_dark": [
      "#1a2a36",
-     0.1,
+     0.06,
      0.0,
      "glass"
     ],
@@ -205,8 +205,8 @@
     ],
     "iron_dark": [
      "#2e3236",
-     0.5,
-     0.8,
+     0.48,
+     0.82,
      "metal"
     ],
     "lamp_globe": [
@@ -243,7 +243,7 @@
      "file": "lma-hcm-ducba.glb.gz",
      "tris": 35580,
      "verts": 59504,
-     "bytes": 690586,
+     "bytes": 690587,
      "screen": 0.25
     },
     {
@@ -251,7 +251,7 @@
      "file": "lod/lma-hcm-ducba-l1.glb.gz",
      "tris": 17790,
      "verts": 34572,
-     "bytes": 532760,
+     "bytes": 532761,
      "screen": 0.1
     },
     {
@@ -259,7 +259,7 @@
      "file": "lod/lma-hcm-ducba-l2.glb.gz",
      "tris": 5692,
      "verts": 9705,
-     "bytes": 137608,
+     "bytes": 137609,
      "screen": 0.04
     },
     {
@@ -267,7 +267,7 @@
      "file": "lod/lma-hcm-ducba-l3.glb.gz",
      "tris": 964,
      "verts": 1498,
-     "bytes": 21652,
+     "bytes": 21651,
      "screen": 0
     }
    ]

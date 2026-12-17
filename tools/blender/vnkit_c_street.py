@@ -463,13 +463,13 @@ def s_pot(A, m, r=0.24, h=0.36, col="ceramic_glaze"):
        "and a few red envelopes (blank) on the branches", wear=0.15)
 def cay_quat(A):
     rnd = _rnd.Random(21)
-    s_pot(A, M(), 0.26, 0.4, "#2f4f6f")
+    s_pot(A, M(), 0.26, 0.4, "ceramic_glaze")
     for a in (0.3, 2.4, 4.4):
         A.add(sweep([(0, 0.38, 0), (0.08 * sin(a), 0.65, 0.08 * cos(a)), (0.22 * sin(a), 0.95, 0.22 * cos(a))], [0.03, 0.02, 0.012], 5), "wood_dark")
-    crown(A, rnd, 0, 0.98, 0, 0.42, 0.33, 0.42, 14, ["#2f6a2c", "#3a7a32", "#285e28"], 0.4, 0.6)  # noqa: F821 (vnkit.py)
-    for _ in range(46):  # fruit on the crown's surface
+    crown(A, rnd, 0, 0.98, 0, 0.42, 0.33, 0.42, 16, ["leaf_glossy", "#3a7a32", "#285e28"], 0.4, 0.6)  # noqa: F821 (vnkit.py)
+    for _ in range(52):  # waxy ripe kumquat fruit on the crown's surface
         th, ph = rnd.uniform(0, 6.28), rnd.uniform(-0.9, 1.2)
-        A.add(sphere(0.022, 6, 4), "#f08a1a", M(0.46 * cos(ph) * sin(th), 0.98 + 0.36 * sin(ph), 0.46 * cos(ph) * cos(th)))
+        A.add(sphere(0.023, 6, 4), "#f08a1a", M(0.46 * cos(ph) * sin(th), 0.98 + 0.36 * sin(ph), 0.46 * cos(ph) * cos(th)), rough=0.28)
     for k in range(3):
         th = 0.8 + k * 2.1
         A.add(box(0.07, 0.12, 0.004), "sign_red", M(0.47 * sin(th), 0.9, 0.47 * cos(th), 0, th, 0))
@@ -479,7 +479,7 @@ def cay_quat(A):
        "blossom clusters (paint A, so bích đào / phai / bạch are paints) and a few young leaves", wear=0.1)
 def cay_dao(A):
     rnd = _rnd.Random(22)
-    s_pot(A, M(), 0.28, 0.42, "#7a2a20")
+    s_pot(A, M(), 0.28, 0.42, "ceramic_glaze")
     tips = []
 
     def branch(p, d, L, r, depth):
@@ -497,8 +497,8 @@ def cay_dao(A):
     branch((0, 0.4, 0), (0.05, 1, 0.0), 0.5, 0.045, 3)
     for p in tips:
         for _ in range(4):
-            A.add(sphere(rnd.uniform(0.025, 0.04), 6, 4), "fabric", M(p[0] + rnd.uniform(-0.07, 0.07), p[1] + rnd.uniform(-0.08, 0.05), p[2] + rnd.uniform(-0.07, 0.07)), tint=1)
-        A.add(sphere(0.02, 5, 3), "#6a9a3a", M(p[0] + 0.03, p[1] + 0.02, p[2], 0, 0, 0, 1.6, 0.5, 1))
+            A.add(sphere(rnd.uniform(0.025, 0.04), 6, 4), "paint_matte", M(p[0] + rnd.uniform(-0.07, 0.07), p[1] + rnd.uniform(-0.08, 0.05), p[2] + rnd.uniform(-0.07, 0.07)), tint=1, rough=0.40)
+        A.add(sphere(0.02, 5, 3), "#6a9a3a", M(p[0] + 0.03, p[1] + 0.02, p[2], 0, 0, 0, 1.6, 0.5, 1), rough=0.44)
 
 
 # ======================================================== ancestral altar ============================================
@@ -537,23 +537,23 @@ def ban_tho(A):
     A.add(box(W_ - 0.1, 0.03, D_ - 0.1), "wood_dark", M(0, 0.35, 0))                                # lower shelf
     A.add(box(W_ - 0.3, 0.2, D_ - 0.25), "wood_dark", M(0, H + 0.1, -0.1))                          # raised step at the back
     Y, Y2 = H, H + 0.2
-    # bát hương (bronze), incense sticks, candlesticks, cups, vases, the fruit tray
-    A.add(lathe([(0, 0), (0.07, 0), (0.08, 0.02), (0.1, 0.06), (0.11, 0.13), (0.1, 0.14), (0.0, 0.13)], 14), "gold_leaf", M(0, Y2, -0.1))
+    # bát hương (cast bronze), incense sticks, brass candlesticks, cups, vases, fruit tray
+    A.add(lathe([(0, 0), (0.07, 0), (0.08, 0.02), (0.1, 0.06), (0.11, 0.13), (0.1, 0.14), (0.0, 0.13)], 14), "bronze", M(0, Y2, -0.1))
     for k in range(5):
         A.add(cyl(0.002, 0.002, 0.3, 3), "#8a2a1a", M(-0.03 + 0.015 * k, Y2 + 0.27, -0.1, 0.03 * (k - 2), 0, 0.04 * (k - 2)))
     for sx in (1, -1):
-        A.add(lathe([(0.06, 0), (0.06, 0.02), (0.015, 0.04), (0.015, 0.28), (0.05, 0.3), (0.05, 0.31), (0, 0.31)], 10), "gold_leaf", M(sx * 0.4, Y2, -0.1))
+        A.add(lathe([(0.06, 0), (0.06, 0.02), (0.015, 0.04), (0.015, 0.28), (0.05, 0.3), (0.05, 0.31), (0, 0.31)], 10), "brass", M(sx * 0.4, Y2, -0.1))
         A.add(cyl(0.018, 0.018, 0.1, 8), "sign_red", M(sx * 0.4, Y2 + 0.36, -0.1))
         A.add(lathe([(0, 0), (0.05, 0), (0.06, 0.08), (0.04, 0.2), (0.05, 0.26), (0, 0.24)], 10), "ceramic_glaze", M(sx * 0.62, Y, -0.12))
         for j in range(5):  # cúc vàng in the vase
-            A.add(sphere(0.035, 6, 4), "#e8b42a", M(sx * 0.62 + 0.05 * sin(j * 1.3), Y + 0.33 + 0.03 * (j % 2), -0.12 + 0.05 * cos(j * 1.3)))
-        A.add(cyl(0.022, 0.018, 0.04, 8), "ceramic_glaze", M(sx * 0.15, Y2 + 0.02, 0.02))  # chén nước
-    A.add(lathe([(0, 0), (0.05, 0), (0.05, 0.1), (0.17, 0.14), (0.18, 0.16), (0, 0.15)], 14), "gold_leaf", M(0, Y, 0.15))  # mâm bồng
-    A.add(sphere(0.12, 10, 6, y0=0), "#e0c040", M(0, Y + 0.16, 0.15, 0, 0, 0, 1, 0.6, 1))           # bananas under (nải chuối) as a mound
+            A.add(sphere(0.035, 6, 4), "#e8b42a", M(sx * 0.62 + 0.05 * sin(j * 1.3), Y + 0.33 + 0.03 * (j % 2), -0.12 + 0.05 * cos(j * 1.3)), rough=0.42)
+        A.add(cyl(0.022, 0.018, 0.04, 8), "ceramic_white", M(sx * 0.15, Y2 + 0.02, 0.02))  # chén nước
+    A.add(lathe([(0, 0), (0.05, 0), (0.05, 0.1), (0.17, 0.14), (0.18, 0.16), (0, 0.15)], 14), "brass", M(0, Y, 0.15))  # mâm bồng
+    A.add(sphere(0.12, 10, 6, y0=0), "#e0c040", M(0, Y + 0.16, 0.15, 0, 0, 0, 1, 0.6, 1), rough=0.42)           # bananas under (nải chuối)
     rnd = _rnd.Random(24)
     for i, c in enumerate(["#f08a1a", "#e8c020", "#8ab030", "#c8302a", "#f08a1a", "#6a9a2a", "#e8c020"]):
         a = i * 0.9
-        A.add(sphere(0.045, 7, 5), c, M(0.08 * sin(a), Y + 0.25 + rnd.uniform(0, 0.04) + (0.05 if i == 6 else 0), 0.15 + 0.08 * cos(a)))
+        A.add(sphere(0.045, 7, 5), c, M(0.08 * sin(a), Y + 0.25 + rnd.uniform(0, 0.04) + (0.05 if i == 6 else 0), 0.15 + 0.08 * cos(a)), rough=0.32)
     A.add(box(0.7, 0.5, 0.03), "wood_lacquer_red", M(0, Y + 0.75, -D_ / 2 + 0.02), bev=0.01)          # board (blank)
     A.add(box(0.74, 0.54, 0.02), "gold_leaf", M(0, Y + 0.75, -D_ / 2 + 0.005))
     for sx in (1, -1):
@@ -615,14 +615,14 @@ def hang_rao_tre(A):
        "high and 0.25 m thick, water 1 m down, a paved apron, a bamboo-pole bucket (gầu) resting on the rim", wear=0.5)
 def gieng_lang(A):
     ri, ro, h = 0.6, 0.85, 0.7
-    for k in range(4):  # block courses, staggered, alternating tone
-        A.add(lathe([(ro, k * h / 4), (ro, (k + 1) * h / 4 - 0.008), (ri, (k + 1) * h / 4 - 0.008), (ri, k * h / 4)], 12, phase=(k % 2) * pi / 12),
-              "#9a5a34" if k % 2 else "#8a4e2c")
-    A.add(lathe([(ri, -1.0), (ri, h), (ri - 0.001, h)], 12), "#5a3a24")  # inner wall
-    A.add(lathe([(ri, -1.0), (0, -1.0)], 12), "water")
-    A.add(lathe([(ro + 0.03, h - 0.01), (ro + 0.03, h + 0.05), (ri - 0.02, h + 0.05), (ri - 0.02, h - 0.01)], 12), "stone")  # cap
-    A.add(lathe([(1.3, 0.0), (1.3, 0.05), (ro, 0.05), (ro, 0.0)], 12), "stone")  # apron
-    A.add(lathe([(0, 0), (0.12, 0), (0.15, 0.22), (0.14, 0.23), (0, 0.02)], 10), "steel_dark", M(0.45, h + 0.05, 0.62, 0.3, 0, 0))  # gầu tôn
+    for k in range(4):  # laterite block courses, staggered, alternating tone
+        A.add(lathe([(ro, k * h / 4), (ro, (k + 1) * h / 4 - 0.008), (ri, (k + 1) * h / 4 - 0.008), (ri, k * h / 4)], 14, phase=(k % 2) * pi / 14),
+              "#9a5a34" if k % 2 else "#8a4e2c", rough=0.90)
+    A.add(lathe([(ri, -1.0), (ri, h), (ri - 0.001, h)], 14), "stone_moss")  # damp inner well wall
+    A.add(lathe([(ri, -1.0), (0, -1.0)], 14), "water")
+    A.add(lathe([(ro + 0.03, h - 0.01), (ro + 0.03, h + 0.05), (ri - 0.02, h + 0.05), (ri - 0.02, h - 0.01)], 14), "stone_weathered")  # cap
+    A.add(lathe([(1.3, 0.0), (1.3, 0.05), (ro, 0.05), (ro, 0.0)], 14), "stone_weathered")  # apron
+    A.add(lathe([(0, 0), (0.12, 0), (0.15, 0.22), (0.14, 0.23), (0, 0.02)], 10), "galv", M(0.45, h + 0.05, 0.62, 0.3, 0, 0))  # gầu tôn
     A.add(cyl(0.018, 0.018, 2.2, 6), "bamboo", M(-0.2, h + 0.4, 0.75, 0, 0, 1.2))
 
 
@@ -631,33 +631,34 @@ def gieng_lang(A):
        "plaque over the arch (no characters); faces +z, origin at the threshold centre", wear=0.55)
 def cong_lang(A):
     Wg, Dg, Hw = 3.6, 1.2, 3.6
-    # the gate block with an arched opening: two piers + a lintel band with an arch
+    # the gate block with an arched opening: weathered lime & laterite base piers + lintel band with an arch
     pw = (Wg - 2.4) / 2
     for sx in (1, -1):
-        A.add(box(pw, Hw, Dg), "concrete", M(sx * (1.2 + pw / 2), Hw / 2, 0), bev=0.02)
+        A.add_trim(box(pw, Hw, Dg), "#e4dcc8", {"band": "vua_voi_reu", "sheet": "heritage"}, M(sx * (1.2 + pw / 2), Hw / 2, 0), bev=0.02)
+        A.add_trim(box(pw + 0.04, 0.48, Dg + 0.04), "#ffffff", {"band": "da_ong", "sheet": "heritage"}, M(sx * (1.2 + pw / 2), 0.24, 0))
     arc = [(1.2 * cos(a), 2.3 + 0.6 * sin(a)) for a in [pi * k / 10 for k in range(11)]]
     sec = [(1.2, Hw)] + arc + [(-1.2, Hw)]
-    A.add(loft([[(x, y, Dg / 2) for x, y in sec], [(x, y, -Dg / 2) for x, y in sec]]), "concrete")
-    A.add(box(Wg + 0.1, 0.12, Dg + 0.1), "stone", M(0, 0.06, 0))
+    A.add_trim(loft([[(x, y, Dg / 2) for x, y in sec], [(x, y, -Dg / 2) for x, y in sec]]), "#e4dcc8", {"band": "vua_voi_reu", "sheet": "heritage"})
+    A.add_trim(box(Wg + 0.1, 0.12, Dg + 0.1), "#ffffff", {"band": "be_da_cham", "sheet": "heritage"}, M(0, 0.06, 0))
     A.add(box(1.4, 0.45, 0.04), "wood_lacquer_red", M(0, 3.25, Dg / 2 + 0.02))   # plaque (blank)
-    A.add(box(1.48, 0.53, 0.02), "gold_leaf", M(0, 3.25, Dg / 2 + 0.005))
-    # two-tier roof: gable roofs with eaves, ridge along x, curled corner tips
+    A.add(box(1.48, 0.53, 0.02), "lacquer_gold", M(0, 3.25, Dg / 2 + 0.005))
+    # two-tier roof: gable roofs with heritage clay tiles, lime ridge, curled corner tips
     for y0, w, l, hh in ((Hw, Dg + 1.0, Wg + 0.8, 0.7), (Hw + 0.95, Dg + 0.6, Wg - 0.4, 0.6)):
         if y0 > Hw:
-            A.add(box(Wg - 0.8, 0.95, Dg - 0.2), "concrete", M(0, Hw + 0.475, 0))
-        A.add(gable(w, l, hh, 0.0, y0), "terracotta", M(0, 0, 0, 0, pi / 2, 0))
-        A.add(box(l + 0.2, 0.12, 0.14), "concrete", M(0, y0 + hh, 0))  # ridge
+            A.add_trim(box(Wg - 0.8, 0.95, Dg - 0.2), "#e4dcc8", {"band": "vua_voi_reu", "sheet": "heritage"}, M(0, Hw + 0.475, 0))
+        A.add_trim(gable(w, l, hh, 0.0, y0), "#ffffff", {"band": "ngoi_mui_hai", "sheet": "heritage"}, M(0, 0, 0, 0, pi / 2, 0))
+        A.add_trim(box(l + 0.2, 0.12, 0.14), "#d8d0c0", {"band": "vua_voi_reu", "sheet": "heritage"}, M(0, y0 + hh, 0))  # ridge
         for sx in (1, -1):
             for sz in (1, -1):
                 A.add(sweep([(sx * l / 2, y0 + 0.05, sz * w / 2), (sx * (l / 2 + 0.2), y0 + 0.2, sz * (w / 2 + 0.1)), (sx * (l / 2 + 0.25), y0 + 0.45, sz * (w / 2 + 0.12))],
-                            [0.07, 0.05, 0.02], 5), "concrete")
+                            [0.07, 0.05, 0.02], 5), "stone_weathered")
     # side wings with pillars and lotus finials
     for sx in (1, -1):
-        A.add(box(0.8, 2.2, 0.35), "concrete", M(sx * (Wg / 2 + 0.4), 1.1, 0))
-        A.add(box(0.45, 3.2, 0.45), "concrete", M(sx * (Wg / 2 + 1.0), 1.6, 0), bev=0.02)
-        A.add(lathe([(0.2, 0), (0.25, 0.08), (0.12, 0.3), (0.05, 0.42), (0, 0.48)], 8), "concrete", M(sx * (Wg / 2 + 1.0), 3.2, 0))
+        A.add_trim(box(0.8, 2.2, 0.35), "#e4dcc8", {"band": "vua_voi_reu", "sheet": "heritage"}, M(sx * (Wg / 2 + 0.4), 1.1, 0))
+        A.add_trim(box(0.45, 3.2, 0.45), "#e4dcc8", {"band": "vua_voi_reu", "sheet": "heritage"}, M(sx * (Wg / 2 + 1.0), 1.6, 0), bev=0.02)
+        A.add(lathe([(0.2, 0), (0.25, 0.08), (0.12, 0.3), (0.05, 0.42), (0, 0.48)], 8), "stone_weathered", M(sx * (Wg / 2 + 1.0), 3.2, 0))
     for x in (-Wg / 2 - 1.0, Wg / 2 + 1.0, -1.5, 1.5):  # moss at the foot
-        A.add(box(0.5, 0.25, Dg * 0.3 + 0.1), "#5a6a3a", M(x * 0.98, 0.12, 0.2))
+        A.add(box(0.5, 0.25, Dg * 0.3 + 0.1), "stone_moss", M(x * 0.98, 0.12, 0.2))
 
 
 @asset("ben_nuoc", CPW, note="bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank "

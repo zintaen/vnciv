@@ -19,7 +19,7 @@
 // stool_plastic (clip "sit", 0.30 m) on the ground.
 import {
   AnimationMixer, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Euler, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
-  Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, SkinnedMesh, Vector3, DoubleSide, TextureLoader,
+  Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, SkinnedMesh, Texture, Vector3, DoubleSide, TextureLoader,
   RepeatWrapping, SRGBColorSpace, WebGLRenderTarget, OrthographicCamera, Scene, Mesh, MeshBasicMaterial,
   HemisphereLight, DirectionalLight, PlaneGeometry, ShaderMaterial, InstancedBufferGeometry, Color,
   UniformsLib, UniformsUtils,
@@ -37,6 +37,23 @@ import { npcLayer } from "./pose.js";
 import { attachVehLights } from "./world/veh_lights.js";
 import { attachVehiclePlates } from "./world/plates.js";
 import { attachVehicleBadges, getLiveryDecalMaterial, probeVehicleBodyLayout } from "./world/veh_badges.js";
+import {
+  acquireCatalogVehicle,
+  bindCatalogBridge,
+  catalogManifest,
+  catalogSpec,
+  catalogStats,
+  catalogVehicleIds,
+  configureCatalog,
+  hasCatalogVehicle,
+  invalidateCleanCatalog,
+  isCatalogVehicleReady,
+  loadCatalogManifest,
+  loadCatalogVehicle,
+  prefetchCatalogVehicles,
+  registerPoolPruner,
+  trimCatalogLru,
+} from "./vehicles_catalog.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -57,7 +74,7 @@ const hex3 = (h) => {
 };
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; inFlightChars = 0; inFlightCards = 0; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; texHasNorm = false; texPendingKtx = false; texPendingNorm = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; ft._hasNorm = false; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); bodyPoseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; configureCatalog(o); man = null; lib = null; L = null; wantQ = null; inFlightChars = 0; inFlightCards = 0; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; texHasNorm = false; texPendingKtx = false; texPendingNorm = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; ft._hasNorm = false; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); bodyPoseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
 export const paintedCount = () => paintedCache.size;
 /** Dispose and detach cached painted geometry copies not currently referenced by any live Character or Vehicle. */
 export function prunePaintedCache() {
@@ -94,19 +111,54 @@ export function manifest() {
   }));
 }
 
-async function parseGlbRaw(raw) {
+const isCleanQ = () => (L?.quality || wantQ || autoQuality()) === "clean";
+
+async function parseGlbRaw(raw, skipTex = !globalThis.document || isCleanQ()) {
   const buf = await gunzip(raw);
   free(raw);
   if (!buf) throw new Error("no DecompressionStream");
-  const gltf = await new GLTFLoader().parseAsync(buf, "");
+  const loader = new GLTFLoader();
+  if (!globalThis.document || skipTex) {
+    loader.register(() => ({ name: "SkipTex", loadTexture: () => Promise.resolve(null) }));
+  } else if (typeof createImageBitmap === "function") {
+    loader.register((parser) => ({
+      name: "BufferViewImageBitmap",
+      loadTexture(textureIndex) {
+        const json = parser.json;
+        const texDef = json.textures?.[textureIndex];
+        const srcIdx = texDef?.extensions?.EXT_texture_webp?.source
+          ?? texDef?.extensions?.EXT_texture_avif?.source
+          ?? texDef?.source;
+        const srcDef = srcIdx !== undefined ? json.images?.[srcIdx] : null;
+        if (!srcDef || srcDef.bufferView === undefined) return null;
+        const mimeType = srcDef.mimeType || (texDef?.extensions?.EXT_texture_webp ? "image/webp" : "image/png");
+        const directLoader = {
+          isKTX2Loader: true,
+          parse(bufferView, resolve, reject) {
+            createImageBitmap(new Blob([bufferView], { type: mimeType }), { premultiplyAlpha: "none", colorSpaceConversion: "none" })
+              .then((bmp) => {
+                const tex = new Texture(bmp);
+                tex.needsUpdate = true;
+                resolve(tex);
+              }, reject);
+          },
+        };
+        return parser.loadTextureImage(textureIndex, srcIdx, directLoader);
+      },
+    }));
+  }
+  const gltf = await loader.parseAsync(buf, "");
   free(buf);
   return gltf;
 }
 
-async function glb(file) {
+async function glb(file, skipTex = !globalThis.document || isCleanQ()) {
   const r = await E().fetch(url(file));
   if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
-  return parseGlbRaw(await r.arrayBuffer());
+  let raw = await r.arrayBuffer();
+  const gltf = await parseGlbRaw(raw, skipTex);
+  raw = null;
+  return gltf;
 }
 
 /** A float copy of an attribute's first n components (dequantized). */
@@ -126,7 +178,29 @@ function freeUnusedAttr(g, a) {
  * Props and vehicles: a = tint / 2 (as the kit). People (people = true): a = (tint + 4 × mat) / 16, mat 0 hard,
  * 1 skin, 2 cloth, 3 hair → also a "mat" attribute (the real-quality shading). */
 function prep(g, people = false) {
-  const c = g.attributes.color, tint = new Uint8Array(c.count), mat = people ? new Uint8Array(c.count) : null;
+  const c = g.attributes.color;
+  if (!c) {
+    g.userData._tintMask = 0;
+    const n = g.attributes.position?.count || 0;
+    const rmSrc = g.attributes._rm;
+    if (rmSrc) {
+      g.setAttribute("rm", new BufferAttribute(f32(rmSrc, 2), 2));
+      g.deleteAttribute("_rm");
+      freeUnusedAttr(g, rmSrc);
+    }
+    const srcLamp = g.attributes._lamp || g.attributes._LAMP;
+    if (srcLamp) {
+      const lamp = new Uint8Array(srcLamp.count);
+      for (let i = 0; i < srcLamp.count; i++) lamp[i] = Math.round(srcLamp.getComponent(i, 0) * 4);
+      g.setAttribute("lamp", new BufferAttribute(lamp, 1, false));
+      g.deleteAttribute("_lamp"); g.deleteAttribute("_LAMP");
+      freeUnusedAttr(g, srcLamp);
+    } else if (!people && n) {
+      g.setAttribute("lamp", new BufferAttribute(new Uint8Array(n), 1, false));
+    }
+    return g;
+  }
+  const tint = new Uint8Array(c.count), mat = people ? new Uint8Array(c.count) : null;
   let tintMask = 0;
   for (let i = 0; i < c.count; i++) {
     const v = Math.round(c.getComponent(i, 3) * (people ? 16 : 2));
@@ -191,7 +265,7 @@ function paint(g, a, b, skin) {
   for (const k in g.attributes) out.setAttribute(k, g.attributes[k]);
   out.setIndex(g.index); out.boundingBox = g.boundingBox; out.boundingSphere = g.boundingSphere;
   out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative;
-  if (!a && !b && !skin) return out;
+  if ((!a && !b && !skin) || !g.userData?._tintMask || !g.attributes.color || !g.attributes.tint) return out;
   const base = g.attributes.color.array, t = g.attributes.tint.array, col = new Float32Array(base.length);
   const P = [null, a && hex3(a), b && hex3(b), skin && hex3(skin)];
   for (let i = 0; i < t.length; i++) {
@@ -582,6 +656,44 @@ function cloneTpl(entry) {
 
 /** Take a people part (tools/chars_split.py) into the library: its props, hair, cards and figures, storing each
  * figure with this part's own copy of the skeleton (`root`) so cloneTpl() clones on first Character instantiation. */
+const hasEmbeddedPbr = (m) => !!m && (Array.isArray(m) ? m.some(hasEmbeddedPbr) : !!(m.map || m.normalMap || m.roughnessMap || m.metalnessMap));
+const embeddedCharMats = new WeakMap();
+function wrapEmbeddedPbr(m, g) {
+  if (!m) return m;
+  if (Array.isArray(m)) return m.map((item) => wrapEmbeddedPbr(item, g));
+  let cached = embeddedCharMats.get(m);
+  if (cached) return cached;
+  const std = m.isMeshStandardMaterial ? m : new MeshStandardMaterial({
+    color: m.color ?? 0xffffff, map: m.map ?? null, normalMap: m.normalMap ?? null,
+    roughnessMap: m.roughnessMap ?? null, metalnessMap: m.metalnessMap ?? null,
+    aoMap: m.aoMap ?? null, aoMapIntensity: m.aoMapIntensity ?? 1.0,
+    emissiveMap: m.emissiveMap ?? null, emissive: m.emissive ?? 0x000000, emissiveIntensity: m.emissiveIntensity ?? 1,
+    alphaMap: m.alphaMap ?? null, alphaTest: m.alphaTest ?? 0, transparent: !!m.transparent, side: m.side,
+    roughness: m.roughness ?? 0.65, metalness: m.metalness ?? 0.0,
+  });
+  std.vertexColors = !std.map && !!g?.attributes?.color;
+  std.envMapIntensity = 0.9;
+  if (!std.aoMap && m.aoMap) { std.aoMap = m.aoMap; std.aoMapIntensity = m.aoMapIntensity ?? 1.0; }
+  if (std.map) std.map.colorSpace = SRGBColorSpace;
+  if (std.emissiveMap) std.emissiveMap.colorSpace = SRGBColorSpace;
+  track(preserveGm(std));
+  embeddedCharMats.set(m, std);
+  return std;
+}
+bindCatalogBridge({ parseGlbRaw, prep, hasEmbeddedPbr, wrapEmbeddedPbr, prunePaintedCache, getLib: () => L, getWantQ: () => wantQ || autoQuality() });
+export {
+  catalogManifest,
+  catalogSpec,
+  catalogStats,
+  catalogVehicleIds,
+  hasCatalogVehicle,
+  isCatalogVehicleReady,
+  loadCatalogManifest,
+  loadCatalogVehicle,
+  prefetchCatalogVehicles,
+  registerPoolPruner,
+  trimCatalogLru,
+};
 function ingest(lb, p) {
   for (const c of p.animations) lb.clips.set(c.name, c);
   const root = p.scene.getObjectByName("root");
@@ -595,7 +707,17 @@ function ingest(lb, p) {
   for (const o of kids) {
     const k = o.userData.kind;
     if (k !== "char" && k !== "lod1" && k !== "lod2") continue;
-    prep(o.geometry, true); o.material = lb.mat; o.castShadow = true;
+    const rawMat = o.material;
+    prep(o.geometry, true);
+    if (k === "char" && hasEmbeddedPbr(rawMat)) {
+      const pbrMat = wrapEmbeddedPbr(rawMat, o.geometry);
+      lb.charPbrMats.set(o.userData.id, pbrMat);
+      o.material = lb.quality === "clean" ? lb.mat : pbrMat;
+      o.userData._embeddedPbr = true;
+    } else {
+      o.material = lb.mat;
+    }
+    o.castShadow = true;
     for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
     (k === "char" ? lb.chars : k === "lod1" ? lb.lod1 : lb.lod2).set(o.userData.id, { root, mesh: o });
   }
@@ -614,9 +736,11 @@ export function loadChars() {
     if (!m) throw new Error("no chars.json");
     const keys = BASE_FILES.filter((k) => m.files[k]);
     const quality = wantQ || autoQuality();
-    const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
+    const mat = charMat(quality), plain = quality === "real"
+      ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.08 })
+      : new MeshLambertMaterial({ vertexColors: true });
     const vm = vehMaterials(quality);
-    const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
+    const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map(), partQuality: new Map(), charPbrMats: new Map() };
     const loadOne = (k) => glb(m.files[k].file).then((g) => ({ ok: true, k, g }), (e) => ({ ok: false, k, e }));
     const CHUNK = 5;
     for (let i = 0; i < keys.length; i += CHUNK) {
@@ -629,9 +753,16 @@ export function loadChars() {
             if (o.userData.kind !== "vehicle") continue;
             o.traverse((n) => {
               if (!n.isMesh) return;
+              const isGlass = /_glass$/.test(n.name);
+              const rawMat = n.material;
               prep(n.geometry);
-              n.material = /_glass$/.test(n.name) ? wear(vm.glass, (wantQ || quality) === "real") : vm.veh;
-              n.castShadow = !/_glass$/.test(n.name);
+              if (!isGlass && hasEmbeddedPbr(rawMat)) {
+                n.material = wrapEmbeddedPbr(rawMat, n.geometry);
+                n.userData._embeddedPbr = true;
+              } else {
+                n.material = isGlass ? wear(vm.glass, (wantQ || quality) === "real") : vm.veh;
+              }
+              n.castShadow = !isGlass;
             });
             lb.vehicles.set(o.userData.id, o);
           }
@@ -664,8 +795,20 @@ export function loadChar(id) {
 export function loadPart(k) {
   const lb = L;
   if (!lb?.m.files[k]) return Promise.resolve(false);
-  if (!lb.parts.has(k)) lb.parts.set(k, glb(lb.m.files[k].file).then((g) => { ingest(lb, g); for (const c of Object.values(lb.m.clips)) if (c.file === k) c.lazy = false; return true; })
-    .catch((e) => { console.warn("game chars:", e.message); lb.parts.delete(k); return false; }));
+  if (!lb.parts.has(k)) {
+    const parseQ = isCleanQ() ? "clean" : "real";
+    lb.parts.set(k, glb(lb.m.files[k].file, parseQ === "clean").then((g) => {
+      ingest(lb, g);
+      lb.partQuality?.set(k, parseQ);
+      for (const c of Object.values(lb.m.clips)) if (c.file === k) c.lazy = false;
+      return true;
+    }).catch((e) => {
+      console.warn("game chars:", e.message);
+      lb.parts.delete(k);
+      lb.partQuality?.delete(k);
+      return false;
+    }));
+  }
   return lb.parts.get(k);
 }
 /** Whether a clip can play now (its part loaded). */
@@ -684,16 +827,45 @@ export function setCharQuality(q) {
   L.matHide?.dispose(); if (L.matFaces) for (const m of Object.values(L.matFaces)) m.dispose(); L.matHide = L.matFaces = null;
   loadTex("m");
   if (q === "real" && facesP) loadFaceTex();
-  for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) m.material = L.mat; c.layers(); if (f) c.face(true); }
+  for (const c of live) {
+    const f = c.faceOn; c.face(false);
+    for (const m of c.meshes) m.material = (q === "clean" || !m.userData?._embeddedPbr) ? L.mat : (L.charPbrMats.get(c.id) || L.mat);
+    if (c.mesh.userData?._embeddedPbr && c.pa) c.paints(...c.pa, c.skin);
+    c.layers(); if (f) c.face(true);
+  }
   const gw = wear(L.glass, q === "real");
-  for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh && !isVarMesh(n)) n.material = /_glass$/.test(n.name) ? gw : L.veh; });
+  for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh && !isVarMesh(n) && !n.userData?._embeddedPbr) n.material = /_glass$/.test(n.name) ? gw : L.veh; });
   for (const v of liveVehicles) v.object.traverse((n) => {
     if (!n.isMesh) return;
+    if (n.userData?._embeddedPbr) { n.material = wear(n.material, q === "real"); return; }
     if (isDecorMesh(n)) { n.material = wear(n.material, q === "real"); return; }
     n.material = isVarMesh(n) ? wear(n.material, q === "real") : (/_glass$/.test(n.name) ? gw : L.veh);
   });
   for (const cr of crowds) { cr.setShadows?.(q !== "clean"); const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }
   old.dispose(); oldV?.dispose(); oldC?.dispose(); oldCS?.dispose();
+  if (q === "real") {
+    invalidateCleanCatalog();
+    if (globalThis.document && L.partQuality) {
+      const lb = L;
+      for (const [k, pq] of [...lb.partQuality.entries()]) {
+        if (pq !== "clean" || !k.startsWith("people-") || k.startsWith("people-hair-") || k === "people-fun" || k === "people-base" || k.startsWith("people-lod1")) continue;
+        lb.parts.delete(k);
+        lb.partQuality.delete(k);
+        loadPart(k).then((ok) => {
+          if (!ok || L !== lb || lb.quality !== "real") return;
+          const cid = k.slice("people-".length);
+          const pbrMat = lb.charPbrMats.get(cid);
+          if (!pbrMat) return;
+          for (const c of live) {
+            if (c.lod || c.id !== cid) continue;
+            c.mesh.userData._embeddedPbr = true;
+            c.mesh.material = pbrMat;
+            if (c.pa) c.paints(...c.pa, c.skin);
+          }
+        });
+      }
+    }
+  }
 }
 export const charQuality = () => L?.quality || null;
 
@@ -786,7 +958,7 @@ class Character {
     if (this.build != null) this.object.scale.x *= BUILD[this.build] || 1;
     this.object.traverse((n) => { if (n.isSkinnedMesh) this.mesh = n; });
     this.mesh.frustumCulled = false; // (clips move limbs outside the bind-pose bounds; the figure is small)
-    this.mesh.material = L.mat;
+    this.mesh.material = (!this.mesh.userData?._embeddedPbr || L.quality === "clean") ? L.mat : (L.charPbrMats.get(this.id) || L.mat);
     this.meshes = [this.mesh];
     this.hairMesh = null; this.hairColor = o.hairColor || null;
     if (!this.lod && s.swap_hair) this.setHair(o.hair || s.hair);
@@ -826,7 +998,8 @@ class Character {
   /** Repaint (paint A, paint B as #rrggbb; the skin tone stays unless given). */
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
-    this.mesh.geometry = painted(this.tpl().get(this.id).mesh.geometry, a, b, skin);
+    const tplGeo = this.tpl().get(this.id).mesh.geometry;
+    this.mesh.geometry = (this.mesh.userData?._embeddedPbr && L.quality !== "clean") ? tplGeo : painted(tplGeo, a, b, skin);
     if (this.propObjs) for (const [p, o] of this.propObjs) {
       const t = L.props.get(p);
       if (t) o.geometry = this._propGeo(p, t.geometry, a, b, skin);
@@ -1120,6 +1293,7 @@ class Character {
   /** The face tier for this figure (real quality only; the player, the character dialog and locals within ~6 m):
    * a denser head with lids and close-range textures replaces LOD0's head skin. Loads on first use. */
   face(on) {
+    if (this.mesh?.userData?._embeddedPbr) { this.faceOn = false; return; }
     on = !!on && !this.lod && L.quality === "real";
     this.faceOn = on;
     if (!on) {
@@ -1239,17 +1413,93 @@ function addDoorDecals(parent, geo, mat, layout, { w, h, z = -0.04, yOffset = 0,
   }
 }
 
+const _qVehTmp = new Quaternion();
+const _eVehTmp = new Euler();
+const _vVehAxX = new Vector3(1, 0, 0);
+const _vVehAxY = new Vector3(0, 1, 0);
+const _vVehAxZ = new Vector3(0, 0, 1);
+
+function findVehNode(object, id, key) {
+  const exact = object.getObjectByName(`${id}_${key}`) || object.getObjectByName(key);
+  if (exact) return exact;
+  const sfx = `_${key}`;
+  let found = null;
+  object.traverse((n) => {
+    if (!found && (n.userData?.anchor === key || n.userData?.joint === key || n.name?.endsWith(sfx))) found = n;
+  });
+  return found;
+}
+
+function resolveDeployedQuat(node, u) {
+  if (Array.isArray(u?.deployedQuat) && u.deployedQuat.length === 4) {
+    return new Quaternion(u.deployedQuat[0], u.deployedQuat[1], u.deployedQuat[2], u.deployedQuat[3]).normalize();
+  }
+  if (Array.isArray(u?.deployedRot) && u.deployedRot.length >= 3) {
+    return new Quaternion().setFromEuler(new Euler(u.deployedRot[0], u.deployedRot[1], u.deployedRot[2], "XYZ"));
+  }
+  return node.quaternion.clone();
+}
+
+function applyVehJointSpin(node, restQ, axis, angle) {
+  if (!node) return;
+  if (axis === _vVehAxY && Math.abs(node.rotation.z) < 1e-5) { node.rotation.y = angle; return; }
+  if (axis === _vVehAxZ && Math.abs(node.rotation.y) < 1e-5) { node.rotation.z = angle; return; }
+  if (axis === _vVehAxX && Math.abs(node.rotation.y) < 1e-5 && Math.abs(node.rotation.z) < 1e-5) { node.rotation.x = angle; return; }
+  if (!restQ) return;
+  node.quaternion.copy(restQ).multiply(_qVehTmp.setFromAxisAngle(axis, angle));
+}
+
+function collectDoors(object, id) {
+  const prefix = `${id}_`;
+  const doors = new Map();
+  object.traverse((n) => {
+    const j = n.userData?.joint;
+    if (j !== "door" && j !== "trunk") return;
+    const key = n.name?.startsWith(prefix) ? n.name.slice(prefix.length) : (n.name || j);
+    doors.set(key, {
+      key,
+      node: n,
+      joint: j,
+      openAxis: n.userData.openAxis || "y",
+      openAngle: Number.isFinite(n.userData.openAngle) ? n.userData.openAngle : (j === "trunk" ? 0.9 : -0.9),
+      slideDir: Array.isArray(n.userData.slideDir) ? n.userData.slideDir : null,
+      restPos: n.position.clone(),
+      restQuat: n.quaternion.clone(),
+      open: 0,
+      target: 0,
+    });
+  });
+  return doors;
+}
+
+function applyDoorProgress(d) {
+  if (!d) return;
+  const t = d.open;
+  if (d.slideDir) {
+    const dist = t * d.openAngle;
+    d.node.position.set(
+      d.restPos.x + d.slideDir[0] * dist,
+      d.restPos.y + d.slideDir[1] * dist,
+      d.restPos.z + d.slideDir[2] * dist,
+    );
+    return;
+  }
+  const ax = d.openAxis === "x" ? _vVehAxX : d.openAxis === "z" ? _vVehAxZ : _vVehAxY;
+  d.node.quaternion.copy(d.restQuat).multiply(_qVehTmp.setFromAxisAngle(ax, d.openAngle * t));
+}
+
 function attachVehicleVariant(object, id, variant, o = {}) {
   for (let i = object.children.length - 1; i >= 0; i--) {
     if (/^_var_/.test(object.children[i].name)) object.remove(object.children[i]);
   }
+  const cls = o.baseClass || id;
   const livery = typeof o.livery === "string" ? o.livery : o.livery?.key || "";
-  if (!variant && id !== "bus" && !livery) return;
+  if (!variant && cls !== "bus" && !livery) return;
   const c = initVarCache();
   const qReal = L?.quality === "real";
   const layout = probeVehicleBodyLayout(object, id);
 
-  if (variant === "taxi" && id === "sedan") {
+  if (variant === "taxi" && (cls === "sedan" || cls === "suv")) {
     const isEvCyan = livery === "ev_cyan" || String(o.paint || "").toLowerCase() === "#00a89c";
     const isEmerald = livery === "emerald_taxi" || String(o.paint || "").toLowerCase() === "#1d7f46";
     const roofY = layout.roofY + 0.055;
@@ -1272,7 +1522,7 @@ function attachVehicleVariant(object, id, variant, o = {}) {
     const doorKey = isEvCyan ? "taxi_ev_door" : isEmerald ? "taxi_emerald_door" : "taxi_classic_door";
     addDoorDecals(livGroup, c.decalPlaneGeo, getLiveryDecalMaterial(doorKey), layout, { w: 1.34, h: 0.20, z: -0.05 });
     object.add(livGroup);
-  } else if (id === "bus") {
+  } else if (cls === "bus") {
     const livGroup = new Group();
     livGroup.name = "_var_livery";
     const paintLow = String(o.paint || "").toLowerCase();
@@ -1297,10 +1547,13 @@ function attachVehicleVariant(object, id, variant, o = {}) {
     hdr.scale.set(1.48, 0.20, 1);
     livGroup.add(hdr);
     object.add(livGroup);
-  } else if (variant === "delivery" && (id === "underbone" || id === "scooter")) {
+  } else if (variant === "delivery" && (cls === "underbone" || cls === "scooter")) {
     const isOrange = livery === "courier_orange" || String(o.paint || "").toLowerCase() === "#d4691c";
+    const seat2 = findVehNode(object, id, "seat2");
     const box = new Mesh(c.delivGeo, wear(isOrange ? c.delivOrangeMat : c.delivMat, qReal));
-    box.name = "_var_delivery"; box.position.set(0, 0.96, -0.58); box.castShadow = true;
+    box.name = "_var_delivery";
+    box.position.set(0, seat2 ? seat2.position.y + 0.16 : 0.96, seat2 ? Math.min(-0.56, seat2.position.z - 0.02) : -0.58);
+    box.castShadow = true;
     const lid = new Mesh(c.lidGeo, wear(c.lidMat, qReal));
     lid.position.set(0, 0.18, 0);
     box.add(lid);
@@ -1313,7 +1566,7 @@ function attachVehicleVariant(object, id, variant, o = {}) {
       box.add(sd);
     }
     object.add(box);
-  } else if (variant === "police" && (id === "sedan" || id === "suv")) {
+  } else if (variant === "police" && (cls === "sedan" || cls === "suv")) {
     const y = layout.roofY + 0.045;
     const g = new Group(); g.name = "_var_police";
     const bar = new Group(); bar.position.set(0, y, 0.12);
@@ -1323,7 +1576,7 @@ function attachVehicleVariant(object, id, variant, o = {}) {
     g.add(bar);
     addDoorDecals(g, c.decalPlaneGeo, getLiveryDecalMaterial("police_door"), layout, { w: 1.34, h: 0.20, z: -0.05 });
     object.add(g);
-  } else if (variant === "police_moto" && (id === "underbone" || id === "scooter")) {
+  } else if (variant === "police_moto" && (cls === "underbone" || cls === "scooter")) {
     const g = new Group(); g.name = "_var_police";
     const mast = new Mesh(c.motoMastGeo, wear(c.motoMastMat, qReal));
     mast.position.set(0, 0.92, -0.74); mast.castShadow = true;
@@ -1352,14 +1605,40 @@ function attachVehicleVariant(object, id, variant, o = {}) {
 
 export function vehicle(id, o = {}) {
   if (!L) return null;
-  const spec = L.m.vehicles[id], object = L.vehicles.get(id).clone(true), paint = o.paint || spec.paint;
-  const gw = wear(L.glass, L.quality === "real");
+  let resolvedId = id;
+  let spec = L.m.vehicles[resolvedId];
+  let tpl = spec ? L.vehicles.get(resolvedId) : null;
+  let catalogHandle = null;
+  if (!tpl) {
+    catalogHandle = acquireCatalogVehicle(resolvedId);
+    if (catalogHandle) {
+      tpl = catalogHandle.object;
+      spec = catalogHandle.spec;
+    } else if (o.fallbackKind && L.vehicles.has(o.fallbackKind)) {
+      resolvedId = o.fallbackKind;
+      spec = L.m.vehicles[resolvedId];
+      tpl = L.vehicles.get(resolvedId);
+    }
+  }
+  if (!spec || !tpl) return null;
+  const object = tpl.clone(true);
+  const baseClass = spec.class || resolvedId;
+  const paint = o.paint || spec.paint;
+  const qReal = L.quality === "real";
+  const gw = wear(L.glass, qReal);
   object.traverse((n) => {
     if (!n.isMesh) return;
-    if (n.userData.tint?.includes(1)) n.geometry = painted(n.geometry, paint, null);
-    n.material = /_glass$/.test(n.name) ? gw : L.veh;
+    if (n.userData?._embeddedPbr) {
+      n.material = wear(n.material, qReal);
+      return;
+    }
+    const isGlass = /_glass$/i.test(n.name) || /_glass$/i.test(String(n.userData?.part || "")) || n.userData?.part === "glass";
+    if (!isGlass && (n.userData?.tint?.includes(1) || (!n.userData?.tint && (n.geometry?.userData?._tintMask & 2)))) {
+      n.geometry = painted(n.geometry, paint, null);
+    }
+    n.material = isGlass ? gw : L.veh;
   });
-  attachVehicleVariant(object, id, o.variant, o);
+  attachVehicleVariant(object, resolvedId, o.variant, { ...o, baseClass });
   const isPolice = o.variant === "police" || o.variant === "police_moto" || o.variant === "ambulance";
   let beaconActive = !!o.beacon, beaconTime = o.beaconPhase || 0;
   const syncBeacon = () => {
@@ -1370,31 +1649,75 @@ export function vehicle(id, o = {}) {
     return phase;
   };
   if (isPolice) syncBeacon();
-  const get = (k) => object.getObjectByName(`${id}_${k}`);
+  const get = (k) => findVehNode(object, resolvedId, k);
   const steer = spec.steer ? get("steer") : null, steering = spec.steering ? get("steering") : null;
   const crank = spec.crank ? get("crank") : null;
   const pedalL = crank ? get("pedal_L") : null, pedalR = crank ? get("pedal_R") : null;
+  const kickstand = spec.kickstand || spec.isCatalog ? get("kickstand") : null;
+  const steerRestQ = steer ? steer.quaternion.clone() : null;
+  const steeringRestQ = steering ? steering.quaternion.clone() : null;
+  const crankRestQ = crank ? crank.quaternion.clone() : null;
+  const pedalLRestQ = pedalL ? pedalL.quaternion.clone() : null;
+  const pedalRRestQ = pedalR ? pedalR.quaternion.clone() : null;
+  const kickRestQ = kickstand ? kickstand.quaternion.clone() : null;
+  const kickDeployedQ = kickstand ? resolveDeployedQuat(kickstand, kickstand.userData) : null;
+  const kickLeanRz = Number.isFinite(kickstand?.userData?.leanRz) ? kickstand.userData.leanRz
+    : (Number.isFinite(spec.kickstand?.lean_rz) ? spec.kickstand.lean_rz : -0.145);
+  let kickTarget = 0, kickBlend = 0;
   let crankSpin = 0;
+  const doors = collectDoors(object, resolvedId);
+
+  object.userData.anchors = spec.anchors || object.userData.anchors || {};
   object.userData.pedals = crank && pedalL && pedalR ? { crank, L: pedalL, R: pedalR } : null;
   object.userData.controls = {
     steer: steer || null,
     steering: steering || null,
-    steerRestQ: steer ? steer.quaternion.clone() : null,
-    steeringRestQ: steering ? steering.quaternion.clone() : null,
+    steerRestQ,
+    steeringRestQ,
   };
-  const wheels = spec.wheels.map((w) => {
+  const wheels = (spec.wheels || []).map((w) => {
     const node = get(w.node);
+    if (!node) return null;
     node.rotation.order = "YXZ";
-    return { node, r: w.r, steer: w.steer && node.parent !== steer, spin: 0 };
-  });
+    return { node, r: w.r || 0.3, steer: !!(w.steer && node.parent !== steer), spin: 0 };
+  }).filter(Boolean);
   const seats = {};
-  for (const k in spec.anchors) seats[k] = get(k);
+  for (const k in spec.anchors) {
+    if (!spec.seats?.[k] && k !== "seat" && !/^seat\d+$/.test(k)) continue;
+    seats[k] = get(k);
+  }
   // HOOK: veh_lights
-  const setLights = attachVehLights(object, id, spec);
-  let plateInfo = o.plateSpec ? attachVehiclePlates(object, id, o.plateSpec, { variant: o.variant, frontBadge: o.frontBadge }) : null;
-  let badgeInfo = attachVehicleBadges(object, id, { modelSpec: o.modelSpec, variant: o.variant, livery: o.livery });
+  const setLights = attachVehLights(object, resolvedId, spec);
+  const plateAllowed = baseClass !== "bicycle" && baseClass !== "xuong" && baseClass !== "boat_motor";
+  let plateInfo = plateAllowed && o.plateSpec ? attachVehiclePlates(object, resolvedId, o.plateSpec, { variant: o.variant, frontBadge: o.frontBadge }) : null;
+  const skipCatalogAiBadge = spec.isCatalog && spec.tier === "ai_mv" && !o.forceBadge;
+  const badgeBrandSpec = spec.brand && !o.modelSpec?.brand ? { ...(o.modelSpec || {}), brand: spec.brand, modelId: o.modelSpec?.modelId || resolvedId } : o.modelSpec;
+  let badgeInfo = skipCatalogAiBadge ? null : attachVehicleBadges(object, resolvedId, { modelSpec: badgeBrandSpec, variant: o.variant, livery: o.livery });
   const v = {
-    object, spec, wheels, steer, steering, crank, pedalL, pedalR, seats, watercraft: !!spec.watercraft,
+    object, spec, wheels, steer, steering, crank, pedalL, pedalR, kickstand, doors, seats,
+    watercraft: !!spec.watercraft,
+    isCatalog: !!spec.isCatalog,
+    catalogId: spec.isCatalog ? resolvedId : null,
+    get kickstandLean() { return kickstand && kickBlend > 0 ? kickLeanRz * kickBlend : 0; },
+    setKickstand(deployed = true, immediate = false) {
+      if (!kickstand || !kickRestQ || !kickDeployedQ) return 0;
+      kickTarget = deployed ? 1 : 0;
+      if (immediate) {
+        kickBlend = kickTarget;
+        kickstand.quaternion.copy(kickRestQ).slerp(kickDeployedQ, kickBlend);
+      }
+      return v.kickstandLean;
+    },
+    setDoorOpen(which = "door_fl", amount = 1, immediate = false) {
+      const targetKey = which === "driver"
+        ? (doors.has("door_fl") ? "door_fl" : doors.has("door_f") ? "door_f" : doors.keys().next().value)
+        : which;
+      const d = doors.get(targetKey);
+      if (!d) return false;
+      d.target = Math.max(0, Math.min(1, amount));
+      if (immediate) { d.open = d.target; applyDoorProgress(d); }
+      return true;
+    },
     setBeacon(on = true, t = null) {
       beaconActive = !!on;
       if (t != null) beaconTime = t;
@@ -1402,16 +1725,20 @@ export function vehicle(id, o = {}) {
     },
     setLights,
     setPlate(plateSpec, pOpts = {}) {
-      plateInfo = attachVehiclePlates(object, id, plateSpec, { variant: o.variant, frontBadge: o.frontBadge, ...pOpts });
+      if (!plateAllowed || !plateSpec) return null;
+      plateInfo = attachVehiclePlates(object, resolvedId, plateSpec, { variant: o.variant, frontBadge: o.frontBadge, ...pOpts });
       return plateInfo;
     },
     setBadges(bOpts = {}) {
-      badgeInfo = attachVehicleBadges(object, id, { modelSpec: o.modelSpec, variant: o.variant, livery: o.livery, ...bOpts });
+      if (skipCatalogAiBadge && !bOpts.force) return null;
+      badgeInfo = attachVehicleBadges(object, resolvedId, { modelSpec: badgeBrandSpec, variant: o.variant, livery: o.livery, ...bOpts });
       return badgeInfo;
     },
     setLivery(variant = o.variant, livery = o.livery, liveryPaint = o.paint ?? paint, modelSpec = o.modelSpec) {
-      attachVehicleVariant(object, id, variant, { ...o, variant, livery, paint: liveryPaint, modelSpec });
-      badgeInfo = attachVehicleBadges(object, id, { modelSpec, variant, livery });
+      attachVehicleVariant(object, resolvedId, variant, { ...o, baseClass, variant, livery, paint: liveryPaint, modelSpec });
+      if (!skipCatalogAiBadge) {
+        badgeInfo = attachVehicleBadges(object, resolvedId, { modelSpec: modelSpec || badgeBrandSpec, variant, livery });
+      }
     },
     get plate() { return plateInfo?.spec || null; },
     get badge() { return badgeInfo?.brand || null; },
@@ -1428,21 +1755,33 @@ export function vehicle(id, o = {}) {
         w.node.rotation.x = w.spin;
         if (w.steer) w.node.rotation.y = steerAngle;
       }
-      if (steer) steer.rotation.y = steerAngle;
-      if (steering) steering.rotation.z = -steerAngle * 3;
+      applyVehJointSpin(steer, steerRestQ, _vVehAxY, steerAngle);
+      applyVehJointSpin(steering, steeringRestQ, _vVehAxZ, -steerAngle * 3);
       if (crank) {
         if (typeof pedalPhase === "number") crankSpin = pedalPhase;
         else if (pedalPhase !== null && Math.abs(speed) > 0.35) crankSpin = (crankSpin + (speed * dt) / 0.62) % (Math.PI * 2);
-        crank.rotation.x = crankSpin;
-        if (pedalL) pedalL.rotation.x = -crankSpin;
-        if (pedalR) pedalR.rotation.x = -crankSpin;
+        applyVehJointSpin(crank, crankRestQ, _vVehAxX, crankSpin);
+        applyVehJointSpin(pedalL, pedalLRestQ, _vVehAxX, -crankSpin);
+        applyVehJointSpin(pedalR, pedalRRestQ, _vVehAxX, -crankSpin);
+      }
+      if (kickstand && Math.abs(kickTarget - kickBlend) > 1e-4) {
+        kickBlend += (kickTarget - kickBlend) * Math.min(1, Math.max(dt, 0.016) * 10);
+        if (Math.abs(kickTarget - kickBlend) <= 1e-4) kickBlend = kickTarget;
+        kickstand.quaternion.copy(kickRestQ).slerp(kickDeployedQ, kickBlend);
+      }
+      for (const d of doors.values()) {
+        if (Math.abs(d.target - d.open) > 1e-4) {
+          d.open += (d.target - d.open) * Math.min(1, Math.max(dt, 0.016) * 10);
+          if (Math.abs(d.target - d.open) <= 1e-4) d.open = d.target;
+          applyDoorProgress(d);
+        }
       }
       if (isPolice) {
         beaconTime += dt;
         syncBeacon();
       }
     },
-    dispose() { liveVehicles.delete(v); object.removeFromParent(); },
+    dispose() { liveVehicles.delete(v); catalogHandle?.release?.(); object.removeFromParent(); },
   };
   liveVehicles.add(v);
   return v;

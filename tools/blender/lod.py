@@ -628,4 +628,5 @@ def main():
         print(f"  {n}: " + ", ".join(f"L{lv} {v['tris']}" for lv, v in s["lods"].items()))
 
 
-main()
+if __name__ == "__main__":
+    main()

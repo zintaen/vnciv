@@ -225,14 +225,19 @@ class WebBinariesTest(unittest.TestCase):
             (root / "data").mkdir()
             (root / "web/assets/game/tex").mkdir(parents=True)
             ignored_new = root / "web/assets/game/tex/trim_new.ktx2"
+            ignored_small = root / "web/assets/game/chars/people-small.glb.gz"
+            ignored_small.parent.mkdir(parents=True, exist_ok=True)
             small_new = root / "web/assets/game/tex/tiny.webp"
             body_new = os.urandom(store.WEB_MIN + 42)
+            body_small = b"small-char-pack"
             ignored_new.write_bytes(body_new)
+            ignored_small.write_bytes(body_small)
             small_new.write_bytes(b"small")
 
-            # Seed .gitignore with ignored_new and a missing R2-hosted file (cdn_only), plus obsolete entry only in old manifest
+            # Seed .gitignore with ignored_new, small ignored char pack, and a missing R2-hosted file (cdn_only)
             (root / ".gitignore").write_text(
                 "/web/assets/game/tex/trim_new.ktx2\n"
+                "/web/assets/game/chars/people-small.glb.gz\n"
                 "/web/assets/game/cdn_only.glb.gz\n"
             )
             (root / "data/web-assets.json").write_text(json.dumps({
@@ -246,9 +251,88 @@ class WebBinariesTest(unittest.TestCase):
             man = store.web_scan(root)["files"]
             self.assertIn("web/assets/game/tex/trim_new.ktx2", man)
             self.assertEqual(man["web/assets/game/tex/trim_new.ktx2"]["bytes"], len(body_new))
+            self.assertIn("web/assets/game/chars/people-small.glb.gz", man)
+            self.assertEqual(man["web/assets/game/chars/people-small.glb.gz"]["bytes"], len(body_small))
             self.assertNotIn("web/assets/game/tex/tiny.webp", man)
             self.assertIn("web/assets/game/cdn_only.glb.gz", man, "R2-hosted .gitignore entry missing locally stays listed")
             self.assertNotIn("web/assets/game/obsolete_deleted.webp", man, "deleted entry absent from disk and .gitignore is pruned")
+
+    def test_scan_glob_gitignore_and_parallel_verify(self):
+        """Glob patterns in .gitignore match <WEB_MIN on-disk files, preserve absent CDN entries, prune old packs, and web_verify checks concurrently."""
+        import hashlib
+        import threading
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "data").mkdir()
+            vdir = root / "web/assets/game/vehicles"
+            vdir.mkdir(parents=True)
+            small_bike = vdir / "veh-xedap_thongnhat.glb.gz"
+            small_bike.write_bytes(b"small-standalone-bike")
+            small_moto = vdir / "veh-wave_alpha.glb.gz"
+            small_moto.write_bytes(b"small-standalone-moto")
+            non_matching = vdir / "other.glb.gz"
+            non_matching.write_bytes(b"too-small-and-unlisted")
+
+            (root / ".gitignore").write_text("/web/assets/game/vehicles/veh-*.glb.gz\n")
+            (root / "data/web-assets.json").write_text(json.dumps({
+                "cdn": store.WEB_CDN,
+                "files": {
+                    "web/assets/game/vehicles/veh-car_mazda_3.glb.gz": {
+                        "sha256": "c" * 64,
+                        "bytes": 12345,
+                        "name": "c" * 20 + ".glb.gz",
+                    },
+                    "web/assets/game/vehicles/veh_01_bicycles.glb.gz": {
+                        "sha256": "d" * 64,
+                        "bytes": store.WEB_MIN + 50,
+                        "name": "d" * 20 + ".glb.gz",
+                    },
+                },
+            }))
+
+            self.assertIn("web/assets/game/vehicles/veh-*.glb.gz", store.ignored_web_assets(root))
+            man = store.web_scan(root)["files"]
+            self.assertIn("web/assets/game/vehicles/veh-xedap_thongnhat.glb.gz", man)
+            self.assertIn("web/assets/game/vehicles/veh-wave_alpha.glb.gz", man)
+            self.assertNotIn("web/assets/game/vehicles/other.glb.gz", man)
+            self.assertIn("web/assets/game/vehicles/veh-car_mazda_3.glb.gz", man, "glob-ignored CDN file missing locally stays listed")
+            self.assertNotIn("web/assets/game/vehicles/veh_01_bicycles.glb.gz", man, "obsolete monolithic pack not in .gitignore is pruned")
+
+            # Parallel web_verify preserves order & keeps fetch mockable across multiple entries
+            payload_ok = b"ok-bytes"
+            sha_ok = hashlib.sha256(payload_ok).hexdigest()
+            (root / "data/web-assets.json").write_text(json.dumps({
+                "cdn": "https://cdn.example/",
+                "files": {
+                    f"web/assets/game/vehicles/veh-v{i}.glb.gz": {
+                        "sha256": sha_ok if i % 2 == 0 else "0" * 64,
+                        "bytes": len(payload_ok),
+                        "name": f"blob_{i}.glb.gz",
+                    }
+                    for i in range(6)
+                },
+            }))
+            seen_threads = set()
+            lock = threading.Lock()
+            old_fetch = store.fetch
+
+            def fake_fetch(url):
+                with lock:
+                    seen_threads.add(threading.get_ident())
+                if url.endswith("blob_3.glb.gz"):
+                    return None
+                return payload_ok
+
+            store.fetch = fake_fetch
+            try:
+                bad = store.web_verify(root)
+            finally:
+                store.fetch = old_fetch
+            self.assertEqual(len(bad), 3)
+            self.assertIn("missing on https://cdn.example/blob_3.glb.gz", bad[1])
+            self.assertIn("wrong bytes at https://cdn.example/blob_1.glb.gz", bad[0])
+            self.assertIn("wrong bytes at https://cdn.example/blob_5.glb.gz", bad[2])
 
     def test_dev_archives(self):
         """pull --dev's list: every archive the tile manifests name (nested at any depth), once per dev_url."""

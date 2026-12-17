@@ -1,31 +1,31 @@
 {
  "pack": {
   "file": "animals.glb.gz",
-  "bytes": 186470,
-  "glb_bytes": 471496,
+  "bytes": 508575,
+  "glb_bytes": 880692,
   "assets": [
-   "buffalo",
    "duck",
    "egret",
-   "dog",
-   "chicken"
+   "chicken",
+   "buffalo",
+   "dog"
   ]
  },
  "assets": {
   "buffalo": {
    "pack": "animals",
    "size": [
-    1.38,
-    1.7,
-    2.95
+    1.03,
+    1.68,
+    2.76
    ],
    "min": [
-    -0.691,
-    -0.004,
-    -1.168
+    -0.511,
+    -0.005,
+    -1.377
    ],
-   "verts": 4254,
-   "tris": 2458,
+   "verts": 12948,
+   "tris": 11999,
    "tint": [],
    "note": "con trâu: grey water buffalo with swept-back horns, ~2.6 m",
    "pbr": true,
@@ -61,7 +61,8 @@
      "buffalo",
      0
     ]
-   }
+   },
+   "standalone_file": "entities/buffalo.glb.gz"
   },
   "chicken": {
    "pack": "animals",
@@ -102,22 +103,23 @@
     ],
     "share": null,
     "sticker": null
-   }
+   },
+   "standalone_file": "entities/chicken.glb.gz"
   },
   "dog": {
    "pack": "animals",
    "size": [
-    0.25,
-    0.67,
-    0.81
+    0.27,
+    0.75,
+    0.85
    ],
    "min": [
-    -0.124,
-    0.008,
-    -0.306
+    -0.136,
+    -0.003,
+    -0.426
    ],
-   "verts": 4699,
-   "tris": 1924,
+   "verts": 11177,
+   "tris": 10000,
    "tint": [],
    "note": "chó ta: tan village dog with a curled tail, ~0.7 m",
    "pbr": true,
@@ -139,7 +141,8 @@
     ],
     "share": null,
     "sticker": null
-   }
+   },
+   "standalone_file": "entities/dog.glb.gz"
   },
   "duck": {
    "pack": "animals",
@@ -185,7 +188,8 @@
     ],
     "share": null,
     "sticker": null
-   }
+   },
+   "standalone_file": "entities/duck.glb.gz"
   },
   "egret": {
    "pack": "animals",
@@ -231,7 +235,8 @@
      "egret",
      0
     ]
-   }
+   },
+   "standalone_file": "entities/egret.glb.gz"
   }
  },
  "lod": {
@@ -239,38 +244,38 @@
    "pack": "animals",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.506,
+   "radius": 1.443,
    "lods": [
     {
      "level": 0,
      "file": "animals.glb.gz",
-     "tris": 2458,
-     "verts": 4254,
-     "bytes": 186470,
+     "tris": 11999,
+     "verts": 12948,
+     "bytes": 508575,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals-l1.glb.gz",
-     "tris": 1228,
-     "verts": 1241,
-     "bytes": 69857,
+     "tris": 5999,
+     "verts": 9915,
+     "bytes": 286621,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals-l2.glb.gz",
-     "tris": 490,
-     "verts": 594,
-     "bytes": 31247,
+     "tris": 2398,
+     "verts": 4604,
+     "bytes": 130124,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals-l3.glb.gz",
-     "tris": 146,
-     "verts": 235,
-     "bytes": 12644,
+     "tris": 924,
+     "verts": 2009,
+     "bytes": 55322,
      "screen": 0
     }
    ]
@@ -286,7 +291,7 @@
      "file": "animals.glb.gz",
      "tris": 1950,
      "verts": 4151,
-     "bytes": 186470,
+     "bytes": 508575,
      "screen": 0.25
     },
     {
@@ -294,7 +299,7 @@
      "file": "lod/animals-l1.glb.gz",
      "tris": 974,
      "verts": 1066,
-     "bytes": 69857,
+     "bytes": 286621,
      "screen": 0.1
     },
     {
@@ -302,7 +307,7 @@
      "file": "lod/animals-l2.glb.gz",
      "tris": 390,
      "verts": 497,
-     "bytes": 31247,
+     "bytes": 130124,
      "screen": 0.04
     },
     {
@@ -310,7 +315,7 @@
      "file": "lod/animals-l3.glb.gz",
      "tris": 132,
      "verts": 254,
-     "bytes": 12644,
+     "bytes": 55322,
      "screen": 0
     }
    ]
@@ -319,38 +324,38 @@
    "pack": "animals",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.473,
+   "radius": 0.531,
    "lods": [
     {
      "level": 0,
      "file": "animals.glb.gz",
-     "tris": 1924,
-     "verts": 4699,
-     "bytes": 186470,
+     "tris": 10000,
+     "verts": 11177,
+     "bytes": 508575,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals-l1.glb.gz",
-     "tris": 962,
-     "verts": 1342,
-     "bytes": 69857,
+     "tris": 5460,
+     "verts": 8989,
+     "bytes": 286621,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals-l2.glb.gz",
-     "tris": 384,
-     "verts": 513,
-     "bytes": 31247,
+     "tris": 2352,
+     "verts": 4482,
+     "bytes": 130124,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals-l3.glb.gz",
-     "tris": 114,
-     "verts": 206,
-     "bytes": 12644,
+     "tris": 936,
+     "verts": 1920,
+     "bytes": 55322,
      "screen": 0
     }
    ]
@@ -366,7 +371,7 @@
      "file": "animals.glb.gz",
      "tris": 1744,
      "verts": 4072,
-     "bytes": 186470,
+     "bytes": 508575,
      "screen": 0.25
     },
     {
@@ -374,7 +379,7 @@
      "file": "lod/animals-l1.glb.gz",
      "tris": 872,
      "verts": 1154,
-     "bytes": 69857,
+     "bytes": 286621,
      "screen": 0.1
     },
     {
@@ -382,7 +387,7 @@
      "file": "lod/animals-l2.glb.gz",
      "tris": 348,
      "verts": 470,
-     "bytes": 31247,
+     "bytes": 130124,
      "screen": 0.04
     },
     {
@@ -390,7 +395,7 @@
      "file": "lod/animals-l3.glb.gz",
      "tris": 104,
      "verts": 178,
-     "bytes": 12644,
+     "bytes": 55322,
      "screen": 0
     }
    ]
@@ -406,7 +411,7 @@
      "file": "animals.glb.gz",
      "tris": 1678,
      "verts": 3146,
-     "bytes": 186470,
+     "bytes": 508575,
      "screen": 0.25
     },
     {
@@ -414,7 +419,7 @@
      "file": "lod/animals-l1.glb.gz",
      "tris": 838,
      "verts": 969,
-     "bytes": 69857,
+     "bytes": 286621,
      "screen": 0.1
     },
     {
@@ -422,7 +427,7 @@
      "file": "lod/animals-l2.glb.gz",
      "tris": 334,
      "verts": 354,
-     "bytes": 31247,
+     "bytes": 130124,
      "screen": 0.04
     },
     {
@@ -430,7 +435,7 @@
      "file": "lod/animals-l3.glb.gz",
      "tris": 100,
      "verts": 142,
-     "bytes": 12644,
+     "bytes": 55322,
      "screen": 0
     }
    ]

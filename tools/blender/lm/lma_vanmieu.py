@@ -28,12 +28,12 @@ def lma_vanmieu(A, L):
     brick = mat_add("vm_brick", "#7a4634", 0.92, 0.0, "brick")  # gạch vồ walls
     brick_moss = mat_add("vm_brick_moss", "#5d5240", 0.95, 0.0, "moss")  # their damp foot
     stele = mat_add("vm_stele", "#8a877e", 0.85, 0.0, "stone")  # blue-grey stone of the stelae and tortoises
-    lacq = mat_add("vm_lacquer", "#8c2a1d", 0.45, 0.0, "lacquer")  # the red-lacquered columns and timber
+    lacq = mat_add("vm_lacquer", "#8c2a1d", 0.22, 0.0, "lacquer")  # the red-lacquered columns and timber
     door = mat_add("vm_door", "#5a3524", 0.6, 0.0, "wood")  # the plank doors
     pave = mat_add("vm_paving", "#9c8e7c", 0.85, 0.0, "paving")  # Bát Tràng brick paving of the walks
     lawn = mat_add("vm_lawn", "#6b8a4a", 0.95, 0.0, "moss")
     stone = mat_add("vm_stone", "#9a978e", 0.85, 0.0, "stone")
-    gold = mat_add("vm_gilt", "#b8923a", 0.35, 0.8, "gilt")
+    gold = mat_add("vm_gilt", "#b8923a", 0.24, 0.92, "gilt")
     c = anchor(A, S, "way/1582902103")
     A.front = radians(201.3)
     F = frame(A.front)

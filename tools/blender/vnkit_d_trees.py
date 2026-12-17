@@ -21,7 +21,7 @@ def _tr_life(name, cls, regions, where, months=None, share=0.2, sticker=None, pa
                   "group": None, "share": share, "sticker": sticker, **({"paints": paints} if paints else {}), **({"bloom": months} if bloom else {})}
 
 
-def _cr(A, rnd, cx, cy, cz, rx, ry, rz, n, cols, rmin=0.45, rmax=0.7, squash=0.8, tint=0, seg=(6, 4)):
+def _cr(A, rnd, cx, cy, cz, rx, ry, rz, n, cols, rmin=0.45, rmax=0.7, squash=0.8, tint=0, seg=(6, 4), rough=0.48):
     """n leaf blobs inside an ellipsoid (vnkit crown() with a tint and a cheaper blob option)."""
     for _ in range(n):
         while True:
@@ -29,7 +29,7 @@ def _cr(A, rnd, cx, cy, cz, rx, ry, rz, n, cols, rmin=0.45, rmax=0.7, squash=0.8
             if u * u + v * v + w * w <= 1:
                 break
         A.add(blob(min(rx, rz) * rnd.uniform(rmin, rmax), *seg), W if tint else rnd.choice(cols),
-              M(cx + u * rx * 0.75, cy + v * ry * 0.7, cz + w * rz * 0.75, 0, rnd.uniform(0, 6.28), 0, 1, squash, 1), tint=tint)
+              M(cx + u * rx * 0.75, cy + v * ry * 0.7, cz + w * rz * 0.75, 0, rnd.uniform(0, 6.28), 0, 1, squash, 1), tint=tint, rough=rough)
 
 
 def _limb(A, p0, p1, r0, r1, col, seg=5):
@@ -340,15 +340,15 @@ def _karst(A, rnd, x, z, h, r, veg):
             rr = r * f * (jit[i] * 0.7 + rnd.uniform(0.85, 1.15) * 0.3)
             sec.append((x + sin(a) * rr, h * t, z + cos(a) * rr))
         secs.append(sec)
-    A.add(loft(secs[:3]), "#5e5f58")  # wet, darker tidal notch
-    A.add(loft(secs[2:]), "#a3a29a")
+    A.add(loft(secs[:3]), "#4b4e45", rough=0.28)  # wet, mossy glossy tidal notch
+    A.add(loft(secs[2:]), "#9e9c94", rough=0.92)
     for _ in range(veg):  # scrub on the top and clinging to ledges
         k = rnd.choice((4, 5, 6, 7, 7, 8))
         i = rnd.randrange(seg)
         p = secs[k][i]
         A.add(blob(r * rnd.uniform(0.18, 0.28), 5, 3), rnd.choice(["#3f6e34", "#4a7a3a", "#5a8a42", "#35602e"]),
-              M(p[0], p[1], p[2], 0, rnd.uniform(0, 6), 0, 1, 0.55, 1))
-    A.add(blob(r * 0.45, 6, 3), "#4a7a3a", M(x, h * 0.98, z, 0, 0, 0, 1, 0.35, 1))
+              M(p[0], p[1], p[2], 0, rnd.uniform(0, 6), 0, 1, 0.55, 1), rough=0.48)
+    A.add(blob(r * 0.45, 6, 3), "#4a7a3a", M(x, h * 0.98, z, 0, 0, 0, 1, 0.35, 1), rough=0.48)
 
 
 @asset("karst_tower", PK, note="núi đá vôi (Hạ Long / Tràng An / Hà Giang): a steep fluted grey limestone tower with a dark "
@@ -385,29 +385,29 @@ def terrace_slope(A):
     for k in range(9):
         ro = 31 - k * 2.6
         y = 1.3 * (k + 1)
-        A.add(_band(ro - 2.6, ro, -0.75, 0.75, 0, y - 0.1, 10, cz, 0.03), "#8a6a42")
-        A.add(_band(ro - 2.6, ro - 0.25, -0.75, 0.75, y - 0.1, y, 10, cz, 0.03), W, tint=1)
-    _cr(A, rnd, 0, 12.5, cz + 6, 7, 2.5, 4, 10, DKG, 0.4, 0.6, 0.7, seg=(5, 3))
+        A.add(_band(ro - 2.6, ro, -0.75, 0.75, 0, y - 0.1, 10, cz, 0.03), "#7b5e3c", rough=0.84)
+        A.add(_band(ro - 2.6, ro - 0.25, -0.75, 0.75, y - 0.1, y, 10, cz, 0.03), W, tint=1, rough=0.22)
+    _cr(A, rnd, 0, 12.5, cz + 6, 7, 2.5, 4, 14, DKG, 0.4, 0.65, 0.7, seg=(5, 3), rough=0.46)
 
 
 def _aerator(A, x, z, ry, n=4):
     """Paddle-wheel aerator: a shaft with n paddle wheels, two floats and a motor box, sitting on the water."""
     L = n * 1.0 + 0.6
-    A.add(cyl(0.04, 0.04, L, 5), "#3a3f44", M(x, 0.35, z, 0, ry, pi / 2))
+    A.add(cyl(0.04, 0.04, L, 5), "steel_dark", M(x, 0.35, z, 0, ry, pi / 2))
     for i in range(n):
         o = -L / 2 + 0.8 + i * 1.0
-        A.add(cyl(0.35, 0.35, 0.18, 8), "#2a62b0", M(x + cos(ry) * o, 0.35, z - sin(ry) * o, 0, ry, pi / 2))
+        A.add(cyl(0.35, 0.35, 0.18, 8), "plastic_blue", M(x + cos(ry) * o, 0.35, z - sin(ry) * o, 0, ry, pi / 2))
     for s in (-1, 1):
-        A.add(capsule(0.14, 0.7, 6, 2), "#e8e4da", M(x + cos(ry) * s * L / 2, 0.12, z - sin(ry) * s * L / 2, pi / 2, ry, 0))
-    A.add(box(0.5, 0.35, 0.4), "#c8302a", M(x - cos(ry) * L / 2, 0.45, z + sin(ry) * L / 2, 0, ry, 0))
-    A.add(box(L * 0.8, 0.02, 1.2), "#e9f2f0", M(x - sin(ry) * 0.8, 0.07, z - cos(ry) * 0.8, 0, ry, 0))  # foam wake
+        A.add(capsule(0.14, 0.7, 6, 2), "paint_matte", M(x + cos(ry) * s * L / 2, 0.12, z - sin(ry) * s * L / 2, pi / 2, ry, 0), rough=0.38)
+    A.add(box(0.5, 0.35, 0.4), "plastic_red", M(x - cos(ry) * L / 2, 0.45, z + sin(ry) * L / 2, 0, ry, 0))
+    A.add(box(L * 0.8, 0.02, 1.2), "#e9f2f0", M(x - sin(ry) * 0.8, 0.07, z - cos(ry) * 0.8, 0, ry, 0), rough=0.22)  # foam wake
 
 
-def _pond(A, w, l, bank, water="#4a6a52", bank_col="#7a6a4a"):
+def _pond(A, w, l, bank, water="#4a6a52", bank_col="#7a6a4a", bank_rough=0.84):
     for s in (-1, 1):
-        A.add(box(w + 2 * bank, 0.5, bank), bank_col, M(0, 0.25, s * (l + bank) / 2))
-        A.add(box(bank, 0.5, l), bank_col, M(s * (w + bank) / 2, 0.25, 0))
-    A.add(box(w, 0.1, l), water, M(0, 0.05, 0))
+        A.add(box(w + 2 * bank, 0.5, bank), bank_col, M(0, 0.25, s * (l + bank) / 2), rough=bank_rough)
+        A.add(box(bank, 0.5, l), bank_col, M(s * (w + bank) / 2, 0.25, 0), rough=bank_rough)
+    A.add(box(w, 0.1, l), water, M(0, 0.05, 0), rough=0.04)
 
 
 @asset("fish_pond", PK, note="ao cá: a 16 x 12 m village fish pond with earth banks, a bamboo jetty and one paddle-wheel aerator")
@@ -426,46 +426,61 @@ def fish_pond(A):
 @asset("shrimp_pond", PK, note="ao tôm (Cà Mau / Bạc Liêu): a 20 x 20 m shrimp pond with plastic-lined banks and two paddle-wheel "
        "aerators churning foam, a feeding tray pole")
 def shrimp_pond(A):
-    _pond(A, 18, 18, 1.4, "#5a7a6a", "#2b2c2c")
+    _pond(A, 18, 18, 1.4, "#5a7a6a", "#2b2c2c", bank_rough=0.38)
     _aerator(A, -3, -4, 0.0, 5)
     _aerator(A, 3, 4, pi, 5)
     A.add(cyl(0.04, 0.04, 1.5, 4), "bamboo", M(7, 0.6, -7))
-    A.add(cyl(0.4, 0.4, 0.05, 8), "#2a2622", M(7, 0.15, -7))
+    A.add(cyl(0.4, 0.4, 0.05, 8), "plastic_black", M(7, 0.15, -7))
 
 
 @asset("salt_field", PK, note="ruộng muối (Sa Huỳnh / Bạc Liêu / Hòn Khói): a ~18 x 16 m grid of shallow evaporation pans on low "
-       "dykes, brine, white crusts and white salt heaps")
+       "dykes, mirror brine pans, salt crusts, raked crystal pyramids & wooden salt rake")
 def salt_field(A):
     rnd = random.Random(53)
-    A.add(box(18, 0.15, 16), "#8a7a62", M(0, 0.075, 0))
+    A.add(box(18, 0.15, 16), "#83725a", M(0, 0.075, 0), rough=0.86)
     for i in range(4):
         for j in range(3):
             x, z = -6.6 + i * 4.4, -5.0 + j * 5.0
-            col = ["#9ab4b8", "#c8d4d2", "#eef0ec", "#b4c8c8"][(i + 2 * j) % 4]
-            A.add(box(4.0, 0.06, 4.6), col, M(x, 0.16, z))
-    for _ in range(6):
+            kind = (i + 2 * j) % 4
+            col = ["#8eb0b8", "#c2d4d2", "#eef2ee", "#b2c8c8"][kind]
+            rgh = [0.06, 0.24, 0.36, 0.12][kind]
+            A.add(box(4.0, 0.06, 4.6), col, M(x, 0.16, z), rough=rgh)
+            A.add(box(4.05, 0.03, 0.08), "wood_weathered", M(x, 0.17, z + 2.32))
+    for _ in range(7):
         x, z = -8.8 + 4.4 * rnd.randrange(1, 4), -7.5 + 5.0 * rnd.randrange(0, 4)
-        A.add(cone(0.55, 0.8, 7), "#f6f6f2", M(x, 0.55, z))
+        A.add(lathe([(0.62, 0.0), (0.45, 0.28), (0.18, 0.68), (0.0, 0.88)], 9), "salt_crystal", M(x, 0.18, z))
+    A.add(cyl(0.02, 0.02, 1.8, 5), "bamboo", M(1.2, 0.45, 1.0, 0.9, 0.4, 0))
+    A.add(box(0.55, 0.10, 0.04), "wood_weathered", M(0.75, 0.22, 0.25, 0, 0.4, 0))
 
 
-@asset("lotus_pond", PK, note="đầm sen: a 10 x 8 m lotus pond, raised round leaves on stalks and floating ones, pink flowers and "
-       "buds (May-Aug)")
+@asset("lotus_pond", PK, note="đầm sen: a 10 x 8 m lotus pond, cupped hydrophobic pads on slender stalks, layered pink lotus "
+       "blossoms with golden seed receptacles & buds (May-Aug)")
 def lotus_pond(A):
     rnd = random.Random(54)
-    _pond(A, 9, 7, 0.6, "#4a6a52", "#6f6a46")
-    for _ in range(28):
-        x, z = rnd.uniform(-4, 4), rnd.uniform(-3, 3)
-        h = rnd.choice((0.12, 0.12, 0.5, 0.9, 1.1))
-        if h > 0.2:
-            A.add(cyl(0.015, 0.015, h, 3), "#5e8a3e", M(x, h / 2, z))
-        A.add(cyl(rnd.uniform(0.3, 0.45), 0.08, 0.1, 7), rnd.choice(["#4f8a3c", "#5c9845", "#6a9d48"]),
-              M(x, h, z, rnd.uniform(-.2, .2), 0, rnd.uniform(-.2, .2)))
-    for _ in range(10):
+    _pond(A, 9, 7, 0.6, "#3f634c", "#665c42", bank_rough=0.80)
+    for idx in range(34):
+        x, z = rnd.uniform(-4.0, 4.0), rnd.uniform(-3.0, 3.0)
+        h = rnd.choice((0.06, 0.06, 0.42, 0.78, 1.05))
+        if h > 0.15:
+            A.add(cyl(0.014, 0.018, h, 4), "#5b893d", M(x, h / 2, z), rough=0.58)
+        rp = rnd.uniform(0.32, 0.48)
+        col = rnd.choice(["#4b8838", "#579642", "#629c46"])
+        A.add(lathe([(0.0, 0.0), (rp * 0.45, 0.012), (rp * 0.92, 0.045), (rp, 0.03), (rp * 0.98, 0.02), (0.0, -0.01)], 10),
+              col, M(x, h, z, rnd.uniform(-0.18, 0.18), rnd.uniform(0, 6.28), rnd.uniform(-0.18, 0.18)), rough=0.34)
+    for k in range(12):
         x, z = rnd.uniform(-3.8, 3.8), rnd.uniform(-2.8, 2.8)
-        h = rnd.uniform(0.9, 1.3)
-        A.add(cyl(0.015, 0.015, h, 3), "#5e8a3e", M(x, h / 2, z))
-        A.add(cone(0.16, 0.3, 6), "#e889a8", M(x, h + 0.1, z))
-        A.add(cyl(0.2, 0.06, 0.14, 6), "#f2a6c0", M(x, h, z))
+        h = rnd.uniform(0.85, 1.28)
+        A.add(cyl(0.015, 0.018, h, 4), "#5b893d", M(x, h / 2, z), rough=0.58)
+        if k % 4 == 3:
+            A.add(lathe([(0.0, 0.0), (0.065, 0.06), (0.045, 0.14), (0.0, 0.21)], 7), "#e589a8", M(x, h, z), rough=0.40)
+        else:
+            for ring, (n_pet, tilt, pr, pcol) in enumerate(((6, 0.92, 0.14, "#e67da2"), (5, 0.55, 0.11, "#f4abc4"))):
+                for q in range(n_pet):
+                    a = 6.283 * q / n_pet + ring * 0.5
+                    A.add(sphere(0.065, 5, 4), pcol,
+                          M(x + sin(a) * pr * 0.65, h + 0.05 + ring * 0.03, z + cos(a) * pr * 0.65,
+                            cos(a) * tilt, a, -sin(a) * tilt, 0.65, 1.4, 0.35), rough=0.40)
+            A.add(cyl(0.048, 0.028, 0.06, 7), "#e0b83a", M(x, h + 0.07, z), rough=0.68)
 
 
 @asset("water_hyacinth", PK, note="lục bình: a ~5 x 3 m floating raft of glossy rosettes with lavender flower spikes, drifting on "
@@ -476,10 +491,10 @@ def water_hyacinth(A):
         x, z = rnd.uniform(-2.4, 2.4) * 1.0, rnd.uniform(-1.4, 1.4)
         if (x / 2.5) ** 2 + (z / 1.5) ** 2 > 1:
             continue
-        A.add(blob(rnd.uniform(0.3, 0.42), 5, 3), rnd.choice(["#5a9a3a", "#4f8a3c", "#6aa64c"]), M(x, 0.15, z, 0, rnd.uniform(0, 6), 0, 1, 0.7, 1))
+        A.add(blob(rnd.uniform(0.3, 0.42), 5, 3), rnd.choice(["#5a9a3a", "#4f8a3c", "#6aa64c"]), M(x, 0.15, z, 0, rnd.uniform(0, 6), 0, 1, 0.7, 1), rough=0.36)
     for _ in range(7):
         x, z = rnd.uniform(-1.8, 1.8), rnd.uniform(-0.9, 0.9)
-        A.add(cone(0.1, 0.35, 5), "#b49ad8", M(x, 0.55, z))
+        A.add(cone(0.1, 0.35, 5), "#b49ad8", M(x, 0.55, z), rough=0.42)
 
 
 @asset("lagoon_stakes", PK, note="đầm phá Tam Giang: rows of bamboo stakes (~2.5 m above water) holding fish-weir nets in a V "
@@ -490,10 +505,10 @@ def lagoon_stakes(A):
             d = k * 1.5
             A.add(cyl(0.04, 0.05, 3.2, 4), "bamboo", M(s * sin(0.5) * d, 0.9, 8 - cos(0.5) * d))
         L = 12
-        A.add(box(0.03, 1.1, L), "#8a8f88", M(s * sin(0.5) * L / 2, 0.45, 8 - cos(0.5) * L / 2, 0, s * 0.5, 0))
+        A.add(box(0.03, 1.1, L), "#8a8f88", M(s * sin(0.5) * L / 2, 0.45, 8 - cos(0.5) * L / 2, 0, s * 0.5, 0), rough=0.84)
     for k in range(10):  # a straight leader fence of stakes
         A.add(cyl(0.04, 0.05, 3.2, 4), "bamboo", M(0, 0.9, -3 - k * 1.5))
-    A.add(box(0.03, 1.0, 13.5), "#8a8f88", M(0, 0.4, -9.75))
+    A.add(box(0.03, 1.0, 13.5), "#8a8f88", M(0, 0.4, -9.75), rough=0.84)
     for x in (-0.8, 0.8):
         for z in (9.2, 10.8):
             A.add(cyl(0.06, 0.06, 3.6, 4), "bamboo_old", M(x + 3, 1.3, z))

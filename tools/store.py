@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import datetime as dt
+import fnmatch
 import gzip
 import hashlib
 import hmac
@@ -65,6 +66,8 @@ TREES = ["data/raw", "data/interim", "tools/blender"]
 SKIP = ("data/interim/country/", "data/interim/h3/", "data/interim/osmfull/")  # (osmfull: the full-tag store, ~7 min, and the street caches, ~5 min: 5.8 GB)
 KEEP = ("data/interim/osmfull/accuracy.sqlite",)  # (but the accuracy gate's extract of it: CI has no full-tag store)
 PART = 256 << 20
+NET_WORKERS = 16
+SUBPROC_WORKERS = 12
 PACKED = {".gz", ".zip", ".png", ".jpg", ".jpeg", ".webp", ".pbf", ".xlsx", ".docx", ".pdf", ".npz", ".blend", ".7z",
           ".bz2", ".xz", ".zst", ".mp3", ".opus", ".m4a", ".ktx2", ".jp2", ".pmtiles", ".parquet"}
 FREE_TIER = 10e9
@@ -234,7 +237,7 @@ class S3:
         return retried(lambda: self._req("PUT", key, body, headers=headers or None))
 
     def put_many(self, pairs):
-        with cf.ThreadPoolExecutor(8) as ex:
+        with cf.ThreadPoolExecutor(NET_WORKERS) as ex:
             list(ex.map(lambda kv: self._req("PUT", kv[0], Path(kv[1]).read_bytes()), pairs))
 
     def get(self, key) -> bytes | None:
@@ -270,7 +273,7 @@ class S3:
         return out
 
     def delete(self, keys):
-        with cf.ThreadPoolExecutor(8) as ex:
+        with cf.ThreadPoolExecutor(NET_WORKERS) as ex:
             list(ex.map(lambda k: retried(lambda: self._req("DELETE", k)), keys))
 
 
@@ -301,7 +304,7 @@ class Wrangler:
             return out.read_bytes()
 
     def delete(self, keys):
-        with cf.ThreadPoolExecutor(8) as ex:
+        with cf.ThreadPoolExecutor(SUBPROC_WORKERS) as ex:
             list(ex.map(lambda k: self._run(["r2", "object", "delete", f"{self.bucket}/{k}", "--remote"]), keys))
 
 
@@ -459,7 +462,7 @@ def pull(be, root: Path = ROOT, args=(), dest: Path | None = None) -> int:
         os.utime(out, (e[2], e[2]))
         return len(data)
 
-    with cf.ThreadPoolExecutor(8) as ex:
+    with cf.ThreadPoolExecutor(NET_WORKERS) as ex:
         n = sum(ex.map(one, [(p, e) for p, e in todo.items() if p not in missing]))
     print(f"restored {len(todo) - len(missing)} files ({n / 1e6:.1f} MB) to {dest}; "
           f"{len(sel) - len(todo)} already matched")
@@ -535,19 +538,23 @@ def web_kind(rel: str) -> str | None:
 
 
 def ignored_web_assets(root: Path = ROOT) -> set[str]:
-    """Exact web/assets/* paths listed in .gitignore (the live R2-hosted CDN binaries stripped from git)."""
+    """Exact web/assets/* paths or glob patterns listed in .gitignore (live R2-hosted CDN binaries stripped from git)."""
     gi = root / ".gitignore"
     if not gi.is_file():
         return set()
     out = set()
     for line in gi.read_text().splitlines():
         s = line.strip()
-        if not s or s.startswith("#"):
+        if not s or s.startswith("#") or s.startswith("!"):
             continue
         rel = s.lstrip("/")
         if rel.startswith("web/assets/"):
             out.add(rel)
     return out
+
+
+def _matches_ignored_web(rel: str, exact: set[str], globs: tuple[str, ...]) -> bool:
+    return rel in exact or any(fnmatch.fnmatchcase(rel, pat) for pat in globs)
 
 
 def web_scan(root: Path = ROOT, files=None) -> dict:
@@ -566,18 +573,20 @@ def web_scan(root: Path = ROOT, files=None) -> dict:
                 if p.is_file() and not p.is_symlink():
                     found.add(p.relative_to(root).as_posix())
         files = found
+    cdn_ignored = ignored_web_assets(root) if auto else set()
+    exact_ignored = {p for p in cdn_ignored if not any(c in p for c in "*?[")}
+    glob_ignored = tuple(sorted(p for p in cdn_ignored if any(c in p for c in "*?[")))
     man = {}
     for rel in sorted(files):
         p = root / rel
-        if web_kind(rel) and p.is_file() and not p.is_symlink() and (p.stat().st_size >= WEB_MIN or rel in old):  # (a listed file stays listed under WEB_MIN: the limit is when a file must leave git)
+        if web_kind(rel) and p.is_file() and not p.is_symlink() and (p.stat().st_size >= WEB_MIN or rel in old or _matches_ignored_web(rel, exact_ignored, glob_ignored)):  # (a listed or CDN-ignored file stays listed under WEB_MIN)
             sha = sha256_file(p)
             man[rel] = {"sha256": sha, "bytes": p.stat().st_size, "name": sha[:20] + web_kind(rel)}
-    cdn_ignored = ignored_web_assets(root) if auto else set()
     has_gi = (root / ".gitignore").is_file()
     for rel, e in old.items():  # (a file that left git for the CDN stays listed: pull --web brings it back; obsolete deleted entries not in .gitignore are pruned)
         p = root / rel
         if rel not in man and not p.exists() and not p.is_symlink():
-            if not auto or not has_gi or rel in cdn_ignored:
+            if not auto or not has_gi or _matches_ignored_web(rel, exact_ignored, glob_ignored):
                 man[rel] = e
     doc = {"rule": f"web binaries of {WEB_MIN >> 10} kB and more, lazy only; served from {WEB_CDN}<name> "
                    "(bucket " + WEB_BUCKET + ", immutable); tools/store.py pull --web puts them at their paths",
@@ -696,7 +705,7 @@ def web_push(root: Path = ROOT, dry=True, force=False, s3=None, head_fn=None):
     else:
         fn = head_fn or _cdn_head_size
         if head_fn is None and len(cmds) > 1:
-            with cf.ThreadPoolExecutor(8) as ex:
+            with cf.ThreadPoolExecutor(NET_WORKERS) as ex:
                 sizes = list(ex.map(lambda item: fn(WEB_CDN + item[1]["name"]), cmds))
         else:
             sizes = [fn(WEB_CDN + e["name"]) for _, e, _ in cmds]
@@ -715,7 +724,7 @@ def web_push(root: Path = ROOT, dry=True, force=False, s3=None, head_fn=None):
                 rel, e, _ = item
                 s3.put_object(WEB_PREFIX + e["name"], (root / rel).read_bytes(),
                               content_type=WEB_TYPES[web_kind(rel)], cache_control=IMMUTABLE)
-            with cf.ThreadPoolExecutor(min(8, len(todo))) as ex:
+            with cf.ThreadPoolExecutor(min(NET_WORKERS, len(todo))) as ex:
                 list(ex.map(upload_one, todo))
         else:
             for _, _, cmd in todo:
@@ -879,11 +888,24 @@ def fetch(url: str) -> bytes | None:
 
 def web_verify(root: Path = ROOT) -> list[str]:
     man = load_web(root)
-    bad = []
-    for rel, e in man.get("files", {}).items():
-        b = fetch(man["cdn"] + e["name"])
+    items = list(man.get("files", {}).items())
+    if not items:
+        return []
+    cdn = man["cdn"]
+
+    def _check(item: tuple[str, dict]) -> str | None:
+        rel, e = item
+        url = cdn + e["name"]
+        b = fetch(url)
         if b is None or hashlib.sha256(b).hexdigest() != e["sha256"]:
-            bad.append(f"{rel}: {'missing on' if b is None else 'wrong bytes at'} {man['cdn']}{e['name']}")
+            return f"{rel}: {'missing on' if b is None else 'wrong bytes at'} {url}"
+        return None
+
+    bad = []
+    with cf.ThreadPoolExecutor(NET_WORKERS) as ex:
+        for err in ex.map(_check, items):
+            if err is not None:
+                bad.append(err)
     return bad
 
 
@@ -970,7 +992,7 @@ def web_pull(root: Path = ROOT, get=fetch) -> int:
 
     if todo:
         if get is fetch and len(todo) > 1:
-            with cf.ThreadPoolExecutor(8) as ex:
+            with cf.ThreadPoolExecutor(NET_WORKERS) as ex:
                 list(ex.map(pull_one, todo))
         else:
             for item in todo:

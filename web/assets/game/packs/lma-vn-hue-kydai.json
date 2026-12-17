@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-hue-kydai.glb.gz",
-  "bytes": 140304,
+  "bytes": 140311,
   "glb_bytes": 476688,
   "assets": [
    "lma_kydai"
@@ -92,14 +92,14 @@
     ],
     "gilt": [
      "#c99a3a",
-     0.35,
-     0.8,
+     0.26,
+     0.9,
      "gilt"
     ],
     "gold": [
      "#d4a637",
-     0.3,
-     0.9,
+     0.22,
+     0.95,
      "gilt"
     ],
     "hue_base_moss": [
@@ -128,7 +128,7 @@
     ],
     "hue_lacquer_red": [
      "#8e2a20",
-     0.45,
+     0.22,
      0.0,
      "lacquer"
     ],
@@ -140,7 +140,7 @@
     ],
     "hue_ridge_thanh": [
      "#2f5a50",
-     0.4,
+     0.24,
      0.0,
      "plain"
     ],
@@ -158,7 +158,7 @@
     ],
     "hue_tile_thanh": [
      "#3c7466",
-     0.35,
+     0.2,
      0.0,
      "yinyang"
     ],
@@ -202,7 +202,7 @@
      "file": "lma-vn-hue-kydai.glb.gz",
      "tris": 7264,
      "verts": 9774,
-     "bytes": 140304,
+     "bytes": 140311,
      "screen": 0.25
     },
     {

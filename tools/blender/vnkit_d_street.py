@@ -319,11 +319,11 @@ def stall_coconut(A):
     for lay, n in ((0, 9), (1, 4), (2, 2)):
         for i in range(n):
             x, z = rnd.uniform(-0.55 + lay * 0.15, 0.55 - lay * 0.15), rnd.uniform(-0.05 + lay * 0.1, 0.55 - lay * 0.1) + 0.0
-            A.add(sphere(0.13, 6, 3), rnd.choice(["#5a8a32", "#6f9a3a", "#4f7a2a"]), M(x, 0.74 + lay * 0.17, z, rnd.uniform(-1, 1), 0, 0, 1, 1.12, 1))  # noqa: F821
+            A.add(sphere(0.13, 6, 3), rnd.choice(["#5a8a32", "#6f9a3a", "#4f7a2a"]), M(x, 0.74 + lay * 0.17, z, rnd.uniform(-1, 1), 0, 0, 1, 1.12, 1), rough=0.40)  # noqa: F821
     for i in range(3):
-        A.add(lathe([(0, 0), (0.1, 0.02), (0.1, 0.1), (0.04, 0.18), (0, 0.2)], 7), "#efe6cc", M(0.45 + 0.0 * i, 0.5, -0.45 + 0.0, 0, 0, 0) @ M(-0.25 + 0.22 * i, 0, 0))  # noqa: F821
+        A.add(lathe([(0, 0), (0.1, 0.02), (0.1, 0.1), (0.04, 0.18), (0, 0.2)], 7), "#efe6cc", M(0.45 + 0.0 * i, 0.5, -0.45 + 0.0, 0, 0, 0) @ M(-0.25 + 0.22 * i, 0, 0), rough=0.68)  # noqa: F821
     A.add(cyl(0.18, 0.2, 0.5, 8), "wood", M(0.75, 0.25, -0.45))  # noqa: F821
-    A.add(sphere(0.11, 7, 4), "#6f9a3a", M(0.75, 0.6, -0.45))  # noqa: F821
+    A.add(sphere(0.11, 7, 4), "#6f9a3a", M(0.75, 0.6, -0.45), rough=0.40)  # noqa: F821
     _, hands = st_fig(A, M(0.75, 0, -0.95), arms=((2.4, 0.15), (1.1, 0.1)), hat="nonla")  # noqa: F821
     A.add(box(0.025, 0.12, 0.03), "wood_dark", hands[0] @ M(0, -0.05, 0))  # noqa: F821
     A.add(box(0.012, 0.34, 0.07), "steel", hands[0] @ M(0, -0.28, 0.02))  # noqa: F821
@@ -342,16 +342,16 @@ def stall_fruit(A):
     rnd = random.Random(8)  # noqa: F821
     for i in range(7):  # mangoes
         a = i * 0.9
-        A.add(sphere(0.06, 5, 3), "#e8b030" if i % 3 else "#9ab040", M(-0.15 + 0.13 * sin(a), 0.77, 0.25 + 0.1 * cos(a), 0, a, 0, 1, 0.85, 1.45))  # noqa: F821
+        A.add(sphere(0.06, 5, 3), "#e8b030" if i % 3 else "#9ab040", M(-0.15 + 0.13 * sin(a), 0.77, 0.25 + 0.1 * cos(a), 0, a, 0, 1, 0.85, 1.45), rough=0.34)  # noqa: F821
     for x, z in ((0.22, 0.25), (0.3, 0.05), (0.12, 0.12)):  # dragon fruit
-        A.add(sphere(0.075, 5, 3), "#d02a7a", M(x, 0.79, z, 0, 0, 0, 1, 1.2, 1))  # noqa: F821
+        A.add(sphere(0.075, 5, 3), "#d02a7a", M(x, 0.79, z, 0, 0, 0, 1, 1.2, 1), rough=0.36)  # noqa: F821
         for k in range(3):
-            A.add(cone(0.025, 0.07, 3), "#7ab040", M(x + 0.06 * sin(k * 2.1), 0.82, z + 0.06 * cos(k * 2.1), 0.8 * cos(k * 2.1), 0, -0.8 * sin(k * 2.1)))  # noqa: F821
+            A.add(cone(0.025, 0.07, 3), "#7ab040", M(x + 0.06 * sin(k * 2.1), 0.82, z + 0.06 * cos(k * 2.1), 0.8 * cos(k * 2.1), 0, -0.8 * sin(k * 2.1)), rough=0.46)  # noqa: F821
     for k in range(5):  # a hand of bananas
-        A.add(sweep([(-0.15 + 0.05 * k, 0.76, -0.2), (-0.13 + 0.05 * k, 0.82, -0.07), (-0.15 + 0.05 * k, 0.8, 0.02)], 0.024, 5), "#f0d040")  # noqa: F821
+        A.add(sweep([(-0.15 + 0.05 * k, 0.76, -0.2), (-0.13 + 0.05 * k, 0.82, -0.07), (-0.15 + 0.05 * k, 0.8, 0.02)], 0.024, 5), "#f0d040", rough=0.42)  # noqa: F821
     st_basket(A, M(0.7, 0, 0.3), 0.24, 0.25)  # noqa: F821
     for i in range(4):
-        A.add(sphere(0.09, 6, 4), "#a8c050", M(0.7 + 0.08 * sin(i * 1.6), 0.28 + 0.04 * (i == 3), 0.3 + 0.08 * cos(i * 1.6)))  # noqa: F821
+        A.add(sphere(0.09, 6, 4), "#a8c050", M(0.7 + 0.08 * sin(i * 1.6), 0.28 + 0.04 * (i == 3), 0.3 + 0.08 * cos(i * 1.6)), rough=0.38)  # noqa: F821
     st_stool(A, M(-0.05, 0, -0.62))  # noqa: F821
     st_fig(A, M(-0.05, 0, -0.62), "sit", hat="nonla", hair="bun", arms=((0.8, 0.15), (0.5, 0.2)))  # noqa: F821
     del rnd
@@ -547,11 +547,11 @@ def stand_lottery(A):
     cols = ["#f4d8d8", "#d8e8f4", "#f4ecc8", "#d8f0d8", "#f0d8f0"]
     for r in range(5):
         for c in range(4):
-            A.add(box(0.11, 0.11, 0.008), cols[(r + c * 2) % 5], bd @ M(-0.195 + 0.13 * c, 0.27 - 0.135 * r, 0.014))  # noqa: F821
+            A.add(box(0.11, 0.11, 0.008), cols[(r + c * 2) % 5], bd @ M(-0.195 + 0.13 * c, 0.27 - 0.135 * r, 0.014), rough=0.46)  # noqa: F821
     st_stool(A, M(-0.55, 0, -0.1))  # noqa: F821
     _, hands = st_fig(A, M(-0.55, 0, -0.1, 0, 0.3, 0), "sit", hair="bun", hat="nonla", arms=((1.0, 0.1), (0.4, 0.2)))  # noqa: F821
-    A.add(box(0.12, 0.012, 0.1), "#f4ecc8", hands[0] @ M(0, -0.05, 0.02))  # noqa: F821
-    A.add(box(0.2, 0.25, 0.08), "#6a4a3a", M(-0.83, 0.62, -0.1))  # noqa: F821  a shoulder bag at the hip
+    A.add(box(0.12, 0.012, 0.1), "#f4ecc8", hands[0] @ M(0, -0.05, 0.02), rough=0.46)  # noqa: F821
+    A.add(box(0.2, 0.25, 0.08), "#6a4a3a", M(-0.83, 0.62, -0.1), rough=0.68)  # noqa: F821  a shoulder bag at the hip
 
 
 st_life("stand_lottery", "stall", ["south_east", "mekong", "central_coast", "highlands"], ST_CITY, [7, 19], 0.1)
@@ -570,10 +570,10 @@ def st_barber(A):
     for x, y, z, r in ((0.4, 3.0, -0.6, 0.7), (-0.45, 3.1, -0.5, 0.6), (0, 3.4, -0.6, 0.65)):
         A.add(blob(r, 5, 3), LEAF[1], M(x, y, z, 0, 0, 0, 1, 0.7, 1))  # noqa: F821
     A.add(box(0.42, 0.55, 0.03), "wood", M(0, 1.32, -0.35))  # noqa: F821
-    A.add(box(0.36, 0.49, 0.01), "#c8dce8", M(0, 1.32, -0.33))  # noqa: F821
+    A.add(box(0.36, 0.49, 0.01), "#c8dce8", M(0, 1.32, -0.33), rough=0.04, metal=0.85)  # noqa: F821 mirror glass
     A.add(box(0.4, 0.03, 0.14), "wood", M(0, 0.98, -0.32))  # noqa: F821
     for k in range(3):
-        A.add(cyl(0.025, 0.025, 0.12, 6), ["#3a6ab0", "#f2f2ee", "#c0392b"][k], M(-0.12 + 0.12 * k, 1.05, -0.3))  # noqa: F821
+        A.add(cyl(0.025, 0.025, 0.12, 6), ["#3a6ab0", "#f2f2ee", "#c0392b"][k], M(-0.12 + 0.12 * k, 1.05, -0.3), rough=0.35)  # noqa: F821
     A.add(box(0.44, 0.05, 0.42), "paint_matte", M(0, 0.45, 0.2), tint=1)  # noqa: F821
     A.add(box(0.44, 0.45, 0.04), "paint_matte", M(0, 0.7, 0.42, -0.1), tint=1)  # noqa: F821
     for sx in (1, -1):
@@ -595,14 +595,14 @@ def shoeshine_kit(A):
     A.add(box(0.12, 0.08, 0.26), "wood_dark", M(0, 0.28, 0.25, 0, 0, 0.0) @ M(0, 0, 0, 0.3, 0, 0))  # noqa: F821
     A.add(box(0.03, 0.18, 0.03), "wood_dark", M(-0.19, 0.33, 0.25))  # noqa: F821
     for x, c in ((0.13, "#2a2622"), (-0.12, "#6a3a1e")):
-        A.add(cyl(0.04, 0.04, 0.03, 8), c, M(x, 0.255, 0.18))  # noqa: F821
-    A.add(box(0.12, 0.04, 0.05), "#b8925a", M(0.12, 0.26, 0.34))  # noqa: F821
+        A.add(cyl(0.04, 0.04, 0.03, 8), c, M(x, 0.255, 0.18), rough=0.30, metal=0.65)  # noqa: F821 polish tins
+    A.add(box(0.12, 0.04, 0.05), "#b8925a", M(0.12, 0.26, 0.34), rough=0.68)  # noqa: F821
     for x in (-0.08, 0.08):
-        A.add(capsule(0.045, 0.16, 6, 2), "#2a1a12", M(0.45 + x, 0.05, 0.4, pi / 2, 0, 0, 1, 1, 0.7))  # noqa: F821
+        A.add(capsule(0.045, 0.16, 6, 2), "#2a1a12", M(0.45 + x, 0.05, 0.4, pi / 2, 0, 0, 1, 1, 0.7), rough=0.22)  # noqa: F821
     st_stool(A, M(0, 0, -0.2), H=0.2)  # noqa: F821
     _, hands = st_fig(A, M(0, -0.06, -0.2), "sit", s=0.8, arms=((1.1, -0.1), (1.0, -0.1)))  # noqa: F821
-    A.add(capsule(0.05, 0.16, 6, 2), "#2a1a12", hands[0] @ M(-0.05, -0.05, 0, 0, 0, pi / 2, 1, 1, 0.75))  # noqa: F821
-    A.add(box(0.1, 0.04, 0.05), "#b8925a", hands[1] @ M(0, -0.03, 0))  # noqa: F821
+    A.add(capsule(0.05, 0.16, 6, 2), "#2a1a12", hands[0] @ M(-0.05, -0.05, 0, 0, 0, pi / 2, 1, 1, 0.75), rough=0.22)  # noqa: F821
+    A.add(box(0.1, 0.04, 0.05), "#b8925a", hands[1] @ M(0, -0.03, 0), rough=0.68)  # noqa: F821
 
 
 st_life("shoeshine_kit", "stall", ST_ALL, ["city"], [7, 22], 0.04)
@@ -699,22 +699,22 @@ def stall_tet_flowers(A):
     for i in range(4):  # cúc mâm xôi: round domes of yellow flowers
         x = -0.9 + 0.5 * i
         st_pot(A, M(x, 0, 0.55), 0.16, 0.26, "paint_matte") if False else A.add(cyl(0.17, 0.13, 0.26, 8), "paint_matte", M(x, 0.13, 0.55), tint=1)  # noqa: F821
-        A.add(sphere(0.24, 7, 3, y0=-0.2), "#f0c020" if i % 2 else "#e8a818", M(x, 0.33, 0.55))  # noqa: F821
+        A.add(sphere(0.24, 7, 3, y0=-0.2), "#f0c020" if i % 2 else "#e8a818", M(x, 0.33, 0.55), rough=0.44)  # noqa: F821
     for x in (-0.6, 0.35):  # kumquat (quất)
         A.add(cyl(0.22, 0.17, 0.34, 8), "ceramic_glaze", M(x, 0.17, -0.1))  # noqa: F821
         A.add(cyl(0.03, 0.04, 0.4, 5), "wood_dark", M(x, 0.5, -0.1))  # noqa: F821
-        A.add(blob(0.42, 6, 4), "#3f7a32", M(x, 1.0, -0.1, 0, 0, 0, 1, 1.1, 1))  # noqa: F821
+        A.add(blob(0.42, 6, 4), "#3f7a32", M(x, 1.0, -0.1, 0, 0, 0, 1, 1.1, 1), rough=0.38)  # noqa: F821
         for k in range(8):
             a, b = rnd.uniform(0, 6.28), rnd.uniform(-0.8, 0.8)
-            A.add(sphere(0.045, 4, 3), "#f08a1a", M(x + 0.42 * cos(b) * sin(a), 1.0 + 0.44 * sin(b), -0.1 + 0.42 * cos(b) * cos(a)))  # noqa: F821
+            A.add(sphere(0.045, 4, 3), "#f08a1a", M(x + 0.42 * cos(b) * sin(a), 1.0 + 0.44 * sin(b), -0.1 + 0.42 * cos(b) * cos(a)), rough=0.28)  # noqa: F821
     A.add(cyl(0.2, 0.16, 0.5, 8), "ceramic_glaze", M(1.05, 0.25, -0.2))  # noqa: F821
     for k in range(5):  # peach branch (đào)
         a = k * 1.3
         P = [(1.05, 0.5, -0.2), (1.05 + 0.25 * sin(a), 1.2, -0.2 + 0.25 * cos(a)), (1.05 + 0.5 * sin(a), 1.8 + 0.1 * k % 2, -0.2 + 0.45 * cos(a))]
-        A.add(sweep(P, [0.04, 0.025, 0.012], 4), "#4a3428")  # noqa: F821
+        A.add(sweep(P, [0.04, 0.025, 0.012], 4), "#4a3428", rough=0.72)  # noqa: F821
         for j in range(3):
             t = 0.45 + 0.27 * j
-            A.add(sphere(0.07, 5, 3), "#f4a0b8" if j % 2 else "#e87898", M(1.05 + 0.5 * t * sin(a) + rnd.uniform(-0.05, 0.05), 0.6 + 1.25 * t, -0.2 + 0.45 * t * cos(a)))  # noqa: F821
+            A.add(sphere(0.07, 5, 3), "#f4a0b8" if j % 2 else "#e87898", M(1.05 + 0.5 * t * sin(a) + rnd.uniform(-0.05, 0.05), 0.6 + 1.25 * t, -0.2 + 0.45 * t * cos(a)), rough=0.40)  # noqa: F821
     st_fig(A, M(-0.1, 0, -0.75), arms=((0.4, 0.3), (0.9, 0.1)), hat="nonla", hair="bun")  # noqa: F821
 
 

@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "signals.glb.gz",
-  "bytes": 9123,
+  "bytes": 9083,
   "glb_bytes": 25800,
   "assets": [
    "traffic_light"
@@ -48,7 +48,8 @@
      ]
     ],
     "r": 0.105
-   }
+   },
+   "standalone_file": "entities/traffic_light.glb.gz"
   }
  },
  "lod": {
@@ -63,7 +64,7 @@
      "file": "signals.glb.gz",
      "tris": 836,
      "verts": 952,
-     "bytes": 9123,
+     "bytes": 9083,
      "screen": 0.25
     },
     {
@@ -71,7 +72,7 @@
      "file": "lod/signals-l1.glb.gz",
      "tris": 418,
      "verts": 665,
-     "bytes": 7622,
+     "bytes": 7595,
      "screen": 0.1
     },
     {
@@ -79,7 +80,7 @@
      "file": "lod/signals-l2.glb.gz",
      "tris": 228,
      "verts": 438,
-     "bytes": 5475,
+     "bytes": 5450,
      "screen": 0.04
     },
     {
@@ -87,7 +88,7 @@
      "file": "lod/signals-l3.glb.gz",
      "tris": 132,
      "verts": 267,
-     "bytes": 3597,
+     "bytes": 3591,
      "screen": 0
     }
    ]

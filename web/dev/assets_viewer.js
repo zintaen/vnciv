@@ -13,10 +13,10 @@ K.configure({ base, fetch: noStoreFetch });
 C.configure({ base, fetch: noStoreFetch });
 
 const LIGHT_PRESETS = {
-  studio: { bgLight: "#dfe4ec", bgDark: "#151f30", hemiSky: "#eef4fb", hemiGround: "#7e776a", hemiInt: 1.2, sunCol: "#fff7ec", sunInt: 2.3, lamps: 0 },
-  day: { bgLight: "#cbe1f2", bgDark: "#18283c", hemiSky: "#d8ebff", hemiGround: "#87826f", hemiInt: 1.15, sunCol: "#fff4e0", sunInt: 2.5, lamps: 0 },
-  sunset: { bgLight: "#ecd4bf", bgDark: "#241d29", hemiSky: "#f4bfa0", hemiGround: "#594842", hemiInt: 0.95, sunCol: "#ff9a5a", sunInt: 2.1, lamps: 0.6 },
-  night: { bgLight: "#212b3c", bgDark: "#0b1322", hemiSky: "#4c6288", hemiGround: "#1e2430", hemiInt: 0.65, sunCol: "#8cb0e8", sunInt: 0.8, lamps: 1.0 },
+  studio: { bgLight: "#dfe4ec", bgDark: "#151f30", hemiSky: "#d8e4f5", hemiGround: "#3c3934", hemiInt: 0.48, sunCol: "#fff7ec", sunInt: 2.6, lamps: 0 },
+  day: { bgLight: "#cbe1f2", bgDark: "#18283c", hemiSky: "#d8ebff", hemiGround: "#87826f", hemiInt: 0.95, sunCol: "#fff4e0", sunInt: 2.5, lamps: 0 },
+  sunset: { bgLight: "#ecd4bf", bgDark: "#241d29", hemiSky: "#f4bfa0", hemiGround: "#594842", hemiInt: 0.85, sunCol: "#ff9a5a", sunInt: 2.1, lamps: 0.6 },
+  night: { bgLight: "#212b3c", bgDark: "#0b1322", hemiSky: "#4c6288", hemiGround: "#1e2430", hemiInt: 0.55, sunCol: "#8cb0e8", sunInt: 0.8, lamps: 1.0 },
 };
 
 const rgb = (hx) => [1, 3, 5].map((o) => parseInt(hx.slice(o, o + 2), 16) / 255);
@@ -73,7 +73,7 @@ export function createViewer() {
   const R = new THREE.WebGLRenderer({ canvas: cv3, antialias: true });
   R.outputColorSpace = THREE.SRGBColorSpace;
   R.toneMapping = THREE.AgXToneMapping;
-  R.toneMappingExposure = 1.0;
+  R.toneMappingExposure = 1.08;
   R.shadowMap.enabled = true;
   R.setPixelRatio(Math.min(devicePixelRatio, 2));
 
@@ -84,11 +84,13 @@ export function createViewer() {
   RF.setClearColor(0, 0);
 
   const scene = new THREE.Scene();
-  const hemi = new THREE.HemisphereLight("#eef4fb", "#7e776a", 1.2);
-  const sun = new THREE.DirectionalLight("#fff7ec", 2.3);
+  const hemi = new THREE.HemisphereLight("#d8e4f5", "#3c3934", 0.48);
+  const sun = new THREE.DirectionalLight("#fff7ec", 2.6);
   sun.position.set(4, 8, 6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.018;
   scene.add(hemi, sun, sun.target);
 
   const groundMat = new THREE.MeshLambertMaterial({ color: "#b6b1a4" });
@@ -144,35 +146,51 @@ export function createViewer() {
     const pmrem = new THREE.PMREMGenerator(R);
     pmrem.compileEquirectangularShader();
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color("#2a3444");
+    envScene.background = new THREE.Color("#0e121a");
+    const hdrMat = (r, g, b) => new THREE.MeshBasicMaterial({
+      color: new THREE.Color().setRGB(r, g, b),
+      toneMapped: false,
+      side: THREE.DoubleSide,
+    });
     const skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(20, 24, 16),
-      new THREE.MeshBasicMaterial({ color: "#93abc7", side: THREE.BackSide }),
+      new THREE.SphereGeometry(22, 32, 20),
+      new THREE.MeshBasicMaterial({ color: "#0e121a", side: THREE.BackSide }),
     );
+    const horizonBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(18, 18, 3.2, 48, 1, true),
+      new THREE.MeshBasicMaterial({ color: "#263040", side: THREE.BackSide }),
+    );
+    horizonBand.position.y = 0.5;
     const floorDisk = new THREE.Mesh(
-      new THREE.CircleGeometry(18, 24).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: "#3b3832" }),
+      new THREE.CircleGeometry(18, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: "#1c1e24" }),
     );
-    floorDisk.position.y = -4;
-    const topSoftbox = new THREE.Mesh(
-      new THREE.PlaneGeometry(14, 14).rotateX(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: "#fffbf2", side: THREE.DoubleSide }),
+    floorDisk.position.y = -3.5;
+    const topStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.65, 16).rotateX(Math.PI / 2),
+      hdrMat(3.4, 3.3, 3.2),
     );
-    topSoftbox.position.set(0, 10, 0);
+    topStrip.position.set(1.6, 9.5, 0);
     const keyPanel = new THREE.Mesh(
-      new THREE.PlaneGeometry(10, 6),
-      new THREE.MeshBasicMaterial({ color: "#fff4df", side: THREE.DoubleSide }),
+      new THREE.PlaneGeometry(6.5, 1.3),
+      hdrMat(2.8, 2.6, 2.3),
     );
-    keyPanel.position.set(8, 5, 9);
+    keyPanel.position.set(9, 5.2, 8);
     keyPanel.lookAt(0, 0, 0);
     const rimPanel = new THREE.Mesh(
-      new THREE.PlaneGeometry(12, 5),
-      new THREE.MeshBasicMaterial({ color: "#c2dbf7", side: THREE.DoubleSide }),
+      new THREE.PlaneGeometry(7.0, 1.2),
+      hdrMat(2.0, 2.4, 3.1),
     );
-    rimPanel.position.set(-9, 4, -8);
+    rimPanel.position.set(-9, 4.2, -8);
     rimPanel.lookAt(0, 0, 0);
-    envScene.add(skyDome, floorDisk, topSoftbox, keyPanel, rimPanel);
-    studioEnvTex = pmrem.fromScene(envScene, 0.04).texture;
+    const accentPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.0, 0.9),
+      hdrMat(1.6, 1.8, 2.1),
+    );
+    accentPanel.position.set(-7, 1.4, 9);
+    accentPanel.lookAt(0, 0, 0);
+    envScene.add(skyDome, horizonBand, floorDisk, topStrip, keyPanel, rimPanel, accentPanel);
+    studioEnvTex = pmrem.fromScene(envScene, 0.008).texture;
     envScene.traverse((n) => {
       n.geometry?.dispose?.();
       n.material?.dispose?.();
@@ -180,6 +198,7 @@ export function createViewer() {
     pmrem.dispose();
     return studioEnvTex;
   }
+  scene.environment = getStudioEnv();
 
   function place() {
     const { yaw, pitch, dist, target } = orbit;

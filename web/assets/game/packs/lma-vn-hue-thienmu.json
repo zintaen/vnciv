@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-hue-thienmu.glb.gz",
-  "bytes": 566715,
+  "bytes": 566721,
   "glb_bytes": 2114604,
   "assets": [
    "lma_thienmu"
@@ -164,8 +164,8 @@
     ],
     "gilt": [
      "#c99a3a",
-     0.35,
-     0.8,
+     0.26,
+     0.9,
      "gilt"
     ],
     "hue_bark": [
@@ -176,8 +176,8 @@
     ],
     "hue_bronze": [
      "#5d4a2c",
-     0.45,
-     0.8,
+     0.34,
+     0.9,
      "metal"
     ],
     "hue_court_slab": [
@@ -194,13 +194,13 @@
     ],
     "hue_gilt": [
      "#b8913c",
-     0.35,
-     0.8,
+     0.24,
+     0.92,
      "gilt"
     ],
     "hue_lacquer_red": [
      "#8e2a20",
-     0.45,
+     0.22,
      0.0,
      "lacquer"
     ],
@@ -298,7 +298,7 @@
      "file": "lma-vn-hue-thienmu.glb.gz",
      "tris": 35396,
      "verts": 43161,
-     "bytes": 566715,
+     "bytes": 566721,
      "screen": 0.25
     },
     {

@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-dinhdoclap.glb.gz",
-  "bytes": 118413,
+  "bytes": 118409,
   "glb_bytes": 919168,
   "assets": [
    "lma_dinhdoclap"
@@ -81,7 +81,7 @@
    "materials": {
     "concrete": [
      "#bcb8ae",
-     0.9,
+     0.92,
      0.0,
      "stone"
     ],
@@ -117,7 +117,7 @@
     ],
     "glass_dark": [
      "#1a2a36",
-     0.1,
+     0.06,
      0.0,
      "glass"
     ],
@@ -149,7 +149,7 @@
      "file": "lma-hcm-dinhdoclap.glb.gz",
      "tris": 10348,
      "verts": 19410,
-     "bytes": 118413,
+     "bytes": 118409,
      "screen": 0.25
     },
     {
@@ -165,7 +165,7 @@
      "file": "lod/lma-hcm-dinhdoclap-l2.glb.gz",
      "tris": 6239,
      "verts": 12395,
-     "bytes": 98261,
+     "bytes": 98260,
      "screen": 0.04
     },
     {

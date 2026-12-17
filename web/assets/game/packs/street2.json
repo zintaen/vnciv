@@ -1,10 +1,9 @@
 {
  "pack": {
   "file": "street2.glb.gz",
-  "bytes": 374497,
-  "glb_bytes": 972244,
+  "bytes": 856286,
+  "glb_bytes": 1646836,
   "assets": [
-   "stall_banhmi",
    "stall_steamer",
    "stall_che",
    "stall_nuocmia",
@@ -26,7 +25,8 @@
    "xeom_queue",
    "stall_tet_flowers",
    "vendor_ganh_fruit",
-   "vendor_ganh_flowers"
+   "vendor_ganh_flowers",
+   "stall_banhmi"
   ]
  },
  "assets": {
@@ -69,7 +69,8 @@
       "#8e1f17"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/ban_tho_ong_dia.glb.gz"
   },
   "barber_sidewalk": {
    "pack": "street2",
@@ -130,7 +131,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/barber_sidewalk.glb.gz"
   },
   "cart_flowers": {
    "pack": "street2",
@@ -193,7 +195,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/cart_flowers.glb.gz"
   },
   "moto_parking_row": {
    "pack": "street2",
@@ -251,7 +254,8 @@
       "#2f4f6a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/moto_parking_row.glb.gz"
   },
   "o_du_via_he": {
    "pack": "street2",
@@ -312,7 +316,8 @@
       "#e8b020"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/o_du_via_he.glb.gz"
   },
   "repair_bike": {
    "pack": "street2",
@@ -374,7 +379,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/repair_bike.glb.gz"
   },
   "shoeshine_kit": {
    "pack": "street2",
@@ -434,7 +440,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/shoeshine_kit.glb.gz"
   },
   "speaker_karaoke": {
    "pack": "street2",
@@ -496,26 +503,24 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/speaker_karaoke.glb.gz"
   },
   "stall_banhmi": {
    "pack": "street2",
    "size": [
+    1.82,
     1.86,
-    2.07,
-    1.67
+    0.99
    ],
    "min": [
-    -0.983,
-    -0.002,
-    -1.084
+    -0.909,
+    0.001,
+    -0.495
    ],
-   "verts": 1823,
-   "tris": 1290,
-   "tint": [
-    1,
-    2
-   ],
+   "verts": 20564,
+   "tris": 14000,
+   "tint": [],
    "note": "xe bánh mì: glass-case stainless & wood bread cart with baguettes, fillings, condiment bottles, charcoal brazier & awning, vendor at the push handle, ~1.8 x 2.0 m; paint A = awning, paint B = vendor's shirt",
    "pbr": true,
    "life": {
@@ -568,7 +573,8 @@
      "steamer",
      1
     ]
-   }
+   },
+   "standalone_file": "entities/stall_banhmi.glb.gz"
   },
   "stall_banhxeo": {
    "pack": "street2",
@@ -636,7 +642,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/stall_banhxeo.glb.gz"
   },
   "stall_bun": {
    "pack": "street2",
@@ -699,7 +706,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/stall_bun.glb.gz"
   },
   "stall_che": {
    "pack": "street2",
@@ -761,7 +769,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/stall_che.glb.gz"
   },
   "stall_coconut": {
    "pack": "street2",
@@ -827,7 +836,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/stall_coconut.glb.gz"
   },
   "stall_coffee": {
    "pack": "street2",
@@ -889,7 +899,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/stall_coffee.glb.gz"
   },
   "stall_fruit": {
    "pack": "street2",
@@ -952,7 +963,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/stall_fruit.glb.gz"
   },
   "stall_grill": {
    "pack": "street2",
@@ -1014,7 +1026,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/stall_grill.glb.gz"
   },
   "stall_nuocmia": {
    "pack": "street2",
@@ -1076,7 +1089,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/stall_nuocmia.glb.gz"
   },
   "stall_steamer": {
    "pack": "street2",
@@ -1144,7 +1158,8 @@
      "steamer",
      0
     ]
-   }
+   },
+   "standalone_file": "entities/stall_steamer.glb.gz"
   },
   "stall_tet_flowers": {
    "pack": "street2",
@@ -1209,7 +1224,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/stall_tet_flowers.glb.gz"
   },
   "stand_lottery": {
    "pack": "street2",
@@ -1276,7 +1292,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/stand_lottery.glb.gz"
   },
   "vendor_ganh_flowers": {
    "pack": "street2",
@@ -1478,7 +1495,7 @@
      "file": "street2.glb.gz",
      "tris": 532,
      "verts": 747,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1486,7 +1503,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 266,
      "verts": 380,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1494,7 +1511,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 204,
      "verts": 337,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1502,7 +1519,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 180,
      "verts": 281,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1518,7 +1535,7 @@
      "file": "street2.glb.gz",
      "tris": 950,
      "verts": 1569,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1526,7 +1543,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 474,
      "verts": 870,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1534,7 +1551,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 192,
      "verts": 434,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1542,7 +1559,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 132,
      "verts": 337,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1558,7 +1575,7 @@
      "file": "street2.glb.gz",
      "tris": 1278,
      "verts": 2134,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1566,7 +1583,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 708,
      "verts": 1597,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     }
    ]
@@ -1582,7 +1599,7 @@
      "file": "street2.glb.gz",
      "tris": 1802,
      "verts": 3075,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1590,7 +1607,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 1140,
      "verts": 2099,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1598,7 +1615,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 1032,
      "verts": 1931,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1606,7 +1623,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 504,
      "verts": 854,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1622,7 +1639,7 @@
      "file": "street2.glb.gz",
      "tris": 334,
      "verts": 545,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1630,7 +1647,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 252,
      "verts": 461,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1638,7 +1655,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 240,
      "verts": 447,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1646,7 +1663,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 228,
      "verts": 439,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1662,7 +1679,7 @@
      "file": "street2.glb.gz",
      "tris": 918,
      "verts": 1363,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1670,7 +1687,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 458,
      "verts": 821,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1678,7 +1695,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 336,
      "verts": 693,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1686,7 +1703,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 240,
      "verts": 490,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1702,7 +1719,7 @@
      "file": "street2.glb.gz",
      "tris": 532,
      "verts": 822,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1710,7 +1727,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 266,
      "verts": 494,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1718,7 +1735,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 156,
      "verts": 324,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1726,7 +1743,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 108,
      "verts": 249,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1742,7 +1759,7 @@
      "file": "street2.glb.gz",
      "tris": 784,
      "verts": 1099,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1750,7 +1767,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 392,
      "verts": 679,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1758,7 +1775,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 228,
      "verts": 444,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1766,7 +1783,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 144,
      "verts": 308,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1775,38 +1792,38 @@
    "pack": "street2",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.533,
+   "radius": 1.234,
    "lods": [
     {
      "level": 0,
      "file": "street2.glb.gz",
-     "tris": 1290,
-     "verts": 1823,
-     "bytes": 374497,
+     "tris": 14000,
+     "verts": 20564,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/street2-l1.glb.gz",
-     "tris": 644,
-     "verts": 1105,
-     "bytes": 232141,
+     "tris": 10988,
+     "verts": 18068,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/street2-l2.glb.gz",
-     "tris": 552,
-     "verts": 999,
-     "bytes": 160649,
+     "tris": 6600,
+     "verts": 9879,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/street2-l3.glb.gz",
-     "tris": 288,
-     "verts": 557,
-     "bytes": 101767,
+     "tris": 2436,
+     "verts": 4014,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1822,7 +1839,7 @@
      "file": "street2.glb.gz",
      "tris": 1142,
      "verts": 1548,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1830,7 +1847,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 570,
      "verts": 939,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1838,7 +1855,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 384,
      "verts": 794,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1846,7 +1863,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 324,
      "verts": 684,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1862,7 +1879,7 @@
      "file": "street2.glb.gz",
      "tris": 1074,
      "verts": 1398,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1870,7 +1887,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 536,
      "verts": 841,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1878,7 +1895,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 288,
      "verts": 590,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1886,7 +1903,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 240,
      "verts": 496,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1902,7 +1919,7 @@
      "file": "street2.glb.gz",
      "tris": 1110,
      "verts": 1717,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1910,7 +1927,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 554,
      "verts": 1091,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1918,7 +1935,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 384,
      "verts": 852,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1926,7 +1943,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 168,
      "verts": 351,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -1942,7 +1959,7 @@
      "file": "street2.glb.gz",
      "tris": 1166,
      "verts": 1631,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1950,7 +1967,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 582,
      "verts": 1033,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1958,7 +1975,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 372,
      "verts": 779,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     }
    ]
@@ -1974,7 +1991,7 @@
      "file": "street2.glb.gz",
      "tris": 992,
      "verts": 1482,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -1982,7 +1999,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 496,
      "verts": 946,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -1990,7 +2007,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 336,
      "verts": 685,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -1998,7 +2015,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 204,
      "verts": 447,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -2014,7 +2031,7 @@
      "file": "street2.glb.gz",
      "tris": 1118,
      "verts": 1622,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -2022,7 +2039,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 558,
      "verts": 1051,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -2030,7 +2047,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 360,
      "verts": 752,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -2038,7 +2055,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 276,
      "verts": 584,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -2054,7 +2071,7 @@
      "file": "street2.glb.gz",
      "tris": 918,
      "verts": 1487,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -2062,7 +2079,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 458,
      "verts": 851,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -2070,7 +2087,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 396,
      "verts": 769,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -2078,7 +2095,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 204,
      "verts": 420,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -2094,7 +2111,7 @@
      "file": "street2.glb.gz",
      "tris": 942,
      "verts": 1551,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -2102,7 +2119,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 470,
      "verts": 863,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -2110,7 +2127,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 396,
      "verts": 748,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -2118,7 +2135,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 276,
      "verts": 524,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -2134,7 +2151,7 @@
      "file": "street2.glb.gz",
      "tris": 872,
      "verts": 1248,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -2142,7 +2159,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 436,
      "verts": 763,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -2150,7 +2167,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 276,
      "verts": 551,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -2158,7 +2175,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 252,
      "verts": 503,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -2174,7 +2191,7 @@
      "file": "street2.glb.gz",
      "tris": 1498,
      "verts": 2317,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -2182,7 +2199,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 748,
      "verts": 1315,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -2190,7 +2207,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 456,
      "verts": 845,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -2198,7 +2215,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 276,
      "verts": 514,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -2214,7 +2231,7 @@
      "file": "street2.glb.gz",
      "tris": 762,
      "verts": 1327,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -2222,7 +2239,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 380,
      "verts": 774,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -2230,7 +2247,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 372,
      "verts": 760,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -2238,7 +2255,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 132,
      "verts": 303,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -2254,7 +2271,7 @@
      "file": "street2.glb.gz",
      "tris": 964,
      "verts": 1809,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -2262,7 +2279,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 636,
      "verts": 1424,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     }
    ]
@@ -2278,7 +2295,7 @@
      "file": "street2.glb.gz",
      "tris": 1004,
      "verts": 1457,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -2286,7 +2303,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 502,
      "verts": 874,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -2294,7 +2311,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 372,
      "verts": 725,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -2302,7 +2319,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 216,
      "verts": 440,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]
@@ -2318,7 +2335,7 @@
      "file": "street2.glb.gz",
      "tris": 1830,
      "verts": 2816,
-     "bytes": 374497,
+     "bytes": 856286,
      "screen": 0.25
     },
     {
@@ -2326,7 +2343,7 @@
      "file": "lod/street2-l1.glb.gz",
      "tris": 914,
      "verts": 1644,
-     "bytes": 232141,
+     "bytes": 611264,
      "screen": 0.1
     },
     {
@@ -2334,7 +2351,7 @@
      "file": "lod/street2-l2.glb.gz",
      "tris": 600,
      "verts": 1184,
-     "bytes": 160649,
+     "bytes": 367632,
      "screen": 0.04
     },
     {
@@ -2342,7 +2359,7 @@
      "file": "lod/street2-l3.glb.gz",
      "tris": 456,
      "verts": 926,
-     "bytes": 101767,
+     "bytes": 181394,
      "screen": 0
     }
    ]

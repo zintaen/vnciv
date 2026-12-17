@@ -67,8 +67,18 @@ def _m(tx=0.0, ty=0.0, tz=0.0, rx=0.0, ry=0.0, rz=0.0, sx=1.0, sy=1.0, sz=1.0):
     return Matrix.Translation((tx, ty, tz)) @ rot @ scl
 
 
-def trunk_pts(D, piece_names=("top",)):
+def trunk_pts(D, piece_names=("top",), all_pieces=False):
     """Surface vertices & outward normals for torso garments (excluding far sleeves)."""
+    if all_pieces:
+        vs, ns = [], []
+        for p in D.pieces:
+            if p.name in piece_names:
+                mask = (D.arm[p.src] < 0.55) if p.src is not None else np.ones(len(p.V), bool)
+                if mask.any():
+                    vs.append(p.V[mask])
+                    ns.append(HU.vnormals(p.V, p.F)[mask])
+        if vs:
+            return np.vstack(vs), np.vstack(ns)
     for nm in reversed(piece_names):
         p = next((q for q in reversed(D.pieces) if q.name == nm), None)
         if p is not None:
@@ -78,9 +88,84 @@ def trunk_pts(D, piece_names=("top",)):
     return D.V[b], D.N[b]
 
 
-def snap_on_trunk(D, pts, offset=0.004, piece_names=("top",), clamp_z_front=False):
+def _front_bvh(D, piece_names=("top",), arm_limit=0.55, z_cut=None):
+    """Front-facing BVHTree aggregated across all torso pieces matching `piece_names`."""
+    try:
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+    except ImportError:
+        return None
+    z0 = (D.neck_z - 0.015) if z_cut is None else z_cut
+    verts, polys = [], []
+    off = 0
+    for p in D.pieces:
+        if p.name not in piece_names or len(p.V) == 0:
+            continue
+        m = p.V[:, 2] > z0
+        if arm_limit is not None and p.src is not None:
+            m &= (D.arm[p.src] < arm_limit)
+        ps = [[int(vi) + off for vi in t] for t in p.F if all(m[vi] for vi in t)]
+        if ps:
+            verts.extend(Vector(v) for v in p.V)
+            polys.extend(ps)
+            off += len(p.V)
+    return BVHTree.FromPolygons(verts, polys) if polys else None
+
+
+def lift_front_clear(V, bvh, min_gap=0.003, z_min=None, y_max=None):
+    """Push front-chest vertices strictly forward (+Z) past any raycast hit on `bvh`."""
+    arr = np.asarray(V, dtype=float).copy()
+    if bvh is None or len(arr) == 0:
+        return arr
+    from mathutils import Vector
+    z_lim = -1e9 if z_min is None else z_min
+    y_lim = 1e9 if y_max is None else y_max
+    for i, v in enumerate(arr):
+        if v[2] <= z_lim or v[1] > y_lim:
+            continue
+        hit, _, _, _ = bvh.ray_cast(Vector((float(v[0]), float(v[1]), 0.5)), Vector((0.0, 0.0, -1.0)), 1.0)
+        if hit is not None and arr[i, 2] < float(hit.z) + min_gap:
+            arr[i, 2] = float(hit.z) + min_gap
+    return arr
+
+
+def lift_front_clear_piece(D, piece_names, over=("collar", "lapel", "piping", "top"), min_gap=0.0036):
+    """Ensure named finished pieces sit strictly proud (+Z) of all underlying front garments."""
+    bvh = _front_bvh(D, over)
+    if bvh is None:
+        return
+    names = {piece_names} if isinstance(piece_names, str) else set(piece_names)
+    for p in D.pieces:
+        if p.name in names and len(p.V):
+            p.V = lift_front_clear(p.V, bvh, min_gap=min_gap, z_min=D.neck_z + 0.012)
+
+
+def snap_front_over(D, pts, offset=0.005, piece_names=("collar", "lapel", "piping", "top"), z_min=None):
+    """Snap front spline points onto the outermost hit across `piece_names` (+Z raycast + side/back fallback)."""
+    pts_arr = np.asarray(pts, dtype=float)
+    out = snap_on_trunk(D, pts_arr, offset=offset, piece_names=piece_names, clamp_z_front=True, all_pieces=True)
+    bvh = _front_bvh(D, piece_names)
+    if bvh is not None:
+        from mathutils import Vector
+        z_lim = (D.neck_z + 0.01) if z_min is None else z_min
+        for i, p in enumerate(pts_arr):
+            if p[2] <= z_lim:
+                # Preserve back-of-neck contour cleanly outside collar/top
+                Vt_b, Nt_b = trunk_pts(D, piece_names, all_pieces=True)
+                j = int(np.argmin(((Vt_b - p) ** 2).sum(1)))
+                nrm = Nt_b[j] / max(np.linalg.norm(Nt_b[j]), 1e-6)
+                out[i] = Vt_b[j] + nrm * offset
+                continue
+            hit, hn, _, _ = bvh.ray_cast(Vector((float(p[0]), float(p[1]), 0.5)), Vector((0.0, 0.0, -1.0)), 1.0)
+            if hit is not None:
+                nz = max(float(hn.z) if hn is not None else 1.0, 0.55)
+                out[i] = np.array([float(p[0]), float(p[1]), float(hit.z) + offset / max(nz, 0.72)], dtype=float)
+    return out
+
+
+def snap_on_trunk(D, pts, offset=0.004, piece_names=("top",), clamp_z_front=False, all_pieces=False):
     """Project (N, 3) points onto nearest torso garment surface + outward normal offset."""
-    Vt, Nt = trunk_pts(D, piece_names)
+    Vt, Nt = trunk_pts(D, piece_names, all_pieces=all_pieces)
     pts = np.asarray(pts, dtype=float)
     out = np.empty_like(pts)
     front_m = Vt[:, 2] > D.neck_z
@@ -296,7 +381,7 @@ def shirt_open(D, inner_col=W, outer_col=W, inner_tint=0, outer_tint=1, outer_fa
     in_neck = 0.014 if (waistcoat or tie_col) else 0.036
     in_fdrop = 0.045 if (waistcoat or tie_col) else 0.085
     D.garment("inner_top", D.top(hem_in, inner_sl, in_neck, in_fdrop), inner_col, tint=inner_tint,
-              off=(0.0080 if waistcoat else 0.010), cover=True, ratio=0.72, smooth=3, cloth_sim=False,
+              off=(0.0108 if waistcoat else 0.0105), cover=True, ratio=0.72, smooth=3, cloth_sim=False,
               solidify=0.0014, fab="cotton")
     in_p = next((p for p in reversed(D.pieces) if p.name == "inner_top"), None)
     if waistcoat and in_p is not None and in_p.src is not None:
@@ -327,9 +412,12 @@ def shirt_open(D, inner_col=W, outer_col=W, inner_tint=0, outer_tint=1, outer_fa
     raw_m = D.top(hem_out, out_sl, neck=(0.042 if waistcoat else neck), front_drop=(0.125 if waistcoat else front_drop))
     cut_w = max(slit_w, 0.056)
     yb_slit = y_open_bot if y_open_bot is not None else hem_out - 0.01
+    u_cut = np.clip((D.y["neck"] - 0.045 - D.V[:, 1]) / 0.157, 0.0, 1.0)
+    cut_x = cut_w if slit_w > 0.060 else np.minimum(cut_w, 0.044 - 0.014 * u_cut)
     front_cut = (
-        (D.V[:, 2] > D.neck_z + 0.03)
-        & (np.abs(D.V[:, 0]) < cut_w)
+        (D.N[:, 2] > 0.15)
+        & (D.V[:, 2] > D.neck_z - 0.035)
+        & (np.abs(D.V[:, 0]) < cut_x)
         & (D.V[:, 1] >= yb_slit)
     )
     out_m = raw_m & ~front_cut
@@ -338,8 +426,19 @@ def shirt_open(D, inner_col=W, outer_col=W, inner_tint=0, outer_tint=1, outer_fa
     D.garment("top", out_m, outer_col, tint=outer_tint, off=0.022, cover=False,
               hem_flare=(D.y["waist"], hem_out, 0.010), ratio=0.85, smooth=4,
               cloth_sim=False, solidify=0.0, fab=outer_fab, open_front=True)
-    # Smooth sleeveless armhole border FIRST, then push top clear of body + inner_top and clamp covered inner_top strictly inside top
+    D.skin_tuck |= out_m & ~D.armhole_keep
+    # Keep top inner open rim cleanly behind lapel inner edge so V-slit stays clean while notches stay solidly backed
     top_p = next((p for p in reversed(D.pieces) if p.name == "top"), None)
+    if top_p is not None and slit_w <= 0.060:
+        m_rim = (D.arm[top_p.src] < 0.55) if top_p.src is not None else np.ones(len(top_p.V), bool)
+        for vi_t in np.nonzero(m_rim)[0]:
+            vx, vy, vz = float(top_p.V[vi_t, 0]), float(top_p.V[vi_t, 1]), float(top_p.V[vi_t, 2])
+            if vz > D.neck_z + 0.015 and vy >= yb_slit - 0.005 and abs(vx) > 0.001:
+                u_v = float(np.clip((D.y["neck"] - 0.045 - vy) / 0.157, 0.0, 1.0))
+                x_lap_in = 0.048 - 0.016 * u_v
+                if abs(vx) < x_lap_in + 0.004:
+                    top_p.V[vi_t, 0] = (1.0 if vx >= 0 else -1.0) * (x_lap_in + 0.006)
+    # Smooth sleeveless armhole border FIRST, then push top clear of body + inner_top and clamp covered inner_top strictly inside top
     if top_p is not None:
         if waistcoat:
             r_arm = HU.border_rings(len(top_p.V), top_p.F, 1)
@@ -447,22 +546,113 @@ def shirt_open(D, inner_col=W, outer_col=W, inner_tint=0, outer_tint=1, outer_fa
         (0.80, 0.036, 0.070),
         (1.00, 0.032, 0.056),
     )
+    if in_p is not None and top_p is not None:
+        # Cull completely covered inner_top torso/back/underarm faces so hidden inner layers can never poke through top/lapels
+        iv = in_p.V
+        iarm = D.arm[in_p.src] if in_p.src is not None else np.zeros(len(iv))
+        keep_v = (
+            ((iv[:, 2] > D.neck_z - 0.020) & (np.abs(iv[:, 0]) < cut_w + 0.016) & (iv[:, 1] >= yb_slit - 0.030))
+            | ((iarm < 0.35) & (iv[:, 1] >= D.y["neck"] - 0.072) & (np.hypot(iv[:, 0], iv[:, 2] - D.neck_z) < D.neck_r + 0.060))
+        )
+        if waistcoat:
+            keep_v |= (iarm >= 0.30) | (iv[:, 1] < hem_out + 0.022)
+        keep_idx = [i for i, f in enumerate(in_p.F) if keep_v[f[0]] or keep_v[f[1]] or keep_v[f[2]]]
+        if keep_idx:
+            keep_f = [in_p.F[i] for i in keep_idx]
+            used = sorted({vi for f in keep_f for vi in f})
+            remap = {vi: k for k, vi in enumerate(used)}
+            u_arr = np.array(used, dtype=int)
+            in_p.V = in_p.V[u_arr]
+            in_p.C = in_p.C[u_arr]
+            in_p.W = in_p.W[u_arr]
+            in_p.tint = in_p.tint[u_arr]
+            if in_p.src is not None:
+                in_p.src = in_p.src[u_arr]
+            if in_p.keep is not None:
+                in_p.keep = in_p.keep[u_arr]
+            if in_p.fabv is not None:
+                in_p.fabv = in_p.fabv[u_arr]
+            if in_p.FU is not None:
+                in_p.FU = [in_p.FU[i] for i in keep_idx]
+            in_p.F = [tuple(remap[vi] for vi in f) for f in keep_f]
+    bvh_top_front = _front_bvh(D, ("top",), arm_limit=0.55)
+    bvh_in_front = _front_bvh(D, ("inner_top",), arm_limit=0.50)
     for sx in (1, -1):
-        pts_in = [(sx * xi, D.y["neck"] - 0.045 - 0.157 * u, D.neck_z + 0.16) for u, xi, _ in lap_prof]
-        pts_out = [(sx * xo, D.y["neck"] - 0.049 - 0.157 * u, D.neck_z + 0.16) for u, _, xo in lap_prof]
-        lap_in = snap_on_trunk(D, pts_in, offset=0.0145, piece_names=("inner_top",), clamp_z_front=True)
-        lap_in_t = snap_on_trunk(D, pts_in, offset=0.0040, piece_names=("top",), clamp_z_front=True)
+        # Upsample 2x along lapel height preserving sharp notch corners, plus center strip across width
+        pts_in_raw = [(sx * xi, D.y["neck"] - 0.045 - 0.157 * u, D.neck_z + 0.16) for u, xi, _ in lap_prof]
+        pts_out_raw = [(sx * xo, D.y["neck"] - 0.049 - 0.157 * u, D.neck_z + 0.16) for u, _, xo in lap_prof]
+        pts_in, pts_out = [], []
+        for k_s in range(len(pts_in_raw)):
+            pts_in.append(pts_in_raw[k_s])
+            pts_out.append(pts_out_raw[k_s])
+            if k_s + 1 < len(pts_in_raw):
+                pts_in.append(tuple(0.5 * (a + b) for a, b in zip(pts_in_raw[k_s], pts_in_raw[k_s + 1])))
+                pts_out.append(tuple(0.5 * (a + b) for a, b in zip(pts_out_raw[k_s], pts_out_raw[k_s + 1])))
+        pts_mid = [tuple(0.5 * (a + b) for a, b in zip(pi_p, po_p)) for pi_p, po_p in zip(pts_in, pts_out)]
+        lap_in = snap_front_over(D, pts_in, offset=0.0180, piece_names=("inner_top",), z_min=D.neck_z)
+        lap_in_t = snap_front_over(D, pts_in, offset=0.0068, piece_names=("top",), z_min=D.neck_z)
         lap_in[:, 2] = np.maximum(lap_in[:, 2], lap_in_t[:, 2])
-        lap_out = snap_on_trunk(D, pts_out, offset=0.0180, piece_names=("inner_top",), clamp_z_front=True)
-        lap_out_t = snap_on_trunk(D, pts_out, offset=0.0048, piece_names=("top",), clamp_z_front=True)
+        lap_mid = snap_front_over(D, pts_mid, offset=0.0195, piece_names=("inner_top",), z_min=D.neck_z)
+        lap_mid_t = snap_front_over(D, pts_mid, offset=0.0074, piece_names=("top",), z_min=D.neck_z)
+        lap_mid[:, 2] = np.maximum(lap_mid[:, 2], lap_mid_t[:, 2])
+        lap_out = snap_front_over(D, pts_out, offset=0.0210, piece_names=("inner_top",), z_min=D.neck_z)
+        lap_out_t = snap_front_over(D, pts_out, offset=0.0080, piece_names=("top",), z_min=D.neck_z)
         lap_out[:, 2] = np.maximum(lap_out[:, 2], lap_out_t[:, 2])
-        n_st = len(lap_prof)
-        Vl = [tuple(p) for p in lap_in] + [tuple(p) for p in lap_out]
-        Fl = [(k, k + 1, k + n_st + 1, k + n_st) for k in range(n_st - 1)]
-        Vl, Fl = two_sided(Vl, Fl, back=0.0032)
+        n_st = len(pts_in)
+        Vl_f = np.vstack([lap_in, lap_mid, lap_out])
+        if bvh_top_front is not None:
+            Vl_f = lift_front_clear(Vl_f, bvh_top_front, min_gap=0.0055, z_min=D.neck_z)
+        # Keep +Z outward winding on BOTH lapels so two_sided() extrudes back wall cleanly inward (-Z)
+        if sx == 1:
+            Fl = (
+                [(k, k + 1, k + n_st + 1, k + n_st) for k in range(n_st - 1)]
+                + [(n_st + k, n_st + k + 1, 2 * n_st + k + 1, 2 * n_st + k) for k in range(n_st - 1)]
+            )
+        else:
+            Fl = (
+                [(k, k + n_st, k + n_st + 1, k + 1) for k in range(n_st - 1)]
+                + [(n_st + k, 2 * n_st + k, 2 * n_st + k + 1, n_st + k + 1) for k in range(n_st - 1)]
+            )
+        # Tuck any chest triangles of top inside lapel footprint cleanly behind lapel front before solidifying
+        if top_p is not None:
+            try:
+                from mathutils import Vector
+                from mathutils.bvhtree import BVHTree
+                bvh_lap_side = BVHTree.FromPolygons([Vector(v) for v in Vl_f], Fl)
+                m_tp = (D.arm[top_p.src] < 0.55) if top_p.src is not None else np.ones(len(top_p.V), bool)
+                y_l0, y_l1 = float(Vl_f[:, 1].min()) - 0.008, float(Vl_f[:, 1].max()) + 0.008
+                Vb_chk = D.V[D.inbody & (D.arm < 0.45)]
+                for idx_tp in np.nonzero(m_tp)[0]:
+                    vp = top_p.V[idx_tp]
+                    if vp[2] <= D.neck_z + 0.015 or vp[1] < y_l0 or vp[1] > y_l1 or vp[0] * sx < 0.01:
+                        continue
+                    hl, _, _, _ = bvh_lap_side.ray_cast(Vector((float(vp[0]), float(vp[1]), 0.5)), Vector((0.0, 0.0, -1.0)), 1.0)
+                    if hl is not None and vp[2] > float(hl.z) - 0.0048:
+                        new_z = float(hl.z) - 0.0052
+                        jb = int(np.argmin(((Vb_chk - vp) ** 2).sum(1)))
+                        min_sz = float(Vb_chk[jb, 2]) + 0.015
+                        top_p.V[idx_tp, 2] = max(new_z, min_sz)
+                        if top_p.V[idx_tp, 2] > float(hl.z) - 0.0038:
+                            # If chest bone sits unusually far forward, lift lapel to preserve clearance
+                            pass
+            except ImportError:
+                bvh_lap_side = None
+        bvh_top_front = _front_bvh(D, ("top",), arm_limit=0.55)
+        if bvh_top_front is not None:
+            Vl_f = lift_front_clear(Vl_f, bvh_top_front, min_gap=0.0052, z_min=D.neck_z)
+        Vl, Fl = two_sided([tuple(p) for p in Vl_f], Fl, back=0.0028)
         D.add_mesh("lapel", Vl, Fl, lcol, D.nearest_w(Vl), tint=ltint, fab=outer_fab, ratio=1.0)
         if lapel_trim:
-            Vlt, Flt = P(sweep(lap_out.tolist(), 0.0030, 6), _m())
+            lap_out_post = Vl_f[2 * n_st:]
+            pip_pts = lap_out_post + np.array([sx * 0.0012, 0.0, 0.0026])
+            Vlt, Flt = P(sweep(pip_pts.tolist(), 0.0030, 6), _m())
+            try:
+                from mathutils import Vector
+                from mathutils.bvhtree import BVHTree
+                bvh_lap_post = BVHTree.FromPolygons([Vector(v) for v in Vl], Fl)
+                Vlt = [tuple(v) for v in lift_front_clear(Vlt, bvh_lap_post, min_gap=0.0012, z_min=D.neck_z)]
+            except ImportError:
+                pass
             D.add_mesh("piping", Vlt, Flt, lapel_trim, D.nearest_w(Vlt), fab="cotton", ratio=1.0)
     # 5. Twin hip/chest flap pockets & blazer buttons
     for sx in (1, -1):
@@ -471,10 +661,13 @@ def shirt_open(D, inner_col=W, outer_col=W, inner_tint=0, outer_tint=1, outer_fa
         D.add_mesh("pocket_flap", V_pk, F_pk, outer_col, D.nearest_w(V_pk), tint=outer_tint, fab=outer_fab, ratio=1.0)
     # Breast welt pocket with crisp folded handkerchief accent on suit blazers / waistcoats
     if tie_col and not skirt_len:
-        wp_p = snap_on_trunk(D, [(0.086, D.y["neck"] - 0.145, D.neck_z + 0.16)], offset=0.0038, clamp_z_front=True)[0]
+        wp_p = snap_front_over(D, [(0.086, D.y["neck"] - 0.145, D.neck_z + 0.16)], offset=0.0072, piece_names=("top", "lapel"))[0]
         V_wp, F_wp = P(bevel(box(0.046, 0.014, 0.007), 0.0018, 1), _m(*wp_p, 0, 0.18, 0.04))
-        D.add_mesh("pocket_flap", V_wp, F_wp, outer_col, D.nearest_w(V_wp), tint=outer_tint, fab=outer_fab, ratio=1.0)
         V_sq, F_sq = P(bevel(box(0.028, 0.010, 0.005), 0.0012, 1), _m(*(wp_p + [0.0, 0.008, 0.001]), 0, 0.18, 0.08))
+        bvh_wp = _front_bvh(D, ("top", "lapel"))
+        V_wp = [tuple(v) for v in lift_front_clear(V_wp, bvh_wp, min_gap=0.0020, z_min=D.neck_z)]
+        V_sq = [tuple(v) for v in lift_front_clear(V_sq, bvh_wp, min_gap=0.0025, z_min=D.neck_z)]
+        D.add_mesh("pocket_flap", V_wp, F_wp, outer_col, D.nearest_w(V_wp), tint=outer_tint, fab=outer_fab, ratio=1.0)
         D.add_mesh("badge", V_sq, F_sq, tie_col, "spine", fab="silk", ratio=1.0)
     if double_breasted:
         for sx in (-0.032, 0.032):
@@ -875,28 +1068,39 @@ def footwear(D, style="sneakers", col="#26282e", sole_col="#e6e4de", boot_h=0.10
 
 
 def lanyard(D, card_col="#ffffff", strap_col="#1e4682", holder_col=None, accent_col=None, show_card=True):
-    """ID badge on chest hanging cleanly from neck lanyard cord over inner shirt or outer tunic."""
+    """ID badge on chest hanging cleanly from neck lanyard cord over inner shirt or outer coat."""
     yc, zc = D.y["neck"] - 0.01, D.neck_z
     has_inner = any(p.name == "inner_top" for p in D.pieces)
     has_scarf = any(p.name == "scarf_knot" for p in D.pieces)
-    front_pieces = ("inner_top",) if has_inner else ("top", "vest")
-    neck_pieces = ("collar", "top", "vest")
+    over_pieces = ("collar", "inner_top", "scarf_knot", "scarf_red", "tie", "top", "vest", "lapel", "piping", "zipper")
     v_join = yc - (0.215 if has_scarf else 0.195)
-    x_mid = 0.028 if has_inner else 0.042
-    neck_pts = snap_on_trunk(D, [(-0.052, yc - 0.02, zc + 0.02), (0.0, yc + 0.01, zc - 0.06), (0.052, yc - 0.02, zc + 0.02)],
-                             offset=0.0065, piece_names=neck_pieces)
-    fr_r = snap_on_trunk(D, [(0.0, v_join, zc + 0.16), (-x_mid, yc - 0.11, zc + 0.16)],
-                         offset=0.0075, piece_names=front_pieces, clamp_z_front=True)
-    fr_l = snap_on_trunk(D, [(x_mid, yc - 0.11, zc + 0.16), (0.0, v_join, zc + 0.16)],
-                         offset=0.0075, piece_names=front_pieces, clamp_z_front=True)
+    x_mid = 0.024 if has_inner else 0.042
+    neck_pts = snap_front_over(D, [(-0.052, yc - 0.018, zc + 0.02), (0.0, yc + 0.01, zc - 0.06), (0.052, yc - 0.018, zc + 0.02)],
+                               offset=0.0062, piece_names=over_pieces, z_min=D.neck_z - 0.01)
+    fr_r = snap_front_over(D, [
+        (0.0, v_join, zc + 0.16),
+        (-0.012, v_join + 0.036, zc + 0.16),
+        (-x_mid, yc - 0.112, zc + 0.16),
+        (-0.040, yc - 0.058, zc + 0.14),
+        (-0.050, yc - 0.032, zc + 0.08),
+    ], offset=0.0062, piece_names=over_pieces, z_min=D.neck_z - 0.01)
+    fr_l = snap_front_over(D, [
+        (0.050, yc - 0.032, zc + 0.08),
+        (0.040, yc - 0.058, zc + 0.14),
+        (x_mid, yc - 0.112, zc + 0.16),
+        (0.012, v_join + 0.036, zc + 0.16),
+        (0.0, v_join, zc + 0.16),
+    ], offset=0.0062, piece_names=over_pieces, z_min=D.neck_z - 0.01)
     pts_r = np.vstack([fr_r, neck_pts, fr_l])
     Vl, Fl = P(sweep(pts_r.tolist(), 0.0028, 5), _m())
+    over_bvh = _front_bvh(D, over_pieces)
+    Vl = [tuple(v) for v in lift_front_clear(Vl, over_bvh, min_gap=0.0026, z_min=D.neck_z - 0.006, y_max=yc - 0.008)]
     D.add_mesh("lanyard", Vl, Fl, strap_col, D.nearest_w(Vl), fab="cotton", ratio=1.0)
     if not show_card:
         return
     y_card = yc - (0.242 if has_scarf else 0.222)
-    bp = snap_on_trunk(D, [(0.0, y_card, zc + 0.16)], offset=0.0086, piece_names=front_pieces, clamp_z_front=True)[0]
-    Vt, Nt = trunk_pts(D, front_pieces)
+    bp = snap_front_over(D, [(0.0, y_card, zc + 0.16)], offset=0.0096, piece_names=over_pieces)[0]
+    Vt, Nt = trunk_pts(D, over_pieces, all_pieces=True)
     j = int(np.argmin(((Vt - bp) ** 2).sum(1)))
     nrm = Nt[j] / max(np.linalg.norm(Nt[j]), 1e-6)
     tilt_x = -atan2(nrm[1], max(nrm[2], 0.25)) * 0.70
@@ -905,14 +1109,29 @@ def lanyard(D, card_col="#ffffff", strap_col="#1e4682", holder_col=None, accent_
     acol = accent_col or strap_col
     # Silver lanyard clasp clip + colored protective badge holder + crisp inner ID card & header stripe
     Vcl, Fcl = P(box(0.011, 0.010, 0.0065), M_b @ _m(0.0, 0.032, 0.001))
-    D.add_mesh("badge", Vcl, Fcl, "#c8ced6", "spine", mat=0, ratio=1.0)
     Vh, Fh = P(bevel(box(0.048, 0.062, 0.0055), 0.0016, 1), M_b)
-    D.add_mesh("badge", Vh, Fh, hcol, "spine", mat=0, ratio=1.0)
     Vc, Fc = P(box(0.040, 0.052, 0.0024), M_b @ _m(0.0, 0.0, 0.0026))
-    D.add_mesh("badge", Vc, Fc, card_col, "spine", mat=0, ratio=1.0)
     Vhd, Fhd = P(box(0.038, 0.011, 0.0018), M_b @ _m(0.0, 0.018, 0.0036))
-    D.add_mesh("badge", Vhd, Fhd, acol, "spine", mat=0, ratio=1.0)
     Vph, Fph = P(box(0.013, 0.017, 0.0016), M_b @ _m(-0.010, -0.003, 0.0036))
+    if over_bvh is not None:
+        # Compute uniform minimum +Z shift so whole card + holder moves cleanly together as a rigid planar unit
+        from mathutils import Vector
+        need = 0.0
+        for v in Vh + Vcl:
+            h, _, _, _ = over_bvh.ray_cast(Vector((float(v[0]), float(v[1]), 0.5)), Vector((0.0, 0.0, -1.0)), 1.0)
+            if h is not None and v[2] < float(h.z) + 0.0026:
+                need = max(need, float(h.z) + 0.0026 - v[2])
+        if need > 0.0:
+            dz_shift = np.array([0.0, 0.0, need])
+            Vcl = [tuple(np.asarray(v) + dz_shift) for v in Vcl]
+            Vh = [tuple(np.asarray(v) + dz_shift) for v in Vh]
+            Vc = [tuple(np.asarray(v) + dz_shift) for v in Vc]
+            Vhd = [tuple(np.asarray(v) + dz_shift) for v in Vhd]
+            Vph = [tuple(np.asarray(v) + dz_shift) for v in Vph]
+    D.add_mesh("badge", Vcl, Fcl, "#c8ced6", "spine", mat=0, ratio=1.0)
+    D.add_mesh("badge", Vh, Fh, hcol, "spine", mat=0, ratio=1.0)
+    D.add_mesh("badge", Vc, Fc, card_col, "spine", mat=0, ratio=1.0)
+    D.add_mesh("badge", Vhd, Fhd, acol, "spine", mat=0, ratio=1.0)
     D.add_mesh("badge", Vph, Fph, strap_col, "spine", mat=0, ratio=1.0)
 
 
@@ -1099,8 +1318,9 @@ def whistle_cord(D, cord_col="#e4e8ee", tip_col="#d0d6de"):
 
 def neck_scarf(D, col="#c42b38", accent="#e8c85a", chef_style=False):
     """Tailored knotted silk neckerchief (bank teller / office blouse bow / chef kerchief)."""
-    pts = _HELPERS["neck_loop"](D, "top", lift=0.002, out=0.008)
-    pts = snap_on_trunk(D, pts, offset=0.005, piece_names=("collar", "top"))
+    base_piece = "inner_top" if any(p.name == "inner_top" for p in D.pieces) else "top"
+    pts = _HELPERS["neck_loop"](D, base_piece, lift=0.002, out=0.008)
+    pts = snap_on_trunk(D, pts, offset=0.0055, piece_names=("collar", base_piece), all_pieces=True)
     V_r, F_r = P(sweep(pts.tolist(), 0.0055, 5), _m())
     D.add_mesh("scarf_red", V_r, F_r, col, D.nearest_w(V_r), fab="silk", ratio=1.0)
     pts_f = pts[pts[:, 2] > D.neck_z]

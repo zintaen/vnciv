@@ -25,8 +25,57 @@ class GLB:
     def __init__(self):
         self.bin, self.views, self.accs = bytearray(), [], []
         self.nodes, self.meshes, self.skins, self.anims = [], [], [], []
+        self.mats, self.texs, self.imgs, self.samps = [], [], [], []
         self.roots = []
         self._times = {}
+        self._pbr_cache = {}
+
+    def _default_sampler(self):
+        if not self.samps:
+            self.samps.append({"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497})
+        return 0
+
+    def _add_image_tex(self, data: bytes, mime: str = "image/webp") -> int:
+        bv = self.view(data)
+        self.imgs.append({"bufferView": bv, "mimeType": mime})
+        img_i = len(self.imgs) - 1
+        self.texs.append({"sampler": self._default_sampler(), "source": img_i})
+        return len(self.texs) - 1
+
+    def add_pbr_material(
+        self,
+        albedo_bytes: bytes | None = None,
+        orm_bytes: bytes | None = None,
+        normal_bytes: bytes | None = None,
+        mime: str = "image/webp",
+        roughness: float | None = None,
+        metalness: float | None = None,
+        double_sided: bool = False,
+        name: str = "pbr",
+        key=None,
+    ) -> int:
+        if key is not None and key in self._pbr_cache:
+            return self._pbr_cache[key]
+        eff_rough = 1.0 if (roughness is None and orm_bytes) else (0.4 if roughness is None else roughness)
+        eff_metal = 1.0 if (metalness is None and orm_bytes) else (0.0 if metalness is None else metalness)
+        pbr = {"roughnessFactor": float(eff_rough), "metallicFactor": float(eff_metal)}
+        if albedo_bytes:
+            pbr["baseColorTexture"] = {"index": self._add_image_tex(albedo_bytes, mime)}
+        orm_tex = self._add_image_tex(orm_bytes, mime) if orm_bytes else None
+        if orm_tex is not None:
+            pbr["metallicRoughnessTexture"] = {"index": orm_tex}
+        mat = {"name": name, "pbrMetallicRoughness": pbr}
+        if orm_tex is not None:
+            mat["occlusionTexture"] = {"index": orm_tex}
+        if normal_bytes:
+            mat["normalTexture"] = {"index": self._add_image_tex(normal_bytes, mime)}
+        if double_sided:
+            mat["doubleSided"] = True
+        self.mats.append(mat)
+        mi = len(self.mats) - 1
+        if key is not None:
+            self._pbr_cache[key] = mi
+        return mi
 
     def view(self, data, stride=None, target=None):
         off = len(self.bin)
@@ -66,6 +115,8 @@ class GLB:
         rm_list = rec.get("rm") or rec.get("attrs", {}).get("_RM", {}).get("values")
         lamp_raw = rec.get("lamp")
         lamp_attr = rec.get("attrs", {}).get("_LAMP", {}).get("values")
+        uv_list = rec.get("uv")
+        mat_idx = rec.get("material")
         if box:
             ctr, half = list(box[0]), [box[1]] * 3
         else:
@@ -73,11 +124,12 @@ class GLB:
             hi = [max(p[0][i] for p in L) for i in range(3)]
             ctr = [(lo[i] + hi[i]) / 2 for i in range(3)]
             half = [max((hi[i] - lo[i]) / 2, 1e-4) for i in range(3)]
-        index_of, P, N, Cc, J, Rm, Lp, remap = {}, [], [], [], [], [], [], []
+        index_of, P, N, Cc, U, J, Rm, Lp, remap = {}, [], [], [], [], [], [], [], []
         for k, (pos, nrm, rgba) in enumerate(L):
             q = tuple(_q((pos[i] - ctr[i]) / half[i]) for i in range(3))
             n = tuple(max(-127, min(127, round(c * 127))) for c in nrm)
             c = tuple(max(0, min(255, round(x * 255))) for x in rgba)
+            u = tuple(max(0, min(65535, round(x * 65535))) for x in (uv_list[k][0], 1.0 - uv_list[k][1])) if uv_list else None
             j = joints[k] if joints else 0
             rm = tuple(max(0, min(255, round(x * 255))) for x in rm_list[k]) if rm_list else None
             if lamp_raw is not None:
@@ -87,9 +139,11 @@ class GLB:
                 lp = max(0, min(255, round((lv[0] if isinstance(lv, (tuple, list)) else lv) * 255)))
             else:
                 lp = None
-            key = (q, n, c, j, rm, lp)
+            key = (q, n, c, u, j, rm, lp)
             if key not in index_of:
                 index_of[key] = len(P); P.append(q); N.append(n); Cc.append(c); J.append(j)
+                if u is not None:
+                    U.append(u)
                 if rm is not None:
                     Rm.append(rm)
                 if lp is not None:
@@ -103,6 +157,8 @@ class GLB:
             "NORMAL": self.acc(b"".join(struct.pack("<bbbb", *n, 0) for n in N), BYTE, len(N), "VEC3", 4, 34962, normalized=True),
             "COLOR_0": self.acc(b"".join(struct.pack("<BBBB", *c) for c in Cc), UBYTE, len(Cc), "VEC4", 4, 34962, normalized=True),
         }
+        if U:
+            a["TEXCOORD_0"] = self.acc(b"".join(struct.pack("<HH", *u) for u in U), USHORT, len(U), "VEC2", 4, 34962, normalized=True)
         if Rm:
             a["_RM"] = self.acc(b"".join(struct.pack("<BBxx", *rm) for rm in Rm), UBYTE, len(Rm), "VEC2", 4, 34962, normalized=True)
         if Lp:
@@ -111,11 +167,14 @@ class GLB:
             a["JOINTS_0"] = self.acc(b"".join(struct.pack("<BBBB", j, 0, 0, 0) for j in J), UBYTE, len(J), "VEC4", 4, 34962)
             a["WEIGHTS_0"] = self.acc(struct.pack("<BBBB", 255, 0, 0, 0) * len(J), UBYTE, len(J), "VEC4", 4, 34962, normalized=True)
         ia = self.acc(struct.pack(f"<{len(idx)}{'I' if big else 'H'}", *idx), UINT if big else USHORT, len(idx), "SCALAR", target=34963)
-        self.meshes.append({"name": "geo_" + rec["name"], "primitives": [{"attributes": a, "indices": ia}]})
+        prim = {"attributes": a, "indices": ia}
+        if mat_idx is not None:
+            prim["material"] = int(mat_idx)
+        self.meshes.append({"name": "geo_" + rec["name"], "primitives": [prim]})
         rec["verts"], rec["tri_count"] = len(P), len(idx) // 3
         return len(self.meshes) - 1, ctr, half
 
-    def skinned(self, name, m, ctr, half):
+    def skinned(self, name, m, ctr, half, material=None):
         """A smooth-skinned mesh from arrays (humans.merge(): V, N, C, tint, J, w, T, UV, fab[, morphs]), positions
         normalized int16 in the shared box (centre, half), COLOR_0 alpha = (tint + 4 × material) / 16, JOINTS_0 uint8 × 4,
         WEIGHTS_0 normalized uint8 × 4, TEXCOORD_0 normalized uint16 (0..1), _FAB uint8 (fabric tile), morph targets
@@ -158,6 +217,8 @@ class GLB:
             "_FAB": self.acc(b"".join(struct.pack("<Bxxx", f) for f in Fb), UBYTE, len(Fb), "SCALAR", 4, 34962),
         }
         prim = {"attributes": a}
+        if material is not None:
+            prim["material"] = int(material)
         if names:
             prim["targets"] = []
             for t, nm in enumerate(names):
@@ -221,6 +282,14 @@ class GLB:
               "accessors": self.accs, "bufferViews": self.views, "buffers": [{"byteLength": len(self.bin)}]}
         if self.skins:
             gl["skins"] = self.skins
+        if self.mats:
+            gl["materials"] = self.mats
+        if self.texs:
+            gl["textures"] = self.texs
+        if self.imgs:
+            gl["images"] = self.imgs
+        if self.samps:
+            gl["samplers"] = self.samps
         if self.anims:
             gl["animations"] = self.anims
         if extras:

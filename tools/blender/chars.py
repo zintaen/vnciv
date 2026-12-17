@@ -2288,18 +2288,38 @@ def _woven_sash_relief(D, y_mid, cols, piece_names=("belt", "skirt", "apron", "t
 def _medical_stethoscope(D, piece_names=("top",)):
     """Clean dual-branch clinical stethoscope draped over collar with brushed metallic chestpiece & ear tip."""
     yc, zc = D.y["neck"] - 0.004, D.neck_z
-    chest_r = _snap_on_trunk(D, [(-0.056, yc - 0.210, zc + 0.15), (-0.064, yc - 0.125, zc + 0.15)],
-                             offset=0.0056, piece_names=piece_names, clamp_z_front=True)
+    over_pieces = tuple(dict.fromkeys(("collar", "lapel", "piping", *piece_names)))
+    chest_r = GM.snap_front_over(D, [
+        (-0.056, yc - 0.210, zc + 0.15), (-0.062, yc - 0.170, zc + 0.15),
+        (-0.064, yc - 0.125, zc + 0.15), (-0.068, yc - 0.090, zc + 0.15),
+        (-0.068, yc - 0.058, zc + 0.12),
+    ], offset=0.0104, piece_names=over_pieces, z_min=D.neck_z - 0.01)
     neck_arc = _snap_on_trunk(D, [
         (-0.066, yc - 0.025, zc + 0.045), (-0.064, yc + 0.012, zc + 0.005),
         (-0.044, yc + 0.018, zc - 0.055), (0.0, yc + 0.020, zc - 0.072),
         (0.044, yc + 0.018, zc - 0.055), (0.064, yc + 0.012, zc + 0.005),
         (0.066, yc - 0.025, zc + 0.045),
     ], offset=0.0046, piece_names=("collar", "top"))
-    chest_l = _snap_on_trunk(D, [(0.062, yc - 0.125, zc + 0.15), (0.052, yc - 0.185, zc + 0.15)],
-                             offset=0.0056, piece_names=piece_names, clamp_z_front=True)
+    chest_l = GM.snap_front_over(D, [
+        (0.068, yc - 0.058, zc + 0.12), (0.068, yc - 0.090, zc + 0.15),
+        (0.062, yc - 0.125, zc + 0.15), (0.058, yc - 0.155, zc + 0.15),
+        (0.052, yc - 0.185, zc + 0.15),
+    ], offset=0.0104, piece_names=over_pieces, z_min=D.neck_z - 0.01)
+    over_bvh_st = GM._front_bvh(D, over_pieces)
+    if over_bvh_st is not None:
+        from mathutils import Vector as _Vec
+        # Clear wide steth_bell disc footprint around chest_r[0] so the bell sits cleanly over sloping lapels
+        mz_bell = float(chest_r[0, 2])
+        for dx_b in (-0.013, -0.006, 0.0, 0.006, 0.013):
+            for dy_b in (-0.013, -0.006, 0.0, 0.006, 0.013):
+                hb, _, _, _ = over_bvh_st.ray_cast(_Vec((float(chest_r[0, 0]) + dx_b, float(chest_r[0, 1]) + dy_b, 0.5)), _Vec((0.0, 0.0, -1.0)), 1.0)
+                if hb is not None:
+                    mz_bell = max(mz_bell, float(hb.z) + 0.0072)
+        chest_r[0, 2] = mz_bell
+    neck_arc = GM.lift_front_clear(neck_arc, over_bvh_st, min_gap=0.0096, z_min=D.neck_z - 0.006, y_max=yc - 0.008)
     st_pts = np.vstack([chest_r, neck_arc, chest_l])
     V_st, F_st = P(sweep(st_pts.tolist(), 0.0044, 6), M())
+    V_st = [tuple(v) for v in GM.lift_front_clear(V_st, over_bvh_st, min_gap=0.0038, z_min=D.neck_z - 0.006, y_max=yc - 0.008)]
     D.add_mesh("stethoscope", V_st, F_st, "#262a30", D.nearest_w(V_st), fab="plastic", ratio=1.0)
     cp = chest_r[0] + np.array([0.0, -0.004, 0.0025])
     M_cp = M(*cp, pi / 2 - 0.10, -0.14, 0.0)
@@ -4879,6 +4899,11 @@ def hs_bevel(part, off=0.008, seg=2, min_angle=32, profile=0.85):
     return V2, F2
 
 
+import chars_props as _CP  # noqa: E402
+_CP.configure(HEAD_TOP, HEAD_Z_REF, hs_bevel=hs_bevel, two_sided=two_sided)
+PROPS = [(n, b, _CP.HEAD_PROP_BUILDERS.get(n, fn), note, fl) for (n, b, fn, note, fl) in PROPS]
+
+
 def hs_subd(part, levels=1, support_w=0.012, min_angle=35, creases=None, mirror_x=False):
     """School B Hard-Surface: optional X-mirror + edge creases / support loops -> Catmull-Clark SubD."""
     import bmesh
@@ -6385,7 +6410,7 @@ def build_people(col_root):
     props_meta = {}
     head_prop_pts = {}
     for name, bone, fn, note, file in PROPS:
-        A = Asset(name, "people", ground=False)
+        A = Asset(name, "people", ground=False, pbr=(bone == "head"))
         fn(A)
         if bone == "head":
             head_prop_pts[name] = np.array(A.V, dtype=float)

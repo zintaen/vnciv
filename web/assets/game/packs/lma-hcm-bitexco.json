@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-bitexco.glb.gz",
-  "bytes": 62249,
+  "bytes": 62251,
   "glb_bytes": 368904,
   "assets": [
    "lma_bitexco"
@@ -181,7 +181,7 @@
     ],
     "concrete": [
      "#bcb8ae",
-     0.9,
+     0.92,
      0.0,
      "stone"
     ],
@@ -207,7 +207,7 @@
      "file": "lma-hcm-bitexco.glb.gz",
      "tris": 6464,
      "verts": 7434,
-     "bytes": 62249,
+     "bytes": 62251,
      "screen": 0.25
     },
     {
@@ -215,7 +215,7 @@
      "file": "lod/lma-hcm-bitexco-l1.glb.gz",
      "tris": 3232,
      "verts": 4550,
-     "bytes": 59106,
+     "bytes": 59105,
      "screen": 0.1
     },
     {
@@ -223,7 +223,7 @@
      "file": "lod/lma-hcm-bitexco-l2.glb.gz",
      "tris": 1291,
      "verts": 2013,
-     "bytes": 26067,
+     "bytes": 26066,
      "screen": 0.04
     },
     {

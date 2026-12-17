@@ -61,9 +61,9 @@ def pad(A, w, l, h=0.3, col="#b8b2a4", x=0.0, z=0.0):
     bxy(A, w, h, l, x, 0, z, col)
 
 
-def plate3(A, pts, z0, z1, col, tint=0):
+def plate3(A, pts, z0, z1, col, tint=0, rough=None, metal=None):
     """A flat plate: polygon pts in the x-y plane extruded from z0 to z1 (faces +z)."""
-    A.add(loft([[(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts]]), col, tint=tint)
+    A.add(loft([[(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts]]), col, tint=tint, rough=rough, metal=metal)
 
 
 # ======================================================== flora =========================================================
@@ -214,8 +214,8 @@ def _nt(A, w, h, l, x, y0, z, col, band, sheet, tint=0, bev=0.0, ry=0.0, proj=No
     A.add_trim(box(w, h, l), col, tr, M(x, y0 + h / 2, z, 0, ry, 0), tint=tint, bev=bev)
 
 
-def _nm(A, w, h, l, x, y0, z, col, tint=0, bev=0.0, ry=0.0):
-    A.add(box(w, h, l), col, M(x, y0 + h / 2, z, 0, ry, 0), tint=tint, bev=bev)
+def _nm(A, w, h, l, x, y0, z, col, tint=0, bev=0.0, ry=0.0, rough=None, metal=None):
+    A.add(box(w, h, l), col, M(x, y0 + h / 2, z, 0, ry, 0), tint=tint, bev=bev, rough=rough, metal=metal)
 
 
 def _add_quad_uv(A, V, F, fuv, col, band, sheet, tint=0):
@@ -485,8 +485,8 @@ def pagoda_small(A):
     for sx in (-1, 1):
         _nt(A, 0.32, 0.65, 0.32, sx * 2.15, 0.28, 1.72, "#d8d0c0", "be_da_cham", "heritage", bev=0.012)
         _nt(A, 0.38, 0.24, 0.38, sx * 2.15, 0.93, 1.72, "#ffffff", "bong_gio_co", "indochine", bev=0.008)
-        A.add(cone(0.28, 0.22, 4), "stone", M(sx * 2.15, 1.28, 1.72, 0, pi / 4, 0))
-    A.add(lathe([(0.20, 0), (0.14, 0.24), (0.22, 0.45), (0.18, 0.56), (0.0, 0.54)], 8), "stone", M(0, 0.28, 1.92))
+        A.add(cone(0.28, 0.22, 4), "stone_weathered", M(sx * 2.15, 1.28, 1.72, 0, pi / 4, 0))
+    A.add(lathe([(0.20, 0), (0.14, 0.24), (0.22, 0.45), (0.18, 0.56), (0.0, 0.54)], 10), "bronze", M(0, 0.28, 1.92))
 
 
 @asset("khmer_vihara", PACK, wear=0.20, note="chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow "
@@ -643,9 +643,9 @@ def shrine_small(A):
     _nt(A, 0.95, 0.10, 0.40, 0, 0.62, 1.02, "#d8d0c0", "be_da_cham", "heritage", bev=0.015)
     for sx in (-0.36, 0.36):
         _nt(A, 0.10, 0.30, 0.10, sx, 0.32, 1.02, "#d8d0c0", "be_da_cham", "heritage", bev=0.01)
-    A.add(lathe([(0.12, 0), (0.09, 0.12), (0.14, 0.22), (0.0, 0.24)], 10), "gold_leaf", M(0, 0.72, 1.02))
+    A.add(lathe([(0.12, 0), (0.09, 0.12), (0.14, 0.22), (0.0, 0.24)], 10), "bronze", M(0, 0.72, 1.02))
     _ncur_roof(A, 2.0, 1.6, 0.90, 1.90, over=0.52, curl=0.30, ridge_curl=0.14, band="ngoi_mui_hai", sheet="heritage", n_x=10, n_z=4)
-    A.add(lathe([(0.13, 0), (0.09, 0.10), (0.14, 0.20), (0.05, 0.32), (0.0, 0.42)], 10), "gold_leaf", M(0, 2.92, 0))
+    A.add(lathe([(0.13, 0), (0.09, 0.10), (0.14, 0.20), (0.05, 0.32), (0.0, 0.42)], 10), "brass", M(0, 2.92, 0))
 
 
 @asset("family_hall", PACK, wear=0.25, note="nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m")
@@ -683,9 +683,9 @@ def assembly_hall(A):
     _nt(A, 1.85, 0.48, 0.08, 0, 2.68, 2.06, "#ffffff", "son_thep_frieze", "heritage", bev=0.01)
     # Hanging red lanterns under front eaves
     for lx in (-2.2, -0.9, 0.9, 2.2):
-        A.add(cyl(0.015, 0.015, 0.32, 6), "gold_leaf", M(lx, 3.05, 2.48))
+        A.add(cyl(0.015, 0.015, 0.32, 6), "brass", M(lx, 3.05, 2.48))
         A.add(sphere(0.16, 10, 6), "wood_lacquer_red", M(lx, 2.80, 2.48, 0, 0, 0, 1, 1.25, 1))
-        A.add(cyl(0.08, 0.08, 0.06, 8), "gold_leaf", M(lx, 2.62, 2.48))
+        A.add(cyl(0.08, 0.08, 0.06, 8), "brass", M(lx, 2.62, 2.48))
     # Two-tier green glazed yin-yang tile roofs with ornate gilded ridge
     _ncur_roof(A, 6.0, 4.0, 1.75, 3.30, over=0.98, curl=0.68, ridge_curl=0.30, band="ngoi_am_duong", sheet="heritage",
                col="#3f9a6e", ridge_band="son_thep_frieze", ridge_col="#ffffff", finial_col="gold_leaf")
@@ -923,18 +923,22 @@ def lighthouse(A):
     LIGHTS["lighthouse"] = {"beam": [[0, 16.0, 0]]}
 
 
-@asset("waterfall", PACK, note="thác nước: a grey rock cliff with a white sheet of falling water, a green-blue pool and mist; the water sheet is "
-       "a flat plate, ~7 m")
+@asset("waterfall", PACK, note="thác nước: a stratified mossy rock cliff with cascading water ribs, deep turquoise pool and mist, ~7 m")
 def waterfall(A):
     rnd = random.Random(21)
-    for i in range(7):
-        A.add(blob(1.4 - 0.05 * i, 6, 3), ["#7a766c", "#6a665c", "#8a8678"][i % 3], M(-3.0 + i, 3.0 + rnd.uniform(-.3, .3), -2.0, 0, i, 0, 1, 1.3, 0.9))
-    bxy(A, 3.4, 5.4, 2.4, 0, 0, -2.6, "#7a766c")
-    plate3(A, [(-0.9, 5.0), (0.9, 5.0), (1.2, 0.3), (-1.2, 0.3)], -1.28, -1.2, "#e9f6fa")
-    plate3(A, [(-0.4, 5.0), (-0.2, 0.3), (-0.8, 0.3)], -1.22, -1.16, "#c8e4ee")
-    A.add(cyl(2.4, 2.4, 0.12, 14), "#4f9ab5", M(0, 0.06, 0.4))
-    for x, z in ((-1.6, 0.1), (1.5, 0.2), (0, -0.7)):
-        A.add(blob(0.5, 5, 3), "#e6f4f8", M(x, 0.35, z, 0, 0, 0, 1.3, 0.6, 1))
+    bxy(A, 3.6, 5.4, 2.4, 0, 0, -2.6, "stone_weathered")
+    for i in range(9):
+        col = "stone_moss" if i in (1, 4, 7) else "stone_weathered"
+        A.add(blob(1.3 - 0.04 * i, 7, 4), col, M(-3.1 + i * 0.78, 2.8 + rnd.uniform(-0.35, 0.35), -2.0 + rnd.uniform(-0.2, 0.2), 0, i, 0, 1.0, 1.35, 0.85))
+    for i in range(4):
+        A.add(blob(0.85, 6, 4), "stone_moss", M(-2.4 + i * 1.6, 0.65, -1.35, 0, i * 0.8, 0, 1.1, 0.85, 0.9))
+    # Layered cascade stream & ribbed fast-water jets
+    plate3(A, [(-0.95, 5.05), (0.95, 5.05), (1.28, 0.25), (-1.28, 0.25)], -1.30, -1.18, "#e6f5fa", rough=0.14)
+    for ox, w in ((-0.48, 0.28), (0.05, 0.34), (0.55, 0.24)):
+        A.add(cyl(w * 0.38, w * 0.52, 4.9, 6), "#f2fafc", M(ox, 2.65, -1.14, 0.06, 0, 0), rough=0.18)
+    A.add(cyl(2.6, 2.6, 0.12, 16), "#3b8ba8", M(0, 0.06, 0.45), rough=0.04)  # glossy turquoise pool
+    for x, z, r in ((-1.6, 0.1, 0.52), (1.5, 0.2, 0.48), (0.0, -0.7, 0.64), (-0.7, -0.4, 0.42), (0.7, -0.5, 0.44)):
+        A.add(blob(r, 6, 4), "#ebf6fa", M(x, 0.32, z, 0, 0, 0, 1.35, 0.55, 1.0), rough=0.86)
 
 
 @asset("martyrs_cemetery", PACK, wear=0.20, note="nghĩa trang liệt sĩ: a gate, a tall obelisk and rows of white headstones, ~8 m wide")
@@ -1166,7 +1170,7 @@ def kiln(A):
     for sx in (-0.50, 0.50):
         _nm(A, 0.18, 0.72, 0.22, sx, 0.0, 1.32, "terracotta", bev=0.01)
     _nm(A, 1.18, 0.16, 0.24, 0, 0.72, 1.32, "terracotta", bev=0.012)
-    _nm(A, 0.80, 0.56, 0.06, 0, 0.14, 1.31, "#ff9a3c")
+    _nm(A, 0.80, 0.56, 0.06, 0, 0.14, 1.31, "#ff9a3c", rough=0.40)
     # Stacked fired bricks & two clay vessels outside
     for k in range(6):
         _nm(A, 0.36, 0.18, 0.28, -1.0 + 0.4 * k, 0.0, 1.92, "terracotta", bev=0.008)
@@ -1203,7 +1207,7 @@ def loom(A):
 @asset("salt_heap", PACK, wear=0.25, note="đống muối: glistening crystal salt mounds with timber wheelbarrow & bamboo rake, ~1.5 m")
 def salt_heap(A):
     for x, z, r in ((-0.5, 0, 0.8), (0.55, 0.25, 0.55)):
-        A.add(lathe([(r, 0), (r * 0.78, r * 0.35), (r * 0.35, r * 0.82), (0, r * 1.10)], 14), "#f4f4f0", M(x, 0, z))
+        A.add(lathe([(r, 0), (r * 0.78, r * 0.35), (r * 0.35, r * 0.82), (0, r * 1.10)], 14), "salt_crystal", M(x, 0, z))
     # Wooden wheelbarrow
     _nm(A, 0.60, 0.22, 0.90, 1.1, 0.34, -0.5, "wood", bev=0.015)
     for sx in (-0.24, 0.24):
@@ -1216,15 +1220,15 @@ def salt_heap(A):
     _nm(A, 0.48, 0.04, 0.06, 0.12, 0.04, 0.24, "bamboo_old")
 
 
-@asset("still", PACK, wear=0.35, note="nồi nấu rượu: brick stove with brass/copper alembic dome, stainless condenser & glazed receiver jar, ~1.6 m")
+@asset("still", PACK, wear=0.35, note="nồi nấu rượu: brick stove with copper alembic dome, stainless condenser & glazed receiver jar, ~1.6 m")
 def still(A):
     _nt(A, 1.0, 0.50, 0.90, 0, 0.0, 0, "#ffffff", "gach_bat_trang", "heritage", bev=0.012)
     _nm(A, 1.06, 0.06, 0.96, 0, 0.47, 0, "terracotta", bev=0.008)
-    _nm(A, 0.36, 0.18, 0.18, -0.18, 0.14, 0.47, "#ff7a2a")
-    # Brass/copper alembic pot + swan neck
+    _nm(A, 0.36, 0.18, 0.18, -0.18, 0.14, 0.47, "#ff7a2a", rough=0.40)
+    # Hammered copper alembic pot + swan neck
     A.add(lathe([(0.0, 0), (0.45, 0.05), (0.50, 0.45), (0.30, 0.80), (0.14, 0.98), (0.12, 1.06), (0, 1.06)], 14),
-          "gold_leaf", M(0, 0.52, 0))
-    A.add(sweep([(0, 1.54, 0), (0.28, 1.62, 0), (0.65, 1.42, 0), (0.98, 0.96, 0)], 0.036, 8), "gold_leaf")
+          "copper", M(0, 0.52, 0))
+    A.add(sweep([(0, 1.54, 0), (0.28, 1.62, 0), (0.65, 1.42, 0), (0.98, 0.96, 0)], 0.036, 8), "copper")
     # Inox condenser cylinder + receiver ceramic jar
     A.add_trim(cyl(0.18, 0.18, 0.52, 12), "#ffffff", {"band": "inox", "sheet": "modern"}, M(0.98, 0.72, 0))
     A.add(lathe([(0.0, 0), (0.20, 0), (0.22, 0.28), (0.12, 0.44), (0.14, 0.47), (0, 0.45)], 12), "ceramic_glaze", M(1.0, 0, 0))
@@ -1252,36 +1256,49 @@ def anvil(A):
     _nm(A, 0.72, 0.10, 0.26, -0.04, 0.72, 0, "steel", bev=0.012)
     A.add(cone(0.11, 0.46, 10), "steel", M(0.46, 0.76, 0, 0, 0, -pi / 2))
     # Glowing iron bar + forge hearth + coals + smith hammer
-    _nm(A, 0.44, 0.035, 0.09, 0.08, 0.82, 0, "#ff7a2a")
+    _nm(A, 0.44, 0.035, 0.09, 0.08, 0.82, 0, "#ff7a2a", rough=0.36)
     _nt(A, 1.0, 0.58, 0.80, -1.2, 0.0, 0.1, "#ffffff", "gach_bat_trang", "heritage", bev=0.015)
-    _nm(A, 0.74, 0.10, 0.54, -1.2, 0.58, 0.1, "#ff9a3c")
+    _nm(A, 0.74, 0.10, 0.54, -1.2, 0.58, 0.1, "#ff9a3c", rough=0.40)
     _nm(A, 0.035, 0.035, 0.46, 0.9, 0.0, 0.6, "wood")
     _nm(A, 0.14, 0.065, 0.065, 0.9, 0.02, 0.82, "steel_dark", bev=0.008)
 
 
 # ======================================================== effects =======================================================
-@asset("fx_smoke_column", PACK, note="a tall grey smoke column of stacked puffs widening and lightening upward, ~30 m: seen from far when a "
-       "fire is within 15 km")
+@asset("fx_smoke_column", PACK, note="a tall grey smoke column of stacked swirling puffs widening and lightening upward, ~30 m")
 def fx_smoke_column(A):
     rnd = random.Random(41)
-    for i in range(10):
-        t = i / 9
-        r = 1.2 + 4.0 * t
-        c = [round(0.38 + 0.28 * t, 2)] * 3
+    for i in range(14):
+        t = i / 13
+        r = 1.0 + 4.2 * t
+        c = [round(0.32 + 0.36 * t, 2)] * 3
         col = "#" + "".join(f"{int(v * 255):02x}" for v in c)
-        A.add(blob(r, 7, 4), col, M(rnd.uniform(-0.6, 0.6) + 3.0 * t * t, 1.5 + i * 2.8, rnd.uniform(-0.6, 0.6), 0, i, 0, 1, 0.75, 1))
+        dx = rnd.uniform(-0.7, 0.7) + 3.2 * t * t
+        dz = rnd.uniform(-0.7, 0.7) + 0.8 * sin(i * 0.7)
+        A.add(blob(r, 7, 4), col, M(dx, 1.4 + i * 2.1, dz, 0, i * 0.9, 0, 1.0, 0.78, 1.05), rough=0.92)
 
 
-@asset("reef_coral_patch", PACK, note="san hô: a sandy patch with branching and round coral heads in pink, orange, purple and yellow, ~2.5 m")
+@asset("reef_coral_patch", PACK, note="san hô: sandy reef patch with branching staghorn antlers, brain coral domes & plate corals, ~2.5 m")
 def reef_coral_patch(A):
-    A.add(cyl(1.3, 1.4, 0.12, 12), "#c9b88a", M(0, 0.06, 0))
-    cols = ["#e0507a", "#f09a3a", "#a05acb", "#e8c84a"]
-    for k in range(12):
-        a = 2 * pi * k / 12
-        r = 0.45 + 0.3 * (k % 3)
-        A.add(cone(0.16, 0.8 + 0.2 * (k % 2), 5), cols[k % 4], M(sin(a) * r, 0.5, cos(a) * r, cos(a) * 0.3, 0, -sin(a) * 0.3))
-    A.add(blob(0.4, 7, 4), "#f0a0b0", M(0.1, 0.35, 0.0, 0, 0, 0, 1, 0.8, 1))
-    A.add(blob(0.3, 6, 3), "#a05acb", M(-0.7, 0.25, 0.6, 0, 0, 0, 1, 0.8, 1))
+    rnd = random.Random(27)
+    A.add(lathe([(1.45, 0.0), (1.35, 0.09), (0.0, 0.12)], 14), "#cab88c", rough=0.94)
+    cols = ["#e0507a", "#f09a3a", "#9e5acb", "#e8c84a"]
+    for k in range(6):  # branching staghorn coral clusters
+        a = 6.283 * k / 6 + 0.2
+        r = 0.55 + 0.22 * (k % 2)
+        bx, bz = sin(a) * r, cos(a) * r
+        c = cols[k % 4]
+        stem_top = (bx + sin(a) * 0.12, 0.52, bz + cos(a) * 0.12)
+        A.add(sweep([(bx, 0.08, bz), stem_top], [0.055, 0.038], 6), c, rough=0.62)
+        for j in range(3):
+            fa = a + (j - 1) * 0.85
+            tip = (stem_top[0] + sin(fa) * 0.22, stem_top[1] + 0.28 + 0.06 * (j % 2), stem_top[2] + cos(fa) * 0.22)
+            A.add(sweep([stem_top, tip], [0.036, 0.014], 5), c, rough=0.62)
+    # Brain coral hemispheres & layered table coral discs
+    A.add(blob(0.38, 8, 5), "#f0a0b0", M(0.1, 0.22, 0.0, 0, 0.4, 0, 1.0, 0.72, 1.0), rough=0.66)
+    A.add(blob(0.28, 7, 4), "#9e5acb", M(-0.68, 0.18, 0.58, 0, 1.1, 0, 1.0, 0.75, 1.0), rough=0.66)
+    for px, pz, py, pr in ((0.45, -0.55, 0.28, 0.34), (-0.42, -0.65, 0.22, 0.26)):
+        A.add(cyl(0.05, 0.07, py, 6), "#e88a68", M(px, py * 0.5, pz), rough=0.66)
+        A.add(lathe([(0.0, 0.0), (pr * 0.6, 0.02), (pr, 0.045), (0.0, 0.03)], 10), "#f09a3a", M(px, py, pz, rnd.uniform(-0.1, 0.1), 0, rnd.uniform(-0.1, 0.1)), rough=0.62)
 
 
 @asset("seagrass_tuft", PACK, ao_r=0.3, note="cỏ biển: a tuft of 12 long green blades, ~1 m")

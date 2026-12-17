@@ -105,8 +105,8 @@
     ],
     "gilt": [
      "#c99a3a",
-     0.35,
-     0.8,
+     0.26,
+     0.9,
      "gilt"
     ],
     "oqc_brick": [
@@ -181,7 +181,7 @@
      "file": "lod/lma-hn-oquanchuong-l1.glb.gz",
      "tris": 2298,
      "verts": 5021,
-     "bytes": 72159,
+     "bytes": 72158,
      "screen": 0.1
     },
     {

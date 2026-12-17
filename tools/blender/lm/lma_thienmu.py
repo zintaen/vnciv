@@ -32,10 +32,10 @@ def lma_thienmu(A, L):
     roofc = mat_add("hue_tile_yin_old", "#6f5a4c", 0.8, 0.0, "yinyang")  # unglazed âm-dương tiles
     slab = mat_add("hue_court_slab", "#9c968a", 0.9, 0.0, "paving")
     step = mat_add("hue_stone_step", "#857f74", 0.9, 0.0, "stone")
-    red = mat_add("hue_lacquer_red", "#8e2a20", 0.45, 0.0, "lacquer")
+    red = mat_add("hue_lacquer_red", "#8e2a20", 0.22, 0.0, "lacquer")
     wood = mat_add("hue_wood_dark", "#4a3427", 0.75, 0.0, "wood")
-    bronze = mat_add("hue_bronze", "#5d4a2c", 0.45, 0.8, "metal")
-    gilt = mat_add("hue_gilt", "#b8913c", 0.35, 0.8, "gilt")
+    bronze = mat_add("hue_bronze", "#5d4a2c", 0.34, 0.90, "metal")
+    gilt = mat_add("hue_gilt", "#b8913c", 0.24, 0.92, "gilt")
     stele = mat_add("hue_stele_stone", "#6d6a63", 0.85, 0.0, "stone")
     open_c = mat_add("hue_dark_opening", "#2b2622", 0.95, 0.0, "plain")
 

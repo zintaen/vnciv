@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-hoian.glb.gz",
-  "bytes": 138347,
+  "bytes": 138348,
   "glb_bytes": 472032,
   "assets": [
    "lma_chuacau"
@@ -184,8 +184,8 @@
     ],
     "gilt": [
      "#c99a3a",
-     0.35,
-     0.8,
+     0.26,
+     0.9,
      "gilt"
     ],
     "wood_dark": [
@@ -210,7 +210,7 @@
      "file": "lma-vn-hoian.glb.gz",
      "tris": 10740,
      "verts": 9194,
-     "bytes": 138347,
+     "bytes": 138348,
      "screen": 0.25
     },
     {

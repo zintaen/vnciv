@@ -15,7 +15,9 @@ import { box } from "../world/meshes.js";
 // lamp adds about +0.6 ms (each shadowed light adds a map lookup per lit pixel).
 export const NIGHT_LIGHTS = { lamps: 3, shadowed: 1, shops: 2, lamp: 220, shop: 22, open: 0.6, every: 10 };
 register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
-  const { ground, scene, keep, bgeo, F } = w;
+  const { ground, baseGround, surface, scene, keep, bgeo, F } = w;
+  const gnd = baseGround || ground;
+  const lampG = surface ? (x, y) => Math.max(gnd(x, y), surface(x, y) - 0.14) : gnd;
   // power poles with sagging wires (one side of secondary/tertiary/residential streets) and street lamps (main roads)
   // G1.6: the poles are the kit's concrete pole (two crossarms at 9.4 and 8.6 m, a transformer) near the player and a
   // matching cheap one farther; the wires hang from the crossarms' insulators (lateral offset, height, sag)
@@ -26,7 +28,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   for (const [x, y, hd] of F.poles) {
     poles.push([x, y, hd]);
     if (prev && Math.hypot(prev[0] - x, prev[1] - y) < 45) { // the next pole on (most likely) the same street
-      const g0 = ground(prev[0], prev[1]), g1 = ground(x, y);
+      const g0 = gnd(prev[0], prev[1]), g1 = gnd(x, y);
       for (const [o, hgt, sag] of WIRE) {
         const ax = prev[0] + Math.sin(prev[2]) * o, ay = prev[1] - Math.cos(prev[2]) * o, bx = x + Math.sin(hd) * o, by = y - Math.cos(hd) * o;
         for (let k = 0; k < 4; k++) {
@@ -45,7 +47,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
     const cx = Math.floor(x / 25), cy = Math.floor(y / 25), near = [];
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const f of fr.get(`${cx + i},${cy + j}`) || []) { const d = Math.hypot(f[0] - x, f[1] - y); if (d < 22 && d > 2) near.push([d, f]); }
     near.sort((a, b) => a[0] - b[0]);
-    const g0 = ground(x, y);
+    const g0 = gnd(x, y);
     near.slice(0, 4).forEach(([d, [fx, fy, fg, fh]], i) => {
       const h0 = g0 + 7.1 + (i % 3) * 0.3, h1 = fg + Math.min(fh - 0.4, 5.2 + (i % 2) * 0.8), sag = 0.25 + d * 0.035;
       for (let k = 0; k < 4; k++) {
@@ -69,7 +71,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
     lampM = kl ? instanced(kl.geometry, kl.material, lamps.length) : instanced(merge([[new CylinderGeometry(0.07, 0.11, 7.5, 6), "#5f666b", M(0, 3.75, 0)], [box(0.08, 0.08, 2), "#5f666b", M(0, 7.4, 1)]]), new MeshLambertMaterial({ vertexColors: true }), lamps.length);
     lampHeadM = new InstancedMesh(box(0.35, 0.14, 0.7), new MeshBasicMaterial({ color: "#d8d4c8" }), lamps.length);
     lamps.forEach(([x, y, hd, sd], i) => {
-      const yaw = Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd), g0 = ground(x, y); // the arm reaches over the road
+      const yaw = Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd), g0 = lampG(x, y); // the arm reaches over the road
       tmpQ.setFromAxisAngle(UP, yaw);
       tmpM.compose(tmpP.set(x, g0, -y), tmpQ, tmpS.set(1, 1, 1)); lampM.setMatrixAt(i, tmpM);
       const hx = x + Math.sin(yaw) * 1.9, hz = -y + Math.cos(yaw) * 1.9;

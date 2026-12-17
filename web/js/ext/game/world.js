@@ -13,7 +13,7 @@ import {
   ACESFilmicToneMapping, Color, Fog, PCFShadowMap, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene, WebGLRenderer, OrthographicCamera, Vector3, Vector4,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { deckLift, densify } from "./landmarks.js";
-import { detectOsmBridges } from "./world/bridges.js";
+import { detectOsmBridges, BRIDGE_SIDEWALK } from "./world/bridges.js";
 import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome, disposeFacadeCache } from "./world/materials.js";
@@ -26,7 +26,7 @@ export { merge, label, groundBake } from "./world/materials.js";
 import { vehicleGeo } from "./world/meshes.js";
 import { fitScene } from "./world/streets.js";
 import { scheduled } from "./world/place.js";
-import { createSpace, surfaceOf, ROAD_W } from "../../core/space.js";
+import { createSpace, surfaceOf, ROAD_W, SIDEWALK } from "../../core/space.js";
 import { free } from "../../core/util.js";
 import { ROAD } from "./world/materials.js";
 import { register, registered } from "./registry.js";
@@ -103,9 +103,18 @@ export async function buildWorld(C, opts) {
   // fine Copernicus DEM (step_m <= 100 m) when relief > 2 m, or coarse ETOPO only where relief > 15 m; flat otherwise
   const ground0 = hasRelief ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;
   // modelled tier-A bridges (landmarks.js deckLift) and automatic OSM bridge decks/ramps (world/bridges.js):
-  // streets, walkers, vehicles and the player follow ground(); terrain, water and landmark models stand on ground0
+  // ground structures and underpass streets stay on baseGround; each OSM bridge/ramp row rides its own deck lift
   const tierALift = deckLift((C.lmRows || []).filter((r) => kitInfo(r.asset)), kitInfo); // (kit.json: no need for the model itself)
+  const baseGround = tierALift ? (x, y) => ground0(x, y) + tierALift(x, y) : ground0;
   const osmBridges = detectOsmBridges(C, ground0, tierALift, sp0);
+  const rgCache = new Map();
+  const rowGround = (row) => {
+    const rl = osmBridges.hasBridges ? osmBridges.liftFor(row) : null;
+    if (!rl) return baseGround;
+    let fn = rgCache.get(rl);
+    if (!fn) { fn = (x, y) => baseGround(x, y) + rl(x, y); rgCache.set(rl, fn); }
+    return fn;
+  };
   let lift = null;
   if (tierALift && osmBridges.hasBridges) {
     lift = (x, y) => Math.max(tierALift(x, y), osmBridges.lift(x, y));
@@ -115,21 +124,29 @@ export async function buildWorld(C, opts) {
   } else if (osmBridges.hasBridges) {
     lift = osmBridges.lift;
   }
-  if (lift && C.roads) C.roads = densify(C.roads, lift);
+  if (C.roads) {
+    if (tierALift) C.roads = densify(C.roads, tierALift);
+    if (osmBridges.hasBridges) C.roads = densify(C.roads, osmBridges.lift, 8, (r) => osmBridges.liftFor(r));
+  }
   const ground = lift ? (x, y) => ground0(x, y) + lift(x, y) : ground0;
   // the world under construction (see above). far — C14: off the square's own ground (half + 580 m: the country layer
   // comes up there) the ground and the buildings are the stream's (setFar: the country layer's terrain, the street
   // tiles' buildings), for the player and the traffic. lawn — the parks' and islands' polygons as drawn (systems/ground.js,
   // geom.js topOf).
-  const w = { C, opts, pause, half, allB, sea, occ, relief, base, ground0, ground, zebraW, sp0, sched, far: null, lawn: null, REFL_LAYER, markRefl, gpuInited: !opts.gpu,
+  const w = { C, opts, pause, half, allB, sea, occ, relief, base, ground0, baseGround, ground, rowGround, zebraW, sp0, sched, far: null, lawn: null, REFL_LAYER, markRefl, gpuInited: !opts.gpu,
     osmBridges, slopedGround: hasRelief, hasRelief, popRec: opts.pop || null, popDensity: opts.popDensity ?? null };
   const groundAll = (x, y) => (w.far?.ground && (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) ? w.far.ground(x, y) ?? ground(x, y) : ground(x, y));
   // the one surface every foot and wheel stands on (core/space.js surfaceOf): the street ribbons as drawn below
-  // (carriageway, kerb, sidewalk band on ground(), so on a raised bridge deck too), a park's lawn, else the base
-  // plane (0.3 m under the ground: the paving is drawn over it); off the square the street tiles' own (detail/draw.js
-  // surface), else the country layer's ground. Players, locals, the rigged crowd, sim / planned / parked vehicles,
-  // animals and the street furniture all ask this (tools/validate_world.mjs "feet" checks it against the ribbons).
-  const surfIn = surfaceOf(C.roads || [], ground, { width: (r) => r.w ?? ROAD_W[r[0]], drawn: (c) => c <= 6, off: (x, y) => { const h = w.lawn ? w.lawn(x, y) : -Infinity; return h > -Infinity ? h - ground(x, y) : -0.3; } });
+  // (per-row ground so underpass streets stay beneath bridges), a park's lawn, else the base plane (0.3 m under
+  // baseGround); off the square the street tiles' own (detail/draw.js surface), else the country layer's ground.
+  const surfIn = surfaceOf(C.roads || [], baseGround, {
+    width: (r) => r.w ?? ROAD_W[r[0]],
+    drawn: (c) => c <= 6,
+    groundFor: rowGround,
+    walkOf: (c, row) => (osmBridges.isBridgeRow(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)),
+    bridgeLift: osmBridges.hasBridges ? (row) => osmBridges.liftFor(row) : null,
+    off: (x, y) => { const h = w.lawn ? w.lawn(x, y) : -Infinity; return h > -Infinity ? h - baseGround(x, y) : -0.3; },
+  });
   const surface = (x, y) => {
     if (w.far && (Math.abs(x) > half || Math.abs(y) > half)) { const s = w.far.surface?.(x, y); if (s != null) return s; if (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) return w.far.ground?.(x, y) ?? surfIn(x, y); }
     return surfIn(x, y);
@@ -315,7 +332,7 @@ export async function buildWorld(C, opts) {
     if (water(x, y) != null) return "water";
     if (w.park && w.park(x, y) > -Infinity) return "park";
     if (Math.abs(x) <= half && Math.abs(y) <= half) {
-      if (surfIn(x, y) > ground(x, y) - 0.1 || sp0.clear(x, y) < 2.5) return "pave";
+      if (surfIn(x, y) > baseGround(x, y) - 0.1 || sp0.clear(x, y) < 2.5) return "pave";
     } else if (surface(x, y) > groundAll(x, y) + 0.05) {
       return "pave";
     }

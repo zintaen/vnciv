@@ -77,6 +77,7 @@ export function orientedBox(ring) {
     W: y1 - y0,
     area: best.area,
     hullArea: Math.abs(polygonArea(hull)),
+    hull,
   };
 }
 
@@ -259,7 +260,7 @@ export function makeRoof(outer, holes = [], shape = "auto", rise = -1, minFill =
     const s = rise / (W / 2);
     fns = [distFn(v, at(0, -W / 2), s), distFn(vNeg, at(0, W / 2), s)];
   } else if (convex) {
-    const hull = convexHull(ring);
+    const hull = box.hull;
     fns = [];
     for (let i = 0; i < hull.length; i++) {
       const p = hull[i], q = hull[(i + 1) % hull.length];
@@ -308,26 +309,46 @@ export function makeRoof(outer, holes = [], shape = "auto", rise = -1, minFill =
     faces = faces.map((f) => ({ poly: f.poly, fn: lin(f.fn.a * s, f.fn.b * s, f.fn.c * s) }));
   }
 
-  const heightAt = (p) => Math.max(0, Math.min(...fns.map((f) => evalF(f, p))));
-  const wallTop = (p0, p1) => {
-    const ts = new Set([0, 1]);
+  const heightAt = (p) => {
+    let best = Infinity;
     for (let i = 0; i < fns.length; i++) {
+      const f = fns[i], v = f.a * p[0] + f.b * p[1] + f.c;
+      if (v < best) best = v;
+    }
+    return best > 0 ? best : 0;
+  };
+  const wallTop = (p0, p1) => {
+    const ts = [0, 1];
+    for (let i = 0; i < fns.length; i++) {
+      const fi = fns[i];
       for (let j = i + 1; j < fns.length; j++) {
-        const a0 = evalF(fns[i], p0) - evalF(fns[j], p0);
-        const a1 = evalF(fns[i], p1) - evalF(fns[j], p1);
+        const fj = fns[j];
+        const a0 = fi.a * p0[0] + fi.b * p0[1] + fi.c - (fj.a * p0[0] + fj.b * p0[1] + fj.c);
+        const a1 = fi.a * p1[0] + fi.b * p1[1] + fi.c - (fj.a * p1[0] + fj.b * p1[1] + fj.c);
         if ((a0 > 0) !== (a1 > 0) && Math.abs(a0 - a1) > 1e-9) {
           const t = a0 / (a0 - a1);
-          if (t > 1e-4 && t < 1 - 1e-4) ts.add(t);
+          if (t > 1e-4 && t < 1 - 1e-4) ts.push(t);
         }
       }
     }
-    const sorted = [...ts].sort((a, b) => a - b);
-    const dedup = [sorted[0]];
-    for (let i = 1; i < sorted.length; i++) {
-      if (sorted[i] - dedup[dedup.length - 1] > 1e-4) dedup.push(sorted[i]);
+    if (ts.length > 2) ts.sort((a, b) => a - b);
+    const dedup = [ts[0]];
+    for (let i = 1; i < ts.length; i++) {
+      if (ts[i] - dedup[dedup.length - 1] > 1e-4) dedup.push(ts[i]);
     }
     if (dedup[dedup.length - 1] < 1) dedup[dedup.length - 1] = 1;
-    return dedup.map((t) => [t, heightAt([p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1])])]);
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+    const out = new Array(dedup.length);
+    for (let k = 0; k < dedup.length; k++) {
+      const t = dedup[k], x = p0[0] + t * dx, y = p0[1] + t * dy;
+      let best = Infinity;
+      for (let i = 0; i < fns.length; i++) {
+        const f = fns[i], v = f.a * x + f.b * y + f.c;
+        if (v < best) best = v;
+      }
+      out[k] = [t, best > 0 ? best : 0];
+    }
+    return out;
   };
 
   return { kind, rise, fns, faces, heightAt, wallTop };

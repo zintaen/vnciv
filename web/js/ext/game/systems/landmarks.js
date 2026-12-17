@@ -104,13 +104,14 @@ function freeBatch(mesh, bd) {
 }
 
 register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
-  const { C, ground, ground0, scene, camera, renderer } = w;
+  const { C, ground, baseGround, ground0, scene, camera, renderer } = w;
+  const gnd = baseGround || ground;
   const lmRows = C.lmRows || [];
   const lodObjs = []; // (kit models with LOD levels: none placed here since the tier-A landmarks, lmdraw.js)
   const lms = []; // tier-A models (lmLod): {name, x, y, g, r (row | null), grp, parts: Map(level → part), key, want, seen}
   const lmFades = [], LM_FADE = 0.6;
   let lmBusy = 0;
-  const lmGeo = landmarkModels(C, ground);
+  const lmGeo = landmarkModels(C, gnd);
   w.statueDiscs = (C.statues || []).map((r) => [r.x, r.y, 2.6]); // (systems/placement.js: the plinths hold their ground)
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; w.markRefl?.(lm); scene.add(lm); }
   // Consolidated BatchedMeshes for all tier-A surf landmarks sharing lmMaterial + arch_trim primitives
@@ -210,7 +211,7 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
       modelled.add(r.id);
     }
     for (const [n, a] of kitPlaces(C.id)) lmAt(n, a.place.x, a.place.y, ground0(a.place.x, a.place.y), null); // tier-A models of places with no registry row (kit.json "place": Hồ Con Rùa)
-    const lm = shapeMesh(lmRows, ground, modelled);
+    const lm = shapeMesh(lmRows, gnd, modelled);
     if (lm) { w.markRefl?.(lm); scene.add(lm); }
   }
   // tier-A models with their LOD levels (lod.json, the look/lod.js bands and dithered crossfade, as the kit): a level is
@@ -237,7 +238,7 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
           lmBusy--;
           if (w.disposed) return;
           lmPart(s, l);
-          if (!l && !getAsset(s.name) && !s.parts.size && s.r && !s.shape) { s.shape = shapeMesh([s.r], ground); if (s.shape) { w.markRefl?.(s.shape); scene.add(s.shape); } } // (no model after all: its parametric form)
+          if (!l && !getAsset(s.name) && !s.parts.size && s.r && !s.shape) { s.shape = shapeMesh([s.r], gnd); if (s.shape) { w.markRefl?.(s.shape); scene.add(s.shape); } } // (no model after all: its parametric form)
         };
         (l ? levelDone(s.name, l) : loadPack(packOf(s.name))).then(done, done);
       }

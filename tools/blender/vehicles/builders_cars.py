@@ -185,6 +185,7 @@ def _car_profile(sp):
         lightbar_rear = vid != "car_vinfast_fadil"
         six_window = vid in ("car_vinfast_lux_a20", "car_vinfast_lux_sa20", "car_vinfast_president")
         hood_crease = vid in ("car_vinfast_lux_sa20", "car_vinfast_president")
+        rear_diffuser = vid in ("car_vinfast_lux_a20", "car_vinfast_lux_sa20", "car_vinfast_president")
 
     # Mercedes-Benz
     if brand == "Mercedes-Benz":
@@ -960,21 +961,22 @@ def _taper_at(lay, z):
 
     # Pronounced smooth flared wheel-arch haunches kept strictly within dims_m[1]
     flare = 0.0
-    span_f = lay["ar"] * 1.42
-    for wz in (zf, zr):
-        dz = abs(z - wz)
-        if dz < span_f:
-            if lay["is_boxy"] or lay["is_cabover"]:
-                amt = 0.011
-            elif body in ("supercar", "coupe", "roadster") or lay["prof"]["is_911"] or lay["prof"]["is_sport_trim"]:
-                amt = 0.025
-            elif body in ("suv", "mini_suv", "pickup", "crossover"):
-                amt = 0.022
-            else:
-                amt = 0.017
-            if wz == zr and (body in ("supercar", "coupe") or lay["prof"]["is_911"]):
-                amt += 0.011
-            flare += amt * (_smoothstep(1.0 - dz / span_f) ** 1.12)
+    if not lay["prof"]["is_g_wagon"]:
+        span_f = lay["ar"] * 1.42
+        for wz in (zf, zr):
+            dz = abs(z - wz)
+            if dz < span_f:
+                if lay["is_boxy"] or lay["is_cabover"]:
+                    amt = 0.011
+                elif body in ("supercar", "coupe", "roadster") or lay["prof"]["is_911"] or lay["prof"]["is_sport_trim"]:
+                    amt = 0.025
+                elif body in ("suv", "mini_suv", "pickup", "crossover"):
+                    amt = 0.022
+                else:
+                    amt = 0.017
+                if wz == zr and (body in ("supercar", "coupe") or lay["prof"]["is_911"]):
+                    amt += 0.011
+                flare += amt * (_smoothstep(1.0 - dz / span_f) ** 1.12)
     return taper, flare, waist
 
 
@@ -1175,11 +1177,12 @@ def _side_section_x(lay, z):
     sx = hw * taper
     if lay["is_boxy"]:
         # Upright SUV / van / G-Class / UAZ with subtle rocker tuck, waist pull & arch haunches
-        x_sill = min(hw - 0.008, sx * 0.928 - waist * 0.45)
-        x_rocker = min(hw - 0.002, sx * 0.972 + flare * 0.65 - waist * 0.85)
-        x_crease = min(hw - 0.001, sx * 0.980 + flare * 0.78 - waist)
-        x_shoulder = min(hw - 0.002, sx * 0.972 + flare * 0.55 - waist * 0.65)
-        x_belt = min(hw - 0.006, sx * 0.935 + flare * 0.20 - waist * 0.40)
+        sx_b = sx * 0.962 if prof["is_g_wagon"] else sx
+        x_sill = min(hw - 0.008, sx_b * 0.928 - waist * 0.45)
+        x_rocker = min(hw - 0.002, sx_b * 0.972 + flare * 0.65 - waist * 0.85)
+        x_crease = min(hw - 0.001, sx_b * 0.980 + flare * 0.78 - waist)
+        x_shoulder = min(hw - 0.002, sx_b * 0.972 + flare * 0.55 - waist * 0.65)
+        x_belt = min(hw - 0.006, sx_b * 0.935 + flare * 0.20 - waist * 0.40)
         return x_sill, x_rocker, x_crease, x_shoulder, x_belt
 
     # Sculpted automotive tumblehome, lower rocker undercut, coke-bottle waist, shoulder crease & arch haunch
@@ -1499,8 +1502,73 @@ def _z_samples(z_hi, z_lo, lay, extra_zs=None):
 
 
 # ---------------------------------------------------------------------------
-# Brand-Authentic Grilles (All 47 Styles), Headlamps/DRLs & Taillights
+# Hollow Revolve / Bezel / Convex Lens Helpers & Brand-Authentic Grilles
 # ---------------------------------------------------------------------------
+
+def _revolve_ring_y(prof, seg=16):
+    """Build closed hollow annular ring by revolving closed section `prof = [(r, y), ...]` around Y."""
+    V, F = [], []
+    m = len(prof)
+    for k in range(seg):
+        a = 2.0 * pi * k / seg
+        sa, ca = sin(a), cos(a)
+        for r, y in prof:
+            V.append((r * sa, y, r * ca))
+    for k in range(seg):
+        k2 = (k + 1) % seg
+        for j in range(m):
+            j2 = (j + 1) % m
+            F.append((k * m + j, k2 * m + j, k2 * m + j2, k * m + j2))
+    return V, F
+
+
+def _convex_lens_dome(r, h, y0, seg=16, rings=3):
+    """Build watertight convex optical projector lens dome peaking at `y0 + h`."""
+    V, F, rings_v = [], [], []
+    for k in range(rings):
+        ang = (pi * 0.5) * k / rings
+        rk = r * cos(ang)
+        yk = y0 + h * sin(ang)
+        ring = []
+        for i in range(seg):
+            a = 2.0 * pi * i / seg
+            ring.append(len(V))
+            V.append((rk * sin(a), yk, rk * cos(a)))
+        rings_v.append(ring)
+    pole = len(V)
+    V.append((0.0, y0 + h, 0.0))
+    for A, B in zip(rings_v, rings_v[1:]):
+        for i in range(seg):
+            j = (i + 1) % seg
+            F.append((A[i], A[j], B[j], B[i]))
+    top = rings_v[-1]
+    for i in range(seg):
+        j = (i + 1) % seg
+        F.append((top[i], top[j], pole))
+    F.append(tuple(reversed(rings_v[0])))
+    return V, F
+
+
+def _bezel_poly_ring(poly_xy, z_out_b, z_out_f, z_in_f, z_in_b, scale_in_x=0.86, scale_in_y=None, scale_out_b=1.02):
+    """Build closed hollow chamfered bezel ring around a CCW 2D polygon `poly_xy` (zero center cap)."""
+    if scale_in_y is None:
+        scale_in_y = scale_in_x
+    V, F = [], []
+    n = len(poly_xy)
+    for px, py in poly_xy:
+        V.extend([
+            (px * scale_out_b, py * scale_out_b, z_out_b),
+            (px, py, z_out_f),
+            (px * scale_in_x, py * scale_in_y, z_in_f),
+            (px * (scale_in_x - 0.02), py * (scale_in_y - 0.02), z_in_b),
+        ])
+    for k in range(n):
+        k2 = (k + 1) % n
+        for j in range(4):
+            j2 = (j + 1) % 4
+            F.append((k * 4 + j, k2 * 4 + j, k2 * 4 + j2, k * 4 + j2))
+    return V, F
+
 
 def _build_grille(b, lay, y_ctr, w_max, h_max):
     """Build brand-authentic front grille conforming to curved nose `z_nose(x)`."""
@@ -1577,31 +1645,44 @@ def _build_grille(b, lay, y_ctr, w_max, h_max):
 
     elif gr in ("bmw_kidney", "bmw_tall_kidney"):
         tall = (gr == "bmw_tall_kidney")
+        is_bmw_hero = bool(lay["prof"]["is_m3"] or lay["prof"]["is_x6"])
         kw = gw * (0.37 if tall else 0.39)
         kh = gh * (1.28 if tall else 0.82)
         ky = y_ctr - (gh * 0.10 if tall else 0.0)
         for sx in (1, -1):
             kx = sx * (kw * 0.53 + 0.012)
-            kz = _nose_z_at_x(lay, kx) + 0.002
+            kz = _nose_z_at_x(lay, kx) + (0.016 if is_bmw_hero else 0.006)
             kyaw = _nose_yaw_at_x(lay, kx)
-            # Sculpted 5-sided chamfered kidney frame (beveled top & angled inner/outer shoulders)
-            pts_out = [
-                (-kw * 0.44, -kh * 0.50, -0.014), (kw * 0.44, -kh * 0.50, -0.014),
-                (kw * 0.54, kh * 0.18, -0.014), (kw * 0.34, kh * 0.50, -0.014),
-                (-kw * 0.34, kh * 0.50, -0.014), (-kw * 0.54, kh * 0.18, -0.014),
+            # Sculpted 6-vertex hollow chamfered kidney bezel frame (zero flat slab cap!)
+            pts_xy = [
+                (-kw * 0.44, -kh * 0.50), (kw * 0.44, -kh * 0.50),
+                (kw * 0.54, kh * 0.18), (kw * 0.34, kh * 0.50),
+                (-kw * 0.34, kh * 0.50), (-kw * 0.54, kh * 0.18),
             ]
-            pts_in = [(p[0] * 0.84, p[1] * 0.84, 0.015) for p in pts_out]
             k_m = M(kx, ky, kz, 0, kyaw)
             k_frame_mat = "chrome_dark" if (lay["is_ev"] or lay["prof"]["is_m3"]) else "chrome"
-            b.add(loft([pts_out, [(p[0], p[1], 0.017) for p in pts_out]]), k_frame_mat, k_m)
-            b.add(loft([[(p[0] * 0.88, p[1] * 0.88, -0.010) for p in pts_out], pts_in]), "#0e1014", k_m)
-            if lay["prof"]["is_m3"]:
-                # M3 signature frameless horizontal double-bar competition kidney slats
-                for iy in (-0.34, -0.17, 0.0, 0.17, 0.34):
-                    b.add(box(kw * 0.82, 0.011, 0.014), "chrome_dark", k_m @ M(0, iy * kh, 0.012), flat=True)
-            elif not lay["is_ev"]:
-                for i in range(-2, 3):
-                    b.add(box(0.010, kh * 0.82, 0.014), k_frame_mat, k_m @ M(i * kw * 0.16, 0, 0.012), flat=True)
+            b.add(_bezel_poly_ring(pts_xy, -0.026, 0.015, 0.018, -0.018, scale_in_x=0.86, scale_in_y=0.86), k_frame_mat, k_m)
+            # Deep dark matte recessed cavity floor cleanly inside hollow bezel
+            b.add(loft([
+                [(p[0] * 0.89, p[1] * 0.89, -0.022) for p in pts_xy],
+                [(p[0] * 0.86, p[1] * 0.86, 0.006) for p in pts_xy],
+            ]), "#07090d", k_m)
+            if not lay["is_ev"]:
+                # Crisp vertical inner grille slats catching metallic/satin highlights over dark cavity
+                slat_hi_mat = "alu" if lay["prof"]["is_m3"] else "chrome"
+                for i in range(-3, 4):
+                    bx = i * kw * 0.112
+                    abx = abs(bx)
+                    if abx <= kw * 0.28:
+                        y_top = kh * 0.415
+                    else:
+                        t_top = _clamp((abx - kw * 0.28) / (kw * 0.18), 0.0, 1.0)
+                        y_top = _lerp(kh * 0.415, kh * 0.145, t_top)
+                    y_bot = -kh * 0.415
+                    sh = max(0.03, y_top - y_bot)
+                    sy_c = 0.5 * (y_top + y_bot)
+                    b.add(box(0.0085, sh, 0.013), "plastic_black", k_m @ M(bx, sy_c, 0.008), flat=True)
+                    b.add(box(0.0050, sh - 0.004, 0.006), slat_hi_mat, k_m @ M(bx, sy_c, 0.0145), flat=True)
         # BMW roundel nose emblem nestled flush onto contoured hood-to-fascia nose wrap
         z_rnd = _nose_z_at_x(lay, 0.0) - 0.015
         y_rnd = lay["y_nose"] - 0.002
@@ -1823,11 +1904,44 @@ def _build_grille(b, lay, y_ctr, w_max, h_max):
         _hbar(gw * 0.94, 0.036, y_ctr, z_rel=0.014, mat="steel_dark", thick=0.018)
         b.add(box(0.105, 0.044, 0.016), "sign_blue", M(0, y_ctr, zf_c + 0.024), flat=True)
     elif gr == "rr_pantheon":
-        _backing(gw * 0.68, gh * 1.38, y=y_ctr + gh * 0.14, mat="chrome")
-        for i in range(-4, 5):
-            bx = i * gw * 0.072
-            b.add(box(0.014, gh * 1.28, 0.016), "chrome", M(bx, y_ctr + gh * 0.14, _nose_z_at_x(lay, bx) + 0.030), flat=True)
-        b.add(box(0.026, 0.060, 0.026), "chrome", M(0, y_ctr + gh * 0.92, zf_c - 0.02), flat=True)
+        # Rolls-Royce Pantheon temple grille: hollow chrome temple frame, deep dark core, 15 fine vertical bars + Spirit of Ecstasy
+        pw = gw * 0.68
+        ph = gh * 1.38
+        py_rr = y_ctr + gh * 0.14
+        rr_m = M(0.0, py_rr, zf_0 + 0.010)
+        poly_rr = [(-pw * 0.5, -ph * 0.5), (pw * 0.5, -ph * 0.5), (pw * 0.5, ph * 0.5), (-pw * 0.5, ph * 0.5)]
+        b.add(_bezel_poly_ring(poly_rr, -0.024, 0.021, 0.024, -0.018, scale_in_x=0.87, scale_in_y=0.85), "chrome", rr_m)
+        # Classical Pantheon pediment top lintel + RR badge plaque
+        b.add(hs_bevel(box(pw * 1.04, 0.028, 0.042), 0.004, 2), "chrome", rr_m @ M(0.0, ph * 0.485, 0.006))
+        b.add(box(0.024, 0.026, 0.008), "#101216", rr_m @ M(0.0, ph * 0.485, 0.025), flat=True)
+        # Deep dark recessed backing cavity inside hollow temple frame
+        b.add(box(pw * 0.88, ph * 0.86, 0.026), "#07080b", rr_m @ M(0.0, 0.0, -0.002), flat=True)
+        # 15 crisp fine vertical chrome Pantheon vane bars over dark shadow spines
+        n_rr = 15
+        for i in range(n_rr):
+            bx = (i - (n_rr - 1) * 0.5) * (pw * 0.78 / (n_rr - 1))
+            b.add(box(0.008, ph * 0.83, 0.010), "steel_dark", rr_m @ M(bx, -0.004, 0.013), flat=True)
+            b.add(box(0.0055, ph * 0.83, 0.008), "chrome", rr_m @ M(bx, -0.004, 0.019), flat=True)
+        # Sculpted Spirit-of-Ecstasy hood mascot silhouette atop Pantheon pediment
+        y_so = py_rr + ph * 0.502
+        z_so = zf_0 + 0.014
+        b.add(cyl(0.015, 0.018, 0.007, 14), "chrome", M(0.0, y_so + 0.0035, z_so))
+        b.add(cyl(0.010, 0.013, 0.005, 12), "chrome", M(0.0, y_so + 0.009, z_so))
+        # Forward-leaning sculpted torso + head + flowing robe
+        b.add(cyl(0.0052, 0.0082, 0.030, 10), "chrome", M(0.0, y_so + 0.023, z_so + 0.006, 0.42, 0.0, 0.0))
+        b.add(sphere(0.0052, 10, 8), "chrome", M(0.0, y_so + 0.039, z_so + 0.013))
+        b.add(loft([
+            [(-0.005, y_so + 0.011, z_so + 0.003), (0.005, y_so + 0.011, z_so + 0.003), (0.003, y_so + 0.016, z_so - 0.005), (-0.003, y_so + 0.016, z_so - 0.005)],
+            [(-0.003, y_so + 0.022, z_so - 0.012), (0.003, y_so + 0.022, z_so - 0.012), (0.001, y_so + 0.025, z_so - 0.022), (-0.001, y_so + 0.025, z_so - 0.022)],
+        ], caps=True), "chrome")
+        # Twin swept-back feathered wings catching rim highlights
+        for sx_w in (1, -1):
+            b.add(loft([
+                [(sx_w * 0.003, y_so + 0.026, z_so + 0.006), (sx_w * 0.005, y_so + 0.033, z_so + 0.008), (sx_w * 0.002, y_so + 0.033, z_so + 0.005), (sx_w * 0.002, y_so + 0.026, z_so + 0.003)],
+                [(sx_w * 0.011, y_so + 0.035, z_so - 0.007), (sx_w * 0.013, y_so + 0.044, z_so - 0.005), (sx_w * 0.010, y_so + 0.044, z_so - 0.008), (sx_w * 0.009, y_so + 0.035, z_so - 0.010)],
+                [(sx_w * 0.018, y_so + 0.041, z_so - 0.021), (sx_w * 0.020, y_so + 0.050, z_so - 0.020), (sx_w * 0.017, y_so + 0.050, z_so - 0.023), (sx_w * 0.016, y_so + 0.041, z_so - 0.024)],
+                [(sx_w * 0.023, y_so + 0.038, z_so - 0.034), (sx_w * 0.025, y_so + 0.043, z_so - 0.034), (sx_w * 0.023, y_so + 0.043, z_so - 0.036), (sx_w * 0.022, y_so + 0.038, z_so - 0.036)],
+            ], caps=True), "chrome")
     elif gr == "bentley_mesh":
         _backing(gw * 0.82, gh * 1.04, mat="chrome")
         _hbar(gw * 0.76, gh * 0.94, y_ctr, z_rel=0.010, mat="steel_dark", thick=0.022)
@@ -1906,8 +2020,17 @@ def _build_headlamps(b, g, lay, y_lamp):
         pz = _nose_z_at_x(lay, px) + z_off
         pyaw = _nose_yaw_at_x(lay, px)
         pm = M(px, py, pz, 0, pyaw, 0) @ M(0, 0, 0, pi / 2 + pitch_off, 0, 0)
-        b.add(cyl(r_shroud, r_shroud * 0.84, 0.011, 12), shroud_mat, pm @ M(0, 0.0045, 0))
-        b.add(cyl(r_shroud * 0.58, r_shroud * 0.50, 0.010, 12), led_mat, pm @ M(0, 0.0065, 0))
+        ring_mat = "alu" if shroud_mat == "chrome_dark" else shroud_mat
+        b.add(cyl(r_shroud * 1.07, r_shroud * 1.05, 0.008, 16), "#07080b", pm @ M(0, 0.0045, 0))
+        b.add(_revolve_ring_y([
+            (r_shroud, 0.0055), (r_shroud * 0.97, 0.0114),
+            (r_shroud * 0.72, 0.0118), (r_shroud * 0.67, 0.0055),
+        ], 16), ring_mat, pm)
+        b.add(_revolve_ring_y([
+            (r_shroud * 0.69, 0.0055), (r_shroud * 0.69, 0.0102),
+            (r_shroud * 0.45, 0.0102), (r_shroud * 0.43, 0.0055),
+        ], 16), "#050608", pm)
+        b.add(_convex_lens_dome(r_shroud * 0.45, 0.0042, 0.0086, seg=16, rings=3), led_mat, pm)
 
     for sx in (1, -1):
         x_out_abs = min(xf_lim, lx + lw * 0.5)
@@ -1987,10 +2110,17 @@ def _build_headlamps(b, g, lay, y_lamp):
                         F_rg.append((k * 4 + j, k2 * 4 + j, k2 * 4 + j2, k * 4 + j2))
                 b.add((V_rg, F_rg), "chrome_dark", pod_m)
                 b.add(cyl(r_p * 0.90, r_p * 0.90, 0.014, 20), "plastic_black", pod_m @ M(0, 0.0, 0))
-                b.add(cyl(r_p * 0.48, r_p * 0.40, 0.010, 14), "chrome", pod_m @ M(0, 0.008, 0))
-                b.add(cyl(r_p * 0.28, r_p * 0.23, 0.009, 14), "led_drl", pod_m @ M(0, 0.010, 0))
-                for dx_d, dy_d in ((-0.025, 0.025), (0.025, 0.025), (-0.025, -0.025), (0.025, -0.025)):
-                    b.add(box(0.010, 0.006, 0.010), "led_drl", pod_m @ M(dx_d, 0.011, dy_d), flat=True)
+                b.add(_revolve_ring_y([
+                    (r_p * 0.53, 0.0055), (r_p * 0.51, 0.0120),
+                    (r_p * 0.36, 0.0124), (r_p * 0.34, 0.0055),
+                ], 20), "chrome", pod_m)
+                b.add(_revolve_ring_y([
+                    (r_p * 0.36, 0.0055), (r_p * 0.36, 0.0106),
+                    (r_p * 0.24, 0.0106), (r_p * 0.23, 0.0055),
+                ], 16), "#050608", pod_m)
+                b.add(_convex_lens_dome(r_p * 0.245, 0.0042, 0.0088, seg=16, rings=3), "led_drl", pod_m)
+                for dx_d, dy_d in ((-0.029, 0.029), (0.029, 0.029), (-0.029, -0.029), (0.029, -0.029)):
+                    b.add(box(0.011, 0.006, 0.011), "led_drl", pod_m @ M(dx_d, 0.0112, dy_d), flat=True)
                 g.add(cyl(r_p * 0.90, r_p * 0.90, 0.004, 20), "glass", pod_m @ M(0, 0.017, 0))
             else:
                 if prof["is_g_wagon"]:
@@ -2075,7 +2205,7 @@ def _build_headlamps(b, g, lay, y_lamp):
         elif lm == "vf_wing":
             _curved_lamp(xi, xo, y_lamp - 0.042, 0.056, z_rel=-0.004, mat="plastic_black", thick=0.020)
             for t_p in (0.30, 0.68):
-                _add_projector(_lerp(xi, xo, t_p), y_lamp - 0.042, r_shroud=0.017, shroud_mat="chrome_dark", led_mat="led_drl")
+                _add_projector(_lerp(xi, xo, t_p), y_lamp - 0.042, r_shroud=0.0185, shroud_mat="chrome", led_mat="led_drl")
             _curved_lamp(_lerp(xi, xo, 0.65), xo, y_lamp + 0.028, 0.014, z_rel=0.008, mat="led_drl", thick=0.008)
             _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp - 0.042, 0.050, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
@@ -2090,8 +2220,8 @@ def _build_headlamps(b, g, lay, y_lamp):
             _curved_lamp(xi, xo, y_lamp + 0.048, 0.024, z_rel=0.004, mat="plastic_black", thick=0.014)
             _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp + 0.048, 0.015, z_rel=0.010, mat="led_drl", thick=0.008)
             _curved_lamp(_lerp(xi, xo, 0.16), _lerp(xi, xo, 0.88), y_lamp - 0.088, 0.088, z_rel=-0.004, mat="plastic_black", thick=0.022)
-            for dy_p in (-0.068, -0.106):
-                _add_projector(_lerp(xi, xo, 0.52), y_lamp + dy_p, r_shroud=0.018, shroud_mat="chrome", led_mat="led_drl")
+            for dy_p in (-0.066, -0.110):
+                _add_projector(_lerp(xi, xo, 0.52), y_lamp + dy_p, r_shroud=0.0195, shroud_mat="chrome", led_mat="led_drl")
             _curved_lamp(_lerp(xi, xo, 0.18), _lerp(xi, xo, 0.86), y_lamp - 0.088, 0.080, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
         elif lm == "c_clamp":
@@ -2179,9 +2309,9 @@ def _build_headlamps(b, g, lay, y_lamp):
             hh = 0.076 if lm == "rect" else 0.058 if lm == "angular" else 0.054
             _curved_lamp(xi, xo, y_lamp, hh + 0.020, z_rel=-0.004, mat="plastic_black", thick=0.022)
             # Dual/single recessed internal projector LED optics inside dark bucket
-            r_p = _clamp(hh * 0.31, 0.014, 0.020)
+            r_p = _clamp(hh * 0.34, 0.016, 0.022)
             _add_projector(_lerp(xi, xo, 0.34), y_lamp, r_shroud=r_p, shroud_mat="chrome", led_mat="led_drl")
-            _add_projector(_lerp(xi, xo, 0.64), y_lamp, r_shroud=r_p * 0.90, shroud_mat="chrome_dark", led_mat="glass_lamp")
+            _add_projector(_lerp(xi, xo, 0.66), y_lamp, r_shroud=r_p * 0.92, shroud_mat="alu", led_mat="glass_lamp")
             if gr in ("bmw_kidney", "bmw_tall_kidney"):
                 for k in (-0.055, 0.055):
                     px = cx + sx * k
@@ -2568,15 +2698,25 @@ def _build_taillights(b, tp, tr_l, tr_r, lay, ap, y_tail):
         z_v_hi = 0.092 if prof["is_911"] else (0.068 if body == "supercar" else (0.024 if is_tuck_fb else 0.002))
         z_v_mid = 0.5 * (z_v_lo + z_v_hi)
         ex_y = lay["h0"] + (0.074 if is_exotic_ex else 0.066)
-        ex_r = 0.026 if prof["is_911"] else (0.029 if (body == "supercar" or prof["rear_diffuser"]) else 0.024)
-        # Position cylinder center so rear face protrudes cleanly 20mm proud of the diffuser backing surface
-        ex_z_off = (0.004 if (st.get("chrome_bumper") or body == "pickup") else z_v_mid) + 0.014
+        ex_r = 0.029 if prof["is_911"] else (0.032 if (body == "supercar" or prof["rear_diffuser"]) else 0.026)
+        # Position pipe sleeve so rolled chrome rim protrudes cleanly ~20mm proud of diffuser backing, with deep dark inner bore
+        ex_z_off = (0.004 if (st.get("chrome_bumper") or body == "pickup") else z_v_mid) + 0.016
         for ex in exs:
             ez = _tail_z_at_x(lay, ex) + ex_z_off
             eyaw = _tail_yaw_at_x(lay, ex) * 0.35
-            b.add(cyl(ex_r, ex_r, 0.092, 16), "chrome", M(ex, ex_y, ez, pi / 2, eyaw, 0))
-            # Deep dark inner exhaust bore so round tips read as hollow chrome pipes
-            b.add(cyl(ex_r * 0.72, ex_r * 0.72, 0.096, 14), "#08090c", M(ex, ex_y, ez, pi / 2, eyaw, 0))
+            pm_ex = M(ex, ex_y, ez, pi / 2, eyaw, 0)
+            if not st.get("chrome_bumper") and body != "pickup":
+                b.add(cyl(ex_r * 1.24, ex_r * 1.20, 0.038, 18), "#07080b", pm_ex @ M(0, 0.012, 0))
+            b.add(_revolve_ring_y([
+                (ex_r, 0.042),
+                (ex_r, -0.046),
+                (ex_r * 0.91, -0.050),
+                (ex_r * 0.78, -0.048),
+                (ex_r * 0.75, -0.012),
+                (ex_r * 0.88, -0.012),
+            ], 18), "chrome", pm_ex)
+            # Deep dark recessed inner soot bore (recessed 20mm inside rolled chrome pipe lip)
+            b.add(cyl(ex_r * 0.765, ex_r * 0.765, 0.024, 16), "#030406", pm_ex @ M(0, -0.018, 0))
 
 
 # ---------------------------------------------------------------------------
@@ -2622,6 +2762,50 @@ def _build_arch_flare_ribbon(b, lay, sx, wz, w_rad=0.030, flare_out=0.014, mat="
             (x_in, yy + ny * 1.08, zz + nz * 1.08),
         ])
     b.add(loft(secs, caps=True), mat, tint=tint)
+
+
+def _build_g_wagon_flare(b, lay, sx, wz):
+    """Build bold G63 AMG box-section wheel-arch fender flares with crisp 45-deg beveled outer shoulder edge."""
+    ar = lay["ar"]
+    rw = lay["rw"]
+    h0 = lay["h0"]
+    x_cap = lay["W"] * 0.5 - 0.002
+    is_front = wz > 0.0
+    w_rad = 0.068
+    flare_out = 0.048
+    secs = []
+    n_arc = 23
+    y_floor_arch = max(h0 + 0.020, lay["y_door0"] - 0.012)
+    for k in range(n_arc):
+        a = 0.03 + (pi - 0.06) * k / (n_arc - 1)
+        yy = max(y_floor_arch, rw + sin(a) * ar)
+        zz = wz + cos(a) * ar
+        end_t = _smoothstep(_clamp(sin(a) / 0.24, 0.0, 1.0))
+        shut_t = 1.0
+        if is_front and zz < lay["z_df1"] + 0.044:
+            shut_t = _smoothstep(_clamp((zz - (lay["z_df1"] + 0.002)) / 0.042, 0.0, 1.0))
+        elif (not is_front) and zz > lay["z_door_end"] - 0.044:
+            shut_t = _smoothstep(_clamp(((lay["z_door_end"] - 0.002) - zz) / 0.042, 0.0, 1.0))
+        x_skin = _surface_x_at(lay, zz, min(_belt_y_at(lay, zz) - 0.01, yy + w_rad * 0.4))
+        eff_flare = flare_out * (0.42 + 0.58 * end_t) * (0.12 + 0.88 * shut_t)
+        x_in = sx * (x_skin - 0.014)
+        x_body = sx * (x_skin + 0.002)
+        x_bev = sx * min(x_cap - 0.011, x_skin + eff_flare * 0.74)
+        x_out = sx * min(x_cap, x_skin + eff_flare)
+        x_lip = sx * min(x_cap - 0.007, x_skin + eff_flare * 0.84)
+        w_eff = w_rad * (0.76 + 0.24 * end_t)
+        ny = sin(a) * w_eff
+        nz = cos(a) * w_eff
+        secs.append([
+            (x_in, yy, zz),
+            (x_body, yy + ny * 1.00, zz + nz * 1.00),
+            (x_bev, yy + ny * 0.90, zz + nz * 0.90),
+            (x_out, yy + ny * 0.70, zz + nz * 0.70),
+            (x_out, yy + ny * 0.20, zz + nz * 0.20),
+            (x_lip, yy + ny * 0.04, zz + nz * 0.04),
+            (x_in, yy - ny * 0.04, zz - nz * 0.04),
+        ])
+    b.add(loft(secs, caps=True), "plastic_black")
 
 
 def _add_corrugated_ribs(b, lay, z0, z1, y0, y1, sx, mat="paint", tint=1):
@@ -2772,7 +2956,9 @@ def _build_body_shell(B, lay, ap):
             b.add((V, F), "plastic_black", flat=True)
             b.add(box(0.022, ar_in * 0.84, ar_in * 1.80), "plastic_black", M(x_in, (ymin + lay["rw"] + ar_in) * 0.5, wz), flat=True)
 
-            if body in ("suv", "mini_suv", "pickup", "crossover") or st.get("jeep_fender") or prof["is_mini"]:
+            if prof["is_g_wagon"]:
+                _build_g_wagon_flare(b, lay, sx, wz)
+            elif body in ("suv", "mini_suv", "pickup", "crossover") or st.get("jeep_fender") or prof["is_mini"]:
                 _build_arch_flare_ribbon(
                     b, lay, sx, wz,
                     w_rad=0.042 if body == "mini_suv" else (0.026 if prof["is_mini"] else 0.032),
@@ -2804,7 +2990,8 @@ def _build_body_shell(B, lay, ap):
             )
             b.add(box(0.072, 0.024, sk_len), "plastic_black", M(sx * (W * 0.5 - 0.075), y_door0 - 0.010, sk_z), flat=True)
             # Sculpted curved lower rocker side-skirt aero blades & strakes (zero width overshoot or door clip!)
-            if not lay["is_jeep_open"] and not st.get("side_step"):
+            has_side_step = bool(st.get("side_step") or prof["is_g_wagon"])
+            if not lay["is_jeep_open"] and not has_side_step:
                 z_sk_f = min(z_sill_1 - 0.02, lay["z_df1"] + 0.04)
                 z_sk_r = max(z_sill_0 + 0.02, lay["z_door_end"] - 0.04)
                 if z_sk_f - z_sk_r > 0.25:
@@ -2840,12 +3027,35 @@ def _build_body_shell(B, lay, ap):
                         # Slim metallic lower rocker sill accent blade
                         acc_pts = [(sx * min(W * 0.5 - 0.002, _side_section_x(lay, zz)[1] + 0.006), y_sk_hi + 0.001, zz) for zz in zs_sk[1:-1]]
                         b.add(sweep(acc_pts, 0.0048, 5), "alu" if not is_two_tone_luxury else "chrome")
-            if st.get("side_step"):
-                step_l = max(0.65, (lay["z_df1"] - lay["z_door_end"]) * 0.88)
-                step_z = (lay["z_df1"] + lay["z_door_end"]) * 0.5
-                x_step_ctr = min(W * 0.5 - 0.048, W * 0.5 - 0.028)
-                b.add(hs_bevel(box(0.095, 0.030, step_l), 0.008, 2), "plastic_black", M(sx * x_step_ctr, h0 + 0.022, step_z))
-                b.add(box(0.048, 0.010, step_l * 0.94), "alu", M(sx * min(W * 0.5 - 0.025, x_step_ctr + 0.018), h0 + 0.038, step_z), flat=True)
+            if has_side_step:
+                if prof["is_g_wagon"]:
+                    z_st_f = zf - ar - 0.015
+                    z_st_r = zr + ar + 0.015
+                    step_l = max(0.85, z_st_f - z_st_r)
+                    step_z = 0.5 * (z_st_f + z_st_r)
+                    x_rk_g = _side_section_x(lay, step_z)[1]
+                    x_step_out = min(W * 0.5 - 0.008, x_rk_g + 0.056)
+                    x_step_in = x_rk_g - 0.040
+                    step_w = max(0.080, x_step_out - x_step_in)
+                    x_step_ctr = 0.5 * (x_step_in + x_step_out)
+                    y_sb_lo = h0 + 0.016
+                    y_sb_top = min(y_door0 - gap - 0.006, h0 + 0.054)
+                    b.add(hs_bevel(box(step_w * 0.94, 0.016, step_l), 0.004, 2), "plastic_black", M(sx * x_step_ctr, y_sb_lo + 0.008, step_z))
+                    b.add(hs_bevel(box(step_w, 0.020, step_l - 0.04), 0.005, 2), "alu", M(sx * x_step_ctr, y_sb_top - 0.010, step_z))
+                    for z_cap in (step_z - step_l * 0.5 + 0.018, step_z + step_l * 0.5 - 0.018):
+                        b.add(hs_bevel(box(step_w + 0.002, 0.024, 0.036), 0.005, 2), "plastic_black", M(sx * x_step_ctr, y_sb_top - 0.011, z_cap))
+                    # 3 crisp longitudinal raised dark rubber non-slip tread strips on brushed aluminum running board
+                    for k_tr in range(3):
+                        x_tr = min(x_step_out - 0.010, x_rk_g + 0.014 + k_tr * 0.016)
+                        b.add(box(0.007, 0.006, step_l - 0.08), "rubber", M(sx * x_tr, y_sb_top + 0.002, step_z), flat=True)
+                else:
+                    step_l = max(0.65, (lay["z_df1"] - lay["z_door_end"]) * 0.88)
+                    step_z = (lay["z_df1"] + lay["z_door_end"]) * 0.5
+                    x_step_ctr = min(W * 0.5 - 0.048, W * 0.5 - 0.028)
+                    b.add(hs_bevel(box(0.095, 0.030, step_l), 0.008, 2), "plastic_black", M(sx * x_step_ctr, h0 + 0.022, step_z))
+                    b.add(box(0.048, 0.010, step_l * 0.94), "alu", M(sx * min(W * 0.5 - 0.025, x_step_ctr + 0.018), h0 + 0.038, step_z), flat=True)
+                    for dx_tr in (-0.012, 0.012):
+                        b.add(box(0.006, 0.004, step_l * 0.88), "rubber", M(sx * min(W * 0.5 - 0.025, x_step_ctr + 0.018) + dx_tr, h0 + 0.044, step_z), flat=True)
 
     # 4. Front Fenders, Curved Sculpted Nose Cone, Hood Bonnet & Fascia
     z_fend_0 = lay["z_df1"] + gap
@@ -3090,7 +3300,7 @@ def _build_body_shell(B, lay, ap):
             for fx in nx_f:
                 ax = abs(fx)
                 px = x_lvl * fx
-                z_extra = 0.028 * (1.0 - 0.35 * ax * ax) if (is_bmw_hero and lvl_t >= 0.99) else (0.014 * (1.0 - 0.35 * ax * ax) if is_bmw_hero else 0.0)
+                z_extra = (0.028 if lvl_t >= 0.99 else 0.014 * lvl_t) * (1.0 - 0.35 * ax * ax) if is_bmw_hero else 0.0
                 y_extra = -0.016 * (1.0 - 0.45 * ax * ax) if (is_bmw_hero and lvl_t >= 0.99) else 0.0
                 pz = _nose_z_at_x(lay, px) + z_off + z_extra
                 py = _lerp(y_air_top, _nose_brow_y(fx) + y_extra, lvl_t)
@@ -4403,7 +4613,7 @@ def _build_body_shell(B, lay, ap):
                     [(px, y_vt1, _tail_z_at_x(lay, px) + z_vt_off - 0.002) for px in xs_vt],
                 ], thick=0.016), "#101216")
         if prof["is_sport_trim"] or prof["rear_diffuser"] or is_exotic_sport or is_tuck_sport or lay["id"] in ("car_mazda_3", "car_honda_civic", "car_kia_k3", "car_kia_k5"):
-            df_w = W * 0.56
+            df_w = W * 0.62
             df_xs = [df_w * 0.5 * fx for fx in (-1.0, -0.5, 0.0, 0.5, 1.0)]
             b.add(solid_loft([
                 [(px, h0 + 0.034, _tail_z_at_x(lay, px) + z_v_lo - 0.002) for px in df_xs],

@@ -577,6 +577,100 @@ def _add_schrader_valve(A, r, ri, x_seat, r_seat, sx, va, tilt_x=0.28, stem_len=
         A.add(cyl(rt, rb, stem_len * h_frac, 8), mat_k, Matrix.Translation(p) @ rot_m)
 
 
+def _recalc_outward_mesh(part):
+    """Ensure closed manifold mesh faces point strictly outward."""
+    V, F = part
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in V]
+    for f in F:
+        bm.faces.new([vs[i] for i in f])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.verts.index_update()
+    V2 = [tuple(v.co) for v in bm.verts]
+    F2 = [tuple(v.index for v in f.verts) for f in bm.faces]
+    bm.free()
+    return V2, F2
+
+
+def _add_brembo_caliper(A, r, r_rot, hw, rotor_x, s_out, cal_a, caliper):
+    """Build a curved multi-piston Brembo monobloc brake caliper straddling the rotor edge in the open spoke aperture."""
+    is_perf = caliper in ("plastic_red", "gold_leaf")
+    r_in = r_rot * (0.65 if is_perf else 0.70)
+    r_out = r_rot * (1.052 if is_perf else 1.032)
+    r_mid = 0.5 * (r_in + r_out)
+    arc_half = 0.295 if is_perf else 0.220
+    x_in = rotor_x - s_out * min(0.014, hw * 0.12)
+    x_out = s_out * min(hw * 0.49, abs(rotor_x) + (0.040 if is_perf else 0.028))
+    x_lo, x_hi = (x_in, x_out) if x_in <= x_out else (x_out, x_in)
+    w_cal = x_hi - x_lo
+
+    # Curved arched monobloc caliper body tapering cleanly at leading/trailing shoulders
+    n_arc = 7
+    secs = []
+    for k in range(n_arc + 1):
+        u = -1.0 + 2.0 * k / n_arc
+        a = cal_a + u * arc_half
+        sa, ca = sin(a), cos(a)
+        taper = 1.0 - 0.16 * (u * u)
+        r0 = r_mid - (r_mid - r_in) * taper
+        r1 = r_mid + (r_out - r_mid) * taper
+        x_a = x_lo + (w_cal * 0.08 * (u * u) if s_out < 0 else 0.0)
+        x_b = x_hi - (w_cal * 0.08 * (u * u) if s_out > 0 else 0.0)
+        dx_c = (x_b - x_a) * 0.14
+        dr_c = min(0.005, (r1 - r0) * 0.16)
+        ring = [
+            (x_a, r0 + dr_c),
+            (x_a, r1 - dr_c),
+            (x_a + dx_c, r1),
+            (x_b - dx_c, r1),
+            (x_b, r1 - dr_c),
+            (x_b, r0 + dr_c),
+            (x_b - dx_c, r0),
+            (x_a + dx_c, r0),
+        ]
+        secs.append([(px, sa * pr, ca * pr) for px, pr in ring])
+    A.add(_recalc_outward_mesh(loft(secs, caps=True)), caliper)
+
+    # Multi-piston cylinder domes protruding along the painted outer caliper housing
+    n_pis = 3 if is_perf else 2
+    pis_us = (-0.54, 0.0, 0.54) if is_perf else (-0.38, 0.38)
+    pis_rad = max(0.010, r * (0.034 if is_perf else 0.028))
+    r_pis = r_in + (r_out - r_in) * 0.45
+    pis_h = 0.0075 if is_perf else 0.0055
+    pis_mesh = cyl(pis_rad * 0.86, pis_rad * 1.02, pis_h, 10)
+    for pu in pis_us:
+        pa = cal_a + pu * arc_half
+        A.add(pis_mesh, caliper, M(x_out + s_out * (pis_h * 0.32), sin(pa) * r_pis, cos(pa) * r_pis, 0, 0, -s_out * pi / 2))
+
+    # Recessed outer radial bridge pad-inspection slot + chrome retaining pins (leaves outer painted face clear)
+    br_arc = arc_half * (0.34 if is_perf else 0.30)
+    br_r0 = r_out - (r_out - r_in) * 0.24
+    br_r1 = r_out + 0.001
+    br_x0 = x_out - s_out * w_cal * 0.38
+    br_x1 = x_out - s_out * w_cal * 0.04
+    bx_lo, bx_hi = (br_x0, br_x1) if br_x0 <= br_x1 else (br_x1, br_x0)
+    br_secs = []
+    for k in range(4):
+        a = (cal_a - br_arc) + 2.0 * br_arc * k / 3.0
+        sa, ca = sin(a), cos(a)
+        br_secs.append([
+            (bx_lo, sa * br_r0, ca * br_r0),
+            (bx_lo, sa * br_r1, ca * br_r1),
+            (bx_hi, sa * br_r1, ca * br_r1),
+            (bx_hi, sa * br_r0, ca * br_r0),
+        ])
+    A.add(_recalc_outward_mesh(loft(br_secs, caps=True)), "#14161a", flat=True)
+    if is_perf:
+        # Twin chrome pad bridge pins + machined Brembo face badge bar + brass bleeder screw
+        for pin_u in (-0.22, 0.22):
+            pna = cal_a + pin_u * arc_half
+            A.add(cyl(0.0030, 0.0030, w_cal * 0.44, 6), "chrome", M(x_out - s_out * w_cal * 0.16, sin(pna) * (r_out - 0.006), cos(pna) * (r_out - 0.006), 0, 0, pi / 2))
+        r_badge = r_in + (r_out - r_in) * 0.72
+        A.add(box(0.0035, r * 0.115, r * 0.016), "chrome", M(x_out + s_out * 0.0045, sin(cal_a) * r_badge, cos(cal_a) * r_badge, -cal_a, 0, 0), flat=True)
+        ba = cal_a - arc_half * 0.78
+        A.add(cyl(0.0042, 0.0036, 0.010, 6), "brass", M(x_out - s_out * w_cal * 0.24, sin(ba) * r_out, cos(ba) * r_out, pi / 2 - ba, 0, 0))
+
+
 def wheel_styled(
     A,
     r,
@@ -996,7 +1090,7 @@ def wheel_styled(
     if side != 0 and r >= 0.20:
         rotor_x = s_out * hw * 0.14
         is_sport_rotor = style == "sport" or caliper in ("plastic_red", "gold_leaf")
-        r_rot = min(ri * 0.78, r * (0.54 if is_sport_rotor else 0.46))
+        r_rot = min(ri * 0.78, r * (0.55 if is_sport_rotor else 0.46))
         if is_sport_rotor:
             # Two-plate cross-vented steel rotor + dark internal cooling vane spacer + anodized hat + bobbin pins
             A.add(cyl(r_rot, r_rot, 0.005, max(24, seg)), "#b4bac4", M(rotor_x - s_out * 0.0045, 0, 0, 0, 0, pi / 2))
@@ -1027,24 +1121,17 @@ def wheel_styled(
                     M(rotor_x + s_out * 0.006, sin(sa) * mr, cos(sa) * mr, -(sa + 0.36), 0, 0),
                     flat=True,
                 )
-        # Colored brake caliper nested cleanly between rotor and spoke backplane
-        cal_a = 1.08
-        cal_w = min(0.044, hw * 0.36)
-        cal_x = rotor_x + s_out * max(0.010, cal_w * 0.35)
-        is_perf = caliper in ("plastic_red", "gold_leaf")
-        cal_h = r * (0.26 if is_perf else 0.22)
-        cal_l = r * (0.14 if is_perf else 0.12)
-        A.add(
-            hs_bevel(box(cal_w, cal_h, cal_l), 0.006, 2),
-            caliper,
-            M(cal_x, sin(cal_a) * r_rot * 0.82, cos(cal_a) * r_rot * 0.82, -cal_a, 0, 0),
-        )
-        A.add(
-            box(cal_w * 0.72, cal_h * 0.36, cal_l * 0.42),
-            "steel_dark",
-            M(cal_x + s_out * 0.005, sin(cal_a) * r_rot * 0.82, cos(cal_a) * r_rot * 0.82, -cal_a, 0, 0),
-            flat=True,
-        )
+        # Painted multi-piston Brembo brake caliper cleanly nested in the visible 2-4 o'clock spoke aperture
+        cal_a_map = {
+            "sport": 3.09,
+            "alloy5": 3.09,
+            "alloy5twin": 3.09,
+            "alloy6": 2.618,
+            "alloy10": 2.827,
+            "aero": 3.58,
+            "ev_aero": 3.58,
+        }
+        _add_brembo_caliper(A, r, r_rot, hw, rotor_x, s_out, cal_a_map.get(style, 3.09), caliper)
     elif show_caliper and r >= 0.22:
         A.add(cyl(r * 0.40, r * 0.40, 0.008, 16), "steel", M(0, 0, 0, 0, 0, pi / 2))
 

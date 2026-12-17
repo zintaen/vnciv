@@ -974,13 +974,59 @@ def _build_iveco_van(B, sp):
         b.add(cyl(0.028, 0.030, 0.020, 14), "glass_lamp", M(px_l, yc_l, pz_l + 0.002, pi / 2, yaw_l, 0.0))
     b.add(box(0.54, 0.116, 0.016), "plastic_black", M(0, h0 + 0.176, z_front + 0.026), flat=True)
     B.plate("F", (0.0, h0 + 0.176, z_front + 0.038), rot=(0.0, 0.0, 0.0), size=(0.52, 0.100))
-    # Contoured front grille pocket flush with sloped nose + 3 crisp chrome bars + sculpted cowl plenum fairing
-    gr_tilt = -0.34
-    gr_y, gr_z = h0 + 0.40, z_front - 0.11
-    b.add(hs_bevel(box(Wd_body * 0.56, 0.18, 0.042), 0.010, 2), "steel_dark", M(0, gr_y, gr_z, gr_tilt))
-    b.add(box(Wd_body * 0.51, 0.145, 0.022), "#0e1014", M(0, gr_y, gr_z + 0.016, gr_tilt), flat=True)
+    # Lower radiator grille right above curved fog bumper: beveled housing + dark cavity + horizontal honeycomb mesh slats
+    def _iveco_nose_z(x_val):
+        u_x = min(1.0, abs(x_val) / max(0.2, hw * 0.72))
+        return z_front + 0.004 - 0.022 * (u_x ** 2.2)
+
+    lgr_y0, lgr_y1 = h0 + 0.244, h0 + 0.362
+    lgr_yc = 0.5 * (lgr_y0 + lgr_y1)
+    lgr_h = lgr_y1 - lgr_y0
+    lgr_hw = Wd_body * 0.27
+    lgr_frm_secs, lgr_cav_secs = [], []
+    for k in range(5):
+        px = -lgr_hw + 2.0 * lgr_hw * k / 4.0
+        pz = _iveco_nose_z(px)
+        lgr_frm_secs.append([
+            (px, lgr_y0, pz - 0.016), (px, lgr_y1, pz - 0.016),
+            (px, lgr_y1 - 0.004, pz + 0.014), (px, lgr_y0 + 0.004, pz + 0.014),
+        ])
+        if 0 < k < 4:
+            cx = -(lgr_hw * 0.92) + 2.0 * (lgr_hw * 0.92) * (k - 1) / 2.0
+            cz = _iveco_nose_z(cx)
+            lgr_cav_secs.append([
+                (cx, lgr_y0 + 0.012, cz - 0.004), (cx, lgr_y1 - 0.012, cz - 0.004),
+                (cx, lgr_y1 - 0.012, cz + 0.015), (cx, lgr_y0 + 0.012, cz + 0.015),
+            ])
+    b.add(hs_bevel(loft(lgr_frm_secs, caps=True), 0.005, 2), "plastic_black")
+    b.add(loft(lgr_cav_secs, caps=True), "#080a0e", flat=True)
+    # 4 crisp horizontal honeycomb mesh slats following front nose curvature + diagonal honeycomb cells
+    for ks in range(4):
+        sy = lgr_y0 + 0.022 + ks * ((lgr_h - 0.044) / 3.0)
+        slat_secs = []
+        for k in range(5):
+            px = -(lgr_hw * 0.90) + 2.0 * (lgr_hw * 0.90) * k / 4.0
+            pz = _iveco_nose_z(px) + 0.016
+            slat_secs.append([
+                (px, sy - 0.0040, pz - 0.006), (px, sy + 0.0040, pz - 0.006),
+                (px, sy + 0.0032, pz + 0.005), (px, sy - 0.0032, pz + 0.005),
+            ])
+        b.add(loft(slat_secs, caps=True), "steel" if ks in (1, 2) else "steel_dark", flat=True)
+    n_hc = 14
+    hc_span = lgr_hw * 1.72
+    for kh in range(n_hc):
+        hx = -hc_span * 0.5 + (kh + 0.5) * (hc_span / n_hc)
+        hz = _iveco_nose_z(hx) + 0.016
+        hyaw = atan2(-0.048 * hx / max(0.04, hw * hw * 0.52), 1.0)
+        for ang_hc in (0.68, -0.68):
+            b.add(box(0.0065, lgr_h - 0.014, 0.008), "steel_dark", M(hx, lgr_yc, hz, 0.0, hyaw, ang_hc), flat=True)
+    # Contoured upper radiator grille flush on front nose (`z_front`) + 3 crisp chrome bars + cowl plenum fairing
+    gr_tilt = -0.04
+    gr_y, gr_z = h0 + 0.460, z_front - 0.004
+    b.add(hs_bevel(box(Wd_body * 0.48, 0.145, 0.030), 0.008, 2), "steel_dark", M(0, gr_y, gr_z, gr_tilt))
+    b.add(box(Wd_body * 0.44, 0.118, 0.018), "#0b0d12", M(0, gr_y, gr_z + 0.010, gr_tilt), flat=True)
     for k in range(3):
-        b.add(box(Wd_body * 0.49, 0.018, 0.018), "chrome", M(0, gr_y - 0.048 + k * 0.048, gr_z + 0.024 - k * 0.015, gr_tilt), flat=True)
+        b.add(box(Wd_body * 0.42, 0.015, 0.016), "chrome", M(0, gr_y - 0.038 + k * 0.038, gr_z + 0.015 - k * 0.001, gr_tilt), flat=True)
     # Smooth cowl scuttle fairing bridging rear hood edge seamlessly into curved windshield base inside A-pillars
     b.add(hs_subd(loft([
         _iveco_nose_sec(Wd_body * 0.86, y_belt - 0.02, y_belt + 0.032, z_ws_bot + 0.09, 0.12, 0.008),
@@ -1698,8 +1744,8 @@ def _add_truck_led_taillight(b, sx, x, y, z, w=0.34, h=0.115):
     b.add(box(w * 0.20, h * 0.72, 0.014), "glass_lamp", M(x - sx * (w * 0.36), y, z - 0.026), flat=True)
 
 
-def _add_ribbed_mudflap(b, x, y_bot, y_top, z, width=0.52):
-    """Build a heavy truck rear rubber mudflap with steel clamp bar, raised border, 7 vertical molded ribs, and white strip."""
+def _add_ribbed_mudflap(b, x, y_bot, y_top, z, width=0.52, chevron=False):
+    """Build a heavy truck rear rubber mudflap with steel clamp bar, molded ribs, and reflective chevron or white strip."""
     h = y_top - y_bot
     yc = 0.5 * (y_bot + y_top)
     b.add(box(width, h, 0.018), "rubber", M(x, yc, z), flat=True)
@@ -1712,10 +1758,41 @@ def _add_ribbed_mudflap(b, x, y_bot, y_top, z, width=0.52):
         b.add(box(0.026, h - 0.03, 0.026), "#15161a", M(x + rx, yc, z), flat=True)
     n_ribs = 7
     rib_span = width * 0.78
+    rib_y0 = y_bot + (0.115 if chevron else 0.060)
+    rib_y1 = y_top - 0.036
     for kr in range(n_ribs):
         rx = -rib_span * 0.5 + kr * (rib_span / (n_ribs - 1))
-        b.add(box(0.020, h - 0.085, 0.030), "#16181c", M(x + rx, yc + 0.012, z), flat=True)
-    b.add(box(width - 0.02, 0.034, 0.028), "sign_white", M(x, y_bot + 0.024, z - 0.002), flat=True)
+        b.add(box(0.020, max(0.08, rib_y1 - rib_y0), 0.030), "#16181c", M(x + rx, 0.5 * (rib_y0 + rib_y1), z), flat=True)
+    if chevron:
+        # High-visibility symmetric red/white diagonal reflective V-chevron band on lower rear face (-Z)
+        yc0, yc1 = y_bot + 0.016, y_bot + 0.102
+        span_h = width * 0.43
+        b.add(box(width - 0.024, (yc1 - yc0) + 0.016, 0.012), "plastic_black", M(x, 0.5 * (yc0 + yc1), z - 0.009), flat=True)
+        z_in, z_out = z - 0.007, z - 0.018
+        n_pair = 3
+        dx = span_h / n_pair
+        sk = dx * 0.58
+        for side_c in (-1, 1):
+            for k in range(n_pair):
+                # Outer-to-inner diagonal stripes slanting upward toward mudflap centerline (`x`)
+                x0 = x + side_c * (k * dx)
+                x1 = x + side_c * ((k + 1) * dx - 0.004)
+                xt0 = x + side_c * max(0.0, k * dx - sk)
+                xt1 = x + side_c * max(0.0, (k + 1) * dx - 0.004 - sk)
+                if side_c < 0:
+                    xa, xb, xta, xtb = x1, x0, xt1, xt0
+                else:
+                    xa, xb, xta, xtb = x0, x1, xt0, xt1
+                if abs(xb - xa) < 0.012:
+                    continue
+                V_c = [
+                    (xa, yc0, z_in), (xb, yc0, z_in), (xtb, yc1, z_in), (xta, yc1, z_in),
+                    (xa, yc0, z_out), (xb, yc0, z_out), (xtb, yc1, z_out), (xta, yc1, z_out),
+                ]
+                F_c = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+                b.add(_recalc_outward((V_c, F_c)), "sign_red" if k % 2 == 0 else "sign_white", flat=True)
+    else:
+        b.add(box(width - 0.02, 0.034, 0.028), "sign_white", M(x, y_bot + 0.024, z - 0.002), flat=True)
 
 
 def _add_cab_back_snorkel(b, x_snk, z_cab_b, y_lo, y_top):
@@ -1896,10 +1973,11 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
             b.add(box(0.54, 0.045, 2.05), "rubber", M(sx * wx_r, rw + rw + 0.06, zr), flat=True)
         else:
             b.add(box(0.54, 0.045, 0.68), "rubber", M(sx * wx_r, rw + rw + 0.06, zr), flat=True)
-        # Hanging weighted ribbed rear mudflap + white anti-spray bottom strip (strictly y >= 0.15m)
+        # Hanging weighted ribbed rear mudflap + chevron or white anti-spray strip (strictly y >= 0.15m)
         flap_y_bot = max(0.16, rw * 0.36)
         flap_y_top = rw + rw * 0.46
-        _add_ribbed_mudflap(b, sx * wx_r, flap_y_bot, flap_y_top, z_mud_r, width=0.52)
+        has_chev = vid in ("truck_hino_500", "truck_foton_auman", "truck_howo_dump", "truck_howo_container40", "truck_sinotruk_mixer")
+        _add_ribbed_mudflap(b, sx * wx_r, flap_y_bot, flap_y_top, z_mud_r, width=0.52, chevron=has_chev)
         # Front-wheel lower splash mudflap hugging directly behind front tire (clear of boarding stepwell)
         z_mud_f = zf - rw - 0.015
         b.add(box(0.30, 0.22, 0.020), "rubber", M(sx * wx_f, max(0.25, rw * 0.60), z_mud_f, 0.16), flat=True)
@@ -2366,10 +2444,10 @@ def _build_container_truck(B, sp):
         b.add(box(0.11, 0.24, tr_len), "steel_dark", M(sx * (box_w * 0.24), y_frame + 0.14, tr_zc), flat=True)
         b.add(box(0.12, y_frame - 0.22, 0.12), "steel_dark", M(sx * (box_w * 0.30), 0.5 * (y_frame + 0.28), tr_z1 - 2.30), flat=True)
         b.add(box(0.24, 0.04, 0.26), "steel_dark", M(sx * (box_w * 0.30), 0.30, tr_z1 - 2.30), flat=True)
-        # Trailer tridem rubber fender arch + weighted ribbed rear mudflap
+        # Trailer tridem rubber fender arch + weighted ribbed rear mudflap with reflective chevrons
         b.add(box(0.54, 0.045, 3.85), "rubber", M(sx * wx_r, rw + rw + 0.06, tr_z0 + 2.55), flat=True)
         flap_z = tr_z0 + 1.25 - rw - 0.18
-        _add_ribbed_mudflap(b, sx * wx_r, max(0.16, rw * 0.36), rw + rw * 0.46, flap_z, width=0.52)
+        _add_ribbed_mudflap(b, sx * wx_r, max(0.16, rw * 0.36), rw + rw * 0.46, flap_z, width=0.52, chevron=True)
         # Twin-rail trailer side aluminum underrun protection bars
         for by in (max(0.38, y_frame - 0.28), max(0.54, y_frame - 0.12)):
             b.add(hs_bevel(box(0.034, 0.085, t_bar_len), 0.008, 2), "alu", M(sx * (box_w * 0.46), by, t_bar_zc))
@@ -2903,11 +2981,52 @@ def _build_crane_truck(B, sp):
         b.add(cyl(0.040, 0.040, 0.12, 10), "chrome", M(ox_r, y_frame - 0.26, z_ost_r))
         b.add(hs_bevel(box(0.24, 0.040, 0.24), 0.006, 2), "sign_yellow", M(ox_r, y_frame - 0.32, z_ost_r))
         b.add(box(0.25, 0.016, 0.25), "rubber", M(ox_r, y_frame - 0.345, z_ost_r), flat=True)
-    # Stowed hydraulic control-valve bank levers on driver (+X) crane pedestal
-    b.add(box(0.10, 0.14, 0.34), "steel_dark", M(box_w * 0.44, y_frame + 0.26, z_crane), flat=True)
-    for kl in range(4):
-        b.add(cyl(0.008, 0.008, 0.18, 6), "chrome", M(box_w * 0.47, y_frame + 0.38, z_crane - 0.10 + kl * 0.065, 0.0, 0.0, -0.25))
-        b.add(sphere(0.014, 8, 6), "plastic_black", M(box_w * 0.49, y_frame + 0.46, z_crane - 0.10 + kl * 0.065))
+    # Hydraulic stabilizer & crane control-valve bank consoles cleanly outboard on +X (main 6-spool) & -X (2-spool aux)
+    vx_m = box_w * 0.485
+    vy_m = y_frame + 0.23
+    # Mounting bracket tying chassis/outrigger cross-beam to outboard +X operator valve console
+    b.add(box(0.14, 0.040, 0.44), "steel_dark", M(box_w * 0.45, vy_m - 0.075, z_crane), flat=True)
+    b.add(hs_bevel(box(0.105, 0.13, 0.46), 0.008, 2), "steel_dark", M(vx_m, vy_m, z_crane))
+    b.add(box(0.112, 0.022, 0.45), "sign_yellow", M(vx_m + 0.006, vy_m + 0.056, z_crane), flat=True)
+    # Sectional spool bank dividers, tie-rod flange end plates & tubular lever guard hoop
+    for sz_end in (-0.235, 0.235):
+        b.add(box(0.118, 0.145, 0.018), "alu", M(vx_m, vy_m, z_crane + sz_end), flat=True)
+        b.add(cyl(0.010, 0.010, 0.028, 6), "brass", M(vx_m + 0.02, vy_m + 0.03, z_crane + sz_end, pi / 2))
+    b.add(sweep([
+        (vx_m - 0.02, vy_m + 0.06, z_crane - 0.24),
+        (vx_m + 0.055, vy_m + 0.24, z_crane - 0.24),
+        (vx_m + 0.055, vy_m + 0.24, z_crane + 0.24),
+        (vx_m - 0.02, vy_m + 0.06, z_crane + 0.24),
+    ], 0.010, 6), "steel_dark")
+    for kl in range(6):
+        lz = z_crane - 0.18 + kl * 0.072
+        is_stab = kl < 2  # Forward 2 levers operate left/right hydraulic stabilizer jacks (red safety knobs)
+        b.add(box(0.112, 0.136, 0.010), "#15171c", M(vx_m, vy_m, lz - 0.034), flat=True)
+        b.add(cyl(0.018, 0.022, 0.042, 8), "rubber", M(vx_m + 0.012, vy_m + 0.082, lz, 0.0, 0.0, -0.18))
+        b.add(cyl(0.009, 0.009, 0.19, 6), "chrome", M(vx_m + 0.035, vy_m + 0.17, lz, 0.0, 0.0, -0.26))
+        b.add(sphere(0.016, 8, 6), "plastic_red" if is_stab else "plastic_black", M(vx_m + 0.060, vy_m + 0.26, lz))
+        b.add(cyl(0.012, 0.012, 0.024, 6), "brass", M(vx_m - 0.015, vy_m - 0.078, lz))
+    # Hydraulic pressure jumper hoses from stabilizer valve manifold into +X stabilizer beam & jack cylinder
+    for hz_off in (-0.17, -0.10):
+        b.add(sweep([
+            (vx_m - 0.015, vy_m - 0.082, z_crane + hz_off),
+            (vx_m + 0.025, y_frame + 0.08, z_crane + hz_off * 0.5),
+            (box_w * 0.45 + 0.04, y_frame + 0.03, z_crane + 0.04),
+        ], 0.010, 6), "rubber")
+    # Opposite-side (-X) twin-spool auxiliary hydraulic stabilizer control-valve station
+    vx_aux = -box_w * 0.485
+    b.add(box(0.14, 0.036, 0.20), "steel_dark", M(-box_w * 0.45, vy_m - 0.075, z_crane), flat=True)
+    b.add(hs_bevel(box(0.095, 0.115, 0.18), 0.008, 2), "steel_dark", M(vx_aux, vy_m - 0.01, z_crane))
+    b.add(box(0.102, 0.020, 0.17), "sign_yellow", M(vx_aux - 0.005, vy_m + 0.042, z_crane), flat=True)
+    for kl in range(2):
+        lz = z_crane - 0.042 + kl * 0.084
+        b.add(cyl(0.016, 0.020, 0.036, 8), "rubber", M(vx_aux - 0.010, vy_m + 0.068, lz, 0.0, 0.0, 0.18))
+        b.add(cyl(0.0085, 0.0085, 0.17, 6), "chrome", M(vx_aux - 0.030, vy_m + 0.145, lz, 0.0, 0.0, 0.24))
+        b.add(sphere(0.015, 8, 6), "plastic_red", M(vx_aux - 0.052, vy_m + 0.225, lz))
+        b.add(sweep([
+            (vx_aux + 0.015, vy_m - 0.075, lz),
+            (-(box_w * 0.45 + 0.04), y_frame + 0.02, z_crane + lz * 0.0 + (0.04 if kl == 0 else -0.04)),
+        ], 0.009, 6), "rubber")
 
     b.add(box(box_w - 0.04, 0.07, b_len), "steel_dark", M(0, y_bed, b_zc), flat=True)
     for k in range(5):

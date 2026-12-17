@@ -149,36 +149,102 @@ def _add_drum_hub(fork_or_body, wheel_asset, side_x, wx, cy, cz, r_drum=0.056):
 
 
 def _add_cockpit_cluster(A, x, y, z, style="scooter", pitch=-0.56):
-    """Handlebar/fairing speedometer pod with tilted dark dial/LCD face, bezel & brake reservoir."""
+    """Handlebar/fairing speedometer pod with sculpted binnacle visor hood, bezel & rider-facing dial/LCD."""
+    cy, sz = cos(pitch), sin(pitch)
+
+    def _mp(lx, ly, lz, rx_off=0.0, ry_off=0.0, rz_off=0.0):
+        # Under negative pitch (e.g. -0.58), local +Y points up & rearward toward rider; local +Z points up & forward.
+        return M(x + lx, y + ly * cy - lz * sz, z + ly * sz + lz * cy, pitch + rx_off, ry_off, rz_off)
+
     if style == "single_bullet":
         A.add(cyl(0.028, 0.024, 0.036, 12), "chrome", M(x, y, z, pitch))
-        A.add(cyl(0.023, 0.023, 0.008, 12), "#182230", M(x, y - sin(pitch) * 0.016, z + cos(pitch) * 0.016, pitch))
-        A.add(box(0.016, 0.003, 0.004), "gold_leaf", M(x + 0.004, y - sin(pitch) * 0.020, z + cos(pitch) * 0.020, pitch, 0, 0.35), flat=True)
+        A.add(cyl(0.029, 0.029, 0.006, 12), "chrome", _mp(0.0, 0.017, 0.0))
+        A.add(cyl(0.023, 0.023, 0.005, 12), "#162030", _mp(0.0, 0.019, 0.0))
+        A.add(box(0.016, 0.003, 0.004), "gold_leaf", _mp(0.004, 0.022, 0.0, 0.0, 0.35), flat=True)
     elif style == "square_chrome":
         # Classic Cub 81 chamfered square chrome-bezeled speedometer pod + golden needle ("Kim vàng")
-        A.add(hs_bevel(box(0.068, 0.056, 0.032), 0.006, 2), "chrome", M(x, y, z, pitch))
-        A.add(box(0.054, 0.042, 0.008), "#142032", M(x, y - sin(pitch) * 0.015, z + cos(pitch) * 0.015, pitch), flat=True)
-        A.add(box(0.022, 0.0035, 0.004), "gold_leaf", M(x + 0.003, y - sin(pitch) * 0.019, z + cos(pitch) * 0.019, pitch, 0, 0.42), flat=True)
-        A.add(box(0.010, 0.005, 0.004), "lens_amber", M(x - 0.016, y + 0.012 - sin(pitch) * 0.019, z + cos(pitch) * 0.019, pitch), flat=True)
-        A.add(box(0.010, 0.005, 0.004), "#22c55e", M(x + 0.016, y + 0.012 - sin(pitch) * 0.019, z + cos(pitch) * 0.019, pitch), flat=True)
+        A.add(hs_bevel(box(0.070, 0.026, 0.056), 0.005, 2), "chrome", M(x, y, z, pitch))
+        A.add(box(0.068, 0.014, 0.014), "plastic_black", _mp(0.0, 0.014, 0.022), bev=0.003)
+        A.add(box(0.054, 0.006, 0.042), "#142032", _mp(0.0, 0.013, 0.0), flat=True)
+        A.add(box(0.022, 0.003, 0.004), "gold_leaf", _mp(0.003, 0.017, 0.0, 0.0, 0.42), flat=True)
+        A.add(box(0.010, 0.003, 0.005), "lens_amber", _mp(-0.016, 0.017, 0.012), flat=True)
+        A.add(box(0.010, 0.003, 0.005), "#22c55e", _mp(0.016, 0.017, 0.012), flat=True)
     elif style == "twin_bullet":
         for sx in (1, -1):
-            px = x + sx * 0.036
-            A.add(cyl(0.028, 0.025, 0.038, 12), "chrome", M(px, y, z, pitch))
-            A.add(cyl(0.023, 0.023, 0.008, 12), "#161e28", M(px, y - sin(pitch) * 0.017, z + cos(pitch) * 0.017, pitch))
-            A.add(box(0.015, 0.003, 0.004), "#e8eef5", M(px + sx * 0.003, y - sin(pitch) * 0.021, z + cos(pitch) * 0.021, pitch, 0, 0.30), flat=True)
-        A.add(box(0.062, 0.018, 0.018), "plastic_black", M(x, y - 0.012, z - 0.008, pitch), bev=0.003)
+            px = sx * 0.036
+            A.add(cyl(0.028, 0.025, 0.038, 12), "chrome", M(x + px, y, z, pitch))
+            A.add(cyl(0.029, 0.029, 0.006, 12), "chrome", _mp(px, 0.018, 0.0))
+            A.add(cyl(0.023, 0.023, 0.005, 12), "#161e28", _mp(px, 0.020, 0.0))
+            A.add(box(0.015, 0.003, 0.004), "#e8eef5", _mp(px + sx * 0.003, 0.023, 0.0, 0.0, 0.30), flat=True)
+        A.add(box(0.062, 0.016, 0.020), "plastic_black", _mp(0.0, -0.004, -0.012), bev=0.003)
     elif style == "tft_sport":
-        A.add(box(0.132, 0.072, 0.022), "plastic_black", M(x, y, z, pitch), bev=0.005)
-        A.add(box(0.114, 0.056, 0.008), "#142436", M(x, y - sin(pitch) * 0.010, z + cos(pitch) * 0.010, pitch), flat=True)
-        A.add(box(0.088, 0.012, 0.004), "#38bdf8", M(x, y - sin(pitch) * 0.014, z + cos(pitch) * 0.014, pitch), flat=True)
+        # Recessed TFT display inside sculpted sport binnacle visor hood
+        A.add(box(0.140, 0.024, 0.078), "plastic_black", M(x, y, z, pitch), bev=0.005)
+        A.add(box(0.146, 0.018, 0.016), "plastic_black", _mp(0.0, 0.018, 0.034, -0.22), bev=0.004)
+        for sx in (1, -1):
+            A.add(box(0.014, 0.015, 0.068), "plastic_black", _mp(sx * 0.066, 0.015, 0.002), bev=0.003)
+        A.add(box(0.122, 0.008, 0.062), "steel_dark", _mp(0.0, 0.011, 0.0), bev=0.002)
+        A.add(box(0.112, 0.005, 0.052), "#132234", _mp(0.0, 0.014, 0.0), flat=True)
+        A.add(box(0.088, 0.003, 0.012), "#38bdf8", _mp(0.0, 0.017, 0.012), flat=True)
+        A.add(box(0.034, 0.003, 0.014), "#f59e0b", _mp(-0.026, 0.017, -0.008), flat=True)
+    elif style == "vespa_fan":
+        # Vespa Sprint sculpted clamshell chrome-bezeled fan binnacle + raised painted/dark visor eyebrow
+        A.add(box(0.144, 0.028, 0.072), "plastic_black", _mp(0.0, 0.0, 0.004), bev=0.008)
+        A.add(box(0.152, 0.020, 0.022), "plastic_black", _mp(0.0, 0.018, 0.030, -0.26), bev=0.006)
+        A.add(cyl(0.044, 0.052, 0.018, 16), "chrome", _mp(0.0, 0.011, 0.004))
+        A.add(box(0.122, 0.012, 0.048), "chrome", _mp(0.0, 0.011, -0.006), bev=0.004)
+        A.add(cyl(0.038, 0.040, 0.006, 16), "#142236", _mp(0.0, 0.018, 0.004))
+        A.add(box(0.106, 0.006, 0.034), "#142236", _mp(0.0, 0.016, -0.006), flat=True)
+        A.add(box(0.056, 0.003, 0.018), "#8cd4f5", _mp(0.0, 0.020, -0.010), flat=True)
+        A.add(box(0.022, 0.003, 0.004), "#ef4444", _mp(0.006, 0.022, 0.008, 0.0, 0.35), flat=True)
+    elif style == "sh_binnacle":
+        # Honda SH 160i multi-tier sculpted meter visor hood + satin-silver horseshoe bezel + tiered backlit LCD
+        A.add(box(0.168, 0.032, 0.074), "plastic_black", _mp(0.0, 0.0, 0.004), bev=0.008)
+        A.add(box(0.172, 0.022, 0.020), "plastic_black", _mp(0.0, 0.021, 0.032, -0.24), bev=0.005)
+        for sx in (1, -1):
+            A.add(box(0.016, 0.018, 0.068), "plastic_black", _mp(sx * 0.078, 0.017, 0.002, 0.0, sx * 0.10), bev=0.004)
+        A.add(box(0.144, 0.012, 0.056), "alu", _mp(0.0, 0.014, 0.0), bev=0.004)
+        A.add(box(0.124, 0.006, 0.044), "#122032", _mp(0.0, 0.018, 0.0), flat=True)
+        A.add(box(0.076, 0.003, 0.016), "#7dd3fc", _mp(0.0, 0.021, 0.008), flat=True)
+        A.add(box(0.044, 0.003, 0.012), "#38bdf8", _mp(0.0, 0.021, -0.011), flat=True)
+        for sx in (1, -1):
+            A.add(box(0.012, 0.003, 0.007), "lens_amber", _mp(sx * 0.048, 0.021, 0.012), flat=True)
+    elif style == "pcx_nacelle":
+        # Honda PCX 160 wide center handlebar nacelle + billet riser clamps + arched panoramic LCD visor hood
+        for sx in (1, -1):
+            A.add(cyl(0.016, 0.018, 0.044, 10), "alu", M(x + sx * 0.038, y - 0.020, z + 0.004, 0.18))
+            A.add(box(0.028, 0.018, 0.034), "alu", M(x + sx * 0.038, y - 0.038, z + 0.006), bev=0.004)
+            A.add(cyl(0.0042, 0.0042, 0.006, 6), "chrome", M(x + sx * 0.038, y - 0.028, z + 0.016, 0.18))
+        A.add(box(0.178, 0.030, 0.074), "plastic_black", _mp(0.0, 0.002, 0.004), bev=0.008)
+        A.add(box(0.184, 0.022, 0.022), "plastic_black", _mp(0.0, 0.022, 0.032, -0.26), bev=0.006)
+        for sx in (1, -1):
+            A.add(box(0.016, 0.018, 0.066), "plastic_black", _mp(sx * 0.084, 0.018, 0.002, 0.0, sx * 0.14), bev=0.004)
+        A.add(box(0.156, 0.010, 0.052), "steel_dark", _mp(0.0, 0.014, -0.002), bev=0.003)
+        A.add(box(0.144, 0.006, 0.044), "#111f30", _mp(0.0, 0.017, -0.002), flat=True)
+        A.add(box(0.068, 0.003, 0.020), "#7dd3fc", _mp(0.0, 0.020, 0.0), flat=True)
+        for sx in (1, -1):
+            A.add(box(0.026, 0.003, 0.014), "#38bdf8", _mp(sx * 0.052, 0.020, -0.002), flat=True)
+            A.add(box(0.010, 0.003, 0.006), "lens_amber", _mp(sx * 0.052, 0.020, 0.014), flat=True)
+    elif style == "hyper_visor":
+        # Winner X / Exciter 155 angular sport meter visor hood + recessed beveled cyan/amber LCD cluster
+        A.add(box(0.148, 0.028, 0.066), "plastic_black", _mp(0.0, 0.0, 0.002), bev=0.006)
+        A.add(box(0.154, 0.022, 0.020), "plastic_black", _mp(0.0, 0.020, 0.028, -0.28), bev=0.004)
+        for sx in (1, -1):
+            A.add(box(0.014, 0.016, 0.058), "plastic_black", _mp(sx * 0.070, 0.016, 0.002, 0.0, sx * 0.12), bev=0.003)
+        A.add(box(0.126, 0.010, 0.048), "alu", _mp(0.0, 0.013, 0.0), bev=0.003)
+        A.add(box(0.112, 0.006, 0.038), "#122132", _mp(0.0, 0.017, 0.0), flat=True)
+        A.add(box(0.086, 0.003, 0.008), "#38bdf8", _mp(0.0, 0.020, 0.010), flat=True)
+        A.add(box(0.042, 0.003, 0.012), "#8cd4f5", _mp(0.0, 0.020, -0.006), flat=True)
     else:
         # Scooter / underbone sculpted meter visor hood + silver surround bezel + backlit LCD/analog cluster
         w_pod = 0.145 if style == "scooter" else 0.128
-        A.add(box(w_pod + 0.020, 0.062, 0.034), "plastic_black", M(x, y + 0.008, z, pitch), bev=0.006)
-        A.add(box(w_pod, 0.048, 0.014), "alu", M(x, y + 0.006 - sin(pitch) * 0.014, z + cos(pitch) * 0.014, pitch), bev=0.003)
-        A.add(box(w_pod - 0.018, 0.036, 0.008), "#152334", M(x, y + 0.006 - sin(pitch) * 0.019, z + cos(pitch) * 0.019, pitch), flat=True)
-        A.add(box(0.036, 0.014, 0.004), "#8cd4f5", M(x, y + 0.004 - sin(pitch) * 0.023, z + cos(pitch) * 0.023, pitch), flat=True)
+        A.add(box(w_pod + 0.022, 0.030, 0.064), "plastic_black", _mp(0.0, 0.0, 0.002), bev=0.006)
+        A.add(box(w_pod + 0.026, 0.020, 0.018), "plastic_black", _mp(0.0, 0.019, 0.026, -0.24), bev=0.004)
+        for sx in (1, -1):
+            A.add(box(0.014, 0.015, 0.056), "plastic_black", _mp(sx * (w_pod * 0.5 + 0.004), 0.015, 0.002), bev=0.003)
+        A.add(box(w_pod, 0.010, 0.048), "alu", _mp(0.0, 0.013, 0.0), bev=0.003)
+        A.add(box(w_pod - 0.018, 0.006, 0.036), "#152334", _mp(0.0, 0.017, 0.0), flat=True)
+        A.add(box(0.042, 0.003, 0.014), "#8cd4f5", _mp(0.0, 0.020, 0.0), flat=True)
 
 
 def _add_turn_signals(A, x_span, y, z, style="stalk_round", yaw=0.0, pitch=-0.10):
@@ -500,39 +566,48 @@ def _add_engine_unit(b, eng_x, eng_y, eng_z, kind="underbone_air", fin_mat="stee
         b.add(box(0.155, 0.048, 0.138), case_mat, M(0, eng_y + 0.195, eng_z + 0.032, 0.14), bev=0.008)
 
 
-def _mirror_pair(A, gx, gy, gz, stem_h=0.132, out_x=0.014, round_shape=False, leaf_shape=False,
+def _mirror_pair(A, gx, gy, gz, stem_h=0.132, out_x=0.020, round_shape=False, leaf_shape=False,
                  body_mat="plastic_black", sides=(1, -1), stalk_mat="chrome"):
-    """Left/right rearview mirrors with slender chrome stalks, swivel joints & beveled housings."""
+    """Left/right rearview mirrors with locknuts, ribbed boots, tapered curved stalks, swivel balls & beveled shells."""
     for sx in sides:
-        p0 = (sx * (gx - 0.068), gy + 0.018, gz + 0.012)
-        p1 = (sx * (gx - 0.026), gy + stem_h * 0.64, gz + 0.015)
+        p0 = (sx * (gx - 0.068), gy + 0.014, gz + 0.012)
+        p1a = (sx * (gx - 0.048), gy + stem_h * 0.42, gz + 0.014)
+        p1b = (sx * (gx - 0.016), gy + stem_h * 0.78, gz + 0.016)
         p2 = (sx * (gx + out_x), gy + stem_h, gz + 0.018)
-        A.add(sweep([p0, p1, p2], 0.0038, 6), stalk_mat)
-        A.add(cyl(0.0075, 0.0085, 0.014, 6), "rubber", M(p0[0], p0[1] + 0.006, p0[2]))
-        mx, my, mz = sx * (gx + out_x + 0.010), gy + stem_h + 0.004, gz + 0.018
-        A.add(sphere(0.0072, 6, 4), stalk_mat, M(p2[0], p2[1], p2[2]))
+        # Base hex mounting locknut + 3-rib tapered rubber accordion dust boot + tapered curved stalk
+        A.add(cyl(0.0072, 0.0072, 0.008, 6), "alu" if stalk_mat != "chrome" else "chrome",
+              M(p0[0], p0[1] + 0.002, p0[2]))
+        A.add(lathe([(0.0088, 0.000), (0.0080, 0.006), (0.0066, 0.011), (0.0078, 0.015), (0.0056, 0.021)], 8),
+              "rubber", M(p0[0], p0[1] + 0.004, p0[2]))
+        A.add(sweep([p0, p1a, p1b, p2], [0.0044, 0.0041, 0.0037, 0.0034], 7), stalk_mat)
+        # Machined upper locknut + swivel ball-joint socket at housing pivot
+        mx, my, mz = sx * (gx + out_x + 0.012), gy + stem_h + 0.004, gz + 0.018
+        A.add(cyl(0.0058, 0.0058, 0.007, 6), "alu", M(p2[0] - sx * 0.006, p2[1] - 0.006, p2[2], 0.0, 0.0, sx * 0.65))
+        A.add(sphere(0.0076, 8, 5), stalk_mat, M(p2[0], p2[1], p2[2]))
         if round_shape:
-            # Beveled convex chrome/black saucer dome + recessed bright mirror lens
-            prof = [(0.0, 0.010), (0.018, 0.009), (0.030, 0.004), (0.036, -0.003), (0.033, -0.008)]
-            A.add(lathe(prof, 12), "chrome" if body_mat == "chrome" else body_mat,
+            # Rolled outer chrome/painted bezel + convex saucer dome + central rear boss + mirror face
+            prof = [(0.0, 0.012), (0.019, 0.010), (0.031, 0.005), (0.038, -0.002), (0.037, -0.008), (0.033, -0.010)]
+            A.add(lathe(prof, 14), "chrome" if body_mat == "chrome" else body_mat,
                   M(mx, my, mz, pi / 2, -sx * 0.22, -sx * 0.10))
-            A.add(cyl(0.030, 0.030, 0.004, 12), "chrome",
-                  M(mx, my, mz - 0.006, pi / 2, -sx * 0.22, -sx * 0.10))
+            A.add(cyl(0.032, 0.032, 0.004, 14), "#dce4ee",
+                  M(mx, my, mz - 0.007, pi / 2, -sx * 0.22, -sx * 0.10))
         elif leaf_shape:
-            # 3-station beveled aerodynamic leaf shell tapering cleanly to rear ridge
+            # 3-station sculpted faceted aero leaf shell + dorsal crest rib + dark inner bezel + mirror lens
             pts_f = [
-                (mx - sx * 0.040, my - 0.018, mz + 0.006),
-                (mx - sx * 0.040, my + 0.014, mz + 0.006),
-                (mx + sx * 0.012, my + 0.024, mz + 0.004),
-                (mx + sx * 0.042, my + 0.006, mz + 0.002),
-                (mx + sx * 0.036, my - 0.018, mz + 0.002),
+                (mx - sx * 0.042, my - 0.018, mz + 0.006),
+                (mx - sx * 0.042, my + 0.015, mz + 0.006),
+                (mx + sx * 0.014, my + 0.025, mz + 0.004),
+                (mx + sx * 0.044, my + 0.007, mz + 0.002),
+                (mx + sx * 0.038, my - 0.018, mz + 0.002),
             ]
             pts_m = [(x - sx * 0.003, y, z - 0.009) for x, y, z in pts_f]
-            pts_b = [(mx + (x - mx) * 0.62, my + (y - my) * 0.58, z - 0.017) for x, y, z in pts_f]
+            pts_b = [(mx + (x - mx) * 0.60, my + (y - my) * 0.56, z - 0.017) for x, y, z in pts_f]
             A.add(loft([pts_f, pts_m, pts_b]), body_mat)
-            A.add(box(0.068, 0.030, 0.004), "chrome", M(mx, my, mz - 0.015, 0.0, -sx * 0.18, -sx * 0.08), flat=True)
+            A.add(box(0.060, 0.005, 0.006), "steel_dark", M(mx, my + 0.004, mz + 0.007, 0.0, -sx * 0.18, -sx * 0.08), flat=True)
+            A.add(box(0.072, 0.034, 0.004), "steel_dark", M(mx, my, mz - 0.013, 0.0, -sx * 0.18, -sx * 0.08), flat=True)
+            A.add(box(0.066, 0.028, 0.004), "#dce4ee", M(mx, my, mz - 0.016, 0.0, -sx * 0.18, -sx * 0.08), flat=True)
         else:
-            # Beveled trapezoid/hex mirror housing + recessed reflective face
+            # Beveled trapezoid/hex mirror housing + dark bezel + recessed reflective face
             pts_f = [
                 (mx - sx * 0.040, my - 0.020, mz + 0.006),
                 (mx - sx * 0.042, my + 0.018, mz + 0.006),
@@ -542,7 +617,7 @@ def _mirror_pair(A, gx, gy, gz, stem_h=0.132, out_x=0.014, round_shape=False, le
             pts_m = [(x, y, z - 0.008) for x, y, z in pts_f]
             pts_b = [(mx + (x - mx) * 0.66, my + (y - my) * 0.64, z - 0.016) for x, y, z in pts_f]
             A.add(loft([pts_f, pts_m, pts_b]), body_mat)
-            A.add(box(0.068, 0.032, 0.004), "chrome",
+            A.add(box(0.068, 0.032, 0.004), "#dce4ee",
                   M(mx, my, mz - 0.014, 0.0, -sx * 0.20, -sx * 0.08), flat=True)
 
 
@@ -828,38 +903,43 @@ def _add_front_brake_line(st, rw, zf, head_y, head_z, fork_x=0.078, side_x=1, wx
 
 
 def _add_hand_lever(st, perch_pt, u_out, u_fwd, u_up, sx, span=0.105, moto=True, adjuster=True):
-    """Articulated forged clevis perch, vertical pivot bolt, reach adjuster wheel & sculpted ball-end lever."""
+    """Articulated forged clevis perch, pivot bolt & locknut, reach adjuster wheel & tapered dogleg ball-end lever."""
     px, py, pz = perch_pt
     ox, oy, oz = u_out
     fx, fy, fz = u_fwd
     ux, uy, uz = u_up
-    # Forged clevis mounting bracket + vertical pivot pin bolt
+    # Forged clevis mounting bracket + rubber dust boot + vertical pivot bolt & cap
     st.add(box(0.022, 0.018, 0.026), "alu" if moto else "plastic_black",
-           M(px + fx * 0.010, py + fy * 0.010, pz + fz * 0.010), bev=0.002)
-    st.add(cyl(0.0042, 0.0042, 0.024, 8), "chrome", M(px + fx * 0.014, py + fy * 0.014, pz + fz * 0.014))
+           M(px + fx * 0.010, py + fy * 0.010, pz + fz * 0.010), bev=0.0025)
+    st.add(cyl(0.0052, 0.0052, 0.025, 8), "chrome", M(px + fx * 0.014, py + fy * 0.014, pz + fz * 0.014))
+    st.add(cyl(0.0068, 0.0068, 0.006, 6), "alu", M(px + fx * 0.014, py + fy * 0.014 + 0.012, pz + fz * 0.014))
     if moto and adjuster:
-        # Knurled span / reach-adjuster dial wheel + master-cylinder plunger pin
-        st.add(cyl(0.0058, 0.0058, 0.008, 8), "#c89e36",
-               M(px + ox * 0.018 + fx * 0.020, py + oy * 0.018 + fy * 0.020, pz + oz * 0.018 + fz * 0.020))
-    # Sculpted articulated dogleg blade sweeping parallel to grip to ball-end safety tip
+        # Knurled span / reach-adjuster dial wheel + master-cylinder plunger boot
+        st.add(cyl(0.0062, 0.0062, 0.009, 8), "#c89e36",
+               M(px + ox * 0.020 + fx * 0.022, py + oy * 0.020 + fy * 0.022, pz + oz * 0.020 + fz * 0.022))
+        st.add(cyl(0.0046, 0.0058, 0.010, 6), "rubber",
+               M(px + ox * 0.008 + fx * 0.020, py + oy * 0.008 + fy * 0.020, pz + oz * 0.008 + fz * 0.020, pi / 2))
+    # Tapered sculpted articulated dogleg blade sweeping parallel to grip to ball-end safety tip
     p0 = (px + fx * 0.014, py + fy * 0.014, pz + fz * 0.014)
-    p1 = (px + ox * 0.022 + fx * 0.036 - ux * 0.002,
-          py + oy * 0.022 + fy * 0.036 - uy * 0.002,
-          pz + oz * 0.022 + fz * 0.036 - uz * 0.002)
-    p2 = (px + ox * (span * 0.62) + fx * 0.042 - ux * 0.005,
-          py + oy * (span * 0.62) + fy * 0.042 - uy * 0.005,
-          pz + oz * (span * 0.62) + fz * 0.042 - uz * 0.005)
-    p_tip = (px + ox * span + fx * 0.034 - ux * 0.008,
-             py + oy * span + fy * 0.034 - uy * 0.008,
-             pz + oz * span + fz * 0.034 - uz * 0.008)
-    st.add(sweep([p0, p1, p2, p_tip], 0.0050 if moto else 0.0044, 5, scale_y=0.40), "alu")
-    st.add(sphere(0.0068 if moto else 0.0058, 6, 4), "alu", M(*p_tip))
+    p1 = (px + ox * 0.024 + fx * 0.039 - ux * 0.002,
+          py + oy * 0.024 + fy * 0.039 - uy * 0.002,
+          pz + oz * 0.024 + fz * 0.039 - uz * 0.002)
+    p2 = (px + ox * (span * 0.62) + fx * 0.044 - ux * 0.005,
+          py + oy * (span * 0.62) + fy * 0.044 - uy * 0.005,
+          pz + oz * (span * 0.62) + fz * 0.044 - uz * 0.005)
+    p_tip = (px + ox * span + fx * 0.036 - ux * 0.008,
+             py + oy * span + fy * 0.036 - uy * 0.008,
+             pz + oz * span + fz * 0.036 - uz * 0.008)
+    r_lev = [0.0058, 0.0052, 0.0044, 0.0038] if moto else [0.0048, 0.0044, 0.0038, 0.0034]
+    st.add(sweep([p0, p1, p2, p_tip], r_lev, 6, scale_y=0.38), "alu")
+    st.add(sphere(0.0072 if moto else 0.0060, 7, 5), "alu", M(*p_tip))
 
 
 def _add_handlebars(st, gx, gy, gz, head_y, head_z, style="upright", grip_mat="rubber",
                     bar_mat="chrome", levers=True, mirrors=True, handguards=False,
                     mirror_round=False, mirror_leaf=False, mirror_body="plastic_black", bar_r=0.0125,
-                    mirror_sides=(1, -1), mirror_stem=0.132, moto=False, hyd_clutch=False):
+                    mirror_sides=(1, -1), mirror_stem=0.132, moto=False, hyd_clutch=False,
+                    stalk_mat="chrome"):
     """Handlebar stem/riser, bar geometry, knurled grips/end-caps, hydraulic brake/clutch levers & mirrors."""
     if style == "drop":
         stem_z = max(head_z + 0.04, gz - 0.065)
@@ -978,27 +1058,39 @@ def _add_handlebars(st, gx, gy, gz, head_y, head_z, style="upright", grip_mat="r
             px = sx * gx - u_out[0] * 0.064
             py = gy
             pz = gz - u_out[2] * 0.064
-            st.add(box(0.028, 0.022, 0.034), "plastic_black", M(px, py + 0.004, pz + 0.016), bev=0.003)
+            st.add(box(0.028, 0.024, 0.034), "plastic_black", M(px, py + 0.003, pz + 0.016), bev=0.0035)
+            # Inboard split-clamp lever bracket + dual chrome M6 clamp bolts + rider-facing switchgear buttons
+            cx = px - u_out[0] * 0.018
+            cz = pz + 0.010 - u_out[2] * 0.018
+            st.add(box(0.014, 0.022, 0.028), "steel_dark", M(cx, py + 0.003, cz), bev=0.0025)
+            for dy_b in (-0.006, 0.006):
+                st.add(cyl(0.0026, 0.0026, 0.005, 6), "chrome", M(cx, py + 0.003 + dy_b, cz - 0.015, pi / 2))
             if moto:
+                if sx == -1:
+                    st.add(box(0.012, 0.009, 0.005), "plastic_red", M(px, py + 0.007, pz - 0.001), flat=True)
+                    st.add(box(0.010, 0.008, 0.005), "alu", M(px, py - 0.004, pz - 0.001), flat=True)
+                else:
+                    st.add(box(0.012, 0.009, 0.005), "steel_dark", M(px, py + 0.006, pz - 0.001), flat=True)
+                    st.add(box(0.010, 0.007, 0.005), "#f59e0b", M(px, py - 0.004, pz - 0.001), flat=True)
                 if sx == -1 or hyd_clutch:
                     # Sculpted hydraulic master-cylinder reservoir + brushed alu lid + cap screws + sight-glass + banjo hose
-                    mx_r = sx * (gx - 0.066)
-                    st.add(box(0.034, 0.022, 0.042), "steel_dark", M(mx_r, gy + 0.023, gz + 0.020), bev=0.004)
-                    st.add(box(0.030, 0.007, 0.036), "alu", M(mx_r, gy + 0.035, gz + 0.020), bev=0.002)
+                    mx_r = sx * (gx - 0.072)
+                    st.add(box(0.034, 0.022, 0.042), "steel_dark", M(mx_r, gy + 0.022, gz + 0.020), bev=0.004)
+                    st.add(box(0.030, 0.007, 0.036), "alu", M(mx_r, gy + 0.034, gz + 0.020), bev=0.002)
                     for dz_s in (-0.011, 0.011):
-                        st.add(cyl(0.0024, 0.0024, 0.004, 6), "chrome", M(mx_r - sx * 0.008, gy + 0.038, gz + 0.020 + dz_s))
-                    st.add(cyl(0.0055, 0.0055, 0.006, 8), "chrome", M(mx_r, gy + 0.023, gz - 0.001, pi / 2))
+                        st.add(cyl(0.0024, 0.0024, 0.004, 6), "chrome", M(mx_r - sx * 0.008, gy + 0.037, gz + 0.020 + dz_s))
+                    st.add(cyl(0.0055, 0.0055, 0.006, 8), "chrome", M(mx_r, gy + 0.022, gz - 0.001, pi / 2))
                     st.add(cyl(0.0060, 0.0060, 0.014, 6), "alu", M(mx_r, gy + 0.018, gz + 0.044, pi / 2))
                     st.add(sweep([(mx_r, gy + 0.018, gz + 0.048), (sx * (gx - 0.095), gy - 0.010, gz + 0.056),
                                   (sx * 0.045, head_y + 0.01, head_z + 0.03)], 0.0042, 5), "plastic_black")
                 else:
                     # Mechanical clutch / rear-brake perch + cable adjuster barrel
-                    st.add(cyl(0.007, 0.007, 0.020, 6), "alu", M(sx * (gx - 0.078), gy + 0.004, gz + 0.024, 0, 0, pi / 2))
+                    st.add(cyl(0.007, 0.007, 0.020, 6), "alu", M(sx * (gx - 0.084), gy + 0.004, gz + 0.024, 0, 0, pi / 2))
             elif style == "flat":
                 # Crisp MTB/hybrid lock-on grip collar + under-bar trigger shifter pod
                 st.add(cyl(0.021, 0.021, 0.010, 8), "alu", gm @ M(0, -0.054, 0))
                 st.add(box(0.026, 0.016, 0.028), "plastic_black", M(sx * (gx - 0.068), gy - 0.010, gz + 0.008), bev=0.003)
-            _add_hand_lever(st, (px, py - 0.002, pz + 0.016), u_out, u_fwd, u_up, sx, span=0.104, moto=moto, adjuster=moto)
+            _add_hand_lever(st, (cx, py - 0.002, cz + 0.006), u_out, u_fwd, u_up, sx, span=0.112, moto=moto, adjuster=moto)
         if handguards:
             # Wraparound ADV handlebar handguard: forged inner-to-bar-end spine + curved knuckle shield + outboard alloy damper
             p_in = (sx * (gx - 0.088), gy + 0.008, gz + 0.015)
@@ -1028,7 +1120,7 @@ def _add_handlebars(st, gx, gy, gz, head_y, head_z, style="upright", grip_mat="r
             st.add(sweep([(px + sx * 0.005, py + 0.012, pz + 0.005) for px, py, pz in shield_pts[:3]], 0.0042, 5), "alu")
     if mirrors:
         _mirror_pair(st, gx, gy, gz, stem_h=mirror_stem, round_shape=mirror_round, leaf_shape=mirror_leaf,
-                     body_mat=mirror_body, sides=mirror_sides)
+                     body_mat=mirror_body, sides=mirror_sides, stalk_mat=stalk_mat)
 
 
 def _add_crankset(B, b, bb, fx, ped_dy, ped_dz, chain_r=0.082, gear_z=None, gear_y=None,
@@ -3080,7 +3172,19 @@ def _build_scooter(B, sp):
                     rsec(0.18, gy - 0.025, gy + 0.048, gz + 0.11, 0.035),
                 ])
                 st.add(hs_subd(cowl, 1, 0.0), "paint", tint=1)
-        _add_cockpit_cluster(st, 0.0, gy + 0.036, gz + 0.018, style="scooter" if not is_classic else "single_bullet", pitch=-0.56)
+        _add_cockpit_cluster(
+            st, 0.0,
+            gy + (0.024 if vid == "honda_pcx" else 0.056 if not is_classic else 0.044),
+            gz + (0.034 if vid == "honda_pcx" else 0.000 if not is_classic else 0.012),
+            style=(
+                "single_bullet" if is_classic
+                else "vespa_fan" if arch == "vespa_sprint"
+                else "sh_binnacle" if vid == "honda_sh"
+                else "pcx_nacelle" if vid == "honda_pcx"
+                else "scooter"
+            ),
+            pitch=-0.58,
+        )
 
         if vid == "moto_vespa_sprint":
             _add_hex_lamp(st, 0.0, gy + 0.01, gz + 0.115, w=0.116, h=0.074, d=0.042, shell_mat="paint", bezel_mat="chrome", led=True, pitch=-0.12, tint=1)
@@ -3498,16 +3602,29 @@ def _build_underbone(B, sp):
                     grip_mat="rubber", bar_mat="steel_dark", levers=True, mirrors=True,
                     mirror_round=is_retro, mirror_leaf=(not is_retro),
                     mirror_body=("chrome" if is_retro else "plastic_black"),
-                    moto=True, hyd_clutch=is_hyper)
+                    moto=True, hyd_clutch=is_hyper,
+                    stalk_mat=("steel_dark" if is_hyper else "chrome"))
     if vid != "suzuki_sport":
-        st.add(loft([
-            rsec(0.18, gy - 0.025, gy + 0.052, gz - 0.01, 0.035),
-            rsec(0.26, gy - 0.025, gy + 0.055, gz + 0.055, 0.040),
-            rsec(0.16, gy - 0.020, gy + 0.042, gz + 0.13, 0.030),
-        ]), "paint" if bar_head else "plastic_black", tint=(1 if bar_head else 0))
-    _add_cockpit_cluster(st, 0.0, gy + 0.034, gz + 0.018,
-                         style=("square_chrome" if vid == "moto_cub_81" else "single_bullet" if is_retro else "underbone"),
-                         pitch=-0.56)
+        if is_hyper and not bar_head:
+            # Sporty sculpted compact handlebar riser bridge & center meter nacelle (Winner X / FX125)
+            for sx in (1, -1):
+                st.add(box(0.024, 0.026, 0.030), "alu", M(sx * 0.036, gy - 0.006, gz + 0.024), bev=0.004)
+            st.add(loft([
+                rsec(0.115, gy - 0.018, gy + 0.036, gz - 0.002, 0.022),
+                rsec(0.156, gy - 0.018, gy + 0.044, gz + 0.034, 0.026),
+                rsec(0.095, gy - 0.012, gy + 0.032, gz + 0.072, 0.018),
+            ]), "plastic_black")
+        else:
+            st.add(loft([
+                rsec(0.18, gy - 0.025, gy + 0.052, gz - 0.01, 0.035),
+                rsec(0.26, gy - 0.025, gy + 0.055, gz + 0.055, 0.040),
+                rsec(0.16, gy - 0.020, gy + 0.042, gz + 0.13, 0.030),
+            ]), "paint" if bar_head else "plastic_black", tint=(1 if bar_head else 0))
+    _add_cockpit_cluster(st, 0.0,
+                         gy + (0.042 if (is_hyper and not bar_head) else 0.052),
+                         gz + (0.018 if (is_hyper and not bar_head) else 0.005),
+                         style=("square_chrome" if vid == "moto_cub_81" else "single_bullet" if is_retro else "hyper_visor" if is_hyper else "underbone"),
+                         pitch=-0.58)
     if (is_retro and not is_sq) or vid == "moto_sym_angela":
         _add_round_lamp(st, 0.0, gy + 0.01, gz + 0.11, r=0.052, depth=0.04, shell_mat="chrome", led=is_ct)
         if is_ct:
@@ -3831,22 +3948,23 @@ def _build_moto_standard_retro(B, sp):
 
 
 def _add_supersport_fairing(b, bg, vid, rw, zf, head_y, head_z, seat_z, sh, fy, H, nose_z, z_chin, z_fair_mid):
-    """Multi-layer sculpted aero shark-gill fairings, recessed ram-air nose intakes & tapered V-chin bellypan."""
+    """Multi-layer sculpted aero shark-gill fairings, swept leading cowl & feathered tank-shroud transition."""
     is_ninja = vid == "moto_kawasaki_ninja"
     eng_z = seat_z + 0.24
-    z_tip = nose_z + 0.055
+    tk_y = sh + 0.05
+    z_tip = nose_z + 0.062
     z_brow = zf - 0.015
     z_wind = head_z + 0.135
     z_cheek = head_z + 0.04
-    z_rear = head_z - 0.08
+    z_rear = head_z - 0.11
 
-    # 1. Arched upper supersport nose cowl with sculpted brow overhang above recessed headlamp/intake bay
+    # 1. Sleek tapered upper supersport nose cowl feathering smoothly upward/back into fuel tank shoulder
     stations = [
-        (z_tip, 0.046, head_y - 0.042, head_y - 0.016, 0.015),
-        (z_brow, 0.136, head_y - 0.068, head_y + 0.018, 0.024),
-        (z_wind, 0.154, head_y - 0.102, head_y + 0.026, 0.018),
-        (z_cheek, 0.152, head_y - 0.114, head_y + 0.018, 0.010),
-        (z_rear, 0.126, head_y - 0.118, head_y - 0.012, 0.004),
+        (z_tip, 0.042, head_y - 0.052, head_y - 0.024, 0.014),
+        (z_brow, 0.132, head_y - 0.070, head_y + 0.016, 0.022),
+        (z_wind, 0.148, head_y - 0.095, head_y + 0.032, 0.018),
+        (z_cheek, 0.144, head_y - 0.098, head_y + 0.042, 0.012),
+        (z_rear, 0.112, head_y - 0.075, tk_y + 0.085, 0.004),
     ]
     u_cols = (-1.0, -0.82, -0.58, -0.30, 0.0, 0.30, 0.58, 0.82, 1.0)
     nose_cols = [[] for _ in range(len(u_cols))]
@@ -3859,57 +3977,58 @@ def _add_supersport_fairing(b, bg, vid, rw, zf, head_y, head_z, seat_z, sh, fy, 
             nose_cols[ci].append((u * hw, yy, zz))
     b.add(hs_subd(solid_loft(nose_cols, 0.010), 1, 0.0), "paint", tint=1)
 
-    # Recessed dark headlamp & ram-air intake tunnel pocket + sculpted outer intake cheek lips
+    # Recessed dark headlamp & ram-air intake tunnel pocket + tapered outer intake cheek lips
     b.add(loft([
-        rsec(0.070, head_y - 0.082, head_y - 0.028, z_tip - 0.016, 0.014),
-        rsec(0.208, head_y - 0.132, head_y - 0.014, z_brow - 0.022, 0.026),
-        rsec(0.236, head_y - 0.152, head_y + 0.006, z_cheek, 0.028),
+        rsec(0.068, head_y - 0.082, head_y - 0.032, z_tip - 0.020, 0.014),
+        rsec(0.200, head_y - 0.128, head_y - 0.016, z_brow - 0.024, 0.026),
+        rsec(0.228, head_y - 0.142, head_y + 0.004, z_cheek, 0.028),
     ]), "plastic_black")
     # Central nose ram-air scoop throat + vertical divider vane (Fireblade / Ninja ram-air intake)
-    b.add(box(0.074, 0.036, 0.050), "plastic_black", M(0, head_y - 0.062, z_tip - 0.012, -0.18), bev=0.004)
-    b.add(box(0.016, 0.030, 0.044), "paint" if is_ninja else "alu", M(0, head_y - 0.062, z_tip - 0.004, -0.18),
+    b.add(box(0.070, 0.034, 0.048), "plastic_black", M(0, head_y - 0.064, z_tip - 0.016, -0.18), bev=0.004)
+    b.add(box(0.016, 0.028, 0.042), "paint" if is_ninja else "alu", M(0, head_y - 0.064, z_tip - 0.008, -0.18),
           tint=(1 if is_ninja else 0), flat=True)
     for sx in (1, -1):
         # Recessed twin-eye LED DRL headlamp blades tucked neatly inside dark nose pocket under brow
-        b.add(box(0.076, 0.020, 0.020), "led_drl",
-              M(sx * 0.054, head_y - 0.050, nose_z + 0.008, -0.24, sx * 0.44, sx * -0.14), bev=0.003)
-        # Deep recessed lateral ram-air intake duct tunnel + inner splitter vane + sculpted outer painted scoop lip
-        b.add(box(0.048, 0.042, 0.070), "plastic_black",
-              M(sx * 0.098, head_y - 0.098, z_brow - 0.004, -0.22, sx * 0.46), bev=0.004)
-        b.add(box(0.034, 0.007, 0.052), "steel_dark",
-              M(sx * 0.104, head_y - 0.098, z_brow + 0.002, -0.22, sx * 0.46), flat=True)
+        b.add(box(0.074, 0.020, 0.020), "led_drl",
+              M(sx * 0.052, head_y - 0.054, nose_z + 0.008, -0.24, sx * 0.44, sx * -0.14), bev=0.003)
+        # Deep recessed lateral ram-air intake duct tunnel + inner splitter vane + tapered outer scoop lip
+        b.add(box(0.046, 0.040, 0.066), "plastic_black",
+              M(sx * 0.096, head_y - 0.098, z_brow - 0.006, -0.22, sx * 0.46), bev=0.004)
+        b.add(box(0.032, 0.007, 0.048), "steel_dark",
+              M(sx * 0.102, head_y - 0.098, z_brow, -0.22, sx * 0.46), flat=True)
         scoop_lip = [
-            [(sx * 0.066, head_y - 0.122, z_tip - 0.018), (sx * 0.128, head_y - 0.122, z_brow - 0.002),
-             (sx * 0.152, head_y - 0.126, z_cheek)],
-            [(sx * 0.072, head_y - 0.088, z_tip - 0.024), (sx * 0.140, head_y - 0.088, z_brow - 0.004),
-             (sx * 0.160, head_y - 0.092, z_cheek)],
+            [(sx * 0.062, head_y - 0.114, z_tip - 0.040), (sx * 0.124, head_y - 0.118, z_brow - 0.014),
+             (sx * 0.148, head_y - 0.122, z_cheek)],
+            [(sx * 0.066, head_y - 0.084, z_tip - 0.034), (sx * 0.136, head_y - 0.086, z_brow - 0.012),
+             (sx * 0.156, head_y - 0.088, z_cheek)],
         ]
-        b.add(solid_loft(scoop_lip, 0.009), "paint", tint=1)
+        b.add(solid_loft(scoop_lip, 0.008), "paint", tint=1)
         if is_ninja:
             # Ninja forward-swept chin intake spoiler winglets + recessed inner duct lip
             b.add(solid_loft([
-                [(sx * 0.018, head_y - 0.118, z_tip - 0.012), (sx * 0.110, head_y - 0.112, z_brow - 0.008)],
-                [(sx * 0.026, head_y - 0.132, z_tip + 0.012), (sx * 0.124, head_y - 0.126, z_brow + 0.012)],
+                [(sx * 0.018, head_y - 0.116, z_tip - 0.016), (sx * 0.108, head_y - 0.110, z_brow - 0.012)],
+                [(sx * 0.026, head_y - 0.128, z_tip + 0.006), (sx * 0.122, head_y - 0.122, z_brow + 0.008)],
             ], 0.008), "paint", tint=1)
         else:
-            # CBR Fireblade MotoGP bi-plane lateral aero winglets + painted endplates
-            for wy in (head_y - 0.048, head_y - 0.082):
-                b.add(box(0.044, 0.008, 0.088), "plastic_black",
-                      M(sx * 0.162, wy, z_brow - 0.030, 0.12, sx * 0.10), bev=0.002)
-            b.add(box(0.008, 0.052, 0.092), "paint",
-                  M(sx * 0.184, head_y - 0.065, z_brow - 0.030, 0.12, sx * 0.10), tint=1, bev=0.002)
-    b.add(box(0.21, 0.040, 0.16), "plastic_black", M(0, head_y + 0.026, z_cheek, -0.25), bev=0.006)
+            # CBR Fireblade MotoGP bi-plane lateral aero winglets + painted endplates tucked cleanly behind tapered nose
+            for wy in (head_y - 0.050, head_y - 0.082):
+                b.add(box(0.040, 0.008, 0.078), "plastic_black",
+                      M(sx * 0.152, wy, z_brow - 0.052, 0.12, sx * 0.10), bev=0.002)
+            b.add(box(0.008, 0.048, 0.082), "paint",
+                  M(sx * 0.172, head_y - 0.066, z_brow - 0.052, 0.12, sx * 0.10), tint=1, bev=0.002)
+    b.add(box(0.19, 0.032, 0.13), "plastic_black", M(0, head_y + 0.010, z_cheek, -0.25), bev=0.005)
 
-    # 2. Multi-layer sculpted aero side fairings with open stepped shark-gill extraction channels (NO slab trapezoid!)
+    # 2. Multi-layer sculpted aero side fairings with swept wheel-arch leading edge & feathered tank shroud
     z_cut_top = eng_z + 0.03
     z_cut_mid = eng_z + 0.14
     z_arch_lo = z_chin + 0.048
+    z_shroud_rear = (seat_z + head_z) * 0.50 + 0.03
     for sx in (1, -1):
-        # Layer 1: Inner recessed dark radiator & duct cavity wall (steps INWARD cleanly at x=0.094..0.114)
+        # Layer 1: Inner recessed dark radiator & duct cavity wall swept back along front wheel arch
         inner_shroud = [
             [(sx * 0.088, 0.34, z_arch_lo), (sx * 0.102, 0.36, z_fair_mid + 0.10), (sx * 0.092, 0.38, z_cut_mid)],
-            [(sx * 0.098, 0.48, z_brow - 0.02), (sx * 0.114, 0.49, z_cheek - 0.03), (sx * 0.098, 0.51, z_cut_mid)],
-            [(sx * 0.100, head_y - 0.06, z_brow - 0.02), (sx * 0.114, head_y - 0.07, z_cheek), (sx * 0.098, sh - 0.04, z_cut_top)],
+            [(sx * 0.098, 0.48, z_cheek + 0.07), (sx * 0.114, 0.49, z_cheek - 0.03), (sx * 0.098, 0.51, z_cut_mid)],
+            [(sx * 0.100, head_y - 0.06, z_cheek + 0.13), (sx * 0.114, head_y - 0.06, z_cheek), (sx * 0.098, sh - 0.02, z_cut_top)],
         ]
         b.add(solid_loft(inner_shroud, 0.008), "plastic_black")
         # Subtle dark radiator louver core visible inside forward gill recess
@@ -3917,16 +4036,16 @@ def _add_supersport_fairing(b, bg, vid, rw, zf, head_y, head_z, seat_z, sh, fy, 
             b.add(box(0.010, 0.010, 0.082), "steel_dark",
                   M(sx * 0.110, 0.415 + kr * 0.026, z_cheek - 0.055, -0.28), flat=True)
 
-        # Layer 2A: Swept upper shoulder fairing tapering sharply back into tank/frame waist (y=0.56..head_y)
+        # Layer 2A: Swept upper shoulder fairing starting cleanly behind tapered nose cheek & feathering into tank flank
         upper_cowl = [
-            [(sx * 0.126, 0.545, z_brow - 0.005), (sx * 0.158, 0.560, z_cheek - 0.02), (sx * 0.146, 0.575, z_fair_mid + 0.08),
-             (sx * 0.114, 0.605, z_cut_top + 0.03)],
-            [(sx * 0.124, 0.655, z_brow - 0.010), (sx * 0.152, 0.665, z_cheek), (sx * 0.136, 0.675, z_fair_mid + 0.06),
-             (sx * 0.112, 0.680, z_cut_top)],
-            [(sx * 0.118, head_y - 0.042, z_brow - 0.015), (sx * 0.142, head_y - 0.050, z_cheek),
-             (sx * 0.128, sh - 0.035, z_fair_mid + 0.04), (sx * 0.108, sh - 0.028, z_cut_top)],
+            [(sx * 0.128, 0.560, z_brow - 0.038), (sx * 0.156, 0.572, z_cheek - 0.02),
+             (sx * 0.142, 0.585, z_fair_mid + 0.09), (sx * 0.110, 0.615, z_cut_top + 0.03)],
+            [(sx * 0.126, 0.668, z_brow - 0.024), (sx * 0.150, 0.682, z_cheek),
+             (sx * 0.132, 0.700, z_fair_mid + 0.10), (sx * 0.108, 0.715, z_cut_top + 0.02)],
+            [(sx * 0.116, head_y - 0.050, z_wind + 0.025), (sx * 0.136, head_y - 0.028, z_cheek),
+             (sx * 0.124, tk_y + 0.048, head_z - 0.06), (sx * 0.106, tk_y + 0.015, z_shroud_rear)],
         ]
-        b.add(hs_subd(solid_loft(upper_cowl, 0.009), 1, 0.0), "paint", tint=1)
+        b.add(hs_subd(solid_loft(upper_cowl, 0.008), 1, 0.0), "paint", tint=1)
 
         # Layer 2B: Swept lower chin-to-flank wing rising smoothly from V-chin to cutaway (y=0.22..0.38)
         lower_wing = [
@@ -3939,11 +4058,11 @@ def _add_supersport_fairing(b, bg, vid, rw, zf, head_y, head_z, seat_z, sh, fy, 
         ]
         b.add(hs_subd(solid_loft(lower_wing, 0.009), 1, 0.0), "paint", tint=1)
 
-        # Layer 3A: Stepped outer forward aero scoop shroud ending cleanly in an open rear-facing gill mouth at z_cheek
+        # Layer 3A: Swept outer forward aero scoop shroud following front wheel arch cleanly (NO boxy vertical wall!)
         scoop_shroud = [
-            [(sx * 0.122, 0.370, z_brow - 0.01), (sx * 0.156, 0.382, z_cheek + 0.04), (sx * 0.172, 0.395, z_cheek - 0.01)],
-            [(sx * 0.136, 0.470, z_brow - 0.01), (sx * 0.168, 0.480, z_cheek + 0.03), (sx * 0.178, 0.490, z_cheek - 0.02)],
-            [(sx * 0.134, 0.565, z_brow - 0.01), (sx * 0.164, 0.575, z_cheek + 0.02), (sx * 0.172, 0.585, z_cheek - 0.03)],
+            [(sx * 0.120, 0.365, z_arch_lo + 0.092), (sx * 0.152, 0.380, z_cheek + 0.008), (sx * 0.168, 0.392, z_cheek - 0.012)],
+            [(sx * 0.134, 0.475, z_cheek + 0.105), (sx * 0.166, 0.484, z_cheek + 0.022), (sx * 0.176, 0.492, z_cheek - 0.022)],
+            [(sx * 0.132, 0.580, z_brow - 0.038), (sx * 0.160, 0.586, z_cheek + 0.020), (sx * 0.168, 0.592, z_cheek - 0.030)],
         ]
         b.add(hs_subd(solid_loft(scoop_shroud, 0.008), 1, 0.0), "paint", tint=1)
 
@@ -4077,9 +4196,10 @@ def _build_moto_sport_adv(B, sp):
         for sx in (1, -1):
             b.add(box(0.080, 0.016, 0.18), "rubber", M(sx * 0.145, fy + 0.020, (fb_z0 + fb_z1) * 0.5), flat=True)
             b.add(box(0.075, 0.016, 0.16), "rubber", M(sx * 0.145, fy + 0.075, fb_z1 + 0.02, -0.45), flat=True)
-        # Full continuous lower mid-body skirt & under-seat paneling bridging tunnel to tail_cowl
+        # Full continuous lower mid-body skirt & sloped front apron bridging footwell smoothly into rear cowl
         mid_body = loft([
-            rsec(0.28, fy + 0.06, sh - 0.08, fb_z0 + 0.04, 0.06),
+            rsec(0.20, fy + 0.02, fy + 0.30, fb_z0 + 0.14, 0.04),
+            rsec(0.28, fy + 0.05, sh - 0.09, fb_z0 + 0.02, 0.06),
             rsec(0.36, fy + 0.14, sh - 0.02, seat_z - 0.02, 0.08),
             rsec(0.35, sh - 0.24, sh + 0.01, seat_z - 0.26, 0.07),
             rsec(0.22, sh - 0.16, sh + 0.03, zr - 0.16, 0.05),
@@ -4091,12 +4211,18 @@ def _build_moto_sport_adv(B, sp):
         b.add(cyl(0.038, 0.038, 0.042, 10), "alu", M(-0.109, rw + 0.01, zr * 0.46, 0, 0, pi / 2))
         b.add(sweep([(-0.055, fy + 0.02, seat_z + 0.16), (-0.095, 0.22, seat_z + 0.22),
                      (-0.115, 0.20, seat_z + 0.02), (-0.125, 0.23, zr + 0.16)], 0.015, 6), "alu")
-        # Contoured multi-plane aero side shrouds + carved gill slots + sleek pointed V-chin skid spoiler on ADV350
+        # Contoured raked front legshield & multi-plane aero side shrouds sweeping smoothly into footboard (zero vertical step!)
+        b.add(loft([
+            rsec(0.22, fy + 0.02, fy + 0.36, fb_z1 - 0.01, 0.04),
+            rsec(0.26, fy + 0.16, fy + 0.48, fb_z1 + 0.10, 0.04),
+            rsec(0.24, head_y - 0.22, head_y - 0.02, head_z - 0.04, 0.04),
+        ]), "plastic_black")
         for sx in (1, -1):
             adv_shroud = [
-                [(sx * 0.118, fy + 0.02, fb_z1 + 0.06), (sx * 0.144, fy + 0.03, fb_z1 - 0.02), (sx * 0.110, fy + 0.06, seat_z + 0.22)],
-                [(sx * 0.130, 0.44, zf - 0.14), (sx * 0.156, 0.46, zf - 0.25), (sx * 0.114, 0.49, seat_z + 0.24)],
-                [(sx * 0.132, 0.64, zf - 0.10), (sx * 0.158, 0.66, zf - 0.23), (sx * 0.114, 0.68, seat_z + 0.26)],
+                [(sx * 0.114, fy + 0.02, fb_z1 + 0.07), (sx * 0.142, fy + 0.03, fb_z1 + 0.01), (sx * 0.106, fy + 0.04, fb_z1 - 0.03)],
+                [(sx * 0.128, 0.44, zf - 0.14), (sx * 0.156, 0.46, zf - 0.26), (sx * 0.114, 0.48, fb_z1 + 0.08)],
+                [(sx * 0.132, 0.64, zf - 0.10), (sx * 0.158, 0.66, zf - 0.23), (sx * 0.116, 0.67, fb_z1 + 0.16)],
+                [(sx * 0.128, head_y - 0.09, zf - 0.09), (sx * 0.148, head_y - 0.09, zf - 0.20), (sx * 0.118, head_y - 0.09, head_z - 0.06)],
             ]
             b.add(hs_subd(solid_loft(adv_shroud, 0.010), 1, 0.0), "paint", tint=1)
             b.add(box(0.018, 0.095, 0.16), "plastic_black",
@@ -4309,7 +4435,7 @@ def _build_moto_sport_adv(B, sp):
                 u_adv = (-1.0, -0.70, -0.32, 0.0, 0.32, 0.70, 1.0)
                 cowl_adv = [[] for _ in u_adv]
                 cowl_st = [
-                    (min(seat_z + 0.28, zf - rw - 0.04), 0.135, fy + 0.04, head_y - 0.03, 0.012),
+                    (head_z - 0.055, 0.144, head_y - 0.14, head_y + 0.012, 0.014),
                     (zf - 0.12, 0.158, head_y - 0.13, head_y + 0.045, 0.024),
                     (nose_z - 0.02, 0.126, head_y - 0.11, head_y + 0.055, 0.026),
                     (nose_z + 0.045, 0.090, head_y - 0.055, head_y + 0.028, 0.020),

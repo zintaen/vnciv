@@ -18,7 +18,7 @@ import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome, disposeFacadeCache } from "./world/materials.js";
 export { disposeFacadeCache };
-import { setKtxRenderer, releaseTexCpu } from "./world/ktx2.js";
+import { setKtxRenderer, releaseTexCpu, disposeTexCpu } from "./world/ktx2.js";
 import { refreshCharTex } from "./chars.js";
 import { loadDetail } from "./lmdraw.js";
 import { compileSliced } from "./post.js";
@@ -363,47 +363,41 @@ register("scene", { id: "gate", order: 980, build(w) {
   const realStreet = { walk: null, road: null };
   let cleanTexP = null, cleanStreet = null;
   const pullTex = (clean) => loadTextures(renderer, clean).then((T) => {
-    if (w.disposed) {
-      for (const t of Object.values(T)) for (const x of Object.values(t)) x?.dispose?.();
-      return;
-    }
-    const kept = new Set(), keptSources = new Set();
-    const keepTex = (x, rep2) => {
+    const dropAll = () => { for (const t of Object.values(T)) for (const x of Object.values(t)) disposeTexCpu(x); };
+    if (w.disposed) { dropAll(); return; }
+    const used = new Set(), sharedClean = new Map();
+    const own = (x, rep2) => {
+      used.add(x);
       if (rep2) {
-        const c = releaseTexCpu(keep(x.clone()));
+        const c = keep(x.clone());
         c.repeat.set(rep2, rep2);
-        kept.add(c);
-        if (c.source) keptSources.add(c.source);
         return c;
-      }
-      if (!kept.has(x)) {
-        releaseTexCpu(keep(x));
-        kept.add(x);
-        if (x.source) keptSources.add(x.source);
       }
       return x;
     };
-    const sharedClean = new Map();
     for (const [m, name, mode] of w.texUse) {
       const t = T[name];
       if (!t?.albedo) continue;
       if (mode === 1 && !m.userData.cleanMap) {
         let tex = sharedClean.get(name);
-        if (!tex) { tex = keepTex(t.albedo); sharedClean.set(name, tex); }
+        if (!tex) { tex = own(t.albedo); sharedClean.set(name, tex); }
         m.userData.cleanMap = tex;
       } else if (mode === 3 && !m.roughnessMap) {
-        m.roughnessMap = keepTex(t.albedo, 4.4);
+        m.roughnessMap = own(t.albedo, 4.4);
         m.needsUpdate = true;
       } // (the glass; every other surface on real: the atlas, lmdraw.js surfaced)
     }
     // the street tiles' sidewalks and carriageways wear the same (detail/draw.js: no seam at the square's edge)
     if (clean) {
-      const st = (n) => T[n]?.albedo ? { map: keepTex(T[n].albedo), normalMap: T[n].normal ? keepTex(T[n].normal) : null } : null;
+      const st = (n) => T[n]?.albedo ? { map: own(T[n].albedo), normalMap: T[n].normal ? own(T[n].normal) : null } : null;
       cleanStreet ||= { walk: st("paving"), road: st("asphalt") };
     }
+    const seen = new Set();
     for (const t of Object.values(T)) for (const x of Object.values(t)) {
-      if (!x || kept.has(x) || (x.source && keptSources.has(x.source))) continue;
-      x.dispose();
+      if (!x || seen.has(x)) continue;
+      seen.add(x);
+      if (used.has(x)) releaseTexCpu(keep(x), true);
+      else disposeTexCpu(x);
     }
   }).catch((e) => console.warn("game: textures", e));
   w.applyTex = (clean) => {

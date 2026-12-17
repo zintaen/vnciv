@@ -234,7 +234,7 @@ for (const id of C.charIds()) {
   assert.equal(C.gaitClip("child", 3.0).name, "run_child");
   // 3D-4 foot contact: the clip's own speed × timeScale is the ground speed (feet planted, no clamp) for a brisk walk
   // 1.4–3.2 m/s and a run 3.2–5 m/s, every walking figure (the elder keeps its slow walk); the player's 2.5 m/s walks
-  for (const id of C.charIds().filter((x) => x !== "elder")) {
+  for (const id of C.charIds().filter((x) => x !== "elder" && x !== "elder_f")) {
     for (let v = 1.4; v <= 5.0001; v += 0.1) {
       const g = C.gaitClip(id, v), vr = v / S(id), want = vr < C.WALK_MAX ? "walk" : "run";
       assert.equal(g.name, C.clipFor(id, want), `${id} at ${v.toFixed(1)} m/s`);

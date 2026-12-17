@@ -30,7 +30,7 @@ import { mergeGeometries } from "../../vendor/three/addons/utils/BufferGeometryU
 import { gunzip } from "../../app/worldbin.js";
 import { preserveGm } from "./detail/mask.js";
 import { angDiff, free, turnTo } from "../../core/util.js";
-import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
+import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { NIGHT } from "./world/materials.js";
 import { track, wear } from "./look/shade.js";
 import { npcLayer } from "./pose.js";
@@ -44,10 +44,15 @@ const url = (p) => new URL(`assets/game/chars/${p}`, E().base).href;
 let man = null, lib = null, L = null; // L: the loaded library (sync access once loadChars() resolved)
 let wantQ = null; // the look's tier when setCharQuality came before the load
 let inFlightChars = 0, inFlightCards = 0;
+const srgbToLin = (u) => (u <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4);
 const hexCache = new Map();
 const hex3 = (h) => {
   let c = hexCache.get(h);
-  if (!c) hexCache.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]));
+  if (!c) hexCache.set(h, (c = [
+    srgbToLin(parseInt(h.slice(1, 3), 16) / 255),
+    srgbToLin(parseInt(h.slice(3, 5), 16) / 255),
+    srgbToLin(parseInt(h.slice(5, 7), 16) / 255),
+  ]));
   return c;
 };
 
@@ -61,6 +66,10 @@ export function prunePaintedCache() {
     for (const m of c.meshes) if (m?.geometry) used.add(m.geometry);
     if (c.cards?.geometry) used.add(c.cards.geometry);
     if (c.faceMesh?.geometry) used.add(c.faceMesh.geometry);
+    for (const o of c.propObjs.values()) if (o?.geometry) used.add(o.geometry);
+  }
+  for (const cr of crowds) {
+    for (const pb of cr.propBatches.values()) if (pb.geo) used.add(pb.geo);
   }
   for (const v of liveVehicles) {
     v.object?.traverse?.((n) => { if (n.isMesh && n.geometry) used.add(n.geometry); });
@@ -118,13 +127,19 @@ function freeUnusedAttr(g, a) {
  * 1 skin, 2 cloth, 3 hair → also a "mat" attribute (the real-quality shading). */
 function prep(g, people = false) {
   const c = g.attributes.color, tint = new Uint8Array(c.count), mat = people ? new Uint8Array(c.count) : null;
+  let tintMask = 0;
   for (let i = 0; i < c.count; i++) {
     const v = Math.round(c.getComponent(i, 3) * (people ? 16 : 2));
-    tint[i] = v & 3; if (people) mat[i] = v >> 2;
+    const t = v & 3;
+    tint[i] = t; if (t) tintMask |= 1 << t;
+    if (people) mat[i] = v >> 2;
   }
-  g.setAttribute("color", new BufferAttribute(f32(c, 3), 3));
+  const col = f32(c, 3);
+  for (let i = 0; i < col.length; i++) col[i] = srgbToLin(col[i]);
+  g.setAttribute("color", new BufferAttribute(col, 3));
   freeUnusedAttr(g, c);
   g.setAttribute("tint", new BufferAttribute(tint, 1, false));
+  g.userData._tintMask = tintMask;
   if (people) g.setAttribute("mat", new BufferAttribute(mat, 1, false));
   const rmSrc = g.attributes._rm;
   if (rmSrc) {
@@ -163,9 +178,9 @@ function hairTint(g, hex) {
   out = paint(g);
   const base = g.attributes.color.array, n = base.length / 3, c = hex3(hex), col = new Float32Array(n * 3);
   let m = 0;
-  for (let i = 0; i < n; i++) m += base[i * 3] * 0.3 + base[i * 3 + 1] * 0.59 + base[i * 3 + 2] * 0.11;
+  for (let i = 0; i < n; i++) m += base[i * 3] * 0.2126 + base[i * 3 + 1] * 0.7152 + base[i * 3 + 2] * 0.0722;
   m = m / n || 1;
-  for (let i = 0; i < n; i++) { const l = (base[i * 3] * 0.3 + base[i * 3 + 1] * 0.59 + base[i * 3 + 2] * 0.11) / m; for (let k = 0; k < 3; k++) col[i * 3 + k] = Math.min(1, c[k] * l); }
+  for (let i = 0; i < n; i++) { const l = (base[i * 3] * 0.2126 + base[i * 3 + 1] * 0.7152 + base[i * 3 + 2] * 0.0722) / m; for (let k = 0; k < 3; k++) col[i * 3 + k] = Math.min(1, c[k] * l); }
   out.setAttribute("color", new BufferAttribute(col, 3));
   out.userData._ownColor = true;
   paintedCache.set(key, out);
@@ -245,7 +260,7 @@ vec3 pnorm(vec3 n, vec3 p, vec2 uv, vec3 m) { // a tangent frame from screen der
   float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
   return normalize(mat3(T * k, B * k, n) * m);
 }
-vec2 fabUv(vec2 uv) { float t = mod(floor(vFab + 0.5), 16.0); return (fract(uv * ${REP}) + vec2(mod(t, 4.0), floor(t / 4.0))) / vec2(4.0, 4.0); }
+vec2 fabUv(vec2 uv) { float t = mod(floor(vFab + 0.5), 16.0); return (fract(uv * ${REP}) + vec2(mod(t, 4.0), 3.0 - floor(t / 4.0))) / vec2(4.0, 4.0); }
 vec4 fabTex(sampler2D tx, vec2 uv) { return textureGrad(tx, fabUv(uv), dFdx(uv * ${REP}) / vec2(4.0, 4.0), dFdy(uv * ${REP}) / vec2(4.0, 4.0)); }
 `;
 /** mode "": LOD0/LOD1 as is; "hide": LOD0 without its head skin (fab 16+: the face tier draws it); "face": the face tier
@@ -260,9 +275,9 @@ function texPatch(s, full, mode = "", packed = false, faceSet = null) {
   s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 ${s.fragmentShader.includes("uniform float uLamps;") ? "" : "uniform float uLamps;\n"}` + FSH)
     .replace("#include <color_fragment>", `#include <color_fragment>
-      ${mode === "hide" ? "if (vMat > 0.5 && vMat < 1.5 && vFab > 6.0) discard;" : ""}
-      float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.88 : vMat < 3.5 ? 0.5 : 0.82;
-      if (vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) { vec4 t = texture2D(${SK}, vUv2); diffuseColor.rgb *= t.rgb * 1.18; tRough = t.a; }
+      ${mode === "hide" ? "if (vMat < 1.5 && vFab > 6.0) discard;" : ""}
+      float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.88 : vMat < 3.5 ? 0.95 : 0.82;
+      if (vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) { vec4 t = texture2D(${SK}, vUv2); diffuseColor.rgb *= t.rgb * 1.44; tRough = t.a; }
       if (uOn > 0.5) {
         if (vMat > 0.5 && vMat < 1.5) { }
         else if (vMat > 1.5 && vMat < 2.5) {
@@ -298,27 +313,30 @@ ${s.fragmentShader.includes("uniform float uLamps;") ? "" : "uniform float uLamp
         } else if (vMat > 1.5 && vMat < 2.5) { // cloth: subtle sunlit silhouette rim separation
           float rimC = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.8);
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.05, 0.99, 0.90) * rimC * 0.14 * dayK;
-        } else if (vMat > 2.5 && vMat < 3.5) { // hair: subtle sunlit edge sheen
+        } else if (vMat > 2.5 && vMat < 3.5) { // hair: subtle matte edge sheen
           float rimH = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.2);
-          totalEmissiveRadiance += vec3(0.14, 0.12, 0.10) * rimH * dayK;
+          totalEmissiveRadiance += vec3(0.035, 0.030, 0.025) * rimH * dayK;
         } }`);
 }
-/** Hair cards ("real", near figures): strand atlas alpha-tested, both sides, Kajiya–Kay-style highlight along the
+/** Hair cards ("real", near figures): strand atlas alpha-tested, both sides, soft Kajiya–Kay-style highlight along the
  * strand (the tangent from the UV's v direction). */
 let cardMat = null;
 function cardMaterial() {
   if (cardMat) return cardMat;
-  cardMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: DoubleSide, alphaTest: 0.4 });
+  cardMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, side: DoubleSide, alphaTest: 0.42 });
   cardMat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, TEX);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\n")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUv2 = uv;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\nuniform sampler2D tHair; uniform float uOn;\n")
-      .replace("#include <alphatest_fragment>", `{ vec4 h = uOn > 0.5 ? texture2D(tHair, vUv2) : vec4(1.0, 1.0, 1.0, step(0.5, fract(vUv2.x * 40.0))); diffuseColor.rgb *= 0.62 + 0.3 * h.r; if (h.a < 0.4) discard; }`)
+      .replace("#include <alphatest_fragment>", `{ vec4 h = uOn > 0.5 ? texture2D(tHair, vUv2) : vec4(1.0, 1.0, 1.0, step(0.5, fract(vUv2.x * 40.0))); diffuseColor.rgb *= 0.62 + 0.3 * h.r; if (h.a < 0.42) discard; }`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        { vec3 p = -vViewPosition; vec3 T = normalize(dFdx(p) * dFdy(vUv2).y - dFdy(p) * dFdx(vUv2).y);
-          vec3 V = normalize(vViewPosition), H = normalize(V + normalize(vec3(0.3, 1.0, 0.4)));
-          float th = dot(T, H); totalEmissiveRadiance += vec3(0.55, 0.5, 0.45) * pow(sqrt(max(0.0, 1.0 - th * th)), 120.0) * 0.1; }`);
+        { vec3 p = -vViewPosition; vec3 Traw = dFdx(p) * dFdy(vUv2).y - dFdy(p) * dFdx(vUv2).y;
+          float t2 = dot(Traw, Traw);
+          if (t2 > 1e-10) {
+            vec3 T = Traw * inversesqrt(t2), V = normalize(vViewPosition), H = normalize(V + normalize(vec3(0.3, 1.0, 0.4)));
+            float th = dot(T, H); totalEmissiveRadiance += vec3(0.55, 0.5, 0.45) * pow(sqrt(max(0.0, 1.0 - th * th)), 120.0) * 0.035;
+          } }`);
   };
   cardMat.customProgramCacheKey = () => "people-cards";
   cardMat.userData.gm = { hair: { tex: TEX } };
@@ -333,14 +351,16 @@ function loadFaceTex(faceSet = null) {
   if (!globalThis.document) return;
   const sets = faceSet ? [faceSet] : [...faceLoaded];
   if (!sets.length) return;
+  const seq = texSeq;
   Promise.all([ktxWait(), texLod()]).then(([, j]) => {
+    if (texSeq !== seq) return;
     const t = j?.tiers?.f; if (!t) return;
     const ld = new TextureLoader(), ktx = ktxOK();
     const needNorm = (L?.quality || wantQ || autoQuality()) !== "clean";
     const webp = (k, srgb) => !t[k] ? Promise.resolve(null)
       : new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
     const get = (k, srgb) => !t[k] ? Promise.resolve(null) : ktx
-      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.anisotropy = 8; x.userData = { ...x.userData, shared: true }; return releaseTexCpu(x, true); }).catch(() => webp(k, srgb))
+      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { if (texSeq !== seq) { disposeTexCpu(x); return null; } x.anisotropy = 8; x.userData = { ...x.userData, shared: true }; return releaseTexCpu(x, true); }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     for (const s of sets) {
       const ft = FACE_TEX[s];
@@ -351,8 +371,10 @@ function loadFaceTex(faceSet = null) {
       const ka = t[`face_${s}`] ? `face_${s}` : t[`face_${leg}`] ? `face_${leg}` : "face";
       const kb = t[`facen_${s}`] ? `facen_${s}` : t[`facen_${leg}`] ? `facen_${leg}` : "facen";
       Promise.all([get(ka, true), needNorm ? get(kb, false) : Promise.resolve(null)]).then(([a, b]) => {
-        if (!a || (needNorm && !b)) { if (ft._ktx === ktx) { ft._ktx = null; ft._hasNorm = false; } return; }
-        ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
+        if (texSeq !== seq) { disposeTexCpu(a); disposeTexCpu(b); return; }
+        if (!a || (needNorm && !b)) { disposeTexCpu(a); disposeTexCpu(b); if (ft._ktx === ktx) { ft._ktx = null; ft._hasNorm = false; } return; }
+        if (ft.tFace.value !== a) disposeTexCpu(ft.tFace.value);
+        if (ft.tFaceN.value !== b) disposeTexCpu(ft.tFaceN.value);
         ft.tFace.value = a; ft.tFaceN.value = b; ft.uFace.value = 1;
         if (s === "young_m_clean") { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; }
         faceIsKtx = ktx;
@@ -404,12 +426,12 @@ function loadTex(tier) {
     const f = j.tiers[tier], ld = new TextureLoader(), ktx = ktxOK();
     const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
     const get = (k, srgb) => (!f[k] || (!needNorm && (k === "skinn" || k === "fabricn" || k === "clothn"))) ? Promise.resolve(null)
-      : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.wrapS = x.wrapT = RepeatWrapping; x.anisotropy = 4; x.userData = { ...x.userData, shared: true }; return k !== "hair" ? releaseTexCpu(x, true) : x; }).catch(() => webp(k, srgb))
+      : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { if (texSeq !== seq) { disposeTexCpu(x); return null; } x.wrapS = x.wrapT = RepeatWrapping; x.anisotropy = 4; x.userData = { ...x.userData, shared: true }; return k !== "hair" ? releaseTexCpu(x, true) : x; }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     return Promise.all(TEX_KEYS[tier].map((k) => get(k, k === "skin" || k === "fabric" || k === "cloth" || k === "hair"))).then((arr) => {
       const [a, b, c, d, cl, cln, e] = arr;
-      if (!a || !c || texTier !== tier || texSeq !== seq) { for (const x of arr) x?.dispose?.(); return; }
-      for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tCloth", cl], ["tClothN", cln], ["tHair", e]]) { TEX[k].value?.dispose?.(); TEX[k].value = t; }
+      if (!a || !c || texTier !== tier || texSeq !== seq) { for (const x of arr) disposeTexCpu(x); return; }
+      for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tCloth", cl], ["tClothN", cln], ["tHair", e]]) { if (TEX[k].value !== t) disposeTexCpu(TEX[k].value); TEX[k].value = t; }
       texIsKtx = ktx;
       texHasNorm = needNorm;
       TEX.uOn.value = 1;
@@ -426,15 +448,19 @@ export function refreshCharTex() {
 }
 onKtxRendererChange(() => {
   texTier = null; texIsKtx = false; texHasNorm = false; texPendingKtx = false; texPendingNorm = false; faceIsKtx = false; texSeq++;
+  const old = new Set();
   for (const k of ["tSkin", "tSkinN", "tFab", "tFabN", "tCloth", "tClothN", "tHair", "tFace", "tFaceN"]) {
-    TEX[k].value?.dispose?.(); TEX[k].value = null;
+    if (TEX[k].value) old.add(TEX[k].value);
+    TEX[k].value = null;
   }
   TEX.uOn.value = 0; TEX.uFace.value = 0;
   for (const s of FACE_SETS) {
     const ft = FACE_TEX[s];
-    ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
+    if (ft.tFace.value) old.add(ft.tFace.value);
+    if (ft.tFaceN.value) old.add(ft.tFaceN.value);
     ft.tFace.value = ft.tFaceN.value = null; ft.uFace.value = 0; ft._ktx = null; ft._hasNorm = false;
   }
+  for (const t of old) disposeTexCpu(t);
 });
 /** The device's default quality: "clean" on small / weak devices (the look stream's benchmark may call setCharQuality). */
 function autoQuality() {
@@ -787,10 +813,24 @@ class Character {
 
   tpl() { return [L.chars, L.lod1, L.lod2][this.lod]; }
 
+  _propGeo(p, g, a, b, skin) {
+    const m = g.userData._tintMask || 0;
+    if (!m || (!a && !b && !skin)) return g;
+    const isHat = !isGlassesProp(p) && (p === this.hat || /^hat_|helmet/i.test(p));
+    const ha = (m & 2) ? ((isHat && this.spec.hat_col) || a) : null;
+    const hb = (m & 4) ? b : null;
+    const hs = (m & 8) ? skin : null;
+    return (!ha && !hb && !hs) ? g : painted(g, ha, hb, hs);
+  }
+
   /** Repaint (paint A, paint B as #rrggbb; the skin tone stays unless given). */
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
     this.mesh.geometry = painted(this.tpl().get(this.id).mesh.geometry, a, b, skin);
+    if (this.propObjs) for (const [p, o] of this.propObjs) {
+      const t = L.props.get(p);
+      if (t) o.geometry = this._propGeo(p, t.geometry, a, b, skin);
+    }
     if (this.faceMesh && this.faceSkin !== skin) { const on = true; this.face(false); this.face(on); }
     this.faceSkin = skin;
     this.layers();
@@ -799,7 +839,7 @@ class Character {
   /** "real" quality, near figures: hair cards for the current style (none under an enclosing hat; visible under nón lá, surgical cap, or glasses; none in clean). */
   layers() {
     const style = this.spec.swap_hair ? this.hairStyle : this.spec.hair;
-    const hideCards = this.hat && this.hatVisible && isEnclosingHat(this.hat);
+    const hideCards = !!this.spec.headwrap || (this.hat && this.hatVisible && isEnclosingHat(this.hat));
     const key = this.cardsAllowed && !this.lod && L.quality === "real" && !hideCards ? `cards_${style}_${this.spec.body}` : null;
     if (key === this.cardsKey) return;
     this.cards?.removeFromParent(); this.cards = null;
@@ -1003,6 +1043,7 @@ class Character {
       const bone = this.object.getObjectByName(L.m.props[p].bone);
       if (!bone) continue;
       const o = t.clone();
+      o.geometry = this._propGeo(p, t.geometry, this.pa?.[0], this.pa?.[1], this.skin);
       if (L.m.props[p].bone === "head") { // hats and eyewear are made for the reference head: fit this body's height, width/depth & skull Z center
         const [dy, hs, dz = 0] = this.spec.hat_fit, top = L.m.rig.head_top - L.m.bones_rest.head[1];
         const zref = (L.m.rig.head_z ?? L.m.bones_rest.head[2]) - L.m.bones_rest.head[2];
@@ -1038,7 +1079,7 @@ class Character {
     const m = this.mesh, d = m.morphTargetDictionary;
     if (d && m.morphTargetInfluences) {
       const I = m.morphTargetInfluences;
-      this.blinkT = (this.blinkT ?? Math.random() * 3) - dt;
+      this.blinkT = (this.blinkT ?? (0.35 + Math.random() * 3.5)) - dt;
       if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 4;
       if (d.blink !== undefined) I[d.blink] = this.blinkT < 0.14 ? Math.sin((this.blinkT / 0.14) * Math.PI) : 0;
       const talking = this.name === "talk", tt = this.mixer.time;
@@ -1059,15 +1100,17 @@ class Character {
         const p = this.panels[pi];
         const ang = p.a.rotation.x, w = p.prev === null ? 0 : (ang - p.prev) / dt;
         p.prev = ang;
+        const isFront = p.a.name === "flap_F";
+        const gravX = isFront ? -0.56 * ang : -0.45 * ang;
         const phase = tNow + pi * 1.4;
-        const breeze = Math.sin(phase * 2.6) * 0.07 + Math.sin(phase * 5.1) * 0.035;
-        const sgn = p.a.name === "flap_F" ? 1 : -1;
-        const target = -w * 0.05 + sgn * Math.min(0.42, sp * 0.085) + breeze * (0.55 + Math.min(0.75, sp * 0.14));
-        p.v += (62 * (target - p.x) - 9 * p.v) * dt; p.x += p.v * dt;
-        p.x = Math.max(-0.65, Math.min(0.65, p.x));
-        if (sp > 2.0) p.a.rotation.x += sgn * Math.min(0.18, (sp - 2.0) * 0.025);
-        p.b.rotation.x += p.x;
-        const targetZ = Math.max(-0.24, Math.min(0.24, dyaw * 0.04 + (Math.sin(phase * 3.1) * 0.04 + Math.cos(phase * 5.7) * 0.025) * (0.6 + Math.min(0.9, sp * 0.16))));
+        const breeze = Math.sin(phase * 2.4) * 0.030 + Math.sin(phase * 4.8) * 0.015;
+        const sgn = isFront ? 1.0 : 0.28;
+        const target = -w * 0.025 + sgn * Math.min(0.20, sp * 0.048) + breeze * (0.45 + Math.min(0.55, sp * 0.12));
+        p.v += (54 * (target - p.x) - 10 * p.v) * dt; p.x += p.v * dt;
+        p.x = Math.max(isFront ? -0.18 : -0.14, Math.min(isFront ? 0.24 : 0.20, p.x));
+        if (sp > 2.0) p.a.rotation.x += (isFront ? 0.4 : 0.35) * Math.min(0.08, (sp - 2.0) * 0.015);
+        p.b.rotation.x += gravX + p.x;
+        const targetZ = Math.max(-0.12, Math.min(0.12, dyaw * 0.025 + (Math.sin(phase * 2.9) * 0.022 + Math.cos(phase * 5.3) * 0.014) * (0.5 + Math.min(0.7, sp * 0.12))));
         p.rz += (targetZ - p.rz) * Math.min(1, dt * 8);
         p.b.rotation.z = p.rz;
       }
@@ -1949,18 +1992,24 @@ export class Crowd {
     return b;
   }
 
-  propBatch(pid) {
-    let pb = this.propBatches.get(pid);
-    if (!pb) { pb = { geo: L.props.get(pid).geometry, mesh: null, cap: 0, n: 0 }; this.propBatches.set(pid, pb); }
-    if (pb.n >= pb.cap) {
-      const cap = Math.max(16, pb.cap * 2), old = pb.mesh;
-      const mesh = new InstancedMesh(pb.geo, L.plain, cap);
-      mesh.castShadow = this.o.shadows; mesh.frustumCulled = false;
-      if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); }
-      this.parent.add(mesh);
-      pb.mesh = mesh; pb.cap = cap;
+  propBatch(pid, a = null, b = null, skin = null) {
+    const base = L.props.get(pid).geometry, m = base.userData._tintMask || 0;
+    const pa = (m & 2) ? a : null, pb = (m & 4) ? b : null, ps = (m & 8) ? skin : null;
+    const key = (pa || pb || ps) ? `${pid}|${pa}|${pb}|${ps}` : pid;
+    let batch = this.propBatches.get(key);
+    if (!batch) {
+      batch = { geo: (pa || pb || ps) ? painted(base, pa, pb, ps) : base, mesh: null, cap: 0, n: 0 };
+      this.propBatches.set(key, batch);
     }
-    return pb;
+    if (batch.n >= batch.cap) {
+      const cap = Math.max(16, batch.cap * 2), old = batch.mesh;
+      const mesh = new InstancedMesh(batch.geo, L.plain, cap);
+      mesh.castShadow = this.o.shadows; mesh.frustumCulled = false;
+      if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); free(old.instanceMatrix?.array); old.removeFromParent(); old.dispose(); }
+      this.parent.add(mesh);
+      batch.mesh = mesh; batch.cap = cap;
+    }
+    return batch;
   }
 
   grow(b) {
@@ -2121,7 +2170,9 @@ export class Crowd {
           for (let pi = 0; pi < pose.props.length; pi++) {
             const [pid, pm, skipLod2] = pose.props[pi];
             if (lod > 1 && skipLod2) continue;
-            const pbBatch = this.propBatch(pid);
+            const isHat = !isGlassesProp(pid) && /^hat_|helmet/i.test(pid);
+            const ha = (isHat && L.m.characters[h.char]?.hat_col) || h.paints[0];
+            const pbBatch = this.propBatch(pid, ha, h.paints[1], h.skin);
             pbBatch.mesh.setMatrixAt(pbBatch.n++, _pm.multiplyMatrices(_m, pm));
           }
         } else {

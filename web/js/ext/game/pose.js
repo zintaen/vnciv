@@ -382,6 +382,30 @@ function fallRestLimbs(pDir, roll, sx, recoil = 0, fallMid = 0) {
   };
 }
 
+function resolveVehicleFootLocal(vehObj, side, out) {
+  if (!vehObj) return null;
+  const key = side === "L" ? "foot_l" : "foot_r";
+  const ua = vehObj.userData?.anchors?.[key];
+  if (ua && (Array.isArray(ua) || typeof ua.y === "number")) {
+    return Array.isArray(ua) ? out.set(ua[0], ua[1], ua[2]) : out.copy(ua);
+  }
+  const cache = (vehObj.userData._footAnchors ??= {});
+  if (cache[key] === undefined) {
+    let found = null;
+    const sfx = `_${key}`;
+    vehObj.traverse((n) => {
+      if (!found && (n.userData?.anchor === key || n.name === key || n.name?.endsWith(sfx))) found = n;
+    });
+    cache[key] = found || null;
+  }
+  const node = cache[key];
+  if (!node) return null;
+  if (node.parent === vehObj) return out.copy(node.position);
+  vehObj.updateMatrixWorld(true);
+  node.getWorldPosition(out);
+  return vehObj.worldToLocal(out);
+}
+
 /**
  * Shared procedural overlay used by both `playerLayer` and `npcLayer` for combat, hit-react,
  * skeletal knockdown + getup, 2-wheeler foot-down (`chống chân`), handlebar steering, carjacking, and NPC gestures.
@@ -585,16 +609,25 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
     const seatWorldY = o.getWorldPosition(_w).y;
     const groundY = vehObj ? vehObj.getWorldPosition(_v).y : (seatWorldY - 0.779);
     const charQ = o.getWorldQuaternion(_q3);
-    const deckY = (vehKind === "scooter" ? 0.388 : 0.380) + (rig.ankle + 0.008) * scale;
-    const deckAnkleX = 0.165, deckAnkleZ = 0.177;
+    const fallbackDeckY = (vehKind === "scooter" ? 0.388 : 0.380) + (rig.ankle + 0.008) * scale;
+    const fallbackX = 0.165, fallbackZ = 0.177;
+    const footAnchorR = isMoto ? resolveVehicleFootLocal(vehObj, "R", _pR) : null;
+    const footAnchorL = isMoto ? resolveVehicleFootLocal(vehObj, "L", _pL) : null;
+    const anklePad = (rig.ankle + 0.004) * scale;
+    const deckRx = footAnchorR ? footAnchorR.x : -fallbackX;
+    const deckRy = footAnchorR ? footAnchorR.y + anklePad : fallbackDeckY;
+    const deckRz = footAnchorR ? footAnchorR.z : fallbackZ;
+    const deckLx = footAnchorL ? footAnchorL.x : fallbackX;
+    const deckLy = footAnchorL ? footAnchorL.y + anklePad : fallbackDeckY;
+    const deckLz = footAnchorL ? footAnchorL.z : fallbackZ;
 
     if (isMoto) {
       // Right foot always remains cleanly on top of the scooter floorboard / underbone footpeg
       if (vehObj) {
-        _pR.set(-deckAnkleX, deckY, deckAnkleZ);
+        _pR.set(deckRx, deckRy, deckRz);
         vehObj.localToWorld(_pR);
       } else {
-        _pR.set(o.position.x - deckAnkleX, groundY + deckY, o.position.z + deckAnkleZ - 0.177);
+        _pR.set(o.position.x + deckRx, groundY + deckRy, o.position.z + deckRz - fallbackZ);
       }
       _vPole.set(-0.14, 0, 0.99).applyQuaternion(charQ).normalize();
       _qFtLevel.copy(charQ).multiply(_qt.setFromEuler(_e.set(-0.04, 0, 0, "YXZ")));
@@ -618,19 +651,20 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
 
     if (fw > 0.01) {
       // Compute left ground foot anchor outside the floorboard/pedal edge with level road sole clearance
+      const roadOutX = Math.max(0.275, Math.abs(deckLx) + 0.09);
       if (o.parent) {
-        _tgt.set(0.275, (groundY - seatWorldY) + (rig.ankle + 0.016) * scale, 0.02);
+        _tgt.set(roadOutX, (groundY - seatWorldY) + (rig.ankle + 0.016) * scale, 0.02);
         o.localToWorld(_tgt);
         _tgt.y = groundY + (rig.ankle + 0.016) * scale;
       } else {
-        _tgt.set(o.position.x + 0.275, groundY + (rig.ankle + 0.016) * scale, o.position.z + 0.02);
+        _tgt.set(o.position.x + roadOutX, groundY + (rig.ankle + 0.016) * scale, o.position.z + 0.02);
       }
       if (isMoto && fw < 0.999) {
         if (vehObj) {
-          _pL.set(deckAnkleX, deckY, deckAnkleZ);
+          _pL.set(deckLx, deckLy, deckLz);
           vehObj.localToWorld(_pL);
         } else {
-          _pL.set(o.position.x + deckAnkleX, groundY + deckY, o.position.z + deckAnkleZ - 0.177);
+          _pL.set(o.position.x + deckLx, groundY + deckLy, o.position.z + deckLz - fallbackZ);
         }
         _tgt.lerpVectors(_pL, _tgt, fw);
       } else if (isBicycle && fw < 0.999) {
@@ -654,10 +688,10 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
       solveLegIKWithPole(o, thL, shL, ftL, _tgt, _vPole, _qFtLevel, (isMoto || isBicycle) ? 1 : fw);
     } else if (isMoto) {
       if (vehObj) {
-        _pL.set(deckAnkleX, deckY, deckAnkleZ);
+        _pL.set(deckLx, deckLy, deckLz);
         vehObj.localToWorld(_pL);
       } else {
-        _pL.set(o.position.x + deckAnkleX, groundY + deckY, o.position.z + deckAnkleZ - 0.177);
+        _pL.set(o.position.x + deckLx, groundY + deckLy, o.position.z + deckLz - fallbackZ);
       }
       _vPole.set(0.14, 0, 0.99).applyQuaternion(charQ).normalize();
       _qFtLevel.copy(charQ).multiply(_qt.setFromEuler(_e.set(-0.04, 0, 0, "YXZ")));

@@ -4,7 +4,7 @@ import {
 } from "../../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { KITC_M, buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
 import { postChain } from "../post.js";
-import { ktxOK, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./ktx2.js";
+import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./ktx2.js";
 import { free } from "../../../core/util.js";
 import { createRain } from "../rain.js";
 import { getAsset, kitMaterial, kitPatch, lodPatch, q8, rmBind, RMU, LODU, BATCHU } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
@@ -1073,12 +1073,12 @@ export const detailFiles = (ktx, clean = false) => {
   for (const name of REAL_NAMES) for (const kind of REAL_KINDS) out.push([name, kind, `${name}_${kind}.${ext}`]);
   return out;
 };
-let worldPbrCache = null, pbrGen = 0;
+let worldPbrCache = null, worldPbrSeq = 0;
 onKtxRendererChange(() => {
-  pbrGen++;
+  worldPbrSeq++;
   worldPbrCache = null;
   WORLD_PBR.on.value = 0;
-  for (const n of REAL_NAMES) for (const k of REAL_KINDS) { WORLD_PBR[n][k].value?.dispose?.(); WORLD_PBR[n][k].value = null; }
+  for (const n of REAL_NAMES) for (const k of REAL_KINDS) { disposeTexCpu(WORLD_PBR[n][k].value); WORLD_PBR[n][k].value = null; }
 });
 async function loadTextures(renderer, clean = false) {
   // KTX2 where the page and browser allow the Basis transcoder (world/ktx2.js), else (or when a file fails) the WebP twin
@@ -1098,22 +1098,23 @@ async function loadTextures(renderer, clean = false) {
     return out;
   }
   if (!worldPbrCache) {
-    const gen = pbrGen;
-    const files = detailFiles(ktx, false), rows = new Array(files.length).fill(null);
+    const seq = worldPbrSeq, files = detailFiles(ktx, false), rows = new Array(files.length).fill(null);
     let fi = 0;
     worldPbrCache = Promise.all(Array.from({ length: 2 }, async () => {
       while (fi < files.length) {
+        if (worldPbrSeq !== seq) return;
         const idx = fi++, [name, kind, file] = files[idx];
         try {
-          const t = releaseTexCpu(await fetchOne(name, kind, file), true);
-          if (gen !== pbrGen) { t.dispose(); continue; }
-          t.userData = { ...t.userData, shared: true };
+          const raw = await fetchOne(name, kind, file);
+          if (worldPbrSeq !== seq) { disposeTexCpu(raw); return; }
+          raw.userData = { ...raw.userData, shared: true };
+          const t = releaseTexCpu(raw, true);
           WORLD_PBR[name][kind].value = t;
           rows[idx] = [name, kind, t];
         } catch (e) { console.warn("game: texture", name, kind, e); }
       }
     })).then(() => {
-      if (gen === pbrGen && rows.some(Boolean)) WORLD_PBR.on.value = 1;
+      if (worldPbrSeq === seq && rows.some(Boolean)) WORLD_PBR.on.value = 1;
       return rows;
     });
   }

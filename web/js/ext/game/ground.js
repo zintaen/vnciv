@@ -6,7 +6,7 @@
 // blended per vertex by the touching 100 m cells' classes and the region's soil; paddy water and ponds that mirror the
 // hour's sky with ripples. The real look (MeshStandardMaterial twin) reads albedo, normals and roughness; the clean look
 // (Lambert) reads the albedo only: the same data, albedo-forward. Illustrative surface over the measured land use.
-import { ktxOK, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
+import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { preserveGm } from "./detail/mask.js";
 import { Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "../../vendor/three/three.module.js";
 
@@ -95,14 +95,17 @@ export function weightsAt(G, mx, my) {
 }
 
 /** The PBR layer arrays (lazy, after the first tiles): the size of the device's tier (ground.json sizes). */
-let texP = null;
+let texP = null, texSeq = 0;
 onKtxRendererChange(() => {
+  texSeq++;
   texP = null;
-  GROUND.uGA.value?.dispose?.(); GROUND.uGN.value?.dispose?.();
+  GROUND.uGA.value && disposeTexCpu(GROUND.uGA.value);
+  GROUND.uGN.value && disposeTexCpu(GROUND.uGN.value);
   GROUND.uGA.value = GROUND.uGN.value = null;
   GROUND.uTex.value = 0;
 });
 export function loadGroundTextures(G) {
+  const seq = texSeq;
   return (texP ??= (async () => {
     const N = G.doc.sizes.desk, base = new URL("assets/game/tex/ground/", document.baseURI).href;
     const half = async (f) => {
@@ -111,6 +114,7 @@ export function loadGroundTextures(G) {
       return createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
     };
     const one = (k, srgb) => (ktxOK() ? loadKTX2(base + `${k}_${N}.ktx2`, { priority: 1 }).then((t) => { // (one 8-layer array, GPU-compressed)
+      if (texSeq !== seq) { disposeTexCpu(t); return null; }
       t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8;
       t.userData = { ...t.userData, shared: true };
       return releaseTexCpu(t, true);
@@ -120,6 +124,7 @@ export function loadGroundTextures(G) {
       const cv = new OffscreenCanvas(N, N * NL), x = cv.getContext("2d");
       x.drawImage(a, 0, 0); x.drawImage(b, 0, N * 4); a.close(); b.close();
       const bmp = await createImageBitmap(cv, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      if (texSeq !== seq) { bmp.close?.(); return null; }
       const t = new DataArrayTexture(bmp, N, N, NL); // (texImage3D slices the strip: one layer per N rows)
       t.image = { data: bmp, width: N, height: N, depth: NL };
       t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
@@ -129,6 +134,7 @@ export function loadGroundTextures(G) {
       return t;
     };
     const [a, n] = await Promise.all([one("albedo", true), one("normal", false)]);
+    if (texSeq !== seq || !a || !n) { disposeTexCpu(a); disposeTexCpu(n); return false; }
     GROUND.uGA.value = a; GROUND.uGN.value = n;
     G.doc.layers.slice(0, NL).forEach((l, i) => { GROUND.uTile.value[i] = l.tile_m || 3; });
     const near = G.doc.near_m?.desk; if (near) GROUND.uNear.value.set(near[0], near[1]);

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { LinearSRGBColorSpace, SRGBColorSpace } from "../../vendor/three/three.module.js";
 import * as A from "./assets.js";
+import { disposeTexCpu } from "./world/ktx2.js";
 import { registered } from "./registry.js";
 import "./systems/traffic.js";
 
@@ -290,5 +291,34 @@ assert.equal(typeof A.setAssetTier, "function", "setAssetTier exported");
     "lma-hn-longbien.glb.gz",
   ], `unexpected Epoch-FIFO pack order: ${seen.join(", ")}`);
   A.configure(A_ENV);
+}
+{ // disposeTexCpu clears mipmaps/image.data, disables onUpdate, calls dispose(), and stays safe on repeated/shared calls
+  let disposeCount = 0;
+  const sharedMip = { data: new Uint8Array(16), width: 4, height: 4 };
+  const t1 = {
+    isCompressedTexture: true,
+    mipmaps: [sharedMip],
+    image: { data: new Uint8Array(8), width: 4, height: 4 },
+    onUpdate: () => {},
+    dispose() { disposeCount++; },
+  };
+  const t2 = {
+    isCompressedTexture: true,
+    mipmaps: [sharedMip],
+    image: t1.image,
+    onUpdate: () => {},
+    dispose() { disposeCount++; },
+  };
+  disposeTexCpu(t1);
+  disposeTexCpu(t2);
+  disposeTexCpu(t1);
+  disposeTexCpu(null);
+  assert.equal(t1.onUpdate, null);
+  assert.equal(t2.onUpdate, null);
+  assert.equal(t1.mipmaps.length, 0);
+  assert.equal(t2.mipmaps.length, 0);
+  assert.equal(sharedMip.data, null);
+  assert.ok(t1.image == null || t1.image.data == null);
+  assert.ok(disposeCount >= 2);
 }
 console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, ${total} B`);

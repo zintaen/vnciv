@@ -246,9 +246,9 @@ def skeleton():
 
 
 LIP_CLOSURE = {
-    "expression/units/asian/mouth-open": -0.09,
-    "mouth/mouth-scale-vert-decr": 0.28,
-    "mouth/mouth-lowerlip-middle-up": 0.30,
+    "expression/units/asian/mouth-open": -0.05,
+    "mouth/mouth-scale-vert-decr": 0.10,
+    "mouth/mouth-lowerlip-middle-up": 0.16,
 }
 
 
@@ -594,6 +594,7 @@ class Dresser:
         self.inbody[B.body] = True
         self.covered = np.zeros(len(V), bool)
         self.skin_tuck = np.zeros(len(V), bool)
+        self.armhole_keep = np.zeros(len(V), bool)
         self.pieces = []
         R = self.R
         self.y = {k: R[b][1] for k, b in (("neck", "head"), ("shoulder", "upperarm_L"), ("elbow", "forearm_L"), ("wrist", "hand_L"),
@@ -660,6 +661,46 @@ class Dresser:
         neck = (V[ids, 1] > self.y["shoulder"] - 0.14) & (self.arm[ids] < 0.25)
         if name not in ("vest", "band", "belt") and not open_front:
             o = np.where(neck & (ring < 3), np.minimum(o, 0.0105 + 0.0015 * ring), o)
+        is_sleeveless_top = (name == "top") and not (self.arm[ids] >= 0.5).any() and not open_front
+        arm_b0 = np.zeros(len(ids), bool)
+        arm_b1 = np.zeros(len(ids), bool)
+        if is_sleeveless_top:
+            ec = {}
+            for f_ in F:
+                for a_, b_ in zip(f_, f_[1:] + f_[:1]):
+                    ek = (min(a_, b_), max(a_, b_))
+                    ec[ek] = ec.get(ek, 0) + 1
+            badj = {}
+            for (a_, b_), cnt_ in ec.items():
+                if cnt_ == 1:
+                    badj.setdefault(a_, []).append(b_)
+                    badj.setdefault(b_, []).append(a_)
+            seen_lp = set()
+            for v0 in list(badj):
+                if v0 in seen_lp:
+                    continue
+                comp = []
+                stk = [v0]
+                while stk:
+                    u = stk.pop()
+                    if u in seen_lp:
+                        continue
+                    seen_lp.add(u)
+                    comp.append(u)
+                    stk.extend(badj.get(u, ()))
+                pts_lp = V[ids[comp]]
+                if pts_lp[:, 1].min() < self.y["waist"] + 0.02:
+                    continue
+                is_neck_lp = (pts_lp[:, 0].min() < -0.02) and (pts_lp[:, 0].max() > 0.02)
+                if not is_neck_lp:
+                    arm_b0[comp] = True
+            if arm_b0.any():
+                for f_ in F:
+                    if any(arm_b0[vi] for vi in f_):
+                        for vi in f_:
+                            if not arm_b0[vi]:
+                                arm_b1[vi] = True
+                o = np.where(arm_b0, 0.0020, np.where(arm_b1, np.minimum(o, 0.0055), o))
         N = self.N[ids].copy()
         if flare or hem_flare:  # loose cloth hangs: push outward horizontally, not along a sloping normal
             N[:, 1] *= 0.3
@@ -667,6 +708,36 @@ class Dresser:
         P = P + N * o[:, None]
         if smooth:
             P = relax(P, F, smooth, V[ids], self.N[ids], np.where(cov_mask > 0.3, 0.002, 0.6 * o))
+        if name in ("top", "inner_top", "vest", "poncho", "robe", "tunic") and not open_front:
+            y_lo_c, y_hi_c = self.y["waist"] + 0.045, self.y["shoulder"] - 0.020
+            chest_mask = (self.arm[ids] < 0.28) & (P[:, 2] > self.neck_z + 0.025) & (P[:, 1] > y_lo_c) & (P[:, 1] < y_hi_c)
+            if chest_mask.any():
+                P_ref = P.copy()
+                torso_f = (self.arm[ids] < 0.28) & (P_ref[:, 2] > self.neck_z + 0.025)
+                tf_idx = np.nonzero(torso_f)[0]
+                for ci in np.nonzero(chest_mask)[0]:
+                    py, px, pz = P_ref[ci, 1], P_ref[ci, 0], P_ref[ci, 2]
+                    band = tf_idx[np.abs(P_ref[tf_idx, 1] - py) < 0.024]
+                    if len(band) >= 4:
+                        lx = band[(P_ref[band, 0] < -0.022) & (P_ref[band, 0] > -0.12)]
+                        rx = band[(P_ref[band, 0] > 0.022) & (P_ref[band, 0] < 0.12)]
+                        if len(lx) and len(rx):
+                            li, ri = lx[np.argmax(P_ref[lx, 2])], rx[np.argmax(P_ref[rx, 2])]
+                            xL, zL = P_ref[li, 0], P_ref[li, 2]
+                            xR, zR = P_ref[ri, 0], P_ref[ri, 2]
+                            if xL <= px <= xR and (xR - xL) > 0.02:
+                                t_x = (px - xL) / (xR - xL)
+                                z_bridge = zL + (zR - zL) * t_x
+                                fade = min(1.0, (y_hi_c - py) / 0.032) * min(1.0, (py - y_lo_c) / 0.035)
+                                if z_bridge > pz:
+                                    P[ci, 2] = max(P[ci, 2], pz + 0.90 * fade * (z_bridge - pz))
+                    if py < self.y["shoulder"] - 0.085:
+                        col_pts = tf_idx[(np.abs(P_ref[tf_idx, 0] - px) < 0.026) & (P_ref[tf_idx, 1] > py) & (P_ref[tf_idx, 1] <= py + 0.075)]
+                        if len(col_pts):
+                            z_up = float(P_ref[col_pts, 2].max())
+                            if z_up > P[ci, 2]:
+                                fade_u = min(1.0, (py - y_lo_c) / 0.045)
+                                P[ci, 2] += 0.34 * fade_u * (z_up - P[ci, 2])
         # Smooth the neckline contour in 3D along its open boundary curve + smooth height without radial pinch
         edge = (ring == 0) & neck & (self.arm[ids] < 0.25)
         if open_front:
@@ -745,6 +816,8 @@ class Dresser:
         if cloth_sim is None:
             cloth_sim = is_cloth_garment and name not in ("top", "trousers", "vest", "band", "belt", "poncho") and (flare > 0 or smooth >= 5 or off >= 0.012)
         sol = solidify if (is_cloth_garment or name in ("boots", "collar", "band")) else 0.0
+        arm_src0 = set(int(s) for s in ids[arm_b0]) if arm_b0.any() else set()
+        arm_src1 = set(int(s) for s in ids[arm_b1]) if arm_b1.any() else set()
         orig_b0 = P[ring == 0].copy() if (ring == 0).any() else np.zeros((0, 3))
         if "bpy" in sys.modules and (cloth_sim or sol > 0):
             # Pin borders, shoulders/armholes, waistbands, and covered trouser waist/hips so inner layers do not billow
@@ -758,6 +831,19 @@ class Dresser:
             # Enforce minimum normal clearance outside underlying body skin; allow solidify inner rim to stay recessed
             Vb, Nb = self.V[B.body], self.N[B.body]
             post_r0 = (border_rings(len(P), F, 1) == 0) if (sol > 0 and len(P) > len(ids)) else np.zeros(len(P), bool)
+            is_arm0 = np.array([int(s) in arm_src0 for s in src]) if (arm_src0 and src is not None) else np.zeros(len(P), bool)
+            is_arm1 = np.array([int(s) in arm_src1 for s in src]) if (arm_src1 and src is not None) else np.zeros(len(P), bool)
+            if is_arm0.any():
+                # Conform sleeveless armhole edge ring directly onto the deltoid/axilla contour (zero interior gap)
+                for ai in np.nonzero(is_arm0)[0]:
+                    j = int(np.argmin(((Vb - P[ai]) ** 2).sum(1)))
+                    P[ai] = Vb[j] + Nb[j] * (0.0002 if post_r0[ai] else 0.0020)
+            if is_arm1.any():
+                for ai in np.nonzero(is_arm1)[0]:
+                    j = int(np.argmin(((Vb - P[ai]) ** 2).sum(1)))
+                    d = float(((P[ai] - Vb[j]) * Nb[j]).sum())
+                    tgt = float(np.clip(d, 0.0026, 0.0055))
+                    P[ai] += Nb[j] * (tgt - d)
             min_clear = 0.0012 if cov_hem is not None else max(0.0105, off * 0.72)
             for a0 in range(0, len(P), 512):
                 Pa = P[a0:a0 + 512]
@@ -772,6 +858,8 @@ class Dresser:
                     rim_sl = post_r0[a0:a0 + 512]
                     mc = np.where(rim_sl, np.maximum(0.0062, mc - sol - 0.0004), mc)
                 bad = dist < mc
+                if is_arm0.any() or is_arm1.any():
+                    bad &= ~(is_arm0[a0:a0 + 512] | is_arm1[a0:a0 + 512])
                 if bad.any():
                     P[a0:a0 + 512][bad] += Nb[j[bad]] * (mc[bad] - dist[bad])[:, None]
         if clamp_cov:
@@ -864,23 +952,41 @@ class Dresser:
         pin = np.where(b_mask, 0.0, 1.0)
         self.pieces.append(Piece(name, P, F, C, np.full(len(P), tint), W, ratio=ratio, FU=FU, fab=FABRICS.index(fab), src=src, keep=pin))
         if cover:
-            self.covered |= erode(mask, B.nbr, 1)
+            if arm_src0:
+                for vi in arm_src0 | arm_src1:
+                    self.armhole_keep[vi] = True
+            self.covered |= erode(mask, B.nbr, 1) & ~self.armhole_keep
             if name in ("top", "trousers", "vest", "skirt", "poncho", "robe", "tunic"):
-                self.skin_tuck |= mask
+                self.skin_tuck |= mask & ~self.armhole_keep
         return ids
 
     def shell(self, name, mask, col, off, tint=0, cover=True, ratio=None, bump=0.0, seed=1):
-        """A shell along the normals (hair caps); `bump` adds deterministic lumpy noise (curls)."""
+        """A shell along the normals (hair caps); tapers smoothly at the hairline border so caps sit flush on skin."""
         B, V = self.B, self.V
         ids, F = _sub(mask, B.body_faces)
         P = V[ids]
-        o = np.full(len(ids), off)
+        ring = border_rings(len(ids), F, 2)
+        taper = np.where(ring == 0, 0.78, np.where(ring == 1, 0.94, 1.0)) if name == "hair" else np.ones(len(ids))
+        o = off * taper
         if bump:
             p = P * 90 + seed
-            o += bump * (0.5 + 0.5 * np.sin(p[:, 0]) * np.sin(p[:, 1] * 1.3) * np.sin(p[:, 2] * 0.9))
-        P = relax(P + self.N[ids] * o[:, None], F, 3, V[ids], self.N[ids], 0.8 * off)
-        pin = np.where(border_rings(len(ids), F, 1) == 0, 0.0, 1.0)
-        self.pieces.append(Piece(name, P, F, np.tile(hexc(col), (len(ids), 1)), np.full(len(ids), tint), B.W18[ids], ratio=ratio, mat=3, FU=body_uv(), src=ids, keep=pin))
+            o += bump * taper * (0.5 + 0.5 * np.sin(p[:, 0]) * np.sin(p[:, 1] * 1.3) * np.sin(p[:, 2] * 0.9))
+        dmin = (0.65 * off) if name == "hair" else (0.8 * off)
+        P = relax(P + self.N[ids] * o[:, None], F, 3, V[ids], self.N[ids], np.minimum(0.9 * o, dmin) if name == "hair" else dmin)
+        pin = np.where(ring <= 1, 0.0, 1.0) if name == "hair" else np.where(ring == 0, 0.0, 1.0)
+        C = np.tile(hexc(col), (len(ids), 1))
+        if name == "hair":
+            hv = self.inbody & (self.headw > 0.5)
+            head_top = float(V[hv, 1].max())
+            zf = float(V[hv & (V[:, 1] > head_top - 0.06), 2].max())
+            zb = float(V[hv, 2].min())
+            zc = 0.5 * (zf + zb)
+            # Singularity-free dome UV inside single strand column [0.03, 0.22] (never triggers fract(u*4) or crown wrap seams)
+            FU = [tuple((float(np.clip(0.125 + 0.08 * P[i][0] / np.sqrt(P[i][0] ** 2 + (P[i][2] - zc) ** 2 + 0.045 ** 2), 0.03, 0.22)),
+                         float(np.clip(0.08 + (head_top - P[i][1]) / 0.24 * 0.36, 0.08, 0.44))) for i in f) for f in F]
+        else:
+            FU = body_uv()
+        self.pieces.append(Piece(name, P, F, C, np.full(len(ids), tint), B.W18[ids], ratio=ratio, mat=3, FU=FU, src=ids, keep=pin))
         if cover:
             self.covered |= erode(mask, B.nbr, 4)
         return ids
@@ -1030,10 +1136,13 @@ class Dresser:
             P[tuck_deep] -= self.N[ids][tuck_deep] * 0.012
         if tuck_edge.any():
             P[tuck_edge] -= self.N[ids][tuck_edge] * 0.010
-        sm_crown, *_ = self.scalp(front=-0.012, nape=0.0, sides=0.0)
-        sk_crown = sm_crown[ids]
+        sm_crown_raw, *_ = self.scalp(front=0.002, nape=0.004, sides=0.012)
+        sk_crown = erode(sm_crown_raw, B.nbr, 1)[ids]
+        sk_crown_edge = (sm_crown_raw & ~erode(sm_crown_raw, B.nbr, 1))[ids]
         if sk_crown.any():
-            P[sk_crown] -= self.N[ids][sk_crown] * 0.0060
+            P[sk_crown] -= self.N[ids][sk_crown] * 0.0080
+        if sk_crown_edge.any():
+            P[sk_crown_edge] -= self.N[ids][sk_crown_edge] * 0.0025
         cut = self.head_cut()
         cut_in = erode(cut, B.nbr, 1)
         cut_r1 = cut | (np.array([any(cut[j] for j in B.nbr[i]) for i in range(len(self.V))]) & self.inbody)
@@ -1068,19 +1177,33 @@ class Dresser:
         LV, LF = np.vstack([self.V[lids], self.V[lids]]), LF + [tuple(i + len(lids) for i in reversed(f)) for f in LF]
         LU = LU + [tuple(reversed(u)) for u in LU]
         W = np.zeros((len(LV), NB)); W[:, BI["head"]] = 1
-        self.pieces.append(Piece("lashes", LV, LF, np.tile(hexc("#1c1715"), (len(LV), 1)), np.zeros(len(LV)), W, ratio=1.0, mat=0, FU=LU, src=np.concatenate([lids, lids])))
+        self.pieces.append(Piece("lashes", LV, LF, np.tile(hexc("#1c1715"), (len(LV), 1)), np.zeros(len(LV)), W, ratio=1.0, mat=0, FU=LU, src=np.concatenate([lids, lids]), fabv=np.full(len(LV), 8)))
 
-    def face(self, brows=0.65, stubble=None):
+    def face(self, brows=0.65, stubble=None, base_v=None):
         """The face tier's mesh: the head skin (2 rings past the cut, tapered cleanly over LOD0's neck edge), denser,
         with head UVs (cylindrical round the head, aligned on the eyes: tex/face_*.webp), lids included."""
-        B, V = self.B, self.V
+        B, V_orig = self.B, self.V
+        if base_v is not None:
+            # Keep sculpted face identity below the hairline while conforming the upper cranium & temples to the body's hair/hat cap
+            cr_full, *_ = self.scalp(front=0.000, nape=-0.004, sides=0.006)
+            cr_in = erode(cr_full, B.nbr, 1)
+            cr_edge = cr_full & ~cr_in
+            V = V_orig.copy()
+            V[cr_in] = base_v[cr_in]
+            V[cr_edge] = 0.5 * V_orig[cr_edge] + 0.5 * base_v[cr_edge]
+            N_use = vnormals(V, B.body_faces)
+        else:
+            V = V_orig
+            N_use = self.N
         cut = self.head_cut()
         cut_in = erode(cut, B.nbr, 1)
         r1 = cut | (np.array([any(cut[j] for j in B.nbr[i]) for i in range(len(V))]) & self.inbody)
         region = r1 | (np.array([any(r1[j] for j in B.nbr[i]) for i in range(len(V))]) & self.inbody)
-        smask, *_ = self.scalp(front=0.012, nape=0.0, sides=0.03)
-        sm_crown, *_ = self.scalp(front=-0.012, nape=0.0, sides=0.0)
-        region = region & ~erode(smask, B.nbr, 4)
+        smask, *_ = self.scalp(front=0.014, nape=0.010, sides=0.028)
+        sm_crown_raw, *_ = self.scalp(front=-0.003, nape=-0.004, sides=0.005)
+        sm_crown = erode(sm_crown_raw, B.nbr, 1)
+        sm_hairline, *_ = self.scalp(front=-0.004, nape=-0.010, sides=0.004)
+        region = region & ~erode(smask, B.nbr, 3)
         for _ in range(2):
             fill = np.array([sum(region[j] for j in B.nbr[i]) >= 3 for i in range(len(V))]) & self.inbody & ~region
             region |= fill
@@ -1089,16 +1212,19 @@ class Dresser:
         ov_edge = (cut & ~cut_in)[ids]
         ov_inner = (r1 & ~cut)[ids]
         ov_outer = (region & ~r1)[ids]
-        P[ov_edge] += self.N[ids][ov_edge] * 0.0010
-        P[ov_inner] += self.N[ids][ov_inner] * 0.0012
-        P[ov_outer] += self.N[ids][ov_outer] * 0.0004
-        # Tuck covered collar neck skin (-8mm) & crown scalp edge (-6mm) cleanly beneath collar / hair_cap
+        P[ov_edge] += N_use[ids][ov_edge] * 0.0010
+        P[ov_inner] += N_use[ids][ov_inner] * 0.0012
+        P[ov_outer] += N_use[ids][ov_outer] * 0.0004
+        # Tuck covered collar neck skin (-8mm) & scalp/temple hairline (-5.5mm edge -> -11mm interior) beneath collar / hair_cap
         collar_tuck = erode(self.skin_tuck, B.nbr, 1)[ids] & (P[:, 1] < self.y["neck"] + 0.018)
         if collar_tuck.any():
-            P[collar_tuck] -= self.N[ids][collar_tuck] * 0.0080
+            P[collar_tuck] -= N_use[ids][collar_tuck] * 0.0080
         crown_in = sm_crown[ids]
+        crown_edge = (sm_crown_raw & ~sm_crown)[ids]
         if crown_in.any():
-            P[crown_in] -= self.N[ids][crown_in] * 0.0085
+            P[crown_in] -= N_use[ids][crown_in] * 0.0110
+        if crown_edge.any():
+            P[crown_edge] -= N_use[ids][crown_edge] * 0.0055
         lip_m = B.lips > 0.5
         if lip_m.any():
             lx = float(np.abs(V[lip_m, 0]).max())
@@ -1111,7 +1237,8 @@ class Dresser:
                 & (P[:, 2] > self.neck_z + 0.06)
             )
             P[inner_m, 2] -= 0.0025
-        keep_f = np.where((ov_edge | ov_inner | ov_outer | (B.lips[ids] > 0.12)), 0.05, 0.85)
+        hair_rim = (sm_hairline & ~sm_crown)[ids]
+        keep_f = np.where((ov_edge | ov_inner | ov_outer | hair_rim | (B.lips[ids] > 0.12)), 0.05, 0.85)
         aged = np.full(len(ids), 4 if getattr(self, "aged", False) else 0)  # (fab 4: the face tier's wrinkles)
         if stubble is not None:
             self.beard = stubble
@@ -1140,24 +1267,29 @@ class Dresser:
             d = Q - c
             d /= np.linalg.norm(d, axis=1, keepdims=True)
             fw = d[:, 2]
-            # Crisp dark pupil, warm chestnut iris, dark limbal ring, upper-lid shadow & subtle corneal glint
-            c_eye = np.tile(hexc("#ebe5dc"), (len(Q), 1))
-            c_eye[d[:, 1] > 0.35] *= 0.88
-            limbal = (fw > 0.73) & (fw <= 0.80)
-            iris = (fw > 0.80) & (fw <= 0.92)
-            pupil = fw > 0.92
-            glint = (fw > 0.87) & (d[:, 0] > 0.12) & (d[:, 1] > 0.14)
-            c_eye[limbal] = hexc("#1b130f")
-            c_eye[iris] = hexc("#3e2819")
-            c_eye[pupil] = hexc("#0d0907")
-            c_eye[glint] = hexc("#e2ded6")
+            # Crisp dark pupil, warm radial chestnut iris, dark limbal ring, lid shadow & focused corneal catchlight
+            c_eye = np.tile(hexc("#ebe6de"), (len(Q), 1))
+            c_eye[d[:, 1] > 0.22] *= 0.87
+            c_eye[np.abs(d[:, 0]) > 0.56] *= 0.91
+            limbal = (fw > 0.72) & (fw <= 0.795)
+            iris_out = (fw > 0.795) & (fw <= 0.86)
+            iris_in = (fw > 0.86) & (fw <= 0.925)
+            pupil = fw > 0.925
+            bounce = (fw > 0.81) & (fw <= 0.91) & (d[:, 1] < -0.08)
+            glint = (fw > 0.88) & (d[:, 0] > 0.08) & (d[:, 0] < 0.38) & (d[:, 1] > 0.10) & (d[:, 1] < 0.36)
+            c_eye[limbal] = hexc("#18100c")
+            c_eye[iris_out] = hexc("#352012")
+            c_eye[iris_in] = hexc("#543822")
+            c_eye[bounce] = hexc("#6b472b")
+            c_eye[pupil] = hexc("#080605")
+            c_eye[glint] = hexc("#faf8f4")
             C[np.nonzero(side)[0]] = c_eye
         W = np.zeros((len(P), NB))
         W[:, BI["head"]] = 1
         self.pieces.append(Piece("eyes", P, F, C, np.zeros(len(P)), W, ratio=1.0, mat=0, src=ref))
 
     # --- hair -----------------------------------------------------------------------------------------------------
-    def scalp(self, front=0.05, nape=0.0, sides=0.03):
+    def scalp(self, front=0.05, nape=0.0, sides=0.03, notch_ear=True):
         """The scalp region: head vertices above a hairline (y) that runs from the brow (+front) at the forehead
         down to the nape at the back; temples above the ears."""
         V, y = self.V, self.y
@@ -1171,8 +1303,11 @@ class Dresser:
         nape_y = y["neck"] + 0.06 + nape
         line = np.where(t < 0.42, (brow + front) + (side - brow - front) * smooth01(t / 0.42),
                         np.where(t < 0.62, side, side + (nape_y - side) * np.clip((t - 0.62) / 0.25, 0, 1)))
-        ear = (np.abs(V[:, 0]) > 0.064) & (V[:, 2] > zb + 0.38 * (zf - zb)) & (V[:, 2] < zb + 0.68 * (zf - zb)) & (V[:, 1] < head_top - 0.115 + sides)
-        return hv & (V[:, 1] >= line) & ~ear, head_top, zf, zb
+        if notch_ear:
+            ear_y_hi = head_top - 0.115 + min(sides, 0.014)
+            ear = (np.abs(V[:, 0]) > 0.071) & (V[:, 2] > zb + 0.38 * (zf - zb)) & (V[:, 2] < zb + 0.68 * (zf - zb)) & (V[:, 1] < ear_y_hi)
+            return hv & (V[:, 1] >= line) & ~ear, head_top, zf, zb
+        return hv & (V[:, 1] >= line), head_top, zf, zb
 
 
 # ================================================= Blender: decimate + read back =====================================

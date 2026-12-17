@@ -7,7 +7,8 @@ import { buildTerrainMesh } from "./terrain_mesh.js";
 import { densify, deckLift, sceneRows } from "../landmarks.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { fitScene } from "./streets.js";
-import { createSpace, surfaceOf, SIDEWALK } from "../../../core/space.js";
+import { polygons, ribbons } from "../geom.js";
+import { createSpace, surfaceOf, SIDEWALK, PAVE } from "../../../core/space.js";
 import { geo } from "./materials.js";
 import { PerspectiveCamera, Scene } from "../../../vendor/three/three.module.js";
 
@@ -503,7 +504,7 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   }
   assert.ok(overNeg > 0 && overPos > 0, "z=5 m overpass over z=0 road keeps both parapets intact");
 
-  const atGrade = [{ id: 0, segments: [{ ax: -20, ay: 0, bx: 20, by: 0, len: 40, tx: 1, ty: 0, za: 0.5, zb: 0.5, cls: 2, w: 9, fullHw: 7.25 }], ramps: [] }];
+  const atGrade = [{ id: 0, segments: [{ ax: -20, ay: 0, bx: 20, by: 0, len: 40, tx: 1, ty: 0, za: 1.0, zb: 1.0, cls: 2, w: 9, fullHw: 7.25 }], ramps: [] }];
   const sbGrade = bridgeStructures(atGrade, () => 0, [crossRoad]);
   let gradeCrossTris = 0;
   for (let i = 0; i < sbGrade.index.length; i += 3) {
@@ -511,9 +512,9 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
     const minE = Math.min(sbGrade.position[a], sbGrade.position[b], sbGrade.position[c]);
     const maxE = Math.max(sbGrade.position[a], sbGrade.position[b], sbGrade.position[c]);
     const maxY = Math.max(sbGrade.position[a + 1], sbGrade.position[b + 1], sbGrade.position[c + 1]);
-    if (maxY > 0.65 && minE <= 0 && maxE >= 0) gradeCrossTris++;
+    if (maxY > 1.15 && minE <= 0 && maxE >= 0) gradeCrossTris++;
   }
-  assert.equal(gradeCrossTris, 0, `at-grade cross-road (|dz|=0.5 < 1.4) masks parapet at junction (got ${gradeCrossTris})`);
+  assert.equal(gradeCrossTris, 0, `at-grade cross-road (|dz|=1.0 < 1.6) masks parapet at junction (got ${gradeCrossTris})`);
 
   const bMain = [2, -30, 0, 30, 0];
   const rAbut = [3, -29, -20, -29, 20]; // crosses near abutment where bridge lift < 1.4 m (at-grade)
@@ -545,18 +546,18 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
 {
   // 10 m segment (nSteps = 4 -> 2.5 m steps); cross road at x = 3.5 (w = 8 -> rHw = 4) masks x in (-0.95, 7.95),
   // leaving only the final 2.5 m stub [7.5, 10.0] (< 3.5 m, clipped at tStart = 0.75 > 0) -> skipped!
-  const stubBr = [{ id: 0, segments: [{ ax: 0, ay: 0, bx: 10, by: 0, len: 10, tx: 1, ty: 0, za: 0.5, zb: 0.5, cls: 2, w: 9, fullHw: 7.25 }], ramps: [] }];
+  const stubBr = [{ id: 0, segments: [{ ax: 0, ay: 0, bx: 10, by: 0, len: 10, tx: 1, ty: 0, za: 1.0, zb: 1.0, cls: 2, w: 9, fullHw: 7.25 }], ramps: [] }];
   const maskRoad = Object.assign([3, 3.5, -20, 3.5, 20], { w: 8 });
   const sbStub = bridgeStructures(stubBr, () => 0, [maskRoad]);
   let stubParaVerts = 0;
-  for (let i = 1; i < sbStub.position.length; i += 3) if (sbStub.position[i] > 0.65) stubParaVerts++;
+  for (let i = 1; i < sbStub.position.length; i += 3) if (sbStub.position[i] > 1.15) stubParaVerts++;
   assert.equal(stubParaVerts, 0, `masked < 3.5 m parapet stub skipped (got ${stubParaVerts} verts)`);
 
   // Same segment with cross road at x = 1.0 (w = 6 -> rHw = 3, masks x < 4.45) leaves [5.0, 10.0] (5.0 m >= 3.5 m) -> kept!
   const maskRoadKeep = Object.assign([3, 1.0, -20, 1.0, 20], { w: 6 });
   const sbKeep = bridgeStructures(stubBr, () => 0, [maskRoadKeep]);
   let keepParaVerts = 0;
-  for (let i = 1; i < sbKeep.position.length; i += 3) if (sbKeep.position[i] > 0.65) keepParaVerts++;
+  for (let i = 1; i < sbKeep.position.length; i += 3) if (sbKeep.position[i] > 1.15) keepParaVerts++;
   assert.ok(keepParaVerts > 0, ">= 3.5 m unmasked run stays intact");
 
   // Unclipped short full segment (len = 2.5 m < 3.5 m, tStart === 0 && tEnd === 1) keeps both parapets
@@ -565,6 +566,63 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   let shortFullParaVerts = 0;
   for (let i = 1; i < sbShortFull.position.length; i += 3) if (sbShortFull.position[i] > 3.15) shortFullParaVerts++;
   assert.ok(shortFullParaVerts > 0, "unclipped < 3.5 m full segment keeps parapets");
+}
+
+// 11. Per-row isolation: perpendicular ground highway under an overpass stays completely flat (liftFor === null)
+//     and curved bridge ribbons keep WALK strictly below ROAD (no diagonal sidewalk poke-through); flat cities omit coarse quays.
+{
+  const brWay = [2, 0, -120, 0, -20, 5, 20, 0, 120];
+  const underpass = [1, -100, 40, 100, 40]; // perpendicular riverside highway passing under dry viaduct approach
+  const edges = new Map([[brWay, { flags: 8 }]]);
+  const res = detectOsmBridges({ roads: [brWay, underpass], edges }, () => 0, null, { wet: (_, y) => Math.abs(y) < 15 });
+  assert.equal(res.isBridgeRow(brWay), true);
+  assert.ok(res.liftFor(brWay) != null, "bridge row gets its own lift function");
+  assert.equal(res.liftFor(underpass), null, "perpendicular underpass has null liftFor (no fake lift or ramps)");
+  assert.equal(res.bridges[0].ramps.length, 0, "dry approaches >= 15 m from water emit 0 ramps");
+
+  const denseUnderpass = densify([underpass], res.lift, 8, (r) => res.liftFor(r));
+  assert.equal(denseUnderpass[0], underpass, "underpass row is not unnecessarily densified");
+
+  const underRib = ribbons([underpass], () => ({ w: 12, c: "#555555", lift: PAVE.road(1), bridgeLift: res.liftFor(underpass) }), () => 0);
+  for (let i = 1; i < underRib.position.length; i += 3) {
+    assert.ok(underRib.position[i] <= PAVE.road(1) + 1e-4, `underpass ribbon vertex stays flat (${underRib.position[i]})`);
+  }
+
+  const denseBr = densify([brWay], res.lift, 8, (r) => res.liftFor(r));
+  const bl = res.liftFor(denseBr[0]);
+  const walkRib = ribbons(denseBr, () => ({ w: 12.4, wBase: 10, c: "#e6dec8", lift: PAVE.walk, ground: bl, bridgeLift: bl }), () => 0);
+  const roadRib = ribbons(denseBr, () => ({ w: 10, wBase: 10, c: "#555555", lift: PAVE.road(2), ground: bl, bridgeLift: bl }), () => 0);
+  for (let i = 0; i < walkRib.position.length; i += 12) {
+    // At every segment quad, WALK vertices at end A/B stay strictly below ROAD vertices by >= 0.05 m
+    for (const k of [0, 1]) {
+      assert.ok(walkRib.position[i + k * 3 + 1] <= roadRib.position[i + k * 3 + 1] - 0.05);
+    }
+    for (const k of [2, 3]) {
+      assert.ok(walkRib.position[i + k * 3 + 1] <= roadRib.position[i + k * 3 + 1] - 0.05);
+    }
+  }
+
+  // Real hcm Cầu Calmette & flat-city quay gate
+  const hcm0 = readJSON("data/game/hcm.json");
+  const core = decodeRoads(readJSON("data/core/roads/hcm.json"));
+  const hcm = { ...hcm0, coreRoads: core, ...fitScene({ ...hcm0, coreRoads: core }) };
+  const spH = createSpace(hcm, { roads: hcm.roads, reuse: hcm.space });
+  const brH = detectOsmBridges(hcm, () => 0, null, spH);
+  const vvkRows = hcm.roads.filter((r) => r[0] <= 1 && !(hcm.edges?.get(r.src ?? r)?.flags & 8) && r.some((v, idx) => idx >= 1 && idx % 2 === 1 && v >= 330 && v <= 420) && r.some((v, idx) => idx >= 2 && idx % 2 === 0 && v >= -785 && v <= -750));
+  assert.ok(vvkRows.length > 0 && vvkRows.every((r) => !brH.hasRowLift(r)), "hcm Võ Văn Kiệt underpass stays unlifted beneath Cầu Calmette");
+
+  const { registered } = await import("../registry.js");
+  await import("../systems/ground.js");
+  const groundSys = registered("scene").find((s) => s.id === "ground");
+  const scFlat = new Scene();
+  const hFl = groundSys.build({
+    C: { id: "hcm", half_m: 120, base: "land", roads: [], lines: [], water: [[-30, -100, 30, -100, 30, 100, -30, 100]], rivers: [], parks: [], rail: [], land: [], reefs: [], buildings: [] },
+    half: 120, relief: 0, ground0: () => 0, ground: () => 0, sea: false, allB: [], scene: scFlat, camera: new PerspectiveCamera(),
+    renderer: { capabilities: { getMaxAnisotropy: () => 4 }, getPixelRatio: () => 1, getSize: (v) => v.set(800, 600), isWebGLRenderer: false },
+    keep: (x) => x, aniso: 4, zebraW: () => 10, hasRelief: false, slopedGround: false, osmBridges: { hasBridges: false },
+  });
+  assert.equal(scFlat.children.find((o) => o.name === "quays"), undefined, "flat cities skip coarse terrain carving / quays mesh");
+  hFl.dispose?.();
 }
 
 console.log("bridges_terrain.test.mjs ok");

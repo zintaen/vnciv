@@ -215,30 +215,47 @@ export function ribbonCorners(x0, y0, x1, y1, hw, ground) {
   ];
 }
 
-/** surfaceOf(rows, ground, {width, drawn, off}) → (x, y) → the height (m) a foot or a wheel stands on at (x, y): the
- *  highest street ribbon covering it, as ribbons() draws it (each segment a quad whose ends overlap 0.6 half-width,
- *  its height following the two triangles of ribbonCorners(ax, ay, bx, by, hw, ground) + the layer's PAVE lift; `ground` already carries any
- *  raised bridge deck), or ground(x, y) + off(x, y) when higher (the bare ground, a park's lawn, the street layer's
- *  terrain).
- *  width(row): the drawn carriageway width (default widthOf); drawn(cls): is the class drawn at all.
+/** Flat cross-section ribbon corners for elevated bridge segments so WALK, KERB, and ROAD stay strictly planar. */
+export function bridgeRibbonCorners(x0, y0, x1, y1, hw, el, ground) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+  const ux = dx / L, uy = dy / L, nx = -uy * hw, ny = ux * hw, ex = ux * el, ey = uy * el;
+  const g0 = ground(x0, y0), g1 = ground(x1, y1);
+  const cx0 = x0 - ex, cy0 = y0 - ey, cx1 = x1 + ex, cy1 = y1 + ey;
+  const ax = cx0 + nx, ay = cy0 + ny, ddx = cx0 - nx, ddy = cy0 - ny;
+  const eex = cx1 - nx, eey = cy1 - ny, fx = cx1 + nx, fy = cy1 + ny;
+  return [ax, ay, g0, ddx, ddy, g0, eex, eey, g1, fx, fy, g1];
+}
+
+/** surfaceOf(rows, ground, {width, drawn, off, groundFor, walkOf, bridgeLift}) → (x, y) → the height (m) a foot
+ *  or a wheel stands on at (x, y): the highest street ribbon covering it, supporting per-row bridge/ground
+ *  elevation functions without cross-talking to underpass streets.
  * @param {any[]} rows
  * @param {(x: number, y: number) => number} ground
- * @param {{width?: (row: any) => number, drawn?: (cls: number) => boolean, off?: (x: number, y: number) => number}} [opts] */
-export function surfaceOf(rows, ground, { width = widthOf, drawn = () => true, off = () => 0 } = {}) {
-  const grid = segGrid(rows, (r) => (drawn(r[0]) ? (width(r) + SIDEWALK(r[0])) / 2 : 0));
-  const hit = (u, v, L, hw) => v <= hw && u >= -0.6 * hw && u <= L + 0.6 * hw;
+ * @param {{width?: (row: any) => number, drawn?: (cls: number) => boolean, off?: (x: number, y: number) => number, groundFor?: (row: any) => ((x: number, y: number) => number), walkOf?: (c: number, row: any) => number, bridgeLift?: (row: any) => (((x: number, y: number) => number) | null)}} [opts] */
+export function surfaceOf(rows, ground, { width = widthOf, drawn = () => true, off = () => 0, groundFor = null, walkOf = null, bridgeLift = null } = {}) {
+  const grid = segGrid(rows, (r) => (drawn(r[0]) ? (width(r) + (walkOf ? walkOf(r[0], r) : SIDEWALK(r[0]))) / 2 : 0));
+  const hit = (u, v, L, hw, el) => v <= hw && u >= -el && u <= L + el;
   return (x, y) => {
     let best = -Infinity;
     grid.visit(x, y, 0, (s) => {
       const ax = s[0], ay = s[1], bx = s[2], by = s[3], row = rows[s[5]], c = row[0], w = width(row), dx = bx - ax, dy = by - ay, L = Math.sqrt(dx * dx + dy * dy);
       if (L < 0.01) return;
+      const sw = walkOf ? walkOf(c, row) : SIDEWALK(c);
       const u = ((x - ax) * dx + (y - ay) * dy) / L, sv = ((x - ax) * (-dy) + (y - ay) * dx) / L, v = Math.abs(sv);
+      const maxHw = (c >= 5 ? w : w + sw) / 2;
+      const maxEl = bridgeLift ? Math.max(Math.min(w * 0.25, 1.2), maxHw * 0.6) : maxHw * 0.6;
+      if (v > maxHw || u < -maxEl || u > L + maxEl) return;
+      const gFn = groundFor ? groundFor(row) : ground;
+      const bl = bridgeLift ? bridgeLift(row) : null;
+      const segBridge = !!bl && (bl(ax, ay) > 0.05 || bl(bx, by) > 0.05 || bl((ax + bx) * 0.5, (ay + by) * 0.5) > 0.05);
+      const bel = segBridge ? Math.min(w * 0.25, 1.2) : 0;
       for (let k = 0; k < 3; k++) { // (every layer of the segment: on a slope a wider band's own overlap can stand higher)
         if (k && c >= 5) break;
-        const hw = (k === 0 ? w : k === 1 ? w + 0.7 : w + SIDEWALK(c)) / 2;
-        if (!hit(u, v, L, hw)) continue;
-        const q = ribbonCorners(ax, ay, bx, by, hw, ground);
-        const tx = (u + 0.6 * hw) / (L + 1.2 * hw), ty = (sv + hw) / (2 * hw);
+        const hw = (k === 0 ? w : k === 1 ? w + 0.7 : w + sw) / 2;
+        const el = segBridge ? bel : hw * 0.6;
+        if (!hit(u, v, L, hw, el)) continue;
+        const q = segBridge ? bridgeRibbonCorners(ax, ay, bx, by, hw, el, gFn) : ribbonCorners(ax, ay, bx, by, hw, gFn);
+        const tx = (u + el) / (L + 2 * el), ty = (sv + hw) / (2 * hw);
         const ga = q[2], gd = q[5], ge = q[8], gf = q[11];
         const h0 = tx + ty <= 1 ? gd + tx * (ge - gd) + ty * (ga - gd) : gf + (1 - tx) * (ga - gf) + (1 - ty) * (ge - gf);
         const h = h0 + (k === 0 ? PAVE.road(c) : k === 1 ? PAVE.kerb : PAVE.walk);

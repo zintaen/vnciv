@@ -388,18 +388,27 @@ export function deckLift(rows, meta) {
 
 /** Road rows ([cls, x0, y0, …]) with the segments over a deck's box cut every ≤ step m, so ribbons and walkers that
  * sample the ground at the vertices follow the deck's profile (rows elsewhere are returned as they are). */
-export function densify(roads, lift, step = 8) {
-  const hit = (x0, y0, x1, y1) => lift.boxes.some((b) => Math.max(x0, x1) >= b[0] && Math.min(x0, x1) <= b[2] && Math.max(y0, y1) >= b[1] && Math.min(y0, y1) <= b[3]);
+export function densify(roads, lift, step = 8, filter = null) {
+  const hit = (boxes, x0, y0, x1, y1) => boxes.some((b) => Math.max(x0, x1) >= b[0] && Math.min(x0, x1) <= b[2] && Math.max(y0, y1) >= b[1] && Math.min(y0, y1) <= b[3]);
   return roads.map((r) => {
+    const f = filter ? filter(r) : true;
+    if (!f) return r;
+    const boxes = f?.boxes || lift?.boxes;
+    if (!boxes?.length) return r;
     let out = null;
     for (let i = 3; i + 1 < r.length; i += 2) {
       const x0 = r[i - 2], y0 = r[i - 1], x1 = r[i], y1 = r[i + 1], L = Math.hypot(x1 - x0, y1 - y0);
-      if (!out && hit(x0, y0, x1, y1) && L > step) out = r.slice(0, i);
+      if (!out && hit(boxes, x0, y0, x1, y1) && L > step) out = r.slice(0, i);
       if (!out) continue;
-      const n = hit(x0, y0, x1, y1) ? Math.ceil(L / step) : 1;
+      const n = hit(boxes, x0, y0, x1, y1) ? Math.ceil(L / step) : 1;
       for (let k = 1; k <= n; k++) out.push(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n);
     }
-    if (out) { if (r.w != null) out.w = r.w; if (r.room != null) out.room = r.room; if (r.src) out.src = r.src; }
+    if (out) {
+      if (r.w != null) out.w = r.w;
+      if (r.room != null) out.room = r.room;
+      out.src = r.src ?? r;
+      if (r.ln) out.ln = r.ln;
+    }
     return out || r;
   });
 }

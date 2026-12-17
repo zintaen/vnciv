@@ -566,13 +566,13 @@ def web_scan(root: Path = ROOT, files=None) -> dict:
                 if p.is_file() and not p.is_symlink():
                     found.add(p.relative_to(root).as_posix())
         files = found
+    cdn_ignored = ignored_web_assets(root) if auto else set()
     man = {}
     for rel in sorted(files):
         p = root / rel
-        if web_kind(rel) and p.is_file() and not p.is_symlink() and (p.stat().st_size >= WEB_MIN or rel in old):  # (a listed file stays listed under WEB_MIN: the limit is when a file must leave git)
+        if web_kind(rel) and p.is_file() and not p.is_symlink() and (p.stat().st_size >= WEB_MIN or rel in old or rel in cdn_ignored):  # (a listed or CDN-ignored file stays listed under WEB_MIN)
             sha = sha256_file(p)
             man[rel] = {"sha256": sha, "bytes": p.stat().st_size, "name": sha[:20] + web_kind(rel)}
-    cdn_ignored = ignored_web_assets(root) if auto else set()
     has_gi = (root / ".gitignore").is_file()
     for rel, e in old.items():  # (a file that left git for the CDN stays listed: pull --web brings it back; obsolete deleted entries not in .gitignore are pruned)
         p = root / rel

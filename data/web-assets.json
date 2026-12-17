@@ -27,6 +27,411 @@
    "bytes": 891353,
    "name": "64f5f3c565351b461614.glb.gz"
   },
+  "web/assets/game/chars/people-aodai.glb.gz": {
+   "sha256": "dcb6d0bf214d44b7a57dfd65cf4b31a84f738853613fe3fa5f358013a2bf28f6",
+   "bytes": 143704,
+   "name": "dcb6d0bf214d44b7a57d.glb.gz"
+  },
+  "web/assets/game/chars/people-artisan.glb.gz": {
+   "sha256": "27e45646e5d152ab2ad5b28f8c68f854b4615b2a82df5e941f8cf42eb719bc5d",
+   "bytes": 135621,
+   "name": "27e45646e5d152ab2ad5.glb.gz"
+  },
+  "web/assets/game/chars/people-artist_photographer.glb.gz": {
+   "sha256": "527d3787eda413b144d30f99b7bd46f6834fec292147ec48441d66638916c315",
+   "bytes": 166962,
+   "name": "527d3787eda413b144d3.glb.gz"
+  },
+  "web/assets/game/chars/people-athlete_jogger.glb.gz": {
+   "sha256": "1e8c456808d72baabf907a3be48f29787d4e98de64db1f510bd9babb9b2e6c10",
+   "bytes": 122126,
+   "name": "1e8c456808d72baabf90.glb.gz"
+  },
+  "web/assets/game/chars/people-bank_staff.glb.gz": {
+   "sha256": "6c6184cccd1be7f61255e302787ed605700d482e4db5cfe2ce8a5bcd931e293c",
+   "bytes": 166239,
+   "name": "6c6184cccd1be7f61255.glb.gz"
+  },
+  "web/assets/game/chars/people-barber_salon.glb.gz": {
+   "sha256": "3b8b1c52fe9ad6086694054010c15a12a883471743e42553729b258c8ecba12d",
+   "bytes": 144798,
+   "name": "3b8b1c52fe9ad6086694.glb.gz"
+  },
+  "web/assets/game/chars/people-barista_waiter.glb.gz": {
+   "sha256": "67d4992af31b311b45f4af03eca8e6c4eb4e22bc8803456b7ae7528d2c04bfa8",
+   "bytes": 134949,
+   "name": "67d4992af31b311b45f4.glb.gz"
+  },
+  "web/assets/game/chars/people-base.glb.gz": {
+   "sha256": "2668f4f063ede57ff665a6c9ebf9ba0b85c3c1d914d6170c243bab3cdde03697",
+   "bytes": 194681,
+   "name": "2668f4f063ede57ff665.glb.gz"
+  },
+  "web/assets/game/chars/people-businessman.glb.gz": {
+   "sha256": "e1e7450dc498a81da7ef00ff584550c797d88bb73a670af313664d35e6be1f32",
+   "bytes": 180039,
+   "name": "e1e7450dc498a81da7ef.glb.gz"
+  },
+  "web/assets/game/chars/people-cham_f.glb.gz": {
+   "sha256": "3a30bf2c24185575aac90744f9d453ffd4c9c42fa226730409697432542b1782",
+   "bytes": 184640,
+   "name": "3a30bf2c24185575aac9.glb.gz"
+  },
+  "web/assets/game/chars/people-chef.glb.gz": {
+   "sha256": "c160098f0943077f8c2fbe55399c36a8197f24f75b3110cf72cf848106898583",
+   "bytes": 147171,
+   "name": "c160098f0943077f8c2f.glb.gz"
+  },
+  "web/assets/game/chars/people-child.glb.gz": {
+   "sha256": "7ec610b442f12937e74532ba5af3fe09d6900e69aae70a1acf25d978545377e9",
+   "bytes": 139781,
+   "name": "7ec610b442f12937e745.glb.gz"
+  },
+  "web/assets/game/chars/people-csgt.glb.gz": {
+   "sha256": "9ddc9d9831ebdb912b20a755351fe49bc051da567ec55fdca214ad04703cbfbd",
+   "bytes": 163025,
+   "name": "9ddc9d9831ebdb912b20.glb.gz"
+  },
+  "web/assets/game/chars/people-cyclo_driver.glb.gz": {
+   "sha256": "feef9ce81e03f0fa9485d2b818be28710404e63163863444727586d6fb90a22f",
+   "bytes": 117523,
+   "name": "feef9ce81e03f0fa9485.glb.gz"
+  },
+  "web/assets/game/chars/people-dao_f.glb.gz": {
+   "sha256": "8c24d2278dc40df4efec2ebebe8506310847862ad0ae8c59c81ab00bd0b437cd",
+   "bytes": 160317,
+   "name": "8c24d2278dc40df4efec.glb.gz"
+  },
+  "web/assets/game/chars/people-dao_m.glb.gz": {
+   "sha256": "9b748d0c9ed18c53214122a87a14859159468e720fb030dc5c0454c33eac4be1",
+   "bytes": 123696,
+   "name": "9b748d0c9ed18c532141.glb.gz"
+  },
+  "web/assets/game/chars/people-doctor.glb.gz": {
+   "sha256": "41df48d4afef8effb756f4ac44b6c5c86de1e6121406d1376ea1e7df56b6b6e3",
+   "bytes": 173159,
+   "name": "41df48d4afef8effb756.glb.gz"
+  },
+  "web/assets/game/chars/people-ede_f.glb.gz": {
+   "sha256": "fffc440f8ce45ecfe96bcf83497bee7f57f9211db7a7e563598308c8d4eec1fb",
+   "bytes": 144563,
+   "name": "fffc440f8ce45ecfe96b.glb.gz"
+  },
+  "web/assets/game/chars/people-elder.glb.gz": {
+   "sha256": "9d0bde1a972b27afe73166f8ff8a24bd45c855c1fc93931dc56ffc0fed43ff79",
+   "bytes": 135758,
+   "name": "9d0bde1a972b27afe731.glb.gz"
+  },
+  "web/assets/game/chars/people-elder_f.glb.gz": {
+   "sha256": "f69fff5bbb81b731d2a504640387cd5dddf44f4f8c350df8fd70db8e0fb84e7e",
+   "bytes": 136952,
+   "name": "f69fff5bbb81b731d2a5.glb.gz"
+  },
+  "web/assets/game/chars/people-elder_m.glb.gz": {
+   "sha256": "d6209fc4b2fd7024eb2c2daadf07da152864d85b6b464bc753fedb75692c6308",
+   "bytes": 122294,
+   "name": "d6209fc4b2fd7024eb2c.glb.gz"
+  },
+  "web/assets/game/chars/people-electrician.glb.gz": {
+   "sha256": "a974dd2292fe3acbad13c283dc985d020c031785b8278a8c915e9a958830735f",
+   "bytes": 150944,
+   "name": "a974dd2292fe3acbad13.glb.gz"
+  },
+  "web/assets/game/chars/people-engineer.glb.gz": {
+   "sha256": "8950020f0f751576605f3b2f451898baa733cc55deb403cac7c95ab7d90f3372",
+   "bytes": 161322,
+   "name": "8950020f0f751576605f.glb.gz"
+  },
+  "web/assets/game/chars/people-factory_worker.glb.gz": {
+   "sha256": "3f0b957f15abe1518e0c368dd85814b34ca5c086c254810bc85a1160e03522f7",
+   "bytes": 139738,
+   "name": "3f0b957f15abe1518e0c.glb.gz"
+  },
+  "web/assets/game/chars/people-farmer.glb.gz": {
+   "sha256": "6aaa64374a2619258a734268aeb9118a0df1318cee15c78fbea9a0d02383d536",
+   "bytes": 149375,
+   "name": "6aaa64374a2619258a73.glb.gz"
+  },
+  "web/assets/game/chars/people-farmer_f.glb.gz": {
+   "sha256": "793ba150dac9cb726c2eea129e945a9db113346fcc0b29b0a5d5c0ca66eca157",
+   "bytes": 147294,
+   "name": "793ba150dac9cb726c2e.glb.gz"
+  },
+  "web/assets/game/chars/people-firefighter.glb.gz": {
+   "sha256": "569d7972dcbc505d5e24be6667a29a2bc6291612ad0ff9f470b4d18601e634b7",
+   "bytes": 180639,
+   "name": "569d7972dcbc505d5e24.glb.gz"
+  },
+  "web/assets/game/chars/people-fisherman.glb.gz": {
+   "sha256": "de408cacf39280af540d3a16ba0cbc1cccc708d836355e26472ff0e03c356092",
+   "bytes": 163136,
+   "name": "de408cacf39280af540d.glb.gz"
+  },
+  "web/assets/game/chars/people-fun.glb.gz": {
+   "sha256": "41a86c256c96851fecc54f123819d57a581b719b01ed54e6ba21e55041fd3b3c",
+   "bytes": 31062,
+   "name": "41a86c256c96851fecc5.glb.gz"
+  },
+  "web/assets/game/chars/people-guard.glb.gz": {
+   "sha256": "7711c502ca486930228b85451088ae70845f481d98158b48972361760c918f29",
+   "bytes": 134189,
+   "name": "7711c502ca486930228b.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-bangs-long-f1.glb.gz": {
+   "sha256": "3a94b08071a65b993c1f10d72672c7c9c0656cae1cd42a6750a0b4621db334de",
+   "bytes": 152124,
+   "name": "3a94b08071a65b993c1f.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-bangs-long-m1.glb.gz": {
+   "sha256": "d71172fc64053f5a52b9c8abb8a7f14497644e4468d2cadcfe789a51ee44dfc8",
+   "bytes": 156754,
+   "name": "d71172fc64053f5a52b9.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-bob-f1.glb.gz": {
+   "sha256": "d426cda8db53d64a374ae5c43deaea76992c905bd66ba7a2529ada0b1bb21b45",
+   "bytes": 162382,
+   "name": "d426cda8db53d64a374a.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-bob-m1.glb.gz": {
+   "sha256": "fde92d74ea0efcb4be443ba7dd89b053bc150a5e66808322e3f8b46b9c63c30c",
+   "bytes": 168088,
+   "name": "fde92d74ea0efcb4be44.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-bun-el.glb.gz": {
+   "sha256": "ed36cad52366d47bae5fdb92576e05277b8afe50a4dd7f749f5ffaa798d0b582",
+   "bytes": 110352,
+   "name": "ed36cad52366d47bae5f.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-bun-f-slim.glb.gz": {
+   "sha256": "744d35d0f9b08bb1f21cf2168be5a5bb8028924a1c7e4c3d55a7a0fa16b5442f",
+   "bytes": 89831,
+   "name": "744d35d0f9b08bb1f21c.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-bun-f1.glb.gz": {
+   "sha256": "2b94d18fbbc6b5a71a74765c23acc3bdcc22bc20662c1508e747c6040c773ef6",
+   "bytes": 95636,
+   "name": "2b94d18fbbc6b5a71a74.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-bun-f2.glb.gz": {
+   "sha256": "4c8b8a4921aa188d57928c9956f36bf8b166e6a9a65a12a50ee90815e0adc2aa",
+   "bytes": 110319,
+   "name": "4c8b8a4921aa188d5792.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-bun-m1.glb.gz": {
+   "sha256": "f780a170a69ef402aadec65a8b1b18c57a2b43c56fd74bd3c603887e480e07d5",
+   "bytes": 93224,
+   "name": "f780a170a69ef402aade.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-curly-f1.glb.gz": {
+   "sha256": "ec65baa44225059f9b44746097d5ae41e9adf6dd7f19015fc7413e317b059330",
+   "bytes": 128284,
+   "name": "ec65baa44225059f9b44.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-curly-m-slim.glb.gz": {
+   "sha256": "8e0aad9a12237912c58b254d37674faddb65e500be680b36597928fe62d6c3b3",
+   "bytes": 121618,
+   "name": "8e0aad9a12237912c58b.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-curly-m1.glb.gz": {
+   "sha256": "b5dd2d42ae23dc0726a9a3d6638fc9dbc06a97aedaa6a16dd1b1771232e3e583",
+   "bytes": 124805,
+   "name": "b5dd2d42ae23dc0726a9.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-layered-long-f1.glb.gz": {
+   "sha256": "0cdfe89af34c2cc057bbd0f62e5048283939207112e46f29d68e242f34be154a",
+   "bytes": 158502,
+   "name": "0cdfe89af34c2cc057bb.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-layered-long-m1.glb.gz": {
+   "sha256": "c367fb653ed3c99511a48442455c7875a334430cefeef3a1e084063afb95aabd",
+   "bytes": 164620,
+   "name": "c367fb653ed3c99511a4.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-long-f1.glb.gz": {
+   "sha256": "10090073814115d6fe752f47f75ea9d2d41463d7928fea1b77389f07caeacdab",
+   "bytes": 157964,
+   "name": "10090073814115d6fe75.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-long-m1.glb.gz": {
+   "sha256": "e36756b76cd254c3020de226a2ba06efd620619d59cdf2990cfc330ff6c9baf3",
+   "bytes": 164396,
+   "name": "e36756b76cd254c3020d.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-pixie-f1.glb.gz": {
+   "sha256": "572b170bdcf81be793f55d8cc513863442b993e422e1109ce2d4174051ee3a1b",
+   "bytes": 124029,
+   "name": "572b170bdcf81be793f5.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-pixie-m1.glb.gz": {
+   "sha256": "f8eedfda29300b3d158c5f7be8cf8052669418d3f6848c7806d01b8769f9abc8",
+   "bytes": 120945,
+   "name": "f8eedfda29300b3d158c.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-ponytail-f-slim.glb.gz": {
+   "sha256": "8a5bd2d0532c9fc34368d4a1218c6e12fc0338507027dca077e63c4e945717b7",
+   "bytes": 134812,
+   "name": "8a5bd2d0532c9fc34368.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-ponytail-f-tall.glb.gz": {
+   "sha256": "a492794a1a821221f998d4dcaa752d6955fb7307c21f3e677019cc7543f22b68",
+   "bytes": 142208,
+   "name": "a492794a1a821221f998.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-ponytail-f1.glb.gz": {
+   "sha256": "d0774b8cddd828b6df5ba48cddf1e4e381a654efed0704416c483ca65a0d864e",
+   "bytes": 142780,
+   "name": "d0774b8cddd828b6df5b.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-ponytail-f2.glb.gz": {
+   "sha256": "d6786718b321547ba1292663f693496e75bfd79ca88ea1d4c955e511dc382ce1",
+   "bytes": 165142,
+   "name": "d6786718b321547ba129.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-ponytail-m1.glb.gz": {
+   "sha256": "d521ea7adda24b57b85a04f1d50364dda2fe9babbfb11869a55e15c537ea013f",
+   "bytes": 137515,
+   "name": "d521ea7adda24b57b85a.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-short-ch.glb.gz": {
+   "sha256": "cb030b1c655bc8bfe1178de29b95395355382d9053b14f95150b21a2297ebf20",
+   "bytes": 23103,
+   "name": "cb030b1c655bc8bfe117.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-short-el-m.glb.gz": {
+   "sha256": "2c1905ed49742c25f20b1020cc18dc3b9c223be13307227958e898ee82e3b6cf",
+   "bytes": 21508,
+   "name": "2c1905ed49742c25f20b.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-short-f1.glb.gz": {
+   "sha256": "bed54764d37abdd0ef5953ae4f01b85120686fa44dc80d9921e79ecb7b4abceb",
+   "bytes": 21399,
+   "name": "bed54764d37abdd0ef59.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-short-m-ath.glb.gz": {
+   "sha256": "cb07c0da2c5c1841a1947d1b46884975af929d6bd74310ba3d1c358d4424e60d",
+   "bytes": 24549,
+   "name": "cb07c0da2c5c1841a194.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-short-m-heavy.glb.gz": {
+   "sha256": "e694825d5ad623b3d31dbb1c942291609ac54a8c1a171b63c3c6ab8f6506b2c4",
+   "bytes": 22679,
+   "name": "e694825d5ad623b3d31d.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-short-m-slim.glb.gz": {
+   "sha256": "e9c117c4941086d0bfa8dc2e6be9fc4f7057518156523a8775dc158bffa100d5",
+   "bytes": 23261,
+   "name": "e9c117c4941086d0bfa8.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-short-m1.glb.gz": {
+   "sha256": "1d03cb32151894bc5035b6fe2b540ac719bc8f04fd955c6bf054ce3ef728d41d",
+   "bytes": 22934,
+   "name": "1d03cb32151894bc5035.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-short-m2.glb.gz": {
+   "sha256": "5ee2526ec6d160dff1621942ac01454ea19218179279eb721da535f394ca0e52",
+   "bytes": 22722,
+   "name": "5ee2526ec6d160dff162.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-side-part-f1.glb.gz": {
+   "sha256": "b16a4c5e18730259a454aa5a493d737f4714cc1c1f423b066b9205cfe817819b",
+   "bytes": 22185,
+   "name": "b16a4c5e18730259a454.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-side-part-m-slim.glb.gz": {
+   "sha256": "06ece4ede925bf02600a7e2500c1b50264d23842b536c1436c7737d2f3953d6f",
+   "bytes": 23442,
+   "name": "06ece4ede925bf02600a.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-side-part-m1.glb.gz": {
+   "sha256": "50ea953ceaef853209e7bd6493f13239cbdf8c6702188f6fc3c79ffead872f35",
+   "bytes": 22835,
+   "name": "50ea953ceaef853209e7.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-side-part-m2.glb.gz": {
+   "sha256": "0ef61cf1e60d3064602f35b316744b0ab80d35647bff13c149bcebb04c07912b",
+   "bytes": 22959,
+   "name": "0ef61cf1e60d3064602f.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-slick-back-f1.glb.gz": {
+   "sha256": "5e4cd379d1ded9ae067b02035f24eacb06bc79967934d2ca88c466b8c595a017",
+   "bytes": 22385,
+   "name": "5e4cd379d1ded9ae067b.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-slick-back-m-ath.glb.gz": {
+   "sha256": "1d774e9f806bdb577c970b2d161b53becfaaec1f2e3ac9da2d746a6681b80eba",
+   "bytes": 24137,
+   "name": "1d774e9f806bdb577c97.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-slick-back-m1.glb.gz": {
+   "sha256": "7e643b73ff0719b44b8170fa0d1c0e016dc85548634d83892ed02c3951bf5474",
+   "bytes": 23038,
+   "name": "7e643b73ff0719b44b81.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-slick-back-m2.glb.gz": {
+   "sha256": "3567e718f18064680e526c94b54455471c9b8ec421a8748d56e1c3092ba05f65",
+   "bytes": 22536,
+   "name": "3567e718f18064680e52.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-topknot-f1.glb.gz": {
+   "sha256": "1a487422526fc09284d2e788f451e09a18345b4849c659e4b83841bafecfd686",
+   "bytes": 90786,
+   "name": "1a487422526fc09284d2.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-topknot-m1.glb.gz": {
+   "sha256": "c39b559f87081e55037aa8a1744dfe88689648f3d2b8f7f364864317ca8be132",
+   "bytes": 88277,
+   "name": "c39b559f87081e55037a.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-twin-braids-f1.glb.gz": {
+   "sha256": "70849f474b6cbbdca89951c5e104a9fe17479a874f5d1d363a80d41a8b9866a1",
+   "bytes": 145775,
+   "name": "70849f474b6cbbdca899.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-twin-braids-m1.glb.gz": {
+   "sha256": "2d4568e6832d16d311011fa701dfbd3c36c57ceda0af1dfcb9022d64c220d0dd",
+   "bytes": 138643,
+   "name": "2d4568e6832d16d31101.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-undercut-f1.glb.gz": {
+   "sha256": "7761c2faa020f76c7ceaa680577fe54aeeba310977722ce6c6cea9fe12bd5fba",
+   "bytes": 22157,
+   "name": "7761c2faa020f76c7cea.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-undercut-m-ath.glb.gz": {
+   "sha256": "a38e967f8fabd0ab2a522e30f9de0c1810ca5a64f169dc268c675293d9c8368b",
+   "bytes": 24534,
+   "name": "a38e967f8fabd0ab2a52.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-undercut-m-slim.glb.gz": {
+   "sha256": "a2bf11554e0202ab6ea433acd0696b701da73173f73c5a55c9001956df8aac1e",
+   "bytes": 22988,
+   "name": "a2bf11554e0202ab6ea4.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-undercut-m1.glb.gz": {
+   "sha256": "62ba3305527b37e3420028bea7cd44b13c92d6bf171059790fc707ad8e7ca025",
+   "bytes": 22988,
+   "name": "62ba3305527b37e34200.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-undercut-m2.glb.gz": {
+   "sha256": "6f64f0a4d8e4f7f3193418df0cfb924ae187c9df61c1cb1a611bc8b79473ec18",
+   "bytes": 22528,
+   "name": "6f64f0a4d8e4f7f31934.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-wavy-mid-f-tall.glb.gz": {
+   "sha256": "e656d06e4c703d905e8521265ae9ebde11684be7041f74d2c0b7d4226045c84c",
+   "bytes": 165673,
+   "name": "e656d06e4c703d905e85.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-wavy-mid-f1.glb.gz": {
+   "sha256": "5c6a629d43daf2b93bd7b26e2e2fdb21e0c6dc1166fd2f0f1a5e373bb4fe42e1",
+   "bytes": 164760,
+   "name": "5c6a629d43daf2b93bd7.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-cards-wavy-mid-m1.glb.gz": {
+   "sha256": "bb7beb19cc7580ae5f3c7e73a5fa4a60155328f9e838f015830659dc183ed6c0",
+   "bytes": 170711,
+   "name": "bb7beb19cc7580ae5f3c.glb.gz"
+  },
   "web/assets/game/chars/people-hair-f1.glb.gz": {
    "sha256": "1b3c428fe61410d945dee51134c65bceb6410cbdc31f01b930639dcf32d152f4",
    "bytes": 175194,
@@ -36,6 +441,241 @@
    "sha256": "aa89855a5896a6600a3d0898062de36a4373c354b1ab29202661f432b141520e",
    "bytes": 183932,
    "name": "aa89855a5896a6600a3d.glb.gz"
+  },
+  "web/assets/game/chars/people-hmong_f.glb.gz": {
+   "sha256": "93911d88f06220598bbb8036b2a8bd3c44faa06f4fab19e08a3309156e4c8034",
+   "bytes": 178410,
+   "name": "93911d88f06220598bbb.glb.gz"
+  },
+  "web/assets/game/chars/people-hmong_m.glb.gz": {
+   "sha256": "777e203e4777dbc6a682fb4b79c86052d0177b5fdfe9406faeaae2030632bb58",
+   "bytes": 121997,
+   "name": "777e203e4777dbc6a682.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1.glb.gz": {
+   "sha256": "ab780de9f8fe0fc0ecd7b889c4b1d55475a874a5966c8efb7cf6d9aa07fcc7f5",
+   "bytes": 129367,
+   "name": "ab780de9f8fe0fc0ecd7.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1b.glb.gz": {
+   "sha256": "b42bb041ef8662da54d1b4d59d41363387b0c7795361250f42fa698a9a1c5b26",
+   "bytes": 124265,
+   "name": "b42bb041ef8662da54d1.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1c.glb.gz": {
+   "sha256": "78d0a995e1a92e12743df44a19807fcb3a584cc92ea1e60d8e69013389bc6eea",
+   "bytes": 131389,
+   "name": "78d0a995e1a92e12743d.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1d.glb.gz": {
+   "sha256": "b058defa909175982190cab20b21c996ee0641d3c0f595b61f5e649552e988c9",
+   "bytes": 138232,
+   "name": "b058defa909175982190.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1e.glb.gz": {
+   "sha256": "71280ef56b6cc7757e42733188836717d6b3d9a6603df6ecdc1763ccc1ab3b7e",
+   "bytes": 137152,
+   "name": "71280ef56b6cc7757e42.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1f.glb.gz": {
+   "sha256": "5b374f91777a334a7243535ededf8ac8faa4547eaec6733af4044419f93b71c6",
+   "bytes": 125802,
+   "name": "5b374f91777a334a7243.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1g.glb.gz": {
+   "sha256": "07cf6705183fd890a8677576764be6897a2aeb1969ee4bcab393163ac6b2cdea",
+   "bytes": 132435,
+   "name": "07cf6705183fd890a867.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1h.glb.gz": {
+   "sha256": "d03900fe4aad0b434b621182b9c22ac01123c14817927184c4a1c698d51d0206",
+   "bytes": 134858,
+   "name": "d03900fe4aad0b434b62.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1i.glb.gz": {
+   "sha256": "c777ccf0a0b142650ed9996d054f7ed35262f8bc1182b51cdc7ef7a2ba26c7ad",
+   "bytes": 132449,
+   "name": "c777ccf0a0b142650ed9.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1j.glb.gz": {
+   "sha256": "99d34e9367f4e19e7d21e5262f734f79412f8176d8a5d4a813dbf0a8caeef8a6",
+   "bytes": 131688,
+   "name": "99d34e9367f4e19e7d21.glb.gz"
+  },
+  "web/assets/game/chars/people-lod1k.glb.gz": {
+   "sha256": "77a414b7cea32ae69cda62a81cd983579f3ab2c4ad8c3db2168e5983e0171556",
+   "bytes": 90461,
+   "name": "77a414b7cea32ae69cda.glb.gz"
+  },
+  "web/assets/game/chars/people-man.glb.gz": {
+   "sha256": "314da24b31fdd8cece8bf2dab42505d3c50f1dbd30ef15dba3a8b6619513ce64",
+   "bytes": 116509,
+   "name": "314da24b31fdd8cece8b.glb.gz"
+  },
+  "web/assets/game/chars/people-mechanic.glb.gz": {
+   "sha256": "c89fe775c54f253d7ee796f62b4f803495169ee4c102424777bf46d4fee9bdb3",
+   "bytes": 187753,
+   "name": "c89fe775c54f253d7ee7.glb.gz"
+  },
+  "web/assets/game/chars/people-militia.glb.gz": {
+   "sha256": "6f4dc826893b97c5f1e72a66d91b4833ce66fcb74f5d44e8a9804461e5c0768c",
+   "bytes": 157861,
+   "name": "6f4dc826893b97c5f1e7.glb.gz"
+  },
+  "web/assets/game/chars/people-monk.glb.gz": {
+   "sha256": "65a34d30eb167e6aca6bad006f8637b76ae1ab130c460cca761e9a61aaa9b761",
+   "bytes": 143449,
+   "name": "65a34d30eb167e6aca6b.glb.gz"
+  },
+  "web/assets/game/chars/people-monk_khmer.glb.gz": {
+   "sha256": "e90ac1fb1951ee042f5ce6550b0574d06d34e0d8e52b212b873d5370a685d0b9",
+   "bytes": 133975,
+   "name": "e90ac1fb1951ee042f5c.glb.gz"
+  },
+  "web/assets/game/chars/people-nurse.glb.gz": {
+   "sha256": "a0e6a0b5c891ccd75764d8068336a5e26cb241d65e092cd8afc1aa76b5d4b741",
+   "bytes": 190348,
+   "name": "a0e6a0b5c891ccd75764.glb.gz"
+  },
+  "web/assets/game/chars/people-office.glb.gz": {
+   "sha256": "b5288f5a42094cd046c19394be064bacee852aea41c6d0ce2f15d68615f94251",
+   "bytes": 127304,
+   "name": "b5288f5a42094cd046c1.glb.gz"
+  },
+  "web/assets/game/chars/people-office_f.glb.gz": {
+   "sha256": "23cf59886ff465902bd39fc4f81673b05436aaaab3706d81dcf86e943c1b2b86",
+   "bytes": 118506,
+   "name": "23cf59886ff465902bd3.glb.gz"
+  },
+  "web/assets/game/chars/people-pharmacist.glb.gz": {
+   "sha256": "3f55172ef20707b363000f3fed56b4412064477bc7cf4dd18bdc273f28aaf576",
+   "bytes": 187273,
+   "name": "3f55172ef20707b36300.glb.gz"
+  },
+  "web/assets/game/chars/people-police.glb.gz": {
+   "sha256": "85d47eb9ff4a8a2c25ec87414dbee60c0b5ca74c99021f3453df6d722d539f7a",
+   "bytes": 146879,
+   "name": "85d47eb9ff4a8a2c25ec.glb.gz"
+  },
+  "web/assets/game/chars/people-porter.glb.gz": {
+   "sha256": "21ec18853894731f6bdea273411d6bc31c4646d4c41c7463e487d1c441376df6",
+   "bytes": 173037,
+   "name": "21ec18853894731f6bde.glb.gz"
+  },
+  "web/assets/game/chars/people-pyjama_f.glb.gz": {
+   "sha256": "270752c65eb72064f64259182832f51c0a1c45ef7b1f4f882303e6fbb6c5c8ed",
+   "bytes": 104822,
+   "name": "270752c65eb72064f642.glb.gz"
+  },
+  "web/assets/game/chars/people-rider.glb.gz": {
+   "sha256": "cc225b286562706fcff0ceaeb6d5f18cf27138af5ebac0195b1dcafae7e3c2c9",
+   "bytes": 120496,
+   "name": "cc225b286562706fcff0.glb.gz"
+  },
+  "web/assets/game/chars/people-sanitation.glb.gz": {
+   "sha256": "e190af63f4e441e360e26dec279be3b1d73d9babf57b04f8f404cfbeb945e4a5",
+   "bytes": 182015,
+   "name": "e190af63f4e441e360e2.glb.gz"
+  },
+  "web/assets/game/chars/people-school_boy.glb.gz": {
+   "sha256": "fe4792b16bf8683a6c1dc641778c9a2e7ffdc30889f11b1e38ae8663bbe02ccb",
+   "bytes": 126894,
+   "name": "fe4792b16bf8683a6c1d.glb.gz"
+  },
+  "web/assets/game/chars/people-shipper.glb.gz": {
+   "sha256": "c51f40e321d4423fa3ecbef47677ab272805dde274ffaf705dd4faea555d4be4",
+   "bytes": 139595,
+   "name": "c51f40e321d4423fa3ec.glb.gz"
+  },
+  "web/assets/game/chars/people-shorts_m.glb.gz": {
+   "sha256": "fc2af5a64ef7525416c6c73118a9c85ac09d611bc107f947cfd6141e597f4696",
+   "bytes": 110799,
+   "name": "fc2af5a64ef7525416c6.glb.gz"
+  },
+  "web/assets/game/chars/people-soldier.glb.gz": {
+   "sha256": "16445325b51022d175306c334701676e82840ded36e255dcb35c8c388a33969e",
+   "bytes": 165547,
+   "name": "16445325b51022d17530.glb.gz"
+  },
+  "web/assets/game/chars/people-student_aodai.glb.gz": {
+   "sha256": "1651837aa04027c72ce00c86b440c294f4685390d0b801a4a233fc88a31d09be",
+   "bytes": 143618,
+   "name": "1651837aa04027c72ce0.glb.gz"
+  },
+  "web/assets/game/chars/people-sunjacket_f.glb.gz": {
+   "sha256": "c829f04af5404f0a4c6199ea1b8146e7fec9ab927076c8e65dabca58d53b76b2",
+   "bytes": 134778,
+   "name": "c829f04af5404f0a4c61.glb.gz"
+  },
+  "web/assets/game/chars/people-taxi_driver.glb.gz": {
+   "sha256": "6c577574b5f5a3101138fd0f42802e4e1bbc7ece801b6f58e9f0aa7127c3c68e",
+   "bytes": 138499,
+   "name": "6c577574b5f5a3101138.glb.gz"
+  },
+  "web/assets/game/chars/people-tay_f.glb.gz": {
+   "sha256": "0aa06aeba58c8d7e8b6d990164dbeac6340ed6d63dc0ff9d2f572829cf2d8b5f",
+   "bytes": 141083,
+   "name": "0aa06aeba58c8d7e8b6d.glb.gz"
+  },
+  "web/assets/game/chars/people-teacher_f.glb.gz": {
+   "sha256": "86a4fcfea05c0a5e96f99f589d5e2560513ddeea70ee533577435d2c16d04a70",
+   "bytes": 144072,
+   "name": "86a4fcfea05c0a5e96f9.glb.gz"
+  },
+  "web/assets/game/chars/people-teacher_m.glb.gz": {
+   "sha256": "a98d80f959129de72121bdf9d06c1782fb1e8da87001db0c1999d695f87dbed0",
+   "bytes": 141423,
+   "name": "a98d80f959129de72121.glb.gz"
+  },
+  "web/assets/game/chars/people-tech_dev.glb.gz": {
+   "sha256": "c2e332dbefc32a2e22839de9b51e3cbb3dfe291af4758112308ac3de9ae1befc",
+   "bytes": 187695,
+   "name": "c2e332dbefc32a2e2283.glb.gz"
+  },
+  "web/assets/game/chars/people-thai_f.glb.gz": {
+   "sha256": "b6b36b7637b472cd5e453c066d6aa6d528dd9390b03288306d1daf4732199ebc",
+   "bytes": 144349,
+   "name": "b6b36b7637b472cd5e45.glb.gz"
+  },
+  "web/assets/game/chars/people-tour_guide.glb.gz": {
+   "sha256": "890b575a449d4b1daa7168d6747b8ea8a4f80668de2e9d68a73cbda74cffd632",
+   "bytes": 163032,
+   "name": "890b575a449d4b1daa71.glb.gz"
+  },
+  "web/assets/game/chars/people-univ_student.glb.gz": {
+   "sha256": "741fe911019789682569ad811e92333aa1443f5326c3b5b2990e5ebd61d4cfde",
+   "bytes": 182816,
+   "name": "741fe911019789682569.glb.gz"
+  },
+  "web/assets/game/chars/people-vendor.glb.gz": {
+   "sha256": "b7651c903638866b1e89629a4d2dc8ffba1706c8e0ce1f7106a78ebc3e007719",
+   "bytes": 134047,
+   "name": "b7651c903638866b1e89.glb.gz"
+  },
+  "web/assets/game/chars/people-vendor_ganh.glb.gz": {
+   "sha256": "e79f469af6536f37fd4e67fad3176c470592aab61fd7097604eb173f5038fc60",
+   "bytes": 161854,
+   "name": "e79f469af6536f37fd4e.glb.gz"
+  },
+  "web/assets/game/chars/people-winter_m.glb.gz": {
+   "sha256": "cca0f63f31c0b1f89e098a604f360b5519d5747ba241a41c30d7fd962eb141a7",
+   "bytes": 126146,
+   "name": "cca0f63f31c0b1f89e09.glb.gz"
+  },
+  "web/assets/game/chars/people-woman.glb.gz": {
+   "sha256": "7753efddc00d654195afadc45fe9fca96b03911a34145b39079d6a05413920d7",
+   "bytes": 113700,
+   "name": "7753efddc00d654195af.glb.gz"
+  },
+  "web/assets/game/chars/people-worker.glb.gz": {
+   "sha256": "7cfa94cb441aa3294a673fa3f79f40c93ddb2c0d7c5814ec80aebbd5eb562434",
+   "bytes": 175237,
+   "name": "7cfa94cb441aa3294a67.glb.gz"
+  },
+  "web/assets/game/chars/people-xeom_driver.glb.gz": {
+   "sha256": "a4eae7af8e9e2fd5479870f71c194089252016007d7578fb657b19a6f44532e7",
+   "bytes": 136843,
+   "name": "a4eae7af8e9e2fd54798.glb.gz"
   },
   "web/assets/game/chars/tex/fabric_m.ktx2": {
    "sha256": "cba4c1f908f958e71ff5f7f4f83447a77e5fcffa9ddb5ddb32f98157c0b74ccf",

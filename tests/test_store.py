@@ -225,14 +225,19 @@ class WebBinariesTest(unittest.TestCase):
             (root / "data").mkdir()
             (root / "web/assets/game/tex").mkdir(parents=True)
             ignored_new = root / "web/assets/game/tex/trim_new.ktx2"
+            ignored_small = root / "web/assets/game/chars/people-small.glb.gz"
+            ignored_small.parent.mkdir(parents=True, exist_ok=True)
             small_new = root / "web/assets/game/tex/tiny.webp"
             body_new = os.urandom(store.WEB_MIN + 42)
+            body_small = b"small-char-pack"
             ignored_new.write_bytes(body_new)
+            ignored_small.write_bytes(body_small)
             small_new.write_bytes(b"small")
 
-            # Seed .gitignore with ignored_new and a missing R2-hosted file (cdn_only), plus obsolete entry only in old manifest
+            # Seed .gitignore with ignored_new, small ignored char pack, and a missing R2-hosted file (cdn_only)
             (root / ".gitignore").write_text(
                 "/web/assets/game/tex/trim_new.ktx2\n"
+                "/web/assets/game/chars/people-small.glb.gz\n"
                 "/web/assets/game/cdn_only.glb.gz\n"
             )
             (root / "data/web-assets.json").write_text(json.dumps({
@@ -246,6 +251,8 @@ class WebBinariesTest(unittest.TestCase):
             man = store.web_scan(root)["files"]
             self.assertIn("web/assets/game/tex/trim_new.ktx2", man)
             self.assertEqual(man["web/assets/game/tex/trim_new.ktx2"]["bytes"], len(body_new))
+            self.assertIn("web/assets/game/chars/people-small.glb.gz", man)
+            self.assertEqual(man["web/assets/game/chars/people-small.glb.gz"]["bytes"], len(body_small))
             self.assertNotIn("web/assets/game/tex/tiny.webp", man)
             self.assertIn("web/assets/game/cdn_only.glb.gz", man, "R2-hosted .gitignore entry missing locally stays listed")
             self.assertNotIn("web/assets/game/obsolete_deleted.webp", man, "deleted entry absent from disk and .gitignore is pruned")

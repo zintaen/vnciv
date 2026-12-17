@@ -1502,10 +1502,10 @@ def _postprocess_npc_maps(cid: str, maps: dict[str, bytes]) -> dict[str, bytes]:
         vs = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
         cov = arr[..., 0] > 0.03
 
-        # Hair UV zone (0.805..0.985, 0.132..0.345): matte hair 0.74 instead of glossy 0.44
+        # Hair UV zone (0.805..0.985, 0.132..0.345): natural keratin sheen 0.48..0.58 instead of flat chalkboard 0.74..0.84
         m_hair = cov & (us >= 0.798) & (us <= 0.992) & (vs >= 0.125) & (vs <= 0.352)
         if np.any(m_hair):
-            arr[..., 1] = np.where(m_hair, np.clip(np.maximum(arr[..., 1], 0.74), 0.72, 0.84), arr[..., 1])
+            arr[..., 1] = np.where(m_hair, np.clip(arr[..., 1] * 0.65 + 0.18, 0.46, 0.58), arr[..., 1])
 
         # Shoes UV zone (0.805..0.985, 0.362..0.545): satin leather/rubber 0.46 instead of wet 0.28
         m_shoes = cov & (us >= 0.798) & (us <= 0.992) & (vs >= 0.355) & (vs <= 0.552)
@@ -1517,8 +1517,11 @@ def _postprocess_npc_maps(cid: str, maps: dict[str, bytes]) -> dict[str, bytes]:
         if np.any(m_skin):
             arr[..., 1] = np.where(m_skin & (arr[..., 1] < 0.55), 0.57, arr[..., 1])
 
-        # Silk garments in upper/lower cloth zones (0.500..0.792, 0.208..0.992): rich woven satin 0.66 instead of plastic 0.46
-        m_cloth_silk = cov & (us >= 0.498) & (us <= 0.792) & (vs >= 0.205) & (vs <= 0.992)
+        # Silk garments & non-metallic cloth trims/sashes: woven satin 0.66 instead of plastic 0.46
+        m_cloth_silk = cov & (
+            ((us >= 0.498) & (us <= 0.792) & (vs >= 0.205) & (vs <= 0.992))
+            | ((us >= 0.798) & (us <= 0.992) & (vs >= 0.555) & (vs <= 0.992) & (arr[..., 2] < 0.25))
+        )
         if np.any(m_cloth_silk):
             arr[..., 1] = np.where(m_cloth_silk & (arr[..., 1] < 0.62), 0.66, arr[..., 1])
 
@@ -1526,6 +1529,227 @@ def _postprocess_npc_maps(cid: str, maps: dict[str, bytes]) -> dict[str, bytes]:
         rgb_u8 = np.clip(arr[::-1, :, :3] * 255.0 + 0.5, 0, 255).astype(np.uint8)
         maps["orm"] = p6.encode_webp_bytes(rgb_u8, quality=92)
     return maps
+
+
+def _feather_hairline_rims(D, HU) -> None:
+    """Taper border vertices of hair & hair_scalp_fill flush onto skull skin so no 3mm swim-cap step appears."""
+    from mathutils import Vector
+
+    skin_ps = [p for p in D.pieces if p.name == "skin"]
+    hair_ps = [p for p in D.pieces if p.name in ("hair", "hair_scalp_fill")]
+    if not skin_ps or not hair_ps:
+        return
+    sk_bvh, _, _, _ = _build_bvh_and_weights(skin_ps)
+    if sk_bvh is None:
+        return
+    for hp in hair_ps:
+        if len(hp.V) < 4 or len(hp.F) == 0:
+            continue
+        ring = HU.border_rings(len(hp.V), hp.F, 2)
+        if not ((ring <= 1).any()):
+            continue
+        V_new = np.array(hp.V, dtype=np.float32, copy=True)
+        changed = False
+        for i in range(len(V_new)):
+            r_i = int(ring[i])
+            if r_i > 1:
+                continue
+            loc, nrm, _, dist = sk_bvh.find_nearest(Vector(V_new[i]))
+            if loc is None or dist > 0.014:
+                continue
+            lp = np.array([float(loc.x), float(loc.y), float(loc.z)], dtype=np.float32)
+            ln = np.array([float(nrm.x), float(nrm.y), float(nrm.z)], dtype=np.float32)
+            ln /= max(float(np.linalg.norm(ln)), 1e-6)
+            sd = float(np.dot(V_new[i] - lp, ln))
+            tgt = -0.00025 if r_i == 0 else 0.0010
+            if -0.004 < sd < 0.008 and abs(sd - tgt) > 0.0002:
+                V_new[i] = lp + ln * tgt
+                changed = True
+        if changed:
+            hp.V = V_new
+
+
+def _stabilize_lower_body_layers(D, HU) -> None:
+    """Enforce clean rest-pose nesting across skin < trousers < skirt/apron/coat_skirt and tuck calf border pokes."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    skin_ps = [p for p in D.pieces if p.name == "skin"]
+    tr_ps = [p for p in D.pieces if p.name == "trousers"]
+    band_ps = [p for p in D.pieces if p.name == "band"]
+    if not skin_ps:
+        return
+
+    # 1. Trunk/leg skin BVH (excludes arms/hands and lower feet)
+    sk_verts, sk_polys = [], []
+    sk_off = 0
+    for sp in skin_ps:
+        if len(sp.V) == 0:
+            continue
+        m_sk = (sp.V[:, 1] >= 0.075) & (sp.V[:, 1] <= D.y["waist"] + 0.08)
+        if sp.src is not None:
+            m_sk &= (D.arm[sp.src] < 0.42)
+        ps = [[int(vi) + sk_off for vi in f] for f in sp.F if all(m_sk[vi] for vi in f)]
+        if ps:
+            sk_verts.extend(Vector(v) for v in sp.V)
+            sk_polys.extend(ps)
+            sk_off += len(sp.V)
+    skin_bvh = BVHTree.FromPolygons(sk_verts, sk_polys) if sk_polys else None
+    if skin_bvh is None:
+        return
+
+    # Compute pelvis center from lower trunk skin
+    pelvis_pts = np.vstack([p.V[(p.V[:, 1] > D.y["hip"] - 0.06) & (p.V[:, 1] < D.y["waist"] + 0.04)] for p in skin_ps if len(p.V)])
+    cz_p = float(pelvis_pts[:, 2].mean()) if len(pelvis_pts) else float(D.neck_z)
+
+    # 2. Push crushed trouser vertices cleanly >= +4.8mm outside bare hip/thigh/calf skin (fixes farmer hip pokes)
+    for tp in tr_ps:
+        if len(tp.V) == 0 or len(tp.F) == 0:
+            continue
+        V_t = np.array(tp.V, dtype=np.float32, copy=True)
+        Nt = HU.vnormals(V_t, tp.F)
+        ch = False
+        for i in range(len(V_t)):
+            loc, nrm, _, dist = skin_bvh.find_nearest(Vector(V_t[i]))
+            if loc is None or dist > 0.022:
+                continue
+            lp = np.array([float(loc.x), float(loc.y), float(loc.z)], dtype=np.float32)
+            ln = np.array([float(nrm.x), float(nrm.y), float(nrm.z)], dtype=np.float32)
+            ln /= max(float(np.linalg.norm(ln)), 1e-6)
+            if float(np.dot(Nt[i], ln)) < 0.35:
+                continue
+            sd = float(np.dot(V_t[i] - lp, ln))
+            if sd < 0.0046:
+                V_t[i] = lp + ln * 0.0048
+                ch = True
+        if ch:
+            tp.V = V_t
+
+    # 3. Tuck bare shin/ankle/waist skin poking through trouser/rolled cuffs (fixes farmer 24 shin tris)
+    cov_tr_ps = tr_ps + [bp for bp in band_ps if len(bp.V) and float(np.asarray(bp.V)[:, 1].max()) < D.y["waist"] + 0.02]
+    tr_bvh, _, _, _ = _build_bvh_and_weights(cov_tr_ps)
+    if tr_bvh is not None and cov_tr_ps:
+        tr_y_all = np.concatenate([np.asarray(p.V, dtype=np.float32)[:, 1] for p in cov_tr_ps])
+        tr_y_min = float(tr_y_all.min())
+        tr_y_max = float(tr_y_all.max())
+        for sp in skin_ps:
+            if len(sp.V) == 0 or len(sp.F) == 0:
+                continue
+            V_sk = np.array(sp.V, dtype=np.float32, copy=True)
+            Ns = HU.vnormals(V_sk, sp.F)
+            is_arm = (D.arm[sp.src] >= 0.42) if sp.src is not None else np.zeros(len(V_sk), bool)
+            ch = False
+            for i in range(len(V_sk)):
+                if is_arm[i] or V_sk[i, 1] < tr_y_min - 0.004 or V_sk[i, 1] > tr_y_max - 0.004:
+                    continue
+                loc, nrm, _, dist = tr_bvh.find_nearest(Vector(V_sk[i]))
+                if loc is None or dist > 0.018:
+                    continue
+                lp = np.array([float(loc.x), float(loc.y), float(loc.z)], dtype=np.float32)
+                ln = np.array([float(nrm.x), float(nrm.y), float(nrm.z)], dtype=np.float32)
+                ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                if float(np.dot(Ns[i], ln)) < 0.35:
+                    continue
+                sd = float(np.dot(V_sk[i] - lp, ln))
+                if sd > -0.0028:
+                    V_sk[i] = lp - ln * 0.0034
+                    ch = True
+            if ch:
+                sp.V = V_sk
+
+    # 4. Nest trousers cleanly (-4.2mm) inside covering outer drapes (coat_skirt, skirt, apron, long top)
+    outer_candidates = []
+    for p in D.pieces:
+        if p.name in ("coat_skirt", "skirt", "apron", "panel_f", "panel_b"):
+            outer_candidates.append(p)
+        elif p.name == "top" and len(p.V) and float(np.asarray(p.V)[:, 1].min()) < D.y["waist"] - 0.025:
+            outer_candidates.append(p)
+    if not outer_candidates or not tr_ps:
+        return
+
+    out_verts, out_polys = [], []
+    out_off = 0
+    for op in outer_candidates:
+        if len(op.V) == 0:
+            continue
+        m_o = (D.arm[op.src] < 0.42) if (op.name == "top" and op.src is not None) else np.ones(len(op.V), bool)
+        m_o &= (np.asarray(op.V)[:, 1] <= D.y["waist"] + 0.03)
+        ps = [[int(vi) + out_off for vi in f] for f in op.F if all(m_o[vi] for vi in f)]
+        if ps:
+            out_verts.extend(Vector(v) for v in op.V)
+            out_polys.extend(ps)
+            out_off += len(op.V)
+    out_bvh = BVHTree.FromPolygons(out_verts, out_polys) if out_polys else None
+    if out_bvh is None:
+        return
+
+    out_y_all = np.concatenate([
+        np.asarray(p.V, dtype=np.float32)[((D.arm[p.src] < 0.42) if (p.name == "top" and p.src is not None) else np.ones(len(p.V), bool)), 1]
+        for p in outer_candidates if len(p.V)
+    ])
+    if len(out_y_all) == 0:
+        return
+    y_out_lo = float(out_y_all.min()) + 0.008
+    y_out_hi = min(float(out_y_all.max()), D.y["waist"] + 0.025)
+
+    for tp in tr_ps:
+        if len(tp.V) == 0:
+            continue
+        V_t = np.array(tp.V, dtype=np.float32, copy=True)
+        ch = False
+        push_reqs: list[tuple[np.ndarray, float]] = []
+        for i in range(len(V_t)):
+            vy = float(V_t[i, 1])
+            if vy < y_out_lo or vy > y_out_hi:
+                continue
+            dx, dz = float(V_t[i, 0]), float(V_t[i, 2]) - cz_p
+            r_v = math.hypot(dx, dz)
+            if r_v < 0.045:
+                continue
+            ux, uz = dx / r_v, dz / r_v
+            org = Vector((ux * 0.45, vy, cz_p + uz * 0.45))
+            d_in = Vector((-ux, 0.0, -uz))
+            hit, _, _, _ = out_bvh.ray_cast(org, d_in, 0.42)
+            if hit is None or abs(float(hit.y) - vy) > 0.032:
+                continue
+            r_out = math.hypot(float(hit.x), float(hit.z) - cz_p)
+            if r_out < 0.045 or r_v <= r_out - 0.0040:
+                continue
+            hs, _, _, _ = skin_bvh.ray_cast(org, d_in, 0.42)
+            r_skin = math.hypot(float(hs.x), float(hs.z) - cz_p) if hs is not None else 0.0
+            r_lim = r_out - 0.0044
+            if r_lim >= r_skin + 0.0040:
+                V_t[i, 0] = ux * r_lim
+                V_t[i, 2] = cz_p + uz * r_lim
+                ch = True
+            else:
+                r_tr = r_skin + 0.0042
+                V_t[i, 0] = ux * r_tr
+                V_t[i, 2] = cz_p + uz * r_tr
+                ch = True
+                push_reqs.append((np.array([float(hit.x), float(hit.y), float(hit.z)], dtype=np.float32), r_tr + 0.0046))
+        if ch:
+            tp.V = V_t
+        if push_reqs:
+            for op in outer_candidates:
+                if len(op.V) == 0:
+                    continue
+                V_o = np.array(op.V, dtype=np.float32, copy=True)
+                m_trunk = (D.arm[op.src] < 0.42) if (op.name == "top" and op.src is not None) else np.ones(len(V_o), bool)
+                ch_o = False
+                for pt_hit, r_min_o in push_reqs:
+                    d2 = ((V_o - pt_hit) ** 2).sum(axis=1)
+                    near = np.nonzero(m_trunk & (d2 < 0.032 ** 2))[0]
+                    for j in near:
+                        dx_o, dz_o = float(V_o[j, 0]), float(V_o[j, 2]) - cz_p
+                        r_o = math.hypot(dx_o, dz_o)
+                        if 0.04 < r_o < r_min_o:
+                            sc_o = r_min_o / r_o
+                            V_o[j, 0] *= sc_o
+                            V_o[j, 2] = cz_p + dz_o * sc_o
+                            ch_o = True
+                if ch_o:
+                    op.V = V_o
 
 
 def build_npc_photoreal(
@@ -1550,23 +1774,22 @@ def build_npc_photoreal(
     D, _scale = CH.dress(cid, bid, fn, dict(meta))
     is_shaved = meta.get("hair") == "shaved"
     has_builtin_hair = any(p.name.startswith("hair") for p in D.pieces)
-    # Add dark hair scalp under-cap ONLY when hair is swappable; sit +0.3..1.6mm above skull so forehead/temple hairline never shows gaps
+    # Add feathered textured hair base ONLY when hair is swappable; zero bathing-cap rim step
     if not has_builtin_hair and not is_shaved and not meta.get("headwrap"):
-        sc_mask, _, _, _ = D.scalp(front=-0.006, nape=-0.012, sides=-0.003, notch_ear=False)
+        sc_mask, h_top, zf_s, zb_s = D.scalp(front=0.0040, nape=-0.006, sides=0.006, notch_ear=True)
         s_ids, s_faces = HU._sub(sc_mask, D.B.body_faces)
         if len(s_ids) and len(s_faces):
-            edge_cnt: dict[tuple[int, int], int] = {}
-            for f in s_faces:
-                nf = len(f)
-                for k in range(nf):
-                    a, b = int(f[k]), int(f[(k + 1) % nf])
-                    ek = (a, b) if a < b else (b, a)
-                    edge_cnt[ek] = edge_cnt.get(ek, 0) + 1
-            rim_vi = {vi for (a, b), c in edge_cnt.items() if c == 1 for vi in (a, b)}
-            offs = np.array([0.0016 if vi in rim_vi else 0.0028 for vi in range(len(s_ids))], dtype=np.float32)
+            ring_s = HU.border_rings(len(s_ids), s_faces, 2)
+            offs = np.where(ring_s == 0, -0.0003, np.where(ring_s == 1, 0.0010, 0.0020)).astype(np.float32)
             V_cap = D.V[s_ids] + D.N[s_ids] * offs[:, None]
             h_col = meta.get("hair_col", "#1b1714")
-            D.add_mesh("hair_scalp_fill", V_cap, s_faces, h_col, "head", mat=3, fab="cotton", ratio=1.0)
+            base_rgb = HU.hexc(h_col)
+            zc_s = 0.5 * (zf_s + zb_s)
+            az_s = np.arctan2(V_cap[:, 0], V_cap[:, 2] - zc_s)
+            up_s = np.clip((V_cap[:, 1] - (h_top - 0.11)) / 0.11, 0.0, 1.0)
+            strand_s = 0.94 + 0.06 * np.sin(az_s * 72.0) + 0.04 * np.sin(az_s * 131.0 + V_cap[:, 1] * 38.0)
+            C_cap = (base_rgb[None, :] * (0.86 + 0.16 * up_s)[:, None] * strand_s[:, None]).clip(0.0, 1.0)
+            D.add_mesh("hair_scalp_fill", V_cap, s_faces, h_col, "head", colors=C_cap, mat=3, fab="cotton", ratio=1.0)
 
     has_closed_shoes = any(p.name in ("boots", "shoes") for p in D.pieces) and not any(
         p.name in ("sneakers", "sandals", "clogs") for p in D.pieces
@@ -1576,8 +1799,10 @@ def build_npc_photoreal(
 
     lm3 = _extract_3d_landmarks(D)
     _stabilize_chest_layers(D, CH)
+    _stabilize_lower_body_layers(D, HU)
     if not is_shaved:
         _stabilize_hair_layers(D, lm3)
+        _feather_hairline_rims(D, HU)
     sub = bpy.data.collections.new(f"npc_{cid}_hi")
     col.children.link(sub)
 

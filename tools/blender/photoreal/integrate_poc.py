@@ -287,9 +287,13 @@ def _smooth_hair_and_clamp(V: np.ndarray, F: np.ndarray, scalp_pts: np.ndarray) 
 
 
 def _add_sleek_outsole_to_pieces(D, HU):
-    """Replace oversized square sole blocks with sleek, tapered sole rim tucked inside the boot silhouette."""
+    """Preserve contoured ground-flush outsoles when present; otherwise replace legacy boxy soles cleanly."""
     from garments import P, _m, bevel
     from vnkit_lib import box
+
+    existing_soles = [p for p in D.pieces if p.name == "sole"]
+    if existing_soles and min(float(np.asarray(p.V)[:, 1].min()) for p in existing_soles) <= 0.00025:
+        return
 
     D.pieces = [p for p in D.pieces if p.name != "sole"]
     B = D.B
@@ -298,10 +302,12 @@ def _add_sleek_outsole_to_pieces(D, HU):
         fp = D.V[f_idx]
         x0, x1 = float(fp[:, 0].min()), float(fp[:, 0].max())
         z0, z1 = float(fp[:, 2].min()), float(fp[:, 2].max())
-        cx, fw, fd = 0.5 * (x0 + x1), max(0.055, x1 - x0) * 0.90, max(0.15, z1 - z0) * 0.94
+        cx, fw, fd = 0.5 * (x0 + x1), max(0.06, (x1 - x0) * 1.04), max(0.16, (z1 - z0) * 1.03)
         cz = 0.5 * (z0 + z1)
-        Vs, Fs = P(bevel(box(fw * 0.82, 0.010, fd * 0.96), 0.004, 2), _m(cx, 0.0055, cz))
-        D.add_mesh("sole", Vs, Fs, "#141416", f"foot_{s}", fab="plastic", ratio=1.0)
+        Vs, Fs = P(bevel(box(fw, 0.011, fd), 0.004, 2), _m(cx, 0.0055, cz))
+        V_arr = np.asarray(Vs, dtype=float)
+        V_arr[:, 1] -= V_arr[:, 1].min()
+        D.add_mesh("sole", V_arr, Fs, "#141416", f"foot_{s}", fab="plastic", ratio=1.0)
 
 
 def build_csgt_photoreal():

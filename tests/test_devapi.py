@@ -382,6 +382,14 @@ class DevApi(unittest.TestCase):
                 b"\xff\xd8\xff\xe0real-veh-sheet",
             )
             self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=vehicle&id=xedap_thongnhat&source=target").read(),
+                b"\xff\xd8\xff\xe0real-veh-sheet",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/vehicle-ref?id=xedap_thongnhat").read(),
+                b"\xff\xd8\xff\xe0real-veh-sheet",
+            )
+            self.assertEqual(
                 urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=people&id=man&source=real").read(),
                 b"\xff\xd8\xff\xe0real-npc-sheet",
             )

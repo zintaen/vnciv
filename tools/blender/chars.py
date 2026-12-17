@@ -1253,24 +1253,32 @@ def hair(D, style, col=HAIR, cover=False, long_to=None, female=False, under_hat=
         return
     is_long_back = style in ("long", "layered_long", "bangs_long", "wavy_mid", "bob")
     is_short_m = style in ("short", "side_part", "slick_back", "undercut")
-    front = (-0.0060 if is_short_m else (-0.002 if style not in ("bun", "topknot", "slick_back") else 0.000)) + (0.002 if female else 0.0)
-    sides_h = 0.16 if under_wrap else 0.008
+    front = (0.0038 if is_short_m else (0.0020 if style not in ("bun", "topknot", "slick_back") else 0.0040)) + (0.0025 if female else 0.0)
+    sides_h = 0.16 if under_wrap else 0.012
     front_h = 0.018 if under_wrap else front
-    nape_h = 0.03 if under_wrap else (-0.02 if (female and under_hat) else (0.004 if under_hat else (-0.05 if female or is_long_back else 0.0)))
+    nape_h = 0.03 if under_wrap else (-0.016 if (female and under_hat) else (0.004 if under_hat else (-0.05 if female or is_long_back else 0.0)))
     mask, top, zf, zb = D.scalp(front=front_h, nape=nape_h, sides=sides_h, notch_ear=not under_wrap)
-    cap_off = 0.0036 if under_wrap else (0.0044 if is_short_m else (0.0046 if under_hat else 0.0054))
-    D.shell("hair", mask, col, cap_off, cover=cover, ratio=0.70)
+    cap_off = 0.0032 if under_wrap else (0.0022 if is_short_m else (0.0024 if under_hat else 0.0032))
+    D.shell("hair", mask, col, cap_off, cover=cover, ratio=0.72)
     hp = D.pieces[-1]
     zc = 0.5 * (zf + zb)
+    if not under_wrap and len(hp.V) and len(hp.F):
+        # Feather hairline borders flush/inset into scalp skin so no dark rubber swim-cap edge shows
+        ring_h = HU.border_rings(len(hp.V), hp.F, 2)
+        Nh_cap = HU.vnormals(hp.V, hp.F)
+        in_pull = np.where(ring_h == 0, -(cap_off + 0.0002), np.where(ring_h == 1, -0.45 * cap_off, 0.0))
+        hp.V = hp.V + Nh_cap * in_pull[:, None]
     up_k = np.clip((hp.V[:, 1] - (top - 0.11)) / 0.11, 0.0, 1.0)
+    az_h = np.arctan2(hp.V[:, 0], hp.V[:, 2] - zc)
+    strand_k = 0.94 + 0.05 * np.sin(az_h * 68.0) + 0.03 * np.sin(az_h * 127.0 + hp.V[:, 1] * 38.0)
     is_light = float(HU.hexc(col).mean()) > 0.42
     if style == "undercut":
-        hp.C = (hp.C * (0.82 + 0.10 * up_k)[:, None] + (1.0 - up_k)[:, None] * 0.04).clip(0.0, 1.0)
+        hp.C = (hp.C * (0.82 + 0.10 * up_k)[:, None] * strand_k[:, None] + (1.0 - up_k)[:, None] * 0.04).clip(0.0, 1.0)
     elif is_light:
-        up_s = 0.96 + 0.05 * up_k
+        up_s = (0.95 + 0.06 * up_k) * strand_k
         hp.C = (hp.C * up_s[:, None]).clip(0.0, 1.0)
     else:
-        up_s = 0.81 + 0.10 * up_k
+        up_s = (0.84 + 0.13 * up_k) * strand_k
         hp.C = (hp.C * up_s[:, None]).clip(0.0, 1.0)
     # Trim/tuck front & temple hair cap inside headwrap rim (no dark cheek triangles peeking below headscarf)
     if under_wrap:
@@ -1349,25 +1357,42 @@ def shoes(D, col=DARK):
 def sandals(D, col="#3b2f28", style="thong"):
     """Contoured anatomical Vietnamese sandal/flip-flop/quai-hậu soles, footbed & straps (strictly flush at y=0.0)."""
     B = D.B
+    sh = 0.0078 if style == "quai_hau" else 0.0068
+    y_floor = sh + 0.0018
+    y_band = sh + 0.018
     for s in ("L", "R"):
         fb = B.body[B.W18[B.body, HU.BI[f"foot_{s}"]] > 0.5]
+        # Lift plantar foot sole surface cleanly onto footbed top so bare skin never pokes through sandal bottom
+        y_f = D.V[fb, 1]
+        low_f = y_f < y_band
+        if low_f.any():
+            t_f = np.clip(y_f[low_f] / y_band, 0.0, 1.0)
+            D.V[fb[low_f], 1] = y_floor + (y_band - y_floor) * (t_f ** 1.15)
         fp = D.V[fb]
-        x0, x1 = float(fp[:, 0].min()), float(fp[:, 0].max())
+        x0, x1 = float(fp[:, 0].min()) - 0.003, float(fp[:, 0].max()) + 0.003
         z0, z1 = float(fp[:, 2].min()), float(fp[:, 2].max())
-        cx, fw, fd = 0.5 * (x0 + x1), max(0.068, (x1 - x0) * 0.98), max(0.20, (z1 - z0) + 0.008)
-        z_lo, z_hi = z0 - 0.005, z1 + 0.003
-        prof = [
-            (z_lo, 0.34 * fw),
-            (z_lo + 0.22 * fd, 0.39 * fw),
-            (z_lo + 0.44 * fd, 0.32 * fw),
-            (z_lo + 0.68 * fd, 0.49 * fw),
-            (z_lo + 0.88 * fd, 0.44 * fw),
-            (z_hi, 0.26 * fw),
-        ]
-        n_p = len(prof)
-        ring_xz = [(cx - w_i, z_i) for z_i, w_i in prof] + [(cx + w_i, z_i) for z_i, w_i in reversed(prof)]
+        cx, fw, fd = 0.5 * (x0 + x1), max(0.072, (x1 - x0) * 1.02), max(0.20, (z1 - z0) + 0.012)
+        z_lo, z_hi = z0 - 0.006, z1 + 0.006
+        low_s = fp[fp[:, 1] < y_band + 0.012]
+        if len(low_s) < 6:
+            low_s = fp
+        us_s = np.array([0.0, 0.22, 0.44, 0.68, 0.88, 1.0])
+        zs_s = z_lo + us_s * (z_hi - z_lo)
+        xl_s, xr_s = [], []
+        for k_s, zv in enumerate(zs_s):
+            sl = low_s[np.abs(low_s[:, 2] - zv) < 0.18 * (z1 - z0)]
+            if len(sl) and k_s not in (0, 5):
+                xl_s.append(min(cx - 0.34 * fw, float(sl[:, 0].min()) - 0.0035))
+                xr_s.append(max(cx + 0.34 * fw, float(sl[:, 0].max()) + 0.0035))
+            elif k_s == 0:
+                xl_s.append(cx - 0.37 * fw)
+                xr_s.append(cx + 0.37 * fw)
+            else:
+                xl_s.append(cx - 0.30 * fw)
+                xr_s.append(cx + 0.30 * fw)
+        n_p = len(zs_s)
+        ring_xz = [(xl_s[k], zs_s[k]) for k in range(n_p)] + [(xr_s[k], zs_s[k]) for k in range(n_p - 1, -1, -1)]
         m_r = len(ring_xz)
-        sh = 0.0078 if style == "quai_hau" else 0.0068
         z_mid = 0.5 * (z_lo + z_hi)
         welt_xz = [(cx + (px - cx) * 1.035, z_mid + (pz - z_mid) * 1.012) for px, pz in ring_xz]
         V_so = [(px, 0.0, pz) for px, pz in ring_xz] + [(px, sh * 0.58, pz) for px, pz in welt_xz] + [(px, sh, pz) for px, pz in ring_xz]
@@ -1384,7 +1409,7 @@ def sandals(D, col="#3b2f28", style="thong"):
         F_so.append((n_p - 1 + 2 * m_r, n_p + 2 * m_r, n_p + 1 + 2 * m_r, n_p - 2 + 2 * m_r))
         D.add_mesh("sandals", np.asarray(V_so, dtype=float), F_so, col, f"foot_{s}", fab="leather", ratio=1.0)
         # Contoured footbed insole pad
-        in_xz = [(cx - w_i * 0.82, z_i) for z_i, w_i in prof] + [(cx + w_i * 0.82, z_i) for z_i, w_i in reversed(prof)]
+        in_xz = [(0.14 * cx + 0.86 * xl_s[k], zs_s[k]) for k in range(n_p)] + [(0.14 * cx + 0.86 * xr_s[k], zs_s[k]) for k in range(n_p - 1, -1, -1)]
         V_in = [(px, sh - 0.0005, pz) for px, pz in in_xz] + [(px, sh + 0.0014, pz) for px, pz in in_xz]
         F_in = []
         for k in range(m_r):
@@ -1878,26 +1903,29 @@ def aodai(D):
     cb = _snap_on_trunk(D, [(0.0, D.y["neck"] - 0.006, D.neck_z + 0.14)], offset=0.0036, piece_names=("collar", "top"), clamp_z_front=True)[0]
     Vc, Fc = P(sphere(0.0042, 6, 4), M(*cb, 0, 0, 0, 1.0, 1.0, 0.55))
     D.add_mesh("button", Vc, Fc, "#f3efe4", "spine", mat=0)
-    y0 = y_flap + 0.012
-    top_waist = top_p.V[np.abs(top_p.V[:, 1] - y0) < 0.03]
+    y0 = y_flap + 0.014
+    top_waist = top_p.V[np.abs(top_p.V[:, 1] - y0) < 0.032]
     for nm, bk, bone in (("panel_f", False, "flap_F"), ("panel_b", True, "flap_B")):
-        V, F = drape(D, y0, 0.30, -1.04, 1.04, 0.020 if bk else 0.022, back=bk, rows=17, cols=16,
-                     widen=0.11 if bk else 0.14, below=D.arm, drape_relax=0.985)
-        # Snap top three panel rows seamlessly over the bodice waist so zero waist step or clipping occurs
+        V, F = drape(D, y0, 0.30, -1.04, 1.04, 0.017 if bk else 0.019, back=bk, rows=17, cols=16,
+                     widen=0.10 if bk else 0.13, below=D.arm, drape_relax=0.985)
+        # Snap top five panel rows with C1 Hermite transition over bodice waist so zero rear shelf occurs
         if len(top_waist):
             ctr_w = top_waist[:, [0, 2]].mean(0)
-            for row_i in range(3):
+            for row_i in range(5):
                 sl_r = V[row_i * 16:(row_i + 1) * 16]
+                u_w0 = (4 - row_i) / 4.0
+                tw = u_w0 * u_w0 * (3.0 - 2.0 * u_w0)
                 for ci in range(16):
                     p = sl_r[ci]
                     ang_p = np.arctan2(p[0] - ctr_w[0], p[2] - ctr_w[1])
                     ang_t = np.arctan2(top_waist[:, 0] - ctr_w[0], top_waist[:, 2] - ctr_w[1])
                     hit = top_waist[np.abs((ang_t - ang_p + pi) % (2 * pi) - pi) < 0.28]
                     if len(hit):
-                        r_bod = np.hypot(hit[:, 0] - ctr_w[0], hit[:, 2] - ctr_w[1]).max() + (0.0036 - 0.0008 * row_i)
-                        r_p = np.hypot(p[0] - ctr_w[0], p[2] - ctr_w[1])
-                        if r_p < r_bod:
-                            sc = r_bod / max(r_p, 1e-4)
+                        r_bod = float(np.hypot(hit[:, 0] - ctr_w[0], hit[:, 2] - ctr_w[1]).max()) + 0.0024
+                        r_p = float(np.hypot(p[0] - ctr_w[0], p[2] - ctr_w[1]))
+                        if r_p > 1e-4:
+                            r_tgt = r_p * (1.0 - tw) + max(r_p, r_bod) * tw
+                            sc = r_tgt / r_p
                             sl_r[ci, 0] = ctr_w[0] + (p[0] - ctr_w[0]) * sc
                             sl_r[ci, 2] = ctr_w[1] + (p[2] - ctr_w[1]) * sc
         Wp = np.zeros((len(V), HU.NB))  # C1-smooth hips -> flap hinge -> lower spring bone weights
@@ -1909,7 +1937,7 @@ def aodai(D):
         Wp[:, HU.BI[bone]] = (1.0 - w_hips) * (1.0 - t)
         Wp[:, HU.BI[bone + "2"]] = (1.0 - w_hips) * t
         pin = np.where(V[:, 1] > y0 - 0.04, 1.0, 0.1)
-        V2, F2, W2, C2, FU2 = drape_cloth(D, V, F, W, Wp, tint=1, fab="silk", solidify=0.0048, pin_mask=pin, cloth_sim=False, fold_amp=0.0004, apply_folds=False)
+        V2, F2, W2, C2, FU2 = drape_cloth(D, V, F, W, Wp, tint=1, fab="silk", solidify=0.0042, pin_mask=pin, cloth_sim=False, fold_amp=0.0002, apply_folds=False)
         D.add_mesh(nm, V2, F2, W, W2, colors=C2, tint=1, ratio=1.0, fab="silk", FU=FU2)
 
 
@@ -1988,38 +2016,42 @@ def red_scarf(D):
 def backpack(D):
     ys = D.y["shoulder"]
     V_tr, N_tr = _trunk_pts(D, ("top",))
-    zb_band = V_tr[np.abs(V_tr[:, 1] - (ys - 0.15)) < 0.030, 2]
+    zb_band = V_tr[np.abs(V_tr[:, 1] - (ys - 0.14)) < 0.030, 2]
     zb = float(zb_band.min()) if len(zb_band) else float(D.V[D.B.body][:, 2].min())
     zf_band = V_tr[(np.abs(V_tr[:, 1] - (ys - 0.09)) < 0.030) & (np.abs(V_tr[:, 0]) < 0.10), 2]
     zf = float(zf_band.max()) if len(zf_band) else (D.neck_z + 0.095)
-    V, F = P(hs_bevel(box(0.24, 0.31, 0.105), 0.028, 2), M(0, ys - 0.17, zb - 0.052))
+    V, F = P(hs_bevel(box(0.24, 0.30, 0.088), 0.024, 2), M(0, ys - 0.165, zb - 0.040))
     D.add_mesh("backpack", V, F, W, "spine", tint=1, fab="canvas")
-    V, F = P(hs_bevel(box(0.19, 0.125, 0.036), 0.012, 2), M(0, ys - 0.245, zb - 0.108))
+    V, F = P(hs_bevel(box(0.185, 0.120, 0.030), 0.010, 2), M(0, ys - 0.235, zb - 0.086))
     D.add_mesh("backpack_pouch", V, F, W, "spine", tint=1, fab="canvas")
-    V, F = P(box(0.15, 0.009, 0.008), M(0, ys - 0.20, zb - 0.126))
+    V, F = P(box(0.145, 0.009, 0.006), M(0, ys - 0.195, zb - 0.101))
     D.add_mesh("backpack_zip", V, F, "#c8ccd2", "spine", mat=0)
-    V, F = P(sweep([(-0.04, ys - 0.015, zb - 0.04), (-0.03, ys + 0.025, zb - 0.04), (0.0, ys + 0.035, zb - 0.04),
-                    (0.03, ys + 0.025, zb - 0.04), (0.04, ys - 0.015, zb - 0.04)], 0.008, 6), M())
+    V, F = P(sweep([(-0.036, ys - 0.025, zb - 0.032), (-0.024, ys - 0.006, zb - 0.032), (0.0, ys - 0.002, zb - 0.032),
+                    (0.024, ys - 0.006, zb - 0.032), (0.036, ys - 0.025, zb - 0.032)], 0.007, 6), M())
     D.add_mesh("backpack_handle", V, F, "#2b303a", "spine", fab="canvas")
     for sx in (1, -1):
-        V, F = P(cyl(0.026, 0.024, 0.095, 8), M(sx * 0.122, ys - 0.24, zb - 0.054))
+        V, F = P(cyl(0.024, 0.022, 0.092, 8), M(sx * 0.114, ys - 0.230, zb - 0.042))
         D.add_mesh("backpack_side", V, F, "#2b303a", "spine", fab="canvas")
-        # Smooth 10-point shoulder & ribcage-hugging strap routing cleanly around chest/underarm to lower backpack
+        # Dense 13-point shoulder & ribcage-hugging strap tucked into top & bottom pack seams
         raw_str = [
-            (sx * 0.068, ys - 0.035, zb - 0.006),
+            (sx * 0.068, ys - 0.032, zb - 0.004),
+            (sx * 0.074, ys + 0.018, zb + 0.018),
             (sx * 0.078, ys + 0.042, 0.5 * (zb + zf)),
-            (sx * 0.088, ys - 0.045, zf + 0.005),
-            (sx * 0.098, ys - 0.090, zf + 0.005),
-            (sx * 0.114, ys - 0.130, 0.5 * (zb + zf) + 0.045),
-            (sx * 0.132, ys - 0.175, 0.5 * (zb + zf) + 0.015),
-            (sx * 0.138, ys - 0.215, 0.5 * (zb + zf) - 0.015),
-            (sx * 0.128, ys - 0.250, zb + 0.020),
-            (sx * 0.108, ys - 0.278, zb - 0.006),
+            (sx * 0.084, ys - 0.015, zf - 0.008),
+            (sx * 0.090, ys - 0.055, zf + 0.004),
+            (sx * 0.098, ys - 0.095, zf + 0.004),
+            (sx * 0.110, ys - 0.130, 0.5 * (zb + zf) + 0.040),
+            (sx * 0.124, ys - 0.165, 0.5 * (zb + zf) + 0.015),
+            (sx * 0.128, ys - 0.205, 0.5 * (zb + zf) - 0.015),
+            (sx * 0.122, ys - 0.242, zb + 0.024),
+            (sx * 0.106, ys - 0.268, zb - 0.004),
         ]
-        sn_str = _snap_on_trunk(D, raw_str, offset=0.0055, piece_names=("top",))
-        V, F = P(sweep(sn_str.tolist(), 0.0065, 6), M())
+        sn_str = _snap_on_trunk(D, raw_str, offset=0.0022, piece_names=("top",))
+        sn_str[0] = np.array([sx * 0.068, ys - 0.032, zb - 0.006], dtype=float)
+        sn_str[-1] = np.array([sx * 0.106, ys - 0.268, zb - 0.006], dtype=float)
+        V, F = P(sweep(sn_str.tolist(), 0.0048, 6), M())
         D.add_mesh("backpack_strap", V, F, "#2b303a", D.nearest_w(V), fab="canvas")
-        V_c, F_c = P(hs_bevel(box(0.020, 0.022, 0.010), 0.002, 1), M(*(sn_str[3] + [0.0, 0.0, 0.004])))
+        V_c, F_c = P(hs_bevel(box(0.018, 0.020, 0.008), 0.002, 1), M(*(sn_str[5] + [0.0, 0.0, 0.003])))
         D.add_mesh("buckle", V_c, F_c, "#1e2024", D.nearest_w(V_c), fab="plastic")
 
 
@@ -2286,50 +2318,49 @@ def _woven_sash_relief(D, y_mid, cols, piece_names=("belt", "skirt", "apron", "t
 
 
 def _medical_stethoscope(D, piece_names=("top",)):
-    """Clean dual-branch clinical stethoscope draped over collar with brushed metallic chestpiece & ear tip."""
+    """Clean dual-branch clinical stethoscope draped snugly over collar with brushed metallic chestpiece & ear tip."""
     yc, zc = D.y["neck"] - 0.004, D.neck_z
     over_pieces = tuple(dict.fromkeys(("collar", "lapel", "piping", *piece_names)))
     chest_r = GM.snap_front_over(D, [
         (-0.056, yc - 0.210, zc + 0.15), (-0.062, yc - 0.170, zc + 0.15),
         (-0.064, yc - 0.125, zc + 0.15), (-0.068, yc - 0.090, zc + 0.15),
         (-0.068, yc - 0.058, zc + 0.12),
-    ], offset=0.0104, piece_names=over_pieces, z_min=D.neck_z - 0.01)
+    ], offset=0.0042, piece_names=over_pieces, z_min=D.neck_z - 0.01)
     neck_arc = _snap_on_trunk(D, [
         (-0.066, yc - 0.025, zc + 0.045), (-0.064, yc + 0.012, zc + 0.005),
         (-0.044, yc + 0.018, zc - 0.055), (0.0, yc + 0.020, zc - 0.072),
         (0.044, yc + 0.018, zc - 0.055), (0.064, yc + 0.012, zc + 0.005),
         (0.066, yc - 0.025, zc + 0.045),
-    ], offset=0.0046, piece_names=("collar", "top"))
+    ], offset=0.0028, piece_names=("collar", "top"))
     chest_l = GM.snap_front_over(D, [
         (0.068, yc - 0.058, zc + 0.12), (0.068, yc - 0.090, zc + 0.15),
         (0.062, yc - 0.125, zc + 0.15), (0.058, yc - 0.155, zc + 0.15),
         (0.052, yc - 0.185, zc + 0.15),
-    ], offset=0.0104, piece_names=over_pieces, z_min=D.neck_z - 0.01)
+    ], offset=0.0042, piece_names=over_pieces, z_min=D.neck_z - 0.01)
     over_bvh_st = GM._front_bvh(D, over_pieces)
     if over_bvh_st is not None:
         from mathutils import Vector as _Vec
-        # Clear wide steth_bell disc footprint around chest_r[0] so the bell sits cleanly over sloping lapels
         mz_bell = float(chest_r[0, 2])
         for dx_b in (-0.013, -0.006, 0.0, 0.006, 0.013):
             for dy_b in (-0.013, -0.006, 0.0, 0.006, 0.013):
                 hb, _, _, _ = over_bvh_st.ray_cast(_Vec((float(chest_r[0, 0]) + dx_b, float(chest_r[0, 1]) + dy_b, 0.5)), _Vec((0.0, 0.0, -1.0)), 1.0)
                 if hb is not None:
-                    mz_bell = max(mz_bell, float(hb.z) + 0.0072)
+                    mz_bell = max(mz_bell, float(hb.z) + 0.0028)
         chest_r[0, 2] = mz_bell
-    neck_arc = GM.lift_front_clear(neck_arc, over_bvh_st, min_gap=0.0096, z_min=D.neck_z - 0.006, y_max=yc - 0.008)
+    neck_arc = GM.lift_front_clear(neck_arc, over_bvh_st, min_gap=0.0038, z_min=D.neck_z - 0.006, y_max=yc - 0.008)
     st_pts = np.vstack([chest_r, neck_arc, chest_l])
-    V_st, F_st = P(sweep(st_pts.tolist(), 0.0044, 6), M())
-    V_st = [tuple(v) for v in GM.lift_front_clear(V_st, over_bvh_st, min_gap=0.0038, z_min=D.neck_z - 0.006, y_max=yc - 0.008)]
+    V_st, F_st = P(sweep(st_pts.tolist(), 0.0038, 6), M())
+    V_st = [tuple(v) for v in GM.lift_front_clear(V_st, over_bvh_st, min_gap=0.0018, z_min=D.neck_z - 0.006, y_max=yc - 0.008)]
     D.add_mesh("stethoscope", V_st, F_st, "#262a30", D.nearest_w(V_st), fab="plastic", ratio=1.0)
-    cp = chest_r[0] + np.array([0.0, -0.004, 0.0025])
+    cp = chest_r[0] + np.array([0.0, -0.004, 0.0014])
     M_cp = M(*cp, pi / 2 - 0.10, -0.14, 0.0)
-    V_rr, F_rr = P(cyl(0.0165, 0.0165, 0.0032, 10), M_cp)
+    V_rr, F_rr = P(cyl(0.0165, 0.0165, 0.0030, 10), M_cp)
     D.add_mesh("steth_bell", V_rr, F_rr, "#1f2328", D.nearest_w(V_rr), fab="plastic", ratio=1.0)
-    V_cp, F_cp = P(cyl(0.0142, 0.0142, 0.0042, 10), M_cp @ M(0.0, 0.0014, 0.0))
+    V_cp, F_cp = P(cyl(0.0142, 0.0142, 0.0038, 10), M_cp @ M(0.0, 0.0012, 0.0))
     D.add_mesh("steth_bell", V_cp, F_cp, "#d2d7df", D.nearest_w(V_cp), mat=0, ratio=1.0)
-    V_bl, F_bl = P(cyl(0.0060, 0.0085, 0.0045, 8), M_cp @ M(0.0, 0.0038, 0.0))
+    V_bl, F_bl = P(cyl(0.0060, 0.0085, 0.0040, 8), M_cp @ M(0.0, 0.0032, 0.0))
     D.add_mesh("steth_bell", V_bl, F_bl, "#aeb5bf", D.nearest_w(V_bl), mat=0, ratio=1.0)
-    V_ep, F_ep = P(cyl(0.0052, 0.0052, 0.010, 6), M(*chest_l[-1], 0.12, 0.0, 0.0))
+    V_ep, F_ep = P(cyl(0.0052, 0.0052, 0.009, 6), M(*chest_l[-1], 0.12, 0.0, 0.0))
     D.add_mesh("steth_tip", V_ep, F_ep, "#c6ccd4", D.nearest_w(V_ep), mat=0, ratio=1.0)
 
 
@@ -2770,7 +2801,7 @@ def c_dao_f(D):
     D.add_mesh("headwrap_bun", V, F, "#d02a2a", "head", fab="cotton")
     for k in range(5):
         a = -0.8 + 0.4 * k
-        V, F = P(sphere(0.012, 6, 4), M(0.085 * sin(a), D.y["neck"] + 0.065, zb - 0.012 + 0.032 * (1 - cos(a))))
+        V, F = P(sphere(0.012, 6, 4), M(0.064 * sin(a), top - 0.118, zb - 0.010 + 0.024 * (1 - cos(a))))
         D.add_mesh("tassel", V, F, "#e8343a", "head", fab="wool")
     shoes(D, "#17171d")
 
@@ -2881,25 +2912,33 @@ def c_tay_f(D):
       life=dict(regions=["central_coast", "mekong"], where=["village", "town", "market"], hours=[5, 19], group=[1, 3], share=0.18, people="Chăm"), face="face_f5",
       sector="agri_culture_life", label_vi="Phụ nữ Chăm")
 def c_cham_f(D):
-    shirt(D, "long", tint=1, col=W, hem=D.y["knee"] - 0.05, neck=0.02, front_drop=0.03, off=0.012, smooth=10, fab="satin")
+    shirt(D, "long", tint=1, col=W, hem=D.y["waist"] - 0.06, neck=0.02, front_drop=0.03, off=0.014, smooth=8, fab="satin")
     _embossed_silver_neckring(D, col="#e0d9c8", accent="#c9a858", tiers=1, pendant=True)
-    sash_m = D.top(D.y["hip"] - 0.02, D.y["shoulder"] + 0.015, 0.02, 0.03) & (D.V[:, 0] < 0.14)
-    D.garment("sash", sash_m, W, tint=2, off=0.015, cover=False, ratio=0.35, smooth=8, fab="brocade")
-    # Raised diagonal brocade border trim along chest sash & woven waist sash relief
-    diag_pts = _snap_on_trunk(D, [
-        (-0.075, D.y["shoulder"] + 0.04, D.neck_z + 0.04),
-        (-0.045, D.y["neck"] - 0.10, D.neck_z + 0.14),
-        (0.015, D.y["neck"] - 0.18, D.neck_z + 0.15),
-        (0.085, D.y["waist"] + 0.06, D.neck_z + 0.13),
-        (0.130, D.y["waist"] + 0.01, D.neck_z + 0.04),
-    ], offset=0.0042, piece_names=("sash", "top"))
-    V_ds, F_ds = P(sweep(diag_pts.tolist(), 0.0042, 5), M())
-    D.add_mesh("sash_trim", V_ds, F_ds, "#e2b623", D.nearest_w(V_ds), fab="brocade", ratio=1.0)
-    trousers(D, tint=0, col="#1b1c26", cuff=ANKLE + 0.06, fab="cotton")
+    # Tailored diagonal brocade Chăm sash (band over right shoulder/chest/back to left waist)
+    y_sh, y_ws, zc = D.y["shoulder"] + 0.064, D.y["waist"] - 0.006, D.neck_z
+    n_s = 14
+    f_pts = [(-0.088 * (1 - k / (n_s - 1)) + 0.140 * (k / (n_s - 1)) - 0.014 * sin(pi * k / (n_s - 1)),
+              y_sh * (1 - k / (n_s - 1)) + y_ws * (k / (n_s - 1)),
+              zc + (0.04 if k < 2 else 0.16)) for k in range(n_s)]
+    b_pts = [(0.140 * (1 - k / (n_s - 1)) - 0.088 * (k / (n_s - 1)) + 0.014 * sin(pi * k / (n_s - 1)),
+              y_ws * (1 - k / (n_s - 1)) + y_sh * (k / (n_s - 1)),
+              zc - 0.16) for k in range(1, n_s - 1)]
+    sf = _snap_on_trunk(D, f_pts, offset=0.0032, piece_names=("top",), clamp_z_front=True)
+    sb = _snap_on_trunk(D, b_pts, offset=0.0032, piece_names=("top",))
+    s_loop = np.vstack([sf, sb])
+    Vt_all, Nt_all = _trunk_pts(D, ("top",))
+    s_nrms = np.array([Nt_all[int(np.argmin(((Vt_all - pt) ** 2).sum(1)))] for pt in s_loop], dtype=float)
+    s_nrms /= np.maximum(np.linalg.norm(s_nrms, axis=1, keepdims=True), 1e-6)
+    s_nrms = 0.25 * np.roll(s_nrms, 1, 0) + 0.50 * s_nrms + 0.25 * np.roll(s_nrms, -1, 0)
+    Vs_sh, Fs_sh = GM._build_flat_closed_strap(s_loop, s_nrms, half_w=0.032, z_bot=-0.0004, z_top=0.0026)
+    D.add_mesh("sash", Vs_sh, Fs_sh, W, D.nearest_w(Vs_sh), tint=2, fab="cotton", ratio=1.0)
+    Vs_tr, Fs_tr = GM._build_flat_closed_strap(s_loop, s_nrms, half_w=0.0075, z_bot=0.0022, z_top=0.0038)
+    D.add_mesh("sash_trim", Vs_tr, Fs_tr, "#e2b623", D.nearest_w(Vs_tr), fab="brocade", ratio=1.0)
+    trousers(D, tint=0, col="#1b1c26", cuff=ANKLE + 0.06, off=0.008, fab="cotton")
     y1 = ANKLE + 0.03
-    skirt(D, D.y["waist"] - 0.02, y1, "#1b1c26", off=0.018, flare=0.04, fab="brocade",
+    skirt(D, D.y["waist"] - 0.015, y1, "#1b1c26", off=0.016, flare=0.034, fab="brocade",
           bands=((y1, y1 + 0.04, "#c8263a"), (y1 + 0.045, y1 + 0.08, "#e2b623")))
-    _woven_sash_relief(D, D.y["waist"] - 0.01, ("#8c2638", "#e2b623"), piece_names=("skirt", "sash", "top"), tie_side=1)
+    _woven_sash_relief(D, D.y["waist"] - 0.01, ("#8c2638", "#e2b623"), piece_names=("top", "sash", "skirt"), tie_side=1)
     headwrap(D, "#f2eee6", off=0.0135, nape=-0.010, front=-0.012, sides=0.006, fab="cotton", soft_nape=True)
     sandals(D)
 
@@ -4380,8 +4419,8 @@ def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.
         if path and (u + ph) % 1.0 >= sigma:
             swing.add(side)
     place_legs(s, feet, swing=swing)
-    s.q["upperarm_L"] = E(arm0 + arm * c, 0, 0.095)  # + = back; arm0: swing biased back (hands stay by the chest)
-    s.q["upperarm_R"] = E(arm0 - arm * c, 0, -0.095)
+    s.q["upperarm_L"] = E(arm0 + arm * c, 0, 0.115)  # + = back; arm0: swing biased back (hands stay by the chest)
+    s.q["upperarm_R"] = E(arm0 - arm * c, 0, -0.115)
     s.q["forearm_L"] = E(-elbow - pump * arm * max(0, -c), 0, 0)  # pump: the elbow bends more as the arm comes forward
     s.q["forearm_R"] = E(-elbow - pump * arm * max(0, c), 0, 0)
     s.curl(0.36, "L")
@@ -4396,8 +4435,8 @@ def stand(u, drop=0.008, sway=0.012, stoop=0.0, back=0.0, width=0.105):
     s.q["spine"] = E(0.015 + stoop + 0.012 * sin(4 * pi * u), -0.03, 0.028 + 0.016 * sin(2 * pi * u))
     s.q["head"] = E(-stoop * 0.7 + 0.03 * sin(4 * pi * u + 1), 0.3 * sin(2 * pi * u) * smooth(abs(sin(2 * pi * u)) * 2), 0)
     place_legs(s, {"L": (Vector((width, ANKLE, 0.032)), 0.0), "R": (Vector((-width, ANKLE, -0.024)), 0.0)})
-    s.q["upperarm_L"] = E(0.02 + 0.032 * sin(2 * pi * u + 1), 0.04, 0.08 + 0.012 * sin(4 * pi * u))
-    s.q["upperarm_R"] = E(-0.02 + 0.032 * sin(2 * pi * u - 1), -0.04, -0.085 - 0.012 * sin(4 * pi * u))
+    s.q["upperarm_L"] = E(0.02 + 0.032 * sin(2 * pi * u + 1), 0.04, 0.115 + 0.012 * sin(4 * pi * u))
+    s.q["upperarm_R"] = E(-0.02 + 0.032 * sin(2 * pi * u - 1), -0.04, -0.118 - 0.012 * sin(4 * pi * u))
     s.q["forearm_L"] = E(-0.22 - 0.03 * sin(4 * pi * u), 0, 0)
     s.q["forearm_R"] = E(-0.26 - 0.03 * sin(4 * pi * u + 0.5), 0, 0)
     s.curl(0.38, "L")

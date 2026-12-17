@@ -151,17 +151,26 @@ export const refSheetsStore = {
     const studioUrl = hit?.studio
       ? (hit.studio_url || `/dev-api/ref-sheet?domain=${encodeURIComponent(hitDomain)}&id=${encodeURIComponent(primaryId)}&source=studio`)
       : (!this.loaded ? (fallback.studioUrl || "") : "");
+    const targetUrl = hit?.target
+      ? (hit.target_url || `/dev-api/vehicle-ref?id=${encodeURIComponent(primaryId)}`)
+      : (fallback.targetUrl || "");
     const realUrl = hit?.real
       ? (hit.real_url || `/dev-api/ref-sheet?domain=${encodeURIComponent(hitDomain)}&id=${encodeURIComponent(primaryId)}&source=real`)
       : (!this.loaded ? (fallback.realUrl || "") : "");
+    const realKind = hit?.real_kind || fallback.realKind || (realUrl ? "wiki" : "");
+    const hasDistinctReal = !!(realUrl && (!targetUrl || realKind === "wiki"));
     return {
       domain: hitDomain,
       id: primaryId,
       hasStudio: !!studioUrl,
+      hasTarget: !!targetUrl,
       hasReal: !!realUrl,
-      hasAny: !!(studioUrl || realUrl),
+      hasDistinctReal,
+      hasAny: !!(studioUrl || targetUrl || realUrl),
       studioUrl,
+      targetUrl,
       realUrl,
+      realKind,
     };
   },
 };
@@ -185,21 +194,43 @@ export function renderRefComparePaneHtml({
   subtitle = "",
   extraActionsHtml = "",
 }) {
-  const info = refInfo || { hasStudio: false, hasReal: false, hasAny: false, studioUrl: "", realUrl: "" };
+  const info = refInfo || {
+    hasStudio: false,
+    hasTarget: false,
+    hasReal: false,
+    hasDistinctReal: false,
+    hasAny: false,
+    studioUrl: "",
+    targetUrl: "",
+    realUrl: "",
+  };
   const hiddenAttr = viewMode === "3d" ? "hidden" : "";
-  const bothAvailable = info.hasStudio && info.hasReal;
+  const compareTargetUrl = info.targetUrl || info.realUrl;
+  const compareTargetLabel = info.targetUrl ? "6 góc mẫu (Target)" : "Ảnh thực tế / Tham chiếu";
+  const hasCompareSecond = !!compareTargetUrl;
+  const bothAvailable = info.hasStudio && hasCompareSecond;
+  const hasDistinctReal = !!info.hasDistinctReal && !!info.targetUrl;
+
   let activeSource = sourceMode;
-  if (activeSource === "auto") activeSource = bothAvailable ? "both" : (info.hasStudio ? "studio" : "real");
-  if (activeSource === "studio" && !info.hasStudio) activeSource = info.hasReal ? "real" : "studio";
-  if (activeSource === "real" && !info.hasReal) activeSource = info.hasStudio ? "studio" : "real";
-  if (activeSource === "both" && !bothAvailable) activeSource = info.hasStudio ? "studio" : "real";
+  if (activeSource === "real" && info.hasTarget && !hasDistinctReal) {
+    activeSource = bothAvailable ? "both" : "target";
+  }
+  if (activeSource === "auto") activeSource = bothAvailable ? "both" : (info.hasStudio ? "studio" : (info.targetUrl ? "target" : "real"));
+  if (activeSource === "studio" && !info.hasStudio) activeSource = info.targetUrl ? "target" : "real";
+  if (activeSource === "target" && !info.targetUrl) activeSource = info.hasReal ? "real" : "studio";
+  if (activeSource === "real" && !info.hasReal) activeSource = info.targetUrl ? "target" : "studio";
+  if (activeSource === "both" && !bothAvailable) activeSource = info.hasStudio ? "studio" : (info.targetUrl ? "target" : "real");
 
   const cards = [];
   if ((activeSource === "studio" || activeSource === "both") && info.studioUrl) {
     cards.push({ url: info.studioUrl, label: "Studio 6 góc (Render)", tone: "info" });
   }
-  if ((activeSource === "real" || activeSource === "both") && info.realUrl) {
-    cards.push({ url: info.realUrl, label: "Ảnh thực tế / Tham chiếu", tone: "accent" });
+  if (activeSource === "both" && compareTargetUrl) {
+    cards.push({ url: compareTargetUrl, label: compareTargetLabel, tone: "accent" });
+  } else if (activeSource === "target" && info.targetUrl) {
+    cards.push({ url: info.targetUrl, label: "6 góc mẫu (Target)", tone: "accent" });
+  } else if (activeSource === "real" && info.realUrl) {
+    cards.push({ url: info.realUrl, label: hasDistinctReal ? "Ảnh thực tế (Wikimedia)" : "Ảnh thực tế / Tham chiếu", tone: "accent" });
   }
 
   const primaryUrl = cards[0]?.url || "";
@@ -212,13 +243,14 @@ export function renderRefComparePaneHtml({
         <span class="cs-caption">Trước · Sau · Trái · Phải · Trên · 3/4</span>
       </div>
       <div class="studio-inline-row">
-        ${bothAvailable ? `
+        ${(bothAvailable || hasDistinctReal) ? `
           <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Nguồn ảnh 6 góc">
-            <button type="button" class="cs-segmented-control-item" data-ref-source="both" ${activeSource === "both" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Cả hai</span></button>
-            <button type="button" class="cs-segmented-control-item" data-ref-source="studio" ${activeSource === "studio" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Studio 6 góc</span></button>
-            <button type="button" class="cs-segmented-control-item" data-ref-source="real" ${activeSource === "real" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Thực tế</span></button>
+            ${bothAvailable ? `<button type="button" class="cs-segmented-control-item" data-ref-source="both" ${activeSource === "both" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Cả hai</span></button>` : ""}
+            ${info.hasStudio ? `<button type="button" class="cs-segmented-control-item" data-ref-source="studio" ${activeSource === "studio" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Studio 6 góc</span></button>` : ""}
+            ${info.hasTarget ? `<button type="button" class="cs-segmented-control-item" data-ref-source="target" ${activeSource === "target" ? "data-pressed" : ""}><span class="cs-segmented-control-label">6 góc mẫu</span></button>` : ""}
+            ${(hasDistinctReal || (!info.hasTarget && info.hasReal)) ? `<button type="button" class="cs-segmented-control-item" data-ref-source="real" ${activeSource === "real" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Thực tế</span></button>` : ""}
           </div>
-        ` : info.hasStudio ? badge("Studio 6 góc", { tone: "info" }) : info.hasReal ? badge("Ảnh tham chiếu", { tone: "accent" }) : ""}
+        ` : info.hasStudio ? badge("Studio 6 góc", { tone: "info" }) : info.hasTarget ? badge("6 góc mẫu", { tone: "accent" }) : info.hasReal ? badge("Ảnh tham chiếu", { tone: "accent" }) : ""}
         ${extraActionsHtml}
         ${primaryUrl ? `<button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-ref-zoom="${esc(primaryUrl)}">Phóng to</button>` : ""}
       </div>

@@ -33,6 +33,16 @@ DOMAIN_ALIASES = {
     "landmark": "structure",
     "landmarks": "structure",
 }
+_FINISH_PRESETS = {
+    "solid": (0.22, 0.0, 1.0),
+    "metallic": (0.19, 0.55, 1.0),
+    "pearl": (0.20, 0.25, 1.0),
+    "matte": (0.68, 0.0, 0.0),
+    "satin": (0.40, 0.0, 0.35),
+    "chrome": (0.14, 0.95, 1.0),
+}
+_VEHICLES_META_CACHE: dict | None = None
+_CHARS_META_CACHE: dict | None = None
 
 SHEET_W = 1200
 SHEET_H = 800
@@ -74,7 +84,7 @@ def _stamp_label(canvas, text: str, cx: int, cy: int, scale: int = 2) -> None:
     tw = len(txt) * 6 * scale
     x0 = cx - tw // 2
     y0 = cy - (7 * scale) // 2
-    ink = np.array([0.24, 0.27, 0.32, 1.0], dtype=np.float32)
+    ink = np.array([0.08, 0.09, 0.11, 1.0], dtype=np.float32)
     for idx, ch in enumerate(txt):
         rows = _FONT_5X7.get(ch, _FONT_5X7[" "])
         gx = x0 + idx * 6 * scale
@@ -98,14 +108,27 @@ def _reset_scene_and_lighting() -> None:
     scene.render.film_transparent = False
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "None"
-    scene.view_settings.exposure = -0.35
+    scene.view_settings.exposure = -0.05
 
     world = bpy.data.worlds.new("StudioWorld")
     world.use_nodes = True
-    bg = world.node_tree.nodes.get("Background")
+    nt = world.node_tree
+    bg = nt.nodes.get("Background")
     if bg:
-        bg.inputs["Color"].default_value = (0.68, 0.70, 0.74, 1.0)
-        bg.inputs["Strength"].default_value = 0.48
+        tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        ramp = nt.nodes.new("ShaderNodeMapRange")
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        ramp.inputs["From Min"].default_value = -0.35
+        ramp.inputs["From Max"].default_value = 0.75
+        mix.inputs[6].default_value = (0.58, 0.60, 0.64, 1.0)
+        mix.inputs[7].default_value = (0.82, 0.84, 0.88, 1.0)
+        nt.links.new(tex_coord.outputs["Generated"], sep.inputs["Vector"])
+        nt.links.new(sep.outputs["Z"], ramp.inputs["Value"])
+        nt.links.new(ramp.outputs["Result"], mix.inputs["Factor"])
+        nt.links.new(mix.outputs[2], bg.inputs["Color"])
+        bg.inputs["Strength"].default_value = 0.78
     scene.world = world
 
     def _add_sun(name: str, rot_deg: tuple[float, float, float], energy: float):
@@ -116,9 +139,9 @@ def _reset_scene_and_lighting() -> None:
         lo.rotation_euler = tuple(math.radians(a) for a in rot_deg)
         scene.collection.objects.link(lo)
 
-    _add_sun("KeySun", (48.0, 12.0, -35.0), 1.35)
-    _add_sun("FillSun", (-42.0, -18.0, 145.0), 0.70)
-    _add_sun("RimSun", (130.0, 0.0, 25.0), 0.45)
+    _add_sun("KeySun", (48.0, 12.0, -35.0), 1.45)
+    _add_sun("FillSun", (-42.0, -18.0, 145.0), 0.58)
+    _add_sun("RimSun", (130.0, 0.0, 25.0), 0.40)
 
 
 def _canonical_domain(raw: str) -> str:
@@ -141,7 +164,143 @@ def _match_node_prefix(name: str, prefix: str, exact_only: bool = True) -> bool:
     return prefix in name
 
 
-def _import_asset(model_path: Path, node_prefix: str | None = None) -> list:
+def _load_vehicles_meta() -> dict:
+    global _VEHICLES_META_CACHE
+    if _VEHICLES_META_CACHE is None:
+        mp = ROOT / "web" / "assets" / "game" / "vehicles" / "manifest.json"
+        if mp.is_file():
+            _VEHICLES_META_CACHE = json.loads(mp.read_text(encoding="utf-8")).get("vehicles") or {}
+        else:
+            _VEHICLES_META_CACHE = {}
+    return _VEHICLES_META_CACHE
+
+
+def _load_chars_meta() -> dict:
+    global _CHARS_META_CACHE
+    if _CHARS_META_CACHE is None:
+        cp = ROOT / "web" / "assets" / "game" / "chars" / "chars.json"
+        _CHARS_META_CACHE = json.loads(cp.read_text(encoding="utf-8")) if cp.is_file() else {}
+    return _CHARS_META_CACHE
+
+
+def _hex_to_linear(hx: str) -> tuple[float, float, float]:
+    s = (hx or "#d8dde2").strip().lstrip("#")
+    if len(s) != 6:
+        s = "d8dde2"
+    vals = [int(s[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return tuple((c / 12.92) if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in vals)
+
+
+def _read_accessor_f32(doc: dict, bin_buf: bytearray, acc_idx: int):
+    import numpy as np
+
+    acc = doc["accessors"][acc_idx]
+    bv = doc["bufferViews"][acc["bufferView"]]
+    comp_map = {
+        "SCALAR": 1,
+        "VEC2": 2,
+        "VEC3": 3,
+        "VEC4": 4,
+    }
+    n_comp = comp_map[acc["type"]]
+    ctype = acc["componentType"]
+    dtype_map = {
+        5126: (np.float32, 4, 1.0),
+        5120: (np.int8, 1, 127.0),
+        5121: (np.uint8, 1, 255.0),
+        5122: (np.int16, 2, 32767.0),
+        5123: (np.uint16, 2, 65535.0),
+    }
+    np_dt, bpc, norm_div = dtype_map[ctype]
+    count = int(acc["count"])
+    offset = int(bv.get("byteOffset", 0)) + int(acc.get("byteOffset", 0))
+    stride = int(bv.get("byteStride", 0)) or (n_comp * bpc)
+    if stride == n_comp * bpc:
+        arr = np.frombuffer(bin_buf, dtype=np_dt, count=count * n_comp, offset=offset).reshape(count, n_comp)
+    else:
+        raw = np.frombuffer(bin_buf, dtype=np.uint8, count=count * stride, offset=offset).reshape(count, stride)
+        arr = raw[:, :n_comp * bpc].copy().view(np_dt).reshape(count, n_comp)
+    out = arr.astype(np.float32)
+    if acc.get("normalized") and ctype != 5126:
+        out = np.clip(out / norm_div, -1.0 if ctype in (5120, 5122) else 0.0, 1.0)
+    return out
+
+
+def _sanitize_glb_bytes(raw_glb: bytes) -> bytes | None:
+    import numpy as np
+
+    if len(raw_glb) < 20 or raw_glb[:4] != b"glTF":
+        return None
+    jlen = struct.unpack("<I", raw_glb[12:16])[0]
+    if raw_glb[16:20] != b"JSON" or 20 + jlen > len(raw_glb):
+        return None
+    doc = json.loads(raw_glb[20:20 + jlen].decode("utf-8"))
+
+    bin_hdr_off = 20 + jlen
+    bin_data = bytearray()
+    has_bin = False
+    if bin_hdr_off + 8 <= len(raw_glb) and raw_glb[bin_hdr_off + 4:bin_hdr_off + 8] == b"BIN\x00":
+        blen = struct.unpack("<I", raw_glb[bin_hdr_off:bin_hdr_off + 4])[0]
+        bin_data = bytearray(raw_glb[bin_hdr_off + 8:bin_hdr_off + 8 + blen])
+        has_bin = True
+
+    modified = False
+    for mesh in doc.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            attrs = prim.get("attributes")
+            if not attrs:
+                continue
+            bad = [k for k in list(attrs) if k.startswith("_")]
+            if not bad:
+                continue
+            if has_bin and "_RM" in attrs and "COLOR_1" not in attrs and doc.get("buffers"):
+                rm_arr = _read_accessor_f32(doc, bin_data, attrs["_RM"])
+                n = rm_arr.shape[0]
+                packed = np.ones((n, 4), dtype=np.float32)
+                packed[:, 0] = np.clip(rm_arr[:, 0], 0.0, 1.0)
+                packed[:, 1] = np.clip(rm_arr[:, 1], 0.0, 1.0) if rm_arr.shape[1] > 1 else 0.0
+                if "_LAMP" in attrs:
+                    lamp_arr = _read_accessor_f32(doc, bin_data, attrs["_LAMP"])
+                    packed[:, 2] = np.clip(lamp_arr[:, 0], 0.0, 1.0)
+                while len(bin_data) % 4:
+                    bin_data.append(0)
+                bv_off = len(bin_data)
+                raw_pack = packed.tobytes()
+                bin_data.extend(raw_pack)
+                bv_idx = len(doc.setdefault("bufferViews", []))
+                doc["bufferViews"].append({
+                    "buffer": 0,
+                    "byteOffset": bv_off,
+                    "byteLength": len(raw_pack),
+                })
+                acc_idx = len(doc.setdefault("accessors", []))
+                doc["accessors"].append({
+                    "bufferView": bv_idx,
+                    "componentType": 5126,
+                    "count": n,
+                    "type": "VEC4",
+                })
+                attrs["COLOR_1"] = acc_idx
+            for k in bad:
+                del attrs[k]
+                modified = True
+
+    if not modified:
+        return None
+    if has_bin and doc.get("buffers"):
+        while len(bin_data) % 4:
+            bin_data.append(0)
+        doc["buffers"][0]["byteLength"] = len(bin_data)
+        rest_bin = struct.pack("<I4s", len(bin_data), b"BIN\x00") + bytes(bin_data)
+    else:
+        rest_bin = raw_glb[bin_hdr_off:]
+    jb = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+    jb += b" " * ((4 - len(jb) % 4) % 4)
+    total_len = 12 + 8 + len(jb) + len(rest_bin)
+    return struct.pack("<3I", 0x46546C67, 2, total_len) + struct.pack("<I", len(jb)) + b"JSON" + jb + rest_bin
+
+
+def _import_asset(model_path: Path, node_prefix: str | None = None, return_all: bool = False) -> list:
     import bpy
 
     with tempfile.TemporaryDirectory(prefix="r6v_") as tmp:
@@ -171,28 +330,11 @@ def _import_asset(model_path: Path, node_prefix: str | None = None) -> list:
         before = set(bpy.data.objects)
         if ext in (".glb", ".gltf"):
             if ext == ".glb":
-                raw_glb = src.read_bytes()
-                if len(raw_glb) >= 20 and raw_glb[:4] == b"glTF":
-                    jlen = struct.unpack("<I", raw_glb[12:16])[0]
-                    if raw_glb[16:20] == b"JSON" and 20 + jlen <= len(raw_glb):
-                        doc = json.loads(raw_glb[20:20 + jlen].decode("utf-8"))
-                        stripped = False
-                        for mesh in doc.get("meshes", []):
-                            for prim in mesh.get("primitives", []):
-                                attrs = prim.get("attributes")
-                                if attrs:
-                                    bad = [k for k in list(attrs) if k.startswith("_")]
-                                    for k in bad:
-                                        del attrs[k]
-                                        stripped = True
-                        if stripped:
-                            jb = json.dumps(doc, separators=(",", ":")).encode("utf-8")
-                            jb += b" " * ((4 - len(jb) % 4) % 4)
-                            rest_bin = raw_glb[20 + jlen:]
-                            out_bytes = struct.pack("<3I", 0x46546C67, 2, 12 + 8 + len(jb) + len(rest_bin)) + struct.pack("<I", len(jb)) + b"JSON" + jb + rest_bin
-                            san = work_dir / "sanitized.glb"
-                            san.write_bytes(out_bytes)
-                            src = san
+                sanitized = _sanitize_glb_bytes(src.read_bytes())
+                if sanitized is not None:
+                    san = work_dir / "sanitized.glb"
+                    san.write_bytes(sanitized)
+                    src = san
             bpy.ops.import_scene.gltf(filepath=str(src))
         elif ext == ".obj":
             bpy.ops.wm.obj_import(filepath=str(src))
@@ -228,6 +370,8 @@ def _import_asset(model_path: Path, node_prefix: str | None = None) -> list:
                     bpy.data.objects.remove(o, do_unlink=True)
             imported = [o for o in imported if o in keep]
 
+    if return_all:
+        return imported
     return [
         o for o in imported
         if o.type == "MESH" and len(o.data.vertices) > 0 and not _is_helper_object(o)
@@ -268,6 +412,181 @@ def _evaluated_points(meshes: list):
     return np.vstack(pts)
 
 
+def _attach_person_hat(imported: list, cid: str | None) -> list:
+    import bpy
+    import numpy as np
+
+    if not cid:
+        return []
+    chars_doc = _load_chars_meta()
+    spec = (chars_doc.get("characters") or {}).get(cid)
+    if not isinstance(spec, dict) or not spec.get("hat"):
+        return []
+    hat_name = str(spec["hat"])
+    base_glb = ROOT / "web" / "assets" / "game" / "chars" / "people-base.glb.gz"
+    if not base_glb.is_file():
+        return []
+
+    hat_objs = _import_asset(base_glb, return_all=True)
+    hat_obj = next((o for o in hat_objs if o.type == "MESH" and o.name == hat_name), None)
+    for o in list(hat_objs):
+        if o is not hat_obj:
+            bpy.data.objects.remove(o, do_unlink=True)
+    if hat_obj is None or len(hat_obj.data.vertices) == 0:
+        return []
+
+    hat_obj.hide_render = False
+    arm = next((o for o in imported if o.type == "ARMATURE"), None)
+    rig = chars_doc.get("rig") or {}
+    bones_rest = chars_doc.get("bones_rest") or {}
+    head_rest = bones_rest.get("head") or [0.0, 1.3289, 0.0013]
+    if arm is not None and arm.pose and (arm.pose.bones.get("head") or arm.pose.bones.get("Head")):
+        hb = arm.pose.bones.get("head") or arm.pose.bones.get("Head")
+        head_w = arm.matrix_world @ hb.head
+        hx, hy, hz = float(head_w.x), float(head_w.y), float(head_w.z)
+    else:
+        hx, hy, hz = float(head_rest[0]), -float(head_rest[2]), float(head_rest[1])
+
+    hat_fit = spec.get("hat_fit") or [0.0, 1.0, 0.0]
+    dy = float(hat_fit[0])
+    hs = float(hat_fit[1]) if len(hat_fit) > 1 else 1.0
+    dz = float(hat_fit[2]) if len(hat_fit) > 2 else 0.0
+    top = float(rig.get("head_top", 1.5654)) - float(head_rest[1])
+    zref = float(rig.get("head_z", head_rest[2])) - float(head_rest[2])
+
+    hat_obj.scale = (hat_obj.scale[0] * hs, hat_obj.scale[1] * hs, hat_obj.scale[2] * hs)
+    hat_obj.location.x = hx + hat_obj.location.x * hs
+    hat_obj.location.y = hy + hat_obj.location.y * hs - (zref + dz - zref * hs)
+    hat_obj.location.z = hz + hat_obj.location.z * hs + (top + dy - top * hs)
+
+    color_attrs = getattr(hat_obj.data, "color_attributes", None)
+    if color_attrs and len(color_attrs) > 0:
+        ca0 = color_attrs[0]
+        buf = np.empty(len(ca0.data) * 4, dtype=np.float32)
+        ca0.data.foreach_get("color", buf)
+        arr = buf.reshape(-1, 4)
+        mask1 = np.rint(arr[:, 3] * 2.0) == 1
+        if np.any(mask1):
+            paints = spec.get("paints") or []
+            hat_hex = spec.get("hat_col") or (paints[0] if paints else "#d8dde2")
+            lin = np.array(_hex_to_linear(str(hat_hex)), dtype=np.float32)
+            arr[mask1, :3] *= lin
+            arr[:, 3] = 1.0
+            ca0.data.foreach_set("color", arr.reshape(-1))
+            hat_obj.data.update()
+
+    return [hat_obj]
+
+
+def _apply_vehicle_oem_finish(meshes: list, vid: str | None) -> None:
+    import bpy
+    import numpy as np
+
+    if not vid:
+        return
+    veh_info = _load_vehicles_meta().get(vid)
+    if not isinstance(veh_info, dict) or veh_info.get("tier") == "ai_mv":
+        return
+
+    paints = veh_info.get("paints") or []
+    colors = veh_info.get("colors") or []
+    p0 = paints[0] if paints and isinstance(paints[0], dict) else {}
+    p1 = paints[1] if len(paints) > 1 and isinstance(paints[1], dict) else {}
+    hex_a = p0.get("hex") or (colors[0] if colors else "#d8dde2")
+    hex_b = p1.get("hex") or (colors[1] if len(colors) > 1 else hex_a)
+    cat = str(veh_info.get("category") or "").lower()
+    default_fin = "metallic" if cat in ("car", "moto") else "solid"
+    fin_r, fin_m, fin_coat = _FINISH_PRESETS.get(str(p0.get("finish") or default_fin).lower(), _FINISH_PRESETS["solid"])
+    lin_a = np.array(_hex_to_linear(str(hex_a)), dtype=np.float32)
+    lin_b = np.array(_hex_to_linear(str(hex_b)), dtype=np.float32)
+
+    glass_mat = None
+    for ob in meshes:
+        has_tex_mat = any(
+            m and m.use_nodes and any(n.type == "TEX_IMAGE" for n in m.node_tree.nodes)
+            for m in ob.data.materials
+        )
+        if has_tex_mat:
+            continue
+        ob.data.materials.clear()
+        if ob.name.lower().endswith("_glass") or "_glass." in ob.name.lower():
+            if glass_mat is None:
+                glass_mat = bpy.data.materials.new("StudioVehGlass")
+                glass_mat.use_nodes = True
+                if hasattr(glass_mat, "surface_render_method"):
+                    glass_mat.surface_render_method = "BLENDED"
+                bsdf = glass_mat.node_tree.nodes.get("Principled BSDF")
+                if bsdf:
+                    bsdf.inputs["Base Color"].default_value = (0.018, 0.032, 0.052, 1.0)
+                    bsdf.inputs["Roughness"].default_value = 0.06
+                    bsdf.inputs["Metallic"].default_value = 0.0
+                    if "Coat Weight" in bsdf.inputs:
+                        bsdf.inputs["Coat Weight"].default_value = 1.0
+                        bsdf.inputs["Coat Roughness"].default_value = 0.04
+                    bsdf.inputs["Alpha"].default_value = 0.88
+            ob.data.materials.append(glass_mat)
+            continue
+
+        color_attrs = getattr(ob.data, "color_attributes", None)
+        if not color_attrs or len(color_attrs) == 0:
+            continue
+        ca0 = color_attrs[0]
+        ca1 = color_attrs[1] if len(color_attrs) > 1 else None
+
+        buf0 = np.empty(len(ca0.data) * 4, dtype=np.float32)
+        ca0.data.foreach_get("color", buf0)
+        arr0 = buf0.reshape(-1, 4)
+        t = np.rint(arr0[:, 3] * 2.0).astype(np.int32)
+        m1 = t == 1
+        m2 = t == 2
+        if np.any(m1):
+            arr0[m1, :3] *= lin_a
+        if np.any(m2):
+            arr0[m2, :3] *= lin_b
+        arr0[:, 3] = 1.0
+        ca0.data.foreach_set("color", arr0.reshape(-1))
+
+        if ca1 is not None:
+            buf1 = np.empty(len(ca1.data) * 4, dtype=np.float32)
+            ca1.data.foreach_get("color", buf1)
+            arr1 = buf1.reshape(-1, 4)
+            r_out = np.clip(arr1[:, 0], 0.14, 1.0)
+            m_out = np.clip(arr1[:, 1], 0.0, 1.0)
+            if np.any(m1):
+                r_out[m1] = fin_r
+                m_out[m1] = fin_m
+            coat_out = np.where(m1, fin_coat, np.where(m2 & (r_out < 0.40), 0.7, np.where(r_out < 0.25, 0.25, 0.0)))
+            arr1[:, 0] = r_out
+            arr1[:, 1] = m_out
+            arr1[:, 2] = np.clip(coat_out, 0.0, 1.0)
+            arr1[:, 3] = 1.0
+            ca1.data.foreach_set("color", arr1.reshape(-1))
+        ob.data.update()
+
+        mat = bpy.data.materials.new(f"StudioVehOem_{ob.name[:24]}")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        if bsdf:
+            a0 = nt.nodes.new("ShaderNodeAttribute")
+            a0.attribute_name = ca0.name
+            nt.links.new(a0.outputs["Color"], bsdf.inputs["Base Color"])
+            if ca1 is not None:
+                a1 = nt.nodes.new("ShaderNodeAttribute")
+                a1.attribute_name = ca1.name
+                sep = nt.nodes.new("ShaderNodeSeparateColor")
+                nt.links.new(a1.outputs["Color"], sep.inputs["Color"])
+                nt.links.new(sep.outputs["Red"], bsdf.inputs["Roughness"])
+                nt.links.new(sep.outputs["Green"], bsdf.inputs["Metallic"])
+                if "Coat Weight" in bsdf.inputs:
+                    nt.links.new(sep.outputs["Blue"], bsdf.inputs["Coat Weight"])
+                    bsdf.inputs["Coat Roughness"].default_value = 0.04
+            else:
+                bsdf.inputs["Roughness"].default_value = fin_r
+                bsdf.inputs["Metallic"].default_value = fin_m
+        ob.data.materials.append(mat)
+
+
 def _ensure_studio_materials(meshes: list) -> None:
     import bpy
 
@@ -291,15 +610,37 @@ def _ensure_studio_materials(meshes: list) -> None:
         ob.data.materials.append(mat)
 
 
-def _render_sheet(model_path: Path, out_webp: Path, node_prefix: str | None = None) -> None:
+def _render_sheet(
+    model_path: Path,
+    out_webp: Path,
+    node_prefix: str | None = None,
+    domain: str | None = None,
+    item_id: str | None = None,
+) -> None:
     import bpy
     import numpy as np
     from mathutils import Vector
 
     _reset_scene_and_lighting()
-    meshes = _import_asset(model_path, node_prefix=node_prefix)
+    imported = _import_asset(model_path, node_prefix=node_prefix, return_all=True)
+    meshes = [
+        o for o in imported
+        if o.type == "MESH" and len(o.data.vertices) > 0 and not _is_helper_object(o)
+    ]
     if not meshes:
         raise RuntimeError(f"No meshes imported from {model_path}")
+
+    norm_dom = _canonical_domain(domain) if domain else ""
+    base_stem = model_path.name.split(".")[0]
+    eff_id = item_id or (
+        base_stem[4:] if norm_dom == "vehicle" and base_stem.startswith("veh-")
+        else base_stem[7:] if norm_dom == "person" and base_stem.startswith("people-")
+        else base_stem
+    )
+    if norm_dom == "person":
+        meshes.extend(_attach_person_hat(imported, eff_id))
+    elif norm_dom == "vehicle":
+        _apply_vehicle_oem_finish(meshes, eff_id)
 
     bpy.context.view_layer.update()
     pts = _evaluated_points(meshes)
@@ -319,8 +660,9 @@ def _render_sheet(model_path: Path, out_webp: Path, node_prefix: str | None = No
     scene.collection.objects.link(cam_obj)
     scene.camera = cam_obj
 
+    bg_lin = np.array([0.46, 0.48, 0.52], dtype=np.float32)
     canvas = np.ones((SHEET_H, SHEET_W, 4), dtype=np.float32)
-    canvas[:, :, :3] = np.array([0.74, 0.76, 0.79], dtype=np.float32)
+    canvas[:, :, :3] = bg_lin
 
     _ensure_studio_materials(meshes)
     rel_pts = pts - center_arr
@@ -363,13 +705,16 @@ def _render_sheet(model_path: Path, out_webp: Path, node_prefix: str | None = No
             img = bpy.data.images.load(str(cell_png))
             px = np.array(img.pixels[:], dtype=np.float32).reshape(CELL_H, CELL_W, 4)
             bpy.data.images.remove(img)
-            # Flip vertically from Blender bottom-up to image top-down; place inside cell
+            # Flip vertically from Blender bottom-up to image top-down and composite cleanly onto neutral studio backdrop
             cell_top = np.flipud(px)
+            alpha = np.clip(cell_top[:, :, 3:4], 0.0, 1.0)
+            comp = np.ones((CELL_H, CELL_W, 4), dtype=np.float32)
+            comp[:, :, :3] = cell_top[:, :, :3] * alpha + bg_lin * (1.0 - alpha)
             x0, y0 = gx * CELL_W, gy * CELL_H
-            canvas[y0:y0 + CELL_H, x0:x0 + CELL_W] = cell_top
+            canvas[y0:y0 + CELL_H, x0:x0 + CELL_W] = comp
 
     # Clean 1px cell dividers + crisp studio view labels in bottom margin of each cell
-    line_rgba = np.array([0.78, 0.80, 0.84, 1.0], dtype=np.float32)
+    line_rgba = np.array([0.36, 0.38, 0.42, 1.0], dtype=np.float32)
     canvas[CELL_H, :] = line_rgba
     canvas[:, CELL_W] = line_rgba
     canvas[:, 2 * CELL_W] = line_rgba
@@ -377,7 +722,10 @@ def _render_sheet(model_path: Path, out_webp: Path, node_prefix: str | None = No
         _stamp_label(canvas, label, gx * CELL_W + CELL_W // 2, gy * CELL_H + CELL_H - 22, scale=2)
 
     out_webp.parent.mkdir(parents=True, exist_ok=True)
-    # Convert back to bottom-up for bpy.data.images.pixels and encode native WEBP
+    # Single-pass AgX preservation: save_render must encode sRGB once via Standard view transform
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+    scene.view_settings.exposure = 0.0
     out_img = bpy.data.images.new("SheetOut", width=SHEET_W, height=SHEET_H, alpha=False)
     out_img.pixels.foreach_set(np.flipud(canvas).reshape(-1))
     scene.render.image_settings.file_format = "WEBP"
@@ -520,7 +868,7 @@ def _run_inside_blender(argv: list[str]) -> int:
             dom = _canonical_domain(job.get("domain", args.domain))
             jid = job["id"]
             out = Path(job["out"]) if job.get("out") else (args.out_root / dom / f"{jid}.webp")
-            _render_sheet(Path(job["model"]), out, node_prefix=job.get("node_prefix"))
+            _render_sheet(Path(job["model"]), out, node_prefix=job.get("node_prefix"), domain=dom, item_id=jid)
         return 0
 
     if not args.model:
@@ -528,7 +876,7 @@ def _run_inside_blender(argv: list[str]) -> int:
     dom = _canonical_domain(args.domain)
     jid = args.item_id or args.model.name.split(".")[0]
     out = args.out or (args.out_root / dom / f"{jid}.webp")
-    _render_sheet(args.model, out, node_prefix=args.node_prefix)
+    _render_sheet(args.model, out, node_prefix=args.node_prefix, domain=dom, item_id=jid)
     return 0
 
 

@@ -1323,9 +1323,10 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     const seatsCount = Object.keys(rig?.seats || {}).length;
     const refInfo = refSheetsStore.lookup("vehicle", [v.id], {
       studioUrl: v.has_6view ? `/dev-api/ref-sheet?domain=vehicle&id=${encodeURIComponent(v.id)}&source=studio` : "",
+      targetUrl: (v.ref_sheet || v.tier === "ai_mv") ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "",
       realUrl: v.ref_sheet ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "",
     });
-    const refUrl = refInfo.studioUrl || refInfo.realUrl;
+    const refUrl = refInfo.studioUrl || refInfo.targetUrl || refInfo.realUrl;
     const glbFileName = v.file || S.manifest?.packs?.[v.pack]?.file || "-";
     const glbFileBytes = v.bytes || S.manifest?.packs?.[v.pack]?.bytes || 0;
 
@@ -1565,6 +1566,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
           }
           const latestRef = refSheetsStore.lookup("vehicle", [v.id], {
             studioUrl: v.has_6view ? `/dev-api/ref-sheet?domain=vehicle&id=${encodeURIComponent(v.id)}&source=studio` : "",
+            targetUrl: (v.ref_sheet || v.tier === "ai_mv") ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "",
             realUrl: v.ref_sheet ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "",
           });
           refHost.hidden = mode === "3d";

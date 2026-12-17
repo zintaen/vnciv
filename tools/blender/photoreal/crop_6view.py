@@ -15,8 +15,9 @@ def remove_border_backdrop(
     soft: int = 12,
     keep_center: bool = True,
     adaptive: bool = False,
+    strip_holes: bool = True,
 ) -> Image.Image:
-    """Flood-fill remove studio backdrop from borders, optionally keeping only the center foreground component."""
+    """Flood-fill remove studio backdrop from borders and enclosed gaps, keeping the center subject."""
     rgba = img.convert("RGBA")
     w, h = rgba.size
     arr = np.array(rgba, dtype=np.uint8)
@@ -82,6 +83,47 @@ def remove_border_backdrop(
     shadow_zone = np.zeros((h, w), dtype=bool)
     shadow_zone[int(h * 0.78):, :] = True
     alpha[near_bg & shadow_zone] = 0
+
+    if strip_holes and float(np.mean(bg)) > 205.0:
+        # Remove enclosed studio backdrop pockets (spokes, bicycle frame triangles, wheel-arch gaps)
+        # without touching smooth painted white car body panels.
+        bg_lum = float(np.mean(bg))
+        hole_cand = (
+            (alpha > 20)
+            & (diff <= max(eff_thresh, 20))
+            & (sat <= 12)
+            & (np.mean(rgb, axis=-1) >= bg_lum - 18.0)
+        )
+        h_id = np.zeros((h, w), dtype=np.int32)
+        hid = 0
+        for sy in range(2, h - 2, 2):
+            for sx in range(2, w - 2, 2):
+                if not hole_cand[sy, sx] or h_id[sy, sx]:
+                    continue
+                hid += 1
+                hq: deque[tuple[int, int]] = deque([(sx, sy)])
+                h_id[sy, sx] = hid
+                pts: list[tuple[int, int]] = []
+                b_dark = 0
+                b_tot = 0
+                while hq:
+                    px, py = hq.popleft()
+                    pts.append((px, py))
+                    for nx, ny in ((px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)):
+                        if not (0 <= nx < w and 0 <= ny < h):
+                            continue
+                        if hole_cand[ny, nx]:
+                            if not h_id[ny, nx]:
+                                h_id[ny, nx] = hid
+                                hq.append((nx, ny))
+                        elif alpha[ny, nx] > 40:
+                            b_tot += 1
+                            if int(rgb[ny, nx].mean()) < int(bg_lum) - 38:
+                                b_dark += 1
+                area = len(pts)
+                if 24 <= area <= int(h * w * 0.22) and b_tot >= 12 and (b_dark / b_tot) >= 0.45:
+                    for px, py in pts:
+                        alpha[py, px] = 0
 
     if keep_center:
         # Keep only the main connected foreground island intersecting the central band

@@ -1,12 +1,26 @@
 // Photo Mode & Landmark Passport Album (`photo.js`):
 // Hides HUD chrome except minimal `.gm-photobar`, adjusts lens focal length (24mm–85mm) & time-of-day (0..24h),
+// supports a tethered aerial Drone camera (`drone.js`, maxRadius 180 m, altitude 1.5..120 m),
 // captures 480px JPEG snapshots into `journal.js` (MAX_PHOTOS = 24), and stamps `lm:<city>:<name>` in `gamestate.js`.
+import "../../i18n/vi-drone.js";
 import { t } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { vnHour, now as clockNow, freshWeather } from "../../core/clock.js";
+import {
+  Group, Mesh, MeshStandardMaterial, MeshBasicMaterial,
+  CylinderGeometry, BoxGeometry, SphereGeometry, CircleGeometry,
+  DoubleSide, Color,
+} from "../../vendor/three/three.module.js";
 import { toMap } from "./logic.js";
 import { loadJ, saveJ, addLandmarkPhoto, landmarkStamps, MAX_PHOTOS } from "./journal.js";
 import { earnVnd, formatVnd } from "./economy.js";
+import { createDroneState, createDroneMesh, DRONE_MAX_RADIUS, DRONE_MIN_ALT, DRONE_MAX_ALT } from "./drone.js";
+
+const DRONE_THREE = {
+  Group, Mesh, MeshStandardMaterial, MeshBasicMaterial,
+  CylinderGeometry, BoxGeometry, SphereGeometry, CircleGeometry,
+  DoubleSide, Color,
+};
 
 export const MIN_MM = 24;
 export const MAX_MM = 85;
@@ -85,6 +99,8 @@ export function recordLandmarkCapture({
   world = null,
   px = 0,
   py = 0,
+  droneX = null,
+  droneY = null,
   fov = 55,
   hour = 12,
   dataUrl,
@@ -92,10 +108,15 @@ export function recordLandmarkCapture({
   now = Date.now(),
 } = {}) {
   if (!dataUrl || !cityId) return { ok: false, reason: "missing_data" };
-  const near = findNearestLandmark(C, world, px, py);
+  const nearPlayer = findNearestLandmark(C, world, px, py);
+  const hasDrone = droneX != null && droneY != null && Number.isFinite(Number(droneX)) && Number.isFinite(Number(droneY));
+  const dx = hasDrone ? Number(droneX) : px;
+  const dy = hasDrone ? Number(droneY) : py;
+  const nearDrone = hasDrone ? findNearestLandmark(C, world, dx, dy) : null;
+  const near = nearDrone && (!nearPlayer || nearDrone.dist <= nearPlayer.dist) ? nearDrone : nearPlayer;
   const caption = near ? near.name : (cityName || cityId);
   const stampKey = near ? formatPhotoStampKey(cityId, near.name) : "";
-  const mapPt = C?.map ? toMap(C, px, py) : [null, null];
+  const mapPt = C?.map ? toMap(C, dx, dy) : [null, null];
   const wx = freshWeather(weather);
 
   const j = loadJ(storage);
@@ -175,9 +196,40 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
   let savedHour = null;
   let curMm = DEFAULT_MM;
   let curHour = 12;
+  let droneActive = false;
+  let droneView = "chase";
+  let droneState = null;
+  let droneMesh = null;
+  let savedCam = null;
+  let lastStatTxt = "";
+
+  function syncDroneUi() {
+    if (!bar) return;
+    const btn = bar.querySelector('[data-ph="drone"]');
+    const vBtn = bar.querySelector('[data-ph="drone-view"]');
+    const hud = bar.querySelector("[data-ph-drone-hud]");
+    const stat = bar.querySelector('[data-ph-val="drone-stat"]');
+    if (btn) btn.setAttribute("aria-pressed", String(droneActive));
+    if (vBtn) {
+      vBtn.hidden = !droneActive;
+      vBtn.textContent = `🎥 ${t(droneView === "fpv" ? "View: FPV" : "View: Chase")}`;
+      vBtn.setAttribute("aria-pressed", String(droneView === "fpv"));
+    }
+    if (hud) hud.hidden = !droneActive;
+    if (stat) {
+      const alt = Math.round(droneState?.alt ?? 0);
+      const dist = Math.round(droneState?.dist ?? 0);
+      const maxR = Math.round(droneState?.maxRadius ?? DRONE_MAX_RADIUS);
+      const txt = `${t("ALT")} ${alt}m · ${dist}m / ${maxR}m`;
+      if (txt !== lastStatTxt) {
+        stat.textContent = txt;
+        lastStatTxt = txt;
+      }
+    }
+  }
 
   function ensureBar() {
-    if (bar) return bar;
+    if (bar || typeof document === "undefined") return bar;
     bar = document.createElement("div");
     bar.className = "gm-photobar";
     bar.hidden = true;
@@ -188,7 +240,13 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
         <label><span>${esc(t("Focal length"))}</span><input type="range" data-ph="lens" min="${MIN_MM}" max="${MAX_MM}" step="1" value="${curMm}"><b data-ph-val="lens">${curMm}mm</b></label>
         <label><span>${esc(t("Time"))}</span><input type="range" data-ph="hour" min="0" max="23.75" step="0.25" value="${curHour}"><b data-ph-val="hour">${fmtHour(curHour)}</b></label>
       </div>
+      <div class="gm-phdrone" data-ph-drone-hud hidden>
+        <span class="gm-phstat" data-ph-val="drone-stat">${esc(t("ALT"))} 2m · 0m / ${DRONE_MAX_RADIUS}m</span>
+        <span class="gm-phhint">${esc(t("WASD fly · Space/Shift altitude · Drag look"))}</span>
+      </div>
       <div class="gm-phacts">
+        <button type="button" class="gm-btn" data-ph="drone" aria-pressed="false" title="${esc(t("Toggle aerial drone camera"))}">🛸 ${esc(t("Drone"))}</button>
+        <button type="button" class="gm-btn" data-ph="drone-view" aria-pressed="false" title="${esc(t("Switch drone camera view"))}" hidden>🎥 ${esc(t("View: Chase"))}</button>
         <button type="button" class="gm-btn gm-primary" data-ph="shutter">📸 ${esc(t("Capture & Save Passport Stamp"))}</button>
         <button type="button" class="gm-btn" data-ph="album">🔖 ${esc(t("Passport Album"))}</button>
         <button type="button" class="gm-btn" data-ph="close">${esc(t("Close"))}</button>
@@ -197,13 +255,138 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
 
     bar.querySelector('[data-ph="lens"]').addEventListener("input", (e) => setLensMm(+e.target.value));
     bar.querySelector('[data-ph="hour"]').addEventListener("input", (e) => setHour(+e.target.value));
-    bar.querySelector('[data-ph="shutter"]').addEventListener("click", () => capture());
+    bar.querySelector('[data-ph="drone"]').addEventListener("click", () => {
+      toggleDrone();
+      S.canvas?.focus?.({ preventScroll: true });
+    });
+    bar.querySelector('[data-ph="drone-view"]').addEventListener("click", () => {
+      setDroneView(droneView === "fpv" ? "chase" : "fpv");
+      S.canvas?.focus?.({ preventScroll: true });
+    });
+    bar.querySelector('[data-ph="shutter"]').addEventListener("click", () => {
+      capture();
+      S.canvas?.focus?.({ preventScroll: true });
+    });
     bar.querySelector('[data-ph="album"]').addEventListener("click", () => {
       toggle(false);
       openPhotoAlbumDialog(S, { storage });
     });
     bar.querySelector('[data-ph="close"]').addEventListener("click", () => toggle(false));
+    syncDroneUi();
     return bar;
+  }
+
+  function setDroneView(view) {
+    droneView = view === "fpv" ? "fpv" : "chase";
+    if (droneMesh?.object) {
+      droneMesh.object.visible = droneActive && droneView !== "fpv";
+    }
+    syncDroneUi();
+    if (droneActive) {
+      S?.kick?.();
+      S?.render?.();
+    }
+    return droneView;
+  }
+
+  function toggleDrone(on = !droneActive) {
+    if (!S?.world) return false;
+    const next = !!on;
+    if (next === droneActive) return droneActive;
+    ensureBar();
+    if (next) {
+      if (!active) toggle(true);
+      const cam = S.world.camera;
+      savedCam = {
+        yaw: S.yaw ?? 0,
+        pitch: S.pitch ?? 0.18,
+        dist: S.dist ?? 5,
+        fp: !!S.fp,
+        camD: S.camD,
+        pos: cam?.position?.toArray ? cam.position.toArray() : null,
+        quat: cam?.quaternion?.toArray ? cam.quaternion.toArray() : null,
+      };
+      S.pitch = Math.max(-1.1, Math.min(1.45, S.pitch ?? 0.18));
+      if (S.vel) { S.vel[0] = 0; S.vel[1] = 0; }
+      const ax = S.px || 0;
+      const ay = S.py || 0;
+      const groundAt = (x, y, fallback = 0) => {
+        const g = S.world.ground?.(x, y);
+        const wl = S.world.water?.(x, y);
+        return Math.max(Number.isFinite(g) ? g : fallback, Number.isFinite(wl) ? wl : -Infinity);
+      };
+      const anchorZ = groundAt(ax, ay, 0);
+      const startZ = anchorZ + (S.funZ || 0) + 2.2;
+      droneState = createDroneState({
+        anchorX: ax,
+        anchorY: ay,
+        anchorZ,
+        startZ,
+        yaw: S.yaw ?? 0,
+        pitch: S.pitch,
+        maxRadius: DRONE_MAX_RADIUS,
+        minAlt: DRONE_MIN_ALT,
+        maxAlt: DRONE_MAX_ALT,
+      });
+      droneState.step(0, {}, {
+        ground: (x, y) => groundAt(x, y, anchorZ),
+        top: (x, y, r) => S.world.block?.top?.(x, y, r) ?? 0,
+      });
+      if (S.world.scene?.add) {
+        droneMesh = createDroneMesh(DRONE_THREE);
+        droneMesh.update(0, droneState);
+        droneMesh.object.visible = droneView !== "fpv";
+        S.world.scene.add(droneMesh.object);
+      }
+      droneActive = true;
+      lastStatTxt = "";
+      syncDroneUi();
+      S.kick?.();
+      S.canvas?.focus?.({ preventScroll: true });
+    } else {
+      droneActive = false;
+      S.keys?.delete?.("du");
+      S.keys?.delete?.("dd");
+      droneMesh?.dispose?.();
+      droneMesh = null;
+      droneState = null;
+      if (savedCam) {
+        S.yaw = savedCam.yaw;
+        S.pitch = savedCam.pitch;
+        S.dist = savedCam.dist;
+        S.fp = savedCam.fp;
+        S.camD = savedCam.camD;
+        S.camT = null;
+        S.camUp = undefined;
+        S.camF = undefined;
+        const cam = S.world.camera;
+        if (savedCam.pos && cam?.position?.fromArray) cam.position.fromArray(savedCam.pos);
+        if (savedCam.quat && cam?.quaternion?.fromArray) cam.quaternion.fromArray(savedCam.quat);
+        cam?.updateMatrixWorld?.();
+        savedCam = null;
+      }
+      const px = S.px || 0, py = S.py || 0;
+      const pg = S.world.ground?.(px, py) ?? 0;
+      const hs = S.C?.half_m ?? Infinity;
+      if (Math.abs(px) < hs && Math.abs(py) < hs) S.world.view?.(px, py, pg);
+      else S.world.follow?.(px, py, pg);
+      lastStatTxt = "";
+      syncDroneUi();
+      S.render?.();
+      S.canvas?.focus?.({ preventScroll: true });
+    }
+    return droneActive;
+  }
+
+  function stepDrone(dt, input = {}, env = {}) {
+    if (!droneActive || !droneState) return null;
+    const st = droneState.step(dt, input, env);
+    if (droneMesh) {
+      droneMesh.update(dt, st);
+      droneMesh.object.visible = droneView !== "fpv";
+    }
+    syncDroneUi();
+    return st;
   }
 
   function setLensMm(mm) {
@@ -244,6 +427,7 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
     if (!S?.world) return false;
     const next = !!on;
     if (next === active) return active;
+    if (!next && droneActive) toggleDrone(false);
     active = next;
     ensureBar();
     if (active) {
@@ -251,14 +435,14 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
       savedHour = S.fixedHour?.() ?? null;
       curMm = fovToMm(savedFov);
       curHour = savedHour ?? vnHour(clockNow());
-      S.el?.classList.add("gm-photomode");
-      bar.hidden = false;
+      S.el?.classList?.add("gm-photomode");
+      if (bar) bar.hidden = false;
       setLensMm(curMm);
       setHour(curHour);
       S.kick?.();
     } else {
-      bar.hidden = true;
-      S.el?.classList.remove("gm-photomode");
+      if (bar) bar.hidden = true;
+      S.el?.classList?.remove("gm-photomode");
       if (savedFov != null) {
         S.fov = savedFov;
         if (S.world?.camera) {
@@ -275,8 +459,14 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
 
   function capture() {
     if (!S?.world || !S.canvas) return null;
+    if (droneActive && droneMesh?.object && droneView === "fpv") {
+      droneMesh.object.visible = false;
+    }
     S.render?.();
     const dataUrl = captureCanvasFrame(S.canvas);
+    if (droneActive && droneMesh?.object) {
+      droneMesh.object.visible = droneView !== "fpv";
+    }
     if (!dataUrl) {
       S.toast?.(t("Could not capture photo."));
       return null;
@@ -290,6 +480,8 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
       world: S.world,
       px: S.px || 0,
       py: S.py || 0,
+      droneX: droneActive ? droneState?.x : null,
+      droneY: droneActive ? droneState?.y : null,
       fov: S.fov ?? mmToFov(curMm),
       hour: curHour,
       dataUrl,
@@ -314,11 +506,18 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
     open: () => toggle(true),
     close: () => toggle(false),
     isActive: () => active,
+    isDroneActive: () => droneActive,
+    toggleDrone,
+    stepDrone,
+    getDroneState: () => droneState,
+    getDroneView: () => droneView,
+    setDroneView,
     setLensMm,
     setHour,
     capture,
     openAlbum: () => openPhotoAlbumDialog(S, { storage }),
     dispose() {
+      if (droneActive) toggleDrone(false);
       if (active) toggle(false);
       bar?.remove();
       bar = null;
@@ -328,13 +527,17 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
 
 export const CSS = `
 .gm.gm-photomode :is(.gm-top, .gm-hud, .gm-chatbtn, .gm-prompt, .gm-note, .gm-aim, .gm-jobpill, .gm-drivehud, .gm-set) { display: none !important; }
-.gm-photobar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 8; width: min(560px, calc(100% - 24px)); padding: 12px 16px; border-radius: 16px; background: var(--glass, rgba(8,12,22,.62)); border: 1px solid var(--glass-line, rgba(246,238,242,.22)); color: var(--hud-ink, #f6eef2); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); display: flex; flex-direction: column; gap: 10px; }
-.gm-photobar[hidden] { display: none; }
+.gm-photobar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 8; width: min(640px, calc(100% - 24px)); padding: 12px 16px; border-radius: 16px; background: var(--glass, rgba(8,12,22,.62)); border: 1px solid var(--glass-line, rgba(246,238,242,.22)); color: var(--hud-ink, #f6eef2); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); display: flex; flex-direction: column; gap: 10px; }
+.gm-photobar[hidden], .gm-photobar [hidden] { display: none; }
 .gm-phctrl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .gm-phctrl label { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .gm-phctrl input[type=range] { flex: 1; accent-color: #ecd08e; }
 .gm-phctrl b { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.gm-phdrone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid rgba(246,238,242,.12); font-size: 12px; }
+.gm-phstat { font-variant-numeric: tabular-nums; font-weight: 600; color: #ecd08e; }
+.gm-phhint { opacity: .78; font-size: 11px; }
 .gm-phacts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.gm-photobar [data-ph="drone"][aria-pressed="true"] { background: #22543d; border-color: #7dff9a; color: #f6eef2; }
 .gm-phtags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
 .gm-phtag { padding: 3px 8px; border-radius: 999px; background: rgba(236,208,142,.14); border: 1px solid rgba(236,208,142,.35); font-size: 12px; }
 .gm-phgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 52vh; overflow: auto; margin: 8px 0; }

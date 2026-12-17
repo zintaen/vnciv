@@ -78,6 +78,19 @@ map that the scene's own paints tint), their OpenGL normal map and their roughne
 | tôn roof sheet (19) | [box_profile_metal_sheet](https://polyhaven.com/a/box_profile_metal_sheet) | Poly Haven | CC0 1.0 |
 | stone slabs: the square's ground, kerbs (20) | [granite_tile_04](https://polyhaven.com/a/granite_tile_04) | Poly Haven | CC0 1.0 |
 
+### OpenGeoWorld algorithms & CC0 facade/roof materials
+
+Parts of the 3D geometry, terrain, building-height/density estimation, tethered drone camera, and seamless facade/flat-roof micro-detail textures adapt algorithms or CC0/MIT assets from [OpenGeoWorld](https://github.com/perezjoan/opengeoworld) (Joan Perez / Urban Geo Analytics, [MIT](https://github.com/perezjoan/opengeoworld/blob/main/LICENSE)):
+
+| Files | Source | Licence | Licence text |
+|---|---|---|---|
+| `web/js/ext/game/roofs.js` | [OpenGeoWorld](https://github.com/perezjoan/opengeoworld) (`apps/web/src/roofs.js`), Joan Perez | MIT | [LICENSE](https://github.com/perezjoan/opengeoworld/blob/main/LICENSE) |
+| `web/js/ext/game/world/bridges.js`, `web/js/ext/game/world/terrain_mesh.js` | [OpenGeoWorld](https://github.com/perezjoan/opengeoworld) (`apps/web/src/mesh.js`, `apps/web/src/roads.js`), Joan Perez | MIT | [LICENSE](https://github.com/perezjoan/opengeoworld/blob/main/LICENSE) |
+| `pipeline/build/game_ghsl.py`, `web/js/ext/game/heights.js`, `web/js/ext/game/density.js` | [OpenGeoWorld](https://github.com/perezjoan/opengeoworld) (`apps/web/src/mesh.js`, `apps/web/src/app.js`, `apps/web/src/traffic.js`), Joan Perez | MIT | [LICENSE](https://github.com/perezjoan/opengeoworld/blob/main/LICENSE) |
+| `web/js/ext/game/drone.js` | [OpenGeoWorld](https://github.com/perezjoan/opengeoworld) (`apps/world/src/lib/drone.ts`), Joan Perez | MIT | [LICENSE](https://github.com/perezjoan/opengeoworld/blob/main/LICENSE) |
+| `facade_wall` (`web/assets/game/tex/facade_wall_*.{webp,ktx2}`) | [OpenGeoWorld](https://github.com/perezjoan/opengeoworld) (`apps/web/assets/facades/{render-sea-1a,concrete-sea-1,house-render-sea-1}.jpg`), Urban Geo Analytics | CC0 1.0 / MIT | [LICENSE](https://github.com/perezjoan/opengeoworld/blob/main/LICENSE) |
+| `roof_flat` (`web/assets/game/tex/roof_flat_*.{webp,ktx2}`) | [OpenGeoWorld](https://github.com/perezjoan/opengeoworld) (`apps/web/assets/facades/roof-flat.jpg`), Urban Geo Analytics | CC0 1.0 / MIT | [LICENSE](https://github.com/perezjoan/opengeoworld/blob/main/LICENSE) |
+
 The CyberSkill name and logo (`web/img/brand/`) and the donation QR code (`web/assets/donate-momo.png`) identify the
 studio and the author of the live site; a fork that runs its own site should replace them.
 

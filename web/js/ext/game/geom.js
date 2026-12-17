@@ -2,6 +2,7 @@
 // it (game.test.mjs). Coordinates in: local metres, x east, y north. Out: three.js space, x east, y up, z = -north.
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { heightOf, ringArea, heightAt, obb, styleOf, pathOf, along, lookKey, lookStyle, lookRoof } from "./logic.js";
+import { makeRoof } from "./roofs.js";
 import { free } from "../../core/util.js";
 import { ROAD_W, PAVE, ribbonCorners } from "../../core/space.js";
 
@@ -158,21 +159,20 @@ export function oldFabric(rows, zones, cell = 60) {
  * at(x, y) → metres (0 outside). Used by aoAt for the wall shading baked into vertex colours.
  */
 export function heightGrid(rows, half, cell = 3) {
-  const n = Math.max(1, Math.ceil((2 * half) / cell)), h = new Float32Array(n * n);
+  const n = Math.max(1, Math.ceil((2 * half) / cell)), h = new Uint16Array(n * n);
   const ix = (v) => Math.floor((v + half) / cell);
   for (const row of rows) {
     if (row.length < 8) continue;
-    const H = heightOf(row);
+    const H = Math.min(65535, Math.round(heightOf(row) * 10));
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, cx = 0, cy = 0;
     for (let i = 2; i + 1 < row.length; i += 2) { x0 = Math.min(x0, row[i]); x1 = Math.max(x1, row[i]); y0 = Math.min(y0, row[i + 1]); y1 = Math.max(y1, row[i + 1]); cx += row[i]; cy += row[i + 1]; }
-    const ring0 = row.slice(2);
     let hit = false;
     for (let j = Math.max(0, ix(y0)); j <= Math.min(n - 1, ix(y1)); j++) for (let i = Math.max(0, ix(x0)); i <= Math.min(n - 1, ix(x1)); i++) {
-      if (inside(ring0, (i + 0.5) * cell - half, (j + 0.5) * cell - half)) { h[j * n + i] = Math.max(h[j * n + i], H); hit = true; }
+      if (inside(row, (i + 0.5) * cell - half, (j + 0.5) * cell - half, 2)) { h[j * n + i] = Math.max(h[j * n + i], H); hit = true; }
     }
-    if (!hit) { const m = ring0.length >> 1, i = ix(cx / m), j = ix(cy / m); if (i >= 0 && j >= 0 && i < n && j < n) h[j * n + i] = Math.max(h[j * n + i], H); }
+    if (!hit) { const m = (row.length - 2) >> 1, i = ix(cx / m), j = ix(cy / m); if (i >= 0 && j >= 0 && i < n && j < n) h[j * n + i] = Math.max(h[j * n + i], H); }
   }
-  return { n, cell, half, h, at: (x, y) => { const i = ix(x), j = ix(y); return i < 0 || j < 0 || i >= n || j >= n ? 0 : h[j * n + i]; } };
+  return { n, cell, half, h, at: (x, y) => { const i = ix(x), j = ix(y); return i < 0 || j < 0 || i >= n || j >= n ? 0 : h[j * n + i] * 0.1; } };
 }
 const AO_D = [2, 3.5, 6, 9, 14, 21, 30], AO_A = [-0.75, 0, 0.75].map((a) => [Math.cos(a), Math.sin(a)]);
 /**
@@ -218,10 +218,10 @@ export function pickRoof(shares, r, fallback = "flat") {
   return fallback;
 }
 /** Allocate reusable geometry scratch buffers for per-tile buildings() calls; release via freeBuildScratch(). */
-export function createBuildScratch() {
+export function createBuildScratch(withFar = true) {
   return {
     near: { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) },
-    far: { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) },
+    far: withFar ? { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) } : null,
   };
 }
 /** Release ArrayBuffers held by a createBuildScratch() instance. */
@@ -237,7 +237,7 @@ export function freeBuildScratch(s) {
 export function createFarAccum(estBuildings = 0) {
   return {
     b: new Buf(true, true, false, Math.max(256, estBuildings * 20)),
-    idx: Array.from({ length: 8 }, () => new Grow(Uint32Array, Math.max(256, estBuildings * 4))),
+    idx: Array.from({ length: 8 }, (_, m) => new Grow(Uint32Array, m >= 1 && m <= 5 ? Math.max(256, estBuildings * 4) : 16)),
   };
 }
 /** Finalize a createFarAccum() accumulator into packed geometry buffers, freeing scratch arrays immediately. */
@@ -251,7 +251,7 @@ export function freeFarAccum(acc) {
   for (const a of acc.idx) free(a.a);
 }
 export function buildings(rows, ground = () => 0, opts = {}) {
-  const sc = opts.scratch, keep = !!sc;
+  const sc = opts.scratch, keep = !!sc, metaOnly = !!opts.metaOnly;
   const scratchPass = (slot) => {
     if (slot) {
       slot.b.reset();
@@ -260,7 +260,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     }
     return { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) };
   };
-  const near = scratchPass(sc?.near), b = near.b, idx = near.idx, kit = [], blocks = [];
+  const near = metaOnly ? null : scratchPass(sc?.near), b = near?.b, idx = near?.idx, kit = [], blocks = [];
   // opts.withFar: the far version too (`far`, what opts.far draws: {far, detail: false, blocks: false}), in the same pass
   const farAccum = !opts.far ? (opts.farInto || null) : null;
   const F = farAccum || (opts.withFar && !opts.far ? scratchPass(sc?.far) : null);
@@ -268,7 +268,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
   const tanks = [], styles = {};
-  let n = 0;
+  let n = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   const quad = (m, a, c, d, e) => idx[m].push(a, c, d, a, d, e);
   rows.forEach((row, k) => {
     let pts = ring(row, 2);
@@ -287,11 +287,28 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     let cx = 0, cy = 0;
     for (const p of pts) { cx += p.x; cy += p.y; }
     cx /= m; cy /= m;
-    const g = ground(cx, cy) + base;
+    const gCenter = ground(cx, cy, k);
+    let gMin = gCenter, gMax = gCenter;
+    if (opts.slopedGround && !opts.far) {
+      gMin = Infinity; gMax = -Infinity;
+      for (const p of pts) {
+        const gp = ground(p.x, p.y, k);
+        if (gp < gMin) gMin = gp;
+        if (gp > gMax) gMax = gp;
+      }
+    }
+    const isSloped = !!(opts.slopedGround && !opts.far && (gMax - gMin > 0.15));
+    const g = gCenter + base;
+    const gTopRef = isSloped ? gMin + base : g;
+    const wallBot = isSloped ? (base > 0 ? gTopRef : gMin - 1.0) : g;
+    const eavesH = isSloped ? (base > 0 ? h : Math.max(h, gMax - gMin + 2.5)) : h;
+    const top0 = gTopRef + eavesH;
+    const gAnchor = isSloped ? gMin : g;
     const pal = PAINT[st], paint = tag?.colour ? hex3(tag.colour.length === 4 ? "#" + [...tag.colour.slice(1)].map((c) => c + c).join("") : tag.colour) : pal[hsh(k, 1) % pal.length];
-    const storeys = Math.max(1, Math.round(h / (st === "hall" ? 4.5 : 3.3))), fh = h / storeys;
+    const farStoreys = Math.max(1, Math.round(h / (st === "hall" ? 4.5 : 3.3)));
+    const storeys = isSloped ? Math.max(1, Math.round(eavesH / (st === "hall" ? 4.5 : 3.3))) : farStoreys, fh = eavesH / storeys;
     const col = hsh(k, 2) % 8;
-    if (F) farRow(F.b, F.idx, k, box, st, tag, paint, h, storeys, col, ground, opts.grid);
+    if (F) farRow(F.b, F.idx, k, box, st, tag, paint, h, farStoreys, col, ground, opts.grid);
     // which walls face a road (nhà ống: the short wall nearest a road is the shop front)
     let front = -1;
     const kitty = !opts.far && (st === "tube" || (st === "mid" && Math.abs(area) < 400 && h <= 30)); // G1.6: narrow mid-rise shophouses too
@@ -308,7 +325,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     // R3.B: isolated small footprints without a road-facing shop front (front < 0, h >= 3): pick their front-most /
     // longest non-party side wall to carry MAT.HOUSE residential facade details instead of flat grey plaster
     let altFront = -1;
-    if (!opts.far && front < 0 && h >= 3 && (st === "tube" || st === "plain" || (st === "hall" && Math.abs(area) < 400))) {
+    if (!metaOnly && !opts.far && front < 0 && h >= 3 && (st === "tube" || st === "plain" || (st === "hall" && Math.abs(area) < 400))) {
       let bestScore = -Infinity;
       for (let i = 0; i < m; i++) {
         const A = pts[i], B = pts[(i + 1) % m], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
@@ -327,7 +344,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       const A = pts[front], B = pts[(front + 1) % m], Lf = Math.hypot(B.x - A.x, B.y - A.y);
       if (Lf >= 2.6 && Lf <= 12) {
         const nx = (B.y - A.y) / Lf, ny = -(B.x - A.x) / Lf, along = Math.abs(nx * box.ux + ny * box.uy) > 0.7;
-        kh = { x: cx, y: cy, g, h, ax: A.x, ay: A.y, bx: B.x, by: B.y, yaw: Math.atan2(nx, -ny), w: along ? box.W : box.L, d: along ? box.L : box.W, roof: "flat", paint, awning: AWNING[hsh(k, 3) % AWNING.length], k };
+        kh = { x: cx, y: cy, g: gAnchor, h: eavesH, ax: A.x, ay: A.y, bx: B.x, by: B.y, yaw: Math.atan2(nx, -ny), w: along ? box.W : box.L, d: along ? box.L : box.W, roof: "flat", paint, awning: AWNING[hsh(k, 3) % AWNING.length], k };
         kit.push(kh);
       }
     }
@@ -343,8 +360,62 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         if (L < 3 || (kh && i === front) || (bk !== "tower" && roadD((A.x + B.x) / 2 + ((B.y - A.y) / L) * 4, (A.y + B.y) / 2 - ((B.x - A.x) / L) * 4) > 18)) continue;
         walls.push(A.x, A.y, B.x, B.y); bw.add(i);
       }
-      if (walls.length) blocks.push({ kind: bk, x: cx, y: cy, g, h, walls, paint: bk === "colonial" ? COLONIAL[hsh(k, 15) % COLONIAL.length] : paint, k });
+      if (walls.length) blocks.push({ kind: bk, x: cx, y: cy, g: gAnchor, h: eavesH, walls, paint: bk === "colonial" ? COLONIAL[hsh(k, 15) % COLONIAL.length] : paint, k });
       else bw = null;
+    }
+    // Decide roof shape before emitting walls so sloped wallTop profiles and kh.roof align with polygon-clipped roof planes
+    const r = hsh(k, 5) % 100, isOld = old(cx, cy);
+    let roof = "flat";
+    const RS = opts.roofs; // shares by style (catalog/infer.json roof.<region>), else the national picks below
+    if (RS) roof = pickRoof(RS[st === "tube" && isOld ? "tube_old" : st], r, st === "house" && isOld ? "hip" : "flat");
+    else if (st === "tube") roof = isOld ? (r < 65 ? "ngoi" : r < 85 ? "ton" : "flat") : r < 18 ? "ngoi" : r < 42 ? "ton" : "flat";
+    else if (st === "house") roof = isOld || r < 45 ? "hip" : "flat";
+    else if (st === "hall") roof = r < 70 ? "tonlow" : "flat";
+    roof = lookRoof(tag) ?? roof;
+    let roofObj = null, pitched = false;
+    if (opts.far || box.W < 2.5 || roof === "flat") {
+      roof = "flat";
+    } else {
+      const rise = roof === "tonlow" ? Math.min(2.2, box.W * 0.12) : roof === "ton" ? Math.min(1.4, box.W * 0.25) : Math.min(3.2, box.W * 0.42);
+      const shape = roof === "ton" ? "skillion"
+        : roof === "hip" ? "hipped"
+        : roof === "tonlow" && (tag?.roof === "hipped" || tag?.roof === "half-hipped" || tag?.roof === "pyramidal" || tag?.roof === "mansard") ? "hipped"
+        : "gabled";
+      const minFill = st === "house" ? 0.55 : 0.65;
+      const across = tag?.roofOrientation === "across";
+      const isSimpleQuad = metaOnly && m === 4 && rise > 0.15 && shape !== "hipped" && Math.abs(area) > 1 && Math.abs(area) / (box.L * box.W) > Math.max(minFill, 0.72) &&
+        ((pts[1].x - pts[0].x) * (pts[2].y - pts[1].y) - (pts[1].y - pts[0].y) * (pts[2].x - pts[1].x) > 0) &&
+        ((pts[2].x - pts[1].x) * (pts[3].y - pts[2].y) - (pts[2].y - pts[1].y) * (pts[3].x - pts[2].x) > 0) &&
+        ((pts[3].x - pts[2].x) * (pts[0].y - pts[3].y) - (pts[3].y - pts[2].y) * (pts[0].x - pts[3].x) > 0) &&
+        ((pts[0].x - pts[3].x) * (pts[1].y - pts[0].y) - (pts[0].y - pts[3].y) * (pts[1].x - pts[0].x) > 0);
+      if (isSimpleQuad) {
+        pitched = true;
+      } else {
+        const outer = pts.map((p) => [p.x, p.y]);
+        roofObj = makeRoof(outer, [], shape, rise, minFill, across);
+        if (!roofObj || roofObj.rise <= 0) {
+          roof = "flat";
+          roofObj = null;
+        } else {
+          pitched = true;
+        }
+      }
+    }
+    if (kh) kh.roof = roof === "flat" && hsh(k, 14) % 100 < 25 ? "terrace" : roof;
+    if (metaOnly) {
+      for (let i = 0; i < m; i++) {
+        const px = pts[i].x, pz = -pts[i].y;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (pz < minZ) minZ = pz;
+        if (pz > maxZ) maxZ = pz;
+      }
+      if (!pitched && !opts.far && (st === "tube" || st === "house" || st === "mid") && hsh(k, 7) % 100 < (st === "mid" ? 70 : 45)) {
+        const off = Math.min(box.L * 0.3, 2.5), sgn = hsh(k, 8) % 2 ? 1 : -1;
+        tanks.push(box.cx + box.ux * off * sgn, top0, -(box.cy + box.uy * off * sgn), kh ? cx : NO_KIT, kh ? cy : NO_KIT);
+      }
+      n++;
+      return;
     }
     for (let i = 0; i < m; i++) {
       const A = pts[i], B = pts[(i + 1) % m], L = Math.hypot(B.x - A.x, B.y - A.y);
@@ -369,13 +440,13 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       run += L;
       b.tag = (kh && i === front) || bw?.has(i) ? TAG : null;
       const vt = storeys / 8;
-      const a = b.v(A.x, g, -A.y, foot, u0, 0), c = b.v(B.x, g, -B.y, foot, u1, 0);
-      const d = b.v(B.x, g + h, -B.y, top, u1, vt), e = b.v(A.x, g + h, -A.y, top, u0, vt);
+      const a = b.v(A.x, wallBot, -A.y, foot, u0, 0), c = b.v(B.x, wallBot, -B.y, foot, u1, 0);
+      const d = b.v(B.x, top0, -B.y, top, u1, vt), e = b.v(A.x, top0, -A.y, top, u0, vt);
       quad(mat, a, c, d, e); // outward for a counter-clockwise ring (x east, z = -north)
       if (st === "tube" && i === front && detail && h >= 5.5) { // an awning over the shop and a plain sign board (no text)
         const nx = (B.y - A.y) / L, ny = -(B.x - A.x) / L, inA = 0.08, aw = AWNING[hsh(k, 3) % AWNING.length], sg = SIGN[hsh(k, 4) % SIGN.length];
         const awShade = [aw[0] * 0.76, aw[1] * 0.76, aw[2] * 0.76], awSide = [aw[0] * 0.65, aw[1] * 0.65, aw[2] * 0.65];
-        const y0 = g + Math.min(3, fh * 0.92), out = Math.min(1.05, Math.max(0.55, roadD(wx + wnx * 1.5, wy + wny * 1.5) - 1.8));
+        const y0 = gTopRef + Math.min(3, fh * 0.92), out = Math.min(1.05, Math.max(0.55, roadD(wx + wnx * 1.5, wy + wny * 1.5) - 1.8));
         const p1 = b.v(A.x + nx * 0.05, y0, -(A.y + ny * 0.05), aw), p2 = b.v(B.x + nx * 0.05, y0, -(B.y + ny * 0.05), aw);
         const p3 = b.v(B.x + nx * out, y0 - 0.42, -(B.y + ny * out), aw), p4 = b.v(A.x + nx * out, y0 - 0.42, -(A.y + ny * out), aw);
         idx[MAT.DETAIL].push(p1, p4, p3, p1, p3, p2); // (double-sided material)
@@ -384,7 +455,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         idx[MAT.DETAIL].push(p4, v4, v3, p4, v3, p3);
         const w1 = b.v(A.x + nx * 0.05, y0 - 0.42, -(A.y + ny * 0.05), awSide), w2 = b.v(B.x + nx * 0.05, y0 - 0.42, -(B.y + ny * 0.05), awSide);
         idx[MAT.DETAIL].push(p1, w1, p4, p2, p3, w2);
-        const s0 = y0 + 0.35, s1 = Math.min(g + h - 0.3, s0 + 0.8), fA = 0.1, fB = 0.9;
+        const s0 = y0 + 0.35, s1 = Math.min(top0 - 0.3, s0 + 0.8), fA = 0.1, fB = 0.9;
         const sx = (f) => A.x + (B.x - A.x) * f + nx * inA, sy = (f) => A.y + (B.y - A.y) * f + ny * inA;
         if (s1 > s0 + 0.3) quad(MAT.DETAIL, b.v(sx(fA), s0, -sy(fA), sg), b.v(sx(fB), s0, -sy(fB), sg), b.v(sx(fB), s1, -sy(fB), sg), b.v(sx(fA), s1, -sy(fA), sg));
         // balconies on the upper storeys (up to four): a slab, a rail, now and then a pot of plants or flowers
@@ -393,7 +464,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         const Q = (p, q, r2, s2, c) => quad(MAT.DETAIL, b.v(...p, c), b.v(...q, c), b.v(...r2, c), b.v(...s2, c));
         for (let s = 1; s < Math.min(storeys, 5) && L >= 2.6; s++) {
           if (hsh(k, 20 + s) % 100 < 22) continue; // not every floor has one
-          const y = g + s * fh, o = 0.85, f0 = 0.06, f1 = 0.94;
+          const y = gTopRef + s * fh, o = 0.85, f0 = 0.06, f1 = 0.94;
           Q(P3(f0, 0, y), P3(f1, 0, y), P3(f1, o, y), P3(f0, o, y), slabC); // floor (top)
           Q(P3(f0, o, y - 0.14), P3(f1, o, y - 0.14), P3(f1, o, y), P3(f0, o, y), slabC); // its edge
           Q(P3(f1, 0, y - 0.14), P3(f0, 0, y - 0.14), P3(f0, o, y - 0.14), P3(f1, o, y - 0.14), under); // underside (shaded)
@@ -417,22 +488,22 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         const Q = (p, q, r2, s2, c) => quad(MAT.DETAIL, b.v(...p, c), b.v(...q, c), b.v(...r2, c), b.v(...s2, c));
         const ec = st === "house" ? NGOI[hsh(k, 91 + i) % NGOI.length] : [paint[0] * 0.85, paint[1] * 0.85, paint[2] * 0.85];
         const ecDark = [ec[0] * 0.72, ec[1] * 0.72, ec[2] * 0.72];
-        const yE = g + Math.min(3.1, fh * 0.92), ef0 = 0.08, ef1 = 0.92;
+        const yE = gTopRef + Math.min(3.1, fh * 0.92), ef0 = 0.08, ef1 = 0.92;
         if (hsh(k, 92 + i) % 100 < 72) {
           Q(P3(ef0, 0.02, yE), P3(ef1, 0.02, yE), P3(ef1, eaveOut, yE - 0.22), P3(ef0, eaveOut, yE - 0.22), ec);
           Q(P3(ef0, eaveOut, yE - 0.31), P3(ef1, eaveOut, yE - 0.31), P3(ef1, eaveOut, yE - 0.22), P3(ef0, eaveOut, yE - 0.22), ecDark);
         }
         if (st === "tube" || st === "house") { // Grounded Stone / Terrazzo Plinth Molding (0.50m tall, 0.07m out)
           const plC = PLINTH[hsh(k, 94 + i) % PLINTH.length], plTop = [plC[0] * 0.78, plC[1] * 0.78, plC[2] * 0.78];
-          Q(P3(0.01, 0.07, g), P3(0.99, 0.07, g), P3(0.99, 0.07, g + 0.50), P3(0.01, 0.07, g + 0.50), plC);
-          Q(P3(0.01, 0.01, g + 0.50), P3(0.99, 0.01, g + 0.50), P3(0.99, 0.07, g + 0.50), P3(0.01, 0.07, g + 0.50), plTop);
+          Q(P3(0.01, 0.07, wallBot), P3(0.99, 0.07, wallBot), P3(0.99, 0.07, gTopRef + 0.50), P3(0.01, 0.07, gTopRef + 0.50), plC);
+          Q(P3(0.01, 0.01, gTopRef + 0.50), P3(0.99, 0.01, gTopRef + 0.50), P3(0.99, 0.07, gTopRef + 0.50), P3(0.01, 0.07, gTopRef + 0.50), plTop);
         }
         const rc = RAIL[hsh(k, 93 + i) % RAIL.length], slabC = [paint[0] * 0.86, paint[1] * 0.86, paint[2] * 0.86], under = [paint[0] * 0.62, paint[1] * 0.62, paint[2] * 0.62];
         const shutC = SHUTTER[hsh(k, 110 + i) % SHUTTER.length], shutSide = [shutC[0] * 0.72, shutC[1] * 0.72, shutC[2] * 0.72];
         const hoodC = NGOI[hsh(k, 115 + i) % NGOI.length], hoodUnder = [hoodC[0] * 0.68, hoodC[1] * 0.68, hoodC[2] * 0.68];
         for (let s = 1; s < Math.min(storeys, 4); s++) {
           const roll = hsh(k, 100 + i * 11 + s) % 100;
-          const y = g + s * fh;
+          const y = gTopRef + s * fh;
           if (roll < 42 && L >= 3.6) { // shallow 3D balcony slab + rail + optional bougainvillea cascade
             const o = 0.58, f0 = 0.14, f1 = 0.86;
             Q(P3(f0, 0, y), P3(f1, 0, y), P3(f1, o, y), P3(f0, o, y), slabC);
@@ -473,28 +544,16 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     }
     b.tag = kh ? TAG : null;
     // roof
-    const rect = Math.abs(area) / Math.max(1, box.L * box.W);
-    const r = hsh(k, 5) % 100, isOld = old(cx, cy);
-    let roof = "flat";
-    const RS = opts.roofs; // shares by style (catalog/infer.json roof.<region>), else the national picks below
-    if (RS) roof = pickRoof(RS[st === "tube" && isOld ? "tube_old" : st], r, st === "house" && isOld ? "hip" : "flat");
-    else if (st === "tube") roof = isOld ? (r < 65 ? "ngoi" : r < 85 ? "ton" : "flat") : r < 18 ? "ngoi" : r < 42 ? "ton" : "flat";
-    else if (st === "house") roof = isOld || r < 45 ? "hip" : "flat";
-    else if (st === "hall") roof = r < 70 ? "tonlow" : "flat";
-    roof = lookRoof(tag) ?? roof;
-    if (opts.far || (roof !== "flat" && (rect < 0.78 || box.W < 2.5))) roof = "flat";
-    if (kh) kh.roof = roof === "flat" && hsh(k, 14) % 100 < 25 ? "terrace" : roof;
-    const top0 = g + h;
-    if (roof === "flat") {
+    if (!roofObj || roofObj.rise <= 0) {
       const rc0 = tag?.roofColour ? hex3(tag.roofColour)
         : st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8]
           : (opts.far && (st === "tube" || st === "house") && hsh(k, 5) % 100 < 38)
             ? (hsh(k, 5) % 2 ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length])
             : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
-      const base = b.n;
+      const baseV = b.n;
       for (const p of pts) b.v(p.x, top0, -p.y, rc0);
-      if (opts.far) idx[MAT.ROOF].push(base, base + 1, base + 2, base, base + 2, base + 3); // (the box's roof: as farRow)
-      else for (const [a, c, d] of ShapeUtils.triangulateShape(pts, [])) idx[MAT.ROOF].push(base + a, base + c, base + d);
+      if (opts.far) idx[MAT.ROOF].push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3); // (the box's roof: as farRow)
+      else for (const [a, c, d] of ShapeUtils.triangulateShape(pts, [])) idx[MAT.ROOF].push(baseV + a, baseV + c, baseV + d);
       if (detail && (st === "mid" || st === "tower" || st === "tube" || st === "house")) { // a parapet: outer and inner faces
         const ph = st === "tube" || st === "house" ? 0.7 : 1.1, pc = [paint[0] * 0.93, paint[1] * 0.93, paint[2] * 0.93];
         for (let i = 0; i < m; i++) {
@@ -503,7 +562,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
           idx[MAT.DETAIL].push(a, c, d, a, d, e);
         }
       }
-      if (detail && st === "tube" && h >= 9 && box.L >= 7 && hsh(k, 11) % 100 < 60) { // a stair head ("tum") at the back of the roof
+      if (detail && st === "tube" && eavesH >= 9 && box.L >= 7 && hsh(k, 11) % 100 < 60) { // a stair head ("tum") at the back of the roof
         const tl = Math.min(3.2, box.L * 0.3), tw = Math.min(box.W - 0.6, 3.4), th = 2.4, ax = box.cx - box.ux * (box.L / 2 - tl / 2 - 0.4) * (hsh(k, 12) % 2 ? 1 : -1), ay = box.cy - box.uy * (box.L / 2 - tl / 2 - 0.4) * (hsh(k, 12) % 2 ? 1 : -1);
         const c4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s1, s2]) => [ax + box.ux * s1 * tl / 2 - box.uy * s2 * tw / 2, ay + box.uy * s1 * tl / 2 + box.ux * s2 * tw / 2]);
         const tc = [paint[0] * 0.95, paint[1] * 0.95, paint[2] * 0.95], tr = ROOF_FLAT[hsh(k, 13) % ROOF_FLAT.length];
@@ -515,60 +574,111 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         tanks.push(box.cx + box.ux * off * sgn, top0, -(box.cy + box.uy * off * sgn), kh ? cx : NO_KIT, kh ? cy : NO_KIT);
       }
     } else {
-      // pitched roof over the oriented box, overhanging eaves (0.38 m near detail, 0.30 m far)
-      const { cx: ox, cy: oy, ux, uy, L, W } = box, ov = detail ? 0.38 : 0.3, hl = L / 2 + ov, hw = W / 2 + ov;
-      const P2 = (a, w, z) => [ox + ux * a - uy * w, oy + uy * a + ux * w, z];
-      const rise = roof === "tonlow" ? Math.min(2.2, W * 0.12) : roof === "ton" ? Math.min(1.4, W * 0.25) : Math.min(3.2, W * 0.42);
+      // polygon-clipped pitched roof (roofs.js): exact sloped walls via wallTop(), planar faces triangulated via ShapeUtils
       const rc = tag?.roofColour ? hex3(tag.roofColour) : roof === "ngoi" || roof === "hip" ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length];
       const fascC = [rc[0] * 0.72, rc[1] * 0.72, rc[2] * 0.72];
-      const eaveTrim = (pa, pb, drop = 0.12) => {
-        if (!detail) return;
-        quad(MAT.DETAIL, b.v(pa[0], pa[2] - drop, -pa[1], fascC), b.v(pb[0], pb[2] - drop, -pb[1], fascC), b.v(pb[0], pb[2], -pb[1], fascC), b.v(pa[0], pa[2], -pa[1], fascC));
-      };
-      const tonU = roof === "ton" || roof === "tonlow"; // sheet ridges run down the slope; tile rows run across it
-      const tri = (mat, pa, pb, pc, w2, run2) => idx[mat].push(b.v(pa[0], pa[2], -pa[1], rc, 0, 0), b.v(pb[0], pb[2], -pb[1], rc, w2, 0), b.v(pc[0], pc[2], -pc[1], rc, w2 / 2, run2));
-      // a quad pa-pb (eave, along a) → pd-pc (ridge); uv (s, t) = (1000 + t·run2, s·len) for tôn, else (s·len, t·run2): the
-      // 1000 m offset tells a sheet from tiles in the roof's shader (lmdraw.js surfaced "roof"; the canvas roof repeats it away)
-      const slope = (pa, pb, pc, pd, len, run2) => {
-        const a = b.v(pa[0], pa[2], -pa[1], rc, tonU ? 1000 : 0, 0), c = tonU ? b.v(pb[0], pb[2], -pb[1], rc, 1000, len) : b.v(pb[0], pb[2], -pb[1], rc, len, 0);
-        const d = tonU ? b.v(pc[0], pc[2], -pc[1], rc, 1000 + run2, len) : b.v(pc[0], pc[2], -pc[1], rc, len, run2), e = tonU ? b.v(pd[0], pd[2], -pd[1], rc, 1000 + run2, 0) : b.v(pd[0], pd[2], -pd[1], rc, 0, run2);
-        idx[MAT.PITCH].push(a, c, d, a, d, e);
-      };
-      const run2 = Math.hypot(hw, rise);
       const wallC = [paint[0] * 0.95, paint[1] * 0.95, paint[2] * 0.95];
-      if (roof === "ton") { // single slope: high on one long side
-        const lo = top0 - 0.1, hi = top0 + rise;
-        slope(P2(-hl, -hw, lo), P2(hl, -hw, lo), P2(hl, hw, hi), P2(-hl, hw, hi), 2 * hl, Math.hypot(2 * hw, rise));
-        eaveTrim(P2(-hl, -hw, lo), P2(hl, -hw, lo), 0.10);
-        // the gaps under the high side (wall colour)
-        const tw = (pa, pb, pc) => { const q = [pa, pb, pc].map((p) => b.v(p[0], p[2], -p[1], wallC)); idx[MAT.ROOF].push(q[0], q[1], q[2]); };
-        tw(P2(-hl, -hw, lo), P2(-hl, hw, hi), P2(-hl, hw, lo)); tw(P2(hl, -hw, lo), P2(hl, hw, hi), P2(hl, hw, lo));
-        const q = [P2(-hl, hw, lo), P2(hl, hw, lo), P2(hl, hw, hi), P2(-hl, hw, hi)].map((p) => b.v(p[0], p[2], -p[1], wallC));
-        idx[MAT.ROOF].push(q[0], q[2], q[1], q[0], q[3], q[2]);
-      } else if (roof === "hip") {
-        const rl = Math.max(0, hl - hw), z1 = top0 + rise;
-        slope(P2(-hl, -hw, top0), P2(hl, -hw, top0), P2(rl, 0, z1), P2(-rl, 0, z1), 2 * hl, run2);
-        slope(P2(hl, hw, top0), P2(-hl, hw, top0), P2(-rl, 0, z1), P2(rl, 0, z1), 2 * hl, run2);
-        tri(MAT.PITCH, P2(hl, -hw, top0), P2(hl, hw, top0), P2(rl, 0, z1), 2 * hw, run2);
-        tri(MAT.PITCH, P2(-hl, hw, top0), P2(-hl, -hw, top0), P2(-rl, 0, z1), 2 * hw, run2);
-        eaveTrim(P2(-hl, -hw, top0), P2(hl, -hw, top0)); eaveTrim(P2(hl, hw, top0), P2(-hl, hw, top0));
-        eaveTrim(P2(hl, -hw, top0), P2(hl, hw, top0)); eaveTrim(P2(-hl, hw, top0), P2(-hl, -hw, top0));
-      } else { // gable (ngói, tonlow): ridge along the long axis, end walls in the wall colour
-        const z1 = top0 + rise;
-        slope(P2(-hl, -hw, top0), P2(hl, -hw, top0), P2(hl, 0, z1), P2(-hl, 0, z1), 2 * hl, run2);
-        slope(P2(hl, hw, top0), P2(-hl, hw, top0), P2(-hl, 0, z1), P2(hl, 0, z1), 2 * hl, run2);
-        eaveTrim(P2(-hl, -hw, top0), P2(hl, -hw, top0)); eaveTrim(P2(hl, hw, top0), P2(-hl, hw, top0));
-        for (const s of [-1, 1]) {
-          const q = [P2(s * (hl - ov), -hw + ov, top0), P2(s * (hl - ov), hw - ov, top0), P2(s * (hl - ov), 0, z1 - 0.15)].map((p) => b.v(p[0], p[2], -p[1], wallC));
-          idx[MAT.ROOF].push(q[0], q[1], q[2]);
+      const tonU = roof === "ton" || roof === "tonlow"; // sheet ridges run down the slope (u = 1000 + upSlope); tile rows across (u = along)
+      for (let i = 0; i < m; i++) {
+        const A = pts[i], B = pts[(i + 1) % m];
+        const tops = roofObj.wallTop([A.x, A.y], [B.x, B.y]);
+        const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
+        const wnx = L > 1e-6 ? dy / L : 0, wny = L > 1e-6 ? -dx / L : 0;
+        if (tops.length === 3 && tops[0][1] <= 0.03 && tops[2][1] <= 0.03 && tops[1][1] > 0.03) {
+          const [t1, h1] = tops[1];
+          idx[MAT.ROOF].push(
+            b.v(A.x, top0, -A.y, wallC),
+            b.v(B.x, top0, -B.y, wallC),
+            b.v(A.x + t1 * dx, top0 + h1, -(A.y + t1 * dy), wallC),
+          );
+          continue;
+        }
+        let prevBot = -1, prevTop = -1;
+        for (let s = 0; s < tops.length - 1; s++) {
+          const [t0, h0] = tops[s], [t1, h1] = tops[s + 1];
+          const x0 = A.x + t0 * dx, y0 = A.y + t0 * dy;
+          const x1 = A.x + t1 * dx, y1 = A.y + t1 * dy;
+          if (h0 > 0.03 && h1 > 0.03) {
+            const a = prevBot >= 0 ? prevBot : b.v(x0, top0, -y0, wallC);
+            const e = prevTop >= 0 ? prevTop : b.v(x0, top0 + h0, -y0, wallC);
+            const c = b.v(x1, top0, -y1, wallC);
+            const d = b.v(x1, top0 + h1, -y1, wallC);
+            quad(MAT.ROOF, a, c, d, e);
+            prevBot = c; prevTop = d;
+          } else if (h0 > 0.03) {
+            const a = prevBot >= 0 ? prevBot : b.v(x0, top0, -y0, wallC);
+            const e = prevTop >= 0 ? prevTop : b.v(x0, top0 + h0, -y0, wallC);
+            const c = b.v(x1, top0, -y1, wallC);
+            idx[MAT.ROOF].push(a, c, e);
+            prevBot = c; prevTop = -1;
+          } else if (h1 > 0.03) {
+            const a = prevBot >= 0 ? prevBot : b.v(x0, top0, -y0, wallC);
+            const c = b.v(x1, top0, -y1, wallC);
+            const d = b.v(x1, top0 + h1, -y1, wallC);
+            idx[MAT.ROOF].push(a, c, d);
+            prevBot = c; prevTop = d;
+          } else {
+            prevBot = -1; prevTop = -1;
+          }
+          if (detail && h0 <= 0.05 && h1 <= 0.05) {
+            const ox0 = x0 + wnx * 0.03, oy0 = y0 + wny * 0.03;
+            const ox1 = x1 + wnx * 0.03, oy1 = y1 + wny * 0.03;
+            const drop = roof === "ton" ? 0.10 : 0.12;
+            const yE0 = top0 + h0, yE1 = top0 + h1;
+            quad(MAT.DETAIL, b.v(ox0, yE0 - drop, -oy0, fascC), b.v(ox1, yE1 - drop, -oy1, fascC), b.v(ox1, yE1, -oy1, fascC), b.v(ox0, yE0, -oy0, fascC));
+          }
+        }
+      }
+      for (const f of roofObj.faces) {
+        if (!f.fn) continue;
+        const poly = f.poly, np = poly.length;
+        if (np < 3) continue;
+        const gSlope = Math.hypot(f.fn.a, f.fn.b);
+        const dx = gSlope > 1e-9 ? f.fn.a / gSlope : 0, dy = gSlope > 1e-9 ? f.fn.b / gSlope : 1;
+        const stretch = Math.hypot(1, gSlope);
+        const baseV = b.n;
+        for (let i = 0; i < np; i++) {
+          const px = poly[i][0], py = poly[i][1];
+          const pz = f.fn.a * px + f.fn.b * py + f.fn.c;
+          const uAlong = (px - cx) * dy - (py - cy) * dx;
+          const upSlope = gSlope > 1e-9 ? (pz / gSlope) * stretch : 0;
+          const u = tonU ? 1000 + upSlope : uAlong;
+          const v = tonU ? uAlong : upSlope;
+          b.v(px, top0 + pz, -py, rc, u, v);
+        }
+        if (np === 3) {
+          const cr = (poly[1][0] - poly[0][0]) * (poly[2][1] - poly[0][1]) - (poly[1][1] - poly[0][1]) * (poly[2][0] - poly[0][0]);
+          if (cr >= 0) idx[MAT.PITCH].push(baseV, baseV + 1, baseV + 2);
+          else idx[MAT.PITCH].push(baseV, baseV + 2, baseV + 1);
+        } else if (np === 4) {
+          const c0 = (poly[1][0] - poly[0][0]) * (poly[2][1] - poly[1][1]) - (poly[1][1] - poly[0][1]) * (poly[2][0] - poly[1][0]);
+          const c1 = (poly[2][0] - poly[1][0]) * (poly[3][1] - poly[2][1]) - (poly[2][1] - poly[1][1]) * (poly[3][0] - poly[2][0]);
+          const c2 = (poly[3][0] - poly[2][0]) * (poly[0][1] - poly[3][1]) - (poly[3][1] - poly[2][1]) * (poly[0][0] - poly[3][0]);
+          const c3 = (poly[0][0] - poly[3][0]) * (poly[1][1] - poly[0][1]) - (poly[0][1] - poly[3][1]) * (poly[1][0] - poly[0][0]);
+          if (c0 > 0 && c1 > 0 && c2 > 0 && c3 > 0) {
+            idx[MAT.PITCH].push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
+          } else if (c0 < 0 && c1 < 0 && c2 < 0 && c3 < 0) {
+            idx[MAT.PITCH].push(baseV, baseV + 2, baseV + 1, baseV, baseV + 3, baseV + 2);
+          } else {
+            const contour = poly.map(([px, py]) => new Vector2(px, py));
+            for (const [ia, ic, id] of ShapeUtils.triangulateShape(contour, [])) idx[MAT.PITCH].push(baseV + ia, baseV + ic, baseV + id);
+          }
+        } else {
+          const contour = poly.map(([px, py]) => new Vector2(px, py));
+          for (const [ia, ic, id] of ShapeUtils.triangulateShape(contour, [])) idx[MAT.PITCH].push(baseV + ia, baseV + ic, baseV + id);
         }
       }
     }
     b.tag = null;
     n++;
   });
+  if (metaOnly) {
+    const o = { n, tanks, kit, blocks, styles, bounds: n ? { minX, maxX, minZ, maxZ } : null };
+    if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep && !!sc?.far, false), n };
+    return o;
+  }
   const o = { ...pack(b, idx, keep, keep), n, tanks, kit, blocks, styles };
-  if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep, false), n };
+  if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep && !!sc?.far, false), n };
   return o;
 }
 /** A Buf and its index lists by material → {position, color, uv, kitc, index, groups}. */
@@ -590,7 +700,7 @@ function farRow(b, idx, k, box, st, tag, paint, h, storeys, col, ground, G) {
   let cx = 0, cy = 0;
   for (const p of pts) { cx += p.x; cy += p.y; }
   cx /= 4; cy /= 4;
-  const g = ground(cx, cy);
+  const g = ground(cx, cy, k);
   let run = 0;
   for (let i = 0; i < 4; i++) {
     const A = pts[i], B = pts[(i + 1) % 4], L = Math.hypot(B.x - A.x, B.y - A.y);
@@ -729,11 +839,11 @@ export function scatter(rows, area, cap, r) {
   }
   return out;
 }
-export function inside(row, x, y) {
+export function inside(row, x, y, from = 0) {
   let c = false;
-  const n = row.length >> 1;
+  const n = (row.length - from) >> 1;
   for (let i = 0, j = n - 1; i < n; j = i++) {
-    const xi = row[i * 2], yi = row[i * 2 + 1], xj = row[j * 2], yj = row[j * 2 + 1];
+    const xi = row[from + i * 2], yi = row[from + i * 2 + 1], xj = row[from + j * 2], yj = row[from + j * 2 + 1];
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
   }
   return c;

@@ -340,7 +340,7 @@ function loadFaceTex(faceSet = null) {
     const webp = (k, srgb) => !t[k] ? Promise.resolve(null)
       : new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
     const get = (k, srgb) => !t[k] ? Promise.resolve(null) : ktx
-      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.anisotropy = 8; return releaseTexCpu(x, true); }).catch(() => webp(k, srgb))
+      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.anisotropy = 8; x.userData = { ...x.userData, shared: true }; return releaseTexCpu(x, true); }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     for (const s of sets) {
       const ft = FACE_TEX[s];
@@ -404,7 +404,7 @@ function loadTex(tier) {
     const f = j.tiers[tier], ld = new TextureLoader(), ktx = ktxOK();
     const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
     const get = (k, srgb) => (!f[k] || (!needNorm && (k === "skinn" || k === "fabricn" || k === "clothn"))) ? Promise.resolve(null)
-      : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.wrapS = x.wrapT = RepeatWrapping; x.anisotropy = 4; return k !== "hair" ? releaseTexCpu(x, true) : x; }).catch(() => webp(k, srgb))
+      : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.wrapS = x.wrapT = RepeatWrapping; x.anisotropy = 4; x.userData = { ...x.userData, shared: true }; return k !== "hair" ? releaseTexCpu(x, true) : x; }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     return Promise.all(TEX_KEYS[tier].map((k) => get(k, k === "skin" || k === "fabric" || k === "cloth" || k === "hair"))).then((arr) => {
       const [a, b, c, d, cl, cln, e] = arr;

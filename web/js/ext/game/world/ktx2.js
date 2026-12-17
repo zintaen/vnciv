@@ -74,6 +74,13 @@ export function releaseTexCpu(t, eager = false) {
         for (const m of t.mipmaps) if (m?.data) { free(m.data); m.data = null; }
         t.mipmaps = [];
       }
+      if ((t.isCompressedTexture || t.isCompressedArrayTexture) && typeof t.addEventListener === "function") {
+        const onDisp = () => {
+          t.removeEventListener("dispose", onDisp);
+          if ((t.isCompressedTexture || t.isCompressedArrayTexture) && (!t.mipmaps || !t.mipmaps.length)) t.version = 0;
+        };
+        t.addEventListener("dispose", onDisp);
+      }
       if (t.image?.data) {
         free(t.image.data);
         t.image.data = null;

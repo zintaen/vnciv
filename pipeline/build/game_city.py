@@ -585,27 +585,30 @@ def chain(ways):
 
 
 def terrain(cities):
-    """ETOPO1 (1 arc-minute) nearest samples on an n × n grid over each square."""
-    want = []
+    """Copernicus 30m -> 90m bilinear elevation samples (n=31), with ETOPO1 fallback."""
+    from .game_relief import DemSampler, RELIEF_N, city_grid_lonlat
+
+    sampler = DemSampler()
+    etopo_keys: set[tuple[int, int]] = set()
+    plan = []
     for c in cities:
-        n = max(2, math.ceil(2 * c["half_m"] / 1852) + 1)
-        step = 2 * c["half_m"] / (n - 1)
-        pts = [(j, i) for j in range(n) for i in range(n)]  # row j from the south, column i from the west
-        ll = [(c["lon"] + (-c["half_m"] + i * step) / c["kx"], c["lat"] + (-c["half_m"] + j * step) / c["ky"])
-              for j, i in pts]
-        want.append((c, n, step, ll))
-    keys = {(round(lat * 60), round(lon * 60)) for _, _, _, ll in want for lon, lat in ll}
-    got = {}
-    with open(RAW / "etopo" / "etopo_vn.csv") as f:
-        next(f); next(f)
-        for line in f:
-            la, lo, z = line.split(",")
-            k = (round(float(la) * 60), round(float(lo) * 60))
-            if k in keys:
-                got[k] = float(z)
-    for c, n, step, ll in want:
-        z = [max(0, round(got[(round(lat * 60), round(lon * 60))])) for lon, lat in ll]
+        lons, lats, step_cop, _, _ = city_grid_lonlat(c["lon"], c["lat"], c["half_m"], RELIEF_N)
+        has30, has90 = sampler.has_cop_coverage(lons, lats)
+        if has30 or has90:
+            plan.append((c, RELIEF_N, step_cop, lons, lats))
+        else:
+            n = max(2, math.ceil(2 * c["half_m"] / 1852) + 1)
+            lons_e, lats_e, step_e, _, _ = city_grid_lonlat(c["lon"], c["lat"], c["half_m"], n)
+            plan.append((c, n, step_e, lons_e, lats_e))
+            for lon, lat in zip(lons_e.tolist(), lats_e.tolist()):
+                etopo_keys.add((round(lat * 60), round(lon * 60)))
+
+    if etopo_keys:
+        sampler._load_etopo(etopo_keys)
+    for c, n, step, lons, lats in plan:
+        z, srcs = sampler.sample_points(lons, lats)
         c["terrain"] = dict(n=n, step_m=round(step, 1), z=z)
+        c["terrain_sources"] = srcs
 
 
 def build_city(c, wonders, proj, islands=()):
@@ -633,7 +636,7 @@ def build_city(c, wonders, proj, islands=()):
             continue
         h, src = height_dm(tags)
         cx, cy = sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r)
-        bl.append([math.hypot(cx, cy), src, [h, src] + flat(r), (c["lon"] + cx / c["kx"], c["lat"] + cy / c["ky"]), 0])
+        bl.append([math.hypot(cx, cy), src, [h, src] + flat(r), (c["lon"] + cx / c["kx"], c["lat"] + cy / c["ky"]), 0, tags])
     # Microsoft footprints where OSM has no building (vertex-mean test both ways)
     ms_all = [(hh, P(ring[:-1] if ring[0] == ring[-1] else ring)) for hh, ring in c.get("ms", [])]
     ms_in = [(hh, pts) for hh, pts in ms_all if any(inside(p) for p in pts)]
@@ -648,13 +651,16 @@ def build_city(c, wonders, proj, islands=()):
             continue
         h, src = (round(hh * 10), 4) if hh and hh > 0 else (0, 0)
         cx, cy = sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r)
-        bl.append([math.hypot(cx, cy), src, [h, src] + flat(r), (c["lon"] + cx / c["kx"], c["lat"] + cy / c["ky"]), 1])
+        bl.append([math.hypot(cx, cy), src, [h, src] + flat(r), (c["lon"] + cx / c["kx"], c["lat"] + cy / c["ky"]), 1, None])
     bl.sort(key=lambda b: b[0])
     none = [b for b in bl if b[1] == 0]
     for b, v in zip(none, ghsl_heights([b[3] for b in none])):
         if v is not None:
             b[1] = 3
             b[2][:2] = [round(v * 10), 3]
+    from .game_ghsl import debias_ghsl_buildings
+    for b, deb in zip(bl, debias_ghsl_buildings([b[2] for b in bl], tags=[b[5] for b in bl])):
+        b[2][0] = deb[0]
     roads = []
     for cls, ll in raw["roads"]:
         for piece in clip_line(P(ll), H):
@@ -760,7 +766,7 @@ def build_city(c, wonders, proj, islands=()):
 
     mx, my = to_map(np.array(c["lon"]), np.array(c["lat"]))
     island = c["kind"] == "island"
-    srcs = (["game_osm_islands"] if island else ["h3_osm_vietnam"]) + ["etopo"]
+    srcs = (["game_osm_islands"] if island else ["h3_osm_vietnam"]) + list(c.get("terrain_sources") or ["etopo"])
     out = dict(
         id=c["id"], name=c["name"], name_en=c["name_en"], province=c["province"], state_abbr=c["state_abbr"],
         origin=dict(lat=round(c["lat"], 7), lon=round(c["lon"], 7), **{"from": c["centre_from"]}), half_m=H,
@@ -842,7 +848,7 @@ def rules(c, capped, k, n, cap_r, max_gz=MAX_GZ):
         f"Building rows are [h_dm, src, x0, y0, x1, y1, ...]: h_dm = height in decimetres, src = where it comes "
         f"from: 1 = the OSM height tag in metres (a plain number); 2 = OSM building:levels × {LEVEL_M} m; 3 = no OSM "
         f"height or levels, so the GHS-BUILT-H R2023A average net building height of 2018 (JRC, CC BY 4.0) of the "
-        f"100 m cell holding the outline's vertex mean (a neighbourhood average, not that building's height); "
+        f"100 m cell holding the outline's vertex mean, de-biased per 100 m cell via unmappedShare and footprint attachment; "
         f"0 = none of these (h_dm 0: draw at a uniform, labelled default; no height is guessed). stats counts each.",
         "Roads: highway=motorway|trunk (and their _link) → 0, primary(_link) → 1, secondary(_link) → 2, "
         "tertiary(_link) → 3, residential|unclassified|living_street → 4, pedestrian → 5; service, track, footway, "
@@ -869,9 +875,13 @@ def rules(c, capped, k, n, cap_r, max_gz=MAX_GZ):
         f"wikidata or wikipedia tag first, each group nearest the origin first, up to {MAX_LANDMARKS} in "
         f"all; an OSM feature with a wonder's or a nearer feature's Wikidata item, or the same name within 100 m of a nearer "
         f"one, is skipped.",
-        f"Terrain: ETOPO1 (NOAA, 1 arc-minute ≈ 1.8 km) elevation, the nearest sample to each point of an "
-        f"{c['terrain']['n']} × {c['terrain']['n']} grid over the square (step {c['terrain']['step_m']} m), row by row "
-        f"from the south-west, rounded to metres; below 0 (sea) → 0. Coarser than the city: a flat base, not relief.",
+        (f"Terrain: Copernicus DEM ({', '.join(c['terrain_sources'])}) elevation sampled bilinearly on an "
+         f"{c['terrain']['n']} × {c['terrain']['n']} grid over the square (step {c['terrain']['step_m']} m), row by row "
+         f"from the south-west, rounded to metres; below 0 (sea) → 0."
+         if c.get("terrain_sources") and c["terrain_sources"] != ["etopo"] else
+         f"Terrain: ETOPO1 (NOAA, 1 arc-minute ≈ 1.8 km) elevation, the nearest sample to each point of an "
+         f"{c['terrain']['n']} × {c['terrain']['n']} grid over the square (step {c['terrain']['step_m']} m), row by row "
+         f"from the south-west, rounded to metres; below 0 (sea) → 0. Coarser than the city: a flat base, not relief."),
     ]
     if capped:
         r.append(f"Cap: {k} of {n} buildings (OSM and Microsoft together) kept, the nearest the origin (outline vertex "

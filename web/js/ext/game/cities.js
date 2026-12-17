@@ -125,6 +125,16 @@ export async function loadLook(id) {
   } catch { return null; }
 }
 
+/** Per-city Copernicus 30m/90m relief grid (data/game/relief.json) → Promise<record | null>; never rejects. */
+export async function loadRelief(id) {
+  try { return (await json("relief"))?.scenes?.[id] || null; } catch { return null; }
+}
+
+/** Per-city WorldPop 2025 population density (data/game/pop.json) → Promise<record | null>; never rejects. */
+export async function loadPop(id) {
+  try { return (await json("pop"))?.cities?.[id] || null; } catch { return null; }
+}
+
 /** The scene whose origin is nearest a point in atlas map units (manifest cities[].map) → {city, km} or null. */
 export function nearestCity(m, x, y, kmPerUnit = 0.2) {
   let best = null, bd = Infinity;

@@ -50,8 +50,8 @@
   "veh_04b_moto_yamaha_suzuki": {
    "file": "veh_04b_moto_yamaha_suzuki.glb.gz",
    "count": 31,
-   "bytes": 8652860,
-   "glb_bytes": 25044756
+   "bytes": 8175024,
+   "glb_bytes": 24483644
   },
   "veh_05_trikes": {
    "file": "veh_05_trikes.glb.gz",
@@ -74,8 +74,8 @@
   "veh_08a_cars_mitsu_suz_maz": {
    "file": "veh_08a_cars_mitsu_suz_maz.glb.gz",
    "count": 24,
-   "bytes": 12484004,
-   "glb_bytes": 34687876
+   "bytes": 12172287,
+   "glb_bytes": 34302420
   },
   "veh_08b_cars_nis_sub_isu": {
    "file": "veh_08b_cars_nis_sub_isu.glb.gz",
@@ -26831,19 +26831,19 @@
     1.085
    ],
    "actual_size": [
-    0.665,
-    1.24,
-    2.094
+    0.664,
+    1.239,
+    2.051
    ],
    "bbox_min": [
-    -0.3325,
+    -0.3323,
     0.0,
-    -1.1205
+    -1.1241
    ],
    "bbox_max": [
-    0.3325,
-    1.24,
-    0.9736
+    0.3321,
+    1.2393,
+    0.9271
    ],
    "wheelbase": 1.29,
    "seats": {
@@ -27006,8 +27006,8 @@
    "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
    "ref_exact": true,
    "glass": false,
-   "verts": 39111,
-   "tris": 29424
+   "verts": 31243,
+   "tris": 33423
   },
   "yamaha_yb": {
    "id": "yamaha_yb",
@@ -46114,19 +46114,19 @@
     1.445
    ],
    "actual_size": [
-    1.797,
-    1.445,
-    4.66
+    1.79,
+    1.444,
+    4.659
    ],
    "bbox_min": [
-    -0.8986,
+    -0.895,
     0.0,
-    -2.3783
+    -2.3734
    ],
    "bbox_max": [
-    0.8986,
-    1.445,
-    2.2817
+    0.8947,
+    1.4441,
+    2.2857
    ],
    "wheelbase": 2.725,
    "seats": {
@@ -46313,8 +46313,8 @@
    "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 51334,
-   "tris": 54220
+   "verts": 47754,
+   "tris": 60929
   },
   "car_mazda_6": {
    "id": "car_mazda_6",
@@ -94029,5 +94029,5 @@
   }
  },
  "total_vehicles": 462,
- "total_bytes": 179784334
+ "total_bytes": 178994781
 }

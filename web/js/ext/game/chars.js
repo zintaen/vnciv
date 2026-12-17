@@ -622,6 +622,7 @@ function wrapEmbeddedPbr(m, g) {
     roughness: m.roughness ?? 0.65, metalness: m.metalness ?? 0.0,
   });
   std.vertexColors = !std.map && !!g?.attributes?.color;
+  std.envMapIntensity = 0.9;
   if (!std.aoMap && m.aoMap) { std.aoMap = m.aoMap; std.aoMapIntensity = m.aoMapIntensity ?? 1.0; }
   if (std.map) std.map.colorSpace = SRGBColorSpace;
   if (std.emissiveMap) std.emissiveMap.colorSpace = SRGBColorSpace;
@@ -669,7 +670,9 @@ export function loadChars() {
     if (!m) throw new Error("no chars.json");
     const keys = BASE_FILES.filter((k) => m.files[k]);
     const quality = wantQ || autoQuality();
-    const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
+    const mat = charMat(quality), plain = quality === "real"
+      ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.08 })
+      : new MeshLambertMaterial({ vertexColors: true });
     const vm = vehMaterials(quality);
     const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
     const loadOne = (k) => glb(m.files[k].file).then((g) => ({ ok: true, k, g }), (e) => ({ ok: false, k, e }));

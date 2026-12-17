@@ -187,6 +187,69 @@ def render_csgt_compare(page, base: str, ref_dir: Path, out_path: Path) -> None:
     _make_grid(tiles, cols=4, tw=440, th=360, title="PoC 2K PBR Comparison — csgt (Shared Skeleton + 27 Clips)", out_path=out_path)
 
 
+def capture_closeups(page, base: str, out_path: Path) -> None:
+    """Capture unobstructed tight closeup shots (with 1.66m ruler toggled OFF) matching user audit angles."""
+    tiles: list[tuple[str, Image.Image]] = []
+
+    # 1. Mazda 3 front/3-4 closeup + doors open closeup
+    page.goto(f"{base}/dev/assets.html#veh=car_mazda_3")
+    _wait_veh_ready(page)
+    page.click('button[data-veh-vopt="showRuler"]')
+    page.wait_for_timeout(300)
+    page.click('button[data-cam-preset="3/4"]')
+    page.wait_for_timeout(750)
+    page.locator("#veh-v3-host canvas").hover()
+    for _ in range(4):
+        page.mouse.wheel(0, -140)
+        page.wait_for_timeout(60)
+    page.wait_for_timeout(500)
+    tiles.append(("Mazda 3 Close-Up 3/4 (Closed + Gloss)", _shot_canvas(page, "#veh-v3-host canvas")))
+
+    page.click("#veh-open-all")
+    page.click('button[data-seat-mode="driver"]')
+    page.wait_for_timeout(1100)
+    tiles.append(("Mazda 3 Doors + Trunk Open + Driver", _shot_canvas(page, "#veh-v3-host canvas")))
+    page.click('button[data-veh-vopt="showRuler"]')
+
+    # 2. Yamaha Exciter 155 tight closeup
+    page.goto(f"{base}/dev/assets.html#veh=yamaha_exciter")
+    _wait_veh_ready(page)
+    page.click('button[data-veh-vopt="showRuler"]')
+    page.wait_for_timeout(300)
+    page.click('button[data-cam-preset="3/4"]')
+    page.wait_for_timeout(750)
+    page.locator("#veh-v3-host canvas").hover()
+    for _ in range(4):
+        page.mouse.wheel(0, -140)
+        page.wait_for_timeout(60)
+    page.wait_for_timeout(500)
+    tiles.append(("Exciter 155 Close-Up 3/4 (Clean Wheels + Gloss)", _shot_canvas(page, "#veh-v3-host canvas")))
+    page.click('button[data-veh-vopt="showRuler"]')
+
+    # 3. CSGT upper body + boots closeup
+    page.goto(f"{base}/dev/assets.html#char=csgt")
+    _wait_char_ready(page)
+    clip_sel = page.locator("#people-clip")
+    for c_opt in ("idle", "stand"):
+        if clip_sel.locator(f'option[value="{c_opt}"]').count() > 0:
+            clip_sel.select_option(c_opt)
+            page.wait_for_timeout(600)
+            break
+    page.click('button[data-people-vopt="showRuler"]')
+    page.wait_for_timeout(300)
+    page.click('button[data-pcam="3/4"]')
+    page.wait_for_timeout(750)
+    page.locator("#people-v3-host canvas").hover()
+    for _ in range(4):
+        page.mouse.wheel(0, -120)
+        page.wait_for_timeout(60)
+    page.wait_for_timeout(500)
+    tiles.append(("CSGT Full-Body Close-Up 3/4 (K07 Twill + AO + Boots)", _shot_canvas(page, "#people-v3-host canvas")))
+    page.click('button[data-people-vopt="showRuler"]')
+
+    _make_grid(tiles, cols=2, tw=760, th=500, title="PoC Close-Up Inspection (Showroom HDR + 6-Panel Clean UV)", out_path=out_path)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--base", default="http://127.0.0.1:8765")
@@ -208,6 +271,7 @@ def main() -> int:
         render_vehicle_compare(pg, base, "car_mazda_3", INPUTS / "car_mazda_3", out_dir / "poc_mazda3_compare.png", is_2w=False)
         render_vehicle_compare(pg, base, "yamaha_exciter", INPUTS / "yamaha_exciter", out_dir / "poc_exciter155_compare.png", is_2w=True)
         render_csgt_compare(pg, base, INPUTS / "csgt", out_dir / "poc_csgt_compare.png")
+        capture_closeups(pg, base, out_dir / "poc_closeups.png")
 
         ctx.close()
         browser.close()

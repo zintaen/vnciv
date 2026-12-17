@@ -218,7 +218,8 @@ function prepVehGeo(geom) {
   const pos = geom.attributes.position;
   const count = pos ? pos.count : 0;
   const c = geom.attributes.color;
-  const col8 = new Uint8Array(count * 3);
+  const srgbToLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const col = new Float32Array(count * 3);
   const tint = new Float32Array(count);
   let hasTint1 = false;
   let hasTint2 = false;
@@ -227,9 +228,9 @@ function prepVehGeo(geom) {
     if (c.array instanceof Uint8Array && c.normalized && c.itemSize === 4 && !c.isInterleavedBufferAttribute) {
       const ca = c.array;
       for (let i = 0; i < count; i++) {
-        col8[i * 3] = ca[i * 4];
-        col8[i * 3 + 1] = ca[i * 4 + 1];
-        col8[i * 3 + 2] = ca[i * 4 + 2];
+        col[i * 3] = srgbToLin(ca[i * 4] / 255);
+        col[i * 3 + 1] = srgbToLin(ca[i * 4 + 1] / 255);
+        col[i * 3 + 2] = srgbToLin(ca[i * 4 + 2] / 255);
         const t = Math.round((ca[i * 4 + 3] / 255) * 2);
         tint[i] = t;
         if (t === 1) hasTint1 = true;
@@ -237,9 +238,9 @@ function prepVehGeo(geom) {
       }
     } else {
       for (let i = 0; i < count; i++) {
-        col8[i * 3] = Math.max(0, Math.min(255, Math.round(c.getComponent(i, 0) * 255)));
-        col8[i * 3 + 1] = Math.max(0, Math.min(255, Math.round(c.getComponent(i, 1) * 255)));
-        col8[i * 3 + 2] = Math.max(0, Math.min(255, Math.round(c.getComponent(i, 2) * 255)));
+        col[i * 3] = srgbToLin(Math.max(0, Math.min(1, c.getComponent(i, 0))));
+        col[i * 3 + 1] = srgbToLin(Math.max(0, Math.min(1, c.getComponent(i, 1))));
+        col[i * 3 + 2] = srgbToLin(Math.max(0, Math.min(1, c.getComponent(i, 2))));
         const t = c.itemSize >= 4 ? Math.round(c.getComponent(i, 3) * 2) : 0;
         tint[i] = t;
         if (t === 1) hasTint1 = true;
@@ -247,9 +248,9 @@ function prepVehGeo(geom) {
       }
     }
   } else {
-    col8.fill(255);
+    col.fill(1);
   }
-  geom.setAttribute("color", new THREE.BufferAttribute(col8, 3, true));
+  geom.setAttribute("color", new THREE.BufferAttribute(col, 3));
   geom.setAttribute("tint", new THREE.BufferAttribute(tint, 1));
 
   const srcRm = geom.attributes._rm || geom.attributes._RM;
@@ -412,9 +413,10 @@ export function initVehiclesStudio({ viewer, getOverview, refreshOverview, sandb
       metalness: origMat.metalness ?? (isTrim ? 0.05 : 0.25),
       vertexColors: !origMat.map && hasVertexColor,
       envMap: envMap || null,
-      envMapIntensity: 1.25,
-      clearcoat: isTrim ? 0.12 : 1.0,
-      clearcoatRoughness: isTrim ? 0.45 : 0.06,
+      envMapIntensity: isTrim ? 0.85 : 1.45,
+      ior: 1.52,
+      clearcoat: isTrim ? 0.0 : 1.0,
+      clearcoatRoughness: isTrim ? 0.5 : 0.035,
     });
     if (!isTrim) {
       mat.onBeforeCompile = (shader) => {
@@ -442,9 +444,11 @@ if (uEmbedPaintShift > 0.5) {
     : smoothstep(0.22, 0.08, sat) * smoothstep(0.08, 0.25, lum);
   vec3 recolored = uEmbedTargetColor * clamp(lum / baseLum, 0.18, 2.25);
   diffuseColor.rgb = mix(diffuseColor.rgb, recolored, clamp(paintMask, 0.0, 1.0));
-}`);
+}`)
+          .replace("#include <clearcoat_roughness_fragment>", `#include <clearcoat_roughness_fragment>
+clearcoatFactor *= smoothstep(0.62, 0.30, roughnessFactor);`);
       };
-      mat.customProgramCacheKey = () => "veh-embed-body-pbr";
+      mat.customProgramCacheKey = () => "veh-embed-body-pbr-v2";
     }
     byBucket[bucketKey] = mat;
     embeddedMats.add(mat);
@@ -536,15 +540,16 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     vehBodyMat.customProgramCacheKey = () => "studio-veh-pbr-v2";
 
     vehGlassMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0x283848),
+      color: new THREE.Color(0x0d1520),
       transparent: true,
-      opacity: 0.54,
-      roughness: 0.04,
-      metalness: 0.16,
+      opacity: 0.44,
+      roughness: 0.025,
+      metalness: 0.12,
+      ior: 1.5,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
+      clearcoatRoughness: 0.02,
       envMap,
-      envMapIntensity: 1.55,
+      envMapIntensity: 1.9,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
@@ -873,8 +878,8 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     const [br, bg, bb] = rgbFloats(hexB);
     const [r0, g0, b0] = rgbFloats(paints[0]?.hex || hexA);
     const fm = finishMeta(paintA.finish);
-    vehUniforms.uPaintA.value.set(ar, ag, ab);
-    vehUniforms.uPaintB.value.set(br, bg, bb);
+    vehUniforms.uPaintA.value.set(s2l(ar), s2l(ag), s2l(ab));
+    vehUniforms.uPaintB.value.set(s2l(br), s2l(bg), s2l(bb));
     vehUniforms.uFinishRough.value = fm.rough;
     vehUniforms.uFinishMetal.value = fm.metal;
     vehUniforms.uEmbedPaintShift.value = idx > 0 ? 1.0 : 0.0;

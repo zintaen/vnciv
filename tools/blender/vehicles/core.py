@@ -671,6 +671,94 @@ def _add_brembo_caliper(A, r, r_rot, hw, rotor_x, s_out, cal_a, caliper):
         A.add(cyl(0.0042, 0.0036, 0.010, 6), "brass", M(x_out - s_out * w_cal * 0.24, sin(ba) * r_out, cos(ba) * r_out, pi / 2 - ba, 0, 0))
 
 
+def _add_offroad_hub_and_locking_dial(A, r, hw, sx, sp_mat):
+    """Build stepped offroad hub mounting deck, 6 beveled lug-nut washer collars + hex nuts,
+    and a rugged 4x4 center locking hub barrel with fluted bezel & rotating selector dial."""
+    s = 1.0 if sx >= 0 else -1.0
+    x_back = hw * 0.44
+    x_face = hw * 0.66
+    # Stepped machined offroad hub deck (stays cleanly recessed behind x_face so washers & nuts pop)
+    hub_prof = [
+        (r * 0.072, s * x_back),
+        (r * 0.198, s * x_back),
+        (r * 0.198, s * (x_face - 0.005)),
+        (r * 0.178, s * x_face),
+        (r * 0.088, s * x_face),
+        (r * 0.088, s * (x_face - 0.004)),
+        (r * 0.072, s * (x_face - 0.004)),
+    ]
+    A.add(_recalc_outward_mesh(_revolve_ring_x(hub_prof, 18)), sp_mat)
+
+    # 6 beveled lug-nut washer collars + deep-socket chrome hex acorn lug nuts between spokes
+    lug_r = r * 0.136
+    nut_r = r * 0.0175
+    pocket_prof = [
+        (0.0, -0.002),
+        (nut_r * 2.15, -0.002),
+        (nut_r * 2.15, 0.0018),
+        (0.0, 0.0018),
+    ]
+    washer_prof = [
+        (nut_r * 0.96, 0.001),
+        (nut_r * 2.02, 0.001),
+        (nut_r * 2.02, 0.0045),
+        (nut_r * 1.46, 0.0090),
+        (nut_r * 1.02, 0.0090),
+        (nut_r * 0.96, 0.001),
+    ]
+    pocket_mesh = _recalc_outward_mesh(lathe(pocket_prof, 10))
+    washer_mesh = _recalc_outward_mesh(lathe(washer_prof, 12))
+    nut_mesh = _recalc_outward_mesh(lathe([
+        (0.0, 0.008), (nut_r * 1.15, 0.008), (nut_r * 1.15, 0.021),
+        (nut_r * 0.64, 0.0255), (0.0, 0.0255),
+    ], 6))
+    for k in range(6):
+        la = pi / 6.0 + 2 * pi * k / 6
+        ly, lz = sin(la) * lug_r, cos(la) * lug_r
+        seat_m = M(s * x_face, ly, lz, 0, 0, -s * pi / 2)
+        A.add(pocket_mesh, "#14161a", seat_m)
+        A.add(washer_mesh, "alu", seat_m)
+        A.add(nut_mesh, "chrome", seat_m)
+
+    # Center 4x4 locking hub assembly: stepped anodized barrel, perimeter Allen bolts, knurled alu dial bezel, T-bar selector
+    r_b0 = r * 0.090
+    r_b1 = r * 0.080
+    barrel_prof = [
+        (0.0, -0.002),
+        (r_b0, -0.002),
+        (r_b0, 0.007),
+        (r_b1, 0.010),
+        (r_b1, 0.023),
+        (r * 0.072, 0.027),
+        (0.0, 0.027),
+    ]
+    bezel_prof = [
+        (r * 0.058, 0.023),
+        (r * 0.076, 0.023),
+        (r * 0.074, 0.029),
+        (r * 0.062, 0.0305),
+        (r * 0.058, 0.027),
+    ]
+    hub_m = M(s * x_face, 0.0, 0.0, 0, 0, -s * pi / 2)
+    A.add(_recalc_outward_mesh(lathe(barrel_prof, 18)), "steel_dark", hub_m)
+    A.add(_recalc_outward_mesh(lathe(bezel_prof, 18)), "alu", hub_m)
+    # Recessed dark dial pocket + 6 Allen flange bolts + 8 radial barrel knurl ribs
+    A.add(cyl(r * 0.058, r * 0.058, 0.008, 16), "#14161b", M(s * (x_face + 0.024), 0, 0, 0, 0, pi / 2))
+    for kb in range(6):
+        ba = 2 * pi * kb / 6
+        A.add(cyl(r * 0.006, r * 0.006, 0.009, 6), "alu", M(s * (x_face + 0.004), sin(ba) * r * 0.083, cos(ba) * r * 0.083, 0, 0, pi / 2))
+    for kf in range(8):
+        fa = 2 * pi * kf / 8
+        A.add(box(0.011, r * 0.009, r * 0.009), "chrome_dark", M(s * (x_face + 0.016), sin(fa) * r_b1, cos(fa) * r_b1, -fa, 0, 0), flat=True)
+    # Index lock markers (`sign_red` LOCK at 12 o'clock, `alu` FREE at 3 o'clock) + rotating T-bar locking selector dial
+    A.add(box(0.005, r * 0.011, r * 0.006), "sign_red", M(s * (x_face + 0.029), r * 0.056, 0.0), flat=True)
+    A.add(box(0.005, r * 0.006, r * 0.011), "alu", M(s * (x_face + 0.029), 0.0, r * 0.056), flat=True)
+    A.add(cyl(r * 0.024, r * 0.022, 0.010, 12), "chrome_dark", M(s * (x_face + 0.028), 0, 0, 0, 0, pi / 2))
+    A.add(hs_bevel(box(0.011, r * 0.106, r * 0.022), 0.0025, 2), "alu", M(s * (x_face + 0.031), 0, 0, 0.28, 0, 0))
+    A.add(box(0.006, r * 0.034, r * 0.009), "sign_red", M(s * (x_face + 0.035), r * 0.032, r * 0.009, 0.28, 0, 0), flat=True)
+    A.add(cyl(r * 0.008, r * 0.008, 0.012, 8), "chrome", M(s * (x_face + 0.032), 0, 0, 0, 0, pi / 2))
+
+
 def wheel_styled(
     A,
     r,
@@ -1164,8 +1252,9 @@ def wheel_styled(
             )
             continue
 
-        # Recessed center hub bowl
-        A.add(cyl(r * 0.165, r * 0.195, max(0.016, w * 0.16), 14), sp_mat, M(hx, 0, 0, 0, 0, pi / 2))
+        # Recessed center hub bowl (offroad builds its own stepped lug flange & 4x4 locking dial)
+        if style != "offroad":
+            A.add(cyl(r * 0.165, r * 0.195, max(0.016, w * 0.16), 14), sp_mat, M(hx, 0, 0, 0, 0, pi / 2))
 
         if style == "alloy5twin":
             # Crisp Y / twin-5 luxury spokes: unified root stem branching cleanly into a Y-fork!
@@ -1250,12 +1339,14 @@ def wheel_styled(
                 p1 = (rx_out * 0.96, sin(a) * ri * 0.91, cos(a) * ri * 0.91)
                 A.add(_sculpted_spoke(p0, p1, r * w0_r, r * w1_r, r * 0.044, sx), sp_mat)
 
-        n_lug = 6 if style == "offroad" else 5
-        _add_hub_fasteners_and_medallion(
-            A, r, rx_out * 0.91, rx_out * 0.96, sx,
-            n_lug=n_lug, lug_r=r * 0.118, cap_r=r * 0.084, nut_r=r * 0.018,
-            lip_col=sp_mat, med_col=med_col, stud_col=stud_col, ring_seg=14,
-        )
+        if style == "offroad":
+            _add_offroad_hub_and_locking_dial(A, r, hw, sx, sp_mat)
+        else:
+            _add_hub_fasteners_and_medallion(
+                A, r, rx_out * 0.91, rx_out * 0.96, sx,
+                n_lug=5, lug_r=r * 0.118, cap_r=r * 0.084, nut_r=r * 0.018,
+                lip_col=sp_mat, med_col=med_col, stud_col=stud_col, ring_seg=14,
+            )
     if valve:
         if side != 0:
             va_map = {"aero": -0.19, "ev_aero": -0.19, "alloy6": -0.524, "offroad": -0.524, "alloy10": -0.314}

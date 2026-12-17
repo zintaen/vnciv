@@ -1672,35 +1672,253 @@ def _add_slung_spare_tire_cradle(b, r_w, w_w, x_c, y_c, z_c, rim="alu"):
     b.add(box(r_w * 0.72, 0.036, 0.11), "alu", M(x_c, y_bot - 0.014, z_c), flat=True)
 
 
+def _perforated_step_plate(w_x, h_y, len_z, nx=2, nz=4):
+    """Build a solid stamped aluminum step plate with real punched rectangular perforations (`nx * nz` slots)."""
+    hx0, hx1 = -w_x * 0.5, w_x * 0.5
+    hz0, hz1 = -len_z * 0.5, len_z * 0.5
+    hy = h_y * 0.5
+    mx = w_x * 0.14
+    rx = w_x * 0.14
+    slot_w = max(0.010, (w_x - 2.0 * mx - max(0, nx - 1) * rx) / max(1, nx))
+    mz = len_z * 0.09
+    rz = len_z * 0.075
+    slot_l = max(0.014, (len_z - 2.0 * mz - max(0, nz - 1) * rz) / max(1, nz))
+
+    xs = [hx0, hx0 + mx]
+    for i in range(nx):
+        xs.append(xs[-1] + slot_w)
+        xs.append(xs[-1] + (mx if i == nx - 1 else rx))
+    xs[-1] = hx1
+
+    zs = [hz0, hz0 + mz]
+    for j in range(nz):
+        zs.append(zs[-1] + slot_l)
+        zs.append(zs[-1] + (mz if j == nz - 1 else rz))
+    zs[-1] = hz1
+
+    nx_c, nz_c = len(xs) - 1, len(zs) - 1
+    stride = nz_c + 1
+    n_grid = (nx_c + 1) * stride
+    V = [(xs[ix], -hy, zs[iz]) for ix in range(nx_c + 1) for iz in range(nz_c + 1)]
+    V += [(xs[ix], hy, zs[iz]) for ix in range(nx_c + 1) for iz in range(nz_c + 1)]
+
+    def is_solid(ix, iz):
+        if ix < 0 or ix >= nx_c or iz < 0 or iz >= nz_c:
+            return False
+        return not (ix % 2 == 1 and iz % 2 == 1)
+
+    F = []
+    for ix in range(nx_c):
+        for iz in range(nz_c):
+            if not is_solid(ix, iz):
+                continue
+            b00 = ix * stride + iz
+            b10 = (ix + 1) * stride + iz
+            b11 = (ix + 1) * stride + iz + 1
+            b01 = ix * stride + iz + 1
+            t00, t10, t11, t01 = n_grid + b00, n_grid + b10, n_grid + b11, n_grid + b01
+            F.append((t00, t01, t11, t10))
+            F.append((b00, b10, b11, b01))
+            if not is_solid(ix - 1, iz):
+                F.append((b00, b01, t01, t00))
+            if not is_solid(ix + 1, iz):
+                F.append((b11, b10, t10, t11))
+            if not is_solid(ix, iz - 1):
+                F.append((b10, b00, t00, t10))
+            if not is_solid(ix, iz + 1):
+                F.append((b01, b11, t11, t01))
+    return _recalc_outward((V, F))
+
+
 def _add_serrated_boarding_steps(b, sx, cab_hw, y_cab_floor, z_cab_b, zf, ar_f, z_ws_bot):
-    """Build multi-tier serrated perforated cab boarding steps with open tread slots behind front wheel."""
+    """Build multi-tier recessed perforated cab entry steps with punched tread plates & lower suspended stirrup."""
     z_max = min(z_ws_bot - 0.16, zf - ar_f * 0.88)
-    z_min = z_cab_b + 0.10
-    step_l = min(0.36, max(0.24, z_max - z_min))
+    z_min = z_cab_b + 0.15
+    step_l = min(0.38, max(0.24, z_max - z_min))
     step_z = 0.5 * (z_min + z_max)
     x_step = sx * (cab_hw - 0.015)
-    y_tiers = [y_cab_floor - 0.18]
+    y_tiers = [y_cab_floor - 0.17]
     if y_cab_floor >= 0.84:
         y_tiers.append(y_cab_floor - 0.36)
     y_top_well = y_cab_floor - 0.02
     y_bot_well = y_tiers[-1] - 0.02
-    # Recessed dark stepwell backing + side pocket cheek brackets
-    b.add(box(0.030, y_top_well - y_bot_well, step_l + 0.04), "plastic_black",
-          M(sx * (cab_hw - 0.068), 0.5 * (y_top_well + y_bot_well), step_z), flat=True)
+    # Deep recessed dark stepwell backing + beveled side pocket cheek plates + top cab sill liner
+    b.add(box(0.028, y_top_well - y_bot_well + 0.02, step_l + 0.04), "#111317",
+          M(sx * (cab_hw - 0.072), 0.5 * (y_top_well + y_bot_well), step_z), flat=True)
+    b.add(box(0.11, 0.022, step_l + 0.04), "plastic_black",
+          M(sx * (cab_hw - 0.024), y_top_well + 0.008, step_z), flat=True)
     for sz in (-1, 1):
-        b.add(box(0.11, y_top_well - y_bot_well + 0.02, 0.022), "steel_dark",
-              M(sx * (cab_hw - 0.025), 0.5 * (y_top_well + y_bot_well), step_z + sz * (step_l * 0.5 + 0.01)), flat=True)
-    # Perforated serrated aluminum tread bars separated by real open slots
+        b.add(box(0.115, y_top_well - y_bot_well + 0.025, 0.022), "steel_dark",
+              M(sx * (cab_hw - 0.022), 0.5 * (y_top_well + y_bot_well), step_z + sz * (step_l * 0.5 + 0.01)), flat=True)
+    # Perforated stamped aluminum tread plates with punched holes & outer C-channel grip lip
+    plate_mesh = _perforated_step_plate(0.116, 0.013, step_l * 0.90, nx=2, nz=4)
     for yt in y_tiers:
+        b.add(plate_mesh, "alu", M(x_step, yt, step_z), flat=True)
+        b.add(box(0.018, 0.024, step_l * 0.92), "alu", M(sx * (cab_hw + 0.036), yt + 0.003, step_z), flat=True)
         for sz in (-1, 1):
-            b.add(box(0.115, 0.026, 0.018), "alu", M(x_step, yt, step_z + sz * step_l * 0.46), flat=True)
-        b.add(box(0.020, 0.028, step_l * 0.94), "alu", M(sx * (cab_hw + 0.032), yt, step_z), flat=True)
-        n_bars = 4
-        for kb in range(n_bars):
-            bz = step_z - step_l * 0.30 + kb * (step_l * 0.60 / max(1, n_bars - 1))
-            b.add(box(0.092, 0.014, 0.018), "galv", M(x_step, yt + 0.004, bz), flat=True)
-            for kt in (-1, 0, 1):
-                b.add(box(0.012, 0.010, 0.022), "alu", M(x_step + sx * kt * 0.024, yt + 0.014, bz), flat=True)
+            b.add(box(0.122, 0.024, 0.016), "steel_dark", M(x_step, yt + 0.002, step_z + sz * step_l * 0.46), flat=True)
+            b.add(cyl(0.006, 0.006, 0.022, 6), "galv", M(sx * (cab_hw + 0.036), yt + 0.003, step_z + sz * step_l * 0.46, 0, 0, pi / 2))
+        for kz in range(5):
+            rz = step_z - step_l * 0.36 + kz * (step_l * 0.72 / 4.0)
+            b.add(box(0.092, 0.006, 0.010), "galv", M(x_step, yt + 0.009, rz), flat=True)
+    if y_cab_floor >= 1.00:
+        # Heavy-cab 3rd lower flexible-suspended perforated entry stirrup step below cab sill
+        y_low = y_cab_floor - 0.55
+        low_plate = _perforated_step_plate(0.108, 0.013, step_l * 0.84, nx=2, nz=4)
+        b.add(low_plate, "alu", M(x_step + sx * 0.004, y_low, step_z), flat=True)
+        b.add(box(0.018, 0.024, step_l * 0.86), "alu", M(sx * (cab_hw + 0.040), y_low + 0.003, step_z), flat=True)
+        for sz in (-1, 1):
+            hz = step_z + sz * step_l * 0.39
+            b.add(box(0.014, 0.21, 0.034), "rubber", M(x_step + sx * 0.002, 0.5 * (y_tiers[-1] + y_low), hz), flat=True)
+            b.add(box(0.022, 0.034, 0.042), "steel_dark", M(x_step + sx * 0.002, y_low + 0.012, hz), flat=True)
+            b.add(cyl(0.006, 0.006, 0.026, 6), "galv", M(x_step + sx * 0.002, y_low + 0.012, hz, 0, 0, pi / 2))
+
+
+def _add_diesel_fuel_tank(b, rail_x, tank_x, y_tank, tank_z, tank_len, tank_w, tank_h):
+    """Build strapped ribbed aluminum D-section diesel tank with rubber-lined straps, J-brackets & locking cap."""
+    hl = tank_len * 0.5
+    c_r = min(0.070, tank_h * 0.24)
+
+    def _d_ring(w_r, h_r, z_r, x_c, y_c, c_rad):
+        return [(px + x_c, py, pz) for px, py, pz in rsec(w_r, y_c - h_r * 0.5, y_c + h_r * 0.5, z_r, c=c_rad)]
+
+    body_secs = [
+        _d_ring(tank_w * 0.88, tank_h * 0.88, tank_z - hl, tank_x, y_tank, c_r * 0.85),
+        _d_ring(tank_w, tank_h, tank_z - hl + 0.022, tank_x, y_tank, c_r),
+        _d_ring(tank_w, tank_h, tank_z + hl - 0.022, tank_x, y_tank, c_r),
+        _d_ring(tank_w * 0.88, tank_h * 0.88, tank_z + hl, tank_x, y_tank, c_r * 0.85),
+    ]
+    b.add(_recalc_outward(loft(body_secs, caps=True)), "alu")
+    for sz in (-1, 1):
+        b.add(cyl(tank_h * 0.34, tank_h * 0.34, 0.014, 12), "chrome_dark", M(tank_x, y_tank, tank_z + sz * (hl - 0.004), pi / 2))
+    b.add(cyl(0.014, 0.014, 0.018, 6), "brass", M(tank_x, y_tank - tank_h * 0.5 - 0.006, tank_z - hl * 0.55))
+
+    # Circumferential pressed stiffening ribs along aluminum shell (interleaved cleanly with straps)
+    rib_fracs = (-0.42, -0.14, 0.14, 0.42) if tank_len >= 0.85 else (-0.40, 0.0, 0.40)
+    for rf in rib_fracs:
+        rz = tank_z + rf * tank_len
+        rib_secs = [
+            _d_ring(tank_w + 0.014, tank_h + 0.014, rz - 0.010, tank_x, y_tank, c_r + 0.004),
+            _d_ring(tank_w + 0.014, tank_h + 0.014, rz + 0.010, tank_x, y_tank, c_r + 0.004),
+        ]
+        b.add(_recalc_outward(loft(rib_secs, caps=True)), "alu")
+
+    # Heavy chassis hanger J-brackets, rubber chafe pads, steel mounting straps & bottom T-bolt tensioners
+    strap_fracs = (-0.29, 0.29)
+    arm_w = max(0.06, tank_x - rail_x)
+    for sf in strap_fracs:
+        sz = tank_z + sf * tank_len
+        pad_secs = [
+            _d_ring(tank_w + 0.014, tank_h + 0.014, sz - 0.023, tank_x, y_tank, c_r + 0.004),
+            _d_ring(tank_w + 0.014, tank_h + 0.014, sz + 0.023, tank_x, y_tank, c_r + 0.004),
+        ]
+        strap_secs = [
+            _d_ring(tank_w + 0.026, tank_h + 0.026, sz - 0.015, tank_x, y_tank, c_r + 0.008),
+            _d_ring(tank_w + 0.026, tank_h + 0.026, sz + 0.015, tank_x, y_tank, c_r + 0.008),
+        ]
+        b.add(_recalc_outward(loft(pad_secs, caps=True)), "rubber", flat=True)
+        b.add(_recalc_outward(loft(strap_secs, caps=True)), "steel_dark", flat=True)
+        b.add(box(arm_w, 0.036, 0.044), "steel_dark", M(0.5 * (rail_x + tank_x), y_tank + tank_h * 0.5 + 0.014, sz), flat=True)
+        b.add(box(arm_w * 0.72, 0.034, 0.044), "steel_dark", M(rail_x + arm_w * 0.36, y_tank - tank_h * 0.5 - 0.012, sz), flat=True)
+        b.add(box(0.032, tank_h + 0.056, 0.044), "steel_dark", M(rail_x + 0.045, y_tank, sz), flat=True)
+        for by_bolt in (y_tank + 0.07, y_tank - 0.07):
+            b.add(cyl(0.009, 0.009, 0.048, 6), "galv", M(rail_x + 0.032, by_bolt, sz, 0, 0, pi / 2))
+        b.add(box(0.034, 0.032, 0.038), "steel_dark", M(tank_x + tank_w * 0.14, y_tank - tank_h * 0.5 - 0.014, sz), flat=True)
+        b.add(cyl(0.009, 0.009, 0.048, 6), "galv", M(tank_x + tank_w * 0.14, y_tank - tank_h * 0.5 - 0.022, sz))
+
+    # Locking diesel filler neck, knurled locking cap with keyhole turret & fuel-level sender lines
+    x_cap = tank_x + tank_w * 0.21
+    y_top = y_tank + tank_h * 0.5
+    z_cap = tank_z + tank_len * 0.22
+    b.add(cyl(0.042, 0.046, 0.024, 12), "alu", M(x_cap, y_top + 0.010, z_cap))
+    b.add(cyl(0.049, 0.047, 0.024, 12), "chrome", M(x_cap, y_top + 0.028, z_cap))
+    b.add(cyl(0.052, 0.052, 0.010, 12), "chrome_dark", M(x_cap, y_top + 0.022, z_cap))
+    b.add(box(0.088, 0.011, 0.020), "chrome", M(x_cap, y_top + 0.042, z_cap), flat=True)
+    b.add(cyl(0.016, 0.016, 0.014, 10), "steel_dark", M(x_cap, y_top + 0.046, z_cap))
+    b.add(cyl(0.009, 0.009, 0.016, 8), "brass", M(x_cap, y_top + 0.047, z_cap))
+    b.add(box(0.004, 0.006, 0.012), "#101216", M(x_cap, y_top + 0.053, z_cap), flat=True)
+    b.add(box(0.018, 0.016, 0.014), "galv", M(x_cap + 0.048, y_top + 0.028, z_cap), flat=True)
+    z_send = tank_z - tank_len * 0.08
+    b.add(cyl(0.030, 0.030, 0.012, 10), "steel_dark", M(tank_x - tank_w * 0.14, y_top + 0.004, z_send))
+    for dz_f in (-0.014, 0.014):
+        b.add(cyl(0.008, 0.008, 0.018, 6), "brass", M(tank_x - tank_w * 0.14, y_top + 0.014, z_send + dz_f))
+        b.add(sweep([
+            (tank_x - tank_w * 0.14, y_top + 0.020, z_send + dz_f),
+            (tank_x - tank_w * 0.36, y_top + 0.034, z_send + dz_f),
+            (rail_x + 0.03, y_top - 0.04, z_send + dz_f),
+        ], 0.008, 5), "rubber")
+
+
+def _add_air_brake_cylinders(b, rail_x, x_air, y_frame, air_z, air_len, r_air=0.100):
+    """Build dual stacked domed air-brake receiver cylinders with alu clamp straps, brass drain cocks & hoses."""
+    hl = air_len * 0.5
+    dome_l = min(0.052, hl * 0.22)
+    vessel_prof = [
+        (0.0, -hl), (r_air * 0.58, -hl + dome_l * 0.22), (r_air * 0.90, -hl + dome_l * 0.60),
+        (r_air, -hl + dome_l), (r_air, hl - dome_l),
+        (r_air * 0.90, hl - dome_l * 0.60), (r_air * 0.58, hl - dome_l * 0.22), (0.0, hl),
+    ]
+    vessel_mesh = _recalc_outward(lathe(vessel_prof, 14))
+    ay_offs = (-0.05, -0.26)
+    for ay_off in ay_offs:
+        yc = y_frame + ay_off
+        b.add(vessel_mesh, "steel_dark", M(x_air, yc, air_z, pi / 2))
+        for sz in (-1, 1):
+            b.add(cyl(r_air + 0.004, r_air + 0.004, 0.016, 14), "alu", M(x_air, yc, air_z + sz * (hl - dome_l * 1.05), pi / 2))
+            b.add(cyl(0.018, 0.018, 0.028, 8), "brass", M(x_air, yc, air_z + sz * (hl + 0.010), pi / 2))
+        # Bottom condensation drain petcock valve + pull tab
+        b.add(cyl(0.011, 0.009, 0.026, 6), "brass", M(x_air, yc - r_air - 0.011, air_z))
+        b.add(box(0.008, 0.014, 0.026), "galv", M(x_air, yc - r_air - 0.024, air_z), flat=True)
+    # Pneumatic crossover jumper hose between upper/lower receivers + feed line into chassis rail
+    b.add(sweep([
+        (x_air, y_frame + ay_offs[0], air_z + hl + 0.020),
+        (x_air - 0.05, y_frame + 0.5 * (ay_offs[0] + ay_offs[1]), air_z + hl + 0.045),
+        (x_air, y_frame + ay_offs[1], air_z + hl + 0.020),
+    ], 0.009, 5), "rubber")
+    b.add(sweep([
+        (x_air, y_frame + ay_offs[0], air_z - hl - 0.016),
+        (-rail_x - 0.04, y_frame + ay_offs[0] + 0.04, air_z - hl + 0.06),
+    ], 0.009, 5), "rubber")
+    # Chassis saddle hanger brackets & contoured alu wrap straps clamping both cylinders
+    arm_w = max(0.06, abs(x_air) - rail_x)
+    for off_z in (-air_len * 0.27, air_len * 0.27):
+        sz = air_z + off_z
+        b.add(box(arm_w, 0.36, 0.036), "steel_dark", M(-(rail_x + arm_w * 0.5), y_frame - 0.155, sz), flat=True)
+        b.add(cyl(0.009, 0.009, 0.048, 6), "galv", M(-rail_x - 0.032, y_frame - 0.155, sz, 0, 0, pi / 2))
+        for ay_off in ay_offs:
+            yc = y_frame + ay_off
+            b.add(cyl(r_air + 0.009, r_air + 0.009, 0.026, 14), "alu", M(x_air, yc, sz, pi / 2))
+            b.add(box(0.024, 0.024, 0.028), "steel_dark", M(x_air - r_air - 0.010, yc, sz), flat=True)
+            b.add(cyl(0.006, 0.006, 0.034, 6), "galv", M(x_air - r_air - 0.014, yc, sz))
+
+
+def _add_battery_box(b, rail_x, x_bat, y_bat, bat_z, bat_w, bat_h, bat_len):
+    """Build steel-tray mounted battery box with ribbed body, overhanging lid & twin exterior T-handle draw latches."""
+    # Welded lower tray & chassis bracket arms bolted to -rail_x
+    arm_w = max(0.06, abs(x_bat) - rail_x)
+    b.add(box(bat_w + 0.028, 0.026, bat_len + 0.028), "steel_dark", M(x_bat, y_bat - bat_h * 0.5 - 0.008, bat_z), flat=True)
+    for sz in (-1, 1):
+        bz = bat_z + sz * (bat_len * 0.34)
+        b.add(box(arm_w, 0.034, 0.040), "steel_dark", M(-(rail_x + arm_w * 0.5), y_bat - bat_h * 0.5 - 0.008, bz), flat=True)
+        b.add(cyl(0.009, 0.009, 0.044, 6), "galv", M(-rail_x - 0.032, y_bat - bat_h * 0.5 - 0.008, bz, 0, 0, pi / 2))
+    # Ribbed housing + overhanging removable top cover lid + warning decal & master disconnect switch
+    b.add(hs_bevel(box(bat_w, bat_h, bat_len), 0.014, 2), "plastic_black", M(x_bat, y_bat, bat_z))
+    x_out = x_bat - bat_w * 0.5
+    for kz in (-1, 0, 1):
+        b.add(box(0.012, bat_h * 0.64, 0.022), "#17191d", M(x_out - 0.004, y_bat - 0.012, bat_z + kz * bat_len * 0.24), flat=True)
+    y_lid = y_bat + bat_h * 0.5 - 0.012
+    b.add(hs_bevel(box(bat_w + 0.024, 0.044, bat_len + 0.024), 0.010, 2), "steel_dark", M(x_bat, y_lid, bat_z))
+    b.add(box(0.008, 0.020, bat_len * 0.34), "sign_yellow", M(x_out - 0.012, y_lid, bat_z), flat=True)
+    b.add(cyl(0.016, 0.016, 0.024, 8), "sign_red", M(x_out - 0.008, y_bat - 0.03, bat_z + bat_len * 0.44, 0, 0, pi / 2))
+    # Twin exterior spring-loaded T-handle draw latches on outboard (-X) face
+    for sz in (-1, 1):
+        lz = bat_z + sz * (bat_len * 0.31)
+        b.add(box(0.014, 0.024, 0.032), "alu", M(x_out - 0.014, y_lid - 0.004, lz), flat=True)
+        b.add(box(0.014, 0.048, 0.032), "alu", M(x_out - 0.009, y_bat - 0.010, lz), flat=True)
+        b.add(cyl(0.0045, 0.0045, 0.068, 6), "chrome", M(x_out - 0.016, y_bat + 0.036, lz))
+        b.add(box(0.016, 0.056, 0.022), "rubber", M(x_out - 0.018, y_bat - 0.018, lz, 0, 0, 0.14), flat=True)
+        b.add(box(0.018, 0.018, 0.044), "rubber", M(x_out - 0.022, y_bat - 0.044, lz), flat=True)
+        b.add(cyl(0.005, 0.005, 0.038, 6), "chrome", M(x_out - 0.016, y_bat + 0.006, lz, pi / 2))
 
 
 def _add_hazard_triangle_placard(b, x, y, z, size=0.17, rot_y=0.0):
@@ -2006,17 +2224,19 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
         zf_clear = min(zf_clear, z_cab_b - 0.72)
     avail_tank = max(0.50, zf_clear - zr_clear)
     tank_z = 0.5 * (zf_clear + zr_clear)
+    is_heavy = Wd >= 2.25
     if spare_mid:
         tank_len = min(0.76, avail_tank * 0.44)
         tank_z_fuel = zf_clear - tank_len * 0.5 - 0.12
     else:
-        tank_len = min(1.00, avail_tank * 0.74)
+        tank_len = min(1.10 if is_heavy else 0.92, avail_tank * 0.74)
         tank_z_fuel = tank_z
-    # +X side: Aluminum D-section fuel tank + dark steel mounting straps + chrome filler cap
-    b.add(hs_bevel(box(0.34, 0.32, tank_len), 0.052, 2), "alu", M(rail_x + 0.20, y_frame - 0.12, tank_z_fuel))
-    for off_z in (-tank_len * 0.28, tank_len * 0.28):
-        b.add(box(0.36, 0.34, 0.032), "steel_dark", M(rail_x + 0.20, y_frame - 0.12, tank_z_fuel + off_z), flat=True)
-    b.add(cyl(0.038, 0.038, 0.036, 10), "chrome", M(rail_x + 0.26, y_frame + 0.05, tank_z_fuel + tank_len * 0.22))
+    # +X side: Strapped ribbed aluminum D-section diesel tank with locking cap & fuel lines
+    tank_w = 0.38 if is_heavy else 0.28
+    tank_h = 0.34 if is_heavy else 0.26
+    tank_x = rail_x + (0.28 if is_heavy else 0.17)
+    y_tank = y_frame - (0.16 if is_heavy else 0.13)
+    _add_diesel_fuel_tank(b, rail_x, tank_x, y_tank, tank_z_fuel, tank_len, tank_w, tank_h)
     # Slung underbody spare-tire carrier cradle (mid-chassis when rear overhang is occupied, else rear overhang!)
     if spare_mid:
         _add_slung_spare_tire_cradle(b, rw, 0.22, rail_x + 0.06, max(0.34 + 0.11, y_frame - 0.20), zr_clear + rw + 0.08)
@@ -2024,16 +2244,17 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
         z_spare = 0.5 * ((z_mud_r - 0.04) + (z_rear + 0.10))
         y_spare = max(0.28 + 0.11, y_frame - 0.20)
         _add_slung_spare_tire_cradle(b, rw, 0.22, 0.0, y_spare, z_spare)
-    # -X side: Twin stacked cylindrical steel compressed air tanks + mounting bands + brass valves + battery box
-    air_len = min(0.68, avail_tank * 0.50)
-    air_z = tank_z + (avail_tank - air_len) * 0.20
-    for ay_off in (-0.06, -0.24):
-        b.add(cyl(0.105, 0.105, air_len, 12), "steel_dark", M(-(rail_x + 0.18), y_frame + ay_off, air_z, pi / 2))
-        b.add(cyl(0.022, 0.022, 0.032, 8), "gold_leaf", M(-(rail_x + 0.18), y_frame + ay_off, air_z + air_len * 0.5 + 0.015, pi / 2))
-    for off_z in (-air_len * 0.28, air_len * 0.28):
-        b.add(box(0.24, 0.34, 0.026), "alu", M(-(rail_x + 0.18), y_frame - 0.15, air_z + off_z), flat=True)
-    if avail_tank > 1.25:
-        b.add(hs_bevel(box(0.26, 0.26, 0.38), 0.025, 2), "steel_dark", M(-(rail_x + 0.19), y_frame - 0.12, tank_z - avail_tank * 0.26))
+    # -X side: Dual domed air-brake receiver cylinders & latched side battery box (non-overlapping Z spans)
+    air_len = min(0.66, avail_tank * 0.44)
+    bat_len = min(0.46, max(0.32, avail_tank * 0.30))
+    has_bat = avail_tank >= air_len + bat_len + 0.18
+    air_z = (zf_clear - air_len * 0.5 - 0.06) if has_bat else (tank_z + (avail_tank - air_len) * 0.20)
+    x_air = -(rail_x + (0.23 if is_heavy else 0.16))
+    _add_air_brake_cylinders(b, rail_x, x_air, y_frame, air_z, air_len, r_air=0.100 if is_heavy else 0.084)
+    if has_bat:
+        bat_z = zr_clear + bat_len * 0.5 + 0.06
+        x_bat = -(rail_x + (0.25 if is_heavy else 0.17))
+        _add_battery_box(b, rail_x, x_bat, y_frame - 0.13, bat_z, 0.28 if is_heavy else 0.22, 0.26 if is_heavy else 0.22, bat_len)
 
     # Side twin-rail aluminum underrun protection bars (`truck_hino_isuzu_6view`)
     bar_z0 = zr_clear + 0.04
@@ -2175,7 +2396,8 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
     for sx in (1, -1):
         b.add(sweep([(sx * (cab_hw - 0.04), y_belt, z_ws_bot), (sx * (cab_hw - 0.055), cab_roof_y - 0.04, z_ws_top)], 0.046, 6), "paint", tint=1)
         b.add(box(0.08, cab_roof_y - y_cab_floor + 0.06, 0.20), "paint", M(sx * (cab_hw - 0.04), 0.5 * (cab_roof_y + y_cab_floor - 0.06), z_cab_b + 0.10), flat=True, tint=1)
-        b.add(box(0.055, 0.18, 0.38), "paint", M(sx * (cab_hw - 0.025), y_cab_floor - 0.02, z_cab_b + 0.22), flat=True, tint=1)
+        b.add(box(0.055, 0.18, 0.14), "paint", M(sx * (cab_hw - 0.025), y_cab_floor - 0.02, z_cab_b + 0.08), flat=True, tint=1)
+        b.add(box(0.055, 0.18, 0.12), "paint", M(sx * (cab_hw - 0.025), y_cab_floor - 0.02, z_cab_b + 0.36), flat=True, tint=1)
         _add_side_marker_lamp(b, sx, sx * (cab_hw + 0.002), y_cab_floor - 0.02, z_cab_b + 0.22, w=0.058, h=0.026)
         # Vertical cab boarding grab handle on fixed B-pillar behind door + standoff pegs
         gh_y0, gh_y1 = y_belt - 0.18, y_belt + 0.36

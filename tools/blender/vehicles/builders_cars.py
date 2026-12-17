@@ -1570,6 +1570,93 @@ def _bezel_poly_ring(poly_xy, z_out_b, z_out_f, z_in_f, z_in_b, scale_in_x=0.86,
     return V, F
 
 
+def _nose_surface_z(lay, y, x=0.0):
+    """Return the exact front skin Z of `nose_grid` at `(x, y)` for flush nose-mounted emblems."""
+    h0 = lay["h0"]
+    y_no = lay["y_nose"]
+    gr_y = _lerp(h0 + 0.16, y_no - 0.04, 0.58)
+    gr_h = _clamp((y_no - h0) * 0.48, 0.16, 0.29)
+    y_air_top = _clamp(gr_y - gr_h * 0.48, h0 + 0.125, h0 + 0.195)
+    nose_top_z = -0.052 if (not lay["is_boxy"] and not lay["is_cabover"]) else -0.022
+    nose_mid_z = -0.020 if (not lay["is_boxy"] and not lay["is_cabover"]) else -0.012
+    lvl = _clamp((y - y_air_top) / max(0.05, y_no - y_air_top), 0.0, 1.0)
+    z_off = _lerp(0.004, nose_mid_z, lvl / 0.55) if lvl <= 0.55 else _lerp(nose_mid_z, nose_top_z, (lvl - 0.55) / 0.45)
+    return _nose_z_at_x(lay, x) + z_off + 0.015
+
+
+def _oval_plinth_loft(rx, ry, z0, z1, seg=16, bevel_r=0.90):
+    """Build a chamfered closed elliptical/pill plinth facing +Z between `z0` and `z1`."""
+    zm = _lerp(z0, z1, 0.72)
+    r0 = [(rx * cos(2 * pi * k / seg), ry * sin(2 * pi * k / seg), z0) for k in range(seg)]
+    r1 = [(rx * cos(2 * pi * k / seg), ry * sin(2 * pi * k / seg), zm) for k in range(seg)]
+    r2 = [(rx * bevel_r * cos(2 * pi * k / seg), ry * bevel_r * sin(2 * pi * k / seg), z1) for k in range(seg)]
+    return loft([r0, r1, r2], caps=True)
+
+
+def _add_brand_emblem(host, brand, x, y, z, yaw=0.0, pitch=0.0, scale=1.0, rear=False):
+    """Build a high-contrast 3-layer brand emblem: beveled chrome bezel + dark `#0b0e14` plinth + sculpted chrome icon."""
+    s = float(scale)
+    ry = yaw + (pi if rear else 0.0)
+    rx = -pitch if rear else pitch
+    m = M(x, y, z, rx, ry, 0.0)
+    plinth_mat = "#0b0e14"
+
+    if brand == "VinFast":
+        # Chamfered shield bezel + deep dark plinth + sculpted twin-arm chrome V-chevron
+        host.add(hs_bevel(box(0.062 * s, 0.066 * s, 0.008), 0.0022, 2), "chrome", m)
+        host.add(hs_bevel(box(0.050 * s, 0.054 * s, 0.007), 0.0016, 1), plinth_mat, m @ M(0, 0, 0.0035))
+        for sx in (1, -1):
+            host.add(box(0.0085 * s, 0.036 * s, 0.006), "chrome", m @ M(sx * 0.0095 * s, 0.001 * s, 0.0068, 0, 0, sx * -0.44), flat=True)
+        host.add(box(0.011 * s, 0.010 * s, 0.006), "chrome", m @ M(0, -0.013 * s, 0.0068), flat=True)
+    elif brand == "Honda":
+        # Rounded-rect chrome bezel + dark plinth + flared H-pillars & arched crossbar
+        host.add(hs_bevel(box(0.072 * s, 0.060 * s, 0.008), 0.0025, 2), "chrome", m)
+        host.add(hs_bevel(box(0.058 * s, 0.046 * s, 0.007), 0.0018, 1), plinth_mat, m @ M(0, 0, 0.0035))
+        for sx in (1, -1):
+            host.add(box(0.008 * s, 0.034 * s, 0.006), "chrome", m @ M(sx * 0.0155 * s, 0.0, 0.0068, 0, 0, sx * -0.08), flat=True)
+        host.add(box(0.034 * s, 0.0075 * s, 0.006), "chrome", m @ M(0, -0.001 * s, 0.0068), flat=True)
+    elif brand == "Hyundai":
+        # Horizontal oval chrome bezel + dark oval plinth + tilted Hyundai H motif
+        host.add(_oval_plinth_loft(0.044 * s, 0.025 * s, -0.004, 0.004, 16, 0.91), "chrome", m)
+        host.add(_oval_plinth_loft(0.038 * s, 0.0195 * s, 0.000, 0.0065, 16, 0.94), plinth_mat, m)
+        for sx in (1, -1):
+            host.add(box(0.007 * s, 0.024 * s, 0.0055), "chrome", m @ M(sx * 0.013 * s, 0.0, 0.0065, 0, 0, -0.22), flat=True)
+        host.add(box(0.028 * s, 0.0065 * s, 0.0055), "chrome", m @ M(0, 0.0, 0.0065, 0, 0, 0.24), flat=True)
+    elif brand == "Kia":
+        # Sleek horizontal pill chrome bezel + dark plinth + modern KN/Kia bar emblem
+        host.add(hs_bevel(box(0.096 * s, 0.036 * s, 0.008), 0.0025, 2), "chrome", m)
+        host.add(hs_bevel(box(0.082 * s, 0.024 * s, 0.007), 0.0018, 1), plinth_mat, m @ M(0, 0, 0.0035))
+        host.add(box(0.0065 * s, 0.015 * s, 0.0055), "chrome", m @ M(-0.025 * s, 0.0, 0.0065), flat=True)
+        host.add(box(0.028 * s, 0.006 * s, 0.0055), "chrome", m @ M(-0.008 * s, 0.0, 0.0065, 0, 0, 0.42), flat=True)
+        host.add(box(0.028 * s, 0.006 * s, 0.0055), "chrome", m @ M(0.014 * s, 0.0, 0.0065, 0, 0, -0.42), flat=True)
+        host.add(box(0.0065 * s, 0.015 * s, 0.0055), "chrome", m @ M(0.028 * s, 0.0, 0.0065), flat=True)
+    elif brand == "Toyota":
+        host.add(_oval_plinth_loft(0.040 * s, 0.026 * s, -0.004, 0.004, 16, 0.91), "chrome", m)
+        host.add(_oval_plinth_loft(0.034 * s, 0.0205 * s, 0.000, 0.0065, 16, 0.94), plinth_mat, m)
+        host.add(box(0.048 * s, 0.0065 * s, 0.0055), "chrome", m @ M(0, 0.005 * s, 0.0065), flat=True)
+        host.add(box(0.0075 * s, 0.026 * s, 0.0055), "chrome", m @ M(0, 0.0, 0.0065), flat=True)
+    elif brand == "Mazda":
+        host.add(_oval_plinth_loft(0.036 * s, 0.027 * s, -0.004, 0.004, 16, 0.91), "chrome", m)
+        host.add(_oval_plinth_loft(0.030 * s, 0.0215 * s, 0.000, 0.0065, 16, 0.94), plinth_mat, m)
+        for sx in (1, -1):
+            host.add(box(0.006 * s, 0.022 * s, 0.0055), "chrome", m @ M(sx * 0.010 * s, 0.002 * s, 0.0065, 0, 0, sx * -0.45), flat=True)
+    elif "BMW" in brand:
+        host.add(_oval_plinth_loft(0.028 * s, 0.028 * s, -0.004, 0.004, 16, 0.90), "chrome", m)
+        host.add(_oval_plinth_loft(0.023 * s, 0.023 * s, 0.000, 0.0065, 16, 0.94), plinth_mat, m)
+        for q_ang, q_col in ((0.0, "sign_blue"), (pi, "sign_blue"), (pi * 0.5, "sign_white"), (pi * 1.5, "sign_white")):
+            host.add(box(0.011 * s, 0.011 * s, 0.005), q_col, m @ M(cos(q_ang + 0.78) * 0.009 * s, sin(q_ang + 0.78) * 0.009 * s, 0.0065), flat=True)
+    elif brand == "Mercedes-Benz":
+        host.add(_oval_plinth_loft(0.029 * s, 0.029 * s, -0.004, 0.004, 16, 0.90), "chrome", m)
+        host.add(_oval_plinth_loft(0.024 * s, 0.024 * s, 0.000, 0.0065, 16, 0.94), plinth_mat, m)
+        for ang in (0.0, 2.094, 4.188):
+            host.add(box(0.0055 * s, 0.021 * s, 0.005), "chrome", m @ M(sin(ang) * 0.010 * s, cos(ang) * 0.010 * s, 0.0065, 0, 0, -ang), flat=True)
+    else:
+        # Generic modern oval emblem plinth (Ford, VW, Peugeot, Mitsubishi, Nissan, Audi, etc.)
+        host.add(_oval_plinth_loft(0.036 * s, 0.022 * s, -0.004, 0.004, 16, 0.91), "chrome", m)
+        host.add(_oval_plinth_loft(0.030 * s, 0.017 * s, 0.000, 0.0065, 16, 0.94), plinth_mat, m)
+        host.add(box(0.034 * s, 0.007 * s, 0.0055), "chrome", m @ M(0, 0, 0.0065), flat=True)
+
+
 def _build_grille(b, lay, y_ctr, w_max, h_max):
     """Build brand-authentic front grille conforming to curved nose `z_nose(x)`."""
     gr = lay["st"].get("grille", "wide_slat")
@@ -1616,12 +1703,12 @@ def _build_grille(b, lay, y_ctr, w_max, h_max):
     if gr == "vf_v":
         # EV VinFast: NO black radiator grille box on smooth EV nose! Only single crisp chrome+LED V-wing!
         if lay["prof"]["is_vf3"]:
-            # VF3: full-width black headlamp/grille mask bar + single crisp silver V-wing in center
+            # VF3: full-width black headlamp/grille mask bar + single crisp silver V-wing + contrasted V plinth
             _curved_strip(gw * 1.58, gh * 0.68, y=y_ctr + gh * 0.20, z_rel=-0.010, mat="plastic_black", thick=0.024)
             for sx in (1, -1):
                 x_tip = sx * gw * 0.44
                 b.add(sweep([(0.0, y_ctr + gh * 0.04, zf_c + 0.008), (x_tip, y_ctr + gh * 0.34, _nose_z_at_x(lay, x_tip) + 0.004)], 0.011, 6), "chrome")
-            b.add(box(0.038, 0.046, 0.012), "chrome", M(0, y_ctr + gh * 0.14, zf_c + 0.012), flat=True)
+            _add_brand_emblem(b, "VinFast", 0.0, y_ctr + gh * 0.14, zf_c + 0.012, scale=0.88)
         else:
             if not lay["is_ev"]:
                 # ICE VinFast (Fadil, Lux A2.0, Lux SA2.0, President) keep a dark slatted intake behind V-wing
@@ -1637,11 +1724,11 @@ def _build_grille(b, lay, y_ctr, w_max, h_max):
                 ], 0.011, 6), "chrome")
                 if lay["is_ev"] and lm == "vf_wing":
                     b.add(sweep([
-                        (0.0, y_v_ctr - gh * 0.16, zf_c + 0.019),
+                        (sx * 0.032, y_v_ctr - gh * 0.11, zf_c + 0.019),
                         (x_mid, y_v_ctr + gh * 0.10, _nose_z_at_x(lay, x_mid) + 0.017),
                         (x_tip * 0.98, y_v_ctr + gh * 0.22, _nose_z_at_x(lay, x_tip * 0.98) + 0.012),
                     ], 0.009, 5), "led_drl")
-            b.add(box(0.042, 0.052, 0.014), "chrome", M(0, y_v_ctr - gh * 0.12, zf_c + 0.014), flat=True)
+            _add_brand_emblem(b, "VinFast", 0.0, y_v_ctr - gh * 0.13, zf_c + 0.016, scale=1.02)
 
     elif gr in ("bmw_kidney", "bmw_tall_kidney"):
         tall = (gr == "bmw_tall_kidney")
@@ -1766,13 +1853,15 @@ def _build_grille(b, lay, y_ctr, w_max, h_max):
             _hbar(gw * 0.60, 0.012, y_ctr - gh * 0.22 + k * gh * 0.22, z_rel=0.012, mat="alu")
 
     elif gr == "tiger_nose":
-        # Authentic Kia pinched bowtie Tiger Nose surround
+        # Authentic Kia pinched bowtie Tiger Nose surround + inner dark slats + flush nose-bridge Kia emblem plinth
         hw_g = gw * 0.44
         xs = [hw_g * fx for fx in (-1.0, -0.5, 0.0, 0.5, 1.0)]
         b.add(solid_loft([
             [(x, y_ctr - gh * (0.24 if abs(x) < 0.05 else 0.38), _nose_z_at_x(lay, x) + 0.006) for x in xs],
             [(x, y_ctr + gh * (0.24 if abs(x) < 0.05 else 0.38), _nose_z_at_x(lay, x) + 0.006) for x in xs],
         ], thick=0.030), "plastic_black")
+        for row_t in (-0.12, 0.06):
+            _hbar(gw * 0.78, 0.010, y_ctr + gh * row_t, z_rel=0.008, mat="steel_dark")
         for sign_y in (1, -1):
             b.add(sweep([
                 (xs[0], y_ctr + sign_y * gh * 0.39, _nose_z_at_x(lay, xs[0]) + 0.018),
@@ -1781,14 +1870,16 @@ def _build_grille(b, lay, y_ctr, w_max, h_max):
                 (xs[3], y_ctr + sign_y * gh * 0.37, _nose_z_at_x(lay, xs[3]) + 0.020),
                 (xs[4], y_ctr + sign_y * gh * 0.39, _nose_z_at_x(lay, xs[4]) + 0.018),
             ], 0.009, 6), "chrome")
+        y_kia = min(lay["y_nose"] - 0.034, y_ctr + gh * 0.36)
+        _add_brand_emblem(b, lay["brand"], 0.0, y_kia, _nose_surface_z(lay, y_kia) + 0.004, pitch=0.18, scale=0.92)
 
     elif gr == "cascading":
-        # Hyundai cascading hexagonal honeycomb grille + silver H badge
+        # Hyundai cascading hexagonal honeycomb grille + chrome-bezeled dark H plinth
         _curved_hex(gw * 0.96, gw * 0.72, gh * 1.06, y=y_ctr - gh * 0.06, z_rel=-0.008, mat="plastic_black")
         _curved_hex(gw * 1.00, gw * 0.76, gh * 1.10, y=y_ctr - gh * 0.06, z_rel=-0.014, mat="chrome_dark", thick=0.020)
         for row in (-1, 0, 1):
             _hbar(gw * 0.80, 0.010, y_ctr - gh * 0.06 + row * gh * 0.24, z_rel=0.012, mat="steel_dark")
-        b.add(box(0.064, 0.038, 0.014), "chrome", M(0, y_ctr + gh * 0.24, zf_c + 0.016), flat=True)
+        _add_brand_emblem(b, lay["brand"], 0.0, y_ctr + gh * 0.24, zf_c + 0.016, scale=1.0)
 
     elif gr == "trapezoid":
         # Toyota / Isuzu / Peugeot wide lower trapezoidal mouth + upper slim bar
@@ -1880,9 +1971,11 @@ def _build_grille(b, lay, y_ctr, w_max, h_max):
             _hbar(gw * 0.88, 0.010, y_ctr - gh * 0.16 + k * gh * 0.16, z_rel=0.014, mat="chrome")
         b.add(sweep([(0.036 * cos(2 * pi * k / 12), y_ctr + 0.036 * sin(2 * pi * k / 12), zf_c + 0.022) for k in range(13)], 0.007, 5), "chrome")
     elif gr == "honda_wing":
-        _backing(gw * 0.84, gh * 0.68)
-        _hbar(gw * 0.98, 0.032, y_ctr + gh * 0.24, z_rel=0.014, mat="chrome", thick=0.018)
-        b.add(box(0.058, 0.048, 0.016), "chrome", M(0, y_ctr + gh * 0.06, zf_c + 0.018), flat=True)
+        _backing(gw * 0.86, gh * 0.72, mat="#0c0f14")
+        for row_h in (-0.18, -0.04):
+            _hbar(gw * 0.78, 0.009, y_ctr + gh * row_h, z_rel=0.009, mat="steel_dark")
+        _hbar(gw * 0.98, 0.022, y_ctr + gh * 0.25, z_rel=0.014, mat="chrome", thick=0.016)
+        _add_brand_emblem(b, "Honda", 0.0, y_ctr + gh * 0.05, zf_c + 0.019, scale=1.0)
     elif gr == "v_motion":
         _backing(gw * 0.84, gh * 0.88)
         for sx in (1, -1):
@@ -1976,8 +2069,11 @@ def _build_grille(b, lay, y_ctr, w_max, h_max):
         _curved_trap(gw * 0.82, gw * 0.98, gh * 0.96, y=y_ctr, z_rel=-0.008, mat="plastic_black")
         for row in (-1, 0, 1):
             for col in range(-4, 5):
+                if row == 1 and col == 0:
+                    continue
                 bx = col * gw * 0.092
                 b.add(box(0.042, 0.026, 0.014), "chrome_dark", M(bx, y_ctr + row * gh * 0.24, _nose_z_at_x(lay, bx) + 0.018, 0, _nose_yaw_at_x(lay, bx), 0.4), flat=True)
+        _add_brand_emblem(b, lay["brand"], 0.0, y_ctr + gh * 0.22, _nose_z_at_x(lay, 0.0) + 0.020, scale=1.02)
     elif gr == "byd_bar":
         _backing(gw * 0.82, gh * 0.54, y=y_ctr - gh * 0.10)
         _hbar(gw * 0.96, 0.038, y_ctr + gh * 0.20, z_rel=0.014, mat="alu", thick=0.018)
@@ -2571,16 +2667,20 @@ def _build_fuel_or_ev_flap(b, lay, flap_spec=None):
 
 
 def _build_trunk_grab_and_camera(host, x_ctr, y_pos, z_pos, yaw=0.0):
-    """Build recessed rear trunk/hatch grab notch, license-plate lamp pods, and downward-angled backup camera housing."""
+    """Build recessed rear trunk/hatch release grip lip, twin license-plate lamp pods, and downward-angled backup camera."""
     m = M(x_ctr, y_pos, z_pos, 0.0, yaw, 0.0)
-    host.add(hs_bevel(box(0.145, 0.026, 0.020), 0.003, 2), "plastic_black", m)
-    host.add(box(0.105, 0.014, 0.012), "#0e1014", m @ M(0, -0.005, -0.006), flat=True)
-    for lx_p in (-0.048, 0.048):
-        host.add(box(0.020, 0.008, 0.008), "glass_lamp", m @ M(lx_p, -0.006, -0.007), flat=True)
+    # Overhanging release grip brow lip + recessed dark hand-pull notch & rubber touch-pad
+    host.add(hs_bevel(box(0.168, 0.014, 0.024), 0.003, 2), "plastic_black", m @ M(0, 0.006, -0.006))
+    host.add(box(0.132, 0.012, 0.016), "#07090d", m @ M(0, -0.003, -0.006), flat=True)
+    host.add(hs_bevel(box(0.088, 0.007, 0.012), 0.002, 1), "rubber", m @ M(0, -0.006, -0.008))
+    for lx_p in (-0.056, 0.056):
+        lm_p = m @ M(lx_p, -0.006, -0.009, -0.40, 0.0, 0.0)
+        host.add(hs_bevel(box(0.028, 0.010, 0.016), 0.002, 1), "plastic_black", lm_p)
+        host.add(box(0.020, 0.007, 0.011), "glass_lamp", lm_p @ M(0, -0.003, -0.003), flat=True)
     # Compact beveled backup camera pod + miniature dark lens barrel
-    host.add(hs_bevel(box(0.030, 0.020, 0.022), 0.003, 2), "plastic_black", m @ M(0.024, -0.004, -0.010))
-    host.add(cyl(0.007, 0.007, 0.010, 8), "chrome_dark", m @ M(0.024, -0.007, -0.018, pi / 2 + 0.28, 0, 0))
-    host.add(cyl(0.0045, 0.0045, 0.011, 8), "#101824", m @ M(0.024, -0.007, -0.019, pi / 2 + 0.28, 0, 0))
+    host.add(hs_bevel(box(0.030, 0.018, 0.020), 0.003, 2), "plastic_black", m @ M(0.032, -0.005, -0.010))
+    host.add(cyl(0.007, 0.007, 0.010, 8), "chrome_dark", m @ M(0.032, -0.008, -0.018, pi / 2 + 0.28, 0, 0))
+    host.add(cyl(0.0045, 0.0045, 0.011, 8), "#101824", m @ M(0.032, -0.008, -0.019, pi / 2 + 0.28, 0, 0))
 
 
 def _build_taillights(b, tp, tr_l, tr_r, lay, ap, y_tail):
@@ -2655,11 +2755,11 @@ def _build_taillights(b, tp, tr_l, tr_r, lay, ap, y_tail):
                 x_e = sx * (ap["x_ap_belt"] - 0.02)
                 x_m = sx * (ap["x_ap_belt"] - 0.02) * 0.5
                 host.add(sweep([
-                    (0.0, y_tail - 0.032, _tail_z_at_x(lay, 0.0) - 0.012),
+                    (sx * 0.022, y_tail - 0.026, _tail_z_at_x(lay, sx * 0.022) - 0.012),
                     (x_m, y_tail - 0.010, _tail_z_at_x(lay, x_m) - 0.009),
                     (x_e, y_tail + 0.012, _tail_z_at_x(lay, x_e) - 0.006),
                 ], 0.011, 6), "lens_red")
-            host.add(box(0.036, 0.044, 0.014), "chrome", M(0, y_tail - 0.016, _tail_z_at_x(lay, 0.0) - 0.014), flat=True)
+            _add_brand_emblem(host, "VinFast", 0.0, y_tail - 0.016, _tail_z_at_x(lay, 0.0) - 0.015, rear=True, scale=0.95)
     elif prof["is_911"]:
         # Porsche 911 full-width sculpted 3D recessed rear LED lightbar housing flush inside rear corners
         bar_hw = min(ap["xd_q"] - 0.022, W * 0.37)
@@ -4558,18 +4658,33 @@ def _build_body_shell(B, lay, ap):
         rb_grid.append(row)
     b.add(solid_loft(rb_grid, thick=0.022), "plastic_black" if prof["is_vf3"] else "paint", tint=(0 if prof["is_vf3"] else 1))
 
-    # Recessed plate carrier pad + dual tiny upper plate-lamp housings & lenses under trapezoidal tub brow
+    # Recessed plate carrier pad + overhanging trunk-lid release grip lip + twin plate-lamp pods above rear plate
     lvl_pr = _clamp((pr_y - y_rb_bot) / max(0.05, y_sill_rear - y_rb_bot), 0.0, 1.0)
     z_tub_face = _tail_z_at_x(lay, 0.0) + _rb_z_off(lvl_pr) + tub_depth - 0.011
     b.add(hs_bevel(box(0.340, pr_h + 0.008, 0.007), 0.002, 1), "#141820" if prof["is_vf3"] else "plastic_black", M(0, pr_y, z_tub_face - 0.003))
     B.plate("R", (0.0, pr_y, z_tub_face - 0.007), rot=(0.0, pi, 0.0), size=(0.33, pr_h))
 
-    lvl_brow = _clamp((y_tub_top - 0.010 - y_rb_bot) / max(0.05, y_sill_rear - y_rb_bot), 0.0, 1.0)
-    z_brow = _tail_z_at_x(lay, 0.088) + _rb_z_off(lvl_brow) + tub_depth * 0.42 - 0.009
-    for lx_p in (-0.088, 0.088):
-        lm_m = M(lx_p, y_tub_top - 0.011, z_brow, -0.30, 0.0, 0.0)
-        b.add(hs_bevel(box(0.032, 0.010, 0.018), 0.002, 1), "plastic_black", lm_m)
-        b.add(box(0.022, 0.006, 0.012), "glass_lamp", lm_m @ M(0, -0.003, -0.003), flat=True)
+    lvl_top = _clamp((y_tub_top - y_rb_bot) / max(0.05, y_sill_rear - y_rb_bot), 0.0, 1.0)
+    z_off_top = _rb_z_off(lvl_top)
+    brow_over = 0.004 if body == "pickup" else 0.012
+    brow_xs = [-0.175, -0.090, 0.0, 0.090, 0.175]
+    brow_mat = "plastic_black" if (prof["is_vf3"] or body == "pickup") else "paint"
+    brow_tint = 0 if brow_mat == "plastic_black" else 1
+    b.add(solid_loft([
+        [(px, y_tub_top + 0.001, _tail_z_at_x(lay, px) + z_off_top + tub_depth * 0.65) for px in brow_xs],
+        [(px, y_tub_top + 0.001, _tail_z_at_x(lay, px) + z_off_top - 0.011 - brow_over) for px in brow_xs],
+    ], thick=0.010), brow_mat, tint=brow_tint)
+    z_rec_c = _tail_z_at_x(lay, 0.0) + z_off_top - 0.011 - brow_over * 0.35
+    b.add(box(0.140, 0.011, 0.018), "#07090d", M(0.0, y_tub_top - 0.009, z_rec_c), flat=True)
+    b.add(hs_bevel(box(0.090, 0.007, 0.012), 0.002, 1), "rubber", M(0.0, y_tub_top - 0.011, z_rec_c - 0.003))
+    b.add(cyl(0.0065, 0.0065, 0.009, 8), "chrome_dark", M(0.046, y_tub_top - 0.012, z_rec_c - 0.004, pi / 2 + 0.42, 0.0, 0.0))
+    b.add(cyl(0.0042, 0.0042, 0.010, 8), "#101824", M(0.046, y_tub_top - 0.012, z_rec_c - 0.005, pi / 2 + 0.42, 0.0, 0.0))
+    for lx_p in (-0.104, 0.104):
+        z_pod = _tail_z_at_x(lay, lx_p) + z_off_top - 0.011 - brow_over * 0.40
+        lm_m = M(lx_p, y_tub_top - 0.010, z_pod, -0.45, -_tail_yaw_at_x(lay, lx_p), 0.0)
+        b.add(hs_bevel(box(0.036, 0.013, 0.022), 0.0025, 1), "plastic_black", lm_m)
+        b.add(box(0.028, 0.008, 0.016), "chrome_dark", lm_m @ M(0, -0.003, -0.002), flat=True)
+        b.add(box(0.024, 0.008, 0.014), "glass_lamp", lm_m @ M(0, -0.005, -0.004), flat=True)
 
     if lay["trunk"] == "decklid" and not lay["is_mid_engine"]:
         use_c2_val = bool((prof["is_911"] or lay["is_fastback"]) and not lay["is_open_top"])
@@ -5044,29 +5159,60 @@ def _build_doors(B, lay):
                     if not is_frameless:
                         dp.add(sweep([(sx * xb_f_eff, yb_f_eff, z_f_edge), (sx * xt_f, yt_f + 0.004, zf_top), (sx * xt_r, yt_r + 0.004, zr_top), (sx * xb_r, yb_r, z0 + 0.020)], 0.018, 6), sash_mat)
 
-        # 5. Front doors carry sculpted aerodynamic side-view mirrors + recessed amber LED turn-signal strip (clamped cleanly near W!)
+        # 5. Front doors carry sculpted aerodynamic side-view mirrors + integrated wrap-around amber LED turn-signal lightbars
         if is_front:
             zm = z1 - 0.14
             ym = _belt_y_at(lay, zm) + 0.028
             xm = _side_section_x(lay, zm)[4]
-            x_cap_ctr = min(xm + 0.044, lay["W"] * 0.5 + 0.012)
-            # Stalk arm + lower dark aero base trim
-            dp.add(box(0.046, 0.022, 0.036), "plastic_black", M(sx * (xm + 0.010), ym - 0.008, zm), flat=True)
-            dp.add(hs_bevel(box(0.092, 0.022, 0.070), 0.008, 2), "plastic_black", M(sx * x_cap_ctr, ym - 0.002, zm - 0.008))
+            has_mirror_led = bool(
+                not prof["is_vintage"]
+                and not lay["is_jeep_open"]
+                and not lay["is_cabover"]
+                and not prof["is_vf3"]
+                and not lay["is_round_bug"]
+            )
             if st.get("lamps") == "vf3_block" or body == "mini_suv":
                 cap_mat, cap_tint = "plastic_black", 0
             elif lay["is_mini"] and st.get("roof_two_tone"):
                 cap_mat, cap_tint = "#f2f2ee", 0
             else:
                 cap_mat, cap_tint = "paint", 1
-            dp.add(hs_bevel(box(0.096, 0.052, 0.074), 0.012, 2), cap_mat, M(sx * x_cap_ctr, ym + 0.022, zm - 0.008), tint=cap_tint)
-            # Recessed dark channel + embedded wrap-around amber LED turn-signal light strip (reads front + side!)
-            dp.add(box(0.076, 0.014, 0.014), "#101216", M(sx * (x_cap_ctr + 0.004), ym + 0.015, zm + 0.024), flat=True)
-            dp.add(box(0.070, 0.009, 0.012), "lens_amber", M(sx * (x_cap_ctr + 0.006), ym + 0.015, zm + 0.029), flat=True)
-            dp.add(box(0.011, 0.009, 0.026), "lens_amber", M(sx * (x_cap_ctr + 0.044), ym + 0.015, zm + 0.014), flat=True)
-            # Rear mirror glass bezel + silver mirror face
-            dp.add(box(0.078, 0.048, 0.010), "plastic_black", M(sx * x_cap_ctr, ym + 0.019, zm - 0.041), flat=True)
-            dp.add(box(0.068, 0.040, 0.008), "chrome", M(sx * x_cap_ctr, ym + 0.019, zm - 0.045), flat=True)
+
+            if has_mirror_led:
+                x_cap_ctr = min(xm + 0.046, lay["W"] * 0.5 + 0.006)
+                mir_yaw = sx * 0.14
+                mir_m = M(sx * x_cap_ctr, ym + 0.014, zm - 0.006, 0.0, mir_yaw, 0.0)
+                # Swept pedestal stalk + lower matte-black housing chin + upper painted skullcap separated by recessed bezel channel
+                dp.add(sweep([(sx * (xm - 0.002), ym - 0.016, zm + 0.008), (sx * (x_cap_ctr - 0.024), ym - 0.002, zm - 0.004)], 0.013, 6), "plastic_black")
+                dp.add(hs_bevel(box(0.102, 0.020, 0.076), 0.007, 2), "plastic_black", mir_m @ M(0, -0.012, 0))
+                dp.add(hs_bevel(box(0.104, 0.032, 0.078), 0.010, 2), cap_mat, mir_m @ M(0, 0.018, -0.002), tint=cap_tint)
+                # Recessed dark bezel pocket + integrated wrap-around amber LED turn-signal lightbar (front + outer wing)
+                dp.add(hs_bevel(box(0.098, 0.018, 0.074), 0.004, 1), "#0b0d12", mir_m @ M(sx * 0.003, 0.002, 0.003))
+                led_x_in = sx * -0.036
+                led_x_mid = sx * 0.018
+                led_x_out = sx * 0.0545
+                led_pts = [
+                    (led_x_in, 0.002, 0.0395),
+                    (led_x_mid, 0.002, 0.0410),
+                    (sx * 0.047, 0.002, 0.0345),
+                    (led_x_out, 0.002, 0.018),
+                    (led_x_out, 0.002, -0.010),
+                ]
+                dp.add(solid_loft([
+                    [(px, py - 0.0055, pz) for px, py, pz in led_pts],
+                    [(px, py + 0.0055, pz) for px, py, pz in led_pts],
+                ], thick=0.007), "lens_amber", mir_m)
+                dp.add(box(0.010, 0.009, 0.006), "alu", mir_m @ M(led_x_in, 0.002, 0.039), flat=True)
+                # Rear mirror glass bezel + silver mirror face
+                dp.add(box(0.084, 0.048, 0.010), "plastic_black", mir_m @ M(0, 0.004, -0.038), flat=True)
+                dp.add(box(0.074, 0.040, 0.008), "chrome", mir_m @ M(0, 0.004, -0.042), flat=True)
+            else:
+                x_cap_ctr = min(xm + 0.044, lay["W"] * 0.5 + 0.012)
+                dp.add(box(0.046, 0.022, 0.036), "plastic_black", M(sx * (xm + 0.010), ym - 0.008, zm), flat=True)
+                dp.add(hs_bevel(box(0.092, 0.022, 0.070), 0.008, 2), "plastic_black", M(sx * x_cap_ctr, ym - 0.002, zm - 0.008))
+                dp.add(hs_bevel(box(0.096, 0.052, 0.074), 0.012, 2), cap_mat, M(sx * x_cap_ctr, ym + 0.022, zm - 0.008), tint=cap_tint)
+                dp.add(box(0.078, 0.048, 0.010), "plastic_black", M(sx * x_cap_ctr, ym + 0.019, zm - 0.041), flat=True)
+                dp.add(box(0.068, 0.040, 0.008), "chrome", M(sx * x_cap_ctr, ym + 0.019, zm - 0.045), flat=True)
 
 
 def _build_trunk(B, b_body, lay, ap):
@@ -5185,7 +5331,9 @@ def _build_trunk(B, b_body, lay, ap):
                 _build_trunk_grab_and_camera(tp, 0.0, yc_end - 0.024, z_lip - 0.006)
             else:
                 tp.add(box(x_hw * 1.35, 0.018, 0.018), "chrome", M(0, y_lip - 0.020, z_lip - 0.016), flat=True)
-                _build_trunk_grab_and_camera(tp, 0.0, y_lip - 0.042, z_lip - 0.014)
+                if not (st.get("grille") == "vf_v" and prof["lightbar_rear"]):
+                    _add_brand_emblem(tp, lay["brand"], 0.0, y_lip - 0.020, z_lip - 0.023, rear=True, scale=0.80)
+                _build_trunk_grab_and_camera(tp, 0.0, y_lip - 0.045, z_lip - 0.020)
                 if st.get("spoiler") and not (lay["is_fastback"] and not lay["is_open_top"]):
                     if prof["is_ioniq6"] or (body == "sedan" and lay["id"] not in ("car_bmw_m3", "car_subaru_wrx", "car_mitsu_lancer")):
                         xs_sp = [-x_hw * 0.90, -x_hw * 0.45, 0.0, x_hw * 0.45, x_hw * 0.90]
@@ -5269,6 +5417,9 @@ def _build_trunk(B, b_body, lay, ap):
                     [(px, y_belt_r - 0.040, _tail_z_at_x(lay, px) - 0.003) for px in xs_tr],
                     [(px, y_belt_r - 0.020, _tail_z_at_x(lay, px) - 0.003) for px in xs_tr],
                 ], thick=0.012), "chrome")
+                if not (st.get("grille") == "vf_v" and prof["lightbar_rear"]) and (y_belt_r - y_bot >= 0.18):
+                    z_em_h = _tail_z_at_x(lay, 0.0) - (0.011 if prof["lightbar_rear"] else 0.002)
+                    _add_brand_emblem(tp, lay["brand"], 0.0, y_belt_r - 0.068, z_em_h, rear=True, scale=0.90)
 
             z_hb_edge = _tail_z_at_x(lay, x_hw) + 0.014
             if lay["is_liftback"]:

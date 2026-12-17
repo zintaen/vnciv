@@ -184,7 +184,7 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | Chăm | Ninh Thuận, Bình Thuận; An Giang, Tây Ninh | central_coast, mekong | long áo dài sewn closed (no side slits) over a skirt (white for young, black for married women), headscarf (the woven chest / waist belts and earrings belong to the festival set: not modelled) | `walker_cham_f` (dress = paint A) | [Áo dài Chăm hút hồn du khách](https://vnexpress.net/ao-dai-cham-hut-hon-du-khach-2949462.html) |
 | Khmer (Nam Bộ) | Sóc Trăng, Trà Vinh, An Giang, Kiên Giang, Bạc Liêu | mekong | everyday dress like the Kinh (dark trousers, light shirt); the sampot is festival / wedding dress | not modelled separately: the everyday characters cover it (monks: another kit) | [Khmer costumes](https://english.vov.vn/en/culture/khmer-costumes-313773.vov) |
 
-## Contents (mirrors chars.json; total 16722 kB)
+## Contents (mirrors chars.json; total 17639 kB)
 
 
 ### Characters
@@ -229,7 +229,7 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | `porter` | trades_env | Công nhân bốc vác | m2 | adult | 1.0485 | 12076 / 1014 / 310 | short | — | — | dock/market porter (bốc vác): rugged burlap work shirt (paint A), cargo trousers (paint B), khăn rằn, shoulder towel, lumbar support belt, boots |
 | `police` | safety | Công an phường | m1 | adult | 1.084 | 11353 / 976 / 330 | short (swappable) | hat_police | — | urban patrol officer (Công an phường): olive collared uniform shirt, epaulettes, red collar tabs, whistle lanyard, chest badge, duty belt + holster, straight trousers, boots, kepi cap |
 | `doctor` | health_edu | Bác sĩ 115 | m1 | adult | 1.084 | 13384 / 841 / 461 | side_part (swappable) | — | — | bác sĩ 115: open white medical lab coat (paint A) over teal V-neck scrubs (paint B), notched lapels, stethoscope, clipboard, 115 chest badge, straight trousers, shoes |
-| `csgt` | safety | Cảnh sát giao thông | m_ath | adult | 1.1343 | 12730 / 985 / 333 | short | hat_csgt | — | Cảnh sát giao thông (CSGT): goldenrod K07 shirt & trousers, red rank tabs & epaulettes, whistle lanyard, reflective green Sam Browne cross-sash, duty belt w/ holster & radio, boots, CSGT kepi |
+| `csgt` | safety | Cảnh sát giao thông | m_ath | adult | 1.1343 | 28984 / 985 / 333 | short | hat_csgt | — | Cảnh sát giao thông (CSGT): goldenrod K07 shirt & trousers, red rank tabs & epaulettes, whistle lanyard, reflective green Sam Browne cross-sash, duty belt w/ holster & radio, boots, CSGT kepi |
 | `firefighter` | safety | Lính cứu hỏa PCCC | m_ath | adult | 1.1343 | 13575 / 1043 / 379 | short | hat_fire | — | Lính cứu hỏa PCCC: tan-khaki flame-resistant turnout coat & cargo trousers with twin neon-lime & silver reflective bands, dark collar & knee pads, utility belt w/ radio & pouches, boots, fire helmet |
 | `soldier` | safety | Bộ đội | m_ath | adult | 1.1343 | 12868 / 940 / 343 | short | hat_military | — | Bộ đội QĐND: olive drab military jacket & cargo trousers, red-yellow collar tabs & epaulettes, star-buckle belt w/ canteen & pouches, combat boots, pith helmet |
 | `militia` | safety | Dân quân tự vệ | m_slim | adult | 1.0775 | 12274 / 966 / 331 | short | hat_militia | — | Dân quân tự vệ: navy collared uniform shirt & straight trousers, DQTV shoulder boards, chest crest, duty belt, boots, square-star garrison cap |

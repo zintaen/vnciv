@@ -363,6 +363,9 @@ export function initVehiclesStudio({ viewer, getOverview, refreshOverview, sandb
     uPoliceBeacon: { value: 0.0 },
     uFinishRough: { value: -1.0 },
     uFinishMetal: { value: -1.0 },
+    uEmbedPaintShift: { value: 0.0 },
+    uEmbedBaseColor: { value: new THREE.Vector3(1, 1, 1) },
+    uEmbedTargetColor: { value: new THREE.Vector3(1, 1, 1) },
   };
 
   let vehBodyMat = null;
@@ -407,12 +410,42 @@ export function initVehiclesStudio({ viewer, getOverview, refreshOverview, sandb
       side: origMat.side ?? THREE.FrontSide,
       roughness: origMat.roughness ?? (isTrim ? 0.62 : 0.32),
       metalness: origMat.metalness ?? (isTrim ? 0.05 : 0.25),
-      vertexColors: hasVertexColor,
+      vertexColors: !origMat.map && hasVertexColor,
       envMap: envMap || null,
       envMapIntensity: 1.25,
       clearcoat: isTrim ? 0.12 : 1.0,
       clearcoatRoughness: isTrim ? 0.45 : 0.06,
     });
+    if (!isTrim) {
+      mat.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, vehUniforms);
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", `#include <common>
+uniform float uEmbedPaintShift;
+uniform vec3 uEmbedBaseColor;
+uniform vec3 uEmbedTargetColor;`)
+          .replace("#include <map_fragment>", `#include <map_fragment>
+if (uEmbedPaintShift > 0.5) {
+  float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+  float mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+  float sat = (mx - mn) / max(mx, 0.001);
+  float baseLum = max(dot(uEmbedBaseColor, vec3(0.2126, 0.7152, 0.0722)), 0.05);
+  float bMx = max(uEmbedBaseColor.r, max(uEmbedBaseColor.g, uEmbedBaseColor.b));
+  float bMn = min(uEmbedBaseColor.r, min(uEmbedBaseColor.g, uEmbedBaseColor.b));
+  float bSat = (bMx - bMn) / max(bMx, 0.001);
+  vec3 dirSrc = diffuseColor.rgb / max(length(diffuseColor.rgb), 0.005);
+  vec3 dirBase = uEmbedBaseColor / max(length(uEmbedBaseColor), 0.005);
+  float hueAlign = dot(dirSrc, dirBase);
+  float paintMask = bSat > 0.14
+    ? smoothstep(0.14, 0.30, sat) * smoothstep(0.72, 0.90, hueAlign)
+    : smoothstep(0.22, 0.08, sat) * smoothstep(0.08, 0.25, lum);
+  vec3 recolored = uEmbedTargetColor * clamp(lum / baseLum, 0.18, 2.25);
+  diffuseColor.rgb = mix(diffuseColor.rgb, recolored, clamp(paintMask, 0.0, 1.0));
+}`);
+      };
+      mat.customProgramCacheKey = () => "veh-embed-body-pbr";
+    }
     byBucket[bucketKey] = mat;
     embeddedMats.add(mat);
     return mat;
@@ -830,6 +863,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
   }
 
   function applyPaintColors(v) {
+    const s2l = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     const paints = paintsOf(v);
     const idx = Math.max(0, Math.min(paints.length - 1, S.activeColorIdx));
     const paintA = paints[idx];
@@ -837,11 +871,15 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     const hexB = S.activePaintB || paints[(idx + 1) % paints.length]?.hex || hexA;
     const [ar, ag, ab] = rgbFloats(hexA);
     const [br, bg, bb] = rgbFloats(hexB);
+    const [r0, g0, b0] = rgbFloats(paints[0]?.hex || hexA);
     const fm = finishMeta(paintA.finish);
     vehUniforms.uPaintA.value.set(ar, ag, ab);
     vehUniforms.uPaintB.value.set(br, bg, bb);
     vehUniforms.uFinishRough.value = fm.rough;
     vehUniforms.uFinishMetal.value = fm.metal;
+    vehUniforms.uEmbedPaintShift.value = idx > 0 ? 1.0 : 0.0;
+    vehUniforms.uEmbedBaseColor.value.set(s2l(r0), s2l(g0), s2l(b0));
+    vehUniforms.uEmbedTargetColor.value.set(s2l(ar), s2l(ag), s2l(ab));
   }
 
   function syncHeadlampUniform() {

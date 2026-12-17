@@ -1357,6 +1357,31 @@ def wheel_styled(
             _add_schrader_valve(A, r, ri, 0.0, ri * 0.862, 1, va_moto.get(style, -1.885), tilt_x=0.28)
 
 
+class RawPbrPart:
+    """Pre-built UV-mapped mesh part with an embedded WebP PBR material definition for ArticulatedVB."""
+
+    def __init__(self, name, V, loops_spec, tris, material_spec=None, tint=None):
+        self.name = name
+        self.V = list(V)
+        # loops_spec: list of (vi, normal, rgba, uv) matching vertex-corner indices in tris
+        self.loops_spec = list(loops_spec)
+        self.tris = [tuple(t) for t in tris]
+        self.F = self.tris
+        self.material_spec = dict(material_spec) if material_spec else None
+        self.tint = list(tint or [])
+
+    def build(self, _col=None):
+        V = self.V
+        return {
+            "name": self.name,
+            "loops": [(V[vi], nrm, rgba) for vi, nrm, rgba, _ in self.loops_spec],
+            "uv": [uv for _, _, _, uv in self.loops_spec],
+            "tris": self.tris,
+            "tint": list(self.tint),
+            "material_spec": dict(self.material_spec) if self.material_spec else None,
+        }
+
+
 class PivotHandle:
     """World-space authored parts attached to a named kinematic GLB pivot (door, trunk, kickstand, steer, crane)."""
 
@@ -1626,12 +1651,18 @@ class ArticulatedVB:
             )
             world_mats["steering"] = Matrix.Translation(sp) @ E(*tilt_e).to_matrix().to_4x4()
 
+        def _resolve_rec_mat(rec):
+            ms = rec.pop("material_spec", None)
+            if ms:
+                rec["material"] = g.add_pbr_material(**ms)
+
         # Static parts (steer, steer_glass, steering are converted relative to their pivots; others under root)
         for name, A in self.parts.items():
             if not A.F:
                 continue
             _collect_pts(A)
             rec = A.build(col)
+            _resolve_rec_mat(rec)
             if name in ("steer", "steer_glass") and "steer" in node_map:
                 inv = world_mats["steer"].inverted()
                 inv3 = inv.to_3x3()
@@ -1682,6 +1713,7 @@ class ArticulatedVB:
                     continue
                 _collect_pts(A)
                 rec = A.build(col)
+                _resolve_rec_mat(rec)
                 rec["loops"] = [(tuple(inv @ Vector(p)), tuple((inv3 @ Vector(n)).normalized()), c) for p, n, c in rec["loops"]]
                 g.leaf(rec, p_idx, f"{vid}_{sub_name}_mesh" if not sub_name.endswith("_glass") else f"{vid}_{sub_name}", extras={"part": sub_name, "tint": rec["tint"]})
                 tris += rec["tri_count"]
@@ -1697,6 +1729,7 @@ class ArticulatedVB:
             for v in w["asset"].V:
                 all_pts.append(tuple(pos + Vector(v)))
             rec = w["asset"].build(col)
+            _resolve_rec_mat(rec)
             parent_name = w["under"] or "root"
             parent_idx = node_map.get(parent_name, root)
             if parent_name != "root" and parent_name in world_mats:

@@ -88,9 +88,9 @@
    "name": "7ec610b442f12937e745.glb.gz"
   },
   "web/assets/game/chars/people-csgt.glb.gz": {
-   "sha256": "9ddc9d9831ebdb912b20a755351fe49bc051da567ec55fdca214ad04703cbfbd",
-   "bytes": 163025,
-   "name": "9ddc9d9831ebdb912b20.glb.gz"
+   "sha256": "aec71d033c5bfcbbc44b0165ffa23e8e028b63ddf2915163f886e8debbac903b",
+   "bytes": 1102029,
+   "name": "aec71d033c5bfcbbc44b.glb.gz"
   },
   "web/assets/game/chars/people-cyclo_driver.glb.gz": {
    "sha256": "feef9ce81e03f0fa9485d2b818be28710404e63163863444727586d6fb90a22f",
@@ -1293,9 +1293,9 @@
    "name": "8259d30656e7ac2ec295.glb.gz"
   },
   "web/assets/game/vehicles/veh_04b_moto_yamaha_suzuki.glb.gz": {
-   "sha256": "bc2158eda772e935ac56c834a7942360a8e81f61239cb6d51f9364db5868a92d",
-   "bytes": 7705593,
-   "name": "bc2158eda772e935ac56.glb.gz"
+   "sha256": "d187ac4b3c04f300a2efafeb35b17ec7c3e548c4675977221753420b5fa695e6",
+   "bytes": 8652860,
+   "name": "d187ac4b3c04f300a2ef.glb.gz"
   },
   "web/assets/game/vehicles/veh_05_trikes.glb.gz": {
    "sha256": "fd22c5b5683dff7c253d898d1251318ef356f78d7c0009fc99618f1e20cc8bdc",
@@ -1313,9 +1313,9 @@
    "name": "b2b2d335efff9280cd9f.glb.gz"
   },
   "web/assets/game/vehicles/veh_08a_cars_mitsu_suz_maz.glb.gz": {
-   "sha256": "b1541c09446ed151e2edd4612aa0b76a680273b1223fd553a0f884b84482aea8",
-   "bytes": 11591070,
-   "name": "b1541c09446ed151e2ed.glb.gz"
+   "sha256": "4986ee2d1bdd66a42eb688f293b7566e71305bdbd39aef6529e849cdbd62b3dd",
+   "bytes": 12484004,
+   "name": "4986ee2d1bdd66a42eb6.glb.gz"
   },
   "web/assets/game/vehicles/veh_08b_cars_nis_sub_isu.glb.gz": {
    "sha256": "9d4d8ab7be5c0e09a5661338d2f127508996041379c7939c4c865a6d0760e5d0",

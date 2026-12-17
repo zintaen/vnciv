@@ -265,8 +265,8 @@
   },
   "people-csgt": {
    "file": "people-csgt.glb.gz",
-   "bytes": 163025,
-   "glb_bytes": 330588
+   "bytes": 1102029,
+   "glb_bytes": 1674000
   },
   "people-firefighter": {
    "file": "people-firefighter.glb.gz",
@@ -664,7 +664,7 @@
    "glb_bytes": 1664704
   }
  },
- "total_bytes": 17123212,
+ "total_bytes": 18062216,
  "faces": {
   "face_m1": {
    "verts": 1888,
@@ -3628,8 +3628,8 @@
     -0.0069
    ],
    "swap_hair": false,
-   "verts": 7462,
-   "tris": 12730,
+   "verts": 25558,
+   "tris": 28984,
    "lod1_tris": 985,
    "lod2_tris": 333
   },

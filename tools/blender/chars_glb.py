@@ -48,20 +48,25 @@ class GLB:
         orm_bytes: bytes | None = None,
         normal_bytes: bytes | None = None,
         mime: str = "image/webp",
-        roughness: float = 0.4,
-        metalness: float = 0.0,
+        roughness: float | None = None,
+        metalness: float | None = None,
         double_sided: bool = False,
         name: str = "pbr",
         key=None,
     ) -> int:
         if key is not None and key in self._pbr_cache:
             return self._pbr_cache[key]
-        pbr = {"roughnessFactor": float(roughness), "metallicFactor": float(metalness)}
+        eff_rough = 1.0 if (roughness is None and orm_bytes) else (0.4 if roughness is None else roughness)
+        eff_metal = 1.0 if (metalness is None and orm_bytes) else (0.0 if metalness is None else metalness)
+        pbr = {"roughnessFactor": float(eff_rough), "metallicFactor": float(eff_metal)}
         if albedo_bytes:
             pbr["baseColorTexture"] = {"index": self._add_image_tex(albedo_bytes, mime)}
-        if orm_bytes:
-            pbr["metallicRoughnessTexture"] = {"index": self._add_image_tex(orm_bytes, mime)}
+        orm_tex = self._add_image_tex(orm_bytes, mime) if orm_bytes else None
+        if orm_tex is not None:
+            pbr["metallicRoughnessTexture"] = {"index": orm_tex}
         mat = {"name": name, "pbrMetallicRoughness": pbr}
+        if orm_tex is not None:
+            mat["occlusionTexture"] = {"index": orm_tex}
         if normal_bytes:
             mat["normalTexture"] = {"index": self._add_image_tex(normal_bytes, mime)}
         if double_sided:

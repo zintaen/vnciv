@@ -616,11 +616,13 @@ function wrapEmbeddedPbr(m, g) {
   const std = m.isMeshStandardMaterial ? m : new MeshStandardMaterial({
     color: m.color ?? 0xffffff, map: m.map ?? null, normalMap: m.normalMap ?? null,
     roughnessMap: m.roughnessMap ?? null, metalnessMap: m.metalnessMap ?? null,
+    aoMap: m.aoMap ?? null, aoMapIntensity: m.aoMapIntensity ?? 1.0,
     emissiveMap: m.emissiveMap ?? null, emissive: m.emissive ?? 0x000000, emissiveIntensity: m.emissiveIntensity ?? 1,
     alphaMap: m.alphaMap ?? null, alphaTest: m.alphaTest ?? 0, transparent: !!m.transparent, side: m.side,
     roughness: m.roughness ?? 0.65, metalness: m.metalness ?? 0.0,
   });
-  std.vertexColors = !!g?.attributes?.color;
+  std.vertexColors = !std.map && !!g?.attributes?.color;
+  if (!std.aoMap && m.aoMap) { std.aoMap = m.aoMap; std.aoMapIntensity = m.aoMapIntensity ?? 1.0; }
   if (std.map) std.map.colorSpace = SRGBColorSpace;
   if (std.emissiveMap) std.emissiveMap.colorSpace = SRGBColorSpace;
   track(preserveGm(std));

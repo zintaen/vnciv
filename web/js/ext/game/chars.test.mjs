@@ -35,7 +35,8 @@ for (const [k, f] of Object.entries(man.files)) {
   assert.equal(glb.readUInt32LE(0), 0x46546c67);
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
-  assert.ok(!json.images && !json.textures, "no textures");
+  const allowTex = k.startsWith("people-") && k !== "people-base" && !k.startsWith("people-lod");
+  assert.ok(allowTex || (!json.images && !json.textures), `unexpected textures in ${k}`);
   if (k !== "faces") total += gz.length;
 }
 assert.equal(total, man.total_bytes);

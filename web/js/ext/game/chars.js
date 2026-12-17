@@ -98,7 +98,9 @@ async function parseGlbRaw(raw) {
   const buf = await gunzip(raw);
   free(raw);
   if (!buf) throw new Error("no DecompressionStream");
-  const gltf = await new GLTFLoader().parseAsync(buf, "");
+  const loader = new GLTFLoader();
+  if (!globalThis.document) loader.register(() => ({ name: "NodeSkipTex", loadTexture: () => Promise.resolve(null) }));
+  const gltf = await loader.parseAsync(buf, "");
   free(buf);
   return gltf;
 }

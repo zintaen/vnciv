@@ -420,12 +420,14 @@ def _rasterize_uv_atlas(
     part_tags: np.ndarray | None = None,
     vert_ao: np.ndarray | None = None,
     fallback_vcols: np.ndarray | None = None,
+    fab_tags: np.ndarray | None = None,
 ):
-    """Rasterize world P, N, (optional part tag, AO & fallback RGB) into a top-down res x res UV atlas."""
+    """Rasterize world P, N, (optional part tag, AO, fallback RGB & fabric id) into a top-down res x res UV atlas."""
     P = np.zeros((res, res, 3), dtype=np.float32)
     N = np.zeros((res, res, 3), dtype=np.float32)
     cov = np.zeros((res, res), dtype=bool)
     tags_out = np.zeros((res, res), dtype=np.uint8) if part_tags is not None else None
+    fabs_out = np.zeros((res, res), dtype=np.uint8) if fab_tags is not None else None
     ao_out = np.ones((res, res), dtype=np.float32) if vert_ao is not None else None
     fb_out = np.zeros((res, res, 3), dtype=np.float32) if fallback_vcols is not None else None
 
@@ -476,12 +478,21 @@ def _rasterize_uv_atlas(
             idx_max = np.argmax(np.stack([a[:, 0], b[:, 0], c[:, 0]], axis=1), axis=1)
             corners = np.array([part_tags[i0], part_tags[i1], part_tags[i2]], dtype=np.uint8)
             tags_out[py, px] = corners[idx_max]
+            if fabs_out is not None:
+                fcorners = np.array([fab_tags[i0], fab_tags[i1], fab_tags[i2]], dtype=np.uint8)
+                fabs_out[py, px] = fcorners[idx_max]
+        elif fabs_out is not None:
+            idx_max = np.argmax(np.stack([a[:, 0], b[:, 0], c[:, 0]], axis=1), axis=1)
+            fcorners = np.array([fab_tags[i0], fab_tags[i1], fab_tags[i2]], dtype=np.uint8)
+            fabs_out[py, px] = fcorners[idx_max]
         if ao_out is not None:
             ao_out[py, px] = np.clip(a[:, 0] * vert_ao[i0] + b[:, 0] * vert_ao[i1] + c[:, 0] * vert_ao[i2], 0.35, 1.0)
         if fb_out is not None:
             fb_out[py, px] = np.clip(
                 a * fallback_vcols[i0] + b * fallback_vcols[i1] + c * fallback_vcols[i2], 0.0, 1.0
             )
+    if fab_tags is not None:
+        return P, N, cov, tags_out, ao_out, fb_out, fabs_out
     return P, N, cov, tags_out, ao_out, fb_out
 
 
@@ -566,6 +577,8 @@ def project_vehicle_6view(
 
     body_c = _hex_to_rgb01(body_hex)
     is_white_body = False
+    b_lum = 0.0
+    b_sat = 0.0
     if body_c is not None:
         b_lum = float(0.2126 * body_c[0] + 0.7152 * body_c[1] + 0.0722 * body_c[2])
         b_sat = float((body_c.max() - body_c.min()) / max(float(body_c.max()), 1e-4))
@@ -643,25 +656,31 @@ def project_vehicle_6view(
     h_norm = np.clip((p_m[:, :, 1] - lo[1]) / h_span, 0.0, 1.0)
     ao = np.where(cov_m, np.clip(0.68 + 0.32 * np.sqrt(h_norm), 0.65, 1.0), 1.0)
 
+    is_light_neutral_body = (body_c is not None) and (b_lum > 0.50) and (b_sat < 0.22)
     is_painted = (sat > 0.20) & (lum > 0.05)
     if body_c is not None:
         dist_b = np.linalg.norm(alb_m - body_c[None, None, :], axis=2)
-        b_lum = float(0.2126 * body_c[0] + 0.7152 * body_c[1] + 0.0722 * body_c[2])
         is_painted = is_painted | ((dist_b < 0.30) & (abs(b_lum - lum) < 0.32))
-    is_chrome = (~is_painted) & (sat < 0.22) & (lum > 0.50)
+    if is_light_neutral_body:
+        is_painted = is_painted | ((sat < 0.22) & (lum > 0.26))
+        is_chrome = np.zeros_like(is_painted)
+        paint_metal = 0.05
+    else:
+        is_chrome = (~is_painted) & (sat < 0.14) & (lum > 0.72)
+        paint_metal = 0.18
     is_dark = (~is_painted) & (lum < 0.16)
 
-    rough = np.full((map_size, map_size), 0.34, dtype=np.float32)
-    metal = np.full((map_size, map_size), 0.14, dtype=np.float32)
+    rough = np.full((map_size, map_size), 0.42, dtype=np.float32)
+    metal = np.full((map_size, map_size), 0.08, dtype=np.float32)
 
-    rough = np.where(is_painted, 0.15, rough)
-    metal = np.where(is_painted, 0.36, metal)
+    rough = np.where(is_painted, 0.14, rough)
+    metal = np.where(is_painted, paint_metal, metal)
 
-    rough = np.where(is_chrome, 0.12, rough)
-    metal = np.where(is_chrome, 0.92, metal)
+    rough = np.where(is_chrome, 0.16, rough)
+    metal = np.where(is_chrome, 0.78, metal)
 
-    rough = np.where(is_dark, 0.72, rough)
-    metal = np.where(is_dark, 0.05, metal)
+    rough = np.where(is_dark, 0.74, rough)
+    metal = np.where(is_dark, 0.04, metal)
 
     # Force crevice chart to crisp matte black rubber/plastic (clearcoat=0 via roughness >= 0.65)
     crev_m = np.zeros((map_size, map_size), dtype=bool)
@@ -673,6 +692,252 @@ def project_vehicle_6view(
     orm_f = _dilate_atlas(orm_f, cov_m, iters=8)
     orm_u8 = np.clip(orm_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
     nrm_u8 = _normal_from_height(lum, strength=0.95)
+
+    if debug_dir is not None:
+        debug_dir.mkdir(parents=True, exist_ok=True)
+        save_debug_png(albedo_u8, debug_dir / "albedo.png")
+        save_debug_png(orm_u8, debug_dir / "orm.png")
+        save_debug_png(nrm_u8, debug_dir / "normal.png")
+
+    return {
+        "albedo": encode_webp_bytes(albedo_u8, quality=90, sharp_yuv=True),
+        "orm": encode_webp_bytes(orm_u8, quality=88, sharp_yuv=False),
+        "normal": encode_webp_bytes(nrm_u8, quality=88, sharp_yuv=False),
+    }
+
+
+def bake_npc_pbr(
+    verts: np.ndarray,
+    normals: np.ndarray,
+    uvs: np.ndarray,
+    tris: np.ndarray,
+    part_tags: np.ndarray,
+    fab_tags: np.ndarray,
+    vert_ao: np.ndarray,
+    fallback_vcols: np.ndarray,
+    face_png_path: Path | None,
+    face_px_lm: dict[str, float] | None,
+    landmarks_3d: dict[str, float],
+    albedo_size: int = 1536,
+    map_size: int = 768,
+    debug_dir: Path | None = None,
+) -> dict[str, bytes]:
+    """Synthesize halo-free PBR WebP maps (Albedo + ORM + Normal) for any of the 64 VN NPC archetypes.
+
+    Preserves exact authentic vertex colors (`fallback_vcols`) per outfit/profession/ethnic brocade, applies
+    material-specific roughness/metalness and weave micro-normals (`FABRICS` 0..15 + piece part_tags 0..9),
+    projects the calibrated eye-locked portrait smoothly onto the frontal head skin, and embeds BVH contact AO.
+    """
+    verts = np.asarray(verts, dtype=np.float32)
+    normals = np.asarray(normals, dtype=np.float32)
+    uvs = np.asarray(uvs, dtype=np.float32)
+    tris = np.asarray(tris, dtype=np.int32)
+    part_tags = np.asarray(part_tags, dtype=np.uint8)
+    fab_tags = np.asarray(fab_tags, dtype=np.uint8) & 15
+    vert_ao = np.asarray(vert_ao, dtype=np.float32)
+    fallback_vcols = np.asarray(fallback_vcols, dtype=np.float32)
+
+    P, N, cov, tag_map, ao_map, fb_map, fab_map = _rasterize_uv_atlas(
+        verts, normals, uvs, tris, albedo_size,
+        part_tags=part_tags, vert_ao=vert_ao, fallback_vcols=fallback_vcols, fab_tags=fab_tags,
+    )
+    ys_cov, xs_cov = np.where(cov)
+    pts = P[ys_cov, xs_cov]
+    nrms = N[ys_cov, xs_cov]
+    ptags = tag_map[ys_cov, xs_cov]
+    pfabs = fab_map[ys_cov, xs_cov]
+    pao = ao_map[ys_cov, xs_cov]
+    pfb = fb_map[ys_cov, xs_cov]
+
+    px, py, pz = pts[:, 0], pts[:, 1], pts[:, 2]
+    twill_u = px * 420.0 + pz * 320.0 + py * 420.0
+    twill_wave = np.sin(twill_u) * 0.5 + np.sin(px * 420.0 - py * 420.0) * 0.25
+    silk_wave = np.sin(py * 680.0 + px * 160.0) * 0.35
+    denim_wave = np.sin(px * 520.0 + py * 520.0) * 0.65
+    micro = _hash_noise_2d(xs_cov.astype(np.float32), ys_cov.astype(np.float32))
+
+    pix = pfb.copy()
+    bump = np.zeros(len(ys_cov), dtype=np.float32)
+
+    # 0 = Skin (pore grain + seamless cheek-harmonized portrait projection on frontal face)
+    is_skin = ptags == 0
+    chin_y = float(landmarks_3d.get("chin_y", 1.34))
+    is_head_skin = is_skin & (py >= chin_y - 0.015)
+    # Harmonize subtle tone between skin vertex color and portrait cheeks
+    skin_base = np.median(pfb[is_skin], axis=0) if np.any(is_skin) else np.array([0.76, 0.57, 0.44], dtype=np.float32)
+    pix[is_skin] = pix[is_skin] * (1.0 + 0.014 * micro[is_skin, None])
+    bump[is_skin] = 0.06 * micro[is_skin]
+
+    if face_png_path is not None and face_png_path.exists() and face_px_lm and np.any(is_head_skin):
+        f_raw = load_rgba(face_png_path)
+        f_rgb, f_a, _ = _prepare_view(f_raw, erode_px=3, dilate_px=12, strip_white_edge=True)
+        fh, fw = f_rgb.shape[:2]
+        rcx = float(face_px_lm["cx"])
+        rey = float(face_px_lm["eye_y"])
+        rdx = max(55.0, float(face_px_lm["half_dx"]))
+        rny = float(face_px_lm["nose_y"])
+        rmy = float(face_px_lm["mouth_y"])
+        rchy = float(face_px_lm["chin_y"])
+        rhly = float(face_px_lm["hairline_y"])
+
+        # Measure portrait cheek color cleanly & match exposure smoothly toward character's skin_base
+        c_y0, c_y1 = int(rey + 0.45 * (rny - rey)), int(rmy)
+        c_xl0, c_xl1 = int(max(0, rcx - rdx * 1.45)), int(max(1, rcx - rdx * 0.55))
+        c_xr0, c_xr1 = int(min(fw - 1, rcx + rdx * 0.55)), int(min(fw, rcx + rdx * 1.45))
+        cheek_pts = np.concatenate([
+            f_rgb[c_y0:c_y1, c_xl0:c_xl1].reshape(-1, 3),
+            f_rgb[c_y0:c_y1, c_xr0:c_xr1].reshape(-1, 3),
+        ], axis=0)
+        if len(cheek_pts) > 20:
+            p_cheek = np.clip(np.median(cheek_pts, axis=0), 0.25, 0.90)
+            tone_scale = np.clip(skin_base / np.maximum(p_cheek, 0.08), 0.85, 1.18).astype(np.float32)
+            # Pull arms/neck slightly halfway toward portrait cheek so neck-collar seam is invisible
+            arm_blend = np.clip(0.55 * skin_base + 0.45 * p_cheek, 0.25, 0.90).astype(np.float32)
+            pix[is_skin] = pix[is_skin] * (arm_blend / np.maximum(skin_base, 0.08))[None, :]
+        else:
+            tone_scale = np.ones(3, dtype=np.float32)
+
+        eye_y3 = float(landmarks_3d["eye_y"])
+        eye_hx3 = max(0.018, float(landmarks_3d["eye_half_x"]))
+        nose_y3 = float(landmarks_3d["nose_y"])
+        mouth_y3 = float(landmarks_3d["mouth_y"])
+        fore_y3 = max(eye_y3 + 0.03, float(landmarks_3d["forehead_y"]))
+
+        hpts = pts[is_head_skin]
+        hnrm = nrms[is_head_skin]
+        hx = hpts[:, 0]
+        hy = hpts[:, 1]
+
+        v_scale_mid = (rny - rey) / max(0.014, eye_y3 - nose_y3)
+        fore_px_y = max(rhly, rey - 0.82 * max(40.0, rny - rey))
+        fore_y3_match = min(fore_y3, eye_y3 + (rey - fore_px_y) / max(1800.0, v_scale_mid))
+        su_h = np.clip((rcx / fw) + hx * ((rdx * 0.94 / eye_hx3) / fw), 0.26, 0.74)
+        xp_3d = np.array([chin_y - 0.012, mouth_y3, nose_y3, eye_y3, fore_y3_match], dtype=np.float32)
+        yp_px = np.array([rchy, rmy, rny, rey, fore_px_y], dtype=np.float32) / max(1, fh)
+        sv_h = np.clip(np.interp(hy, xp_3d, yp_px), fore_px_y / max(1, fh), 0.84)
+
+        f_samp = np.clip(_bilinear_sample(f_rgb, su_h, sv_h) * (0.45 + 0.55 * tone_scale[None, :]), 0.0, 1.0)
+        # Prevent bright painted teeth showing over closed 3D lips (keep natural soft closed lip tone)
+        lip_zone = (np.abs(hx) < 0.020) & (np.abs(hy - mouth_y3) < 0.011)
+        f_lum = 0.2126 * f_samp[:, 0] + 0.7152 * f_samp[:, 1] + 0.0722 * f_samp[:, 2]
+        f_sat = (f_samp.max(axis=1) - f_samp.min(axis=1)) / np.maximum(f_samp.max(axis=1), 1e-4)
+        teeth_px = lip_zone & (f_lum > 0.60) & (f_sat < 0.24)
+        if np.any(teeth_px):
+            f_samp[teeth_px] = np.clip(skin_base * np.array([1.02, 0.78, 0.72], dtype=np.float32), 0.2, 0.85)
+        f_alpha = _bilinear_sample(f_a, su_h, sv_h)
+        w_front = np.clip((hnrm[:, 2] - 0.16) / 0.44, 0.0, 1.0)
+        w_front = w_front * w_front * (3.0 - 2.0 * w_front)
+        w_chin = np.clip((hy - (chin_y - 0.012)) / 0.028, 0.0, 1.0)
+        w_top = np.clip((fore_y3_match + 0.005 - hy) / 0.014, 0.0, 1.0)
+        w_lat = np.clip((0.064 - np.abs(hx)) / 0.018, 0.0, 1.0)
+        w_face = (w_front * w_chin * w_top * w_lat * f_alpha)[:, None]
+        pix[is_head_skin] = w_face * f_samp + (1.0 - w_face) * pix[is_head_skin]
+
+    # 1 = General clothing / outfit fabrics
+    is_cloth = ptags == 1
+    is_silk = is_cloth & np.isin(pfabs, [1, 8, 12])
+    is_denim = is_cloth & (pfabs == 2)
+    is_brocade = is_cloth & (pfabs == 9)
+    is_leather_c = is_cloth & np.isin(pfabs, [5, 7, 11])
+    is_std_cloth = is_cloth & (~(is_silk | is_denim | is_brocade | is_leather_c))
+
+    pix[is_std_cloth] *= (1.0 + 0.024 * twill_wave[is_std_cloth, None] + 0.012 * micro[is_std_cloth, None])
+    bump[is_std_cloth] = 0.22 * twill_wave[is_std_cloth]
+
+    pix[is_silk] *= (1.0 + 0.018 * silk_wave[is_silk, None] + 0.008 * micro[is_silk, None])
+    bump[is_silk] = 0.14 * silk_wave[is_silk]
+
+    pix[is_denim] *= (1.0 + 0.032 * denim_wave[is_denim, None] + 0.016 * micro[is_denim, None])
+    bump[is_denim] = 0.30 * denim_wave[is_denim]
+
+    pix[is_brocade] *= (1.0 + 0.028 * twill_wave[is_brocade, None] + 0.015 * micro[is_brocade, None])
+    bump[is_brocade] = 0.32 * twill_wave[is_brocade]
+
+    pix[is_leather_c] *= (1.0 + 0.018 * micro[is_leather_c, None])
+    bump[is_leather_c] = 0.12 * micro[is_leather_c]
+
+    # 2 = Reflective high-vis sash / safety vest strips
+    is_sash = ptags == 2
+    sash_prism = np.sin((px * 260.0 + py * 260.0)) * 0.5 + 0.5
+    pix[is_sash] *= (0.94 + 0.08 * sash_prism[is_sash, None])
+    bump[is_sash] = 0.14 * sash_prism[is_sash]
+
+    # 3 = Footwear (boots/shoes/sneakers/sandals/soles)
+    is_shoes = ptags == 3
+    pix[is_shoes] *= (1.0 + 0.04 * micro[is_shoes, None])
+    bump[is_shoes] = 0.10 * micro[is_shoes]
+
+    # 4 = Metal buckles/buttons/badges/zippers/steth/watches
+    is_gold = ptags == 4
+    pix[is_gold] *= (1.0 + 0.03 * micro[is_gold, None])
+    bump[is_gold] = 0.14 * micro[is_gold]
+
+    # 5 = Hair (strand directional normal + subtle sheen)
+    is_hair = ptags == 5
+    strand = np.sin(px * 450.0 + pz * 450.0)
+    pix[is_hair] *= (0.92 + 0.12 * strand[is_hair, None])
+    bump[is_hair] = 0.28 * strand[is_hair]
+
+    # 6 = Eyes / lashes; 7 = Belt / holster / white trim; 8 = Collar tab / crimson scarf; 9 = Dark badge / nameplate
+    for sub_m in (ptags == 7, ptags == 8, ptags == 9):
+        pix[sub_m] *= (1.0 + 0.018 * micro[sub_m, None])
+        bump[sub_m] = 0.10 * micro[sub_m]
+
+    ao_shade = np.where(is_head_skin, 0.92 + 0.08 * pao, 0.74 + 0.26 * pao)
+    pix *= ao_shade[:, None]
+
+    albedo_f = np.zeros((albedo_size, albedo_size, 3), dtype=np.float32)
+    albedo_f[ys_cov, xs_cov] = np.clip(pix, 0.0, 1.0)
+    albedo_f = _dilate_atlas(albedo_f, cov, iters=12)
+    albedo_u8 = np.clip(albedo_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
+
+    bump_f = np.zeros((albedo_size, albedo_size), dtype=np.float32)
+    bump_f[ys_cov, xs_cov] = bump
+    if map_size == albedo_size // 2:
+        bump_m = _downsample_box2(bump_f)
+        tags_m = tag_map.reshape(map_size, 2, map_size, 2).max(axis=(1, 3))
+        fabs_m = fab_map.reshape(map_size, 2, map_size, 2).max(axis=(1, 3))
+        ao_m = _downsample_box2(ao_map)
+        cov_m = cov.reshape(map_size, 2, map_size, 2).any(axis=(1, 3))
+    else:
+        bump_m = bump_f
+        tags_m = tag_map
+        fabs_m = fab_map
+        ao_m = ao_map
+        cov_m = cov
+
+    rough = np.full((map_size, map_size), 0.78, dtype=np.float32)
+    metal = np.zeros((map_size, map_size), dtype=np.float32)
+    ao = np.where(cov_m, np.where(tags_m == 0, np.clip(ao_m, 0.78, 1.0), np.clip(ao_m, 0.48, 1.0)), 1.0)
+
+    # Fabric-aware PBR roughness & metalness
+    silk_m = (tags_m == 1) & np.isin(fabs_m, [1, 8, 12])
+    denim_m = (tags_m == 1) & (fabs_m == 2)
+    lth_m = (tags_m == 1) & np.isin(fabs_m, [5, 7, 11])
+    rough = np.where(silk_m, 0.46, rough)
+    rough = np.where(denim_m, 0.84, rough)
+    rough = np.where(lth_m, 0.36, rough)
+    metal = np.where(lth_m, 0.03, metal)
+
+    rough = np.where(tags_m == 0, 0.52, rough)
+    rough = np.where(tags_m == 2, 0.24, rough)
+    metal = np.where(tags_m == 2, 0.26, metal)
+    rough = np.where(tags_m == 3, 0.28, rough)
+    metal = np.where(tags_m == 3, 0.04, metal)
+    rough = np.where(tags_m == 4, 0.20, rough)
+    metal = np.where(tags_m == 4, 0.86, metal)
+    rough = np.where(tags_m == 5, 0.44, rough)
+    rough = np.where(tags_m == 6, 0.08, rough)
+    rough = np.where(tags_m == 7, 0.34, rough)
+    metal = np.where(tags_m == 7, 0.02, metal)
+    rough = np.where(tags_m == 8, 0.52, rough)
+    rough = np.where(tags_m == 9, 0.28, rough)
+    metal = np.where(tags_m == 9, 0.20, metal)
+
+    orm_f = np.stack([ao, rough, metal], axis=-1)
+    orm_f = _dilate_atlas(orm_f, cov_m, iters=8)
+    orm_u8 = np.clip(orm_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    nrm_u8 = _normal_from_height(bump_m * 0.35 + 0.5, strength=1.40)
 
     if debug_dir is not None:
         debug_dir.mkdir(parents=True, exist_ok=True)
@@ -921,6 +1186,252 @@ def bake_csgt_pbr(
     orm_f = _dilate_atlas(orm_f, cov_m, iters=8)
     orm_u8 = np.clip(orm_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
     nrm_u8 = _normal_from_height(bump_m * 0.35 + 0.5, strength=1.45)
+
+    if debug_dir is not None:
+        debug_dir.mkdir(parents=True, exist_ok=True)
+        save_debug_png(albedo_u8, debug_dir / "albedo.png")
+        save_debug_png(orm_u8, debug_dir / "orm.png")
+        save_debug_png(nrm_u8, debug_dir / "normal.png")
+
+    return {
+        "albedo": encode_webp_bytes(albedo_u8, quality=90, sharp_yuv=True),
+        "orm": encode_webp_bytes(orm_u8, quality=88, sharp_yuv=False),
+        "normal": encode_webp_bytes(nrm_u8, quality=88, sharp_yuv=False),
+    }
+
+
+def bake_npc_pbr(
+    verts: np.ndarray,
+    normals: np.ndarray,
+    uvs: np.ndarray,
+    tris: np.ndarray,
+    part_tags: np.ndarray,
+    fab_tags: np.ndarray,
+    vert_ao: np.ndarray,
+    fallback_vcols: np.ndarray,
+    face_png_path: Path | None,
+    face_px_lm: dict[str, float] | None,
+    landmarks_3d: dict[str, float],
+    albedo_size: int = 1536,
+    map_size: int = 768,
+    debug_dir: Path | None = None,
+) -> dict[str, bytes]:
+    """Synthesize halo-free PBR WebP maps (Albedo + ORM + Normal) for any of the 64 VN NPC archetypes.
+
+    Preserves exact authentic vertex colors (`fallback_vcols`) per outfit/profession/ethnic brocade, applies
+    material-specific roughness/metalness and weave micro-normals (`FABRICS` 0..15 + piece part_tags 0..9),
+    projects the calibrated eye-locked portrait smoothly onto the frontal head skin, and embeds BVH contact AO.
+    """
+    verts = np.asarray(verts, dtype=np.float32)
+    normals = np.asarray(normals, dtype=np.float32)
+    uvs = np.asarray(uvs, dtype=np.float32)
+    tris = np.asarray(tris, dtype=np.int32)
+    part_tags = np.asarray(part_tags, dtype=np.uint8)
+    fab_tags = np.asarray(fab_tags, dtype=np.uint8) & 15
+    vert_ao = np.asarray(vert_ao, dtype=np.float32)
+    fallback_vcols = np.asarray(fallback_vcols, dtype=np.float32)
+
+    P, N, cov, tag_map, ao_map, fb_map, fab_map = _rasterize_uv_atlas(
+        verts, normals, uvs, tris, albedo_size,
+        part_tags=part_tags, vert_ao=vert_ao, fallback_vcols=fallback_vcols, fab_tags=fab_tags,
+    )
+    ys_cov, xs_cov = np.where(cov)
+    pts = P[ys_cov, xs_cov]
+    nrms = N[ys_cov, xs_cov]
+    ptags = tag_map[ys_cov, xs_cov]
+    pfabs = fab_map[ys_cov, xs_cov]
+    pao = ao_map[ys_cov, xs_cov]
+    pfb = fb_map[ys_cov, xs_cov]
+
+    px, py, pz = pts[:, 0], pts[:, 1], pts[:, 2]
+    twill_u = px * 420.0 + pz * 320.0 + py * 420.0
+    twill_wave = np.sin(twill_u) * 0.5 + np.sin(px * 420.0 - py * 420.0) * 0.25
+    silk_wave = np.sin(py * 680.0 + px * 160.0) * 0.35
+    denim_wave = np.sin(px * 520.0 + py * 520.0) * 0.65
+    micro = _hash_noise_2d(xs_cov.astype(np.float32), ys_cov.astype(np.float32))
+
+    pix = pfb.copy()
+    bump = np.zeros(len(ys_cov), dtype=np.float32)
+
+    # 0 = Skin (pore grain + seamless cheek-harmonized portrait projection on frontal face)
+    is_skin = ptags == 0
+    chin_y = float(landmarks_3d.get("chin_y", 1.34))
+    is_head_skin = is_skin & (py >= chin_y - 0.015)
+    # Harmonize subtle tone between skin vertex color and portrait cheeks
+    skin_base = np.median(pfb[is_skin], axis=0) if np.any(is_skin) else np.array([0.76, 0.57, 0.44], dtype=np.float32)
+    pix[is_skin] = pix[is_skin] * (1.0 + 0.014 * micro[is_skin, None])
+    bump[is_skin] = 0.06 * micro[is_skin]
+
+    if face_png_path is not None and face_png_path.exists() and face_px_lm and np.any(is_head_skin):
+        f_raw = load_rgba(face_png_path)
+        f_rgb, f_a, _ = _prepare_view(f_raw, erode_px=3, dilate_px=12, strip_white_edge=True)
+        fh, fw = f_rgb.shape[:2]
+        rcx = float(face_px_lm["cx"])
+        rey = float(face_px_lm["eye_y"])
+        rdx = max(55.0, float(face_px_lm["half_dx"]))
+        rny = float(face_px_lm["nose_y"])
+        rmy = float(face_px_lm["mouth_y"])
+        rchy = float(face_px_lm["chin_y"])
+        rhly = float(face_px_lm["hairline_y"])
+
+        # Measure portrait cheek color cleanly & match exposure smoothly toward character's skin_base
+        c_y0, c_y1 = int(rey + 0.45 * (rny - rey)), int(rmy)
+        c_xl0, c_xl1 = int(max(0, rcx - rdx * 1.45)), int(max(1, rcx - rdx * 0.55))
+        c_xr0, c_xr1 = int(min(fw - 1, rcx + rdx * 0.55)), int(min(fw, rcx + rdx * 1.45))
+        cheek_pts = np.concatenate([
+            f_rgb[c_y0:c_y1, c_xl0:c_xl1].reshape(-1, 3),
+            f_rgb[c_y0:c_y1, c_xr0:c_xr1].reshape(-1, 3),
+        ], axis=0)
+        if len(cheek_pts) > 20:
+            p_cheek = np.clip(np.median(cheek_pts, axis=0), 0.25, 0.90)
+            tone_scale = np.clip(skin_base / np.maximum(p_cheek, 0.08), 0.85, 1.18).astype(np.float32)
+            # Pull arms/neck slightly halfway toward portrait cheek so neck-collar seam is invisible
+            arm_blend = np.clip(0.55 * skin_base + 0.45 * p_cheek, 0.25, 0.90).astype(np.float32)
+            pix[is_skin] = pix[is_skin] * (arm_blend / np.maximum(skin_base, 0.08))[None, :]
+        else:
+            tone_scale = np.ones(3, dtype=np.float32)
+
+        eye_y3 = float(landmarks_3d["eye_y"])
+        eye_hx3 = max(0.018, float(landmarks_3d["eye_half_x"]))
+        nose_y3 = float(landmarks_3d["nose_y"])
+        mouth_y3 = float(landmarks_3d["mouth_y"])
+        fore_y3 = max(eye_y3 + 0.03, float(landmarks_3d["forehead_y"]))
+
+        hpts = pts[is_head_skin]
+        hnrm = nrms[is_head_skin]
+        hx = hpts[:, 0]
+        hy = hpts[:, 1]
+
+        v_scale_mid = (rny - rey) / max(0.014, eye_y3 - nose_y3)
+        fore_px_y = max(rhly, rey - 0.82 * max(40.0, rny - rey))
+        fore_y3_match = min(fore_y3, eye_y3 + (rey - fore_px_y) / max(1800.0, v_scale_mid))
+        su_h = np.clip((rcx / fw) + hx * ((rdx * 0.94 / eye_hx3) / fw), 0.26, 0.74)
+        xp_3d = np.array([chin_y - 0.012, mouth_y3, nose_y3, eye_y3, fore_y3_match], dtype=np.float32)
+        yp_px = np.array([rchy, rmy, rny, rey, fore_px_y], dtype=np.float32) / max(1, fh)
+        sv_h = np.clip(np.interp(hy, xp_3d, yp_px), fore_px_y / max(1, fh), 0.84)
+
+        f_samp = np.clip(_bilinear_sample(f_rgb, su_h, sv_h) * (0.45 + 0.55 * tone_scale[None, :]), 0.0, 1.0)
+        # Prevent bright painted teeth showing over closed 3D lips (keep natural soft closed lip tone)
+        lip_zone = (np.abs(hx) < 0.020) & (np.abs(hy - mouth_y3) < 0.011)
+        f_lum = 0.2126 * f_samp[:, 0] + 0.7152 * f_samp[:, 1] + 0.0722 * f_samp[:, 2]
+        f_sat = (f_samp.max(axis=1) - f_samp.min(axis=1)) / np.maximum(f_samp.max(axis=1), 1e-4)
+        teeth_px = lip_zone & (f_lum > 0.60) & (f_sat < 0.24)
+        if np.any(teeth_px):
+            f_samp[teeth_px] = np.clip(skin_base * np.array([1.02, 0.78, 0.72], dtype=np.float32), 0.2, 0.85)
+        f_alpha = _bilinear_sample(f_a, su_h, sv_h)
+        w_front = np.clip((hnrm[:, 2] - 0.16) / 0.44, 0.0, 1.0)
+        w_front = w_front * w_front * (3.0 - 2.0 * w_front)
+        w_chin = np.clip((hy - (chin_y - 0.012)) / 0.028, 0.0, 1.0)
+        w_top = np.clip((fore_y3_match + 0.005 - hy) / 0.014, 0.0, 1.0)
+        w_lat = np.clip((0.064 - np.abs(hx)) / 0.018, 0.0, 1.0)
+        w_face = (w_front * w_chin * w_top * w_lat * f_alpha)[:, None]
+        pix[is_head_skin] = w_face * f_samp + (1.0 - w_face) * pix[is_head_skin]
+
+    # 1 = General clothing / outfit fabrics
+    is_cloth = ptags == 1
+    is_silk = is_cloth & np.isin(pfabs, [1, 8, 12])
+    is_denim = is_cloth & (pfabs == 2)
+    is_brocade = is_cloth & (pfabs == 9)
+    is_leather_c = is_cloth & np.isin(pfabs, [5, 7, 11])
+    is_std_cloth = is_cloth & (~(is_silk | is_denim | is_brocade | is_leather_c))
+
+    pix[is_std_cloth] *= (1.0 + 0.024 * twill_wave[is_std_cloth, None] + 0.012 * micro[is_std_cloth, None])
+    bump[is_std_cloth] = 0.22 * twill_wave[is_std_cloth]
+
+    pix[is_silk] *= (1.0 + 0.018 * silk_wave[is_silk, None] + 0.008 * micro[is_silk, None])
+    bump[is_silk] = 0.14 * silk_wave[is_silk]
+
+    pix[is_denim] *= (1.0 + 0.032 * denim_wave[is_denim, None] + 0.016 * micro[is_denim, None])
+    bump[is_denim] = 0.30 * denim_wave[is_denim]
+
+    pix[is_brocade] *= (1.0 + 0.028 * twill_wave[is_brocade, None] + 0.015 * micro[is_brocade, None])
+    bump[is_brocade] = 0.32 * twill_wave[is_brocade]
+
+    pix[is_leather_c] *= (1.0 + 0.018 * micro[is_leather_c, None])
+    bump[is_leather_c] = 0.12 * micro[is_leather_c]
+
+    # 2 = Reflective high-vis sash / safety vest strips
+    is_sash = ptags == 2
+    sash_prism = np.sin((px * 260.0 + py * 260.0)) * 0.5 + 0.5
+    pix[is_sash] *= (0.94 + 0.08 * sash_prism[is_sash, None])
+    bump[is_sash] = 0.14 * sash_prism[is_sash]
+
+    # 3 = Footwear (boots/shoes/sneakers/sandals/soles)
+    is_shoes = ptags == 3
+    pix[is_shoes] *= (1.0 + 0.04 * micro[is_shoes, None])
+    bump[is_shoes] = 0.10 * micro[is_shoes]
+
+    # 4 = Metal buckles/buttons/badges/zippers/steth/watches
+    is_gold = ptags == 4
+    pix[is_gold] *= (1.0 + 0.03 * micro[is_gold, None])
+    bump[is_gold] = 0.14 * micro[is_gold]
+
+    # 5 = Hair (strand directional normal + subtle sheen)
+    is_hair = ptags == 5
+    strand = np.sin(px * 450.0 + pz * 450.0)
+    pix[is_hair] *= (0.92 + 0.12 * strand[is_hair, None])
+    bump[is_hair] = 0.28 * strand[is_hair]
+
+    # 6 = Eyes / lashes; 7 = Belt / holster / white trim; 8 = Collar tab / crimson scarf; 9 = Dark badge / nameplate
+    for sub_m in (ptags == 7, ptags == 8, ptags == 9):
+        pix[sub_m] *= (1.0 + 0.018 * micro[sub_m, None])
+        bump[sub_m] = 0.10 * micro[sub_m]
+
+    ao_shade = np.where(is_head_skin, 0.92 + 0.08 * pao, 0.74 + 0.26 * pao)
+    pix *= ao_shade[:, None]
+
+    albedo_f = np.zeros((albedo_size, albedo_size, 3), dtype=np.float32)
+    albedo_f[ys_cov, xs_cov] = np.clip(pix, 0.0, 1.0)
+    albedo_f = _dilate_atlas(albedo_f, cov, iters=12)
+    albedo_u8 = np.clip(albedo_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
+
+    bump_f = np.zeros((albedo_size, albedo_size), dtype=np.float32)
+    bump_f[ys_cov, xs_cov] = bump
+    if map_size == albedo_size // 2:
+        bump_m = _downsample_box2(bump_f)
+        tags_m = tag_map.reshape(map_size, 2, map_size, 2).max(axis=(1, 3))
+        fabs_m = fab_map.reshape(map_size, 2, map_size, 2).max(axis=(1, 3))
+        ao_m = _downsample_box2(ao_map)
+        cov_m = cov.reshape(map_size, 2, map_size, 2).any(axis=(1, 3))
+    else:
+        bump_m = bump_f
+        tags_m = tag_map
+        fabs_m = fab_map
+        ao_m = ao_map
+        cov_m = cov
+
+    rough = np.full((map_size, map_size), 0.78, dtype=np.float32)
+    metal = np.zeros((map_size, map_size), dtype=np.float32)
+    ao = np.where(cov_m, np.where(tags_m == 0, np.clip(ao_m, 0.78, 1.0), np.clip(ao_m, 0.48, 1.0)), 1.0)
+
+    # Fabric-aware PBR roughness & metalness
+    silk_m = (tags_m == 1) & np.isin(fabs_m, [1, 8, 12])
+    denim_m = (tags_m == 1) & (fabs_m == 2)
+    lth_m = (tags_m == 1) & np.isin(fabs_m, [5, 7, 11])
+    rough = np.where(silk_m, 0.46, rough)
+    rough = np.where(denim_m, 0.84, rough)
+    rough = np.where(lth_m, 0.36, rough)
+    metal = np.where(lth_m, 0.03, metal)
+
+    rough = np.where(tags_m == 0, 0.52, rough)
+    rough = np.where(tags_m == 2, 0.24, rough)
+    metal = np.where(tags_m == 2, 0.26, metal)
+    rough = np.where(tags_m == 3, 0.28, rough)
+    metal = np.where(tags_m == 3, 0.04, metal)
+    rough = np.where(tags_m == 4, 0.20, rough)
+    metal = np.where(tags_m == 4, 0.86, metal)
+    rough = np.where(tags_m == 5, 0.44, rough)
+    rough = np.where(tags_m == 6, 0.08, rough)
+    rough = np.where(tags_m == 7, 0.34, rough)
+    metal = np.where(tags_m == 7, 0.02, metal)
+    rough = np.where(tags_m == 8, 0.52, rough)
+    rough = np.where(tags_m == 9, 0.28, rough)
+    metal = np.where(tags_m == 9, 0.20, metal)
+
+    orm_f = np.stack([ao, rough, metal], axis=-1)
+    orm_f = _dilate_atlas(orm_f, cov_m, iters=8)
+    orm_u8 = np.clip(orm_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    nrm_u8 = _normal_from_height(bump_m * 0.35 + 0.5, strength=1.40)
 
     if debug_dir is not None:
         debug_dir.mkdir(parents=True, exist_ok=True)

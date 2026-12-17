@@ -75,14 +75,106 @@ def _view_mask_64(img_path: Path, size: int = 64) -> np.ndarray | None:
     return samp > 0.55
 
 
+def strip_hy3d_base_plate(obj: bpy.types.Object) -> int:
+    """Remove flat Hy3D turntable/floor base plates that inflate X-Z footprint beyond vehicle width/length."""
+    me = obj.data
+    verts_tj = np.array([tuple(C_B2T @ v.co) for v in me.vertices], dtype=np.float32)
+    if len(verts_tj) < 300:
+        return 0
+    y = verts_tj[:, 1]
+    y_min, y_max = float(y.min()), float(y.max())
+    h_span = max(y_max - y_min, 1e-4)
+    bot = verts_tj[y < y_min + 0.045 * h_span]
+    up = verts_tj[y >= y_min + 0.08 * h_span]
+    if len(bot) <= 40 or len(up) <= 200:
+        return 0
+
+    up_lo = up.min(axis=0)
+    up_hi = up.max(axis=0)
+    bot_lo = bot.min(axis=0)
+    bot_hi = bot.max(axis=0)
+    span_x_up = max(float(up_hi[0] - up_lo[0]), 1e-4)
+    span_z_up = max(float(up_hi[2] - up_lo[2]), 1e-4)
+    span_x_bot = float(bot_hi[0] - bot_lo[0])
+    span_z_bot = float(bot_hi[2] - bot_lo[2])
+    area_up = span_x_up * span_z_up
+    area_bot = span_x_bot * span_z_bot
+    if not (area_bot > 1.08 * area_up or span_x_bot > 1.15 * span_x_up or span_z_bot > 1.15 * span_z_up):
+        return 0
+
+    pad_x = 0.03 * span_x_up
+    pad_z = 0.03 * span_z_up
+    x0, x1 = float(up_lo[0]) - pad_x, float(up_hi[0]) + pad_x
+    z0, z1 = float(up_lo[2]) - pad_z, float(up_hi[2]) + pad_z
+    b2t3 = C_B2T.to_3x3()
+
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    del_faces = []
+    for f in bm.faces:
+        c = C_B2T @ f.calc_center_median()
+        if c.y < y_min + 0.055 * h_span and (c.x < x0 or c.x > x1 or c.z < z0 or c.z > z1):
+            del_faces.append(f)
+            continue
+        if c.y < y_min + 0.040 * h_span:
+            n_tj = b2t3 @ f.normal
+            if abs(n_tj.y) > 0.78:
+                del_faces.append(f)
+
+    n_del = len(del_faces)
+    if not n_del:
+        bm.free()
+        return 0
+    bmesh.ops.delete(bm, geom=del_faces, context="FACES")
+
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    total_f = len(bm.faces)
+    if total_f > 0:
+        from collections import deque
+        seen = [False] * total_f
+        for idx, f in enumerate(bm.faces):
+            f.index = idx
+        comps: list[list[bmesh.types.BMFace]] = []
+        for idx, f in enumerate(bm.faces):
+            if seen[idx]:
+                continue
+            comp = []
+            q = deque([f])
+            seen[idx] = True
+            while q:
+                cur = q.popleft()
+                comp.append(cur)
+                for e in cur.edges:
+                    for nf in e.link_faces:
+                        if not seen[nf.index]:
+                            seen[nf.index] = True
+                            q.append(nf)
+            comps.append(comp)
+        min_keep = max(1, int(0.02 * total_f))
+        drop_small = [f for comp in comps if len(comp) < min_keep for f in comp]
+        if drop_small and len(drop_small) < total_f:
+            n_del += len(drop_small)
+            bmesh.ops.delete(bm, geom=drop_small, context="FACES")
+
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    print(f"  [strip-plate] removed {n_del} faces", flush=True)
+    return n_del
+
+
 def auto_orient_and_fit(
     verts_tj: np.ndarray,
     views_dir: Path,
     target_dims_m: tuple[float, float, float],
     height_override: float | None = None,
-) -> np.ndarray:
+    return_score: bool = False,
+):
     """Find best horizontal yaw (+ fine pitch/roll) matching 6-view silhouettes, then scale to specs."""
     target_L, target_W, target_H = float(target_dims_m[0]), float(target_dims_m[1]), float(target_dims_m[2])
+    eff_H = float(height_override) if height_override is not None else target_H
     m_left = _view_mask_64(views_dir / "left.png", 64)
     m_front = _view_mask_64(views_dir / "front.png", 64)
     m_top = _view_mask_64(views_dir / "top.png", 64)
@@ -97,8 +189,8 @@ def auto_orient_and_fit(
         hi = pr.max(axis=0)
         sp = np.maximum(hi - lo, 1e-5)
         sx, sy, sz = float(sp[0]), float(sp[1]), float(sp[2])
-        lh_err = abs((sz / sy) - (target_L / target_H)) / (target_L / target_H)
-        wh_err = abs((sx / sy) - (target_W / target_H)) / (target_W / target_H)
+        lh_err = abs((sz / sy) - (target_L / eff_H)) / (target_L / eff_H)
+        wh_err = abs((sx / sy) - (target_W / eff_H)) / (target_W / eff_H)
         if sz < sx * 1.15:
             return -10.0 - lh_err - wh_err
 
@@ -159,11 +251,12 @@ def auto_orient_and_fit(
     sp = np.maximum(hi - lo, 1e-5)
 
     ctr_xz = np.array([(lo[0] + hi[0]) * 0.5, lo[1], (lo[2] + hi[2]) * 0.5], dtype=np.float32)
-    eff_H = height_override if height_override is not None else target_H
     scale_vec = np.array([target_W / sp[0], eff_H / sp[1], target_L / sp[2]], dtype=np.float32)
     fitted = (rot_verts - ctr_xz) * scale_vec
 
     print(f"  [orient] best=(yaw={best_angles[0]:.1f} pitch={best_angles[1]:.1f} roll={best_angles[2]:.1f}) score={best_score:.3f} fitted_dims={tuple(round(float(x),3) for x in (fitted.max(0)-fitted.min(0)))}")
+    if return_score:
+        return fitted, float(best_score)
     return fitted
 
 
@@ -684,8 +777,14 @@ def rebuild_poc_vehicles(targets: set[str]):
         _update_manifest(out_dir, results, full_reset=False)
 
 
-def _pack_csgt_uvs(verts: np.ndarray, normals: np.ndarray, tris: np.ndarray, head_skin_mask: np.ndarray):
-    """Unwrap CSGT cleanly: seamless cylindrical front-centered head skin in left half, uniform/body parts in right half."""
+def _pack_csgt_uvs(
+    verts: np.ndarray,
+    normals: np.ndarray,
+    tris: np.ndarray,
+    head_skin_mask: np.ndarray,
+    head_ctr: np.ndarray | None = None,
+):
+    """Unwrap character cleanly: seamless cylindrical front-centered head skin in left half, outfit/body parts in right half."""
     me = bpy.data.meshes.new("csgt_uv_tmp")
     obj = bpy.data.objects.new("csgt_uv_tmp", me)
     bpy.context.scene.collection.objects.link(obj)
@@ -699,17 +798,17 @@ def _pack_csgt_uvs(verts: np.ndarray, normals: np.ndarray, tris: np.ndarray, hea
     if not me.uv_layers:
         me.uv_layers.new(name="UVMap")
 
+    h_ctr = np.asarray(head_ctr, dtype=np.float32) if head_ctr is not None else np.array([0.0, 1.43, 0.03], dtype=np.float32)
     uv_out = np.zeros((len(me.loops), 2), dtype=np.float32)
     face_is_head = np.array([bool(head_skin_mask[tris[pi]].all()) for pi in range(len(me.polygons))], dtype=bool)
     if np.any(face_is_head):
         head_bvh = BVHTree.FromPolygons([Vector(v.tolist()) for v in verts], tris[face_is_head].tolist(), all_triangles=True)
-        head_ctr = np.array([0.0, 1.43, 0.03], dtype=np.float32)
         for pi in np.where(face_is_head)[0]:
             v0, v1, v2 = verts[tris[int(pi)]]
             ctr = (v0 + v1 + v2) / 3.0
             fn = normals[tris[int(pi)]].mean(axis=0)
             fn = fn / max(float(np.linalg.norm(fn)), 1e-8)
-            rad = ctr - head_ctr
+            rad = ctr - h_ctr
             rad = rad / max(float(np.linalg.norm(rad)), 1e-8)
             if float(np.dot(fn, rad)) <= 0.05 or head_bvh.ray_cast(Vector((ctr + rad * 0.0025).tolist()), Vector(rad.tolist()), 0.08)[0] is not None:
                 face_is_head[int(pi)] = False
@@ -722,13 +821,14 @@ def _pack_csgt_uvs(verts: np.ndarray, normals: np.ndarray, tris: np.ndarray, hea
     hy_min = float(hy_pts[:, :, 1].min()) if len(hy_pts) else 1.32
     hy_max = float(hy_pts[:, :, 1].max()) if len(hy_pts) else 1.51
     hy_span = max(0.05, hy_max - hy_min)
+    z_axis_ref = float(h_ctr[2] - 0.01)
     for pi in h_polys:
         p = me.polygons[int(pi)]
         angles = []
         vs_v = []
         for li in p.loop_indices:
             pt = verts[me.loops[li].vertex_index]
-            ang = math.atan2(float(pt[0]), float(pt[2] - 0.02))  # 0 = nose (+Z), +-pi = occiput (-Z)
+            ang = math.atan2(float(pt[0]), float(pt[2] - z_axis_ref))  # 0 = nose (+Z), +-pi = occiput (-Z)
             angles.append(ang)
             vs_v.append((float(pt[1]) - hy_min) / hy_span)
         # Unwrap across back seam only when a back-of-head triangle straddles +-pi
@@ -959,8 +1059,8 @@ def build_csgt_photoreal():
     m_out = {
         "V": V_s,
         "N": N_s,
-        "C": np.ones((len(V_s), 3), dtype=np.float32),
-        "tint": np.zeros(len(V_s), dtype=np.int32),
+        "C": m0["C"][src],
+        "tint": m0["tint"][src],
         "J": J_s,
         "w": w_s,
         "T": T_new,

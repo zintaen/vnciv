@@ -9,7 +9,13 @@ import numpy as np
 from PIL import Image
 
 
-def remove_border_backdrop(img: Image.Image, thresh: int = 24, soft: int = 12, keep_center: bool = True) -> Image.Image:
+def remove_border_backdrop(
+    img: Image.Image,
+    thresh: int = 24,
+    soft: int = 12,
+    keep_center: bool = True,
+    adaptive: bool = False,
+) -> Image.Image:
     """Flood-fill remove studio backdrop from borders, optionally keeping only the center foreground component."""
     rgba = img.convert("RGBA")
     w, h = rgba.size
@@ -18,6 +24,20 @@ def remove_border_backdrop(img: Image.Image, thresh: int = 24, soft: int = 12, k
 
     border_samples = np.concatenate([rgb[0, :], rgb[-1, :], rgb[:, 0], rgb[:, -1]], axis=0)
     bg = np.median(border_samples, axis=0)
+    noise_samples = border_samples
+    if h > 8 and w > 8:
+        inset_samples = np.concatenate([rgb[3, 3:-3], rgb[-4, 3:-3], rgb[3:-3, 3], rgb[3:-3, -4]], axis=0)
+        noise_samples = inset_samples
+        if np.median(border_samples) < 210 and np.percentile(inset_samples, 90) > 235:
+            bg = np.median(inset_samples, axis=0)
+
+    if adaptive:
+        bord_med = float(np.median(np.max(np.abs(noise_samples - bg[None, :]), axis=-1)))
+        eff_thresh = min(thresh, 6 if bord_med <= 1.5 else (9 if bord_med <= 3.5 else thresh))
+        eff_soft = min(soft, max(3, eff_thresh // 2)) if eff_thresh < thresh else soft
+    else:
+        eff_thresh = thresh
+        eff_soft = soft
 
     diff = np.max(np.abs(rgb - bg[None, None, :]), axis=-1)
     visited = np.zeros((h, w), dtype=bool)
@@ -28,8 +48,15 @@ def remove_border_backdrop(img: Image.Image, thresh: int = 24, soft: int = 12, k
     for y in range(1, h - 1):
         q.append((0, y))
         q.append((w - 1, y))
+    if h > 8 and w > 8:
+        for x in range(3, w - 3):
+            q.append((x, 3))
+            q.append((x, h - 4))
+        for y in range(4, h - 4):
+            q.append((3, y))
+            q.append((w - 4, y))
 
-    limit = thresh + soft
+    limit = eff_thresh + eff_soft
     alpha = arr[..., 3].copy()
     while q:
         x, y = q.popleft()
@@ -39,19 +66,19 @@ def remove_border_backdrop(img: Image.Image, thresh: int = 24, soft: int = 12, k
         if d > limit:
             continue
         visited[y, x] = True
-        if d <= thresh:
+        if d <= eff_thresh:
             alpha[y, x] = 0
             for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
                 if 0 <= nx < w and 0 <= ny < h and not visited[ny, nx]:
                     q.append((nx, ny))
         else:
-            a = int(255 * (d - thresh) / max(1, soft))
+            a = int(255 * (d - eff_thresh) / max(1, eff_soft))
             alpha[y, x] = min(alpha[y, x], a)
 
-    # Also drop faint bottom cast shadow right under tires/shoes (neutral low-saturation near-bg gray)
+    # Drop faint darker-than-backdrop cast shadow under tires/shoes without eroding white paint
     sat = np.max(rgb, axis=-1) - np.min(rgb, axis=-1)
-    near_bg = (diff <= thresh + 14) & (sat <= 14) & (alpha > 0)
-    # Only drop border-adjacent neutral shadow bands in bottom 22%
+    darker_than_bg = np.mean(rgb, axis=-1) < (float(np.mean(bg)) - 6.0)
+    near_bg = (diff <= eff_thresh + 10) & (sat <= 14) & (alpha > 0) & darker_than_bg
     shadow_zone = np.zeros((h, w), dtype=bool)
     shadow_zone[int(h * 0.78):, :] = True
     alpha[near_bg & shadow_zone] = 0
@@ -136,6 +163,42 @@ def crop_grid6(src_path: Path, out_dir: Path, size: int = 1024) -> dict[str, str
         y1 = int(round((gy + 0.84) * ch))
         cell = im.crop((x0, y0, x1, y1))
         rgba = remove_border_backdrop(cell, thresh=26, soft=12, keep_center=True)
+        padded = trim_and_pad(rgba, size=size)
+        dst = out_dir / f"{label}.png"
+        padded.save(dst)
+        out[label] = str(dst)
+    return out
+
+
+def crop_custom6(
+    src_path: Path,
+    out_dir: Path,
+    boxes: dict[str, tuple],
+    size: int = 1024,
+    inset_px: int = 6,
+    thresh: int = 24,
+    soft: int = 10,
+    adaptive: bool = False,
+) -> dict[str, str]:
+    """Crop custom normalized view boxes (`(x0, y0, x1, y1[, rot_ccw])`) into padded RGBA views."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    im = Image.open(src_path).convert("RGB")
+    w, h = im.size
+    out: dict[str, str] = {}
+    for label, spec in boxes.items():
+        if len(spec) == 5:
+            nx0, ny0, nx1, ny1, rot_ccw = spec
+        else:
+            nx0, ny0, nx1, ny1 = spec
+            rot_ccw = 0
+        x0 = min(w - 1, max(0, int(round(nx0 * w)) + inset_px))
+        y0 = min(h - 1, max(0, int(round(ny0 * h)) + inset_px))
+        x1 = max(x0 + 1, min(w, int(round(nx1 * w)) - inset_px))
+        y1 = max(y0 + 1, min(h, int(round(ny1 * h)) - inset_px))
+        cell = im.crop((x0, y0, x1, y1))
+        if rot_ccw:
+            cell = cell.rotate(rot_ccw, expand=True)
+        rgba = remove_border_backdrop(cell, thresh=thresh, soft=soft, keep_center=True, adaptive=adaptive)
         padded = trim_and_pad(rgba, size=size)
         dst = out_dir / f"{label}.png"
         padded.save(dst)

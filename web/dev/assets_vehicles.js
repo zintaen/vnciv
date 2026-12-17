@@ -477,12 +477,15 @@ clearcoatFactor *= smoothstep(0.62, 0.30, roughnessFactor);`);
     if (vehBodyMat && vehGlassMat) return;
     const envMap = viewer.getStudioEnv?.() || null;
 
-    vehBodyMat = new THREE.MeshStandardMaterial({
+    vehBodyMat = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: 0.45,
+      roughness: 0.42,
       metalness: 0.0,
+      ior: 1.52,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
       envMap,
-      envMapIntensity: 0.98,
+      envMapIntensity: 1.38,
     });
     vehBodyMat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, vehUniforms);
@@ -526,6 +529,8 @@ uniform float uFinishMetal;`)
   roughnessFactor = rOut;
   metalnessFactor = mOut;
 #endif`)
+        .replace("#include <clearcoat_roughness_fragment>", `#include <clearcoat_roughness_fragment>
+  clearcoatFactor *= smoothstep(0.60, 0.30, rOut);`)
         .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
 if (vLamp > 0.5 && uLamps > 0.01) {
   vec3 kLc = vLamp < 1.5 ? vec3(3.0, 2.6, 1.8) * uLamps
@@ -537,7 +542,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
   totalEmissiveRadiance += kLc;
 }`);
     };
-    vehBodyMat.customProgramCacheKey = () => "studio-veh-pbr-v2";
+    vehBodyMat.customProgramCacheKey = () => "studio-veh-pbr-v3";
 
     vehGlassMat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(0x0d1520),

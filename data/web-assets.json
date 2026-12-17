@@ -28,39 +28,39 @@
    "name": "64f5f3c565351b461614.glb.gz"
   },
   "web/assets/game/chars/people-aodai.glb.gz": {
-   "sha256": "dcb6d0bf214d44b7a57dfd65cf4b31a84f738853613fe3fa5f358013a2bf28f6",
-   "bytes": 143704,
-   "name": "dcb6d0bf214d44b7a57d.glb.gz"
+   "sha256": "721567dee0b6c3cc4116c885983a1cca27369fcf1e98f9fa255810d38878d533",
+   "bytes": 377376,
+   "name": "721567dee0b6c3cc4116.glb.gz"
   },
   "web/assets/game/chars/people-artisan.glb.gz": {
-   "sha256": "27e45646e5d152ab2ad5b28f8c68f854b4615b2a82df5e941f8cf42eb719bc5d",
-   "bytes": 135621,
-   "name": "27e45646e5d152ab2ad5.glb.gz"
+   "sha256": "654ab2975460dd71a4fe3db634e9548e36a3b3015959c1bfd7a6b5f580eb4576",
+   "bytes": 371351,
+   "name": "654ab2975460dd71a4fe.glb.gz"
   },
   "web/assets/game/chars/people-artist_photographer.glb.gz": {
-   "sha256": "527d3787eda413b144d30f99b7bd46f6834fec292147ec48441d66638916c315",
-   "bytes": 166962,
-   "name": "527d3787eda413b144d3.glb.gz"
+   "sha256": "3ca9ce7a3133183656537b5b1cfe5f942900fb8f57ae928a5633923d23623acf",
+   "bytes": 423694,
+   "name": "3ca9ce7a313318365653.glb.gz"
   },
   "web/assets/game/chars/people-athlete_jogger.glb.gz": {
-   "sha256": "1e8c456808d72baabf907a3be48f29787d4e98de64db1f510bd9babb9b2e6c10",
-   "bytes": 122126,
-   "name": "1e8c456808d72baabf90.glb.gz"
+   "sha256": "f7c1a33820729c23e38f4d31bf633aeb663f4381b8bacffd06a6097c65414b8f",
+   "bytes": 372810,
+   "name": "f7c1a33820729c23e38f.glb.gz"
   },
   "web/assets/game/chars/people-bank_staff.glb.gz": {
-   "sha256": "6c6184cccd1be7f61255e302787ed605700d482e4db5cfe2ce8a5bcd931e293c",
-   "bytes": 166239,
-   "name": "6c6184cccd1be7f61255.glb.gz"
+   "sha256": "17e2a5c0b89fd7935a98aa2744fdf6547e146ca7f5de506a9d754fa85153ca8b",
+   "bytes": 422829,
+   "name": "17e2a5c0b89fd7935a98.glb.gz"
   },
   "web/assets/game/chars/people-barber_salon.glb.gz": {
-   "sha256": "3b8b1c52fe9ad6086694054010c15a12a883471743e42553729b258c8ecba12d",
-   "bytes": 144798,
-   "name": "3b8b1c52fe9ad6086694.glb.gz"
+   "sha256": "aaaed35282167071538f633143ce1bf51a9d8c3d2a4ca04efc8e75cc945f4ce5",
+   "bytes": 392054,
+   "name": "aaaed35282167071538f.glb.gz"
   },
   "web/assets/game/chars/people-barista_waiter.glb.gz": {
-   "sha256": "67d4992af31b311b45f4af03eca8e6c4eb4e22bc8803456b7ae7528d2c04bfa8",
-   "bytes": 134949,
-   "name": "67d4992af31b311b45f4.glb.gz"
+   "sha256": "55cc618eb8ba328958c9b71be76af499eb33138ce10d41b028f8218a07e425bc",
+   "bytes": 376697,
+   "name": "55cc618eb8ba328958c9.glb.gz"
   },
   "web/assets/game/chars/people-base.glb.gz": {
    "sha256": "2668f4f063ede57ff665a6c9ebf9ba0b85c3c1d914d6170c243bab3cdde03697",
@@ -68,104 +68,104 @@
    "name": "2668f4f063ede57ff665.glb.gz"
   },
   "web/assets/game/chars/people-businessman.glb.gz": {
-   "sha256": "e1e7450dc498a81da7ef00ff584550c797d88bb73a670af313664d35e6be1f32",
-   "bytes": 180039,
-   "name": "e1e7450dc498a81da7ef.glb.gz"
+   "sha256": "d8dfca65b37f41b2977f5e6d61d5b47bc8371f9ca33089bd454a29a06c66ab64",
+   "bytes": 439807,
+   "name": "d8dfca65b37f41b2977f.glb.gz"
   },
   "web/assets/game/chars/people-cham_f.glb.gz": {
-   "sha256": "3a30bf2c24185575aac90744f9d453ffd4c9c42fa226730409697432542b1782",
-   "bytes": 184640,
-   "name": "3a30bf2c24185575aac9.glb.gz"
+   "sha256": "36becde3871c5e05079c26519336855dbcbca1262c1b1b2e08b39c7824921fd6",
+   "bytes": 471351,
+   "name": "36becde3871c5e05079c.glb.gz"
   },
   "web/assets/game/chars/people-chef.glb.gz": {
-   "sha256": "c160098f0943077f8c2fbe55399c36a8197f24f75b3110cf72cf848106898583",
-   "bytes": 147171,
-   "name": "c160098f0943077f8c2f.glb.gz"
+   "sha256": "52b09776b4224236dd8537dd80685a5536d8c8c46a2f9b45e3c05552947bd811",
+   "bytes": 401788,
+   "name": "52b09776b4224236dd85.glb.gz"
   },
   "web/assets/game/chars/people-child.glb.gz": {
-   "sha256": "7ec610b442f12937e74532ba5af3fe09d6900e69aae70a1acf25d978545377e9",
-   "bytes": 139781,
-   "name": "7ec610b442f12937e745.glb.gz"
+   "sha256": "bb62b121a2092e7bed8eac11518341fea83d578cb6298c9ef9d02ce041d1df92",
+   "bytes": 405153,
+   "name": "bb62b121a2092e7bed8e.glb.gz"
   },
   "web/assets/game/chars/people-csgt.glb.gz": {
-   "sha256": "ff2644391da6685aa6c7f70985a7db348ed1767baec66879444a61eb929d1b38",
-   "bytes": 790459,
-   "name": "ff2644391da6685aa6c7.glb.gz"
+   "sha256": "3929312a8dadea1b75d570d8db13fe7875228ac202ac878410ab3c4a72797093",
+   "bytes": 798769,
+   "name": "3929312a8dadea1b75d5.glb.gz"
   },
   "web/assets/game/chars/people-cyclo_driver.glb.gz": {
-   "sha256": "feef9ce81e03f0fa9485d2b818be28710404e63163863444727586d6fb90a22f",
-   "bytes": 117523,
-   "name": "feef9ce81e03f0fa9485.glb.gz"
+   "sha256": "96cdb691583c51f895cda79dea9340129c5f9438ffc72df4a1952db454d59d46",
+   "bytes": 340714,
+   "name": "96cdb691583c51f895cd.glb.gz"
   },
   "web/assets/game/chars/people-dao_f.glb.gz": {
-   "sha256": "8c24d2278dc40df4efec2ebebe8506310847862ad0ae8c59c81ab00bd0b437cd",
-   "bytes": 160317,
-   "name": "8c24d2278dc40df4efec.glb.gz"
+   "sha256": "da6f6efea37a0c3317308671e26357d2de24daf573381d0aab277d2fedcdeef6",
+   "bytes": 409614,
+   "name": "da6f6efea37a0c331730.glb.gz"
   },
   "web/assets/game/chars/people-dao_m.glb.gz": {
-   "sha256": "9b748d0c9ed18c53214122a87a14859159468e720fb030dc5c0454c33eac4be1",
-   "bytes": 123696,
-   "name": "9b748d0c9ed18c532141.glb.gz"
+   "sha256": "f852d1212171b4f97bcecb70662cb8da03ddfc1a3823be3e0d2923eebe4e1d01",
+   "bytes": 334790,
+   "name": "f852d1212171b4f97bce.glb.gz"
   },
   "web/assets/game/chars/people-doctor.glb.gz": {
-   "sha256": "41df48d4afef8effb756f4ac44b6c5c86de1e6121406d1376ea1e7df56b6b6e3",
-   "bytes": 173159,
-   "name": "41df48d4afef8effb756.glb.gz"
+   "sha256": "f7aeeb3b30fe5600f5dade90a41b153846a08d1320437cf2d9db8f466abee376",
+   "bytes": 431199,
+   "name": "f7aeeb3b30fe5600f5da.glb.gz"
   },
   "web/assets/game/chars/people-ede_f.glb.gz": {
-   "sha256": "fffc440f8ce45ecfe96bcf83497bee7f57f9211db7a7e563598308c8d4eec1fb",
-   "bytes": 144563,
-   "name": "fffc440f8ce45ecfe96b.glb.gz"
+   "sha256": "8d6d5482934bd1c1e6f3c07548971b49a76a96b1661441fab6074a9fc00dca89",
+   "bytes": 395755,
+   "name": "8d6d5482934bd1c1e6f3.glb.gz"
   },
   "web/assets/game/chars/people-elder.glb.gz": {
-   "sha256": "9d0bde1a972b27afe73166f8ff8a24bd45c855c1fc93931dc56ffc0fed43ff79",
-   "bytes": 135758,
-   "name": "9d0bde1a972b27afe731.glb.gz"
+   "sha256": "53e673c5282c9824c237dc6169230ddd251ac11f38873c588f219ac6ba999a48",
+   "bytes": 388657,
+   "name": "53e673c5282c9824c237.glb.gz"
   },
   "web/assets/game/chars/people-elder_f.glb.gz": {
-   "sha256": "f69fff5bbb81b731d2a504640387cd5dddf44f4f8c350df8fd70db8e0fb84e7e",
-   "bytes": 136952,
-   "name": "f69fff5bbb81b731d2a5.glb.gz"
+   "sha256": "1f57171a1f0f1035e71bb29e2221270208fc9bd5771e5711f4a6de38f1a0b9cc",
+   "bytes": 380060,
+   "name": "1f57171a1f0f1035e71b.glb.gz"
   },
   "web/assets/game/chars/people-elder_m.glb.gz": {
-   "sha256": "d6209fc4b2fd7024eb2c2daadf07da152864d85b6b464bc753fedb75692c6308",
-   "bytes": 122294,
-   "name": "d6209fc4b2fd7024eb2c.glb.gz"
+   "sha256": "5edb0ff9fdc214d79ed5f5d00437c1aef5308d992b4ae292dbfeb29a80508a4f",
+   "bytes": 364323,
+   "name": "5edb0ff9fdc214d79ed5.glb.gz"
   },
   "web/assets/game/chars/people-electrician.glb.gz": {
-   "sha256": "a974dd2292fe3acbad13c283dc985d020c031785b8278a8c915e9a958830735f",
-   "bytes": 150944,
-   "name": "a974dd2292fe3acbad13.glb.gz"
+   "sha256": "e04a64080c2a08bcf8f7e27864de27903c2131635d65c52a7f46c40492979e4e",
+   "bytes": 406512,
+   "name": "e04a64080c2a08bcf8f7.glb.gz"
   },
   "web/assets/game/chars/people-engineer.glb.gz": {
-   "sha256": "8950020f0f751576605f3b2f451898baa733cc55deb403cac7c95ab7d90f3372",
-   "bytes": 161322,
-   "name": "8950020f0f751576605f.glb.gz"
+   "sha256": "b4a2361df6dea76b7f462679662978fb4a1c1802f429da859da52f9cf00146f8",
+   "bytes": 414973,
+   "name": "b4a2361df6dea76b7f46.glb.gz"
   },
   "web/assets/game/chars/people-factory_worker.glb.gz": {
-   "sha256": "3f0b957f15abe1518e0c368dd85814b34ca5c086c254810bc85a1160e03522f7",
-   "bytes": 139738,
-   "name": "3f0b957f15abe1518e0c.glb.gz"
+   "sha256": "2a904432740e2989cd6fa4e502b6a7f1977a0c9fb2bd09998c851f15024e5640",
+   "bytes": 390791,
+   "name": "2a904432740e2989cd6f.glb.gz"
   },
   "web/assets/game/chars/people-farmer.glb.gz": {
-   "sha256": "6aaa64374a2619258a734268aeb9118a0df1318cee15c78fbea9a0d02383d536",
-   "bytes": 149375,
-   "name": "6aaa64374a2619258a73.glb.gz"
+   "sha256": "d821567938db97a9943f5efa0bf9bacf15e9c4c59ff454c5ee62712256b911a4",
+   "bytes": 393780,
+   "name": "d821567938db97a9943f.glb.gz"
   },
   "web/assets/game/chars/people-farmer_f.glb.gz": {
-   "sha256": "793ba150dac9cb726c2eea129e945a9db113346fcc0b29b0a5d5c0ca66eca157",
-   "bytes": 147294,
-   "name": "793ba150dac9cb726c2e.glb.gz"
+   "sha256": "23ae9ca34ae592402af71991114b0d500c1488e47fd9ab99b637ea5bc1da9a07",
+   "bytes": 390134,
+   "name": "23ae9ca34ae592402af7.glb.gz"
   },
   "web/assets/game/chars/people-firefighter.glb.gz": {
-   "sha256": "569d7972dcbc505d5e24be6667a29a2bc6291612ad0ff9f470b4d18601e634b7",
-   "bytes": 180639,
-   "name": "569d7972dcbc505d5e24.glb.gz"
+   "sha256": "6c77feb17c603d886bfdc47b86e38b628cebac839f2dc4632e9b5b73e18919fb",
+   "bytes": 447009,
+   "name": "6c77feb17c603d886bfd.glb.gz"
   },
   "web/assets/game/chars/people-fisherman.glb.gz": {
-   "sha256": "de408cacf39280af540d3a16ba0cbc1cccc708d836355e26472ff0e03c356092",
-   "bytes": 163136,
-   "name": "de408cacf39280af540d.glb.gz"
+   "sha256": "72085ceb576d2064c0cef04e6b934a7f9f4c33af1f4718d6c37c152cfa15b01e",
+   "bytes": 409971,
+   "name": "72085ceb576d2064c0ce.glb.gz"
   },
   "web/assets/game/chars/people-fun.glb.gz": {
    "sha256": "41a86c256c96851fecc54f123819d57a581b719b01ed54e6ba21e55041fd3b3c",
@@ -173,9 +173,9 @@
    "name": "41a86c256c96851fecc5.glb.gz"
   },
   "web/assets/game/chars/people-guard.glb.gz": {
-   "sha256": "7711c502ca486930228b85451088ae70845f481d98158b48972361760c918f29",
-   "bytes": 134189,
-   "name": "7711c502ca486930228b.glb.gz"
+   "sha256": "f91611a331b86f374c4a078702fc066f327f13d453ebd116c7877ad2ce9a95bd",
+   "bytes": 381937,
+   "name": "f91611a331b86f374c4a.glb.gz"
   },
   "web/assets/game/chars/people-hair-cards-bangs-long-f1.glb.gz": {
    "sha256": "3a94b08071a65b993c1f10d72672c7c9c0656cae1cd42a6750a0b4621db334de",
@@ -443,14 +443,14 @@
    "name": "aa89855a5896a6600a3d.glb.gz"
   },
   "web/assets/game/chars/people-hmong_f.glb.gz": {
-   "sha256": "93911d88f06220598bbb8036b2a8bd3c44faa06f4fab19e08a3309156e4c8034",
-   "bytes": 178410,
-   "name": "93911d88f06220598bbb.glb.gz"
+   "sha256": "2c6b59b55ad48ce6459d8424eca5cafe53205134def312f924dda3678b9f29ee",
+   "bytes": 449929,
+   "name": "2c6b59b55ad48ce6459d.glb.gz"
   },
   "web/assets/game/chars/people-hmong_m.glb.gz": {
-   "sha256": "777e203e4777dbc6a682fb4b79c86052d0177b5fdfe9406faeaae2030632bb58",
-   "bytes": 121997,
-   "name": "777e203e4777dbc6a682.glb.gz"
+   "sha256": "65191a2a5cc929d0b33415e2ccb30996fffffa34f484750168512a94169da88a",
+   "bytes": 347682,
+   "name": "65191a2a5cc929d0b334.glb.gz"
   },
   "web/assets/game/chars/people-lod1.glb.gz": {
    "sha256": "ab780de9f8fe0fc0ecd7b889c4b1d55475a874a5966c8efb7cf6d9aa07fcc7f5",
@@ -508,174 +508,174 @@
    "name": "77a414b7cea32ae69cda.glb.gz"
   },
   "web/assets/game/chars/people-man.glb.gz": {
-   "sha256": "314da24b31fdd8cece8bf2dab42505d3c50f1dbd30ef15dba3a8b6619513ce64",
-   "bytes": 116509,
-   "name": "314da24b31fdd8cece8b.glb.gz"
+   "sha256": "029367b27382e815ad39689b4c0107ea19ad8b9e20b08f36c7bbeb5ed05cb0f2",
+   "bytes": 354229,
+   "name": "029367b27382e815ad39.glb.gz"
   },
   "web/assets/game/chars/people-mechanic.glb.gz": {
-   "sha256": "c89fe775c54f253d7ee796f62b4f803495169ee4c102424777bf46d4fee9bdb3",
-   "bytes": 187753,
-   "name": "c89fe775c54f253d7ee7.glb.gz"
+   "sha256": "ef79d1d7864d8e0189f35a9b17852270af00a2a4152cd87de7fc5f9f6e731b0b",
+   "bytes": 437477,
+   "name": "ef79d1d7864d8e0189f3.glb.gz"
   },
   "web/assets/game/chars/people-militia.glb.gz": {
-   "sha256": "6f4dc826893b97c5f1e72a66d91b4833ce66fcb74f5d44e8a9804461e5c0768c",
-   "bytes": 157861,
-   "name": "6f4dc826893b97c5f1e7.glb.gz"
+   "sha256": "3be441930448242a9e3c7cc36c82d032c0a725ea88fa63e1765737cb409c1d38",
+   "bytes": 409906,
+   "name": "3be441930448242a9e3c.glb.gz"
   },
   "web/assets/game/chars/people-monk.glb.gz": {
-   "sha256": "65a34d30eb167e6aca6bad006f8637b76ae1ab130c460cca761e9a61aaa9b761",
-   "bytes": 143449,
-   "name": "65a34d30eb167e6aca6b.glb.gz"
+   "sha256": "26f3f1721c3b05fab5e2460d9d408ca3ddf496301a8f4b50feb0f644df1ad22f",
+   "bytes": 362012,
+   "name": "26f3f1721c3b05fab5e2.glb.gz"
   },
   "web/assets/game/chars/people-monk_khmer.glb.gz": {
-   "sha256": "e90ac1fb1951ee042f5ce6550b0574d06d34e0d8e52b212b873d5370a685d0b9",
-   "bytes": 133975,
-   "name": "e90ac1fb1951ee042f5c.glb.gz"
+   "sha256": "7ca66c325203ef81f938f32b28c90be65a9c315892307dc1d3c5200c2684304f",
+   "bytes": 359587,
+   "name": "7ca66c325203ef81f938.glb.gz"
   },
   "web/assets/game/chars/people-nurse.glb.gz": {
-   "sha256": "a0e6a0b5c891ccd75764d8068336a5e26cb241d65e092cd8afc1aa76b5d4b741",
-   "bytes": 190348,
-   "name": "a0e6a0b5c891ccd75764.glb.gz"
+   "sha256": "c97df7083a6c3d9ec880b37cf75adfd675840b80041eeaa07a9e84d1dbf5f2fe",
+   "bytes": 461051,
+   "name": "c97df7083a6c3d9ec880.glb.gz"
   },
   "web/assets/game/chars/people-office.glb.gz": {
-   "sha256": "b5288f5a42094cd046c19394be064bacee852aea41c6d0ce2f15d68615f94251",
-   "bytes": 127304,
-   "name": "b5288f5a42094cd046c1.glb.gz"
+   "sha256": "675a813614d9587934328841037d04c0a4a4f6c06b3d028abe6bbd8a0edcca63",
+   "bytes": 363615,
+   "name": "675a813614d958793432.glb.gz"
   },
   "web/assets/game/chars/people-office_f.glb.gz": {
-   "sha256": "23cf59886ff465902bd39fc4f81673b05436aaaab3706d81dcf86e943c1b2b86",
-   "bytes": 118506,
-   "name": "23cf59886ff465902bd3.glb.gz"
+   "sha256": "a6e73033d31b8a7629bdc404d34ecb228f6326b86757a9517ed26798254b96fa",
+   "bytes": 350522,
+   "name": "a6e73033d31b8a7629bd.glb.gz"
   },
   "web/assets/game/chars/people-pharmacist.glb.gz": {
-   "sha256": "3f55172ef20707b363000f3fed56b4412064477bc7cf4dd18bdc273f28aaf576",
-   "bytes": 187273,
-   "name": "3f55172ef20707b36300.glb.gz"
+   "sha256": "4399233f83f1abd01c4fa093260e3920b75b81da7dbda0741d34eae3451dcf27",
+   "bytes": 463407,
+   "name": "4399233f83f1abd01c4f.glb.gz"
   },
   "web/assets/game/chars/people-police.glb.gz": {
-   "sha256": "85d47eb9ff4a8a2c25ec87414dbee60c0b5ca74c99021f3453df6d722d539f7a",
-   "bytes": 146879,
-   "name": "85d47eb9ff4a8a2c25ec.glb.gz"
+   "sha256": "8c907de9a3a7de55390ec115b3dd96ef207fe56f390371b353a0d030992fc433",
+   "bytes": 390921,
+   "name": "8c907de9a3a7de55390e.glb.gz"
   },
   "web/assets/game/chars/people-porter.glb.gz": {
-   "sha256": "21ec18853894731f6bdea273411d6bc31c4646d4c41c7463e487d1c441376df6",
-   "bytes": 173037,
-   "name": "21ec18853894731f6bde.glb.gz"
+   "sha256": "60be22252e3286fe8f719bd55681e6e7da602d9c9dcc03bcebd04f8771a7a401",
+   "bytes": 414289,
+   "name": "60be22252e3286fe8f71.glb.gz"
   },
   "web/assets/game/chars/people-pyjama_f.glb.gz": {
-   "sha256": "270752c65eb72064f64259182832f51c0a1c45ef7b1f4f882303e6fbb6c5c8ed",
-   "bytes": 104822,
-   "name": "270752c65eb72064f642.glb.gz"
+   "sha256": "39709af881f510d1f70453892b30d5af9dd1c4b63b0d8491a999954d14f291f8",
+   "bytes": 346693,
+   "name": "39709af881f510d1f704.glb.gz"
   },
   "web/assets/game/chars/people-rider.glb.gz": {
-   "sha256": "cc225b286562706fcff0ceaeb6d5f18cf27138af5ebac0195b1dcafae7e3c2c9",
-   "bytes": 120496,
-   "name": "cc225b286562706fcff0.glb.gz"
+   "sha256": "434cacc3d1e4b38031a47821bc7d164ce011718e7ef461b6653198bf63a4afb1",
+   "bytes": 381710,
+   "name": "434cacc3d1e4b38031a4.glb.gz"
   },
   "web/assets/game/chars/people-sanitation.glb.gz": {
-   "sha256": "e190af63f4e441e360e26dec279be3b1d73d9babf57b04f8f404cfbeb945e4a5",
-   "bytes": 182015,
-   "name": "e190af63f4e441e360e2.glb.gz"
+   "sha256": "990db2a2e98314a2f5194054ffbad67896e1c7cdead6be8875f544a50b6fb338",
+   "bytes": 456970,
+   "name": "990db2a2e98314a2f519.glb.gz"
   },
   "web/assets/game/chars/people-school_boy.glb.gz": {
-   "sha256": "fe4792b16bf8683a6c1dc641778c9a2e7ffdc30889f11b1e38ae8663bbe02ccb",
-   "bytes": 126894,
-   "name": "fe4792b16bf8683a6c1d.glb.gz"
+   "sha256": "1df1fff97532bb739c8ff8754e8ac6f29aeb2294d426120f0bb301e7e71933eb",
+   "bytes": 380115,
+   "name": "1df1fff97532bb739c8f.glb.gz"
   },
   "web/assets/game/chars/people-shipper.glb.gz": {
-   "sha256": "c51f40e321d4423fa3ecbef47677ab272805dde274ffaf705dd4faea555d4be4",
-   "bytes": 139595,
-   "name": "c51f40e321d4423fa3ec.glb.gz"
+   "sha256": "804300064928f2c8dca14dbc081a9ddc3f1edbd8bd8fd2c1b51812e480db0524",
+   "bytes": 394426,
+   "name": "804300064928f2c8dca1.glb.gz"
   },
   "web/assets/game/chars/people-shorts_m.glb.gz": {
-   "sha256": "fc2af5a64ef7525416c6c73118a9c85ac09d611bc107f947cfd6141e597f4696",
-   "bytes": 110799,
-   "name": "fc2af5a64ef7525416c6.glb.gz"
+   "sha256": "507b1d12f21c8a48a48116a2c46cf4309fc92400fbeb9864f9311466424334c2",
+   "bytes": 348403,
+   "name": "507b1d12f21c8a48a481.glb.gz"
   },
   "web/assets/game/chars/people-soldier.glb.gz": {
-   "sha256": "16445325b51022d175306c334701676e82840ded36e255dcb35c8c388a33969e",
-   "bytes": 165547,
-   "name": "16445325b51022d17530.glb.gz"
+   "sha256": "731f13d365d525034329d26456c479cedab78941e31b4d17c97fbd3fddbaed3c",
+   "bytes": 413204,
+   "name": "731f13d365d525034329.glb.gz"
   },
   "web/assets/game/chars/people-student_aodai.glb.gz": {
-   "sha256": "1651837aa04027c72ce00c86b440c294f4685390d0b801a4a233fc88a31d09be",
-   "bytes": 143618,
-   "name": "1651837aa04027c72ce0.glb.gz"
+   "sha256": "4b96dac09d7dbe4ca860061cbbd34077316771f82b60b3e127aa2ab9ef70f2fd",
+   "bytes": 373231,
+   "name": "4b96dac09d7dbe4ca860.glb.gz"
   },
   "web/assets/game/chars/people-sunjacket_f.glb.gz": {
-   "sha256": "c829f04af5404f0a4c6199ea1b8146e7fec9ab927076c8e65dabca58d53b76b2",
-   "bytes": 134778,
-   "name": "c829f04af5404f0a4c61.glb.gz"
+   "sha256": "c51fbabde1c88beb84210fc5922394cc0a9099b5906135fdf685d6f161db944c",
+   "bytes": 367941,
+   "name": "c51fbabde1c88beb8421.glb.gz"
   },
   "web/assets/game/chars/people-taxi_driver.glb.gz": {
-   "sha256": "6c577574b5f5a3101138fd0f42802e4e1bbc7ece801b6f58e9f0aa7127c3c68e",
-   "bytes": 138499,
-   "name": "6c577574b5f5a3101138.glb.gz"
+   "sha256": "dad0aa89e65fafdda29930386af18e31a6e420c3f84c27e27d4a78a69c644825",
+   "bytes": 388891,
+   "name": "dad0aa89e65fafdda299.glb.gz"
   },
   "web/assets/game/chars/people-tay_f.glb.gz": {
-   "sha256": "0aa06aeba58c8d7e8b6d990164dbeac6340ed6d63dc0ff9d2f572829cf2d8b5f",
-   "bytes": 141083,
-   "name": "0aa06aeba58c8d7e8b6d.glb.gz"
+   "sha256": "dc0068a572fc492567af66d3f9a60ec2f6db2746c63478e3619b81b53aac3df0",
+   "bytes": 381856,
+   "name": "dc0068a572fc492567af.glb.gz"
   },
   "web/assets/game/chars/people-teacher_f.glb.gz": {
-   "sha256": "86a4fcfea05c0a5e96f99f589d5e2560513ddeea70ee533577435d2c16d04a70",
-   "bytes": 144072,
-   "name": "86a4fcfea05c0a5e96f9.glb.gz"
+   "sha256": "29df58f3417b62a23f76eb70ba6b519c9b7eb01b5f6db1a66c8c06550d5b78f0",
+   "bytes": 371622,
+   "name": "29df58f3417b62a23f76.glb.gz"
   },
   "web/assets/game/chars/people-teacher_m.glb.gz": {
-   "sha256": "a98d80f959129de72121bdf9d06c1782fb1e8da87001db0c1999d695f87dbed0",
-   "bytes": 141423,
-   "name": "a98d80f959129de72121.glb.gz"
+   "sha256": "84a7c56eec1813d5137266552a2183a9ef554f13d9da731153f6e31ccb1a7c9a",
+   "bytes": 392563,
+   "name": "84a7c56eec1813d51372.glb.gz"
   },
   "web/assets/game/chars/people-tech_dev.glb.gz": {
-   "sha256": "c2e332dbefc32a2e22839de9b51e3cbb3dfe291af4758112308ac3de9ae1befc",
-   "bytes": 187695,
-   "name": "c2e332dbefc32a2e2283.glb.gz"
+   "sha256": "bbb0707a44169032554ddc14eabcca19b95427a68f5c03073953781f97a5a5e8",
+   "bytes": 449069,
+   "name": "bbb0707a44169032554d.glb.gz"
   },
   "web/assets/game/chars/people-thai_f.glb.gz": {
-   "sha256": "b6b36b7637b472cd5e453c066d6aa6d528dd9390b03288306d1daf4732199ebc",
-   "bytes": 144349,
-   "name": "b6b36b7637b472cd5e45.glb.gz"
+   "sha256": "d64e629bd01398c7eeecde8d34754464f30823cb0bf4815494eb804a7b069dc1",
+   "bytes": 390586,
+   "name": "d64e629bd01398c7eeec.glb.gz"
   },
   "web/assets/game/chars/people-tour_guide.glb.gz": {
-   "sha256": "890b575a449d4b1daa7168d6747b8ea8a4f80668de2e9d68a73cbda74cffd632",
-   "bytes": 163032,
-   "name": "890b575a449d4b1daa71.glb.gz"
+   "sha256": "5cc5eee4d046bff9266073dc781583160965897aa5d25a281b697918a28e892a",
+   "bytes": 426395,
+   "name": "5cc5eee4d046bff92660.glb.gz"
   },
   "web/assets/game/chars/people-univ_student.glb.gz": {
-   "sha256": "741fe911019789682569ad811e92333aa1443f5326c3b5b2990e5ebd61d4cfde",
-   "bytes": 182816,
-   "name": "741fe911019789682569.glb.gz"
+   "sha256": "43d72a367ac3aa146bedda1958fdc97e34527c23aa65fc12ba81f11118d076bd",
+   "bytes": 447332,
+   "name": "43d72a367ac3aa146bed.glb.gz"
   },
   "web/assets/game/chars/people-vendor.glb.gz": {
-   "sha256": "b7651c903638866b1e89629a4d2dc8ffba1706c8e0ce1f7106a78ebc3e007719",
-   "bytes": 134047,
-   "name": "b7651c903638866b1e89.glb.gz"
+   "sha256": "e43f6961f7c52792abd8dc3ccd32e7afdcee2bb56567be9c036c10fc72977a64",
+   "bytes": 389766,
+   "name": "e43f6961f7c52792abd8.glb.gz"
   },
   "web/assets/game/chars/people-vendor_ganh.glb.gz": {
-   "sha256": "e79f469af6536f37fd4e67fad3176c470592aab61fd7097604eb173f5038fc60",
-   "bytes": 161854,
-   "name": "e79f469af6536f37fd4e.glb.gz"
+   "sha256": "5555e57603b6656e97f7b26304e5e780686d6e1c40075ae05bc75ac0da2d0847",
+   "bytes": 428593,
+   "name": "5555e57603b6656e97f7.glb.gz"
   },
   "web/assets/game/chars/people-winter_m.glb.gz": {
-   "sha256": "cca0f63f31c0b1f89e098a604f360b5519d5747ba241a41c30d7fd962eb141a7",
-   "bytes": 126146,
-   "name": "cca0f63f31c0b1f89e09.glb.gz"
+   "sha256": "f15938e8d681fc24c46d382886745b2ac62c648a191ec778d02900a2ec210633",
+   "bytes": 360046,
+   "name": "f15938e8d681fc24c46d.glb.gz"
   },
   "web/assets/game/chars/people-woman.glb.gz": {
-   "sha256": "7753efddc00d654195afadc45fe9fca96b03911a34145b39079d6a05413920d7",
-   "bytes": 113700,
-   "name": "7753efddc00d654195af.glb.gz"
+   "sha256": "14a1d87f7b961989c3da80ea01ea971705ee231cc6697b146c2f0b133561d30b",
+   "bytes": 348959,
+   "name": "14a1d87f7b961989c3da.glb.gz"
   },
   "web/assets/game/chars/people-worker.glb.gz": {
-   "sha256": "7cfa94cb441aa3294a673fa3f79f40c93ddb2c0d7c5814ec80aebbd5eb562434",
-   "bytes": 175237,
-   "name": "7cfa94cb441aa3294a67.glb.gz"
+   "sha256": "210b26e9c4574ee106c8e6364a90f6ece5404a35db171561e2f05e0953dd373c",
+   "bytes": 428914,
+   "name": "210b26e9c4574ee106c8.glb.gz"
   },
   "web/assets/game/chars/people-xeom_driver.glb.gz": {
-   "sha256": "a4eae7af8e9e2fd5479870f71c194089252016007d7578fb657b19a6f44532e7",
-   "bytes": 136843,
-   "name": "a4eae7af8e9e2fd54798.glb.gz"
+   "sha256": "565ba4b7686516aa85400d59c9ad7972e6b75bab0de3d9078eaa697d02068829",
+   "bytes": 373388,
+   "name": "565ba4b7686516aa8540.glb.gz"
   },
   "web/assets/game/chars/tex/fabric_m.ktx2": {
    "sha256": "cba4c1f908f958e71ff5f7f4f83447a77e5fcffa9ddb5ddb32f98157c0b74ccf",
@@ -1283,39 +1283,39 @@
    "name": "530cd91b04a7137e6d53.glb.gz"
   },
   "web/assets/game/vehicles/veh_03_moto_baocap_misc.glb.gz": {
-   "sha256": "6fc27bf70b59d3b9be7d766e4ca395c3f02d1cec19005bb8649df9ac99bdb82c",
-   "bytes": 8688331,
-   "name": "6fc27bf70b59d3b9be7d.glb.gz"
+   "sha256": "4dccb9b717918ce1de5e34ad8341294db9fb9e7715e2ef9ab46dcb2c5b4d52c7",
+   "bytes": 9831496,
+   "name": "4dccb9b717918ce1de5e.glb.gz"
   },
   "web/assets/game/vehicles/veh_04a_moto_honda.glb.gz": {
-   "sha256": "8259d30656e7ac2ec2953d84f431a1c7bf56caca679d0d4a2169b5073a880c25",
-   "bytes": 6620912,
-   "name": "8259d30656e7ac2ec295.glb.gz"
+   "sha256": "99de8c234a6e1429e628e7aa615c98e56b6dc955f8acdd74fd1109469a94c2da",
+   "bytes": 7740137,
+   "name": "99de8c234a6e1429e628.glb.gz"
   },
   "web/assets/game/vehicles/veh_04b_moto_yamaha_suzuki.glb.gz": {
-   "sha256": "890bebc599315563e17eab5546ce30413afd5a9557ee8ee3f1d65efdc2d3a312",
-   "bytes": 8175024,
-   "name": "890bebc599315563e17e.glb.gz"
+   "sha256": "6523ba0c5b0b88596fe5efedfae4f6c9eab290e3000b10cc62b4eddfa31c2795",
+   "bytes": 8506998,
+   "name": "6523ba0c5b0b88596fe5.glb.gz"
   },
   "web/assets/game/vehicles/veh_05_trikes.glb.gz": {
-   "sha256": "fd22c5b5683dff7c253d898d1251318ef356f78d7c0009fc99618f1e20cc8bdc",
-   "bytes": 1988434,
-   "name": "fd22c5b5683dff7c253d.glb.gz"
+   "sha256": "0024c0767cc7cfee9bdd9f03e561a73307b5e42bbe8a9d6b1119b2213b6b9bdc",
+   "bytes": 3159427,
+   "name": "0024c0767cc7cfee9bdd.glb.gz"
   },
   "web/assets/game/vehicles/veh_06_cars_vn.glb.gz": {
-   "sha256": "cac3c096df96577097726c13fdd43ab39ac262272604e27acf1717c2d122e0ac",
-   "bytes": 7620312,
-   "name": "cac3c096df9657709772.glb.gz"
+   "sha256": "de743a38ac14e33f655ba44b529dffc1b79ab913c25c0baad90d6f6016033ac1",
+   "bytes": 9188055,
+   "name": "de743a38ac14e33f655b.glb.gz"
   },
   "web/assets/game/vehicles/veh_07_cars_toyota_honda.glb.gz": {
-   "sha256": "b2b2d335efff9280cd9f29399efc8e30301f4fcef5877e88292616e6ca2876e7",
-   "bytes": 11370157,
-   "name": "b2b2d335efff9280cd9f.glb.gz"
+   "sha256": "766fc9a41cac280891795419ea8123ac650b5896da6e291fc4e42dd2eb14de2a",
+   "bytes": 12414366,
+   "name": "766fc9a41cac28089179.glb.gz"
   },
   "web/assets/game/vehicles/veh_08a_cars_mitsu_suz_maz.glb.gz": {
-   "sha256": "02181cd00429ecb92b25fc45e3872eabfc5ed5ba7d903b4adc36176b105437c3",
-   "bytes": 12172287,
-   "name": "02181cd00429ecb92b25.glb.gz"
+   "sha256": "a7f0891a064e429bd851bdfd81aa1ebd8666fc7ae26d89e938a9e7bd0e311e83",
+   "bytes": 12671850,
+   "name": "a7f0891a064e429bd851.glb.gz"
   },
   "web/assets/game/vehicles/veh_08b_cars_nis_sub_isu.glb.gz": {
    "sha256": "9d4d8ab7be5c0e09a5661338d2f127508996041379c7939c4c865a6d0760e5d0",
@@ -1323,9 +1323,9 @@
    "name": "9d4d8ab7be5c0e09a566.glb.gz"
   },
   "web/assets/game/vehicles/veh_09a_cars_hyundai.glb.gz": {
-   "sha256": "ed20c7535346a0582b14157bfa38503671af42912acefc55d7c95f89c48363fb",
-   "bytes": 6497835,
-   "name": "ed20c7535346a0582b14.glb.gz"
+   "sha256": "7bcecbd7b8266e41125284c06000517121098a7e95ad3ff2a647e3b5fe36499f",
+   "bytes": 6992312,
+   "name": "7bcecbd7b8266e411252.glb.gz"
   },
   "web/assets/game/vehicles/veh_09b_cars_kia_ss_daewoo.glb.gz": {
    "sha256": "3d2ba05c2250d15d8db250bc1d464a38b35e8c45b904ff6632ef4abb11cd6788",
@@ -1333,9 +1333,9 @@
    "name": "3d2ba05c2250d15d8db2.glb.gz"
   },
   "web/assets/game/vehicles/veh_10_cars_usa.glb.gz": {
-   "sha256": "352e8ebf54520a828989e95826cda2978b24138462e6d533f0fd2b1e9c317925",
-   "bytes": 9613803,
-   "name": "352e8ebf54520a828989.glb.gz"
+   "sha256": "779872ceef4781e8eeb0d57f9ce286ea4249fe28e8c64c450a3000af6a7df23e",
+   "bytes": 10259615,
+   "name": "779872ceef4781e8eeb0.glb.gz"
   },
   "web/assets/game/vehicles/veh_11a_cars_mercedes.glb.gz": {
    "sha256": "ad36a150a9fe7a0696cb48ac17000f50ddfde6bfbb40f079315f1f73bc939ad7",
@@ -1368,9 +1368,9 @@
    "name": "b88c35c9871b6a54e21a.glb.gz"
   },
   "web/assets/game/vehicles/veh_14_heavy_bus_truck.glb.gz": {
-   "sha256": "761dc92c5e5249dc640eb4bc95f74f648255f466224d8c7708e7bb65b2903a97",
-   "bytes": 15902274,
-   "name": "761dc92c5e5249dc640e.glb.gz"
+   "sha256": "bbf2e3e48a6c16b6281691d523dfc0b40c042f8031af81e7b4add5891664f54d",
+   "bytes": 16542951,
+   "name": "bbf2e3e48a6c16b62816.glb.gz"
   },
   "web/assets/game/vehicles2.glb.gz": {
    "sha256": "74c200fcd63102a4550aad9cdab89b69ada4a9322c60f67095660674eafd7690",

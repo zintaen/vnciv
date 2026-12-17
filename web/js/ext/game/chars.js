@@ -646,7 +646,9 @@ function ingest(lb, p) {
     const rawMat = o.material;
     prep(o.geometry, true);
     if (k === "char" && hasEmbeddedPbr(rawMat)) {
-      o.material = wrapEmbeddedPbr(rawMat, o.geometry);
+      const pbrMat = wrapEmbeddedPbr(rawMat, o.geometry);
+      lb.charPbrMats.set(o.userData.id, pbrMat);
+      o.material = lb.quality === "clean" ? lb.mat : pbrMat;
       o.userData._embeddedPbr = true;
     } else {
       o.material = lb.mat;
@@ -674,7 +676,7 @@ export function loadChars() {
       ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.08 })
       : new MeshLambertMaterial({ vertexColors: true });
     const vm = vehMaterials(quality);
-    const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
+    const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map(), charPbrMats: new Map() };
     const loadOne = (k) => glb(m.files[k].file).then((g) => ({ ok: true, k, g }), (e) => ({ ok: false, k, e }));
     const CHUNK = 5;
     for (let i = 0; i < keys.length; i += CHUNK) {
@@ -749,7 +751,12 @@ export function setCharQuality(q) {
   L.matHide?.dispose(); if (L.matFaces) for (const m of Object.values(L.matFaces)) m.dispose(); L.matHide = L.matFaces = null;
   loadTex("m");
   if (q === "real" && facesP) loadFaceTex();
-  for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) if (!m.userData?._embeddedPbr) m.material = L.mat; c.layers(); if (f) c.face(true); }
+  for (const c of live) {
+    const f = c.faceOn; c.face(false);
+    for (const m of c.meshes) m.material = (q === "clean" || !m.userData?._embeddedPbr) ? L.mat : (L.charPbrMats.get(c.id) || L.mat);
+    if (c.mesh.userData?._embeddedPbr && c.pa) c.paints(...c.pa, c.skin);
+    c.layers(); if (f) c.face(true);
+  }
   const gw = wear(L.glass, q === "real");
   for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh && !isVarMesh(n) && !n.userData?._embeddedPbr) n.material = /_glass$/.test(n.name) ? gw : L.veh; });
   for (const v of liveVehicles) v.object.traverse((n) => {
@@ -852,7 +859,7 @@ class Character {
     if (this.build != null) this.object.scale.x *= BUILD[this.build] || 1;
     this.object.traverse((n) => { if (n.isSkinnedMesh) this.mesh = n; });
     this.mesh.frustumCulled = false; // (clips move limbs outside the bind-pose bounds; the figure is small)
-    if (!this.mesh.userData?._embeddedPbr) this.mesh.material = L.mat;
+    this.mesh.material = (!this.mesh.userData?._embeddedPbr || L.quality === "clean") ? L.mat : (L.charPbrMats.get(this.id) || L.mat);
     this.meshes = [this.mesh];
     this.hairMesh = null; this.hairColor = o.hairColor || null;
     if (!this.lod && s.swap_hair) this.setHair(o.hair || s.hair);
@@ -892,7 +899,8 @@ class Character {
   /** Repaint (paint A, paint B as #rrggbb; the skin tone stays unless given). */
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
-    this.mesh.geometry = painted(this.tpl().get(this.id).mesh.geometry, a, b, skin);
+    const tplGeo = this.tpl().get(this.id).mesh.geometry;
+    this.mesh.geometry = (this.mesh.userData?._embeddedPbr && L.quality !== "clean") ? tplGeo : painted(tplGeo, a, b, skin);
     if (this.propObjs) for (const [p, o] of this.propObjs) {
       const t = L.props.get(p);
       if (t) o.geometry = this._propGeo(p, t.geometry, a, b, skin);

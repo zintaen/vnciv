@@ -241,7 +241,7 @@ vKl = 0.0;
     const hasVKlF = s.fragmentShader.includes("varying float vKl;");
     const hasULamps = s.fragmentShader.includes("uniform float uLamps;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>${hasVKlF ? "" : "\nvarying float vKl;"}${hasULamps ? "" : "\nuniform float uLamps;"}`)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }\n#endif");
   };
   pbr.customProgramCacheKey = () => `kit${pbr.alphaTest ? "|a" : ""}|pbr`;
   rmBind(pbr);

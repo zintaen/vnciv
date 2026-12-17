@@ -126,7 +126,29 @@ function freeUnusedAttr(g, a) {
  * Props and vehicles: a = tint / 2 (as the kit). People (people = true): a = (tint + 4 × mat) / 16, mat 0 hard,
  * 1 skin, 2 cloth, 3 hair → also a "mat" attribute (the real-quality shading). */
 function prep(g, people = false) {
-  const c = g.attributes.color, tint = new Uint8Array(c.count), mat = people ? new Uint8Array(c.count) : null;
+  const c = g.attributes.color;
+  if (!c) {
+    g.userData._tintMask = 0;
+    const n = g.attributes.position?.count || 0;
+    const rmSrc = g.attributes._rm;
+    if (rmSrc) {
+      g.setAttribute("rm", new BufferAttribute(f32(rmSrc, 2), 2));
+      g.deleteAttribute("_rm");
+      freeUnusedAttr(g, rmSrc);
+    }
+    const srcLamp = g.attributes._lamp || g.attributes._LAMP;
+    if (srcLamp) {
+      const lamp = new Uint8Array(srcLamp.count);
+      for (let i = 0; i < srcLamp.count; i++) lamp[i] = Math.round(srcLamp.getComponent(i, 0) * 4);
+      g.setAttribute("lamp", new BufferAttribute(lamp, 1, false));
+      g.deleteAttribute("_lamp"); g.deleteAttribute("_LAMP");
+      freeUnusedAttr(g, srcLamp);
+    } else if (!people && n) {
+      g.setAttribute("lamp", new BufferAttribute(new Uint8Array(n), 1, false));
+    }
+    return g;
+  }
+  const tint = new Uint8Array(c.count), mat = people ? new Uint8Array(c.count) : null;
   let tintMask = 0;
   for (let i = 0; i < c.count; i++) {
     const v = Math.round(c.getComponent(i, 3) * (people ? 16 : 2));
@@ -191,7 +213,7 @@ function paint(g, a, b, skin) {
   for (const k in g.attributes) out.setAttribute(k, g.attributes[k]);
   out.setIndex(g.index); out.boundingBox = g.boundingBox; out.boundingSphere = g.boundingSphere;
   out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative;
-  if (!a && !b && !skin) return out;
+  if ((!a && !b && !skin) || !g.userData?._tintMask || !g.attributes.color || !g.attributes.tint) return out;
   const base = g.attributes.color.array, t = g.attributes.tint.array, col = new Float32Array(base.length);
   const P = [null, a && hex3(a), b && hex3(b), skin && hex3(skin)];
   for (let i = 0; i < t.length; i++) {
@@ -582,6 +604,27 @@ function cloneTpl(entry) {
 
 /** Take a people part (tools/chars_split.py) into the library: its props, hair, cards and figures, storing each
  * figure with this part's own copy of the skeleton (`root`) so cloneTpl() clones on first Character instantiation. */
+const hasEmbeddedPbr = (m) => !!m && (Array.isArray(m) ? m.some(hasEmbeddedPbr) : !!(m.map || m.normalMap || m.roughnessMap || m.metalnessMap));
+const embeddedCharMats = new WeakMap();
+function wrapEmbeddedPbr(m, g) {
+  if (!m) return m;
+  if (Array.isArray(m)) return m.map((item) => wrapEmbeddedPbr(item, g));
+  let cached = embeddedCharMats.get(m);
+  if (cached) return cached;
+  const std = m.isMeshStandardMaterial ? m : new MeshStandardMaterial({
+    color: m.color ?? 0xffffff, map: m.map ?? null, normalMap: m.normalMap ?? null,
+    roughnessMap: m.roughnessMap ?? null, metalnessMap: m.metalnessMap ?? null,
+    emissiveMap: m.emissiveMap ?? null, emissive: m.emissive ?? 0x000000, emissiveIntensity: m.emissiveIntensity ?? 1,
+    alphaMap: m.alphaMap ?? null, alphaTest: m.alphaTest ?? 0, transparent: !!m.transparent, side: m.side,
+    roughness: m.roughness ?? 0.65, metalness: m.metalness ?? 0.0,
+  });
+  std.vertexColors = !!g?.attributes?.color;
+  if (std.map) std.map.colorSpace = SRGBColorSpace;
+  if (std.emissiveMap) std.emissiveMap.colorSpace = SRGBColorSpace;
+  track(preserveGm(std));
+  embeddedCharMats.set(m, std);
+  return std;
+}
 function ingest(lb, p) {
   for (const c of p.animations) lb.clips.set(c.name, c);
   const root = p.scene.getObjectByName("root");
@@ -595,7 +638,15 @@ function ingest(lb, p) {
   for (const o of kids) {
     const k = o.userData.kind;
     if (k !== "char" && k !== "lod1" && k !== "lod2") continue;
-    prep(o.geometry, true); o.material = lb.mat; o.castShadow = true;
+    const rawMat = o.material;
+    prep(o.geometry, true);
+    if (k === "char" && hasEmbeddedPbr(rawMat)) {
+      o.material = wrapEmbeddedPbr(rawMat, o.geometry);
+      o.userData._embeddedPbr = true;
+    } else {
+      o.material = lb.mat;
+    }
+    o.castShadow = true;
     for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
     (k === "char" ? lb.chars : k === "lod1" ? lb.lod1 : lb.lod2).set(o.userData.id, { root, mesh: o });
   }
@@ -629,9 +680,16 @@ export function loadChars() {
             if (o.userData.kind !== "vehicle") continue;
             o.traverse((n) => {
               if (!n.isMesh) return;
+              const isGlass = /_glass$/.test(n.name);
+              const rawMat = n.material;
               prep(n.geometry);
-              n.material = /_glass$/.test(n.name) ? wear(vm.glass, (wantQ || quality) === "real") : vm.veh;
-              n.castShadow = !/_glass$/.test(n.name);
+              if (!isGlass && hasEmbeddedPbr(rawMat)) {
+                n.material = wrapEmbeddedPbr(rawMat, n.geometry);
+                n.userData._embeddedPbr = true;
+              } else {
+                n.material = isGlass ? wear(vm.glass, (wantQ || quality) === "real") : vm.veh;
+              }
+              n.castShadow = !isGlass;
             });
             lb.vehicles.set(o.userData.id, o);
           }
@@ -684,11 +742,12 @@ export function setCharQuality(q) {
   L.matHide?.dispose(); if (L.matFaces) for (const m of Object.values(L.matFaces)) m.dispose(); L.matHide = L.matFaces = null;
   loadTex("m");
   if (q === "real" && facesP) loadFaceTex();
-  for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) m.material = L.mat; c.layers(); if (f) c.face(true); }
+  for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) if (!m.userData?._embeddedPbr) m.material = L.mat; c.layers(); if (f) c.face(true); }
   const gw = wear(L.glass, q === "real");
-  for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh && !isVarMesh(n)) n.material = /_glass$/.test(n.name) ? gw : L.veh; });
+  for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh && !isVarMesh(n) && !n.userData?._embeddedPbr) n.material = /_glass$/.test(n.name) ? gw : L.veh; });
   for (const v of liveVehicles) v.object.traverse((n) => {
     if (!n.isMesh) return;
+    if (n.userData?._embeddedPbr) return;
     if (isDecorMesh(n)) { n.material = wear(n.material, q === "real"); return; }
     n.material = isVarMesh(n) ? wear(n.material, q === "real") : (/_glass$/.test(n.name) ? gw : L.veh);
   });
@@ -786,7 +845,7 @@ class Character {
     if (this.build != null) this.object.scale.x *= BUILD[this.build] || 1;
     this.object.traverse((n) => { if (n.isSkinnedMesh) this.mesh = n; });
     this.mesh.frustumCulled = false; // (clips move limbs outside the bind-pose bounds; the figure is small)
-    this.mesh.material = L.mat;
+    if (!this.mesh.userData?._embeddedPbr) this.mesh.material = L.mat;
     this.meshes = [this.mesh];
     this.hairMesh = null; this.hairColor = o.hairColor || null;
     if (!this.lod && s.swap_hair) this.setHair(o.hair || s.hair);
@@ -1120,6 +1179,7 @@ class Character {
   /** The face tier for this figure (real quality only; the player, the character dialog and locals within ~6 m):
    * a denser head with lids and close-range textures replaces LOD0's head skin. Loads on first use. */
   face(on) {
+    if (this.mesh?.userData?._embeddedPbr) { this.faceOn = false; return; }
     on = !!on && !this.lod && L.quality === "real";
     this.faceOn = on;
     if (!on) {
@@ -1356,8 +1416,10 @@ export function vehicle(id, o = {}) {
   const gw = wear(L.glass, L.quality === "real");
   object.traverse((n) => {
     if (!n.isMesh) return;
-    if (n.userData.tint?.includes(1)) n.geometry = painted(n.geometry, paint, null);
-    n.material = /_glass$/.test(n.name) ? gw : L.veh;
+    if (!n.userData?._embeddedPbr) {
+      if (n.userData.tint?.includes(1)) n.geometry = painted(n.geometry, paint, null);
+      n.material = /_glass$/.test(n.name) ? gw : L.veh;
+    }
   });
   attachVehicleVariant(object, id, o.variant, o);
   const isPolice = o.variant === "police" || o.variant === "police_moto" || o.variant === "ambulance";

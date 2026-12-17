@@ -367,6 +367,74 @@ export function initVehiclesStudio({ viewer, getOverview, refreshOverview, sandb
 
   let vehBodyMat = null;
   let vehGlassMat = null;
+  let embeddedMatCache = new WeakMap();
+  const embeddedMats = new Set();
+
+  const hasEmbeddedPbr = (m) => !!m && (Array.isArray(m)
+    ? m.some(hasEmbeddedPbr)
+    : !!(m.map || m.normalMap || m.roughnessMap || m.metalnessMap));
+
+  function upgradeEmbeddedMat(origMat, nodeName, hasVertexColor, envMap) {
+    if (!origMat) return vehBodyMat;
+    if (Array.isArray(origMat)) return origMat.map((item) => upgradeEmbeddedMat(item, nodeName, hasVertexColor, envMap));
+    const bucketKey = /wheel|tire|seat|interior|rubber|handlebar|pedal|rack/i.test(nodeName || "") ? "matte" : "body";
+    let byBucket = embeddedMatCache.get(origMat);
+    if (!byBucket) {
+      byBucket = {};
+      embeddedMatCache.set(origMat, byBucket);
+    }
+    if (byBucket[bucketKey]) return byBucket[bucketKey];
+    if (origMat.map) origMat.map.colorSpace = THREE.SRGBColorSpace;
+    if (origMat.emissiveMap) origMat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+    const isTrim = bucketKey === "matte";
+    const mat = new THREE.MeshPhysicalMaterial({
+      name: origMat.name || "",
+      color: origMat.color ? origMat.color.clone() : new THREE.Color(0xffffff),
+      map: origMat.map || null,
+      normalMap: origMat.normalMap || null,
+      normalScale: origMat.normalScale ? origMat.normalScale.clone() : new THREE.Vector2(1, 1),
+      roughnessMap: origMat.roughnessMap || null,
+      metalnessMap: origMat.metalnessMap || null,
+      aoMap: origMat.aoMap || null,
+      aoMapIntensity: origMat.aoMapIntensity ?? 1.0,
+      emissiveMap: origMat.emissiveMap || null,
+      emissive: origMat.emissive ? origMat.emissive.clone() : new THREE.Color(0x000000),
+      emissiveIntensity: origMat.emissiveIntensity ?? 1.0,
+      alphaMap: origMat.alphaMap || null,
+      alphaTest: origMat.alphaTest ?? 0,
+      transparent: !!origMat.transparent,
+      opacity: origMat.opacity ?? 1,
+      side: origMat.side ?? THREE.FrontSide,
+      roughness: origMat.roughness ?? (isTrim ? 0.62 : 0.32),
+      metalness: origMat.metalness ?? (isTrim ? 0.05 : 0.25),
+      vertexColors: hasVertexColor,
+      envMap: envMap || null,
+      envMapIntensity: 1.25,
+      clearcoat: isTrim ? 0.12 : 1.0,
+      clearcoatRoughness: isTrim ? 0.45 : 0.06,
+    });
+    byBucket[bucketKey] = mat;
+    embeddedMats.add(mat);
+    return mat;
+  }
+
+  function clearEmbeddedMats() {
+    for (const m of embeddedMats) m.dispose();
+    embeddedMats.clear();
+    embeddedMatCache = new WeakMap();
+    for (const p of packCache.values()) {
+      Promise.resolve(p).then((scene) => {
+        scene?.traverse?.((n) => {
+          n.geometry?.dispose?.();
+          for (const m of Array.isArray(n.material) ? n.material : [n.material]) {
+            if (!m) continue;
+            for (const k of ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap"]) m[k]?.dispose?.();
+            m.dispose?.();
+          }
+        });
+      }).catch(() => {});
+    }
+  }
 
   function ensureMaterials() {
     if (vehBodyMat && vehGlassMat) return;
@@ -1696,10 +1764,18 @@ if (vLamp > 0.5 && uLamps > 0.01) {
       const vehRoot = srcNode.clone(true);
       vehRoot.position.set(0, 0, 0);
       vehRoot.rotation.set(0, 0, 0);
+      const envMap = viewer.getStudioEnv?.() || null;
       vehRoot.traverse((n) => {
         if (!n.isMesh) return;
         const isGlass = /_glass$/i.test(n.name) || n.userData?.part === "glass" || /_glass$/i.test(n.userData?.part || "");
-        n.material = isGlass ? vehGlassMat : vehBodyMat;
+        const origMat = n.material;
+        if (isGlass) {
+          n.material = vehGlassMat;
+        } else if (hasEmbeddedPbr(origMat)) {
+          n.material = upgradeEmbeddedMat(origMat, n.name, !!n.geometry?.attributes?.color, envMap);
+        } else {
+          n.material = vehBodyMat;
+        }
         n.castShadow = !isGlass;
         n.receiveShadow = !isGlass;
         if (isGlass) n.renderOrder = 2;
@@ -1852,6 +1928,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
   }
 
   async function reloadAll(desiredId = null) {
+    clearEmbeddedMats();
     packCache.clear();
     await loadManifest(true);
     if (!S.active) return;
@@ -1886,6 +1963,8 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     viewer.setRenderTick(null);
     clearSeatedChars();
     clearMarkers();
+    clearEmbeddedMats();
+    packCache.clear();
     S.rig = null;
     S.vehRoot = null;
     S.stageGroup = null;

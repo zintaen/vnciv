@@ -437,24 +437,31 @@ class Session {
       } catch (e) { console.warn("game: late kit", e); }
       if (stop()) return;
       w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
-      if (!A) return;
-      try {
-        for (const p of packs) {
-          await idleTurn();
-          if (stop()) return;
-          await A.loadPack(p);
-          if (stop()) return;
-          await nextTurn();
-          if (stop()) return;
-          w.kitLife();
-        }
-        if (w.chain?.()) {
-          await nextTurn();
-          if (stop()) return;
-          await w.compilePending?.(nextTurn, stop, 6);
-        }
-        if (!stop()) this.kick();
-      } catch (e) { console.warn("game: late kit", e); }
+      if (this.live?.prefetchVehicles) {
+        const vehTurn = () => new Promise((r) => setTimeout(r, 16));
+        vehTurn().then(() => {
+          if (!stop()) return this.live.prefetchVehicles({ yieldFn: vehTurn, isStopped: stop });
+        }).catch((e) => console.warn("game: vehicle catalog prefetch", e));
+      }
+      if (A) {
+        try {
+          for (const p of packs) {
+            await idleTurn();
+            if (stop()) return;
+            await A.loadPack(p);
+            if (stop()) return;
+            await nextTurn();
+            if (stop()) return;
+            w.kitLife();
+          }
+          if (w.chain?.()) {
+            await nextTurn();
+            if (stop()) return;
+            await w.compilePending?.(nextTurn, stop, 6);
+          }
+          if (!stop()) this.kick();
+        } catch (e) { console.warn("game: late kit", e); }
+      }
     });
     return true;
   }

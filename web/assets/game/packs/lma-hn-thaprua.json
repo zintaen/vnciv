@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-thaprua.glb.gz",
-  "bytes": 132477,
+  "bytes": 132480,
   "glb_bytes": 712696,
   "assets": [
    "lma_thaprua"
@@ -99,8 +99,8 @@
     ],
     "iron_dark": [
      "#2e3236",
-     0.5,
-     0.8,
+     0.48,
+     0.82,
      "metal"
     ],
     "thaprua_band": [
@@ -161,7 +161,7 @@
      "file": "lma-hn-thaprua.glb.gz",
      "tris": 9310,
      "verts": 14859,
-     "bytes": 132477,
+     "bytes": 132480,
      "screen": 0.25
     },
     {
@@ -169,7 +169,7 @@
      "file": "lod/lma-hn-thaprua-l1.glb.gz",
      "tris": 4654,
      "verts": 7582,
-     "bytes": 104930,
+     "bytes": 104931,
      "screen": 0.1
     },
     {

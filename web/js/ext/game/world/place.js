@@ -154,7 +154,7 @@ export const FRONT_R = {
  *  prop.sign.frame_v; the parked bikes as vehicle.motorbike.scooter / underbone), held equal by world.test.mjs. */
 export const FRONT_BODY = {
   pot_plant: [0.7, 0.88], pot_tall: [1.18, 1.05], planter_box: [1.02, 0.3], sign_frame_v: [0.7, 0.44], ban_tho_ong_dia: [0.58, 0.48], o_du_via_he: [2.44, 2.44],
-  stall_cart: [1.75, 1.22], stall_banhmi: [1.86, 1.67], stall_coffee: [1.26, 1.25], stall_nuocmia: [1.86, 1.21], tra_da: [1.11, 1.34],
+  stall_cart: [1.75, 1.22], stall_banhmi: [1.82, 0.99], stall_coffee: [1.26, 1.25], stall_nuocmia: [1.86, 1.21], tra_da: [1.11, 1.34],
   stools_set: [1.46, 1.37], stool_plastic: [0.3, 0.31], table_plastic: [0.62, 0.62],
   moto_park_scooter: [0.71, 2.04], moto_park_underbone: [0.68, 2.02],
 };

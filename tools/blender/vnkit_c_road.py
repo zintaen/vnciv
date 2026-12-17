@@ -690,7 +690,7 @@ def r_bogie(A, z, gauge, wr, axle=2.2, frame_w=None):
 def train_se(A):
     L, Wd, y0, ye, yr = 19.4, 2.8, 1.08, 3.3, 3.72
     A.add(loft([r_rail_sec(Wd - 0.12, y0 + 0.05, ye - 0.05, yr - 0.08, -L / 2)] + [r_rail_sec(Wd, y0, ye, yr, z) for z in (-L / 2 + 0.12, L / 2 - 0.12)] +
-               [r_rail_sec(Wd - 0.12, y0 + 0.05, ye - 0.05, yr - 0.08, L / 2)]), CW)
+               [r_rail_sec(Wd - 0.12, y0 + 0.05, ye - 0.05, yr - 0.08, L / 2)]), CW, rough=0.35)
     for sx in (1, -1):
         A.add(box(0.02, 0.32, L - 0.4), "paint", M(sx * (Wd / 2 + 0.005), 1.62, 0), tint=1)      # skirt band
         A.add(box(0.02, 0.1, L - 0.4), "paint", M(sx * (Wd / 2 + 0.005), 2.98, 0), tint=1)       # cant rail stripe

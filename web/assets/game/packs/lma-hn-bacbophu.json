@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-bacbophu.glb.gz",
-  "bytes": 300844,
+  "bytes": 300843,
   "glb_bytes": 1395584,
   "assets": [
    "lma_bacbophu"
@@ -215,7 +215,7 @@
     ],
     "glass_blue": [
      "#3d5f78",
-     0.1,
+     0.06,
      0.2,
      "glass"
     ],
@@ -233,8 +233,8 @@
     ],
     "zinc": [
      "#8d969b",
-     0.45,
-     0.6,
+     0.38,
+     0.8,
      "slate"
     ]
    },
@@ -253,7 +253,7 @@
      "file": "lma-hn-bacbophu.glb.gz",
      "tris": 16479,
      "verts": 29399,
-     "bytes": 300844,
+     "bytes": 300843,
      "screen": 0.25
     },
     {
@@ -269,7 +269,7 @@
      "file": "lod/lma-hn-bacbophu-l2.glb.gz",
      "tris": 3295,
      "verts": 7493,
-     "bytes": 116034,
+     "bytes": 116033,
      "screen": 0.04
     },
     {

@@ -1037,10 +1037,10 @@ def w_flyer(A, span, body, under, wing_poly, tail_poly, face=None, tris=420):
     if face:
         _org_ell(bm, 0, 0, 0.04 * s, 0.009 * s, 0.009 * s, 0.012 * s)
     V, F, ao, vn = _org_sculpt_bake(bm, target_tris=tris, smooth_iters=3)
-    _org_emit(A, V, F, ao, vn, lambda x, y, z, nx, ny, nz: face if (face and z > 0.032 * s) else (under if ny < -0.2 else body), rough=0.80)
+    _org_emit(A, V, F, ao, vn, lambda x, y, z, nx, ny, nz: face if (face and z > 0.032 * s) else (under if ny < -0.2 else body), rough=0.58)
     for sx in (1, -1):
-        _org_part(A, prism([(sx * x * s, z * s) for x, z in wing_poly], 0.003 * s, -0.0015 * s), body, M(0, 0, 0, 0, 0, sx * 0.15), rough=0.82)
-    _org_part(A, prism([(x * s, z * s) for x, z in tail_poly], 0.002 * s, -0.001 * s), body, rough=0.82)
+        _org_part(A, prism([(sx * x * s, z * s) for x, z in wing_poly], 0.003 * s, -0.0015 * s), body, M(0, 0, 0, 0, 0, sx * 0.15), rough=0.64)
+    _org_part(A, prism([(x * s, z * s) for x, z in tail_poly], 0.002 * s, -0.001 * s), body, rough=0.64)
 
 
 def w_swallow(A, tris=420):

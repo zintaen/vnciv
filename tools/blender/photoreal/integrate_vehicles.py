@@ -1,0 +1,1918 @@
+"""Generalized Photoreal 6-View + PaintPBR + Hard-Surface Vehicle Integrator.
+
+Can be invoked via system Python (automatically forwarding to headless Blender)
+or directly inside Blender:
+    blender --background --factory-startup -P tools/blender/photoreal/integrate_vehicles.py -- \\
+        --ids car_mazda_3 car_vinfast_vf3 yamaha_exciter --mesh-source auto
+
+Exports standalone `veh-<id>.glb.gz` vehicles cleanly using `vehicles.core.build_vehicle`:
+  - Cars: strips ALL procedural outer door/trunk shells & window frame struts and prunes
+    protruding interior pillar/trim faces against the AI hull BVHTree so ZERO bars poke out;
+    slices openable doors & trunk with recessed inner door cards (-0.015m) and tinted *_glass.
+  - Motorbikes: strips ALL AI wheel, brake, fork, handlebar, and mirror blobs, keeping the
+    photoreal AI fairing/apron/seat/tail and attaching Blender Hard-Surface alloy wheels,
+    grooved dark rubber tires, perforated brake discs, telescopic forks, handlebars & mirrors.
+  - Hybrid PBR: blends strict dot(N, view) >= 0.55 studio 6-view projections with PaintPBR
+    Albedo/Metallic/Roughness maps on grazing/occluded angles and calibrated clearcoat ORM
+    matching `sp["paints"][0]["finish"]` (`metallic` / `pearl` / `matte` / `solid`).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+_HERE = Path(__file__).resolve().parent
+_BLENDER_DIR = _HERE.parent
+_ROOT = _BLENDER_DIR.parent.parent
+BLENDER_BIN = Path(os.environ.get("BLENDER_BIN", "/opt/homebrew/bin/blender"))
+
+INPUTS_DIR = _ROOT / "data" / "interim" / "photoreal_3d" / "inputs"
+RAW_DIR = _ROOT / "data" / "interim" / "photoreal_3d" / "raw"
+MAPS_DIR = _ROOT / "data" / "interim" / "photoreal_3d" / "maps"
+VEH_OUT = _ROOT / "web" / "assets" / "game" / "vehicles"
+
+try:
+    import bmesh  # type: ignore
+    import bpy  # type: ignore
+    import numpy as np
+    from mathutils import Euler, Matrix, Vector  # type: ignore
+    from mathutils.bvhtree import BVHTree  # type: ignore
+    from mathutils.geometry import barycentric_transform  # type: ignore
+
+    _IN_BLENDER = True
+except ImportError:
+    _IN_BLENDER = False
+
+if _IN_BLENDER:
+    if str(_HERE) not in sys.path:
+        sys.path.insert(0, str(_HERE))
+    if str(_BLENDER_DIR) not in sys.path:
+        sys.path.insert(0, str(_BLENDER_DIR))
+    import project_6view as p6  # noqa: E402
+
+    # C_T2B: Three.js (+X left, +Y up, +Z forward) -> Blender (+X, -Z, +Y); C_B2T: Blender -> Three.js
+    C_T2B = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+    C_B2T = C_T2B.inverted()
+
+
+def _hex_to_rgb01(hx: str):
+    return [int(hx[1:3], 16) / 255.0, int(hx[3:5], 16) / 255.0, int(hx[5:7], 16) / 255.0]
+
+
+def load_raw_mesh(glb_path: Path):
+    """Import raw AI-generated GLB (shape_mv.glb / shape.glb / trellis.glb / textured.glb) as one joined Blender mesh."""
+    existing = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(glb_path))
+    imported = [o for o in bpy.data.objects if o not in existing]
+    meshes = [o for o in imported if o.type == "MESH" and len(o.data.polygons) > 0]
+    if not meshes:
+        raise RuntimeError(f"No mesh geometry found in {glb_path}")
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    obj = bpy.context.active_object
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    # Weld split-UV triangle soups (e.g. TRELLIS.2 xatlas exports) so smooth_vert & decimate preserve manifold topology
+    if len(obj.data.polygons) > 0 and len(obj.data.vertices) > len(obj.data.polygons) * 1.35:
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-4)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+    for o in imported:
+        if o != obj and o.name in bpy.data.objects:
+            bpy.data.objects.remove(o, do_unlink=True)
+    return obj
+
+
+def _view_mask_64(img_path: Path, size: int = 64, view: str | None = None):
+    if not img_path.exists():
+        return None
+    vname = view or img_path.stem
+    rgba = p6.normalize_view_orientation(p6.load_rgba(img_path), vname)
+    _, _, (x0, y0, x1, y1) = p6._prepare_view(rgba, erode_px=0, dilate_px=0, strip_white_edge=False)
+    us = np.linspace(x0, x1, size) / max(1, rgba.shape[1] - 1)
+    vs = np.linspace(y0, y1, size) / max(1, rgba.shape[0] - 1)
+    uu, vv = np.meshgrid(us, vs)
+    samp = p6._bilinear_sample(rgba[:, :, 3], uu, vv)
+    return samp > 0.55
+
+
+def strip_hy3d_base_plate(obj) -> int:
+    """Remove flat Hy3D turntable/floor base plates that inflate X-Z footprint beyond vehicle width/length."""
+    me = obj.data
+    verts_tj = np.array([tuple(C_B2T @ v.co) for v in me.vertices], dtype=np.float32)
+    if len(verts_tj) < 300:
+        return 0
+    y = verts_tj[:, 1]
+    y_min, y_max = float(y.min()), float(y.max())
+    h_span = max(y_max - y_min, 1e-4)
+    bot = verts_tj[y < y_min + 0.045 * h_span]
+    up = verts_tj[y >= y_min + 0.08 * h_span]
+    if len(bot) <= 40 or len(up) <= 200:
+        return 0
+
+    up_lo = up.min(axis=0)
+    up_hi = up.max(axis=0)
+    bot_lo = bot.min(axis=0)
+    bot_hi = bot.max(axis=0)
+    span_x_up = max(float(up_hi[0] - up_lo[0]), 1e-4)
+    span_z_up = max(float(up_hi[2] - up_lo[2]), 1e-4)
+    span_x_bot = float(bot_hi[0] - bot_lo[0])
+    span_z_bot = float(bot_hi[2] - bot_lo[2])
+    area_up = span_x_up * span_z_up
+    area_bot = span_x_bot * span_z_bot
+    del_faces = []
+    if area_bot > 1.08 * area_up or span_x_bot > 1.15 * span_x_up or span_z_bot > 1.15 * span_z_up:
+        pad_x = 0.03 * span_x_up
+        pad_z = 0.03 * span_z_up
+        x0, x1 = float(up_lo[0]) - pad_x, float(up_hi[0]) + pad_x
+        z0, z1 = float(up_lo[2]) - pad_z, float(up_hi[2]) + pad_z
+        b2t3 = C_B2T.to_3x3()
+
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        for f in bm.faces:
+            c = C_B2T @ f.calc_center_median()
+            if c.y < y_min + 0.055 * h_span and (c.x < x0 or c.x > x1 or c.z < z0 or c.z > z1):
+                del_faces.append(f)
+                continue
+            if c.y < y_min + 0.040 * h_span:
+                n_tj = b2t3 @ f.normal
+                if abs(n_tj.y) > 0.78:
+                    del_faces.append(f)
+    else:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+
+    n_del = len(del_faces)
+    if del_faces:
+        bmesh.ops.delete(bm, geom=del_faces, context="FACES")
+
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    total_f = len(bm.faces)
+    if total_f > 0:
+        from collections import deque
+
+        seen = [False] * total_f
+        for idx, f in enumerate(bm.faces):
+            f.index = idx
+        comps = []
+        for idx, f in enumerate(bm.faces):
+            if seen[idx]:
+                continue
+            comp = []
+            q = deque([f])
+            seen[idx] = True
+            while q:
+                cur = q.popleft()
+                comp.append(cur)
+                for e in cur.edges:
+                    for nf in e.link_faces:
+                        if not seen[nf.index]:
+                            seen[nf.index] = True
+                            q.append(nf)
+            comps.append(comp)
+        min_keep = max(1, int(0.02 * total_f))
+        drop_small = [f for comp in comps if len(comp) < min_keep for f in comp]
+        if drop_small and len(drop_small) < total_f:
+            n_del += len(drop_small)
+            bmesh.ops.delete(bm, geom=drop_small, context="FACES")
+
+    if n_del > 0:
+        bm.to_mesh(me)
+        me.update()
+        print(f"  [strip-plate] removed {n_del} faces", flush=True)
+    bm.free()
+    return n_del
+
+
+def apply_fit_transform(pts_tj, fit_params: dict):
+    """Apply an exact stored orientation + dimension scale + optional axle alignment transform."""
+    rm = fit_params["rm"]
+    ctr_xz = fit_params["ctr_xz"]
+    scale_vec = fit_params["scale_vec"]
+    out = (pts_tj @ rm.T - ctr_xz) * scale_vec
+    if "dz" in fit_params:
+        out[:, 2] += float(fit_params["dz"])
+    if "z_scale" in fit_params:
+        zr_ai = float(fit_params["zr_ai"])
+        wr_z = float(fit_params["wr_z"])
+        out[:, 2] = (out[:, 2] - zr_ai) * float(fit_params["z_scale"]) + wr_z
+    return out
+
+
+def auto_orient_and_fit(
+    verts_tj,
+    views_dir: Path,
+    target_dims_m: tuple[float, float, float],
+    height_override: float | None = None,
+    return_score: bool = False,
+    return_fit: bool = False,
+    lock_roll: bool = False,
+):
+    """Find best horizontal yaw (+ fine pitch/roll) matching 6-view silhouettes, then scale to specs."""
+    target_L, target_W, target_H = float(target_dims_m[0]), float(target_dims_m[1]), float(target_dims_m[2])
+    eff_H = float(height_override) if height_override is not None else target_H
+    m_left = _view_mask_64(views_dir / "left.png", 64)
+    m_front = _view_mask_64(views_dir / "front.png", 64)
+    m_top = _view_mask_64(views_dir / "top.png", 64)
+
+    step = max(1, len(verts_tj) // 4500)
+    sub = verts_tj[::step]
+
+    def _score_rot(pts, yaw_deg: float, pitch_deg: float = 0.0, roll_deg: float = 0.0) -> float:
+        rm = np.asarray(Euler((math.radians(pitch_deg), math.radians(yaw_deg), math.radians(roll_deg)), "XYZ").to_matrix(), dtype=np.float32)
+        pr = pts @ rm.T
+        lo = pr.min(axis=0)
+        hi = pr.max(axis=0)
+        sp = np.maximum(hi - lo, 1e-5)
+        sx, sy, sz = float(sp[0]), float(sp[1]), float(sp[2])
+        lh_err = abs((sz / sy) - (target_L / eff_H)) / (target_L / eff_H)
+        wh_err = abs((sx / sy) - (target_W / eff_H)) / (target_W / eff_H)
+        if sz < sx * 1.15:
+            return -10.0 - lh_err - wh_err
+
+        nx = (pr[:, 0] - lo[0]) / sx
+        ny = (pr[:, 1] - lo[1]) / sy
+        nz = (pr[:, 2] - lo[2]) / sz
+
+        def _iou(mask_ref, u, v) -> float:
+            if mask_ref is None:
+                return 0.0
+            occ = np.zeros((64, 64), dtype=bool)
+            ix = np.clip((u * 63).astype(np.int32), 0, 63)
+            iy = np.clip((v * 63).astype(np.int32), 0, 63)
+            occ[iy, ix] = True
+            pad = np.pad(occ, 1, mode="constant")
+            dil = occ.copy()
+            for dy in (0, 1, 2):
+                for dx in (0, 1, 2):
+                    dil |= pad[dy : dy + 64, dx : dx + 64]
+            inter = np.logical_and(dil, mask_ref).sum()
+            union = np.logical_or(dil, mask_ref).sum()
+            return float(inter / max(1, union))
+
+        s_iou = (
+            (_iou(m_left, 1.0 - nz, 1.0 - ny) * 1.4)
+            + (_iou(m_front, nx, 1.0 - ny) * 1.0)
+            + (_iou(m_top, 1.0 - nz, nx) * 0.8)
+        ) / 3.2
+        return s_iou - 0.35 * (lh_err + wh_err) - 0.010 * abs(pitch_deg)
+
+    best_score = -1e9
+    best_angles = (0.0, 0.0, 0.0)
+    for yd in range(0, 360, 5):
+        sc = _score_rot(sub, float(yd))
+        if sc > best_score:
+            best_score = sc
+            best_angles = (float(yd), 0.0, 0.0)
+
+    by = best_angles[0]
+    for dy in np.linspace(-6.0, 6.0, 13):
+        for dp in (-4.0, -2.0, 0.0, 2.0, 4.0):
+            sc = _score_rot(sub, by + float(dy), float(dp), 0.0)
+            if sc > best_score:
+                best_score = sc
+                best_angles = (by + float(dy), float(dp), 0.0)
+
+    by, bp, _ = best_angles
+    if not lock_roll:
+        base_roll_zero = _score_rot(sub, by, bp, 0.0)
+        best_score = base_roll_zero
+        best_angles = (by, bp, 0.0)
+        for dr in np.linspace(-1.5, 1.5, 7):
+            if abs(float(dr)) < 1e-4:
+                continue
+            sc = _score_rot(sub, by, bp, float(dr))
+            if sc > base_roll_zero + 0.025 and sc > best_score:
+                best_score = sc
+                best_angles = (by, bp, float(dr))
+
+    rm = np.asarray(Euler((math.radians(best_angles[1]), math.radians(best_angles[0]), math.radians(best_angles[2])), "XYZ").to_matrix(), dtype=np.float32)
+    rot_verts = verts_tj @ rm.T
+    lo = rot_verts.min(axis=0)
+    hi = rot_verts.max(axis=0)
+    sp = np.maximum(hi - lo, 1e-5)
+
+    ctr_xz = np.array([(lo[0] + hi[0]) * 0.5, lo[1], (lo[2] + hi[2]) * 0.5], dtype=np.float32)
+    scale_vec = np.array([target_W / sp[0], eff_H / sp[1], target_L / sp[2]], dtype=np.float32)
+    fit_params = {"rm": rm, "ctr_xz": ctr_xz, "scale_vec": scale_vec}
+    fitted = apply_fit_transform(verts_tj, fit_params)
+
+    print(
+        f"  [orient] best=(yaw={best_angles[0]:.1f} pitch={best_angles[1]:.1f} roll={best_angles[2]:.1f}) "
+        f"score={best_score:.3f} fitted_dims={tuple(round(float(x),3) for x in (fitted.max(0)-fitted.min(0)))}",
+        flush=True,
+    )
+    if return_fit:
+        return fitted, float(best_score), fit_params
+    if return_score:
+        return fitted, float(best_score)
+    return fitted
+
+
+def clean_smooth_decimate(
+    obj,
+    del_mask_fn,
+    target_tris: int,
+    smooth_iters: int = 2,
+    smooth_factor: float = 0.35,
+    bisect_planes=None,
+) -> None:
+    """Strip unwanted polygons, smooth surface ripples, decimate cleanly, and bisect straight door/trunk seams."""
+    me = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    to_del = [f for f in bm.faces if del_mask_fn([C_B2T @ v.co for v in f.verts])]
+    if to_del:
+        bmesh.ops.delete(bm, geom=to_del, context="FACES")
+
+    # Purge tiny severed floating shards left behind after wheel/fork/base-plate stripping
+    bm.faces.ensure_lookup_table()
+    tot_f = len(bm.faces)
+    if tot_f > 200:
+        from collections import deque
+
+        seen = [False] * tot_f
+        for idx, f in enumerate(bm.faces):
+            f.index = idx
+        comps = []
+        for idx, f in enumerate(bm.faces):
+            if seen[idx]:
+                continue
+            comp = []
+            q = deque([f])
+            seen[idx] = True
+            while q:
+                cur = q.popleft()
+                comp.append(cur)
+                for e in cur.edges:
+                    for nf in e.link_faces:
+                        if not seen[nf.index]:
+                            seen[nf.index] = True
+                            q.append(nf)
+            comps.append(comp)
+        min_keep = max(24, int(0.015 * tot_f))
+        drop_shards = [f for c in comps if len(c) < min_keep for f in c]
+        if drop_shards and len(drop_shards) < tot_f:
+            bmesh.ops.delete(bm, geom=drop_shards, context="FACES")
+
+    for _ in range(smooth_iters):
+        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=smooth_factor, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(me)
+    bm.free()
+
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    if len(me.polygons) > target_tris:
+        dec = obj.modifiers.new("Dec", "DECIMATE")
+        dec.ratio = float(target_tris) / max(1, len(me.polygons))
+        dec.use_collapse_triangulate = True
+        bpy.ops.object.modifier_apply(modifier=dec.name)
+
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    if bisect_planes:
+        for pt_tj, no_tj in bisect_planes:
+            pt_bl = C_T2B @ pt_tj
+            no_bl = (C_T2B.to_3x3() @ no_tj).normalized()
+            geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+            bmesh.ops.bisect_plane(bm, geom=geom, plane_co=pt_bl, plane_no=no_bl, dist=1e-4)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = True
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+
+def _sample_paintpbr_maps(
+    verts_unique,
+    normals_unique,
+    corner_uvs,
+    tris_unique,
+    paintpbr_info: dict,
+    fit_params: dict,
+    albedo_size: int,
+):
+    """Transfer PaintPBR (Albedo, Metallic, Roughness) onto our 6-panel UV atlas via C++ BVHTree."""
+    pb_mesh = paintpbr_info.get("mesh")
+    alb_p = paintpbr_info.get("albedo")
+    if not pb_mesh or not pb_mesh.exists() or not alb_p or not alb_p.exists():
+        return None
+
+    pb_obj = load_raw_mesh(pb_mesh)
+    try:
+        me = pb_obj.data
+        if not me.uv_layers or len(me.polygons) == 0:
+            return None
+        if any(len(p.loop_indices) != 3 for p in me.polygons):
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bmesh.ops.triangulate(bm, faces=bm.faces)
+            bm.to_mesh(me)
+            bm.free()
+            me.update()
+        if not me.uv_layers or len(me.polygons) == 0:
+            return None
+        uv_layer = me.uv_layers.active.data
+
+        raw_pts = np.array([tuple(C_B2T @ v.co) for v in me.vertices], dtype=np.float32)
+        pb_pts_fit = apply_fit_transform(raw_pts, fit_params)
+        pb_vecs = [Vector(p.tolist()) for p in pb_pts_fit]
+        pb_tris = []
+        pb_uvs = []
+        for p in me.polygons:
+            if len(p.loop_indices) != 3:
+                continue
+            li0, li1, li2 = p.loop_indices
+            pb_tris.append((me.loops[li0].vertex_index, me.loops[li1].vertex_index, me.loops[li2].vertex_index))
+            pb_uvs.append((
+                Vector((float(uv_layer[li0].uv[0]), 1.0 - float(uv_layer[li0].uv[1]), 0.0)),
+                Vector((float(uv_layer[li1].uv[0]), 1.0 - float(uv_layer[li1].uv[1]), 0.0)),
+                Vector((float(uv_layer[li2].uv[0]), 1.0 - float(uv_layer[li2].uv[1]), 0.0)),
+            ))
+        if not pb_tris:
+            return None
+        bvh = BVHTree.FromPolygons(pb_vecs, pb_tris, all_triangles=True)
+    finally:
+        bpy.data.objects.remove(pb_obj, do_unlink=True)
+
+    pb_alb = p6.load_rgba(alb_p)[:, :, :3]
+    met_p = paintpbr_info.get("metallic")
+    rgh_p = paintpbr_info.get("roughness")
+    pb_met = p6.load_rgba(met_p)[:, :, 0] if (met_p and met_p.exists()) else None
+    pb_rgh = p6.load_rgba(rgh_p)[:, :, 0] if (rgh_p and rgh_p.exists()) else None
+
+    # Rasterize 6-panel target at 1024 for fast BVH lookup (~0.4s), then upsample cleanly to albedo_size
+    bake_res = min(1024, albedo_size)
+    v_flat = verts_unique[tris_unique].reshape(-1, 3)
+    n_flat = normals_unique[tris_unique].reshape(-1, 3) if len(normals_unique) == len(verts_unique) else normals_unique
+    uv_flat = corner_uvs.reshape(-1, 2)
+    t_flat = np.arange(len(tris_unique) * 3, dtype=np.int32).reshape(-1, 3)
+    P, _, cov, _, _, _ = p6._rasterize_uv_atlas(v_flat, n_flat, uv_flat, t_flat, bake_res)
+    ys, xs = np.where(cov)
+    if len(ys) == 0:
+        return None
+
+    su = np.zeros(len(ys), dtype=np.float32)
+    sv = np.zeros(len(ys), dtype=np.float32)
+    hit_ok = np.zeros(len(ys), dtype=bool)
+    max_d = 0.08
+    for idx, pt in enumerate(P[ys, xs]):
+        loc, _, fi, dist = bvh.find_nearest(Vector((float(pt[0]), float(pt[1]), float(pt[2]))), max_d)
+        if fi is None:
+            continue
+        t0, t1, t2 = pb_tris[fi]
+        u0, u1, u2 = pb_uvs[fi]
+        uv_q = barycentric_transform(loc, pb_vecs[t0], pb_vecs[t1], pb_vecs[t2], u0, u1, u2)
+        su[idx] = uv_q.x
+        sv[idx] = uv_q.y
+        hit_ok[idx] = True
+
+    out_alb = np.zeros((bake_res, bake_res, 3), dtype=np.float32)
+    out_val = np.zeros((bake_res, bake_res), dtype=bool)
+    ok_idx = np.where(hit_ok)[0]
+    if len(ok_idx) == 0:
+        return None
+
+    y_ok, x_ok = ys[ok_idx], xs[ok_idx]
+    out_alb[y_ok, x_ok] = p6._bilinear_sample(pb_alb, np.mod(su[ok_idx], 1.0), np.mod(sv[ok_idx], 1.0))
+    out_val[y_ok, x_ok] = True
+
+    res_out = {"albedo": out_alb, "valid": out_val}
+    if pb_met is not None:
+        out_m = np.zeros((bake_res, bake_res), dtype=np.float32)
+        out_m[y_ok, x_ok] = p6._bilinear_sample(pb_met, np.mod(su[ok_idx], 1.0), np.mod(sv[ok_idx], 1.0))
+        res_out["metallic"] = out_m
+    if pb_rgh is not None:
+        out_r = np.full((bake_res, bake_res), 0.5, dtype=np.float32)
+        out_r[y_ok, x_ok] = p6._bilinear_sample(pb_rgh, np.mod(su[ok_idx], 1.0), np.mod(sv[ok_idx], 1.0))
+        res_out["roughness"] = out_r
+
+    if bake_res != albedo_size:
+        scale = albedo_size // bake_res
+        res_out["albedo"] = np.repeat(np.repeat(res_out["albedo"], scale, axis=0), scale, axis=1)
+        res_out["valid"] = np.repeat(np.repeat(res_out["valid"], scale, axis=0), scale, axis=1)
+        if "metallic" in res_out:
+            res_out["metallic"] = np.repeat(np.repeat(res_out["metallic"], scale, axis=0), scale, axis=1)
+        if "roughness" in res_out:
+            res_out["roughness"] = np.repeat(np.repeat(res_out["roughness"], scale, axis=0), scale, axis=1)
+    return res_out
+
+
+def extract_6panel_and_project(
+    obj,
+    vid: str,
+    views_dir: Path,
+    body_hex: str,
+    finish: str = "solid",
+    albedo_size: int = 2048,
+    map_size: int = 2048,
+    proj_lo=None,
+    proj_hi=None,
+    paintpbr_info: dict | None = None,
+    fit_params: dict | None = None,
+    debug_sub: str | None = None,
+):
+    """Extract Three.js geometry, compute contiguous 6-panel UVs, blend PaintPBR, and bake PBR WebP maps."""
+    me = obj.data
+    verts_unique = np.array([tuple(C_B2T @ v.co) for v in me.vertices], dtype=np.float32)
+    tri_polys = [p for p in me.polygons if len(p.loop_indices) == 3]
+    tris_unique = np.array(
+        [[me.loops[li].vertex_index for li in p.loop_indices] for p in tri_polys],
+        dtype=np.int32,
+    )
+
+    corner_uvs, zbufs = p6.assign_6panel_uvs(verts_unique, tris_unique, lo=proj_lo, hi=proj_hi)
+
+    has_cn = hasattr(me, "corner_normals")
+    mat_n = C_B2T.to_3x3()
+    verts_c = []
+    nrms_c = []
+    uvs_c = []
+    tris_c = []
+    poly_wv = []
+
+    for fi, p in enumerate(tri_polys):
+        i0 = len(verts_c)
+        pv_list = []
+        for ci, li in enumerate(p.loop_indices):
+            vi = me.loops[li].vertex_index
+            pt = C_B2T @ me.vertices[vi].co
+            src_n = me.corner_normals[li].vector if has_cn else me.vertices[vi].normal
+            nv = (mat_n @ src_n).normalized()
+            uv = corner_uvs[fi, ci]
+            pv_list.append(pt)
+            verts_c.append((float(pt.x), float(pt.y), float(pt.z)))
+            nrms_c.append((float(nv.x), float(nv.y), float(nv.z)))
+            uvs_c.append((float(uv[0]), float(uv[1])))
+        tris_c.append((i0, i0 + 1, i0 + 2))
+        poly_wv.append(pv_list)
+
+    pb_maps = None
+    if paintpbr_info and fit_params is not None:
+        pb_maps = _sample_paintpbr_maps(
+            verts_unique,
+            np.asarray(nrms_c, dtype=np.float32),
+            corner_uvs,
+            tris_unique,
+            paintpbr_info,
+            fit_params,
+            albedo_size,
+        )
+        if pb_maps is not None:
+            print(f"  [{vid}] PaintPBR hybrid baked ({int(pb_maps['valid'].mean()*100)}% texel match)", flush=True)
+
+    dbg_dir = (MAPS_DIR / debug_sub) if debug_sub else (MAPS_DIR / vid)
+    maps = p6.project_vehicle_6view(
+        np.asarray(verts_c, dtype=np.float32),
+        np.asarray(nrms_c, dtype=np.float32),
+        np.asarray(uvs_c, dtype=np.float32),
+        np.asarray(tris_c, dtype=np.int32),
+        views_dir,
+        zbufs=zbufs,
+        albedo_size=albedo_size,
+        map_size=map_size,
+        body_hex=body_hex,
+        finish=finish,
+        paintpbr_maps=pb_maps,
+        debug_dir=dbg_dir,
+        proj_lo=proj_lo,
+        proj_hi=proj_hi,
+    )
+    return verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps
+
+
+def subset_raw_part(name: str, poly_indices: list[int], verts_c, nrms_c, uvs_c, tris_c, mat_spec):
+    from vehicles.core import RawPbrPart
+
+    v_out = []
+    loops_out = []
+    tris_out = []
+    vmap = {}
+
+    for pi in poly_indices:
+        tri = tris_c[pi]
+        new_corners = []
+        for ci in tri:
+            pc = verts_c[ci]
+            p = (float(pc[0]), float(pc[1]), float(pc[2]))
+            nc = nrms_c[ci]
+            n = (float(nc[0]), float(nc[1]), float(nc[2]))
+            uc = uvs_c[ci]
+            u = (float(uc[0]), float(uc[1]))
+            key = (round(p[0], 5), round(p[1], 5), round(p[2], 5))
+            if key not in vmap:
+                vmap[key] = len(v_out)
+                v_out.append(p)
+            vi_new = vmap[key]
+            l_idx = len(loops_out)
+            loops_out.append((vi_new, n, (1.0, 1.0, 1.0, 0.0), u))
+            new_corners.append(l_idx)
+        tris_out.append(tuple(new_corners))
+
+    return RawPbrPart(name, v_out, loops_out, tris_out, material_spec=mat_spec, tint=[])
+
+
+def _build_spatial_tri_adjacency(verts_c, tris_c):
+    """Build edge->triangle adjacency using canonical quantized vertex coordinates (across UV seams)."""
+    sp_map: dict[tuple[int, int, int], int] = {}
+    sp_of_vert: list[int] = []
+    for p in verts_c:
+        key = (int(round(float(p[0]) * 20000.0)), int(round(float(p[1]) * 20000.0)), int(round(float(p[2]) * 20000.0)))
+        sid = sp_map.get(key)
+        if sid is None:
+            sid = len(sp_map)
+            sp_map[key] = sid
+        sp_of_vert.append(sid)
+    edge_polys: dict[tuple[int, int], list[int]] = {}
+    tri_edges: list[list[tuple[int, int]]] = []
+    for pi, tri_i in enumerate(tris_c):
+        s0, s1, s2 = sp_of_vert[tri_i[0]], sp_of_vert[tri_i[1]], sp_of_vert[tri_i[2]]
+        es = [
+            (s0, s1) if s0 < s1 else (s1, s0),
+            (s1, s2) if s1 < s2 else (s2, s1),
+            (s2, s0) if s2 < s0 else (s0, s2),
+        ]
+        tri_edges.append(es)
+        for e in es:
+            edge_polys.setdefault(e, []).append(pi)
+    return tri_edges, edge_polys
+
+
+def _drop_tiny_poly_islands(poly_indices: list[int], tri_edges, edge_polys, min_tris: int = 10) -> list[int]:
+    """Remove disconnected micro-sliver components (< min_tris) when a main body component exists."""
+    if len(poly_indices) < 60:
+        return poly_indices
+    p_set = set(poly_indices)
+    p_nbrs: dict[int, list[int]] = {pi: [] for pi in poly_indices}
+    for pi in poly_indices:
+        for e in tri_edges[pi]:
+            for nb in edge_polys[e]:
+                if nb != pi and nb in p_set:
+                    p_nbrs[pi].append(nb)
+    seen_p: set[int] = set()
+    comps: list[list[int]] = []
+    for s in poly_indices:
+        if s in seen_p:
+            continue
+        comp: list[int] = []
+        stk = [s]
+        seen_p.add(s)
+        while stk:
+            cur = stk.pop()
+            comp.append(cur)
+            for nb in p_nbrs[cur]:
+                if nb not in seen_p:
+                    seen_p.add(nb)
+                    stk.append(nb)
+        comps.append(comp)
+    if not comps or max(len(c) for c in comps) < 60:
+        return poly_indices
+    kept = [pi for c in comps if len(c) >= min_tris for pi in c]
+    return kept if kept else poly_indices
+
+
+def _asset_bbox(A):
+    if not A.V:
+        return [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+    lo = [min(p[i] for p in A.V) for i in range(3)]
+    hi = [max(p[i] for p in A.V) for i in range(3)]
+    return lo, hi
+
+
+def _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m: float = 0.022) -> int:
+    """Delete any procedural interior face protruding outside or grazing the AI vehicle skin so ZERO bars poke out."""
+    it = B.parts.get("interior")
+    if not it or not it.F or not hull_tris:
+        return 0
+    vecs = [Vector(p.tolist()) for p in hull_verts_tj]
+    bvh = BVHTree.FromPolygons(vecs, hull_tris, all_triangles=True)
+    hull_y_min = float(hull_verts_tj[:, 1].min()) if len(hull_verts_tj) else 0.0
+    hull_y_max = float(hull_verts_tj[:, 1].max()) if len(hull_verts_tj) else 1.5
+    upper_y = hull_y_min + 0.55 * max(0.2, hull_y_max - hull_y_min)
+    upper_margin = max(margin_m, 0.045)
+    hull_xs = hull_verts_tj[:, 0]
+    hull_ys = hull_verts_tj[:, 1]
+    hull_zs = hull_verts_tj[:, 2]
+
+    keep_faces = []
+    keep_fmat = []
+    keep_fc = []
+    keep_ff = []
+    keep_ft = []
+    keep_fuv = []
+    keep_flamp = []
+    pruned = 0
+
+    for fi, f in enumerate(it.F):
+        pts = [Vector(it.V[vi]) for vi in f]
+        c = sum(pts, Vector((0, 0, 0))) / max(1, len(pts))
+        # Check face center + every corner vertex against nearest AI hull surface & upper cabin ceiling
+        pokes = False
+        for q in (c, *pts):
+            if q.y <= 0.14:
+                continue
+            is_upper = q.y > upper_y
+            eff_margin = upper_margin if is_upper else margin_m
+            if is_upper:
+                col_mask = (np.abs(hull_xs - q.x) < 0.16) & (np.abs(hull_zs - q.z) < 0.16)
+                if np.any(col_mask) and q.y > float(hull_ys[col_mask].max()) - upper_margin:
+                    pokes = True
+                    break
+            loc, nrm, _, _dist = bvh.find_nearest(q, 2.5)
+            if loc is None:
+                continue
+            signed = (q - loc).dot(nrm)
+            # Keep seat bottoms/floor resting safely; strip protruding high visors, mirrors, pillars, or outer trim
+            if signed > -eff_margin:
+                pokes = True
+                break
+        if pokes:
+            pruned += 1
+            continue
+        keep_faces.append(f)
+        if fi < len(it.fmat):
+            keep_fmat.append(it.fmat[fi])
+        if fi < len(it.fc):
+            keep_fc.append(it.fc[fi])
+        if fi < len(it.ff):
+            keep_ff.append(it.ff[fi])
+        if fi < len(it.ft):
+            keep_ft.append(it.ft[fi])
+        if fi < len(it.fuv):
+            keep_fuv.append(it.fuv[fi])
+        if fi < len(it.flamp):
+            keep_flamp.append(it.flamp[fi])
+
+    it.F = keep_faces
+    if it.fmat:
+        it.fmat = keep_fmat
+    if it.fc:
+        it.fc = keep_fc
+    if it.ff:
+        it.ff = keep_ff
+    if it.ft:
+        it.ft = keep_ft
+    if it.fuv:
+        it.fuv = keep_fuv
+    if it.flamp:
+        it.flamp = keep_flamp
+    return pruned
+
+
+def build_recessed_door_card(
+    name: str,
+    blo: list[float],
+    bhi: list[float],
+    sx: int,
+    y_belt: float,
+    door_polys: list[int],
+    poly_wv,
+    recess_m: float = 0.015,
+):
+    """Build clean dark inner door card strictly recessed (-0.015m) inside actual curved AI door skin."""
+    from vehicles.core import RawPbrPart
+
+    belt_ys = [p.y for pi in door_polys for p in poly_wv[pi] if p.y <= y_belt - 0.02]
+    door_zs = [p.z for pi in door_polys for p in poly_wv[pi] if p.y <= y_belt - 0.02]
+    y0 = max(blo[1] + 0.05, min(belt_ys) + 0.04) if belt_ys else (blo[1] + 0.07)
+    y1 = min(y_belt - 0.025, max(belt_ys) - 0.025) if belt_ys else min(bhi[1] - 0.04, y_belt - 0.03)
+    if y1 <= y0 + 0.08:
+        y0 = blo[1] + 0.07
+        y1 = max(y0 + 0.14, min(y_belt - 0.02, blo[1] + 0.36))
+
+    z0 = max(blo[2] + 0.05, min(door_zs) + 0.04) if door_zs else (blo[2] + 0.06)
+    z1 = min(bhi[2] - 0.05, max(door_zs) - 0.04) if door_zs else (bhi[2] - 0.06)
+    if z1 <= z0 + 0.10:
+        z0, z1 = blo[2] + 0.06, bhi[2] - 0.06
+
+    # Measure strict inner X envelope over all points on the lower door skin (guaranteed no overhang!)
+    skin_xs = [
+        abs(p.x)
+        for pi in door_polys
+        for p in poly_wv[pi]
+        if (y0 <= p.y <= y1) and (z0 <= p.z <= z1)
+    ]
+    base_abs_x = min(skin_xs) if skin_xs else max(abs(blo[0]), abs(bhi[0])) * 0.88
+    x_outer = max(0.45, base_abs_x - recess_m) * sx
+    x_inner = x_outer - sx * 0.022
+
+    V = [
+        (x_inner, y0, z0), (x_inner, y0, z1), (x_inner, y1, z1), (x_inner, y1, z0),
+        (x_outer, y0, z0), (x_outer, y0, z1), (x_outer, y1, z1), (x_outer, y1, z0),
+    ]
+    faces = [
+        ((0, 3, 2, 1), (-sx, 0, 0)),
+        ((4, 5, 6, 7), (sx, 0, 0)),
+        ((0, 1, 5, 4), (0, -1, 0)),
+        ((3, 7, 6, 2), (0, 1, 0)),
+        ((0, 4, 7, 3), (0, 0, -1)),
+        ((1, 2, 6, 5), (0, 0, 1)),
+    ]
+    loops_spec = []
+    tris = []
+    col = (0.10, 0.11, 0.12, 0.0)
+    for quad, nrm in faces:
+        base = len(loops_spec)
+        for vi in quad:
+            loops_spec.append((vi, nrm, col, (0.0, 0.0)))
+        tris.append((base, base + 1, base + 2))
+        tris.append((base, base + 2, base + 3))
+    return RawPbrPart(name, V, loops_spec, tris, material_spec=None, tint=[])
+
+
+def resolve_vehicle_sources(vid: str, mesh_source: str = "auto", use_paintpbr: bool = True):
+    """Resolve raw shape GLB path and optional PaintPBR artifacts for a vehicle ID."""
+    rdir = RAW_DIR / vid
+    candidates = {
+        "hy3d_mv": ("shape_mv.glb",),
+        "trellis": ("trellis.glb",),
+        "hy3d_21": ("shape.glb", "textured.glb"),
+        "auto": ("shape_mv.glb", "trellis.glb", "shape.glb", "textured.glb"),
+    }.get(mesh_source, ("shape_mv.glb", "shape.glb", "textured.glb"))
+
+    raw_glb = None
+    for name in candidates:
+        cand = rdir / name
+        if cand.exists():
+            raw_glb = cand
+            break
+
+    paintpbr_info = None
+    if use_paintpbr and mesh_source != "trellis":
+        pb_glb = rdir / "paintpbr_textured.glb"
+        pb_alb = rdir / "paintpbr_albedo.png"
+        if pb_glb.exists() and pb_alb.exists():
+            paintpbr_info = {
+                "mesh": pb_glb,
+                "albedo": pb_alb,
+                "metallic": rdir / "paintpbr_metallic.png",
+                "roughness": rdir / "paintpbr_roughness.png",
+            }
+    return raw_glb, paintpbr_info
+
+
+def _detect_beltline_y(fitted_tj, hw: float, H_m: float, door_boxes: dict) -> float:
+    """Estimate accurate glass beltline Y by inspecting cabin taper and vehicle height."""
+    # Procedural door boxes include full window frame height; cabin shoulder is lower (~58-63% of H_m)
+    # Sample side greenhouse profile in passenger cabin [-0.25*L .. +0.20*L]
+    zs = fitted_tj[:, 2]
+    z_lo, z_hi = float(zs.min()), float(zs.max())
+    L = max(0.5, z_hi - z_lo)
+    cab = fitted_tj[(zs > z_lo + 0.28 * L) & (zs < z_hi - 0.30 * L)]
+    if len(cab) > 100:
+        ys = np.linspace(H_m * 0.45, H_m * 0.85, 16)
+        widths = []
+        for yv in ys:
+            band = cab[(cab[:, 1] >= yv - 0.03) & (cab[:, 1] <= yv + 0.03)]
+            widths.append(float(np.percentile(np.abs(band[:, 0]), 95)) if len(band) > 12 else hw)
+        # First height above 50% H_m where body shoulder begins tapering inward sharply marks the beltline
+        base_w = max(widths[:5]) if len(widths) >= 5 else hw
+        for yv, wv in zip(ys[3:], widths[3:]):
+            if wv < base_w * 0.90:
+                return float(max(0.66, min(H_m * 0.67, yv - 0.02)))
+    return float(max(0.68, min(H_m * 0.63, H_m * 0.61)))
+
+
+def _detect_underbody_slab_y(obj, L_m: float, max_slab_y: float = 0.20) -> float:
+    """Detect Hy3D studio ground/turntable slab below the real chassis clearance and return cut height Y."""
+    bm_chk = bmesh.new()
+    bm_chk.from_mesh(obj.data)
+    b2t3_chk = C_B2T.to_3x3()
+    n_bins = 12
+    flat_bins = [0] * n_bins
+    for f in bm_chk.faces:
+        c = C_B2T @ f.calc_center_median()
+        if abs(c.z) < L_m * 0.45 and 0.0 <= c.y < n_bins * 0.02:
+            if abs((b2t3_chk @ f.normal).y) > 0.55:
+                bi = min(n_bins - 1, max(0, int(c.y / 0.02)))
+                flat_bins[bi] += 1
+    bm_chk.free()
+
+    low_max = min(8, n_bins)
+    if sum(flat_bins[:low_max]) <= 350:
+        return -1.0
+    peak_i = max(range(low_max), key=lambda i: flat_bins[i])
+    top_bin = min(n_bins - 1, max(peak_i + 1, int(round(max_slab_y / 0.02)) - 1))
+    valley_i = min(range(peak_i + 1, top_bin + 1), key=lambda i: flat_bins[i])
+    return max(0.10, min(max_slab_y, (valley_i + 0.5) * 0.02))
+
+
+def _is_underbody_slab_face(
+    pts_v,
+    L_m: float,
+    hw: float,
+    y_tray_cut: float,
+    y_abs_min: float = 0.085,
+    y_flat_max: float = 0.15,
+) -> bool:
+    """Return True for ground-hugging bases or near-horizontal underbody slabs across the full vehicle footprint."""
+    c = sum(pts_v, Vector((0, 0, 0))) / max(1, len(pts_v))
+    if c.y < y_abs_min:
+        return True
+    slab_ceil = max(y_tray_cut, y_flat_max) if y_tray_cut > 0.0 else y_flat_max
+    if c.y >= slab_ceil:
+        return False
+    if abs(c.x) > hw * 1.15 or abs(c.z) > L_m * 0.55:
+        return False
+    ny_abs = 0.0
+    if len(pts_v) >= 3:
+        fn = (pts_v[1] - pts_v[0]).cross(pts_v[2] - pts_v[0])
+        ln = fn.length
+        if ln > 1e-6:
+            ny_abs = abs(fn.y / ln)
+    return ny_abs > 0.42 or (y_tray_cut > 0.0 and c.y < y_tray_cut and abs(c.z) < L_m * 0.44)
+
+
+def build_car_photoreal(
+    B,
+    sp: dict,
+    *,
+    mesh_source: str = "auto",
+    use_paintpbr: bool = True,
+    albedo_size: int = 2048,
+    map_size: int = 2048,
+    debug_sub: str | None = None,
+):
+    """Build photoreal hybrid car with zero poking struts, crisp openable doors/trunk, and recessed door cards."""
+    from vehicles.builders_cars import build_car
+
+    vid = sp["id"]
+    raw_glb, paintpbr_info = resolve_vehicle_sources(vid, mesh_source=mesh_source, use_paintpbr=use_paintpbr)
+    views_dir = INPUTS_DIR / vid
+    if raw_glb is None or not raw_glb.exists() or not (views_dir / "left.png").exists():
+        build_car(B, sp)
+        return
+
+    L_m, W_m, H_m = [float(x) for x in sp["dims_m"]]
+    hw = W_m * 0.5
+    paint_spec = sp["paints"][0]
+    body_hex = paint_spec["hex"]
+    finish = paint_spec.get("finish", "solid")
+
+    obj = load_raw_mesh(raw_glb)
+    strip_hy3d_base_plate(obj)
+    verts_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
+    fitted_tj, orient_sc, fit_params = auto_orient_and_fit(
+        verts_tj, views_dir, (L_m, W_m, H_m), return_fit=True
+    )
+    if orient_sc < 0.45:
+        print(f"  [SKIP] {vid} orient_score={orient_sc:.3f} < 0.45 -> keeping procedural clearcoat", flush=True)
+        bpy.data.objects.remove(obj, do_unlink=True)
+        build_car(B, sp)
+        return
+
+    build_car(B, sp)
+
+    # Wheelbase Z nudge so AI wheel wells register cleanly with B.wheels
+    zf_spec = next((w["pos"][2] for w in B.wheels if w["name"] == "wheel_fl"), L_m * 0.30)
+    zr_spec = next((w["pos"][2] for w in B.wheels if w["name"] == "wheel_rl"), -L_m * 0.30)
+    wr_f = next((w["r"] for w in B.wheels if w["name"] == "wheel_fl"), 0.32)
+
+    low_outer = fitted_tj[(fitted_tj[:, 1] < wr_f * 0.72) & (np.abs(fitted_tj[:, 0]) > hw * 0.60)]
+    if len(low_outer) > 30:
+        f_pts = low_outer[low_outer[:, 2] > 0]
+        r_pts = low_outer[low_outer[:, 2] < 0]
+        if len(f_pts) > 10 and len(r_pts) > 10:
+            dz_f = zf_spec - float(np.median(f_pts[:, 2]))
+            dz_r = zr_spec - float(np.median(r_pts[:, 2]))
+            dz = max(-0.08, min(0.08, 0.5 * (dz_f + dz_r)))
+            fitted_tj[:, 2] += dz
+            fit_params["dz"] = dz
+
+    full_lo = fitted_tj.min(axis=0)
+    full_hi = fitted_tj.max(axis=0)
+    for i, v in enumerate(obj.data.vertices):
+        v.co = C_T2B @ Vector(fitted_tj[i].tolist())
+    obj.data.update()
+
+    # Prune ALL procedural interior struts/pillars poking outside or grazing the AI hull
+    hull_tris = [tuple(p.vertices) for p in obj.data.polygons if len(p.vertices) == 3]
+    pruned = _prune_interior_protrusions(B, fitted_tj, hull_tris, margin_m=0.022)
+    if pruned:
+        print(f"  [{vid}] pruned {pruned} poking interior faces", flush=True)
+
+    # Record procedural door/trunk boxes and strip ALL procedural outer door/window shells & frame struts
+    door_boxes: dict[str, tuple[list[float], list[float]]] = {}
+    for ph in B.pivots:
+        if ph.name.startswith(("door_", "trunk")):
+            if ph.name in ph.parts:
+                door_boxes[ph.name] = _asset_bbox(ph.parts[ph.name])
+            elif ph.parts:
+                door_boxes[ph.name] = _asset_bbox(next(iter(ph.parts.values())))
+            for k in list(ph.parts):
+                ph.parts[k].F = []
+
+    wr_min = min((float(w["r"]) for w in B.wheels), default=0.32)
+    y_tray_cut = _detect_underbody_slab_y(obj, L_m, max_slab_y=min(0.20, wr_min * 0.58))
+    if y_tray_cut > 0.0:
+        print(f"  [{vid}] detected underbody turntable slab -> stripping y<{y_tray_cut:.3f}m", flush=True)
+
+    # Tuck procedural wheels slightly inward when AI fender arches taper below spec hub+width
+    for w in B.wheels:
+        wx, wy, wz = w["pos"]
+        wr = float(w["r"])
+        ww = float(w.get("w") or 0.24)
+        side = 1.0 if wx >= 0 else -1.0
+        near = fitted_tj[
+            (np.abs(fitted_tj[:, 2] - wz) < wr * 0.95)
+            & (fitted_tj[:, 1] > wy + wr * 0.35)
+            & (fitted_tj[:, 1] < wy + wr + 0.16)
+            & (fitted_tj[:, 0] * side > 0.35 * hw)
+        ]
+        if len(near) >= 12:
+            ai_fender_x = float(np.quantile(near[:, 0] * side, 0.95))
+            wheel_outer_x = abs(wx) + ww * 0.5
+            if wheel_outer_x > ai_fender_x - 0.012:
+                inward = min(0.16, wheel_outer_x - (ai_fender_x - 0.012))
+                new_abs_x = max(0.45 * hw, abs(wx) - inward)
+                w["pos"] = (side * new_abs_x, wy, wz)
+
+    wheel_wells = [(w["pos"], w["r"]) for w in B.wheels]
+    max_wy = max((wp[1] + r for wp, r in wheel_wells), default=0.72)
+
+    y_car_flat_max = 0.15 if H_m < 1.60 else 0.19
+
+    def _in_wheel_well(pts_v) -> bool:
+        if _is_underbody_slab_face(pts_v, L_m, hw, y_tray_cut, y_abs_min=0.085, y_flat_max=y_car_flat_max):
+            return True
+        c = sum(pts_v, Vector((0, 0, 0))) / max(1, len(pts_v))
+        if abs(c.x) < hw * 0.54 or c.y > (max_wy + 0.06):
+            return False
+        for wp, r in wheel_wells:
+            if (c.x * wp[0] > 0) and abs(c.x) > (abs(wp[0]) - 0.20) and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + 0.036):
+                return True
+        return False
+
+    y_belt = _detect_beltline_y(fitted_tj, hw, H_m, door_boxes)
+    y_roof = H_m * 0.90
+    y_roof_glass = H_m * 0.962
+    x_pillar = hw * 0.68
+
+    bisect_planes = []
+    seen_z = set()
+    has_split_trunk = False
+    ai_rear_min_z = float(full_lo[2])
+    for pname, (blo, bhi) in door_boxes.items():
+        if pname.startswith("trunk"):
+            zv = round(max(bhi[2] - 0.04, ai_rear_min_z + 0.06), 3)
+            if zv not in seen_z:
+                seen_z.add(zv)
+                bisect_planes.append((Vector((0.0, 0.0, zv)), Vector((0, 0, 1))))
+            if pname in ("trunk_l", "trunk_r"):
+                has_split_trunk = True
+        else:
+            for zv in (round(blo[2] + 0.025, 3), round(bhi[2] - 0.025, 3)):
+                if zv not in seen_z:
+                    seen_z.add(zv)
+                    bisect_planes.append((Vector((0.0, 0.0, zv)), Vector((0, 0, 1))))
+    if has_split_trunk:
+        bisect_planes.append((Vector((0.0, 0.0, 0.0)), Vector((1, 0, 0))))
+    for y_cut in (round(y_belt, 3), round(y_roof, 3), round(y_roof_glass, 3)):
+        bisect_planes.append((Vector((0.0, y_cut, 0.0)), Vector((0, 1, 0))))
+    for x_cut in (round(x_pillar, 3), -round(x_pillar, 3)):
+        bisect_planes.append((Vector((x_cut, 0.0, 0.0)), Vector((1, 0, 0))))
+
+    clean_smooth_decimate(
+        obj,
+        _in_wheel_well,
+        target_tris=26000,
+        smooth_iters=2,
+        smooth_factor=0.30,
+        bisect_planes=bisect_planes,
+    )
+    verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps = extract_6panel_and_project(
+        obj,
+        vid,
+        views_dir,
+        body_hex,
+        finish=finish,
+        albedo_size=albedo_size,
+        map_size=map_size,
+        proj_lo=full_lo,
+        proj_hi=full_hi,
+        paintpbr_info=paintpbr_info,
+        fit_params=fit_params,
+        debug_sub=debug_sub or vid,
+    )
+    bpy.data.objects.remove(obj, do_unlink=True)
+
+    dbg_tag = debug_sub or vid
+    albedo_arr = None
+    albedo_png = MAPS_DIR / dbg_tag / "albedo.png"
+    if albedo_png.exists():
+        albedo_arr = p6.load_rgba(albedo_png)[:, :, :3]
+
+    body_c = np.array(_hex_to_rgb01(body_hex), dtype=np.float32)
+    body_sat = float((body_c.max() - body_c.min()) / max(float(body_c.max()), 1e-4))
+    all_door_zs = [(blo[2], bhi[2]) for k, (blo, bhi) in door_boxes.items() if k.startswith("door_")]
+    z_side_min = min((z0 for z0, _ in all_door_zs), default=-L_m * 0.25) + 0.04
+    z_side_max = max((z1 for _, z1 in all_door_zs), default=L_m * 0.16) - 0.04
+    z_ws_f = min(L_m * 0.28, z_side_max + 0.56)
+    z_ws_r = max(-0.20, z_side_max - 0.68)
+    z_rw_b = max(-L_m * 0.43, z_side_min - 0.78)
+    z_rw_f = min(0.20, z_side_min + 0.10)
+    # Include fixed rear quarter windows behind front doors (2-door SUVs/hatchbacks like VF3)
+    # without slicing into rear curved D-pillar structural trim on large SUVs
+    z_side_glass_b = max(z_rw_b + 0.08, min(z_side_min - 0.04, -L_m * 0.345))
+    z_side_glass_f = min(z_ws_f - 0.10, max(z_side_max, z_ws_r + 0.04))
+
+    def _is_glass_point(vx: float, vy: float, vz: float, vny_abs: float, u_val: float, v_val: float) -> bool:
+        if vy < y_belt + 0.015 or vy > y_roof_glass or abs(vx) > hw * 0.87:
+            return False
+        x_slope = (hw * 0.84) - 0.06 * max(0.0, vy - y_belt)
+        in_ws = (z_ws_r <= vz <= z_ws_f - 0.020) and abs(vx) < x_slope and (0.18 < vny_abs < 0.92)
+        in_rw = (z_rw_b + 0.015 <= vz <= z_rw_f) and abs(vx) < (x_slope - 0.015) and (0.20 < vny_abs < 0.91)
+        is_quarter = vz < z_side_min
+        max_side_y = min(y_roof_glass - 0.025, y_belt + 0.82 * max(0.20, y_roof_glass - y_belt)) if is_quarter else (y_roof_glass - 0.020)
+        max_side_ny = 0.48 if is_quarter else 0.60
+        min_side_x = x_pillar + (0.022 if is_quarter else 0.010)
+        in_side = (z_side_glass_b <= vz <= z_side_glass_f) and abs(vx) > min_side_x and (y_belt + 0.015 <= vy <= max_side_y) and vny_abs < max_side_ny
+        if not (in_ws or in_rw or in_side):
+            return False
+        if albedo_arr is not None:
+            ih, iw = albedo_arr.shape[:2]
+            col = albedo_arr[min(ih - 1, max(0, int((1.0 - v_val) * (ih - 1)))), min(iw - 1, max(0, int(u_val * (iw - 1))))]
+            mx, mn = float(col.max()), float(col.min())
+            sat = (mx - mn) / max(mx, 1e-4)
+            lum = float(0.2126 * col[0] + 0.7152 * col[1] + 0.0722 * col[2])
+            deep_win = (in_ws or in_rw) and abs(vx) < (x_slope - 0.055) and (y_belt + 0.035 <= vy <= y_roof_glass - 0.025) and (0.20 < vny_abs < 0.92)
+            # Preserve dark black outer rubber seals, B-pillars & C-pillar trim cleanly
+            if lum < (0.14 if deep_win else 0.165):
+                return False
+            if (not deep_win) and (lum > 0.78 and sat < 0.16):
+                return False
+            sat_lim = 0.28 if deep_win else 0.15
+            dist_lim = 0.20 if deep_win else 0.26
+            if body_sat > 0.18 and (sat > sat_lim or float(np.linalg.norm(col - body_c)) < dist_lim):
+                return False
+            if (not deep_win) and body_sat <= 0.18:
+                if lum > 0.58 and sat < 0.15:
+                    return False
+        return True
+
+    # Build canonical spatial vertex IDs so conformant edge splits & 1-ring smoothing work across unwelded UV seams
+    verts_l = [verts_c[i] for i in range(len(verts_c))]
+    nrms_l = [nrms_c[i] for i in range(len(nrms_c))]
+    uvs_l = [uvs_c[i] for i in range(len(uvs_c))]
+    tris_l = [tuple(int(x) for x in t) for t in tris_c]
+    sp_map: dict[tuple[int, int, int], int] = {}
+    sp_of_vert: list[int] = []
+    for p in verts_l:
+        key = (int(round(float(p[0]) * 20000.0)), int(round(float(p[1]) * 20000.0)), int(round(float(p[2]) * 20000.0)))
+        sid = sp_map.get(key)
+        if sid is None:
+            sid = len(sp_map)
+            sp_map[key] = sid
+        sp_of_vert.append(sid)
+    next_sp_id = len(sp_map)
+
+    def _v_is_glass(vi: int) -> bool:
+        p = verts_l[vi]
+        n = nrms_l[vi]
+        uv = uvs_l[vi]
+        return _is_glass_point(float(p[0]), float(p[1]), float(p[2]), abs(float(n[1])), float(uv[0]), float(uv[1]))
+
+    for _pass in range(3):
+        v_gf = [_v_is_glass(vi) for vi in range(len(verts_l))]
+        split_sp_edges: set[tuple[int, int]] = set()
+        for i0, i1, i2 in tris_l:
+            cnt = int(v_gf[i0]) + int(v_gf[i1]) + int(v_gf[i2])
+            if 0 < cnt < 3:
+                for a, b in ((i0, i1), (i1, i2), (i2, i0)):
+                    sa, sb = sp_of_vert[a], sp_of_vert[b]
+                    if sa != sb:
+                        split_sp_edges.add((sa, sb) if sa < sb else (sb, sa))
+        if not split_sp_edges:
+            break
+        sp_mid_map: dict[tuple[int, int], int] = {}
+        split_corner_edges: dict[tuple[int, int], int] = {}
+        for i0, i1, i2 in tris_l:
+            for a, b in ((i0, i1), (i1, i2), (i2, i0)):
+                sa, sb = sp_of_vert[a], sp_of_vert[b]
+                sek = (sa, sb) if sa < sb else (sb, sa)
+                if sek not in split_sp_edges:
+                    continue
+                ek = (a, b) if a < b else (b, a)
+                if ek not in split_corner_edges:
+                    sid_m = sp_mid_map.get(sek)
+                    if sid_m is None:
+                        sid_m = next_sp_id
+                        next_sp_id += 1
+                        sp_mid_map[sek] = sid_m
+                    pa, pb = verts_l[a], verts_l[b]
+                    na, nb = nrms_l[a], nrms_l[b]
+                    ua, ub = uvs_l[a], uvs_l[b]
+                    nx = 0.5 * (na[0] + nb[0])
+                    ny = 0.5 * (na[1] + nb[1])
+                    nz = 0.5 * (na[2] + nb[2])
+                    nl = max(1e-8, math.sqrt(nx * nx + ny * ny + nz * nz))
+                    idx_m = len(verts_l)
+                    verts_l.append(np.array([0.5 * (pa[0] + pb[0]), 0.5 * (pa[1] + pb[1]), 0.5 * (pa[2] + pb[2])], dtype=np.float32))
+                    nrms_l.append(np.array([nx / nl, ny / nl, nz / nl], dtype=np.float32))
+                    uvs_l.append(np.array([0.5 * (ua[0] + ub[0]), 0.5 * (ua[1] + ub[1])], dtype=np.float32))
+                    sp_of_vert.append(sid_m)
+                    split_corner_edges[ek] = idx_m
+        new_tris = []
+        for i0, i1, i2 in tris_l:
+            m01 = split_corner_edges.get((i0, i1) if i0 < i1 else (i1, i0))
+            m12 = split_corner_edges.get((i1, i2) if i1 < i2 else (i2, i1))
+            m20 = split_corner_edges.get((i2, i0) if i2 < i0 else (i0, i2))
+            hit = (m01 is not None) + (m12 is not None) + (m20 is not None)
+            if hit == 0:
+                new_tris.append((i0, i1, i2))
+            elif hit == 3:
+                new_tris.extend(((i0, m01, m20), (m01, i1, m12), (m20, m12, i2), (m01, m12, m20)))
+            elif hit == 1:
+                if m01 is not None:
+                    new_tris.extend(((i0, m01, i2), (m01, i1, i2)))
+                elif m12 is not None:
+                    new_tris.extend(((i0, i1, m12), (i0, m12, i2)))
+                else:
+                    new_tris.extend(((i0, i1, m20), (m20, i1, i2)))
+            else:
+                if m01 is None:
+                    a, b, c, mab, mbc, mca = i0, i1, i2, None, m12, m20
+                elif m12 is None:
+                    a, b, c, mab, mbc, mca = i1, i2, i0, None, m20, m01
+                else:
+                    a, b, c, mab, mbc, mca = i2, i0, i1, None, m01, m12
+                new_tris.extend(((a, b, mbc), (a, mbc, mca), (mca, mbc, c)))
+        tris_l = new_tris
+
+    verts_c = [(float(v[0]), float(v[1]), float(v[2])) for v in verts_l]
+    nrms_c = [(float(n[0]), float(n[1]), float(n[2])) for n in nrms_l]
+    uvs_c = [(float(u[0]), float(u[1])) for u in uvs_l]
+    tris_c = tris_l
+    poly_wv = [
+        [Vector(verts_c[i0]), Vector(verts_c[i1]), Vector(verts_c[i2])]
+        for i0, i1, i2 in tris_l
+    ]
+
+    body_polys = []
+    glass_polys = []
+    part_polys = {k: [] for k in door_boxes}
+    part_glass = {k: [] for k in door_boxes if k.startswith(("door_", "trunk"))}
+
+    n_polys = len(poly_wv)
+    glass_flags = [False] * n_polys
+    tri_is_painted = [False] * n_polys
+    v_gf_final = [_v_is_glass(vi) for vi in range(len(verts_l))]
+    ih_a, iw_a = albedo_arr.shape[:2] if albedo_arr is not None else (0, 0)
+    for pi, pvs in enumerate(poly_wv):
+        cx = sum(p.x for p in pvs) / 3.0
+        cy = sum(p.y for p in pvs) / 3.0
+        cz = sum(p.z for p in pvs) / 3.0
+        tri_i = tris_c[pi]
+        ny_avg = abs(sum(nrms_c[ci][1] for ci in tri_i) / 3.0)
+        u_m = sum(float(uvs_c[ci][0]) for ci in tri_i) / 3.0
+        v_m = sum(float(uvs_c[ci][1]) for ci in tri_i) / 3.0
+        if albedo_arr is not None and body_sat > 0.18:
+            col_m = albedo_arr[min(ih_a - 1, max(0, int((1.0 - v_m) * (ih_a - 1)))), min(iw_a - 1, max(0, int(u_m * (iw_a - 1))))]
+            sat_m = (float(col_m.max()) - float(col_m.min())) / max(float(col_m.max()), 1e-4)
+            tri_is_painted[pi] = sat_m > 0.28 or float(np.linalg.norm(col_m - body_c)) < 0.22
+        c_hit = _is_glass_point(cx, cy, cz, ny_avg, u_m, v_m)
+        v_cnt = int(v_gf_final[tri_i[0]]) + int(v_gf_final[tri_i[1]]) + int(v_gf_final[tri_i[2]])
+        glass_flags[pi] = c_hit and (v_cnt >= 2)
+
+    # 1-ring spatial-edge neighbor majority smooth removes isolated sawtooth teeth across UV seams cleanly
+    edge_polys: dict[tuple[int, int], list[int]] = {}
+    tri_edges: list[list[tuple[int, int]]] = []
+    for pi, tri_i in enumerate(tris_c):
+        s0, s1, s2 = sp_of_vert[tri_i[0]], sp_of_vert[tri_i[1]], sp_of_vert[tri_i[2]]
+        es = [
+            (s0, s1) if s0 < s1 else (s1, s0),
+            (s1, s2) if s1 < s2 else (s2, s1),
+            (s2, s0) if s2 < s0 else (s0, s2),
+        ]
+        tri_edges.append(es)
+        for e in es:
+            edge_polys.setdefault(e, []).append(pi)
+    for _ in range(3):
+        nxt_flags = list(glass_flags)
+        for pi in range(n_polys):
+            nbrs = [np_ for e in tri_edges[pi] for np_ in edge_polys[e] if np_ != pi]
+            if len(nbrs) >= 2:
+                g_cnt = sum(1 for np_ in nbrs if glass_flags[np_])
+                if g_cnt * 2 > len(nbrs):
+                    nxt_flags[pi] = True
+                elif g_cnt * 2 < len(nbrs):
+                    nxt_flags[pi] = False
+        glass_flags = nxt_flags
+
+    # Connected-component glass hole-fill & stray-speck purge over true spatial adjacency:
+    # only fills small non-painted holes strictly enclosed (>=72% perimeter) inside glass windows
+    tri_cy = [sum(p.y for p in pvs) / 3.0 for pvs in poly_wv]
+    tri_adj = [set(np_ for e in tri_edges[pi] for np_ in edge_polys[e] if np_ != pi) for pi in range(n_polys)]
+    seen = [False] * n_polys
+    for start in range(n_polys):
+        if seen[start]:
+            continue
+        target = glass_flags[start]
+        comp = []
+        stack = [start]
+        seen[start] = True
+        min_cy = tri_cy[start]
+        touches_body_belt = False
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            if tri_cy[cur] < y_belt + 0.015:
+                touches_body_belt = True
+            if tri_cy[cur] < min_cy:
+                min_cy = tri_cy[cur]
+            for nb in tri_adj[cur]:
+                if not seen[nb] and glass_flags[nb] == target:
+                    seen[nb] = True
+                    stack.append(nb)
+        if target and len(comp) < 28:
+            for pi in comp:
+                glass_flags[pi] = False
+        elif (not target) and (not touches_body_belt) and min_cy >= y_belt + 0.025 and len(comp) < 90:
+            comp_set = set(comp)
+            b_nbrs = [nb for pi in comp for nb in tri_adj[pi] if nb not in comp_set]
+            border_glass_frac = (sum(1 for nb in b_nbrs if glass_flags[nb]) / len(b_nbrs)) if b_nbrs else 0.0
+            painted_frac = sum(1 for pi in comp if tri_is_painted[pi]) / max(1, len(comp))
+            mean_ny = sum(abs(sum(nrms_c[ci][1] for ci in tris_c[pi]) / 3.0) for pi in comp) / max(1, len(comp))
+            if border_glass_frac >= 0.72 and painted_frac <= 0.35 and mean_ny < 0.80:
+                for pi in comp:
+                    glass_flags[pi] = True
+
+    for pi, pvs in enumerate(poly_wv):
+        cx = sum(p.x for p in pvs) / 3.0
+        cy = sum(p.y for p in pvs) / 3.0
+        cz = sum(p.z for p in pvs) / 3.0
+        is_g = glass_flags[pi]
+
+        assigned = False
+        for pname, (blo, bhi) in door_boxes.items():
+            if pname.startswith("trunk"):
+                max_w = max(abs(blo[0]), abs(bhi[0])) * 0.88
+                if pname == "trunk_l":
+                    x_ok = 0.0 <= cx < max_w
+                elif pname == "trunk_r":
+                    x_ok = -max_w < cx < 0.0
+                else:
+                    x_ok = abs(cx) < max_w
+                tr_z_cut = max(bhi[2] - 0.04, ai_rear_min_z + 0.06)
+                if x_ok and cz <= tr_z_cut and cy >= blo[1] + 0.04:
+                    if is_g and pname in part_glass:
+                        part_glass[pname].append(pi)
+                    else:
+                        part_polys[pname].append(pi)
+                    assigned = True
+                    break
+            else:
+                sx = 1 if "l" in pname.split("_")[1] else -1
+                in_side = (cx > x_pillar) if sx > 0 else (cx < -x_pillar)
+                if in_side and (blo[2] + 0.025 <= cz <= bhi[2] - 0.025) and (blo[1] + 0.02 <= cy <= bhi[1] - 0.01):
+                    if is_g and pname in part_glass:
+                        part_glass[pname].append(pi)
+                    else:
+                        part_polys[pname].append(pi)
+                    assigned = True
+                    break
+        if assigned:
+            continue
+        if is_g:
+            glass_polys.append(pi)
+        else:
+            body_polys.append(pi)
+
+    mat_spec = {
+        "albedo_bytes": maps["albedo"],
+        "orm_bytes": maps["orm"],
+        "normal_bytes": maps["normal"],
+        "mime": "image/webp",
+        "roughness": 1.0,
+        "metalness": 1.0,
+        "double_sided": True,
+        "name": f"{vid}_pbr",
+        "key": f"{vid}_pbr",
+    }
+
+    body_polys = _drop_tiny_poly_islands(body_polys, tri_edges, edge_polys, min_tris=10)
+    glass_polys = _drop_tiny_poly_islands(glass_polys, tri_edges, edge_polys, min_tris=10)
+    for k in list(part_polys):
+        part_polys[k] = _drop_tiny_poly_islands(part_polys[k], tri_edges, edge_polys, min_tris=10)
+    for k in list(part_glass):
+        part_glass[k] = _drop_tiny_poly_islands(part_glass[k], tri_edges, edge_polys, min_tris=10)
+
+    B.parts["body"] = subset_raw_part(f"{vid}_body", body_polys, verts_c, nrms_c, uvs_c, tris_c, mat_spec)
+    if glass_polys:
+        B.parts["glass"] = subset_raw_part(f"{vid}_glass", glass_polys, verts_c, nrms_c, uvs_c, tris_c, None)
+
+    for ph in B.pivots:
+        pname = ph.name
+        if pname in part_polys and part_polys[pname]:
+            ph.parts[f"{pname}_pbr"] = subset_raw_part(f"{vid}_{pname}_pbr", part_polys[pname], verts_c, nrms_c, uvs_c, tris_c, mat_spec)
+            if pname.startswith("door_") and pname in door_boxes:
+                blo, bhi = door_boxes[pname]
+                sx = 1 if "l" in pname.split("_")[1] else -1
+                ph.parts[f"{pname}_card"] = build_recessed_door_card(
+                    f"{vid}_{pname}_card", blo, bhi, sx, y_belt, part_polys[pname], poly_wv, recess_m=0.015
+                )
+        if pname in part_glass and part_glass[pname]:
+            ph.parts[f"{pname}_glass"] = subset_raw_part(f"{vid}_{pname}_glass", part_glass[pname], verts_c, nrms_c, uvs_c, tris_c, None)
+
+    print(
+        f"  [{vid}] body={len(body_polys)} glass={len(glass_polys)} "
+        f"doors={ {k: len(v) for k, v in part_polys.items()} } "
+        f"tex=({len(maps['albedo'])//1024}K/{len(maps['orm'])//1024}K/{len(maps['normal'])//1024}K WebP)",
+        flush=True,
+    )
+
+
+def build_2w_photoreal(
+    B,
+    sp: dict,
+    *,
+    mesh_source: str = "auto",
+    use_paintpbr: bool = True,
+    albedo_size: int = 2048,
+    map_size: int = 2048,
+    debug_sub: str | None = None,
+):
+    """Build photoreal motorbike/scooter: keep crisp Blender Hard-Surface wheels/rotors/forks/bars/mirrors + AI fairing."""
+    from vehicles.builders_2w import build_2w
+
+    vid = sp["id"]
+    raw_glb, paintpbr_info = resolve_vehicle_sources(vid, mesh_source=mesh_source, use_paintpbr=use_paintpbr)
+    views_dir = INPUTS_DIR / vid
+    if raw_glb is None or not raw_glb.exists() or not (views_dir / "left.png").exists():
+        build_2w(B, sp)
+        return
+
+    L_m, W_m, H_m = [float(x) for x in sp["dims_m"]]
+    paint_spec = sp["paints"][0]
+    body_hex = paint_spec["hex"]
+    finish = paint_spec.get("finish", "solid")
+
+    obj = load_raw_mesh(raw_glb)
+    strip_hy3d_base_plate(obj)
+    verts_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
+    h_ov = 1.24 if vid == "yamaha_exciter" else H_m * 1.14
+    fitted_tj, orient_sc, fit_params = auto_orient_and_fit(
+        verts_tj, views_dir, (L_m, W_m, H_m), height_override=h_ov, return_fit=True
+    )
+    if orient_sc < 0.45:
+        print(f"  [SKIP] {vid} orient_score={orient_sc:.3f} < 0.45 -> keeping procedural clearcoat", flush=True)
+        bpy.data.objects.remove(obj, do_unlink=True)
+        build_2w(B, sp)
+        return
+
+    build_2w(B, sp)
+    wf = next(w for w in B.wheels if w["name"] == "wheel_f")
+    wr = next(w for w in B.wheels if w["name"] == "wheel_r")
+    wf_pos, wf_r = wf["pos"], wf["r"]
+    wr_pos, wr_r = wr["pos"], wr["r"]
+
+    f_zone = fitted_tj[(fitted_tj[:, 2] > 0.22) & (fitted_tj[:, 1] < wf_r + 0.08) & (np.abs(fitted_tj[:, 0]) < 0.10)]
+    r_zone = fitted_tj[(fitted_tj[:, 2] < -0.22) & (fitted_tj[:, 1] < wr_r + 0.08) & (np.abs(fitted_tj[:, 0]) < 0.10)]
+    if len(f_zone) > 30 and len(r_zone) > 30:
+        zf_ai = float(np.median(f_zone[:, 2]))
+        zr_ai = float(np.median(r_zone[:, 2]))
+        wb_ai = zf_ai - zr_ai
+        if wb_ai > 0.78:
+            z_scale = max(0.84, min(1.18, (wf_pos[2] - wr_pos[2]) / wb_ai))
+            fitted_tj[:, 2] = (fitted_tj[:, 2] - zr_ai) * z_scale + wr_pos[2]
+            fit_params["zr_ai"] = zr_ai
+            fit_params["wr_z"] = wr_pos[2]
+            fit_params["z_scale"] = z_scale
+
+    full_lo = fitted_tj.min(axis=0)
+    full_hi = fitted_tj.max(axis=0)
+    for i, v in enumerate(obj.data.vertices):
+        v.co = C_T2B @ Vector(fitted_tj[i].tolist())
+    obj.data.update()
+
+    steer_pos = Vector(B.steer["pos"]) if B.steer else Vector((0.0, 0.85, 0.36))
+    rake = abs(float(B.steer["rake"][0] if isinstance(B.steer["rake"], (tuple, list)) else B.steer["rake"])) if B.steer else 0.34
+    tan_rake = math.tan(rake)
+
+    # Strip ALL AI wheel/tire/disc blobs AND ALL AI telescopic fork, handlebar & mirror blobs
+    # so crisp Blender Hard-Surface B.wheels (alloy rims, grooved dark rubber tires, perforated rotors)
+    # and B.parts["steer"] (forks, handlebars, levers, mirrors) attach cleanly onto the AI fairing!
+    def _in_2w_blobs(pts_v) -> bool:
+        c = sum(pts_v, Vector((0, 0, 0))) / max(1, len(pts_v))
+        # Ground contact shadow / center-stand slab beneath scooter floorboards (never real body < 6.2cm)
+        if c.y < 0.062 and abs(c.x) < 0.24 and (wr_pos[2] - 0.15 < c.z < wf_pos[2] + 0.15):
+            return True
+        # Front & rear wheel zones
+        if abs(c.x) <= 0.13:
+            if math.hypot(c.y - wf_pos[1], c.z - wf_pos[2]) < (wf_r + 0.080) and c.y < (wf_pos[1] + wf_r + 0.04):
+                return True
+            if math.hypot(c.y - wr_pos[1], c.z - wr_pos[2]) < (wr_r + 0.080) and c.y < (wr_pos[1] + wr_r - 0.01):
+                return True
+            if math.hypot(c.y - wr_pos[1], c.z - wr_pos[2]) < (wr_r + 0.18) and c.y < (wr_pos[1] + wr_r * 0.94) and c.z < wr_pos[2] - wr_r * 0.30:
+                return True
+        # Upper handlebar stalks, mirrors, grips & levers above fairing crown
+        if c.y > (steer_pos.y + 0.62) and c.z > (steer_pos.z - 0.45):
+            return True
+        if abs(c.x) > 0.145 and c.y > (wf_pos[1] + wf_r * 1.45) and c.z > 0.02:
+            return True
+        # Lower front fork & front fender zone around steering axis (handled by Blender Hard-Surface steer)
+        fork_line_z = wf_pos[2] + (wf_pos[1] - c.y) * tan_rake
+        if abs(c.x) <= 0.12 and c.y < (wf_pos[1] + wf_r * 1.45) and c.z > (fork_line_z - 0.035):
+            return True
+        return False
+
+    clean_smooth_decimate(obj, _in_2w_blobs, target_tris=22000, smooth_iters=2, smooth_factor=0.30)
+    verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps = extract_6panel_and_project(
+        obj,
+        vid,
+        views_dir,
+        body_hex,
+        finish=finish,
+        albedo_size=albedo_size,
+        map_size=map_size,
+        proj_lo=full_lo,
+        proj_hi=full_hi,
+        paintpbr_info=paintpbr_info,
+        fit_params=fit_params,
+        debug_sub=debug_sub or vid,
+    )
+    bpy.data.objects.remove(obj, do_unlink=True)
+
+    mat_spec = {
+        "albedo_bytes": maps["albedo"],
+        "orm_bytes": maps["orm"],
+        "normal_bytes": maps["normal"],
+        "mime": "image/webp",
+        "roughness": 1.0,
+        "metalness": 1.0,
+        "double_sided": True,
+        "name": f"{vid}_pbr",
+        "key": f"{vid}_pbr",
+    }
+
+    tri_edges_2w, edge_polys_2w = _build_spatial_tri_adjacency(verts_c, tris_c)
+    body_polys = _drop_tiny_poly_islands(list(range(len(poly_wv))), tri_edges_2w, edge_polys_2w, min_tris=10)
+
+    B.parts["body"] = subset_raw_part(f"{vid}_body", body_polys, verts_c, nrms_c, uvs_c, tris_c, mat_spec)
+    # Bake exact OEM body paint & clearcoat ORM onto tinted procedural `steer` faces (`ft == 1`)
+    # so the Hard-Surface front fender & headlamp cowl match the AI body instead of staying untinted white.
+    st_asset = B.parts.get("steer")
+    if st_asset and st_asset.ft:
+        bc_srgb = list(_hex_to_rgb01(body_hex))
+        dbg_alb = MAPS_DIR / (debug_sub or vid) / "albedo.png"
+        if dbg_alb.exists():
+            arr_a = p6.load_rgba(dbg_alb)[:, :, :3]
+            mx_a = arr_a.max(axis=2)
+            mn_a = arr_a.min(axis=2)
+            sat_a = (mx_a - mn_a) / np.maximum(mx_a, 1e-4)
+            # Sample projected fairing color matched near OEM hue to unify fender/cowl metallic tone
+            oem_a = np.array(bc_srgb, dtype=np.float32)
+            dist_a = np.linalg.norm(arr_a - oem_a[None, None, :], axis=2)
+            oem_sat = (max(bc_srgb) - min(bc_srgb)) / max(max(bc_srgb), 1e-4)
+            if oem_sat <= 0.20:
+                lum_a = 0.2126 * arr_a[:, :, 0] + 0.7152 * arr_a[:, :, 1] + 0.0722 * arr_a[:, :, 2]
+                fair_px = arr_a[(sat_a <= 0.20) & (lum_a > 0.22) & (dist_a < 0.28)]
+            else:
+                fair_px = arr_a[(sat_a > 0.25) & (dist_a < 0.42)]
+            if len(fair_px) > 100:
+                med_rgb = [float(np.median(fair_px[:, c])) for c in range(3)]
+                bc_srgb = [0.30 * bc_srgb[c] + 0.70 * med_rgb[c] for c in range(3)]
+        # glTF COLOR_0 expects linear RGB; match studio metallic paint depth closely
+        bc_lin = [pow(max(0.0, c), 2.2) for c in bc_srgb]
+        cal = p6.FINISH_CLEARCOAT_CALIBRATION.get(str(finish or "solid").lower(), p6.FINISH_CLEARCOAT_CALIBRATION["solid"])
+        paint_fc = (bc_lin[0], bc_lin[1], bc_lin[2], cal["rough"], cal["metal"])
+        for fi, tv in enumerate(st_asset.ft):
+            if tv == 1 and fi < len(st_asset.fc):
+                st_asset.fc[fi] = paint_fc
+                st_asset.ft[fi] = 0
+    # Note: B.parts["steer"] (forks, calipers, fender, handlebars, mirrors) and B.wheels (alloy wheels,
+    # grooved rubber tires, perforated brake rotors) are intentionally preserved from Blender Hard-Surface `build_2w`!
+
+    print(
+        f"  [{vid}] fairing_polys={len(body_polys)} hard_surface_steer={len(B.parts.get('steer').F) if B.parts.get('steer') else 0} "
+        f"tex=({len(maps['albedo'])//1024}K/{len(maps['orm'])//1024}K/{len(maps['normal'])//1024}K WebP)",
+        flush=True,
+    )
+
+
+def build_heavy3w_photoreal(
+    B,
+    sp: dict,
+    is_heavy: bool,
+    *,
+    mesh_source: str = "auto",
+    use_paintpbr: bool = True,
+    albedo_size: int = 2048,
+    map_size: int = 2048,
+    debug_sub: str | None = None,
+):
+    """Photoreal 6-view + PaintPBR integration for trikes, buses, and trucks preserving procedural chassis & wheels."""
+    vid = sp["id"]
+    if is_heavy:
+        from vehicles.builders_heavy import build_heavy as base_fn
+    else:
+        from vehicles.builders_3w import build_3w as base_fn
+
+    raw_glb, paintpbr_info = resolve_vehicle_sources(vid, mesh_source=mesh_source, use_paintpbr=use_paintpbr)
+    views_dir = INPUTS_DIR / vid
+    if raw_glb is None or not raw_glb.exists() or not (views_dir / "left.png").exists():
+        base_fn(B, sp)
+        return
+
+    L_m, W_m, H_m = [float(x) for x in sp["dims_m"]]
+    paint_spec = sp["paints"][0]
+    body_hex = paint_spec["hex"]
+    finish = paint_spec.get("finish", "solid")
+
+    obj = load_raw_mesh(raw_glb)
+    strip_hy3d_base_plate(obj)
+    verts_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
+    fitted_tj, orient_sc, fit_params = auto_orient_and_fit(
+        verts_tj, views_dir, (L_m, W_m, H_m), return_fit=True, lock_roll=is_heavy
+    )
+    if orient_sc < 0.45:
+        print(f"  [SKIP] {vid} orient_score={orient_sc:.3f} < 0.45 -> keeping procedural clearcoat", flush=True)
+        bpy.data.objects.remove(obj, do_unlink=True)
+        base_fn(B, sp)
+        return
+    base_fn(B, sp)
+    full_lo = fitted_tj.min(axis=0)
+    full_hi = fitted_tj.max(axis=0)
+    for i, v in enumerate(obj.data.vertices):
+        v.co = C_T2B @ Vector(fitted_tj[i].tolist())
+    obj.data.update()
+
+    y_tray_cut = _detect_underbody_slab_y(
+        obj, L_m, max_slab_y=(min(0.20, min((float(w["r"]) for w in B.wheels), default=0.45) * 0.52) if is_heavy else 0.14)
+    )
+    if y_tray_cut > 0.0:
+        print(f"  [{vid}] detected {'heavy' if is_heavy else 'trike'} underbody turntable slab -> stripping y<{y_tray_cut:.3f}m", flush=True)
+    if is_heavy:
+        hw_h = W_m * 0.5
+        if B.wheels:
+            min_wr_h = min(float(w["r"]) for w in B.wheels)
+            y_lo_t = max(y_tray_cut + 0.02, 0.08)
+            y_hi_t = max(y_lo_t + 0.06, min_wr_h * 0.55)
+            tire_pts = fitted_tj[
+                (fitted_tj[:, 1] > y_lo_t)
+                & (fitted_tj[:, 1] < y_hi_t)
+                & (np.abs(fitted_tj[:, 0]) > hw_h * 0.65)
+            ]
+            if len(tire_pts) >= 80:
+                bins = np.arange(-L_m * 0.52, L_m * 0.52 + 0.10, 0.10)
+                hist, edges = np.histogram(tire_pts[:, 2], bins=bins)
+                active = hist >= max(10, int(len(tire_pts) * 0.008))
+                active_br = active.copy()
+                for bi in range(1, len(active) - 1):
+                    if active[bi - 1] and active[bi + 1]:
+                        active_br[bi] = True
+                clusters = []
+                bi = 0
+                while bi < len(active_br):
+                    if active_br[bi]:
+                        bj = bi
+                        while bj + 1 < len(active_br) and active_br[bj + 1]:
+                            bj += 1
+                        z0, z1 = float(edges[bi]), float(edges[bj + 1])
+                        if 0.40 <= (z1 - z0) <= 1.65:
+                            clusters.append(0.5 * (z0 + z1))
+                        bi = bj + 1
+                    else:
+                        bi += 1
+                ai_axles = sorted(clusters, reverse=True)
+                spec_zs = sorted({round(float(w["pos"][2]), 2) for w in B.wheels}, reverse=True)
+                if len(ai_axles) == len(spec_zs) and ai_axles:
+                    if max(abs(a - s) for a, s in zip(ai_axles, spec_zs)) > 0.35:
+                        for w in B.wheels:
+                            wz_old = float(w["pos"][2])
+                            ax_idx = min(range(len(spec_zs)), key=lambda i: abs(spec_zs[i] - wz_old))
+                            w["pos"] = (w["pos"][0], w["pos"][1], ai_axles[ax_idx])
+                        print(f"  [{vid}] snapped {len(ai_axles)} axles to AI wheel arches: {[round(z, 2) for z in ai_axles]}", flush=True)
+        for w in B.wheels:
+            wx, wy, wz = w["pos"]
+            wr = float(w["r"])
+            ww = float(w.get("w") or 0.26)
+            side = 1.0 if wx >= 0 else -1.0
+            near = fitted_tj[
+                (np.abs(fitted_tj[:, 2] - wz) < wr * 0.95)
+                & (fitted_tj[:, 1] > wy + wr * 0.35)
+                & (fitted_tj[:, 1] < wy + wr + 0.22)
+                & (fitted_tj[:, 0] * side > 0.35 * hw_h)
+            ]
+            if len(near) >= 12:
+                ai_fender_x = float(np.quantile(near[:, 0] * side, 0.95))
+                wheel_outer_x = abs(wx) + ww * 0.5
+                if wheel_outer_x > ai_fender_x - 0.015:
+                    inward = min(0.14, wheel_outer_x - (ai_fender_x - 0.015))
+                    w["pos"] = (side * max(0.45 * hw_h, abs(wx) - inward), wy, wz)
+
+    wheels = [(w["pos"], w["r"]) for w in B.wheels]
+    hw_h = W_m * 0.5
+
+    def _in_wheels(pts_v) -> bool:
+        if _is_underbody_slab_face(
+            pts_v, L_m, hw_h, y_tray_cut,
+            y_abs_min=(0.12 if is_heavy else 0.08),
+            y_flat_max=(0.205 if is_heavy else 0.14),
+        ):
+            return True
+        c = sum(pts_v, Vector((0, 0, 0))) / max(1, len(pts_v))
+        x_lim_mul = 0.85
+        x_min = 0.20 if is_heavy else 0.16
+        r_pad = 0.10 if (is_heavy and len(wheels) >= 6) else (0.06 if is_heavy else 0.080)
+        y_pad = 0.09 if is_heavy else 0.075
+        for wp, r in wheels:
+            if abs(c.x - wp[0]) < max(r * x_lim_mul, x_min) and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + r_pad) and c.y < (wp[1] + r + y_pad):
+                return True
+        return False
+
+    clean_smooth_decimate(obj, _in_wheels, target_tris=24000, smooth_iters=1, smooth_factor=0.25)
+    hull_verts_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
+    hull_tris = [tuple(p.vertices) for p in obj.data.polygons if len(p.vertices) == 3]
+    if "glass" in B.parts:
+        B.parts["glass"].F = []
+    for ph in B.pivots:
+        if ph.name.startswith(("door_", "trunk", "dump")):
+            for k in list(ph.parts):
+                ph.parts[k].F = []
+    pruned_h = _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m=(0.035 if is_heavy else 0.025))
+    if pruned_h:
+        print(f"  [{vid}] pruned {pruned_h} poking {'heavy' if is_heavy else 'trike'} interior faces", flush=True)
+    verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps = extract_6panel_and_project(
+        obj,
+        vid,
+        views_dir,
+        body_hex,
+        finish=finish,
+        albedo_size=albedo_size,
+        map_size=map_size,
+        proj_lo=full_lo,
+        proj_hi=full_hi,
+        paintpbr_info=paintpbr_info,
+        fit_params=fit_params,
+        debug_sub=debug_sub or vid,
+    )
+    bpy.data.objects.remove(obj, do_unlink=True)
+
+    mat_spec = {
+        "albedo_bytes": maps["albedo"],
+        "orm_bytes": maps["orm"],
+        "normal_bytes": maps["normal"],
+        "mime": "image/webp",
+        "roughness": 1.0,
+        "metalness": 1.0,
+        "double_sided": True,
+        "name": f"{vid}_pbr",
+        "key": f"{vid}_pbr",
+    }
+    tri_edges_hw, edge_polys_hw = _build_spatial_tri_adjacency(verts_c, tris_c)
+    body_polys_hw = _drop_tiny_poly_islands(list(range(len(poly_wv))), tri_edges_hw, edge_polys_hw, min_tris=10)
+    B.parts["body"] = subset_raw_part(f"{vid}_body", body_polys_hw, verts_c, nrms_c, uvs_c, tris_c, mat_spec)
+    print(f"  [{vid}] body={len(poly_wv)} tex=({len(maps['albedo'])//1024}K/{len(maps['orm'])//1024}K WebP)", flush=True)
+
+
+def build_vehicle_photoreal(
+    B,
+    sp: dict,
+    *,
+    mesh_source: str = "auto",
+    use_paintpbr: bool = True,
+    albedo_size: int = 2048,
+    map_size: int = 2048,
+    debug_sub: str | None = None,
+):
+    cat = sp.get("category", "car")
+    if cat in ("2w", "bicycle", "ebike", "moped", "moto", "scooter"):
+        return build_2w_photoreal(
+            B, sp, mesh_source=mesh_source, use_paintpbr=use_paintpbr,
+            albedo_size=albedo_size, map_size=map_size, debug_sub=debug_sub,
+        )
+    if cat in ("3w", "trike", "bus", "truck", "heavy", "van"):
+        return build_heavy3w_photoreal(
+            B, sp, is_heavy=(cat not in ("3w", "trike")), mesh_source=mesh_source, use_paintpbr=use_paintpbr,
+            albedo_size=albedo_size, map_size=map_size, debug_sub=debug_sub,
+        )
+    return build_car_photoreal(
+        B, sp, mesh_source=mesh_source, use_paintpbr=use_paintpbr,
+        albedo_size=albedo_size, map_size=map_size, debug_sub=debug_sub,
+    )
+
+
+def _run_inside_blender(argv: list[str]) -> int:
+    from vehicles.catalog import PACKS
+    from vehicles.core import build_vehicle
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--ids", nargs="+", default=["car_mazda_3", "car_vinfast_vf3", "yamaha_exciter"])
+    ap.add_argument("--mesh-source", default="auto", choices=("auto", "hy3d_mv", "hy3d_21", "trellis"))
+    ap.add_argument("--no-paintpbr", action="store_true")
+    ap.add_argument("--out-dir", type=Path, default=VEH_OUT)
+    ap.add_argument("--albedo-size", type=int, default=2048)
+    ap.add_argument("--map-size", type=int, default=2048)
+    ap.add_argument("--debug-tag", default=None, help="Optional subdir suffix under maps/<id>_<tag>")
+    args = ap.parse_args(argv)
+
+    by_id = {sp["id"]: sp for lst in PACKS.values() for sp in lst}
+    out_dir = str(args.out_dir.expanduser().resolve())
+    results = {}
+
+    for vid in args.ids:
+        sp = by_id.get(vid)
+        if not sp:
+            raise SystemExit(f"Unknown vehicle id: {vid}")
+        dbg = f"{vid}_{args.debug_tag}" if args.debug_tag else vid
+
+        def _builder(B, spec):
+            build_vehicle_photoreal(
+                B,
+                spec,
+                mesh_source=args.mesh_source,
+                use_paintpbr=(not args.no_paintpbr),
+                albedo_size=args.albedo_size,
+                map_size=args.map_size,
+                debug_sub=dbg,
+            )
+
+        vmeta = build_vehicle(sp, _builder, out_dir, reset_scene=True)
+        results[vid] = {"file": vmeta["file"], "bytes": vmeta["bytes"], "glb_bytes": vmeta["glb_bytes"], "tris": vmeta["tris"]}
+        print(f"  [standalone] {vid} -> {Path(out_dir) / vmeta['file']} ({vmeta['bytes']//1024} KiB gz, {vmeta['tris']:,} tris)", flush=True)
+
+    summary_p = Path(out_dir) / "integrate_summary.json"
+    summary_p.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
+def main() -> int:
+    if _IN_BLENDER:
+        argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+        return _run_inside_blender(argv)
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--workers", type=int, default=1, help="Parallel Blender worker processes across --ids")
+    args, rest = ap.parse_known_args(sys.argv[1:])
+
+    if not BLENDER_BIN.is_file():
+        raise SystemExit(f"Blender binary not found: {BLENDER_BIN}")
+
+    # Extract --ids list for multi-worker sharding when requested
+    if args.workers > 1:
+        id_ap = argparse.ArgumentParser(add_help=False)
+        id_ap.add_argument("--ids", nargs="+", default=["car_mazda_3", "car_vinfast_vf3", "yamaha_exciter"])
+        id_ns, other = id_ap.parse_known_args(rest)
+        if len(id_ns.ids) > 1:
+            import concurrent.futures
+
+            n_w = min(int(args.workers), len(id_ns.ids))
+            shards = [id_ns.ids[i::n_w] for i in range(n_w)]
+
+            def _run_shard(ids_slice: list[str]) -> int:
+                cmd = [
+                    str(BLENDER_BIN),
+                    "--background",
+                    "--factory-startup",
+                    "--python-exit-code",
+                    "1",
+                    "--python",
+                    str(Path(__file__).resolve()),
+                    "--",
+                    "--ids",
+                    *ids_slice,
+                    *other,
+                ]
+                return subprocess.run(cmd, check=False).returncode
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=n_w) as ex:
+                codes = list(ex.map(_run_shard, shards))
+            return max(codes, default=0)
+
+    cmd = [
+        str(BLENDER_BIN),
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        str(Path(__file__).resolve()),
+        "--",
+        *rest,
+    ]
+    return subprocess.run(cmd, check=False).returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

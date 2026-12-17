@@ -13,7 +13,7 @@ import { frontProps, frontKey, frontOrder } from "../world/place.js";
 import { free } from "../../../core/util.js";
 
 const batchGeos = new WeakMap();
-let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Int8Array(0);
+let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Int8Array(0), lampSlab = new Float32Array(0);
 function defaultRm(n) {
   const need = n * 2;
   if (rmSlab.length < need) { rmSlab = new Uint8Array(Math.max(need, 4096)); rmSlab.fill(204); for (let i = 1; i < rmSlab.length; i += 2) rmSlab[i] = 0; }
@@ -29,14 +29,19 @@ function defaultTan(n) {
   if (tanSlab.length < need) { tanSlab = new Int8Array(Math.max(need, 8192)); for (let i = 0; i < tanSlab.length; i += 4) { tanSlab[i] = 127; tanSlab[i + 3] = 127; } }
   return new BufferAttribute(tanSlab.subarray(0, need), 4, true);
 }
+function defaultLamp(n) {
+  if (lampSlab.length < n) lampSlab = new Float32Array(Math.max(n, 2048));
+  return new BufferAttribute(lampSlab.subarray(0, n), 1);
+}
 function sliceGeo(src, gr, textured) {
   const totalV = src.attributes.position.count;
   if (!gr && !textured) {
     const a = src.attributes;
-    if (a.rm && !a.uv && !a.tangent && !a.wind && !a.surf) return src;
+    if (a.rm && a.lamp && !a.uv && !a.tangent && !a.wind && !a.surf) return src;
     const g = new BufferGeometry();
     for (const k of ["position", "normal", "color", "tint"]) g.setAttribute(k, a[k]);
     g.setAttribute("rm", a.rm || defaultRm(totalV));
+    g.setAttribute("lamp", a.lamp || defaultLamp(totalV));
     g.setIndex(src.index);
     g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
     return g;
@@ -52,6 +57,7 @@ function sliceGeo(src, gr, textured) {
   const sub = (a) => (min === 0 && max === totalV - 1 ? a : new BufferAttribute(a.array.subarray(min * a.itemSize, (max + 1) * a.itemSize), a.itemSize, a.normalized));
   for (const k of ["position", "normal", "color", "tint"]) g.setAttribute(k, sub(src.attributes[k]));
   g.setAttribute("rm", src.attributes.rm ? sub(src.attributes.rm) : defaultRm(n));
+  g.setAttribute("lamp", src.attributes.lamp ? sub(src.attributes.lamp) : defaultLamp(n));
   if (textured) {
     g.setAttribute("uv", src.attributes.uv ? sub(src.attributes.uv) : defaultUv(n));
     g.setAttribute("tangent", src.attributes.tangent ? sub(src.attributes.tangent) : defaultTan(n));

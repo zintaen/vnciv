@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-baotangphunu.glb.gz",
-  "bytes": 55211,
+  "bytes": 55210,
   "glb_bytes": 411392,
   "assets": [
    "lma_baotangphunu"
@@ -81,19 +81,19 @@
     ],
     "concrete": [
      "#bcb8ae",
-     0.9,
+     0.92,
      0.0,
      "stone"
     ],
     "glass_blue": [
      "#3d5f78",
-     0.1,
+     0.06,
      0.2,
      "glass"
     ],
     "glass_dark": [
      "#1a2a36",
-     0.1,
+     0.06,
      0.0,
      "glass"
     ],
@@ -105,8 +105,8 @@
     ],
     "steel": [
      "#9aa2a8",
-     0.35,
-     0.9,
+     0.32,
+     0.92,
      "metal"
     ]
    },
@@ -125,7 +125,7 @@
      "file": "lma-hn-baotangphunu.glb.gz",
      "tris": 4344,
      "verts": 8688,
-     "bytes": 55211,
+     "bytes": 55210,
      "screen": 0.25
     },
     {
@@ -133,7 +133,7 @@
      "file": "lod/lma-hn-baotangphunu-l1.glb.gz",
      "tris": 4032,
      "verts": 8364,
-     "bytes": 73962,
+     "bytes": 73965,
      "screen": 0.1
     },
     {
@@ -141,7 +141,7 @@
      "file": "lod/lma-hn-baotangphunu-l2.glb.gz",
      "tris": 1128,
      "verts": 2370,
-     "bytes": 28754,
+     "bytes": 28753,
      "screen": 0.04
     },
     {

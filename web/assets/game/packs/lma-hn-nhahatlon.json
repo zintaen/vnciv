@@ -145,8 +145,8 @@
    "materials": {
     "gilt": [
      "#c99a3a",
-     0.35,
-     0.8,
+     0.26,
+     0.9,
      "gilt"
     ],
     "nhl_base_wall": [
@@ -223,8 +223,8 @@
     ],
     "zinc": [
      "#8d969b",
-     0.45,
-     0.6,
+     0.38,
+     0.8,
      "slate"
     ]
    },
@@ -267,7 +267,7 @@
      "file": "lod/lma-hn-nhahatlon-l3.glb.gz",
      "tris": 1273,
      "verts": 1748,
-     "bytes": 29356,
+     "bytes": 29355,
      "screen": 0
     }
    ]

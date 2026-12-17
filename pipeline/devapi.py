@@ -6,6 +6,8 @@ Never part of the site: tools/build.py leaves web/dev out, and nothing here is r
   GET  /dev-api/export-model?kind=kit|char&id=<name>[&sandbox=1] download uncompressed .glb of one asset for Blender
   GET  /dev-api/vehicle-ref?id=<vid>                             local vehicle 6-view reference sheet (read-only)
   GET  /dev-api/npc-ref?sector=<key>                             local NPC profession / faces reference sheet (read-only)
+  GET  /dev-api/ref-sheets[&sandbox=1]                           index + per-domain counts of studio & real reference sheets
+  GET  /dev-api/ref-sheet?domain=<d>&id=<id>[&source=auto|studio|real]  serve 6-view studio (.webp) or real/Wikimedia reference image
   GET  /dev-api/backups[&sandbox=1]                              list automatic local backups
   GET  /dev-api/jobs                                             list local background pipeline jobs
   GET  /dev-api/job?id=<job_id>                                  status + log tail of one background pipeline job
@@ -53,6 +55,29 @@ GAME = "web/assets/game"
 PACKS = f"{GAME}/packs"
 CHARS = f"{GAME}/chars/chars.json"
 VEHICLES_MANIFEST = f"{GAME}/vehicles/manifest.json"
+REFS_6VIEW_REL = Path("data/interim/photoreal_3d/refs_6view")
+WIKIMEDIA_REFS_REL = Path("data/interim/photoreal_3d/wikimedia_refs")
+CANONICAL_REF_DOMAINS = (
+    "vehicle",
+    "person",
+    "animal",
+    "flora",
+    "building",
+    "structure",
+    "prop",
+    "vessel",
+    "rail",
+    "fx",
+)
+_REF_DOMAIN_ALIASES = {
+    **{d: d for d in CANONICAL_REF_DOMAINS},
+    "people": "person",
+    "char": "person",
+    "chars": "person",
+    "vehicles": "vehicle",
+}
+_REF_EXTS = (".webp", ".jpg", ".jpeg", ".png")
+_MULTI_ANGLE_RE = re.compile(r"__\d+$")
 VEHICLE_REFS_REL = Path(".gemini") / "antigravity" / "brain" / "3920aacf-42d7-453b-9ad5-d55974bfcd3a" / "vehicle_refs" / "refs_index.json"
 NPC_REFS_DIR_REL = Path(".gemini") / "antigravity" / "brain" / "3920aacf-42d7-453b-9ad5-d55974bfcd3a"
 NPC_REF_FILES = {
@@ -696,25 +721,46 @@ def _vehicles_manifest_summary(root: Path, out: Path) -> tuple[bool, int]:
         return False, 0
     try:
         doc = json.loads(mp.read_text(encoding="utf-8"))
-        total = int(doc.get("total_vehicles") or len(doc.get("vehicles") or {}))
+        vehicles = doc.get("vehicles") or {}
+        total = int(doc.get("total_vehicles") or len(vehicles))
         return True, total
     except Exception:
         return False, 0
 
 
-def _vehicle_ref_path(vid: str | None, root: Path, out: Path) -> Path | None:
-    if not isinstance(vid, str) or not ID_RE.fullmatch(vid):
+def _canon_ref_domain(raw: str | None) -> str | None:
+    if not isinstance(raw, str):
         return None
+    return _REF_DOMAIN_ALIASES.get(raw.strip().lower())
+
+
+def _safe_ref_id(raw: str | None) -> str | None:
+    if not isinstance(raw, str) or not raw or raw in (".", "..") or ".." in raw:
+        return None
+    return raw if ID_RE.fullmatch(raw) else None
+
+
+def _safe_image_file(base_dir: Path, cand: Path) -> Path | None:
+    if not base_dir.is_dir() or base_dir.is_symlink() or cand.is_symlink():
+        return None
+    base_resolved = base_dir.resolve()
+    rp = cand.resolve()
+    if rp.is_relative_to(base_resolved) and rp.suffix.lower() in _REF_EXTS and rp.is_file():
+        return rp
+    return None
+
+
+def _load_vehicle_refs_index() -> tuple[dict[str, str], dict[Path, Path], dict[str, Path]]:
     env_idx = os.environ.get("VNCIV_VEHICLE_REFS_INDEX")
     idx_path = Path(env_idx) if env_idx else (Path.home() / VEHICLE_REFS_REL)
     if not idx_path.is_file() or idx_path.is_symlink():
-        return None
+        return {}, {}, {}
     try:
         refs = json.loads(idx_path.read_text(encoding="utf-8"))
     except Exception:
-        return None
+        return {}, {}, {}
     if not isinstance(refs, dict):
-        return None
+        return {}, {}, {}
     brain_root = idx_path.parent.parent.resolve()
     allowed: dict[Path, Path] = {}
     allowed_by_name: dict[str, Path] = {}
@@ -725,18 +771,24 @@ def _vehicle_ref_path(vid: str | None, root: Path, out: Path) -> Path | None:
         if cp.is_symlink():
             continue
         rp = cp.resolve()
-        if rp.is_relative_to(brain_root) and rp.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and rp.is_file():
+        if rp.is_relative_to(brain_root) and rp.suffix.lower() in _REF_EXTS and rp.is_file():
             allowed[rp] = rp
             allowed_by_name[rp.name] = rp
+    return refs, allowed, allowed_by_name
+
+
+def _resolve_vehicle_ref_entry(
+    vid: str,
+    refs: dict[str, str],
+    allowed: dict[Path, Path],
+    allowed_by_name: dict[str, Path],
+    vehicles_doc: dict | None = None,
+) -> Path | None:
     cand_str = refs.get(vid)
-    if not cand_str:
-        mp = _read_out_or_root(VEHICLES_MANIFEST, root, out)
-        if mp.is_file():
-            try:
-                man = json.loads(mp.read_text(encoding="utf-8"))
-                cand_str = (man.get("vehicles") or {}).get(vid, {}).get("ref_sheet")
-            except Exception:
-                cand_str = None
+    if not cand_str and isinstance(vehicles_doc, dict):
+        entry = vehicles_doc.get(vid)
+        if isinstance(entry, dict):
+            cand_str = entry.get("ref_sheet")
     if not isinstance(cand_str, str) or not cand_str:
         return None
     if "/" not in cand_str and "\\" not in cand_str:
@@ -747,21 +799,265 @@ def _vehicle_ref_path(vid: str | None, root: Path, out: Path) -> Path | None:
     return allowed.get(cp.resolve())
 
 
+def _vehicles_manifest_map(root: Path, out: Path) -> dict[str, dict]:
+    mp = _read_out_or_root(VEHICLES_MANIFEST, root, out)
+    if not mp.is_file() or mp.is_symlink():
+        return {}
+    try:
+        doc = json.loads(mp.read_text(encoding="utf-8"))
+        vehicles = doc.get("vehicles")
+        return vehicles if isinstance(vehicles, dict) else {}
+    except Exception:
+        return {}
+
+
+def _vehicle_ref_path(vid: str | None, root: Path, out: Path) -> Path | None:
+    safe_vid = _safe_ref_id(vid)
+    if not safe_vid:
+        return None
+    refs, allowed, allowed_by_name = _load_vehicle_refs_index()
+    if not allowed and not allowed_by_name:
+        return None
+    vehicles_doc = None
+    if not refs.get(safe_vid):
+        vehicles_doc = _vehicles_manifest_map(root, out)
+    return _resolve_vehicle_ref_entry(safe_vid, refs, allowed, allowed_by_name, vehicles_doc)
+
+
 def _npc_ref_path(sector: str | None) -> Path | None:
     if not isinstance(sector, str) or sector not in NPC_REF_FILES:
         return None
     env_dir = os.environ.get("VNCIV_NPC_REFS_DIR")
     base_dir = Path(env_dir) if env_dir else (Path.home() / NPC_REFS_DIR_REL)
-    if not base_dir.is_dir() or base_dir.is_symlink():
+    return _safe_image_file(base_dir, base_dir / NPC_REF_FILES[sector])
+
+
+def _find_domain_ref_file(rel_root: Path, domain: str, eid: str, root: Path, out: Path) -> Path | None:
+    bases = [out] if out == root else [out, root]
+    for base in bases:
+        base_root = base / rel_root
+        dom_dir = base_root / domain
+        if not dom_dir.is_dir() or dom_dir.is_symlink():
+            continue
+        for ext in _REF_EXTS:
+            hit = _safe_image_file(base_root, dom_dir / f"{eid}{ext}")
+            if hit is not None:
+                return hit
+    return None
+
+
+def _scan_domain_ref_stems(rel_root: Path, domain: str, root: Path, out: Path) -> set[str]:
+    stems: set[str] = set()
+    bases = [out] if out == root else [out, root]
+    for base in bases:
+        base_root = base / rel_root
+        dom_dir = base_root / domain
+        if not base_root.is_dir() or base_root.is_symlink() or not dom_dir.is_dir() or dom_dir.is_symlink():
+            continue
+        base_resolved = base_root.resolve()
+        for entry in dom_dir.iterdir():
+            if entry.is_symlink() or entry.suffix.lower() not in _REF_EXTS:
+                continue
+            rp = entry.resolve()
+            if rp.is_relative_to(base_resolved) and rp.is_file() and _safe_ref_id(entry.stem) and not _MULTI_ANGLE_RE.search(entry.stem):
+                stems.add(entry.stem)
+    return stems
+
+
+def _person_sector_map(root: Path, out: Path) -> dict[str, str]:
+    cp = _read_out_or_root(CHARS, root, out)
+    if not cp.is_file() or cp.is_symlink():
+        return {}
+    try:
+        doc = json.loads(cp.read_text(encoding="utf-8"))
+        chars = doc.get("characters") or {}
+        return {
+            cid: str(info.get("sector") or "")
+            for cid, info in chars.items()
+            if isinstance(cid, str) and isinstance(info, dict) and _safe_ref_id(cid)
+        }
+    except Exception:
+        return {}
+
+
+def _catalog_domain_entries(
+    domain: str,
+    root: Path,
+    out: Path,
+) -> tuple[list[str], dict[str, str], dict[str, list[str]]]:
+    cp = _read_out_or_root(f"web/data/catalog/{domain}.json", root, out)
+    if not cp.is_file() or cp.is_symlink():
+        return [], {}, {}
+    try:
+        doc = json.loads(cp.read_text(encoding="utf-8"))
+        canon_ids: list[str] = []
+        seen_ids: set[str] = set()
+        alias_to_canon: dict[str, str] = {}
+        canon_to_aliases: dict[str, list[str]] = {}
+        for item in doc.get("archetypes") or []:
+            if not isinstance(item, dict):
+                continue
+            cid = _safe_ref_id(item.get("id"))
+            if not cid:
+                continue
+            if cid not in seen_ids:
+                seen_ids.add(cid)
+                canon_ids.append(cid)
+            aliases = canon_to_aliases.setdefault(cid, [cid])
+            alias_to_canon[cid] = cid
+            vis = item.get("visual")
+            model_id = _safe_ref_id(vis.get("model")) if isinstance(vis, dict) else None
+            if model_id:
+                alias_to_canon.setdefault(model_id, cid)
+                if model_id not in aliases:
+                    aliases.append(model_id)
+                if domain == "prop" and model_id == "non_la":
+                    alias_to_canon.setdefault("prop_nonla", cid)
+                    if "prop_nonla" not in aliases:
+                        aliases.append("prop_nonla")
+        return canon_ids, alias_to_canon, canon_to_aliases
+    except Exception:
+        return [], {}, {}
+
+
+def _catalog_domain_ids(domain: str, root: Path, out: Path) -> set[str]:
+    canon_ids, _, _ = _catalog_domain_entries(domain, root, out)
+    return set(canon_ids)
+
+
+def _person_catalog_aliases(root: Path, out: Path) -> dict[str, str]:
+    cp = _read_out_or_root("web/data/catalog/person.json", root, out)
+    if not cp.is_file() or cp.is_symlink():
+        return {}
+    try:
+        doc = json.loads(cp.read_text(encoding="utf-8"))
+        out_map: dict[str, str] = {}
+        for item in doc.get("archetypes") or []:
+            if not isinstance(item, dict):
+                continue
+            cid = _safe_ref_id(item.get("id"))
+            vis = item.get("visual")
+            ch_id = _safe_ref_id(vis.get("chars")) if isinstance(vis, dict) else None
+            if cid and ch_id:
+                out_map[cid] = ch_id
+        return out_map
+    except Exception:
+        return {}
+
+
+def _ref_sheet_path(
+    domain_raw: str | None,
+    eid_raw: str | None,
+    source_raw: str | None,
+    root: Path,
+    out: Path,
+) -> Path | None:
+    domain = _canon_ref_domain(domain_raw)
+    eid = _safe_ref_id(eid_raw)
+    if not domain or not eid:
         return None
-    base_resolved = base_dir.resolve()
-    cand = base_resolved / NPC_REF_FILES[sector]
-    if cand.is_symlink() or not cand.is_file():
+    src = (source_raw or "auto").strip().lower()
+    if src not in ("auto", "studio", "real"):
         return None
-    rp = cand.resolve()
-    if not rp.is_relative_to(base_resolved) or rp.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+
+    candidates: list[str] = [eid]
+    if domain == "person":
+        mapped = _person_catalog_aliases(root, out).get(eid)
+        if mapped and mapped not in candidates:
+            candidates.append(mapped)
+    elif domain != "vehicle":
+        _, alias_to_canon, canon_to_aliases = _catalog_domain_entries(domain, root, out)
+        canon = alias_to_canon.get(eid, eid)
+        if canon not in candidates:
+            candidates.append(canon)
+        for al in canon_to_aliases.get(canon, ()):
+            if al not in candidates:
+                candidates.append(al)
+
+    def _studio() -> Path | None:
+        for cid in candidates:
+            hit = _find_domain_ref_file(REFS_6VIEW_REL, domain, cid, root, out)
+            if hit is not None:
+                return hit
         return None
-    return rp
+
+    def _real() -> Path | None:
+        for cid in candidates:
+            wiki = _find_domain_ref_file(WIKIMEDIA_REFS_REL, domain, cid, root, out)
+            if wiki is not None:
+                return wiki
+        if domain == "vehicle":
+            return _vehicle_ref_path(eid, root, out)
+        if domain == "person":
+            sector_map = _person_sector_map(root, out)
+            for cid in candidates:
+                sector = sector_map.get(cid)
+                if not sector and cid in NPC_REF_FILES:
+                    sector = cid
+                hit = _npc_ref_path(sector)
+                if hit is not None:
+                    return hit
+        return None
+
+    if src == "studio":
+        return _studio()
+    if src == "real":
+        return _real()
+    return _studio() or _real()
+
+
+def _ref_sheets_index(root: Path, out: Path, include_items: bool = True) -> dict:
+    vehicles_doc = _vehicles_manifest_map(root, out)
+    person_sectors = _person_sector_map(root, out)
+    veh_refs, veh_allowed, veh_by_name = _load_vehicle_refs_index()
+    npc_avail = {sec: (_npc_ref_path(sec) is not None) for sec in NPC_REF_FILES}
+
+    counts: dict[str, dict[str, int]] = {}
+    items: dict[str, dict] = {}
+    for domain in CANONICAL_REF_DOMAINS:
+        studio_stems = _scan_domain_ref_stems(REFS_6VIEW_REL, domain, root, out)
+        wiki_stems = _scan_domain_ref_stems(WIKIMEDIA_REFS_REL, domain, root, out)
+        if domain == "vehicle":
+            ids = {vid for vid in vehicles_doc if _safe_ref_id(vid)} | studio_stems | wiki_stems
+            studio_canon = studio_stems
+            wiki_canon = wiki_stems
+        elif domain == "person":
+            ids = set(person_sectors.keys()) | studio_stems | wiki_stems
+            studio_canon = studio_stems
+            wiki_canon = wiki_stems
+        else:
+            canon_ids, alias_to_canon, _ = _catalog_domain_entries(domain, root, out)
+            studio_canon = {alias_to_canon.get(s, s) for s in studio_stems}
+            wiki_canon = {alias_to_canon.get(s, s) for s in wiki_stems}
+            ids = (set(canon_ids) | studio_canon) if canon_ids else (studio_canon | wiki_canon)
+
+        studio_n = 0
+        real_n = 0
+        for eid in sorted(ids):
+            has_studio = eid in studio_canon
+            has_real = eid in wiki_canon
+            if not has_real and domain == "vehicle":
+                has_real = _resolve_vehicle_ref_entry(eid, veh_refs, veh_allowed, veh_by_name, vehicles_doc) is not None
+            elif not has_real and domain == "person":
+                sector = person_sectors.get(eid) or (eid if eid in npc_avail else "")
+                has_real = bool(sector and npc_avail.get(sector))
+            if has_studio:
+                studio_n += 1
+            if has_real:
+                real_n += 1
+            if include_items:
+                items[f"{domain}/{eid}"] = {
+                    "studio": has_studio,
+                    "real": has_real,
+                    "studio_url": f"/dev-api/ref-sheet?domain={domain}&id={eid}&source=studio" if has_studio else None,
+                    "real_url": f"/dev-api/ref-sheet?domain={domain}&id={eid}&source=real" if has_real else None,
+                }
+        counts[domain] = {"total": len(ids), "studio": studio_n, "real": real_n}
+
+    out_doc: dict = {"counts": counts}
+    if include_items:
+        out_doc["items"] = items
+    return out_doc
 
 
 def overview(root: Path = ROOT, out: Path | None = None, backup_dir: Path | None = None) -> dict:
@@ -782,6 +1078,7 @@ def overview(root: Path = ROOT, out: Path | None = None, backup_dir: Path | None
         "backups": list_backups(backup_dir),
         "vehicles_manifest": veh_ready,
         "vehicles_total": veh_total,
+        "ref_sheets": _ref_sheets_index(root, out, include_items=False)["counts"],
     }
 
 
@@ -1017,6 +1314,13 @@ def handle(h, root: Path = ROOT):
                 ref_path = _npc_ref_path(q.get("sector"))
                 if not ref_path:
                     return reply(h, 404, {"error": "npc reference not found"})
+                return reply_image(h, ref_path)
+            if u.path == "/dev-api/ref-sheets":
+                return reply(h, 200, _ref_sheets_index(root, out, include_items=True))
+            if u.path == "/dev-api/ref-sheet":
+                ref_path = _ref_sheet_path(q.get("domain"), q.get("id"), q.get("source"), root, out)
+                if not ref_path:
+                    return reply(h, 404, {"error": "reference sheet not found"})
                 return reply_image(h, ref_path)
             return reply(h, 404, {"error": "no such endpoint"})
 

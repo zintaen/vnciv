@@ -82,6 +82,11 @@ def jobs(tmp: Path):
         yield f"trim_{sheet}_albedo.ktx2", [rgba(f"trim_{sheet}_albedo.webp")], ALBEDO
         yield f"trim_{sheet}_normal.ktx2", [rgba(f"trim_{sheet}_normal.webp")], NORMAL
         yield f"trim_{sheet}_orm.ktx2", [rgba(f"trim_{sheet}_orm.webp")], ORM
+    for wp in sorted(TEX.glob("hero_*_albedo.webp")):  # 1024x1024 hero entity PBR maps (glTF flipY=false parity)
+        stem = wp.stem.removesuffix("_albedo")
+        yield f"{stem}_albedo.ktx2", [rgba(f"{stem}_albedo.webp")], ALBEDO
+        if (TEX / f"{stem}_orm.webp").exists():
+            yield f"{stem}_orm.ktx2", [rgba(f"{stem}_orm.webp")], ORM
     for name in WORLD_TEX:  # 1024x1024 world & roof PBR triplets (flipY: bottom row first to match WebP flipY=true)
         yield f"{name}_albedo.ktx2", [rgba(f"{name}_albedo.webp")[::-1]], ALBEDO
         yield f"{name}_normal.ktx2", [rgba(f"{name}_normal.webp")[::-1]], NORMAL

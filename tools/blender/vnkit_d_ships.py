@@ -354,17 +354,20 @@ def boat_net_raft(A):
 
 
 # ============================================================================================= river
-@asset("boat_barge_loaded", "ships", wear=0.6, note="sà lan chở cát: a 30 m steel sand barge laden low in the water, a "
-       "heaped sand mound, a coaming and a stern wheelhouse; paint A = hull")
+@asset("boat_barge_loaded", "ships", wear=0.6, note="sà lan chở cát: a 30 m steel sand barge laden low in the water, damp waterline band, "
+       "rubber tyre fenders, a coaming, heaped sand mound and a stern wheelhouse; paint A = hull")
 def boat_barge_loaded(A):
     L, Wd = 30.0, 6.5
     A.add(loft([rsec(Wd * 0.9, -1.4, 0.4, -L / 2, 0.4), rsec(Wd, -1.4, 0.4, -L / 2 + 1, 0.5), rsec(Wd, -1.4, 0.4, L / 2 - 2.5, 0.5),
                 rsec(Wd * 0.85, -0.9, 0.6, L / 2, 0.4)]), "paint", tint=1)
-    A.add(box(Wd + 0.04, 0.18, L * 0.96), "rust", M(0, 0.05, 0))
-    for sx in (1, -1):  # coaming
+    A.add(box(Wd + 0.04, 0.22, L * 0.96), "hull_damp", M(0, 0.05, 0))
+    for sx in (1, -1):  # coaming, tyre fenders & aft bollards
         A.add(box(0.15, 0.6, L - 6), "rust", M(sx * (Wd / 2 - 0.4), 0.7, 0.8))
-    A.add(lathe([(2.9, 0), (2.5, 0.6), (1.5, 1.4), (0.4, 1.8), (0, 1.85)], 10), "#c9a46a", M(0, 0.4, 1.5, 0, 0, 0, 1, 1, 4.0))
-    A.add(box(3.0, 2.2, 2.6), "#e8e4da", M(0, 1.5, -L / 2 + 2.0), bev=0.08)
+        for kz in (-11, -7, -3, 1, 5, 9):
+            A.add(cyl(0.24, 0.24, 0.16, 10), "tyre", M(sx * (Wd * 0.51), 0.24, kz, 0, 0, pi / 2))
+        A.add(cyl(0.08, 0.09, 0.26, 8), "steel_dark", M(sx * (Wd * 0.44), 0.53, -L * 0.42))
+    A.add(lathe([(2.9, 0), (2.5, 0.6), (1.5, 1.4), (0.4, 1.8), (0, 1.85)], 10), "#c9a46a", M(0, 0.4, 1.5, 0, 0, 0, 1, 1, 4.0), rough=0.88)
+    A.add(box(3.0, 2.2, 2.6), "#e8e4da", M(0, 1.5, -L / 2 + 2.0), bev=0.08, rough=0.68)
     A.add(box(3.04, 0.6, 2.64), "#ffffff", M(0, 2.0, -L / 2 + 2.0), trim="khung_kinh_nhom", sheet="modern")
     A.add(box(3.4, 0.12, 3.0), "#2f6db5", M(0, 2.65, -L / 2 + 2.0), trim="ton_chong_nong", sheet="modern")
     A.add(cyl(0.1, 0.1, 1.4, 6), "steel_dark", M(1.0, 3.2, -L / 2 + 1.2))

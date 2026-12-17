@@ -895,33 +895,34 @@ def crop_pepper(A):
 def _tongue(A, x, z, h, r, yaw, curl, y=0.08):
     """A curling flame of 3 stacked teardrops: yellow core at the base, orange middle, red tip, each bent further."""
     px, py = x, y
-    for rs, hs, col in ((1.0, 0.42, "#ffd83a"), (0.78, 0.38, "#ff8a1a"), (0.5, 0.34, "#ff3a10")):
+    for rs, hs, col, rgh in ((1.0, 0.42, "#ffd83a", 0.20), (0.78, 0.38, "#ff8a1a", 0.26), (0.5, 0.34, "#ff3a10", 0.32)):
         H, rr = h * hs, r * rs
-        A.add(lathe([(0.0, 0.0), (rr, H * 0.3), (rr * 0.8, H * 0.7), (0.0, H * 1.25)], 5), col, M(px, py, z, 0, yaw, -curl * 0.0 + 0))
+        A.add(lathe([(0.0, 0.0), (rr, H * 0.3), (rr * 0.8, H * 0.7), (0.0, H * 1.25)], 6), col, M(px, py, z, 0, yaw, 0), rough=rgh)
         px += sin(curl) * H * 0.5 * cos(yaw)
         py += H * 0.5
         curl *= 1.6
 
 
 def _bed(A, rnd, rad, n):
-    rcy(A, rad, rad * 1.1, 0.06, 0, 0, 0, "#2a2622", 9)  # burnt patch
+    A.add(cyl(rad, rad * 1.1, 0.06, 10), "#24201c", M(0, 0.03, 0), rough=0.94)  # charred patch
     for _ in range(n):
         a, d = rnd.uniform(0, 6.28), rnd.uniform(0, rad * 0.8)
-        A.add(blob(rnd.uniform(0.07, 0.14), 4, 2), rnd.choice(["#ff6a1a", "#ff4a10", "#ffb02a"]), M(sin(a) * d, 0.1, cos(a) * d, 0, 0, 0, 1, 0.6, 1))
+        A.add(blob(rnd.uniform(0.07, 0.14), 5, 3), rnd.choice(["#ff6a1a", "#ff4a10", "#ffb02a"]),
+              M(sin(a) * d, 0.1, cos(a) * d, 0, 0, 0, 1, 0.6, 1), rough=0.35)
 
 
-@asset("fx_fire_a", RP, note="lửa A: burning field, 4 curling flame tongues (yellow core, orange, red tips) over glowing embers and a burnt patch, ~1.5 m")
+@asset("fx_fire_a", RP, note="lửa A: burning field, 5 curling flame tongues over glowing embers and a burnt patch, ~1.5 m")
 def fx_fire_a(A):
     rnd = random.Random(1)
-    _bed(A, rnd, 0.9, 6)
-    for x, z, h, r, yaw, c in ((0, 0, 1.4, 0.3, 0.3, 0.5), (0.45, 0.2, 0.95, 0.23, 2.0, -0.6), (-0.4, 0.15, 1.05, 0.24, 4.0, 0.7), (0.05, -0.5, 0.8, 0.2, 1.0, -0.4)):
+    _bed(A, rnd, 0.9, 8)
+    for x, z, h, r, yaw, c in ((0, 0, 1.45, 0.32, 0.3, 0.5), (0.45, 0.2, 0.95, 0.23, 2.0, -0.6), (-0.4, 0.15, 1.05, 0.24, 4.0, 0.7), (0.05, -0.5, 0.8, 0.2, 1.0, -0.4), (-0.15, 0.45, 0.7, 0.18, 3.1, 0.3)):
         _tongue(A, x, z, h, r, yaw, c)
 
 
 @asset("fx_fire_b", RP, note="lửa B: forest fire, one tall column of flame ~2 m with a bent tip and 4 small tongues around, embers and char")
 def fx_fire_b(A):
     rnd = random.Random(2)
-    _bed(A, rnd, 0.8, 5)
+    _bed(A, rnd, 0.8, 6)
     _tongue(A, 0, 0, 2.0, 0.38, 0.8, 0.9)
     for k in range(4):
         a = k * 1.57 + 0.4
@@ -931,9 +932,10 @@ def fx_fire_b(A):
 @asset("fx_fire_c", RP, note="lửa C: stubble/grass fire, a low line of 7 small flickering flames ~0.9 m over a long burnt strip with embers")
 def fx_fire_c(A):
     rnd = random.Random(3)
-    rbxy(A, 3.2, 0.06, 1.2, 0, 0, 0, "#2a2622")
-    for _ in range(5):
-        A.add(blob(rnd.uniform(0.06, 0.12), 4, 2), rnd.choice(["#ff6a1a", "#ff4a10", "#ffb02a"]), M(rnd.uniform(-1.5, 1.5), 0.08, rnd.uniform(-0.5, 0.5), 0, 0, 0, 1, 0.6, 1))
+    A.add(box(3.2, 0.06, 1.2), "#24201c", M(0, 0.03, 0), rough=0.94)
+    for _ in range(7):
+        A.add(blob(rnd.uniform(0.06, 0.12), 4, 2), rnd.choice(["#ff6a1a", "#ff4a10", "#ffb02a"]),
+              M(rnd.uniform(-1.5, 1.5), 0.08, rnd.uniform(-0.5, 0.5), 0, 0, 0, 1, 0.6, 1), rough=0.35)
     for i in range(7):
         _tongue(A, -1.4 + i * 0.47, rnd.uniform(-0.25, 0.25), rnd.uniform(0.55, 0.95), 0.15, rnd.uniform(0, 6), rnd.uniform(-0.7, 0.7))
 

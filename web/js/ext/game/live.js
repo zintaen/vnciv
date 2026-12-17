@@ -11,7 +11,7 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, isCharsLoaded, prunePaintedCache, paintedCount } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, isCharsLoaded, prunePaintedCache, paintedCount, catalogManifest, catalogSpec, catalogStats, isCatalogVehicleReady, loadCatalogManifest, loadCatalogVehicle, prefetchCatalogVehicles, registerPoolPruner, trimCatalogLru } from "./chars.js";
 import { vnHour, now as clockNow } from "../../core/clock.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
@@ -61,6 +61,36 @@ export const paceOf = (id, fun = false) => (id === "elder" || id === "elder_f" ?
 const PARKED_PAINTS = ["#f5f4ef", "#c4cbd3", "#1d2026", "#4c5159", "#8e1f24", "#284b7a", "#2f7f8f", "#1d7f46", "#d4a238", "#9a2e22"];
 const BODY_L = 1.7; // m: the ridden bicycle's length (the catalog's xe đạp), nose to tail
 const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
+
+/** Balanced 8-model fast core warmed gently after frame 1 across common VN street classes (leaves >= 4 LRU headroom). */
+const VN_CATALOG_CORE = [
+  "honda_vision",
+  "honda_wave_alpha",
+  "car_toyota_vios",
+  "car_vinfast_vf8",
+  "car_vinfast_vfe34",
+  "car_mazda_3",
+  "bike_thong_nhat_new",
+  "bus_vinfast_eb10",
+];
+
+/** Curated Vietnam Flagship + Wave-2 catalog roster grouped by legacy gameplay class/variant (validated against manifest.json). */
+const VN_CATALOG_ROSTER = {
+  scooter: ["honda_vision", "honda_sh", "moto_vinfast_klara_s", "moto_vespa_sprint", "honda_lead", "honda_airblade", "yamaha_nvx"],
+  escooter: ["moto_vinfast_klara_s", "honda_vision"],
+  underbone: ["honda_wave_alpha", "yamaha_sirius", "yamaha_exciter", "moto_cub_81"],
+  bicycle: ["bike_thong_nhat_new", "bike_thong_nhat_ld", "bike_peugeot_ca_vang"],
+  sedan: ["car_toyota_vios", "car_mazda_3", "car_hyundai_i10", "car_vinfast_vf3", "car_honda_city", "car_toyota_camry", "car_hyundai_accent", "car_kia_morning", "car_vinfast_vf5"],
+  hatch: ["car_hyundai_i10", "car_vinfast_vf3", "car_kia_morning", "car_vinfast_vf5"],
+  taxi: ["car_vinfast_vfe34", "car_toyota_vios", "car_hyundai_i10"],
+  suv: ["car_vinfast_vf8", "car_toyota_fortuner", "car_mitsu_xpander", "car_ford_ranger", "car_vinfast_vfe34"],
+  mpv: ["car_mitsu_xpander", "car_vinfast_vfe34", "car_toyota_fortuner"],
+  pickup: ["car_ford_ranger", "car_toyota_fortuner"],
+  bus: ["bus_vinfast_eb10", "bus_thaco_city"],
+  truck: ["truck_hino_300", "truck_hino_500"],
+  xichlo: ["trike_xichlo"],
+  bagac: ["trike_ba_gac", "trike_xe_lam_lambretta"],
+};
 
 const CHAR_FALLBACK = {
   csgt: "police",
@@ -605,12 +635,105 @@ export function createLive(S) {
   const pursuitEntries = new Map();
   let car = null, jobPassenger = null, world = null, C = null, gen = 0, npcOverrides = null, extraObstaclesFn = null;
   const hiddenAgents = new Map(); // stolen AI traffic ids -> expiry timestamp ms
+  const catalogPending = new Set();
+
+  registerPoolPruner(() => {
+    let freed = 0;
+    for (const [k, list] of heroVehPool) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i]?.isCatalog) { list[i].dispose?.(); list.splice(i, 1); freed++; }
+      }
+      if (!list.length) heroVehPool.delete(k);
+    }
+    for (const [k, list] of pools) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i]?.isCatalog) { list[i].dispose?.(); list.splice(i, 1); freed++; }
+      }
+      if (!list.length) pools.delete(k);
+    }
+    return freed;
+  });
+
+  function isCleanMode() {
+    return world?.lodTier === "clean" || charQuality() === "clean";
+  }
+
+  function rosterCandidates({ kind = "scooter", variant = null, livery = null } = {}, man = catalogManifest()) {
+    const vehicles = man?.vehicles;
+    if (!vehicles) return [];
+    const livKey = typeof livery === "string" ? livery : livery?.key || "";
+    const v = String(variant || "").toLowerCase();
+    let list = null;
+    let maxSlots = 1;
+    if (v === "taxi") {
+      list = livKey === "ev_cyan" ? ["car_vinfast_vfe34"] : VN_CATALOG_ROSTER.taxi;
+    } else if (v === "police") {
+      list = kind === "suv" ? ["car_toyota_fortuner", "car_vinfast_vf8"] : ["car_toyota_vios", "car_mazda_3"];
+    } else if (v === "police_moto") {
+      list = ["honda_wave_alpha", "honda_vision"];
+    } else if (v === "ambulance") {
+      list = ["car_mitsu_xpander", "car_toyota_fortuner"];
+    } else if (v && VN_CATALOG_ROSTER[v]) {
+      list = VN_CATALOG_ROSTER[v];
+      maxSlots = v === "escooter" ? 1 : 2;
+    } else {
+      list = VN_CATALOG_ROSTER[kind] || null;
+      maxSlots = (kind === "scooter" || kind === "underbone" || kind === "sedan" || kind === "suv") ? 2 : 1;
+    }
+    if (!list) return [];
+    const valid = list.filter((id) => !!vehicles[id]);
+    if (valid.length <= maxSlots) return valid;
+    const cityShift = Math.abs(hash(String(C?.id || "hn"))) % valid.length;
+    const picked = [];
+    for (let i = 0; i < maxSlots; i++) picked.push(valid[(cityShift + i) % valid.length]);
+    return picked;
+  }
+
+  function pickCatalogId({ kind = "scooter", variant = null, livery = null, seed = 0 } = {}) {
+    const man = catalogManifest();
+    if (!man?.vehicles || isCleanMode()) return null;
+    const cands = rosterCandidates({ kind, variant, livery }, man);
+    if (!cands.length) return null;
+    const idx = Math.abs(typeof seed === "number" ? (seed | 0) : hash(String(seed || 0))) % cands.length;
+    return cands[idx];
+  }
+
+  function queueCatalogModel(id) {
+    if (!id || isCleanMode() || isCatalogVehicleReady(id) || catalogPending.has(id) || catalogPending.size >= 4) return;
+    if (!catalogManifest()?.vehicles?.[id]) return;
+    const my = gen;
+    catalogPending.add(id);
+    loadCatalogVehicle(id).finally(() => {
+      if (my === gen || catalogPending.has(id)) catalogPending.delete(id);
+    });
+  }
+
+  function resolveVisualFor(kind, { variant = null, livery = null, seed = 0, existingCatalogId = null } = {}) {
+    const cid = existingCatalogId || pickCatalogId({ kind, variant, livery, seed });
+    if (cid && isCatalogVehicleReady(cid)) return { visualId: cid, catalogId: cid };
+    if (cid) queueCatalogModel(cid);
+    return { visualId: kind, catalogId: cid };
+  }
+
+  async function prefetchVehicles({ yieldFn = null, isStopped = null, limit = 3 } = {}) {
+    if (!world || isCleanMode() || isStopped?.()) return 0;
+    const man = await loadCatalogManifest();
+    if (!man?.vehicles || isStopped?.()) return 0;
+    const cityPool = new Set(VN_CATALOG_CORE.slice(0, 3));
+    for (const key of ["scooter", "underbone", "sedan", "suv", "bicycle", "bus", "xichlo", "bagac", "escooter", "taxi"]) {
+      for (const id of rosterCandidates({ kind: key, variant: key === "taxi" || key === "escooter" ? key : null }, man)) {
+        cityPool.add(id);
+      }
+    }
+    const ordered = [...cityPool].filter((id) => !!man.vehicles[id]);
+    return prefetchCatalogVehicles(ordered, { yieldFn, limit, isStopped: () => !world || isCleanMode() || !!isStopped?.() });
+  }
 
   function sceneProvince() {
     const sc = C || S?.C;
     return sc?.state_abbr || stateAbbrFromCityId(sc?.id) || "HN";
   }
-  function resolveVehIdentity({ id = "", kind = "scooter", variant = null, paint = null, livery = null, seed = 0, existingPlateSpec = null } = {}) {
+  function resolveVehIdentity({ id = "", kind = "scooter", variant = null, paint = null, livery = null, seed = 0, existingPlateSpec = null, catalogId = null } = {}) {
     const v = variant || "";
     const livKey = typeof livery === "string" ? livery : livery?.key || null;
     const sc = C || S?.C;
@@ -624,7 +747,21 @@ export function createLive(S) {
           seed,
           id: String(id || seed || kind),
         });
-    const modelSpec = resolveVehicleModel({ kind, variant: v, paint: paint || "", livery: livKey, seed, id: String(id || "") });
+    let modelSpec = resolveVehicleModel({ kind, variant: v, paint: paint || "", livery: livKey, seed, id: String(id || "") });
+    const cs = catalogId ? catalogSpec(catalogId) : null;
+    if (cs) {
+      const hasBrandPrefix = cs.brand && cs.name && cs.name.toLowerCase().startsWith(cs.brand.toLowerCase());
+      const label = cs.name ? (hasBrandPrefix || !cs.brand ? cs.name : `${cs.brand} ${cs.name}`) : modelSpec.hudLabel;
+      modelSpec = {
+        ...modelSpec,
+        catalogId,
+        modelId: catalogId,
+        brand: cs.brand || modelSpec.brand,
+        displayName: cs.name || modelSpec.displayName,
+        shortName: cs.name || modelSpec.shortName,
+        hudLabel: label,
+      };
+    }
     return {
       plateSpec,
       plate: plateSpec?.text || null,
@@ -749,6 +886,7 @@ export function createLive(S) {
     clearPlateTextureCache();
     clearBadgeCache();
     prunePaintedCache();
+    catalogPending.clear();
     sim?.close(); sim = null; graph = null; parked = []; docked = []; parkedAt = null; mine = null; hiddenAgents.clear(); extraObstaclesFn = null;
     world?.setTraffic?.(null); world?.setRide?.(null);
     world = null; C = null; // (the released scene is not kept alive by these closures: mode.release)
@@ -889,7 +1027,7 @@ export function createLive(S) {
     if (e.vehObj) {
       e.vehObj.object.scale.setScalar(1);
       e.vehObj.object.removeFromParent();
-      const vk = `${e.kind}|${e.variant || ""}|${e.paint || ""}`;
+      const vk = `${e.visualId || e.kind}|${e.variant || ""}|${e.paint || ""}`;
       if (putPool(heroVehPool, vk, e.vehObj, maxPool)) pruned = true;
     }
     return pruned;
@@ -897,7 +1035,7 @@ export function createLive(S) {
   function syncHeroTraffic(dt) {
     if (!world || !vehicleIds().length) return;
     const isClean = world.lodTier === "clean" || charQuality() === "clean";
-    const rEnter = isClean ? 22 : 34, rExit = isClean ? 26 : 38, cap = isClean ? 4 : 14, maxPool = isClean ? 4 : 16;
+    const rEnter = isClean ? 22 : 34, rExit = isClean ? 26 : 38, cap = isClean ? 4 : 14, maxPool = isClean ? 4 : 10;
     const cands = [];
     for (const a of nearAgents) {
       if (hiddenAgents.has(a.id) || (a.alpha ?? 1) <= 0.02 || !Number.isFinite(a.x) || !Number.isFinite(a.y)) continue;
@@ -905,6 +1043,7 @@ export function createLive(S) {
       const keep = heroTraffic.has(a.id) ? d <= rExit : d <= rEnter;
       if (!keep) continue;
       const info = mapTrafficVehicle(a);
+      if (!info.heroOk && info.variant === "truck" && info.catalogId) queueCatalogModel(info.catalogId);
       if (!info.heroOk || !vehicleIds().includes(info.kind)) continue;
       cands.push({ a, d, info });
     }
@@ -920,20 +1059,30 @@ export function createLive(S) {
     }
     liveTrafficIds.clear();
     const safeDt = Math.max(dt || 0.016, 1e-3);
+    let swapsThisFrame = 0;
     for (const { a, info } of cands) {
+      const resolvedVis = resolveVisualFor(info.kind, { variant: info.variant, livery: info.livery, seed: a.id, existingCatalogId: info.catalogId });
+      const wantVisualId = resolvedVis.visualId;
       let e = heroTraffic.get(a.id);
-      if (!e || e.kind !== info.kind || e.variant !== info.variant || e.paint !== info.paint) {
-        if (e) { if (releaseHeroEntry(e, maxPool)) pruned = true; heroTraffic.delete(a.id); }
-        const vk = `${info.kind}|${info.variant || ""}|${info.paint || ""}`;
+      const needUpgrade = !!e && e.visualId !== wantVisualId && swapsThisFrame < 2;
+      if (!e || e.kind !== info.kind || e.variant !== info.variant || e.paint !== info.paint || needUpgrade) {
+        if (e) {
+          if (e.visualId !== wantVisualId) swapsThisFrame++;
+          if (releaseHeroEntry(e, maxPool)) pruned = true;
+          heroTraffic.delete(a.id);
+        }
+        const vk = `${wantVisualId}|${info.variant || ""}|${info.paint || ""}`;
         const vehIdObj = resolveVehIdentity({
           id: `ai_${a.id}`, kind: info.kind, variant: info.variant, paint: info.paint,
-          livery: info.livery, seed: a.id, existingPlateSpec: info.plateSpec,
+          livery: info.livery, seed: a.id, existingPlateSpec: info.plateSpec, catalogId: resolvedVis.catalogId,
         });
         const pooledVeh = heroVehPool.get(vk)?.pop() || null;
-        const vehObj = pooledVeh || vehicle(info.kind, {
+        const vehObj = pooledVeh || vehicle(wantVisualId, {
+          fallbackKind: info.kind,
           paint: info.paint, variant: info.variant, livery: vehIdObj.livery, plateSpec: vehIdObj.plateSpec, modelSpec: vehIdObj.modelSpec,
         });
         if (!vehObj) continue;
+        vehObj.setKickstand?.(false, true);
         if (pooledVeh) {
           vehObj.setLivery?.(info.variant, vehIdObj.livery, info.paint, vehIdObj.modelSpec);
           vehObj.setPlate?.(vehIdObj.plateSpec);
@@ -951,7 +1100,7 @@ export function createLive(S) {
         vehObj.object.scale.setScalar(1);
         world.scene.add(vehObj.object);
         e = {
-          id: a.id, kind: info.kind, variant: info.variant, paint: info.paint,
+          id: a.id, kind: info.kind, visualId: vehObj.catalogId || info.kind, catalogId: resolvedVis.catalogId, variant: info.variant, paint: info.paint,
           livery: vehIdObj.livery, plateSpec: vehIdObj.plateSpec, plate: vehIdObj.plate,
           modelSpec: vehIdObj.modelSpec, modelLabel: vehIdObj.modelLabel,
           riderChar: info.riderChar, riderHat: info.riderHat, riderShirt: info.riderShirt,
@@ -960,7 +1109,7 @@ export function createLive(S) {
         heroTraffic.set(a.id, e);
       }
       if (!e.vehObj.object.parent) world.scene.add(e.vehObj.object);
-      const gp = vehGround(a.x, a.y, a.h, e.kind, ground);
+      const gp = vehGround(a.x, a.y, a.h, e.kind, ground, e.visualId);
       e.vehObj.object.position.set(a.x, gp.y, -a.y);
       e.vehObj.object.scale.setScalar(1);
       const dh = angDiff(e.prevH, a.h);
@@ -1007,16 +1156,18 @@ export function createLive(S) {
     for (const u of list) {
       if (!u || !vehicleIds().includes(u.kind)) continue;
       keep.add(u.id);
+      const resolvedVis = resolveVisualFor(u.kind, { variant: u.variant, livery: u.livery, seed: u.id, existingCatalogId: u.catalogId });
       let e = pursuitEntries.get(u.id);
-      if (!e || e.kind !== u.kind || e.variant !== u.variant) {
+      if (!e || e.kind !== u.kind || e.variant !== u.variant || e.visualId !== resolvedVis.visualId) {
         if (e) {
           e.rider?.dispose?.();
           e.vehObj?.dispose?.();
           pursuitEntries.delete(u.id);
         }
-        const pid = resolveVehIdentity({ id: u.id, kind: u.kind, variant: u.variant, paint: u.paint, livery: u.livery, seed: u.id });
-        const vehObj = vehicle(u.kind, { paint: u.paint, variant: u.variant, livery: pid.livery, plateSpec: pid.plateSpec, modelSpec: pid.modelSpec, beacon: true });
+        const pid = resolveVehIdentity({ id: u.id, kind: u.kind, variant: u.variant, paint: u.paint, livery: u.livery, seed: u.id, catalogId: resolvedVis.catalogId });
+        const vehObj = vehicle(resolvedVis.visualId, { fallbackKind: u.kind, paint: u.paint, variant: u.variant, livery: pid.livery, plateSpec: pid.plateSpec, modelSpec: pid.modelSpec, beacon: true });
         if (!vehObj) continue;
+        vehObj.setKickstand?.(false, true);
         vehObj.object.rotation.order = "YXZ";
         world.scene.add(vehObj.object);
         let rider = null;
@@ -1025,7 +1176,7 @@ export function createLive(S) {
           rider = character(pursuitCrew.char, { lod: 1, paints: pursuitCrew.paints, hat: pursuitCrew.hat });
           if (rider) mount(rider, vehObj);
         }
-        e = { id: u.id, kind: u.kind, variant: u.variant, vehObj, rider };
+        e = { id: u.id, kind: u.kind, visualId: vehObj.catalogId || u.kind, variant: u.variant, vehObj, rider };
         pursuitEntries.set(u.id, e);
       }
       if (u.dismounted && e.rider) {
@@ -1038,7 +1189,7 @@ export function createLive(S) {
           if (rider) { mount(rider, e.vehObj); e.rider = rider; }
         }
       }
-      const gp = vehGround(u.x, u.y, u.h, u.kind, ground);
+      const gp = vehGround(u.x, u.y, u.h, u.kind, ground, e.visualId);
       e.vehObj.object.position.set(u.x, gp.y, -u.y);
       e.vehObj.object.rotation.set(-gp.pitch, u.h + Math.PI / 2, (u.lean || 0) + gp.roll);
       e.vehObj.setBeacon(true, nowMs / 1000 + (u.beacon?.phase || 0) * 0.4);
@@ -1077,12 +1228,15 @@ export function createLive(S) {
   function repaintCar(color) {
     if (!car || !world || !color) return false;
     car.paint = color;
+    const reqVid = car.visualId || car.st.kind;
     const idObj = resolveVehIdentity({
       id: car.id, kind: car.st.kind, variant: car.variant, paint: color,
       livery: car.livery, seed: hash(String(car.id || "")), existingPlateSpec: car.plateSpec,
+      catalogId: reqVid !== car.st.kind ? reqVid : null,
     });
-    const obj = vehicle(car.st.kind, { paint: color, variant: car.variant, livery: idObj.livery, plateSpec: idObj.plateSpec, modelSpec: idObj.modelSpec });
+    const obj = vehicle(reqVid, { fallbackKind: car.st.kind, paint: color, variant: car.variant, livery: idObj.livery, plateSpec: idObj.plateSpec, modelSpec: idObj.modelSpec });
     if (!obj) return false;
+    obj.setKickstand?.(false, true);
     obj.object.rotation.order = "YXZ";
     world.scene.add(obj.object);
     if (car.riderObj?.userData?.char) mount(car.riderObj.userData.char, obj);
@@ -1092,6 +1246,7 @@ export function createLive(S) {
     }
     car.v.dispose();
     car.v = obj;
+    car.visualId = obj.catalogId || car.st.kind;
     stampCarMeta(car, car.st, idObj, car.variant);
     place();
     return true;
@@ -1145,52 +1300,62 @@ export function createLive(S) {
   }
   function drawParked() {
     const isClean = world.lodTier === "clean" || charQuality() === "clean";
-    const cap = isClean ? 6 : 14, maxPool = isClean ? 4 : 16, near = parked.map((p) => [Math.hypot(p.x - S.px, p.y - S.py), p]).filter((a) => a[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, cap);
+    const cap = isClean ? 6 : 14, maxPool = isClean ? 4 : 10, near = parked.map((p) => [Math.hypot(p.x - S.px, p.y - S.py), p]).filter((a) => a[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, cap);
     const keep = new Set(near.map((a) => a[1].id));
     let pruned = false;
     for (const [id, s] of shown) {
       if (!keep.has(id)) {
         s.obj.object.removeFromParent();
-        const pk = `${s.kind}|${s.variant || ""}|${s.paint || ""}`;
+        const pk = `${s.visualId || s.kind}|${s.variant || ""}|${s.paint || ""}`;
         if (putPool(pools, pk, s.obj, maxPool)) pruned = true;
         shown.delete(id);
       }
     }
+    let swapsThisFrame = 0;
     for (const [, p] of near) {
       const ph = hash(String(p.id));
       const variant = p.variant || null;
       const paint = p.paint || (p.kind === "bus" ? "#2f7f8f" : variant === "taxi" ? "#00a89c" : PARKED_PAINTS[ph % PARKED_PAINTS.length]);
       p.paint ||= paint;
-      if (!p.plateSpec || !p.modelLabel) {
+      const resolvedVis = resolveVisualFor(p.kind, { variant, livery: p.livery, seed: ph, existingCatalogId: p.visualId && p.visualId !== p.kind ? p.visualId : null });
+      const wantVisualId = resolvedVis.visualId;
+      if (!p.plateSpec || !p.modelLabel || (resolvedVis.catalogId && isCatalogVehicleReady(resolvedVis.catalogId) && p.modelSpec?.catalogId !== resolvedVis.catalogId)) {
         const idObj = resolveVehIdentity({
-          id: p.id, kind: p.kind, variant, paint, livery: p.livery, seed: ph, existingPlateSpec: p.plateSpec,
+          id: p.id, kind: p.kind, variant, paint, livery: p.livery, seed: ph, existingPlateSpec: p.plateSpec, catalogId: resolvedVis.catalogId,
         });
         Object.assign(p, idObj);
       }
       let s = shown.get(p.id);
-      if (s && (s.paint !== paint || s.kind !== p.kind || s.variant !== variant)) {
+      const needUpgrade = !!s && s.visualId !== wantVisualId && swapsThisFrame < 2;
+      if (s && (s.paint !== paint || s.kind !== p.kind || s.variant !== variant || needUpgrade)) {
+        if (s.visualId !== wantVisualId) swapsThisFrame++;
         s.obj.object.removeFromParent();
-        const oldPk = `${s.kind}|${s.variant || ""}|${s.paint || ""}`;
+        const oldPk = `${s.visualId || s.kind}|${s.variant || ""}|${s.paint || ""}`;
         if (putPool(pools, oldPk, s.obj, maxPool)) pruned = true;
         shown.delete(p.id);
         s = null;
       }
       if (!s) {
-        const pk = `${p.kind}|${variant || ""}|${paint}`;
+        const pk = `${wantVisualId}|${variant || ""}|${paint}`;
         const pooled = pools.get(pk)?.pop() || null;
-        const obj = pooled || vehicle(p.kind, { paint, variant, livery: p.livery, plateSpec: p.plateSpec, modelSpec: p.modelSpec });
+        const obj = pooled || vehicle(wantVisualId, { fallbackKind: p.kind, paint, variant, livery: p.livery, plateSpec: p.plateSpec, modelSpec: p.modelSpec });
         if (!obj) continue;
         if (pooled) {
           obj.setLivery?.(variant, p.livery, paint, p.modelSpec);
           obj.setPlate?.(p.plateSpec);
         }
         obj.object.rotation.order = "YXZ";
-        s = { obj, kind: p.kind, paint, variant }; shown.set(p.id, s); world.scene.add(obj.object);
+        const actualVid = obj.catalogId || p.kind;
+        s = { obj, kind: p.kind, visualId: actualVid, paint, variant }; shown.set(p.id, s); world.scene.add(obj.object);
       }
-      const gp = vehGround(p.x, p.y, p.h, p.kind, world.surface);
+      p.visualId = s.visualId;
+      const gp = vehGround(p.x, p.y, p.h, p.kind, world.surface, s.visualId);
+      const kickLean = (p.kind === "scooter" || p.kind === "underbone" || p.kind === "bicycle")
+        ? (s.obj.setKickstand?.(true, true) ?? 0)
+        : 0;
       s.obj.object.rotation.order = "YXZ";
       s.obj.object.scale.setScalar(1);
-      s.obj.object.position.set(p.x, gp.y, -p.y); s.obj.object.rotation.set(-gp.pitch, p.h + Math.PI / 2, gp.roll);
+      s.obj.object.position.set(p.x, gp.y, -p.y); s.obj.object.rotation.set(-gp.pitch, p.h + Math.PI / 2, kickLean + gp.roll);
     }
     if (pruned || paintedCount() > (isClean ? 96 : 220)) prunePaintedCache();
   }
@@ -1210,8 +1375,10 @@ export function createLive(S) {
     const bikeRiderPool = ["woman", "rider", "man", "office", "office_f", "univ_student", "barista_waiter", "tech_dev", "teacher_f"];
     const bikeRider = resolveChar(bikeRiderPool[Math.abs(agId) % bikeRiderPool.length]);
     const meta = (kind, variant, paint = defPaint, livery = liv?.key || null) => {
+      const catalogId = pickCatalogId({ kind, variant, livery, seed: agId });
+      const visualId = catalogId && isCatalogVehicleReady(catalogId) ? catalogId : kind;
       const modelSpec = resolveVehicleModel({ kind, variant, paint, livery, seed: agId, id: `ai_${agId}` });
-      return { kind, variant, paint, livery: modelSpec.livery, modelLabel: modelSpec.hudLabel, modelSpec };
+      return { kind, variant, paint, livery: modelSpec.livery, modelLabel: modelSpec.hudLabel, modelSpec, catalogId, visualId };
     };
     if (id === "taxi") return { ...meta("sedan", "taxi", defPaint), riderChar: resolveChar("taxi_driver", carDriver), riderShirt: defShirt, riderHat: null, heroOk: true };
     if (id === "delivery") {
@@ -1231,6 +1398,10 @@ export function createLive(S) {
     if (id === "sedan" || id === "hatch") return { ...meta("sedan", id, defPaint, null), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
     if (id === "suv" || id === "mpv" || id === "pickup") return { ...meta("suv", id, defPaint, null), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
     if (id === "bus" || id === "coach") return { ...meta("bus", id, defPaint), riderChar: resolveChar("taxi_driver", "man"), riderShirt: "#2b5282", riderHat: null, heroOk: true };
+    if (id === "boxtruck" || id === "container") {
+      const m = meta("suv", "truck", defPaint, null);
+      return { ...m, riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: !!(m.catalogId && isCatalogVehicleReady(m.catalogId)) };
+    }
     return { ...meta("suv", id, defPaint, null), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: false };
   }
   const mapTrafficKind = (idx) => mapTrafficVehicle({ kind: idx, id: 0 }).kind;
@@ -1274,20 +1445,25 @@ export function createLive(S) {
     const s = shown.get(p.id);
     const variant = p.variant ?? s?.variant ?? null;
     const paint = p.paint || s?.paint || (p.kind === "bus" ? "#2f7f8f" : PARKED_PAINTS[hash(String(p.id)) % PARKED_PAINTS.length]);
+    const isBoat = !!KINDS[p.kind]?.watercraft;
+    const resolvedVis = isBoat ? { visualId: null, catalogId: null } : resolveVisualFor(p.kind, {
+      variant, livery: p.livery, seed: hash(String(p.id || "")), existingCatalogId: s?.obj?.catalogId || p.visualId || null,
+    });
     const idObj = resolveVehIdentity({
       id: p.id, kind: p.kind, variant, paint, livery: p.livery,
-      seed: hash(String(p.id || "")), existingPlateSpec: p.plateSpec,
+      seed: hash(String(p.id || "")), existingPlateSpec: p.plateSpec, catalogId: s?.obj?.catalogId || resolvedVis.catalogId,
     });
     const hasModel = (k) => vehicleIds().includes(k);
-    const isBoat = !!KINDS[p.kind]?.watercraft;
     const visualKind = hasModel(p.kind) ? p.kind : (isBoat ? null : (KINDS[p.kind]?.bike ? "bicycle" : "sedan"));
-    const obj = s?.obj || (visualKind ? vehicle(visualKind, { paint, variant, livery: idObj.livery, plateSpec: idObj.plateSpec, modelSpec: idObj.modelSpec }) : null);
+    const reqVid = s?.obj ? (s.obj.catalogId || visualKind) : (resolvedVis.catalogId && isCatalogVehicleReady(resolvedVis.catalogId) ? resolvedVis.catalogId : visualKind);
+    const obj = s?.obj || (reqVid ? vehicle(reqVid, { fallbackKind: visualKind, paint, variant, livery: idObj.livery, plateSpec: idObj.plateSpec, modelSpec: idObj.modelSpec }) : null);
     if (!obj) {
       parked.push(p);
       if (di >= 0) docked.push(p);
       if (wasMine) mine = p;
       return false;
     }
+    obj.setKickstand?.(false, false);
     if (s && !obj.plate && idObj.plateSpec) obj.setPlate?.(idObj.plateSpec);
     if (s && !obj.badge && idObj.modelSpec) obj.setBadges?.({ modelSpec: idObj.modelSpec, variant, livery: idObj.livery });
     if (s) shown.delete(p.id);
@@ -1295,7 +1471,7 @@ export function createLive(S) {
     obj.object.rotation.order = "YXZ";
     obj.object.scale.setScalar(1);
     mount(c, obj, "seat", opts.mountFade ?? 0.2); me.userData.seated = true;
-    car = { st, v: obj, riderObj: me, mine: p.mine, rideable: !!p.rideable, docked: di >= 0, living: !!opts.living, id: p.id || `p_${Date.now()}`, paint, variant };
+    car = { st, v: obj, visualId: obj.catalogId || visualKind, riderObj: me, mine: p.mine, rideable: !!p.rideable, docked: di >= 0, living: !!opts.living, id: p.id || `p_${Date.now()}`, paint, variant };
     stampCarMeta(car, st, idObj, variant);
     place();
     return true;
@@ -1307,9 +1483,11 @@ export function createLive(S) {
     const info = mapTrafficVehicle(agent);
     const visualKind = vehicleIds().includes(info.kind) ? info.kind : (KINDS[info.kind]?.bike ? "bicycle" : "sedan");
     const activeHero = heroTraffic.get(agent.id);
+    const useCatalogId = activeHero?.vehObj?.catalogId || (info.catalogId && isCatalogVehicleReady(info.catalogId) ? info.catalogId : null);
     const idObj = resolveVehIdentity({
       id: `ai_${agent.id}`, kind: info.kind, variant: info.variant, paint: info.paint,
       livery: activeHero?.livery ?? info.livery, seed: agent.id, existingPlateSpec: activeHero?.plateSpec,
+      catalogId: useCatalogId,
     });
     let vehObj = null, driverChar = null;
     if (activeHero && activeHero.vehObj) {
@@ -1324,10 +1502,11 @@ export function createLive(S) {
       }
       vehObj.object.scale.setScalar(1);
     } else {
-      vehObj = vehicle(visualKind, { paint: info.paint, variant: info.variant, livery: idObj.livery, plateSpec: idObj.plateSpec, modelSpec: idObj.modelSpec });
+      const reqVid = useCatalogId || visualKind;
+      vehObj = vehicle(reqVid, { fallbackKind: visualKind, paint: info.paint, variant: info.variant, livery: idObj.livery, plateSpec: idObj.plateSpec, modelSpec: idObj.modelSpec });
       if (!vehObj) return null;
       vehObj.object.rotation.order = "YXZ";
-      const gp = vehGround(agent.x, agent.y, agent.h, visualKind, ground);
+      const gp = vehGround(agent.x, agent.y, agent.h, visualKind, ground, vehObj.catalogId || visualKind);
       vehObj.object.position.set(agent.x, gp.y, -agent.y);
       vehObj.object.rotation.set(-gp.pitch, agent.h + Math.PI / 2, gp.roll);
       world.scene.add(vehObj.object);
@@ -1336,6 +1515,7 @@ export function createLive(S) {
         if (driverChar) { mount(driverChar, vehObj); driverChar.update(0); }
       }
     }
+    if (!KINDS[info.kind]?.bike) vehObj.setDoorOpen?.("driver", 1);
     vehObj.object.rotation.z = 0;
     return {
       id: agent.id,
@@ -1343,7 +1523,7 @@ export function createLive(S) {
       vehObj,
       driverChar,
       kind: info.kind,
-      visualKind,
+      visualKind: vehObj.catalogId || visualKind,
       paint: info.paint,
       variant: info.variant,
       livery: idObj.livery,
@@ -1391,9 +1571,11 @@ export function createLive(S) {
     const st = attachLivingState(createVehicle(staged.kind, staged.x, staged.y, staged.h));
     st.v = 0;
     mount(me.userData.char, staged.vehObj, "seat", opts.mountFade ?? 0.2);
+    staged.vehObj.setDoorOpen?.("driver", 0);
+    staged.vehObj.setKickstand?.(false, false);
     me.userData.seated = true;
     car = {
-      st, v: staged.vehObj, riderObj: me, mine: false, rideable: true, docked: false, living: opts.living !== false,
+      st, v: staged.vehObj, visualId: staged.vehObj.catalogId || staged.visualKind, riderObj: me, mine: false, rideable: true, docked: false, living: opts.living !== false,
       id: `ai_${staged.id}`, paint: staged.paint, variant: staged.variant,
     };
     stampCarMeta(car, st, staged, staged.variant);
@@ -1429,7 +1611,7 @@ export function createLive(S) {
       if (!hitFn || !hitFn(cx, cy, 0.4)) { ex = cx; ey = cy; break; }
     }
     const pk = {
-      id: wasMine ? "mine" : vid, kind: st.kind, x: st.x, y: st.y, h: st.h,
+      id: wasMine ? "mine" : vid, kind: st.kind, visualId: car.visualId || st.kind, x: st.x, y: st.y, h: st.h,
       mine: wasMine, rideable: car.rideable, docked: car.docked, health: st.health,
       paint: car.paint, variant: car.variant, livery: car.livery,
       plate: car.plate, plateSpec: car.plateSpec, modelLabel: car.modelLabel, modelSpec: car.modelSpec,
@@ -1456,7 +1638,17 @@ export function createLive(S) {
    *  entry, or null (on a vehicle, or no free ground near). */
   function callBike(x, y, yaw) {
     if (car) return null;
-    if (mine) { parked.splice(parked.indexOf(mine), 1); const s = shown.get(mine.id); if (s) { s.obj.object.removeFromParent(); (pools.get(s.kind) || pools.set(s.kind, []).get(s.kind)).push(s.obj); shown.delete(mine.id); } mine = null; }
+    if (mine) {
+      parked.splice(parked.indexOf(mine), 1);
+      const s = shown.get(mine.id);
+      if (s) {
+        s.obj.object.removeFromParent();
+        const pk = `${s.visualId || s.kind}|${s.variant || ""}|${s.paint || ""}`;
+        putPool(pools, pk, s.obj, 10);
+        shown.delete(mine.id);
+      }
+      mine = null;
+    }
     const rx = Math.cos(yaw), ry = -Math.sin(yaw), fx = Math.sin(yaw), fy = Math.cos(yaw);
     for (const [a, b] of [[1.3, 0], [-1.3, 0], [0, 2], [1.3, 1.5], [-1.3, 1.5]]) {
       const px = x + rx * a + fx * b, py = y + ry * a + fy * b;
@@ -1478,6 +1670,7 @@ export function createLive(S) {
     if (!out) return null;
     const parkedEntry = parked[parked.length - 1];
     Object.assign(parkedEntry, {
+      visualId: car.visualId || st.kind,
       paint: car.paint, variant: car.variant, livery: car.livery,
       plate: car.plate, plateSpec: car.plateSpec, modelLabel: car.modelLabel, modelSpec: car.modelSpec,
     });
@@ -1503,11 +1696,14 @@ export function createLive(S) {
     return true;
   }
   const ride = { x: 0, y: 0, h: 0, len: BODY_L, w: 0.6, alpha: 1 }; // (the ridden body the walkers step out of: world.js setRide)
-  function vehGround(x, y, h, kind, groundFn) {
+  function vehGround(x, y, h, kind, groundFn, visualId = null) {
     const K = KINDS[kind];
     if (K?.watercraft) return { y: world.water?.(x, y) ?? groundFn(x, y), pitch: 0, roll: 0 };
-    const hl = kind === "bicycle" ? 0.59 : K?.bike ? 0.58 : kind === "bus" ? 3.25 : (kind === "xichlo" || kind === "bagac") ? 0.82 : kind === "suv" ? 1.47 : 1.38;
-    const hw = K?.bike ? 0.12 : kind === "bus" ? 0.96 : (kind === "xichlo" || kind === "bagac") ? 0.48 : kind === "suv" ? 0.78 : 0.73;
+    const cs = visualId && visualId !== kind ? catalogSpec(visualId) : null;
+    const defHl = kind === "bicycle" ? 0.59 : K?.bike ? 0.58 : kind === "bus" ? 3.25 : (kind === "xichlo" || kind === "bagac") ? 0.82 : kind === "suv" ? 1.47 : 1.38;
+    const defHw = K?.bike ? 0.12 : kind === "bus" ? 0.96 : (kind === "xichlo" || kind === "bagac") ? 0.48 : kind === "suv" ? 0.78 : 0.73;
+    const hl = cs?.wheelbase ? Math.max(0.48, Math.min(3.3, cs.wheelbase * 0.5)) : defHl;
+    const hw = K?.bike ? 0.12 : (cs?.dims_m?.[1] ? Math.max(0.35, Math.min(1.05, cs.dims_m[1] * 0.39)) : defHw);
     const ch = Math.cos(h), sh = Math.sin(h);
     const yc = groundFn(x, y);
     const clampS = (v) => Math.max(yc - 0.18, Math.min(yc + 0.30, v));
@@ -1528,7 +1724,7 @@ export function createLive(S) {
   function place(gy) {
     const st = car.st, o = car.v.object, K = KINDS[st.kind], dyn = st.dyn;
     ride.x = st.x; ride.y = st.y; ride.h = st.h; world.setRide?.(ride);
-    const gp = gy == null ? vehGround(st.x, st.y, st.h, st.kind, ground) : null;
+    const gp = gy == null ? vehGround(st.x, st.y, st.h, st.kind, ground, car.visualId) : null;
     const baseY = gy ?? gp.y;
     const idleBikeLean = K.bike ? ((st._idleLean ??= 0) + (((Math.abs(st.v || 0) < 0.45 ? -0.105 : 0) - (st._idleLean || 0)) * 0.18)) : 0;
     if (K.bike) st._idleLean = idleBikeLean;
@@ -1619,10 +1815,10 @@ export function createLive(S) {
     crowd.setShadows?.(q !== "clean");
   }
   return {
-    init, onWorld, drop, figure, frame, nearVehicle, nearAnyVehicle, mapTrafficKind, mapTrafficVehicle, getOn,
+    init, onWorld, drop, prefetchVehicles, figure, frame, nearVehicle, nearAnyVehicle, mapTrafficKind, mapTrafficVehicle, getOn,
     beginHijackTraffic, ejectStagedDriver, completeHijackMount, cancelHijack, hijackTraffic,
     eject, callBike, myBike, getOff, remount, repaintCar, drive, setQuality,
-    upsertDynamicNpc, removeDynamicNpc,
+    upsertDynamicNpc, removeDynamicNpc, catalogStats,
     setNpcOverrides(m) { npcOverrides = m; },
     setExtraObstacles(fn) { extraObstaclesFn = fn; },
     get car() { return car; }, get parked() { return parked; }, get nearAgents() { return nearAgents; },

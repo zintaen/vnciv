@@ -1,10 +1,10 @@
 """Standalone mathematical & GLB structural validator for the 100% PDF vehicle catalog.
 
-Runs with plain Python (no Blender needed). Parses every built `.glb.gz` pack + `manifest.json`
+Runs with plain Python (no Blender needed). Parses every standalone `veh-<id>.glb.gz` + `manifest.json` (`version: 2`)
 and verifies:
-  1. 100% PDF catalog coverage (or specified `--pack` subset).
-  2. File size < 16 MiB (safety margin under Cloudflare Workers 24 MiB RAW_MAX).
-  3. Non-empty meshes, sane tris, finite vertex coords, ground contact, dimensions within tolerance of `dims_m`.
+  1. 100% PDF catalog coverage (or specified `--pack` / `--ids` subset) and zero remaining monolithic packs.
+  2. Per-file size < 24 MiB (Cloudflare Workers hard physical single-file limit).
+  3. Non-empty meshes, `_RM` / PBR material calibration, sane tris, finite vertex coords, ground contact, dimensions within tolerance of `dims_m`.
   4. Kinematic nodes & math:
      - 2W: `steer`, `wheel_f`, `wheel_r`, `kickstand` (exact deployed foot touch at y = 0 under leanRz),
            `crank` + `pedal_L/R` on pedal bikes, `seat`.
@@ -12,7 +12,7 @@ and verifies:
        with head clearance below roof.
 
 Usage:
-  uv run python tools/blender/vehicles/validate.py [--pack veh_01_bicycles]
+  uv run python tools/blender/vehicles/validate.py [--pack veh_01_bicycles] [--ids xedap_thongnhat]
 """
 from __future__ import annotations
 
@@ -29,11 +29,13 @@ _ROOT = os.path.abspath(os.path.join(_HERE, "..", "..", ".."))
 if os.path.dirname(_HERE) not in sys.path:
     sys.path.insert(0, os.path.dirname(_HERE))
 
-from vehicles.catalog import CATALOG, PACK_ORDER, PACKS  # noqa: E402
+from vehicles.catalog import BY_ID, CATALOG, PACK_ORDER, PACKS  # noqa: E402
 from vehicles.oem_paints import VALID_FINISHES, VN_LAW_CLASSES  # noqa: E402
 
 SEAT_HIP = 0.09
 HEAD_ABOVE_HIP = 1.66 - 0.85  # 0.81 m (Chars torso+neck+head standing, seated slightly less)
+CF_HARD_CAP = 24 * 1024 * 1024
+VALID_TIERS = ("ai_mv", "hard_surface", "cc0")
 
 
 def _read_glb_json(gz_path):
@@ -62,7 +64,7 @@ def _rz(angle, v):
     return (v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2])
 
 
-def validate(packs_filter=None, out_dir=None):
+def validate(packs_filter=None, ids_filter=None, out_dir=None):
     out_dir = out_dir or os.path.join(_ROOT, "web", "assets", "game", "vehicles")
     man_path = os.path.join(out_dir, "manifest.json")
     if not os.path.exists(man_path):
@@ -70,39 +72,98 @@ def validate(packs_filter=None, out_dir=None):
     with open(man_path, encoding="utf-8") as f:
         man = json.load(f)
 
-    target_packs = packs_filter or list(PACK_ORDER)
     errors = []
     warnings = []
     checked = 0
+
+    if man.get("version") != 2 or man.get("layout") != "per_vehicle":
+        errors.append(
+            f"manifest.json: expected version=2, layout='per_vehicle', "
+            f"got version={man.get('version')!r}, layout={man.get('layout')!r}"
+        )
+
+    if os.path.exists(os.path.join(out_dir, ".manifest.lock")):
+        errors.append("stale .manifest.lock present in vehicles dir")
+
+    target_packs = packs_filter or list(PACK_ORDER)
+    id_set = set(ids_filter) if ids_filter else None
+    if not packs_filter and id_set:
+        target_packs = [pk for pk in PACK_ORDER if any(sp["id"] in id_set for sp in PACKS.get(pk, []))]
+
+    if not packs_filter and not id_set:
+        for pk in PACK_ORDER:
+            legacy = os.path.join(out_dir, f"{pk}.glb.gz")
+            if os.path.exists(legacy):
+                errors.append(f"obsolete monolithic pack still exists: {os.path.basename(legacy)}")
+
+    if id_set:
+        for vid in id_set:
+            if vid not in BY_ID:
+                errors.append(f"unknown vehicle id: {vid}")
 
     for pk in target_packs:
         pinfo = man.get("packs", {}).get(pk)
         if not pinfo:
             errors.append(f"pack {pk}: missing from manifest.json")
             continue
-        gz_path = os.path.join(out_dir, pinfo["file"])
-        if not os.path.exists(gz_path):
-            errors.append(f"pack {pk}: missing file {gz_path}")
-            continue
-        sz = os.path.getsize(gz_path)
-        if sz >= 16 * 1024 * 1024:
-            errors.append(f"pack {pk}: size {sz / (1024 * 1024):.2f} MiB >= 16 MiB soft cap")
-
-        gl, _ = _read_glb_json(gz_path)
-        nodes = gl.get("nodes", [])
-        by_name = {n.get("name"): n for n in nodes if n.get("name")}
-        root_names = {nodes[i].get("name") for i in gl["scenes"][0]["nodes"]}
+        if pinfo.get("layout") != "per_vehicle":
+            errors.append(f"pack {pk}: expected layout='per_vehicle', got {pinfo.get('layout')!r}")
+        expected_ids = [sp["id"] for sp in PACKS.get(pk, [])]
+        if not id_set and pinfo.get("ids") != expected_ids:
+            errors.append(f"pack {pk}: ids mismatch ({len(pinfo.get('ids') or [])} vs {len(expected_ids)})")
+        if not id_set and pinfo.get("count") != len(expected_ids):
+            errors.append(f"pack {pk}: count {pinfo.get('count')} != {len(expected_ids)}")
 
         for sp in PACKS[pk]:
             vid = sp["id"]
+            if id_set and vid not in id_set:
+                continue
             checked += 1
             vm = man.get("vehicles", {}).get(vid)
             if not vm:
                 errors.append(f"{vid}: missing from manifest.vehicles")
                 continue
-            if vid not in root_names:
-                errors.append(f"{vid}: root node missing in {pinfo['file']}")
+
+            expected_file = f"veh-{vid}.glb.gz"
+            vfile = vm.get("file")
+            if vfile != expected_file:
+                errors.append(f"{vid}: manifest file={vfile!r} != {expected_file!r}")
                 continue
+            if vm.get("tier") not in VALID_TIERS:
+                errors.append(f"{vid}: invalid tier={vm.get('tier')!r}")
+            if not isinstance(vm.get("pbr"), bool):
+                errors.append(f"{vid}: pbr must be bool, got {vm.get('pbr')!r}")
+            if not isinstance(vm.get("has_6view"), bool):
+                errors.append(f"{vid}: has_6view must be bool, got {vm.get('has_6view')!r}")
+
+            gz_path = os.path.join(out_dir, vfile)
+            if not os.path.isfile(gz_path):
+                errors.append(f"{vid}: missing standalone file {gz_path}")
+                continue
+            sz = os.path.getsize(gz_path)
+            if sz >= CF_HARD_CAP:
+                errors.append(f"{vid}: size {sz / (1024 * 1024):.2f} MiB >= 24 MiB Cloudflare ceiling")
+            if vm.get("bytes") != sz:
+                errors.append(f"{vid}: manifest bytes={vm.get('bytes')} != disk size {sz}")
+
+            gl, raw_len = _read_glb_json(gz_path)
+            if vm.get("glb_bytes") != raw_len:
+                errors.append(f"{vid}: manifest glb_bytes={vm.get('glb_bytes')} != decoded size {raw_len}")
+
+            nodes = gl.get("nodes", [])
+            by_name = {n.get("name"): n for n in nodes if n.get("name")}
+            root_names = {nodes[i].get("name") for i in gl["scenes"][0]["nodes"]}
+            if vid not in root_names:
+                errors.append(f"{vid}: root node missing in {vfile}")
+                continue
+
+            has_pbr_data = bool(gl.get("materials")) or any(
+                "_RM" in (prim.get("attributes") or {})
+                for mesh in gl.get("meshes", [])
+                for prim in mesh.get("primitives", [])
+            )
+            if not has_pbr_data:
+                errors.append(f"{vid}: GLB lacks _RM attributes and PBR materials")
 
             if vm.get("tris", 0) < 120:
                 errors.append(f"{vid}: too few tris ({vm.get('tris')})")
@@ -219,10 +280,10 @@ def validate(packs_filter=None, out_dir=None):
                         if head_top > hi[1] - 0.04:
                             errors.append(f"{vid}: {sk} head_top={head_top:.3f} clips roof hi_y={hi[1]:.3f}")
 
-    if not packs_filter and checked != len(CATALOG):
+    if not packs_filter and not id_set and checked != len(CATALOG):
         errors.append(f"Total checked {checked} != CATALOG {len(CATALOG)}")
 
-    print(f"Validated {checked} vehicles across {len(target_packs)} packs: {len(errors)} errors, {len(warnings)} size warnings")
+    print(f"Validated {checked} standalone vehicles across {len(target_packs)} packs: {len(errors)} errors, {len(warnings)} size warnings")
     for w in warnings[:20]:
         print("  WARN:", w)
     for e in errors[:40]:
@@ -235,6 +296,8 @@ def validate(packs_filter=None, out_dir=None):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--pack", action="append", help="Validate only specified pack(s)")
+    p.add_argument("--ids", action="append", help="Validate only specified vehicle id(s) (comma-separated or repeated)")
     p.add_argument("--out", help="Output vehicles dir")
     args = p.parse_args()
-    raise SystemExit(validate(args.pack, args.out))
+    flat_ids = [v.strip() for raw in (args.ids or []) for v in raw.split(",") if v.strip()] or None
+    raise SystemExit(validate(args.pack, flat_ids, args.out))

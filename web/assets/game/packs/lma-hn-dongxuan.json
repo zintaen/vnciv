@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-dongxuan.glb.gz",
-  "bytes": 70393,
+  "bytes": 70395,
   "glb_bytes": 395556,
   "assets": [
    "lma_dongxuan"
@@ -139,8 +139,8 @@
     ],
     "iron_dark": [
      "#2e3236",
-     0.5,
-     0.8,
+     0.48,
+     0.82,
      "metal"
     ],
     "tile_red": [
@@ -165,7 +165,7 @@
      "file": "lma-hn-dongxuan.glb.gz",
      "tris": 4720,
      "verts": 8276,
-     "bytes": 70393,
+     "bytes": 70395,
      "screen": 0.25
     },
     {

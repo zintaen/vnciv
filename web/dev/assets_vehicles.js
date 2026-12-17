@@ -7,7 +7,20 @@ import * as THREE from "../js/vendor/three/three.module.js";
 import { GLTFLoader } from "../js/vendor/three/addons/loaders/GLTFLoader.js";
 import * as C from "../js/ext/game/chars.js";
 import { npcLayer } from "../js/ext/game/pose.js";
-import { ICONS, badge, esc, fmtBytes, fmtInt, showToast } from "./assets_ui.js";
+import {
+  ICONS,
+  badge,
+  esc,
+  fmtBytes,
+  fmtInt,
+  showToast,
+  tierBadgeHtml,
+  refSheetsStore,
+  renderRefToggleHtml,
+  renderRefComparePaneHtml,
+  openRefZoomModal,
+  wireRefCompareControls,
+} from "./assets_ui.js";
 
 const MANIFEST_URL = "../assets/game/vehicles/manifest.json";
 const REVIEW_STORAGE_KEY = "vnciv-pdf-vehicles-review-v1";
@@ -322,9 +335,11 @@ function downloadText(filename, content, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const MAX_GLB_LRU = 24;
+
 export function initVehiclesStudio({ viewer, getOverview, refreshOverview, sandbox = false }) {
   const host = () => document.getElementById("view-vehicles");
-  const packCache = new Map();
+  const glbCache = new Map(); // LRU cache (max 24 GLBs: standalone veh-<id>.glb.gz or fallback pack .glb.gz)
   const reviews = loadReviews();
 
   const S = {
@@ -336,6 +351,7 @@ export function initVehiclesStudio({ viewer, getOverview, refreshOverview, sandb
     filtered: [],
     filters: { q: "", lawClass: "", category: "", section: "", brand: "", review: "" },
     selectedId: null,
+    activeGlbKey: null,
     loadingVehicle: false,
     vehicleError: "",
     activeColorIdx: 0,
@@ -347,6 +363,8 @@ export function initVehiclesStudio({ viewer, getOverview, refreshOverview, sandb
     loadingChars: false,
     seatedInfo: [],
     seatedFigs: [],
+    refViewMode: "3d",
+    refSource: "auto",
     rig: null,
     stageGroup: null,
     markerGroup: null,
@@ -455,22 +473,54 @@ clearcoatFactor *= smoothstep(0.62, 0.30, roughnessFactor);`);
     return mat;
   }
 
+  function disposeSceneResources(scene) {
+    if (!scene) return;
+    scene.traverse?.((n) => {
+      n.geometry?.dispose?.();
+      for (const m of Array.isArray(n.material) ? n.material : [n.material]) {
+        if (!m) continue;
+        const upgraded = embeddedMatCache.get(m);
+        if (upgraded) {
+          for (const um of Object.values(upgraded)) {
+            if (!um) continue;
+            embeddedMats.delete(um);
+            um.dispose?.();
+          }
+          embeddedMatCache.delete(m);
+        }
+        for (const k of ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap"]) {
+          m[k]?.dispose?.();
+        }
+        m.dispose?.();
+      }
+    });
+  }
+
+  function evictGlbLruIfNeeded(protectedKey = null) {
+    while (glbCache.size >= MAX_GLB_LRU) {
+      let victimKey = null;
+      for (const k of glbCache.keys()) {
+        if (k !== protectedKey && k !== S.activeGlbKey) {
+          victimKey = k;
+          break;
+        }
+      }
+      if (!victimKey) break;
+      const victimPromise = glbCache.get(victimKey);
+      glbCache.delete(victimKey);
+      Promise.resolve(victimPromise).then((entry) => disposeSceneResources(entry?.scene)).catch(() => {});
+    }
+  }
+
   function clearEmbeddedMats() {
     for (const m of embeddedMats) m.dispose();
     embeddedMats.clear();
     embeddedMatCache = new WeakMap();
-    for (const p of packCache.values()) {
-      Promise.resolve(p).then((scene) => {
-        scene?.traverse?.((n) => {
-          n.geometry?.dispose?.();
-          for (const m of Array.isArray(n.material) ? n.material : [n.material]) {
-            if (!m) continue;
-            for (const k of ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap"]) m[k]?.dispose?.();
-            m.dispose?.();
-          }
-        });
-      }).catch(() => {});
+    for (const p of glbCache.values()) {
+      Promise.resolve(p).then((entry) => disposeSceneResources(entry?.scene)).catch(() => {});
     }
+    glbCache.clear();
+    S.activeGlbKey = null;
   }
 
   function ensureMaterials() {
@@ -574,30 +624,43 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     updateBadge(ov?.vehicles_manifest ? (ov.vehicles_total || 0) : 0);
   }
 
-  async function loadPackScene(packId) {
-    const pinfo = S.manifest?.packs?.[packId];
-    if (!pinfo?.file) throw new Error(`Thiếu thông tin gói ${packId}`);
-    const key = `${pinfo.file}|${pinfo.bytes || 0}`;
-    if (!packCache.has(key)) {
-      packCache.set(key, (async () => {
-        const res = await fetch(`../assets/game/vehicles/${pinfo.file}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`Không tải được ${pinfo.file} (HTTP ${res.status})`);
-        let buf = await res.arrayBuffer();
-        const u8 = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
-        if (pinfo.file.toLowerCase().endsWith(".gz") || (u8[0] === 0x1f && u8[1] === 0x8b)) {
-          buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-        }
-        const gltf = await new GLTFLoader().parseAsync(buf, "");
-        gltf.scene.traverse((n) => {
-          if (n.isMesh) prepVehGeo(n.geometry);
-        });
-        return gltf.scene;
-      })().catch((err) => {
-        packCache.delete(key);
-        throw err;
-      }));
+  async function loadVehicleGlbEntry(v) {
+    const standaloneFile = v.file || null;
+    const packFile = S.manifest?.packs?.[v.pack]?.file || null;
+    const relFile = standaloneFile || packFile;
+    if (!relFile) throw new Error(`Thiếu tệp GLB cho ${v.id} (gói ${v.pack || "?"})`);
+    const isStandalone = !!standaloneFile;
+    const byteHint = isStandalone ? (v.bytes || 0) : (S.manifest?.packs?.[v.pack]?.bytes || 0);
+    const key = `${isStandalone ? "veh" : "pack"}:${relFile}|${byteHint}`;
+
+    if (glbCache.has(key)) {
+      const hit = glbCache.get(key);
+      glbCache.delete(key);
+      glbCache.set(key, hit);
+      return { key, ...(await hit) };
     }
-    return packCache.get(key);
+
+    evictGlbLruIfNeeded(key);
+    const pending = (async () => {
+      const res = await fetch(`../assets/game/vehicles/${relFile}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`Không tải được ${relFile} (HTTP ${res.status})`);
+      let buf = await res.arrayBuffer();
+      const u8 = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+      if (relFile.toLowerCase().endsWith(".gz") || (u8[0] === 0x1f && u8[1] === 0x8b)) {
+        buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+      }
+      const gltf = await new GLTFLoader().parseAsync(buf, "");
+      gltf.scene.traverse((n) => {
+        if (n.isMesh) prepVehGeo(n.geometry);
+      });
+      return { scene: gltf.scene, isStandalone, relFile };
+    })().catch((err) => {
+      glbCache.delete(key);
+      throw err;
+    });
+
+    glbCache.set(key, pending);
+    return { key, ...(await pending) };
   }
 
   async function loadManifest(force = false) {
@@ -622,6 +685,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
       }
       const man = await res.json();
       S.manifest = man;
+      await refSheetsStore.load({ ov, vehiclesManifest: man });
       const orderIdx = new Map((man.pack_order || []).map((p, i) => [p, i]));
       const list = Object.values(man.vehicles || {}).map((v) => ({
         ...v,
@@ -1257,7 +1321,13 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     const hasArticulation = !!(rig && (rig.kickstand || rig.steer || rig.steering || rig.wheels.length || rig.crank || rig.doors.length || rig.trunks.length || rig.specials.length));
     const hasOpenables = !!(rig && (rig.doors.length || rig.trunks.length || rig.specials.some((s) => !s.continuous)));
     const seatsCount = Object.keys(rig?.seats || {}).length;
-    const refUrl = v.ref_sheet ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "";
+    const refInfo = refSheetsStore.lookup("vehicle", [v.id], {
+      studioUrl: v.has_6view ? `/dev-api/ref-sheet?domain=vehicle&id=${encodeURIComponent(v.id)}&source=studio` : "",
+      realUrl: v.ref_sheet ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "",
+    });
+    const refUrl = refInfo.studioUrl || refInfo.realUrl;
+    const glbFileName = v.file || S.manifest?.packs?.[v.pack]?.file || "-";
+    const glbFileBytes = v.bytes || S.manifest?.packs?.[v.pack]?.bytes || 0;
 
     ws.innerHTML = `
       <div class="studio-detail-stack">
@@ -1277,8 +1347,11 @@ if (vLamp > 0.5 && uLamps > 0.01) {
             <div class="studio-inline-row" id="veh-header-badges">
               ${badge(LAW_LABELS[v._law] || v._law, { tone: LAW_TONE[v._law] || "blue" })}
               ${badge(CAT_LABELS[v._cat] || v._cat, { tone: CAT_TONE[v._cat] || "blue" })}
+              ${tierBadgeHtml(v.tier)}
+              ${v.pbr !== false ? badge("PBR", { tone: "success", icon: ICONS.check }) : badge("Non-PBR", { tone: "warning", icon: ICONS.warn })}
+              ${refInfo.hasAny ? badge(refInfo.hasStudio ? "6 góc Studio" : "Có ảnh 6 góc", { tone: "info" }) : ""}
               ${badge(`${fmtInt(v.tris || 0)} tris · ${fmtInt(v.verts || 0)} verts`, { tone: "primary" })}
-              ${badge(`Gói: ${v.pack || "-"}`, { tone: "primary" })}
+              ${badge(v.file ? `${v.file}` : `Gói: ${v.pack || "-"}`, { tone: "primary" })}
               ${v.glass ? badge("Kính trong suốt", { tone: "info" }) : ""}
               <span id="veh-status-badge">${reviewBadgeHtml(rev.status, false)}</span>
             </div>
@@ -1292,20 +1365,23 @@ if (vLamp > 0.5 && uLamps > 0.01) {
           </div>
         </div>
 
-        <div class="studio-veh-stage-grid studio-stage-wide">
+        <div class="studio-veh-stage-grid studio-stage-wide" data-stage-mode="${esc(S.refViewMode)}">
           <div class="cs-card studio-viewport-card">
             <div class="studio-viewport-toolbar">
-              <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Góc camera">
-                ${[
-                  ["3/4", "3/4"],
-                  ["front", "Trước"],
-                  ["rear", "Sau"],
-                  ["left", "Trái"],
-                  ["right", "Phải"],
-                  ["top", "Trên"],
-                  ["under", "Dưới"],
-                  ["interior", "Nội thất"],
-                ].map(([k, lb]) => `<button type="button" class="cs-segmented-control-item" data-cam-preset="${k}"><span class="cs-segmented-control-label">${lb}</span></button>`).join("")}
+              <div class="studio-inline-row">
+                ${renderRefToggleHtml(S.refViewMode)}
+                <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Góc camera">
+                  ${[
+                    ["3/4", "3/4"],
+                    ["front", "Trước"],
+                    ["rear", "Sau"],
+                    ["left", "Trái"],
+                    ["right", "Phải"],
+                    ["top", "Trên"],
+                    ["under", "Dưới"],
+                    ["interior", "Nội thất"],
+                  ].map(([k, lb]) => `<button type="button" class="cs-segmented-control-item" data-cam-preset="${k}"><span class="cs-segmented-control-label">${lb}</span></button>`).join("")}
+                </div>
               </div>
               <div class="studio-inline-row">
                 <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Ánh sáng">
@@ -1321,13 +1397,22 @@ if (vLamp > 0.5 && uLamps > 0.01) {
               </div>
             </div>
 
-            <div class="studio-viewport-wrap">
-              <div class="studio-viewport-overlay">
-                <span class="cs-badge" data-variant="soft" data-tone="primary" data-size="sm">
-                  <span class="cs-badge-label">${S.loadingVehicle ? "Đang nạp gói 3D…" : S.vehicleError ? `Lỗi: ${esc(S.vehicleError)}` : "Kéo trái: xoay · Shift/Phải: dịch · Cuộn: phóng"}</span>
-                </span>
+            <div class="studio-compare-stage" data-compare-view="${esc(S.refViewMode)}">
+              <div class="studio-compare-3d">
+                <div class="studio-viewport-overlay">
+                  <span class="cs-badge" data-variant="soft" data-tone="primary" data-size="sm">
+                    <span class="cs-badge-label">${S.loadingVehicle ? "Đang nạp mô hình 3D…" : S.vehicleError ? `Lỗi: ${esc(S.vehicleError)}` : "Kéo trái: xoay · Shift/Phải: dịch · Cuộn: phóng"}</span>
+                  </span>
+                </div>
+                <div id="veh-v3-host"></div>
               </div>
-              <div id="veh-v3-host"></div>
+              <div id="veh-ref-host" class="studio-compare-ref-host" ${S.refViewMode === "3d" ? "hidden" : ""}>${renderRefComparePaneHtml({
+                viewMode: S.refViewMode,
+                sourceMode: S.refSource,
+                refInfo,
+                title: `6 góc · ${v.name || v.id}`,
+                subtitle: v.id,
+              })}</div>
             </div>
 
             ${hasArticulation ? `
@@ -1405,13 +1490,15 @@ if (vLamp > 0.5 && uLamps > 0.01) {
               ` : ""}
             </div>
 
-            <div class="cs-card studio-2d-card">
+            <div class="cs-card studio-2d-card studio-side-ref-card" id="veh-side-ref-card">
               <div class="cs-card-header"><h3 class="cs-card-title">Ảnh 6 góc tham chiếu</h3></div>
               ${refUrl ? `
                 <button type="button" class="studio-veh-ref-thumb" id="veh-btn-open-ref" title="Nhấn để phóng to ảnh 6 góc">
                   <img src="${esc(refUrl)}" alt="Ảnh tham chiếu 6 góc ${esc(v.name || v.id)}" loading="lazy">
                 </button>
-                <p class="cs-caption">Nhấn ảnh để đối chiếu phóng to 6 góc.</p>
+                <div class="studio-inline-row">
+                  <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="veh-btn-split-ref">Chia đôi 3D ↔ 6 góc</button>
+                </div>
               ` : `<p class="cs-caption">Mẫu này dùng chung khung hình hoặc chưa gán ảnh tham chiếu riêng.</p>`}
             </div>
 
@@ -1446,6 +1533,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
                 <tr class="cs-table-row"><th class="cs-table-head">Chiều dài cơ sở</th><td class="cs-table-cell studio-mono">${Number(v.wheelbase || 0).toFixed(3)} m</td><th class="cs-table-head">Đáy minY (chạm đất)</th><td class="cs-table-cell studio-mono">${minYOk ? badge(`${minY.toFixed(4)} m`, { tone: "success" }) : badge(`${minY.toFixed(4)} m`, { tone: "warning" })}</td></tr>
                 <tr class="cs-table-row"><th class="cs-table-head">Bánh xe (${(v.wheels || []).length})</th><td class="cs-table-cell studio-mono">${(v.wheels || []).map((w) => `${w.node}(r=${w.r}${w.steer ? ",lái" : ""})`).join(", ") || "-"}</td><th class="cs-table-head">Biển số</th><td class="cs-table-cell studio-mono">${Object.keys(v.plates || {}).join(", ") || "-"}</td></tr>
                 <tr class="cs-table-row"><th class="cs-table-head">Neo ghế</th><td class="cs-table-cell studio-mono">${Object.entries(v.seats || {}).map(([k, cl]) => `${k}:${cl}`).join(", ") || "-"}</td><th class="cs-table-head">Khớp GLB</th><td class="cs-table-cell studio-mono">${(v.joints || []).map((j) => j.name).join(", ") || "-"}</td></tr>
+                <tr class="cs-table-row"><th class="cs-table-head">Tệp GLB (${v.file ? "Độc lập" : "Gói"})</th><td class="cs-table-cell studio-mono">${esc(glbFileName)} (${glbFileBytes ? fmtBytes(glbFileBytes) : "-"})</td><th class="cs-table-head">Tier &amp; LRU Cache</th><td class="cs-table-cell studio-mono">${esc(v.tier || "hard_surface")} · cache ${glbCache.size}/${MAX_GLB_LRU}</td></tr>
               </tbody>
             </table>
           </div>
@@ -1456,13 +1544,42 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     const v3Host = document.getElementById("veh-v3-host");
     if (v3Host) v3Host.append(viewer.cv3);
 
-    wireWorkspaceEvents(v, refUrl);
+    wireWorkspaceEvents(v, refInfo);
     renderSeatSummary();
   }
 
-  function wireWorkspaceEvents(v, refUrl) {
+  function wireWorkspaceEvents(v, refInfo) {
     const ws = document.getElementById("veh-workspace");
     if (!ws) return;
+
+    const mountVehRefControls = () => {
+      const refHost = document.getElementById("veh-ref-host");
+      if (!refHost) return;
+      wireRefCompareControls(ws, {
+        getState: () => S,
+        title: `Ảnh tham chiếu 6 góc · ${v.name || v.id}`,
+        subtitle: v.id,
+        onRerenderPane: async (mode) => {
+          if (mode !== "3d" && !refSheetsStore.loaded && !refSheetsStore.missing) {
+            await refSheetsStore.load({ ov: getOverview?.(), vehiclesManifest: S.manifest, force: true });
+          }
+          const latestRef = refSheetsStore.lookup("vehicle", [v.id], {
+            studioUrl: v.has_6view ? `/dev-api/ref-sheet?domain=vehicle&id=${encodeURIComponent(v.id)}&source=studio` : "",
+            realUrl: v.ref_sheet ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "",
+          });
+          refHost.hidden = mode === "3d";
+          refHost.innerHTML = renderRefComparePaneHtml({
+            viewMode: S.refViewMode,
+            sourceMode: S.refSource,
+            refInfo: latestRef,
+            title: `6 góc · ${v.name || v.id}`,
+            subtitle: v.id,
+          });
+          mountVehRefControls();
+        },
+      });
+    };
+    mountVehRefControls();
 
     const btnPrev = document.getElementById("veh-btn-prev");
     const btnNext = document.getElementById("veh-btn-next");
@@ -1675,28 +1792,20 @@ if (vLamp > 0.5 && uLamps > 0.01) {
       };
     }
 
-    // Ref sheet zoom modal
+    // Ref sheet zoom modal & split jump
+    const refUrl = refInfo?.studioUrl || refInfo?.realUrl || "";
     const refBtn = document.getElementById("veh-btn-open-ref");
     if (refBtn && refUrl) {
-      refBtn.onclick = () => {
-        const modal = document.getElementById("modal-root");
-        if (!modal) return;
-        modal.innerHTML = `
-          <div class="studio-modal-host" role="dialog" aria-modal="true" aria-labelledby="veh-ref-title">
-            <div class="studio-modal-backdrop" data-close="1"></div>
-            <div class="studio-modal-panel studio-veh-ref-modal">
-              <div class="cs-dialog-header">
-                <div class="cs-dialog-heading">
-                  <h2 class="cs-dialog-title" id="veh-ref-title">Ảnh tham chiếu 6 góc · ${esc(v.name || v.id)}</h2>
-                  <p class="cs-dialog-description studio-mono">${esc(v.id)}</p>
-                </div>
-                <button type="button" class="cs-dialog-close" data-close="1" aria-label="Đóng">${ICONS.close}</button>
-              </div>
-              <img class="studio-veh-ref-full" src="${esc(refUrl)}" alt="Tham chiếu 6 góc ${esc(v.name || v.id)}">
-            </div>
-          </div>
-        `;
-        modal.querySelectorAll("[data-close]").forEach((x) => { x.onclick = () => { modal.innerHTML = ""; }; });
+      refBtn.onclick = () => openRefZoomModal({
+        title: `Ảnh tham chiếu 6 góc · ${v.name || v.id}`,
+        subtitle: v.id,
+        url: refUrl,
+      });
+    }
+    const splitBtn = document.getElementById("veh-btn-split-ref");
+    if (splitBtn) {
+      splitBtn.onclick = () => {
+        ws.querySelector('[data-ref-view="split"]')?.click();
       };
     }
 
@@ -1803,11 +1912,15 @@ if (vLamp > 0.5 && uLamps > 0.01) {
 
     try {
       ensureMaterials();
-      const packScene = await loadPackScene(v.pack);
+      const { key, scene: loadedScene, isStandalone } = await loadVehicleGlbEntry(v);
       if (seq !== S.selectSeq || !S.active) return;
+      S.activeGlbKey = key;
 
-      const srcNode = packScene.getObjectByName(vid);
-      if (!srcNode) throw new Error(`Không thấy nút '${vid}' trong gói ${v.pack}`);
+      let srcNode = loadedScene.getObjectByName(vid);
+      if (!srcNode && isStandalone) {
+        srcNode = loadedScene.children.length === 1 ? loadedScene.children[0] : loadedScene;
+      }
+      if (!srcNode) throw new Error(`Không thấy nút '${vid}' trong ${v.file || v.pack}`);
 
       const vehRoot = srcNode.clone(true);
       vehRoot.position.set(0, 0, 0);
@@ -1977,7 +2090,6 @@ if (vLamp > 0.5 && uLamps > 0.01) {
 
   async function reloadAll(desiredId = null) {
     clearEmbeddedMats();
-    packCache.clear();
     await loadManifest(true);
     if (!S.active) return;
     renderShell();
@@ -2012,7 +2124,6 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     clearSeatedChars();
     clearMarkers();
     clearEmbeddedMats();
-    packCache.clear();
     S.rig = null;
     S.vehRoot = null;
     S.stageGroup = null;

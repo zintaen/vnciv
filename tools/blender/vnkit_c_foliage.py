@@ -31,6 +31,24 @@ from foliage_atlas import BARK_UV as F_BARK_UV, uv as F_uv  # noqa: E402
 F_UP = (0.0, 1.0, 0.0)
 F_BARK = "#6f5f4e"
 
+F_CELL_ROUGH = {
+    "broad_glossy": 0.36,
+    "banana": 0.38,
+    "frond": 0.42,
+    "broad_large": 0.48,
+    "broad_small": 0.48,
+    "feathery": 0.52,
+    "bamboo": 0.50,
+    "pine": 0.64,
+    "rice": 0.60,
+    "rice_ripe": 0.68,
+    "grass": 0.64,
+    "reed": 0.66,
+    "weed": 0.56,
+    "stubble": 0.82,
+}
+F_BARK_ROUGH = {"smooth": 0.72, "fissured": 0.88, "palm": 0.82, "bamboo": 0.44}
+
 
 def F_v(a, b, k=1.0):
     return (a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k)
@@ -49,16 +67,17 @@ def F_x(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
-def F_card(A, base, up, side, cell, col, nrm=None, tint=0, fl=(0.15, 1.0)):
+def F_card(A, base, up, side, cell, col, nrm=None, tint=0, fl=(0.15, 1.0), rough=None):
     """One leaf F_card: its base edge centred on base (width 2|side|), reaching base + up; the cell's bottom (t 1) at the
     base, its top at the tip. nrm: the shading normal (default up)."""
     V = [F_v(base, side, -1), F_v(base, side), F_v(F_v(base, up), side), F_v(F_v(base, up), side, -1)]
     UV = [F_uv(cell, 0, 1), F_uv(cell, 1, 1), F_uv(cell, 1, 0), F_uv(cell, 0, 0)]
     n = nrm or F_UP
-    A.add((V, [(0, 1, 2, 3)]), col, tint=tint, uv=UV, flutter=[fl[0], fl[0], fl[1], fl[1]], nrm=[n] * 4)
+    r = F_CELL_ROUGH.get(cell, 0.50) if rough is None else rough
+    A.add((V, [(0, 1, 2, 3)]), col, tint=tint, uv=UV, flutter=[fl[0], fl[0], fl[1], fl[1]], nrm=[n] * 4, rough=r)
 
 
-def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=3, aspect=1.0, tilt=0.35, vol=False):
+def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=3, aspect=1.0, tilt=0.35, vol=False, rough=None):
     """n crossed cards centred on p, leaning out of the crown (out 0 = upright, 1 = along the outward direction); vol:
     any orientation around the crown volume (only a lean outward and up), so the crown reads as a mass, not a fan."""
     o = F_n((p[0] - centre[0], (p[1] - centre[1]) * 0.6, p[2] - centre[2]))
@@ -70,8 +89,8 @@ def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=3, aspect=1.0
     s1 = F_n(F_x(d, (sin(a), 0.3, cos(a))))  # noqa: F821
     nrm = F_n(F_v(o, F_UP, 0.72))
     c_out = col
+    h_rel = max(-1.0, min(1.0, (p[1] - centre[1]) * 0.35))
     if not tint and isinstance(col, str) and col.startswith("#") and len(col) == 7:
-        h_rel = max(-1.0, min(1.0, (p[1] - centre[1]) * 0.35))
         gain = 1.0 + 0.10 * h_rel
         warm = 0.03 * h_rel
         r, g, b = (int(col[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
@@ -79,20 +98,23 @@ def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=3, aspect=1.0
         gg = max(0, min(255, round(255 * g * (gain + warm * 0.4))))
         bb = max(0, min(255, round(255 * b * (gain - warm))))
         c_out = f"#{rr:02x}{gg:02x}{bb:02x}"
+    r_base = (0.42 if (tint == 1 and cell in ("feathery", "broad_small")) else F_CELL_ROUGH.get(cell, 0.50)) if rough is None else rough
+    r_val = max(0.28, min(0.88, r_base - 0.03 * h_rel))
     for k in range(n):
         s = s1 if k == 0 else F_n(F_x(d, s1)) if k == 1 else F_n(F_v(s1, F_x(d, s1)))
-        F_card(A, F_v(p, d, -size * 0.5 * aspect), F_s(d, size * aspect), F_s(s, size * 0.5), cell, c_out, nrm, tint)
+        F_card(A, F_v(p, d, -size * 0.5 * aspect), F_s(d, size * aspect), F_s(s, size * 0.5), cell, c_out, nrm, tint, rough=r_val)
 
 
 def F_soil(A, x, z, r=0.45):
     """A small dark soil patch at a trunk's foot (no slab: the ground shader paints the field or the forest floor)."""
-    A.add(lathe([(r, 0.0), (r * 0.6, 0.03), (0, 0.04)], 7), "#3a3026", M(x, 0, z))  # noqa: F821
+    A.add(lathe([(r, 0.0), (r * 0.6, 0.03), (0, 0.04)], 7), "#3a3026", M(x, 0, z), rough=0.86)  # noqa: F821
 
 
-def F_add_bark(A, part, col, bark="smooth", m=None, tint=0, flat=False):
+def F_add_bark(A, part, col, bark="smooth", m=None, tint=0, flat=False, rough=None):
     """Add a trunk/limb/culm part with its bark PBR tag encoded in CELLS['white'] TEXCOORD_0."""
     uv = [F_BARK_UV[bark]] * len(part[0]) if bark in F_BARK_UV else None
-    A.add(part, col, m=m, tint=tint, flat=flat, uv=uv)
+    r = F_BARK_ROUGH.get(bark, 0.78) if rough is None else rough
+    A.add(part, col, m=m, tint=tint, flat=flat, uv=uv, rough=r)
 
 
 def F_limb(A, pts, r0, r1, col=F_BARK, seg=5, bark="smooth"):
@@ -250,7 +272,7 @@ def F_ribbon(A, pts, side, w, cell, col, fold=0.35, tint=0, nrm_up=0.7, halves=T
             nn = F_n(F_v(F_s(F_UP, nrm_up), side, hs * 0.4))
             NN += [nn, nn]
         F = [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(n)]
-        A.add((V, F), col, tint=tint, uv=UV, flutter=FL, nrm=NN)
+        A.add((V, F), col, tint=tint, uv=UV, flutter=FL, nrm=NN, rough=F_CELL_ROUGH.get(cell, 0.44))
 
 
 def F_frond_v(A, top, a, L, droop, w, col, up=0.5, n=6, cell="frond", fold=0.35):
@@ -259,7 +281,7 @@ def F_frond_v(A, top, a, L, droop, w, col, up=0.5, n=6, cell="frond", fold=0.35)
 
 
 # ======================================================== palms =========================================================
-@replace("palm_coconut", "trees", note="dừa (Cocos nucifera): curved ringed trunk ~0.3 m across, 21 pinnate fronds 4-5 m long, "
+@replace("palm_coconut", "trees", note="dừa (Cocos nucifera): curved ringed trunk ~0.3 m across, 24 pinnate fronds 4-5 m long, "
          "two dead brown ones hanging, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m)")
 def palm_coconut(A):
     rnd = F_random.Random(11)
@@ -267,18 +289,19 @@ def palm_coconut(A):
     F_add_bark(A, sweep(pts, [0.24, 0.19, 0.17, 0.165, 0.16, 0.155, 0.15, 0.145, 0.14, 0.14], 9), "#8f7c66", bark="palm")  # noqa: F821
     F_add_bark(A, lathe([(0.34, 0), (0.24, 0.35), (0, 0.4)], 9), "#7d6a56", bark="palm")  # noqa: F821 (root bole)
     top = F_v(pts[-1], (0, 0.15, 0))
-    A.add(blob(0.3, 7, 4), "#6f6a3a", M(*top, 0, 0, 0, 1, 1.3, 1))  # noqa: F821
-    for i in range(21):
-        ring = i // 7
+    A.add(blob(0.3, 7, 4), "#6f6a3a", M(*top, 0, 0, 0, 1, 1.3, 1), rough=0.72)  # noqa: F821
+    for i in range(24):
+        ring = i // 8
         a = 2.399 * i + rnd.uniform(-0.1, 0.1)
-        L = rnd.uniform(4.0, 4.8) * (0.75 if ring == 0 else 1)
-        up, droop = (0.8, 0.9) if ring == 0 else (0.45, 1.0) if ring == 1 else (0.2, 1.15)
-        F_frond_v(A, top, a, L, droop, 0.75, rnd.choice(["#4c8a36", "#55933c", "#47802f", "#5d9a42"]), up)
+        L = rnd.uniform(4.1, 4.9) * (0.76 if ring == 0 else 1.02)
+        up, droop = (0.85, 0.9) if ring == 0 else (0.45, 1.0) if ring == 1 else (0.2, 1.18)
+        F_frond_v(A, top, a, L, droop, 0.78, rnd.choice(["#4c8a36", "#55933c", "#47802f", "#5d9a42"]), up)
     for a in (0.8, 3.6):  # dead fronds hanging along the trunk
-        F_frond_v(A, F_v(top, (0, -0.2, 0)), a, 2.4, 1.6, 0.4, "#a08a5a", -0.4, fold=0.6)
-    for i in range(9):
-        a = i * 0.7
-        A.add(sphere(0.13, 7, 5), "#7a8a3a" if i % 3 else "#9a7a3a", M(top[0] + sin(a) * 0.32, top[1] - 0.4 - 0.12 * (i % 3), top[2] + cos(a) * 0.32, 0, 0, 0, 1, 1.15, 1))  # noqa: F821
+        F_frond_v(A, F_v(top, (0, -0.2, 0)), a, 2.4, 1.6, 0.42, "#a08a5a", -0.4, fold=0.6)
+    for i in range(11):
+        a = i * 0.58
+        A.add(sphere(0.135, 7, 5), "#7a8a3a" if i % 3 else "#9a7a3a",
+              M(top[0] + sin(a) * 0.32, top[1] - 0.4 - 0.12 * (i % 3), top[2] + cos(a) * 0.32, 0, 0, 0, 1, 1.15, 1), rough=0.45)  # noqa: F821
 
 
 @replace("palm_royal", "trees", note="cau vua (Roystonea regia): straight bulged grey trunk, smooth green crownshaft, 13 pinnate fronds, ~12 m")
@@ -309,7 +332,7 @@ def palm_areca(A):
         F_frond_v(A, top, a, rnd.uniform(1.6, 2.0), 1.1 if i > 2 else 0.3, 0.32, rnd.choice(["#4a8a3a", "#56913f", "#3f7a32"]), 0.9 if i > 2 else 1.4, 5)
     for i in range(7):
         a = i * 0.9
-        A.add(sphere(0.05, 5, 3), "#d08a2a", M(x + sin(a) * 0.14, 10.15 - 0.05 * (i % 3), cos(a) * 0.14))  # noqa: F821
+        A.add(sphere(0.05, 5, 3), "#d08a2a", M(x + sin(a) * 0.14, 10.15 - 0.05 * (i % 3), cos(a) * 0.14), rough=0.38)  # noqa: F821
 
 
 # ======================================================== bamboo ========================================================
@@ -329,7 +352,7 @@ def F_culm(A, rnd, base, a, L, lean, cards=7, cols=("#7a9a3c", "#8aa444", "#9aab
          "outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m)")
 def bamboo_clump(A):
     rnd = F_random.Random(5)
-    A.add(lathe([(1.0, 0), (0.7, 0.25), (0, 0.3)], 8), "#6f5f42")  # noqa: F821 (the F_clump's root mound)
+    A.add(lathe([(1.0, 0), (0.7, 0.25), (0, 0.3)], 8), "#6f5f42", rough=0.86)  # noqa: F821 (the F_clump's root mound)
     for i in range(14):
         a, r0 = rnd.uniform(0, 6.28), rnd.uniform(0.05, 0.6)
         F_culm(A, rnd, (sin(a) * r0, 0.1, cos(a) * r0), a, rnd.uniform(8.5, 11.5), rnd.uniform(0.18, 0.4))  # noqa: F821
@@ -793,8 +816,8 @@ def rubber_tree_row(A):
         F_broadleaf(A, rnd, ([(x, 0, 0), (x + 0.1, h * 0.35, 0), (x, h * 0.62, 0.05)], [0.17, 0.13, 0.08]), (x, h * 0.6, 0.05),
                   (x, h * 0.78, 0, 2.2, h * 0.17, 2.0), 4, 48, 1.15, "broad_glossy", ["#3f7a3a", "#4a8a3c", "#356b38"], "#b4aa98", limb_r=0.08, vol=True)
         F_soil(A, x, 0)
-        A.add(cyl(0.055, 0.045, 0.1, 6), "#2a2622", M(x + 0.12, 1.15, 0.13))  # noqa: F821
-        A.add(box(0.02, 0.5, 0.2), "#8a7a62", M(x + 0.15, 1.45, 0.05, 0, 0.6, 0.5))  # noqa: F821 (the tapping cut)
+        A.add(cyl(0.055, 0.045, 0.1, 6), "#2a2622", M(x + 0.12, 1.15, 0.13), rough=0.45)  # noqa: F821
+        A.add(box(0.02, 0.5, 0.2), "#8a7a62", M(x + 0.15, 1.45, 0.05, 0, 0.6, 0.5), rough=0.72)  # noqa: F821 (the tapping cut)
 
 
 @replace("coffee_shrub", "nature", note="cà phê vối (Coffea canephora): a multi-stem glossy dark-green shrub pruned to ~2.4 m, "
@@ -805,12 +828,12 @@ def coffee_shrub(A):
         a = 6.283 * k / 4 + 0.4
         F_limb(A, [(0, 0, 0), (sin(a) * 0.15, 0.8, cos(a) * 0.15), (sin(a) * 0.35, 2.1, cos(a) * 0.35)], 0.045, 0.015, "#6b4f35")  # noqa: F821
     c = (0, 1.1, 0)
-    for _ in range(46):
-        p = F_shell(rnd, (0, 1.3, 0, 0.95, 0.95, 0.95), 0.4, 0.8)
-        F_clump(A, rnd, p, rnd.uniform(0.55, 0.75), "broad_glossy", rnd.choice(["#2f5f2c", "#3a6e34", "#2a552a"]), c, out=0.6)
-    for _ in range(14):
+    for _ in range(54):
+        p = F_shell(rnd, (0, 1.3, 0, 0.98, 0.95, 0.98), 0.38, 0.82)
+        F_clump(A, rnd, p, rnd.uniform(0.55, 0.78), "broad_glossy", rnd.choice(["#2f5f2c", "#3a6e34", "#2a552a"]), c, out=0.6)
+    for _ in range(18):
         p = F_shell(rnd, (0, 1.2, 0, 0.75, 0.8, 0.75), 0.5)
-        A.add(blob(0.05, 4, 2), "#c4302b", M(*p), tint=1)  # noqa: F821
+        A.add(blob(0.05, 4, 2), "#c4302b", M(*p), tint=1, rough=0.30)  # noqa: F821
 
 
 @replace("tea_bush_row", "nature", note="hàng chè (Camellia sinensis): a 6.4 m row of tea pruned to a flat plucking table ~0.85 m "
@@ -834,7 +857,7 @@ def tea_bush_row(A):
 
 
 def F_banana(A, rnd, x, z, h, nl=7):
-    A.add(cyl(0.11, 0.18, h, 7), "#9bbf6a", M(x, h / 2, z))  # noqa: F821
+    A.add(cyl(0.11, 0.18, h, 7), "#9bbf6a", M(x, h / 2, z), rough=0.58)  # noqa: F821
     for k in range(nl):
         a = 2.399 * k + rnd.uniform(-0.2, 0.2)
         L, rise = rnd.uniform(1.9, 2.5), rnd.uniform(0.3, 1.1)
@@ -851,9 +874,9 @@ def banana_plant(A):
     rnd = F_random.Random(13)
     F_banana(A, rnd, 0, 0, 3.0)
     F_banana(A, rnd, 0.6, -0.4, 1.6, 4)
-    A.add(cyl(0.03, 0.04, 0.8, 5), "#7fa850", M(0.3, 2.5, 0.2, 0.5, 0, 0))  # noqa: F821
-    A.add(lathe([(0, 0), (0.16, 0.12), (0.2, 0.45), (0.12, 0.75), (0, 0.8)], 7), "#c8d04a", M(0.35, 1.45, 0.35))  # noqa: F821
-    A.add(blob(0.12, 5, 3), "#7a2a4a", M(0.35, 1.3, 0.38, 0, 0, 0, 1, 1.4, 1))  # noqa: F821
+    A.add(cyl(0.03, 0.04, 0.8, 5), "#7fa850", M(0.3, 2.5, 0.2, 0.5, 0, 0), rough=0.58)  # noqa: F821
+    A.add(lathe([(0, 0), (0.16, 0.12), (0.2, 0.45), (0.12, 0.75), (0, 0.8)], 7), "#c8d04a", M(0.35, 1.45, 0.35), rough=0.44)  # noqa: F821
+    A.add(blob(0.12, 5, 3), "#7a2a4a", M(0.35, 1.3, 0.38, 0, 0, 0, 1, 1.4, 1), rough=0.38)  # noqa: F821
 
 
 @replace("crop_pepper", "regional", note="hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of "
@@ -862,14 +885,230 @@ def crop_pepper(A):
     rnd = F_random.Random(17)
     for i in range(4):
         x = -1.6 + i * 1.07
-        A.add(box(0.16, 3.5, 0.16), "#9a948a", M(x, 1.75, 0))  # noqa: F821
+        A.add(box(0.16, 3.5, 0.16), "#9a948a", M(x, 1.75, 0), rough=0.90)  # noqa: F821
         F_soil(A, x, 0, 0.35)
-        for _ in range(22):
+        for _ in range(26):
             y = rnd.uniform(0.4, 3.4)
-            r = 0.32 * (1 - 0.35 * (y / 3.5) ** 2)
+            r = 0.34 * (1 - 0.35 * (y / 3.5) ** 2)
             a = rnd.uniform(0, 6.283)
-            F_clump(A, rnd, (x + sin(a) * r, y, cos(a) * r), rnd.uniform(0.5, 0.7), "broad_glossy",  # noqa: F821
+            F_clump(A, rnd, (x + sin(a) * r, y, cos(a) * r), rnd.uniform(0.5, 0.72), "broad_glossy",  # noqa: F821
                   rnd.choice(["#2f6a30", "#3a7a38", "#2a5f2a"]), (x, y, 0), out=0.4)
+
+
+@replace("mangrove_clump", "nature", note="đước/mắm clump: glossy dark evergreen crowns on arching stilt prop roots over tidal mud, ~4.5 m")
+def mangrove_clump(A):
+    rnd = F_random.Random(4)
+    A.add(lathe([(2.0, 0.0), (1.7, 0.10), (0.0, 0.14)], 12), "#4e4135", rough=0.72)  # noqa: F821 (wet tidal mudflat mound)
+    stems = ((0.0, 0.0, 2.7), (-0.65, 0.45, 2.25), (0.72, -0.35, 2.40))
+    for si, (sx, sz, sh) in enumerate(stems):
+        F_add_bark(A, sweep([(sx * 0.5, 0.75, sz * 0.5), (sx * 0.85, sh * 0.55, sz * 0.85), (sx, sh, sz)],  # noqa: F821
+                            [0.11, 0.08, 0.045], 6), "#5a4635", bark="fissured")
+        n_roots = 6 if si == 0 else 4
+        for k in range(n_roots):
+            a = 6.283 * k / n_roots + si * 0.7 + rnd.uniform(-0.2, 0.2)
+            y_join = rnd.uniform(0.75, 1.55)
+            r_out = rnd.uniform(0.75, 1.35)
+            rx, rz = sx * 0.7 + F_sin(a) * r_out, sz * 0.7 + F_cos(a) * r_out
+            F_add_bark(A, sweep([(sx * 0.7, y_join, sz * 0.7),  # noqa: F821
+                                 ((sx * 0.7 + rx) * 0.55, y_join * 0.65, (sz * 0.7 + rz) * 0.55),
+                                 (rx, 0.0, rz)], [0.052, 0.042, 0.032], 5), "#543f2e", bark="fissured")
+    c = (0.0, 2.5, 0.0)
+    cols = ["#2a582b", "#346a34", "#244d25", "#3f753a"]
+    for _ in range(44):
+        p = F_shell(rnd, (0.0, 2.95, 0.0, 1.85, 1.05, 1.85), 0.35, 0.75)
+        F_clump(A, rnd, p, rnd.uniform(0.95, 1.35), "broad_glossy", rnd.choice(cols), c, out=0.6, n=2, vol=True)
+
+
+@replace("blossom_tree", "nature", note="hoa: spreading flowering tree (đào, mai, phượng, bằng lăng…) with gnarled branches & dense blossom; ~6 m; paint A = blossom")
+def blossom_tree(A):
+    rnd = F_random.Random(16)
+    bark = "#624b38"
+    F_broadleaf(A, rnd, ([(0, 0, 0), (0.08, 1.2, 0.04), (-0.02, 2.45, 0.02)], [0.24, 0.18, 0.14]), (0, 2.25, 0.02),
+                (0, 4.35, 0, 2.45, 1.55, 2.45), 5, 78, 1.25, "broad_small", ["#ffffff"], bark, tint=1,
+                inner=0.42, out=0.65, limb_r=0.11, cards=2, vol=True, bark_kind="fissured")
+    c = (0.0, 3.8, 0.0)
+    for _ in range(28):
+        p = F_shell(rnd, (0, 4.2, 0, 2.1, 1.2, 2.1), 0.3, 0.65)
+        F_clump(A, rnd, p, rnd.uniform(0.85, 1.15), "broad_glossy", rnd.choice(["#558a3d", "#649848"]), c, out=0.55, n=2, vol=True)
+
+
+@replace("sugarcane_clump", "nature", note="mía (Saccharum): dense clump of jointed green-gold canes with arching leaf blades & silvery plumes, ~3.6 m")
+def sugarcane_clump(A):
+    rnd = F_random.Random(9)
+    F_soil(A, 0, 0, 0.95)
+    for i in range(13):
+        x, z = rnd.uniform(-0.62, 0.62), rnd.uniform(-0.62, 0.62)
+        h = rnd.uniform(2.8, 3.55)
+        lean_a = rnd.uniform(0, 6.283)
+        lean = rnd.uniform(0.06, 0.24)
+        pts = [(x, 0.0, z), (x + F_sin(lean_a) * lean * 0.4, h * 0.5, z + F_cos(lean_a) * lean * 0.4),
+               (x + F_sin(lean_a) * lean, h, z + F_cos(lean_a) * lean)]
+        F_add_bark(A, sweep(pts, [0.042, 0.038, 0.028], 5), rnd.choice(["#9ea84c", "#b89f4a", "#7f9642"]), bark="bamboo")  # noqa: F821
+        for k in range(4):
+            a = 2.399 * k + i
+            yf = h * (0.48 + 0.14 * k)
+            bx, bz = x + F_sin(lean_a) * lean * (yf / h), z + F_cos(lean_a) * lean * (yf / h)
+            lpts = [(bx + F_sin(a) * L * t, yf + 0.28 * t - 0.55 * t * t, bz + F_cos(a) * L * t)
+                    for L in (0.95,) for t in (0.0, 0.35, 0.7, 1.0)]
+            F_ribbon(A, lpts, (F_cos(a), 0, -F_sin(a)), 0.055, "banana", rnd.choice(["#5f9a42", "#6ea84c", "#508a38"]), fold=0.22)
+        if i < 4:
+            F_card(A, pts[-1], (0.0, 0.48, 0.0), (0.14, 0.0, 0.0), "reed", "#d6cfbe", (0.0, 1.0, 0.0), fl=(0.3, 1.0), rough=0.72)
+
+
+@replace("seagrass_tuft", "nature", ao_r=0.3, note="cỏ biển: undulating tuft of swaying ribbon seagrass blades on sand, ~1 m")
+def seagrass_tuft(A):
+    rnd = F_random.Random(22)
+    A.add(lathe([(0.36, 0.0), (0.22, 0.02), (0.0, 0.03)], 8), "#b8a882", rough=0.94)  # noqa: F821
+    for i in range(18):
+        a = 6.283 * i / 18 + rnd.uniform(-0.2, 0.2)
+        h = rnd.uniform(0.55, 1.05)
+        r0 = rnd.uniform(0.02, 0.18)
+        bx, bz = F_sin(a) * r0, F_cos(a) * r0
+        wob = rnd.uniform(0.08, 0.22)
+        pts = [(bx, 0.0, bz), (bx + F_sin(a) * wob * 0.4, h * 0.38, bz + F_cos(a) * wob * 0.4),
+               (bx + F_sin(a + 0.4) * wob * 0.85, h * 0.72, bz + F_cos(a + 0.4) * wob * 0.85),
+               (bx + F_sin(a + 0.2) * wob * 1.15, h, bz + F_cos(a + 0.2) * wob * 1.15)]
+        F_ribbon(A, pts, (F_cos(a), 0, -F_sin(a)), 0.032, "grass", rnd.choice(["#388c4a", "#4da35c", "#2d783d"]), fold=0.15)
+
+
+@replace("water_hyacinth", "trees2", note="lục bình (Eichhornia crassipes): floating raft of glossy rosettes with bulbous petioles & lavender flower spikes")
+def water_hyacinth(A):
+    rnd = F_random.Random(55)
+    for idx in range(22):
+        x, z = rnd.uniform(-2.2, 2.2), rnd.uniform(-1.25, 1.25)
+        if (x / 2.35) ** 2 + (z / 1.35) ** 2 > 1:
+            continue
+        col = rnd.choice(["#4f9238", "#5ea042", "#438430"])
+        A.add(sphere(0.085, 6, 4), "#659e40", M(x, 0.04, z, 0, 0, 0, 1.3, 0.65, 1.3), rough=0.38)  # noqa: F821 (swollen floats)
+        for k in range(3):
+            a = 6.283 * k / 3 + rnd.uniform(-0.3, 0.3)
+            up = (F_sin(a) * 0.14, rnd.uniform(0.24, 0.34), F_cos(a) * 0.14)
+            F_card(A, (x, 0.05, z), up, (F_cos(a) * 0.18, 0.0, -F_sin(a) * 0.18), "broad_glossy", col,
+                   F_n((F_sin(a) * 0.3, 1.0, F_cos(a) * 0.3)), fl=(0.05, 0.7), rough=0.34)
+        if idx % 3 == 0:
+            A.add(cyl(0.012, 0.018, 0.42, 4), "#5b8e3e", M(x, 0.24, z), rough=0.52)  # noqa: F821
+            A.add(lathe([(0.0, 0.0), (0.075, 0.08), (0.065, 0.20), (0.0, 0.28)], 6), "#b48ce0", M(x, 0.38, z), rough=0.40)  # noqa: F821
+
+
+@replace("crop_cassava", "regional", note="sắn (Manihot esculenta): ~4 x 4 m patch of 9 cassava plants (knobby woody stems, palmate leaf whorls), ~1.8 m")
+def crop_cassava(A):
+    rnd = F_random.Random(10)
+    A.add(box(4.0, 0.08, 4.0), "#8d6d48", M(0, 0.0, 0), rough=0.90)  # noqa: F821
+    for i in range(9):
+        x, z = (i % 3 - 1) * 1.2 + rnd.uniform(-0.1, 0.1), (i // 3 - 1) * 1.2 + rnd.uniform(-0.1, 0.1)
+        h = rnd.uniform(1.35, 1.65)
+        F_add_bark(A, sweep([(x, 0.04, z), (x + rnd.uniform(-0.06, 0.06), h * 0.55, z + rnd.uniform(-0.06, 0.06)), (x, h, z)],  # noqa: F821
+                            [0.045, 0.032, 0.022], 5), "#8b7256", bark="smooth")
+        F_clump(A, rnd, (x, h + 0.08, z), rnd.uniform(0.65, 0.85), "broad_small",
+                rnd.choice(["#529840", "#468a38", "#60a64c"]), (x, h * 0.5, z), out=0.55, n=3)
+
+
+def F_maize_patch(A, ripe):
+    rnd = F_random.Random(11 + ripe)
+    A.add(box(4.0, 0.08, 4.0), "#846644", M(0, 0.0, 0), rough=0.90)  # noqa: F821
+    for i in range(9):
+        x, z = (i % 3 - 1) * 1.2 + rnd.uniform(-0.1, 0.1), (i // 3 - 1) * 1.2 + rnd.uniform(-0.1, 0.1)
+        h = 2.1 if ripe else 0.92
+        F_add_bark(A, cyl(0.022, 0.034, h, 5), "#c9b27a" if ripe else "#6aa64c", bark="bamboo", m=M(x, h * 0.5, z))  # noqa: F821
+        for k in range(5):
+            a = k * 1.85 + i
+            yf = 0.25 + h * (0.14 * k + 0.1)
+            pts = [(x + F_sin(a) * L * t, yf + 0.18 * t - 0.35 * t * t, z + F_cos(a) * L * t)
+                   for L in (0.85 if ripe else 0.55,) for t in (0.0, 0.35, 0.7, 1.0)]
+            F_ribbon(A, pts, (F_cos(a), 0, -F_sin(a)), 0.075, "banana" if not ripe else "rice_ripe",
+                     rnd.choice(["#bda464", "#cfb874"] if ripe else ["#5a9842", "#68a64c"]), fold=0.25)
+        if ripe:
+            A.add(lathe([(0, 0), (0.055, 0.08), (0.045, 0.24), (0, 0.32)], 6), "#d9c07a", M(x + 0.07, 1.22, z, 0, 0, -0.25), rough=0.62)  # noqa: F821
+            F_card(A, (x, h, z), (0, 0.28, 0), (0.1, 0, 0), "reed", "#e4d28a", (0, 1, 0), fl=(0.3, 1.0), rough=0.72)
+
+
+@replace("crop_maize", "regional", note="ngô non: ~4 x 4 m patch of 9 young green maize plants with arching leaf blades ~0.9 m")
+def crop_maize(A):
+    F_maize_patch(A, 0)
+
+
+@replace("crop_maize_ripe", "regional", note="ngô chín: ~4 x 4 m patch of 9 tall (2.1 m) golden maize plants with husked cobs and tassels")
+def crop_maize_ripe(A):
+    F_maize_patch(A, 1)
+
+
+def F_orchard_patch(A, fruit, kinds):
+    rnd = F_random.Random(13)
+    A.add(box(5.0, 0.08, 4.4), "#86764e", M(0, 0.0, 0), rough=0.90)  # noqa: F821
+    A.add(box(4.6, 0.02, 0.35), "#5e8e40", M(0, 0.045, -0.2), rough=0.78)  # noqa: F821
+    specs = {"mango": (1.55, 0.85, ["#2f6a32", "#3a7a38", "#2a5e2e"]), "longan": (1.15, 0.70, ["#4a8a3c", "#5a9a44", "#3f7a3a"]),
+             "citrus": (0.85, 0.58, ["#4f9a3c", "#5aa845", "#3f8a38"])}
+    pos = [(-1.7, -1.3), (0, -1.3), (1.7, -1.3), (-0.85, 0.9), (0.85, 0.9), (2.1, 1.05)]
+    for i, (x, z) in enumerate(pos):
+        th, cr, cols = specs[kinds[i % len(kinds)]]
+        jx = x + rnd.uniform(-0.1, 0.1)
+        F_broadleaf(A, rnd, ([(jx, 0.04, z), (jx + 0.04, th * 0.6, z), (jx, th, z)], [0.11, 0.085, 0.06]),
+                    (jx, th * 0.95, z), (jx, th + cr * 0.62, z, cr, cr * 0.78, cr), 4, 24, cr * 0.92,
+                    "broad_glossy", cols, "#6b4f35", inner=0.35, out=0.6, limb_r=0.055, cards=2, vol=True)
+        for _ in range(9):
+            a = rnd.uniform(0, 6.283)
+            A.add(sphere(0.085, 5, 4), fruit, M(jx + F_sin(a) * cr * 0.82, th + cr * 0.4 + rnd.uniform(-0.1, 0.45), z + F_cos(a) * cr * 0.82), rough=0.30)  # noqa: F821
+
+
+@replace("crop_fruit_orchard", "regional", note="vườn cây ăn trái (orange): 6 branched fruit trees (mango, longan, citrus) with orange fruit, 5 x 4.4 m")
+def crop_fruit_orchard(A):
+    F_orchard_patch(A, "#e8902a", ("citrus", "mango", "longan"))
+
+
+@replace("crop_fruit_orchard_red", "regional", note="vườn cây ăn trái (red): 6 branched fruit trees (longan, mango, citrus) with red fruit, 5 x 4.4 m")
+def crop_fruit_orchard_red(A):
+    F_orchard_patch(A, "#c4302b", ("longan", "citrus", "mango"))
+
+
+@replace("crop_fruit_orchard_yellow", "regional", note="vườn cây ăn trái (yellow): 6 branched fruit trees (mango, citrus, longan) with yellow fruit, 5 x 4.4 m")
+def crop_fruit_orchard_yellow(A):
+    F_orchard_patch(A, "#d9d24a", ("mango", "longan", "citrus"))
+
+
+@replace("crop_dragonfruit", "regional", note="thanh long: 4 concrete posts 1.8 m with timber cap frames, ribbed cactus stems & pink fruit")
+def crop_dragonfruit(A):
+    A.add(box(4.0, 0.08, 4.0), "#8a7a52", M(0, 0.0, 0), rough=0.90)  # noqa: F821
+    for x, z in ((-1.1, -1.1), (1.1, -1.1), (-1.1, 1.1), (1.1, 1.1)):
+        A.add(box(0.20, 1.8, 0.20), "concrete", M(x, 0.9, z))  # noqa: F821
+        A.add(box(0.55, 0.06, 0.55), "wood_weathered", M(x, 1.82, z))  # noqa: F821
+        for k in range(10):
+            a = k * 0.628
+            A.add(capsule(0.052, 0.58, 5, 2), "#4f9a4a", M(x + 0.34 * F_cos(a), 1.82 + 0.2 * (k % 2) - 0.16 * (k > 5), z + 0.34 * F_sin(a), 0, 0, 0.55 + 0.12 * k), rough=0.38)  # noqa: F821
+        F_clump(A, F_random.Random(19), (x, 1.95, z), 0.72, "broad_glossy", "#458e3f", (x, 1.7, z), out=0.75, n=2, rough=0.38)
+        for k in range(4):
+            a = k * 1.57 + 0.4
+            A.add(sphere(0.09, 6, 4), "#e0306a", M(x + 0.44 * F_cos(a), 1.62, z + 0.44 * F_sin(a), 0, 0, 0, 1, 1.35, 1), rough=0.34)  # noqa: F821
+
+
+@replace("crop_vegetables", "regional", note="rau: three raised soil beds ~4.2 x 1 m with rows of leafy greens (3 shades)")
+def crop_vegetables(A):
+    rnd = F_random.Random(14)
+    for i, c in enumerate(["#4f9a3c", "#7ab648", "#3f8a3a"]):
+        z = -1.4 + i * 1.4
+        A.add(box(4.2, 0.18, 1.0), "#6b5038", M(0, 0.09, z), rough=0.80)  # noqa: F821
+        for k in range(8):
+            F_clump(A, rnd, (-1.75 + 0.5 * k, 0.26, z), 0.44, "weed", c, (-1.75 + 0.5 * k, 0.15, z), out=0.65, n=3, rough=0.46)
+
+
+@replace("crop_fields_gold", "regional", note="lúa chín: four stepped terraces of ripe golden rice, ~6 x 5 m, with golden grain panicle cards")
+def crop_fields_gold(A):
+    rnd = F_random.Random(15)
+    cols = ["#d9b43a", "#c9a232", "#e0c24a"]
+    for i in range(4):
+        w = 6.0 - i * 0.9
+        z = -1.8 + i * 1.3
+        y0 = i * 0.55
+        A.add(box(w, 0.3, 1.6), "#8a7a4a", M(0, y0 + 0.15, z), rough=0.88)  # noqa: F821
+        A.add(box(w - 0.3, 0.08, 1.3), "#6d5f3a", M(0, y0 + 0.34, z), rough=0.78)  # noqa: F821
+        nh = int(w / 0.42) - 1
+        for k in range(nh):
+            hx = -w / 2 + 0.45 + 0.42 * k
+            for rz in (-0.28, 0.28):
+                a = rnd.uniform(0, 3.14)
+                for q in range(2):
+                    s = (F_sin(a + q * 1.57) * 0.22, 0, F_cos(a + q * 1.57) * 0.22)
+                    F_card(A, (hx, y0 + 0.38, z + rz), (rnd.uniform(-0.05, 0.05), 0.72, rnd.uniform(-0.05, 0.05)),
+                           s, "rice_ripe", cols[(i + k) % 3], (0, 1, 0), fl=(0.05, 1.0))
 
 
 # ======================================================== rice paddies & cover ============================================
@@ -887,10 +1126,10 @@ F_PADDY_STAGES = {
 def F_paddy(A, stage):
     soil, h, w, cell, cols = F_PADDY_STAGES[stage]
     rnd = F_random.Random(sum(map(ord, stage)) + 17)
-    A.add(box(4.4, 0.16, 4.4), "#8a7a4a", M(0, 0.0, 0))  # noqa: F821
-    A.add(box(3.9, 0.08, 3.9), soil, M(0, 0.12, 0))  # noqa: F821
+    A.add(box(4.4, 0.16, 4.4), "#8a7a4a", M(0, 0.0, 0), rough=0.90)  # noqa: F821
+    A.add(box(3.9, 0.08, 3.9), soil, M(0, 0.12, 0), rough=0.14 if stage == "flooded" else 0.76)  # noqa: F821
     if stage == "flooded":
-        A.add(cyl(0.7, 0.7, 0.01, 12), "#d6ecf2", M(0.5, 0.17, -0.4))  # noqa: F821
+        A.add(cyl(0.7, 0.7, 0.01, 12), "#d6ecf2", M(0.5, 0.17, -0.4), rough=0.04)  # noqa: F821
     n = 8
     for i in range(n):
         for j in range(n):

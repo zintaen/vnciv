@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-nhathocuabac.glb.gz",
-  "bytes": 397402,
+  "bytes": 397404,
   "glb_bytes": 2466016,
   "assets": [
    "lma_nhathocuabac"
@@ -135,14 +135,14 @@
     ],
     "glass_blue": [
      "#3d5f78",
-     0.1,
+     0.06,
      0.2,
      "glass"
     ],
     "iron_dark": [
      "#2e3236",
-     0.5,
-     0.8,
+     0.48,
+     0.82,
      "metal"
     ],
     "stone_dark": [
@@ -185,7 +185,7 @@
      "file": "lma-hn-nhathocuabac.glb.gz",
      "tris": 32874,
      "verts": 51492,
-     "bytes": 397402,
+     "bytes": 397404,
      "screen": 0.25
     },
     {

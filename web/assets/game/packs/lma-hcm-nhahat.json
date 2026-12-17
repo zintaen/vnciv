@@ -99,14 +99,14 @@
     ],
     "glass_dark": [
      "#1a2a36",
-     0.1,
+     0.06,
      0.0,
      "glass"
     ],
     "iron_dark": [
      "#2e3236",
-     0.5,
-     0.8,
+     0.48,
+     0.82,
      "metal"
     ],
     "lamp_globe": [
@@ -195,7 +195,7 @@
      "file": "lod/lma-hcm-nhahat-l2.glb.gz",
      "tris": 2276,
      "verts": 2988,
-     "bytes": 49714,
+     "bytes": 49715,
      "screen": 0.04
     },
     {

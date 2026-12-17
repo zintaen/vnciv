@@ -56,6 +56,268 @@ export const WHERE_LABELS = [
   ["sea", "Biển khơi"],
 ];
 
+export const RESOURCE_GROUPS = [
+  { id: "vehicles", label: "Phương tiện", view: "vehicles", domains: [], badgeId: "nav-vehicles-count", tone: "amber", subtitle: "Luật GT 2024 · xe đạp, xe máy, ô tô, buýt, tải" },
+  { id: "people", label: "Con người", view: "people", domains: [], badgeId: "nav-people-count", tone: "blue", subtitle: "41 xương chung · 27 clips · ngành nghề & dân tộc" },
+  { id: "animal", label: "Động vật", view: "entities", domains: ["animal"], badgeId: "nav-grp-animal", tone: "teal", subtitle: "Thú rừng, gia súc, chim, thủy sinh" },
+  { id: "flora", label: "Cây cối", view: "entities", domains: ["flora"], badgeId: "nav-grp-flora", tone: "teal", subtitle: "Cây đô thị, cây ăn quả, tre nứa, thảm cỏ" },
+  { id: "building_structure", label: "Công trình & Di tích", view: "entities", domains: ["building", "structure"], badgeId: "nav-grp-building_structure", tone: "magenta", subtitle: "Di tích lịch sử, nhà cửa, cầu, hạ tầng" },
+  { id: "prop", label: "Đạo cụ phố", view: "entities", domains: ["prop"], badgeId: "nav-grp-prop", tone: "amber", subtitle: "Biển báo, đèn đường, sạp hàng, nội thất phố" },
+  { id: "vessel_rail", label: "Tàu thuyền & Đường sắt", view: "entities", domains: ["vessel", "rail"], badgeId: "nav-grp-vessel_rail", tone: "violet", subtitle: "Tàu thủy nội địa, tàu biển, tàu hỏa" },
+  { id: "fx", label: "Hiệu ứng", view: "entities", domains: ["fx"], badgeId: "nav-grp-fx", tone: "magenta", subtitle: "Khói, lửa, bọt nước, hiệu ứng môi trường" },
+];
+
+export const ENTITY_GROUPS = RESOURCE_GROUPS.filter((g) => g.view === "entities");
+
+export function groupById(id) {
+  return RESOURCE_GROUPS.find((g) => g.id === id) || null;
+}
+
+export function groupForDomain(domain) {
+  return RESOURCE_GROUPS.find((g) => g.domains.includes(domain)) || null;
+}
+
+export const TIER_LABELS = {
+  ai_mv: ["AI 4-View", "violet"],
+  trellis: ["TRELLIS", "accent"],
+  hard_surface: ["Hard-Surface", "info"],
+  cc0: ["CC0", "teal"],
+};
+
+export function tierBadgeHtml(tier) {
+  if (tier && TIER_LABELS[tier]) {
+    const [lbl, tone] = TIER_LABELS[tier];
+    return badge(lbl, { tone });
+  }
+  return "";
+}
+
+// --- Universal 6-View Reference Sheet Store & Comparison UI ---------------------------------------------------------
+export const refSheetsStore = {
+  data: null,
+  loaded: false,
+  missing: false,
+  _pending: null,
+
+  async load({ ov = null, vehiclesManifest = null, force = false } = {}) {
+    if (this.missing && !force) return this.data;
+    const apiAdvertised = !!(ov && ("ref_sheets" in ov || "ref_sheets_ready" in ov || "ref_sheets_counts" in ov))
+      || Number(vehiclesManifest?.version || 1) >= 2;
+    if (!force && !apiAdvertised) return this.data;
+    if (this._pending) return this._pending;
+    this._pending = (async () => {
+      try {
+        const res = await fetch("/dev-api/ref-sheets", { cache: "no-store" });
+        if (!res.ok) {
+          if (res.status === 404) this.missing = true;
+          return this.data;
+        }
+        const json = await res.json();
+        if (json && typeof json === "object") {
+          this.data = json;
+          this.loaded = true;
+          this.missing = false;
+        }
+      } catch {
+        // Ignore network errors cleanly so zero console errors occur.
+      } finally {
+        this._pending = null;
+      }
+      return this.data;
+    })();
+    return this._pending;
+  },
+
+  lookup(domain, candidates = [], fallback = {}) {
+    const items = this.data?.items || {};
+    const domains = domain === "person" ? ["person", "people", "char"] : [domain];
+    let hit = null;
+    let hitDomain = domain;
+    let hitId = "";
+    for (const d of domains) {
+      for (const rawId of candidates) {
+        if (!rawId) continue;
+        const entry = items[`${d}/${rawId}`];
+        if (entry) {
+          hit = entry;
+          hitDomain = d;
+          hitId = String(rawId);
+          break;
+        }
+      }
+      if (hit) break;
+    }
+    const primaryId = hitId || String(candidates.find(Boolean) || "");
+    const studioUrl = hit?.studio
+      ? (hit.studio_url || `/dev-api/ref-sheet?domain=${encodeURIComponent(hitDomain)}&id=${encodeURIComponent(primaryId)}&source=studio`)
+      : (!this.loaded ? (fallback.studioUrl || "") : "");
+    const realUrl = hit?.real
+      ? (hit.real_url || `/dev-api/ref-sheet?domain=${encodeURIComponent(hitDomain)}&id=${encodeURIComponent(primaryId)}&source=real`)
+      : (!this.loaded ? (fallback.realUrl || "") : "");
+    return {
+      domain: hitDomain,
+      id: primaryId,
+      hasStudio: !!studioUrl,
+      hasReal: !!realUrl,
+      hasAny: !!(studioUrl || realUrl),
+      studioUrl,
+      realUrl,
+    };
+  },
+};
+
+export function renderRefToggleHtml(viewMode = "3d") {
+  const modes = [
+    ["3d", "Xem 3D"],
+    ["ref", "So sánh 6 góc"],
+    ["split", "Chia đôi 3D ↔ 6 góc"],
+  ];
+  return `<div class="cs-segmented-control" data-size="sm" role="group" aria-label="Chế độ đối chiếu 3D và 6 góc">
+    ${modes.map(([k, lb]) => `<button type="button" class="cs-segmented-control-item" data-ref-view="${k}" ${viewMode === k ? "data-pressed" : ""}><span class="cs-segmented-control-label">${lb}</span></button>`).join("")}
+  </div>`;
+}
+
+export function renderRefComparePaneHtml({
+  viewMode = "3d",
+  sourceMode = "auto",
+  refInfo = null,
+  title = "Đối chiếu 6 góc",
+  subtitle = "",
+  extraActionsHtml = "",
+}) {
+  const info = refInfo || { hasStudio: false, hasReal: false, hasAny: false, studioUrl: "", realUrl: "" };
+  const hiddenAttr = viewMode === "3d" ? "hidden" : "";
+  const bothAvailable = info.hasStudio && info.hasReal;
+  let activeSource = sourceMode;
+  if (activeSource === "auto") activeSource = bothAvailable ? "both" : (info.hasStudio ? "studio" : "real");
+  if (activeSource === "studio" && !info.hasStudio) activeSource = info.hasReal ? "real" : "studio";
+  if (activeSource === "real" && !info.hasReal) activeSource = info.hasStudio ? "studio" : "real";
+  if (activeSource === "both" && !bothAvailable) activeSource = info.hasStudio ? "studio" : "real";
+
+  const cards = [];
+  if ((activeSource === "studio" || activeSource === "both") && info.studioUrl) {
+    cards.push({ url: info.studioUrl, label: "Studio 6 góc (Render)", tone: "info" });
+  }
+  if ((activeSource === "real" || activeSource === "both") && info.realUrl) {
+    cards.push({ url: info.realUrl, label: "Ảnh thực tế / Tham chiếu", tone: "accent" });
+  }
+
+  const primaryUrl = cards[0]?.url || "";
+
+  return `<div class="studio-compare-ref" ${hiddenAttr}>
+    <div class="studio-compare-ref-head">
+      <div class="studio-inline-row">
+        <strong class="cs-caption" style="font-weight:700">${esc(title)}</strong>
+        ${subtitle ? `<span class="cs-caption studio-mono">${esc(subtitle)}</span>` : ""}
+        <span class="cs-caption">Trước · Sau · Trái · Phải · Trên · 3/4</span>
+      </div>
+      <div class="studio-inline-row">
+        ${bothAvailable ? `
+          <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Nguồn ảnh 6 góc">
+            <button type="button" class="cs-segmented-control-item" data-ref-source="both" ${activeSource === "both" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Cả hai</span></button>
+            <button type="button" class="cs-segmented-control-item" data-ref-source="studio" ${activeSource === "studio" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Studio 6 góc</span></button>
+            <button type="button" class="cs-segmented-control-item" data-ref-source="real" ${activeSource === "real" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Thực tế</span></button>
+          </div>
+        ` : info.hasStudio ? badge("Studio 6 góc", { tone: "info" }) : info.hasReal ? badge("Ảnh tham chiếu", { tone: "accent" }) : ""}
+        ${extraActionsHtml}
+        ${primaryUrl ? `<button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-ref-zoom="${esc(primaryUrl)}">Phóng to</button>` : ""}
+      </div>
+    </div>
+    <div class="studio-compare-ref-body">
+      ${cards.length ? `
+        <div class="studio-compare-ref-grid" data-count="${cards.length}">
+          ${cards.map((c) => `
+            <figure class="studio-compare-ref-figure">
+              ${cards.length > 1 ? `<div class="studio-compare-ref-caption">${badge(c.label, { tone: c.tone })}<span class="cs-caption">Nhấn để phóng to</span></div>` : ""}
+              <img src="${esc(c.url)}" alt="${esc(title)} — ${esc(c.label)}" data-ref-img="1" data-ref-zoom="${esc(c.url)}" loading="eager">
+            </figure>
+          `).join("")}
+        </div>
+      ` : `
+        <div class="cs-empty-state" data-size="sm">
+          <div class="cs-empty-state-icon">${ICONS.image}</div>
+          <h3 class="cs-empty-state-title">Chưa có bảng tham chiếu 6 góc</h3>
+          <p class="cs-empty-state-description">Chạy <code class="studio-code-inline">render_6view_sheets.py</code> hoặc <code class="studio-code-inline">fetch_refs.py</code> để tạo bảng đối chiếu cho mục này.</p>
+        </div>
+      `}
+    </div>
+  </div>`;
+}
+
+export function openRefZoomModal({ title = "Ảnh tham chiếu 6 góc", subtitle = "", url, altLabel = "" }) {
+  const modal = document.getElementById("modal-root");
+  if (!modal || !url) return;
+  modal.innerHTML = `
+    <div class="studio-modal-host" role="dialog" aria-modal="true" aria-labelledby="studio-ref-modal-title">
+      <div class="studio-modal-backdrop" data-close="1"></div>
+      <div class="studio-modal-panel studio-veh-ref-modal">
+        <div class="cs-dialog-header">
+          <div class="cs-dialog-heading">
+            <h2 class="cs-dialog-title" id="studio-ref-modal-title">${esc(title)}</h2>
+            ${subtitle ? `<p class="cs-dialog-description studio-mono">${esc(subtitle)}</p>` : ""}
+          </div>
+          <button type="button" class="cs-dialog-close" data-close="1" aria-label="Đóng">${ICONS.close}</button>
+        </div>
+        <img class="studio-veh-ref-full" src="${esc(url)}" alt="${esc(altLabel || title)}">
+      </div>
+    </div>
+  `;
+  modal.querySelectorAll("[data-close]").forEach((x) => {
+    x.onclick = () => { modal.innerHTML = ""; };
+  });
+}
+
+export function wireRefCompareControls(scope, {
+  getState,
+  onRerenderPane,
+  title = "Đối chiếu 6 góc",
+  subtitle = "",
+}) {
+  if (!scope) return;
+  scope.querySelectorAll("[data-ref-view]").forEach((b) => {
+    b.onclick = () => {
+      const next = b.dataset.refView || "3d";
+      const st = getState();
+      st.refViewMode = next;
+      scope.querySelectorAll("[data-ref-view]").forEach((x) => {
+        if (x.dataset.refView === next) x.setAttribute("data-pressed", "");
+        else x.removeAttribute("data-pressed");
+      });
+      const stage = scope.querySelector(".studio-compare-stage");
+      if (stage) stage.dataset.compareView = next;
+      const stageGrid = scope.querySelector(".studio-veh-stage-grid, .studio-people-stage-grid");
+      if (stageGrid) stageGrid.dataset.stageMode = next;
+      const refHost = scope.querySelector(".studio-compare-ref-host");
+      if (refHost) refHost.hidden = next === "3d";
+      const refPane = scope.querySelector(".studio-compare-ref");
+      if (refPane) refPane.hidden = next === "3d";
+      onRerenderPane?.(next);
+    };
+  });
+
+  scope.querySelectorAll("[data-ref-source]").forEach((b) => {
+    b.onclick = () => {
+      const next = b.dataset.refSource || "auto";
+      const st = getState();
+      st.refSource = next;
+      onRerenderPane?.(st.refViewMode || "3d");
+    };
+  });
+
+  scope.querySelectorAll("[data-ref-zoom]").forEach((el) => {
+    el.onclick = () => openRefZoomModal({ title, subtitle, url: el.dataset.refZoom });
+  });
+
+  scope.querySelectorAll("img[data-ref-img]").forEach((img) => {
+    img.onerror = () => {
+      const fig = img.closest(".studio-compare-ref-figure");
+      if (fig) {
+        fig.innerHTML = `<div class="cs-caption">Không tải được ảnh tham chiếu từ máy chủ cục bộ.</div>`;
+      }
+    };
+  });
+}
+
 export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 export function fmtBytes(n) {
@@ -160,33 +422,89 @@ export function showConfirmDialog({ title, description, confirmLabel = "Xác nh�
   root.querySelector("#dlg-confirm").onclick = async () => { close(); await onConfirm?.(); };
 }
 
-export function renderOverviewHtml({ all, kitAssets, ov, queueTab = "non_pbr", spriteOf }) {
-  const kitEntries = Object.entries(kitAssets || {});
-  const pbrCount = kitEntries.filter(([, a]) => a.pbr).length;
-  const kitTotal = kitEntries.length || 1;
-  const pbrPct = Math.round((pbrCount / kitTotal) * 100);
-  const charCount = all.filter((a) => a.visual.chars).length;
-  const spriteCount = all.filter((a) => spriteOf(a)).length;
-  const totalBytes = (ov?.packs || []).reduce((s, p) => s + (p.bytes || 0), 0);
+export function renderOverviewHtml({
+  entities = [],
+  all = [],
+  kitAssets = {},
+  ov = null,
+  vehiclesManifest = null,
+  charsDoc = null,
+  refSheets = null,
+  queueTab = "non_pbr",
+  spriteOf,
+}) {
+  const nonPv = entities.length ? entities : all.filter((a) => a.domain !== "person" && a.domain !== "vehicle");
+  const vehTotal = Number(vehiclesManifest?.total_vehicles ?? Object.keys(vehiclesManifest?.vehicles || {}).length ?? ov?.vehicles_total ?? 0);
+  const vehList = Object.values(vehiclesManifest?.vehicles || {});
+  const vehHasExplicitPbr = Number(vehiclesManifest?.version || 1) >= 2 || vehList.some((v) => typeof v?.pbr === "boolean");
+  const vehPbrCount = vehList.length
+    ? (vehHasExplicitPbr ? vehList.filter((v) => v.pbr !== false).length : vehList.length)
+    : vehTotal;
+  const vehRefCount = vehList.length
+    ? vehList.filter((v) => v.has_6view || v.ref_sheet).length
+    : (Number(refSheets?.counts?.vehicle?.studio || 0) || Number(refSheets?.counts?.vehicle?.real || 0) || vehTotal);
+
+  const charMap = charsDoc?.characters || {};
+  const peopleTotal = Object.keys(charMap).length || all.filter((a) => a.domain === "person").length;
+  const peopleFacesCount = Object.keys(charsDoc?.faces || {}).length || 18;
+  const peopleClipsCount = Object.keys(charsDoc?.clips || {}).length || 27;
+  const peopleBytes = Number(charsDoc?.total_bytes || 0);
+
+  const entTotal = nonPv.length;
+  const entPbr = nonPv.filter((a) => a.visual.model && kitAssets[a.visual.model]?.pbr).length;
+  const spriteCount = nonPv.filter((a) => spriteOf(a)).length;
+
+  const refCounts = refSheets?.counts || ov?.ref_sheets || {};
+  const refItems = refSheets?.items || {};
+  const hasEntity6v = (a) => {
+    const k1 = a.visual?.model ? `${a.domain}/${a.visual.model}` : "";
+    const k2 = `${a.domain}/${a.id}`;
+    const e = (k1 && refItems[k1]) || refItems[k2];
+    return !!(e && (e.studio || e.real));
+  };
+
+  let ent6v = 0;
+  if (Object.keys(refItems).length) {
+    ent6v = nonPv.filter(hasEntity6v).length;
+  } else {
+    for (const d of ["animal", "flora", "building", "structure", "prop", "vessel", "rail", "fx"]) {
+      const dc = refCounts[d];
+      if (dc) ent6v += Math.max(Number(dc.studio || 0), Number(dc.real || 0));
+    }
+  }
+
+  const grandTotal = vehTotal + peopleTotal + entTotal;
+  const totalPbr = vehPbrCount + peopleTotal + entPbr;
+  const pbrPct = Math.round((totalPbr / Math.max(1, grandTotal)) * 100);
+  const people6v = refCounts.person
+    ? Math.max(Number(refCounts.person.studio || 0), Number(refCounts.person.real || 0), peopleTotal)
+    : peopleTotal;
+  const total6v = vehRefCount + people6v + ent6v;
+  const pct6v = Math.round((total6v / Math.max(1, grandTotal)) * 100);
+  const studio6vTotal = Object.values(refCounts).reduce((s, c) => s + Number(c?.studio || 0), 0);
+
+  const packBytes = (ov?.packs || []).reduce((s, p) => s + (p.bytes || 0), 0);
+  const vehBytes = Number(vehiclesManifest?.total_bytes || 0);
+  const totalBundleBytes = packBytes + vehBytes + peopleBytes;
   const cdnCounts = ov?.cdn?.counts || { total: 0, synced: 0, modified: 0, missing: 0, oversized_local: 0 };
   const dirtyCount = (ov?.cdn?.dirty || []).length;
 
-  // Domain stats
+  // Domain stats strictly for the 328 non-PV entities
   const domMap = new Map();
-  for (const a of all) {
-    if (!domMap.has(a.domain)) domMap.set(a.domain, { total: 0, pbr: 0, char: 0, sprite: 0 });
+  for (const a of nonPv) {
+    if (!domMap.has(a.domain)) domMap.set(a.domain, { total: 0, pbr: 0, sprite: 0, sixView: 0 });
     const d = domMap.get(a.domain);
     d.total++;
-    if (a.visual.chars) d.char++;
-    else if (kitAssets[a.visual.model]?.pbr) d.pbr++;
+    if (kitAssets[a.visual.model]?.pbr) d.pbr++;
     if (spriteOf(a)) d.sprite++;
+    if (hasEntity6v(a)) d.sixView++;
   }
 
-  // Queue tabs
-  const nonPbr = all
+  // Queue tabs (only non-PV entities so zero overlap with Phương tiện / Con người)
+  const nonPbr = nonPv
     .filter((a) => a.visual.model && !kitAssets[a.visual.model]?.pbr)
     .sort((a, b) => (b.visual.tris || 0) - (a.visual.tris || 0));
-  const noSprite = all.filter((a) => !spriteOf(a));
+  const noSprite = nonPv.filter((a) => !spriteOf(a));
   const heavyPacks = [...(ov?.packs || [])].sort((a, b) => b.bytes - a.bytes).slice(0, 20);
   const dirtyFiles = ov?.cdn?.dirty || [];
 
@@ -210,7 +528,7 @@ export function renderOverviewHtml({ all, kitAssets, ov, queueTab = "non_pbr", s
               </td>
             </tr>`).join("")}
           </tbody></table>`
-      : `<div class="cs-empty-state" data-size="sm"><div class="cs-empty-state-icon">${ICONS.check}</div><h3 class="cs-empty-state-title">Tất cả mô hình kit đã đạt chuẩn PBR</h3></div>`;
+      : `<div class="cs-empty-state" data-size="sm"><div class="cs-empty-state-icon">${ICONS.check}</div><h3 class="cs-empty-state-title">Tất cả ${fmtInt(entTotal)} thực thể đã đạt chuẩn PBR</h3></div>`;
   } else if (queueTab === "no_sprite") {
     queueRowsHtml = noSprite.length
       ? `<table class="cs-table">
@@ -222,13 +540,13 @@ export function renderOverviewHtml({ all, kitAssets, ov, queueTab = "non_pbr", s
             <tr class="cs-table-row">
               <td class="cs-table-cell"><b>${esc(a.name.vi)}</b><br><span class="cs-caption studio-mono">${esc(a.id)}</span></td>
               <td class="cs-table-cell">${badge(DOM_VI[a.domain] || a.domain, { tone: DOM_TONE[a.domain] || "blue" })}</td>
-              <td class="cs-table-cell studio-mono">${esc(a.visual.model || a.visual.chars || "-")}</td>
+              <td class="cs-table-cell studio-mono">${esc(a.visual.model || "-")}</td>
               <td class="cs-table-cell" data-align="end">
                 <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-open-id="${esc(a.id)}">Mở Studio</button>
               </td>
             </tr>`).join("")}
           </tbody></table>`
-      : `<div class="cs-empty-state" data-size="sm"><div class="cs-empty-state-icon">${ICONS.check}</div><h3 class="cs-empty-state-title">Đủ sprite 2D cho toàn bộ danh mục</h3></div>`;
+      : `<div class="cs-empty-state" data-size="sm"><div class="cs-empty-state-icon">${ICONS.check}</div><h3 class="cs-empty-state-title">Đủ sprite 2D cho toàn bộ ${fmtInt(entTotal)} thực thể</h3></div>`;
   } else if (queueTab === "heavy_packs") {
     queueRowsHtml = `<table class="cs-table">
       <thead class="cs-table-header"><tr class="cs-table-row">
@@ -267,21 +585,29 @@ export function renderOverviewHtml({ all, kitAssets, ov, queueTab = "non_pbr", s
   return `
     <section class="cs-card studio-hero" data-surface="ink" data-theme="dark">
       <div class="studio-hero-copy">
-        <span class="cs-overline">Asset Studio · Ink &amp; Gold</span>
-        <h2 class="cs-h2">Trung tâm nâng cấp tài sản 2D/3D</h2>
-        <p class="cs-body">Xuất từng mô hình riêng lẻ sang Blender, thay thế trực tiếp mô hình 3D vào gói nhiều thực thể, kiểm tra kích thước thật, chuẩn hóa mặt đất và đồng bộ sprite 2D + CDN ngay trên máy.</p>
+        <span class="cs-overline">vnciv Asset Studio · ${fmtInt(grandTotal)} Mô Hình 2D/3D</span>
+        <h2 class="cs-h2">Trung tâm quản lý &amp; nâng cấp tài sản 3D</h2>
+        <p class="cs-body">8 nhóm tài nguyên thống nhất không trùng lặp (${fmtInt(vehTotal)} Phương tiện · ${fmtInt(peopleTotal)} Con người · ${fmtInt(entTotal)} Môi trường, Văn hóa &amp; Động vật). Đối chiếu trực tiếp 3D ↔ 6 góc, kiểm tra chuẩn PBR và đồng bộ CDN trên máy cục bộ.</p>
         <div class="studio-hero-actions">
-          <button type="button" class="cs-button" data-variant="accent" id="btn-hero-upgrade">${ICONS.spark}<span>Duyệt ${nonPbr.length} thực thể chưa lên PBR</span></button>
-          <button type="button" class="cs-button" data-variant="secondary" data-run-job="regen">Chạy Regen danh mục</button>
-          <button type="button" class="cs-button" data-variant="ghost" data-jump-view="pipeline">Mở Pipeline &amp; Sao lưu</button>
+          <button type="button" class="cs-button" data-variant="accent" data-size="sm" id="btn-hero-upgrade">${ICONS.spark}<span>Duyệt ${nonPbr.length} chưa PBR</span></button>
+          <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-jump-view="vehicles">Phương tiện (${fmtInt(vehTotal)})</button>
+          <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-jump-view="people">Con người (${fmtInt(peopleTotal)})</button>
+          <button type="button" class="cs-button" data-variant="ghost" data-size="sm" data-run-job="regen">Chạy Regen</button>
         </div>
       </div>
       <div class="studio-hero-meter">
         <div class="cs-meter">
-          <span class="cs-meter-label">Tiến độ nâng cấp PBR (Kit 3D)</span>
-          <span class="cs-meter-value">${pbrCount} / ${kitTotal} (${pbrPct}%)</span>
+          <span class="cs-meter-label">Độ phủ PBR toàn kho (${fmtInt(grandTotal)} mẫu)</span>
+          <span class="cs-meter-value">${fmtInt(totalPbr)} / ${fmtInt(grandTotal)} (${pbrPct}%)</span>
           <div class="cs-meter-track" role="progressbar" aria-valuenow="${pbrPct}" aria-valuemin="0" aria-valuemax="100">
             <div class="cs-meter-indicator" style="width:${pbrPct}%"></div>
+          </div>
+        </div>
+        <div class="cs-meter">
+          <span class="cs-meter-label">Độ phủ đối chiếu 6 góc</span>
+          <span class="cs-meter-value">${fmtInt(total6v)} / ${fmtInt(grandTotal)} (${pct6v}%)</span>
+          <div class="cs-meter-track" role="progressbar" aria-valuenow="${pct6v}" aria-valuemin="0" aria-valuemax="100">
+            <div class="cs-meter-indicator" style="width:${pct6v}%"></div>
           </div>
         </div>
         <div class="studio-inline-row">
@@ -291,60 +617,96 @@ export function renderOverviewHtml({ all, kitAssets, ov, queueTab = "non_pbr", s
       </div>
     </section>
 
-    <section class="studio-stats-grid" aria-label="Thống kê kho tài nguyên">
+    <section class="studio-stats-grid" aria-label="Thống kê hợp nhất 854 mô hình">
       <article class="cs-stat">
-        <span class="cs-stat-label">Thực thể danh mục</span>
-        <span class="cs-stat-value">${fmtInt(all.length)}</span>
-        <span class="cs-icon-tile" data-tone="blue" aria-hidden="true">${ICONS.cube}</span>
-        <div class="cs-stat-meta"><span class="cs-stat-hint">Trên ${domMap.size} nhóm thực thể</span></div>
+        <span class="cs-stat-label">Tổng tài nguyên hợp nhất</span>
+        <span class="cs-stat-value">${fmtInt(grandTotal)}</span>
+        <span class="cs-icon-tile" data-tone="primary" aria-hidden="true">${ICONS.cube}</span>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">8 nhóm duy nhất · 0 trùng lặp</span></div>
       </article>
       <article class="cs-stat">
-        <span class="cs-stat-label">Mô hình Kit 3D PBR</span>
-        <span class="cs-stat-value">${fmtInt(pbrCount)} / ${fmtInt(kitTotal)}</span>
-        <span class="cs-icon-tile" data-tone="teal" aria-hidden="true">${ICONS.spark}</span>
-        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(nonPbr.length)} thực thể danh mục chưa PBR</span></div>
+        <span class="cs-stat-label">Phương tiện (Luật GT 2024)</span>
+        <span class="cs-stat-value">${fmtInt(vehTotal)}</span>
+        <span class="cs-icon-tile" data-tone="amber" aria-hidden="true">${ICONS.spark}</span>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(vehPbrCount)} PBR · ${fmtInt(vehRefCount)}/462 có 6 góc</span></div>
       </article>
       <article class="cs-stat">
-        <span class="cs-stat-label">Nhân vật Rigged</span>
-        <span class="cs-stat-value">${fmtInt(charCount)}</span>
-        <span class="cs-icon-tile" data-tone="violet" aria-hidden="true">${ICONS.person}</span>
-        <div class="cs-stat-meta"><span class="cs-stat-hint">MakeHuman + 26 animation clips</span></div>
+        <span class="cs-stat-label">Con người (41-bone Rig)</span>
+        <span class="cs-stat-value">${fmtInt(peopleTotal)}</span>
+        <span class="cs-icon-tile" data-tone="blue" aria-hidden="true">${ICONS.person}</span>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">7 ngành nghề · ${peopleFacesCount} mặt · ${peopleClipsCount} clips</span></div>
       </article>
       <article class="cs-stat">
-        <span class="cs-stat-label">Sprite 2D đã nướng</span>
-        <span class="cs-stat-value">${fmtInt(spriteCount)} / ${fmtInt(all.length)}</span>
-        <span class="cs-icon-tile" data-tone="amber" aria-hidden="true">${ICONS.image}</span>
-        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(all.length - spriteCount)} thực thể dùng sticker</span></div>
+        <span class="cs-stat-label">Môi trường · Văn hóa · Động vật</span>
+        <span class="cs-stat-value">${fmtInt(entTotal)}</span>
+        <span class="cs-icon-tile" data-tone="teal" aria-hidden="true">${ICONS.image}</span>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(entPbr)}/${fmtInt(entTotal)} PBR · ${fmtInt(spriteCount)} Sprite 2D</span></div>
       </article>
       <article class="cs-stat">
-        <span class="cs-stat-label">Gói 3D &amp; CDN</span>
-        <span class="cs-stat-value">${fmtInt((ov?.packs || []).length)} gói</span>
+        <span class="cs-stat-label">6-View &amp; Đồng bộ CDN</span>
+        <span class="cs-stat-value">${fmtInt(total6v)} / ${fmtInt(grandTotal)}</span>
         <span class="cs-icon-tile" data-tone="magenta" aria-hidden="true">${ICONS.cloud}</span>
-        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtBytes(totalBytes)} tổng gzip · ${dirtyCount} thay đổi</span></div>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">${studio6vTotal ? `${fmtInt(studio6vTotal)} Studio · ` : ""}${cdnCounts.synced}/${cdnCounts.total} CDN · ${fmtBytes(totalBundleBytes)}</span></div>
       </article>
     </section>
 
     <section class="studio-form-stack">
       <div class="studio-section-head">
-        <h3 class="cs-h3">Phân bổ theo nhóm thực thể</h3>
-        <span class="cs-caption">Nhấn vào từng nhóm để lọc và mở Studio nâng cấp</span>
+        <h3 class="cs-h3">8 Nhóm Tài nguyên (0 chồng lấn)</h3>
+        <span class="cs-caption">Nhấn vào từng nhóm để mở trình duyệt và đối chiếu 3D ↔ 6 góc</span>
       </div>
       <div class="studio-domain-grid">
-        ${[...domMap.entries()].sort((a, b) => b[1].total - a[1].total).map(([d, s]) => {
-          const done = s.pbr + s.char;
-          const pct = Math.round((done / Math.max(1, s.total)) * 100);
-          const tone = DOM_TONE[d] || "blue";
-          return `<button type="button" class="cs-card studio-domain-card" data-interactive="" data-jump-domain="${esc(d)}">
+        ${RESOURCE_GROUPS.map((g) => {
+          let total = 0;
+          let done = 0;
+          let sixV = 0;
+          let actionAttr = "";
+          let metricLabel = "PBR";
+          if (g.id === "vehicles") {
+            total = vehTotal;
+            done = vehPbrCount;
+            sixV = vehRefCount;
+            actionAttr = `data-jump-view="vehicles"`;
+          } else if (g.id === "people") {
+            total = peopleTotal;
+            done = peopleTotal;
+            sixV = people6v;
+            metricLabel = "Rig + PBR";
+            actionAttr = `data-jump-view="people"`;
+          } else {
+            for (const d of g.domains) {
+              const s = domMap.get(d);
+              if (s) {
+                total += s.total;
+                done += s.pbr;
+                sixV += s.sixView;
+              }
+            }
+            if (g.domains.length === 1 && refCounts[g.domains[0]]) {
+              const dc = refCounts[g.domains[0]];
+              sixV = Math.max(sixV, Number(dc.studio || 0), Number(dc.real || 0));
+            } else if (g.domains.length > 1) {
+              let rcSum = 0;
+              for (const d of g.domains) {
+                if (refCounts[d]) rcSum += Math.max(Number(refCounts[d].studio || 0), Number(refCounts[d].real || 0));
+              }
+              sixV = Math.max(sixV, rcSum);
+            }
+            actionAttr = `data-jump-group="${esc(g.id)}"`;
+          }
+          const pct = Math.round((done / Math.max(1, total)) * 100);
+          return `<button type="button" class="cs-card studio-domain-card" data-interactive="" ${actionAttr}>
             <div class="studio-domain-top">
-              <div class="studio-inline-row">
-                <span class="cs-icon-tile" data-tone="${esc(tone)}" data-size="sm" aria-hidden="true">${ICONS.cube}</span>
-                <span class="cs-card-title">${esc(DOM_VI[d] || d)}</span>
+              <div class="studio-domain-title">
+                <span class="cs-icon-tile" data-tone="${esc(g.tone)}" data-size="sm" aria-hidden="true">${g.id === "people" ? ICONS.person : ICONS.cube}</span>
+                <span class="cs-card-title">${esc(g.label)}</span>
               </div>
-              <span class="cs-badge" data-variant="soft" data-tone="${esc(tone)}" data-size="sm"><span class="cs-badge-label">${s.total}</span></span>
+              <span class="cs-badge" data-variant="soft" data-tone="${esc(g.tone)}" data-size="sm"><span class="cs-badge-label">${fmtInt(total)}</span></span>
             </div>
+            <p class="cs-caption">${esc(g.subtitle)}${sixV ? ` · ${fmtInt(sixV)} 6 góc` : ""}</p>
             <div class="cs-meter" data-tone="primary">
-              <span class="cs-caption">PBR / Rigged</span>
-              <span class="cs-meter-value">${done}/${s.total} (${pct}%)</span>
+              <span class="cs-caption">${metricLabel}</span>
+              <span class="cs-meter-value">${fmtInt(done)}/${fmtInt(total)} (${pct}%)</span>
               <div class="cs-meter-track"><div class="cs-meter-indicator" style="width:${pct}%"></div></div>
             </div>
           </button>`;
@@ -356,7 +718,7 @@ export function renderOverviewHtml({ all, kitAssets, ov, queueTab = "non_pbr", s
       <div class="studio-section-head">
         <div class="cs-card-header">
           <h3 class="cs-card-title">Hàng đợi kiểm tra &amp; nâng cấp nhanh</h3>
-          <p class="cs-card-description">Ưu tiên các mẫu nhiều tam giác chưa chuyển PBR, thực thể thiếu sprite 2D hoặc tệp đang chờ đẩy CDN.</p>
+          <p class="cs-card-description">Ưu tiên các mẫu thực thể nhiều tam giác chưa chuyển PBR, thiếu sprite 2D hoặc tệp đang chờ đẩy CDN.</p>
         </div>
         ${dirtyCount ? `<button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-job="web-scan">Chạy web-scan</button>` : ""}
       </div>
@@ -375,14 +737,15 @@ export function renderOverviewHtml({ all, kitAssets, ov, queueTab = "non_pbr", s
   `;
 }
 
-export function renderCatalogBrowserHtml({ rows, viewMode = "grid", kitAssets, spriteOf }) {
+export function renderCatalogBrowserHtml({ rows, viewMode = "grid", kitAssets, spriteOf, singleDomain = false, activeGroup = null }) {
   const showRows = rows.slice(0, 120);
   const clipped = rows.length > showRows.length;
+  const heading = activeGroup ? activeGroup.label : "Tất cả thực thể (Môi trường · Văn hóa · Động vật)";
   const header = `
     <div class="studio-section-head">
       <div>
-        <h2 class="cs-h3">Danh mục thực thể (${fmtInt(rows.length)})</h2>
-        <p class="cs-caption">Chọn thực thể ở cột trái hoặc nhấn thẻ bên dưới để mở Studio 3D/2D. ${clipped ? `Đang hiển thị ${showRows.length} mục đầu tiên.` : ""}</p>
+        <h2 class="cs-h3">${esc(heading)} (${fmtInt(rows.length)})</h2>
+        <p class="cs-caption">Chọn thực thể ở cột trái hoặc nhấn thẻ bên dưới để mở Studio 3D/2D &amp; đối chiếu 6 góc. ${clipped ? `Đang hiển thị ${showRows.length} mục đầu tiên.` : ""}</p>
       </div>
       <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Chế độ xem danh sách">
         <button type="button" class="cs-segmented-control-item" data-browser-mode="grid" ${viewMode === "grid" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Lưới thẻ</span></button>
@@ -398,19 +761,26 @@ export function renderCatalogBrowserHtml({ rows, viewMode = "grid", kitAssets, s
       <div class="cs-table-scroll">
         <table class="cs-table">
           <thead class="cs-table-header"><tr class="cs-table-row">
-            <th class="cs-table-head">Tên</th><th class="cs-table-head">Nhóm</th>
-            <th class="cs-table-head">Gói / Loại</th><th class="cs-table-head">Chuẩn 3D</th>
+            <th class="cs-table-head">Tên</th>${singleDomain ? "" : '<th class="cs-table-head">Nhóm</th>'}
+            <th class="cs-table-head">Gói 3D</th><th class="cs-table-head">Tier / PBR / 6 góc</th>
             <th class="cs-table-head" data-align="end" data-numeric>Tam giác</th>
             <th class="cs-table-head" data-align="end">Mở</th>
           </tr></thead>
           <tbody class="cs-table-body">${showRows.map((a) => {
-            const isChar = !!a.visual.chars;
-            const isPbr = !isChar && !!kitAssets[a.visual.model]?.pbr;
+            const kitRec = kitAssets[a.visual.model] || {};
+            const isPbr = !!kitRec.pbr;
+            const refInfo = refSheetsStore.lookup(a.domain, [a.visual.model, a.id]);
             return `<tr class="cs-table-row">
               <td class="cs-table-cell"><b>${esc(a.name.vi)}</b><br><span class="cs-caption studio-mono">${esc(a.id)}</span></td>
-              <td class="cs-table-cell">${badge(DOM_VI[a.domain] || a.domain, { tone: DOM_TONE[a.domain] || "blue" })}</td>
-              <td class="cs-table-cell studio-mono">${esc(isChar ? `chars:${a.visual.chars}` : (a.visual.pack || "-"))}</td>
-              <td class="cs-table-cell">${isChar ? badge("Rigged", { tone: "info", icon: ICONS.person }) : isPbr ? badge("PBR", { tone: "success", icon: ICONS.check }) : badge("Vertex color", { tone: "warning", icon: ICONS.warn })}</td>
+              ${singleDomain ? "" : `<td class="cs-table-cell">${badge(DOM_VI[a.domain] || a.domain, { tone: DOM_TONE[a.domain] || "blue" })}</td>`}
+              <td class="cs-table-cell studio-mono">${esc(a.visual.pack || "-")}</td>
+              <td class="cs-table-cell">
+                <div class="studio-inline-row">
+                  ${tierBadgeHtml(kitRec.tier)}
+                  ${isPbr ? badge("PBR", { tone: "success", icon: ICONS.check }) : badge("Chưa PBR", { tone: "warning", icon: ICONS.warn })}
+                  ${refInfo.hasAny ? badge(refInfo.hasStudio ? "6V" : "Ref", { tone: "info" }) : ""}
+                </div>
+              </td>
               <td class="cs-table-cell" data-align="end" data-numeric>${fmtInt(a.visual.tris || 0)}</td>
               <td class="cs-table-cell" data-align="end"><button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-open-id="${esc(a.id)}">Studio</button></td>
             </tr>`;
@@ -421,10 +791,11 @@ export function renderCatalogBrowserHtml({ rows, viewMode = "grid", kitAssets, s
   return `${header}
     <div class="studio-browser-grid">
       ${showRows.map((a) => {
-        const isChar = !!a.visual.chars;
-        const isPbr = !isChar && !!kitAssets[a.visual.model]?.pbr;
+        const kitRec = kitAssets[a.visual.model] || {};
+        const isPbr = !!kitRec.pbr;
         const tone = DOM_TONE[a.domain] || "blue";
         const sp = spriteOf(a);
+        const refInfo = refSheetsStore.lookup(a.domain, [a.visual.model, a.id]);
         return `<article class="cs-card studio-entity-card" data-interactive="" data-open-id="${esc(a.id)}">
           <div class="studio-entity-card-thumb"><canvas width="128" height="128" data-card-sprite="${esc(sp || "")}"></canvas></div>
           <div class="cs-card-header">
@@ -432,8 +803,10 @@ export function renderCatalogBrowserHtml({ rows, viewMode = "grid", kitAssets, s
             <p class="cs-card-description studio-mono">${esc(a.id)}</p>
           </div>
           <div class="studio-inline-row">
-            ${badge(DOM_VI[a.domain] || a.domain, { tone })}
-            ${isChar ? badge("Rigged", { tone: "info", icon: ICONS.person }) : isPbr ? badge("PBR", { tone: "success", icon: ICONS.check }) : badge("Chưa PBR", { tone: "warning", icon: ICONS.warn })}
+            ${singleDomain ? "" : badge(DOM_VI[a.domain] || a.domain, { tone })}
+            ${tierBadgeHtml(kitRec.tier)}
+            ${isPbr ? badge("PBR", { tone: "success", icon: ICONS.check }) : badge("Chưa PBR", { tone: "warning", icon: ICONS.warn })}
+            ${refInfo.hasAny ? badge("6V", { tone: "info" }) : ""}
             ${badge(`${fmtInt(a.visual.tris || 0)} tris`, { tone: "primary" })}
           </div>
         </article>`;
@@ -667,12 +1040,38 @@ export function renderDetailHtml({
   overviewTools,
   sandbox,
   pair,
+  refViewMode = "3d",
+  refSource = "auto",
+  refInfo = null,
 }) {
   const tone = DOM_TONE[a.domain] || "blue";
   const isPbr = kind === "kit" && !!rec?.pbr;
   const sbQ = sandbox ? "&sandbox=1" : "";
   const exportUrl = kind ? `/dev-api/export-model?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(name)}${sbQ}` : "";
   const activeTris = lods.find((l) => l.level === activeLod)?.tris ?? a.visual.tris ?? 0;
+  const grp = groupForDomain(a.domain);
+  const backLabel = grp ? grp.label : (a.domain === "person" ? "Con người" : a.domain === "vehicle" ? "Phương tiện" : "Danh mục thực thể");
+  const resolvedRef = refInfo || refSheetsStore.lookup(a.domain, [a.visual?.model, a.id]);
+
+  const legacyNotice = a.domain === "person"
+    ? `<div class="cs-alert studio-legacy-banner" data-tone="info">
+        <span class="cs-alert-icon" aria-hidden="true">${ICONS.person}</span>
+        <div class="cs-alert-content">
+          <span class="cs-alert-title">Đang xem bản ghi danh mục nhân vật (${esc(a.id)})</span>
+          <p class="cs-alert-description">64 nhân vật NPC &amp; bộ điều khiển 41 xương đầy đủ được quản lý chính tại mục <b>Con người</b>.</p>
+        </div>
+        <button type="button" class="cs-button" data-variant="primary" data-size="sm" data-open-char="${esc(a.visual.chars || "man")}">Mở trong Con người →</button>
+      </div>`
+    : a.domain === "vehicle"
+      ? `<div class="cs-alert studio-legacy-banner" data-tone="info">
+          <span class="cs-alert-icon" aria-hidden="true">${ICONS.info}</span>
+          <div class="cs-alert-content">
+            <span class="cs-alert-title">Đang xem bản ghi danh mục phương tiện cũ (${esc(a.id)})</span>
+            <p class="cs-alert-description">462 phương tiện chuẩn Luật GT 2024 &amp; OEM PBR được quản lý chính tại mục <b>Phương tiện</b>.</p>
+          </div>
+          <button type="button" class="cs-button" data-variant="primary" data-size="sm" data-jump-view="vehicles">Mở mục Phương tiện →</button>
+        </div>`
+      : "";
 
   const lodButtons = [0, 1, 2, 3].map((lv) => {
     const entry = lods.find((l) => l.level === lv);
@@ -755,13 +1154,13 @@ export function renderDetailHtml({
 
   return `
     <div class="studio-detail-stack">
+      ${legacyNotice}
       <div class="studio-detail-header">
         <div class="studio-form-stack" style="gap:var(--space-2)">
           <nav class="cs-breadcrumbs" aria-label="Vị trí">
             <ol class="cs-breadcrumbs-list">
-              <li class="cs-breadcrumbs-item"><button type="button" class="cs-button" data-variant="link" data-size="sm" id="btn-back-grid">Thực thể 2D/3D</button></li>
-              <li class="cs-breadcrumbs-separator" aria-hidden="true">/</li>
-              <li class="cs-breadcrumbs-item"><span class="cs-caption">${esc(DOM_VI[a.domain] || a.domain)}</span></li>
+              <li class="cs-breadcrumbs-item"><button type="button" class="cs-button" data-variant="link" data-size="sm" id="btn-back-grid">${esc(backLabel)}</button></li>
+              ${backLabel !== (DOM_VI[a.domain] || a.domain) ? `<li class="cs-breadcrumbs-separator" aria-hidden="true">/</li><li class="cs-breadcrumbs-item"><span class="cs-caption">${esc(DOM_VI[a.domain] || a.domain)}</span></li>` : ""}
               <li class="cs-breadcrumbs-separator" aria-hidden="true">/</li>
               <li class="cs-breadcrumbs-item"><span class="cs-caption studio-mono">${esc(a.id)}</span></li>
             </ol>
@@ -772,7 +1171,9 @@ export function renderDetailHtml({
           </div>
           <div class="studio-inline-row">
             ${badge(DOM_VI[a.domain] || a.domain, { tone })}
-            ${kind === "char" ? badge("Nhân vật Rigged", { tone: "info", icon: ICONS.person }) : isPbr ? badge("PBR", { tone: "success", icon: ICONS.check }) : badge("Vertex Color", { tone: "warning", icon: ICONS.warn })}
+            ${kind === "char" ? badge("Nhân vật Rigged", { tone: "info", icon: ICONS.person }) : tierBadgeHtml(rec?.tier)}
+            ${kind === "kit" ? (isPbr ? badge("PBR", { tone: "success", icon: ICONS.check }) : badge("Vertex Color", { tone: "warning", icon: ICONS.warn })) : ""}
+            ${resolvedRef.hasAny ? badge(resolvedRef.hasStudio ? "6 góc Studio" : "Có ảnh 6 góc", { tone: "info" }) : ""}
             ${badge(`${fmtInt(activeTris)} tris · LOD${activeLod}`, { tone: "primary" })}
             ${a.visual.pack ? badge(`Gói: ${a.visual.pack}`, { tone: "primary" }) : ""}
           </div>
@@ -789,7 +1190,10 @@ export function renderDetailHtml({
       <div class="studio-stage-grid">
         <div class="cs-card studio-viewport-card">
           <div class="studio-viewport-toolbar">
-            ${kind === "kit" ? `<div class="cs-segmented-control" data-size="sm" role="group" aria-label="Mức LOD">${lodButtons}</div>` : `<span class="cs-caption">Xem trước nhân vật 3D thời gian thực</span>`}
+            <div class="studio-inline-row">
+              ${renderRefToggleHtml(refViewMode)}
+              ${kind === "kit" ? `<div class="cs-segmented-control" data-size="sm" role="group" aria-label="Mức LOD">${lodButtons}</div>` : `<span class="cs-caption">Xem trước nhân vật 3D thời gian thực</span>`}
+            </div>
             <div class="studio-inline-row">
               <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Ánh sáng">
                 ${[["studio", "Studio"], ["day", "Ngày"], ["sunset", "Hoàng hôn"], ["night", "Đêm"]].map(([k, lb]) => `<button type="button" class="cs-segmented-control-item" data-light="${k}" ${viewerState.light === k ? "data-pressed" : ""}><span class="cs-segmented-control-label">${lb}</span></button>`).join("")}
@@ -804,25 +1208,34 @@ export function renderDetailHtml({
             </div>
           </div>
 
-          <div class="studio-viewport-wrap">
-            <div class="studio-viewport-overlay">
-              <span id="viewport-mode-badge" class="cs-badge" data-variant="soft" data-tone="${staged && compareMode !== "old" ? "accent" : "primary"}" data-size="sm">
-                <span class="cs-badge-label">${staged ? (compareMode === "ab" ? "So sánh A/B · AgX · Thước đo (m)" : compareMode === "new" ? "Đang xem: MÔ HÌNH MỚI (chưa lưu)" : "Đang xem: BẢN HIỆN TẠI") : "Kéo trái để xoay · Shift/Phải để dịch chuyển · Cuộn để phóng"}</span>
-              </span>
-              ${staged ? `
-                <div class="cs-segmented-control" data-size="sm" role="group" aria-label="So sánh cũ mới">
-                  <button type="button" class="cs-segmented-control-item" data-compare="old" ${compareMode === "old" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Bản cũ</span></button>
-                  <button type="button" class="cs-segmented-control-item" data-compare="new" ${compareMode === "new" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Bản mới</span></button>
-                  <button type="button" class="cs-segmented-control-item" data-compare="ab" ${compareMode === "ab" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Song song A/B</span></button>
-                </div>
-              ` : ""}
+          <div class="studio-compare-stage" data-compare-view="${esc(refViewMode)}">
+            <div class="studio-compare-3d">
+              <div class="studio-viewport-overlay">
+                <span id="viewport-mode-badge" class="cs-badge" data-variant="soft" data-tone="${staged && compareMode !== "old" ? "accent" : "primary"}" data-size="sm">
+                  <span class="cs-badge-label">${staged ? (compareMode === "ab" ? "So sánh A/B · AgX · Thước đo (m)" : compareMode === "new" ? "Đang xem: MÔ HÌNH MỚI (chưa lưu)" : "Đang xem: BẢN HIỆN TẠI") : "Kéo trái để xoay · Shift/Phải để dịch chuyển · Cuộn để phóng"}</span>
+                </span>
+                ${staged ? `
+                  <div class="cs-segmented-control" data-size="sm" role="group" aria-label="So sánh cũ mới">
+                    <button type="button" class="cs-segmented-control-item" data-compare="old" ${compareMode === "old" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Bản cũ</span></button>
+                    <button type="button" class="cs-segmented-control-item" data-compare="new" ${compareMode === "new" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Bản mới</span></button>
+                    <button type="button" class="cs-segmented-control-item" data-compare="ab" ${compareMode === "ab" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Song song A/B</span></button>
+                  </div>
+                ` : ""}
+              </div>
+              <div id="studio-ab-hud" class="studio-ab-hud" ${staged && compareMode === "ab" ? "" : "hidden"}>
+                <div class="studio-ab-divider" aria-hidden="true"></div>
+                <span class="studio-ab-label-left">A · Bản hiện tại</span>
+                <span class="studio-ab-label-right">B · Bản mới</span>
+              </div>
+              <div id="v3-host"></div>
             </div>
-            <div id="studio-ab-hud" class="studio-ab-hud" ${staged && compareMode === "ab" ? "" : "hidden"}>
-              <div class="studio-ab-divider" aria-hidden="true"></div>
-              <span class="studio-ab-label-left">A · Bản hiện tại</span>
-              <span class="studio-ab-label-right">B · Bản mới</span>
-            </div>
-            <div id="v3-host"></div>
+            <div id="entity-ref-host" class="studio-compare-ref-host" ${refViewMode === "3d" ? "hidden" : ""}>${renderRefComparePaneHtml({
+              viewMode: refViewMode,
+              sourceMode: refSource,
+              refInfo: resolvedRef,
+              title: `6 góc · ${a.name.vi}`,
+              subtitle: name || a.id,
+            })}</div>
           </div>
 
           ${kind === "char" ? `

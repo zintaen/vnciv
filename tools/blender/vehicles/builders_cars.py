@@ -2117,7 +2117,7 @@ def _build_headlamps(b, g, lay, y_lamp):
         pyaw = _nose_yaw_at_x(lay, px)
         pm = M(px, py, pz, 0, pyaw, 0) @ M(0, 0, 0, pi / 2 + pitch_off, 0, 0)
         ring_mat = "alu" if shroud_mat == "chrome_dark" else shroud_mat
-        b.add(cyl(r_shroud * 1.07, r_shroud * 1.05, 0.008, 16), "#07080b", pm @ M(0, 0.0045, 0))
+        b.add(cyl(r_shroud * 1.07, r_shroud * 1.05, 0.008, 16), "grille_gloss", pm @ M(0, 0.0045, 0))
         b.add(_revolve_ring_y([
             (r_shroud, 0.0055), (r_shroud * 0.97, 0.0114),
             (r_shroud * 0.72, 0.0118), (r_shroud * 0.67, 0.0055),
@@ -2125,7 +2125,7 @@ def _build_headlamps(b, g, lay, y_lamp):
         b.add(_revolve_ring_y([
             (r_shroud * 0.69, 0.0055), (r_shroud * 0.69, 0.0102),
             (r_shroud * 0.45, 0.0102), (r_shroud * 0.43, 0.0055),
-        ], 16), "#050608", pm)
+        ], 16), "grille_gloss", pm)
         b.add(_convex_lens_dome(r_shroud * 0.45, 0.0042, 0.0086, seg=16, rings=3), led_mat, pm)
 
     for sx in (1, -1):
@@ -3053,8 +3053,8 @@ def _build_body_shell(B, lay, ap):
                     q = (b0 + i, b1 + i, b1 + i2, b0 + i2)
                     F.append(q if sx < 0 else q[::-1])
             F.extend([(0, 1, 2, 3)[::sx], (40, 43, 42, 41)[::sx]])
-            b.add((V, F), "plastic_black", flat=True)
-            b.add(box(0.022, ar_in * 0.84, ar_in * 1.80), "plastic_black", M(x_in, (ymin + lay["rw"] + ar_in) * 0.5, wz), flat=True)
+            b.add((V, F), "wheel_liner", flat=True)
+            b.add(box(0.022, ar_in * 0.84, ar_in * 1.80), "wheel_liner", M(x_in, (ymin + lay["rw"] + ar_in) * 0.5, wz), flat=True)
 
             if prof["is_g_wagon"]:
                 _build_g_wagon_flare(b, lay, sx, wz)
@@ -5009,7 +5009,7 @@ def _build_doors(B, lay):
                     y_spk = y_lo_arm + 0.048
                     x_spk = min(_side_section_x(lay, z_spk)[0], _side_section_x(lay, z_spk)[4]) - 0.037
                     dp.add(cyl(0.050, 0.050, 0.010, 12), "steel_dark", M(sx * (x_spk - 0.003), y_spk, z_spk, 0, 0, pi / 2))
-                    dp.add(cyl(0.040, 0.040, 0.012, 12), "#111318", M(sx * (x_spk - 0.004), y_spk, z_spk, 0, 0, pi / 2))
+                    dp.add(cyl(0.040, 0.040, 0.012, 12), "grille_gloss", M(sx * (x_spk - 0.004), y_spk, z_spk, 0, 0, pi / 2))
 
         # 3. Sculpted exterior door handle bridged cleanly over recessed finger-pocket cavity (clamped strictly inside W!)
         x_surf = _surface_x_at(lay, zh, yh)
@@ -5029,9 +5029,9 @@ def _build_doors(B, lay):
             h_mat, h_tint = "paint", 1
         # Dark recessed inner pocket guard liner inside the sculpted cavity + front/rear handle pedestals + bridged grip bar
         x_pocket_floor = x_surf - p_depth
-        dp.add(box(0.005, 0.032, 0.092), "#12151a", M(sx * (x_pocket_floor + 0.0015), y_pkt - 0.002, zh), flat=True)
+        dp.add(box(0.005, 0.032, 0.092), "grille_gloss", M(sx * (x_pocket_floor + 0.0015), y_pkt - 0.002, zh), flat=True)
         if is_flush_h:
-            dp.add(hs_bevel(box(0.005, 0.025, 0.138), 0.0015, 1), "#12151a", M(sx * (x_surf - 0.004), yh, zh))
+            dp.add(hs_bevel(box(0.005, 0.025, 0.138), 0.0015, 1), "grille_gloss", M(sx * (x_surf - 0.004), yh, zh))
             dp.add(hs_bevel(box(h_thick, 0.017, 0.126), 0.003, 2), h_mat, M(sx * (x_h_ctr - 0.001), yh + 0.001, zh), tint=h_tint)
         else:
             for z_ped, l_ped in ((zh + 0.052, 0.022), (zh - 0.052, 0.028)):
@@ -5174,7 +5174,7 @@ def _build_doors(B, lay):
             if st.get("lamps") == "vf3_block" or body == "mini_suv":
                 cap_mat, cap_tint = "plastic_black", 0
             elif lay["is_mini"] and st.get("roof_two_tone"):
-                cap_mat, cap_tint = "#f2f2ee", 0
+                cap_mat, cap_tint = "sign_white", 0
             else:
                 cap_mat, cap_tint = "paint", 1
 
@@ -5187,7 +5187,7 @@ def _build_doors(B, lay):
                 dp.add(hs_bevel(box(0.102, 0.020, 0.076), 0.007, 2), "plastic_black", mir_m @ M(0, -0.012, 0))
                 dp.add(hs_bevel(box(0.104, 0.032, 0.078), 0.010, 2), cap_mat, mir_m @ M(0, 0.018, -0.002), tint=cap_tint)
                 # Recessed dark bezel pocket + integrated wrap-around amber LED turn-signal lightbar (front + outer wing)
-                dp.add(hs_bevel(box(0.098, 0.018, 0.074), 0.004, 1), "#0b0d12", mir_m @ M(sx * 0.003, 0.002, 0.003))
+                dp.add(hs_bevel(box(0.098, 0.018, 0.074), 0.004, 1), "grille_gloss", mir_m @ M(sx * 0.003, 0.002, 0.003))
                 led_x_in = sx * -0.036
                 led_x_mid = sx * 0.018
                 led_x_out = sx * 0.0545
@@ -5203,16 +5203,16 @@ def _build_doors(B, lay):
                     [(px, py + 0.0055, pz) for px, py, pz in led_pts],
                 ], thick=0.007), "lens_amber", mir_m)
                 dp.add(box(0.010, 0.009, 0.006), "alu", mir_m @ M(led_x_in, 0.002, 0.039), flat=True)
-                # Rear mirror glass bezel + silver mirror face
+                # Rear mirror glass bezel + reflective mirror face
                 dp.add(box(0.084, 0.048, 0.010), "plastic_black", mir_m @ M(0, 0.004, -0.038), flat=True)
-                dp.add(box(0.074, 0.040, 0.008), "chrome", mir_m @ M(0, 0.004, -0.042), flat=True)
+                dp.add(box(0.074, 0.040, 0.008), "mirror_glass", mir_m @ M(0, 0.004, -0.042), flat=True)
             else:
                 x_cap_ctr = min(xm + 0.044, lay["W"] * 0.5 + 0.012)
                 dp.add(box(0.046, 0.022, 0.036), "plastic_black", M(sx * (xm + 0.010), ym - 0.008, zm), flat=True)
                 dp.add(hs_bevel(box(0.092, 0.022, 0.070), 0.008, 2), "plastic_black", M(sx * x_cap_ctr, ym - 0.002, zm - 0.008))
                 dp.add(hs_bevel(box(0.096, 0.052, 0.074), 0.012, 2), cap_mat, M(sx * x_cap_ctr, ym + 0.022, zm - 0.008), tint=cap_tint)
                 dp.add(box(0.078, 0.048, 0.010), "plastic_black", M(sx * x_cap_ctr, ym + 0.019, zm - 0.041), flat=True)
-                dp.add(box(0.068, 0.040, 0.008), "chrome", M(sx * x_cap_ctr, ym + 0.019, zm - 0.045), flat=True)
+                dp.add(box(0.068, 0.040, 0.008), "mirror_glass", M(sx * x_cap_ctr, ym + 0.019, zm - 0.045), flat=True)
 
 
 def _build_trunk(B, b_body, lay, ap):

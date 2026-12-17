@@ -103,6 +103,21 @@ def load_rgba(path: Path) -> np.ndarray:
         bpy.data.images.remove(img)
 
 
+def normalize_view_orientation(rgba: np.ndarray, view: str) -> np.ndarray:
+    """Rotate portrait top/bottom studio renders (front-at-top) into canonical landscape space."""
+    if view not in ("top", "bottom") or rgba.ndim < 2 or rgba.shape[2] < 4:
+        return rgba
+    fg = rgba[:, :, 3] >= 0.90
+    if not np.any(fg):
+        return rgba
+    ys, xs = np.where(fg)
+    fg_h = int(ys.max() - ys.min())
+    fg_w = int(xs.max() - xs.min())
+    if fg_h > max(16, int(fg_w * 1.15)):
+        return np.rot90(rgba, k=1).copy()
+    return rgba
+
+
 def _erode4(mask: np.ndarray, iters: int) -> np.ndarray:
     cur = mask.copy()
     for _ in range(iters):
@@ -140,11 +155,12 @@ def _prepare_view(
     erode_px: int = 5,
     dilate_px: int = 28,
     strip_white_edge: bool = True,
+    chroma_dehalo: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, tuple[int, int, int, int]]:
-    """Compute tight foreground bbox from solid opaque pixels, strip white halo fringe, and dilate outward."""
+    """Compute tight foreground bbox from solid pixels, strip chroma/gray halos, and dilate pure edge colors outward."""
     h, w = rgba.shape[:2]
     a = rgba[:, :, 3]
-    fg = a >= 0.90
+    fg = a >= 0.92
     if not np.any(fg):
         fg = a >= 0.65
     if not np.any(fg):
@@ -154,26 +170,68 @@ def _prepare_view(
     x0, x1 = int(xs.min()), int(xs.max())
 
     rgb = rgba[:, :, :3].copy()
-    valid = a >= 0.92
+    valid = a >= 0.94
     if np.sum(valid) < 64:
         valid = a >= 0.65
 
-    if erode_px > 0:
-        eroded = _erode4(valid, erode_px)
-        if np.sum(eroded) >= 64:
-            valid = eroded
+    # Estimate studio border background chromaticity from exterior transparent/edge pixels
+    ext_mask = a < 0.08
+    if np.sum(ext_mask) >= 32:
+        bg_rgb = np.median(rgb[ext_mask], axis=0)
+    else:
+        border = np.concatenate([rgb[0, :], rgb[-1, :], rgb[:, 0], rgb[:, -1]], axis=0)
+        bg_rgb = np.median(border, axis=0)
+    bg_lum = float(0.2126 * bg_rgb[0] + 0.7152 * bg_rgb[1] + 0.0722 * bg_rgb[2])
 
-    if strip_white_edge:
-        deep = _erode4(valid, 4)
+    eff_erode = int(erode_px)
+    valid_dark = None
+    if chroma_dehalo and eff_erode > 2:
+        v2 = _erode4(valid, 2)
+        if np.sum(v2) >= 128:
+            mx2 = rgb.max(axis=2)
+            mn2 = rgb.min(axis=2)
+            sat2 = (mx2 - mn2) / np.maximum(mx2, 1e-4)
+            lum2 = 0.2126 * rgb[:, :, 0] + 0.7152 * rgb[:, :, 1] + 0.0722 * rgb[:, :, 2]
+            # Preserve clean dark trim (lower black bumpers/diffusers/window gaskets) against deep halo erosion
+            valid_dark = v2 & (lum2 < 0.22) & (sat2 < 0.22)
+    while eff_erode > 0:
+        eroded = _erode4(valid, eff_erode)
+        if np.sum(eroded) >= 128:
+            valid = eroded
+            break
+        eff_erode = eff_erode // 2
+
+    if strip_white_edge or chroma_dehalo:
+        deep = _erode4(valid, 8 if chroma_dehalo else 4)
         rim = valid & (~deep)
         mx = rgb.max(axis=2)
         mn = rgb.min(axis=2)
         sat = (mx - mn) / np.maximum(mx, 1e-4)
-        white_halo = rim & (mn > 0.72) & (sat < 0.14)
-        valid = valid & (~white_halo)
+        lum = 0.2126 * rgb[:, :, 0] + 0.7152 * rgb[:, :, 1] + 0.0722 * rgb[:, :, 2]
+
+        halo = np.zeros_like(rim)
+        if strip_white_edge:
+            halo |= rim & (mn > 0.56) & (sat < 0.18)
+        if chroma_dehalo:
+            # Strip studio neutral/milky-gray JPEG halo rings matching background tint
+            bg_dist = np.linalg.norm(rgb - bg_rgb[None, None, :], axis=2)
+            neutral_halo = rim & (sat < 0.18) & (bg_dist < 0.34) & (lum > max(0.24, bg_lum - 0.55))
+            if not strip_white_edge:
+                # Even on white paint, reject mid-gray milky fringes darker than clean white paint
+                neutral_halo &= lum < 0.80
+            halo |= neutral_halo
+        if np.sum(valid & (~halo)) >= 64:
+            valid = valid & (~halo)
+
+    if chroma_dehalo:
+        # Decontaminate remaining 3px outer border by propagating pure interior pixels over it
+        core = _erode4(valid, 3)
+        if np.sum(core) >= 64:
+            valid = core
+        if valid_dark is not None:
+            valid = valid | valid_dark
 
     cur_rgb, cur_mask = _dilate8(valid, rgb, dilate_px)
-    # Full confidence inside eroded interior + dilated pure body apron (never semi-transparent milky halo)
     soft_a = np.where(cur_mask, 1.0, 0.0).astype(np.float32)
     return cur_rgb, soft_a, (x0, y0, x1, y1)
 
@@ -377,9 +435,9 @@ def assign_6panel_uvs(verts: np.ndarray, tris: np.ndarray, lo: np.ndarray | None
                 nxt[fi] = best_c
         chart_idx = nxt
 
-    # Re-route deeply occluded faces into "crevice" chart (#6) so they never get bright panel bleed
+    # Re-route deeply occluded cavities into "crevice" chart (#6) while preserving flared fenders & recessed trim
     max_span = float(max(hi - lo))
-    occ_tol = max(0.065, 0.025 * max_span)
+    occ_tol = max(0.085, 0.045 * max_span)
     for ci, vn in enumerate(VIEW_NAMES):
         sel = chart_idx == ci
         if not np.any(sel):
@@ -552,6 +610,73 @@ def _hex_to_rgb01(hx: str | None) -> np.ndarray | None:
     return np.array([int(hx[1:3], 16), int(hx[3:5], 16), int(hx[5:7], 16)], dtype=np.float32) / 255.0
 
 
+FINISH_CLEARCOAT_CALIBRATION = {
+    "metallic": {"rough": 0.18, "metal": 0.66, "r_min": 0.12, "r_max": 0.24, "m_min": 0.56, "m_max": 0.76},
+    "pearl": {"rough": 0.14, "metal": 0.28, "r_min": 0.10, "r_max": 0.20, "m_min": 0.22, "m_max": 0.36},
+    "solid": {"rough": 0.22, "metal": 0.07, "r_min": 0.16, "r_max": 0.28, "m_min": 0.04, "m_max": 0.12},
+    "matte": {"rough": 0.68, "metal": 0.08, "r_min": 0.64, "r_max": 0.76, "m_min": 0.05, "m_max": 0.14},
+}
+
+
+def bake_hard_surface_pbr(
+    kind: str,
+    base_hex: str | None = None,
+    size: int = 512,
+    quality_albedo: int = 90,
+) -> dict[str, bytes]:
+    """Generate clean procedural PBR WebP maps for Blender Hard-Surface vehicle components (tires, rims, rotors, trim)."""
+    rng = np.arange(size, dtype=np.float32)
+    yy, xx = np.meshgrid(rng / max(1, size - 1), rng / max(1, size - 1), indexing="ij")
+
+    if kind == "tire":
+        tread = 0.5 + 0.5 * np.sin(xx * 96.0 * np.pi) * np.cos(yy * 48.0 * np.pi)
+        col = np.array([0.065, 0.068, 0.074], dtype=np.float32)[None, None, :] + 0.018 * tread[..., None]
+        rough = np.full((size, size), 0.78, dtype=np.float32) - 0.04 * tread
+        metal = np.full((size, size), 0.03, dtype=np.float32)
+        ao = 0.84 + 0.16 * tread
+        nrm_u8 = _normal_from_height(tread, strength=1.2)
+    elif kind == "rotor":
+        dx = xx - 0.5
+        dy = yy - 0.5
+        rad = np.sqrt(dx * dx + dy * dy)
+        ang = np.arctan2(dy, dx)
+        brushed = 0.5 + 0.5 * np.sin(rad * 180.0 * np.pi)
+        holes = ((np.sin(rad * 36.0 * np.pi) > 0.72) & (np.cos(ang * 18.0) > 0.72)).astype(np.float32)
+        col = np.array([0.62, 0.64, 0.67], dtype=np.float32)[None, None, :] * (1.0 - 0.55 * holes[..., None] + 0.06 * brushed[..., None])
+        rough = np.clip(0.24 + 0.06 * brushed + 0.35 * holes, 0.16, 0.68)
+        metal = np.where(holes > 0.5, 0.35, 0.90).astype(np.float32)
+        ao = 1.0 - 0.45 * holes
+        nrm_u8 = _normal_from_height(brushed * 0.4 - holes, strength=1.1)
+    elif kind == "rim":
+        base = _hex_to_rgb01(base_hex)
+        if base is None:
+            base = np.array([0.68, 0.70, 0.74], dtype=np.float32)
+        sheen = 0.5 + 0.5 * np.sin((xx + yy) * 40.0 * np.pi)
+        col = np.clip(base[None, None, :] * (0.96 + 0.06 * sheen[..., None]), 0.0, 1.0)
+        rough = np.full((size, size), 0.20, dtype=np.float32)
+        metal = np.full((size, size), 0.86, dtype=np.float32)
+        ao = np.full((size, size), 0.95, dtype=np.float32)
+        nrm_u8 = _normal_from_height(sheen * 0.2, strength=0.35)
+    else:
+        base = _hex_to_rgb01(base_hex)
+        if base is None:
+            base = np.array([0.11, 0.12, 0.13], dtype=np.float32)
+        col = np.broadcast_to(base[None, None, :], (size, size, 3)).copy()
+        rough = np.full((size, size), 0.68, dtype=np.float32)
+        metal = np.full((size, size), 0.06, dtype=np.float32)
+        ao = np.full((size, size), 0.90, dtype=np.float32)
+        nrm_u8 = np.full((size, size, 3), 128, dtype=np.uint8)
+        nrm_u8[:, :, 2] = 255
+
+    alb_u8 = np.clip(col * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    orm_u8 = np.clip(np.stack([ao, rough, metal], axis=-1) * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    return {
+        "albedo": encode_webp_bytes(alb_u8, quality=quality_albedo, sharp_yuv=True),
+        "orm": encode_webp_bytes(orm_u8, quality=88, sharp_yuv=False),
+        "normal": encode_webp_bytes(nrm_u8, quality=88, sharp_yuv=False),
+    }
+
+
 def project_vehicle_6view(
     verts: np.ndarray,
     normals: np.ndarray,
@@ -560,13 +685,24 @@ def project_vehicle_6view(
     views_dir: Path,
     zbufs: dict[str, np.ndarray] | None = None,
     albedo_size: int = 2048,
-    map_size: int = 1024,
+    map_size: int = 2048,
     body_hex: str | None = None,
+    finish: str = "solid",
+    paintpbr_maps: dict[str, np.ndarray] | None = None,
     debug_dir: Path | None = None,
     proj_lo: np.ndarray | None = None,
     proj_hi: np.ndarray | None = None,
 ) -> dict[str, bytes]:
-    """Project 6 eroded-clean orthographic PNG views onto a 6-panel vehicle UV atlas -> 2K Albedo + 1K ORM/Normal."""
+    """Project 6 eroded-clean orthographic views blended with PaintPBR / OEM fallback and calibrated clearcoat ORM.
+
+    - Primary facing pixels (`dot(N, view) >= 0.55`) get studio multi-view ortho sharpness
+      with aggressive border erosion + chroma halo decontamination (zero gray edge bleed).
+    - Grazing / occluded faces (`dot(N, view) < 0.55` or low visibility weight) blend smoothly
+      into PaintPBR maps (if supplied) or clean OEM base paint, reserving dark underbody color
+      exclusively for genuine chassis undercarriages.
+    - Calibrates ORM roughness & metalness to `finish` (`metallic` / `pearl` / `matte` / `solid`)
+      matching `assets_vehicles.js` clearcoat thresholds (`smoothstep(0.62, 0.30, roughness)`).
+    """
     verts = np.asarray(verts, dtype=np.float32)
     normals = np.asarray(normals, dtype=np.float32)
     uvs = np.asarray(uvs, dtype=np.float32)
@@ -585,12 +721,49 @@ def project_vehicle_6view(
         is_white_body = b_lum > 0.72 and b_sat < 0.14
 
     views = {}
+    views_deep = {}
+    raw_views: dict[str, np.ndarray] = {}
+    view_paint_lums: dict[str, float] = {}
     for vn in VIEW_NAMES:
         vp = Path(views_dir) / f"{vn}.png"
         if vp.exists():
-            views[vn] = _prepare_view(
-                load_rgba(vp), erode_px=5, dilate_px=28, strip_white_edge=(not is_white_body)
-            )
+            rgba = normalize_view_orientation(load_rgba(vp), vn)
+            raw_views[vn] = rgba
+            fg_m = rgba[:, :, 3] >= 0.90
+            if np.any(fg_m):
+                fg_rgb = rgba[:, :, :3][fg_m]
+                fg_mx = fg_rgb.max(axis=1)
+                fg_mn = fg_rgb.min(axis=1)
+                fg_sat = (fg_mx - fg_mn) / np.maximum(fg_mx, 1e-4)
+                painted_fg = fg_rgb[fg_sat > 0.22]
+                if len(painted_fg) >= 120:
+                    pl = 0.2126 * painted_fg[:, 0] + 0.7152 * painted_fg[:, 1] + 0.0722 * painted_fg[:, 2]
+                    view_paint_lums[vn] = float(np.median(pl))
+
+    ref_paint_lum = float(np.median(list(view_paint_lums.values()))) if len(view_paint_lums) >= 2 else 0.0
+    for vn, rgba in raw_views.items():
+        # Harmonize exposure differences across studio angles (prevents C-pillar / trunk brightness steps)
+        if ref_paint_lum > 0.08 and vn in view_paint_lums and view_paint_lums[vn] > 0.05:
+            ratio = float(np.clip(ref_paint_lum / view_paint_lums[vn], 0.78, 1.28))
+            gain = 1.0 + 0.78 * (ratio - 1.0)
+            rgba = rgba.copy()
+            rgba[:, :, :3] = np.clip(rgba[:, :, :3] * gain, 0.0, 1.0)
+        er_p = 14 if vn == "bottom" else 8
+        er_d = 18 if vn == "bottom" else 14
+        views[vn] = _prepare_view(
+            rgba,
+            erode_px=er_p,
+            dilate_px=34,
+            strip_white_edge=(not is_white_body),
+            chroma_dehalo=True,
+        )
+        views_deep[vn] = _prepare_view(
+            rgba,
+            erode_px=er_d,
+            dilate_px=34,
+            strip_white_edge=(not is_white_body),
+            chroma_dehalo=True,
+        )
 
     if zbufs is None:
         zbufs = _build_depth_buffers(verts, tris, lo, hi, d_res=768)
@@ -599,12 +772,16 @@ def project_vehicle_6view(
     ys_cov, xs_cov = np.where(cov)
     pts = P[ys_cov, xs_cov]
     nrms = N[ys_cov, xs_cov]
+    h_span = max(float(hi[1] - lo[1]), 0.1)
 
-    # Identify texels inside the dedicated crevice chart (right-bottom corner: u >= 0.67, v_blender <= 0.34 -> top-down py >= 0.66*res)
     is_crevice_uv = (xs_cov >= int(albedo_size * 0.67)) & (ys_cov >= int(albedo_size * 0.66))
 
     acc_rgb = np.zeros((len(ys_cov), 3), dtype=np.float32)
     acc_w = np.zeros(len(ys_cov), dtype=np.float32)
+    soft_rgb = np.zeros((len(ys_cov), 3), dtype=np.float32)
+    soft_w = np.zeros(len(ys_cov), dtype=np.float32)
+    soft_any_rgb = np.zeros((len(ys_cov), 3), dtype=np.float32)
+    soft_any_w = np.zeros(len(ys_cov), dtype=np.float32)
     max_span = float(max(hi - lo))
     depth_tol = max(0.06, 0.024 * max_span)
 
@@ -617,81 +794,227 @@ def project_vehicle_6view(
         z_ref = _depth_sample_min(zbufs[vn], u, v)
         vis = (depth <= z_ref + depth_tol) & (z_ref < 1e5)
 
+        # Strict dot(N, view) >= 0.55 cutoff eliminates edge bleed on grazing faces
         ndot = nrms @ vdir
-        facing = np.clip(ndot + 0.08, 0.0, 1.0) ** 4.0
+        if vn == "bottom":
+            # Bottom photo ONLY maps to flat chassis undersides (never upward/angled visible bumper bevels)
+            bottom_zone = (ndot >= 0.78) & (pts[:, 1] < lo[1] + 0.16 * h_span)
+            facing = np.where(bottom_zone, np.clip((ndot - 0.78) / 0.22, 0.0, 1.0) ** 1.35, 0.0)
+        else:
+            facing = np.where(ndot >= 0.55, np.clip((ndot - 0.55) / 0.45, 0.0, 1.0) ** 1.35, 0.0)
         samp_a = _bilinear_sample(img_a, su, sv)
-        view_bias = 0.58 if vn == "top" else (0.72 if vn == "bottom" else 1.0)
+        view_bias = 0.68 if vn == "top" else (0.45 if vn == "bottom" else 1.0)
         w = np.where(vis & (~is_crevice_uv), facing * samp_a * view_bias, 0.0)
 
         samp_rgb = _bilinear_sample(img_rgb, su, sv)
         acc_rgb += samp_rgb * w[:, None]
         acc_w += w
 
-    # Clean dark charcoal chassis color for occluded wheel arches, under-frame & crevice chart (zero AI brown/cyan blobs)
-    crevice_c = np.array([0.085, 0.090, 0.100], dtype=np.float32)
-    blend_alpha = np.clip(acc_w / 0.04, 0.0, 1.0)[:, None]
+        # Secondary deep-eroded soft projection preserves dark curved bumpers without yellow/gray bleed
+        if vn == "bottom":
+            continue
+        d_rgb, d_a, (dx0, dy0, dx1, dy1) = views_deep[vn]
+        dh, dw = d_rgb.shape[:2]
+        dsu = (dx0 + np.clip(u, 0.0, 1.0) * max(1, dx1 - dx0)) / max(1, dw - 1)
+        dsv = (dy0 + np.clip(v, 0.0, 1.0) * max(1, dy1 - dy0)) / max(1, dh - 1)
+        if vn == "top":
+            # Keep top view overhang paint off lower bumper skirts
+            top_ok = (ndot >= 0.38) & (pts[:, 1] > lo[1] + 0.32 * h_span)
+            soft_f = np.where(top_ok & (ndot < 0.55), np.clip((ndot - 0.38) / 0.17, 0.0, 1.0), 0.0)
+            uw = np.where(top_ok & (~is_crevice_uv), np.clip(ndot, 0.0, 1.0) * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
+        else:
+            soft_f = np.where((ndot >= 0.18) & (ndot < 0.55), np.clip((ndot - 0.18) / 0.37, 0.0, 1.0), 0.0)
+            uw = np.where((ndot >= 0.22) & (~is_crevice_uv), np.clip(ndot, 0.0, 1.0) * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
+        sw = np.where(vis & (~is_crevice_uv), soft_f * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
+        d_samp = _bilinear_sample(d_rgb, dsu, dsv)
+        soft_rgb += d_samp * sw[:, None]
+        soft_w += sw
+        if vn in ("front", "rear"):
+            uw = uw * 1.4
+        soft_any_rgb += d_samp * uw[:, None]
+        soft_any_w += uw
+
+    # Prepare PaintPBR & OEM fallback RGB on grazing/occluded pixels instead of gray halo or flat black
+    oem_base = body_c if body_c is not None else np.array([0.48, 0.50, 0.54], dtype=np.float32)
+    under_c = np.array([0.085, 0.090, 0.098], dtype=np.float32)
+    is_genuine_underbody = (
+        ((nrms[:, 1] < -0.45) & (pts[:, 1] < lo[1] + 0.16 * h_span))
+        | ((nrms[:, 1] < -0.50) & (pts[:, 1] < lo[1] + 0.52 * h_span))
+    )
+    is_lower_trim_zone = pts[:, 1] < (lo[1] + 0.28 * h_span)
+    is_lower_downward_lip = is_lower_trim_zone & (nrms[:, 1] < -0.18)
+
+    has_soft = soft_w > 0.02
+    soft_samp = np.where(
+        has_soft[:, None],
+        soft_rgb / np.maximum(soft_w[:, None], 1e-6),
+        soft_any_rgb / np.maximum(soft_any_w[:, None], 1e-6),
+    )
+    has_soft_any = has_soft | (soft_any_w > 0.05)
+    smx = soft_samp.max(axis=1)
+    smn = soft_samp.min(axis=1)
+    ssat = (smx - smn) / np.maximum(smx, 1e-4)
+    slum = 0.2126 * soft_samp[:, 0] + 0.7152 * soft_samp[:, 1] + 0.0722 * soft_samp[:, 2]
+    is_soft_dark_trim = has_soft_any & (ssat < 0.20) & (slum < 0.30)
+
+    fallback_rgb = np.where((is_genuine_underbody | is_lower_downward_lip)[:, None], under_c, oem_base[None, :] * 0.94)
+    fallback_rgb = np.where((is_soft_dark_trim & (~is_genuine_underbody))[:, None], soft_samp, fallback_rgb)
+    fallback_rgb = np.where((is_crevice_uv & (pts[:, 1] < lo[1] + 0.55 * h_span))[:, None], under_c, fallback_rgb)
+
+    pb_alb_pix = None
+    pb_met_m = None
+    pb_rgh_m = None
+    pb_valid_m = None
+    if paintpbr_maps is not None:
+        pb_a = paintpbr_maps.get("albedo")
+        pb_v = paintpbr_maps.get("valid")
+        if pb_a is not None:
+            pb_alb_pix = pb_a[ys_cov, xs_cov].copy()
+            if pb_v is not None:
+                v_pix = pb_v[ys_cov, xs_cov].copy()
+            else:
+                v_pix = np.ones(len(ys_cov), dtype=bool)
+            # Harmonize PaintPBR painted body luminance with orthographic studio exposure
+            pb_mx0 = pb_alb_pix.max(axis=1)
+            pb_mn0 = pb_alb_pix.min(axis=1)
+            pb_sat0 = (pb_mx0 - pb_mn0) / np.maximum(pb_mx0, 1e-4)
+            pb_lum0 = 0.2126 * pb_alb_pix[:, 0] + 0.7152 * pb_alb_pix[:, 1] + 0.0722 * pb_alb_pix[:, 2]
+            pb_painted_m = v_pix & (pb_sat0 > 0.22) & (pb_lum0 > 0.06)
+            if ref_paint_lum > 0.08 and np.sum(pb_painted_m) >= 120:
+                pb_med_lum = float(np.median(pb_lum0[pb_painted_m]))
+                if pb_med_lum > 0.05:
+                    pb_ratio = float(np.clip(ref_paint_lum / pb_med_lum, 0.80, 1.25))
+                    pb_gain = 1.0 + 0.65 * (pb_ratio - 1.0)
+                    pb_alb_pix = np.clip(pb_alb_pix * pb_gain, 0.0, 1.0)
+            # Decontaminate pale studio neutral wash from PaintPBR toward OEM body color (or dark trim on lower skirts)
+            pb_mx = pb_alb_pix.max(axis=1)
+            pb_mn = pb_alb_pix.min(axis=1)
+            pb_sat = (pb_mx - pb_mn) / np.maximum(pb_mx, 1e-4)
+            pb_lum = 0.2126 * pb_alb_pix[:, 0] + 0.7152 * pb_alb_pix[:, 1] + 0.0722 * pb_alb_pix[:, 2]
+            # Reject unpainted pitch-black PaintPBR void regions (pb_lum < 0.045) so creases never get black slashes
+            v_pix = v_pix & (pb_lum > 0.045)
+            lower_halo = is_lower_trim_zone & (pb_sat < 0.20) & (pb_lum > 0.26)
+            pb_alb_pix = np.where(
+                lower_halo[:, None],
+                np.where(is_soft_dark_trim[:, None], soft_samp, under_c),
+                pb_alb_pix,
+            )
+            if (body_c is not None) and (not is_white_body) and (b_sat > 0.18):
+                # Keep dark details (tires/trim/vents), push washed neutral studio grey on upper body toward OEM body color
+                neutral_wash = (~is_lower_trim_zone) & (pb_sat < 0.14) & (pb_lum > 0.30) & (pb_lum < 0.85)
+                pb_alb_pix = np.where(
+                    neutral_wash[:, None],
+                    0.35 * pb_alb_pix + 0.65 * oem_base[None, :],
+                    pb_alb_pix,
+                )
+            pb_also_dark_trim = (pb_sat < 0.16) & (pb_lum < 0.24)
+            allow_pb = (
+                v_pix
+                & (~is_genuine_underbody)
+                & (~is_lower_downward_lip)
+                & (~(is_crevice_uv & (pts[:, 1] < lo[1] + 0.55 * h_span)))
+                & ((~is_soft_dark_trim) | pb_also_dark_trim)
+            )
+            fallback_rgb = np.where(allow_pb[:, None], pb_alb_pix, fallback_rgb)
+
+    blend_primary = np.clip((acc_w - 0.015) / 0.065, 0.0, 1.0)[:, None]
     ortho_rgb = acc_rgb / np.maximum(acc_w[:, None], 1e-6)
-    final_pix = np.where(is_crevice_uv[:, None], crevice_c, blend_alpha * ortho_rgb + (1.0 - blend_alpha) * crevice_c)
+    final_pix = np.where(
+        is_crevice_uv[:, None] & (is_genuine_underbody | (pts[:, 1] < lo[1] + 0.55 * h_span))[:, None],
+        under_c,
+        blend_primary * ortho_rgb + (1.0 - blend_primary) * fallback_rgb,
+    )
 
     albedo_f = np.zeros((albedo_size, albedo_size, 3), dtype=np.float32)
     albedo_f[ys_cov, xs_cov] = np.clip(final_pix, 0.0, 1.0)
-    albedo_f = _dilate_atlas(albedo_f, cov, iters=12)
+    albedo_f = _dilate_atlas(albedo_f, cov, iters=20)
     albedo_u8 = np.clip(albedo_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
 
     if map_size == albedo_size // 2:
         alb_m = _downsample_box2(albedo_f)
         p_m = _downsample_box2(P)
+        n_m = _downsample_box2(N)
         cov_m = cov.reshape(map_size, 2, map_size, 2).any(axis=(1, 3))
     else:
         alb_m = albedo_f
         p_m = P
+        n_m = N
         cov_m = cov
+
+    if paintpbr_maps is not None:
+        raw_pb_r = paintpbr_maps.get("roughness")
+        raw_pb_m = paintpbr_maps.get("metallic")
+        raw_pb_v = paintpbr_maps.get("valid")
+        if raw_pb_r is not None and raw_pb_r.shape[:2] == (albedo_size, albedo_size) and map_size == albedo_size // 2:
+            pb_rgh_m = _downsample_box2(raw_pb_r)
+        else:
+            pb_rgh_m = raw_pb_r
+        if raw_pb_m is not None and raw_pb_m.shape[:2] == (albedo_size, albedo_size) and map_size == albedo_size // 2:
+            pb_met_m = _downsample_box2(raw_pb_m)
+        else:
+            pb_met_m = raw_pb_m
+        if raw_pb_v is not None and raw_pb_v.shape[:2] == (albedo_size, albedo_size) and map_size == albedo_size // 2:
+            pb_valid_m = raw_pb_v.reshape(map_size, 2, map_size, 2).any(axis=(1, 3))
+        else:
+            pb_valid_m = raw_pb_v
 
     mx = alb_m.max(axis=2)
     mn = alb_m.min(axis=2)
     sat = (mx - mn) / np.maximum(mx, 1e-4)
     lum = 0.2126 * alb_m[:, :, 0] + 0.7152 * alb_m[:, :, 1] + 0.0722 * alb_m[:, :, 2]
 
-    h_span = max(float(hi[1] - lo[1]), 0.1)
     h_norm = np.clip((p_m[:, :, 1] - lo[1]) / h_span, 0.0, 1.0)
-    ao = np.where(cov_m, np.clip(0.68 + 0.32 * np.sqrt(h_norm), 0.65, 1.0), 1.0)
+    ao = np.where(cov_m, np.clip(0.72 + 0.28 * np.sqrt(h_norm), 0.68, 1.0), 1.0)
 
+    cal = FINISH_CLEARCOAT_CALIBRATION.get(str(finish or "solid").lower(), FINISH_CLEARCOAT_CALIBRATION["solid"])
     is_light_neutral_body = (body_c is not None) and (b_lum > 0.50) and (b_sat < 0.22)
-    is_painted = (sat > 0.20) & (lum > 0.05)
+    is_painted = (sat > 0.16) & (lum > 0.05)
     if body_c is not None:
         dist_b = np.linalg.norm(alb_m - body_c[None, None, :], axis=2)
-        is_painted = is_painted | ((dist_b < 0.30) & (abs(b_lum - lum) < 0.32))
+        is_painted = is_painted | ((dist_b < 0.34) & (np.abs(b_lum - lum) < 0.34))
     if is_light_neutral_body:
-        is_painted = is_painted | ((sat < 0.22) & (lum > 0.26))
-        is_chrome = np.zeros_like(is_painted)
-        paint_metal = 0.05
-    else:
-        is_chrome = (~is_painted) & (sat < 0.14) & (lum > 0.72)
-        paint_metal = 0.18
-    is_dark = (~is_painted) & (lum < 0.16)
+        is_painted = is_painted | ((sat < 0.24) & (lum > 0.30))
 
-    rough = np.full((map_size, map_size), 0.42, dtype=np.float32)
-    metal = np.full((map_size, map_size), 0.08, dtype=np.float32)
+    is_rim_metal = np.zeros_like(is_painted)
+    if pb_met_m is not None and pb_valid_m is not None:
+        is_rim_metal = (~is_painted) & pb_valid_m & (pb_met_m > 0.68) & (lum > 0.44) & (p_m[:, :, 1] > lo[1] + 0.18 * h_span)
+    is_chrome = (~is_painted) & (sat < 0.12) & (lum > np.where(p_m[:, :, 1] < lo[1] + 0.24 * h_span, 0.80, 0.74))
+    if is_light_neutral_body:
+        is_chrome = is_rim_metal
+    dark_lim = 0.24 if is_light_neutral_body else 0.34
+    is_dark = (~is_painted) & (~is_chrome) & (~is_rim_metal) & (lum < dark_lim) & (sat < 0.16)
 
-    rough = np.where(is_painted, 0.14, rough)
-    metal = np.where(is_painted, paint_metal, metal)
+    rough = np.full((map_size, map_size), 0.54, dtype=np.float32)
+    metal = np.full((map_size, map_size), 0.06, dtype=np.float32)
 
-    rough = np.where(is_chrome, 0.16, rough)
-    metal = np.where(is_chrome, 0.78, metal)
+    p_rough = np.full((map_size, map_size), cal["rough"], dtype=np.float32)
+    p_metal = np.full((map_size, map_size), cal["metal"], dtype=np.float32)
+    if pb_rgh_m is not None and pb_valid_m is not None:
+        # Modulate within calibrated clearcoat corridor so glossy paint stays <= 0.28 & matte stays >= 0.64
+        blended_r = 0.72 * cal["rough"] + 0.28 * pb_rgh_m
+        p_rough = np.where(pb_valid_m, np.clip(blended_r, cal["r_min"], cal["r_max"]), p_rough)
+    if pb_met_m is not None and pb_valid_m is not None:
+        blended_m = 0.75 * cal["metal"] + 0.25 * pb_met_m
+        p_metal = np.where(pb_valid_m, np.clip(blended_m, cal["m_min"], cal["m_max"]), p_metal)
 
-    rough = np.where(is_dark, 0.74, rough)
-    metal = np.where(is_dark, 0.04, metal)
+    rough = np.where(is_painted, p_rough, rough)
+    metal = np.where(is_painted, p_metal, metal)
 
-    # Force crevice chart to crisp matte black rubber/plastic (clearcoat=0 via roughness >= 0.65)
-    crev_m = np.zeros((map_size, map_size), dtype=bool)
-    crev_m[int(map_size * 0.66) :, int(map_size * 0.67) :] = True
-    rough = np.where(crev_m, 0.76, rough)
-    metal = np.where(crev_m, 0.04, metal)
+    rough = np.where(is_chrome | is_rim_metal, 0.14, rough)
+    metal = np.where(is_chrome | is_rim_metal, 0.88, metal)
+
+    rough = np.where(is_dark, 0.78, rough)
+    metal = np.where(is_dark, 0.03, metal)
+
+    # Genuine chassis underside gets matte rubberized underbody ORM (clearcoat=0)
+    is_under_m = (n_m[:, :, 1] < -0.45) & (p_m[:, :, 1] < lo[1] + 0.16 * h_span)
+    rough = np.where(is_under_m, 0.80, rough)
+    metal = np.where(is_under_m, 0.03, metal)
 
     orm_f = np.stack([ao, rough, metal], axis=-1)
-    orm_f = _dilate_atlas(orm_f, cov_m, iters=8)
+    orm_f = _dilate_atlas(orm_f, cov_m, iters=10)
     orm_u8 = np.clip(orm_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
-    nrm_u8 = _normal_from_height(lum, strength=0.95)
+    nrm_u8 = _normal_from_height(lum, strength=0.90)
 
     if debug_dir is not None:
         debug_dir.mkdir(parents=True, exist_ok=True)
@@ -700,9 +1023,9 @@ def project_vehicle_6view(
         save_debug_png(nrm_u8, debug_dir / "normal.png")
 
     return {
-        "albedo": encode_webp_bytes(albedo_u8, quality=90, sharp_yuv=True),
-        "orm": encode_webp_bytes(orm_u8, quality=88, sharp_yuv=False),
-        "normal": encode_webp_bytes(nrm_u8, quality=88, sharp_yuv=False),
+        "albedo": encode_webp_bytes(albedo_u8, quality=92, sharp_yuv=True),
+        "orm": encode_webp_bytes(orm_u8, quality=90, sharp_yuv=False),
+        "normal": encode_webp_bytes(nrm_u8, quality=90, sharp_yuv=False),
     }
 
 

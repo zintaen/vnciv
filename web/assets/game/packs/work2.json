@@ -679,7 +679,8 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/fish_traps.glb.gz"
   },
   "fisher_chai": {
    "pack": "work2",

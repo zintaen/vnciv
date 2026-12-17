@@ -8,6 +8,13 @@ import { initPeopleStudio } from "./assets_people.js";
 import {
   DOM_VI,
   DOM_TONE,
+  RESOURCE_GROUPS,
+  ENTITY_GROUPS,
+  groupById,
+  groupForDomain,
+  refSheetsStore,
+  renderRefComparePaneHtml,
+  wireRefCompareControls,
   ICONS,
   esc,
   fmtBytes,
@@ -70,10 +77,13 @@ const S = {
   view: "overview",
   index: null,
   all: [],
+  entities: [],
+  entityGroup: "",
   spr: null,
   kit: null,
   lod: null,
   chars: null,
+  vehiclesManifest: null,
   ov: null,
   filteredRows: [],
   queueTab: "non_pbr",
@@ -99,6 +109,8 @@ const S = {
     activeLod: 0,
     staged: null,
     compareMode: "old",
+    refViewMode: "3d",
+    refSource: "auto",
     previewStats: null,
     transformOpts: { rotate_y: 0, scale: 1, target_height: 0, snap_ground: true, center_xz: true },
   },
@@ -150,6 +162,16 @@ async function drawSprite(cv, name, fine) {
   return true;
 }
 
+async function loadVehiclesManifestSafe() {
+  if (S.ov?.vehicles_manifest === false) return null;
+  try {
+    const r = await fetch("../assets/game/vehicles/manifest.json", { cache: "no-store" });
+    return r.ok ? r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 async function loadData(reloadOv = true) {
   const [index, spr, kit, lod, chars] = await Promise.all([
     getJ("../data/catalog/index.json"),
@@ -164,7 +186,11 @@ async function loadData(reloadOv = true) {
   S.lod = lod;
   S.chars = chars;
   S.all = (await Promise.all(Object.values(index.domains).map((d) => getJ(`../data/catalog/${d.file}`)))).flatMap((d) => d.archetypes);
+  S.entities = S.all.filter((a) => a.domain !== "person" && a.domain !== "vehicle");
   if (reloadOv) await refreshOverview();
+  S.vehiclesManifest = await loadVehiclesManifestSafe();
+  await refSheetsStore.load({ ov: S.ov, vehiclesManifest: S.vehiclesManifest });
+  updateNavBadges();
 }
 
 async function refreshOverview() {
@@ -179,7 +205,20 @@ async function refreshOverview() {
 }
 
 function updateNavBadges() {
-  $("#nav-count").textContent = String(S.all.length);
+  const vehCount = S.vehiclesManifest?.total_vehicles
+    ?? Object.keys(S.vehiclesManifest?.vehicles || {}).length
+    ?? (S.ov?.vehicles_total || 0);
+  const peopleCount = Object.keys(S.chars?.characters || {}).length;
+  const totalCount = vehCount + peopleCount + S.entities.length;
+  if ($("#nav-total-count")) $("#nav-total-count").textContent = String(totalCount || S.entities.length);
+
+  for (const g of ENTITY_GROUPS) {
+    const el = $(`#${g.badgeId}`);
+    if (!el) continue;
+    const n = S.entities.filter((a) => g.domains.includes(a.domain)).length;
+    el.textContent = String(n);
+  }
+
   $("#nav-packs-count").textContent = String(S.ov?.packs?.length ?? Object.keys(S.kit?.packs || {}).length);
   $("#nav-tex-count").textContent = String(S.ov?.textures?.length ?? "-");
   const dirty = (S.ov?.cdn?.dirty || []).length;
@@ -190,33 +229,17 @@ function updateNavBadges() {
 }
 
 function populateFilters() {
-  const domSel = $("#dom");
-  const curDom = domSel.value;
-  domSel.innerHTML = '<option value="">Mọi nhóm</option>';
-  for (const d of Object.keys(S.index.domains)) {
-    domSel.add(new Option(`${DOM_VI[d] || d} (${S.index.domains[d].count})`, d));
+  const packCounts = new Map();
+  for (const a of S.entities) {
+    if (a.visual?.pack) packCounts.set(a.visual.pack, (packCounts.get(a.visual.pack) || 0) + 1);
   }
-  domSel.value = curDom;
-
   const packSel = $("#pack-filter");
   const curPack = packSel.value;
   packSel.innerHTML = '<option value="">Mọi gói 3D</option>';
-  for (const p of Object.keys(S.kit?.packs || {}).sort()) {
-    packSel.add(new Option(`${p} (${S.kit.packs[p].assets.length})`, p));
+  for (const p of [...packCounts.keys()].sort()) {
+    packSel.add(new Option(`${p} (${packCounts.get(p)})`, p));
   }
-  packSel.value = curPack;
-
-  $("#domain-nav").innerHTML = Object.keys(S.index.domains).map((d) => {
-    const tone = DOM_TONE[d] || "blue";
-    return `<li>
-      <button type="button" class="cs-side-nav-item" data-jump-domain="${esc(d)}">
-        <span class="cs-side-nav-icon cs-tone" data-tone="${esc(tone)}" aria-hidden="true"><span class="studio-domain-dot"></span></span>
-        <span class="cs-side-nav-label">${esc(DOM_VI[d] || d)}</span>
-        <span class="cs-side-nav-badge">${S.index.domains[d].count}</span>
-      </button>
-    </li>`;
-  }).join("");
-  wireCommonActions($("#domain-nav"));
+  packSel.value = packCounts.has(curPack) ? curPack : "";
 }
 
 // --- Theme ----------------------------------------------------------------------------------------------------------
@@ -238,18 +261,19 @@ function setTheme(val) {
 // --- Entity List Filtering & Catalog Browser ------------------------------------------------------------------------
 function filterEntities() {
   const q = ($("#q").value || "").trim().toLowerCase();
-  const dom = $("#dom").value;
+  const grp = groupById(S.entityGroup);
   const uf = $("#uf").value;
   const pk = $("#pack-filter").value;
   const sort = $("#sort").value;
   const kitAssets = S.kit?.assets || {};
 
-  const rows = S.all.filter((a) => {
-    if (dom && a.domain !== dom) return false;
+  const rows = S.entities.filter((a) => {
+    if (grp?.domains?.length && !grp.domains.includes(a.domain)) return false;
     if (pk && a.visual.pack !== pk) return false;
     if (uf === "non_pbr" && !(a.visual.model && !kitAssets[a.visual.model]?.pbr)) return false;
     if (uf === "pbr" && !(a.visual.model && kitAssets[a.visual.model]?.pbr)) return false;
-    if (uf === "char" && !a.visual.chars) return false;
+    if (uf === "has_6view" && !refSheetsStore.lookup(a.domain, [a.visual.model, a.id]).hasAny) return false;
+    if (uf === "no_6view" && refSheetsStore.lookup(a.domain, [a.visual.model, a.id]).hasAny) return false;
     if (uf === "no_sprite" && spriteOf(a)) return false;
     if (uf === "tinted" && !(a.visual.tint?.length)) return false;
     if (q && !`${a.id} ${a.name.vi} ${a.name.en} ${a.visual.pack || ""} ${a.visual.model || ""}`.toLowerCase().includes(q)) return false;
@@ -262,7 +286,17 @@ function filterEntities() {
   else rows.sort((a, b) => a.name.vi.localeCompare(b.name.vi, "vi"));
 
   S.filteredRows = rows;
-  const hasFilter = !!(q || dom || uf || pk);
+  const grpBar = $("#entity-group-bar");
+  const grpBadge = $("#entity-group-badge");
+  if (grpBar && grpBadge) {
+    grpBar.hidden = !grp;
+    if (grp) {
+      grpBadge.dataset.tone = grp.tone || "primary";
+      const lbl = $(".cs-badge-label", grpBadge);
+      if (lbl) lbl.textContent = `${grp.label} (${rows.length})`;
+    }
+  }
+  const hasFilter = !!(q || S.entityGroup || uf || pk);
   $("#btn-reset-filters").hidden = !hasFilter;
   return rows;
 }
@@ -271,18 +305,17 @@ function renderList() {
   const rows = filterEntities();
   const kitAssets = S.kit?.assets || {};
   $("#list").innerHTML = rows.map((a) => {
-    const isChar = !!a.visual.chars;
-    const isPbr = !isChar && !!kitAssets[a.visual.model]?.pbr;
+    const isPbr = !!kitAssets[a.visual.model]?.pbr;
+    const has6v = refSheetsStore.lookup(a.domain, [a.visual.model, a.id]).hasAny;
     const on = S.ed.a?.id === a.id ? " on" : "";
-    const pill = isChar
-      ? '<span class="studio-row-pill" data-char="1">Rig</span>'
-      : isPbr
-        ? '<span class="studio-row-pill" data-pbr="1">PBR</span>'
-        : `<span class="studio-row-pill">${fmtInt(a.visual.tris || 0)}</span>`;
+    const pbrPill = isPbr
+      ? '<span class="studio-row-pill" data-pbr="1">PBR</span>'
+      : `<span class="studio-row-pill">${fmtInt(a.visual.tris || 0)}</span>`;
+    const sixPill = has6v ? '<span class="studio-row-pill" data-6v="1" title="Có ảnh 6 góc">6V</span>' : "";
     return `<div class="row${on}" role="option" aria-selected="${on ? "true" : "false"}" data-id="${esc(a.id)}">
       <canvas width="72" height="72"></canvas>
       <div class="t"><b>${esc(a.name.vi)}</b><small>${esc(a.id)}</small></div>
-      ${pill}
+      <div class="studio-row-pills">${sixPill}${pbrPill}</div>
     </div>`;
   }).join("");
 
@@ -292,18 +325,23 @@ function renderList() {
     if (a) drawSprite(r.querySelector("canvas"), spriteOf(a), false);
   });
 
-  $("#count").textContent = `${rows.length} / ${S.all.length} thực thể`;
+  $("#count").textContent = `${rows.length} / ${S.entities.length} thực thể`;
   window.__assets.count = rows.length;
   if (S.view === "entities" && !S.ed.a) renderCatalogBrowser();
 }
 
 function renderCatalogBrowser() {
   const host = $("#catalog-browser");
+  const grp = groupById(S.entityGroup);
+  const singleDomain = !!(grp && grp.domains.length === 1)
+    || (S.filteredRows.length > 0 && new Set(S.filteredRows.map((r) => r.domain)).size <= 1);
   host.innerHTML = renderCatalogBrowserHtml({
     rows: S.filteredRows,
     viewMode: S.browserMode,
     kitAssets: S.kit?.assets || {},
     spriteOf,
+    singleDomain,
+    activeGroup: grp,
   });
   host.querySelectorAll("canvas[data-card-sprite]").forEach((cv) => {
     const name = cv.dataset.cardSprite;
@@ -320,15 +358,30 @@ function renderCatalogBrowser() {
 // --- View Switching & Non-Entity Views ------------------------------------------------------------------------------
 const ALL_VIEWS = ["overview", "entities", "vehicles", "people", "packs", "textures", "pipeline"];
 
+function updateSidebarActiveState() {
+  const navItems = document.querySelectorAll("#studio-nav .cs-side-nav-item");
+  let activeView = S.view;
+  let activeGroup = S.view === "entities" ? S.entityGroup : "";
+  if (S.view === "entities" && S.ed.a && !S.entityGroup) {
+    if (S.ed.a.domain === "person") activeView = "people";
+    else if (S.ed.a.domain === "vehicle") activeView = "vehicles";
+    else activeGroup = groupForDomain(S.ed.a.domain)?.id || "";
+  }
+  navItems.forEach((b) => {
+    const match = b.dataset.entityGroup
+      ? (S.view === "entities" && b.dataset.entityGroup === activeGroup)
+      : (b.dataset.view === activeView && !(S.view === "entities" && activeGroup));
+    if (match) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+}
+
 function activateShellView(view) {
   const prevView = S.view;
   if (prevView === "vehicles" && view !== "vehicles") vehiclesStudio.leave();
   if (prevView === "people" && view !== "people") peopleStudio.leave();
   S.view = view;
-  document.querySelectorAll("#main-nav .cs-side-nav-item").forEach((b) => {
-    if (b.dataset.view === view) b.setAttribute("aria-current", "page");
-    else b.removeAttribute("aria-current");
-  });
+  updateSidebarActiveState();
   for (const name of ALL_VIEWS) {
     $(`#view-${name}`).hidden = name !== view;
   }
@@ -348,10 +401,12 @@ function setView(view, { keepDetail = false, clearHash = false } = {}) {
       window.__assets.opened = null;
       $("#detail").hidden = true;
       $("#catalog-browser").hidden = false;
+      updateSidebarActiveState();
       renderCatalogBrowser();
     } else {
       $("#catalog-browser").hidden = !!S.ed.a;
       $("#detail").hidden = !S.ed.a;
+      updateSidebarActiveState();
     }
   } else if (view === "vehicles") vehiclesStudio.render();
   else if (view === "people") peopleStudio.render();
@@ -374,9 +429,27 @@ function wireCommonActions(scope) {
   scope.querySelectorAll("[data-open-id]").forEach((el) => {
     el.onclick = () => { location.hash = el.dataset.openId; };
   });
+  scope.querySelectorAll("[data-open-char]").forEach((el) => {
+    el.onclick = () => {
+      const cid = el.dataset.openChar || "man";
+      location.hash = `char=${encodeURIComponent(cid)}`;
+    };
+  });
+  scope.querySelectorAll("[data-jump-group]").forEach((el) => {
+    el.onclick = () => {
+      S.entityGroup = el.dataset.jumpGroup || "";
+      $("#q").value = "";
+      $("#global-q").value = "";
+      $("#uf").value = "";
+      $("#pack-filter").value = "";
+      renderList();
+      setView("entities", { clearHash: true });
+    };
+  });
   scope.querySelectorAll("[data-jump-domain]").forEach((el) => {
     el.onclick = () => {
-      $("#dom").value = el.dataset.jumpDomain;
+      const g = groupForDomain(el.dataset.jumpDomain);
+      S.entityGroup = g ? g.id : "";
       $("#uf").value = "";
       $("#pack-filter").value = "";
       renderList();
@@ -386,7 +459,7 @@ function wireCommonActions(scope) {
   scope.querySelectorAll("[data-jump-pack]").forEach((el) => {
     el.onclick = () => {
       $("#pack-filter").value = el.dataset.jumpPack;
-      $("#dom").value = "";
+      S.entityGroup = "";
       $("#uf").value = "";
       renderList();
       setView("entities", { clearHash: true });
@@ -412,16 +485,20 @@ function wireCommonActions(scope) {
 function renderOverview() {
   const el = $("#view-overview");
   el.innerHTML = renderOverviewHtml({
+    entities: S.entities,
     all: S.all,
     kitAssets: S.kit?.assets || {},
     ov: S.ov,
+    vehiclesManifest: S.vehiclesManifest,
+    charsDoc: S.chars,
+    refSheets: refSheetsStore.data,
     queueTab: S.queueTab,
     spriteOf,
   });
   const heroBtn = $("#btn-hero-upgrade", el);
   if (heroBtn) {
     heroBtn.onclick = () => {
-      $("#dom").value = "";
+      S.entityGroup = "";
       $("#pack-filter").value = "";
       $("#uf").value = "non_pbr";
       $("#sort").value = "tris_desc";
@@ -974,6 +1051,11 @@ function mountDetailDom() {
   const ed = S.ed;
   const a = ed.a;
   const d = $("#detail");
+  const fallbackRef = a.domain === "person" && S.chars?.characters?.[a.visual?.chars]
+    ? { realUrl: `/dev-api/npc-ref?sector=${encodeURIComponent(S.chars.characters[a.visual.chars].sector || "agri_culture_life")}` }
+    : {};
+  const refInfo = refSheetsStore.lookup(a.domain, [a.visual?.model, a.visual?.chars, a.id], fallbackRef);
+
   d.innerHTML = renderDetailHtml({
     a,
     kind: ed.kind,
@@ -994,7 +1076,37 @@ function mountDetailDom() {
     overviewTools: S.ov?.tools || {},
     sandbox: SAND,
     pair: ed.pair,
+    refViewMode: ed.refViewMode,
+    refSource: ed.refSource,
+    refInfo,
   });
+
+  const mountRefControls = () => {
+    const refHost = $("#entity-ref-host", d);
+    if (!refHost) return;
+    const curRef = refSheetsStore.lookup(a.domain, [a.visual?.model, a.visual?.chars, a.id], fallbackRef);
+    wireRefCompareControls(d, {
+      getState: () => S.ed,
+      title: `6 góc · ${a.name.vi}`,
+      subtitle: ed.name || a.id,
+      onRerenderPane: async (mode) => {
+        if (mode !== "3d" && !refSheetsStore.loaded && !refSheetsStore.missing) {
+          await refSheetsStore.load({ ov: S.ov, vehiclesManifest: S.vehiclesManifest, force: true });
+        }
+        const latestRef = refSheetsStore.lookup(a.domain, [a.visual?.model, a.visual?.chars, a.id], fallbackRef);
+        refHost.hidden = mode === "3d";
+        refHost.innerHTML = renderRefComparePaneHtml({
+          viewMode: S.ed.refViewMode,
+          sourceMode: S.ed.refSource,
+          refInfo: latestRef,
+          title: `6 góc · ${a.name.vi}`,
+          subtitle: ed.name || a.id,
+        });
+        mountRefControls();
+      },
+    });
+  };
+  mountRefControls();
 
   $("#flat-host").append(viewer.cvF);
   $("#v3-host").append(viewer.cv3);
@@ -1009,7 +1121,9 @@ function mountDetailDom() {
   $("#btn-back-grid").onclick = () => {
     viewer.disposeStaged(S.ed.staged);
     S.ed.staged = null;
-    setView("entities", { keepDetail: false, clearHash: true });
+    if (S.ed.a?.domain === "person") setView("people", { clearHash: true });
+    else if (S.ed.a?.domain === "vehicle") setView("vehicles", { clearHash: true });
+    else setView("entities", { keepDetail: false, clearHash: true });
   };
   $("#btn-prev-entity").onclick = () => stepEntity(-1);
   $("#btn-next-entity").onclick = () => stepEntity(1);
@@ -1178,6 +1292,15 @@ async function open(id, { preserveStaged = false } = {}) {
   S.ed.pair = 0;
   S.ed.activeLod = 0;
 
+  if (a.domain !== "person" && a.domain !== "vehicle" && !S.filteredRows.some((x) => x.id === id)) {
+    S.entityGroup = "";
+    $("#q").value = "";
+    $("#global-q").value = "";
+    $("#uf").value = "";
+    $("#pack-filter").value = "";
+    renderList();
+  }
+
   setView("entities", { keepDetail: true });
   document.querySelectorAll("#list .row").forEach((r) => {
     const on = r.dataset.id === id;
@@ -1242,8 +1365,20 @@ if (SAND) $("#sandbox").hidden = false;
 $("#btn-nav-toggle").onclick = () => $("#studio-rail").classList.toggle("open");
 $("#job-pill").onclick = () => setView("pipeline", { clearHash: true });
 
-document.querySelectorAll("#main-nav .cs-side-nav-item").forEach((b) => {
-  b.onclick = () => setView(b.dataset.view, { clearHash: b.dataset.view !== "entities" });
+document.querySelectorAll("#studio-nav .cs-side-nav-item").forEach((b) => {
+  if (b.dataset.entityGroup) {
+    b.onclick = () => {
+      S.entityGroup = b.dataset.entityGroup;
+      $("#q").value = "";
+      $("#global-q").value = "";
+      $("#uf").value = "";
+      $("#pack-filter").value = "";
+      renderList();
+      setView("entities", { clearHash: true });
+    };
+  } else if (b.dataset.view) {
+    b.onclick = () => setView(b.dataset.view, { clearHash: b.dataset.view !== "entities" });
+  }
 });
 document.querySelectorAll("#theme-switch [data-theme-val]").forEach((b) => {
   b.onclick = () => setTheme(b.dataset.themeVal);
@@ -1252,22 +1387,30 @@ syncThemeUI();
 
 $("#global-q").oninput = (e) => {
   $("#q").value = e.target.value;
+  if (e.target.value.trim()) S.entityGroup = "";
   renderList();
   if (e.target.value.trim() && S.view !== "entities") setView("entities", { clearHash: true });
 };
 
 $("#q").oninput = () => { $("#global-q").value = $("#q").value; renderList(); };
-$("#dom").onchange = renderList;
 $("#uf").onchange = renderList;
 $("#pack-filter").onchange = renderList;
 $("#sort").onchange = renderList;
+if ($("#btn-all-entities")) {
+  $("#btn-all-entities").onclick = () => {
+    S.entityGroup = "";
+    renderList();
+    updateSidebarActiveState();
+  };
+}
 $("#btn-reset-filters").onclick = () => {
   $("#q").value = "";
   $("#global-q").value = "";
-  $("#dom").value = "";
+  S.entityGroup = "";
   $("#uf").value = "";
   $("#pack-filter").value = "";
   renderList();
+  updateSidebarActiveState();
 };
 
 addEventListener("keydown", (e) => {

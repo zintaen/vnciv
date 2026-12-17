@@ -1602,7 +1602,7 @@ def sign_frame_v(A):
     A.add(box(0.7, 2.6, 0.16), "steel_dark", M(0, 1.3, 0), bev=0.02)
     for y in (0.04, 2.56):
         A.add(box(0.70, 0.04, 0.18), "alu", M(0, y, 0))
-    A.add(box(0.62, 2.48, 0.18), "paint", M(0, 1.3, 0), tint=1)
+    A.add(box(0.62, 2.48, 0.18), "paint", M(0, 1.3, 0), tint=1, rough=0.16)
     for y in (0.6, 2.0):
         A.add(box(0.06, 0.06, 0.30), "galv", M(0, y, -0.20))
         A.add(box(0.12, 0.14, 0.025), "steel_dark", M(0, y, -0.34))
@@ -1611,7 +1611,7 @@ def sign_frame_v(A):
 @asset("sign_frame_h", "props", wear=0.25, note="a horizontal shop fascia sign (paint A) in a framed box (paint B) with gooseneck lamps; no text")
 def sign_frame_h(A):
     A.add(box(3.6, 0.9, 0.14), "paint_matte", M(0, 0.45, 0.07), tint=2, bev=0.02)
-    A.add(box(3.4, 0.74, 0.16), "paint", M(0, 0.45, 0.08), tint=1)
+    A.add(box(3.4, 0.74, 0.16), "paint", M(0, 0.45, 0.08), tint=1, rough=0.16)
     for sx in (-1, 1):
         A.add(box(0.06, 0.90, 0.15), "alu", M(sx * 1.77, 0.45, 0.07))
     for x in (-1.1, 0.0, 1.1):

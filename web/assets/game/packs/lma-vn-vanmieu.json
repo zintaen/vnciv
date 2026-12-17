@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-vanmieu.glb.gz",
-  "bytes": 644865,
+  "bytes": 644862,
   "glb_bytes": 2407912,
   "assets": [
    "lma_vanmieu"
@@ -252,8 +252,8 @@
     ],
     "gilt": [
      "#c99a3a",
-     0.35,
-     0.8,
+     0.26,
+     0.9,
      "gilt"
     ],
     "vm_brick": [
@@ -276,13 +276,13 @@
     ],
     "vm_gilt": [
      "#b8923a",
-     0.35,
-     0.8,
+     0.24,
+     0.92,
      "gilt"
     ],
     "vm_lacquer": [
      "#8c2a1d",
-     0.45,
+     0.22,
      0.0,
      "lacquer"
     ],
@@ -348,7 +348,7 @@
     ],
     "wood_red": [
      "#8e2c22",
-     0.6,
+     0.52,
      0.0,
      "wood"
     ]
@@ -368,7 +368,7 @@
      "file": "lma-vn-vanmieu.glb.gz",
      "tris": 38732,
      "verts": 49374,
-     "bytes": 644865,
+     "bytes": 644862,
      "screen": 0.25
     },
     {
@@ -376,7 +376,7 @@
      "file": "lod/lma-vn-vanmieu-l1.glb.gz",
      "tris": 9010,
      "verts": 11302,
-     "bytes": 186250,
+     "bytes": 186251,
      "screen": 0.1
     },
     {
@@ -384,7 +384,7 @@
      "file": "lod/lma-vn-vanmieu-l2.glb.gz",
      "tris": 4368,
      "verts": 5612,
-     "bytes": 90011,
+     "bytes": 90010,
      "screen": 0.04
     },
     {

@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-longbien.glb.gz",
-  "bytes": 134142,
+  "bytes": 134143,
   "glb_bytes": 738436,
   "assets": [
    "lma_longbien"
@@ -152,8 +152,8 @@
     ],
     "steel": [
      "#9aa2a8",
-     0.35,
-     0.9,
+     0.32,
+     0.92,
      "metal"
     ],
     "white": [
@@ -178,7 +178,7 @@
      "file": "lma-hn-longbien.glb.gz",
      "tris": 8794,
      "verts": 15512,
-     "bytes": 134142,
+     "bytes": 134143,
      "screen": 0.25
     },
     {
@@ -194,7 +194,7 @@
      "file": "lod/lma-hn-longbien-l2.glb.gz",
      "tris": 1744,
      "verts": 1902,
-     "bytes": 27385,
+     "bytes": 27383,
      "screen": 0.04
     },
     {

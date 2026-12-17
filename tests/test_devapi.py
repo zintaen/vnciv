@@ -85,11 +85,14 @@ class DevApi(unittest.TestCase):
         self.assertEqual([p for p in (self.root / D.GAME).rglob("*.tmp")], [])  # (no temp file left behind)
 
     def test_entities(self):
-        D.save_entity("kit", "buffalo", {"note": "trâu", "life": {**D.source("kit", "buffalo", self.root)["life"], "paints": [["#112233", "#445566"]]},
+        before = D.source("kit", "buffalo", self.root)
+        orig_size = before["size"]
+        D.save_entity("kit", "buffalo", {"note": "trâu", "life": {**before["life"], "paints": [["#112233", "#445566"]]},
                                          "size": [9, 9, 9]}, self.root)
         rec = D.source("kit", "buffalo", self.root)
         self.assertEqual((rec["note"], rec["life"]["paints"]), ("trâu", [["#112233", "#445566"]]))
-        self.assertEqual(rec["size"], [1.38, 1.7, 2.95])  # (measured from the GLB: not editable here)
+        self.assertNotEqual(orig_size, [9, 9, 9])
+        self.assertEqual(rec["size"], orig_size)  # (measured from the GLB: not editable here)
         for kind, name, new in [("kit", "buffalo", {"life": {"group": "x"}}), ("kit", "buffalo", {"life": {"paints": [["red"]]}}),
                                 ("kit", "nope", {}), ("char", "man", {"scale": 9}), ("char", "man", {"paints": ["#fff", "#000000"]}),
                                 ("char", "man", {"hair": "../x"}), ("bad", "man", {})]:
@@ -249,6 +252,189 @@ class DevApi(unittest.TestCase):
         self.assertEqual(appended.getpixel((5, 5))[3], 0)  # old slot cleared
         self.assertGreater(appended.getpixel((10, 140))[0], 200)  # newly appended crop present
         self.assertGreater(appended.getpixel((70, 10))[1], 200)  # sibling still untouched
+
+    def test_ref_sheets_endpoints_and_overview(self):
+        import http.server
+        import threading
+        import urllib.error
+        import urllib.request
+
+        # Seed studio 6-view sheet (.webp), wikimedia real sheet (.jpg), vehicle manifest & refs_index, NPC refs, animal catalog
+        studio_veh = self.root / D.REFS_6VIEW_REL / "vehicle" / "xedap_thongnhat.webp"
+        studio_veh.parent.mkdir(parents=True, exist_ok=True)
+        studio_veh.write_bytes(b"RIFF\0\0\0\0WEBPVP8 studio-veh")
+
+        wiki_ani = self.root / D.WIKIMEDIA_REFS_REL / "animal" / "animal.land.buffalo.jpg"
+        wiki_ani.parent.mkdir(parents=True, exist_ok=True)
+        wiki_ani.write_bytes(b"\xff\xd8\xff\xe0wiki-buffalo")
+        (self.root / D.WIKIMEDIA_REFS_REL / "animal" / "animal.land.buffalo__1.jpg").write_bytes(b"\xff\xd8\xff\xe0extra-angle")
+
+        cat_dir = self.root / "web" / "data" / "catalog"
+        cat_dir.mkdir(parents=True, exist_ok=True)
+        (cat_dir / "animal.json").write_text(json.dumps({
+            "version": 1,
+            "domain": "animal",
+            "archetypes": [
+                {"id": "animal.land.buffalo", "visual": {"model": "buffalo"}},
+                {"id": "animal.air.egret", "visual": {"model": "egret"}},
+            ],
+        }), encoding="utf-8")
+        (cat_dir / "prop.json").write_text(json.dumps({
+            "version": 1,
+            "domain": "prop",
+            "archetypes": [
+                {"id": "prop.culture.non_la", "visual": {"model": "non_la"}},
+            ],
+        }), encoding="utf-8")
+        (cat_dir / "person.json").write_text(json.dumps({
+            "version": 1,
+            "domain": "person",
+            "archetypes": [
+                {"id": "person.everyday.base", "visual": {"chars": "man"}},
+            ],
+        }), encoding="utf-8")
+        studio_prop = self.root / D.REFS_6VIEW_REL / "prop" / "prop_nonla.webp"
+        studio_prop.parent.mkdir(parents=True, exist_ok=True)
+        studio_prop.write_bytes(b"RIFF\0\0\0\0WEBPVP8 studio-nonla")
+        wiki_prop = self.root / D.WIKIMEDIA_REFS_REL / "prop" / "prop_nonla.jpg"
+        wiki_prop.parent.mkdir(parents=True, exist_ok=True)
+        wiki_prop.write_bytes(b"\xff\xd8\xff\xe0real-nonla")
+        extra_prop = self.root / D.WIKIMEDIA_REFS_REL / "prop" / "prop_helmet.jpg"
+        extra_prop.write_bytes(b"\xff\xd8\xff\xe0real-helmet")
+
+        veh_dir = self.root / D.GAME / "vehicles"
+        veh_dir.mkdir(parents=True, exist_ok=True)
+        (veh_dir / "manifest.json").write_text(json.dumps({
+            "version": 2,
+            "layout": "per_vehicle",
+            "total_vehicles": 2,
+            "vehicles": {
+                "xedap_thongnhat": {"id": "xedap_thongnhat", "ref_sheet": "sheet_a.jpg"},
+                "wave_alpha": {"id": "wave_alpha", "ref_sheet": "sheet_a.jpg"},
+            },
+        }), encoding="utf-8")
+
+        fake_brain = self.root / "fake_brain"
+        (fake_brain / "vehicle_refs").mkdir(parents=True)
+        real_veh = fake_brain / "vehicle_refs" / "sheet_a.jpg"
+        real_veh.write_bytes(b"\xff\xd8\xff\xe0real-veh-sheet")
+        idx_file = fake_brain / "vehicle_refs" / "refs_index.json"
+        idx_file.write_text(json.dumps({"xedap_thongnhat": str(real_veh)}), encoding="utf-8")
+        real_npc = fake_brain / D.NPC_REF_FILES["agri_culture_life"]
+        real_npc.write_bytes(b"\xff\xd8\xff\xe0real-npc-sheet")
+
+        # Symlink attack must be rejected
+        outside = self.root / "secret.webp"
+        outside.write_bytes(b"RIFF\0\0\0\0WEBPVP8 secret")
+        (self.root / D.REFS_6VIEW_REL / "animal").mkdir(parents=True, exist_ok=True)
+        (self.root / D.REFS_6VIEW_REL / "animal" / "animal.air.egret.webp").symlink_to(outside)
+
+        old_v, old_n = os.environ.get("VNCIV_VEHICLE_REFS_INDEX"), os.environ.get("VNCIV_NPC_REFS_DIR")
+        os.environ["VNCIV_VEHICLE_REFS_INDEX"] = str(idx_file)
+        os.environ["VNCIV_NPC_REFS_DIR"] = str(fake_brain)
+        try:
+            root_ref = self.root
+
+            class Handler(http.server.BaseHTTPRequestHandler):
+                def do_GET(self):
+                    D.handle(self, root_ref)
+
+                def log_message(self, *args):
+                    pass
+
+            srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            self.addCleanup(srv.shutdown)
+            self.addCleanup(srv.server_close)
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+            # 1) /dev-api/overview carries ref_sheets counts + vehicles v2 total
+            ov = json.loads(urllib.request.urlopen(f"{base}/dev-api/overview").read())
+            self.assertTrue(ov["vehicles_manifest"])
+            self.assertEqual(ov["vehicles_total"], 2)
+            self.assertIn("ref_sheets", ov)
+            self.assertEqual(ov["ref_sheets"]["vehicle"], {"total": 2, "studio": 1, "real": 2})
+            self.assertEqual(ov["ref_sheets"]["animal"], {"total": 2, "studio": 0, "real": 1})
+            self.assertEqual(ov["ref_sheets"]["prop"], {"total": 1, "studio": 1, "real": 1})
+            self.assertEqual(ov["ref_sheets"]["person"]["total"], 64)
+            self.assertGreater(ov["ref_sheets"]["person"]["real"], 0)
+
+            # 2) /dev-api/ref-sheets full contract
+            idx = json.loads(urllib.request.urlopen(f"{base}/dev-api/ref-sheets").read())
+            self.assertEqual(idx["counts"], ov["ref_sheets"])
+            v_item = idx["items"]["vehicle/xedap_thongnhat"]
+            self.assertTrue(v_item["studio"] and v_item["real"])
+            self.assertEqual(v_item["studio_url"], "/dev-api/ref-sheet?domain=vehicle&id=xedap_thongnhat&source=studio")
+            self.assertEqual(v_item["real_url"], "/dev-api/ref-sheet?domain=vehicle&id=xedap_thongnhat&source=real")
+            self.assertIsNone(idx["items"]["vehicle/wave_alpha"]["studio_url"])
+            self.assertTrue(idx["items"]["vehicle/wave_alpha"]["real"])
+            self.assertTrue(idx["items"]["prop/prop.culture.non_la"]["studio"])
+            self.assertTrue(idx["items"]["prop/prop.culture.non_la"]["real"])
+
+            # 3) /dev-api/ref-sheet source=auto|studio|real & aliases (people/char, catalog<->model, prop_nonla)
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=vehicle&id=xedap_thongnhat").read(),
+                b"RIFF\0\0\0\0WEBPVP8 studio-veh",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=vehicle&id=xedap_thongnhat&source=real").read(),
+                b"\xff\xd8\xff\xe0real-veh-sheet",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=people&id=man&source=real").read(),
+                b"\xff\xd8\xff\xe0real-npc-sheet",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=person&id=person.everyday.base&source=real").read(),
+                b"\xff\xd8\xff\xe0real-npc-sheet",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=char&id=man").read(),
+                b"\xff\xd8\xff\xe0real-npc-sheet",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=animal&id=animal.land.buffalo").read(),
+                b"\xff\xd8\xff\xe0wiki-buffalo",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=animal&id=buffalo").read(),
+                b"\xff\xd8\xff\xe0wiki-buffalo",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=prop&id=prop.culture.non_la&source=studio").read(),
+                b"RIFF\0\0\0\0WEBPVP8 studio-nonla",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=prop&id=non_la&source=real").read(),
+                b"\xff\xd8\xff\xe0real-nonla",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=prop&id=prop_helmet").read(),
+                b"\xff\xd8\xff\xe0real-helmet",
+            )
+
+            # 4) 404 JSON on missing, symlink, or traversal id
+            for bad_q in (
+                "domain=animal&id=animal.air.egret&source=studio",
+                "domain=vehicle&id=../secret",
+                "domain=unknown&id=x",
+                "domain=vehicle&id=xedap_thongnhat&source=bogus",
+            ):
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(f"{base}/dev-api/ref-sheet?{bad_q}")
+                self.assertEqual(ctx.exception.code, 404)
+                err_body = json.loads(ctx.exception.read())
+                self.assertIn("error", err_body)
+        finally:
+            if old_v is None:
+                os.environ.pop("VNCIV_VEHICLE_REFS_INDEX", None)
+            else:
+                os.environ["VNCIV_VEHICLE_REFS_INDEX"] = old_v
+            if old_n is None:
+                os.environ.pop("VNCIV_NPC_REFS_DIR", None)
+            else:
+                os.environ["VNCIV_NPC_REFS_DIR"] = old_n
 
 
 if __name__ == "__main__":

@@ -253,9 +253,9 @@ def duck_sub(col):
     _org_tube(bm, [(0, 0.19, -0.15), (0, 0.24, -0.26)], [0.05, 0.02], 6)
     V, F, ao, vn = _org_sculpt_bake(bm, target_tris=260, smooth_iters=3)
     hc = "#2f5a46" if col != "#f4f1e8" else col
-    _org_emit(sub, V, F, ao, vn, lambda x, y, z, nx, ny, nz: hc if y > 0.26 and z > 0.05 else col, rough=0.80)
+    _org_emit(sub, V, F, ao, vn, lambda x, y, z, nx, ny, nz: hc if y > 0.26 and z > 0.05 else col, rough=0.72)
     _org_part(sub, cone(0.035, 0.1, 4), "#e8902a", M(0, 0.32, 0.23, pi / 2, 0, 0, 1, 1, 0.5), rough=0.38)
-    _org_part(sub, box(0.1, 0.04, 0.08), "#e8902a", M(0, 0.02, 0.03), rough=0.55)
+    _org_part(sub, box(0.1, 0.04, 0.08), "#e8902a", M(0, 0.02, 0.03), rough=0.42)
     return sub
 
 

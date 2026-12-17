@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "trees3.glb.gz",
-  "bytes": 401129,
-  "glb_bytes": 1024132,
+  "bytes": 415801,
+  "glb_bytes": 1203216,
   "assets": [
    "forest_evergreen",
    "forest_pine",
@@ -25,10 +25,11 @@
     -0.008,
     -5.325
    ],
-   "verts": 3400,
-   "tris": 2510,
+   "verts": 3820,
+   "tris": 2720,
    "tint": [],
    "note": "lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of arching culms ~8-10 m with leaf sprays",
+   "pbr": true,
    "life": {
     "cls": "plant",
     "regions": [
@@ -46,7 +47,8 @@
     "group": null,
     "share": 0.4,
     "sticker": null
-   }
+   },
+   "standalone_file": "entities/bamboo_grove.glb.gz"
   },
   "forest_dipterocarp": {
    "pack": "trees3",
@@ -66,6 +68,7 @@
     1
    ],
    "note": "rừng khộp (Đắk Lắk dry dipterocarp forest): ~14 m patch, 5 sparse crooked trees on dry grass; paint A = leaves (green May-Nov, rust-brown Dec-Apr)",
+   "pbr": true,
    "life": {
     "cls": "plant",
     "regions": [
@@ -95,7 +98,8 @@
       "#ffffff"
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/forest_dipterocarp.glb.gz"
   },
   "forest_evergreen": {
    "pack": "trees3",
@@ -113,6 +117,7 @@
    "tris": 6282,
    "tint": [],
    "note": "rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, sub-canopy & understorey shrubs",
+   "pbr": true,
    "life": {
     "cls": "plant",
     "regions": [
@@ -130,24 +135,26 @@
     "group": null,
     "share": 0.5,
     "sticker": null
-   }
+   },
+   "standalone_file": "entities/forest_evergreen.glb.gz"
   },
   "forest_pine": {
    "pack": "trees3",
    "size": [
-    13.85,
+    13.96,
     22.21,
     11.43
    ],
    "min": [
-    -7.495,
+    -7.605,
     0.0,
     -6.358
    ],
-   "verts": 5028,
-   "tris": 2676,
+   "verts": 5616,
+   "tris": 2970,
    "tint": [],
    "note": "đồi thông Đà Lạt: a ~15 m stand of 6 Pinus kesiya 14-22 m (the knoll is the terrain's)",
+   "pbr": true,
    "life": {
     "cls": "plant",
     "regions": [
@@ -163,7 +170,8 @@
     "group": null,
     "share": 0.4,
     "sticker": null
-   }
+   },
+   "standalone_file": "entities/forest_pine.glb.gz"
   },
   "forest_tram": {
    "pack": "trees3",
@@ -181,6 +189,7 @@
    "tris": 2970,
    "tint": [],
    "note": "rừng tràm U Minh: ~13 m patch of 11 slender pale melaleuca trees",
+   "pbr": true,
    "life": {
     "cls": "plant",
     "regions": [
@@ -196,7 +205,8 @@
     "group": null,
     "share": 0.5,
     "sticker": null
-   }
+   },
+   "standalone_file": "entities/forest_tram.glb.gz"
   },
   "plantation_acacia": {
    "pack": "trees3",
@@ -214,6 +224,7 @@
    "tris": 6168,
    "tint": [],
    "note": "rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground shader paints the soil; only a dark patch at each foot)",
+   "pbr": true,
    "life": {
     "cls": "plant",
     "regions": [
@@ -232,7 +243,8 @@
     "group": null,
     "share": 0.3,
     "sticker": null
-   }
+   },
+   "standalone_file": "entities/plantation_acacia.glb.gz"
   }
  },
  "lod": {
@@ -240,30 +252,30 @@
    "pack": "trees3",
    "kind": "kit",
    "class": "prop",
-   "radius": 10.254,
+   "radius": 10.37,
    "lods": [
     {
      "level": 0,
      "file": "trees3.glb.gz",
-     "tris": 2510,
-     "verts": 3400,
-     "bytes": 401129,
+     "tris": 2720,
+     "verts": 3820,
+     "bytes": 415801,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/trees3-l1.glb.gz",
-     "tris": 1252,
-     "verts": 1862,
-     "bytes": 261700,
+     "tris": 1258,
+     "verts": 1874,
+     "bytes": 263945,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees3-l2.glb.gz",
-     "tris": 568,
-     "verts": 1214,
-     "bytes": 135513,
+     "tris": 612,
+     "verts": 1312,
+     "bytes": 141141,
      "screen": 0.04
     },
     {
@@ -271,14 +283,14 @@
      "file": "lod/trees3-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2380,
+     "bytes": 2381,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 62576
+    "bytes": 61936
    }
   },
   "forest_dipterocarp": {
@@ -292,7 +304,7 @@
      "file": "trees3.glb.gz",
      "tris": 1708,
      "verts": 3006,
-     "bytes": 401129,
+     "bytes": 415801,
      "screen": 0.25
     },
     {
@@ -300,7 +312,7 @@
      "file": "lod/trees3-l1.glb.gz",
      "tris": 1306,
      "verts": 2270,
-     "bytes": 261700,
+     "bytes": 263945,
      "screen": 0.1
     },
     {
@@ -308,7 +320,7 @@
      "file": "lod/trees3-l2.glb.gz",
      "tris": 628,
      "verts": 1089,
-     "bytes": 135513,
+     "bytes": 141141,
      "screen": 0.04
     },
     {
@@ -316,14 +328,14 @@
      "file": "lod/trees3-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2380,
+     "bytes": 2381,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 62576
+    "bytes": 61936
    }
   },
   "forest_evergreen": {
@@ -337,7 +349,7 @@
      "file": "trees3.glb.gz",
      "tris": 6282,
      "verts": 10740,
-     "bytes": 401129,
+     "bytes": 415801,
      "screen": 0.25
     },
     {
@@ -345,7 +357,7 @@
      "file": "lod/trees3-l1.glb.gz",
      "tris": 3286,
      "verts": 5427,
-     "bytes": 261700,
+     "bytes": 263945,
      "screen": 0.1
     },
     {
@@ -353,7 +365,7 @@
      "file": "lod/trees3-l2.glb.gz",
      "tris": 1256,
      "verts": 2143,
-     "bytes": 135513,
+     "bytes": 141141,
      "screen": 0.04
     },
     {
@@ -361,44 +373,44 @@
      "file": "lod/trees3-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2380,
+     "bytes": 2381,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 62576
+    "bytes": 61936
    }
   },
   "forest_pine": {
    "pack": "trees3",
    "kind": "kit",
    "class": "prop",
-   "radius": 12.439,
+   "radius": 12.458,
    "lods": [
     {
      "level": 0,
      "file": "trees3.glb.gz",
-     "tris": 2676,
-     "verts": 5028,
-     "bytes": 401129,
+     "tris": 2970,
+     "verts": 5616,
+     "bytes": 415801,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/trees3-l1.glb.gz",
      "tris": 2130,
-     "verts": 4242,
-     "bytes": 261700,
+     "verts": 4250,
+     "bytes": 263945,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees3-l2.glb.gz",
-     "tris": 1836,
-     "verts": 3724,
-     "bytes": 135513,
+     "tris": 1914,
+     "verts": 3886,
+     "bytes": 141141,
      "screen": 0.04
     },
     {
@@ -406,14 +418,14 @@
      "file": "lod/trees3-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2380,
+     "bytes": 2381,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 62576
+    "bytes": 61936
    }
   },
   "forest_tram": {
@@ -427,7 +439,7 @@
      "file": "trees3.glb.gz",
      "tris": 2970,
      "verts": 4752,
-     "bytes": 401129,
+     "bytes": 415801,
      "screen": 0.25
     },
     {
@@ -435,7 +447,7 @@
      "file": "lod/trees3-l1.glb.gz",
      "tris": 1716,
      "verts": 2935,
-     "bytes": 261700,
+     "bytes": 263945,
      "screen": 0.1
     },
     {
@@ -443,7 +455,7 @@
      "file": "lod/trees3-l2.glb.gz",
      "tris": 822,
      "verts": 1537,
-     "bytes": 135513,
+     "bytes": 141141,
      "screen": 0.04
     },
     {
@@ -451,14 +463,14 @@
      "file": "lod/trees3-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2380,
+     "bytes": 2381,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 62576
+    "bytes": 61936
    }
   },
   "plantation_acacia": {
@@ -472,7 +484,7 @@
      "file": "trees3.glb.gz",
      "tris": 6168,
      "verts": 9768,
-     "bytes": 401129,
+     "bytes": 415801,
      "screen": 0.25
     },
     {
@@ -480,7 +492,7 @@
      "file": "lod/trees3-l1.glb.gz",
      "tris": 3626,
      "verts": 5872,
-     "bytes": 261700,
+     "bytes": 263945,
      "screen": 0.1
     },
     {
@@ -488,7 +500,7 @@
      "file": "lod/trees3-l2.glb.gz",
      "tris": 1252,
      "verts": 2232,
-     "bytes": 135513,
+     "bytes": 141141,
      "screen": 0.04
     },
     {
@@ -496,14 +508,14 @@
      "file": "lod/trees3-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2380,
+     "bytes": 2381,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 62576
+    "bytes": 61936
    }
   }
  }

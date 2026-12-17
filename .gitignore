@@ -27,6 +27,7 @@ web/dev/streets
 
 # CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
 # tools/store.py pull --web puts them here (CI, fresh clone). New ones: see tests/test_store.py test_manifest_current.
+/web/assets/game/animals.glb.gz
 /web/assets/game/animals2.glb.gz
 /web/assets/game/basis/basis_transcoder.wasm
 /web/assets/game/boats.glb.gz
@@ -171,6 +172,8 @@ web/dev/streets
 /web/assets/game/chars/tex/skinn_m.ktx2
 /web/assets/game/chars/tex/skinn_m.webp
 /web/assets/game/chars/vehicles.glb.gz
+/web/assets/game/culture-home.glb.gz
+/web/assets/game/entities/*.glb.gz
 /web/assets/game/lma-dn-caurong.glb.gz
 /web/assets/game/lma-dn-causonghan.glb.gz
 /web/assets/game/lma-hcm-baotang_mythuat.glb.gz
@@ -193,7 +196,12 @@ web/dev/streets
 /web/assets/game/lma-vn-hue-ngomon.glb.gz
 /web/assets/game/lma-vn-hue-thienmu.glb.gz
 /web/assets/game/lma-vn-vanmieu.glb.gz
+/web/assets/game/lod/animals-l1.glb.gz
 /web/assets/game/lod/animals2-l1.glb.gz
+/web/assets/game/lod/boats2-l1.glb.gz
+/web/assets/game/lod/boats2-l2.glb.gz
+/web/assets/game/lod/boats2-l3.glb.gz
+/web/assets/game/lod/culture-home-l1.glb.gz
 /web/assets/game/lod/lma-dn-caurong-l1.glb.gz
 /web/assets/game/lod/lma-hcm-baotang_mythuat-l1.glb.gz
 /web/assets/game/lod/lma-hcm-baotang_tp-l1.glb.gz
@@ -220,12 +228,14 @@ web/dev/streets
 /web/assets/game/lod/regional-l3.glb.gz
 /web/assets/game/lod/ships-l1.glb.gz
 /web/assets/game/lod/street2-l1.glb.gz
+/web/assets/game/lod/street2-l2.glb.gz
 /web/assets/game/lod/trees2-l1.glb.gz
 /web/assets/game/lod/trees3-l1.glb.gz
 /web/assets/game/lod/vehicles-l1.glb.gz
 /web/assets/game/lod/vehicles-l2.glb.gz
 /web/assets/game/lod/vehicles2-l1.glb.gz
 /web/assets/game/lod/vehicles2-l2.glb.gz
+/web/assets/game/lod/vehicles2-l3.glb.gz
 /web/assets/game/lod/vehicles3-l1.glb.gz
 /web/assets/game/lod/vehicles4-l1.glb.gz
 /web/assets/game/lod/vehicles4-l2.glb.gz
@@ -252,6 +262,15 @@ web/dev/streets
 /web/assets/game/tex/foliage-2048_orm.ktx2
 /web/assets/game/tex/grass_normal.ktx2
 /web/assets/game/tex/grass_normal.webp
+/web/assets/game/tex/hero_boat_pha_albedo.ktx2
+/web/assets/game/tex/hero_boat_pha_albedo.webp
+/web/assets/game/tex/hero_boat_pha_orm.webp
+/web/assets/game/tex/hero_boat_xuong_albedo.ktx2
+/web/assets/game/tex/hero_boat_xuong_albedo.webp
+/web/assets/game/tex/hero_stall_banhmi_albedo.ktx2
+/web/assets/game/tex/hero_stall_banhmi_albedo.webp
+/web/assets/game/tex/hero_stall_banhmi_orm.ktx2
+/web/assets/game/tex/hero_stall_banhmi_orm.webp
 /web/assets/game/tex/ground/albedo_512.ktx2
 /web/assets/game/tex/ground/albedo_512_a.webp
 /web/assets/game/tex/ground/albedo_512_b.webp
@@ -281,26 +300,7 @@ web/dev/streets
 /web/assets/game/trees2.glb.gz
 /web/assets/game/trees3.glb.gz
 /web/assets/game/vehicles.glb.gz
-/web/assets/game/vehicles/veh_01_bicycles.glb.gz
-/web/assets/game/vehicles/veh_02_moto_pre1975.glb.gz
-/web/assets/game/vehicles/veh_03_moto_baocap_misc.glb.gz
-/web/assets/game/vehicles/veh_04a_moto_honda.glb.gz
-/web/assets/game/vehicles/veh_04b_moto_yamaha_suzuki.glb.gz
-/web/assets/game/vehicles/veh_05_trikes.glb.gz
-/web/assets/game/vehicles/veh_06_cars_vn.glb.gz
-/web/assets/game/vehicles/veh_07_cars_toyota_honda.glb.gz
-/web/assets/game/vehicles/veh_08a_cars_mitsu_suz_maz.glb.gz
-/web/assets/game/vehicles/veh_08b_cars_nis_sub_isu.glb.gz
-/web/assets/game/vehicles/veh_09a_cars_hyundai.glb.gz
-/web/assets/game/vehicles/veh_09b_cars_kia_ss_daewoo.glb.gz
-/web/assets/game/vehicles/veh_10_cars_usa.glb.gz
-/web/assets/game/vehicles/veh_11a_cars_mercedes.glb.gz
-/web/assets/game/vehicles/veh_11b_cars_bmw_mini.glb.gz
-/web/assets/game/vehicles/veh_11c_cars_audi.glb.gz
-/web/assets/game/vehicles/veh_12a_cars_fr.glb.gz
-/web/assets/game/vehicles/veh_12b_cars_eu_exotic.glb.gz
-/web/assets/game/vehicles/veh_13_cars_cn_ru.glb.gz
-/web/assets/game/vehicles/veh_14_heavy_bus_truck.glb.gz
+/web/assets/game/vehicles/veh-*.glb.gz
 /web/assets/game/vehicles2.glb.gz
 /web/assets/game/vehicles3.glb.gz
 /web/assets/game/vehicles4.glb.gz

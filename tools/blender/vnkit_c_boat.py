@@ -17,17 +17,19 @@ proud of the one below), so the planking reads in light without textures; altern
 from vnkit_lib import hexc as _hexc, MAT as _MAT, RM0 as _RM0, xf
 
 
-def _ctup(col):
+def _ctup(col, rough=None, metal=None):
     if col in _MAT:
         h, r, m = _MAT[col]
-        return _hexc(h) + (r, m)
-    return _hexc(col) + _RM0
+        return _hexc(h) + (r if rough is None else rough, m if metal is None else metal)
+    r = _RM0[0] if rough is None else rough
+    m = _RM0[1] if metal is None else metal
+    return _hexc(col) + (r, m)
 
 
-def recolor(A, start, faces, col, tint=None):
+def recolor(A, start, faces, col, tint=None, rough=None, metal=None):
     """Recolour faces start+i for i in faces (after an A.add): per-face patterns (weave, strakes) without new parts."""
-    c = _ctup(col)
-    if col in _MAT:
+    c = _ctup(col, rough=rough, metal=metal)
+    if col in _MAT or rough is not None or metal is not None:
         A.pbr = True
     for i in faces:
         A.fc[start + i] = c
@@ -97,6 +99,9 @@ def hull2(A, L, B, D, col, tint=0, n=22, strakes=5, stern=0.45, bow_rise=0.5, st
                 recolor(A, o, [fi], deck, 0)
             elif lb == "rim":
                 recolor(A, o, [fi], rim, 0)
+            elif lb == 0:  # wet lower waterline strakes (glistening damp hull sheen)
+                base_c = "#%02x%02x%02x" % tuple(round(x * 255) for x in A.fc[o + fi][:3])
+                recolor(A, o, [fi], base_c, rough=0.22)
             elif alt and lb % 2:
                 recolor(A, o, [fi], alt)
     for sx in (1, -1):  # gunwale / rubbing strake
@@ -107,9 +112,9 @@ def hull2(A, L, B, D, col, tint=0, n=22, strakes=5, stern=0.45, bow_rise=0.5, st
 
 
 def _eye(A, x, y, z, yaw, s=1.0):
-    """mắt ghe: a white almond eye with a black pupil and a red rim, on a hull side (outward normal at yaw)."""
+    """mắt ghe: a glossy painted almond eye with a black pupil and a red rim, on a hull side (outward normal at yaw)."""
     for r, c, d in ((0.2, "#a8231c", 0.0), (0.16, "#f2efe6", 0.012), (0.075, "#141210", 0.024)):
-        A.add(cyl(r * s, r * s, 0.02, 14), c, M(x, y, z, 0, yaw, pi / 2) @ M(0, -d * (1 if x > 0 else -1), 0, 0, 0, 0, 1, 1, 1.6))
+        A.add(cyl(r * s, r * s, 0.02, 14), c, M(x, y, z, 0, yaw, pi / 2) @ M(0, -d * (1 if x > 0 else -1), 0, 0, 0, 0, 1, 1, 1.6), rough=0.18)
 
 
 def _side_yaw(half, f, L, sx):
@@ -124,16 +129,16 @@ def _person(A, m, top, bottom, hat="nonla", s=1.0):
 
 def _produce(A, x, y, z, kind, s=1.0):
     if kind == "pumpkin":
-        A.add(sphere(0.17 * s, 10, 6), "#c8762a", M(x, y, z, 0, 0, 0, 1, 0.75, 1))
+        A.add(sphere(0.17 * s, 10, 6), "#c8762a", M(x, y, z, 0, 0, 0, 1, 0.75, 1), rough=0.38)
     elif kind == "melon":
-        A.add(sphere(0.16 * s, 10, 6), "#2f5a2a", M(x, y, z, 0, 0, 0, 1, 0.9, 1.3))
+        A.add(sphere(0.16 * s, 10, 6), "#2f5a2a", M(x, y, z, 0, 0, 0, 1, 0.9, 1.3), rough=0.32)
     elif kind == "coconut":
-        A.add(sphere(0.11 * s, 8, 5), "#5d7a2e", M(x, y, z))
+        A.add(sphere(0.11 * s, 8, 5), "#5d7a2e", M(x, y, z), rough=0.40)
     elif kind == "pineapple":
-        A.add(sphere(0.08 * s, 8, 5), "#c99a32", M(x, y, z, 0, 0, 0, 1, 1.5, 1))
-        A.add(cone(0.07 * s, 0.14 * s, 6), "#4e7a34", M(x, y + 0.17 * s, z))
+        A.add(sphere(0.08 * s, 8, 5), "#c99a32", M(x, y, z, 0, 0, 0, 1, 1.5, 1), rough=0.58)
+        A.add(cone(0.07 * s, 0.14 * s, 6), "#4e7a34", M(x, y + 0.17 * s, z), rough=0.48)
     else:  # cabbage
-        A.add(sphere(0.13 * s, 8, 5), "#9fc46a", M(x, y, z, 0, 0, 0, 1, 0.85, 1))
+        A.add(sphere(0.13 * s, 8, 5), "#9fc46a", M(x, y, z, 0, 0, 0, 1, 0.85, 1), rough=0.44)
 
 
 # ============================================================================================= thuyền thúng
@@ -151,8 +156,8 @@ def boat_thung(A):
     no, nr = len(outer) - 1, len(rim)
     for p in range(len(prof) - 1):
         faces = [p * seg + i for i in range(seg)]
-        if p < no:  # tar outside: the weave shows faintly through the coating
-            recolor(A, o, [f for f in faces if (f // 2 + p) % 2], "#3a3027")
+        if p < no:  # tar outside: lower bands wet damp sheen (0.24)
+            recolor(A, o, [f for f in faces if (f // 2 + p) % 2], "#3a3027", rough=0.22 if p <= 2 else 0.40)
         elif p < no + nr:  # the bamboo hoop, lashed every few cm
             recolor(A, o, faces, "bamboo_old")
             recolor(A, o, [f for f in faces if f % 3 == 0], "#5b4a33")

@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-benthanh.glb.gz",
-  "bytes": 557626,
+  "bytes": 557625,
   "glb_bytes": 2535560,
   "assets": [
    "lma_benthanh"
@@ -199,14 +199,14 @@
     ],
     "glass_dark": [
      "#1a2a36",
-     0.1,
+     0.06,
      0.0,
      "glass"
     ],
     "iron_dark": [
      "#2e3236",
-     0.5,
-     0.8,
+     0.48,
+     0.82,
      "metal"
     ],
     "lamp_globe": [
@@ -223,13 +223,13 @@
     ],
     "tile_glazed_green": [
      "#3f7a4e",
-     0.35,
+     0.2,
      0.0,
      "yinyang"
     ],
     "tile_glazed_yellow": [
      "#d9a628",
-     0.35,
+     0.2,
      0.0,
      "yinyang"
     ]
@@ -249,7 +249,7 @@
      "file": "lma-hcm-benthanh.glb.gz",
      "tris": 30864,
      "verts": 53348,
-     "bytes": 557626,
+     "bytes": 557625,
      "screen": 0.25
     },
     {

@@ -45,16 +45,81 @@ def list_q(q):
     return [float(q.x), float(q.y), float(q.z), float(q.w)]
 
 # Register automotive/interior PBR materials (reuses vnkit_lib.Asset pipeline seamlessly)
+MAT["paint"] = ("#ffffff", 0.24, 0.08)
+MAT["tyre"] = ("#181a1f", 0.90, 0.0)
+MAT["rubber"] = ("#181a1f", 0.90, 0.0)
+MAT["rubber_trim"] = ("#1c1f24", 0.84, 0.0)
+MAT["wheel_liner"] = ("#0c0e12", 0.95, 0.0)
+MAT["grille_cavity"] = ("#0b0d11", 0.82, 0.04)
+MAT["grille_gloss"] = ("#101216", 0.24, 0.16)
+MAT["chrome"] = ("#e4e8ee", 0.14, 1.0)
+MAT["chrome_dark"] = ("#555a62", 0.20, 0.96)
+MAT["alu"] = ("#b9bdc2", 0.24, 0.94)
+MAT["alloy_silver"] = ("#ced4dc", 0.20, 0.96)
+MAT["steel"] = ("#8c9096", 0.36, 0.92)
+MAT["steel_dark"] = ("#323740", 0.34, 0.88)
+MAT["rotor_steel"] = ("#b4bac4", 0.26, 0.95)
+MAT["mirror_glass"] = ("#dce4ee", 0.05, 1.0)
+MAT["caliper_red"] = ("#c82424", 0.30, 0.60)
+MAT["caliper_gold"] = ("#c89e36", 0.26, 0.92)
+MAT["paint_clear"] = ("#ffffff", 0.22, 0.08)
+MAT["vinyl"] = ("#1f2126", 0.52, 0.0)
+MAT["leather_dark"] = ("#5c3a22", 0.58, 0.0)
+MAT["stitch_tan"] = ("#b5865e", 0.62, 0.0)
+MAT["stitch_dark"] = ("#3c3936", 0.64, 0.0)
+MAT["cluster_bg"] = ("#122032", 0.16, 0.05)
+MAT["drl_cyan"] = ("#38bdf8", 0.12, 0.0)
+MAT["canvas_green"] = ("#265341", 0.86, 0.0)
+MAT["canvas_cream"] = ("#ede7d5", 0.86, 0.0)
+MAT["cushion_oxblood"] = ("#7a262c", 0.52, 0.0)
+MAT["cushion_seam"] = ("#54181c", 0.58, 0.0)
+MAT["crema_cream"] = ("#ebe5d6", 0.32, 0.0)
+MAT["bus_ivory"] = ("#eef0f4", 0.28, 0.05)
+MAT["reefer_white"] = ("#f4f5f7", 0.28, 0.06)
+MAT["mixer_orange"] = ("#d46624", 0.34, 0.08)
+MAT["vinbus_teal"] = ("#00a89c", 0.26, 0.12)
+MAT["carmine_seat"] = ("#7a2c2c", 0.72, 0.0)
+MAT["coach_blue_seat"] = ("#265a8c", 0.74, 0.0)
+MAT["bunk_burgundy"] = ("#5b1e24", 0.76, 0.0)
+# Calibrate legacy literal hex tokens across vehicle builders so every vertex has accurate _RM
+for _hx in ("#030406", "#050608", "#060709", "#06070a", "#07080b", "#07090d", "#08090c", "#080a0e", "#090b0f", "#0a0c10", "#0b0d10", "#0b0d11", "#0b0d12", "#0b0e14", "#0c0e12", "#0c0e13", "#0c0f14", "#0e1014"):
+    MAT.setdefault(_hx, (_hx, 0.86, 0.04))
+for _hx in ("#101215", "#101216", "#111317", "#111318", "#12151a", "#14161a", "#14171c", "#14181e", "#141820", "#15161a", "#15171c", "#16181c", "#17191d", "#181b20", "#1b1e24", "#1c2026"):
+    MAT.setdefault(_hx, (_hx, 0.30, 0.14))
+for _hx in ("#0b1a2d", "#0c121b", "#0f2036", "#101824", "#10243d"):
+    MAT.setdefault(_hx, (_hx, 0.14, 0.05))
+for _hx in ("#38bdf8", "#7dd3fc", "#8cd4f5"):
+    MAT.setdefault(_hx, (_hx, 0.12, 0.0))
+for _hx in ("#d4dae2", "#d8dfe6", "#dce2ea", "#dcdfe4", "#e6e9ed", "#eef0f3", "#eef0f4", "#f2ece0", "#f2f0e8", "#f2f2ee", "#f4f5f7"):
+    MAT.setdefault(_hx, (_hx, 0.28, 0.06))
+for _hx in ("#2a78f0", "#2b4f78", "#2d4a6e", "#2f5e42", "#7c3f2c"):
+    MAT.setdefault(_hx, (_hx, 0.68, 0.0))
+MAT.setdefault("#dce4ee", ("#dce4ee", 0.05, 1.0))
+MAT.setdefault("#c89e36", ("#c89e36", 0.26, 0.92))
+MAT.setdefault("#181a1f", ("#181a1f", 0.90, 0.0))
+MAT.setdefault("#22c55e", ("#22c55e", 0.12, 0.0))
+MAT.setdefault("#f59e0b", ("#f59e0b", 0.12, 0.0))
+for _hx in ("#e6dec8", "#e8e4da", "#efead8", "#f0efe8"):
+    MAT.setdefault(_hx, (_hx, 0.34, 0.0))
 MAT.setdefault("leather_tan", ("#7c5334", 0.56, 0.0))
 MAT.setdefault("leather_cream", ("#d6cbb6", 0.54, 0.0))
 MAT.setdefault("leather_black", ("#1e2024", 0.48, 0.0))
 MAT.setdefault("carpet", ("#25272b", 0.94, 0.0))
 MAT.setdefault("wood_trim", ("#6a3b22", 0.34, 0.0))
 MAT.setdefault("led_drl", ("#f4f8ff", 0.08, 0.0))
-MAT.setdefault("paint_trim", ("#ffffff", 0.36, 0.25))
-MAT.setdefault("chrome_dark", ("#555a62", 0.22, 0.95))
+MAT.setdefault("paint_trim", ("#ffffff", 0.34, 0.22))
 MAT.setdefault("brass", ("#c99c38", 0.26, 1.0))
 Asset.LAMP_MAT["led_drl"] = 1
+
+_REPO_ROOT = os.path.abspath(os.path.join(_HERE, "..", "..", ".."))
+
+
+def _has_6view_ref(vid):
+    refs_dir = os.path.join(_REPO_ROOT, "data", "interim", "photoreal_3d", "refs_6view", "vehicle")
+    for ext in (".webp", ".png", ".jpg", ".jpeg"):
+        if os.path.isfile(os.path.join(refs_dir, f"{vid}{ext}")):
+            return True
+    return False
 
 # Ergonomic rider constants kept compatible with tools/blender/chars.py & chars.js clips
 KB = 1.18
@@ -277,7 +342,7 @@ def _slotted_dish_wheel(A, r, ri, hw, sx, n_slots, dish_mat, lip_mat, seg=24, co
     """Build a stamped slotted commercial/classic steel dish wheel with open cooling holes over dark drum backing."""
     s = 1.0 if sx >= 0 else -1.0
     # Dark shadowed brake drum backing behind the slotted windows
-    A.add(cyl(ri * 0.87, ri * 0.87, max(0.012, hw * 0.14), seg), "#181a1e", M(s * hw * 0.28, 0, 0, 0, 0, pi / 2))
+    A.add(cyl(ri * 0.87, ri * 0.87, max(0.012, hw * 0.14), seg), "wheel_liner", M(s * hw * 0.28, 0, 0, 0, 0, pi / 2))
     if concave:
         # Rear dual outer wheel: rim flange sits outward, wheel face dishes deeply inward toward axle hub
         x_rim = s * hw * 0.72
@@ -447,7 +512,7 @@ def _add_hub_fasteners_and_medallion(
         ly, lz = sin(la) * lug_r, cos(la) * lug_r
         seat_m = M(x_pocket, ly, lz, 0, 0, -s * pi / 2)
         A.add(bezel_mesh, lip_col, seat_m)
-        A.add(cone_seat_mesh, "#14161a", seat_m)
+        A.add(cone_seat_mesh, "wheel_liner", seat_m)
         A.add(cyl(nut_r * 0.84, nut_r * 1.02, 0.015, 6), "chrome", M(x_pocket + s * 0.003, ly, lz, 0, 0, -s * pi / 2))
 
     if cap_r > 0:
@@ -481,7 +546,7 @@ def _add_heavy_steer_hub_caps(
 
     is_chr = hub_finish == "chrome"
     ring_mat = "chrome_dark" if is_chr else "alu"
-    cap_mat = "chrome" if is_chr else "#242830"
+    cap_mat = "chrome" if is_chr else "steel_dark"
     accent_mat = "chrome_dark" if is_chr else "chrome_dark"
 
     # Base steer-axle bearing boss + multi-stepped domed front axle dust cover
@@ -659,7 +724,7 @@ def _add_brembo_caliper(A, r, r_rot, hw, rotor_x, s_out, cal_a, caliper):
             (bx_hi, sa * br_r1, ca * br_r1),
             (bx_hi, sa * br_r0, ca * br_r0),
         ])
-    A.add(_recalc_outward_mesh(loft(br_secs, caps=True)), "#14161a", flat=True)
+    A.add(_recalc_outward_mesh(loft(br_secs, caps=True)), "wheel_liner", flat=True)
     if is_perf:
         # Twin chrome pad bridge pins + machined Brembo face badge bar + brass bleeder screw
         for pin_u in (-0.22, 0.22):
@@ -716,7 +781,7 @@ def _add_offroad_hub_and_locking_dial(A, r, hw, sx, sp_mat):
         la = pi / 6.0 + 2 * pi * k / 6
         ly, lz = sin(la) * lug_r, cos(la) * lug_r
         seat_m = M(s * x_face, ly, lz, 0, 0, -s * pi / 2)
-        A.add(pocket_mesh, "#14161a", seat_m)
+        A.add(pocket_mesh, "wheel_liner", seat_m)
         A.add(washer_mesh, "alu", seat_m)
         A.add(nut_mesh, "chrome", seat_m)
 
@@ -743,7 +808,7 @@ def _add_offroad_hub_and_locking_dial(A, r, hw, sx, sp_mat):
     A.add(_recalc_outward_mesh(lathe(barrel_prof, 18)), "steel_dark", hub_m)
     A.add(_recalc_outward_mesh(lathe(bezel_prof, 18)), "alu", hub_m)
     # Recessed dark dial pocket + 6 Allen flange bolts + 8 radial barrel knurl ribs
-    A.add(cyl(r * 0.058, r * 0.058, 0.008, 16), "#14161b", M(s * (x_face + 0.024), 0, 0, 0, 0, pi / 2))
+    A.add(cyl(r * 0.058, r * 0.058, 0.008, 16), "wheel_liner", M(s * (x_face + 0.024), 0, 0, 0, 0, pi / 2))
     for kb in range(6):
         ba = 2 * pi * kb / 6
         A.add(cyl(r * 0.006, r * 0.006, 0.009, 6), "alu", M(s * (x_face + 0.004), sin(ba) * r * 0.083, cos(ba) * r * 0.083, 0, 0, pi / 2))
@@ -875,8 +940,6 @@ def wheel_styled(
             A.add(_revolve_ring_x(collar_prof, 16), "chrome")
             A.add(cyl(0.010, 0.010, 0.014, 8), "steel", M(sx * (w * 0.5 + 0.028), 0, 0, 0, 0, pi / 2))
         A.add(cyl(0.019, 0.019, 0.032, 14), "alu", M(0, 0, 0, 0, 0, pi / 2))
-        if disc:
-            A.add(cyl(0.080, 0.080, 0.004, 18), "steel", M(0.030, 0, 0, 0, 0, pi / 2))
         for k in range(nsp):
             a = 2 * pi * k / nsp
             sx = 1 if k % 2 == 0 else -1
@@ -1119,6 +1182,9 @@ def wheel_styled(
         n_hlug = 10 if r >= 0.45 else 8
         for sx in sxs:
             x_hub = _slotted_dish_wheel(A, r, ri, hw, sx, 8, rim, rim, seg=seg, concave=concave)
+            # Visible ventilated brake rotor / drum backing ring recessed behind heavy wheel slots
+            A.add(cyl(ri * 0.78, ri * 0.78, 0.016, max(16, seg)), "rotor_steel", M(sx * hw * 0.14, 0, 0, 0, 0, pi / 2))
+            A.add(box(0.034, ri * 0.34, ri * 0.18), "steel_dark", M(sx * hw * 0.18, ri * 0.56, ri * 0.30, -0.5), bev=0.004)
             if steer and not concave:
                 _add_heavy_steer_hub_caps(
                     A, r, ri, w, x_hub, sx, n_lug=n_hlug, hub_finish=hub_finish, ring_seg=max(14, seg // 2 + 4),
@@ -1162,9 +1228,9 @@ def wheel_styled(
             (ri * 0.86, -s_out * hw * 0.10),
         ]
         A.add(_revolve_ring_x(lip_prof, seg), rim_mat)
-        A.add(_revolve_ring_x(dark_prof, seg), "#191b1f")
+        A.add(_revolve_ring_x(dark_prof, seg), "wheel_liner")
         # Closed dark backing shadow plate inside barrel so brake rotor & caliper pop sharply
-        A.add(cyl(ri * 0.84, ri * 0.84, 0.012, seg), "#15171b", M(-s_out * hw * 0.22, 0, 0, 0, 0, pi / 2))
+        A.add(cyl(ri * 0.84, ri * 0.84, 0.012, seg), "wheel_liner", M(-s_out * hw * 0.22, 0, 0, 0, 0, pi / 2))
     else:
         rprof = [
             (ri * 0.90, -hw * 0.72), (ri * 0.96, -hw * 0.78), (ri * 1.028, -hw * 0.82), (ri * 1.032, -hw * 0.875),
@@ -1181,10 +1247,10 @@ def wheel_styled(
         r_rot = min(ri * 0.78, r * (0.55 if is_sport_rotor else 0.46))
         if is_sport_rotor:
             # Two-plate cross-vented steel rotor + dark internal cooling vane spacer + anodized hat + bobbin pins
-            A.add(cyl(r_rot, r_rot, 0.005, max(24, seg)), "#b4bac4", M(rotor_x - s_out * 0.0045, 0, 0, 0, 0, pi / 2))
-            A.add(cyl(r_rot, r_rot, 0.005, max(24, seg)), "#b4bac4", M(rotor_x + s_out * 0.0045, 0, 0, 0, 0, pi / 2))
-            A.add(cyl(r_rot * 0.985, r_rot * 0.985, 0.005, max(24, seg)), "#1a1d22", M(rotor_x, 0, 0, 0, 0, pi / 2))
-            A.add(cyl(r_rot * 0.45, r_rot * 0.50, 0.024, 18), "#22262e", M(rotor_x + s_out * 0.008, 0, 0, 0, 0, pi / 2))
+            A.add(cyl(r_rot, r_rot, 0.005, max(24, seg)), "rotor_steel", M(rotor_x - s_out * 0.0045, 0, 0, 0, 0, pi / 2))
+            A.add(cyl(r_rot, r_rot, 0.005, max(24, seg)), "rotor_steel", M(rotor_x + s_out * 0.0045, 0, 0, 0, 0, pi / 2))
+            A.add(cyl(r_rot * 0.985, r_rot * 0.985, 0.005, max(24, seg)), "steel_dark", M(rotor_x, 0, 0, 0, 0, pi / 2))
+            A.add(cyl(r_rot * 0.45, r_rot * 0.50, 0.024, 18), "steel_dark", M(rotor_x + s_out * 0.008, 0, 0, 0, 0, pi / 2))
             for kb in range(10):
                 ba = 2 * pi * kb / 10
                 A.add(cyl(r_rot * 0.020, r_rot * 0.020, 0.016, 6), "chrome", M(rotor_x + s_out * 0.009, sin(ba) * r_rot * 0.475, cos(ba) * r_rot * 0.475, 0, 0, pi / 2))
@@ -1195,9 +1261,9 @@ def wheel_styled(
                 a_base = 2 * pi * k / 12
                 for r_frac, da in ((0.60, 0.00), (0.74, 0.09), (0.88, 0.18)):
                     ha = a_base + da
-                    A.add(hole_mesh, "#0e1014", M(rotor_x, sin(ha) * r_rot * r_frac, cos(ha) * r_rot * r_frac, 0, 0, pi / 2))
+                    A.add(hole_mesh, "wheel_liner", M(rotor_x, sin(ha) * r_rot * r_frac, cos(ha) * r_rot * r_frac, 0, 0, pi / 2))
         else:
-            A.add(cyl(r_rot, r_rot, 0.014, max(18, seg)), "#9fa6b0", M(rotor_x, 0, 0, 0, 0, pi / 2))
+            A.add(cyl(r_rot, r_rot, 0.014, max(18, seg)), "rotor_steel", M(rotor_x, 0, 0, 0, 0, pi / 2))
             A.add(cyl(r_rot * 0.46, r_rot * 0.52, 0.024, 14), "steel_dark", M(rotor_x + s_out * 0.008, 0, 0, 0, 0, pi / 2))
             # Machined diagonal cooling slots across rotor friction band
             for k in range(8):
@@ -1205,7 +1271,7 @@ def wheel_styled(
                 mr = r_rot * 0.74
                 A.add(
                     box(0.006, r_rot * 0.34, 0.009),
-                    "#202328",
+                    "wheel_liner",
                     M(rotor_x + s_out * 0.006, sin(sa) * mr, cos(sa) * mr, -(sa + 0.36), 0, 0),
                     flat=True,
                 )
@@ -1225,7 +1291,7 @@ def wheel_styled(
 
     # Style-dispatched wheel faces
     sp_mat = "chrome_dark" if style == "offroad" else spoke_c
-    med_col = "#16181c" if caliper in ("plastic_red", "gold_leaf") else ("#1a2028" if style == "aero" else "chrome_dark")
+    med_col = "grille_gloss" if caliper in ("plastic_red", "gold_leaf") else ("grille_gloss" if style == "aero" else "chrome_dark")
     stud_col = "gold_leaf" if caliper == "gold_leaf" else ("plastic_red" if caliper == "plastic_red" else "chrome")
     for sx in sxs:
         hx = sx * hw * (0.48 if side == 0 else 0.56)
@@ -1238,13 +1304,13 @@ def wheel_styled(
             for k in range(5):
                 a = 2 * pi * k / 5
                 # Asymmetrical aero cover petal covering ~48 deg of the 72 deg sector, leaving brake-cooling vent gap
-                A.add(_wedge_petal(r * 0.16, ri * 0.89, a + 0.04, a + 0.84, x_cov_in, x_cov_out), "#1f2228", flat=True)
+                A.add(_wedge_petal(r * 0.16, ri * 0.89, a + 0.04, a + 0.84, x_cov_in, x_cov_out), "grille_gloss", flat=True)
                 # Swept directional diamond-cut turbine vane along leading edge
                 p0 = (sx * hw * 0.62, sin(a) * r * 0.16, cos(a) * r * 0.16)
                 p1 = (rx_out * 0.98, sin(a + 0.34) * ri * 0.90, cos(a + 0.34) * ri * 0.90)
                 A.add(_sculpted_spoke(p0, p1, r * 0.058, r * 0.038, r * 0.036, sx), "chrome")
             # Flush aero center hub bowl with lug-nut relief ring & multi-layer center medallion
-            A.add(cyl(r * 0.20, r * 0.22, max(0.016, w * 0.12), 16), "#1f2228", M(sx * hw * 0.66, 0, 0, 0, 0, sx * pi / 2))
+            A.add(cyl(r * 0.20, r * 0.22, max(0.016, w * 0.12), 16), "grille_gloss", M(sx * hw * 0.66, 0, 0, 0, 0, sx * pi / 2))
             _add_hub_fasteners_and_medallion(
                 A, r, sx * hw * 0.71, sx * hw * 0.73, sx,
                 n_lug=5, lug_r=r * 0.126, cap_r=r * 0.092, nut_r=r * 0.016,
@@ -1651,10 +1717,14 @@ class ArticulatedVB:
             )
             world_mats["steering"] = Matrix.Translation(sp) @ E(*tilt_e).to_matrix().to_4x4()
 
+        has_embedded_pbr = False
+
         def _resolve_rec_mat(rec):
+            nonlocal has_embedded_pbr
             ms = rec.pop("material_spec", None)
             if ms:
                 rec["material"] = g.add_pbr_material(**ms)
+                has_embedded_pbr = True
 
         # Static parts (steer, steer_glass, steering are converted relative to their pivots; others under root)
         for name, A in self.parts.items():
@@ -1809,6 +1879,11 @@ class ArticulatedVB:
             else:
                 seats_meta[k] = "passenger"
 
+        has_rm_pbr = bool(
+            any(getattr(a, "pbr", False) for a in self.parts.values())
+            or any(getattr(a, "pbr", False) for ph in self.pivots for a in ph.parts.values())
+        )
+        tier = spec.get("tier") or ("cc0" if spec.get("cc0") else ("ai_mv" if has_embedded_pbr else "hard_surface"))
         return {
             "id": vid,
             "name": spec.get("name", vid),
@@ -1837,38 +1912,62 @@ class ArticulatedVB:
             "vn_law_sub": spec.get("vn_law_sub", ""),
             "ref_sheet": spec.get("ref_sheet"),
             "ref_exact": bool(spec.get("ref_exact", False)),
+            "tier": tier,
+            "pbr": bool(has_embedded_pbr or has_rm_pbr),
+            "has_6view": _has_6view_ref(vid),
             "glass": any(k == "glass" or k.endswith("_glass") for k in list(self.parts) + [s for ph in self.pivots for s in ph.parts]),
             "verts": verts,
             "tris": tris,
         }
 
 
-def build_pack(pack_name, specs, builder_fn, out_dir):
-    """Compile a list of vehicle specs into `<out_dir>/<pack_name>.glb.gz` and return pack metadata dict."""
+def build_vehicle(sp, builder_fn, out_dir, *, reset_scene=True):
+    """Compile one vehicle spec into standalone `<out_dir>/veh-<id>.glb.gz` and return its metadata dict."""
     import gzip
 
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.context.preferences.filepaths.save_version = 0
-    col = bpy.data.collections.new(pack_name)
+    if reset_scene:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.context.preferences.filepaths.save_version = 0
+    col = bpy.data.collections.new(sp["id"])
     bpy.context.scene.collection.children.link(col)
     g = GLB()
-    meta_map = {}
-    for sp in specs:
-        B = ArticulatedVB(sp["id"], sp)
-        builder_fn(B, sp)
-        meta_map[sp["id"]] = B.emit_to_glb(g, col)
+    B = ArticulatedVB(sp["id"], sp)
+    builder_fn(B, sp)
+    vmeta = B.emit_to_glb(g, col)
     os.makedirs(out_dir, exist_ok=True)
-    out_path = os.path.join(out_dir, f"{pack_name}.glb.gz")
+    fname = f"veh-{sp['id']}.glb.gz"
+    out_path = os.path.join(out_dir, fname)
     raw = g.write(None)
     gz = gzip.compress(raw, 9, mtime=0)
-    with open(out_path, "wb") as f:
+    tmp_path = f"{out_path}.tmp.{os.getpid()}"
+    with open(tmp_path, "wb") as f:
         f.write(gz)
-    print(f"pack {pack_name}: {len(specs)} vehicles, glb={len(raw)} B, gz={len(gz)} B ({out_path})")
+    os.replace(tmp_path, out_path)
+    vmeta["file"] = fname
+    vmeta["glb_bytes"] = len(raw)
+    vmeta["bytes"] = len(gz)
+    return vmeta
+
+
+def build_pack(pack_name, specs, builder_fn, out_dir):
+    """Compile a list of vehicle specs into standalone `<out_dir>/veh-<id>.glb.gz` files and return per-vehicle pack metadata."""
+    os.makedirs(out_dir, exist_ok=True)
+    meta_map = {}
+    for sp in specs:
+        meta_map[sp["id"]] = build_vehicle(sp, builder_fn, out_dir, reset_scene=True)
+    legacy_pack = os.path.join(out_dir, f"{pack_name}.glb.gz")
+    if os.path.exists(legacy_pack) and not os.path.islink(legacy_pack):
+        os.unlink(legacy_pack)
+    ids = [sp["id"] for sp in specs]
+    total_glb = sum(m["glb_bytes"] for m in meta_map.values())
+    total_gz = sum(m["bytes"] for m in meta_map.values())
+    print(f"pack {pack_name}: {len(specs)} standalone vehicles, glb={total_glb} B, gz={total_gz} B ({out_dir})")
     return {
         "pack": pack_name,
-        "file": f"{pack_name}.glb.gz",
+        "layout": "per_vehicle",
+        "ids": ids,
         "count": len(specs),
-        "glb_bytes": len(raw),
-        "bytes": len(gz),
+        "glb_bytes": total_glb,
+        "bytes": total_gz,
         "vehicles": meta_map,
     }

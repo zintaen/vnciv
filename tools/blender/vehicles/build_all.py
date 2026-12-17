@@ -3,6 +3,7 @@
 Usage:
   blender --background --python tools/blender/vehicles/build_all.py
   blender --background --python tools/blender/vehicles/build_all.py -- --workers 8
+  blender --background --python tools/blender/vehicles/build_all.py -- --skip-ai --workers 8
   blender --background --python tools/blender/vehicles/build_all.py -- --pack veh_01_bicycles,veh_05_trikes --workers 8
   blender --background --python tools/blender/vehicles/build_all.py -- --ids xedap_thongnhat,car_mazda_3
   uv run python tools/blender/vehicles/build_all.py --rebuild-manifest
@@ -545,11 +546,15 @@ def main():
     meta_out = None
     workers: int | None = None
     rebuild_manifest = False
+    skip_ai = False
     out_dir = os.path.join(_ROOT, "web", "assets", "game", "vehicles")
 
     i = 0
     while i < len(argv):
         a = argv[i]
+        if a in ("-h", "--help"):
+            print((__doc__ or "").strip())
+            return
         if a == "--pack" and i + 1 < len(argv):
             sel_packs.extend(p.strip() for p in argv[i + 1].split(",") if p.strip())
             i += 2
@@ -568,6 +573,9 @@ def main():
             i += 2
         elif a == "--rebuild-manifest":
             rebuild_manifest = True
+            i += 1
+        elif a in ("--skip-ai", "--tier2-only"):
+            skip_ai = True
             i += 1
         elif a == "--out" and i + 1 < len(argv):
             out_dir = argv[i + 1]
@@ -619,15 +627,26 @@ def main():
 
     target_packs = sel_packs or list(PACK_ORDER)
     id_filter = set(sel_ids) if sel_ids else None
+    skip_ids = set()
+    if skip_ai:
+        man_path = os.path.join(out_dir, "manifest.json")
+        if os.path.isfile(man_path):
+            with open(man_path, encoding="utf-8") as f:
+                old_man = json.load(f)
+            skip_ids.update(
+                vid for vid, vm in (old_man.get("vehicles") or {}).items()
+                if vm.get("tier") == "ai_mv"
+            )
+        skip_ids.update(sp["id"] for sp in CATALOG if sp.get("tier") == "ai_mv")
     target_specs = [
         sp for p in target_packs for sp in PACKS[p]
-        if id_filter is None or sp["id"] in id_filter
+        if (id_filter is None or sp["id"] in id_filter) and sp["id"] not in skip_ids
     ]
     if not target_specs:
         raise SystemExit("No matching vehicles selected")
 
     t0 = time.monotonic()
-    full_reset = (not sel_packs and not sel_ids)
+    full_reset = (not sel_packs and not sel_ids and not skip_ai)
     eff_req_workers = _default_workers() if workers is None else workers
     if eff_req_workers > 1 and len(target_specs) > 1:
         eff_workers = min(eff_req_workers, len(target_specs))

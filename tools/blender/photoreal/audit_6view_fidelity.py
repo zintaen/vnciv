@@ -283,6 +283,47 @@ def p2tris_min_aabb(
     return float(arr.min()) * 1000.0, float(np.percentile(arr, 90)) * 1000.0
 
 
+def edges_intersect_tris(
+    comp_pts: np.ndarray,
+    comp_tris_local: np.ndarray,
+    all_v: np.ndarray,
+    other_tris: np.ndarray,
+    pad: float = 0.02,
+) -> bool:
+    """Return True if any edge of comp pierces/meets any triangle of other_tris (Möller–Trumbore)."""
+    if len(comp_pts) == 0 or len(comp_tris_local) == 0 or len(other_tris) == 0:
+        return False
+    lo = comp_pts.min(axis=0) - pad
+    hi = comp_pts.max(axis=0) + pad
+    tv = all_v[other_tris]
+    tv = tv[np.all((tv.max(axis=1) >= lo) & (tv.min(axis=1) <= hi), axis=1)]
+    if len(tv) == 0:
+        return False
+    edges = np.vstack([comp_tris_local[:, :2], comp_tris_local[:, 1:], comp_tris_local[:, [0, 2]]])
+    e_min = np.minimum(edges[:, 0], edges[:, 1])
+    e_max = np.maximum(edges[:, 0], edges[:, 1])
+    edges = np.unique(np.column_stack([e_min, e_max]), axis=0)
+    p0, p1 = comp_pts[edges[:, 0]], comp_pts[edges[:, 1]]
+    d = p1 - p0
+    a, b, c = tv[:, 0], tv[:, 1], tv[:, 2]
+    e1, e2 = b - a, c - a
+    for i in range(0, len(p0), 64):
+        dp = d[i : i + 64][:, None, :]
+        o = p0[i : i + 64][:, None, :]
+        h = np.cross(dp, e2[None, :, :])
+        det = (e1[None, :, :] * h).sum(axis=2)
+        ok = np.abs(det) > 1e-9
+        inv_det = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+        s = o - a[None, :, :]
+        u = (s * h).sum(axis=2) * inv_det
+        q = np.cross(s, e1[None, :, :])
+        v = (dp * q).sum(axis=2) * inv_det
+        t = (e2[None, :, :] * q).sum(axis=2) * inv_det
+        if np.any(ok & (u >= -1e-4) & (v >= -1e-4) & (u + v <= 1.0001) & (t >= -1e-4) & (t <= 1.0001)):
+            return True
+    return False
+
+
 def min_dist_aabb(src: np.ndarray, ref: np.ndarray, pad: float = 0.14) -> tuple[float, float]:
     """Compute exact (min, p90) Euclidean distance from src to ref using AABB spatial pre-filter."""
     if len(src) == 0 or len(ref) == 0:
@@ -749,34 +790,49 @@ def audit_tier2_vehicle(args: tuple[str, dict[str, Any]]) -> dict[str, Any]:
             in_tread = (d_yz >= rad * 0.40) & (d_yz <= rad * 0.90)
             wheel_overlap_verts += int((in_x & in_tread).sum())
 
-    # Disconnected floating island check: quick vertex AABB early-out, then exact point-to-triangle distance
-    for name, ex, wpos, tris in node_mesh_pts:
-        nl = name.lower()
-        if not (nl.endswith("_body") or nl.endswith("_steer_mesh") or ex.get("part") in ("body", "steer")):
-            continue
-        if len(wpos) < 30 or len(tris) == 0:
-            continue
-        comps = connected_components_spatial(wpos, tris, cell_m=0.0025)
-        if len(comps) <= 1:
-            continue
-        for ci, comp in enumerate(comps[1:], start=1):
-            if len(comp) < 4:
+    # Disconnected floating island check against ALL non-wheel meshes (body, steer, glass, interior, doors, trunks)
+    non_wheel = [m for m in node_mesh_pts if "wheel" not in m[0].lower() and len(m[2]) > 0 and len(m[3]) > 0]
+    if non_wheel:
+        offsets = []
+        cur_off = 0
+        for _, _, wp, _ in non_wheel:
+            offsets.append(cur_off)
+            cur_off += len(wp)
+        pool_v = np.vstack([m[2] for m in non_wheel])
+        pool_t = np.vstack([m[3] + off for m, off in zip(non_wheel, offsets)])
+        for (name, ex, wpos, tris), off in zip(non_wheel, offsets):
+            nl = name.lower()
+            if not (nl.endswith("_body") or nl.endswith("_steer_mesh") or ex.get("part") in ("body", "steer")):
                 continue
-            mask_other = np.ones(len(wpos), dtype=bool)
-            mask_other[comp] = False
-            other_pts = wpos[mask_other]
-            if len(other_pts) == 0:
+            if len(wpos) < 30:
                 continue
-            c_pts = wpos[comp]
-            vgap_m, _ = min_dist_aabb(c_pts, other_pts, pad=0.14)
-            if vgap_m <= 0.018:
+            comps = connected_components_spatial(wpos, tris, cell_m=0.0025)
+            if len(comps) <= 1:
                 continue
-            comp_mask = np.zeros(len(wpos), dtype=bool)
-            comp_mask[comp] = True
-            other_tris = tris[~comp_mask[tris[:, 0]]]
-            tri_gap_mm, _ = p2tris_min_aabb(c_pts, wpos, other_tris, pad=0.12)
-            if tri_gap_mm > 18.0:
-                floating_islands.append((name, ci, len(comp), round(tri_gap_mm, 1)))
+            for ci, comp in enumerate(comps[1:], start=1):
+                if len(comp) < 4:
+                    continue
+                c_pts = wpos[comp]
+                mask_other = np.ones(len(pool_v), dtype=bool)
+                mask_other[comp + off] = False
+                other_pts = pool_v[mask_other]
+                if len(other_pts) == 0:
+                    continue
+                vgap_m, _ = min_dist_aabb(c_pts, other_pts, pad=0.14)
+                if vgap_m <= 0.018:
+                    continue
+                g_comp = np.zeros(len(pool_v), dtype=bool)
+                g_comp[comp + off] = True
+                other_tris = pool_t[~g_comp[pool_t[:, 0]]]
+                # First check if any edge of this sub-part pierces/intersects another mesh face (0mm physical junction)
+                remap = np.full(len(wpos), -1, dtype=np.int32)
+                remap[comp] = np.arange(len(comp), dtype=np.int32)
+                comp_tris = tris[g_comp[tris[:, 0] + off]]
+                if len(comp_tris) > 0 and edges_intersect_tris(c_pts, remap[comp_tris], pool_v, other_tris):
+                    continue
+                tri_gap_mm, _ = p2tris_min_aabb(c_pts, pool_v, other_tris, pad=0.12)
+                if tri_gap_mm > 18.0:
+                    floating_islands.append((name, ci, len(comp), round(tri_gap_mm, 1)))
 
     tol_pct = 24.0 if cat in ("bicycle", "ebike", "moto") else 16.0
     issues = []
@@ -1210,6 +1266,86 @@ def build_tier2_contact_sheet(t2_rows: list[dict[str, Any]], out_dir: Path) -> P
     return p
 
 
+def build_tier2_pack_sheets(
+    t2_rows: list[dict[str, Any]], pack_order: list[str], out_dir: Path
+) -> list[Path]:
+    """Render grouped pack-by-pack contact sheets covering all 20 vehicle packs (4 packs/page)."""
+    font = _load_font(12)
+    small = _load_font(10)
+    by_pack: dict[str, list[dict[str, Any]]] = {pk: [] for pk in pack_order}
+    for row in t2_rows:
+        by_pack.setdefault(row.get("pack", ""), []).append(row)
+
+    paths: list[Path] = []
+    packs_per_page = 4
+    cols_per_pack = 5
+    tw, th = 312, 185
+    header_h = 26
+    row_h = header_h + th + 6
+
+    for pg in range(math.ceil(len(pack_order) / packs_per_page)):
+        batch_packs = pack_order[pg * packs_per_page : (pg + 1) * packs_per_page]
+        canvas = Image.new("RGB", (cols_per_pack * tw + 20, len(batch_packs) * row_h + 40), (20, 22, 28))
+        draw = ImageDraw.Draw(canvas)
+        draw.text(
+            (12, 9),
+            f"Tier-2 Pack-by-Pack 6-View Fidelity (Page {pg + 1}/{math.ceil(len(pack_order) / packs_per_page)} — Packs {pg * packs_per_page + 1}..{pg * packs_per_page + len(batch_packs)})",
+            fill=(235, 240, 248),
+            font=font,
+        )
+        for p_idx, pk in enumerate(batch_packs):
+            y_base = 34 + p_idx * row_h
+            rows = by_pack.get(pk, [])
+            ok_n = sum(1 for r in rows if r["severity"] == "OK")
+            p0_n = sum(1 for r in rows if r["severity"] == "P0")
+            p1_n = sum(1 for r in rows if r["severity"] == "P1")
+            draw.rectangle([10, y_base, cols_per_pack * tw + 10, y_base + header_h - 3], fill=(38, 43, 54))
+            draw.text(
+                (16, y_base + 5),
+                f"{pk}  ({len(rows)} Tier-2: OK={ok_n}, P1={p1_n}, P0={p0_n})",
+                fill=(220, 232, 248),
+                font=font,
+            )
+            ranked = sorted(
+                rows,
+                key=lambda r: (
+                    {"P0": 0, "P1": 1, "OK": 2}[r["severity"]],
+                    -r["wheel_overlap_verts"],
+                    -r["island_max_gap_mm"],
+                    -r["floating_islands"],
+                ),
+            )
+            # Pick worst outliers + at least 1 clean sample when pack has both
+            picks = ranked[: cols_per_pack - 1]
+            if ranked and len(ranked) >= cols_per_pack:
+                tail = ranked[-1]
+                picks.append(tail if tail not in picks else ranked[cols_per_pack - 1])
+            elif len(ranked) >= cols_per_pack:
+                picks = ranked[:cols_per_pack]
+            for c_idx, rec in enumerate(picks[:cols_per_pack]):
+                vid = rec["id"]
+                x0 = 10 + c_idx * tw
+                y0 = y_base + header_h
+                draw.rectangle([x0, y0, x0 + tw - 6, y0 + th - 4], outline=_sev_color(rec["severity"]), width=2, fill=(30, 34, 42))
+                ref_p = REFS_6VIEW_DIR / "vehicle" / f"{vid}.webp"
+                if ref_p.exists():
+                    rim = Image.open(ref_p).convert("RGB")
+                    canvas.paste(rim.crop((0, 0, 400, 362)).resize((144, 124), Image.Resampling.BILINEAR), (x0 + 6, y0 + 36))
+                    canvas.paste(rim.crop((800, 0, 1200, 362)).resize((144, 124), Image.Resampling.BILINEAR), (x0 + 156, y0 + 36))
+                badge_c = _sev_color(rec["severity"])
+                draw.rectangle([x0 + 6, y0 + 5, x0 + 32, y0 + 19], fill=badge_c)
+                draw.text((x0 + 9, y0 + 6), rec["severity"], fill=(255, 255, 255), font=small)
+                draw.text((x0 + 36, y0 + 5), f"{vid[:24]}", fill=(240, 244, 250), font=small)
+                draw.text((x0 + 6, y0 + 21), f"Dim={rec['dim_err_pct']:.0f}% Ovl={rec['wheel_overlap_verts']}v Isl={rec['floating_islands']}({rec['island_max_gap_mm']:.0f}mm)", fill=(185, 195, 210), font=small)
+                if rec["issues"]:
+                    draw.text((x0 + 6, y0 + th - 19), " ".join(rec["issues"])[:44], fill=(255, 180, 140), font=small)
+
+        out_p = out_dir / f"cs_tier2_packs_{pg + 1}.png"
+        canvas.save(out_p)
+        paths.append(out_p)
+    return paths
+
+
 # ---------------------------------------------------------------------------
 # Entrypoint & ledger
 # ---------------------------------------------------------------------------
@@ -1218,12 +1354,16 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Audit 6-view fidelity across 462 vehicles + 64 NPCs.")
     ap.add_argument("--out-dir", type=Path, required=True, help="Output directory for JSON/MD ledger and contact sheets")
     ap.add_argument("--workers", type=int, default=min(10, os.cpu_count() or 8))
-    ap.add_argument("--only", choices=("all", "ai", "t2", "npc"), default="all")
+    ap.add_argument("--only", choices=("all", "ai", "t2", "tier2", "npc"), default="all")
     ap.add_argument("--no-sheets", action="store_true")
     args = ap.parse_args()
+    if args.only == "tier2":
+        args.only = "t2"
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    vm = json.loads(VEH_MANIFEST.read_text())["vehicles"]
+    vm_full = json.loads(VEH_MANIFEST.read_text())
+    vm = vm_full["vehicles"]
+    pack_order = vm_full.get("pack_order", sorted({m.get("pack", "") for m in vm.values()}))
     cm = json.loads(CHAR_MANIFEST.read_text())
     chars = cm["characters"]
     bone_idx = {b: i for i, b in enumerate(cm["bones"])}
@@ -1249,6 +1389,7 @@ def main() -> int:
             sheets.extend(str(p) for p in build_npc_contact_sheets(npc_rows, args.out_dir))
         if t2_rows:
             sheets.append(str(build_tier2_contact_sheet(t2_rows, args.out_dir)))
+            sheets.extend(str(p) for p in build_tier2_pack_sheets(t2_rows, pack_order, args.out_dir))
 
     def _counts(rows: list[dict[str, Any]]) -> dict[str, int]:
         return {

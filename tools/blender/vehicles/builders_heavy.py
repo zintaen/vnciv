@@ -83,6 +83,7 @@ def _arch_well(b, Wd, rw, wz, ar, h0, depth=0.36, n=10):
         F.extend([(0, 1, 2, 3)[::sx], (n * 4, n * 4 + 3, n * 4 + 2, n * 4 + 1)[::sx]])
         b.add((V, F), "wheel_liner", flat=True)
         b.add(box(0.025, ar * 0.90, ar * 1.90), "wheel_liner", M(x_in, (ymin + rw + ar) * 0.5, wz), flat=True)
+        b.add(box(depth, 0.028, ar * 1.40), "wheel_liner", M(0.5 * (x_out + x_in), rw + ar + 0.005, wz), flat=True)
 
 
 def _add_heavy_projector_headlamp(b, g, sx, x, y, z, w=0.26, h=0.12, d=0.046,
@@ -106,23 +107,24 @@ def _add_heavy_projector_headlamp(b, g, sx, x, y, z, w=0.26, h=0.12, d=0.046,
 
 
 def _add_heavy_rear_arch_liner(b, sx, wx_r, rw, zr, ax_cfg="4x2"):
-    """Curved matte dark wheelhouse arch splash fender & inner apron over commercial truck rear axles."""
+    """Curved matte dark wheelhouse arch splash fender & inner apron clearing inner dual rear tires cleanly."""
     ar_r = rw + 0.075
     n_arc = 9
     w_arch = 0.56
+    x_inner_clear = max(0.18, wx_r - 0.42)
     z_centers = (zr - 0.68, zr + 0.68) if ax_cfg in ("6x4", "8x4") else (zr,)
     for cz in z_centers:
         pts_o = []
         pts_i = []
         for k in range(n_arc + 1):
             a = 0.24 + (pi - 0.48) * k / n_arc
-            yy = max(rw * 0.52, rw + sin(a) * ar_r)
+            yy = max(rw * 0.92, rw + sin(a) * ar_r)
             zz = cz + cos(a) * ar_r
             pts_o.append((sx * (wx_r + w_arch * 0.48), yy, zz))
-            pts_i.append((sx * (wx_r - w_arch * 0.48), yy, zz))
+            pts_i.append((sx * x_inner_clear, yy, zz))
         b.add(solid_loft([pts_o, pts_i], thick=0.022), "wheel_liner")
-    b.add(box(w_arch * 0.20, rw * 0.90, (2.05 if ax_cfg in ("6x4", "8x4") else 0.72)),
-          "wheel_liner", M(sx * (wx_r - w_arch * 0.50), rw * 1.15, zr), flat=True)
+    b.add(box(0.036, rw * 0.90, (2.05 if ax_cfg in ("6x4", "8x4") else 0.72)),
+          "wheel_liner", M(sx * (x_inner_clear - 0.018), rw * 1.15, zr), flat=True)
 
 
 def _add_dual_wipers(b, width, y_cowl, z_cowl, y_top, z_top, blade_len=0.52, is_bus=False, glass_curve=0.0):
@@ -196,14 +198,14 @@ def _add_dual_wipers(b, width, y_cowl, z_cowl, y_top, z_top, blade_len=0.52, is_
             for p_cl in (blade_pts[1], blade_pts[2], blade_pts[3]):
                 b.add(box(0.016, 0.014, 0.018), "steel_dark", M(p_cl[0], p_cl[1] + ty * 0.003, p_cl[2] + nz * 0.005, -rake), flat=True)
         else:
-            ax = px + (-0.07 if sx > 0 else 0.09)
-            ay = py + ty * arm_len * 0.48 + ny * 0.008
-            az = _glass_z(ax, ay) + nz * 0.018
-            b.add(box(0.016, arm_len, 0.012), "steel_dark", M(ax, ay, az, -rake, 0, sx * 0.22), flat=True)
-            bx = px + (-0.12 if sx > 0 else 0.14)
-            by = py + ty * (arm_len * 0.88) + ny * 0.006
-            bz = _glass_z(bx, by) + nz * 0.014
-            b.add(box(b_len, 0.024, 0.014), "rubber", M(bx, by, bz, -rake, 0, 0.12), flat=True)
+            b.add(cyl(0.022, 0.026, 0.068, 8), "plastic_black", M(px, py - ty * 0.020, pz - nz * 0.018, pi / 2 - rake))
+            b.add(box(0.044, 0.056, 0.056), "plastic_black", M(px, py - 0.018, pz - 0.024, -rake), flat=True)
+            ang_a = sx * 0.24
+            bx = px - sin(ang_a) * arm_len
+            by = py + cos(ang_a) * arm_len * ty
+            bz = _glass_z(bx, by) + nz * 0.015
+            b.add(sweep([(px, py, pz + nz * 0.004), (bx, by, bz + nz * 0.004)], 0.0085, 6), "steel_dark")
+            b.add(box(b_len, 0.022, 0.014), "rubber", M(bx, by, bz, -rake, 0, sx * 0.14), flat=True)
 
 
 def _add_vn_hazard_bumper(b, width, y_bumper, z_bumper, depth=0.08):
@@ -1456,21 +1458,24 @@ def _build_bus(B, sp):
         if not any(z0 - 0.06 <= mz <= z1 + 0.06 for _, z0, z1 in door_specs):
             b.add(hs_bevel(box(0.038, win_h + 0.05, 0.088), 0.010, 2), "plastic_black", M(-(hw - 0.016), win_yc, mz))
 
-    # Right (-X) window segments & DLO rails + transom bars between door openings
-    cur_z = z_rear + 0.18
+    # Right (-X) window segments, door-jamb vertical frames, DLO rails & transom bars bridged cleanly into pillars
+    for _, z0, z1 in door_specs:
+        for z_jp in (z0 - 0.018, z1 + 0.018):
+            b.add(hs_bevel(box(0.042, win_h + 0.06, 0.048), 0.008, 2), "plastic_black", M(-(hw - 0.018), win_yc, z_jp))
+    cur_z = z_rear + 0.14
     for _, z0, z1 in sorted(door_specs, key=lambda d: d[1]):
         if z0 > cur_z + 0.08:
-            sl = z0 - cur_z
+            sl = z0 - cur_z + 0.02
             sc = 0.5 * (cur_z + z0)
-            g.add(box(0.020, win_h, sl), "glass", M(-(hw - 0.028), win_yc, sc))
+            g.add(box(0.020, win_h, z0 - cur_z), "glass", M(-(hw - 0.028), win_yc, sc))
             b.add(box(0.028, 0.055, sl), "plastic_black", M(-(hw - 0.020), y_belt + 0.026, sc), flat=True)
             b.add(box(0.028, 0.055, sl), "plastic_black", M(-(hw - 0.020), y_roof - 0.026, sc), flat=True)
             b.add(box(0.032, 0.038, sl), "plastic_black", M(-(hw - 0.017), y_transom, sc), flat=True)
         cur_z = max(cur_z, z1)
     if z_ws_top - 0.04 > cur_z + 0.08:
-        seg_l = (z_ws_top - 0.04) - cur_z
-        seg_c = 0.5 * (cur_z + z_ws_top - 0.04)
-        g.add(box(0.020, win_h, seg_l), "glass", M(-(hw - 0.028), win_yc, seg_c))
+        seg_l = (z_ws_top - 0.01) - cur_z + 0.02
+        seg_c = 0.5 * (cur_z + z_ws_top - 0.01)
+        g.add(box(0.020, win_h, (z_ws_top - 0.04) - cur_z), "glass", M(-(hw - 0.028), win_yc, 0.5 * (cur_z + z_ws_top - 0.04)))
         b.add(box(0.028, 0.055, seg_l), "plastic_black", M(-(hw - 0.020), y_belt + 0.026, seg_c), flat=True)
         b.add(box(0.028, 0.055, seg_l), "plastic_black", M(-(hw - 0.020), y_roof - 0.026, seg_c), flat=True)
         b.add(box(0.032, 0.038, seg_l), "plastic_black", M(-(hw - 0.017), y_transom, seg_c), flat=True)
@@ -1527,15 +1532,30 @@ def _build_bus(B, sp):
     b.add(hs_subd(loft(roof_secs), 1, 0.014), "paint", tint=1)
 
     if is_ev:
-        # VinBus (bus_vinbus_thaco_6view_v2): cyan roof swoosh + diagonal silver/cyan lower skirt waves clear of wheel arches & doors
+        # VinBus (bus_vinbus_thaco_6view_v2): cyan roof swoosh + diagonal silver/cyan lower skirt waves hugging taper_bot cleanly
         z_f_in = zf - ar - 0.14
         z_r_in = zr + ar + 0.14
         z_mid_hi = min(z_f_in - 0.18, 0.65 if "door_m" in doors else 0.10)
         z_mid_lo = max(z_r_in + 0.18, -0.56 if "door_m" in doors else -0.10)
+        y_m_eb = h0 + 0.30 * (y_belt - h0)
+        def _eb_wall_x(yy):
+            if yy >= y_m_eb:
+                return hw + 0.005
+            t_w = max(0.0, min(1.0, (yy - h0) / max(0.05, y_m_eb - h0)))
+            return (hw - 0.045 * (1.0 - t_w)) + 0.005
+        y_st0, y_st1 = h0 + 0.10, y_belt - 0.06
         for sx in (1, -1):
-            b.add(box(0.022, 0.055, L * 0.56), "#00a89c", M(sx * (hw - 0.03), y_roof + 0.03, -L * 0.08), flat=True)
-            b.add(sweep([(sx * (hw + 0.004), h0 + 0.10, z_f_in), (sx * (hw + 0.004), y_belt - 0.05, z_mid_hi)], 0.016, 6), "#d8dfe6")
-            b.add(sweep([(sx * (hw + 0.004), h0 + 0.10, z_r_in), (sx * (hw + 0.004), y_belt - 0.05, z_mid_lo)], 0.016, 6), "#00a89c")
+            b.add(hs_bevel(box(0.022, 0.036, L * 0.54), 0.007, 2), "#00a89c",
+                  M(sx * (hw - 0.028), y_roof + 0.016, -L * 0.08))
+            pts_sil, pts_teal = [], []
+            for k_s in range(5):
+                t_s = k_s / 4.0
+                yy_s = y_st0 + (y_st1 - y_st0) * t_s
+                xw_s = sx * _eb_wall_x(yy_s)
+                pts_sil.append((xw_s, yy_s, z_f_in + (z_mid_hi - z_f_in) * t_s))
+                pts_teal.append((xw_s, yy_s, z_r_in + (z_mid_lo - z_r_in) * t_s))
+            b.add(sweep(pts_sil, 0.011, 6), "#d8dfe6")
+            b.add(sweep(pts_teal, 0.011, 6), "#00a89c")
     else:
         for sx in (1, -1):
             _add_side_wall_segments(b, sx, hw + 0.003, y_belt - 0.22, y_belt - 0.10, z_rear + 0.20, z_front - 0.22,
@@ -2227,8 +2247,9 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
         cab_roof_y = H - 0.42
     cab_roof_y = max(cab_roof_y, y_cab_floor + 0.44 + 0.92)
 
-    # Exposed steel ladder frame rails + wheel mudflaps + fuel & compressed air tanks + side aluminum underrun bars + VN hazard bumper
-    rail_x = Wd * 0.21
+    # Exposed steel ladder frame rails kept strictly inboard of dual rear tires + mudflaps & chassis hardware
+    inner_dual_in = wx_r - 0.26 * 1.06 - 0.26 * 0.45
+    rail_x = max(0.22, min(Wd * 0.21, inner_dual_in - 0.068))
     rail_len = (z_front - 0.14) - (z_rear + 0.06)
     rail_zc = 0.5 * (z_front - 0.14 + z_rear + 0.06)
     z_mud_r = (zr - 0.68 if ax_cfg in ("6x4", "8x4") else zr) - rw - 0.18
@@ -2240,14 +2261,16 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
         flap_y_top = rw + rw * 0.46
         has_chev = vid in ("truck_hino_500", "truck_foton_auman", "truck_howo_dump", "truck_howo_container40", "truck_sinotruk_mixer")
         _add_ribbed_mudflap(b, sx * wx_r, flap_y_bot, flap_y_top, z_mud_r, width=0.52, chevron=has_chev)
-        # Front-wheel lower splash mudflap hugging directly behind front tire (clear of boarding stepwell)
+        # Front-wheel lower splash mudflap + top hanger stay anchored up to cab sill (clear of boarding stepwell)
         z_mud_f = zf - rw - 0.015
-        b.add(box(0.30, 0.22, 0.020), "rubber", M(sx * wx_f, max(0.25, rw * 0.60), z_mud_f, 0.16), flat=True)
+        y_mud_f = max(0.25, rw * 0.60)
+        b.add(box(0.30, 0.22, 0.020), "rubber", M(sx * wx_f, y_mud_f, z_mud_f, 0.16), flat=True)
+        b.add(box(0.18, max(0.10, (y_cab_floor - y_mud_f) * 0.8), 0.032), "steel_dark",
+              M(sx * (wx_f - 0.04), 0.5 * (y_cab_floor + y_mud_f), z_mud_f), flat=True)
 
     # Under-chassis multi-leaf spring packs & rear air-suspension bellows
     y_rail_bot = y_frame - 0.15
     spring_x_f = rail_x - 0.02
-    inner_dual_in = wx_r - 0.26 * 1.06 - 0.26 * 0.45
     spring_x_r = max(0.155, min(rail_x - 0.02, inner_dual_in - 0.038))
     f_axles = (zf, zf - 1.38) if ax_cfg == "8x4" else (zf,)
     for sx in (1, -1):
@@ -2322,11 +2345,13 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
                 _add_side_marker_lamp(b, sx, sx * (bar_x + 0.014), bar_y_lo, mz, w=0.062, h=0.028)
 
     b.add(cyl(0.042, 0.042, zf - zr, 8), "steel_dark", M(0, rw + 0.08, 0.5 * (zf + zr), pi / 2))
-    b.add(cyl(0.065, 0.065, Wd * 0.68, 10), "steel_dark", M(0, rw, zr, 0, 0, pi / 2))
+    r_ax_zs = (zr - 0.68, zr, zr + 0.68) if ax_cfg in ("6x4", "8x4") else (zr,)
+    for ax_z in r_ax_zs:
+        b.add(cyl(0.065, 0.065, Wd * 0.68, 10), "steel_dark", M(0, rw, ax_z, 0, 0, pi / 2))
+        for sx in (1, -1):
+            shk_h = max(0.08, y_rail_bot - rw)
+            b.add(cyl(0.022, 0.022, shk_h + 0.06, 8), "steel_dark", M(sx * spring_x_r, rw + shk_h * 0.5, ax_z))
     b.add(sphere(min(0.145, max(0.115, rw * 0.31)), 10, 6), "steel_dark", M(0, rw, zr))
-    if ax_cfg in ("6x4", "8x4"):
-        b.add(cyl(0.065, 0.065, Wd * 0.68, 10), "steel_dark", M(0, rw, zr - 0.68, 0, 0, pi / 2))
-        b.add(cyl(0.065, 0.065, Wd * 0.68, 10), "steel_dark", M(0, rw, zr + 0.68, 0, 0, pi / 2))
     if not skip_rear_plate:
         y_bmp_r = max(0.35, y_frame - 0.24)
         y_lit_r = max(0.50, y_frame - 0.07)
@@ -2703,22 +2728,25 @@ def _build_container_truck(B, sp):
     tr_zc = 0.5 * (tr_z0 + tr_z1)
     rw = sp["wheel_r"]
     wx_r = Wd * 0.46 - 0.22
+    tr_inner_dual_in = wx_r - 0.26 * 1.06 - 0.26 * 0.45
+    tr_rail_x = max(0.22, min(box_w * 0.24, tr_inner_dual_in - 0.080))
     for i, tz in enumerate((tr_z0 + 1.25, tr_z0 + 2.55, tr_z0 + 3.85), 1):
         b.add(cyl(0.060, 0.060, box_w * 0.62, 10), "steel_dark", M(0, rw, tz, 0, 0, pi / 2))
         for sx, nm in ((1, "l"), (-1, "r")):
             B.wheel(f"wheel_t{i}{nm}", (sx * wx_r, rw, tz), rw, 0.26, style="heavy", dual=True, side=sx)
-            _add_air_suspension_bellows(b, sx * (box_w * 0.24), rw + 0.06, y_frame + 0.02, tz - 0.18, r_b=0.105)
-            b.add(box(0.065, 0.065, 0.46), "steel_dark", M(sx * (box_w * 0.24), rw + 0.08, tz + 0.14, 0.16), flat=True)
+            _add_air_suspension_bellows(b, sx * max(0.18, tr_rail_x - 0.04), rw + 0.06, y_frame + 0.02, tz - 0.18, r_b=0.100)
+            b.add(box(0.065, 0.065, 0.46), "steel_dark", M(sx * tr_rail_x, rw + 0.08, tz + 0.14, 0.16), flat=True)
     t_bar_z0 = tr_z0 + 3.85 + rw + 0.18
-    t_bar_z1 = tr_z1 - 2.48
+    t_land_z = min(tr_z1 - 2.30, z_trac_rear - 1.25)
+    t_bar_z1 = t_land_z - 0.18
     t_bar_zc = 0.5 * (t_bar_z0 + t_bar_z1)
     t_bar_len = t_bar_z1 - t_bar_z0
     _add_slung_spare_tire_cradle(b, rw, 0.24, 0.0, max(0.38, y_frame - 0.16), t_bar_zc - 0.45)
     _add_tucked_chock_blocks(b, 1, box_w * 0.425, y_frame + 0.04, t_bar_z0 + 0.30)
     for sx in (1, -1):
-        b.add(box(0.11, 0.24, tr_len), "steel_dark", M(sx * (box_w * 0.24), y_frame + 0.14, tr_zc), flat=True)
-        b.add(box(0.12, y_frame - 0.22, 0.12), "steel_dark", M(sx * (box_w * 0.30), 0.5 * (y_frame + 0.28), tr_z1 - 2.30), flat=True)
-        b.add(box(0.24, 0.04, 0.26), "steel_dark", M(sx * (box_w * 0.30), 0.30, tr_z1 - 2.30), flat=True)
+        b.add(box(0.11, 0.24, tr_len), "steel_dark", M(sx * tr_rail_x, y_frame + 0.14, tr_zc), flat=True)
+        b.add(box(0.12, y_frame - 0.22, 0.12), "steel_dark", M(sx * (box_w * 0.30), 0.5 * (y_frame + 0.28), t_land_z), flat=True)
+        b.add(box(0.24, 0.04, 0.26), "steel_dark", M(sx * (box_w * 0.30), 0.30, t_land_z), flat=True)
         # Trailer tridem rubber fender arch + weighted ribbed rear mudflap with reflective chevrons
         b.add(box(0.54, 0.045, 3.85), "rubber", M(sx * wx_r, rw + rw + 0.06, tr_z0 + 2.55), flat=True)
         flap_z = tr_z0 + 1.25 - rw - 0.18
@@ -2738,7 +2766,7 @@ def _build_container_truck(B, sp):
     b.add(box(0.35, 0.180, 0.016), "plastic_black", M(0, y_frame - 0.03, tr_z0 + 0.012), flat=True)
     B.plate("R", (0.0, y_frame - 0.03, tr_z0 - 0.002), rot=(0.0, pi, 0.0), size=(0.33, 0.165))
     _add_rear_plate_lamp_hood(b, 0.0, y_frame + 0.060, tr_z0 - 0.002)
-    _add_dock_bump_stops(b, box_w, y_frame + 0.13, tr_z0 + 0.02, rail_x=box_w * 0.24)
+    _add_dock_bump_stops(b, box_w, y_frame + 0.13, tr_z0 + 0.02, rail_x=tr_rail_x)
 
     c_z0, c_z1 = tr_z0 + 0.08, tr_z0 + 12.15
     c_len = c_z1 - c_z0
@@ -3038,7 +3066,7 @@ def _build_mixer_truck(B, sp):
     mh = B.pivot("mixer_drum", pos=(0.0, h_drum, z_drum), rot=(tilt, 0.0, 0.0),
                  extras={"joint": "special", "label": "Xoay bồn trộn", "openAxis": "z", "openAngle": 6.283})
     mp = mh.part()
-    mp.add(lathe(drum_prof, 20), "paint", M(0, h_drum, z_drum, pi / 2 + tilt), tint=1)
+    mp.add(lathe(drum_prof, 32), "paint", M(0, h_drum, z_drum, pi / 2 + tilt), tint=1)
     # Bolted inspection manhole hatch cover & structural belly weld bands on mixer drum
     for z_band in (-0.68, 0.52):
         rb = _interp_prof(outer_prof, z_band) + 0.016
@@ -3093,7 +3121,7 @@ def _build_mixer_truck(B, sp):
             ur_z = sa * sin(tilt)
             bx, by, bz = r_surf * ca, h_drum + r_surf * sa * cos(tilt) - zz_loc * sin(tilt), z_drum + r_surf * sa * sin(tilt) + zz_loc * cos(tilt)
             base_pts.append((bx, by, bz))
-            r_in = r_surf - 0.008
+            r_in = r_surf - 0.024
             r_out = r_surf + 0.068
             w_in = 0.028
             w_out = 0.020
@@ -3104,7 +3132,6 @@ def _build_mixer_truck(B, sp):
                 (r_out * ca, h_drum + r_out * ur_y - (zz_loc - w_out) * sin(tilt), z_drum + r_out * ur_z + (zz_loc - w_out) * cos(tilt)),
             ])
         mp.add(_recalc_outward(loft(fin_secs, caps=True)), "#d46624", flat=True)
-        mp.add(sweep(base_pts, 0.014, 5), "steel_dark")
     # Rear roller track ring hugging the drum directly over the A-frame rollers
     ring_pts = []
     for k in range(21):

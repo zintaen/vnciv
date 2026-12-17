@@ -549,7 +549,7 @@ def _build_xichlo(B, sp):
             b.add(box(0.068, 0.014, 0.24), "wood_weathered", M(px, 0.260, z_tub1 + 0.12, -0.08), flat=True)
             b.add(box(0.016, 0.008, 0.22), "rubber", M(px, 0.270, z_tub1 + 0.12, -0.08), flat=True)
         for sx in (1, -1):
-            b.add(sweep([(sx * (tub_w * 0.40), y_tub_bot + 0.02, z_tub1 - 0.04), (sx * (tub_w * 0.40), 0.25, z_tub1 + 0.20)], 0.013, 6), "paint", tint=1)
+            b.add(sweep([(sx * (tub_w * 0.34), y_tub_bot + 0.02, z_tub1 - 0.04), (sx * (tub_w * 0.34), 0.245, z_tub1 + 0.20)], 0.014, 6), "paint", tint=1)
         # Front smoothly curved wrap-around chrome/painted carriage bumper bar + overriders + bullet headlamp
         z_bmp_end = z_tub1 + 0.16
         z_bmp_tip = L * 0.5 - 0.028
@@ -720,8 +720,10 @@ def _build_xichlo(B, sp):
     B.anchors["grip_l"] = (gx, gy, gz)
     B.anchors["grip_r"] = (-gx, gy, gz)
 
-    # Rear taillight & license plate
+    # Rear taillight & license plate anchored cleanly to rear mudguard and luggage rack
     pz_r = min(-L * 0.5 + 0.015, zr - rw - 0.02)
+    b.add(sweep([(0.0, ry_rk, zr - 0.14), (0.0, 0.62, pz_r + 0.03), (0.0, 0.48, pz_r + 0.015)], 0.0085, 6), "steel_dark")
+    b.add(box(0.032, 0.16, 0.016), "steel_dark", M(0, 0.55, pz_r + 0.022), flat=True)
     b.add(box(0.08, 0.045, 0.03), "lens_red", M(0, 0.62, pz_r + 0.03), flat=True)
     b.add(box(0.20, 0.15, 0.014), "plastic_black", M(0, 0.48, pz_r + 0.015), flat=True)
     B.plate("R", (0.0, 0.48, pz_r), rot=(0.0, pi, 0.0), size=(0.19, 0.14))
@@ -977,6 +979,10 @@ def _build_xe_lam(B, sp):
     # Underbody chassis frame, brake pushrods + equalizer, rear differential axle, arched 3-leaf springs & EV/ICE units
     for sx in (1, -1):
         b.add(box(0.048, 0.065, L * 0.72), "steel_dark", M(sx * 0.26, rw + 0.12, zr + 0.45), flat=True)
+        for z_br in (z_bed0 - 0.08, 0.5 * (z_bed0 + z_bed1), z_bed1 + 0.10):
+            br_h = max(0.06, y_floor + 0.09 - (rw + 0.11))
+            b.add(box(0.056, br_h, 0.065), "steel_dark", M(sx * 0.26, rw + 0.11 + br_h * 0.5, z_br), flat=True)
+        b.add(box(0.56, 0.048, 0.055), "steel_dark", M(0, y_floor - 0.010, z_cab_b + 0.12), flat=True)
         _add_leaf_spring_pack(b, sx * 0.34, rw + 0.028, zr, half_len=0.25, arch_drop=0.044,
                               n_leaves=3, upward_arch=True, frame_y=rw + 0.088)
         # Rear drum backing plate, brake cam arm & steel brake pushrod from central equalizer
@@ -1041,7 +1047,7 @@ def _build_xe_lam(B, sp):
             b.add(hs_bevel(box(0.038, y_side_top - well_top, bed_len), 0.006, 2), "paint",
                   M(sx * (bed_w * 0.5 - 0.02), 0.5 * (y_side_top + well_top), bed_zc), tint=1)
     b.add(box(bed_w, side_h + 0.04, 0.036), "paint", M(0, y_bed + side_h * 0.5, z_bed0), flat=True, tint=1)
-    _add_corner_markers(b, cab_w * 0.506, y_floor + 0.16, z_fw_wall + 0.04, bed_w * 0.502, y_bed + 0.24, z_bed1 + 0.04)
+    _add_corner_markers(b, cab_w * 0.486, y_floor + 0.16, z_fw_wall + 0.024, bed_w * 0.502, y_bed + 0.24, z_bed1 + 0.04)
 
     if flat_bed:
         # Vespa Apé cargo rack + side amber cargo-bed reflector bars & rope tie-hooks + lower bed bench (`seat2`)

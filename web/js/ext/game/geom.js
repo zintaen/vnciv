@@ -4,7 +4,7 @@ import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { heightOf, ringArea, heightAt, obb, styleOf, pathOf, along, lookKey, lookStyle, lookRoof } from "./logic.js";
 import { makeRoof } from "./roofs.js";
 import { free } from "../../core/util.js";
-import { ROAD_W, PAVE, ribbonCorners } from "../../core/space.js";
+import { ROAD_W, PAVE, ribbonCorners, bridgeRibbonCorners } from "../../core/space.js";
 
 export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 // G1 "sa bàn tí hon": warm paints for nhà ống fronts (lime washes, pastel paints), plaster for sides, concrete and glass
@@ -45,8 +45,28 @@ const KITQ_NO = kitq(NO_KIT);
  *  not as JS number arrays copied at the end (half the transient heap while a scene is built). */
 class Grow {
   constructor(T = Float32Array, cap = 1024) { this.a = new T(Math.max(16, cap)); this.length = 0; }
+  _grow(n = 6) {
+    let cap = this.a.length * 2;
+    while (cap < this.length + n) cap *= 2;
+    const b = new this.a.constructor(cap); b.set(this.a); free(this.a); this.a = b;
+  }
+  push2(p, q) {
+    if (this.length + 2 > this.a.length) this._grow(2);
+    const a = this.a; a[this.length++] = p; a[this.length++] = q;
+    return this.length;
+  }
+  push3(p, q, r) {
+    if (this.length + 3 > this.a.length) this._grow(3);
+    const a = this.a; a[this.length++] = p; a[this.length++] = q; a[this.length++] = r;
+    return this.length;
+  }
+  push6(p, q, r, s, t, u) {
+    if (this.length + 6 > this.a.length) this._grow(6);
+    const a = this.a; a[this.length++] = p; a[this.length++] = q; a[this.length++] = r; a[this.length++] = s; a[this.length++] = t; a[this.length++] = u;
+    return this.length;
+  }
   push(p, q, r, s, t, u) { // (up to 6 values, never undefined; fixed parameters: no `arguments` object per call)
-    if (this.length + 6 > this.a.length) { const b = new this.a.constructor(this.a.length * 2); b.set(this.a); free(this.a); this.a = b; } // (the outgrown one goes now)
+    if (this.length + 6 > this.a.length) this._grow(6); // (the outgrown one goes now)
     const a = this.a;
     a[this.length++] = p;
     if (q !== undefined) a[this.length++] = q;
@@ -65,13 +85,36 @@ class Buf {
     this.i = hasIdx ? new Grow(Uint32Array, cap ? cap * 6 : 1024) : null;
     this.uv = uv ? new Grow(Float32Array, cap ? cap * 2 : 1024) : null;
     this.k = kit ? new Grow(Int16Array, cap ? cap * 2 : 1024) : null;
-    this.tag = null;
+    this._tag = null;
+    this._kx = KITQ_NO;
+    this._ky = KITQ_NO;
+  }
+  get tag() { return this._tag; }
+  set tag(t) {
+    this._tag = t;
+    if (t) { this._kx = kitq(t[0]); this._ky = kitq(t[1]); }
+    else { this._kx = this._ky = KITQ_NO; }
   }
   get n() { return this.p.length / 3; }
-  v(x, y, z, c, u = 0, w = 0) {
-    this.p.push(x, y, z); this.c.push(c[0], c[1], c[2]); this.uv?.push(u, w);
-    if (this.k) this.k.push(this.tag ? kitq(this.tag[0]) : KITQ_NO, this.tag ? kitq(this.tag[1]) : KITQ_NO);
-    return this.p.length / 3 - 1;
+  v(x, y, z, col, u = 0, w = 0) {
+    const p = this.p, c = this.c, uv = this.uv, k = this.k;
+    const pl = p.length, id = pl / 3;
+    if (pl + 3 > p.a.length) p._grow(3);
+    if (c.length + 3 > c.a.length) c._grow(3);
+    const pa = p.a, ca = c.a;
+    pa[pl] = x; pa[pl + 1] = y; pa[pl + 2] = z; p.length = pl + 3;
+    const cl = c.length; ca[cl] = col[0]; ca[cl + 1] = col[1]; ca[cl + 2] = col[2]; c.length = cl + 3;
+    if (uv) {
+      const ul = uv.length;
+      if (ul + 2 > uv.a.length) uv._grow(2);
+      const ua = uv.a; ua[ul] = u; ua[ul + 1] = w; uv.length = ul + 2;
+    }
+    if (k) {
+      const kl = k.length;
+      if (kl + 2 > k.a.length) k._grow(2);
+      const ka = k.a; ka[kl] = this._kx; ka[kl + 1] = this._ky; k.length = kl + 2;
+    }
+    return id;
   }
   reset() {
     this.p.length = 0; this.c.length = 0;
@@ -108,6 +151,11 @@ class Buf {
 }
 // scratch (buildings: read by Buf.v at once, so one each per module, not one per wall)
 const FLAT = [], FOOT = [0, 0, 0], TOP = [0, 0, 0], TAG = [0, 0];
+const _SC0 = [0, 0, 0], _SC1 = [0, 0, 0], _SC2 = [0, 0, 0], _SC3 = [0, 0, 0];
+const PTS_POOL = [], CONTOUR_POOL = [];
+const getPt = (i) => PTS_POOL[i] || (PTS_POOL[i] = new Vector2());
+const getContourPt = (i) => CONTOUR_POOL[i] || (CONTOUR_POOL[i] = new Vector2());
+const setCol = (dst, src, k) => { dst[0] = src[0] * k; dst[1] = src[1] * k; dst[2] = src[2] * k; return dst; };
 const ring = (row, from) => { const a = []; for (let i = from; i + 1 < row.length; i += 2) a.push(new Vector2(row[i], row[i + 1])); return a; };
 
 /** Nearest-road lookup over road rows [cls, x0, y0, …] (cell 25 m): dist(x, y) → metres to the nearest piece (≤ 60, else 60). */
@@ -251,38 +299,66 @@ export function freeFarAccum(acc) {
   for (const a of acc.idx) free(a.a);
 }
 export function buildings(rows, ground = () => 0, opts = {}) {
-  const sc = opts.scratch, keep = !!sc, metaOnly = !!opts.metaOnly;
-  const scratchPass = (slot) => {
+  const sc = opts.scratch, keep = !!sc, metaOnly = !!opts.metaOnly, detail = opts.detail !== false;
+  const scratchPass = (slot, cap) => {
     if (slot) {
       slot.b.reset();
       for (const a of slot.idx) a.length = 0;
       return slot;
     }
-    return { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) };
+    const rn = cap ? rows.length : 0;
+    return {
+      b: new Buf(true, true, false, cap),
+      idx: Array.from({ length: 8 }, (_, m) => new Grow(Uint32Array, !rn ? 1024
+        : m === MAT.DETAIL ? (detail ? rn * 96 : 16)
+        : m === MAT.PLAIN ? rn * 42
+        : m === MAT.HOUSE ? rn * 28
+        : m === MAT.ROOF ? rn * 18
+        : m === MAT.PITCH ? rn * 12
+        : Math.max(64, rn * 6))),
+    };
   };
-  const near = metaOnly ? null : scratchPass(sc?.near), b = near?.b, idx = near?.idx, kit = [], blocks = [];
+  const nearCap = metaOnly ? 0 : Math.min(2200000, rows.length * (detail ? 115 : 32));
+  const farCap = opts.withFar && !opts.far ? Math.min(600000, rows.length * 20) : 0;
+  const near = metaOnly ? null : scratchPass(sc?.near, nearCap), b = near?.b, idx = near?.idx, kit = [], blocks = [];
   // opts.withFar: the far version too (`far`, what opts.far draws: {far, detail: false, blocks: false}), in the same pass
   const farAccum = !opts.far ? (opts.farInto || null) : null;
-  const F = farAccum || (opts.withFar && !opts.far ? scratchPass(sc?.far) : null);
-  const detail = opts.detail !== false;
+  const F = farAccum || (opts.withFar && !opts.far ? scratchPass(sc?.far, farCap) : null);
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
   const tanks = [], styles = {};
   let n = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  const quad = (m, a, c, d, e) => idx[m].push(a, c, d, a, d, e);
+  const quad = (m, a, c, d, e) => idx[m].push6(a, c, d, a, d, e);
   rows.forEach((row, k) => {
-    let pts = ring(row, 2);
-    if (pts.length < 3) return;
+    const rawM = (row.length - 2) >> 1;
+    if (rawM < 3) return;
     const area = ringArea(row, 2);
-    if (area < 0) pts = pts.reverse(); // counter-clockwise seen from above
-    const flat = FLAT; flat.length = 2 * pts.length;
-    for (let i = 0; i < pts.length; i++) { flat[2 * i] = pts[i].x; flat[2 * i + 1] = pts[i].y; }
+    const pts = [];
+    if (area < 0) {
+      for (let i = rawM - 1, o = 0; i >= 0; i--, o += 2) {
+        const x = row[2 + 2 * i], y = row[3 + 2 * i];
+        if (!opts.far) pts.push(getPt(o >> 1).set(x, y));
+        FLAT[o] = x; FLAT[o + 1] = y;
+      }
+    } else {
+      for (let i = 0, o = 0; i < rawM; i++, o += 2) {
+        const x = row[2 + 2 * i], y = row[3 + 2 * i];
+        if (!opts.far) pts.push(getPt(i).set(x, y));
+        FLAT[o] = x; FLAT[o + 1] = y;
+      }
+    }
+    FLAT.length = 2 * rawM;
     // look: the OSM tags of this building (opts.tags, logic.js lookTags) correct the guessed style, roof and paint
     const tag = opts.tags?.get(lookKey(row)), base = Math.min(tag?.min || 0, heightOf(row) - 1), h = heightOf(row) - base; // (a building:part over min_height: its walls start there)
-    const box = obb(flat), st = lookStyle(styleOf(row, box, Math.abs(area)), tag, h);
+    const box = obb(FLAT), st = lookStyle(styleOf(row, box, Math.abs(area)), tag, h);
     styles[st] = (styles[st] || 0) + 1;
     // far (opts.far, world.js's distant tiles): the footprint's oriented box, a flat roof, no details, kit or tanks
-    if (opts.far) pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => new Vector2(box.cx + (box.ux * a * box.L - box.uy * c * box.W) / 2, box.cy + (box.uy * a * box.L + box.ux * c * box.W) / 2));
+    if (opts.far) {
+      for (let q = 0; q < 4; q++) {
+        const a = BOX4[q][0], c = BOX4[q][1];
+        pts.push(getPt(q).set(box.cx + (box.ux * a * box.L - box.uy * c * box.W) / 2, box.cy + (box.uy * a * box.L + box.ux * c * box.W) / 2));
+      }
+    }
     const m = pts.length;
     let cx = 0, cy = 0;
     for (const p of pts) { cx += p.x; cy += p.y; }
@@ -372,6 +448,11 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     else if (st === "house") roof = isOld || r < 45 ? "hip" : "flat";
     else if (st === "hall") roof = r < 70 ? "tonlow" : "flat";
     roof = lookRoof(tag) ?? roof;
+    const convex4 = m === 4 &&
+      ((pts[1].x - pts[0].x) * (pts[2].y - pts[1].y) - (pts[1].y - pts[0].y) * (pts[2].x - pts[1].x) > 0) &&
+      ((pts[2].x - pts[1].x) * (pts[3].y - pts[2].y) - (pts[2].y - pts[1].y) * (pts[3].x - pts[2].x) > 0) &&
+      ((pts[3].x - pts[2].x) * (pts[0].y - pts[3].y) - (pts[3].y - pts[2].y) * (pts[0].x - pts[3].x) > 0) &&
+      ((pts[0].x - pts[3].x) * (pts[1].y - pts[0].y) - (pts[0].y - pts[3].y) * (pts[1].x - pts[0].x) > 0);
     let roofObj = null, pitched = false;
     if (opts.far || box.W < 2.5 || roof === "flat") {
       roof = "flat";
@@ -383,15 +464,12 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         : "gabled";
       const minFill = st === "house" ? 0.55 : 0.65;
       const across = tag?.roofOrientation === "across";
-      const isSimpleQuad = metaOnly && m === 4 && rise > 0.15 && shape !== "hipped" && Math.abs(area) > 1 && Math.abs(area) / (box.L * box.W) > Math.max(minFill, 0.72) &&
-        ((pts[1].x - pts[0].x) * (pts[2].y - pts[1].y) - (pts[1].y - pts[0].y) * (pts[2].x - pts[1].x) > 0) &&
-        ((pts[2].x - pts[1].x) * (pts[3].y - pts[2].y) - (pts[2].y - pts[1].y) * (pts[3].x - pts[2].x) > 0) &&
-        ((pts[3].x - pts[2].x) * (pts[0].y - pts[3].y) - (pts[3].y - pts[2].y) * (pts[0].x - pts[3].x) > 0) &&
-        ((pts[0].x - pts[3].x) * (pts[1].y - pts[0].y) - (pts[0].y - pts[3].y) * (pts[1].x - pts[0].x) > 0);
+      const isSimpleQuad = metaOnly && convex4 && rise > 0.15 && shape !== "hipped" && Math.abs(area) > 1 && Math.abs(area) / (box.L * box.W) > Math.max(minFill, 0.72);
       if (isSimpleQuad) {
         pitched = true;
-      } else {
-        const outer = pts.map((p) => [p.x, p.y]);
+      } else if (rise > 0.15) {
+        const outer = new Array(m);
+        for (let i = 0; i < m; i++) outer[i] = [pts[i].x, pts[i].y];
         roofObj = makeRoof(outer, [], shape, rise, minFill, across);
         if (!roofObj || roofObj.rise <= 0) {
           roof = "flat";
@@ -399,6 +477,8 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         } else {
           pitched = true;
         }
+      } else {
+        roof = "flat";
       }
     }
     if (kh) kh.roof = roof === "flat" && hsh(k, 14) % 100 < 25 ? "terrace" : roof;
@@ -444,79 +524,90 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       const d = b.v(B.x, top0, -B.y, top, u1, vt), e = b.v(A.x, top0, -A.y, top, u0, vt);
       quad(mat, a, c, d, e); // outward for a counter-clockwise ring (x east, z = -north)
       if (st === "tube" && i === front && detail && h >= 5.5) { // an awning over the shop and a plain sign board (no text)
-        const nx = (B.y - A.y) / L, ny = -(B.x - A.x) / L, inA = 0.08, aw = AWNING[hsh(k, 3) % AWNING.length], sg = SIGN[hsh(k, 4) % SIGN.length];
-        const awShade = [aw[0] * 0.76, aw[1] * 0.76, aw[2] * 0.76], awSide = [aw[0] * 0.65, aw[1] * 0.65, aw[2] * 0.65];
+        const dx = B.x - A.x, dy = B.y - A.y, nx = wnx, ny = wny, inA = 0.08, aw = AWNING[hsh(k, 3) % AWNING.length], sg = SIGN[hsh(k, 4) % SIGN.length];
+        const awShade = setCol(_SC0, aw, 0.76), awSide = setCol(_SC1, aw, 0.65);
         const y0 = gTopRef + Math.min(3, fh * 0.92), out = Math.min(1.05, Math.max(0.55, roadD(wx + wnx * 1.5, wy + wny * 1.5) - 1.8));
         const p1 = b.v(A.x + nx * 0.05, y0, -(A.y + ny * 0.05), aw), p2 = b.v(B.x + nx * 0.05, y0, -(B.y + ny * 0.05), aw);
         const p3 = b.v(B.x + nx * out, y0 - 0.42, -(B.y + ny * out), aw), p4 = b.v(A.x + nx * out, y0 - 0.42, -(A.y + ny * out), aw);
-        idx[MAT.DETAIL].push(p1, p4, p3, p1, p3, p2); // (double-sided material)
+        idx[MAT.DETAIL].push6(p1, p4, p3, p1, p3, p2); // (double-sided material)
         // Front valance lip & side brackets for 3D awning thickness
         const v3 = b.v(B.x + nx * out, y0 - 0.56, -(B.y + ny * out), awShade), v4 = b.v(A.x + nx * out, y0 - 0.56, -(A.y + ny * out), awShade);
-        idx[MAT.DETAIL].push(p4, v4, v3, p4, v3, p3);
+        idx[MAT.DETAIL].push6(p4, v4, v3, p4, v3, p3);
         const w1 = b.v(A.x + nx * 0.05, y0 - 0.42, -(A.y + ny * 0.05), awSide), w2 = b.v(B.x + nx * 0.05, y0 - 0.42, -(B.y + ny * 0.05), awSide);
-        idx[MAT.DETAIL].push(p1, w1, p4, p2, p3, w2);
+        idx[MAT.DETAIL].push6(p1, w1, p4, p2, p3, w2);
         const s0 = y0 + 0.35, s1 = Math.min(top0 - 0.3, s0 + 0.8), fA = 0.1, fB = 0.9;
-        const sx = (f) => A.x + (B.x - A.x) * f + nx * inA, sy = (f) => A.y + (B.y - A.y) * f + ny * inA;
-        if (s1 > s0 + 0.3) quad(MAT.DETAIL, b.v(sx(fA), s0, -sy(fA), sg), b.v(sx(fB), s0, -sy(fB), sg), b.v(sx(fB), s1, -sy(fB), sg), b.v(sx(fA), s1, -sy(fA), sg));
+        const sAx = A.x + dx * fA + nx * inA, sAy = -(A.y + dy * fA + ny * inA), sBx = A.x + dx * fB + nx * inA, sBy = -(A.y + dy * fB + ny * inA);
+        if (s1 > s0 + 0.3) quad(MAT.DETAIL, b.v(sAx, s0, sAy, sg), b.v(sBx, s0, sBy, sg), b.v(sBx, s1, sBy, sg), b.v(sAx, s1, sAy, sg));
         // balconies on the upper storeys (up to four): a slab, a rail, now and then a pot of plants or flowers
-        const rc = RAIL[hsh(k, 10) % RAIL.length], slabC = [paint[0] * 0.86, paint[1] * 0.86, paint[2] * 0.86], under = [paint[0] * 0.6, paint[1] * 0.6, paint[2] * 0.6];
-        const P3 = (f, o, y) => [A.x + (B.x - A.x) * f + nx * o, y, -(A.y + (B.y - A.y) * f + ny * o)];
-        const Q = (p, q, r2, s2, c) => quad(MAT.DETAIL, b.v(...p, c), b.v(...q, c), b.v(...r2, c), b.v(...s2, c));
+        const rc = RAIL[hsh(k, 10) % RAIL.length], slabC = setCol(_SC0, paint, 0.86), under = setCol(_SC1, paint, 0.6);
+        const q3 = (f0, o0, y0, f1, o1, y1, f2, o2, y2, f3, o3, y3, c) => quad(
+          MAT.DETAIL,
+          b.v(A.x + dx * f0 + nx * o0, y0, -(A.y + dy * f0 + ny * o0), c),
+          b.v(A.x + dx * f1 + nx * o1, y1, -(A.y + dy * f1 + ny * o1), c),
+          b.v(A.x + dx * f2 + nx * o2, y2, -(A.y + dy * f2 + ny * o2), c),
+          b.v(A.x + dx * f3 + nx * o3, y3, -(A.y + dy * f3 + ny * o3), c),
+        );
         for (let s = 1; s < Math.min(storeys, 5) && L >= 2.6; s++) {
           if (hsh(k, 20 + s) % 100 < 22) continue; // not every floor has one
           const y = gTopRef + s * fh, o = 0.85, f0 = 0.06, f1 = 0.94;
-          Q(P3(f0, 0, y), P3(f1, 0, y), P3(f1, o, y), P3(f0, o, y), slabC); // floor (top)
-          Q(P3(f0, o, y - 0.14), P3(f1, o, y - 0.14), P3(f1, o, y), P3(f0, o, y), slabC); // its edge
-          Q(P3(f1, 0, y - 0.14), P3(f0, 0, y - 0.14), P3(f0, o, y - 0.14), P3(f1, o, y - 0.14), under); // underside (shaded)
-          Q(P3(f0, o, y), P3(f1, o, y), P3(f1, o, y + 0.95), P3(f0, o, y + 0.95), rc); // rail
-          Q(P3(f0, 0, y), P3(f0, o, y), P3(f0, o, y + 0.95), P3(f0, 0, y + 0.95), rc); Q(P3(f1, o, y), P3(f1, 0, y), P3(f1, 0, y + 0.95), P3(f1, o, y + 0.95), rc);
+          q3(f0, 0, y, f1, 0, y, f1, o, y, f0, o, y, slabC); // floor (top)
+          q3(f0, o, y - 0.14, f1, o, y - 0.14, f1, o, y, f0, o, y, slabC); // its edge
+          q3(f1, 0, y - 0.14, f0, 0, y - 0.14, f0, o, y - 0.14, f1, o, y - 0.14, under); // underside (shaded)
+          q3(f0, o, y, f1, o, y, f1, o, y + 0.95, f0, o, y + 0.95, rc); // rail
+          q3(f0, 0, y, f0, o, y, f0, o, y + 0.95, f0, 0, y + 0.95, rc);
+          q3(f1, o, y, f1, 0, y, f1, 0, y + 0.95, f1, o, y + 0.95, rc);
           if (hsh(k, 30 + s) % 100 < 55) { // plants on the rail + cascading bougainvillea vines
             const lc = LEAF[hsh(k, 40 + s) % LEAF.length], fl = hsh(k, 50 + s) % 100 < 30 ? BLOOM[hsh(k, 60 + s) % BLOOM.length] : lc;
             const pa = 0.15 + (hsh(k, 70 + s) % 40) / 100, pb = pa + 0.18 + (hsh(k, 80 + s) % 30) / 100;
-            Q(P3(pa, o + 0.05, y + 0.95), P3(pb, o + 0.05, y + 0.95), P3(pb, o + 0.08, y + 1.35), P3(pa, o + 0.08, y + 1.35), lc);
-            Q(P3(pa, o + 0.08, y + 1.35), P3(pb, o + 0.08, y + 1.35), P3(pb, o - 0.35, y + 1.4), P3(pa, o - 0.35, y + 1.4), fl);
+            q3(pa, o + 0.05, y + 0.95, pb, o + 0.05, y + 0.95, pb, o + 0.08, y + 1.35, pa, o + 0.08, y + 1.35, lc);
+            q3(pa, o + 0.08, y + 1.35, pb, o + 0.08, y + 1.35, pb, o - 0.35, y + 1.4, pa, o - 0.35, y + 1.4, fl);
             if (!opts.far && hsh(k, 52 + s) % 100 < 30) {
               const vc = BOUG[hsh(k, 54 + s) % BOUG.length], drop = 0.38 + (hsh(k, 56 + s) % 17) / 100;
-              Q(P3(pa, o + 0.06, y + 0.96 - drop), P3(pb, o + 0.06, y + 0.96 - drop), P3(pb, o + 0.08, y + 0.98), P3(pa, o + 0.08, y + 0.98), vc);
+              q3(pa, o + 0.06, y + 0.96 - drop, pb, o + 0.06, y + 0.96 - drop, pb, o + 0.08, y + 0.98, pa, o + 0.08, y + 0.98, vc);
             }
           }
         }
       } else if (detail && !opts.far && !(kh && i === front) && !bw?.has(i) && (mat === MAT.HOUSE || mat === MAT.APT) && h >= 4.0 && L >= 3.2 && a0 < 0.45 && roadD(wx + wnx * 2.5, wy + wny * 2.5) < 28) {
         // Lightweight 3D eaves, shallow balcony slabs/railings & window hoods on street-facing residential/mid-rise walls
-        const nx = wnx, ny = wny, eaveOut = Math.min(0.62, Math.max(0.35, roadD(wx + nx * 1.5, wy + ny * 1.5) - 2.0));
-        const P3 = (f, o, y) => [A.x + (B.x - A.x) * f + nx * o, y, -(A.y + (B.y - A.y) * f + ny * o)];
-        const Q = (p, q, r2, s2, c) => quad(MAT.DETAIL, b.v(...p, c), b.v(...q, c), b.v(...r2, c), b.v(...s2, c));
-        const ec = st === "house" ? NGOI[hsh(k, 91 + i) % NGOI.length] : [paint[0] * 0.85, paint[1] * 0.85, paint[2] * 0.85];
-        const ecDark = [ec[0] * 0.72, ec[1] * 0.72, ec[2] * 0.72];
+        const dx = B.x - A.x, dy = B.y - A.y, nx = wnx, ny = wny, eaveOut = Math.min(0.62, Math.max(0.35, roadD(wx + nx * 1.5, wy + ny * 1.5) - 2.0));
+        const q3 = (f0, o0, y0, f1, o1, y1, f2, o2, y2, f3, o3, y3, c) => quad(
+          MAT.DETAIL,
+          b.v(A.x + dx * f0 + nx * o0, y0, -(A.y + dy * f0 + ny * o0), c),
+          b.v(A.x + dx * f1 + nx * o1, y1, -(A.y + dy * f1 + ny * o1), c),
+          b.v(A.x + dx * f2 + nx * o2, y2, -(A.y + dy * f2 + ny * o2), c),
+          b.v(A.x + dx * f3 + nx * o3, y3, -(A.y + dy * f3 + ny * o3), c),
+        );
+        const ec = st === "house" ? NGOI[hsh(k, 91 + i) % NGOI.length] : setCol(_SC0, paint, 0.85);
+        const ecDark = setCol(_SC1, ec, 0.72);
         const yE = gTopRef + Math.min(3.1, fh * 0.92), ef0 = 0.08, ef1 = 0.92;
         if (hsh(k, 92 + i) % 100 < 72) {
-          Q(P3(ef0, 0.02, yE), P3(ef1, 0.02, yE), P3(ef1, eaveOut, yE - 0.22), P3(ef0, eaveOut, yE - 0.22), ec);
-          Q(P3(ef0, eaveOut, yE - 0.31), P3(ef1, eaveOut, yE - 0.31), P3(ef1, eaveOut, yE - 0.22), P3(ef0, eaveOut, yE - 0.22), ecDark);
+          q3(ef0, 0.02, yE, ef1, 0.02, yE, ef1, eaveOut, yE - 0.22, ef0, eaveOut, yE - 0.22, ec);
+          q3(ef0, eaveOut, yE - 0.31, ef1, eaveOut, yE - 0.31, ef1, eaveOut, yE - 0.22, ef0, eaveOut, yE - 0.22, ecDark);
         }
         if (st === "tube" || st === "house") { // Grounded Stone / Terrazzo Plinth Molding (0.50m tall, 0.07m out)
-          const plC = PLINTH[hsh(k, 94 + i) % PLINTH.length], plTop = [plC[0] * 0.78, plC[1] * 0.78, plC[2] * 0.78];
-          Q(P3(0.01, 0.07, wallBot), P3(0.99, 0.07, wallBot), P3(0.99, 0.07, gTopRef + 0.50), P3(0.01, 0.07, gTopRef + 0.50), plC);
-          Q(P3(0.01, 0.01, gTopRef + 0.50), P3(0.99, 0.01, gTopRef + 0.50), P3(0.99, 0.07, gTopRef + 0.50), P3(0.01, 0.07, gTopRef + 0.50), plTop);
+          const plC = PLINTH[hsh(k, 94 + i) % PLINTH.length], plTop = setCol(_SC2, plC, 0.78);
+          q3(0.01, 0.07, wallBot, 0.99, 0.07, wallBot, 0.99, 0.07, gTopRef + 0.50, 0.01, 0.07, gTopRef + 0.50, plC);
+          q3(0.01, 0.01, gTopRef + 0.50, 0.99, 0.01, gTopRef + 0.50, 0.99, 0.07, gTopRef + 0.50, 0.01, 0.07, gTopRef + 0.50, plTop);
         }
-        const rc = RAIL[hsh(k, 93 + i) % RAIL.length], slabC = [paint[0] * 0.86, paint[1] * 0.86, paint[2] * 0.86], under = [paint[0] * 0.62, paint[1] * 0.62, paint[2] * 0.62];
-        const shutC = SHUTTER[hsh(k, 110 + i) % SHUTTER.length], shutSide = [shutC[0] * 0.72, shutC[1] * 0.72, shutC[2] * 0.72];
-        const hoodC = NGOI[hsh(k, 115 + i) % NGOI.length], hoodUnder = [hoodC[0] * 0.68, hoodC[1] * 0.68, hoodC[2] * 0.68];
+        const rc = RAIL[hsh(k, 93 + i) % RAIL.length], slabC = setCol(_SC0, paint, 0.86), under = setCol(_SC1, paint, 0.62);
+        const shutC = SHUTTER[hsh(k, 110 + i) % SHUTTER.length], shutSide = setCol(_SC2, shutC, 0.72);
+        const hoodC = NGOI[hsh(k, 115 + i) % NGOI.length], hoodUnder = setCol(_SC3, hoodC, 0.68);
         for (let s = 1; s < Math.min(storeys, 4); s++) {
           const roll = hsh(k, 100 + i * 11 + s) % 100;
           const y = gTopRef + s * fh;
           if (roll < 42 && L >= 3.6) { // shallow 3D balcony slab + rail + optional bougainvillea cascade
             const o = 0.58, f0 = 0.14, f1 = 0.86;
-            Q(P3(f0, 0, y), P3(f1, 0, y), P3(f1, o, y), P3(f0, o, y), slabC);
-            Q(P3(f0, o, y - 0.12), P3(f1, o, y - 0.12), P3(f1, o, y), P3(f0, o, y), slabC);
-            Q(P3(f1, 0, y - 0.12), P3(f0, 0, y - 0.12), P3(f0, o, y - 0.12), P3(f1, o, y - 0.12), under);
-            Q(P3(f0, o, y), P3(f1, o, y), P3(f1, o, y + 0.88), P3(f0, o, y + 0.88), rc);
-            Q(P3(f0, 0, y), P3(f0, o, y), P3(f0, o, y + 0.88), P3(f0, 0, y + 0.88), rc);
-            Q(P3(f1, o, y), P3(f1, 0, y), P3(f1, 0, y + 0.88), P3(f1, o, y + 0.88), rc);
+            q3(f0, 0, y, f1, 0, y, f1, o, y, f0, o, y, slabC);
+            q3(f0, o, y - 0.12, f1, o, y - 0.12, f1, o, y, f0, o, y, slabC);
+            q3(f1, 0, y - 0.12, f0, 0, y - 0.12, f0, o, y - 0.12, f1, o, y - 0.12, under);
+            q3(f0, o, y, f1, o, y, f1, o, y + 0.88, f0, o, y + 0.88, rc);
+            q3(f0, 0, y, f0, o, y, f0, o, y + 0.88, f0, 0, y + 0.88, rc);
+            q3(f1, o, y, f1, 0, y, f1, 0, y + 0.88, f1, o, y + 0.88, rc);
             if ((st === "tube" || st === "house") && hsh(k, 120 + i * 7 + s) % 100 < 30) {
               const pa = 0.24, pb = 0.56, vc = BOUG[hsh(k, 124 + s) % BOUG.length], lc = LEAF[hsh(k, 125 + s) % LEAF.length];
               const drop = 0.35 + (hsh(k, 126 + s) % 20) / 100;
-              Q(P3(pa, o + 0.04, y + 0.86), P3(pb, o + 0.04, y + 0.86), P3(pb, o + 0.04, y + 1.14), P3(pa, o + 0.04, y + 1.14), lc);
-              Q(P3(pa, o + 0.06, y + 0.88 - drop), P3(pb, o + 0.06, y + 0.88 - drop), P3(pb, o + 0.06, y + 0.90), P3(pa, o + 0.06, y + 0.90), vc);
+              q3(pa, o + 0.04, y + 0.86, pb, o + 0.04, y + 0.86, pb, o + 0.04, y + 1.14, pa, o + 0.04, y + 1.14, lc);
+              q3(pa, o + 0.06, y + 0.88 - drop, pb, o + 0.06, y + 0.88 - drop, pb, o + 0.06, y + 0.90, pa, o + 0.06, y + 0.90, vc);
             }
           } else if (roll < 78) { // 3D louvered shutters flanking window bays + pitched terracotta mini-hoods
             const nBays = L >= 5.4 ? 2 : 1, sw = 0.32 / L, wSpan = Math.min(0.24, 0.95 / L);
@@ -525,18 +616,18 @@ export function buildings(rows, ground = () => 0, opts = {}) {
               const fc = nBays === 1 ? 0.5 : (bIdx === 0 ? 0.30 : 0.70);
               const l0 = Math.max(0.05, fc - wSpan - sw), l1 = Math.max(0.06, fc - wSpan);
               const r0 = Math.min(0.94, fc + wSpan), r1 = Math.min(0.95, fc + wSpan + sw);
-              Q(P3(l0, 0.09, yw0), P3(l1, 0.09, yw0), P3(l1, 0.09, yw1), P3(l0, 0.09, yw1), shutC);
-              Q(P3(l1, 0.02, yw0), P3(l1, 0.09, yw0), P3(l1, 0.09, yw1), P3(l1, 0.02, yw1), shutSide);
-              Q(P3(r0, 0.09, yw0), P3(r1, 0.09, yw0), P3(r1, 0.09, yw1), P3(r0, 0.09, yw1), shutC);
-              Q(P3(r0, 0.09, yw0), P3(r0, 0.02, yw0), P3(r0, 0.02, yw1), P3(r0, 0.09, yw1), shutSide);
-              Q(P3(l0, 0.02, yw1 + 0.06), P3(r1, 0.02, yw1 + 0.06), P3(r1, 0.22, yw1 - 0.04), P3(l0, 0.22, yw1 - 0.04), hoodC);
-              Q(P3(r1, 0.02, yw1 - 0.04), P3(l0, 0.02, yw1 - 0.04), P3(l0, 0.22, yw1 - 0.04), P3(r1, 0.22, yw1 - 0.04), hoodUnder);
+              q3(l0, 0.09, yw0, l1, 0.09, yw0, l1, 0.09, yw1, l0, 0.09, yw1, shutC);
+              q3(l1, 0.02, yw0, l1, 0.09, yw0, l1, 0.09, yw1, l1, 0.02, yw1, shutSide);
+              q3(r0, 0.09, yw0, r1, 0.09, yw0, r1, 0.09, yw1, r0, 0.09, yw1, shutC);
+              q3(r0, 0.09, yw0, r0, 0.02, yw0, r0, 0.02, yw1, r0, 0.09, yw1, shutSide);
+              q3(l0, 0.02, yw1 + 0.06, r1, 0.02, yw1 + 0.06, r1, 0.22, yw1 - 0.04, l0, 0.22, yw1 - 0.04, hoodC);
+              q3(r1, 0.02, yw1 - 0.04, l0, 0.02, yw1 - 0.04, l0, 0.22, yw1 - 0.04, r1, 0.22, yw1 - 0.04, hoodUnder);
             }
             if ((st === "tube" || st === "house") && hsh(k, 121 + i * 7 + s) % 100 < 30) {
               const pa = 0.36, pb = 0.64, vc = BOUG[hsh(k, 128 + s) % BOUG.length], lc = LEAF[hsh(k, 129 + s) % LEAF.length];
               const drop = 0.35 + (hsh(k, 130 + s) % 20) / 100;
-              Q(P3(pa, 0.10, yw0), P3(pb, 0.10, yw0), P3(pb, 0.10, yw0 + 0.18), P3(pa, 0.10, yw0 + 0.18), lc);
-              Q(P3(pa, 0.12, yw0 - drop), P3(pb, 0.12, yw0 - drop), P3(pb, 0.12, yw0 + 0.04), P3(pa, 0.12, yw0 + 0.04), vc);
+              q3(pa, 0.10, yw0, pb, 0.10, yw0, pb, 0.10, yw0 + 0.18, pa, 0.10, yw0 + 0.18, lc);
+              q3(pa, 0.12, yw0 - drop, pb, 0.12, yw0 - drop, pb, 0.12, yw0 + 0.04, pa, 0.12, yw0 + 0.04, vc);
             }
           }
         }
@@ -552,20 +643,22 @@ export function buildings(rows, ground = () => 0, opts = {}) {
             : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
       const baseV = b.n;
       for (const p of pts) b.v(p.x, top0, -p.y, rc0);
-      if (opts.far) idx[MAT.ROOF].push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3); // (the box's roof: as farRow)
-      else for (const [a, c, d] of ShapeUtils.triangulateShape(pts, [])) idx[MAT.ROOF].push(baseV + a, baseV + c, baseV + d);
+      if (opts.far) idx[MAT.ROOF].push6(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3); // (the box's roof: as farRow)
+      else if (m === 3) idx[MAT.ROOF].push3(baseV, baseV + 1, baseV + 2);
+      else if (convex4) idx[MAT.ROOF].push6(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
+      else for (const [a, c, d] of ShapeUtils.triangulateShape(pts, [])) idx[MAT.ROOF].push3(baseV + a, baseV + c, baseV + d);
       if (detail && (st === "mid" || st === "tower" || st === "tube" || st === "house")) { // a parapet: outer and inner faces
-        const ph = st === "tube" || st === "house" ? 0.7 : 1.1, pc = [paint[0] * 0.93, paint[1] * 0.93, paint[2] * 0.93];
+        const ph = st === "tube" || st === "house" ? 0.7 : 1.1, pc = setCol(_SC0, paint, 0.93);
         for (let i = 0; i < m; i++) {
           const A = pts[i], B = pts[(i + 1) % m];
           const a = b.v(A.x, top0, -A.y, pc), c = b.v(B.x, top0, -B.y, pc), d = b.v(B.x, top0 + ph, -B.y, pc), e = b.v(A.x, top0 + ph, -A.y, pc);
-          idx[MAT.DETAIL].push(a, c, d, a, d, e);
+          idx[MAT.DETAIL].push6(a, c, d, a, d, e);
         }
       }
       if (detail && st === "tube" && eavesH >= 9 && box.L >= 7 && hsh(k, 11) % 100 < 60) { // a stair head ("tum") at the back of the roof
         const tl = Math.min(3.2, box.L * 0.3), tw = Math.min(box.W - 0.6, 3.4), th = 2.4, ax = box.cx - box.ux * (box.L / 2 - tl / 2 - 0.4) * (hsh(k, 12) % 2 ? 1 : -1), ay = box.cy - box.uy * (box.L / 2 - tl / 2 - 0.4) * (hsh(k, 12) % 2 ? 1 : -1);
         const c4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s1, s2]) => [ax + box.ux * s1 * tl / 2 - box.uy * s2 * tw / 2, ay + box.uy * s1 * tl / 2 + box.ux * s2 * tw / 2]);
-        const tc = [paint[0] * 0.95, paint[1] * 0.95, paint[2] * 0.95], tr = ROOF_FLAT[hsh(k, 13) % ROOF_FLAT.length];
+        const tc = setCol(_SC0, paint, 0.95), tr = ROOF_FLAT[hsh(k, 13) % ROOF_FLAT.length];
         for (let q = 0; q < 4; q++) { const [p0, p1] = [c4[q], c4[(q + 1) % 4]]; quad(MAT.DETAIL, b.v(p0[0], top0, -p0[1], tc), b.v(p1[0], top0, -p1[1], tc), b.v(p1[0], top0 + th, -p1[1], tc), b.v(p0[0], top0 + th, -p0[1], tc)); }
         quad(MAT.DETAIL, ...c4.map((p) => b.v(p[0], top0 + th, -p[1], tr)));
       }
@@ -576,8 +669,8 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     } else {
       // polygon-clipped pitched roof (roofs.js): exact sloped walls via wallTop(), planar faces triangulated via ShapeUtils
       const rc = tag?.roofColour ? hex3(tag.roofColour) : roof === "ngoi" || roof === "hip" ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length];
-      const fascC = [rc[0] * 0.72, rc[1] * 0.72, rc[2] * 0.72];
-      const wallC = [paint[0] * 0.95, paint[1] * 0.95, paint[2] * 0.95];
+      const fascC = setCol(_SC0, rc, 0.72);
+      const wallC = setCol(_SC1, paint, 0.95);
       const tonU = roof === "ton" || roof === "tonlow"; // sheet ridges run down the slope (u = 1000 + upSlope); tile rows across (u = along)
       for (let i = 0; i < m; i++) {
         const A = pts[i], B = pts[(i + 1) % m];
@@ -586,7 +679,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         const wnx = L > 1e-6 ? dy / L : 0, wny = L > 1e-6 ? -dx / L : 0;
         if (tops.length === 3 && tops[0][1] <= 0.03 && tops[2][1] <= 0.03 && tops[1][1] > 0.03) {
           const [t1, h1] = tops[1];
-          idx[MAT.ROOF].push(
+          idx[MAT.ROOF].push3(
             b.v(A.x, top0, -A.y, wallC),
             b.v(B.x, top0, -B.y, wallC),
             b.v(A.x + t1 * dx, top0 + h1, -(A.y + t1 * dy), wallC),
@@ -648,24 +741,26 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         }
         if (np === 3) {
           const cr = (poly[1][0] - poly[0][0]) * (poly[2][1] - poly[0][1]) - (poly[1][1] - poly[0][1]) * (poly[2][0] - poly[0][0]);
-          if (cr >= 0) idx[MAT.PITCH].push(baseV, baseV + 1, baseV + 2);
-          else idx[MAT.PITCH].push(baseV, baseV + 2, baseV + 1);
+          if (cr >= 0) idx[MAT.PITCH].push3(baseV, baseV + 1, baseV + 2);
+          else idx[MAT.PITCH].push3(baseV, baseV + 2, baseV + 1);
         } else if (np === 4) {
           const c0 = (poly[1][0] - poly[0][0]) * (poly[2][1] - poly[1][1]) - (poly[1][1] - poly[0][1]) * (poly[2][0] - poly[1][0]);
           const c1 = (poly[2][0] - poly[1][0]) * (poly[3][1] - poly[2][1]) - (poly[2][1] - poly[1][1]) * (poly[3][0] - poly[2][0]);
           const c2 = (poly[3][0] - poly[2][0]) * (poly[0][1] - poly[3][1]) - (poly[3][1] - poly[2][1]) * (poly[0][0] - poly[3][0]);
           const c3 = (poly[0][0] - poly[3][0]) * (poly[1][1] - poly[0][1]) - (poly[0][1] - poly[3][1]) * (poly[1][0] - poly[0][0]);
           if (c0 > 0 && c1 > 0 && c2 > 0 && c3 > 0) {
-            idx[MAT.PITCH].push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
+            idx[MAT.PITCH].push6(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
           } else if (c0 < 0 && c1 < 0 && c2 < 0 && c3 < 0) {
-            idx[MAT.PITCH].push(baseV, baseV + 2, baseV + 1, baseV, baseV + 3, baseV + 2);
+            idx[MAT.PITCH].push6(baseV, baseV + 2, baseV + 1, baseV, baseV + 3, baseV + 2);
           } else {
-            const contour = poly.map(([px, py]) => new Vector2(px, py));
-            for (const [ia, ic, id] of ShapeUtils.triangulateShape(contour, [])) idx[MAT.PITCH].push(baseV + ia, baseV + ic, baseV + id);
+            const contour = [];
+            for (let i = 0; i < np; i++) contour.push(getContourPt(i).set(poly[i][0], poly[i][1]));
+            for (const [ia, ic, id] of ShapeUtils.triangulateShape(contour, [])) idx[MAT.PITCH].push3(baseV + ia, baseV + ic, baseV + id);
           }
         } else {
-          const contour = poly.map(([px, py]) => new Vector2(px, py));
-          for (const [ia, ic, id] of ShapeUtils.triangulateShape(contour, [])) idx[MAT.PITCH].push(baseV + ia, baseV + ic, baseV + id);
+          const contour = [];
+          for (let i = 0; i < np; i++) contour.push(getContourPt(i).set(poly[i][0], poly[i][1]));
+          for (const [ia, ic, id] of ShapeUtils.triangulateShape(contour, [])) idx[MAT.PITCH].push3(baseV + ia, baseV + ic, baseV + id);
         }
       }
     }
@@ -674,11 +769,11 @@ export function buildings(rows, ground = () => 0, opts = {}) {
   });
   if (metaOnly) {
     const o = { n, tanks, kit, blocks, styles, bounds: n ? { minX, maxX, minZ, maxZ } : null };
-    if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep && !!sc?.far, false), n };
+    if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep && !!sc?.far, false, false), n };
     return o;
   }
-  const o = { ...pack(b, idx, keep, keep), n, tanks, kit, blocks, styles };
-  if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep && !!sc?.far, false), n };
+  const o = { ...pack(b, idx, keep, keep, false), n, tanks, kit, blocks, styles };
+  if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep && !!sc?.far, false, false), n };
   return o;
 }
 /** A Buf and its index lists by material → {position, color, uv, kitc, index, groups}. */
@@ -800,7 +895,7 @@ export function polygonBorders(rows, topColour, sideColour, topLift, botLift, wi
   return b.out(false, false, true);
 }
 
-/** Ribbons along lines: rows [cls, x0, y0, …]; style(cls, row) → {w (m), c ("#hex"), lift}. Quads per segment; uv in metres. */
+/** Ribbons along lines: rows [cls, x0, y0, …]; style(cls, row) → {w (m), c ("#hex"), lift, ground?, bridge?, bridgeLift?, wBase?, bridgeEl?}. */
 export function ribbons(rows, style, ground = () => 0) {
   let segs = 0;
   for (const row of rows) if (row.length >= 5) segs += ((row.length - 1) >> 1) - 1;
@@ -808,16 +903,21 @@ export function ribbons(rows, style, ground = () => 0) {
   for (const row of rows) {
     const s = style(row[0], row);
     if (!s) continue;
-    const c = hex3(s.c), hw = s.w / 2, V = (x, y, g) => b.v(x, g, -y, c, x, y); // uv = metres
+    const c = hex3(s.c), gFn = s.ground || ground, bl = s.bridgeLift || null;
+    const wBase = s.wBase ?? s.w, wBr = s.bridgeW ?? s.w;
+    const bel = s.bridgeEl ?? Math.min(wBase * 0.25, 1.2);
     for (let i = 1; i + 3 < row.length; i += 2) {
       const x0 = row[i], y0 = row[i + 1], x1 = row[i + 2], y1 = row[i + 3];
       const L = Math.hypot(x1 - x0, y1 - y0);
       if (L < 0.01) continue;
-      const hw = s.w / 2;
-      const q = ribbonCorners(x0, y0, x1, y1, hw, ground);
-      const a = V(q[0], q[1], q[2] + s.lift), d = V(q[3], q[4], q[5] + s.lift);
-      const e = V(q[6], q[7], q[8] + s.lift), f = V(q[9], q[10], q[11] + s.lift);
-      b.i.push(a, d, e, a, e, f);
+      const onBr = !!s.bridge || (!!bl && (bl(x0, y0) > 0.05 || bl(x1, y1) > 0.05 || bl((x0 + x1) * 0.5, (y0 + y1) * 0.5) > 0.05));
+      const hw = (onBr ? wBr : s.w) / 2;
+      const q = onBr ? bridgeRibbonCorners(x0, y0, x1, y1, hw, bel, gFn) : ribbonCorners(x0, y0, x1, y1, hw, gFn);
+      const a = b.v(q[0], q[2] + s.lift, -q[1], c, q[0], q[1]);
+      const d = b.v(q[3], q[5] + s.lift, -q[4], c, q[3], q[4]);
+      const e = b.v(q[6], q[8] + s.lift, -q[7], c, q[6], q[7]);
+      const f = b.v(q[9], q[11] + s.lift, -q[10], c, q[9], q[10]);
+      b.i.push6(a, d, e, a, e, f);
     }
   }
   return b.out(false, false, true);
@@ -852,8 +952,9 @@ export function inside(row, x, y, from = 0) {
  * Zebra crossings (G1.5) & QCVN 41:2019 stop bars (7.1): where two or more street pieces meet (shared end points,
  * classes <= 4), across each main street (class <= 3) a few metres back from the junction.
  */
-export function zebras(roads, width, ground = () => 0) {
-  return zebraBands(zebraSpots(roads, width), ground);
+export function zebras(roads, width, ground = () => 0, skipSpot = null) {
+  const spots = zebraSpots(roads, width);
+  return zebraBands(skipSpot ? spots.filter((z) => !skipSpot(z)) : spots, ground);
 }
 
 function pushExactQuad(b, ax, ay, bx, by, cx, cy, dx, dy, c, lift, ground) {
@@ -989,14 +1090,14 @@ function pushArrow93(b, cx, cy, ux, uy, turnSide, col, lift, ground) {
  * QCVN 41:2019 lane markings, edge lines (3.1), directional arrows (9.3), pedestrian-ahead diamonds (7.6),
  * and black-white painted kerbs (`bó vỉa sơn trắng đen`) along fitted road rows [cls, x0, y0, ...].
  */
-export function markings(rows, lanes, ground = () => 0) {
+export function markings(rows, lanes, ground = () => 0, rowGround = null) {
   const b = new Buf(false, false, true, Math.max(256, (rows?.length || 0) * 18));
   const YEL = hex3("#f3c948"), WHITE = hex3("#f1efe6"), EDGE = hex3("#eae8df");
   const KERB_BLK = hex3("#232629"), KERB_WHT = hex3("#ebe8dd");
   const mLift = PAVE.mark, kLift = PAVE.kerb + 0.004;
   const tmp = [0, 0, 0], tmp2 = [0, 0, 0];
 
-  const emitLineSegs = (lineRow, hw, col, lift, s0, s1) => {
+  const emitLineSegs = (lineRow, hw, col, lift, s0, s1, rg) => {
     if (s1 <= s0 + 0.5) return;
     const pts = [];
     let d = 0;
@@ -1039,25 +1140,26 @@ export function markings(rows, lanes, ground = () => 0) {
       }
       const lx = px + nx * scale, ly = py + ny * scale;
       const rx = px - nx * scale, ry = py - ny * scale;
-      const curL = b.v(lx, ground(lx, ly) + lift, -ly, col, lx, ly);
-      const curR = b.v(rx, ground(rx, ry) + lift, -ry, col, rx, ry);
+      const curL = b.v(lx, rg(lx, ly) + lift, -ly, col, lx, ly);
+      const curR = b.v(rx, rg(rx, ry) + lift, -ry, col, rx, ry);
       if (prevL >= 0) b.i.push(prevL, prevR, curR, prevL, curR, curL);
       prevL = curL; prevR = curR;
     }
   };
 
-  const emitDashed = (lineRow, hw, col, dash, gap, s0, s1) => {
+  const emitDashed = (lineRow, hw, col, dash, gap, s0, s1, rg) => {
     const p = pathOf(lineRow, 1);
     for (let d = s0; d + dash < s1 && d < p.len; d += dash + gap) {
       along(p, d, tmp);
       along(p, Math.min(s1, d + dash), tmp2);
-      pushRibbonQuad(b, tmp[0], tmp[1], tmp2[0], tmp2[1], hw, col, mLift, ground);
+      pushRibbonQuad(b, tmp[0], tmp[1], tmp2[0], tmp2[1], hw, col, mLift, rg);
     }
   };
 
   for (const row of rows || []) {
     const c = row[0], w = row.w ?? ROAD_W[c];
     if (c > 3 || w < 5) continue;
+    const rg = rowGround ? rowGround(row) : ground;
     const [f, bk] = lanes(row), n = f + bk;
     const p = pathOf(row, 1);
     const appEnd = c <= 1 && p.len > 40 ? 9 : 0;
@@ -1068,7 +1170,7 @@ export function markings(rows, lanes, ground = () => 0) {
       if (centre && c <= 1 && n >= 4) {
         // Vạch 1.3 double solid yellow centerline
         for (const doff of [-0.13, 0.13]) {
-          emitLineSegs(offsetRow(row, o + doff), 0.062, YEL, mLift, 0, p.len);
+          emitLineSegs(offsetRow(row, o + doff), 0.062, YEL, mLift, 0, p.len, rg);
         }
         continue;
       }
@@ -1077,21 +1179,21 @@ export function markings(rows, lanes, ground = () => 0) {
       const col = centre ? YEL : WHITE;
       const dash = 3, gap = centre ? 6 : 6.5;
       if (centre && (c <= 1 || (c === 2 && n >= 4))) {
-        emitLineSegs(line, hw, col, mLift, 0, p.len);
+        emitLineSegs(line, hw, col, mLift, 0, p.len, rg);
       } else {
         if (appEnd > 0) {
-          emitLineSegs(line, hw, col, mLift, 1.5, appEnd);
-          emitLineSegs(line, hw, col, mLift, p.len - appEnd, p.len - 1.5);
+          emitLineSegs(line, hw, col, mLift, 1.5, appEnd, rg);
+          emitLineSegs(line, hw, col, mLift, p.len - appEnd, p.len - 1.5, rg);
         }
-        emitDashed(line, hw, col, dash, gap, appEnd > 0 ? appEnd + 2 : 2, p.len - (appEnd > 0 ? appEnd + 2 : 0));
+        emitDashed(line, hw, col, dash, gap, appEnd > 0 ? appEnd + 2 : 2, p.len - (appEnd > 0 ? appEnd + 2 : 0), rg);
       }
     }
 
     // 2. Vạch 3.1 continuous white carriageway edge lines on primary/trunk boulevards (c <= 1, w >= 10)
     if (c <= 1 && w >= 10 && p.len > w + 6) {
       const eOff = w / 2 - 0.22, trim = w * 0.5 + 1.8;
-      emitLineSegs(offsetRow(row, eOff), 0.065, EDGE, mLift, trim, p.len - trim);
-      emitLineSegs(offsetRow(row, -eOff), 0.065, EDGE, mLift, trim, p.len - trim);
+      emitLineSegs(offsetRow(row, eOff), 0.065, EDGE, mLift, trim, p.len - trim, rg);
+      emitLineSegs(offsetRow(row, -eOff), 0.065, EDGE, mLift, trim, p.len - trim, rg);
     }
 
     // 3. Vạch 9.3 directional arrows & Vạch 7.6 pedestrian-ahead diamonds on major street approaches
@@ -1103,14 +1205,14 @@ export function markings(rows, lanes, ground = () => 0) {
         for (let li = 0; li < f; li++) {
           const lo = w / 2 - (bk + li + 0.5) * (w / n);
           const turnSide = f >= 2 && li === f - 1 ? 1 : 0;
-          pushArrow93(b, tmp[0] - uy * lo, tmp[1] + ux * lo, ux, uy, turnSide, WHITE, mLift, ground);
+          pushArrow93(b, tmp[0] - uy * lo, tmp[1] + ux * lo, ux, uy, turnSide, WHITE, mLift, rg);
         }
         if (c <= 1 && w >= 10 && p.len >= 48) {
           const dOff = w * 0.5 + 15.5;
           along(p, p.len - dOff, tmp);
           const dux = Math.cos(tmp[2]), duy = Math.sin(tmp[2]);
           const dlo = w / 2 - (bk + Math.min(f - 1, Math.floor(f / 2)) + 0.5) * (w / n);
-          pushDiamond76(b, tmp[0] - duy * dlo, tmp[1] + dux * dlo, dux, duy, WHITE, mLift, ground);
+          pushDiamond76(b, tmp[0] - duy * dlo, tmp[1] + dux * dlo, dux, duy, WHITE, mLift, rg);
         }
       }
       if (bk > 0 && sOff < p.len - 6) {
@@ -1119,14 +1221,14 @@ export function markings(rows, lanes, ground = () => 0) {
         for (let li = 0; li < bk; li++) {
           const lo = w / 2 - (li + 0.5) * (w / n);
           const turnSide = bk >= 2 && li === 0 ? 1 : 0;
-          pushArrow93(b, tmp[0] - uy * lo, tmp[1] + ux * lo, ux, uy, turnSide, WHITE, mLift, ground);
+          pushArrow93(b, tmp[0] - uy * lo, tmp[1] + ux * lo, ux, uy, turnSide, WHITE, mLift, rg);
         }
         if (c <= 1 && w >= 10 && p.len >= 48) {
           const dOff = w * 0.5 + 15.5;
           along(p, dOff, tmp);
           const dux = -Math.cos(tmp[2]), duy = -Math.sin(tmp[2]);
           const dlo = w / 2 - (Math.floor(bk / 2) + 0.5) * (w / n);
-          pushDiamond76(b, tmp[0] - duy * dlo, tmp[1] + dux * dlo, dux, duy, WHITE, mLift, ground);
+          pushDiamond76(b, tmp[0] - duy * dlo, tmp[1] + dux * dlo, dux, duy, WHITE, mLift, rg);
         }
       }
     }
@@ -1149,7 +1251,7 @@ export function markings(rows, lanes, ground = () => 0) {
             const o = sd * kOff;
             const ax = tmp[0] - u0y * o, ay = tmp[1] + u0x * o;
             const bx = tmp2[0] - u1y * o, by = tmp2[1] + u1x * o;
-            pushSegQuad(b, ax, ay, bx, by, 0.155, cCol, kLift, ground);
+            pushSegQuad(b, ax, ay, bx, by, 0.155, cCol, kLift, rg);
           }
         }
       };

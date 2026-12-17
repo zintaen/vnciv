@@ -21,7 +21,8 @@ export const kitDy = (name) => Math.max(0, -(kitInfo(name)?.min?.[1] ?? 0));
 // a lit window's glow at full night (was 1.15: through the bloom whole blocks turned into white blobs)
 const WINDOW_GLOW = 0.6;
 register("scene", { id: "houses", order: 200, pause: true, build(w) {
-  const { C, half, occ, allB, ground, scene, camera, keep, aniso, texUse } = w;
+  const { C, half, occ, allB, ground, baseGround, scene, camera, keep, aniso, texUse } = w;
+  const gnd = baseGround || ground;
   // buildings: one mesh, a material per group (facade atlases lit at night, roofs)
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(250, (half * 2) / 12), tiles = new Map(); // (≈250 m: finer culling)
@@ -99,7 +100,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   let farM = null;
   try {
     for (const rows of tileRows) {
-      const b = buildings(rows, ground, { ...bopt, farInto: farAccum, metaOnly: true }); // (the far boxes + tile metadata; near geometry built lazily on demand)
+      const b = buildings(rows, gnd, { ...bopt, farInto: farAccum, metaOnly: true }); // (the far boxes + tile metadata; near geometry built lazily on demand)
       bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v);
       for (const o of b.kit) bgeo.kit.push(o);
       for (const o of b.blocks) bgeo.blocks.push(o);
@@ -142,7 +143,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     }
   }
   function buildTile(t, lazyScratch, D, Dd) {
-    const b = buildings(t.rows, ground, { ...bopt, scratch: lazyScratch });
+    const b = buildings(t.rows, gnd, { ...bopt, scratch: lazyScratch });
     const bg = geo(b, false);
     bg.computeBoundingBox();
     const c = bg.boundingBox.getCenter(new Vector3()).setY(0);

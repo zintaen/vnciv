@@ -33,7 +33,7 @@ import { polyGrid, segGrid, surfaceOf, rowEdges, PAVE, SIDEWALK } from "../../..
 import { createSharedSim } from "../../../core/simclient.js";
 import { free, hashStr } from "../../../core/util.js";
 import { densify } from "../landmarks.js";
-import { detectOsmBridges, bridgeStructures } from "../world/bridges.js";
+import { detectOsmBridges, bridgeStructures, BRIDGE_SIDEWALK } from "../world/bridges.js";
 
 /** Draw / simulate ranges (map units): tiles within `r` are drawn (dropped past 1.3 × r), sims within `sim`. */
 export const RANGE = { r: 6, sim: 2.5 };
@@ -187,7 +187,7 @@ export function createDetail(o) {
     };
     const hl = o.half(), ramp = !hl ? () => LIFT : (x, y) => { const [lx, ly] = f.toL(x + ox, y + oy); return LIFT * Math.max(0, Math.min(1, (Math.max(Math.abs(lx), Math.abs(ly)) - hl) / LIFT_RAMP)); };
     const baseLift = (x, y) => gr(x, y) + ramp(x, y), g = new Group();
-    let bridgeLift = null, tileBridges = null;
+    let bridgeLift = null, tileBridges = null, br = null;
     if (p.core?.ways?.some((w) => (w[2] & 8) !== 0)) {
       try {
         const tileCore = decodeRoads(p.core);
@@ -195,27 +195,36 @@ export function createDetail(o) {
         e.wet ??= [polyGrid(p.water || []), segGrid((p.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)];
         const tileLand = p.land?.length ? polyGrid(p.land) : null;
         const tileSp = { wet: (x, y) => (e.wet[0].inside(x, y) >= 0 && !(tileLand && tileLand.inside(x, y) >= 0)) || e.wet[1].clear(x, y, 1) < 0 };
-        const br = detectOsmBridges({ roads: p.roads, edges: tileEdges, coreRoads: tileCore }, baseLift, null, tileSp);
+        br = detectOsmBridges({ roads: p.roads, edges: tileEdges, coreRoads: tileCore }, baseLift, null, tileSp);
         if (br.hasBridges) {
           bridgeLift = br.lift;
           tileBridges = br.bridges;
-          const prevRoads = p.roads;
-          const nextRoads = densify(prevRoads, bridgeLift);
-          for (let i = 0; i < nextRoads.length; i++) {
-            if (nextRoads[i] !== prevRoads[i] && prevRoads[i].ln) nextRoads[i].ln = prevRoads[i].ln;
-          }
-          p.roads = nextRoads;
+          p.roads = densify(p.roads, bridgeLift, 8, (r) => br.liftFor(r));
           e.rg = null; e.FR = null; e.surf = null;
         }
       } catch { /* older or malformed tile core */ }
     }
+    const rgCache = new Map();
+    const rowGround = (row) => {
+      const rl = br?.hasBridges ? br.liftFor(row) : null;
+      if (!rl) return baseLift;
+      let fn = rgCache.get(rl);
+      if (!fn) { fn = (x, y) => baseLift(x, y) + rl(x, y); rgCache.set(rl, fn); }
+      return fn;
+    };
     const lift = bridgeLift ? (x, y) => baseLift(x, y) + bridgeLift(x, y) : baseLift;
     g.visible = false;
     e.ramp = ramp;
     e.brLift = bridgeLift;
     g.position.set(ox, 0, -oy);
     e.g = g; e.fa = 0; e.lift = lift;
-    const sf = (x, y) => (e.surf ??= surfaceOf(p.roads, lift, { width: D.widthOf, off: (u, v) => -ramp(u, v) - (bridgeLift ? bridgeLift(u, v) : 0) }))(x, y); // (poles, lamps and street trees stand on the sidewalk as drawn)
+    const sf = (x, y) => (e.surf ??= surfaceOf(p.roads, baseLift, {
+      width: D.widthOf,
+      groundFor: rowGround,
+      walkOf: (c, row) => (br?.isBridgeRow?.(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)),
+      bridgeLift: br?.hasBridges ? (row) => br.liftFor(row) : null,
+      off: (u, v) => -ramp(u, v),
+    }))(x, y); // (poles, lamps and street trees stand on the sidewalk as drawn)
     yield "ground";
     // streets: sidewalk band, kerb, carriageway, markings (the scenes' widths and colours)
     // (o.roadK: the atlas's 2.5D world draws its streets wider than true, as the 2D map's roads; the role-play true)
@@ -240,16 +249,21 @@ export function createDetail(o) {
       }
       yield "bridges";
     }
+    const brRowLift = (row) => br?.liftFor?.(row) || null;
+    const isBrRow = (row) => !!br?.isBridgeRow?.(row);
     const RS = 400; // (road rows a slice)
     for (let i = 0; i < p.roads.length; i += RS) {
       const rs = p.roads.slice(i, i + RS);
-      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: wOf(row) + SIDEWALK(c), c: WALK, lift: PAVE.walk }), lift), mats.layer.walk); yield "walk";
-      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: wOf(row) + 0.7, c: KERB, lift: PAVE.kerb }), lift), mats.layer.kerb); yield "kerb";
-      add(ribbons(rs, (c, row) => ({ ...st(c, row), lift: PAVE.road(c) }), lift), mats.layer.road); yield "road";
+      add(ribbons(rs, (c, row) => { const w = wOf(row); return c >= 5 ? null : { w: w + (isBrRow(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)), wBase: w, c: WALK, lift: PAVE.walk, ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.walk); yield "walk";
+      add(ribbons(rs, (c, row) => { const w = wOf(row); return c >= 5 ? null : { w: w + 0.7, wBase: w, c: KERB, lift: PAVE.kerb, ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.kerb); yield "kerb";
+      add(ribbons(rs, (c, row) => { const s = st(c, row); return { ...s, wBase: s.w, lift: PAVE.road(c), ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.road); yield "road";
     }
     yield "dashes";
-    add(markings(p.roads, (row) => row.ln || [1, 1], lift), mats.layer.mark); yield "marks";
-    if (p.zebras?.length) add(zebraBands(p.zebras, lift), mats.layer.mark); // (tiles.js plan: mapped crossings, inferred at signals)
+    add(markings(p.roads, (row) => row.ln || [1, 1], baseLift, rowGround), mats.layer.mark); yield "marks";
+    if (p.zebras?.length) {
+      const gZebras = bridgeLift ? p.zebras.filter((z) => !(bridgeLift(z.x, z.y) > 0.4)) : p.zebras;
+      if (gZebras.length) add(zebraBands(gZebras, baseLift), mats.layer.mark); // (tiles.js plan: mapped crossings, inferred at signals)
+    }
     yield "zebras";
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
     // style's guess), a slice of rows at a time, merged into one mesh

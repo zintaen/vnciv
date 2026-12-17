@@ -15,7 +15,8 @@ import { vnParts, now as clockNow } from "../../../core/clock.js";
 import { free } from "../../../core/util.js";
 
 register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife: 955 }, build(w) {
-  const { ground, scene, camera, renderer, disposables, tile, treeR: r, tgs, treeAt } = w;
+  const { ground, baseGround, scene, camera, renderer, disposables, tile, treeR: r, tgs, treeAt } = w;
+  const gnd = baseGround || ground;
   const month = vnParts(clockNow()).m, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
   const GREEN_FOL = ["#5fa342", "#4b8b38", "#6bb34a", "#427d32"].map(hex3);
@@ -89,7 +90,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
       const tt = tileOf.get(`${Math.floor(cx / tile)},${Math.floor(cy / tile)}|${k}`);
       const list = catalogTrees(), tn = tt ? modelOf(tt) : (list.length ? list[k % list.length] : null);
       const [h, r] = tn ? crown(tn, k) : [6.7, 6]; // (no catalog yet: any kind may come, so a crown at the camera's height)
-      out.push([cx, ground(cx, cy) + h, cy, r, k]);
+      out.push([cx, gnd(cx, cy) + h, cy, r, k]);
     }
     return out;
   };
@@ -101,7 +102,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
       ms[0].castShadow = true;
       list.forEach(([x, y], i) => {
         const s = 0.84 + r() * 0.30, ry = r() * 6.28, sy = s * (0.92 + r() * 0.18), c = new Color(k === 0 && redBang && r() < 0.35 ? "#f0a070" : leaf[(i * 7 + k) % leaf.length]);
-        tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ.setFromAxisAngle(UP, ry), tmpS.set(s, sy, s)); // (both drawn at real sizes)
+        tmpM.compose(tmpP.set(x, gnd(x, y), -y), tmpQ.setFromAxisAngle(UP, ry), tmpS.set(s, sy, s)); // (both drawn at real sizes)
         for (const m of ms) { m.setMatrixAt(i, tmpM); m.setColorAt(i, c); }
       });
       for (const m of ms) { m.computeBoundingSphere(); disposables.push(m); } // (data only, not in the scene: treePools draw them)

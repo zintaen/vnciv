@@ -874,18 +874,46 @@ def footwear(D, style="sneakers", col="#26282e", sole_col="#e6e4de", boot_h=0.10
             D.add_mesh("shoe_trim", Vc, Fc, "#1c1e22", f"foot_{s}", fab="plastic", ratio=1.0)
 
 
-def lanyard(D, card_col="#ffffff", strap_col="#1e4682"):
-    """ID badge on chest hanging from neck lanyard cord."""
+def lanyard(D, card_col="#ffffff", strap_col="#1e4682", holder_col=None, accent_col=None, show_card=True):
+    """ID badge on chest hanging cleanly from neck lanyard cord over inner shirt or outer tunic."""
     yc, zc = D.y["neck"] - 0.01, D.neck_z
-    pts_r = snap_on_trunk(D, [(0.0, yc - 0.21, zc + 0.16), (-0.050, yc - 0.12, zc + 0.16),
-                              (-0.056, yc - 0.02, zc + 0.02), (0.0, yc + 0.01, zc - 0.06),
-                              (0.056, yc - 0.02, zc + 0.02), (0.050, yc - 0.12, zc + 0.16),
-                              (0.0, yc - 0.21, zc + 0.16)], offset=0.0075, piece_names=("inner_top", "top"))
-    Vl, Fl = P(sweep(pts_r.tolist(), 0.0030, 6), _m())
+    has_inner = any(p.name == "inner_top" for p in D.pieces)
+    has_scarf = any(p.name == "scarf_knot" for p in D.pieces)
+    front_pieces = ("inner_top",) if has_inner else ("top", "vest")
+    neck_pieces = ("collar", "top", "vest")
+    v_join = yc - (0.215 if has_scarf else 0.195)
+    x_mid = 0.028 if has_inner else 0.042
+    neck_pts = snap_on_trunk(D, [(-0.052, yc - 0.02, zc + 0.02), (0.0, yc + 0.01, zc - 0.06), (0.052, yc - 0.02, zc + 0.02)],
+                             offset=0.0065, piece_names=neck_pieces)
+    fr_r = snap_on_trunk(D, [(0.0, v_join, zc + 0.16), (-x_mid, yc - 0.11, zc + 0.16)],
+                         offset=0.0075, piece_names=front_pieces, clamp_z_front=True)
+    fr_l = snap_on_trunk(D, [(x_mid, yc - 0.11, zc + 0.16), (0.0, v_join, zc + 0.16)],
+                         offset=0.0075, piece_names=front_pieces, clamp_z_front=True)
+    pts_r = np.vstack([fr_r, neck_pts, fr_l])
+    Vl, Fl = P(sweep(pts_r.tolist(), 0.0028, 5), _m())
     D.add_mesh("lanyard", Vl, Fl, strap_col, D.nearest_w(Vl), fab="cotton", ratio=1.0)
-    bp = snap_on_trunk(D, [(0.0, yc - 0.23, zc + 0.16)], offset=0.0095, piece_names=("inner_top", "top"), clamp_z_front=True)[0]
-    Vc, Fc = P(bevel(box(0.044, 0.058, 0.007), 0.002, 2), _m(*bp))
+    if not show_card:
+        return
+    y_card = yc - (0.242 if has_scarf else 0.222)
+    bp = snap_on_trunk(D, [(0.0, y_card, zc + 0.16)], offset=0.0086, piece_names=front_pieces, clamp_z_front=True)[0]
+    Vt, Nt = trunk_pts(D, front_pieces)
+    j = int(np.argmin(((Vt - bp) ** 2).sum(1)))
+    nrm = Nt[j] / max(np.linalg.norm(Nt[j]), 1e-6)
+    tilt_x = -atan2(nrm[1], max(nrm[2], 0.25)) * 0.70
+    M_b = _m(*bp, tilt_x, 0.0, 0.0)
+    hcol = holder_col or strap_col
+    acol = accent_col or strap_col
+    # Silver lanyard clasp clip + colored protective badge holder + crisp inner ID card & header stripe
+    Vcl, Fcl = P(box(0.011, 0.010, 0.0065), M_b @ _m(0.0, 0.032, 0.001))
+    D.add_mesh("badge", Vcl, Fcl, "#c8ced6", "spine", mat=0, ratio=1.0)
+    Vh, Fh = P(bevel(box(0.048, 0.062, 0.0055), 0.0016, 1), M_b)
+    D.add_mesh("badge", Vh, Fh, hcol, "spine", mat=0, ratio=1.0)
+    Vc, Fc = P(box(0.040, 0.052, 0.0024), M_b @ _m(0.0, 0.0, 0.0026))
     D.add_mesh("badge", Vc, Fc, card_col, "spine", mat=0, ratio=1.0)
+    Vhd, Fhd = P(box(0.038, 0.011, 0.0018), M_b @ _m(0.0, 0.018, 0.0036))
+    D.add_mesh("badge", Vhd, Fhd, acol, "spine", mat=0, ratio=1.0)
+    Vph, Fph = P(box(0.013, 0.017, 0.0016), M_b @ _m(-0.010, -0.003, 0.0036))
+    D.add_mesh("badge", Vph, Fph, strap_col, "spine", mat=0, ratio=1.0)
 
 
 def cross_sash(D, col="#b5ec42", stripe_col="#eef2f5"):
@@ -967,7 +995,7 @@ def delivery_box(D, col="#e85824", trim="#22252b"):
 
 def dslr_camera(D):
     """3D DSLR camera with protruding lens slung over neck onto sternum (`artist_photographer`)."""
-    lanyard(D, card_col="#1a1c20", strap_col="#1e2024")
+    lanyard(D, card_col="#1a1c20", strap_col="#1e2024", show_card=False)
     cp = snap_on_trunk(D, [(0.0, D.y["neck"] - 0.22, D.neck_z + 0.16)], offset=0.026, piece_names=("vest", "top"), clamp_z_front=True)[0]
     Vc, Fc = P(bevel(box(0.088, 0.056, 0.046), 0.005, 2), _m(*cp))
     D.add_mesh("camera", Vc, Fc, "#1c1e22", "spine", fab="plastic", ratio=1.0)
@@ -1051,10 +1079,10 @@ def chest_pockets(D, col=W, tint=1, fab="cotton", flaps=True, pens=False, side="
             D.add_mesh("pocket_flap", Vw, Fw, col, D.nearest_w(Vw), tint=tint, fab=fab, ratio=1.0)
         if pens and (sx > 0 or side != "both"):
             for k, pc in enumerate(("#1a4d94", "#c82c2c")):
-                px_off = (k - 0.5) * 0.012
-                Vpn, Fpn = P(cyl(0.0030, 0.0026, 0.044, 6), _m(*(pt + [px_off, 0.032, 0.004]), -0.05, sx * 0.18, 0))
+                px_off = (k - 0.5) * 0.013
+                Vpn, Fpn = P(cyl(0.0032, 0.0028, 0.046, 6), _m(*(pt + [px_off, 0.032, 0.0052]), -0.05, sx * 0.18, -0.06 * sx))
                 D.add_mesh("badge", Vpn, Fpn, pc, "spine", mat=0, ratio=1.0)
-                Vcl, Fcl = P(box(0.0020, 0.020, 0.0026), _m(*(pt + [px_off, 0.030, 0.0075]), -0.05, sx * 0.18, 0))
+                Vcl, Fcl = P(box(0.0022, 0.022, 0.0028), _m(*(pt + [px_off, 0.030, 0.0088]), -0.05, sx * 0.18, -0.06 * sx))
                 D.add_mesh("badge", Vcl, Fcl, "#d4d8de", "spine", mat=0, ratio=1.0)
 
 

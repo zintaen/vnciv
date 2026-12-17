@@ -567,12 +567,31 @@ def _rasterize_uv_maps(n, faces, fuvs, vals):
 
 
 def region_maps(n):
-    """Face regions rasterized continuously into UV space from MakeHuman's own targets (humans.base())."""
+    """Face & hand regions rasterized continuously into UV space from MakeHuman's own targets (humans.base())."""
     import humans as HU
     B = HU.base()
-    vals = {"face": (B.W18[:, HU.BI["head"]] + B.W18[:, HU.BI["jaw"]]).clip(0, 1), "brow": B.brow, "lips": B.lips,
-            "hands": B.W18[:, [HU.BI[b] for b in HU.BONES if b.split("_")[0] in HU.FINGERS or b.startswith("hand")]].sum(1),
-            "nose": B.nose}
+    V = HU.skeleton()["V"]
+    D = HU.Dresser(V)
+    w_hand = B.W18[:, [HU.BI["hand_L"], HU.BI["hand_R"]]].sum(1)
+    w_f1 = B.W18[:, [HU.BI[f"{f}_1_{s}"] for s in "LR" for f in HU.FINGERS]].sum(1)
+    w_f2 = B.W18[:, [HU.BI[f"{f}_2_{s}"] for s in "LR" for f in HU.FINGERS]].sum(1)
+    dorsal = np.clip(np.sign(V[:, 0]) * D.N[:, 0], 0.0, 1.0)
+    palm = np.clip(-np.sign(V[:, 0]) * D.N[:, 0], 0.0, 1.0)
+    knuckles = (
+        np.clip(4.2 * w_hand * w_f1, 0.0, 1.0) * (0.35 + 0.65 * dorsal)
+        + 0.78 * np.clip(4.2 * w_f1 * w_f2, 0.0, 1.0) * (0.35 + 0.65 * dorsal)
+    ).clip(0.0, 1.0)
+    fingertip = np.clip((w_f2 - 0.55) / 0.45, 0.0, 1.0) * np.clip((D.y["wrist"] - 0.115 - V[:, 1]) / 0.045, 0.0, 1.0)
+    vals = {
+        "face": (B.W18[:, HU.BI["head"]] + B.W18[:, HU.BI["jaw"]]).clip(0, 1),
+        "brow": B.brow,
+        "lips": B.lips,
+        "hands": (w_hand + w_f1 + w_f2).clip(0, 1),
+        "knuckles": knuckles,
+        "palm": (palm * (w_hand + w_f1 + w_f2)).clip(0, 1),
+        "fingertip": fingertip.clip(0, 1),
+        "nose": B.nose,
+    }
     fuvs = [B.fuv[tuple(int(i) for i in f)] for f in B.body_faces]
     return _rasterize_uv_maps(n, B.body_faces, fuvs, vals)
 
@@ -602,8 +621,18 @@ def skin(n, R, baked_n=None, baked_ao=None):
     col[..., 0] *= (1 + 0.065 * lp)
     col[..., 1] *= (1 - 0.030 * lp)
     col[..., 2] *= (1 - 0.025 * lp)
-    rough = 0.58 + 0.030 * pores - 0.18 * lp
-    h = -0.05 * pores + 0.55 * blur(lp, 3) + 0.40 * blur(R["nose"], 4) - 0.10 * lp * lines + 0.10 * br * strokes
+    # Subtle anatomical hand/knuckle/palm/fingertip tonal modulation & crease variation
+    hm = blur(R["hands"], 2)
+    kn = blur(R["knuckles"], 1)
+    pm = blur(R["palm"], 2)
+    ft = blur(R["fingertip"], 1)
+    kn_crease = (np.sin(np.arange(n)[:, None] * 1.45 + 1.8 * fine) * 0.5 + 0.5) * kn
+    col[..., 0] *= (1 + 0.042 * kn + 0.048 * ft + 0.032 * pm - 0.014 * kn_crease)
+    col[..., 1] *= (1 - 0.014 * kn - 0.016 * ft + 0.016 * pm - 0.018 * kn_crease)
+    col[..., 2] *= (1 - 0.026 * kn - 0.024 * ft + 0.008 * pm - 0.020 * kn_crease)
+    rough = 0.58 + 0.030 * pores - 0.18 * lp + 0.025 * hm - 0.045 * (kn + ft)
+    h = (-0.05 * pores + 0.55 * blur(lp, 3) + 0.40 * blur(R["nose"], 4) - 0.10 * lp * lines
+         + 0.10 * br * strokes + 0.16 * kn - 0.08 * kn_crease)
     micro_n = normal_from(h, 0.55)
     nm = combine_normals(baked_n, micro_n, 1.0, 0.55) if baked_n is not None else micro_n
     return np.concatenate([col / 1.18, rough[..., None]], -1).clip(0, 1), nm
@@ -729,9 +758,10 @@ def hair(n):
         u_lo, u_hi = col_i * 0.25, (col_i + 1) * 0.25
         su = (u[None, :] - u_lo) / 0.25
         in_col = (u[None, :] >= u_lo) & (u[None, :] < u_hi)
-        # Soft lateral fade & cohesive root-to-mid body so cards blend smoothly without mid-shaft holes or sharp cuts
-        side_fade = np.clip((su - 0.015) / 0.085, 0.0, 1.0) * np.clip((0.985 - su) / 0.085, 0.0, 1.0)
-        base_cov = np.clip(1.0 - np.maximum(0.0, v - 0.58) / 0.28, 0.0, 1.0) * (side_fade ** 0.85)
+        # Smooth root-to-tip lateral fade: full root band (v<0.25) avoids frontal hairline dither corners while tips taper cleanly
+        edge_w = 0.014 + 0.062 * np.clip(v / 0.34, 0.0, 1.0)
+        side_fade = np.clip((su - 0.008) / edge_w, 0.0, 1.0) * np.clip((0.992 - su) / edge_w, 0.0, 1.0)
+        base_cov = np.clip(1.0 - np.maximum(0.0, v - 0.64) / 0.25, 0.0, 1.0) * (side_fade ** 0.80)
         # Fine dense overlapping tapered strands: rich silky sheen without chunky dark striping
         tips = np.zeros((n, n))
         n_locks = 26
@@ -750,16 +780,17 @@ def hair(n):
             dl = np.abs(su - cx - wav) / np.maximum(lw, 1e-3)
             lk = np.clip(1.0 - dl * dl, 0.0, 1.0) * np.clip((ll - v) / 0.15, 0.0, 1.0)
             tips = np.maximum(tips, lk)
-        c_col = np.maximum(base_cov, tips) * np.clip((su - 0.012) / 0.040, 0.0, 1.0) * np.clip((0.988 - su) / 0.040, 0.0, 1.0) * in_col
+        root_seal = np.clip(1.0 - v / 0.22, 0.0, 1.0) * np.clip((su - 0.006) / 0.018, 0.0, 1.0) * np.clip((0.994 - su) / 0.018, 0.0, 1.0)
+        c_col = np.maximum(np.maximum(base_cov, tips), root_seal) * np.clip((su - 0.006) / 0.022, 0.0, 1.0) * np.clip((0.994 - su) / 0.022, 0.0, 1.0) * in_col
         # Subtle multi-strand specular flow (luminous neutral luminance prevents checkerboard contrast on silver & black hair)
         strand_wave = 0.5 + 0.5 * np.sin(su * np.pi * (56 + col_i * 6) + 0.40 * np.sin(v * 7.5 + col_i))
         strands = 0.94 + 0.06 * strand_wave
-        root_sh = 0.95 + 0.05 * np.clip(v / 0.22, 0.0, 1.0)
+        root_sh = 0.97 + 0.03 * np.clip(v / 0.22, 0.0, 1.0)
         mid_glint = 0.020 * np.exp(-((v - 0.44) / 0.18) ** 2) * (0.6 + 0.4 * np.cos(su * np.pi * 24))
         sh_col = np.clip(strands * root_sh + mid_glint, 0.0, 1.0) * in_col
         cov = np.maximum(cov, c_col)
         shade = np.maximum(shade, sh_col)
-    col = np.stack([shade, shade, shade], -1) * 0.40 + 0.60
+    col = np.stack([shade, shade, shade], -1) * 0.34 + 0.66
     return np.concatenate([col, cov[..., None]], -1).clip(0.0, 1.0)
 
 

@@ -372,8 +372,9 @@ function loadFaceTex(faceSet = null) {
       const kb = t[`facen_${s}`] ? `facen_${s}` : t[`facen_${leg}`] ? `facen_${leg}` : "facen";
       Promise.all([get(ka, true), needNorm ? get(kb, false) : Promise.resolve(null)]).then(([a, b]) => {
         if (texSeq !== seq) { disposeTexCpu(a); disposeTexCpu(b); return; }
-        if (!a || (needNorm && !b)) { if (ft._ktx === ktx) { ft._ktx = null; ft._hasNorm = false; } return; }
-        ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
+        if (!a || (needNorm && !b)) { disposeTexCpu(a); disposeTexCpu(b); if (ft._ktx === ktx) { ft._ktx = null; ft._hasNorm = false; } return; }
+        if (ft.tFace.value !== a) disposeTexCpu(ft.tFace.value);
+        if (ft.tFaceN.value !== b) disposeTexCpu(ft.tFaceN.value);
         ft.tFace.value = a; ft.tFaceN.value = b; ft.uFace.value = 1;
         if (s === "young_m_clean") { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; }
         faceIsKtx = ktx;
@@ -425,12 +426,12 @@ function loadTex(tier) {
     const f = j.tiers[tier], ld = new TextureLoader(), ktx = ktxOK();
     const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
     const get = (k, srgb) => (!f[k] || (!needNorm && (k === "skinn" || k === "fabricn" || k === "clothn"))) ? Promise.resolve(null)
-      : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.wrapS = x.wrapT = RepeatWrapping; x.anisotropy = 4; return k !== "hair" ? releaseTexCpu(x, true) : x; }).catch(() => webp(k, srgb))
+      : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { if (texSeq !== seq) { disposeTexCpu(x); return null; } x.wrapS = x.wrapT = RepeatWrapping; x.anisotropy = 4; return k !== "hair" ? releaseTexCpu(x, true) : x; }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     return Promise.all(TEX_KEYS[tier].map((k) => get(k, k === "skin" || k === "fabric" || k === "cloth" || k === "hair"))).then((arr) => {
       const [a, b, c, d, cl, cln, e] = arr;
       if (!a || !c || texTier !== tier || texSeq !== seq) { for (const x of arr) disposeTexCpu(x); return; }
-      for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tCloth", cl], ["tClothN", cln], ["tHair", e]]) { TEX[k].value?.dispose?.(); TEX[k].value = t; }
+      for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tCloth", cl], ["tClothN", cln], ["tHair", e]]) { if (TEX[k].value !== t) disposeTexCpu(TEX[k].value); TEX[k].value = t; }
       texIsKtx = ktx;
       texHasNorm = needNorm;
       TEX.uOn.value = 1;
@@ -447,15 +448,19 @@ export function refreshCharTex() {
 }
 onKtxRendererChange(() => {
   texTier = null; texIsKtx = false; texHasNorm = false; texPendingKtx = false; texPendingNorm = false; faceIsKtx = false; texSeq++;
+  const old = new Set();
   for (const k of ["tSkin", "tSkinN", "tFab", "tFabN", "tCloth", "tClothN", "tHair", "tFace", "tFaceN"]) {
-    disposeTexCpu(TEX[k].value); TEX[k].value = null;
+    if (TEX[k].value) old.add(TEX[k].value);
+    TEX[k].value = null;
   }
   TEX.uOn.value = 0; TEX.uFace.value = 0;
   for (const s of FACE_SETS) {
     const ft = FACE_TEX[s];
-    disposeTexCpu(ft.tFace.value); disposeTexCpu(ft.tFaceN.value);
+    if (ft.tFace.value) old.add(ft.tFace.value);
+    if (ft.tFaceN.value) old.add(ft.tFaceN.value);
     ft.tFace.value = ft.tFaceN.value = null; ft.uFace.value = 0; ft._ktx = null; ft._hasNorm = false;
   }
+  for (const t of old) disposeTexCpu(t);
 });
 /** The device's default quality: "clean" on small / weak devices (the look stream's benchmark may call setCharQuality). */
 function autoQuality() {

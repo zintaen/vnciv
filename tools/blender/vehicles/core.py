@@ -458,6 +458,86 @@ def _add_hub_fasteners_and_medallion(
         A.add(box(0.005, cap_r * 0.14, cap_r * 0.56), stud_col, M(x_cap + s * 0.009, 0, 0), flat=True)
 
 
+def _add_heavy_steer_hub_caps(
+    A,
+    r,
+    ri,
+    w,
+    x_hub,
+    sx,
+    n_lug=10,
+    hub_finish="chrome",
+    ring_seg=16,
+):
+    """Build heavy truck & coach front steer hub: stepped protective lug-cover ring,
+    deep domed/bullet wheel-nut protective caps, and a multi-step domed front axle cover."""
+    s = 1.0 if sx >= 0 else -1.0
+    sc_r = max(0.70, min(1.15, r / 0.48))
+    t_dish = max(0.012, (w * 0.5) * 0.10)
+    x_face = x_hub + s * t_dish * 0.5
+    lug_r = ri * 0.41
+    nut_r = r * 0.021
+    cap_r = ri * 0.215
+
+    is_chr = hub_finish == "chrome"
+    ring_mat = "chrome_dark" if is_chr else "alu"
+    cap_mat = "chrome" if is_chr else "#242830"
+    accent_mat = "chrome_dark" if is_chr else "chrome_dark"
+
+    # Base steer-axle bearing boss + multi-stepped domed front axle dust cover
+    A.add(cyl(ri * 0.30, ri * 0.33, w * 0.18, 14), "steel_dark", M(x_hub + s * w * 0.04, 0, 0, 0, 0, s * pi / 2))
+    dome_prof = [
+        (0.0, -0.004),
+        (cap_r * 1.08, -0.004),
+        (cap_r * 1.08, 0.007 * sc_r),
+        (cap_r * 0.96, 0.014 * sc_r),
+        (cap_r * 0.90, 0.023 * sc_r),
+        (cap_r * 0.72, 0.033 * sc_r),
+        (cap_r * 0.40, 0.039 * sc_r),
+        (0.0, 0.041 * sc_r),
+    ]
+    A.add(lathe(dome_prof, ring_seg), cap_mat, M(x_hub + s * w * 0.08, 0, 0, 0, 0, -s * pi / 2))
+    A.add(cyl(cap_r * 0.46, cap_r * 0.40, 0.008 * sc_r, 12), accent_mat, M(x_hub + s * (w * 0.08 + 0.037 * sc_r), 0, 0, 0, 0, -s * pi / 2))
+    A.add(box(0.005, cap_r * 0.14, cap_r * 0.56), cap_mat, M(x_hub + s * (w * 0.08 + 0.041 * sc_r), 0, 0), flat=True)
+
+    # Stepped protective U-channel wheel-nut cover bezel encircling the lug circle
+    r0 = max(ri * 0.335, lug_r - nut_r * 1.85)
+    r1 = lug_r - nut_r * 1.42
+    r2 = lug_r + nut_r * 1.42
+    r3 = lug_r + nut_r * 2.38
+    shroud_prof = [
+        (r0, x_face - s * 0.004),
+        (r3, x_face - s * 0.004),
+        (r3, x_face + s * 0.019 * sc_r),
+        (r3 - nut_r * 0.24, x_face + s * 0.025 * sc_r),
+        (r2 + nut_r * 0.14, x_face + s * 0.025 * sc_r),
+        (r2, x_face + s * 0.004),
+        (r1, x_face + s * 0.004),
+        (r1 - nut_r * 0.12, x_face + s * 0.016 * sc_r),
+        (r0 + nut_r * 0.14, x_face + s * 0.016 * sc_r),
+        (r0, x_face + s * 0.011 * sc_r),
+    ]
+    A.add(_revolve_ring_x(shroud_prof, ring_seg), ring_mat)
+
+    # Deep bullet/domed protective wheel-nut caps seated cleanly inside the shroud track
+    nut_cap_prof = [
+        (0.0, -0.003),
+        (nut_r * 1.28, -0.003),
+        (nut_r * 1.28, 0.006 * sc_r),
+        (nut_r * 1.16, 0.008 * sc_r),
+        (nut_r * 1.14, 0.021 * sc_r),
+        (nut_r * 0.96, 0.027 * sc_r),
+        (nut_r * 0.62, 0.031 * sc_r),
+        (0.0, 0.033 * sc_r),
+    ]
+    nut_cap_mesh = lathe(nut_cap_prof, 10)
+    phase = 0.0 if n_lug % 2 == 0 else 0.314
+    for k in range(n_lug):
+        la = phase + 2 * pi * k / n_lug
+        ly, lz = sin(la) * lug_r, cos(la) * lug_r
+        A.add(nut_cap_mesh, cap_mat, M(x_face + s * 0.004, ly, lz, 0, 0, -s * pi / 2))
+
+
 def _add_presta_valve(A, rim_r, tw_r, hw_r, va):
     """Build a sleek thin tall brass Presta valve stem + rim locknut collar centered inside the bicycle rim channel."""
     r_seat = rim_r - tw_r * 0.94
@@ -513,6 +593,8 @@ def wheel_styled(
     seg=24,
     concave=False,
     valve=True,
+    steer=False,
+    hub_finish="chrome",
 ):
     """Build a detailed wheel at local origin, axle along X, bottom at y = -r."""
     # Ensure ring segment count is divisible by 4 so a tire vertex always sits at exact bottom y = -r
@@ -590,19 +672,37 @@ def wheel_styled(
                     i2 = (i + 1) % m
                     F.append((k * m + i, k2 * m + i, k2 * m + i2, k * m + i2))
             A.add((V, F), mat_key)
-        A.add(cyl(0.020, 0.020, w + 0.048, 14), "alu", M(0, 0, 0, 0, 0, pi / 2))
+        # Machined tapered hub flange collars + spoke-anchor sleeves where spokes meet hub shells
+        hub_half_w = w * 0.5 + 0.022
         for sx in (1, -1):
-            A.add(cyl(0.032, 0.032, 0.007, 16), "chrome", M(sx * 0.022, 0, 0, 0, 0, pi / 2))
+            collar_prof = [
+                (0.017, sx * 0.013),
+                (0.021, sx * 0.016),
+                (0.0325, sx * 0.019),
+                (0.0335, sx * 0.0245),
+                (0.025, sx * 0.0275),
+                (0.0205, sx * 0.0285),
+                (0.0205, sx * hub_half_w),
+                (0.015, sx * hub_half_w),
+                (0.015, sx * 0.013),
+            ]
+            A.add(_revolve_ring_x(collar_prof, 16), "chrome")
             A.add(cyl(0.010, 0.010, 0.014, 8), "steel", M(sx * (w * 0.5 + 0.028), 0, 0, 0, 0, pi / 2))
+        A.add(cyl(0.019, 0.019, 0.032, 14), "alu", M(0, 0, 0, 0, 0, pi / 2))
         if disc:
             A.add(cyl(0.080, 0.080, 0.004, 18), "steel", M(0.030, 0, 0, 0, 0, pi / 2))
         for k in range(nsp):
             a = 2 * pi * k / nsp
             sx = 1 if k % 2 == 0 else -1
             tang = a + (0.28 if (k // 2) % 2 == 0 else -0.28)
-            p0 = (sx * 0.021, sin(a) * 0.028, cos(a) * 0.028)
+            p0 = (sx * 0.022, sin(a) * 0.0285, cos(a) * 0.0285)
             p1 = (0.0, sin(tang) * rim_r, cos(tang) * rim_r)
             A.add(sweep([p0, p1], 0.0020, 4), "chrome")
+            # Tiny brass/alu spoke nipple collar at rim channel entry
+            u_rim = Vector((p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2])).normalized()
+            q_nip = Vector((0.0, 1.0, 0.0)).rotation_difference(u_rim)
+            p_nip = Vector(p1) + u_rim * 0.006
+            A.add(cyl(0.0028, 0.0022, 0.010, 6), "brass", Matrix.Translation(p_nip) @ q_nip.to_matrix().to_4x4())
         if valve:
             va_bike = -2.805 if style == "bicycle_city" else -2.454
             _add_presta_valve(A, rim_r, tw_r, hw_r, va_bike)
@@ -620,7 +720,9 @@ def wheel_styled(
     hw = w * 0.5
     r_tire = r - 0.006 if style == "offroad" else r
     if w >= 0.14 and style != "offroad":
-        # Smooth rounded convex radial sidewall bulge + subtle concentric tire-bead molding rib ring
+        # Smooth rounded convex radial sidewall bulge, bead molding rib & 3 crisp circumferential water-drainage grooves
+        g_d = max(0.0052, min(0.0090, r_tire * 0.020))
+        r_gr = r_tire - g_d
         prof = [
             (ri * 0.975, -hw * 0.76),
             (ri * 1.012, -hw * 0.855),
@@ -631,15 +733,22 @@ def wheel_styled(
             (r_tire * 0.935, -hw * 0.992),
             (r_tire * 0.968, -hw * 0.91),
             (r_tire * 0.982, -hw * 0.76),
-            (r_tire * 0.984, -hw * 0.56),
-            (r_tire, -hw * 0.44),
-            (r_tire * 0.980, -hw * 0.27),
-            (r_tire, -hw * 0.14),
-            (r_tire * 0.980, 0.0),
-            (r_tire, hw * 0.14),
-            (r_tire * 0.980, hw * 0.27),
-            (r_tire, hw * 0.44),
-            (r_tire * 0.984, hw * 0.56),
+            (r_tire * 0.990, -hw * 0.56),
+            (r_tire, -hw * 0.48),
+            (r_tire, -hw * 0.324),
+            (r_gr, -hw * 0.308),
+            (r_gr, -hw * 0.252),
+            (r_tire, -hw * 0.236),
+            (r_tire, -hw * 0.044),
+            (r_gr, -hw * 0.028),
+            (r_gr, hw * 0.028),
+            (r_tire, hw * 0.044),
+            (r_tire, hw * 0.236),
+            (r_gr, hw * 0.252),
+            (r_gr, hw * 0.308),
+            (r_tire, hw * 0.324),
+            (r_tire, hw * 0.48),
+            (r_tire * 0.990, hw * 0.56),
             (r_tire * 0.982, hw * 0.76),
             (r_tire * 0.968, hw * 0.91),
             (r_tire * 0.935, hw * 0.992),
@@ -733,7 +842,17 @@ def wheel_styled(
         A.add(_revolve_ring_x(rprof, seg), "chrome")
         A.add(cyl(r * 0.15, r * 0.15, w * 0.80, 14), "alu", M(0, 0, 0, 0, 0, pi / 2))
         for sx in (1, -1):
-            A.add(cyl(r * 0.21, r * 0.21, 0.007, 16), "chrome", M(sx * hw * 0.56, 0, 0, 0, 0, pi / 2))
+            # Machined stepped flange collar where wire spokes anchor to hub shell
+            fl_prof = [
+                (r * 0.148, sx * hw * 0.38),
+                (r * 0.188, sx * hw * 0.47),
+                (r * 0.218, sx * hw * 0.51),
+                (r * 0.218, sx * hw * 0.61),
+                (r * 0.182, sx * hw * 0.65),
+                (r * 0.150, sx * hw * 0.68),
+                (r * 0.145, sx * hw * 0.38),
+            ]
+            A.add(_revolve_ring_x(fl_prof, 16), "chrome")
         A.add(cyl(r * 0.34, r * 0.34, 0.008, 16), "steel", M(hw * 0.62, 0, 0, 0, 0, pi / 2))
         if show_caliper:
             A.add(box(0.036, r * 0.22, r * 0.13), caliper, M(hw * 0.66, r * 0.30, r * 0.15), bev=0.005)
@@ -742,9 +861,14 @@ def wheel_styled(
             a = 2 * pi * k / nsp
             sx = 1 if k % 2 == 0 else -1
             tang = a + (0.28 if (k // 2) % 2 == 0 else -0.28)
-            p0 = (sx * hw * 0.54, sin(a) * r * 0.18, cos(a) * r * 0.18)
+            p0 = (sx * hw * 0.56, sin(a) * r * 0.194, cos(a) * r * 0.194)
             p1 = (0.0, sin(tang) * ri * 0.90, cos(tang) * ri * 0.90)
             A.add(sweep([p0, p1], 0.0023, 4), "chrome")
+            u_sp = Vector((p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2])).normalized()
+            q_sp = Vector((0.0, 1.0, 0.0)).rotation_difference(u_sp)
+            # Spoke-root collar at hub flange & brass spoke nipple sleeve at rim bed
+            A.add(cyl(0.0036, 0.0032, 0.008, 6), "alu", Matrix.Translation(Vector(p0) + u_sp * 0.004) @ q_sp.to_matrix().to_4x4())
+            A.add(cyl(0.0032, 0.0038, 0.012, 6), "brass", Matrix.Translation(Vector(p1) - u_sp * 0.006) @ q_sp.to_matrix().to_4x4())
         if valve:
             _add_schrader_valve(A, r, ri, 0.0, ri * 0.86, s_out, -1.95, tilt_x=0.24)
         return
@@ -787,14 +911,19 @@ def wheel_styled(
         n_hlug = 10 if r >= 0.45 else 8
         for sx in sxs:
             x_hub = _slotted_dish_wheel(A, r, ri, hw, sx, 8, rim, rim, seg=seg, concave=concave)
-            hub_off = sx * (w * 0.15 if concave else w * 0.07)
-            A.add(cyl(ri * 0.30, ri * 0.34, w * 0.20, 14), "steel_dark", M(x_hub + hub_off * 0.5, 0, 0, 0, 0, sx * pi / 2))
-            A.add(cyl(ri * 0.18, ri * 0.19, w * (0.30 if concave else 0.21), 12), "steel", M(x_hub + hub_off, 0, 0, 0, 0, pi / 2))
-            _add_hub_fasteners_and_medallion(
-                A, r, x_hub + sx * 0.013, x_hub + hub_off + sx * w * (0.14 if concave else 0.10), sx,
-                n_lug=n_hlug, lug_r=ri * 0.41, cap_r=ri * 0.21, nut_r=r * 0.021,
-                lip_col=rim, med_col="steel_dark", stud_col="chrome", ring_seg=14,
-            )
+            if steer and not concave:
+                _add_heavy_steer_hub_caps(
+                    A, r, ri, w, x_hub, sx, n_lug=n_hlug, hub_finish=hub_finish, ring_seg=max(14, seg // 2 + 4),
+                )
+            else:
+                hub_off = sx * (w * 0.15 if concave else w * 0.07)
+                A.add(cyl(ri * 0.30, ri * 0.34, w * 0.20, 14), "steel_dark", M(x_hub + hub_off * 0.5, 0, 0, 0, 0, sx * pi / 2))
+                A.add(cyl(ri * 0.18, ri * 0.19, w * (0.30 if concave else 0.21), 12), "steel", M(x_hub + hub_off, 0, 0, 0, 0, pi / 2))
+                _add_hub_fasteners_and_medallion(
+                    A, r, x_hub + sx * 0.013, x_hub + hub_off + sx * w * (0.14 if concave else 0.10), sx,
+                    n_lug=n_hlug, lug_r=ri * 0.41, cap_r=ri * 0.21, nut_r=r * 0.021,
+                    lip_col=rim, med_col="steel_dark", stud_col="chrome", ring_seg=14,
+                )
             if valve and (side != 0 or sx > 0):
                 vx = sx * hw * 0.64
                 vr = ri * (0.82 if concave else 0.90)
@@ -1122,6 +1251,10 @@ class ArticulatedVB:
                 kw.setdefault("caliper", "steel_dark")
             else:
                 kw.setdefault("caliper", "alu")
+        if style == "heavy" and steer:
+            kw.setdefault("steer", True)
+            is_anodized = any(tag in vid for tag in ("howo", "sinotruk", "faw", "foton", "garbage", "crane"))
+            kw.setdefault("hub_finish", "anodized" if is_anodized else "chrome")
         wheel_styled(A, r, w, style=style, **kw)
         self.wheels.append(dict(name=name, pos=tuple(pos), r=float(r), w=float(w), steer=bool(steer), asset=A, under=under))
 

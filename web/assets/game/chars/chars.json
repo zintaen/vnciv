@@ -10,8 +10,8 @@
   },
   "people-base": {
    "file": "people-base.glb.gz",
-   "bytes": 192553,
-   "glb_bytes": 611072
+   "bytes": 193513,
+   "glb_bytes": 612644
   },
   "people-fun": {
    "file": "people-fun.glb.gz",
@@ -25,53 +25,53 @@
   },
   "people-lod1b": {
    "file": "people-lod1b.glb.gz",
-   "bytes": 123616,
+   "bytes": 123582,
    "glb_bytes": 251124
   },
   "people-lod1c": {
    "file": "people-lod1c.glb.gz",
-   "bytes": 130820,
-   "glb_bytes": 263044
+   "bytes": 131932,
+   "glb_bytes": 265180
   },
   "people-lod1d": {
    "file": "people-lod1d.glb.gz",
-   "bytes": 133152,
-   "glb_bytes": 269220
+   "bytes": 137216,
+   "glb_bytes": 276648
   },
   "people-lod1e": {
    "file": "people-lod1e.glb.gz",
-   "bytes": 136137,
-   "glb_bytes": 275128
+   "bytes": 137315,
+   "glb_bytes": 277264
   },
   "people-lod1f": {
    "file": "people-lod1f.glb.gz",
-   "bytes": 125213,
+   "bytes": 125220,
    "glb_bytes": 254876
   },
   "people-lod1g": {
    "file": "people-lod1g.glb.gz",
-   "bytes": 132503,
-   "glb_bytes": 268228
+   "bytes": 132333,
+   "glb_bytes": 267900
   },
   "people-lod1h": {
    "file": "people-lod1h.glb.gz",
-   "bytes": 134099,
-   "glb_bytes": 271336
+   "bytes": 134737,
+   "glb_bytes": 272424
   },
   "people-lod1i": {
    "file": "people-lod1i.glb.gz",
-   "bytes": 132313,
-   "glb_bytes": 267720
+   "bytes": 132341,
+   "glb_bytes": 267808
   },
   "people-lod1j": {
    "file": "people-lod1j.glb.gz",
-   "bytes": 131523,
-   "glb_bytes": 264568
+   "bytes": 131512,
+   "glb_bytes": 264552
   },
   "people-lod1k": {
    "file": "people-lod1k.glb.gz",
-   "bytes": 90414,
-   "glb_bytes": 184372
+   "bytes": 90447,
+   "glb_bytes": 184396
   },
   "people-man": {
    "file": "people-man.glb.gz",
@@ -100,7 +100,7 @@
   },
   "people-office": {
    "file": "people-office.glb.gz",
-   "bytes": 127298,
+   "bytes": 127304,
    "glb_bytes": 249488
   },
   "people-worker": {
@@ -110,7 +110,7 @@
   },
   "people-elder": {
    "file": "people-elder.glb.gz",
-   "bytes": 135854,
+   "bytes": 135757,
    "glb_bytes": 262812
   },
   "people-farmer_f": {
@@ -150,7 +150,7 @@
   },
   "people-elder_m": {
    "file": "people-elder_m.glb.gz",
-   "bytes": 122156,
+   "bytes": 122154,
    "glb_bytes": 238848
   },
   "people-winter_m": {
@@ -160,23 +160,23 @@
   },
   "people-hmong_f": {
    "file": "people-hmong_f.glb.gz",
-   "bytes": 173118,
-   "glb_bytes": 340356
+   "bytes": 182664,
+   "glb_bytes": 363460
   },
   "people-thai_f": {
    "file": "people-thai_f.glb.gz",
-   "bytes": 139572,
-   "glb_bytes": 274080
+   "bytes": 148679,
+   "glb_bytes": 296008
   },
   "people-dao_f": {
    "file": "people-dao_f.glb.gz",
-   "bytes": 151700,
-   "glb_bytes": 299836
+   "bytes": 165613,
+   "glb_bytes": 330340
   },
   "people-ede_f": {
    "file": "people-ede_f.glb.gz",
-   "bytes": 133217,
-   "glb_bytes": 259524
+   "bytes": 144563,
+   "glb_bytes": 287476
   },
   "people-vendor_ganh": {
    "file": "people-vendor_ganh.glb.gz",
@@ -205,12 +205,12 @@
   },
   "people-cham_f": {
    "file": "people-cham_f.glb.gz",
-   "bytes": 177556,
-   "glb_bytes": 343600
+   "bytes": 188406,
+   "glb_bytes": 367768
   },
   "people-elder_f": {
    "file": "people-elder_f.glb.gz",
-   "bytes": 142447,
+   "bytes": 142395,
    "glb_bytes": 280016
   },
   "people-student_aodai": {
@@ -240,8 +240,8 @@
   },
   "people-fisherman": {
    "file": "people-fisherman.glb.gz",
-   "bytes": 149027,
-   "glb_bytes": 308064
+   "bytes": 150039,
+   "glb_bytes": 309904
   },
   "people-guard": {
    "file": "people-guard.glb.gz",
@@ -260,8 +260,8 @@
   },
   "people-doctor": {
    "file": "people-doctor.glb.gz",
-   "bytes": 173753,
-   "glb_bytes": 343292
+   "bytes": 173159,
+   "glb_bytes": 341924
   },
   "people-csgt": {
    "file": "people-csgt.glb.gz",
@@ -285,13 +285,13 @@
   },
   "people-nurse": {
    "file": "people-nurse.glb.gz",
-   "bytes": 188245,
-   "glb_bytes": 372104
+   "bytes": 190400,
+   "glb_bytes": 376416
   },
   "people-pharmacist": {
    "file": "people-pharmacist.glb.gz",
-   "bytes": 185399,
-   "glb_bytes": 365564
+   "bytes": 187274,
+   "glb_bytes": 369876
   },
   "people-teacher_f": {
    "file": "people-teacher_f.glb.gz",
@@ -300,13 +300,13 @@
   },
   "people-teacher_m": {
    "file": "people-teacher_m.glb.gz",
-   "bytes": 139777,
+   "bytes": 139788,
    "glb_bytes": 274536
   },
   "people-univ_student": {
    "file": "people-univ_student.glb.gz",
-   "bytes": 179902,
-   "glb_bytes": 360172
+   "bytes": 180787,
+   "glb_bytes": 361628
   },
   "people-businessman": {
    "file": "people-businessman.glb.gz",
@@ -320,13 +320,13 @@
   },
   "people-tech_dev": {
    "file": "people-tech_dev.glb.gz",
-   "bytes": 185690,
-   "glb_bytes": 375116
+   "bytes": 185687,
+   "glb_bytes": 374732
   },
   "people-bank_staff": {
    "file": "people-bank_staff.glb.gz",
-   "bytes": 166425,
-   "glb_bytes": 328996
+   "bytes": 166242,
+   "glb_bytes": 328572
   },
   "people-shipper": {
    "file": "people-shipper.glb.gz",
@@ -335,18 +335,18 @@
   },
   "people-taxi_driver": {
    "file": "people-taxi_driver.glb.gz",
-   "bytes": 137205,
+   "bytes": 137206,
    "glb_bytes": 271748
   },
   "people-cyclo_driver": {
    "file": "people-cyclo_driver.glb.gz",
-   "bytes": 117455,
+   "bytes": 117452,
    "glb_bytes": 231172
   },
   "people-chef": {
    "file": "people-chef.glb.gz",
-   "bytes": 145743,
-   "glb_bytes": 284632
+   "bytes": 146932,
+   "glb_bytes": 285648
   },
   "people-barista_waiter": {
    "file": "people-barista_waiter.glb.gz",
@@ -355,13 +355,13 @@
   },
   "people-barber_salon": {
    "file": "people-barber_salon.glb.gz",
-   "bytes": 142494,
-   "glb_bytes": 282196
+   "bytes": 143313,
+   "glb_bytes": 284036
   },
   "people-tour_guide": {
    "file": "people-tour_guide.glb.gz",
-   "bytes": 163164,
-   "glb_bytes": 317820
+   "bytes": 162950,
+   "glb_bytes": 317388
   },
   "people-mechanic": {
    "file": "people-mechanic.glb.gz",
@@ -380,13 +380,13 @@
   },
   "people-factory_worker": {
    "file": "people-factory_worker.glb.gz",
-   "bytes": 139910,
-   "glb_bytes": 271876
+   "bytes": 139654,
+   "glb_bytes": 271444
   },
   "people-artist_photographer": {
    "file": "people-artist_photographer.glb.gz",
-   "bytes": 167427,
-   "glb_bytes": 328592
+   "bytes": 166386,
+   "glb_bytes": 325824
   },
   "people-athlete_jogger": {
    "file": "people-athlete_jogger.glb.gz",
@@ -395,267 +395,267 @@
   },
   "people-hair-m1": {
    "file": "people-hair-m1.glb.gz",
-   "bytes": 138509,
-   "glb_bytes": 486240
+   "bytes": 139432,
+   "glb_bytes": 488080
   },
   "people-hair-f1": {
    "file": "people-hair-f1.glb.gz",
-   "bytes": 122476,
-   "glb_bytes": 489924
+   "bytes": 123369,
+   "glb_bytes": 491764
   },
   "people-hair-cards-short-m-ath": {
    "file": "people-hair-cards-short-m-ath.glb.gz",
-   "bytes": 116447,
-   "glb_bytes": 292024
+   "bytes": 117005,
+   "glb_bytes": 292792
   },
   "people-hair-cards-slick-back-m-ath": {
    "file": "people-hair-cards-slick-back-m-ath.glb.gz",
-   "bytes": 115745,
-   "glb_bytes": 288024
+   "bytes": 116198,
+   "glb_bytes": 287768
   },
   "people-hair-cards-undercut-m-ath": {
    "file": "people-hair-cards-undercut-m-ath.glb.gz",
-   "bytes": 116796,
-   "glb_bytes": 292288
+   "bytes": 117423,
+   "glb_bytes": 292216
   },
   "people-hair-cards-short-ch": {
    "file": "people-hair-cards-short-ch.glb.gz",
-   "bytes": 121808,
-   "glb_bytes": 304776
+   "bytes": 122432,
+   "glb_bytes": 305344
   },
   "people-hair-cards-bun-el": {
    "file": "people-hair-cards-bun-el.glb.gz",
-   "bytes": 109257,
-   "glb_bytes": 275720
+   "bytes": 110095,
+   "glb_bytes": 277424
   },
   "people-hair-cards-bangs-long-f1": {
    "file": "people-hair-cards-bangs-long-f1.glb.gz",
-   "bytes": 156396,
+   "bytes": 156484,
    "glb_bytes": 389912
   },
   "people-hair-cards-bob-f1": {
    "file": "people-hair-cards-bob-f1.glb.gz",
-   "bytes": 164637,
+   "bytes": 164814,
    "glb_bytes": 404720
   },
   "people-hair-cards-bun-f1": {
    "file": "people-hair-cards-bun-f1.glb.gz",
-   "bytes": 95618,
-   "glb_bytes": 241720
+   "bytes": 95770,
+   "glb_bytes": 242272
   },
   "people-hair-cards-curly-f1": {
    "file": "people-hair-cards-curly-f1.glb.gz",
-   "bytes": 128789,
+   "bytes": 128284,
    "glb_bytes": 304496
   },
   "people-hair-cards-layered-long-f1": {
    "file": "people-hair-cards-layered-long-f1.glb.gz",
-   "bytes": 162644,
+   "bytes": 162736,
    "glb_bytes": 404516
   },
   "people-hair-cards-long-f1": {
    "file": "people-hair-cards-long-f1.glb.gz",
-   "bytes": 162494,
+   "bytes": 162597,
    "glb_bytes": 404612
   },
   "people-hair-cards-pixie-f1": {
    "file": "people-hair-cards-pixie-f1.glb.gz",
-   "bytes": 124039,
+   "bytes": 124029,
    "glb_bytes": 312472
   },
   "people-hair-cards-ponytail-f1": {
    "file": "people-hair-cards-ponytail-f1.glb.gz",
-   "bytes": 142809,
+   "bytes": 142780,
    "glb_bytes": 354856
   },
   "people-hair-cards-short-f1": {
    "file": "people-hair-cards-short-f1.glb.gz",
-   "bytes": 128949,
-   "glb_bytes": 322952
+   "bytes": 129177,
+   "glb_bytes": 323072
   },
   "people-hair-cards-side-part-f1": {
    "file": "people-hair-cards-side-part-f1.glb.gz",
-   "bytes": 129442,
-   "glb_bytes": 325452
+   "bytes": 130154,
+   "glb_bytes": 325396
   },
   "people-hair-cards-slick-back-f1": {
    "file": "people-hair-cards-slick-back-f1.glb.gz",
-   "bytes": 131437,
-   "glb_bytes": 329688
+   "bytes": 131913,
+   "glb_bytes": 329808
   },
   "people-hair-cards-topknot-f1": {
    "file": "people-hair-cards-topknot-f1.glb.gz",
-   "bytes": 90340,
-   "glb_bytes": 230156
+   "bytes": 90604,
+   "glb_bytes": 230756
   },
   "people-hair-cards-twin-braids-f1": {
    "file": "people-hair-cards-twin-braids-f1.glb.gz",
-   "bytes": 145758,
+   "bytes": 145775,
    "glb_bytes": 355308
   },
   "people-hair-cards-undercut-f1": {
    "file": "people-hair-cards-undercut-f1.glb.gz",
-   "bytes": 129307,
-   "glb_bytes": 324584
+   "bytes": 130345,
+   "glb_bytes": 324688
   },
   "people-hair-cards-wavy-mid-f1": {
    "file": "people-hair-cards-wavy-mid-f1.glb.gz",
-   "bytes": 165909,
+   "bytes": 166086,
    "glb_bytes": 404552
   },
   "people-hair-cards-bun-f2": {
    "file": "people-hair-cards-bun-f2.glb.gz",
-   "bytes": 112589,
-   "glb_bytes": 283704
+   "bytes": 111084,
+   "glb_bytes": 280248
   },
   "people-hair-cards-ponytail-f2": {
    "file": "people-hair-cards-ponytail-f2.glb.gz",
-   "bytes": 165117,
+   "bytes": 165142,
    "glb_bytes": 415136
   },
   "people-hair-cards-short-m-heavy": {
    "file": "people-hair-cards-short-m-heavy.glb.gz",
-   "bytes": 141313,
-   "glb_bytes": 352536
+   "bytes": 141960,
+   "glb_bytes": 352856
   },
   "people-hair-cards-short-el-m": {
    "file": "people-hair-cards-short-el-m.glb.gz",
-   "bytes": 138739,
-   "glb_bytes": 346408
+   "bytes": 139786,
+   "glb_bytes": 347344
   },
   "people-hair-cards-bangs-long-m1": {
    "file": "people-hair-cards-bangs-long-m1.glb.gz",
-   "bytes": 158531,
-   "glb_bytes": 394216
+   "bytes": 158658,
+   "glb_bytes": 394160
   },
   "people-hair-cards-bob-m1": {
    "file": "people-hair-cards-bob-m1.glb.gz",
-   "bytes": 168822,
-   "glb_bytes": 413840
+   "bytes": 168931,
+   "glb_bytes": 413832
   },
   "people-hair-cards-bun-m1": {
    "file": "people-hair-cards-bun-m1.glb.gz",
-   "bytes": 94591,
-   "glb_bytes": 239064
+   "bytes": 93224,
+   "glb_bytes": 235608
   },
   "people-hair-cards-curly-m1": {
    "file": "people-hair-cards-curly-m1.glb.gz",
-   "bytes": 125380,
+   "bytes": 124805,
    "glb_bytes": 296864
   },
   "people-hair-cards-layered-long-m1": {
    "file": "people-hair-cards-layered-long-m1.glb.gz",
-   "bytes": 166564,
+   "bytes": 166678,
    "glb_bytes": 412996
   },
   "people-hair-cards-long-m1": {
    "file": "people-hair-cards-long-m1.glb.gz",
-   "bytes": 166452,
-   "glb_bytes": 413220
+   "bytes": 166574,
+   "glb_bytes": 413164
   },
   "people-hair-cards-pixie-m1": {
    "file": "people-hair-cards-pixie-m1.glb.gz",
-   "bytes": 120903,
+   "bytes": 120945,
    "glb_bytes": 303808
   },
   "people-hair-cards-ponytail-m1": {
    "file": "people-hair-cards-ponytail-m1.glb.gz",
-   "bytes": 137525,
+   "bytes": 137515,
    "glb_bytes": 346096
   },
   "people-hair-cards-short-m1": {
    "file": "people-hair-cards-short-m1.glb.gz",
-   "bytes": 122318,
-   "glb_bytes": 306264
+   "bytes": 122820,
+   "glb_bytes": 306712
   },
   "people-hair-cards-side-part-m1": {
    "file": "people-hair-cards-side-part-m1.glb.gz",
-   "bytes": 122525,
-   "glb_bytes": 307108
+   "bytes": 122866,
+   "glb_bytes": 306964
   },
   "people-hair-cards-slick-back-m1": {
    "file": "people-hair-cards-slick-back-m1.glb.gz",
-   "bytes": 122302,
-   "glb_bytes": 305064
+   "bytes": 122812,
+   "glb_bytes": 304880
   },
   "people-hair-cards-topknot-m1": {
    "file": "people-hair-cards-topknot-m1.glb.gz",
-   "bytes": 88621,
-   "glb_bytes": 225052
+   "bytes": 88321,
+   "glb_bytes": 223900
   },
   "people-hair-cards-twin-braids-m1": {
    "file": "people-hair-cards-twin-braids-m1.glb.gz",
-   "bytes": 138659,
+   "bytes": 138643,
    "glb_bytes": 345660
   },
   "people-hair-cards-undercut-m1": {
    "file": "people-hair-cards-undercut-m1.glb.gz",
-   "bytes": 122325,
-   "glb_bytes": 306272
+   "bytes": 123339,
+   "glb_bytes": 306896
   },
   "people-hair-cards-wavy-mid-m1": {
    "file": "people-hair-cards-wavy-mid-m1.glb.gz",
-   "bytes": 171659,
+   "bytes": 171742,
    "glb_bytes": 413960
   },
   "people-hair-cards-short-m2": {
    "file": "people-hair-cards-short-m2.glb.gz",
-   "bytes": 140506,
-   "glb_bytes": 351032
+   "bytes": 141384,
+   "glb_bytes": 351864
   },
   "people-hair-cards-side-part-m2": {
    "file": "people-hair-cards-side-part-m2.glb.gz",
-   "bytes": 140869,
+   "bytes": 141628,
    "glb_bytes": 352404
   },
   "people-hair-cards-slick-back-m2": {
    "file": "people-hair-cards-slick-back-m2.glb.gz",
-   "bytes": 139740,
-   "glb_bytes": 348360
+   "bytes": 140437,
+   "glb_bytes": 348296
   },
   "people-hair-cards-undercut-m2": {
    "file": "people-hair-cards-undercut-m2.glb.gz",
-   "bytes": 140648,
-   "glb_bytes": 351016
+   "bytes": 141783,
+   "glb_bytes": 351944
   },
   "people-hair-cards-bun-f-slim": {
    "file": "people-hair-cards-bun-f-slim.glb.gz",
-   "bytes": 91203,
-   "glb_bytes": 229660
+   "bytes": 89255,
+   "glb_bytes": 224500
   },
   "people-hair-cards-ponytail-f-slim": {
    "file": "people-hair-cards-ponytail-f-slim.glb.gz",
-   "bytes": 134838,
+   "bytes": 134812,
    "glb_bytes": 333388
   },
   "people-hair-cards-curly-m-slim": {
    "file": "people-hair-cards-curly-m-slim.glb.gz",
-   "bytes": 122138,
+   "bytes": 121618,
    "glb_bytes": 288524
   },
   "people-hair-cards-short-m-slim": {
    "file": "people-hair-cards-short-m-slim.glb.gz",
-   "bytes": 122248,
-   "glb_bytes": 306052
+   "bytes": 122779,
+   "glb_bytes": 306428
   },
   "people-hair-cards-side-part-m-slim": {
    "file": "people-hair-cards-side-part-m-slim.glb.gz",
-   "bytes": 122365,
+   "bytes": 122943,
    "glb_bytes": 307032
   },
   "people-hair-cards-undercut-m-slim": {
    "file": "people-hair-cards-undercut-m-slim.glb.gz",
-   "bytes": 122511,
-   "glb_bytes": 306228
+   "bytes": 123664,
+   "glb_bytes": 306300
   },
   "people-hair-cards-ponytail-f-tall": {
    "file": "people-hair-cards-ponytail-f-tall.glb.gz",
-   "bytes": 142287,
+   "bytes": 142208,
    "glb_bytes": 355452
   },
   "people-hair-cards-wavy-mid-f-tall": {
    "file": "people-hair-cards-wavy-mid-f-tall.glb.gz",
-   "bytes": 166429,
+   "bytes": 166532,
    "glb_bytes": 404644
   },
   "faces": {
@@ -664,7 +664,7 @@
    "glb_bytes": 1664704
   }
  },
- "total_bytes": 19130858,
+ "total_bytes": 19211000,
  "faces": {
   "face_m1": {
    "verts": 1888,
@@ -1119,7 +1119,7 @@
   "hair_undercut_m1": {
    "body": "m1",
    "style": "undercut",
-   "tris": 999
+   "tris": 1071
   },
   "hair_side_part_m1": {
    "body": "m1",
@@ -1199,7 +1199,7 @@
   "hair_undercut_f1": {
    "body": "f1",
    "style": "undercut",
-   "tris": 1012
+   "tris": 1084
   },
   "hair_side_part_f1": {
    "body": "f1",
@@ -1234,19 +1234,19 @@
   "cards_short_ch": {
    "body": "ch",
    "style": "short",
-   "tris": 8286,
+   "tris": 8285,
    "file": "people-hair-cards-short-ch"
   },
   "cards_bun_el": {
    "body": "el",
    "style": "bun",
-   "tris": 6262,
+   "tris": 6310,
    "file": "people-hair-cards-bun-el"
   },
   "cards_short_el_m": {
    "body": "el_m",
    "style": "short",
-   "tris": 9465,
+   "tris": 9461,
    "file": "people-hair-cards-short-el-m"
   },
   "cards_bangs_long_f1": {
@@ -1264,7 +1264,7 @@
   "cards_bun_f1": {
    "body": "f1",
    "style": "bun",
-   "tris": 5438,
+   "tris": 5454,
    "file": "people-hair-cards-bun-f1"
   },
   "cards_curly_f1": {
@@ -1318,7 +1318,7 @@
   "cards_topknot_f1": {
    "body": "f1",
    "style": "topknot",
-   "tris": 5118,
+   "tris": 5134,
    "file": "people-hair-cards-topknot-f1"
   },
   "cards_twin_braids_f1": {
@@ -1330,7 +1330,7 @@
   "cards_undercut_f1": {
    "body": "f1",
    "style": "undercut",
-   "tris": 8824,
+   "tris": 8821,
    "file": "people-hair-cards-undercut-f1"
   },
   "cards_wavy_mid_f1": {
@@ -1342,7 +1342,7 @@
   "cards_bun_f2": {
    "body": "f2",
    "style": "bun",
-   "tris": 6472,
+   "tris": 6376,
    "file": "people-hair-cards-bun-f2"
   },
   "cards_ponytail_f2": {
@@ -1354,7 +1354,7 @@
   "cards_bun_f_slim": {
    "body": "f_slim",
    "style": "bun",
-   "tris": 5206,
+   "tris": 5062,
    "file": "people-hair-cards-bun-f-slim"
   },
   "cards_ponytail_f_slim": {
@@ -1390,7 +1390,7 @@
   "cards_bun_m1": {
    "body": "m1",
    "style": "bun",
-   "tris": 5400,
+   "tris": 5304,
    "file": "people-hair-cards-bun-m1"
   },
   "cards_curly_m1": {
@@ -1432,7 +1432,7 @@
   "cards_side_part_m1": {
    "body": "m1",
    "style": "side_part",
-   "tris": 8331,
+   "tris": 8329,
    "file": "people-hair-cards-side-part-m1"
   },
   "cards_slick_back_m1": {
@@ -1444,7 +1444,7 @@
   "cards_topknot_m1": {
    "body": "m1",
    "style": "topknot",
-   "tris": 5016,
+   "tris": 4984,
    "file": "people-hair-cards-topknot-m1"
   },
   "cards_twin_braids_m1": {
@@ -1456,7 +1456,7 @@
   "cards_undercut_m1": {
    "body": "m1",
    "style": "undercut",
-   "tris": 8331,
+   "tris": 8329,
    "file": "people-hair-cards-undercut-m1"
   },
   "cards_wavy_mid_m1": {
@@ -1486,7 +1486,7 @@
   "cards_undercut_m2": {
    "body": "m2",
    "style": "undercut",
-   "tris": 9591,
+   "tris": 9597,
    "file": "people-hair-cards-undercut-m2"
   },
   "cards_short_m_ath": {
@@ -1504,13 +1504,13 @@
   "cards_undercut_m_ath": {
    "body": "m_ath",
    "style": "undercut",
-   "tris": 7932,
+   "tris": 7930,
    "file": "people-hair-cards-undercut-m-ath"
   },
   "cards_short_m_heavy": {
    "body": "m_heavy",
    "style": "short",
-   "tris": 9642,
+   "tris": 9641,
    "file": "people-hair-cards-short-m-heavy"
   },
   "cards_curly_m_slim": {
@@ -1522,7 +1522,7 @@
   "cards_short_m_slim": {
    "body": "m_slim",
    "style": "short",
-   "tris": 8315,
+   "tris": 8314,
    "file": "people-hair-cards-short-m-slim"
   },
   "cards_side_part_m_slim": {
@@ -1534,7 +1534,7 @@
   "cards_undercut_m_slim": {
    "body": "m_slim",
    "style": "undercut",
-   "tris": 8312,
+   "tris": 8313,
    "file": "people-hair-cards-undercut-m-slim"
   }
  },
@@ -2512,9 +2512,9 @@
     0.0065
    ],
    "swap_hair": false,
-   "verts": 7667,
-   "tris": 13179,
-   "lod1_tris": 1126,
+   "verts": 8199,
+   "tris": 14193,
+   "lod1_tris": 1204,
    "lod2_tris": 423
   },
   "thai_f": {
@@ -2570,9 +2570,9 @@
     0.0065
    ],
    "swap_hair": false,
-   "verts": 6113,
-   "tris": 10376,
-   "lod1_tris": 983,
+   "verts": 6617,
+   "tris": 11342,
+   "lod1_tris": 1055,
    "lod2_tris": 346
   },
   "dao_f": {
@@ -2628,9 +2628,9 @@
     0.0024
    ],
    "swap_hair": false,
-   "verts": 6731,
-   "tris": 11409,
-   "lod1_tris": 1037,
+   "verts": 7431,
+   "tris": 12759,
+   "lod1_tris": 1167,
    "lod2_tris": 352
   },
   "ede_f": {
@@ -2684,9 +2684,9 @@
     0.0065
    ],
    "swap_hair": true,
-   "verts": 5730,
-   "tris": 10045,
-   "lod1_tris": 1091,
+   "verts": 6372,
+   "tris": 11279,
+   "lod1_tris": 1169,
    "lod2_tris": 392
   },
   "vendor_ganh": {
@@ -2997,9 +2997,9 @@
     0.0065
    ],
    "swap_hair": false,
-   "verts": 7729,
-   "tris": 13343,
-   "lod1_tris": 1102,
+   "verts": 8286,
+   "tris": 14405,
+   "lod1_tris": 1180,
    "lod2_tris": 420
   },
   "elder_f": {
@@ -3383,8 +3383,8 @@
     -0.0075
    ],
    "swap_hair": false,
-   "verts": 7162,
-   "tris": 10454,
+   "verts": 7206,
+   "tris": 10526,
    "lod1_tris": 936,
    "lod2_tris": 316
   },
@@ -3579,9 +3579,9 @@
     -0.0077
    ],
    "swap_hair": true,
-   "verts": 7722,
-   "tris": 13452,
-   "lod1_tris": 851,
+   "verts": 7692,
+   "tris": 13384,
+   "lod1_tris": 839,
    "lod2_tris": 460
   },
   "csgt": {
@@ -3822,9 +3822,9 @@
     -0.0
    ],
    "swap_hair": false,
-   "verts": 8406,
-   "tris": 14582,
-   "lod1_tris": 834,
+   "verts": 8509,
+   "tris": 14748,
+   "lod1_tris": 854,
    "lod2_tris": 461
   },
   "pharmacist": {
@@ -3870,9 +3870,9 @@
     0.0033
    ],
    "swap_hair": false,
-   "verts": 8264,
-   "tris": 14282,
-   "lod1_tris": 846,
+   "verts": 8367,
+   "tris": 14448,
+   "lod1_tris": 864,
    "lod2_tris": 461
   },
   "teacher_f": {
@@ -4016,9 +4016,9 @@
     -0.0068
    ],
    "swap_hair": false,
-   "verts": 8144,
-   "tris": 13994,
-   "lod1_tris": 879,
+   "verts": 8181,
+   "tris": 14036,
+   "lod1_tris": 885,
    "lod2_tris": 440
   },
   "businessman": {
@@ -4160,9 +4160,9 @@
     -0.0068
    ],
    "swap_hair": false,
-   "verts": 8526,
-   "tris": 14459,
-   "lod1_tris": 909,
+   "verts": 8519,
+   "tris": 14429,
+   "lod1_tris": 915,
    "lod2_tris": 435
   },
   "bank_staff": {
@@ -4208,9 +4208,9 @@
     -0.0
    ],
    "swap_hair": false,
-   "verts": 7423,
-   "tris": 12585,
-   "lod1_tris": 911,
+   "verts": 7416,
+   "tris": 12555,
+   "lod1_tris": 909,
    "lod2_tris": 393
   },
   "shipper": {
@@ -4403,8 +4403,8 @@
     -0.0079
    ],
    "swap_hair": false,
-   "verts": 6362,
-   "tris": 10858,
+   "verts": 6390,
+   "tris": 10878,
    "lod1_tris": 985,
    "lod2_tris": 325
   },
@@ -4500,8 +4500,8 @@
     -0.0069
    ],
    "swap_hair": false,
-   "verts": 6330,
-   "tris": 10699,
+   "verts": 6374,
+   "tris": 10771,
    "lod1_tris": 994,
    "lod2_tris": 322
   },
@@ -4549,9 +4549,9 @@
     0.0033
    ],
    "swap_hair": false,
-   "verts": 7159,
-   "tris": 12195,
-   "lod1_tris": 1076,
+   "verts": 7152,
+   "tris": 12165,
+   "lod1_tris": 1074,
    "lod2_tris": 368
   },
   "mechanic": {
@@ -4746,9 +4746,9 @@
     0.0024
    ],
    "swap_hair": false,
-   "verts": 6065,
-   "tris": 10271,
-   "lod1_tris": 916,
+   "verts": 6058,
+   "tris": 10241,
+   "lod1_tris": 914,
    "lod2_tris": 321
   },
   "artist_photographer": {
@@ -4795,9 +4795,9 @@
     -0.0068
    ],
    "swap_hair": false,
-   "verts": 7405,
-   "tris": 12657,
-   "lod1_tris": 1087,
+   "verts": 7342,
+   "tris": 12535,
+   "lod1_tris": 1091,
    "lod2_tris": 369
   },
   "athlete_jogger": {
@@ -5076,8 +5076,8 @@
   "hat_helmet_34": {
    "bone": "head",
    "note": "mũ bảo hiểm 3/4: contoured wraparound open-face motorbike helmet (paint-tinted) with sleek jaw-hugging cheek skirt, arched brow visor & snug buckled chinstrap",
-   "verts": 662,
-   "tris": 712
+   "verts": 718,
+   "tris": 824
   },
   "hat_cap": {
    "bone": "head",

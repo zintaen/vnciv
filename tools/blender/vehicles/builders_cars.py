@@ -2310,6 +2310,7 @@ def _build_headlamps(b, g, lay, y_lamp):
             _curved_lamp(xi, xo, y_lamp - 0.042, 0.056, z_rel=-0.004, mat="plastic_black", thick=0.020)
             for t_p in (0.30, 0.68):
                 _add_projector(_lerp(xi, xo, t_p), y_lamp - 0.042, r_shroud=0.0185, shroud_mat="chrome", led_mat="led_drl")
+            _curved_lamp(_lerp(xi, xo, 0.63), xo - sx * 0.004, y_lamp + 0.028, 0.022, z_rel=-0.010, mat="plastic_black", thick=0.030)
             _curved_lamp(_lerp(xi, xo, 0.65), xo, y_lamp + 0.028, 0.014, z_rel=0.008, mat="led_drl", thick=0.008)
             _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp - 0.042, 0.050, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
@@ -3122,7 +3123,7 @@ def _build_body_shell(B, lay, ap):
                 _make_side_panel(lay, sx, zs_sill, lambda z: max(h0, _arch_y(lay, z, base_lo=h0) + 0.002), lambda z: max(h0 + 0.055, y_door0 - gap * 0.7), thick=0.068),
                 sill_mat, tint=sill_tint,
             )
-            b.add(box(0.072, 0.024, sk_len), "plastic_black", M(sx * (W * 0.5 - 0.075), y_door0 - 0.010, sk_z), flat=True)
+            b.add(box(0.110, 0.026, sk_len), "plastic_black", M(sx * (W * 0.5 - 0.095), y_door0 - 0.010, sk_z), flat=True)
             # Sculpted curved lower rocker side-skirt aero blades & strakes (zero width overshoot or door clip!)
             has_side_step = bool(st.get("side_step") or prof["is_g_wagon"])
             if not lay["is_jeep_open"] and not has_side_step:

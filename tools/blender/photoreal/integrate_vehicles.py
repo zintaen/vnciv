@@ -96,17 +96,67 @@ def load_raw_mesh(glb_path: Path):
     return obj
 
 
-def _view_mask_64(img_path: Path, size: int = 64, view: str | None = None):
+def _view_mask_64(img_path: Path, size: int = 64, view: str | None = None, *, strip_holes: bool = True, strip_shadow: bool = True):
     if not img_path.exists():
         return None
     vname = view or img_path.stem
     rgba = p6.normalize_view_orientation(p6.load_rgba(img_path), vname)
-    _, _, (x0, y0, x1, y1) = p6._prepare_view(rgba, erode_px=0, dilate_px=0, strip_white_edge=False)
+    fg0 = rgba[:, :, 3] >= 0.85
+    is_wh = False
+    if np.any(fg0):
+        fg_rgb = rgba[:, :, :3][fg0]
+        sat0 = (fg_rgb.max(axis=1) - fg_rgb.min(axis=1)) / np.maximum(fg_rgb.max(axis=1), 1e-4)
+        lum0 = 0.2126 * fg_rgb[:, 0] + 0.7152 * fg_rgb[:, 1] + 0.0722 * fg_rgb[:, 2]
+        is_wh = float(np.median(lum0)) > 0.62 and float(np.median(sat0)) < 0.14
+    _, soft_a, (x0, y0, x1, y1) = p6._prepare_view(
+        rgba,
+        erode_px=0,
+        dilate_px=0,
+        strip_white_edge=False,
+        strip_interior_holes=(strip_holes and vname != "bottom"),
+        strip_floor_shadow=(strip_shadow and vname != "bottom"),
+        is_white_body=is_wh,
+        view_name=vname,
+    )
     us = np.linspace(x0, x1, size) / max(1, rgba.shape[1] - 1)
     vs = np.linspace(y0, y1, size) / max(1, rgba.shape[0] - 1)
     uu, vv = np.meshgrid(us, vs)
-    samp = p6._bilinear_sample(rgba[:, :, 3], uu, vv)
+    samp = p6._bilinear_sample(soft_a, uu, vv)
     return samp > 0.55
+
+
+def _build_side_silhouette_mask(views_dir: Path, size: int = 128, dilate_r: int = 3):
+    """Build combined L/R 2D side silhouette mask cleanly stripped of backdrop pockets."""
+    m_side_l = _view_mask_64(views_dir / "left.png", size=size, view="left")
+    m_side_r = _view_mask_64(views_dir / "right.png", size=size, view="right")
+    if m_side_l is None and m_side_r is None:
+        return None
+    base_sm = m_side_l.copy() if m_side_l is not None else np.zeros((size, size), dtype=bool)
+    if m_side_r is not None:
+        base_sm |= np.fliplr(m_side_r)
+    if dilate_r <= 0:
+        return base_sm
+    pad_sm = np.pad(base_sm, dilate_r, mode="constant")
+    side_mask_dil = np.zeros_like(base_sm)
+    span = 2 * dilate_r + 1
+    for dy in range(span):
+        for dx in range(span):
+            side_mask_dil |= pad_sm[dy : dy + size, dx : dx + size]
+    return side_mask_dil
+
+
+def _point_outside_side_mask(pt, full_lo, full_hi, side_mask_dil, size: int = 128) -> bool:
+    if side_mask_dil is None:
+        return False
+    sz_span = max(0.2, float(full_hi[2] - full_lo[2]))
+    sy_span = max(0.2, float(full_hi[1] - full_lo[1]))
+    u = 1.0 - (pt.z - float(full_lo[2])) / sz_span
+    v = 1.0 - (pt.y - float(full_lo[1])) / sy_span
+    if u < -0.02 or u > 1.02 or v < -0.02 or v > 1.02:
+        return True
+    ix = min(size - 1, max(0, int(round(u * (size - 1)))))
+    iy = min(size - 1, max(0, int(round(v * (size - 1)))))
+    return not bool(side_mask_dil[iy, ix])
 
 
 def strip_hy3d_base_plate(obj) -> int:
@@ -206,6 +256,8 @@ def apply_fit_transform(pts_tj, fit_params: dict):
     ctr_xz = fit_params["ctr_xz"]
     scale_vec = fit_params["scale_vec"]
     out = (pts_tj @ rm.T - ctr_xz) * scale_vec
+    if "fine_yaw_mat" in fit_params:
+        out = out @ fit_params["fine_yaw_mat"].T
     if "dx_sym" in fit_params:
         out[:, 0] += float(fit_params["dx_sym"])
     if "dz" in fit_params:
@@ -1286,6 +1338,23 @@ def build_car_photoreal(
         build_car(B, sp)
         return
 
+    # Restore true car/SUV body torso width when protruding side mirrors / wheel flares squeezed body X below catalog W_m
+    torso_pts = fitted_tj[
+        (fitted_tj[:, 1] >= H_m * 0.24)
+        & (fitted_tj[:, 1] <= H_m * 0.48)
+        & (np.abs(fitted_tj[:, 2]) <= L_m * 0.22)
+    ]
+    if len(torso_pts) >= 60:
+        body_x92 = float(np.percentile(np.abs(torso_pts[:, 0]), 92))
+        mirror_x99 = float(np.percentile(np.abs(fitted_tj[:, 0]), 99.5))
+        if body_x92 > 0.35 and ((mirror_x99 / body_x92) > 1.14 or body_x92 < hw * 0.83):
+            x_stretch = min(1.34, (hw * 0.92) / body_x92)
+            if x_stretch > 1.02:
+                fitted_tj[:, 0] *= x_stretch
+                sv = fit_params["scale_vec"].copy()
+                sv[0] *= x_stretch
+                fit_params["scale_vec"] = sv
+
     build_car(B, sp)
 
     # Wheelbase Z nudge + X symmetry centering so left/right wheel wells align cleanly around x=0
@@ -1357,31 +1426,10 @@ def build_car_photoreal(
     wheel_wells = [(w["pos"], w["r"]) for w in B.wheels]
     max_wy = max((wp[1] + r for wp, r in wheel_wells), default=0.72)
 
-    m_side_l = _view_mask_64(views_dir / "left.png", size=128, view="left")
-    m_side_r = _view_mask_64(views_dir / "right.png", size=128, view="right")
-    side_mask_dil = None
-    if m_side_l is not None or m_side_r is not None:
-        base_sm = m_side_l.copy() if m_side_l is not None else np.zeros((128, 128), dtype=bool)
-        if m_side_r is not None:
-            base_sm |= np.fliplr(m_side_r)
-        pad_sm = np.pad(base_sm, 3, mode="constant")
-        side_mask_dil = np.zeros_like(base_sm)
-        for dy in range(7):
-            for dx in range(7):
-                side_mask_dil |= pad_sm[dy : dy + 128, dx : dx + 128]
+    side_mask_dil = _build_side_silhouette_mask(views_dir, size=128, dilate_r=3)
 
     def _outside_side_silhouette(pt) -> bool:
-        if side_mask_dil is None:
-            return False
-        sz_span = max(0.2, float(full_hi[2] - full_lo[2]))
-        sy_span = max(0.2, float(full_hi[1] - full_lo[1]))
-        u = 1.0 - (pt.z - float(full_lo[2])) / sz_span
-        v = 1.0 - (pt.y - float(full_lo[1])) / sy_span
-        if u < -0.02 or u > 1.02 or v < -0.02 or v > 1.02:
-            return True
-        ix = min(127, max(0, int(round(u * 127))))
-        iy = min(127, max(0, int(round(v * 127))))
-        return not bool(side_mask_dil[iy, ix])
+        return _point_outside_side_mask(pt, full_lo, full_hi, side_mask_dil, size=128)
 
     y_car_flat_max = 0.15 if H_m < 1.60 else 0.19
 
@@ -1499,16 +1547,23 @@ def build_car_photoreal(
     body_chroma = float(body_c.max() - body_c.min())
     body_sat = float(body_chroma / max(float(body_c.max()), 1e-4))
     is_colored_body = (body_chroma > 0.12) and (body_sat > 0.22)
+    # Exclude wide SUV mirrors (e.g. Ford Everest W_m=1.92m vs 1.56m cabin) when gating side windows
+    belt_pts = fitted_tj[(fitted_tj[:, 1] >= y_belt * 0.72) & (fitted_tj[:, 1] <= y_belt * 1.08)]
+    body_hw = float(np.percentile(np.abs(belt_pts[:, 0]), 92)) if len(belt_pts) >= 40 else hw
+    glass_hw = min(hw, max(hw * 0.72, body_hw))
+    x_pillar_g = glass_hw * 0.67
+    y_ws_max = min(y_roof_glass - 0.016, H_m * 0.925)
+    y_rw_max = min(y_roof_glass - 0.028, H_m * 0.912)
     all_door_zs = [(blo[2], bhi[2]) for k, (blo, bhi) in door_boxes.items() if k.startswith("door_")]
     z_side_min = min((z0 for z0, _ in all_door_zs), default=-L_m * 0.25) + 0.04
     z_side_max = max((z1 for _, z1 in all_door_zs), default=L_m * 0.16) - 0.04
-    z_ws_f = min(L_m * 0.36, max(z_side_max + 0.72, L_m * 0.22))
+    z_ws_f = min(L_m * 0.39, max(z_side_max + 0.88, L_m * 0.36))
     z_ws_r = max(-0.20, z_side_max - 0.68)
-    z_rw_b = max(-L_m * 0.43, z_side_min - 0.78)
+    z_rw_b = max(-L_m * 0.47, min(-L_m * 0.45, z_side_min - 0.95))
     z_rw_f = min(0.20, z_side_min + 0.10)
     # Include fixed rear quarter windows behind front doors (2-door SUVs/hatchbacks like VF3)
     # without slicing into rear curved D-pillar structural trim on large SUVs
-    z_side_glass_b = max(z_rw_b + 0.08, min(z_side_min - 0.04, -L_m * 0.345))
+    z_side_glass_b = max(z_rw_b + 0.13, min(z_side_min - 0.04, -L_m * 0.335))
     z_side_glass_f = min(z_ws_f - 0.10, max(z_side_max, z_ws_r + 0.04))
 
     def _is_glass_point(
@@ -1521,27 +1576,29 @@ def build_car_photoreal(
         u_val: float,
         v_val: float,
     ) -> bool:
-        if vy < y_belt + 0.015 or vy > y_roof_glass or abs(vx) > hw * 0.87:
+        if vy < y_belt + 0.015 or vy > y_roof_glass or abs(vx) > glass_hw * 0.90:
             return False
-        x_slope = (hw * 0.84) - 0.06 * max(0.0, vy - y_belt)
+        x_slope = (glass_hw * 0.86) - 0.06 * max(0.0, vy - y_belt)
         in_ws = (
             (z_ws_r <= vz <= z_ws_f - 0.020)
-            and abs(vx) < min(x_slope - 0.035, hw * 0.77)
+            and (vy <= y_ws_max)
+            and abs(vx) < min(x_slope - 0.035, glass_hw * 0.79)
             and (vnz > 0.34)
             and (vnx_abs < 0.44)
-            and (0.02 < vny_abs < (0.72 if H_m >= 2.15 else 0.87))
+            and (0.03 < vny_abs < (0.70 if H_m >= 2.15 else 0.82))
         )
         in_rw = (
-            (z_rw_b + 0.015 <= vz <= z_rw_f)
-            and abs(vx) < min(x_slope - 0.045, hw * 0.74)
-            and (vnz < -0.32)
-            and (vnx_abs < 0.42)
-            and (0.04 < vny_abs < 0.84)
+            (z_rw_b + 0.020 <= vz <= z_rw_f)
+            and (vy <= y_rw_max)
+            and abs(vx) < min(x_slope - 0.045, glass_hw * 0.74)
+            and (vnz < -0.42)
+            and (vnx_abs < 0.36)
+            and (0.04 < vny_abs < 0.68)
         )
         is_quarter = vz < z_side_min
         max_side_y = min(y_roof_glass - 0.025, y_belt + 0.82 * max(0.20, y_roof_glass - y_belt)) if is_quarter else (y_roof_glass - 0.020)
-        max_side_ny = 0.46 if is_quarter else 0.58
-        min_side_x = x_pillar + (0.022 if is_quarter else 0.010)
+        max_side_ny = 0.38 if is_quarter else 0.56
+        min_side_x = x_pillar_g + (0.018 if is_quarter else 0.008)
         in_side = (
             (z_side_glass_b <= vz <= z_side_glass_f)
             and abs(vx) > min_side_x
@@ -1557,7 +1614,8 @@ def build_car_photoreal(
             mx, mn = float(col.max()), float(col.min())
             sat = (mx - mn) / max(mx, 1e-4)
             lum = float(0.2126 * col[0] + 0.7152 * col[1] + 0.0722 * col[2])
-            deep_win = (in_ws or in_rw) and abs(vx) < min(x_slope - 0.055, hw * 0.71) and (y_belt + 0.020 <= vy <= y_roof_glass - 0.025) and (0.02 < vny_abs < 0.86)
+            deep_win = (in_ws or in_rw) and abs(vx) < min(x_slope - 0.055, glass_hw * 0.72) and (y_belt + 0.020 <= vy <= y_ws_max - 0.010) and (0.03 < vny_abs < 0.80)
+            inner_core = (in_ws or in_rw) and abs(vx) < min(x_slope - 0.065, glass_hw * 0.67) and (y_belt + 0.025 <= vy <= y_ws_max - 0.032) and (0.03 < vny_abs < 0.76)
             # Inside deep front/rear glass, preserve shadows & studio glare; only filter outer perimeter gasket borders
             if lum < (0.015 if deep_win else 0.14):
                 return False
@@ -1574,8 +1632,9 @@ def build_car_photoreal(
                     return False
             else:
                 body_mean = float(body_c.mean())
-                # Protect white/silver A/D-pillars & headers even inside deep_win; protect dark C/D-pillars in rear quarters
-                if body_mean > 0.42 and lum > (0.48 if deep_win else 0.44) and sat < 0.16:
+                # Protect white/silver A/D-pillars & headers while allowing bright studio reflection inside inner glass core
+                white_cut = 0.74 if inner_core else (0.50 if deep_win else 0.44)
+                if body_mean > 0.42 and lum > white_cut and sat < 0.16:
                     return False
                 if (not deep_win) and is_quarter and body_mean < 0.35 and lum > max(0.14, body_mean * 0.85):
                     return False
@@ -1913,7 +1972,7 @@ def build_2w_photoreal(
     strip_hy3d_base_plate(obj)
     verts_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
     is_bicycle = sp.get("category", "") == "bicycle"
-    h_ov = 1.24 if vid == "yamaha_exciter" else (H_m * 1.03 if is_bicycle else H_m * 1.14)
+    h_ov = 1.24 if vid == "yamaha_exciter" else (H_m * 1.02 if is_bicycle else H_m * 1.04)
     fitted_tj, orient_sc, fit_params = auto_orient_and_fit(
         verts_tj, views_dir, (L_m, W_m, H_m), height_override=h_ov, return_fit=True
     )
@@ -1929,18 +1988,42 @@ def build_2w_photoreal(
     wf_pos, wf_r = wf["pos"], wf["r"]
     wr_pos, wr_r = wr["pos"], wr["r"]
 
-    f_zone = fitted_tj[(fitted_tj[:, 2] > 0.22) & (fitted_tj[:, 1] < wf_r + 0.08) & (np.abs(fitted_tj[:, 0]) < 0.10)]
-    r_zone = fitted_tj[(fitted_tj[:, 2] < -0.22) & (fitted_tj[:, 1] < wr_r + 0.08) & (np.abs(fitted_tj[:, 0]) < 0.10)]
+    # Zero out fine Y-axis yaw skew on narrow bicycles so front/rear wheels lie collinearly on x=0
+    if is_bicycle and len(fitted_tj) >= 60:
+        ft_y = fitted_tj[(fitted_tj[:, 2] > wf_pos[2] * 0.50) & (fitted_tj[:, 1] >= 0.02) & (fitted_tj[:, 1] < wf_r * 0.80) & (np.abs(fitted_tj[:, 0]) < 0.12)]
+        rt_y = fitted_tj[(fitted_tj[:, 2] < wr_pos[2] * 0.50) & (fitted_tj[:, 1] >= 0.02) & (fitted_tj[:, 1] < wr_r * 0.80) & (np.abs(fitted_tj[:, 0]) < 0.12)]
+        if len(ft_y) >= 12 and len(rt_y) >= 12:
+            df_z = float(np.median(ft_y[:, 2]) - np.median(rt_y[:, 2]))
+            df_x = float(np.median(ft_y[:, 0]) - np.median(rt_y[:, 0]))
+            if abs(df_z) > 0.60 and abs(df_x) > 0.004:
+                yaw_fix = -math.atan2(df_x, df_z)
+                yaw_fix = max(-math.radians(4.5), min(math.radians(4.5), yaw_fix))
+                ym = np.asarray(Euler((0.0, yaw_fix, 0.0), "XYZ").to_matrix(), dtype=np.float32)
+                fitted_tj = fitted_tj @ ym.T
+                fit_params["fine_yaw_mat"] = ym
+
+    # Anchor AI wheelbase using lower ground-contact tire patches (avoids scooter stand/exhaust Z-shift)
+    f_zone = fitted_tj[(fitted_tj[:, 2] > wf_pos[2] * 0.55) & (fitted_tj[:, 1] >= 0.02) & (fitted_tj[:, 1] < wf_r * 0.72) & (np.abs(fitted_tj[:, 0]) < 0.085)]
+    r_zone = fitted_tj[(fitted_tj[:, 2] < wr_pos[2] * 0.55) & (fitted_tj[:, 1] >= 0.02) & (fitted_tj[:, 1] < wr_r * 0.72) & (np.abs(fitted_tj[:, 0]) < 0.085)]
+    if len(f_zone) < 20:
+        f_zone = fitted_tj[(fitted_tj[:, 2] > wf_pos[2] * 0.45) & (fitted_tj[:, 1] < wf_r + 0.04) & (np.abs(fitted_tj[:, 0]) < 0.095)]
+    if len(r_zone) < 20:
+        r_zone = fitted_tj[(fitted_tj[:, 2] < wr_pos[2] * 0.45) & (fitted_tj[:, 1] < wr_r + 0.04) & (np.abs(fitted_tj[:, 0]) < 0.095)]
     wb_ai = 0.0
-    if len(f_zone) > 30 and len(r_zone) > 30:
+    if len(f_zone) >= 20 and len(r_zone) >= 20:
         zf_ai = float(np.median(f_zone[:, 2]))
         zr_ai = float(np.median(r_zone[:, 2]))
         wb_ai = zf_ai - zr_ai
     if wb_ai > 0.78:
-        z_scale = max(0.84, min(1.18, (wf_pos[2] - wr_pos[2]) / wb_ai))
-        fitted_tj[:, 2] = (fitted_tj[:, 2] - zr_ai) * z_scale + wr_pos[2]
+        z_scale = max(0.93, min(1.07, (wf_pos[2] - wr_pos[2]) / wb_ai))
+        # Clamp net rear-axle translation so noisy tires never overhang tails behind rear wheel
+        wr_target_z = wr_pos[2]
+        raw_shift = wr_target_z - zr_ai * z_scale
+        if abs(raw_shift) > 0.075:
+            wr_target_z = zr_ai * z_scale + max(-0.075, min(0.075, raw_shift))
+        fitted_tj[:, 2] = (fitted_tj[:, 2] - zr_ai) * z_scale + wr_target_z
         fit_params["zr_ai"] = zr_ai
-        fit_params["wr_z"] = wr_pos[2]
+        fit_params["wr_z"] = wr_target_z
         fit_params["z_scale"] = z_scale
 
     # Center 2W body spine around x=0 so kickstand lean never shifts AI fairing off B.wheels/steer
@@ -1956,6 +2039,10 @@ def build_2w_photoreal(
     steer_pos = Vector(B.steer["pos"]) if B.steer else Vector((0.0, 0.85, 0.36))
     rake = abs(float(B.steer["rake"][0] if isinstance(B.steer["rake"], (tuple, list)) else B.steer["rake"])) if B.steer else 0.34
     tan_rake = math.tan(rake)
+    bike_side_mask = _build_side_silhouette_mask(views_dir, size=128, dilate_r=1) if is_bicycle else None
+    has_spec_mudguard = bool((sp.get("style") or {}).get("mudguard"))
+    has_spec_basket = bool((sp.get("style") or {}).get("basket"))
+    has_legshield = bool((sp.get("style") or {}).get("legshield"))
 
     # Strip ALL AI wheel/tire/disc blobs AND ALL AI telescopic fork, handlebar & mirror blobs
     # so crisp Blender Hard-Surface B.wheels (alloy rims, grooved dark rubber tires, perforated rotors)
@@ -1965,12 +2052,25 @@ def build_2w_photoreal(
         # Ground contact shadow / center-stand slab beneath scooter floorboards (never real body < 6.2cm)
         if c.y < 0.062 and abs(c.x) < 0.24 and (wr_pos[2] - 0.15 < c.z < wf_pos[2] + 0.15):
             return True
-        if is_bicycle and c.y < 0.46 and (wr_pos[2] - 0.15 < c.z < wf_pos[2] + 0.15):
-            if abs(c.x) > 0.085 or (abs(c.x) > 0.045 and abs(c.z) < 0.24):
+        if is_bicycle:
+            if _point_outside_side_mask(c, full_lo, full_hi, bike_side_mask, size=128):
                 return True
-        # Front wheel hub & tire blobs
-        if abs(c.x) <= 0.19:
-            if math.hypot(c.y - wf_pos[1], c.z - wf_pos[2]) < (wf_r + (0.045 if is_bicycle else 0.080)) and c.y < (wf_pos[1] + wf_r + 0.040):
+            if c.y < 0.46 and (wr_pos[2] - 0.15 < c.z < wf_pos[2] + 0.15):
+                if abs(c.x) > 0.085 or (abs(c.x) > 0.045 and abs(c.z) < 0.24):
+                    return True
+            # Strip dark AI front-fender mudflap wing trailing behind lower front wheel (6-7 o'clock)
+            dr_f_low = math.hypot(c.y - wf_pos[1], c.z - wf_pos[2])
+            if (abs(c.x) < 0.085) and (c.y < wf_pos[1] - 0.04) and (wf_pos[2] - wf_r * 1.15 < c.z < wf_pos[2] - wf_r * 0.35) and (dr_f_low > wf_r + 0.015):
+                return True
+            # Strip solid/chopped AI front basket blob around procedural wire basket while keeping frame head tube intact
+            if has_spec_basket and (c.y > wf_pos[1] + wf_r * 0.80) and (c.z > wf_pos[2] * 0.35) and (abs(c.z - wf_pos[2]) < 0.34) and (abs(c.x) < 0.26):
+                if abs(c.x) > 0.048 or c.z > wf_pos[2] * 0.66:
+                    return True
+        # Front wheel hub & tire blobs (keep tight X/radius on cub legshields so outer apron wings stay intact)
+        fw_x_lim = 0.075 if has_legshield else 0.19
+        fw_r_pad = 0.032 if (is_bicycle or has_legshield) else 0.080
+        if abs(c.x) <= fw_x_lim:
+            if math.hypot(c.y - wf_pos[1], c.z - wf_pos[2]) < (wf_r + fw_r_pad) and c.y < (wf_pos[1] + wf_r + 0.040):
                 return True
         # Rear wheel hub/disc/chain blobs: widen +X to +0.235 while preserving -X exhaust muffler (x < -0.142)
         dr_r = math.hypot(c.y - wr_pos[1], c.z - wr_pos[2])
@@ -1980,25 +2080,39 @@ def build_2w_photoreal(
             return True
         if abs(c.x) <= 0.16 and dr_r < (wr_r + 0.18) and c.y < (wr_pos[1] + wr_r * 0.94) and c.z < wr_pos[2] - wr_r * 0.30:
             return True
-        # Upper handlebar stalks, mirrors, grips & levers above fairing crown
-        if c.y > (steer_pos.y + 0.62) and c.z > (steer_pos.z - 0.45):
+        if is_bicycle and not has_spec_mudguard:
+            # Strip bare-MTB hallucinated rear/front mudguards above wheel arcs while keeping saddle & frame tubes
+            if (wr_r * 0.96 <= dr_r <= wr_r * 1.40) and (wr_pos[1] + 0.04 < c.y < wr_pos[1] + wr_r + 0.12) and (c.z < wr_pos[2] + 0.12):
+                return True
+            dr_f = math.hypot(c.y - wf_pos[1], c.z - wf_pos[2])
+            if (wf_r * 0.96 <= dr_f <= wf_r * 1.38) and (wf_pos[1] + 0.04 < c.y < wf_pos[1] + wf_r + 0.12) and (c.z > wf_pos[2] - 0.14):
+                return True
+        # Upper handlebar stalks, mirrors, grips & levers above fairing crown; keep scooter steering stem neck intact
+        keep_neck = (not is_bicycle) and abs(c.x) < 0.068 and (c.y <= steer_pos.y + 0.67) and (wf_pos[2] - 0.38 <= c.z <= wf_pos[2] - 0.10)
+        if (not keep_neck) and c.y > (steer_pos.y + 0.62) and c.z > (steer_pos.z - 0.45):
             return True
         if abs(c.x) > 0.145 and c.y > (wf_pos[1] + wf_r * 1.45) and c.z > 0.02:
             return True
-        # Lower front fork & front fender zone around steering axis (handled by Blender Hard-Surface steer)
+        # Lower front fork & front fender zone around steering axis (keep cub legshield wings intact)
         fork_line_z = wf_pos[2] + (wf_pos[1] - c.y) * tan_rake
-        if abs(c.x) <= 0.13 and c.y < (wf_pos[1] + wf_r * 1.45) and c.z > (fork_line_z - 0.035):
+        fk_x_lim = 0.072 if has_legshield else 0.13
+        if abs(c.x) <= fk_x_lim and c.y < (wf_pos[1] + wf_r * 1.45) and c.z > (fork_line_z - 0.035):
             return True
         return False
 
     clean_smooth_decimate(obj, _in_2w_blobs, target_tris=22000, smooth_iters=2, smooth_factor=0.30)
-    if is_bicycle and len(obj.data.vertices) >= 40:
-        # Re-center bicycle body envelope + mid-spine cleanly around x=0 after crank/pedal/kickstand stripping
+    if len(obj.data.vertices) >= 40:
+        # Re-center 2W body envelope + mid-spine cleanly around x=0 after crank/kickstand/exhaust bias stripping
         post_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
         dx_env = 0.5 * (float(post_tj[:, 0].min()) + float(post_tj[:, 0].max()))
-        spine_m = (post_tj[:, 1] >= H_m * 0.42) & (post_tj[:, 1] <= H_m * 0.86) & (np.abs(post_tj[:, 2]) <= L_m * 0.38)
+        spine_m = (post_tj[:, 1] >= H_m * 0.38) & (post_tj[:, 1] <= H_m * 0.86) & (np.abs(post_tj[:, 2]) <= L_m * 0.40)
         dx_sp = float(np.median(post_tj[spine_m, 0])) if int(np.sum(spine_m)) >= 30 else dx_env
-        dx_b = max(-0.06, min(0.06, 0.75 * dx_env + 0.25 * dx_sp))
+        if is_bicycle:
+            dx_b = max(-0.06, min(0.06, 0.75 * dx_env + 0.25 * dx_sp))
+        elif abs(dx_env) > 0.010:
+            dx_b = max(-0.06, min(0.06, 0.82 * dx_env + 0.18 * dx_sp))
+        else:
+            dx_b = 0.0
         if abs(dx_b) > 0.0015:
             post_tj[:, 0] -= dx_b
             fit_params["dx_sym"] = float(fit_params.get("dx_sym", 0.0)) - dx_b
@@ -2007,6 +2121,152 @@ def build_2w_photoreal(
             obj.data.update()
             full_lo = post_tj.min(axis=0)
             full_hi = post_tj.max(axis=0)
+
+    # Bridge scooter steering-stem gap cleanly between AI apron neck and procedural upper handlebars
+    st_asset = B.parts.get("steer")
+    if st_asset and st_asset.V and (not is_bicycle):
+        sv_arr = np.array(st_asset.V, dtype=np.float32)
+        upper_sv = sv_arr[(sv_arr[:, 1] > steer_pos.y + 0.52) & (np.abs(sv_arr[:, 0]) < 0.06)]
+        if len(upper_sv) >= 8:
+            st_base_y = float(upper_sv[:, 1].min())
+            st_base_z = float(np.median(upper_sv[upper_sv[:, 1] <= st_base_y + 0.04, 2]))
+            apron_neck = [v for v in (post_tj if len(obj.data.vertices) >= 40 else fitted_tj)
+                          if abs(float(v[0])) < 0.09 and (st_base_z - 0.14 <= float(v[2]) <= st_base_z + 0.12) and float(v[1]) >= st_base_y - 0.18]
+            ap_top_y = max((float(v[1]) for v in apron_neck), default=st_base_y - 0.08)
+            gap_h = st_base_y - ap_top_y
+            if gap_h > -0.02:
+                y_bot = min(ap_top_y - 0.055, st_base_y - 0.13)
+                y_top = st_base_y + 0.035
+                # Target coordinates are right-handed (X right, Y up, Z forward), B.steer local offset around steer_pos
+                # Note steer asset V is already in World/Builder coords before emit! Build cylinder collar connecting (0, y_bot..y_top)
+                z_bot = st_base_z + (st_base_y - y_bot) * tan_rake * 0.55
+                z_top = st_base_z
+                r_col = 0.028
+                n_seg = 10
+                v_base_idx = len(st_asset.V)
+                for yi, zi, rad in ((y_bot, z_bot, r_col * 1.18), (y_top, z_top, r_col)):
+                    for si in range(n_seg):
+                        ang = 2.0 * math.pi * si / n_seg
+                        st_asset.V.append((rad * math.cos(ang), yi, zi + rad * math.sin(ang)))
+                for si in range(n_seg):
+                    sn = (si + 1) % n_seg
+                    a0, a1 = v_base_idx + si, v_base_idx + sn
+                    b0, b1 = v_base_idx + n_seg + si, v_base_idx + n_seg + sn
+                    st_asset.F.append([a0, b0, b1, a1])
+                    if st_asset.fmat is not None:
+                        st_asset.fmat.append("plastic_black" if "plastic_black" in (st_asset.fmat or []) else (st_asset.fmat[0] if st_asset.fmat else "matte"))
+                    if st_asset.fc is not None:
+                        st_asset.fc.append((0.022, 0.024, 0.028, 0.62, 0.08))
+                    if st_asset.ft is not None:
+                        st_asset.ft.append(0)
+                    if st_asset.fuv is not None:
+                        st_asset.fuv.append([(0.5, 0.5)] * 4)
+                    if st_asset.ff is not None:
+                        st_asset.ff.append(False)
+                    if st_asset.flamp is not None:
+                        st_asset.flamp.append(False)
+        # Align bicycle crank arm phase & handlebar span with top.png silhouette
+    if is_bicycle and B.crank and (views_dir / "top.png").exists():
+        m_top_c = _view_mask_64(views_dir / "top.png", size=128, view="top")
+        if m_top_c is not None and np.any(m_top_c):
+            yt_c, xt_c = np.where(m_top_c)
+            y0_c, y1_c = int(yt_c.min()), int(yt_c.max())
+            x0_c, x1_c = int(xt_c.min()), int(xt_c.max())
+            cy_c = 0.5 * (y0_c + y1_c)
+            sy_c = max(1, y1_c - y0_c)
+            sx_c = max(1, x1_c - x0_c)
+            up_xs = xt_c[(yt_c < cy_c - 0.10 * sy_c) & (yt_c > cy_c - 0.34 * sy_c) & (xt_c > x0_c + 0.34 * sx_c) & (xt_c < x0_c + 0.68 * sx_c)]
+            lo_xs = xt_c[(yt_c > cy_c + 0.10 * sy_c) & (yt_c < cy_c + 0.34 * sy_c) & (xt_c > x0_c + 0.34 * sx_c) & (xt_c < x0_c + 0.68 * sx_c)]
+            if len(up_xs) >= 6 and len(lo_xs) >= 6:
+                up_frac = float((up_xs.mean() - x0_c) / sx_c)
+                lo_frac = float((lo_xs.mean() - x0_c) / sx_c)
+                # Left bike pedal (+X, lower row) is forward in top.png iff lo_frac < up_frac - 0.04
+                l_ped_z = float(B.crank["pedals"]["L"][2])
+                if (lo_frac - up_frac) * l_ped_z > 0.002:
+                    arm_r = float(B.crank["arm_r"])
+                    ca = B.crank["crank_asset"]
+                    ca.V = [
+                        (float(v[0]), -float(v[1]), -float(v[2]))
+                        if (abs(float(v[2])) <= arm_r + 0.045 and abs(float(v[1])) <= arm_r + 0.045)
+                        else tuple(float(c) for c in v)
+                        for v in ca.V
+                    ]
+                    for pk in ("L", "R"):
+                        px, py, pz = B.crank["pedals"][pk]
+                        B.crank["pedals"][pk] = (float(px), -float(py), -float(pz))
+
+    if st_asset and st_asset.V and is_bicycle:
+        max_bx = max(abs(float(v[0])) for v in st_asset.V)
+        top_bar_lim = W_m * 0.505
+        if max_bx > top_bar_lim + 0.015:
+            sx_k = top_bar_lim / max_bx
+            st_asset.V = [(float(v[0]) * sx_k if float(v[1]) > H_m * 0.65 else float(v[0]), float(v[1]), float(v[2])) for v in st_asset.V]
+        if has_spec_basket:
+            # Slide front wire basket lattice slightly forward over front wheel hub & add dense chrome mesh floor tray
+            from vehicles.core import sweep
+
+            b_z_lim = wf_pos[2] * 0.50
+            b_y_lo, b_y_hi = wf_pos[1] + wf_r * 0.72, H_m * 0.88
+            st_asset.V = [
+                (float(v[0]), float(v[1]), float(v[2]) + 0.080)
+                if (float(v[2]) > b_z_lim and b_y_lo <= float(v[1]) <= b_y_hi and abs(float(v[0])) < 0.22)
+                else tuple(float(c) for c in v)
+                for v in st_asset.V
+            ]
+            bsk_v = [v for v in st_asset.V if float(v[2]) > b_z_lim + 0.080 and b_y_lo <= float(v[1]) <= b_y_hi and abs(float(v[0])) < 0.22]
+            if bsk_v:
+                by_fl = min(float(v[1]) for v in bsk_v) + 0.004
+                bz_c = 0.5 * (min(float(v[2]) for v in bsk_v) + max(float(v[2]) for v in bsk_v))
+                for xb in (-0.104, -0.078, -0.052, -0.026, 0.0, 0.026, 0.052, 0.078, 0.104):
+                    st_asset.add(sweep([(xb, by_fl, bz_c - 0.082), (xb, by_fl, bz_c + 0.082)], 0.0080, 4), "chrome")
+                for zb in (-0.072, -0.048, -0.024, 0.0, 0.024, 0.048, 0.072):
+                    st_asset.add(sweep([(-0.114, by_fl, bz_c + zb), (0.114, by_fl, bz_c + zb)], 0.0080, 4), "chrome")
+        m_top_b = None if has_spec_basket else _view_mask_64(views_dir / "top.png", size=128, view="top")
+        if m_top_b is not None and np.any(m_top_b):
+            yt_b, xt_b = np.where(m_top_b)
+            x0_t, x1_t = int(xt_b.min()), int(xt_b.max())
+            span_t = max(1, x1_t - x0_t)
+            c_lo = x0_t + int(0.14 * span_t)
+            c_hi = x0_t + int(0.54 * span_t)
+            best_span, best_c = 0, (c_lo + c_hi) // 2
+            for cc in range(c_lo, min(128, c_hi + 1)):
+                rs = np.where(m_top_b[:, cc])[0]
+                if len(rs):
+                    sp_c = int(rs.max() - rs.min())
+                    if sp_c > best_span:
+                        best_span = sp_c
+                        best_c = cc
+            if best_span >= 12:
+                in_bar_frac = (best_c - x0_t) / span_t
+                sv_b = np.array(st_asset.V, dtype=np.float32)
+                grip_pts = sv_b[(sv_b[:, 1] > H_m * 0.68) & (np.abs(sv_b[:, 0]) > 0.16)]
+                if len(grip_pts) >= 4:
+                    cur_bar_z = float(np.median(grip_pts[:, 2]))
+                    z_front = wf_pos[2] + wf_r
+                    z_rear = wr_pos[2] - wr_r
+                    z_bar_target = z_front - in_bar_frac * (z_front - z_rear)
+                    if has_spec_basket:
+                        # On basket city bikes, clamp mild forward basket shift cleanly to match top/bottom views
+                        dz_bar = max(0.0, min(0.065, z_bar_target - cur_bar_z))
+                    else:
+                        dz_bar = max(-0.18, min(0.18, z_bar_target - cur_bar_z))
+                    if (not has_spec_basket) and has_spec_mudguard:
+                        dz_bar = 0.165
+                        y_crown = H_m * 0.83
+                        y_bar_hi = H_m * 0.905
+                    else:
+                        y_crown = wf_pos[1] + wf_r + 0.03
+                        y_bar_hi = max(y_crown + 0.14, H_m * 0.72)
+                    if abs(dz_bar) > 0.015:
+                        new_v = []
+                        for vx, vy, vz in st_asset.V:
+                            ty = max(0.0, min(1.0, (float(vy) - y_crown) / (y_bar_hi - y_crown)))
+                            new_v.append((float(vx), float(vy), float(vz) + dz_bar * ty))
+                        st_asset.V = new_v
+                        for ak in ("grip_l", "grip_r"):
+                            if ak in B.anchors:
+                                ax, ay, az = B.anchors[ak]
+                                B.anchors[ak] = (ax, ay, round(float(az) + dz_bar, 4))
     verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps = extract_6panel_and_project(
         obj,
         vid,
@@ -2112,9 +2372,20 @@ def build_heavy3w_photoreal(
     obj = load_raw_mesh(raw_glb)
     strip_hy3d_base_plate(obj)
     verts_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
+    is_bus_hw = vid.startswith("bus_") or sp.get("category") == "bus"
+    h_ov_hw = None
+    if is_heavy and (not is_bus_hw) and sp.get("body_type") == "tarpaulin":
+        m_left_hw = _view_mask_64(views_dir / "left.png", size=96, view="left")
+        if m_left_hw is not None and np.any(m_left_hw):
+            yh_hw, xh_hw = np.where(m_left_hw)
+            left_asp = (xh_hw.max() - xh_hw.min() + 1) / max(1.0, yh_hw.max() - yh_hw.min() + 1)
+            # Match true open-flatbed side profile cleanly within validate tolerance when spec height assumes tarpaulin
+            if left_asp > (L_m / max(0.5, H_m)) * 1.07:
+                h_ov_hw = max(H_m * 0.86, min(H_m, L_m / left_asp))
     fitted_tj, orient_sc, fit_params = auto_orient_and_fit(
-        verts_tj, views_dir, (L_m, W_m, H_m), return_fit=True, lock_roll=is_heavy
+        verts_tj, views_dir, (L_m, W_m, H_m), height_override=h_ov_hw, return_fit=True, lock_roll=is_heavy
     )
+    eff_H_hw = float(h_ov_hw) if h_ov_hw is not None else H_m
     if orient_sc < 0.45:
         print(f"  [SKIP] {vid} orient_score={orient_sc:.3f} < 0.45 -> keeping procedural clearcoat", flush=True)
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -2261,6 +2532,17 @@ def build_heavy3w_photoreal(
     pruned_h = _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m=(0.035 if is_heavy else 0.025))
     if pruned_h:
         print(f"  [{vid}] pruned {pruned_h} poking {'heavy' if is_heavy else 'trike'} interior faces", flush=True)
+    # Darken cab interior faces on heavy trucks/buses so pale cab back walls/headliners never glow white through windows
+    if is_heavy:
+        it_hw = B.parts.get("interior")
+        if it_hw is not None and it_hw.fc:
+            for fi, f_verts in enumerate(it_hw.F):
+                if fi < len(it_hw.fc):
+                    f_cy = sum(it_hw.V[vi][1] for vi in f_verts) / max(1, len(f_verts))
+                    if f_cy > eff_H_hw * 0.40:
+                        c = it_hw.fc[fi]
+                        if max(c[0], c[1], c[2]) > 0.16:
+                            it_hw.fc[fi] = (c[0] * 0.24, c[1] * 0.24, c[2] * 0.24, c[3], c[4])
     verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps = extract_6panel_and_project(
         obj,
         vid,
@@ -2299,8 +2581,8 @@ def build_heavy3w_photoreal(
         is_bus = vid.startswith("bus_") or sp.get("category") == "bus"
         zmax_hw = float(full_hi[2])
         front_z_cut = zmax_hw - (0.22 * L_m if is_bus else 0.34 * L_m)
-        yf_lo, yf_hi = (H_m * 0.42, H_m * 0.79) if is_bus else (H_m * 0.56, H_m * 0.87)
-        ys_lo, ys_hi = (H_m * 0.46, H_m * 0.84) if is_bus else (H_m * 0.54, H_m * 0.86)
+        yf_lo, yf_hi = (eff_H_hw * 0.42, eff_H_hw * 0.79) if is_bus else (eff_H_hw * 0.54, eff_H_hw * 0.85)
+        ys_lo, ys_hi = (eff_H_hw * 0.46, eff_H_hw * 0.84) if is_bus else (eff_H_hw * 0.54, eff_H_hw * 0.84)
         side_z_lo = -L_m * 0.44 if is_bus else (zmax_hw - 0.38 * L_m)
         ih_hw, iw_hw = alb_hw.shape[:2] if alb_hw is not None else (0, 0)
         raw_g = [False] * len(poly_wv)
@@ -2312,9 +2594,26 @@ def build_heavy3w_photoreal(
             tri_i = tris_c[pi]
             nx_a = abs(sum(nrms_c[ci][0] for ci in tri_i) / 3.0)
             nz_a = sum(nrms_c[ci][2] for ci in tri_i) / 3.0
-            in_front = (nz_a > 0.52) and (cz > front_z_cut) and (abs(cx) < hw_h * 0.86) and (yf_lo <= cy <= yf_hi)
-            in_side = (nx_a > 0.62) and (side_z_lo <= cz <= zmax_hw - 0.12) and (abs(cx) > hw_h * 0.72) and (ys_lo <= cy <= ys_hi)
-            if not (in_front or in_side):
+            in_front = (nz_a > 0.48) and (cz > front_z_cut) and (abs(cx) < hw_h * 0.88) and (yf_lo <= cy <= yf_hi)
+            if is_bus:
+                in_side = (nx_a > 0.56) and (side_z_lo <= cz <= zmax_hw - 0.10) and (abs(cx) > hw_h * 0.72) and (ys_lo <= cy <= ys_hi)
+            else:
+                # Truck cab side glass curves strongly inward (|nx| >= 0.32); protect front bumper/corner bezel
+                in_side = (
+                    (nx_a > 0.32)
+                    and (side_z_lo <= cz <= zmax_hw - 0.12)
+                    and (abs(cx) > hw_h * 0.38)
+                    and (ys_lo <= cy <= ys_hi)
+                    and not ((cz > zmax_hw - 0.18 * L_m) and (nx_a < 0.55))
+                )
+            in_rear_cab = (
+                (not is_bus)
+                and (nz_a < -0.48)
+                and (zmax_hw - 0.44 * L_m <= cz <= zmax_hw - 0.20 * L_m)
+                and (abs(cx) < hw_h * 0.74)
+                and (eff_H_hw * 0.53 <= cy <= eff_H_hw * 0.85)
+            )
+            if not (in_front or in_side or in_rear_cab):
                 continue
             if alb_hw is not None:
                 um = sum(float(uvs_c[ci][0]) for ci in tri_i) / 3.0
@@ -2324,13 +2623,16 @@ def build_heavy3w_photoreal(
                 lum_g = float(0.2126 * col[0] + 0.7152 * col[1] + 0.0722 * col[2])
                 if sat_g > 0.22:
                     continue
-                # Front bus windshield with baked bright interior curtain/glare OR bright sky glare on truck cabs
-                allow_curtain = is_bus and in_front and (H_m * 0.44 <= cy <= H_m * 0.77) and (abs(cx) < hw_h * 0.82) and (nz_a > 0.62) and (sat_g < 0.18) and (lum_g <= 0.80)
-                allow_truck_glare = (not is_bus) and in_front and (H_m * 0.58 <= cy <= H_m * 0.86) and (abs(cx) < hw_h * 0.80) and (nz_a > 0.52) and (sat_g < 0.16) and (lum_g <= 0.84)
+                # Front bus windshield with baked bright interior curtain/glare OR smoked see-through truck cab glass
+                allow_curtain = is_bus and in_front and (eff_H_hw * 0.44 <= cy <= eff_H_hw * 0.77) and (abs(cx) < hw_h * 0.82) and (nz_a > 0.62) and (sat_g < 0.18) and (lum_g <= 0.80)
+                allow_truck_glare = (not is_bus) and (
+                    (in_front and (eff_H_hw * 0.54 <= cy <= eff_H_hw * 0.85) and (abs(cx) < hw_h * 0.84) and (nz_a > 0.48) and (sat_g < 0.20) and (lum_g <= 0.96))
+                    or ((in_side or in_rear_cab) and (eff_H_hw * 0.53 <= cy <= eff_H_hw * 0.85) and (sat_g < 0.20) and (lum_g <= 0.96))
+                )
                 if not allow_curtain and not allow_truck_glare and not (0.02 <= lum_g <= 0.44):
                     continue
             raw_g[pi] = True
-        for _ in range(3):
+        for _ in range(3 if is_bus else 1):
             nxt_g = list(raw_g)
             for pi in all_hw_polys:
                 nbrs = [np_ for e in tri_edges_hw[pi] for np_ in edge_polys_hw[e] if np_ != pi]
@@ -2341,7 +2643,7 @@ def build_heavy3w_photoreal(
                     elif gc * 2 < len(nbrs):
                         nxt_g[pi] = False
             raw_g = nxt_g
-        glass_polys_hw = _drop_tiny_poly_islands([pi for pi in all_hw_polys if raw_g[pi]], tri_edges_hw, edge_polys_hw, min_tris=12)
+        glass_polys_hw = _drop_tiny_poly_islands([pi for pi in all_hw_polys if raw_g[pi]], tri_edges_hw, edge_polys_hw, min_tris=(12 if is_bus else 4))
         g_set_hw = set(glass_polys_hw)
         body_polys_hw = [pi for pi in all_hw_polys if pi not in g_set_hw]
     B.parts["body"] = subset_raw_part(f"{vid}_body", body_polys_hw, verts_c, nrms_c, uvs_c, tris_c, mat_spec)

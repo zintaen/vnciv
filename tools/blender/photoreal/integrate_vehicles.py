@@ -3418,8 +3418,10 @@ def build_heavy3w_photoreal(
         else:
             cab_H = min(eff_H_hw, h_cab_lim)
             if box_step is not None:
-                yf_lo, yf_hi = cab_H * 0.68, cab_H * 0.91
-                ys_lo, ys_hi = cab_H * 0.64, cab_H * 0.90
+                # Clamp tall roof aero fairings so windshield/door glass sills stay around 1.65..2.75m
+                cab_ws_H = min(cab_H, 2.58)
+                yf_lo, yf_hi = cab_ws_H * 0.67, min(cab_H * 0.91, cab_ws_H * 1.07)
+                ys_lo, ys_hi = cab_ws_H * 0.63, min(cab_H * 0.90, cab_ws_H * 1.05)
             else:
                 yf_lo, yf_hi = cab_H * 0.54, cab_H * 0.85
                 ys_lo, ys_hi = cab_H * 0.54, cab_H * 0.84
@@ -3499,9 +3501,10 @@ def build_heavy3w_photoreal(
                     allow_truck_glare = (sat_g < 0.20) and (0.04 <= lum_g <= max_cab_lum)
                 else:
                     cab_H_g = min(eff_H_hw, h_cab_lim)
-                    y_gl_f = cab_H_g * (0.68 if box_step is not None else 0.54)
-                    y_gl_s = cab_H_g * (0.64 if box_step is not None else 0.53)
-                    y_gl_hi = cab_H_g * (0.91 if box_step is not None else 0.85)
+                    cab_ws_g = min(cab_H_g, 2.58)
+                    y_gl_f = cab_ws_g * 0.67 if box_step is not None else cab_H_g * 0.54
+                    y_gl_s = cab_ws_g * 0.63 if box_step is not None else cab_H_g * 0.53
+                    y_gl_hi = min(cab_H_g * 0.91, cab_ws_g * 1.07) if box_step is not None else cab_H_g * 0.85
                     allow_truck_glare = (not is_bus) and (
                         (in_front and (y_gl_f <= cy <= y_gl_hi) and (abs(cx) < hw_h * 0.84) and (nz_a > 0.48) and (sat_g < 0.20) and (lum_g <= 0.72))
                         or ((in_side or in_rear_cab) and (y_gl_s <= cy <= y_gl_hi) and (sat_g < 0.20) and (lum_g <= 0.72))

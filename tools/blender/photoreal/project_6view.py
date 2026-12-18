@@ -1045,6 +1045,9 @@ def project_vehicle_6view(
     nrms = N[ys_cov, xs_cov]
     w_span = float(hi[0] - lo[0])
     h_span = max(float(hi[1] - lo[1]), 0.1)
+    z_span = max(float(hi[2] - lo[2]), 0.1)
+    is_heavy_commercial = (z_span > 5.55) or (h_span > 2.25) or (w_span > 2.22)
+    on_cab_front = pts[:, 2] >= (hi[2] - 0.28 * z_span)
 
     is_crevice_uv = (xs_cov >= int(albedo_size * 0.67)) & (ys_cov >= int(albedo_size * 0.66))
 
@@ -1152,6 +1155,8 @@ def project_vehicle_6view(
     if (not is_white_body) and (not has_two_tone_dark_2w):
         soft_lim = 0.46 if b_lum < 0.28 else (0.56 if is_colored_body else 0.70)
         soft_glare = has_soft_any & (ssat < 0.18) & (slum > soft_lim)
+        if is_heavy_commercial:
+            soft_glare &= on_cab_front
         glare_fill = np.where(is_lower_trim_zone[:, None], under_c[None, :], oem_base[None, :])
         soft_samp = np.where(soft_glare[:, None], glare_fill, soft_samp)
 
@@ -1248,12 +1253,20 @@ def project_vehicle_6view(
                     dark_ortho_ok = has_soft_any & (slum < 0.36) & (ssat < 0.22)
                     pale_pb_on_dark = dark_ortho_ok & (pb_lum > 0.42) & (pb_sat < 0.28)
                     pb_alb_pix = np.where(pale_pb_on_dark[:, None], soft_samp, pb_alb_pix)
+            elif (body_c is not None) and is_colored_body and (w_span > 1.2) and (body_c[2] < max(body_c[0], body_c[1]) - 0.04):
+                # Suppress spurious blue/cyan PaintPBR studio reflections on warm-painted vehicles & rear cargo tarps
+                cyan_halluc = (pb_sat > 0.26) & (pb_alb_pix[:, 2] > np.maximum(pb_alb_pix[:, 0], pb_alb_pix[:, 1]) + 0.14) & (pts[:, 1] > lo[1] + 0.40 * h_span)
+                v_pix = v_pix & (~cyan_halluc)
             if (body_c is not None) and (not is_white_body) and ((is_colored_body and b_lum > 0.28) or (w_span > 1.2 and b_lum < 0.28)):
                 # Keep dark front grille / lower air-dam trim dark; only de-glare upper/outer painted panels
                 in_dark_grille = has_soft_any & (slum < 0.36) & (ssat < 0.24)
                 wash_sat = 0.24 if (is_colored_body and b_sat > 0.40) else 0.16
                 neutral_wash = (~is_lower_trim_zone) & (~in_dark_grille) & (pb_sat < wash_sat) & (pb_lum > (0.34 if b_lum < 0.28 else 0.28)) & (pb_lum < 0.88)
                 spec_glare = (~is_lower_trim_zone) & (~in_dark_grille) & (pb_lum > (0.52 if b_lum < 0.28 else 0.62)) & (pb_sat < 0.28)
+                if is_heavy_commercial:
+                    # Never flood galvanized/canvas rear cargo bodies with front cab paint color
+                    neutral_wash &= on_cab_front
+                    spec_glare &= on_cab_front
                 glare_repl = np.where((has_soft_any & (ssat > 0.25))[:, None], 0.65 * soft_samp + 0.35 * oem_base[None, :], oem_base[None, :])
                 pb_alb_pix = np.where(
                     neutral_wash[:, None],
@@ -1356,7 +1369,7 @@ def project_vehicle_6view(
                 dull_yellow = keep_body & (pts[:, 1] > lo[1] + 0.24 * h_span) & (bsat < 0.65) & (blum_p > 0.40)
                 blended_rgb = np.where(vivid_panel[:, None], 0.20 * blended_rgb + 0.80 * vivid_base[None, :], blended_rgb)
                 blended_rgb = np.where(dull_yellow[:, None], 0.15 * blended_rgb + 0.85 * vivid_base[None, :], blended_rgb)
-        if is_colored_body and w_span > 1.2:
+        if is_colored_body and w_span > 1.2 and (not is_heavy_commercial):
             hw_max = max(abs(float(lo[0])), abs(float(hi[0])), 0.1)
             upper_halo = (
                 (pts[:, 1] > lo[1] + 0.55 * h_span)

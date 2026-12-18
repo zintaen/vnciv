@@ -1043,6 +1043,7 @@ def project_vehicle_6view(
     ys_cov, xs_cov = np.where(cov)
     pts = P[ys_cov, xs_cov]
     nrms = N[ys_cov, xs_cov]
+    w_span = float(hi[0] - lo[0])
     h_span = max(float(hi[1] - lo[1]), 0.1)
 
     is_crevice_uv = (xs_cov >= int(albedo_size * 0.67)) & (ys_cov >= int(albedo_size * 0.66))
@@ -1078,6 +1079,21 @@ def project_vehicle_6view(
         w = np.where(vis & (~is_crevice_uv), facing * samp_a * view_bias, 0.0)
 
         samp_rgb = _bilinear_sample(img_rgb, su, sv)
+        if is_white_body and (w_span < 0.95) and (vn in ("front", "rear")):
+            # Do not project front/rear black rubber tires onto the white inner legshield behind stripped 2W wheels
+            s_mx = samp_rgb.max(axis=1)
+            s_mn = samp_rgb.min(axis=1)
+            s_sat = (s_mx - s_mn) / np.maximum(s_mx, 1e-4)
+            s_lum = 0.2126 * samp_rgb[:, 0] + 0.7152 * samp_rgb[:, 1] + 0.0722 * samp_rgb[:, 2]
+            in_tire_corridor = (
+                (np.abs(pts[:, 0]) < 0.115)
+                & (pts[:, 1] < lo[1] + 0.44 * h_span)
+                & (pts[:, 2] < hi[2] - 0.12)
+                & (pts[:, 2] > lo[2] + 0.12)
+                & (s_sat < 0.20)
+                & (s_lum < 0.40)
+            )
+            w = np.where(in_tire_corridor, w * 0.04, w)
         acc_rgb += samp_rgb * w[:, None]
         acc_w += w
 
@@ -1203,7 +1219,8 @@ def project_vehicle_6view(
             )
             if is_white_body:
                 # Strip PaintPBR dark/grey ink & chrome hallucinations on upper white fairings while sparing brown 2W saddles
-                upper_w = (pts[:, 1] > (lo[1] + 0.34 * h_span)) & (~on_saddle_2w)
+                outward_w_cowl = (w_span < 0.95) & (pts[:, 1] > lo[1] + 0.18 * h_span) & ((np.abs(nrms[:, 0]) > 0.30) | (nrms[:, 2] > 0.40))
+                upper_w = ((pts[:, 1] > (lo[1] + 0.34 * h_span)) | outward_w_cowl) & (~on_saddle_2w)
                 dark_ink = upper_w & (pb_lum < 0.60) & (pb_sat < 0.22) & (~is_soft_dark_trim)
                 overhang_pb = (pts[:, 1] > lo[1] + 0.36 * h_span) & (nrms[:, 1] < -0.25)
                 v_pix = v_pix & (~dark_ink) & (~overhang_pb)
@@ -1220,6 +1237,17 @@ def project_vehicle_6view(
                 teal_fleck = (pb_sat > 0.16) & ((pb_alb_pix[:, 2] > pb_alb_pix[:, 0] + 0.04) | (pb_alb_pix[:, 1] > pb_alb_pix[:, 0] + 0.04))
                 v_pix = v_pix & (~teal_fleck)
             w_span = float(hi[0] - lo[0])
+            if (body_c is not None) and (not is_colored_body) and (not is_white_body) and (w_span > 1.2):
+                # Suppress PaintPBR sky/Fresnel cyan/blue/green hallucinations on neutral black/charcoal/silver cars
+                # while keeping red/amber brake & turn-signal lamps intact.
+                is_warm_lamp = (pb_alb_pix[:, 0] > pb_alb_pix[:, 1] + 0.08) & (pb_alb_pix[:, 0] > pb_alb_pix[:, 2] + 0.12)
+                chroma_halluc = (pb_sat > 0.24) & (~is_warm_lamp)
+                v_pix = v_pix & (~chroma_halluc)
+                if b_lum < 0.24:
+                    # Prevent pale chalky PaintPBR glare on dark black/charcoal bumpers & pillars when ortho shows dark
+                    dark_ortho_ok = has_soft_any & (slum < 0.36) & (ssat < 0.22)
+                    pale_pb_on_dark = dark_ortho_ok & (pb_lum > 0.42) & (pb_sat < 0.28)
+                    pb_alb_pix = np.where(pale_pb_on_dark[:, None], soft_samp, pb_alb_pix)
             if (body_c is not None) and (not is_white_body) and ((is_colored_body and b_lum > 0.28) or (w_span > 1.2 and b_lum < 0.28)):
                 # Keep dark front grille / lower air-dam trim dark; only de-glare upper/outer painted panels
                 in_dark_grille = has_soft_any & (slum < 0.36) & (ssat < 0.24)
@@ -1410,6 +1438,7 @@ def project_vehicle_6view(
 
     cal = FINISH_CLEARCOAT_CALIBRATION.get(str(finish or "solid").lower(), FINISH_CLEARCOAT_CALIBRATION["solid"])
     is_light_neutral_body = (body_c is not None) and (b_lum > 0.50) and (b_sat < 0.22)
+    is_dark_neutral_body = (body_c is not None) and (b_lum < 0.24) and (b_sat < 0.24)
     is_painted = (sat > 0.16) & (lum > 0.05)
     if body_c is not None:
         dist_b = np.linalg.norm(alb_m - body_c[None, None, :], axis=2)
@@ -1418,16 +1447,23 @@ def project_vehicle_6view(
         is_painted = is_painted | ((sat < 0.24) & (lum > 0.38))
     elif is_light_neutral_body:
         is_painted = is_painted | ((sat < 0.24) & (lum > 0.28))
+    elif is_dark_neutral_body:
+        # Keep specular highlights on black/charcoal metallic paint inside calibrated clearcoat instead of raw chrome
+        is_painted = is_painted | ((sat < 0.20) & (lum < 0.52) & (p_m[:, :, 1] > lo[1] + 0.18 * h_span))
 
     is_rim_metal = np.zeros_like(is_painted)
     if pb_met_m is not None and pb_valid_m is not None:
-        rim_lum_min = 0.68 if (is_white_body or is_light_neutral_body) else 0.46
-        rim_y_ok = (p_m[:, :, 1] < lo[1] + 0.50 * h_span) if is_white_body else (p_m[:, :, 1] > lo[1] + 0.18 * h_span)
-        is_rim_metal = (~is_painted) & pb_valid_m & (pb_met_m > 0.72) & (lum > rim_lum_min) & rim_y_ok
+        if w_span > 1.2:
+            # On cars/heavy vehicles (procedural wheels), only bright chrome badges/trim qualify as raw metal
+            is_rim_metal = (~is_painted) & pb_valid_m & (pb_met_m > 0.78) & (lum > 0.66) & (sat < 0.14)
+        else:
+            rim_lum_min = 0.68 if (is_white_body or is_light_neutral_body) else 0.46
+            rim_y_ok = (p_m[:, :, 1] < lo[1] + 0.50 * h_span) if is_white_body else (p_m[:, :, 1] > lo[1] + 0.18 * h_span)
+            is_rim_metal = (~is_painted) & pb_valid_m & (pb_met_m > 0.72) & (lum > rim_lum_min) & rim_y_ok
     is_chrome = (~is_painted) & (sat < 0.10) & (lum > np.where(p_m[:, :, 1] < lo[1] + 0.24 * h_span, 0.84, 0.80))
-    if is_white_body or is_light_neutral_body:
+    if is_white_body or is_light_neutral_body or is_dark_neutral_body:
         is_chrome = is_rim_metal
-    dark_lim = 0.24 if is_light_neutral_body else 0.34
+    dark_lim = 0.24 if is_light_neutral_body else (0.14 if is_dark_neutral_body else 0.34)
     is_dark = (~is_painted) & (~is_chrome) & (~is_rim_metal) & (lum < dark_lim) & (sat < 0.16)
 
     rough = np.full((map_size, map_size), cal["rough"], dtype=np.float32)

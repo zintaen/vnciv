@@ -1422,7 +1422,7 @@ def sandals(D, col="#3b2f28", style="thong"):
         F_in.append((0, 1, m_r - 2, m_r - 1))
         F_in.append((n_p - 1, n_p, n_p + 1, n_p - 2))
         insole_col = "#c2a278" if col in ("#d9c7a8", "#c9b292") else "#54453a"
-        D.add_mesh("shoe_trim", np.asarray(V_in, dtype=float), F_in, insole_col, f"foot_{s}", fab="leather", ratio=1.0)
+        D.add_mesh("shoe_trim", np.asarray(V_in, dtype=float), F_in, insole_col, f"foot_{s}", fab="leather", mat=0, ratio=1.0)
         zm = z0 + 0.58 * (z1 - z0)
         inst = fp[np.abs(fp[:, 2] - zm) < 0.025]
         y_top = float(inst[:, 1].max()) + 0.004 if len(inst) else 0.038
@@ -1451,7 +1451,7 @@ def sandals(D, col="#3b2f28", style="thong"):
             for zf_r, y_sc in ((0.64, 0.88), (0.48, 1.02)):
                 z_s = z0 + zf_r * fd
                 is_p = fp[np.abs(fp[:, 2] - z_s) < 0.024]
-                y_s = (float(is_p[:, 1].max()) + 0.0035 if len(is_p) else y_top * y_sc)
+                y_s = (float(is_p[:, 1].max()) + 0.0085 if len(is_p) else y_top * y_sc)
                 st_pts = [
                     (x0 + 0.004, sh + 0.001, z_s - 0.004),
                     (cx - 0.024, y_s - 0.003, z_s + 0.003),
@@ -1466,11 +1466,11 @@ def sandals(D, col="#3b2f28", style="thong"):
             yh = min(ANKLE + 0.012, max(0.042, yh * 0.72))
             hs_pts = [
                 (x0 + 0.005, sh + 0.002, z0 + 0.26 * fd),
-                (cx - 0.031, yh * 0.94, z0 + 0.10 * fd),
-                (cx - 0.028, yh + 0.002, z0 + 0.02 * fd),
-                (cx, yh + 0.004, z0 - 0.004),
-                (cx + 0.028, yh + 0.002, z0 + 0.02 * fd),
-                (cx + 0.031, yh * 0.94, z0 + 0.10 * fd),
+                (cx - 0.036, yh * 0.94, z0 + 0.10 * fd),
+                (cx - 0.033, yh + 0.004, z0 + 0.02 * fd),
+                (cx, yh + 0.006, z0 - 0.006),
+                (cx + 0.033, yh + 0.004, z0 + 0.02 * fd),
+                (cx + 0.036, yh * 0.94, z0 + 0.10 * fd),
                 (x1 - 0.005, sh + 0.002, z0 + 0.26 * fd),
             ]
             V_hs, F_hs = P(sweep(hs_pts, 0.0044, 5), M())
@@ -1483,7 +1483,7 @@ def sandals(D, col="#3b2f28", style="thong"):
 
 def trousers(D, tint=2, col=W, cuff=None, loose=False, waist=None, fab="khaki", off=None, flare=None, ratio=0.35, straight_leg=None):
     is_straight = (not loose) if straight_leg is None else bool(straight_leg)
-    D.garment("trousers", D.bottom(waist or D.y["waist"] - 0.01, cuff or ANKLE + 0.045), col, tint=tint,
+    D.garment("trousers", D.bottom(waist or D.y["waist"] - 0.01, cuff or ANKLE + 0.056), col, tint=tint,
               off=off if off is not None else (0.013 if loose else 0.011),
               flare=flare if flare is not None else (0.028 if loose else 0.0),
               ratio=ratio, smooth=8 if loose else 5, fab=fab, straight_leg=is_straight)
@@ -1495,7 +1495,8 @@ def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, 
     if hem_flare is None and not tucked and hem < D.y["waist"] - 0.04:
         hem_flare = (D.y["waist"], hem, 0.007)
     off_eff = off or (0.012 if tucked else 0.015)
-    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off_eff, hem_flare=hem_flare, ratio=ratio, smooth=smooth, fab=fab)
+    ratio_eff = 1.0 if sleeve == "none" else ratio
+    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off_eff, hem_flare=hem_flare, ratio=ratio_eff, smooth=smooth, fab=fab)
     top_p = next((p for p in reversed(D.pieces) if p.name == "top"), None)
     if not tucked and top_p is not None and top_p.src is not None and hem < D.y["waist"] - 0.02:
         # Bridge rear lumbar/gluteal cleft and let untucked shirt hems hang vertically off glute crest (no vacuum tuck or hem shelf)
@@ -1693,20 +1694,20 @@ def collar(D, col=W, tint=1, h=0.036, off=0.008, fab="cotton", ratio=0.90, style
             dt = float(((pb_raw - Vt[jt]) * Nt[jt]).sum())
             if dt < 0.0024:
                 pb_raw = pb_raw + Nt[jt] * (0.0024 - dt)
-            p_b = _clr_neck(pb_raw, 0.0072)
+            p_b = _clr_neck(pb_raw, 0.0126)
             rad = np.array([p_b[0], 0.0, p_b[2] - cz_n])
             rad /= max(np.linalg.norm(rad), 1e-6)
             h_i = stand_h + 0.0030 * front_k
-            p_top_out = _clr_neck(p_b - rad * 0.0018 + np.array([0.0, h_i, 0.0]), 0.0084)
-            p_top_in = _clr_neck(p_b - rad * 0.0046 + np.array([0.0, h_i, 0.0]), 0.0052)
-            p_bin = _clr_neck(p_b - rad * 0.0025, 0.0045)
+            p_top_out = _clr_neck(p_b - rad * 0.0022 + np.array([0.0, h_i, 0.0]), 0.0106)
+            p_top_in = _clr_neck(p_b - rad * 0.0052 + np.array([0.0, h_i, 0.0]), 0.0074)
+            p_bin = _clr_neck(p_b - rad * 0.0032, 0.0094)
             for k_r, pt_r in enumerate((p_b, p_top_out, p_top_in, p_bin)):
                 row_pts[k_r].append(pt_r)
         rings = [[], [], [], []]
         C_c = []
         base_col = HU.hexc(col)
         ring_shades = (0.94, 1.01, 1.02, 0.84)
-        min_cs = (0.0072, 0.0084, 0.0052, 0.0045)
+        min_cs = (0.0126, 0.0106, 0.0074, 0.0094)
         for k_r in range(4):
             arr_k = np.array(row_pts[k_r])
             for _ in range(4):
@@ -1723,6 +1724,7 @@ def collar(D, col=W, tint=1, h=0.036, off=0.008, fab="cotton", ratio=0.90, style
             F_c.append((rings[3][i], rings[3][i2], rings[0][i2], rings[0][i]))
         V_c = np.array(V_c, dtype=float)
         D.add_mesh("collar", V_c, F_c, col, D.nearest_w(V_c), tint=tint, colors=C_c, ratio=ratio, fab=fab)
+        D.pieces[-1]._mandarin = True
         return
     else:
         stand_h = max(0.014, h * 0.40)
@@ -1942,8 +1944,8 @@ def aodai(D):
     y0 = y_flap + 0.014
     top_waist = top_p.V[np.abs(top_p.V[:, 1] - y0) < 0.032]
     for nm, bk, bone in (("panel_f", False, "flap_F"), ("panel_b", True, "flap_B")):
-        V, F = drape(D, y0, 0.30, -1.04, 1.04, 0.017 if bk else 0.019, back=bk, rows=17, cols=16,
-                     widen=0.10 if bk else 0.13, below=D.arm, drape_relax=0.985)
+        V, F = drape(D, y0, 0.30, -0.76, 0.76, 0.024 if bk else 0.032, back=bk, rows=17, cols=16,
+                     widen=0.048 if bk else 0.056, below=D.arm, drape_relax=0.985)
         # Snap top five panel rows with C1 Hermite transition over bodice waist so zero rear shelf occurs
         if len(top_waist):
             ctr_w = top_waist[:, [0, 2]].mean(0)
@@ -1957,17 +1959,18 @@ def aodai(D):
                     ang_t = np.arctan2(top_waist[:, 0] - ctr_w[0], top_waist[:, 2] - ctr_w[1])
                     hit = top_waist[np.abs((ang_t - ang_p + pi) % (2 * pi) - pi) < 0.28]
                     if len(hit):
-                        r_bod = float(np.hypot(hit[:, 0] - ctr_w[0], hit[:, 2] - ctr_w[1]).max()) + 0.0024
+                        r_bod = float(np.hypot(hit[:, 0] - ctr_w[0], hit[:, 2] - ctr_w[1]).max()) + 0.0045
                         r_p = float(np.hypot(p[0] - ctr_w[0], p[2] - ctr_w[1]))
                         if r_p > 1e-4:
-                            r_tgt = r_p * (1.0 - tw) + max(r_p, r_bod) * tw
+                            r_tgt = r_p * (1.0 - tw) + r_bod * tw
                             sc = r_tgt / r_p
                             sl_r[ci, 0] = ctr_w[0] + (p[0] - ctr_w[0]) * sc
                             sl_r[ci, 2] = ctr_w[1] + (p[2] - ctr_w[1]) * sc
-        Wp = np.zeros((len(V), HU.NB))  # C1-smooth hips -> flap hinge -> lower spring bone weights
-        u_w = np.clip((REST[bone].y + 0.006 - V[:, 1]) / 0.078, 0.0, 1.0)
+        # Blend flap_F smoothly over thigh and transition to flap_F2 lower near the knee so seated knees never poke through
+        Wp = np.zeros((len(V), HU.NB))
+        u_w = np.clip((REST[bone].y + 0.028 - V[:, 1]) / 0.088, 0.0, 1.0)
         w_hips = 1.0 - (3.0 * u_w * u_w - 2.0 * u_w * u_w * u_w)
-        u_l = np.clip((REST[bone].y - 0.12 - V[:, 1]) / 0.34, 0.0, 1.0)
+        u_l = np.clip((REST[bone + "2"].y + 0.12 - V[:, 1]) / 0.24, 0.0, 1.0)
         t = 3.0 * u_l * u_l - 2.0 * u_l * u_l * u_l
         Wp[:, HU.BI["hips"]] = w_hips
         Wp[:, HU.BI[bone]] = (1.0 - w_hips) * (1.0 - t)
@@ -1980,13 +1983,13 @@ def aodai(D):
 def ao_ba_ba(D, tint=1, col=W, fab="cotton"):
     """áo bà ba: snug round-neck long-sleeved tunic draped past the hip with crisp buttoned front placket & twin patch pockets."""
     hem = D.y["hip"] - 0.095
-    shirt(D, "long", hem=hem, neck=0.025, front_drop=0.032, off=0.017, tint=tint, col=col, smooth=8, fab=fab,
-          hem_flare=(D.y["waist"], hem, 0.018), ratio=0.46)
+    shirt(D, "long", hem=hem, neck=0.025, front_drop=0.032, off=0.015, tint=tint, col=col, smooth=8, fab=fab,
+          hem_flare=(D.y["waist"], hem, 0.005), ratio=0.46)
     _placket(D, col=col, tint=tint, y_bot=hem + 0.03, fab=fab)
     buttons(D, 5, "#dcd6c8")
     for sx in (1, -1):
-        pk = _snap_on_trunk(D, [(sx * 0.090, D.y["waist"] - 0.055, D.neck_z + 0.16)], offset=0.0035, piece_names=("top",), clamp_z_front=True)[0]
-        Vp, Fp = P(hs_bevel(box(0.058, 0.064, 0.009), 0.002, 1), M(*pk, 0.04, sx * 0.18, 0))
+        pk = _snap_on_trunk(D, [(sx * 0.088, D.y["hip"] - 0.005, D.neck_z + 0.16)], offset=0.0035, piece_names=("top",), clamp_z_front=True)[0]
+        Vp, Fp = P(hs_bevel(box(0.056, 0.058, 0.008), 0.002, 1), M(*pk, 0.04, sx * 0.18, 0))
         D.add_mesh("pocket", Vp, Fp, col, D.nearest_w(Vp), tint=tint, fab=fab, ratio=1.0)
 
 
@@ -2123,53 +2126,143 @@ def backpack(D):
 
 
 # --- skirts, bands, wraps (everyday sets and the ethnic dress of CHARS.md "Ethnic dress references") ------------------
-def skirt_w(D, V, top_y):
-    """Weights for cloth hanging round the hips (skirts, aprons, coat tails): the nearest body part's (no arms, no feet),
-    half mirrored onto the other leg so the tube stays whole between the legs, the waist on the hips; smoothed."""
-    B = D.B
-    ok = B.body[(D.arm[B.body] < 0.5)]
-    Vb = D.V[ok]
-    mir = [HU.BI[b.replace("_L", "_X").replace("_R", "_L").replace("_X", "_R")] for b in HU.BONES]
-    Wt = np.zeros((len(V), HU.NB))
-    for i, p in enumerate(V):
-        w = B.W18[ok[np.argmin(((Vb - p) ** 2).sum(1))]].copy()
-        w = 0.6 * w + 0.4 * w[mir]
-        t = np.clip((top_y - p[1]) / 0.12, 0, 1)
-        own = np.zeros(HU.NB); own[HU.BI["hips"]] = 1
-        Wt[i] = t * w + (1 - t) * own
-    for s in ("L", "R"):
-        Wt[:, HU.BI[f"shin_{s}"]] += Wt[:, HU.BI[f"foot_{s}"]]
-        Wt[:, HU.BI[f"foot_{s}"]] = 0
-    Wt /= np.maximum(Wt.sum(1, keepdims=True), 1e-9)
+def skirt_w(D, V, top_y, mode=None):
+    """Smooth analytic bone weights for skirts, aprons, wrapped panels, and split coat tails."""
+    V = np.asarray(V, dtype=float)
+    n = len(V)
+    Wt = np.zeros((n, HU.NB), dtype=float)
+    if not n:
+        return Wt
+    y, x, z = V[:, 1], V[:, 0], V[:, 2]
+    cz0 = float(D.neck_z)
+    if mode is None:
+        ang = np.arctan2(x, z - cz0)
+        span = float(ang.max() - ang.min())
+        if span < 2.2 and float(z.mean()) > cz0 - 0.01:
+            mode = "apron"
+        else:
+            has_front_gap = not ((z > cz0 + 0.05) & (np.abs(x) < 0.030) & (y < top_y - 0.03)).any()
+            mode = "split" if has_front_gap else "tube"
+
+    y_waist = float(D.y["waist"])
+    y_hip = float(D.y["hip"])
+    y_knee = float(D.y["knee"])
+    hi_h, hi_sp = HU.BI["hips"], HU.BI["spine"]
+    hi_th_l, hi_th_r = HU.BI["thigh_L"], HU.BI["thigh_R"]
+    hi_sh_l, hi_sh_r = HU.BI["shin_L"], HU.BI["shin_R"]
+
+    def _sstep(t):
+        t = np.clip(t, 0.0, 1.0)
+        return t * t * (3.0 - 2.0 * t)
+
+    if mode in ("panel_f", "panel_b", "apron"):
+        bone = "flap_B" if mode == "panel_b" else "flap_F"
+        hi_p1, hi_p2 = HU.BI[bone], HU.BI[bone + "2"]
+        if mode == "panel_b":
+            y_top_w = min(top_y + 0.01, REST[bone].y + 0.015)
+            ramp_h = 0.28
+        elif mode == "apron":
+            y_top_w = min(top_y + 0.008, REST[bone].y + 0.022)
+            ramp_h = 0.105
+        elif top_y < REST[bone].y - 0.005:
+            y_top_w = min(top_y + 0.006, REST[bone].y + 0.004)
+            ramp_h = 0.105
+        else:
+            y_top_w = min(top_y + 0.006, REST[bone].y + 0.004)
+            ramp_h = 0.095
+        u_sp = _sstep((y - 0.86) / 0.28)
+        tp1 = np.clip((y_top_w - y) / ramp_h, 0.0, 1.0)
+        u_p1 = 0.30 * tp1 + 0.70 * _sstep(tp1)
+        y_f2_hi = (REST[bone + "2"].y + 0.110) if mode == "panel_b" else (REST[bone + "2"].y + 0.015)
+        tp2 = np.clip((y_f2_hi - y) / (0.305 if mode == "panel_b" else 0.220), 0.0, 1.0)
+        u_p2 = 0.45 * tp2 + 0.55 * _sstep(tp2)
+        base_w = 1.0 - u_p1
+        Wt[:, hi_sp] = base_w * u_sp
+        Wt[:, hi_h] = base_w * (1.0 - u_sp)
+        Wt[:, hi_p1] = u_p1 * (1.0 - u_p2)
+        Wt[:, hi_p2] = u_p1 * u_p2
+        Wt /= np.maximum(Wt.sum(1, keepdims=True), 1e-6)
+        return Wt
+
+    if mode == "split":
+        u_sp = _sstep((y - 0.86) / 0.28)
+        u_h = _sstep((0.86 - y) / 0.22)
+        u_k = _sstep((y_knee + 0.09 - y) / 0.20)
+        s_back = np.clip(0.5 + x / 0.16, 0.0, 1.0)
+        s_front = np.where(x >= 0.0, 1.0, 0.0)
+        t_fr = _sstep((z - (cz0 - 0.02)) / 0.06)
+        w_L = s_back * (1.0 - t_fr) + s_front * t_fr
+        w_R = 1.0 - w_L
+        Wt[:, hi_sp] = (1.0 - u_h) * u_sp
+        Wt[:, hi_h] = (1.0 - u_h) * (1.0 - u_sp)
+        Wt[:, hi_th_l] = u_h * (1.0 - u_k) * w_L
+        Wt[:, hi_th_r] = u_h * (1.0 - u_k) * w_R
+        Wt[:, hi_sh_l] = u_h * u_k * w_L
+        Wt[:, hi_sh_r] = u_h * u_k * w_R
+        return Wt
+
+    u_sp = _sstep((y - 0.86) / 0.28)
+    u_h = _sstep((top_y - 0.02 - y) / 0.18)
+    u_k = np.clip((y_knee + 0.09 - y) / 0.20, 0.0, 1.0)
+    t_hem = np.clip((top_y - y) / max(float(top_y - y.min()), 0.15), 0.0, 1.0)
+    span = 0.125 + 0.085 * t_hem
+    w_L = 0.5 + 0.44 * np.clip(x / span, -1.0, 1.0)
+    w_R = 1.0 - w_L
+    Wt[:, hi_sp] = (1.0 - u_h) * u_sp
+    Wt[:, hi_h] = (1.0 - u_h) * (1.0 - u_sp)
+    Wt[:, hi_th_l] = u_h * (1.0 - u_k) * w_L
+    Wt[:, hi_th_r] = u_h * (1.0 - u_k) * w_R
+    Wt[:, hi_sh_l] = u_h * u_k * w_L
+    Wt[:, hi_sh_r] = u_h * u_k * w_R
     return Wt
 
 
-def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th=(-pi, pi), back=False, name="skirt", fab="cotton", rows=12, cols=28):
-    """A tube (or, with th, a panel such as an apron) hanging from y0 to y1 round the hips; flare (m) grows to the hem;
+def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th=(-pi, pi), back=False, name="skirt", fab="cotton", rows=12, cols=28, ratio=None):
+    """A tube (or wrapped panel / apron) hanging from y0 to y1 round the hips; flare (m) grows to the hem;
     pleats: that many folds round it; bands: [(y_lo, y_hi, colour)] woven / embroidered stripes (fixed colours)."""
     ys = list(np.linspace(y0, y1, rows))  # (rows on each band edge, 2 mm apart: crisp stripes)
     for lo, hi, _ in bands:
         ys += [e for e in (lo - 0.001, lo + 0.001, hi - 0.001, hi + 0.001) if y1 < e < y0]
     ys = sorted(set(np.round(ys, 4)), reverse=True)
     rows = len(ys)
-    V, F = drape(D, y0, y1, th[0], th[1], off, back=back, cols=cols, below=D.arm, ys=ys)
-    full = th[1] - th[0] > 6
-    for k in range(rows):
-        R = V[k * cols:(k + 1) * cols]
-        c = np.array([0.0, R[:, 2].mean()])
-        d = R[:, [0, 2]] - c
-        n = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
-        a = flare * (y0 - ys[k]) / (y0 - y1) + (0.006 * (1 + np.cos(np.linspace(0, 2 * pi * pleats, cols))) if pleats else 0)
-        R[:, [0, 2]] += n * np.asarray(a).reshape(-1, 1)
-        if full:
-            R[-1] = R[0]
-    C = np.tile(HU.hexc(col), (len(V), 1))
-    for lo, hi, bc in bands:
-        C[(V[:, 1] >= lo) & (V[:, 1] <= hi)] = HU.hexc(bc)
-    Wt = skirt_w(D, V, y0)
-    pin = np.where(V[:, 1] > y0 - 0.04, 1.0, 0.05)
-    V2, F2, W2, C2, FU2 = drape_cloth(D, V, F, col, Wt, tint=tint, colors=C, fab=fab, solidify=0.0038, pin_mask=pin, cloth_sim=not bands)
-    D.add_mesh(name, V2, F2, col, W2, tint=tint, colors=C2, ratio=1.0 if bands else 0.7, fab=fab, FU=FU2)  # (stripes: not decimated, they would smear)
+
+    def _build_skirt_sheet(a0, a1, s_off, s_back, s_cols, s_mode, back_side_flare=False):
+        V, F = drape(D, y0, y1, a0, a1, s_off, back=s_back, cols=s_cols, below=D.arm, ys=ys)
+        is_full = a1 - a0 > 6
+        th_grid = np.linspace(a0, a1, s_cols) + (pi if s_back else 0.0)
+        for k in range(rows):
+            R = V[k * s_cols:(k + 1) * s_cols]
+            c = np.array([0.0, R[:, 2].mean()])
+            d = R[:, [0, 2]] - c
+            n = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+            a = flare * (y0 - ys[k]) / max(y0 - y1, 1e-4) + (0.006 * (1 + np.cos(pleats * th_grid)) if pleats else 0)
+            if back_side_flare:
+                edge_t = np.clip((np.abs(np.linspace(a0, a1, s_cols)) - 1.15) / 0.45, 0.0, 1.0)
+                a = a + 0.006 * edge_t * np.clip((y0 - ys[k]) / 0.14, 0.0, 1.0)
+            R[:, [0, 2]] += n * np.asarray(a).reshape(-1, 1)
+            if is_full:
+                R[-1] = R[0]
+        C = np.tile(HU.hexc(col), (len(V), 1))
+        for lo, hi, bc in bands:
+            C[(V[:, 1] >= lo) & (V[:, 1] <= hi)] = HU.hexc(bc)
+        Wt = skirt_w(D, V, y0, mode=s_mode)
+        pin = np.where(V[:, 1] > y0 - 0.04, 1.0, 0.05)
+        return drape_cloth(D, V, F, col, Wt, tint=tint, colors=C, fab=fab, solidify=0.0038, pin_mask=pin, cloth_sim=not bands)
+
+    if th[1] - th[0] > 6 and name == "skirt" and y1 < D.y["knee"] + 0.06:
+        cols_f = max(16, cols // 2 + 2)
+        cols_b = max(16, cols // 2 + 2)
+        V_f, F_f, W_f, C_f, FU_f = _build_skirt_sheet(-0.92, 0.92, off + 0.0095, False, cols_f, "panel_f")
+        V_b, F_b, W_b, C_b, FU_b = _build_skirt_sheet(-1.46, 1.46, off, True, cols_b, "panel_b", back_side_flare=False)
+        n_f = len(V_f)
+        V2 = np.vstack([V_f, V_b])
+        F2 = [list(f) for f in F_f] + [[int(vi) + n_f for vi in f] for f in F_b]
+        W2 = np.vstack([W_f, W_b])
+        C2 = np.vstack([C_f, C_b])
+        FU2 = (list(FU_f) + list(FU_b)) if (FU_f is not None and FU_b is not None) else (FU_f or FU_b)
+    else:
+        V2, F2, W2, C2, FU2 = _build_skirt_sheet(th[0], th[1], off, back, cols, "apron" if name == "apron" else None)
+    D.add_mesh(name, V2, F2, col, W2, tint=tint, colors=C2, ratio=(ratio if ratio is not None else (1.0 if (bands or name in ("apron", "skirt")) else 0.85)), fab=fab, FU=FU2)  # (stripes: not decimated, they would smear)
 
 
 def band(D, col, lo, hi, where=None):
@@ -2698,44 +2791,134 @@ def c_pyjama_f(D):
     sandals(D, "#3d4a5c")
 
 
+def _face_mask(D, col="#e9e6e0", fab="cotton", earloops=True):
+    """Smooth parametric surgical/cloth face mask cleanly tented over nose bridge & cheeks without skin poke-through."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    V = D.V
+    face_m = D.inbody & (D.headw > 0.5) & (V[:, 1] > D.y["neck"] + 0.008) & (V[:, 2] > D.neck_z - 0.015)
+    f_ids, f_faces = HU._sub(face_m, D.B.body_faces)
+    bvh_f = BVHTree.FromPolygons([Vector(v) for v in V[f_ids]], [list(f) for f in f_faces])
+    V_f = V[f_ids]
+    chin_cand = V_f[(np.abs(V_f[:, 0]) < 0.025) & (V_f[:, 2] > D.neck_z + 0.03)]
+    y_chin = float(chin_cand[:, 1].min()) if len(chin_cand) else float(D.y["neck"] + 0.012)
+    nose_cand = V_f[(np.abs(V_f[:, 0]) < 0.014) & (V_f[:, 1] > D.y["neck"] + 0.05) & (V_f[:, 1] < D.y["neck"] + 0.14)]
+    y_nose = float(nose_cand[int(np.argmax(nose_cand[:, 2])), 1]) if len(nose_cand) else float(D.y["neck"] + 0.085)
+    cz = D.neck_z + 0.020
+    y_lo = max(D.y["neck"] + 0.012, y_chin + 0.004)
+    y_hi_c, y_hi_s = y_nose + 0.025, y_nose + 0.006
+
+    nu, nv = 21, 11
+    us, vs = np.linspace(-1.0, 1.0, nu), np.linspace(0.0, 1.0, nv)
+    xg, yg, zr = np.zeros((nv, nu)), np.zeros((nv, nu)), np.zeros((nv, nu))
+    for iv, v in enumerate(vs):
+        ang_max = 0.96 - 0.22 * (1.0 - v) ** 1.5 - 0.08 * (v ** 2.0)
+        for iu, u in enumerate(us):
+            ang = u * ang_max
+            y_top_u = y_hi_s + (y_hi_c - y_hi_s) * float(np.exp(-(u / 0.44) ** 2))
+            y_g = (y_lo + 0.020 * (abs(u) ** 1.6)) * (1.0 - v) + y_top_u * v
+            dx, dz = sin(ang), cos(ang)
+            loc, _, _, _ = bvh_f.ray_cast(Vector((dx * 0.18, y_g, cz + dz * 0.18)), Vector((-dx, 0.0, -dz)).normalized(), 0.22)
+            if loc is None:
+                loc, _, _, _ = bvh_f.ray_cast(Vector((dx * 0.05, y_g, cz + 0.18)), Vector((0.0, 0.0, -1.0)), 0.25)
+            if loc is None:
+                loc, _, _, _ = bvh_f.find_nearest(Vector((dx * 0.06, y_g, cz + dz * 0.07)))
+            xg[iv, iu], yg[iv, iu], zr[iv, iu] = float(loc.x), float(loc.y), float(loc.z)
+    for _ in range(3):
+        for arr in (xg, yg, zr):
+            arr[:, 1:-1] = 0.25 * arr[:, :-2] + 0.50 * arr[:, 1:-1] + 0.25 * arr[:, 2:]
+
+    xo, yo, zo = xg.copy(), yg.copy(), np.zeros_like(zr)
+    mid_u = nu // 2
+    for iv, v in enumerate(vs):
+        tz = zr[iv] + 0.0080 + 0.0028 * sin(pi * v) + 0.0014 * np.exp(-(us / 0.35) ** 2)
+        te = tz.copy()
+        for side_idx in (range(mid_u, nu), range(mid_u, -1, -1)):
+            pts_2d = [(abs(xg[iv, k]), tz[k], k) for k in side_idx]
+            hull = []
+            for p_2d in pts_2d:
+                while len(hull) >= 2 and (hull[-1][0] - hull[-2][0]) * (p_2d[1] - hull[-2][1]) - (hull[-1][1] - hull[-2][1]) * (p_2d[0] - hull[-2][0]) >= 0:
+                    hull.pop()
+                hull.append(p_2d)
+            hx, hz = [p_2d[0] for p_2d in hull], [p_2d[1] for p_2d in hull]
+            for px_a, pz_o, k in pts_2d:
+                wh = max(0.0, 1.0 - max(0.0, abs(us[k]) - 0.62) / 0.38)
+                te[k] = max(pz_o, pz_o * (1.0 - wh) + float(np.interp(px_a, hx, hz)) * wh)
+        te += 0.0011 * sin(v * 6.0 * pi) * sin(pi * v) * np.exp(-(us / 0.62) ** 2)
+        for iu, u in enumerate(us):
+            pt = np.array([xg[iv, iu], yg[iv, iu], te[iu]])
+            rad = np.array([pt[0], 0.0, pt[2] - cz])
+            rn = float(np.linalg.norm(rad))
+            if rn > 1e-4:
+                pt += (rad / rn) * (0.0045 * (abs(u) ** 1.2))
+            loc_c, nrm_c, _, dist_c = bvh_f.find_nearest(Vector(pt))
+            if loc_c is not None and dist_c < 0.0080:
+                nv_c = np.array([nrm_c.x, nrm_c.y, nrm_c.z])
+                nl = float(np.linalg.norm(nv_c))
+                if nl > 1e-6:
+                    nv_c /= nl
+                    lc = np.array([loc_c.x, loc_c.y, loc_c.z])
+                    if float(np.dot(pt - lc, nv_c)) < 0.0080:
+                        pt = lc + nv_c * 0.0084
+            xo[iv, iu], yo[iv, iu], zo[iv, iu] = pt[0], pt[1], pt[2]
+
+    base_c = np.array(HU.hexc(col), dtype=float)
+    V_m, F_m, cols_m = [], [], []
+    for iv in range(nv):
+        for iu in range(nu):
+            V_m.append([xo[iv, iu], yo[iv, iu], zo[iv, iu]])
+            pleat_sh = 1.0 - 0.05 * max(0.0, -sin(vs[iv] * 6.0 * pi)) * float(np.exp(-(us[iu] / 0.65) ** 2))
+            edge_sh = 0.94 if (iv in (0, nv - 1) or iu in (0, nu - 1)) else 1.0
+            cols_m.append((base_c * pleat_sh * edge_sh).clip(0.0, 1.0))
+    for iv in range(nv - 1):
+        for iu in range(nu - 1):
+            a = iv * nu + iu
+            F_m.append((a, a + 1, a + nu + 1, a + nu))
+    V_arr = np.array(V_m, dtype=float)
+    D.add_mesh("mask", V_arr, F_m, col, "head", colors=cols_m, fab=fab, ratio=1.0)
+    if earloops:
+        ears = V[D.B.body][D.B.ears[D.B.body] > 0.3]
+        for sx in (1, -1):
+            iu_c = nu - 1 if sx > 0 else 0
+            p_top = V_arr[(nv - 2) * nu + iu_c]
+            p_bot = V_arr[1 * nu + iu_c]
+            es = ears[sx * ears[:, 0] > 0.0]
+            if len(es):
+                ex_in = sx * (float(np.abs(es[:, 0]).min()) + 0.005)
+                ey0, ey1 = float(es[:, 1].min()), float(es[:, 1].max())
+                ey_hi = ey0 + 0.58 * (ey1 - ey0)
+                ey_lo = ey0 + 0.16 * (ey1 - ey0)
+                ez_bk = float(es[:, 2].min()) - 0.001
+                ez_fr = float(es[:, 2].max()) - 0.005
+                loop_pts = [
+                    tuple(p_top + np.array([-sx * 0.001, 0.0, -0.001])),
+                    (0.45 * p_top[0] + 0.55 * ex_in, 0.45 * p_top[1] + 0.55 * ey_hi, 0.45 * p_top[2] + 0.55 * ez_fr),
+                    (ex_in, ey_hi, ez_fr),
+                    (ex_in - sx * 0.001, 0.5 * (ey_hi + ey_lo), ez_bk),
+                    (ex_in, ey_lo, ez_fr - 0.002),
+                    (0.45 * p_bot[0] + 0.55 * ex_in, 0.45 * p_bot[1] + 0.55 * ey_lo, 0.45 * p_bot[2] + 0.55 * (ez_fr - 0.002)),
+                    tuple(p_bot + np.array([-sx * 0.001, 0.0, -0.001])),
+                ]
+                Vl, Fl = P(sweep(loop_pts, 0.0013, 5), M())
+                D.add_mesh("mask", Vl, Fl, "#dcd9d2", "head", fab=fab, ratio=1.0)
+
+
 @char("sunjacket_f", "f1", "woman in an áo chống nắng: long-sleeved hooded sun jacket (paint A), 3/4 scooter helmet, cloth face mask, wrap skirt to the ankle (paint B), sandals",
       ("#e7a9b8", "#4b5a78"), skin=1, hair_style="ponytail", hat="hat_helmet_34",
       life=dict(where=["city", "town", "highway", "market"], hours=[7, 17], weather="dry", group=[1, 2], share=0.12), face="face_f1",
       sector="transport", label_vi="Phụ nữ mặc áo chống nắng")
 def c_sunjacket_f(D):
-    shirt(D, "long", hem=D.y["hip"] - 0.06, neck=0.0, front_drop=0.0, off=0.02, smooth=10)
+    shirt(D, "long", hem=D.y["hip"] - 0.06, neck=-0.004, front_drop=0.002, off=0.016, smooth=6)
     collar(D, col=W, tint=1, h=0.042, off=0.010, fab="cotton", style="mandarin")
-    pts_hd = _snap_on_trunk(D, [(-0.078, D.y["neck"] - 0.02, D.neck_z - 0.05),
-                                (0.0, D.y["neck"] - 0.065, D.neck_z - 0.105),
-                                (0.078, D.y["neck"] - 0.02, D.neck_z - 0.05)], offset=0.015, piece_names=("top",))
-    Vh, Fh = P(sweep(pts_hd.tolist(), 0.020, 7), M())
+    pts_hd = _snap_on_trunk(D, [(-0.058, D.y["neck"] - 0.032, D.neck_z - 0.068),
+                                (0.0, D.y["neck"] - 0.068, D.neck_z - 0.105),
+                                (0.058, D.y["neck"] - 0.032, D.neck_z - 0.068)], offset=0.014, piece_names=("top",))
+    Vh, Fh = P(sweep(pts_hd.tolist(), 0.016, 7), M())
     D.add_mesh("hood_back", Vh, Fh, W, D.nearest_w(Vh), tint=1, fab="cotton", ratio=1.0)
     trousers(D, loose=True, straight_leg=False)
-    skirt(D, D.y["waist"] - 0.01, ANKLE + 0.09, tint=2, off=0.022, flare=0.05)
-    V = D.V
-    face = D.inbody & (D.headw > 0.5) & (V[:, 2] > D.neck_z + 0.03) & (V[:, 1] < D.y["neck"] + 0.110) & (V[:, 1] > D.y["neck"] + 0.012)
-    D.garment("mask", face, "#e9e6e0", off=0.0075, ratio=0.45, smooth=8)
-    msk = D.pieces[-1]
-    ears = V[D.B.body][D.B.ears[D.B.body] > 0.3]
-    for sx in (1, -1):
-        ch = msk.V[sx * msk.V[:, 0] > 0.048]
-        es = ears[sx * ears[:, 0] > 0.0]
-        if len(ch) and len(es):
-            p_top = ch[np.argmax(ch[:, 1])]
-            p_bot = ch[np.argmin(ch[:, 1])]
-            ex_in = sx * float(np.abs(es[:, 0]).max()) - sx * 0.014
-            ey_hi = float(es[:, 1].max()) - 0.012
-            ey_lo = float(es[:, 1].min()) + 0.010
-            ez_bk = float(es[:, 2].min()) - 0.004
-            loop_pts = [
-                tuple(p_top + [-sx * 0.002, -0.003, -0.001]),
-                (ex_in, ey_hi, ez_bk + 0.014),
-                (ex_in - sx * 0.003, 0.5 * (ey_hi + ey_lo), ez_bk),
-                (ex_in, ey_lo, ez_bk + 0.012),
-                tuple(p_bot + [-sx * 0.002, 0.003, -0.001]),
-            ]
-            Vl, Fl = P(sweep(loop_pts, 0.0018, 4), M())
-            D.add_mesh("mask", Vl, Fl, "#dcd9d2", "head", fab="cotton", ratio=1.0)
+    skirt(D, D.y["waist"] - 0.01, ANKLE + 0.09, tint=2, off=0.022, flare=0.048)
+    _face_mask(D, col="#e9e6e0", fab="cotton", earloops=True)
     sandals(D)
 
 
@@ -2808,9 +2991,9 @@ def c_hmong_f(D):
     D.garment("legwrap", D.bottom(D.y["knee"] - 0.03, ANKLE + 0.04) & (D.leg >= 0.5), "#17171d", off=0.012, ratio=0.25, smooth=6)
     y0, y1 = D.y["waist"] - 0.02, D.y["knee"] - 0.1
     h = y0 - y1
-    skirt(D, y0, y1, INDIGO, off=0.02, flare=0.06, pleats=24,
+    skirt(D, y0, y1, INDIGO, off=0.026, flare=0.105, pleats=24, rows=22,
           bands=((y1 - 0.01, y1 + 0.08 * h, "#c8263a"), (y1 + 0.1 * h, y1 + 0.2 * h, "#e2b623"), (y1 + 0.22 * h, y1 + 0.38 * h, "#d0558f"), (y1 + 0.4 * h, y1 + 0.46 * h, "#2f8a4a")))
-    skirt(D, y0 + 0.01, y1 + 0.04, NAVY_BLACK, off=0.045, flare=0.07, th=(-0.6, 0.6), cols=8, rows=8, name="apron", bands=((y1, y1 + 0.06, "#d0558f"),))
+    skirt(D, y0 + 0.01, y1 + 0.04, NAVY_BLACK, off=0.064, flare=0.135, th=(-0.6, 0.6), cols=18, rows=18, name="apron", bands=((y1, y1 + 0.06, "#d0558f"),))
     D.garment("belt", D.bottom(D.y["waist"] + 0.03, D.y["waist"] - 0.05), "#c8263a", off=0.03, cover=False, ratio=0.4, smooth=8)
     _woven_sash_relief(D, D.y["waist"] - 0.01, ("#e2b623", "#d0558f"), piece_names=("belt", "apron", "skirt"), tie_side=-1)
     headwrap(D, "#d0558f", off=0.0155, nape=-0.02, front=-0.016, sides=0.004, fab="brocade", band_col="#c8263a")
@@ -2837,7 +3020,7 @@ def c_thai_f(D):
         D.add_mesh("button", V, F, SILVER, "spine", mat=0)
     _embossed_silver_neckring(D, tiers=1, pendant=False)
     trousers(D, tint=0, col="#121216", cuff=ANKLE + 0.1)
-    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.07, "#121216", off=0.014, flare=0.025)
+    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.07, "#121216", off=0.026, flare=0.085)
     _woven_sash_relief(D, D.y["waist"] - 0.01, ("#2f8a4a", "#e2b623"), piece_names=("skirt", "top"), tie_side=1)
     headwrap(D, INDIGO, off=0.0155, nape=-0.015, front=-0.016, sides=0.004, fab="linen", band_col="#2f8a4a")
     zb = D.V[D.inbody & (D.headw > 0.5), 2].min()
@@ -2901,7 +3084,7 @@ def c_ede_f(D):
     _embossed_silver_neckring(D, tiers=1, pendant=True)
     trousers(D, tint=0, col=NAVY_BLACK, cuff=ANKLE + 0.06)
     y1 = ANKLE + 0.03
-    skirt(D, D.y["waist"] - 0.01, y1, NAVY_BLACK, off=0.016, flare=0.03,
+    skirt(D, D.y["waist"] - 0.01, y1, NAVY_BLACK, off=0.026, flare=0.085,
           bands=((y1 - 0.01, y1 + 0.02, "#c8263a"), (y1 + 0.025, y1 + 0.04, "#f0ede4"), (y1 + 0.045, y1 + 0.06, "#e2b623"), (y1 + 0.3, y1 + 0.32, "#c8263a")))
     _woven_sash_relief(D, D.y["waist"] - 0.015, ("#c8263a", "#f0ede4", "#e2b623"), piece_names=("skirt", "top"), tie_side=-1)
     sandals(D)
@@ -2937,11 +3120,11 @@ def c_artisan(D):
       sector="agri_culture_life", label_vi="Sư thầy")
 def c_monk(D):
     hem = D.y["knee"] - 0.06
-    shirt(D, "long", tint=1, col=W, hem=hem, neck=0.005, front_drop=0.03, off=0.026,
-          hem_flare=(D.y["shoulder"] - 0.10, hem, 0.034), smooth=14, fab="linen")
+    shirt(D, "long", tint=1, col=W, hem=hem, neck=0.005, front_drop=0.03, off=0.040,
+          hem_flare=(D.y["shoulder"] - 0.10, hem, 0.108), smooth=14, fab="linen", ratio=0.90)
     collar(D, col=W, tint=1, h=0.032, off=0.010, fab="linen", style="mandarin")
-    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.05, W, tint=2, off=0.026, flare=0.06, fab="linen")
-    trousers(D, tint=2, loose=True, fab="linen", straight_leg=False)
+    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.05, W, tint=2, off=0.022, flare=0.095, rows=18, fab="linen")
+    trousers(D, tint=2, loose=False, off=0.0055, fab="linen", straight_leg=False)
     sandals(D, "#4a3828")
 
 
@@ -3613,9 +3796,7 @@ def c_sanitation(D):
     shirt(D, "long", tint=1, tucked=True, neck=0.015, front_drop=0.03, fab="cotton", ratio=0.42)
     GM.vest_tailored(D, "#c8df2c", fab="hivis", tint=0, off=0.022, pockets=2, front_zip=True,
                      stripes=(D.y["waist"] + 0.036, D.y["waist"] + 0.136), shoulder_braces=True)
-    V = D.V
-    face = D.inbody & (D.headw > 0.5) & (V[:, 2] > D.neck_z + 0.03) & (V[:, 1] < D.y["neck"] + 0.115) & (V[:, 1] > D.y["neck"] + 0.01)
-    D.garment("mask", face, "#dce8ec", off=0.0075, ratio=0.36, smooth=6)
+    _face_mask(D, col="#dce8ec", fab="cotton", earloops=False)
     GM.trousers_tailored(D, "cargo", tint=2, fab="canvas", ratio=0.30, cargo_pockets=True, leg_stripes=((D.y["knee"] - 0.14, "#eef2f5"), (D.y["knee"] - 0.10, "#eef2f5")))
     GM.footwear(D, "boots", "#202224", boot_h=0.11)
 
@@ -3655,7 +3836,7 @@ def c_artist_photographer(D):
       life=dict(where=["city", "town", "coast"], hours=[5, 21], group=[1, 3], share=0.06), face="face_f4",
       sector="agri_culture_life", label_vi="Người chạy bộ")
 def c_athlete_jogger(D):
-    shirt(D, "none", tint=1, hem=D.y["hip"] - 0.02, neck=0.042, front_drop=0.060, fab="cotton", binding=True)
+    shirt(D, "none", tint=1, hem=D.y["hip"] - 0.02, neck=0.042, front_drop=0.060, off=0.019, fab="cotton", binding=True, ratio=0.72)
     GM.trousers_tailored(D, "shorts", tint=2, fab="cotton")
     GM.footwear(D, "sneakers", "#242a34", "#f6f7f8")
 
@@ -3674,13 +3855,1442 @@ for _cid, _l in dict(man=dict(where=["city", "town", "village", "market"], share
     next(m for c, _, _, m in CHARS if c == _cid)["life"].update(_l)
 
 
+_ARM_BONES = [
+    i for i, b in enumerate(HU.BONES)
+    if any(k in b for k in ("upperarm", "forearm", "hand", "thumb", "index", "middle", "ring", "pinky"))
+]
+
+
+def _install_trunk_nearest_w(D):
+    """Wrap D.nearest_w so torso/waist trims never capture hanging forearm/hand/finger bone weights."""
+    B = D.B
+    arm_sum = B.W18[:, _ARM_BONES].sum(1)
+    trunk_ok = np.nonzero(D.inbody & (D.arm < 0.25) & (arm_sum < 0.25))[0]
+    lower_ok = np.nonzero(D.inbody & (arm_sum < 0.04))[0]
+    arm_only = np.nonzero(D.inbody & (D.arm >= 0.55))[0]
+    if not len(trunk_ok):
+        trunk_ok = np.nonzero(D.inbody)[0]
+    if not len(lower_ok):
+        lower_ok = trunk_ok
+    Vt_hi = D.V[trunk_ok]
+    Vt_lo = D.V[lower_ok]
+    Va = D.V[arm_only] if len(arm_only) else Vt_hi
+    y_chest_cut = float(D.y.get("chest", D.y["shoulder"] - 0.16))
+    y_arm_cut = float(D.y["shoulder"]) - 0.06
+
+    def _safe_nearest_w(V_pts, allow_arms=False):
+        pts = np.asarray(V_pts, dtype=float)
+        if not len(pts):
+            return np.zeros((0, HU.NB), dtype=float)
+        if not allow_arms and len(arm_only):
+            # Detect pure lateral sleeve bands (strictly on arms away from torso/waist)
+            if float(pts[:, 1].max()) < y_arm_cut:
+                d2_t = np.min(((Vt_lo[:, None, :] - pts[None, :, :]) ** 2).sum(2), axis=0)
+                d2_a = np.min(((Va[:, None, :] - pts[None, :, :]) ** 2).sum(2), axis=0)
+                if float(np.sqrt(d2_t).mean()) > 0.032 and bool((d2_a < d2_t * 0.45).all()):
+                    allow_arms = True
+        if allow_arms:
+            Vb = D.V[D.inbody]
+            idx = np.argmin(((Vb[:, None, :] - pts[None, :, :]) ** 2).sum(2), axis=0)
+            return B.W18[D.inbody[idx]].copy()
+        out = np.empty((len(pts), HU.NB), dtype=float)
+        lo_m = pts[:, 1] < y_chest_cut
+        if lo_m.any():
+            idx_lo = np.argmin(((Vt_lo[:, None, :] - pts[lo_m][None, :, :]) ** 2).sum(2), axis=0)
+            out[lo_m] = B.W18[lower_ok[idx_lo]]
+        hi_m = ~lo_m
+        if hi_m.any():
+            idx_hi = np.argmin(((Vt_hi[:, None, :] - pts[hi_m][None, :, :]) ** 2).sum(2), axis=0)
+            out[hi_m] = B.W18[trunk_ok[idx_hi]]
+        return out
+
+    D.nearest_w = _safe_nearest_w
+
+
+def _edge_smooth_weights(V, F, W, zone_mask, iters=16, max_grad=4.0, max_edge_len=None, z_grad=None, skip_pair=None):
+    """Diffuse steep bone-weight cliffs along mesh edges inside `zone_mask` (short bevel/stripe edges weighted stiffly)."""
+    if not len(V) or not len(F) or W is None or not zone_mask.any():
+        return W
+    edge_list = []
+    for f in F:
+        m = len(f)
+        for k in range(m):
+            a, b = int(f[k]), int(f[(k + 1) % m])
+            if a != b and zone_mask[a] and zone_mask[b]:
+                edge_list.append((a, b) if a < b else (b, a))
+    if not edge_list:
+        return W
+    edges = np.unique(np.asarray(edge_list, dtype=np.int32), axis=0)
+    a_i, b_i = edges[:, 0], edges[:, 1]
+    L0 = np.linalg.norm(V[b_i] - V[a_i], axis=1)
+    keep_e = L0 >= 1e-4
+    if max_edge_len is not None:
+        keep_e &= (L0 <= max_edge_len)
+    if skip_pair is not None:
+        b_l, b_r = skip_pair
+        cross_lr = ((W[a_i, b_l] > 0.20) & (W[b_i, b_r] > 0.20)) | ((W[a_i, b_r] > 0.20) & (W[b_i, b_l] > 0.20))
+        keep_e &= ~cross_lr
+    if not keep_e.any():
+        return W
+    a_i, b_i, L0 = a_i[keep_e], b_i[keep_e], L0[keep_e]
+    if z_grad is not None:
+        z_lo, z_hi, g_lo, g_hi = z_grad
+        z_mid = 0.5 * (V[a_i, 2] + V[b_i, 2])
+        tz_g = np.clip((z_mid - z_lo) / max(z_hi - z_lo, 1e-4), 0.0, 1.0)
+        eff_grad = g_lo + (g_hi - g_lo) * (tz_g * tz_g * (3.0 - 2.0 * tz_g))
+    else:
+        eff_grad = max_grad
+    max_step = eff_grad * np.maximum(L0, 0.0001)
+    inv_L = np.clip(0.025 / np.maximum(L0, 0.0005), 0.70, 1.0)
+    W_cur = np.asarray(W, dtype=float, copy=True)
+    deg = np.zeros(len(V), dtype=float)
+    np.add.at(deg, a_i, inv_L)
+    np.add.at(deg, b_i, inv_L)
+    deg = np.maximum(deg, 1e-4)[:, None]
+    for _ in range(iters):
+        dW = W_cur[b_i] - W_cur[a_i]
+        mx = np.abs(dW).max(axis=1)
+        over = mx > max_step
+        if not over.any():
+            break
+        scale = np.where(over, 0.48 * inv_L * (1.0 - max_step / np.maximum(mx, 1e-9)), 0.0)[:, None]
+        acc = np.zeros_like(W_cur)
+        np.add.at(acc, a_i, dW * scale)
+        np.add.at(acc, b_i, -dW * scale)
+        W_cur += acc / deg
+    W_cur[W_cur < 1e-3] = 0.0
+    # Re-enforce top-4 bone weights cleanly
+    if W_cur.shape[1] > 4:
+        top4 = np.argpartition(W_cur, -4, axis=1)[:, -4:]
+        W_clean = np.zeros_like(W_cur)
+        rows = np.arange(len(W_cur))[:, None]
+        W_clean[rows, top4] = W_cur[rows, top4]
+        W_cur = W_clean
+    s = W_cur.sum(1, keepdims=True)
+    bad = (s[:, 0] <= 1e-6)
+    if bad.any():
+        W_cur[bad] = W[bad]
+        s = W_cur.sum(1, keepdims=True)
+    return W_cur / np.maximum(s, 1e-9)
+
+
+def _stabilize_garment_rigging(D):
+    """Unified rest-pose nesting, collar/neck gap closure, ankle cuff clearance, and gradient-limited weights."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    def _bvh_of(ps, filter_fn=None):
+        verts, polys, off = [], [], 0
+        for p in ps:
+            if not len(p.V) or not len(p.F):
+                continue
+            Vp = np.asarray(p.V, dtype=float)
+            m = filter_fn(p, Vp) if filter_fn else np.ones(len(Vp), dtype=bool)
+            if isinstance(m, bool):
+                m = np.full(len(Vp), m, dtype=bool)
+            for f in p.F:
+                if all(bool(m[vi]) for vi in f):
+                    for k in range(1, len(f) - 1):
+                        polys.append((off + int(f[0]), off + int(f[k]), off + int(f[k + 1])))
+            verts.extend(Vector(v) for v in Vp)
+            off += len(Vp)
+        return BVHTree.FromPolygons(verts, polys) if polys else None
+
+    y_waist = float(D.y["waist"])
+    y_hip = float(D.y["hip"])
+    y_knee = float(D.y["knee"])
+    y_neck = float(D.y["neck"])
+    body_b = D.V[D.B.body]
+    pelvis_m = (body_b[:, 1] > y_hip - 0.06) & (body_b[:, 1] < y_waist + 0.04)
+    cz_p = float(body_b[pelvis_m, 2].mean()) if pelvis_m.any() else float(D.neck_z)
+
+    # Full body BVHs (trunk/legs + head/neck, ignoring arms)
+    body_no_arm = np.nonzero(D.arm < 0.35)[0]
+    ok_b = np.zeros(len(D.V), dtype=bool)
+    ok_b[body_no_arm] = True
+    bvh_body_all = BVHTree.FromPolygons(
+        [Vector(v) for v in D.V],
+        [tuple(f) for f in D.B.body_faces if all(ok_b[int(vi)] for vi in f)],
+    )
+    ok_nk = ok_b & (D.V[:, 1] >= y_neck - 0.14) & (D.V[:, 1] <= y_neck + 0.16)
+    bvh_neck = BVHTree.FromPolygons(
+        [Vector(v) for v in D.V],
+        [tuple(f) for f in D.B.body_faces if all(ok_nk[int(vi)] for vi in f)],
+    )
+
+    _ARM_MASK_BONES_E = (
+        HU.BI["upperarm_L"], HU.BI["upperarm_R"],
+        HU.BI["forearm_L"], HU.BI["forearm_R"],
+        HU.BI["hand_L"], HU.BI["hand_R"],
+    )
+    skin_ps = [p for p in D.pieces if p.name == "skin"]
+    # Prune tiny disconnected skin islands (e.g. 2-tri scapula/axilla artifacts left by D.covered culling)
+    for sp in skin_ps:
+        if len(sp.V) < 32 or not len(sp.F):
+            continue
+        adj_sp = [[] for _ in range(len(sp.V))]
+        for f_sp in sp.F:
+            for a_sp, b_sp in zip(f_sp, f_sp[1:] + f_sp[:1]):
+                adj_sp[int(a_sp)].append(int(b_sp))
+                adj_sp[int(b_sp)].append(int(a_sp))
+        seen_sp = [False] * len(sp.V)
+        comp_v = [-1] * len(sp.V)
+        comp_sz = []
+        for vi_s in range(len(sp.V)):
+            if seen_sp[vi_s]:
+                continue
+            cid_s = len(comp_sz)
+            q_sp = [vi_s]; seen_sp[vi_s] = True; cnt_s = 0
+            while q_sp:
+                u_sp = q_sp.pop()
+                comp_v[u_sp] = cid_s; cnt_s += 1
+                for nb_sp in adj_sp[u_sp]:
+                    if not seen_sp[nb_sp]:
+                        seen_sp[nb_sp] = True; q_sp.append(nb_sp)
+            comp_sz.append(cnt_s)
+        if any(sz < 24 for sz in comp_sz):
+            keep_fi = [fi for fi, f_sp in enumerate(sp.F) if all(comp_sz[comp_v[int(v)]] >= 24 for v in f_sp)]
+            if keep_fi and len(keep_fi) < len(sp.F):
+                kept_f = [sp.F[fi] for fi in keep_fi]
+                used_v = sorted({int(v) for f_sp in kept_f for v in f_sp})
+                remap_v = {old: new for new, old in enumerate(used_v)}
+                idx_s = np.asarray(used_v, dtype=int)
+                sp.V = np.asarray(sp.V, dtype=float)[idx_s]
+                if sp.C is not None:
+                    sp.C = np.asarray(sp.C, dtype=float)[idx_s]
+                if sp.W is not None:
+                    sp.W = np.asarray(sp.W, dtype=float)[idx_s]
+                if sp.src is not None:
+                    sp.src = np.asarray(sp.src, dtype=int)[idx_s]
+                if isinstance(getattr(sp, "tint", None), np.ndarray) and len(sp.tint) > idx_s.max():
+                    sp.tint = sp.tint[idx_s]
+                if isinstance(getattr(sp, "fabv", None), np.ndarray) and len(sp.fabv) > idx_s.max():
+                    sp.fabv = sp.fabv[idx_s]
+                if isinstance(getattr(sp, "keep", None), np.ndarray) and len(sp.keep) > idx_s.max():
+                    sp.keep = sp.keep[idx_s]
+                if getattr(sp, "FU", None) is not None and len(sp.FU) == len(sp.F):
+                    sp.FU = [sp.FU[fi] for fi in keep_fi]
+                sp.F = [tuple(remap_v[int(v)] for v in f_sp) for f_sp in kept_f]
+    tr_ps = [p for p in D.pieces if p.name == "trousers"]
+    sk_ps = [p for p in D.pieces if p.name == "skirt"]
+    cs_ps = [p for p in D.pieces if p.name == "coat_skirt"]
+    ap_ps = [p for p in D.pieces if p.name == "apron"]
+    top_ps = [p for p in D.pieces if p.name == "top"]
+    def _arm_w(piece_p, W_ref=None):
+        if piece_p.name != "skin" and (W_ref is not None or piece_p.W is not None):
+            W_arr = np.asarray(piece_p.W if W_ref is None else W_ref, dtype=float)
+            if W_ref is not None or len(W_arr) == len(piece_p.V):
+                return W_arr[:, _ARM_BONES].sum(1)
+        if piece_p.src is not None and len(piece_p.src) == len(piece_p.V):
+            return D.arm[piece_p.src]
+        return np.zeros(len(W_ref) if W_ref is not None else len(piece_p.V), dtype=float)
+    has_collar = any(p.name in ("collar", "scarf", "scarf_red") for p in D.pieces)
+    has_lapel = any(p.name == "lapel" for p in D.pieces)
+
+    # 1. Close front hollow neck border rim on crew-neck / ao ba ba shirts (#473)
+    if bvh_neck is not None:
+        for tp in [p for p in D.pieces if p.name in ("top", "inner_top")]:
+            if not len(tp.V) or not len(tp.F):
+                continue
+            Vt = np.array(tp.V, dtype=float, copy=True)
+            ring = HU.border_rings(len(Vt), tp.F, 2)
+            y_rim_min = (y_neck - 0.06) if has_lapel else (y_neck - 0.14)
+            is_arm = _arm_w(tp) >= 0.30
+            changed = False
+            for i in range(len(Vt)):
+                r_i = int(ring[i])
+                if r_i > 1 or is_arm[i] or Vt[i, 1] < y_rim_min or Vt[i, 1] > y_neck + 0.05 or abs(Vt[i, 0]) > 0.11:
+                    continue
+                if has_collar and tp.name == "top" and r_i > 0:
+                    if not (Vt[i, 1] >= y_neck - 0.025 and r_i == 1):
+                        continue
+                loc, nrm, _, dist = bvh_neck.find_nearest(Vector(Vt[i]))
+                if loc is not None and dist < 0.032:
+                    lp = np.array([loc.x, loc.y, loc.z])
+                    ln = np.array([nrm.x, nrm.y, nrm.z])
+                    ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                    tgt = (0.0076 if r_i == 1 else 0.0060) if Vt[i, 1] >= y_neck - 0.03 else 0.0048
+                    sd = float(np.dot(Vt[i] - lp, ln))
+                    if (Vt[i, 1] >= y_neck - 0.03 and sd < tgt - 0.0002) or (sd > tgt + 0.0004):
+                        Vt[i] = lp + ln * tgt
+                        changed = True
+            if changed:
+                tp.V = Vt
+
+    # 2. Collar / binding / neck-scarf clearance + head/spine weight harmony (fixes bike/car chin/nape clip)
+    jaw_i, head_i, spine_i = HU.BI["jaw"], HU.BI["head"], HU.BI["spine"]
+    nk_src_idx = np.nonzero(ok_nk)[0]
+    nk_src_V = D.V[nk_src_idx]
+    if bvh_neck is not None and len(nk_src_idx):
+        for cp in [p for p in D.pieces if p.name in ("collar", "binding", "scarf", "scarf_red", "scarf_knot", "strap", "stethoscope", "lanyard")]:
+            if cp.name in ("strap", "stethoscope", "lanyard") and (not len(cp.V) or float(cp.V[:, 1].max()) < y_neck - 0.04):
+                continue
+            Vc = np.array(cp.V, dtype=float, copy=True)
+            Wc = np.array(cp.W, dtype=float, copy=True) if cp.W is not None else None
+            hi_cap = y_neck + 0.036
+            ch_v = False
+            for i in range(len(Vc)):
+                if Vc[i, 1] < y_neck - 0.045:
+                    continue
+                if cp.name == "collar" and Vc[i, 1] > hi_cap:
+                    Vc[i, 1] = hi_cap + 0.35 * (Vc[i, 1] - hi_cap)
+                    ch_v = True
+                loc, nrm, _, dist = bvh_neck.find_nearest(Vector(Vc[i]))
+                if loc is not None and dist < 0.028:
+                    lp = np.array([loc.x, loc.y, loc.z])
+                    ln = np.array([nrm.x, nrm.y, nrm.z])
+                    ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                    req = 0.0150 if cp.name in ("strap",) else (0.0125 if cp.name in ("scarf", "scarf_red", "stethoscope", "lanyard") else 0.0068)
+                    sd = float(np.dot(Vc[i] - lp, ln))
+                    if sd < req:
+                        Vc[i] = lp + ln * req
+                        ch_v = True
+                if Wc is not None and Vc[i, 1] >= y_neck - 0.045:
+                    j_nk = int(nk_src_idx[int(np.argmin(((nk_src_V - Vc[i]) ** 2).sum(1)))])
+                    bw = D.B.W18[j_nk].copy()
+                    bw[jaw_i] = 0.0
+                    # blend top rim with neck weights so chin/nape motion follows neck cleanly
+                    span_n = 0.055 if cp.name in ("scarf", "scarf_red", "strap", "stethoscope", "lanyard") else 0.045
+                    y_ref_n = (y_neck - 0.045) if cp.name in ("scarf", "scarf_red", "strap", "stethoscope", "lanyard") else (y_neck - 0.015)
+                    t_nk = float(np.clip((Vc[i, 1] - y_ref_n) / span_n, 0.0, 1.0))
+                    gain_n = 0.90 if cp.name in ("scarf", "scarf_red", "strap", "stethoscope", "lanyard") else 0.65
+                    Wc[i, jaw_i] = 0.0
+                    Wc[i] = (1.0 - gain_n * t_nk) * Wc[i] + (gain_n * t_nk) * bw
+                    sw = float(Wc[i].sum())
+                    if sw > 1e-6:
+                        Wc[i] /= sw
+            if ch_v:
+                cp.V = Vc
+            if Wc is not None:
+                cp.W = Wc
+
+    # 3. Radial nesting across lower body: skin < trousers < skirt < outer top / coat_skirt / apron
+    bvh_skin_lo = _bvh_of(skin_ps, lambda p, Vp: (Vp[:, 1] >= 0.004) & (Vp[:, 1] <= y_waist + 0.08) & ((D.arm[p.src] < 0.35) if p.src is not None else True))
+    long_sk_ps = [p for p in sk_ps if len(p.V) and float(p.V[:, 1].min()) < y_knee + 0.08]
+    if bvh_skin_lo is not None and long_sk_ps and tr_ps:
+        # Keep trousers under long skirts compact (+4.2mm off skin)
+        for tp in tr_ps:
+            Vt = np.array(tp.V, dtype=float, copy=True)
+            ch = False
+            y_sk_lo = min(float(p.V[:, 1].min()) for p in long_sk_ps)
+            y_sk_hi = max(float(p.V[:, 1].max()) for p in long_sk_ps)
+            for i in range(len(Vt)):
+                vy = Vt[i, 1]
+                if vy < y_sk_lo + 0.02 or vy > y_sk_hi:
+                    continue
+                loc, nrm, _, dist = bvh_skin_lo.find_nearest(Vector(Vt[i]))
+                if loc is not None and dist < 0.045:
+                    lp = np.array([loc.x, loc.y, loc.z])
+                    ln = np.array([nrm.x, nrm.y, nrm.z])
+                    ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                    sd = float(np.dot(Vt[i] - lp, ln))
+                    if sd > 0.0046 or sd < 0.0036:
+                        Vt[i] = lp + ln * 0.0042
+                        ch = True
+            if ch:
+                tp.V = Vt
+
+    def _push_outside(outer_ps, inner_ps, min_clear, y_lo_bound=None, is_top=False, align_w=False, y_hi_cap=None):
+        bvh_in = _bvh_of(inner_ps, lambda p, Vp: (D.arm[p.src] < 0.35) if (p.src is not None) else np.ones(len(Vp), dtype=bool))
+        if bvh_in is None:
+            return
+        all_in = [p for p in inner_ps if len(p.V)]
+        if not all_in:
+            return
+        y_in_lo = max(y_lo_bound if y_lo_bound is not None else -9.0, min(float(p.V[:, 1].min()) for p in all_in) - 0.01)
+        y_in_hi = max(float(p.V[:, 1].max()) for p in all_in) + 0.01
+        if y_hi_cap is not None:
+            y_in_hi = min(y_in_hi, y_hi_cap)
+        for op in outer_ps:
+            if not len(op.V):
+                continue
+            Vo = np.array(op.V, dtype=float, copy=True)
+            Wo = np.array(op.W, dtype=float, copy=True) if (align_w and op.W is not None) else None
+            m_ok = (_arm_w(op) < 0.35) if is_top else np.ones(len(Vo), dtype=bool)
+            ch = False
+            for i in range(len(Vo)):
+                vy = Vo[i, 1]
+                if not m_ok[i] or vy < y_in_lo or vy > y_in_hi:
+                    continue
+                loc, nrm, _, dist = bvh_in.find_nearest(Vector(Vo[i]))
+                if loc is None or dist > 0.13:
+                    continue
+                lp = np.array([loc.x, loc.y, loc.z])
+                ln = np.array([nrm.x, nrm.y, nrm.z])
+                ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                rad_v = np.array([Vo[i, 0], 0.0, Vo[i, 2] - cz_p])
+                if float(np.dot(ln, rad_v)) < 0.0:
+                    ln = -ln
+                sd = float(np.dot(Vo[i] - lp, ln))
+                if sd < min_clear:
+                    Vo[i] = lp + ln * min_clear
+                    ch = True
+            if Wo is not None and is_top:
+                has_fl = (Wo[:, HU.BI["flap_F"]] + Wo[:, HU.BI["flap_F2"]] + Wo[:, HU.BI["flap_B"]] + Wo[:, HU.BI["flap_B2"]]) > 0.10
+                m_skirt_zone = m_ok & (Vo[:, 1] < y_waist - 0.01) & (~has_fl)
+                if m_skirt_zone.any():
+                    Wt_sk = skirt_w(D, Vo[m_skirt_zone], y_waist - 0.01, mode="tube")
+                    t_blend = np.clip((y_waist - 0.01 - Vo[m_skirt_zone, 1]) / 0.14, 0.0, 1.0)[:, None]
+                    Wo[m_skirt_zone] = (1.0 - t_blend) * Wo[m_skirt_zone] + t_blend * Wt_sk
+                    op.W = Wo
+            if ch:
+                op.V = Vo
+
+    pf_ps = [p for p in D.pieces if p.name in ("panel_f", "panel_b")]
+    belt_in_ps = [p for p in D.pieces if p.name == "belt" and len(p.V) and float(p.V[:, 1].max()) >= y_waist - 0.08]
+    if sk_ps:
+        if tr_ps:
+            _push_outside(sk_ps, tr_ps, 0.0110, y_lo_bound=0.08)
+        if skin_ps:
+            _push_outside(sk_ps, skin_ps, 0.0145, y_lo_bound=0.08)
+    if pf_ps:
+        y_pf_seam = float(REST["flap_F"].y) - 0.008
+        if top_ps:
+            _push_outside(pf_ps, top_ps, 0.0038, y_lo_bound=y_pf_seam - 0.01)
+        if tr_ps:
+            _push_outside(pf_ps, tr_ps, 0.0115, y_lo_bound=0.30, y_hi_cap=y_pf_seam)
+        if skin_ps:
+            _push_outside(pf_ps, skin_ps, 0.0145, y_lo_bound=0.30, y_hi_cap=y_pf_seam)
+
+    # Handle tucked-in shirts vs untucked long tops/tunics/ponchos cleanly against trousers/skirts
+    tucked_tops = []
+    untucked_tops = set()
+    if tr_ps:
+        bvh_tr = _bvh_of(tr_ps)
+        tr_pts_all = np.vstack([np.asarray(p.V, dtype=float) for p in tr_ps if len(p.V)])
+        y_tr_hi = float(tr_pts_all[:, 1].max())
+        has_untucked_top = False
+        for tp in [p for p in D.pieces if p.name in ("top", "inner_top", "poncho") and len(p.V)]:
+            Vt = np.array(tp.V, dtype=float, copy=True)
+            _CF_B = (HU.BI["forearm_L"], HU.BI["forearm_R"], HU.BI["hand_L"], HU.BI["hand_R"])
+            cuff_k = ((np.asarray(tp.W, dtype=float)[:, _CF_B].sum(1) >= 0.45) & (Vt[:, 1] < 1.00) & (np.abs(Vt[:, 0]) >= 0.150)) if tp.W is not None else np.zeros(len(Vt), dtype=bool)
+            m_tr_k = (_arm_w(tp) < 0.35) & (~cuff_k)
+            y_lo_t = float(Vt[m_tr_k, 1].min()) if m_tr_k.any() else 9.0
+            if y_lo_t > y_tr_hi - 0.01:
+                continue
+            waist_band_t = Vt[m_tr_k & (Vt[:, 1] >= y_waist - 0.05) & (Vt[:, 1] <= y_waist - 0.005)]
+            waist_band_tr = tr_pts_all[(tr_pts_all[:, 1] >= y_waist - 0.05) & (tr_pts_all[:, 1] <= y_waist - 0.005)]
+            r_t = float(np.hypot(waist_band_t[:, 0], waist_band_t[:, 2] - cz_p).mean()) if len(waist_band_t) else 0.0
+            r_tr = float(np.hypot(waist_band_tr[:, 0], waist_band_tr[:, 2] - cz_p).mean()) if len(waist_band_tr) else 0.0
+            is_tucked_sk = bool(sk_ps and tp.name == "top" and not has_lapel and y_lo_t >= y_waist - 0.16)
+            is_tucked = (tp.name == "inner_top") or is_tucked_sk or (not sk_ps and not cs_ps and tp.name == "top" and y_lo_t >= y_hip - 0.04 and r_t <= r_tr + 0.0015)
+            bvh_tuck = (_bvh_of(sk_ps) if is_tucked_sk else bvh_tr)
+            tuck_hi = (max(float(p.V[:, 1].max()) for p in sk_ps if len(p.V)) if is_tucked_sk else y_tr_hi)
+            if is_tucked and bvh_tuck is not None:
+                # Trim deeply buried lower shirt-tail faces (>4.5cm below top hem of trousers/skirt)
+                tuck_pts = np.vstack([np.asarray(p.V, dtype=float) for p in (sk_ps if is_tucked_sk else tr_ps) if len(p.V)])
+                top_ring = tuck_pts[tuck_pts[:, 1] >= tuck_hi - 0.02]
+                y_waist_min = float(top_ring[:, 1].min()) if len(top_ring) else tuck_hi
+                y_trim = y_waist_min - 0.045
+                trim_f = [list(f) for f in tp.F if any((not m_tr_k[int(vi)]) or Vt[int(vi), 1] >= y_trim for vi in f)]
+                if trim_f and len(trim_f) < len(tp.F):
+                    used = sorted({int(vi) for f in trim_f for vi in f})
+                    remap = {old: new for new, old in enumerate(used)}
+                    idx_u = np.asarray(used, dtype=int)
+                    Vt = Vt[idx_u]
+                    m_tr_k = m_tr_k[idx_u]
+                    if tp.W is not None:
+                        tp.W = np.asarray(tp.W, dtype=float)[idx_u]
+                    if tp.C is not None:
+                        tp.C = np.asarray(tp.C, dtype=float)[idx_u]
+                    if tp.src is not None:
+                        tp.src = np.asarray(tp.src, dtype=int)[idx_u]
+                    if isinstance(getattr(tp, "tint", None), np.ndarray) and len(tp.tint) > idx_u.max():
+                        tp.tint = tp.tint[idx_u]
+                    if isinstance(getattr(tp, "fabv", None), np.ndarray) and len(tp.fabv) > idx_u.max():
+                        tp.fabv = tp.fabv[idx_u]
+                    if isinstance(getattr(tp, "keep", None), np.ndarray) and len(tp.keep) > idx_u.max():
+                        tp.keep = tp.keep[idx_u]
+                    tp.F = [[remap[int(vi)] for vi in f] for f in trim_f]
+                ch = False
+                for i in range(len(Vt)):
+                    if not m_tr_k[i] or Vt[i, 1] > tuck_hi + 0.012:
+                        continue
+                    loc, nrm, _, dist = bvh_tuck.find_nearest(Vector(Vt[i]))
+                    if loc is not None and dist < 0.045:
+                        lp = np.array([loc.x, loc.y, loc.z])
+                        ln = np.array([nrm.x, nrm.y, nrm.z])
+                        ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                        t_entry = float(np.clip((tuck_hi + 0.012 - Vt[i, 1]) / 0.028, 0.0, 1.0))
+                        in_depth = -0.0145 if is_tucked_sk else -0.0085
+                        req_in = in_depth * t_entry + 0.0012 * (1.0 - t_entry)
+                        if float(np.dot(Vt[i] - lp, ln)) > req_in:
+                            Vt[i] = lp + ln * req_in
+                            ch = True
+                tp.V = Vt
+                if not is_tucked_sk:
+                    tucked_tops.append((tp, m_tr_k, y_tr_hi))
+            elif y_lo_t < y_tr_hi - 0.005:
+                has_untucked_top = True
+                if tp.name == "top" and not sk_ps and not cs_ps:
+                    untucked_tops.add(id(tp))
+                # Slightly compact upper trouser waistband under untucked coats/shirts before outer push
+                if bvh_skin_lo is not None:
+                    for trp in tr_ps:
+                        V_tr2 = np.array(trp.V, dtype=float, copy=True)
+                        ch2 = False
+                        for vi_t in range(len(V_tr2)):
+                            if V_tr2[vi_t, 1] < y_waist - 0.05 or V_tr2[vi_t, 1] > y_tr_hi + 0.005:
+                                continue
+                            loc, nrm, _, dist = bvh_skin_lo.find_nearest(Vector(V_tr2[vi_t]))
+                            if loc is not None and dist < 0.035:
+                                lp = np.array([loc.x, loc.y, loc.z])
+                                ln = np.array([nrm.x, nrm.y, nrm.z])
+                                ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                                if float(np.dot(V_tr2[vi_t] - lp, ln)) > 0.0055:
+                                    V_tr2[vi_t] = lp + ln * 0.0050
+                                    ch2 = True
+                        if ch2:
+                            trp.V = V_tr2
+                if tr_ps:
+                    clr_top_tr = 0.0255 if (tp.name == "top" and not cs_ps and not sk_ps) else 0.0235
+                    _push_outside([tp], tr_ps, clr_top_tr, y_lo_bound=0.30, is_top=True, align_w=False, y_hi_cap=y_tr_hi + 0.025)
+                if sk_ps and float(tp.V[m_tr_k, 1].min()) >= y_hip - 0.05:
+                    _push_outside([tp], sk_ps, 0.0110, y_lo_bound=0.30, is_top=True, align_w=False, y_hi_cap=y_tr_hi + 0.025)
+                if skin_ps:
+                    _push_outside([tp], skin_ps, 0.0140, y_lo_bound=0.30, is_top=True, align_w=False, y_hi_cap=y_tr_hi + 0.025)
+                # Pull lateral ao_ba_ba hip flare cleanly inside swinging walk thumb zone while preserving front thigh lift gap
+                if tp.name == "top" and not cs_ps and not sk_ps and (y_hip - 0.25) < float(tp.V[m_tr_k, 1].min()) < (y_hip - 0.05):
+                    Vt_lat = np.array(tp.V, dtype=float, copy=True)
+                    m_lat_ab = (Vt_lat[:, 1] < y_waist - 0.02) & (np.abs(Vt_lat[:, 2] - cz_p) < 0.075) & (np.abs(Vt_lat[:, 0]) > 0.172)
+                    if m_lat_ab.any():
+                        t_lt = np.clip((0.075 - np.abs(Vt_lat[m_lat_ab, 2] - cz_p)) / 0.035, 0.0, 1.0)
+                        x_new = np.sign(Vt_lat[m_lat_ab, 0]) * (0.172 + (np.abs(Vt_lat[m_lat_ab, 0]) - 0.172) * (1.0 - t_lt))
+                        Vt_lat[m_lat_ab, 0] = x_new
+                        tp.V = Vt_lat
+                    if tr_ps:
+                        _push_outside([tp], tr_ps, 0.0115, y_lo_bound=0.30, is_top=True, align_w=False, y_hi_cap=y_waist - 0.01)
+    if skin_ps and top_ps and not any(p.name in ("collar", "lapel", "tie", "lanyard", "badge", "pocket", "belt", "apron") for p in D.pieces):
+        _push_outside(top_ps, skin_ps, 0.0125, y_lo_bound=0.75, is_top=False, y_hi_cap=1.34)
+    vest_ps = [p for p in D.pieces if p.name == "vest" and len(p.V)]
+    if vest_ps and top_ps:
+        _push_outside(vest_ps, top_ps, 0.0115, y_lo_bound=y_waist - 0.08, is_top=False)
+    if vest_ps and tr_ps:
+        _push_outside(vest_ps, tr_ps, 0.0260, y_lo_bound=0.70, is_top=False, y_hi_cap=y_tr_hi + 0.025)
+    col_push_ps = [p for p in D.pieces if p.name == "collar" and len(p.V) and not getattr(p, "_mandarin", False)]
+    if col_push_ps and top_ps:
+        _push_outside(col_push_ps, top_ps, 0.0040, y_lo_bound=y_neck - 0.16, y_hi_cap=y_neck + 0.01)
+
+    def _split_panel_flaps(piece_p, mask_tr, y_vent_s, ramp_z=0.070, z_start_off=-0.015):
+        Vp_s = np.asarray(piece_p.V, dtype=float)
+        Wt_s = np.array(piece_p.W, dtype=float, copy=True) if piece_p.W is not None else np.zeros((len(Vp_s), HU.NB), dtype=float)
+        Ct_s = np.array(piece_p.C, dtype=float, copy=True) if piece_p.C is not None else None
+        st_s = np.array(piece_p.src, dtype=int, copy=True) if piece_p.src is not None else None
+        n_v_orig_s = len(Vp_s)
+        tint_s = np.array(piece_p.tint, copy=True) if isinstance(getattr(piece_p, "tint", None), np.ndarray) and len(piece_p.tint) == n_v_orig_s else None
+        fabv_s = np.array(piece_p.fabv, copy=True) if isinstance(getattr(piece_p, "fabv", None), np.ndarray) and len(piece_p.fabv) == n_v_orig_s else None
+        keep_s = np.array(piece_p.keep, copy=True) if isinstance(getattr(piece_p, "keep", None), np.ndarray) and len(piece_p.keep) == n_v_orig_s else None
+        fu_s = getattr(piece_p, "FU", None)
+        has_fu_s = fu_s is not None and len(fu_s) == len(piece_p.F)
+        front_f_s, back_f_s = [], []
+        front_fu_s, back_fu_s = [], []
+        for f_i, f in enumerate(piece_p.F):
+            fi = [int(v) for v in f]
+            if any(mask_tr[v] and Vp_s[v, 1] < y_vent_s for v in fi):
+                if float(Vp_s[fi, 2].max() - Vp_s[fi, 2].min()) > 0.135:
+                    continue
+                if float(Vp_s[fi, 2].min()) >= cz_p - 0.012:
+                    front_f_s.append(fi)
+                    if has_fu_s:
+                        front_fu_s.append(fu_s[f_i])
+                else:
+                    back_f_s.append(fi)
+                    if has_fu_s:
+                        back_fu_s.append(fu_s[f_i])
+            else:
+                front_f_s.append(fi)
+                if has_fu_s:
+                    front_fu_s.append(fu_s[f_i])
+        if front_f_s and back_f_s:
+            in_front_lo_s = {v for f in front_f_s for v in f if mask_tr[v] and Vp_s[v, 1] < y_vent_s}
+            in_back_lo_s = {v for f in back_f_s for v in f if mask_tr[v] and Vp_s[v, 1] < y_vent_s}
+            dup_map_s = {}
+            eV, eW, eC, esrc, etint, efabv, ekeep = [], [], [], [], [], [], []
+            for v in sorted(in_back_lo_s & in_front_lo_s):
+                dup_map_s[v] = len(Vp_s) + len(eV)
+                eV.append(Vp_s[v].copy())
+                eW.append(Wt_s[v].copy())
+                if Ct_s is not None:
+                    eC.append(Ct_s[v].copy())
+                if st_s is not None:
+                    esrc.append(int(st_s[v]))
+                if tint_s is not None:
+                    etint.append(tint_s[v])
+                if fabv_s is not None:
+                    efabv.append(fabv_s[v])
+                if keep_s is not None:
+                    ekeep.append(keep_s[v])
+            if eV:
+                Vp_s = np.vstack([Vp_s, np.asarray(eV, dtype=float)])
+                Wt_s = np.vstack([Wt_s, np.asarray(eW, dtype=float)])
+                if Ct_s is not None:
+                    Ct_s = np.vstack([Ct_s, np.asarray(eC, dtype=float)])
+                if st_s is not None:
+                    st_s = np.concatenate([st_s, np.asarray(esrc, dtype=int)])
+                if tint_s is not None:
+                    piece_p.tint = np.concatenate([tint_s, np.asarray(etint, dtype=tint_s.dtype)])
+                if fabv_s is not None:
+                    piece_p.fabv = np.concatenate([fabv_s, np.asarray(efabv, dtype=fabv_s.dtype)])
+                if keep_s is not None:
+                    piece_p.keep = np.concatenate([keep_s, np.asarray(ekeep, dtype=keep_s.dtype)])
+                back_f_s = [[dup_map_s.get(v, v) for v in f] for f in back_f_s]
+            piece_p.F = front_f_s + back_f_s
+            if has_fu_s:
+                piece_p.FU = front_fu_s + back_fu_s
+            _CF_B3 = (HU.BI["forearm_L"], HU.BI["forearm_R"], HU.BI["hand_L"], HU.BI["hand_R"])
+            cuff_f_s = ((Wt_s[:, _CF_B3].sum(1) >= 0.45) & (Vp_s[:, 1] < 1.00) & (np.abs(Vp_s[:, 0]) >= 0.150))
+            m_tr_full_s = (_arm_w(piece_p, Wt_s) < 0.35) & (~cuff_f_s)
+            back_v_lo_s = {v for f in back_f_s for v in f if m_tr_full_s[v] and Vp_s[v, 1] < y_vent_s}
+            front_v_lo_s = {v for f in front_f_s for v in f if m_tr_full_s[v] and Vp_s[v, 1] < y_vent_s}
+            y_t_slit_s = y_vent_s - 0.008
+            if front_v_lo_s:
+                idx_f_s = np.asarray(sorted(front_v_lo_s), dtype=int)
+                W_pf_s = skirt_w(D, Vp_s[idx_f_s], y_t_slit_s, mode="panel_f")
+                tz_f_s = np.clip((Vp_s[idx_f_s, 2] - (cz_p + z_start_off)) / ramp_z, 0.0, 1.0)
+                a_f_s = (0.94 * (0.45 * tz_f_s + 0.55 * tz_f_s * tz_f_s * (3.0 - 2.0 * tz_f_s)))[:, None]
+                W_base_f_s = np.zeros_like(W_pf_s)
+                u_sp_f_s = np.clip((Vp_s[idx_f_s, 1] - 0.905) / 0.235, 0.0, 1.0)
+                u_sp_f_s = u_sp_f_s * u_sp_f_s * (3.0 - 2.0 * u_sp_f_s)
+                W_base_f_s[:, HU.BI["hips"]] = 1.0 - u_sp_f_s
+                W_base_f_s[:, HU.BI["spine"]] = u_sp_f_s
+                Wt_s[idx_f_s] = (1.0 - a_f_s) * W_base_f_s + a_f_s * W_pf_s
+            if back_v_lo_s:
+                idx_b_s = np.asarray(sorted(back_v_lo_s), dtype=int)
+                Wt_s[idx_b_s] = skirt_w(D, Vp_s[idx_b_s], y_t_slit_s, mode="panel_b")
+        piece_p.V, piece_p.W = Vp_s, Wt_s
+        if Ct_s is not None:
+            piece_p.C = Ct_s
+        if st_s is not None:
+            piece_p.src = st_s
+
+    if cs_ps:
+        _push_outside(cs_ps, top_ps, 0.0070, y_lo_bound=y_waist - 0.16, is_top=False, y_hi_cap=y_waist + 0.02)
+        _push_outside(cs_ps, tr_ps + skin_ps, 0.0175, y_lo_bound=0.35)
+        y_vent_cs = y_waist - 0.016
+        for cp_s in cs_ps:
+            if len(cp_s.V) and len(cp_s.F):
+                _split_panel_flaps(cp_s, np.ones(len(cp_s.V), dtype=bool), y_vent_cs, ramp_z=0.075, z_start_off=-0.015)
+    bp_ps = [p for p in D.pieces if p.name in ("backpack", "backpack_pouch", "backpack_zip") and len(p.V)]
+    if bp_ps and top_ps:
+        # Gently clear rear backpack box backward from lower-back spine/hips seam (fixes run/bike pack clipping)
+        top_bk_v = np.vstack([np.asarray(tp.V, dtype=float) for tp in top_ps if len(tp.V)])
+        if len(top_bk_v):
+            min_z_top = float(top_bk_v[(top_bk_v[:, 1] >= y_waist - 0.04) & (top_bk_v[:, 1] <= y_neck - 0.10) & (np.abs(top_bk_v[:, 0]) < 0.13), 2].min()) if ((top_bk_v[:, 1] >= y_waist - 0.04) & (top_bk_v[:, 1] <= y_neck - 0.10) & (np.abs(top_bk_v[:, 0]) < 0.13)).any() else -0.10
+            max_z_bp = max(float(bp.V[:, 2].max()) for bp in bp_ps)
+            if max_z_bp > min_z_top - 0.008:
+                dz_bp = (min_z_top - 0.008) - max_z_bp
+                for bp in D.pieces:
+                    if bp.name in ("backpack", "backpack_pouch", "backpack_zip", "backpack_handle", "backpack_side") or (bp.name == "piping" and float(bp.V[:, 2].min()) < -0.20):
+                        bp.V = np.asarray(bp.V, dtype=float) + np.array([0.0, 0.0, dz_bp])
+    if ap_ps:
+        if sk_ps:
+            # Radially expand apron outside pleated skirt crests (no double-sided solidify normal inversion)
+            sk_all_a = np.vstack([np.asarray(sp.V, dtype=float) for sp in sk_ps if len(sp.V)])
+            if len(sk_all_a):
+                sk_th_a = np.arctan2(sk_all_a[:, 0], sk_all_a[:, 2] - cz_p)
+                sk_r_a = np.hypot(sk_all_a[:, 0], sk_all_a[:, 2] - cz_p)
+                for ap_p in ap_ps:
+                    if not len(ap_p.V):
+                        continue
+                    Va = np.array(ap_p.V, dtype=float, copy=True)
+                    for i in range(len(Va)):
+                        th_i = float(np.arctan2(Va[i, 0], Va[i, 2] - cz_p))
+                        r_i = float(np.hypot(Va[i, 0], Va[i, 2] - cz_p))
+                        dth = np.abs((sk_th_a - th_i + pi) % (2 * pi) - pi)
+                        nb = (np.abs(sk_all_a[:, 1] - Va[i, 1]) < 0.055) & (dth < 0.28)
+                        if nb.any():
+                            t_ap = float(np.clip((y_waist + 0.02 - Va[i, 1]) / 0.06, 0.0, 1.0))
+                            r_req = float(sk_r_a[nb].max()) + 0.0150 + 0.0180 * t_ap
+                            if r_i < r_req and r_i > 1e-4:
+                                sc_a = r_req / r_i
+                                Va[i, 0] *= sc_a
+                                Va[i, 2] = cz_p + (Va[i, 2] - cz_p) * sc_a
+                    ap_p.V = Va
+        ap_r = float(np.mean([float(np.hypot(p.V[:, 0], p.V[:, 2] - cz_p).mean()) for p in ap_ps if len(p.V)]))
+        inner_belts = [bp for bp in belt_in_ps if float(np.hypot(bp.V[:, 0], bp.V[:, 2] - cz_p).mean()) < ap_r + 0.004]
+        _push_outside(ap_ps, top_ps + tr_ps + skin_ps + inner_belts, 0.0185, y_lo_bound=0.30, y_hi_cap=y_waist + 0.06)
+
+    # Radially expand long closed tunics outside long skirts (monotone 360deg clearance, zero front/back quad tearing) then split into front/back panels
+    for tp in top_ps:
+        if not len(tp.V) or not len(tp.F) or has_lapel or any(p.name == "panel_f" for p in D.pieces):
+            continue
+        _CF_B2 = (HU.BI["forearm_L"], HU.BI["forearm_R"], HU.BI["hand_L"], HU.BI["hand_R"])
+        cuff_tr = ((np.asarray(tp.W, dtype=float)[:, _CF_B2].sum(1) >= 0.45) & (tp.V[:, 1] < 1.00) & (np.abs(tp.V[:, 0]) >= 0.150)) if tp.W is not None else np.zeros(len(tp.V), dtype=bool)
+        m_tr_only = (_arm_w(tp) < 0.35) & (~cuff_tr)
+        if not m_tr_only.any() or float(tp.V[m_tr_only, 1].min()) >= y_hip - 0.05:
+            continue
+        Vt = np.array(tp.V, dtype=float, copy=True)
+        if sk_ps:
+            sk_all_V = np.vstack([np.asarray(sp.V, dtype=float) for sp in sk_ps if len(sp.V)])
+            if len(sk_all_V):
+                sk_th = np.arctan2(sk_all_V[:, 0], sk_all_V[:, 2] - cz_p)
+                sk_r = np.hypot(sk_all_V[:, 0], sk_all_V[:, 2] - cz_p)
+                y_sk_hi_t = float(sk_all_V[:, 1].max())
+                y_sk_lo_t = float(sk_all_V[:, 1].min())
+                for i in np.nonzero(m_tr_only & (Vt[:, 1] >= y_sk_lo_t - 0.04) & (Vt[:, 1] <= y_sk_hi_t + 0.01))[0]:
+                    th_i = float(np.arctan2(Vt[i, 0], Vt[i, 2] - cz_p))
+                    r_i = float(np.hypot(Vt[i, 0], Vt[i, 2] - cz_p))
+                    dth = np.abs((sk_th - th_i + pi) % (2 * pi) - pi)
+                    nb = (np.abs(sk_all_V[:, 1] - Vt[i, 1]) < 0.065) & (dth < 0.32)
+                    if nb.any():
+                        r_req = float(sk_r[nb].max()) + 0.0270
+                        if r_i < r_req and r_i > 1e-4:
+                            sc_ex = r_req / r_i
+                            Vt[i, 0] *= sc_ex
+                            Vt[i, 2] = cz_p + (Vt[i, 2] - cz_p) * sc_ex
+        y_vent = min(y_waist - 0.01, float(REST["flap_F"].y) + 0.015)
+        tp.V = Vt
+        _split_panel_flaps(tp, m_tr_only, y_vent, ramp_z=0.070, z_start_off=-0.015)
+        if tucked_tops and not has_untucked_top:
+            for trp in tr_ps:
+                if not len(trp.V) or not len(trp.F):
+                    continue
+                V_tr = np.array(trp.V, dtype=float, copy=True)
+                ring_tr = HU.border_rings(len(V_tr), trp.F, 1)
+                Nt_tr = HU.vnormals(V_tr, trp.F)
+                ch_tr = False
+                for i in range(len(V_tr)):
+                    if int(ring_tr[i]) == 0 and V_tr[i, 1] > y_tr_hi - 0.020:
+                        V_tr[i] += Nt_tr[i] * 0.0030
+                        ch_tr = True
+                if ch_tr:
+                    trp.V = V_tr
+
+    in_ps = [p for p in D.pieces if p.name == "inner_top" and len(p.V)]
+    if in_ps and top_ps:
+        _push_outside(top_ps, in_ps, 0.0052, y_lo_bound=y_waist + 0.02, is_top=True)
+        V_tp_ref = np.vstack([np.asarray(tp.V, dtype=float) for tp in top_ps if len(tp.V)])
+        W_tp_ref = np.vstack([np.asarray(tp.W, dtype=float) for tp in top_ps if len(tp.V) and tp.W is not None])
+        if len(V_tp_ref) == len(W_tp_ref) and len(V_tp_ref):
+            for ip in in_ps:
+                if ip.W is None:
+                    continue
+                Vi = np.asarray(ip.V, dtype=float)
+                Wi = np.array(ip.W, dtype=float, copy=True)
+                for i in np.nonzero(Vi[:, 1] >= 1.24)[0]:
+                    ti = np.clip((Vi[i, 1] - 1.24) / 0.06, 0.0, 1.0)
+                    j = int(np.argmin(((V_tp_ref - Vi[i]) ** 2).sum(1)))
+                    Wi[i] = (1.0 - 0.85 * ti) * Wi[i] + (0.85 * ti) * W_tp_ref[j]
+                ip.W = Wi
+
+    # 4. Shoe / boot / sneaker / trim upper collar & instep clearance outside shin/foot skin and clear inside trouser cuffs
+    _SHOE_NAMES = ("shoes", "boots", "sneakers", "clogs", "sandals", "shoe_trim")
+    shoe_all_ps = [p for p in D.pieces if (p.name in _SHOE_NAMES or (p.name == "strap" and len(p.V) and float(p.V[:, 1].max()) < 0.25))]
+    if bvh_skin_lo is not None:
+        for fp in shoe_all_ps:
+            if not len(fp.V):
+                continue
+            Vf = np.array(fp.V, dtype=float, copy=True)
+            ch = False
+            for i in range(len(Vf)):
+                y_min_p = 0.018 if fp.name == "shoe_trim" else 0.010
+                if Vf[i, 1] < y_min_p or Vf[i, 1] > 0.145:
+                    continue
+                loc, nrm, _, dist = bvh_skin_lo.find_nearest(Vector(Vf[i]))
+                if loc is not None and dist < 0.026:
+                    lp = np.array([loc.x, loc.y, loc.z])
+                    ln = np.array([nrm.x, nrm.y, nrm.z])
+                    ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                    if float(np.dot(Vf[i] - lp, ln)) < 0.0155:
+                        Vf[i] = lp + ln * 0.0158
+                        ch = True
+            if ch:
+                fp.V = Vf
+    if tr_ps and shoe_all_ps:
+        shoe_cov_ps = [p for p in shoe_all_ps if p.name in ("shoes", "boots", "sneakers", "clogs", "shoe_trim") and len(p.V) and float(p.V[:, 1].max()) > 0.06]
+        if shoe_cov_ps:
+            _push_outside(tr_ps, shoe_cov_ps, 0.0072, y_lo_bound=0.032, y_hi_cap=0.170)
+
+    sc_red_ps = [p for p in D.pieces if p.name in ("scarf", "scarf_red") and len(p.V)]
+    col_only_ps = [p for p in D.pieces if p.name == "collar" and len(p.V)]
+    if sc_red_ps and col_only_ps:
+        _push_outside(sc_red_ps, col_only_ps, 0.0055)
+        V_col_r = np.vstack([np.asarray(c.V, dtype=float) for c in col_only_ps])
+        W_col_r = np.vstack([np.asarray(c.W, dtype=float) for c in col_only_ps if c.W is not None])
+        if len(V_col_r) == len(W_col_r):
+            for srp in sc_red_ps:
+                if srp.W is None:
+                    continue
+                Vsr = np.asarray(srp.V, dtype=float)
+                Wsr = np.array(srp.W, dtype=float, copy=True)
+                for i in range(len(Vsr)):
+                    j = int(np.argmin(((V_col_r - Vsr[i]) ** 2).sum(1)))
+                    Wsr[i] = W_col_r[j]
+                srp.W = Wsr
+
+    nk_ps = [p for p in D.pieces if p.name == "necklace"]
+    if nk_ps:
+        _push_outside(nk_ps, top_ps + skin_ps, 0.0058)
+        for ni in range(1, len(nk_ps)):
+            _push_outside([nk_ps[ni]], [nk_ps[0]], 0.0030)
+    hw_ps = [p for p in D.pieces if p.name == "headwrap"]
+    hr_ps = [p for p in D.pieces if p.name in ("hair", "hair_bun")]
+    if hw_ps and hr_ps:
+        _push_outside(hw_ps, hr_ps, 0.0042)
+
+    # 5. Globally 3D-Lipschitz analytic weight blend across pelvis, waist, knee, ankle, underarm, elbow & neck (invariant under HU.decimate!)
+    hi_h, hi_sp, hi_hd = HU.BI["hips"], HU.BI["spine"], HU.BI["head"]
+    hi_th_l, hi_th_r = HU.BI["thigh_L"], HU.BI["thigh_R"]
+    hi_sh_l, hi_sh_r = HU.BI["shin_L"], HU.BI["shin_R"]
+    hi_ft_l, hi_ft_r = HU.BI["foot_L"], HU.BI["foot_R"]
+    hi_ua_l, hi_ua_r = HU.BI["upperarm_L"], HU.BI["upperarm_R"]
+    hi_fa_l, hi_fa_r = HU.BI["forearm_L"], HU.BI["forearm_R"]
+    hi_f1, hi_f2 = HU.BI["flap_F"], HU.BI["flap_F2"]
+    hi_b1, hi_b2 = HU.BI["flap_B"], HU.BI["flap_B2"]
+    y_elbow = float(D.y["elbow"])
+    _ARM_MASK_BONES = (hi_ua_l, hi_ua_r, hi_fa_l, hi_fa_r, HU.BI["hand_L"], HU.BI["hand_R"])
+    _LOW_BODY_BONES = (hi_h, hi_th_l, hi_th_r, hi_sh_l, hi_sh_r, hi_ft_l, hi_ft_r)
+    lip_pieces = ("trousers", "top", "inner_top", "coat_skirt", "skirt", "poncho", "vest", "legwrap", "knee_pad", "skin",
+                  "sash", "sash_trim", "belt", "buckle", "strap", "rag", "band", "vest_stripe",
+                  "reflective_trim", "zipper", "piping", "placket", "lapel", "pocket", "pocket_flap",
+                  "necklace", "collar", "binding", "stethoscope", "scarf", "scarf_tail", "scarf_tails",
+                  "scarf_red", "scarf_knot", "backpack_strap", "lanyard")
+    for p in D.pieces:
+        if p.W is None or not len(p.V) or not len(p.F):
+            continue
+        Vp = np.asarray(p.V, dtype=float)
+        vx, vy, vz = Vp[:, 0], Vp[:, 1], Vp[:, 2]
+        W_cur = np.array(p.W, dtype=float, copy=True)
+
+        if p.name in lip_pieces:
+            is_tucked_p = (p.name == "top" and any(p is tp for tp, _, _ in tucked_tops))
+            is_untucked_top = (p.name == "top" and id(p) in untucked_tops and not is_tucked_p and float(vy.min()) < 0.90)
+            if p.name in ("trousers",) or (p.name == "top" and (is_tucked_p or bool(pf_ps) or bool(cs_ps) or (bool(sk_ps) and float(vy.min()) >= y_hip - 0.05))):
+                s_vor_fl = W_cur[:, hi_f1] + W_cur[:, hi_f2] + W_cur[:, hi_b1] + W_cur[:, hi_b2]
+                if (s_vor_fl > 0.0).any():
+                    m_fl_clr = s_vor_fl > 0.0
+                    W_cur[m_fl_clr, hi_h] += s_vor_fl[m_fl_clr]
+                    W_cur[m_fl_clr, hi_f1] = 0.0
+                    W_cur[m_fl_clr, hi_f2] = 0.0
+                    W_cur[m_fl_clr, hi_b1] = 0.0
+                    W_cur[m_fl_clr, hi_b2] = 0.0
+            if p.name == "vest":
+                s_vor_vb = W_cur[:, hi_b1] + W_cur[:, hi_b2]
+                if (s_vor_vb > 0.0).any():
+                    mvb = s_vor_vb > 0.0
+                    W_cur[mvb, hi_h] += s_vor_vb[mvb]
+                    W_cur[mvb, hi_b1] = 0.0
+                    W_cur[mvb, hi_b2] = 0.0
+            has_flap = (W_cur[:, hi_f1] + W_cur[:, hi_f2] + W_cur[:, hi_b1] + W_cur[:, hi_b2]) > 0.05
+            _CF_S = (hi_fa_l, hi_fa_r, HU.BI["hand_L"], HU.BI["hand_R"])
+            is_cuff_v = (W_cur[:, _CF_S].sum(1) >= 0.55) & (vy < 0.98)
+            is_arm_v = (_arm_w(p, W_cur) >= (0.45 if p.src is not None else 0.35)) | is_cuff_v
+            # Clean any lower-body weights and torso-armpit arm Voronoi leakage BEFORE pelvis/spine ramps (keeps top & vest locked)
+            if p.name == "top" and len(vest_ps) > 0:
+                m_rib_clr = (~is_arm_v) & (vy >= 0.96) & (vy < 1.16) & (np.abs(vx) < 0.140) & (W_cur[:, _ARM_MASK_BONES].sum(1) > 0.0)
+                if m_rib_clr.any():
+                    arm_add = W_cur[m_rib_clr][:, _ARM_MASK_BONES].sum(1)
+                    W_cur[m_rib_clr, hi_sp] += arm_add
+                    for bi_a in _ARM_MASK_BONES:
+                        W_cur[m_rib_clr, bi_a] = 0.0
+            if p.name in ("top", "inner_top", "poncho", "skin", "band", "piping"):
+                m_slv_clr = is_arm_v & (vy < 1.10) & (W_cur[:, _LOW_BODY_BONES].sum(1) > 0.0)
+                if m_slv_clr.any():
+                    for bi_l in _LOW_BODY_BONES:
+                        W_cur[m_slv_clr, bi_l] = 0.0
+                    s_slv = W_cur[m_slv_clr].sum(1, keepdims=True)
+                    W_cur[m_slv_clr] = np.where(s_slv > 1e-6, W_cur[m_slv_clr] / np.maximum(s_slv, 1e-6), W_cur[m_slv_clr])
+                m_slv_sp = is_arm_v & (vy < 0.98) & (W_cur[:, hi_sp] > 0.0) & (W_cur[:, _CF_S].sum(1) >= 0.45)
+                if m_slv_sp.any():
+                    for sx_a, hi_fa_s in ((1.0, hi_fa_l), (-1.0, hi_fa_r)):
+                        ms_x = m_slv_sp & ((vx * sx_a) >= 0.0)
+                        if ms_x.any():
+                            W_cur[ms_x, hi_fa_s] += W_cur[ms_x, hi_sp]
+                            W_cur[ms_x, hi_sp] = 0.0
+
+            # Continuous wide groin (0.535..0.905 on trousers/skin) + hips->spine (0.905..1.14); skip coat_skirt once split
+            not_arm_v = (_arm_w(p, W_cur) < 0.25) & (~is_cuff_v)
+            y_split_hi = 0.895 if p.name == "coat_skirt" else 0.905
+            y_split_lo = 0.720 if p.name == "coat_skirt" else 0.512
+            m_no_h_lo = (~has_flap) & (p.name != "coat_skirt") & not_arm_v & (vy < y_split_lo - 0.005) & (W_cur[:, hi_h] > 0.0) & ((W_cur[:, hi_th_l] + W_cur[:, hi_th_r]) > 0.50)
+            if m_no_h_lo.any():
+                s_th = np.maximum(W_cur[m_no_h_lo, hi_th_l] + W_cur[m_no_h_lo, hi_th_r], 1e-6)
+                add_h = W_cur[m_no_h_lo, hi_h]
+                W_cur[m_no_h_lo, hi_th_l] += add_h * (W_cur[m_no_h_lo, hi_th_l] / s_th)
+                W_cur[m_no_h_lo, hi_th_r] += add_h * (W_cur[m_no_h_lo, hi_th_r] / s_th)
+                W_cur[m_no_h_lo, hi_h] = 0.0
+            s_pelv = W_cur[:, hi_h] + W_cur[:, hi_th_l] + W_cur[:, hi_th_r] + W_cur[:, hi_sp]
+            is_front_lift = is_untucked_top or (p.name == "vest" and float(vy.min()) < y_waist - 0.025)
+            m_g = (~has_flap) & (not is_untucked_top) & (p.name != "vest") & (p.name != "coat_skirt") & not_arm_v & (vy >= y_split_lo) & (vy <= y_split_hi) & (s_pelv > 0.65)
+            if m_g.any():
+                tu_g = np.clip((vy[m_g] - y_split_lo) / (y_split_hi - y_split_lo), 0.0, 1.0)
+                t_y = 0.45 * tu_g + 0.55 * (tu_g * tu_g * (3.0 - 2.0 * tu_g))
+                s_th_lr = W_cur[m_g, hi_th_l] + W_cur[m_g, hi_th_r]
+                w_lr_t = np.where(s_th_lr > 0.05, W_cur[m_g, hi_th_l] / np.maximum(s_th_lr, 1e-6), np.where(vx[m_g] >= 0.0, 1.0, 0.0))
+                sg = s_pelv[m_g]
+                W_cur[m_g, hi_h] = sg * t_y
+                W_cur[m_g, hi_th_l] = sg * (1.0 - t_y) * w_lr_t
+                W_cur[m_g, hi_th_r] = sg * (1.0 - t_y) * (1.0 - w_lr_t)
+                W_cur[m_g, hi_sp] = 0.0
+            if (is_untucked_top or p.name == "vest") and not has_flap.all():
+                m_back_ut = (~has_flap) & not_arm_v & (vy <= y_split_hi) & (s_pelv > 0.65)
+                if m_back_ut.any():
+                    W_cur[m_back_ut, hi_h] = s_pelv[m_back_ut]
+                    W_cur[m_back_ut, hi_th_l] = 0.0
+                    W_cur[m_back_ut, hi_th_r] = 0.0
+                    W_cur[m_back_ut, hi_sp] = 0.0
+            m_sp = (~has_flap) & not_arm_v & (vy > y_split_hi) & (vy <= 1.14) & (s_pelv > 0.65)
+            if m_sp.any():
+                tu_s = np.clip((vy[m_sp] - y_split_hi) / max(1.14 - y_split_hi, 0.20), 0.0, 1.0)
+                t_sp = tu_s * tu_s * (3.0 - 2.0 * tu_s)
+                sg_s = s_pelv[m_sp]
+                W_cur[m_sp, hi_h] = sg_s * (1.0 - t_sp)
+                W_cur[m_sp, hi_sp] = sg_s * t_sp
+                W_cur[m_sp, hi_th_l] = 0.0
+                W_cur[m_sp, hi_th_r] = 0.0
+            if is_front_lift:
+                y_fl_ut = y_waist - 0.005
+                m_ut_fl = (~has_flap) & not_arm_v & (vy < y_fl_ut) & (vz > cz_p - 0.005) & (s_pelv > 0.65)
+                if m_ut_fl.any():
+                    W_ut_ap = skirt_w(D, Vp[m_ut_fl], y_fl_ut, mode="panel_f")
+                    tz_ut = np.clip((vz[m_ut_fl] - (cz_p - 0.005)) / 0.095, 0.0, 1.0)
+                    a_fl = (0.94 * (0.45 * tz_ut + 0.55 * (tz_ut * tz_ut * (3.0 - 2.0 * tz_ut))))[:, None]
+                    W_base_fl = W_cur[m_ut_fl].copy()
+                    s_fl_th = W_base_fl[:, hi_th_l] + W_base_fl[:, hi_th_r]
+                    W_base_fl[:, hi_h] += s_fl_th
+                    W_base_fl[:, hi_th_l] = 0.0
+                    W_base_fl[:, hi_th_r] = 0.0
+                    W_cur[m_ut_fl] = (1.0 - a_fl) * W_base_fl + a_fl * (s_pelv[m_ut_fl, None] * W_ut_ap)
+
+            # Symmetric 18cm knee field (thigh_L/R <-> shin_L/R over [y_knee-0.105 .. y_knee+0.075]) & unified 10cm ankle curve [0.050..0.150]
+            if p.name in ("trousers", "legwrap", "band", "skin", "coat_skirt"):
+                m_no_sh_hi = (~has_flap) & not_arm_v & (vy > y_knee + 0.046) & ((W_cur[:, hi_sh_l] + W_cur[:, hi_sh_r]) > 0.0) & ((W_cur[:, hi_th_l] + W_cur[:, hi_th_r]) > 0.50)
+                if m_no_sh_hi.any():
+                    W_cur[m_no_sh_hi, hi_th_l] += W_cur[m_no_sh_hi, hi_sh_l]
+                    W_cur[m_no_sh_hi, hi_th_r] += W_cur[m_no_sh_hi, hi_sh_r]
+                    W_cur[m_no_sh_hi, hi_sh_l] = 0.0
+                    W_cur[m_no_sh_hi, hi_sh_r] = 0.0
+                m_no_th_lo = (~has_flap) & not_arm_v & (vy < y_knee - 0.102) & ((W_cur[:, hi_th_l] + W_cur[:, hi_th_r]) > 0.0)
+                if m_no_th_lo.any():
+                    W_cur[m_no_th_lo, hi_sh_l] += W_cur[m_no_th_lo, hi_th_l]
+                    W_cur[m_no_th_lo, hi_sh_r] += W_cur[m_no_th_lo, hi_th_r]
+                    W_cur[m_no_th_lo, hi_th_l] = 0.0
+                    W_cur[m_no_th_lo, hi_th_r] = 0.0
+                yk_lo, yk_hi = y_knee - 0.100, y_knee + 0.030
+                for hi_th, hi_sh in ((hi_th_l, hi_sh_l), (hi_th_r, hi_sh_r)):
+                    s_k = W_cur[:, hi_th] + W_cur[:, hi_sh]
+                    m_k = (vy >= yk_lo) & (vy <= yk_hi) & (s_k > 0.72) & ((W_cur[:, hi_th] > 0.01) | (W_cur[:, hi_sh] > 0.01))
+                    if m_k.any():
+                        tk_u = np.clip((vy[m_k] - yk_lo) / max(yk_hi - yk_lo, 0.10), 0.0, 1.0)
+                        u_k = 0.35 * tk_u + 0.65 * (tk_u * tk_u * (3.0 - 2.0 * tk_u))
+                        sk = s_k[m_k]
+                        W_cur[m_k, hi_th] = sk * u_k
+                        W_cur[m_k, hi_sh] = sk * (1.0 - u_k)
+                if p.name in ("skin", "trousers"):
+                    z_fwd_s = np.maximum(0.0, vz - 0.050) * 0.50
+                    ya_lo_s = (ANKLE - 0.020) + z_fwd_s
+                    ya_hi_s = (ANKLE + 0.048) + z_fwd_s
+                    m_sk_a_hi = (vy > ya_hi_s) & ((W_cur[:, hi_ft_l] + W_cur[:, hi_ft_r]) > 0.0) & ((W_cur[:, hi_sh_l] + W_cur[:, hi_sh_r]) > 0.40)
+                    if m_sk_a_hi.any():
+                        W_cur[m_sk_a_hi, hi_sh_l] += W_cur[m_sk_a_hi, hi_ft_l]
+                        W_cur[m_sk_a_hi, hi_sh_r] += W_cur[m_sk_a_hi, hi_ft_r]
+                        W_cur[m_sk_a_hi, hi_ft_l] = 0.0
+                        W_cur[m_sk_a_hi, hi_ft_r] = 0.0
+                    for hi_sh, hi_ft in ((hi_sh_l, hi_ft_l), (hi_sh_r, hi_ft_r)):
+                        s_af_s = W_cur[:, hi_sh] + W_cur[:, hi_ft]
+                        m_af_s = (vy >= ya_lo_s) & (vy <= ya_hi_s) & (s_af_s > 0.72) & ((W_cur[:, hi_sh] > 0.01) | (W_cur[:, hi_ft] > 0.01))
+                        if m_af_s.any():
+                            u_as = np.clip((vy[m_af_s] - ya_lo_s[m_af_s]) / 0.068, 0.0, 1.0)
+                            W_cur[m_af_s, hi_sh] = s_af_s[m_af_s] * u_as
+                            W_cur[m_af_s, hi_ft] = s_af_s[m_af_s] * (1.0 - u_as)
+
+            # Underarm (spine <-> upperarm, only y>=1.10) & 22cm elbow (upperarm <-> forearm) Lipschitz ramps
+            if p.name in ("top", "inner_top", "poncho", "vest", "skin", "band", "piping", "pocket", "pocket_flap"):
+                for sx, hi_ua, hi_fa in ((1.0, hi_ua_l, hi_fa_l), (-1.0, hi_ua_r, hi_fa_r)):
+                    ax = vx * sx
+                    m_clr = (vy >= 0.92) & (vy <= 1.24) & (ax > 0.0) & (is_arm_v | ((W_cur[:, hi_ua] + W_cur[:, hi_fa]) > 0.35)) & (W_cur[:, hi_sp] > 0.0)
+                    if m_clr.any():
+                        s_tot = W_cur[m_clr, hi_ua] + W_cur[m_clr, hi_fa] + W_cur[m_clr, hi_sp]
+                        sp_keep = W_cur[m_clr, hi_sp] * np.clip((vy[m_clr] - 1.09) / 0.15, 0.0, 1.0)
+                        ua_share = s_tot - sp_keep - W_cur[m_clr, hi_fa]
+                        W_cur[m_clr, hi_sp] = sp_keep
+                        W_cur[m_clr, hi_ua] = np.maximum(0.0, ua_share)
+                    s_arm = W_cur[:, hi_sp] + W_cur[:, hi_ua]
+                    m_a = (vy >= 1.11) & (vy <= 1.33) & (ax >= 0.115) & (ax <= 0.255) & (s_arm > 0.70) & ((W_cur[:, hi_sp] > 0.02) | (W_cur[:, hi_ua] > 0.02))
+                    if m_a.any():
+                        u_a = np.clip((ax[m_a] - 0.115) / 0.140, 0.0, 1.0)
+                        env_a = np.clip(np.minimum(np.minimum((vy[m_a] - 1.11) / 0.04, (1.33 - vy[m_a]) / 0.04), np.minimum((ax[m_a] - 0.115) / 0.02, (0.255 - ax[m_a]) / 0.02)), 0.0, 1.0)
+                        sa = s_arm[m_a]
+                        W_cur[m_a, hi_sp] = (1.0 - env_a) * W_cur[m_a, hi_sp] + env_a * sa * (1.0 - u_a)
+                        W_cur[m_a, hi_ua] = (1.0 - env_a) * W_cur[m_a, hi_ua] + env_a * sa * u_a
+
+                    ye_lo, ye_hi = y_elbow - 0.120, y_elbow + 0.080
+                    m_elb_clr = is_arm_v & (vy < y_elbow - 0.125) & (W_cur[:, hi_ua] > 0.0) & (W_cur[:, hi_fa] > 0.40)
+                    if m_elb_clr.any():
+                        W_cur[m_elb_clr, hi_fa] += W_cur[m_elb_clr, hi_ua]
+                        W_cur[m_elb_clr, hi_ua] = 0.0
+                    s_el = W_cur[:, hi_ua] + W_cur[:, hi_fa]
+                    m_e = (vy >= ye_lo) & (vy <= ye_hi) & (s_el > 0.70) & ((W_cur[:, hi_ua] > 0.01) | (W_cur[:, hi_fa] > 0.01))
+                    if m_e.any():
+                        te_raw = np.clip((vy[m_e] - ye_lo) / max(ye_hi - ye_lo, 0.15), 0.0, 1.0)
+                        u_e = 0.45 * te_raw + 0.55 * te_raw * te_raw * (3.0 - 2.0 * te_raw)
+                        se = s_el[m_e]
+                        W_cur[m_e, hi_ua] = se * u_e
+                        W_cur[m_e, hi_fa] = se * (1.0 - u_e)
+
+            # Smooth 14cm neck spine<->head field on shirts, collars, necklaces, scarves & trims (smooth radial taper so shoulder straps at |x|>=0.095 keep arms cleanly)
+            _NECK_PIECES = ("top", "inner_top", "poncho", "lapel", "piping", "band", "placket", "collar", "binding",
+                            "necklace", "stethoscope", "scarf", "scarf_tail", "scarf_tails", "scarf_red", "scarf_knot", "lanyard", "backpack_strap", "strap")
+            if p.name in ("skin",) + _NECK_PIECES:
+                W_cur[(vy >= y_neck - 0.08) & (vy <= y_neck + 0.035) & (np.abs(vx) < 0.095), jaw_i] = 0.0
+            if p.name in _NECK_PIECES:
+                W_cur[(vy >= y_neck - 0.08) & (np.abs(vx) < 0.095), jaw_i] = 0.0
+                m_ch_clr = ((np.abs(vx) < 0.098) & ((vz > cz_p + 0.025) | (vy >= y_neck - 0.045)) & (vy >= 1.04) & ((W_cur[:, hi_ua_l] + W_cur[:, hi_ua_r]) > 0.0)) | ((p.name in ("piping", "backpack_strap", "lanyard")) & (vz < cz_p - 0.12))
+                if m_ch_clr.any():
+                    W_cur[m_ch_clr, hi_sp] += W_cur[m_ch_clr, hi_ua_l] + W_cur[m_ch_clr, hi_ua_r]
+                    W_cur[m_ch_clr, hi_ua_l] = 0.0
+                    W_cur[m_ch_clr, hi_ua_r] = 0.0
+                if p.name in ("scarf", "scarf_tail", "scarf_tails", "strap", "lanyard", "stethoscope"):
+                    m_sc_ua = (vy >= y_neck - 0.055 if p.name in ("strap", "lanyard", "stethoscope") else (vy < y_neck - 0.015)) & (np.abs(vx) < 0.095) & ((W_cur[:, hi_ua_l] + W_cur[:, hi_ua_r]) > 0.0)
+                    if m_sc_ua.any():
+                        W_cur[m_sc_ua, hi_sp] += W_cur[m_sc_ua, hi_ua_l] + W_cur[m_sc_ua, hi_ua_r]
+                        W_cur[m_sc_ua, hi_ua_l] = 0.0
+                        W_cur[m_sc_ua, hi_ua_r] = 0.0
+                s_nk = W_cur[:, hi_sp] + W_cur[:, hi_hd] + W_cur[:, hi_ua_l] + W_cur[:, hi_ua_r]
+                m_n = (vy >= y_neck - 0.065) & (vy <= y_neck + 0.070) & (np.abs(vx) < 0.095) & (s_nk > 0.72) & ((W_cur[:, hi_hd] > 0.005) | (vy >= y_neck - 0.050) | (p.name in ("necklace", "scarf", "scarf_red", "collar", "strap", "lanyard")))
+                if m_n.any():
+                    ty_n = np.clip((vy[m_n] - (y_neck - 0.055)) / 0.125, 0.0, 1.0)
+                    u_n = 0.58 * (ty_n * ty_n * (3.0 - 2.0 * ty_n))
+                    rx_n = np.clip((0.095 - np.abs(vx[m_n])) / 0.035, 0.0, 1.0)
+                    env_n = np.clip((vy[m_n] - (y_neck - 0.065)) / 0.018, 0.0, 1.0) * rx_n
+                    sn = W_cur[m_n, hi_sp] + W_cur[m_n, hi_hd] + (W_cur[m_n, hi_ua_l] + W_cur[m_n, hi_ua_r])
+                    W_cur[m_n, hi_sp] = (1.0 - env_n) * W_cur[m_n, hi_sp] + env_n * sn * (1.0 - u_n)
+                    W_cur[m_n, hi_hd] = (1.0 - env_n) * W_cur[m_n, hi_hd] + env_n * sn * u_n
+                    W_cur[m_n, hi_ua_l] *= (1.0 - env_n)
+                    W_cur[m_n, hi_ua_r] *= (1.0 - env_n)
+            if p.name == "piping" and float(vz.min()) < -0.20:
+                W_cur.fill(0.0)
+                W_cur[:, hi_sp] = 1.0
+
+            # Renormalize cleanly
+            sw_cur = W_cur.sum(1, keepdims=True)
+            W_cur = np.where(sw_cur > 1e-6, W_cur / np.maximum(sw_cur, 1e-6), p.W)
+            p.W = W_cur
+
+        # Continuous edge-length polish pass (keep wrist cuffs above elbow-band isolated; smooth short solidify/stripe edges cleanly)
+        if p.name in lip_pieces:
+            if p.name in ("top", "inner_top", "lapel", "collar", "binding", "placket", "piping", "stethoscope", "necklace", "pocket", "pocket_flap", "scarf", "scarf_tail", "scarf_tails", "scarf_red", "scarf_knot", "lanyard", "backpack_strap", "strap") and not (p.name == "piping" and float(vz.min()) < -0.20):
+                W_ch = np.array(p.W, dtype=float, copy=True)
+                m_clr_pre = (np.abs(vx) < 0.098) & ((vz > cz_p + 0.025) | (vy >= y_neck - 0.045)) & (vy >= 1.04) & ((W_ch[:, hi_ua_l] + W_ch[:, hi_ua_r]) > 0.0)
+                if m_clr_pre.any():
+                    W_ch[m_clr_pre, hi_sp] += W_ch[m_clr_pre, hi_ua_l] + W_ch[m_clr_pre, hi_ua_r]
+                    W_ch[m_clr_pre, hi_ua_l] = 0.0
+                    W_ch[m_clr_pre, hi_ua_r] = 0.0
+                arm_m_pre = (_arm_w(p, W_ch) >= (0.25 if p.src is not None else 0.35)) | is_cuff_v
+                m_tr_ua = (~arm_m_pre) & ((vy < 1.11) | ((len(vest_ps) > 0 and p.name == "top") & (vy >= 0.96) & (vy < 1.16) & (np.abs(vx) < 0.140))) & (W_ch[:, _ARM_MASK_BONES].sum(1) > 0.0)
+                if m_tr_ua.any():
+                    W_ch[m_tr_ua, hi_sp] += W_ch[m_tr_ua][:, _ARM_MASK_BONES].sum(1)
+                    for bi_a2 in _ARM_MASK_BONES:
+                        W_ch[m_tr_ua, bi_a2] = 0.0
+                p.W = W_ch
+            has_fl_f = (p.W[:, hi_f1] + p.W[:, hi_f2] + p.W[:, hi_b1] + p.W[:, hi_b2]) > 0.005
+            is_cuff_p = (p.W[:, _CF_S].sum(1) >= 0.55) & (vy < 0.98)
+            arm_m_s = (_arm_w(p) >= (0.25 if p.src is not None else 0.35)) | is_cuff_p
+            m_elb_f = arm_m_s & (vy >= y_elbow - 0.155) & (vy <= y_elbow + 0.105) & (~has_fl_f)
+            if m_elb_f.any():
+                p.W = _edge_smooth_weights(Vp, p.F, p.W, m_elb_f, iters=80, max_grad=5.5)
+            m_sh_nk = (arm_m_s & (vy >= y_elbow - 0.01)) | ((~arm_m_s) & (vy >= 1.11) & (vy <= 1.38))
+            m_sh_nk &= (~has_fl_f)
+            if m_sh_nk.any():
+                p.W = _edge_smooth_weights(Vp, p.F, p.W, m_sh_nk, iters=180, max_grad=3.8)
+            m_tor_nk = (~arm_m_s) & (vy >= 0.87) & (vy <= 1.38) & (~has_fl_f)
+            if m_tor_nk.any():
+                p.W = _edge_smooth_weights(Vp, p.F, p.W, m_tor_nk, iters=180, max_grad=3.8)
+            m_wr_f = arm_m_s & (vy <= y_elbow - 0.135) & (~has_fl_f)
+            if m_wr_f.any():
+                p.W = _edge_smooth_weights(Vp, p.F, p.W, m_wr_f, iters=64, max_grad=4.2, max_edge_len=0.032)
+            not_arm_p = (_arm_w(p) < 0.25) & (~is_cuff_p)
+            if p.name in ("top", "vest", "coat_skirt", "skirt") and float(vy.min()) < 0.88:
+                m_fl_ut = (vy >= 0.20) & (vy <= 1.04) & not_arm_p
+                if m_fl_ut.any():
+                    z_g_ut = (-0.06, 0.08, 1.1, 2.4) if p.name in ("coat_skirt", "skirt") else (-0.055, 0.075, 1.15, 2.6)
+                    p.W = _edge_smooth_weights(Vp, p.F, p.W, m_fl_ut, iters=900, z_grad=z_g_ut)
+            m_lo_leg = (~has_fl_f) & (vy >= (0.64 if p.name == "coat_skirt" else 0.482)) & (vy <= 0.94) & not_arm_p
+            if m_lo_leg.any():
+                g_lo = 6.2 if p.name == "coat_skirt" else 2.55
+                p.W = _edge_smooth_weights(Vp, p.F, p.W, m_lo_leg, iters=260, max_grad=g_lo)
+            if p.name in ("trousers", "legwrap", "knee_pad", "band", "skin", "coat_skirt"):
+                m_kn_f = (~has_fl_f) & not_arm_p & (vy >= y_knee - 0.155) & (vy <= y_knee + 0.032)
+                if m_kn_f.any():
+                    p.W = _edge_smooth_weights(Vp, p.F, p.W, m_kn_f, iters=160, max_grad=6.5)
+            if p.name != "top":
+                m_fl_f = (p.W[:, hi_f1] + p.W[:, hi_f2]) > 0.005
+                if m_fl_f.any():
+                    p.W = _edge_smooth_weights(Vp, p.F, p.W, m_fl_f, iters=64, max_grad=3.6)
+                m_fl_b = (p.W[:, hi_b1] + p.W[:, hi_b2]) > 0.005
+                if m_fl_b.any():
+                    p.W = _edge_smooth_weights(Vp, p.F, p.W, m_fl_b, iters=64, max_grad=3.6)
+        elif p.name in ("skirt", "apron", "panel_f", "panel_b"):
+            # Re-evaluate analytic skirt_w per connected sheet on final rest positions (zero cloth_sim/push cliff)
+            n_sk = len(Vp)
+            W_sk = np.array(p.W, dtype=float, copy=True)
+            adj_sk = [[] for _ in range(n_sk)]
+            for f_sk in p.F:
+                for a_s, b_s in zip(f_sk, f_sk[1:] + f_sk[:1]):
+                    adj_sk[int(a_s)].append(int(b_s))
+                    adj_sk[int(b_s)].append(int(a_s))
+            seen_sk = [False] * n_sk
+            for vs_i in range(n_sk):
+                if seen_sk[vs_i]:
+                    continue
+                q_s = [vs_i]; seen_sk[vs_i] = True; comp_s = [vs_i]
+                while q_s:
+                    u_s = q_s.pop()
+                    for nb_s in adj_sk[u_s]:
+                        if not seen_sk[nb_s]:
+                            seen_sk[nb_s] = True; q_s.append(nb_s); comp_s.append(nb_s)
+                c_idx = np.asarray(comp_s, dtype=int)
+                if p.name == "apron" and sk_ps:
+                    m_sk_c = "panel_f"
+                    y_ref_sk = max(float(sp.V[:, 1].max()) for sp in sk_ps if len(sp.V))
+                elif p.name in ("panel_f", "panel_b", "apron"):
+                    m_sk_c = p.name
+                    y_ref_sk = float(Vp[c_idx, 1].max())
+                else:
+                    mf_max = float((W_sk[c_idx, hi_f1] + W_sk[c_idx, hi_f2]).max())
+                    mb_max = float((W_sk[c_idx, hi_b1] + W_sk[c_idx, hi_b2]).max())
+                    if mf_max > mb_max + 0.10:
+                        m_sk_c = "panel_f"
+                    elif mb_max > 0.10:
+                        m_sk_c = "panel_b"
+                    else:
+                        m_sk_c = None
+                    y_ref_sk = float(Vp[c_idx, 1].max())
+                W_sk[c_idx] = skirt_w(D, Vp[c_idx], y_ref_sk, mode=m_sk_c)
+            p.W = W_sk
+        elif p.name in ("shoes", "boots", "sneakers", "clogs", "sandals", "shoe_trim") or (p.name == "strap" and float(Vp[:, 1].max()) < 0.25):
+            # Smooth shin<->foot transition matching skin ankle weights across [0.02..0.135]
+            V_ft = np.asarray(p.V, dtype=float)
+            W_ft = np.array(p.W, dtype=float, copy=True)
+            if skin_ps and any(len(sp.V) and sp.W is not None for sp in skin_ps):
+                sk_ft_V = np.vstack([np.asarray(sp.V, dtype=float) for sp in skin_ps if len(sp.V) and sp.W is not None])
+                sk_ft_W = np.vstack([np.asarray(sp.W, dtype=float) for sp in skin_ps if len(sp.V) and sp.W is not None])
+                m_sk_lo = sk_ft_V[:, 1] <= 0.165
+                if m_sk_lo.any():
+                    s_v, s_w = sk_ft_V[m_sk_lo], sk_ft_W[m_sk_lo]
+                    for i in np.nonzero(V_ft[:, 1] >= 0.056)[0]:
+                        d2 = ((s_v - V_ft[i]) ** 2).sum(1)
+                        j = int(np.argmin(d2))
+                        if d2[j] < 0.0025:
+                            W_ft[i] = s_w[j]
+            ya_lo, ya_hi = ANKLE - 0.015, ANKLE + 0.053
+            m_sh_hi = (V_ft[:, 1] > ya_hi) & ((W_ft[:, hi_sh_l] + W_ft[:, hi_sh_r] + W_ft[:, hi_ft_l] + W_ft[:, hi_ft_r]) > 0.72)
+            for hi_sh, hi_ft in ((hi_sh_l, hi_ft_l), (hi_sh_r, hi_ft_r)):
+                m_hi_s = m_sh_hi & ((W_ft[:, hi_sh] > 0.01) | (W_ft[:, hi_ft] > 0.01))
+                if m_hi_s.any():
+                    W_ft[m_hi_s, hi_sh] += W_ft[m_hi_s, hi_ft]
+                    W_ft[m_hi_s, hi_ft] = 0.0
+                m_lo_f = (V_ft[:, 1] < ya_lo) & ((W_ft[:, hi_sh] > 0.0) | (W_ft[:, hi_ft] > 0.0))
+                if m_lo_f.any():
+                    W_ft[m_lo_f, hi_ft] += W_ft[m_lo_f, hi_sh]
+                    W_ft[m_lo_f, hi_sh] = 0.0
+                s_af = W_ft[:, hi_sh] + W_ft[:, hi_ft]
+                m_af = (V_ft[:, 1] >= ya_lo) & (V_ft[:, 1] <= ya_hi) & (s_af > 0.72) & ((W_ft[:, hi_sh] > 0.01) | (p.name in ("shoes", "boots", "sneakers", "clogs", "sandals", "shoe_trim")))
+                if m_af.any():
+                    u_a = np.clip((V_ft[m_af, 1] - ya_lo) / 0.068, 0.0, 1.0)
+                    W_ft[m_af, hi_sh] = s_af[m_af] * u_a
+                    W_ft[m_af, hi_ft] = s_af[m_af] * (1.0 - u_a)
+            p.W = W_ft
+        elif p.name in ("headwrap", "hair_bun", "hat", "helmet", "cap"):
+            W_hw = np.zeros_like(p.W, dtype=float)
+            W_hw[:, hi_hd] = 1.0
+            p.W = W_hw
+        elif p.name == "hair":
+            m_hr_up = vy >= 1.38
+            if m_hr_up.any():
+                W_hr = np.array(p.W, dtype=float, copy=True)
+                W_hr[m_hr_up] = 0.0
+                W_hr[m_hr_up, hi_hd] = 1.0
+                p.W = W_hr
+
+    # 6. Sync tucked shirts, skirt overlays, inner tops, collars & trims onto supporting layers
+    if not cs_ps and sk_ps and top_ps:
+        sk_pts_f = np.vstack([np.asarray(p.V, dtype=float) for p in sk_ps if len(p.V) and p.W is not None])
+        sk_W_f = np.vstack([np.asarray(p.W, dtype=float) for p in sk_ps if len(p.V) and p.W is not None])
+        if len(sk_pts_f) == len(sk_W_f) and len(sk_pts_f):
+            y_sk_hi_w = float(sk_pts_f[:, 1].max())
+            sk_is_f = (sk_W_f[:, hi_f1] + sk_W_f[:, hi_f2]) > 0.005
+            sk_is_b = (sk_W_f[:, hi_b1] + sk_W_f[:, hi_b2]) > 0.005
+            sk_side_f = sk_is_f | ((~sk_is_b) & (sk_pts_f[:, 2] >= cz_p - 0.015))
+            sk_side_b = sk_is_b | ((~sk_is_f) & (sk_pts_f[:, 2] <= cz_p + 0.015))
+            for tp in top_ps:
+                if tp.W is None or not len(tp.V) or float(tp.V[:, 1].min()) >= y_hip + 0.05:
+                    continue
+                Vt = np.asarray(tp.V, dtype=float)
+                Wt = np.array(tp.W, dtype=float, copy=True)
+                arm_t = (Wt[:, _ARM_MASK_BONES].sum(1) >= 0.35)
+                has_fl_t = (Wt[:, hi_f1] + Wt[:, hi_f2] + Wt[:, hi_b1] + Wt[:, hi_b2]) > 0.005
+                is_f_t = (Wt[:, hi_f1] + Wt[:, hi_f2]) > (Wt[:, hi_b1] + Wt[:, hi_b2])
+                if has_fl_t.any():
+                    # Long closed tunic over skirt (e.g. monk): evaluate exact analytic skirt_w directly (no Voronoi stairsteps!)
+                    m_front_t = (~arm_t) & (Vt[:, 1] <= y_sk_hi_w + 0.005) & ((Wt[:, hi_f1] + Wt[:, hi_f2]) > 0.001) & (~((Wt[:, hi_b1] + Wt[:, hi_b2]) > 0.005))
+                    m_back_t = (~arm_t) & (Vt[:, 1] <= y_sk_hi_w + 0.005) & ((Wt[:, hi_b1] + Wt[:, hi_b2]) > 0.001) & (~((Wt[:, hi_f1] + Wt[:, hi_f2]) > 0.005))
+                    if m_front_t.any():
+                        Wt[m_front_t] = skirt_w(D, Vt[m_front_t], y_sk_hi_w, mode="panel_f")
+                    if m_back_t.any():
+                        Wt[m_back_t] = skirt_w(D, Vt[m_back_t], y_sk_hi_w, mode="panel_b")
+                    m_seam_t = (~arm_t) & (Vt[:, 1] >= y_sk_hi_w - 0.04) & (Vt[:, 1] <= y_sk_hi_w + 0.02)
+                    if m_seam_t.any():
+                        is_b_s = (Wt[:, hi_b1] + Wt[:, hi_b2]) > 0.005
+                        is_f_s = (Wt[:, hi_f1] + Wt[:, hi_f2]) > 0.005
+                        Wt = _edge_smooth_weights(Vt, tp.F, Wt, m_seam_t & (~is_b_s) & (is_f_s | (Vt[:, 2] >= cz_p - 0.01)), iters=20, max_grad=3.2)
+                        Wt = _edge_smooth_weights(Vt, tp.F, Wt, m_seam_t & (~is_f_s) & (is_b_s | (Vt[:, 2] <= cz_p + 0.01)), iters=20, max_grad=3.2)
+                    tp.W = Wt
+                    continue
+                m_ov = (~arm_t) & (Vt[:, 1] <= y_sk_hi_w - 0.004)
+                for i in np.nonzero(m_ov)[0]:
+                    if has_fl_t[i]:
+                        same_side = sk_side_f if is_f_t[i] else sk_side_b
+                    else:
+                        same_side = np.ones(len(sk_pts_f), dtype=bool)
+                    cand = np.nonzero(same_side)[0]
+                    if not len(cand):
+                        continue
+                    d2 = ((sk_pts_f[cand] - Vt[i]) ** 2).sum(1)
+                    js_rel = int(np.argmin(d2))
+                    if d2[js_rel] < 0.0036:
+                        js = int(cand[js_rel])
+                        tw = float(np.clip((y_sk_hi_w - 0.004 - Vt[i, 1]) / 0.032, 0.0, 1.0))
+                        Wt[i] = (1.0 - tw) * Wt[i] + tw * sk_W_f[js]
+                is_b_post = (Wt[:, hi_b1] + Wt[:, hi_b2]) > 0.005
+                is_f_post = (Wt[:, hi_f1] + Wt[:, hi_f2]) > 0.005
+                m_trans = (~arm_t) & (Vt[:, 1] <= y_sk_hi_w + 0.02) & (Vt[:, 1] >= y_sk_hi_w - 0.05)
+                if is_f_post.any():
+                    Wt = _edge_smooth_weights(Vt, tp.F, Wt, m_trans & (~is_b_post) & (is_f_post | (Vt[:, 2] >= cz_p - 0.01)), iters=24, max_grad=3.2)
+                is_f_post2 = (Wt[:, hi_f1] + Wt[:, hi_f2]) > 0.005
+                is_b_post2 = (Wt[:, hi_b1] + Wt[:, hi_b2]) > 0.005
+                if is_b_post2.any():
+                    Wt = _edge_smooth_weights(Vt, tp.F, Wt, m_trans & (~is_f_post2) & (is_b_post2 | (Vt[:, 2] <= cz_p + 0.01)), iters=24, max_grad=3.2)
+                tp.W = Wt
+    inner_ps = [p for p in D.pieces if p.name == "inner_top" and len(p.V) and p.W is not None]
+    if inner_ps and (top_ps or cs_ps):
+        ref_t_pts = np.vstack([np.asarray(p.V, dtype=float) for p in (top_ps + cs_ps) if len(p.V) and p.W is not None])
+        ref_t_W = np.vstack([np.asarray(p.W, dtype=float) for p in (top_ps + cs_ps) if len(p.V) and p.W is not None])
+        if len(ref_t_pts) == len(ref_t_W) and len(ref_t_pts):
+            for ip_p in inner_ps:
+                Vi = np.asarray(ip_p.V, dtype=float)
+                Wi = np.array(ip_p.W, dtype=float, copy=True)
+                arm_i = _arm_w(ip_p, Wi) >= 0.35
+                for i in np.nonzero((~arm_i) & (Vi[:, 1] >= 0.90))[0]:
+                    d2 = ((ref_t_pts - Vi[i]) ** 2).sum(1)
+                    jt = int(np.argmin(d2))
+                    if d2[jt] < 0.0020:
+                        Wi[i] = ref_t_W[jt]
+                ip_p.W = _edge_smooth_weights(Vi, ip_p.F, Wi, (Vi[:, 1] >= 0.90) & (~arm_i), iters=24, max_grad=2.6)
+    if skin_ps and any(len(sp.V) and sp.W is not None for sp in skin_ps):
+        sk_nk_V = np.vstack([np.asarray(sp.V, dtype=float) for sp in skin_ps if len(sp.V) and sp.W is not None])
+        sk_nk_W = np.vstack([np.asarray(sp.W, dtype=float) for sp in skin_ps if len(sp.V) and sp.W is not None])
+        m_n_sk = (sk_nk_V[:, 1] >= y_neck - 0.04) & (sk_nk_V[:, 1] <= y_neck + 0.08) & (np.abs(sk_nk_V[:, 0]) < 0.095)
+        if m_n_sk.any():
+            nV_sk, nW_sk = sk_nk_V[m_n_sk], sk_nk_W[m_n_sk]
+            for np_p in D.pieces:
+                if np_p.name not in ("top", "inner_top", "collar", "binding", "necklace", "scarf", "scarf_tail", "scarf_tails", "scarf_red", "strap", "lanyard", "stethoscope") or np_p.W is None or not len(np_p.V):
+                    continue
+                Vn = np.asarray(np_p.V, dtype=float)
+                Wn = np.array(np_p.W, dtype=float, copy=True)
+                arm_n = _arm_w(np_p, Wn) >= 0.35
+                y_cut_nk = (y_neck - 0.045) if np_p.name in ("strap", "lanyard", "stethoscope") else (y_neck - 0.03)
+                m_nr = (~arm_n) & (Vn[:, 1] >= y_cut_nk) & (np.abs(Vn[:, 0]) < 0.088)
+                if m_nr.any():
+                    for i in np.nonzero(m_nr)[0]:
+                        jn = int(np.argmin(((nV_sk - Vn[i]) ** 2).sum(1)))
+                        tn = float(np.clip((Vn[i, 1] - y_cut_nk) / 0.045, 0.0, 1.0)) * float(np.clip((0.088 - abs(Vn[i, 0])) / 0.028, 0.0, 1.0))
+                        Wn[i] = (1.0 - tn) * Wn[i] + tn * nW_sk[jn]
+                    np_p.W = _edge_smooth_weights(Vn, np_p.F, Wn, (Vn[:, 1] >= y_neck - 0.06) & (~arm_n), iters=24, max_grad=3.4)
+    if tucked_tops and tr_ps:
+        tr_pts_f = np.vstack([np.asarray(p.V, dtype=float) for p in tr_ps if len(p.V)])
+        tr_W_f = np.vstack([np.asarray(p.W, dtype=float) for p in tr_ps if len(p.V) and p.W is not None])
+        if len(tr_pts_f) == len(tr_W_f):
+            for tp, m_tr_k, y_tr_hi in tucked_tops:
+                if tp.W is None:
+                    continue
+                Vt = np.asarray(tp.V, dtype=float)
+                Wt = np.array(tp.W, dtype=float, copy=True)
+                m_sync = m_tr_k & (Vt[:, 1] <= y_tr_hi - 0.004)
+                for i in np.nonzero(m_sync)[0]:
+                    jt = int(np.argmin(((tr_pts_f - Vt[i]) ** 2).sum(1)))
+                    tw = float(np.clip((y_tr_hi - 0.004 - Vt[i, 1]) / 0.040, 0.0, 1.0))
+                    Wt[i] = (1.0 - tw) * Wt[i] + tw * tr_W_f[jt]
+                tp.W = Wt
+
+    base_shells = [p for p in D.pieces if p.name in ("top", "coat_skirt", "vest", "skirt", "apron", "collar", "trousers", "panel_f", "panel_b") and len(p.V) and p.W is not None]
+    if base_shells:
+        def _build_ref(names):
+            vs, ws = [], []
+            for p in D.pieces:
+                if p.name not in names or not len(p.V) or p.W is None:
+                    continue
+                m_ok_r = _arm_w(p) < 0.35
+                if m_ok_r.any():
+                    vs.append(np.asarray(p.V, dtype=float)[m_ok_r])
+                    ws.append(np.asarray(p.W, dtype=float)[m_ok_r])
+            if not vs:
+                return None, None
+            return np.vstack(vs), np.vstack(ws)
+        ref_upper = _build_ref(("top", "vest", "collar", "coat_skirt"))
+        ref_waist = _build_ref(("apron", "skirt", "top", "vest", "coat_skirt", "trousers"))
+        ref_apron = _build_ref(("apron",))
+        ref_tr = _build_ref(("trousers",))
+        ref_all = _build_ref(("apron", "top", "vest", "coat_skirt", "skirt", "collar", "trousers"))
+        rigid_trims = {"button", "pocket_btn", "buckle", "badge_115", "badge_115_cross", "medals", "rank", "chest_badge", "epaulette_btn"}
+        flex_trims = {"pocket", "pocket_flap", "placket", "piping", "stethoscope", "lapel", "tie", "zipper",
+                      "reflective_trim", "vest_stripe", "patch", "sash", "sash_trim", "belt", "strap", "scarf",
+                      "scarf_knot", "scarf_tail", "scarf_tails"}
+        for p in D.pieces:
+            if p.name not in rigid_trims and p.name not in flex_trims or not len(p.V) or not len(p.F):
+                continue
+            Vp = np.asarray(p.V, dtype=float)
+            if p.name in ("strap", "buckle") and float(Vp[:, 1].max()) < 0.25:
+                continue
+            if p.name in ("piping", "strap") and float(Vp[:, 2].max()) < cz_p - 0.12:
+                continue
+            # Pick nearest appropriate carrier shell
+            if p.name in ("pocket", "pocket_flap", "pocket_btn") and ap_ps and float(Vp[:, 1].max()) < y_waist + 0.04 and ref_apron[0] is not None:
+                rV, rW = ref_apron
+                is_cargo = False
+            elif p.name in ("piping", "strap") and ap_ps and float(Vp[:, 2].min()) > cz_p - 0.02 and float(Vp[:, 1].min()) > y_waist - 0.10 and ref_apron[0] is not None:
+                rV, rW = ref_apron
+                is_cargo = False
+            elif p.name in ("pocket", "pocket_flap", "pocket_btn") and ref_tr[0] is not None and float(Vp[:, 1].max()) < y_hip - 0.03:
+                rV, rW = ref_tr
+                is_cargo = True
+            elif p.name in ("button", "badge_115", "badge_115_cross", "placket", "piping", "stethoscope", "lapel", "tie", "medals", "rank", "chest_badge", "epaulette_btn") and ref_upper[0] is not None:
+                rV, rW = ref_upper
+                is_cargo = False
+            elif p.name in ("buckle", "sash", "sash_trim", "belt") and ref_waist[0] is not None:
+                rV, rW = ref_waist
+                is_cargo = False
+            else:
+                rV, rW = ref_all
+                is_cargo = False
+            if rV is None:
+                continue
+            if p.name in rigid_trims:
+                # Split small rigid buttons/buckles by connected component and bind rigidly to centroid weight
+                n_v = len(Vp)
+                adj = [[] for _ in range(n_v)]
+                for f in p.F:
+                    for a, b in zip(f, f[1:] + f[:1]):
+                        adj[int(a)].append(int(b)); adj[int(b)].append(int(a))
+                seen = [False] * n_v
+                W_out = np.zeros((n_v, HU.NB), dtype=float)
+                for i in range(n_v):
+                    if seen[i]:
+                        continue
+                    q = [i]; seen[i] = True; comp = [i]
+                    while q:
+                        u = q.pop()
+                        for v in adj[u]:
+                            if not seen[v]:
+                                seen[v] = True; q.append(v); comp.append(v)
+                    c_idx = np.asarray(comp, dtype=int)
+                    ctr = Vp[c_idx].mean(0)
+                    j = int(np.argmin(((rV - ctr) ** 2).sum(1)))
+                    W_out[c_idx] = rW[j]
+                p.W = W_out
+            else:
+                # Flex overlays sync smoothly to their supporting carrier weights
+                W_out = np.array(p.W, dtype=float, copy=True) if p.W is not None else np.zeros((len(Vp), HU.NB), dtype=float)
+                if p.name in ("strap",):
+                    if float(Vp[:, 1].max()) >= y_waist - 0.05:
+                        rVw, rWw = _build_ref(("apron", "top", "collar", "trousers")) if ap_ps else _build_ref(("top", "collar", "trousers"))
+                        if rVw is not None:
+                            for i in range(len(Vp)):
+                                W_out[i] = rWw[int(np.argmin(((rVw - Vp[i]) ** 2).sum(1)))]
+                        p.W = _edge_smooth_weights(Vp, p.F, W_out, np.ones(len(Vp), dtype=bool), iters=48, max_grad=2.6)
+                        continue
+                    elif ap_ps:
+                        y_ap_top = max(float(ap.V[:, 1].max()) for ap in ap_ps if len(ap.V))
+                        p.W = skirt_w(D, Vp, y_ap_top, mode="apron")
+                        continue
+                elif p.name in ("sash", "sash_trim", "belt") and (sk_ps or ap_ps):
+                    # Use smooth unified waist curve above flap pivot and analytic skirt curve below
+                    y_s_top = max(float(sp.V[:, 1].max()) for sp in (sk_ps if sk_ps else ap_ps) if len(sp.V))
+                    m_sb_c = ("panel_f" if float(Vp[:, 2].mean()) >= cz_p else "panel_b") if sk_ps else ("panel_f" if float(Vp[:, 1].min()) < y_waist - 0.14 and float(Vp[:, 2].mean()) >= cz_p else "apron")
+                    W_out = skirt_w(D, Vp, y_s_top, mode=m_sb_c)
+                    if float(Vp[:, 1].min()) >= 0.86:
+                        u_sb = np.clip((Vp[:, 1] - 0.86) / 0.28, 0.0, 1.0)
+                        t_sb = u_sb * u_sb * (3.0 - 2.0 * u_sb)
+                        W_out = np.zeros((len(Vp), HU.NB), dtype=float)
+                        W_out[:, hi_h] = 1.0 - t_sb
+                        W_out[:, hi_sp] = t_sb
+                    p.W = W_out
+                    continue
+                else:
+                    is_arm_t = (_arm_w(p) >= 0.45) if p.src is not None else np.zeros(len(Vp), dtype=bool)
+                    for i in range(len(Vp)):
+                        if not is_arm_t[i]:
+                            W_out[i] = rW[int(np.argmin(((rV - Vp[i]) ** 2).sum(1)))]
+                if p.name in ("lapel", "placket", "piping", "stethoscope", "pocket", "pocket_flap", "tie") and not (p.name == "piping" and float(Vp[:, 2].min()) < -0.20):
+                    m_post_ch = (np.abs(Vp[:, 0]) < 0.098) & ((Vp[:, 2] > cz_p + 0.020) | (Vp[:, 1] >= y_neck - 0.05)) & (Vp[:, 1] >= 1.04)
+                    if m_post_ch.any() and ((W_out[m_post_ch, hi_ua_l] + W_out[m_post_ch, hi_ua_r]) > 0.0).any():
+                        W_out[m_post_ch, hi_sp] += W_out[m_post_ch, hi_ua_l] + W_out[m_post_ch, hi_ua_r]
+                        W_out[m_post_ch, hi_ua_l] = 0.0
+                        W_out[m_post_ch, hi_ua_r] = 0.0
+                if p.name == "piping" and float(Vp[:, 2].min()) < -0.20:
+                    W_out.fill(0.0)
+                    W_out[:, hi_sp] = 1.0
+                p.W = _edge_smooth_weights(Vp, p.F, W_out, (Vp[:, 1] >= (0.30 if is_cargo else 0.78)) & (Vp[:, 1] <= 1.35), iters=240 if is_cargo else 48, max_grad=1.6 if is_cargo else 2.6)
+        if top_ps:
+            t_v_l, t_w_l = [], []
+            _FA_B_S = (hi_fa_l, hi_fa_r, HU.BI["hand_L"], HU.BI["hand_R"])
+            for tp in top_ps + inner_ps:
+                if not len(tp.V) or tp.W is None:
+                    continue
+                Wtp = np.asarray(tp.W, dtype=float)
+                m_nt = ((Wtp[:, _FA_B_S].sum(1) < 0.05) & ((Wtp[:, hi_ua_l] + Wtp[:, hi_ua_r]) < 0.55))
+                if m_nt.any():
+                    t_v_l.append(np.asarray(tp.V, dtype=float)[m_nt])
+                    t_w_l.append(Wtp[m_nt])
+            if t_v_l:
+                t_pts_n, t_W_n = np.vstack(t_v_l), np.vstack(t_w_l)
+                for cs_p in cs_ps:
+                    if not len(cs_p.V) or cs_p.W is None:
+                        continue
+                    Vcs = np.asarray(cs_p.V, dtype=float)
+                    Wcs = np.array(cs_p.W, dtype=float, copy=True)
+                    m_cs_w = Vcs[:, 1] >= y_waist - 0.024
+                    for i in np.nonzero(m_cs_w)[0]:
+                        d2 = ((t_pts_n - Vcs[i]) ** 2).sum(1)
+                        j_t = int(np.argmin(d2))
+                        if d2[j_t] < 0.0025:
+                            Wcs[i] = t_W_n[j_t]
+                    cs_p.W = _edge_smooth_weights(Vcs, cs_p.F, Wcs, Vcs[:, 1] >= y_waist - 0.045, iters=32, max_grad=2.8)
+                sync_names = ("lapel", "collar", "binding", "scarf_red", "scarf", "scarf_tails", "scarf_knot", "backpack_strap", "lanyard", "vest")
+                for cp_n in D.pieces:
+                    if cp_n.name not in sync_names or cp_n.W is None or not len(cp_n.V):
+                        continue
+                    Vc_n = np.asarray(cp_n.V, dtype=float)
+                    Wc_n = np.array(cp_n.W, dtype=float, copy=True)
+                    arm_cn = _arm_w(cp_n, Wc_n) >= 0.45
+                    y_lo_sync = 0.72 if cp_n.name == "vest" else -9.0
+                    y_hi_sync = (y_neck - 0.045) if cp_n.name in ("scarf", "scarf_red", "lanyard") else 9.0
+                    m_sync_cn = (~arm_cn) & (Vc_n[:, 1] >= y_lo_sync) & (Vc_n[:, 1] <= y_hi_sync)
+                    for i in np.nonzero(m_sync_cn)[0]:
+                        d2 = ((t_pts_n - Vc_n[i]) ** 2).sum(1)
+                        j_t = int(np.argmin(d2))
+                        if d2[j_t] < 0.0036:
+                            Wc_n[i] = t_W_n[j_t]
+                    cp_n.W = _edge_smooth_weights(Vc_n, cp_n.F, Wc_n, (~arm_cn) & (Vc_n[:, 1] <= y_hi_sync), iters=28, max_grad=3.4)
+
+
 def dress(cid, bid, fn, meta):
     """The pieces of one character (hair included unless the body's hair is swappable)."""
     V, scale = body(bid)
+    try:
+        from npc_faces_64 import apply_face_profile
+        V, face_prof = apply_face_profile(V, bid, cid, scale, HEAD_TOP, head_fit(bid)[0])
+    except ImportError:
+        face_prof = None
     D = HU.Dresser(V)
     D.morphs = HU.morph_deltas(1.0 / scale)
-    D.beard = 0.22 if BODIES[bid]["gender"] > 0.5 and BODIES[bid]["age"] >= 0.5 else 0
-    D.aged = BODIES[bid]["age"] >= 0.8
+    if face_prof is not None:
+        D.beard = float(face_prof["beard"])
+        D.aged = bool(face_prof["aged"])
+    else:
+        D.beard = 0.22 if BODIES[bid]["gender"] > 0.5 and BODIES[bid]["age"] >= 0.5 else 0
+        D.aged = BODIES[bid]["age"] >= 0.8
+    _install_trunk_nearest_w(D)
     fn(D)
     if any(p.name == "headwrap" for p in D.pieces):
         meta["headwrap"] = True
@@ -3693,6 +5303,7 @@ def dress(cid, bid, fn, meta):
     D.covered |= HU.erode(mask, D.B.nbr, 3)
     D.skin()
     D.eyes()
+    _stabilize_garment_rigging(D)
     return D, scale
 
 
@@ -4413,18 +6024,40 @@ class Pose:
         self.limb("upperarm_" + side, "forearm_" + side, "hand_" + side, hand, ARM, pole, -1, hand_rot, clamp, soft)
 
     def flaps(self):
-        """The áo dài panels follow the thighs gently while lower halves drape down under gravity."""
+        """Front/back panels and wrapped skirts clear thighs and angled seated/stride shins smoothly."""
         self.fk()
-        ang, h = [], self.wr["hips"]
+        ang, sh_ang, h = [], [], self.wr["hips"]
         for s in "LR":
             d = (h.inverted() @ self.wr["thigh_" + s]) @ Vector((0, -1, 0))  # (in the hips' frame: a roll turns them over)
             ang.append(atan2(d.z, -d.y))
+            ds = (h.inverted() @ self.wr["shin_" + s]) @ Vector((0, -1, 0))
+            sh_ang.append(atan2(ds.z, -ds.y))
         fwd = max(max(ang), 0.0)
         bck = max(-min(ang), 0.0)
-        f1 = -min(0.95, fwd * 0.92 + 0.050)
-        b1 = min(0.55, bck * 0.34 + 0.024)
+        shin_fwd = max(max(sh_ang), 0.0)
+        shin_bck = max(-min(sh_ang), 0.0)
+        t_se = smooth((fwd - 0.45) / 0.95)
+        t_sh = smooth((shin_fwd - 0.38) / 0.22)
+        f1_walk = -(fwd * 1.08 + 0.025)
+        f1_car = -min(1.64, fwd * 1.02 + 0.06)
+        f1_bike = -min(1.88, fwd * 1.18 + 0.22)
+        f1_seat = f1_bike * (1.0 - t_sh) + f1_car * t_sh
+        f1 = f1_walk * (1.0 - t_se) + f1_seat * t_se
+        wf2_walk = f1_walk + max(-0.20, min(1.05, -f1_walk * 0.56))
+        wf2_car = -min(0.84, max(fwd * 0.50, shin_fwd - 0.10))
+        wf2_bike = -min(1.48, max(fwd * 0.96 + 0.10, shin_fwd + 0.14))
+        w_f2 = wf2_walk * (1.0 - t_se) + (wf2_bike * (1.0 - t_sh) + wf2_car * t_sh) * t_se
+        f2 = max(-0.20, min(2.10, w_f2 - f1))
+        b1 = min(1.05, max(bck * 1.02 + 0.04, (shin_bck * 0.56 + 0.06) if shin_bck > 0.22 else 0.04))
+        if bck > 0.22 or shin_bck > 0.25:
+            w_b2 = min(1.42, max(b1 * 0.80, shin_bck + 0.18))
+            b2 = max(-0.45, min(0.75, w_b2 - b1))
+        else:
+            b2 = -b1 * 0.45
         self.world_rot("flap_F", h @ E(f1))
         self.world_rot("flap_B", h @ E(b1))
+        self.q["flap_F2"] = E(f2)
+        self.q["flap_B2"] = E(b2)
 
 
 def frame(direction, front):
@@ -4531,8 +6164,8 @@ def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.
         if path and (u + ph) % 1.0 >= sigma:
             swing.add(side)
     place_legs(s, feet, swing=swing)
-    s.q["upperarm_L"] = E(arm0 + arm * c, 0, 0.115)  # + = back; arm0: swing biased back (hands stay by the chest)
-    s.q["upperarm_R"] = E(arm0 - arm * c, 0, -0.115)
+    s.q["upperarm_L"] = E(arm0 + arm * c, 0, 0.220)  # + = back; arm0: swing biased back (clear skirts & hips)
+    s.q["upperarm_R"] = E(arm0 - arm * c, 0, -0.220)
     s.q["forearm_L"] = E(-elbow - pump * arm * max(0, -c), 0, 0)  # pump: the elbow bends more as the arm comes forward
     s.q["forearm_R"] = E(-elbow - pump * arm * max(0, c), 0, 0)
     s.curl(0.36, "L")
@@ -4547,8 +6180,8 @@ def stand(u, drop=0.008, sway=0.012, stoop=0.0, back=0.0, width=0.105):
     s.q["spine"] = E(0.015 + stoop + 0.012 * sin(4 * pi * u), -0.03, 0.028 + 0.016 * sin(2 * pi * u))
     s.q["head"] = E(-stoop * 0.7 + 0.03 * sin(4 * pi * u + 1), 0.3 * sin(2 * pi * u) * smooth(abs(sin(2 * pi * u)) * 2), 0)
     place_legs(s, {"L": (Vector((width, ANKLE, 0.032)), 0.0), "R": (Vector((-width, ANKLE, -0.024)), 0.0)})
-    s.q["upperarm_L"] = E(0.02 + 0.032 * sin(2 * pi * u + 1), 0.04, 0.115 + 0.012 * sin(4 * pi * u))
-    s.q["upperarm_R"] = E(-0.02 + 0.032 * sin(2 * pi * u - 1), -0.04, -0.118 - 0.012 * sin(4 * pi * u))
+    s.q["upperarm_L"] = E(0.02 + 0.032 * sin(2 * pi * u + 1), 0.04, 0.225 + 0.012 * sin(4 * pi * u))
+    s.q["upperarm_R"] = E(-0.02 + 0.032 * sin(2 * pi * u - 1), -0.04, -0.225 - 0.012 * sin(4 * pi * u))
     s.q["forearm_L"] = E(-0.22 - 0.03 * sin(4 * pi * u), 0, 0)
     s.q["forearm_R"] = E(-0.26 - 0.03 * sin(4 * pi * u + 0.5), 0, 0)
     s.curl(0.38, "L")
@@ -4669,7 +6302,7 @@ def k_ride(u):
     gx, gy, gz = BIKE["grip"]
     grips = {"L": Vector((gx, gy - S.y, gz - S.z)), "R": Vector((-gx, gy - S.y, gz - S.z))}
     seated(s, SEAT_HIP, BIKE["lean"] + 0.01 * sin(w), bike_feet("seat"), grips)
-    s.q["head"] = E(-0.1 + 0.02 * sin(2 * w), 0.15 * sin(w), 0)
+    s.q["head"] = E(-0.04 + 0.02 * sin(2 * w), 0.15 * sin(w), 0)
     s.curl(1.0)
     return s
 
@@ -4685,8 +6318,9 @@ def k_pillion(u):
     s.q["head"] = E(0.02, 0.45 * sin(w) * smooth(abs(sin(w)) * 2), 0)
     s.fk()
     for side, sx in (("L", 1), ("R", -1)):
-        s.arm(side, s.wp["thigh_" + side].lerp(s.wp["shin_" + side], 0.6) + Vector((sx * 0.07, 0.06, 0.0)), clamp=True)
-    s.curl(0.35)
+        pole = Vector((sx * 0.78, -0.35, -0.52)).normalized()
+        s.arm(side, s.wp["thigh_" + side].lerp(s.wp["shin_" + side], 0.42) + Vector((sx * 0.175, 0.165, -0.02)), pole, clamp=True)
+    s.curl(0.20)
     return s
 
 
@@ -4697,10 +6331,11 @@ def k_drive(u):
     fx, fz = CAR["foot"]
     gx, gy, gz = CAR["grip"]
     fy = ANKLE + CAR["floor"] - CAR["seat_h"]
-    feet = {"L": (Vector((fx, fy, fz)), 0.0), "R": (Vector((-fx, fy, fz)), 0.0)}
+    feet = {"L": (Vector((fx, fy, fz + 0.05)), 0.0), "R": (Vector((-fx, fy, fz + 0.05)), 0.0)}
     a = 0.12 * sin(w)  # a little steering
     grips = {side: Vector((CAR["wheel_c"][0] + sx * gx * cos(a), gy - sx * gx * sin(a) * 0.94, gz)) for side, sx in (("L", 1), ("R", -1))}
-    seated(s, SEAT_HIP, CAR["recline"], feet, grips)
+    s.q["hips"] = E(CAR["recline"] * 0.85, 0, 0)
+    seated(s, SEAT_HIP, CAR["recline"] * 0.15, feet, grips)
     s.q["head"] = E(0.1, 0.12 * sin(w + 0.5), 0)
     s.curl(0.95)
     return s
@@ -4714,12 +6349,16 @@ def k_passenger(u):
     fx, fz = CAR["foot"]
     fy = ANKLE + CAR["floor"] - CAR["seat_h"]
     s.hip = Vector((0, SEAT_HIP, 0))
-    s.q["spine"] = E(CAR["recline"] + 0.01 * sin(2 * w), 0, 0)
-    place_legs(s, {"L": (Vector((fx, fy, fz - 0.05)), 0.0), "R": (Vector((-fx, fy, fz - 0.05)), 0.0)}, reach_margin=0.002)
+    s.q["hips"] = E(CAR["recline"] * 0.85, 0, 0)
+    s.q["spine"] = E(CAR["recline"] * 0.15 + 0.01 * sin(2 * w), 0, 0)
+    place_legs(s, {"L": (Vector((fx + 0.02, fy, fz + 0.095)), 0.0), "R": (Vector((-fx - 0.02, fy, fz + 0.095)), 0.0)}, reach_margin=0.002)
     s.q["head"] = E(0.05, 0.4 * sin(w) * smooth(abs(sin(w)) * 2), 0)
     s.fk()
     for side, sx in (("L", 1), ("R", -1)):
-        s.arm(side, s.wp["thigh_" + side].lerp(s.wp["shin_" + side], 0.55) + Vector((sx * 0.06, 0.07, 0.0)), clamp=True)
+        pole = Vector((sx * 0.75, -0.35, -0.55)).normalized()
+        hrot = s.wr["hips"] @ E(-1.42, 0, -sx * 0.18)
+        s.arm(side, s.wp["thigh_" + side].lerp(s.wp["shin_" + side], 0.45) + Vector((sx * 0.158, 0.215, -0.025)), pole, hand_rot=hrot, clamp=True)
+    s.curl(0.18)
     return s
 
 
@@ -6446,7 +8085,7 @@ def lod_mesh(D, lod, col, name):
     """Decimate every piece of a Dresser for a LOD; returns the merged mesh dict. LOD0 & LOD1 retain UVs + textures."""
     sub = bpy.data.collections.new(name)
     col.children.link(sub)
-    parts = []
+    parts, part_names = [], []
     for p in D.pieces:
         base = p.ratio if p.ratio is not None else 0.3
         r = base * LOD[lod] if lod else base
@@ -6466,8 +8105,455 @@ def lod_mesh(D, lod, col, name):
             if p.name in LOD1_SKIP_MICRO:
                 continue
             r = min(1.0, base * 0.16)
+        if lod == 0 and p.name in ("skirt", "apron", "panel_f", "panel_b"):
+            r = 1.0
         keep_pin = (lod == 0) or (lod == 1 and p.name in ("skin", "top"))
-        parts.append(HU.decimate(p, min(1.0, r), sub, keep=keep_pin, uv=(lod <= 1)))
+        dec = HU.decimate(p, min(1.0, r), sub, keep=keep_pin, uv=(lod <= 1))
+        if lod == 0 and len(dec["V"]) and len(dec["T"]) and p.name not in ("skirt", "apron", "panel_f", "panel_b") and (min(1.0, r) < 0.995 or p.name in ("coat_skirt", "top")):
+            V_d, W_d = dec["V"], dec["W"]
+            has_fl_d = (W_d[:, HU.BI["flap_F"]] + W_d[:, HU.BI["flap_F2"]] + W_d[:, HU.BI["flap_B"]] + W_d[:, HU.BI["flap_B2"]]) > 0.005
+            arm_d = (W_d[:, HU.BI["upperarm_L"]] + W_d[:, HU.BI["upperarm_R"]] + W_d[:, HU.BI["forearm_L"]] + W_d[:, HU.BI["forearm_R"]] + W_d[:, HU.BI["hand_L"]] + W_d[:, HU.BI["hand_R"]]) > 0.30
+            # Smooth decimated/subdivided bevels/bands inside wide safety-apron joint zones (keep front & back flaps separate!)
+            if arm_d.any():
+                dec["W"] = _edge_smooth_weights(V_d, dec["T"], W_d, arm_d & (V_d[:, 1] >= D.y["elbow"] - 0.155) & (V_d[:, 1] <= D.y["elbow"] + 0.105), iters=80, max_grad=5.5)
+            m_sh_d = (~has_fl_d) & (((~arm_d) & (V_d[:, 1] >= 1.11) & (V_d[:, 1] <= 1.38)) | (arm_d & (V_d[:, 1] >= D.y["elbow"] - 0.01)))
+            if m_sh_d.any():
+                dec["W"] = _edge_smooth_weights(V_d, dec["T"], dec["W"], m_sh_d, iters=180, max_grad=3.8)
+            m_tor_d = (~has_fl_d) & (~arm_d) & (V_d[:, 1] >= 0.87) & (V_d[:, 1] <= 1.38)
+            if m_tor_d.any():
+                dec["W"] = _edge_smooth_weights(V_d, dec["T"], dec["W"], m_tor_d, iters=180, max_grad=3.8)
+            m_groin_d = (~has_fl_d) & (~arm_d) & (V_d[:, 1] >= (0.64 if p.name == "coat_skirt" else 0.482)) & (V_d[:, 1] <= 0.94)
+            if m_groin_d.any():
+                dec["W"] = _edge_smooth_weights(V_d, dec["T"], dec["W"], m_groin_d, iters=260, max_grad=6.2 if p.name == "coat_skirt" else 2.55)
+            if p.name in ("top", "vest", "coat_skirt", "skirt") and float(V_d[:, 1].min()) < 0.88:
+                m_ut_d = (~arm_d) & (V_d[:, 1] >= 0.20) & (V_d[:, 1] <= 1.04)
+                if m_ut_d.any():
+                    z_g_du = (-0.06, 0.08, 1.1, 2.4) if p.name in ("coat_skirt", "skirt") else (-0.055, 0.075, 1.15, 2.6)
+                    dec["W"] = _edge_smooth_weights(V_d, dec["T"], dec["W"], m_ut_d, iters=900, z_grad=z_g_du)
+            m_knee_d = (~has_fl_d) & (~arm_d) & (V_d[:, 1] >= D.y["knee"] - 0.155) & (V_d[:, 1] <= D.y["knee"] + 0.032)
+            if m_knee_d.any():
+                dec["W"] = _edge_smooth_weights(V_d, dec["T"], dec["W"], m_knee_d, iters=160, max_grad=6.5)
+            if arm_d.any():
+                m_cuff_d = arm_d & (V_d[:, 1] <= D.y["elbow"] - 0.135)
+                if m_cuff_d.any():
+                    dec["W"] = _edge_smooth_weights(V_d, dec["T"], dec["W"], m_cuff_d, iters=64, max_grad=4.2, max_edge_len=0.032)
+        parts.append(dec)
+        part_names.append(p.name)
+    if lod == 0 and parts:
+        from mathutils.bvhtree import BVHTree
+        arm_b_d = (HU.BI["upperarm_L"], HU.BI["upperarm_R"], HU.BI["forearm_L"], HU.BI["forearm_R"], HU.BI["hand_L"], HU.BI["hand_R"])
+        # Re-push decimated sleeveless tank top clear outside decimated skin AND sync upper weights cleanly to TRUNK skin ONLY
+        sk_parts = [dc_d for nm_d, dc_d in zip(part_names, parts) if nm_d == "skin" and len(dc_d["V"]) and len(dc_d["T"])]
+        if sk_parts and not any(nm_p in ("collar", "lapel", "tie", "lanyard", "badge", "pocket", "belt", "apron") for nm_p in part_names):
+            skV0, skT0, skW0 = sk_parts[0]["V"], sk_parts[0]["T"], np.asarray(sk_parts[0]["W"], dtype=float)
+            m_sk_tr0 = skW0[:, arm_b_d].sum(1) < 0.40
+            skV_tr0, skW_tr0 = skV0[m_sk_tr0], skW0[m_sk_tr0]
+            bvh_sk_d = BVHTree.FromPolygons([Vector(v) for v in skV0], [tuple(int(t) for t in f) for f in skT0])
+            for nm_d, dc_d in zip(part_names, parts):
+                if nm_d not in ("top", "binding") or not len(dc_d["V"]):
+                    continue
+                Vt_d = np.array(dc_d["V"], dtype=float, copy=True)
+                ch_td = False
+                for vi_d in range(len(Vt_d)):
+                    if Vt_d[vi_d, 1] < 0.72 or Vt_d[vi_d, 1] > 1.36:
+                        continue
+                    loc, nrm, _, dist = bvh_sk_d.find_nearest(Vector(Vt_d[vi_d]))
+                    if loc is not None and dist < 0.032:
+                        lp = np.array([loc.x, loc.y, loc.z])
+                        ln = np.array([nrm.x, nrm.y, nrm.z])
+                        ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                        req_sk = 0.0170 if nm_d == "top" else 0.0215
+                        if float(np.dot(Vt_d[vi_d] - lp, ln)) < req_sk - 0.0005:
+                            Vt_d[vi_d] = lp + ln * req_sk
+                            ch_td = True
+                if ch_td:
+                    dc_d["V"] = Vt_d
+                # Match decimated sleeveless top & neckline binding cleanly to trunk skin shoulders/spine
+                if len(skV_tr0) and float(np.abs(Vt_d[:, 0]).max()) < 0.20 and float(Vt_d[:, 1].max()) > 1.25:
+                    Wd_t = np.array(dc_d["W"], dtype=float, copy=True)
+                    y_sync_s = 1.20 if nm_d == "top" else 1.22
+                    for vi_d in np.nonzero(Vt_d[:, 1] >= y_sync_s)[0]:
+                        jt_s = int(np.argmin(((skV_tr0 - Vt_d[vi_d]) ** 2).sum(1)))
+                        Wd_t[vi_d] = skW_tr0[jt_s]
+                    m_st_clr = (np.abs(Vt_d[:, 0]) < 0.095) & (Vt_d[:, 1] >= 1.02) & (Vt_d[:, 1] <= 1.28) & (Wd_t[:, arm_b_d].sum(1) > 0.0)
+                    if m_st_clr.any():
+                        Wd_t[m_st_clr, HU.BI["spine"]] += Wd_t[m_st_clr][:, arm_b_d].sum(1)
+                        for bi_ad in arm_b_d:
+                            Wd_t[m_st_clr, bi_ad] = 0.0
+                    m_sl_t = (Vt_d[:, 1] >= 1.02) & (Vt_d[:, 1] <= 1.34)
+                    if m_sl_t.any():
+                        dc_d["W"] = _edge_smooth_weights(Vt_d, dc_d["T"], Wd_t, m_sl_t, iters=64, max_grad=3.8)
+                    else:
+                        dc_d["W"] = Wd_t
+        # Re-push decimated footwear & shorts outside decimated skin + identical 2D analytic ankle across skin/trousers/shoes
+        _ANK_LO, _ANK_HI = ANKLE - 0.020, ANKLE + 0.048
+        _sh_names_d = ("shoes", "boots", "sneakers", "clogs", "shoe_trim")
+        bvh_sk_a = None
+        if sk_parts:
+            skV_a, skT_a = sk_parts[0]["V"], sk_parts[0]["T"]
+            if len(skV_a) and float(skV_a[:, 1].min()) <= 0.160:
+                bvh_sk_a = BVHTree.FromPolygons([Vector(v) for v in skV_a], [tuple(int(t) for t in f) for f in skT_a])
+        for nm_d, dc_d in zip(part_names, parts):
+            if not len(dc_d["V"]):
+                continue
+            is_ft_p = nm_d in _sh_names_d
+            if not (is_ft_p or nm_d in ("skin", "trousers")):
+                continue
+            Vf_d = np.array(dc_d["V"], dtype=float, copy=True)
+            Wf_d = np.array(dc_d["W"], dtype=float, copy=True)
+            is_shorts_d = (nm_d == "trousers" and float(Vf_d[:, 1].min()) > 0.35)
+            if bvh_sk_a is not None and (nm_d in _sh_names_d or is_shorts_d):
+                ch_fd = False
+                for vi_d in range(len(Vf_d)):
+                    if is_shorts_d:
+                        if Vf_d[vi_d, 1] < 0.40 or Vf_d[vi_d, 1] > 0.72:
+                            continue
+                        req_f = 0.0125
+                        max_d = 0.024
+                    else:
+                        y_min_fd = 0.020 if nm_d == "shoe_trim" else 0.015
+                        if Vf_d[vi_d, 1] < y_min_fd or Vf_d[vi_d, 1] > 0.150:
+                            continue
+                        req_f = 0.0245 if Vf_d[vi_d, 1] >= 0.072 else (0.0200 if Vf_d[vi_d, 2] < 0.025 else 0.0160)
+                        max_d = 0.034
+                    loc, nrm, _, dist = bvh_sk_a.find_nearest(Vector(Vf_d[vi_d]))
+                    if loc is not None and dist < max_d:
+                        lp = np.array([loc.x, loc.y, loc.z])
+                        ln = np.array([nrm.x, nrm.y, nrm.z])
+                        ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                        if float(np.dot(Vf_d[vi_d] - lp, ln)) < req_f - 0.0005:
+                            Vf_d[vi_d] = lp + ln * req_f
+                            ch_fd = True
+                if ch_fd:
+                    dc_d["V"] = Vf_d
+            # Pure analytic 2D linear ramp (instep z>+0.045 shifts ramp up smoothly so low shoes keep 100% foot while ankle keeps v10 [0.050..0.118])
+            z_fwd_d = np.maximum(0.0, Vf_d[:, 2] - 0.050) * 0.50
+            ya_lo_d = _ANK_LO + z_fwd_d
+            ya_hi_d = _ANK_HI + z_fwd_d
+            for hi_sh, hi_ft in ((HU.BI["shin_L"], HU.BI["foot_L"]), (HU.BI["shin_R"], HU.BI["foot_R"])):
+                s_af_d = Wf_d[:, hi_sh] + Wf_d[:, hi_ft]
+                m_hi_d = (Vf_d[:, 1] > ya_hi_d) & (Vf_d[:, 1] <= 0.22) & (s_af_d > 0.50) & (Wf_d[:, hi_ft] > 0.0)
+                if m_hi_d.any():
+                    Wf_d[m_hi_d, hi_sh] += Wf_d[m_hi_d, hi_ft]
+                    Wf_d[m_hi_d, hi_ft] = 0.0
+                if is_ft_p or nm_d == "skin":
+                    m_lo_d = (Vf_d[:, 1] < ya_lo_d) & (s_af_d > 0.50) & (Wf_d[:, hi_sh] > 0.0)
+                    if m_lo_d.any():
+                        Wf_d[m_lo_d, hi_ft] += Wf_d[m_lo_d, hi_sh]
+                        Wf_d[m_lo_d, hi_sh] = 0.0
+                    m_band_d = (Vf_d[:, 1] >= ya_lo_d) & (Vf_d[:, 1] <= ya_hi_d) & (s_af_d > 0.72) & ((Wf_d[:, hi_sh] > 0.01) | (Wf_d[:, hi_ft] > 0.01))
+                    if m_band_d.any():
+                        u_ad = np.clip((Vf_d[m_band_d, 1] - ya_lo_d[m_band_d]) / 0.068, 0.0, 1.0)
+                        Wf_d[m_band_d, hi_sh] = s_af_d[m_band_d] * u_ad
+                        Wf_d[m_band_d, hi_ft] = s_af_d[m_band_d] * (1.0 - u_ad)
+            dc_d["W"] = Wf_d
+        # Push vest outside top & collect carrier points for exact overlay sync
+        t_vs, t_ws, t_tris_bvh, t_trunk_bvh = [], [], [], []
+        v_vs, v_ws, v_tris_bvh = [], [], []
+        tr_vs_d, tr_ws_d, tr_tris_bvh = [], [], []
+        ap_vs, ap_ws, ap_tris_bvh = [], [], []
+        off_t_b, off_t_tb, off_v_b, off_a_b, off_tr_b = 0, 0, 0, 0, 0
+        fa_hd_b = (HU.BI["forearm_L"], HU.BI["forearm_R"], HU.BI["hand_L"], HU.BI["hand_R"])
+        ua_b_d = (HU.BI["upperarm_L"], HU.BI["upperarm_R"])
+        for nm_d, dc_d in zip(part_names, parts):
+            if nm_d == "top" and len(dc_d["V"]):
+                W_top_d = np.asarray(dc_d["W"], dtype=float)
+                m_nt_d = (W_top_d[:, fa_hd_b].sum(1) < 0.05) & (W_top_d[:, ua_b_d].sum(1) < 0.55)
+                if m_nt_d.any():
+                    t_vs.append(np.asarray(dc_d["V"], dtype=float)[m_nt_d])
+                    t_ws.append(np.asarray(dc_d["W"], dtype=float)[m_nt_d])
+                V_t_i = np.asarray(dc_d["V"], dtype=float)
+                m_trk_only = (W_top_d[:, fa_hd_b].sum(1) < 0.05) & (W_top_d[:, ua_b_d].sum(1) < 0.55)
+                t_tris_bvh.append((V_t_i, dc_d["T"], off_t_b))
+                off_t_b += len(V_t_i)
+                t_tris_trk = [f for f in dc_d["T"] if all(m_trk_only[int(vi)] for vi in f)]
+                if t_tris_trk:
+                    t_trunk_bvh.append((V_t_i, t_tris_trk, off_t_tb))
+                    off_t_tb += len(V_t_i)
+            elif nm_d == "vest" and len(dc_d["V"]):
+                m_nv_d = np.asarray(dc_d["W"], dtype=float)[:, arm_b_d].sum(1) < 0.45
+                if m_nv_d.any():
+                    v_vs.append(np.asarray(dc_d["V"], dtype=float)[m_nv_d])
+                    v_ws.append(np.asarray(dc_d["W"], dtype=float)[m_nv_d])
+                v_tris_bvh.append((np.asarray(dc_d["V"], dtype=float), dc_d["T"], off_v_b))
+                off_v_b += len(dc_d["V"])
+            elif nm_d == "trousers" and len(dc_d["V"]):
+                tr_vs_d.append(np.asarray(dc_d["V"], dtype=float))
+                tr_ws_d.append(np.asarray(dc_d["W"], dtype=float))
+                tr_tris_bvh.append((np.asarray(dc_d["V"], dtype=float), dc_d["T"], off_tr_b))
+                off_tr_b += len(dc_d["V"])
+            elif nm_d == "apron" and len(dc_d["V"]):
+                ap_vs.append(np.asarray(dc_d["V"], dtype=float))
+                ap_ws.append(np.asarray(dc_d["W"], dtype=float))
+                ap_tris_bvh.append((np.asarray(dc_d["V"], dtype=float), dc_d["T"], off_a_b))
+                off_a_b += len(dc_d["V"])
+        if t_vs:
+            tv_all, tw_all = np.vstack(t_vs), np.vstack(t_ws)
+            top_V_b = np.vstack([v for v, _, _ in t_tris_bvh])
+            top_T_b = [tuple(int(x) + o for x in f) for _, t, o in t_tris_bvh for f in t]
+            bvh_top_d = BVHTree.FromPolygons([Vector(v) for v in top_V_b], top_T_b) if top_T_b else None
+            if t_trunk_bvh:
+                t_V_tb = np.vstack([v for v, _, _ in t_trunk_bvh])
+                t_T_tb = [tuple(int(x) + o for x in f) for _, t, o in t_trunk_bvh for f in t]
+                bvh_top_trk_d = BVHTree.FromPolygons([Vector(v) for v in t_V_tb], t_T_tb) if t_T_tb else bvh_top_d
+            else:
+                bvh_top_trk_d = bvh_top_d
+            bvh_vest_d = None
+            if v_vs:
+                vv_all, vw_all = np.vstack(v_vs), np.vstack(v_ws)
+                v_V_b = np.vstack([v for v, _, _ in v_tris_bvh])
+                v_T_b = [tuple(int(x) + o for x in f) for _, t, o in v_tris_bvh for f in t]
+                bvh_vest_d = BVHTree.FromPolygons([Vector(v) for v in v_V_b], v_T_b) if v_T_b else None
+            bvh_apron_d = None
+            if ap_tris_bvh:
+                a_V_b = np.vstack([v for v, _, _ in ap_tris_bvh])
+                a_T_b = [tuple(int(x) + o for x in f) for _, t, o in ap_tris_bvh for f in t]
+                bvh_apron_d = BVHTree.FromPolygons([Vector(v) for v in a_V_b], a_T_b) if a_T_b else None
+            bvh_tr_d = None
+            if tr_tris_bvh:
+                tr_V_b = np.vstack([v for v, _, _ in tr_tris_bvh])
+                tr_T_b = [tuple(int(x) + o for x in f) for _, t, o in tr_tris_bvh for f in t]
+                bvh_tr_d = BVHTree.FromPolygons([Vector(v) for v in tr_V_b], tr_T_b) if tr_T_b else None
+            _SYNC_EXACT = ("lapel", "binding", "placket", "piping", "lanyard", "backpack_strap", "vest", "vest_stripe", "holster", "pocket", "pocket_flap", "knee_pad", "tie", "collar", "scarf", "scarf_red", "scarf_tails", "scarf_knot", "strap", "band", "zipper", "belt")
+            _SMALL_SMOOTH = ("stethoscope", "inner_top", "collar", "scarf", "scarf_red", "scarf_tails", "scarf_knot", "binding", "strap", "band", "zipper", "belt")
+            for nm_d, dc_d in zip(part_names, parts):
+                if not len(dc_d["V"]) or not len(dc_d["T"]):
+                    continue
+                if nm_d not in _SYNC_EXACT and nm_d not in ("inner_top", "stethoscope"):
+                    continue
+                Vd = np.array(dc_d["V"], dtype=float, copy=True)
+                if nm_d == "piping" and float(Vd[:, 2].min()) < -0.20:
+                    continue
+                if nm_d == "strap" and float(Vd[:, 1].max()) < float(D.y["hip"]) - 0.03:
+                    continue
+                if nm_d in ("pocket", "pocket_flap", "knee_pad") and float(Vd[:, 1].max()) < float(D.y["hip"]) - 0.03 and tr_vs_d:
+                    tr_va, tr_wa = np.vstack(tr_vs_d), np.vstack(tr_ws_d)
+                    Wd_pk = np.array(dc_d["W"], dtype=float, copy=True)
+                    for vi_d in range(len(Vd)):
+                        Wd_pk[vi_d] = tr_wa[int(np.argmin(((tr_va - Vd[vi_d]) ** 2).sum(1)))]
+                    dc_d["W"] = _edge_smooth_weights(Vd, dc_d["T"], Wd_pk, np.ones(len(Vd), dtype=bool), iters=240, max_grad=6.0 if nm_d == "knee_pad" else 1.6)
+                    continue
+                if nm_d == "band" and float(Vd[:, 1].max()) < float(D.y["hip"]) - 0.03 and tr_vs_d:
+                    if bvh_tr_d is not None:
+                        ch_bd = False
+                        for vi_d in range(len(Vd)):
+                            loc, nrm, _, dist = bvh_tr_d.find_nearest(Vector(Vd[vi_d]))
+                            if loc is not None and dist < 0.022:
+                                lp = np.array([loc.x, loc.y, loc.z])
+                                ln = np.array([nrm.x, nrm.y, nrm.z])
+                                ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                                if float(np.dot(Vd[vi_d] - lp, ln)) < 0.0052:
+                                    Vd[vi_d] = lp + ln * 0.0056
+                                    ch_bd = True
+                        if ch_bd:
+                            dc_d["V"] = Vd
+                    tr_va, tr_wa = np.vstack(tr_vs_d), np.vstack(tr_ws_d)
+                    Wd_bd = np.array(dc_d["W"], dtype=float, copy=True)
+                    for vi_d in range(len(Vd)):
+                        Wd_bd[vi_d] = tr_wa[int(np.argmin(((tr_va - Vd[vi_d]) ** 2).sum(1)))]
+                    dc_d["W"] = _edge_smooth_weights(Vd, dc_d["T"], Wd_bd, np.ones(len(Vd), dtype=bool), iters=160, max_grad=6.0)
+                    continue
+                is_ap_trim = bool(bvh_apron_d is not None and ((nm_d == "strap" and float(Vd[:, 1].max()) < float(D.y["waist"]) + 0.04) or (nm_d in ("pocket", "pocket_flap", "piping") and float(Vd[:, 1].max()) < float(D.y["waist"]) + 0.04 and float(Vd[:, 2].min()) > float(D.neck_z) - 0.02) or (nm_d == "piping" and float(Vd[:, 1].min()) > float(D.y["waist"]) - 0.10 and float(Vd[:, 2].min()) > float(D.neck_z) - 0.02)))
+                if is_ap_trim and nm_d != "strap":
+                    ch_ap = False
+                    req_ap = 0.0068 if nm_d == "pocket" else (0.0085 if nm_d == "pocket_flap" else 0.0060)
+                    for vi_d in range(len(Vd)):
+                        loc, nrm, _, dist = bvh_apron_d.find_nearest(Vector(Vd[vi_d]))
+                        if loc is not None and dist < 0.024:
+                            lp = np.array([loc.x, loc.y, loc.z])
+                            ln = np.array([nrm.x, nrm.y, nrm.z])
+                            ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                            if float(np.dot(Vd[vi_d] - lp, ln)) < req_ap:
+                                Vd[vi_d] = lp + ln * (req_ap + 0.0005)
+                                ch_ap = True
+                    if ch_ap:
+                        dc_d["V"] = Vd
+                use_vest = bool(bvh_vest_d is not None and ((nm_d in ("vest_stripe", "holster") and float(Vd[:, 1].max()) >= float(D.y["waist"]) - 0.14) or (nm_d in ("band", "zipper", "pocket", "pocket_flap") and float(Vd[:, 1].max()) >= float(D.y["waist"]) - 0.04)))
+                bvh_push_d = bvh_vest_d if use_vest else (bvh_top_trk_d if nm_d == "vest" else bvh_top_d)
+                if bvh_push_d is not None and nm_d in ("collar", "binding", "scarf", "scarf_red", "vest", "vest_stripe", "lanyard", "backpack_strap", "strap"):
+                    ch_v = False
+                    for vi_d in range(len(Vd)):
+                        if nm_d == "strap" and (Vd[vi_d, 1] < float(D.y["waist"]) - 0.02 or Vd[vi_d, 2] < -0.14):
+                            continue
+                        req_t = (0.0155 if (abs(Vd[vi_d, 0]) >= 0.115 and Vd[vi_d, 1] >= 1.04) else 0.0135) if nm_d == "vest" else (0.0125 if nm_d in ("strap", "backpack_strap") else (0.0072 if nm_d in ("collar", "scarf", "scarf_red") else 0.0052))
+                        loc, nrm, _, dist = bvh_push_d.find_nearest(Vector(Vd[vi_d]))
+                        if loc is not None and dist < 0.028:
+                            lp = np.array([loc.x, loc.y, loc.z])
+                            ln = np.array([nrm.x, nrm.y, nrm.z])
+                            ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                            if float(np.dot(Vd[vi_d] - lp, ln)) < req_t:
+                                Vd[vi_d] = lp + ln * (req_t + 0.0005)
+                                ch_v = True
+                    if ch_v:
+                        dc_d["V"] = Vd
+                if bvh_top_d is not None and nm_d == "inner_top":
+                    bvh_sk_it = BVHTree.FromPolygons([Vector(v) for v in sk_parts[0]["V"]], [tuple(int(t) for t in f) for f in sk_parts[0]["T"]]) if sk_parts else None
+                    ch_it = False
+                    for vi_d in range(len(Vd)):
+                        if Vd[vi_d, 1] < 0.80 or Vd[vi_d, 1] >= float(D.y["neck"]) - 0.055 or abs(Vd[vi_d, 0]) < 0.05:
+                            continue
+                        loc, nrm, _, dist = bvh_top_d.find_nearest(Vector(Vd[vi_d]))
+                        if loc is not None and dist < 0.022:
+                            lp = np.array([loc.x, loc.y, loc.z])
+                            ln = np.array([nrm.x, nrm.y, nrm.z])
+                            ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                            if float(np.dot(Vd[vi_d] - lp, ln)) > -0.0080:
+                                np_it = lp - ln * 0.0085
+                                if bvh_sk_it is not None:
+                                    ls, ns, _, ds = bvh_sk_it.find_nearest(Vector(np_it))
+                                    if ls is not None and ds < 0.02:
+                                        lsp = np.array([ls.x, ls.y, ls.z])
+                                        lsn = np.array([ns.x, ns.y, ns.z]) / max(float(np.linalg.norm([ns.x, ns.y, ns.z])), 1e-6)
+                                        if float(np.dot(np_it - lsp, lsn)) < 0.0038:
+                                            np_it = lsp + lsn * 0.0040
+                                Vd[vi_d] = np_it
+                                ch_it = True
+                    if ch_it:
+                        dc_d["V"] = Vd
+                if nm_d == "belt" and tr_vs_d:
+                    tr_va_b, tr_wa_b = np.vstack(tr_vs_d), np.vstack(tr_ws_d)
+                    ref_v_d = np.vstack([tv_all, tr_va_b])
+                    ref_w_d = np.vstack([tw_all, tr_wa_b])
+                elif is_ap_trim:
+                    ref_v_d, ref_w_d = np.vstack(ap_vs), np.vstack(ap_ws)
+                else:
+                    ref_v_d = vv_all if use_vest else tv_all
+                    ref_w_d = vw_all if use_vest else tw_all
+                Wd = np.array(dc_d["W"], dtype=float, copy=True)
+                ad = Wd[:, arm_b_d].sum(1) >= 0.60
+                y_lo_d = 0.72 if nm_d == "vest" else ((float(D.y["waist"]) - 0.045) if nm_d == "strap" else (0.80 if nm_d == "inner_top" else -9.0))
+                y_hi_d = (float(D.y["neck"]) - 0.045) if nm_d in ("stethoscope", "lanyard", "strap", "scarf", "scarf_red") else 9.0
+                ms = (~ad) & (Vd[:, 1] >= y_lo_d) & (Vd[:, 1] <= y_hi_d)
+                d2_lim = 0.0120 if nm_d in ("inner_top", "collar", "vest", "vest_stripe", "holster", "scarf", "scarf_red", "belt") else 0.0036
+                for vi_d in np.nonzero(ms)[0]:
+                    d2 = ((ref_v_d - Vd[vi_d]) ** 2).sum(1)
+                    jt = int(np.argmin(d2))
+                    if d2[jt] < d2_lim:
+                        Wd[vi_d] = ref_w_d[jt]
+                if nm_d == "holster":
+                    n_v_h = len(Vd)
+                    adj_h = [[] for _ in range(n_v_h)]
+                    for f in dc_d["T"]:
+                        for a_h, b_h in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
+                            adj_h[int(a_h)].append(int(b_h)); adj_h[int(b_h)].append(int(a_h))
+                    seen_h = [False] * n_v_h
+                    Wd_h = np.zeros_like(Wd)
+                    hw_i, sp_i = HU.BI["hips"], HU.BI["spine"]
+                    for i_h in range(n_v_h):
+                        if seen_h[i_h]:
+                            continue
+                        q_h = [i_h]; seen_h[i_h] = True; comp_h = [i_h]
+                        while q_h:
+                            u_h = q_h.pop()
+                            for v_h in adj_h[u_h]:
+                                if not seen_h[v_h]:
+                                    seen_h[v_h] = True; q_h.append(v_h); comp_h.append(v_h)
+                        c_idx_h = np.asarray(comp_h, dtype=int)
+                        ctr_y = float(Vd[c_idx_h, 1].mean())
+                        t_hs = float(np.clip((ctr_y - float(D.y["waist"]) + 0.04) / 0.18, 0.0, 1.0))
+                        Wd_h[c_idx_h, hw_i] = 1.0 - t_hs
+                        Wd_h[c_idx_h, sp_i] = t_hs
+                    dc_d["W"] = Wd_h
+                elif nm_d == "vest":
+                    v_b1, v_b2 = HU.BI["flap_B"], HU.BI["flap_B2"]
+                    sv_b = Wd[:, v_b1] + Wd[:, v_b2]
+                    if (sv_b > 0.0).any():
+                        mb_v = sv_b > 0.0
+                        Wd[mb_v, HU.BI["hips"]] += sv_b[mb_v]
+                        Wd[mb_v, v_b1] = 0.0
+                        Wd[mb_v, v_b2] = 0.0
+                    ms_v = (~ad) & (Vd[:, 1] >= 0.72)
+                    dc_d["W"] = _edge_smooth_weights(Vd, dc_d["T"], Wd, ms_v, iters=500, z_grad=(-0.055, 0.075, 1.15, 2.6))
+                elif nm_d in _SMALL_SMOOTH and not is_ap_trim:
+                    dc_d["W"] = _edge_smooth_weights(Vd, dc_d["T"], Wd, ms, iters=64, max_grad=4.2)
+                else:
+                    dc_d["W"] = Wd
+            # Keep neck straps / lanyards / scarves / upper collar rim matching skin neck motion cleanly
+            if sk_parts:
+                skV_n, skW_n = sk_parts[0]["V"], np.asarray(sk_parts[0]["W"], dtype=float)
+                m_sk_nk = (skV_n[:, 1] >= float(D.y["neck"]) - 0.055) & (np.abs(skV_n[:, 0]) < 0.095) & (skW_n[:, HU.BI["jaw"]] < 0.01)
+                if m_sk_nk.any():
+                    sv_nk, sw_nk = skV_n[m_sk_nk], skW_n[m_sk_nk]
+                    bvh_sk_nk = BVHTree.FromPolygons([Vector(v) for v in skV_n], [tuple(int(t) for t in f) for f in sk_parts[0]["T"]])
+                    col_nk = [c_dc for c_nm, c_dc in zip(part_names, parts) if c_nm == "collar" and len(c_dc["V"]) and len(c_dc["T"])]
+                    bvh_collar_nk = BVHTree.FromPolygons([Vector(v) for v in col_nk[0]["V"]], [tuple(int(t) for t in f) for f in col_nk[0]["T"]]) if col_nk else None
+                    for nm_d, dc_d in zip(part_names, parts):
+                        if nm_d not in ("strap", "lanyard", "stethoscope", "scarf", "scarf_red", "scarf_knot", "scarf_tails", "collar", "backpack_strap", "vest_stripe") or not len(dc_d["V"]):
+                            continue
+                        Vd_s = np.array(dc_d["V"], dtype=float, copy=True)
+                        Wd_s = np.array(dc_d["W"], dtype=float, copy=True)
+                        if nm_d in ("scarf", "scarf_red", "scarf_knot", "scarf_tails", "collar", "backpack_strap", "vest_stripe"):
+                            ch_nk = False
+                            req_sk_nk = 0.0090 if nm_d == "collar" else 0.0098
+                            for vi_s in range(len(Vd_s)):
+                                if nm_d == "backpack_strap" and Vd_s[vi_s, 2] <= float(D.neck_z) - 0.09:
+                                    continue
+                                if Vd_s[vi_s, 1] < float(D.y["neck"]) - (0.032 if nm_d == "collar" else 0.055):
+                                    continue
+                                loc, nrm, _, dist = bvh_sk_nk.find_nearest(Vector(Vd_s[vi_s]))
+                                if loc is not None and dist < 0.026:
+                                    lp = np.array([loc.x, loc.y, loc.z])
+                                    ln = np.array([nrm.x, nrm.y, nrm.z])
+                                    ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                                    if float(np.dot(Vd_s[vi_s] - lp, ln)) < req_sk_nk:
+                                        Vd_s[vi_s] = lp + ln * (req_sk_nk + 0.0005)
+                                        ch_nk = True
+                                if nm_d in ("scarf", "scarf_red", "scarf_knot", "scarf_tails") and bvh_collar_nk is not None:
+                                    lc, nc, _, dc_c = bvh_collar_nk.find_nearest(Vector(Vd_s[vi_s]))
+                                    if lc is not None and dc_c < 0.022:
+                                        lpc = np.array([lc.x, lc.y, lc.z])
+                                        lnc = np.array([nc.x, nc.y, nc.z])
+                                        lnc /= max(float(np.linalg.norm(lnc)), 1e-6)
+                                        if float(np.dot(Vd_s[vi_s] - lpc, lnc)) < 0.0068:
+                                            Vd_s[vi_s] = lpc + lnc * 0.0072
+                                            ch_nk = True
+                            if ch_nk:
+                                dc_d["V"] = Vd_s
+                        if nm_d in ("collar", "vest_stripe"):
+                            continue
+                        if bvh_collar_nk is not None and nm_d in ("scarf", "scarf_red", "scarf_knot", "scarf_tails"):
+                            col_V_s, col_W_s = col_nk[0]["V"], np.asarray(col_nk[0]["W"], dtype=float)
+                            for vi_s in range(len(Vd_s)):
+                                if Vd_s[vi_s, 1] >= float(D.y["neck"]) - 0.065:
+                                    jc = int(np.argmin(((col_V_s - Vd_s[vi_s]) ** 2).sum(1)))
+                                    Wd_s[vi_s] = col_W_s[jc]
+                            dc_d["W"] = Wd_s
+                            continue
+                        y_nk_lo = float(D.y["neck"]) - 0.045
+                        m_nks = (Vd_s[:, 1] >= y_nk_lo) & (np.abs(Vd_s[:, 0]) < 0.095)
+                        if m_nks.any():
+                            for vi_s in np.nonzero(m_nks)[0]:
+                                js = int(np.argmin(((sv_nk - Vd_s[vi_s]) ** 2).sum(1)))
+                                Wd_s[vi_s] = sw_nk[js]
+                            dc_d["W"] = _edge_smooth_weights(Vd_s, dc_d["T"], Wd_s, (Vd_s[:, 1] >= y_nk_lo - 0.022) & (Vd_s[:, 1] <= y_nk_lo + 0.005), iters=32, max_grad=3.8)
+        # Push decimated trouser cuffs cleanly clear outside decimated boots/sneakers and match upper boot shaft weights
+        sh_parts = [(dc_d["V"], dc_d["T"], dc_d["W"]) for nm_d, dc_d in zip(part_names, parts)
+                    if nm_d in ("shoes", "boots", "sneakers", "clogs", "shoe_trim") and len(dc_d["V"]) and len(dc_d["T"]) and float(dc_d["V"][:, 1].max()) > 0.06]
+        tr_parts = [dc_d for nm_d, dc_d in zip(part_names, parts) if nm_d == "trousers" and len(dc_d["V"]) and len(dc_d["T"])]
+        if sh_parts and tr_parts:
+            sh_V_all, sh_T_all = [], []
+            off_s = 0
+            for sv, st, _ in sh_parts:
+                sh_V_all.append(sv)
+                sh_T_all.extend([tuple(int(x) + off_s for x in f) for f in st])
+                off_s += len(sv)
+            bvh_sh_d = BVHTree.FromPolygons([Vector(v) for v in np.vstack(sh_V_all)], sh_T_all)
+            for tr_d in tr_parts:
+                Vt_c = np.array(tr_d["V"], dtype=float, copy=True)
+                ch_c = False
+                for vi_d in range(len(Vt_c)):
+                    if Vt_c[vi_d, 1] > 0.185:
+                        continue
+                    loc, nrm, _, dist = bvh_sh_d.find_nearest(Vector(Vt_c[vi_d]))
+                    if loc is not None and dist < 0.03:
+                        lp = np.array([loc.x, loc.y, loc.z])
+                        ln = np.array([nrm.x, nrm.y, nrm.z])
+                        ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                        if float(np.dot(Vt_c[vi_d] - lp, ln)) < 0.0095:
+                            Vt_c[vi_d] = lp + ln * 0.0100
+                            ch_c = True
+                if ch_c:
+                    tr_d["V"] = Vt_c
     return HU.merge(parts, getattr(D, "morphs", None) if lod == 0 else None)
 
 
@@ -6716,27 +8802,35 @@ def main():
     bpy.context.preferences.filepaths.save_version = 0
     os.makedirs(OUT, exist_ok=True)
     root = bpy.context.scene.collection
-    gv, veh_meta = build_vehicles(root)
-    raw_v = gv.write(None)
-    gz_v = gzip.compress(raw_v, 9, mtime=0)
-    with open(os.path.join(OUT, "vehicles.glb.gz"), "wb") as f:
-        f.write(gz_v)
-    print(f"vehicles: glb {len(raw_v)} B, gz {len(gz_v)} B")
-    if "--vehicles-only" in sys.argv:
-        man_path = os.path.join(OUT, "chars.json")
+    people_only = "--people-only" in sys.argv
+    man_path = os.path.join(OUT, "chars.json")
+    if people_only and os.path.exists(man_path):
         with open(man_path) as f:
-            man = json.load(f)
-        man["files"]["vehicles"] = {"file": "vehicles.glb.gz", "bytes": len(gz_v), "glb_bytes": len(raw_v)}
-        man["total_bytes"] = sum(fv["bytes"] for k, fv in man["files"].items() if k != "faces")
-        man["vehicles"] = veh_meta
-        with open(man_path, "w") as f:
-            json.dump(man, f, indent=1, ensure_ascii=False)
-            f.write("\n")
-        write_table(man)
-        print("total gz bytes (vehicles-only)", man["total_bytes"])
-        return
+            prev_man = json.load(f)
+        veh_meta = prev_man["vehicles"]
+        veh_file_entry = prev_man["files"]["vehicles"]
+    else:
+        gv, veh_meta = build_vehicles(root)
+        raw_v = gv.write(None)
+        gz_v = gzip.compress(raw_v, 9, mtime=0)
+        with open(os.path.join(OUT, "vehicles.glb.gz"), "wb") as f:
+            f.write(gz_v)
+        print(f"vehicles: glb {len(raw_v)} B, gz {len(gz_v)} B")
+        veh_file_entry = {"file": "vehicles.glb.gz", "bytes": len(gz_v), "glb_bytes": len(raw_v)}
+        if "--vehicles-only" in sys.argv:
+            with open(man_path) as f:
+                man = json.load(f)
+            man["files"]["vehicles"] = veh_file_entry
+            man["total_bytes"] = sum(fv["bytes"] for k, fv in man["files"].items() if k != "faces")
+            man["vehicles"] = veh_meta
+            with open(man_path, "w") as f:
+                json.dump(man, f, indent=1, ensure_ascii=False)
+                f.write("\n")
+            write_table(man)
+            print("total gz bytes (vehicles-only)", man["total_bytes"])
+            return
     gp, chars_meta, props_meta, clips_meta, hair_meta, gf, faces_meta = build_people(root)
-    files = {"vehicles": {"file": "vehicles.glb.gz", "bytes": len(gz_v), "glb_bytes": len(raw_v)}}
+    files = {"vehicles": veh_file_entry}
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     from chars_split import split, lazy_of  # the people stream in parts (per character, per LOD), each <= 200 kB gz
     files.update(split(gp.write(None), lazy=lazy_of({"clips": clips_meta, "props": props_meta}), hair_meta=hair_meta))

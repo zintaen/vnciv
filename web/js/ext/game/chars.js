@@ -1246,6 +1246,7 @@ class Character {
    * and the áo dài panels' lower halves (a damped spring that lags the hinge and leans back with speed). */
   update(dt) {
     if (this.mix) this.gait(dt);
+    if (this.panelUndo) { for (const [o, q] of this.panelUndo) o.quaternion.copy(q); this.panelUndo = null; }
     if (this.undo) { for (const [o, q, y] of this.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } this.undo = null; }
     this.mixer.update(dt);
     this.layer?.(this, dt); // (a runtime layer over the clips: the player's figure, live.js; it lists what it changed in this.undo)
@@ -1262,30 +1263,98 @@ class Character {
       const fm = this.faceMesh;
       if (fm?.morphTargetDictionary) for (const k in d) { const j = fm.morphTargetDictionary[k]; if (j !== undefined) fm.morphTargetInfluences[j] = I[d[k]]; }
     }
-    if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, rz: 0, prev: null })).filter((p) => p.a && p.b && (this.id === "aodai" || this.id === "student_aodai" || this.id === "teacher_f"));
+    if (this.panels === undefined) {
+      const hasPanels = this.id === "aodai" || this.id === "student_aodai" || this.id === "teacher_f" ||
+        this.id === "chef" || this.id === "barista_waiter" || this.id === "barber_salon" || this.id === "artisan" ||
+        this.id === "hmong_f" || this.id === "ede_f" || this.id === "thai_f" || this.id === "dao_f" ||
+        this.id === "sunjacket_f" || this.id === "cham_f" || this.id === "monk" || this.id === "monk_khmer" || this.id === "tay_f";
+      this.panels = hasPanels
+        ? ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, rz: 0, prev: null })).filter((p) => p.a && p.b)
+        : [];
+      this._panelIsAodai = this.id === "aodai" || this.id === "student_aodai" || this.id === "teacher_f";
+    }
     if (this.panels.length && dt > 0) {
-      const pos = this.object.getWorldPosition(_v), sp = this.lastPos ? pos.distanceTo(this.lastPos) / dt : 0;
+      this._panelRig ??= {
+        tL: this.object.getObjectByName("thigh_L"),
+        tR: this.object.getObjectByName("thigh_R"),
+        sL: this.object.getObjectByName("shin_L"),
+        sR: this.object.getObjectByName("shin_R"),
+      };
+      const cdt = Math.min(dt, 0.05);
+      const pos = this.object.getWorldPosition(_v);
+      const rawDist = this.lastPos ? pos.distanceTo(this.lastPos) : 0;
+      const teleport = rawDist > 1.5;
+      const spRaw = (!this.lastPos || teleport) ? 0 : rawDist / Math.max(dt, 1e-4);
+      const seatKind = this.name ? L?.m?.clips?.[this.name]?.seat : null;
+      const isAodai = this._panelIsAodai;
+      const inCabin = !isAodai || seatKind === "car" || seatKind === "stool_plastic";
+      const onCycle = seatKind === "motorbike";
+      const sp = inCabin ? 0 : Math.min(spRaw, 12.0);
       const tNow = this.mixer.time + (pos.x + pos.z) * 0.25;
-      const yawNow = this.object.rotation.y, dyaw = this.lastYaw == null ? 0 : Math.atan2(Math.sin(yawNow - this.lastYaw), Math.cos(yawNow - this.lastYaw)) / dt;
+      const yawNow = this.object.rotation.y, dyaw = (inCabin || teleport || this.lastYaw == null) ? 0 : Math.atan2(Math.sin(yawNow - this.lastYaw), Math.cos(yawNow - this.lastYaw)) / Math.max(dt, 1e-4);
       this.lastPos = (this.lastPos || new Vector3()).copy(pos);
       this.lastYaw = yawNow;
+      let fwd = 0, bck = 0, shFwd = 0, shBck = 0;
+      for (const [th, sh] of [[this._panelRig.tL, this._panelRig.sL], [this._panelRig.tR, this._panelRig.sR]]) {
+        if (!th) continue;
+        _v.set(0, -1, 0).applyQuaternion(th.quaternion);
+        const a = Math.atan2(_v.z, -_v.y);
+        if (a > fwd) fwd = a;
+        if (-a > bck) bck = -a;
+        if (sh) {
+          _v.set(0, -1, 0).applyQuaternion(sh.quaternion).applyQuaternion(th.quaternion);
+          const sa = Math.atan2(_v.z, -_v.y);
+          if (sa > shFwd) shFwd = sa;
+          if (-sa > shBck) shBck = -sa;
+        }
+      }
+      this.panelUndo = [];
       for (let pi = 0; pi < this.panels.length; pi++) {
         const p = this.panels[pi];
-        const ang = p.a.rotation.x, w = p.prev === null ? 0 : (ang - p.prev) / dt;
-        p.prev = ang;
+        this.panelUndo.push([p.a, p.a.quaternion.clone()], [p.b, p.b.quaternion.clone()]);
         const isFront = p.a.name === "flap_F";
-        const gravX = isFront ? -0.56 * ang : -0.45 * ang;
+        if (teleport) { p.v *= 0.25; p.prev = null; }
+        const baseA = isFront
+          ? -Math.min(inCabin || onCycle || fwd > 0.75 ? 2.26 : 1.72, Math.max(0.06, fwd * 1.00 + (fwd > 0.7 || inCabin || onCycle ? 0.24 : 0.055)))
+          : Math.min(0.95, Math.max(onCycle ? 0.12 : 0.04, Math.max(bck * 0.94 + 0.04, bck > 0.25 ? shBck * 0.45 : 0)) + (inCabin ? 0 : Math.min(0.14, sp * 0.025)));
+        const w = (p.prev === null || inCabin) ? 0 : Math.max(-6, Math.min(6, (baseA - p.prev) / Math.max(dt, 1e-4)));
+        p.prev = baseA;
         const phase = tNow + pi * 1.4;
-        const breeze = Math.sin(phase * 2.4) * 0.030 + Math.sin(phase * 4.8) * 0.015;
-        const sgn = isFront ? 1.0 : 0.28;
-        const target = -w * 0.025 + sgn * Math.min(0.20, sp * 0.048) + breeze * (0.45 + Math.min(0.55, sp * 0.12));
-        p.v += (54 * (target - p.x) - 10 * p.v) * dt; p.x += p.v * dt;
-        p.x = Math.max(isFront ? -0.18 : -0.14, Math.min(isFront ? 0.24 : 0.20, p.x));
-        if (sp > 2.0) p.a.rotation.x += (isFront ? 0.4 : 0.35) * Math.min(0.08, (sp - 2.0) * 0.015);
-        p.b.rotation.x += gravX + p.x;
-        const targetZ = Math.max(-0.12, Math.min(0.12, dyaw * 0.025 + (Math.sin(phase * 2.9) * 0.022 + Math.cos(phase * 5.3) * 0.014) * (0.5 + Math.min(0.7, sp * 0.12))));
-        p.rz += (targetZ - p.rz) * Math.min(1, dt * 8);
-        p.b.rotation.z = p.rz;
+        const breeze = inCabin ? 0 : Math.sin(phase * 2.4) * 0.028 + Math.sin(phase * 4.8) * 0.014;
+        const target = inCabin ? 0 : isFront
+          ? (onCycle ? Math.sin(phase * 3.1) * Math.min(0.05, 0.01 + sp * 0.005) : -w * 0.022 + Math.min(0.20, sp * 0.048) + breeze * (0.45 + Math.min(0.55, sp * 0.12)))
+          : (-w * 0.018 + Math.min(0.18, sp * 0.036) + breeze * (0.40 + Math.min(0.45, sp * 0.10)));
+        if (inCabin) { p.x = 0; p.v = 0; p.rz = 0; }
+        else {
+          p.v += (54 * (target - p.x) - 10 * p.v) * cdt;
+          p.x = Math.max(isFront ? -0.14 : -0.10, Math.min(isFront ? 0.24 : 0.22, p.x + p.v * cdt));
+          if (Math.abs(p.v) > 4) p.v = Math.sign(p.v) * 4;
+        }
+        let rotB;
+        if (isFront) {
+          if (onCycle || inCabin || fwd > 0.75) {
+            const worldPitch = Math.max(-1.16, Math.min(-0.18, -Math.min(1.16, Math.max(0.34, shFwd + 0.14)) + (inCabin ? 0 : p.x)));
+            rotB = Math.max(-0.20, Math.min(2.10, worldPitch - baseA));
+          } else {
+            const gravB = -baseA * 0.56;
+            const rawB = gravB + p.x;
+            const maxWorld = 0.28;
+            rotB = Math.max(-0.22, Math.min(1.05, Math.min(rawB, maxWorld - baseA)));
+          }
+        } else {
+          if (bck > 0.25) {
+            const worldB = Math.min(1.38, Math.max(baseA * 0.55, shBck + 0.14) + p.x);
+            rotB = Math.max(-0.55, Math.min(0.65, worldB - baseA));
+          } else {
+            const gravB = -baseA * 0.45;
+            const worldB = Math.max(0.02, Math.min(0.58, baseA + gravB + p.x));
+            rotB = Math.max(-0.55, Math.min(0.35, worldB - baseA));
+          }
+        }
+        const targetZ = inCabin ? 0 : Math.max(-0.10, Math.min(0.10, dyaw * 0.02 + (Math.sin(phase * 2.9) * 0.020 + Math.cos(phase * 5.3) * 0.012) * (0.5 + Math.min(0.6, sp * 0.10))));
+        if (!inCabin) p.rz += (targetZ - p.rz) * Math.min(1, cdt * 8);
+        p.a.rotation.set(baseA, 0, 0);
+        p.b.rotation.set(rotB, 0, p.rz);
       }
     }
   }
@@ -2289,6 +2358,10 @@ export class Crowd {
 
   release(h) {
     if (!h.c) return;
+    if (h.c.panelUndo) { for (const [o, q] of h.c.panelUndo) o.quaternion.copy(q); h.c.panelUndo = null; }
+    if (h.c.panels?.length) for (const p of h.c.panels) { p.x = p.v = p.rz = 0; p.prev = null; }
+    h.c.lastPos = null;
+    h.c.lastYaw = null;
     if (h.c.undo) { for (const [o, q, y] of h.c.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } h.c.undo = null; }
     h.c.layer = null;
     h.c.setForcedProp("prop_baton", false);

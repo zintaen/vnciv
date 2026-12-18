@@ -9,8 +9,22 @@ from __future__ import annotations
 import json
 import os
 
-_REF_INDEX_PATH = os.environ.get("VNCIV_VEHICLE_REFS_INDEX") or os.path.join(
-    os.path.expanduser("~"),
+_EXACT_REFS_PATH = os.path.normpath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "data", "vehicle_exact_refs.json")
+)
+
+
+def _load_exact_refs_doc():
+    try:
+        with open(_EXACT_REFS_PATH, encoding="utf-8") as f:
+            doc = json.load(f)
+        return doc if isinstance(doc, dict) else {}
+    except OSError:
+        return {}
+
+
+_EXACT_REFS_DOC = _load_exact_refs_doc()
+_REF_INDEX_REL = _EXACT_REFS_DOC.get("refs_index_rel") or os.path.join(
     ".gemini",
     "antigravity",
     "brain",
@@ -18,46 +32,35 @@ _REF_INDEX_PATH = os.environ.get("VNCIV_VEHICLE_REFS_INDEX") or os.path.join(
     "vehicle_refs",
     "refs_index.json",
 )
-
-
-_REF_BASENAMES = {
-    "bike_thong_nhat": "bike_thong_nhat_6view_1797376413856.jpg",
-    "bike_peugeot": "bike_peugeot_6view_1797376514227.jpg",
-    "bike_giant": "bike_giant_6view_v2_1797376532564.jpg",
-    "moto_cub81": "moto_cub81_6view_1797376408925.jpg",
-    "moto_wave_alpha": "moto_wave_alpha_6view_1797376404688.jpg",
-    "moto_sirius": "moto_sirius_6view_1797376479151.jpg",
-    "moto_exciter155": "moto_exciter155_6view_v2_1797376504370.jpg",
-    "moto_vision": "moto_vision_6view_1797376416128.jpg",
-    "moto_sh160i": "moto_sh160i_6view_1797376411982.jpg",
-    "moto_vespa_sprint": "moto_vespa_sprint_6view_1797376425004.jpg",
-    "moto_klara_s": "moto_klara_s_6view_v2_1797376441679.jpg",
-    "car_vf3": "car_vf3_6view_1797376427305.jpg",
-    "car_i10": "car_i10_6view_1797376475338.jpg",
-    "car_vios": "car_vios_6view_solidroof_1797376460769.jpg",
-    "car_mazda3": "car_mazda3_6view_1797376501670.jpg",
-    "car_vfe34": "car_vfe34_6view_v2_1797376458068.jpg",
-    "car_fortuner": "car_fortuner_6view_1797376457524.jpg",
-    "car_vf8": "car_vf8_6view_1797376454860.jpg",
-    "car_xpander": "car_xpander_6view_1797376499581.jpg",
-    "car_ranger": "car_ranger_6view_1797376456332.jpg",
-    "trike_xichlo": "trike_xichlo_6view_v2_1797376542559.jpg",
-    "trike_xelam": "trike_xelam_6view_v2_1797376522568.jpg",
-    "trike_bagac": "trike_bagac_6view_1797376502464.jpg",
-    "bus_vinbus_thaco": "bus_vinbus_thaco_6view_v2_1797376485386.jpg",
-    "truck_hino_isuzu": "truck_hino_isuzu_6view_1797376455612.jpg",
-}
+_REF_INDEX_PATH = os.environ.get("VNCIV_VEHICLE_REFS_INDEX") or os.path.join(
+    os.path.expanduser("~"),
+    _REF_INDEX_REL,
+)
 
 
 def _load_refs():
-    out = dict(_REF_BASENAMES)
+    refs_by_id = _EXACT_REFS_DOC.get("refs") or {}
+    aliases = _EXACT_REFS_DOC.get("legacy_aliases") or {}
+    out = {}
+    for alias, canon in aliases.items():
+        val = refs_by_id.get(canon)
+        if isinstance(val, str) and val:
+            out[alias] = os.path.basename(val)
+    if isinstance(refs_by_id, dict):
+        for vid, fname in refs_by_id.items():
+            if isinstance(fname, str) and fname:
+                out[vid] = os.path.basename(fname)
     try:
         with open(_REF_INDEX_PATH, encoding="utf-8") as f:
             raw = json.load(f)
         if isinstance(raw, dict):
+            fixes = (_EXACT_REFS_DOC.get("waves") or {}).get("ai60_fixes") or {}
+            fixed_aliases = {a for a, c in aliases.items() if c in fixes}
             for k, v in raw.items():
+                if k in fixed_aliases or k in fixes:
+                    continue
                 if isinstance(v, str) and v:
-                    out[k] = os.path.basename(v)
+                    out.setdefault(k, os.path.basename(v))
     except OSError:
         pass
     return out
@@ -886,56 +889,13 @@ BY_ID = {}
 BRANDS = []
 _seen_brands = set()
 
-_EXACT_CAR_REFS = frozenset({
-    "car_vinfast_vf3",
-    "car_hyundai_i10",
-    "car_toyota_vios",
-    "car_mazda_3",
-    "car_vinfast_vfe34",
-    "car_toyota_fortuner",
-    "car_vinfast_vf8",
-    "car_mitsu_xpander",
-    "car_ford_ranger",
-})
+_EXACT_CAR_REFS = frozenset(_EXACT_REFS_DOC.get("exact_car_ids", []))
 
-# Exact dedicated 6-view turnaround sheets generated for Wave 2 (20) & Wave 3 (15).
-# Kept mirrored with pipeline/devapi.py without importing pipeline so standalone Blender stays decoupled.
+# Single source of truth in data/vehicle_exact_refs.json (shared cleanly with pipeline/devapi.py without importing pipeline).
 _EXACT_VEHICLE_REFS: dict[str, str] = {
-    "moto_piaggio_liberty": "piaggio_liberty_bianco_innocenza_6view_1797514060484.jpg",
-    "moto_vinfast_evo200": "vinfast_evo200_white_turnaround_1797514058872.jpg",
-    "honda_dream_ii": "honda_dream_ii_6view_turnaround_1797514058832.jpg",
-    "honda_lead": "honda_lead_125_orthographic_turnaround_1797514057858.jpg",
-    "honda_winner": "honda_winner_x_150_6view_turnaround_v3_1797514136769.jpg",
-    "yamaha_grande": "yamaha_grande_orthographic_turnaround_1797514060397.jpg",
-    "car_vinfast_lux_a20": "vinfast_lux_a20_orthographic_turnaround_1797514188590.jpg",
-    "car_vinfast_vf5": "vinfast_vf5_orthographic_turnaround_v2_1797514081733.jpg",
-    "car_vinfast_vf9": "vinfast_vf9_orthographic_turnaround_1797514066797.jpg",
-    "car_toyota_camry": "toyota_camry_attitude_black_6view_orthographic_1797514122138.jpg",
-    "car_toyota_innova": "toyota_innova_blueprint_6view_1797514114446.jpg",
-    "car_honda_crv": "honda_crv_blueprint_6view_1797514128964.jpg",
-    "car_hyundai_accent": "hyundai_accent_atlas_white_turnaround_v2_1797514132412.jpg",
-    "car_kia_morning": "kia_morning_turnaround_6view_tinted_1797514149327.jpg",
-    "car_ford_transit": "ford_transit_white_orthographic_6view_clean_1797514151334.jpg",
-    "bus_thaco_mobihome": "thaco_mobihome_turnaround_sheet_1797514118178.jpg",
-    "bus_hyundai_universe": "hyundai_universe_atlas_white_turnaround_v2_1797514178128.jpg",
-    "truck_kia_frontier": "kia_frontier_k200_k250_orthographic_6view_1797514129085.jpg",
-    "truck_thaco_ollin": "thaco_ollin_6view_turnaround_1797514133642.jpg",
-    "truck_howo_dump": "howo_8x4_blueprint_sheet_v2_1797514183396.jpg",
-    "honda_airblade": "honda_air_blade_turnaround_6view_1797545203173.jpg",
-    "honda_future": "honda_future_125_fi_turnaround_1797545205586.jpg",
-    "honda_vario": "honda_vario_160_6view_turnaround_1797545204686.jpg",
-    "honda_pcx": "honda_pcx_160_orthographic_6view_v2_1797545224267.jpg",
-    "yamaha_nvx": "yamaha_nvx_155_vva_turnaround_v2_1797545228583.jpg",
-    "car_mazda_cx5": "mazda_cx5_2024_6view_orthographic_1797545204835.jpg",
-    "car_hyundai_tucson": "tucson_nx4_6view_orthographic_1797545204316.jpg",
-    "car_hyundai_santafe": "hyundai_santa_fe_mx5_6view_turnaround_final_1797545242374.jpg",
-    "car_kia_seltos": "kia_seltos_2024_orthographic_6view_1797545224566.jpg",
-    "car_toyota_corolla_cross": "corolla_cross_2024_orthographic_6view_v3_1797545266997.jpg",
-    "car_ford_everest": "ford_everest_titanium_6view_turnaround_v3_1797545254340.jpg",
-    "car_mitsu_triton": "triton_2024_athlete_6view_turnaround_1797545221879.jpg",
-    "bus_vinfast_eb12": "vinbus_eb12_orthographic_turnaround_v2_1797545244684.jpg",
-    "truck_isuzu_qkr": "isuzu_qkr270_orthographic_turnaround_1797545225645.jpg",
-    "car_la_dalat": "citroen_la_dalat_turnaround_v2_1797545252419.jpg",
+    vid: os.path.basename(fname)
+    for vid, fname in (_EXACT_REFS_DOC.get("refs") or {}).items()
+    if isinstance(fname, str) and fname
 }
 
 for _sp in CATALOG:

@@ -256,6 +256,8 @@ def apply_fit_transform(pts_tj, fit_params: dict):
     ctr_xz = fit_params["ctr_xz"]
     scale_vec = fit_params["scale_vec"]
     out = (pts_tj @ rm.T - ctr_xz) * scale_vec
+    if "pose_rot_mat" in fit_params:
+        out = out @ fit_params["pose_rot_mat"].T
     if "fine_yaw_mat" in fit_params:
         out = out @ fit_params["fine_yaw_mat"].T
     if "dx_sym" in fit_params:
@@ -267,6 +269,88 @@ def apply_fit_transform(pts_tj, fit_params: dict):
         wr_z = float(fit_params["wr_z"])
         out[:, 2] = (out[:, 2] - zr_ai) * float(fit_params["z_scale"]) + wr_z
     return out
+
+
+def refine_symmetry_pose(
+    fitted_tj: np.ndarray,
+    L_m: float,
+    W_m: float,
+    H_m: float,
+    fit_params: dict,
+    *,
+    vehicle_kind: str = "car",
+) -> tuple[float, float, float]:
+    """Refine yaw, roll, and lateral X shift against the symmetric body core (<0.15deg, <2mm)."""
+    if len(fitted_tj) < 100:
+        return 0.0, 0.0, 0.0
+    if vehicle_kind == "2w":
+        core_m = (fitted_tj[:, 1] >= 0.46 * H_m) | (
+            (fitted_tj[:, 2] >= 0.06 * L_m) & (fitted_tj[:, 1] >= 0.16 * H_m)
+        )
+    elif vehicle_kind in ("truck", "3w"):
+        core_m = fitted_tj[:, 1] >= 0.44 * H_m
+    else:
+        core_m = (
+            (fitted_tj[:, 1] >= 0.20 * H_m)
+            & (fitted_tj[:, 1] <= 0.90 * H_m)
+            & (np.abs(fitted_tj[:, 0]) <= W_m * 0.46)
+        )
+    core = fitted_tj[core_m]
+    if len(core) < 60:
+        core = fitted_tj
+    ref = core[:: max(1, len(core) // 700)]
+    q = ref[::2]
+
+    def _sym_cost(pts_ref: np.ndarray, pts_q: np.ndarray) -> float:
+        mir = pts_q * np.array([-1.0, 1.0, 1.0], dtype=np.float32)
+        d2 = ((mir[:, None, :] - pts_ref[None, :, :]) ** 2).sum(axis=2)
+        return float(np.percentile(np.sqrt(d2.min(axis=1)), 85))
+
+    best = (1e9, 0.0, 0.0, 0.0)
+    # Coarse search: yaw [-4.8..+4.8] deg, roll [-2.4..+2.4] deg
+    for dy in np.linspace(-4.8, 4.8, 17):
+        for dr in (-2.0, -1.0, 0.0, 1.0, 2.0):
+            rm = np.asarray(Euler((0.0, math.radians(float(dy)), math.radians(float(dr))), "XYZ").to_matrix(), dtype=np.float32)
+            r_ref = ref @ rm.T
+            r_q = q @ rm.T
+            dx0 = 0.5 * (float(np.quantile(r_ref[:, 0], 0.06)) + float(np.quantile(r_ref[:, 0], 0.94)))
+            dx0 = max(-0.10, min(0.10, dx0))
+            r_ref_s = r_ref.copy()
+            r_ref_s[:, 0] -= dx0
+            r_q_s = r_q.copy()
+            r_q_s[:, 0] -= dx0
+            sc = _sym_cost(r_ref_s, r_q_s)
+            if sc < best[0]:
+                best = (sc, float(dy), float(dr), float(dx0))
+
+    _, by, br, bdx = best
+    # Fine polish: +-0.6 deg yaw/roll + +-15mm dx
+    for dy in np.linspace(by - 0.6, by + 0.6, 7):
+        for dr in np.linspace(br - 0.6, br + 0.6, 7):
+            rm = np.asarray(Euler((0.0, math.radians(float(dy)), math.radians(float(dr))), "XYZ").to_matrix(), dtype=np.float32)
+            r_ref = ref @ rm.T
+            r_q = q @ rm.T
+            dx_c = 0.5 * (float(np.quantile(r_ref[:, 0], 0.06)) + float(np.quantile(r_ref[:, 0], 0.94)))
+            dx_c = max(-0.10, min(0.10, dx_c))
+            for ddx in (-0.012, 0.0, 0.012):
+                dx = dx_c + ddx
+                r_ref_s = r_ref.copy()
+                r_ref_s[:, 0] -= dx
+                r_q_s = r_q.copy()
+                r_q_s[:, 0] -= dx
+                sc = _sym_cost(r_ref_s, r_q_s)
+                if sc < best[0]:
+                    best = (sc, float(dy), float(dr), float(dx))
+
+    _, fy, fr, fdx = best
+    if abs(fy) > 0.05 or abs(fr) > 0.05 or abs(fdx) > 0.0015:
+        rm_pose = np.asarray(Euler((0.0, math.radians(fy), math.radians(fr)), "XYZ").to_matrix(), dtype=np.float32)
+        fitted_tj[:] = fitted_tj @ rm_pose.T
+        fitted_tj[:, 0] -= fdx
+        fit_params["pose_rot_mat"] = rm_pose
+        fit_params["dx_sym"] = float(fit_params.get("dx_sym", 0.0)) - fdx
+        print(f"  [pose-sym] yaw={fy:+.2f}d roll={fr:+.2f}d dx={fdx*1000:+.1f}mm", flush=True)
+    return fy, fr, fdx
 
 
 def auto_orient_and_fit(
@@ -379,6 +463,463 @@ def auto_orient_and_fit(
     return fitted
 
 
+def _unbend_midline_bmesh(bm, vehicle_kind: str, L_m: float, W_m: float, H_m: float) -> None:
+    """Remove smooth lateral Z-axis S-bends so grilles, emblems, and roofs center strictly on X=0."""
+    pts_tj = np.array([tuple(C_B2T @ v.co) for v in bm.verts], dtype=np.float32)
+    if len(pts_tj) < 80:
+        return
+    if vehicle_kind == "2w":
+        core_m = pts_tj[:, 1] >= 0.46 * H_m
+    elif vehicle_kind in ("truck", "3w"):
+        core_m = pts_tj[:, 1] >= 0.44 * H_m
+    else:
+        core_m = (pts_tj[:, 1] >= 0.22 * H_m) & (pts_tj[:, 1] <= 0.88 * H_m)
+    core = pts_tj[core_m]
+    if len(core) < 40:
+        return
+    z_lo, z_hi = float(core[:, 2].min()), float(core[:, 2].max())
+    z_span = max(0.3, z_hi - z_lo)
+    n_bins = 15
+    z_centers = np.linspace(z_lo + 0.04 * z_span, z_hi - 0.04 * z_span, n_bins)
+    half_win = max(0.08 * L_m, z_span / (n_bins * 0.7))
+    cx_raw = np.zeros(n_bins, dtype=np.float64)
+    valid = np.zeros(n_bins, dtype=bool)
+    min_w = 0.16 * W_m if vehicle_kind != "2w" else 0.08
+    for bi, zc in enumerate(z_centers):
+        sl = core[np.abs(core[:, 2] - zc) <= half_win]
+        if len(sl) >= 24:
+            xlo, xhi = float(np.quantile(sl[:, 0], 0.05)), float(np.quantile(sl[:, 0], 0.95))
+            if (xhi - xlo) >= min_w:
+                cx_raw[bi] = 0.5 * (xlo + xhi)
+                valid[bi] = True
+    if int(valid.sum()) < 3:
+        return
+    cx_vals = np.interp(z_centers, z_centers[valid], cx_raw[valid])
+    max_shift = min(0.085, 0.07 * W_m)
+    cx_vals = np.clip(cx_vals, -max_shift, max_shift)
+    for _ in range(3):
+        nxt = cx_vals.copy()
+        nxt[1:-1] = 0.25 * cx_vals[:-2] + 0.50 * cx_vals[1:-1] + 0.25 * cx_vals[2:]
+        nxt[0] = 0.70 * cx_vals[0] + 0.30 * cx_vals[1]
+        nxt[-1] = 0.70 * cx_vals[-1] + 0.30 * cx_vals[-2]
+        cx_vals = nxt
+    if float(np.max(np.abs(cx_vals))) < 0.002:
+        return
+    shifts = np.interp(pts_tj[:, 2], z_centers, cx_vals)
+    for v, sh in zip(bm.verts, shifts.tolist()):
+        v.co.x -= float(sh)
+
+
+def _detect_asymmetric_faces(bm, vehicle_kind: str, L_m: float, W_m: float, H_m: float) -> set[int]:
+    """Identify genuine asymmetric attachments (2W muffler/CVT/chain-guard, truck underframe tanks)."""
+    bm.faces.ensure_lookup_table()
+    if vehicle_kind in ("car", "bus") or len(bm.faces) < 40:
+        return set()
+
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    vecs_tj = [C_B2T @ v.co for v in bm.verts]
+    bm.verts.index_update()
+    tris_tj = [tuple(v.index for v in f.verts) for f in bm.faces if len(f.verts) >= 3]
+    if not tris_tj:
+        return set()
+    # Triangulate fan for BVHTree if any quad exists
+    tri_only = []
+    for f_vs in tris_tj:
+        if len(f_vs) == 3:
+            tri_only.append(f_vs)
+        else:
+            for k in range(1, len(f_vs) - 1):
+                tri_only.append((f_vs[0], f_vs[k], f_vs[k + 1]))
+    bvh = BVHTree.FromPolygons(vecs_tj, tri_only, all_triangles=True)
+
+    asym_ids: set[int] = set()
+    bm.faces.index_update()
+    bm.faces.ensure_lookup_table()
+    if vehicle_kind == "2w":
+        x_min = 0.065 if W_m < 0.65 else 0.095
+        y_max = 0.38 * H_m
+        z_max = -0.05 * L_m
+        d_thresh = 0.028 if W_m < 0.65 else 0.032
+        collar_x = 0.058 if W_m < 0.65 else 0.082
+        collar_y = 0.40 * H_m
+        collar_z = -0.02 * L_m
+        max_frac = 0.18
+    elif vehicle_kind == "truck":
+        x_min = 0.28 * W_m
+        y_max = min(0.28 * H_m, 0.92)
+        z_max = 0.18 * L_m
+        z_min = -0.22 * L_m
+        d_thresh = 0.055
+        collar_x = 0.24 * W_m
+        collar_y = min(0.30 * H_m, 0.96)
+        collar_z = 0.22 * L_m
+        max_frac = 0.12
+    else:  # 3w
+        x_min = 0.12
+        y_max = 0.32 * H_m
+        z_max = 0.10 * L_m
+        z_min = -0.46 * L_m
+        d_thresh = 0.040
+        collar_x = 0.10
+        collar_y = 0.34 * H_m
+        collar_z = 0.14 * L_m
+        max_frac = 0.15
+
+    for f in bm.faces:
+        c = C_B2T @ f.calc_center_median()
+        if abs(c.x) <= x_min or c.y >= y_max or c.z >= z_max:
+            continue
+        if vehicle_kind != "2w" and c.z <= z_min:
+            continue
+        mir_c = Vector((-c.x, c.y, c.z))
+        _, _, _, dist = bvh.find_nearest(mir_c, 1.5)
+        if dist is None or dist > d_thresh:
+            asym_ids.add(f.index)
+
+    if not asym_ids:
+        return set()
+    # Grow 1 ring strictly within the lateral asymmetric zone so mounting collars stay intact
+    grown = set(asym_ids)
+    for fi in asym_ids:
+        f = bm.faces[fi]
+        for e in f.edges:
+            for nf in e.link_faces:
+                if nf.index in grown:
+                    continue
+                nc = C_B2T @ nf.calc_center_median()
+                if abs(nc.x) > collar_x and nc.y < collar_y and nc.z < collar_z:
+                    if vehicle_kind != "truck" or nc.z > -0.25 * L_m:
+                        grown.add(nf.index)
+    # Never treat a large portion of the hull as asymmetric
+    if len(grown) > int(max_frac * len(bm.faces)):
+        return set()
+    return grown
+
+
+def taubin_smooth_bmesh(
+    bm,
+    *,
+    iters: int = 7,
+    lam: float = 0.50,
+    mu: float = -0.53,
+    feature_deg: float = 22.0,
+    lock_x0: bool = True,
+) -> None:
+    """Fast vectorized volume-preserving, feature-aware Taubin smoothing that erases clay bumps while keeping creases crisp."""
+    n_v = len(bm.verts)
+    if iters <= 0 or n_v < 12 or len(bm.edges) == 0:
+        return
+    bm.normal_update()
+    feat_rad = math.radians(feature_deg)
+    bm.edges.index_update()
+    bm.edges.ensure_lookup_table()
+    bm.verts.index_update()
+    bm.verts.ensure_lookup_table()
+
+    reg_u = []
+    reg_v = []
+    feat_u = []
+    feat_v = []
+    feat_deg_cnt = np.zeros(n_v, dtype=np.int32)
+    for e in bm.edges:
+        i0, i1 = e.verts[0].index, e.verts[1].index
+        is_f = len(e.link_faces) != 2 or e.calc_face_angle(0.0) >= feat_rad
+        if is_f:
+            feat_u.extend((i0, i1))
+            feat_v.extend((i1, i0))
+            feat_deg_cnt[i0] += 1
+            feat_deg_cnt[i1] += 1
+        else:
+            reg_u.extend((i0, i1))
+            reg_v.extend((i1, i0))
+
+    ru = np.asarray(reg_u, dtype=np.int32)
+    rv = np.asarray(reg_v, dtype=np.int32)
+    fu = np.asarray(feat_u, dtype=np.int32)
+    fv = np.asarray(feat_v, dtype=np.int32)
+
+    reg_deg = np.bincount(ru, minlength=n_v).astype(np.float64) if len(ru) else np.zeros(n_v, dtype=np.float64)
+    has_reg = (feat_deg_cnt == 0) & (reg_deg > 0)
+    f_ridge = feat_deg_cnt >= 2
+    f_corner = feat_deg_cnt == 1
+    f_cnt = np.maximum(feat_deg_cnt, 1).astype(np.float64)[:, None]
+    r_cnt = np.maximum(reg_deg, 1.0)[:, None]
+
+    is_x0 = np.array([lock_x0 and abs(v.co.x) <= 1.5e-4 for v in bm.verts], dtype=bool)
+    coords = np.array([[v.co.x, v.co.y, v.co.z] for v in bm.verts], dtype=np.float64)
+
+    for _ in range(iters):
+        for step_w in (lam, mu):
+            disp = np.zeros_like(coords)
+            if len(ru) and np.any(has_reg):
+                r_sum = np.zeros_like(coords)
+                np.add.at(r_sum, ru, coords[rv])
+                r_avg = r_sum / r_cnt
+                disp[has_reg] = step_w * (r_avg[has_reg] - coords[has_reg])
+            if len(fu):
+                f_sum = np.zeros_like(coords)
+                np.add.at(f_sum, fu, coords[fv])
+                f_avg = f_sum / f_cnt
+                if np.any(f_ridge):
+                    disp[f_ridge] = (step_w * 0.45) * (f_avg[f_ridge] - coords[f_ridge])
+                if np.any(f_corner):
+                    disp[f_corner] = (step_w * 0.20) * (f_avg[f_corner] - coords[f_corner])
+            coords = coords + disp
+            if np.any(is_x0):
+                coords[is_x0, 0] = 0.0
+
+    for vi, v in enumerate(bm.verts):
+        v.co.x = 0.0 if is_x0[vi] else float(coords[vi, 0])
+        v.co.y = float(coords[vi, 1])
+        v.co.z = float(coords[vi, 2])
+    bm.normal_update()
+
+
+def sharpen_creases_bmesh(bm, crease_deg: float = 28.0) -> None:
+    """Apply smooth shading across panels while splitting corner normals on crisp automotive creases."""
+    bm.normal_update()
+    lim = math.radians(crease_deg)
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and e.calc_face_angle(0.0) >= lim:
+            e.smooth = False
+        else:
+            e.smooth = True
+    bm.normal_update()
+
+
+def _mirror_weld_x0(bm, snap_tol: float = 2.5e-4) -> None:
+    """Slice bm at X=0 keeping x>=0, mirror +X to -X, weld seam verts, and recalculate normals."""
+    for v in bm.verts:
+        if abs(v.co.x) <= max(snap_tol, 1.5e-3):
+            v.co.x = 0.0
+    geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+    if geom:
+        bmesh.ops.bisect_plane(
+            bm,
+            geom=geom,
+            plane_co=Vector((0.0, 0.0, 0.0)),
+            plane_no=Vector((1.0, 0.0, 0.0)),
+            clear_inner=True,
+            dist=2e-4,
+        )
+    for v in bm.verts:
+        if abs(v.co.x) <= snap_tol:
+            v.co.x = 0.0
+    orig_verts = list(bm.verts)
+    orig_faces = list(bm.faces)
+    mir_map: dict[object, object] = {}
+    seam_verts = []
+    for v in orig_verts:
+        if abs(v.co.x) <= snap_tol:
+            seam_verts.append(v)
+        nv = bm.verts.new((-v.co.x, v.co.y, v.co.z))
+        mir_map[v] = nv
+        if abs(v.co.x) <= snap_tol:
+            seam_verts.append(nv)
+    for f in orig_faces:
+        vs = [mir_map[v] for v in reversed(f.verts)]
+        if len(set(vs)) >= 3:
+            try:
+                bm.faces.new(vs)
+            except ValueError:
+                pass
+    if seam_verts:
+        bmesh.ops.remove_doubles(bm, verts=seam_verts, dist=max(snap_tol * 1.4, 3e-4))
+    bmesh.ops.dissolve_degenerate(bm, dist=2e-4, edges=bm.edges)
+    # Never run recalc_face_normals on open cutout shells (it can flip cabs/canopies inside-out)
+    bm.normal_update()
+
+
+def _symmetrize_and_smooth_bmesh(
+    bm,
+    vehicle_kind: str,
+    dims_m: tuple[float, float, float],
+    target_tris: int,
+    *,
+    taubin_iters: int = 7,
+    crease_deg: float = 28.0,
+) -> tuple[object, object | None, list[Vector]]:
+    """Unbend Z-axis S-curve, average L/R warp, mirror/weld symmetric shell to X=0, and return bm_asym."""
+    L_m, W_m, H_m = [float(x) for x in dims_m]
+    _unbend_midline_bmesh(bm, vehicle_kind, L_m, W_m, H_m)
+    asym_ids = _detect_asymmetric_faces(bm, vehicle_kind, L_m, W_m, H_m)
+
+    bm.faces.index_update()
+    bm.verts.index_update()
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    sym_verts: set[int] = set()
+    asym_verts: set[int] = set()
+    for f in bm.faces:
+        tgt = asym_verts if f.index in asym_ids else sym_verts
+        for v in f.verts:
+            tgt.add(v.index)
+    boundary_vert_ids = sym_verts & asym_verts
+
+    # 2 damped L/R midpoint-morph passes on sym_faces before cutting at X=0 (prevents split/double emblems)
+    sym_tris = []
+    for f in bm.faces:
+        if f.index in asym_ids or len(f.verts) < 3:
+            continue
+        vis = [v.index for v in f.verts]
+        for k in range(1, len(vis) - 1):
+            sym_tris.append((vis[0], vis[k], vis[k + 1]))
+
+    if sym_tris:
+        b2t3 = C_B2T.to_3x3()
+        max_match_d = max(0.18, 0.22 * W_m)
+        for damp in (0.65, 1.0):
+            bm.normal_update()
+            vecs_tj = [C_B2T @ v.co for v in bm.verts]
+            sym_bvh = BVHTree.FromPolygons(vecs_tj, sym_tris, all_triangles=True)
+            deltas: dict[int, Vector] = {}
+            for vi in sym_verts:
+                v = bm.verts[vi]
+                pt_tj = vecs_tj[vi]
+                n_tj = b2t3 @ v.normal
+                if n_tj.length > 1e-6:
+                    n_tj.normalize()
+                mir_tj = Vector((-pt_tj.x, pt_tj.y, pt_tj.z))
+                loc, n_hit, _, dist = sym_bvh.find_nearest(mir_tj, max_match_d)
+                if loc is None or dist > max_match_d * 0.85:
+                    continue
+                n_mir = Vector((-n_hit.x, n_hit.y, n_hit.z))
+                if n_tj.length > 1e-6 and n_mir.length > 1e-6 and n_tj.dot(n_mir) < 0.25:
+                    continue
+                tgt_tj = 0.5 * (pt_tj + Vector((-loc.x, loc.y, loc.z)))
+                if abs(pt_tj.x) < 0.004:
+                    tgt_tj.x = 0.0
+                elif pt_tj.x * tgt_tj.x <= 0.0:
+                    tgt_tj.x = math.copysign(0.002, pt_tj.x)
+                deltas[vi] = damp * (C_T2B @ tgt_tj - v.co)
+            for vi, d in deltas.items():
+                bm.verts[vi].co += d
+            # Smoothly propagate boundary delta into attached asymmetric exhaust/tanks so roots never tear
+            if boundary_vert_ids and deltas:
+                ring_d: dict[int, Vector] = {vi: deltas[vi] for vi in boundary_vert_ids if vi in deltas}
+                visited_a = set(ring_d)
+                cur_ring = list(ring_d)
+                for weight in (0.55, 0.25, 0.10):
+                    nxt_ring = []
+                    for vi in cur_ring:
+                        base_d = ring_d[vi]
+                        for e in bm.verts[vi].link_edges:
+                            ov = e.other_vert(bm.verts[vi]).index
+                            if ov in asym_verts and ov not in visited_a:
+                                visited_a.add(ov)
+                                bm.verts[ov].co += base_d * weight
+                                ring_d[ov] = base_d
+                                nxt_ring.append(ov)
+                    cur_ring = nxt_ring
+
+    # Extract asymmetric faces into separate bmesh + record seam boundary positions before bisect/mirror
+    bm_asym = None
+    seam_pts_bl: list[Vector] = []
+    if asym_ids:
+        bm_asym = bmesh.new()
+        av_map: dict[int, object] = {}
+        for f in bm.faces:
+            if f.index not in asym_ids:
+                continue
+            new_vs = []
+            for v in f.verts:
+                if v.index not in av_map:
+                    nv = bm_asym.verts.new(v.co)
+                    av_map[v.index] = nv
+                    if v.index in boundary_vert_ids:
+                        seam_pts_bl.append(v.co.copy())
+                new_vs.append(av_map[v.index])
+            if len(set(new_vs)) >= 3:
+                try:
+                    bm_asym.faces.new(new_vs)
+                except ValueError:
+                    pass
+        del_asym = [f for f in bm.faces if f.index in asym_ids]
+        bmesh.ops.delete(bm, geom=del_asym, context="FACES")
+        orphan_v = [v for v in bm.verts if not v.link_faces]
+        if orphan_v:
+            bmesh.ops.delete(bm, geom=orphan_v, context="VERTS")
+
+    _mirror_weld_x0(bm, snap_tol=2.5e-4)
+    # Light pre-decimate Taubin stabilizes surface before collapse; full panel smoothing runs post-decimate
+    taubin_smooth_bmesh(bm, iters=2, lam=0.35, mu=-0.37, feature_deg=22.0, lock_x0=True)
+
+    if bm_asym is not None and len(bm_asym.faces) > 0:
+        bm_asym.normal_update()
+        taubin_smooth_bmesh(bm_asym, iters=2, lam=0.35, mu=-0.37, feature_deg=24.0, lock_x0=False)
+
+    return bm, bm_asym, seam_pts_bl
+
+
+def _merge_asym_back(bm, bm_asym, seam_pts_bl: list[Vector]) -> None:
+    """Stitch genuine non-overlapping asymmetric attachments onto smoothed symmetric shell."""
+    if bm_asym is None or len(bm_asym.faces) == 0:
+        return
+    # Prune any bm_asym faces that lie flush on top of the final symmetric shell (prevents Z-fighting patches)
+    bm.verts.index_update()
+    bm.verts.ensure_lookup_table()
+    sym_vecs = [v.co for v in bm.verts]
+    sym_tris = []
+    for f in bm.faces:
+        vis = [v.index for v in f.verts]
+        for k in range(1, len(vis) - 1):
+            sym_tris.append((vis[0], vis[k], vis[k + 1]))
+    if sym_tris:
+        sym_bvh = BVHTree.FromPolygons(sym_vecs, sym_tris, all_triangles=True)
+        overlap_f = []
+        for af in bm_asym.faces:
+            c = af.calc_center_median()
+            if any((c - sp).length < 0.020 for sp in seam_pts_bl):
+                continue
+            _, _, _, cd = sym_bvh.find_nearest(c, 0.03)
+            if cd is not None and cd < 0.015:
+                vds = [sym_bvh.find_nearest(v.co, 0.03)[3] for v in af.verts]
+                if all(d is not None and d < 0.016 for d in vds):
+                    overlap_f.append(af)
+        if overlap_f:
+            bmesh.ops.delete(bm_asym, geom=overlap_f, context="FACES")
+            orphan_a = [v for v in bm_asym.verts if not v.link_faces]
+            if orphan_a:
+                bmesh.ops.delete(bm_asym, geom=orphan_a, context="VERTS")
+        if len(bm_asym.faces) == 0:
+            bm_asym.free()
+            return
+
+    sym_coords = [v.co for v in bm.verts]
+    bm_v_map: dict[object, object] = {}
+    weld_verts = []
+    for av in bm_asym.verts:
+        pos = av.co.copy()
+        is_seam = any((pos - sp).length < 1e-4 for sp in seam_pts_bl)
+        if is_seam and sym_coords:
+            best_v = min(sym_coords, key=lambda p: (p - pos).length_squared)
+            if (best_v - pos).length < 0.025:
+                pos = best_v.copy()
+        nv = bm.verts.new(pos)
+        bm_v_map[av] = nv
+        if is_seam:
+            weld_verts.append(nv)
+    for af in bm_asym.faces:
+        vs = [bm_v_map[v] for v in af.verts]
+        if len(set(vs)) >= 3:
+            try:
+                bm.faces.new(vs)
+            except ValueError:
+                pass
+    bm_asym.free()
+    if weld_verts:
+        w_coords = [v.co for v in weld_verts]
+        near_sym = [
+            v for v in bm.verts
+            if v not in weld_verts and any((v.co - wc).length < 5e-4 for wc in w_coords)
+        ]
+        if near_sym:
+            bmesh.ops.remove_doubles(bm, verts=weld_verts + near_sym, dist=5e-4)
+
+
 def clean_smooth_decimate(
     obj,
     del_mask_fn,
@@ -386,8 +927,13 @@ def clean_smooth_decimate(
     smooth_iters: int = 2,
     smooth_factor: float = 0.35,
     bisect_planes=None,
+    *,
+    sym_kind: str | None = None,
+    dims_m: tuple[float, float, float] | None = None,
+    taubin_iters: int = 7,
+    crease_deg: float = 28.0,
 ) -> None:
-    """Strip unwanted polygons, smooth surface ripples, decimate cleanly, and bisect straight door/trunk seams."""
+    """Strip unwanted polygons, enforce X=0 symmetry & feature-preserving Taubin smoothing, decimate, and sharpen creases."""
     me = obj.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -426,22 +972,46 @@ def clean_smooth_decimate(
         if drop_shards and len(drop_shards) < tot_f:
             bmesh.ops.delete(bm, geom=drop_shards, context="FACES")
 
-    for _ in range(smooth_iters):
-        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=smooth_factor, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm_asym = None
+    seam_pts_bl: list[Vector] = []
+    if sym_kind is not None and dims_m is not None and len(bm.faces) >= 40:
+        bm, bm_asym, seam_pts_bl = _symmetrize_and_smooth_bmesh(
+            bm, sym_kind, dims_m, target_tris, taubin_iters=taubin_iters, crease_deg=crease_deg
+        )
+    else:
+        for _ in range(smooth_iters):
+            bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=smooth_factor, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(me)
     bm.free()
 
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
-    if len(me.polygons) > target_tris:
+    asym_f_cnt = len(bm_asym.faces) if bm_asym is not None else 0
+    sym_target = max(200, target_tris - asym_f_cnt)
+    if len(me.polygons) > sym_target:
         dec = obj.modifiers.new("Dec", "DECIMATE")
-        dec.ratio = float(target_tris) / max(1, len(me.polygons))
+        dec.ratio = float(sym_target) / max(1, len(me.polygons))
         dec.use_collapse_triangulate = True
+        if sym_kind is not None:
+            dec.use_symmetry = True
+            dec.symmetry_axis = "X"
         bpy.ops.object.modifier_apply(modifier=dec.name)
 
     bm = bmesh.new()
     bm.from_mesh(me)
+    if sym_kind is not None:
+        # Enforce exact X=0 symmetry AFTER Decimate, then run feature-preserving Taubin smoothing on clean low-poly mesh
+        _mirror_weld_x0(bm, snap_tol=3e-4)
+        is_thin_bike = (sym_kind == "2w") and (dims_m is not None and float(dims_m[1]) < 0.65)
+        t_iters = min(3, taubin_iters) if is_thin_bike else max(5, taubin_iters)
+        t_lam = 0.36 if is_thin_bike else 0.52
+        t_mu = -0.38 if is_thin_bike else -0.54
+        taubin_smooth_bmesh(bm, iters=t_iters, lam=t_lam, mu=t_mu, feature_deg=22.0, lock_x0=True)
+        # Re-lock exact X=0 mirror identity after floating-point Taubin passes
+        _mirror_weld_x0(bm, snap_tol=3e-4)
+    if bm_asym is not None:
+        _merge_asym_back(bm, bm_asym, seam_pts_bl)
     if bisect_planes:
         for pt_tj, no_tj in bisect_planes:
             pt_bl = C_T2B @ pt_tj
@@ -449,9 +1019,12 @@ def clean_smooth_decimate(
             geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
             bmesh.ops.bisect_plane(bm, geom=geom, plane_co=pt_bl, plane_no=no_bl, dist=1e-4)
     bmesh.ops.triangulate(bm, faces=bm.faces)
-    for f in bm.faces:
-        f.smooth = True
-    bm.normal_update()
+    if sym_kind is not None:
+        sharpen_creases_bmesh(bm, crease_deg=crease_deg)
+    else:
+        for f in bm.faces:
+            f.smooth = True
+        bm.normal_update()
     bm.to_mesh(me)
     bm.free()
     me.update()
@@ -529,7 +1102,7 @@ def _sample_paintpbr_maps(
     su = np.zeros(len(ys), dtype=np.float32)
     sv = np.zeros(len(ys), dtype=np.float32)
     hit_ok = np.zeros(len(ys), dtype=bool)
-    max_d = 0.08
+    max_d = 0.14
     for idx, pt in enumerate(P[ys, xs]):
         loc, _, fi, dist = bvh.find_nearest(Vector((float(pt[0]), float(pt[1]), float(pt[2]))), max_d)
         if fi is None:
@@ -1374,18 +1947,13 @@ def build_car_photoreal(
             fit_params["dz"] = dz
 
     _center_symmetry_x(fitted_tj, H_m, L_m, fit_params, y_lo_frac=0.35, y_hi_frac=0.72, max_shift=0.09)
+    refine_symmetry_pose(fitted_tj, L_m, W_m, H_m, fit_params, vehicle_kind="car")
 
     full_lo = fitted_tj.min(axis=0)
     full_hi = fitted_tj.max(axis=0)
     for i, v in enumerate(obj.data.vertices):
         v.co = C_T2B @ Vector(fitted_tj[i].tolist())
     obj.data.update()
-
-    # Prune ALL procedural interior struts/pillars poking outside or grazing the AI hull
-    hull_tris = [tuple(p.vertices) for p in obj.data.polygons if len(p.vertices) == 3]
-    pruned = _prune_interior_protrusions(B, fitted_tj, hull_tris, margin_m=0.026)
-    if pruned:
-        print(f"  [{vid}] pruned {pruned} poking interior faces", flush=True)
 
     # Record procedural door/trunk boxes and strip ALL procedural outer door/window shells & frame struts
     door_boxes: dict[str, tuple[list[float], list[float]]] = {}
@@ -1417,9 +1985,9 @@ def build_car_photoreal(
                     if max(c[0], c[1], c[2]) > 0.30:
                         it_part.fc[fi] = (c[0] * 0.36, c[1] * 0.36, c[2] * 0.36, c[3], c[4])
 
-    # Tuck procedural wheels symmetrically inside AI fender lips with zero outer protrusion
     half_w_by_name = {w["name"]: _wheel_half_width_from_asset(w) for w in B.wheels}
-    fender_limit = _tuck_wheels_to_fenders(
+    # Pre-tuck wheel centers for initial wheel-well cutout radius, then re-tuck against exact symmetrized hull below
+    _tuck_wheels_to_fenders(
         B, fitted_tj, hw, y_belt_est=y_belt, clearance_m=0.024, max_inward=0.26, min_x_frac=0.40, pair_axles=True
     )
 
@@ -1481,10 +2049,30 @@ def build_car_photoreal(
         obj,
         _in_wheel_well,
         target_tris=26000,
-        smooth_iters=2,
-        smooth_factor=0.30,
         bisect_planes=bisect_planes,
+        sym_kind="car",
+        dims_m=(L_m, W_m, H_m),
+        taubin_iters=7,
+        crease_deg=28.0,
     )
+    sym_hull_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
+    sym_hull_tris = [tuple(p.vertices) for p in obj.data.polygons if len(p.vertices) == 3]
+    if len(sym_hull_tj) >= 40:
+        fitted_tj = sym_hull_tj
+        hw_sym = max(abs(float(sym_hull_tj[:, 0].min())), abs(float(sym_hull_tj[:, 0].max())))
+        full_lo[0] = -hw_sym
+        full_hi[0] = hw_sym
+        y_belt = _detect_beltline_y(sym_hull_tj, hw, H_m, door_boxes)
+        if H_m >= 2.15:
+            y_belt = min(y_belt, H_m * 0.52)
+    pruned = _prune_interior_protrusions(B, sym_hull_tj, sym_hull_tris, margin_m=0.026)
+    if pruned:
+        print(f"  [{vid}] pruned {pruned} poking interior faces", flush=True)
+    fender_limit = _tuck_wheels_to_fenders(
+        B, sym_hull_tj, hw, y_belt_est=y_belt, clearance_m=0.024, max_inward=0.26, min_x_frac=0.40, pair_axles=True
+    )
+    wheel_wells = [(w["pos"], w["r"]) for w in B.wheels]
+    max_wy = max((wp[1] + r for wp, r in wheel_wells), default=0.72)
     n_it_before = len(B.parts["interior"].F) if B.parts.get("interior") is not None else 0
     _append_wheel_well_liners(B, wheel_wells, half_w_by_name, fender_limit, hw)
     if B.parts.get("interior") is not None and len(B.parts["interior"].F) > n_it_before:
@@ -1976,11 +2564,15 @@ def build_2w_photoreal(
     fitted_tj, orient_sc, fit_params = auto_orient_and_fit(
         verts_tj, views_dir, (L_m, W_m, H_m), height_override=h_ov, return_fit=True
     )
-    if orient_sc < 0.45:
-        print(f"  [SKIP] {vid} orient_score={orient_sc:.3f} < 0.45 -> keeping procedural clearcoat", flush=True)
+    min_orient = 0.36 if is_bicycle else 0.45
+    if orient_sc < min_orient:
+        print(f"  [SKIP] {vid} orient_score={orient_sc:.3f} < {min_orient:.2f} -> keeping procedural clearcoat", flush=True)
         bpy.data.objects.remove(obj, do_unlink=True)
         build_2w(B, sp)
         return
+
+    # Refine 3D yaw/roll/X symmetry on upper 2W fairing/spine before wheelbase & blob cuts
+    refine_symmetry_pose(fitted_tj, L_m, W_m, H_m, fit_params, vehicle_kind="2w")
 
     build_2w(B, sp)
     wf = next(w for w in B.wheels if w["name"] == "wheel_f")
@@ -2102,42 +2694,20 @@ def build_2w_photoreal(
             return True
         return False
 
-    clean_smooth_decimate(obj, _in_2w_blobs, target_tris=22000, smooth_iters=2, smooth_factor=0.30)
-    if len(obj.data.vertices) >= 40:
-        # Re-center 2W body envelope + mid-spine cleanly around x=0 after crank/kickstand/exhaust bias stripping
-        post_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
-        dx_env = 0.5 * (float(post_tj[:, 0].min()) + float(post_tj[:, 0].max()))
-        spine_m = (post_tj[:, 1] >= H_m * 0.38) & (post_tj[:, 1] <= H_m * 0.86) & (np.abs(post_tj[:, 2]) <= L_m * 0.40)
-        dx_sp = float(np.median(post_tj[spine_m, 0])) if int(np.sum(spine_m)) >= 30 else dx_env
-        if has_legshield:
-            # Balance flared legshield centering with overall body envelope so asymmetric exhaust stays within x_bias <= 25mm
-            dx_env_only = max(-0.06, min(0.06, dx_env))
-            ls_m = (post_tj[:, 1] >= 0.25) & (post_tj[:, 1] <= 0.72) & (post_tj[:, 2] >= 0.18) & (post_tj[:, 2] <= 0.48)
-            if int(np.sum(ls_m)) >= 40:
-                dx_ls = max(-0.06, min(0.06, 0.5 * (float(post_tj[ls_m, 0].min()) + float(post_tj[ls_m, 0].max()))))
-                dx_b = 0.40 * dx_ls + 0.60 * dx_env_only
-            else:
-                dx_b = 0.82 * dx_env + 0.18 * dx_sp
-            post_x_sum = float(post_tj[:, 0].min() + post_tj[:, 0].max())
-            # Ensure |min_x + max_x - 2*dx_b| <= 0.024m
-            lo_b = 0.5 * (post_x_sum - 0.024)
-            hi_b = 0.5 * (post_x_sum + 0.024)
-            dx_b = max(lo_b, min(hi_b, dx_b))
-        elif is_bicycle:
-            dx_b = max(-0.06, min(0.06, 0.75 * dx_env + 0.25 * dx_sp))
-        elif abs(dx_env) > 0.010:
-            dx_b = max(-0.06, min(0.06, 0.82 * dx_env + 0.18 * dx_sp))
-        else:
-            dx_b = 0.0
-        if abs(dx_b) > 0.0015:
-            post_tj[:, 0] -= dx_b
-            fit_params["dx_sym"] = float(fit_params.get("dx_sym", 0.0)) - dx_b
-            for vi, v in enumerate(obj.data.vertices):
-                v.co = C_T2B @ Vector(post_tj[vi].tolist())
-            obj.data.update()
-            # Preserve unstripped full_lo/full_hi Y/Z/X extents matching 6-view input photos; only apply dx_b shift
-            full_lo[0] -= dx_b
-            full_hi[0] -= dx_b
+    clean_smooth_decimate(
+        obj,
+        _in_2w_blobs,
+        target_tris=22000,
+        sym_kind="2w",
+        dims_m=(L_m, W_m, H_m),
+        taubin_iters=6,
+        crease_deg=34.0,
+    )
+    post_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32) if len(obj.data.vertices) >= 40 else fitted_tj
+    # Keep X projection span symmetric around x=0 matching front.png handlebar width
+    half_span_2w = 0.5 * float(full_hi[0] - full_lo[0])
+    full_lo[0] = -half_span_2w
+    full_hi[0] = half_span_2w
 
     # Bridge scooter steering-stem gap cleanly between AI apron neck and procedural upper handlebars
     st_asset = B.parts.get("steer")
@@ -2409,13 +2979,9 @@ def build_heavy3w_photoreal(
         base_fn(B, sp)
         return
     base_fn(B, sp)
+    hw_kind = "3w" if not is_heavy else ("bus" if is_bus_hw else "truck")
     _center_symmetry_x(fitted_tj, H_m, L_m, fit_params, y_lo_frac=0.22, y_hi_frac=0.82, z_frac=0.46, max_shift=0.10)
-    # Balance outer envelope symmetry (e.g. single-side heavy mirror spikes on dump trucks) cleanly
-    if is_heavy and len(fitted_tj) >= 100:
-        x_env = 0.5 * (float(fitted_tj[:, 0].min()) + float(fitted_tj[:, 0].max()))
-        if 0.015 < abs(x_env) < 0.065:
-            fitted_tj[:, 0] -= x_env
-            fit_params["dx_sym"] = float(fit_params.get("dx_sym", 0.0)) - x_env
+    refine_symmetry_pose(fitted_tj, L_m, W_m, eff_H_hw, fit_params, vehicle_kind=hw_kind)
     full_lo = fitted_tj.min(axis=0)
     full_hi = fitted_tj.max(axis=0)
     for i, v in enumerate(obj.data.vertices):
@@ -2537,9 +3103,32 @@ def build_heavy3w_photoreal(
                 return True
         return False
 
-    clean_smooth_decimate(obj, _in_wheels, target_tris=24000, smooth_iters=1, smooth_factor=0.25)
+    clean_smooth_decimate(
+        obj,
+        _in_wheels,
+        target_tris=24000,
+        sym_kind=hw_kind,
+        dims_m=(L_m, W_m, eff_H_hw),
+        taubin_iters=7,
+        crease_deg=28.0,
+    )
     hull_verts_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
     hull_tris = [tuple(p.vertices) for p in obj.data.polygons if len(p.vertices) == 3]
+    if len(hull_verts_tj) >= 40:
+        hw_sym_h = max(abs(float(hull_verts_tj[:, 0].min())), abs(float(hull_verts_tj[:, 0].max())))
+        full_lo[0] = -hw_sym_h
+        full_hi[0] = hw_sym_h
+        _tuck_wheels_to_fenders(
+            B,
+            hull_verts_tj,
+            hw_h,
+            y_belt_est=H_m * 0.80,
+            clearance_m=0.018,
+            max_inward=0.16,
+            min_x_frac=0.45,
+            pair_axles=True,
+            is_heavy=is_heavy,
+        )
     if "glass" in B.parts:
         B.parts["glass"].F = []
     for ph in B.pivots:

@@ -129,6 +129,76 @@ def _c2_cubic_spline(knots):
     return _eval
 
 
+def _pchip_cubic_spline(knots):
+    """Build a C1 shape-preserving Fritsch-Carlson cubic Hermite spline evaluator `(y, dy/dz)` with zero overshoot."""
+    pts = sorted(((float(z), float(y)) for z, y in knots), key=lambda p: p[0])
+    n = len(pts) - 1
+    if n <= 0:
+        y0 = pts[0][1] if pts else 0.0
+        return lambda _z: (y0, 0.0)
+    if n == 1:
+        z0, y0 = pts[0]
+        z1, y1 = pts[1]
+        dz = max(1e-6, z1 - z0)
+        m = (y1 - y0) / dz
+        return lambda z: (y0 + _clamp((z - z0) / dz, 0.0, 1.0) * (y1 - y0), m)
+
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    h = [max(1e-5, xs[i + 1] - xs[i]) for i in range(n)]
+    delta = [(ys[i + 1] - ys[i]) / h[i] for i in range(n)]
+    d = [0.0] * (n + 1)
+    for k in range(1, n):
+        if delta[k - 1] * delta[k] > 0.0:
+            w1 = 2.0 * h[k] + h[k - 1]
+            w2 = h[k] + 2.0 * h[k - 1]
+            d[k] = (w1 + w2) / (w1 / delta[k - 1] + w2 / delta[k])
+
+    def _end_slope(h0, h1, d0, d1):
+        val = ((2.0 * h0 + h1) * d0 - h0 * d1) / (h0 + h1) if (h0 + h1) > 1e-8 else d0
+        if val * d0 <= 0.0:
+            return 0.0
+        if (d0 * d1 <= 0.0) and (abs(val) > 3.0 * abs(d0)):
+            return 3.0 * d0
+        return val
+
+    d[0] = _end_slope(h[0], h[1], delta[0], delta[1]) if n >= 2 else delta[0]
+    d[n] = _end_slope(h[n - 1], h[n - 2], delta[n - 1], delta[n - 2]) if n >= 2 else delta[n - 1]
+
+    def _eval(z):
+        if z <= xs[0]:
+            return ys[0], d[0]
+        if z >= xs[n]:
+            return ys[n], d[n]
+        lo, hi = 0, n - 1
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if xs[mid] <= z:
+                lo = mid
+            else:
+                hi = mid - 1
+        i = lo
+        hi_len = h[i]
+        t = (z - xs[i]) / hi_len
+        t2 = t * t
+        t3 = t2 * t
+        y = (
+            (2.0 * t3 - 3.0 * t2 + 1.0) * ys[i]
+            + (t3 - 2.0 * t2 + t) * hi_len * d[i]
+            + (-2.0 * t3 + 3.0 * t2) * ys[i + 1]
+            + (t3 - t2) * hi_len * d[i + 1]
+        )
+        dy = (
+            (6.0 * t2 - 6.0 * t) * ys[i]
+            + (3.0 * t2 - 4.0 * t + 1.0) * hi_len * d[i]
+            + (-6.0 * t2 + 6.0 * t) * ys[i + 1]
+            + (3.0 * t2 - 2.0 * t) * hi_len * d[i + 1]
+        ) / hi_len
+        return y, dy
+
+    return _eval
+
+
 def _car_profile(sp):
     """Derive brand- and model-specific sculptural, greenhouse, and trim traits to eliminate clone groups."""
     vid = sp["id"]
@@ -626,8 +696,12 @@ def _car_layout(sp):
     # Front nose height (sloped hood drop for sleek automotive proportions)
     if st.get("wedge"):
         base_nose_r = 0.52
-    elif body == "supercar" or st.get("grille") in ("porsche_low", "ferrari_wide", "lambo_y"):
+    elif body == "supercar" or (body in ("coupe", "roadster") and st.get("grille") in ("porsche_low", "ferrari_wide", "lambo_y")):
         base_nose_r = 0.58
+    elif st.get("grille") == "porsche_low" and body in ("sedan", "hatch", "wagon", "crossover"):
+        base_nose_r = 0.68
+    elif st.get("grille") == "porsche_low" and body in ("suv", "mini_suv"):
+        base_nose_r = 0.78
     elif body in ("sedan", "hatch", "coupe", "roadster", "wagon", "crossover"):
         base_nose_r = 0.74
     elif body in ("suv", "mini_suv", "pickup", "mpv"):
@@ -1117,7 +1191,7 @@ def _fastback_c2_fn(lay):
             (z_m2, _belt_y_at(lay, z_m2) + 0.010),
             (z_rear, y_lip + duck),
         ]
-    fn = _c2_cubic_spline(knots)
+    fn = _pchip_cubic_spline(knots)
     lay["_fastback_c2"] = fn
     return fn
 
@@ -1384,7 +1458,7 @@ def _surface_x_at(lay, z, y):
     return _flank_x_at_y(lay, z, y)
 
 
-def _make_side_panel(lay, sx, z_pts, y_lo_fn, y_hi_fn, thick=0.040, inset_ends=0.0, front_z_warp=None, pocket=None, side_scoop=None):
+def _make_side_panel(lay, sx, z_pts, y_lo_fn, y_hi_fn, thick=0.040, inset_ends=0.0, front_z_warp=None, pocket=None, side_scoop=None, out_off=0.0):
     """Build watertight sculpted side body/door/quarter panel with optional handle pocket or deep recessed side air-intake scoop."""
     secs = []
     nz = len(z_pts)
@@ -1393,6 +1467,9 @@ def _make_side_panel(lay, sx, z_pts, y_lo_fn, y_hi_fn, thick=0.040, inset_ends=0
         y1 = max(y0 + 0.045, y_hi_fn(z))
         tuck = inset_ends if (iz == 0 or iz == nz - 1) and nz >= 3 else 0.0
         prof_pts = _side_profile_pts(lay, z, y0, y1, tuck=tuck)
+        if out_off != 0.0 and prof_pts:
+            hw_max = lay["W"] * 0.5 - 0.002
+            prof_pts = [(min(hw_max, max(0.06, px + out_off)), py) for px, py in prof_pts]
         if prof_pts and pocket is not None:
             p_zh, p_yh, p_zw, p_y_lo, p_y_hi, p_depth = pocket
             extra_ys = (p_yh - p_y_lo, p_yh - p_y_lo * 0.55, p_yh, p_yh + p_y_hi * 0.55, p_yh + p_y_hi)
@@ -2045,11 +2122,27 @@ def _build_grille(b, lay, y_ctr, w_max, h_max):
             bx = i * gw * 0.088
             b.add(box(0.012, gh * 0.80, 0.016), "chrome", M(bx, y_ctr, _nose_z_at_x(lay, bx) + 0.026, 0, _nose_yaw_at_x(lay, bx)), flat=True)
     elif gr in ("porsche_low", "ferrari_wide", "lambo_y"):
-        _backing(gw * 0.94, gh * 0.54, y=y_ctr - gh * 0.24)
-        if gr == "lambo_y":
-            for sx in (1, -1):
-                lx_y = sx * gw * 0.36
-                b.add(box(gw * 0.24, 0.024, 0.018), "plastic_black", M(lx_y, y_ctr - gh * 0.16, _nose_z_at_x(lay, lx_y) + 0.012, 0, _nose_yaw_at_x(lay, lx_y), sx * 0.42), flat=True)
+        if gr == "porsche_low" and lay["body"] in ("suv", "sedan"):
+            y_no_p = lay["y_nose"]
+            y_air_p = _clamp(y_ctr - gh * 0.48, lay["h0"] + 0.125, lay["h0"] + 0.195)
+            if lay["body"] == "suv":
+                _backing(gw * 0.90, gh * 0.44, y=y_ctr - gh * 0.28, z=zf_c - 0.010)
+                for k_sl in (-0.36, -0.20):
+                    _hbar(gw * 0.84, 0.012, y_ctr + gh * k_sl, z_rel=-0.001, mat="steel_dark", thick=0.010)
+            y_em = _clamp(y_ctr + gh * 0.34, y_air_p + 0.10, y_no_p - 0.036)
+            dy_em = max(0.06, y_no_p - y_air_p)
+            t_em = _clamp((y_em - y_air_p) / dy_em, 0.0, 1.0)
+            n_top = -0.052 if (not lay["is_boxy"] and not lay["is_cabover"]) else -0.022
+            n_mid = -0.020 if (not lay["is_boxy"] and not lay["is_cabover"]) else -0.012
+            z_off_em = _lerp(0.004, n_mid, t_em / 0.55) if t_em <= 0.55 else _lerp(n_mid, n_top, (t_em - 0.55) / 0.45)
+            dz_dy_em = ((n_mid - 0.004) / (0.55 * dy_em)) if t_em <= 0.55 else ((n_top - n_mid) / (0.45 * dy_em))
+            _add_brand_emblem(b, lay["brand"], 0.0, y_em, zf_0 + z_off_em + 0.016, pitch=atan2(dz_dy_em, 1.0), scale=0.84)
+        else:
+            _backing(gw * 0.94, gh * 0.54, y=y_ctr - gh * 0.24)
+            if gr == "lambo_y":
+                for sx in (1, -1):
+                    lx_y = sx * gw * 0.36
+                    b.add(box(gw * 0.24, 0.024, 0.018), "plastic_black", M(lx_y, y_ctr - gh * 0.16, _nose_z_at_x(lay, lx_y) + 0.012, 0, _nose_yaw_at_x(lay, lx_y), sx * 0.42), flat=True)
     elif gr in ("uaz_slat", "vert_slat"):
         _backing(gw * 0.84, gh * 0.88, mat="paint" if gr == "uaz_slat" else "plastic_black")
         n_sl = 5 if lay["prof"]["is_bj212"] else (7 if gr == "uaz_slat" else 6)
@@ -3252,7 +3345,11 @@ def _build_body_shell(B, lay, ap):
                 z_off = _lerp(0.004, nose_mid_z, lvl_t / 0.55)
             else:
                 z_off = _lerp(nose_mid_z, nose_top_z, (lvl_t - 0.55) / 0.45)
-            z_edge = max(z_f_arch_end + 0.02, _nose_z_at_x(lay, ax) + z_off)
+            chin_wrap = 0.0
+            if (not lay["is_boxy"]) and (not lay["is_cabover"]) and (not prof["is_m3"]) and (not prof["is_x6"]) and (not prof["is_huracan"]) and py < y_air_top:
+                t_below = _clamp((y_air_top - py) / max(0.05, y_air_top - h0), 0.0, 1.0)
+                chin_wrap = -0.014 * (0.35 + 0.65 * t_below)
+            z_edge = max(z_f_arch_end + 0.02, _nose_z_at_x(lay, ax) + z_off + chin_wrap)
             return _lerp(z_f_arch_end, z_edge, u_w)
 
         for sx in (1, -1):
@@ -3338,9 +3435,11 @@ def _build_body_shell(B, lay, ap):
             elif is_bmw_hero:
                 # Contoured hood wrap downward at leading edge + subtle central V-spine above kidneys
                 wrap_drop = 0.016 * ((1.0 - _clamp(u_h / 0.24, 0.0, 1.0)) ** 1.3) * (1.0 - 0.45 * ax * ax)
-                py = yb + (crown + 0.012 if ax < 0.1 else crown * 0.85 if ax < 0.55 else crown * 0.42 if ax < 0.85 else 0.0) - wrap_drop
+                dome_y = crown * (1.0 - 0.86 * (ax ** 1.75)) + 0.010 * ((1.0 - _clamp(ax / 0.35, 0.0, 1.0)) ** 2)
+                py = yb + dome_y - wrap_drop
             else:
-                py = yb + (crown + 0.012 if ax < 0.1 else crown * 0.85 if ax < 0.55 else crown * 0.42 if ax < 0.85 else 0.0)
+                dome_y = crown * (1.0 - 0.86 * (ax ** 1.75)) + 0.010 * ((1.0 - _clamp(ax / 0.35, 0.0, 1.0)) ** 2)
+                py = yb + dome_y
             if prof["is_bj212"] and ax < 0.7:
                 py += 0.032
             if u_h >= 0.999:
@@ -3452,12 +3551,13 @@ def _build_body_shell(B, lay, ap):
 
         # Continuous sculpted lower bumper wrapping cheeks seamlessly into central air-dam + enclosed deep BMW/Huracan air curtains
         lb_grid = []
-        for lvl_t, x_lvl, y_v, z_cheek, z_recess in (
-            (1.0, xf2 - 0.004, y_air_top + 0.004, 0.005, -0.018),
-            (0.68, _lerp(xf1, xf2, 0.58) - 0.005, _lerp(h0 + 0.054, y_air_top + 0.004, 0.68), 0.006, -0.024),
-            (0.34, _lerp(xf0, xf1, 0.68) - 0.008, _lerp(h0 + 0.054, y_air_top + 0.004, 0.34), 0.005, -0.022),
-            (0.0, xf0 - 0.012, h0 + 0.054, 0.003, -0.014),
+        for lvl_t, y_v, z_cheek, z_recess in (
+            (1.0, y_air_top + 0.004, 0.005, -0.022),
+            (0.68, _lerp(h0 + 0.054, y_air_top + 0.004, 0.68), 0.006, -0.026),
+            (0.34, _lerp(h0 + 0.054, y_air_top + 0.004, 0.34), 0.005, -0.024),
+            (0.0, h0 + 0.054, 0.003, -0.020),
         ):
+            x_lvl = max(0.30, _flank_x_at_y(lay, z_front, y_v) - 0.004)
             row = []
             v_env = sin(lvl_t * pi) ** 0.72
             for fx in nx_f:
@@ -3477,10 +3577,15 @@ def _build_body_shell(B, lay, ap):
                     w_bay = _smoothstep((ax - 0.38) / 0.10) * (1.0 - _smoothstep((ax - 0.80) / 0.10)) * v_env
                     z_d = z_cheek + 0.018 * w_prow - 0.036 * w_bay
                 else:
-                    z_d = z_recess if ax <= 0.44 else z_cheek
+                    w_out_b = _smoothstep((ax - 0.40) / 0.16)
+                    chin_wrap = 0.0
+                    if (not lay["is_boxy"]) and (not lay["is_cabover"]):
+                        t_below = _clamp((y_air_top - y_v) / max(0.05, y_air_top - h0), 0.0, 1.0)
+                        chin_wrap = -0.014 * (_smoothstep((ax - 0.62) / 0.38) ** 1.2) * (0.35 + 0.65 * t_below)
+                    z_d = _lerp(z_recess, z_cheek, w_out_b) + chin_wrap
                 row.append((px, y_v, _nose_z_at_x(lay, px) + z_d))
             lb_grid.append(row)
-        b.add(solid_loft(lb_grid, thick=0.028), "plastic_black" if prof["is_vf3"] else "paint", tint=(0 if prof["is_vf3"] else 1))
+        b.add(solid_loft(lb_grid, thick=0.026), "plastic_black" if prof["is_vf3"] else "paint", tint=(0 if prof["is_vf3"] else 1))
 
     if prof["is_vf3"]:
         # VF3 full matte-black front lower bumper cladding
@@ -3494,10 +3599,10 @@ def _build_body_shell(B, lay, ap):
     aw = (xf2 - 0.012) * 0.43
     air_xs = [aw * fx for fx in (-1.0, -0.55, 0.0, 0.55, 1.0)]
     air_grid = [
-        [(ax, h0 + 0.062, _nose_z_at_x(lay, ax) - 0.014) for ax in air_xs],
-        [(ax, y_air_top + 0.006, _nose_z_at_x(lay, ax) - 0.012) for ax in air_xs],
+        [(ax, h0 + 0.062, _nose_z_at_x(lay, ax) - 0.011) for ax in air_xs],
+        [(ax, y_air_top + 0.006, _nose_z_at_x(lay, ax) - 0.010) for ax in air_xs],
     ]
-    b.add(solid_loft(air_grid, thick=0.018), "plastic_black")
+    b.add(solid_loft(air_grid, thick=0.016), "plastic_black")
     for slat_t in (0.36, 0.68):
         ys = _lerp(h0 + 0.066, y_air_top, slat_t)
         b.add(solid_loft([
@@ -4673,8 +4778,8 @@ def _build_body_shell(B, lay, ap):
     def _rb_z_off(lvl_t):
         return _lerp(z_rb_bot, z_rb_mid, lvl_t / 0.45) if lvl_t <= 0.45 else _lerp(z_rb_mid, 0.022, (lvl_t - 0.45) / 0.55)
 
-    def _rb_x_lvl(lvl_t):
-        return _lerp(xr0 - 0.024, xr3 - 0.018, lvl_t / 0.45) if lvl_t <= 0.45 else _lerp(xr3 - 0.018, xr4 - 0.018, (lvl_t - 0.45) / 0.55)
+    def _rb_x_lvl(py):
+        return max(0.30, _flank_x_at_y(lay, z_rear, py) - 0.006)
 
     rb_rows = (
         (y_sill_rear, 0.212, False),
@@ -4687,7 +4792,7 @@ def _build_body_shell(B, lay, ap):
     rb_grid = []
     for py, w_in, is_recess_row in rb_rows:
         lvl_t = _clamp((py - y_rb_bot) / max(0.05, y_sill_rear - y_rb_bot), 0.0, 1.0)
-        x_edge = _rb_x_lvl(lvl_t)
+        x_edge = _rb_x_lvl(py)
         z_off = _rb_z_off(lvl_t)
         w_out = min(x_edge - 0.06, w_in + 0.030)
         x_mid_out = 0.5 * (x_edge + w_out)
@@ -4949,7 +5054,8 @@ def _build_doors(B, lay):
                     lay, sx, zs_d,
                     lambda z: _arch_y(lay, z),
                     lambda z: min(_belt_y_at(lay, z) - 0.08, _arch_y(lay, z) + 0.090),
-                    thick=0.012,
+                    thick=0.014,
+                    out_off=0.0045,
                 ),
                 "plastic_black",
             )

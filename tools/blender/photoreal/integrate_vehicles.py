@@ -3016,6 +3016,77 @@ def _detect_bus_axles_from_views(
     return [zf, zr]
 
 
+def _detect_truck_4axles_from_views(
+    views_dir: Path,
+    fitted_tj: np.ndarray,
+    eff_H_hw: float,
+) -> list[float] | None:
+    """Detect 4 distinct tire Z centers `[f1, f2, r1, r2]` on 8x4 multi-axle trucks from side views."""
+    body_pts = fitted_tj[fitted_tj[:, 1] < 0.72 * eff_H_hw]
+    if len(body_pts) < 100:
+        body_pts = fitted_tj
+    z_body_min = float(body_pts[:, 2].min())
+    z_body_max = float(body_pts[:, 2].max())
+    L_body = z_body_max - z_body_min
+    if L_body < 4.0:
+        return None
+
+    per_side: list[list[float]] = []
+    for side, flip in (("right", False), ("left", True)):
+        p = views_dir / f"{side}.png"
+        if not p.exists():
+            return None
+        arr = (np.clip(p6.load_rgba(p), 0.0, 1.0) * 255.0).astype(np.uint8)
+        if flip:
+            arr = arr[:, ::-1, :]
+        ys, _xs = np.where(arr[:, :, 3] > 20)
+        if len(ys) < 50:
+            return None
+        y0, y1 = int(ys.min()), int(ys.max())
+        H_px = y1 - y0
+        if H_px < 40:
+            return None
+        yb_mask = arr[int(y1 - 0.50 * H_px) : int(y1 - 0.15 * H_px), :, 3] > 128
+        xs_body = np.where(yb_mask)[1]
+        if len(xs_body) < 40:
+            return None
+        bx0, bx1 = int(xs_body.min()), int(xs_body.max())
+        BW = bx1 - bx0
+        if BW < 80:
+            return None
+        bot_ys = np.array(
+            [np.where(arr[:, bx0 + dx, 3] > 128)[0].max() if np.any(arr[:, bx0 + dx, 3] > 128) else 0 for dx in range(BW)],
+            dtype=np.int32,
+        )
+        t_rows = np.clip(bot_ys - 4, 0, arr.shape[0] - 1)
+        t_cols = (bot_ys >= y1 - 8) & (arr[t_rows, bx0 + np.arange(BW), :3].mean(axis=1) < 95.0)
+        runs: list[tuple[int, int]] = []
+        in_r = False
+        sx = 0
+        for xi in range(BW):
+            if t_cols[xi] and not in_r:
+                sx = xi
+                in_r = True
+            elif not t_cols[xi] and in_r:
+                if 15 <= (xi - sx) <= int(0.18 * BW):
+                    runs.append((sx, xi))
+                in_r = False
+        if in_r and 15 <= (BW - sx) <= int(0.18 * BW):
+            runs.append((sx, BW))
+        if len(runs) != 4:
+            return None
+        zs = sorted((z_body_min + (0.5 * (a + b) / BW) * L_body for a, b in runs), reverse=True)
+        if not (zs[0] > zs[1] > 0.35 and -0.35 > zs[2] > zs[3]):
+            return None
+        per_side.append(zs)
+
+    if len(per_side) != 2:
+        return None
+    if max(abs(a - b) for a, b in zip(per_side[0], per_side[1])) > 0.25:
+        return None
+    return [0.5 * (a + b) for a, b in zip(per_side[0], per_side[1])]
+
+
 def _detect_truck_cargo_box_step(
     poly_wv: list,
     L_m: float,
@@ -3117,7 +3188,30 @@ def build_heavy3w_photoreal(
                 img_axles = _detect_bus_axles_from_views(views_dir, fitted_tj, min_wr_h, eff_H_hw)
                 if img_axles is not None:
                     ai_axles = img_axles
-            if not ai_axles:
+            did_ax4 = False
+            if not ai_axles and (not is_bus_hw) and len(spec_zs) == 3:
+                ax4 = _detect_truck_4axles_from_views(views_dir, fitted_tj, eff_H_hw)
+                if ax4 is not None:
+                    spec_sorted = sorted(spec_zs, reverse=True)
+                    z_map_4 = {spec_sorted[0]: ax4[0], spec_sorted[1]: ax4[2], spec_sorted[2]: ax4[3]}
+                    for w in B.wheels:
+                        nearest_sz = min(spec_sorted, key=lambda sz: abs(sz - float(w["pos"][2])))
+                        w["pos"] = (w["pos"][0], w["pos"][1], z_map_4[nearest_sz])
+                    for nm, sx_v in (("l", 1), ("r", -1)):
+                        wf = next((w for w in B.wheels if w["name"] == f"wheel_f{nm}"), None)
+                        if wf is not None:
+                            B.wheel(
+                                f"wheel_f2{nm}",
+                                (wf["pos"][0], wf["pos"][1], ax4[1]),
+                                float(wf["r"]),
+                                float(wf["w"]),
+                                steer=True,
+                                style="heavy",
+                                side=sx_v,
+                            )
+                    print(f"  [{vid}] aligned 4 (8x4) axles to AI tires: {[round(z, 2) for z in ax4]}", flush=True)
+                    did_ax4 = True
+            if not ai_axles and not did_ax4:
                 y_lo_t = max(y_tray_cut + 0.02, 0.08)
                 y_hi_t = max(y_lo_t + 0.06, min_wr_h * 0.55)
                 tire_pts = fitted_tj[
@@ -3253,7 +3347,7 @@ def build_heavy3w_photoreal(
     if "glass" in B.parts:
         B.parts["glass"].F = []
     for ph in B.pivots:
-        if ph.name.startswith(("door_", "trunk", "dump")):
+        if ph.name.startswith(("door_", "trunk", "dump", "compactor", "mixer_drum", "crane_")):
             for k in list(ph.parts):
                 ph.parts[k].F = []
     pruned_h = _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m=(0.035 if is_heavy else 0.025))

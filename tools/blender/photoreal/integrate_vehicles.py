@@ -1647,6 +1647,8 @@ def _tuck_wheels_to_fenders(
     fender_limit: dict[str, float] = {}
     for w in B.wheels:
         wx, wy, wz = w["pos"]
+        if abs(wx) < 0.12 * hw:
+            continue
         wr = float(w["r"])
         side = 1.0 if wx >= 0 else -1.0
         # Sample strictly above tire upper shoulder and below mirrors so tires/mirrors never inflate fender width
@@ -1687,6 +1689,8 @@ def _tuck_wheels_to_fenders(
         if lim is None:
             continue
         wx, wy, wz = w["pos"]
+        if abs(wx) < 0.12 * hw:
+            continue
         side = 1.0 if wx >= 0 else -1.0
         half_ww = _wheel_half_width_from_asset(w)
         wheel_outer_x = abs(wx) + half_ww
@@ -2635,6 +2639,13 @@ def build_2w_photoreal(
     has_spec_mudguard = bool((sp.get("style") or {}).get("mudguard"))
     has_spec_basket = bool((sp.get("style") or {}).get("basket"))
     has_legshield = bool((sp.get("style") or {}).get("legshield"))
+    is_modern_sc = bool((sp.get("style") or {}).get("modern_sc"))
+    grip_lo_y = steer_pos.y + 0.62
+    st_pre = B.parts.get("steer")
+    if is_modern_sc and st_pre and st_pre.V:
+        g_ys = [float(v[1]) for v in st_pre.V if abs(float(v[0])) > 0.20]
+        if g_ys:
+            grip_lo_y = max(steer_pos.y + 0.62, min(g_ys) - 0.025)
 
     # Strip ALL AI wheel/tire/disc blobs AND ALL AI telescopic fork, handlebar & mirror blobs
     # so crisp Blender Hard-Surface B.wheels (alloy rims, grooved dark rubber tires, perforated rotors)
@@ -2680,17 +2691,19 @@ def build_2w_photoreal(
             if (wf_r * 0.96 <= dr_f <= wf_r * 1.38) and (wf_pos[1] + 0.04 < c.y < wf_pos[1] + wf_r + 0.12) and (c.z > wf_pos[2] - 0.14):
                 return True
         # Upper handlebar stalks, mirrors, grips & levers above fairing crown; keep scooter steering stem neck intact
-        keep_neck = (not is_bicycle) and abs(c.x) < 0.068 and (c.y <= steer_pos.y + 0.67) and (wf_pos[2] - 0.38 <= c.z <= wf_pos[2] - 0.10)
-        if (not keep_neck) and c.y > (steer_pos.y + 0.62) and c.z > (steer_pos.z - 0.45):
+        cut_bar_y = grip_lo_y if is_modern_sc else (steer_pos.y + 0.62)
+        keep_neck = (not is_bicycle) and abs(c.x) < 0.068 and (c.y <= cut_bar_y + 0.05) and (wf_pos[2] - 0.38 <= c.z <= wf_pos[2] - 0.10)
+        if (not keep_neck) and c.y > cut_bar_y and c.z > (steer_pos.z - 0.45):
             return True
         # Keep upper flared cream legshield apron wings intact on step-through cubs
         apron_top = wf_pos[1] + wf_r * (1.72 if has_legshield else 1.45)
         if abs(c.x) > 0.145 and c.y > apron_top and c.z > 0.02:
             return True
-        # Lower front fork & front fender zone around steering axis (keep cub legshield wings intact)
+        # Lower front fork & front fender zone around steering axis (keep fixed scooter front noses & cub wings intact)
         fork_line_z = wf_pos[2] + (wf_pos[1] - c.y) * tan_rake
-        fk_x_lim = 0.072 if has_legshield else 0.13
-        if abs(c.x) <= fk_x_lim and c.y < (wf_pos[1] + wf_r * 1.45) and c.z > (fork_line_z - 0.035):
+        fk_x_lim = 0.072 if has_legshield else (0.075 if is_modern_sc else 0.13)
+        fk_y_lim = wf_pos[1] + wf_r * (1.14 if is_modern_sc else 1.45)
+        if abs(c.x) <= fk_x_lim and c.y < fk_y_lim and c.z > (fork_line_z - 0.035):
             return True
         return False
 
@@ -2709,9 +2722,28 @@ def build_2w_photoreal(
     full_lo[0] = -half_span_2w
     full_hi[0] = half_span_2w
 
-    # Bridge scooter steering-stem gap cleanly between AI apron neck and procedural upper handlebars
+    # Strip protruding bare stem quads on modern scooters & bridge steering-stem gap cleanly on classic cubs/bikes
     st_asset = B.parts.get("steer")
-    if st_asset and st_asset.V and (not is_bicycle):
+    if is_modern_sc and st_asset and st_asset.F:
+        sv_chk = np.array(st_asset.V, dtype=np.float32)
+        gz_vals = [float(v[2]) for v in sv_chk if abs(float(v[0])) > 0.20]
+        gz_med = float(np.median(gz_vals)) if gz_vals else float(wf_pos[2]) - 0.35
+        keep_st = []
+        for fi, face in enumerate(st_asset.F):
+            pts_f = sv_chk[np.asarray(face)]
+            ymin_f, ymax_f = float(pts_f[:, 1].min()), float(pts_f[:, 1].max())
+            cx_f = float(np.abs(pts_f[:, 0]).mean())
+            cz_f = float(pts_f[:, 2].mean())
+            if (ymax_f - ymin_f > 0.14) and (ymin_f < grip_lo_y - 0.12) and (cx_f < 0.06) and (cz_f > gz_med + 0.12):
+                continue
+            keep_st.append(fi)
+        if len(keep_st) < len(st_asset.F):
+            st_asset.F = [st_asset.F[i] for i in keep_st]
+            for attr in ("fmat", "fc", "ft", "fuv", "ff", "flamp"):
+                seq = getattr(st_asset, attr, None)
+                if seq is not None and len(seq) >= max(keep_st, default=0) + 1:
+                    setattr(st_asset, attr, [seq[i] for i in keep_st])
+    if st_asset and st_asset.V and (not is_bicycle) and (not is_modern_sc):
         sv_arr = np.array(st_asset.V, dtype=np.float32)
         upper_sv = sv_arr[(sv_arr[:, 1] > steer_pos.y + 0.52) & (np.abs(sv_arr[:, 0]) < 0.06)]
         if len(upper_sv) >= 8:
@@ -2722,13 +2754,11 @@ def build_2w_photoreal(
             ap_top_y = max((float(v[1]) for v in apron_neck), default=st_base_y - 0.08)
             gap_h = st_base_y - ap_top_y
             if gap_h > -0.02:
-                y_bot = min(ap_top_y - 0.055, st_base_y - 0.13)
-                y_top = st_base_y + 0.035
-                # Target coordinates are right-handed (X right, Y up, Z forward), B.steer local offset around steer_pos
-                # Note steer asset V is already in World/Builder coords before emit! Build cylinder collar connecting (0, y_bot..y_top)
+                y_bot = min(ap_top_y - 0.045, st_base_y - 0.09)
+                y_top = st_base_y + 0.030
                 z_bot = st_base_z + (st_base_y - y_bot) * tan_rake * 0.55
                 z_top = st_base_z
-                r_col = 0.028
+                r_col = 0.018 if is_modern_sc else 0.026
                 n_seg = 10
                 v_base_idx = len(st_asset.V)
                 for yi, zi, rad in ((y_bot, z_bot, r_col * 1.18), (y_top, z_top, r_col)):
@@ -3249,7 +3279,7 @@ def build_heavy3w_photoreal(
                         ax_idx = min(range(len(spec_zs)), key=lambda i: abs(spec_zs[i] - wz_old))
                         w["pos"] = (w["pos"][0], w["pos"][1], ai_axles[ax_idx])
                     print(f"  [{vid}] snapped {len(ai_axles)} axles to AI wheel arches: {[round(z, 2) for z in ai_axles]}", flush=True)
-    else:
+    elif vid == "trike_xichlo":
         # For trike_xichlo, align B.wheels Z centers & tire radius with the AI front carriage & rear fork mudguard arches
         f_tr = fitted_tj[(fitted_tj[:, 2] > 0.12) & (fitted_tj[:, 1] < 0.48) & (np.abs(fitted_tj[:, 0]) > 0.18)]
         r_tr = fitted_tj[(fitted_tj[:, 2] < -0.12) & (fitted_tj[:, 1] < 0.48) & (np.abs(fitted_tj[:, 0]) < 0.12)]
@@ -3277,6 +3307,21 @@ def build_heavy3w_photoreal(
                         if mx_c > 0.28 and (mx_c - mn_c) / max(mx_c, 1e-4) < 0.18:
                             sc = 0.21 / mx_c
                             ast.fc[fi] = (c[0] * sc, c[1] * sc, c[2] * sc, *c[3:])
+    else:
+        # 1-front-2-rear motorized trike (e.g. trike_tuktuk_ev): align Z axles while preserving compact tire radius & AI painted fender
+        wf_spec = next((float(w["pos"][2]) for w in B.wheels if abs(float(w["pos"][0])) < 0.10), 1.0)
+        wr_spec = next((float(w["pos"][2]) for w in B.wheels if abs(float(w["pos"][0])) >= 0.10), -1.0)
+        f_tk = fitted_tj[(fitted_tj[:, 2] > wf_spec - 0.16) & (fitted_tj[:, 1] >= 0.02) & (fitted_tj[:, 1] < 0.36) & (np.abs(fitted_tj[:, 0]) < 0.12)]
+        r_tk = fitted_tj[(fitted_tj[:, 2] < wr_spec + 0.25) & (fitted_tj[:, 1] >= 0.02) & (fitted_tj[:, 1] < 0.40) & (np.abs(fitted_tj[:, 0]) > 0.28)]
+        if len(f_tk) >= 20 and len(r_tk) >= 20:
+            zf_tk = max(wf_spec - 0.14, min(wf_spec + 0.14, 0.5 * (float(f_tk[:, 2].min()) + float(f_tk[:, 2].max()))))
+            zr_tk = max(wr_spec - 0.14, min(wr_spec + 0.14, float(np.median(r_tk[:, 2]))))
+            for w in B.wheels:
+                nz = zf_tk if float(w["pos"][2]) > 0 else zr_tk
+                w["pos"] = (w["pos"][0], w["pos"][1], nz)
+            print(f"  [{vid}] aligned 3W tuktuk axles zf={zf_tk:.3f} zr={zr_tk:.3f}", flush=True)
+        if "steer" in B.parts:
+            B.parts["steer"].F = []
     _tuck_wheels_to_fenders(
         B,
         fitted_tj,
@@ -3301,13 +3346,21 @@ def build_heavy3w_photoreal(
             return True
         c = sum(pts_v, Vector((0, 0, 0))) / max(1, len(pts_v))
         if not is_heavy:
-            for wp, r in wheels:
-                if abs(wp[0]) > 0.12:
-                    xh = 0.145 if c.z < 0.65 else 0.085
-                else:
-                    xh = 0.145 if c.z < -0.20 else 0.095
-                if abs(c.x - wp[0]) < xh and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + 0.036) and c.y < (wp[1] + r + 0.025):
-                    return True
+            if vid == "trike_xichlo":
+                for wp, r in wheels:
+                    if abs(wp[0]) > 0.12:
+                        xh = 0.145 if c.z < 0.65 else 0.085
+                    else:
+                        xh = 0.145 if c.z < -0.20 else 0.095
+                    if abs(c.x - wp[0]) < xh and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + 0.036) and c.y < (wp[1] + r + 0.025):
+                        return True
+            else:
+                for wp, r in wheels:
+                    xh = 0.145 if abs(wp[0]) > 0.12 else 0.095
+                    r_p = 0.036 if abs(wp[0]) > 0.12 else 0.052
+                    y_lim = wp[1] + (r * 0.90 if abs(wp[0]) > 0.12 else r * 0.80)
+                    if abs(c.x - wp[0]) < xh and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + r_p) and c.y < y_lim:
+                        return True
             return False
         x_lim_mul = 0.85
         x_min = 0.20

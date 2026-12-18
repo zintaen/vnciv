@@ -24,219 +24,78 @@
   "veh_14_heavy_bus_truck"
  ],
  "packs": {
-  "veh_01_bicycles": {
+  "veh_10_cars_usa": {
    "layout": "per_vehicle",
-   "count": 36,
-   "bytes": 8531592,
-   "glb_bytes": 23049552,
+   "count": 20,
+   "bytes": 17102807,
+   "glb_bytes": 36178552,
    "ids": [
-    "bike_peugeot_ca_vang",
-    "bike_peugeot_tho",
-    "bike_peugeot_nu",
-    "bike_gr",
-    "bike_aviac",
-    "bike_follis_lyon",
-    "bike_thong_nhat_ld",
-    "bike_thong_nhat_219",
-    "bike_thong_nhat_new",
-    "bike_thong_nhat_mtb",
-    "bike_thong_nhat_tho",
-    "bike_phuong_hoang",
-    "bike_vinh_cuu",
-    "bike_con_en",
-    "bike_favorit",
-    "bike_maruishi",
-    "bike_giant_tcr",
-    "bike_giant_contend",
-    "bike_giant_escape",
-    "bike_giant_atx",
-    "bike_trek",
-    "bike_specialized",
-    "bike_cannondale",
-    "bike_scott",
-    "bike_bianchi",
-    "bike_cervelo",
-    "bike_trinx",
-    "bike_califa",
-    "bike_dtfly",
-    "bike_rockrider",
-    "bike_btwin",
-    "ebike_vinfast",
-    "ebike_btwin",
-    "ebike_rockrider",
-    "ebike_giant",
-    "ebike_trek"
+    "car_ford_fiesta",
+    "car_ford_focus",
+    "car_ford_mondeo",
+    "car_ford_escape",
+    "car_ford_kuga",
+    "car_ford_everest",
+    "car_ford_ranger",
+    "car_ford_transit",
+    "car_ford_explorer",
+    "car_ford_mustang",
+    "car_ford_territory",
+    "car_chevy_spark",
+    "car_chevy_aveo",
+    "car_chevy_cruze",
+    "car_chevy_orlando",
+    "car_chevy_captiva",
+    "car_chevy_trailblazer",
+    "car_chevy_colorado",
+    "car_chevy_camaro",
+    "car_chevy_impala"
    ]
   },
-  "veh_12a_cars_fr": {
+  "veh_03_moto_baocap_misc": {
    "layout": "per_vehicle",
-   "count": 27,
-   "bytes": 13499385,
-   "glb_bytes": 37763100,
+   "count": 38,
+   "bytes": 14141360,
+   "glb_bytes": 32531324,
    "ids": [
-    "car_peugeot_2008",
-    "car_peugeot_3008",
-    "car_peugeot_4008",
-    "car_peugeot_5008",
-    "car_peugeot_408",
-    "car_peugeot_508",
-    "car_peugeot_206",
-    "car_peugeot_207",
-    "car_peugeot_307",
-    "car_peugeot_308",
-    "car_peugeot_407",
-    "car_peugeot_partner",
-    "car_peugeot_expert",
-    "car_peugeot_traveller",
-    "car_citroen_ds3",
-    "car_citroen_c4",
-    "car_citroen_c5",
-    "car_citroen_celysee",
-    "car_citroen_c3",
-    "car_citroen_c4_picasso",
-    "car_renault_clio",
-    "car_renault_megane",
-    "car_renault_fluence",
-    "car_renault_koleos",
-    "car_renault_talisman",
-    "car_renault_kaptur",
-    "car_renault_arkana"
-   ]
-  },
-  "veh_12b_cars_eu_exotic": {
-   "layout": "per_vehicle",
-   "count": 30,
-   "bytes": 15503723,
-   "glb_bytes": 45217732,
-   "ids": [
-    "car_skoda_karoq",
-    "car_skoda_kodiaq",
-    "car_skoda_slavia",
-    "car_skoda_kushaq",
-    "car_fiat_siena",
-    "car_fiat_albea",
-    "car_fiat_doblo",
-    "car_fiat_500",
-    "car_vw_polo",
-    "car_vw_golf",
-    "car_vw_jetta",
-    "car_vw_passat",
-    "car_vw_tiguan",
-    "car_vw_touareg",
-    "car_vw_sharan",
-    "car_vw_amarok",
-    "car_vw_teramont",
-    "car_porsche_911",
-    "car_porsche_cayenne",
-    "car_porsche_macan",
-    "car_porsche_panamera",
-    "car_porsche_cayman",
-    "car_porsche_boxster",
-    "car_porsche_taycan",
-    "car_bentley_continental",
-    "car_rollsroyce_phantom",
-    "car_lamborghini_huracan",
-    "car_ferrari_488",
-    "car_aston_martin_db11",
-    "car_maserati_quattroporte"
-   ]
-  },
-  "veh_04a_moto_honda": {
-   "layout": "per_vehicle",
-   "count": 29,
-   "bytes": 18688132,
-   "glb_bytes": 30938524,
-   "ids": [
-    "honda_dream_ii",
-    "honda_win100",
-    "honda_wave_alpha",
-    "honda_wave_s",
-    "honda_wave_rs",
-    "honda_future",
-    "honda_blade",
-    "honda_cd",
-    "honda_cg",
-    "honda_spacy",
-    "honda_at",
-    "honda_dylan",
-    "honda_lead",
-    "honda_airblade",
-    "honda_vision",
-    "honda_sh",
-    "honda_pcx",
-    "honda_vario",
-    "honda_nsr",
-    "honda_vt250",
-    "honda_cb",
-    "honda_cbr",
-    "honda_winner",
-    "honda_rebel",
-    "honda_adv350",
-    "honda_ct125",
-    "honda_icon_e",
-    "honda_cuv_e",
-    "honda_uc3"
-   ]
-  },
-  "veh_11b_cars_bmw_mini": {
-   "layout": "per_vehicle",
-   "count": 21,
-   "bytes": 10751326,
-   "glb_bytes": 31596072,
-   "ids": [
-    "car_bmw_1",
-    "car_bmw_2",
-    "car_bmw_3",
-    "car_bmw_4",
-    "car_bmw_5",
-    "car_bmw_6",
-    "car_bmw_7",
-    "car_bmw_8",
-    "car_bmw_x1",
-    "car_bmw_x2",
-    "car_bmw_x3",
-    "car_bmw_x4",
-    "car_bmw_x5",
-    "car_bmw_x6",
-    "car_bmw_x7",
-    "car_bmw_z4",
-    "car_bmw_i3",
-    "car_bmw_i4",
-    "car_bmw_ix",
-    "car_bmw_m3",
-    "car_mini_cooper"
-   ]
-  },
-  "veh_07_cars_toyota_honda": {
-   "layout": "per_vehicle",
-   "count": 24,
-   "bytes": 32313945,
-   "glb_bytes": 55536980,
-   "ids": [
-    "car_toyota_vios",
-    "car_toyota_corolla_altis",
-    "car_toyota_camry",
-    "car_toyota_innova",
-    "car_toyota_fortuner",
-    "car_toyota_corolla_cross",
-    "car_toyota_hilux",
-    "car_toyota_land_cruiser",
-    "car_toyota_prado",
-    "car_toyota_wigo",
-    "car_toyota_avanza",
-    "car_toyota_rush",
-    "car_toyota_yaris",
-    "car_toyota_granvia",
-    "car_toyota_hiace",
-    "car_toyota_alphard",
-    "car_toyota_veloz",
-    "car_honda_brio",
-    "car_honda_city",
-    "car_honda_jazz",
-    "car_honda_civic",
-    "car_honda_hrv",
-    "car_honda_crv",
-    "car_honda_accord"
+    "moto_simson_s51",
+    "moto_minsk_125",
+    "moto_babetta_50",
+    "moto_babetta_125",
+    "moto_cub_78",
+    "moto_cub_79",
+    "moto_cub_81",
+    "moto_cub_82",
+    "moto_honda_dd_do",
+    "moto_honda_cd90",
+    "moto_sym_bonus",
+    "moto_sym_husky",
+    "moto_sym_star",
+    "moto_sym_attila",
+    "moto_sym_shark",
+    "moto_sym_naga",
+    "moto_sym_priti",
+    "moto_sym_tuscany",
+    "moto_sym_angela",
+    "moto_vespa_heritage",
+    "moto_vespa_sprint",
+    "moto_piaggio_x9",
+    "moto_piaggio_liberty",
+    "moto_piaggio_fly",
+    "moto_piaggio_beverly",
+    "moto_aprilia",
+    "moto_moto_guzzi",
+    "moto_kawasaki_max",
+    "moto_kawasaki_ksr",
+    "moto_kawasaki_ninja",
+    "moto_kawasaki_z",
+    "moto_kawasaki_versys",
+    "moto_daelim_citi",
+    "moto_daelim_scooter",
+    "moto_vinfast_klara_s",
+    "moto_vinfast_feliz_s",
+    "moto_vinfast_evo200",
+    "moto_vinfast_theon_s"
    ]
   },
   "veh_02_moto_pre1975": {
@@ -285,6 +144,261 @@
     "moto_sachs_goebel"
    ]
   },
+  "veh_13_cars_cn_ru": {
+   "layout": "per_vehicle",
+   "count": 12,
+   "bytes": 12766725,
+   "glb_bytes": 25333824,
+   "ids": [
+    "car_uaz_hunter",
+    "car_uaz_pickup",
+    "car_uaz_patriot",
+    "car_bac_kinh_bj212",
+    "car_byd_atto3",
+    "car_byd_seal",
+    "car_mg_5",
+    "car_mg_zs",
+    "car_haval_h6",
+    "car_omoda_c5",
+    "car_jetour_dashing",
+    "car_foton_tunland"
+   ]
+  },
+  "veh_09a_cars_hyundai": {
+   "layout": "per_vehicle",
+   "count": 14,
+   "bytes": 17837625,
+   "glb_bytes": 31011204,
+   "ids": [
+    "car_hyundai_i10",
+    "car_hyundai_accent",
+    "car_hyundai_elantra",
+    "car_hyundai_sonata",
+    "car_hyundai_creta",
+    "car_hyundai_tucson",
+    "car_hyundai_santafe",
+    "car_hyundai_palisade",
+    "car_hyundai_starex",
+    "car_hyundai_stargazer",
+    "car_hyundai_venue",
+    "car_hyundai_kona",
+    "car_hyundai_ioniq5",
+    "car_hyundai_ioniq6"
+   ]
+  },
+  "veh_08a_cars_mitsu_suz_maz": {
+   "layout": "per_vehicle",
+   "count": 24,
+   "bytes": 26544218,
+   "glb_bytes": 49537608,
+   "ids": [
+    "car_mitsu_xpander",
+    "car_mitsu_pajero",
+    "car_mitsu_pajero_sport",
+    "car_mitsu_triton",
+    "car_mitsu_delica",
+    "truck_mitsu_canter_31",
+    "car_mitsu_lancer",
+    "car_mitsu_mirage",
+    "car_mitsu_attrage",
+    "car_suzuki_swift",
+    "car_suzuki_ertiga",
+    "car_suzuki_grand_vitara",
+    "car_suzuki_vitara",
+    "car_suzuki_super_carry",
+    "car_suzuki_celerio",
+    "car_suzuki_alto",
+    "car_suzuki_sx4",
+    "car_mazda_2",
+    "car_mazda_3",
+    "car_mazda_6",
+    "car_mazda_cx3",
+    "car_mazda_cx5",
+    "car_mazda_cx8",
+    "car_mazda_bt50"
+   ]
+  },
+  "veh_04a_moto_honda": {
+   "layout": "per_vehicle",
+   "count": 29,
+   "bytes": 18688132,
+   "glb_bytes": 30938524,
+   "ids": [
+    "honda_dream_ii",
+    "honda_win100",
+    "honda_wave_alpha",
+    "honda_wave_s",
+    "honda_wave_rs",
+    "honda_future",
+    "honda_blade",
+    "honda_cd",
+    "honda_cg",
+    "honda_spacy",
+    "honda_at",
+    "honda_dylan",
+    "honda_lead",
+    "honda_airblade",
+    "honda_vision",
+    "honda_sh",
+    "honda_pcx",
+    "honda_vario",
+    "honda_nsr",
+    "honda_vt250",
+    "honda_cb",
+    "honda_cbr",
+    "honda_winner",
+    "honda_rebel",
+    "honda_adv350",
+    "honda_ct125",
+    "honda_icon_e",
+    "honda_cuv_e",
+    "honda_uc3"
+   ]
+  },
+  "veh_12b_cars_eu_exotic": {
+   "layout": "per_vehicle",
+   "count": 30,
+   "bytes": 15503723,
+   "glb_bytes": 45217732,
+   "ids": [
+    "car_skoda_karoq",
+    "car_skoda_kodiaq",
+    "car_skoda_slavia",
+    "car_skoda_kushaq",
+    "car_fiat_siena",
+    "car_fiat_albea",
+    "car_fiat_doblo",
+    "car_fiat_500",
+    "car_vw_polo",
+    "car_vw_golf",
+    "car_vw_jetta",
+    "car_vw_passat",
+    "car_vw_tiguan",
+    "car_vw_touareg",
+    "car_vw_sharan",
+    "car_vw_amarok",
+    "car_vw_teramont",
+    "car_porsche_911",
+    "car_porsche_cayenne",
+    "car_porsche_macan",
+    "car_porsche_panamera",
+    "car_porsche_cayman",
+    "car_porsche_boxster",
+    "car_porsche_taycan",
+    "car_bentley_continental",
+    "car_rollsroyce_phantom",
+    "car_lamborghini_huracan",
+    "car_ferrari_488",
+    "car_aston_martin_db11",
+    "car_maserati_quattroporte"
+   ]
+  },
+  "veh_11b_cars_bmw_mini": {
+   "layout": "per_vehicle",
+   "count": 21,
+   "bytes": 10751326,
+   "glb_bytes": 31596072,
+   "ids": [
+    "car_bmw_1",
+    "car_bmw_2",
+    "car_bmw_3",
+    "car_bmw_4",
+    "car_bmw_5",
+    "car_bmw_6",
+    "car_bmw_7",
+    "car_bmw_8",
+    "car_bmw_x1",
+    "car_bmw_x2",
+    "car_bmw_x3",
+    "car_bmw_x4",
+    "car_bmw_x5",
+    "car_bmw_x6",
+    "car_bmw_x7",
+    "car_bmw_z4",
+    "car_bmw_i3",
+    "car_bmw_i4",
+    "car_bmw_ix",
+    "car_bmw_m3",
+    "car_mini_cooper"
+   ]
+  },
+  "veh_09b_cars_kia_ss_daewoo": {
+   "layout": "per_vehicle",
+   "count": 24,
+   "bytes": 22321493,
+   "glb_bytes": 44581852,
+   "ids": [
+    "car_kia_morning",
+    "car_kia_picanto",
+    "car_kia_cerato",
+    "car_kia_k3",
+    "car_kia_k5",
+    "car_kia_sportage",
+    "car_kia_seltos",
+    "car_kia_sorento",
+    "car_kia_carnival",
+    "car_kia_carens",
+    "car_kia_sonet",
+    "car_kia_ev6",
+    "car_kia_ev9",
+    "car_ssangyong_musso",
+    "car_ssangyong_korando",
+    "car_ssangyong_rexton",
+    "car_ssangyong_actyon",
+    "car_ssangyong_stavic",
+    "car_daewoo_matiz",
+    "car_daewoo_cielo",
+    "car_daewoo_lanos",
+    "car_daewoo_nubira",
+    "car_daewoo_leganza",
+    "car_daewoo_rezzo"
+   ]
+  },
+  "veh_11a_cars_mercedes": {
+   "layout": "per_vehicle",
+   "count": 14,
+   "bytes": 6727053,
+   "glb_bytes": 20028204,
+   "ids": [
+    "car_merc_a_class",
+    "car_merc_b_class",
+    "car_merc_c_class",
+    "car_merc_e_class",
+    "car_merc_s_class",
+    "car_merc_gla",
+    "car_merc_glb",
+    "car_merc_glc",
+    "car_merc_gle",
+    "car_merc_gls",
+    "car_merc_g_class",
+    "car_merc_v_class",
+    "car_merc_amg_gt",
+    "car_merc_maybach"
+   ]
+  },
+  "veh_11c_cars_audi": {
+   "layout": "per_vehicle",
+   "count": 15,
+   "bytes": 7663988,
+   "glb_bytes": 22451268,
+   "ids": [
+    "car_audi_a1",
+    "car_audi_a3",
+    "car_audi_a4",
+    "car_audi_a5",
+    "car_audi_a6",
+    "car_audi_a7",
+    "car_audi_a8",
+    "car_audi_q2",
+    "car_audi_q3",
+    "car_audi_q5",
+    "car_audi_q7",
+    "car_audi_q8",
+    "car_audi_tt",
+    "car_audi_r8",
+    "car_audi_etron"
+   ]
+  },
   "veh_14_heavy_bus_truck": {
    "layout": "per_vehicle",
    "count": 27,
@@ -320,91 +434,90 @@
     "truck_hyundai_crane"
    ]
   },
-  "veh_09b_cars_kia_ss_daewoo": {
+  "veh_08b_cars_nis_sub_isu": {
+   "layout": "per_vehicle",
+   "count": 14,
+   "bytes": 14705267,
+   "glb_bytes": 28020512,
+   "ids": [
+    "car_daihatsu_terios",
+    "car_isuzu_dmax",
+    "car_isuzu_mux",
+    "car_nissan_sunny",
+    "car_nissan_teana",
+    "car_nissan_xtrail",
+    "car_nissan_navara",
+    "car_nissan_almera",
+    "car_nissan_terra",
+    "car_subaru_forester",
+    "car_subaru_outback",
+    "car_subaru_xv",
+    "car_subaru_impreza",
+    "car_subaru_wrx"
+   ]
+  },
+  "veh_06_cars_vn": {
+   "layout": "per_vehicle",
+   "count": 17,
+   "bytes": 23076319,
+   "glb_bytes": 39306004,
+   "ids": [
+    "car_chien_thang",
+    "car_la_dalat",
+    "truck_vinaxuki",
+    "car_vinfast_fadil",
+    "car_vinfast_lux_a20",
+    "car_vinfast_lux_sa20",
+    "car_vinfast_president",
+    "car_vinfast_vf3",
+    "car_vinfast_vf5",
+    "car_vinfast_vf6",
+    "car_vinfast_vf7",
+    "car_vinfast_vf8",
+    "car_vinfast_vf9",
+    "car_vinfast_vfe34",
+    "car_vinfast_ec_van",
+    "car_vinfast_limo_green",
+    "car_vinfast_minio_green"
+   ]
+  },
+  "veh_07_cars_toyota_honda": {
    "layout": "per_vehicle",
    "count": 24,
-   "bytes": 22321493,
-   "glb_bytes": 44581852,
+   "bytes": 32313945,
+   "glb_bytes": 55536980,
    "ids": [
-    "car_kia_morning",
-    "car_kia_picanto",
-    "car_kia_cerato",
-    "car_kia_k3",
-    "car_kia_k5",
-    "car_kia_sportage",
-    "car_kia_seltos",
-    "car_kia_sorento",
-    "car_kia_carnival",
-    "car_kia_carens",
-    "car_kia_sonet",
-    "car_kia_ev6",
-    "car_kia_ev9",
-    "car_ssangyong_musso",
-    "car_ssangyong_korando",
-    "car_ssangyong_rexton",
-    "car_ssangyong_actyon",
-    "car_ssangyong_stavic",
-    "car_daewoo_matiz",
-    "car_daewoo_cielo",
-    "car_daewoo_lanos",
-    "car_daewoo_nubira",
-    "car_daewoo_leganza",
-    "car_daewoo_rezzo"
-   ]
-  },
-  "veh_13_cars_cn_ru": {
-   "layout": "per_vehicle",
-   "count": 12,
-   "bytes": 6617790,
-   "glb_bytes": 18957448,
-   "ids": [
-    "car_uaz_hunter",
-    "car_uaz_pickup",
-    "car_uaz_patriot",
-    "car_bac_kinh_bj212",
-    "car_byd_atto3",
-    "car_byd_seal",
-    "car_mg_5",
-    "car_mg_zs",
-    "car_haval_h6",
-    "car_omoda_c5",
-    "car_jetour_dashing",
-    "car_foton_tunland"
-   ]
-  },
-  "veh_10_cars_usa": {
-   "layout": "per_vehicle",
-   "count": 20,
-   "bytes": 14070483,
-   "glb_bytes": 33020804,
-   "ids": [
-    "car_ford_fiesta",
-    "car_ford_focus",
-    "car_ford_mondeo",
-    "car_ford_escape",
-    "car_ford_kuga",
-    "car_ford_everest",
-    "car_ford_ranger",
-    "car_ford_transit",
-    "car_ford_explorer",
-    "car_ford_mustang",
-    "car_ford_territory",
-    "car_chevy_spark",
-    "car_chevy_aveo",
-    "car_chevy_cruze",
-    "car_chevy_orlando",
-    "car_chevy_captiva",
-    "car_chevy_trailblazer",
-    "car_chevy_colorado",
-    "car_chevy_camaro",
-    "car_chevy_impala"
+    "car_toyota_vios",
+    "car_toyota_corolla_altis",
+    "car_toyota_camry",
+    "car_toyota_innova",
+    "car_toyota_fortuner",
+    "car_toyota_corolla_cross",
+    "car_toyota_hilux",
+    "car_toyota_land_cruiser",
+    "car_toyota_prado",
+    "car_toyota_wigo",
+    "car_toyota_avanza",
+    "car_toyota_rush",
+    "car_toyota_yaris",
+    "car_toyota_granvia",
+    "car_toyota_hiace",
+    "car_toyota_alphard",
+    "car_toyota_veloz",
+    "car_honda_brio",
+    "car_honda_city",
+    "car_honda_jazz",
+    "car_honda_civic",
+    "car_honda_hrv",
+    "car_honda_crv",
+    "car_honda_accord"
    ]
   },
   "veh_05_trikes": {
    "layout": "per_vehicle",
    "count": 7,
-   "bytes": 5234063,
-   "glb_bytes": 9491920,
+   "bytes": 6208898,
+   "glb_bytes": 10282456,
    "ids": [
     "trike_triporteur_peugeot",
     "trike_xichlo",
@@ -415,134 +528,55 @@
     "trike_tuktuk_ev"
    ]
   },
-  "veh_11c_cars_audi": {
+  "veh_01_bicycles": {
    "layout": "per_vehicle",
-   "count": 15,
-   "bytes": 7663988,
-   "glb_bytes": 22451268,
+   "count": 36,
+   "bytes": 8858744,
+   "glb_bytes": 23379896,
    "ids": [
-    "car_audi_a1",
-    "car_audi_a3",
-    "car_audi_a4",
-    "car_audi_a5",
-    "car_audi_a6",
-    "car_audi_a7",
-    "car_audi_a8",
-    "car_audi_q2",
-    "car_audi_q3",
-    "car_audi_q5",
-    "car_audi_q7",
-    "car_audi_q8",
-    "car_audi_tt",
-    "car_audi_r8",
-    "car_audi_etron"
-   ]
-  },
-  "veh_03_moto_baocap_misc": {
-   "layout": "per_vehicle",
-   "count": 38,
-   "bytes": 13594748,
-   "glb_bytes": 32024980,
-   "ids": [
-    "moto_simson_s51",
-    "moto_minsk_125",
-    "moto_babetta_50",
-    "moto_babetta_125",
-    "moto_cub_78",
-    "moto_cub_79",
-    "moto_cub_81",
-    "moto_cub_82",
-    "moto_honda_dd_do",
-    "moto_honda_cd90",
-    "moto_sym_bonus",
-    "moto_sym_husky",
-    "moto_sym_star",
-    "moto_sym_attila",
-    "moto_sym_shark",
-    "moto_sym_naga",
-    "moto_sym_priti",
-    "moto_sym_tuscany",
-    "moto_sym_angela",
-    "moto_vespa_heritage",
-    "moto_vespa_sprint",
-    "moto_piaggio_x9",
-    "moto_piaggio_liberty",
-    "moto_piaggio_fly",
-    "moto_piaggio_beverly",
-    "moto_aprilia",
-    "moto_moto_guzzi",
-    "moto_kawasaki_max",
-    "moto_kawasaki_ksr",
-    "moto_kawasaki_ninja",
-    "moto_kawasaki_z",
-    "moto_kawasaki_versys",
-    "moto_daelim_citi",
-    "moto_daelim_scooter",
-    "moto_vinfast_klara_s",
-    "moto_vinfast_feliz_s",
-    "moto_vinfast_evo200",
-    "moto_vinfast_theon_s"
-   ]
-  },
-  "veh_08a_cars_mitsu_suz_maz": {
-   "layout": "per_vehicle",
-   "count": 24,
-   "bytes": 26544218,
-   "glb_bytes": 49537608,
-   "ids": [
-    "car_mitsu_xpander",
-    "car_mitsu_pajero",
-    "car_mitsu_pajero_sport",
-    "car_mitsu_triton",
-    "car_mitsu_delica",
-    "truck_mitsu_canter_31",
-    "car_mitsu_lancer",
-    "car_mitsu_mirage",
-    "car_mitsu_attrage",
-    "car_suzuki_swift",
-    "car_suzuki_ertiga",
-    "car_suzuki_grand_vitara",
-    "car_suzuki_vitara",
-    "car_suzuki_super_carry",
-    "car_suzuki_celerio",
-    "car_suzuki_alto",
-    "car_suzuki_sx4",
-    "car_mazda_2",
-    "car_mazda_3",
-    "car_mazda_6",
-    "car_mazda_cx3",
-    "car_mazda_cx5",
-    "car_mazda_cx8",
-    "car_mazda_bt50"
-   ]
-  },
-  "veh_09a_cars_hyundai": {
-   "layout": "per_vehicle",
-   "count": 14,
-   "bytes": 17837625,
-   "glb_bytes": 31011204,
-   "ids": [
-    "car_hyundai_i10",
-    "car_hyundai_accent",
-    "car_hyundai_elantra",
-    "car_hyundai_sonata",
-    "car_hyundai_creta",
-    "car_hyundai_tucson",
-    "car_hyundai_santafe",
-    "car_hyundai_palisade",
-    "car_hyundai_starex",
-    "car_hyundai_stargazer",
-    "car_hyundai_venue",
-    "car_hyundai_kona",
-    "car_hyundai_ioniq5",
-    "car_hyundai_ioniq6"
+    "bike_peugeot_ca_vang",
+    "bike_peugeot_tho",
+    "bike_peugeot_nu",
+    "bike_gr",
+    "bike_aviac",
+    "bike_follis_lyon",
+    "bike_thong_nhat_ld",
+    "bike_thong_nhat_219",
+    "bike_thong_nhat_new",
+    "bike_thong_nhat_mtb",
+    "bike_thong_nhat_tho",
+    "bike_phuong_hoang",
+    "bike_vinh_cuu",
+    "bike_con_en",
+    "bike_favorit",
+    "bike_maruishi",
+    "bike_giant_tcr",
+    "bike_giant_contend",
+    "bike_giant_escape",
+    "bike_giant_atx",
+    "bike_trek",
+    "bike_specialized",
+    "bike_cannondale",
+    "bike_scott",
+    "bike_bianchi",
+    "bike_cervelo",
+    "bike_trinx",
+    "bike_califa",
+    "bike_dtfly",
+    "bike_rockrider",
+    "bike_btwin",
+    "ebike_vinfast",
+    "ebike_btwin",
+    "ebike_rockrider",
+    "ebike_giant",
+    "ebike_trek"
    ]
   },
   "veh_04b_moto_yamaha_suzuki": {
    "layout": "per_vehicle",
    "count": 31,
-   "bytes": 17519900,
-   "glb_bytes": 32357132,
+   "bytes": 21299916,
+   "glb_bytes": 35272996,
    "ids": [
     "yamaha_sirius",
     "yamaha_jupiter",
@@ -577,73 +611,39 @@
     "suzuki_hayabusa"
    ]
   },
-  "veh_06_cars_vn": {
+  "veh_12a_cars_fr": {
    "layout": "per_vehicle",
-   "count": 17,
-   "bytes": 23076319,
-   "glb_bytes": 39306004,
+   "count": 27,
+   "bytes": 16995824,
+   "glb_bytes": 41586388,
    "ids": [
-    "car_chien_thang",
-    "car_la_dalat",
-    "truck_vinaxuki",
-    "car_vinfast_fadil",
-    "car_vinfast_lux_a20",
-    "car_vinfast_lux_sa20",
-    "car_vinfast_president",
-    "car_vinfast_vf3",
-    "car_vinfast_vf5",
-    "car_vinfast_vf6",
-    "car_vinfast_vf7",
-    "car_vinfast_vf8",
-    "car_vinfast_vf9",
-    "car_vinfast_vfe34",
-    "car_vinfast_ec_van",
-    "car_vinfast_limo_green",
-    "car_vinfast_minio_green"
-   ]
-  },
-  "veh_11a_cars_mercedes": {
-   "layout": "per_vehicle",
-   "count": 14,
-   "bytes": 6727053,
-   "glb_bytes": 20028204,
-   "ids": [
-    "car_merc_a_class",
-    "car_merc_b_class",
-    "car_merc_c_class",
-    "car_merc_e_class",
-    "car_merc_s_class",
-    "car_merc_gla",
-    "car_merc_glb",
-    "car_merc_glc",
-    "car_merc_gle",
-    "car_merc_gls",
-    "car_merc_g_class",
-    "car_merc_v_class",
-    "car_merc_amg_gt",
-    "car_merc_maybach"
-   ]
-  },
-  "veh_08b_cars_nis_sub_isu": {
-   "layout": "per_vehicle",
-   "count": 14,
-   "bytes": 10952134,
-   "glb_bytes": 24299324,
-   "ids": [
-    "car_daihatsu_terios",
-    "car_isuzu_dmax",
-    "car_isuzu_mux",
-    "car_nissan_sunny",
-    "car_nissan_teana",
-    "car_nissan_xtrail",
-    "car_nissan_navara",
-    "car_nissan_almera",
-    "car_nissan_terra",
-    "car_subaru_forester",
-    "car_subaru_outback",
-    "car_subaru_xv",
-    "car_subaru_impreza",
-    "car_subaru_wrx"
+    "car_peugeot_2008",
+    "car_peugeot_3008",
+    "car_peugeot_4008",
+    "car_peugeot_5008",
+    "car_peugeot_408",
+    "car_peugeot_508",
+    "car_peugeot_206",
+    "car_peugeot_207",
+    "car_peugeot_307",
+    "car_peugeot_308",
+    "car_peugeot_407",
+    "car_peugeot_partner",
+    "car_peugeot_expert",
+    "car_peugeot_traveller",
+    "car_citroen_ds3",
+    "car_citroen_c4",
+    "car_citroen_c5",
+    "car_citroen_celysee",
+    "car_citroen_c3",
+    "car_citroen_c4_picasso",
+    "car_renault_clio",
+    "car_renault_megane",
+    "car_renault_fluence",
+    "car_renault_koleos",
+    "car_renault_talisman",
+    "car_renault_kaptur",
+    "car_renault_arkana"
    ]
   }
  },
@@ -2146,9 +2146,9 @@
   "bike_thong_nhat_mtb": {
    "id": "bike_thong_nhat_mtb",
    "file": "veh-bike_thong_nhat_mtb.glb.gz",
-   "bytes": 220256,
-   "glb_bytes": 726736,
-   "tier": "hard_surface",
+   "bytes": 547408,
+   "glb_bytes": 1057080,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Thống Nhất MTB",
@@ -2165,17 +2165,17 @@
     1.03
    ],
    "actual_size": [
-    0.71,
+    0.646,
     1.041,
     1.77
    ],
    "bbox_min": [
-    -0.3552,
+    -0.3232,
     0.0,
     -0.8959
    ],
    "bbox_max": [
-    0.3552,
+    0.3232,
     1.0406,
     0.8741
    ],
@@ -2192,12 +2192,12 @@
     "grip_l": [
      0.282,
      1.0,
-     0.215
+     0.342
     ],
     "grip_r": [
      -0.282,
      1.0,
-     0.215
+     0.342
     ],
     "foot_l": [
      0.172,
@@ -2307,11 +2307,11 @@
    ],
    "vn_law_class": "xe_tho_so",
    "vn_law_sub": "Xe đạp",
-   "ref_sheet": "bike_giant_6view_v2_1797376532564.jpg",
-   "ref_exact": false,
+   "ref_sheet": "bike_thong_nhat_mtb_ortho_v2_1797609611763.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 26646,
-   "tris": 21686
+   "verts": 32858,
+   "tris": 36323
   },
   "bike_thong_nhat_tho": {
    "id": "bike_thong_nhat_tho",
@@ -15839,9 +15839,9 @@
   "moto_sym_shark": {
    "id": "moto_sym_shark",
    "file": "veh-moto_sym_shark.glb.gz",
-   "bytes": 202148,
-   "glb_bytes": 613860,
-   "tier": "hard_surface",
+   "bytes": 748760,
+   "glb_bytes": 1120204,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "SYM Shark",
@@ -15860,12 +15860,12 @@
    "actual_size": [
     0.784,
     1.161,
-    2.026
+    2.048
    ],
    "bbox_min": [
     -0.3922,
     -0.0,
-    -1.0554
+    -1.0778
    ],
    "bbox_max": [
     0.3922,
@@ -16005,11 +16005,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_sh160i_6view_1797376411982.jpg",
-   "ref_exact": false,
+   "ref_sheet": "sym_shark_orthographic_turnaround_1797609056372.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 22020,
-   "tris": 20882
+   "verts": 26379,
+   "tris": 28447
   },
   "moto_sym_naga": {
    "id": "moto_sym_naga",
@@ -26137,9 +26137,9 @@
   "yamaha_nouvo": {
    "id": "yamaha_nouvo",
    "file": "veh-yamaha_nouvo.glb.gz",
-   "bytes": 192701,
-   "glb_bytes": 581796,
-   "tier": "hard_surface",
+   "bytes": 780559,
+   "glb_bytes": 1151056,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Yamaha Nouvo",
@@ -26158,12 +26158,12 @@
    "actual_size": [
     0.759,
     1.111,
-    1.956
+    1.888
    ],
    "bbox_min": [
     -0.3796,
     0.0,
-    -1.0192
+    -0.9508
    ],
    "bbox_max": [
     0.3796,
@@ -26310,11 +26310,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "honda_vision_110_2024_turnaround_v3_1797569008616.jpg",
-   "ref_exact": false,
+   "ref_sheet": "yamaha_nouvo_sx_orthographic_sheet_1797609007771.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 20717,
-   "tris": 20002
+   "verts": 26891,
+   "tris": 28377
   },
   "yamaha_mio": {
    "id": "yamaha_mio",
@@ -28790,9 +28790,9 @@
   "suzuki_gd110": {
    "id": "suzuki_gd110",
    "file": "veh-suzuki_gd110.glb.gz",
-   "bytes": 240690,
-   "glb_bytes": 779004,
-   "tier": "hard_surface",
+   "bytes": 936641,
+   "glb_bytes": 1345836,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Suzuki GD110",
@@ -28811,12 +28811,12 @@
    "actual_size": [
     0.816,
     1.103,
-    1.834
+    1.915
    ],
    "bbox_min": [
     -0.4081,
     0.0,
-    -0.9244
+    -1.0052
    ],
    "bbox_max": [
     0.4081,
@@ -28956,11 +28956,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "suzuki_gd110hu_orthographic_sheet_v3_1797608745453.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 28083,
-   "tris": 22038
+   "verts": 28822,
+   "tris": 29221
   },
   "suzuki_sport": {
    "id": "suzuki_sport",
@@ -29140,9 +29140,9 @@
   "suzuki_smash": {
    "id": "suzuki_smash",
    "file": "veh-suzuki_smash.glb.gz",
-   "bytes": 252597,
-   "glb_bytes": 809376,
-   "tier": "hard_surface",
+   "bytes": 881176,
+   "glb_bytes": 1271560,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Suzuki Smash",
@@ -29161,12 +29161,12 @@
    "actual_size": [
     0.742,
     1.121,
-    1.91
+    1.901
    ],
    "bbox_min": [
     -0.3712,
-    0.0,
-    -0.9833
+    -0.0,
+    -0.9739
    ],
    "bbox_max": [
     0.3712,
@@ -29306,18 +29306,18 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "honda_wave_alpha_110_turnaround_v2_1797569002810.jpg",
-   "ref_exact": false,
+   "ref_sheet": "suzuki_smash_115_fi_orthographic_sheet_v3_1797608543707.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 29320,
-   "tris": 23158
+   "verts": 28085,
+   "tris": 28630
   },
   "suzuki_axelo": {
    "id": "suzuki_axelo",
    "file": "veh-suzuki_axelo.glb.gz",
-   "bytes": 254565,
-   "glb_bytes": 837568,
-   "tier": "hard_surface",
+   "bytes": 928365,
+   "glb_bytes": 1303308,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Suzuki Axelo 125",
@@ -29336,17 +29336,17 @@
    "actual_size": [
     0.742,
     1.131,
-    1.895
+    1.851
    ],
    "bbox_min": [
     -0.3712,
-    0.0,
-    -0.9756
+    -0.0,
+    -0.9314
    ],
    "bbox_max": [
     0.3712,
     1.131,
-    0.9193
+    0.9192
    ],
    "wheelbase": 1.22,
    "seats": {
@@ -29481,11 +29481,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "honda_wave_alpha_110_turnaround_v2_1797569002810.jpg",
-   "ref_exact": false,
+   "ref_sheet": "suzuki_axelo_125_rr_orthographic_sheet_1797608387597.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 29990,
-   "tris": 25544
+   "verts": 26714,
+   "tris": 28614
   },
   "suzuki_rgv_xipo": {
    "id": "suzuki_rgv_xipo",
@@ -30022,9 +30022,9 @@
   "suzuki_burgman": {
    "id": "suzuki_burgman",
    "file": "veh-suzuki_burgman.glb.gz",
-   "bytes": 193838,
-   "glb_bytes": 587272,
-   "tier": "hard_surface",
+   "bytes": 938454,
+   "glb_bytes": 1327564,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Suzuki Burgman Street 125",
@@ -30043,12 +30043,12 @@
    "actual_size": [
     0.759,
     1.141,
-    1.889
+    1.901
    ],
    "bbox_min": [
     -0.3796,
     0.0,
-    -0.9842
+    -0.997
    ],
    "bbox_max": [
     0.3796,
@@ -30188,11 +30188,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_sh160i_6view_1797376411982.jpg",
-   "ref_exact": false,
+   "ref_sheet": "suzuki_burgman_street_125_orthographic_sheet_v2_1797608954320.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 20903,
-   "tris": 20014
+   "verts": 28277,
+   "tris": 28405
   },
   "suzuki_gz150": {
    "id": "suzuki_gz150",
@@ -30372,9 +30372,9 @@
   "suzuki_bandit": {
    "id": "suzuki_bandit",
    "file": "veh-suzuki_bandit.glb.gz",
-   "bytes": 387853,
-   "glb_bytes": 1150908,
-   "tier": "hard_surface",
+   "bytes": 837065,
+   "glb_bytes": 1262464,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Suzuki GSX-S150 Bandit",
@@ -30393,12 +30393,12 @@
    "actual_size": [
     0.808,
     1.071,
-    1.956
+    1.943
    ],
    "bbox_min": [
     -0.4038,
     -0.0,
-    -0.9974
+    -0.9841
    ],
    "bbox_max": [
     0.4038,
@@ -30538,11 +30538,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "suzuki_gsx150_bandit_turnaround_1797608838094.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 41694,
-   "tris": 37922
+   "verts": 31613,
+   "tris": 28457
   },
   "suzuki_hayabusa": {
    "id": "suzuki_hayabusa",
@@ -31738,9 +31738,9 @@
   "trike_tuktuk_ev": {
    "id": "trike_tuktuk_ev",
    "file": "veh-trike_tuktuk_ev.glb.gz",
-   "bytes": 321048,
-   "glb_bytes": 1036172,
-   "tier": "hard_surface",
+   "bytes": 1295883,
+   "glb_bytes": 1826708,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Xe Tuk-Tuk / 3 bánh điện du lịch",
@@ -31757,19 +31757,19 @@
     1.72
    ],
    "actual_size": [
-    1.317,
+    1.299,
     1.72,
-    2.845
+    2.626
    ],
    "bbox_min": [
-    -0.6585,
+    -0.6493,
     -0.0,
-    -1.489
+    -1.3212
    ],
    "bbox_max": [
-    0.6585,
-    1.72,
-    1.3564
+    0.6493,
+    1.7195,
+    1.3051
    ],
    "wheelbase": 2.0,
    "seats": {
@@ -31813,8 +31813,8 @@
      "steer": true,
      "pos": [
       0.0,
-      0.0,
-      -0.0
+      -0.018,
+      0.073
      ]
     },
     {
@@ -31822,9 +31822,9 @@
      "r": 0.21,
      "steer": false,
      "pos": [
-      0.575,
+      0.521,
       0.21,
-      -0.985
+      -0.94
      ]
     },
     {
@@ -31832,9 +31832,9 @@
      "r": 0.21,
      "steer": false,
      "pos": [
-      -0.575,
+      -0.521,
       0.21,
-      -0.985
+      -0.94
      ]
     }
    ],
@@ -31890,11 +31890,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 3 bánh",
-   "ref_sheet": "trike_xelam_6view_v2_1797376522568.jpg",
+   "ref_sheet": "trike_tuktuk_ev_orthographic_sheet_v2_1797609139960.jpg",
    "ref_exact": true,
-   "glass": true,
-   "verts": 35728,
-   "tris": 36832
+   "glass": false,
+   "verts": 38467,
+   "tris": 37580
   },
   "car_chien_thang": {
    "id": "car_chien_thang",
@@ -46314,9 +46314,9 @@
   "car_nissan_xtrail": {
    "id": "car_nissan_xtrail",
    "file": "veh-car_nissan_xtrail.glb.gz",
-   "bytes": 465362,
-   "glb_bytes": 1375680,
-   "tier": "hard_surface",
+   "bytes": 1330262,
+   "glb_bytes": 2185992,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Nissan X-Trail",
@@ -46333,19 +46333,19 @@
     1.715
    ],
    "actual_size": [
-    1.827,
-    1.751,
-    4.709
+    1.817,
+    1.711,
+    4.635
    ],
    "bbox_min": [
-    -0.9133,
+    -0.9083,
     -0.0,
-    -2.346
+    -2.321
    ],
    "bbox_max": [
-    0.9133,
-    1.7513,
-    2.3629
+    0.9083,
+    1.7111,
+    2.3141
    ],
    "wheelbase": 2.705,
    "seats": {
@@ -46410,7 +46410,7 @@
      "r": 0.355,
      "steer": true,
      "pos": [
-      0.774,
+      0.609,
       0.355,
       1.391
      ]
@@ -46420,7 +46420,7 @@
      "r": 0.355,
      "steer": false,
      "pos": [
-      0.774,
+      0.604,
       0.355,
       -1.314
      ]
@@ -46430,7 +46430,7 @@
      "r": 0.355,
      "steer": true,
      "pos": [
-      -0.774,
+      -0.609,
       0.355,
       1.391
      ]
@@ -46440,7 +46440,7 @@
      "r": 0.355,
      "steer": false,
      "pos": [
-      -0.774,
+      -0.604,
       0.355,
       -1.314
      ]
@@ -46514,11 +46514,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
-   "ref_exact": false,
+   "ref_sheet": "nissan_xtrail_t32_facelift_orthographic_sheet_v2_1797607436209.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 48665,
-   "tris": 49920
+   "verts": 59049,
+   "tris": 73600
   },
   "car_nissan_navara": {
    "id": "car_nissan_navara",
@@ -46941,9 +46941,9 @@
   "car_nissan_terra": {
    "id": "car_nissan_terra",
    "file": "veh-car_nissan_terra.glb.gz",
-   "bytes": 459590,
-   "glb_bytes": 1367960,
-   "tier": "hard_surface",
+   "bytes": 1446774,
+   "glb_bytes": 2387180,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Nissan Terra",
@@ -46960,19 +46960,19 @@
     1.835
    ],
    "actual_size": [
-    1.867,
-    1.871,
-    4.954
+    1.856,
+    1.799,
+    4.88
    ],
    "bbox_min": [
-    -0.9333,
+    -0.9279,
     -0.0,
-    -2.4685
+    -2.4785
    ],
    "bbox_max": [
-    0.9333,
-    1.8711,
-    2.4854
+    0.9279,
+    1.7987,
+    2.4014
    ],
    "wheelbase": 2.85,
    "seats": {
@@ -47037,7 +47037,7 @@
      "r": 0.38,
      "steer": true,
      "pos": [
-      0.794,
+      0.598,
       0.38,
       1.466
      ]
@@ -47047,7 +47047,7 @@
      "r": 0.38,
      "steer": false,
      "pos": [
-      0.794,
+      0.651,
       0.38,
       -1.384
      ]
@@ -47057,7 +47057,7 @@
      "r": 0.38,
      "steer": true,
      "pos": [
-      -0.794,
+      -0.598,
       0.38,
       1.466
      ]
@@ -47067,7 +47067,7 @@
      "r": 0.38,
      "steer": false,
      "pos": [
-      -0.794,
+      -0.651,
       0.38,
       -1.384
      ]
@@ -47134,18 +47134,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "car_fortuner_6view_1797376457524.jpg",
-   "ref_exact": false,
+   "ref_sheet": "nissan_terra_2024_orthographic_sheet_1797607841724.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 48203,
-   "tris": 49848
+   "verts": 65613,
+   "tris": 82319
   },
   "car_subaru_forester": {
    "id": "car_subaru_forester",
    "file": "veh-car_subaru_forester.glb.gz",
-   "bytes": 466665,
-   "glb_bytes": 1384228,
-   "tier": "hard_surface",
+   "bytes": 1432447,
+   "glb_bytes": 2349412,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Subaru Forester",
@@ -47162,19 +47162,19 @@
     1.73
    ],
    "actual_size": [
-    1.822,
-    1.766,
-    4.708
+    1.812,
+    1.728,
+    4.635
    ],
    "bbox_min": [
-    -0.911,
+    -0.9058,
     -0.0,
-    -2.346
+    -2.2958
    ],
    "bbox_max": [
-    0.911,
-    1.7664,
-    2.362
+    0.9058,
+    1.728,
+    2.3393
    ],
    "wheelbase": 2.67,
    "seats": {
@@ -47239,7 +47239,7 @@
      "r": 0.355,
      "steer": true,
      "pos": [
-      0.772,
+      0.612,
       0.355,
       1.374
      ]
@@ -47249,7 +47249,7 @@
      "r": 0.355,
      "steer": false,
      "pos": [
-      0.772,
+      0.609,
       0.355,
       -1.296
      ]
@@ -47259,7 +47259,7 @@
      "r": 0.355,
      "steer": true,
      "pos": [
-      -0.772,
+      -0.612,
       0.355,
       1.374
      ]
@@ -47269,7 +47269,7 @@
      "r": 0.355,
      "steer": false,
      "pos": [
-      -0.772,
+      -0.609,
       0.355,
       -1.296
      ]
@@ -47343,11 +47343,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
-   "ref_exact": false,
+   "ref_sheet": "subaru_forester_sk_orthographic_sheet_v3_1797607320625.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 48923,
-   "tris": 50284
+   "verts": 63710,
+   "tris": 82636
   },
   "car_subaru_outback": {
    "id": "car_subaru_outback",
@@ -47561,9 +47561,9 @@
   "car_subaru_xv": {
    "id": "car_subaru_xv",
    "file": "veh-car_subaru_xv.glb.gz",
-   "bytes": 466743,
-   "glb_bytes": 1378952,
-   "tier": "hard_surface",
+   "bytes": 1402010,
+   "glb_bytes": 2305424,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Subaru XV / Crosstrek",
@@ -47580,19 +47580,19 @@
     1.615
    ],
    "actual_size": [
-    1.809,
-    1.651,
-    4.548
+    1.798,
+    1.609,
+    4.479
    ],
    "bbox_min": [
-    -0.9044,
+    -0.8992,
     0.0,
-    -2.266
+    -2.1765
    ],
    "bbox_max": [
-    0.9044,
-    1.6515,
-    2.282
+    0.8992,
+    1.6095,
+    2.3028
    ],
    "wheelbase": 2.67,
    "seats": {
@@ -47657,7 +47657,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      0.766,
+      0.605,
       0.34,
       1.371
      ]
@@ -47667,7 +47667,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      0.766,
+      0.609,
       0.34,
       -1.299
      ]
@@ -47677,7 +47677,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      -0.766,
+      -0.605,
       0.34,
       1.371
      ]
@@ -47687,7 +47687,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      -0.766,
+      -0.609,
       0.34,
       -1.299
      ]
@@ -47754,11 +47754,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
-   "ref_exact": false,
+   "ref_sheet": "subaru_xv_sunshine_orange_ortho_sheet_1797607369718.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 48775,
-   "tris": 50140
+   "verts": 63015,
+   "tris": 77503
   },
   "car_subaru_impreza": {
    "id": "car_subaru_impreza",
@@ -56004,9 +56004,9 @@
   "car_ford_fiesta": {
    "id": "car_ford_fiesta",
    "file": "veh-car_ford_fiesta.glb.gz",
-   "bytes": 442777,
-   "glb_bytes": 1304456,
-   "tier": "hard_surface",
+   "bytes": 1448079,
+   "glb_bytes": 2404728,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Ford Fiesta",
@@ -56023,19 +56023,19 @@
     1.495
    ],
    "actual_size": [
-    1.74,
-    1.532,
-    4.043
+    1.985,
+    1.495,
+    3.981
    ],
    "bbox_min": [
-    -0.8698,
+    -0.9925,
     0.0,
-    -2.0155
+    -1.9375
    ],
    "bbox_max": [
-    0.8698,
-    1.532,
-    2.027
+    0.9925,
+    1.4948,
+    2.043
    ],
    "wheelbase": 2.489,
    "seats": {
@@ -56100,7 +56100,7 @@
      "r": 0.3,
      "steer": true,
      "pos": [
-      0.731,
+      0.67,
       0.3,
       1.274
      ]
@@ -56110,7 +56110,7 @@
      "r": 0.3,
      "steer": false,
      "pos": [
-      0.731,
+      0.675,
       0.3,
       -1.215
      ]
@@ -56120,7 +56120,7 @@
      "r": 0.3,
      "steer": true,
      "pos": [
-      -0.731,
+      -0.67,
       0.3,
       1.274
      ]
@@ -56130,7 +56130,7 @@
      "r": 0.3,
      "steer": false,
      "pos": [
-      -0.731,
+      -0.675,
       0.3,
       -1.215
      ]
@@ -56204,18 +56204,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Hatchback",
-   "ref_sheet": "hyundai_grand_i10_2024_vn_orthographic_turnaround_1797568974291.jpg",
-   "ref_exact": false,
+   "ref_sheet": "ford_fiesta_mk65_horiz_1797608390000.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 46081,
-   "tris": 47360
+   "verts": 67542,
+   "tris": 89411
   },
   "car_ford_focus": {
    "id": "car_ford_focus",
    "file": "veh-car_ford_focus.glb.gz",
-   "bytes": 456555,
-   "glb_bytes": 1345984,
-   "tier": "hard_surface",
+   "bytes": 1407715,
+   "glb_bytes": 2285424,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Ford Focus",
@@ -56232,19 +56232,19 @@
     1.469
    ],
    "actual_size": [
-    1.828,
-    1.506,
-    4.421
+    1.818,
+    1.464,
+    4.353
    ],
    "bbox_min": [
-    -0.9138,
+    -0.9091,
     -0.0,
-    -2.2045
+    -2.1692
    ],
    "bbox_max": [
-    0.9138,
-    1.5055,
-    2.216
+    0.9091,
+    1.4643,
+    2.1835
    ],
    "wheelbase": 2.648,
    "seats": {
@@ -56309,7 +56309,7 @@
      "r": 0.32,
      "steer": true,
      "pos": [
-      0.776,
+      0.619,
       0.32,
       1.358
      ]
@@ -56319,7 +56319,7 @@
      "r": 0.32,
      "steer": false,
      "pos": [
-      0.776,
+      0.629,
       0.32,
       -1.29
      ]
@@ -56329,7 +56329,7 @@
      "r": 0.32,
      "steer": true,
      "pos": [
-      -0.776,
+      -0.619,
       0.32,
       1.358
      ]
@@ -56339,7 +56339,7 @@
      "r": 0.32,
      "steer": false,
      "pos": [
-      -0.776,
+      -0.629,
       0.32,
       -1.29
      ]
@@ -56413,11 +56413,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Hatchback",
-   "ref_sheet": "hyundai_grand_i10_2024_vn_orthographic_turnaround_1797568974291.jpg",
-   "ref_exact": false,
+   "ref_sheet": "ford_focus_mk3_5_hatchback_orthographic_sheet_1797607938599.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 47663,
-   "tris": 48612
+   "verts": 60870,
+   "tris": 74216
   },
   "car_ford_mondeo": {
    "id": "car_ford_mondeo",
@@ -57666,9 +57666,9 @@
   "car_ford_explorer": {
    "id": "car_ford_explorer",
    "file": "veh-car_ford_explorer.glb.gz",
-   "bytes": 457551,
-   "glb_bytes": 1373580,
-   "tier": "hard_surface",
+   "bytes": 1533413,
+   "glb_bytes": 2491616,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Ford Explorer",
@@ -57685,19 +57685,19 @@
     1.778
    ],
    "actual_size": [
-    2.084,
-    1.814,
-    5.121
+    2.242,
+    1.772,
+    5.038
    ],
    "bbox_min": [
-    -1.0421,
+    -1.1211,
     -0.0,
-    -2.5505
+    -2.5636
    ],
    "bbox_max": [
-    1.0421,
-    1.8136,
-    2.5705
+    1.1211,
+    1.7719,
+    2.474
    ],
    "wheelbase": 3.025,
    "seats": {
@@ -57762,7 +57762,7 @@
      "r": 0.39,
      "steer": true,
      "pos": [
-      0.855,
+      0.754,
       0.39,
       1.553
      ]
@@ -57772,7 +57772,7 @@
      "r": 0.39,
      "steer": false,
      "pos": [
-      0.855,
+      0.771,
       0.39,
       -1.472
      ]
@@ -57782,7 +57782,7 @@
      "r": 0.39,
      "steer": true,
      "pos": [
-      -0.855,
+      -0.754,
       0.39,
       1.553
      ]
@@ -57792,7 +57792,7 @@
      "r": 0.39,
      "steer": false,
      "pos": [
-      -0.855,
+      -0.771,
       0.39,
       -1.472
      ]
@@ -57866,11 +57866,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "car_fortuner_6view_1797376457524.jpg",
-   "ref_exact": false,
+   "ref_sheet": "ford_explorer_u625_turnaround_1797607893911.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 48439,
-   "tris": 50184
+   "verts": 66926,
+   "tris": 87917
   },
   "car_ford_mustang": {
    "id": "car_ford_mustang",
@@ -70908,9 +70908,9 @@
   "car_peugeot_3008": {
    "id": "car_peugeot_3008",
    "file": "veh-car_peugeot_3008.glb.gz",
-   "bytes": 475904,
-   "glb_bytes": 1414960,
-   "tier": "hard_surface",
+   "bytes": 1722039,
+   "glb_bytes": 2753368,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Peugeot 3008",
@@ -70927,19 +70927,19 @@
     1.662
    ],
    "actual_size": [
-    1.849,
-    1.698,
-    4.572
+    2.084,
+    1.655,
+    4.509
    ],
    "bbox_min": [
-    -0.9245,
+    -1.0418,
     -0.0,
-    -2.281
+    -2.1747
    ],
    "bbox_max": [
-    0.9245,
-    1.6984,
-    2.291
+    1.0418,
+    1.6547,
+    2.3345
    ],
    "wheelbase": 2.73,
    "seats": {
@@ -71004,7 +71004,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      0.787,
+      0.719,
       0.35,
       1.401
      ]
@@ -71014,7 +71014,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      0.787,
+      0.714,
       0.35,
       -1.329
      ]
@@ -71024,7 +71024,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      -0.787,
+      -0.719,
       0.35,
       1.401
      ]
@@ -71034,7 +71034,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      -0.787,
+      -0.714,
       0.35,
       -1.329
      ]
@@ -71115,11 +71115,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
-   "ref_exact": false,
+   "ref_sheet": "peugeot_3008_facelift_orthographic_turnaround_1797606534605.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 50041,
-   "tris": 51004
+   "verts": 73179,
+   "tris": 97792
   },
   "car_peugeot_4008": {
    "id": "car_peugeot_4008",
@@ -71326,9 +71326,9 @@
   "car_peugeot_5008": {
    "id": "car_peugeot_5008",
    "file": "veh-car_peugeot_5008.glb.gz",
-   "bytes": 469376,
-   "glb_bytes": 1401396,
-   "tier": "hard_surface",
+   "bytes": 1732421,
+   "glb_bytes": 2832788,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Peugeot 5008",
@@ -71345,19 +71345,19 @@
     1.655
    ],
    "actual_size": [
-    1.854,
-    1.691,
-    4.732
+    2.075,
+    1.653,
+    4.666
    ],
    "bbox_min": [
-    -0.9268,
+    -1.0373,
     0.0,
-    -2.361
+    -2.2919
    ],
    "bbox_max": [
-    0.9268,
-    1.6912,
-    2.371
+    1.0373,
+    1.6526,
+    2.374
    ],
    "wheelbase": 2.84,
    "seats": {
@@ -71422,7 +71422,7 @@
      "r": 0.36,
      "steer": true,
      "pos": [
-      0.79,
+      0.706,
       0.36,
       1.457
      ]
@@ -71432,7 +71432,7 @@
      "r": 0.36,
      "steer": false,
      "pos": [
-      0.79,
+      0.705,
       0.36,
       -1.383
      ]
@@ -71442,7 +71442,7 @@
      "r": 0.36,
      "steer": true,
      "pos": [
-      -0.79,
+      -0.706,
       0.36,
       1.457
      ]
@@ -71452,7 +71452,7 @@
      "r": 0.36,
      "steer": false,
      "pos": [
-      -0.79,
+      -0.705,
       0.36,
       -1.383
      ]
@@ -71526,18 +71526,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
-   "ref_exact": false,
+   "ref_sheet": "peugeot_5008_emerald_turnaround_v2_1797606634357.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 49439,
-   "tris": 50736
+   "verts": 78660,
+   "tris": 109764
   },
   "car_peugeot_408": {
    "id": "car_peugeot_408",
    "file": "veh-car_peugeot_408.glb.gz",
-   "bytes": 647646,
-   "glb_bytes": 1828888,
-   "tier": "hard_surface",
+   "bytes": 1634905,
+   "glb_bytes": 2882376,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Peugeot 408 (Fastback)",
@@ -71554,19 +71554,19 @@
     1.486
    ],
    "actual_size": [
-    1.857,
-    1.507,
-    4.748
+    2.067,
+    1.481,
+    4.684
    ],
    "bbox_min": [
-    -0.9285,
+    -1.0337,
     -0.0,
-    -2.368
+    -2.3375
    ],
    "bbox_max": [
-    0.9285,
-    1.507,
-    2.3795
+    1.0337,
+    1.4811,
+    2.3461
    ],
    "wheelbase": 2.787,
    "seats": {
@@ -71631,7 +71631,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      0.791,
+      0.699,
       0.35,
       1.431
      ]
@@ -71641,7 +71641,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      0.791,
+      0.708,
       0.35,
       -1.355
      ]
@@ -71651,7 +71651,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      -0.791,
+      -0.699,
       0.35,
       1.431
      ]
@@ -71661,7 +71661,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      -0.791,
+      -0.708,
       0.35,
       -1.355
      ]
@@ -71735,11 +71735,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
-   "ref_exact": false,
+   "ref_sheet": "peugeot_408_turnaround_v2_1797606736285.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 65583,
-   "tris": 68760
+   "verts": 85130,
+   "tris": 110164
   },
   "car_peugeot_508": {
    "id": "car_peugeot_508",
@@ -83085,9 +83085,9 @@
   "car_byd_atto3": {
    "id": "car_byd_atto3",
    "file": "veh-car_byd_atto3.glb.gz",
-   "bytes": 450161,
-   "glb_bytes": 1333364,
-   "tier": "hard_surface",
+   "bytes": 1492729,
+   "glb_bytes": 2412792,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BYD Atto 3",
@@ -83104,19 +83104,19 @@
     1.615
    ],
    "actual_size": [
-    1.876,
-    1.651,
-    4.518
+    1.866,
+    1.608,
+    4.454
    ],
    "bbox_min": [
-    -0.9378,
+    -0.9332,
     -0.0,
-    -2.2535
+    -2.2009
    ],
    "bbox_max": [
-    0.9378,
-    1.6515,
-    2.2645
+    0.9332,
+    1.6077,
+    2.2533
    ],
    "wheelbase": 2.72,
    "seats": {
@@ -83181,7 +83181,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      0.798,
+      0.647,
       0.35,
       1.395
      ]
@@ -83191,7 +83191,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      0.798,
+      0.642,
       0.35,
       -1.325
      ]
@@ -83201,7 +83201,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      -0.798,
+      -0.647,
       0.35,
       1.395
      ]
@@ -83211,7 +83211,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      -0.798,
+      -0.642,
       0.35,
       -1.325
      ]
@@ -83285,18 +83285,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
-   "ref_exact": false,
+   "ref_sheet": "byd_atto_3_orthographic_turnaround_1797606977922.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 47153,
-   "tris": 48596
+   "verts": 64599,
+   "tris": 82335
   },
   "car_byd_seal": {
    "id": "car_byd_seal",
    "file": "veh-car_byd_seal.glb.gz",
-   "bytes": 433069,
-   "glb_bytes": 1312328,
-   "tier": "hard_surface",
+   "bytes": 1366097,
+   "glb_bytes": 2292224,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BYD Seal",
@@ -83313,19 +83313,19 @@
     1.46
    ],
    "actual_size": [
-    1.874,
-    1.482,
-    4.87
+    2.078,
+    1.46,
+    4.791
    ],
    "bbox_min": [
-    -0.9371,
+    -1.0388,
     -0.0,
-    -2.4335
+    -2.366
    ],
    "bbox_max": [
-    0.9371,
-    1.4819,
-    2.436
+    1.0388,
+    1.4604,
+    2.4248
    ],
    "wheelbase": 2.92,
    "seats": {
@@ -83390,7 +83390,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      0.798,
+      0.707,
       0.345,
       1.498
      ]
@@ -83400,7 +83400,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      0.798,
+      0.71,
       0.345,
       -1.422
      ]
@@ -83410,7 +83410,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      -0.798,
+      -0.707,
       0.345,
       1.498
      ]
@@ -83420,7 +83420,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      -0.798,
+      -0.71,
       0.345,
       -1.422
      ]
@@ -83494,18 +83494,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Sedan",
-   "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
-   "ref_exact": false,
+   "ref_sheet": "byd_seal_ortho_sheet_1797607061755.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 45271,
-   "tris": 46930
+   "verts": 61835,
+   "tris": 77311
   },
   "car_mg_5": {
    "id": "car_mg_5",
    "file": "veh-car_mg_5.glb.gz",
-   "bytes": 444621,
-   "glb_bytes": 1342836,
-   "tier": "hard_surface",
+   "bytes": 1455412,
+   "glb_bytes": 2412704,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "MG5",
@@ -83522,19 +83522,19 @@
     1.48
    ],
    "actual_size": [
-    1.845,
-    1.503,
-    4.745
+    1.834,
+    1.48,
+    4.67
    ],
    "bbox_min": [
-    -0.9223,
+    -0.9172,
     -0.0,
-    -2.371
+    -2.3496
    ],
    "bbox_max": [
-    0.9223,
-    1.5028,
-    2.3735
+    0.9172,
+    1.4796,
+    2.3208
    ],
    "wheelbase": 2.68,
    "seats": {
@@ -83599,7 +83599,7 @@
      "r": 0.32,
      "steer": true,
      "pos": [
-      0.784,
+      0.618,
       0.32,
       1.38
      ]
@@ -83609,7 +83609,7 @@
      "r": 0.32,
      "steer": false,
      "pos": [
-      0.784,
+      0.615,
       0.32,
       -1.3
      ]
@@ -83619,7 +83619,7 @@
      "r": 0.32,
      "steer": true,
      "pos": [
-      -0.784,
+      -0.618,
       0.32,
       1.38
      ]
@@ -83629,7 +83629,7 @@
      "r": 0.32,
      "steer": false,
      "pos": [
-      -0.784,
+      -0.615,
       0.32,
       -1.3
      ]
@@ -83703,18 +83703,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Sedan",
-   "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
-   "ref_exact": false,
+   "ref_sheet": "mg5_nuclear_yellow_turnaround_v2_1797606877285.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 46391,
-   "tris": 47714
+   "verts": 63972,
+   "tris": 82219
   },
   "car_mg_zs": {
    "id": "car_mg_zs",
    "file": "veh-car_mg_zs.glb.gz",
-   "bytes": 467736,
-   "glb_bytes": 1384272,
-   "tier": "hard_surface",
+   "bytes": 1367646,
+   "glb_bytes": 2228628,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "MG ZS",
@@ -83731,19 +83731,19 @@
     1.653
    ],
    "actual_size": [
-    1.817,
-    1.69,
-    4.391
+    1.806,
+    1.638,
+    4.323
    ],
    "bbox_min": [
-    -0.9083,
+    -0.9028,
     0.0,
-    -2.1875
+    -2.1263
    ],
    "bbox_max": [
-    0.9083,
-    1.6897,
-    2.2035
+    0.9028,
+    1.6382,
+    2.197
    ],
    "wheelbase": 2.585,
    "seats": {
@@ -83808,7 +83808,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      0.769,
+      0.616,
       0.34,
       1.327
      ]
@@ -83818,7 +83818,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      0.769,
+      0.611,
       0.34,
       -1.258
      ]
@@ -83828,7 +83828,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      -0.769,
+      -0.616,
       0.34,
       1.327
      ]
@@ -83838,7 +83838,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      -0.769,
+      -0.611,
       0.34,
       -1.258
      ]
@@ -83912,18 +83912,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf_e34_turnaround_1797568976894.jpg",
-   "ref_exact": false,
+   "ref_sheet": "mg_zs_2021_2024_diamond_red_turnaround_1797606792380.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 48975,
-   "tris": 50260
+   "verts": 59213,
+   "tris": 75387
   },
   "car_haval_h6": {
    "id": "car_haval_h6",
    "file": "veh-car_haval_h6.glb.gz",
-   "bytes": 462808,
-   "glb_bytes": 1380320,
-   "tier": "hard_surface",
+   "bytes": 1478269,
+   "glb_bytes": 2386588,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Haval H6 Hybrid",
@@ -83940,19 +83940,19 @@
     1.73
    ],
    "actual_size": [
-    1.885,
-    1.766,
-    4.745
+    1.869,
+    1.697,
+    4.684
    ],
    "bbox_min": [
-    -0.9426,
+    -0.9343,
     0.0,
-    -2.3675
+    -2.3581
    ],
    "bbox_max": [
-    0.9426,
-    1.7663,
-    2.3775
+    0.9343,
+    1.6969,
+    2.3256
    ],
    "wheelbase": 2.738,
    "seats": {
@@ -84017,7 +84017,7 @@
      "r": 0.365,
      "steer": true,
      "pos": [
-      0.803,
+      0.611,
       0.365,
       1.408
      ]
@@ -84027,7 +84027,7 @@
      "r": 0.365,
      "steer": false,
      "pos": [
-      0.803,
+      0.644,
       0.365,
       -1.33
      ]
@@ -84037,7 +84037,7 @@
      "r": 0.365,
      "steer": true,
      "pos": [
-      -0.803,
+      -0.611,
       0.365,
       1.408
      ]
@@ -84047,7 +84047,7 @@
      "r": 0.365,
      "steer": false,
      "pos": [
-      -0.803,
+      -0.644,
       0.365,
       -1.33
      ]
@@ -84121,18 +84121,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
-   "ref_exact": false,
+   "ref_sheet": "haval_h6_hev_orthographic_sheet_final_1797607155807.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 48747,
-   "tris": 49952
+   "verts": 63040,
+   "tris": 80638
   },
   "car_omoda_c5": {
    "id": "car_omoda_c5",
    "file": "veh-car_omoda_c5.glb.gz",
-   "bytes": 649644,
-   "glb_bytes": 1846364,
-   "tier": "hard_surface",
+   "bytes": 1896821,
+   "glb_bytes": 3242924,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Omoda C5",
@@ -84149,19 +84149,19 @@
     1.588
    ],
    "actual_size": [
-    1.833,
-    1.597,
-    4.46
+    2.036,
+    1.585,
+    4.398
    ],
    "bbox_min": [
-    -0.9166,
+    -1.0182,
     -0.0,
-    -2.2245
+    -2.1665
    ],
    "bbox_max": [
-    0.9166,
-    1.597,
-    2.236
+    1.0182,
+    1.5853,
+    2.2315
    ],
    "wheelbase": 2.63,
    "seats": {
@@ -84226,7 +84226,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      0.779,
+      0.692,
       0.345,
       1.35
      ]
@@ -84236,7 +84236,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      0.779,
+      0.697,
       0.345,
       -1.28
      ]
@@ -84246,7 +84246,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      -0.779,
+      -0.692,
       0.345,
       1.35
      ]
@@ -84256,7 +84256,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      -0.779,
+      -0.697,
       0.345,
       -1.28
      ]
@@ -84330,11 +84330,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf_e34_turnaround_1797568976894.jpg",
-   "ref_exact": false,
+   "ref_sheet": "omoda_c5_reordered_1797607290000.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 66255,
-   "tris": 69188
+   "verts": 93737,
+   "tris": 124758
   },
   "car_jetour_dashing": {
    "id": "car_jetour_dashing",
@@ -90011,5 +90011,5 @@
   }
  },
  "total_vehicles": 462,
- "total_bytes": 318003304
+ "total_bytes": 340062750
 }

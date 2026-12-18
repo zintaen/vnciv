@@ -958,8 +958,36 @@ def project_vehicle_6view(
         b_sat = float(b_chroma / max(float(body_c.max()), 1e-4))
         is_white_body = b_lum > 0.72 and b_sat < 0.14
         is_colored_body = b_chroma > 0.12 and b_sat > 0.22
+    def _apron_cream_frac(arr: np.ndarray | None, is_left: bool) -> float:
+        if arr is None:
+            return 0.0
+        fg_y, fg_x = np.where(arr[:, :, 3] >= 0.90)
+        if len(fg_y) < 50:
+            return 0.0
+        y0, y1, x0, x1 = int(fg_y.min()), int(fg_y.max()), int(fg_x.min()), int(fg_x.max())
+        if is_left:
+            sub = arr[int(y0 + 0.44 * (y1 - y0)) : int(y0 + 0.78 * (y1 - y0)), int(x0 + 0.62 * (x1 - x0)) : int(x0 + 0.84 * (x1 - x0))]
+        else:
+            s1 = arr[int(y0 + 0.35 * (y1 - y0)) : int(y0 + 0.78 * (y1 - y0)), int(x0 + 0.18 * (x1 - x0)) : int(x0 + 0.38 * (x1 - x0))]
+            s2 = arr[int(y0 + 0.35 * (y1 - y0)) : int(y0 + 0.78 * (y1 - y0)), int(x0 + 0.62 * (x1 - x0)) : int(x0 + 0.82 * (x1 - x0))]
+            sub = np.concatenate([s1, s2], axis=1)
+        m = sub[:, :, 3] >= 0.90
+        if int(m.sum()) < 50:
+            return 0.0
+        rgb_s = sub[:, :, :3][m]
+        mx_s, mn_s = rgb_s.max(axis=1), rgb_s.min(axis=1)
+        sat_s = (mx_s - mn_s) / np.maximum(mx_s, 1e-4)
+        lum_s = 0.2126 * rgb_s[:, 0] + 0.7152 * rgb_s[:, 1] + 0.0722 * rgb_s[:, 2]
+        return float(((lum_s >= 0.68) & (lum_s <= 0.94) & (sat_s <= 0.22)).mean())
+
     w_span_pre = float(hi[0] - lo[0])
-    has_two_tone_dark_2w = (body_c is not None) and (b_lum < 0.28) and (w_span_pre <= 1.2)
+    has_two_tone_dark_2w = (
+        (body_c is not None)
+        and (b_lum < 0.28)
+        and (w_span_pre <= 1.2)
+        and (_apron_cream_frac(raw_views.get("front"), False) >= 0.30)
+        and (_apron_cream_frac(left_raw, True) >= 0.06)
+    )
 
     views = {}
     views_deep = {}
@@ -1150,8 +1178,6 @@ def project_vehicle_6view(
         # On white/bright scooters and cars, prevent upper curved fairing edges from catching dark tire/backdrop shadows
         is_soft_dark_trim = is_soft_dark_trim & (pts[:, 1] < lo[1] + 0.42 * h_span)
     # Clamp chalky white specular/backdrop bleed inside soft_samp on non-white lower bumper/body regions
-    w_span = float(hi[0] - lo[0])
-    has_two_tone_dark_2w = (body_c is not None) and (b_lum < 0.28) and (w_span <= 1.2)
     if (not is_white_body) and (not has_two_tone_dark_2w):
         soft_lim = 0.46 if b_lum < 0.28 else (0.56 if is_colored_body else 0.70)
         soft_glare = has_soft_any & (ssat < 0.18) & (slum > soft_lim)
@@ -1389,7 +1415,12 @@ def project_vehicle_6view(
             & (pts[:, 2] <= 0.08)
             & (pts[:, 1] >= lo[1] + 0.54 * h_span)
         )
-        upper_scooter_shadow = (~on_saddle) & (pts[:, 1] > lo[1] + 0.44 * h_span) & (bsat < 0.12) & (blum_p < 0.62)
+        upper_scooter_shadow = (
+            (~on_saddle)
+            & ((pts[:, 1] > lo[1] + 0.44 * h_span) | ((pts[:, 2] > 0.10) & (pts[:, 1] > lo[1] + 0.32 * h_span)))
+            & (bsat < 0.14)
+            & (blum_p < 0.62)
+        )
         overhang_lip_shadow = (~on_saddle) & (pts[:, 1] > lo[1] + 0.36 * h_span) & (nrms[:, 1] < -0.15) & (bsat < 0.12) & (blum_p < 0.56)
         not_red_lamp = (blended_rgb[:, 0] - blended_rgb[:, 1] <= 0.22) | (blended_rgb[:, 0] <= 0.40)
         brown_bleed = (

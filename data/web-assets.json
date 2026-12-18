@@ -2868,9 +2868,9 @@
    "name": "84271a0bfa894742770d.glb.gz"
   },
   "web/assets/game/vehicles/veh-bike_thong_nhat_mtb.glb.gz": {
-   "sha256": "68e2e23690bac397a33f169335d74c6ec33feb71975c6c5b30179b9a1bac7899",
-   "bytes": 220256,
-   "name": "68e2e23690bac397a33f.glb.gz"
+   "sha256": "c6ebc700f13d255de0fa3874d53ff029457c145bdf2725aff8763bb780ee4353",
+   "bytes": 547408,
+   "name": "c6ebc700f13d255de0fa.glb.gz"
   },
   "web/assets/game/vehicles/veh-bike_thong_nhat_new.glb.gz": {
    "sha256": "41338eb8808486caf5d6b366d12d3114c4b004805e8ac412b38c7c8cc9be5cc0",
@@ -3138,14 +3138,14 @@
    "name": "a8a2dacf36711e3b42c6.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_byd_atto3.glb.gz": {
-   "sha256": "c43ec207eca533c706f5a8b4f8b845211b192e9d7831e085d047349b445d66e8",
-   "bytes": 450161,
-   "name": "c43ec207eca533c706f5.glb.gz"
+   "sha256": "c44e9ab930a7326f15586a300b8644c783b912e8243bf5e5015ee1590e3b4719",
+   "bytes": 1492729,
+   "name": "c44e9ab930a7326f1558.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_byd_seal.glb.gz": {
-   "sha256": "e6a3bd76f3a2128c665a16a7714d6e2095ce052094c8a653b07f094e3f29e0e0",
-   "bytes": 433069,
-   "name": "e6a3bd76f3a2128c665a.glb.gz"
+   "sha256": "417f11f50fc0905e70351efc0394039032add1265bba18ac88c01569431c4a88",
+   "bytes": 1366097,
+   "name": "417f11f50fc0905e7035.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_chevy_aveo.glb.gz": {
    "sha256": "6b92458ffcac126893d5183f35e414b9544f754078480fbb3e7dd9607595cf95",
@@ -3298,19 +3298,19 @@
    "name": "61086b27f1567146259d.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_ford_explorer.glb.gz": {
-   "sha256": "5079a83d0763d13ad7ab340d768f610ad902d2dc2980f9d2ed6586ba4895eb05",
-   "bytes": 457551,
-   "name": "5079a83d0763d13ad7ab.glb.gz"
+   "sha256": "0366157488d432b4ea513a27cbf6ef8bbab6d9576b68b9fec81626e7c95543e8",
+   "bytes": 1533413,
+   "name": "0366157488d432b4ea51.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_ford_fiesta.glb.gz": {
-   "sha256": "f888c8d7cfa557321f74a3432185630473468f5ca6652e39102db86b1a67fee4",
-   "bytes": 442777,
-   "name": "f888c8d7cfa557321f74.glb.gz"
+   "sha256": "4487c6d19f44f4e806cca28983532926a6c40e2b31be0ed77bc6774d10708ce9",
+   "bytes": 1448079,
+   "name": "4487c6d19f44f4e806cc.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_ford_focus.glb.gz": {
-   "sha256": "21a19dde8dd5f21968cbeb96a612121998657201cac0a52724445aad3b754f09",
-   "bytes": 456555,
-   "name": "21a19dde8dd5f21968cb.glb.gz"
+   "sha256": "231538e2ca3d6508196412a1ee3643ae9c36e4e5c36421323051f10c99edcdc4",
+   "bytes": 1407715,
+   "name": "231538e2ca3d65081964.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_ford_kuga.glb.gz": {
    "sha256": "3cb0582b8d1e273f1b2a5c835c21a80f41bb1c2f2ce29cc9eb2b09ae70a82bb1",
@@ -3348,9 +3348,9 @@
    "name": "7921b4765402fa7870bd.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_haval_h6.glb.gz": {
-   "sha256": "5480bdd7458b0eaba06c2d4dd5f9e8feaef914c1053a0857b5616dd8e1bd3fce",
-   "bytes": 462808,
-   "name": "5480bdd7458b0eaba06c.glb.gz"
+   "sha256": "7f5293fef77ab39d6d05b0546e2f98b2c489bd04b89cef8b9b598857cf39c944",
+   "bytes": 1478269,
+   "name": "7f5293fef77ab39d6d05.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_honda_accord.glb.gz": {
    "sha256": "5ae4e306fe711391f2f568c1c358ffbfc6831873b7abe7064c8fec93671fe249",
@@ -3658,14 +3658,14 @@
    "name": "56b3503d8d9e72edb6c1.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_mg_5.glb.gz": {
-   "sha256": "6f5995913063cdb14f5595c186449aeb8e031dc63f4f5e7238635bc82c9f3d21",
-   "bytes": 444621,
-   "name": "6f5995913063cdb14f55.glb.gz"
+   "sha256": "95a722515e7b17160f62a12ef79796a635d95be8cc15101ac23a357891395ecc",
+   "bytes": 1455412,
+   "name": "95a722515e7b17160f62.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_mg_zs.glb.gz": {
-   "sha256": "bc0077bcd9a7c9e29d1615cb64194deab1aecdfb02891f231bc656c41988cf60",
-   "bytes": 467736,
-   "name": "bc0077bcd9a7c9e29d16.glb.gz"
+   "sha256": "63b9928c29f081df3aa1fe54658caf1da99a7ec97b3b810ebf37c969c2fff94c",
+   "bytes": 1367646,
+   "name": "63b9928c29f081df3aa1.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_mini_cooper.glb.gz": {
    "sha256": "e77e772b82d568565fb60a3a766a6b2df50dd98fd4c0ca7d239929f791ac1e96",
@@ -3733,19 +3733,19 @@
    "name": "715a44bb379f93a4f7de.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_nissan_terra.glb.gz": {
-   "sha256": "5b36957270c284a1974da904c26098b3bdb4aac24ccd9b910ac0a6550256d83c",
-   "bytes": 459590,
-   "name": "5b36957270c284a1974d.glb.gz"
+   "sha256": "72fcea42817a58dac361154ee5e22936091c5d68c9b1775b856760246b6483ea",
+   "bytes": 1446774,
+   "name": "72fcea42817a58dac361.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_nissan_xtrail.glb.gz": {
-   "sha256": "9926687c0151c3eae29ed752faf9da7c06a049d369b82dbcf1472c5e5ff36ecc",
-   "bytes": 465362,
-   "name": "9926687c0151c3eae29e.glb.gz"
+   "sha256": "a9d809d11998151e69918fab4ac9e75f431a9ca8ea7f2ef0c726e1179cd718a5",
+   "bytes": 1330262,
+   "name": "a9d809d11998151e6991.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_omoda_c5.glb.gz": {
-   "sha256": "4982d4a6e25ed132a59c89afb15e4d596e1852383dbbaa27ccede284b3b72a83",
-   "bytes": 649644,
-   "name": "4982d4a6e25ed132a59c.glb.gz"
+   "sha256": "6b0cd1c9c433a1c17998f9413c4f325dcd2625d6421e587f0ae5f99533f6ea55",
+   "bytes": 1896821,
+   "name": "6b0cd1c9c433a1c17998.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_peugeot_2008.glb.gz": {
    "sha256": "e16d035b88febef6468ceb44b8ae185c787ec60fb9820b71ba4e741d1b3156ef",
@@ -3763,9 +3763,9 @@
    "name": "f718f4bdb4d25263e8e3.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_peugeot_3008.glb.gz": {
-   "sha256": "4ef8af26363711f96a66ccd3c4deeb1570875fce279c8f430061c39465b914fb",
-   "bytes": 475904,
-   "name": "4ef8af26363711f96a66.glb.gz"
+   "sha256": "8c6f0a5363951a390a20361258ffaca0192a4c7332cfb5dd758d4bbbea25d43f",
+   "bytes": 1722039,
+   "name": "8c6f0a5363951a390a20.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_peugeot_307.glb.gz": {
    "sha256": "385f1c6a28511f39e0eca4da01107cfa2b0fa48a528f03434e1400b3b7962bf4",
@@ -3788,14 +3788,14 @@
    "name": "1db7353a3a6e1238559c.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_peugeot_408.glb.gz": {
-   "sha256": "81934ed1a748edd66566fa864da806c4680fec08330819278d1bb6fa5fc5e997",
-   "bytes": 647646,
-   "name": "81934ed1a748edd66566.glb.gz"
+   "sha256": "a070cded50c1c92b34081f451ffa8dbd56c23986b08e2a92621d597f881af5ca",
+   "bytes": 1634905,
+   "name": "a070cded50c1c92b3408.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_peugeot_5008.glb.gz": {
-   "sha256": "aedb243c2fbc317f293387915deabd2944ba2ee082131a4efa2ab6e2f7c20b0c",
-   "bytes": 469376,
-   "name": "aedb243c2fbc317f2933.glb.gz"
+   "sha256": "a9e4997458a187466b21085d4e854b353f2cf956e89e715be159472eb36150dd",
+   "bytes": 1732421,
+   "name": "a9e4997458a187466b21.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_peugeot_508.glb.gz": {
    "sha256": "608c42669f96ca2f1ae2070a34443bbaae0494c4b77903ccfd54d06625229f93",
@@ -3938,9 +3938,9 @@
    "name": "077a00b15f68c4df7493.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_subaru_forester.glb.gz": {
-   "sha256": "1d72bf239eb4866de7ce5c080da932ff36d7ac308180cd8ff396d749e43b547f",
-   "bytes": 466665,
-   "name": "1d72bf239eb4866de7ce.glb.gz"
+   "sha256": "cb8564673aeedee0535459aaffea1d5efce9f3751eb696913986ed0a3c25d7b7",
+   "bytes": 1432447,
+   "name": "cb8564673aeedee05354.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_subaru_impreza.glb.gz": {
    "sha256": "e213dba96bae2620fc53ae284a820ca4247ffff5ff999bb1359e0329bbd2021b",
@@ -3958,9 +3958,9 @@
    "name": "4bb86c2dd418b9fd2757.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_subaru_xv.glb.gz": {
-   "sha256": "27de6b5dec1d5a4ed2f961f9c1906023acb4637bd8c0622ed548db976ef88fbc",
-   "bytes": 466743,
-   "name": "27de6b5dec1d5a4ed2f9.glb.gz"
+   "sha256": "04cf5bc61d92f964466f26a690265639e95eed78a32937374e85e88ae137eafa",
+   "bytes": 1402010,
+   "name": "04cf5bc61d92f964466f.glb.gz"
   },
   "web/assets/game/vehicles/veh-car_suzuki_alto.glb.gz": {
    "sha256": "c057facab7a5acb8b837cd56822ad83bc6fda8beda923ba6624cfac27ddd00b7",
@@ -4668,9 +4668,9 @@
    "name": "ccd71f564676e8b7f9ce.glb.gz"
   },
   "web/assets/game/vehicles/veh-moto_sym_shark.glb.gz": {
-   "sha256": "73aa32b8ef235474dfc77b967600b97de9a313b81033b8c072d44ace57ac978d",
-   "bytes": 202148,
-   "name": "73aa32b8ef235474dfc7.glb.gz"
+   "sha256": "17f006f22b9defdc5706453c4e9fd7de6041415654ad575b8da71840c15d7bc0",
+   "bytes": 748760,
+   "name": "17f006f22b9defdc5706.glb.gz"
   },
   "web/assets/game/vehicles/veh-moto_sym_star.glb.gz": {
    "sha256": "c4175662ad28253b221eb65230d8febc0179f70fbdc6a9c8469625895e0a5cfc",
@@ -4778,19 +4778,19 @@
    "name": "66b4280d1b0cdda7d53c.glb.gz"
   },
   "web/assets/game/vehicles/veh-suzuki_axelo.glb.gz": {
-   "sha256": "3469bed34a54a9714b82a532166e9ae2911db6086ed0e861f5d28ec87abb1cf6",
-   "bytes": 254565,
-   "name": "3469bed34a54a9714b82.glb.gz"
+   "sha256": "01cb2352e562e691f0acb1fa7694d8f9ec073caaac1deef306e5da70874e8f5f",
+   "bytes": 928365,
+   "name": "01cb2352e562e691f0ac.glb.gz"
   },
   "web/assets/game/vehicles/veh-suzuki_bandit.glb.gz": {
-   "sha256": "f859e8f873455c8ec6333d70587f5b1b850ec18573a0ae6a7b29cfbf6c387737",
-   "bytes": 387853,
-   "name": "f859e8f873455c8ec633.glb.gz"
+   "sha256": "af125d49d2db8089d593f9b5313483c04c8e5fdcf11f9ac904018b4c3353544c",
+   "bytes": 837065,
+   "name": "af125d49d2db8089d593.glb.gz"
   },
   "web/assets/game/vehicles/veh-suzuki_burgman.glb.gz": {
-   "sha256": "7ec757ad9249b784eaf174b8bb5eedf2ef6531be9c625e4f9c72bf9ca470a4cf",
-   "bytes": 193838,
-   "name": "7ec757ad9249b784eaf1.glb.gz"
+   "sha256": "ad9534b9cd1dbef35edda89766d7a15e449a464b3652d00f17dd462d0e9aa467",
+   "bytes": 938454,
+   "name": "ad9534b9cd1dbef35edd.glb.gz"
   },
   "web/assets/game/vehicles/veh-suzuki_fx125.glb.gz": {
    "sha256": "80e7c623f7ae76e496dae84027a9ac91ddc128bd810e9680e5f6a74217cb3872",
@@ -4798,9 +4798,9 @@
    "name": "80e7c623f7ae76e496da.glb.gz"
   },
   "web/assets/game/vehicles/veh-suzuki_gd110.glb.gz": {
-   "sha256": "2a2e0ffeaf87ca5ab8e7764f7ecef2f115e49f912b430975cfcab5e57f704e3f",
-   "bytes": 240690,
-   "name": "2a2e0ffeaf87ca5ab8e7.glb.gz"
+   "sha256": "9537039608948211a28a0774a1fc726a7f6005bea1c88b88df29ec8e21932ef7",
+   "bytes": 936641,
+   "name": "9537039608948211a28a.glb.gz"
   },
   "web/assets/game/vehicles/veh-suzuki_gn125.glb.gz": {
    "sha256": "e9aad9683d260747481c479929920c757552d6c145b0fa6c85ff0ec0178ee611",
@@ -4823,9 +4823,9 @@
    "name": "88f3d32b89d5f341551a.glb.gz"
   },
   "web/assets/game/vehicles/veh-suzuki_smash.glb.gz": {
-   "sha256": "8b020e309d48f66ba9d16d032c56cccafeec4cb893ccf12f3a55046a60564d53",
-   "bytes": 252597,
-   "name": "8b020e309d48f66ba9d1.glb.gz"
+   "sha256": "4e183f8ef21c96b9ea95b1b4ce81ed4a7225f8565d2c9dfb03f311d5cd6abb79",
+   "bytes": 881176,
+   "name": "4e183f8ef21c96b9ea95.glb.gz"
   },
   "web/assets/game/vehicles/veh-suzuki_sport.glb.gz": {
    "sha256": "7aa7c0adb3a00a461b7310d0926dd5280c1fcb2f89d75c629f2cbd58b671fee2",
@@ -4848,9 +4848,9 @@
    "name": "678c96ac5a8e87cb08f5.glb.gz"
   },
   "web/assets/game/vehicles/veh-trike_tuktuk_ev.glb.gz": {
-   "sha256": "9b0a1c116430b769a81be35c70d301d60b16bf0e543a6f22b3f48ecc6cd8a97b",
-   "bytes": 321048,
-   "name": "9b0a1c116430b769a81b.glb.gz"
+   "sha256": "bdc8767cddfc3e6f99db7dbab692211729907180cc456fde5c96e5c23f55e2ed",
+   "bytes": 1295883,
+   "name": "bdc8767cddfc3e6f99db.glb.gz"
   },
   "web/assets/game/vehicles/veh-trike_vespa_ape.glb.gz": {
    "sha256": "2a90a10acfe7486ef3d7642cfb08d603afb69eaf97e8bef49b98f876c7da267f",
@@ -5013,9 +5013,9 @@
    "name": "5545e87e0dcf884cb0ac.glb.gz"
   },
   "web/assets/game/vehicles/veh-yamaha_nouvo.glb.gz": {
-   "sha256": "d54dfa4599725f10070acdbf60edcbffd4fdfc7990218b333ce66b792f0d068e",
-   "bytes": 192701,
-   "name": "d54dfa4599725f10070a.glb.gz"
+   "sha256": "92206bcc9c2cd33d52bfb9e8d29ee7b3a36d8f16d60dbc2cccc3bbed4148ee1a",
+   "bytes": 780559,
+   "name": "92206bcc9c2cd33d52bf.glb.gz"
   },
   "web/assets/game/vehicles/veh-yamaha_nvx.glb.gz": {
    "sha256": "e2786adc617e0894975ff6d05a3481a3034bbf8383707e0c6d99939ba6691c2a",

@@ -11,6 +11,7 @@ import struct
 import subprocess
 import tempfile
 import zlib
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -307,6 +308,55 @@ def _prepare_view(
             y0, y1 = int(ys_v.min()), int(ys_v.max())
             x0, x1 = int(xs_v.min()), int(xs_v.max())
 
+    if is_white_body and view_name == "top" and np.any(valid):
+        # Fill small enclosed alpha pinholes (e.g. truck flatbed ribs) BEFORE border erosion so holes don't grow dark
+        ext_h = ~valid
+        h_vis = np.zeros((h, w), dtype=bool)
+        hq_e: deque[tuple[int, int]] = deque()
+        for xx in range(w):
+            for yy in (0, h - 1):
+                if ext_h[yy, xx] and not h_vis[yy, xx]:
+                    h_vis[yy, xx] = True
+                    hq_e.append((xx, yy))
+        for yy in range(1, h - 1):
+            for xx in (0, w - 1):
+                if ext_h[yy, xx] and not h_vis[yy, xx]:
+                    h_vis[yy, xx] = True
+                    hq_e.append((xx, yy))
+        while hq_e:
+            px, py = hq_e.popleft()
+            for nx, ny in ((px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)):
+                if 0 <= nx < w and 0 <= ny < h and ext_h[ny, nx] and not h_vis[ny, nx]:
+                    h_vis[ny, nx] = True
+                    hq_e.append((nx, ny))
+        int_pinholes = ext_h & (~h_vis)
+        if np.any(int_pinholes):
+            p_vis = np.zeros((h, w), dtype=bool)
+            pys, pxs = np.where(int_pinholes)
+            for sy, sx in zip(pys.tolist(), pxs.tolist()):
+                if p_vis[sy, sx]:
+                    continue
+                pq: deque[tuple[int, int]] = deque([(sx, sy)])
+                p_vis[sy, sx] = True
+                comp: list[tuple[int, int]] = []
+                rim_cols: list[np.ndarray] = []
+                while pq:
+                    px, py = pq.popleft()
+                    comp.append((px, py))
+                    for nx, ny in ((px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1)):
+                        if 0 <= nx < w and 0 <= ny < h:
+                            if int_pinholes[ny, nx] and not p_vis[ny, nx]:
+                                p_vis[ny, nx] = True
+                                pq.append((nx, ny))
+                            elif valid[ny, nx]:
+                                rim_cols.append(rgb[ny, nx])
+                if len(comp) <= 400 and rim_cols:
+                    fill_col = np.median(np.asarray(rim_cols, dtype=np.float32), axis=0)
+                    if float(0.2126 * fill_col[0] + 0.7152 * fill_col[1] + 0.0722 * fill_col[2]) > 0.50:
+                        for px, py in comp:
+                            valid[py, px] = True
+                            rgb[py, px] = fill_col
+
     if strip_interior_holes:
         valid = _strip_interior_backdrop_holes(
             valid,
@@ -351,8 +401,8 @@ def _prepare_view(
             bg_dist = np.linalg.norm(rgb - bg_rgb[None, None, :], axis=2)
             neutral_halo = rim & (sat < 0.18) & (bg_dist < 0.34) & (lum > max(0.24, bg_lum - 0.55))
             if not strip_white_edge:
-                # Even on white paint, reject mid-gray milky fringes darker than clean white paint
-                neutral_halo &= lum < 0.80
+                # Even on white/cream paint, reject mid-gray milky fringes darker than clean white/cream paint
+                neutral_halo &= (lum < 0.78) & (sat < 0.10)
             halo |= neutral_halo
         if np.sum(valid & (~halo)) >= 64:
             valid = valid & (~halo)
@@ -908,6 +958,8 @@ def project_vehicle_6view(
         b_sat = float(b_chroma / max(float(body_c.max()), 1e-4))
         is_white_body = b_lum > 0.72 and b_sat < 0.14
         is_colored_body = b_chroma > 0.12 and b_sat > 0.22
+    w_span_pre = float(hi[0] - lo[0])
+    has_two_tone_dark_2w = (body_c is not None) and (b_lum < 0.28) and (w_span_pre <= 1.2)
 
     views = {}
     views_deep = {}
@@ -950,14 +1002,23 @@ def project_vehicle_6view(
             gain = 1.0 + 0.78 * (ratio - 1.0)
             rgba = rgba.copy()
             rgba[:, :, :3] = np.clip(rgba[:, :, :3] * gain, 0.0, 1.0)
-        er_p = 12 if vn == "bottom" else (8 if vn in ("front", "rear") else 6)
-        er_d = 16 if vn == "bottom" else 11
+        if has_two_tone_dark_2w and vn != "bottom":
+            # On two-tone cubs (e.g. Dream II), use gentle erosion without dark shadow-edge flood over cream aprons
+            er_p = 2
+            er_d = 2
+            dil_p = 20
+            dehalo_p = False
+        else:
+            er_p = 12 if vn == "bottom" else (8 if vn in ("front", "rear") else 6)
+            er_d = 16 if vn == "bottom" else 11
+            dil_p = 16
+            dehalo_p = True
         views[vn] = _prepare_view(
             rgba,
             erode_px=er_p,
-            dilate_px=16,
-            strip_white_edge=(not is_white_body),
-            chroma_dehalo=True,
+            dilate_px=dil_p,
+            strip_white_edge=(not is_white_body) and (not has_two_tone_dark_2w),
+            chroma_dehalo=dehalo_p,
             strip_interior_holes=(vn != "bottom"),
             strip_floor_shadow=(vn != "bottom"),
             is_white_body=is_white_body,
@@ -966,9 +1027,9 @@ def project_vehicle_6view(
         views_deep[vn] = _prepare_view(
             rgba,
             erode_px=er_d,
-            dilate_px=16,
-            strip_white_edge=(not is_white_body),
-            chroma_dehalo=True,
+            dilate_px=dil_p,
+            strip_white_edge=(not is_white_body) and (not has_two_tone_dark_2w),
+            chroma_dehalo=dehalo_p,
             strip_interior_holes=(vn != "bottom"),
             strip_floor_shadow=(vn != "bottom"),
             is_white_body=is_white_body,
@@ -1033,8 +1094,9 @@ def project_vehicle_6view(
             soft_f = np.where(top_ok & (ndot < 0.55), np.clip((ndot - 0.38) / 0.17, 0.0, 1.0), 0.0)
             uw = np.where(top_ok & (~is_crevice_uv), np.clip(ndot, 0.0, 1.0) * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
         else:
-            soft_f = np.where((ndot >= 0.18) & (ndot < 0.55), np.clip((ndot - 0.18) / 0.37, 0.0, 1.0), 0.0)
-            uw = np.where((ndot >= 0.22) & (~is_crevice_uv), np.clip(ndot, 0.0, 1.0) * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
+            soft_lo = 0.08 if has_two_tone_dark_2w else 0.18
+            soft_f = np.where((ndot >= soft_lo) & (ndot < 0.55), np.clip((ndot - soft_lo) / (0.55 - soft_lo), 0.0, 1.0), 0.0)
+            uw = np.where((ndot >= (0.12 if has_two_tone_dark_2w else 0.22)) & (~is_crevice_uv), np.clip(ndot, 0.0, 1.0) * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
         sw = np.where(vis & (~is_crevice_uv), soft_f * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
         d_samp = _bilinear_sample(d_rgb, dsu, dsv)
         soft_rgb += d_samp * sw[:, None]
@@ -1183,6 +1245,10 @@ def project_vehicle_6view(
                 & (~crevice_dark)
                 & ((~is_soft_dark_trim) | pb_also_dark_trim)
             )
+            if has_two_tone_dark_2w:
+                # On two-tone burgundy/cream cubs (e.g. Dream II), trust clean 6-view soft ortho over noisy PaintPBR soup
+                pb_close = np.linalg.norm(pb_alb_pix - soft_samp, axis=1) < 0.16
+                allow_pb &= (~has_soft_any) | pb_close
             fallback_rgb = np.where(allow_pb[:, None], pb_alb_pix, fallback_rgb)
 
     blend_primary = np.clip((acc_w - 0.015) / 0.065, 0.0, 1.0)[:, None]
@@ -1195,6 +1261,40 @@ def project_vehicle_6view(
     blum_p = 0.2126 * blended_rgb[:, 0] + 0.7152 * blended_rgb[:, 1] + 0.0722 * blended_rgb[:, 2]
     w_span = float(hi[0] - lo[0])
     is_vivid_solid_scooter = is_colored_body and w_span <= 1.2 and b_sat > 0.50 and b_lum > 0.42
+    if is_white_body and w_span > 1.2:
+        # Clean dark/blue chassis & PaintPBR flecks through punched alpha pinholes in top.png white flatbed floors
+        z_span = max(float(hi[2] - lo[2]), 0.1)
+        bed_floor = (
+            (nrms[:, 1] > 0.45)
+            & (pts[:, 1] >= lo[1] + 0.18 * h_span)
+            & (pts[:, 1] <= lo[1] + 0.52 * h_span)
+            & (pts[:, 2] < hi[2] - 0.34 * z_span)
+        )
+        bed_fleck = bed_floor & ((blum_p < 0.72) | (bsat > 0.14))
+        bed_fill = np.clip(oem_base * 0.88, 0.72, 0.88).astype(np.float32)
+        blended_rgb = np.where(bed_fleck[:, None], bed_fill[None, :], blended_rgb)
+    if has_two_tone_dark_2w and left_raw is not None:
+        # Keep two-tone cream legshield apron wings cleanly cream-colored across front/bevel/inner rider surfaces
+        l_fg = left_raw[:, :, 3] >= 0.90
+        l_rgb_f = left_raw[:, :, :3][l_fg] if np.any(l_fg) else np.zeros((0, 3), dtype=np.float32)
+        if len(l_rgb_f) > 50:
+            lmx, lmn = l_rgb_f.max(axis=1), l_rgb_f.min(axis=1)
+            lsat = (lmx - lmn) / np.maximum(lmx, 1e-4)
+            llum = 0.2126 * l_rgb_f[:, 0] + 0.7152 * l_rgb_f[:, 1] + 0.0722 * l_rgb_f[:, 2]
+            cream_px = l_rgb_f[(llum >= 0.68) & (llum <= 0.93) & (lsat <= 0.20)]
+            if len(cream_px) >= 120:
+                cream_c = np.median(cream_px, axis=0).astype(np.float32)
+                z_span_2w = max(float(hi[2] - lo[2]), 0.1)
+                apron_wing = (
+                    (np.abs(pts[:, 0]) >= 0.082)
+                    & (pts[:, 1] >= lo[1] + 0.22 * h_span)
+                    & (pts[:, 1] <= lo[1] + 0.56 * h_span)
+                    & (pts[:, 2] >= lo[2] + 0.62 * z_span_2w)
+                    & (pts[:, 2] <= lo[2] + 0.84 * z_span_2w)
+                )
+                is_amber_ref = (blended_rgb[:, 0] > 0.55) & (blended_rgb[:, 1] > 0.28) & (blended_rgb[:, 2] < 0.15)
+                apron_bleed = apron_wing & (blum_p < 0.60) & (~is_amber_ref)
+                blended_rgb = np.where(apron_bleed[:, None], cream_c[None, :], blended_rgb)
     if not is_white_body:
         if not has_two_tone_dark_2w:
             arch_h = 0.54 if b_lum < 0.35 else 0.44
@@ -1353,6 +1453,18 @@ def project_vehicle_6view(
 
     rough = np.where(is_chrome | is_rim_metal, 0.14, rough)
     metal = np.where(is_chrome | is_rim_metal, 0.88, metal)
+
+    if has_two_tone_dark_2w:
+        # Cream/white ABS plastic legshield apron on two-tone cubs must be glossy plastic (metal=0, never mirror chrome)
+        z_span_m = max(float(hi[2] - lo[2]), 0.1)
+        is_apron_plastic = (
+            (lum > 0.54)
+            & (sat < 0.24)
+            & (p_m[:, :, 1] > lo[1] + 0.20 * h_span)
+            & (p_m[:, :, 2] > lo[2] + 0.55 * z_span_m)
+        )
+        rough = np.where(is_apron_plastic, 0.36, rough)
+        metal = np.where(is_apron_plastic, 0.00, metal)
 
     rough = np.where(is_dark, 0.78, rough)
     metal = np.where(is_dark, 0.03, metal)

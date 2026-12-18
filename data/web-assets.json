@@ -4293,9 +4293,9 @@
    "name": "e2d9d91e8f1752f7cad9.glb.gz"
   },
   "web/assets/game/vehicles/veh-honda_dream_ii.glb.gz": {
-   "sha256": "ab618bdffe46b66b538955855cd13ec72e6e51706996b2318cf53f700d06c18b",
-   "bytes": 1062415,
-   "name": "ab618bdffe46b66b5389.glb.gz"
+   "sha256": "ddbbe677e3075d3617df021a6c8fc40e5aa4c86222f2156c89f2f9336f77fb05",
+   "bytes": 806061,
+   "name": "ddbbe677e3075d3617df.glb.gz"
   },
   "web/assets/game/vehicles/veh-honda_dylan.glb.gz": {
    "sha256": "a00f0652c2c249634af85e7a31246b1bae240bff578c1b08df36f826c5be58a1",
@@ -4938,9 +4938,9 @@
    "name": "1aa7677b9e931128f54c.glb.gz"
   },
   "web/assets/game/vehicles/veh-truck_kia_frontier.glb.gz": {
-   "sha256": "398032ed5343df2e251b8f8abce3a3ba0ca99310604dec9991a99223d6e9cbda",
-   "bytes": 1376706,
-   "name": "398032ed5343df2e251b.glb.gz"
+   "sha256": "9edc4d224ac065893fbdf6f4d8b8ad6c4a138f08a79667905235f8d0a1ccc188",
+   "bytes": 1364702,
+   "name": "9edc4d224ac065893fbd.glb.gz"
   },
   "web/assets/game/vehicles/veh-truck_mitsu_canter_31.glb.gz": {
    "sha256": "bed109c496c25747a5acd3aa442965208cd0e096cb08631dabef85568a2ef35f",

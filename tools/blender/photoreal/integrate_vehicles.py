@@ -2091,7 +2091,9 @@ def build_2w_photoreal(
         keep_neck = (not is_bicycle) and abs(c.x) < 0.068 and (c.y <= steer_pos.y + 0.67) and (wf_pos[2] - 0.38 <= c.z <= wf_pos[2] - 0.10)
         if (not keep_neck) and c.y > (steer_pos.y + 0.62) and c.z > (steer_pos.z - 0.45):
             return True
-        if abs(c.x) > 0.145 and c.y > (wf_pos[1] + wf_r * 1.45) and c.z > 0.02:
+        # Keep upper flared cream legshield apron wings intact on step-through cubs
+        apron_top = wf_pos[1] + wf_r * (1.72 if has_legshield else 1.45)
+        if abs(c.x) > 0.145 and c.y > apron_top and c.z > 0.02:
             return True
         # Lower front fork & front fender zone around steering axis (keep cub legshield wings intact)
         fork_line_z = wf_pos[2] + (wf_pos[1] - c.y) * tan_rake
@@ -2107,7 +2109,21 @@ def build_2w_photoreal(
         dx_env = 0.5 * (float(post_tj[:, 0].min()) + float(post_tj[:, 0].max()))
         spine_m = (post_tj[:, 1] >= H_m * 0.38) & (post_tj[:, 1] <= H_m * 0.86) & (np.abs(post_tj[:, 2]) <= L_m * 0.40)
         dx_sp = float(np.median(post_tj[spine_m, 0])) if int(np.sum(spine_m)) >= 30 else dx_env
-        if is_bicycle:
+        if has_legshield:
+            # Balance flared legshield centering with overall body envelope so asymmetric exhaust stays within x_bias <= 25mm
+            dx_env_only = max(-0.06, min(0.06, dx_env))
+            ls_m = (post_tj[:, 1] >= 0.25) & (post_tj[:, 1] <= 0.72) & (post_tj[:, 2] >= 0.18) & (post_tj[:, 2] <= 0.48)
+            if int(np.sum(ls_m)) >= 40:
+                dx_ls = max(-0.06, min(0.06, 0.5 * (float(post_tj[ls_m, 0].min()) + float(post_tj[ls_m, 0].max()))))
+                dx_b = 0.40 * dx_ls + 0.60 * dx_env_only
+            else:
+                dx_b = 0.82 * dx_env + 0.18 * dx_sp
+            post_x_sum = float(post_tj[:, 0].min() + post_tj[:, 0].max())
+            # Ensure |min_x + max_x - 2*dx_b| <= 0.024m
+            lo_b = 0.5 * (post_x_sum - 0.024)
+            hi_b = 0.5 * (post_x_sum + 0.024)
+            dx_b = max(lo_b, min(hi_b, dx_b))
+        elif is_bicycle:
             dx_b = max(-0.06, min(0.06, 0.75 * dx_env + 0.25 * dx_sp))
         elif abs(dx_env) > 0.010:
             dx_b = max(-0.06, min(0.06, 0.82 * dx_env + 0.18 * dx_sp))
@@ -2119,8 +2135,9 @@ def build_2w_photoreal(
             for vi, v in enumerate(obj.data.vertices):
                 v.co = C_T2B @ Vector(post_tj[vi].tolist())
             obj.data.update()
-            full_lo = post_tj.min(axis=0)
-            full_hi = post_tj.max(axis=0)
+            # Preserve unstripped full_lo/full_hi Y/Z/X extents matching 6-view input photos; only apply dx_b shift
+            full_lo[0] -= dx_b
+            full_hi[0] -= dx_b
 
     # Bridge scooter steering-stem gap cleanly between AI apron neck and procedural upper handlebars
     st_asset = B.parts.get("steer")
@@ -2579,11 +2596,22 @@ def build_heavy3w_photoreal(
         alb_hw_p = MAPS_DIR / dbg_tag_hw / "albedo.png"
         alb_hw = p6.load_rgba(alb_hw_p)[:, :, :3] if alb_hw_p.exists() else None
         is_bus = vid.startswith("bus_") or sp.get("category") == "bus"
+        is_short_cab = (not is_bus) and (eff_H_hw < 2.68) and (L_m < 5.6)
         zmax_hw = float(full_hi[2])
-        front_z_cut = zmax_hw - (0.22 * L_m if is_bus else 0.34 * L_m)
-        yf_lo, yf_hi = (eff_H_hw * 0.42, eff_H_hw * 0.79) if is_bus else (eff_H_hw * 0.54, eff_H_hw * 0.85)
-        ys_lo, ys_hi = (eff_H_hw * 0.46, eff_H_hw * 0.84) if is_bus else (eff_H_hw * 0.54, eff_H_hw * 0.84)
-        side_z_lo = -L_m * 0.44 if is_bus else (zmax_hw - 0.38 * L_m)
+        front_z_cut = zmax_hw - (0.22 * L_m if is_bus else (0.24 * L_m if is_short_cab else 0.34 * L_m))
+        if is_bus:
+            yf_lo, yf_hi = eff_H_hw * 0.42, eff_H_hw * 0.79
+            ys_lo, ys_hi = eff_H_hw * 0.46, eff_H_hw * 0.84
+            side_z_lo = -L_m * 0.44
+        elif is_short_cab:
+            # Semi-bonnet light pickup trucks (e.g. Kia Frontier): windshield/side glass sit above white hood & door beltline, inside mirrors & headache rack
+            yf_lo, yf_hi = eff_H_hw * 0.655, eff_H_hw * 0.855
+            ys_lo, ys_hi = eff_H_hw * 0.575, eff_H_hw * 0.835
+            side_z_lo = zmax_hw - 0.335 * L_m
+        else:
+            yf_lo, yf_hi = eff_H_hw * 0.54, eff_H_hw * 0.85
+            ys_lo, ys_hi = eff_H_hw * 0.54, eff_H_hw * 0.84
+            side_z_lo = zmax_hw - 0.38 * L_m
         ih_hw, iw_hw = alb_hw.shape[:2] if alb_hw is not None else (0, 0)
         raw_g = [False] * len(poly_wv)
         for pi in all_hw_polys:
@@ -2594,9 +2622,19 @@ def build_heavy3w_photoreal(
             tri_i = tris_c[pi]
             nx_a = abs(sum(nrms_c[ci][0] for ci in tri_i) / 3.0)
             nz_a = sum(nrms_c[ci][2] for ci in tri_i) / 3.0
-            in_front = (nz_a > 0.48) and (cz > front_z_cut) and (abs(cx) < hw_h * 0.88) and (yf_lo <= cy <= yf_hi)
+            fw_lim = hw_h * (0.69 if is_short_cab else 0.88)
+            in_front = (nz_a > 0.48) and (cz > front_z_cut) and (abs(cx) < fw_lim) and (yf_lo <= cy <= yf_hi)
             if is_bus:
                 in_side = (nx_a > 0.56) and (side_z_lo <= cz <= zmax_hw - 0.10) and (abs(cx) > hw_h * 0.72) and (ys_lo <= cy <= ys_hi)
+            elif is_short_cab:
+                in_side = (
+                    (nx_a > 0.40)
+                    and (side_z_lo <= cz <= zmax_hw - 0.095 * L_m)
+                    and (hw_h * 0.56 < abs(cx) < hw_h * 0.91)
+                    and (ys_lo <= cy <= ys_hi)
+                    and not ((cz < zmax_hw - 0.212 * L_m) and (cy < eff_H_hw * 0.640))
+                    and not ((cz > zmax_hw - 0.14 * L_m) and (abs(cx) > hw_h * 0.84))
+                )
             else:
                 # Truck cab side glass curves strongly inward (|nx| >= 0.32); protect front bumper/corner bezel
                 in_side = (
@@ -2606,33 +2644,51 @@ def build_heavy3w_photoreal(
                     and (ys_lo <= cy <= ys_hi)
                     and not ((cz > zmax_hw - 0.18 * L_m) and (nx_a < 0.55))
                 )
-            in_rear_cab = (
-                (not is_bus)
-                and (nz_a < -0.48)
-                and (zmax_hw - 0.44 * L_m <= cz <= zmax_hw - 0.20 * L_m)
-                and (abs(cx) < hw_h * 0.74)
-                and (eff_H_hw * 0.53 <= cy <= eff_H_hw * 0.85)
-            )
+            if is_short_cab:
+                in_rear_cab = (
+                    (nz_a < -0.52)
+                    and (zmax_hw - 0.39 * L_m <= cz <= zmax_hw - 0.24 * L_m)
+                    and (abs(cx) < hw_h * 0.46)
+                    and (eff_H_hw * 0.635 <= cy <= eff_H_hw * 0.820)
+                )
+            else:
+                in_rear_cab = (
+                    (not is_bus)
+                    and (nz_a < -0.48)
+                    and (zmax_hw - 0.44 * L_m <= cz <= zmax_hw - 0.20 * L_m)
+                    and (abs(cx) < hw_h * 0.74)
+                    and (eff_H_hw * 0.53 <= cy <= eff_H_hw * 0.85)
+                )
             if not (in_front or in_side or in_rear_cab):
                 continue
             if alb_hw is not None:
-                um = sum(float(uvs_c[ci][0]) for ci in tri_i) / 3.0
-                vm = sum(float(uvs_c[ci][1]) for ci in tri_i) / 3.0
-                col = alb_hw[min(ih_hw - 1, max(0, int((1.0 - vm) * (ih_hw - 1)))), min(iw_hw - 1, max(0, int(um * (iw_hw - 1))))]
-                sat_g = (float(col.max()) - float(col.min())) / max(float(col.max()), 1e-4)
-                lum_g = float(0.2126 * col[0] + 0.7152 * col[1] + 0.0722 * col[2])
+                # Sample each corner UV separately (avoids chart-seam jumps) and take median luminance corner
+                c_samples = []
+                for ci in tri_i:
+                    ui, vi = float(uvs_c[ci][0]), float(uvs_c[ci][1])
+                    cc = alb_hw[min(ih_hw - 1, max(0, int((1.0 - vi) * (ih_hw - 1)))), min(iw_hw - 1, max(0, int(ui * (iw_hw - 1))))]
+                    cl = float(0.2126 * cc[0] + 0.7152 * cc[1] + 0.0722 * cc[2])
+                    cs = (float(cc.max()) - float(cc.min())) / max(float(cc.max()), 1e-4)
+                    c_samples.append((cl, cs))
+                c_samples.sort(key=lambda t: t[0])
+                lum_g, sat_g = c_samples[len(c_samples) // 2]
                 if sat_g > 0.22:
                     continue
                 # Front bus windshield with baked bright interior curtain/glare OR smoked see-through truck cab glass
                 allow_curtain = is_bus and in_front and (eff_H_hw * 0.44 <= cy <= eff_H_hw * 0.77) and (abs(cx) < hw_h * 0.82) and (nz_a > 0.62) and (sat_g < 0.18) and (lum_g <= 0.80)
-                allow_truck_glare = (not is_bus) and (
-                    (in_front and (eff_H_hw * 0.54 <= cy <= eff_H_hw * 0.85) and (abs(cx) < hw_h * 0.84) and (nz_a > 0.48) and (sat_g < 0.20) and (lum_g <= 0.96))
-                    or ((in_side or in_rear_cab) and (eff_H_hw * 0.53 <= cy <= eff_H_hw * 0.85) and (sat_g < 0.20) and (lum_g <= 0.96))
-                )
+                if is_short_cab:
+                    # Strictly exclude white cab door/A-pillar paint (>0.76) while keeping 0.65..0.74 sky-tinted panes
+                    max_cab_lum = 0.76 if (in_front or in_side) else 0.66
+                    allow_truck_glare = (sat_g < 0.20) and (0.04 <= lum_g <= max_cab_lum)
+                else:
+                    allow_truck_glare = (not is_bus) and (
+                        (in_front and (eff_H_hw * 0.54 <= cy <= eff_H_hw * 0.85) and (abs(cx) < hw_h * 0.84) and (nz_a > 0.48) and (sat_g < 0.20) and (lum_g <= 0.96))
+                        or ((in_side or in_rear_cab) and (eff_H_hw * 0.53 <= cy <= eff_H_hw * 0.85) and (sat_g < 0.20) and (lum_g <= 0.96))
+                    )
                 if not allow_curtain and not allow_truck_glare and not (0.02 <= lum_g <= 0.44):
                     continue
             raw_g[pi] = True
-        for _ in range(3 if is_bus else 1):
+        for _ in range(3 if is_bus else (0 if is_short_cab else 1)):
             nxt_g = list(raw_g)
             for pi in all_hw_polys:
                 nbrs = [np_ for e in tri_edges_hw[pi] for np_ in edge_polys_hw[e] if np_ != pi]
@@ -2648,8 +2704,9 @@ def build_heavy3w_photoreal(
         body_polys_hw = [pi for pi in all_hw_polys if pi not in g_set_hw]
     B.parts["body"] = subset_raw_part(f"{vid}_body", body_polys_hw, verts_c, nrms_c, uvs_c, tris_c, mat_spec)
     if glass_polys_hw:
+        g_rgba_hw = (0.030, 0.048, 0.072, 0.58) if (is_heavy and (not vid.startswith("bus_") and sp.get("category") != "bus") and eff_H_hw < 2.68 and L_m < 5.6) else _GLASS_VERT_RGBA
         B.parts["glass"] = subset_raw_part(
-            f"{vid}_glass", glass_polys_hw, verts_c, nrms_c, uvs_c, tris_c, None, vert_rgba=_GLASS_VERT_RGBA
+            f"{vid}_glass", glass_polys_hw, verts_c, nrms_c, uvs_c, tris_c, None, vert_rgba=g_rgba_hw
         )
     print(f"  [{vid}] body={len(body_polys_hw)} glass={len(glass_polys_hw)} tex=({len(maps['albedo'])//1024}K/{len(maps['orm'])//1024}K WebP)", flush=True)
 

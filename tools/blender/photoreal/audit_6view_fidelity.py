@@ -959,13 +959,12 @@ def audit_npc(args: tuple[str, dict[str, Any], dict[str, int]]) -> dict[str, Any
     min_y_mm = float(pos[:, 1].min()) * 1000.0
     max_y = float(pos[:, 1].max())
 
-    # Detect open sandals visually/geometrically via dorsal foot skin in y in [0.012, 0.048]
-    dorsal_mask = (pos[:, 1] >= 0.010) & (pos[:, 1] <= 0.048)
+    # Detect open sandals directly from glTF bare-skin material (tint16 == 7) at foot zone y < 0.045
+    dorsal_mask = (pos[:, 1] >= 0.004) & (pos[:, 1] <= 0.045)
     dorsal_skin_pct = 0.0
     if dorsal_mask.any():
-        dc = col[dorsal_mask, :3]
-        d_warm = (dc[:, 0] > 0.28) & (dc[:, 0] > dc[:, 1] * 1.07) & (dc[:, 1] > dc[:, 2] * 1.04)
-        dorsal_skin_pct = float(d_warm.sum() / len(dc))
+        dt16 = np.round(col[dorsal_mask, 3] * 16.0).astype(int)
+        dorsal_skin_pct = float((dt16 == 7).mean())
     is_sandals = is_sandals or dorsal_skin_pct > 0.12
 
     # 1. Footwear sole vs exposed barefoot toes (y < 0.035)
@@ -973,14 +972,8 @@ def audit_npc(args: tuple[str, dict[str, Any], dict[str, int]]) -> dict[str, Any
     toe_gaps = 0
     low_skin_ratio = 0.0
     if low_mask.any():
-        low_pts = pos[low_mask]
-        low_col = col[low_mask, :3]
-        warm_skin = (
-            (low_col[:, 0] > 0.30)
-            & (low_col[:, 0] > low_col[:, 1] * 1.08)
-            & (low_col[:, 1] > low_col[:, 2] * 1.05)
-        )
-        low_skin_ratio = float(warm_skin.sum() / len(low_pts))
+        lt16 = np.round(col[low_mask, 3] * 16.0).astype(int)
+        low_skin_ratio = float((lt16 == 7).mean())
         tv_low = pos[tris]
         low_t = (tv_low[:, :, 1].min(axis=1) < 0.026) & (tv_low[:, :, 1].max(axis=1) < 0.045)
         l_tris = tv_low[low_t & (tv_low[:, :, 0].mean(axis=1) >= 0.0)][:, :, [0, 2]]
@@ -1046,11 +1039,7 @@ def audit_npc(args: tuple[str, dict[str, Any], dict[str, int]]) -> dict[str, Any
                 bottom_toe_dark_pct = float((bfg & (blum < 0.07)).sum() / bfg.sum())
 
     issues = []
-    if not is_sandals and (
-        low_skin_ratio > 0.05
-        or bottom_toe_dark_pct > 0.05
-        or (toe_gaps >= 2 and (bottom_toe_dark_pct > 0.01 or low_skin_ratio > 0.02))
-    ):
+    if not is_sandals and (low_skin_ratio > 0.03 or toe_gaps >= 2):
         issues.append(f"shod_toes(gaps={toe_gaps},botBlk={bottom_toe_dark_pct:.0%},skin={low_skin_ratio:.0%})")
     if abs(min_y_mm) > 12.0:
         issues.append(f"min_y({min_y_mm:.1f}mm)")
@@ -1062,7 +1051,7 @@ def audit_npc(args: tuple[str, dict[str, Any], dict[str, int]]) -> dict[str, Any
         issues.append(f"skullcap(3d={skullcap_black_ratio:.0%})")
 
     sev = "OK"
-    if (not is_sandals and (low_skin_ratio > 0.08 or bottom_toe_dark_pct > 0.10)) or max_float_mm > 18.0:
+    if (not is_sandals and (low_skin_ratio > 0.06 or toe_gaps >= 2)) or max_float_mm > 18.0:
         sev = "P0"
     elif issues:
         sev = "P1"
@@ -1115,11 +1104,12 @@ def build_ai_contact_sheets(ai_rows: list[dict[str, Any]], out_dir: Path) -> lis
     per_page = 15
     cols, rows_n = 3, 5
     tw, th = 560, 210
-    for pg in range(math.ceil(len(sorted_rows) / per_page)):
+    total_pages = max(1, math.ceil(len(sorted_rows) / per_page))
+    for pg in range(total_pages):
         batch = sorted_rows[pg * per_page : (pg + 1) * per_page]
         canvas = Image.new("RGB", (cols * tw + 24, rows_n * th + 40), (22, 24, 30))
         draw = ImageDraw.Draw(canvas)
-        draw.text((14, 10), f"Round 1 AI MV Fidelity Audit (Page {pg + 1}/3 — Input vs Studio FRONT+LEFT)", fill=(235, 240, 248), font=font)
+        draw.text((14, 10), f"AI MV Fidelity Audit (Page {pg + 1}/{total_pages} — Input vs Studio FRONT+LEFT)", fill=(235, 240, 248), font=font)
         for idx, rec in enumerate(batch):
             vid = rec["id"]
             gx, gy = idx % cols, idx // cols
@@ -1187,11 +1177,12 @@ def build_npc_contact_sheets(npc_rows: list[dict[str, Any]], out_dir: Path) -> l
     per_page = 32
     cols, rows_n = 4, 8
     tw, th = 390, 175
-    for pg in range(math.ceil(len(sorted_rows) / per_page)):
+    total_pages = max(1, math.ceil(len(sorted_rows) / per_page))
+    for pg in range(total_pages):
         batch = sorted_rows[pg * per_page : (pg + 1) * per_page]
         canvas = Image.new("RGB", (cols * tw + 20, rows_n * th + 38), (22, 24, 30))
         draw = ImageDraw.Draw(canvas)
-        draw.text((12, 9), f"Round 1 NPC 6-View Fidelity Audit (Page {pg + 1}/2 — FRONT / REAR / BOTTOM)", fill=(235, 240, 248), font=font)
+        draw.text((12, 9), f"NPC 6-View Fidelity Audit (Page {pg + 1}/{total_pages} — FRONT / REAR / BOTTOM)", fill=(235, 240, 248), font=font)
         for idx, rec in enumerate(batch):
             cid = rec["id"]
             gx, gy = idx % cols, idx // cols
@@ -1243,7 +1234,7 @@ def build_tier2_contact_sheet(t2_rows: list[dict[str, Any]], out_dir: Path) -> P
     tw, th = 390, 215
     canvas = Image.new("RGB", (cols * tw + 20, rows_n * th + 38), (22, 24, 30))
     draw = ImageDraw.Draw(canvas)
-    draw.text((12, 9), "Round 1 Tier-2 Vehicles Sample (FRONT + LEFT studio refs + geometry checks)", fill=(235, 240, 248), font=font)
+    draw.text((12, 9), "Tier-2 Vehicles Sample (FRONT + LEFT studio refs + geometry checks)", fill=(235, 240, 248), font=font)
     for idx, rec in enumerate(chosen[:24]):
         vid = rec["id"]
         gx, gy = idx % cols, idx // cols
@@ -1418,9 +1409,9 @@ def main() -> int:
     lines = [
         "# 6-View Fidelity Audit Ledger",
         "",
-        f"- **AI MV (45)**: {ledger['summary']['ai_mv']}",
-        f"- **Tier-2 (417)**: {ledger['summary']['tier2']}",
-        f"- **NPCs (64)**: {ledger['summary']['npc']}",
+        f"- **AI MV ({len(ai_rows)})**: {ledger['summary']['ai_mv']}",
+        f"- **Tier-2 ({len(t2_rows)})**: {ledger['summary']['tier2']}",
+        f"- **NPCs ({len(npc_rows)})**: {ledger['summary']['npc']}",
         "",
         "## Worst AI MV Vehicles",
     ]

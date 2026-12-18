@@ -845,7 +845,10 @@ def _build_xe_lam(B, sp):
         for k in range(3):
             b.add(box(0.012, 0.12, 0.014), "chrome", M(-0.036 + k * 0.036, y_belt - 0.22, L * 0.5 - 0.006), flat=True)
     for sx in (1, -1):
-        b.add(box(0.052, 0.045, 0.034), "lens_amber", M(sx * (cab_w * 0.34), y_belt - 0.04, L * 0.5 - 0.06, 0, sx * 0.28), flat=True)
+        pts_sig = [v[2] for v in nose_mesh[0] if abs(v[0] - sx * cab_w * 0.34) < 0.06 and abs(v[1] - (y_belt - 0.04)) < 0.05]
+        z_sig = max(pts_sig) if pts_sig else (L * 0.5 - 0.09)
+        b.add(box(0.058, 0.052, 0.046), "plastic_black", M(sx * (cab_w * 0.34), y_belt - 0.04, z_sig - 0.008, 0, sx * 0.28), bev=0.004)
+        b.add(box(0.048, 0.040, 0.036), "lens_amber", M(sx * (cab_w * 0.34), y_belt - 0.04, z_sig, 0, sx * 0.28), flat=True)
 
     # Curved upper cab windshield frame, A/B pillars, perimeter window mullions & domed cab roof (leaving OPEN door apertures!)
     y_cab_top = H - 0.06 if open_cab else H - 0.03 if flat_bed else H - 0.10
@@ -1047,7 +1050,7 @@ def _build_xe_lam(B, sp):
             b.add(hs_bevel(box(0.038, y_side_top - well_top, bed_len), 0.006, 2), "paint",
                   M(sx * (bed_w * 0.5 - 0.02), 0.5 * (y_side_top + well_top), bed_zc), tint=1)
     b.add(box(bed_w, side_h + 0.04, 0.036), "paint", M(0, y_bed + side_h * 0.5, z_bed0), flat=True, tint=1)
-    _add_corner_markers(b, cab_w * 0.486, y_floor + 0.16, z_fw_wall + 0.024, bed_w * 0.502, y_bed + 0.24, z_bed1 + 0.04)
+    _add_corner_markers(b, cab_w * 0.480, y_floor + 0.16, z_fw_wall + 0.036, bed_w * 0.496, y_bed + 0.24, z_bed1 + 0.04)
 
     if flat_bed:
         # Vespa Apé cargo rack + side amber cargo-bed reflector bars & rope tie-hooks + lower bed bench (`seat2`)

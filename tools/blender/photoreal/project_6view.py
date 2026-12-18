@@ -179,22 +179,26 @@ def _strip_interior_backdrop_holes(
         # On white cars, only inspect lower wheel-arch pockets adjacent to dark tires/shadows
         cand = valid & (sat < 0.10) & (lum > 0.76) & (bg_dist < 0.22)
         cand[: y0 + int(0.46 * bh), :] = False
+        min_hole_area = 24
     else:
         cand = valid & (sat < 0.10) & (lum > 0.78) & (bg_dist < 0.22)
         if view_name in ("front", "rear"):
             # Preserve small bright white headlamps/emblems; only strip sizable lower/gap studio pockets
             cand[: y0 + int(0.48 * bh), :] = False
+            min_hole_area = 24
         else:
             cand[: y0 + int(0.06 * bh), :] = False
+            min_hole_area = 6
 
-    if int(np.sum(cand)) < 24:
+    if int(np.sum(cand)) < min_hole_area:
         return valid
 
     visited = np.zeros((h, w), dtype=bool)
     out_valid = valid.copy()
     max_area = int(bh * bw * (0.14 if is_white_body else 0.32))
-    for sy in range(y0, y1 + 1, 2):
-        for sx in range(x0, x1 + 1, 2):
+    step_scan = 1 if min_hole_area <= 8 else 2
+    for sy in range(y0, y1 + 1, step_scan):
+        for sx in range(x0, x1 + 1, step_scan):
             if not cand[sy, sx] or visited[sy, sx]:
                 continue
             q: deque[tuple[int, int]] = deque([(sx, sy)])
@@ -214,14 +218,16 @@ def _strip_interior_backdrop_holes(
                             q.append((nx, ny))
                     elif valid[ny, nx]:
                         b_tot += 1
-                        if lum[ny, nx] < 0.32:
+                        if lum[ny, nx] < 0.34:
                             b_dark += 1
             area = len(pts)
-            if area < 24 or area > max_area:
+            if area < min_hole_area or area > max_area:
                 continue
             if is_white_body and (b_tot < 12 or (b_dark / b_tot) < 0.28):
                 continue
             if (not is_white_body) and view_name in ("front", "rear") and (area < 64 or b_tot < 12 or (b_dark / b_tot) < 0.30):
+                continue
+            if (not is_white_body) and area < 24 and (b_tot < 4 or (b_dark / max(1, b_tot)) < 0.20):
                 continue
             for px, py in pts:
                 out_valid[py, px] = False
@@ -641,13 +647,42 @@ def _rasterize_uv_atlas(
             fb_out[py, px] = np.clip(
                 a * fallback_vcols[i0] + b * fallback_vcols[i1] + c * fallback_vcols[i2], 0.0, 1.0
             )
+
+    # Guarantee sliver / edge-on triangles still mark their centroid texel so zero triangles fall outside `cov`
+    cx_tri = np.clip(np.round((x0 + x1 + x2) / 3.0).astype(np.int32), 0, res - 1)
+    cy_tri = np.clip(np.round((y0 + y1 + y2) / 3.0).astype(np.int32), 0, res - 1)
+    missed = ~cov[cy_tri, cx_tri]
+    if np.any(missed):
+        m_idx = np.where(missed)[0]
+        m_px = cx_tri[m_idx]
+        m_py = cy_tri[m_idx]
+        i0m, i1m, i2m = t0[m_idx], t1[m_idx], t2[m_idx]
+        P[m_py, m_px] = (verts[i0m] + verts[i1m] + verts[i2m]) / 3.0
+        mnrm = normals[i0m] + normals[i1m] + normals[i2m]
+        mnrm /= np.maximum(np.linalg.norm(mnrm, axis=1, keepdims=True), 1e-8)
+        N[m_py, m_px] = mnrm
+        cov[m_py, m_px] = True
+        if tags_out is not None:
+            tags_out[m_py, m_px] = part_tags[i0m]
+        if fabs_out is not None:
+            fabs_out[m_py, m_px] = fab_tags[i0m]
+        if ao_out is not None:
+            ao_out[m_py, m_px] = np.clip((vert_ao[i0m] + vert_ao[i1m] + vert_ao[i2m]) / 3.0, 0.35, 1.0)
+        if fb_out is not None:
+            fb_out[m_py, m_px] = np.clip((fallback_vcols[i0m] + fallback_vcols[i1m] + fallback_vcols[i2m]) / 3.0, 0.0, 1.0)
+
     if fab_tags is not None:
         return P, N, cov, tags_out, ao_out, fb_out, fabs_out
     return P, N, cov, tags_out, ao_out, fb_out
 
 
-def _dilate_atlas(rgb: np.ndarray, cov: np.ndarray, iters: int = 12) -> np.ndarray:
-    """Extend valid UV texels outward into gutter pixels so bilinear mipmaps have no seam halos."""
+def _dilate_atlas(
+    rgb: np.ndarray,
+    cov: np.ndarray,
+    iters: int = 12,
+    fill_bg: np.ndarray | None = None,
+) -> np.ndarray:
+    """Extend valid UV texels outward into gutter pixels so bilinear mipmaps have no seam halos or black voids."""
     h, w = cov.shape
     mask = cov.copy()
     out = np.where(mask[:, :, None], rgb, 0.0).astype(np.float32)
@@ -668,6 +703,8 @@ def _dilate_atlas(rgb: np.ndarray, cov: np.ndarray, iters: int = 12) -> np.ndarr
             break
         out[fill] = acc[fill] / cnt[fill, None]
         mask[fill] = True
+    if fill_bg is not None and np.any(~mask):
+        out = np.where(mask[:, :, None], out, fill_bg[None, None, :])
     return out
 
 
@@ -704,7 +741,7 @@ def _hex_to_rgb01(hx: str | None) -> np.ndarray | None:
 
 FINISH_CLEARCOAT_CALIBRATION = {
     "metallic": {"rough": 0.18, "metal": 0.22, "r_min": 0.14, "r_max": 0.24, "m_min": 0.15, "m_max": 0.30},
-    "pearl": {"rough": 0.16, "metal": 0.11, "r_min": 0.12, "r_max": 0.22, "m_min": 0.06, "m_max": 0.15},
+    "pearl": {"rough": 0.18, "metal": 0.11, "r_min": 0.16, "r_max": 0.24, "m_min": 0.06, "m_max": 0.15},
     "solid": {"rough": 0.20, "metal": 0.05, "r_min": 0.15, "r_max": 0.26, "m_min": 0.02, "m_max": 0.10},
     "matte": {"rough": 0.68, "metal": 0.06, "r_min": 0.62, "r_max": 0.76, "m_min": 0.02, "m_max": 0.12},
 }
@@ -804,6 +841,27 @@ def project_vehicle_6view(
     hi = np.asarray(proj_hi, dtype=np.float32) if proj_hi is not None else verts.max(axis=0)
 
     body_c = _hex_to_rgb01(body_hex)
+    # Override mismatched spec paint when input studio views show a strongly distinct saturated paint (e.g. blue VF8)
+    raw_views: dict[str, np.ndarray] = {}
+    for vn in VIEW_NAMES:
+        vp = Path(views_dir) / f"{vn}.png"
+        if vp.exists():
+            raw_views[vn] = normalize_view_orientation(load_rgba(vp), vn)
+
+    left_raw = raw_views.get("left")
+    if left_raw is not None:
+        l_m = left_raw[:, :, 3] >= 0.90
+        if int(np.sum(l_m)) >= 120:
+            l_rgb = left_raw[:, :, :3][l_m]
+            l_mx, l_mn = l_rgb.max(axis=1), l_rgb.min(axis=1)
+            l_sat = (l_mx - l_mn) / np.maximum(l_mx, 1e-4)
+            l_lum = 0.2126 * l_rgb[:, 0] + 0.7152 * l_rgb[:, 1] + 0.0722 * l_rgb[:, 2]
+            sat_fg = l_rgb[(l_sat > 0.28) & (l_lum > 0.06) & (l_lum < 0.88)]
+            if len(sat_fg) >= max(120, int(len(l_rgb) * 0.20)):
+                inp_c = np.median(sat_fg, axis=0).astype(np.float32)
+                if body_c is None or float(np.linalg.norm(inp_c - body_c)) > 0.34:
+                    body_c = inp_c
+
     is_white_body = False
     is_colored_body = False
     b_lum = 0.0
@@ -817,29 +875,24 @@ def project_vehicle_6view(
 
     views = {}
     views_deep = {}
-    raw_views: dict[str, np.ndarray] = {}
     view_paint_lums: dict[str, float] = {}
-    for vn in VIEW_NAMES:
-        vp = Path(views_dir) / f"{vn}.png"
-        if vp.exists():
-            rgba = normalize_view_orientation(load_rgba(vp), vn)
-            raw_views[vn] = rgba
-            fg_m = rgba[:, :, 3] >= 0.90
-            if np.any(fg_m):
-                fg_rgb = rgba[:, :, :3][fg_m]
-                fg_mx = fg_rgb.max(axis=1)
-                fg_mn = fg_rgb.min(axis=1)
-                fg_sat = (fg_mx - fg_mn) / np.maximum(fg_mx, 1e-4)
-                fg_lum = 0.2126 * fg_rgb[:, 0] + 0.7152 * fg_rgb[:, 1] + 0.0722 * fg_rgb[:, 2]
-                if is_colored_body:
-                    painted_fg = fg_rgb[fg_sat > 0.22]
-                elif is_white_body:
-                    painted_fg = fg_rgb[(fg_sat < 0.20) & (fg_lum > 0.45) & (fg_lum < 0.95)]
-                else:
-                    painted_fg = fg_rgb[(fg_sat < 0.24) & (fg_lum > 0.10) & (fg_lum < 0.80)]
-                if len(painted_fg) >= 120:
-                    pl = 0.2126 * painted_fg[:, 0] + 0.7152 * painted_fg[:, 1] + 0.0722 * painted_fg[:, 2]
-                    view_paint_lums[vn] = float(np.median(pl))
+    for vn, rgba in raw_views.items():
+        fg_m = rgba[:, :, 3] >= 0.90
+        if np.any(fg_m):
+            fg_rgb = rgba[:, :, :3][fg_m]
+            fg_mx = fg_rgb.max(axis=1)
+            fg_mn = fg_rgb.min(axis=1)
+            fg_sat = (fg_mx - fg_mn) / np.maximum(fg_mx, 1e-4)
+            fg_lum = 0.2126 * fg_rgb[:, 0] + 0.7152 * fg_rgb[:, 1] + 0.0722 * fg_rgb[:, 2]
+            if is_colored_body:
+                painted_fg = fg_rgb[fg_sat > 0.22]
+            elif is_white_body:
+                painted_fg = fg_rgb[(fg_sat < 0.20) & (fg_lum > 0.45) & (fg_lum < 0.95)]
+            else:
+                painted_fg = fg_rgb[(fg_sat < 0.24) & (fg_lum > 0.10) & (fg_lum < 0.80)]
+            if len(painted_fg) >= 120:
+                pl = 0.2126 * painted_fg[:, 0] + 0.7152 * painted_fg[:, 1] + 0.0722 * painted_fg[:, 2]
+                view_paint_lums[vn] = float(np.median(pl))
 
     # Pairwise equalize left/right luminance to enforce clean L/R symmetry across side doors/fenders
     if "left" in view_paint_lums and "right" in view_paint_lums:
@@ -856,16 +909,17 @@ def project_vehicle_6view(
     for vn, rgba in raw_views.items():
         # Harmonize exposure differences across studio angles (prevents C-pillar / trunk brightness steps)
         if ref_paint_lum > 0.08 and vn in view_paint_lums and view_paint_lums[vn] > 0.05:
-            ratio = float(np.clip(ref_paint_lum / view_paint_lums[vn], 0.78, 1.28))
+            hi_r = 1.06 if (is_white_body and vn in ("front", "rear")) else 1.28
+            ratio = float(np.clip(ref_paint_lum / view_paint_lums[vn], 0.78, hi_r))
             gain = 1.0 + 0.78 * (ratio - 1.0)
             rgba = rgba.copy()
             rgba[:, :, :3] = np.clip(rgba[:, :, :3] * gain, 0.0, 1.0)
-        er_p = 14 if vn == "bottom" else (10 if vn in ("front", "rear") else 8)
-        er_d = 18 if vn == "bottom" else 14
+        er_p = 12 if vn == "bottom" else (8 if vn in ("front", "rear") else 6)
+        er_d = 16 if vn == "bottom" else 11
         views[vn] = _prepare_view(
             rgba,
             erode_px=er_p,
-            dilate_px=30,
+            dilate_px=16,
             strip_white_edge=(not is_white_body),
             chroma_dehalo=True,
             strip_interior_holes=(vn != "bottom"),
@@ -875,7 +929,7 @@ def project_vehicle_6view(
         views_deep[vn] = _prepare_view(
             rgba,
             erode_px=er_d,
-            dilate_px=30,
+            dilate_px=16,
             strip_white_edge=(not is_white_body),
             chroma_dehalo=True,
             strip_interior_holes=(vn != "bottom"),
@@ -973,17 +1027,27 @@ def project_vehicle_6view(
     ssat = (smx - smn) / np.maximum(smx, 1e-4)
     slum = 0.2126 * soft_samp[:, 0] + 0.7152 * soft_samp[:, 1] + 0.0722 * soft_samp[:, 2]
     is_soft_dark_trim = has_soft_any & (ssat < 0.20) & (slum < 0.28)
+    if is_white_body or b_lum > 0.58:
+        # On white/bright scooters and cars, prevent upper curved fairing edges from catching dark tire/backdrop shadows
+        is_soft_dark_trim = is_soft_dark_trim & (pts[:, 1] < lo[1] + 0.42 * h_span)
     # Clamp chalky white specular/backdrop bleed inside soft_samp on non-white lower bumper/body regions
     if not is_white_body:
-        soft_lim = 0.46 if b_lum < 0.28 else 0.70
+        soft_lim = 0.46 if b_lum < 0.28 else (0.56 if is_colored_body else 0.70)
         soft_glare = has_soft_any & (ssat < 0.18) & (slum > soft_lim)
-        soft_samp = np.where(soft_glare[:, None], oem_base[None, :], soft_samp)
+        glare_fill = np.where(is_lower_trim_zone[:, None], under_c[None, :], oem_base[None, :])
+        soft_samp = np.where(soft_glare[:, None], glare_fill, soft_samp)
 
-    # Smoothly transition downward-angled lower bumper bevels onto soft view colors instead of a hard black cutoff
-    fallback_rgb = np.where(is_genuine_underbody[:, None], under_c, oem_base[None, :])
-    fallback_rgb = np.where((has_soft_any & (~is_genuine_underbody))[:, None], soft_samp, fallback_rgb)
+    # Smoothly transition downward-angled lower bumper bevels onto soft view colors instead of bright paint bleed
+    if not is_white_body:
+        is_lower_skirt_dark = (pts[:, 1] < lo[1] + 0.17 * h_span) & (nrms[:, 1] < 0.15)
+    else:
+        is_lower_skirt_dark = np.zeros(len(pts), dtype=bool)
+    fallback_rgb = np.where((is_genuine_underbody | is_lower_skirt_dark)[:, None], under_c, oem_base[None, :])
+    allow_soft_fb = (~is_white_body) | (pts[:, 1] < lo[1] + 0.42 * h_span) | (ssat >= 0.20) | (slum >= 0.48)
+    fallback_rgb = np.where((has_soft_any & (~is_genuine_underbody) & allow_soft_fb)[:, None], soft_samp, fallback_rgb)
     fallback_rgb = np.where((is_soft_dark_trim & (~is_genuine_underbody))[:, None], soft_samp, fallback_rgb)
-    crevice_dark = is_crevice_uv & (pts[:, 1] < lo[1] + 0.55 * h_span) & (is_soft_dark_trim | (nrms[:, 1] < -0.35))
+    crevice_h = 0.38 if is_white_body else 0.55
+    crevice_dark = is_crevice_uv & (pts[:, 1] < lo[1] + crevice_h * h_span) & (is_soft_dark_trim | (nrms[:, 1] < -0.35))
     fallback_rgb = np.where(crevice_dark[:, None], under_c, fallback_rgb)
 
     pb_alb_pix = None
@@ -993,12 +1057,14 @@ def project_vehicle_6view(
     if paintpbr_maps is not None:
         pb_a = paintpbr_maps.get("albedo")
         pb_v = paintpbr_maps.get("valid")
+        pb_m_raw = paintpbr_maps.get("metallic")
         if pb_a is not None:
             pb_alb_pix = pb_a[ys_cov, xs_cov].copy()
             if pb_v is not None:
                 v_pix = pb_v[ys_cov, xs_cov].copy()
             else:
                 v_pix = np.ones(len(ys_cov), dtype=bool)
+            pb_met_pix = pb_m_raw[ys_cov, xs_cov] if pb_m_raw is not None else None
             # Harmonize PaintPBR painted body luminance with orthographic studio exposure
             pb_mx0 = pb_alb_pix.max(axis=1)
             pb_mn0 = pb_alb_pix.min(axis=1)
@@ -1025,9 +1091,22 @@ def project_vehicle_6view(
                 np.where(is_soft_dark_trim[:, None], soft_samp, fallback_rgb),
                 pb_alb_pix,
             )
+            if is_white_body:
+                # Strip PaintPBR dark/grey ink & chrome hallucinations on upper white fairings and overhanging fender undersides
+                upper_w = pts[:, 1] > (lo[1] + 0.36 * h_span)
+                dark_ink = upper_w & (pb_lum < 0.60) & (pb_sat < 0.22) & (~is_soft_dark_trim)
+                overhang_pb = (pts[:, 1] > lo[1] + 0.36 * h_span) & (nrms[:, 1] < -0.25)
+                v_pix = v_pix & (~dark_ink) & (~overhang_pb)
+                if pb_met_pix is not None:
+                    v_pix = v_pix & (~(upper_w & (pb_met_pix > 0.65) & (pb_lum < 0.62)))
+                soft_white = has_soft_any & (slum > 0.56) & (ssat < 0.18)
+                bed_seam = soft_white & (np.linalg.norm(pb_alb_pix - soft_samp, axis=1) > 0.30)
+                v_pix = v_pix & (~bed_seam)
             if (body_c is not None) and (not is_white_body) and (is_colored_body or b_lum < 0.28):
-                neutral_wash = (~is_lower_trim_zone) & (pb_sat < 0.16) & (pb_lum > (0.34 if b_lum < 0.28 else 0.28)) & (pb_lum < 0.88)
-                spec_glare = (pb_lum > (0.52 if b_lum < 0.28 else 0.64)) & (pb_sat < 0.26)
+                # Keep dark front grille / lower air-dam trim dark; only de-glare upper/outer painted panels
+                in_dark_grille = has_soft_any & (slum < 0.36) & (ssat < 0.24)
+                neutral_wash = (~is_lower_trim_zone) & (~in_dark_grille) & (pb_sat < 0.16) & (pb_lum > (0.34 if b_lum < 0.28 else 0.28)) & (pb_lum < 0.88)
+                spec_glare = (~is_lower_trim_zone) & (~in_dark_grille) & (pb_lum > (0.52 if b_lum < 0.28 else 0.64)) & (pb_sat < 0.26)
                 glare_repl = np.where(has_soft_any[:, None], 0.65 * soft_samp + 0.35 * oem_base[None, :], oem_base[None, :])
                 pb_alb_pix = np.where(
                     neutral_wash[:, None],
@@ -1046,15 +1125,45 @@ def project_vehicle_6view(
 
     blend_primary = np.clip((acc_w - 0.015) / 0.065, 0.0, 1.0)[:, None]
     ortho_rgb = acc_rgb / np.maximum(acc_w[:, None], 1e-6)
+    blended_rgb = blend_primary * ortho_rgb + (1.0 - blend_primary) * fallback_rgb
+    # Suppress trapped pure-white studio backdrop pockets on lower non-white wheel-arch skirts (e.g. trike_xichlo)
+    # and desaturated pale studio edge halos on outer colored car A/D-pillars & mirrors (e.g. vf8, mazda_3)
+    bmx, bmn = blended_rgb.max(axis=1), blended_rgb.min(axis=1)
+    bsat = (bmx - bmn) / np.maximum(bmx, 1e-4)
+    blum_p = 0.2126 * blended_rgb[:, 0] + 0.7152 * blended_rgb[:, 1] + 0.0722 * blended_rgb[:, 2]
+    w_span = float(hi[0] - lo[0])
+    if not is_white_body:
+        arch_h = 0.54 if b_lum < 0.35 else 0.44
+        arch_lum = 0.72 if b_lum < 0.35 else 0.80
+        arch_white_bleed = (pts[:, 1] < lo[1] + arch_h * h_span) & (bsat < 0.07) & (blum_p > arch_lum)
+        if b_lum >= 0.35:
+            arch_white_bleed &= np.abs(nrms[:, 0]) > 0.35
+        blended_rgb = np.where(arch_white_bleed[:, None], under_c if b_lum < 0.35 else oem_base[None, :] * 0.75, blended_rgb)
+        if is_colored_body and w_span > 1.2:
+            hw_max = max(abs(float(lo[0])), abs(float(hi[0])), 0.1)
+            upper_halo = (
+                (pts[:, 1] > lo[1] + 0.55 * h_span)
+                & (bsat < 0.16)
+                & (blum_p > 0.46)
+                & (np.abs(nrms[:, 0]) < 0.65)
+                & (nrms[:, 1] < 0.60)
+                & ((np.abs(pts[:, 0]) > 0.62 * hw_max) | (pts[:, 1] > lo[1] + 0.84 * h_span))
+            )
+            blended_rgb = np.where(upper_halo[:, None], 0.20 * blended_rgb + 0.80 * oem_base[None, :], blended_rgb)
+    elif w_span < 0.95:
+        # Clean upper dark shadow / black-chrome stains off white scooter cowls while keeping brown seats & red lamps intact
+        upper_scooter_shadow = (pts[:, 1] > lo[1] + 0.44 * h_span) & (bsat < 0.12) & (blum_p < 0.62)
+        overhang_lip_shadow = (pts[:, 1] > lo[1] + 0.36 * h_span) & (nrms[:, 1] < -0.15) & (bsat < 0.12) & (blum_p < 0.56)
+        blended_rgb = np.where((upper_scooter_shadow | overhang_lip_shadow)[:, None], 0.15 * blended_rgb + 0.85 * oem_base[None, :], blended_rgb)
     final_pix = np.where(
         (is_crevice_uv & (is_genuine_underbody | crevice_dark))[:, None],
         under_c,
-        blend_primary * ortho_rgb + (1.0 - blend_primary) * fallback_rgb,
+        blended_rgb,
     )
 
     albedo_f = np.zeros((albedo_size, albedo_size, 3), dtype=np.float32)
     albedo_f[ys_cov, xs_cov] = np.clip(final_pix, 0.0, 1.0)
-    albedo_f = _dilate_atlas(albedo_f, cov, iters=20)
+    albedo_f = _dilate_atlas(albedo_f, cov, iters=24, fill_bg=oem_base.astype(np.float32))
     albedo_u8 = np.clip(albedo_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
 
     if map_size == albedo_size // 2:
@@ -1106,7 +1215,9 @@ def project_vehicle_6view(
 
     is_rim_metal = np.zeros_like(is_painted)
     if pb_met_m is not None and pb_valid_m is not None:
-        is_rim_metal = (~is_painted) & pb_valid_m & (pb_met_m > 0.72) & (lum > 0.46) & (p_m[:, :, 1] > lo[1] + 0.18 * h_span)
+        rim_lum_min = 0.68 if (is_white_body or is_light_neutral_body) else 0.46
+        rim_y_ok = (p_m[:, :, 1] < lo[1] + 0.50 * h_span) if is_white_body else (p_m[:, :, 1] > lo[1] + 0.18 * h_span)
+        is_rim_metal = (~is_painted) & pb_valid_m & (pb_met_m > 0.72) & (lum > rim_lum_min) & rim_y_ok
     is_chrome = (~is_painted) & (sat < 0.10) & (lum > np.where(p_m[:, :, 1] < lo[1] + 0.24 * h_span, 0.84, 0.80))
     if is_white_body or is_light_neutral_body:
         is_chrome = is_rim_metal
@@ -1140,8 +1251,15 @@ def project_vehicle_6view(
     rough = np.where(is_under_m, 0.80, rough)
     metal = np.where(is_under_m, 0.03, metal)
 
+    # Knock down metallic glare on narrow white 2W rear mudguards / fenders past z < -0.58m
+    if is_white_body and w_span < 0.95:
+        rear_mudguard = (p_m[:, :, 2] < -0.58) & (p_m[:, :, 1] < lo[1] + 0.60 * h_span) & (lum < 0.56) & (sat < 0.18)
+        rough = np.where(rear_mudguard, np.maximum(rough, 0.30), rough)
+        metal = np.where(rear_mudguard, np.minimum(metal, 0.06), metal)
+
     orm_f = np.stack([ao, rough, metal], axis=-1)
-    orm_f = _dilate_atlas(orm_f, cov_m, iters=10)
+    orm_bg = np.array([1.0, cal["rough"], min(0.12, cal["metal"])], dtype=np.float32)
+    orm_f = _dilate_atlas(orm_f, cov_m, iters=16, fill_bg=orm_bg)
     orm_u8 = np.clip(orm_f * 255.0 + 0.5, 0, 255).astype(np.uint8)
     nrm_u8 = _normal_from_height(lum, strength=0.90)
 

@@ -113,6 +113,23 @@ WAVE2_VEHICLE_REF_FILES = {
     "truck_thaco_ollin": "thaco_ollin_6view_turnaround_1797514133642.jpg",
     "truck_howo_dump": "howo_8x4_blueprint_sheet_v2_1797514183396.jpg",
 }
+WAVE3_VEHICLE_REF_FILES = {
+    "honda_airblade": "honda_air_blade_turnaround_6view_1797545203173.jpg",
+    "honda_future": "honda_future_125_fi_turnaround_1797545205586.jpg",
+    "honda_vario": "honda_vario_160_6view_turnaround_1797545204686.jpg",
+    "honda_pcx": "honda_pcx_160_orthographic_6view_v2_1797545224267.jpg",
+    "yamaha_nvx": "yamaha_nvx_155_vva_turnaround_v2_1797545228583.jpg",
+    "car_mazda_cx5": "mazda_cx5_2024_6view_orthographic_1797545204835.jpg",
+    "car_hyundai_tucson": "tucson_nx4_6view_orthographic_1797545204316.jpg",
+    "car_hyundai_santafe": "hyundai_santa_fe_mx5_6view_turnaround_final_1797545242374.jpg",
+    "car_kia_seltos": "kia_seltos_2024_orthographic_6view_1797545224566.jpg",
+    "car_toyota_corolla_cross": "corolla_cross_2024_orthographic_6view_v3_1797545266997.jpg",
+    "car_ford_everest": "ford_everest_titanium_6view_turnaround_v3_1797545254340.jpg",
+    "car_mitsu_triton": "triton_2024_athlete_6view_turnaround_1797545221879.jpg",
+    "bus_vinfast_eb12": "vinbus_eb12_orthographic_turnaround_v2_1797545244684.jpg",
+    "truck_isuzu_qkr": "isuzu_qkr270_orthographic_turnaround_1797545225645.jpg",
+    "car_la_dalat": "citroen_la_dalat_turnaround_v2_1797545252419.jpg",
+}
 BACKUP_DIR = Path.home() / ".cache" / "vnciv-dev-backups"
 MAX_BACKUPS = 40
 # folder → file suffixes a swap may replace there (the asset folders the catalog's archetypes reference)
@@ -785,7 +802,7 @@ def _load_vehicle_refs_index() -> tuple[dict[str, str], dict[Path, Path], dict[s
         return {}, {}, {}
     brain_root = idx_path.parent.parent.resolve()
     if not env_idx:
-        for vid, fname in WAVE2_VEHICLE_REF_FILES.items():
+        for vid, fname in (*WAVE2_VEHICLE_REF_FILES.items(), *WAVE3_VEHICLE_REF_FILES.items()):
             cand = brain_root / fname
             if cand.is_file() and not cand.is_symlink():
                 refs[vid] = str(cand)

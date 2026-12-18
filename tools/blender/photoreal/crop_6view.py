@@ -16,6 +16,7 @@ def remove_border_backdrop(
     keep_center: bool = True,
     adaptive: bool = False,
     strip_holes: bool = True,
+    strip_hairlines: bool = False,
 ) -> Image.Image:
     """Flood-fill remove studio backdrop from borders and enclosed gaps, keeping the center subject."""
     rgba = img.convert("RGBA")
@@ -125,6 +126,16 @@ def remove_border_backdrop(
                     for px, py in pts:
                         alpha[py, px] = 0
 
+    if strip_hairlines and h > 16 and w > 16:
+        # Remove thin <=3px light-grey drafting guide hairlines crossing studio margins
+        fg_hl = alpha > 20
+        cand_hl = fg_hl & (sat <= 22) & (diff <= 72)
+        pad_v = np.pad(fg_hl.astype(np.int16), ((4, 4), (0, 0)), mode="constant")
+        v_sum = sum(pad_v[k : k + h, :] for k in range(9))
+        pad_h = np.pad(fg_hl.astype(np.int16), ((0, 0), (4, 4)), mode="constant")
+        h_sum = sum(pad_h[:, k : k + w] for k in range(9))
+        alpha[cand_hl & ((v_sum <= 3) | (h_sum <= 3))] = 0
+
     if keep_center:
         # Keep only the main connected foreground island intersecting the central band
         fg = alpha > 24
@@ -221,6 +232,7 @@ def crop_custom6(
     thresh: int = 24,
     soft: int = 10,
     adaptive: bool = False,
+    strip_hairlines: bool = False,
 ) -> dict[str, str]:
     """Crop custom normalized view boxes (`(x0, y0, x1, y1[, rot_ccw])`) into padded RGBA views."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -240,7 +252,9 @@ def crop_custom6(
         cell = im.crop((x0, y0, x1, y1))
         if rot_ccw:
             cell = cell.rotate(rot_ccw, expand=True)
-        rgba = remove_border_backdrop(cell, thresh=thresh, soft=soft, keep_center=True, adaptive=adaptive)
+        rgba = remove_border_backdrop(
+            cell, thresh=thresh, soft=soft, keep_center=True, adaptive=adaptive, strip_hairlines=strip_hairlines
+        )
         padded = trim_and_pad(rgba, size=size)
         dst = out_dir / f"{label}.png"
         padded.save(dst)

@@ -898,6 +898,46 @@ _EXACT_CAR_REFS = frozenset({
     "car_ford_ranger",
 })
 
+# Exact dedicated 6-view turnaround sheets generated for Wave 2 (20) & Wave 3 (15).
+# Kept mirrored with pipeline/devapi.py without importing pipeline so standalone Blender stays decoupled.
+_EXACT_VEHICLE_REFS: dict[str, str] = {
+    "moto_piaggio_liberty": "piaggio_liberty_bianco_innocenza_6view_1797514060484.jpg",
+    "moto_vinfast_evo200": "vinfast_evo200_white_turnaround_1797514058872.jpg",
+    "honda_dream_ii": "honda_dream_ii_6view_turnaround_1797514058832.jpg",
+    "honda_lead": "honda_lead_125_orthographic_turnaround_1797514057858.jpg",
+    "honda_winner": "honda_winner_x_150_6view_turnaround_v3_1797514136769.jpg",
+    "yamaha_grande": "yamaha_grande_orthographic_turnaround_1797514060397.jpg",
+    "car_vinfast_lux_a20": "vinfast_lux_a20_orthographic_turnaround_1797514188590.jpg",
+    "car_vinfast_vf5": "vinfast_vf5_orthographic_turnaround_v2_1797514081733.jpg",
+    "car_vinfast_vf9": "vinfast_vf9_orthographic_turnaround_1797514066797.jpg",
+    "car_toyota_camry": "toyota_camry_attitude_black_6view_orthographic_1797514122138.jpg",
+    "car_toyota_innova": "toyota_innova_blueprint_6view_1797514114446.jpg",
+    "car_honda_crv": "honda_crv_blueprint_6view_1797514128964.jpg",
+    "car_hyundai_accent": "hyundai_accent_atlas_white_turnaround_v2_1797514132412.jpg",
+    "car_kia_morning": "kia_morning_turnaround_6view_tinted_1797514149327.jpg",
+    "car_ford_transit": "ford_transit_white_orthographic_6view_clean_1797514151334.jpg",
+    "bus_thaco_mobihome": "thaco_mobihome_turnaround_sheet_1797514118178.jpg",
+    "bus_hyundai_universe": "hyundai_universe_atlas_white_turnaround_v2_1797514178128.jpg",
+    "truck_kia_frontier": "kia_frontier_k200_k250_orthographic_6view_1797514129085.jpg",
+    "truck_thaco_ollin": "thaco_ollin_6view_turnaround_1797514133642.jpg",
+    "truck_howo_dump": "howo_8x4_blueprint_sheet_v2_1797514183396.jpg",
+    "honda_airblade": "honda_air_blade_turnaround_6view_1797545203173.jpg",
+    "honda_future": "honda_future_125_fi_turnaround_1797545205586.jpg",
+    "honda_vario": "honda_vario_160_6view_turnaround_1797545204686.jpg",
+    "honda_pcx": "honda_pcx_160_orthographic_6view_v2_1797545224267.jpg",
+    "yamaha_nvx": "yamaha_nvx_155_vva_turnaround_v2_1797545228583.jpg",
+    "car_mazda_cx5": "mazda_cx5_2024_6view_orthographic_1797545204835.jpg",
+    "car_hyundai_tucson": "tucson_nx4_6view_orthographic_1797545204316.jpg",
+    "car_hyundai_santafe": "hyundai_santa_fe_mx5_6view_turnaround_final_1797545242374.jpg",
+    "car_kia_seltos": "kia_seltos_2024_orthographic_6view_1797545224566.jpg",
+    "car_toyota_corolla_cross": "corolla_cross_2024_orthographic_6view_v3_1797545266997.jpg",
+    "car_ford_everest": "ford_everest_titanium_6view_turnaround_v3_1797545254340.jpg",
+    "car_mitsu_triton": "triton_2024_athlete_6view_turnaround_1797545221879.jpg",
+    "bus_vinfast_eb12": "vinbus_eb12_orthographic_turnaround_v2_1797545244684.jpg",
+    "truck_isuzu_qkr": "isuzu_qkr270_orthographic_turnaround_1797545225645.jpg",
+    "car_la_dalat": "citroen_la_dalat_turnaround_v2_1797545252419.jpg",
+}
+
 for _sp in CATALOG:
     _paints = paints_for(_sp)
     _sp["paints"] = _paints
@@ -905,15 +945,20 @@ for _sp in CATALOG:
     _law_cls, _law_sub = vn_law_for(_sp)
     _sp["vn_law_class"] = _law_cls
     _sp["vn_law_sub"] = _law_sub
-    _has_explicit_ref = bool(_sp.get("ref_sheet"))
-    if not _has_explicit_ref:
-        _sp["ref_sheet"] = _REFS[_archetype_ref_key(_sp)]
-    if _sp["category"] == "car":
-        _sp["ref_exact"] = _sp["id"] in _EXACT_CAR_REFS
-    elif _sp["id"] == "bus_thaco_city":
-        _sp["ref_exact"] = False
+    _exact_sheet = _EXACT_VEHICLE_REFS.get(_sp["id"])
+    if _exact_sheet:
+        _sp["ref_sheet"] = _exact_sheet
+        _sp["ref_exact"] = True
     else:
-        _sp["ref_exact"] = _has_explicit_ref
+        _has_explicit_ref = bool(_sp.get("ref_sheet"))
+        if not _has_explicit_ref:
+            _sp["ref_sheet"] = _REFS[_archetype_ref_key(_sp)]
+        if _sp["category"] == "car":
+            _sp["ref_exact"] = _sp["id"] in _EXACT_CAR_REFS
+        elif _sp["id"] == "bus_thaco_city":
+            _sp["ref_exact"] = False
+        else:
+            _sp["ref_exact"] = _has_explicit_ref
     assert isinstance(_sp["ref_sheet"], str) and _sp["ref_sheet"] and "/" not in _sp["ref_sheet"] and "\\" not in _sp["ref_sheet"], f"bad ref_sheet for {_sp['id']}"
     _p = _sp["pack"]
     if _p not in PACKS:

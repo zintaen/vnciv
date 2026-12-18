@@ -203,8 +203,9 @@ def _add_dual_wipers(b, width, y_cowl, z_cowl, y_top, z_top, blade_len=0.52, is_
             ang_a = sx * 0.24
             bx = px - sin(ang_a) * arm_len
             by = py + cos(ang_a) * arm_len * ty
-            bz = _glass_z(bx, by) + nz * 0.015
+            bz = _glass_z(bx, by) + nz * 0.007
             b.add(sweep([(px, py, pz + nz * 0.004), (bx, by, bz + nz * 0.004)], 0.0085, 6), "steel_dark")
+            b.add(box(0.050, 0.026, 0.024), "steel_dark", M(bx, by, bz + nz * 0.003, -rake, 0, sx * 0.14), flat=True)
             b.add(box(b_len, 0.022, 0.014), "rubber", M(bx, by, bz, -rake, 0, sx * 0.14), flat=True)
 
 
@@ -2394,7 +2395,7 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
         b.add(sweep(arch_pts, 0.024, 6), "rubber_trim")
         # Multi-tier serrated perforated cab boarding steps behind front wheel + cheek vent pocket
         _add_serrated_boarding_steps(b, sx, cab_hw, y_cab_floor, z_cab_b, zf, ar_f, z_ws_bot)
-        b.add(box(0.03, 0.22, 0.05), "grille_cavity", M(sx * (cab_hw - 0.01), y_cab_floor + 0.26, z_nose - 0.08), flat=True)
+        b.add(box(0.10, 0.22, 0.05), "grille_cavity", M(sx * (cab_hw - 0.045), y_cab_floor + 0.26, z_nose - 0.08), flat=True)
 
     # Distinct brand grille signatures with high-contrast recessed dark mesh cavity & inner louver slats
     gr_y = y_cab_floor + 0.28
@@ -2489,7 +2490,10 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
             b.add(box(0.028, 0.022, 0.024), "plastic_black", M(px - sx * 0.012, py, pz), flat=True)
         # Twin under-windshield maintenance grab handles on forward-control cabs (`truck_hino_isuzu_6view`)
         if not nose_semi:
-            b.add(box(cab_w * 0.16, 0.020, 0.024), "plastic_black", M(sx * cab_hw * 0.44, y_belt - 0.04, z_ws_bot + 0.06), flat=True)
+            gx_m = sx * cab_hw * 0.44
+            b.add(box(cab_w * 0.16, 0.020, 0.024), "plastic_black", M(gx_m, y_belt - 0.04, z_ws_bot + 0.06), flat=True)
+            for dsx in (-1, 1):
+                b.add(box(0.024, 0.020, 0.056), "plastic_black", M(gx_m + dsx * (cab_w * 0.065), y_belt - 0.04, z_ws_bot + 0.034), flat=True)
     b.add(box(cab_w, y_belt - y_cab_floor + 0.14, 0.06), "paint", M(0, 0.5 * (y_belt + y_cab_floor), z_cab_b + 0.03), flat=True, tint=1)
     b.add(box(cab_w, 0.14, 0.06), "paint", M(0, cab_roof_y - 0.07, z_cab_b + 0.03), flat=True, tint=1)
     g.add(box(cab_w * 0.62, cab_roof_y - y_belt - 0.20, 0.020), "glass", M(0, 0.5 * (cab_roof_y + y_belt), z_cab_b + 0.03))
@@ -2734,8 +2738,10 @@ def _build_container_truck(B, sp):
         b.add(cyl(0.060, 0.060, box_w * 0.62, 10), "steel_dark", M(0, rw, tz, 0, 0, pi / 2))
         for sx, nm in ((1, "l"), (-1, "r")):
             B.wheel(f"wheel_t{i}{nm}", (sx * wx_r, rw, tz), rw, 0.26, style="heavy", dual=True, side=sx)
-            _add_air_suspension_bellows(b, sx * max(0.18, tr_rail_x - 0.04), rw + 0.06, y_frame + 0.02, tz - 0.18, r_b=0.100)
+            _add_air_suspension_bellows(b, sx * max(0.18, tr_rail_x - 0.04), rw + 0.02, y_frame + 0.04, tz - 0.18, r_b=0.100)
             b.add(box(0.065, 0.065, 0.46), "steel_dark", M(sx * tr_rail_x, rw + 0.08, tz + 0.14, 0.16), flat=True)
+            b.add(cyl(0.026, 0.026, max(0.12, y_frame + 0.08 - rw), 8), "steel_dark",
+                  M(sx * tr_rail_x, 0.5 * (y_frame + 0.08 + rw), tz))
     t_bar_z0 = tr_z0 + 3.85 + rw + 0.18
     t_land_z = min(tr_z1 - 2.30, z_trac_rear - 1.25)
     t_bar_z1 = t_land_z - 0.18
@@ -2746,21 +2752,30 @@ def _build_container_truck(B, sp):
     for sx in (1, -1):
         b.add(box(0.11, 0.24, tr_len), "steel_dark", M(sx * tr_rail_x, y_frame + 0.14, tr_zc), flat=True)
         b.add(box(0.12, y_frame - 0.22, 0.12), "steel_dark", M(sx * (box_w * 0.30), 0.5 * (y_frame + 0.28), t_land_z), flat=True)
-        b.add(box(0.24, 0.04, 0.26), "steel_dark", M(sx * (box_w * 0.30), 0.30, t_land_z), flat=True)
+        b.add(box(max(0.10, box_w * 0.30 - tr_rail_x + 0.10), 0.09, 0.14), "steel_dark",
+              M(sx * 0.5 * (box_w * 0.30 + tr_rail_x), y_frame + 0.06, t_land_z), flat=True)
+        b.add(box(0.16, 0.04, 0.18), "steel_dark", M(sx * (box_w * 0.30), 0.30, t_land_z), flat=True)
         # Trailer tridem rubber fender arch + weighted ribbed rear mudflap with reflective chevrons
         b.add(box(0.54, 0.045, 3.85), "rubber", M(sx * wx_r, rw + rw + 0.06, tr_z0 + 2.55), flat=True)
         flap_z = tr_z0 + 1.25 - rw - 0.18
         _add_ribbed_mudflap(b, sx * wx_r, max(0.16, rw * 0.36), rw + rw * 0.46, flap_z, width=0.52, chevron=True)
-        # Twin-rail trailer side aluminum underrun protection bars
-        for by in (max(0.38, y_frame - 0.28), max(0.54, y_frame - 0.12)):
+        # Twin-rail trailer side aluminum underrun protection bars bridged directly to tr_rail_x
+        tr_by_lo = max(0.38, y_frame - 0.28)
+        tr_by_hi = max(0.54, y_frame - 0.12)
+        for by in (tr_by_lo, tr_by_hi):
             b.add(hs_bevel(box(0.034, 0.085, t_bar_len), 0.008, 2), "alu", M(sx * (box_w * 0.46), by, t_bar_zc))
         for sz_b in (t_bar_z0 + t_bar_len * 0.22, t_bar_zc, t_bar_z1 - t_bar_len * 0.22):
-            b.add(box(0.036, 0.28, 0.045), "steel_dark", M(sx * (box_w * 0.44), max(0.46, y_frame - 0.20), sz_b), flat=True)
+            b.add(box(0.056, 0.28, 0.045), "steel_dark", M(sx * (box_w * 0.455), max(0.46, y_frame - 0.20), sz_b), flat=True)
+            b.add(box(max(0.08, box_w * 0.462 - tr_rail_x), 0.045, 0.045), "steel_dark",
+                  M(sx * 0.5 * (box_w * 0.462 + tr_rail_x), tr_by_hi - 0.03, sz_b), flat=True)
+            b.add(box(0.055, max(0.08, (y_frame + 0.06) - (tr_by_hi - 0.05)), 0.055), "steel_dark",
+                  M(sx * tr_rail_x, 0.5 * (y_frame + 0.06 + tr_by_hi - 0.05), sz_b), flat=True)
         for km in range(4):
             mz = t_bar_z0 + 0.35 + km * (t_bar_len - 0.70) / 3.0
             _add_side_marker_lamp(b, sx, sx * (box_w * 0.475), max(0.38, y_frame - 0.28), mz, w=0.070, h=0.030)
-    # Vietnamese red/white diagonal reflective rear trailer bumper + recessed multi-chamber LED taillights + plate above
+    # Vietnamese red/white diagonal reflective rear trailer bumper + steel rear crossmember beam + taillights + plate
     _add_vn_hazard_bumper(b, box_w * 0.92, max(0.36, y_frame - 0.26), tr_z0 + 0.04, depth=0.10)
+    b.add(box(box_w * 0.94, 0.18, 0.10), "steel_dark", M(0, y_frame + 0.02, tr_z0 + 0.060), flat=True)
     for sx in (1, -1):
         _add_truck_led_taillight(b, sx, sx * (box_w * 0.36), y_frame - 0.02, tr_z0 + 0.025, w=0.36, h=0.115)
     b.add(box(0.35, 0.180, 0.016), "plastic_black", M(0, y_frame - 0.03, tr_z0 + 0.012), flat=True)

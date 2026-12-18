@@ -113,35 +113,48 @@ def _reset_scene_and_lighting() -> None:
     world = bpy.data.worlds.new("StudioWorld")
     world.use_nodes = True
     nt = world.node_tree
-    bg = nt.nodes.get("Background")
-    if bg:
-        tex_coord = nt.nodes.new("ShaderNodeTexCoord")
-        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-        ramp = nt.nodes.new("ShaderNodeMapRange")
-        mix = nt.nodes.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        ramp.inputs["From Min"].default_value = -0.35
-        ramp.inputs["From Max"].default_value = 0.75
-        mix.inputs[6].default_value = (0.58, 0.60, 0.64, 1.0)
-        mix.inputs[7].default_value = (0.82, 0.84, 0.88, 1.0)
-        nt.links.new(tex_coord.outputs["Generated"], sep.inputs["Vector"])
-        nt.links.new(sep.outputs["Z"], ramp.inputs["Value"])
-        nt.links.new(ramp.outputs["Result"], mix.inputs["Factor"])
-        nt.links.new(mix.outputs[2], bg.inputs["Color"])
-        bg.inputs["Strength"].default_value = 0.78
+    nt.nodes.clear()
+    world_out = nt.nodes.new("ShaderNodeOutputWorld")
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    bg_diff = nt.nodes.new("ShaderNodeBackground")
+    bg_gloss = nt.nodes.new("ShaderNodeBackground")
+    bg_cam = nt.nodes.new("ShaderNodeBackground")
+    mix_gloss = nt.nodes.new("ShaderNodeMixShader")
+    mix_cam = nt.nodes.new("ShaderNodeMixShader")
+
+    # Diffuse ambient fill keeps shadowed underbody/tires and dark garments readable without graying glossy surfaces.
+    bg_diff.inputs["Color"].default_value = (0.54, 0.56, 0.60, 1.0)
+    bg_diff.inputs["Strength"].default_value = 0.72
+
+    # Dark studio reflection surround prevents grazing-angle Fresnel haze on sloped windshields & hoods.
+    bg_gloss.inputs["Color"].default_value = (0.14, 0.15, 0.17, 1.0)
+    bg_gloss.inputs["Strength"].default_value = 0.38
+
+    # Camera rays stay uniform across all 6 orthographic views.
+    bg_cam.inputs["Color"].default_value = (0.50, 0.52, 0.56, 1.0)
+    bg_cam.inputs["Strength"].default_value = 1.0
+
+    nt.links.new(lp.outputs["Is Glossy Ray"], mix_gloss.inputs["Fac"])
+    nt.links.new(bg_diff.outputs["Background"], mix_gloss.inputs[1])
+    nt.links.new(bg_gloss.outputs["Background"], mix_gloss.inputs[2])
+    nt.links.new(lp.outputs["Is Camera Ray"], mix_cam.inputs["Fac"])
+    nt.links.new(mix_gloss.outputs["Shader"], mix_cam.inputs[1])
+    nt.links.new(bg_cam.outputs["Background"], mix_cam.inputs[2])
+    nt.links.new(mix_cam.outputs["Shader"], world_out.inputs["Surface"])
     scene.world = world
 
-    def _add_sun(name: str, rot_deg: tuple[float, float, float], energy: float):
-        ld = bpy.data.lights.new(name=name, type="SUN")
-        ld.energy = energy
-        ld.angle = math.radians(24.0)
+    def _add_area(name: str, color: tuple[float, float, float]):
+        ld = bpy.data.lights.new(name=name, type="AREA")
+        ld.shape = "RECTANGLE"
+        ld.color = color
+        if hasattr(ld, "spread"):
+            ld.spread = math.radians(105.0)
         lo = bpy.data.objects.new(name, ld)
-        lo.rotation_euler = tuple(math.radians(a) for a in rot_deg)
         scene.collection.objects.link(lo)
+        return lo
 
-    _add_sun("KeySun", (48.0, 12.0, -35.0), 1.45)
-    _add_sun("FillSun", (-42.0, -18.0, 145.0), 0.58)
-    _add_sun("RimSun", (130.0, 0.0, 25.0), 0.40)
+    _add_area("KeyArea", (1.0, 0.985, 0.96))
+    _add_area("FillArea", (0.90, 0.94, 1.0))
 
 
 def _canonical_domain(raw: str) -> str:
@@ -168,10 +181,16 @@ def _load_vehicles_meta() -> dict:
     global _VEHICLES_META_CACHE
     if _VEHICLES_META_CACHE is None:
         mp = ROOT / "web" / "assets" / "game" / "vehicles" / "manifest.json"
-        if mp.is_file():
-            _VEHICLES_META_CACHE = json.loads(mp.read_text(encoding="utf-8")).get("vehicles") or {}
-        else:
-            _VEHICLES_META_CACHE = {}
+        merged = dict(json.loads(mp.read_text(encoding="utf-8")).get("vehicles") or {}) if mp.is_file() else {}
+        r3p = ROOT / "data" / "interim" / "photoreal_3d" / "ai_mv_round3.json"
+        if r3p.is_file():
+            r3 = json.loads(r3p.read_text(encoding="utf-8"))
+            r3_vehs = r3.get("vehicles") if isinstance(r3.get("vehicles"), dict) else r3
+            if isinstance(r3_vehs, dict):
+                for vid, patch in r3_vehs.items():
+                    if isinstance(patch, dict):
+                        merged[vid] = {**(merged.get(vid) or {}), **patch}
+        _VEHICLES_META_CACHE = merged
     return _VEHICLES_META_CACHE
 
 
@@ -517,13 +536,15 @@ def _apply_vehicle_oem_finish(meshes: list, vid: str | None) -> None:
                     glass_mat.surface_render_method = "BLENDED"
                 bsdf = glass_mat.node_tree.nodes.get("Principled BSDF")
                 if bsdf:
-                    bsdf.inputs["Base Color"].default_value = (0.018, 0.032, 0.052, 1.0)
-                    bsdf.inputs["Roughness"].default_value = 0.06
-                    bsdf.inputs["Metallic"].default_value = 0.0
+                    bsdf.inputs["Base Color"].default_value = (0.008, 0.012, 0.018, 1.0)
+                    bsdf.inputs["Roughness"].default_value = 0.12
+                    bsdf.inputs["Metallic"].default_value = 0.05
+                    if "Specular IOR Level" in bsdf.inputs:
+                        bsdf.inputs["Specular IOR Level"].default_value = 0.28
                     if "Coat Weight" in bsdf.inputs:
-                        bsdf.inputs["Coat Weight"].default_value = 1.0
-                        bsdf.inputs["Coat Roughness"].default_value = 0.04
-                    bsdf.inputs["Alpha"].default_value = 0.88
+                        bsdf.inputs["Coat Weight"].default_value = 0.35
+                        bsdf.inputs["Coat Roughness"].default_value = 0.12
+                    bsdf.inputs["Alpha"].default_value = 0.92
             ob.data.materials.append(glass_mat)
             continue
 
@@ -555,7 +576,7 @@ def _apply_vehicle_oem_finish(meshes: list, vid: str | None) -> None:
             if np.any(m1):
                 r_out[m1] = fin_r
                 m_out[m1] = fin_m
-            coat_out = np.where(m1, fin_coat, np.where(m2 & (r_out < 0.40), 0.7, np.where(r_out < 0.25, 0.25, 0.0)))
+            coat_out = np.where(m1, fin_coat * 0.30, np.where(m2 & (r_out < 0.40), 0.30, np.where(r_out < 0.25, 0.15, 0.0)))
             arr1[:, 0] = r_out
             arr1[:, 1] = m_out
             arr1[:, 2] = np.clip(coat_out, 0.0, 1.0)
@@ -571,6 +592,8 @@ def _apply_vehicle_oem_finish(meshes: list, vid: str | None) -> None:
             a0 = nt.nodes.new("ShaderNodeAttribute")
             a0.attribute_name = ca0.name
             nt.links.new(a0.outputs["Color"], bsdf.inputs["Base Color"])
+            if "Specular IOR Level" in bsdf.inputs:
+                bsdf.inputs["Specular IOR Level"].default_value = 0.36
             if ca1 is not None:
                 a1 = nt.nodes.new("ShaderNodeAttribute")
                 a1.attribute_name = ca1.name
@@ -580,7 +603,7 @@ def _apply_vehicle_oem_finish(meshes: list, vid: str | None) -> None:
                 nt.links.new(sep.outputs["Green"], bsdf.inputs["Metallic"])
                 if "Coat Weight" in bsdf.inputs:
                     nt.links.new(sep.outputs["Blue"], bsdf.inputs["Coat Weight"])
-                    bsdf.inputs["Coat Roughness"].default_value = 0.04
+                    bsdf.inputs["Coat Roughness"].default_value = 0.16
             else:
                 bsdf.inputs["Roughness"].default_value = fin_r
                 bsdf.inputs["Metallic"].default_value = fin_m
@@ -666,6 +689,9 @@ def _render_sheet(
 
     _ensure_studio_materials(meshes)
     rel_pts = pts - center_arr
+    key_light = bpy.data.objects.get("KeyArea")
+    fill_light = bpy.data.objects.get("FillArea")
+    light_dist = float(span.max()) * 3.4 + 1.2
 
     with tempfile.TemporaryDirectory(prefix="r6v_cells_") as tmp:
         tmp_dir = Path(tmp)
@@ -676,6 +702,23 @@ def _render_sheet(
             z_axis = v_dir
             x_axis = v_up.cross(z_axis).normalized()
             y_axis = z_axis.cross(x_axis).normalized()
+
+            # Position Key/Fill Area lights ~45 deg oblique off the active ortho optical axis
+            # so sloped hoods and front windshields never wash out into camera reflections.
+            if key_light:
+                k_dir = (-0.62 * x_axis + 0.38 * y_axis + 0.68 * z_axis).normalized()
+                key_light.location = center + k_dir * light_dist
+                key_light.rotation_euler = (center - key_light.location).to_track_quat("-Z", "Y").to_euler()
+                key_light.data.size = light_dist * 0.60
+                key_light.data.size_y = light_dist * 0.48
+                key_light.data.energy = 2.85 * math.pi * (light_dist ** 2)
+            if fill_light:
+                f_dir = (0.70 * x_axis - 0.12 * y_axis + 0.70 * z_axis).normalized()
+                fill_light.location = center + f_dir * light_dist
+                fill_light.rotation_euler = (center - fill_light.location).to_track_quat("-Z", "Y").to_euler()
+                fill_light.data.size = light_dist * 0.85
+                fill_light.data.size_y = light_dist * 0.70
+                fill_light.data.energy = 1.30 * math.pi * (light_dist ** 2)
 
             u_proj = rel_pts @ np.array((x_axis.x, x_axis.y, x_axis.z), dtype=np.float32)
             v_proj = rel_pts @ np.array((y_axis.x, y_axis.y, y_axis.z), dtype=np.float32)
@@ -829,8 +872,7 @@ def _build_domain_jobs(
                     jobs.append(job)
 
     if target in ("vehicles", "vehicle", "all"):
-        veh_doc = json.loads((game_dir / "vehicles" / "manifest.json").read_text(encoding="utf-8"))
-        for vid, info in sorted((veh_doc.get("vehicles") or {}).items()):
+        for vid, info in sorted(_load_vehicles_meta().items()):
             vfile = info.get("file")
             if vfile and (game_dir / "vehicles" / vfile).is_file():
                 model_p = game_dir / "vehicles" / vfile

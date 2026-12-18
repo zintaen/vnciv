@@ -2060,8 +2060,16 @@ def main():
     ap.add_argument("--albedo-size", type=int, default=1536)
     ap.add_argument("--map-size", type=int, default=768)
     ap.add_argument("--debug", action="store_true")
+    ap.add_argument("--out-dir", default="", help="Optional staging output directory (keeps web/assets untouched)")
     ap.add_argument("--finalize", action="store_true", help="Merge all npc_meta.json files into chars.json & CHARS.md")
     args = ap.parse_args(argv)
+
+    if args.out_dir:
+        global CHARS_OUT, MAPS_DIR
+        CHARS_OUT = Path(args.out_dir)
+        CHARS_OUT.mkdir(parents=True, exist_ok=True)
+        MAPS_DIR = CHARS_OUT / "_maps"
+        MAPS_DIR.mkdir(parents=True, exist_ok=True)
 
     if args.finalize:
         finalize_manifest()

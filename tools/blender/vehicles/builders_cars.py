@@ -901,9 +901,9 @@ def _car_layout(sp):
     }
 
 
-def _arch_y(lay, z):
+def _arch_y(lay, z, base_lo=None):
     """Wheel arch cutout height at longitudinal coordinate z."""
-    lo = lay["y_door0"]
+    lo = lay["y_door0"] if base_lo is None else base_lo
     ar = lay["ar"]
     rw = lay["rw"]
     for wz in (lay["zf"], lay["zr"]):
@@ -2739,9 +2739,23 @@ def _build_taillights(b, tp, tr_l, tr_r, lay, ap, y_tail):
             b.add(hs_bevel(box(tw_box, 0.082, 0.034), 0.008, 2), "lens_red", M(cx, y_tail, cz, 0, yaw))
             b.add(box(tw_box * 0.48, 0.018, 0.016), "glass_lamp", M(cx - sx * 0.015, y_tail, cz - 0.008, 0, yaw), flat=True)
             b.add(box(0.042, 0.026, 0.018), "lens_amber", M(cx + sx * 0.042, y_tail - 0.018, cz + 0.004, 0, yaw * 1.2), flat=True)
-        # Lower rear bumper reflector
-        rx_ref = sx * W * 0.31
-        b.add(box(0.10, 0.022, 0.016), "lens_red", M(rx_ref, lay["h0"] + 0.11, _tail_z_at_x(lay, rx_ref) - 0.006, 0, yaw), flat=True)
+        # Lower rear bumper reflector (flush-mounted to actual rear valance/bumper contour on tucked sports/exotics)
+        is_exotic_ref = bool(prof["is_911"] or body == "supercar")
+        is_tuck_ref = lay["id"] in ("car_merc_amg_gt", "car_ford_mustang", "car_chevy_camaro", "car_audi_a7")
+        if is_exotic_ref or is_tuck_ref:
+            xr1_ref = _side_section_x(lay, lay["z_rear"])[1]
+            rx_ref = sx * min(W * 0.31, max(0.24, xr1_ref - 0.068))
+            ryaw_ref = _tail_yaw_at_x(lay, rx_ref)
+            z_v_lo = 0.132 if prof["is_911"] else (0.100 if body == "supercar" else 0.046)
+            z_v_hi = 0.092 if prof["is_911"] else (0.068 if body == "supercar" else 0.024)
+            y_ref = lay["h0"] + 0.104
+            z_val = _lerp(z_v_lo, z_v_hi, _clamp((y_ref - (lay["h0"] + 0.036)) / 0.076, 0.0, 1.0))
+            z_ref_c = _tail_z_at_x(lay, rx_ref) + z_val
+            b.add(hs_bevel(box(0.108, 0.028, 0.024), 0.003, 1), "plastic_black", M(rx_ref, y_ref, z_ref_c - 0.008, 0, ryaw_ref))
+            b.add(box(0.096, 0.020, 0.018), "lens_red", M(rx_ref, y_ref, z_ref_c - 0.014, 0, ryaw_ref), flat=True)
+        else:
+            rx_ref = sx * W * 0.31
+            b.add(box(0.10, 0.022, 0.016), "lens_red", M(rx_ref, lay["h0"] + 0.11, _tail_z_at_x(lay, rx_ref) - 0.006, 0, yaw), flat=True)
 
     # Full-width rear lightbars & VinFast rear V-wing lightbar (curved along tail contour, attached to moving hatch/door)
     if gr == "vf_v" and prof["lightbar_rear"]:
@@ -3105,7 +3119,7 @@ def _build_body_shell(B, lay, ap):
         sk_z = (lay["z_df1"] + lay["z_door_end"]) * 0.5
         for sx in (1, -1):
             b.add(
-                _make_side_panel(lay, sx, zs_sill, lambda z: max(h0, _arch_y(lay, z) + 0.002), lambda z: max(h0 + 0.055, y_door0 - gap * 0.7), thick=0.068),
+                _make_side_panel(lay, sx, zs_sill, lambda z: max(h0, _arch_y(lay, z, base_lo=h0) + 0.002), lambda z: max(h0 + 0.055, y_door0 - gap * 0.7), thick=0.068),
                 sill_mat, tint=sill_tint,
             )
             b.add(box(0.072, 0.024, sk_len), "plastic_black", M(sx * (W * 0.5 - 0.075), y_door0 - 0.010, sk_z), flat=True)
@@ -3176,6 +3190,13 @@ def _build_body_shell(B, lay, ap):
                     b.add(box(0.048, 0.010, step_l * 0.94), "alu", M(sx * min(W * 0.5 - 0.025, x_step_ctr + 0.018), h0 + 0.038, step_z), flat=True)
                     for dx_tr in (-0.012, 0.012):
                         b.add(box(0.006, 0.004, step_l * 0.88), "rubber", M(sx * min(W * 0.5 - 0.025, x_step_ctr + 0.018) + dx_tr, h0 + 0.044, step_z), flat=True)
+                    for z_br in (step_z - step_l * 0.34, step_z, step_z + step_l * 0.34):
+                        x_sill_br = _side_section_x(lay, z_br)[0]
+                        x_br_in = min(x_sill_br - 0.045, x_step_ctr - 0.080)
+                        x_br_out = x_step_ctr
+                        br_w = max(0.060, x_br_out - x_br_in)
+                        b.add(box(br_w, 0.022, 0.046), "steel_dark", M(sx * 0.5 * (x_br_in + x_br_out), h0 + 0.020, z_br), flat=True)
+                        b.add(box(0.036, 0.072, 0.046), "steel_dark", M(sx * (x_sill_br - 0.035), h0 + 0.045, z_br), flat=True)
 
     # 4. Front Fenders, Curved Sculpted Nose Cone, Hood Bonnet & Fascia
     z_fend_0 = lay["z_df1"] + gap

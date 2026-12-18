@@ -537,11 +537,20 @@ def extract_6panel_and_project(
     """Extract Three.js geometry, compute contiguous 6-panel UVs, blend PaintPBR, and bake PBR WebP maps."""
     me = obj.data
     verts_unique = np.array([tuple(C_B2T @ v.co) for v in me.vertices], dtype=np.float32)
-    tri_polys = [p for p in me.polygons if len(p.loop_indices) == 3]
-    tris_unique = np.array(
-        [[me.loops[li].vertex_index for li in p.loop_indices] for p in tri_polys],
-        dtype=np.int32,
-    )
+    raw_tris = [
+        [me.loops[li].vertex_index for li in p.loop_indices]
+        for p in me.polygons
+        if len(p.loop_indices) == 3
+    ]
+    # Drop degenerate zero-area sliver triangles and replace zero vertex normals with geometric face normals
+    tri_polys = []
+    tris_list = []
+    for p, tri_idx in zip([p for p in me.polygons if len(p.loop_indices) == 3], raw_tris):
+        p0, p1, p2 = verts_unique[tri_idx[0]], verts_unique[tri_idx[1]], verts_unique[tri_idx[2]]
+        if float(np.linalg.norm(np.cross(p1 - p0, p2 - p0))) > 1e-9:
+            tri_polys.append(p)
+            tris_list.append(tri_idx)
+    tris_unique = np.array(tris_list, dtype=np.int32)
 
     corner_uvs, zbufs = p6.assign_6panel_uvs(verts_unique, tris_unique, lo=proj_lo, hi=proj_hi)
 
@@ -555,14 +564,19 @@ def extract_6panel_and_project(
 
     for fi, p in enumerate(tri_polys):
         i0 = len(verts_c)
-        pv_list = []
+        pv_list = [C_B2T @ me.vertices[me.loops[li].vertex_index].co for li in p.loop_indices]
+        fn = (pv_list[1] - pv_list[0]).cross(pv_list[2] - pv_list[0])
+        if fn.length > 1e-8:
+            fn.normalize()
+        else:
+            fn = Vector((0.0, 1.0, 0.0))
         for ci, li in enumerate(p.loop_indices):
             vi = me.loops[li].vertex_index
-            pt = C_B2T @ me.vertices[vi].co
+            pt = pv_list[ci]
             src_n = me.corner_normals[li].vector if has_cn else me.vertices[vi].normal
-            nv = (mat_n @ src_n).normalized()
+            nv = mat_n @ src_n
+            nv = nv.normalized() if nv.length > 1e-6 else fn
             uv = corner_uvs[fi, ci]
-            pv_list.append(pt)
             verts_c.append((float(pt.x), float(pt.y), float(pt.z)))
             nrms_c.append((float(nv.x), float(nv.y), float(nv.z)))
             uvs_c.append((float(uv[0]), float(uv[1])))
@@ -928,7 +942,31 @@ def _detect_underbody_slab_y(obj, L_m: float, max_slab_y: float = 0.20) -> float
     return max(0.10, min(max_slab_y, (valley_i + 0.5) * 0.02))
 
 
-_GLASS_VERT_RGBA = (0.06, 0.09, 0.12, 0.35)
+_GLASS_VERT_RGBA = (0.035, 0.055, 0.080, 0.40)
+
+
+def _effective_body_hex(views_dir: Path, spec_hex: str) -> str:
+    """Resolve authentic body paint hex from input studio crops when a spec color differs sharply (e.g. blue VF8)."""
+    left_p = views_dir / "left.png"
+    if not left_p.exists():
+        return spec_hex
+    rgba = p6.load_rgba(left_p)
+    fg = rgba[:, :, 3] >= 0.90
+    if int(np.sum(fg)) < 120:
+        return spec_hex
+    rgb = rgba[:, :, :3][fg]
+    mx, mn = rgb.max(axis=1), rgb.min(axis=1)
+    sat = (mx - mn) / np.maximum(mx, 1e-4)
+    lum = 0.2126 * rgb[:, 0] + 0.7152 * rgb[:, 1] + 0.0722 * rgb[:, 2]
+    sat_fg = rgb[(sat > 0.28) & (lum > 0.06) & (lum < 0.88)]
+    if len(sat_fg) < max(120, int(len(rgb) * 0.20)):
+        return spec_hex
+    med = np.median(sat_fg, axis=0)
+    spec_rgb = np.array(_hex_to_rgb01(spec_hex), dtype=np.float32)
+    if float(np.linalg.norm(med - spec_rgb)) > 0.34:
+        r, g, b = [int(np.clip(round(float(c) * 255.0), 0, 255)) for c in med]
+        return f"#{r:02x}{g:02x}{b:02x}"
+    return spec_hex
 
 
 def _center_symmetry_x(
@@ -1233,7 +1271,7 @@ def build_car_photoreal(
     L_m, W_m, H_m = [float(x) for x in sp["dims_m"]]
     hw = W_m * 0.5
     paint_spec = sp["paints"][0]
-    body_hex = paint_spec["hex"]
+    body_hex = _effective_body_hex(views_dir, paint_spec["hex"])
     finish = paint_spec.get("finish", "solid")
 
     obj = load_raw_mesh(raw_glb)
@@ -1319,13 +1357,43 @@ def build_car_photoreal(
     wheel_wells = [(w["pos"], w["r"]) for w in B.wheels]
     max_wy = max((wp[1] + r for wp, r in wheel_wells), default=0.72)
 
+    m_side_l = _view_mask_64(views_dir / "left.png", size=128, view="left")
+    m_side_r = _view_mask_64(views_dir / "right.png", size=128, view="right")
+    side_mask_dil = None
+    if m_side_l is not None or m_side_r is not None:
+        base_sm = m_side_l.copy() if m_side_l is not None else np.zeros((128, 128), dtype=bool)
+        if m_side_r is not None:
+            base_sm |= np.fliplr(m_side_r)
+        pad_sm = np.pad(base_sm, 3, mode="constant")
+        side_mask_dil = np.zeros_like(base_sm)
+        for dy in range(7):
+            for dx in range(7):
+                side_mask_dil |= pad_sm[dy : dy + 128, dx : dx + 128]
+
+    def _outside_side_silhouette(pt) -> bool:
+        if side_mask_dil is None:
+            return False
+        sz_span = max(0.2, float(full_hi[2] - full_lo[2]))
+        sy_span = max(0.2, float(full_hi[1] - full_lo[1]))
+        u = 1.0 - (pt.z - float(full_lo[2])) / sz_span
+        v = 1.0 - (pt.y - float(full_lo[1])) / sy_span
+        if u < -0.02 or u > 1.02 or v < -0.02 or v > 1.02:
+            return True
+        ix = min(127, max(0, int(round(u * 127))))
+        iy = min(127, max(0, int(round(v * 127))))
+        return not bool(side_mask_dil[iy, ix])
+
     y_car_flat_max = 0.15 if H_m < 1.60 else 0.19
 
     def _in_wheel_well(pts_v) -> bool:
         if _is_underbody_slab_face(pts_v, L_m, hw, y_tray_cut, y_abs_min=0.085, y_flat_max=y_car_flat_max):
             return True
         c = sum(pts_v, Vector((0, 0, 0))) / max(1, len(pts_v))
-        if abs(c.x) < min(hw * 0.38, 0.34) or c.y > (max_wy + 0.06):
+        if abs(c.x) < min(hw * 0.36, 0.32) or c.y > (max_wy + 0.08):
+            return False
+        if _outside_side_silhouette(c):
+            return True
+        if c.y > (max_wy + 0.06) or abs(c.x) < min(hw * 0.38, 0.34):
             return False
         for wp, r in wheel_wells:
             if (c.x * wp[0] > 0) and abs(c.x) > max(hw * 0.38, abs(wp[0]) - 0.28) and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + 0.048) and c.y < wp[1] + r + 0.036:
@@ -1334,7 +1402,7 @@ def build_car_photoreal(
 
     y_roof = H_m * 0.90
     # Tall commercial high-roof vans (e.g. Ford Transit H>=2.15m) have metal roof above 71% height
-    y_roof_glass = H_m * (0.715 if H_m >= 2.15 else 0.968)
+    y_roof_glass = H_m * (0.715 if H_m >= 2.15 else 0.946)
     x_pillar = hw * 0.68
 
     bisect_planes = []
@@ -1369,7 +1437,42 @@ def build_car_photoreal(
         smooth_factor=0.30,
         bisect_planes=bisect_planes,
     )
+    n_it_before = len(B.parts["interior"].F) if B.parts.get("interior") is not None else 0
     _append_wheel_well_liners(B, wheel_wells, half_w_by_name, fender_limit, hw)
+    if B.parts.get("interior") is not None and len(B.parts["interior"].F) > n_it_before:
+        it_wl = B.parts["interior"]
+        bvh_post = BVHTree.FromPolygons(
+            [C_B2T @ v.co for v in obj.data.vertices],
+            [tuple(p.vertices) for p in obj.data.polygons],
+            all_triangles=False,
+        )
+        kf, kmat, kfc, kff, kft, kfuv, kfl = [], [], [], [], [], [], []
+        for fi, f_verts in enumerate(it_wl.F):
+            is_wl = fi >= n_it_before
+            if is_wl:
+                fc = sum((Vector(it_wl.V[vi]) for vi in f_verts), Vector((0, 0, 0))) / max(1, len(f_verts))
+                if abs(fc.x) > min(hw * 0.36, 0.32) and _outside_side_silhouette(fc):
+                    continue
+                if abs(fc.x) > min(hw * 0.38, 0.33) and fc.y < max_wy - 0.03:
+                    fwd = Vector((0.0, 0.0, 1.0 if fc.z >= 0.0 else -1.0))
+                    h_hi = bvh_post.ray_cast(Vector((fc.x, fc.y + 0.055, fc.z)) + fwd * 0.01, fwd, 2.5)[0]
+                    h_lo = bvh_post.ray_cast(Vector((fc.x, max(0.08, fc.y - 0.055), fc.z)) + fwd * 0.01, fwd, 2.5)[0]
+                    if h_hi is None or h_lo is None:
+                        continue
+            kf.append(f_verts)
+            if fi < len(it_wl.fmat): kmat.append(it_wl.fmat[fi])
+            if fi < len(it_wl.fc): kfc.append(it_wl.fc[fi])
+            if fi < len(it_wl.ff): kff.append(it_wl.ff[fi])
+            if fi < len(it_wl.ft): kft.append(it_wl.ft[fi])
+            if fi < len(it_wl.fuv): kfuv.append(it_wl.fuv[fi])
+            if fi < len(it_wl.flamp): kfl.append(it_wl.flamp[fi])
+        it_wl.F = kf
+        if it_wl.fmat: it_wl.fmat = kmat
+        if it_wl.fc: it_wl.fc = kfc
+        if it_wl.ff: it_wl.ff = kff
+        if it_wl.ft: it_wl.ft = kft
+        if it_wl.fuv: it_wl.fuv = kfuv
+        if it_wl.flamp: it_wl.flamp = kfl
     verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps = extract_6panel_and_project(
         obj,
         vid,
@@ -1408,17 +1511,44 @@ def build_car_photoreal(
     z_side_glass_b = max(z_rw_b + 0.08, min(z_side_min - 0.04, -L_m * 0.345))
     z_side_glass_f = min(z_ws_f - 0.10, max(z_side_max, z_ws_r + 0.04))
 
-    def _is_glass_point(vx: float, vy: float, vz: float, vny_abs: float, u_val: float, v_val: float) -> bool:
+    def _is_glass_point(
+        vx: float,
+        vy: float,
+        vz: float,
+        vnx_abs: float,
+        vny_abs: float,
+        vnz: float,
+        u_val: float,
+        v_val: float,
+    ) -> bool:
         if vy < y_belt + 0.015 or vy > y_roof_glass or abs(vx) > hw * 0.87:
             return False
         x_slope = (hw * 0.84) - 0.06 * max(0.0, vy - y_belt)
-        in_ws = (z_ws_r <= vz <= z_ws_f - 0.020) and abs(vx) < x_slope and (0.02 < vny_abs < (0.72 if H_m >= 2.15 else 0.93))
-        in_rw = (z_rw_b + 0.015 <= vz <= z_rw_f) and abs(vx) < (x_slope - 0.015) and (0.14 < vny_abs < 0.92)
+        in_ws = (
+            (z_ws_r <= vz <= z_ws_f - 0.020)
+            and abs(vx) < min(x_slope - 0.035, hw * 0.77)
+            and (vnz > 0.34)
+            and (vnx_abs < 0.44)
+            and (0.02 < vny_abs < (0.72 if H_m >= 2.15 else 0.87))
+        )
+        in_rw = (
+            (z_rw_b + 0.015 <= vz <= z_rw_f)
+            and abs(vx) < min(x_slope - 0.045, hw * 0.74)
+            and (vnz < -0.32)
+            and (vnx_abs < 0.42)
+            and (0.04 < vny_abs < 0.84)
+        )
         is_quarter = vz < z_side_min
         max_side_y = min(y_roof_glass - 0.025, y_belt + 0.82 * max(0.20, y_roof_glass - y_belt)) if is_quarter else (y_roof_glass - 0.020)
-        max_side_ny = 0.48 if is_quarter else 0.62
+        max_side_ny = 0.46 if is_quarter else 0.58
         min_side_x = x_pillar + (0.022 if is_quarter else 0.010)
-        in_side = (z_side_glass_b <= vz <= z_side_glass_f) and abs(vx) > min_side_x and (y_belt + 0.015 <= vy <= max_side_y) and vny_abs < max_side_ny
+        in_side = (
+            (z_side_glass_b <= vz <= z_side_glass_f)
+            and abs(vx) > min_side_x
+            and (y_belt + 0.015 <= vy <= max_side_y)
+            and (vny_abs < max_side_ny)
+            and (vnx_abs > 0.50)
+        )
         if not (in_ws or in_rw or in_side):
             return False
         if albedo_arr is not None:
@@ -1427,7 +1557,7 @@ def build_car_photoreal(
             mx, mn = float(col.max()), float(col.min())
             sat = (mx - mn) / max(mx, 1e-4)
             lum = float(0.2126 * col[0] + 0.7152 * col[1] + 0.0722 * col[2])
-            deep_win = (in_ws or in_rw) and abs(vx) < (x_slope - 0.028) and (y_belt + 0.020 <= vy <= y_roof_glass - 0.020) and (0.02 < vny_abs < 0.93)
+            deep_win = (in_ws or in_rw) and abs(vx) < min(x_slope - 0.055, hw * 0.71) and (y_belt + 0.020 <= vy <= y_roof_glass - 0.025) and (0.02 < vny_abs < 0.86)
             # Inside deep front/rear glass, preserve shadows & studio glare; only filter outer perimeter gasket borders
             if lum < (0.015 if deep_win else 0.14):
                 return False
@@ -1435,10 +1565,19 @@ def build_car_photoreal(
                 return False
             sat_lim = 0.35 if deep_win else 0.16
             dist_lim = 0.15 if deep_win else 0.25
-            if is_colored_body and (sat > sat_lim or float(np.linalg.norm(col - body_c)) < dist_lim):
-                return False
-            if (not deep_win) and (not is_colored_body):
-                if lum > 0.58 and sat < 0.15:
+            if is_colored_body:
+                d_body = float(np.linalg.norm(col - body_c))
+                if deep_win:
+                    if sat > 0.32 or (d_body < 0.11 and sat > 0.18):
+                        return False
+                elif sat > sat_lim or d_body < dist_lim:
+                    return False
+            else:
+                body_mean = float(body_c.mean())
+                # Protect white/silver A/D-pillars & headers even inside deep_win; protect dark C/D-pillars in rear quarters
+                if body_mean > 0.42 and lum > (0.48 if deep_win else 0.44) and sat < 0.16:
+                    return False
+                if (not deep_win) and is_quarter and body_mean < 0.35 and lum > max(0.14, body_mean * 0.85):
                     return False
         return True
 
@@ -1462,7 +1601,7 @@ def build_car_photoreal(
         p = verts_l[vi]
         n = nrms_l[vi]
         uv = uvs_l[vi]
-        return _is_glass_point(float(p[0]), float(p[1]), float(p[2]), abs(float(n[1])), float(uv[0]), float(uv[1]))
+        return _is_glass_point(float(p[0]), float(p[1]), float(p[2]), abs(float(n[0])), abs(float(n[1])), float(n[2]), float(uv[0]), float(uv[1]))
 
     for _pass in range(3):
         v_gf = [_v_is_glass(vi) for vi in range(len(verts_l))]
@@ -1555,14 +1694,16 @@ def build_car_photoreal(
         cy = sum(p.y for p in pvs) / 3.0
         cz = sum(p.z for p in pvs) / 3.0
         tri_i = tris_c[pi]
+        nx_avg = abs(sum(nrms_c[ci][0] for ci in tri_i) / 3.0)
         ny_avg = abs(sum(nrms_c[ci][1] for ci in tri_i) / 3.0)
+        nz_avg = sum(nrms_c[ci][2] for ci in tri_i) / 3.0
         u_m = sum(float(uvs_c[ci][0]) for ci in tri_i) / 3.0
         v_m = sum(float(uvs_c[ci][1]) for ci in tri_i) / 3.0
         if albedo_arr is not None and is_colored_body:
             col_m = albedo_arr[min(ih_a - 1, max(0, int((1.0 - v_m) * (ih_a - 1)))), min(iw_a - 1, max(0, int(u_m * (iw_a - 1))))]
             sat_m = (float(col_m.max()) - float(col_m.min())) / max(float(col_m.max()), 1e-4)
             tri_is_painted[pi] = sat_m > 0.34 or float(np.linalg.norm(col_m - body_c)) < 0.18
-        c_hit = _is_glass_point(cx, cy, cz, ny_avg, u_m, v_m)
+        c_hit = _is_glass_point(cx, cy, cz, nx_avg, ny_avg, nz_avg, u_m, v_m)
         v_cnt = int(v_gf_final[tri_i[0]]) + int(v_gf_final[tri_i[1]]) + int(v_gf_final[tri_i[2]])
         glass_flags[pi] = c_hit and (v_cnt >= 2)
 
@@ -1765,7 +1906,7 @@ def build_2w_photoreal(
 
     L_m, W_m, H_m = [float(x) for x in sp["dims_m"]]
     paint_spec = sp["paints"][0]
-    body_hex = paint_spec["hex"]
+    body_hex = _effective_body_hex(views_dir, paint_spec["hex"])
     finish = paint_spec.get("finish", "solid")
 
     obj = load_raw_mesh(raw_glb)
@@ -1790,6 +1931,7 @@ def build_2w_photoreal(
 
     f_zone = fitted_tj[(fitted_tj[:, 2] > 0.22) & (fitted_tj[:, 1] < wf_r + 0.08) & (np.abs(fitted_tj[:, 0]) < 0.10)]
     r_zone = fitted_tj[(fitted_tj[:, 2] < -0.22) & (fitted_tj[:, 1] < wr_r + 0.08) & (np.abs(fitted_tj[:, 0]) < 0.10)]
+    wb_ai = 0.0
     if len(f_zone) > 30 and len(r_zone) > 30:
         zf_ai = float(np.median(f_zone[:, 2]))
         zr_ai = float(np.median(r_zone[:, 2]))
@@ -1823,8 +1965,9 @@ def build_2w_photoreal(
         # Ground contact shadow / center-stand slab beneath scooter floorboards (never real body < 6.2cm)
         if c.y < 0.062 and abs(c.x) < 0.24 and (wr_pos[2] - 0.15 < c.z < wf_pos[2] + 0.15):
             return True
-        if is_bicycle and abs(c.x) > 0.115 and c.y < 0.46 and (wr_pos[2] - 0.15 < c.z < wf_pos[2] + 0.15):
-            return True
+        if is_bicycle and c.y < 0.46 and (wr_pos[2] - 0.15 < c.z < wf_pos[2] + 0.15):
+            if abs(c.x) > 0.085 or (abs(c.x) > 0.045 and abs(c.z) < 0.24):
+                return True
         # Front wheel hub & tire blobs
         if abs(c.x) <= 0.19:
             if math.hypot(c.y - wf_pos[1], c.z - wf_pos[2]) < (wf_r + (0.045 if is_bicycle else 0.080)) and c.y < (wf_pos[1] + wf_r + 0.040):
@@ -1849,6 +1992,21 @@ def build_2w_photoreal(
         return False
 
     clean_smooth_decimate(obj, _in_2w_blobs, target_tris=22000, smooth_iters=2, smooth_factor=0.30)
+    if is_bicycle and len(obj.data.vertices) >= 40:
+        # Re-center bicycle body envelope + mid-spine cleanly around x=0 after crank/pedal/kickstand stripping
+        post_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
+        dx_env = 0.5 * (float(post_tj[:, 0].min()) + float(post_tj[:, 0].max()))
+        spine_m = (post_tj[:, 1] >= H_m * 0.42) & (post_tj[:, 1] <= H_m * 0.86) & (np.abs(post_tj[:, 2]) <= L_m * 0.38)
+        dx_sp = float(np.median(post_tj[spine_m, 0])) if int(np.sum(spine_m)) >= 30 else dx_env
+        dx_b = max(-0.06, min(0.06, 0.75 * dx_env + 0.25 * dx_sp))
+        if abs(dx_b) > 0.0015:
+            post_tj[:, 0] -= dx_b
+            fit_params["dx_sym"] = float(fit_params.get("dx_sym", 0.0)) - dx_b
+            for vi, v in enumerate(obj.data.vertices):
+                v.co = C_T2B @ Vector(post_tj[vi].tolist())
+            obj.data.update()
+            full_lo = post_tj.min(axis=0)
+            full_hi = post_tj.max(axis=0)
     verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps = extract_6panel_and_project(
         obj,
         vid,
@@ -1948,7 +2106,7 @@ def build_heavy3w_photoreal(
 
     L_m, W_m, H_m = [float(x) for x in sp["dims_m"]]
     paint_spec = sp["paints"][0]
-    body_hex = paint_spec["hex"]
+    body_hex = _effective_body_hex(views_dir, paint_spec["hex"])
     finish = paint_spec.get("finish", "solid")
 
     obj = load_raw_mesh(raw_glb)
@@ -1963,7 +2121,13 @@ def build_heavy3w_photoreal(
         base_fn(B, sp)
         return
     base_fn(B, sp)
-    _center_symmetry_x(fitted_tj, H_m, L_m, fit_params, y_lo_frac=0.28, y_hi_frac=0.80, max_shift=0.09)
+    _center_symmetry_x(fitted_tj, H_m, L_m, fit_params, y_lo_frac=0.22, y_hi_frac=0.82, z_frac=0.46, max_shift=0.10)
+    # Balance outer envelope symmetry (e.g. single-side heavy mirror spikes on dump trucks) cleanly
+    if is_heavy and len(fitted_tj) >= 100:
+        x_env = 0.5 * (float(fitted_tj[:, 0].min()) + float(fitted_tj[:, 0].max()))
+        if 0.015 < abs(x_env) < 0.065:
+            fitted_tj[:, 0] -= x_env
+            fit_params["dx_sym"] = float(fit_params.get("dx_sym", 0.0)) - x_env
     full_lo = fitted_tj.min(axis=0)
     full_hi = fitted_tj.max(axis=0)
     for i, v in enumerate(obj.data.vertices):
@@ -2016,6 +2180,34 @@ def build_heavy3w_photoreal(
                             ax_idx = min(range(len(spec_zs)), key=lambda i: abs(spec_zs[i] - wz_old))
                             w["pos"] = (w["pos"][0], w["pos"][1], ai_axles[ax_idx])
                         print(f"  [{vid}] snapped {len(ai_axles)} axles to AI wheel arches: {[round(z, 2) for z in ai_axles]}", flush=True)
+    else:
+        # For trike_xichlo, align B.wheels Z centers & tire radius with the AI front carriage & rear fork mudguard arches
+        f_tr = fitted_tj[(fitted_tj[:, 2] > 0.12) & (fitted_tj[:, 1] < 0.48) & (np.abs(fitted_tj[:, 0]) > 0.18)]
+        r_tr = fitted_tj[(fitted_tj[:, 2] < -0.12) & (fitted_tj[:, 1] < 0.48) & (np.abs(fitted_tj[:, 0]) < 0.12)]
+        if len(f_tr) >= 20 and len(r_tr) >= 20:
+            zf_tr = float(np.median(f_tr[:, 2])) - 0.03
+            zr_tr = float(np.median(r_tr[:, 2])) - 0.015
+            if (zf_tr - zr_tr) > 0.65:
+                r_arch = 0.365
+                for w in B.wheels:
+                    nz = zf_tr if float(w["pos"][2]) > 0 else zr_tr
+                    old_r = float(w["r"])
+                    ast = w.get("asset")
+                    if ast and getattr(ast, "V", None) and old_r > 0.15 and abs(r_arch - old_r) > 0.005:
+                        sc_r = r_arch / old_r
+                        ast.V = [(p[0], p[1] * sc_r, p[2] * sc_r) for p in ast.V]
+                    w["r"] = r_arch
+                    w["pos"] = (w["pos"][0], r_arch, nz)
+                print(f"  [{vid}] aligned trike wheels to AI arches zf={zf_tr:.3f} zr={zr_tr:.3f} r={r_arch:.3f}", flush=True)
+        for w in B.wheels:
+            ast = w.get("asset")
+            if ast and getattr(ast, "fc", None):
+                for fi, c in enumerate(ast.fc):
+                    if len(c) >= 3:
+                        mx_c, mn_c = max(c[:3]), min(c[:3])
+                        if mx_c > 0.28 and (mx_c - mn_c) / max(mx_c, 1e-4) < 0.18:
+                            sc = 0.21 / mx_c
+                            ast.fc[fi] = (c[0] * sc, c[1] * sc, c[2] * sc, *c[3:])
     _tuck_wheels_to_fenders(
         B,
         fitted_tj,
@@ -2039,10 +2231,19 @@ def build_heavy3w_photoreal(
         ):
             return True
         c = sum(pts_v, Vector((0, 0, 0))) / max(1, len(pts_v))
+        if not is_heavy:
+            for wp, r in wheels:
+                if abs(wp[0]) > 0.12:
+                    xh = 0.145 if c.z < 0.65 else 0.085
+                else:
+                    xh = 0.145 if c.z < -0.20 else 0.095
+                if abs(c.x - wp[0]) < xh and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + 0.036) and c.y < (wp[1] + r + 0.025):
+                    return True
+            return False
         x_lim_mul = 0.85
-        x_min = 0.20 if is_heavy else 0.16
-        r_pad = 0.10 if (is_heavy and len(wheels) >= 6) else (0.06 if is_heavy else 0.080)
-        y_pad = 0.09 if is_heavy else 0.075
+        x_min = 0.20
+        r_pad = 0.10 if len(wheels) >= 6 else 0.06
+        y_pad = 0.09
         for wp, r in wheels:
             if abs(c.x - wp[0]) < max(r * x_lim_mul, x_min) and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + r_pad) and c.y < (wp[1] + r + y_pad):
                 return True
@@ -2123,12 +2324,13 @@ def build_heavy3w_photoreal(
                 lum_g = float(0.2126 * col[0] + 0.7152 * col[1] + 0.0722 * col[2])
                 if sat_g > 0.22:
                     continue
-                # Front bus windshield with baked bright interior curtain reflection still falls in [0.48H..0.77H]
-                allow_curtain = is_bus and in_front and (vid == "bus_hyundai_universe") and (H_m * 0.46 <= cy <= H_m * 0.77) and (abs(cx) < hw_h * 0.80) and (nz_a > 0.68)
-                if not allow_curtain and not (0.02 <= lum_g <= 0.44):
+                # Front bus windshield with baked bright interior curtain/glare OR bright sky glare on truck cabs
+                allow_curtain = is_bus and in_front and (H_m * 0.44 <= cy <= H_m * 0.77) and (abs(cx) < hw_h * 0.82) and (nz_a > 0.62) and (sat_g < 0.18) and (lum_g <= 0.80)
+                allow_truck_glare = (not is_bus) and in_front and (H_m * 0.58 <= cy <= H_m * 0.86) and (abs(cx) < hw_h * 0.80) and (nz_a > 0.52) and (sat_g < 0.16) and (lum_g <= 0.84)
+                if not allow_curtain and not allow_truck_glare and not (0.02 <= lum_g <= 0.44):
                     continue
             raw_g[pi] = True
-        for _ in range(2):
+        for _ in range(3):
             nxt_g = list(raw_g)
             for pi in all_hw_polys:
                 nbrs = [np_ for e in tri_edges_hw[pi] for np_ in edge_polys_hw[e] if np_ != pi]

@@ -422,6 +422,15 @@ class DevApi(unittest.TestCase):
                 b"\xff\xd8\xff\xe0real-helmet",
             )
 
+            # 3b) Wave 2 + Wave 3 curated target filenames must remain relative basenames
+            self.assertEqual(len(D.WAVE2_VEHICLE_REF_FILES), 20)
+            self.assertEqual(len(D.WAVE3_VEHICLE_REF_FILES), 15)
+            for wave_map in (D.WAVE2_VEHICLE_REF_FILES, D.WAVE3_VEHICLE_REF_FILES):
+                for vid, fname in wave_map.items():
+                    self.assertTrue(vid and fname)
+                    self.assertNotIn("/", fname)
+                    self.assertNotIn("\\", fname)
+
             # 4) 404 JSON on missing, symlink, or traversal id
             for bad_q in (
                 "domain=animal&id=animal.air.egret&source=studio",

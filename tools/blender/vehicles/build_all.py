@@ -547,6 +547,7 @@ def main():
     workers: int | None = None
     rebuild_manifest = False
     skip_ai = False
+    no_manifest = False
     out_dir = os.path.join(_ROOT, "web", "assets", "game", "vehicles")
 
     i = 0
@@ -576,6 +577,9 @@ def main():
             i += 1
         elif a in ("--skip-ai", "--tier2-only"):
             skip_ai = True
+            i += 1
+        elif a == "--no-manifest":
+            no_manifest = True
             i += 1
         elif a == "--out" and i + 1 < len(argv):
             out_dir = argv[i + 1]
@@ -666,9 +670,10 @@ def main():
             print(f"  built {sp['id']} in {time.monotonic() - t1:.2f}s", flush=True)
         results = _pack_results_from_vehicles(vmetas)
 
-    _update_manifest(out_dir, results, full_reset=full_reset)
-    all_built = {vid: vm for res in results.values() for vid, vm in (res.get("vehicles") or {}).items()}
-    _cleanup_legacy_packs(out_dir, all_built)
+    if not no_manifest:
+        _update_manifest(out_dir, results, full_reset=full_reset)
+        all_built = {vid: vm for res in results.values() for vid, vm in (res.get("vehicles") or {}).items()}
+        _cleanup_legacy_packs(out_dir, all_built)
     print(f"ALL DONE ({len(target_specs)} vehicles) in {time.monotonic() - t0:.1f}s")
 
 

@@ -91,6 +91,45 @@ NPC_REF_FILES = {
     "faces_hats": "npc_ref_faces_hats_1797377068659.jpg",
     "faces_hats_detail": "npc_ref_faces_hats_1797377048553.jpg",
 }
+WAVE2_VEHICLE_REF_FILES = {
+    "moto_piaggio_liberty": "piaggio_liberty_bianco_innocenza_6view_1797514060484.jpg",
+    "moto_vinfast_evo200": "vinfast_evo200_white_turnaround_1797514058872.jpg",
+    "honda_dream_ii": "honda_dream_ii_6view_turnaround_1797514058832.jpg",
+    "honda_lead": "honda_lead_125_orthographic_turnaround_1797514057858.jpg",
+    "honda_winner": "honda_winner_x_150_6view_turnaround_v3_1797514136769.jpg",
+    "yamaha_grande": "yamaha_grande_orthographic_turnaround_1797514060397.jpg",
+    "car_vinfast_lux_a20": "vinfast_lux_a20_orthographic_turnaround_1797514188590.jpg",
+    "car_vinfast_vf5": "vinfast_vf5_orthographic_turnaround_v2_1797514081733.jpg",
+    "car_vinfast_vf9": "vinfast_vf9_orthographic_turnaround_1797514066797.jpg",
+    "car_toyota_camry": "toyota_camry_attitude_black_6view_orthographic_1797514122138.jpg",
+    "car_toyota_innova": "toyota_innova_blueprint_6view_1797514114446.jpg",
+    "car_honda_crv": "honda_crv_blueprint_6view_1797514128964.jpg",
+    "car_hyundai_accent": "hyundai_accent_atlas_white_turnaround_v2_1797514132412.jpg",
+    "car_kia_morning": "kia_morning_turnaround_6view_tinted_1797514149327.jpg",
+    "car_ford_transit": "ford_transit_white_orthographic_6view_clean_1797514151334.jpg",
+    "bus_thaco_mobihome": "thaco_mobihome_turnaround_sheet_1797514118178.jpg",
+    "bus_hyundai_universe": "hyundai_universe_atlas_white_turnaround_v2_1797514178128.jpg",
+    "truck_kia_frontier": "kia_frontier_k200_k250_orthographic_6view_1797514129085.jpg",
+    "truck_thaco_ollin": "thaco_ollin_6view_turnaround_1797514133642.jpg",
+    "truck_howo_dump": "howo_8x4_blueprint_sheet_v2_1797514183396.jpg",
+}
+WAVE3_VEHICLE_REF_FILES = {
+    "honda_airblade": "honda_air_blade_turnaround_6view_1797545203173.jpg",
+    "honda_future": "honda_future_125_fi_turnaround_1797545205586.jpg",
+    "honda_vario": "honda_vario_160_6view_turnaround_1797545204686.jpg",
+    "honda_pcx": "honda_pcx_160_orthographic_6view_v2_1797545224267.jpg",
+    "yamaha_nvx": "yamaha_nvx_155_vva_turnaround_v2_1797545228583.jpg",
+    "car_mazda_cx5": "mazda_cx5_2024_6view_orthographic_1797545204835.jpg",
+    "car_hyundai_tucson": "tucson_nx4_6view_orthographic_1797545204316.jpg",
+    "car_hyundai_santafe": "hyundai_santa_fe_mx5_6view_turnaround_final_1797545242374.jpg",
+    "car_kia_seltos": "kia_seltos_2024_orthographic_6view_1797545224566.jpg",
+    "car_toyota_corolla_cross": "corolla_cross_2024_orthographic_6view_v3_1797545266997.jpg",
+    "car_ford_everest": "ford_everest_titanium_6view_turnaround_v3_1797545254340.jpg",
+    "car_mitsu_triton": "triton_2024_athlete_6view_turnaround_1797545221879.jpg",
+    "bus_vinfast_eb12": "vinbus_eb12_orthographic_turnaround_v2_1797545244684.jpg",
+    "truck_isuzu_qkr": "isuzu_qkr270_orthographic_turnaround_1797545225645.jpg",
+    "car_la_dalat": "citroen_la_dalat_turnaround_v2_1797545252419.jpg",
+}
 BACKUP_DIR = Path.home() / ".cache" / "vnciv-dev-backups"
 MAX_BACKUPS = 40
 # folder → file suffixes a swap may replace there (the asset folders the catalog's archetypes reference)
@@ -762,6 +801,11 @@ def _load_vehicle_refs_index() -> tuple[dict[str, str], dict[Path, Path], dict[s
     if not isinstance(refs, dict):
         return {}, {}, {}
     brain_root = idx_path.parent.parent.resolve()
+    if not env_idx:
+        for vid, fname in (*WAVE2_VEHICLE_REF_FILES.items(), *WAVE3_VEHICLE_REF_FILES.items()):
+            cand = brain_root / fname
+            if cand.is_file() and not cand.is_symlink():
+                refs[vid] = str(cand)
     allowed: dict[Path, Path] = {}
     allowed_by_name: dict[str, Path] = {}
     for p_str in refs.values():
@@ -957,7 +1001,7 @@ def _ref_sheet_path(
     if not domain or not eid:
         return None
     src = (source_raw or "auto").strip().lower()
-    if src not in ("auto", "studio", "real"):
+    if src not in ("auto", "studio", "real", "target"):
         return None
 
     candidates: list[str] = [eid]
@@ -1001,6 +1045,8 @@ def _ref_sheet_path(
 
     if src == "studio":
         return _studio()
+    if src == "target":
+        return _vehicle_ref_path(eid, root, out) if domain == "vehicle" else _studio()
     if src == "real":
         return _real()
     return _studio() or _real()
@@ -1036,8 +1082,11 @@ def _ref_sheets_index(root: Path, out: Path, include_items: bool = True) -> dict
         for eid in sorted(ids):
             has_studio = eid in studio_canon
             has_real = eid in wiki_canon
-            if not has_real and domain == "vehicle":
-                has_real = _resolve_vehicle_ref_entry(eid, veh_refs, veh_allowed, veh_by_name, vehicles_doc) is not None
+            has_target = False
+            if domain == "vehicle":
+                has_target = _resolve_vehicle_ref_entry(eid, veh_refs, veh_allowed, veh_by_name, vehicles_doc) is not None
+                if not has_real:
+                    has_real = has_target
             elif not has_real and domain == "person":
                 sector = person_sectors.get(eid) or (eid if eid in npc_avail else "")
                 has_real = bool(sector and npc_avail.get(sector))
@@ -1046,12 +1095,17 @@ def _ref_sheets_index(root: Path, out: Path, include_items: bool = True) -> dict
             if has_real:
                 real_n += 1
             if include_items:
-                items[f"{domain}/{eid}"] = {
+                entry_doc = {
                     "studio": has_studio,
                     "real": has_real,
                     "studio_url": f"/dev-api/ref-sheet?domain={domain}&id={eid}&source=studio" if has_studio else None,
                     "real_url": f"/dev-api/ref-sheet?domain={domain}&id={eid}&source=real" if has_real else None,
                 }
+                if domain == "vehicle":
+                    entry_doc["target"] = has_target
+                    entry_doc["target_url"] = f"/dev-api/vehicle-ref?id={eid}" if has_target else None
+                    entry_doc["real_kind"] = "wiki" if (eid in wiki_canon) else ("sheet" if has_target else None)
+                items[f"{domain}/{eid}"] = entry_doc
         counts[domain] = {"total": len(ids), "studio": studio_n, "real": real_n}
 
     out_doc: dict = {"counts": counts}

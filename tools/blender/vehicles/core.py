@@ -183,11 +183,11 @@ def solid_loft(grid, thick=0.008):
             F.append((a, b, c, d))
             F.append((m + a, m + d, m + c, m + b))
     for i in range(nu - 1):
-        F.append((i * nv, (i + 1) * nv, m + (i + 1) * nv, m + i * nv))
-        F.append(((i + 1) * nv + nv - 1, i * nv + nv - 1, m + i * nv + nv - 1, m + (i + 1) * nv + nv - 1))
+        F.append(((i + 1) * nv, i * nv, m + i * nv, m + (i + 1) * nv))
+        F.append((i * nv + nv - 1, (i + 1) * nv + nv - 1, m + (i + 1) * nv + nv - 1, m + i * nv + nv - 1))
     for j in range(nv - 1):
-        F.append((j + 1, j, m + j, m + j + 1))
-        F.append(((nu - 1) * nv + j, (nu - 1) * nv + j + 1, m + (nu - 1) * nv + j + 1, m + (nu - 1) * nv + j))
+        F.append((j, j + 1, m + j + 1, m + j))
+        F.append(((nu - 1) * nv + j + 1, (nu - 1) * nv + j, m + (nu - 1) * nv + j, m + (nu - 1) * nv + j + 1))
     return V, F
 
 

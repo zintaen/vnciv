@@ -713,6 +713,26 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     }
   }
 
+  function resolveVehicleRefInfo(v) {
+    const isDonorTarget = v.tier !== "ai_mv" && !v.ref_exact;
+    return refSheetsStore.lookup("vehicle", [v.id], {
+      studioUrl: v.has_6view ? `/dev-api/ref-sheet?domain=vehicle&id=${encodeURIComponent(v.id)}&source=studio` : "",
+      targetUrl: (v.ref_sheet || v.tier === "ai_mv") ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "",
+      realUrl: v.ref_sheet ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "",
+      isDonorTarget,
+      preferRealSecond: isDonorTarget,
+    });
+  }
+
+  function primaryVehicleRefUrl(refInfo) {
+    if (!refInfo) return "";
+    return refInfo.studioUrl
+      || (refInfo.preferRealSecond ? refInfo.realUrl : refInfo.targetUrl)
+      || refInfo.targetUrl
+      || refInfo.realUrl
+      || "";
+  }
+
   function clearSeatedChars() {
     for (const fig of S.seatedFigs) {
       try {
@@ -1321,11 +1341,8 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     const hasArticulation = !!(rig && (rig.kickstand || rig.steer || rig.steering || rig.wheels.length || rig.crank || rig.doors.length || rig.trunks.length || rig.specials.length));
     const hasOpenables = !!(rig && (rig.doors.length || rig.trunks.length || rig.specials.some((s) => !s.continuous)));
     const seatsCount = Object.keys(rig?.seats || {}).length;
-    const refInfo = refSheetsStore.lookup("vehicle", [v.id], {
-      studioUrl: v.has_6view ? `/dev-api/ref-sheet?domain=vehicle&id=${encodeURIComponent(v.id)}&source=studio` : "",
-      realUrl: v.ref_sheet ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "",
-    });
-    const refUrl = refInfo.studioUrl || refInfo.realUrl;
+    const refInfo = resolveVehicleRefInfo(v);
+    const refUrl = primaryVehicleRefUrl(refInfo);
     const glbFileName = v.file || S.manifest?.packs?.[v.pack]?.file || "-";
     const glbFileBytes = v.bytes || S.manifest?.packs?.[v.pack]?.bytes || 0;
 
@@ -1491,7 +1508,10 @@ if (vLamp > 0.5 && uLamps > 0.01) {
             </div>
 
             <div class="cs-card studio-2d-card studio-side-ref-card" id="veh-side-ref-card">
-              <div class="cs-card-header"><h3 class="cs-card-title">Ảnh 6 góc tham chiếu</h3></div>
+              <div class="cs-card-header">
+                <h3 class="cs-card-title">Ảnh 6 góc tham chiếu</h3>
+                ${refInfo.isDonorTarget ? badge("Mẫu phân khúc", { tone: "warning" }) : refInfo.hasTarget ? badge("Target riêng", { tone: "accent" }) : ""}
+              </div>
               ${refUrl ? `
                 <button type="button" class="studio-veh-ref-thumb" id="veh-btn-open-ref" title="Nhấn để phóng to ảnh 6 góc">
                   <img src="${esc(refUrl)}" alt="Ảnh tham chiếu 6 góc ${esc(v.name || v.id)}" loading="lazy">
@@ -1499,6 +1519,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
                 <div class="studio-inline-row">
                   <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="veh-btn-split-ref">Chia đôi 3D ↔ 6 góc</button>
                 </div>
+                ${refInfo.isDonorTarget ? `<p class="cs-caption">${refInfo.preferRealSecond ? "Ưu tiên ảnh Wikimedia khi đối chiếu (6 góc mẫu dùng chung phân khúc)." : "6 góc mẫu tham khảo phân khúc (chưa có sheet riêng)."}</p>` : ""}
               ` : `<p class="cs-caption">Mẫu này dùng chung khung hình hoặc chưa gán ảnh tham chiếu riêng.</p>`}
             </div>
 
@@ -1563,10 +1584,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
           if (mode !== "3d" && !refSheetsStore.loaded && !refSheetsStore.missing) {
             await refSheetsStore.load({ ov: getOverview?.(), vehiclesManifest: S.manifest, force: true });
           }
-          const latestRef = refSheetsStore.lookup("vehicle", [v.id], {
-            studioUrl: v.has_6view ? `/dev-api/ref-sheet?domain=vehicle&id=${encodeURIComponent(v.id)}&source=studio` : "",
-            realUrl: v.ref_sheet ? `/dev-api/vehicle-ref?id=${encodeURIComponent(v.id)}` : "",
-          });
+          const latestRef = resolveVehicleRefInfo(v);
           refHost.hidden = mode === "3d";
           refHost.innerHTML = renderRefComparePaneHtml({
             viewMode: S.refViewMode,
@@ -1793,7 +1811,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     }
 
     // Ref sheet zoom modal & split jump
-    const refUrl = refInfo?.studioUrl || refInfo?.realUrl || "";
+    const refUrl = primaryVehicleRefUrl(refInfo);
     const refBtn = document.getElementById("veh-btn-open-ref");
     if (refBtn && refUrl) {
       refBtn.onclick = () => openRefZoomModal({

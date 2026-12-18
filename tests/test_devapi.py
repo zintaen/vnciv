@@ -382,6 +382,14 @@ class DevApi(unittest.TestCase):
                 b"\xff\xd8\xff\xe0real-veh-sheet",
             )
             self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=vehicle&id=xedap_thongnhat&source=target").read(),
+                b"\xff\xd8\xff\xe0real-veh-sheet",
+            )
+            self.assertEqual(
+                urllib.request.urlopen(f"{base}/dev-api/vehicle-ref?id=xedap_thongnhat").read(),
+                b"\xff\xd8\xff\xe0real-veh-sheet",
+            )
+            self.assertEqual(
                 urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=people&id=man&source=real").read(),
                 b"\xff\xd8\xff\xe0real-npc-sheet",
             )
@@ -413,6 +421,15 @@ class DevApi(unittest.TestCase):
                 urllib.request.urlopen(f"{base}/dev-api/ref-sheet?domain=prop&id=prop_helmet").read(),
                 b"\xff\xd8\xff\xe0real-helmet",
             )
+
+            # 3b) Wave 2 + Wave 3 curated target filenames must remain relative basenames
+            self.assertEqual(len(D.WAVE2_VEHICLE_REF_FILES), 20)
+            self.assertEqual(len(D.WAVE3_VEHICLE_REF_FILES), 15)
+            for wave_map in (D.WAVE2_VEHICLE_REF_FILES, D.WAVE3_VEHICLE_REF_FILES):
+                for vid, fname in wave_map.items():
+                    self.assertTrue(vid and fname)
+                    self.assertNotIn("/", fname)
+                    self.assertNotIn("\\", fname)
 
             # 4) 404 JSON on missing, symlink, or traversal id
             for bad_q in (

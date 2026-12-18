@@ -2927,6 +2927,120 @@ def build_2w_photoreal(
     )
 
 
+def _detect_bus_axles_from_views(
+    views_dir: Path,
+    fitted_tj: np.ndarray,
+    r_w: float,
+    eff_H_hw: float,
+) -> list[float] | None:
+    """Detect front/rear axle Z positions on 2-axle buses from side-view rim+tire matched filters."""
+    body_pts = fitted_tj[fitted_tj[:, 1] < 0.72 * eff_H_hw]
+    if len(body_pts) < 100:
+        body_pts = fitted_tj
+    z_body_min = float(body_pts[:, 2].min())
+    z_body_max = float(body_pts[:, 2].max())
+    L_body = z_body_max - z_body_min
+    if L_body < 2.0 or r_w <= 0.15 or eff_H_hw <= 0.5:
+        return None
+
+    per_side: list[tuple[float, float]] = []
+    for side, flip in (("right", False), ("left", True)):
+        p = views_dir / f"{side}.png"
+        if not p.exists():
+            continue
+        arr = (np.clip(p6.load_rgba(p), 0.0, 1.0) * 255.0).astype(np.uint8)
+        if flip:
+            arr = arr[:, ::-1, :]
+        ys, _xs = np.where(arr[:, :, 3] > 20)
+        if len(ys) < 50:
+            continue
+        y0, y1 = int(ys.min()), int(ys.max())
+        H_px = y1 - y0
+        if H_px < 40:
+            continue
+        yb_mask = arr[int(y1 - 0.50 * H_px) : int(y1 - 0.15 * H_px), :, 3] > 128
+        xs_body = np.where(yb_mask)[1]
+        if len(xs_body) < 40:
+            continue
+        bx0, bx1 = int(xs_body.min()), int(xs_body.max())
+        BW = bx1 - bx0
+        if BW < 80:
+            continue
+        r_px = max(12, int(round((r_w / max(0.5, eff_H_hw)) * H_px)))
+        yc = y1 - r_px
+        ys0 = max(0, yc - r_px)
+        ys1 = min(arr.shape[0], yc + r_px + 1)
+        sub = arr[ys0:ys1, bx0:bx1]
+        if sub.shape[0] < 16:
+            continue
+        rgb = sub[:, :, :3].astype(np.int16)
+        alp = sub[:, :, 3] > 128
+        sat = rgb.max(axis=2) - rgb.min(axis=2)
+        lum = rgb.mean(axis=2)
+        yc_rel = yc - ys0
+        hub_h = max(4, int(0.45 * r_px))
+        hub_map = alp & (sat < 22) & (lum > 85) & (lum < 215)
+        tire_map = alp & (sat < 24) & (lum < 78)
+        hub_col = hub_map[max(0, yc_rel - hub_h) : yc_rel + hub_h].mean(axis=0)
+        tire_top = tire_map[: max(1, yc_rel - int(0.45 * r_px))].mean(axis=0)
+        tire_full = tire_map.mean(axis=0)
+        r_in = max(3, int(0.42 * r_px))
+        r_out0 = max(r_in + 1, int(0.55 * r_px))
+        r_out1 = max(r_out0 + 2, int(0.92 * r_px))
+        scores = np.zeros(BW, dtype=np.float64)
+        for cx in range(int(0.14 * BW), int(0.86 * BW)):
+            h_sc = float(hub_col[max(0, cx - r_in) : cx + r_in + 1].mean())
+            t_l = float(tire_full[max(0, cx - r_out1) : max(1, cx - r_out0)].mean())
+            t_r = float(tire_full[cx + r_out0 : min(BW, cx + r_out1)].mean())
+            t_u = float(tire_top[max(0, cx - r_in) : cx + r_in + 1].mean())
+            scores[cx] = h_sc * min(t_l, t_r, t_u)
+        f_lo, f_hi = int(0.55 * BW), int(0.86 * BW)
+        r_lo, r_hi = int(0.14 * BW), int(0.45 * BW)
+        fx = f_lo + int(np.argmax(scores[f_lo:f_hi]))
+        rx = r_lo + int(np.argmax(scores[r_lo:r_hi]))
+        if scores[fx] < 0.012 or scores[rx] < 0.012:
+            continue
+        per_side.append((z_body_min + (fx / BW) * L_body, z_body_min + (rx / BW) * L_body))
+
+    if len(per_side) == 2:
+        if abs(per_side[0][0] - per_side[1][0]) > 0.35 or abs(per_side[0][1] - per_side[1][1]) > 0.35:
+            return None
+        zf = 0.5 * (per_side[0][0] + per_side[1][0])
+        zr = 0.5 * (per_side[0][1] + per_side[1][1])
+    elif len(per_side) == 1:
+        zf, zr = per_side[0]
+    else:
+        return None
+    if zf <= 0.18 * L_body or zr >= -0.18 * L_body or (zf - zr) <= 0.35 * L_body:
+        return None
+    return [zf, zr]
+
+
+def _detect_truck_cargo_box_step(
+    poly_wv: list,
+    L_m: float,
+    full_lo_z: float,
+    full_hi_z: float,
+) -> tuple[float, float] | None:
+    """Return `(H_cab, z_box_front)` when a cab-over truck has a taller cargo box behind the cab."""
+    if not poly_wv:
+        return None
+    yz = np.array([(p.y, p.z) for pvs in poly_wv for p in pvs], dtype=np.float64)
+    ys, zs = yz[:, 0], yz[:, 1]
+    cab_mask = (zs >= full_hi_z - 0.16 * L_m) & (zs <= full_hi_z - 0.04 * L_m)
+    rear_mask = zs <= full_hi_z - 0.30 * L_m
+    if not np.any(cab_mask) or not np.any(rear_mask):
+        return None
+    h_cab = float(ys[cab_mask].max())
+    h_rear = float(ys[rear_mask].max())
+    if h_rear <= h_cab + 0.18:
+        return None
+    box_mask = (zs < full_hi_z - 0.06 * L_m) & (ys > h_cab + 0.14)
+    if not np.any(box_mask):
+        return None
+    return (h_cab, float(zs[box_mask].max()))
+
+
 def build_heavy3w_photoreal(
     B,
     sp: dict,
@@ -2997,43 +3111,50 @@ def build_heavy3w_photoreal(
     if is_heavy:
         if B.wheels:
             min_wr_h = min(float(w["r"]) for w in B.wheels)
-            y_lo_t = max(y_tray_cut + 0.02, 0.08)
-            y_hi_t = max(y_lo_t + 0.06, min_wr_h * 0.55)
-            tire_pts = fitted_tj[
-                (fitted_tj[:, 1] > y_lo_t)
-                & (fitted_tj[:, 1] < y_hi_t)
-                & (np.abs(fitted_tj[:, 0]) > hw_h * 0.65)
-            ]
-            if len(tire_pts) >= 80:
-                bins = np.arange(-L_m * 0.52, L_m * 0.52 + 0.10, 0.10)
-                hist, edges = np.histogram(tire_pts[:, 2], bins=bins)
-                active = hist >= max(10, int(len(tire_pts) * 0.008))
-                active_br = active.copy()
-                for bi in range(1, len(active) - 1):
-                    if active[bi - 1] and active[bi + 1]:
-                        active_br[bi] = True
-                clusters = []
-                bi = 0
-                while bi < len(active_br):
-                    if active_br[bi]:
-                        bj = bi
-                        while bj + 1 < len(active_br) and active_br[bj + 1]:
-                            bj += 1
-                        z0, z1 = float(edges[bi]), float(edges[bj + 1])
-                        if 0.40 <= (z1 - z0) <= 1.65:
-                            clusters.append(0.5 * (z0 + z1))
-                        bi = bj + 1
-                    else:
-                        bi += 1
-                ai_axles = sorted(clusters, reverse=True)
-                spec_zs = sorted({round(float(w["pos"][2]), 2) for w in B.wheels}, reverse=True)
-                if len(ai_axles) == len(spec_zs) and ai_axles:
-                    if max(abs(a - s) for a, s in zip(ai_axles, spec_zs)) > 0.35:
-                        for w in B.wheels:
-                            wz_old = float(w["pos"][2])
-                            ax_idx = min(range(len(spec_zs)), key=lambda i: abs(spec_zs[i] - wz_old))
-                            w["pos"] = (w["pos"][0], w["pos"][1], ai_axles[ax_idx])
-                        print(f"  [{vid}] snapped {len(ai_axles)} axles to AI wheel arches: {[round(z, 2) for z in ai_axles]}", flush=True)
+            spec_zs = sorted({round(float(w["pos"][2]), 2) for w in B.wheels}, reverse=True)
+            ai_axles: list[float] = []
+            if is_bus_hw and len(spec_zs) == 2:
+                img_axles = _detect_bus_axles_from_views(views_dir, fitted_tj, min_wr_h, eff_H_hw)
+                if img_axles is not None:
+                    ai_axles = img_axles
+            if not ai_axles:
+                y_lo_t = max(y_tray_cut + 0.02, 0.08)
+                y_hi_t = max(y_lo_t + 0.06, min_wr_h * 0.55)
+                tire_pts = fitted_tj[
+                    (fitted_tj[:, 1] > y_lo_t)
+                    & (fitted_tj[:, 1] < y_hi_t)
+                    & (np.abs(fitted_tj[:, 0]) > hw_h * 0.65)
+                ]
+                if len(tire_pts) >= 80:
+                    bins = np.arange(-L_m * 0.52, L_m * 0.52 + 0.10, 0.10)
+                    hist, edges = np.histogram(tire_pts[:, 2], bins=bins)
+                    active = hist >= max(10, int(len(tire_pts) * 0.008))
+                    active_br = active.copy()
+                    for bi in range(1, len(active) - 1):
+                        if active[bi - 1] and active[bi + 1]:
+                            active_br[bi] = True
+                    clusters = []
+                    bi = 0
+                    while bi < len(active_br):
+                        if active_br[bi]:
+                            bj = bi
+                            while bj + 1 < len(active_br) and active_br[bj + 1]:
+                                bj += 1
+                            z0, z1 = float(edges[bi]), float(edges[bj + 1])
+                            cz_c = 0.5 * (z0 + z1)
+                            if 0.40 <= (z1 - z0) <= 1.65 and not (is_bus_hw and abs(cz_c) > 0.325 * L_m):
+                                clusters.append(cz_c)
+                            bi = bj + 1
+                        else:
+                            bi += 1
+                    ai_axles = sorted(clusters, reverse=True)
+            if len(ai_axles) == len(spec_zs) and ai_axles:
+                if max(abs(a - s) for a, s in zip(ai_axles, spec_zs)) > 0.22:
+                    for w in B.wheels:
+                        wz_old = float(w["pos"][2])
+                        ax_idx = min(range(len(spec_zs)), key=lambda i: abs(spec_zs[i] - wz_old))
+                        w["pos"] = (w["pos"][0], w["pos"][1], ai_axles[ax_idx])
+                    print(f"  [{vid}] snapped {len(ai_axles)} axles to AI wheel arches: {[round(z, 2) for z in ai_axles]}", flush=True)
     else:
         # For trike_xichlo, align B.wheels Z centers & tire radius with the AI front carriage & rear fork mudguard arches
         f_tr = fitted_tj[(fitted_tj[:, 2] > 0.12) & (fitted_tj[:, 1] < 0.48) & (np.abs(fitted_tj[:, 0]) > 0.18)]
@@ -3188,19 +3309,30 @@ def build_heavy3w_photoreal(
         is_short_cab = (not is_bus) and (eff_H_hw < 2.68) and (L_m < 5.6)
         zmax_hw = float(full_hi[2])
         front_z_cut = zmax_hw - (0.22 * L_m if is_bus else (0.24 * L_m if is_short_cab else 0.34 * L_m))
+        box_step = None if is_bus else _detect_truck_cargo_box_step(poly_wv, L_m, float(full_lo[2]), zmax_hw)
+        h_cab_lim = box_step[0] if box_step is not None else eff_H_hw
+        z_box_front = box_step[1] if box_step is not None else None
         if is_bus:
             yf_lo, yf_hi = eff_H_hw * 0.42, eff_H_hw * 0.79
             ys_lo, ys_hi = eff_H_hw * 0.46, eff_H_hw * 0.84
             side_z_lo = -L_m * 0.44
         elif is_short_cab:
             # Semi-bonnet light pickup trucks (e.g. Kia Frontier): windshield/side glass sit above white hood & door beltline, inside mirrors & headache rack
-            yf_lo, yf_hi = eff_H_hw * 0.655, eff_H_hw * 0.855
-            ys_lo, ys_hi = eff_H_hw * 0.575, eff_H_hw * 0.835
+            yf_lo, yf_hi = eff_H_hw * 0.655, min(eff_H_hw * 0.855, h_cab_lim * 0.93)
+            ys_lo, ys_hi = eff_H_hw * 0.575, min(eff_H_hw * 0.835, h_cab_lim * 0.91)
             side_z_lo = zmax_hw - 0.335 * L_m
         else:
-            yf_lo, yf_hi = eff_H_hw * 0.54, eff_H_hw * 0.85
-            ys_lo, ys_hi = eff_H_hw * 0.54, eff_H_hw * 0.84
+            cab_H = min(eff_H_hw, h_cab_lim)
+            if box_step is not None:
+                yf_lo, yf_hi = cab_H * 0.68, cab_H * 0.91
+                ys_lo, ys_hi = cab_H * 0.64, cab_H * 0.90
+            else:
+                yf_lo, yf_hi = cab_H * 0.54, cab_H * 0.85
+                ys_lo, ys_hi = cab_H * 0.54, cab_H * 0.84
             side_z_lo = zmax_hw - 0.38 * L_m
+            if z_box_front is not None:
+                front_z_cut = max(front_z_cut, z_box_front + 0.12)
+                side_z_lo = max(side_z_lo, z_box_front + 0.10)
         ih_hw, iw_hw = alb_hw.shape[:2] if alb_hw is not None else (0, 0)
         raw_g = [False] * len(poly_wv)
         for pi in all_hw_polys:
@@ -3250,6 +3382,8 @@ def build_heavy3w_photoreal(
                 )
             if not (in_front or in_side or in_rear_cab):
                 continue
+            if z_box_front is not None and (cz <= z_box_front + 0.10 or cy >= h_cab_lim - 0.04):
+                continue
             if alb_hw is not None:
                 # Sample each corner UV separately (avoids chart-seam jumps) and take median luminance corner
                 c_samples = []
@@ -3270,9 +3404,13 @@ def build_heavy3w_photoreal(
                     max_cab_lum = 0.76 if (in_front or in_side) else 0.66
                     allow_truck_glare = (sat_g < 0.20) and (0.04 <= lum_g <= max_cab_lum)
                 else:
+                    cab_H_g = min(eff_H_hw, h_cab_lim)
+                    y_gl_f = cab_H_g * (0.68 if box_step is not None else 0.54)
+                    y_gl_s = cab_H_g * (0.64 if box_step is not None else 0.53)
+                    y_gl_hi = cab_H_g * (0.91 if box_step is not None else 0.85)
                     allow_truck_glare = (not is_bus) and (
-                        (in_front and (eff_H_hw * 0.54 <= cy <= eff_H_hw * 0.85) and (abs(cx) < hw_h * 0.84) and (nz_a > 0.48) and (sat_g < 0.20) and (lum_g <= 0.96))
-                        or ((in_side or in_rear_cab) and (eff_H_hw * 0.53 <= cy <= eff_H_hw * 0.85) and (sat_g < 0.20) and (lum_g <= 0.96))
+                        (in_front and (y_gl_f <= cy <= y_gl_hi) and (abs(cx) < hw_h * 0.84) and (nz_a > 0.48) and (sat_g < 0.20) and (lum_g <= 0.72))
+                        or ((in_side or in_rear_cab) and (y_gl_s <= cy <= y_gl_hi) and (sat_g < 0.20) and (lum_g <= 0.72))
                     )
                 if not allow_curtain and not allow_truck_glare and not (0.02 <= lum_g <= 0.44):
                     continue

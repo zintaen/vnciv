@@ -1653,8 +1653,8 @@ def _tuck_wheels_to_fenders(
         y_lo_f = wy + wr * 0.78
         y_hi_f = min(y_belt_est - 0.02, wy + wr + 0.16)
         if is_heavy:
-            y_lo_f = wy + wr * 0.55
-            y_hi_f = max(y_lo_f + 0.25, wy + wr + 0.75)
+            y_lo_f = wy + wr * 0.60
+            y_hi_f = min(y_belt_est * 0.55, max(y_lo_f + 0.14, wy + wr + 0.26))
         near = fitted_tj[
             (np.abs(fitted_tj[:, 2] - wz) < wr * 0.92)
             & (fitted_tj[:, 1] > y_lo_f)

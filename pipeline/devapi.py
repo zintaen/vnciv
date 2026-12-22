@@ -866,12 +866,14 @@ def _vehicle_ref_path(vid: str | None, root: Path, out: Path) -> Path | None:
     if not safe_vid:
         return None
     refs, allowed, allowed_by_name = _load_vehicle_refs_index()
-    if not allowed and not allowed_by_name:
-        return None
-    vehicles_doc = None
-    if not refs.get(safe_vid):
-        vehicles_doc = _vehicles_manifest_map(root, out)
-    return _resolve_vehicle_ref_entry(safe_vid, refs, allowed, allowed_by_name, vehicles_doc)
+    if allowed or allowed_by_name:
+        vehicles_doc = None if refs.get(safe_vid) else _vehicles_manifest_map(root, out)
+        hit = _resolve_vehicle_ref_entry(safe_vid, refs, allowed, allowed_by_name, vehicles_doc)
+        if hit is not None:
+            return hit
+    # Later sheets live only in the repo's own raw folder, named <vid>.jpg
+    raw_dir = root / (_EXACT_VEHICLE_REFS_DOC.get("raw_refs_dir_rel") or "data/interim/photoreal_3d/raw")
+    return _safe_image_file(raw_dir, raw_dir / f"{safe_vid}.jpg")
 
 
 def _npc_ref_path(sector: str | None) -> Path | None:

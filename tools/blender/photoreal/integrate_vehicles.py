@@ -2995,7 +2995,7 @@ def build_2w_photoreal(
             oem_a = np.array(bc_srgb, dtype=np.float32)
             dist_a = np.linalg.norm(arr_a - oem_a[None, None, :], axis=2)
             oem_sat = (max(bc_srgb) - min(bc_srgb)) / max(max(bc_srgb), 1e-4)
-            if oem_sat <= 0.20:
+            if oem_sat < 0.205:  # 0.205 so a paint at exactly 0.20 (#1c2321) stays neutral despite rounding
                 lum_a = 0.2126 * arr_a[:, :, 0] + 0.7152 * arr_a[:, :, 1] + 0.0722 * arr_a[:, :, 2]
                 fair_px = arr_a[(sat_a <= 0.20) & (lum_a > 0.22) & (dist_a < 0.28)]
             else:
@@ -3343,7 +3343,7 @@ def build_heavy3w_photoreal(
                         ax_idx = min(range(len(spec_zs)), key=lambda i: abs(spec_zs[i] - wz_old))
                         w["pos"] = (w["pos"][0], w["pos"][1], ai_axles[ax_idx])
                     print(f"  [{vid}] snapped {len(ai_axles)} axles to AI wheel arches: {[round(z, 2) for z in ai_axles]}", flush=True)
-    elif vid == "trike_xichlo":
+    elif sp.get("builder") == "trike_xichlo":
         # For trike_xichlo, align B.wheels Z centers & tire radius with the AI front carriage & rear fork mudguard arches
         f_tr = fitted_tj[(fitted_tj[:, 2] > 0.12) & (fitted_tj[:, 1] < 0.48) & (np.abs(fitted_tj[:, 0]) > 0.18)]
         r_tr = fitted_tj[(fitted_tj[:, 2] < -0.12) & (fitted_tj[:, 1] < 0.48) & (np.abs(fitted_tj[:, 0]) < 0.12)]
@@ -3362,6 +3362,8 @@ def build_heavy3w_photoreal(
                     w["r"] = r_arch
                     w["pos"] = (w["pos"][0], r_arch, nz)
                 print(f"  [{vid}] aligned trike wheels to AI arches zf={zf_tr:.3f} zr={zr_tr:.3f} r={r_arch:.3f}", flush=True)
+        if (sp.get("style") or {}).get("box_cargo") and "steer" in B.parts:
+            B.parts["steer"].F = []  # the AI body already has the handlebar
         for w in B.wheels:
             ast = w.get("asset")
             if ast and getattr(ast, "fc", None):
@@ -3398,6 +3400,13 @@ def build_heavy3w_photoreal(
         is_heavy=is_heavy,
     )
 
+    box_trike = sp.get("builder") == "trike_xichlo" and bool((sp.get("style") or {}).get("box_cargo"))
+    if box_trike:  # the front wheels run outside the crate, under the fenders
+        for w in B.wheels:
+            x = float(w["pos"][0])
+            if abs(x) > 0.12:
+                w["pos"] = (math.copysign(W_m * 0.5 - 0.045, x), w["pos"][1], w["pos"][2])
+
     wheels = [(w["pos"], w["r"]) for w in B.wheels]
     hw_h = W_m * 0.5
 
@@ -3410,10 +3419,10 @@ def build_heavy3w_photoreal(
             return True
         c = sum(pts_v, Vector((0, 0, 0))) / max(1, len(pts_v))
         if not is_heavy:
-            if vid == "trike_xichlo":
+            if sp.get("builder") == "trike_xichlo":
                 for wp, r in wheels:
                     if abs(wp[0]) > 0.12:
-                        xh = 0.145 if c.z < 0.65 else 0.085
+                        xh = 0.055 if box_trike else (0.145 if c.z < 0.65 else 0.085)
                     else:
                         xh = 0.145 if c.z < -0.20 else 0.095
                     if abs(c.x - wp[0]) < xh and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + 0.036) and c.y < (wp[1] + r + 0.025):

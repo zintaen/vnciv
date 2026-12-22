@@ -710,6 +710,28 @@ def crop_single(src_path: Path, out_path: Path, size: int = 1024) -> dict[str, s
     return {"hero": str(out_path)}
 
 
+def open_backdrop_pockets(src_path: Path, out_dir: Path, thresh: int = 12, min_px: int = 60) -> int:
+    """Clear backdrop trapped inside open frames and spokes: flat areas in the sheet's own backdrop colour. For 2/3-wheelers only."""
+    from scipy import ndimage
+
+    sheet = np.asarray(Image.open(src_path).convert("RGB"))
+    bg = np.median(sheet[:12].reshape(-1, 3), axis=0)
+    cleared = 0
+    for name in ("front", "rear", "left", "right", "top", "bottom"):
+        f = out_dir / f"{name}.png"
+        a = np.asarray(Image.open(f).convert("RGBA")).copy()
+        flat = (np.abs(a[:, :, :3].astype(int) - bg).max(axis=2) <= thresh) & (a[:, :, 3] > 0)
+        lab, n = ndimage.label(flat)
+        if n:
+            big = np.bincount(lab.ravel()) >= min_px
+            big[0] = False
+            hole = big[lab]
+            a[hole] = 0
+            cleared += int(hole.sum())
+            Image.fromarray(a).save(f)
+    return cleared
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--kind", required=True, choices=("grid6", "npc_safety", "single"))
@@ -719,11 +741,14 @@ def main() -> int:
     ap.add_argument("--out", required=True, type=Path, help="Output directory (or file path for single)")
     ap.add_argument("--size", type=int, default=1024)
     ap.add_argument("--rembg", action="store_true", help="Use rembg neural segmentation for grid6 when available")
+    ap.add_argument("--open-pockets", action="store_true", help="grid6: clear backdrop trapped in open frames and spokes (2/3-wheelers)")
     ap.add_argument("--strip-hairlines", action="store_true", help="grid6: drop hair-thin parts (e.g. a roof mast that inflates the height)")
     args = ap.parse_args()
 
     if args.kind == "grid6":
         res = crop_grid6(args.input, args.out, size=args.size, rembg=args.rembg, strip_hairlines=args.strip_hairlines)
+        if args.open_pockets:
+            print("pocket px cleared:", open_backdrop_pockets(Path(args.input), Path(args.out)))
     elif args.kind == "single":
         dst = args.out if args.out.suffix else args.out / "hero_34.png"
         res = crop_single(args.input, dst, size=args.size)

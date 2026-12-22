@@ -983,10 +983,11 @@ def project_vehicle_6view(
     w_span_pre = float(hi[0] - lo[0])
     has_two_tone_dark_2w = (
         (body_c is not None)
-        and (b_lum < 0.28)
+        # Dark paint, or any clearly coloured mid-tone (green/blue/red Cubs); never cream or white scooters
+        and (b_lum < 0.28 or (b_lum < 0.70 and float(body_c.max() - body_c.min()) > 0.12))
         and (w_span_pre <= 1.2)
         and (_apron_cream_frac(raw_views.get("front"), False) >= 0.30)
-        and (_apron_cream_frac(left_raw, True) >= 0.06)
+        and (_apron_cream_frac(left_raw, True) >= (0.06 if b_lum < 0.28 else 0.03))
     )
 
     views = {}
@@ -1284,7 +1285,7 @@ def project_vehicle_6view(
                 # Suppress spurious blue/cyan PaintPBR studio reflections on warm-painted vehicles & rear cargo tarps
                 cyan_halluc = (pb_sat > 0.26) & (pb_alb_pix[:, 2] > np.maximum(pb_alb_pix[:, 0], pb_alb_pix[:, 1]) + 0.14) & (pts[:, 1] > lo[1] + 0.40 * h_span)
                 v_pix = v_pix & (~cyan_halluc)
-            if (body_c is not None) and (not is_white_body) and ((is_colored_body and b_lum > 0.28) or (w_span > 1.2 and b_lum < 0.28)):
+            if (body_c is not None) and (not is_white_body) and (not has_two_tone_dark_2w) and ((is_colored_body and b_lum > 0.28) or (w_span > 1.2 and b_lum < 0.28)):
                 # Keep dark front grille / lower air-dam trim dark; only de-glare upper/outer painted panels
                 in_dark_grille = has_soft_any & (slum < 0.36) & (ssat < 0.24)
                 wash_sat = 0.24 if (is_colored_body and b_sat > 0.40) else 0.16
@@ -1362,6 +1363,8 @@ def project_vehicle_6view(
                 )
                 is_amber_ref = (blended_rgb[:, 0] > 0.55) & (blended_rgb[:, 1] > 0.28) & (blended_rgb[:, 2] < 0.15)
                 apron_bleed = apron_wing & (blum_p < 0.60) & (~is_amber_ref)
+                if b_lum >= 0.28:
+                    apron_bleed &= bsat < 0.30  # painted fork covers share this zone; keep their colour
                 blended_rgb = np.where(apron_bleed[:, None], cream_c[None, :], blended_rgb)
     if not is_white_body:
         if not has_two_tone_dark_2w:
@@ -1371,7 +1374,7 @@ def project_vehicle_6view(
             if b_lum >= 0.35:
                 arch_white_bleed &= np.abs(nrms[:, 0]) > 0.35
             blended_rgb = np.where(arch_white_bleed[:, None], under_c if b_lum < 0.35 else oem_base[None, :] * 0.75, blended_rgb)
-        if is_colored_body and w_span <= 1.2 and b_sat > 0.42 and b_lum > 0.35:
+        if is_colored_body and (not has_two_tone_dark_2w) and w_span <= 1.2 and b_sat > 0.42 and b_lum > 0.35:
             # Guard bright solid/metallic scooters (e.g. yellow Vespa) against glare without overwriting 2-tone white aprons or dark leather saddles
             on_vespa_saddle = (
                 (nrms[:, 1] >= 0.32)

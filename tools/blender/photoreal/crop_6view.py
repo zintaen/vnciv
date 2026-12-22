@@ -431,19 +431,19 @@ def remove_border_backdrop(
                 alpha, sat, mean_lum, hole_cand, dark_thresh=bg_lum_val - 38.0, dark_frac=0.45, max_area_frac=0.22, min_b_tot=12
             )
         else:
-            # Neutral #808080 backdrop: strip flat uniform enclosed pockets matching exact bg RGB
-            # (e.g. bicycle frame triangles & spoke gaps), checking 1-2px outward past AA edges.
+            # Neutral #808080 backdrop: strip ONLY exact uniform studio backdrop pockets
+            # (e.g. bicycle frame triangles & spoke gaps), never shaded matte-grey car doors.
             hole_cand = (
                 (alpha > 20)
-                & (diff <= 10)
-                & (sat <= 8)
-                & (loc_rng <= 14.0)
-                & (np.abs(mean_lum - bg_lum_val) <= 9.0)
+                & (diff <= 4)
+                & (sat <= 4)
+                & (loc_rng <= 5.0)
+                & (np.abs(mean_lum - bg_lum_val) <= 4.0)
             )
             border_contrast = (diff >= 12) | (sat >= 12) | (np.abs(mean_lum - bg_lum_val) >= 12.0)
             _strip_dark_bordered_holes(
-                alpha, sat, mean_lum, hole_cand, dark_thresh=bg_lum_val - 18.0,
-                dark_frac=0.28, max_area_frac=0.16, min_b_tot=6, contrast_mask=border_contrast,
+                alpha, sat, mean_lum, hole_cand, dark_thresh=bg_lum_val - 22.0,
+                dark_frac=0.52, max_area_frac=0.14, min_b_tot=8, contrast_mask=border_contrast,
             )
 
     if strip_hairlines and h > 16 and w > 16:

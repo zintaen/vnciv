@@ -2113,6 +2113,34 @@ def build_car_photoreal(
         if it_wl.ft: it_wl.ft = kft
         if it_wl.fuv: it_wl.fuv = kfuv
         if it_wl.flamp: it_wl.flamp = kfl
+    # Seal interior floor underside (-Y) after turntable slab strip & poking-face prune so EV seats never show in BOTTOM
+    if it_part is not None and it_part.V and y_tray_cut > 0.0:
+        iv_arr = np.asarray(it_part.V, dtype=np.float32)
+        fl_x = min(hw * 0.64, float(np.percentile(np.abs(iv_arr[:, 0]), 92)))
+        fl_z0 = float(np.percentile(iv_arr[:, 2], 4))
+        fl_z1 = float(np.percentile(iv_arr[:, 2], 96))
+        fl_y = max(y_tray_cut + 0.015, float(iv_arr[:, 1].min()) - 0.005)
+        if fl_x > 0.30 and (fl_z1 - fl_z0) > 0.80:
+            vb = len(it_part.V)
+            it_part.V.extend([
+                (-fl_x, fl_y, fl_z0),
+                (fl_x, fl_y, fl_z0),
+                (fl_x, fl_y, fl_z1),
+                (-fl_x, fl_y, fl_z1),
+            ])
+            it_part.F.append([vb, vb + 1, vb + 2, vb + 3])
+            if it_part.fmat is not None:
+                it_part.fmat.append("matte" if "matte" in (it_part.fmat or []) else (it_part.fmat[0] if it_part.fmat else "matte"))
+            if it_part.fc is not None:
+                it_part.fc.append((0.065, 0.070, 0.078, 0.92, 0.08))
+            if it_part.ft is not None:
+                it_part.ft.append(it_part.ft[0] if it_part.ft else None)
+            if it_part.fuv is not None:
+                it_part.fuv.append(None)
+            if it_part.ff is not None:
+                it_part.ff.append(it_part.ff[0] if it_part.ff else False)
+            if it_part.flamp is not None:
+                it_part.flamp.append(0)
     verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps = extract_6panel_and_project(
         obj,
         vid,
@@ -2752,10 +2780,12 @@ def build_2w_photoreal(
             ymin_f, ymax_f = float(pts_f[:, 1].min()), float(pts_f[:, 1].max())
             cx_f = float(np.abs(pts_f[:, 0]).mean())
             cz_f = float(pts_f[:, 2].mean())
-            # Strip bare central steering stem quads and enclosed upper twin fork tubes/boots poking through scooter front apron
+            # Strip bare central steering stem quads, enclosed upper twin fork tubes/boots,
+            # and protruding forward horizontal triple-clamp bars on long maxi-scooters
             is_stem_quad = (ymax_f - ymin_f > 0.14) and (ymin_f < grip_lo_y - 0.12) and (cx_f < 0.06) and (cz_f > gz_med + 0.12)
             is_upper_fork = (cx_f < 0.095) and (cz_f > gz_med + 0.08) and (ymin_f > apron_fork_lo) and (ymin_f < grip_lo_y - 0.06)
-            if is_stem_quad or is_upper_fork:
+            is_fwd_bar = (cz_f > gz_med + 0.14) and (ymin_f > apron_fork_lo) and (ymax_f < grip_lo_y + 0.08)
+            if is_stem_quad or is_upper_fork or is_fwd_bar:
                 continue
             keep_st.append(fi)
         if len(keep_st) < len(st_asset.F):

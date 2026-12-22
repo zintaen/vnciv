@@ -1201,6 +1201,7 @@ def project_vehicle_6view(
     fallback_rgb = np.where(crevice_dark[:, None], under_c, fallback_rgb)
 
     pb_alb_pix = None
+    pb_white = np.zeros(len(ys_cov), dtype=bool)
     pb_met_m = None
     pb_rgh_m = None
     pb_valid_m = None
@@ -1220,6 +1221,7 @@ def project_vehicle_6view(
             pb_mn0 = pb_alb_pix.min(axis=1)
             pb_sat0 = (pb_mx0 - pb_mn0) / np.maximum(pb_mx0, 1e-4)
             pb_lum0 = 0.2126 * pb_alb_pix[:, 0] + 0.7152 * pb_alb_pix[:, 1] + 0.0722 * pb_alb_pix[:, 2]
+            pb_white = v_pix & (pb_sat0 < 0.15) & (pb_lum0 > 0.60)
             pb_painted_m = v_pix & (pb_sat0 > 0.22) & (pb_lum0 > 0.06)
             if ref_paint_lum > 0.08 and np.sum(pb_painted_m) >= 120:
                 pb_med_lum = float(np.median(pb_lum0[pb_painted_m]))
@@ -1366,11 +1368,13 @@ def project_vehicle_6view(
                 if b_lum >= 0.28:
                     apron_bleed &= bsat < 0.30  # painted fork covers share this zone; keep their colour
                 blended_rgb = np.where(apron_bleed[:, None], cream_c[None, :], blended_rgb)
+    # A panel both the sheet (seen head-on) and PaintPBR call white is white paint, not glare or backdrop
+    true_white = pb_white & (acc_w > 0.30) & (bsat < 0.12) & (blum_p > 0.70)
     if not is_white_body:
         if not has_two_tone_dark_2w:
             arch_h = 0.54 if b_lum < 0.35 else 0.44
             arch_lum = 0.72 if b_lum < 0.35 else 0.80
-            arch_white_bleed = (pts[:, 1] < lo[1] + arch_h * h_span) & (bsat < 0.07) & (blum_p > arch_lum)
+            arch_white_bleed = (pts[:, 1] < lo[1] + arch_h * h_span) & (bsat < 0.07) & (blum_p > arch_lum) & (~true_white)
             if b_lum >= 0.35:
                 arch_white_bleed &= np.abs(nrms[:, 0]) > 0.35
             blended_rgb = np.where(arch_white_bleed[:, None], under_c if b_lum < 0.35 else oem_base[None, :] * 0.75, blended_rgb)
@@ -1385,7 +1389,7 @@ def project_vehicle_6view(
             )
             is_dark_leather = (bsat < 0.45) & (blum_p < 0.46)
             not_trim_or_lamp = (~is_lower_trim_zone) & (~on_vespa_saddle) & (~is_dark_leather) & (bsat < 0.25) & (blum_p > 0.52)
-            moto_glare = not_trim_or_lamp & (pts[:, 1] > lo[1] + 0.26 * h_span)
+            moto_glare = not_trim_or_lamp & (~true_white) & (pts[:, 1] > lo[1] + 0.26 * h_span)
             blended_rgb = np.where(moto_glare[:, None], 0.25 * blended_rgb + 0.75 * oem_base[None, :], blended_rgb)
             if is_vivid_solid_scooter:
                 # Boost yellow/orange painted body panels while strictly sparing saddle/trim and suppressing blue-sky Fresnel wash
@@ -1517,6 +1521,13 @@ def project_vehicle_6view(
             rim_y_ok = (p_m[:, :, 1] < lo[1] + 0.50 * h_span) if is_white_body else (p_m[:, :, 1] > lo[1] + 0.18 * h_span)
             is_rim_metal = (~is_painted) & pb_valid_m & (pb_met_m > 0.72) & (lum > rim_lum_min) & rim_y_ok
     is_chrome = (~is_painted) & (sat < 0.10) & (lum > np.where(p_m[:, :, 1] < lo[1] + 0.24 * h_span, 0.84, 0.80))
+    if pb_met_m is not None and pb_valid_m is not None:
+        # White paint (bus roofs, stripes) is as bright as chrome; PaintPBR's metal map tells them apart
+        is_chrome &= ~(pb_valid_m & (pb_met_m < 0.50))
+    if float((is_chrome & cov_m).sum()) > 0.015 * float(cov_m.sum()):
+        # Real chrome trim covers under ~1.2 % of a body; more than that is white livery, whatever the metal map says
+        is_chrome[:] = False
+        is_rim_metal &= lum < 0.80
     if is_white_body or is_light_neutral_body or is_dark_neutral_body:
         is_chrome = is_rim_metal
     dark_lim = 0.24 if is_light_neutral_body else (0.14 if is_dark_neutral_body else 0.34)

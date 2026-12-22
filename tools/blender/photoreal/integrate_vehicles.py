@@ -1071,10 +1071,11 @@ def _sample_paintpbr_maps(
                 continue
             li0, li1, li2 = p.loop_indices
             pb_tris.append((me.loops[li0].vertex_index, me.loops[li1].vertex_index, me.loops[li2].vertex_index))
+            # PaintPBR writes V top-down into the GLB, so Blender's V is already the image row (no 1 - v)
             pb_uvs.append((
-                Vector((float(uv_layer[li0].uv[0]), 1.0 - float(uv_layer[li0].uv[1]), 0.0)),
-                Vector((float(uv_layer[li1].uv[0]), 1.0 - float(uv_layer[li1].uv[1]), 0.0)),
-                Vector((float(uv_layer[li2].uv[0]), 1.0 - float(uv_layer[li2].uv[1]), 0.0)),
+                Vector((float(uv_layer[li0].uv[0]), float(uv_layer[li0].uv[1]), 0.0)),
+                Vector((float(uv_layer[li1].uv[0]), float(uv_layer[li1].uv[1]), 0.0)),
+                Vector((float(uv_layer[li2].uv[0]), float(uv_layer[li2].uv[1]), 0.0)),
             ))
         if not pb_tris:
             return None
@@ -2664,7 +2665,8 @@ def build_2w_photoreal(
     steer_pos = Vector(B.steer["pos"]) if B.steer else Vector((0.0, 0.85, 0.36))
     rake = abs(float(B.steer["rake"][0] if isinstance(B.steer["rake"], (tuple, list)) else B.steer["rake"])) if B.steer else 0.34
     tan_rake = math.tan(rake)
-    bike_side_mask = _build_side_silhouette_mask(views_dir, size=128, dilate_r=1) if is_bicycle else None
+    # Fine mask with a ~35 mm margin: it drops stray blobs without cutting stair steps into the frame tubes
+    bike_side_mask = _build_side_silhouette_mask(views_dir, size=512, dilate_r=10) if is_bicycle else None
     has_spec_mudguard = bool((sp.get("style") or {}).get("mudguard"))
     has_spec_basket = bool((sp.get("style") or {}).get("basket"))
     has_legshield = bool((sp.get("style") or {}).get("legshield"))
@@ -2691,7 +2693,7 @@ def build_2w_photoreal(
         if c.y < 0.062 and abs(c.x) < 0.24 and (wr_pos[2] - 0.15 < c.z < wf_pos[2] + 0.15):
             return True
         if is_bicycle:
-            if _point_outside_side_mask(c, full_lo, full_hi, bike_side_mask, size=128):
+            if _point_outside_side_mask(c, full_lo, full_hi, bike_side_mask, size=512):
                 return True
             if c.y < 0.46 and (wr_pos[2] - 0.15 < c.z < wf_pos[2] + 0.15):
                 if abs(c.x) > 0.085 or (abs(c.x) > 0.045 and abs(c.z) < 0.24):
@@ -2699,6 +2701,9 @@ def build_2w_photoreal(
             # Strip dark AI front-fender mudflap wing trailing behind lower front wheel (6-7 o'clock)
             dr_f_low = math.hypot(c.y - wf_pos[1], c.z - wf_pos[2])
             if (abs(c.x) < 0.085) and (c.y < wf_pos[1] - 0.04) and (wf_pos[2] - wf_r * 1.15 < c.z < wf_pos[2] - wf_r * 0.35) and (dr_f_low > wf_r + 0.015):
+                return True
+            # Strip the leftover arc of a slightly larger AI front tyre between the wheel and the down tube
+            if (not has_spec_mudguard) and wf_r <= dr_f_low < wf_r + 0.052 and c.z < wf_pos[2] and c.y < wf_pos[1] + wf_r * 0.62:
                 return True
             # Strip solid/chopped AI front basket blob around procedural wire basket while keeping frame head tube intact
             if has_spec_basket and (c.y > wf_pos[1] + wf_r * 0.80) and (c.z > wf_pos[2] * 0.35) and (abs(c.z - wf_pos[2]) < 0.34) and (abs(c.x) < 0.26):
@@ -2712,6 +2717,12 @@ def build_2w_photoreal(
                 return True
         # Rear wheel hub/disc/chain blobs: widen +X to +0.235 while preserving -X exhaust muffler (x < -0.142)
         dr_r = math.hypot(c.y - wr_pos[1], c.z - wr_pos[2])
+        # Bicycle seat stays & chain stays run beside the rear wheel: off the tyre/spoke plane, ahead of and above the axle
+        if is_bicycle and 0.022 < abs(c.x) < 0.085 and 0.055 < dr_r < wr_r + 0.05 and c.z > wr_pos[2] and c.y > wr_pos[1] - 0.045:
+            # Keep only the two stay corridors, so no slice of the AI tyre, spokes or derailleur survives
+            stay_deg = math.degrees(math.atan2(c.y - wr_pos[1], c.z - wr_pos[2]))
+            if (abs(c.x) > 0.028 or dr_r < wr_r * 0.80) and (42.0 < stay_deg < 64.0 or c.y < wr_pos[1] + 0.03):
+                return False
         if (-0.142 <= c.x <= 0.235) and dr_r < (wr_r + (0.042 if is_bicycle else 0.078)) and c.y < (wr_pos[1] + wr_r - 0.005):
             return True
         if abs(c.x) <= 0.235 and dr_r < (wr_r + 0.088) and c.y < max(0.088, wr_pos[1] - wr_r * 0.35):
@@ -2964,7 +2975,9 @@ def build_2w_photoreal(
     }
 
     tri_edges_2w, edge_polys_2w = _build_spatial_tri_adjacency(verts_c, tris_c)
-    body_polys = _drop_tiny_poly_islands(list(range(len(poly_wv))), tri_edges_2w, edge_polys_2w, min_tris=10)
+    # On bicycles a detached island is a leftover arc of the AI tyre or drivetrain, never a frame part
+    min_isl = max(10, len(poly_wv) // 40) if is_bicycle else 10
+    body_polys = _drop_tiny_poly_islands(list(range(len(poly_wv))), tri_edges_2w, edge_polys_2w, min_tris=min_isl)
 
     B.parts["body"] = subset_raw_part(f"{vid}_body", body_polys, verts_c, nrms_c, uvs_c, tris_c, mat_spec)
     # Bake exact OEM body paint & clearcoat ORM onto tinted procedural `steer` faces (`ft == 1`)

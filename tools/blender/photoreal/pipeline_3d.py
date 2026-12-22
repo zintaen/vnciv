@@ -68,15 +68,30 @@ def _hero_image(vdir: Path) -> Path:
     raise FileNotFoundError(f"No hero/ortho view PNG in {vdir}")
 
 
-def run_shape_mv(ids: list[str], overwrite: bool = False, steps: int = 30) -> None:
+def run_shape_mv(
+    ids: list[str],
+    overwrite: bool = False,
+    steps: int | None = None,
+    variant: str = "base",
+) -> None:
     jobs = [
-        {"id": vid, "views_dir": str(INPUTS_DIR / vid), "out_dir": str(RAW_DIR / vid), "steps": steps}
+        {
+            "id": vid,
+            "views_dir": str(INPUTS_DIR / vid),
+            "out_dir": str(RAW_DIR / vid),
+            **({"steps": int(steps)} if steps is not None else {}),
+        }
         for vid in ids
     ]
     with tempfile.TemporaryDirectory(prefix="p3d_mv_") as tmp:
         jp = Path(tmp) / "jobs.json"
         jp.write_text(json.dumps(jobs, indent=2), encoding="utf-8")
-        cmd = [str(HY3D_VENV_PY), str(PHOTOREAL_DIR / "run_hy3d_mv.py"), "--batch-json", str(jp), "--steps", str(steps)]
+        cmd = [
+            str(HY3D_VENV_PY), str(PHOTOREAL_DIR / "run_hy3d_mv.py"),
+            "--batch-json", str(jp), "--variant", variant,
+        ]
+        if steps is not None:
+            cmd.extend(["--steps", str(steps)])
         if overwrite:
             cmd.append("--overwrite")
         with mps_gpu_lock():
@@ -158,6 +173,7 @@ def run_integrate(
     albedo_size: int = 2048,
     map_size: int = 2048,
     debug_tag: str | None = None,
+    workers: int = 8,
 ) -> None:
     cmd = [
         sys.executable,
@@ -166,6 +182,7 @@ def run_integrate(
         "--mesh-source", mesh_source,
         "--albedo-size", str(albedo_size),
         "--map-size", str(map_size),
+        "--workers", str(int(workers)),
     ]
     if not use_paintpbr:
         cmd.append("--no-paintpbr")
@@ -185,9 +202,15 @@ def main() -> int:
     )
     ap.add_argument("--ids", nargs="+", default=list(HERO_IDS))
     ap.add_argument("--mesh-source", default="auto", choices=("auto", "hy3d_mv", "hy3d_21", "trellis"))
+    ap.add_argument(
+        "--mv-variant",
+        default=os.environ.get("HY3D_MV_VARIANT", "base"),
+        choices=("base", "fast", "turbo"),
+    )
     ap.add_argument("--paintpbr-preset", default="safe", choices=("safe", "low", "normal"))
     ap.add_argument("--trellis-type", default="512", choices=("512", "1024", "1024_cascade"))
-    ap.add_argument("--steps", type=int, default=30)
+    ap.add_argument("--steps", type=int, default=None)
+    ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out-dir", type=Path, default=None)
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args()
@@ -204,24 +227,27 @@ def main() -> int:
                 "--model", str(model_p), "--domain", "vehicle", "--id", vid,
             ])
     elif args.stage == "shape_mv":
-        run_shape_mv(args.ids, overwrite=args.overwrite, steps=args.steps)
+        run_shape_mv(args.ids, overwrite=args.overwrite, steps=args.steps, variant=args.mv_variant)
     elif args.stage == "shape_21":
-        run_shape_21(args.ids, steps=args.steps)
+        run_shape_21(args.ids, steps=30 if args.steps is None else args.steps)
     elif args.stage == "paintpbr":
         run_paintpbr(args.ids, preset=args.paintpbr_preset, overwrite=args.overwrite)
     elif args.stage == "trellis":
         run_trellis(args.ids, pipeline_type=args.trellis_type, overwrite=args.overwrite)
     elif args.stage == "integrate":
-        run_integrate(args.ids, mesh_source=args.mesh_source, out_dir=args.out_dir)
+        run_integrate(args.ids, mesh_source=args.mesh_source, out_dir=args.out_dir, workers=args.workers)
     elif args.stage == "hybrid":
-        run_shape_mv(args.ids, overwrite=args.overwrite, steps=args.steps)
+        run_shape_mv(args.ids, overwrite=args.overwrite, steps=args.steps, variant=args.mv_variant)
         run_paintpbr(args.ids, preset=args.paintpbr_preset, overwrite=args.overwrite)
-        run_integrate(args.ids, mesh_source="hy3d_mv", use_paintpbr=True, out_dir=args.out_dir)
+        run_integrate(
+            args.ids, mesh_source="hy3d_mv", use_paintpbr=True,
+            out_dir=args.out_dir, workers=args.workers,
+        )
     elif args.stage == "ab":
         ab_root = ROOT / "data" / "interim" / "photoreal_3d" / "ab_benchmark"
-        run_integrate(args.ids, mesh_source="hy3d_21", use_paintpbr=False, out_dir=ab_root / "hy3d_21", debug_tag="ab_21")
-        run_integrate(args.ids, mesh_source="hy3d_mv", use_paintpbr=True, out_dir=ab_root / "hybrid_mv", debug_tag="ab_mv")
-        run_integrate(args.ids, mesh_source="trellis", use_paintpbr=False, out_dir=ab_root / "trellis", debug_tag="ab_tr")
+        run_integrate(args.ids, mesh_source="hy3d_21", use_paintpbr=False, out_dir=ab_root / "hy3d_21", debug_tag="ab_21", workers=args.workers)
+        run_integrate(args.ids, mesh_source="hy3d_mv", use_paintpbr=True, out_dir=ab_root / "hybrid_mv", debug_tag="ab_mv", workers=args.workers)
+        run_integrate(args.ids, mesh_source="trellis", use_paintpbr=False, out_dir=ab_root / "trellis", debug_tag="ab_tr", workers=args.workers)
     return 0
 
 

@@ -719,10 +719,11 @@ def main() -> int:
     ap.add_argument("--out", required=True, type=Path, help="Output directory (or file path for single)")
     ap.add_argument("--size", type=int, default=1024)
     ap.add_argument("--rembg", action="store_true", help="Use rembg neural segmentation for grid6 when available")
+    ap.add_argument("--strip-hairlines", action="store_true", help="grid6: drop hair-thin parts (e.g. a roof mast that inflates the height)")
     args = ap.parse_args()
 
     if args.kind == "grid6":
-        res = crop_grid6(args.input, args.out, size=args.size, rembg=args.rembg)
+        res = crop_grid6(args.input, args.out, size=args.size, rembg=args.rembg, strip_hairlines=args.strip_hairlines)
     elif args.kind == "single":
         dst = args.out if args.out.suffix else args.out / "hero_34.png"
         res = crop_single(args.input, dst, size=args.size)

@@ -338,6 +338,13 @@
       "suzuki_hayabusa": "hayabusa_gsx1300r_turnaround_uniform_bg_1797937069815.jpg"
     },
     "wave11": {
+      "bike_btwin": "btwin_elops500_6view_orthographic_1797942522627.jpg",
+      "bike_califa": "califa_city_700c_turnaround_1797942045408.jpg",
+      "bike_dtfly": "dtfly_275_mtb_6view_orthographic_1797942473337.jpg",
+      "bike_giant_contend": "giant_contend_ar_turnaround_sheet_1797941602430.jpg",
+      "bike_giant_tcr": "giant_tcr_road_bike_6view_orthographic_1797941548921.jpg",
+      "bike_rockrider": "rockrider_mtb_6view_turnaround_1797942569315.jpg",
+      "bike_trinx": "trinx_m136_tx16_orthographic_6view_1797941995167.jpg",
       "car_audi_a3": "audi_a3_sedan_8y_orthographic_turnaround_1797941494553.jpg",
       "car_audi_q2": "audi_q2_orthographic_6view_1797941000180.jpg",
       "car_audi_q3": "audi_q3_sline_f3_orthographic_sheet_1797941402155.jpg",
@@ -353,7 +360,9 @@
       "car_merc_a_class": "mercedes_a_class_v177_turnaround_clean_1797938596298.jpg",
       "car_merc_b_class": "mercedes_b_class_w247_orthographic_6view_1797938700528.jpg",
       "car_merc_gla": "mercedes_gla_200_amg_line_orthographic_sheet_1797938801718.jpg",
-      "car_merc_glb": "glb_200_amg_line_orthographic_sheet_smoked_glass_1797938880645.jpg"
+      "car_merc_glb": "glb_200_amg_line_orthographic_sheet_smoked_glass_1797938880645.jpg",
+      "car_mini_cooper": "mini_cooper_s_orthographic_6view_1797940946913.jpg",
+      "ebike_btwin": "elops_900e_turnaround_1797942621623.jpg"
     },
     "wave12": {
       "car_audi_a1": "audi_a1_sportback_s_line_turnaround_1797946337487.jpg",
@@ -371,11 +380,18 @@
     }
   },
   "refs": {
+    "bike_btwin": "btwin_elops500_6view_orthographic_1797942522627.jpg",
+    "bike_califa": "califa_city_700c_turnaround_1797942045408.jpg",
+    "bike_dtfly": "dtfly_275_mtb_6view_orthographic_1797942473337.jpg",
     "bike_giant_atx": "bike_giant_6view_v2_1797376532564.jpg",
+    "bike_giant_contend": "giant_contend_ar_turnaround_sheet_1797941602430.jpg",
     "bike_giant_escape": "giant_escape_3_orthographic_turnaround_v3_1797938503986.jpg",
+    "bike_giant_tcr": "giant_tcr_road_bike_6view_orthographic_1797941548921.jpg",
     "bike_peugeot_ca_vang": "peugeot_ca_vang_turnaround_v2_1797568991875.jpg",
+    "bike_rockrider": "rockrider_mtb_6view_turnaround_1797942569315.jpg",
     "bike_thong_nhat_mtb": "bike_thong_nhat_mtb_ortho_v2_1797609611763.jpg",
     "bike_thong_nhat_new": "thong_nhat_new_ivory_6view_seamless_1797568991573.jpg",
+    "bike_trinx": "trinx_m136_tx16_orthographic_6view_1797941995167.jpg",
     "bus_hino_rk": "bus_hino_rk_turnaround_v3_1797590575004.jpg",
     "bus_hyundai_universe": "hyundai_universe_atlas_white_turnaround_v2_1797514178128.jpg",
     "bus_isuzu_samco": "bus_isuzu_samco_turnaround_v3_1797590361122.jpg",
@@ -493,6 +509,7 @@
     "car_merc_v_class": "mercedes_vclass_turnaround_6view_uniform_1797612114694.jpg",
     "car_mg_5": "mg5_nuclear_yellow_turnaround_v2_1797606877285.jpg",
     "car_mg_zs": "mg_zs_2021_2024_diamond_red_turnaround_1797606792380.jpg",
+    "car_mini_cooper": "mini_cooper_s_orthographic_6view_1797940946913.jpg",
     "car_mitsu_attrage": "mitsubishi_attrage_turnaround_1797588096832.jpg",
     "car_mitsu_pajero_sport": "mitsubishi_pajero_sport_turnaround_1797588158056.jpg",
     "car_mitsu_triton": "triton_2024_athlete_6view_turnaround_1797545221879.jpg",
@@ -548,6 +565,7 @@
     "car_vw_teramont": "vw_teramont_atlas_orthographic_turnaround_v2_1797622888048.jpg",
     "car_vw_tiguan": "tiguan_allspace_pure_white_6view_orthographic_1797622800392.jpg",
     "car_vw_touareg": "vw_touareg_cr_turnaround_1797622938411.jpg",
+    "ebike_btwin": "elops_900e_turnaround_1797942621623.jpg",
     "ebike_vinfast": "ebike_vinfast_v2_1797590241155.jpg",
     "honda_adv350": "honda_adv350_2024_orthographic_turnaround_final_1797605455614.jpg",
     "honda_airblade": "honda_air_blade_turnaround_6view_1797545203173.jpg",

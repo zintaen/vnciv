@@ -1242,11 +1242,12 @@ def project_vehicle_6view(
             )
             on_saddle_2w = (
                 (w_span < 0.95)
-                & (nrms[:, 1] >= 0.44)
-                & (np.abs(pts[:, 0]) <= 0.165)
-                & (pts[:, 2] >= -0.48)
-                & (pts[:, 2] <= 0.08)
+                & (nrms[:, 1] >= 0.25)
+                & (np.abs(pts[:, 0]) <= 0.21)
+                & (pts[:, 2] >= lo[2] + 0.10 * z_span)
+                & (pts[:, 2] <= 0.12)
                 & (pts[:, 1] >= lo[1] + 0.54 * h_span)
+                & ((pb_lum < 0.56) | (slum < 0.56))
             )
             if is_white_body:
                 # Strip PaintPBR dark/grey ink & chrome hallucinations on upper white fairings while sparing brown 2W saddles
@@ -1408,30 +1409,38 @@ def project_vehicle_6view(
             blended_rgb = np.where(upper_halo[:, None], 0.20 * blended_rgb + 0.80 * oem_base[None, :], blended_rgb)
     elif w_span < 0.95:
         # Clean upper dark shadow, black-chrome stains, and off-saddle brown bleed off white scooter cowls
+        # while strictly preserving the full 2-person brown/black saddle and dark inner legshield/mudflap
         on_saddle = (
-            (nrms[:, 1] >= 0.44)
-            & (np.abs(pts[:, 0]) <= 0.165)
-            & (pts[:, 2] >= -0.48)
-            & (pts[:, 2] <= 0.08)
+            (nrms[:, 1] >= 0.25)
+            & (np.abs(pts[:, 0]) <= 0.21)
+            & (pts[:, 2] >= lo[2] + 0.10 * z_span)
+            & (pts[:, 2] <= 0.12)
             & (pts[:, 1] >= lo[1] + 0.54 * h_span)
+            & ((blum_p < 0.56) | (bsat > 0.14))
         )
+        is_inner_legshield = (nrms[:, 2] < -0.35) & (pts[:, 2] > -0.15) & (pts[:, 2] < 0.45) & (blum_p < 0.28)
+        is_rear_mudflap = (pts[:, 1] < lo[1] + 0.48 * h_span) & (pts[:, 2] < lo[2] + 0.18 * z_span) & (blum_p < 0.28)
+        keep_dark_2w = on_saddle | is_inner_legshield | is_rear_mudflap
         upper_scooter_shadow = (
-            (~on_saddle)
-            & ((pts[:, 1] > lo[1] + 0.44 * h_span) | ((pts[:, 2] > 0.10) & (pts[:, 1] > lo[1] + 0.32 * h_span)))
+            (~keep_dark_2w)
+            & (
+                (pts[:, 1] > lo[1] + 0.44 * h_span)
+                | ((pts[:, 2] > 0.10) & (pts[:, 1] > lo[1] + 0.30 * h_span) & (nrms[:, 2] > 0.15))
+            )
             & (bsat < 0.14)
-            & (blum_p < 0.62)
+            & (blum_p < 0.72)
         )
-        overhang_lip_shadow = (~on_saddle) & (pts[:, 1] > lo[1] + 0.36 * h_span) & (nrms[:, 1] < -0.15) & (bsat < 0.12) & (blum_p < 0.56)
+        overhang_lip_shadow = (~keep_dark_2w) & (pts[:, 1] > lo[1] + 0.36 * h_span) & (nrms[:, 1] < -0.15) & (bsat < 0.12) & (blum_p < 0.60)
         not_red_lamp = (blended_rgb[:, 0] - blended_rgb[:, 1] <= 0.22) | (blended_rgb[:, 0] <= 0.40)
         brown_bleed = (
-            (~on_saddle)
+            (~keep_dark_2w)
             & not_red_lamp
             & (pts[:, 1] > lo[1] + 0.36 * h_span)
             & (blended_rgb[:, 0] > blended_rgb[:, 2] + 0.025)
             & (bsat > 0.07)
             & (blum_p < 0.76)
         )
-        blended_rgb = np.where((upper_scooter_shadow | overhang_lip_shadow)[:, None], 0.15 * blended_rgb + 0.85 * oem_base[None, :], blended_rgb)
+        blended_rgb = np.where((upper_scooter_shadow | overhang_lip_shadow)[:, None], 0.08 * blended_rgb + 0.92 * oem_base[None, :], blended_rgb)
         blended_rgb = np.where(brown_bleed[:, None], 0.10 * blended_rgb + 0.90 * oem_base[None, :], blended_rgb)
     final_pix = np.where(
         (is_crevice_uv & (is_genuine_underbody | crevice_dark))[:, None],

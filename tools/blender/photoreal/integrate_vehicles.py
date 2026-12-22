@@ -2168,7 +2168,8 @@ def build_car_photoreal(
         u_val: float,
         v_val: float,
     ) -> bool:
-        if vy < y_belt + 0.015 or vy > y_roof_glass or abs(vx) > glass_hw * 0.90:
+        ws_y_min = (y_belt - 0.08) if (1.80 <= H_m < 2.15) else (y_belt + 0.015)
+        if vy < ws_y_min or vy > y_roof_glass or abs(vx) > glass_hw * 0.90:
             return False
         x_slope = (glass_hw * 0.86) - 0.06 * max(0.0, vy - y_belt)
         in_ws = (
@@ -2177,15 +2178,15 @@ def build_car_photoreal(
             and abs(vx) < min(x_slope - 0.035, glass_hw * 0.79)
             and (vnz > 0.34)
             and (vnx_abs < 0.44)
-            and (0.03 < vny_abs < (0.70 if H_m >= 2.15 else 0.82))
+            and (0.03 < vny_abs < (0.70 if H_m >= 2.15 else 0.93))
         )
         in_rw = (
             (z_rw_b + 0.020 <= vz <= z_rw_f)
-            and (vy <= y_rw_max)
+            and (y_belt + 0.015 <= vy <= y_rw_max)
             and abs(vx) < min(x_slope - 0.045, glass_hw * 0.74)
             and (vnz < -0.42)
             and (vnx_abs < 0.36)
-            and (0.04 < vny_abs < 0.68)
+            and (0.04 < vny_abs < 0.84)
         )
         is_quarter = vz < z_side_min
         max_side_y = min(y_roof_glass - 0.025, y_belt + 0.82 * max(0.20, y_roof_glass - y_belt)) if is_quarter else (y_roof_glass - 0.020)
@@ -2206,8 +2207,8 @@ def build_car_photoreal(
             mx, mn = float(col.max()), float(col.min())
             sat = (mx - mn) / max(mx, 1e-4)
             lum = float(0.2126 * col[0] + 0.7152 * col[1] + 0.0722 * col[2])
-            deep_win = (in_ws or in_rw) and abs(vx) < min(x_slope - 0.055, glass_hw * 0.72) and (y_belt + 0.020 <= vy <= y_ws_max - 0.010) and (0.03 < vny_abs < 0.80)
-            inner_core = (in_ws or in_rw) and abs(vx) < min(x_slope - 0.065, glass_hw * 0.67) and (y_belt + 0.025 <= vy <= y_ws_max - 0.032) and (0.03 < vny_abs < 0.76)
+            deep_win = (in_ws or in_rw) and abs(vx) < min(x_slope - 0.055, glass_hw * 0.72) and (ws_y_min + 0.005 <= vy <= y_ws_max - 0.010) and (0.03 < vny_abs < 0.92)
+            inner_core = (in_ws or in_rw) and abs(vx) < min(x_slope - 0.065, glass_hw * 0.67) and (ws_y_min + 0.010 <= vy <= y_ws_max - 0.032) and (0.03 < vny_abs < 0.90)
             # Inside deep front/rear glass, preserve shadows & studio glare; only filter outer perimeter gasket borders
             if lum < (0.015 if deep_win else 0.14):
                 return False
@@ -2639,13 +2640,19 @@ def build_2w_photoreal(
     has_spec_mudguard = bool((sp.get("style") or {}).get("mudguard"))
     has_spec_basket = bool((sp.get("style") or {}).get("basket"))
     has_legshield = bool((sp.get("style") or {}).get("legshield"))
+    has_windscreen = bool((sp.get("style") or {}).get("windscreen"))
     is_modern_sc = bool((sp.get("style") or {}).get("modern_sc"))
+    builder_2w = str(sp.get("builder") or "")
+    is_scooter = is_modern_sc or (builder_2w == "scooter_classic_steel")
+    is_moto_tank = builder_2w in ("moto_sport_adv", "moto_standard_retro")
     grip_lo_y = steer_pos.y + 0.62
+    grip_z_med = float(wf_pos[2]) - 0.35
     st_pre = B.parts.get("steer")
-    if is_modern_sc and st_pre and st_pre.V:
-        g_ys = [float(v[1]) for v in st_pre.V if abs(float(v[0])) > 0.20]
-        if g_ys:
-            grip_lo_y = max(steer_pos.y + 0.62, min(g_ys) - 0.025)
+    if (not is_bicycle) and st_pre and st_pre.V:
+        g_pts = [(float(v[1]), float(v[2])) for v in st_pre.V if abs(float(v[0])) > 0.20]
+        if g_pts:
+            grip_lo_y = max(steer_pos.y + 0.62, min(p[0] for p in g_pts) - 0.025)
+            grip_z_med = float(np.median([p[1] for p in g_pts]))
 
     # Strip ALL AI wheel/tire/disc blobs AND ALL AI telescopic fork, handlebar & mirror blobs
     # so crisp Blender Hard-Surface B.wheels (alloy rims, grooved dark rubber tires, perforated rotors)
@@ -2690,8 +2697,19 @@ def build_2w_photoreal(
             dr_f = math.hypot(c.y - wf_pos[1], c.z - wf_pos[2])
             if (wf_r * 0.96 <= dr_f <= wf_r * 1.38) and (wf_pos[1] + 0.04 < c.y < wf_pos[1] + wf_r + 0.12) and (c.z > wf_pos[2] - 0.14):
                 return True
-        # Upper handlebar stalks, mirrors, grips & levers above fairing crown; keep scooter steering stem neck intact
-        cut_bar_y = grip_lo_y if is_modern_sc else (steer_pos.y + 0.62)
+        # Upper handlebar stalks, mirrors, grips & levers above fairing crown; preserve fuel tanks on sport/ADV/standard bikes
+        fork_line_z = wf_pos[2] + (wf_pos[1] - c.y) * tan_rake
+        if is_moto_tank:
+            # Strip outward handlebar grips, levers & mirrors without carving into the fuel tank or upper fairing nose
+            if abs(c.x) > 0.20 and c.y > (grip_lo_y - 0.06) and c.z > (grip_z_med - 0.16):
+                return True
+            if c.y > (grip_lo_y + (0.015 if has_windscreen else 0.05)) and c.z > (grip_z_med - 0.10):
+                return True
+            # Lower telescopic fork tubes strictly below upper fairing/headlight nose
+            if abs(c.x) <= 0.105 and c.y < (wf_pos[1] + wf_r * 1.18) and c.z > (fork_line_z - 0.035):
+                return True
+            return False
+        cut_bar_y = grip_lo_y if is_scooter else (steer_pos.y + 0.62)
         keep_neck = (not is_bicycle) and abs(c.x) < 0.068 and (c.y <= cut_bar_y + 0.05) and (wf_pos[2] - 0.38 <= c.z <= wf_pos[2] - 0.10)
         if (not keep_neck) and c.y > cut_bar_y and c.z > (steer_pos.z - 0.45):
             return True
@@ -2700,9 +2718,8 @@ def build_2w_photoreal(
         if abs(c.x) > 0.145 and c.y > apron_top and c.z > 0.02:
             return True
         # Lower front fork & front fender zone around steering axis (keep fixed scooter front noses & cub wings intact)
-        fork_line_z = wf_pos[2] + (wf_pos[1] - c.y) * tan_rake
-        fk_x_lim = 0.072 if has_legshield else (0.075 if is_modern_sc else 0.13)
-        fk_y_lim = wf_pos[1] + wf_r * (1.14 if is_modern_sc else 1.45)
+        fk_x_lim = 0.072 if has_legshield else (0.075 if is_scooter else 0.13)
+        fk_y_lim = wf_pos[1] + wf_r * (1.14 if is_scooter else 1.45)
         if abs(c.x) <= fk_x_lim and c.y < fk_y_lim and c.z > (fork_line_z - 0.035):
             return True
         return False
@@ -2722,19 +2739,23 @@ def build_2w_photoreal(
     full_lo[0] = -half_span_2w
     full_hi[0] = half_span_2w
 
-    # Strip protruding bare stem quads on modern scooters & bridge steering-stem gap cleanly on classic cubs/bikes
+    # Strip protruding bare upper fork/stem quads on enclosed scooters & bridge steering-stem gap cleanly on classic cubs/bikes
     st_asset = B.parts.get("steer")
-    if is_modern_sc and st_asset and st_asset.F:
+    if is_scooter and st_asset and st_asset.F:
         sv_chk = np.array(st_asset.V, dtype=np.float32)
         gz_vals = [float(v[2]) for v in sv_chk if abs(float(v[0])) > 0.20]
         gz_med = float(np.median(gz_vals)) if gz_vals else float(wf_pos[2]) - 0.35
+        apron_fork_lo = wf_pos[1] + wf_r * 1.05
         keep_st = []
         for fi, face in enumerate(st_asset.F):
             pts_f = sv_chk[np.asarray(face)]
             ymin_f, ymax_f = float(pts_f[:, 1].min()), float(pts_f[:, 1].max())
             cx_f = float(np.abs(pts_f[:, 0]).mean())
             cz_f = float(pts_f[:, 2].mean())
-            if (ymax_f - ymin_f > 0.14) and (ymin_f < grip_lo_y - 0.12) and (cx_f < 0.06) and (cz_f > gz_med + 0.12):
+            # Strip bare central steering stem quads and enclosed upper twin fork tubes/boots poking through scooter front apron
+            is_stem_quad = (ymax_f - ymin_f > 0.14) and (ymin_f < grip_lo_y - 0.12) and (cx_f < 0.06) and (cz_f > gz_med + 0.12)
+            is_upper_fork = (cx_f < 0.095) and (cz_f > gz_med + 0.08) and (ymin_f > apron_fork_lo) and (ymin_f < grip_lo_y - 0.06)
+            if is_stem_quad or is_upper_fork:
                 continue
             keep_st.append(fi)
         if len(keep_st) < len(st_asset.F):
@@ -2743,7 +2764,7 @@ def build_2w_photoreal(
                 seq = getattr(st_asset, attr, None)
                 if seq is not None and len(seq) >= max(keep_st, default=0) + 1:
                     setattr(st_asset, attr, [seq[i] for i in keep_st])
-    if st_asset and st_asset.V and (not is_bicycle) and (not is_modern_sc):
+    if st_asset and st_asset.V and (not is_bicycle) and (not is_scooter):
         sv_arr = np.array(st_asset.V, dtype=np.float32)
         upper_sv = sv_arr[(sv_arr[:, 1] > steer_pos.y + 0.52) & (np.abs(sv_arr[:, 0]) < 0.06)]
         if len(upper_sv) >= 8:

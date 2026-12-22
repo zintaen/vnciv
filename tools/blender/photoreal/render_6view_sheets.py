@@ -504,7 +504,7 @@ def _apply_vehicle_oem_finish(meshes: list, vid: str | None) -> None:
     if not vid:
         return
     veh_info = _load_vehicles_meta().get(vid)
-    if not isinstance(veh_info, dict) or veh_info.get("tier") == "ai_mv":
+    if not isinstance(veh_info, dict):  # textured (AI) meshes are skipped one by one below
         return
 
     paints = veh_info.get("paints") or []

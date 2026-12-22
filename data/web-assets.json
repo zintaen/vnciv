@@ -2898,9 +2898,9 @@
    "name": "b274daf03ba12454e7b0.glb.gz"
   },
   "web/assets/game/vehicles/veh-bus_hino_rk.glb.gz": {
-   "sha256": "85f4cafbbe0cc0e987d7d05c4f58efc239617e63b34a3e74088e3247b55bd54a",
-   "bytes": 1188266,
-   "name": "85f4cafbbe0cc0e987d7.glb.gz"
+   "sha256": "595b51708d256a5d67292ca07b0cb0329236a56f03c65a9e6f575b3886cf765c",
+   "bytes": 1166474,
+   "name": "595b51708d256a5d6729.glb.gz"
   },
   "web/assets/game/vehicles/veh-bus_hyundai_universe.glb.gz": {
    "sha256": "0a9ab9a144795e51e328d284c7cc594d6ff20b568181f0069b4a06bc52a04a80",
@@ -2908,9 +2908,9 @@
    "name": "0a9ab9a144795e51e328.glb.gz"
   },
   "web/assets/game/vehicles/veh-bus_isuzu_samco.glb.gz": {
-   "sha256": "e7108ee2ba29c97dfa6b8dfcb634cfa4d0339b82b4af5200de51cdb079adb041",
-   "bytes": 1207601,
-   "name": "e7108ee2ba29c97dfa6b.glb.gz"
+   "sha256": "51d2a37267cdb904a7679ed1f11ca666d8dc1ec875c044b87c5d236d8613ad63",
+   "bytes": 1184359,
+   "name": "51d2a37267cdb904a767.glb.gz"
   },
   "web/assets/game/vehicles/veh-bus_mercedes_oh.glb.gz": {
    "sha256": "0c2ae7bc2917a1f476539d7a2e357a987f8cc9baafa1420aeb67da0abe45cea4",
@@ -2918,9 +2918,9 @@
    "name": "0c2ae7bc2917a1f47653.glb.gz"
   },
   "web/assets/game/vehicles/veh-bus_thaco_city.glb.gz": {
-   "sha256": "20127fed5e9672c9e7be3462529b85aa471aa7f6ac6dd5c23ea0c261a1fcac01",
-   "bytes": 1303135,
-   "name": "20127fed5e9672c9e7be.glb.gz"
+   "sha256": "806a2c3d9e0853fb66104fe04450803d224cd900978f4faaea3e97df76794dfd",
+   "bytes": 1280335,
+   "name": "806a2c3d9e0853fb6610.glb.gz"
   },
   "web/assets/game/vehicles/veh-bus_thaco_mobihome.glb.gz": {
    "sha256": "8d81f54cb673b3f018556bb864748e7c56b3e65d74b868265b2cb5b5e7597d5f",
@@ -2933,9 +2933,9 @@
    "name": "cc606a16ca0b1892ea5b.glb.gz"
   },
   "web/assets/game/vehicles/veh-bus_vinfast_eb12.glb.gz": {
-   "sha256": "cd742d38f0305594c40a3c3c3aa437e6d0d40ab072b90c9a5c1fcc2b9d90c8b5",
-   "bytes": 1141187,
-   "name": "cd742d38f0305594c40a.glb.gz"
+   "sha256": "beee540d2fa18e0e2c0ad78ed5bf328bf07be2b070f9ac6b1c8eacae56f03485",
+   "bytes": 1139551,
+   "name": "beee540d2fa18e0e2c0a.glb.gz"
   },
   "web/assets/game/vehicles/veh-bus_vinfast_eb6.glb.gz": {
    "sha256": "8a9873c38c621adf0caacda87f0d074c4675c32f23e582acb6649b58c1fa4ffa",
@@ -4463,9 +4463,9 @@
    "name": "788e368ed19842f243d6.glb.gz"
   },
   "web/assets/game/vehicles/veh-moto_honda_cub_c70.glb.gz": {
-   "sha256": "7c933439b42191f18937a8a6929021ff6de70928d42b84943747763cb1c116a1",
-   "bytes": 896006,
-   "name": "7c933439b42191f18937.glb.gz"
+   "sha256": "0840ff635f482f8669096d8ffa7f18bf7f76cefd64c03e711b85d129799a299a",
+   "bytes": 886229,
+   "name": "0840ff635f482f866909.glb.gz"
   },
   "web/assets/game/vehicles/veh-moto_honda_dame_c50.glb.gz": {
    "sha256": "c321bd5a3bdec9fa2285ec6f2952856f7de890d1bafbda677ea3e5f3e9f3af95",
@@ -4743,9 +4743,9 @@
    "name": "532308400bc87dbb0d7f.glb.gz"
   },
   "web/assets/game/vehicles/veh-moto_vinfast_klara_s.glb.gz": {
-   "sha256": "123c20f75ec1a0704b96546add8e238e8a6a3e50aef29ae1c75959f1f5558824",
-   "bytes": 770028,
-   "name": "123c20f75ec1a0704b96.glb.gz"
+   "sha256": "c2677c3b40184d5d8b8d2effce2db087bbf909dc1540d74723cf582f6e88231e",
+   "bytes": 795887,
+   "name": "c2677c3b40184d5d8b8d.glb.gz"
   },
   "web/assets/game/vehicles/veh-moto_vinfast_theon_s.glb.gz": {
    "sha256": "4cfb7ae879b58aef08b7777ce3b40df4184cb47a3f13ff2888098d271206ecac",
@@ -4898,9 +4898,9 @@
    "name": "cbf1888e053696038ed5.glb.gz"
   },
   "web/assets/game/vehicles/veh-truck_hino_garbage.glb.gz": {
-   "sha256": "58601122946fb03f7fe25b52d1931934a3e12676771c7423c89129103d937ee0",
-   "bytes": 1516822,
-   "name": "58601122946fb03f7fe2.glb.gz"
+   "sha256": "beb3804d76f8735cd706192fe9de15713e3015f6d790cf640bbe7ba4637cc8b5",
+   "bytes": 1511563,
+   "name": "beb3804d76f8735cd706.glb.gz"
   },
   "web/assets/game/vehicles/veh-truck_howo_container40.glb.gz": {
    "sha256": "9208a73ac56b4960eb4f29654b44aca8c49bf294ea195848d5ebdc238982f7e3",
@@ -4953,9 +4953,9 @@
    "name": "80a619acef22d38acf87.glb.gz"
   },
   "web/assets/game/vehicles/veh-truck_thaco_ollin.glb.gz": {
-   "sha256": "baf24bbfc9fb73317e104c8378813ef2f0503a67cd596171ecb9161a079f6e59",
-   "bytes": 1523796,
-   "name": "baf24bbfc9fb73317e10.glb.gz"
+   "sha256": "dfbd8b204e7dc6727ea008bdd115a46ddc9e366c5024ab844ad0ef6baf85f60f",
+   "bytes": 1471302,
+   "name": "dfbd8b204e7dc6727ea0.glb.gz"
   },
   "web/assets/game/vehicles/veh-truck_vinaxuki.glb.gz": {
    "sha256": "f2606228373ec714d231ce6fe344ac12e075c81e19244bbb65340421439c4466",

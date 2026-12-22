@@ -24,194 +24,6 @@
   "veh_14_heavy_bus_truck"
  ],
  "packs": {
-  "veh_11b_cars_bmw_mini": {
-   "layout": "per_vehicle",
-   "count": 21,
-   "bytes": 16058620,
-   "glb_bytes": 37257100,
-   "ids": [
-    "car_bmw_1",
-    "car_bmw_2",
-    "car_bmw_3",
-    "car_bmw_4",
-    "car_bmw_5",
-    "car_bmw_6",
-    "car_bmw_7",
-    "car_bmw_8",
-    "car_bmw_x1",
-    "car_bmw_x2",
-    "car_bmw_x3",
-    "car_bmw_x4",
-    "car_bmw_x5",
-    "car_bmw_x6",
-    "car_bmw_x7",
-    "car_bmw_z4",
-    "car_bmw_i3",
-    "car_bmw_i4",
-    "car_bmw_ix",
-    "car_bmw_m3",
-    "car_mini_cooper"
-   ]
-  },
-  "veh_08b_cars_nis_sub_isu": {
-   "layout": "per_vehicle",
-   "count": 14,
-   "bytes": 14705267,
-   "glb_bytes": 28020512,
-   "ids": [
-    "car_daihatsu_terios",
-    "car_isuzu_dmax",
-    "car_isuzu_mux",
-    "car_nissan_sunny",
-    "car_nissan_teana",
-    "car_nissan_xtrail",
-    "car_nissan_navara",
-    "car_nissan_almera",
-    "car_nissan_terra",
-    "car_subaru_forester",
-    "car_subaru_outback",
-    "car_subaru_xv",
-    "car_subaru_impreza",
-    "car_subaru_wrx"
-   ]
-  },
-  "veh_02_moto_pre1975": {
-   "layout": "per_vehicle",
-   "count": 38,
-   "bytes": 7788503,
-   "glb_bytes": 24216564,
-   "ids": [
-    "moto_mobylette_av3",
-    "moto_mobylette_av7",
-    "moto_mobylette_av89",
-    "moto_velosolex_330",
-    "moto_velosolex_380",
-    "moto_velosolex_460",
-    "moto_peugeot_moped",
-    "moto_vespa_acma",
-    "moto_vespa_standard150",
-    "moto_vespa_super150",
-    "moto_vespa_sprint_co",
-    "moto_vespa_rally",
-    "moto_lambretta_li1",
-    "moto_lambretta_li2",
-    "moto_lambretta_li3",
-    "moto_lambretta_special",
-    "moto_lambretta_sport",
-    "moto_honda_dame_c50",
-    "moto_honda_67",
-    "moto_honda_cub_c70",
-    "moto_honda_cl50",
-    "moto_honda_cl70",
-    "moto_honda_pc50",
-    "moto_honda_z50",
-    "moto_honda_ct70",
-    "moto_suzuki_dame",
-    "moto_suzuki_as50",
-    "moto_suzuki_cady",
-    "moto_suzuki_m12",
-    "moto_suzuki_m15",
-    "moto_suzuki_m31",
-    "moto_yamaha_dame",
-    "moto_yamaha_yf5",
-    "moto_yamaha_moped50",
-    "moto_kawasaki_moped",
-    "moto_bridgestone_moped",
-    "moto_puch",
-    "moto_sachs_goebel"
-   ]
-  },
-  "veh_05_trikes": {
-   "layout": "per_vehicle",
-   "count": 7,
-   "bytes": 6208898,
-   "glb_bytes": 10282456,
-   "ids": [
-    "trike_triporteur_peugeot",
-    "trike_xichlo",
-    "trike_xichlo_may",
-    "trike_xe_lam_lambretta",
-    "trike_vespa_ape",
-    "trike_ba_gac",
-    "trike_tuktuk_ev"
-   ]
-  },
-  "veh_08a_cars_mitsu_suz_maz": {
-   "layout": "per_vehicle",
-   "count": 24,
-   "bytes": 26544218,
-   "glb_bytes": 49537608,
-   "ids": [
-    "car_mitsu_xpander",
-    "car_mitsu_pajero",
-    "car_mitsu_pajero_sport",
-    "car_mitsu_triton",
-    "car_mitsu_delica",
-    "truck_mitsu_canter_31",
-    "car_mitsu_lancer",
-    "car_mitsu_mirage",
-    "car_mitsu_attrage",
-    "car_suzuki_swift",
-    "car_suzuki_ertiga",
-    "car_suzuki_grand_vitara",
-    "car_suzuki_vitara",
-    "car_suzuki_super_carry",
-    "car_suzuki_celerio",
-    "car_suzuki_alto",
-    "car_suzuki_sx4",
-    "car_mazda_2",
-    "car_mazda_3",
-    "car_mazda_6",
-    "car_mazda_cx3",
-    "car_mazda_cx5",
-    "car_mazda_cx8",
-    "car_mazda_bt50"
-   ]
-  },
-  "veh_01_bicycles": {
-   "layout": "per_vehicle",
-   "count": 36,
-   "bytes": 9215212,
-   "glb_bytes": 23762416,
-   "ids": [
-    "bike_peugeot_ca_vang",
-    "bike_peugeot_tho",
-    "bike_peugeot_nu",
-    "bike_gr",
-    "bike_aviac",
-    "bike_follis_lyon",
-    "bike_thong_nhat_ld",
-    "bike_thong_nhat_219",
-    "bike_thong_nhat_new",
-    "bike_thong_nhat_mtb",
-    "bike_thong_nhat_tho",
-    "bike_phuong_hoang",
-    "bike_vinh_cuu",
-    "bike_con_en",
-    "bike_favorit",
-    "bike_maruishi",
-    "bike_giant_tcr",
-    "bike_giant_contend",
-    "bike_giant_escape",
-    "bike_giant_atx",
-    "bike_trek",
-    "bike_specialized",
-    "bike_cannondale",
-    "bike_scott",
-    "bike_bianchi",
-    "bike_cervelo",
-    "bike_trinx",
-    "bike_califa",
-    "bike_dtfly",
-    "bike_rockrider",
-    "bike_btwin",
-    "ebike_vinfast",
-    "ebike_btwin",
-    "ebike_rockrider",
-    "ebike_giant",
-    "ebike_trek"
-   ]
-  },
   "veh_04a_moto_honda": {
    "layout": "per_vehicle",
    "count": 29,
@@ -271,6 +83,102 @@
     "car_hyundai_ioniq6"
    ]
   },
+  "veh_01_bicycles": {
+   "layout": "per_vehicle",
+   "count": 36,
+   "bytes": 9215212,
+   "glb_bytes": 23762416,
+   "ids": [
+    "bike_peugeot_ca_vang",
+    "bike_peugeot_tho",
+    "bike_peugeot_nu",
+    "bike_gr",
+    "bike_aviac",
+    "bike_follis_lyon",
+    "bike_thong_nhat_ld",
+    "bike_thong_nhat_219",
+    "bike_thong_nhat_new",
+    "bike_thong_nhat_mtb",
+    "bike_thong_nhat_tho",
+    "bike_phuong_hoang",
+    "bike_vinh_cuu",
+    "bike_con_en",
+    "bike_favorit",
+    "bike_maruishi",
+    "bike_giant_tcr",
+    "bike_giant_contend",
+    "bike_giant_escape",
+    "bike_giant_atx",
+    "bike_trek",
+    "bike_specialized",
+    "bike_cannondale",
+    "bike_scott",
+    "bike_bianchi",
+    "bike_cervelo",
+    "bike_trinx",
+    "bike_califa",
+    "bike_dtfly",
+    "bike_rockrider",
+    "bike_btwin",
+    "ebike_vinfast",
+    "ebike_btwin",
+    "ebike_rockrider",
+    "ebike_giant",
+    "ebike_trek"
+   ]
+  },
+  "veh_07_cars_toyota_honda": {
+   "layout": "per_vehicle",
+   "count": 24,
+   "bytes": 33445361,
+   "glb_bytes": 56768604,
+   "ids": [
+    "car_toyota_vios",
+    "car_toyota_corolla_altis",
+    "car_toyota_camry",
+    "car_toyota_innova",
+    "car_toyota_fortuner",
+    "car_toyota_corolla_cross",
+    "car_toyota_hilux",
+    "car_toyota_land_cruiser",
+    "car_toyota_prado",
+    "car_toyota_wigo",
+    "car_toyota_avanza",
+    "car_toyota_rush",
+    "car_toyota_yaris",
+    "car_toyota_granvia",
+    "car_toyota_hiace",
+    "car_toyota_alphard",
+    "car_toyota_veloz",
+    "car_honda_brio",
+    "car_honda_city",
+    "car_honda_jazz",
+    "car_honda_civic",
+    "car_honda_hrv",
+    "car_honda_crv",
+    "car_honda_accord"
+   ]
+  },
+  "veh_13_cars_cn_ru": {
+   "layout": "per_vehicle",
+   "count": 12,
+   "bytes": 15099915,
+   "glb_bytes": 27879464,
+   "ids": [
+    "car_uaz_hunter",
+    "car_uaz_pickup",
+    "car_uaz_patriot",
+    "car_bac_kinh_bj212",
+    "car_byd_atto3",
+    "car_byd_seal",
+    "car_mg_5",
+    "car_mg_zs",
+    "car_haval_h6",
+    "car_omoda_c5",
+    "car_jetour_dashing",
+    "car_foton_tunland"
+   ]
+  },
   "veh_12b_cars_eu_exotic": {
    "layout": "per_vehicle",
    "count": 30,
@@ -307,269 +215,6 @@
     "car_ferrari_488",
     "car_aston_martin_db11",
     "car_maserati_quattroporte"
-   ]
-  },
-  "veh_11c_cars_audi": {
-   "layout": "per_vehicle",
-   "count": 15,
-   "bytes": 11768451,
-   "glb_bytes": 26708000,
-   "ids": [
-    "car_audi_a1",
-    "car_audi_a3",
-    "car_audi_a4",
-    "car_audi_a5",
-    "car_audi_a6",
-    "car_audi_a7",
-    "car_audi_a8",
-    "car_audi_q2",
-    "car_audi_q3",
-    "car_audi_q5",
-    "car_audi_q7",
-    "car_audi_q8",
-    "car_audi_tt",
-    "car_audi_r8",
-    "car_audi_etron"
-   ]
-  },
-  "veh_11a_cars_mercedes": {
-   "layout": "per_vehicle",
-   "count": 14,
-   "bytes": 15071551,
-   "glb_bytes": 28942856,
-   "ids": [
-    "car_merc_a_class",
-    "car_merc_b_class",
-    "car_merc_c_class",
-    "car_merc_e_class",
-    "car_merc_s_class",
-    "car_merc_gla",
-    "car_merc_glb",
-    "car_merc_glc",
-    "car_merc_gle",
-    "car_merc_gls",
-    "car_merc_g_class",
-    "car_merc_v_class",
-    "car_merc_amg_gt",
-    "car_merc_maybach"
-   ]
-  },
-  "veh_07_cars_toyota_honda": {
-   "layout": "per_vehicle",
-   "count": 24,
-   "bytes": 33445361,
-   "glb_bytes": 56768604,
-   "ids": [
-    "car_toyota_vios",
-    "car_toyota_corolla_altis",
-    "car_toyota_camry",
-    "car_toyota_innova",
-    "car_toyota_fortuner",
-    "car_toyota_corolla_cross",
-    "car_toyota_hilux",
-    "car_toyota_land_cruiser",
-    "car_toyota_prado",
-    "car_toyota_wigo",
-    "car_toyota_avanza",
-    "car_toyota_rush",
-    "car_toyota_yaris",
-    "car_toyota_granvia",
-    "car_toyota_hiace",
-    "car_toyota_alphard",
-    "car_toyota_veloz",
-    "car_honda_brio",
-    "car_honda_city",
-    "car_honda_jazz",
-    "car_honda_civic",
-    "car_honda_hrv",
-    "car_honda_crv",
-    "car_honda_accord"
-   ]
-  },
-  "veh_12a_cars_fr": {
-   "layout": "per_vehicle",
-   "count": 27,
-   "bytes": 16995824,
-   "glb_bytes": 41586388,
-   "ids": [
-    "car_peugeot_2008",
-    "car_peugeot_3008",
-    "car_peugeot_4008",
-    "car_peugeot_5008",
-    "car_peugeot_408",
-    "car_peugeot_508",
-    "car_peugeot_206",
-    "car_peugeot_207",
-    "car_peugeot_307",
-    "car_peugeot_308",
-    "car_peugeot_407",
-    "car_peugeot_partner",
-    "car_peugeot_expert",
-    "car_peugeot_traveller",
-    "car_citroen_ds3",
-    "car_citroen_c4",
-    "car_citroen_c5",
-    "car_citroen_celysee",
-    "car_citroen_c3",
-    "car_citroen_c4_picasso",
-    "car_renault_clio",
-    "car_renault_megane",
-    "car_renault_fluence",
-    "car_renault_koleos",
-    "car_renault_talisman",
-    "car_renault_kaptur",
-    "car_renault_arkana"
-   ]
-  },
-  "veh_13_cars_cn_ru": {
-   "layout": "per_vehicle",
-   "count": 12,
-   "bytes": 15099915,
-   "glb_bytes": 27879464,
-   "ids": [
-    "car_uaz_hunter",
-    "car_uaz_pickup",
-    "car_uaz_patriot",
-    "car_bac_kinh_bj212",
-    "car_byd_atto3",
-    "car_byd_seal",
-    "car_mg_5",
-    "car_mg_zs",
-    "car_haval_h6",
-    "car_omoda_c5",
-    "car_jetour_dashing",
-    "car_foton_tunland"
-   ]
-  },
-  "veh_04b_moto_yamaha_suzuki": {
-   "layout": "per_vehicle",
-   "count": 31,
-   "bytes": 23063229,
-   "glb_bytes": 36327556,
-   "ids": [
-    "yamaha_sirius",
-    "yamaha_jupiter",
-    "yamaha_exciter",
-    "yamaha_yb",
-    "yamaha_crypton",
-    "yamaha_nouvo",
-    "yamaha_mio",
-    "yamaha_janus",
-    "yamaha_grande",
-    "yamaha_nvx",
-    "yamaha_aerox",
-    "yamaha_freego",
-    "yamaha_tzm",
-    "yamaha_rxk",
-    "yamaha_r15",
-    "yamaha_mt15",
-    "yamaha_xsr",
-    "suzuki_viva",
-    "suzuki_fx125",
-    "suzuki_gn125",
-    "suzuki_gd110",
-    "suzuki_sport",
-    "suzuki_smash",
-    "suzuki_axelo",
-    "suzuki_rgv_xipo",
-    "suzuki_avenis",
-    "suzuki_address",
-    "suzuki_burgman",
-    "suzuki_gz150",
-    "suzuki_bandit",
-    "suzuki_hayabusa"
-   ]
-  },
-  "veh_06_cars_vn": {
-   "layout": "per_vehicle",
-   "count": 17,
-   "bytes": 23076319,
-   "glb_bytes": 39306004,
-   "ids": [
-    "car_chien_thang",
-    "car_la_dalat",
-    "truck_vinaxuki",
-    "car_vinfast_fadil",
-    "car_vinfast_lux_a20",
-    "car_vinfast_lux_sa20",
-    "car_vinfast_president",
-    "car_vinfast_vf3",
-    "car_vinfast_vf5",
-    "car_vinfast_vf6",
-    "car_vinfast_vf7",
-    "car_vinfast_vf8",
-    "car_vinfast_vf9",
-    "car_vinfast_vfe34",
-    "car_vinfast_ec_van",
-    "car_vinfast_limo_green",
-    "car_vinfast_minio_green"
-   ]
-  },
-  "veh_09b_cars_kia_ss_daewoo": {
-   "layout": "per_vehicle",
-   "count": 24,
-   "bytes": 24371823,
-   "glb_bytes": 46743988,
-   "ids": [
-    "car_kia_morning",
-    "car_kia_picanto",
-    "car_kia_cerato",
-    "car_kia_k3",
-    "car_kia_k5",
-    "car_kia_sportage",
-    "car_kia_seltos",
-    "car_kia_sorento",
-    "car_kia_carnival",
-    "car_kia_carens",
-    "car_kia_sonet",
-    "car_kia_ev6",
-    "car_kia_ev9",
-    "car_ssangyong_musso",
-    "car_ssangyong_korando",
-    "car_ssangyong_rexton",
-    "car_ssangyong_actyon",
-    "car_ssangyong_stavic",
-    "car_daewoo_matiz",
-    "car_daewoo_cielo",
-    "car_daewoo_lanos",
-    "car_daewoo_nubira",
-    "car_daewoo_leganza",
-    "car_daewoo_rezzo"
-   ]
-  },
-  "veh_14_heavy_bus_truck": {
-   "layout": "per_vehicle",
-   "count": 27,
-   "bytes": 38766884,
-   "glb_bytes": 68213164,
-   "ids": [
-    "bus_vinfast_eb6",
-    "bus_vinfast_eb8",
-    "bus_vinfast_eb10",
-    "bus_vinfast_eb12",
-    "bus_thaco_city",
-    "bus_thaco_mobihome",
-    "bus_mercedes_oh",
-    "bus_hyundai_universe",
-    "bus_hino_rk",
-    "bus_isuzu_samco",
-    "truck_hino_300",
-    "truck_hino_500",
-    "truck_isuzu_qkr",
-    "truck_isuzu_f_reefer",
-    "truck_fuso_canter",
-    "truck_hyundai_porter",
-    "truck_hyundai_mighty",
-    "truck_kia_frontier",
-    "van_iveco_daily",
-    "truck_thaco_ollin",
-    "truck_faw_flatbed",
-    "truck_foton_auman",
-    "truck_howo_container40",
-    "truck_howo_dump",
-    "truck_sinotruk_mixer",
-    "truck_hino_garbage",
-    "truck_hyundai_crane"
    ]
   },
   "veh_10_cars_usa": {
@@ -644,6 +289,361 @@
     "moto_vinfast_feliz_s",
     "moto_vinfast_evo200",
     "moto_vinfast_theon_s"
+   ]
+  },
+  "veh_09b_cars_kia_ss_daewoo": {
+   "layout": "per_vehicle",
+   "count": 24,
+   "bytes": 24371823,
+   "glb_bytes": 46743988,
+   "ids": [
+    "car_kia_morning",
+    "car_kia_picanto",
+    "car_kia_cerato",
+    "car_kia_k3",
+    "car_kia_k5",
+    "car_kia_sportage",
+    "car_kia_seltos",
+    "car_kia_sorento",
+    "car_kia_carnival",
+    "car_kia_carens",
+    "car_kia_sonet",
+    "car_kia_ev6",
+    "car_kia_ev9",
+    "car_ssangyong_musso",
+    "car_ssangyong_korando",
+    "car_ssangyong_rexton",
+    "car_ssangyong_actyon",
+    "car_ssangyong_stavic",
+    "car_daewoo_matiz",
+    "car_daewoo_cielo",
+    "car_daewoo_lanos",
+    "car_daewoo_nubira",
+    "car_daewoo_leganza",
+    "car_daewoo_rezzo"
+   ]
+  },
+  "veh_11b_cars_bmw_mini": {
+   "layout": "per_vehicle",
+   "count": 21,
+   "bytes": 32685999,
+   "glb_bytes": 55507600,
+   "ids": [
+    "car_bmw_1",
+    "car_bmw_2",
+    "car_bmw_3",
+    "car_bmw_4",
+    "car_bmw_5",
+    "car_bmw_6",
+    "car_bmw_7",
+    "car_bmw_8",
+    "car_bmw_x1",
+    "car_bmw_x2",
+    "car_bmw_x3",
+    "car_bmw_x4",
+    "car_bmw_x5",
+    "car_bmw_x6",
+    "car_bmw_x7",
+    "car_bmw_z4",
+    "car_bmw_i3",
+    "car_bmw_i4",
+    "car_bmw_ix",
+    "car_bmw_m3",
+    "car_mini_cooper"
+   ]
+  },
+  "veh_04b_moto_yamaha_suzuki": {
+   "layout": "per_vehicle",
+   "count": 31,
+   "bytes": 23063229,
+   "glb_bytes": 36327556,
+   "ids": [
+    "yamaha_sirius",
+    "yamaha_jupiter",
+    "yamaha_exciter",
+    "yamaha_yb",
+    "yamaha_crypton",
+    "yamaha_nouvo",
+    "yamaha_mio",
+    "yamaha_janus",
+    "yamaha_grande",
+    "yamaha_nvx",
+    "yamaha_aerox",
+    "yamaha_freego",
+    "yamaha_tzm",
+    "yamaha_rxk",
+    "yamaha_r15",
+    "yamaha_mt15",
+    "yamaha_xsr",
+    "suzuki_viva",
+    "suzuki_fx125",
+    "suzuki_gn125",
+    "suzuki_gd110",
+    "suzuki_sport",
+    "suzuki_smash",
+    "suzuki_axelo",
+    "suzuki_rgv_xipo",
+    "suzuki_avenis",
+    "suzuki_address",
+    "suzuki_burgman",
+    "suzuki_gz150",
+    "suzuki_bandit",
+    "suzuki_hayabusa"
+   ]
+  },
+  "veh_11c_cars_audi": {
+   "layout": "per_vehicle",
+   "count": 15,
+   "bytes": 21403865,
+   "glb_bytes": 37258052,
+   "ids": [
+    "car_audi_a1",
+    "car_audi_a3",
+    "car_audi_a4",
+    "car_audi_a5",
+    "car_audi_a6",
+    "car_audi_a7",
+    "car_audi_a8",
+    "car_audi_q2",
+    "car_audi_q3",
+    "car_audi_q5",
+    "car_audi_q7",
+    "car_audi_q8",
+    "car_audi_tt",
+    "car_audi_r8",
+    "car_audi_etron"
+   ]
+  },
+  "veh_12a_cars_fr": {
+   "layout": "per_vehicle",
+   "count": 27,
+   "bytes": 16995824,
+   "glb_bytes": 41586388,
+   "ids": [
+    "car_peugeot_2008",
+    "car_peugeot_3008",
+    "car_peugeot_4008",
+    "car_peugeot_5008",
+    "car_peugeot_408",
+    "car_peugeot_508",
+    "car_peugeot_206",
+    "car_peugeot_207",
+    "car_peugeot_307",
+    "car_peugeot_308",
+    "car_peugeot_407",
+    "car_peugeot_partner",
+    "car_peugeot_expert",
+    "car_peugeot_traveller",
+    "car_citroen_ds3",
+    "car_citroen_c4",
+    "car_citroen_c5",
+    "car_citroen_celysee",
+    "car_citroen_c3",
+    "car_citroen_c4_picasso",
+    "car_renault_clio",
+    "car_renault_megane",
+    "car_renault_fluence",
+    "car_renault_koleos",
+    "car_renault_talisman",
+    "car_renault_kaptur",
+    "car_renault_arkana"
+   ]
+  },
+  "veh_02_moto_pre1975": {
+   "layout": "per_vehicle",
+   "count": 38,
+   "bytes": 7788503,
+   "glb_bytes": 24216564,
+   "ids": [
+    "moto_mobylette_av3",
+    "moto_mobylette_av7",
+    "moto_mobylette_av89",
+    "moto_velosolex_330",
+    "moto_velosolex_380",
+    "moto_velosolex_460",
+    "moto_peugeot_moped",
+    "moto_vespa_acma",
+    "moto_vespa_standard150",
+    "moto_vespa_super150",
+    "moto_vespa_sprint_co",
+    "moto_vespa_rally",
+    "moto_lambretta_li1",
+    "moto_lambretta_li2",
+    "moto_lambretta_li3",
+    "moto_lambretta_special",
+    "moto_lambretta_sport",
+    "moto_honda_dame_c50",
+    "moto_honda_67",
+    "moto_honda_cub_c70",
+    "moto_honda_cl50",
+    "moto_honda_cl70",
+    "moto_honda_pc50",
+    "moto_honda_z50",
+    "moto_honda_ct70",
+    "moto_suzuki_dame",
+    "moto_suzuki_as50",
+    "moto_suzuki_cady",
+    "moto_suzuki_m12",
+    "moto_suzuki_m15",
+    "moto_suzuki_m31",
+    "moto_yamaha_dame",
+    "moto_yamaha_yf5",
+    "moto_yamaha_moped50",
+    "moto_kawasaki_moped",
+    "moto_bridgestone_moped",
+    "moto_puch",
+    "moto_sachs_goebel"
+   ]
+  },
+  "veh_08b_cars_nis_sub_isu": {
+   "layout": "per_vehicle",
+   "count": 14,
+   "bytes": 14705267,
+   "glb_bytes": 28020512,
+   "ids": [
+    "car_daihatsu_terios",
+    "car_isuzu_dmax",
+    "car_isuzu_mux",
+    "car_nissan_sunny",
+    "car_nissan_teana",
+    "car_nissan_xtrail",
+    "car_nissan_navara",
+    "car_nissan_almera",
+    "car_nissan_terra",
+    "car_subaru_forester",
+    "car_subaru_outback",
+    "car_subaru_xv",
+    "car_subaru_impreza",
+    "car_subaru_wrx"
+   ]
+  },
+  "veh_11a_cars_mercedes": {
+   "layout": "per_vehicle",
+   "count": 14,
+   "bytes": 19009384,
+   "glb_bytes": 33378428,
+   "ids": [
+    "car_merc_a_class",
+    "car_merc_b_class",
+    "car_merc_c_class",
+    "car_merc_e_class",
+    "car_merc_s_class",
+    "car_merc_gla",
+    "car_merc_glb",
+    "car_merc_glc",
+    "car_merc_gle",
+    "car_merc_gls",
+    "car_merc_g_class",
+    "car_merc_v_class",
+    "car_merc_amg_gt",
+    "car_merc_maybach"
+   ]
+  },
+  "veh_06_cars_vn": {
+   "layout": "per_vehicle",
+   "count": 17,
+   "bytes": 23076319,
+   "glb_bytes": 39306004,
+   "ids": [
+    "car_chien_thang",
+    "car_la_dalat",
+    "truck_vinaxuki",
+    "car_vinfast_fadil",
+    "car_vinfast_lux_a20",
+    "car_vinfast_lux_sa20",
+    "car_vinfast_president",
+    "car_vinfast_vf3",
+    "car_vinfast_vf5",
+    "car_vinfast_vf6",
+    "car_vinfast_vf7",
+    "car_vinfast_vf8",
+    "car_vinfast_vf9",
+    "car_vinfast_vfe34",
+    "car_vinfast_ec_van",
+    "car_vinfast_limo_green",
+    "car_vinfast_minio_green"
+   ]
+  },
+  "veh_14_heavy_bus_truck": {
+   "layout": "per_vehicle",
+   "count": 27,
+   "bytes": 38766884,
+   "glb_bytes": 68213164,
+   "ids": [
+    "bus_vinfast_eb6",
+    "bus_vinfast_eb8",
+    "bus_vinfast_eb10",
+    "bus_vinfast_eb12",
+    "bus_thaco_city",
+    "bus_thaco_mobihome",
+    "bus_mercedes_oh",
+    "bus_hyundai_universe",
+    "bus_hino_rk",
+    "bus_isuzu_samco",
+    "truck_hino_300",
+    "truck_hino_500",
+    "truck_isuzu_qkr",
+    "truck_isuzu_f_reefer",
+    "truck_fuso_canter",
+    "truck_hyundai_porter",
+    "truck_hyundai_mighty",
+    "truck_kia_frontier",
+    "van_iveco_daily",
+    "truck_thaco_ollin",
+    "truck_faw_flatbed",
+    "truck_foton_auman",
+    "truck_howo_container40",
+    "truck_howo_dump",
+    "truck_sinotruk_mixer",
+    "truck_hino_garbage",
+    "truck_hyundai_crane"
+   ]
+  },
+  "veh_08a_cars_mitsu_suz_maz": {
+   "layout": "per_vehicle",
+   "count": 24,
+   "bytes": 26544218,
+   "glb_bytes": 49537608,
+   "ids": [
+    "car_mitsu_xpander",
+    "car_mitsu_pajero",
+    "car_mitsu_pajero_sport",
+    "car_mitsu_triton",
+    "car_mitsu_delica",
+    "truck_mitsu_canter_31",
+    "car_mitsu_lancer",
+    "car_mitsu_mirage",
+    "car_mitsu_attrage",
+    "car_suzuki_swift",
+    "car_suzuki_ertiga",
+    "car_suzuki_grand_vitara",
+    "car_suzuki_vitara",
+    "car_suzuki_super_carry",
+    "car_suzuki_celerio",
+    "car_suzuki_alto",
+    "car_suzuki_sx4",
+    "car_mazda_2",
+    "car_mazda_3",
+    "car_mazda_6",
+    "car_mazda_cx3",
+    "car_mazda_cx5",
+    "car_mazda_cx8",
+    "car_mazda_bt50"
+   ]
+  },
+  "veh_05_trikes": {
+   "layout": "per_vehicle",
+   "count": 7,
+   "bytes": 6208898,
+   "glb_bytes": 10282456,
+   "ids": [
+    "trike_triporteur_peugeot",
+    "trike_xichlo",
+    "trike_xichlo_may",
+    "trike_xe_lam_lambretta",
+    "trike_vespa_ape",
+    "trike_ba_gac",
+    "trike_tuktuk_ev"
    ]
   }
  },
@@ -60113,9 +60113,9 @@
   "car_merc_a_class": {
    "id": "car_merc_a_class",
    "file": "veh-car_merc_a_class.glb.gz",
-   "bytes": 448750,
-   "glb_bytes": 1356508,
-   "tier": "hard_surface",
+   "bytes": 1367507,
+   "glb_bytes": 2393480,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Mercedes-Benz A-Class",
@@ -60132,19 +60132,19 @@
     1.446
    ],
    "actual_size": [
-    1.806,
-    1.484,
-    4.625
+    1.791,
+    1.446,
+    4.549
    ],
    "bbox_min": [
-    -0.9029,
+    -0.8957,
     -0.0,
-    -2.308
+    -2.274
    ],
    "bbox_max": [
-    0.9029,
-    1.4844,
-    2.3175
+    0.8957,
+    1.4463,
+    2.2748
    ],
    "wheelbase": 2.729,
    "seats": {
@@ -60209,7 +60209,7 @@
      "r": 0.32,
      "steer": true,
      "pos": [
-      0.764,
+      0.62,
       0.32,
       1.401
      ]
@@ -60219,7 +60219,7 @@
      "r": 0.32,
      "steer": false,
      "pos": [
-      0.764,
+      0.623,
       0.32,
       -1.328
      ]
@@ -60229,7 +60229,7 @@
      "r": 0.32,
      "steer": true,
      "pos": [
-      -0.764,
+      -0.62,
       0.32,
       1.401
      ]
@@ -60239,7 +60239,7 @@
      "r": 0.32,
      "steer": false,
      "pos": [
-      -0.764,
+      -0.623,
       0.32,
       -1.328
      ]
@@ -60323,15 +60323,15 @@
    "ref_sheet": "toyota_vios_2023_vn_turnaround_v2_1797568999241.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 46839,
-   "tris": 48186
+   "verts": 69237,
+   "tris": 93028
   },
   "car_merc_b_class": {
    "id": "car_merc_b_class",
    "file": "veh-car_merc_b_class.glb.gz",
-   "bytes": 447075,
-   "glb_bytes": 1323912,
-   "tier": "hard_surface",
+   "bytes": 1509635,
+   "glb_bytes": 2548080,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Mercedes-Benz B-Class",
@@ -60348,19 +60348,19 @@
     1.562
    ],
    "actual_size": [
-    1.806,
-    1.598,
-    4.488
+    1.792,
+    1.562,
+    4.413
    ],
    "bbox_min": [
-    -0.9029,
+    -0.8958,
     -0.0,
-    -2.2355
+    -2.1588
    ],
    "bbox_max": [
-    0.9029,
-    1.5978,
-    2.2525
+    0.8958,
+    1.5617,
+    2.2547
    ],
    "wheelbase": 2.729,
    "seats": {
@@ -60425,7 +60425,7 @@
      "r": 0.315,
      "steer": true,
      "pos": [
-      0.764,
+      0.607,
       0.315,
       1.398
      ]
@@ -60435,7 +60435,7 @@
      "r": 0.315,
      "steer": false,
      "pos": [
-      0.764,
+      0.615,
       0.315,
       -1.331
      ]
@@ -60445,7 +60445,7 @@
      "r": 0.315,
      "steer": true,
      "pos": [
-      -0.764,
+      -0.607,
       0.315,
       1.398
      ]
@@ -60455,7 +60455,7 @@
      "r": 0.315,
      "steer": false,
      "pos": [
-      -0.764,
+      -0.615,
       0.315,
       -1.331
      ]
@@ -60539,8 +60539,8 @@
    "ref_sheet": "xpander_2022_2024_white_6view_turnaround_1797568965307.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 46703,
-   "tris": 48260
+   "verts": 73340,
+   "tris": 100502
   },
   "car_merc_c_class": {
    "id": "car_merc_c_class",
@@ -61186,9 +61186,9 @@
   "car_merc_gla": {
    "id": "car_merc_gla",
    "file": "veh-car_merc_gla.glb.gz",
-   "bytes": 480425,
-   "glb_bytes": 1418708,
-   "tier": "hard_surface",
+   "bytes": 1527436,
+   "glb_bytes": 2606120,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Mercedes-Benz GLA",
@@ -61205,19 +61205,19 @@
     1.611
    ],
    "actual_size": [
-    1.837,
-    1.648,
-    4.478
+    1.829,
+    1.611,
+    4.409
    ],
    "bbox_min": [
-    -0.9187,
+    -0.9147,
     0.0,
-    -2.2295
+    -2.1436
    ],
    "bbox_max": [
-    0.9187,
-    1.6477,
-    2.248
+    0.9147,
+    1.6105,
+    2.2653
    ],
    "wheelbase": 2.729,
    "seats": {
@@ -61282,7 +61282,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      0.78,
+      0.606,
       0.335,
       1.398
      ]
@@ -61292,7 +61292,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      0.78,
+      0.618,
       0.335,
       -1.331
      ]
@@ -61302,7 +61302,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      -0.78,
+      -0.606,
       0.335,
       1.398
      ]
@@ -61312,7 +61312,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      -0.78,
+      -0.618,
       0.335,
       -1.331
      ]
@@ -61396,15 +61396,15 @@
    "ref_sheet": "vinfast_vf_e34_turnaround_1797568976894.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 50225,
-   "tris": 51540
+   "verts": 76832,
+   "tris": 104377
   },
   "car_merc_glb": {
    "id": "car_merc_glb",
    "file": "veh-car_merc_glb.glb.gz",
-   "bytes": 468856,
-   "glb_bytes": 1406616,
-   "tier": "hard_surface",
+   "bytes": 1378361,
+   "glb_bytes": 2393636,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Mercedes-Benz GLB",
@@ -61421,19 +61421,19 @@
     1.658
    ],
    "actual_size": [
-    1.925,
-    1.694,
-    4.703
+    1.814,
+    1.637,
+    4.614
    ],
    "bbox_min": [
-    -0.9626,
+    -0.9069,
     -0.0,
-    -2.343
+    -2.2382
    ],
    "bbox_max": [
-    0.9626,
-    1.694,
-    2.36
+    0.9069,
+    1.6369,
+    2.3754
    ],
    "wheelbase": 2.829,
    "seats": {
@@ -61498,7 +61498,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      0.78,
+      0.635,
       0.345,
       1.451
      ]
@@ -61508,7 +61508,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      0.78,
+      0.645,
       0.345,
       -1.378
      ]
@@ -61518,7 +61518,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      -0.78,
+      -0.635,
       0.345,
       1.451
      ]
@@ -61528,7 +61528,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      -0.78,
+      -0.645,
       0.345,
       -1.378
      ]
@@ -61612,8 +61612,8 @@
    "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 49743,
-   "tris": 51164
+   "verts": 71448,
+   "tris": 93731
   },
   "car_merc_glc": {
    "id": "car_merc_glc",
@@ -63089,9 +63089,9 @@
   "car_bmw_1": {
    "id": "car_bmw_1",
    "file": "veh-car_bmw_1.glb.gz",
-   "bytes": 450167,
-   "glb_bytes": 1341816,
-   "tier": "hard_surface",
+   "bytes": 1672414,
+   "glb_bytes": 2740276,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW 1 Series",
@@ -63108,19 +63108,19 @@
     1.434
    ],
    "actual_size": [
-    1.805,
-    1.47,
-    4.38
+    2.037,
+    1.427,
+    4.319
    ],
    "bbox_min": [
-    -0.9023,
+    -1.0184,
     -0.0,
-    -2.184
+    -2.1341
    ],
    "bbox_max": [
-    0.9023,
-    1.4705,
-    2.1955
+    1.0184,
+    1.4275,
+    2.1852
    ],
    "wheelbase": 2.67,
    "seats": {
@@ -63185,7 +63185,7 @@
      "r": 0.32,
      "steer": true,
      "pos": [
-      0.765,
+      0.691,
       0.32,
       1.368
      ]
@@ -63195,7 +63195,7 @@
      "r": 0.32,
      "steer": false,
      "pos": [
-      0.765,
+      0.689,
       0.32,
       -1.302
      ]
@@ -63205,7 +63205,7 @@
      "r": 0.32,
      "steer": true,
      "pos": [
-      -0.765,
+      -0.691,
       0.32,
       1.368
      ]
@@ -63215,7 +63215,7 @@
      "r": 0.32,
      "steer": false,
      "pos": [
-      -0.765,
+      -0.689,
       0.32,
       -1.302
      ]
@@ -63299,15 +63299,15 @@
    "ref_sheet": "hyundai_grand_i10_2024_vn_orthographic_turnaround_1797568974291.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 47563,
-   "tris": 48064
+   "verts": 75665,
+   "tris": 104299
   },
   "car_bmw_2": {
    "id": "car_bmw_2",
    "file": "veh-car_bmw_2.glb.gz",
-   "bytes": 626133,
-   "glb_bytes": 1803956,
-   "tier": "hard_surface",
+   "bytes": 1847852,
+   "glb_bytes": 3239988,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW 2 Series (Gran Coupe)",
@@ -63324,19 +63324,19 @@
     1.42
    ],
    "actual_size": [
-    1.803,
-    1.443,
-    4.595
+    2.011,
+    1.417,
+    4.522
    ],
    "bbox_min": [
-    -0.9017,
+    -1.0055,
     -0.0,
-    -2.2965
+    -2.2576
    ],
    "bbox_max": [
-    0.9017,
-    1.4431,
-    2.299
+    1.0055,
+    1.4168,
+    2.2642
    ],
    "wheelbase": 2.67,
    "seats": {
@@ -63401,7 +63401,7 @@
      "r": 0.325,
      "steer": true,
      "pos": [
-      0.766,
+      0.667,
       0.325,
       1.372
      ]
@@ -63411,7 +63411,7 @@
      "r": 0.325,
      "steer": false,
      "pos": [
-      0.766,
+      0.679,
       0.325,
       -1.298
      ]
@@ -63421,7 +63421,7 @@
      "r": 0.325,
      "steer": true,
      "pos": [
-      -0.766,
+      -0.667,
       0.325,
       1.372
      ]
@@ -63431,7 +63431,7 @@
      "r": 0.325,
      "steer": false,
      "pos": [
-      -0.766,
+      -0.679,
       0.325,
       -1.298
      ]
@@ -63515,8 +63515,8 @@
    "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 63659,
-   "tris": 66374
+   "verts": 93699,
+   "tris": 123610
   },
   "car_bmw_3": {
    "id": "car_bmw_3",
@@ -63737,9 +63737,9 @@
   "car_bmw_4": {
    "id": "car_bmw_4",
    "file": "veh-car_bmw_4.glb.gz",
-   "bytes": 628597,
-   "glb_bytes": 1778944,
-   "tier": "hard_surface",
+   "bytes": 1755945,
+   "glb_bytes": 3044524,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW 4 Series (Gran Coupe)",
@@ -63756,19 +63756,19 @@
     1.442
    ],
    "actual_size": [
-    1.85,
-    1.463,
-    4.844
+    2.055,
+    1.442,
+    4.778
    ],
    "bbox_min": [
-    -0.925,
+    -1.0275,
     0.0,
-    -2.416
+    -2.4293
    ],
    "bbox_max": [
-    0.925,
-    1.463,
-    2.4275
+    1.0275,
+    1.4418,
+    2.3483
    ],
    "wheelbase": 2.856,
    "seats": {
@@ -63833,7 +63833,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      0.788,
+      0.688,
       0.335,
       1.467
      ]
@@ -63843,7 +63843,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      0.788,
+      0.708,
       0.335,
       -1.389
      ]
@@ -63853,7 +63853,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      -0.788,
+      -0.688,
       0.335,
       1.467
      ]
@@ -63863,7 +63863,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      -0.788,
+      -0.708,
       0.335,
       -1.389
      ]
@@ -63947,8 +63947,8 @@
    "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 63905,
-   "tris": 66614
+   "verts": 88404,
+   "tris": 114023
   },
   "car_bmw_5": {
    "id": "car_bmw_5",
@@ -64169,9 +64169,9 @@
   "car_bmw_6": {
    "id": "car_bmw_6",
    "file": "veh-car_bmw_6.glb.gz",
-   "bytes": 449135,
-   "glb_bytes": 1337180,
-   "tier": "hard_surface",
+   "bytes": 1500520,
+   "glb_bytes": 2456500,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW 6 Series GT",
@@ -64188,19 +64188,19 @@
     1.538
    ],
    "actual_size": [
-    1.9,
-    1.559,
-    5.152
+    1.899,
+    1.52,
+    5.088
    ],
    "bbox_min": [
-    -0.95,
+    -0.9496,
     -0.0,
-    -2.57
+    -2.5865
    ],
    "bbox_max": [
-    0.95,
-    1.559,
-    2.5815
+    0.9496,
+    1.5198,
+    2.5016
    ],
    "wheelbase": 3.07,
    "seats": {
@@ -64265,7 +64265,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      0.81,
+      0.674,
       0.345,
       1.575
      ]
@@ -64275,7 +64275,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      0.81,
+      0.676,
       0.345,
       -1.495
      ]
@@ -64285,7 +64285,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      -0.81,
+      -0.674,
       0.345,
       1.575
      ]
@@ -64295,7 +64295,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      -0.81,
+      -0.676,
       0.345,
       -1.495
      ]
@@ -64379,8 +64379,8 @@
    "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 47267,
-   "tris": 48246
+   "verts": 66239,
+   "tris": 87659
   },
   "car_bmw_7": {
    "id": "car_bmw_7",
@@ -64601,9 +64601,9 @@
   "car_bmw_8": {
    "id": "car_bmw_8",
    "file": "veh-car_bmw_8.glb.gz",
-   "bytes": 629894,
-   "glb_bytes": 1813936,
-   "tier": "hard_surface",
+   "bytes": 1723114,
+   "glb_bytes": 3049400,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW 8 Series (Gran Coupe)",
@@ -64620,19 +64620,19 @@
     1.407
    ],
    "actual_size": [
-    1.93,
-    1.429,
-    5.152
+    1.932,
+    1.407,
+    5.079
    ],
    "bbox_min": [
-    -0.965,
+    -0.966,
     -0.0,
-    -2.5745
+    -2.5507
    ],
    "bbox_max": [
-    0.965,
-    1.4285,
-    2.577
+    0.966,
+    1.4067,
+    2.5288
    ],
    "wheelbase": 3.023,
    "seats": {
@@ -64697,7 +64697,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      0.823,
+      0.65,
       0.345,
       1.553
      ]
@@ -64707,7 +64707,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      0.823,
+      0.65,
       0.345,
       -1.47
      ]
@@ -64717,7 +64717,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      -0.823,
+      -0.65,
       0.345,
       1.553
      ]
@@ -64727,7 +64727,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      -0.823,
+      -0.65,
       0.345,
       -1.47
      ]
@@ -64811,15 +64811,15 @@
    "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 63969,
-   "tris": 66854
+   "verts": 87598,
+   "tris": 115384
   },
   "car_bmw_x1": {
    "id": "car_bmw_x1",
    "file": "veh-car_bmw_x1.glb.gz",
-   "bytes": 471977,
-   "glb_bytes": 1409268,
-   "tier": "hard_surface",
+   "bytes": 1694051,
+   "glb_bytes": 2757312,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW X1",
@@ -64836,19 +64836,19 @@
     1.642
    ],
    "actual_size": [
-    1.845,
-    1.679,
-    4.562
+    2.053,
+    1.64,
+    4.497
    ],
    "bbox_min": [
-    -0.9226,
+    -1.0267,
     -0.0,
-    -2.276
+    -2.201
    ],
    "bbox_max": [
-    0.9226,
-    1.6785,
-    2.286
+    1.0267,
+    1.6399,
+    2.2955
    ],
    "wheelbase": 2.692,
    "seats": {
@@ -64913,7 +64913,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      0.785,
+      0.699,
       0.345,
       1.382
      ]
@@ -64923,7 +64923,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      0.785,
+      0.698,
       0.345,
       -1.31
      ]
@@ -64933,7 +64933,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      -0.785,
+      -0.699,
       0.345,
       1.382
      ]
@@ -64943,7 +64943,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      -0.785,
+      -0.698,
       0.345,
       -1.31
      ]
@@ -65027,15 +65027,15 @@
    "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 49909,
-   "tris": 50684
+   "verts": 75477,
+   "tris": 101445
   },
   "car_bmw_x2": {
    "id": "car_bmw_x2",
    "file": "veh-car_bmw_x2.glb.gz",
-   "bytes": 468049,
-   "glb_bytes": 1398164,
-   "tier": "hard_surface",
+   "bytes": 1514414,
+   "glb_bytes": 2482928,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW X2",
@@ -65052,19 +65052,19 @@
     1.59
    ],
    "actual_size": [
-    1.845,
-    1.599,
-    4.616
+    1.83,
+    1.597,
+    4.545
    ],
    "bbox_min": [
-    -0.9226,
+    -0.9149,
     -0.0,
-    -2.303
+    -2.2669
    ],
    "bbox_max": [
-    0.9226,
-    1.599,
-    2.313
+    0.9149,
+    1.5969,
+    2.2785
    ],
    "wheelbase": 2.692,
    "seats": {
@@ -65129,7 +65129,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      0.785,
+      0.612,
       0.35,
       1.383
      ]
@@ -65139,7 +65139,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      0.785,
+      0.619,
       0.35,
       -1.309
      ]
@@ -65149,7 +65149,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      -0.785,
+      -0.612,
       0.35,
       1.383
      ]
@@ -65159,7 +65159,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      -0.785,
+      -0.619,
       0.35,
       -1.309
      ]
@@ -65243,8 +65243,8 @@
    "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 49519,
-   "tris": 50196
+   "verts": 68127,
+   "tris": 86493
   },
   "car_bmw_x3": {
    "id": "car_bmw_x3",
@@ -65465,9 +65465,9 @@
   "car_bmw_x4": {
    "id": "car_bmw_x4",
    "file": "veh-car_bmw_x4.glb.gz",
-   "bytes": 650448,
-   "glb_bytes": 1851312,
-   "tier": "hard_surface",
+   "bytes": 1769606,
+   "glb_bytes": 3052336,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW X4",
@@ -65484,19 +65484,19 @@
     1.621
    ],
    "actual_size": [
-    1.916,
-    1.63,
-    4.812
+    2.149,
+    1.619,
+    4.752
    ],
    "bbox_min": [
-    -0.958,
+    -1.0744,
     0.0,
-    -2.4005
+    -2.4227
    ],
    "bbox_max": [
-    0.958,
-    1.63,
-    2.412
+    1.0744,
+    1.6188,
+    2.3288
    ],
    "wheelbase": 2.864,
    "seats": {
@@ -65561,7 +65561,7 @@
      "r": 0.365,
      "steer": true,
      "pos": [
-      0.817,
+      0.727,
       0.365,
       1.47
      ]
@@ -65571,7 +65571,7 @@
      "r": 0.365,
      "steer": false,
      "pos": [
-      0.817,
+      0.736,
       0.365,
       -1.394
      ]
@@ -65581,7 +65581,7 @@
      "r": 0.365,
      "steer": true,
      "pos": [
-      -0.817,
+      -0.727,
       0.365,
       1.47
      ]
@@ -65591,7 +65591,7 @@
      "r": 0.365,
      "steer": false,
      "pos": [
-      -0.817,
+      -0.736,
       0.365,
       -1.394
      ]
@@ -65675,8 +65675,8 @@
    "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 66453,
-   "tris": 69096
+   "verts": 88325,
+   "tris": 115927
   },
   "car_bmw_x5": {
    "id": "car_bmw_x5",
@@ -65897,9 +65897,9 @@
   "car_bmw_x6": {
    "id": "car_bmw_x6",
    "file": "veh-car_bmw_x6.glb.gz",
-   "bytes": 653223,
-   "glb_bytes": 1864264,
-   "tier": "hard_surface",
+   "bytes": 1732185,
+   "glb_bytes": 3050932,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW X6",
@@ -65916,19 +65916,19 @@
     1.696
    ],
    "actual_size": [
-    2.002,
-    1.705,
-    4.997
+    1.986,
+    1.696,
+    4.931
    ],
    "bbox_min": [
-    -1.001,
+    -0.9932,
     -0.0,
-    -2.492
+    -2.5149
    ],
    "bbox_max": [
-    1.001,
-    1.705,
-    2.5053
+    0.9932,
+    1.6961,
+    2.4162
    ],
    "wheelbase": 2.975,
    "seats": {
@@ -65993,7 +65993,7 @@
      "r": 0.385,
      "steer": true,
      "pos": [
-      0.855,
+      0.658,
       0.385,
       1.527
      ]
@@ -66003,7 +66003,7 @@
      "r": 0.385,
      "steer": false,
      "pos": [
-      0.855,
+      0.665,
       0.385,
       -1.448
      ]
@@ -66013,7 +66013,7 @@
      "r": 0.385,
      "steer": true,
      "pos": [
-      -0.855,
+      -0.658,
       0.385,
       1.527
      ]
@@ -66023,7 +66023,7 @@
      "r": 0.385,
      "steer": false,
      "pos": [
-      -0.855,
+      -0.665,
       0.385,
       -1.448
      ]
@@ -66107,15 +66107,15 @@
    "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 66893,
-   "tris": 69616
+   "verts": 90499,
+   "tris": 117496
   },
   "car_bmw_x7": {
    "id": "car_bmw_x7",
    "file": "veh-car_bmw_x7.glb.gz",
-   "bytes": 463218,
-   "glb_bytes": 1410760,
-   "tier": "hard_surface",
+   "bytes": 1641944,
+   "glb_bytes": 2696384,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW X7",
@@ -66132,19 +66132,19 @@
     1.835
    ],
    "actual_size": [
-    2.08,
-    1.871,
-    5.243
+    1.999,
+    1.833,
+    5.18
    ],
    "bbox_min": [
-    -1.0402,
+    -0.9996,
     0.0,
-    -2.6165
+    -2.6509
    ],
    "bbox_max": [
-    1.0402,
-    1.8705,
-    2.6265
+    0.9996,
+    1.8325,
+    2.5295
    ],
    "wheelbase": 3.105,
    "seats": {
@@ -66209,7 +66209,7 @@
      "r": 0.4,
      "steer": true,
      "pos": [
-      0.853,
+      0.697,
       0.4,
       1.594
      ]
@@ -66219,7 +66219,7 @@
      "r": 0.4,
      "steer": false,
      "pos": [
-      0.853,
+      0.704,
       0.4,
       -1.511
      ]
@@ -66229,7 +66229,7 @@
      "r": 0.4,
      "steer": true,
      "pos": [
-      -0.853,
+      -0.697,
       0.4,
       1.594
      ]
@@ -66239,7 +66239,7 @@
      "r": 0.4,
      "steer": false,
      "pos": [
-      -0.853,
+      -0.704,
       0.4,
       -1.511
      ]
@@ -66323,15 +66323,15 @@
    "ref_sheet": "car_fortuner_6view_1797376457524.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 49837,
-   "tris": 50880
+   "verts": 74006,
+   "tris": 101841
   },
   "car_bmw_z4": {
    "id": "car_bmw_z4",
    "file": "veh-car_bmw_z4.glb.gz",
-   "bytes": 568256,
-   "glb_bytes": 1602976,
-   "tier": "hard_surface",
+   "bytes": 1702829,
+   "glb_bytes": 2824864,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW Z4 Roadster",
@@ -66348,19 +66348,19 @@
     1.304
    ],
    "actual_size": [
-    1.862,
+    2.064,
     1.304,
-    4.393
+    4.299
    ],
    "bbox_min": [
-    -0.931,
+    -1.0322,
     0.0,
-    -2.1955
+    -2.0987
    ],
    "bbox_max": [
-    0.931,
-    1.3044,
-    2.198
+    1.0322,
+    1.3035,
+    2.2007
    ],
    "wheelbase": 2.47,
    "seats": {
@@ -66405,7 +66405,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      0.794,
+      0.658,
       0.335,
       1.346
      ]
@@ -66415,7 +66415,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      0.794,
+      0.662,
       0.335,
       -1.124
      ]
@@ -66425,7 +66425,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      -0.794,
+      -0.658,
       0.335,
       1.346
      ]
@@ -66435,7 +66435,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      -0.794,
+      -0.662,
       0.335,
       -1.124
      ]
@@ -66512,15 +66512,15 @@
    "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 57855,
-   "tris": 59394
+   "verts": 78916,
+   "tris": 90261
   },
   "car_bmw_i3": {
    "id": "car_bmw_i3",
    "file": "veh-car_bmw_i3.glb.gz",
-   "bytes": 439165,
-   "glb_bytes": 1295288,
-   "tier": "hard_surface",
+   "bytes": 1578303,
+   "glb_bytes": 2593996,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW i3",
@@ -66537,19 +66537,19 @@
     1.598
    ],
    "actual_size": [
-    1.783,
-    1.635,
-    4.072
+    2.009,
+    1.586,
+    4.011
    ],
    "bbox_min": [
-    -0.8914,
+    -1.0045,
     0.0,
-    -2.03
+    -1.9919
    ],
    "bbox_max": [
-    0.8914,
-    1.6349,
-    2.0415
+    1.0045,
+    1.5856,
+    2.019
    ],
    "wheelbase": 2.57,
    "seats": {
@@ -66614,7 +66614,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      0.755,
+      0.672,
       0.34,
       1.314
      ]
@@ -66624,7 +66624,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      0.755,
+      0.694,
       0.34,
       -1.256
      ]
@@ -66634,7 +66634,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      -0.755,
+      -0.672,
       0.34,
       1.314
      ]
@@ -66644,7 +66644,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      -0.755,
+      -0.694,
       0.34,
       -1.256
      ]
@@ -66721,15 +66721,15 @@
    "ref_sheet": "hyundai_grand_i10_2024_vn_orthographic_turnaround_1797568974291.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 45863,
-   "tris": 46820
+   "verts": 71800,
+   "tris": 97949
   },
   "car_bmw_i4": {
    "id": "car_bmw_i4",
    "file": "veh-car_bmw_i4.glb.gz",
-   "bytes": 437402,
-   "glb_bytes": 1293172,
-   "tier": "hard_surface",
+   "bytes": 1395685,
+   "glb_bytes": 2313284,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW i4",
@@ -66746,19 +66746,19 @@
     1.448
    ],
    "actual_size": [
-    1.85,
-    1.469,
-    4.844
+    1.83,
+    1.439,
+    4.767
    ],
    "bbox_min": [
-    -0.925,
+    -0.9148,
     0.0,
-    -2.416
+    -2.4219
    ],
    "bbox_max": [
-    0.925,
-    1.469,
-    2.4275
+    0.9148,
+    1.4387,
+    2.3453
    ],
    "wheelbase": 2.856,
    "seats": {
@@ -66823,7 +66823,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      0.788,
+      0.611,
       0.34,
       1.467
      ]
@@ -66833,7 +66833,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      0.788,
+      0.615,
       0.34,
       -1.389
      ]
@@ -66843,7 +66843,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      -0.788,
+      -0.611,
       0.34,
       1.467
      ]
@@ -66853,7 +66853,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      -0.788,
+      -0.615,
       0.34,
       -1.389
      ]
@@ -66923,15 +66923,15 @@
    "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 45735,
-   "tris": 47058
+   "verts": 63304,
+   "tris": 82418
   },
   "car_bmw_ix": {
    "id": "car_bmw_ix",
    "file": "veh-car_bmw_ix.glb.gz",
-   "bytes": 459579,
-   "glb_bytes": 1359728,
-   "tier": "hard_surface",
+   "bytes": 1594824,
+   "glb_bytes": 2620484,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW iX",
@@ -66948,19 +66948,19 @@
     1.696
    ],
    "actual_size": [
-    1.965,
-    1.732,
-    5.015
+    2.194,
+    1.696,
+    4.954
    ],
    "bbox_min": [
-    -0.9825,
+    -1.097,
     -0.0,
-    -2.5025
+    -2.4962
    ],
    "bbox_max": [
-    0.9825,
-    1.7319,
-    2.5125
+    1.097,
+    1.696,
+    2.4573
    ],
    "wheelbase": 3.0,
    "seats": {
@@ -67025,7 +67025,7 @@
      "r": 0.38,
      "steer": true,
      "pos": [
-      0.839,
+      0.753,
       0.38,
       1.539
      ]
@@ -67035,7 +67035,7 @@
      "r": 0.38,
      "steer": false,
      "pos": [
-      0.839,
+      0.759,
       0.38,
       -1.461
      ]
@@ -67045,7 +67045,7 @@
      "r": 0.38,
      "steer": true,
      "pos": [
-      -0.839,
+      -0.753,
       0.38,
       1.539
      ]
@@ -67055,7 +67055,7 @@
      "r": 0.38,
      "steer": false,
      "pos": [
-      -0.839,
+      -0.759,
       0.38,
       -1.461
      ]
@@ -67132,15 +67132,15 @@
    "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 48027,
-   "tris": 49572
+   "verts": 72308,
+   "tris": 96684
   },
   "car_bmw_m3": {
    "id": "car_bmw_m3",
    "file": "veh-car_bmw_m3.glb.gz",
-   "bytes": 647398,
-   "glb_bytes": 1863900,
-   "tier": "hard_surface",
+   "bytes": 1546334,
+   "glb_bytes": 2751956,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "BMW M3 / M4 (Dòng M)",
@@ -67157,19 +67157,19 @@
     1.433
    ],
    "actual_size": [
-    1.901,
-    1.471,
-    4.865
+    1.902,
+    1.428,
+    4.767
    ],
    "bbox_min": [
-    -0.9505,
+    -0.951,
     0.0,
-    -2.4305
+    -2.4106
    ],
    "bbox_max": [
-    0.9505,
-    1.4709,
-    2.4344
+    0.951,
+    1.4282,
+    2.3563
    ],
    "wheelbase": 2.857,
    "seats": {
@@ -67234,7 +67234,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      0.811,
+      0.619,
       0.34,
       1.467
      ]
@@ -67244,7 +67244,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      0.811,
+      0.627,
       0.34,
       -1.39
      ]
@@ -67254,7 +67254,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      -0.811,
+      -0.619,
       0.34,
       1.467
      ]
@@ -67264,7 +67264,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      -0.811,
+      -0.627,
       0.34,
       -1.39
      ]
@@ -67341,8 +67341,8 @@
    "ref_sheet": "toyota_vios_2023_vn_turnaround_v2_1797568999241.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 65729,
-   "tris": 68346
+   "verts": 79426,
+   "tris": 100565
   },
   "car_mini_cooper": {
    "id": "car_mini_cooper",
@@ -67548,9 +67548,9 @@
   "car_audi_a1": {
    "id": "car_audi_a1",
    "file": "veh-car_audi_a1.glb.gz",
-   "bytes": 449022,
-   "glb_bytes": 1329116,
-   "tier": "hard_surface",
+   "bytes": 1635907,
+   "glb_bytes": 2646856,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Audi A1",
@@ -67567,19 +67567,19 @@
     1.409
    ],
    "actual_size": [
-    1.749,
-    1.446,
-    4.09
+    1.737,
+    1.403,
+    4.019
    ],
    "bbox_min": [
-    -0.8744,
+    -0.8687,
     0.0,
-    -2.039
+    -1.9863
    ],
    "bbox_max": [
-    0.8744,
-    1.4458,
-    2.0505
+    0.8687,
+    1.4032,
+    2.0327
    ],
    "wheelbase": 2.563,
    "seats": {
@@ -67644,7 +67644,7 @@
      "r": 0.3,
      "steer": true,
      "pos": [
-      0.739,
+      0.584,
       0.3,
       1.311
      ]
@@ -67654,7 +67654,7 @@
      "r": 0.3,
      "steer": false,
      "pos": [
-      0.739,
+      0.583,
       0.3,
       -1.252
      ]
@@ -67664,7 +67664,7 @@
      "r": 0.3,
      "steer": true,
      "pos": [
-      -0.739,
+      -0.584,
       0.3,
       1.311
      ]
@@ -67674,7 +67674,7 @@
      "r": 0.3,
      "steer": false,
      "pos": [
-      -0.739,
+      -0.583,
       0.3,
       -1.252
      ]
@@ -67744,15 +67744,15 @@
    "ref_sheet": "hyundai_grand_i10_2024_vn_orthographic_turnaround_1797568974291.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 47041,
-   "tris": 48032
+   "verts": 71327,
+   "tris": 97028
   },
   "car_audi_a3": {
    "id": "car_audi_a3",
    "file": "veh-car_audi_a3.glb.gz",
-   "bytes": 447148,
-   "glb_bytes": 1352468,
-   "tier": "hard_surface",
+   "bytes": 1604831,
+   "glb_bytes": 2634892,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Audi A3",
@@ -67769,19 +67769,19 @@
     1.425
    ],
    "actual_size": [
-    1.816,
-    1.464,
-    4.565
+    1.814,
+    1.421,
+    4.489
    ],
    "bbox_min": [
-    -0.9081,
+    -0.9069,
     -0.0,
-    -2.281
+    -2.2346
    ],
    "bbox_max": [
-    0.9081,
-    1.4637,
-    2.2835
+    0.9069,
+    1.4211,
+    2.2541
    ],
    "wheelbase": 2.636,
    "seats": {
@@ -67846,7 +67846,7 @@
      "r": 0.315,
      "steer": true,
      "pos": [
-      0.772,
+      0.609,
       0.315,
       1.355
      ]
@@ -67856,7 +67856,7 @@
      "r": 0.315,
      "steer": false,
      "pos": [
-      0.772,
+      0.615,
       0.315,
       -1.281
      ]
@@ -67866,7 +67866,7 @@
      "r": 0.315,
      "steer": true,
      "pos": [
-      -0.772,
+      -0.609,
       0.315,
       1.355
      ]
@@ -67876,7 +67876,7 @@
      "r": 0.315,
      "steer": false,
      "pos": [
-      -0.772,
+      -0.615,
       0.315,
       -1.281
      ]
@@ -67960,8 +67960,8 @@
    "ref_sheet": "toyota_vios_2023_vn_turnaround_v2_1797568999241.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 46765,
-   "tris": 47858
+   "verts": 70124,
+   "tris": 93097
   },
   "car_audi_a4": {
    "id": "car_audi_a4",
@@ -68182,9 +68182,9 @@
   "car_audi_a5": {
    "id": "car_audi_a5",
    "file": "veh-car_audi_a5.glb.gz",
-   "bytes": 625170,
-   "glb_bytes": 1769960,
-   "tier": "hard_surface",
+   "bytes": 1680396,
+   "glb_bytes": 2992536,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Audi A5 Sportback",
@@ -68201,19 +68201,19 @@
     1.386
    ],
    "actual_size": [
-    1.841,
-    1.407,
-    4.817
+    1.84,
+    1.385,
+    4.757
    ],
    "bbox_min": [
-    -0.9205,
+    -0.9201,
     0.0,
-    -2.403
+    -2.3631
    ],
    "bbox_max": [
-    0.9205,
-    1.407,
-    2.4145
+    0.9201,
+    1.3855,
+    2.394
    ],
    "wheelbase": 2.824,
    "seats": {
@@ -68278,7 +68278,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      0.784,
+      0.623,
       0.335,
       1.451
      ]
@@ -68288,7 +68288,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      0.784,
+      0.628,
       0.335,
       -1.373
      ]
@@ -68298,7 +68298,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      -0.784,
+      -0.623,
       0.335,
       1.451
      ]
@@ -68308,7 +68308,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      -0.784,
+      -0.628,
       0.335,
       -1.373
      ]
@@ -68392,8 +68392,8 @@
    "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 63527,
-   "tris": 66610
+   "verts": 89242,
+   "tris": 117945
   },
   "car_audi_a6": {
    "id": "car_audi_a6",
@@ -68614,9 +68614,9 @@
   "car_audi_a7": {
    "id": "car_audi_a7",
    "file": "veh-car_audi_a7.glb.gz",
-   "bytes": 630831,
-   "glb_bytes": 1779732,
-   "tier": "hard_surface",
+   "bytes": 1615519,
+   "glb_bytes": 2853292,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Audi A7 Sportback",
@@ -68633,19 +68633,19 @@
     1.422
    ],
    "actual_size": [
-    1.906,
-    1.443,
-    5.03
+    1.904,
+    1.412,
+    4.966
    ],
    "bbox_min": [
-    -0.953,
+    -0.9519,
     -0.0,
-    -2.509
+    -2.5099
    ],
    "bbox_max": [
-    0.953,
-    1.443,
-    2.5205
+    0.9519,
+    1.4123,
+    2.4559
    ],
    "wheelbase": 2.926,
    "seats": {
@@ -68710,7 +68710,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      0.813,
+      0.663,
       0.345,
       1.504
      ]
@@ -68720,7 +68720,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      0.813,
+      0.66,
       0.345,
       -1.422
      ]
@@ -68730,7 +68730,7 @@
      "r": 0.345,
      "steer": true,
      "pos": [
-      -0.813,
+      -0.663,
       0.345,
       1.504
      ]
@@ -68740,7 +68740,7 @@
      "r": 0.345,
      "steer": false,
      "pos": [
-      -0.813,
+      -0.66,
       0.345,
       -1.422
      ]
@@ -68824,15 +68824,15 @@
    "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 63846,
-   "tris": 66954
+   "verts": 83052,
+   "tris": 110336
   },
   "car_audi_a8": {
    "id": "car_audi_a8",
    "file": "veh-car_audi_a8.glb.gz",
-   "bytes": 448132,
-   "glb_bytes": 1366580,
-   "tier": "hard_surface",
+   "bytes": 1311133,
+   "glb_bytes": 2249696,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Audi A8L",
@@ -68849,19 +68849,19 @@
     1.488
    ],
    "actual_size": [
-    1.931,
-    1.525,
-    5.371
+    1.941,
+    1.489,
+    5.296
    ],
    "bbox_min": [
-    -0.9655,
+    -0.9707,
     -0.0,
-    -2.6845
+    -2.688
    ],
    "bbox_max": [
-    0.9655,
-    1.5249,
-    2.687
+    0.9707,
+    1.4887,
+    2.608
    ],
    "wheelbase": 3.128,
    "seats": {
@@ -68926,7 +68926,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      0.829,
+      0.674,
       0.35,
       1.607
      ]
@@ -68936,7 +68936,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      0.829,
+      0.68,
       0.35,
       -1.521
      ]
@@ -68946,7 +68946,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      -0.829,
+      -0.674,
       0.35,
       1.607
      ]
@@ -68956,7 +68956,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      -0.829,
+      -0.68,
       0.35,
       -1.521
      ]
@@ -69026,15 +69026,15 @@
    "ref_sheet": "toyota_vios_2023_vn_turnaround_v2_1797568999241.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 47131,
-   "tris": 48442
+   "verts": 62274,
+   "tris": 83813
   },
   "car_audi_q2": {
    "id": "car_audi_q2",
    "file": "veh-car_audi_q2.glb.gz",
-   "bytes": 468576,
-   "glb_bytes": 1392284,
-   "tier": "hard_surface",
+   "bytes": 1482679,
+   "glb_bytes": 2451492,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Audi Q2",
@@ -69051,19 +69051,19 @@
     1.508
    ],
    "actual_size": [
-    1.796,
-    1.545,
-    4.27
+    1.778,
+    1.501,
+    4.202
    ],
    "bbox_min": [
-    -0.8982,
+    -0.8891,
     -0.0,
-    -2.13
+    -2.0553
    ],
    "bbox_max": [
-    0.8982,
-    1.5448,
-    2.14
+    0.8891,
+    1.5013,
+    2.147
    ],
    "wheelbase": 2.601,
    "seats": {
@@ -69128,7 +69128,7 @@
      "r": 0.325,
      "steer": true,
      "pos": [
-      0.763,
+      0.6,
       0.325,
       1.333
      ]
@@ -69138,7 +69138,7 @@
      "r": 0.325,
      "steer": false,
      "pos": [
-      0.763,
+      0.593,
       0.325,
       -1.268
      ]
@@ -69148,7 +69148,7 @@
      "r": 0.325,
      "steer": true,
      "pos": [
-      -0.763,
+      -0.6,
       0.325,
       1.333
      ]
@@ -69158,7 +69158,7 @@
      "r": 0.325,
      "steer": false,
      "pos": [
-      -0.763,
+      -0.593,
       0.325,
       -1.268
      ]
@@ -69235,15 +69235,15 @@
    "ref_sheet": "vinfast_vf_e34_turnaround_1797568976894.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 49221,
-   "tris": 50528
+   "verts": 67979,
+   "tris": 87770
   },
   "car_audi_q3": {
    "id": "car_audi_q3",
    "file": "veh-car_audi_q3.glb.gz",
-   "bytes": 469164,
-   "glb_bytes": 1396296,
-   "tier": "hard_surface",
+   "bytes": 1654354,
+   "glb_bytes": 2713092,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Audi Q3",
@@ -69260,19 +69260,19 @@
     1.585
    ],
    "actual_size": [
-    1.847,
-    1.621,
-    4.546
+    2.066,
+    1.581,
+    4.483
    ],
    "bbox_min": [
-    -0.9235,
+    -1.0332,
     -0.0,
-    -2.268
+    -2.2322
    ],
    "bbox_max": [
-    0.9235,
-    1.6215,
-    2.278
+    1.0332,
+    1.5814,
+    2.2507
    ],
    "wheelbase": 2.68,
    "seats": {
@@ -69337,7 +69337,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      0.787,
+      0.715,
       0.35,
       1.376
      ]
@@ -69347,7 +69347,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      0.787,
+      0.715,
       0.35,
       -1.304
      ]
@@ -69357,7 +69357,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      -0.787,
+      -0.715,
       0.35,
       1.376
      ]
@@ -69367,7 +69367,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      -0.787,
+      -0.715,
       0.35,
       -1.304
      ]
@@ -69451,8 +69451,8 @@
    "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 49387,
-   "tris": 50532
+   "verts": 74890,
+   "tris": 102963
   },
   "car_audi_q5": {
    "id": "car_audi_q5",
@@ -69889,9 +69889,9 @@
   "car_audi_q8": {
    "id": "car_audi_q8",
    "file": "veh-car_audi_q8.glb.gz",
-   "bytes": 651573,
-   "glb_bytes": 1850252,
-   "tier": "hard_surface",
+   "bytes": 1832922,
+   "glb_bytes": 3173944,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Audi Q8",
@@ -69908,19 +69908,19 @@
     1.705
    ],
    "actual_size": [
-    1.993,
-    1.714,
-    5.046
+    1.991,
+    1.695,
+    4.984
    ],
    "bbox_min": [
-    -0.9965,
+    -0.9955,
     -0.0,
-    -2.5175
+    -2.4626
    ],
    "bbox_max": [
-    0.9965,
-    1.714,
-    2.529
+    0.9955,
+    1.6954,
+    2.5209
    ],
    "wheelbase": 2.995,
    "seats": {
@@ -69985,7 +69985,7 @@
      "r": 0.39,
      "steer": true,
      "pos": [
-      0.851,
+      0.694,
       0.39,
       1.537
      ]
@@ -69995,7 +69995,7 @@
      "r": 0.39,
      "steer": false,
      "pos": [
-      0.851,
+      0.698,
       0.39,
       -1.458
      ]
@@ -70005,7 +70005,7 @@
      "r": 0.39,
      "steer": true,
      "pos": [
-      -0.851,
+      -0.694,
       0.39,
       1.537
      ]
@@ -70015,7 +70015,7 @@
      "r": 0.39,
      "steer": false,
      "pos": [
-      -0.851,
+      -0.698,
       0.39,
       -1.458
      ]
@@ -70099,8 +70099,8 @@
    "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 66329,
-   "tris": 69528
+   "verts": 92639,
+   "tris": 123958
   },
   "car_audi_tt": {
    "id": "car_audi_tt",
@@ -70483,9 +70483,9 @@
   "car_audi_etron": {
    "id": "car_audi_etron",
    "file": "veh-car_audi_etron.glb.gz",
-   "bytes": 460148,
-   "glb_bytes": 1364208,
-   "tier": "hard_surface",
+   "bytes": 1467437,
+   "glb_bytes": 2435148,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Audi e-tron (Q8 e-tron)",
@@ -70502,19 +70502,19 @@
     1.633
    ],
    "actual_size": [
-    1.935,
-    1.669,
-    4.977
+    2.136,
+    1.589,
+    4.91
    ],
    "bbox_min": [
-    -0.9675,
+    -1.0678,
     -0.0,
-    -2.4835
+    -2.4455
    ],
    "bbox_max": [
-    0.9675,
-    1.669,
-    2.4935
+    1.0678,
+    1.5892,
+    2.4645
    ],
    "wheelbase": 2.928,
    "seats": {
@@ -70579,7 +70579,7 @@
      "r": 0.38,
      "steer": true,
      "pos": [
-      0.825,
+      0.722,
       0.38,
       1.504
      ]
@@ -70589,7 +70589,7 @@
      "r": 0.38,
      "steer": false,
      "pos": [
-      0.825,
+      0.73,
       0.38,
       -1.424
      ]
@@ -70599,7 +70599,7 @@
      "r": 0.38,
      "steer": true,
      "pos": [
-      -0.825,
+      -0.722,
       0.38,
       1.504
      ]
@@ -70609,7 +70609,7 @@
      "r": 0.38,
      "steer": false,
      "pos": [
-      -0.825,
+      -0.73,
       0.38,
       -1.424
      ]
@@ -70686,8 +70686,8 @@
    "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
    "ref_exact": false,
    "glass": true,
-   "verts": 48149,
-   "tris": 49732
+   "verts": 68219,
+   "tris": 86228
   },
   "car_peugeot_2008": {
    "id": "car_peugeot_2008",
@@ -90011,5 +90011,5 @@
   }
  },
  "total_vehicles": 462,
- "total_bytes": 385363400
+ "total_bytes": 415564026
 }

@@ -720,6 +720,7 @@ if (vLeaf > 0.5 && uSunUp > 0.01) {
   vec3 sssCol = diffuseColor.rgb * vec3(1.10, 1.32, 0.48);
   reflectedLight.directDiffuse += sssCol * uSunColor * (0.28 * sssBack + 0.10 * sssRim * sssUp + 0.18 * sssCanopy) * uSunUp;
   reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.42, 0.56, 0.22) * (0.08 + 0.22 * sssCanopy) * uSunUp;
+  reflectedLight.directSpecular *= 0.2; // (a leaf's wax glints, it is no mirror: at full strength a crown against the sun went white)
 }`;
 /** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints; facade PBR + Interior Mapping). */
 function holed(m, tag = "", leafy = false, opts = {}) {
@@ -1295,8 +1296,12 @@ function waterMat() {
         float foamBand = smoothstep(0.44, 0.56, dry) * mix(0.45, 0.95, foamWave) * open;
         float totFoam = clamp(foamBand * 0.48 + ripFoam, 0.0, 0.85);
         c = mix(c, vec3(0.92, 0.97, 0.96) * (1.0 - ng * 0.85), totFoam);
-        float sdot = max(dot(r, normalize(sun)), 0.0);
-        c += sunC * (pow(sdot, 96.0) * 1.9 + pow(sdot, 14.0) * 0.24);
+        // the sun's glitter: fine ripples near the eye break it into sparks (on the long waves alone it was one white disc
+        // metres wide, over whoever swam there), a faint sheen round them
+        vec2 gs = vec2(sin(p.x * 8.3 + p.y * 3.1 + w1 * 1.7 + t * 3.1) + sin(p.x * 14.9 - p.y * 11.3 - t * 4.3), sin(p.y * 9.7 - p.x * 4.3 - w1 * 1.3 - t * 2.7) + sin(p.y * 16.1 + p.x * 9.1 + t * 3.9));
+        vec3 rg = reflect(-v, normalize(n + vec3(gs.x, 0.0, gs.y) * 0.06 * clamp(1.0 - length(cameraPosition - vW) / 60.0, 0.0, 1.0)));
+        vec3 sd = normalize(sun);
+        c += sunC * (pow(max(dot(rg, sd), 0.0), 700.0) * 1.9 + pow(max(dot(r, sd), 0.0), 14.0) * 0.08);
         c += vec3(1.0, 0.72, 0.4) * glow * (mix(0.05, 0.01, ng) * fr + band * mix(0.18, 0.032, ng) * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
         float alpha = uOpaque > 0.5 ? 1.0 : clamp(0.46 + depth * 0.30 + fr * 0.28 + totFoam * 0.30, 0.44, 0.94);
         gl_FragColor = vec4(c, alpha);

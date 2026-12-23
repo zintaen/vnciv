@@ -2009,8 +2009,11 @@ function water(u) {
     c = c.add(vec3(uSunC).mul(caustic).mul(0.18));
     const totFoam = clamp(smoothstep(0.47, 0.56, dry).mul(0.42).mul(open).add(ripFoam), 0, 0.85);
     c = mix(c, vec3(0.92, 0.97, 0.96).mul(float(1).sub(ng.mul(0.85))), totFoam);
-    const sdot = max(dot(r, normalize(uniform(u.sun.value))), 0);
-    c = c.add(vec3(uSunC).mul(pow(sdot, 90.0).mul(1.8).add(pow(sdot, 14.0).mul(0.22))));
+    const sd = normalize(uniform(u.sun.value)); // (the sun's glitter as world/materials.js: sparks on fine ripples, a faint sheen)
+    const gx = sin(p.x.mul(8.3).add(p.y.mul(3.1)).add(w1.mul(1.7)).add(t.mul(3.1))).add(sin(p.x.mul(14.9).sub(p.y.mul(11.3)).sub(t.mul(4.3))));
+    const gz = sin(p.y.mul(9.7).sub(p.x.mul(4.3)).sub(w1.mul(1.3)).sub(t.mul(2.7))).add(sin(p.y.mul(16.1).add(p.x.mul(9.1)).add(t.mul(3.9))));
+    const rg = reflect(v.negate(), normalize(n.add(vec3(gx, 0, gz).mul(0.06).mul(clamp(float(1).sub(length(cameraPosition.sub(positionWorld)).div(60)), 0, 1)))));
+    c = c.add(vec3(uSunC).mul(pow(max(dot(rg, sd), 0), 700.0).mul(1.9).add(pow(max(dot(r, sd), 0), 14.0).mul(0.08))));
     const nightShimmer = float(0.6).add(sin(p.x.mul(0.9).add(w1.mul(2))).mul(sin(p.y.mul(0.7).add(t))).mul(0.4));
     c = c.add(vec3(1.0, 0.72, 0.4).mul(glow).mul(mix(0.05, 0.01, ng).mul(fr).add(band.mul(mix(0.18, 0.032, ng)).mul(nightShimmer))));
     const alpha = select(uOpaque.greaterThan(0.5), float(1), clamp(float(0.46).add(depth.mul(0.30)).add(fr.mul(0.28)).add(totFoam.mul(0.30)), 0.44, 0.94));

@@ -123,7 +123,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 31814 kB)
+## Assets (mirrors kit.json; total 32440 kB)
 
 
 ### `animals` — animals.glb.gz, 401.1 kB (5 assets)
@@ -805,33 +805,33 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `traffic_light` | 0.5×3.3×0.6 | 836 | — | đèn tín hiệu giao thông: a three-aspect head (red over yellow over green) on a galvanized post with concrete plinth, target backplate, black housings & curved hooded visors, ~3.3 m; lights = the lens centres the run time lights by phase |
 
-### `street2` — street2.glb.gz, 937.6 kB (23 assets)
+### `street2` — street2.glb.gz, 1563.2 kB (23 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `stall_steamer` | 2.0×1.4×1.6 | 872 | A+B | quán vỉa hè: a big pot on a honeycomb-charcoal stove, a low table with bowls and plastic stools, the vendor in a nón lá on a stool, ~2 m; paint A = table and stools, paint B = vendor |
-| `stall_che` | 1.5×1.6×1.8 | 1110 | A+B | xe chè: a cart with three stepped rows of jars of coloured sweet soups (pandan, mung bean, red bean, coconut, taro, grass jelly...), an ice box and cups, the vendor behind, ~1.5 m; paint A = cart, B = vendor |
 | `stall_nuocmia` | 1.9×2.3×1.2 | 942 | A+B | xe nước mía: a sugarcane-juice cart with the cast-iron press and its 0.6 m flywheel, cane stalks leaning on it, peeled canes, glasses of juice, the vendor feeding a cane, ~1.6 m; paint A = cart, B = vendor |
-| `stall_coconut` | 2.2×1.6×1.9 | 1166 | B | xe dừa: a flat wooden hand cart piled with green coconuts and trimmed white ones, a chopping stump, the vendor with a machete raised, ~2 m; paint B = vendor (no paint A) |
-| `stall_fruit` | 1.4×1.3×1.4 | 1118 | A+B | sạp trái cây: a round woven tray on a folding stand with mangoes, dragon fruit and bananas, a basket of pomelos, the vendor in a nón lá on a stool, ~1.6 m; paint A = stool, B = vendor |
-| `stall_banhxeo` | 1.9×1.5×1.8 | 1142 | A+B | bánh xèo / bánh khọt: a long charcoal stove with four small pans of yellow crêpes, a basin of batter, a basket of greens, the vendor on a stool, a low table and two stools, ~2 m; paint A = table and stools, B = vendor |
-| `stall_bun` | 1.6×1.7×1.6 | 1074 | A+B | quán bún riêu / bún: a big broth pot (red-orange with crab foam) on a gas ring, a bench with a tray of noodles, a basket of herbs and bowls, the vendor with a ladle, two stools; paint A = stools, B = vendor |
-| `stall_grill` | 2.3×2.6×1.6 | 918 | A+B | thịt nướng / bánh tráng nướng: a charcoal grill trough with skewers and toasting rice paper over glowing coals, rising smoke, a tray of skewers, the vendor fanning on a stool, ~2 m; paint A = stool, B = vendor |
-| `stall_coffee` | 1.3×1.1×1.2 | 992 | A+B | cà phê vỉa hè: a low table with glasses under dripping phin filters, condensed milk can, red tea jug, sidewalk chalkboard, three stools and a seated customer, ~1.4 m; paint A = table and stools, B = customer's shirt |
 | `o_du_via_he` | 2.4×2.6×2.4 | 334 | A | ô dù vỉa hè: heavy-base sidewalk market/café parasol umbrella with steel mast, ribs & scalloped canopy; paint A = canopy |
 | `ban_tho_ong_dia` | 0.6×0.7×0.5 | 532 | — | bàn thờ ông Địa: miniature threshold floor shrine in timber, gilt trim, glazed incense bowl & offering tray |
 | `cart_flowers` | 1.4×1.6×1.7 | 1278 | A+B | xe hoa Hà Nội: a bicycle with a rack and side baskets loaded with bunches of flowers, the seller in a nón lá at the handlebar, ~1.8 m; paint A = bicycle frame, B = seller |
 | `stand_lottery` | 1.2×1.2×0.8 | 762 | A+B | bán vé số: a lottery seller's board on a folding stand with rows of tickets, the seller on a low stool holding a fan of tickets, ~1.2 m; paint A = stool, B = seller |
-| `barber_sidewalk` | 2.2×3.9×1.9 | 950 | A+B | cắt tóc vỉa hè: a mirror and a small shelf nailed to a street tree, one old chair, a customer under a white cape, the barber cutting with scissors, ~3 m (tree); paint A = chair, B = barber |
 | `shoeshine_kit` | 0.8×0.9×0.9 | 532 | A+B | đánh giày: a shoe-shine boy on a low stool with his wooden box (foot rest on top, tins and brushes), a customer's shoe in hand and a pair waiting, ~0.8 m; paint A = stool, B = boy's shirt |
 | `speaker_karaoke` | 1.4×1.6×1.3 | 784 | A+B | loa kéo karaoke: a trolley speaker with a lit woofer ring and LED strips, a singer with a microphone, a stool with drinks, ~1.6 m; paint A = stool, B = singer's shirt |
-| `moto_parking_row` | 5.4×2.3×2.6 | 1802 | A+B | bãi giữ xe: a row of six parked motorbikes in mixed paints under a tarp on four poles, the attendant on a stool with a ticket pad, ~5.4 x 2.4 m; paint A = tarp, B = attendant |
-| `repair_bike` | 2.6×1.1×1.6 | 918 | A+B | sửa xe / vá xe: a sidewalk repair spot: a motorbike on its stand, a tyre leaning (the vá xe sign), a foot pump, an open toolbox, a basin of water, the mechanic squatting at the rear wheel, ~2.4 m; paint A = toolbox, B = mechanic |
 | `xeom_queue` | 2.5×1.6×2.0 | 5655 | B | xe ôm: three motorbike-taxi drivers waiting at a corner, two astride their bikes, one sitting sideways, ~2.4 m; paint B = drivers' shirts (no paint A) |
-| `stall_tet_flowers` | 2.6×2.2×1.8 | 1498 | A+B | chợ hoa Tết: a stall of potted yellow chrysanthemums, kumquat trees hung with fruit, a peach-blossom branch in a tall pot, the seller beside them, ~2.4 m; paint A = pots, B = seller |
 | `vendor_ganh_fruit` | 0.7×1.6×1.9 | 2799 | B | gánh trái cây: a woman in a nón lá walking with a shoulder pole, round baskets of pomelos, mangoes and rambutans at both ends, ~1.8 m; paint B = her shirt (no paint A) |
 | `vendor_ganh_flowers` | 0.9×1.6×2.2 | 2768 | B | gánh hoa: a woman in a nón lá walking with a shoulder pole, two baskets of upright flower bunches (roses, lilies, sunflowers, daisies), ~1.8 m; paint B = her shirt (no paint A) |
 | `stall_banhmi` | 1.8×1.9×1.0 | 14000 | — | xe bánh mì: glass-case stainless & wood bread cart with baguettes, fillings, condiment bottles, charcoal brazier & awning, vendor at the push handle, ~1.8 x 2.0 m; paint A = awning, paint B = vendor's shirt |
+| `stall_steamer` | 2.1×1.2×1.5 | 4356 | A+B | quán vỉa hè: a big pot on a honeycomb-charcoal stove, a low table with bowls and plastic stools, the vendor in a nón lá on a stool, ~2 m; paint A = table and stools, paint B = vendor |
+| `stall_che` | 1.5×1.6×1.9 | 7310 | A+B | xe chè: a cart with three stepped rows of jars of coloured sweet soups (pandan, mung bean, red bean, coconut, taro, grass jelly...), an ice box and cups, the vendor behind, ~1.5 m; paint A = cart, B = vendor |
+| `stall_coconut` | 2.3×1.6×1.9 | 6600 | B | xe dừa: a flat wooden hand cart piled with green coconuts and trimmed white ones, a chopping stump, the vendor with a machete raised, ~2 m; paint B = vendor (no paint A) |
+| `stall_fruit` | 1.6×1.2×1.7 | 8700 | A+B | sạp trái cây: a round woven tray on a folding stand with mangoes, dragon fruit and bananas, a basket of pomelos, the vendor in a nón lá on a stool, ~1.6 m; paint A = stool, B = vendor |
+| `stall_banhxeo` | 1.9×1.2×1.8 | 5232 | A+B | bánh xèo / bánh khọt: a long charcoal stove with four small pans of yellow crêpes, a basin of batter, a basket of greens, the vendor on a stool, a low table and two stools, ~2 m; paint A = table and stools, B = vendor |
+| `stall_bun` | 1.7×1.6×1.6 | 6372 | A+B | quán bún riêu / bún: a big broth pot (red-orange with crab foam) on a gas ring, a bench with a tray of noodles, a basket of herbs and bowls, the vendor with a ladle, two stools; paint A = stools, B = vendor |
+| `stall_grill` | 1.6×1.1×1.6 | 6466 | A+B | thịt nướng / bánh tráng nướng: a charcoal grill trough with skewers and toasting rice paper over glowing coals, rising smoke, a tray of skewers, the vendor fanning on a stool, ~2 m; paint A = stool, B = vendor |
+| `stall_coffee` | 1.4×1.1×1.3 | 5838 | A+B | cà phê vỉa hè: a low table with glasses under dripping phin filters, condensed milk can, red tea jug, sidewalk chalkboard, three stools and a seated customer, ~1.4 m; paint A = table and stools, B = customer's shirt |
+| `barber_sidewalk` | 2.6×2.4×2.2 | 2406 | A+B | cắt tóc vỉa hè: a mirror and a small shelf on a wooden frame under a parasol, one old chair, a customer under a white cape, the barber cutting with scissors, ~2.4 m; paint A = chair, B = barber |
+| `moto_parking_row` | 5.4×2.3×2.6 | 5930 | A+B | bãi giữ xe: a row of six parked motorbikes in mixed paints under a tarp on four poles, the attendant on a stool with a ticket pad, ~5.4 x 2.4 m; paint A = tarp, B = attendant |
+| `repair_bike` | 2.6×1.2×1.6 | 1618 | A+B | sửa xe / vá xe: a sidewalk repair spot: a motorbike on its stand, a tyre leaning (the vá xe sign), a foot pump, an open toolbox, a basin of water, the mechanic squatting at the rear wheel, ~2.4 m; paint A = toolbox, B = mechanic |
+| `stall_tet_flowers` | 2.6×1.9×1.8 | 9450 | A+B | chợ hoa Tết: a stall of potted yellow chrysanthemums, kumquat trees hung with fruit, a peach-blossom branch in a tall pot, the seller beside them, ~2.4 m; paint A = pots, B = seller |
 
 ### `trees` — trees.glb.gz, 158.1 kB (6 assets)
 

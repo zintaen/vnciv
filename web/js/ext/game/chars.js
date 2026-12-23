@@ -56,6 +56,7 @@ import {
   prefetchCatalogVehicles,
   registerPoolPruner,
   trimCatalogLru,
+  trueNormals,
 } from "./vehicles_catalog.js";
 
 let env = null; // {fetch, base}
@@ -152,6 +153,7 @@ async function parseGlbRaw(raw, skipTex = !globalThis.document || isCleanQ()) {
   }
   const gltf = await loader.parseAsync(buf, "");
   free(buf);
+  trueNormals(gltf.scene);
   return gltf;
 }
 

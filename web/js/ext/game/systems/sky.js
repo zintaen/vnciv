@@ -18,6 +18,19 @@ export const skipDark = (glsl) => glsl.replaceAll("RE_Direct( directLight,", "if
 export const steadyPcf = (glsl) => glsl.replace(/float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;\s*shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy[\s\S]*?\) \* 0\.2;/,
   `shadow = 0.25 * ( ${[[0.35, 0.85], [-0.85, 0.35], [-0.35, -0.85], [0.85, -0.35]].map(([x, y]) => `texture( shadowMap, vec3( shadowCoord.xy + vec2( ${x}, ${y} ) * radius, shadowCoord.z ) )`).join(" + ")} );`);
 
+/** three's cascaded sun shadow without its loop: a pixel picks its cascade, and takes the next one's too only in the band
+ * where they fade into each other: the same picture. The loop over all three cost a third of the frame's drawing on Metal
+ * (1080p: 25 → 17 ms; 1440p: 34 → 21 ms), however few samples it took. */
+export const oneCascade = (glsl) => glsl.replace(/float shadow = 1\.0;\s*for \( int i = SUN_LIGHT_CASCADES - 1; i >= 0; i -- \) \{[\s\S]*?\breturn shadow;/, () => {
+  const at = (i) => `getShadow( shadowMap, sunLightShadow.shadowMapSize, sunLightShadow.shadowIntensity, sunLightShadow.shadowBias, sunLightShadow.shadowRadius, sunShadowMatrix[ cascadeOffset + ${i} ] * shadowWorldPosition )`;
+  return `int i = viewDepth < sunShadowCascade[ cascadeOffset ].y ? 0 : viewDepth < sunShadowCascade[ cascadeOffset + 1 ].y ? 1 : 2;
+      vec4 cascade = sunShadowCascade[ cascadeOffset + i ];
+      if ( viewDepth >= cascade.y ) return 1.0;
+      float shadow = ${at("i")};
+      if ( viewDepth > cascade.z ) shadow = mix( shadow, i < 2 ? ${at("i + 1")} : 1.0, smoothstep( cascade.z, cascade.y, viewDepth ) );
+      return shadow;`;
+});
+
 /** Exponential Height Fog + Aerial Perspective (Rayleigh cool distance scatter + sun-directional Mie forward scatter),
  *  installed once into Three's fog chunks while strictly preserving scene.fog.near / scene.fog.far on THREE.Fog. */
 let fogInstalled = false;
@@ -28,7 +41,7 @@ function installFog() {
   // never recompiles) and were shaded in full, and faces turned from the sun still took its shadow map's samples
   // (together about a third of a 1080p frame's drawing, which the resolution scaler then paid for in blur)
   ShaderChunk.lights_fragment_begin = skipDark(ShaderChunk.lights_fragment_begin);
-  ShaderChunk.shadowmap_pars_fragment = steadyPcf(ShaderChunk.shadowmap_pars_fragment);
+  ShaderChunk.shadowmap_pars_fragment = oneCascade(steadyPcf(ShaderChunk.shadowmap_pars_fragment));
   ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
   varying float vFogDepth;
   varying vec3 vFogMv;

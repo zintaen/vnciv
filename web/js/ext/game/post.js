@@ -32,8 +32,24 @@ const UP = `uniform sampler2D src; uniform vec2 px; varying vec2 vUv;
     gl_FragColor = vec4(c * 0.25, 1.0);
   }`;
 // Horizon-based GTAO over resolved view-space depth with interleaved gradient noise
-const AO = `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 res; uniform float radius; uniform float py; varying vec2 vUv;
+const AO = `uniform sampler2D tDepth; uniform mat4 proj; uniform mat4 projInv; uniform vec3 uSunView; uniform float uSunUp; uniform vec2 res; uniform float radius; uniform float py; varying vec2 vUv;
   vec3 at(vec2 uv) { float d = texture2D(tDepth, clamp(uv, 0.0005, 0.9995)).x; vec4 p = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+  // screen-space contact shadows (about 1 m along the sun), beside the AO so that its blur takes their dither out too
+  // (drawn at full size in the last pass, unfiltered, the dither stayed: a dot screen on kerbs, black specks in the grass)
+  float contact(vec3 P, vec3 N, float ign) {
+    float z = -P.z, slope = smoothstep(-0.05, 0.18, dot(N, uSunView)), cs = 0.0;
+    if (uSunUp <= 0.01 || z >= 75.0 || slope <= 0.01) return 1.0;
+    for (int i = 0; i < 8; i++) {
+      vec3 rp = P + uSunView * (0.95 * (float(i) + 0.35 + 0.65 * ign) / 8.0);
+      vec4 cl = proj * vec4(rp, 1.0);
+      if (cl.w <= 0.001) break;
+      vec2 suv = (cl.xy / cl.w) * 0.5 + 0.5;
+      if (suv.x <= 0.0 || suv.x >= 1.0 || suv.y <= 0.0 || suv.y >= 1.0) break;
+      float sz = -at(suv).z, delta = -rp.z - sz;
+      if (delta > 0.025 + 0.003 * sz && delta < 0.16 + 0.018 * sz) cs = max(cs, 1.0 - float(i) / 8.0);
+    }
+    return 1.0 - 0.36 * cs * slope * (1.0 - smoothstep(45.0, 75.0, z)) * uSunUp;
+  }
   void main() {
     float d0 = texture2D(tDepth, vUv).x;
     if (d0 >= 1.0) { gl_FragColor = vec4(1.0); return; }
@@ -87,7 +103,7 @@ const AO = `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 res; un
     }
     vis = pow(clamp(vis / 3.0, 0.0, 1.0), 1.15);
     vis = mix(vis, 1.0, smoothstep(180.0, 420.0, -P.z));
-    gl_FragColor = vec4(vec3(vis), 1.0);
+    gl_FragColor = vec4(vis, contact(P, N, n1), 1.0, 1.0);
   }`;
 // separable bilateral depth-aware blur (prevents dark halos across depth discontinuities)
 const AO_BLUR = `uniform sampler2D tAO; uniform sampler2D tDepth; uniform vec2 dir; uniform float near; uniform float far; varying vec2 vUv;
@@ -95,25 +111,37 @@ const AO_BLUR = `uniform sampler2D tAO; uniform sampler2D tDepth; uniform vec2 d
   void main() {
     float d0 = texture2D(tDepth, vUv).x;
     if (d0 >= 1.0) { gl_FragColor = vec4(1.0); return; }
-    float z0 = viewZ(d0), sum = 0.0, wSum = 0.0;
+    float z0 = viewZ(d0), wSum = 0.0; vec2 sum = vec2(0.0);
     float normZ = max(0.18, 0.035 * z0);
     for (int i = -3; i <= 3; i++) {
       vec2 suv = clamp(vUv + dir * float(i), 0.0005, 0.9995);
       float sd = texture2D(tDepth, suv).x;
       float dz = (sd >= 1.0 ? 1e4 : abs(viewZ(sd) - z0)) / normZ;
       float w = exp(-0.18 * float(i * i) - dz * dz * 1.5);
-      sum += texture2D(tAO, suv).r * w;
+      sum += texture2D(tAO, suv).rg * w;
       wSum += w;
     }
-    gl_FragColor = vec4(vec3(sum / max(wSum, 1e-4)), 1.0);
+    gl_FragColor = vec4(sum / max(wSum, 1e-4), 1.0, 1.0);
   }`;
 const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tAO; uniform sampler2D tH2; uniform sampler2D tH4; uniform sampler2D tBloom;
-  uniform mat4 proj; uniform mat4 projInv; uniform vec2 res; uniform vec3 uSunView; uniform float uSunUp; uniform float uDusk;
+  uniform mat4 proj; uniform vec2 res; uniform vec3 uSunView; uniform float uSunUp; uniform float uDusk;
   uniform float useAO; uniform float near; uniform float far; uniform float focus; uniform float dof; uniform float bloom;
   uniform float sat; uniform vec3 balance; uniform float vignette; uniform float tilt; varying vec2 vUv;
   float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
-  vec3 viewP(vec2 uv, float d) { vec4 p = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
   vec3 safeFin(vec3 v) { return vec3(v.r >= 0.0 && v.r < 65000.0 ? v.r : 0.0, v.g >= 0.0 && v.g < 65000.0 ? v.g : 0.0, v.b >= 0.0 && v.b < 65000.0 ? v.b : 0.0); }
+  // the half-size AO at a full-size pixel: its four texels weighed by how near their depth is to the pixel's (plain
+  // stretching drew every kerb and silhouette against its own shade as a two-pixel saw)
+  vec2 aoAt(float z) {
+    vec2 s = vec2(textureSize(tAO, 0)), p = vUv * s - 0.5, f = fract(p), b = floor(p) + 0.5;
+    vec2 sum = vec2(0.0); float wSum = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec2 o = vec2(float(i & 1), float(i >> 1)), uv = (b + o) / s;
+      float dz = (viewZ(texture2D(tDepth, uv).x) - z) / (0.012 * z);
+      float w = mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y) * exp(-min(dz * dz, 12.0)) + 1e-6;
+      sum += texture2D(tAO, uv).rg * w; wSum += w;
+    }
+    return sum / wSum;
+  }
   float fxLuma(vec3 rgb) { vec3 r = max(rgb, 0.0); return dot(r / (1.0 + r), vec3(0.299, 0.587, 0.114)); }
   void main() {
     vec3 c = texture2D(tScene, vUv).rgb;
@@ -172,40 +200,7 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     }
     float d0 = texture2D(tDepth, vUv).x;
     float z = viewZ(d0);
-    if (useAO > 0.5) {
-      float ao = texture2D(tAO, vUv).r;
-      c *= mix(1.0, ao, useAO);
-    }
-    // screen-space contact shadows (~1 m max range along projected sun vector)
-    if (useAO > 0.5 && uSunUp > 0.01 && d0 < 1.0 && z < 75.0) {
-      vec3 P = viewP(vUv, d0);
-      float dx1 = texture2D(tDepth, vUv + vec2(e.x, 0.0)).x, dy1 = texture2D(tDepth, vUv + vec2(0.0, e.y)).x;
-      vec3 N = normalize(cross(viewP(vUv + vec2(e.x, 0.0), dx1) - P, viewP(vUv + vec2(0.0, e.y), dy1) - P));
-      if (dot(N, -P) < 0.0) N = -N;
-      float slope = smoothstep(-0.05, 0.18, dot(N, uSunView));
-      if (slope > 0.01) {
-        float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        float cs = 0.0;
-        for (int i = 0; i < 8; i++) {
-          float t = 0.95 * (float(i) + 0.35 + 0.65 * ign) / 8.0;
-          vec3 rp = P + uSunView * t;
-          vec4 cl = proj * vec4(rp, 1.0);
-          if (cl.w <= 0.001) break;
-          vec2 suv = (cl.xy / cl.w) * 0.5 + 0.5;
-          if (suv.x <= 0.0 || suv.x >= 1.0 || suv.y <= 0.0 || suv.y >= 1.0) break;
-          float sd = texture2D(tDepth, suv).x;
-          if (sd < 1.0) {
-            float sz = viewZ(sd);
-            float delta = -rp.z - sz;
-            float bias = 0.025 + 0.003 * sz;
-            float thick = 0.16 + 0.018 * sz;
-            if (delta > bias && delta < thick) cs = max(cs, 1.0 - float(i) / 8.0);
-          }
-        }
-        float csFade = 1.0 - smoothstep(45.0, 75.0, z);
-        c *= 1.0 - 0.36 * cs * slope * csFade * uSunUp;
-      }
-    }
+    if (useAO > 0.5) { vec2 a = aoAt(z); c *= mix(1.0, a.r, useAO) * a.g; }
     // tilt-shift: blur by distance from the focus (the player) in depth, and toward the top and bottom of the view
     float coc = max(smoothstep(max(focus * 2.5, 90.0), max(focus * 9.0, 420.0), z), smoothstep(focus * 0.3, focus * 0.1, z) * 0.3);
     coc = max(coc, (smoothstep(0.66, 1.0, vUv.y) * 0.8 + smoothstep(0.08, 0.0, vUv.y) * 0.35) * tilt) * dof;
@@ -354,10 +349,11 @@ export function postChain(renderer) {
   let sunSet = false;
   const comp = mat(COMP, {
     tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tAO: { value: aoRT.texture }, tH2: { value: h2.texture }, tH4: { value: h4.texture }, tBloom: { value: b8.texture },
-    proj: { value: new Matrix4() }, projInv: { value: new Matrix4() }, res: { value: new Vector2(1, 1) }, uSunView: { value: new Vector3(0.4, 0.8, 0.3) }, uSunUp: { value: 1 }, uDusk: { value: 0 },
+    proj: { value: new Matrix4() }, res: { value: new Vector2(1, 1) }, uSunView: { value: new Vector3(0.4, 0.8, 0.3) }, uSunUp: { value: 1 }, uDusk: { value: 0 },
     useAO: { value: 0.85 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: 1 }, bloom: { value: 0.6 },
     sat: { value: 0.94 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 },
   });
+  for (const k of ["proj", "uSunView", "uSunUp"]) ao.uniforms[k] = comp.uniforms[k]; // (one value, both passes)
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(quad, cam); };
   const downTo = (src, target, thr = 0) => { down.uniforms.src.value = src.texture; down.uniforms.px.value.set(0.5 / src.width, 0.5 / src.height); down.uniforms.thr.value = thr; pass(down, target); };
   const upTo = (src, target) => { up.uniforms.src.value = src.texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); const a = renderer.autoClear; renderer.autoClear = false; pass(up, target); renderer.autoClear = a; };
@@ -414,6 +410,7 @@ export function postChain(renderer) {
         if (sun) sunWorld.copy(sun.position).normalize();
         comp.uniforms.uSunUp.value = 1 - nf;
       }
+      comp.uniforms.proj.value.copy(camera.projectionMatrix);
       comp.uniforms.uSunView.value.copy(sunWorld).transformDirection(camera.matrixWorldInverse).normalize();
       if (aoRT && aoOn) {
         ao.uniforms.projInv.value.copy(camera.projectionMatrixInverse); ao.uniforms.py.value = camera.projectionMatrix.elements[5];
@@ -426,7 +423,6 @@ export function postChain(renderer) {
       }
       downTo(sceneRT, h2); downTo(h2, h4); downTo(h4, b8, thr); downTo(b8, b16); downTo(b16, b32);
       upTo(b32, b16); upTo(b16, b8);
-      comp.uniforms.proj.value.copy(camera.projectionMatrix); comp.uniforms.projInv.value.copy(camera.projectionMatrixInverse);
       comp.uniforms.near.value = camera.near; comp.uniforms.far.value = camera.far; comp.uniforms.focus.value = Math.max(3, focus);
       pass(comp, null);
       if (labels) { // the labels, sharp, over the chain (no clear, no sky, no second shadow pass)

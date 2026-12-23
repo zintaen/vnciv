@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createDrs } from "./drs.js";
+import { PR_FLOOR, sceneRatio } from "./post.js";
+import { oneCascade, skipDark, steadyPcf } from "./systems/sky.js";
+import { ShaderChunk } from "../../vendor/three/three.module.js";
 
 const run = (drs, n, ms) => { for (let i = 0; i < n; i++) drs.sample(typeof ms === "function" ? ms(drs.scale) : ms); return drs.scale; };
 
@@ -44,4 +47,19 @@ test("drs stays inert when disabled (software GPU)", () => {
   assert.equal(run(drs, 40, 35), 0.92);
   drs.setDisabled(true);
   assert.equal(drs.scale, 1);
+});
+
+test("the scene is never drawn under 0.85 device pixels per CSS pixel, unless the look itself asks for less", () => {
+  assert.equal(sceneRatio(1, 0.72), PR_FLOOR);
+  assert.equal(sceneRatio(1.75, 0.72), 1.26);
+  assert.equal(sceneRatio(0.72, 0.72), 0.72);
+});
+
+test("sky.js's edits of three's shaders still find their text (a new three.js would drop them silently)", () => {
+  const L = ShaderChunk.lights_fragment_begin, S = ShaderChunk.shadowmap_pars_fragment;
+  const lit = skipDark(L), sun = oneCascade(steadyPcf(S));
+  assert.equal(lit.split("if ( directLight.visible ) RE_Direct(").length, L.split("RE_Direct( directLight,").length);
+  assert.ok(lit.includes("dot( geometryNormal, directLight.direction ) > 0.0 ) ? getSunShadow("));
+  assert.ok(steadyPcf(S).includes("shadow = 0.25 * ("));
+  assert.ok(!/for \( int i = SUN_LIGHT_CASCADES/.test(sun) && sun.includes("if ( viewDepth > cascade.z )"));
 });

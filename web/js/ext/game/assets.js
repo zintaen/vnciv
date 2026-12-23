@@ -224,9 +224,11 @@ function kitGltfMat(m) {
   // Convert / wrap glTF PBR MeshStandardMaterial so kitPatch (paintA/paintB, _rm, lodF) + night windows + shade.js twin() work cleanly
   const pbr = m.isMeshStandardMaterial ? m : new MeshStandardMaterial({ color: m.color, vertexColors: true, roughness: 0.8, metalness: 0.0 });
   pbr.vertexColors = true;
-  pbr.userData = { ...pbr.userData, gm: { ...pbr.userData?.gm, kit: KIT_NIGHT, rm: RMU, lamp: LAMPU, lod: LODU, batch: BATCHU }, pbr: { roughness: pbr.roughness ?? 0.8, metalness: pbr.metalness ?? 0.0 } };
+  const paintMap = !!pbr.userData?.paintMap; // (tools/compose/fleet.py: the albedo's alpha says how much of the vertex colour and paint a texel takes)
+  pbr.userData = { ...pbr.userData, gm: { ...pbr.userData?.gm, ...(paintMap ? { paintMap } : {}), kit: KIT_NIGHT, rm: RMU, lamp: LAMPU, lod: LODU, batch: BATCHU }, pbr: { roughness: pbr.roughness ?? 0.8, metalness: pbr.metalness ?? 0.0 } };
   pbr.onBeforeCompile = (s) => {
     kitPatch(s);
+    if (paintMap) s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", "#if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR) || defined(USE_BATCHING_COLOR)\ndiffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, diffuseColor.a);\n#endif\ndiffuseColor.a = 1.0;");
     s.uniforms.uLamps ??= KIT_NIGHT.uLamps;
     const hasVKlV = s.vertexShader.includes("varying float vKl;");
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>${hasVKlV ? "" : "\nvarying float vKl;"}`)
@@ -243,7 +245,7 @@ vKl = 0.0;
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>${hasVKlF ? "" : "\nvarying float vKl;"}${hasULamps ? "" : "\nuniform float uLamps;"}`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }\n#endif");
   };
-  pbr.customProgramCacheKey = () => `kit${pbr.alphaTest ? "|a" : ""}|pbr`;
+  pbr.customProgramCacheKey = () => `kit${pbr.alphaTest ? "|a" : ""}|pbr${paintMap ? "|paint" : ""}`;
   rmBind(pbr);
   preserveGm(pbr);
   track(pbr);

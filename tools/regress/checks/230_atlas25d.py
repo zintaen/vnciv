@@ -104,6 +104,7 @@ CHECKS = [
                               " const occ = countMag();"
                               " L.begin(cam, opt); L.end(); A.requestDraw();"
                               " return { found: true, h: +best.h.toFixed(1), ctrl, facade, occ }; })()")],
-         expect="S.occ.found && S.occ.ctrl.mag > 0 && S.occ.facade.opaque > 0 && S.occ.facade.mag === 0 && S.occ.occ.mag === 0"
+         # (drawn pixels, not magenta ones: the bus has black windows)
+         expect="S.occ.found && S.occ.ctrl.opaque > 0 && S.occ.facade.opaque > 0 && S.occ.facade.mag === 0 && S.occ.occ.opaque === 0"
                 " || (console.log(JSON.stringify(S.occ)), false)"),
 ]

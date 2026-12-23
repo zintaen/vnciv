@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "vehicles2.glb.gz",
-  "bytes": 1142125,
-  "glb_bytes": 2949960,
+  "bytes": 2324957,
+  "glb_bytes": 4909800,
   "assets": [
    "veh_congnong",
    "veh_bagac",
@@ -356,17 +356,17 @@
   "veh_bagac": {
    "pack": "vehicles2",
    "size": [
-    1.16,
-    1.69,
-    2.71
+    1.24,
+    1.64,
+    3.03
    ],
    "min": [
-    -0.58,
-    0.014,
-    -1.332
+    -0.622,
+    0.004,
+    -1.482
    ],
-   "verts": 4800,
-   "tris": 4692,
+   "verts": 14253,
+   "tris": 13450,
    "tint": [
     1,
     2
@@ -375,49 +375,48 @@
    "lights": {
     "head": [
      [
-      0,
-      0.945,
-      0.97
+      -0.002,
+      0.907,
+      1.092
      ]
     ],
     "tail": [
      [
-      0.45,
-      0.6,
-      -1.32
+      0.479,
+      0.573,
+      -1.469
      ],
      [
-      -0.45,
-      0.6,
-      -1.32
+      -0.483,
+      0.573,
+      -1.469
      ]
     ],
     "left": [
      [
-      0.5,
-      0.945,
-      0.97
+      0.532,
+      0.907,
+      1.092
      ],
      [
-      0.5,
-      0.6,
-      -1.32
+      0.532,
+      0.573,
+      -1.469
      ]
     ],
     "right": [
      [
-      -0.5,
-      0.945,
-      0.97
+      -0.536,
+      0.907,
+      1.092
      ],
      [
-      -0.5,
-      0.6,
-      -1.32
+      -0.536,
+      0.573,
+      -1.469
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -439,7 +438,11 @@
      "bagac",
      0
     ]
-   }
+   },
+   "ref": [
+    "trike_ba_gac",
+    "rider"
+   ]
   },
   "veh_brt": {
    "pack": "vehicles2",
@@ -634,17 +637,17 @@
   "veh_courier": {
    "pack": "vehicles2",
    "size": [
-    0.78,
-    1.68,
-    1.83
+    0.75,
+    1.62,
+    1.86
    ],
    "min": [
-    -0.389,
-    0.006,
-    -0.935
+    -0.374,
+    0.0,
+    -0.994
    ],
-   "verts": 1497,
-   "tris": 1426,
+   "verts": 12631,
+   "tris": 10192,
    "tint": [
     1,
     2
@@ -653,44 +656,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.86,
-      0.68
+      0.0,
+      0.824,
+      0.647
      ]
     ],
     "tail": [
      [
-      0,
-      0.64,
-      -0.9
+      0.0,
+      0.611,
+      -0.958
      ]
     ],
     "left": [
      [
-      0.22,
-      0.86,
-      0.68
+      0.212,
+      0.824,
+      0.647
      ],
      [
-      0.22,
-      0.64,
-      -0.9
+      0.212,
+      0.611,
+      -0.958
      ]
     ],
     "right": [
      [
-      -0.22,
-      0.86,
-      0.68
+      -0.211,
+      0.824,
+      0.647
      ],
      [
-      -0.22,
-      0.64,
-      -0.9
+      -0.211,
+      0.611,
+      -0.958
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -716,22 +718,26 @@
      "courier",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_vision",
+    "shipper"
+   ]
   },
   "veh_moto_chicken": {
    "pack": "vehicles2",
    "size": [
-    1.44,
-    1.84,
-    2.02
+    1.47,
+    1.62,
+    1.89
    ],
    "min": [
-    -0.72,
-    0.014,
-    -1.007
+    -0.735,
+    0.0,
+    -1.0
    ],
-   "verts": 5112,
-   "tris": 5002,
+   "verts": 15558,
+   "tris": 13180,
    "tint": [
     1,
     2
@@ -740,44 +746,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.98,
-      0.65
+      0.0,
+      0.85,
+      0.55
      ]
     ],
     "tail": [
      [
-      0,
-      0.86,
-      -0.86
+      0.0,
+      0.745,
+      -0.862
      ]
     ],
     "left": [
      [
-      0.2,
-      0.98,
-      0.65
+      0.204,
+      0.85,
+      0.55
      ],
      [
-      0.2,
-      0.86,
-      -0.86
+      0.204,
+      0.745,
+      -0.862
      ]
     ],
     "right": [
      [
-      -0.2,
-      0.98,
-      0.65
+      -0.204,
+      0.85,
+      0.55
      ],
      [
-      -0.2,
-      0.86,
-      -0.86
+      -0.204,
+      0.745,
+      -0.862
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -805,22 +810,26 @@
      "moto_chicken",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_dream_ii",
+    "man"
+   ]
   },
   "veh_moto_foam": {
    "pack": "vehicles2",
    "size": [
-    1.3,
-    1.91,
-    2.02
+    1.24,
+    1.87,
+    1.89
    ],
    "min": [
-    -0.65,
-    0.014,
-    -1.007
+    -0.62,
+    0.0,
+    -1.0
    ],
-   "verts": 4755,
-   "tris": 4612,
+   "verts": 13432,
+   "tris": 11119,
    "tint": [
     1,
     2
@@ -829,44 +838,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.98,
-      0.65
+      0.0,
+      0.946,
+      0.55
      ]
     ],
     "tail": [
      [
-      0,
-      0.86,
-      -0.86
+      0.0,
+      0.828,
+      -0.862
      ]
     ],
     "left": [
      [
-      0.2,
-      0.98,
-      0.65
+      0.191,
+      0.946,
+      0.55
      ],
      [
-      0.2,
-      0.86,
-      -0.86
+      0.191,
+      0.828,
+      -0.862
      ]
     ],
     "right": [
      [
-      -0.2,
-      0.98,
-      0.65
+      -0.191,
+      0.946,
+      0.55
      ],
      [
-      -0.2,
-      0.86,
-      -0.86
+      -0.191,
+      0.828,
+      -0.862
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -894,22 +902,26 @@
      "moto_foam",
      0
     ]
-   }
+   },
+   "ref": [
+    "yamaha_sirius",
+    "rider"
+   ]
   },
   "veh_moto_kumquat": {
    "pack": "vehicles2",
    "size": [
-    0.97,
-    2.42,
-    2.16
+    0.95,
+    2.26,
+    2.08
    ],
    "min": [
-    -0.495,
-    0.014,
-    -1.176
+    -0.456,
+    0.0,
+    -1.178
    ],
-   "verts": 4195,
-   "tris": 4260,
+   "verts": 17087,
+   "tris": 14059,
    "tint": [
     1,
     2
@@ -918,44 +930,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.945,
-      0.57
+      0.029,
+      0.869,
+      0.503
      ]
     ],
     "tail": [
      [
-      0,
-      0.74,
-      -1.02
+      0.029,
+      0.678,
+      -1.028
      ]
     ],
     "left": [
      [
-      0.12,
-      0.945,
-      0.57
+      0.146,
+      0.869,
+      0.503
      ],
      [
-      0.12,
-      0.74,
-      -1.02
+      0.146,
+      0.678,
+      -1.028
      ]
     ],
     "right": [
      [
-      -0.12,
-      0.945,
-      0.57
+      -0.089,
+      0.869,
+      0.503
      ],
      [
-      -0.12,
-      0.74,
-      -1.02
+      -0.089,
+      0.678,
+      -1.028
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": [
@@ -981,22 +992,26 @@
      "moto_tet",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_wave_alpha",
+    "man"
+   ]
   },
   "veh_moto_peach": {
    "pack": "vehicles2",
    "size": [
-    1.09,
-    2.25,
-    2.06
+    1.05,
+    2.07,
+    2.22
    ],
    "min": [
-    -0.489,
-    0.014,
-    -1.071
+    -0.478,
+    0.0,
+    -1.337
    ],
-   "verts": 4243,
-   "tris": 4204,
+   "verts": 19158,
+   "tris": 13814,
    "tint": [
     1,
     2
@@ -1005,44 +1020,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.945,
-      0.57
+      -0.007,
+      0.857,
+      0.431
      ]
     ],
     "tail": [
      [
-      0,
-      0.74,
-      -1.02
+      -0.007,
+      0.668,
+      -1.282
      ]
     ],
     "left": [
      [
-      0.12,
-      0.945,
-      0.57
+      0.109,
+      0.857,
+      0.431
      ],
      [
-      0.12,
-      0.74,
-      -1.02
+      0.109,
+      0.668,
+      -1.282
      ]
     ],
     "right": [
      [
-      -0.12,
-      0.945,
-      0.57
+      -0.123,
+      0.857,
+      0.431
      ],
      [
-      -0.12,
-      0.74,
-      -1.02
+      -0.123,
+      0.668,
+      -1.282
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": [
@@ -1069,22 +1083,26 @@
      "moto_tet",
      1
     ]
-   }
+   },
+   "ref": [
+    "honda_dream_ii",
+    "office"
+   ]
   },
   "veh_rain_scooter": {
    "pack": "vehicles2",
    "size": [
-    1.0,
-    1.93,
-    1.81
+    0.94,
+    1.76,
+    1.86
    ],
    "min": [
-    -0.5,
-    0.006,
-    -0.912
+    -0.454,
+    0.0,
+    -0.994
    ],
-   "verts": 1580,
-   "tris": 1510,
+   "verts": 13157,
+   "tris": 11032,
    "tint": [
     1,
     2
@@ -1093,44 +1111,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.86,
-      0.68
+      0.016,
+      0.779,
+      0.642
      ]
     ],
     "tail": [
      [
-      0,
-      0.64,
-      -0.9
+      0.016,
+      0.578,
+      -0.982
      ]
     ],
     "left": [
      [
-      0.22,
-      0.86,
-      0.68
+      0.223,
+      0.779,
+      0.642
      ],
      [
-      0.22,
-      0.64,
-      -0.9
+      0.223,
+      0.578,
+      -0.982
      ]
     ],
     "right": [
      [
-      -0.22,
-      0.86,
-      0.68
+      -0.191,
+      0.779,
+      0.642
      ],
      [
-      -0.22,
-      0.64,
-      -0.9
+      -0.191,
+      0.578,
+      -0.982
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -1153,22 +1170,26 @@
      "rain_bike",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_vision",
+    "rider"
+   ]
   },
   "veh_ridehail": {
    "pack": "vehicles2",
    "size": [
-    0.78,
+    0.75,
     1.68,
-    1.81
+    1.86
    ],
    "min": [
-    -0.389,
-    0.006,
-    -0.912
+    -0.374,
+    0.0,
+    -0.994
    ],
-   "verts": 2032,
-   "tris": 1760,
+   "verts": 16238,
+   "tris": 13592,
    "tint": [
     1,
     2
@@ -1177,44 +1198,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.86,
-      0.68
+      0.0,
+      0.854,
+      0.642
      ]
     ],
     "tail": [
      [
-      0,
-      0.64,
-      -0.9
+      0.0,
+      0.634,
+      -0.982
      ]
     ],
     "left": [
      [
-      0.22,
-      0.86,
-      0.68
+      0.212,
+      0.854,
+      0.642
      ],
      [
-      0.22,
-      0.64,
-      -0.9
+      0.212,
+      0.634,
+      -0.982
      ]
     ],
     "right": [
      [
-      -0.22,
-      0.86,
-      0.68
+      -0.211,
+      0.854,
+      0.642
      ],
      [
-      -0.22,
-      0.64,
-      -0.9
+      -0.211,
+      0.634,
+      -0.982
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -1234,22 +1254,27 @@
      "ridehail",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_vision",
+    "xeom_driver",
+    "office_f"
+   ]
   },
   "veh_schoolbus": {
    "pack": "vehicles2",
    "size": [
-    2.72,
-    2.94,
-    7.8
+    2.33,
+    3.17,
+    8.61
    ],
    "min": [
-    -1.36,
-    -0.0,
-    -3.844
+    -1.167,
+    0.0,
+    -4.3
    ],
-   "verts": 1484,
-   "tris": 1048,
+   "verts": 5723,
+   "tris": 5686,
    "tint": [
     1
    ],
@@ -1257,54 +1282,53 @@
    "lights": {
     "head": [
      [
-      0.85,
-      0.75,
-      3.77
+      0.726,
+      0.809,
+      4.105
      ],
      [
-      -0.85,
-      0.75,
-      3.77
+      -0.73,
+      0.809,
+      4.105
      ]
     ],
     "tail": [
      [
-      0.95,
-      0.9,
-      -3.77
+      0.812,
+      0.97,
+      -4.218
      ],
      [
-      -0.95,
-      0.9,
-      -3.77
+      -0.816,
+      0.97,
+      -4.218
      ]
     ],
     "left": [
      [
-      1.1,
-      0.75,
-      3.77
+      0.94,
+      0.809,
+      4.105
      ],
      [
-      1.1,
-      0.9,
-      -3.77
+      0.94,
+      0.97,
+      -4.218
      ]
     ],
     "right": [
      [
-      -1.1,
-      0.75,
-      3.77
+      -0.944,
+      0.809,
+      4.105
      ],
      [
-      -1.1,
-      0.9,
-      -3.77
+      -0.944,
+      0.97,
+      -4.218
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -1346,7 +1370,10 @@
      "schoolbus",
      0
     ]
-   }
+   },
+   "ref": [
+    "bus_isuzu_samco"
+   ]
   },
   "veh_xebo": {
    "pack": "vehicles2",
@@ -1408,17 +1435,17 @@
   "veh_xeom": {
    "pack": "vehicles2",
    "size": [
-    0.68,
-    1.67,
-    2.02
+    0.75,
+    1.65,
+    1.86
    ],
    "min": [
-    -0.342,
-    0.014,
-    -1.007
+    -0.375,
+    0.0,
+    -0.976
    ],
-   "verts": 5129,
-   "tris": 4714,
+   "verts": 15491,
+   "tris": 13604,
    "tint": [
     1,
     2
@@ -1427,44 +1454,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.63
+      0.002,
+      0.94,
+      0.531
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      0.002,
+      0.747,
+      -0.951
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.63
+      0.146,
+      0.94,
+      0.531
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.146,
+      0.747,
+      -0.951
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.63
+      -0.141,
+      0.94,
+      0.531
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.141,
+      0.747,
+      -0.951
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -1485,7 +1511,12 @@
      "xeom",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_dream_ii",
+    "xeom_driver",
+    "woman"
+   ]
   }
  },
  "lod": {
@@ -1500,7 +1531,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 640,
      "verts": 751,
-     "bytes": 1142125,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
@@ -1508,7 +1539,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 320,
      "verts": 425,
-     "bytes": 780112,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
@@ -1516,7 +1547,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 144,
      "verts": 254,
-     "bytes": 405814,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
@@ -1524,7 +1555,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 132,
      "verts": 236,
-     "bytes": 217092,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1540,7 +1571,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 888,
      "verts": 1308,
-     "bytes": 1142125,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
@@ -1548,7 +1579,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 444,
      "verts": 806,
-     "bytes": 780112,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
@@ -1556,7 +1587,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 408,
      "verts": 734,
-     "bytes": 405814,
+     "bytes": 651094,
      "screen": 0.04
     }
    ]
@@ -1572,7 +1603,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 16000,
      "verts": 19888,
-     "bytes": 1142125,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
@@ -1580,7 +1611,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 7999,
      "verts": 11227,
-     "bytes": 780112,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
@@ -1588,7 +1619,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 3199,
      "verts": 5049,
-     "bytes": 405814,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
@@ -1596,7 +1627,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 1175,
      "verts": 2273,
-     "bytes": 217092,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1612,7 +1643,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 620,
      "verts": 625,
-     "bytes": 1142125,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
@@ -1620,7 +1651,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 310,
      "verts": 474,
-     "bytes": 780112,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
@@ -1628,7 +1659,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 180,
      "verts": 246,
-     "bytes": 405814,
+     "bytes": 651094,
      "screen": 0.04
     }
    ]
@@ -1644,7 +1675,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 388,
      "verts": 429,
-     "bytes": 1142125,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
@@ -1652,7 +1683,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 194,
      "verts": 341,
-     "bytes": 780112,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
@@ -1660,7 +1691,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 132,
      "verts": 232,
-     "bytes": 405814,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
@@ -1668,7 +1699,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 84,
      "verts": 136,
-     "bytes": 217092,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1684,7 +1715,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 818,
      "verts": 804,
-     "bytes": 1142125,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
@@ -1692,7 +1723,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 408,
      "verts": 577,
-     "bytes": 780112,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
@@ -1700,7 +1731,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 252,
      "verts": 453,
-     "bytes": 405814,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
@@ -1708,7 +1739,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 204,
      "verts": 376,
-     "bytes": 217092,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1717,38 +1748,38 @@
    "pack": "vehicles2",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.511,
+   "radius": 1.654,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 4692,
-     "verts": 4800,
-     "bytes": 1142125,
+     "tris": 13450,
+     "verts": 14253,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 2346,
-     "verts": 3086,
-     "bytes": 780112,
+     "tris": 7932,
+     "verts": 7358,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 938,
-     "verts": 1670,
-     "bytes": 405814,
+     "tris": 4446,
+     "verts": 3699,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 480,
-     "verts": 1066,
-     "bytes": 217092,
+     "tris": 2284,
+     "verts": 1810,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1764,7 +1795,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 1180,
      "verts": 1743,
-     "bytes": 1142125,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
@@ -1772,7 +1803,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 590,
      "verts": 947,
-     "bytes": 780112,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
@@ -1780,7 +1811,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 372,
      "verts": 632,
-     "bytes": 405814,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
@@ -1788,7 +1819,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 216,
      "verts": 373,
-     "bytes": 217092,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1804,7 +1835,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 4052,
      "verts": 4451,
-     "bytes": 1142125,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
@@ -1812,7 +1843,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 2026,
      "verts": 2765,
-     "bytes": 780112,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
@@ -1820,7 +1851,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 810,
      "verts": 1576,
-     "bytes": 405814,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
@@ -1828,7 +1859,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 612,
      "verts": 1314,
-     "bytes": 217092,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1837,38 +1868,38 @@
    "pack": "vehicles2",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.144,
+   "radius": 1.119,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 1426,
-     "verts": 1497,
-     "bytes": 1142125,
+     "tris": 10192,
+     "verts": 12631,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 712,
-     "verts": 1017,
-     "bytes": 780112,
+     "tris": 5077,
+     "verts": 5873,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 312,
-     "verts": 615,
-     "bytes": 405814,
+     "tris": 2483,
+     "verts": 2560,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 216,
-     "verts": 421,
-     "bytes": 217092,
+     "tris": 1077,
+     "verts": 948,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1877,38 +1908,38 @@
    "pack": "vehicles2",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.256,
+   "radius": 1.121,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 5002,
-     "verts": 5112,
-     "bytes": 1142125,
+     "tris": 13180,
+     "verts": 15558,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 2500,
-     "verts": 3342,
-     "bytes": 780112,
+     "tris": 7180,
+     "verts": 8353,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 1000,
-     "verts": 1894,
-     "bytes": 405814,
+     "tris": 3880,
+     "verts": 4294,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 432,
-     "verts": 838,
-     "bytes": 217092,
+     "tris": 1822,
+     "verts": 2103,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1917,38 +1948,38 @@
    "pack": "vehicles2",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.44,
+   "radius": 1.397,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 4612,
-     "verts": 4755,
-     "bytes": 1142125,
+     "tris": 11119,
+     "verts": 13432,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 2306,
-     "verts": 3124,
-     "bytes": 780112,
+     "tris": 5567,
+     "verts": 6504,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 922,
-     "verts": 1754,
-     "bytes": 405814,
+     "tris": 2807,
+     "verts": 3002,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 480,
-     "verts": 1041,
-     "bytes": 217092,
+     "tris": 1277,
+     "verts": 1244,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1957,38 +1988,38 @@
    "pack": "vehicles2",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.458,
+   "radius": 1.413,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 4260,
-     "verts": 4195,
-     "bytes": 1142125,
+     "tris": 14059,
+     "verts": 17087,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 2130,
-     "verts": 3046,
-     "bytes": 780112,
+     "tris": 7739,
+     "verts": 9918,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 852,
-     "verts": 1391,
-     "bytes": 405814,
+     "tris": 4251,
+     "verts": 5586,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 336,
-     "verts": 707,
-     "bytes": 217092,
+     "tris": 2145,
+     "verts": 2923,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -1997,38 +2028,38 @@
    "pack": "vehicles2",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.49,
+   "radius": 1.528,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 4204,
-     "verts": 4243,
-     "bytes": 1142125,
+     "tris": 13814,
+     "verts": 19158,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 2102,
-     "verts": 2678,
-     "bytes": 780112,
+     "tris": 7630,
+     "verts": 11258,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 840,
-     "verts": 1606,
-     "bytes": 405814,
+     "tris": 4178,
+     "verts": 6427,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 360,
-     "verts": 768,
-     "bytes": 217092,
+     "tris": 2101,
+     "verts": 3417,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -2037,38 +2068,38 @@
    "pack": "vehicles2",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.226,
+   "radius": 1.166,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 1510,
-     "verts": 1580,
-     "bytes": 1142125,
+     "tris": 11032,
+     "verts": 13157,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 754,
-     "verts": 1019,
-     "bytes": 780112,
+     "tris": 5671,
+     "verts": 6224,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 312,
-     "verts": 598,
-     "bytes": 405814,
+     "tris": 2867,
+     "verts": 2807,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 228,
-     "verts": 436,
-     "bytes": 217092,
+     "tris": 1315,
+     "verts": 1092,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -2077,38 +2108,38 @@
    "pack": "vehicles2",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.135,
+   "radius": 1.138,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 1760,
-     "verts": 2032,
-     "bytes": 1142125,
+     "tris": 13592,
+     "verts": 16238,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 880,
-     "verts": 1305,
-     "bytes": 780112,
+     "tris": 6777,
+     "verts": 7671,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 352,
-     "verts": 724,
-     "bytes": 405814,
+     "tris": 3230,
+     "verts": 3277,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 216,
-     "verts": 464,
-     "bytes": 217092,
+     "tris": 1350,
+     "verts": 1221,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -2117,38 +2148,38 @@
    "pack": "vehicles2",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 4.167,
+   "radius": 4.549,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 1048,
-     "verts": 1484,
-     "bytes": 1142125,
+     "tris": 5686,
+     "verts": 5723,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 528,
-     "verts": 833,
-     "bytes": 780112,
+     "tris": 3192,
+     "verts": 3286,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 360,
-     "verts": 603,
-     "bytes": 405814,
+     "tris": 1670,
+     "verts": 1728,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 228,
-     "verts": 402,
-     "bytes": 217092,
+     "tris": 795,
+     "verts": 786,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -2164,7 +2195,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 3302,
      "verts": 4024,
-     "bytes": 1142125,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
@@ -2172,7 +2203,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 1650,
      "verts": 2303,
-     "bytes": 780112,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
@@ -2180,7 +2211,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 732,
      "verts": 1602,
-     "bytes": 405814,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
@@ -2188,7 +2219,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 672,
      "verts": 1493,
-     "bytes": 217092,
+     "bytes": 311360,
      "screen": 0
     }
    ]
@@ -2197,38 +2228,38 @@
    "pack": "vehicles2",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.208,
+   "radius": 1.122,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 4714,
-     "verts": 5129,
-     "bytes": 1142125,
+     "tris": 13604,
+     "verts": 15491,
+     "bytes": 2324957,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 2356,
-     "verts": 3329,
-     "bytes": 780112,
+     "tris": 6766,
+     "verts": 7666,
+     "bytes": 1301740,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 948,
-     "verts": 1961,
-     "bytes": 405814,
+     "tris": 3235,
+     "verts": 3278,
+     "bytes": 651094,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 432,
-     "verts": 989,
-     "bytes": 217092,
+     "tris": 1349,
+     "verts": 1330,
+     "bytes": 311360,
      "screen": 0
     }
    ]

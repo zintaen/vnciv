@@ -1,5 +1,5 @@
-"""KTX2 (Basis ETC1S) twins of the game's largest WebP textures: the ground layer arrays, the leaf atlas and the
-landmark detail atlas. The game uploads them compressed (ASTC / BC7 / ETC2 / BC1 on the GPU, 0.5-1 byte a texel in
+"""KTX2 (Basis ETC1S) twins of the game's largest WebP textures: the ground layer arrays, the leaf atlas, the everyday vehicles' and
+people's sheets and the landmark detail atlas. The game uploads them compressed (ASTC / BC7 / ETC2 / BC1 on the GPU, 0.5-1 byte a texel in
 place of 4) where the page and the browser allow the Basis transcoder (world/ktx2.js), else the WebP files as before.
 
   npm i --prefix X ktx2-encoder@0.6.0      # the same pinned encoder as tools/game_textures.py
@@ -82,6 +82,11 @@ def jobs(tmp: Path):
         yield f"trim_{sheet}_albedo.ktx2", [rgba(f"trim_{sheet}_albedo.webp")], ALBEDO
         yield f"trim_{sheet}_normal.ktx2", [rgba(f"trim_{sheet}_normal.webp")], NORMAL
         yield f"trim_{sheet}_orm.ktx2", [rgba(f"trim_{sheet}_orm.webp")], ORM
+    for sheet in ("fleet", "folk"):  # the everyday vehicles and people (tools/compose/fleet.py; albedo alpha = how much paint)
+        im = Image.open(TEX / f"{sheet}_albedo.webp").convert("RGBA")
+        im.thumbnail((2560, 2560), Image.LANCZOS)  # (the encoder runs out of memory above; these are seen from 34 m on)
+        yield f"{sheet}_albedo.ktx2", [np.asarray(im)], ALBEDO
+        yield f"{sheet}_orm.ktx2", [rgba(f"{sheet}_orm.webp")], ORM
     for wp in sorted(TEX.glob("hero_*_albedo.webp")):  # 1024x1024 hero entity PBR maps (glTF flipY=false parity)
         stem = wp.stem.removesuffix("_albedo")
         yield f"{stem}_albedo.ktx2", [rgba(f"{stem}_albedo.webp")], ALBEDO

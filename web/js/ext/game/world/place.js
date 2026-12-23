@@ -102,11 +102,16 @@ export function surfaceRail(rows, hitBuilding) {
 // --- one occupancy of the ground -------------------------------------------------------------------------------------
 /** Footprint radii (m) of a street tree's trunk at its foot and of a power pole or lamp post. */
 export const TRUNK_R = 0.35, POST_R = 0.2;
-/** A body W m wide and L m long (along heading h, radians from east) at (x, y) as discs [x, y, r] down its long axis. */
-export function bodyDiscs(x, y, h, W, L) {
+/** A body W m wide and L m long (along heading h, radians from east) at (x, y) as discs [x, y, r] down its long axis;
+ *  corners: with a small one in each corner too, which stand 0.2 W out of the others. */
+export function bodyDiscs(x, y, h, W, L, corners = false) {
   const long = L >= W, r = (long ? W : L) / 2, n = Math.max(1, Math.ceil((long ? L : W) / (2 * r))), sp = n > 1 ? ((long ? L : W) - 2 * r) / (n - 1) : 0;
   const ux = long ? Math.cos(h) : -Math.sin(h), uy = long ? Math.sin(h) : Math.cos(h), out = [];
   for (let i = 0; i < n; i++) { const t = (i - (n - 1) / 2) * sp; out.push([x + ux * t, y + uy * t, r]); }
+  if (corners) for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    const q = 0.3 * r, c = Math.cos(h), s = Math.sin(h), f = a * (L / 2 - q), l = b * (W / 2 - q);
+    out.push([x + c * f - s * l, y + s * f + c * l, q]);
+  }
   return out;
 }
 /**

@@ -14,7 +14,7 @@ import { createReputationState, recordSocialAction } from "./reputation.js";
 import {
   createPursuitState, stepPursuit, getPursuitRenderList, nearestRoadPoint, computeSirenState, computeBeaconState,
 } from "./pursuit.js";
-import { createEmsState, stepEms, getEmsVehicles, getEmsSirenState } from "./ems.js";
+import { createEmsState, stepEms, takeAmbulance, getEmsVehicles, getEmsSirenState } from "./ems.js";
 export { getEmsVehicles, getEmsSirenState };
 
 export const PROMOTE_R = 40;
@@ -88,6 +88,12 @@ export function createSocialWorld({ region = "north", hospitalPos = { x: 120, y:
 /** Return active 3-4 star police pursuit vehicle descriptors for 3D rendering. */
 export function getPursuitVehicles(world, nowMs = 0) {
   return getPursuitRenderList(world?.pursuit, nowMs);
+}
+
+/** The player takes responder u (getPursuitVehicles, getEmsVehicles): it is no longer the police's or the ambulance's. */
+export function takeResponder(world, u, now = 0) {
+  if (u.role === "ambulance") takeAmbulance(world.ems, now);
+  else world.pursuit?.units?.delete(u.id);
 }
 
 /** Return current spatial siren state (`active`, `audible`, `closestDist`, `gain`, `emitters`) for M4 audio. */
@@ -808,7 +814,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       continue;
     }
 
-    const inEnclosedCar = !!(player.vehicleEnclosed || player.vehicleKind === "sedan" || player.vehicleKind === "suv" || player.vehicleKind === "bus");
+    const inEnclosedCar = !!(player.vehicleEnclosed || player.vehicleKind === "sedan" || player.vehicleKind === "suv" || player.vehicleKind === "ambulance" || player.vehicleKind === "bus");
     if (inEnclosedCar) {
       npc.attack = null;
       const distP = Math.hypot(player.x - npc.x, player.y - npc.y);

@@ -50,6 +50,7 @@ const VEHICLE_PROMPT = {
   underbone: "Get on the motorbike",
   sedan: "Get in the car",
   suv: "Get in the car",
+  ambulance: "Get in the ambulance",
   bus: "Board the bus",
 };
 // swimming (the reference's, measured on its own player state): the feet 1.25 m under the water's surface; the body eases
@@ -779,6 +780,8 @@ class Session {
       this.swim = wl != null;
       this.sink = (this.sink || 0) + ((this.swim ? 1 : 0) - (this.sink || 0)) * (1 - Math.exp(-dt / SWIM_EASE));
       if (this.sink < 1e-3) this.sink = 0; else g += (this.wl - SWIM_D - g) * this.sink;
+      this.fall = fg === undefined ? L.stepDown(this.fall, this.px, this.py, g, dt) : null; // (off a quay or a kerb: down as a body falls)
+      if (this.fall) g = this.fall.z;
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
       this.made = moved;
       if (this.swim && !this._wasSwim) { this.world?.splash?.(this.px, this.py, 1.35); this._swimRipT = 0; }
@@ -886,31 +889,27 @@ class Session {
         if (!(dt > 0) || Math.hypot(P[0] - tx, P[1] - py, P[2] - ty) > 25) P.splice(0, 3, tx, py, ty);
         else { const k = 1 - Math.exp(-dt / L.CAM_LAG); P[0] += (tx - P[0]) * k; P[1] += (py - P[1]) * k; P[2] += (ty - P[2]) * k; }
         const lx = P[0] - tx, ly = P[1] - py, lz = P[2] - ty;
-        let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist * (1 - (1 - SWIM_CAM) * (this.sink || 0)), pit = this.pitch, arm = 1, len = want;
-        let ex = 0, ey = 0, ez = 0;
+        const want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist * (1 - (1 - SWIM_CAM) * (this.sink || 0));
         const hz = (this.funZ || 0) + this.world.surface(this.px, this.py) - this.world.ground(this.px, this.py); // (fun mode: on a roof or in the air, the arm starts at the head; roofs are measured from the ground, a road lies 0.3 m under it, a bridge's deck far over it)
-        const cast = (p) => {
+        let ex = 0, ey = 0, ez = 0, len = want;
+        /** The arm at pitch p, swung w round the player → the metres of it clear of the buildings (m metres past its end and round it). */
+        const cast = (p, w, m = 0.3, step = 0.25) => {
           const c = Math.cos(p) * want;
-          ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(p) * want; len = Math.hypot(ex, ey, ez);
-          const q = 1 + 0.3 / len; // (seen 0.3 m past its end, every 0.25 m and 0.3 m round: never on a wall's face, nor behind a corner or an eave)
-          const r = B.ray(tx, py, L.CAM.aim + hz, tx + ex * q, py + ey * q, L.CAM.aim + hz + ez * q, 0.25, 0.3);
-          arm = r < 1 ? Math.min(0.999, r * q) : 1;
-          return arm * len >= Math.min(len, 6);
+          ex = lx - Math.sin(this.yaw + w) * c; ey = ly - Math.cos(this.yaw + w) * c; ez = lz + Math.sin(p) * want; len = Math.hypot(ex, ey, ez);
+          const q = 1 + m / len, r = B.ray(tx, py, L.CAM.aim + hz, tx + ex * q, py + ey * q, L.CAM.aim + hz + ez * q, step, m, m < 0.3 ? m : 0.8); // (a cone, 0.8 m wide of the tip: a corner that comes in from the side is seen before it is there)
+          return r < 1 ? Math.max(0, r * (len + m) - m) : Infinity;
         };
-        // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens: the least rise that clears
-        // (0.05 rad steps, then halved 4 times: a rise that follows the wall's edge smoothly, not in 0.7 m steps); it rises at
-        // once and settles back gently (~0.25 s), so an edge at the arm's tip no longer flips it each frame
-        while (!cast(pit) && pit < 1.5) pit = Math.min(1.5, pit + 0.05); // (nearly straight down from the whole arm, before the arm shortens to the hat)
-        if (pit > this.pitch && pit < 1.5) {
-          let lo = Math.max(this.pitch, pit - 0.05);
-          for (let i = 0; i < 4; i++) { const m = (lo + pit) / 2; if (cast(m)) pit = m; else lo = m; }
-          cast(pit);
-        }
-        const up = pit - this.pitch, u0 = this.camUp ?? up; // (the rise over the player's own pitch: a drag still turns at once)
-        this.camUp = up >= u0 || !(dt > 0) ? up : u0 + (up - u0) * Math.min(1, dt * 4);
-        if (this.camUp !== up) cast(this.pitch + this.camUp);
-        const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
-        const f0 = this.camF ?? f; this.camF = f < f0 ? f : f0 + (f - f0) * Math.min(1, dt * 4); // (in at once, out gently)
+        // a wall behind: a little steeper, swung a little along the wall, a shorter arm: the least of the three together
+        // (logic.js fitArm), eased to; the arm shortens to 0.3 m off a wall within ~0.1 s and at once to 0.1 m, so it is never in one
+        const cur = this.camArm, snap = !cur || !(dt > 0), to = L.fitArm(cast, this.pitch, Math.min(want, 6), cur);
+        // (eased twice, the goal and then the arm: it starts and stops softly, whatever the goal does from frame to frame)
+        const ke = snap ? 1 : 1 - Math.exp(-dt * 8), soft = (a, b, k) => a + (b - a) * k;
+        const g0 = snap ? to[0] : soft(cur[2], to[0], ke), g1 = snap ? to[1] : soft(cur[3], to[1], ke);
+        this.camArm = snap ? [...to, ...to] : [soft(cur[0], g0, ke), soft(cur[1], g1, ke), g0, g1];
+        const [au, aw] = this.camArm, share = (m) => { const c = cast(this.pitch + au, aw, m, 0.05); return c < len ? Math.max(0.2, c) / len : 1; }, f = share(0.3); // (the share of the arm left clear of the walls)
+        const F = snap || this.camF === undefined ? [f, f] : [soft(this.camFg ?? f, f, 1 - Math.exp(-dt * (f < this.camF ? 25 : 5)))]; this.camFg = F[0]; // (in fast, out gently)
+        this.camF = F[1] ?? Math.min(share(0.1), soft(this.camF, F[0], 1 - Math.exp(-dt * (F[0] < this.camF ? 25 : 5))));
+        this.me.visible = len * this.camF > 0.65; // (closer, the figure would fill the view)
         this.camD = len * this.camF;
         this.world.camera.position.set(tx + ex * this.camF, ty + ez * this.camF, tz - ey * this.camF);
         this.world.camera.lookAt(tx, ty, tz);

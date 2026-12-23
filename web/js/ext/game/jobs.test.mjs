@@ -119,6 +119,16 @@ const mockScene = {
   assert.equal(gs.get().vnd, GS.DEFAULT_VND + offer.rewardVnd);
 }
 
+// 3b. only the food job has a time limit (owner 2026-12-23): the others run as long as the ride takes, and show no timer
+for (const [kind, vehKind] of [["xe_om", "underbone"], ["xichlo_tour", "xichlo"]]) {
+  const mgr = J.createJobManager({}), offer = J.buildJobOffer(kind, { C: mockScene, px: 0, py: 0, now: 1000 });
+  assert.ok(!("deadlineMs" in offer) && !("durationMs" in offer), kind);
+  mgr.accept(offer, { px: offer.pickup.x, py: offer.pickup.y, vehKind, now: 1000 });
+  mgr.step({ px: 500, py: 500, vehKind, now: 1000 + 86400000 });
+  assert.equal(mgr.getState().phase, "active", `${kind} a day later`);
+  assert.equal(J.formatJobStatus(mgr.getState(), 0, 0, 1000 + 86400000).remainingS, null);
+}
+
 // 4. formatVnd re-export for features/jobs.js
 assert.equal(typeof J.formatVnd, "function");
 assert.match(J.formatVnd(45000), /45[.,]000 VNĐ/);

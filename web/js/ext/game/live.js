@@ -78,6 +78,10 @@ const VN_CATALOG_CORE = [
 ];
 
 /** Curated Vietnam Flagship + Wave-2 catalog roster grouped by legacy gameplay class/variant (validated against manifest.json). */
+/** The ambulance's model, and the plain van that stands in for it (the add-on bar and signs: chars.js) until it is in the store. */
+const AMBULANCE_MODELS = ["car_ford_transit_ambulance", "car_ford_transit"];
+/** Those with a siren and beacons of their own (doHorn toggles them). */
+const SIRENS = new Set(["ambulance", "police", "police_moto"]);
 const VN_CATALOG_ROSTER = {
   scooter: ["honda_vision", "honda_sh", "moto_vinfast_klara_s", "moto_vespa_sprint", "honda_lead", "honda_airblade", "yamaha_nvx"],
   escooter: ["moto_vinfast_klara_s", "honda_vision"],
@@ -636,7 +640,7 @@ export function createLive(S) {
   };
   const liveTrafficIds = new Set();
   const pursuitEntries = new Map();
-  let car = null, jobPassenger = null, world = null, C = null, gen = 0, npcOverrides = null, extraObstaclesFn = null;
+  let car = null, carStill = 0, ambulance = null, jobPassenger = null, world = null, C = null, gen = 0, npcOverrides = null, extraObstaclesFn = null;
   const hiddenAgents = new Map(); // stolen AI traffic ids -> expiry timestamp ms
   const catalogPending = new Set();
 
@@ -675,7 +679,7 @@ export function createLive(S) {
     } else if (v === "police_moto") {
       list = ["honda_wave_alpha", "honda_vision"];
     } else if (v === "ambulance") {
-      list = ["car_mitsu_xpander", "car_toyota_fortuner"];
+      list = AMBULANCE_MODELS.filter((id) => vehicles[id]).slice(0, 1);
     } else if (v && VN_CATALOG_ROSTER[v]) {
       list = VN_CATALOG_ROSTER[v];
       maxSlots = v === "escooter" ? 1 : 2;
@@ -692,6 +696,8 @@ export function createLive(S) {
     return picked;
   }
 
+  /** The rigged base model a kind is drawn with while its catalog model loads. */
+  const baseModel = (kind) => (vehicleIds().includes(kind) ? kind : kind === "ambulance" ? "suv" : KINDS[kind]?.bike ? "bicycle" : "sedan");
   function pickCatalogId({ kind = "scooter", variant = null, livery = null, seed = 0 } = {}) {
     const man = catalogManifest();
     if (!man?.vehicles || isCleanMode()) return null;
@@ -890,7 +896,7 @@ export function createLive(S) {
     clearBadgeCache();
     prunePaintedCache();
     catalogPending.clear();
-    sim?.close(); sim = null; graph = null; parked = []; docked = []; parkedAt = null; mine = null; hiddenAgents.clear(); extraObstaclesFn = null;
+    sim?.close(); sim = null; graph = null; parked = []; docked = []; parkedAt = null; mine = null; hiddenAgents.clear(); extraObstaclesFn = null; ambulance = null;
     world?.setTraffic?.(null); world?.setRide?.(null);
     world = null; C = null; // (the released scene is not kept alive by these closures: mode.release)
   }
@@ -945,8 +951,10 @@ export function createLive(S) {
       // (the ridden body grown by how far it moves in one of the sim's fixed steps: the sim sees it only at its steps, and a
       // bicycle backing off a bump drove into a motorbike's path between two of them)
       const baseObst = car ? { x: car.st.x, y: car.st.y, v: car.st.v, r: Math.max(KINDS[car.st.kind].r, BODY_L / 2) + Math.abs(car.st.v) * SIM_DT } : { x: S.px, y: S.py, v: 0, r: 0.6 };
+      carStill = car && Math.abs(car.st.v) < 0.1 ? carStill + dt : 0; // (the player's vehicle standing in the road over 4 s: gone round like one left there)
+      const own = carStill > 4 && BODY[car.st.kind] ? bodyDiscs(car.st.x, car.st.y, car.st.h, BODY[car.st.kind][1], BODY[car.st.kind][0], true).map(([x, y, r]) => ({ x, y, v: 0, r, pass: true })) : [baseObst];
       const extraObst = extraObstaclesFn ? extraObstaclesFn() : [];
-      const obst = [baseObst, ...(world.crossers?.() || []), ...(Array.isArray(extraObst) ? extraObst : []), ...strays()];
+      const obst = [...own, ...(world.crossers?.() || []), ...(Array.isArray(extraObst) ? extraObst : []), ...strays()];
       sim.advance(Date.now() / 1000, 6, obst); // (a joining view catches up in slices of a few ms)
       nearAgents.length = 0;
       const nowMs = Date.now();
@@ -963,7 +971,7 @@ export function createLive(S) {
       S.stats.simMs = (S.stats.simMs || 0) * 0.95 + (performance.now() - c0) * 0.05; // (main-thread traffic ms per frame)
       const parkClean = world.lodTier === "clean" || charQuality() === "clean";
       const parkStep = parkClean ? 90 : 300;
-      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > parkStep) {
+      if (!parkedAt || (Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > parkStep && !S.livingData?.mountSeq)) { // (not under someone getting on one)
         parkedAt = [S.px, S.py];
         parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: parkClean ? 110 : 260, cap: parkClean ? 48 : 120, ok: (x, y) => !world.block.hit(x, y, 1.2), space: world.space, size: (k) => life?.trueSize?.(`vehicle.${KINDS[k].bike ? "motorbike" : "car"}.${k}`) });
         const trikes = parked.filter((p) => KINDS[p.kind]?.bike);
@@ -973,6 +981,7 @@ export function createLive(S) {
         if (mine) parked.push(mine);
         holdParked();
       } // (the player's own bike stays where it was left) // (sized by the catalog, on the ground no trunk, post, shop row or life group holds)
+      parkAmbulance();
       drawParked();
       syncHeroTraffic(dt);
     }
@@ -1160,14 +1169,18 @@ export function createLive(S) {
     if (u.variant === "ambulance") return { char: hasChar("nurse") ? "nurse" : "doctor", paints: hasChar("nurse") ? ["#f6f8fa", "#7eaee0"] : ["#f4f6f8", "#2d6a8e"], hat: null };
     return null;
   }
+  /** The police's and the ambulance on their way: drawn here, taken like the traffic's (nearAnyVehicle). */
+  function serviceVehicles(nowMs = Date.now()) {
+    const sw = S.livingData?.world;
+    return sw ? [...getPursuitVehicles(sw, nowMs), ...getEmsVehicles(sw, nowMs)] : [];
+  }
   function syncPursuitVehicles(dt) {
     if (!world || !vehicleIds().length) return;
-    const sw = S.livingData?.world;
     const nowMs = Date.now();
-    const list = sw ? [...getPursuitVehicles(sw, nowMs), ...getEmsVehicles(sw, nowMs)] : [];
+    const list = serviceVehicles(nowMs);
     const keep = new Set();
     for (const u of list) {
-      if (!u || !vehicleIds().includes(u.kind)) continue;
+      if (!u || !vehicleIds().includes(baseModel(u.kind))) continue;
       keep.add(u.id);
       const resolvedVis = resolveVisualFor(u.kind, { variant: u.variant, livery: u.livery, seed: u.id, existingCatalogId: u.catalogId });
       let e = pursuitEntries.get(u.id);
@@ -1178,7 +1191,7 @@ export function createLive(S) {
           pursuitEntries.delete(u.id);
         }
         const pid = resolveVehIdentity({ id: u.id, kind: u.kind, variant: u.variant, paint: u.paint, livery: u.livery, seed: u.id, catalogId: resolvedVis.catalogId });
-        const vehObj = vehicle(resolvedVis.visualId, { fallbackKind: u.kind, paint: u.paint, variant: u.variant, livery: pid.livery, plateSpec: pid.plateSpec, modelSpec: pid.modelSpec, beacon: true });
+        const vehObj = vehicle(resolvedVis.visualId, { fallbackKind: baseModel(u.kind), paint: u.paint, variant: u.variant, livery: pid.livery, plateSpec: pid.plateSpec, modelSpec: pid.modelSpec, beacon: true });
         if (!vehObj) continue;
         vehObj.setKickstand?.(false, true);
         vehObj.object.rotation.order = "YXZ";
@@ -1351,7 +1364,7 @@ export function createLive(S) {
       if (!s) {
         const pk = `${wantVisualId}|${variant || ""}|${paint}`;
         const pooled = pools.get(pk)?.pop() || null;
-        const obj = pooled || vehicle(wantVisualId, { fallbackKind: p.kind, paint, variant, livery: p.livery, plateSpec: p.plateSpec, modelSpec: p.modelSpec });
+        const obj = pooled || vehicle(wantVisualId, { fallbackKind: KINDS[p.kind]?.watercraft ? p.kind : baseModel(p.kind), paint, variant, livery: p.livery, plateSpec: p.plateSpec, modelSpec: p.modelSpec });
         if (!obj) continue;
         if (pooled) {
           obj.setLivery?.(variant, p.livery, paint, p.modelSpec);
@@ -1442,6 +1455,12 @@ export function createLive(S) {
         if (sc < bs) { bs = sc; best = { kind: "traffic", item: a, vehKind: mapTrafficKind(a.kind), x: a.x, y: a.y }; }
       }
     }
+    for (const u of serviceVehicles()) {
+      const d = Math.hypot(u.x - x, u.y - y);
+      if (Math.abs(u.v || 0) > 6.5 || d >= maxD || !pursuitEntries.has(u.id)) continue;
+      const sc = scoreOf(u.x, u.y, d);
+      if (sc < bs) { bs = sc; best = { kind: "service", item: u, vehKind: u.kind, x: u.x, y: u.y }; }
+    }
     return best;
   }
   /** Get on the parked vehicle / moored boat p (E beside it): → true. me = the player's rigged figure. */
@@ -1468,7 +1487,7 @@ export function createLive(S) {
       seed: hash(String(p.id || "")), existingPlateSpec: p.plateSpec, catalogId: s?.obj?.catalogId || resolvedVis.catalogId,
     });
     const hasModel = (k) => vehicleIds().includes(k);
-    const visualKind = hasModel(p.kind) ? p.kind : (isBoat ? null : (KINDS[p.kind]?.bike ? "bicycle" : "sedan"));
+    const visualKind = isBoat && !hasModel(p.kind) ? null : baseModel(p.kind);
     const reqVid = s?.obj ? (s.obj.catalogId || visualKind) : (resolvedVis.catalogId && isCatalogVehicleReady(resolvedVis.catalogId) ? resolvedVis.catalogId : visualKind);
     const obj = s?.obj || (reqVid ? vehicle(reqVid, { fallbackKind: visualKind, paint, variant, livery: idObj.livery, plateSpec: idObj.plateSpec, modelSpec: idObj.modelSpec }) : null);
     if (!obj) {
@@ -1496,7 +1515,7 @@ export function createLive(S) {
     if (!agent || car || !world) return null;
     hiddenAgents.set(agent.id, Date.now() + 60000);
     const info = mapTrafficVehicle(agent);
-    const visualKind = vehicleIds().includes(info.kind) ? info.kind : (KINDS[info.kind]?.bike ? "bicycle" : "sedan");
+    const visualKind = baseModel(info.kind);
     const activeHero = heroTraffic.get(agent.id);
     const useCatalogId = activeHero?.vehObj?.catalogId || (info.catalogId && isCatalogVehicleReady(info.catalogId) ? info.catalogId : null);
     const idObj = resolveVehIdentity({
@@ -1557,6 +1576,20 @@ export function createLive(S) {
       canceled: false,
     };
   }
+  /** Phase 1 for a police vehicle or the ambulance u (serviceVehicles): the one drawn, with its crew if still aboard. */
+  function beginHijackService(u) {
+    const e = pursuitEntries.get(u?.id);
+    if (!e || car || !world) return null;
+    pursuitEntries.delete(u.id);
+    const { vehObj, rider } = e, crew = pursuitCrewFor(u), catalogId = vehObj.catalogId;
+    const idObj = resolveVehIdentity({ id: u.id, kind: u.kind, variant: u.variant, paint: u.paint, livery: u.livery, seed: u.id, catalogId, existingPlateSpec: vehObj.plate });
+    if (rider) { rider.layer = null; if (rider.undo) { for (const [o, q, y] of rider.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } rider.undo = null; } }
+    const isBike = !!KINDS[u.kind]?.bike;
+    if (!isBike) vehObj.setDoorOpen?.("driver", 1);
+    vehObj.object.rotation.z = 0;
+    return { ...idObj, service: true, id: u.id, agent: { ...u }, vehObj, driverChar: rider, kind: u.kind, visualKind: catalogId || baseModel(u.kind), paint: u.paint, variant: u.variant,
+      riderChar: crew?.char || "man", riderPaints: crew?.paints || ["#6b7c4f", "#4f5e3a"], riderHat: crew?.hat || null, x: u.x, y: u.y, h: u.h, v: u.v || 0, isBike, canceled: false };
+  }
   /** Phase 2: yank driver out onto the street and hand over their exact appearance for a dynamic Crowd NPC. */
   function ejectStagedDriver(staged) {
     if (!staged) return null;
@@ -1591,11 +1624,33 @@ export function createLive(S) {
     me.userData.seated = true;
     car = {
       st, v: staged.vehObj, visualId: staged.vehObj.catalogId || staged.visualKind, riderObj: me, mine: false, rideable: true, docked: false, living: opts.living !== false,
-      id: `ai_${staged.id}`, paint: staged.paint, variant: staged.variant,
+      id: staged.service ? staged.id : `ai_${staged.id}`, paint: staged.paint, variant: staged.variant, siren: !!staged.service,
     };
     stampCarMeta(car, st, staged, staged.variant);
     place();
     return { car, kind: staged.kind, agent: staged.agent };
+  }
+  const hasSiren = () => !!car && SIRENS.has(car.variant);
+  /** Siren and beacons of the driven ambulance or police vehicle on or off → on?, or null (it has none). */
+  function toggleSiren() {
+    if (!hasSiren()) return null;
+    car.siren = !car.siren;
+    car.v.setBeacon?.(car.siren);
+    return car.siren;
+  }
+  /** The clinic's ambulance on its spot (social/hubs3d.js hubs.hospital.ambulance {x, y, h}; without one, the free place
+   *  beside the clinic), once the player is near: a parked vehicle like the others, which the player can take. */
+  function parkAmbulance() {
+    const H = S.livingData?.hubs?.hospital;
+    if (ambulance || !H || Math.hypot(H.x - S.px, H.y - S.py) > 150) return;
+    const c = Math.cos(H.yaw || 0), s = Math.sin(H.yaw || 0), [L, W] = BODY.ambulance;
+    const free = (p) => bodyDiscs(p.x, p.y, p.h, W, L).every(([x, y, r]) => !world.solidStill(x, y, r + 0.1) && !world.space?.wet?.(x, y));
+    const at = H.ambulance || [[7.4, 0], [-6.4, 0], [7.4, 5], [-6.4, 5], [0, 7], [10, 0], [-9, 0]].map(([a, b]) => ({ x: H.x + a * c + b * s, y: H.y + a * s - b * c, h: Math.atan2(-c, s) })).find(free);
+    ambulance = at ? { id: "hub_ambulance", kind: "ambulance", variant: "ambulance", paint: "#f7f8fa", x: at.x, y: at.y, h: at.h, rideable: true } : {};
+    if (!at) return;
+    docked.push(ambulance); // (docked: kept through the kerb rows' renewals, and where the player leaves it)
+    parked.push(ambulance);
+    holdParked();
   }
   function cancelHijack(staged) {
     if (!staged || staged.canceled) return;
@@ -1766,9 +1821,10 @@ export function createLive(S) {
     world?.space?.occ?.set("parked", parked.filter((p) => !p.loose && BODY[p.kind] && !KINDS[p.kind]?.watercraft).flatMap((p) => bodyDiscs(p.x, p.y, p.h, BODY[p.kind][1], BODY[p.kind][0])));
   }
   /** What stands in the traffic's way: the vehicles knocked over or left in the road (the kerb's own rows, planParked's
-   *  p<n>, stand clear of the lanes) → the sim's obstacles [{x, y, v, r}]. */
-  const strays = () => parked.filter((p) => (p.vx != null || !/^p\d/.test(p.id)) && BODY[p.kind] && !p.docked && !KINDS[p.kind]?.watercraft && Math.abs(p.x - S.px) < DRAW_R && Math.abs(p.y - S.py) < DRAW_R)
-    .flatMap((p) => bodyDiscs(p.x, p.y, p.h, BODY[p.kind][1], BODY[p.kind][0]).map(([x, y, r]) => ({ x, y, v: 0, r })));
+   *  p<n>, stand clear of the lanes) → the sim's obstacles [{x, y, v, r, pass}]: at rest the traffic goes round them where
+   *  there is room (core/pass.js). */
+  const strays = () => parked.filter((p) => (p.vx != null || !/^p\d/.test(p.id)) && BODY[p.kind] && !KINDS[p.kind]?.watercraft && Math.abs(p.x - S.px) < DRAW_R && Math.abs(p.y - S.py) < DRAW_R)
+    .flatMap((p) => bodyDiscs(p.x, p.y, p.h, BODY[p.kind][1], BODY[p.kind][0], true).map(([x, y, r]) => ({ x, y, v: 0, r, pass: !p.loose })));
   /** The vehicles knocked away or left moving (crash.js stepLoose) slide on until they rest, stopped by the walls and by
    *  the other vehicles. */
   function stepLooseVehicles(dt) {
@@ -1936,7 +1992,7 @@ export function createLive(S) {
   }
   return {
     init, onWorld, drop, prefetchVehicles, figure, frame, nearVehicle, nearAnyVehicle, mapTrafficKind, mapTrafficVehicle, getOn,
-    beginHijackTraffic, ejectStagedDriver, completeHijackMount, cancelHijack, hijackTraffic,
+    beginHijackTraffic, beginHijackService, hasSiren, toggleSiren, ejectStagedDriver, completeHijackMount, cancelHijack, hijackTraffic,
     eject, bodySolid, hitPerson, callBike, myBike, getOff, remount, repaintCar, drive, setQuality,
     upsertDynamicNpc, removeDynamicNpc, catalogStats,
     setNpcOverrides(m) { npcOverrides = m; },

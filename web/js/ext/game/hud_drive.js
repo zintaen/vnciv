@@ -29,6 +29,7 @@ const VEH_KEYS = {
   bagac: "Three-wheeler",
   sedan: "Sedan",
   suv: "SUV",
+  ambulance: "Ambulance",
   bus: "Bus",
   xuong: "Sampan",
   boat_motor: "Motorboat",
@@ -99,7 +100,7 @@ function scaleMaxFor(kind, explicitMax) {
   if (Number.isFinite(explicitMax) && explicitMax > 0) {
     return Math.max(60, Math.ceil(explicitMax / 20) * 20);
   }
-  if (kind === "sedan" || kind === "suv") return 160;
+  if (kind === "sedan" || kind === "suv" || kind === "ambulance") return 160;
   if (UNPLATED_KINDS.has(kind)) return 60;
   return 120;
 }

@@ -3,15 +3,15 @@
 
 export const EMS_SPEC = Object.freeze({
   role: "ambulance",
-  kind: "suv",
+  kind: "ambulance",
   variant: "ambulance",
   group: "car",
   paint: "#f7f8fa",
   maxSpeed: 16.5,
   accel: 5.8,
   brake: 9.5,
-  r: 2.3,
-  stopRadius: 4.5,
+  r: 2.9,
+  stopRadius: 5, // m from the patient to its middle: 2 m to the bumper
   treatMs: 4500,
   departMs: 5000,
   sirenRange: 85,
@@ -84,6 +84,18 @@ export function dispatchAmbulance(state, { targetId = null, x = 0, y = 0, hospit
   return state.unit;
 }
 
+/** The player took the ambulance (now, ms) → its state, or null (none out). A patient still lying there gets help: the
+ *  crew, put out beside the road, walk to them and treat them there; the next ambulance comes after that. */
+export function takeAmbulance(state, now = 0) {
+  const u = state?.unit;
+  if (!u) return null;
+  if (u.phase === "departing") { state.unit = null; state.cooldownUntil = now + 4000; resetSiren(state.siren); return u; }
+  const walk = Math.max(0, Math.hypot(u.targetPos.x - u.x, u.targetPos.y - u.y) - 1.5) / 1.8;
+  u.treatMsLeft = (u.phase === "treating" ? u.treatMsLeft : EMS_SPEC.treatMs) + Math.min(30, walk) * 1000;
+  u.phase = "treating"; u.taken = true;
+  return u;
+}
+
 function resetSiren(s) {
   s.active = false;
   s.audible = false;
@@ -94,13 +106,14 @@ function resetSiren(s) {
   s.emitters = [];
 }
 
+// (the speed it can still brake from within the way left: it used to come too fast and stopped on the patient)
 function steerDrive(u, destX, destY, stopR, maxSpeed, dt) {
   const dx = destX - u.x, dy = destY - u.y, d = Math.hypot(dx, dy);
   const tgtH = d > 0.2 ? Math.atan2(dy, dx) : u.h;
   const dh = wrapAngle(tgtH - u.h);
   u.steer = clamp(dh * 1.4, -0.55, 0.55);
   u.h = wrapAngle(u.h + clamp(dh, -2.4 * dt, 2.4 * dt));
-  const wantV = d <= stopR ? 0 : clamp((d - stopR) * 1.6, 2.5, maxSpeed) * Math.max(0.35, Math.cos(dh));
+  const wantV = d <= stopR ? 0 : clamp(Math.sqrt(2 * 0.7 * EMS_SPEC.brake * Math.max(0, d - stopR)), 2.5, maxSpeed) * Math.max(0.35, Math.cos(dh));
   if (u.v < wantV) u.v = Math.min(wantV, u.v + EMS_SPEC.accel * dt);
   else u.v = Math.max(wantV, u.v - EMS_SPEC.brake * dt);
   u.x += Math.cos(u.h) * u.v * dt;
@@ -178,6 +191,13 @@ export function stepEms(state, { graph = null, hospitalPos = null, npcs = [], pl
       u.departMsLeft = EMS_SPEC.departMs;
       ev.push({ type: "ems_revived", id: u.id, targetId: u.targetId, x: u.targetPos.x, y: u.targetPos.y });
     }
+    if (u.taken && u.phase === "departing") { // (they have nothing to drive off in)
+      ev.push({ type: "ems_departed", id: u.id, targetId: u.targetId });
+      state.unit = null;
+      state.cooldownUntil = now + 4000;
+      resetSiren(state.siren);
+      return ev;
+    }
   } else if (u.phase === "departing") {
     const dAway = steerDrive(u, u.hospitalPos.x, u.hospitalPos.y, 1.0, EMS_SPEC.maxSpeed, safeDt);
     u.departMsLeft -= safeDt * 1000;
@@ -209,7 +229,7 @@ export function stepEms(state, { graph = null, hospitalPos = null, npcs = [], pl
 /** Return active 115 EMS ambulance descriptor array (0 or 1 item) for 3D vehicle rendering. */
 export function getEmsVehicles(world, nowMs = 0) {
   const u = world?.ems?.unit;
-  if (!u) return [];
+  if (!u || u.taken) return [];
   const halfPeriod = 220;
   const phase = ((Math.max(0, nowMs) % (halfPeriod * 2)) / (halfPeriod * 2));
   return [{

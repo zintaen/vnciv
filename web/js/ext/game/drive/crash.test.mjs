@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BODY, RIDER_KG, boxContact, boxDist, collide, flightFacing, pedThrow, riderThrow, setLoose, stepLoose } from "./crash.js";
+import { BODY, RIDER_KG, boxContact, boxDist, collide, flightFacing, pedThrow, riderThrow, setLoose, stepLoose, DOWN_MU } from "./crash.js";
 import { boardPath, createVehicle, modelSteer, stepLivingVehicle, stepVehicle } from "./vehicle.js";
 import { VEHICLE_SPECS, createDriveState, stepDriveDynamics } from "./specs.js";
 import { throwBody, stepRagdollSlide } from "../social/combat.js";
@@ -70,17 +70,20 @@ test("a car keeps most of its speed against a motorbike and a bicycle; a bus aga
   const bike = ram("underbone", 12, other("sedan", 6, 0, Math.PI / 2));
   assert.ok(bike.v1 < 1 && Math.hypot(bike.o.x - 6, bike.o.y) < 0.6, `a motorbike stops against a car (${bike.v1})`);
 });
-test("a fallen motorbike slips off the bumper that pushes it, even hit dead centre with the throttle held", () => {
-  for (const kind of ["sedan", "suv", "bus"]) {
-    const st = createVehicle(kind, 0, 0, 0), p = { kind: "underbone", x: kind === "bus" ? 9 : 5, y: 0, h: Math.PI / 2 }; st.v = 12; let pushed = 0;
-    for (let t = 0; t < 6; t += 1 / 60) {
+// The target: it slides on by itself v² / 2µg (µ = DOWN_MU) from the speed the car last touched it at, after at most ~5 m
+// of being pushed (one pushed along by a point does not stay ahead of it); a bus is wider: ~10 m.
+test("a motorbike hit by a car with the throttle held is thrown to a side and slides to rest by itself, even hit dead centre", () => {
+  for (const [kind, m] of [["sedan", 5], ["suv", 5], ["bus", 10]]) for (const v of [3, 8, 14]) for (const y of [0, 0.4, -0.8]) for (const h of [0, 0.7, Math.PI / 2]) {
+    const x0 = kind === "bus" ? 9 : 5, st = createVehicle(kind, 0, 0, 0), p = { kind: "underbone", x: x0, y, h }; st.v = v; let first = 0, last = 0, vl = 0;
+    for (let t = 0; t < 8; t += 1 / 60) {
       const q = other("underbone", p.x, p.y, p.h, { vx: p.vx || 0, vy: p.vy || 0, w: p.w || 0, down: !!p.fall });
       const e = stepLivingVehicle(st, { throttle: 1 }, 1 / 60, { now: 1000 + t * 1000, others: [q] }).find((k) => k.type === "struck");
-      if (e) { pushed = t; Object.assign(p, { x: q.x, y: q.y }); if (e.dv >= 0.15) setLoose(p, e.vx, e.vy, e.w, e.dv); }
+      if (e) { first ||= t; last = t; vl = st.v; Object.assign(p, { x: q.x, y: q.y }); if (e.dv >= 0.15) setLoose(p, e.vx, e.vy, e.w, e.dv); }
       stepLoose(p, 1 / 60);
     }
-    assert.ok(pushed < 3 && Math.abs(p.y) > 1.5 && p.x < 50, `${kind}: pushed ${pushed.toFixed(1)} s, left at ${p.x.toFixed(0)}, ${p.y.toFixed(1)}`);
-    assert.ok(st.v > 11, `${kind} goes on (${st.v})`);
+    const d = Math.hypot(p.x - x0, p.y - y), most = (vl * vl) / (2 * DOWN_MU * 9.81) + m, at = `${kind} at ${v} m/s, ${y} m off, turned ${h.toFixed(1)}`;
+    assert.ok(d < most && !p.loose, `${at}: moved ${d.toFixed(1)} m, at most ${most.toFixed(1)}`);
+    assert.ok(last - first < 2.5 && st.v > v, `${at}: pushed ${(last - first).toFixed(1)} s, goes on at ${st.v.toFixed(1)}`);
   }
 });
 test("bodies are boxes: a car passes a motorbike 1.6 m beside it, a bus a car in the next lane", () => {

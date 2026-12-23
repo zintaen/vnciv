@@ -313,12 +313,6 @@ Handoff 2026-12-01 (previous session):
     (its bounding sphere is 357 m, its vertices span 51 m) and at least one more. Not the water, sky or post chain.
   - LOW: the vivid look still draws ~5M triangles a frame at the Hà Nội start: that, not pixels, now bounds its fps.
 
-- Physics and gameplay audit (2026-12-23), left open:
-  - LOW: traffic stops behind a vehicle left in its lane and waits there until the player is 60 m away: the traffic sim
-    (core/traffic.js) has no overtaking; a wreck in a one-lane street makes a queue.
-  - LOW → owner: only the food job has a time limit that ends it; the motorbike-taxi and cyclo jobs carry a deadline
-    (jobs.js deadlineMs) that nothing enforces. Enforce it, or drop it?
-  - LOW: stepping off a quay the figure drops ~0.4 m in one frame before the swim's easing takes over (mode.js sink).
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park

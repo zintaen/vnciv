@@ -38,6 +38,7 @@ import { pointAt, laneOff, lanesOf, LANE_W, canGo, forbidden, lightAt, limitOf, 
 import { VEH, mixFor, pick } from "../ext/street/mix.js";
 import { rng } from "./util.js";
 import { segSeg } from "./space.js";
+import { createPass } from "./pass.js";
 
 export const FADE = 1; // s
 /** m: how far from a node two ways on different layers (a ground road and a ramp up to a flyover) still carry bodies
@@ -95,7 +96,7 @@ const startNode = (e, dir) => (dir > 0 ? e.a : e.b);
 
 /**
  * createTraffic(graph, {seed, max = 80, radius = 250, year, tourist, maxDt = 0.1 (s: longer steps are clamped)}) → sim:
- *   sim.step(dt, t, focus {x, y}, obstacles [{x, y, v, r}] = []) → events [{type: "spawn"|"despawn", id}]
+ *   sim.step(dt, t, focus {x, y}, obstacles [{x, y, v, r, pass? (a wreck: gone round, pass.js)}] = []) → events [{type: "spawn"|"despawn", id}]
  *   sim.agents: [{id, kind (VEH index), group, len, e, dir, s, v, lane, alpha (0..1), x, y, h (heading rad, atan2),
  *     state "in"|"live"|"out", wait}] (x, y, h refreshed by step)
  *   sim.populate(focus): fill to `max` at once (scene start; agents still fade in); sim.add({e, dir, s, kind, v})
@@ -110,11 +111,13 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   const recell = (a) => { if (Math.floor(a.x / CELL) * 65536 + Math.floor(a.y / CELL) === a.ck) return; const l = cells.get(a.ck), i = l.indexOf(a); l[i] = l[l.length - 1]; l.pop(); cellOf(a); };
   const SLc = new Map(), SL = (n) => { let d = SLc.get(n); if (d === undefined) SLc.set(n, (d = stopLine(g, n))); return d; };
   const meets = (e, f, x, y) => layersMeet(g, e, f, x, y);
+  const pass = createPass({ agents, LAT, CURVE }); let wrecks = false; // (any in this step?)
   /** Would agent a's body at probe overlap another's that it does not overlap already (cells: where everyone is now,
    *  kept as they move)? → the one in the way, or null. Bodies on other layers (a bridge) count only next to a shared node. */
   function blocked(a) {
     was.x = a.x; was.y = a.y; was.h = a.h; was.len = probe.len = a.len; was.w = probe.w = a.w;
     const pe = probe.e || a.e; // (a move onto the next way meets on that way's layer: a car turning onto a bridge from the road)
+    if (wrecks && pass.hit(probe, was)) return a;
     const rr = (a.len + a.w) / 2 + REACH;
     for (let i = Math.floor((probe.x - rr) / CELL), i1 = Math.floor((probe.x + rr) / CELL); i <= i1; i++) for (let j = Math.floor((probe.y - rr) / CELL), j1 = Math.floor((probe.y + rr) / CELL); j <= j1; j++) {
       const l = cells.get(i * 65536 + j);
@@ -188,7 +191,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       if (VEH[kind].major && e.cls > 0) continue; // (a coach, a container truck: born on a trunk road or expressway, catalog habitat: near highway)
       if (agents.some((a) => a.e === e && a.dir === dir && a.lane === lane && Math.abs(a.s - s) < 12)) continue;
       probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2]; probe.len = VEH[kind].lenM; probe.w = VEH[kind].wM;
-      if (agents.some((a) => boxesOverlap(probe, a, GAP))) continue; // (never born inside another)
+      if (agents.some((a) => boxesOverlap(probe, a, GAP)) || (wrecks && (pass.used(e) || pass.hit(probe)))) continue; // (never born inside another, nor on a wreck or where one is being passed)
       const drv = 0.85 + 0.15 * r();
       const a = make(kind, e, dir, s, 0.8 * Math.min(limitOf(e, group) * Math.min(1, VEH[kind].speed), VEH[kind].vmax) * drv, lane, 0, drv);
       agents.push(a);
@@ -446,6 +449,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     usedC.length = 0;
     for (const a of agents) cellOf(a);
     entered.clear(); enteredV.clear();
+    wrecks = pass.begin(obstacles);
     for (const a of agents) put(lanes, (a.lk = lk(a.e, a.dir, a.lane)), a);
     const nl = used.length;
     for (let j = 0; j < nl; j++) { const l = used[j]; if (l.length > 1) l.sort(byS); for (let i = 0; i < l.length; i++) l[i].li = i; }
@@ -463,17 +467,17 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       if (!a.next && rem < PREP) a.next = chooseNext(a);
       if (a.next?.e && rem < 60) curveOf(a);
       if (a.cvOut && a.s >= CURVE) a.cvOut = false; // (off the curve on the out edge)
-      const v0 = desired(a, e), nlan = lanesOf(e, a.dir);
+      const v0 = wrecks ? Math.min(desired(a, e), pass.steer(a, dt)) : desired(a, e), nlan = lanesOf(e, a.dir);
       a.lcT += dt;
       // before a turn, lane by lane toward the lane nearest it (Law 36/2024/QH15 art. 15(2)): the inner lane (0) for a
       // left turn, the kerb lane for a right turn; when the gaps there are safe and the line is still far enough off
       const tv = nlan > 1 && a.next?.e && rem < PREP && !holds(a, n) ? curveOf(a).turn : 0, want = tv > TURN ? 0 : tv < -TURN ? nlan - 1 : -1;
-      if (want >= 0 && a.lane !== want && rem > 35 && a.lcT > 1.5 && !a.cvOut && Math.abs(a.off - laneOff(e, a.dir, a.lane)) < 0.05) {
+      if (want >= 0 && a.lane !== want && !a.dodge && rem > 35 && a.lcT > 1.5 && !a.cvOut && Math.abs(a.off - laneOff(e, a.dir, a.lane)) < 0.05) {
         const ln = a.lane + Math.sign(want - a.lane), to = laneOff(e, a.dir, ln);
         if (leaderNear(a, to, ln).gap > Math.max(3, a.v * 0.8)) { const bk = leaderNear(a, to, ln, true); if (!bk.q || bk.gap > Math.max(3, bk.v)) { a.lane = ln; a.lcT = 0; } }
       }
       // lane change (cars, buses) on a multi-lane edge, away from its ends, when the next lane ahead is clearly freer
-      if (want < 0 && a.group !== "bike" && nlan > 1 && rem > 25 && a.s > 15 && a.lcT > 3 && a.v > 2 && Math.abs(a.off - laneOff(e, a.dir, a.lane)) < 0.05) {
+      if (want < 0 && a.group !== "bike" && nlan > 1 && !a.dodge && rem > 25 && a.s > 15 && a.lcT > 3 && a.v > 2 && Math.abs(a.off - laneOff(e, a.dir, a.lane)) < 0.05) {
         const own = leaderNear(a, a.off, a.lane).gap;
         if (own < 30) for (const ln of [a.lane - 1, a.lane + 1]) {
           if (ln < 0 || ln >= nlan) continue;
@@ -498,7 +502,9 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
         const ek = lk(ne, a.next.dir, outLane(a, a.next)), er = entered.get(ek); // (one that turned in ahead this step: its rear)
         if (er !== undefined) lead(rem + er - a.len / 2, enteredV.get(ek));
       }
+      if (wrecks) pass.lead(a, lead);
       for (const o of obstacles) { // the player's vehicle (or anything else on the road) ahead in this lane
+        if (o.pass !== undefined) continue;
         const dx = o.x - a.x, dy = o.y - a.y, f = dx * Math.cos(a.h) + dy * Math.sin(a.h), l = -dx * Math.sin(a.h) + dy * Math.cos(a.h);
         if (f > 0 && f < 40 && Math.abs(l) < (o.r || 1) + 1.2) lead(f - (o.r || 1) - a.len / 2, o.v || 0);
       }
@@ -532,9 +538,9 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       if (gap < Infinity) a.v = Math.min(a.v, Math.max(0, gap) / dt); // never through the one in front
       a.wait = a.v < 0.3 && stop ? a.wait + dt : stop ? a.wait : 0;
       // sideways toward the lane (+ a filtering bike's offset), unless that would touch someone
-      const tgt = laneOff(e, a.dir, a.lane) + a.sub, offOld = a.off;
-      if (a.off !== tgt && rem > 20 && !a.cvOut) {
-        const st = LAT[a.group] * dt;
+      const tgt = a.dodge ? a.dodge.off : laneOff(e, a.dir, a.lane) + a.sub, offOld = a.off;
+      if (a.off !== tgt && rem > (a.dodge ? CURVE : 20) && !a.cvOut) {
+        const st = (a.dodge ? pass.slide(a) : LAT[a.group]) * dt;
         a.off = Math.abs(tgt - a.off) <= st ? tgt : a.off + Math.sign(tgt - a.off) * st;
         posAt(a, e, a.dir, a.s, a.off, tmp); probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2];
         if (blocked(a)) a.off = offOld;
@@ -565,7 +571,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       if (a.s >= a.e.len) {
         const nx = a.next || chooseNext(a);
         a.s -= a.e.len; a.lane = outLane(a, nx); a.e = nx.e; a.dir = nx.dir; a.next = a.plan?.length ? (shifted = a.plan.shift()) : null; a.wait = 0; a.go = null;
-        a.off = laneOff(a.e, a.dir, a.lane); a.sub = 0; a.cvOut = true; a.cvFrom = e; // (on the out part of the turn from e)
+        a.off = laneOff(a.e, a.dir, a.lane); a.sub = 0; a.dodge = null; a.cvOut = true; a.cvFrom = e; // (on the out part of the turn from e)
         if (a.s >= a.e.len) a.s = a.e.len - 0.01;
       }
       posAt(a, a.e, a.dir, a.s, a.off, tmp);

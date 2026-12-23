@@ -6,7 +6,7 @@ import { resolveWallImpact } from "./specs.js";
 /** [length, width, height a flying body clears] (m) by drivable kind: the catalog's true sizes (mix.js VEH), mirrors off. */
 export const BODY = {
   bicycle: [1.74, 0.57, 0.95], scooter: [2.04, 0.71, 1.0], underbone: [2.02, 0.68, 1.0], xichlo: [2.51, 1.02, 1.1], bagac: [2.6, 1.15, 1.2],
-  sedan: [4.5, 1.8, 1.4], suv: [4.69, 1.92, 1.7], bus: [10.86, 2.55, 3.1], xuong: [4.2, 1.1, 0.5], boat_motor: [5.6, 1.7, 0.9],
+  sedan: [4.5, 1.8, 1.4], suv: [4.69, 1.92, 1.7], ambulance: [5.98, 2.06, 2.49], bus: [10.86, 2.55, 3.1], xuong: [4.2, 1.1, 0.5], boat_motor: [5.6, 1.7, 0.9],
 };
 export const TWO_WHEELS = new Set(["bicycle", "scooter", "underbone"]);
 export const RIDER_KG = 65, PED_KG = 70;
@@ -73,11 +73,13 @@ export function collide(a, b, c, e = RESTITUTION, mu = SCRUB) {
 export function offBumper(c, a, W, o) {
   const f = -(c.nx * Math.cos(a.h) + c.ny * Math.sin(a.h));
   if (Math.abs(f) < 0.8) return c; // (its side)
-  const l = -(o.x - a.x) * Math.sin(a.h) + (o.y - a.y) * Math.cos(a.h), t = Math.sign(l || 1) * Math.sign(f) * clamp((Math.abs(l) / (W / 2)) * 0.6, 0.35, 0.75), C = Math.cos(t), S = Math.sin(t);
+  const l = -(o.x - a.x) * Math.sin(a.h) + (o.y - a.y) * Math.cos(a.h), t = Math.sign(l || 1) * Math.sign(f) * clamp((Math.abs(l) / (W / 2)) * 0.6, 0.45, 0.75), C = Math.cos(t), S = Math.sin(t);
   return { ...c, nx: c.nx * C - c.ny * S, ny: c.nx * S + c.ny * C };
 }
 
 const G = 9.81;
+/** A two-wheeler scraping along on its side (metal, plastic, rubber on asphalt: 0.4–0.7 in crash reconstruction). */
+export const DOWN_MU = 0.55;
 /** Set the body w {kind, x, y, h} moving after a hit that changed its velocity to (vx, vy) and spin to spin; a two-wheeler
  *  pushed hard enough goes down on the side it is pushed to. */
 export function setLoose(w, vx, vy, spin = 0, dv = Math.hypot(vx, vy)) {
@@ -97,10 +99,10 @@ export function stepLoose(w, dt, hit = null) {
   const c = Math.cos(w.h), s = Math.sin(w.h), down = Math.abs(w.fall || 0) > 0.7;
   let f = w.vx * c + w.vy * s, l = -w.vx * s + w.vy * c;
   const drag = (v, mu) => v - Math.sign(v) * Math.min(Math.abs(v), mu * G * dt);
-  if (down) { const v = Math.hypot(f, l), k = v ? drag(v, 0.5) / v : 0; f *= k; l *= k; } else { f = drag(f, 0.3); l = drag(l, 0.75); }
+  if (down) { const v = Math.hypot(f, l), k = v ? drag(v, DOWN_MU) / v : 0; f *= k; l *= k; } else { f = drag(f, 0.3); l = drag(l, 0.75); }
   w.vx = f * c - l * s; w.vy = f * s + l * c;
   const [L, W] = BODY[w.kind] || BODY.sedan;
-  w.w -= Math.sign(w.w) * Math.min(Math.abs(w.w), ((down ? 0.5 : 0.7) * G * 3 * dt) / L);
+  w.w -= Math.sign(w.w) * Math.min(Math.abs(w.w), ((down ? DOWN_MU : 0.7) * G * 3 * dt) / L);
   w.h = Math.atan2(Math.sin(w.h + w.w * dt), Math.cos(w.h + w.w * dt));
   w.v = Math.hypot(w.vx, w.vy); w.mh = Math.atan2(w.vy, w.vx); w._syncV = w.v; w._syncMh = w.mh;
   const h0 = w.h, w0 = w.w;

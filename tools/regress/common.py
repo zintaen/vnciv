@@ -28,6 +28,7 @@ def serves_this_tree(base):
 
 
 READY = "!!(window.__app && __app.journeys && __app.analysis && __app.advisors && !document.getElementById('loading'))"
+GAME_READY = "!!(window.__app && window.__game && __game.world && document.querySelector('.gm-loading')?.hidden)"
 SETTLED = "!__app.cam.moving && !__app.cam.flight"
 CAM = "[__app.cam.x|0, __app.cam.y|0, +__app.cam.scale.toFixed(4)].join()"
 

@@ -40,7 +40,7 @@ export function install(app) {
     } }); // (from the 3D street view, A1: the mode opens on `/travel` where the player last was; in-page overlay stays available for embed/open())
   app.game = { open, get mode() { return mode; }, get counts() { return counts; } };
   // a link with game=<scene id> (#…&game=hn) opens the mode in that scene (an unknown id: the picker); so does Forward onto a game entry
-  const fromLink = () => { const m = /[#&]game=([a-z0-9][a-z0-9-]{1,39})(?:&|$)/.exec(location.hash); if (m && !mode?.isOpen?.()) open({ city: m[1] }); };
+  const fromLink = () => { const m = /[#&]game=([a-z0-9][a-z0-9-]{1,39})(?:&|$)/.exec(location.hash); if (m && !mode?.isOpen?.()) app.game.opened = open({ city: m[1] }); }; // (opened: main.js waits for it before the map's data)
   if (typeof location !== "undefined") { fromLink(); addEventListener("popstate", fromLink); addEventListener("hashchange", fromLink); }
 
   // --- the presence chip and province dots ----------------------------------------------------------------------------

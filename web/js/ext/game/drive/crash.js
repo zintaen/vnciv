@@ -6,7 +6,7 @@ import { resolveWallImpact } from "./specs.js";
 /** [length, width, height a flying body clears] (m) by drivable kind: the catalog's true sizes (mix.js VEH), mirrors off. */
 export const BODY = {
   bicycle: [1.74, 0.57, 0.95], scooter: [2.04, 0.71, 1.0], underbone: [2.02, 0.68, 1.0], xichlo: [2.51, 1.02, 1.1], bagac: [2.6, 1.15, 1.2],
-  sedan: [4.5, 1.8, 1.4], suv: [4.69, 1.92, 1.7], bus: [10.86, 2.55, 3.1], xuong: [4.2, 1.1, 0.5], boat_motor: [5.6, 1.7, 0.9],
+  sedan: [4.5, 1.8, 1.4], suv: [4.69, 1.92, 1.7], ambulance: [5.98, 2.06, 2.49], bus: [10.86, 2.55, 3.1], xuong: [4.2, 1.1, 0.5], boat_motor: [5.6, 1.7, 0.9],
 };
 export const TWO_WHEELS = new Set(["bicycle", "scooter", "underbone"]);
 export const RIDER_KG = 65, PED_KG = 70;

@@ -1564,6 +1564,7 @@ function attachVehicleVariant(object, id, variant, o = {}) {
   const cls = o.baseClass || id;
   const livery = typeof o.livery === "string" ? o.livery : o.livery?.key || "";
   if (!variant && cls !== "bus" && !livery) return;
+  if (variant === "ambulance" && findVehNode(object, id, "beacon_L")) return; // (built as one: its own lamps, stripes and signs)
   const c = initVarCache();
   const qReal = L?.quality === "real";
   const layout = probeVehicleBodyLayout(object, id);
@@ -1710,10 +1711,16 @@ export function vehicle(id, o = {}) {
   attachVehicleVariant(object, resolvedId, o.variant, { ...o, baseClass });
   const isPolice = o.variant === "police" || o.variant === "police_moto" || o.variant === "ambulance";
   let beaconActive = !!o.beacon, beaconTime = o.beaconPhase || 0;
+  // (a model with its own lamps, beacon_L and beacon_R: they flash red in turn, off when off; else the add-on bar's phase)
+  const lamps = isPolice ? ["beacon_L", "beacon_R"].map((k) => findVehNode(object, resolvedId, k)) : [];
   const syncBeacon = () => {
     if (!isPolice) return 0;
-    const on = beaconActive || NIGHT.uLamps.value > 0.05;
+    const on = beaconActive || (o.variant !== "ambulance" && NIGHT.uLamps.value > 0.05);
     const phase = on ? (Math.sin(beaconTime * 14.0) >= 0 ? 1 : -1) : 0;
+    if (lamps[0] && lamps[1]) {
+      lamps.forEach((l, i) => l.traverse((n) => { if (n.isMesh) n.userData.policeBeacon = phase === (i ? -1 : 1) ? 1 : 0; }));
+      return phase;
+    }
     object.traverse((n) => { if (n.isMesh) n.userData.policeBeacon = phase; });
     return phase;
   };

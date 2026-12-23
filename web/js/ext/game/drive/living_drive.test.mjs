@@ -10,7 +10,7 @@ import {
 } from "./damage.js";
 
 test("all 10 drivable Vietnamese vehicles exist with distinct mass and propulsion profiles", () => {
-  const expected = ["bicycle", "xichlo", "underbone", "scooter", "bagac", "sedan", "suv", "bus", "xuong", "boat_motor"];
+  const expected = ["bicycle", "xichlo", "underbone", "scooter", "bagac", "sedan", "suv", "ambulance", "bus", "xuong", "boat_motor"];
   assert.deepEqual([...VEHICLE_KINDS].sort(), expected.sort());
   assert.ok(specOf("bicycle").accel < specOf("scooter").accel, "bicycle accelerates slower than scooter");
   assert.ok(specOf("underbone").accel > specOf("bus").accel, "underbone accelerates faster than 12t bus");

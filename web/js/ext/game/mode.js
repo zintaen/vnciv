@@ -50,6 +50,7 @@ const VEHICLE_PROMPT = {
   underbone: "Get on the motorbike",
   sedan: "Get in the car",
   suv: "Get in the car",
+  ambulance: "Get in the ambulance",
   bus: "Board the bus",
 };
 // swimming (the reference's, measured on its own player state): the feet 1.25 m under the water's surface; the body eases

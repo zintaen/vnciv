@@ -17,6 +17,7 @@ export const KINDS = {
   // the player's own xe đạp (B, owner 2026-12-06: 9.5 m/s pedalling, 12.7 with Shift): pace = the pedalling cap; free =
   // no off-road slowdown (the player rides on grass and sidewalks as they walk there)
   bicycle: { alat: 5, group: "bike", vmax: 12.7, pace: 9.5, rev: 1, accel: 4.5, brake: 6, wb: 1.16, steer: 0.6, grip: 9, r: 0.6, bike: true, free: true },
+  ambulance: { alat: 5.6, group: "car", vmax: 42, rev: 4.5, accel: 2.6, brake: 7.6, wb: 3.75, steer: 0.6, grip: 5.2, r: 2.9 },
   bus: { alat: 3.5, group: "big", vmax: 27, rev: 3, accel: 1.4, brake: 5, wb: 6, steer: 0.6, grip: 4, r: 4.5 },
   xichlo: { alat: 4.5, group: "bike", vmax: 7.5, pace: 5.8, rev: 1.2, accel: 2.6, brake: 5, wb: 1.5, steer: 0.65, grip: 8, r: 1.0, free: true },
   bagac: { alat: 4.8, group: "bike", vmax: 16, pace: 13.5, rev: 2.5, accel: 2.8, brake: 6, wb: 1.62, steer: 0.6, grip: 7, r: 1.15 },

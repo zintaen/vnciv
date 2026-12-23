@@ -25,6 +25,7 @@ export const MAX_HP_BY_KIND = Object.freeze({
   bagac: 140,
   sedan: 180,
   suv: 240,
+  ambulance: 300,
   bus: 420,
   xuong: 90,
   boat_motor: 130,

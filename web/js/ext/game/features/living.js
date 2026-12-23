@@ -3,7 +3,7 @@
 // 3D FX (speech bubbles, dizzy stars, flung hats/sandals, blast fireballs), Web Audio cues, and Multiplayer sync.
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
-import { addKey, keyOf } from "../keys.js";
+import { addKey, keyOf, keyName } from "../keys.js";
 import { decodeLook, encodeLook } from "../logic.js";
 import { vnHour, freshWeather, rainLevel, now as clockNow } from "../../../core/clock.js";
 import { VEHICLE_SPECS, isHumanPowered, resolveVehicleModel } from "../drive/specs.js";
@@ -11,7 +11,7 @@ import { DMG_STAGE } from "../drive/damage.js";
 import { BOARD_V, boardPath, modelSteer } from "../drive/vehicle.js";
 import { applyDamage, startMelee, createVitals, reviveAtHospital, throwBody, GETUP_MS } from "../social/combat.js";
 import { createLivingFx3d } from "../social/fx3d.js";
-import { createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, stepThrown, registerEjectedDriver } from "../social/bubble.js";
+import { createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, stepThrown, takeResponder, registerEjectedDriver } from "../social/bubble.js";
 import { nearestRoadPoint } from "../social/pursuit.js";
 import { resolveCityHubs, createCityHubs3d } from "../social/hubs3d.js";
 import { openFoodShopDialog, openRepairShopDialog, openTailorShopDialog, openPoliceFineDialog } from "../economy.js";
@@ -36,6 +36,7 @@ const VEH_LABELS = {
   bagac: () => t("Three-wheeler"),
   sedan: () => t("Sedan"),
   suv: () => t("SUV"),
+  ambulance: () => t("Ambulance"),
   bus: () => t("Bus"),
   xuong: () => t("Sampan"),
   boat_motor: () => t("Motorboat"),
@@ -267,9 +268,12 @@ function vehSurfaceY(S, st) {
     : S.world.surface(st.x, st.y);
 }
 
+const sirenHint = (S) => { if (S.live?.hasSiren?.()) S.toast(t("Press {key} for the siren.", { key: keyName(keyOf("horn")) })); };
+
 function doHorn(S) {
   const d = S.livingData;
   if (!d || !S.world) return;
+  if (S.live?.toggleSiren?.() != null) { d.lastOwnSirenAt = 0; return; } // (an ambulance or a police vehicle: this key is its siren)
   const now = Date.now();
   d.world.bus.emit({ type: STIMULI.HORN, x: S.px, y: S.py, actorId: S.myId || "me", severity: 0.7 }, now);
   if (S.live?.car?.st?.kind === "bicycle" || S.live?.car?.st?.kind === "xichlo") {
@@ -492,11 +496,11 @@ export function doHijackOrBail(S, explicitCand = null) {
     return;
   }
 
-  // AI traffic staged GTA pull-out + carjack
-  const agent = cand.item;
-  const info = S.live?.mapTrafficVehicle?.(agent) || { kind: cand.vehKind, paint: null, riderChar: "rider", riderShirt: "#3f7cc0" };
+  // AI traffic staged GTA pull-out + carjack; the police's and the ambulance the same way
+  const agent = cand.item, service = cand.kind === "service", num = service ? parseInt(String(agent.id).match(/\d+$/)?.[0] || "1", 10) : agent.id;
+  const info = service ? agent : S.live?.mapTrafficVehicle?.(agent) || { kind: cand.vehKind, paint: null, riderChar: "rider", riderShirt: "#3f7cc0" };
   const simVeh = {
-    id: `ai_${agent.id}`,
+    id: service ? agent.id : `ai_${agent.id}`,
     kind: info.kind,
     x: agent.x,
     y: agent.y,
@@ -507,7 +511,7 @@ export function doHijackOrBail(S, explicitCand = null) {
   };
   const driverProfile = {
     region: d.region,
-    traits: { bravery: ((agent.id * 37) % 100) / 100, temper: ((agent.id * 53) % 100) / 100, curiosity: 0.4, lawfulness: 0.5, friendliness: 0.4 },
+    traits: { bravery: ((num * 37) % 100) / 100, temper: ((num * 53) % 100) / 100, curiosity: 0.4, lawfulness: 0.5, friendliness: 0.4 },
   };
   const driverNpc = { id: `drv_${agent.id}`, x: agent.x, y: agent.y, profile: driverProfile };
   const hRes = attemptVehicleHijack({ id: S.myId || "me", x: S.px, y: S.py }, simVeh, driverNpc, d.world.bus, now);
@@ -517,8 +521,9 @@ export function doHijackOrBail(S, explicitCand = null) {
     return;
   }
 
-  const staged = S.live.beginHijackTraffic(agent);
+  const staged = service ? S.live.beginHijackService(agent) : S.live.beginHijackTraffic(agent);
   if (!staged) return;
+  if (service) takeResponder(d.world, agent, now); // (before the next frame draws or drives it)
   const sideDist = staged.isBike ? 0.62 : 0.95;
   const sx = staged.x - Math.sin(staged.h) * sideDist;
   const sy = staged.y + Math.cos(staged.h) * sideDist;
@@ -848,6 +853,7 @@ function onLivingMove(S, dt) {
         return { x: px, y: py, yaw, speed: 0 };
       }
       S.live.completeHijackMount(h.staged, S.me, { living: true, mountFade: h.staged.isBike ? 0.14 : 0.16 });
+      sirenHint(S);
       S.px = h.staged.x; S.py = h.staged.y;
       S.ph = S.face = Math.PI / 2 - h.staged.h;
       d.switchedVehicle = true;
@@ -878,6 +884,7 @@ function onLivingMove(S, dt) {
         return { x: px, y: py, yaw, speed: 0 };
       }
       S.live.getOn(m.item, S.me, { living: true, mountFade: m.isBike ? 0.14 : 0.16 });
+      sirenHint(S);
       if (S.live.car) {
         S.px = S.live.car.st.x; S.py = S.live.car.st.y;
         S.ph = S.face = Math.PI / 2 - S.live.car.st.h;
@@ -1018,7 +1025,7 @@ function onFrame(S, dt) {
       ragdollActive: !!(d.playerRagdoll?.active),
       vehicleId: car?.id || null,
       vehicleKind: car?.st?.kind || null,
-      vehicleEnclosed: !!(car && (car.st.kind === "sedan" || car.st.kind === "suv" || car.st.kind === "bus")),
+      vehicleEnclosed: !!(car && (car.st.kind === "sedan" || car.st.kind === "suv" || car.st.kind === "ambulance" || car.st.kind === "bus")),
       vehicleYaw: car?.st?.h ?? S.ph,
     }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit, body: S.live?.bodySolid, solid: S.world?.solid, roadNear });
     d.switchedVehicle = false;
@@ -1151,6 +1158,13 @@ function onFrame(S, dt) {
         if (att > 0.05) S.shake?.(0.42 * att, 480);
         if (att > 0.45) S.hitStop?.(50);
       }
+    }
+
+    // the player's own siren (doHorn): the driven ambulance's or police vehicle's; who hears it looks up as at a horn
+    if (car?.siren && now - (d.lastOwnSirenAt || 0) > (car.variant === "ambulance" ? 1250 : 1300)) {
+      d.lastOwnSirenAt = now;
+      S.sound?.cue?.(car.variant === "ambulance" ? "ambulance" : "siren");
+      d.world.bus.emit({ type: STIMULI.HORN, x: S.px, y: S.py, actorId: S.myId || "me", severity: 0.5 }, now);
     }
 
     // 4. Police chase siren cadence & HUD star alert
@@ -1436,7 +1450,7 @@ function onNear(S, best) {
         kind: "hijack",
         p: cand.item,
         key: "use",
-        prompt: cand.kind === "traffic" ? t("Hijack {veh}", { veh: label }) : t("Get on {veh}", { veh: label }),
+        prompt: cand.kind !== "parked" ? t("Hijack {veh}", { veh: label }) : t("Get on {veh}", { veh: label }),
         use: () => doHijackOrBail(S, cand),
       };
     }

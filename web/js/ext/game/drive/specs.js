@@ -56,6 +56,11 @@ export const VEHICLE_SPECS = {
     accel: 3.5, brake: 8.4, drag: 0.38, wb: 2.8, steer: 0.52, alat: 6.7, grip: 5.8, r: 2.3,
     seats: 5, openCabin: false, bailSpeed: 24.0, bike: false, free: true,
   },
+  ambulance: { // a Ford Transit high roof fitted out (stretcher, oxygen, crew of two): ~2.9 t, 5.98 m, high up: it corners slower
+    group: "car", propulsion: "car", mass: 2900, curbKg: 2900, vmax: 43.0, pace: null, rev: 4.5,
+    accel: 2.6, brake: 7.8, drag: 0.42, wb: 3.75, steer: 0.6, alat: 5.6, grip: 5.2, r: 2.9,
+    seats: 4, openCabin: false, bailSpeed: 24.0, bike: false, free: false,
+  },
   bus: {
     group: "big", propulsion: "heavy", mass: 12000, curbKg: 8900, vmax: 25.0, pace: null, rev: 3.0,
     accel: 1.45, brake: 5.0, drag: 0.45, wb: 6.0, steer: 0.58, alat: 3.4, grip: 4.2, r: 4.5,
@@ -95,6 +100,9 @@ export const VN_VEHICLE_MODELS = Object.freeze({
   suv: Object.freeze([
     { id: "toyota_fortuner", brand: "Toyota", model: "Fortuner", displayName: "Toyota Fortuner", curbKg: 2100, vmaxKmh: 185, vmax: 51.4, accel: 3.4, weight: 65 },
     { id: "vinfast_vf8", brand: "VinFast", model: "VF 8", displayName: "VinFast VF 8", curbKg: 2280, vmaxKmh: 200, vmax: 55.6, accel: 4.8, ev: true, weight: 35 },
+  ]),
+  ambulance: Object.freeze([
+    { id: "ford_transit_ambulance", brand: "Ford", model: "Transit 115", displayName: "Ford Transit 115", curbKg: 2900, vmaxKmh: 155, vmax: 43.0, accel: 2.6, weight: 100 },
   ]),
   bus: Object.freeze([
     { id: "thaco_city_bus", brand: "Thaco", model: "City Bus", displayName: "Thaco City Bus", curbKg: 8900, vmaxKmh: 90, vmax: 25.0, accel: 1.45, weight: 60 },

@@ -29,7 +29,7 @@ _DESK = ("(async () => { " + _H +
          " Q('.gm-gear').click(); Q('.gm-tab[data-tab=controls]').click(); await T(50);"
          " const tabs = [...document.querySelectorAll('.gm-tab')].map((b) => Math.round(R(b).top)), run = Q('.gm-tabbody [data-rebind=run]').textContent.trim();"
          " const foot = [...document.querySelectorAll('.gm-setfoot .gm-btn')].filter(seen), fs = getComputedStyle(foot[0]), resume = R(Q('.gm-resume')), box = R(Q('.gm-setfoot'));"
-         " const set = [Q('.gm-settitle')?.textContent.trim().toLowerCase(), new Set(tabs).size, run, fs.textTransform, parseFloat(fs.letterSpacing) >= 2, near(resume.width, box.width, 2), foot.every((b) => b.scrollWidth <= b.clientWidth + 1)];"
+         " const set = [Q('.gm-settitle')?.firstChild.textContent.trim().toLowerCase(), /^\\d{4}\\.\\d{2}\\.\\d+$/.test(Q('.gm-settitle .app-version')?.textContent.trim().split(' ').pop()), new Set(tabs).size, run, fs.textTransform, parseFloat(fs.letterSpacing) >= 2, near(resume.width, box.width, 2), foot.every((b) => b.scrollWidth <= b.clientWidth + 1)];"
          " Q('.gm-tab[data-tab=fun]').click(); for (let i = 0; i < 40 && !Q('.gm-fun-master'); i++) await T(50);"
          " const m = getComputedStyle(Q('.gm-fun-master')), toys = Q('.gm-fun-toys');"
          " const fun = [parseFloat(m.borderTopWidth) >= 1 && parseFloat(m.borderTopLeftRadius) >= 8, toys.querySelectorAll('.gm-fun-row').length, toys.classList.contains('gm-off') && +getComputedStyle(toys).opacity < 0.6];"
@@ -53,7 +53,7 @@ CHECKS = [
     dict(name="hud (reference): the chat pill bottom left and its panel in its place; minimap and clock at the top; the prompt's plain key; settings' title, one line of tabs, L Shift, caps pills, Resume across; the fun master card over dimmed toys; the panel and toast fade; the short credit line opens the sources",
          url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _SAVE,
          steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _DESK), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-         expect="S.r.layout.every(Boolean) && S.r.prompt.every(Boolean) && S.r.set.join() === 'cài đặt,1,L Shift,uppercase,true,true,true' && S.r.fun.join() === 'true,6,true'"
+         expect="S.r.layout.every(Boolean) && S.r.prompt.every(Boolean) && S.r.set.join() === 'cài đặt,true,1,L Shift,uppercase,true,true,true' && S.r.fun.join() === 'true,6,true'"
                 " && S.r.close.join() === 'true,true,true' && S.r.toast === 'gm-tin' && S.r.chat.every(Boolean) && S.r.credit.every(Boolean) || (console.log(JSON.stringify(S.r)), false)"),
     dict(name="hud (reference): the places' labels are plain text at 0.72 and fade to 0 within 150 ms of game time under a HUD box, then back",
          url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _SAVE,

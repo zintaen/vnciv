@@ -32,7 +32,7 @@ kids.push(never, broken);
 assert.ok(!draw(1).includes(never) && draw(1).includes(broken), "a program that cannot be asked for lets its mesh in");
 T += 9000;
 assert.ok(draw(1).includes(never), "one that never links lets it in after the limit");
-gl.done = false; ready.add("d"); const d = mesh("d"); kids.push(d); draw(1); T += 3000;
+gl.done = false; ready.add("d"); const d = mesh("d"); kids.push(d); draw(1); T += 3000; // (under the limit)
 draw(1); assert.ok(draw(1).includes(d), "a mark the GPU never passes is dropped");
 console.warn = warn;
 console.log("admit ok");

@@ -4,7 +4,7 @@
 // So before a draw, a mesh whose program or pipeline is new is left out (its layers off for that draw) while its program
 // builds, and only a few new pipelines are let in per frame: behind the loading screen (world.js warm), then in play.
 
-const LIMIT_MS = 8000; // a program not ready by then (or that never will be) lets its mesh in all the same
+const LIMIT_MS = 8000; // in play, the longest a mesh is left out: a slow device, or a program that never links, lets it in all the same
 
 /** What a pipeline depends on besides the program: how it blends, and the shape's kind and vertex layout. */
 const state = (o, m) => `${m.blending}${m.transparent ? 1 : 0}${m.colorWrite ? 1 : 0}${m.premultipliedAlpha ? 1 : 0}${o.isMesh ? "m" : o.isPoints ? "p" : o.isSprite ? "s" : "l"}${o.isInstancedMesh ? (o.instanceColor ? "I" : "i") : ""}${o.isBatchedMesh ? "b" : ""}${o.isSkinnedMesh ? "k" : ""}|${Object.keys(o.geometry?.attributes || {}).sort()}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}`;
@@ -18,48 +18,49 @@ const state = (o, m) => `${m.blending}${m.transparent ? 1 : 0}${m.colorWrite ? 1
 export function createAdmit(renderer, scene, now = () => performance.now()) {
   const gl = renderer.getContext();
   const seen = new WeakMap(); // mesh → the material it was let in with
-  const programs = new Map(); // material, mesh kind and vertex layout → [its program, asked for at]
+  const since = new WeakMap(); // mesh → left out since (in play)
+  const programs = new Map(); // material, mesh kind and vertex layout → its program (null: it could not be asked for)
   const drawn = new Set(); // the pipelines drawn once
   const held = [], bare = [], list = []; // this draw's: [mesh, layer mask] left out; the let-in ones, drawn wherever they are; the new ones
   let fence = null, fenceT = 0, letIn = false; // the GPU's mark after the last draw that let something in: the next waits until it is past it
   const find = (o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material && !(o.isInstancedMesh && !o.count) && seen.get(o) !== o.material) list.push(o); };
-  /** The program of m on o, asked for once; null while this frame's share of the work is used up. */
+  /** The program of m on o, asked for once; undefined while this frame's share of the work is used up. */
   const ask = (o, m, k, t0, camera) => {
-    let e = programs.get(k);
-    if (!e) {
-      if (now() - t0 > 8) return null; // (the shaders' text is the page's own work)
-      let p = null;
+    let p = programs.get(k);
+    if (p === undefined) {
+      if (now() - t0 > 8) return p; // (the shaders' text is the page's own work)
       try {
         renderer.compile({ traverse: (f) => f(o), traverseVisible() {} }, camera, scene);
-        p = renderer.properties.get(m).currentProgram || null;
+        p = renderer.properties.get(m).currentProgram;
       } catch (err) { console.warn("game: shader", err); }
-      programs.set(k, e = [p, now()]);
+      programs.set(k, p ||= null);
     }
-    return e;
+    return p;
   };
   return {
     hold(camera, target, many = 1) {
       list.length = 0;
       scene.traverseVisible(find);
       if (!list.length) return 0;
-      const rt = renderer.getRenderTarget(), t0 = now();
-      if (fence && many < 2) {
+      const rt = renderer.getRenderTarget(), t0 = now(), play = many < 2;
+      if (fence && play) {
         if (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED || t0 - fenceT > 2000) { gl.deleteSync(fence); fence = null; } else many = 0;
       }
       renderer.setRenderTarget(target);
       for (const o of list) {
+        const late = play && t0 - (since.get(o) ?? t0) > LIMIT_MS;
         let ok = true;
         const news = [];
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (!m) continue;
-          const st = state(o, m), e = ask(o, m, `${m.uuid}|${m.version}|${st}`, t0, camera), p = e?.[0];
-          if (!e || (p && !p.isReady() && t0 - e[1] < LIMIT_MS)) { ok = false; continue; }
+          const st = state(o, m), k = `${m.uuid}|${m.version}|${st}`, p = late ? programs.get(k) : ask(o, m, k, t0, camera);
+          if (!late && (p === undefined || (p && !p.isReady()))) { ok = false; continue; }
           const d = `${p?.id}|${st}`;
           if (p && !drawn.has(d)) news.push(d);
         }
-        if (news.length && many <= 0) ok = false;
-        if (!ok) { held.push([o, o.layers.mask]); o.layers.mask = 0; continue; }
-        seen.set(o, o.material);
+        if (news.length && many <= 0 && !late) ok = false;
+        if (!ok) { if (play && !since.has(o)) since.set(o, t0); held.push([o, o.layers.mask]); o.layers.mask = 0; continue; }
+        seen.set(o, o.material); since.delete(o);
         if (!news.length) continue;
         many--; letIn = true;
         for (const d of news) drawn.add(d);

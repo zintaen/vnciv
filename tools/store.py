@@ -42,6 +42,7 @@ import datetime as dt
 import fnmatch
 import gzip
 import hashlib
+import http.client
 import hmac
 import json
 import os
@@ -867,7 +868,7 @@ def retried(do, tries: int = 4):
             return do()
         except urllib.error.HTTPError:
             raise
-        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+        except (OSError, http.client.HTTPException) as e:  # OSError covers URLError, timeouts, resets; HTTPException a body cut short
             if i == tries - 1:
                 raise
             print(f"store: network error ({e}); retry {i + 1}/{tries - 1}", file=sys.stderr, flush=True)

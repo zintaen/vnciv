@@ -8,9 +8,10 @@ import { decodeLook, encodeLook } from "../logic.js";
 import { vnHour, freshWeather, rainLevel, now as clockNow } from "../../../core/clock.js";
 import { VEHICLE_SPECS, isHumanPowered, resolveVehicleModel } from "../drive/specs.js";
 import { DMG_STAGE } from "../drive/damage.js";
-import { applyDamage, startMelee, createVitals, reviveAtHospital, createRagdollBody, stepRagdollSlide, GETUP_MS } from "../social/combat.js";
+import { modelSteer } from "../drive/vehicle.js";
+import { applyDamage, startMelee, createVitals, reviveAtHospital, throwBody, GETUP_MS } from "../social/combat.js";
 import { createLivingFx3d } from "../social/fx3d.js";
-import { createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, registerEjectedDriver } from "../social/bubble.js";
+import { createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, stepThrown, registerEjectedDriver } from "../social/bubble.js";
 import { nearestRoadPoint } from "../social/pursuit.js";
 import { resolveCityHubs, createCityHubs3d } from "../social/hubs3d.js";
 import { openFoodShopDialog, openRepairShopDialog, openTailorShopDialog, openPoliceFineDialog } from "../economy.js";
@@ -353,6 +354,15 @@ function doPunch(S) {
   if (!hitAny) S.sound?.cue?.("whiff");
 }
 
+/** The player flies off at (vx, vy, vz) from z m up, lying along the flight. → {dir} (combat.js throwBody) */
+function throwPlayer(S, vx, vy, vz, z) {
+  const d = S.livingData, f = throwBody({ x: S.px, y: S.py, z, vx, vy, vz, h: Math.PI / 2 - S.ph });
+  S.ph = S.face = Math.PI / 2 - f.h;
+  d.playerRagdoll = f.body;
+  d.settledRagdollRoll = 0;
+  return f;
+}
+
 function doBailOut(S, bailOut, causeMsg) {
   const d = S.livingData;
   if (!d || !S.live?.car) return;
@@ -364,7 +374,9 @@ function doBailOut(S, bailOut, causeMsg) {
   if (ej.parkedEntry && ej.st?.health) {
     d.lingeringVehs.set(ej.parkedEntry.id, { st: ej.st, entry: ej.parkedEntry });
   }
+  const fly = throwPlayer(S, bailOut?.vx ?? Math.sin(S.ph) * 6, bailOut?.vy ?? Math.cos(S.ph) * 6, bailOut?.vz ?? 2.6, 0.75);
   const res = applyDamage(d.vitals, {
+    dir: fly.dir,
     dmg: bailOut?.riderDamage ?? 14,
     knockback: 6.5,
     dizzyMs: 2200,
@@ -378,16 +390,6 @@ function doBailOut(S, bailOut, causeMsg) {
   if (res.hatOff) d.fx?.spawnFling("hat", S.px, g, -S.py, (bailOut?.vx || 3) * 0.5, 4.5, -(bailOut?.vy || 0) * 0.5);
   if (res.sandalOff) d.fx?.spawnFling("sandal", S.px, g, -S.py, -(bailOut?.vy || 2) * 0.4, 3.8, (bailOut?.vx || 2) * 0.4);
   syncPlayerHat(S, d);
-
-  d.playerRagdoll = createRagdollBody({
-    x: S.px, y: S.py, z: 0.7,
-    vx: bailOut?.vx ?? Math.sin(S.ph) * 6,
-    vy: bailOut?.vy ?? Math.cos(S.ph) * 6,
-    vz: bailOut?.vz ?? 3.4,
-    yaw: S.ph,
-    spinRate: bailOut?.spinRate ?? 5.5,
-  });
-  d.settledRagdollRoll = 0;
 
   if (bailOut?.helmetReduced) S.toast(t("Helmet absorbed 50% of the fall!"));
   else if (causeMsg) S.toast(causeMsg);
@@ -697,11 +699,30 @@ function onDriveInput(S) {
     };
 }
 
+/** Someone the player's vehicle knocked off theirs (or over, on foot), or the driver of a car it ran into: a person of
+ *  the street from now on, thrown the way the blow went, or getting out on the left. */
+function onKnocked(S, ev, now) {
+  const d = S.livingData, v = Math.hypot(ev.vx, ev.vy), side = VEHICLE_SPECS[ev.kind]?.r ? 1.5 : 0, me = S.myId || "me";
+  const at = ev.isBike ? ev : { x: ev.x - Math.sin(ev.h) * side, y: ev.y + Math.cos(ev.h) * side };
+  registerEjectedDriver(d.world, {
+    id: `drv_${ev.agentId}`, x: at.x, y: at.y, yaw: ev.h + Math.PI / 2, char: ev.char, paints: ev.paints, hat: ev.hat, now,
+    reaction: ev.isBike ? "call_police" : "gawk_crowd",
+    thrown: ev.isBike ? { vx: ev.vx, vy: ev.vy, vz: ev.vz ?? Math.min(3.5, 0.8 + v * 0.22), z: ev.person ? 0.3 : 0.7, dmg: Math.min(70, Math.round(ev.speed * 3.5)) } : {},
+  });
+  d.world.bus.emit({ type: STIMULI.VEHICLE_IMPACT, x: ev.x, y: ev.y, actorId: me, targetId: `drv_${ev.agentId}`, severity: 0.9 }, now);
+  if (ev.isBike) {
+    addOffense(d.world.wanted, "BUMP_PED", now, { x: ev.x, y: ev.y });
+    recordSocialAction(d.world.reputation, "assault", now);
+  }
+  S.sound?.cue?.("kick");
+}
+
 function onDrive(S, driveEv) {
     const d = S.livingData, car = S.live?.car;
     if (!d || !car || !Array.isArray(driveEv)) return;
     const now = Date.now(), st = car.st, vh = st.health;
 
+    for (const ev of driveEv) if (ev.type === "knocked") onKnocked(S, ev, now);
     for (const ev of driveEv) {
       if (ev.type === "gear_shift" && ev.gear !== d.lastGear) {
         d.lastGear = ev.gear;
@@ -752,7 +773,7 @@ function onDrive(S, driveEv) {
           d.explodeSent.add(car.id);
           S.room.send(net.netVehExplode(car.id));
         }
-        doBailOut(S, { vx: 4, vy: 4, vz: 5.5, riderDamage: 55, hatOff: true, sandalOff: true }, null);
+        doBailOut(S, { vx: -Math.sin(st.h) * 5, vy: Math.cos(st.h) * 5, vz: 4.5, riderDamage: 55, hatOff: true, sandalOff: true }, null);
       }
     }
 
@@ -772,7 +793,7 @@ function onLivingMove(S, dt) {
     if (!canPlayerMountVehicle(d)) cancelPendingSequences(S, d);
     if (d.playerRagdoll?.active) {
       const b = d.playerRagdoll;
-      const alive = stepRagdollSlide(b, dt, S.world?.block?.hit || null);
+      const alive = stepThrown(d.world, b, S.myId || "me", dt, S.live?.bodySolid || S.world?.block?.hit || null, now);
       d.settledRagdollRoll = b.roll;
       const rx = b.x, ry = b.y, rz = b.z || 0;
       if (!alive) d.playerRagdoll = null;
@@ -907,7 +928,7 @@ function onFrame(S, dt) {
       railNpcs.push({ id: `npc_${w.i}`, slotIdx: w.i, seed: w.i, x: w.x, y: w.y, yaw: w.h + Math.PI / 2 });
     }
     const railVehs = [
-      ...(S.live?.parked || []).slice(0, 60).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, controller: "empty" })),
+      ...(S.live?.parked || []).slice(0, 60).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, controller: "empty", v: p.loose ? p.v : 0, mh: p.loose ? p.mh : null, moved: true })),
       ...(S.live?.nearAgents || []).slice(0, 40).map((a) => ({
         id: `ai_${a.id}`, kind: S.live?.mapTrafficKind ? S.live.mapTrafficKind(a.kind) : "scooter",
         x: a.x, y: a.y, h: a.h, v: a.v, controller: "ai",
@@ -947,6 +968,7 @@ function onFrame(S, dt) {
     // 2. Step lingering burning vehicles parked on the street after player bailed out!
     for (const [id, lv] of d.lingeringVehs) {
       const st = lv.st;
+      if (st && lv.entry) { st.x = lv.entry.x; st.y = lv.entry.y; } // (it may still be sliding)
       if (!st?.health) { d.lingeringVehs.delete(id); continue; }
       d.fx?.updateVehicleFx(id, st.x, vehSurfaceY(S, st), -st.y, st.health.stage, dt);
       const events = d.world.vehicles.has(id) ? [] : null;
@@ -1003,7 +1025,7 @@ function onFrame(S, dt) {
       vehicleKind: car?.st?.kind || null,
       vehicleEnclosed: !!(car && (car.st.kind === "sedan" || car.st.kind === "suv" || car.st.kind === "bus")),
       vehicleYaw: car?.st?.h ?? S.ph,
-    }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit, solid: S.world?.solid, roadNear });
+    }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit, body: S.live?.bodySolid, solid: S.world?.solid, roadNear });
     d.switchedVehicle = false;
     if (!canPlayerMountVehicle(d)) {
       cancelPendingSequences(S, d);
@@ -1037,12 +1059,13 @@ function onFrame(S, dt) {
       } else if (ev.type === "ped_struck") {
         if (ev.hatOff) d.fx?.spawnFling("hat", ev.x, S.world.surface(ev.x, ev.y), -ev.y, (ev.vx || 1) * 0.6, 4.4, -(ev.vy || 0) * 0.6);
         if (ev.sandalOff) d.fx?.spawnFling("sandal", ev.x, S.world.surface(ev.x, ev.y), -ev.y, (ev.vx || 1) * 0.4, 3.8, -(ev.vy || 0) * 0.4);
+        if (ev.byPlayer) S.live?.hitPerson?.();
         if (ev.speed >= 4.5) S.sound?.cue?.("kick");
       } else if (ev.type === "player_hurt") {
         cancelPendingSequences(S, d);
         if (S.live?.car) S.live.eject(S.me);
         if ((ev.kx || ev.ky || ev.kz) && ev.applied) {
-          d.playerRagdoll = createRagdollBody({ x: S.px, y: S.py, z: 0.4, vx: ev.kx || 0, vy: ev.ky || 0, vz: ev.kz || 4.0, yaw: S.ph });
+          d.vitals.hitDir = throwPlayer(S, ev.kx || 0, ev.ky || 0, ev.kz || 2.5, 0.3).dir;
         }
         const pg0 = S.world.surface(S.px, S.py);
         if (ev.hatOff) d.fx?.spawnFling("hat", S.px, pg0, -S.py, (ev.kx || 2) * 0.4, 4.2, -(ev.ky || 0) * 0.4);
@@ -1274,7 +1297,7 @@ function onFrame(S, dt) {
     const dyn = car?.st?.dyn;
     const vehKind = car?.st?.kind || null;
     const vehSpeed = car?.st?.v || 0;
-    const vehSteer = car?.st?.steer || 0;
+    const vehSteer = modelSteer(car?.st);
     const footDown = !!(car && ["scooter", "underbone", "bicycle"].includes(vehKind) && Math.abs(vehSpeed) < 0.45);
     const bRag = d.world.ragdolls.get(S.myId || "me");
     if (bRag) d.settledRagdollRoll = bRag.roll;

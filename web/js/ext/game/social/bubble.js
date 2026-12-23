@@ -3,10 +3,11 @@
 // Pure JS facade ready for 3D mode.js wiring in Phase 2.
 import { createDriveState, specOf } from "../drive/specs.js";
 import { createVehicleHealth, resolveVehicleImpact, stepVehicleHealth, computeBlastEffects, DMG_STAGE } from "../drive/damage.js";
+import { BODY, RIDER_KG, PUSH_V, boxDist, pedThrow } from "../drive/crash.js";
 import { deriveSocialProfile } from "./traits.js";
 import { createStimulusBus, STIMULI } from "./stimulus.js";
 import { pickChatter, roleChatterKey } from "./chatter.js";
-import { createVitals, applyDamage, startMelee, stepVitals, stepRagdollSlide, healAtStall, reviveAtHospital, createRagdollBody, MELEE_MOVES, BATON_MOVE } from "./combat.js";
+import { createVitals, applyDamage, startMelee, stepVitals, stepRagdollSlide, throwBody, healAtStall, reviveAtHospital, createRagdollBody, MELEE_MOVES, BATON_MOVE } from "./combat.js";
 import { createWantedState, clearWanted, addOffense, stepWanted, desiredResponderPlan } from "./wanted.js";
 import { evaluateNpcDecision } from "./brain.js";
 import { createReputationState, recordSocialAction } from "./reputation.js";
@@ -181,16 +182,39 @@ function isProtectedFromDemote(npc, now) {
   return false;
 }
 
+/** A thrown body meets the people in its way: it gives the one it strikes half of its speed (equal masses), and a hard
+ *  blow knocks them down too. */
+function bodyMeetsPeople(world, body, selfId, now) {
+  const v = Math.hypot(body.vx, body.vy);
+  if (v < 1.5 || body.z > 1.5) return;
+  for (const n of world.npcs.values()) {
+    if (n.id === selfId || n.vitals.state !== "ok" || n.inVehicleId || world.ragdolls.has(n.id)) continue;
+    const dx = n.x - body.x, dy = n.y - body.y, d = Math.hypot(dx, dy) || 1, along = (body.vx * dx + body.vy * dy) / d;
+    if (d > 0.6 || along <= 0.5) continue;
+    const px = (dx / d) * along * 0.5, py = (dy / d) * along * 0.5;
+    body.vx -= px; body.vy -= py;
+    const hard = along > 3, f = throwBody({ x: n.x, y: n.y, z: 0.05, vx: px, vy: py, vz: 0.8, h: n.yaw - Math.PI / 2 });
+    applyDamage(n.vitals, { dmg: Math.round(along), knockback: hard ? 5.5 : 2.2, forceKnockdown: hard, dir: f.dir }, now);
+    if (hard) { n.yaw = f.h + Math.PI / 2; world.ragdolls.set(n.id, f.body); }
+  }
+}
+/** One step of the thrown body of selfId (the player's own: features/living.js): the ground, the solids hit() knows
+ *  (stepRagdollSlide) and the people in its way. → true while it moves. */
+export function stepThrown(world, body, selfId, dt, hit, now) {
+  bodyMeetsPeople(world, body, selfId, now);
+  return stepRagdollSlide(body, dt, hit);
+}
+
 /** Register a pulled-out traffic driver directly into world.npcs & ragdolls so they visibly tumble, get up, and react. */
 export function registerEjectedDriver(world, {
   id, x, y, yaw = 0, char = "rider", paints = ["#3b5a7a", "#2f3a4f"], hat = null,
   profile = null, reaction = "chase_carjacker", pushX = 2.5, pushY = 0, now = 0,
-  playerPos = null, hit = null, solid = null, obst = null,
+  playerPos = null, hit = null, solid = null, obst = null, thrown = null,
 } = {}) {
   if (!world || !id) return null;
   const seed = Math.abs([...String(id)].reduce((h, c) => ((h * 31 + c.charCodeAt(0)) | 0), 7));
   const pPos = playerPos || world.lastPlayerPos || null;
-  const clear = findClearSpotNear(x, y, 0.4, { hit, solid, obst }, pPos, PLAYER_SPAWN_MIN_M, seed, 3.0);
+  const clear = thrown ? { x, y } : findClearSpotNear(x, y, 0.4, { hit, solid, obst }, pPos, PLAYER_SPAWN_MIN_M, seed, 3.0);
   const sx = clear ? clear.x : x;
   const sy = clear ? clear.y : y;
   const prof = profile || deriveSocialProfile(id, { region: world.region || "south" });
@@ -224,8 +248,16 @@ export function registerEjectedDriver(world, {
     attackCount: 0,
     pendingChatter: null,
   };
-  applyDamage(vitals, { dmg: 8, knockback: 5.5, dizzyMs: 1800, forceKnockdown: true }, now);
   world.npcs.set(id, npc);
+  if (thrown) { // knocked off (or over) by a crash {vx, vy, vz, z, dmg}; {} : unhurt, just getting out of the car
+    if (thrown.vx == null) return npc;
+    const f = throwBody({ x, y, h: yaw - Math.PI / 2, ...thrown });
+    npc.yaw = f.h + Math.PI / 2;
+    applyDamage(vitals, { dmg: thrown.dmg ?? 12, knockback: 5.5, dizzyMs: 1800, forceKnockdown: true, dir: f.dir, fromFall: true }, now);
+    world.ragdolls.set(id, f.body);
+    return npc;
+  }
+  applyDamage(vitals, { dmg: 8, knockback: 5.5, dizzyMs: 1800, forceKnockdown: true }, now);
   world.ragdolls.set(id, createRagdollBody({
     x: sx, y: sy, z: 0.25, vx: pushX, vy: pushY, vz: 2.2, yaw, spinRate: 4.5,
   }));
@@ -308,7 +340,7 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
   // Continuously keep un-hijacked AI traffic vehicles synced with sim positions & types
   for (const v of railVehicles) {
     const veh = world.vehicles.get(v.id);
-    if (veh && veh.controller === "ai") {
+    if (veh && (veh.controller === "ai" || v.moved)) {
       veh.x = v.x;
       veh.y = v.y;
       veh.h = v.h ?? veh.h;
@@ -318,6 +350,7 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
       }
       veh.drive.v = v.v ?? 0;
       veh.drive.h = v.h ?? veh.h;
+      veh.drive.mh = v.mh ?? null; // (the way it slides, when knocked away)
     }
   }
 
@@ -462,14 +495,14 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
             const pr = applyDamage(player.vitals, {
               dmg: bh.dmg, knockback: bh.knockback, dizzyMs: bh.dizzyMs, fromBlast: true, sootMs: bh.sootMs, hatOff: true,
             }, now);
-            world.ragdolls.set(player.id, createRagdollBody({ x: player.x, y: player.y, vx: bh.kx, vy: bh.ky, vz: bh.kz }));
             events.push({ type: "player_hurt", ...pr, soot: true, kx: bh.kx, ky: bh.ky, kz: bh.kz });
           } else if (world.npcs.has(bh.id)) {
-            const npc = world.npcs.get(bh.id);
+            const npc = world.npcs.get(bh.id), f = throwBody({ x: npc.x, y: npc.y, vx: bh.kx, vy: bh.ky, vz: bh.kz, h: npc.yaw - Math.PI / 2 });
             applyDamage(npc.vitals, {
-              dmg: bh.dmg, knockback: bh.knockback, dizzyMs: bh.dizzyMs, fromBlast: true, sootMs: bh.sootMs, hatOff: true,
+              dmg: bh.dmg, knockback: bh.knockback, dizzyMs: bh.dizzyMs, fromBlast: true, sootMs: bh.sootMs, hatOff: true, dir: f.dir,
             }, now);
-            world.ragdolls.set(npc.id, createRagdollBody({ x: npc.x, y: npc.y, vx: bh.kx, vy: bh.ky, vz: bh.kz }));
+            npc.yaw = f.h + Math.PI / 2;
+            world.ragdolls.set(npc.id, f.body);
             npc.pendingChatter = pickChatter("explosion_shock", npc.profile, Math.floor(now) + npc.seed);
           }
         }
@@ -484,51 +517,55 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
     }
   }
 
-  // 2. Step vehicle-pedestrian collisions inside the bubble
+  // 2. Vehicles against people: the vehicle's body (its box, not a circle round it), its true velocity (reversing too)
   for (const veh of allVehs) {
-    const vSpeed = Math.abs(veh.drive?.v ?? 0);
-    if (vSpeed < 2.2) continue;
-    const vhHeading = veh.drive?.h ?? veh.h ?? 0;
+    const v = veh.drive?.v ?? 0, vSpeed = Math.abs(v), [L, W] = BODY[veh.kind] || BODY.sedan, mine = veh.driverId === player.id;
+    if (vSpeed < PUSH_V) continue;
+    const vh = veh.drive?.mh ?? (veh.drive?.h ?? veh.h ?? 0) + (v < 0 ? Math.PI : 0), vx = Math.cos(vh) * vSpeed, vy = Math.sin(vh) * vSpeed;
+    const box = { x: veh.x, y: veh.y, h: veh.h ?? 0, L, W }, M = specOf(veh.kind).mass + (veh.controller === "empty" ? 0 : RIDER_KG);
+    const strikes = (p) => {
+      if (boxDist(box, p.x, p.y) > (mine ? 0.32 : 0.2)) return null; // (the walkers step 0.3 m clear of the traffic: systems/traffic.js clearOfCars)
+      const d = Math.hypot(p.x - veh.x, p.y - veh.y), nx = d > 0.05 ? (p.x - veh.x) / d : Math.cos(vh), ny = d > 0.05 ? (p.y - veh.y) / d : Math.sin(vh);
+      return nx * vx + ny * vy < 0 ? null : pedThrow(vx, vy, M, nx, ny); // (behind it: it drives away from them)
+    };
+    const hurt = { dmg: Math.min(85, Math.round(vSpeed * 4.2)), forceKnockdown: vSpeed >= 3.5, dizzyMs: 2500, hatOff: vSpeed >= 4.0, sandalOff: vSpeed >= 8.0 };
     for (const npc of allNpcs) {
       if (npc.inVehicleId === veh.id || npc.vitals.state === "ko") continue;
       if (now - (npc.lastVehHitAt || -Infinity) < 900) continue;
-      const d = Math.hypot(npc.x - veh.x, npc.y - veh.y);
-      if (d <= (veh.r || 1.1) + 0.55) {
-        npc.lastVehHitAt = now;
-        const res = resolveVehicleImpact({
-          selfKind: veh.kind, selfHealth: veh.health, selfSpeed: vSpeed, selfHeading: vhHeading,
-          otherMass: 70, riderSeated: false, now,
-        });
-        const hatOff = vSpeed >= 4.0, sandalOff = vSpeed >= 8.0;
-        applyDamage(npc.vitals, {
-          dmg: Math.min(85, Math.round(vSpeed * 4.2)),
-          knockback: res.otherImpulse.speed,
-          forceKnockdown: vSpeed >= 5.0,
-          dizzyMs: 2500,
-          hatOff,
-          sandalOff,
-        }, now);
-        world.ragdolls.set(npc.id, createRagdollBody({
-          x: npc.x, y: npc.y, vx: res.otherImpulse.vx, vy: res.otherImpulse.vy, vz: Math.min(5.0, vSpeed * 0.35),
-        }));
-        world.bus.emit({
-          type: STIMULI.VEHICLE_IMPACT, x: npc.x, y: npc.y, actorId: veh.driverId || veh.id, targetId: npc.id, severity: 0.9,
-        }, now);
-        if (veh.driverId === player.id) {
-          addOffense(world.wanted, npc.profile.isOfficer ? "HIT_OFFICER" : "BUMP_PED", now, { x: veh.x, y: veh.y });
-          recordSocialAction(world.reputation, npc.profile.isOfficer ? "hit_officer" : "assault", now);
-        }
-        events.push({
-          type: "ped_struck", npcId: npc.id, x: npc.x, y: npc.y,
-          vx: res.otherImpulse.vx, vy: res.otherImpulse.vy, speed: vSpeed, hatOff, sandalOff,
-        });
+      const t = strikes(npc);
+      if (!t) continue;
+      npc.lastVehHitAt = now;
+      const f = throwBody({ x: npc.x, y: npc.y, z: 0.3, ...t, h: npc.yaw - Math.PI / 2 });
+      applyDamage(npc.vitals, { ...hurt, knockback: Math.hypot(t.vx, t.vy), dir: f.dir }, now);
+      npc.yaw = f.h + Math.PI / 2;
+      world.ragdolls.set(npc.id, f.body);
+      world.bus.emit({
+        type: STIMULI.VEHICLE_IMPACT, x: npc.x, y: npc.y, actorId: veh.driverId || veh.id, targetId: npc.id, severity: 0.9,
+      }, now);
+      if (mine) {
+        addOffense(world.wanted, npc.profile.isOfficer ? "HIT_OFFICER" : "BUMP_PED", now, { x: veh.x, y: veh.y });
+        recordSocialAction(world.reputation, npc.profile.isOfficer ? "hit_officer" : "assault", now);
+      }
+      events.push({
+        type: "ped_struck", npcId: npc.id, x: npc.x, y: npc.y, byPlayer: mine,
+        vx: t.vx, vy: t.vy, speed: vSpeed, hatOff: hurt.hatOff, sandalOff: hurt.sandalOff,
+      });
+    }
+    // the player on foot in its way
+    if (!mine && !player.vehicleId && !player.ragdollActive && player.vitals.state === "ok" && now - (world.playerVehHitAt || -Infinity) >= 1500) {
+      const t = strikes(player);
+      if (t) {
+        world.playerVehHitAt = now;
+        const fx = Math.sin(player.yaw || 0), fy = Math.cos(player.yaw || 0), dir = t.vx * fx + t.vy * fy >= 0 ? "back" : "front";
+        const pr = applyDamage(player.vitals, { ...hurt, knockback: Math.hypot(t.vx, t.vy), dir }, now);
+        if (pr.applied) events.push({ type: "player_hurt", ...pr, kx: t.vx, ky: t.vy, kz: t.vz });
       }
     }
   }
 
   // 3. Step inertial ragdolls (player bail-outs & knocked NPCs)
   for (const [id, body] of world.ragdolls) {
-    const alive = stepRagdollSlide(body, dt, env.hit || null);
+    const alive = stepThrown(world, body, id, dt, env.body || env.hit || null, now);
     if (id === player.id) {
       player.x = body.x;
       player.y = body.y;

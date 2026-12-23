@@ -14,16 +14,17 @@
 import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, isCharsLoaded, prunePaintedCache, paintedCount, catalogManifest, catalogSpec, catalogStats, isCatalogVehicleReady, loadCatalogManifest, loadCatalogVehicle, prefetchCatalogVehicles, registerPoolPruner, trimCatalogLru } from "./chars.js";
 import { vnHour, now as clockNow } from "../../core/clock.js";
 import { lightAt } from "../../core/graph.js";
-import { pedSignals } from "./world/place.js";
+import { pedSignals, bodyDiscs } from "./world/place.js";
 import * as heads from "./world/heads.js";
 import { loadRoads, decodeRoads, DRIVEN } from "../../core/roads.js";
 import { graphFor } from "../../core/simworker.js";
 import { DT as SIM_DT } from "../../core/sim.js";
 import { createSharedSim } from "../../core/simclient.js";
-import { createVehicle, stepVehicle, stepLivingVehicle, attachLivingState, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS, toYaw } from "./drive/vehicle.js";
+import { createVehicle, stepVehicle, stepLivingVehicle, attachLivingState, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS, toYaw, modelSteer } from "./drive/vehicle.js";
 import { angDiff, hashStr as hash } from "../../core/util.js";
 import { VEH, agentPaint, agentLivery } from "../street/mix.js";
 import { VEHICLE_SPECS, resolveVehicleModel } from "./drive/specs.js";
+import { BODY, TRAFFIC_KG, RIDER_KG, PED_KG, PUSH_V, boxDist, setLoose, stepLoose, riderThrow, pedThrow } from "./drive/crash.js";
 import { clearPlateTextureCache, makePlateSpec, stateAbbrFromCityId } from "./world/plates.js";
 import { clearBadgeCache } from "./world/veh_badges.js";
 import { makePersona } from "./npc/persona.js";
@@ -950,6 +951,8 @@ export function createLive(S) {
       for (const [aid, exp] of hiddenAgents) if (nowMs > exp) hiddenAgents.delete(aid);
       for (const a of sim.agents) if (!hiddenAgents.has(a.id) && Math.abs(a.x - S.px) < DRAW_R && Math.abs(a.y - S.py) < DRAW_R) nearAgents.push(a);
       S.stream?.detail?.agents(S.px, S.py, Date.now() / 1000, 4, obst, nearAgents, DRAW_R); // C14: the street tiles' own sims off the square
+      if (hiddenAgents.size) for (let i = nearAgents.length - 1; i >= 0; i--) if (hiddenAgents.has(nearAgents[i].id)) nearAgents.splice(i, 1); // (the tiles' too)
+      stepLooseVehicles(dt);
       S.stats.simMs = (S.stats.simMs || 0) * 0.95 + (performance.now() - c0) * 0.05; // (main-thread traffic ms per frame)
       const parkClean = world.lodTier === "clean" || charQuality() === "clean";
       const parkStep = parkClean ? 90 : 300;
@@ -961,6 +964,7 @@ export function createLive(S) {
         if (trikes[1]) Object.assign(trikes[1], { kind: "bagac", rideable: true });
         parked.push(...docked);
         if (mine) parked.push(mine);
+        holdParked();
       } // (the player's own bike stays where it was left) // (sized by the catalog, on the ground no trunk, post, shop row or life group holds)
       drawParked();
       syncHeroTraffic(dt);
@@ -1120,9 +1124,11 @@ export function createLive(S) {
       const decel = (spd - e.prevV) / safeDt;
       e.prevV = spd;
       const isTwo = e.kind === "scooter" || e.kind === "underbone" || e.kind === "bicycle";
+      const tgtLean = isTwo ? Math.max(-0.5, Math.min(0.5, Math.atan((-spd * (dh / safeDt)) / 9.81))) : 0; // (+ leans right: into the turn)
+      e.lean = (e.lean || 0) + (tgtLean - (e.lean || 0)) * Math.min(1, dt * 5);
       const stopped = isTwo && Math.abs(spd) < 0.45;
       e.idleLean += ((stopped ? -0.105 : 0) - e.idleLean) * Math.min(1, dt * 8);
-      e.vehObj.object.rotation.set(-gp.pitch, a.h + Math.PI / 2, e.idleLean + gp.roll);
+      e.vehObj.object.rotation.set(-gp.pitch, a.h + Math.PI / 2, e.idleLean + e.lean + gp.roll);
       e.vehObj.setLights?.({ headlights: NIGHT.uLamps.value > 0.05, brake: decel < -1.8 || (spd < 0.25 && dh === 0), turn: Math.abs(e.steer) > 0.14 ? Math.sign(e.steer) : 0, t: Date.now() / 1000 });
       const pedalingBike = e.kind === "bicycle" && !stopped && spd > 0.4;
       if (pedalingBike) e.pedalPhase = ((e.pedalPhase || 0) + (spd / 0.62) * dt) % (Math.PI * 2);
@@ -1350,7 +1356,8 @@ export function createLive(S) {
       }
       p.visualId = s.visualId;
       const gp = vehGround(p.x, p.y, p.h, p.kind, world.surface, s.visualId);
-      const kickLean = (p.kind === "scooter" || p.kind === "underbone" || p.kind === "bicycle")
+      if (p.fall) gp.y += Math.abs(Math.sin(p.fall)) * (BODY[p.kind]?.[1] || 0.7) * 0.4; // (lying on its side, not in the ground)
+      const kickLean = p.fall ? (s.obj.setKickstand?.(false, true), p.fall) : (p.kind === "scooter" || p.kind === "underbone" || p.kind === "bicycle")
         ? (s.obj.setKickstand?.(true, true) ?? 0)
         : 0;
       s.obj.object.rotation.order = "YXZ";
@@ -1468,6 +1475,7 @@ export function createLive(S) {
     if (s && !obj.badge && idObj.modelSpec) obj.setBadges?.({ modelSpec: idObj.modelSpec, variant, livery: idObj.livery });
     if (s) shown.delete(p.id);
     if (!s) world.scene.add(obj.object);
+    holdParked();
     obj.object.rotation.order = "YXZ";
     obj.object.scale.setScalar(1);
     mount(c, obj, "seat", opts.mountFade ?? 0.2); me.userData.seated = true;
@@ -1519,7 +1527,7 @@ export function createLive(S) {
     vehObj.object.rotation.z = 0;
     return {
       id: agent.id,
-      agent,
+      agent: { ...agent }, // (the street tiles' agents are reused objects: detail/draw.js)
       vehObj,
       driverChar,
       kind: info.kind,
@@ -1616,9 +1624,11 @@ export function createLive(S) {
       paint: car.paint, variant: car.variant, livery: car.livery,
       plate: car.plate, plateSpec: car.plateSpec, modelLabel: car.modelLabel, modelSpec: car.modelSpec,
     };
+    if (!isBoat && Math.hypot(st.vx || 0, st.vy || 0) > 0.8) setLoose(pk, st.vx, st.vy, st.yawRate || 0); // (it goes on without its rider, and down)
     parked.push(pk);
     if (wasMine) mine = pk;
     if (car.docked) docked.push(pk);
+    holdParked();
     if (me?.userData.char) {
       dismount(me.userData.char, world.scene);
       me.userData.seated = false;
@@ -1648,6 +1658,7 @@ export function createLive(S) {
         shown.delete(mine.id);
       }
       mine = null;
+      holdParked();
     }
     const rx = Math.cos(yaw), ry = -Math.sin(yaw), fx = Math.sin(yaw), fy = Math.cos(yaw);
     for (const [a, b] of [[1.3, 0], [-1.3, 0], [0, 2], [1.3, 1.5], [-1.3, 1.5]]) {
@@ -1655,6 +1666,7 @@ export function createLive(S) {
       if (world.block.hit(px, py, 0.7) || world.solid?.(px, py, 0.6)) continue;
       mine = { id: "mine", kind: "bicycle", x: px, y: py, h: Math.PI / 2 - yaw, mine: true };
       parked.push(mine);
+      holdParked();
       drawParked();
       return mine;
     }
@@ -1676,6 +1688,7 @@ export function createLive(S) {
     });
     if (car.mine) { mine = parkedEntry; Object.assign(mine, { id: "mine", mine: true }); } // (left where the player got off)
     else if (car.rideable) { parkedEntry.rideable = true; if (car.docked) docked.push(parkedEntry); }
+    holdParked();
     if (me?.userData.char) {
       dismount(me.userData.char, world.scene);
       me.userData.seated = false;
@@ -1736,6 +1749,91 @@ export function createLive(S) {
       car.riderObj.quaternion.identity();
     }
   }
+  const massOf = (kind, traffic = null) => TRAFFIC_KG[traffic] || VEHICLE_SPECS[kind]?.mass || 1200;
+  /** Each parked vehicle holds the ground under it (the player on foot and the walkers go round it), moved or not. */
+  function holdParked() {
+    world?.space?.occ?.set("parked", parked.filter((p) => !p.loose && BODY[p.kind] && !KINDS[p.kind]?.watercraft).flatMap((p) => bodyDiscs(p.x, p.y, p.h, BODY[p.kind][1], BODY[p.kind][0])));
+  }
+  /** The vehicles knocked away or left moving (crash.js stepLoose) slide on until they rest, stopped by the walls and by
+   *  the other vehicles. */
+  function stepLooseVehicles(dt) {
+    let settled = false;
+    for (const p of parked) {
+      if (!p.loose) continue;
+      stepLoose(p, dt, (x, y, r) => world.solidStill(x, y, r) || vehicleAt(x, y, r, 0, p.x, p.y, p.id));
+      if (!p.loose) settled = true;
+    }
+    if (settled) holdParked();
+  }
+  /** A vehicle standing or driving at (x, y) for a body of radius r at height z that a step from (fx, fy) brings closer
+   *  (one inside it already is let out): its id, or null. skip: an id not looked at. */
+  function vehicleAt(x, y, r, z = 0, fx = x, fy = y, skip = null) {
+    const over = (b, H) => z < H && boxDist(b, x, y) < r && boxDist(b, x, y) < boxDist(b, fx, fy) - 1e-6;
+    for (const p of parked) {
+      const B = BODY[p.kind];
+      if (p.id === skip || !B || Math.abs(p.x - x) > 9 || Math.abs(p.y - y) > 9) continue;
+      if (over({ x: p.x, y: p.y, h: p.h, L: B[0], W: B[1] }, p.fall ? 0.5 : B[2])) return p.id;
+    }
+    for (const a of nearAgents) {
+      if (Math.abs(a.x - x) > 9 || Math.abs(a.y - y) > 9 || (a.alpha ?? 1) < 0.5) continue;
+      const V = VEH[a.kind];
+      if (over({ x: a.x, y: a.y, h: a.h, L: a.len || V.lenM, W: a.w || V.wM }, V.cls === "bike" ? 1 : V.cls === "car" ? 1.4 : 3)) return `ai_${a.id}`;
+    }
+    if (car && car.id !== skip) {
+      const B = BODY[car.st.kind];
+      if (B && over({ x: car.st.x, y: car.st.y, h: car.st.h, L: B[0], W: B[1] }, B[2])) return car.id;
+    }
+    return null;
+  }
+  /** What stops a person thrown through the air (feet z m up) at (x, y) coming from (fx, fy): walls, trunks, vehicles. */
+  function bodySolid(x, y, r = 0.35, z = 0, fx = x, fy = y) {
+    const own = world.space?.occ?.hit(fx, fy, r) ?? null;
+    return world.solidStill(x, y, r, own, z, true) || !!vehicleAt(x, y, r, z, fx, fy);
+  }
+  /** The vehicle a "struck" event names takes its share of the blow: a parked one slides (and falls), a traffic one
+   *  leaves the sim and becomes such a body, its rider thrown or its driver getting out (event {type: "knocked", …}). */
+  function knock(e, ev) {
+    const o = e.other;
+    if (o.p) {
+      if (e.dv < 0.15) { o.p.x = o.x; o.p.y = o.y; return; }
+      Object.assign(o.p, { x: o.x, y: o.y });
+      setLoose(o.p, e.vx, e.vy, e.w, e.dv);
+      return;
+    }
+    const a = o.a, info = o.info, v0x = Math.cos(a.h) * (a.v || 0), v0y = Math.sin(a.h) * (a.v || 0);
+    hiddenAgents.set(a.id, Date.now() + 90000);
+    const i = nearAgents.indexOf(a);
+    if (i >= 0) nearAgents.splice(i, 1);
+    const hero = heroTraffic.get(a.id), id = `ai_${a.id}`, isBike = VEH[a.kind].cls === "bike";
+    const pk = { id, kind: info.kind, x: o.x, y: o.y, h: a.h, rideable: true, paint: info.paint, variant: info.variant, livery: hero?.livery ?? info.livery, plateSpec: hero?.plateSpec, modelSpec: hero?.modelSpec, modelLabel: hero?.modelLabel, visualId: hero?.visualId || info.visualId };
+    if (hero) { // (the very model that drove there: no swap)
+      heroTraffic.delete(a.id); liveTrafficIds.delete(a.id);
+      world.setLiveTrafficIds?.(liveTrafficIds.size ? liveTrafficIds : null);
+      hero.rider?.dispose?.();
+      shown.set(id, { obj: hero.vehObj, kind: pk.kind, visualId: hero.visualId, paint: pk.paint, variant: pk.variant });
+    }
+    setLoose(pk, e.vx, e.vy, e.w, e.dv);
+    parked.push(pk);
+    const [rx, ry] = riderThrow(v0x, v0y, e.vx - v0x, e.vy - v0y);
+    ev.push({ type: "knocked", id, agentId: a.id, kind: info.kind, isBike, x: pk.x, y: pk.y, h: pk.h, vx: rx, vy: ry, speed: e.speed, char: info.riderChar || "man", paints: [info.riderShirt, "#2f3a4f"], hat: info.riderHat });
+  }
+  /** The strollers of the life groups the ridden vehicle runs into (the walkers': social/bubble.js). */
+  function strikePeople(ev) {
+    const st = car.st, [L, W] = BODY[st.kind] || BODY.sedan, box = { x: st.x, y: st.y, h: st.h, L, W };
+    for (const q of life.strike((x, y) => Math.abs(x - st.x) < 9 && Math.abs(y - st.y) < 9 && boxDist(box, x, y) < 0.25)) {
+      const d = Math.hypot(q.x - st.x, q.y - st.y) || 1, t = pedThrow(st.vx, st.vy, massOf(st.kind), (q.x - st.x) / d, (q.y - st.y) / d);
+      ev.push({ type: "knocked", id: `life_${++struckN}`, agentId: `life_${struckN}`, kind: null, isBike: true, person: true, h: q.yaw - Math.PI / 2, speed: Math.abs(st.v), hat: null, ...q, ...t });
+      hitPerson();
+    }
+  }
+  /** The ridden vehicle gives a person it hits their share of its momentum. */
+  function hitPerson() {
+    const st = car?.st;
+    if (!st) return;
+    const M = massOf(st.kind) + (KINDS[st.kind].bike ? RIDER_KG : 0), k = 1 - PED_KG / (M + PED_KG);
+    st.vx *= k; st.vy *= k; st.v *= k; st._syncV = st.v;
+  }
+  let struckN = 0;
   let ground = (x, y) => world.surface(x, y); // (world.js surface: on the carriageway, the kerb or the sidewalk as drawn)
   /** One driving step (input from vehicle.keyInput / touchInput) → events. */
   function drive(dt, input, opts = {}) {
@@ -1744,15 +1842,20 @@ export function createLive(S) {
     const isBoat = !!KINDS[car.st.kind].watercraft;
     const off = graph && S.stream?.detail && (Math.abs(car.st.x) > C.half_m || Math.abs(car.st.y) > C.half_m); // C14: off the square, the street tiles' roads too
     const own = world.occupant?.(car.st.x, car.st.y, KINDS[car.st.kind].r * 0.6); // (never into a thing; out of one it is in)
-    const st0 = car.st, E = Math.max(0, BODY_L / 2 - KINDS[st0.kind].r * 0.6), c = Math.cos(st0.h) * E, s = Math.sin(st0.h) * E;
-    const ends = (x, y, r) => !!world.bodyAt?.(x + c, y + s, r, st0.x + c, st0.y + s) || !!world.bodyAt?.(x - c, y - s, r, st0.x - c, st0.y - s);
+    const st0 = car.st, [bodyL, bodyW] = BODY[st0.kind] || BODY.sedan, E = Math.max(0, (bodyL - bodyW) / 2), c = Math.cos(st0.h) * E, s = Math.sin(st0.h) * E, W2 = bodyW / 2;
+    const still = (x, y, r) => world.solidStill(x, y, r, own, 0, isBoat);
+    // its nose and tail reach no wall either (an end already in one, after a turn, does not hold it)
+    const f0 = E > 0.2 && still(st0.x + c, st0.y + s, W2), b0 = E > 0.2 && still(st0.x - c, st0.y - s, W2);
+    const slow = Math.abs(st0.v || 0) < PUSH_V, folk = (x, y, r, fx, fy) => slow && !isBoat && !!world.bodyAt?.(x, y, r, fx, fy); // (creeping, it stops at people; faster, it hits them: strikePeople, social/bubble.js)
+    const ends = (x, y) => E > 0.2 && ((!f0 && still(x + c, y + s, W2)) || (!b0 && still(x - c, y - s, W2)) || folk(x + c, y + s, W2, st0.x + c, st0.y + s) || folk(x - c, y - s, W2, st0.x - c, st0.y - s));
+    const near = (q, r) => Math.abs(q.x - st0.x) < r && Math.abs(q.y - st0.y) < r;
     const others = isBoat
       ? parked.filter((p) => KINDS[p.kind]?.watercraft).slice(0, 60).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, r: KINDS[p.kind]?.r || 1, mass: VEHICLE_SPECS[p.kind]?.mass || 350, v: 0 }))
       : [
-          ...parked.filter((p) => !KINDS[p.kind]?.watercraft).slice(0, 120).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, r: KINDS[p.kind]?.r || 1, mass: VEHICLE_SPECS[p.kind]?.mass || 500, v: 0 })),
-          ...nearAgents.slice(0, 60).map((a) => {
-            const k = mapTrafficKind(a.kind);
-            return { id: `t_${a.id}`, kind: k, x: a.x, y: a.y, h: a.h, r: KINDS[k]?.r || 1, mass: VEHICLE_SPECS[k]?.mass || 1200, v: a.v || 0 };
+          ...parked.filter((p) => !KINDS[p.kind]?.watercraft && near(p, 25)).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, L: BODY[p.kind]?.[0], W: BODY[p.kind]?.[1], mass: massOf(p.kind), vx: p.vx || 0, vy: p.vy || 0, w: p.w || 0, movable: true, p })),
+          ...nearAgents.filter((a) => near(a, 25) && (a.alpha ?? 1) >= 0.5).map((a) => {
+            const V = VEH[a.kind], info = mapTrafficVehicle(a);
+            return { id: `t_${a.id}`, kind: info.kind, x: a.x, y: a.y, h: a.h, L: a.len || V.lenM, W: (a.w || V.wM) * 0.92, mass: massOf(info.kind, V.id), v: a.v || 0, movable: info.heroOk, minHit: V.cls === "bike" ? 0.8 : 2.5, a, info };
           }),
         ];
     const water = opts.water ?? (isBoat ? ((x, y) => (world.space?.wet?.(x, y) ?? (world.water?.(x, y) != null))) : null);
@@ -1760,14 +1863,16 @@ export function createLive(S) {
     const ev = stepFn(car.st, input, dt, {
       graph: isBoat || opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph,
       water,
-      hit: opts.hit ?? ((x, y, r) => world.solid(x, y, r, own, (k) => k !== "parked", car.st.x, car.st.y, isBoat) || ends(x, y, r)),
+      hit: opts.hit ?? ((x, y, r) => still(x, y, Math.min(r, W2)) || folk(x, y, W2, st0.x, st0.y) || ends(x, y)),
       others,
       now: opts.now || Date.now(),
     });
+    for (const e of ev.filter((q) => q.type === "struck")) knock(e, ev);
+    if (!isBoat && Math.abs(car.st.v) >= PUSH_V && life?.strike) strikePeople(ev);
     place();
     const st = car.st, tNow = performance.now() / 1000;
     const isBrake = !!(st.braking || (input && (input.brake > 0.1 || input.handbrake)));
-    const turnSig = st.turnSignal ?? (Math.abs(st.steer) > 0.12 ? Math.sign(st.steer) : 0);
+    const turnSig = st.turnSignal ?? (Math.abs(st.steer) > 0.12 ? -Math.sign(st.steer) : 0); // (+ left)
     car.v.setLights?.({ headlights: NIGHT.uLamps.value > 0.05, brake: isBrake, turn: turnSig, t: tNow, isPlayer: true });
     if (!isBoat && world.vfx) {
       const spd = Math.abs(st.v || 0), isTwo = !!KINDS[st.kind]?.bike;
@@ -1790,8 +1895,8 @@ export function createLive(S) {
         }
       }
     }
-    const pedPh = car.st.dyn?.propulsion === "pedal" ? (car.st.dyn.coasting ? null : car.st.dyn.pedalPhase) : undefined;
-    car.v.update(dt, car.st.v, car.st.steer, pedPh);
+    const pedPh = car.st.dyn && VEHICLE_SPECS[car.st.kind]?.propulsion === "pedal" ? (car.st.dyn.coasting ? null : car.st.dyn.pedalPhase) : undefined;
+    car.v.update(dt, car.st.v, modelSteer(car.st), pedPh);
     if ((car.st.kind === "xuong" || car.st.kind === "boat_motor") && Math.abs(car.st.v) > 0.6) {
       car._boatRip = (car._boatRip || 0) + dt;
       if (car._boatRip >= 0.38) {
@@ -1817,7 +1922,7 @@ export function createLive(S) {
   return {
     init, onWorld, drop, prefetchVehicles, figure, frame, nearVehicle, nearAnyVehicle, mapTrafficKind, mapTrafficVehicle, getOn,
     beginHijackTraffic, ejectStagedDriver, completeHijackMount, cancelHijack, hijackTraffic,
-    eject, callBike, myBike, getOff, remount, repaintCar, drive, setQuality,
+    eject, bodySolid, hitPerson, callBike, myBike, getOff, remount, repaintCar, drive, setQuality,
     upsertDynamicNpc, removeDynamicNpc, catalogStats,
     setNpcOverrides(m) { npcOverrides = m; },
     setExtraObstacles(fn) { extraObstaclesFn = fn; },

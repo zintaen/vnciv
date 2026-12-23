@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { BODY, RIDER_KG, boxContact, boxDist, collide, flightFacing, pedThrow, riderThrow, setLoose, stepLoose } from "./crash.js";
+import { createVehicle, modelSteer, stepLivingVehicle, stepVehicle } from "./vehicle.js";
+import { VEHICLE_SPECS, createDriveState, stepDriveDynamics } from "./specs.js";
+import { throwBody, stepRagdollSlide } from "../social/combat.js";
+import { createSocialWorld, stepSocialWorld, stepThrown, syncBubble } from "../social/bubble.js";
+import { createVitals } from "../social/combat.js";
+
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a.toFixed(3)} vs ${b}`);
+const other = (kind, x, y, h = 0, o = {}) => ({ id: "o", kind, x, y, h, L: BODY[kind][0], W: BODY[kind][1], mass: VEHICLE_SPECS[kind].mass, v: 0, movable: true, ...o });
+/** kind at v m/s into a body in its way: → {st, o, ev, v1: its speed right after the blow} (the struck body then moves on, as live.js does). */
+function ram(kind, v, o, s = 1.5) {
+  const st = createVehicle(kind, 0, 0, 0); st.v = v;
+  const all = []; let v1 = null;
+  for (let t = 0; t < s; t += 1 / 60) {
+    const q = { ...o }, ev = stepLivingVehicle(st, { throttle: 0 }, 1 / 60, { now: 1000 + t * 1000, others: [q] });
+    all.push(...ev);
+    const e = ev.find((k) => k.type === "struck");
+    if (e) { v1 ??= st.v; Object.assign(o, { x: q.x, y: q.y }); setLoose(o, e.vx, e.vy, e.w, e.dv); }
+    stepLoose(o, 1 / 60);
+  }
+  return { st, o, ev: all, v1 };
+}
+
+test("steering right turns the model's front wheel, bars and hands right (the model's + is left)", () => {
+  for (const kind of Object.keys(VEHICLE_SPECS)) {
+    const st = createVehicle(kind, 0, 0, 0); st.v = 4;
+    for (let i = 0; i < 20; i++) stepLivingVehicle(st, { throttle: 1, steer: 1 }, 1 / 30, { now: i });
+    assert.ok(st.h < 0, `${kind} turns right`);
+    assert.ok(modelSteer(st) < -0.05, `${kind}: the front turns the same way (${modelSteer(st)})`);
+    if (VEHICLE_SPECS[kind].bike) assert.ok(st.lean > 0, `${kind} leans right`);
+  }
+});
+test("a car and a three-wheeler roll out of the turn, a bike leans into it", () => {
+  for (const [kind, sign] of [["sedan", -1], ["bagac", -1], ["xichlo", -1], ["scooter", 1]]) {
+    const st = createDriveState(kind); st.v = 6;
+    for (let i = 0; i < 25; i++) stepDriveDynamics(st, { throttle: 1, steer: 1 }, 1 / 30);
+    assert.ok(st.tipRoll * sign > 0, `${kind} turning right: ${st.tipRoll}`);
+  }
+});
+
+test("collide keeps the total momentum, with spin; a parting pair is left alone", () => {
+  const a = { x: 0, y: 0, vx: 10, vy: 1, w: 0, m: 1320, L: 4.5, W: 1.8 }, b = { x: 2.55, y: 0.8, vx: 0, vy: 0, w: 0, m: 180, L: 2, W: 0.7 };
+  const P = () => [a.m * a.vx + b.m * b.vx, a.m * a.vy + b.m * b.vy], p0 = P();
+  const c = boxContact({ ...a, h: 0 }, { ...b, h: Math.PI / 2 });
+  assert.ok(c && c.nx < -0.9, "touching, pushed back");
+  assert.ok(collide(a, b, c) > 9);
+  const p1 = P(); near(p1[0], p0[0], 1e-6, "momentum x"); near(p1[1], p0[1], 1e-6, "momentum y");
+  assert.ok(b.vx > 3 && a.vx > 8, `the light one is thrown, the heavy one goes on (${b.vx}, ${a.vx})`); assert.ok(Math.abs(b.w) > 0.1, "off its middle it spins");
+  assert.ok(collide(a, b, c) <= 0, "now they part");
+});
+test("a car keeps most of its speed against a motorbike and a bicycle; a bus against a car; not a car against a bus", () => {
+  for (const k of ["underbone", "scooter", "bicycle"]) {
+    const r = ram("sedan", 12, other(k, 8, 0, Math.PI / 2));
+    assert.ok(r.v1 > 10, `sedan 12 → ${k}: ${r.v1}`); assert.ok(r.st.v > 9, `and goes on: ${r.st.v}`);
+    assert.ok(r.o.x > 9.5 && Math.abs(r.o.fall) > 1.2, `the ${k} is thrown ahead and down (${r.o.x}, ${r.o.fall})`);
+  }
+  assert.ok(ram("bus", 12, other("sedan", 11, 0)).v1 > 10);
+  const sedan = ram("sedan", 12, other("sedan", 8, 0));
+  assert.ok(sedan.v1 > 4 && sedan.v1 < 7, `equal masses share it: ${sedan.v1}`);
+  assert.ok(ram("sedan", 12, other("bus", 12, 0)).v1 < 1.5);
+  const bike = ram("underbone", 12, other("sedan", 6, 0, Math.PI / 2));
+  assert.ok(bike.v1 < 1 && Math.hypot(bike.o.x - 6, bike.o.y) < 0.6, `a motorbike stops against a car (${bike.v1})`);
+});
+test("bodies are boxes: a car passes a motorbike 1.6 m beside it, a bus a car in the next lane", () => {
+  for (const [a, b, d] of [["sedan", "underbone", 1.6], ["bus", "sedan", 3], ["underbone", "bus", 2]]) {
+    const st = createVehicle(a, 0, 0, 0); st.v = 8; let ev = [];
+    for (let i = 0; i < 90; i++) ev.push(...stepLivingVehicle(st, { throttle: 1 }, 1 / 60, { now: i, others: [other(b, 7, d)] }));
+    assert.ok(!ev.some((e) => e.type === "bump"), `${a} beside ${b}`);
+  }
+  near(boxDist({ x: 0, y: 0, h: Math.PI / 2, L: 4, W: 2 }, 0, 3), 1, 1e-9, "from its nose");
+});
+test("a struck vehicle slides to rest, a wall stops it, and a slow touch of a traffic vehicle takes nothing from the sim", () => {
+  const w = setLoose({ kind: "sedan", x: 0, y: 0, h: 0 }, 6, 0, 0.5); let n = 0;
+  while (stepLoose(w, 1 / 60, (x) => x > 3) && n++ < 900);
+  assert.ok(n < 600 && w.x < 3.01 && w.v === 0, `${n} ${w.x}`);
+  const st = createVehicle("sedan", 0, 0, 0); st.v = 1;
+  const ev = stepVehicle(st, {}, 0.05, { others: [other("sedan", 4.45, 0, 0, { minHit: 2.5 })] });
+  assert.ok(!ev.some((e) => e.type === "struck") && st.x < 0.01);
+});
+
+test("a rider flies on the way they were going, whatever side the blow comes from", () => {
+  const head = riderThrow(10, 0, -11, 0); assert.ok(head[0] > 8 && head[1] === 0);
+  const side = riderThrow(5, 0, 0, 6); assert.ok(side[0] > 4 && side[1] > 3);
+  const st = createVehicle("underbone", 0, 0, 0); st.v = 14; let out = null;
+  for (let i = 0; i < 60 && !out; i++) out = stepLivingVehicle(st, { throttle: 0 }, 1 / 60, { now: i, others: [other("sedan", 6, 0.9, 1.2)] }).find((e) => e.bailOut)?.bailOut;
+  assert.ok(out && Math.abs(Math.atan2(out.vy, out.vx)) < 0.35, `an oblique hit: thrown ahead (${out?.vx}, ${out?.vy})`);
+  const wall = createVehicle("underbone", 0, 0, 0.5); wall.v = 14; out = null;
+  for (let i = 0; i < 60 && !out; i++) out = stepLivingVehicle(wall, { throttle: 0 }, 1 / 60, { now: i, hit: (x) => x > 3 }).find((e) => e.bailOut)?.bailOut;
+  assert.ok(out, "thrown at a wall"); near(Math.atan2(out.vy, out.vx), 0.5, 0.05, "with the speed it had");
+});
+test("the body lies along its flight, falls by gravity, and hits what stands in its way at its height", () => {
+  assert.deepEqual(flightFacing(5, 0, 0.6), { h: 0, dir: "back" });
+  assert.equal(flightFacing(5, 0, Math.PI - 0.2).dir, "front");
+  const f = throwBody({ x: 0, y: 0, z: 0.7, vx: 8, vy: 0, vz: 2, h: 0 }).body, car = (x, y, r, z) => z < 1.4 && x > 3 && x < 5;
+  let top = 0; for (let i = 0; i < 400 && stepRagdollSlide(f, 1 / 60, car); i++) top = Math.max(top, f.z);
+  assert.ok(f.x < 3.01, `stopped by the car (${f.x})`); near(top, 0.7 + 4 / (2 * 9.81), 0.06, "the arc's top");
+  const thin = throwBody({ x: 0, y: 0, vx: 14, vz: 1 }).body;
+  for (let i = 0; i < 100 && stepRagdollSlide(thin, 0.1, (x) => x > 3 && x < 3.4); i++);
+  assert.ok(thin.x < 3.01, `no post skipped at 10 fps (${thin.x})`);
+});
+test("a thrown body knocks into people instead of going through them", () => {
+  const w = createSocialWorld({}), me = { id: "me", x: 50, y: 0, yaw: 0, vitals: createVitals() };
+  syncBubble(w, { ...me, x: 0 }, [{ id: "a", seed: 1, x: 3, y: 0.1 }], [], 0);
+  const b = throwBody({ x: 0, y: 0, vx: 9, vz: 0.5 }).body; let v0 = null;
+  for (let i = 0; i < 60; i++) { const v = b.vx; stepThrown(w, b, "me", 1 / 60, null, i); if (v - b.vx > 1.5) v0 ??= b.vx; }
+  assert.ok(v0 && v0 < 5.5, "it gives its speed on"); assert.equal(w.npcs.get("a").vitals.state, "knockdown");
+});
+test("a vehicle knocks down who its body meets, the way it goes (reversing too), and the player on foot", () => {
+  const strike = (veh, px, py, foot = false) => {
+    const w = createSocialWorld({}), p = { id: "me", x: foot ? px : 90, y: foot ? py : 0, yaw: 0, vitals: createVitals(), vehicleId: null };
+    if (!foot) syncBubble(w, { ...p, x: 0 }, [{ id: "a", seed: 1, x: px, y: py }], [], 0);
+    w.vehicles.set("v", { id: "v", x: 0, y: 0, h: 0, r: 2.2, controller: "ai", driverId: null, health: { stage: 0 }, ...veh });
+    return stepSocialWorld(w, p, 1 / 60, 5000).find((e) => e.type === (foot ? "player_hurt" : "ped_struck"));
+  };
+  const car = { kind: "sedan", drive: { v: 10, h: 0 } };
+  assert.equal(strike(car, 0, 2.2), undefined, "1.3 m off its side: not touched");
+  const e = strike(car, 2.3, 0.3); assert.ok(e.vx > 8 && Math.abs(e.vy) < 2);
+  assert.ok(strike({ kind: "sedan", drive: { v: -4, h: 0 } }, -2.3, 0).vx < -3, "reversing");
+  assert.equal(strike(car, -2.3, 0), undefined, "driving away from them");
+  const me = strike(car, 2.3, 0, true); assert.ok(me.kx > 8 && me.kz > 0);
+  const t = pedThrow(10, 0, 1320 + RIDER_KG, 1, 0); assert.ok(t.vx < 14 && t.vz <= 4.2);
+});

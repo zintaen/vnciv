@@ -81,7 +81,7 @@ register("scene", { id: "animals", order: 960, build(w) {
   };
   const flap = (o, t, k, fly) => { // (tmpM: the bird)
     const q = sizeOf(o.kind); if (!q) return;
-    wings ||= pool(wingGeo(), new MeshLambertMaterial({ side: 2 }), 80, false);
+    wings ||= pool(wingGeo(), new MeshLambertMaterial(), 80, false);
     const beat = Math.sin(t * (fly ? 15 : 34) + o.ph * 9) * (k > 0.6 ? 0.8 : 0.3) + (fly ? 0.12 : 0.3), span = fly ? q.l * 0.95 : q.l * 0.4;
     for (const s of [1, -1]) {
       mW.makeRotationZ(s * beat); mW.elements[12] = s * 0.03; mW.elements[13] = q.h * (fly ? 0.62 : 0.6); mW.elements[14] = 0;

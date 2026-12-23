@@ -245,12 +245,14 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     gl_FragColor = vec4(c, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    // AgX hands over a flat, greyed picture to be graded: an S-curve (black and white stay put, nothing clips) and a
-    // saturation that spares what is already saturated; full by day, a third of it at dusk and at night (warm / dark enough)
-    vec3 g = gl_FragColor.rgb;
-    g = mix(g, g * g * (3.0 - 2.0 * g), punch);
+    // AgX hands over a flat, greyed picture to be graded: an S-curve over a slight darkening (black and white stay put,
+    // nothing clips, a bright haze stays as bright), then a saturation that spares what is already saturated; in full by
+    // day, a third of it at dusk and at night (warm and dark enough already)
+    float con = punch * (1.0 - 0.5 * smoothstep(100.0, 400.0, z)); // (half of it for the far city and the sky: the air's calm; in full, the city shimmered from 200 m up)
+    vec3 g = pow(gl_FragColor.rgb, vec3(1.0 + 0.08 * con));
+    g = mix(g, g * g * (3.0 - 2.0 * g), 0.85 * con);
     float chroma = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b));
-    gl_FragColor.rgb = clamp(mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 1.0 + 0.2 * punch * (1.0 - chroma)), 0.0, 1.0);
+    gl_FragColor.rgb = clamp(mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 1.0 + 0.25 * punch * (1.0 - chroma)), 0.0, 1.0);
   }`;
 
 /** The scene is never drawn at fewer device pixels per CSS pixel than this (or than the look's own ratio when that is

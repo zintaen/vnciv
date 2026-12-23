@@ -1760,7 +1760,8 @@ def _append_wheel_well_liners(B, wheel_wells: list[tuple[tuple[float, float, flo
 
 def _refine_2w_wheel_asset(B, views_dir: Path, is_bicycle: bool) -> None:
     """Replace solid hubcap-like cast alloy plates on 2W scooters/motos with open 5-spoke rims & annular rotor."""
-    if is_bicycle:
+    # Wire-spoke and pressed-steel wheels are already right; only cast alloys get the open 5-spoke rim
+    if is_bicycle or (B.spec.get("style") or {}).get("wheel") in ("wire", "bicycle_city", "steel_cap"):
         return
     from vehicles.core import Asset, M, _revolve_ring_x, _sculpted_spoke, box, cyl
 
@@ -1788,9 +1789,6 @@ def _refine_2w_wheel_asset(B, views_dir: Path, is_bicycle: bool) -> None:
     for wi, w in enumerate(B.wheels):
         asset = w.get("asset")
         if asset is None:
-            continue
-        # Preserve already-open 24-wire spoke hubs (`"brass"` nipples in core.py); upgrade cast alloys
-        if "brass" in getattr(asset, "fmat", ()):
             continue
         r = float(w["r"])
         ww = float(w["w"])
@@ -2674,6 +2672,8 @@ def build_2w_photoreal(
     is_modern_sc = bool((sp.get("style") or {}).get("modern_sc"))
     builder_2w = str(sp.get("builder") or "")
     is_scooter = is_modern_sc or (builder_2w == "scooter_classic_steel")
+    # Vespa/Lambretta: one steel shield up to the bars, with the fork hidden behind it
+    is_steel_sc = is_scooter and not is_modern_sc
     is_moto_tank = builder_2w in ("moto_sport_adv", "moto_standard_retro")
     grip_lo_y = steer_pos.y + 0.62
     grip_z_med = float(wf_pos[2]) - 0.35
@@ -2753,7 +2753,7 @@ def build_2w_photoreal(
         if (not keep_neck) and c.y > cut_bar_y and c.z > (steer_pos.z - 0.45):
             return True
         # Keep upper flared cream legshield apron wings intact on step-through cubs
-        apron_top = wf_pos[1] + wf_r * (1.72 if has_legshield else 1.45)
+        apron_top = (grip_lo_y - 0.04) if is_steel_sc else wf_pos[1] + wf_r * (1.72 if has_legshield else 1.45)
         if abs(c.x) > 0.145 and c.y > apron_top and c.z > 0.02:
             return True
         # Lower front fork & front fender zone around steering axis (keep fixed scooter front noses & cub wings intact)
@@ -2785,6 +2785,16 @@ def build_2w_photoreal(
         gz_vals = [float(v[2]) for v in sv_chk if abs(float(v[0])) > 0.20]
         gz_med = float(np.median(gz_vals)) if gz_vals else float(wf_pos[2]) - 0.35
         apron_fork_lo = wf_pos[1] + wf_r * 1.05
+        if is_steel_sc:
+            # Shorten the long fork tubes along their rake so they end under the front fender
+            for face in st_asset.F:
+                pts_f = sv_chk[np.asarray(face)]
+                if np.abs(pts_f[:, 0]).max() < 0.115 and pts_f[:, 1].min() < apron_fork_lo < pts_f[:, 1].max() - 0.08:
+                    for i in face:
+                        dy = float(sv_chk[i][1]) - apron_fork_lo
+                        if dy > 0:
+                            st_asset.V[i] = Vector((float(sv_chk[i][0]), apron_fork_lo, float(sv_chk[i][2]) + dy * tan_rake))
+            sv_chk = np.array(st_asset.V, dtype=np.float32)
         keep_st = []
         for fi, face in enumerate(st_asset.F):
             pts_f = sv_chk[np.asarray(face)]
@@ -3003,10 +3013,9 @@ def build_2w_photoreal(
             if len(fair_px) > 100:
                 med_rgb = [float(np.median(fair_px[:, c])) for c in range(3)]
                 bc_srgb = [0.30 * bc_srgb[c] + 0.70 * med_rgb[c] for c in range(3)]
-        # glTF COLOR_0 expects linear RGB; match studio metallic paint depth closely
-        bc_lin = [pow(max(0.0, c), 2.2) for c in bc_srgb]
+        # The game reads untextured vertex colours as sRGB palette values (assets.js), like every other part here
         cal = p6.FINISH_CLEARCOAT_CALIBRATION.get(str(finish or "solid").lower(), p6.FINISH_CLEARCOAT_CALIBRATION["solid"])
-        paint_fc = (bc_lin[0], bc_lin[1], bc_lin[2], cal["rough"], cal["metal"])
+        paint_fc = (bc_srgb[0], bc_srgb[1], bc_srgb[2], cal["rough"], cal["metal"])
         for fi, tv in enumerate(st_asset.ft):
             if tv == 1 and fi < len(st_asset.fc):
                 st_asset.fc[fi] = paint_fc
@@ -3400,8 +3409,7 @@ def build_heavy3w_photoreal(
         is_heavy=is_heavy,
     )
 
-    box_trike = sp.get("builder") == "trike_xichlo" and bool((sp.get("style") or {}).get("box_cargo"))
-    if box_trike:  # the front wheels run outside the crate, under the fenders
+    if sp.get("builder") == "trike_xichlo":  # the front wheels run outside the crate or cabin, under the fenders
         for w in B.wheels:
             x = float(w["pos"][0])
             if abs(x) > 0.12:
@@ -3422,7 +3430,8 @@ def build_heavy3w_photoreal(
             if sp.get("builder") == "trike_xichlo":
                 for wp, r in wheels:
                     if abs(wp[0]) > 0.12:
-                        xh = 0.055 if box_trike else (0.145 if c.z < 0.65 else 0.085)
+                        # Clear the AI wheel right through to the outside, but stay off the cabin wall inside
+                        xh = 0.16 if abs(c.x) > abs(wp[0]) else 0.055
                     else:
                         xh = 0.145 if c.z < -0.20 else 0.095
                     if abs(c.x - wp[0]) < xh and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + 0.036) and c.y < (wp[1] + r + 0.025):

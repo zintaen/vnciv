@@ -1139,7 +1139,8 @@ def wheel_styled(
             (ri * 0.975, -hw * 0.85), (ri * 0.88, -hw * 0.56), (ri * 0.88, hw * 0.56), (ri * 0.975, hw * 0.85),
             (ri * 1.032, hw * 0.87), (ri * 1.028, hw * 0.82), (ri * 0.96, hw * 0.78), (ri * 0.88, hw * 0.72),
         ]
-        A.add(_revolve_ring_x(rprof, seg), "steel_dark")
+        dish = "alu" if r < 0.24 else "steel_dark"  # small scooter rims are bare silver steel
+        A.add(_revolve_ring_x(rprof, seg), dish)
         n_sl = 12 if r >= 0.24 else 8
         cap_prof = [
             (0.0, 0.036),
@@ -1154,7 +1155,7 @@ def wheel_styled(
         ]
         cap_mesh = lathe(cap_prof, seg)
         for sx in sxs:
-            x_hub = _slotted_dish_wheel(A, r, ri, hw, sx, n_sl, "steel_dark", "steel_dark", seg=seg, concave=False)
+            x_hub = _slotted_dish_wheel(A, r, ri, hw, sx, n_sl, dish, dish, seg=seg, concave=False)
             A.add(cap_mesh, "chrome", M(x_hub + sx * 0.004, 0, 0, 0, 0, -sx * pi / 2))
             med_col = "paint" if whitewall else "steel_dark"
             A.add(cyl(ri * 0.23, ri * 0.28, 0.012, seg), med_col, M(x_hub + sx * 0.031, 0, 0, 0, 0, sx * pi / 2), tint=1 if whitewall else 0)

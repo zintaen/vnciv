@@ -558,6 +558,7 @@ def _apply_vehicle_oem_finish(meshes: list, vid: str | None) -> None:
         ca0.data.foreach_get("color", buf0)
         arr0 = buf0.reshape(-1, 4)
         t = np.rint(arr0[:, 3] * 2.0).astype(np.int32)
+        arr0[:, :3] = np.power(np.clip(arr0[:, :3], 0.0, 1.0), 2.2)  # sRGB palette values, as the game reads them
         m1 = t == 1
         m2 = t == 2
         if np.any(m1):

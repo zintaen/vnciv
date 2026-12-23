@@ -21,6 +21,7 @@ export { disposeFacadeCache };
 import { setKtxRenderer, releaseTexCpu, disposeTexCpu } from "./world/ktx2.js";
 import { refreshCharTex } from "./chars.js";
 import { loadDetail } from "./lmdraw.js";
+import { loadGroundDoc, loadGroundTextures } from "./ground.js";
 import { compileSliced } from "./post.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { vehicleGeo } from "./world/meshes.js";
@@ -40,6 +41,13 @@ export function initRenderer(canvas) {
   const r = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   setKtxRenderer(r);
   return r;
+}
+
+/** The real look's surface textures (paving, asphalt, grass, tiles, walls, roofs, the atlas), asked for while the city
+ *  loads: a scene is shown with them (mode.js enter), not with bare colours for the 14 s they took behind the vehicles'. */
+export function preloadSurfaces(renderer) {
+  loadGroundDoc().then((G) => G && loadGroundTextures(G)); // (the country's ground past the square: not waited for)
+  return Promise.all([loadTextures(renderer), loadDetail()]);
 }
 
 /** Clear the active WebGLRenderer reference on session teardown so shared GPU caches reset cleanly. */
@@ -343,7 +351,7 @@ export async function buildWorld(C, opts) {
     }
     return "soil";
   };
-  const out = { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, solidStill, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  const out = { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, solidStill, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, setSwimmer: (o) => { w.swimmer = o; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
   w.setDay = (h) => out.setDay(h);
   return out;
 }
@@ -380,7 +388,7 @@ register("scene", { id: "gate", order: 980, build(w) {
   });
   w.disposables.push({ dispose: offLevels });
   gate.then(() => { w.levelsOn = true; for (const x of on("levelsOn")) x.levelsOn(w); });
-  gate.then(() => loadDetail(w.lodTier !== "clean")); // the surface atlas of the streets and landmarks (lmdraw.js), after the first frame
+  gate.then(() => loadDetail(w.lodTier !== "clean")); // the surface atlas of the streets and landmarks (lmdraw.js): asked for by preloadSurfaces, here after a switch of look
   for (const [m, , mode] of w.texUse) if (mode === 1 && !("realMap" in m.userData)) m.userData.realMap = m.map;
   const realStreet = { walk: null, road: null };
   let cleanTexP = null, cleanStreet = null;

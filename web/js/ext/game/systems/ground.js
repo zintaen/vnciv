@@ -1,6 +1,6 @@
 // The ground: a warm paved base with a faint grain (and the ground bake), the parks, the water, islands and reefs, the
 // rivers, the streets (sidewalk band, kerb line, carriageway, zebras and markings) and the rail; the water's shader.
-import { BufferAttribute, BufferGeometry, DoubleSide, HalfFloatType, LinearFilter, MeshLambertMaterial, Mesh, PerspectiveCamera, Plane, PlaneGeometry, Vector2, Vector3, WebGLRenderTarget } from "../../../vendor/three/three.module.js";
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, HalfFloatType, LinearFilter, MeshLambertMaterial, Mesh, PerspectiveCamera, Plane, PlaneGeometry, Vector2, Vector3, WebGLRenderTarget } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { polygons, polygonBorders, ribbons, zebras, markings, offsetRow, topOf } from "../geom.js";
 import { setSky as groundSky } from "../ground.js";
@@ -158,7 +158,7 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
     const st = (c, row, f) => (ROAD[c] ? f({ ...ROAD[c], w: row.w ?? ROAD[c].w }, c) : null); // (row.w: the fitted width)
     const pm = add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + (isBr(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)), wBase: s.w, c: WALK, lift: PAVE.walk, ground: rg(row), bridgeLift: brLift(row) })), bg)), surfaced(flat(-2, {}, 0.6, 0.85), SURF.paving)).material;
     texUse.push([pm, "paving", 1]); wetMats.push(pm);
-    add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, wBase: s.w, c: KERB, lift: PAVE.kerb, ground: rg(row), bridgeLift: brLift(row) })), bg)), surfaced(flat(-3, {}, 0.45, 0.82), SURF.slab));
+    add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, wBase: s.w, c: KERB, lift: PAVE.kerb, sides: { w: s.w + SIDEWALK(c), lift: PAVE.walk, d: 0.5, c: "#b9b1a2" }, ground: rg(row), bridgeLift: brLift(row) })), bg)), surfaced(flat(-3, {}, 0.45, 0.82), SURF.slab));
     const am = add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, wBase: s.w, lift: PAVE.road(c), ground: rg(row), bridgeLift: brLift(row) })), bg)), surfaced(flat(-4, {}, 0.45, 0.84), SURF.asphalt)).material;
     texUse.push([am, "asphalt", 1]); wetMats.push(am);
     add(geo(zebras(C.lines.filter((r) => r[0] < 6), zebraW, bg, (z) => isBr(z.row) || (brLift(z.row)?.(z.x, z.y) > 0.4))), flat(-6));
@@ -242,7 +242,7 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
     reflCam.fov = camera.fov; reflCam.aspect = camera.aspect; reflCam.near = camera.near;
     reflCam.far = Math.min(camera.far, REFL_FAR);
     reflStats.far = reflCam.far;
-    reflCam.zoom = camera.zoom;
+    reflCam.zoom = camera.zoom; reflCam.coordinateSystem = camera.coordinateSystem;
     reflCam.updateProjectionMatrix();
     reflCam.position.set(camera.position.x, 2 * wy - camera.position.y, camera.position.z);
     _tgt.set(camera.position.x + _dir.x * 100, 2 * wy - (camera.position.y + _dir.y * 100), camera.position.z + _dir.z * 100);
@@ -262,10 +262,10 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
     const qw = (1 + P[10]) / P[14];
     const cDotQ = cx * qx + cy * qy + cz * qz + cw * qw;
     if (cDotQ > 1e-4) {
-      const s = 2 / cDotQ;
+      const s = (w.gpu ? 1 : 2) / cDotQ; // (WebGPU's clip space: depth 0 … 1, not −1 … 1)
       P[2] = cx * s;
       P[6] = cy * s;
-      P[10] = cz * s + 1;
+      P[10] = cz * s + (w.gpu ? 0 : 1);
       P[14] = cw * s;
     }
 
@@ -297,6 +297,38 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
     }
   };
 
+  // The swimmer drawn alone, as the camera sees them, for the water's shader: blended over their body the water hid it
+  // (its light is ten times a dark shirt's: a white ghost). Only while w.swimmer is set (mode.js), in the real look.
+  const SWIM_LAYER = 3;
+  let bodyRT = null, bodyCam = null;
+  const _clear = new Color();
+  const drawSwimmer = () => {
+    water.uBodyOn.value = 0;
+    if (!w.swimmer || !canPlanar || (w.gpu && !w.gpuInited) || w.lodTier === "clean") return;
+    renderer.getDrawingBufferSize(_sz);
+    const rw = Math.max(16, Math.round(_sz.x * 0.75)), rh = Math.max(16, Math.round(_sz.y * 0.75));
+    if (!bodyRT) {
+      bodyRT = new (w.gpu?.RenderTarget || WebGLRenderTarget)(rw, rh, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
+      bodyCam = new PerspectiveCamera();
+      scene.traverse((o) => { if (o.isLight) o.layers.enable(SWIM_LAYER); }); // (every light: the same programs as in the scene)
+    } else if (rw !== bodyRT.width || rh !== bodyRT.height) bodyRT.setSize(rw, rh);
+    w.swimmer.traverse((o) => { if (o.isMesh) o.layers.enable(SWIM_LAYER); });
+    bodyCam.copy(camera, false); bodyCam.layers.set(SWIM_LAYER);
+    const prevRT = renderer.getRenderTarget?.() ?? null, prevSm = renderer.shadowMap.autoUpdate, bg = scene.background, ca = renderer.getClearAlpha();
+    renderer.getClearColor(_clear);
+    scene.background = null; renderer.shadowMap.autoUpdate = false; renderer.setClearColor(0x000000, 0);
+    try {
+      renderer.setRenderTarget(bodyRT);
+      renderer.clear();
+      renderer.render(scene, bodyCam);
+      water.uBody.value = bodyRT.texture;
+      water.uBodyMat.value.multiplyMatrices(bodyCam.projectionMatrix, bodyCam.matrixWorldInverse);
+      water.uBodyOn.value = 1;
+    } finally {
+      scene.background = bg; renderer.shadowMap.autoUpdate = prevSm; renderer.setClearColor(_clear, ca); renderer.setRenderTarget(prevRT);
+    }
+  };
+
   let ripCursor = 0;
   w.splash = (x, y, strength = 1.0) => {
     const arr = water.uRipples?.value;
@@ -307,7 +339,7 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
   };
 
   return {
-    draw: updatePlanarReflection,
+    draw() { updatePlanarReflection(); drawSwimmer(); },
     update(t) {
       curT = t;
       water.t.value = t % 3600;
@@ -331,9 +363,9 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
       water.deep.value.set(el < 0 ? "#06131e" : "#196e84"); water.shallow.value.set(el < 0 ? "#0b222a" : "#49c8bd");
     },
     dispose() {
-      reflRT?.dispose();
-      reflRT = null;
-      water.uReflOn.value = 0;
+      reflRT?.dispose(); bodyRT?.dispose();
+      reflRT = bodyRT = null;
+      water.uReflOn.value = water.uBodyOn.value = 0;
     },
   };
 } });

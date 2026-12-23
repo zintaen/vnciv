@@ -276,12 +276,13 @@ class Session {
       await idleTurn(); // (idle time: V8 collects there)
       if (S !== this) return false;
     }
+    const surfaces = initTier !== "clean" && !isSoft && this.renderer ? this.W.preloadSurfaces(this.renderer) : null;
     this.live.init(this.lookCode()); // (after motion.settled() and setQuality(initTier), in parallel with city/kit fetch; GC'd before buildWorld)
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, the tier-A models the build reads: assets.js
     // scenePlan) before it; the rest (assets.js LATE), the other tier-A models (world.js streams them nearest first),
-    // the coarser LOD levels in view, the detail textures and the country layer after the first frame
+    // the coarser LOD levels in view and the country layer after the first frame
     const kitA = import("./assets.js");
     // the catalog's kinds (street trees, boats, animals, the sidewalk crowd) with the scene's data, so the build draws the
     // street trees as they stay (no swap after the first frame) and the start sees their crowns (one start, whatever the network: 8 s at most past the data)
@@ -395,6 +396,7 @@ class Session {
           }
         }
       } catch { /* compiled on first draw instead */ }
+      if (surfaces) await Promise.race([surfaces, new Promise((r) => setTimeout(r, 4000))]); // (4 s at most past the rest: a slow line)
     } finally { this.entering = false; }
     if (S !== this || this.C !== C) return false;
     this.loadMs = Math.round(performance.now() - t0);
@@ -782,6 +784,7 @@ class Session {
       if (this.swim && !this._wasSwim) { this.world?.splash?.(this.px, this.py, 1.35); this._swimRipT = 0; }
       else if (!this.swim && this._wasSwim) { this.world?.splash?.(this.px, this.py, 0.85); this._swimRipT = 0; }
       this._wasSwim = this.swim;
+      this.world.setSwimmer?.(this.sink > 0 ? this.me : null); // (the water shows their body: systems/ground.js)
       if (this.swim) {
         this._swimRipT = (this._swimRipT || 0) + dt;
         if (moved > 0.35 && this._swimRipT >= 0.42) { this.world?.splash?.(this.px, this.py, 0.72); this._swimRipT = 0; }

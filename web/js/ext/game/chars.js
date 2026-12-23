@@ -301,6 +301,7 @@ const REPAINT_LIFT = 0.03; // (a near-black cloth's own noise is not blown up in
 function repaintable(m) {
   if (!m || Array.isArray(m) || m.userData._repaint) return m;
   m.userData._repaint = true;
+  m.userData.gm = { ...m.userData.gm, repaint: REPAINT_LIFT }; // (the WebGPU path: gpu.js)
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 repaint;\nvarying vec4 vRepaint;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRepaint = repaint;");

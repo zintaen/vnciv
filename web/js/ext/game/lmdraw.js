@@ -44,17 +44,18 @@ onKtxRendererChange(() => {
  *  detail maps instead and skips the download, the transcode and the upload (CI's software GL: the 2048 × 2560 atlas
  *  slowed every 3D check). */
 export function loadDetail(real = true) {
-  if (texP || !globalThis.document || !real) return;
+  if (texP || !globalThis.document || !real) return texP;
   const seq = texSeq;
   const ld = new TextureLoader(), ktx = ktxOK(); // (KTX2 where the transcoder may run: world/ktx2.js; rows stored as flipY reads the WebP)
   const webp = (k) => ld.loadAsync(assetURL(`tex/lm_detail_${k}.webp`)).then((t) => { if (k === "albedo") t.colorSpace = SRGBColorSpace; return t; });
-  texP = Promise.all(["albedo", "normal"].map((k) => (ktx ? loadKTX2(assetURL(`tex/lm_detail_${k}.ktx2`)).catch(() => webp(k)) : webp(k)))).then(([a, n]) => {
+  texP = Promise.all(["albedo", "normal"].map((k) => (ktx ? loadKTX2(assetURL(`tex/lm_detail_${k}.ktx2`), { priority: 2 }).catch(() => webp(k)) : webp(k)))).then(([a, n]) => {
     if (texSeq !== seq) { disposeTexCpu(a); disposeTexCpu(n); return; }
     a.anisotropy = n.anisotropy = 8;
     // on the GPU: the CPU copy goes (2 × 7 MB of transcoded mip levels, or the decoded WebP twins)
     for (const t of [a, n]) { t.userData = { ...t.userData, shared: true }; releaseTexCpu(t, true); }
     TEX.lmAlb.value = a; TEX.lmNrm.value = n; TEX.lmOn.value = 1;
   }).catch((e) => console.warn("game: landmark textures", e));
+  return texP;
 }
 const DETAIL_V = ["#include <common>\nattribute float surf;\nvarying float vSurf;\nvarying vec3 vLmP;\nvarying vec3 vLmN;",
   `#include <project_vertex>

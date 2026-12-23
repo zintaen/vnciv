@@ -237,6 +237,17 @@ assert.equal(L.withGame("#game=dn", null), "");
 
 const pg = polygons([sq], "#3f8ea6", 0.1);
 assert.equal(pg.index.length, 6);
+{ // a pavement's sides (style.sides): 2 faces a segment, d m down from its lift, none on a bridge; its normal looks outward
+  const sty = (br) => () => ({ w: 4, c: "#ffffff", lift: 0.1, bridgeLift: br && (() => 1), sides: { w: 6, lift: 0.14, d: 0.5, c: "#888888" } });
+  const g = ribbons([[1, 0, 0, 10, 0]], sty(false)), p = g.position, ix = g.index;
+  assert.equal(ix.length, 18); assert.equal(ribbons([[1, 0, 0, 10, 0]], sty(true)).index.length, 6);
+  for (let f = 6; f < 18; f += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => [...p.slice(ix[f + k] * 3, ix[f + k] * 3 + 3)]);
+    const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    assert.ok(nz * a[2] > 0 && Math.abs(Math.abs(a[2]) - 3) < 1e-6, "outward, on the band's edge");
+    assert.ok(Math.min(a[1], b[1], c[1]) > -0.361 && Math.max(a[1], b[1], c[1]) < 0.141);
+  }
+}
 const rb = ribbons([[1, 0, 0, 100, 0], [9, 0, 0, 1, 1]], (c) => (c === 1 ? { w: 10, c: "#555555", lift: 0.2 } : null));
 assert.equal(rb.index.length, 6);
 assert.ok(inside(sq, 5, 5) && !inside(sq, 15, 5));

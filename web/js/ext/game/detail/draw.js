@@ -255,7 +255,7 @@ export function createDetail(o) {
     for (let i = 0; i < p.roads.length; i += RS) {
       const rs = p.roads.slice(i, i + RS);
       add(ribbons(rs, (c, row) => { const w = wOf(row); return c >= 5 ? null : { w: w + (isBrRow(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)), wBase: w, c: WALK, lift: PAVE.walk, ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.walk); yield "walk";
-      add(ribbons(rs, (c, row) => { const w = wOf(row); return c >= 5 ? null : { w: w + 0.7, wBase: w, c: KERB, lift: PAVE.kerb, ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.kerb); yield "kerb";
+      add(ribbons(rs, (c, row) => { const w = wOf(row); return c >= 5 ? null : { w: w + 0.7, wBase: w, c: KERB, lift: PAVE.kerb, sides: { w: w + SIDEWALK(c), lift: PAVE.walk, d: 0.5, c: "#b9b1a2" }, ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.kerb); yield "kerb";
       add(ribbons(rs, (c, row) => { const s = st(c, row); return { ...s, wBase: s.w, lift: PAVE.road(c), ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.road); yield "road";
     }
     yield "dashes";

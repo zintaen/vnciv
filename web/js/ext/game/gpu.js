@@ -93,18 +93,13 @@ export function createGpuPostChain(renderer, scene, camera) {
     getDrs() { return drsScale; },
     render(sc, cam, focus, labels = true) {
       cam.layers.set(0);
+      if (labels) cam.layers.enable(1); // (in the scene's own pass: a second render() to the canvas goes through the renderer's own frame buffer, which wiped the picture: black but for the labels)
       const p = ensurePipeline(sc, cam);
       if (p && !broken) {
         if (scenePass) { scenePass.scene = sc; scenePass.camera = cam; }
         try { p.render(); } catch { broken = true; renderer.render(sc, cam); }
       } else {
         renderer.render(sc, cam);
-      }
-      if (labels) {
-        const ac = renderer.autoClear, bg = sc.background;
-        renderer.autoClear = false; sc.background = null;
-        cam.layers.set(1); renderer.render(sc, cam);
-        renderer.autoClear = ac; sc.background = bg;
       }
       cam.layers.enableAll();
       void focus;
@@ -389,8 +384,27 @@ export function nodeify(scene) {
   });
 }
 
+/** The player's own colours on a figure's baked texture (chars.js repaintable). */
+function repaintNode(m, lift) {
+  const N = new MeshStandardNodeMaterial(), ud = m.userData;
+  m.userData = {};
+  try { N.copy(m); } finally { m.userData = ud; }
+  N.colorNode = Fn((_, builder) => {
+    const c = (m.map ? texSample(() => m.map, uv(), "repaintMap").rgb : vec3(1)).mul(uniform(m.color));
+    if (!builder.hasGeometryAttribute("repaint")) return c;
+    const p = varyingProperty("vec4", "vGmRepaint");
+    return select(p.w.greaterThan(2.5), c.mul(p.rgb), select(p.w.greaterThan(1.5), p.rgb.mul(dot(c, vec3(0.2126, 0.7152, 0.0722)).add(lift)), c));
+  })();
+  N.positionNode = Fn((_, builder) => {
+    if (builder.hasGeometryAttribute("repaint")) varyingProperty("vec4", "vGmRepaint").assign(attribute("repaint", "vec4"));
+    return positionLocal;
+  })();
+  return N;
+}
+
 function build(m, one = false) {
   const g = m.userData.gm;
+  if (g.repaint) return repaintNode(m, g.repaint);
   if (g.kind === "sky") return sky(m.uniforms);
   if (g.kind === "water") return water(m.uniforms);
   if (g.kind === "vfx_smoke") return vfxSmoke(g);
@@ -1923,7 +1937,7 @@ function sky(u) {
     const fade = smoothstep(0.0, 0.08, h);
     for (let k = 0; k < 3; k++) {
       const hgt = 0.12 + k * 0.15, sc = 0.3 + k * 0.45, sp = 0.004 + k * 0.003;
-      const cuv = d.xz.div(h.add(hgt)).mul(sc).mul(vec2(1.0, 1.0 + k)).add(vec2(t.mul(sp), t.mul(sp * 0.4))).add(k * 13.1);
+      const cuv = d.xz.div(max(h, 0.0).add(hgt)).mul(sc).mul(vec2(1.0, 1.0 + k)).add(vec2(t.mul(sp), t.mul(sp * 0.4))).add(k * 13.1); // (never / 0 under the horizon: one NaN pixel and the bloom whitens the picture)
       const n = fbm(cuv), th = float(0.72 + k * 0.05).sub(cov.mul(0.3));
       const layerW = k === 0 ? float(1).sub(smoothstep(0.1, 0.3, h)) : float(k === 1 ? 0.8 : 0.45);
       const a = smoothstep(th, th.add(0.04 + k * 0.06), n).mul(fade).mul(layerW);
@@ -1999,7 +2013,7 @@ function water(u) {
       const rc = uReflMat.mul(vec4(positionWorld, 1.0));
       const ruv = rc.xy.div(max(rc.w, 1e-4)).mul(0.5).add(0.5).add(n.xz.mul(fade.mul(0.042)));
       const inBounds = rc.w.greaterThan(0.01).and(ruv.x.greaterThan(0.002)).and(ruv.x.lessThan(0.998)).and(ruv.y.greaterThan(0.002)).and(ruv.y.lessThan(0.998));
-      const plan = reflTex.sample(clamp(ruv, 0.004, 0.996)).rgb;
+      const plan = reflTex.sample(clamp(vec2(ruv.x, float(1).sub(ruv.y)), 0.004, 0.996)).rgb; // (WebGPU's render targets: the first row on top)
       const skPlan = mix(sk1, plan, 0.82);
       sk = select(uReflOn.greaterThan(0.5).and(inBounds), skPlan, skBase);
       reflW = select(uReflOn.greaterThan(0.5), clamp(float(0.10).add(fr.mul(0.46)), 0.08, 0.58), reflW);
@@ -2007,16 +2021,23 @@ function water(u) {
     c = mix(c, sk, reflW);
     const caustic = pow(max(sin(p.x.mul(2.1).add(t.mul(1.8))).mul(cos(p.y.mul(2.3).sub(t.mul(1.5)))), 0), 2.0).mul(smoothstep(0.06, 0.56, dry)).mul(fade).mul(float(1).sub(ng));
     c = c.add(vec3(uSunC).mul(caustic).mul(0.18));
+    let body = float(0); // (the swimmer under the surface, as world/materials.js)
+    if (u.uBodyMat) {
+      const on = live(() => u.uBodyOn.value), bc = live(() => u.uBodyMat.value).mul(vec4(positionWorld, 1.0)), buv = bc.xy.div(bc.w).mul(0.5).add(0.5).add(n.xz.mul(0.012));
+      const bt = texHandle(() => u.uBody.value, "waterBody", "2d").sample(vec2(buv.x, float(1).sub(buv.y)));
+      body = select(on.greaterThan(0.5), bt.a.mul(0.92), float(0));
+      c = mix(c, bt.rgb.div(max(bt.a, 1e-3)).mul(vec3(0.8, 1.0, 1.05)).mul(1.4).add(mix(uniform(u.shallow.value), uniform(u.deep.value), depth).mul(0.06)), body);
+    }
     const totFoam = clamp(smoothstep(0.47, 0.56, dry).mul(0.42).mul(open).add(ripFoam), 0, 0.85);
     c = mix(c, vec3(0.92, 0.97, 0.96).mul(float(1).sub(ng.mul(0.85))), totFoam);
     const sd = normalize(uniform(u.sun.value)); // (the sun's glitter as world/materials.js: sparks on fine ripples, a faint sheen)
     const gx = sin(p.x.mul(8.3).add(p.y.mul(3.1)).add(w1.mul(1.7)).add(t.mul(3.1))).add(sin(p.x.mul(14.9).sub(p.y.mul(11.3)).sub(t.mul(4.3))));
     const gz = sin(p.y.mul(9.7).sub(p.x.mul(4.3)).sub(w1.mul(1.3)).sub(t.mul(2.7))).add(sin(p.y.mul(16.1).add(p.x.mul(9.1)).add(t.mul(3.9))));
     const rg = reflect(v.negate(), normalize(n.add(vec3(gx, 0, gz).mul(0.06).mul(clamp(float(1).sub(length(cameraPosition.sub(positionWorld)).div(60)), 0, 1)))));
-    c = c.add(vec3(uSunC).mul(pow(max(dot(rg, sd), 0), 700.0).mul(1.9).add(pow(max(dot(r, sd), 0), 14.0).mul(0.08))));
+    c = c.add(vec3(uSunC).mul(pow(max(dot(rg, sd), 0), 700.0).mul(1.9).add(pow(max(dot(r, sd), 0), 14.0).mul(0.08).mul(float(1).sub(body)))));
     const nightShimmer = float(0.6).add(sin(p.x.mul(0.9).add(w1.mul(2))).mul(sin(p.y.mul(0.7).add(t))).mul(0.4));
     c = c.add(vec3(1.0, 0.72, 0.4).mul(glow).mul(mix(0.05, 0.01, ng).mul(fr).add(band.mul(mix(0.18, 0.032, ng)).mul(nightShimmer))));
-    const alpha = select(uOpaque.greaterThan(0.5), float(1), clamp(float(0.46).add(depth.mul(0.30)).add(fr.mul(0.28)).add(totFoam.mul(0.30)), 0.44, 0.94));
+    const alpha = select(uOpaque.greaterThan(0.5), float(1), max(body, clamp(float(0.46).add(depth.mul(0.30)).add(fr.mul(0.28)).add(totFoam.mul(0.30)), 0.44, 0.94)));
     return vec4(c, alpha);
   })();
   return m;

@@ -304,14 +304,13 @@ Handoff 2026-12-01 (previous session):
     - Streets & signs: exact 1 m OSM geometry from `core/roads`, zero mid-block street-name plates, single-pole multi-board junctions, authentic QCVN 41:2019 sizes & red-white striped poles, clear Dinh Độc Lập front orientation.
     - Proportions & visuals: realistic car heights (~1.48 m sedan, ~1.74 m SUV), urban tree heights, building bays, soft volumetric-style clouds (`vfxClouds`), soft billboard smoke/flame sprites (`fx3d`), lush foliage/grass, and separated `/travel` 3D route.
 - Display audit (2026-12-23), open:
-  - MEDIUM: surface textures pop in after the loading screen: paving, road and roofs switch on together once all 27 PBR
-    files are in (world/materials.js loadTextures; ~2 s on an idle machine, over 6 s on a busy one), the terrain layers
-    (ground.js) only after the first z 9 tile (12 s after the loading screen on a busy machine).
   - MEDIUM -> owner: check 253's street-noon shimmer (ungraded 5.1, limit 5.84) fails with the vivid grade (6.4): it is
     absolute luma, so more contrast raises it; per unit of `sharp` it fell. Two ways out: a new baseline or a weaker grade.
   - LOW: 253's shimmer counts the plants' sway (WIND runs on performance.now, frames are drawn one by one): about 10 %
     more on a busy machine; the clock should stand still for its seven frames.
-  - LOW: a street tree's white base flare hangs over the pavement edge at the player's start in Hà Nội (Đinh Tiên Hoàng).
+  - LOW (`?gpu=webgpu` only): about one entry in three at Hồ Gươm shows huge white surfaces over the sky and water (a night
+    picture's mean luma ~210 instead of ~47). Hiding the materials one by one points at late models: `lma_nhatholon@1`
+    (its bounding sphere is 357 m, its vertices span 51 m) and at least one more. Not the water, sky or post chain.
   - LOW: the vivid look still draws ~5M triangles a frame at the Hà Nội start: that, not pixels, now bounds its fps.
 
 - Physics and gameplay audit (2026-12-23), left open:

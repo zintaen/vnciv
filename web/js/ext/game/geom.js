@@ -895,7 +895,9 @@ export function polygonBorders(rows, topColour, sideColour, topLift, botLift, wi
   return b.out(false, false, true);
 }
 
-/** Ribbons along lines: rows [cls, x0, y0, …]; style(cls, row) → {w (m), c ("#hex"), lift, ground?, bridge?, bridgeLift?, wBase?, bridgeEl?}. */
+/** Ribbons along lines: rows [cls, x0, y0, …]; style(cls, row) → {w (m), c ("#hex"), lift, ground?, bridge?, bridgeLift?, wBase?, bridgeEl?,
+ *  sides? {w, lift, d, c} (the d m high side faces of the band w m wide at that lift, off the bridges: the raised pavement
+ *  is a slab, not a floating sheet; drawn with its kerb: stone, not stretched paving)}. */
 export function ribbons(rows, style, ground = () => 0) {
   let segs = 0;
   for (const row of rows) if (row.length >= 5) segs += ((row.length - 1) >> 1) - 1;
@@ -918,6 +920,11 @@ export function ribbons(rows, style, ground = () => 0) {
       const e = b.v(q[6], q[8] + s.lift, -q[7], c, q[6], q[7]);
       const f = b.v(q[9], q[11] + s.lift, -q[10], c, q[9], q[10]);
       b.i.push6(a, d, e, a, e, f);
+      if (s.sides && !onBr) {
+        const S = s.sides, sc = hex3(S.c), o = ribbonCorners(x0, y0, x1, y1, S.w / 2, gFn);
+        const v = (k, z) => b.v(o[k], o[k + 2] + S.lift - z, -o[k + 1], sc, o[k], o[k + 1]);
+        for (const [i, j] of [[3, 6], [9, 0]]) { const p = v(i, S.d), r = v(j, S.d), t = v(j, 0), u = v(i, 0); b.i.push6(p, r, t, p, t, u); }
+      }
     }
   }
   return b.out(false, false, true);

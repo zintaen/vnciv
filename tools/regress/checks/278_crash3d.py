@@ -54,7 +54,9 @@ _CRASH = "(async () => {" + _LIB + r"""
 
 _PROPS = "(async () => {" + _LIB + r"""
   const out = {}, KN = await import('/js/ext/game/world/knock.js'), all = (R = 300) => W.loosen({ x: G.px, y: G.py, h: 0, L: R, W: R }, 99, true);
-  await run(20); const at = (t) => all(20).some((q) => q.name === t.name && Math.hypot(q.x - t.x, q.y - t.y) < 0.05);
+  // (the posts are a pack of their own, asked for once the player stands near one: a slow machine has it after the settle)
+  await run(20); for (let i = 0; i < 240 && !all().some((q) => /^sign_(pro|no|ind|warn|man)/.test(q.name)); i++) { await run(2); await T(250); }
+  const at = (t) => all(20).some((q) => q.name === t.name && Math.hypot(q.x - t.x, q.y - t.y) < 0.05);
   const from = (t, d) => { for (let j = 0; j < 24; j++) { const a = j / 3.82; let ok = true; for (let q = 0; q <= d - 1.5 && ok; q += 0.5) ok = !W.solidStill(t.x - Math.cos(a) * (d - q), t.y - Math.sin(a) * (d - q), 1.0); if (ok) return [t.x - Math.cos(a) * d, t.y - Math.sin(a) * d, a]; } return null; };
   const list = all().sort((a, b) => Math.hypot(a.x - G.px, a.y - G.py) - Math.hypot(b.x - G.px, b.y - G.py)); out.n = list.length;
   for (const [tag, re] of [['light', /^stool|^sign_frame|^pot_/], ['post', /^sign_(pro|no|ind|warn|man)/], ['bikes', /^moto_park/]]) for (const t of list.filter((q) => re.test(q.name)).slice(0, 14)) {

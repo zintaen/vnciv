@@ -56,3 +56,15 @@ def test_a_cubs_white_leg_shield_counts_and_the_backdrop_does_not():
     assert p6._white_panel_share(img) == 0.0
     img[45:75, 40:55, :3] = 0.9
     assert p6._white_panel_share(img) > 0.12
+
+
+def test_a_truck_wall_keeps_its_own_colour_next_to_a_dark_cab_edge():
+    import project_6view as p6
+
+    y, z = (a.ravel() for a in np.meshgrid(np.linspace(0.6, 2.4, 60), np.linspace(-0.9, 0.9, 60)))
+    pts = np.stack([np.full_like(y, 1.0), y, z], axis=1).astype(np.float32)
+    nrms = np.tile(np.array([[1.0, 0.0, 0.0]], dtype=np.float32), (len(pts), 1))
+    rgb = np.full((len(pts), 3), 0.8, dtype=np.float32)
+    rgb[(y > 1.2) & (y < 1.3)] = 0.05  # the cab's roof line, wrongly taken for the wall
+    fill = p6._nearest_seen_rgb(pts, nrms, rgb, y > 1.2, y <= 1.2, walls=True)
+    assert np.abs(fill - 0.8).max() < 0.01

@@ -968,7 +968,7 @@ def _white_panel_share(rgba) -> float:
 def _nearest_seen_rgb(pts: np.ndarray, nrms: np.ndarray, rgb: np.ndarray, seen: np.ndarray, want: np.ndarray, walls: bool = False) -> np.ndarray:
     """Colour of the closest surface the sheet shows, for the texels in `want`: first of walls lying the same way, over
     growing boxes, averaged over four shifted grids so that the boxes leave no edges. `walls`: large flat sides (a truck's
-    box) go on with their own plane's colour before anything else that is near."""
+    box) take their own plane's median colour, so a few cab texels at the edge do not spread over them."""
     src, dst = np.where(seen)[0], np.where(want)[0]
     if len(src) > 400000:
         src = src[:: len(src) // 400000 + 1]
@@ -979,7 +979,8 @@ def _nearest_seen_rgb(pts: np.ndarray, nrms: np.ndarray, rgb: np.ndarray, seen: 
     side = axis * 2 + (nrms[np.arange(len(nrms)), axis] > 0)
     steps = [(0.04, True), (0.08, True), (0.16, True), (0.32, True), (0.32, False), (0.7, True), (1.5, False), (50.0, False)]
     if walls:
-        steps[1:1] = [(0.5, "wall"), (1.2, "wall"), (3.0, "wall")]
+        steps[:0] = [(1.2, "wall"), (3.0, "wall")]
+    lum = rgb[src] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     total = np.zeros(len(dst), dtype=np.float32)
     for shift in ((0.0, 0.0, 0.0), (0.5, 0.5, 0.0), (0.5, 0.0, 0.5), (0.0, 0.5, 0.5)):
         todo = np.ones(len(dst), dtype=bool)
@@ -1000,7 +1001,10 @@ def _nearest_seen_rgb(pts: np.ndarray, nrms: np.ndarray, rgb: np.ndarray, seen: 
             got = n[i_dst] >= 12
             if not got.any():
                 continue
-            mean = np.stack([np.bincount(i_src, weights=rgb[src, c], minlength=len(n)) for c in range(3)], axis=1) / np.maximum(n, 1)[:, None]
+            if same_way == "wall":
+                mean = rgb[src[np.lexsort((lum, i_src))[np.minimum(np.cumsum(n) - n + n // 2, len(src) - 1)]]]
+            else:
+                mean = np.stack([np.bincount(i_src, weights=rgb[src, c], minlength=len(n)) for c in range(3)], axis=1) / np.maximum(n, 1)[:, None]
             out[q[got]] += mean[i_dst[got]].astype(np.float32)
             total[q[got]] += 1.0
             todo[q[got]] = False

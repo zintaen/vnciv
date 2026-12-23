@@ -1452,8 +1452,9 @@ def _asset_bbox(A):
     return lo, hi
 
 
-def _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m: float = 0.022) -> int:
-    """Delete any procedural interior face protruding outside or grazing the AI vehicle skin so ZERO bars poke out."""
+def _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m: float = 0.022, envelope: bool = False) -> int:
+    """Delete any procedural interior face protruding outside or grazing the AI vehicle skin so ZERO bars poke out.
+    `envelope`: only judge by the outermost skin on each side (used when a cab with inner walls would lose every seat)."""
     it = B.parts.get("interior")
     if not it or not it.F or not hull_tris:
         return 0
@@ -1491,6 +1492,18 @@ def _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m: float = 0
                 if np.any(col_mask) and q.y > float(hull_ys[col_mask].max()) - upper_margin:
                     pokes = True
                     break
+            if envelope:
+                near = np.abs(hull_ys - q.y) < 0.16
+                row, lane = near & (np.abs(hull_zs - q.z) < 0.16), near & (np.abs(hull_xs - q.x) < 0.16)
+                if (
+                    not row.any()
+                    or not lane.any()
+                    or abs(q.x) > float(np.abs(hull_xs[row]).max()) - eff_margin
+                    or not float(hull_zs[lane].min()) + eff_margin < q.z < float(hull_zs[lane].max()) - eff_margin
+                ):
+                    pokes = True
+                    break
+                continue
             loc, nrm, _, _dist = bvh.find_nearest(q, 2.5)
             if loc is None:
                 continue
@@ -1516,6 +1529,8 @@ def _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m: float = 0
         if fi < len(it.flamp):
             keep_flamp.append(it.flamp[fi])
 
+    if not keep_faces and not envelope:
+        return _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m, envelope=True)
     it.F = keep_faces
     if it.fmat:
         it.fmat = keep_fmat

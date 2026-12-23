@@ -20,12 +20,12 @@ _INIT = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 
 _STEPS = lambda js: [("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the player's first view after the load"),
                      ("save", "r", js), ("js", "dispatchEvent(new Event('focus')); __game.exit()"), ("wait", 800, TEARDOWN)]
 
-# The run key: 12.0 m/s with fun mode on (the reference's 12.0), 9.3 with it off (unchanged; the reference's 9.5), over
-# the 3rd game second of a run on open ground; the figure plays the dash clip at 12 (chars.js gaitMix: sprint → dash).
+# The run key: 12.0 m/s with fun mode on (the reference's 12.0), over the 3rd game second of a run on open ground; with it
+# off 5 (owner 2026-12-23: true to life), and 7 once held on (the sprint, over the 8th second); the figure plays the dash clip at 12 (chars.js gaitMix: sprint → dash).
 _RUN = ("(async () => { " + _H +
         " const p = open(45); if (!p) return ['no open ground'];"
         " const run = () => { put(p); k('keydown', 'Shift'); k('keydown', 'w'); step(2); const a = [G.px, G.py]; step(1); const v = Math.round(Math.hypot(G.px - a[0], G.py - a[1]) * 10) / 10;"
-        "  const top = [...(c.mix || [])].reduce((b, x) => (x.weight > (b?.weight ?? -1) ? x : b), null)?.getClip().name; k('keyup', 'w'); k('keyup', 'Shift'); step(1); return [v, top]; };"
+        "  const top = [...(c.mix || [])].reduce((b, x) => (x.weight > (b?.weight ?? -1) ? x : b), null)?.getClip().name; step(4); const e = [G.px, G.py]; if (!G.fun.s.on) step(1); const spr = Math.round(Math.hypot(G.px - e[0], G.py - e[1]) * 10) / 10; k('keyup', 'w'); k('keyup', 'Shift'); step(1); return [v, top, spr]; };"
         " const on = run(); G.fun.s.on = false; const off = run(); G.fun.s.on = true; return [on, off]; })()")
 
 # The clip per air state (fun.js poseOf → the figure, chars.py's people-fun clips): a charged jump rises in "jump", falls in
@@ -74,9 +74,9 @@ _SWIM = ("(async () => { " + _H +
          " return { inn, still, v, depth, clip, cam, back, walk, jump }; })()")
 
 CHECKS = [
-    dict(name="fun: the run key runs 12 m/s with fun mode on (the reference's), in the dash clip; 9.3 m/s with it off",
+    dict(name="fun: the run key runs 12 m/s with fun mode on (the reference's), in the dash clip; 5 m/s with it off, a sprint of 7 when held on",
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_RUN),
-         expect="Math.abs(S.r[0][0] - 12) < 0.3 && S.r[0][1] === 'dash' && Math.abs(S.r[1][0] - 9.3) < 0.3 || (console.log(JSON.stringify(S.r)), false)"),
+         expect="Math.abs(S.r[0][0] - 12) < 0.3 && S.r[0][1] === 'dash' && Math.abs(S.r[1][0] - 5) < 0.2 && Math.abs(S.r[1][2] - 7) < 0.2 || (console.log(JSON.stringify(S.r)), false)"),
     dict(name="fun: the figure's clip follows its air state (jump, fall, glide with the glider, hang, climb; the gait on landing); the web line is thick, from the hand",
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_AIR),
          expect="S.r[0].join() === 'jump,jump' && S.r[1].join() === 'fall,fall' && S.r[2].join() === 'glide,glide,true' && S.r[3][0] === null && S.r[3][2] === false && S.r[3][3] === true"
@@ -123,10 +123,10 @@ _GAIT = ("(async () => { " + _H + _M +
          " const turn = (run, key, ang) => { const a = [1.2, 1.27, 1.34, 1.41].map((h) => turn1(run, key, ang, h)); return [a[0][0], Math.max(...a.map((x) => x[1])), r1(mean(a.map((x) => x[2])))]; };"
          " out.t = { w90: turn(false, 'd', Math.PI / 2), w180: turn(false, 's', Math.PI), r90: turn(true, 'd', Math.PI / 2), r180: turn(true, 's', Math.PI) };"
          " const stop = (shift, hold) => { fresh(p); if (shift) k('keydown', 'Shift'); k('keydown', 'w'); go(hold); k('keyup', 'w'); k('keyup', 'Shift'); const n1 = R.length; go(1.2); return slide(R.slice(n1)); };"
-         " const run = (shift) => { fresh(p); go(0.4); const idle = mean(R.map((x) => x.hip)); if (shift) k('keydown', 'Shift'); k('keydown', 'w'); const n0 = R.length; go(2);"
-         "  const mid = R.slice(n0 + 60, n0 + 108), jump = Math.max(...R.map((x) => x.d)); k('keyup', 'w'); k('keyup', 'Shift');"
-         "  return { hip: r2(mean(mid.map((x) => x.hip)) / idle), lean: r1(mean(mid.map((x) => x.lean))), stop: r1(mean([1.5, 1.57, 1.64, 1.71, 1.78, 1.85].map((h) => stop(shift, h)))), jump: r1(jump) }; };"
-         " out.walk = run(false); out.run = run(true); G.fun.s.on = false; out.run9 = run(true); G.fun.s.on = true; return out; })()")
+         " const run = (shift, lead = 1) => { fresh(p); go(0.4); const idle = mean(R.map((x) => x.hip)); if (shift) k('keydown', 'Shift'); k('keydown', 'w'); const n0 = R.length; go(lead + 1);"
+         "  const mid = R.slice(n0 + 60 * lead, n0 + 60 * lead + 48), jump = Math.max(...R.map((x) => x.d)); k('keyup', 'w'); k('keyup', 'Shift');"
+         "  return { hip: r2(mean(mid.map((x) => x.hip)) / idle), lean: r1(mean(mid.map((x) => x.lean))), stop: r1(mean([1.5, 1.57, 1.64, 1.71, 1.78, 1.85].map((h) => stop(shift, h + lead - 1)))), jump: r1(jump) }; };"
+         " out.walk = run(false); out.run = run(true); G.fun.s.on = false; out.walk1 = run(false); out.run5 = run(true, 2); out.run7 = run(true, 6); G.fun.s.on = true; return out; })()")
 
 # The air (a charged jump, the glider opened and closed, a jump with W held into a wall run along a 6–60 m wall): bone turn
 # per 60 Hz frame, 95th percentile while in the air (the reference's 9–11° in a jump, 15 on a wall; main 16 / 97, now 8 /

@@ -14,6 +14,8 @@ import {
   decalCacheSize,
   getBrandBadgeAssets,
   getLiveryDecalMaterial,
+  fitBoard,
+  frontAt,
   probeVehicleBodyLayout,
   resolveBrandKey,
 } from "./veh_badges.js";
@@ -221,4 +223,13 @@ clearBadgeCache();
   clearBadgeCache();
 }
 
+{ // a board follows the panel it is laid on, reads from outside, and is not put over a window
+  const body = (skin) => { const o = new Group(); for (const [z, x, h] of skin) { const m = new Mesh(new BoxGeometry(2 * x, h, 0.5), new MeshStandardMaterial()); m.name = "body"; m.position.set(0, h / 2, z); o.add(m); } return o; };
+  const at = { w: 1.2, h: 0.2, y: 0.7, z: 0 }, lay = (o) => probeVehicleBodyLayout(o, "sedan");
+  const a = body([[-0.5, 0.8, 1.4], [0, 0.83, 1.4], [0.5, 0.81, 1.4]]), g = fitBoard(a, "t_a", lay(a), 1, at), r = fitBoard(a, "t_a", lay(a), -1, at), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) assert.ok(Math.abs(p.getX(i) - (Math.abs(p.getZ(i)) < 0.25 ? 0.83 : p.getZ(i) < 0 ? 0.8 : 0.81) - 0.009) < 1e-3 || Math.abs(Math.abs(p.getZ(i)) - 0.25) < 0.02, "9 mm off the panel");
+  assert.ok(p.getZ(0) > p.getZ(10) && r.attributes.position.getZ(0) < r.attributes.position.getZ(10) && g.attributes.normal.getX(5) > 0.9 && r.attributes.normal.getX(5) < -0.9, "text left to right from outside, facing out");
+  const b = body([[-0.5, 0.8, 1.4], [0, 0.8, 0.5], [0.5, 0.8, 1.4]]); assert.equal(fitBoard(b, "t_b", lay(b), 1, at), null, "no board over an opening");
+  assert.ok(Math.abs(frontAt(a, lay(a), 0, 0.7) - 0.75) < 1e-6 && frontAt(a, lay(a), 0, 3) === null);
+}
 console.log("veh_badges.test.mjs PASS");

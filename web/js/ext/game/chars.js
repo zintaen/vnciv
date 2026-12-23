@@ -33,6 +33,7 @@ import { angDiff, free, turnTo } from "../../core/util.js";
 import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { NIGHT } from "./world/materials.js";
 import { track, wear } from "./look/shade.js";
+import { createVehicleDamage } from "./world/veh_damage.js";
 import { npcLayer } from "./pose.js";
 import { attachVehLights } from "./world/veh_lights.js";
 import { attachVehiclePlates } from "./world/plates.js";
@@ -580,6 +581,7 @@ function autoQuality() {
 }
 const live = new Set(); // characters alive (their material follows setCharQuality)
 const crowds = new Set(); // live Crowd instances (update batch materials on setCharQuality)
+const NO_PIECES = Object.freeze([]);
 const liveVehicles = new Set(); // spawned vehicles alive (their materials follow setCharQuality)
 const isVarMesh = (n) => /^_var_/.test(n.name) || /^_var_/.test(n.parent?.name || "");
 export const VEH_RMU = { uHasRm: { value: 0 }, uHasLamp: { value: 0 }, uLamps: NIGHT.uLamps, uPoliceBeacon: { value: 0 } };
@@ -1447,6 +1449,8 @@ export function character(id, o = {}) {
 export const charIds = () => (L ? Object.keys(L.m.characters) : []);
 export const hasChar = (id) => !!(L && id && L.m.characters?.[id]);
 export const charSpec = (id) => (L && id ? L.m.characters?.[id] || null : null);
+/** A prop (hat, helmet) as a thing of its own, off the head, or null. */
+export const looseProp = (id) => L?.props.get(id)?.clone() || null;
 export const hasProp = (id) => !!(L && id && (L.props.has(id) || L.m.props?.[id]));
 export const isCharsLoaded = () => !!L;
 export const vehicleIds = () => (L ? [...L.vehicles.keys()] : []);
@@ -1809,6 +1813,7 @@ export function vehicle(id, o = {}) {
   const skipCatalogAiBadge = spec.isCatalog && spec.tier === "ai_mv" && !o.forceBadge;
   const badgeBrandSpec = spec.brand && !o.modelSpec?.brand ? { ...(o.modelSpec || {}), brand: spec.brand, modelId: o.modelSpec?.modelId || resolvedId } : o.modelSpec;
   let badgeInfo = skipCatalogAiBadge ? null : attachVehicleBadges(object, resolvedId, { modelSpec: badgeBrandSpec, variant: o.variant, livery: o.livery });
+  let damage = null;
   const v = {
     object, spec, wheels, steer, steering, crank, pedalL, pedalR, kickstand, doors, seats,
     watercraft: !!spec.watercraft,
@@ -1897,7 +1902,10 @@ export function vehicle(id, o = {}) {
         syncBeacon();
       }
     },
-    dispose() { liveVehicles.delete(v); catalogHandle?.release?.(); for (const l of lamps) l?.mat.dispose(); object.removeFromParent(); },
+    /** Draw what its crashes left (health: drive/damage.js, dents: drive/dents.js); null: whole. → the pieces that came off now. */
+    setDamage(health) { return damage || health?.dents || health?.exploded ? (damage ||= createVehicleDamage(v, baseClass)).set(health) : NO_PIECES; },
+    get damaged() { return !!damage?.drawn; },
+    dispose() { damage?.dispose(); liveVehicles.delete(v); catalogHandle?.release?.(); for (const l of lamps) l?.mat.dispose(); object.removeFromParent(); },
   };
   liveVehicles.add(v);
   return v;

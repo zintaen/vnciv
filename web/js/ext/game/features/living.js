@@ -391,7 +391,7 @@ function doBailOut(S, bailOut, causeMsg) {
   }, Date.now());
 
   const g = S.world.surface(S.px, S.py);
-  if (res.hatOff) d.fx?.spawnFling("hat", S.px, g, -S.py, (bailOut?.vx || 3) * 0.5, 4.5, -(bailOut?.vy || 0) * 0.5);
+  if (res.hatOff && !S.live.dropHat?.(S.me?.userData.char?.hat, S.px, S.py, 1.5, bailOut?.vx || 3, bailOut?.vy || 0)) d.fx?.spawnFling("hat", S.px, g, -S.py, (bailOut?.vx || 3) * 0.5, 4.5, -(bailOut?.vy || 0) * 0.5);
   if (res.sandalOff) d.fx?.spawnFling("sandal", S.px, g, -S.py, -(bailOut?.vy || 2) * 0.4, 3.8, (bailOut?.vx || 2) * 0.4);
   syncPlayerHat(S, d);
 
@@ -709,8 +709,9 @@ function onDriveInput(S) {
 function onKnocked(S, ev, now) {
   const d = S.livingData, v = Math.hypot(ev.vx, ev.vy), side = VEHICLE_SPECS[ev.kind]?.r ? 1.5 : 0, me = S.myId || "me";
   const at = ev.isBike ? ev : { x: ev.x - Math.sin(ev.h) * side, y: ev.y + Math.cos(ev.h) * side };
+  const bare = ev.isBike && ev.speed > 6 && S.live.dropHat?.(ev.hat, ev.x, ev.y, ev.person ? 1.6 : 1.4, ev.vx, ev.vy); // (hard enough to lose it)
   registerEjectedDriver(d.world, {
-    id: `drv_${ev.agentId}`, x: at.x, y: at.y, yaw: ev.h + Math.PI / 2, char: ev.char, paints: ev.paints, hat: ev.hat, now,
+    id: `drv_${ev.agentId}`, x: at.x, y: at.y, yaw: ev.h + Math.PI / 2, char: ev.char, paints: ev.paints, hat: bare ? null : ev.hat, now,
     reaction: ev.isBike ? "call_police" : "gawk_crowd",
     thrown: ev.isBike ? { vx: ev.vx, vy: ev.vy, vz: ev.vz ?? Math.min(3.5, 0.8 + v * 0.22), z: ev.person ? 0.3 : 0.7, dmg: Math.min(70, Math.round(ev.speed * 3.5)) } : {},
   });
@@ -1059,7 +1060,8 @@ function onFrame(S, dt) {
           d.fx?.spawnChatter(ev.npcId, ev.x, S.world.surface(ev.x, ev.y), -ev.y, ev.text);
         }
       } else if (ev.type === "ped_struck") {
-        if (ev.hatOff) d.fx?.spawnFling("hat", ev.x, S.world.surface(ev.x, ev.y), -ev.y, (ev.vx || 1) * 0.6, 4.4, -(ev.vy || 0) * 0.6);
+        const wore = d.world.npcs.get(ev.npcId)?.hat; // (null: bareheaded, or it fell already; undefined: the crowd knows)
+        if (ev.hatOff && wore !== null && !S.live?.dropHat?.(wore, ev.x, ev.y, 1.5, ev.vx || 1, ev.vy || 0)) d.fx?.spawnFling("hat", ev.x, S.world.surface(ev.x, ev.y), -ev.y, (ev.vx || 1) * 0.6, 4.4, -(ev.vy || 0) * 0.6);
         if (ev.sandalOff) d.fx?.spawnFling("sandal", ev.x, S.world.surface(ev.x, ev.y), -ev.y, (ev.vx || 1) * 0.4, 3.8, -(ev.vy || 0) * 0.4);
         if (ev.byPlayer) S.live?.hitPerson?.();
         if (ev.speed >= 4.5) S.sound?.cue?.("kick");

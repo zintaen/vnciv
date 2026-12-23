@@ -11,7 +11,9 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, isCharsLoaded, prunePaintedCache, paintedCount, catalogManifest, catalogSpec, catalogStats, isCatalogVehicleReady, loadCatalogManifest, loadCatalogVehicle, prefetchCatalogVehicles, registerPoolPruner, trimCatalogLru } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, looseProp, isCharsLoaded, prunePaintedCache, paintedCount, catalogManifest, catalogSpec, catalogStats, isCatalogVehicleReady, loadCatalogManifest, loadCatalogVehicle, prefetchCatalogVehicles, registerPoolPruner, trimCatalogLru } from "./chars.js";
+import { Vector3 } from "../../vendor/three/three.module.js";
+import { acquireCatalogVehicle } from "./vehicles_catalog.js";
 import { vnHour, now as clockNow } from "../../core/clock.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals, bodyDiscs } from "./world/place.js";
@@ -20,6 +22,9 @@ import { loadRoads, decodeRoads, DRIVEN } from "../../core/roads.js";
 import { graphFor } from "../../core/simworker.js";
 import { DT as SIM_DT } from "../../core/sim.js";
 import { createSharedSim } from "../../core/simclient.js";
+import { addHit, layDown, ownSpeed, wallContact } from "./drive/dents.js";
+import { createVehicleHealth, applyVehicleDamage } from "./drive/damage.js";
+import { createDebris } from "./world/debris.js";
 import { createVehicle, stepVehicle, stepLivingVehicle, attachLivingState, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS, toYaw, modelSteer } from "./drive/vehicle.js";
 import { angDiff, hashStr as hash } from "../../core/util.js";
 import { VEH, agentPaint, agentLivery } from "../street/mix.js";
@@ -634,12 +639,14 @@ export function createLive(S) {
   const heroRiderPool = new Map(); // `${char}|${hat}` → [Character]
   const poolSize = (m) => { let n = 0; for (const a of m.values()) n += a.length; return n; };
   const putPool = (m, k, item, maxCap) => {
+    item.setDamage?.(null); // (whole again for the next one)
     if (poolSize(m) >= maxCap) { item.dispose?.(); return true; }
     (m.get(k) || m.set(k, []).get(k)).push(item);
     return false;
   };
   const liveTrafficIds = new Set();
   const pursuitEntries = new Map();
+  let debris = null; // (world/debris.js)
   let car = null, carStill = 0, ambulance = null, jobPassenger = null, world = null, C = null, gen = 0, npcOverrides = null, extraObstaclesFn = null;
   const hiddenAgents = new Map(); // stolen AI traffic ids -> expiry timestamp ms
   const catalogPending = new Set();
@@ -819,6 +826,7 @@ export function createLive(S) {
     drop();
     const my = ++gen; // (after drop(): it bumps gen too)
     world = w; C = scene;
+    debris = createDebris(w.scene, { ground: (x, z) => w.surface(x, -z), solid: (x, z, r) => w.block?.hit(x, -z, r) });
     if (C.occupier_built) return; // Hoàng Sa: no locals, traffic or parked vehicles among the structures built under the occupation
     docked = (w.space?.dockedBoats || []).map((b) => ({ ...b, rideable: true }));
     if (docked.length) parked = [...docked];
@@ -887,6 +895,7 @@ export function createLive(S) {
     clearPursuitVehicles();
     clearJobPassenger();
     life?.dispose(); life = null;
+    debris?.dispose(); debris = null;
     crowd?.dispose(); crowd = null; members.clear(); dynamicMembers.clear();
     for (const s of shown.values()) s.obj.dispose();
     for (const list of pools.values()) for (const o of list) o.dispose();
@@ -968,6 +977,7 @@ export function createLive(S) {
       S.stream?.detail?.agents(S.px, S.py, Date.now() / 1000, 4, obst, nearAgents, DRAW_R); // C14: the street tiles' own sims off the square
       if (hiddenAgents.size) for (let i = nearAgents.length - 1; i >= 0; i--) if (hiddenAgents.has(nearAgents[i].id)) nearAgents.splice(i, 1); // (the tiles' too)
       stepLooseVehicles(dt);
+      debris?.update(dt, S.px, -S.py, inView);
       S.stats.simMs = (S.stats.simMs || 0) * 0.95 + (performance.now() - c0) * 0.05; // (main-thread traffic ms per frame)
       const parkClean = world.lodTier === "clean" || charQuality() === "clean";
       const parkStep = parkClean ? 90 : 300;
@@ -1375,6 +1385,7 @@ export function createLive(S) {
         s = { obj, kind: p.kind, visualId: actualVid, paint, variant }; shown.set(p.id, s); world.scene.add(obj.object);
       }
       p.visualId = s.visualId;
+      shed(s.obj, p.health, p);
       const gp = vehGround(p.x, p.y, p.h, p.kind, world.surface, s.visualId);
       if (p.fall) gp.y += Math.abs(Math.sin(p.fall)) * (BODY[p.kind]?.[1] || 0.7) * 0.4; // (lying on its side, not in the ground)
       const kickLean = p.fall ? (s.obj.setKickstand?.(false, true), p.fall) : (p.kind === "scooter" || p.kind === "underbone" || p.kind === "bicycle")
@@ -1497,6 +1508,7 @@ export function createLive(S) {
       return false;
     }
     obj.setKickstand?.(false, false);
+    shed(obj, st.health, st);
     if (s && !obj.plate && idObj.plateSpec) obj.setPlate?.(idObj.plateSpec);
     if (s && !obj.badge && idObj.modelSpec) obj.setBadges?.({ modelSpec: idObj.modelSpec, variant, livery: idObj.livery });
     if (s) shown.delete(p.id);
@@ -1828,6 +1840,8 @@ export function createLive(S) {
     .flatMap((p) => bodyDiscs(p.x, p.y, p.h, BODY[p.kind][1], BODY[p.kind][0], true).map(([x, y, r]) => ({ x, y, v: 0, r, pass: !p.loose })));
   /** The vehicles knocked away or left moving (crash.js stepLoose) slide on until they rest, stopped by the walls and by
    *  the other vehicles. */
+  const _seen = new Vector3();
+  const inView = (p) => { _seen.copy(p).project(world.camera); return _seen.z < 1 && Math.abs(_seen.x) < 1.1 && Math.abs(_seen.y) < 1.1; };
   function stepLooseVehicles(dt) {
     let settled = false;
     for (const p of parked) {
@@ -1870,6 +1884,7 @@ export function createLive(S) {
       if (e.dv < 0.15) { o.p.x = o.x; o.p.y = o.y; return; }
       Object.assign(o.p, { x: o.x, y: o.y });
       setLoose(o.p, e.vx, e.vy, e.w, e.dv);
+      dentOther(o.p, e);
       return;
     }
     const a = o.a, info = o.info, v0x = Math.cos(a.h) * (a.v || 0), v0y = Math.sin(a.h) * (a.v || 0);
@@ -1886,8 +1901,57 @@ export function createLive(S) {
     }
     setLoose(pk, e.vx, e.vy, e.w, e.dv);
     parked.push(pk);
+    dentOther(pk, e);
     const [rx, ry] = riderThrow(v0x, v0y, e.vx - v0x, e.vy - v0y);
     ev.push({ type: "knocked", id, agentId: a.id, kind: info.kind, isBike, x: pk.x, y: pk.y, h: pk.h, vx: rx, vy: ry, speed: e.speed, char: info.riderChar || "man", paints: [info.riderShirt, "#2f3a4f"], hat: info.riderHat });
+  }
+  /** The blow of a "struck" event on the vehicle it names (pk: parked, or just out of the traffic). */
+  function dentOther(pk, e) {
+    if (!e.at || !BODY[pk.kind] || KINDS[pk.kind]?.watercraft) return;
+    const h = (pk.health ||= createVehicleHealth(pk.kind)), { px, py, nx, ny } = e.at;
+    applyVehicleDamage(h, Math.min(h.hp - h.maxHp * 0.35, Math.max(0, (e.speed - 1.8) * 3.1 * (e.m / (e.m + e.mo)))), Date.now()); // (it never burns untended: an empty one is no bomb)
+    if (addHit(h, pk, { px, py, nx: -nx, ny: -ny, v: ownSpeed(e.speed, e.mo, e.m) })) splinter(px, py, 0.6, pk.vx, pk.vy, h);
+    if (pk.fallTo && !h.dents?.laid) { layDown(h, pk); (h.dents ||= { rev: 0, hits: [], lamps: {}, glass: {}, lost: {} }).laid = true; }
+  }
+  /** What the ridden vehicle's own blows of this step leave on it. */
+  function dentOwn(ev, still) {
+    const st = car.st, h = st.health;
+    if (!h || KINDS[st.kind].watercraft) return;
+    for (const e of ev) {
+      let hit = null;
+      if (e.type === "impact" && e.at) hit = { ...e.at, v: ownSpeed(e.speed, e.m, e.mo) };
+      else if (e.type === "bump" && e.with === "building" && (e.wnx || e.wny)) {
+        const c = wallContact(st, e.wnx, e.wny), open = (k) => !still(c.px - e.wnx * 0.5 - e.wny * k, c.py - e.wny * 0.5 + e.wnx * k, 0.15);
+        hit = { ...c, v: Math.max(e.normalSpeed, Math.min(1.4, (e.tangentialSpeed || 0) * 0.3)), narrow: open(0.9) && open(-0.9) };
+      }
+      if (hit && addHit(h, st, hit)) splinter(hit.px, hit.py, 0.6, st.vx, st.vy, h);
+    }
+    shed(car.v, h, st);
+  }
+  /** Splinters where glass or a lamp has just gone. */
+  function splinter(x, y, z, vx = 0, vy = 0, h) {
+    const d = h.dents, n = Object.values(d.glass).filter((q) => q === 2).length * 3 + Object.values(d.lamps).filter(Boolean).length;
+    if (n > (d.shed || 0)) debris?.burst(x, world.surface(x, y) + z + (n - (d.shed || 0) > 2 ? 0.4 : 0), -y, vx, -vy, Math.min(60, (n - (d.shed || 0)) * 14));
+    d.shed = Math.max(n, d.shed || 0);
+  }
+  /** A hat or helmet that came off a head at (x, y, z m up) flying at (vx, vy): → false when it is no hat the game has. */
+  function dropHat(id, x, y, z, vx, vy) {
+    const mesh = debris && id && looseProp(id);
+    if (!mesh) return false;
+    mesh.name = "_loose_hat"; mesh.position.set(x, world.surface(x, y) + z, -y); mesh.visible = true;
+    debris.add({ mesh, own: false, kind: /helmet/.test(id) ? "helmet" : "hat", mu: 0.35, v: new Vector3(vx * 0.8, 2.6, -vy * 0.8), w: new Vector3(-vy * 1.5, 2, -vx * 1.5) });
+    return true;
+  }
+  /** Draw a vehicle's damage; what came off it goes on its way beside it. body: {vx, vy, x, y}. */
+  function shed(v, h, body) {
+    for (const q of v.setDamage?.(h) || []) {
+      const mesh = q.object, { x, z } = mesh.position, out = Math.sign(x || 1);
+      if (!debris) { if (q.own) mesh.geometry.dispose(); continue; }
+      const hold = q.own && v.catalogId ? acquireCatalogVehicle(v.catalogId) : null; // (its picture stays while the piece lies there)
+      mesh.name = `_loose_${q.part}`; v.object.localToWorld(mesh.position); mesh.quaternion.premultiply(v.object.quaternion);
+      const s = Math.sin(v.object.rotation.y), c = Math.cos(v.object.rotation.y), side = q.part === "mirror" ? 1.6 * out : 0.4 * out, on = q.part === "mirror" ? 0 : Math.sign(z) * 0.8; // (model +x, +z in the scene: (c, −s), (s, c))
+      debris.add({ mesh, own: q.own, release: () => hold?.release(), kind: q.part, v: new Vector3((body.vx || 0) * 0.7 + c * side + s * on, 1.4, -(body.vy || 0) * 0.7 - s * side + c * on), w: new Vector3(4 * out * c, 2 * out, 3 * s + 1) });
+    }
   }
   /** The strollers of the life groups the ridden vehicle runs into (the walkers': social/bubble.js). */
   function strikePeople(ev) {
@@ -1940,6 +2004,8 @@ export function createLive(S) {
       now: opts.now || Date.now(),
     });
     for (const e of ev.filter((q) => q.type === "struck")) knock(e, ev);
+    if (car.living) dentOwn(ev, still);
+    if (Math.abs(car.st.v) > 1.5 && BODY[car.st.kind]) debris?.kick({ x: car.st.x, y: car.st.y, h: car.st.h, L: BODY[car.st.kind][0], W: BODY[car.st.kind][1], v: car.st.v });
     if (!isBoat && Math.abs(car.st.v) >= PUSH_V && life?.strike) strikePeople(ev);
     place();
     const st = car.st, tNow = performance.now() / 1000;
@@ -2000,7 +2066,7 @@ export function createLive(S) {
     setExtraObstacles(fn) { extraObstaclesFn = fn; },
     get car() { return car; }, get parked() { return parked; }, get nearAgents() { return nearAgents; },
     get members() { return members; }, get sim() { return sim; }, get graph() { return graph; }, get crowd() { return crowd; },
-    get life() { return life; }, stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),
+    dropHat, get life() { return life; }, get debris() { return debris; }, stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),
   };
 }
 

@@ -3,7 +3,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, InstancedMesh, LineSegments, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, PointLight, Points, PointsMaterial, ShaderMaterial, SpotLight } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { getAsset } from "../assets.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge, instanced, wireMat, RAINU } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge, instanced, seeThrough, wireMat, RAINU } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 
 // Night light (owner 2026-12-08: "no shadow when standing under a lamp"; pools of lamp light, dark streets between):
@@ -64,7 +64,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   w.F = null; // (the furniture plan: the trees, poles and lamps are placed)
   let poleFar = null;
   if (poles.length) {
-    poleFar = instanced(merge([[new CylinderGeometry(0.11, 0.18, 10, 6), "#b9b4aa", M(0, 5, 0)], [box(2.2, 0.12, 0.12), "#8f8a80", M(0, 9.4, 0)], [box(1.8, 0.12, 0.12), "#8f8a80", M(0, 8.6, 0)], [box(0.9, 0.7, 0.6), "#8a8d8f", M(0, 6.9, 0.35)]]), new MeshLambertMaterial({ vertexColors: true }), poles.length);
+    poleFar = instanced(merge([[new CylinderGeometry(0.11, 0.18, 10, 6), "#b9b4aa", M(0, 5, 0)], [box(2.2, 0.12, 0.12), "#8f8a80", M(0, 9.4, 0)], [box(1.8, 0.12, 0.12), "#8f8a80", M(0, 8.6, 0)], [box(0.9, 0.7, 0.6), "#8a8d8f", M(0, 6.9, 0.35)]]), seeThrough(new MeshLambertMaterial({ vertexColors: true })), poles.length);
     scene.add(poleFar);
     if (wires.length) { const wg = new BufferGeometry(); wg.setAttribute("position", new BufferAttribute(new Float32Array(wires), 3)); scene.add(new LineSegments(wg, wireMat({ color: "#2a2622" }))); }
   }
@@ -72,14 +72,13 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   let lampM = null, lampHeadM = null, glow = null, pools = null;
   if (lamps.length) {
     const kl = getAsset("street_lamp"); // (the kit's head sits where the procedural one does: z 1.9, y 7.3)
-    lampM = kl ? instanced(kl.geometry, kl.material, lamps.length) : instanced(merge([[new CylinderGeometry(0.07, 0.11, 7.5, 6), "#5f666b", M(0, 3.75, 0)], [box(0.08, 0.08, 2), "#5f666b", M(0, 7.4, 1)]]), new MeshLambertMaterial({ vertexColors: true }), lamps.length);
-    lampHeadM = new InstancedMesh(box(0.35, 0.14, 0.7), new MeshBasicMaterial({ color: "#d8d4c8" }), lamps.length);
+    lampM = kl ? instanced(kl.geometry, seeThrough(kl.material), lamps.length) : instanced(merge([[new CylinderGeometry(0.07, 0.11, 7.5, 6), "#5f666b", M(0, 3.75, 0)], [box(0.08, 0.08, 2), "#5f666b", M(0, 7.4, 1)]]), seeThrough(new MeshLambertMaterial({ vertexColors: true })), lamps.length);
+    lampHeadM = new InstancedMesh(box(0.35, 0.14, 0.7).translate(0, 7.3, 1.9), seeThrough(new MeshBasicMaterial({ color: "#d8d4c8" })), lamps.length);
     lamps.forEach(([x, y, hd, sd], i) => {
       const yaw = Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd), g0 = lampG(x, y); // the arm reaches over the road
       tmpQ.setFromAxisAngle(UP, yaw);
-      tmpM.compose(tmpP.set(x, g0, -y), tmpQ, tmpS.set(1, 1, 1)); lampM.setMatrixAt(i, tmpM);
+      tmpM.compose(tmpP.set(x, g0, -y), tmpQ, tmpS.set(1, 1, 1)); lampM.setMatrixAt(i, tmpM); lampHeadM.setMatrixAt(i, tmpM); // (the head at the pole's foot too: both fade as one)
       const hx = x + Math.sin(yaw) * 1.9, hz = -y + Math.cos(yaw) * 1.9;
-      tmpM.compose(tmpP.set(hx, g0 + 7.3, hz), tmpQ, tmpS); lampHeadM.setMatrixAt(i, tmpM);
       lampHeads.push(hx, g0 + 7.1, hz);
     });
     scene.add(lampM, lampHeadM);
@@ -104,7 +103,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
     const coneMat = new ShaderMaterial({
       userData: { gm: { kind: "vfx_lamp_cone", uLit: coneLitU, uRain: RAINU.uRain }, look: false },
       uniforms: { uLit: coneLitU, uRain: RAINU.uRain },
-      vertexShader: `varying vec3 vLcN; varying vec3 vLcV; varying float vLcY; varying float vLcD;
+      vertexShader: `varying vec3 vLcN; varying vec3 vLcV; varying float vLcY; varying float vLcD; varying float vLcIn;
         void main() {
           vec4 wp = vec4(position, 1.0);
           #ifdef USE_INSTANCING
@@ -120,16 +119,22 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
           vLcV = normalize(cameraPosition - wPos.xyz);
           vLcY = clamp((position.y + 3.3) / 6.6, 0.0, 1.0);
           vLcD = -mv.z;
+          vec4 co = vec4(0.0, 0.0, 0.0, 1.0);
+          #ifdef USE_INSTANCING
+            co = instanceMatrix * co;
+          #endif
+          vec3 ce = cameraPosition - (modelMatrix * co).xyz; // (the eye from the cone's middle: inside it, or within 2 m of its side, the light would veil the whole picture)
+          vLcIn = max(smoothstep(0.0, 2.0, length(ce.xz) - 3.4 * clamp((3.3 - ce.y) / 6.6, 0.0, 1.0)), smoothstep(3.3, 5.3, abs(ce.y)));
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `uniform float uLit; uniform float uRain;
-        varying vec3 vLcN; varying vec3 vLcV; varying float vLcY; varying float vLcD;
+        varying vec3 vLcN; varying vec3 vLcV; varying float vLcY; varying float vLcD; varying float vLcIn;
         void main() {
           float nv = abs(dot(normalize(vLcN), normalize(vLcV)));
           float edge = pow(clamp(nv, 0.0, 1.0), 1.65);
           float vert = smoothstep(0.0, 0.55, vLcY) * smoothstep(1.0, 0.78, vLcY);
           float distFade = 1.0 - smoothstep(55.0, 95.0, vLcD);
-          float a = edge * vert * distFade * uLit * (0.20 + 0.08 * clamp(uRain, 0.0, 1.0));
+          float a = edge * vert * distFade * vLcIn * uLit * (0.20 + 0.08 * clamp(uRain, 0.0, 1.0));
           gl_FragColor = vec4(1.0, 0.80, 0.48, min(0.28, a));
         }`,
       transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false,

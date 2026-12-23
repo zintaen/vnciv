@@ -82,7 +82,7 @@ class Buf {
   constructor(uv = false, kit = false, hasIdx = true, cap = 0) {
     this.p = new Grow(Float32Array, cap ? cap * 3 : 1024);
     this.c = new Grow(Float32Array, cap ? cap * 3 : 1024);
-    this.i = hasIdx ? new Grow(Uint32Array, cap ? cap * 6 : 1024) : null;
+    this.i = hasIdx ? new Grow(Uint32Array, cap ? Math.ceil(cap * 1.5) : 1024) : null; // (quads: six indices for four vertices)
     this.uv = uv ? new Grow(Float32Array, cap ? cap * 2 : 1024) : null;
     this.k = kit ? new Grow(Int16Array, cap ? cap * 2 : 1024) : null;
     this._tag = null;

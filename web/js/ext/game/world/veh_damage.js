@@ -14,6 +14,8 @@ import { cutOut } from "./knock.js";
 /** Vehicles drawn damaged at once (each has its own ~2 MB of geometry); past it the longest undrawn one looks whole again. */
 export const MAX_DAMAGED = 12;
 const live = new Set(); // (oldest first)
+/** How many vehicles are drawn damaged now. */
+export const damagedCount = () => live.size;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const V = new Vector3(), P = new Vector3(), Q = new Vector3(), M = new Matrix4();
 

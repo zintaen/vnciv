@@ -47,7 +47,7 @@ _CRASH = "(async () => {" + _LIB + r"""
   L.eject(G.me); await run(5);
   // bounded: twenty crashed vehicles beside the player, a dozen drawn so
   const VD = await import('/js/ext/game/world/veh_damage.js'), many = Array.from({ length: 20 }, (_, i) => { const p = { id: 'm' + i, kind: 'scooter', x: G.px + 3 + (i % 5), y: G.py + 3 + Math.floor(i / 5) * 2, h: 0, health: DM.createVehicleHealth('scooter') }; D.addHit(p.health, p, { px: p.x + 1, py: p.y, nx: -1, ny: 0, v: 8 }); return p; });
-  L.parked.push(...many); await run(10); let dented = 0; W.scene.traverse((n) => { if (n.isMesh && n.geometry.attributes.dent && !/_loose_/.test(n.name)) dented++; }); out.dented = dented; out.max = VD.MAX_DAMAGED; out.pieces = L.debris.list.length;
+  L.parked.push(...many); await run(10); out.dented = VD.damagedCount(); out.max = VD.MAX_DAMAGED; out.pieces = L.debris.list.length;
   for (const p of many) L.parked.splice(L.parked.indexOf(p), 1);
   return out;
 })()"""
@@ -119,7 +119,7 @@ CHECKS = [
             "S.r && !S.r.err && S.r.other.hits > 0 && S.r.other.harder && S.r.other.fell && S.r.mine.includes('F')"
             " && S.r.nose > 0.15 && S.r.tail < 0.02 && S.r.shared && S.r.glass && S.r.lost.includes('bumperF') && S.r.loose.length > 0"
             " && S.r.lamps[0] && S.r.lit[0] === !S.r.lamps[0] && S.r.lit[1] === !S.r.lamps[1] && S.r.paid && S.r.back && S.r.litBack.every(Boolean)"
-            " && S.r.dented > 0 && S.r.dented <= S.r.max * 3 && S.r.pieces <= 40"
+            " && S.r.dented > 0 && S.r.dented <= S.r.max && S.r.pieces <= 40"
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),

@@ -368,7 +368,7 @@ const SF_FN = (cls, kind) => {
   vec2 sfQ = sfTon ? vec2(vSfU.y, vSfU.x - 1000.0) / ${T(SURF.ton)} : vSfU / ${T(cls)};`
     : kind === "wall" ? `float sfK = ${K(cls)}; vec3 sfF = normalize(cross(dFdx(vSfP), dFdy(vSfP))); vec2 sfH = sfF.xz; float sfL = length(sfH); // (the face's own normal: a vertex normal shared with a roof leans up)
   vec2 sfQ = (sfL > 0.5 ? vec2(dot(vSfP.xz, vec2(-sfH.y, sfH.x) / sfL), vSfP.y) : vSfP.xz) / ${T(cls)};`
-      : `float sfK = ${K(cls)}; vec2 sfQ = vec2(vSfP.x, -vSfP.z) / ${T(cls)};`;
+      : `float sfK = ${K(cls)}; vec2 sfQ = (vec2(vSfP.x, -vSfP.z)${cls === SURF.slab ? " + vSfP.y" : ""}) / ${T(cls)};`; // (+ y: no smear down a pavement's side faces)
   const mask = kind === "wall" ? "smoothstep(0.45, 0.7, dot(texture2D(map, vMapUv).rgb, vec3(0.3, 0.59, 0.11)))" : "1.0";
   const flatBreak = kind === "flat"
     ? `float sfMac = lmFbm(vSfP.xz * 0.075) * 0.65 + lmFbm(vSfP.xz * 0.23 + 4.1) * 0.35;

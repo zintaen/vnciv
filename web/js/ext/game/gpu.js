@@ -1063,7 +1063,7 @@ function build(m, one = false) {
         const sfH = sfF.xz, sfL = length(sfH);
         sfQ = select(sfL.greaterThan(0.5), vec2(dot(positionWorld.xz, vec2(sfH.y.negate(), sfH.x).div(sfL)), positionWorld.y), positionWorld.xz).div(tileCls);
       } else {
-        sfQ = vec2(positionWorld.x, positionWorld.z.negate()).div(tileCls);
+        sfQ = vec2(positionWorld.x, positionWorld.z.negate()).add(cls === 20 ? positionWorld.y : 0).div(tileCls);
       }
       const sfM = sf.kind === "wall" && m.map && builder.hasGeometryAttribute("uv")
         ? smoothstep(0.45, 0.7, dot(texSample(() => m.map, uv(), "map").rgb, vec3(0.3, 0.59, 0.11)))
@@ -1400,7 +1400,7 @@ function build(m, one = false) {
           ? select(sfTon, vec2(uv().y, uv().x.sub(1000.0)).div(tileTon), uv().div(tileCls))
           : sf.kind === "wall"
             ? (() => { const sfF = normalize(cross(dFdx(positionWorld), dFdy(positionWorld))), sfH = sfF.xz, sfL = length(sfH); return select(sfL.greaterThan(0.5), vec2(dot(positionWorld.xz, vec2(sfH.y.negate(), sfH.x).div(sfL)), positionWorld.y), positionWorld.xz).div(tileCls); })()
-            : vec2(positionWorld.x, positionWorld.z.negate()).div(tileCls);
+            : vec2(positionWorld.x, positionWorld.z.negate()).add(cls === 20 ? positionWorld.y : 0).div(tileCls);
         const sfM = sf.kind === "wall" && m.map && builder.hasGeometryAttribute("uv")
           ? smoothstep(0.45, 0.7, dot(texSample(() => m.map, uv(), "map").rgb, vec3(0.3, 0.59, 0.11)))
           : float(1);
@@ -1601,7 +1601,7 @@ function build(m, one = false) {
           ? select(sfTon, vec2(uv().y, uv().x.sub(1000.0)).div(tileTon), uv().div(tileCls))
           : sf.kind === "wall"
             ? (() => { const sfF = normalize(cross(dFdx(positionWorld), dFdy(positionWorld))), sfH = sfF.xz, sfL = length(sfH); return select(sfL.greaterThan(0.5), vec2(dot(positionWorld.xz, vec2(sfH.y.negate(), sfH.x).div(sfL)), positionWorld.y), positionWorld.xz).div(tileCls); })()
-            : vec2(positionWorld.x, positionWorld.z.negate()).div(tileCls);
+            : vec2(positionWorld.x, positionWorld.z.negate()).add(cls === 20 ? positionWorld.y : 0).div(tileCls);
         const sfM = sf.kind === "wall" && m.map && builder.hasGeometryAttribute("uv")
           ? smoothstep(0.45, 0.7, dot(texSample(() => m.map, uv(), "map").rgb, vec3(0.3, 0.59, 0.11)))
           : float(1);

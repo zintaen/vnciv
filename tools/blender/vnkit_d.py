@@ -4,6 +4,7 @@ regional houses and crops). Every model is original work made in code, no brand 
 
     blender -b --factory-startup -P tools/blender/vnkit_d.py                        # every divassets pack → web/assets/game/
     blender -b --factory-startup -P tools/blender/vnkit_d.py -- --packs wild,ships  # only these packs
+    blender -b --factory-startup -P tools/blender/vnkit_d.py -- --ids stall_che     # only this model, put into its pack
     blender -b --factory-startup -P tools/blender/vnkit_d.py -- --dry --sheet DIR   # build + 3/4 renders, write nothing
     VNKIT_D_PARTS=wild blender ... -- --dry --sheet DIR                             # load only vnkit_d_wild.py
 
@@ -106,12 +107,22 @@ def build():
         tmp = os.path.join(OUT, f"_{pack}.glb")  # noqa: F821
         raw = write_glb(recs, tmp, **trim_glb_resources(recs))  # noqa: F821
         os.remove(tmp)
+        names, old = [r["name"] for r in recs], {}
+        if only_ids is not None and pack in kit["packs"]:  # --ids: only these models change, the pack keeps its others
+            sys.path[:0] = [os.path.dirname(os.path.dirname(HERE)), os.path.dirname(HERE)]
+            from glbsplit import read_glb, subset
+            from pipeline.glb_merge import _merge_two_glbs
+            with gzip.open(os.path.join(OUT, f"{pack}.glb.gz")) as f:  # noqa: F821
+                raw = _merge_two_glbs(subset(f.read(), lambda n, mine=set(names): n.get("name") not in mine), raw)
+            names = [n["name"] for n in read_glb(raw)[0]["nodes"]]
+            old = {n: kit["assets"][n] for n in names if n in kit["assets"]}
         gz = gzip.compress(raw, 9, mtime=0)
         with open(os.path.join(OUT, f"{pack}.glb.gz"), "wb") as f:  # noqa: F821
             f.write(gz)
-        kit["packs"][pack] = {"file": f"{pack}.glb.gz", "bytes": len(gz), "glb_bytes": len(raw), "assets": [r["name"] for r in recs]}
+        kit["packs"][pack] = {"file": f"{pack}.glb.gz", "bytes": len(gz), "glb_bytes": len(raw), "assets": names}
         for k in [k for k, v in kit["assets"].items() if v["pack"] == pack]:
             del kit["assets"][k]
+        kit["assets"].update(old)
         for r in recs:
             n = r["name"]
             _norm(LIFE.get(n))
@@ -119,7 +130,8 @@ def build():
             kit["assets"][n] = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
                                 "tint": r["tint"], "note": r["note"], **({"pbr": True} if is_pbr else {}),
                                 **({"lights": LIGHTS[n]} if n in LIGHTS else {}), **({"plates": PLATES[n]} if n in PLATES else {}),
-                                **({"life": LIFE[n]} if n in LIFE else {}), **({"service": SERVICE[n]} if n in SERVICE else {})}
+                                **({"life": LIFE[n]} if n in LIFE else {}), **({"service": SERVICE[n]} if n in SERVICE else {}),
+                                **{k: old[n][k] for k in ("standalone_file",) if k in old.get(n, {})}}
         print(f"pack {pack}: {len(recs)} assets, glb {len(raw)} B, gz {len(gz)} B")
     if not dry:
         for n, life in LIFE.items():  # (vnkit_d_life.py: the metadata of models other scripts make)

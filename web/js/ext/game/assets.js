@@ -12,7 +12,7 @@
 // authored with materials (culture3d) also carry "rm" = (roughness, metalness) per vertex (GLB attribute _RM).
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
-  LinearSRGBColorSpace, Matrix3, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter,
+  LinearSRGBColorSpace, Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter,
   NearestMipmapLinearFilter, NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector2,
 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
@@ -366,7 +366,10 @@ export async function parsePack(buf, surf = false) {
         g.setAttribute("surf", new BufferAttribute(sc, 1));
       }
       g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
-      if (!idMat) g.applyMatrix4(o.matrixWorld);
+      if (!idMat) { // (the node's scale only dequantizes positions: the normals are true already and take its turn alone)
+        const turn = new Matrix4().extractRotation(o.matrixWorld);
+        g.attributes.position.applyMatrix4(o.matrixWorld); g.attributes.normal.transformDirection(turn); g.attributes.tangent?.transformDirection(turn);
+      }
       // (normals, tangents, colours and roughness / metalness back to the pack's own 8 bits once the node's turn is applied: the GLB
       // stores them as normalized int8 / uint8, so the colours are exact and a normal moves < 0.4 %; 27 of a vertex's 48
       // bytes less, on the CPU, where the kit stays for its next user, and on the GPU; positions stay floats, they are read)
@@ -439,10 +442,10 @@ export async function parsePack(buf, surf = false) {
     });
     for (const pm of prims) { collectTmpBufs(pm.geometry); pm.geometry.dispose(); }
     if (!isIdentity(o.matrixWorld)) {
-      const nm = new Matrix3().getNormalMatrix(o.matrixWorld), v = new Vector3();
+      const turn = new Matrix4().extractRotation(o.matrixWorld), v = new Vector3(); // (as above: no scale on normals and tangents)
       for (let i = 0; i < pos.length; i += 3) { v.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(o.matrixWorld); pos[i] = v.x; pos[i + 1] = v.y; pos[i + 2] = v.z; }
-      for (let i = 0; i < nrm.length; i += 3) { v.set(nrm[i] / 127, nrm[i + 1] / 127, nrm[i + 2] / 127).applyMatrix3(nm).normalize(); nrm[i] = Math.max(-127, Math.min(127, Math.round(v.x * 127))); nrm[i + 1] = Math.max(-127, Math.min(127, Math.round(v.y * 127))); nrm[i + 2] = Math.max(-127, Math.min(127, Math.round(v.z * 127))); }
-      if (tan) for (let i = 0; i < tan.length; i += 4) { v.set(tan[i] / 127, tan[i + 1] / 127, tan[i + 2] / 127).transformDirection(o.matrixWorld); tan[i] = Math.max(-127, Math.min(127, Math.round(v.x * 127))); tan[i + 1] = Math.max(-127, Math.min(127, Math.round(v.y * 127))); tan[i + 2] = Math.max(-127, Math.min(127, Math.round(v.z * 127))); }
+      for (let i = 0; i < nrm.length; i += 3) { v.set(nrm[i] / 127, nrm[i + 1] / 127, nrm[i + 2] / 127).transformDirection(turn); nrm[i] = Math.max(-127, Math.min(127, Math.round(v.x * 127))); nrm[i + 1] = Math.max(-127, Math.min(127, Math.round(v.y * 127))); nrm[i + 2] = Math.max(-127, Math.min(127, Math.round(v.z * 127))); }
+      if (tan) for (let i = 0; i < tan.length; i += 4) { v.set(tan[i] / 127, tan[i + 1] / 127, tan[i + 2] / 127).transformDirection(turn); tan[i] = Math.max(-127, Math.min(127, Math.round(v.x * 127))); tan[i + 1] = Math.max(-127, Math.min(127, Math.round(v.y * 127))); tan[i + 2] = Math.max(-127, Math.min(127, Math.round(v.z * 127))); }
     }
     g.setAttribute("position", new BufferAttribute(pos, 3));
     g.setAttribute("normal", new BufferAttribute(nrm, 3, true));

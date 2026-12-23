@@ -21,9 +21,11 @@ import { loadTextures, skyDome, disposeFacadeCache } from "./world/materials.js"
 export { disposeFacadeCache };
 import { setKtxRenderer, releaseTexCpu, disposeTexCpu } from "./world/ktx2.js";
 import { refreshCharTex } from "./chars.js";
-import { loadDetail } from "./lmdraw.js";
+import { lmStandIn, loadDetail } from "./lmdraw.js";
 import { loadGroundDoc, loadGroundTextures } from "./ground.js";
 import { compileSliced } from "./post.js";
+import { createAdmit } from "./admit.js";
+import { isSoftwareGpu, rendererName } from "./look/tier.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { vehicleGeo } from "./world/meshes.js";
 import { fitScene } from "./world/streets.js";
@@ -194,6 +196,12 @@ export async function buildWorld(C, opts) {
     built.push([s, s.build?.(w) || s]);
   }
   H.clear();
+  scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); }); // (every pass sees every light, the water's mirror and the labels too: other lights are other programs, each one built twice)
+  // (a renderer without a context: a test's stub; a software GPU has no pipelines to wait for: entering warms it in one draw, mode.js; __admit forces it there, tools/regress/checks/280_admit3d.py)
+  const admit = gpu || !renderer.getContext || (isSoftwareGpu(rendererName(renderer)) && !globalThis.__admit) ? null : createAdmit(renderer, scene);
+  const standIn = admit && lmStandIn();
+  if (standIn) scene.add(standIn);
+  let left = 0;
   w.opts = null; // (not kept for the scene's life)
 
   /** The late kit packs (assets.js LATE: trees, vehicles, people, boats, animals arrive after the first frame): swap
@@ -253,6 +261,13 @@ export async function buildWorld(C, opts) {
   }
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
   function draw(focus = 16) {
+    if (standIn) standIn.visible = !!out.warming;
+    left = admit?.hold(camera, w.chain?.target ?? null, out.warming ? 3 : 1) || 0;
+    try { drawAll(focus); } finally { admit?.release(); }
+  }
+  /** A draw behind the loading screen: more new pipelines at once (admit.js). How many meshes still wait. */
+  function warm(focus) { out.warming = true; try { out.draw(focus); } finally { out.warming = false; } return left; }
+  function drawAll(focus) {
     blow(performance.now() / 1000); // (the wind: plants, flags, clothes; world/cloth.js)
     lodRest(camera); // (the LOD dither settles while the camera rests)
     for (const x of on("draw")) x.draw(w);
@@ -353,7 +368,7 @@ export async function buildWorld(C, opts) {
     }
     return "soil";
   };
-  const out = { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, solidStill, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, setSwimmer: (o) => { w.swimmer = o; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), loosen: (b, v, look) => w.loosen?.(b, v, look) || [], occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  const out = { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, solidStill, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, setSwimmer: (o) => { w.swimmer = o; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), loosen: (b, v, look) => w.loosen?.(b, v, look) || [], occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, warm, admits: !!admit, get waiting() { return left; }, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
   w.setDay = (h) => out.setDay(h);
   return out;
 }

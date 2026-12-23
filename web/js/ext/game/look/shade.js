@@ -209,6 +209,7 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
   // a new tier or size waits for the next draw and is set before it: sizing the canvas empties it, so set after a draw
   // it put one black frame on the screen (tools/regress/checks/279_resize3d.py)
   world.draw = (focus) => {
+    if (world.warming) { sync(); draw(focus); return; } // (behind the loading screen: no frame to judge)
     const next = due; due = null; next?.();
     const t0 = performance.now();
     ++n;

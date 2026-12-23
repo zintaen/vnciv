@@ -103,6 +103,7 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-tabs { display: flex; gap: 4px; margin: 6px 0 10px; } .gm-tabs [aria-selected=true] { border-color: #ecd08e; background: #3a2c10; }
 .gm-danger { margin-top: 14px; border-top: 1px solid #c9a45c55; padding-top: 8px; } .gm-danger h3 { margin: 0; font-size: 14px; }
 .gm-privacy { margin-top: 12px; font-size: 12px; color: var(--ink-dim, #b9ab88); } .gm-privacy summary { cursor: pointer; color: var(--ink, #efe4c6); }
+.gm-loading i { position: absolute; left: 0; bottom: 0; width: 0; height: 3px; background: currentColor; transition: width .3s; }
 .gm-loading { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; font: 600 16px var(--serif, Georgia); background: #10161d; }
 .gm-aim { position: absolute; inset: 0; pointer-events: none; } .gm-aim[hidden] { display: none; }
 .gm-aimzone { position: absolute; left: 33%; top: 35%; width: 34%; height: 30%; }

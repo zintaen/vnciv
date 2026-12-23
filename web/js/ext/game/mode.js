@@ -73,6 +73,7 @@ const idleTurn = () => new Promise((ok) => (globalThis.requestIdleCallback ? req
 const FPS = "vnciv-game-fps"; // this browser's frame cap: "30", "60", or none (auto)
 const fpsGet = () => { try { const v = +localStorage.getItem(FPS); return v === 30 || v === 60 ? v : null; } catch { return null; } };
 const IDLE_MS = 3000; // auto (no choice saved): 60 fps while the player gives input, 30 once idle this long (owner 2026-12-06)
+const WARM_MS = 15000; // the longest the first frames are drawn behind the loading screen (first visit; a repeat one needs a few)
 const M_UNIT = 200; // metres per atlas map unit
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** A player's figure is final: the rigged character at LOD0 (not the procedural avatar, not LOD1 while LOD0 streams in). */
@@ -163,7 +164,7 @@ class Session {
       <p class="gm-note"></p>
       <div class="gm-srclist" role="dialog" aria-label="${esc(t("Sources"))}" hidden></div>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
-      <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
+      <div class="gm-loading" role="status">${esc(t("Building the city…"))}<i aria-hidden="true"></i></div>`;
     document.body.appendChild(el);
     // the atlas under the layer (skipped on standalone `/travel`): out of reach until exit()
     this.inert = this.opts.standalone ? [] : [...document.body.children].filter((n) => n !== el && !n.inert);
@@ -386,7 +387,18 @@ class Session {
         } else if (gpu && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
           await this.world.renderer.compileAsync(this.world.scene, this.world.camera);
         }
-        if (soft && S === this && this.C === C && this.world) {
+        // the first frames behind the loading screen, a few new programs and pipelines each (admit.js), WARM_MS at most:
+        // what is left then comes in while playing
+        const bar = this.$(".gm-loading i"), t1 = performance.now();
+        for (let most = 1, left = this.world.admits ? 1 : 0; left && performance.now() - t1 < WARM_MS;) {
+          await nextTurn();
+          if (S !== this || this.C !== C) return false;
+          this.clearTop();
+          left = this.world.warm(this.camD ?? this.dist);
+          most = Math.max(most, left);
+          if (bar) bar.style.width = `${Math.round(100 * (1 - left / most))}%`;
+        }
+        if (soft && !this.world?.admits && S === this && this.C === C && this.world) {
           // On software WebGL (SwiftShader/llvmpipe), warm-draw and flush the GPU queue before
           // hiding .gm-loading so JIT shader compilation finishes inside the load window instead
           // of stalling the first post-load rAF frames.

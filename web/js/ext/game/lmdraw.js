@@ -643,6 +643,16 @@ export function modelMesh(name, o = {}) {
   return m;
 }
 
+/** One empty triangle in a landmark's material: its program, the largest of the game (a second to build), is drawn once
+ * behind the loading screen (world.js warm), not when the first landmark arrives in play. */
+export function lmStandIn() {
+  const g = new BufferGeometry();
+  for (const [k, n] of [["position", 3], ["normal", 3], ["color", 3], ["surf", 1]]) g.setAttribute(k, new BufferAttribute(new Float32Array(3 * n), n));
+  const m = new Mesh(g, lmMaterial(undefined, 20, {}, true));
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
 /** A landmark's accents (night anchors) and the kit trees standing in it (kit.json landmark.trees) on obj (its mesh, or
  * the Group holding its LOD levels), once. */
 export function modelExtras(obj, name) {

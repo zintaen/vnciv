@@ -200,6 +200,9 @@ assert.ok(B.hit(5, 5) && !B.hit(20, 5) && B.hit(10.3, 5, 0.4) && !B.hit(10.5, 5,
 near(B.ray(20, 5, 2, -10, 5, 2), 10 / 30, 0.05); // enters the 10 m square at x = 10
 assert.equal(B.ray(20, 5, 12, -10, 5, 12), 1, "over the roof (10 m)");
 assert.equal(B.ray(35, 5, 6, 35, 5, 6), 0, "inside the default-height block (7 m)");
+assert.ok(B.ray(10.3, 5, 1.5, 9.5, 5, 11.5) < 1, "a steep arm (0.8 m across, 10 m up) through the wall under the roof");
+assert.equal(B.ray(10.2, -3, 2, 10.2, 13, 2), 1, "past the wall, 0.2 m off");
+assert.ok(B.ray(10.2, -3, 2, 10.2, 13, 2, 0.25, 0.3) < 1, "…not for one 0.3 m round");
 assert.deepEqual(L.slide(12, 5, 9, 5, B.hit), [12, 5]); // straight into the wall: stays
 assert.deepEqual(L.slide(12, 5, 10.2, 7, B.hit, 0.4), [12, 7]); // slides along it (y only)
 const fs = L.freeSpot(5, 5, B.hit);

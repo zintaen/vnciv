@@ -252,6 +252,11 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     #include <colorspace_fragment>
   }`;
 
+/** The scene is never drawn at fewer device pixels per CSS pixel than this (or than the look's own ratio when that is
+ * lower): 0.72 on a DPR 1 monitor is half its pixels, stretched. */
+export const PR_FLOOR = 0.85;
+export const sceneRatio = (pr, drs) => Math.max(pr * drs, Math.min(pr, PR_FLOOR));
+
 const microYield = () => new Promise((r) => setTimeout(r, 0));
 const compiledCache = new WeakMap(); // renderer -> Set<string> of compiled (material, variant, target) keys
 
@@ -376,7 +381,7 @@ export function postChain(renderer) {
     },
     setSize(w, h) {
       if (w > 0 && h > 0) { lastSizeW = w; lastSizeH = h; }
-      const pr = renderer.getPixelRatio() * drsScale, W = Math.max(1, Math.round((lastSizeW || w) * pr)), H = Math.max(1, Math.round((lastSizeH || h) * pr));
+      const pr = sceneRatio(renderer.getPixelRatio(), drsScale), W = Math.max(1, Math.round((lastSizeW || w) * pr)), H = Math.max(1, Math.round((lastSizeH || h) * pr));
       sceneRT.setSize(W, H);
       const s = (k) => [Math.max(1, Math.round(W / k)), Math.max(1, Math.round(H / k))];
       [aoW, aoH] = s(2);

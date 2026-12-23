@@ -10,7 +10,8 @@ L=$D/vnciv-heavy.lock    # held by a command that runs alone
 Q=$D/vnciv-heavy.queue   # one ticket per waiter, <epoch seconds>-<pid>
 S=$D/vnciv-heavy.slots   # one folder per running command, named by its number, holding its pid
 N=${HEAVY_SLOTS:-3}
-T=$(date +%s)-$$
+Y=0; [ -n "$HEAVY_ALONE" ] && Y=${HEAVY_YIELD:-1200}  # a measurement lets the work of its first 20 minutes go before it: slots stay full
+T=$(($(date +%s) + Y))-$$
 mine=
 live() { p=$(cat "$1/pid" 2>/dev/null); if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$1"; fi; [ -d "$1" ]; }  # a dead holder's is dropped
 first() {  # the oldest ticket whose process lives; dead ones are dropped
@@ -21,10 +22,14 @@ first() {  # the oldest ticket whose process lives; dead ones are dropped
 }
 busy() { for s in $(ls "$S"); do live "$S/$s" && return 0; done; return 1; }
 take() {
+  if [ "$mine" = "$L" ]; then ! busy; return; fi  # the lock is ours: nothing new starts, and the running ones end
   [ "$(first)" = "$T" ] || return 1
   if [ -n "$HEAVY_ALONE" ]; then
-    if [ "$mine" != "$L" ]; then live "$L" && return 1; mkdir "$L" 2>/dev/null || return 1; echo $$ > "$L/pid"; mine=$L; fi
-    busy && return 1; return 0  # (the lock is ours: no new command starts while the running ones end)
+    busy && [ "$(date +%s)" -lt "${T%-*}" ] && return 1
+    live "$L" && return 1
+    mkdir "$L" 2>/dev/null || return 1
+    echo $$ > "$L/pid"; mine=$L
+    ! busy; return
   fi
   live "$L" && return 1
   i=1; while [ "$i" -le "$N" ]; do

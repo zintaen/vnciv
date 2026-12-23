@@ -316,6 +316,7 @@ _R3_R4_JS = r"""(async () => {
   const dhVisibleDriving = !!(dhEl && !dhEl.hidden && getComputedStyle(dhEl).display !== 'none');
   const dhSpeed = Number(Q('.gm-dh-spd')?.textContent || 0);
   const dhBarW = Q('.gm-dh-fill')?.style?.width || '';
+  const st0 = G.live.car?.st, dhWhy = { v: st0?.v, moved: st0 && Math.hypot(st0.x - carItem.x, st0.y - carItem.y), vitals: d.vitals.state, busy: !!G.busy?.(), wanted: d.world.wanted.stars, act: G.livingPose?.npcAction || null, near: G.live.parked.concat(G.live.nearAgents).filter((q) => Math.hypot(q.x - carItem.x, q.y - carItem.y) < 6).map((q) => [q.id, q.kind]), solid: G.world.solid(carItem.x, carItem.y, 1) }; // (told when the speed is 0)
   G.live.car.st.v = 0;
   const out = G.live.getOff(G.me);
   if (out) { G.px = out.x; G.py = out.y; }
@@ -346,7 +347,7 @@ _R3_R4_JS = r"""(async () => {
     hasMoto, hasSuv, sirenActive, beaconActive,
     poseOk: pStool.ok && pHail.ok && pChat.ok && pEnterCar.ok && pMountBike.ok,
     posesDistinct: JSON.stringify(pHail.aq) !== JSON.stringify(pChat.aq) && JSON.stringify(pEnterCar.tq) !== JSON.stringify(pMountBike.tq),
-    mounted, dhVisibleDriving, dhSpeed, dhBarW, dhHiddenAfterDismount,
+    mounted, dhVisibleDriving, dhWhy, dhSpeed, dhBarW, dhHiddenAfterDismount,
     gpState,
     reg,
     emoteKey: keyOf('emote'),

@@ -3004,6 +3004,8 @@ def build_2w_photoreal(
             # Sample projected fairing color matched near OEM hue to unify fender/cowl metallic tone
             oem_a = np.array(bc_srgb, dtype=np.float32)
             dist_a = np.linalg.norm(arr_a - oem_a[None, None, :], axis=2)
+            # Most of the atlas is empty margin pre-filled with the catalog colour: leave it out of the sample
+            dist_a[np.abs(arr_a - oem_a[None, None, :]).max(axis=2) < 0.01] = 9.0
             oem_sat = (max(bc_srgb) - min(bc_srgb)) / max(max(bc_srgb), 1e-4)
             if oem_sat < 0.205:  # 0.205 so a paint at exactly 0.20 (#1c2321) stays neutral despite rounding
                 lum_a = 0.2126 * arr_a[:, :, 0] + 0.7152 * arr_a[:, :, 1] + 0.0722 * arr_a[:, :, 2]

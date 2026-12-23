@@ -1075,6 +1075,8 @@ def project_vehicle_6view(
     w_span = float(hi[0] - lo[0])
     h_span = max(float(hi[1] - lo[1]), 0.1)
     z_span = max(float(hi[2] - lo[2]), 0.1)
+    # Behind the bars and this high up, a two-wheeler's dark or brown pixels are its saddle: keep the sides too
+    saddle_high = (pts[:, 1] >= lo[1] + 0.68 * h_span) & (pts[:, 2] < 0.05)
     is_heavy_commercial = (z_span > 5.55) or (h_span > 2.25) or (w_span > 2.22)
     on_cab_front = pts[:, 2] >= (hi[2] - 0.28 * z_span)
 
@@ -1245,7 +1247,7 @@ def project_vehicle_6view(
             )
             on_saddle_2w = (
                 (w_span < 0.95)
-                & (nrms[:, 1] >= 0.25)
+                & ((nrms[:, 1] >= 0.25) | saddle_high)
                 & (np.abs(pts[:, 0]) <= 0.21)
                 & (pts[:, 2] >= lo[2] + 0.10 * z_span)
                 & (pts[:, 2] <= 0.12)
@@ -1393,10 +1395,7 @@ def project_vehicle_6view(
             blended_rgb = np.where(moto_glare[:, None], 0.25 * blended_rgb + 0.75 * oem_base[None, :], blended_rgb)
             if is_vivid_solid_scooter:
                 # Boost yellow/orange painted body panels while strictly sparing saddle/trim and suppressing blue-sky Fresnel wash
-                vivid_base = np.array(
-                    [min(1.0, oem_base[0] * 1.10), min(1.0, oem_base[1] * 1.07), 0.008],
-                    dtype=np.float32,
-                )
+                vivid_base = np.asarray(oem_base, dtype=np.float32)  # the paint itself: zeroing blue turned rust and gold into neon
                 in_dark_clip = has_soft_any & (slum < 0.26) & (ssat < 0.24)
                 keep_body = (~is_lower_trim_zone) & (~on_vespa_saddle) & (~is_dark_leather) & (~in_dark_clip)
                 vivid_panel = keep_body & (pts[:, 1] > lo[1] + 0.20 * h_span) & (bsat > 0.32) & (blum_p > 0.28)
@@ -1418,7 +1417,7 @@ def project_vehicle_6view(
         # Clean upper dark shadow, black-chrome stains, and off-saddle brown bleed off white scooter cowls
         # while strictly preserving the full 2-person brown/black saddle and dark inner legshield/mudflap
         on_saddle = (
-            (nrms[:, 1] >= 0.25)
+            ((nrms[:, 1] >= 0.25) | saddle_high)
             & (np.abs(pts[:, 0]) <= 0.21)
             & (pts[:, 2] >= lo[2] + 0.10 * z_span)
             & (pts[:, 2] <= 0.12)

@@ -122,7 +122,7 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
       st.yawRate = (st.yawRate || 0) + spin;
       applyCrashJolt(joltTarget, Math.hypot(me.vx - v0x, me.vy - v0y), Math.sign(spin));
       o.vx = it.vx; o.vy = it.vy; o.w = it.w;
-      if (movable) ev.push({ type: "struck", with: o.id, other: o, vx: it.vx, vy: it.vy, w: it.w, dv: Math.hypot(it.vx - ox, it.vy - oy), speed: closing });
+      if (movable) ev.push({ type: "struck", with: o.id, other: o, vx: it.vx, vy: it.vy, w: it.w, dv: Math.hypot(it.vx - ox, it.vy - oy), speed: closing, at: c, m, mo: oMass });
     }
     if (closing > 0.5 || (!o.down && speed > 0.5)) { // (pushing a fallen bike along is no new blow each frame)
       ev.push({ type: "bump", with: o.id, speed: Math.max(speed, closing) });
@@ -132,7 +132,7 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
           otherMass: oMass, otherSpeed: 0, riderHelmet: !!input?.helmet, riderSeated: input?.riderSeated !== false, now,
           thrown: riderThrow(v0x, v0y, st.vx - v0x, st.vy - v0y),
         });
-        ev.push({ type: "impact", with: o.id, speed: closing, other: o, ...imp });
+        ev.push({ type: "impact", with: o.id, speed: closing, other: o, at: c, m, mo: oMass, ...imp });
         for (const he of imp.healthEvents) ev.push(he);
       }
     }

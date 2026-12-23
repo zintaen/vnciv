@@ -512,7 +512,7 @@ function build(m, one = false) {
         wm = modelWorldMatrix.mul(instMatrixAt(builder));
       }
       const ph = dot(wm[3].xz, vec2(0.37, 0.23));
-      const wd = normalize(vec4(0.8, 0.0, 0.6, 0.0).mul(wm).xyz.add(1e-5));
+      const wd = normalize(vec4(live(() => g.wind.uWindDir?.value.x ?? 0.8), 0.0, live(() => g.wind.uWindDir?.value.y ?? 0.6), 0.0).mul(wm).xyz.add(1e-5));
       const sway = float(0.55).add(sin(wt.mul(0.9).add(ph)).mul(0.35)).add(sin(wt.mul(2.1).add(ph.mul(1.7))).mul(0.15));
       positionLocal.addAssign(wd.mul(windA.x).mul(0.6).mul(ws).mul(sway));
       const flut = sin(wt.mul(5.3).add(ph.mul(3.0)).add(dot(pos0, vec3(2.1, 1.3, 1.7))));
@@ -2138,7 +2138,7 @@ function vfxFlag(g) {
     p.subAssign(k2.mul(max(dot(k2, p), 0.0).mul(2.0)));
     p.x.assign(abs(p.x));
     p.y.subAssign(r);
-    const ba = vec2(-0.309016994, 0.951056516).mul(0.381966).sub(vec2(0.0, 1.0));
+    const ba = vec2(0.587785252, 0.809016994).mul(0.381966).sub(vec2(0.0, 1.0));
     const h = clamp(dot(p, ba).div(dot(ba, ba)), float(0.0), r);
     const d = p.sub(ba.mul(h));
     const sg = select(p.y.mul(ba.x).sub(p.x.mul(ba.y)).lessThan(0.0), float(-1.0), float(1.0));
@@ -2146,7 +2146,7 @@ function vfxFlag(g) {
   });
   m.colorNode = Fn(() => {
     const sp = vUv.sub(0.5).mul(vec2(1.5, 1.0));
-    const star = smoothstep(0.02, -0.015, star5(vec2(sp.x, sp.y.negate()), 0.22));
+    const star = smoothstep(0.02, -0.015, star5(sp, 0.3));
     const vn = mix(vec3(0.84, 0.11, 0.09), vec3(1.0, 0.82, 0.08), star);
     const band = floor(clamp(vUv.y, 0.0, 0.999).mul(5.0));
     const b1 = select(band.lessThan(0.5), vec3(0.86, 0.13, 0.11), select(band.lessThan(1.5), vec3(0.95, 0.71, 0.16), select(band.lessThan(2.5), vec3(0.14, 0.52, 0.25), select(band.lessThan(3.5), vec3(0.16, 0.36, 0.68), vec3(0.94, 0.92, 0.87)))));

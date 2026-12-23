@@ -111,7 +111,16 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
   };
   const geoOf = (w, h) => { const k = `${w}x${h}`; let g = geos.get(k); if (!g) geos.set(k, (g = new PlaneGeometry(w, h))); return g; };
   const nearPool = [], facePool = [], topFaces = [], wanted = new Set(), EMPTY = [];
-  function relay(x, y, kput) {
+  /** The drawn faces on the post at (x, y), off it: → objects placed in the scene (a sign knocked over takes them along). */
+  function takeFaces(x, y) {
+    const out = [];
+    for (const [key, q] of quadMap) {
+      if (Math.hypot(q.grp.position.x - x, -q.grp.position.z - y) > 0.3) continue;
+      q.grp.removeFromParent(); quadMap.delete(key); out.push(q.grp); // (its texture is trimmed only while unused: keep it named)
+    }
+    return out;
+  }
+  function relay(x, y, kput, down = null) {
     let nearN = 0, faceN = 0;
     const maxFaces = T.n * 2;
     const addSpot = (s) => {
@@ -130,6 +139,7 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
     if (nearN && !getAsset(nearPool[0].s.model)) { if (!asked) { asked = true; const p = packOf("sign_street"); if (p) loadPack(p).then(() => again?.(), () => {}); } }
     for (let i = 0; i < nearN; i++) {
       const { d, s } = nearPool[i];
+      if (down?.(s.model, s.x, s.y)) continue;
       const baseG = surface(s.x, s.y);
       const faceInfo = kitInfo(s.model)?.plates?.face;
       const g = baseG + (s.lift ? s.lift * ((faceInfo?.size[1] ?? 0.3) + 0.08) : 0);
@@ -209,5 +219,5 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
     for (const g of geos.values()) g.dispose();
     tex.clear(); quadMap.clear(); idleQuads.length = 0;
   }
-  return { relay, addMapillary, setDrawSignFace: setInstanceDrawSignFace, dispose, stats, spots };
+  return { relay, takeFaces, addMapillary, setDrawSignFace: setInstanceDrawSignFace, dispose, stats, spots };
 }

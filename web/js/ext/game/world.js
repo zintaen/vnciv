@@ -14,7 +14,8 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { deckLift, densify } from "./landmarks.js";
 import { detectOsmBridges, BRIDGE_SIDEWALK } from "./world/bridges.js";
-import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
+import { kitInfo, onLevels, lodRest } from "./assets.js";
+import { blow } from "./world/cloth.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome, disposeFacadeCache } from "./world/materials.js";
 export { disposeFacadeCache };
@@ -252,7 +253,7 @@ export async function buildWorld(C, opts) {
   }
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
   function draw(focus = 16) {
-    WIND.uWindTime.value = performance.now() / 1000; // (the plants' sway: assets.js WIND)
+    blow(performance.now() / 1000); // (the wind: plants, flags, clothes; world/cloth.js)
     lodRest(camera); // (the LOD dither settles while the camera rests)
     for (const x of on("draw")) x.draw(w);
     // the shadow map every second frame (15 Hz at the loop's 30): the sun does not move and the map keeps its own
@@ -334,6 +335,7 @@ export async function buildWorld(C, opts) {
    *  traffic: those are bodies with a mass, hit and pushed (drive/crash.js), not walls. */
   const solidStill = (x, y, r, skip = null, z = 0, swim = false) => (swim ? walls : walk.hit)(x, y, r) || !!w.sp?.occ?.hit(x, y, r, (k) => k !== skip && k !== "parked" && (z < 1.2 || k === "street")) ||
     (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r));
+  w.solidStill = solidStill; // (the animals' way out: systems/animals.js)
   /** Fun mode: solid at height z (m above the ground) for a body standing there: a building whose roof is above z + 0.5
    *  (a lower one is stepped onto), the ground's things below 8 m (no heights kept for trunks, posts and stalls: a cap
    *  over the tallest lamp post), the walkers below 2 m; water is never solid (the player swims). */
@@ -351,7 +353,7 @@ export async function buildWorld(C, opts) {
     }
     return "soil";
   };
-  const out = { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, solidStill, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, setSwimmer: (o) => { w.swimmer = o; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  const out = { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, solidStill, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, setSwimmer: (o) => { w.swimmer = o; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), loosen: (b, v, look) => w.loosen?.(b, v, look) || [], occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
   w.setDay = (h) => out.setDay(h);
   return out;
 }

@@ -13,7 +13,7 @@
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
   LinearSRGBColorSpace, Matrix3, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter,
-  NearestMipmapLinearFilter, NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, TextureLoader, Vector3,
+  NearestMipmapLinearFilter, NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector2,
 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
@@ -739,8 +739,9 @@ export function kitMaterial(o = {}) {
 
 // --- plants (stream real3): wind and leaf cards ---------------------------------------------------------------------
 /** The wind every plant sways in: the game loop advances uWindTime (s) once a frame (world.js draw); uWindStrength 0
- * calm … 1 a fresh breeze … 2 a gale (weather may set it). */
-export const WIND = { uWindTime: { value: 0 }, uWindStrength: { value: 1 } };
+ * calm … 1 a fresh breeze … 2 a gale, uWindDir where it blows to (scene x, z), street: m/s among the houses. The live
+ * weather sets them all (world/cloth.js setWind, blow). */
+export const WIND = { uWindTime: { value: 0 }, uWindStrength: { value: 1 }, uWindDir: { value: new Vector2(0.8, 0.6) }, street: 1.5 };
 const _fol1 = (r, g, b) => { const t = new DataTexture(new Uint8Array([r, g, b, 255]), 1, 1, RGBAFormat); t.needsUpdate = true; return t; };
 const _bark1 = (r, g, b) => {
   const buf = new Uint8Array(16);
@@ -773,15 +774,15 @@ const WIND_V = `{ mat4 wm = modelMatrix;
   wm = wm * instanceMatrix;
 #endif
   float ph = dot(wm[3].xz, vec2(0.37, 0.23)), wt = uWindTime, ws = uWindStrength;
-  vec3 wd = normalize((vec4(0.8, 0.0, 0.6, 0.0) * wm).xyz + 1e-5);
+  vec3 wd = normalize((vec4(uWindDir.x, 0.0, uWindDir.y, 0.0) * wm).xyz + 1e-5);
   transformed += wd * wind.x * 0.6 * ws * (0.55 + 0.35 * sin(wt * 0.9 + ph) + 0.15 * sin(wt * 2.1 + ph * 1.7));
   transformed += vec3(0.4, 1.0, 0.3) * wind.y * 0.07 * ws * sin(wt * 5.3 + ph * 3.0 + dot(position, vec3(2.1, 1.3, 1.7))); }`;
 /** The wind patch (chain it into any onBeforeCompile of a plant's material; a geometry without `wind` must not use it). */
 export function windPatch(s) {
-  Object.assign(s.uniforms, WIND);
+  Object.assign(s.uniforms, { uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength, uWindDir: WIND.uWindDir });
   const folPbr = s.defines?.KIT_FOL_PBR !== undefined && s.fragmentShader.includes("#include <map_fragment>") && !s.fragmentShader.includes("KIT_IMP");
   if (folPbr) Object.assign(s.uniforms, FOL_PBR);
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;" + (folPbr ? "\nvarying vec4 vFolInfo;" : ""))
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;\nuniform vec2 uWindDir;" + (folPbr ? "\nvarying vec4 vFolInfo;" : ""))
     .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (folPbr ? "vFolInfo = vec4(position, step(0.02, wind.y));\n" : "") + WIND_V + (s.vertexShader.includes("varying float vLeaf;") ? "\nvLeaf = max(vLeaf, step(0.01, wind.y));\nvPlant = 1.0;" : ""));
   if (s.vertexShader.includes("varying float vLeaf;")) { // a plant's limbs and trunk too fade with its leaves round the eye and on the sightline to the player
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vPlant;");

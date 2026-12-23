@@ -8,6 +8,7 @@
 //   const S = streetClutter();  S.meshes → add to the scene;  S.reset();
 //   S.sign(...); S.ac(...); S.laundry(...); S.tarp(...); S.bougainvillea(...); S.gate(...); S.altar(...); S.umbrella(...);
 //   S.flush();  S.night(f);  S.dispose()
+import { hangCloth } from "./cloth.js";
 import {
   BufferGeometry, CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
   InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, MeshStandardMaterial, Object3D, SRGBColorSpace,
@@ -338,6 +339,8 @@ export function streetClutter({ cap = 2600 } = {}) {
   const altarGlowM = new InstancedMesh(altarGlowGeo(), altarGlowMat, cap);
   const umbM = new InstancedMesh(umbrellaGeo(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.06 }), cap);
   umbM.instanceColor = new InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+
+  hangCloth(laundryM, (x, y) => -y / 0.66, 0.22); hangCloth(tarpM, (x, y, z) => (z > 0.99 && y < -0.05 ? 1 : 0), 0.13);
 
   const meshes = [signs, signBrk, ac, laundryM, tarpM, bougM, gateM, altarM, altarGlowM, umbM];
   for (const m of meshes) { m.count = 0; m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = true; }

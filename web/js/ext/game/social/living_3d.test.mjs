@@ -373,7 +373,7 @@ test("PR 0 3D rigs & hubs: npcLayer baton/hit/getup/footDown IK/hijack/actions, 
     const read = (f) => JSON.parse(readFileSync(new URL(`../../../../data/game/${f}.json`, import.meta.url), "utf8"));
     const C = Object.assign(read(id), { services: read("services").scenes[id] }), space = createSpace(C);
     const h = resolveCityHubs({ px: 0, py: 0, C, world: { block: { hit: space.hit }, space } }), a = h.hospital.ambulance;
-    for (const [k, p] of Object.entries(h)) assert.ok(Math.hypot(p.x - C.start.x, p.y - C.start.y) >= 18, `${id}: ${k} leaves the start spot free`);
+    for (const [k, p] of Object.entries(h)) assert.ok(Math.hypot(p.x, p.y) >= 18, `${id}: ${k} leaves the start spot free`);
     for (const [p, reach] of [[h.hospital, 6], [h.station, 4.5], [h.phoShop, 2.5]]) {
       assert.ok(p.near, `${id}: beside a real site`);
       assert.ok(!space.hit(p.x, p.y, reach) && space.clear(p.x, p.y) > 2 && space.clear(p.x, p.y) < 14, `${id}: free ground by a street`);

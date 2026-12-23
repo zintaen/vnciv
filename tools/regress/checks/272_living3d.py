@@ -235,12 +235,25 @@ _ENTER_ALL = r"""(async () => {
   const x0 = G.px, y0 = G.py;
   // the clinic's ambulance: parked beside it once the player is near
   const H = d.hubs.hospital; go(H.x, H.y); await until(() => L.parked.some((p) => p.id === 'hub_ambulance'), 20000);
+  await until(() => { let ok = false; W.scene.traverse((n) => { ok ||= /ambulance_beacon_L_mesh$/.test(n.name); }); return ok; }, 30000); // (its own model, not the stand-in)
   await enter('clinic ambulance', 'hub_ambulance', () => L.parked.find((p) => p.id === 'hub_ambulance'));
   if (L.car) {
     const horn = () => dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true })), a = L.car, x = a.st.x, y = a.st.y;
-    out.sirenOff = !a.siren; horn(); out.sirenOn = !!a.siren; await until(() => false, 300); horn(); out.sirenOffAgain = !a.siren;
+    out.sirenOff = !a.siren; horn(); out.sirenOn = !!a.siren;
+    // (what is drawn, not the flag: each lamp's own light, in turn)
+    const seen = new Set(); await until(() => { const v = []; a.v.object.traverse((n) => { if (n.isMesh && /beacon_[LR]_mesh$/.test(n.name)) v.push(n.material.emissiveIntensity > 1 ? 1 : 0); }); if (v.length) seen.add(v.join('')); return false; }, 1500);
+    out.lamps = (seen.has('10') && seen.has('01') && !seen.has('11')); out.lampsSeen = [...seen]; horn(); out.sirenOffAgain = !a.siren;
     dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true })); await until(() => a.st.v > 3 || !L.car, 4000); dispatchEvent(new KeyboardEvent('keyup', { key: 'w', bubbles: true })); out.drove = Math.hypot(a.st.x - x, a.st.y - y) > 0.5; out.v = a.st.v; a.st.v = 0;
+    // (it leaves its bay: nothing unseen holds it)
+    const B = H.ambulance; await until(() => Math.hypot(a.st.x - B.x, a.st.y - B.y) > 5 || (dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true })), false), 6000); dispatchEvent(new KeyboardEvent('keyup', { key: 'w', bubbles: true })); a.st.v = 0;
+    out.bayFree = Math.hypot(a.st.x - B.x, a.st.y - B.y) > 5 && !W.space.occ.hit(B.x, B.y, 0.4);
   }
+  // back from the hospital: before the clinic's door, on free ground, face to the street, the camera in no wall
+  if (L.car) L.eject(G.me); go(x0, y0); await until(() => false, 200);
+  Object.assign(d.vitals, { hp: 0, state: 'ko', stateMs: 50 });
+  for (let i = 0; i < 400 && (Math.hypot(G.px - H.x, G.py - H.y) > 5 || d.vitals.state === 'ko'); i++) { G.update(1 / 30, (ts += 1 / 30)); await T(15); }
+  G.update(1 / 30, (ts += 1 / 30)); G.render(); const cp = W.camera.position;
+  out.back = [Math.hypot(G.px - H.x, G.py - H.y) < 2.5, !W.solid(G.px, G.py, 0.35), Math.sin(G.face) * Math.sin(H.yaw) - Math.cos(G.face) * Math.cos(H.yaw) > 0.9, !W.block.hit(cp.x, -cp.z, 0.1) && !W.space.occ.hit(cp.x, -cp.z, 0.1, (q) => /^hub-/.test(q))];
   // one parked vehicle of every kind there is round the start (the kerb's rows, the trikes, a moored boat)
   if (L.car) L.eject(G.me); go(x0, y0); await until(() => L.parked.some((p) => /^p\d/.test(p.id)), 8000);
   await until(() => false, 600);
@@ -299,7 +312,7 @@ CHECKS = [
         expect=(
             "S.r && !S.r.err && !S.r.failed.length && Object.keys(S.r.taken).length >= 7"
             " && S.r.taken['clinic ambulance']?.[0] === 'ambulance' && S.r.taken['called ambulance']?.[0] === 'ambulance' && !!S.r.taken.police_moto && !!S.r.taken.police_truck"
-            " && S.r.sirenOff && S.r.sirenOn && S.r.sirenOffAgain && S.r.drove && S.r.sirenRuns && S.r.patientUp"
+            " && S.r.sirenOff && S.r.lamps && S.r.sirenOn && S.r.sirenOffAgain && S.r.drove && S.r.sirenRuns && S.r.patientUp && S.r.bayFree && S.r.back.every(Boolean)"
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),

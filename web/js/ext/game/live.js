@@ -1648,6 +1648,7 @@ export function createLive(S) {
     const at = H.ambulance || [[7.4, 0], [-6.4, 0], [7.4, 5], [-6.4, 5], [0, 7], [10, 0], [-9, 0]].map(([a, b]) => ({ x: H.x + a * c + b * s, y: H.y + a * s - b * c, h: Math.atan2(-c, s) })).find(free);
     ambulance = at ? { id: "hub_ambulance", kind: "ambulance", variant: "ambulance", paint: "#f7f8fa", x: at.x, y: at.y, h: at.h, rideable: true } : {};
     if (!at) return;
+    if (H.ambulance) { H.ambulance.parked = true; world.space?.occ?.set?.("hub-bay", []); } // (its own body holds the ground now; the bay it leaves is free)
     docked.push(ambulance); // (docked: kept through the kerb rows' renewals, and where the player leaves it)
     parked.push(ambulance);
     holdParked();

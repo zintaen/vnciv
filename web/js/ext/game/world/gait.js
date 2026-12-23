@@ -7,8 +7,8 @@ import { BufferAttribute, InstancedBufferAttribute, DynamicDrawUsage } from "../
 const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** The feet of positions p (y up, 0 the ground): centres [[x, z]] of the clusters near the ground, or null when it does not stand
- *  on legs. A bird's toes reach each other: its shanks above them are asked next, closer. A muzzle or trunk down there, the foremost, is no foot. */
-export const feetOf = (p, H, L) => feetAt(p, 0, 0.09 * H, 0.035 * L, L) || feetAt(p, 0.09 * H, 0.17 * H, 0.012 * L, L);
+ *  on legs. A bird's toes reach each other: its shanks above them are asked next, closer. A muzzle or trunk down there, the foremost, or a tail's tip, the hindmost, is no foot. */
+export const feetOf = (p, H, L) => feetAt(p, 0, 0.09 * H, 0.035 * L, L) || feetAt(p, 0.09 * H, 0.17 * H, 0.012 * L, L) || feetAt(p, 0.09 * H, 0.17 * H, 0.03 * L, L);
 function feetAt(p, y0, y1, gap, L) {
   const f = [];
   for (let i = 0; i < p.count; i++) if (p.getY(i) >= y0 && p.getY(i) < y1) {
@@ -20,8 +20,8 @@ function feetAt(p, y0, y1, gap, L) {
   }
   const o = f.map((c) => [(c[0] + c[1]) / 2, (c[2] + c[3]) / 2]).sort((a, b) => a[1] - b[1]);
   const pair = (a, b) => a[0] * b[0] < 0 && Math.abs(a[1] - b[1]) < 0.22 * L; // (one each side, about level)
-  if (o.length === 5 || (o.length === 3 && !pair(o[1], o[2]))) o.pop();
-  return (o.length === 4 && pair(o[0], o[1]) && pair(o[2], o[3]) && o[2][1] - o[1][1] > 0.2 * L) || (o.length === 2 && pair(o[0], o[1])) ? o : null;
+  const ok = (q) => (q.length === 4 && pair(q[0], q[1]) && pair(q[2], q[3]) && q[2][1] - q[1][1] > 0.2 * L) || (q.length === 2 && pair(q[0], q[1]));
+  return [o, o.slice(0, -1), o.slice(1)].find(ok) || null;
 }
 /** Geometry g with aLeg → {leg: leg length m, four, dip: how far its head can go down (rad) before it touches the ground}, or null (rigid). Once per geometry, kept on its userData. */
 export function legsOf(g) {

@@ -14,6 +14,7 @@ const leg = (x, z) => box(0.08, 0.6, 0.08, x, 0.3, z), body = box(0.4, 0.5, 1.2,
 }
 assert.equal(legsOf(mergeGeometries([leg(0.15, -0.5), leg(-0.15, -0.5), leg(0.15, 0.5), body])), null, "three feet: rigid");
 assert.equal(legsOf(box(0.4, 0.3, 1, 0, 0.15, 0)), null, "lying: rigid");
+assert.ok(legsOf(mergeGeometries([leg(0.15, -0.5), leg(-0.15, -0.5), leg(0.15, 0.5), leg(-0.15, 0.5), body, box(0.05, 0.05, 0.2, 0, 0.03, -1)]))?.four, "a tail's tip on the ground is no foot");
 { // the planted foot does not slide: at mid stance leg × swing × rate = the body's speed
   const q = [0, 0, 0]; for (let i = 0; i < 200; i++) stepGait(q, 0.5, 0.7, 0.5, 1 / 60);
   const was = q[0]; stepGait(q, 0.5, 0.7, 0.5, 1 / 600); assert.ok(Math.abs((q[0] - was) * 600 * q[1] * 0.7 - 0.5) < 0.02);

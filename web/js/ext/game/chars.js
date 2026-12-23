@@ -1743,13 +1743,22 @@ export function vehicle(id, o = {}) {
   const isPolice = o.variant === "police" || o.variant === "police_moto" || o.variant === "ambulance";
   let beaconActive = !!o.beacon, beaconTime = o.beaconPhase || 0;
   // (a model with its own lamps, beacon_L and beacon_R: they flash red in turn, off when off; else the add-on bar's phase)
-  const lamps = isPolice ? ["beacon_L", "beacon_R"].map((k) => findVehNode(object, resolvedId, k)) : [];
+  // (a material each: the shared one's uniforms are sent once for all it draws, so neither lamp lit)
+  const lamps = (isPolice ? ["beacon_L", "beacon_R"] : []).map((k) => {
+    const node = findVehNode(object, resolvedId, k), meshes = [];
+    node?.traverse((n) => { if (n.isMesh) meshes.push(n); });
+    return meshes.length ? { meshes, mat: track(preserveGm(new MeshStandardMaterial({ color: 0xb81414, emissive: 0xff1c10, emissiveIntensity: 0, roughness: 0.28 }))) } : null;
+  });
   const syncBeacon = () => {
     if (!isPolice) return 0;
     const on = beaconActive || (o.variant !== "ambulance" && NIGHT.uLamps.value > 0.05);
     const phase = on ? (Math.sin(beaconTime * 14.0) >= 0 ? 1 : -1) : 0;
     if (lamps[0] && lamps[1]) {
-      lamps.forEach((l, i) => l.traverse((n) => { if (n.isMesh) n.userData.policeBeacon = phase === (i ? -1 : 1) ? 1 : 0; }));
+      lamps.forEach((l, i) => {
+        const lit = phase === (i ? -1 : 1) ? 1 : 0;
+        l.mat.emissiveIntensity = lit * 4;
+        for (const n of l.meshes) { n.material = l.mat; n.userData.policeBeacon = lit; }
+      });
       return phase;
     }
     object.traverse((n) => { if (n.isMesh) n.userData.policeBeacon = phase; });
@@ -1888,7 +1897,7 @@ export function vehicle(id, o = {}) {
         syncBeacon();
       }
     },
-    dispose() { liveVehicles.delete(v); catalogHandle?.release?.(); object.removeFromParent(); },
+    dispose() { liveVehicles.delete(v); catalogHandle?.release?.(); for (const l of lamps) l?.mat.dispose(); object.removeFromParent(); },
   };
   liveVehicles.add(v);
   return v;

@@ -1115,8 +1115,8 @@ function onFrame(S, dt) {
         const hyaw = d.hubs?.hospital?.yaw ?? 0;
         S.px = ev.x + Math.sin(hyaw) * 1.5;
         S.py = ev.y - Math.cos(hyaw) * 1.5;
-        S.ph = S.face = hyaw;
-        S.yaw = hyaw + Math.PI * 0.86;
+        S.ph = S.face = Math.PI - hyaw; // (to the street: a model turned by yaw faces (sin yaw, -cos yaw), a player (sin, cos))
+        S.yaw = S.ph + Math.PI * 0.86;
         S.pitch = 0.04;
         S.orbitT = performance.now() / 1000;
         d.playerRagdoll = null;
@@ -1132,8 +1132,8 @@ function onFrame(S, dt) {
         const syaw = d.hubs?.station?.yaw ?? 0;
         S.px = ev.x + Math.sin(syaw) * 1.3;
         S.py = ev.y - Math.cos(syaw) * 1.3;
-        S.ph = S.face = syaw;
-        S.yaw = syaw + Math.PI * 0.86;
+        S.ph = S.face = Math.PI - syaw;
+        S.yaw = S.ph + Math.PI * 0.95; // (seen through the gate: from further round its pillar hides them)
         S.pitch = 0.04;
         S.orbitT = performance.now() / 1000;
         d.playerRagdoll = null;

@@ -162,7 +162,7 @@ export function resolveCityHubs(S) {
   return {
     hospital: { ...hSpot, name: "Trạm Y Tế · Cấp Cứu 115", ambulance: { ...toScene(hSpot, bx, bz), h: hSpot.yaw - Math.PI / 2 } },
     station: { ...sSpot, name: "Công An Phường" },
-    phoShop: { ...pSpot, name: "Quán Phở & Trà Đá", stool: { ...toScene(pSpot, cx, cz), yaw: pSpot.yaw + turn } },
+    phoShop: { ...pSpot, name: "Quán Phở & Trà Đá", stool: { ...toScene(pSpot, cx, cz), yaw: Math.PI - pSpot.yaw - turn } },
     repairShop: { ...rSpot, name: "Tiệm Sửa Xe · Rửa Xe" },
     tailorShop: { ...tSpot, name: "Tiệm Trang Phục" },
     cycloStand: { ...cSpot, name: "Bến Xích Lô · Xe Ôm" },
@@ -382,7 +382,7 @@ export function createCityHubs3d(scene, world, hubs) {
     const dep = toScene(h, 0, -1.8); // the room lit at night, from the pool of front lights (systems/lamps.js)
     hubFronts.push([dep.x, g.position.y + 2.6, -dep.y, "#ffe9cf"]);
     world.space?.occ?.add?.(`hub-${id}`, wallDiscs(h, info?.solid || []));
-    if (bay) world.space?.occ?.add?.("hub-bay", [[h.ambulance.x, h.ambulance.y, 1.2]]);
+    if (bay && !h.ambulance.parked) world.space?.occ?.add?.("hub-bay", [[h.ambulance.x, h.ambulance.y, 1.2]]); // (kept free until it stands there: live.js parkAmbulance)
     root.add(g);
   };
   const ready = loadPack("service").then(() => { if (!gone) for (const id of Object.keys(PLACES)) place(id); });

@@ -9,12 +9,26 @@ import { skyDome, HOLE, NIGHT, RAINU, SUNU } from "../world/materials.js";
 import { KIT_NIGHT } from "../assets.js";
 export { RAINU };
 
+/** three's light loops (lights_fragment_begin) without the work for lights that do not reach the pixel. */
+export const skipDark = (glsl) => glsl.replaceAll("RE_Direct( directLight,", "if ( directLight.visible ) RE_Direct( directLight,")
+  .replace("( directLight.visible && receiveShadow ) ? getSunShadow(", "( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getSunShadow(");
+
+/** three's soft shadow (5 taps on a disk turned by a per-pixel noise, meant for a temporal filter this chain does not
+ * have: the penumbra came out as grain, and ten sines a pixel) as 4 fixed taps of the same radius, each the hardware's own 2 × 2 blend. */
+export const steadyPcf = (glsl) => glsl.replace(/float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;\s*shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy[\s\S]*?\) \* 0\.2;/,
+  `shadow = 0.25 * ( ${[[0.35, 0.85], [-0.85, 0.35], [-0.35, -0.85], [0.85, -0.35]].map(([x, y]) => `texture( shadowMap, vec3( shadowCoord.xy + vec2( ${x}, ${y} ) * radius, shadowCoord.z ) )`).join(" + ")} );`);
+
 /** Exponential Height Fog + Aerial Perspective (Rayleigh cool distance scatter + sun-directional Mie forward scatter),
  *  installed once into Three's fog chunks while strictly preserving scene.fog.near / scene.fog.far on THREE.Fog. */
 let fogInstalled = false;
 function installFog() {
   if (fogInstalled) return;
   fogInstalled = true;
+  // a light that gives a pixel nothing costs it nothing: the street lamps stay in the scene at 0 by day (lamps.js, so dusk
+  // never recompiles) and were shaded in full, and faces turned from the sun still took its shadow map's samples
+  // (together about a third of a 1080p frame's drawing, which the resolution scaler then paid for in blur)
+  ShaderChunk.lights_fragment_begin = skipDark(ShaderChunk.lights_fragment_begin);
+  ShaderChunk.shadowmap_pars_fragment = steadyPcf(ShaderChunk.shadowmap_pars_fragment);
   ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
   varying float vFogDepth;
   varying vec3 vFogMv;

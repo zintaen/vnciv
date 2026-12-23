@@ -310,7 +310,6 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
     if (!bodyRT) {
       bodyRT = new (w.gpu?.RenderTarget || WebGLRenderTarget)(rw, rh, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
       bodyCam = new PerspectiveCamera();
-      scene.traverse((o) => { if (o.isLight) o.layers.enable(SWIM_LAYER); }); // (every light: the same programs as in the scene)
     } else if (rw !== bodyRT.width || rh !== bodyRT.height) bodyRT.setSize(rw, rh);
     w.swimmer.traverse((o) => { if (o.isMesh) o.layers.enable(SWIM_LAYER); });
     bodyCam.copy(camera, false); bodyCam.layers.set(SWIM_LAYER);

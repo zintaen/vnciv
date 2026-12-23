@@ -96,7 +96,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   const coneLitU = { value: 0 };
   let cones = null;
   if (lamps.length) {
-    const coneGeo = new ConeGeometry(3.4, 6.6, 10, 1, true);
+    const coneGeo = new ConeGeometry(3.4, 6.6, 32, 1, true);
     const coneMat = new ShaderMaterial({
       userData: { gm: { kind: "vfx_lamp_cone", uLit: coneLitU, uRain: RAINU.uRain }, look: false },
       uniforms: { uLit: coneLitU, uRain: RAINU.uRain },

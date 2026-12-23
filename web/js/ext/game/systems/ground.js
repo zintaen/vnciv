@@ -325,7 +325,8 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
       dusk3 = dusk;
       lastReflT = -Infinity;
       _lastPos.set(Infinity, 0, 0);
-      water.sky.value.copy(hor); water.skyMid.value.copy(mid || hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#366045"); water.sun.value.copy(sunDir); water.sunC.value.copy(w.sun.color).multiplyScalar(el < 0 ? 0.04 : 1); water.glow.value = night;
+      water.sky.value.copy(hor); water.skyMid.value.copy(mid || hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#366045"); water.sun.value.copy(sunDir); water.sunC.value.copy(w.sun.color).multiplyScalar((el < 0 ? 0.04 : 1) * (1 - 0.9 * Math.max(w.rainLevel || 0, w.cloudLevel || 0))); // (cloud before the sun: hardly any glitter)
+      water.glow.value = night;
       groundSky(top, hor, sunDir, water.sunC.value, night); // (real3: the country's paddies and ponds mirror this sky)
       water.deep.value.set(el < 0 ? "#06131e" : "#196e84"); water.shallow.value.set(el < 0 ? "#0b222a" : "#49c8bd");
     },

@@ -93,10 +93,10 @@ export function prunePaintedCache() {
   }
   for (const [k, g] of paintedCache) {
     if (used.has(g)) continue;
-    const ownCol = g.userData?._ownColor ? g.attributes.color : null;
-    for (const ak of Object.keys(g.attributes)) if (!ownCol || ak !== "color") g.deleteAttribute(ak);
+    const own = g.attributes.repaint ? "repaint" : g.userData?._ownColor ? "color" : null, ownAttr = g.attributes[own];
+    for (const ak of Object.keys(g.attributes)) if (ak !== own) g.deleteAttribute(ak);
     g.setIndex(null);
-    if (ownCol) free(ownCol.array);
+    if (ownAttr) free(ownAttr.array);
     g.dispose();
     paintedCache.delete(k);
   }
@@ -275,6 +275,42 @@ function paint(g, a, b, skin) {
   out.setAttribute("color", new BufferAttribute(col, 3));
   out.userData._ownColor = true;
   return out;
+}
+
+/** The player's own colours over a figure whose clothes are baked into its texture ("real"): per vertex, cloth takes the
+ * paint at the texture's brightness (folds and seams stay), skin the texture × the tone chosen. The `repaint` attribute is
+ * [r, g, b, 2 cloth | 3 skin]; a mesh without it reads GL's default w = 1 and keeps its texture. */
+function repainted(g, was, now) {
+  if (!g.attributes.tint || now.every((h, i) => !h || h === was[i])) return g;
+  const key = `${g.uuid}|re|${now}`;
+  let out = paintedCache.get(key);
+  if (out) return out;
+  out = paint(g);
+  const t = g.attributes.tint.array, re = new Float32Array(t.length * 4);
+  const P = now.map((h, i) => {
+    if (!h || h === was[i]) return null;
+    const c = hex3(h), w = hex3(was[i]);
+    return i < 2 ? [...c.map((v) => v / (w[0] * 0.2126 + w[1] * 0.7152 + w[2] * 0.0722 + REPAINT_LIFT)), 2] : [...c.map((v, k) => v / Math.max(w[k], 0.02)), 3];
+  });
+  for (let i = 0; i < t.length; i++) re.set(P[t[i] - 1] || [0, 0, 0, 1], i * 4);
+  out.setAttribute("repaint", new BufferAttribute(re, 4));
+  paintedCache.set(key, out);
+  return out;
+}
+const REPAINT_LIFT = 0.03; // (a near-black cloth's own noise is not blown up into a light paint)
+function repaintable(m) {
+  if (!m || Array.isArray(m) || m.userData._repaint) return m;
+  m.userData._repaint = true;
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 repaint;\nvarying vec4 vRepaint;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRepaint = repaint;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vRepaint;")
+      .replace("#include <map_fragment>", `#include <map_fragment>
+      if (vRepaint.a > 2.5) diffuseColor.rgb *= vRepaint.rgb;
+      else if (vRepaint.a > 1.5) diffuseColor.rgb = vRepaint.rgb * (dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) + ${REPAINT_LIFT});`);
+  };
+  m.customProgramCacheKey = () => "people-baked";
+  return m;
 }
 
 /** The character material for a quality: "real" (standard + the texture tier "m") or "clean" (Lambert + tier "m").
@@ -545,11 +581,6 @@ const live = new Set(); // characters alive (their material follows setCharQuali
 const crowds = new Set(); // live Crowd instances (update batch materials on setCharQuality)
 const liveVehicles = new Set(); // spawned vehicles alive (their materials follow setCharQuality)
 const isVarMesh = (n) => /^_var_/.test(n.name) || /^_var_/.test(n.parent?.name || "");
-const isDecorMesh = (n) =>
-  /^_veh_(plate|badge)/.test(n.name) ||
-  /^_veh_(plates|badges)$/.test(n.parent?.name || "") ||
-  /^_veh_(plates|badges)$/.test(n.parent?.parent?.name || "") ||
-  /^_var_decal_/.test(n.material?.name || "");
 export const VEH_RMU = { uHasRm: { value: 0 }, uHasLamp: { value: 0 }, uLamps: NIGHT.uLamps, uPoliceBeacon: { value: 0 } };
 let lastVehEnv = null;
 /** Current vehicle glass PBR material (MeshStandardMaterial tracked via shade.js), or null before loadChars(). */
@@ -710,7 +741,7 @@ function ingest(lb, p) {
     const rawMat = o.material;
     prep(o.geometry, true);
     if (k === "char" && hasEmbeddedPbr(rawMat)) {
-      const pbrMat = wrapEmbeddedPbr(rawMat, o.geometry);
+      const pbrMat = repaintable(wrapEmbeddedPbr(rawMat, o.geometry));
       lb.charPbrMats.set(o.userData.id, pbrMat);
       o.material = lb.quality === "clean" ? lb.mat : pbrMat;
       o.userData._embeddedPbr = true;
@@ -835,12 +866,10 @@ export function setCharQuality(q) {
   }
   const gw = wear(L.glass, q === "real");
   for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh && !isVarMesh(n) && !n.userData?._embeddedPbr) n.material = /_glass$/.test(n.name) ? gw : L.veh; });
-  for (const v of liveVehicles) v.object.traverse((n) => {
-    if (!n.isMesh) return;
-    if (n.userData?._embeddedPbr) { n.material = wear(n.material, q === "real"); return; }
-    if (isDecorMesh(n)) { n.material = wear(n.material, q === "real"); return; }
-    n.material = isVarMesh(n) ? wear(n.material, q === "real") : (/_glass$/.test(n.name) ? gw : L.veh);
-  });
+  // (only what wore the shared body paint gets the new one: lamp cones, light pools and plates have their own materials,
+  // and a cone in body paint is a black slab on the road)
+  const body = [oldV, wear(oldV, true), wear(oldV, false)];
+  for (const v of liveVehicles) v.object.traverse((n) => { if (n.isMesh) n.material = body.includes(n.material) ? L.veh : wear(n.material, q === "real"); });
   for (const cr of crowds) { cr.setShadows?.(q !== "clean"); const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }
   old.dispose(); oldV?.dispose(); oldC?.dispose(); oldCS?.dispose();
   if (q === "real") {
@@ -999,7 +1028,8 @@ class Character {
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
     const tplGeo = this.tpl().get(this.id).mesh.geometry;
-    this.mesh.geometry = (this.mesh.userData?._embeddedPbr && L.quality !== "clean") ? tplGeo : painted(tplGeo, a, b, skin);
+    this.mesh.geometry = !(this.mesh.userData?._embeddedPbr && L.quality !== "clean") ? painted(tplGeo, a, b, skin)
+      : this._crowd ? tplGeo : repainted(tplGeo, [...this.spec.paints, this.spec.skin], [a, b, skin]); // (the locals wear their baked clothes)
     if (this.propObjs) for (const [p, o] of this.propObjs) {
       const t = L.props.get(p);
       if (t) o.geometry = this._propGeo(p, t.geometry, a, b, skin);

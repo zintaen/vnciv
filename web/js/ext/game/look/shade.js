@@ -1,7 +1,7 @@
 // Role-play look: one material system, two modes, switched at runtime without reloading any asset.
 //   "real"  (Gần chân thực, the default): standard PBR materials (roughness/metalness from material.userData.pbr),
 //           the hour's sky as image-based light and reflections (PMREM of the sky dome, desktop), soft shadows from a
-//           2k map, the post chain (depth AO, gentle depth of field, bloom, grading), AgX tone mapping.
+//           2k map, the post chain (depth AO, bloom, grading; no depth of field: it only softened the skyline), AgX tone mapping.
 //   "clean" (Nhẹ, weak devices): the same meshes, textures and vertex colours (with their baked AO) on Lambert
 //           materials, the sun and the sky's hemisphere light only, a smaller shadow map, no screen-space effects,
 //           neutral tone mapping (albedo-forward), a lower resolution cap.
@@ -22,8 +22,8 @@ const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C =
 /** Per mode: renderer, light and post settings (multipliers over what world.setDay sets for the hour). */
 export const MODES = {
   // (real: the sky light at 0.3: at full strength its blue fills every shadow and the city looks washed out)
-  real: { tone: AgXToneMapping, exp: 1.0, hemi: 0.45, sun: 1.3, env: true, envI: 0.5, shadow: [2048, 1024], radius: [1.5, 1.5], prCap: [1.75, 1.25], post: true, fx: { dof: 0.3, tilt: 0, bloom: 1, vignette: 0.12 } },
-  clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.0, sun: 0.85, env: false, shadow: [512, 512], radius: [2, 1.5], prCap: [1.25, 1], post: false, fx: null },
+  real: { tone: AgXToneMapping, exp: 1.0, hemi: 0.45, sun: 1.3, env: true, envI: 0.5, shadow: [2048, 1024], radius: [1.5, 1.5], prCap: [1.75, 1.25], post: true, fx: { dof: 0, tilt: 0, bloom: 1, vignette: 0.12 } },
+  clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.0, sun: 0.85, env: false, shadow: [512, 512], radius: [2, 1.5], prCap: [1.5, 1], post: false, fx: null },
 };
 
 const twins = new Map(); // original material → its twin (the other kind)

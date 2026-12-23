@@ -79,7 +79,7 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-srclist ul { margin: 0; padding: 0 0 0 14px; } .gm-srclist li { margin: 2px 0; overflow-wrap: anywhere; } .gm-srclist a { color: inherit; }
 .gm-note:has(b) { white-space: normal; } /* (Hoàng Sa: the sovereignty note whole, never cut) */
 .gm-setfoot .gm-btn { background: none; border-color: rgba(246,238,242,.22); border-radius: 999px; padding: 6px 12px; font-size: 12px; letter-spacing: .06em; min-height: 32px; }
-.gm-dialog { position: absolute; inset: 0; background: rgba(8,12,16,.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.gm-dialog { position: absolute; inset: 0; z-index: 9; background: rgba(8,12,16,.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
 .gm-dialog[hidden], .gm-prompt[hidden], .gm-loading[hidden], .gm-former[hidden] { display: none; }
 .gm-dbox { background: var(--panel, #101923f8); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 14px 16px; width: min(460px, 100%); max-height: 100%; overflow: auto; }
 .gm-intro { background: radial-gradient(ellipse at 50% 35%, #f4e2b8 0%, #d9b98a 38%, #5c4a36 100%); }
@@ -89,6 +89,7 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-prev[hidden] { display: none; }
 .gm-pv { width: 100%; height: 280px; display: block; border-radius: 12px; background: radial-gradient(ellipse at 50% 30%, #fbf1d8, #e4cfa3 70%, #b99a6c); }
 .gm-prev figcaption { font-size: 11px; margin-top: 4px; }
+.gm-dbox a { color: var(--gold-bright, #ecd08e); }
 .gm-dbox h2 { margin: 0 0 6px; font: 600 18px var(--serif, Georgia); color: var(--gold-bright, #ecd08e); }
 .gm-form { display: flex; flex-direction: column; gap: 8px; }
 .gm-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-dim, #b9ab88); }
@@ -102,7 +103,7 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-tabs { display: flex; gap: 4px; margin: 6px 0 10px; } .gm-tabs [aria-selected=true] { border-color: #ecd08e; background: #3a2c10; }
 .gm-danger { margin-top: 14px; border-top: 1px solid #c9a45c55; padding-top: 8px; } .gm-danger h3 { margin: 0; font-size: 14px; }
 .gm-privacy { margin-top: 12px; font-size: 12px; color: var(--ink-dim, #b9ab88); } .gm-privacy summary { cursor: pointer; color: var(--ink, #efe4c6); }
-.gm-loading { position: absolute; inset: 0; display: grid; place-items: center; font: 600 16px var(--serif, Georgia); background: #10161d; }
+.gm-loading { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; font: 600 16px var(--serif, Georgia); background: #10161d; }
 .gm-aim { position: absolute; inset: 0; pointer-events: none; } .gm-aim[hidden] { display: none; }
 .gm-aimzone { position: absolute; left: 33%; top: 35%; width: 34%; height: 30%; }
 .gm-aimzone::before, .gm-aimzone::after { content: ""; position: absolute; top: 0; bottom: 0; width: 16px; border: 1.5px solid rgba(246,238,242,.55); }

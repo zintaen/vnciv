@@ -443,7 +443,13 @@ export function attach(S) {
       drawShapes(x, grid, 0, 0, H * 1.01, null);
       x.setTransform(1, 0, 0, 1, 0, 0);
       x.font = `${12 * dpr}px system-ui, sans-serif`; x.textAlign = "center"; x.fillStyle = "#3b2f1e";
-      for (const l of C.landmarks || []) { const u = c.width / 2 + l.x * k, v = c.height / 2 - l.y * k; x.beginPath(); x.arc(u, v, 3 * dpr, 0, 7); x.fill(); x.fillText(l.name, u, v - 6 * dpr); }
+      const names = []; // the boxes of the names written: one that would cover another, or be cut by the edge, moves under its dot or stays off
+      for (const l of C.landmarks || []) {
+        const u = c.width / 2 + l.x * k, v = c.height / 2 - l.y * k; x.beginPath(); x.arc(u, v, 3 * dpr, 0, 7); x.fill();
+        const w = x.measureText(l.name).width / 2 + 2 * dpr, h = 13 * dpr, m = Math.min(Math.max(u, w), c.width - w);
+        const y = [v - 6 * dpr, v + 15 * dpr].find((y) => !names.some(([p, q, r]) => Math.abs(p - m) < r + w && Math.abs(q - y) < h));
+        if (y != null && u > 0 && u < c.width) { names.push([m, y, w]); x.fillText(l.name, m, y); }
+      }
       const u = c.width / 2 + S.px * k, v = c.height / 2 - S.py * k;
       x.translate(u, v); x.rotate(S.ph || 0); const a = 10 * dpr;
       x.beginPath(); x.moveTo(0, -a * 1.2); x.lineTo(a * 0.8, a); x.lineTo(0, a * 0.45); x.lineTo(-a * 0.8, a); x.closePath(); x.fillStyle = "#d9412b"; x.fill(); x.strokeStyle = "#fff"; x.lineWidth = 2 * dpr; x.stroke();

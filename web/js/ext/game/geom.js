@@ -899,11 +899,12 @@ export function polygonBorders(rows, topColour, sideColour, topLift, botLift, wi
  *  sides? {w, lift, d, c} (the d m high side faces of the band w m wide at that lift, off the bridges: the raised pavement
  *  is a slab, not a floating sheet; drawn with its kerb: stone, not stretched paving)}. */
 export function ribbons(rows, style, ground = () => 0) {
-  let segs = 0;
-  for (const row of rows) if (row.length >= 5) segs += ((row.length - 1) >> 1) - 1;
-  const b = new Buf(true, false, true, Math.max(256, segs * 4));
-  for (const row of rows) {
-    const s = style(row[0], row);
+  const st = rows.map((row) => style(row[0], row));
+  let nv = 0; // (what they take exactly: a doubling holds three times a scene's kerbs while it is built)
+  rows.forEach((row, i) => { if (st[i] && row.length >= 5) nv += (((row.length - 1) >> 1) - 1) * (st[i].sides ? 12 : 4); });
+  const b = new Buf(true, false, true, Math.max(256, nv));
+  for (const [r, row] of rows.entries()) {
+    const s = st[r];
     if (!s) continue;
     const c = hex3(s.c), gFn = s.ground || ground, bl = s.bridgeLift || null;
     const wBase = s.wBase ?? s.w, wBr = s.bridgeW ?? s.w;

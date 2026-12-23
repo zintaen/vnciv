@@ -40,7 +40,7 @@ for (const [p, v] of Object.entries(kit.packs)) {
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
   const pbrPack = p === "nhaong" || p === "midrise" || p.startsWith("lma-")
-    || /^(props|nature|regional|service|trees.*|cover|signals|vehicles.*|boats.*|ships|street2|work2|people2|culture.*)$/.test(p);
+    || /^(props|nature|regional|service|trees.*|cover|signals|vehicles.*|boats.*|ships|street2|work2|people2?|animals2|culture.*)$/.test(p);
   if (!pbrPack) {
     assert.ok(!json.images && !json.textures, `${p}: no textures expected`);
   } else {
@@ -179,8 +179,10 @@ const fake = { attributes: {} };
 assert.equal(A.getAsset("no_such_asset"), null);
 const fb = A.getAsset("no_such_asset", () => fake);
 assert.equal(fb.kit, false); assert.equal(fb.geometry, fake);
-assert.equal(fb.material, A.getAsset("veh_sedan").material, "one shared material");
-assert.ok(Array.isArray(A.getAsset("veh_bus").material) && A.getAsset("veh_bus").material.length >= 2, "veh_bus multi-material trim");
+assert.equal(fb.material, A.kitMaterial(), "one shared material");
+{ const m = A.getAsset("veh_sedan").material; assert.ok(m.userData.paintMap && m.userData.gm.paintMap && m.map.userData.uri === "tex/fleet_albedo.webp", "the everyday vehicles wear their sheet, painted by its alpha");
+  assert.equal(m, A.getAsset("veh_bus").material, "one sheet, one material"); }
+assert.ok(Array.isArray(A.getAsset("veh_brt").material) && A.getAsset("veh_brt").material.length >= 2, "veh_brt multi-material trim");
 // plants (stream real3): every flora model sways (wind: bend, flutter); leaf-card models (uv) get the two-sided,
 // alpha-tested foliage material (one per base material, shared) and the plant shadow material
 {
@@ -198,7 +200,7 @@ assert.ok(Array.isArray(A.getAsset("veh_bus").material) && A.getAsset("veh_bus")
   const fj = JSON.parse(file(new URL("assets/game/tex/foliage.json", WEB)));
   assert.ok(fj.albedo.every((t) => file(new URL(`assets/game/tex/${t.file}`, WEB)).length > 0));
 }
-const g1 = A.getAsset("veh_bus").geometry, g2 = A.getAsset("veh_bus").geometry;
+const g1 = A.getAsset("veh_brt").geometry, g2 = A.getAsset("veh_brt").geometry;
 assert.notEqual(g1, g2, "a new geometry per call"); assert.equal(g1.attributes.position, g2.attributes.position, "shared buffers");
 // models of places with no registry row (kit.json "place"): listed per scene, in that scene's packs and square
 for (const [n, e] of A.kitPlaces("hcm")) {
@@ -226,7 +228,7 @@ console.warn = warn;
   assert.ok(!A.assetNames().some((n) => n.includes("@")));
   const pg0 = A.getAsset("pagoda_gate_hall").geometry, pgMeta = A.lodFull("pagoda_gate_hall")?.lods?.[0];
   assert.ok(pg0.groups.length >= 2 && pgMeta && pg0.attributes.position.count === pgMeta.verts, "shared-vertex multi-primitive mesh keeps single vertex buffer");
-  assert.ok(A.getAsset("veh_bus").geometry.groups.length >= 2, "veh_bus keeps multi-primitive material groups");
+  assert.ok(A.getAsset("veh_brt").geometry.groups.length >= 2, "veh_brt keeps multi-primitive material groups");
 }
 // Trim sheets (M1-A): all 5 trim sheets (arch_trim + 4x 2048x2048) have WebP + KTX2 twins and load with flipY=false + proper colorSpace
 for (const sheet of A.TRIM_SHEETS) {

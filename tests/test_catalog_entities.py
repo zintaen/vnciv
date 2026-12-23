@@ -29,6 +29,16 @@ class Catalog(unittest.TestCase):
             for a in doc["archetypes"]:
                 self.assertTrue(a["id"].startswith(f"{a['domain']}.{a['class']}.{a['kind']}"), a["id"])
 
+    def test_everyday_models_are_made_of_the_good_ones(self):
+        """tools/compose/specs.json: each kit vehicle and person is composed from installed models, and its pack says so."""
+        specs = json.loads((WEB.parent / "tools/compose/specs.json").read_text())["assets"]
+        vehicles = json.loads((WEB / "assets/game/vehicles/manifest.json").read_text())["vehicles"]
+        chars = json.loads((WEB / "assets/game/chars/chars.json").read_text())["characters"]
+        for name, spec in specs.items():
+            for p in spec["parts"]:
+                self.assertIn(p.get("veh") or p.get("char"), vehicles if p.get("veh") else chars, name)
+            self.assertEqual(self.kit["assets"][name].get("ref"), [p.get("veh") or p.get("char") for p in spec["parts"]], name)
+
     def test_models_exist(self):
         chars = json.loads((WEB / "assets/game/chars/chars.json").read_text())["characters"]
         for doc in self.docs.values():
@@ -39,8 +49,9 @@ class Catalog(unittest.TestCase):
                 if a["visual"].get("lod_far"):
                     self.assertTrue(c and not a["visual"]["model"], a["id"])
                     self.assertAlmostEqual(a["visual"]["scale"]["true_m"][1], round(1.66 * chars[c].get("scale", 1), 2), 2, a["id"])  # (one height)
-                    h0 = self.kit["assets"][a["visual"]["lod_far"]]["size"][1]  # the far LOD drawn at it
-                    self.assertAlmostEqual(h0 * a["visual"]["scale"]["lod_k"], a["visual"]["scale"]["true_m"][1], delta=0.01, msg=a["id"])
+                    far = self.kit["assets"][a["visual"]["lod_far"]]  # the far LOD drawn at it: made of the figure itself, or scaled to it
+                    want = 1 / far.get("ref_scale", 1) if far.get("ref") else a["visual"]["scale"]["true_m"][1] / far["size"][1]
+                    self.assertAlmostEqual(a["visual"]["scale"]["lod_k"], want, delta=0.01, msg=a["id"])
                 if m:
                     self.assertIn(m, self.kit["assets"], a["id"])
                     self.assertEqual(self.index["models"][m], a["id"])

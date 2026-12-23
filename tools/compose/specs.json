@@ -1,0 +1,1823 @@
+{
+ "tiles": {
+  "veh": 512,
+  "char": 256
+ },
+ "assets": {
+  "veh_sedan": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "car_mazda_3"
+    }
+   ]
+  },
+  "veh_hatch": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "car_hyundai_i10"
+    }
+   ]
+  },
+  "veh_suv": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "car_mazda_cx5"
+    }
+   ]
+  },
+  "veh_mpv": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "car_mitsu_xpander"
+    }
+   ]
+  },
+  "veh_pickup": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "car_ford_ranger"
+    }
+   ]
+  },
+  "veh_taxi": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "car_toyota_vios"
+    }
+   ]
+  },
+  "veh_bus": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "bus_thaco_city"
+    }
+   ]
+  },
+  "veh_coach": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "bus_thaco_mobihome"
+    }
+   ]
+  },
+  "veh_boxtruck": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "truck_thaco_ollin",
+     "body": "#2050a0"
+    }
+   ]
+  },
+  "veh_container": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "truck_howo_container40",
+     "body": [
+      "#c02020",
+      "#2050a0"
+     ],
+     "split": 4.45
+    }
+   ]
+  },
+  "veh_scooter": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "honda_vision"
+    },
+    {
+     "char": "woman",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_underbone": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "yamaha_sirius"
+    },
+    {
+     "char": "man",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_sport": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "yamaha_exciter"
+    },
+    {
+     "char": "univ_student",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_escooter": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "moto_vinfast_klara_s"
+    },
+    {
+     "char": "office_f",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_delivery": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "yamaha_sirius"
+    },
+    {
+     "char": "shipper",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_cargo": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "honda_dream_ii"
+    },
+    {
+     "char": "rider",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_bicycle": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "bike_thong_nhat_new"
+    },
+    {
+     "char": "woman",
+     "seat": "seat",
+     "hat": "hat_nonla"
+    }
+   ],
+   "tris": {
+    "wheel": 2400,
+    "veh": 3000
+   }
+  },
+  "veh_xichlo": {
+   "pack": "vehicles",
+   "parts": [
+    {
+     "veh": "trike_xichlo"
+    },
+    {
+     "char": "cyclo_driver",
+     "seat": "seat"
+    }
+   ],
+   "tris": {
+    "wheel": 3600,
+    "veh": 5000
+   }
+  },
+  "veh_bagac": {
+   "pack": "vehicles2",
+   "parts": [
+    {
+     "veh": "trike_ba_gac"
+    },
+    {
+     "char": "rider",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_moto_chicken": {
+   "pack": "vehicles2",
+   "parts": [
+    {
+     "veh": "honda_dream_ii"
+    },
+    {
+     "char": "man",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_moto_foam": {
+   "pack": "vehicles2",
+   "parts": [
+    {
+     "veh": "yamaha_sirius"
+    },
+    {
+     "char": "rider",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_moto_kumquat": {
+   "pack": "vehicles2",
+   "parts": [
+    {
+     "veh": "honda_wave_alpha",
+     "paint": false
+    },
+    {
+     "char": "man",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_moto_peach": {
+   "pack": "vehicles2",
+   "parts": [
+    {
+     "veh": "honda_dream_ii"
+    },
+    {
+     "char": "office",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_xeom": {
+   "pack": "vehicles2",
+   "parts": [
+    {
+     "veh": "honda_dream_ii"
+    },
+    {
+     "char": "xeom_driver",
+     "seat": "seat"
+    },
+    {
+     "char": "woman",
+     "seat": "seat2",
+     "hat": "hat_helmet",
+     "shirt": "#d9d2c4"
+    }
+   ]
+  },
+  "veh_ridehail": {
+   "pack": "vehicles2",
+   "parts": [
+    {
+     "veh": "honda_vision"
+    },
+    {
+     "char": "xeom_driver",
+     "seat": "seat"
+    },
+    {
+     "char": "office_f",
+     "seat": "seat2",
+     "hat": "hat_helmet",
+     "shirt": "#e8e4da"
+    }
+   ]
+  },
+  "veh_courier": {
+   "pack": "vehicles2",
+   "parts": [
+    {
+     "veh": "honda_vision"
+    },
+    {
+     "char": "shipper",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_rain_scooter": {
+   "pack": "vehicles2",
+   "parts": [
+    {
+     "veh": "honda_vision"
+    },
+    {
+     "char": "rider",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_scooter_big": {
+   "pack": "vehicles3",
+   "parts": [
+    {
+     "veh": "honda_airblade",
+     "paint": false
+    },
+    {
+     "char": "tech_dev",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_scooter_lead": {
+   "pack": "vehicles3",
+   "parts": [
+    {
+     "veh": "honda_lead"
+    },
+    {
+     "char": "sunjacket_f",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_underbone_old": {
+   "pack": "vehicles3",
+   "parts": [
+    {
+     "veh": "moto_cub_81",
+     "paint": false
+    },
+    {
+     "char": "elder_m",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_moto_family": {
+   "pack": "vehicles3",
+   "parts": [
+    {
+     "veh": "honda_wave_alpha",
+     "paint": false
+    },
+    {
+     "char": "man",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    },
+    {
+     "char": "child",
+     "seat": "seat",
+     "at": [
+      0,
+      0.03,
+      0.24
+     ],
+     "hat": "hat_helmet",
+     "shirt": "#f2c230",
+     "scale": 0.82,
+     "grip": 0.45
+    },
+    {
+     "char": "woman",
+     "seat": "seat2",
+     "hat": "hat_helmet",
+     "shirt": "#c8586a"
+    }
+   ]
+  },
+  "veh_moto_boxes": {
+   "pack": "vehicles3",
+   "parts": [
+    {
+     "veh": "yamaha_sirius"
+    },
+    {
+     "char": "rider",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_moto_water": {
+   "pack": "vehicles3",
+   "parts": [
+    {
+     "veh": "honda_dream_ii"
+    },
+    {
+     "char": "man",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_moto_flowers": {
+   "pack": "vehicles3",
+   "parts": [
+    {
+     "veh": "bike_thong_nhat_ld"
+    },
+    {
+     "char": "farmer_f",
+     "seat": "seat"
+    }
+   ],
+   "tris": {
+    "wheel": 2400,
+    "veh": 3000
+   }
+  },
+  "veh_bicycle_vendor": {
+   "pack": "vehicles3",
+   "parts": [
+    {
+     "veh": "bike_thong_nhat_ld"
+    },
+    {
+     "char": "vendor",
+     "seat": "seat"
+    }
+   ],
+   "tris": {
+    "wheel": 2400,
+    "veh": 3000
+   }
+  },
+  "veh_moto_highland": {
+   "pack": "vehicles3",
+   "parts": [
+    {
+     "veh": "moto_minsk_125",
+     "paint": false
+    },
+    {
+     "char": "hmong_m",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_bagac_sand": {
+   "pack": "vehicles4",
+   "parts": [
+    {
+     "veh": "trike_ba_gac"
+    },
+    {
+     "char": "worker",
+     "seat": "seat"
+    }
+   ]
+  },
+  "veh_bagac_scrap": {
+   "pack": "vehicles4",
+   "parts": [
+    {
+     "veh": "trike_ba_gac"
+    },
+    {
+     "char": "man",
+     "seat": "seat",
+     "hat": "hat_nonla"
+    }
+   ]
+  },
+  "veh_bagac_furniture": {
+   "pack": "vehicles4",
+   "parts": [
+    {
+     "veh": "trike_ba_gac"
+    },
+    {
+     "char": "rider",
+     "seat": "seat",
+     "hat": "hat_helmet"
+    }
+   ]
+  },
+  "veh_coach_seats": {
+   "pack": "vehicles4",
+   "parts": [
+    {
+     "veh": "bus_hyundai_universe"
+    }
+   ]
+  },
+  "veh_minibus": {
+   "pack": "vehicles4",
+   "parts": [
+    {
+     "veh": "car_ford_transit"
+    }
+   ]
+  },
+  "veh_truck_small": {
+   "pack": "vehicles4",
+   "parts": [
+    {
+     "veh": "truck_kia_frontier"
+    }
+   ]
+  },
+  "veh_truck_dump": {
+   "pack": "vehicles4",
+   "parts": [
+    {
+     "veh": "truck_howo_dump",
+     "split": 2.2
+    }
+   ],
+   "tris": {
+    "veh": 6000
+   }
+  },
+  "veh_garbage": {
+   "pack": "vehicles4",
+   "parts": [
+    {
+     "veh": "truck_hino_garbage",
+     "split": 1.45
+    }
+   ]
+  },
+  "veh_container_40": {
+   "pack": "vehicles4",
+   "parts": [
+    {
+     "veh": "truck_howo_container40",
+     "body": [
+      "#c02020",
+      "#2050a0"
+     ],
+     "split": 4.45
+    }
+   ]
+  },
+  "veh_schoolbus": {
+   "pack": "vehicles2",
+   "parts": [
+    {
+     "veh": "bus_isuzu_samco"
+    }
+   ]
+  },
+  "veh_cargo_trike": {
+   "pack": "vehicles4",
+   "parts": [
+    {
+     "veh": "trike_ba_gac"
+    },
+    {
+     "char": "worker",
+     "seat": "seat",
+     "hat": "hat_nonla"
+    }
+   ]
+  },
+  "walker_base": {
+   "pack": "people",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "man",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_aodai": {
+   "pack": "people",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "aodai",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_nonla": {
+   "pack": "people",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "farmer",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_office": {
+   "pack": "people",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "office",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_hivis": {
+   "pack": "people",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "worker",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_elderly": {
+   "pack": "people",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "elder",
+     "clip": "walk_old",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_aobaba": {
+   "pack": "people",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "farmer_f",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_raincoat": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "rider",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_monk": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "monk",
+     "clip": "idle",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_monk_khmer": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "monk_khmer",
+     "clip": "idle",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_tay_f": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "tay_f",
+     "clip": "idle",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_cham_f": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "cham_f",
+     "clip": "idle",
+     "t": 0.3,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_student_aodai": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "student_aodai",
+     "clip": "walk",
+     "t": 0.12
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_xeom_driver": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "xeom_driver",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_hmong_m": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "hmong_m",
+     "clip": "walk",
+     "t": 0.12
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_dao_m": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "dao_m",
+     "clip": "walk",
+     "t": 0.12
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_fisherman": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "fisherman",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_guard": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "guard",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_porter": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "porter",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_pyjama": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "pyjama_f",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_shorts": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "shorts_m",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_sunjacket": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "sunjacket_f",
+     "clip": "idle",
+     "t": 0.3,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_winter": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "winter_m",
+     "clip": "walk",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_dao_f": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "dao_f",
+     "clip": "idle",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_ede_f": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "ede_f",
+     "clip": "idle",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_hmong_f": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "hmong_f",
+     "clip": "idle",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_thai_f": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "thai_f",
+     "clip": "idle",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_old_man": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "elder_m",
+     "clip": "walk_old",
+     "t": 0.12,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_sporty": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "athlete_jogger",
+     "clip": "run",
+     "t": 0.1,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_school": {
+   "pack": "people",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "child",
+     "clip": "walk_child",
+     "t": 0.12
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_school_boy": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "school_boy",
+     "clip": "walk",
+     "t": 0.12,
+     "scale": 0.79,
+     "head": 1.2
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_child": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "shorts_m",
+     "clip": "idle",
+     "t": 0.3,
+     "scale": 0.72,
+     "head": 1.3,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_child_girl": {
+   "pack": "people2",
+   "atlas": "folk",
+   "note": "bé gái: girl ≈1.15 m in a flowered bộ đồ bộ; paint A = the set",
+   "parts": [
+    {
+     "char": "pyjama_f",
+     "clip": "walk",
+     "t": 0.12,
+     "scale": 0.71,
+     "head": 1.3,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_teen": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "univ_student",
+     "clip": "idle",
+     "t": 0.12,
+     "scale": 0.95,
+     "hands": {
+      "L": [
+       0.06,
+       1.08,
+       0.28
+      ]
+     },
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_heavy": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "man",
+     "clip": "walk",
+     "t": 0.12,
+     "wide": 1.2,
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_mother_baby": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "woman",
+     "clip": "idle",
+     "t": 0.12,
+     "hands": {
+      "L": [
+       0.1,
+       0.98,
+       0.22
+      ],
+      "R": [
+       -0.02,
+       1.02,
+       0.24
+      ]
+     },
+     "tint": 1
+    },
+    {
+     "char": "shorts_m",
+     "clip": "sit",
+     "at": [
+      0.17,
+      0.93,
+      0.12,
+      -0.9
+     ],
+     "scale": 0.42,
+     "head": 1.75,
+     "hat": null,
+     "shirt": "#f2d24a"
+    }
+   ],
+   "tris": {
+    "char": 1400,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_tourist": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "shorts_m",
+     "clip": "walk",
+     "t": 0.12,
+     "hat": "hat_sunhat",
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_school_ao_trang": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "student_aodai",
+     "clip": "walk",
+     "t": 0.12
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   },
+   "plain": true
+  },
+  "walker_umbrella": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "office_f",
+     "clip": "walk",
+     "t": 0.12,
+     "hands": {
+      "L": [
+       0.12,
+       1.1,
+       0.13
+      ]
+     }
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_coat_wool": {
+   "pack": "people2",
+   "atlas": "folk",
+   "note": "áo dạ: older Hà Nội man in a tailored wool jacket over a shirt and tie, grey hair; paint A = jacket",
+   "parts": [
+    {
+     "char": "businessman",
+     "clip": "walk",
+     "t": 0.12,
+     "hairColor": "#c9c6be",
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_lottery": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "woman",
+     "clip": "walk",
+     "t": 0.12,
+     "hat": "hat_sunhat",
+     "hands": {
+      "L": [
+       0.21,
+       1.0,
+       0.27
+      ],
+      "R": [
+       -0.21,
+       1.0,
+       0.27
+      ]
+     },
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_vendor_basket": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "vendor",
+     "clip": "walk",
+     "t": 0.12,
+     "hands": {
+      "L": [
+       0.36,
+       1.0,
+       0.22
+      ]
+     },
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_farmer_hoe": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "farmer",
+     "clip": "walk",
+     "t": 0.12,
+     "hands": {
+      "L": [
+       0.19,
+       1.18,
+       0.3
+      ]
+     },
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_buffalo_herder": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "farmer",
+     "clip": "walk",
+     "t": 0.12,
+     "scale": 0.8,
+     "head": 1.15,
+     "hands": {
+      "R": [
+       -0.2,
+       0.86,
+       0.2
+      ]
+     },
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "walker_construction": {
+   "pack": "people2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "worker",
+     "clip": "walk",
+     "t": 0.12,
+     "hat": "hat_nonla",
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "duck_herder": {
+   "pack": "animals2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "farmer",
+     "clip": "idle",
+     "t": 0.12,
+     "hands": {
+      "R": [
+       -0.31,
+       1.12,
+       0.2
+      ]
+     },
+     "tint": 1
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "vendor_ganh_fruit": {
+   "pack": "street2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "vendor_ganh",
+     "clip": "vendor",
+     "t": 0.12
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 1000,
+    "load": 3000
+   }
+  },
+  "vendor_ganh_flowers": {
+   "pack": "street2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "vendor_ganh",
+     "clip": "vendor",
+     "t": 0.12,
+     "hide": [
+      "prop_ganh"
+     ]
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "artisan_artisan": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "artisan",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 5000
+   }
+  },
+  "artisan_carpenter": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "artisan",
+     "t": 0.3,
+     "hat": "hat_sunhat"
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 5000
+   }
+  },
+  "artisan_cook": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "vendor",
+     "t": 0.3,
+     "hat": null
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 5000
+   }
+  },
+  "artisan_incense": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "farmer_f",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 5000
+   }
+  },
+  "artisan_kiln": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "porter",
+     "t": 0.3,
+     "hat": "hat_nonla"
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 5000
+   }
+  },
+  "artisan_loom": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "pyjama_f",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 5000
+   }
+  },
+  "artisan_potter": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "artisan",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 5000
+   }
+  },
+  "artisan_smith": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "mechanic",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 5000
+   }
+  },
+  "picker_coffee": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "farmer_f",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 5000
+   }
+  },
+  "picker_tea": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "farmer_f",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 6000
+   }
+  },
+  "worker_salt": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "farmer",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "beekeeper": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "artisan",
+     "t": 0.3,
+     "hat": "hat_sunhat"
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "fish_traps": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "fisherman",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "fisher_chai": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "fisherman",
+     "t": 0.3
+    }
+   ],
+   "tris": {
+    "char": 1800,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "kite_flyers": {
+   "pack": "work2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "char": "shorts_m",
+     "t": 0.3,
+     "scale": 0.74,
+     "head": 1.3
+    },
+    {
+     "char": "man",
+     "t": 0.3,
+     "hat": "hat_cap"
+    }
+   ],
+   "tris": {
+    "char": 1300,
+    "p": 500,
+    "load": 3000
+   }
+  },
+  "xeom_queue": {
+   "pack": "street2",
+   "atlas": "folk",
+   "parts": [
+    {
+     "veh": "honda_wave_alpha",
+     "at": [
+      -0.85,
+      0,
+      0.1,
+      0.35
+     ],
+     "parked": true,
+     "paint": false
+    },
+    {
+     "char": "xeom_driver",
+     "seat": "seat",
+     "parked": true
+    },
+    {
+     "veh": "honda_wave_alpha",
+     "at": [
+      0,
+      0,
+      -0.1,
+      0.0
+     ],
+     "parked": true,
+     "paint": false
+    },
+    {
+     "char": "xeom_driver",
+     "seat": "seat",
+     "parked": true
+    },
+    {
+     "veh": "honda_wave_alpha",
+     "at": [
+      0.85,
+      0,
+      0.1,
+      -0.35
+     ],
+     "parked": true,
+     "paint": false
+    },
+    {
+     "char": "xeom_driver",
+     "seat": "seat",
+     "parked": true
+    }
+   ],
+   "tris": {
+    "char": 3000,
+    "p": 1200,
+    "load": 3000,
+    "veh": 3600,
+    "wheel": 1800
+   }
+  },
+  "moto_park_scooter": {
+   "pack": "props",
+   "parts": [
+    {
+     "veh": "honda_vision",
+     "parked": true
+    }
+   ]
+  },
+  "moto_park_underbone": {
+   "pack": "props",
+   "parts": [
+    {
+     "veh": "honda_wave_alpha",
+     "parked": true
+    }
+   ]
+  }
+ }
+}

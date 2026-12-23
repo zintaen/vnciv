@@ -52,7 +52,8 @@
        "symbol_boost": {"type": "number"}, "lod_k": {"type": "number", "description": "scale of visual.lod_far (its modelled height to true_m's)"}}},
       "paints": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/hex"}, "minItems": 1, "maxItems": 2}, "description": "[paint A, paint B] choices for tinted parts; [0] = default"},
       "tint": {"type": "array", "items": {"enum": [1, 2]}},
-      "tris": {"type": "integer"}
+      "tris": {"type": "integer"},
+      "made_of": {"type": "array", "items": {"type": "string"}, "description": "installed models the kit model is composed from (vehicle ids of vehicles/manifest.json, figure ids of chars.json; tools/compose/specs.json)"}
      }
     },
     "anim": {"type": "object", "additionalProperties": false, "properties": {

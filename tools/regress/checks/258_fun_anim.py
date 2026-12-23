@@ -114,7 +114,8 @@ _M = (" const o = G.me, Q = o.quaternion.constructor, V = o.position.constructor
 # at a stop (the reference's walk 32–39 cm, 12 m/s 56; main 34 / 46, now 3 / 2: pose.js's foot lock); the hips' height and
 # the lean at speed (the reference's hips at their standing height, leaning 9° / 11° / 11° at 4.7 / 12 / 9.3 m/s; main 5–7
 # % low, 7° / 6° / 5°); no bone over 45° in a frame (main: a run's shin flipped 176°; the reference's own feet pop 42–65°
-# at a run, ours 31–39 at 12 m/s): walking, running at 12 (fun mode) and at 9.3 (fun mode off).
+# at a run, ours 31–39 at 12 m/s): walking, running at 12 (fun mode), and with it off at 1.4, 5
+# and 7 m/s (owner 2026-12-23; leaning 2.5°, 9° and 10°, the stops' slide 9, 16 and 17 cm).
 _GAIT = ("(async () => { " + _H + _M +
          # (the slides are means over turns and stops started at different points of the stride: one alone varies 2–3×)
          " const turn1 = (run, key, ang, hold) => { fresh(p); if (run) k('keydown', 'Shift'); k('keydown', 'w'); go(hold); const f0 = R.at(-1).f, n0 = R.length; k('keyup', 'w'); k('keydown', key); go(1.2);"
@@ -147,7 +148,7 @@ CHECKS += [
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_GAIT),
          expect="(r => { const t = r.t; return t.w90[0] > 0.4 && t.w90[0] < 0.55 && t.w180[0] > 0.55 && t.w180[0] < 0.8 && t.r90[0] > 0.8 && t.r90[0] < 1.1 && t.r180[0] > 0.9 && t.r180[0] < 1.2"
                 " && Object.values(t).every((x) => x[1] < 6) && t.w180[2] <= 53 && r.walk.stop <= 32 && r.run.stop <= 56"
-                " && [r.walk, r.run, r.run9].every((x) => x.hip >= 0.965 && x.jump < 45) && r.walk.lean < -7.5 && r.walk.lean > -11 && r.run.lean < -9.5 && r.run.lean > -13.5 && r.run9.lean < -9 && r.run9.lean > -13; })(S.r)"
+                " && [r.walk, r.run, r.walk1, r.run5, r.run7].every((x) => x.hip >= 0.965 && x.jump < 45) && [r.walk1, r.run5, r.run7].every((x) => x.stop <= 32) && r.walk.lean < -7.5 && r.walk.lean > -11 && r.run.lean < -9.5 && r.run.lean > -13.5 && r.walk1.lean < -1 && r.walk1.lean > -5 && r.run5.lean < -7 && r.run5.lean > -12 && r.run7.lean < -8 && r.run7.lean > -13; })(S.r)"
                 " && (console.log('fun anim gait', JSON.stringify(S.r)), true) || (console.log(JSON.stringify(S.r)), false)"),
     dict(name="fun anim: in the air the bones move as calmly as the reference's (95th percentile per frame), and no bone jumps over 30° in a frame (45 on a wall run; jump, glider, wall run)",
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_AIRQ),

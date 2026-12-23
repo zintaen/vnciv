@@ -17,6 +17,8 @@
 // (character.move sets timeScale = speed / (clip speed × scale), the gait's stride then matches the ground).
 // Seated clips put the root on a seat anchor: vehicles' `seat` / `seat2` nodes, or the top centre of the kit's
 // stool_plastic (clip "sit", 0.30 m) on the ground.
+import { newFlow, restJoints, stepFlow, strapAttr, swayAttr, swayPatch, writeFlow } from "./world/cloth.js";
+import { WIND } from "./assets.js";
 import {
   AnimationMixer, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Euler, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
   Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, SkinnedMesh, Texture, Vector3, DoubleSide, TextureLoader,
@@ -306,6 +308,7 @@ function repaintable(m) {
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 repaint;\nvarying vec4 vRepaint;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRepaint = repaint;");
+    swayPatch(s);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vRepaint;")
       .replace("#include <map_fragment>", `#include <map_fragment>
       if (vRepaint.a > 2.5) diffuseColor.rgb *= vRepaint.rgb;
@@ -384,6 +387,7 @@ function texPatch(s, full, mode = "", packed = false, faceSet = null) {
   const SK = mode === "face" ? "tFace" : "tSkin", SKN = mode === "face" ? "tFaceN" : "tSkinN", ON = mode === "face" ? "uFace" : "uOn";
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + (packed ? VSH_PACKED : VSH))
     .replace("#include <begin_vertex>", `#include <begin_vertex>\n${packed ? "vMat = aTag.y; vFab = aTag.z;" : "vMat = mat; vFab = _fab;"} vUv2 = uv;`);
+  swayPatch(s);
   s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 ${s.fragmentShader.includes("uniform float uLamps;") ? "" : "uniform float uLamps;\n"}` + FSH)
     .replace("#include <color_fragment>", `#include <color_fragment>
@@ -440,6 +444,7 @@ function cardMaterial() {
     Object.assign(s.uniforms, TEX);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\n")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUv2 = uv;");
+    swayPatch(s);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\nuniform sampler2D tHair; uniform float uOn;\n")
       .replace("#include <alphatest_fragment>", `{ vec4 h = uOn > 0.5 ? texture2D(tHair, vUv2) : vec4(1.0, 1.0, 1.0, step(0.5, fract(vUv2.x * 40.0))); diffuseColor.rgb *= 0.62 + 0.3 * h.r; if (h.a < 0.42) discard; }`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
@@ -773,6 +778,7 @@ export function loadChars() {
     const mat = charMat(quality), plain = quality === "real"
       ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.08 })
       : new MeshLambertMaterial({ vertexColors: true });
+    plain.onBeforeCompile = swayPatch; plain.customProgramCacheKey = () => "props-sway";
     const vm = vehMaterials(quality);
     const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map(), partQuality: new Map(), charPbrMats: new Map() };
     const loadOne = (k) => glb(m.files[k].file).then((g) => ({ ok: true, k, g }), (e) => ({ ok: false, k, e }));
@@ -979,6 +985,8 @@ const faceCompatible = (fid, body, charId = "") => {
   return true;
 };
 
+const STRAP_Y = { hat_nonla: -0.06, hat_sunhat: -0.06 }; // m below the hat's own origin: what hangs lower is its strap or ribbon
+
 class Character {
   /** o: {paints: [A, B], skin: "#hex", hair: style (player bodies), hairColor: "#hex" | null, hat: prop id | null, glasses: prop id | null, faceId: id | null, faceSet: set | null, build: 0..2, lod: 0 | 1} */
   constructor(id, o = {}) {
@@ -989,6 +997,7 @@ class Character {
     this.build = o.build ?? null;
     if (this.build != null) this.object.scale.x *= BUILD[this.build] || 1;
     this.object.traverse((n) => { if (n.isSkinnedMesh) this.mesh = n; });
+    if (!this.lod) this.flow = newFlow();
     this.mesh.frustumCulled = false; // (clips move limbs outside the bind-pose bounds; the figure is small)
     this.mesh.material = (!this.mesh.userData?._embeddedPbr || L.quality === "clean") ? L.mat : (L.charPbrMats.get(this.id) || L.mat);
     this.meshes = [this.mesh];
@@ -1027,10 +1036,31 @@ class Character {
     return (!ha && !hb && !hs) ? g : painted(g, ha, hb, hs);
   }
 
+  /** A shared geometry of this figure with how far its cloth and hair can go (world/cloth.js), worked out once. */
+  loose(g) {
+    if (this.lod || g.attributes.sway) return g;
+    this._rest ??= restJoints(this.mesh.skeleton);
+    return swayAttr(g, this._rest.at, this._rest.names);
+  }
+
+  /** The air past this figure: the street's wind less its own speed (and its turn's), in its own frame (none in a car). */
+  air(dt) {
+    const e = this.object.matrixWorld.elements, q = this.flow, x = e[12], y = e[13], z = e[14], l = Math.hypot(e[8], e[10]) || 1, sx = e[8] / l, sz = e[10] / l; // (sx, sz: ahead)
+    let vx = 0, vy = 0, vz = 0, turn = 0;
+    if (q.at) {
+      vx = (x - q.at[0]) / dt; vy = (y - q.at[1]) / dt; vz = (z - q.at[2]) / dt; turn = Math.asin(Math.max(-1, Math.min(1, sx * q.at[4] - sz * q.at[3]))) / dt; // (rad/s to its left)
+      if (vx * vx + vy * vy + vz * vz > 3600) vx = vy = vz = turn = 0; // (put somewhere else)
+    }
+    q.at = [x, y, z, sx, sz];
+    const seat = this.name ? L.m.clips[this.name]?.seat : null, k = seat === "car" ? 0 : 1, w = WIND.street, d = WIND.uWindDir.value, ax = (d.x * w - vx) * k, az = (d.y * w - vz) * k;
+    stepFlow(q, [ax * sz - az * sx - Math.max(-4, Math.min(4, turn * 0.5)) * k, -vy * 0.6 * k, ax * sx + az * sz], dt);
+    writeFlow(this.mesh.skeleton, q);
+  }
+
   /** Repaint (paint A, paint B as #rrggbb; the skin tone stays unless given). */
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
-    const tplGeo = this.tpl().get(this.id).mesh.geometry;
+    const tplGeo = this.loose(this.tpl().get(this.id).mesh.geometry);
     this.mesh.geometry = !(this.mesh.userData?._embeddedPbr && L.quality !== "clean") ? painted(tplGeo, a, b, skin)
       : this._crowd ? tplGeo : repainted(tplGeo, [...this.spec.paints, this.spec.skin], [a, b, skin]); // (the locals wear their baked clothes)
     if (this.propObjs) for (const [p, o] of this.propObjs) {
@@ -1067,6 +1097,7 @@ class Character {
       return;
     }
     this.cardsKey = key;
+    this.loose(g);
     const h = new SkinnedMesh(this.hairColor ? hairTint(g, this.hairColor) : g, cardMaterial());
     h.bind(this.mesh.skeleton, this.mesh.bindMatrix);
     h.frustumCulled = false; h.castShadow = true;
@@ -1087,6 +1118,7 @@ class Character {
     if (this.hairMesh) { this.hairMesh.removeFromParent(); this.meshes = [this.mesh]; this.hairMesh = null; }
     const g = style && L.hair.get(`hair_${style}_${this.spec.body}`);
     if (!g) return;
+    this.loose(g);
     const h = new SkinnedMesh(this.hairColor ? hairTint(g, this.hairColor) : g, L.mat);
     h.bind(this.mesh.skeleton, this.mesh.bindMatrix);
     h.frustumCulled = false; h.castShadow = true;
@@ -1248,7 +1280,10 @@ class Character {
       if (!t || !L.m.props[p]) continue;
       const bone = this.object.getObjectByName(L.m.props[p].bone);
       if (!bone) continue;
-      const o = t.clone();
+      const strap = !this.lod && STRAP_Y[p] && this.mesh.skeleton, bi = strap ? strap.bones.indexOf(bone) : -1; // (a strap or ribbon that hangs moves in the wind: the hat skinned to the head bone)
+      if (bi >= 0) strapAttr(t.geometry, bi, STRAP_Y[p] / t.scale.y, 0.035 / t.scale.y);
+      const o = bi >= 0 ? new SkinnedMesh(t.geometry, L.plain) : t.clone();
+      if (bi >= 0) { o.name = t.name; o.userData = { ...t.userData }; o.castShadow = true; o.frustumCulled = false; o.position.copy(t.position); o.quaternion.copy(t.quaternion); o.scale.copy(t.scale); }
       o.geometry = this._propGeo(p, t.geometry, this.pa?.[0], this.pa?.[1], this.skin);
       if (L.m.props[p].bone === "head") { // hats and eyewear are made for the reference head: fit this body's height, width/depth & skull Z center
         const [dy, hs, dz = 0] = this.spec.hat_fit, top = L.m.rig.head_top - L.m.bones_rest.head[1];
@@ -1257,6 +1292,7 @@ class Character {
         o.position.y += top + dy - top * hs;
         o.position.z += zref + dz - zref * hs;
       }
+      if (bi >= 0) { o.updateMatrix(); o.bind(strap, new Matrix4().copy(strap.boneInverses[bi]).invert().multiply(o.matrix)); }
       bone.add(o); this.propObjs.set(p, o);
     }
     for (const [p, o] of this.propObjs) o.visible = want.has(p) && (!isHatProp(p) || this.hatVisible);
@@ -1282,6 +1318,7 @@ class Character {
     if (this.panelUndo) { for (const [o, q] of this.panelUndo) o.quaternion.copy(q); this.panelUndo = null; }
     if (this.undo) { for (const [o, q, y] of this.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } this.undo = null; }
     this.mixer.update(dt);
+    if (this.flow && dt > 0) this.air(dt);
     this.layer?.(this, dt); // (a runtime layer over the clips: the player's figure, live.js; it lists what it changed in this.undo)
     const m = this.mesh, d = m.morphTargetDictionary;
     if (d && m.morphTargetInfluences) {
@@ -1322,11 +1359,10 @@ class Character {
       const isAodai = this._panelIsAodai;
       const inCabin = !isAodai || seatKind === "car" || seatKind === "stool_plastic";
       const onCycle = seatKind === "motorbike";
-      const sp = inCabin ? 0 : Math.min(spRaw, 12.0);
+      const sp = inCabin ? 0 : Math.min(spRaw, 12.0), fl = this.flow?.f || [0, 0, 0], fs = Math.hypot(...fl), push = inCabin ? 0 : fs / (fs * fs + 30); // (the air past it: world/cloth.js; back > 0 blows the panels back)
+      const back = -fl[2] * push, across = fl[0] * push, gust = Math.min(1, fs * push);
       const tNow = this.mixer.time + (pos.x + pos.z) * 0.25;
-      const yawNow = this.object.rotation.y, dyaw = (inCabin || teleport || this.lastYaw == null) ? 0 : Math.atan2(Math.sin(yawNow - this.lastYaw), Math.cos(yawNow - this.lastYaw)) / Math.max(dt, 1e-4);
       this.lastPos = (this.lastPos || new Vector3()).copy(pos);
-      this.lastYaw = yawNow;
       let fwd = 0, bck = 0, shFwd = 0, shBck = 0;
       for (const [th, sh] of [[this._panelRig.tL, this._panelRig.sL], [this._panelRig.tR, this._panelRig.sR]]) {
         if (!th) continue;
@@ -1349,18 +1385,19 @@ class Character {
         if (teleport) { p.v *= 0.25; p.prev = null; }
         const baseA = isFront
           ? -Math.min(inCabin || onCycle || fwd > 0.75 ? 2.26 : 1.72, Math.max(0.06, fwd * 1.00 + (fwd > 0.7 || inCabin || onCycle ? 0.24 : 0.055)))
-          : Math.min(0.95, Math.max(onCycle ? 0.12 : 0.04, Math.max(bck * 0.94 + 0.04, bck > 0.25 ? shBck * 0.45 : 0)) + (inCabin ? 0 : Math.min(0.14, sp * 0.025)));
+          : onCycle ? 1.1 + Math.max(0, back) * 0.38 // (over the saddle behind, streaming at speed)
+          : Math.min(0.95, Math.max(0.04, Math.max(bck * 0.94 + 0.04, bck > 0.25 ? shBck * 0.45 : 0)) + (inCabin ? 0 : Math.min(0.14, sp * 0.025)));
         const w = (p.prev === null || inCabin) ? 0 : Math.max(-6, Math.min(6, (baseA - p.prev) / Math.max(dt, 1e-4)));
         p.prev = baseA;
         const phase = tNow + pi * 1.4;
-        const breeze = inCabin ? 0 : Math.sin(phase * 2.4) * 0.028 + Math.sin(phase * 4.8) * 0.014;
+        const breeze = inCabin ? 0 : (Math.sin(this.flow ? this.flow.ph + pi * 1.4 : phase) * 0.05 + Math.sin((this.flow ? this.flow.ph * 2 : phase) + pi) * 0.025) * gust;
         const target = inCabin ? 0 : isFront
-          ? (onCycle ? Math.sin(phase * 3.1) * Math.min(0.05, 0.01 + sp * 0.005) : -w * 0.022 + Math.min(0.20, sp * 0.048) + breeze * (0.45 + Math.min(0.55, sp * 0.12)))
-          : (-w * 0.018 + Math.min(0.18, sp * 0.036) + breeze * (0.40 + Math.min(0.45, sp * 0.10)));
+          ? (onCycle ? breeze : -w * 0.022 + back * 0.24 + breeze)
+          : (-w * 0.018 + Math.max(-0.05, back * 0.5) + breeze * 1.4);
         if (inCabin) { p.x = 0; p.v = 0; p.rz = 0; }
         else {
           p.v += (54 * (target - p.x) - 10 * p.v) * cdt;
-          p.x = Math.max(isFront ? -0.14 : -0.10, Math.min(isFront ? 0.24 : 0.22, p.x + p.v * cdt));
+          p.x = Math.max(isFront ? -0.14 : -0.10, Math.min(isFront ? 0.24 : 0.5, p.x + p.v * cdt));
           if (Math.abs(p.v) > 4) p.v = Math.sign(p.v) * 4;
         }
         let rotB;
@@ -1375,7 +1412,8 @@ class Character {
             rotB = Math.max(-0.22, Math.min(1.05, Math.min(rawB, maxWorld - baseA)));
           }
         } else {
-          if (bck > 0.25) {
+          if (onCycle) rotB = Math.max(-0.35, Math.min(0.25, p.x - 0.3));
+          else if (bck > 0.25) {
             const worldB = Math.min(1.38, Math.max(baseA * 0.55, shBck + 0.14) + p.x);
             rotB = Math.max(-0.55, Math.min(0.65, worldB - baseA));
           } else {
@@ -1384,7 +1422,7 @@ class Character {
             rotB = Math.max(-0.55, Math.min(0.35, worldB - baseA));
           }
         }
-        const targetZ = inCabin ? 0 : Math.max(-0.10, Math.min(0.10, dyaw * 0.02 + (Math.sin(phase * 2.9) * 0.020 + Math.cos(phase * 5.3) * 0.012) * (0.5 + Math.min(0.6, sp * 0.10))));
+        const targetZ = inCabin ? 0 : Math.max(-0.16, Math.min(0.16, across * 0.16 + breeze * 0.4)); // (its left: toward +x)
         if (!inCabin) p.rz += (targetZ - p.rz) * Math.min(1, cdt * 8);
         p.a.rotation.set(baseA, 0, 0);
         p.b.rotation.set(rotB, 0, p.rz);
@@ -2416,7 +2454,7 @@ export class Crowd {
     if (h.c.panelUndo) { for (const [o, q] of h.c.panelUndo) o.quaternion.copy(q); h.c.panelUndo = null; }
     if (h.c.panels?.length) for (const p of h.c.panels) { p.x = p.v = p.rz = 0; p.prev = null; }
     h.c.lastPos = null;
-    h.c.lastYaw = null;
+    h.c.flow = h.c.flow && newFlow();
     if (h.c.undo) { for (const [o, q, y] of h.c.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } h.c.undo = null; }
     h.c.layer = null;
     h.c.setForcedProp("prop_baton", false);

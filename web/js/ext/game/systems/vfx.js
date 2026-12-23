@@ -194,6 +194,7 @@ const LANTERN_PAL = [
 
 const SMOKE_VERT = `uniform float uTime;
 uniform float uWindStrength;
+uniform vec2 uWindDir;
 attribute vec4 aSeed;
 varying vec2 vUv;
 varying float vLife;
@@ -210,9 +211,9 @@ void main() {
   float rise = ph * 4.2;
   float drift = (0.28 + 0.55 * uWindStrength) * ph;
   vec3 center = anchor + vec3(
-    sin(uTime * 0.9 + aSeed.w * 12.0 + ph * 4.0) * 0.32 + drift * 0.6,
+    sin(uTime * 0.9 + aSeed.w * 12.0 + ph * 4.0) * 0.32 + drift * 0.7 * uWindDir.x,
     rise,
-    cos(uTime * 0.75 + aSeed.w * 9.0 + ph * 3.5) * 0.28 + drift * 0.35
+    cos(uTime * 0.75 + aSeed.w * 9.0 + ph * 3.5) * 0.28 + drift * 0.7 * uWindDir.y
   );
   float sz = (0.28 + 1.05 * ph) * step(0.005, vFade);
   vec3 right = normalize(vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x));
@@ -242,6 +243,7 @@ void main() {
 
 const FLAG_VERT = `uniform float uWindTime;
 uniform float uWindStrength;
+uniform vec2 uWindDir;
 attribute vec4 aFlag;
 varying vec2 vUv;
 varying float vKind;
@@ -253,9 +255,12 @@ void main() {
   vec3 p = position;
   float u = uv.x;
   float wave = sin(uWindTime * 5.4 - u * 6.8 + aFlag.y) * 0.14 + sin(uWindTime * 8.7 - u * 11.0 + aFlag.y * 1.7) * 0.05;
-  p.z += wave * u * (0.45 + 0.65 * uWindStrength);
-  p.y -= (1.0 - cos(u * 0.55)) * 0.08 * u;
-  vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+  // it streams from its pole the way the wind blows (every tree's and garment's wind) and hangs down in a calm
+  float th = 1.3 * (1.0 - smoothstep(0.03, 0.65, uWindStrength));
+  vec3 d = vec3(uWindDir.x * cos(th), -sin(th), uWindDir.y * cos(th));
+  vec3 wp = (modelMatrix * instanceMatrix * vec4(0.0, p.y, 0.0, 1.0)).xyz + d * p.x + vec3(-uWindDir.y, 0.0, uWindDir.x) * wave * u * (0.25 + 0.85 * uWindStrength);
+  wp.y -= (1.0 - cos(u * 0.55)) * 0.08 * u;
+  vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -272,7 +277,7 @@ float star5(vec2 p, float r) {
   p -= 2.0 * max(dot(k2, p), 0.0) * k2;
   p.x = abs(p.x);
   p.y -= r;
-  vec2 ba = vec2(-0.309016994, 0.951056516) * 0.381966 - vec2(0.0, 1.0);
+  vec2 ba = vec2(0.587785252, 0.809016994) * 0.381966 - vec2(0.0, 1.0);
   float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
   return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
 }
@@ -280,7 +285,7 @@ void main() {
   vec3 c;
   if (vKind < 0.5) {
     vec2 sp = (vUv - vec2(0.5, 0.5)) * vec2(1.5, 1.0);
-    float s = smoothstep(0.02, -0.015, star5(vec2(sp.x, -sp.y), 0.22));
+    float s = smoothstep(0.02, -0.015, star5(sp, 0.3));
     c = mix(vec3(0.84, 0.11, 0.09), vec3(1.0, 0.82, 0.08), s);
   } else {
     float band = floor(clamp(vUv.y, 0.0, 0.999) * 5.0);
@@ -307,13 +312,13 @@ export function flagCloth(flagList, surf) {
   const aFlag = new Float32Array(flagList.length * 4), M4 = new Matrix4(), P3 = new Vector3(), Q4 = new Quaternion(), S3 = new Vector3();
   const mat = preserveGm(new ShaderMaterial({
     userData: { gm: { kind: "vfx_flag", uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength } },
-    uniforms: UniformsUtils.merge([UniformsLib.fog, { uWindTime: { value: 0 }, uWindStrength: { value: 1 } }]),
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { uWindTime: { value: 0 }, uWindStrength: { value: 1 }, uWindDir: { value: null } }]),
     vertexShader: FLAG_VERT,
     fragmentShader: FLAG_FRAG,
     side: DoubleSide,
     fog: true,
   }));
-  Object.assign(mat.uniforms, { uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength });
+  Object.assign(mat.uniforms, { uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength, uWindDir: WIND.uWindDir });
   const im = new InstancedMesh(geo, mat, flagList.length);
   im.frustumCulled = false;
 
@@ -532,14 +537,14 @@ register("scene", { id: "vfx", order: 978, build(w) {
     const seed = new Float32Array(total * 4);
     const mat = preserveGm(new ShaderMaterial({
       userData: { gm: { kind: "vfx_smoke", uTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength } },
-      uniforms: UniformsUtils.merge([UniformsLib.fog, { uTime: { value: 0 }, uWindStrength: { value: 1 } }]),
+      uniforms: UniformsUtils.merge([UniformsLib.fog, { uTime: { value: 0 }, uWindStrength: { value: 1 }, uWindDir: { value: null } }]),
       vertexShader: SMOKE_VERT,
       fragmentShader: SMOKE_FRAG,
       transparent: true,
       depthWrite: false,
       fog: true,
     }));
-    Object.assign(mat.uniforms, { uTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength });
+    Object.assign(mat.uniforms, { uTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength, uWindDir: WIND.uWindDir });
     const im = new InstancedMesh(geo, mat, total);
     im.frustumCulled = false;
     im.renderOrder = 4;

@@ -32,6 +32,7 @@ import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, n
 import { settings, MOVE } from "./mode/settings.js";
 import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
+import { setWind } from "./world/cloth.js";
 import { registered } from "./registry.js";
 import { isSoftwareGpu, rendererName } from "./look/tier.js";
 import { mapillaryCreditHtml } from "./world/mapillary.js";
@@ -1017,6 +1018,7 @@ class Session {
     const w = worldAt(now, C.origin, docs);
     this.clock = w;
     const wx = freshWeather(w.weather); // missing or stale (core/clock.js): the neutral sky, no rain
+    setWind(wx);
     this.world.setWeather({ rain: this.rainFix ?? (wx ? rainLevel(wx.mm) : 0), cloud: wx?.cloud ?? 0 });
     if (w.rice) { this.stream?.setColors?.({ 2: STAGE_COLOR[w.rice.stage] }); this.stream?.setStage?.(w.rice.stage); }
     this.world.renderer.setClearColor(this.world.scene.background);

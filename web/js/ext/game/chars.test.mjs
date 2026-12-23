@@ -610,7 +610,7 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
         c.update(0.016);
         assert.ok(Number.isFinite(fF.rotation.x) && fF.rotation.x <= 0.1 && fF.rotation.x >= -2.30, `${id}/${clip}@${i} flap_F bounded (${fF.rotation.x})`);
         assert.ok(Number.isFinite(fF2.rotation.x) && fF2.rotation.x >= -0.25 && fF2.rotation.x <= 2.15, `${id}/${clip}@${i} flap_F2 bounded (${fF2.rotation.x})`);
-        assert.ok(Number.isFinite(fB.rotation.x) && fB.rotation.x >= -0.05 && fB.rotation.x <= 1.05, `${id}/${clip}@${i} flap_B bounded (${fB.rotation.x})`);
+        assert.ok(Number.isFinite(fB.rotation.x) && fB.rotation.x >= -0.05 && fB.rotation.x <= (clip === "ride" || clip === "pillion" ? 1.5 : 1.05), `${id}/${clip}@${i} flap_B bounded (${fB.rotation.x})`);
         assert.ok(Number.isFinite(fB2.rotation.x) && fB2.rotation.x >= -0.60 && fB2.rotation.x <= 0.70, `${id}/${clip}@${i} flap_B2 bounded (${fB2.rotation.x})`);
         assert.ok(Math.abs(fF2.rotation.z) <= 0.12 && Math.abs(fB2.rotation.z) <= 0.12, `${id}/${clip}@${i} roll bounded`);
       }
@@ -621,7 +621,7 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
     c.dispose();
   }
 
-  // Crowd pool reuse: release() clears panelUndo/panels/lastPos/lastYaw cleanly before respawn
+  // Crowd pool reuse: release() clears panelUndo/panels/lastPos/flow cleanly before respawn
   const crowdP = new C.Crowd(new Group(), { near: 4, nearR: 30, farR: 80 });
   const h = crowdP.add({ char: "aodai", x: 0, z: 0, yaw: 0, speed: 3.5 });
   for (let i = 0; i < 60; i++) { h.z += 3.5 * 0.016; crowdP.update(0.016, new Vector3(0, 1.6, h.z + 1)); }
@@ -630,7 +630,7 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
   crowdP.release(h);
   assert.equal(h.c, null);
   assert.equal(prevChar.lastPos, null, "Crowd.release clears lastPos");
-  assert.equal(prevChar.lastYaw, null, "Crowd.release clears lastYaw");
+  assert.ok(prevChar.flow.f.every((v) => v === 0) && !prevChar.flow.at, "Crowd.release clears the air flow");
   assert.equal(prevChar.panelUndo, null, "Crowd.release clears panelUndo");
   for (const p of prevChar.panels) assert.ok(p.x === 0 && p.v === 0 && p.rz === 0 && p.prev === null, "Crowd.release resets panel spring state");
   crowdP.dispose();

@@ -14,7 +14,8 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { deckLift, densify } from "./landmarks.js";
 import { detectOsmBridges, BRIDGE_SIDEWALK } from "./world/bridges.js";
-import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
+import { kitInfo, onLevels, lodRest } from "./assets.js";
+import { blow } from "./world/cloth.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome, disposeFacadeCache } from "./world/materials.js";
 export { disposeFacadeCache };
@@ -252,7 +253,7 @@ export async function buildWorld(C, opts) {
   }
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
   function draw(focus = 16) {
-    WIND.uWindTime.value = performance.now() / 1000; // (the plants' sway: assets.js WIND)
+    blow(performance.now() / 1000); // (the wind: plants, flags, clothes; world/cloth.js)
     lodRest(camera); // (the LOD dither settles while the camera rests)
     for (const x of on("draw")) x.draw(w);
     // the shadow map every second frame (15 Hz at the loop's 30): the sun does not move and the map keeps its own

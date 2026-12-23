@@ -71,6 +71,23 @@ _PROPS = "(async () => {" + _LIB + r"""
   return out;
 })()"""
 
+_CLOTH = "(async () => {" + _LIB + r"""
+  const CL = await import('/js/ext/game/world/cloth.js'), A = await import('/js/ext/game/assets.js'), out = {};
+  if (L.car) L.eject(G.me); await run(4); const me = L.me || G.me?.char, wind = (ws, wd) => { CL.setWind({ ws, wd }); CL.blow(0); }; // (blow: once a frame when drawn; the steps here do not draw)
+  const c = [...(await import('/js/ext/game/chars.js')).liveChars()].filter((q) => q.flow && q.mesh.geometry.attributes.sway && q.object.parent).sort((a, b) => { const d = (q) => Math.hypot(q.object.matrixWorld.elements[12] - G.px, q.object.matrixWorld.elements[14] + G.py); return d(a) - d(b); })[0];
+  if (!c) return { none: true };
+  const local = () => c.flow.f.map((v) => +v.toFixed(2)), sk = c.mesh.skeleton, last = () => [...sk.boneMatrices.slice(-4, -1)].map((v) => +v.toFixed(2));
+  // standing in a wind from the north: the flow is the street's wind, turned into the figure's frame
+  wind(36, 0); await run(90); out.stand = local(); out.want = A.WIND.street; G.render(); out.dir = [A.WIND.uWindDir.value.x, A.WIND.uWindDir.value.y]; out.same = Math.hypot(...last().map((v, i) => v - local()[i])) < 0.02;
+  // running in a calm: the flow comes from ahead
+  wind(0, 0); await run(60); out.calm = Math.hypot(...local()); G.yaw = 0; key('keydown'); for (let i = 0; i < 90; i++) { tick(); if (i % 10 === 9) await T(5); } out.run = local(); key('keyup');
+  // the flags, the trees and the clothes share one wind
+  const V = await import('/js/ext/game/systems/vfx.js'), f = V.flagCloth([{ x: G.px, y: G.py, kind: 0, h: 4, yaw: 0 }], W.surface);
+  out.one = f.im.material.uniforms.uWindDir === A.WIND.uWindDir && f.im.material.uniforms.uWindStrength === A.WIND.uWindStrength; f.geos.forEach((g) => g.dispose()); f.mats.forEach((m) => m.dispose());
+  let hang = 0; W.scene.traverse((o) => { if (o.geometry?.attributes.hang) hang++; }); out.hang = hang; CL.setWind(null);
+  return out;
+})()"""
+
 CHECKS = [
     dict(
         name="crash3d: a crashed vehicle is dented, scratched, cracked and dark where it was hit, sheds parts, on its own geometry; the repair shop gives it all back",
@@ -94,6 +111,17 @@ CHECKS = [
         steps=_LOAD + [("save", "r", _PROPS)] + _END,
         expect=(
             "S.r && S.r.light?.moved && S.r.light.free && S.r.light.v > 6 && S.r.post?.moved && S.r.post.down && S.r.bikes?.bikes > 0 && S.r.was > 0 && S.r.left === 0 && S.r.back"
+            " || (console.log(JSON.stringify(S.r)), false)"
+        ),
+    ),
+    dict(
+        name="crash3d: clothes follow the wearer and the weather's one wind: a figure standing feels the street's wind, one running the air from ahead; flags, trees and awnings share it",
+        url="#game=hn",
+        ready="!!window.__app",
+        init=_INIT,
+        steps=_LOAD + [("save", "r", _CLOTH)] + _END,
+        expect=(
+            "S.r && S.r.same && Math.abs(Math.hypot(...S.r.stand) - S.r.want) < 1 && S.r.want > 3 && S.r.dir[1] > 0.99 && S.r.calm < 0.6 && S.r.run[2] < -1 && Math.abs(S.r.run[0]) < 0.8 && S.r.one && S.r.hang > 0"
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),

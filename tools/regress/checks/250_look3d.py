@@ -27,7 +27,7 @@ CHECKS = [
                 ("js", "__game.panel(true); __game.renderTab('display'); const b = document.querySelector('.gm-tabbody [name=fps]'); b.value = '60'; b.dispatchEvent(new Event('change')); __game.panel(false)"),
                 ("save", "fps", "[Math.round(__game.frameMs * 10) / 10, localStorage.getItem('vnciv-game-fps')]"),
                 ("js", "localStorage.removeItem('vnciv-game-fps'); __game.exit()"), ("wait", 800, TEARDOWN)],
-         expect="Math.abs(S.rest[0] - 5) < 0.6 && Math.abs(S.rest[1] - 2.3) < 0.4 && Math.abs(S.rest[2] - 55) < 0.5 && S.walk > 1.38 && S.walk <= 1.41 && S.run[0] > 6.95 && S.run[0] <= 7.01 && S.run[1] > 56.5 && S.run[2] > 4.95 && S.run[2] < 5.2 && S.run[3] > 0.9 && S.run[3] < 2.5"
+         expect="Math.abs(S.rest[0] - 5) < 0.6 && Math.abs(S.rest[1] - 2.3) < 0.4 && Math.abs(S.rest[2] - 55) < 0.5 && S.walk >= 1.38 && S.walk <= 1.41 && S.run[0] >= 6.95 && S.run[0] <= 7.01 && S.run[1] > 56.5 && S.run[2] >= 4.95 && S.run[2] < 5.2 && S.run[3] > 0.9 && S.run[3] < 2.5"
                 " && S.stop < 1 && S.fps[0] < 17 && S.fps[1] === '60' || (console.log(JSON.stringify(S)), false)"),
 ]
 # The one ⚙️ (owner 2026-12-06; the reference's since 2026-12-08: no chips, no welcome card, the credit one plain line

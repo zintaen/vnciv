@@ -335,6 +335,7 @@ export async function buildWorld(C, opts) {
    *  traffic: those are bodies with a mass, hit and pushed (drive/crash.js), not walls. */
   const solidStill = (x, y, r, skip = null, z = 0, swim = false) => (swim ? walls : walk.hit)(x, y, r) || !!w.sp?.occ?.hit(x, y, r, (k) => k !== skip && k !== "parked" && (z < 1.2 || k === "street")) ||
     (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r));
+  w.solidStill = solidStill; // (the animals' way out: systems/animals.js)
   /** Fun mode: solid at height z (m above the ground) for a body standing there: a building whose roof is above z + 0.5
    *  (a lower one is stepped onto), the ground's things below 8 m (no heights kept for trunks, posts and stalls: a cap
    *  over the tallest lamp post), the walkers below 2 m; water is never solid (the player swims). */

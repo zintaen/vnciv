@@ -513,7 +513,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     const A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB;
     let n = 0;
     return {
-      m, ok: () => n < cap, reset() { n = 0; },
+      m, ok: () => n < cap, at: () => n, reset() { n = 0; },
       put(mx, pa) { // (none beyond 0.6 × FAR_R of the camera or outside the view wedge: people and vehicles are dots there)
         const dx = mx.elements[12] - camera.position.x, dz = mx.elements[14] - camera.position.z, d = Math.hypot(dx, dz);
         if (d > w.FAR_R * 0.6 || !inWedge(dx, dz, d)) return;

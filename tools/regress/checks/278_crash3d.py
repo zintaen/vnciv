@@ -88,6 +88,26 @@ _CLOTH = "(async () => {" + _LIB + r"""
   return out;
 })()"""
 
+_ANIMALS = "(async () => {" + _LIB + r"""
+  if (L.car) L.eject(G.me); G.setHour(10); const A = () => W.life().animals; for (let i = 0; i < 150 && !A().some((o) => o.pose); i++) { G.render(); await run(2); await T(200); }
+  let t = (Date.now() / 1000) % 86400; const adv = () => W.tick((t += 1 / 30)), out = {};
+  // somebody walks up to a bird (a vehicle drives at a dog or a hen): [how far it went, how high, the nearest it came, back at its stroll]
+  const meet = async (slot, car) => {
+    const o = A().filter((q) => q.slot === slot && q.pose && !q.st && !q.p && !/^cat/.test(q.kind)).sort((a, b) => Math.hypot(a.x - G.px, a.y - G.py) - Math.hypot(b.x - G.px, b.y - G.py))[0]; if (!o) return null;
+    const [x, y] = o.pose; let a = 0; for (let j = 0; j < 16; j++) { a = j / 2.55; let ok = true; for (let r = 0.5; r < 7 && ok; r += 0.5) ok = !W.solidStill(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.4); if (ok) break; }
+    const c = Math.cos(a), s = Math.sin(a); W.setRide(null); W.view(x + c * 40, y + s * 40, 0, true); adv(); let far = 0, up = 0, near = 99, went = false; const N = car ? 150 : 210;
+    for (let i = 0; i < N; i++) {
+      const d = car ? 24 - i * 0.3 : Math.max(1.2, 12 - i * 0.05), px = x + c * d, py = y + s * d; if (car) W.setRide({ x: px, y: py, h: a + Math.PI, len: 4.4, w: 1.8 }); else W.view(px, py, 0); adv();
+      const X = o.pose[0], Y = o.pose[1]; far = Math.max(far, Math.hypot(X - x, Y - y)); up = Math.max(up, o.st?.z || 0); went ||= o.st?.mode === "go";
+      if (car) near = Math.min(near, Math.hypot(Math.max(0, Math.abs((X - px) * c + (Y - py) * s) - 2.2), Math.max(0, Math.abs(-(X - px) * s + (Y - py) * c) - 0.9))); if (i % 30 === 29) await T(5);
+    }
+    W.setRide(null); W.view(x + c * 90, y + s * 90, 0); for (let i = 0; i < 2400 && o.st; i++) { adv(); if (i % 200 === 199) await T(5); }
+    return { kind: o.kind, far, up, near, went, back: !o.st, calm: A().filter((q) => q.st).length };
+  };
+  out.bird = await meet('egret', false); out.dog = await meet('dog', true); out.hen = await meet('chicken', true); W.view(G.px, G.py, 0, true);
+  return out;
+})()"""
+
 CHECKS = [
     dict(
         name="crash3d: a crashed vehicle is dented, scratched, cracked and dark where it was hit, sheds parts, on its own geometry; the repair shop gives it all back",
@@ -122,6 +142,17 @@ CHECKS = [
         steps=_LOAD + [("save", "r", _CLOTH)] + _END,
         expect=(
             "S.r && S.r.same && Math.abs(Math.hypot(...S.r.stand) - S.r.want) < 1 && S.r.want > 3 && S.r.dir[1] > 0.99 && S.r.calm < 0.6 && S.r.run[2] < -1 && Math.abs(S.r.run[0]) < 0.8 && S.r.one && S.r.hang > 0"
+            " || (console.log(JSON.stringify(S.r)), false)"
+        ),
+    ),
+    dict(
+        name="crash3d: animals mind what comes: a bird takes off when somebody walks up and lands again, a dog and a hen get out of a car's way and go back",
+        url="#game=hue",
+        ready="!!window.__app",
+        init=_INIT.replace("city: 'hn'", "city: 'hue'"),
+        steps=_LOAD + [("save", "r", _ANIMALS)] + _END,
+        expect=(
+            "S.r?.bird?.went && S.r.bird.up > 5 && S.r.bird.back && [S.r.dog, S.r.hen].every((q) => q && q.went && q.near > 0.05 && q.far > 1 && q.back)"
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),

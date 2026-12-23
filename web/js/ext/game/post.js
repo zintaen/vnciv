@@ -369,6 +369,7 @@ export function postChain(renderer) {
   let thr = 2.05, aoOn = true, bloomK = 1, nf = 0, df = 0, aoW = 1, aoH = 1;
   let drsScale = 1, lastSizeW = 0, lastSizeH = 0;
   return {
+    target: sceneRT,
     /** The look (look/shade.js): ao on/off, dof strength, tilt = the miniature's top/bottom blur, bloom
      * scale, vignette. Values left out are kept. */
     setFx({ ao, dof, tilt, bloom, vignette } = {}) {

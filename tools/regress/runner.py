@@ -115,6 +115,8 @@ CHECK_SCOPE = {
     "272_living3d.py": "3d",
     "275_release_pillars.py": "both",
     "278_crash3d.py": "3d",
+    "278_seethrough3d.py": "3d",
+    "279_resize3d.py": "3d",
     "277_travel_route.py": "3d",
 }
 

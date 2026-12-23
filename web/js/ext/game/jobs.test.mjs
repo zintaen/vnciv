@@ -123,4 +123,16 @@ const mockScene = {
 assert.equal(typeof J.formatVnd, "function");
 assert.match(J.formatVnd(45000), /45[.,]000 VNĐ/);
 
+// 5. a landmark off the road (a tower in its lake, a hall inside its walls): the stop is on the nearest road, under its name
+{
+  const C = { roads: [[2, 0, 0, 400, 0]], landmarks: [{ name: "Tháp Rùa", x: 120, y: 90 }] };
+  assert.deepEqual(J.atRoad(C, 120, 90), { x: 120, y: 0 });
+  assert.deepEqual(J.atRoad(null, 3, 4), { x: 3, y: 4 });
+  for (const kind of J.JOB_KINDS) {
+    const o = J.buildJobOffer(kind, { C, px: 10, py: 2, now: 0 });
+    for (const p of [o.pickup, o.dropoff, ...(o.waypoints || [])]) assert.equal(p.y, 0, `${kind}: ${p.label} on the road`);
+  }
+  assert.equal(J.buildJobOffer("xe_om", { C, px: 10, py: 2 }).dropoff.label, "Tháp Rùa");
+}
+
 console.log("jobs ok");

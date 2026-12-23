@@ -686,6 +686,11 @@ def assign_6panel_uvs(verts: np.ndarray, tris: np.ndarray, lo: np.ndarray | None
         tri_depth[sel] = dc
         z_ref = _depth_sample_min(zbufs[vn], uc, vc)
         occluded = (dc > z_ref + occ_tol) | (z_ref >= 1e5)
+        if max_span > 5.0:
+            # A truck's box above its cab, only partly covered, would share the texels of the windscreen in front of it
+            uk, vk, dk, _ = _view_coords_and_depth(verts[tris[sel]], lo, hi, vn)
+            z_k = _depth_sample_min(zbufs[vn], uk.ravel(), vk.ravel()).reshape(uk.shape)
+            occluded |= ((dk > z_k + 0.60) & (z_k < 1e5)).any(axis=1)
         sel_idx = np.where(sel)[0]
         chart_idx[sel_idx[occluded]] = 6
 
@@ -960,9 +965,10 @@ def _white_panel_share(rgba) -> float:
     return float((fg & (mn > 0.70) & (mx - mn < 0.10)).sum() / max(1, fg.sum()))
 
 
-def _nearest_seen_rgb(pts: np.ndarray, nrms: np.ndarray, rgb: np.ndarray, seen: np.ndarray, want: np.ndarray) -> np.ndarray:
+def _nearest_seen_rgb(pts: np.ndarray, nrms: np.ndarray, rgb: np.ndarray, seen: np.ndarray, want: np.ndarray, walls: bool = False) -> np.ndarray:
     """Colour of the closest surface the sheet shows, for the texels in `want`: first of walls lying the same way, over
-    growing boxes, averaged over four shifted grids so that the boxes leave no edges."""
+    growing boxes, averaged over four shifted grids so that the boxes leave no edges. `walls`: large flat sides (a truck's
+    box) go on with their own plane's colour before anything else that is near."""
     src, dst = np.where(seen)[0], np.where(want)[0]
     if len(src) > 400000:
         src = src[:: len(src) // 400000 + 1]
@@ -970,16 +976,23 @@ def _nearest_seen_rgb(pts: np.ndarray, nrms: np.ndarray, rgb: np.ndarray, seen: 
     if not len(src) or not len(dst):
         return out
     axis = np.abs(nrms).argmax(axis=1)
+    side = axis * 2 + (nrms[np.arange(len(nrms)), axis] > 0)
+    steps = [(0.04, True), (0.08, True), (0.16, True), (0.32, True), (0.32, False), (0.7, True), (1.5, False), (50.0, False)]
+    if walls:
+        steps[1:1] = [(0.5, "wall"), (1.2, "wall"), (3.0, "wall")]
     total = np.zeros(len(dst), dtype=np.float32)
     for shift in ((0.0, 0.0, 0.0), (0.5, 0.5, 0.0), (0.5, 0.0, 0.5), (0.0, 0.5, 0.5)):
         todo = np.ones(len(dst), dtype=bool)
-        for box, same_way in ((0.04, True), (0.08, True), (0.16, True), (0.32, True), (0.32, False), (0.7, True), (1.5, False), (50.0, False)):
+        for box, same_way in steps:
             q = np.where(todo)[0]
             if not len(q):
                 break
             both = np.concatenate([src, dst[q]])
-            cell = np.floor(pts[both] / box + np.array(shift)).astype(np.int64) + 5000
-            key = ((cell[:, 0] * 10007 + cell[:, 1]) * 10007 + cell[:, 2]) * 3 + (axis[both] if same_way else 0)
+            size = np.full((len(both), 3), box, dtype=np.float32)
+            if same_way == "wall":
+                size[np.arange(len(both)), axis[both]] = 0.15
+            cell = np.floor(pts[both] / size + np.array(shift)).astype(np.int64) + 5000
+            key = ((cell[:, 0] * 10007 + cell[:, 1]) * 10007 + cell[:, 2]) * 6 + (side[both] if same_way == "wall" else axis[both] if same_way else 0)
             _, inv = np.unique(key, return_inverse=True)
             inv = inv.ravel()
             i_src, i_dst = inv[: len(src)], inv[len(src) :]
@@ -1342,7 +1355,8 @@ def project_vehicle_6view(
     fallback_rgb = np.where((has_soft_any & (~is_genuine_underbody) & allow_soft_fb)[:, None], soft_samp, fallback_rgb)
     fallback_rgb = np.where((is_soft_dark_trim & (~is_genuine_underbody))[:, None], soft_samp, fallback_rgb)
     crevice_h = 0.38 if is_white_body else 0.55
-    crevice_dark = is_crevice_uv & (pts[:, 1] < lo[1] + crevice_h * h_span) & (is_soft_dark_trim | (nrms[:, 1] < -0.35))
+    own_soft = ~(behind & is_heavy_commercial)  # behind a truck's cab the sheet shows the cab's dark windscreen, not this wall
+    crevice_dark = is_crevice_uv & (pts[:, 1] < lo[1] + crevice_h * h_span) & ((is_soft_dark_trim & own_soft) | (nrms[:, 1] < -0.35))
     fallback_rgb = np.where(crevice_dark[:, None], under_c, fallback_rgb)
 
     pb_alb_pix = None
@@ -1473,7 +1487,7 @@ def project_vehicle_6view(
     if unseen.any() and (acc_w > 0.30).any():
         # No view shows this patch (box front behind the cab, inside of a crate): go on with the colour of what lies next
         # to it. PaintPBR invents colours there, so it only keeps its say where it nearly agrees
-        near = _nearest_seen_rgb(pts, nrms, ortho_rgb, acc_w > 0.30, unseen)
+        near = _nearest_seen_rgb(pts, nrms, ortho_rgb, acc_w > 0.30, unseen, walls=is_heavy_commercial)
         odd = np.linalg.norm(fallback_rgb[unseen] - near, axis=1) > 0.16
         fallback_rgb[unseen] = np.where(odd[:, None], near, fallback_rgb[unseen])
     blended_rgb = blend_primary * ortho_rgb + (1.0 - blend_primary) * fallback_rgb

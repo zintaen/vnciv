@@ -4272,15 +4272,19 @@ def _build_moto_standard_retro(B, sp):
                     mirror_body="plastic_black" if is_modern_retro else "chrome",
                     moto=True, hyd_clutch=True)
     lamp_shell = "paint" if (not is_cruiser and not is_modern_retro) else "chrome"
-    if is_sq:
+    ai_head = st_spec.get("ai_head")  # the AI body brings its own headlight: add the glowing lens only
+    if ai_head:
+        st.add(cyl(0.055, 0.055, 0.010, 10), "glass_lamp", M(0.0, head_y + 0.02, head_z + 0.13, pi / 2))
+    elif is_sq:
         _add_rect_lamp(st, 0.0, head_y + 0.03, head_z + 0.09, w=0.135, h=0.086, d=0.072,
                        shell_mat=lamp_shell, )
     else:
         _add_round_lamp(st, 0.0, head_y + 0.02, head_z + 0.095, r=0.068 if not is_mini else 0.052,
                         depth=0.088, shell_mat=lamp_shell, led=(vid == "yamaha_xsr"))
-    _add_cockpit_cluster(st, 0.0, head_y + 0.09, head_z + 0.03,
+    _add_cockpit_cluster(st, 0.0, head_y + (0.05 if ai_head else 0.09), head_z + 0.03,
                          style="single_bullet" if (is_cruiser or is_mini) else "twin_bullet", pitch=-0.48)
-    _add_turn_signals(st, 0.118, head_y + 0.02, head_z + 0.075, style="stalk_round")
+    if not ai_head:
+        _add_turn_signals(st, 0.118, head_y + 0.02, head_z + 0.075, style="stalk_round")
     if st_spec.get("windscreen"):
         ws_top = _clamp(H - 0.02, gy + 0.12, gy + 0.28)
         _add_raked_windscreen(
@@ -4956,15 +4960,18 @@ def _build_moto_sport_adv(B, sp):
             for sx in (1, -1):
                 b.add(box(0.098, shroud_h, 0.20), "paint",
                       M(sx * 0.128, sh - 0.03, head_z - 0.08, -0.25), tint=1, bev=0.008)
-        if st_spec.get("round_head"):
+        if st_spec.get("ai_head"):
+            st.add(cyl(0.055, 0.055, 0.010, 10), "led_drl", M(0.0, head_y + 0.01, head_z + 0.13, pi / 2))
+        elif st_spec.get("round_head"):
             _add_round_lamp(st, 0.0, head_y + 0.01, head_z + 0.10, r=0.070, depth=0.088, shell_mat="chrome", led=(vid == "honda_cb"))
         else:
             _add_rect_lamp(st, 0.0, head_y + 0.01, head_z + 0.105, w=0.14, h=0.082, d=0.068, shell_mat="plastic_black", led=True)
             st.add(box(0.16, 0.11, 0.05), "paint", M(0, head_y + 0.03, head_z + 0.08, -0.35), tint=1, bev=0.006)
         _add_cockpit_cluster(st, 0.0, gy + 0.02, gz + 0.045,
                              style="twin_bullet" if st_spec.get("round_head") else "tft_sport", pitch=-0.54)
-        _add_turn_signals(st, 0.135, head_y + 0.01, head_z + 0.08,
-                          style="stalk_round" if st_spec.get("round_head") else "stalk_sport")
+        if not st_spec.get("ai_head"):
+            _add_turn_signals(st, 0.135, head_y + 0.01, head_z + 0.08,
+                              style="stalk_round" if st_spec.get("round_head") else "stalk_sport")
 
     pipes = (-1, 1) if st_spec.get("twin_pipe") else (-1,)
     for sx in pipes:

@@ -2606,7 +2606,9 @@ def build_2w_photoreal(
     # Refine 3D yaw/roll/X symmetry on upper 2W fairing/spine before wheelbase & blob cuts
     refine_symmetry_pose(fitted_tj, L_m, W_m, H_m, fit_params, vehicle_kind="2w")
 
-    build_2w(B, sp)
+    style_2w = sp.get("style") or {}
+    is_bare_moto = sp.get("builder") == "moto_standard_retro" or bool(style_2w.get("naked"))
+    build_2w(B, {**sp, "style": {**style_2w, "ai_head": True}} if is_bare_moto else sp)
     wf = next(w for w in B.wheels if w["name"] == "wheel_f")
     wr = next(w for w in B.wheels if w["name"] == "wheel_r")
     wf_pos, wf_r = wf["pos"], wf["r"]
@@ -2676,7 +2678,9 @@ def build_2w_photoreal(
     is_steel_sc = is_scooter and not is_modern_sc
     is_moto_tank = builder_2w in ("moto_sport_adv", "moto_standard_retro")
     is_underbone = builder_2w == "underbone_cub_wave"
-    keep_ai_head = (is_modern_sc or is_underbone) and not has_windscreen
+    # Classic Vespa and Lambretta: their wide shield reaches the bars, so the procedural head stays there
+    is_classic_steel = is_steel_sc and vid.startswith(("moto_vespa_", "moto_lambretta_"))
+    keep_ai_head = (is_underbone or (is_scooter and not is_classic_steel)) and not has_windscreen
     grip_lo_y = steer_pos.y + 0.62
     grip_z_med = float(wf_pos[2]) - 0.35
     st_pre = B.parts.get("steer")
@@ -2786,6 +2790,28 @@ def build_2w_photoreal(
 
     # Strip protruding bare upper fork/stem quads on enclosed scooters & bridge steering-stem gap cleanly on classic cubs/bikes
     st_asset = B.parts.get("steer")
+    # The headlamp lens is what glows at night: keep it as a small bulb set into the sheet's own headlight
+    bulb = {i for fi, face in enumerate(st_asset.F) if fi < len(st_asset.flamp) and st_asset.flamp[fi] == 1 for i in face} if (keep_ai_head or is_bare_moto) and st_asset else set()
+    if bulb:
+        ids = sorted(bulb)
+        sv_chk = np.array(st_asset.V, dtype=np.float32)
+        gz_med = grip_z_med
+        ctr = sv_chk[ids].mean(axis=0) - np.array([0.0, 0.035, 0.0])  # the sheets draw the headlight lower than the old box head
+        dy_b = 0.035
+        if is_bare_moto:  # a bare headlight is the foremost point under the bars
+            band = post_tj[(np.abs(post_tj[:, 0]) < 0.05) & (post_tj[:, 1] > ctr[1] - 0.22) & (post_tj[:, 1] < ctr[1] + 0.05)]
+            if len(band):
+                y_l = float(band[np.argmax(band[:, 2]), 1])
+                dy_b += float(ctr[1]) - y_l
+                ctr[1] = y_l
+        near = post_tj[(np.abs(post_tj[:, 0]) < 0.05) & (np.abs(post_tj[:, 1] - ctr[1]) < 0.03) & (post_tj[:, 2] > gz_med)]
+        if len(near):
+            front = float(near[:, 2].max()) + 0.002
+            z_top = float(sv_chk[ids, 2].max())
+            for i in ids:
+                st_asset.V[i] = Vector((ctr[0] + (sv_chk[i][0] - ctr[0]) * 0.4, ctr[1] + (sv_chk[i][1] - dy_b - ctr[1]) * 0.35, front + (sv_chk[i][2] - z_top) * 0.4))
+        else:
+            bulb = set()
     if (is_scooter or is_underbone) and st_asset and st_asset.F:
         sv_chk = np.array(st_asset.V, dtype=np.float32)
         gz_vals = [float(v[2]) for v in sv_chk if abs(float(v[0])) > 0.20]
@@ -2801,19 +2827,6 @@ def build_2w_photoreal(
                         if dy > 0:
                             st_asset.V[i] = Vector((float(sv_chk[i][0]), apron_fork_lo, float(sv_chk[i][2]) + dy * tan_rake))
             sv_chk = np.array(st_asset.V, dtype=np.float32)
-        # The headlamp lens is what glows at night: keep it as a small bulb set into the sheet's own headlight
-        bulb = {i for fi, face in enumerate(st_asset.F) if fi < len(st_asset.flamp) and st_asset.flamp[fi] == 1 for i in face} if keep_ai_head else set()
-        if bulb:
-            ids = sorted(bulb)
-            ctr = sv_chk[ids].mean(axis=0) - np.array([0.0, 0.035, 0.0])  # the sheets draw the headlight lower than the old box head
-            near = post_tj[(np.abs(post_tj[:, 0]) < 0.05) & (np.abs(post_tj[:, 1] - ctr[1]) < 0.03) & (post_tj[:, 2] > gz_med)]
-            if len(near):
-                front = float(near[:, 2].max()) + 0.002
-                z_top = float(sv_chk[ids, 2].max())
-                for i in ids:
-                    st_asset.V[i] = Vector((ctr[0] + (sv_chk[i][0] - ctr[0]) * 0.4, ctr[1] + (sv_chk[i][1] - 0.035 - ctr[1]) * 0.35, front + (sv_chk[i][2] - z_top) * 0.4))
-            else:
-                bulb = set()
         keep_st = []
         for fi, face in enumerate(st_asset.F):
             pts_f = sv_chk[np.asarray(face)]

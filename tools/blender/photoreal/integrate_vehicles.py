@@ -2675,6 +2675,8 @@ def build_2w_photoreal(
     # Vespa/Lambretta: one steel shield up to the bars, with the fork hidden behind it
     is_steel_sc = is_scooter and not is_modern_sc
     is_moto_tank = builder_2w in ("moto_sport_adv", "moto_standard_retro")
+    is_underbone = builder_2w == "underbone_cub_wave"
+    keep_ai_head = (is_modern_sc or is_underbone) and not has_windscreen
     grip_lo_y = steer_pos.y + 0.62
     grip_z_med = float(wf_pos[2]) - 0.35
     st_pre = B.parts.get("steer")
@@ -2750,10 +2752,14 @@ def build_2w_photoreal(
             return False
         cut_bar_y = grip_lo_y if is_scooter else (steer_pos.y + 0.62)
         keep_neck = (not is_bicycle) and abs(c.x) < 0.068 and (c.y <= cut_bar_y + 0.05) and (wf_pos[2] - 0.38 <= c.z <= wf_pos[2] - 0.10)
+        # Maxi-scooters: the fairing ahead of the bars rises to meet the windscreen
+        keep_neck |= is_scooter and has_windscreen and c.y <= cut_bar_y + 0.07 and c.z > grip_z_med + 0.09
+        # Headlight, bar cover and dash come from the sheet; only the grips, levers and mirrors beside them are procedural
+        keep_neck |= keep_ai_head and abs(c.x) < 0.17 and c.y <= cut_bar_y + 0.17 and c.z > grip_z_med - 0.17
         if (not keep_neck) and c.y > cut_bar_y and c.z > (steer_pos.z - 0.45):
             return True
         # Keep upper flared cream legshield apron wings intact on step-through cubs
-        apron_top = (grip_lo_y - 0.04) if is_steel_sc else wf_pos[1] + wf_r * (1.72 if has_legshield else 1.45)
+        apron_top = (grip_lo_y - 0.04) if is_scooter else wf_pos[1] + wf_r * (1.72 if has_legshield else 1.45)
         if abs(c.x) > 0.145 and c.y > apron_top and c.z > 0.02:
             return True
         # Lower front fork & front fender zone around steering axis (keep fixed scooter front noses & cub wings intact)
@@ -2780,12 +2786,12 @@ def build_2w_photoreal(
 
     # Strip protruding bare upper fork/stem quads on enclosed scooters & bridge steering-stem gap cleanly on classic cubs/bikes
     st_asset = B.parts.get("steer")
-    if is_scooter and st_asset and st_asset.F:
+    if (is_scooter or is_underbone) and st_asset and st_asset.F:
         sv_chk = np.array(st_asset.V, dtype=np.float32)
         gz_vals = [float(v[2]) for v in sv_chk if abs(float(v[0])) > 0.20]
         gz_med = float(np.median(gz_vals)) if gz_vals else float(wf_pos[2]) - 0.35
-        apron_fork_lo = wf_pos[1] + wf_r * 1.05
-        if is_steel_sc:
+        apron_fork_lo = wf_pos[1] + wf_r * (1.50 if is_underbone else 1.05)
+        if is_steel_sc or is_underbone:
             # Shorten the long fork tubes along their rake so they end under the front fender
             for face in st_asset.F:
                 pts_f = sv_chk[np.asarray(face)]
@@ -2795,6 +2801,19 @@ def build_2w_photoreal(
                         if dy > 0:
                             st_asset.V[i] = Vector((float(sv_chk[i][0]), apron_fork_lo, float(sv_chk[i][2]) + dy * tan_rake))
             sv_chk = np.array(st_asset.V, dtype=np.float32)
+        # The headlamp lens is what glows at night: keep it as a small bulb set into the sheet's own headlight
+        bulb = {i for fi, face in enumerate(st_asset.F) if fi < len(st_asset.flamp) and st_asset.flamp[fi] == 1 for i in face} if keep_ai_head else set()
+        if bulb:
+            ids = sorted(bulb)
+            ctr = sv_chk[ids].mean(axis=0) - np.array([0.0, 0.035, 0.0])  # the sheets draw the headlight lower than the old box head
+            near = post_tj[(np.abs(post_tj[:, 0]) < 0.05) & (np.abs(post_tj[:, 1] - ctr[1]) < 0.03) & (post_tj[:, 2] > gz_med)]
+            if len(near):
+                front = float(near[:, 2].max()) + 0.002
+                z_top = float(sv_chk[ids, 2].max())
+                for i in ids:
+                    st_asset.V[i] = Vector((ctr[0] + (sv_chk[i][0] - ctr[0]) * 0.4, ctr[1] + (sv_chk[i][1] - 0.035 - ctr[1]) * 0.35, front + (sv_chk[i][2] - z_top) * 0.4))
+            else:
+                bulb = set()
         keep_st = []
         for fi, face in enumerate(st_asset.F):
             pts_f = sv_chk[np.asarray(face)]
@@ -2806,7 +2825,8 @@ def build_2w_photoreal(
             is_stem_quad = (ymax_f - ymin_f > 0.14) and (ymin_f < grip_lo_y - 0.12) and (cx_f < 0.06) and (cz_f > gz_med + 0.12)
             is_upper_fork = (cx_f < 0.095) and (cz_f > gz_med + 0.08) and (ymin_f > apron_fork_lo) and (ymin_f < grip_lo_y - 0.06)
             is_fwd_bar = (cz_f > gz_med + 0.14) and (ymin_f > apron_fork_lo) and (ymax_f < grip_lo_y + 0.08)
-            if is_stem_quad or is_upper_fork or is_fwd_bar:
+            is_proc_head = keep_ai_head and np.abs(pts_f[:, 0]).max() <= 0.19 and pts_f[:, 1].mean() > grip_lo_y - 0.12 and cz_f > gz_med - 0.10
+            if (is_stem_quad or is_upper_fork or is_fwd_bar or is_proc_head) and not bulb.issuperset(face):
                 continue
             keep_st.append(fi)
         if len(keep_st) < len(st_asset.F):

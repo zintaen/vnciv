@@ -67,20 +67,18 @@ def _coil_spring(A, mat, x, y0, z0, y1, z1, r=0.022, coils=5, reservoir=False, c
         A.add(cyl(r * 0.66, r * 0.66, 0.016, 10), "steel_dark", M(x + sx * 0.008, ry - u_y * 0.038, rz - u_z * 0.038, ang_x + 0.12))
 
 
-def _arc_fender(A, cz, cy, r_in, r_out, a0, a1, w_base, mat="paint", tint=1, steps=8, w_flare=0.028):
-    """Smooth curved mudguard arc around wheel center (0, cy, cz) without SubD bloat."""
+def _arc_fender(A, cz, cy, r_in, r_out, a0, a1, w_base, mat="paint", tint=1, steps=8, w_flare=0.028, wrap=0.0):
+    """Smooth curved mudguard arc around wheel center (0, cy, cz) without SubD bloat. `wrap`: how far the sides reach down over the tyre."""
     secs = []
     for k in range(steps + 1):
         t = k / steps
         a = a0 + (a1 - a0) * t
         sa, ca = sin(a), cos(a)
         wf = w_base + w_flare * sin(t * pi)
-        secs.append([
-            (-wf * 0.50, cy + sa * r_in, cz + ca * r_in),
-            (-wf * 0.36, cy + sa * r_out, cz + ca * r_out),
-            (wf * 0.36, cy + sa * r_out, cz + ca * r_out),
-            (wf * 0.50, cy + sa * r_in, cz + ca * r_in),
-        ])
+        prof = [(-0.50, r_in), (-0.36, r_out), (0.36, r_out), (0.50, r_in)]
+        if wrap:
+            prof = [(-0.50, r_in - wrap), *prof, (0.50, r_in - wrap)]
+        secs.append([(wf * u, cy + sa * r, cz + ca * r) for u, r in prof])
     A.add(loft(secs), mat, tint=tint)
 
 
@@ -2803,7 +2801,7 @@ def _build_scooter(B, sp):
         sc_cal = "#c89e36" if vid in ("honda_sh", "moto_vinfast_klara_s", "moto_vinfast_theon_s") else ("plastic_red" if arch == "vespa_sprint" else "steel_dark")
         _add_disc_brake(B, 0, st, 1, 0.036, rw, zf, r_rotor=min(0.108, rw * 0.44), caliper_mat=sc_cal, caliper_ang=-0.42)
         _add_front_brake_line(st, rw, zf, head_y, head_z, fork_x=0.056, side_x=1,
-                              wx_rotor=0.036, r_rotor=min(0.108, rw * 0.44), caliper_ang=-0.42, fender_r=rw + 0.062)
+                              wx_rotor=0.036, r_rotor=min(0.108, rw * 0.44), caliper_ang=-0.42, fender_r=rw + 0.034)
         if vid in ("honda_sh", "moto_vinfast_klara_s", "moto_vinfast_theon_s", "honda_pcx", "moto_vespa_sprint", "yamaha_nvx", "moto_sym_naga"):
             _add_disc_brake(B, 1, b, -1, 0.044, rw, zr, r_rotor=min(0.092, rw * 0.39), caliper_mat="steel_dark", caliper_ang=0.52)
     else:
@@ -2814,9 +2812,9 @@ def _build_scooter(B, sp):
         _arc_fender(b, zf, rw, rw + 0.042, rw + 0.072, f_a0, f_a1, f_w,
                     w_flare=(0.055 if vid == "moto_lambretta_li1" else 0.025))
     else:
-        _arc_fender(st, zf, rw, rw + 0.032, rw + 0.062, 0.38, 2.35, tw_f + 0.032, w_flare=0.035)
+        _arc_fender(st, zf, rw, rw + 0.010, rw + 0.034, 0.38, 2.35, tw_f + 0.032, w_flare=0.035, wrap=0.045)
         if st_spec.get("fender_lamp"):
-            _add_round_lamp(st, 0.0, rw + rw + 0.095, zf + 0.06, r=0.046, depth=0.072, shell_mat="paint")
+            _add_round_lamp(st, 0.0, rw + rw + 0.067, zf + 0.06, r=0.046, depth=0.072, shell_mat="paint")
 
     # Floorboard & under-belly fairing
     fb_w = _clamp(W * (0.50 if arch == "sh_euro" else 0.54), 0.32, 0.44)
@@ -3623,16 +3621,16 @@ def _build_underbone(B, sp):
         _add_disc_brake(B, 0, st, 1, 0.036, rw, zf, r_rotor=0.112 if is_hyper else 0.100,
                         caliper_mat=u_cal, caliper_ang=-0.42, wave=is_hyper)
         _add_front_brake_line(st, rw, zf, head_y, head_z, fork_x=0.062, side_x=1,
-                              wx_rotor=0.036, r_rotor=0.112 if is_hyper else 0.100, caliper_ang=-0.42, fender_r=rw + 0.064)
+                              wx_rotor=0.036, r_rotor=0.112 if is_hyper else 0.100, caliper_ang=-0.42, fender_r=rw + 0.034)
         if is_hyper:
             _add_disc_brake(B, 1, b, -1, 0.052, rw, zr, r_rotor=0.090, caliper_mat="steel_dark", caliper_ang=0.52, wave=True)
     else:
         _add_drum_hub(st, B.wheels[0]["asset"], 1, 0.034, rw, zf, r_drum=0.052, fork_x=0.062)
     fend_a0 = 0.72 if is_ct else 0.40
-    _arc_fender(st, zf, rw, rw + (0.065 if is_ct else 0.035), rw + (0.092 if is_ct else 0.064),
-                fend_a0, 2.38, tw_f + 0.032, w_flare=0.032)
+    _arc_fender(st, zf, rw, rw + (0.065 if is_ct else 0.010), rw + (0.092 if is_ct else 0.034),
+                fend_a0, 2.38, tw_f + 0.032, w_flare=0.032, wrap=0.0 if is_ct else 0.040)
     if vid in ("moto_cub_79", "moto_cub_81", "moto_honda_dame_c50"):
-        st.add(box(0.026, 0.022, 0.048), "chrome", M(0, rw + rw + 0.068, zf + 0.10), flat=True)
+        st.add(box(0.026, 0.022, 0.048), "chrome", M(0, rw + rw + 0.020, zf + 0.10), flat=True)
 
     z_wing_f = min(head_z - 0.02, zf - rw - 0.035)
     b.add(sweep([(0, head_y, head_z), (0, 0.56, z_wing_f - 0.06), (0, 0.42, -0.02),
@@ -4040,7 +4038,7 @@ def _build_moto_standard_retro(B, sp):
         _add_disc_brake(B, 0, st, 1, 0.044, rw, zf, r_rotor=0.112,
                         caliper_mat="#c89e36" if vid == "yamaha_xsr" else "steel_dark", caliper_ang=-0.42)
         _add_front_brake_line(st, rw, zf, head_y, head_z, fork_x=0.072, side_x=1,
-                              wx_rotor=0.044, r_rotor=0.112, caliper_ang=-0.42, fender_r=rw + 0.064)
+                              wx_rotor=0.044, r_rotor=0.112, caliper_ang=-0.42, fender_r=rw + 0.034)
         if vid in ("yamaha_xsr", "honda_rebel"):
             _add_disc_brake(B, 1, b, -1, 0.056, rw, zr, r_rotor=0.092, caliper_mat="steel_dark", caliper_ang=0.52)
     else:
@@ -4048,8 +4046,8 @@ def _build_moto_standard_retro(B, sp):
     # Painted mudguards + fork ears across retros/modern-retros -> strong >9% tint=1 identity!
     paint_fend = True
     f_a0 = 0.72 if vid == "moto_minsk_125" else 0.42
-    _arc_fender(st, zf, rw, rw + (0.065 if vid == "moto_minsk_125" else 0.036), rw + (0.090 if vid == "moto_minsk_125" else 0.064),
-                f_a0, 2.35, tw_f + 0.035, mat="paint", tint=1)
+    _arc_fender(st, zf, rw, rw + (0.065 if vid == "moto_minsk_125" else 0.010), rw + (0.090 if vid == "moto_minsk_125" else 0.032),
+                f_a0, 2.35, tw_f + 0.035, mat="paint", tint=1, wrap=0.0 if vid == "moto_minsk_125" else 0.030)
     for sx in (1, -1):
         st.add(box(0.026, 0.12, 0.042), "paint", M(sx * 0.066, head_y - 0.06, head_z + 0.03, -0.22), tint=1, bev=0.004)
 
@@ -4516,10 +4514,10 @@ def _build_moto_sport_adv(B, sp):
                     caliper_mat="#c89e36" if (is_fairing or st_spec.get("streetfighter")) else "plastic_red",
                     caliper_ang=-0.42, dual=is_dual_disc)
     _add_front_brake_line(st, rw, zf, head_y, head_z, fork_x=0.078, side_x=1,
-                          wx_rotor=0.048, r_rotor=0.126, caliper_ang=-0.42, fender_r=rw + 0.062, dual=is_dual_disc)
+                          wx_rotor=0.048, r_rotor=0.126, caliper_ang=-0.42, fender_r=rw + 0.034, dual=is_dual_disc)
     _add_disc_brake(B, 1, b, -1, 0.064, rw, zr, r_rotor=0.096, caliper_mat="steel_dark", caliper_ang=0.55)
-    _arc_fender(st, zf, rw, rw + 0.036, rw + 0.062, 0.45, 2.30, tw_f + 0.03,
-                mat="paint" if not is_adv else "plastic_black", tint=(0 if is_adv else 1))
+    _arc_fender(st, zf, rw, rw + 0.010, rw + 0.032, 0.45, 2.30, tw_f + 0.03,
+                mat="paint" if not is_adv else "plastic_black", tint=(0 if is_adv else 1), wrap=0.040)
 
     _add_handlebars(st, gx, gy, gz, head_y, head_z,
                     style=("clipon" if is_fairing else "flat"),

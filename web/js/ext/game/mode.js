@@ -24,6 +24,7 @@ import * as net from "./net.js";
 import { createGamepadPoller } from "./gamepad.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
+import { RELEASE } from "../../app/version.js";
 import { createLive, lookChar, paceOf, SWIM, WALK } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
@@ -143,7 +144,7 @@ class Session {
         <button type="button" class="gm-btn gm-gear" data-act="settings" data-opens="game-settings" aria-expanded="false" aria-controls="gm-set" title="${esc(t("Menu and settings (Esc closes)"))}" aria-label="${esc(t("Menu and settings"))}">${ICON("M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8")}</button>
       </div>
       <div class="gm-set" id="gm-set" role="dialog" aria-modal="false" aria-label="${esc(t("Menu and settings"))}" hidden>
-        <h2 class="gm-settitle">${esc(t("Settings"))}</h2>
+        <h2 class="gm-settitle">${esc(t("Settings"))} <small class="app-version">${esc(t("Version {v}", { v: RELEASE }))}</small></h2>
         <div class="gm-tabs" role="tablist"></div>
         <div class="gm-tabbody" role="tabpanel"></div>
         <div class="gm-setfoot"><!-- (owner 2026-12-08: the reference's pills; MAIN MENU is the way back to the atlas) -->

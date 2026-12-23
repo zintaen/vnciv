@@ -20,58 +20,58 @@
   },
   "people-lod1": {
    "file": "people-lod1.glb.gz",
-   "bytes": 137839,
-   "glb_bytes": 277296
+   "bytes": 130426,
+   "glb_bytes": 260356
   },
   "people-lod1b": {
    "file": "people-lod1b.glb.gz",
-   "bytes": 126243,
-   "glb_bytes": 251472
+   "bytes": 126922,
+   "glb_bytes": 253336
   },
   "people-lod1c": {
    "file": "people-lod1c.glb.gz",
-   "bytes": 145013,
-   "glb_bytes": 288952
+   "bytes": 137023,
+   "glb_bytes": 268524
   },
   "people-lod1d": {
    "file": "people-lod1d.glb.gz",
-   "bytes": 154122,
-   "glb_bytes": 310112
+   "bytes": 144615,
+   "glb_bytes": 291816
   },
   "people-lod1e": {
    "file": "people-lod1e.glb.gz",
-   "bytes": 169283,
-   "glb_bytes": 345232
+   "bytes": 144738,
+   "glb_bytes": 290168
   },
   "people-lod1f": {
    "file": "people-lod1f.glb.gz",
-   "bytes": 128123,
-   "glb_bytes": 257612
+   "bytes": 127715,
+   "glb_bytes": 255768
   },
   "people-lod1g": {
    "file": "people-lod1g.glb.gz",
-   "bytes": 132524,
-   "glb_bytes": 263780
+   "bytes": 131551,
+   "glb_bytes": 260440
   },
   "people-lod1h": {
    "file": "people-lod1h.glb.gz",
-   "bytes": 147751,
-   "glb_bytes": 304120
+   "bytes": 128216,
+   "glb_bytes": 254940
   },
   "people-lod1i": {
    "file": "people-lod1i.glb.gz",
-   "bytes": 145455,
-   "glb_bytes": 291984
+   "bytes": 130452,
+   "glb_bytes": 258816
   },
   "people-lod1j": {
    "file": "people-lod1j.glb.gz",
-   "bytes": 134467,
-   "glb_bytes": 267928
+   "bytes": 130838,
+   "glb_bytes": 257400
   },
   "people-lod1k": {
    "file": "people-lod1k.glb.gz",
-   "bytes": 97864,
-   "glb_bytes": 196892
+   "bytes": 91098,
+   "glb_bytes": 179712
   },
   "people-man": {
    "file": "people-man.glb.gz",
@@ -140,8 +140,8 @@
   },
   "people-sunjacket_f": {
    "file": "people-sunjacket_f.glb.gz",
-   "bytes": 666904,
-   "glb_bytes": 1204684
+   "bytes": 670237,
+   "glb_bytes": 1208932
   },
   "people-shorts_m": {
    "file": "people-shorts_m.glb.gz",
@@ -160,23 +160,23 @@
   },
   "people-hmong_f": {
    "file": "people-hmong_f.glb.gz",
-   "bytes": 740025,
-   "glb_bytes": 1352868
+   "bytes": 752807,
+   "glb_bytes": 1365864
   },
   "people-thai_f": {
    "file": "people-thai_f.glb.gz",
-   "bytes": 675709,
-   "glb_bytes": 1246824
+   "bytes": 675271,
+   "glb_bytes": 1243376
   },
   "people-dao_f": {
    "file": "people-dao_f.glb.gz",
-   "bytes": 657458,
-   "glb_bytes": 1218392
+   "bytes": 658544,
+   "glb_bytes": 1217456
   },
   "people-ede_f": {
    "file": "people-ede_f.glb.gz",
-   "bytes": 709695,
-   "glb_bytes": 1278232
+   "bytes": 710214,
+   "glb_bytes": 1279448
   },
   "people-vendor_ganh": {
    "file": "people-vendor_ganh.glb.gz",
@@ -190,23 +190,23 @@
   },
   "people-monk": {
    "file": "people-monk.glb.gz",
-   "bytes": 663635,
-   "glb_bytes": 1232348
+   "bytes": 664562,
+   "glb_bytes": 1231676
   },
   "people-monk_khmer": {
    "file": "people-monk_khmer.glb.gz",
-   "bytes": 680289,
-   "glb_bytes": 1206708
+   "bytes": 682134,
+   "glb_bytes": 1207360
   },
   "people-tay_f": {
    "file": "people-tay_f.glb.gz",
-   "bytes": 655103,
-   "glb_bytes": 1241788
+   "bytes": 657294,
+   "glb_bytes": 1244084
   },
   "people-cham_f": {
    "file": "people-cham_f.glb.gz",
-   "bytes": 754679,
-   "glb_bytes": 1387016
+   "bytes": 759708,
+   "glb_bytes": 1393848
   },
   "people-elder_f": {
    "file": "people-elder_f.glb.gz",
@@ -664,7 +664,7 @@
    "glb_bytes": 1664716
   }
  },
- "total_bytes": 48815555,
+ "total_bytes": 48747739,
  "faces": {
   "face_m1": {
    "verts": 1888,
@@ -1632,7 +1632,7 @@
    "swap_hair": true,
    "verts": 20896,
    "tris": 27374,
-   "lod1_tris": 895,
+   "lod1_tris": 908,
    "lod2_tris": 275
   },
   "woman": {
@@ -1679,8 +1679,8 @@
    "swap_hair": true,
    "verts": 23369,
    "tris": 30339,
-   "lod1_tris": 1199,
-   "lod2_tris": 522
+   "lod1_tris": 953,
+   "lod2_tris": 290
   },
   "aodai": {
    "note": "áo dài (paint A) with front and back panels on their own bones, white trousers, sandals",
@@ -1727,8 +1727,8 @@
    "swap_hair": true,
    "verts": 24447,
    "tris": 31891,
-   "lod1_tris": 1052,
-   "lod2_tris": 318
+   "lod1_tris": 1062,
+   "lod2_tris": 319
   },
   "farmer": {
    "note": "farmer: áo bà ba (paint A), khăn rằn, rolled calf trousers (paint B), sandals, nón lá",
@@ -1781,7 +1781,7 @@
    "verts": 26521,
    "tris": 31993,
    "lod1_tris": 1000,
-   "lod2_tris": 315
+   "lod2_tris": 318
   },
   "vendor": {
    "note": "street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole",
@@ -1829,8 +1829,8 @@
    "swap_hair": false,
    "verts": 24342,
    "tris": 31315,
-   "lod1_tris": 1001,
-   "lod2_tris": 303
+   "lod1_tris": 981,
+   "lod2_tris": 308
   },
   "office": {
    "note": "office worker: tailored long-sleeved collared shirt (paint A) tucked in, tie, belt, straight trousers (paint B), dress shoes",
@@ -1876,8 +1876,8 @@
    "swap_hair": true,
    "verts": 21891,
    "tris": 27915,
-   "lod1_tris": 949,
-   "lod2_tris": 304
+   "lod1_tris": 1003,
+   "lod2_tris": 293
   },
   "worker": {
    "note": "construction worker: long work shirt (paint A), hi-vis vest, cargo trousers with knee pads (paint B), boots, hard hat",
@@ -1927,8 +1927,8 @@
    "swap_hair": false,
    "verts": 24861,
    "tris": 30864,
-   "lod1_tris": 976,
-   "lod2_tris": 324
+   "lod1_tris": 1011,
+   "lod2_tris": 329
   },
   "elder": {
    "note": "elderly woman: raw silk áo bà ba (paint A), wide trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
@@ -1984,7 +1984,7 @@
    "swap_hair": false,
    "verts": 24759,
    "tris": 31409,
-   "lod1_tris": 970,
+   "lod1_tris": 971,
    "lod2_tris": 319
   },
   "farmer_f": {
@@ -2037,8 +2037,8 @@
    "swap_hair": true,
    "verts": 26862,
    "tris": 32039,
-   "lod1_tris": 1021,
-   "lod2_tris": 314
+   "lod1_tris": 1025,
+   "lod2_tris": 315
   },
   "office_f": {
    "note": "office worker (woman): long-sleeved silk blouse (paint A) tucked in, silk neck scarf, belt, straight wool trousers (paint B), shoes",
@@ -2084,7 +2084,7 @@
    "swap_hair": true,
    "verts": 22342,
    "tris": 27906,
-   "lod1_tris": 979,
+   "lod1_tris": 1023,
    "lod2_tris": 282
   },
   "rider": {
@@ -2130,7 +2130,7 @@
    "swap_hair": false,
    "verts": 21107,
    "tris": 27718,
-   "lod1_tris": 560,
+   "lod1_tris": 561,
    "lod2_tris": 257
   },
   "child": {
@@ -2193,8 +2193,8 @@
    "swap_hair": false,
    "verts": 22467,
    "tris": 28904,
-   "lod1_tris": 1127,
-   "lod2_tris": 258
+   "lod1_tris": 1128,
+   "lod2_tris": 266
   },
   "pyjama_f": {
    "note": "woman in a bộ đồ bộ: matching flower-print short-sleeved top and loose trousers (paint A), flip-flops",
@@ -2243,8 +2243,8 @@
    "swap_hair": true,
    "verts": 22460,
    "tris": 29286,
-   "lod1_tris": 1191,
-   "lod2_tris": 520
+   "lod1_tris": 943,
+   "lod2_tris": 286
   },
   "sunjacket_f": {
    "note": "woman in an áo chống nắng: long-sleeved hooded sun jacket (paint A), 3/4 scooter helmet, cloth face mask, wrap skirt to the ankle (paint B), sandals",
@@ -2291,10 +2291,10 @@
     0.0065
    ],
    "swap_hair": true,
-   "verts": 25020,
+   "verts": 25119,
    "tris": 31681,
-   "lod1_tris": 1158,
-   "lod2_tris": 359
+   "lod1_tris": 1151,
+   "lod2_tris": 358
   },
   "shorts_m": {
    "note": "man in a T-shirt (paint A) and tailored knee-length shorts (paint B), sandals",
@@ -2349,8 +2349,8 @@
    "swap_hair": true,
    "verts": 23604,
    "tris": 30774,
-   "lod1_tris": 952,
-   "lod2_tris": 273
+   "lod1_tris": 945,
+   "lod2_tris": 291
   },
   "elder_m": {
    "note": "older man: linen short-sleeved shirt (paint A) with buttons, straight trousers (paint B), cap, sandals",
@@ -2399,8 +2399,8 @@
    "swap_hair": false,
    "verts": 23033,
    "tris": 29919,
-   "lod1_tris": 990,
-   "lod2_tris": 283
+   "lod1_tris": 977,
+   "lod2_tris": 289
   },
   "winter_m": {
    "note": "man in a padded winter jacket (paint A, quilted) with a stand collar, straight trousers (paint B), shoes",
@@ -2456,8 +2456,8 @@
    "swap_hair": true,
    "verts": 21935,
    "tris": 27866,
-   "lod1_tris": 885,
-   "lod2_tris": 272
+   "lod1_tris": 856,
+   "lod2_tris": 283
   },
   "hmong_f": {
    "note": "H'Mông Hoa woman (Bắc Hà): indigo jacket with embroidered sleeve bands, pleated calf-length skirt with batik and embroidered bands, front apron, red belt, embroidered headcloth, black leg wraps, silver neck ring",
@@ -2512,10 +2512,10 @@
     0.0065
    ],
    "swap_hair": false,
-   "verts": 28130,
+   "verts": 28263,
    "tris": 35802,
-   "lod1_tris": 1314,
-   "lod2_tris": 453
+   "lod1_tris": 1325,
+   "lod2_tris": 492
   },
   "thai_f": {
    "note": "Thái woman: snug dark blouse (xửa cóm) with silver buttons at the shoulder, long black tube skirt (xỉn), indigo khăn piêu with embroidered ends, sandals",
@@ -2570,10 +2570,10 @@
     0.0065
    ],
    "swap_hair": false,
-   "verts": 26286,
+   "verts": 26196,
    "tris": 32689,
-   "lod1_tris": 1187,
-   "lod2_tris": 422
+   "lod1_tris": 1093,
+   "lod2_tris": 375
   },
   "dao_f": {
    "note": "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with a red embroidered collar and placket and red pom-poms, belt, black trousers embroidered on the lower legs, leg wraps",
@@ -2628,10 +2628,10 @@
     0.0024
    ],
    "swap_hair": false,
-   "verts": 25553,
-   "tris": 31790,
-   "lod1_tris": 1271,
-   "lod2_tris": 326
+   "verts": 25500,
+   "tris": 31789,
+   "lod1_tris": 1219,
+   "lod2_tris": 340
   },
   "ede_f": {
    "note": "Ê Đê woman: indigo pullover short-sleeved top with red / white / yellow stripe bands at the collar, sleeves and hem, wrapped skirt to the heel with the same bands",
@@ -2684,10 +2684,10 @@
     0.0065
    ],
    "swap_hair": true,
-   "verts": 26181,
+   "verts": 26286,
    "tris": 33387,
-   "lod1_tris": 1311,
-   "lod2_tris": 511
+   "lod1_tris": 1177,
+   "lod2_tris": 398
   },
   "vendor_ganh": {
    "note": "gánh hàng rong vendor: linen áo bà ba (paint A), khăn rằn, black trousers (paint B), nón lá, shoulder pole prop (`prop_ganh`)",
@@ -2738,8 +2738,8 @@
    "swap_hair": false,
    "verts": 26996,
    "tris": 32625,
-   "lod1_tris": 1044,
-   "lod2_tris": 304
+   "lod1_tris": 1028,
+   "lod2_tris": 309
   },
   "artisan": {
    "note": "craft artisan (nghệ nhân): linen work shirt (paint A), tailored canvas workshop apron with pocket, straight trousers (paint B), boots",
@@ -2788,8 +2788,8 @@
    "swap_hair": false,
    "verts": 22710,
    "tris": 29370,
-   "lod1_tris": 1045,
-   "lod2_tris": 321
+   "lod1_tris": 1057,
+   "lod2_tris": 304
   },
   "monk": {
    "note": "Buddhist monk (sư thầy): shaved head, brown/ochre linen áo tràng tunic (paint A) and long robe skirt (paint B), sandals",
@@ -2835,10 +2835,10 @@
     -0.0077
    ],
    "swap_hair": false,
-   "verts": 26615,
-   "tris": 29807,
-   "lod1_tris": 993,
-   "lod2_tris": 474
+   "verts": 26604,
+   "tris": 29809,
+   "lod1_tris": 844,
+   "lod2_tris": 458
   },
   "monk_khmer": {
    "note": "Khmer Theravada monk (sư Khmer): shaved head, saffron raw-silk draped robe (paint A) and wrap (paint B), sandals",
@@ -2886,10 +2886,10 @@
     -0.0077
    ],
    "swap_hair": false,
-   "verts": 24632,
-   "tris": 30655,
-   "lod1_tris": 1313,
-   "lod2_tris": 643
+   "verts": 24624,
+   "tris": 30656,
+   "lod1_tris": 1130,
+   "lod2_tris": 399
   },
   "tay_f": {
    "note": "Tày woman: indigo áo chàm tunic (paint A), brocade waist sash (paint B), silver neck ring, headwrap, black trousers, shoes",
@@ -2943,10 +2943,10 @@
     0.0065
    ],
    "swap_hair": false,
-   "verts": 26952,
+   "verts": 26988,
    "tris": 29884,
-   "lod1_tris": 1154,
-   "lod2_tris": 412
+   "lod1_tris": 903,
+   "lod2_tris": 333
   },
   "cham_f": {
    "note": "Chăm woman: long satin tunic (paint A), diagonal brocade sash (paint B), brocade-trimmed ankle skirt, traditional white headwrap, sandals",
@@ -2997,10 +2997,10 @@
     0.0065
    ],
    "swap_hair": false,
-   "verts": 29269,
-   "tris": 36041,
-   "lod1_tris": 1541,
-   "lod2_tris": 747
+   "verts": 29414,
+   "tris": 36037,
+   "lod1_tris": 1241,
+   "lod2_tris": 432
   },
   "elder_f": {
    "note": "elderly woman (bà cụ): raw silk áo bà ba (paint A), dark silk trousers (paint B), black headwrap, walking stick (`prop_cane`); stoops through `idle_old`/`walk_old`",
@@ -3057,8 +3057,8 @@
    "swap_hair": false,
    "verts": 24677,
    "tris": 31370,
-   "lod1_tris": 1070,
-   "lod2_tris": 426
+   "lod1_tris": 965,
+   "lod2_tris": 319
   },
   "student_aodai": {
    "note": "female high-school student: white silk áo dài (paint A) with articulated panels (`flap_F`/`flap_B`), white trousers (paint B), ponytail, sandals",
@@ -3115,7 +3115,7 @@
    "swap_hair": true,
    "verts": 24884,
    "tris": 31905,
-   "lod1_tris": 1055,
+   "lod1_tris": 1065,
    "lod2_tris": 315
   },
   "school_boy": {
@@ -3174,7 +3174,7 @@
    "swap_hair": true,
    "verts": 22492,
    "tris": 28430,
-   "lod1_tris": 1085,
+   "lod1_tris": 1117,
    "lod2_tris": 274
   },
   "xeom_driver": {
@@ -3224,8 +3224,8 @@
    "swap_hair": false,
    "verts": 21085,
    "tris": 27353,
-   "lod1_tris": 934,
-   "lod2_tris": 278
+   "lod1_tris": 921,
+   "lod2_tris": 288
   },
   "hmong_m": {
    "note": "H'Mông man: indigo linen jacket (paint A) with embroidered sleeve bands, wide trousers (paint B), red sash, indigo cap, shoes",
@@ -3278,8 +3278,8 @@
    "swap_hair": false,
    "verts": 20439,
    "tris": 26644,
-   "lod1_tris": 913,
-   "lod2_tris": 273
+   "lod1_tris": 924,
+   "lod2_tris": 266
   },
   "dao_m": {
    "note": "Dao man: long dark indigo linen tunic (paint A) with red collar/placket, black trousers (paint B), indigo headwrap, shoes",
@@ -3332,8 +3332,8 @@
    "swap_hair": false,
    "verts": 20878,
    "tris": 27110,
-   "lod1_tris": 892,
-   "lod2_tris": 282
+   "lod1_tris": 886,
+   "lod2_tris": 275
   },
   "fisherman": {
    "note": "fisherman: weathered burlap áo bà ba (paint A), rolled calf trousers (paint B), khăn rằn, nón lá, sandals",
@@ -3385,7 +3385,7 @@
    "swap_hair": false,
    "verts": 26865,
    "tris": 32414,
-   "lod1_tris": 964,
+   "lod1_tris": 966,
    "lod2_tris": 312
   },
   "guard": {
@@ -3435,8 +3435,8 @@
    "swap_hair": true,
    "verts": 23509,
    "tris": 28886,
-   "lod1_tris": 972,
-   "lod2_tris": 302
+   "lod1_tris": 1007,
+   "lod2_tris": 293
   },
   "porter": {
    "note": "dock/market porter (bốc vác): rugged burlap work shirt (paint A), cargo trousers (paint B), khăn rằn, shoulder towel, lumbar support belt, boots",
@@ -3485,8 +3485,8 @@
    "swap_hair": false,
    "verts": 25056,
    "tris": 30162,
-   "lod1_tris": 1034,
-   "lod2_tris": 261
+   "lod1_tris": 1049,
+   "lod2_tris": 269
   },
   "police": {
    "note": "urban patrol officer (Công an phường): olive collared uniform shirt, epaulettes, red collar tabs, whistle lanyard, chest badge, duty belt + holster, straight trousers, boots, kepi cap",
@@ -3533,8 +3533,8 @@
    "swap_hair": true,
    "verts": 23952,
    "tris": 29486,
-   "lod1_tris": 989,
-   "lod2_tris": 292
+   "lod1_tris": 1018,
+   "lod2_tris": 294
   },
   "doctor": {
    "note": "bác sĩ 115: open white medical lab coat (paint A) over teal V-neck scrubs (paint B), notched lapels, stethoscope, clipboard, 115 chest badge, straight trousers, shoes",
@@ -3581,8 +3581,8 @@
    "swap_hair": true,
    "verts": 22571,
    "tris": 28880,
-   "lod1_tris": 950,
-   "lod2_tris": 428
+   "lod1_tris": 801,
+   "lod2_tris": 374
   },
   "csgt": {
    "note": "Cảnh sát giao thông (CSGT): goldenrod K07 shirt & trousers, red rank tabs & epaulettes, whistle lanyard, reflective green Sam Browne cross-sash, duty belt w/ holster & radio, boots, CSGT kepi",
@@ -3630,8 +3630,8 @@
    "swap_hair": false,
    "verts": 26527,
    "tris": 32844,
-   "lod1_tris": 1028,
-   "lod2_tris": 293
+   "lod1_tris": 1052,
+   "lod2_tris": 298
   },
   "firefighter": {
    "note": "Lính cứu hỏa PCCC: tan-khaki flame-resistant turnout coat & cargo trousers with twin neon-lime & silver reflective bands, dark collar & knee pads, utility belt w/ radio & pouches, boots, fire helmet",
@@ -3678,8 +3678,8 @@
    "swap_hair": false,
    "verts": 25703,
    "tris": 31798,
-   "lod1_tris": 1039,
-   "lod2_tris": 317
+   "lod1_tris": 1062,
+   "lod2_tris": 330
   },
   "soldier": {
    "note": "Bộ đội QĐND: olive drab military jacket & cargo trousers, red-yellow collar tabs & epaulettes, star-buckle belt w/ canteen & pouches, combat boots, pith helmet",
@@ -3727,8 +3727,8 @@
    "swap_hair": false,
    "verts": 23370,
    "tris": 29182,
-   "lod1_tris": 942,
-   "lod2_tris": 302
+   "lod1_tris": 1000,
+   "lod2_tris": 303
   },
   "militia": {
    "note": "Dân quân tự vệ: navy collared uniform shirt & straight trousers, DQTV shoulder boards, chest crest, duty belt, boots, square-star garrison cap",
@@ -3776,8 +3776,8 @@
    "swap_hair": false,
    "verts": 23099,
    "tris": 29321,
-   "lod1_tris": 990,
-   "lod2_tris": 292
+   "lod1_tris": 1022,
+   "lod2_tris": 293
   },
   "nurse": {
    "note": "Y tá / Điều dưỡng (Thông tư 45): crisp white clinical blouse (paint A) with sky-blue lapel/collar & pocket trim, lanyard, clipboard, sky-blue trousers (paint B), white sneakers, white surgical cap",
@@ -3824,8 +3824,8 @@
    "swap_hair": false,
    "verts": 24758,
    "tris": 31414,
-   "lod1_tris": 1029,
-   "lod2_tris": 467
+   "lod1_tris": 822,
+   "lod2_tris": 366
   },
   "pharmacist": {
    "note": "Dược sĩ: crisp white open medical coat (paint A) over teal blouse, notched lapels, lanyard, straight trousers (paint B), glasses, dress shoes",
@@ -3872,8 +3872,8 @@
    "swap_hair": false,
    "verts": 25123,
    "tris": 31658,
-   "lod1_tris": 1032,
-   "lod2_tris": 464
+   "lod1_tris": 824,
+   "lod2_tris": 375
   },
   "teacher_f": {
    "note": "Cô giáo: graceful pastel-teal silk áo dài (paint A) with articulated panels, light aqua silk trousers (paint B), sandals, round glasses, lesson folder",
@@ -3921,8 +3921,8 @@
    "swap_hair": true,
    "verts": 24437,
    "tris": 31954,
-   "lod1_tris": 1066,
-   "lod2_tris": 317
+   "lod1_tris": 1076,
+   "lod2_tris": 318
   },
   "teacher_m": {
    "note": "Thầy giáo: sky-blue collared dress shirt (paint A) tucked in, burgundy tie, belt, straight dark trousers (paint B), glasses, leather folder, dress shoes",
@@ -3970,8 +3970,8 @@
    "swap_hair": false,
    "verts": 22157,
    "tris": 28428,
-   "lod1_tris": 932,
-   "lod2_tris": 300
+   "lod1_tris": 978,
+   "lod2_tris": 283
   },
   "univ_student": {
    "note": "Sinh viên: open plaid/denim overshirt (paint A) over white tee, lanyard, cargo/straight jeans (paint B), backpack, sneakers, glasses",
@@ -4018,8 +4018,8 @@
    "swap_hair": false,
    "verts": 23504,
    "tris": 30555,
-   "lod1_tris": 1058,
-   "lod2_tris": 456
+   "lod1_tris": 840,
+   "lod2_tris": 360
   },
   "businessman": {
    "note": "Doanh nhân: tailored open wool suit blazer (paint A) with notched lapels over crisp shirt & silk tie, straight trousers (paint B), briefcase, dress shoes",
@@ -4065,8 +4065,8 @@
    "swap_hair": false,
    "verts": 22160,
    "tris": 28206,
-   "lod1_tris": 1092,
-   "lod2_tris": 488
+   "lod1_tris": 826,
+   "lod2_tris": 347
   },
   "engineer": {
    "note": "Kỹ sư công trường: khaki-tan collared shirt (paint A), bright lime safety vest, dark cargo trousers (paint B), rolled blueprint, boots, white hard hat, glasses",
@@ -4115,8 +4115,8 @@
    "swap_hair": true,
    "verts": 24242,
    "tris": 30763,
-   "lod1_tris": 1022,
-   "lod2_tris": 331
+   "lod1_tris": 1016,
+   "lod2_tris": 336
   },
   "tech_dev": {
    "note": "Lập trình viên: open casual dark overshirt (paint A) over dark tee, badge lanyard, rolled denim trousers (paint B), backpack, sneakers, glasses",
@@ -4162,8 +4162,8 @@
    "swap_hair": false,
    "verts": 24484,
    "tris": 31099,
-   "lod1_tris": 1090,
-   "lod2_tris": 460
+   "lod1_tris": 862,
+   "lod2_tris": 352
   },
   "bank_staff": {
    "note": "Nhân viên ngân hàng: tailored open waistcoat/blazer (paint A) with gold-piped lapels over crisp blouse, knotted silk scarf, lanyard, straight trousers (paint B), dress shoes",
@@ -4210,8 +4210,8 @@
    "swap_hair": false,
    "verts": 23676,
    "tris": 30620,
-   "lod1_tris": 1195,
-   "lod2_tris": 597
+   "lod1_tris": 862,
+   "lod2_tris": 328
   },
   "shipper": {
    "note": "Shipper giao hàng: bright courier windbreaker jacket (paint A) with silver reflective stripe, straight trousers (paint B), insulated thermal delivery box, sneakers, 3/4 open-face helmet, sunglasses",
@@ -4259,8 +4259,8 @@
    "swap_hair": false,
    "verts": 20570,
    "tris": 27630,
-   "lod1_tris": 962,
-   "lod2_tris": 296
+   "lod1_tris": 971,
+   "lod2_tris": 297
   },
   "taxi_driver": {
    "note": "Tài xế taxi: pale-cyan collared dress shirt (paint A) with navy shoulder epaulettes, dark tie & chest badge, belt, straight dark wool trousers (paint B), dress shoes",
@@ -4307,8 +4307,8 @@
    "swap_hair": false,
    "verts": 22197,
    "tris": 28462,
-   "lod1_tris": 970,
-   "lod2_tris": 291
+   "lod1_tris": 1013,
+   "lod2_tris": 273
   },
   "cyclo_driver": {
    "note": "Bác xích lô: faded chambray buttoned cotton shirt (paint A), khaki shorts (paint B), checkered shoulder towel, sandals, olive-khaki sunhat",
@@ -4356,8 +4356,8 @@
    "swap_hair": false,
    "verts": 23533,
    "tris": 30570,
-   "lod1_tris": 1028,
-   "lod2_tris": 272
+   "lod1_tris": 1000,
+   "lod2_tris": 283
   },
   "chef": {
    "note": "Đầu bếp: double-breasted white chef tunic (paint A) with mandarin collar & crimson chef neckerchief, waist bib apron, dark charcoal checked kitchen trousers (paint B), clogs, chef toque",
@@ -4405,8 +4405,8 @@
    "swap_hair": false,
    "verts": 22994,
    "tris": 29640,
-   "lod1_tris": 1033,
-   "lod2_tris": 300
+   "lod1_tris": 1023,
+   "lod2_tris": 321
   },
   "barista_waiter": {
    "note": "Nhân viên pha chế / Phục vụ: indigo denim collared shirt (paint A), tan-brown canvas full bib apron with pockets, charcoal trousers (paint B), sneakers, dark cap",
@@ -4454,8 +4454,8 @@
    "swap_hair": false,
    "verts": 22021,
    "tris": 29143,
-   "lod1_tris": 1033,
-   "lod2_tris": 300
+   "lod1_tris": 1024,
+   "lod2_tris": 298
   },
   "barber_salon": {
    "note": "Thợ cắt tóc: fitted black salon tee (paint A), waist apron with scissor holster belt, straight dark jeans (paint B), sneakers",
@@ -4502,8 +4502,8 @@
    "swap_hair": false,
    "verts": 22759,
    "tris": 29018,
-   "lod1_tris": 1019,
-   "lod2_tris": 304
+   "lod1_tris": 1045,
+   "lod2_tris": 310
   },
   "tour_guide": {
    "note": "Hướng dẫn viên du lịch: polo shirt (paint A), multi-pocket khaki guide vest, lanyard pass, crossbody satchel, straight trousers (paint B), sneakers, sunhat, sunglasses",
@@ -4551,8 +4551,8 @@
    "swap_hair": false,
    "verts": 26200,
    "tris": 32965,
-   "lod1_tris": 1118,
-   "lod2_tris": 328
+   "lod1_tris": 1089,
+   "lod2_tris": 331
   },
   "mechanic": {
    "note": "Thợ sửa xe / Cơ khí: oil-weathered navy work jacket (paint A) over grey tee, cargo trousers with knee pads (paint B), tool belt + wiping rag, boots, cap",
@@ -4600,8 +4600,8 @@
    "swap_hair": false,
    "verts": 22428,
    "tris": 28468,
-   "lod1_tris": 936,
-   "lod2_tris": 433
+   "lod1_tris": 775,
+   "lod2_tris": 342
   },
   "electrician": {
    "note": "Thợ điện lực (EVN): bright EVN orange uniform shirt & trousers (paint A / B) with wide silver reflective chest, arm & leg bands, tool pouch belt, insulated boots, white hard hat",
@@ -4650,8 +4650,8 @@
    "swap_hair": false,
    "verts": 22360,
    "tris": 28284,
-   "lod1_tris": 924,
-   "lod2_tris": 264
+   "lod1_tris": 963,
+   "lod2_tris": 270
   },
   "sanitation": {
    "note": "Công nhân vệ sinh môi trường: emerald uniform shirt & trousers (paint A / B) with bright lime safety vest, protective face mask, boots, nón lá",
@@ -4699,8 +4699,8 @@
    "swap_hair": false,
    "verts": 25683,
    "tris": 31771,
-   "lod1_tris": 1026,
-   "lod2_tris": 309
+   "lod1_tris": 1017,
+   "lod2_tris": 318
   },
   "factory_worker": {
    "note": "Công nhân khu công nghiệp: sky-blue zip work jacket (paint A) with white collar & lanyard pass, chest pocket, dark straight trousers (paint B), sneakers, cap",
@@ -4748,8 +4748,8 @@
    "swap_hair": false,
    "verts": 23272,
    "tris": 29887,
-   "lod1_tris": 949,
-   "lod2_tris": 286
+   "lod1_tris": 943,
+   "lod2_tris": 292
   },
   "artist_photographer": {
    "note": "Nhiếp ảnh gia: oatmeal shirt (paint A), olive field vest with 4 pockets, 3D DSLR camera on neck strap, camera satchel, straight trousers (paint B), sneakers, sunhat, round glasses",
@@ -4797,8 +4797,8 @@
    "swap_hair": false,
    "verts": 26090,
    "tris": 33051,
-   "lod1_tris": 1090,
-   "lod2_tris": 324
+   "lod1_tris": 1095,
+   "lod2_tris": 327
   },
   "athlete_jogger": {
    "note": "Người chạy bộ: breathable sleeveless athletic singlet (paint A), running shorts (paint B), white-soled sneakers, sports cap",
@@ -4846,8 +4846,8 @@
    "swap_hair": false,
    "verts": 22292,
    "tris": 28655,
-   "lod1_tris": 1098,
-   "lod2_tris": 584
+   "lod1_tris": 1017,
+   "lod2_tris": 334
   }
  },
  "clips": {

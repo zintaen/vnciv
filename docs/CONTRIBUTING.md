@@ -45,6 +45,13 @@ made them conflict in almost every PR). The owner, or a session the owner asks, 
 Large lazy binaries (≥ 200 kB) are listed in `data/web-assets.json` (`tools/store.py web-scan`; `web-prune` cleans unreferenced entries); CI and a fresh clone
 restore them with `python3 tools/store.py pull --web`; only the owner uploads (`web-push` / `web-verify`).
 
+## Release number
+
+`yyyy.mm.N` (e.g. `2026.12.5`, `2027.01.6`): year, two-digit month, then N, which goes up by one with every release and
+never resets. Set it in `RELEASE` (`web/js/app/version.js`) and `version` (`pyproject.toml`), run `uv lock`, and tag the
+merge commit `v<number>`. The site shows it in the credits line, in Help and in the 3D settings. N started at 5, after
+v0.2.0, v0.3.0, v0.3.1 and v0.3.2.
+
 ## Streams, worktrees and merges
 
 1. One stream = one worktree `.worktrees/<name>` on branch `wt/<name>` from `origin/main`. Commit there.

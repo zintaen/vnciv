@@ -29,6 +29,7 @@ import { createSearchHighlight } from "./app/highlight.js";
 import { maybeWelcome } from "./app/welcome.js";
 import { initEmbed, openEmbedDialog } from "./app/embedui.js";
 import { cyberskillUrl, REPO_URL, GITHUB_SVG } from "./app/brand.js";
+import { RELEASE } from "./app/version.js";
 import { t, lang, setLang, loadMore, onMore } from "./i18n.js";
 import { esc, int, setAirportNames } from "./format.js";
 import { decodeWorld, gunzip } from "./app/worldbin.js";
@@ -56,7 +57,7 @@ globalThis.__vnMain = true; // the module tree arrived (app/boot.js reports it o
   // Map attribution: OpenStreetMap's credit links to its copyright page (ODbL).
   const OSM = `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${esc(t("© OpenStreetMap contributors"))}</a>`;
   const at = document.getElementById("map-attrib");
-  if (at) at.innerHTML = `${OSM} · Natural Earth · OCHA COD-AB · <a href="${cyberskillUrl("attribution")}" target="_blank" rel="noopener">${esc(t("Made by CyberSkill"))}</a> · <a href="${REPO_URL}" target="_blank" rel="noopener">${esc(t("Open source"))} · ${GITHUB_SVG}GitHub</a>`;
+  if (at) at.innerHTML = `${OSM} · Natural Earth · OCHA COD-AB · <a href="${cyberskillUrl("attribution")}" target="_blank" rel="noopener">${esc(t("Made by CyberSkill"))}</a> · <a href="${REPO_URL}" target="_blank" rel="noopener">${esc(t("Open source"))} · ${GITHUB_SVG}GitHub</a> · <span class="app-version">${esc(t("Version {v}", { v: RELEASE }))}</span>`;
   // The line above is the bottom-right attribution strip on desktop (css .map-attrib); the small "© OpenStreetMap"
   // link stands in wherever that strip is hidden (phones).
   const mini = document.getElementById("attrib-mini"), wrap = document.getElementById("minimap-wrap");

@@ -2237,6 +2237,9 @@ def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th
             d = R[:, [0, 2]] - c
             n = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
             a = flare * (y0 - ys[k]) / max(y0 - y1, 1e-4) + (0.006 * (1 + np.cos(pleats * th_grid)) if pleats else 0)
+            if s_mode in ("panel_f", "panel_b"):  # hang straight at the sides down to the fingertips: the hands rest there
+                low = np.clip((D.y["hip"] - 0.16 - ys[k]) / 0.25, 0.0, 1.0)
+                a = a * (1.0 - (1.0 - low) * np.sin(th_grid) ** 2)
             if back_side_flare:
                 edge_t = np.clip((np.abs(np.linspace(a0, a1, s_cols)) - 1.15) / 0.45, 0.0, 1.0)
                 a = a + 0.006 * edge_t * np.clip((y0 - ys[k]) / 0.14, 0.0, 1.0)
@@ -2247,6 +2250,12 @@ def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th
         for lo, hi, bc in bands:
             C[(V[:, 1] >= lo) & (V[:, 1] <= hi)] = HU.hexc(bc)
         Wt = skirt_w(D, V, y0, mode=s_mode)
+        if s_mode in ("panel_f", "panel_b"):  # the sides follow half the front, half the back panel: the skirt moves as one tube
+            phi = np.tile(np.abs(np.linspace(a0, a1, s_cols)), rows)
+            phi = pi - phi if s_back else phi
+            t = np.clip((phi - 0.5) / (pi - 1.0), 0.0, 1.0)
+            fr = (1.0 - t * t * (3.0 - 2.0 * t))[:, None]
+            Wt = fr * skirt_w(D, V, y0, mode="panel_f") + (1.0 - fr) * skirt_w(D, V, y0, mode="panel_b")
         pin = np.where(V[:, 1] > y0 - 0.04, 1.0, 0.05)
         return drape_cloth(D, V, F, col, Wt, tint=tint, colors=C, fab=fab, solidify=0.0038, pin_mask=pin, cloth_sim=not bands)
 
@@ -3056,7 +3065,7 @@ def c_dao_f(D):
     trousers(D, tint=0, col="#141418")
     for k, c in enumerate(("#c8263a", "#e2b623", "#f0ede4", "#c8263a")):
         band(D, c, ANKLE + 0.06 + 0.03 * k, ANKLE + 0.085 + 0.03 * k)
-    skirt(D, D.y["waist"] - 0.02, D.y["knee"] - 0.02, NAVY_BLACK, off=0.024, flare=0.04)
+    skirt(D, D.y["waist"] - 0.02, D.y["knee"] - 0.14, NAVY_BLACK, off=0.024, flare=0.05)
     D.garment("belt", D.bottom(D.y["waist"] + 0.02, D.y["waist"] - 0.04), "#c8263a", off=0.03, cover=False, ratio=0.4, smooth=8)
     _woven_sash_relief(D, D.y["waist"] - 0.01, ("#e2b623", "#f0ede4"), piece_names=("belt", "skirt"), tie_side=1)
     headwrap(D, "#d02a2a", off=0.016, nape=-0.02, front=-0.016, sides=0.004, fab="cotton")
@@ -3163,7 +3172,7 @@ def c_monk_khmer(D):
       sector="agri_culture_life", label_vi="Phụ nữ Tày")
 def c_tay_f(D):
     shirt(D, "long", tint=1, col=W, hem=D.y["hip"] - 0.02, neck=0.015, front_drop=0.03, off=0.018, smooth=8, fab="linen")
-    skirt(D, D.y["waist"] - 0.01, D.y["knee"] + 0.04, W, tint=1, off=0.020, flare=0.030, fab="linen")  # (the tunic's tails)
+    skirt(D, D.y["waist"] - 0.01, D.y["knee"] - 0.14, W, tint=1, off=0.020, flare=0.040, fab="linen")  # (the tunic's tails, to mid-calf: they fall over the knees when sitting)
     D.garment("sash", D.bottom(D.y["waist"] + 0.03, D.y["waist"] - 0.04), "#2b426b", tint=2, off=0.026, cover=False, ratio=0.4, smooth=8, fab="brocade")
     silver_ring(D)
     trousers(D, tint=2, loose=True, fab="cotton")

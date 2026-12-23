@@ -5,6 +5,7 @@ import { icon } from "../ui/icon.js";
 import { esc } from "../format.js";
 import { t } from "../i18n.js";
 import { REPO_URL, GITHUB_SVG } from "./brand.js";
+import { RELEASE } from "./version.js";
 
 const ROWS = [
   ["Move", [
@@ -64,7 +65,8 @@ export function initHelp() {
     <p class="help-foot">${t("Every number traces back to public data: see <b>Data › Sources</b>. The link in the address bar always reopens this exact view.")}
       ${t("Source code: {github} (MIT; run it with uv, see its README). The map engine is {usaciv} by Andrej Karpathy (MIT), fed with Vietnam's data.", {
         github: `<a class="help-gh" href="${REPO_URL}" target="_blank" rel="noopener">${GITHUB_SVG}${t("Source on GitHub")}</a>`,
-        usaciv: `<a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">usaciv</a>` })}</p>`;
+        usaciv: `<a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">usaciv</a>` })}
+      <span class="app-version">${esc(t("Version {v}", { v: RELEASE }))}</span></p>`;
   }
   render();
 

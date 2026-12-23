@@ -249,7 +249,7 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     // nothing clips, a bright haze stays as bright), then a saturation that spares what is already saturated; in full by
     // day, a third of it at dusk and at night (warm and dark enough already)
     float con = punch * (1.0 - 0.5 * smoothstep(100.0, 400.0, z)); // (half of it for the far city and the sky: the air's calm; in full, the city shimmered from 200 m up)
-    vec3 g = pow(gl_FragColor.rgb, vec3(1.0 + 0.08 * con));
+    vec3 g = pow(gl_FragColor.rgb, vec3(1.0 + 0.12 * con));
     g = mix(g, g * g * (3.0 - 2.0 * g), 0.85 * con);
     float chroma = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b));
     gl_FragColor.rgb = clamp(mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 1.0 + 0.25 * punch * (1.0 - chroma)), 0.0, 1.0);

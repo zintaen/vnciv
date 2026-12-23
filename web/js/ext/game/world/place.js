@@ -169,7 +169,7 @@ export const FRONT_BODY = {
   pot_plant: [0.83, 0.92], pot_tall: [1.32, 1.09], planter_box: [1.02, 0.36], sign_frame_v: [0.7, 0.44], ban_tho_ong_dia: [0.58, 0.48], o_du_via_he: [2.44, 2.44],
   stall_cart: [1.75, 1.22], stall_banhmi: [1.82, 0.99], stall_coffee: [1.26, 1.25], stall_nuocmia: [1.86, 1.21], tra_da: [1.11, 1.34],
   stools_set: [1.46, 1.37], stool_plastic: [0.3, 0.31], table_plastic: [0.62, 0.62],
-  moto_park_scooter: [0.75, 1.86], moto_park_underbone: [0.73, 1.82],
+  moto_park_scooter: [0.72, 1.86], moto_park_underbone: [0.7, 1.82],
 };
 const yawH = (yaw) => -Math.PI / 2 + yaw; // (a model's +z turned by three's yaw → its heading from east in scene metres)
 /** The discs of front thing [name, x, y, yaw]. */

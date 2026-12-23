@@ -256,11 +256,12 @@ export function createCityHubs3d(scene, world, hubs) {
     g.rotation.y = h.yaw || 0;
     const lod = new LOD();
     for (const lv of levelsOf(asset)) {
+      if (lv === 1) continue; // (3 MB for 45..110 m alone: the full model holds to 90 m instead)
       const add = (m) => {
         if (gone || !m) return;
         const mesh = new Mesh(m.geometry, see(m.material));
         mesh.castShadow = lv < 2; mesh.receiveShadow = true;
-        lod.addLevel(mesh, [0, 45, 110, 220][lv]);
+        lod.addLevel(mesh, [0, 0, 90, 220][lv]);
       };
       const name = lv ? `${asset}@${lv}` : asset;
       if (needLevel(asset, lv)) add(getAsset(name)); else levelDone(asset, lv).then(() => add(getAsset(name)));

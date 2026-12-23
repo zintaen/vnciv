@@ -7,7 +7,7 @@ import { register } from "../registry.js";
 import { lodBands, lodFade } from "../look/lod.js";
 import { track, wear } from "../look/shade.js";
 import { KIT_NIGHT, batchTexture, getAsset, lodEntry, lodFull, needLevel } from "../assets.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, instanced, FACADE_KIT, KITU, holed } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, instanced, FACADE_KIT, KITU, holed, seeThrough, tallProp } from "../world/materials.js";
 import { kitHouse, kitBlock, blockCost, hk, FRONT_P } from "./houses.js";
 import { frontProps, frontKey, frontOrder, FRONT_BODY } from "../world/place.js";
 import { POST, THINGS } from "../world/knock.js";
@@ -150,6 +150,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     if (down.size && down.has(spot(name, x, z))) return;
     let o = kits.get(name);
     if (!o) { if (!getAsset(name)) return; kits.set(name, (o = { name, buf: [] })); }
+    o.see ??= !FACADE_KIT.test(name) && tallProp(getAsset(name).geometry); // (fades between the camera and the player: world/materials.js)
     o.buf.push(x, y, z, yaw, sx, sy, sz, a || null, b || null);
   };
   const WHITE = [1, 1, 1], NOFADE = [0, 0, 0, 0];
@@ -294,8 +295,8 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
             if (k.m) { scene.remove(k.m); k.m.geometry.dispose(); k.m.dispose(); }
             k.cap = Math.ceil(list.length * 1.4) + 8;
             const asset = getAsset(key0);
-            const mat = asset.geometry.userData?._mats?.length ? asset.material : kmat;
-            k.m = instanced(asset.geometry, mat, k.cap, !!s);
+            const mat = asset.geometry.userData?._mats?.length ? (o.see ? seeThrough(asset.material) : asset.material) : kmat;
+            k.m = instanced(asset.geometry, mat, k.cap, !!s); k.m.userData.see = o.see;
             if (Array.isArray(k.m.material)) k.m.material = k.m.material.map((m) => gpu.nodeOf(m, k.m));
             else k.m.material = gpu.nodeOf(k.m.material, k.m);
             k.m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(k.cap * 4), 4));
@@ -333,7 +334,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
         m.setVisibleAt(j, true);
         mData.set(o.mx.subarray(i * 16, i * 16 + 16), j * 16);
         const bo = j * 16;
-        dArr[bo] = o.pa[i * 3]; dArr[bo + 1] = o.pa[i * 3 + 1]; dArr[bo + 2] = o.pa[i * 3 + 2]; dArr[bo + 3] = 1;
+        dArr[bo] = o.pa[i * 3]; dArr[bo + 1] = o.pa[i * 3 + 1]; dArr[bo + 2] = o.pa[i * 3 + 2]; dArr[bo + 3] = o.see ? 1 : 0;
         dArr[bo + 4] = o.pb[i * 3]; dArr[bo + 5] = o.pb[i * 3 + 1]; dArr[bo + 6] = o.pb[i * 3 + 2]; dArr[bo + 7] = 1;
         dArr[bo + 8] = fade[0]; dArr[bo + 9] = fade[1]; dArr[bo + 10] = fade[2]; dArr[bo + 11] = fade[3];
       }

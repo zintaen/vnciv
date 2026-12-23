@@ -55,8 +55,9 @@ console.log("twofive cues ok");
     if (lk != null) {
       assert.equal(personLodK(asset), lk, `${a.id} (${asset}) lod_k`);
       if (v.lod_far) {
-        const h0 = kit.assets[v.lod_far]?.size?.[1];
-        assert.ok(Math.abs(h0 * personLodK(v.lod_far) - v.scale.true_m[1]) < 0.015, `${a.id}: ${h0} * ${lk} vs ${v.scale.true_m[1]}`);
+        const far = kit.assets[v.lod_far], h0 = far?.size?.[1];
+        if (far.ref) assert.ok(Math.abs(lk - 1 / (far.ref_scale || 1)) < 0.001, `${a.id}: made of the figure itself (tools/compose), its scale ${lk}`);
+        else assert.ok(Math.abs(h0 * personLodK(v.lod_far) - v.scale.true_m[1]) < 0.015, `${a.id}: ${h0} * ${lk} vs ${v.scale.true_m[1]}`);
       }
       if (v.lod_far && v.chars) {
         assert.equal(personLodK(`char_${v.chars}`), 1, `${a.id}: rigged char_${v.chars} stays at 1`);
@@ -67,8 +68,8 @@ console.log("twofive cues ok");
     }
   }
   assert.ok(checked >= 20, `expected >= 20 lod_k person archetypes, got ${checked}`);
-  assert.equal(figScale(modelFor("main", "school")), 0.888);
-  assert.equal(figScale(modelFor("kit", "walker_school_boy")), 1.374);
+  assert.equal(figScale(modelFor("main", "school")), 1);
+  assert.equal(figScale(modelFor("kit", "walker_school_boy")), 1.266);
   assert.equal(figScale(modelFor("char", "child")), 1);
   assert.equal(figScale(modelFor("main", "scooter")), 1);
   assert.equal(figScale(modelFor("kith", "lma_ngomon")), 1);

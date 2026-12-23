@@ -1130,8 +1130,11 @@ def worker_salt(A):
         A.add(gable(0.3, 2.2, 0.09), "#f6f6f2", M(-0.15, 0.03, -0.6 + 0.45 * k, 0, pi / 2, 0))  # noqa: F821
     A.add(cone(0.4, 0.5, 9), "#fbfbf8", M(1.05, 0.28, 0.55))  # noqa: F821
     _, hands = st_fig(A, M(-0.6, 0.03, 0.55, 0, pi / 2 + 0.3, 0), arms=((0.95, -0.05), (0.75, -0.05)), stoop=0.25, hat="nonla")  # noqa: F821
-    A.add(cyl(0.016, 0.016, 2.0, 4), "wood", hands[0] @ M(0, -0.65, 0.1, 0.35, 0, 0))  # noqa: F821
-    A.add(box(0.55, 0.1, 0.03), "wood", hands[0] @ M(0, -1.6, 0.42, 0.35, 0, 0))  # noqa: F821
+    m, h = M(-0.6, 0.03, 0.55, 0, pi / 2 + 0.3, 0), hands[0]  # noqa: F821
+    tip = m @ M(0.1, 0.05, 1.3)  # noqa: F821  (the rake: from over the shoulder through the hand to the salt)
+    P, Q = [tip[i][3] for i in range(3)], [h[i][3] for i in range(3)]
+    A.add(sweep([P, Q, [q + (q - p) * 0.45 for p, q in zip(P, Q)]], 0.016, 6), "wood")  # noqa: F821
+    A.add(box(0.55, 0.1, 0.03), "wood", tip)  # noqa: F821
 
 
 st_life("worker_salt", "people", ["mekong", "central_coast", "red_river"], ["coast"], [5, 17], 0.3, months=[1, 2, 3, 4, 5], group=(1, 4), weather="dry")

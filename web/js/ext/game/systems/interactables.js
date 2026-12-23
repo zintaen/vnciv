@@ -3,7 +3,7 @@
 import { ConeGeometry, CylinderGeometry, Mesh, MeshLambertMaterial, OctahedronGeometry } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { getAsset } from "../assets.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge, tinted, instanced, paint, label } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge, tinted, instanced, seeThrough, paint, label } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { stalls as marketStalls, crowds } from "../world/place.js";
 
@@ -28,7 +28,7 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
   const lv1 = (n) => getAsset(`${n}@1`) || getAsset(n); // (LOD1: a market is one mesh, and LOD0 would only pay off within ~10 m of these small things)
   const cart = lv1("stall_cart"), stools = lv1("stools_set");
   if (stalls.length && cart && stools) { // the kit: a street-food cart and, beside it, a low table with plastic stools
-    const cm = instanced(cart.geometry, cart.material, stalls.length), tm = instanced(stools.geometry, stools.material, stalls.length);
+    const cm = instanced(cart.geometry, seeThrough(cart.material), stalls.length), tm = instanced(stools.geometry, stools.material, stalls.length);
     stalls.forEach(([x, y, a, i], k) => {
       const yaw = Math.PI / 2 - a; // facing out of the market's ring
       tmpQ.setFromAxisAngle(UP, yaw);
@@ -40,7 +40,7 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
     scene.add(cm, tm);
     farSet(cm, 0.3); farSet(tm, 0.3);
   } else if (stalls.length) { // a table under a striped umbrella
-    const sm = instanced(merge([[box(1.8, 0.8, 1.2), "#c9a46a", M(0, 0.4, 0)], [new CylinderGeometry(0.04, 0.04, 2.4, 5), "#5f5a52", M(0, 1.2, 0)], [new ConeGeometry(1.5, 0.6, 8), "#ffffff", M(0, 2.5, 0), 1], [box(1.4, 0.25, 0.9), "#ffffff", M(0, 0.92, 0), 2]]), tinted(), stalls.length);
+    const sm = instanced(merge([[box(1.8, 0.8, 1.2), "#c9a46a", M(0, 0.4, 0)], [new CylinderGeometry(0.04, 0.04, 2.4, 5), "#5f5a52", M(0, 1.2, 0)], [new ConeGeometry(1.5, 0.6, 8), "#ffffff", M(0, 2.5, 0), 1], [box(1.4, 0.25, 0.9), "#ffffff", M(0, 0.92, 0), 2]]), seeThrough(tinted()), stalls.length);
     stalls.forEach(([x, y, a, i], k) => { tmpM.compose(tmpP.set(x, gnd(x, y), -y), tmpQ.setFromAxisAngle(UP, a), tmpS.set(1, 1, 1)); sm.setMatrixAt(k, tmpM); paint(sm, k, ["#c0392b", "#e67e22", "#2e86c1", "#27ae60", "#f4f1e8"][i % 5], ["#e8c35a", "#7bbf6a", "#d8483a", "#f2efe6"][k % 4]); });
     scene.add(sm);
     farSet(sm, 0.3);
@@ -48,7 +48,7 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
   farSet(w.lampM); // (the lamp heads and their light pools stay: the night's lights far off)
   for (const s of C.stations || []) {
     const g = gnd(s.x, s.y);
-    const sign = new Mesh(merge([[new CylinderGeometry(0.1, 0.1, 3.3, 6), "#555a60", M(0, 1.65, 0)], [box(1.4, 1.4, 0.3), s.kind === "metro" ? "#c0392b" : "#2e5e8e", M(0, 4, 0)], [box(0.9, 0.2, 0.32), "#ffffff", M(0, 4, 0)]]), new MeshLambertMaterial({ vertexColors: true }));
+    const sign = new Mesh(merge([[new CylinderGeometry(0.1, 0.1, 3.3, 6), "#555a60", M(0, 1.65, 0)], [box(1.4, 1.4, 0.3), s.kind === "metro" ? "#c0392b" : "#2e5e8e", M(0, 4, 0)], [box(0.9, 0.2, 0.32), "#ffffff", M(0, 4, 0)]]), seeThrough(new MeshLambertMaterial({ vertexColors: true })));
     sign.position.set(s.x, g, -s.y); sign.castShadow = true; scene.add(sign);
     const lab = label(s.name, null, { plain: true }); lab.position.set(s.x, g + 7, -s.y); scene.add(lab);
     items.push({ kind: "station", data: s, x: s.x, y: s.y, r: 18, lab });

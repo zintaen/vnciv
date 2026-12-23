@@ -14,8 +14,8 @@
   },
   "animals2": {
    "file": "animals2.glb.gz",
-   "bytes": 774261,
-   "glb_bytes": 1925540,
+   "bytes": 804098,
+   "glb_bytes": 1972864,
    "assets": [
     "cow_yellow",
     "cow_calf",
@@ -83,8 +83,8 @@
   },
   "culture-home": {
    "file": "culture-home.glb.gz",
-   "bytes": 526072,
-   "glb_bytes": 1015496,
+   "bytes": 540657,
+   "glb_bytes": 1044292,
    "assets": [
     "quat",
     "long_den",
@@ -592,8 +592,8 @@
   },
   "nature": {
    "file": "nature.glb.gz",
-   "bytes": 1929027,
-   "glb_bytes": 7264620,
+   "bytes": 2003303,
+   "glb_bytes": 7644392,
    "assets": [
     "mangrove_clump",
     "tea_bush_row",
@@ -654,8 +654,8 @@
   },
   "nhaong": {
    "file": "nhaong.glb.gz",
-   "bytes": 65671,
-   "glb_bytes": 314132,
+   "bytes": 92732,
+   "glb_bytes": 442332,
    "assets": [
     "no_shop",
     "no_floor",
@@ -669,8 +669,8 @@
   },
   "people": {
    "file": "people.glb.gz",
-   "bytes": 74793,
-   "glb_bytes": 173292,
+   "bytes": 278442,
+   "glb_bytes": 489380,
    "assets": [
     "walker_base",
     "walker_nonla",
@@ -684,8 +684,8 @@
   },
   "people2": {
    "file": "people2.glb.gz",
-   "bytes": 315077,
-   "glb_bytes": 793788,
+   "bytes": 1330840,
+   "glb_bytes": 2358892,
    "assets": [
     "walker_child",
     "walker_child_girl",
@@ -729,8 +729,8 @@
   },
   "props": {
    "file": "props.glb.gz",
-   "bytes": 153542,
-   "glb_bytes": 466192,
+   "bytes": 367572,
+   "glb_bytes": 919800,
    "assets": [
     "moto_park_scooter",
     "moto_park_underbone",
@@ -753,8 +753,8 @@
   },
   "regional": {
    "file": "regional.glb.gz",
-   "bytes": 1288567,
-   "glb_bytes": 4966800,
+   "bytes": 1434887,
+   "glb_bytes": 5541836,
    "assets": [
     "house_stilt",
     "house_stilt_long",
@@ -791,12 +791,15 @@
   },
   "service": {
    "file": "service.glb.gz",
-   "bytes": 610518,
-   "glb_bytes": 3020612,
+   "bytes": 1122661,
+   "glb_bytes": 5077232,
    "assets": [
     "svc_clinic",
     "svc_police",
-    "svc_pho"
+    "svc_pho",
+    "svc_repair",
+    "svc_tailor",
+    "svc_cyclo"
    ]
   },
   "ships": {
@@ -826,8 +829,8 @@
   },
   "street2": {
    "file": "street2.glb.gz",
-   "bytes": 856286,
-   "glb_bytes": 1646836,
+   "bytes": 1061179,
+   "glb_bytes": 2097204,
    "assets": [
     "stall_steamer",
     "stall_che",
@@ -912,8 +915,8 @@
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
-   "bytes": 934827,
-   "glb_bytes": 2760976,
+   "bytes": 2081832,
+   "glb_bytes": 4329220,
    "assets": [
     "veh_scooter",
     "veh_underbone",
@@ -937,8 +940,8 @@
   },
   "vehicles2": {
    "file": "vehicles2.glb.gz",
-   "bytes": 1142125,
-   "glb_bytes": 2949960,
+   "bytes": 2324957,
+   "glb_bytes": 4909800,
    "assets": [
     "veh_congnong",
     "veh_bagac",
@@ -963,8 +966,8 @@
   },
   "vehicles3": {
    "file": "vehicles3.glb.gz",
-   "bytes": 365251,
-   "glb_bytes": 1016564,
+   "bytes": 1646151,
+   "glb_bytes": 3538476,
    "assets": [
     "veh_scooter_big",
     "veh_scooter_lead",
@@ -980,8 +983,8 @@
   },
   "vehicles4": {
    "file": "vehicles4.glb.gz",
-   "bytes": 361714,
-   "glb_bytes": 1231336,
+   "bytes": 1324690,
+   "glb_bytes": 2870408,
    "assets": [
     "veh_bagac_sand",
     "veh_bagac_scrap",
@@ -1044,8 +1047,8 @@
   },
   "work2": {
    "file": "work2.glb.gz",
-   "bytes": 105760,
-   "glb_bytes": 299692,
+   "bytes": 826802,
+   "glb_bytes": 1570196,
    "assets": [
     "artisan_artisan",
     "artisan_carpenter",
@@ -1126,23 +1129,22 @@
   "artisan_artisan": {
    "pack": "work2",
    "size": [
-    2.4,
-    1.45,
-    1.52
+    2.42,
+    1.09,
+    1.54
    ],
    "min": [
     -0.868,
     0.0,
-    -0.724
+    -0.745
    ],
-   "verts": 1050,
-   "tris": 780,
+   "verts": 3116,
+   "tris": 2896,
    "tint": [
     1,
     2
    ],
    "note": "đan lát: a basket weaver on a low stool shaping a half-made basket, a stack of finished baskets and split bamboo strips, ~2.4 m; paint A = stool, B = weaver",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1186,27 +1188,29 @@
      "artisan",
      0
     ]
-   }
+   },
+   "ref": [
+    "artisan"
+   ]
   },
   "artisan_carpenter": {
    "pack": "work2",
    "size": [
     1.6,
-    1.73,
-    1.51
+    1.66,
+    1.5
    ],
    "min": [
     -0.7,
     0.0,
-    -0.679
+    -0.663
    ],
-   "verts": 594,
-   "tris": 436,
+   "verts": 2921,
+   "tris": 2983,
    "tint": [
     2
    ],
    "note": "thợ mộc: a carpenter in a straw hat planing a board on his bench, planks stacked in front, ~1.8 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1250,27 +1254,29 @@
      "carpenter",
      0
     ]
-   }
+   },
+   "ref": [
+    "artisan"
+   ]
   },
   "artisan_cook": {
    "pack": "work2",
    "size": [
-    1.83,
-    1.87,
-    1.15
+    1.81,
+    1.54,
+    1.28
    ],
    "min": [
-    -0.986,
-    -0.0,
-    -0.44
+    -0.962,
+    0.0,
+    -0.567
    ],
-   "verts": 666,
-   "tris": 532,
+   "verts": 2250,
+   "tris": 1965,
    "tint": [
     2
    ],
    "note": "nấu: a cook stirring a huge wok on a brick firewood stove, steam rising, firewood stacked, ~1.8 m (a village kitchen, a noodle or candy maker); paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1314,27 +1320,29 @@
      "cook",
      0
     ]
-   }
+   },
+   "ref": [
+    "vendor"
+   ]
   },
   "artisan_incense": {
    "pack": "work2",
    "size": [
-    2.63,
-    1.62,
-    2.06
+    2.48,
+    1.18,
+    1.9
    ],
    "min": [
-    -1.277,
-    0.0,
-    -0.861
+    -1.123,
+    -0.061,
+    -0.7
    ],
-   "verts": 1020,
-   "tris": 624,
+   "verts": 3792,
+   "tris": 2994,
    "tint": [
     2
    ],
    "note": "làng hương: a woman in a nón lá squatting by a fan of drying red-and-yellow incense sticks, a bundle in her hands, ~2 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -1381,27 +1389,29 @@
      "incense",
      0
     ]
-   }
+   },
+   "ref": [
+    "farmer_f"
+   ]
   },
   "artisan_kiln": {
    "pack": "work2",
    "size": [
-    2.75,
-    2.48,
-    2.32
+    2.47,
+    2.49,
+    2.18
    ],
    "min": [
-    -1.492,
+    -1.166,
     0.0,
-    -1.176
+    -1.206
    ],
-   "verts": 569,
-   "tris": 438,
+   "verts": 3161,
+   "tris": 3154,
    "tint": [
     2
    ],
    "note": "lò gạch / lò gốm: a small domed brick kiln with a chimney and a glowing mouth, a worker carrying a stack of bricks, ~2.6 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -1449,27 +1459,29 @@
      "kiln",
      0
     ]
-   }
+   },
+   "ref": [
+    "porter"
+   ]
   },
   "artisan_loom": {
    "pack": "work2",
    "size": [
     1.63,
-    1.63,
-    2.16
+    1.53,
+    2.13
    ],
    "min": [
     -0.816,
-    -0.06,
-    -0.98
+    -0.136,
+    -0.997
    ],
-   "verts": 559,
-   "tris": 382,
+   "verts": 2876,
+   "tris": 3076,
    "tint": [
     2
    ],
    "note": "dệt: a weaver on a bench at a wooden loom with a half-woven red cloth, seen from behind over the cloth beam, ~2 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -1518,13 +1530,16 @@
      "loom",
      0
     ]
-   }
+   },
+   "ref": [
+    "pyjama_f"
+   ]
   },
   "artisan_potter": {
    "pack": "work2",
    "size": [
     2.27,
-    1.48,
+    1.14,
     1.58
    ],
    "min": [
@@ -1532,13 +1547,12 @@
     -0.021,
     -0.606
    ],
-   "verts": 827,
-   "tris": 790,
+   "verts": 2400,
+   "tris": 2312,
    "tint": [
     2
    ],
    "note": "làng gốm: a potter on a low stool throwing a pot on a kick wheel, finished pots and a lump of clay around, ~2 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -1586,27 +1600,29 @@
      "potter",
      0
     ]
-   }
+   },
+   "ref": [
+    "artisan"
+   ]
   },
   "artisan_smith": {
    "pack": "work2",
    "size": [
-    2.62,
-    1.68,
-    1.71
+    2.67,
+    1.71,
+    1.61
    ],
    "min": [
     -1.3,
     0.0,
-    -0.705
+    -0.608
    ],
-   "verts": 571,
-   "tris": 394,
+   "verts": 2997,
+   "tris": 2698,
    "tint": [
     2
    ],
    "note": "lò rèn: a smith swinging a hammer over a hot bar on the anvil, the glowing forge beside, ~2.4 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -1653,7 +1669,10 @@
      "smith",
      0
     ]
-   }
+   },
+   "ref": [
+    "mechanic"
+   ]
   },
   "assembly_hall": {
    "pack": "nature",
@@ -1667,8 +1686,8 @@
     0.0,
     -3.118
    ],
-   "verts": 7112,
-   "tris": 5166,
+   "verts": 8392,
+   "tris": 5806,
    "tint": [],
    "note": "hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m",
    "pbr": true,
@@ -1947,21 +1966,21 @@
    "pack": "work2",
    "size": [
     2.12,
-    1.97,
-    1.52
+    1.66,
+    1.55
    ],
    "min": [
     -1.06,
     0.0,
     -0.675
    ],
-   "verts": 811,
-   "tris": 582,
+   "verts": 3527,
+   "tris": 2989,
    "tint": [
-    1
+    1,
+    2
    ],
    "note": "nuôi ong: a beekeeper in a veiled hat lifting a honeycomb frame beside three hive boxes on bricks, a smoker at his feet, ~2 m; paint A = hive boxes, B = shirt",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -2003,7 +2022,10 @@
       "#f0ece0"
      ]
     ]
-   }
+   },
+   "ref": [
+    "artisan"
+   ]
   },
   "ben_nuoc": {
    "pack": "culture-water",
@@ -4104,16 +4126,16 @@
    "pack": "culture-home",
    "size": [
     0.58,
-    1.62,
-    0.86
+    1.64,
+    0.85
    ],
    "min": [
     -0.289,
     0.0,
     -0.297
    ],
-   "verts": 4750,
-   "tris": 5690,
+   "verts": 6430,
+   "tris": 3770,
    "tint": [
     1
    ],
@@ -5333,8 +5355,8 @@
     0.0,
     -3.758
    ],
-   "verts": 6904,
-   "tris": 5112,
+   "verts": 7672,
+   "tris": 5496,
    "tint": [],
    "note": "đình làng: a wide low communal house on stilted wood columns, a huge roof with curled ridge ends, ~8 m",
    "pbr": true,
@@ -5565,23 +5587,21 @@
   "duck_herder": {
    "pack": "animals2",
    "size": [
-    1.24,
+    1.1,
     3.05,
-    0.83
+    0.5
    ],
    "min": [
-    -0.966,
-    -0.005,
-    -0.415
+    -0.775,
+    -0.002,
+    -0.175
    ],
-   "verts": 805,
-   "tris": 648,
+   "verts": 2627,
+   "tris": 2384,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "người chăn vịt: a man in a nón lá with a 3 m bamboo pole and a red cloth, behind the flock; paint A = shirt, B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -5605,7 +5625,10 @@
      1
     ],
     "share": 0.3
-   }
+   },
+   "ref": [
+    "farmer"
+   ]
   },
   "egret": {
    "pack": "animals",
@@ -5666,8 +5689,8 @@
     0.0,
     -2.717
    ],
-   "verts": 4748,
-   "tris": 3354,
+   "verts": 5180,
+   "tris": 3570,
    "tint": [],
    "note": "nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m",
    "pbr": true,
@@ -5755,21 +5778,20 @@
    "pack": "work2",
    "size": [
     2.71,
-    1.82,
+    1.9,
     1.72
    ],
    "min": [
     -1.175,
-    -0.02,
+    -0.102,
     -0.75
    ],
-   "verts": 761,
-   "tris": 630,
+   "verts": 2921,
+   "tris": 2646,
    "tint": [
     2
    ],
    "note": "lờ / đó: bamboo fish traps stacked by the water and a fisherman on a low stool mending a net hung on a bamboo pole, ~2.2 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -5815,7 +5837,10 @@
      ]
     ]
    },
-   "standalone_file": "entities/fish_traps.glb.gz"
+   "standalone_file": "entities/fish_traps.glb.gz",
+   "ref": [
+    "fisherman"
+   ]
   },
   "fisher_chai": {
    "pack": "work2",
@@ -5829,13 +5854,12 @@
     0.0,
     -1.0
    ],
-   "verts": 1018,
-   "tris": 632,
+   "verts": 3246,
+   "tris": 2668,
    "tint": [
     2
    ],
    "note": "quăng chài: a fisherman on a riverbank throwing a round cast net, the net open in mid-air ~2.6 m across with its lead sinkers, ~3.5 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -5881,7 +5905,10 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "fisherman"
+   ]
   },
   "flag_tower": {
    "pack": "nature",
@@ -6542,8 +6569,8 @@
     0.0,
     -3.4
    ],
-   "verts": 4062,
-   "tris": 2976,
+   "verts": 4332,
+   "tris": 3112,
    "tint": [
     1
    ],
@@ -6592,8 +6619,8 @@
     0.0,
     -3.6
    ],
-   "verts": 4874,
-   "tris": 3108,
+   "verts": 5530,
+   "tris": 3436,
    "tint": [
     1,
     2
@@ -6646,8 +6673,8 @@
     -0.1,
     -2.5
    ],
-   "verts": 3873,
-   "tris": 3624,
+   "verts": 4049,
+   "tris": 3712,
    "tint": [
     1
    ],
@@ -6697,8 +6724,8 @@
     0.0,
     -3.55
    ],
-   "verts": 5032,
-   "tris": 3212,
+   "verts": 5240,
+   "tris": 3316,
    "tint": [
     1
    ],
@@ -6744,8 +6771,8 @@
     0.0,
     -2.98
    ],
-   "verts": 3985,
-   "tris": 3964,
+   "verts": 4161,
+   "tris": 4052,
    "tint": [],
    "note": "nhà sàn Nam Bộ ven kênh: wooden house on stilts over the canal bank, nipa-palm roof with thick eave, veranda rail, small jetty, 7 x 5 m",
    "pbr": true,
@@ -6779,8 +6806,8 @@
     0.0,
     -4.88
    ],
-   "verts": 7546,
-   "tris": 5940,
+   "verts": 8170,
+   "tris": 6252,
    "tint": [
     1
    ],
@@ -6834,8 +6861,8 @@
     0.0,
     -6.4
    ],
-   "verts": 4440,
-   "tris": 2916,
+   "verts": 5128,
+   "tris": 3260,
    "tint": [
     1
    ],
@@ -6927,8 +6954,8 @@
     0.0,
     -4.57
    ],
-   "verts": 4372,
-   "tris": 3440,
+   "verts": 6524,
+   "tris": 4508,
    "tint": [
     1
    ],
@@ -6978,8 +7005,8 @@
     -0.025,
     -3.78
    ],
-   "verts": 5268,
-   "tris": 5148,
+   "verts": 5300,
+   "tris": 5164,
    "tint": [
     1
    ],
@@ -7033,8 +7060,8 @@
     -0.023,
     -3.58
    ],
-   "verts": 11881,
-   "tris": 9888,
+   "verts": 12025,
+   "tris": 9960,
    "tint": [
     1
    ],
@@ -7088,8 +7115,8 @@
     -0.024,
     -3.2
    ],
-   "verts": 4344,
-   "tris": 4128,
+   "verts": 4376,
+   "tris": 4144,
    "tint": [
     1
    ],
@@ -7139,8 +7166,8 @@
     0.0,
     -3.78
    ],
-   "verts": 4123,
-   "tris": 2352,
+   "verts": 4155,
+   "tris": 2368,
    "tint": [
     1
    ],
@@ -7186,8 +7213,8 @@
     0.0,
     -6.06
    ],
-   "verts": 3898,
-   "tris": 2936,
+   "verts": 4618,
+   "tris": 3296,
    "tint": [
     1,
     2
@@ -7231,17 +7258,17 @@
   "house_vuon_nambo": {
    "pack": "regional",
    "size": [
-    15.64,
+    16.01,
     5.72,
-    9.2
+    9.29
    ],
    "min": [
-    -7.572,
+    -7.748,
     0.0,
-    -5.084
+    -5.063
    ],
-   "verts": 4939,
-   "tris": 3640,
+   "verts": 11195,
+   "tris": 7312,
    "tint": [
     1
    ],
@@ -7405,8 +7432,8 @@
     0.0,
     -3.08
    ],
-   "verts": 9357,
-   "tris": 6040,
+   "verts": 10253,
+   "tris": 6488,
    "tint": [],
    "note": "chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m",
    "pbr": true,
@@ -7434,23 +7461,22 @@
   "kite_flyers": {
    "pack": "work2",
    "size": [
-    1.75,
+    1.68,
     6.67,
-    5.52
+    5.34
    ],
    "min": [
-    -0.553,
+    -0.477,
     0.0,
-    -0.554
+    -0.372
    ],
-   "verts": 767,
-   "tris": 588,
+   "verts": 3724,
+   "tris": 3661,
    "tint": [
     1,
     2
    ],
    "note": "thả diều: a boy and a man flying a diamond kite with a long tail high on its line over a field, the kite ~6 m up; paint A = kite, B = shirts",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -7492,7 +7518,12 @@
       "#f2f0e8"
      ]
     ]
-   }
+   },
+   "ref": [
+    "shorts_m",
+    "man"
+   ],
+   "ref_scale": 0.74
   },
   "lagoon_stakes": {
    "pack": "trees2",
@@ -17301,42 +17332,46 @@
   "moto_park_scooter": {
    "pack": "props",
    "size": [
-    0.78,
-    1.27,
-    1.81
+    0.75,
+    1.18,
+    1.86
    ],
    "min": [
-    -0.389,
-    0.006,
-    -0.912
+    -0.23,
+    -0.023,
+    -0.994
    ],
-   "verts": 828,
-   "tris": 896,
+   "verts": 9075,
+   "tris": 6856,
    "tint": [
     1
    ],
    "note": "a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body",
-   "pbr": true
+   "ref": [
+    "honda_vision"
+   ]
   },
   "moto_park_underbone": {
    "pack": "props",
    "size": [
-    0.78,
-    1.23,
-    1.88
+    0.8,
+    1.18,
+    1.89
    ],
    "min": [
-    -0.389,
-    0.007,
-    -0.951
+    -0.27,
+    -0.024,
+    -0.987
    ],
-   "verts": 880,
-   "tris": 920,
+   "verts": 9203,
+   "tris": 6966,
    "tint": [
     1
    ],
    "note": "a parked xe số, no rider; paint A = body",
-   "pbr": true
+   "ref": [
+    "honda_wave_alpha"
+   ]
   },
   "moto_parking_row": {
    "pack": "street2",
@@ -17531,8 +17566,8 @@
     0.0,
     -0.28
    ],
-   "verts": 942,
-   "tris": 696,
+   "verts": 1682,
+   "tris": 928,
    "tint": [
     1
    ],
@@ -17551,8 +17586,8 @@
     0.0,
     -0.28
    ],
-   "verts": 824,
-   "tris": 576,
+   "verts": 1482,
+   "tris": 788,
    "tint": [
     1
    ],
@@ -17603,7 +17638,7 @@
    "pack": "nhaong",
    "size": [
     4.04,
-    2.78,
+    2.69,
     4.04
    ],
    "min": [
@@ -17611,8 +17646,8 @@
     0.0,
     -2.02
    ],
-   "verts": 993,
-   "tris": 894,
+   "verts": 2387,
+   "tris": 1338,
    "tint": [
     1
    ],
@@ -17754,8 +17789,8 @@
     0.0,
     -2.717
    ],
-   "verts": 5084,
-   "tris": 3236,
+   "verts": 5724,
+   "tris": 3556,
    "tint": [],
    "note": "nhà cổ: a raised wooden house with a hipped tiled roof, columns and carved doors, ~6 m (not in the plan, needed by the 2D old_house sprite)",
    "pbr": true,
@@ -17773,8 +17808,8 @@
     0.0,
     -3.38
    ],
-   "verts": 12464,
-   "tris": 7980,
+   "verts": 13488,
+   "tris": 8492,
    "tint": [],
    "note": "chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m",
    "pbr": true,
@@ -17792,8 +17827,8 @@
     0.0,
     -2.377
    ],
-   "verts": 4696,
-   "tris": 3136,
+   "verts": 5336,
+   "tris": 3456,
    "tint": [],
    "note": "a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m",
    "pbr": true,
@@ -17932,23 +17967,22 @@
   "picker_coffee": {
    "pack": "work2",
    "size": [
-    1.83,
-    1.86,
-    1.07
+    1.56,
+    1.64,
+    1.13
    ],
    "min": [
-    -0.723,
+    -0.394,
     0.0,
-    -0.533
+    -0.557
    ],
-   "verts": 899,
-   "tris": 582,
+   "verts": 9627,
+   "tris": 5880,
    "tint": [
     1,
     2
    ],
    "note": "hái cà phê: a picker in a nón lá with a basket at her hip, reaching into a coffee bush with red cherries, ~1.6 m; paint A = the cherries (red ripe / green), B = her shirt",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -17995,27 +18029,29 @@
      "picker",
      0
     ]
-   }
+   },
+   "ref": [
+    "farmer_f"
+   ]
   },
   "picker_tea": {
    "pack": "work2",
    "size": [
-    2.67,
-    1.84,
-    2.32
+    2.88,
+    1.64,
+    2.53
    ],
    "min": [
-    -1.334,
+    -1.441,
     0.0,
-    -1.157
+    -1.282
    ],
-   "verts": 744,
-   "tris": 640,
+   "verts": 13064,
+   "tris": 7737,
    "tint": [
     2
    ],
    "note": "hái chè: a picker in a nón lá with a basket on her back between two rows of pruned flat-topped tea bushes (~0.8 m), ~2.4 m; paint B = her shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -18067,7 +18103,10 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "farmer_f"
+   ]
   },
   "pig": {
    "pack": "animals2",
@@ -18241,16 +18280,16 @@
    "pack": "props",
    "size": [
     1.02,
-    0.48,
-    0.3
+    0.5,
+    0.36
    ],
    "min": [
     -0.51,
     0.0,
-    -0.15
+    -0.163
    ],
-   "verts": 679,
-   "tris": 592,
+   "verts": 1453,
+   "tris": 776,
    "tint": [],
    "note": "a brick planter box with coping rim, soil and flowering shrubs",
    "pbr": true,
@@ -18278,17 +18317,17 @@
   "pot_plant": {
    "pack": "props",
    "size": [
-    0.7,
-    1.19,
-    0.88
+    0.83,
+    1.22,
+    0.92
    ],
    "min": [
-    -0.428,
+    -0.419,
     0,
-    -0.484
+    -0.466
    ],
-   "verts": 439,
-   "tris": 482,
+   "verts": 895,
+   "tris": 618,
    "tint": [
     1
    ],
@@ -18299,17 +18338,17 @@
   "pot_tall": {
    "pack": "props",
    "size": [
-    1.18,
-    2.23,
-    1.05
+    1.32,
+    2.28,
+    1.09
    ],
    "min": [
-    -0.71,
+    -0.702,
     0,
-    -0.416
+    -0.54
    ],
-   "verts": 519,
-   "tris": 540,
+   "verts": 1061,
+   "tris": 696,
    "tint": [
     1
    ],
@@ -18704,8 +18743,8 @@
     0.0,
     -4.08
    ],
-   "verts": 4800,
-   "tris": 3286,
+   "verts": 5280,
+   "tris": 3526,
    "tint": [],
    "note": "lăng vua: a walled court with a stele pavilion, two mandarin statues and stone horses on a stone terrace, ~6 m",
    "pbr": true,
@@ -19236,8 +19275,8 @@
     0.0,
     -1.48
    ],
-   "verts": 4189,
-   "tris": 2736,
+   "verts": 4829,
+   "tris": 3056,
    "tint": [],
    "note": "miếu / am: a tiny shrine on a stone plinth with a curved tiled roof and an offering step, ~3 m",
    "pbr": true,
@@ -20843,6 +20882,143 @@
       0.0
      ]
     ]
+   },
+   "standalone_file": "entities/svc_clinic.glb.gz"
+  },
+  "svc_cyclo": {
+   "pack": "service",
+   "size": [
+    5.45,
+    2.7,
+    1.62
+   ],
+   "min": [
+    -2.78,
+    0.0,
+    -1.2
+   ],
+   "verts": 2008,
+   "tris": 1492,
+   "tint": [],
+   "note": "bến xích lô: a small stand on the pavement, 5.4 x 2 m: a steel shelter of green sheet on two posts with a bench of slats, a pole with the stand's board, a board of fares, a tea jar with glasses on a low table and two stools; the cycles wait in front; origin at its middle, the street toward +z",
+   "pbr": true,
+   "service": {
+    "solid": [
+     [
+      -0.75,
+      -0.95,
+      1.85,
+      -0.95
+     ],
+     [
+      -0.4,
+      -0.65,
+      1.5,
+      -0.65
+     ],
+     [
+      -2.1,
+      -0.35,
+      -2.1,
+      -0.35
+     ],
+     [
+      2.45,
+      -0.35,
+      2.45,
+      -0.35
+     ],
+     [
+      -2.3,
+      0.55,
+      -0.5,
+      0.15
+     ],
+     [
+      0.25,
+      0.53,
+      2.05,
+      0.23
+     ]
+    ],
+    "ride": [
+     [
+      "trike_xichlo",
+      -1.4,
+      0.35,
+      1.35,
+      0.0
+     ],
+     [
+      "trike_xichlo",
+      1.15,
+      0.38,
+      1.4,
+      0.0
+     ]
+    ],
+    "signs": [
+     {
+      "at": [
+       -2.1,
+       2.28,
+       -0.278
+      ],
+      "size": [
+       1.3,
+       0.74
+      ],
+      "bg": "#1f6a48",
+      "frame": "#f2f2ee",
+      "lines": [
+       [
+        "BẾN XÍCH LÔ",
+        "#ffffff",
+        0.3
+       ],
+       [
+        "XE ÔM",
+        "#ffd54f",
+        0.26
+       ],
+       [
+        "ĐÓN KHÁCH · DU LỊCH",
+        "#ffffff",
+        0.13
+       ]
+      ]
+     },
+     {
+      "at": [
+       1.56,
+       1.55,
+       -0.877
+      ],
+      "size": [
+       0.56,
+       0.8
+      ],
+      "bg": "#f4f4f1",
+      "frame": "#1f6a48",
+      "lines": [
+       [
+        "GIÁ XÍCH LÔ",
+        "#1f6a48",
+        0.11
+       ],
+       [
+        "30 PHÚT  100.000đ",
+        "#2a2a2a",
+        0.075
+       ],
+       [
+        "1 GIỜ  180.000đ",
+        "#2a2a2a",
+        0.075
+       ]
+      ]
+     }
+    ]
    }
   },
   "svc_pho": {
@@ -21027,7 +21203,8 @@
       0.0
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/svc_pho.glb.gz"
   },
   "svc_police": {
    "pack": "service",
@@ -21262,6 +21439,290 @@
       0.0
      ]
     ]
+   },
+   "standalone_file": "entities/svc_police.glb.gz"
+  },
+  "svc_repair": {
+   "pack": "service",
+   "size": [
+    5.9,
+    4.8,
+    8.2
+   ],
+   "min": [
+    -2.95,
+    -0.61,
+    -6.0
+   ],
+   "verts": 13354,
+   "tris": 11142,
+   "tint": [],
+   "note": "tiệm sửa xe: a one-storey motorbike repair shop 5.6 x 5.8 m, stained cream walls with block quoins, a wide open front under a long sign board, pale green room with an oil rack, tool board, compressor with its yellow hose, tyres, a steel work stand, a washing bay with a pump; origin in the middle of the open front, the street toward +z",
+   "pbr": true,
+   "service": {
+    "solid": [
+     [
+      -2.8,
+      -5.8,
+      2.8,
+      -5.8
+     ],
+     [
+      -2.78,
+      -5.8,
+      -2.78,
+      0
+     ],
+     [
+      2.78,
+      -5.8,
+      2.78,
+      0
+     ],
+     [
+      -2.3,
+      -4.4,
+      -2.3,
+      -2.2
+     ],
+     [
+      2.15,
+      -4.6,
+      2.15,
+      -4.0
+     ],
+     [
+      2.25,
+      -3.1,
+      2.25,
+      -2.2
+     ],
+     [
+      2.25,
+      -0.95,
+      2.25,
+      -0.95
+     ],
+     [
+      -2.1,
+      0.75,
+      -1.45,
+      1.05
+     ],
+     [
+      0.2,
+      -2.1,
+      0.5,
+      -1.0
+     ],
+     [
+      1.0,
+      1.7,
+      1.7,
+      0.8
+     ]
+    ],
+    "ride": [
+     [
+      "honda_wave_alpha",
+      0.35,
+      -1.55,
+      0.35,
+      0.05
+     ],
+     [
+      "honda_dream_ii",
+      1.35,
+      1.25,
+      2.5,
+      0.02
+     ]
+    ],
+    "signs": [
+     {
+      "at": [
+       0,
+       3.52,
+       0.24
+      ],
+      "size": [
+       5.44,
+       0.88
+      ],
+      "bg": "#1d3f86",
+      "frame": "#f2f2ee",
+      "lines": [
+       [
+        "TIỆM SỬA XE · RỬA XE",
+        "#ffe04a",
+        0.46
+       ],
+       [
+        "SỬA MÁY · THAY NHỚT · VÁ VỎ · SƠN XE",
+        "#ffffff",
+        0.2
+       ]
+      ]
+     },
+     {
+      "at": [
+       -2.62,
+       1.9,
+       0.185
+      ],
+      "size": [
+       0.42,
+       0.44
+      ],
+      "bg": "#f4f4f1",
+      "frame": "#c8241f",
+      "lines": [
+       [
+        "BƠM VÁ",
+        "#c8201c",
+        0.27
+       ],
+       [
+        "24/24",
+        "#1d3f86",
+        0.24
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "svc_tailor": {
+   "pack": "service",
+   "size": [
+    6.26,
+    5.38,
+    7.95
+   ],
+   "min": [
+    -3.344,
+    -0.61,
+    -6.2
+   ],
+   "verts": 23020,
+   "tris": 23054,
+   "tint": [],
+   "note": "tiệm trang phục: a one-storey tailor's house of Hội An, 5.2 x 5.6 m, ochre walls, a dark timber front open to the street under a tiled roof and a folding awning, patterned floor tiles, jackets and áo dài on turned stands, a rail of garments, shelves of cloth, nón lá on strings, a treadle sewing machine; origin in the middle of the open front, the street toward +z",
+   "pbr": true,
+   "service": {
+    "solid": [
+     [
+      -2.6,
+      -5.6,
+      2.6,
+      -5.6
+     ],
+     [
+      -2.52,
+      -5.6,
+      -2.52,
+      0
+     ],
+     [
+      2.52,
+      -5.6,
+      2.52,
+      0
+     ],
+     [
+      -2.6,
+      0,
+      -2.1,
+      0
+     ],
+     [
+      2.1,
+      0,
+      2.6,
+      0
+     ],
+     [
+      -1.55,
+      -0.55,
+      -0.5,
+      -0.6
+     ],
+     [
+      0.45,
+      -0.6,
+      1.6,
+      -0.6
+     ],
+     [
+      -2.15,
+      -4.7,
+      -2.15,
+      -1.6
+     ],
+     [
+      -2.0,
+      -5.25,
+      0.4,
+      -5.25
+     ],
+     [
+      1.95,
+      -3.3,
+      1.95,
+      -1.9
+     ],
+     [
+      0.6,
+      -3.55,
+      1.3,
+      -3.7
+     ],
+     [
+      2.58,
+      1.44,
+      2.58,
+      1.44
+     ],
+     [
+      0.42,
+      1.44,
+      0.42,
+      1.44
+     ],
+     [
+      -2.35,
+      0.75,
+      -2.35,
+      0.75
+     ]
+    ],
+    "signs": [
+     {
+      "at": [
+       0,
+       3.11,
+       0.19
+      ],
+      "size": [
+       2.42,
+       0.44
+      ],
+      "bg": "#4a2a1c",
+      "frame": "#d6a83a",
+      "lines": [
+       [
+        "TIỆM TRANG PHỤC",
+        "#f2cf6a",
+        0.44
+       ],
+       [
+        "ÁO DÀI · ÁO BÀ BA · NÓN LÁ",
+        "#f2cf6a",
+        0.2
+       ]
+      ]
+     }
+    ]
    }
   },
   "table_plastic": {
@@ -21341,8 +21802,8 @@
     0.0,
     -3.618
    ],
-   "verts": 7281,
-   "tris": 4750,
+   "verts": 8561,
+   "tris": 5390,
    "tint": [],
    "note": "đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m",
    "pbr": true,
@@ -22280,17 +22741,17 @@
   "veh_bagac": {
    "pack": "vehicles2",
    "size": [
-    1.16,
-    1.69,
-    2.71
+    1.24,
+    1.64,
+    3.03
    ],
    "min": [
-    -0.58,
-    0.014,
-    -1.332
+    -0.622,
+    0.004,
+    -1.482
    ],
-   "verts": 4800,
-   "tris": 4692,
+   "verts": 14253,
+   "tris": 13450,
    "tint": [
     1,
     2
@@ -22299,49 +22760,48 @@
    "lights": {
     "head": [
      [
-      0,
-      0.945,
-      0.97
+      -0.002,
+      0.907,
+      1.092
      ]
     ],
     "tail": [
      [
-      0.45,
-      0.6,
-      -1.32
+      0.479,
+      0.573,
+      -1.469
      ],
      [
-      -0.45,
-      0.6,
-      -1.32
+      -0.483,
+      0.573,
+      -1.469
      ]
     ],
     "left": [
      [
-      0.5,
-      0.945,
-      0.97
+      0.532,
+      0.907,
+      1.092
      ],
      [
-      0.5,
-      0.6,
-      -1.32
+      0.532,
+      0.573,
+      -1.469
      ]
     ],
     "right": [
      [
-      -0.5,
-      0.945,
-      0.97
+      -0.536,
+      0.907,
+      1.092
      ],
      [
-      -0.5,
-      0.6,
-      -1.32
+      -0.536,
+      0.573,
+      -1.469
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -22363,70 +22823,73 @@
      "bagac",
      0
     ]
-   }
+   },
+   "ref": [
+    "trike_ba_gac",
+    "rider"
+   ]
   },
   "veh_bagac_furniture": {
    "pack": "vehicles4",
    "size": [
-    1.13,
-    2.22,
-    2.69
+    1.24,
+    2.16,
+    3.03
    ],
    "min": [
-    -0.565,
-    0.013,
-    -1.33
+    -0.622,
+    0.004,
+    -1.482
    ],
-   "verts": 1944,
-   "tris": 1448,
+   "verts": 12103,
+   "tris": 9842,
    "tint": [
     1,
     2
    ],
    "note": "ba gác chở đồ (moving house): an upright wooden wardrobe, two chairs and a rolled mattress; paint A = front body, paint B = rider",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.945,
-      0.98
+      -0.002,
+      0.911,
+      1.12
      ]
     ],
     "tail": [
      [
-      0.45,
-      0.6,
-      -1.32
+      0.492,
+      0.575,
+      -1.471
      ],
      [
-      -0.45,
-      0.6,
-      -1.32
+      -0.496,
+      0.575,
+      -1.471
      ]
     ],
     "left": [
      [
-      0.5,
-      0.945,
-      0.98
+      0.547,
+      0.911,
+      1.12
      ],
      [
-      0.5,
-      0.6,
-      -1.32
+      0.547,
+      0.575,
+      -1.471
      ]
     ],
     "right": [
      [
-      -0.5,
-      0.945,
-      0.98
+      -0.551,
+      0.911,
+      1.12
      ],
      [
-      -0.5,
-      0.6,
-      -1.32
+      -0.551,
+      0.575,
+      -1.471
      ]
     ]
    },
@@ -22474,70 +22937,73 @@
      "bagac",
      0
     ]
-   }
+   },
+   "ref": [
+    "trike_ba_gac",
+    "rider"
+   ]
   },
   "veh_bagac_sand": {
    "pack": "vehicles4",
    "size": [
-    1.13,
-    1.7,
-    2.69
+    1.24,
+    1.65,
+    3.03
    ],
    "min": [
-    -0.565,
-    0.013,
-    -1.33
+    -0.622,
+    0.004,
+    -1.482
    ],
-   "verts": 1958,
-   "tris": 1552,
+   "verts": 12034,
+   "tris": 9626,
    "tint": [
     1,
     2
    ],
    "note": "ba gác chở xi măng / cát: two layers of cement and sand sacks on the bed; paint A = front body, paint B = rider",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.945,
-      0.98
+      -0.002,
+      0.909,
+      1.12
      ]
     ],
     "tail": [
      [
-      0.45,
-      0.6,
-      -1.32
+      0.492,
+      0.574,
+      -1.471
      ],
      [
-      -0.45,
-      0.6,
-      -1.32
+      -0.496,
+      0.574,
+      -1.471
      ]
     ],
     "left": [
      [
-      0.5,
-      0.945,
-      0.98
+      0.547,
+      0.909,
+      1.12
      ],
      [
-      0.5,
-      0.6,
-      -1.32
+      0.547,
+      0.574,
+      -1.471
      ]
     ],
     "right": [
      [
-      -0.5,
-      0.945,
-      0.98
+      -0.551,
+      0.909,
+      1.12
      ],
      [
-      -0.5,
-      0.6,
-      -1.32
+      -0.551,
+      0.574,
+      -1.471
      ]
     ]
    },
@@ -22577,70 +23043,73 @@
       "#c8b88a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "trike_ba_gac",
+    "worker"
+   ]
   },
   "veh_bagac_scrap": {
    "pack": "vehicles4",
    "size": [
-    1.15,
-    1.79,
-    2.69
+    1.24,
+    1.67,
+    3.03
    ],
    "min": [
-    -0.565,
-    0.013,
-    -1.33
+    -0.622,
+    0.004,
+    -1.482
    ],
-   "verts": 2086,
-   "tris": 1630,
+   "verts": 12515,
+   "tris": 10220,
    "tint": [
     1,
     2
    ],
    "note": "ba gác ve chai: a tall tied heap of flattened cartons, sacks of cans and bottles, scrap metal and a fan; paint A = front body, paint B = rider",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.945,
-      0.98
+      -0.013,
+      0.874,
+      1.12
      ]
     ],
     "tail": [
      [
-      0.45,
-      0.6,
-      -1.32
+      0.472,
+      0.552,
+      -1.471
      ],
      [
-      -0.45,
-      0.6,
-      -1.32
+      -0.498,
+      0.552,
+      -1.471
      ]
     ],
     "left": [
      [
-      0.5,
-      0.945,
-      0.98
+      0.526,
+      0.874,
+      1.12
      ],
      [
-      0.5,
-      0.6,
-      -1.32
+      0.526,
+      0.552,
+      -1.471
      ]
     ],
     "right": [
      [
-      -0.5,
-      0.945,
-      0.98
+      -0.552,
+      0.874,
+      1.12
      ],
      [
-      -0.5,
-      0.6,
-      -1.32
+      -0.552,
+      0.552,
+      -1.471
      ]
     ]
    },
@@ -22683,28 +23152,31 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "trike_ba_gac",
+    "man"
+   ]
   },
   "veh_bicycle": {
    "pack": "vehicles",
    "size": [
-    0.57,
-    1.92,
-    1.74
+    0.59,
+    1.68,
+    1.76
    ],
    "min": [
-    -0.285,
+    -0.294,
     0.0,
-    -0.855
+    -0.891
    ],
-   "verts": 5360,
-   "tris": 4090,
+   "verts": 14195,
+   "tris": 11349,
    "tint": [
     1,
     2
    ],
    "note": "xe đạp; paint A = frame, paint B = rider (nón lá)",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -22727,28 +23199,31 @@
      "bicycle",
      0
     ]
-   }
+   },
+   "ref": [
+    "bike_thong_nhat_new",
+    "woman"
+   ]
   },
   "veh_bicycle_vendor": {
    "pack": "vehicles3",
    "size": [
-    1.16,
-    1.86,
-    1.74
+    1.11,
+    1.68,
+    1.78
    ],
    "min": [
-    -0.58,
-    0.016,
-    -0.87
+    -0.556,
+    0.0,
+    -0.901
    ],
-   "verts": 2040,
-   "tris": 1790,
+   "verts": 15699,
+   "tris": 14670,
    "tint": [
     1,
     2
    ],
    "note": "xe đạp bán hàng rong: a bicycle with two fruit baskets hung either side of the rack, bread loaves in a crate on top and the front basket; rider in a nón lá; paint A = frame, paint B = rider's top",
-   "pbr": true,
    "lights": {
     "head": [],
     "tail": [],
@@ -22792,27 +23267,30 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "bike_thong_nhat_ld",
+    "vendor"
+   ]
   },
   "veh_boxtruck": {
    "pack": "vehicles",
    "size": [
-    2.67,
-    3.23,
-    7.11
+    2.11,
+    3.04,
+    6.93
    ],
    "min": [
-    -1.335,
-    -0.0,
-    -3.528
+    -1.053,
+    0.0,
+    -3.47
    ],
-   "verts": 5116,
-   "tris": 4404,
+   "verts": 7588,
+   "tris": 5596,
    "tint": [
     1
    ],
    "note": "box truck; paint A = cab",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -22834,7 +23312,10 @@
      "boxtruck",
      0
     ]
-   }
+   },
+   "ref": [
+    "truck_thaco_ollin"
+   ]
   },
   "veh_brt": {
    "pack": "vehicles2",
@@ -22937,22 +23418,21 @@
   "veh_bus": {
    "pack": "vehicles",
    "size": [
-    2.84,
-    3.41,
-    10.86
+    2.41,
+    3.18,
+    9.49
    ],
    "min": [
-    -1.418,
-    -0.08,
-    -5.307
+    -1.203,
+    0.0,
+    -4.74
    ],
-   "verts": 4795,
-   "tris": 4340,
+   "verts": 5786,
+   "tris": 5594,
    "tint": [
     1
    ],
    "note": "city bus: a generic 10.5 m low-entry bus (no brand, blank destination panel), front and middle doors on the right (-x), roof air-conditioning; paint A = body",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -22979,28 +23459,30 @@
      "bus",
      0
     ]
-   }
+   },
+   "ref": [
+    "bus_thaco_city"
+   ]
   },
   "veh_cargo": {
    "pack": "vehicles",
    "size": [
-    1.15,
-    1.87,
-    1.85
+    1.06,
+    1.63,
+    1.89
    ],
    "min": [
-    -0.577,
+    -0.53,
     0.0,
-    -0.93
+    -1.0
    ],
-   "verts": 3949,
-   "tris": 4114,
+   "verts": 13146,
+   "tris": 10732,
    "tint": [
     1,
     2
    ],
    "note": "motorbike carrying goods (sacks, crates); paint A = body, paint B = rider",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -23030,70 +23512,73 @@
      "cargo",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_dream_ii",
+    "rider"
+   ]
   },
   "veh_cargo_trike": {
    "pack": "vehicles4",
    "size": [
-    1.27,
-    1.7,
-    3.41
+    1.24,
+    1.67,
+    3.03
    ],
    "min": [
-    -0.635,
-    0.013,
-    -1.8
+    -0.622,
+    0.004,
+    -1.482
    ],
-   "verts": 1589,
-   "tris": 1204,
+   "verts": 14356,
+   "tris": 12226,
    "tint": [
     1,
     2
    ],
    "note": "xe ba bánh chở hàng: a motor tricycle with an open seat, a windscreen and a steel tray with drop sides (crates and a sack); paint A = front body and tray, paint B = driver",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.945,
-      1.16
+      -0.002,
+      0.92,
+      1.148
      ]
     ],
     "tail": [
      [
-      0.5,
-      0.78,
-      -1.8
+      0.486,
+      0.757,
+      -1.482
      ],
      [
-      -0.5,
-      0.78,
-      -1.8
+      -0.49,
+      0.757,
+      -1.482
      ]
     ],
     "left": [
      [
-      0.62,
-      0.945,
-      1.16
+      0.603,
+      0.92,
+      1.148
      ],
      [
-      0.62,
-      0.78,
-      -1.8
+      0.603,
+      0.757,
+      -1.482
      ]
     ],
     "right": [
      [
-      -0.62,
-      0.945,
-      1.16
+      -0.607,
+      0.92,
+      1.148
      ],
      [
-      -0.62,
-      0.78,
-      -1.8
+      -0.607,
+      0.757,
+      -1.482
      ]
     ]
    },
@@ -23134,27 +23619,30 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "trike_ba_gac",
+    "worker"
+   ]
   },
   "veh_coach": {
    "pack": "vehicles",
    "size": [
-    2.9,
-    3.83,
-    12.15
+    2.49,
+    3.67,
+    12.18
    ],
    "min": [
-    -1.45,
-    0.013,
-    -6.044
+    -1.245,
+    0.0,
+    -6.088
    ],
-   "verts": 5683,
-   "tris": 5764,
+   "verts": 6731,
+   "tris": 6094,
    "tint": [
     1
    ],
    "note": "sleeper coach (xe giường nằm): two window rows; paint A = body",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -23174,75 +23662,76 @@
      "coach",
      0
     ]
-   }
+   },
+   "ref": [
+    "bus_thaco_mobihome"
+   ]
   },
   "veh_coach_seats": {
    "pack": "vehicles4",
    "size": [
-    2.94,
-    3.72,
-    12.42
+    2.48,
+    3.56,
+    11.99
    ],
    "min": [
-    -1.472,
-    0.025,
-    -6.03
+    -1.247,
+    0.0,
+    -6.023
    ],
-   "verts": 1240,
-   "tris": 868,
+   "verts": 6021,
+   "tris": 5597,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "xe khách 45 chỗ ngồi (12 m tourist coach, generic): high floor, one tall window band (unlike the sleeper's two), luggage bays, a big windscreen, rabbit-ear mirrors, roof AC; paint A = body, paint B = side band",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0.9,
-      0.8,
-      6.02
+      0.754,
+      0.742,
+      5.61
      ],
      [
-      -0.9,
-      0.8,
-      6.02
+      -0.764,
+      0.742,
+      5.61
      ]
     ],
     "tail": [
      [
-      1.05,
-      1.1,
-      -6.02
+      0.88,
+      1.029,
+      -6.013
      ],
      [
-      -1.05,
-      1.1,
-      -6.02
+      -0.891,
+      1.029,
+      -6.013
      ]
     ],
     "left": [
      [
-      1.25,
-      0.8,
-      6.02
+      1.049,
+      0.742,
+      5.61
      ],
      [
-      1.25,
-      1.1,
-      -6.02
+      1.049,
+      1.029,
+      -6.013
      ]
     ],
     "right": [
      [
-      -1.25,
-      0.8,
-      6.02
+      -1.06,
+      0.742,
+      5.61
      ],
      [
-      -1.25,
-      1.1,
-      -6.02
+      -1.06,
+      1.029,
+      -6.013
      ]
     ]
    },
@@ -23281,7 +23770,10 @@
       "#d8483a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "bus_hyundai_universe"
+   ]
   },
   "veh_congnong": {
    "pack": "vehicles2",
@@ -23378,23 +23870,22 @@
   "veh_container": {
    "pack": "vehicles",
    "size": [
-    2.87,
-    3.57,
-    12.59
+    2.46,
+    3.85,
+    15.07
    ],
    "min": [
-    -1.435,
-    -0.0,
-    -6.255
+    -1.238,
+    0.0,
+    -7.596
    ],
-   "verts": 6316,
-   "tris": 5312,
+   "verts": 9090,
+   "tris": 7293,
    "tint": [
     1,
     2
    ],
    "note": "container truck; paint A = cab, paint B = the container",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -23415,7 +23906,10 @@
      "container",
      0
     ]
-   }
+   },
+   "ref": [
+    "truck_howo_container40"
+   ]
   },
   "veh_container_20": {
    "pack": "vehicles4",
@@ -23526,70 +24020,69 @@
   "veh_container_40": {
    "pack": "vehicles4",
    "size": [
-    2.92,
-    3.92,
-    16.7
+    2.46,
+    3.85,
+    15.07
    ],
    "min": [
-    -1.46,
-    0.024,
-    -6.075
+    -1.238,
+    0.0,
+    -7.596
    ],
-   "verts": 3020,
-   "tris": 2292,
+   "verts": 9090,
+   "tris": 7293,
    "tint": [
     1,
     2
    ],
    "note": "đầu kéo + rơ moóc 40 ft: the conventional tractor with a three-axle skeletal trailer and one 40 ft container; paint A = tractor, paint B = container",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0.95,
-      0.95,
-      10.175
+      0.792,
+      0.909,
+      7.068
      ],
      [
-      -0.95,
-      0.95,
-      10.175
+      -0.808,
+      0.909,
+      7.068
      ]
     ],
     "tail": [
      [
-      1.1,
-      1.05,
-      -6.054999999999999
+      0.919,
+      1.008,
+      -7.578
      ],
      [
-      -1.1,
-      1.05,
-      -6.054999999999999
+      -0.935,
+      1.008,
+      -7.578
      ]
     ],
     "left": [
      [
-      1.25,
-      0.95,
-      10.175
+      1.045,
+      0.909,
+      7.068
      ],
      [
-      1.25,
-      1.05,
-      -6.054999999999999
+      1.045,
+      1.008,
+      -7.578
      ]
     ],
     "right": [
      [
-      -1.25,
-      0.95,
-      10.175
+      -1.061,
+      0.909,
+      7.068
      ],
      [
-      -1.25,
-      1.05,
-      -6.054999999999999
+      -1.061,
+      1.008,
+      -7.578
      ]
     ]
    },
@@ -23626,22 +24119,25 @@
       "#d8a030"
      ]
     ]
-   }
+   },
+   "ref": [
+    "truck_howo_container40"
+   ]
   },
   "veh_courier": {
    "pack": "vehicles2",
    "size": [
-    0.78,
-    1.68,
-    1.83
+    0.75,
+    1.62,
+    1.86
    ],
    "min": [
-    -0.389,
-    0.006,
-    -0.935
+    -0.374,
+    0.0,
+    -0.994
    ],
-   "verts": 1497,
-   "tris": 1426,
+   "verts": 12631,
+   "tris": 10192,
    "tint": [
     1,
     2
@@ -23650,44 +24146,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.86,
-      0.68
+      0.0,
+      0.824,
+      0.647
      ]
     ],
     "tail": [
      [
-      0,
-      0.64,
-      -0.9
+      0.0,
+      0.611,
+      -0.958
      ]
     ],
     "left": [
      [
-      0.22,
-      0.86,
-      0.68
+      0.212,
+      0.824,
+      0.647
      ],
      [
-      0.22,
-      0.64,
-      -0.9
+      0.212,
+      0.611,
+      -0.958
      ]
     ],
     "right": [
      [
-      -0.22,
-      0.86,
-      0.68
+      -0.211,
+      0.824,
+      0.647
      ],
      [
-      -0.22,
-      0.64,
-      -0.9
+      -0.211,
+      0.611,
+      -0.958
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -23713,28 +24208,31 @@
      "courier",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_vision",
+    "shipper"
+   ]
   },
   "veh_delivery": {
    "pack": "vehicles",
    "size": [
-    0.71,
-    1.69,
-    1.88
+    0.73,
+    1.64,
+    1.82
    ],
    "min": [
-    -0.355,
+    -0.365,
     0.0,
-    -0.96
+    -0.93
    ],
-   "verts": 4127,
-   "tris": 4458,
+   "verts": 12807,
+   "tris": 10427,
    "tint": [
     1,
     2
    ],
    "note": "delivery motorbike: box and jacket share paint B (no logos)",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -23761,28 +24259,31 @@
      "delivery",
      0
     ]
-   }
+   },
+   "ref": [
+    "yamaha_sirius",
+    "shipper"
+   ]
   },
   "veh_escooter": {
    "pack": "vehicles",
    "size": [
-    0.69,
-    1.69,
-    1.71
+    0.75,
+    1.63,
+    1.88
    ],
    "min": [
-    -0.345,
+    -0.373,
     0.0,
-    -0.86
+    -0.984
    ],
-   "verts": 4017,
-   "tris": 4362,
+   "verts": 11117,
+   "tris": 10215,
    "tint": [
     1,
     2
    ],
    "note": "xe máy điện: smooth body, LED band; paint A = body, paint B = rider",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -23803,75 +24304,78 @@
      "escooter",
      0
     ]
-   }
+   },
+   "ref": [
+    "moto_vinfast_klara_s",
+    "office_f"
+   ]
   },
   "veh_garbage": {
    "pack": "vehicles4",
    "size": [
-    2.41,
-    2.53,
-    6.06
+    2.24,
+    2.86,
+    6.8
    ],
    "min": [
-    -1.205,
-    0.019,
-    -3.04
+    -1.125,
+    0.0,
+    -3.397
    ],
-   "verts": 1356,
-   "tris": 948,
+   "verts": 7831,
+   "tris": 5577,
    "tint": [
     1,
     2
    ],
    "note": "xe ép rác: a small rear-loader compactor on a cabover chassis, sloped hopper at the back with lifting arms; paint A = cab, paint B = body",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0.6825,
-      0.81,
-      2.98
+      0.629,
+      0.894,
+      3.358
      ],
      [
-      -0.6825,
-      0.81,
-      2.98
+      -0.639,
+      0.894,
+      3.358
      ]
     ],
     "tail": [
      [
-      0.825,
-      1.6,
-      -2.99
+      0.762,
+      1.787,
+      -3.341
      ],
      [
-      -0.825,
-      1.6,
-      -2.99
+      -0.772,
+      1.787,
+      -3.341
      ]
     ],
     "left": [
      [
-      0.975,
-      0.81,
-      2.98
+      0.901,
+      0.894,
+      3.358
      ],
      [
-      0.975,
-      1.6,
-      -2.99
+      0.901,
+      1.787,
+      -3.341
      ]
     ],
     "right": [
      [
-      -0.975,
-      0.81,
-      2.98
+      -0.911,
+      0.894,
+      3.358
      ],
      [
-      -0.975,
-      1.6,
-      -2.99
+      -0.911,
+      1.787,
+      -3.341
      ]
     ]
    },
@@ -23910,7 +24414,10 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "truck_hino_garbage"
+   ]
   },
   "veh_garbage_cart": {
    "pack": "vehicles4",
@@ -23978,22 +24485,21 @@
   "veh_hatch": {
    "pack": "vehicles",
    "size": [
-    1.98,
-    1.61,
-    3.98
+    1.65,
+    1.37,
+    3.8
    ],
    "min": [
-    -0.992,
-    0.005,
-    -1.97
+    -0.827,
+    0.0,
+    -1.877
    ],
-   "verts": 4948,
-   "tris": 5464,
+   "verts": 6224,
+   "tris": 5599,
    "tint": [
     1
    ],
    "note": "hatchback; paint A = body",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -24014,74 +24520,76 @@
      "hatch",
      0
     ]
-   }
+   },
+   "ref": [
+    "car_hyundai_i10"
+   ]
   },
   "veh_minibus": {
    "pack": "vehicles4",
    "size": [
-    2.4,
-    2.34,
-    5.88
+    2.05,
+    2.47,
+    5.98
    ],
    "min": [
-    -1.2,
-    0.017,
-    -2.93
+    -1.028,
+    0.0,
+    -2.918
    ],
-   "verts": 1176,
-   "tris": 844,
+   "verts": 5385,
+   "tris": 5593,
    "tint": [
     1
    ],
    "note": "xe 16 chỗ (Transit class, generic): semi-bonnet van, high roof, a side window band, sliding door on the right; paint A = body",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0.68,
-      0.92,
-      2.92
+      0.578,
+      0.953,
+      3.031
      ],
      [
-      -0.68,
-      0.92,
-      2.92
+      -0.584,
+      0.953,
+      3.031
      ]
     ],
     "tail": [
      [
-      0.88,
-      1.2,
-      -2.93
+      0.749,
+      1.249,
+      -2.918
      ],
      [
-      -0.88,
-      1.2,
-      -2.93
+      -0.755,
+      1.249,
+      -2.918
      ]
     ],
     "left": [
      [
-      0.98,
-      0.92,
-      2.92
+      0.834,
+      0.953,
+      3.031
      ],
      [
-      0.98,
-      1.2,
-      -2.93
+      0.834,
+      1.249,
+      -2.918
      ]
     ],
     "right": [
      [
-      -0.98,
-      0.92,
-      2.92
+      -0.84,
+      0.953,
+      3.031
      ],
      [
-      -0.98,
-      1.2,
-      -2.93
+      -0.84,
+      1.249,
+      -2.918
      ]
     ]
    },
@@ -24119,65 +24627,67 @@
       "#c8b88a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "car_ford_transit"
+   ]
   },
   "veh_moto_boxes": {
    "pack": "vehicles3",
    "size": [
-    0.71,
-    2.55,
-    2.05
+    0.74,
+    2.26,
+    1.89
    ],
    "min": [
-    -0.355,
-    0.014,
-    -1.06
+    -0.373,
+    0.0,
+    -1.0
    ],
-   "verts": 2147,
-   "tris": 1578,
+   "verts": 13577,
+   "tris": 10935,
    "tint": [
     1,
     2
    ],
    "note": "xe số chở thùng các-tông: a tall stack of cardboard boxes strapped on a board behind the rider; paint A = body, paint B = rider",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.62
+      -0.003,
+      0.843,
+      0.549
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      -0.003,
+      0.67,
+      -0.926
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.62
+      0.132,
+      0.843,
+      0.549
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.132,
+      0.67,
+      -0.926
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.62
+      -0.138,
+      0.843,
+      0.549
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.138,
+      0.67,
+      -0.926
      ]
     ]
    },
@@ -24226,22 +24736,26 @@
      "courier",
      2
     ]
-   }
+   },
+   "ref": [
+    "yamaha_sirius",
+    "rider"
+   ]
   },
   "veh_moto_chicken": {
    "pack": "vehicles2",
    "size": [
-    1.44,
-    1.84,
-    2.02
+    1.47,
+    1.62,
+    1.89
    ],
    "min": [
-    -0.72,
-    0.014,
-    -1.007
+    -0.735,
+    0.0,
+    -1.0
    ],
-   "verts": 5112,
-   "tris": 5002,
+   "verts": 15558,
+   "tris": 13180,
    "tint": [
     1,
     2
@@ -24250,44 +24764,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.98,
-      0.65
+      0.0,
+      0.85,
+      0.55
      ]
     ],
     "tail": [
      [
-      0,
-      0.86,
-      -0.86
+      0.0,
+      0.745,
+      -0.862
      ]
     ],
     "left": [
      [
-      0.2,
-      0.98,
-      0.65
+      0.204,
+      0.85,
+      0.55
      ],
      [
-      0.2,
-      0.86,
-      -0.86
+      0.204,
+      0.745,
+      -0.862
      ]
     ],
     "right": [
      [
-      -0.2,
-      0.98,
-      0.65
+      -0.204,
+      0.85,
+      0.55
      ],
      [
-      -0.2,
-      0.86,
-      -0.86
+      -0.204,
+      0.745,
+      -0.862
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -24315,65 +24828,68 @@
      "moto_chicken",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_dream_ii",
+    "man"
+   ]
   },
   "veh_moto_family": {
    "pack": "vehicles3",
    "size": [
-    0.68,
-    1.68,
-    1.98
+    0.76,
+    1.67,
+    1.89
    ],
    "min": [
-    -0.342,
-    0.014,
-    -0.99
+    -0.38,
+    0.0,
+    -0.987
    ],
-   "verts": 3034,
-   "tris": 2246,
+   "verts": 19676,
+   "tris": 17096,
    "tint": [
     1,
     2
    ],
    "note": "gia đình trên xe số: dad riding (paint B shirt), a small child on the seat in front of him, mum behind with long hair; paint A = body",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.62
+      0.002,
+      0.945,
+      0.55
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      0.002,
+      0.751,
+      -0.977
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.62
+      0.148,
+      0.945,
+      0.55
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.148,
+      0.751,
+      -0.977
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.62
+      -0.143,
+      0.945,
+      0.55
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.143,
+      0.751,
+      -0.977
      ]
     ]
    },
@@ -24417,28 +24933,33 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "honda_wave_alpha",
+    "man",
+    "child",
+    "woman"
+   ]
   },
   "veh_moto_flowers": {
    "pack": "vehicles3",
    "size": [
-    1.38,
-    1.77,
-    1.97
+    0.9,
+    1.68,
+    1.94
    ],
    "min": [
-    -0.896,
-    0.001,
-    -1.1
+    -0.479,
+    0.0,
+    -1.032
    ],
-   "verts": 2367,
-   "tris": 1614,
+   "verts": 19632,
+   "tris": 13997,
    "tint": [
     1,
     2
    ],
    "note": "xe đạp bán hoa (Hà Nội): a bicycle laden with a wide flat basket of flowers behind and a front basket, walked by a woman in a nón lá; paint A = frame, paint B = her top",
-   "pbr": true,
    "lights": {
     "head": [],
     "tail": [],
@@ -24482,22 +25003,26 @@
       "#9ac8e8"
      ]
     ]
-   }
+   },
+   "ref": [
+    "bike_thong_nhat_ld",
+    "farmer_f"
+   ]
   },
   "veh_moto_foam": {
    "pack": "vehicles2",
    "size": [
-    1.3,
-    1.91,
-    2.02
+    1.24,
+    1.87,
+    1.89
    ],
    "min": [
-    -0.65,
-    0.014,
-    -1.007
+    -0.62,
+    0.0,
+    -1.0
    ],
-   "verts": 4755,
-   "tris": 4612,
+   "verts": 13432,
+   "tris": 11119,
    "tint": [
     1,
     2
@@ -24506,44 +25031,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.98,
-      0.65
+      0.0,
+      0.946,
+      0.55
      ]
     ],
     "tail": [
      [
-      0,
-      0.86,
-      -0.86
+      0.0,
+      0.828,
+      -0.862
      ]
     ],
     "left": [
      [
-      0.2,
-      0.98,
-      0.65
+      0.191,
+      0.946,
+      0.55
      ],
      [
-      0.2,
-      0.86,
-      -0.86
+      0.191,
+      0.828,
+      -0.862
      ]
     ],
     "right": [
      [
-      -0.2,
-      0.98,
-      0.65
+      -0.191,
+      0.946,
+      0.55
      ],
      [
-      -0.2,
-      0.86,
-      -0.86
+      -0.191,
+      0.828,
+      -0.862
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -24571,65 +25095,67 @@
      "moto_foam",
      0
     ]
-   }
+   },
+   "ref": [
+    "yamaha_sirius",
+    "rider"
+   ]
   },
   "veh_moto_highland": {
    "pack": "vehicles3",
    "size": [
-    1.4,
-    1.83,
-    2.05
+    1.05,
+    1.66,
+    2.04
    ],
    "min": [
-    -0.73,
-    -0.02,
-    -1.064
+    -0.526,
+    0.0,
+    -1.117
    ],
-   "verts": 2455,
-   "tris": 1902,
+   "verts": 15096,
+   "tris": 12043,
    "tint": [
-    1,
     2
    ],
    "note": "xe máy vùng cao: an old underbone with a widened wooden rack loaded high with sacks of maize cobs and a bundle of firewood, chains round the rear tyre, rider in a jacket; paint A = body, paint B = jacket",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.62
+      0.022,
+      0.893,
+      0.559
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      0.022,
+      0.717,
+      -1.033
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.62
+      0.119,
+      0.893,
+      0.559
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.119,
+      0.717,
+      -1.033
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.62
+      -0.076,
+      0.893,
+      0.559
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.076,
+      0.717,
+      -1.033
      ]
     ]
    },
@@ -24678,22 +25204,26 @@
       "#4a5a3a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "moto_minsk_125",
+    "hmong_m"
+   ]
   },
   "veh_moto_kumquat": {
    "pack": "vehicles2",
    "size": [
-    0.97,
-    2.42,
-    2.16
+    0.95,
+    2.26,
+    2.08
    ],
    "min": [
-    -0.495,
-    0.014,
-    -1.176
+    -0.456,
+    0.0,
+    -1.178
    ],
-   "verts": 4195,
-   "tris": 4260,
+   "verts": 17087,
+   "tris": 14059,
    "tint": [
     1,
     2
@@ -24702,44 +25232,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.945,
-      0.57
+      0.029,
+      0.869,
+      0.503
      ]
     ],
     "tail": [
      [
-      0,
-      0.74,
-      -1.02
+      0.029,
+      0.678,
+      -1.028
      ]
     ],
     "left": [
      [
-      0.12,
-      0.945,
-      0.57
+      0.146,
+      0.869,
+      0.503
      ],
      [
-      0.12,
-      0.74,
-      -1.02
+      0.146,
+      0.678,
+      -1.028
      ]
     ],
     "right": [
      [
-      -0.12,
-      0.945,
-      0.57
+      -0.089,
+      0.869,
+      0.503
      ],
      [
-      -0.12,
-      0.74,
-      -1.02
+      -0.089,
+      0.678,
+      -1.028
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": [
@@ -24765,22 +25294,26 @@
      "moto_tet",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_wave_alpha",
+    "man"
+   ]
   },
   "veh_moto_peach": {
    "pack": "vehicles2",
    "size": [
-    1.09,
-    2.25,
-    2.06
+    1.05,
+    2.07,
+    2.22
    ],
    "min": [
-    -0.489,
-    0.014,
-    -1.071
+    -0.478,
+    0.0,
+    -1.337
    ],
-   "verts": 4243,
-   "tris": 4204,
+   "verts": 19158,
+   "tris": 13814,
    "tint": [
     1,
     2
@@ -24789,44 +25322,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.945,
-      0.57
+      -0.007,
+      0.857,
+      0.431
      ]
     ],
     "tail": [
      [
-      0,
-      0.74,
-      -1.02
+      -0.007,
+      0.668,
+      -1.282
      ]
     ],
     "left": [
      [
-      0.12,
-      0.945,
-      0.57
+      0.109,
+      0.857,
+      0.431
      ],
      [
-      0.12,
-      0.74,
-      -1.02
+      0.109,
+      0.668,
+      -1.282
      ]
     ],
     "right": [
      [
-      -0.12,
-      0.945,
-      0.57
+      -0.123,
+      0.857,
+      0.431
      ],
      [
-      -0.12,
-      0.74,
-      -1.02
+      -0.123,
+      0.668,
+      -1.282
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": [
@@ -24853,65 +25385,68 @@
      "moto_tet",
      1
     ]
-   }
+   },
+   "ref": [
+    "honda_dream_ii",
+    "office"
+   ]
   },
   "veh_moto_water": {
    "pack": "vehicles3",
    "size": [
-    0.96,
-    1.68,
-    1.98
+    0.98,
+    1.62,
+    1.86
    ],
    "min": [
-    -0.48,
-    0.014,
-    -0.99
+    -0.49,
+    0.0,
+    -0.976
    ],
-   "verts": 2227,
-   "tris": 1790,
+   "verts": 13138,
+   "tris": 11540,
    "tint": [
     1,
     2
    ],
    "note": "xe số giao nước: two 20 L water jugs standing in steel side frames by the rear wheel; paint A = body, paint B = rider",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.62
+      0.0,
+      0.917,
+      0.536
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      0.0,
+      0.729,
+      -0.967
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.62
+      0.133,
+      0.917,
+      0.536
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.133,
+      0.729,
+      -0.967
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.62
+      -0.133,
+      0.917,
+      0.536
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.133,
+      0.729,
+      -0.967
      ]
     ]
    },
@@ -24954,27 +25489,30 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "honda_dream_ii",
+    "man"
+   ]
   },
   "veh_mpv": {
    "pack": "vehicles",
    "size": [
-    2.08,
-    1.9,
-    4.69
+    2.01,
+    1.72,
+    4.47
    ],
    "min": [
-    -1.042,
-    0.005,
-    -2.322
+    -1.008,
+    0.0,
+    -2.201
    ],
-   "verts": 4952,
-   "tris": 5464,
+   "verts": 5857,
+   "tris": 5597,
    "tint": [
     1
    ],
    "note": "MPV / minivan; paint A = body",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -24996,27 +25534,29 @@
      "mpv",
      0
     ]
-   }
+   },
+   "ref": [
+    "car_mitsu_xpander"
+   ]
   },
   "veh_pickup": {
    "pack": "vehicles",
    "size": [
-    2.13,
-    1.78,
-    5.3
+    2.18,
+    1.87,
+    5.28
    ],
    "min": [
-    -1.067,
-    0.006,
-    -2.623
+    -1.088,
+    0.0,
+    -2.567
    ],
-   "verts": 5084,
-   "tris": 5620,
+   "verts": 6673,
+   "tris": 5600,
    "tint": [
     1
    ],
    "note": "pickup with an open bed; paint A = body",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -25038,22 +25578,25 @@
      "pickup",
      0
     ]
-   }
+   },
+   "ref": [
+    "car_ford_ranger"
+   ]
   },
   "veh_rain_scooter": {
    "pack": "vehicles2",
    "size": [
-    1.0,
-    1.93,
-    1.81
+    0.94,
+    1.76,
+    1.86
    ],
    "min": [
-    -0.5,
-    0.006,
-    -0.912
+    -0.454,
+    0.0,
+    -0.994
    ],
-   "verts": 1580,
-   "tris": 1510,
+   "verts": 13157,
+   "tris": 11032,
    "tint": [
     1,
     2
@@ -25062,44 +25605,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.86,
-      0.68
+      0.016,
+      0.779,
+      0.642
      ]
     ],
     "tail": [
      [
-      0,
-      0.64,
-      -0.9
+      0.016,
+      0.578,
+      -0.982
      ]
     ],
     "left": [
      [
-      0.22,
-      0.86,
-      0.68
+      0.223,
+      0.779,
+      0.642
      ],
      [
-      0.22,
-      0.64,
-      -0.9
+      0.223,
+      0.578,
+      -0.982
      ]
     ],
     "right": [
      [
-      -0.22,
-      0.86,
-      0.68
+      -0.191,
+      0.779,
+      0.642
      ],
      [
-      -0.22,
-      0.64,
-      -0.9
+      -0.191,
+      0.578,
+      -0.982
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -25122,22 +25664,26 @@
      "rain_bike",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_vision",
+    "rider"
+   ]
   },
   "veh_ridehail": {
    "pack": "vehicles2",
    "size": [
-    0.78,
+    0.75,
     1.68,
-    1.81
+    1.86
    ],
    "min": [
-    -0.389,
-    0.006,
-    -0.912
+    -0.374,
+    0.0,
+    -0.994
    ],
-   "verts": 2032,
-   "tris": 1760,
+   "verts": 16238,
+   "tris": 13592,
    "tint": [
     1,
     2
@@ -25146,44 +25692,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.86,
-      0.68
+      0.0,
+      0.854,
+      0.642
      ]
     ],
     "tail": [
      [
-      0,
-      0.64,
-      -0.9
+      0.0,
+      0.634,
+      -0.982
      ]
     ],
     "left": [
      [
-      0.22,
-      0.86,
-      0.68
+      0.212,
+      0.854,
+      0.642
      ],
      [
-      0.22,
-      0.64,
-      -0.9
+      0.212,
+      0.634,
+      -0.982
      ]
     ],
     "right": [
      [
-      -0.22,
-      0.86,
-      0.68
+      -0.211,
+      0.854,
+      0.642
      ],
      [
-      -0.22,
-      0.64,
-      -0.9
+      -0.211,
+      0.634,
+      -0.982
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -25203,22 +25748,27 @@
      "ridehail",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_vision",
+    "xeom_driver",
+    "office_f"
+   ]
   },
   "veh_schoolbus": {
    "pack": "vehicles2",
    "size": [
-    2.72,
-    2.94,
-    7.8
+    2.33,
+    3.17,
+    8.61
    ],
    "min": [
-    -1.36,
-    -0.0,
-    -3.844
+    -1.167,
+    0.0,
+    -4.3
    ],
-   "verts": 1484,
-   "tris": 1048,
+   "verts": 5723,
+   "tris": 5686,
    "tint": [
     1
    ],
@@ -25226,54 +25776,53 @@
    "lights": {
     "head": [
      [
-      0.85,
-      0.75,
-      3.77
+      0.726,
+      0.809,
+      4.105
      ],
      [
-      -0.85,
-      0.75,
-      3.77
+      -0.73,
+      0.809,
+      4.105
      ]
     ],
     "tail": [
      [
-      0.95,
-      0.9,
-      -3.77
+      0.812,
+      0.97,
+      -4.218
      ],
      [
-      -0.95,
-      0.9,
-      -3.77
+      -0.816,
+      0.97,
+      -4.218
      ]
     ],
     "left": [
      [
-      1.1,
-      0.75,
-      3.77
+      0.94,
+      0.809,
+      4.105
      ],
      [
-      1.1,
-      0.9,
-      -3.77
+      0.94,
+      0.97,
+      -4.218
      ]
     ],
     "right": [
      [
-      -1.1,
-      0.75,
-      3.77
+      -0.944,
+      0.809,
+      4.105
      ],
      [
-      -1.1,
-      0.9,
-      -3.77
+      -0.944,
+      0.97,
+      -4.218
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -25315,28 +25864,30 @@
      "schoolbus",
      0
     ]
-   }
+   },
+   "ref": [
+    "bus_isuzu_samco"
+   ]
   },
   "veh_scooter": {
    "pack": "vehicles",
    "size": [
-    0.71,
-    1.68,
-    2.04
+    0.75,
+    1.63,
+    1.86
    ],
    "min": [
-    -0.353,
-    0.014,
-    -1.053
+    -0.374,
+    0.0,
+    -0.994
    ],
-   "verts": 3547,
-   "tris": 3380,
+   "verts": 12388,
+   "tris": 10193,
    "tint": [
     1,
     2
    ],
    "note": "xe tay ga (Vision-class scooter, generic, no logo): flat floor, apron with indicators, headlamp in the bar cover, 14 in cast wheels, wheelbase 1.28 m, seat 0.785 m; paint A = body, paint B = rider",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -25358,70 +25909,72 @@
      "scooter",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_vision",
+    "woman"
+   ]
   },
   "veh_scooter_big": {
    "pack": "vehicles3",
    "size": [
-    0.71,
-    1.72,
-    2.08
+    0.75,
+    1.63,
+    1.87
    ],
    "min": [
-    -0.353,
-    0.012,
-    -1.117
+    -0.375,
+    0.0,
+    -0.976
    ],
-   "verts": 1660,
-   "tris": 1306,
+   "verts": 13165,
+   "tris": 10246,
    "tint": [
-    1,
     2
    ],
    "note": "xe tay ga thể thao (Air Blade class, generic): sharp angular fairings, twin V headlamps in the apron, kicked-up tail, 14 in wheels, wheelbase 1.29 m; paint A = body, paint B = rider's shirt",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0.1,
-      0.8,
-      0.68
+      0.104,
+      0.747,
+      0.64
      ],
      [
-      -0.1,
-      0.8,
-      0.68
+      -0.108,
+      0.747,
+      0.64
      ]
     ],
     "tail": [
      [
-      0,
-      0.82,
-      -1.1
+      -0.002,
+      0.766,
+      -0.961
      ]
     ],
     "left": [
      [
-      0.17,
-      0.8,
-      0.68
+      0.177,
+      0.747,
+      0.64
      ],
      [
-      0.17,
-      0.82,
-      -1.1
+      0.177,
+      0.766,
+      -0.961
      ]
     ],
     "right": [
      [
-      -0.17,
-      0.8,
-      0.68
+      -0.182,
+      0.747,
+      0.64
      ],
      [
-      -0.17,
-      0.82,
-      -1.1
+      -0.182,
+      0.766,
+      -0.961
      ]
     ]
    },
@@ -25459,65 +26012,68 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "honda_airblade",
+    "tech_dev"
+   ]
   },
   "veh_scooter_lead": {
    "pack": "vehicles3",
    "size": [
-    0.71,
-    1.92,
-    1.99
+    0.74,
+    1.63,
+    1.9
    ],
    "min": [
-    -0.353,
-    0.011,
-    -1.08
+    -0.371,
+    0.0,
+    -1.031
    ],
-   "verts": 1786,
-   "tris": 1446,
+   "verts": 12709,
+   "tris": 10195,
    "tint": [
     1,
     2
    ],
    "note": "xe tay ga cốp rộng (Lead class, generic): upright boxy apron with one big lamp, wide floor, deep rounded rear, 12/10 in wheels; a woman rider in an áo chống nắng (long sleeves, hood over the helmet, face mask, wrap skirt over the knees); paint A = body, paint B = sun jacket",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.82,
-      0.63
+      -0.003,
+      0.687,
+      0.602
      ]
     ],
     "tail": [
      [
-      0,
-      0.76,
-      -1.08
+      -0.003,
+      0.636,
+      -1.031
      ]
     ],
     "left": [
      [
-      0.18,
-      0.82,
-      0.63
+      0.185,
+      0.687,
+      0.602
      ],
      [
-      0.18,
-      0.76,
-      -1.08
+      0.185,
+      0.636,
+      -1.031
      ]
     ],
     "right": [
      [
-      -0.18,
-      0.82,
-      0.63
+      -0.191,
+      0.687,
+      0.602
      ],
      [
-      -0.18,
-      0.76,
-      -1.08
+      -0.191,
+      0.636,
+      -1.031
      ]
     ]
    },
@@ -25561,27 +26117,30 @@
       "#9ac8a8"
      ]
     ]
-   }
+   },
+   "ref": [
+    "honda_lead",
+    "sunjacket_f"
+   ]
   },
   "veh_sedan": {
    "pack": "vehicles",
    "size": [
-    2.03,
-    1.56,
-    4.59
+    1.77,
+    1.44,
+    4.64
    ],
    "min": [
-    -1.017,
-    0.005,
-    -2.272
+    -0.884,
+    0.0,
+    -2.33
    ],
-   "verts": 4902,
-   "tris": 5440,
+   "verts": 6025,
+   "tris": 5599,
    "tint": [
     1
    ],
    "note": "paint A = body",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -25603,28 +26162,30 @@
      "sedan",
      0
     ]
-   }
+   },
+   "ref": [
+    "car_mazda_3"
+   ]
   },
   "veh_sport": {
    "pack": "vehicles",
    "size": [
-    0.82,
-    1.73,
-    1.94
+    0.73,
+    1.66,
+    1.96
    ],
    "min": [
-    -0.41,
+    -0.365,
     0.0,
-    -0.96
+    -1.025
    ],
-   "verts": 4362,
-   "tris": 4246,
+   "verts": 13535,
+   "tris": 10460,
    "tint": [
     1,
     2
    ],
    "note": "xe côn tay (manual motorbike); paint A = tank and fairings, paint B = rider",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -25646,27 +26207,30 @@
      "sport",
      0
     ]
-   }
+   },
+   "ref": [
+    "yamaha_exciter",
+    "univ_student"
+   ]
   },
   "veh_suv": {
    "pack": "vehicles",
    "size": [
-    2.13,
-    1.9,
-    4.69
+    2.06,
+    1.67,
+    4.59
    ],
    "min": [
-    -1.067,
-    0.006,
-    -2.322
+    -1.031,
+    0.0,
+    -2.259
    ],
-   "verts": 5152,
-   "tris": 5624,
+   "verts": 5776,
+   "tris": 5598,
    "tint": [
     1
    ],
    "note": "SUV with roof rails; paint A = body",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -25688,27 +26252,29 @@
      "suv",
      0
     ]
-   }
+   },
+   "ref": [
+    "car_mazda_cx5"
+   ]
   },
   "veh_taxi": {
    "pack": "vehicles",
    "size": [
-    1.93,
-    1.69,
-    4.47
+    1.72,
+    1.57,
+    4.42
    ],
    "min": [
-    -0.965,
-    -0.06,
-    -2.233
+    -0.861,
+    0.0,
+    -2.194
    ],
-   "verts": 3856,
-   "tris": 3656,
+   "verts": 6067,
+   "tris": 5640,
    "tint": [
     1
    ],
    "note": "taxi: a generic 4.4 m B-segment sedan (no brand, no text) with a blank roof light; paint A = body",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -25729,7 +26295,10 @@
      "taxi",
      0
     ]
-   }
+   },
+   "ref": [
+    "car_toyota_vios"
+   ]
   },
   "veh_tractor": {
    "pack": "vehicles4",
@@ -25879,70 +26448,69 @@
   "veh_truck_dump": {
    "pack": "vehicles4",
    "size": [
-    2.96,
-    2.97,
-    8.58
+    2.46,
+    3.37,
+    8.87
    ],
    "min": [
-    -1.48,
-    0.025,
-    -4.26
+    -1.231,
+    0.0,
+    -4.427
    ],
-   "verts": 1487,
-   "tris": 1138,
+   "verts": 11723,
+   "tris": 8172,
    "tint": [
     1,
     2
    ],
    "note": "xe ben 6x4: cabover with a tipper body heaped with sand, a cab-protector lip and the lifting ram; paint A = cab, paint B = tipper",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0.875,
-      1.1099999999999999,
-      4.28
+      0.726,
+      1.231,
+      4.402
      ],
      [
-      -0.875,
-      1.1099999999999999,
-      4.28
+      -0.728,
+      1.231,
+      4.402
      ]
     ],
     "tail": [
      [
-      1.1,
-      1.0,
-      -4.239999999999999
+      0.913,
+      1.106,
+      -4.406
      ],
      [
-      -1.1,
-      1.0,
-      -4.239999999999999
+      -0.915,
+      1.106,
+      -4.406
      ]
     ],
     "left": [
      [
-      1.25,
-      1.1099999999999999,
-      4.28
+      1.038,
+      1.231,
+      4.402
      ],
      [
-      1.25,
-      1.0,
-      -4.239999999999999
+      1.038,
+      1.106,
+      -4.406
      ]
     ],
     "right": [
      [
-      -1.25,
-      1.1099999999999999,
-      4.28
+      -1.04,
+      1.231,
+      4.402
      ],
      [
-      -1.25,
-      1.0,
-      -4.239999999999999
+      -1.04,
+      1.106,
+      -4.406
      ]
     ]
    },
@@ -25977,7 +26545,10 @@
       "#8a8e93"
      ]
     ]
-   }
+   },
+   "ref": [
+    "truck_howo_dump"
+   ]
   },
   "veh_truck_flatbed": {
    "pack": "vehicles4",
@@ -26085,70 +26656,68 @@
   "veh_truck_small": {
    "pack": "vehicles4",
    "size": [
-    2.2,
-    2.48,
-    5.21
+    1.73,
+    2.54,
+    5.27
    ],
    "min": [
-    -1.1,
-    0.018,
-    -2.59
+    -0.864,
+    0.0,
+    -2.637
    ],
-   "verts": 1312,
-   "tris": 900,
+   "verts": 6989,
+   "tris": 5583,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "xe tải nhẹ 1-1.5 t (cabover, generic): narrow cab, a steel bed under a canvas cover on bows; paint A = cab, paint B = the canvas",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0.609,
+      0.48,
       0.78,
-      2.5799999999999996
+      2.593
      ],
      [
-      -0.609,
+      -0.478,
       0.78,
-      2.5799999999999996
+      2.593
      ]
     ],
     "tail": [
      [
-      0.72,
-      1.0,
-      -2.57
+      0.567,
+      1.006,
+      -2.617
      ],
      [
-      -0.72,
-      1.0,
-      -2.57
+      -0.565,
+      1.006,
+      -2.617
      ]
     ],
     "left": [
      [
-      0.87,
+      0.685,
       0.78,
-      2.5799999999999996
+      2.593
      ],
      [
-      0.87,
-      1.0,
-      -2.57
+      0.685,
+      1.006,
+      -2.617
      ]
     ],
     "right": [
      [
-      -0.87,
+      -0.683,
       0.78,
-      2.5799999999999996
+      2.593
      ],
      [
-      -0.87,
-      1.0,
-      -2.57
+      -0.683,
+      1.006,
+      -2.617
      ]
     ]
    },
@@ -26188,7 +26757,10 @@
       "#d8c9a0"
      ]
     ]
-   }
+   },
+   "ref": [
+    "truck_kia_frontier"
+   ]
   },
   "veh_truck_tanker": {
    "pack": "vehicles4",
@@ -26296,23 +26868,22 @@
   "veh_underbone": {
    "pack": "vehicles",
    "size": [
-    0.68,
-    1.67,
-    2.02
+    0.73,
+    1.64,
+    1.82
    ],
    "min": [
-    -0.342,
-    0.014,
-    -1.007
+    -0.365,
+    0.0,
+    -0.93
    ],
-   "verts": 4563,
-   "tris": 4324,
+   "verts": 12594,
+   "tris": 10427,
    "tint": [
     1,
     2
    ],
    "note": "xe số (Cub / Wave-style underbone, generic, no logo): step-through frame, curved leg shield, 17 in spoked wheels, chrome muffler and rear rack, wheelbase 1.225 m; paint A = body, paint B = rider",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -26336,65 +26907,67 @@
      "underbone",
      0
     ]
-   }
+   },
+   "ref": [
+    "yamaha_sirius",
+    "man"
+   ]
   },
   "veh_underbone_old": {
    "pack": "vehicles3",
    "size": [
-    0.68,
-    1.86,
-    1.98
+    0.76,
+    1.6,
+    1.8
    ],
    "min": [
-    -0.342,
-    0.014,
-    -0.99
+    -0.38,
+    0.0,
+    -0.929
    ],
-   "verts": 1997,
-   "tris": 1514,
+   "verts": 12901,
+   "tris": 10337,
    "tint": [
-    1,
     2
    ],
    "note": "old Cub / Dream-class underbone (generic): chrome fender and hubs, a wire basket on the front, an older man in a half-shell bucket helmet with a brim; paint A = body, paint B = shirt",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.62
+      0.002,
+      0.818,
+      0.535
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      0.002,
+      0.65,
+      -0.92
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.62
+      0.148,
+      0.818,
+      0.535
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.148,
+      0.65,
+      -0.92
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.62
+      -0.143,
+      0.818,
+      0.535
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.143,
+      0.65,
+      -0.92
      ]
     ]
    },
@@ -26429,7 +27002,11 @@
       "#5a6a4a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "moto_cub_81",
+    "elder_m"
+   ]
   },
   "veh_xebo": {
    "pack": "vehicles2",
@@ -26596,17 +27173,17 @@
   "veh_xeom": {
    "pack": "vehicles2",
    "size": [
-    0.68,
-    1.67,
-    2.02
+    0.75,
+    1.65,
+    1.86
    ],
    "min": [
-    -0.342,
-    0.014,
-    -1.007
+    -0.375,
+    0.0,
+    -0.976
    ],
-   "verts": 5129,
-   "tris": 4714,
+   "verts": 15491,
+   "tris": 13604,
    "tint": [
     1,
     2
@@ -26615,44 +27192,43 @@
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.63
+      0.002,
+      0.94,
+      0.531
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      0.002,
+      0.747,
+      -0.951
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.63
+      0.146,
+      0.94,
+      0.531
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.146,
+      0.747,
+      -0.951
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.63
+      -0.141,
+      0.94,
+      0.531
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.141,
+      0.747,
+      -0.951
      ]
     ]
    },
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -26673,28 +27249,32 @@
      "xeom",
      0
     ]
-   }
+   },
+   "ref": [
+    "honda_dream_ii",
+    "xeom_driver",
+    "woman"
+   ]
   },
   "veh_xichlo": {
    "pack": "vehicles",
    "size": [
-    1.02,
-    1.98,
-    2.51
+    0.92,
+    1.64,
+    2.25
    ],
    "min": [
-    -0.51,
-    0.01,
-    -1.306
+    -0.458,
+    0.0,
+    -1.135
    ],
-   "verts": 4786,
-   "tris": 3990,
+   "verts": 16285,
+   "tris": 12534,
    "tint": [
     1,
     2
    ],
    "note": "xích lô: passenger tub between two front wheels (paint A), folding canvas hood, the driver pedalling behind (paint B) on a bicycle rear end",
-   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": [
@@ -26724,27 +27304,30 @@
      "xichlo",
      0
     ]
-   }
+   },
+   "ref": [
+    "trike_xichlo",
+    "cyclo_driver"
+   ]
   },
   "vendor_ganh_flowers": {
    "pack": "street2",
    "size": [
-    0.91,
-    1.59,
+    0.93,
+    1.58,
     2.16
    ],
    "min": [
-    -0.285,
-    0.003,
+    -0.299,
+    0.0,
     -1.104
    ],
-   "verts": 1809,
-   "tris": 964,
+   "verts": 3676,
+   "tris": 2768,
    "tint": [
     2
    ],
    "note": "gánh hoa: a woman in a nón lá walking with a shoulder pole, two baskets of upright flower bunches (roses, lilies, sunflowers, daisies), ~1.8 m; paint B = her shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -26788,27 +27371,29 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "vendor_ganh"
+   ]
   },
   "vendor_ganh_fruit": {
    "pack": "street2",
    "size": [
-    0.84,
-    1.59,
-    2.12
+    0.66,
+    1.58,
+    1.91
    ],
    "min": [
-    -0.285,
-    0.003,
-    -1.06
+    -0.379,
+    0.0,
+    -0.973
    ],
-   "verts": 1457,
-   "tris": 1004,
+   "verts": 2878,
+   "tris": 2799,
    "tint": [
     2
    ],
    "note": "gánh trái cây: a woman in a nón lá walking with a shoulder pole, round baskets of pomelos, mangoes and rambutans at both ends, ~1.8 m; paint B = her shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -26850,28 +27435,29 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "vendor_ganh"
+   ]
   },
   "walker_aobaba": {
    "pack": "people",
    "size": [
-    0.47,
-    1.69,
-    0.38
+    0.53,
+    1.62,
+    0.84
    ],
    "min": [
-    -0.231,
-    -0.003,
-    -0.185
+    -0.257,
+    -0.0,
+    -0.449
    ],
-   "verts": 1025,
-   "tris": 710,
+   "verts": 2500,
+   "tris": 2297,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "áo bà ba and a khăn rằn scarf; paint A = top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -26898,27 +27484,29 @@
      "baba",
      0
     ]
-   }
+   },
+   "ref": [
+    "farmer_f"
+   ]
   },
   "walker_aodai": {
    "pack": "people",
    "size": [
-    0.46,
-    1.69,
-    0.32
+    0.53,
+    1.56,
+    0.96
    ],
    "min": [
-    -0.231,
-    -0.001,
-    -0.114
+    -0.26,
+    -0.0,
+    -0.57
    ],
-   "verts": 808,
-   "tris": 658,
+   "verts": 2248,
+   "tris": 2297,
    "tint": [
     1
    ],
    "note": "áo dài with front/back panels; paint A = the dress; white trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -26945,28 +27533,29 @@
      "aodai",
      0
     ]
-   }
+   },
+   "ref": [
+    "aodai"
+   ]
   },
   "walker_base": {
    "pack": "people",
    "size": [
-    0.49,
-    1.69,
-    0.31
+    0.57,
+    1.66,
+    0.92
    ],
    "min": [
-    -0.237,
-    -0.003,
-    -0.116
+    -0.276,
+    -0.0,
+    -0.496
    ],
-   "verts": 666,
-   "tris": 478,
+   "verts": 2282,
+   "tris": 2299,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "paint A = top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -26989,28 +27578,29 @@
      "vendor",
      0
     ]
-   }
+   },
+   "ref": [
+    "man"
+   ]
   },
   "walker_buffalo_herder": {
    "pack": "people2",
    "size": [
-    0.52,
-    1.48,
-    1.25
+    0.49,
+    1.42,
+    1.35
    ],
    "min": [
-    -0.258,
-    0.001,
-    -0.255
+    -0.26,
+    -0.0,
+    -0.397
    ],
-   "verts": 728,
-   "tris": 512,
+   "verts": 2566,
+   "tris": 2325,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "trẻ chăn trâu: boy with a switch and nón lá who walks beside a buffalo; paint A = top, paint B = shorts",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -27046,27 +27636,30 @@
       "#2a2622"
      ]
     ]
-   }
+   },
+   "ref": [
+    "farmer"
+   ],
+   "ref_scale": 0.8
   },
   "walker_cham_f": {
    "pack": "people2",
    "size": [
-    0.45,
-    1.68,
-    0.4
+    0.59,
+    1.56,
+    0.56
    ],
    "min": [
-    -0.222,
-    0.003,
-    -0.2
+    -0.267,
+    0.0,
+    -0.226
    ],
-   "verts": 755,
-   "tris": 510,
+   "verts": 2035,
+   "tris": 1783,
    "tint": [
     1
    ],
    "note": "Chăm woman: long closed áo dài (paint A) over a dark skirt, headscarf; paint A = the dress",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -27115,28 +27708,29 @@
       "#1c1c22"
      ]
     ]
-   }
+   },
+   "ref": [
+    "cham_f"
+   ]
   },
   "walker_child": {
    "pack": "people2",
    "size": [
-    0.46,
-    1.21,
-    0.46
+    0.52,
+    1.27,
+    0.5
    ],
    "min": [
-    -0.232,
+    -0.27,
     0.0,
-    -0.083
+    -0.086
    ],
-   "verts": 732,
-   "tris": 508,
+   "verts": 2380,
+   "tris": 2546,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "trẻ con: child ≈1.2 m playing with a ball, one arm up; paint A = T-shirt, paint B = shorts",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -27172,28 +27766,30 @@
       "#3a3f48"
      ]
     ]
-   }
+   },
+   "ref": [
+    "shorts_m"
+   ],
+   "ref_scale": 0.72
   },
   "walker_child_girl": {
    "pack": "people2",
    "size": [
-    0.43,
-    1.18,
-    0.33
+    0.38,
+    1.16,
+    0.6
    ],
    "min": [
-    -0.214,
-    0.003,
-    -0.165
+    -0.182,
+    -0.0,
+    -0.319
    ],
-   "verts": 729,
-   "tris": 588,
+   "verts": 2221,
+   "tris": 2299,
    "tint": [
-    1,
-    2
+    1
    ],
-   "note": "bé gái: girl ≈1.15 m in a dress, pigtails; paint A = dress top, paint B = skirt",
-   "pbr": true,
+   "note": "bé gái: girl ≈1.15 m in a flowered bộ đồ bộ; paint A = the set",
    "life": {
     "cls": "people",
     "regions": null,
@@ -27229,28 +27825,30 @@
       "#f2c230"
      ]
     ]
-   }
+   },
+   "ref": [
+    "pyjama_f"
+   ],
+   "ref_scale": 0.71
   },
   "walker_coat_wool": {
    "pack": "people2",
    "size": [
-    0.48,
-    1.64,
-    0.4
+    0.74,
+    1.72,
+    1.14
    ],
    "min": [
-    -0.245,
-    0.002,
-    -0.2
+    -0.417,
+    -0.0,
+    -0.518
    ],
-   "verts": 706,
-   "tris": 494,
+   "verts": 1967,
+   "tris": 1800,
    "tint": [
-    1,
-    2
+    1
    ],
-   "note": "áo khoác dạ: older Hà Nội man in a long wool coat and beret; paint A = coat (camel / grey), paint B = trousers",
-   "pbr": true,
+   "note": "áo dạ: older Hà Nội man in a tailored wool jacket over a shirt and tie, grey hair; paint A = jacket",
    "life": {
     "cls": "people",
     "regions": [
@@ -27286,28 +27884,29 @@
       "#3d3a36"
      ]
     ]
-   }
+   },
+   "ref": [
+    "businessman"
+   ]
   },
   "walker_construction": {
    "pack": "people2",
    "size": [
     0.7,
-    1.84,
-    0.57
+    1.67,
+    0.89
    ],
    "min": [
-    -0.277,
-    0.002,
-    -0.28
+    -0.412,
+    -0.0,
+    -0.479
    ],
-   "verts": 869,
-   "tris": 652,
+   "verts": 2893,
+   "tris": 2557,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "thợ hồ: construction worker, nón lá over a face scarf, gloves, a mortar bucket; paint A = top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -27343,25 +27942,27 @@
       "#3a3f48"
      ]
     ]
-   }
+   },
+   "ref": [
+    "worker"
+   ]
   },
   "walker_dao_f": {
    "pack": "people2",
    "size": [
-    0.46,
-    1.71,
-    0.42
+    0.57,
+    1.55,
+    0.54
    ],
    "min": [
-    -0.225,
-    0.004,
-    -0.21
+    -0.259,
+    0.0,
+    -0.228
    ],
-   "verts": 1077,
-   "tris": 760,
+   "verts": 1982,
+   "tris": 1785,
    "tint": [],
    "note": "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -27392,25 +27993,27 @@
      "https://special.nhandan.vn/trang-phuc-truyen-thong-cua-nguoi-Dao-Do/index.html",
      "https://vnexpress.net/ve-ruc-ro-cua-trang-phuc-phu-nu-dao-do-2932135.html"
     ]
-   }
+   },
+   "ref": [
+    "dao_f"
+   ]
   },
   "walker_dao_m": {
    "pack": "people2",
    "size": [
-    0.49,
-    1.66,
-    0.31
+    0.55,
+    1.6,
+    0.89
    ],
    "min": [
-    -0.239,
-    0.002,
-    -0.134
+    -0.268,
+    -0.0,
+    -0.479
    ],
-   "verts": 801,
-   "tris": 524,
+   "verts": 2024,
+   "tris": 1799,
    "tint": [],
    "note": "Dao Đỏ man: wound black-indigo head cloth, short indigo jacket with a red strip on the left and silver buttons, dark trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -27441,25 +28044,27 @@
      "https://special.nhandan.vn/trang-phuc-truyen-thong-cua-nguoi-Dao-Do/index.html",
      "https://vnexpress.net/ve-ruc-ro-cua-trang-phuc-phu-nu-dao-do-2932135.html"
     ]
-   }
+   },
+   "ref": [
+    "dao_m"
+   ]
   },
   "walker_ede_f": {
    "pack": "people2",
    "size": [
-    0.52,
-    1.69,
-    0.38
+    0.6,
+    1.59,
+    0.68
    ],
    "min": [
-    -0.261,
-    0.003,
-    -0.182
+    -0.29,
+    0.0,
+    -0.28
    ],
-   "verts": 1097,
-   "tris": 852,
+   "verts": 2208,
+   "tris": 2287,
    "tint": [],
    "note": "Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -27489,28 +28094,29 @@
     "source": [
      "https://vietnam.vnanet.vn/english/tin-tuc/traditional-costumes-of-the-ede-316190.html"
     ]
-   }
+   },
+   "ref": [
+    "ede_f"
+   ]
   },
   "walker_elderly": {
    "pack": "people",
    "size": [
-    0.48,
-    1.57,
-    0.38
+    0.54,
+    1.47,
+    0.69
    ],
    "min": [
-    -0.254,
-    -0.008,
-    -0.108
+    -0.315,
+    -0.009,
+    -0.273
    ],
-   "verts": 828,
-   "tris": 590,
+   "verts": 2109,
+   "tris": 1850,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "elderly, stooped with a cane; paint A = top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -27539,28 +28145,29 @@
      "elder",
      0
     ]
-   }
+   },
+   "ref": [
+    "elder"
+   ]
   },
   "walker_farmer_hoe": {
    "pack": "people2",
    "size": [
-    0.59,
-    1.83,
-    1.27
+    0.57,
+    1.72,
+    1.36
    ],
    "min": [
-    -0.275,
-    0.001,
-    -0.67
+    -0.273,
+    -0.0,
+    -0.681
    ],
-   "verts": 743,
-   "tris": 528,
+   "verts": 2618,
+   "tris": 2381,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "nông dân vác cuốc: farmer with a hoe on the shoulder, nón lá, rolled trousers; paint A = top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -27596,28 +28203,29 @@
       "#3a3f48"
      ]
     ]
-   }
+   },
+   "ref": [
+    "farmer"
+   ]
   },
   "walker_fisherman": {
    "pack": "people2",
    "size": [
-    0.61,
-    1.83,
-    0.67
+    0.54,
+    1.67,
+    0.89
    ],
    "min": [
-    -0.275,
-    0.001,
-    -0.278
+    -0.264,
+    -0.0,
+    -0.478
    ],
-   "verts": 928,
-   "tris": 616,
+   "verts": 2550,
+   "tris": 2298,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "ngư dân: fisherman, rolled trousers, barefoot, nón lá, cast net over the shoulder; paint A = top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -27655,7 +28263,10 @@
       "#5a5248"
      ]
     ]
-   }
+   },
+   "ref": [
+    "fisherman"
+   ]
   },
   "walker_giarai_f": {
    "pack": "people2",
@@ -27708,23 +28319,21 @@
   "walker_guard": {
    "pack": "people2",
    "size": [
-    0.53,
+    0.57,
     1.7,
-    0.3
+    0.92
    ],
    "min": [
-    -0.262,
-    0.002,
-    -0.124
+    -0.275,
+    -0.0,
+    -0.496
    ],
-   "verts": 722,
-   "tris": 516,
+   "verts": 2599,
+   "tris": 2300,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "bảo vệ: security guard, plain uniform shirt, belt and peaked cap, no insignia; paint A = shirt, paint B = trousers and cap",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -27754,28 +28363,29 @@
       "#2a2622"
      ]
     ]
-   }
+   },
+   "ref": [
+    "guard"
+   ]
   },
   "walker_heavy": {
    "pack": "people2",
    "size": [
-    0.5,
-    1.67,
-    0.33
+    0.69,
+    1.66,
+    1.1
    ],
    "min": [
-    -0.256,
+    -0.331,
     -0.0,
-    -0.152
+    -0.595
    ],
-   "verts": 711,
-   "tris": 464,
+   "verts": 2253,
+   "tris": 2299,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "người to béo: stocky man in a polo shirt; paint A = polo, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -27806,28 +28416,29 @@
       "#5a5248"
      ]
     ]
-   }
+   },
+   "ref": [
+    "man"
+   ]
   },
   "walker_hivis": {
    "pack": "people",
    "size": [
-    0.51,
-    1.73,
-    0.34
+    0.56,
+    1.65,
+    0.89
    ],
    "min": [
-    -0.25,
-    -0.003,
-    -0.154
+    -0.277,
+    -0.0,
+    -0.479
    ],
-   "verts": 917,
-   "tris": 680,
+   "verts": 2611,
+   "tris": 2300,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "worker: hi-vis vest, hard hat; paint A = shirt, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -27856,25 +28467,27 @@
      "worker",
      0
     ]
-   }
+   },
+   "ref": [
+    "worker"
+   ]
   },
   "walker_hmong_f": {
    "pack": "people2",
    "size": [
-    0.51,
-    1.65,
-    0.48
+    0.62,
+    1.57,
+    0.7
    ],
    "min": [
-    -0.254,
-    0.003,
-    -0.24
+    -0.308,
+    0.0,
+    -0.29
    ],
-   "verts": 1047,
-   "tris": 760,
+   "verts": 1880,
+   "tris": 1781,
    "tint": [],
    "note": "H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -27905,25 +28518,27 @@
      "https://vietnamnet.vn/en/young-mong-stylist-reconstructs-ethnic-costume-2160973.html",
      "https://vietnamtourism.com/vi/van-hoa-h-mong-tai-viet-nam-cho-vai-thu-cong-va-homestay-o-v"
     ]
-   }
+   },
+   "ref": [
+    "hmong_f"
+   ]
   },
   "walker_hmong_m": {
    "pack": "people2",
    "size": [
-    0.5,
-    1.7,
-    0.3
+    0.58,
+    1.65,
+    0.92
    ],
    "min": [
-    -0.245,
-    0.002,
-    -0.124
+    -0.286,
+    -0.0,
+    -0.496
    ],
-   "verts": 813,
-   "tris": 556,
+   "verts": 1991,
+   "tris": 1800,
    "tint": [],
    "note": "H'Mông Đen man (Sa Pa): near-black indigo hemp jacket with an embroidered collar and silver buttons, loose trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -27954,28 +28569,29 @@
      "https://english.vov.vn/en/your-vietnam/costumes-of-mong-people-in-sa-pa-814480.vov",
      "https://nationalclothing.org/asia/22-vietnam/285-black-hmong-traditional-costume,-vietnam.html"
     ]
-   }
+   },
+   "ref": [
+    "hmong_m"
+   ]
   },
   "walker_lottery": {
    "pack": "people2",
    "size": [
-    0.43,
+    0.55,
     1.58,
-    0.71
+    0.9
    ],
    "min": [
-    -0.217,
-    0.002,
-    -0.176
+    -0.281,
+    -0.0,
+    -0.449
    ],
-   "verts": 861,
-   "tris": 534,
+   "verts": 2859,
+   "tris": 2619,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "bán vé số: lottery-ticket seller holding the ticket board in front, bucket hat; paint A = top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -28017,25 +28633,27 @@
       "#2a2622"
      ]
     ]
-   }
+   },
+   "ref": [
+    "woman"
+   ]
   },
   "walker_monk": {
    "pack": "people2",
    "size": [
-    0.54,
-    1.63,
-    0.37
+    0.68,
+    1.67,
+    0.67
    ],
    "min": [
-    -0.3,
-    0.001,
-    -0.183
+    -0.314,
+    0.0,
+    -0.269
    ],
-   "verts": 731,
-   "tris": 562,
+   "verts": 2145,
+   "tris": 1800,
    "tint": [],
    "note": "nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -28064,25 +28682,27 @@
      2
     ],
     "share": 0.01
-   }
+   },
+   "ref": [
+    "monk"
+   ]
   },
   "walker_monk_khmer": {
    "pack": "people2",
    "size": [
-    0.44,
-    1.63,
-    0.69
+    0.62,
+    1.67,
+    0.61
    ],
    "min": [
-    -0.22,
-    0.001,
-    -0.183
+    -0.285,
+    0.0,
+    -0.236
    ],
-   "verts": 746,
-   "tris": 580,
+   "verts": 1999,
+   "tris": 1800,
    "tint": [],
    "note": "sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -28106,28 +28726,29 @@
      4
     ],
     "share": 0.03
-   }
+   },
+   "ref": [
+    "monk_khmer"
+   ]
   },
   "walker_mother_baby": {
    "pack": "people2",
    "size": [
-    0.5,
-    1.69,
-    0.59
+    0.45,
+    1.59,
+    0.46
    ],
    "min": [
-    -0.226,
-    0.003,
-    -0.114
+    -0.195,
+    0.0,
+    -0.14
    ],
-   "verts": 1129,
-   "tris": 728,
+   "verts": 3642,
+   "tris": 3797,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "mẹ bế con: woman carrying a baby on her hip; paint A = her top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28164,28 +28785,30 @@
       "#3a3f48"
      ]
     ]
-   }
+   },
+   "ref": [
+    "woman",
+    "shorts_m"
+   ]
   },
   "walker_nonla": {
    "pack": "people",
    "size": [
-    0.6,
-    1.86,
-    0.61
+    0.56,
+    1.72,
+    0.92
    ],
    "min": [
-    -0.298,
-    -0.003,
-    -0.307
+    -0.273,
+    -0.0,
+    -0.496
    ],
-   "verts": 902,
-   "tris": 792,
+   "verts": 2525,
+   "tris": 2298,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "nón lá; paint A = top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28207,28 +28830,29 @@
      "nonla",
      0
     ]
-   }
+   },
+   "ref": [
+    "farmer"
+   ]
   },
   "walker_office": {
    "pack": "people",
    "size": [
-    0.55,
-    1.69,
-    0.36
+    0.58,
+    1.66,
+    0.92
    ],
    "min": [
-    -0.302,
-    -0.003,
-    -0.16
+    -0.286,
+    -0.0,
+    -0.496
    ],
-   "verts": 788,
-   "tris": 578,
+   "verts": 2327,
+   "tris": 2299,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "office: paint A = shirt, paint B = trousers; a tie and a briefcase",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28255,28 +28879,29 @@
      "office",
      0
     ]
-   }
+   },
+   "ref": [
+    "office"
+   ]
   },
   "walker_old_man": {
    "pack": "people2",
    "size": [
-    0.45,
-    1.58,
-    0.37
+    0.55,
+    1.57,
+    0.7
    ],
    "min": [
-    -0.222,
-    0.004,
-    -0.131
+    -0.316,
+    -0.001,
+    -0.292
    ],
-   "verts": 838,
-   "tris": 540,
+   "verts": 2474,
+   "tris": 2299,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "ông cụ: old man, white áo, mũ cối pith helmet, slight stoop; paint A = áo (white usual), paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28312,28 +28937,29 @@
       "#2a2622"
      ]
     ]
-   }
+   },
+   "ref": [
+    "elder_m"
+   ]
   },
   "walker_porter": {
    "pack": "people2",
    "size": [
-    1.02,
-    1.66,
-    0.38
+    0.55,
+    1.59,
+    0.89
    ],
    "min": [
-    -0.492,
-    0.001,
-    -0.175
+    -0.267,
+    -0.0,
+    -0.479
    ],
-   "verts": 684,
-   "tris": 508,
+   "verts": 2090,
+   "tris": 1799,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "cửu vạn: market porter with a big sack on the shoulder, cap; paint A = top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28369,28 +28995,29 @@
       "#2a2622"
      ]
     ]
-   }
+   },
+   "ref": [
+    "porter"
+   ]
   },
   "walker_pyjama": {
    "pack": "people2",
    "size": [
-    0.44,
-    1.69,
-    0.32
+    0.53,
+    1.56,
+    0.84
    ],
    "min": [
-    -0.223,
-    0.001,
-    -0.12
+    -0.254,
+    -0.0,
+    -0.449
    ],
-   "verts": 793,
-   "tris": 674,
+   "verts": 2237,
+   "tris": 2298,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "bộ đồ bộ: woman in a matching flowered pyjama-style set, flip-flops; paint A = the set, paint B = the flower print",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28436,28 +29063,29 @@
       "#f2c230"
      ]
     ]
-   }
+   },
+   "ref": [
+    "pyjama_f"
+   ]
   },
   "walker_raincoat": {
    "pack": "people2",
    "size": [
-    0.88,
-    1.71,
-    0.88
+    0.59,
+    1.64,
+    0.89
    ],
    "min": [
-    -0.44,
-    0.001,
-    -0.44
+    -0.292,
+    -0.0,
+    -0.479
    ],
-   "verts": 629,
-   "tris": 502,
+   "verts": 2558,
+   "tris": 2300,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "áo mưa cánh dơi: bright 'bat-wing' plastic rain poncho with hood; paint A = the poncho, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28498,27 +29126,27 @@
       "#2c3a5a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "rider"
+   ]
   },
   "walker_school": {
    "pack": "people",
    "size": [
-    0.43,
-    1.52,
-    0.42
+    0.41,
+    1.25,
+    0.58
    ],
    "min": [
-    -0.22,
-    0.004,
-    -0.235
+    -0.199,
+    0.0,
+    -0.3
    ],
-   "verts": 708,
-   "tris": 504,
-   "tint": [
-    1
-   ],
+   "verts": 2080,
+   "tris": 1800,
+   "tint": [],
    "note": "school uniform: white shirt, navy trousers, red scarf, a backpack (paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28567,27 +29195,29 @@
      "school",
      0
     ]
-   }
+   },
+   "ref": [
+    "child"
+   ]
   },
   "walker_school_ao_trang": {
    "pack": "people2",
    "size": [
-    0.47,
-    1.58,
-    0.38
+    0.59,
+    1.56,
+    0.96
    ],
    "min": [
-    -0.26,
-    -0.003,
-    -0.138
+    -0.316,
+    -0.0,
+    -0.57
    ],
-   "verts": 736,
-   "tris": 518,
+   "verts": 2306,
+   "tris": 2390,
    "tint": [
     1
    ],
    "note": "nữ sinh áo trắng: high-school girl in a white áo dài and white trousers, school bag on the shoulder; paint A = the bag",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28639,27 +29269,27 @@
       "#5a7aa8"
      ]
     ]
-   }
+   },
+   "ref": [
+    "student_aodai"
+   ]
   },
   "walker_school_boy": {
    "pack": "people2",
    "size": [
-    0.38,
-    1.31,
-    0.36
+    0.45,
+    1.35,
+    0.73
    ],
    "min": [
-    -0.183,
-    -0.004,
-    -0.219
+    -0.217,
+    -0.0,
+    -0.392
    ],
-   "verts": 623,
-   "tris": 442,
-   "tint": [
-    1
-   ],
+   "verts": 2386,
+   "tris": 2300,
+   "tint": [],
    "note": "học sinh tiểu học: primary schoolboy, white shirt, blue trousers, red scarf, backpack; paint A = backpack",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28716,28 +29346,30 @@
       "#e8a030"
      ]
     ]
-   }
+   },
+   "ref": [
+    "school_boy"
+   ],
+   "ref_scale": 0.79
   },
   "walker_shorts": {
    "pack": "people2",
    "size": [
-    0.49,
-    1.7,
-    0.31
+    0.56,
+    1.66,
+    0.92
    ],
    "min": [
-    -0.241,
-    0.001,
-    -0.111
+    -0.275,
+    -0.0,
+    -0.496
    ],
-   "verts": 689,
-   "tris": 440,
+   "verts": 2269,
+   "tris": 2298,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "đàn ông quần đùi: man in a T-shirt, shorts and flip-flops; paint A = T-shirt, paint B = shorts",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28768,28 +29400,29 @@
       "#2a2622"
      ]
     ]
-   }
+   },
+   "ref": [
+    "shorts_m"
+   ]
   },
   "walker_sporty": {
    "pack": "people2",
    "size": [
-    0.57,
-    1.67,
-    0.8
+    0.52,
+    1.61,
+    0.68
    ],
    "min": [
-    -0.286,
-    0.003,
-    -0.331
+    -0.248,
+    -0.0,
+    -0.203
    ],
-   "verts": 725,
-   "tris": 476,
+   "verts": 2622,
+   "tris": 2298,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "tập thể dục: morning exerciser in a tracksuit, white stripes and sneakers, arms swinging; paint A = jacket, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -28831,27 +29464,27 @@
       "#3a3f48"
      ]
     ]
-   }
+   },
+   "ref": [
+    "athlete_jogger"
+   ]
   },
   "walker_student_aodai": {
    "pack": "people2",
    "size": [
-    0.62,
-    1.78,
-    0.91
+    0.53,
+    1.56,
+    0.96
    ],
    "min": [
-    -0.312,
-    0.003,
-    -0.319
+    -0.26,
+    -0.0,
+    -0.57
    ],
-   "verts": 803,
-   "tris": 560,
-   "tint": [
-    1
-   ],
+   "verts": 2202,
+   "tris": 2298,
+   "tint": [],
    "note": "nữ sinh áo dài: schoolgirl in a white áo dài and nón lá holding books (Huế / central); paint A = the books",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -28895,28 +29528,29 @@
       "#c8384a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "student_aodai"
+   ]
   },
   "walker_sunjacket": {
    "pack": "people2",
    "size": [
-    0.45,
-    1.66,
-    0.4
+    0.58,
+    1.61,
+    0.56
    ],
    "min": [
-    -0.219,
-    0.003,
-    -0.2
+    -0.265,
+    0.0,
+    -0.224
    ],
-   "verts": 771,
-   "tris": 578,
+   "verts": 2342,
+   "tris": 2299,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "áo chống nắng: long hooded sun jacket to the knees, face mask, bucket hat; paint A = jacket, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -28971,25 +29605,27 @@
       "#2a2622"
      ]
     ]
-   }
+   },
+   "ref": [
+    "sunjacket_f"
+   ]
   },
   "walker_tay_f": {
    "pack": "people2",
    "size": [
-    0.44,
-    1.65,
-    0.39
+    0.59,
+    1.58,
+    0.49
    ],
    "min": [
-    -0.218,
-    0.003,
-    -0.195
+    -0.268,
+    0.0,
+    -0.203
    ],
-   "verts": 787,
-   "tris": 538,
+   "verts": 2138,
+   "tris": 1800,
    "tint": [],
    "note": "Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -29020,28 +29656,29 @@
      "https://mytour.vn/en/blog/du-lich/the-simple-yet-elegant-beauty-of-the-traditional-attire-of-the-tay-people-in-lang-son-mytour.html",
      "https://special.nhandan.vn/dt_tay_fr/index.html"
     ]
-   }
+   },
+   "ref": [
+    "tay_f"
+   ]
   },
   "walker_teen": {
    "pack": "people2",
    "size": [
-    0.45,
-    1.59,
-    0.82
+    0.51,
+    1.58,
+    0.62
    ],
    "min": [
-    -0.222,
-    0.002,
-    -0.286
+    -0.275,
+    0.0,
+    -0.209
    ],
-   "verts": 708,
-   "tris": 472,
+   "verts": 2032,
+   "tris": 1855,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "thiếu niên: teen in a T-shirt and jeans, backpack, looking at a phone; paint A = T-shirt, paint B = jeans",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -29081,25 +29718,28 @@
       "#2a2622"
      ]
     ]
-   }
+   },
+   "ref": [
+    "univ_student"
+   ],
+   "ref_scale": 0.95
   },
   "walker_thai_f": {
    "pack": "people2",
    "size": [
-    0.44,
-    1.65,
-    0.37
+    0.6,
+    1.58,
+    0.65
    ],
    "min": [
-    -0.218,
-    0.003,
-    -0.175
+    -0.288,
+    0.0,
+    -0.272
    ],
-   "verts": 881,
-   "tris": 594,
+   "verts": 1971,
+   "tris": 1790,
    "tint": [],
    "note": "Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -29130,28 +29770,30 @@
      "https://baovanhoa.vn/dan-toc-ton-giao/trang-phuc-phu-nu-thai-net-dep-van-hoa-doc-dao-cua-xu-thanh-209757.html",
      "https://en.vietnamplus.vn/thai-ethnic-group-dresses-to-impress-post55974.vnp"
     ]
-   }
+   },
+   "ref": [
+    "thai_f"
+   ]
   },
   "walker_tourist": {
    "pack": "people2",
    "size": [
-    0.46,
-    1.74,
-    0.55
+    0.56,
+    1.68,
+    0.92
    ],
    "min": [
-    -0.231,
-    0.002,
-    -0.372
+    -0.275,
+    -0.0,
+    -0.496
    ],
-   "verts": 727,
-   "tris": 538,
+   "verts": 2695,
+   "tris": 2611,
    "tint": [
     1,
     2
    ],
    "note": "khách du lịch ba lô: backpacker, big trekking pack, sun hat, shorts; paint A = T-shirt, paint B = backpack",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -29190,28 +29832,30 @@
       "#e8a030"
      ]
     ]
-   }
+   },
+   "ref": [
+    "shorts_m"
+   ]
   },
   "walker_umbrella": {
    "pack": "people2",
    "size": [
-    1.11,
-    2.11,
-    1.11
+    1.1,
+    2.19,
+    1.14
    ],
    "min": [
-    -0.475,
-    0.001,
-    -0.355
+    -0.43,
+    -0.0,
+    -0.45
    ],
-   "verts": 669,
-   "tris": 454,
+   "verts": 2676,
+   "tris": 2515,
    "tint": [
     1,
     2
    ],
    "note": "che ô: walker under an umbrella (≈1 m canopy); paint A = umbrella, paint B = clothes",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -29242,28 +29886,29 @@
       "#5a5248"
      ]
     ]
-   }
+   },
+   "ref": [
+    "office_f"
+   ]
   },
   "walker_vendor_basket": {
    "pack": "people2",
    "size": [
-    0.8,
-    1.85,
-    0.71
+    0.81,
+    1.59,
+    0.84
    ],
    "min": [
-    -0.301,
-    0.004,
-    -0.31
+    -0.25,
+    -0.0,
+    -0.443
    ],
-   "verts": 1001,
-   "tris": 712,
+   "verts": 3902,
+   "tris": 4838,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "bán rong: woman vendor, nón lá, a flat mẹt basket of fruit on her hip; paint A = top, paint B = trousers",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -29300,28 +29945,29 @@
       "#2a2622"
      ]
     ]
-   }
+   },
+   "ref": [
+    "vendor"
+   ]
   },
   "walker_winter": {
    "pack": "people2",
    "size": [
-    0.58,
-    1.82,
-    0.37
+    0.62,
+    1.66,
+    0.92
    ],
    "min": [
-    -0.291,
-    -0.004,
-    -0.172
+    -0.305,
+    -0.0,
+    -0.496
    ],
-   "verts": 811,
-   "tris": 588,
+   "verts": 2379,
+   "tris": 2299,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "áo phao mùa đông: northern-winter padded jacket, scarf and beanie; paint A = jacket, paint B = scarf and beanie",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -29368,28 +30014,29 @@
       "#8a8a8a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "winter_m"
+   ]
   },
   "walker_xeom_driver": {
    "pack": "people2",
    "size": [
-    0.59,
-    1.71,
-    0.36
+    0.57,
+    1.64,
+    0.89
    ],
    "min": [
-    -0.294,
-    0.002,
-    -0.138
+    -0.284,
+    -0.0,
+    -0.479
    ],
-   "verts": 731,
-   "tris": 556,
+   "verts": 2525,
+   "tris": 2299,
    "tint": [
-    1,
-    2
+    1
    ],
    "note": "xe ôm: motorbike-taxi driver standing by, half-shell helmet and jacket; paint A = jacket, paint B = helmet",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -29426,7 +30073,10 @@
       "#f6f4ee"
      ]
     ]
-   }
+   },
+   "ref": [
+    "xeom_driver"
+   ]
   },
   "water_hyacinth": {
    "pack": "trees2",
@@ -31149,21 +31799,20 @@
    "pack": "work2",
    "size": [
     3.22,
-    2.46,
+    1.78,
     2.22
    ],
    "min": [
     -1.61,
-    -0.602,
+    0.0,
     -1.11
    ],
-   "verts": 561,
-   "tris": 388,
+   "verts": 2780,
+   "tris": 2442,
    "tint": [
     2
    ],
    "note": "làm muối: a salt worker in a nón lá raking white salt into rows in a shallow pan with clay bunds, a heap of salt, ~3 x 2 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -31212,27 +31861,29 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "farmer"
+   ]
   },
   "xeom_queue": {
    "pack": "street2",
    "size": [
-    2.8,
-    1.61,
-    1.94
+    2.55,
+    1.6,
+    2.04
    ],
    "min": [
-    -1.271,
-    -0.025,
-    -0.99
+    -1.298,
+    0.0,
+    -1.087
    ],
-   "verts": 2816,
-   "tris": 1830,
+   "verts": 17434,
+   "tris": 13518,
    "tint": [
     2
    ],
    "note": "xe ôm: three motorbike-taxi drivers waiting at a corner, two astride their bikes, one sitting sideways, ~2.4 m; paint B = drivers' shirts (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "stall",
     "regions": null,
@@ -31273,18 +31924,21 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "honda_wave_alpha",
+    "xeom_driver",
+    "honda_wave_alpha",
+    "xeom_driver",
+    "honda_wave_alpha",
+    "xeom_driver"
+   ]
   }
  },
  "version": 1,
  "format": "gzip of a GLB (KHR_mesh_quantization), one node per asset; COLOR_0 rgb = colour × baked AO, alpha = tint code / 2",
  "source": "tools/blender/vnkit.py (original models made in code; no third-party meshes)",
  "scenes": {
-  "dn": [
-   "lma-dn-caurong",
-   "lma-dn-causonghan",
-   "midrise"
-  ],
   "hcm": [
    "lma-hcm-dinhdoclap",
    "lma-hcm-baotang_mythuat",
@@ -31318,6 +31972,11 @@
    "lma-hn-thaprua",
    "lma-hn-thehuc",
    "midrise"
+  ],
+  "dn": [
+   "lma-dn-caurong",
+   "lma-dn-causonghan",
+   "midrise"
   ]
  },
  "core": [
@@ -31329,6 +31988,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 27336164,
+ "total_bytes": 35073476,
  "lod": "lod.json"
 }

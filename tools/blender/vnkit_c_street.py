@@ -497,7 +497,7 @@ def cay_dao(A):
     branch((0, 0.4, 0), (0.05, 1, 0.0), 0.5, 0.045, 3)
     for p in tips:
         for _ in range(4):
-            A.add(sphere(rnd.uniform(0.025, 0.04), 6, 4), "paint_matte", M(p[0] + rnd.uniform(-0.07, 0.07), p[1] + rnd.uniform(-0.08, 0.05), p[2] + rnd.uniform(-0.07, 0.07)), tint=1, rough=0.40)
+            bloom(A, rnd, (p[0] + rnd.uniform(-0.07, 0.07), p[1] + rnd.uniform(-0.08, 0.05), p[2] + rnd.uniform(-0.07, 0.07)), 0.075, "paint_matte", 1)  # noqa: F821
         A.add(sphere(0.02, 5, 3), "#6a9a3a", M(p[0] + 0.03, p[1] + 0.02, p[2], 0, 0, 0, 1.6, 0.5, 1), rough=0.44)
 
 

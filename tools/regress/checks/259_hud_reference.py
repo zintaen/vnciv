@@ -57,7 +57,9 @@ CHECKS = [
                 " && S.r.close.join() === 'true,true,true' && S.r.toast === 'gm-tin' && S.r.chat.every(Boolean) && S.r.credit.every(Boolean) || (console.log(JSON.stringify(S.r)), false)"),
     dict(name="hud (reference): the places' labels are plain text at 0.72 and fade to 0 within 150 ms of game time under a HUD box, then back",
          url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _SAVE,
-         steps=[_LOADED, ("until", "__game.world.items.some((i) => i.lab?.visible)", 30000), ("save", "r", _LABELS), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+         # (the first frames compile the scene's shaders: 20 s of one blocked thread on this Mac's software GL, over 30 on
+         # CI's runner; they belong to the load, not to the labels' 30 s)
+         steps=[_LOADED, ("js", f"({NFRAMES})(2, 120000)"), ("until", "__game.world.items.some((i) => i.lab?.visible)", 30000), ("save", "r", _LABELS), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.r.n > 0 && S.r.plain && Math.abs(S.r.at - 0.72) < 0.01 && S.r.mid > 0.05 && S.r.mid < 0.6 && S.r.off === 0 && Math.abs(S.r.back - 0.72) < 0.01"
                 " || (console.log(JSON.stringify(S.r)), false)"),
 ]

@@ -1,12 +1,15 @@
 {
  "pack": {
   "file": "service.glb.gz",
-  "bytes": 610518,
-  "glb_bytes": 3020612,
+  "bytes": 1122661,
+  "glb_bytes": 5077232,
   "assets": [
    "svc_clinic",
    "svc_police",
-   "svc_pho"
+   "svc_pho",
+   "svc_repair",
+   "svc_tailor",
+   "svc_cyclo"
   ]
  },
  "assets": {
@@ -348,6 +351,143 @@
       0.0
      ]
     ]
+   },
+   "standalone_file": "entities/svc_clinic.glb.gz"
+  },
+  "svc_cyclo": {
+   "pack": "service",
+   "size": [
+    5.45,
+    2.7,
+    1.62
+   ],
+   "min": [
+    -2.78,
+    0.0,
+    -1.2
+   ],
+   "verts": 2008,
+   "tris": 1492,
+   "tint": [],
+   "note": "bến xích lô: a small stand on the pavement, 5.4 x 2 m: a steel shelter of green sheet on two posts with a bench of slats, a pole with the stand's board, a board of fares, a tea jar with glasses on a low table and two stools; the cycles wait in front; origin at its middle, the street toward +z",
+   "pbr": true,
+   "service": {
+    "solid": [
+     [
+      -0.75,
+      -0.95,
+      1.85,
+      -0.95
+     ],
+     [
+      -0.4,
+      -0.65,
+      1.5,
+      -0.65
+     ],
+     [
+      -2.1,
+      -0.35,
+      -2.1,
+      -0.35
+     ],
+     [
+      2.45,
+      -0.35,
+      2.45,
+      -0.35
+     ],
+     [
+      -2.3,
+      0.55,
+      -0.5,
+      0.15
+     ],
+     [
+      0.25,
+      0.53,
+      2.05,
+      0.23
+     ]
+    ],
+    "ride": [
+     [
+      "trike_xichlo",
+      -1.4,
+      0.35,
+      1.35,
+      0.0
+     ],
+     [
+      "trike_xichlo",
+      1.15,
+      0.38,
+      1.4,
+      0.0
+     ]
+    ],
+    "signs": [
+     {
+      "at": [
+       -2.1,
+       2.28,
+       -0.278
+      ],
+      "size": [
+       1.3,
+       0.74
+      ],
+      "bg": "#1f6a48",
+      "frame": "#f2f2ee",
+      "lines": [
+       [
+        "BẾN XÍCH LÔ",
+        "#ffffff",
+        0.3
+       ],
+       [
+        "XE ÔM",
+        "#ffd54f",
+        0.26
+       ],
+       [
+        "ĐÓN KHÁCH · DU LỊCH",
+        "#ffffff",
+        0.13
+       ]
+      ]
+     },
+     {
+      "at": [
+       1.56,
+       1.55,
+       -0.877
+      ],
+      "size": [
+       0.56,
+       0.8
+      ],
+      "bg": "#f4f4f1",
+      "frame": "#1f6a48",
+      "lines": [
+       [
+        "GIÁ XÍCH LÔ",
+        "#1f6a48",
+        0.11
+       ],
+       [
+        "30 PHÚT  100.000đ",
+        "#2a2a2a",
+        0.075
+       ],
+       [
+        "1 GIỜ  180.000đ",
+        "#2a2a2a",
+        0.075
+       ]
+      ]
+     }
+    ]
    }
   },
   "svc_pho": {
@@ -532,7 +672,8 @@
       0.0
      ]
     ]
-   }
+   },
+   "standalone_file": "entities/svc_pho.glb.gz"
   },
   "svc_police": {
    "pack": "service",
@@ -767,6 +908,290 @@
       0.0
      ]
     ]
+   },
+   "standalone_file": "entities/svc_police.glb.gz"
+  },
+  "svc_repair": {
+   "pack": "service",
+   "size": [
+    5.9,
+    4.8,
+    8.2
+   ],
+   "min": [
+    -2.95,
+    -0.61,
+    -6.0
+   ],
+   "verts": 13354,
+   "tris": 11142,
+   "tint": [],
+   "note": "tiệm sửa xe: a one-storey motorbike repair shop 5.6 x 5.8 m, stained cream walls with block quoins, a wide open front under a long sign board, pale green room with an oil rack, tool board, compressor with its yellow hose, tyres, a steel work stand, a washing bay with a pump; origin in the middle of the open front, the street toward +z",
+   "pbr": true,
+   "service": {
+    "solid": [
+     [
+      -2.8,
+      -5.8,
+      2.8,
+      -5.8
+     ],
+     [
+      -2.78,
+      -5.8,
+      -2.78,
+      0
+     ],
+     [
+      2.78,
+      -5.8,
+      2.78,
+      0
+     ],
+     [
+      -2.3,
+      -4.4,
+      -2.3,
+      -2.2
+     ],
+     [
+      2.15,
+      -4.6,
+      2.15,
+      -4.0
+     ],
+     [
+      2.25,
+      -3.1,
+      2.25,
+      -2.2
+     ],
+     [
+      2.25,
+      -0.95,
+      2.25,
+      -0.95
+     ],
+     [
+      -2.1,
+      0.75,
+      -1.45,
+      1.05
+     ],
+     [
+      0.2,
+      -2.1,
+      0.5,
+      -1.0
+     ],
+     [
+      1.0,
+      1.7,
+      1.7,
+      0.8
+     ]
+    ],
+    "ride": [
+     [
+      "honda_wave_alpha",
+      0.35,
+      -1.55,
+      0.35,
+      0.05
+     ],
+     [
+      "honda_dream_ii",
+      1.35,
+      1.25,
+      2.5,
+      0.02
+     ]
+    ],
+    "signs": [
+     {
+      "at": [
+       0,
+       3.52,
+       0.24
+      ],
+      "size": [
+       5.44,
+       0.88
+      ],
+      "bg": "#1d3f86",
+      "frame": "#f2f2ee",
+      "lines": [
+       [
+        "TIỆM SỬA XE · RỬA XE",
+        "#ffe04a",
+        0.46
+       ],
+       [
+        "SỬA MÁY · THAY NHỚT · VÁ VỎ · SƠN XE",
+        "#ffffff",
+        0.2
+       ]
+      ]
+     },
+     {
+      "at": [
+       -2.62,
+       1.9,
+       0.185
+      ],
+      "size": [
+       0.42,
+       0.44
+      ],
+      "bg": "#f4f4f1",
+      "frame": "#c8241f",
+      "lines": [
+       [
+        "BƠM VÁ",
+        "#c8201c",
+        0.27
+       ],
+       [
+        "24/24",
+        "#1d3f86",
+        0.24
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "svc_tailor": {
+   "pack": "service",
+   "size": [
+    6.26,
+    5.38,
+    7.95
+   ],
+   "min": [
+    -3.344,
+    -0.61,
+    -6.2
+   ],
+   "verts": 23020,
+   "tris": 23054,
+   "tint": [],
+   "note": "tiệm trang phục: a one-storey tailor's house of Hội An, 5.2 x 5.6 m, ochre walls, a dark timber front open to the street under a tiled roof and a folding awning, patterned floor tiles, jackets and áo dài on turned stands, a rail of garments, shelves of cloth, nón lá on strings, a treadle sewing machine; origin in the middle of the open front, the street toward +z",
+   "pbr": true,
+   "service": {
+    "solid": [
+     [
+      -2.6,
+      -5.6,
+      2.6,
+      -5.6
+     ],
+     [
+      -2.52,
+      -5.6,
+      -2.52,
+      0
+     ],
+     [
+      2.52,
+      -5.6,
+      2.52,
+      0
+     ],
+     [
+      -2.6,
+      0,
+      -2.1,
+      0
+     ],
+     [
+      2.1,
+      0,
+      2.6,
+      0
+     ],
+     [
+      -1.55,
+      -0.55,
+      -0.5,
+      -0.6
+     ],
+     [
+      0.45,
+      -0.6,
+      1.6,
+      -0.6
+     ],
+     [
+      -2.15,
+      -4.7,
+      -2.15,
+      -1.6
+     ],
+     [
+      -2.0,
+      -5.25,
+      0.4,
+      -5.25
+     ],
+     [
+      1.95,
+      -3.3,
+      1.95,
+      -1.9
+     ],
+     [
+      0.6,
+      -3.55,
+      1.3,
+      -3.7
+     ],
+     [
+      2.58,
+      1.44,
+      2.58,
+      1.44
+     ],
+     [
+      0.42,
+      1.44,
+      0.42,
+      1.44
+     ],
+     [
+      -2.35,
+      0.75,
+      -2.35,
+      0.75
+     ]
+    ],
+    "signs": [
+     {
+      "at": [
+       0,
+       3.11,
+       0.19
+      ],
+      "size": [
+       2.42,
+       0.44
+      ],
+      "bg": "#4a2a1c",
+      "frame": "#d6a83a",
+      "lines": [
+       [
+        "TIỆM TRANG PHỤC",
+        "#f2cf6a",
+        0.44
+       ],
+       [
+        "ÁO DÀI · ÁO BÀ BA · NÓN LÁ",
+        "#f2cf6a",
+        0.2
+       ]
+      ]
+     }
+    ]
    }
   }
  },
@@ -782,7 +1207,7 @@
      "file": "service.glb.gz",
      "tris": 13264,
      "verts": 20173,
-     "bytes": 610518,
+     "bytes": 1122661,
      "screen": 0.25
     },
     {
@@ -790,7 +1215,7 @@
      "file": "lod/service-l1.glb.gz",
      "tris": 7212,
      "verts": 14124,
-     "bytes": 448116,
+     "bytes": 854666,
      "screen": 0.1
     },
     {
@@ -798,7 +1223,7 @@
      "file": "lod/service-l2.glb.gz",
      "tris": 4104,
      "verts": 8273,
-     "bytes": 243554,
+     "bytes": 432786,
      "screen": 0.04
     },
     {
@@ -806,7 +1231,47 @@
      "file": "lod/service-l3.glb.gz",
      "tris": 900,
      "verts": 1957,
-     "bytes": 75698,
+     "bytes": 137165,
+     "screen": 0
+    }
+   ]
+  },
+  "svc_cyclo": {
+   "pack": "service",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.086,
+   "lods": [
+    {
+     "level": 0,
+     "file": "service.glb.gz",
+     "tris": 1492,
+     "verts": 2008,
+     "bytes": 1122661,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/service-l1.glb.gz",
+     "tris": 746,
+     "verts": 1291,
+     "bytes": 854666,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/service-l2.glb.gz",
+     "tris": 408,
+     "verts": 823,
+     "bytes": 432786,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/service-l3.glb.gz",
+     "tris": 252,
+     "verts": 534,
+     "bytes": 137165,
      "screen": 0
     }
    ]
@@ -822,7 +1287,7 @@
      "file": "service.glb.gz",
      "tris": 14306,
      "verts": 18221,
-     "bytes": 610518,
+     "bytes": 1122661,
      "screen": 0.25
     },
     {
@@ -830,7 +1295,7 @@
      "file": "lod/service-l1.glb.gz",
      "tris": 6992,
      "verts": 11000,
-     "bytes": 448116,
+     "bytes": 854666,
      "screen": 0.1
     },
     {
@@ -838,7 +1303,7 @@
      "file": "lod/service-l2.glb.gz",
      "tris": 2860,
      "verts": 4825,
-     "bytes": 243554,
+     "bytes": 432786,
      "screen": 0.04
     },
     {
@@ -846,7 +1311,7 @@
      "file": "lod/service-l3.glb.gz",
      "tris": 858,
      "verts": 1557,
-     "bytes": 75698,
+     "bytes": 137165,
      "screen": 0
     }
    ]
@@ -862,7 +1327,7 @@
      "file": "service.glb.gz",
      "tris": 11436,
      "verts": 19377,
-     "bytes": 610518,
+     "bytes": 1122661,
      "screen": 0.25
     },
     {
@@ -870,7 +1335,7 @@
      "file": "lod/service-l1.glb.gz",
      "tris": 5718,
      "verts": 10970,
-     "bytes": 448116,
+     "bytes": 854666,
      "screen": 0.1
     },
     {
@@ -878,7 +1343,7 @@
      "file": "lod/service-l2.glb.gz",
      "tris": 3624,
      "verts": 6844,
-     "bytes": 243554,
+     "bytes": 432786,
      "screen": 0.04
     },
     {
@@ -886,7 +1351,87 @@
      "file": "lod/service-l3.glb.gz",
      "tris": 1068,
      "verts": 2149,
-     "bytes": 75698,
+     "bytes": 137165,
+     "screen": 0
+    }
+   ]
+  },
+  "svc_repair": {
+   "pack": "service",
+   "kind": "kit",
+   "class": "building",
+   "radius": 5.592,
+   "lods": [
+    {
+     "level": 0,
+     "file": "service.glb.gz",
+     "tris": 11142,
+     "verts": 13354,
+     "bytes": 1122661,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/service-l1.glb.gz",
+     "tris": 5570,
+     "verts": 7503,
+     "bytes": 854666,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/service-l2.glb.gz",
+     "tris": 2228,
+     "verts": 3377,
+     "bytes": 432786,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/service-l3.glb.gz",
+     "tris": 668,
+     "verts": 1231,
+     "bytes": 137165,
+     "screen": 0
+    }
+   ]
+  },
+  "svc_tailor": {
+   "pack": "service",
+   "kind": "kit",
+   "class": "building",
+   "radius": 5.641,
+   "lods": [
+    {
+     "level": 0,
+     "file": "service.glb.gz",
+     "tris": 23054,
+     "verts": 23020,
+     "bytes": 1122661,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/service-l1.glb.gz",
+     "tris": 11526,
+     "verts": 16003,
+     "bytes": 854666,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/service-l2.glb.gz",
+     "tris": 4609,
+     "verts": 6740,
+     "bytes": 432786,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/service-l3.glb.gz",
+     "tris": 1382,
+     "verts": 2606,
+     "bytes": 137165,
      "screen": 0
     }
    ]

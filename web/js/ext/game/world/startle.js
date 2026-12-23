@@ -74,5 +74,6 @@ export function react(o, slot, base, T, dt, free, wet = () => false) {
 /** One wing (a unit span along +x, chord along z, its root at 0), instanced twice a bird. */
 export function wingGeo() {
   const g = new BufferGeometry(), P = [0, 0, 0.42, 0.45, 0.03, 0.5, 1, 0, 0.1, 0, 0, -0.45, 0.5, 0.03, -0.38, 0.95, 0, -0.12], I = [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4];
-  g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+  g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); g.computeVertexNormals();
+  g.setIndex([...I, ...I.toReversed()]); return g; // (both faces with the upper one's normal: thin feathers let the sky's light through, the underside is no brown of the ground)
 }

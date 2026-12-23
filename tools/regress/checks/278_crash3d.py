@@ -54,16 +54,18 @@ _CRASH = "(async () => {" + _LIB + r"""
 
 _PROPS = "(async () => {" + _LIB + r"""
   const out = {}, KN = await import('/js/ext/game/world/knock.js'), all = (R = 300) => W.loosen({ x: G.px, y: G.py, h: 0, L: R, W: R }, 99, true);
-  await run(20); const at = (t) => all(20).some((q) => q.name === t.name && Math.hypot(q.x - t.x, q.y - t.y) < 0.05);
+  // (the posts are a pack of their own, asked for once the player stands near one: a slow machine has it after the settle)
+  await run(20); for (let i = 0; i < 240 && !all().some((q) => /^sign_(pro|no|ind|warn|man)/.test(q.name)); i++) { await run(2); await T(250); }
+  const at = (t) => all(20).some((q) => q.name === t.name && Math.hypot(q.x - t.x, q.y - t.y) < 0.05);
   const from = (t, d) => { for (let j = 0; j < 24; j++) { const a = j / 3.82; let ok = true; for (let q = 0; q <= d - 1.5 && ok; q += 0.5) ok = !W.solidStill(t.x - Math.cos(a) * (d - q), t.y - Math.sin(a) * (d - q), 1.0); if (ok) return [t.x - Math.cos(a) * d, t.y - Math.sin(a) * d, a]; } return null; };
   const list = all().sort((a, b) => Math.hypot(a.x - G.px, a.y - G.py) - Math.hypot(b.x - G.px, b.y - G.py)); out.n = list.length;
   for (const [tag, re] of [['light', /^stool|^sign_frame|^pot_/], ['post', /^sign_(pro|no|ind|warn|man)/], ['bikes', /^moto_park/]]) for (const t of list.filter((q) => re.test(q.name)).slice(0, 14)) {
     const f = from(t, 9); if (!f) continue; const [x, y, a] = f; if (L.car) L.eject(G.me);
     G.px = x; G.py = y; await run(6); for (let i = L.parked.length; i--;) if (Math.hypot(L.parked[i].x - x, L.parked[i].y - y) < 12 && !/^row_/.test(L.parked[i].id)) L.parked.splice(i, 1);
     const p = { id: `own${tag}`, kind: 'sedan', x, y, h: a, rideable: true }; L.parked.push(p); await run(6); if (!at(t) || !L.getOn(p, G.me, { living: true })) continue;
-    const n0 = L.debris.list.length, r0 = L.parked.filter((q) => /^row_/.test(q.id)).length; Object.assign(L.car.st, { v: 9, vx: 9 * Math.cos(a), vy: 9 * Math.sin(a) }); key('keydown'); for (let i = 0; i < 80 && at(t); i++) { tick(); if (i % 10 === 9) await T(5); } const v1 = L.car?.st.v; key('keyup'); if (at(t)) continue;
-    await run(150); const mine = L.debris.list.filter((b) => b.kind === t.name);
-    out[tag] = { name: t.name, v: v1, pieces: L.debris.list.length - n0, moved: mine.some((b) => Math.hypot(b.p.x - t.x, -b.p.z - t.y) > 0.3), down: mine.every((b) => b.p.y - W.surface(b.p.x, -b.p.z) < 0.9), bikes: L.parked.filter((q) => /^row_/.test(q.id) && q.fallTo).length - r0, free: !W.space.occ.hit(t.x, t.y, 0.05, (k) => k.startsWith('front:')), t: [t.x, t.y] }; break;
+    const n0 = L.debris.list.length, r0 = L.parked.filter((q) => /^row_/.test(q.id)).length; Object.assign(L.car.st, { v: 9, vx: 9 * Math.cos(a), vy: 9 * Math.sin(a) }); key('keydown'); for (let i = 0; i < 80 && at(t); i++) { tick(); if (i % 10 === 9) await T(5); } const v1 = L.car?.st.v, H = L.car?.st.health; key('keyup'); if (at(t)) continue;
+    const wear = 1 - H.hp / H.maxHp, mark = !!H.dents?.hits.length; await run(150); const mine = L.debris.list.filter((b) => b.kind === t.name);
+    out[tag] = { name: t.name, v: v1, wear, mark, pieces: L.debris.list.length - n0, moved: mine.some((b) => Math.hypot(b.p.x - t.x, -b.p.z - t.y) > 0.3), down: mine.every((b) => b.p.y - W.surface(b.p.x, -b.p.z) < 0.9), bikes: L.parked.filter((q) => /^row_/.test(q.id) && q.fallTo).length - r0, free: !W.space.occ.hit(t.x, t.y, 0.05, (k) => k.startsWith('front:')), t: [t.x, t.y] }; break;
   }
   // old and out of sight: gone, and the prop stands where it stood
   const t = out.light?.t, inUse = L.debris.list.length; for (let i = 0; i < 40; i++) L.debris.update(4, 1e4, 1e4, () => false); await run(4); if (L.car) L.eject(G.me); if (t) { G.px = t[0] + 3; G.py = t[1]; } await run(20);
@@ -124,13 +126,13 @@ CHECKS = [
         ),
     ),
     dict(
-        name="crash3d: what stands on the sidewalk gives way to a car: a stool, pot or board flies, a sign post goes down, a shop's motorbikes fall; back once old and unseen",
+        name="crash3d: what stands on the sidewalk gives way to a car: a stool, pot or board flies, a sign post goes down, a shop's motorbikes fall and mark the car; back once old and unseen",
         url="#game=hn",
         ready="!!window.__app",
         init=_INIT,
         steps=_LOAD + [("save", "r", _PROPS)] + _END,
         expect=(
-            "S.r && S.r.light?.moved && S.r.light.free && S.r.light.v > 6 && S.r.post?.moved && S.r.post.down && S.r.bikes?.bikes > 0 && S.r.was > 0 && S.r.left === 0 && S.r.back"
+            "S.r && S.r.light?.moved && S.r.light.free && S.r.light.v > 6 && S.r.post?.moved && S.r.post.down && S.r.bikes?.bikes > 0 && S.r.bikes.mark && S.r.bikes.wear > 0.005 && S.r.bikes.wear < 0.1 && S.r.was > 0 && S.r.left === 0 && S.r.back"
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),

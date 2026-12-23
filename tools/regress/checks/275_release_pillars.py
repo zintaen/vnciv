@@ -444,7 +444,7 @@ CHECKS = [
         ],
         expect=(
             "S.r && S.r.lakeCheck.every((x) => x.lakeAt && !x.landAt && x.cg === 0 && x.waterPx)"
-            " && Math.abs(S.r.schoolK - 0.888) < 1e-3 && Math.abs(S.r.boyK - 1.374) < 1e-3"
+            " && Math.abs(S.r.schoolK - 1) < 1e-3 && Math.abs(S.r.boyK - 1.266) < 1e-3"
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),

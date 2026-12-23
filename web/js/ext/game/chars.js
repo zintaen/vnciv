@@ -39,7 +39,7 @@ import { createVehicleDamage } from "./world/veh_damage.js";
 import { npcLayer } from "./pose.js";
 import { attachVehLights } from "./world/veh_lights.js";
 import { attachVehiclePlates } from "./world/plates.js";
-import { attachVehicleBadges, getLiveryDecalMaterial, probeVehicleBodyLayout } from "./world/veh_badges.js";
+import { attachVehicleBadges, fitBoard, frontAt, getLiveryDecalMaterial, probeVehicleBodyLayout } from "./world/veh_badges.js";
 import {
   acquireCatalogVehicle,
   bindCatalogBridge,
@@ -1547,8 +1547,13 @@ function initVarCache() {
   return varCache;
 }
 
-function addDoorDecals(parent, geo, mat, layout, { w, h, z = -0.04, yOffset = 0, xPad = 0.005 } = {}) {
+function addDoorDecals(parent, geo, mat, layout, { w, h, z = -0.04, yOffset = 0, xPad = 0.005, fit = null } = {}) {
   for (const sx of [-1, 1]) {
+    if (fit) { // (a catalog model: laid on its doors, or none)
+      const g = fitBoard(fit.object, fit.id, layout, sx, { w, h, y: layout.doorY + yOffset - 0.05, z }); // (under the door handles)
+      if (g) parent.add(new Mesh(g, mat));
+      continue;
+    }
     const d = new Mesh(geo, mat);
     d.position.set(sx * (layout.doorHalfW + xPad), layout.doorY + yOffset, z);
     d.rotation.y = (sx * Math.PI) / 2;
@@ -1643,6 +1648,7 @@ function attachVehicleVariant(object, id, variant, o = {}) {
   const c = initVarCache();
   const qReal = L?.quality === "real";
   const layout = probeVehicleBodyLayout(object, id);
+  const fit = o.catalog ? { object, id } : null;
 
   if (variant === "taxi" && (cls === "sedan" || cls === "suv")) {
     const isEvCyan = livery === "ev_cyan" || String(o.paint || "").toLowerCase() === "#00a89c";
@@ -1665,9 +1671,9 @@ function attachVehicleVariant(object, id, variant, o = {}) {
     const livGroup = new Group();
     livGroup.name = "_var_livery";
     const doorKey = isEvCyan ? "taxi_ev_door" : isEmerald ? "taxi_emerald_door" : "taxi_classic_door";
-    addDoorDecals(livGroup, c.decalPlaneGeo, getLiveryDecalMaterial(doorKey), layout, { w: 1.34, h: 0.20, z: -0.05 });
+    addDoorDecals(livGroup, c.decalPlaneGeo, getLiveryDecalMaterial(doorKey), layout, { w: 1.34, h: 0.20, z: -0.05, fit });
     object.add(livGroup);
-  } else if (cls === "bus") {
+  } else if (cls === "bus" && !fit) { // (a catalog bus wears its company's livery and route board already)
     const livGroup = new Group();
     livGroup.name = "_var_livery";
     const paintLow = String(o.paint || "").toLowerCase();
@@ -1719,7 +1725,7 @@ function attachVehicleVariant(object, id, variant, o = {}) {
     const r = new Mesh(c.barGeo, wear(c.barB, qReal)); r.position.x = 0.17;
     bar.add(l, r);
     g.add(bar);
-    addDoorDecals(g, c.decalPlaneGeo, getLiveryDecalMaterial("police_door"), layout, { w: 1.34, h: 0.20, z: -0.05 });
+    addDoorDecals(g, c.decalPlaneGeo, getLiveryDecalMaterial("police_door"), layout, { w: 1.34, h: 0.20, z: -0.05, fit });
     object.add(g);
   } else if (variant === "police_moto" && (cls === "underbone" || cls === "scooter")) {
     const g = new Group(); g.name = "_var_police";
@@ -1729,11 +1735,12 @@ function attachVehicleVariant(object, id, variant, o = {}) {
     l.position.set(-0.075, 1.12, -0.74);
     const r = new Mesh(c.motoBarGeo, wear(c.barB, qReal));
     r.position.set(0.075, 1.12, -0.74);
-    const fl = new Mesh(c.motoFrontGeo, wear(c.barR, qReal));
-    fl.position.set(-0.09, 0.78, (layout.frontZ || 0.56) + 0.005);
-    const fr = new Mesh(c.motoFrontGeo, wear(c.barB, qReal));
-    fr.position.set(0.09, 0.78, (layout.frontZ || 0.56) + 0.005);
-    g.add(mast, l, r, fl, fr);
+    g.add(mast, l, r);
+    for (const [x, m] of [[-0.09, c.barR], [0.09, c.barB]]) { // (on the leg shield or the cowl; none where the model has neither)
+      const z = fit ? frontAt(object, layout, x, 0.78) : layout.frontZ || 0.56;
+      if (z === null || z < 0.1) continue;
+      const f = new Mesh(c.motoFrontGeo, wear(m, qReal)); f.position.set(x, 0.78, z + 0.005); g.add(f);
+    }
     object.add(g);
   } else if (variant === "ambulance") {
     const y = layout.roofY + 0.048;
@@ -1743,7 +1750,7 @@ function attachVehicleVariant(object, id, variant, o = {}) {
     const ch = new Mesh(c.ambCrossHGeo, wear(c.ambRedMat, qReal)); ch.position.set(0, y - 0.025, -0.35);
     const cv = new Mesh(c.ambCrossVGeo, wear(c.ambRedMat, qReal)); cv.position.set(0, y - 0.025, -0.35);
     g.add(barL, barR, ch, cv);
-    addDoorDecals(g, c.decalPlaneGeo, getLiveryDecalMaterial("ambulance_door"), layout, { w: 1.34, h: 0.21, z: -0.05 });
+    addDoorDecals(g, c.decalPlaneGeo, getLiveryDecalMaterial("ambulance_door"), layout, { w: 1.34, h: 0.21, z: -0.05, fit });
     object.add(g);
   }
 }
@@ -1783,7 +1790,7 @@ export function vehicle(id, o = {}) {
     }
     n.material = isGlass ? gw : L.veh;
   });
-  attachVehicleVariant(object, resolvedId, o.variant, { ...o, baseClass });
+  attachVehicleVariant(object, resolvedId, o.variant, { ...o, baseClass, catalog: !!spec.isCatalog });
   const isPolice = o.variant === "police" || o.variant === "police_moto" || o.variant === "ambulance";
   let beaconActive = !!o.beacon, beaconTime = o.beaconPhase || 0;
   // (a model with its own lamps, beacon_L and beacon_R: they flash red in turn, off when off; else the add-on bar's phase)
@@ -1896,7 +1903,7 @@ export function vehicle(id, o = {}) {
       return badgeInfo;
     },
     setLivery(variant = o.variant, livery = o.livery, liveryPaint = o.paint ?? paint, modelSpec = o.modelSpec) {
-      attachVehicleVariant(object, resolvedId, variant, { ...o, baseClass, variant, livery, paint: liveryPaint, modelSpec });
+      attachVehicleVariant(object, resolvedId, variant, { ...o, baseClass, catalog: !!spec.isCatalog, variant, livery, paint: liveryPaint, modelSpec });
       if (!skipCatalogAiBadge) {
         badgeInfo = attachVehicleBadges(object, resolvedId, { modelSpec: modelSpec || badgeBrandSpec, variant, livery });
       }

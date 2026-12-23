@@ -3,9 +3,13 @@
 # yard and the street toward +z. Executed inside vnkit_d.py's namespace (the regional part's _rt, _rm, _r_* helpers too).
 # After photographs (Wikimedia Commons): Trạm Y tế xã Sơn Trung (CC BY-SA 3.0) and xã Minh Tân (CC BY-SA 4.0), Công an
 # phường Cửa Nam (CC0) and phường Ba Đồn (CC BY-SA 3.0), a phở shop on phố Nguyễn Lương Bằng, Hải Dương (CC BY-SA 4.0); shapes only, no photograph is used.
+# The street services after: a tailor's in Hội An (Felix Triller, CC BY 2.0, flickr 5058503802) and its jackets on turned
+# stands (nerdcoregirl, CC BY-SA 2.0, flickr 3609875380); a repair shop at 85 Bùi Thị Xuân, Huế (cosmicwindblown1, CC0,
+# flickr 50694122827) and mechanics at work (Brian Harries, CC BY 2.0, flickr 28994473526, 28951235021); a xích lô waiting
+# in Hà Nội (Michael Coghlan, CC BY-SA 2.0, flickr 18757590281).
 # SERVICE[name] goes to the kit.json entry:
 #   windows [[x, y, z, w, h, ry]…] (panes lit at night, _sv_win), signs [{at: [x, y, z], ry?, size: [w, h], bg, frame?, mark?, lines: [[text, colour, share of the height]…]}] (the game
-#         writes them, social/hubs3d.js: the boards here are blank), solid [[x0, z0, x1, z1]…] wall lines (m), flag [x, z,
+#         writes them, social/hubs3d.js: the boards here are blank), ride [[catalogue vehicle, x, z, heading, y]…] (parked there by the game), solid [[x0, z0, x1, z1]…] wall lines (m), flag [x, z,
 #         pole height], steam [x, y, z]. The ground each takes and the parking bay: hubs3d.js PLACES.
 SV = "service"
 MINT, MINTD, CREAM, OCHRE, TRIMW = "#a9dcc6", "#6fb79c", "#e9d6a0", "#ecd08a", "#f3f1ea"
@@ -567,3 +571,366 @@ SERVICE["svc_pho"] = {
     "signs": [{"at": [0, 3.60, 0.30], "size": [5.6, 0.98], "bg": "#f4f4f1", "lines": [["PHỞ BÒ GIA TRUYỀN", "#c8201c", 0.58], ["TÁI · CHÍN · NẠM · GẦU · TRÀ ĐÁ", "#8a2a1e", 0.17]]},
               {"at": [0.4, 2.05, -6.88], "size": [1.7, 1.15], "bg": "#8e1f17", "frame": "#f2c62e", "lines": [["PHỞ TÁI  45.000đ", "#fff3c4", 0.15], ["PHỞ CHÍN  45.000đ", "#fff3c4", 0.15],
                                                                                                          ["PHỞ NẠM GẦU  50.000đ", "#fff3c4", 0.15], ["TRÀ ĐÁ  3.000đ", "#fff3c4", 0.15]]}]}
+
+
+# --- Tiệm sửa xe -----------------------------------------------------------------------------------------------------------
+def _sv_stool(A, x, y, z, c="#c8241f"):
+    A.add(loft([[(x + a * 0.17, y, z + b * 0.17) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
+                [(x + a * 0.13, y + 0.29, z + b * 0.13) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]]), c, rough=0.35)
+    A.add(cyl(0.185, 0.185, 0.03, 4, pi / 4), c, M(x, y + 0.305, z), rough=0.35)
+
+
+def _sv_chair(A, x, y, z, ry=0.0, c="#c8241f"):
+    """The stacking plastic armchair: four splayed legs, a dished seat, arms, a slatted round back."""
+    m = M(x, y, z, 0, ry, 0)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            A.add(sweep([(sx * 0.25, 0, sz * 0.24), (sx * 0.21, 0.42, sz * 0.2)], 0.022, 5), c, m, rough=0.35)
+        A.add(sweep([(sx * 0.22, 0.42, 0.2), (sx * 0.265, 0.62, 0.18), (sx * 0.27, 0.65, 0.0), (sx * 0.23, 0.68, -0.22)], 0.022, 5), c, m, rough=0.35)
+    A.add(box(0.44, 0.025, 0.43), c, m @ M(0, 0.42, 0), rough=0.35)
+    A.add(sweep([(-0.23, 0.42, -0.2), (-0.23, 0.72, -0.25), (-0.15, 0.85, -0.27), (0, 0.88, -0.28), (0.15, 0.85, -0.27), (0.23, 0.72, -0.25), (0.23, 0.42, -0.2)], 0.022, 6), c, m, rough=0.35)
+    for k in range(5):
+        A.add(sweep([(-0.14 + k * 0.07, 0.43, -0.21), (-0.14 + k * 0.07, 0.86 - 0.01 * abs(k - 2) * 2, -0.27)], 0.014, 4), c, m, rough=0.35)
+
+
+def _sv_tyre(A, m, r=0.29, w=0.055):
+    A.add(lathe([(r - w, -w * 0.6), (r - w * 0.25, -w * 0.75), (r, -w * 0.3), (r, w * 0.3), (r - w * 0.25, w * 0.75), (r - w, w * 0.6), (r - w, -w * 0.6)], 22), "tyre", m)
+
+
+@asset("svc_repair", SV, wear=0.22, note="tiệm sửa xe: a one-storey motorbike repair shop 5.6 x 5.8 m, stained cream walls with block quoins, a wide open front under a long "
+       "sign board, pale green room with an oil rack, tool board, compressor with its yellow hose, tyres, a steel work stand, a washing bay with a pump; "
+       "origin in the middle of the open front, the street toward +z")
+def svc_repair(A):
+    H, Z0, CR = 3.5, -5.8, "#ead6a4"
+    _rt(A, 5.9, 0.60, 8.2, 0, -0.61, -1.9, "#b9b2a4", "son_ngoai_that", "modern")
+    _sv_floor(A, -2.95, 2.95, 0, 2.2, 0.02, "#a59c90", "gach_op_granite", "modern", 0.55)
+    _sv_floor(A, -2.66, 2.66, Z0 + 0.1, 0, 0.05, "#8f8b84", "son_ngoai_that", "modern", 1.8)
+    for x, z, r, k in ((0.2, -1.5, 0.55, 1.4), (-1.3, -2.3, 0.3, 1.0), (1.2, -0.5, 0.34, 1.7), (0.5, 0.9, 0.4, 1.2)):  # oil on the floor
+        A.add(cyl(r, r, 0.004, 14), "#3a3632", M(x, 0.053 if z < 0 else 0.023, z, 0, r * 7, 0, k, 1, 1), rough=0.35)
+    _sv_wall(A, -2.8, Z0, 2.8, Z0, 0.04, H, "#b9c9a8", holes=[(1.3, 2.1, 0, 2.05)])
+    _rm(A, 0.8, 2.05, 0.05, 1.7, 0.04, Z0, "#6f8794")
+    for sx in (-1, 1):
+        _sv_wall(A, sx * 2.72, Z0, sx * 2.72, 0, 0.04, H, "#b9c9a8", t=0.10)
+        _sv_wall(A, sx * 2.82, Z0 - 0.1, sx * 2.82, 0, 0.0, H + 0.55, CR, t=0.10)
+        for k in range(8):  # the block quoins of the front, painted over many times
+            _rt(A, 0.44 if k % 2 else 0.36, 0.37, 0.30, sx * (2.64 if k % 2 else 2.68), 0.04 + 0.40 * k, 0.02, CR, "son_ngoai_that", "modern", bev=0.018)
+    _sv_wall(A, -2.86, 0.02, 2.86, 0.02, 2.98, 1.07, CR, t=0.26)
+    _rt(A, 5.9, 0.10, 0.42, 0, H + 0.55, 0.02, "#d8c698", "phao_chi_cornice", "indochine")
+    _rt(A, 5.0, 0.36, 0.12, 0, 2.62, -0.12, "#6f93b0", "cua_cuon", "modern")
+    _rm(A, 5.0, 0.05, 0.14, 0, 2.60, -0.12, "steel_dark")
+    for sx in (-1, 1):
+        _rm(A, 0.05, 2.6, 0.08, sx * 2.44, 0.04, -0.12, "galv")
+    # iron sheets over the front on a steel frame, and the shop's low roof
+    A.add_trim(box(5.9, 0.03, 1.75), "#8fa3ae", {"band": "ton_chong_nong", "sheet": "modern"}, M(0, 2.78, 0.98, 0.16, 0, 0))
+    for x in (-2.7, 0, 2.7):
+        A.add(sweep([(x, 2.88, 0.14), (x, 2.60, 1.82)], 0.022, 5), "steel_dark", None)
+        A.add(sweep([(x, 2.25, 0.16), (x, 2.68, 1.3)], 0.014, 4), "steel_dark", None)
+    A.add_trim(box(5.5, 0.04, 6.1), "#9aa8ac", {"band": "ton_chong_nong", "sheet": "modern"}, M(0, H + 0.36, -2.9, -0.05, 0, 0))
+    # the long board: the game writes it; a batten lamp over it
+    _rm(A, 5.5, 0.92, 0.07, 0, 3.06, 0.20, "#d9dcdc", bev=0.01)
+    for x in (-1.6, 1.6):
+        A.add(sweep([(x, 4.05, 0.16), (x, 4.18, 0.42), (x, 4.10, 0.58)], 0.011, 4), "steel_dark", None)
+        A.add(cone(0.10, 0.10, 10), "steel_dark", M(x, 4.08, 0.60, 0.5, 0, 0))
+    # left wall: a tool board, the bench with its vice, drawers of parts
+    _rt(A, 0.05, 1.05, 2.3, -2.64, 1.30, -3.3, "#9c7a52", "go_lim", "heritage")
+    for k in range(9):  # spanners by size, screwdrivers, pliers
+        z, L = -4.25 + k * 0.15, 0.13 + 0.018 * k
+        A.add(box(0.008, L, 0.018), "steel", M(-2.605, 2.08 - L / 2, z))
+        A.add(lathe([(0.008, -0.004), (0.021, -0.004), (0.021, 0.004), (0.008, 0.004), (0.008, -0.004)], 8), "steel", M(-2.605, 2.08 - L, z, 0, 0, pi / 2))
+    for k in range(7):
+        A.add(cyl(0.004, 0.004, 0.13, 5), "steel", M(-2.60, 1.62, -4.2 + k * 0.11))
+        A.add(cyl(0.013, 0.011, 0.09, 7), ["#c8302a", "#e0a81c", "#2c62ae"][k % 3], M(-2.60, 1.73, -4.2 + k * 0.11))
+    for k in range(3):
+        for s in (-1, 1):
+            A.add(sweep([(-2.60, 1.75, -3.2 + k * 0.22 + s * 0.035), (-2.60, 1.64, -3.2 + k * 0.22 + s * 0.012), (-2.60, 1.56, -3.2 + k * 0.22 - s * 0.01)], 0.008, 4), ["#c8302a", "#2c62ae"][k % 2], None)
+    _rt(A, 0.62, 0.05, 2.3, -2.30, 0.80, -3.3, "#7d5a38", "go_lim", "heritage", bev=0.006)
+    _rm(A, 0.58, 0.02, 2.26, -2.30, 0.85, -3.3, "steel_dark")
+    for z in (-4.3, -2.3):
+        for x in (-2.52, -2.06):
+            _rm(A, 0.05, 0.76, 0.05, x, 0.04, z, "#4b6c86")
+    _rm(A, 0.50, 0.03, 2.0, -2.30, 0.26, -3.3, "#4b6c86")
+    for k in range(5):
+        _rm(A, 0.34, 0.20, 0.30, -2.30, 0.29, -4.05 + k * 0.38, ["#c8302a", "#8a6a44", "#2c62ae", "#6a6e72", "#8a6a44"][k], bev=0.01)
+    A.add(box(0.12, 0.10, 0.22), "#3f6f9a", M(-2.12, 0.93, -2.5))
+    A.add(box(0.14, 0.06, 0.05), "steel", M(-2.10, 1.0, -2.42))
+    A.add(cyl(0.008, 0.008, 0.2, 5), "steel", M(-2.0, 0.95, -2.5, 0, 0, pi / 2))
+    # back wall: the bottles of oil on their wire rack, inner tubes and belts on hooks, a shelf of cartons, the ladder
+    for y in (1.42, 1.82, 2.22):
+        for dz in (0.03, 0.17):
+            A.add(cyl(0.007, 0.007, 1.3, 5), "rust", M(-1.2, y, Z0 + 0.12 + dz, 0, 0, pi / 2))
+        for k in range(6):
+            c = {1.42: "#c8241f", 1.82: "#e8b51c", 2.22: "#1f5fa8"}[y]
+            A.add(loft([[(-0.055, 0, -0.035), (0.055, 0, -0.035), (0.055, 0, 0.035), (-0.055, 0, 0.035)], [(-0.055, 0.17, -0.035), (0.055, 0.17, -0.035), (0.055, 0.17, 0.035), (-0.055, 0.17, 0.035)],
+                        [(0.0, 0.235, -0.018), (0.04, 0.235, -0.018), (0.04, 0.235, 0.018), (0.0, 0.235, 0.018)]]), c, M(-1.72 + k * 0.205, y + 0.008, Z0 + 0.22), rough=0.3)
+            A.add(cyl(0.019, 0.019, 0.03, 8), "#e9e6dc" if c != "#e8b51c" else "#c8241f", M(-1.70 + k * 0.205, y + 0.26, Z0 + 0.22))
+            _rm(A, 0.085, 0.085, 0.002, -1.72 + k * 0.205, y + 0.05, Z0 + 0.257, "#f0ede2")
+    for x in (-1.85, -0.55):
+        A.add(cyl(0.008, 0.008, 1.25, 5), "rust", M(x, 1.98, Z0 + 0.12))
+    for k in range(5):
+        _sv_tyre(A, M(0.05 + k * 0.15, 2.35, Z0 + 0.42, 0.12, 0, pi / 2), 0.27, 0.05)
+    A.add(cyl(0.012, 0.012, 1.0, 6), "steel_dark", M(0.35, 2.58, Z0 + 0.42, 0, 0, pi / 2))
+    for k in range(3):
+        A.add(sweep([(0.05 + k * 0.2 + 0.10 * cos(a * pi / 6), 1.45 + 0.2 * sin(a * pi / 6), Z0 + 0.16) for a in range(13)], 0.012, 5), "rubber", None)
+    for sx in (-0.16, 0.16):
+        A.add(sweep([(0.95 + sx, 0.05, Z0 + 0.95), (0.95 + sx, 3.1, Z0 + 0.22)], 0.022, 6), "bamboo_old", None)
+    for k in range(9):
+        t = 0.08 + k * 0.105
+        A.add(cyl(0.014, 0.014, 0.36, 5), "bamboo_old", M(0.95, 0.05 + 3.05 * t, Z0 + 0.95 - 0.73 * t, 0, 0, pi / 2))
+    # right: compressor, washing pump, the hose reel, used tyres stacked, a drum
+    m = M(2.15, 0.05, -4.3)
+    A.add(capsule(0.20, 0.62, 14, 4), "#b8302a", m @ M(0, 0.36, 0, pi / 2, 0, 0), rough=0.3)
+    A.add(box(0.28, 0.02, 0.44), "#8e2520", m @ M(0, 0.57, 0))
+    A.add(cyl(0.09, 0.10, 0.22, 12), "steel_dark", m @ M(0, 0.69, 0.12))
+    for k in range(5):
+        A.add(cyl(0.115, 0.115, 0.012, 12), "alu", m @ M(0, 0.62 + 0.036 * k, 0.12))
+    A.add(cyl(0.085, 0.085, 0.24, 12), "#3f6f5a", m @ M(0, 0.68, -0.14, pi / 2, 0, 0))
+    A.add(lathe([(0.10, -0.02), (0.14, -0.02), (0.14, 0.02), (0.10, 0.02), (0.10, -0.02)], 16), "steel_dark", m @ M(0.14, 0.68, 0.12, 0, 0, pi / 2))
+    for dz in (-0.3, 0.3):
+        A.add(cyl(0.07, 0.07, 0.05, 10), "rubber", m @ M(-0.19, 0.07, dz, 0, 0, pi / 2))
+        A.add(cyl(0.07, 0.07, 0.05, 10), "rubber", m @ M(0.19, 0.07, dz, 0, 0, pi / 2))
+    A.add(sweep([(1.95, 0.42, -3.9), (1.75, 0.10, -3.5), (1.2, 0.065, -3.1)] + [(1.05 + (0.24 + 0.012 * (a // 12)) * cos(a * pi / 6), 0.065 + 0.012 * (a // 12), -2.7 + (0.24 + 0.012 * (a // 12)) * sin(a * pi / 6)) for a in range(30)]
+                + [(0.7, 0.065, -2.2), (0.62, 0.07, -1.9)], 0.011, 5), "#e0a81c", None, rough=0.4)
+    for k in range(4):
+        _sv_tyre(A, M(2.25, 0.12 + k * 0.115, -3.1, 0.02 * (k % 2), k, 0.03 * (k % 3)), 0.30, 0.07)
+    A.add(lathe([(0.26, 0), (0.27, 0.02), (0.265, 0.28), (0.275, 0.30), (0.265, 0.32), (0.265, 0.58), (0.275, 0.60), (0.265, 0.62), (0.265, 0.86), (0.0, 0.85)], 18), "#2a5a8a", M(2.28, 0.05, -2.2), rough=0.45)
+    # the wash bay at the front right: pump on its frame, lance, a bucket and a basin; the stand for the bike in the middle
+    _rm(A, 0.42, 0.06, 0.30, 2.25, 0.10, -0.95, "#3a3d40")
+    A.add(cyl(0.09, 0.09, 0.26, 12), "#c8302a", M(2.18, 0.26, -0.95, 0, 0, pi / 2))
+    A.add(cyl(0.065, 0.065, 0.18, 10), "alu", M(2.40, 0.25, -0.95, 0, 0, pi / 2))
+    A.add(sweep([(2.42, 0.24, -0.85), (2.3, 0.07, -0.4), (1.9, 0.06, -0.2), (1.8, 0.06, 0.2), (2.1, 0.05, 0.5), (2.5, 0.05, 0.3)], 0.011, 5), "#2f8a5a", None)
+    A.add(sweep([(2.5, 0.05, 0.3), (2.62, 0.85, 0.12)], 0.012, 5), "steel_dark", None)
+    A.add(lathe([(0.0, 0.0), (0.12, 0.0), (0.16, 0.26), (0.165, 0.265), (0.15, 0.26), (0.11, 0.02), (0.0, 0.02)], 16), "#2f6db5", M(1.7, 0.05, -0.75), rough=0.35)
+    A.add(lathe([(0.0, 0.0), (0.14, 0.0), (0.23, 0.10), (0.24, 0.105), (0.225, 0.10), (0.13, 0.012), (0.0, 0.012)], 18), "alu", M(-0.9, 0.05, -1.0))
+    A.add(cyl(0.125, 0.14, 0.004, 14), "#5a5046", M(-0.9, 0.10, -1.0), rough=0.1)
+    _rm(A, 0.42, 0.035, 0.28, -0.75, 0.05, -1.75, "#8c9094", bev=0.01)
+    for k in range(7):
+        A.add(box(0.016, 0.012, 0.17 - 0.012 * (k % 3)), ["steel", "steel_dark", "chrome"][k % 3], M(-0.88 + k * 0.045, 0.092, -1.75, 0, 0.2 * (k % 3) - 0.2, 0))
+    A.add(lathe([(0.0, 0.0), (0.055, 0.0), (0.06, 0.02), (0.06, 0.17), (0.022, 0.23), (0.022, 0.26), (0.0, 0.26)], 12), "#9cc3d8", M(-0.45, 0.05, -1.15), rough=0.12)
+    A.add(cyl(0.062, 0.062, 0.07, 12), "#1f4f9a", M(-0.45, 0.15, -1.15))
+    _sv_stool(A, -0.55, 0.05, -2.1, "#2c62ae")
+    _sv_chair(A, -2.1, 0.02, 0.75, 0.7)
+    _sv_chair(A, -1.45, 0.02, 1.05, 0.2)
+    _sv_tyre(A, M(2.45, 0.32, 0.62, 0, 0.35, pi / 2 - 0.18), 0.30, 0.07)
+    _sv_tyre(A, M(2.32, 0.32, 0.70, 0, 0.35, pi / 2 - 0.24), 0.28, 0.06)
+    for z in (-1.4, -3.9):
+        _sv_tube(A, 0, H - 0.42, z)
+    _sv_fan(A, -0.9, H - 0.30, -2.7)
+    _rm(A, 0.34, 0.24, 0.10, -2.60, 2.35, -1.2, "#e6e3d8")
+    A.add(sweep([(-2.62, 2.47, -1.2), (-2.62, 3.2, -1.2)], 0.012, 4), "#d8d4c8", None)
+
+
+SERVICE["svc_repair"] = {
+    "solid": [[-2.8, -5.8, 2.8, -5.8], [-2.78, -5.8, -2.78, 0], [2.78, -5.8, 2.78, 0], [-2.3, -4.4, -2.3, -2.2], [2.15, -4.6, 2.15, -4.0], [2.25, -3.1, 2.25, -2.2], [2.25, -0.95, 2.25, -0.95], [-2.1, 0.75, -1.45, 1.05], [0.2, -2.1, 0.5, -1.0], [1.0, 1.7, 1.7, 0.8]],
+    "ride": [["honda_wave_alpha", 0.35, -1.55, 0.35, 0.05], ["honda_dream_ii", 1.35, 1.25, 2.5, 0.02]],
+    "signs": [{"at": [0, 3.52, 0.24], "size": [5.44, 0.88], "bg": "#1d3f86", "frame": "#f2f2ee", "lines": [["TIỆM SỬA XE · RỬA XE", "#ffe04a", 0.46], ["SỬA MÁY · THAY NHỚT · VÁ VỎ · SƠN XE", "#ffffff", 0.20]]},
+              {"at": [-2.62, 1.9, 0.185], "size": [0.42, 0.44], "bg": "#f4f4f1", "frame": "#c8241f", "lines": [["BƠM VÁ", "#c8201c", 0.27], ["24/24", "#1d3f86", 0.24]]}]}
+
+
+# --- Tiệm trang phục -------------------------------------------------------------------------------------------------------
+def _sv_ring(w, d, y, z=0.0, n=14):
+    return [(w * cos(2 * pi * k / n), y, z + d * sin(2 * pi * k / n)) for k in range(n)]
+
+
+def _sv_dummy(A, x, z, col, kind="jacket", ry=0.0, trim=None, base=0.05):
+    """A tailor's dummy on a turned stand in a jacket, or a full one in an áo dài (two panels over white trousers)."""
+    m = M(x, base, z, 0, ry, 0)
+    A.add(lathe([(0.0, 0.0), (0.15, 0.0), (0.15, 0.025), (0.05, 0.05), (0.03, 0.12), (0.045, 0.2), (0.025, 0.3), (0.04, 0.4), (0.022, 0.5), (0.022, 0.86), (0.0, 0.86)], 12), "wood_dark", m)
+    body = [_sv_ring(0.175, 0.118, 0.80), _sv_ring(0.165, 0.112, 0.90), _sv_ring(0.125, 0.092, 1.05), _sv_ring(0.15, 0.108, 1.18, 0.01), _sv_ring(0.165, 0.122, 1.27, 0.018), _sv_ring(0.175, 0.095, 1.38),
+            _sv_ring(0.12, 0.07, 1.45), _sv_ring(0.052, 0.05, 1.475)]
+    if kind == "jacket":
+        body = [_sv_ring(0.20, 0.135, 0.70)] + body
+    A.add(loft(body), col, m, rough=0.7)
+    A.add(lathe([(0.05, 1.46), (0.046, 1.53), (0.03, 1.56), (0.0, 1.565)], 10), "#e6dccb", m)
+    A.add(cyl(0.012, 0.018, 0.05, 8), "wood_dark", m @ M(0, 1.59, 0))
+    A.add(lathe([(0.055, 1.455), (0.058, 1.455), (0.056, 1.505), (0.053, 1.505), (0.055, 1.455)], 12), trim or col, m)
+    for sx in (-1, 1):  # sleeves hanging
+        A.add(sweep([(sx * 0.15, 1.41, 0), (sx * 0.205, 1.33, 0), (sx * 0.23, 1.12, 0.01), (sx * 0.235, 0.88, 0.035)], [0.05, 0.055, 0.047, 0.042], 8), col, m, rough=0.7)
+        A.add(sweep([(sx * 0.235, 0.89, 0.034), (sx * 0.236, 0.865, 0.036)], 0.045, 8), trim or col, m)
+    if kind == "jacket":
+        for k in range(4):  # frogs down the front
+            A.add(box(0.09, 0.018, 0.012), trim or "#22252b", m @ M(0, 1.30 - k * 0.14, 0.142 - 0.022 * (k == 1 or k == 2) - 0.004 * k), bev=0.004)
+        for sx in (-1, 1):
+            A.add(box(0.11, 0.10, 0.012), col, m @ M(sx * 0.10, 0.82, 0.118, 0, sx * 0.45, 0))
+    else:
+        for sz in (-1, 1):  # the front and back panels, a little apart at the sides
+            A.add(loft([[(-0.17, 0.88, sz * 0.06), (0.17, 0.88, sz * 0.06), (0.17, 0.88, sz * 0.064), (-0.17, 0.88, sz * 0.064)], [(-0.17, 0.80, sz * 0.112), (0.17, 0.80, sz * 0.112), (0.17, 0.80, sz * 0.12), (-0.17, 0.80, sz * 0.12)],
+                        [(-0.185, 0.45, sz * 0.15), (0.185, 0.45, sz * 0.145), (0.185, 0.45, sz * 0.152), (-0.185, 0.45, sz * 0.157)], [(-0.20, 0.13, sz * 0.19), (0.20, 0.13, sz * 0.18), (0.20, 0.13, sz * 0.186), (-0.20, 0.13, sz * 0.196)]]), col, m, rough=0.55)
+        for sx in (-1, 1):
+            A.add(loft([_sv_ring(0.10, 0.095, 0.82), _sv_ring(0.10, 0.085, 0.45), _sv_ring(0.125, 0.10, 0.05)]), "#f2efe6", m @ M(sx * 0.085, 0, 0), rough=0.7)
+        for k in range(5):  # blossom embroidered down the front panel
+            A.add(cyl(0.012 - 0.002 * (k % 2), 0.012, 0.004, 6), trim or "#f2d27a", m @ M(0.05 * sin(k * 1.9), 0.74 - k * 0.115, 0.128 + 0.012 * k, pi / 2 - 0.1, 0, 0))
+
+
+def _sv_hung(A, x, y, z, col, L=0.75, w=0.42, turn=0.0):
+    """A garment on a wire hanger from the rail at (x, y, z), seen from its shoulder."""
+    m = M(x, y, z, 0, pi / 2 + turn, 0)
+    A.add(sweep([(0, 0.0, 0), (0.012, 0.02, 0), (0, 0.035, 0), (0, -0.05, 0)], 0.003, 4), "steel", m)
+    sh = [(-0.5, -0.13), (-0.12, -0.05), (0.12, -0.05), (0.5, -0.13)]
+    top = [(a * w, b, 0.035) for a, b in sh] + [(a * w, b, -0.035) for a, b in reversed(sh)]
+    A.add(loft([[(px * 0.95, -L, pz * 1.9) for px, _, pz in top], [(px * 0.8, -L * 0.5, pz * 1.4) for px, _, pz in top], top]), col, m, rough=0.75)
+    for sx in (-1, 1):
+        A.add(sweep([(sx * w * 0.47, -0.14, 0), (sx * w * 0.53, -0.32, 0.0), (sx * w * 0.5, -0.5, 0.01)], [0.035, 0.032, 0.028], 6), col, m, rough=0.75)
+
+
+def _sv_hat(A, m, r=0.21):
+    A.add(lathe([(r, 0.0), (r + 0.004, 0.006), (r * 0.5, r * 0.42), (0.0, r * 0.80), (0.0, r * 0.76), (r * 0.48, r * 0.38), (r, 0.0)], 20), "leaf_hat", m)
+
+
+@asset("svc_tailor", SV, wear=0.14, note="tiệm trang phục: a one-storey tailor's house of Hội An, 5.2 x 5.6 m, ochre walls, a dark timber front open to the street under a "
+       "tiled roof and a folding awning, patterned floor tiles, jackets and áo dài on turned stands, a rail of garments, shelves of cloth, nón lá on strings, a "
+       "treadle sewing machine; origin in the middle of the open front, the street toward +z")
+def svc_tailor(A):
+    H, Z0, YE = 3.25, -5.6, "#e8b65a"
+    _rt(A, 5.5, 0.62, 7.7, 0, -0.61, -2.1, "#b7ada0", "son_ngoai_that", "modern")
+    _sv_floor(A, -2.7, 2.7, 0, 1.7, 0.02, "#c9c0b2", "gach_op_granite", "modern", 0.6)
+    _sv_floor(A, -2.5, 2.5, Z0 + 0.1, 0.12, 0.05, "#ffffff", "gach_bong", "indochine", 0.8)
+    _sv_wall(A, -2.6, Z0, 2.6, Z0, 0.04, H, YE, holes=[(0.9, 1.7, 0, 2.05)], band="tuong_vang_kem", sheet="indochine")
+    _rm(A, 0.8, 2.05, 0.05, 1.3, 0.04, Z0, "wood_dark")
+    for sx in (-1, 1):
+        _sv_wall(A, sx * 2.52, Z0, sx * 2.52, 0, 0.04, H, YE, t=0.16, band="tuong_vang_kem", sheet="indochine")
+        _sv_wall(A, min(sx * 2.05, sx * 2.6), 0.02, max(sx * 2.05, sx * 2.6), 0.02, 0.04, 2.95, YE, t=0.24, band="tuong_vang_kem", sheet="indochine")
+        _rt(A, 0.60, 0.42, 0.28, sx * 2.32, 0.04, 0.02, "#bfb3a0", "phao_chi_plinth", "indochine", bev=0.01)
+        _rt(A, 0.13, 2.62, 0.16, sx * 2.00, 0.04, 0.05, "#7a4a30", "go_lim", "heritage", bev=0.008)
+        for k in range(4):  # the plank doors, taken out and stood against the pillars inside
+            _rt(A, 0.03, 2.40, 0.30, sx * (2.36 - 0.05 * k), 0.05, -0.36 - 0.02 * k, "#8a5638", "cua_buc_ban_panel", "heritage")
+    _rt(A, 4.2, 0.20, 0.18, 0, 2.62, 0.05, "#7a4a30", "go_lim", "heritage", bev=0.008)
+    _rt(A, 4.0, 0.08, 0.22, 0, 0.03, 0.05, "#7a4a30", "go_lim", "heritage", bev=0.006)
+    _sv_wall(A, -2.6, 0.02, 2.6, 0.02, 2.80, 0.52, YE, t=0.22, band="tuong_vang_kem", sheet="indochine")
+    _rt(A, 2.5, 0.50, 0.05, 0, 2.86, 0.16, "#5a3524", "go_lim", "heritage", bev=0.008)  # the carved board (the game writes it)
+    _r_roof(A, 5.3, 6.6, 1.35, H + 0.05, over=0.25, band="ngoi_am_duong", col="#d6b49a", x=0.0, z=-2.65, ridge_col="#d8cbb5")
+    for sx in (-1, 1):  # the gable ends, plastered to the ridge
+        A.add_trim(prism([(-3.05, 0.0), (3.05, 0.0), (0.0, 1.22)], 0.16), YE, {"band": "tuong_vang_kem", "sheet": "indochine"}, M(sx * 2.52, H + 0.02, -2.65) @ M(0, 0, 0, 0, pi / 2, 0) @ M(0, 0, 0, -pi / 2, 0, 0) @ M(0, -0.08, 0))
+    # the brown folding awning over the right half: a scalloped cloth on two poles
+    n, V, F = 16, [], []
+    rows = [(2.72, 0.2, 0.0), (2.60, 0.75, -0.035), (2.40, 1.45, 0.0), (2.18, 1.50, 0.0)]
+    for y, z, sag in rows:
+        for k in range(n + 1):
+            f = 0.045 * (k % 2) if y == 2.18 else 0
+            V.append((0.35 + 2.3 * k / n, y + sag * (1 - abs(2 * k / n - 1) ** 2) + f, z))
+    for r in range(3):
+        for k in range(n):
+            F.append((r * (n + 1) + k, r * (n + 1) + k + 1, (r + 1) * (n + 1) + k + 1, (r + 1) * (n + 1) + k))
+    A.add((V + [(x, y - 0.012, z - 0.004) for x, y, z in V], F + [tuple(i + len(V) for i in reversed(f)) for f in F]), "#7a4a3c", rough=0.85)
+    for x in (0.42, 2.58):
+        A.add(cyl(0.02, 0.02, 2.40, 6), "steel_dark", M(x, 1.22, 1.44))
+        A.add(sweep([(x, 2.40, 1.44), (x, 2.72, 0.18)], 0.012, 5), "steel_dark", None)
+    # the show at the front: jackets and áo dài
+    for x, z, c, kd, t, ry in ((-1.55, -0.55, "#a62a2e", "jacket", "#1d1a1a", 0.25), (-1.05, -0.35, "#3c4f73", "jacket", "#d8d2c2", 0.1), (-0.50, -0.70, "#8a2f62", "aodai", "#f2d27a", 0.0), (0.45, -0.62, "#2f7f78", "aodai", "#f4f0e2", -0.1),
+                               (1.05, -0.35, "#d9cfb8", "jacket", "#8a5a34", -0.2), (1.60, -0.75, "#c43a4a", "aodai", "#ffe9b0", -0.3)):
+        _sv_dummy(A, x, z, c, kd, ry, t)
+    # left wall: a rail of garments; above it cloth on shelves
+    for z in (-4.6, -1.7):
+        A.add(cyl(0.014, 0.014, 0.35, 6), "steel_dark", M(-2.28, 1.72, z, 0, 0, pi / 2))
+    A.add(cyl(0.016, 0.016, 3.0, 8), "chrome", M(-2.12, 1.72, -3.15, pi / 2, 0, 0))
+    HUES = ["#b8343c", "#2f6f9a", "#e2b13c", "#2f7a52", "#f0ece0", "#7a4a86", "#c86a3a", "#28314a", "#d88aa0", "#8a9a5a"]
+    for k in range(22):
+        _sv_hung(A, -2.12, 1.70, -4.5 + k * 0.128, HUES[(k * 7) % 10], 0.62 + 0.12 * (k % 3), 0.40, 0.05 * ((k % 3) - 1))
+    for y in (2.05, 2.45):
+        _rt(A, 0.42, 0.03, 3.1, -2.22, y, -3.15, "#6a4630", "go_lim", "heritage")
+        for k in range(17):  # bolts of cloth lying on the shelf
+            A.add(cyl(0.062, 0.062, 0.36, 10), HUES[(k * 3 + (y > 2.2)) % 10], M(-2.22, y + 0.095, -4.58 + k * 0.178, 0, 0, pi / 2), rough=0.85)
+            A.add(cyl(0.018, 0.018, 0.39, 6), "#d8c9a4", M(-2.22, y + 0.095, -4.58 + k * 0.178, 0, 0, pi / 2))
+    # back wall: shelves of folded cloth, the mirror; right: the counter, the sewing machine, hats on strings
+    for y in (0.45, 0.85, 1.25, 1.65, 2.05):
+        _rt(A, 2.5, 0.03, 0.40, -0.85, y, Z0 + 0.32, "#6a4630", "go_lim", "heritage")
+        for k in range(8):
+            for j in range(2 + (k * 5 + int(y * 10)) % 3):
+                _rm(A, 0.25, 0.055, 0.30, -1.93 + k * 0.305, y + 0.03 + 0.058 * j, Z0 + 0.32, HUES[(k * 3 + j * 4 + int(y * 10)) % 10], bev=0.016)
+    for x in (-2.1, -0.85, 0.40):
+        _rt(A, 0.04, 2.05, 0.40, x, 0.05, Z0 + 0.32, "#6a4630", "go_lim", "heritage")
+    _rt(A, 0.74, 1.86, 0.05, 2.38, 0.12, -4.2, "#8a5a34", "go_lim", "heritage", ry=pi / 2, bev=0.01)
+    A.add(box(0.012, 1.70, 0.60), "#9fb4bd", M(2.345, 1.05, -4.2), rough=0.04, metal=0.9)
+    _rt(A, 0.60, 0.80, 1.5, 1.95, 0.05, -2.6, "#8a5a38", "cua_buc_ban_panel", "heritage", bev=0.008)
+    _rt(A, 0.68, 0.04, 1.6, 1.95, 0.85, -2.6, "#6a4630", "go_lim", "heritage", bev=0.008)
+    _rm(A, 0.30, 0.05, 0.40, 1.95, 0.89, -2.95, "#d88aa0", bev=0.015)
+    _rm(A, 0.26, 0.05, 0.36, 1.95, 0.94, -2.95, "#f0ece0", bev=0.015)
+    A.add(sweep([(1.8, 0.895, -2.4), (1.95, 0.9, -2.3), (2.1, 0.895, -2.45), (1.98, 0.895, -2.6), (1.85, 0.9, -2.5)], 0.006, 4), "#e8c62c", None)
+    m = M(0.95, 0.05, -3.55, 0, 0.3, 0)  # the treadle machine: iron legs, table, black arm with gold lines, wheel, cloth under the needle
+    for sx in (-1, 1):
+        A.add(sweep([(sx * 0.42, 0.0, 0.2), (sx * 0.40, 0.35, 0.03), (sx * 0.42, 0.72, 0.18)], 0.014, 5), "#26282b", m)
+        A.add(sweep([(sx * 0.42, 0.0, -0.2), (sx * 0.40, 0.35, -0.03), (sx * 0.42, 0.72, -0.18)], 0.014, 5), "#26282b", m)
+        A.add(cyl(0.012, 0.012, 0.40, 5), "#26282b", m @ M(sx * 0.42, 0.02, 0, pi / 2, 0, 0))
+    A.add(box(0.36, 0.015, 0.26), "#26282b", m @ M(0, 0.10, 0.02, 0.15, 0, 0))
+    A.add(lathe([(0.13, -0.012), (0.15, -0.012), (0.15, 0.012), (0.13, 0.012), (0.13, -0.012)], 16), "#26282b", m @ M(0.33, 0.33, 0, 0, 0, pi / 2))
+    A.add_trim(box(1.05, 0.035, 0.46), "#a8743c", {"band": "go_lim", "sheet": "heritage"}, m @ M(0, 0.74, 0), bev=0.006)
+    A.add(box(0.40, 0.03, 0.17), "lacquer_black", m @ M(0.02, 0.775, 0), bev=0.008)
+    A.add(sweep([(0.18, 0.79, 0), (0.18, 0.98, 0), (0.10, 1.03, 0), (-0.10, 1.03, 0), (-0.14, 1.0, 0)], [0.05, 0.036, 0.036, 0.034, 0.04], 8), "lacquer_black", m)
+    A.add(cyl(0.032, 0.036, 0.16, 8), "lacquer_black", m @ M(-0.14, 0.95, 0))
+    A.add(cyl(0.004, 0.004, 0.1, 5), "chrome", m @ M(-0.14, 0.84, 0))
+    A.add(cyl(0.075, 0.075, 0.022, 14), "chrome", m @ M(0.235, 0.98, 0, 0, 0, pi / 2))
+    A.add(box(0.16, 0.008, 0.004), "lacquer_gold", m @ M(0, 1.032, 0.036))
+    A.add(loft([[(-0.36, 0.76, 0.10), (-0.02, 0.76, 0.10), (-0.02, 0.77, 0.10), (-0.36, 0.77, 0.10)], [(-0.36, 0.785, 0.0), (-0.02, 0.795, 0.0), (-0.02, 0.80, 0.0), (-0.36, 0.79, 0.0)],
+                [(-0.42, 0.762, -0.2), (0.0, 0.762, -0.2), (0.0, 0.768, -0.2), (-0.42, 0.768, -0.2)]]), "#c43a4a", m, rough=0.8)
+    _sv_stool(A, 0.75, 0.05, -4.15, "#a8242a")
+    for j, (x, z) in enumerate(((2.10, 0.45), (2.10, 0.70), (1.85, 0.55))):  # hats on strings under the awning
+        A.add(cyl(0.003, 0.003, 1.0, 4), "#8a7a58", M(x, 2.12, z))
+        for k in range(4):
+            _sv_hat(A, M(x, 1.62 + 0.13 * k - 0.05 * j, z, 0, k, 0.05 * (k % 2)), 0.20)
+    for x, c in ((-1.75, "#d8302a"), (1.0, "#d8302a")):  # silk lanterns
+        A.add(cyl(0.004, 0.004, 0.22, 4), "#3a2a20", M(x, 2.52, 0.30))
+        A.add(lathe([(0.05, -0.15), (0.12, -0.10), (0.155, 0.0), (0.12, 0.10), (0.05, 0.15)], 14), c, M(x, 2.27, 0.30), rough=0.6)
+        for s in (-1, 1):
+            A.add(cyl(0.055, 0.055, 0.02, 10), "lacquer_gold", M(x, 2.27 + s * 0.155, 0.30))
+        A.add(cone(0.03, 0.16, 8), "#e0a81c", M(x, 2.03, 0.30, pi, 0, 0))
+    for z in (-1.6, -3.9):
+        _sv_tube(A, 0.2, H - 0.30, z)
+    _sv_fan(A, 0.1, H - 0.18, -2.7)
+    _rt(A, 5.0, 0.05, 5.5, 0, H - 0.12, -2.8, "#6a4630", "go_lim", "heritage")
+    _sv_stool(A, 2.25, 0.02, 0.95, "#c8241f")
+    _sv_pot(A, -2.35, 0.75, r=0.24, h=0.40, tall=1.1, col="#8a4a30", seed=31)
+
+
+SERVICE["svc_tailor"] = {
+    "solid": [[-2.6, -5.6, 2.6, -5.6], [-2.52, -5.6, -2.52, 0], [2.52, -5.6, 2.52, 0], [-2.6, 0, -2.1, 0], [2.1, 0, 2.6, 0], [-1.55, -0.55, -0.5, -0.6], [0.45, -0.6, 1.6, -0.6], [-2.15, -4.7, -2.15, -1.6],
+              [-2.0, -5.25, 0.4, -5.25], [1.95, -3.3, 1.95, -1.9], [0.6, -3.55, 1.3, -3.7], [2.58, 1.44, 2.58, 1.44], [0.42, 1.44, 0.42, 1.44], [-2.35, 0.75, -2.35, 0.75]],
+    "signs": [{"at": [0, 3.11, 0.19], "size": [2.42, 0.44], "bg": "#4a2a1c", "frame": "#d6a83a", "lines": [["TIỆM TRANG PHỤC", "#f2cf6a", 0.44], ["ÁO DÀI · ÁO BÀ BA · NÓN LÁ", "#f2cf6a", 0.20]]}]}
+
+
+# --- Bến xích lô -----------------------------------------------------------------------------------------------------------
+@asset("svc_cyclo", SV, wear=0.18, note="bến xích lô: a small stand on the pavement, 5.4 x 2 m: a steel shelter of green sheet on two posts with a bench of slats, a pole with the "
+       "stand's board, a board of fares, a tea jar with glasses on a low table and two stools; the cycles wait in front; origin at its middle, the street toward +z")
+def svc_cyclo(A):
+    GR = "#2c6a4a"
+    _rm(A, 3.0, 0.05, 1.3, 0.55, 0.0, -0.55, "concrete", bev=0.01)
+    for x in (-0.75, 1.85):
+        A.add(cyl(0.038, 0.042, 2.42, 10), GR, M(x, 1.24, -0.95), rough=0.4)
+        A.add(cyl(0.10, 0.10, 0.02, 12), "steel_dark", M(x, 0.06, -0.95))
+        A.add(sweep([(x, 2.40, -0.97), (x, 2.52, -0.4), (x, 2.46, 0.25)], 0.026, 6), GR, None, rough=0.4)
+        A.add(sweep([(x, 1.95, -0.95), (x, 2.46, -0.35)], 0.018, 5), GR, None, rough=0.4)
+    A.add_trim(loft([[(-1.0, 2.44, -1.12), (2.1, 2.44, -1.12), (2.1, 2.46, -1.12), (-1.0, 2.46, -1.12)], [(-1.0, 2.55, -0.4), (2.1, 2.55, -0.4), (2.1, 2.57, -0.4), (-1.0, 2.57, -0.4)],
+                     [(-1.0, 2.47, 0.42), (2.1, 2.47, 0.42), (2.1, 2.49, 0.42), (-1.0, 2.49, 0.42)]]), "#6fa287", {"band": "ton_chong_nong", "sheet": "modern"})
+    for z in (-0.95, 0.24):
+        A.add(cyl(0.018, 0.018, 2.75, 6), GR, M(0.55, 2.42, z, 0, 0, pi / 2), rough=0.4)
+    for k in range(4):  # the bench of slats on iron legs, its back
+        _rt(A, 2.1, 0.03, 0.085, 0.55, 0.43, -0.84 + k * 0.10, "#8a5a38", "go_lim", "heritage", bev=0.006)
+    for y in (0.62, 0.76):
+        _rt(A, 2.1, 0.09, 0.028, 0.55, y, -0.93, "#8a5a38", "go_lim", "heritage", bev=0.006)
+    for x in (-0.35, 1.45):
+        A.add(sweep([(x, 0.05, -0.50), (x, 0.42, -0.52), (x, 0.42, -0.86), (x, 0.88, -0.95)], 0.018, 5), "steel_dark", None)
+        A.add(sweep([(x, 0.05, -0.92), (x, 0.42, -0.86)], 0.018, 5), "steel_dark", None)
+    # the pole and its board; the fares on the shelter's post
+    A.add(cyl(0.036, 0.040, 2.7, 10), "galv", M(-2.1, 1.35, -0.35))
+    A.add(cyl(0.13, 0.15, 0.10, 12), "concrete", M(-2.1, 0.05, -0.35))
+    _rm(A, 1.36, 0.80, 0.03, -2.1, 1.88, -0.30, "#e4e6e4", bev=0.008)
+    for y in (2.0, 2.52):
+        _rm(A, 0.12, 0.04, 0.09, -2.1, y, -0.34, "steel_dark")
+    _rm(A, 0.62, 0.86, 0.025, 1.56, 1.12, -0.895, "#e4e6e4", bev=0.006)
+    for y in (1.26, 1.80):  # (its clamps on the post)
+        _rm(A, 0.11, 0.035, 0.10, 1.85, y, -0.95, "steel_dark")
+    # tea for the drivers
+    _rm(A, 0.44, 0.03, 0.44, 2.45, 0.40, -0.35, "#2c62ae", bev=0.01)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            _rm(A, 0.035, 0.40, 0.035, 2.45 + sx * 0.18, 0.0, -0.35 + sz * 0.18, "#2c62ae")
+    A.add(lathe([(0.0, 0.0), (0.085, 0.0), (0.095, 0.03), (0.095, 0.20), (0.075, 0.24), (0.04, 0.26), (0.04, 0.29), (0.0, 0.29)], 14), "#c8a24a", M(2.37, 0.43, -0.42), rough=0.2)
+    for k in range(3):
+        A.add(lathe([(0.0, 0.0), (0.026, 0.0), (0.034, 0.10), (0.031, 0.10), (0.024, 0.01), (0.0, 0.01)], 10), "#cfe0dc", M(2.52 + 0.05 * (k % 2), 0.43, -0.28 - 0.08 * k), rough=0.08)
+    _sv_stool(A, 2.45, 0.0, 0.18, "#c8241f")
+    _sv_stool(A, 2.05, 0.0, -0.45, "#2c62ae")
+
+
+SERVICE["svc_cyclo"] = {
+    "solid": [[-0.75, -0.95, 1.85, -0.95], [-0.4, -0.65, 1.5, -0.65], [-2.1, -0.35, -2.1, -0.35], [2.45, -0.35, 2.45, -0.35], [-2.3, 0.55, -0.5, 0.15], [0.25, 0.53, 2.05, 0.23]],
+    "ride": [["trike_xichlo", -1.4, 0.35, 1.35, 0.0], ["trike_xichlo", 1.15, 0.38, 1.4, 0.0]],
+    "signs": [{"at": [-2.1, 2.28, -0.278], "size": [1.30, 0.74], "bg": "#1f6a48", "frame": "#f2f2ee", "lines": [["BẾN XÍCH LÔ", "#ffffff", 0.30], ["XE ÔM", "#ffd54f", 0.26], ["ĐÓN KHÁCH · DU LỊCH", "#ffffff", 0.13]]},
+              {"at": [1.56, 1.55, -0.877], "size": [0.56, 0.80], "bg": "#f4f4f1", "frame": "#1f6a48", "lines": [["GIÁ XÍCH LÔ", "#1f6a48", 0.11], ["30 PHÚT  100.000đ", "#2a2a2a", 0.075], ["1 GIỜ  180.000đ", "#2a2a2a", 0.075]]}]}

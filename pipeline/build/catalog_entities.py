@@ -95,6 +95,9 @@ CHAR_MODEL = {
     "student_aodai": "walker_student_aodai", "school_boy": "walker_school_boy",
     "xeom_driver": "walker_xeom_driver", "hmong_m": "walker_hmong_m", "dao_m": "walker_dao_m",
     "fisherman": "walker_fisherman", "guard": "walker_guard", "porter": "walker_porter",
+    "pyjama_f": "walker_pyjama", "shorts_m": "walker_shorts", "sunjacket_f": "walker_sunjacket", "winter_m": "walker_winter",
+    "dao_f": "walker_dao_f", "ede_f": "walker_ede_f", "hmong_f": "walker_hmong_f", "thai_f": "walker_thai_f",
+    "elder_m": "walker_old_man", "athlete_jogger": "walker_sporty", "univ_student": "walker_teen",
     "police": None, "doctor": None,
 }
 MOVER = {"person": ("walker", [0.6, 1.6], ["sidewalk", "field", "trail"]), "vehicle": ("driver", [2, 16], ["road"]),
@@ -222,7 +225,8 @@ def archetype(name, a, lod, stickers, wild):
         "visual": {"model": name, "pack": a["pack"], "lods": [l["level"] for l in lod.get(name, {}).get("lods", [])] or [0],
                    "chars": None, "sprite": name, "stickers": stickers.get(name, []),
                    "scale": {"true_m": a["size"], **({"unit": stickers.get(name + "#unit")} if stickers.get(name + "#unit") else {})},
-                   "paints": life.get("paints") or [], "tint": a.get("tint", []), "tris": a.get("tris", 0)},
+                   "paints": life.get("paints") or [], "tint": a.get("tint", []), "tris": a.get("tris", 0),
+                   **({"made_of": a["ref"]} if a.get("ref") else {})},
         "motion": {"mover": mover, **({"speed_mps": speed} if speed else {}), **({"lanes": lanes} if lanes else {})},
         "habitat": {"regions": life.get("regions"), "landcover": [w for w in life.get("where") or [] if w in LANDCOVER],
                     "near": [w for w in life.get("where") or [] if w in NEAR],
@@ -303,7 +307,8 @@ def build():
             v = by_model[model]["visual"]
             v["chars"], v["lod_far"], v["model"], v["sprite"] = cid, v["model"], None, f"char_{cid}"
             h0, v["scale"]["true_m"][1] = v["scale"]["true_m"][1], round(1.66 * c.get("scale", 1), 2)
-            v["scale"]["lod_k"] = round(v["scale"]["true_m"][1] / h0, 3)  # (the far LOD's scale: its own height → the figure's)
+            v["scale"]["lod_k"] = (round(1 / kit["assets"][model].get("ref_scale", 1), 3) if v.get("made_of")  # (made from the figure itself, in mid-step)
+                                   else round(v["scale"]["true_m"][1] / h0, 3))  # (the far LOD's scale: its own height → the figure's)
             by_model[model].setdefault("anim", {"clips": {"idle": "idle", "move": "walk"}, "speed_ref_mps": 1.3})
         else:
             r = char_archetype(cid, c, by_model)

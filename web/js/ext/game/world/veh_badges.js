@@ -1,7 +1,7 @@
 // Per-brand metallic 3D emblems (Honda, Yamaha, VinFast, Toyota, Thaco, Samco, Thống Nhất),
 // crisp VN livery door/roof CanvasTexture decals, and dynamic Raycaster+Box3 body surface probing.
 import {
-  Box3, CanvasTexture, DataTexture, Group, LinearFilter,
+  Box3, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter,
   Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
   Raycaster, RGBAFormat, SRGBColorSpace, Vector3,
 } from "../../../vendor/three/three.module.js";
@@ -481,6 +481,8 @@ export function clearBadgeCache() {
   }
   decalCache.clear();
   bodyLayoutCache.clear();
+  for (const g of boardCache.values()) g?.dispose();
+  boardCache.clear();
   if (fallbackTex) { fallbackTex.dispose?.(); fallbackTex = null; }
 }
 
@@ -641,6 +643,30 @@ export function probeVehicleBodyLayout(object, id = "sedan") {
     meshes,
   };
 }
+
+const boardCache = new Map(); // model and board → its geometry, or null: it does not fit there
+/** A board of w × h m laid on the body's side (side +1 left, −1 right) about (y, z), following its panels: every vehicle
+ *  model bulges its own way, and a flat board sinks into one and stands off another. → geometry in the model's frame, or
+ *  null where there is no closed panel for it (windows, wheel arches, a step deeper than 7 cm). layout: probeVehicleBodyLayout */
+export function fitBoard(object, id, layout, side, { w, h, y, z }) {
+  const key = `${id}|${side}|${w}|${h}|${y.toFixed(3)}|${z}`;
+  if (boardCache.has(key)) return boardCache.get(key);
+  const U = 10, V = 5, P = [], T = [], I = [], x0 = side * (Math.max(layout.max.x, -layout.min.x) + 0.5);
+  let lo = Infinity, hi = -Infinity;
+  for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
+    const py = y + h * (j / V - 0.5), pz = z - side * w * (i / U - 0.5), q = rayHitLocal(object, layout.meshes || [], x0, py, pz, -side, 0, 0); // (read from outside: the text runs to the rear on the left)
+    if (!q) { boardCache.set(key, null); return null; }
+    const x = q.point.x * side; lo = Math.min(lo, x); hi = Math.max(hi, x);
+    P.push(side * (x + 0.009), py, pz); T.push(i / U, j / V);
+    if (i < U && j < V) { const a = j * (U + 1) + i, b = a + U + 1; I.push(a, a + 1, b + 1, a, b + 1, b); }
+  }
+  if (hi - lo > 0.07) { boardCache.set(key, null); return null; }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(T), 2)); g.setIndex(I); g.computeVertexNormals();
+  boardCache.set(key, g); return g;
+}
+/** How far ahead (z) the body's front is at (x, y), or null: nothing there. */
+export const frontAt = (object, layout, x, y) => rayHitLocal(object, layout.meshes || [], x, y, layout.max.z + 0.5, 0, 0, -1)?.point.z ?? null;
 
 const BADGE_SIZE = {
   sedan:     { F: [0.115, 0.082], R: [0.105, 0.075], role: "car" },

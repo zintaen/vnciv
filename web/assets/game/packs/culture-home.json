@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "culture-home.glb.gz",
-  "bytes": 526072,
-  "glb_bytes": 1015496,
+  "bytes": 540657,
+  "glb_bytes": 1044292,
   "assets": [
    "quat",
    "long_den",
@@ -56,16 +56,16 @@
    "pack": "culture-home",
    "size": [
     0.58,
-    1.62,
-    0.86
+    1.64,
+    0.85
    ],
    "min": [
     -0.289,
     0.0,
     -0.297
    ],
-   "verts": 4750,
-   "tris": 5690,
+   "verts": 6430,
+   "tris": 3770,
    "tint": [
     1
    ],
@@ -167,7 +167,7 @@
      "file": "culture-home.glb.gz",
      "tris": 2302,
      "verts": 2041,
-     "bytes": 526072,
+     "bytes": 540657,
      "screen": 0.25
     },
     {
@@ -175,7 +175,7 @@
      "file": "lod/culture-home-l1.glb.gz",
      "tris": 1150,
      "verts": 1612,
-     "bytes": 446451,
+     "bytes": 471694,
      "screen": 0.1
     },
     {
@@ -183,7 +183,7 @@
      "file": "lod/culture-home-l2.glb.gz",
      "tris": 460,
      "verts": 780,
-     "bytes": 153424,
+     "bytes": 135456,
      "screen": 0.04
     },
     {
@@ -191,7 +191,7 @@
      "file": "lod/culture-home-l3.glb.gz",
      "tris": 228,
      "verts": 428,
-     "bytes": 37221,
+     "bytes": 36108,
      "screen": 0
     }
    ]
@@ -207,7 +207,7 @@
      "file": "culture-home.glb.gz",
      "tris": 184,
      "verts": 240,
-     "bytes": 526072,
+     "bytes": 540657,
      "screen": 0.25
     },
     {
@@ -215,7 +215,7 @@
      "file": "lod/culture-home-l1.glb.gz",
      "tris": 120,
      "verts": 232,
-     "bytes": 446451,
+     "bytes": 471694,
      "screen": 0.1
     }
    ]
@@ -224,38 +224,38 @@
    "pack": "culture-home",
    "kind": "kit",
    "class": "building",
-   "radius": 0.864,
+   "radius": 0.874,
    "lods": [
     {
      "level": 0,
      "file": "culture-home.glb.gz",
-     "tris": 5690,
-     "verts": 4750,
-     "bytes": 526072,
+     "tris": 3770,
+     "verts": 6430,
+     "bytes": 540657,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/culture-home-l1.glb.gz",
-     "tris": 2844,
-     "verts": 4863,
-     "bytes": 446451,
+     "tris": 3746,
+     "verts": 6382,
+     "bytes": 471694,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/culture-home-l2.glb.gz",
-     "tris": 1404,
-     "verts": 2723,
-     "bytes": 153424,
+     "tris": 754,
+     "verts": 1011,
+     "bytes": 135456,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/culture-home-l3.glb.gz",
-     "tris": 340,
-     "verts": 437,
-     "bytes": 37221,
+     "tris": 226,
+     "verts": 329,
+     "bytes": 36108,
      "screen": 0
     }
    ]
@@ -271,7 +271,7 @@
      "file": "culture-home.glb.gz",
      "tris": 18000,
      "verts": 26876,
-     "bytes": 526072,
+     "bytes": 540657,
      "screen": 0.25
     },
     {
@@ -279,7 +279,7 @@
      "file": "lod/culture-home-l1.glb.gz",
      "tris": 14426,
      "verts": 25373,
-     "bytes": 446451,
+     "bytes": 471694,
      "screen": 0.1
     },
     {
@@ -287,7 +287,7 @@
      "file": "lod/culture-home-l2.glb.gz",
      "tris": 4332,
      "verts": 6829,
-     "bytes": 153424,
+     "bytes": 135456,
      "screen": 0.04
     },
     {
@@ -295,7 +295,7 @@
      "file": "lod/culture-home-l3.glb.gz",
      "tris": 967,
      "verts": 1209,
-     "bytes": 37221,
+     "bytes": 36108,
      "screen": 0
     }
    ]
@@ -311,7 +311,7 @@
      "file": "culture-home.glb.gz",
      "tris": 220,
      "verts": 190,
-     "bytes": 526072,
+     "bytes": 540657,
      "screen": 0.25
     },
     {
@@ -319,7 +319,7 @@
      "file": "lod/culture-home-l1.glb.gz",
      "tris": 110,
      "verts": 124,
-     "bytes": 446451,
+     "bytes": 471694,
      "screen": 0.1
     },
     {
@@ -327,7 +327,7 @@
      "file": "lod/culture-home-l2.glb.gz",
      "tris": 60,
      "verts": 80,
-     "bytes": 153424,
+     "bytes": 135456,
      "screen": 0.04
     }
    ]
@@ -343,7 +343,7 @@
      "file": "culture-home.glb.gz",
      "tris": 512,
      "verts": 1004,
-     "bytes": 526072,
+     "bytes": 540657,
      "screen": 0.25
     },
     {
@@ -351,7 +351,7 @@
      "file": "lod/culture-home-l1.glb.gz",
      "tris": 468,
      "verts": 946,
-     "bytes": 446451,
+     "bytes": 471694,
      "screen": 0.1
     },
     {
@@ -359,7 +359,7 @@
      "file": "lod/culture-home-l2.glb.gz",
      "tris": 456,
      "verts": 918,
-     "bytes": 153424,
+     "bytes": 135456,
      "screen": 0.04
     },
     {
@@ -367,7 +367,7 @@
      "file": "lod/culture-home-l3.glb.gz",
      "tris": 444,
      "verts": 894,
-     "bytes": 37221,
+     "bytes": 36108,
      "screen": 0
     }
    ]
@@ -383,7 +383,7 @@
      "file": "culture-home.glb.gz",
      "tris": 304,
      "verts": 446,
-     "bytes": 526072,
+     "bytes": 540657,
      "screen": 0.25
     },
     {
@@ -391,7 +391,7 @@
      "file": "lod/culture-home-l1.glb.gz",
      "tris": 152,
      "verts": 270,
-     "bytes": 446451,
+     "bytes": 471694,
      "screen": 0.1
     },
     {
@@ -399,7 +399,7 @@
      "file": "lod/culture-home-l2.glb.gz",
      "tris": 144,
      "verts": 280,
-     "bytes": 153424,
+     "bytes": 135456,
      "screen": 0.04
     }
    ]

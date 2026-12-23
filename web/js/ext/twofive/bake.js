@@ -143,8 +143,8 @@ function posedCharPoints(c) {
     const step = Math.max(1, (pos.count / 2000) | 0);
     for (let i = 0; i < pos.count; i += step) {
       v.fromBufferAttribute(pos, i);
-      if (n.isSkinnedMesh) n.applyBoneTransform(i, v);
-      else v.applyMatrix4(n.matrixWorld);
+      if (n.isSkinnedMesh) n.applyBoneTransform(i, v); // (→ the mesh's own frame: a skinned hat's is quantized, 1 unit a fraction of a mm)
+      v.applyMatrix4(n.matrixWorld);
       push(v.x, v.y, v.z);
     }
   });

@@ -23,7 +23,7 @@ export async function installExtensions(app, list = MODULES, done = null) {
     for (const spec of list) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL(`js/ext/${spec.slice(2)}`, document.baseURI).href }));
   }
   const loads = list.map((spec) => more.then(() => import(spec)).then((m) => ({ m }), (err) => ({ err })));
-  const installed = [...(done || [])];
+  const installed = [...(done || app.extensions || [])]; // (a link into the role-play installed that one before the rest: main.js mapShown)
   for (let k = 0; k < list.length; k++) {
     const spec = list[k];
     const { m, err } = await loads[k];

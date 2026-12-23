@@ -96,6 +96,23 @@ class PopAndReliefTests(unittest.TestCase):
         self.assertGreater(d["cities"]["hcm"]["around"], d["cities"]["lai-chau"]["around"])
         self.assertEqual(d["cities"]["hoang-sa"]["busiest"], 0)
 
+    def test_services_json_contract(self):
+        raw = (ROOT / "web/data/game/services.json").read_bytes()
+        self.assertLess(len(raw), 40_000)
+        d = json.loads(raw)
+        for s in d["sources"]:
+            self.assertIn(s, sources.BY_ID)
+        self.assertEqual(licences.file_licence("game/services.json", d, licences.registry())["conflicts"], [])
+        self.assertTrue(d["rules"])
+        man = json.loads((ROOT / "web/data/game/manifest.json").read_text())
+        self.assertLessEqual(set(d["scenes"]), {c["id"] for c in man["cities"]})
+        for rec in d["scenes"].values():
+            self.assertLessEqual(set(rec), {"clinic", "police", "pho"})
+            for rows in rec.values():
+                self.assertTrue(0 < len(rows) <= 6)
+                self.assertTrue(all(isinstance(x, int) and isinstance(y, int) and n for x, y, n in rows))
+        self.assertTrue(any("Việt Nam" in n for _, _, n in d["scenes"]["hn"]["clinic"]))
+
     def test_relief_json_contract(self):
         p = ROOT / "web/data/game/relief.json"
         self.assertTrue(p.exists())

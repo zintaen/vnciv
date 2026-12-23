@@ -82,6 +82,7 @@ async function fromJson(c) {
 export function loadCity(id, { prefer = "archive" } = {}) {
   const key = `${id}|${prefer}`;
   if (cache.has(key)) return cache.get(key);
+  const sites = json("services").catch(() => null);
   const p = (async () => {
     const m = await listCities();
     const c = m.cities.find((x) => x.id === id);
@@ -91,7 +92,7 @@ export function loadCity(id, { prefer = "archive" } = {}) {
       if (!c.fallback) throw e;
       return fromJson(c);
     }
-  })();
+  })().then(async (d) => { const s = (await sites)?.scenes?.[id]; return s ? Object.assign(d, { services: s }) : d; }); // (real clinics, police posts and phở shops: social/hubs3d.js)
   p.catch(() => cache.delete(key)); // a failure is not remembered
   cache.set(key, p);
   while (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value);

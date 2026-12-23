@@ -36,14 +36,14 @@ REG.clear()  # noqa: F821
 _v = open(os.path.join(HERE, "vnkit_v.py")).read()
 exec(compile(_v[_v.index("def sheet("): _v.index("def build():")], "vnkit_v.py:sheet", "exec"))  # noqa: S102
 
-PACKS = ("wild", "ships", "boats2", "animals2", "vehicles3", "vehicles4", "people2", "street2", "work2", "regional", "trees2", "trees3")
+PACKS = ("wild", "ships", "boats2", "animals2", "vehicles3", "vehicles4", "people2", "street2", "work2", "regional", "service", "trees2", "trees3")
 # finer lazy loading (each pack ≤ ~350 kB): a part registers into its pack, these rules move some models to a sibling
 SPLIT = [(r"^veh_(truck_.+|container_.+|minibus|coach_seats|garbage.*|tractor.*|cargo_trike|bagac_.+)$", "vehicles4"),
          (r"^boat_(barge_.+|xuong|tourist_river|trang_an|do_ngang|net_raft|kayak|motor)$", "boats2"),
          (r"^(artisan_.+|picker_.+|worker_salt|beekeeper|kite_flyers|fish_traps|fisher_chai)$", "work2"),
          (r"^(forest_.+|plantation_.+|bamboo_grove)$", "trees3")]  # (real3: leaf cards made trees2 ~480 kB)
-PARTS = ("life", "wild", "ships", "animals", "vehicles", "people", "ethnic", "street", "regional", "trees")
-LIGHTS, PLATES, LIFE = {}, {}, {}
+PARTS = ("life", "wild", "ships", "animals", "vehicles", "people", "ethnic", "street", "regional", "service", "trees")
+LIGHTS, PLATES, LIFE, SERVICE = {}, {}, {}, {}
 for _part in os.environ.get("VNKIT_D_PARTS", ",".join(PARTS)).split(","):
     _pp = os.path.join(HERE, f"vnkit_d_{_part}.py")
     if os.path.exists(_pp):
@@ -119,7 +119,7 @@ def build():
             kit["assets"][n] = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
                                 "tint": r["tint"], "note": r["note"], **({"pbr": True} if is_pbr else {}),
                                 **({"lights": LIGHTS[n]} if n in LIGHTS else {}), **({"plates": PLATES[n]} if n in PLATES else {}),
-                                **({"life": LIFE[n]} if n in LIFE else {})}
+                                **({"life": LIFE[n]} if n in LIFE else {}), **({"service": SERVICE[n]} if n in SERVICE else {})}
         print(f"pack {pack}: {len(recs)} assets, glb {len(raw)} B, gz {len(gz)} B")
     if not dry:
         for n, life in LIFE.items():  # (vnkit_d_life.py: the metadata of models other scripts make)

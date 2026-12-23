@@ -158,8 +158,9 @@ def _r_shutter_roll(A, x, y0, z, w, h, tint=0):
 
 
 def _r_roof(A, w, d, h, y0, over=0.45, band="ngoi_mui_hai", sheet="heritage", col="#ffffff",
-            hp=False, curl=0.0, x=0.0, z=0.0, tint=0, n_x=8, n_z=3, rafters=True, ridge_col="wood_dark", eave_band=None):
-    """Closed continuous-UV gable, hip, or curved roof with rafters, eave border & ridge cap."""
+            hp=False, curl=0.0, x=0.0, z=0.0, tint=0, n_x=8, n_z=3, rafters=True, ridge_col="wood_dark", eave_band=None, rows=0):
+    """Closed continuous-UV gable, hip, or curved roof with rafters, eave border & ridge cap. rows (hip): courses of the
+    tile band up each slope, so the tiles keep their size (0: one band stretched from eave to ridge)."""
     W_tot, D_tot = w + 2.0 * over, d + 2.0 * over
     hw = D_tot / 2.0
     tk = 0.10
@@ -176,6 +177,17 @@ def _r_roof(A, w, d, h, y0, over=0.45, band="ngoi_mui_hai", sheet="heritage", co
         # Top slopes: back, front, right hip, left hip
         slopes = [((0, 1, 5, 4), W_tot), ((2, 3, 4, 5), W_tot), ((1, 2, 5), D_tot), ((3, 0, 4), D_tot)]
         for f, span in slopes:
+            if rows:
+                a, b, c, d = [V[i] for i in (f if len(f) == 4 else (*f, f[2]))]
+                ax = 0 if len(f) == 4 else 2
+                at = lambda p, q, t: tuple(p[i] + (q[i] - p[i]) * t for i in range(3))  # noqa: E731
+                for k in range(rows):
+                    t0, t1, o = k / rows, (k + 1) / rows, len(V)
+                    V += [at(a, d, t0), at(b, c, t0), at(b, c, t1), at(a, d, t1)]
+                    n = 3 if len(f) == 3 and k == rows - 1 else 4  # (the hip's last course ends in a point)
+                    F.append(tuple(range(o, o + n)))
+                    fuv.append([_r_tuv(band, abs(V[o + i][ax] - a[ax]) / tw, 1.0 if i < 2 else 0.0, False, sheet=sheet) for i in range(n)])
+                continue
             F.append(f)
             if len(f) == 4:
                 fuv.append([_r_tuv(band, 0.0, 1.0, False, sheet=sheet), _r_tuv(band, span / tw, 1.0, False, sheet=sheet),

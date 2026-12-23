@@ -40,7 +40,7 @@ for (const [p, v] of Object.entries(kit.packs)) {
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
   const pbrPack = p === "nhaong" || p === "midrise" || p.startsWith("lma-")
-    || /^(props|nature|regional|trees.*|cover|signals|vehicles.*|boats.*|ships|street2|work2|people2|culture.*)$/.test(p);
+    || /^(props|nature|regional|service|trees.*|cover|signals|vehicles.*|boats.*|ships|street2|work2|people2|culture.*)$/.test(p);
   if (!pbrPack) {
     assert.ok(!json.images && !json.textures, `${p}: no textures expected`);
   } else {

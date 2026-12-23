@@ -24,7 +24,9 @@ _LIVING_CHECK = r"""(async () => {
     return { err: 'timeout_init', hasCrowd: !!G.live?.crowd, hasSim: !!G.live?.sim, agents: G.live?.nearAgents?.length || 0 };
   }
 
-  // 1. Hubs placed in scene (clinic + 115 ambulance + police post)
+  // 1. Hubs placed in scene: the clinic, the police post and the phở shop from the kit pack "service", the rest from parts
+  await d.hubs3d.ready;
+  const hubAssets = ['svc_clinic', 'svc_police', 'svc_pho'].filter((k) => d.hubs3d.root.getObjectByName(k)?.children[0]?.children.length).length;
   let hubMeshes = 0;
   d.hubs3d.root.traverse((o) => { if (o.isMesh) hubMeshes++; });
   const hubsInScene = W.scene.children.includes(d.hubs3d.root);
@@ -196,7 +198,7 @@ _LIVING_CHECK = r"""(async () => {
   const idleUpright = idleOffset < 0.14;
 
   return {
-    hubsInScene, hubMeshes,
+    hubsInScene, hubAssets, hubMeshes,
     punch0, punch1Step,
     gotOn, footDownStopped, footDownMoving,
     footDelta: (footRelStopped != null && footRelMoving != null) ? Math.round((footRelMoving - footRelStopped) * 1000) / 1000 : null,
@@ -280,7 +282,7 @@ CHECKS = [
         init=_INIT,
         steps=_LOAD + [("save", "r", _LIVING_CHECK)] + _END,
         expect=(
-            "S.r && !S.r.err && S.r.hubsInScene && S.r.hubMeshes >= 35"
+            "S.r && !S.r.err && S.r.hubsInScene && S.r.hubAssets === 3"
             " && S.r.punch0?.active && S.r.punch0?.step === 0 && S.r.punch0?.t > 0 && S.r.punch1Step === 1"
             " && S.r.gotOn && S.r.footDownStopped && !S.r.footDownMoving && S.r.footDelta > 0.10"
             " && S.r.hijackOk && S.r.shakeStarted && S.r.shakeSettled && S.r.getupSmooth && S.r.copsOk && S.r.civIntact"

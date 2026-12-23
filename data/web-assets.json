@@ -2372,6 +2372,16 @@
    "bytes": 343710,
    "name": "f46f2bd05e3675862dac.glb.gz"
   },
+  "web/assets/game/lod/service-l1.glb.gz": {
+   "sha256": "c8a735d9ecac3d378f9e16b35092311bb867741cbf6f57ea84bc766c47fc2b2c",
+   "bytes": 448116,
+   "name": "c8a735d9ecac3d378f9e.glb.gz"
+  },
+  "web/assets/game/lod/service-l2.glb.gz": {
+   "sha256": "72a5cf087d731dd4d5fe3fab24c373c5691130112770ce611ed2cabeb735374c",
+   "bytes": 243554,
+   "name": "72a5cf087d731dd4d5fe.glb.gz"
+  },
   "web/assets/game/lod/ships-l1.glb.gz": {
    "sha256": "0234f408142683398d1abab6ae0313707f4ffd183e2871cd1e2309e51e2e582e",
    "bytes": 235035,
@@ -2461,6 +2471,11 @@
    "sha256": "a32b366227e7124faaadc14f9526875ac77043a90bad73dd8241d34901b21b1b",
    "bytes": 1288567,
    "name": "a32b366227e7124faaad.glb.gz"
+  },
+  "web/assets/game/service.glb.gz": {
+   "sha256": "343180f773f9d9c53f347b5eb1771a09c716c402f30fbc0e05b27aca50db56d2",
+   "bytes": 610518,
+   "name": "343180f773f9d9c53f34.glb.gz"
   },
   "web/assets/game/ships.glb.gz": {
    "sha256": "7a4130114a8a3433d310bc906aabf718a48ddcce53a24fc42ce63d75dc8035f5",
@@ -5113,9 +5128,9 @@
    "name": "66738e7188d1082b8a47.webp"
   },
   "web/assets/twofive/sprites.webp": {
-   "sha256": "8617f159db5fef54bb07b8e41c8e8b0b4147c4ff74ba6201c5d3d00326225c10",
-   "bytes": 1150128,
-   "name": "8617f159db5fef54bb07.webp"
+   "sha256": "0d4d2f52ecd0e7b7a08c5c4708041dbd5da8574961dade832df78221854d17df",
+   "bytes": 1120718,
+   "name": "0d4d2f52ecd0e7b7a08c.webp"
   }
  }
 }

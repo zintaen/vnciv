@@ -686,7 +686,7 @@ export function renderOverviewHtml({
         <span class="cs-stat-label">Phương tiện (Luật GT 2024)</span>
         <span class="cs-stat-value">${fmtInt(vehTotal)}</span>
         <span class="cs-icon-tile" data-tone="amber" aria-hidden="true">${ICONS.spark}</span>
-        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(vehPbrCount)} PBR · ${fmtInt(vehRefCount)}/462 có 6 góc</span></div>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(vehPbrCount)} PBR · ${fmtInt(vehRefCount)}/${fmtInt(vehTotal)} có 6 góc</span></div>
       </article>
       <article class="cs-stat">
         <span class="cs-stat-label">Con người (41-bone Rig)</span>
@@ -1125,7 +1125,7 @@ export function renderDetailHtml({
           <span class="cs-alert-icon" aria-hidden="true">${ICONS.info}</span>
           <div class="cs-alert-content">
             <span class="cs-alert-title">Đang xem bản ghi danh mục phương tiện cũ (${esc(a.id)})</span>
-            <p class="cs-alert-description">462 phương tiện chuẩn Luật GT 2024 &amp; OEM PBR được quản lý chính tại mục <b>Phương tiện</b>.</p>
+            <p class="cs-alert-description">Phương tiện chuẩn Luật GT 2024 &amp; OEM PBR được quản lý chính tại mục <b>Phương tiện</b>.</p>
           </div>
           <button type="button" class="cs-button" data-variant="primary" data-size="sm" data-jump-view="vehicles">Mở mục Phương tiện →</button>
         </div>`

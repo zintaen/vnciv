@@ -175,6 +175,12 @@ _FORD = [
     _p("BR2", "Nâu Đỏ (Bronze Fire)", "#c87e58", "metallic"),
 ]
 
+_AMBULANCE_WHITES = [
+    _p("YZ", "Trắng Băng (Oxford White)", "#f4f3ed", "solid"),
+    _p("YZ-K", "Trắng Kem (Cream White)", "#f3efe2", "solid"),
+    _p("YZ-S", "Trắng Sáng (Bright White)", "#fbfaf4", "solid"),
+]
+
 _MITSUBISHI = [
     _p("W32", "Trắng Ngọc Trai (Quartz White Pearl)", "#f4f3ed", "pearl"),
     _p("X42", "Đen Ánh Kim (Diamond Black Pearl)", "#1d2026", "pearl"),
@@ -986,6 +992,8 @@ def _brand_prefix(brand):
 
 
 def _palette_for_spec(sp):
+    if (sp.get("style") or {}).get("livery") == "ambulance":
+        return _AMBULANCE_WHITES
     brand = sp.get("brand", "")
     cat = sp.get("category", "")
     era = sp.get("era", "")
@@ -1220,6 +1228,8 @@ def vn_law_for(sp: dict) -> tuple[str, str]:
         return _SPECIAL_TRUCK_SUBS[vid]
     if vid in _CARGO_CAR_SUBS:
         return _CARGO_CAR_SUBS[vid]
+    if vid == "car_ford_transit_ambulance":
+        return ("xe_chuyen_dung", "Xe cứu thương")
     if vid in _MINIBUS_CAR_IDS:
         return ("oto_cho_nguoi", "Minibus 15–16 chỗ")
 

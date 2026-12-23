@@ -1041,6 +1041,7 @@ def _sample_paintpbr_maps(
     paintpbr_info: dict,
     fit_params: dict,
     albedo_size: int,
+    bake_order=None,
 ):
     """Transfer PaintPBR (Albedo, Metallic, Roughness) onto our 6-panel UV atlas via C++ BVHTree."""
     pb_mesh = paintpbr_info.get("mesh")
@@ -1098,6 +1099,8 @@ def _sample_paintpbr_maps(
     n_flat = normals_unique[tris_unique].reshape(-1, 3) if len(normals_unique) == len(verts_unique) else normals_unique
     uv_flat = corner_uvs.reshape(-1, 2)
     t_flat = np.arange(len(tris_unique) * 3, dtype=np.int32).reshape(-1, 3)
+    if bake_order is not None:
+        t_flat = t_flat[bake_order]
     P, _, cov, _, _, _ = p6._rasterize_uv_atlas(v_flat, n_flat, uv_flat, t_flat, bake_res)
     ys, xs = np.where(cov)
     if len(ys) == 0:
@@ -1162,6 +1165,7 @@ def extract_6panel_and_project(
     paintpbr_info: dict | None = None,
     fit_params: dict | None = None,
     debug_sub: str | None = None,
+    livery: str | None = None,
 ):
     """Extract Three.js geometry, compute contiguous 6-panel UVs, blend PaintPBR, and bake PBR WebP maps."""
     me = obj.data
@@ -1181,7 +1185,7 @@ def extract_6panel_and_project(
             tris_list.append(tri_idx)
     tris_unique = np.array(tris_list, dtype=np.int32)
 
-    corner_uvs, zbufs = p6.assign_6panel_uvs(verts_unique, tris_unique, lo=proj_lo, hi=proj_hi)
+    corner_uvs, zbufs, bake_order = p6.assign_6panel_uvs(verts_unique, tris_unique, lo=proj_lo, hi=proj_hi)
 
     has_cn = hasattr(me, "corner_normals")
     mat_n = C_B2T.to_3x3()
@@ -1222,6 +1226,7 @@ def extract_6panel_and_project(
             paintpbr_info,
             fit_params,
             albedo_size,
+            bake_order,
         )
         if pb_maps is not None:
             print(f"  [{vid}] PaintPBR hybrid baked ({int(pb_maps['valid'].mean()*100)}% texel match)", flush=True)
@@ -1231,7 +1236,7 @@ def extract_6panel_and_project(
         np.asarray(verts_c, dtype=np.float32),
         np.asarray(nrms_c, dtype=np.float32),
         np.asarray(uvs_c, dtype=np.float32),
-        np.asarray(tris_c, dtype=np.int32),
+        np.asarray(tris_c, dtype=np.int32)[bake_order],
         views_dir,
         zbufs=zbufs,
         albedo_size=albedo_size,
@@ -1243,7 +1248,8 @@ def extract_6panel_and_project(
         proj_lo=proj_lo,
         proj_hi=proj_hi,
         open_top=vid in ("car_porsche_boxster", "car_bmw_z4"),
-        race_livery=vid == "honda_nsr",
+        race_livery=vid in ("honda_nsr", "moto_kawasaki_versys"),
+        livery=livery,
         is_bicycle=vid.startswith(("bike_", "ebike_")),
     )
     return verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps
@@ -1446,8 +1452,9 @@ def _asset_bbox(A):
     return lo, hi
 
 
-def _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m: float = 0.022) -> int:
-    """Delete any procedural interior face protruding outside or grazing the AI vehicle skin so ZERO bars poke out."""
+def _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m: float = 0.022, envelope: bool = False) -> int:
+    """Delete any procedural interior face protruding outside or grazing the AI vehicle skin so ZERO bars poke out.
+    `envelope`: only judge by the outermost skin on each side (used when a cab with inner walls would lose every seat)."""
     it = B.parts.get("interior")
     if not it or not it.F or not hull_tris:
         return 0
@@ -1485,6 +1492,18 @@ def _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m: float = 0
                 if np.any(col_mask) and q.y > float(hull_ys[col_mask].max()) - upper_margin:
                     pokes = True
                     break
+            if envelope:
+                near = np.abs(hull_ys - q.y) < 0.16
+                row, lane = near & (np.abs(hull_zs - q.z) < 0.16), near & (np.abs(hull_xs - q.x) < 0.16)
+                if (
+                    not row.any()
+                    or not lane.any()
+                    or abs(q.x) > float(np.abs(hull_xs[row]).max()) - eff_margin
+                    or not float(hull_zs[lane].min()) + eff_margin < q.z < float(hull_zs[lane].max()) - eff_margin
+                ):
+                    pokes = True
+                    break
+                continue
             loc, nrm, _, _dist = bvh.find_nearest(q, 2.5)
             if loc is None:
                 continue
@@ -1510,6 +1529,8 @@ def _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m: float = 0
         if fi < len(it.flamp):
             keep_flamp.append(it.flamp[fi])
 
+    if not keep_faces and not envelope:
+        return _prune_interior_protrusions(B, hull_verts_tj, hull_tris, margin_m, envelope=True)
     it.F = keep_faces
     if it.fmat:
         it.fmat = keep_fmat
@@ -1859,7 +1880,10 @@ _SHEET_FENDER = {
     "honda_cb": "#232427",
     "moto_kawasaki_versys": "#2b2c30",
     "moto_moto_guzzi": "#1f2124",
-    "moto_daelim_citi": "#7d1a2c",
+    "moto_daelim_citi": "#661726",
+    "honda_spacy": "#cabca8",
+    "trike_xichlo": "#b9bbb8",
+    "trike_triporteur_peugeot": "#2a4c3b",
 }
 
 
@@ -1887,7 +1911,7 @@ def _sheet_rim_paint(B, views_dir: Path):
     return max(found, key=lambda f: f[0])[1] if min(f[0] for f in found) > 0.12 else None
 
 
-def _sheet_side_wheels(views_dir: Path, L_m: float):
+def _sheet_side_wheels(views_dir: Path, L_m: float, r_min: float = 0.26):
     """((z, r) front, (z, r) rear) of a pedal trike in metres, from the chords its tyres cut just above the ground."""
     left_p = views_dir / "left.png"
     if not left_p.exists():
@@ -1904,7 +1928,7 @@ def _sheet_side_wheels(views_dir: Path, L_m: float):
             return None
         out.append([(L_m * 0.5 - (0.5 * (q[0] + q[-1]) - x0) / s, (((q[-1] - q[0]) * 0.5 / s) ** 2 + h * h) / (2.0 * h)) for q in runs])
     wheels = [tuple(float(v) for v in np.mean([o[k] for o in out], axis=0)) for k in range(2)]
-    return wheels if all(0.26 < r < 0.42 for _z, r in wheels) else None
+    return wheels if all(r_min < r < 0.42 for _z, r in wheels) else None
 
 
 def _flat_panel_normals(verts_c, nrms_c, tris_c, min_area: float = 0.015):
@@ -2111,6 +2135,93 @@ def _split_tris_at(split_sp_edges, verts_l, nrms_l, uvs_l, tris_l, sp_of_vert, n
     return new_tris, next_sp_id
 
 
+def _strip_roof_mast(obj) -> None:
+    """Press thin things standing on the roof (aerials) down into it: a grey opening of the height map, seen from above.
+
+    They are pressed, not cut, so the roof stays closed; left in, the van is also fitted too low by their height."""
+    P = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
+    lo, span = P.min(axis=0), np.ptp(P, axis=0)
+    cell = span[2] / 150.0  # 4 cm
+    n = (np.ceil(span[[0, 2]] / cell).astype(int) + 1).tolist()
+    ij = ((P[:, [0, 2]] - lo[[0, 2]]) / cell).astype(int)
+    top = np.full(n, -np.inf, dtype=np.float32)
+    np.maximum.at(top, (ij[:, 0], ij[:, 1]), P[:, 1])
+
+    def spread(h, pick, empty, r=4):
+        g = np.pad(h, r, constant_values=empty)
+        return pick([g[r + a : r + a + n[0], r + b : r + b + n[1]] for a in range(-r, r + 1) for b in range(-r, r + 1)], axis=0)
+
+    low = spread(np.where(np.isinf(top), np.inf, top), np.min, np.inf)
+    roof = spread(np.where(np.isinf(top), -np.inf, low), np.max, -np.inf)[ij[:, 0], ij[:, 1]]
+    tall = (P[:, 1] > lo[1] + 0.72 * span[1]) & (P[:, 1] > roof + 0.006 * span[1])
+    P[tall, 1] = roof[tall]
+    for i in np.where(tall)[0]:
+        obj.data.vertices[int(i)].co = C_T2B @ Vector(P[i].tolist())
+    obj.data.update()
+
+
+def _add_lost_rear_mudguard(B, P, paint_hex: str) -> None:
+    """The generated mudguard often lies inside the tyre and goes with it: where most of the arc is bare, draw one."""
+    from vehicles.builders_3w import _fender_arc
+
+    w = min(B.wheels, key=lambda q: abs(q["pos"][0]))
+    (_x, wy, wz), rw = w["pos"], float(w["r"])
+    dy, dz = P[:, 1] - wy, P[:, 2] - wz
+    on = (np.abs(P[:, 0]) < 0.07) & (np.abs(np.hypot(dy, dz) - rw - 0.04) < 0.045)
+    ang = np.arctan2(dy[on], dz[on])
+    if (np.histogram(ang, bins=12, range=(0.5, 2.7))[0] > 2).sum() >= 8:
+        return
+    A = B.part("mudguard")
+    _fender_arc(A, 0.0, wy, wz, rw + 0.020, rw + 0.040, 0.042, 0.35, 2.85, n=14, mat="paint", tint=0)
+    A.fc[:] = [(*_hex_to_rgb01(paint_hex), 0.45, 0.10)] * len(A.fc)
+
+
+def _add_beacons(B, obj) -> None:
+    """Red light bar with the siren between its two domes, and red lamps on the flanks, as on Vietnamese ambulances.
+
+    Pivots `beacon_L` and `beacon_R` carry everything that flashes on their side. Each sits to the left (+x) of its lenses, so
+    in the game's lamp shader (code 4) both sides light up red: mesh.userData.policeBeacon = 1 on, 0 off.
+    """
+    from vehicles.core import M, box, hs_bevel
+
+    bvh = BVHTree.FromPolygons([C_B2T @ v.co for v in obj.data.vertices], [tuple(p.vertices) for p in obj.data.polygons])
+
+    def roof(x: float, z: float) -> float:
+        hits = (bvh.ray_cast(Vector((x + dx, 9.0, z)), Vector((0, -1, 0)))[0] for dx in (0.02, -0.03))  # x = 0 is a seam
+        return max((h.y for h in hits if h is not None), default=-1.0)
+
+    zs = np.arange(2.4, -2.4, -0.05)
+    ys = [roof(0.0, float(z)) for z in zs]
+    zb = next(float(z) for z, y in zip(zs, ys) if y > max(ys) - 0.09) - 0.10
+    xb = 0.66
+    y0 = max(roof(sx * x, zb + dz) for sx in (1, -1) for x in (0.05, 0.4, xb) for dz in (-0.12, 0.12)) + 0.035
+    base = B.part("beacon_bar")
+    base.add(hs_bevel(box(2 * xb, 0.030, 0.25), 0.008, 2), "plastic_black", M(0, y0 + 0.015, zb))
+    base.add(hs_bevel(box(0.34, 0.105, 0.19), 0.012, 2), "chrome", M(0, y0 + 0.080, zb))
+    for i in range(9):  # siren grille
+        base.add(box(0.012, 0.080, 0.012), "plastic_black", M(-0.14 + i * 0.035, y0 + 0.080, zb + 0.094), flat=True)
+    # Partition behind the front seats, as on the real ones: the frosted panes are printed on one wall, seen from inside too
+    zp = float(B.anchors["seat"][2]) - 0.32 if "seat" in B.anchors else 0.0
+    n0 = len(base.F)
+    base.add(box(1.52, 1.10, 0.03), "plastic_black", M(0, 0.95, zp), flat=True)
+    base.add(box(1.34, 0.80, 0.03), "plastic_black", M(0, 1.88, zp), flat=True)
+    for sx in (1, -1):  # and a lining on the side walls in front of it
+        base.add(box(0.012, 0.86, 0.46), "plastic_black", M(sx * 0.71, 1.66, zp + 0.20), flat=True)
+    base.fc[n0:] = [(0.42, 0.44, 0.46, 0.8, 0.0)] * (len(base.F) - n0)  # grey laminate, so the seats stand out
+    for side, sx in (("L", 1), ("R", -1)):
+        foot = roof(sx * xb * 0.8, zb)
+        base.add(box(0.05, y0 - foot + 0.03, 0.16), "chrome", M(sx * xb * 0.8, 0.5 * (y0 + foot) - 0.005, zb), flat=True)
+        red = B.pivot(f"beacon_{side}", pos=(1.2 if sx > 0 else 0.0, y0 + 0.08, zb), extras={"joint": "beacon"}).part()
+        red.add(hs_bevel(box(0.46, 0.125, 0.23), 0.045, 4), "beacon", M(sx * 0.415, y0 + 0.0925, zb))
+        for z in (0.55, -2.45):  # above the panes: behind the front door and at the tail
+            hit, n = bvh.ray_cast(Vector((sx * 3.0, 2.13, z)), Vector((-sx, 0, 0)))[:2]
+            if hit is None:
+                continue
+            tilt = math.atan2(abs(n.y), abs(n.x)) * sx
+            base.add(hs_bevel(box(0.020, 0.085, 0.215), 0.006, 2), "plastic_black", M(hit.x + sx * 0.006, hit.y, z, 0, 0, tilt))
+            red.add(hs_bevel(box(0.034, 0.060, 0.185), 0.012, 3), "beacon", M(hit.x + sx * 0.022, hit.y, z, 0, 0, tilt))
+
+
 def build_car_photoreal(
     B,
     sp: dict,
@@ -2125,7 +2236,8 @@ def build_car_photoreal(
     from vehicles.builders_cars import build_car
 
     vid = sp["id"]
-    raw_glb, paintpbr_info = resolve_vehicle_sources(vid, mesh_source=mesh_source, use_paintpbr=use_paintpbr)
+    st = sp.get("style") or {}
+    raw_glb, paintpbr_info = resolve_vehicle_sources(st.get("mesh_of", vid), mesh_source=mesh_source, use_paintpbr=use_paintpbr)
     views_dir = INPUTS_DIR / vid
     if raw_glb is None or not raw_glb.exists() or not (views_dir / "left.png").exists():
         build_car(B, sp)
@@ -2139,6 +2251,8 @@ def build_car_photoreal(
 
     obj = load_raw_mesh(raw_glb)
     strip_hy3d_base_plate(obj)
+    if st.get("beacons"):
+        _strip_roof_mast(obj)
     verts_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
     fitted_tj, orient_sc, fit_params = auto_orient_and_fit(
         verts_tj, views_dir, (L_m, W_m, H_m), return_fit=True
@@ -2375,6 +2489,20 @@ def build_car_photoreal(
                 it_part.ff.append(it_part.ff[0] if it_part.ff else False)
             if it_part.flamp is not None:
                 it_part.flamp.append(0)
+    if it_part is not None and it_part.V and wheel_wells:
+        # Low cars: the cabin floor hung below the sills as a slab between the wheels
+        z_ax = [wp[2] for wp, _r in wheel_wells]
+        sills = sym_hull_tj[(np.abs(sym_hull_tj[:, 0]) > hw * 0.70) & (sym_hull_tj[:, 1] < H_m * 0.35)]
+        zb = np.linspace(min(z_ax) + 0.55, max(z_ax) - 0.55, 9)
+        lows = [sills[(sills[:, 2] >= a) & (sills[:, 2] < b), 1] for a, b in zip(zb[:-1], zb[1:])]
+        lows = [float(y.min()) for y in lows if len(y)]
+        if lows:
+            y_floor = float(np.median(lows)) + 0.015
+            # squeezed, not flattened: two layers on one plane would flicker
+            y_low, y_keep = min(v[1] for v in it_part.V), y_floor + 0.05
+            if y_low < y_floor:
+                k = (y_keep - y_floor) / (y_keep - y_low)
+                it_part.V = [(v[0], y_keep - k * (y_keep - v[1]), v[2]) if v[1] < y_keep and (min(z_ax) < v[2] < max(z_ax) or abs(v[0]) < hw * 0.66) else v for v in it_part.V]
     verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps = extract_6panel_and_project(
         obj,
         vid,
@@ -2388,7 +2516,10 @@ def build_car_photoreal(
         paintpbr_info=paintpbr_info,
         fit_params=fit_params,
         debug_sub=debug_sub or vid,
+        livery=st.get("livery"),
     )
+    if st.get("beacons"):
+        _add_beacons(B, obj)
     bpy.data.objects.remove(obj, do_unlink=True)
 
     dbg_tag = debug_sub or vid
@@ -2406,12 +2537,13 @@ def build_car_photoreal(
     body_hw = float(np.percentile(np.abs(belt_pts[:, 0]), 92)) if len(belt_pts) >= 40 else hw
     glass_hw = min(hw, max(hw * 0.72, body_hw))
     x_pillar_g = glass_hw * 0.67
-    y_ws_max = min(y_roof_glass - 0.016, H_m * 0.925)
+    y_ws_max = H_m * 0.84 if H_m >= 2.15 else min(y_roof_glass - 0.016, H_m * 0.925)
     y_rw_max = min(y_roof_glass - 0.028, H_m * 0.912)
     all_door_zs = [(blo[2], bhi[2]) for k, (blo, bhi) in door_boxes.items() if k.startswith("door_")]
     z_side_min = min((z0 for z0, _ in all_door_zs), default=-L_m * 0.25) + 0.04
     z_side_max = max((z1 for _, z1 in all_door_zs), default=L_m * 0.16) - 0.04
-    z_ws_f = min(L_m * 0.39, max(z_side_max + 0.88, L_m * 0.36))
+    # (a cab over the axle has its windscreen right at the nose)
+    z_ws_f = L_m * 0.475 if st.get("cabover_mini") else min(L_m * 0.39, max(z_side_max + 0.88, L_m * 0.36))
     z_ws_r = max(-0.20, z_side_max - 0.68)
     z_rw_b = max(-L_m * 0.47, min(-L_m * 0.45, z_side_min - 0.95))
     z_rw_f = min(0.20, z_side_min + 0.10)
@@ -2419,6 +2551,8 @@ def build_car_photoreal(
     # without slicing into rear curved D-pillar structural trim on large SUVs
     z_side_glass_b = max(z_rw_b + 0.13, min(z_side_min - 0.04, -L_m * 0.335))
     z_side_glass_f = min(z_ws_f - 0.10, max(z_side_max, z_ws_r + 0.04))
+
+    screen = _screen_outline(st, H_m)
 
     def _is_glass_point(
         vx: float,
@@ -2430,8 +2564,10 @@ def build_car_photoreal(
         u_val: float,
         v_val: float,
     ) -> bool:
+        if screen and vz > 0.0 and vnz > 0.30 and vy > screen[0][1] - 0.10:
+            return _in_convex(screen, vx, vy)
         ws_y_min = (y_belt - 0.08) if (1.80 <= H_m < 2.15) else (y_belt + 0.015)
-        if vy < ws_y_min or vy > y_roof_glass or abs(vx) > glass_hw * 0.90:
+        if vy < ws_y_min or vy > max(y_roof_glass, y_ws_max) or abs(vx) > glass_hw * 0.90:
             return False
         x_slope = (glass_hw * 0.86) - 0.06 * max(0.0, vy - y_belt)
         in_ws = (
@@ -2440,7 +2576,7 @@ def build_car_photoreal(
             and abs(vx) < min(x_slope - 0.035, glass_hw * 0.79)
             and (vnz > 0.34)
             and (vnx_abs < 0.44)
-            and (0.03 < vny_abs < (0.70 if H_m >= 2.15 else 0.93))
+            and (0.03 < vny_abs < (0.86 if H_m >= 2.15 else 0.93))
         )
         in_rw = (
             (z_rw_b + 0.020 <= vz <= z_rw_f)
@@ -2463,6 +2599,8 @@ def build_car_photoreal(
         )
         if not (in_ws or in_rw or in_side):
             return False
+        if st.get("frosted_rear") and not in_ws:
+            return False  # film on the panes, or a small window in a ribbed cab wall: painted, not see-through (nor are slivers of a door pane)
         if albedo_arr is not None:
             ih, iw = albedo_arr.shape[:2]
             col = albedo_arr[min(ih - 1, max(0, int((1.0 - v_val) * (ih - 1)))), min(iw - 1, max(0, int(u_val * (iw - 1))))]
@@ -2632,8 +2770,10 @@ def build_car_photoreal(
                     glass_flags[pi] = True
 
     # Convert any leftover inner/checkerboard `_body` triangles sitting strictly behind/inside front or rear windshield hull
-    ws_pts = [p for pi, pvs in enumerate(poly_wv) if glass_flags[pi] for p in pvs if z_ws_r <= p.z <= z_ws_f]
-    rw_pts = [p for pi, pvs in enumerate(poly_wv) if glass_flags[pi] for p in pvs if z_rw_b <= p.z <= z_rw_f]
+    # (measured on the screens alone: with the door panes in it, the box swallowed the pillars too)
+    nz_poly = [sum(nrms_c[ci][2] for ci in t) / 3.0 for t in tris_c]
+    ws_pts = [p for pi, pvs in enumerate(poly_wv) if glass_flags[pi] and nz_poly[pi] > 0.25 for p in pvs if z_ws_r <= p.z <= z_ws_f]
+    rw_pts = [p for pi, pvs in enumerate(poly_wv) if glass_flags[pi] and nz_poly[pi] < -0.25 for p in pvs if z_rw_b <= p.z <= z_rw_f]
     for pts_win, z_lo_w, z_hi_w, min_nz_sign in ((ws_pts, z_ws_r, z_ws_f, 1), (rw_pts, z_rw_b, z_rw_f, -1)):
         if len(pts_win) < 12:
             continue
@@ -2709,18 +2849,22 @@ def build_car_photoreal(
         "key": f"{vid}_pbr",
     }
 
+    # Glass specks go back to the panel around them: dropped, they left see-through holes in the painted windows
+    for g_list, solid in [(glass_polys, body_polys)] + [(part_glass[k], part_polys[k]) for k in part_glass]:
+        kept = _drop_tiny_poly_islands(g_list, tri_edges, edge_polys, min_tris=10)
+        solid += sorted(set(g_list) - set(kept))
+        g_list[:] = kept
     body_polys = _drop_tiny_poly_islands(body_polys, tri_edges, edge_polys, min_tris=10)
-    glass_polys = _drop_tiny_poly_islands(glass_polys, tri_edges, edge_polys, min_tris=10)
     for k in list(part_polys):
         part_polys[k] = _drop_tiny_poly_islands(part_polys[k], tri_edges, edge_polys, min_tris=10)
-    for k in list(part_glass):
-        part_glass[k] = _drop_tiny_poly_islands(part_glass[k], tri_edges, edge_polys, min_tris=10)
 
     B.parts["body"] = subset_raw_part(f"{vid}_body", body_polys, verts_c, nrms_c, uvs_c, tris_c, mat_spec)
     if glass_polys:
         B.parts["glass"] = subset_raw_part(
             f"{vid}_glass", glass_polys, verts_c, nrms_c, uvs_c, tris_c, None, vert_rgba=_GLASS_VERT_RGBA
         )
+    elif B.parts.get("glass") is not None:
+        B.parts["glass"].F = []  # the drawn placeholder panes would float beside the generated body
 
     for ph in B.pivots:
         pname = ph.name
@@ -2897,6 +3041,18 @@ def build_2w_photoreal(
             if has_spec_basket and (c.y > wf_pos[1] + wf_r * 0.80) and (c.z > wf_pos[2] * 0.35) and (abs(c.z - wf_pos[2]) < 0.34) and (abs(c.x) < 0.26):
                 if abs(c.x) > 0.048 or c.z > wf_pos[2] * 0.66:
                     return True
+        if vid == "bike_giant_atx":
+            # Slices of the AI tyres, larger than ours; between 44 and 58 degrees the seat stay passes through the band
+            for w_p, w_r in ((wf_pos, wf_r), (wr_pos, wr_r)):
+                dr_t = math.hypot(c.y - w_p[1], c.z - w_p[2]) / w_r
+                deg = math.degrees(math.atan2(c.y - w_p[1], (c.z - w_p[2]) * (-1.0 if w_p is wf_pos else 1.0)))
+                if abs(c.x) < 0.06 and 0.98 < dr_t < 1.24 and (w_p is wf_pos and deg < 75.0 and c.z < w_p[2] or w_p is wr_pos and (58.0 < deg < 150.0 or 22.0 < deg < 44.0 and dr_t < 1.14)):
+                    return True
+        if builder_2w == "moped_vintage":
+            # The AI's own front fender behind ours: its wheel sat a little further back than the axle we build
+            dr_m = math.hypot(c.y - wf_pos[1], c.z - wf_pos[2])
+            if abs(c.x) < 0.075 and wf_r < dr_m < wf_r * 1.44 and c.z < wf_pos[2] - wf_r * 0.45 and c.y < wf_pos[1] + wf_r * 1.12:
+                return True
         # Front wheel hub & tire blobs (keep tight X/radius on cub legshields so outer apron wings stay intact)
         fw_x_lim = 0.075 if has_legshield else 0.19
         fw_r_pad = 0.032 if (is_bicycle or has_legshield) else 0.080
@@ -3445,6 +3601,15 @@ def _in_convex(hull: list, x: float, y: float) -> bool:
     return all((bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0.0 for (ax, ay), (bx, by) in zip(hull, hull[1:] + hull[:1]))
 
 
+def _screen_outline(style: dict, H: float) -> list[tuple[float, float]] | None:
+    """Windscreen outline from style["screen"] = (y top, half width there, y bottom, half width there), read off the front
+    sheet as shares of its height: for panes whose colours can't be told from the body's (pale, or tinted like the paint)."""
+    if not style.get("screen"):
+        return None
+    y1, w1, y0, w0 = (float(x) * H for x in style["screen"])
+    return [(-w0, y0), (w0, y0), (w1, y1), (-w1, y1)]
+
+
 def _pane_hulls(flags: list[bool], zones: list, tri_edges, edge_polys) -> dict[str, list]:
     """Convex outline of the largest connected pane per zone; lone spikes (no all-glass neighbourhood) don't stretch it."""
     from mathutils.geometry import convex_hull_2d
@@ -3464,6 +3629,13 @@ def _pane_hulls(flags: list[bool], zones: list, tri_edges, edge_polys) -> dict[s
                     stack.append(q)
         if len(comp) > max(20, len(best.get(zone, ()))):
             best[zone] = comp
+    # A mottled pane has no all-glass neighbourhood: outline all of its specks but the outer few
+    for zone in {z[0] for z, g in zip(zones, flags) if g and z} - best.keys():
+        comp = [pi for pi, g in enumerate(flags) if g and zones[pi] and zones[pi][0] == zone]
+        if len(comp) > 60 and zone == "f":
+            uv = np.array([zones[pi][1:] for pi in comp])
+            lo, hi = np.percentile(uv, (3, 97), axis=0)
+            best[zone] = [pi for pi, p in zip(comp, uv) if (lo <= p).all() and (p <= hi).all()]
     out = {}
     for zone, comp in best.items():
         pts = [Vector(zones[pi][1:]) for pi in comp]
@@ -3597,6 +3769,9 @@ def build_heavy3w_photoreal(
                                 bj += 1
                             z0, z1 = float(edges[bi]), float(edges[bj + 1])
                             cz_c = 0.5 * (z0 + z1)
+                            zt = tire_pts[(tire_pts[:, 2] >= z0) & (tire_pts[:, 2] <= z1), 2]
+                            if (z1 - z0) <= 1.05:  # one tyre: its middle, finer than the bins
+                                cz_c = 0.5 * float(np.percentile(zt, 1) + np.percentile(zt, 99))
                             if 0.40 <= (z1 - z0) <= 1.65 and not (is_bus_hw and abs(cz_c) > 0.325 * L_m):
                                 clusters.append(cz_c)
                             bi = bj + 1
@@ -3604,7 +3779,7 @@ def build_heavy3w_photoreal(
                             bi += 1
                     ai_axles = sorted(clusters, reverse=True)
             if len(ai_axles) == len(spec_zs) and ai_axles:
-                if max(abs(a - s) for a, s in zip(ai_axles, spec_zs)) > 0.22:
+                if max(abs(a - s) for a, s in zip(ai_axles, spec_zs)) > (0.22 if is_bus_hw else 0.05):
                     for w in B.wheels:
                         wz_old = float(w["pos"][2])
                         ax_idx = min(range(len(spec_zs)), key=lambda i: abs(spec_zs[i] - wz_old))
@@ -3652,6 +3827,9 @@ def build_heavy3w_photoreal(
         if len(f_tk) >= 20 and len(r_tk) >= 20:
             zf_tk = max(wf_spec - 0.14, min(wf_spec + 0.14, 0.5 * (float(f_tk[:, 2].min()) + float(f_tk[:, 2].max()))))
             zr_tk = max(wr_spec - 0.14, min(wr_spec + 0.14, float(np.median(r_tk[:, 2]))))
+            on_sheet = _sheet_side_wheels(views_dir, L_m, 0.17)
+            if on_sheet is not None:  # else the sheet's own wheels show next to ours
+                zf_tk, zr_tk = on_sheet[0][0], on_sheet[1][0]
             for w in B.wheels:
                 nz = zf_tk if float(w["pos"][2]) > 0 else zr_tk
                 w["pos"] = (w["pos"][0], w["pos"][1], nz)
@@ -3698,7 +3876,8 @@ def build_heavy3w_photoreal(
                         xh = 0.16 if abs(c.x) > abs(wp[0]) else 0.055
                     else:
                         xh = 0.145 if c.z < -0.20 else 0.095
-                    if abs(c.x - wp[0]) < xh and math.hypot(c.y - wp[1], c.z - wp[2]) < (r + 0.036) and c.y < (wp[1] + r + 0.025):
+                    r_cut = r + (0.036 if abs(wp[0]) > 0.12 else 0.012)  # the rear mudguard hugs its tyre
+                    if abs(c.x - wp[0]) < xh and math.hypot(c.y - wp[1], c.z - wp[2]) < r_cut and c.y < (wp[1] + r + 0.025):
                         return True
             else:
                 for wp, r in wheels:
@@ -3744,6 +3923,8 @@ def build_heavy3w_photoreal(
             is_heavy=is_heavy,
         )
         _wheels_under_fenders()  # the tuck above pulled them in
+    if sp.get("builder") == "trike_xichlo":
+        _add_lost_rear_mudguard(B, hull_verts_tj, _SHEET_FENDER.get(vid, body_hex))
     if "glass" in B.parts:
         B.parts["glass"].F = []
     for ph in B.pivots:
@@ -3796,7 +3977,8 @@ def build_heavy3w_photoreal(
     all_hw_polys = _drop_tiny_poly_islands(list(range(len(poly_wv))), tri_edges_hw, edge_polys_hw, min_tris=10)
     body_polys_hw = all_hw_polys
     glass_polys_hw: list[int] = []
-    if is_heavy:
+    is_cab_trike = sp.get("builder") == "trike_xe_lam"  # Vespa Ape, Lambretta: a cab with a real windscreen
+    if is_heavy or is_cab_trike:
         dbg_tag_hw = debug_sub or vid
         alb_hw_p = MAPS_DIR / dbg_tag_hw / "albedo.png"
         alb_hw = p6.load_rgba(alb_hw_p)[:, :, :3] if alb_hw_p.exists() else None
@@ -3804,34 +3986,47 @@ def build_heavy3w_photoreal(
         is_short_cab = (not is_bus) and (eff_H_hw < 2.68) and (L_m < 5.6)
         zmax_hw = float(full_hi[2])
         front_z_cut = zmax_hw - (0.22 * L_m if is_bus else (0.24 * L_m if is_short_cab else 0.34 * L_m))
-        box_step = None if is_bus else _detect_truck_cargo_box_step(poly_wv, L_m, float(full_lo[2]), zmax_hw)
+        box_step = None if is_bus or is_cab_trike else _detect_truck_cargo_box_step(poly_wv, L_m, float(full_lo[2]), zmax_hw)
         h_cab_lim = box_step[0] if box_step is not None else eff_H_hw
         z_box_front = box_step[1] if box_step is not None else None
+        H_sc = eff_H_hw
         if is_bus:
             yf_lo, yf_hi = eff_H_hw * 0.42, eff_H_hw * 0.79
             ys_lo, ys_hi = eff_H_hw * 0.46, eff_H_hw * 0.84
             side_z_lo = -L_m * 0.44
         elif is_short_cab:
             # Semi-bonnet light pickup trucks (e.g. Kia Frontier): windshield/side glass sit above white hood & door beltline, inside mirrors & headache rack
-            yf_lo, yf_hi = eff_H_hw * 0.655, min(eff_H_hw * 0.855, h_cab_lim * 0.93)
-            ys_lo, ys_hi = eff_H_hw * 0.575, min(eff_H_hw * 0.835, h_cab_lim * 0.91)
+            if box_step is not None:  # Porter with a tall box: windows go by the height of the cab, not of the box
+                H_sc = h_cab_lim
+                yf_lo, yf_hi = H_sc * 0.63, H_sc * 0.95
+            else:
+                yf_lo, yf_hi = eff_H_hw * 0.655, min(eff_H_hw * 0.855, h_cab_lim * 0.93)
+            ys_lo, ys_hi = H_sc * 0.575, min(H_sc * 0.835 if box_step is None else H_sc * 0.92, h_cab_lim * 0.91)
             side_z_lo = zmax_hw - 0.335 * L_m
+            if is_cab_trike:  # the windows sit higher and, with the wheel out in front, further back
+                yf_lo, yf_hi = eff_H_hw * 0.655, eff_H_hw * 0.935
+                ys_lo, ys_hi = (eff_H_hw * 0.665, eff_H_hw * 0.92) if (sp.get("style") or {}).get("flat_bed") else (0.0, 0.0)
+                front_z_cut, side_z_lo = zmax_hw - 0.32 * L_m, zmax_hw - 0.45 * L_m
         else:
             cab_H = min(eff_H_hw, h_cab_lim)
             if box_step is not None:
                 # Clamp tall roof aero fairings so windshield/door glass sills stay around 1.65..2.75m
                 cab_ws_H = min(cab_H, 2.58)
-                yf_lo, yf_hi = cab_ws_H * 0.67, min(cab_H * 0.91, cab_ws_H * 1.07)
+                yf_lo, yf_hi = cab_ws_H * 0.67, cab_H * 0.95  # the dark pane itself sets the edge
                 ys_lo, ys_hi = cab_ws_H * 0.63, min(cab_H * 0.90, cab_ws_H * 1.05)
             else:
-                yf_lo, yf_hi = cab_H * 0.54, cab_H * 0.85
+                yf_lo, yf_hi = cab_H * 0.54, cab_H * 0.95
                 ys_lo, ys_hi = cab_H * 0.54, cab_H * 0.84
             side_z_lo = zmax_hw - 0.38 * L_m
             if z_box_front is not None:
-                front_z_cut = max(front_z_cut, z_box_front + 0.12)
+                front_z_cut = max(front_z_cut, z_box_front + 0.05)
                 side_z_lo = max(side_z_lo, z_box_front + 0.10)
         ih_hw, iw_hw = alb_hw.shape[:2] if alb_hw is not None else (0, 0)
         pane_hulls: dict[str, list] = {}  # truck windscreen / door windows: convex outline of the largest pane
+        screen = _screen_outline(sp.get("style") or {}, eff_H_hw)
+        if screen:
+            pane_hulls["f"] = screen
+            yf_lo, yf_hi = screen[0][1], screen[2][1]
 
         def _classify_glass() -> list[bool]:
             zones: list[tuple[str, float, float] | None] = [None] * len(poly_wv)
@@ -3845,7 +4040,9 @@ def build_heavy3w_photoreal(
                 nx_a = abs(sum(nrms_c[ci][0] for ci in tri_i) / 3.0)
                 nz_a = sum(nrms_c[ci][2] for ci in tri_i) / 3.0
                 fw_lim = hw_h * (0.69 if is_short_cab else 0.88)
-                in_front = (nz_a > 0.48) and (cz > front_z_cut) and (abs(cx) < fw_lim) and (yf_lo <= cy <= yf_hi)
+                if screen:
+                    fw_lim = hw_h
+                in_front = (nz_a > (-1.1 if screen else 0.48)) and (cz > front_z_cut) and (abs(cx) < fw_lim) and (yf_lo <= cy <= yf_hi)
                 if is_bus:
                     in_side = (nx_a > 0.56) and (side_z_lo <= cz <= zmax_hw - 0.10) and (abs(cx) > hw_h * 0.72) and (ys_lo <= cy <= ys_hi)
                 elif is_short_cab:
@@ -3854,7 +4051,7 @@ def build_heavy3w_photoreal(
                         and (side_z_lo <= cz <= zmax_hw - 0.095 * L_m)
                         and (hw_h * 0.56 < abs(cx) < hw_h * 0.91)
                         and (ys_lo <= cy <= ys_hi)
-                        and not ((cz < zmax_hw - 0.212 * L_m) and (cy < eff_H_hw * 0.640))
+                        and not ((cz < zmax_hw - 0.212 * L_m) and (cy < H_sc * 0.640))
                         and not ((cz > zmax_hw - 0.14 * L_m) and (abs(cx) > hw_h * 0.84))
                     )
                 else:
@@ -3869,9 +4066,9 @@ def build_heavy3w_photoreal(
                 if is_short_cab:
                     in_rear_cab = (
                         (nz_a < -0.52)
-                        and (zmax_hw - 0.39 * L_m <= cz <= zmax_hw - 0.24 * L_m)
+                        and (zmax_hw - (0.52 if is_cab_trike else 0.39) * L_m <= cz <= zmax_hw - (0.38 if is_cab_trike else 0.24) * L_m)
                         and (abs(cx) < hw_h * 0.46)
-                        and (eff_H_hw * 0.635 <= cy <= eff_H_hw * 0.820)
+                        and (H_sc * 0.635 <= cy <= H_sc * (0.92 if is_cab_trike else 0.82))
                     )
                 else:
                     in_rear_cab = (
@@ -3883,11 +4080,11 @@ def build_heavy3w_photoreal(
                     )
                 if not (in_front or in_side or in_rear_cab):
                     continue
-                if z_box_front is not None and (cz <= z_box_front + 0.10 or cy >= h_cab_lim - 0.04):
+                if z_box_front is not None and (cz <= z_box_front + (0.05 if in_front else 0.10) or cy >= h_cab_lim - 0.04):
                     continue
-                if not is_bus and (in_front or in_side):
-                    zone = "f" if in_front else ("l" if cx < 0 else "r")
-                    zones[pi] = (zone, cx if in_front else cz, cy)
+                if not is_bus:
+                    zone = "f" if in_front else ("b" if not in_side else ("l" if cx < 0 else "r"))
+                    zones[pi] = (zone, cz if in_side and not in_front else cx, cy)
                     if zone in pane_hulls:
                         raw_g[pi] = _in_convex(pane_hulls[zone], zones[pi][1], cy)
                         continue
@@ -3916,6 +4113,7 @@ def build_heavy3w_photoreal(
                         y_gl_f = cab_ws_g * 0.67 if box_step is not None else cab_H_g * 0.54
                         y_gl_s = cab_ws_g * 0.63 if box_step is not None else cab_H_g * 0.53
                         y_gl_hi = min(cab_H_g * 0.91, cab_ws_g * 1.07) if box_step is not None else cab_H_g * 0.85
+                        y_gl_hi = yf_hi if in_front else y_gl_hi
                         allow_truck_glare = (not is_bus) and (
                             (in_front and (y_gl_f <= cy <= y_gl_hi) and (abs(cx) < hw_h * 0.84) and (nz_a > 0.48) and (sat_g < 0.20) and (lum_g <= 0.72))
                             or ((in_side or in_rear_cab) and (y_gl_s <= cy <= y_gl_hi) and (sat_g < 0.20) and (lum_g <= 0.72))
@@ -3935,10 +4133,14 @@ def build_heavy3w_photoreal(
         if not is_bus:
             edges0, polys0 = _build_spatial_tri_adjacency(verts_c, tris_c)
             pane_hulls.update(_pane_hulls(raw_g, pane_zones, edges0, polys0))
+            no_pane = [(1e9, 1e9), (1e9 + 1, 1e9), (1e9, 1e9 + 1)]
+            pane_hulls.setdefault("b", no_pane)  # dark specks on the cab's back wall are paint, not a window
+            if screen:
+                pane_hulls["f"] = screen
             ws = [x for x, _y in pane_hulls.get("f", ())]
             print(f"  [{vid}] windscreen pane width {(max(ws) - min(ws)) / (2 * hw_h) if ws else 0:.2f} of the cab", flush=True)
-            if ws and max(ws) - min(ws) < 0.9 * hw_h:
-                pane_hulls["f"] = [(1e9, 1e9), (1e9 + 1, 1e9), (1e9, 1e9 + 1)]  # only a dark patch of it: keep the painted screen whole
+            if ws and not screen and max(ws) - min(ws) < 0.9 * hw_h:
+                pane_hulls["f"] = no_pane  # only a dark patch of it: keep the painted screen whole
             raw_g = _classify_glass()
         for _pass in range(3):
             # Refine only the triangles on either side of the window outline: whole ones leave a saw-tooth edge
@@ -3973,7 +4175,7 @@ def build_heavy3w_photoreal(
         body_polys_hw = [pi for pi in all_hw_polys if pi not in g_set_hw]
     B.parts["body"] = subset_raw_part(f"{vid}_body", body_polys_hw, verts_c, nrms_c, uvs_c, tris_c, mat_spec)
     if glass_polys_hw:
-        g_rgba_hw = (0.030, 0.048, 0.072, 0.58) if (is_heavy and (not vid.startswith("bus_") and sp.get("category") != "bus") and eff_H_hw < 2.68 and L_m < 5.6) else _GLASS_VERT_RGBA
+        g_rgba_hw = (0.030, 0.048, 0.072, 0.58) if ((not vid.startswith("bus_") and sp.get("category") != "bus") and eff_H_hw < 2.68 and L_m < 5.6) else _GLASS_VERT_RGBA
         B.parts["glass"] = subset_raw_part(
             f"{vid}_glass", glass_polys_hw, verts_c, nrms_c, uvs_c, tris_c, None, vert_rgba=g_rgba_hw
         )

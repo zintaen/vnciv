@@ -572,6 +572,9 @@
       "yamaha_rxk": "yamaha_rxk.jpg",
       "yamaha_tzm": "yamaha_tzm.jpg",
       "yamaha_yb": "yamaha_yb.jpg"
+    },
+    "wave16": {
+      "car_ford_transit_ambulance": "ford_transit_white_orthographic_6view_clean_1797514151334.jpg"
     }
   },
   "refs": {
@@ -694,6 +697,7 @@
     "car_ford_ranger": "car_ranger_6view_1797376456332.jpg",
     "car_ford_territory": "ford_territory_2024_orthographic_turnaround_1797569346492.jpg",
     "car_ford_transit": "ford_transit_white_orthographic_6view_clean_1797514151334.jpg",
+    "car_ford_transit_ambulance": "ford_transit_white_orthographic_6view_clean_1797514151334.jpg",
     "car_foton_tunland": "foton_tunland_v7_v9_turnaround_1797933829377.jpg",
     "car_haval_h6": "haval_h6_hev_orthographic_sheet_final_1797607155807.jpg",
     "car_honda_accord": "honda_accord_6view_turnaround_1797588105690.jpg",

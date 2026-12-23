@@ -123,7 +123,7 @@ class GLB:
             lo = [min(p[0][i] for p in L) for i in range(3)]
             hi = [max(p[0][i] for p in L) for i in range(3)]
             ctr = [(lo[i] + hi[i]) / 2 for i in range(3)]
-            half = [max((hi[i] - lo[i]) / 2, 1e-4) for i in range(3)]
+            half = [max(1e-4, *((hi[i] - lo[i]) / 2 for i in range(3)))] * 3  # uniform, or the node's scale skews the normals
         index_of, P, N, Cc, U, J, Rm, Lp, remap = {}, [], [], [], [], [], [], [], []
         for k, (pos, nrm, rgba) in enumerate(L):
             q = tuple(_q((pos[i] - ctr[i]) / half[i]) for i in range(3))

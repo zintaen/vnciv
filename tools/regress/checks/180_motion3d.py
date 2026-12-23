@@ -15,6 +15,8 @@ CHECKS = [
     # time with the role-play's build-up and inertia (logic.js footPace, glide TAU 0.083 s); no drawing. Each frame
     # the foot nearer the ground, if it was that foot the frame before and both frames ≤ 2 cm over the idle foot height,
     # adds its horizontal move to the slip. chars.js gaitMix keeps every striding clip in one phase and eases the weights:
+    # a start ends the slide of the stop before it (standing between them, the idle sway decided by its phase whether the
+    # support foot changed: worst 41.6 or, both added up, 45.3 on the same walk).
     # 525 cm over the 41 s (start 20, stop 18-31 per transition: the idle pose settling in), 635 (worst 36) with the sprint clip's
     # run ↔ sprint blend; 829 over 59 s (worst 42) at the paces of 2026-12-23; before it, cross-fades from clip time 0 at the old clip's timeScale: 1012 cm ---
     dict(name="motion3d: the player's gait starts, stops and switches walk / run with planted feet (support-foot slip)",
@@ -27,9 +29,9 @@ CHECKS = [
                               " const plan = [1.5, 1.37, 1.21, 1.13, 1.43, 1.29].flatMap((w) => [[0, 0.6], ['walk', w], ['run', w + 3], ['walk', w * 0.9], [0, 0.6], ['run', w], [0, 0.5]]);"
                               " for (const [want, secs] of plan) for (let i = 0; i < Math.round(secs / dt); i++) {"
                               "  const sp = want ? L.footPace(r, [1.4, 5, 7], want === 'run', v, dt) : (r.v = r.t = 0); v += (sp - v) * (1 - Math.exp(-dt / TAU)); if (v < 0.05 && !want) v = 0;"
-                              "  z += v * dt; o.position.z = z; c.move(v); c.update(dt); S.push([foot('foot_L'), foot('foot_R')]); }"
+                              "  z += v * dt; o.position.z = z; c.move(v); c.update(dt); S.push([foot('foot_L'), foot('foot_R'), v]); }"
                               " const rest = Math.min(S[0][0][1], S[0][1][1]) - y0; let tot = 0, worst = 0, run = 0, last = -1;"
-                              " for (let i = 1; i < S.length; i++) { const a = S[i - 1], b = S[i], f = b[0][1] <= b[1][1] ? 0 : 1, fa = a[0][1] <= a[1][1] ? 0 : 1;"
+                              " for (let i = 1; i < S.length; i++) { const a = S[i - 1], b = S[i]; if (!a[2] && b[2]) last = -1; const f = b[0][1] <= b[1][1] ? 0 : 1, fa = a[0][1] <= a[1][1] ? 0 : 1;"
                               "  if (f === fa && a[f][1] - y0 < rest + 0.02 && b[f][1] - y0 < rest + 0.02) { const d = Math.hypot(b[f][0] - a[f][0], b[f][2] - a[f][2]); tot += d; run = last === f ? run + d : d; worst = Math.max(worst, run); last = f; } else last = -1; }"
                               " return { frames: S.length, slip: +(100 * tot).toFixed(1), worst: +(100 * worst).toFixed(1) }; })()"),
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],

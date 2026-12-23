@@ -683,7 +683,7 @@ export function createLive(S) {
     if (v === "taxi") {
       list = livKey === "ev_cyan" ? ["car_vinfast_vfe34"] : VN_CATALOG_ROSTER.taxi;
     } else if (v === "police") {
-      list = kind === "suv" ? ["car_toyota_fortuner", "car_vinfast_vf8"] : ["car_toyota_vios", "car_mazda_3"];
+      list = kind === "suv" ? ["car_toyota_fortuner", "car_vinfast_vf8"] : ["car_toyota_vios"]; // (white; the Mazda is red)
     } else if (v === "police_moto") {
       list = ["honda_wave_alpha", "honda_vision"];
     } else if (v === "ambulance") {

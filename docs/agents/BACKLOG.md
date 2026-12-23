@@ -307,7 +307,7 @@ Handoff 2026-12-01 (previous session):
   - MEDIUM: surface textures pop in after the loading screen: paving, road and roofs switch on together once all 27 PBR
     files are in (world/materials.js loadTextures; ~2 s on an idle machine, over 6 s on a busy one), the terrain layers
     (ground.js) only after the first z 9 tile (12 s after the loading screen on a busy machine).
-  - MEDIUM -> owner: check 253's street-noon shimmer (ungraded 5.1, limit 5.84) fails with the vivid grade (about 7): it is
+  - MEDIUM -> owner: check 253's street-noon shimmer (ungraded 5.1, limit 5.84) fails with the vivid grade (6.4): it is
     absolute luma, so more contrast raises it; per unit of `sharp` it fell. Two ways out: a new baseline or a weaker grade.
   - LOW: 253's shimmer counts the plants' sway (WIND runs on performance.now, frames are drawn one by one): about 10 %
     more on a busy machine; the clock should stand still for its seven frames.

@@ -155,7 +155,7 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
   try { saved = JSON.parse(store?.getItem(PROBE_KEY) || "null"); } catch { /* none */ }
   const guess = classify({ gpu, memory: nav.deviceMemory, cores: nav.hardwareConcurrency, phone });
   const st = { pref: readPref(pref), why: guess.why, probe: prev?.state().probe ?? (saved?.sig === sig ? saved.ms : null), auto: prev?.state().auto ?? (saved?.sig === sig ? saved.tier : guess.tier) };
-  let mode = null, adapt = null, scale = 1, ao = true, n = 0, base = null, probing = null, last = 0, dead = false;
+  let mode = null, adapt = null, scale = 1, ao = true, n = 0, base = null, probing = null, last = 0, dead = false, due = null;
   const tierOf = () => (st.pref === "auto" ? st.auto : (!explicitPref && st.pref === "real" && isSoftwareGpu(gpu) ? "clean" : st.pref));
   const P = phone ? 1 : 0;
   const gl = (() => { try { return R.getContext?.() || null; } catch { return null; } })();
@@ -206,7 +206,10 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
   if (kitLife) world.kitLife = (...a) => { const r = kitLife(...a); if (mode) sweep(scene, mode === "real"); return r; };
   // every draw: twins in sync, non-blocking GPU timer query (or RAF work timing) for probing and adaptive ladder
   const draw = world.draw;
+  // a new tier or size waits for the next draw and is set before it: sizing the canvas empties it, so set after a draw
+  // it put one black frame on the screen (tools/regress/checks/279_resize3d.py)
   world.draw = (focus) => {
+    const next = due; due = null; next?.();
     const t0 = performance.now();
     ++n;
     if (probing && tq && probing.q.length) {
@@ -235,16 +238,16 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
         freeQueries();
         probing = null; st.probe = Math.round(ms * 10) / 10; st.auto = fromProbe(ms, phone);
         try { store?.setItem(PROBE_KEY, JSON.stringify({ sig, tier: st.auto, ms: st.probe })); } catch { /* private mode */ }
-        start();
+        due = start;
       }
     } else if (adapt) {
       const r = adapt.frame(last ? t0 - last : 0, performance.now() - t0);
-      if (r) { scale = r.scale; ao = r.ao !== false; if (st.pref === "auto") st.auto = r.tier; apply(r.tier); } // (the session keeps a tier it fell to)
+      if (r) due = () => { scale = r.scale; ao = r.ao !== false; if (st.pref === "auto") st.auto = r.tier; apply(r.tier); }; // (the session keeps a tier it fell to)
     }
     last = t0;
   };
   function start() { // (re)start the adaptive ladder on the chosen tier
-    scale = 1; ao = true;
+    scale = 1; ao = true; due = null;
     adapt = new Adapt({ tier: tierOf(), locked: st.pref !== "auto" });
     apply(tierOf());
   }
@@ -258,7 +261,7 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
     set(p) { explicitPref = true; st.pref = readPref(p); probeArmed = false; freeQueries(); probing = null; start(); },
     state: () => ({ ...st, tier: mode, scale, ao, level: adapt?.state.level ?? 0, probing: !!probing, twins: twins.size }),
     /** For measuring: force a tier and scale without the ladder (null = back to the ladder). */
-    force(tier, s = 1) { probeArmed = false; freeQueries(); if (!tier) return start(); adapt = null; probing = null; scale = s; ao = true; apply(tier); },
+    force(tier, s = 1) { probeArmed = false; freeQueries(); if (!tier) return start(); adapt = null; probing = null; due = null; scale = s; ao = true; apply(tier); },
     /** Before the world's dispose: its meshes back on their originals, so disposing them frees the twins too. */
     dispose() {
       dead = true; probeArmed = false; activeReal = null; freeQueries(); probing = null;

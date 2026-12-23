@@ -1912,11 +1912,13 @@ export function createLive(S) {
     const [rx, ry] = riderThrow(v0x, v0y, e.vx - v0x, e.vy - v0y);
     ev.push({ type: "knocked", id, agentId: a.id, kind: info.kind, isBike, x: pk.x, y: pk.y, h: pk.h, vx: rx, vy: ry, speed: e.speed, char: info.riderChar || "man", paints: [info.riderShirt, "#2f3a4f"], hat: info.riderHat });
   }
+  /** Durability a vehicle of m kg loses to one of mo kg met at v m/s (as damage.js resolveVehicleImpact), never down to burning. */
+  const wearOut = (h, v, m, mo) => applyVehicleDamage(h, Math.min(h.hp - h.maxHp * 0.35, Math.max(0, (v - 1.8) * 3.1 * (mo / (m + mo)))), Date.now());
   /** The blow of a "struck" event on the vehicle it names (pk: parked, or just out of the traffic). */
   function dentOther(pk, e) {
     if (!e.at || !BODY[pk.kind] || KINDS[pk.kind]?.watercraft) return;
     const h = (pk.health ||= createVehicleHealth(pk.kind)), { px, py, nx, ny } = e.at;
-    applyVehicleDamage(h, Math.min(h.hp - h.maxHp * 0.35, Math.max(0, (e.speed - 1.8) * 3.1 * (e.m / (e.m + e.mo)))), Date.now()); // (it never burns untended: an empty one is no bomb)
+    wearOut(h, e.speed, e.mo, e.m); // (it never burns untended: an empty one is no bomb)
     if (addHit(h, pk, { px, py, nx: -nx, ny: -ny, v: ownSpeed(e.speed, e.mo, e.m) })) splinter(px, py, 0.6, pk.vx, pk.vy, h);
     if (pk.fallTo && !h.dents?.laid) { layDown(h, pk); (h.dents ||= { rev: 0, hits: [], lamps: {}, glass: {}, lost: {} }).laid = true; }
   }
@@ -1953,7 +1955,7 @@ export function createLive(S) {
         dentOther(p, { at: { px: x - nx * 0.35, py: y - ny * 0.35, nx: -nx, ny: -ny }, speed: v, m: M, mo: T.kg });
       } else throwThing(debris, t, vx, vy);
       k *= M / (M + T.kg);
-      if (own && T.kg > 20) { const sp = v || 1; if (addHit(own.health, own, { px: x - (vx / sp) * 0.1, py: y - (vy / sp) * 0.1, nx: -vx / sp, ny: -vy / sp, v: ownSpeed(v, M, T.kg), narrow: !!T.post })) splinter(x, y, 0.6, vx, vy, own.health); }
+      if (own?.health && T.kg > 20) { const sp = v || 1; wearOut(own.health, v, M, T.kg); if (addHit(own.health, own, { px: x - (vx / sp) * 0.1, py: y - (vy / sp) * 0.1, nx: -vx / sp, ny: -vy / sp, v: ownSpeed(v, M, T.kg), narrow: !!T.post })) splinter(x, y, 0.6, vx, vy, own.health); }
       S.sound?.cue?.(T.kg > 20 && v > 5 ? "crash" : "kick");
     }
     return k;

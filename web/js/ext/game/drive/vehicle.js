@@ -6,7 +6,7 @@ import { pointAt, laneOffset, limitOf, LANE_W } from "./roads.js";
 import { bodyDiscs as bodyAt } from "../world/place.js";
 import { VEHICLE_SPECS, createDriveState, stepDriveDynamics, syncDriveVelocity, resolveWallImpact, integrateVelocityAndYaw } from "./specs.js";
 import { createVehicleHealth, speedScaleOf, resolveVehicleImpact, stepVehicleHealth, MAX_HP_BY_KIND } from "./damage.js";
-import { BODY, TWO_WHEELS, RIDER_KG, RESTITUTION, boxContact, collide, offBumper, riderThrow } from "./crash.js";
+import { BODY, TWO_WHEELS, RIDER_KG, boxContact, collide, offBumper, riderThrow } from "./crash.js";
 
 /** Drivable kinds (G5a draws scooter, underbone, sedan, SUV, bus with wheels as separate nodes + 4 extended VN classes). */
 export const KINDS = {
@@ -100,7 +100,8 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
       c = depth > 0 ? { nx, ny, depth, px: o.x + nx * (o.r || 1), py: o.y + ny * (o.r || 1) } : null;
     }
     if (!c) continue;
-    if (o.down) c = offBumper(c, st, W, o);
+    const light = !!o.movable && TWO_WHEELS.has(o.kind) && !TWO_WHEELS.has(st.kind);
+    if (light) c = offBumper(c, st, W, o);
     const meets = -((st.vx - (o.vx ?? Math.cos(o.h || 0) * (o.v || 0))) * c.nx + (st.vy - (o.vy ?? Math.sin(o.h || 0) * (o.v || 0))) * c.ny);
     const movable = !!o.movable && meets >= (o.minHit || 0), share = !movable ? 1 : oMass === Infinity ? 1 : oMass / (m + oMass);
     st.x += c.nx * c.depth * share; st.y += c.ny * c.depth * share;
@@ -112,7 +113,7 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
       x: o.x, y: o.y, vx: o.vx ?? Math.cos(o.h || 0) * (o.v || 0), vy: o.vy ?? Math.sin(o.h || 0) * (o.v || 0), w: o.w || 0,
       m: oMass, L: o.L || (o.r || 1) * 2, W: o.W || (o.r || 1) * 2,
     };
-    const ox = it.vx, oy = it.vy, closing = o.down ? collide(me, it, c, RESTITUTION, 0.1) : collide(me, it, c); // (paint slides on a bumper)
+    const ox = it.vx, oy = it.vy, closing = light ? collide(me, it, c, 0.05, 0.1) : collide(me, it, c); // (it crumples, its paint slides on the bumper)
     if (closing > 0) {
       st.vx = me.vx; st.vy = me.vy;
       const spin = clamp(me.w, -2.5, 2.5);

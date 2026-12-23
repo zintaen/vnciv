@@ -78,6 +78,8 @@ export function offBumper(c, a, W, o) {
 }
 
 const G = 9.81;
+/** A two-wheeler scraping along on its side (metal, plastic, rubber on asphalt: 0.4–0.7 in crash reconstruction). */
+export const DOWN_MU = 0.55;
 /** Set the body w {kind, x, y, h} moving after a hit that changed its velocity to (vx, vy) and spin to spin; a two-wheeler
  *  pushed hard enough goes down on the side it is pushed to. */
 export function setLoose(w, vx, vy, spin = 0, dv = Math.hypot(vx, vy)) {
@@ -97,10 +99,10 @@ export function stepLoose(w, dt, hit = null) {
   const c = Math.cos(w.h), s = Math.sin(w.h), down = Math.abs(w.fall || 0) > 0.7;
   let f = w.vx * c + w.vy * s, l = -w.vx * s + w.vy * c;
   const drag = (v, mu) => v - Math.sign(v) * Math.min(Math.abs(v), mu * G * dt);
-  if (down) { const v = Math.hypot(f, l), k = v ? drag(v, 0.5) / v : 0; f *= k; l *= k; } else { f = drag(f, 0.3); l = drag(l, 0.75); }
+  if (down) { const v = Math.hypot(f, l), k = v ? drag(v, DOWN_MU) / v : 0; f *= k; l *= k; } else { f = drag(f, 0.3); l = drag(l, 0.75); }
   w.vx = f * c - l * s; w.vy = f * s + l * c;
   const [L, W] = BODY[w.kind] || BODY.sedan;
-  w.w -= Math.sign(w.w) * Math.min(Math.abs(w.w), ((down ? 0.5 : 0.7) * G * 3 * dt) / L);
+  w.w -= Math.sign(w.w) * Math.min(Math.abs(w.w), ((down ? DOWN_MU : 0.7) * G * 3 * dt) / L);
   w.h = Math.atan2(Math.sin(w.h + w.w * dt), Math.cos(w.h + w.w * dt));
   w.v = Math.hypot(w.vx, w.vy); w.mh = Math.atan2(w.vy, w.vx); w._syncV = w.v; w._syncMh = w.mh;
   const h0 = w.h, w0 = w.w;

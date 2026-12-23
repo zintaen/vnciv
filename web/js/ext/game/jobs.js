@@ -124,8 +124,6 @@ export function buildJobOffer(kind, { C = null, cityId = "hn", px = 0, py = 0, n
       id: `job:${sKey}`,
       kind: "xe_om",
       titleKey: "Tech Xe Ôm Ride",
-      startAt: now,
-      deadlineMs: now + 150000,
       pickup,
       dropoff,
       wpIdx: 0,
@@ -148,9 +146,7 @@ export function buildJobOffer(kind, { C = null, cityId = "hn", px = 0, py = 0, n
       kind: "food_delivery",
       titleKey: "Express Food Delivery",
       itemKey: food.key,
-      startAt: now,
-      durationMs,
-      deadlineMs: now + durationMs,
+      durationMs, // (the only job with a time limit, owner 2026-12-23; it runs from accept)
       pickup,
       dropoff,
       wpIdx: 0,
@@ -185,8 +181,6 @@ export function buildJobOffer(kind, { C = null, cityId = "hn", px = 0, py = 0, n
     id: `job:${sKey}`,
     kind: "xichlo_tour",
     titleKey: "Sightseeing Cyclo Tour",
-    startAt: now,
-    deadlineMs: now + 240000,
     pickup,
     dropoff,
     waypoints,
@@ -238,14 +232,12 @@ export function createJobManager({ gs = null, onEvent = null, onUiChange = null 
 
   function accept(offer, { px = 0, py = 0, vehKind = null, now = Date.now() } = {}) {
     if (!offer || !JOB_KINDS.includes(offer.kind)) return null;
-    const durationMs = offer.durationMs || Math.max(60000, (offer.deadlineMs || now + 120000) - (offer.startAt || now));
     job = {
       ...offer,
       pickup: { ...offer.pickup },
       dropoff: { ...offer.dropoff },
       waypoints: offer.waypoints ? offer.waypoints.map((w) => ({ ...w })) : undefined,
-      startAt: now,
-      deadlineMs: now + durationMs,
+      ...(offer.durationMs && { deadlineMs: now + offer.durationMs }),
       wpIdx: 0,
       quality: 100,
       phase: "pickup",
@@ -319,7 +311,7 @@ export function createJobManager({ gs = null, onEvent = null, onUiChange = null 
     if (!job || job.phase === "done" || job.phase === "fail") return [];
     const out = [];
 
-    if (job.kind === "food_delivery" && now >= job.deadlineMs) {
+    if (now >= job.deadlineMs) {
       return failJob("timeout", now);
     }
 
@@ -404,7 +396,7 @@ export function formatJobStatus(job, px = 0, py = 0, now = Date.now()) {
   if (!job || job.phase === "done" || job.phase === "fail") return null;
   const target = currentJobTarget(job);
   const distM = target ? Math.round(Math.hypot(target.x - px, target.y - py)) : 0;
-  const remainingS = Math.max(0, Math.ceil((job.deadlineMs - now) / 1000));
+  const remainingS = job.deadlineMs ? Math.max(0, Math.ceil((job.deadlineMs - now) / 1000)) : null;
   return {
     kind: job.kind,
     titleKey: job.titleKey,

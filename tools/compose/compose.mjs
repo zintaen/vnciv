@@ -177,7 +177,9 @@ function loadOf(name) {
   } catch (e) { if (e.code !== "ENOENT") throw e; return [[], []]; }
 }
 
-const SHARES = [1, 0.5, 0.22, 0.08]; // of LOD0's triangles, LOD0..3 (as tools/lod.py's)
+// of the budget's triangles, LOD0..3 (as tools/lod.py's); vehicles start at half: side by side at 8 m the halves can't be told
+// apart, and every kit triangle costs about 4.5 times its bytes on the way in (tools/perf_heap.py's churn)
+const SHARES = [1, 0.5, 0.22, 0.08], VEH_SHARES = [0.5, 0.3, 0.15, 0.06];
 const [OUT, ...only] = process.argv.slice(2);
 const { MeshoptSimplifier: S } = await import(`file://${process.env.MESHOPT || join(ROOT, "node_modules/meshoptimizer")}/meshopt_simplifier.js`);
 await S.ready;
@@ -190,7 +192,7 @@ for (const [name, spec] of Object.entries(specs)) {
   const by = Map.groupBy(all, key), tris = { v: spec.tris?.veh ?? 4000, w: spec.tris?.wheel ?? 1600, c: spec.tris?.char ?? 2400, p: spec.tris?.p ?? 1000 };
   for (const u of g.userData.used) u.dispose?.(); // (the loader keeps 12 vehicles)
   const budget = (l) => Math.min(l.reduce((q, m) => q + m.I.length / 3, 0), l[0].load ? spec.tris?.load ?? 6000 : l[0].wheel ? Math.max(tris.w, 280 * l.length) : l[0].veh ? (l[0].sheet ? tris.v : 500) : l[0].sheet ? tris.c : tris.p);
-  const levels = SHARES.map((share) => [...by.values()].map((l) => reduce(l, Math.max(24, Math.round(budget(l) * (l[0].load || l[0].wheel ? Math.sqrt(share) : share))), share)).filter((g) => g.idx.length)), groups = levels[0];
+  const levels = (spec.parts.some((p) => p.veh) ? VEH_SHARES : SHARES).map((share) => [...by.values()].map((l) => reduce(l, Math.max(24, Math.round(budget(l) * (l[0].load || l[0].wheel ? Math.sqrt(share) : share))), share)).filter((g) => g.idx.length)), groups = levels[0];
   const panes = all.filter((m) => m.veh && m.glass && m.sheet).flatMap((m) => Array.from({ length: m.I.length / 3 }, (_, t) => [0, 1, 2].map((e) => Array.from(m.UV.subarray(m.I[t * 3 + e] * 2, m.I[t * 3 + e] * 2 + 2)))));
   writeFileSync(join(OUT, `${name}.json`), JSON.stringify({ name, pack: spec.pack, levels, panes }));
   console.log(name, all.reduce((s, x) => s + x.I.length / 3, 0), "→", groups.map((x) => `${x.sheet || "colours"} ${x.idx.length / 3}`).join(", "));

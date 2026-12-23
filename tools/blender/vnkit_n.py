@@ -262,8 +262,9 @@ def _ncol(A, x, y0, z, h, r=0.14, col="wood_lacquer_red", base_col="#d8d0c0", sh
 
 def _ncur_roof(A, w, d, h, y0, over=0.75, curl=0.45, ridge_curl=0.22, band="ngoi_mui_hai", sheet="heritage",
                col="#ffffff", x=0.0, z=0.0, n_x=10, n_z=4, rafters=True, ridge_band="son_thep_frieze",
-               ridge_col="#ffffff", ridge_sheet=None, finial_col="gold_leaf", hp=True, tint=0, hip_wings=True):
-    """Closed quad-only Vietnamese curved tiled roof (continuous UVs, exposed rafters, ridge & upturned đao corners)."""
+               ridge_col="#ffffff", ridge_sheet=None, finial_col="gold_leaf", hp=True, tint=0, hip_wings=True, ends=None):
+    """ends: the walls under the two gables (house width, wall depth, wall centre z, wall top y, colour, band, sheet[, tint]).
+    Closed quad-only Vietnamese curved tiled roof (continuous UVs, exposed rafters, ridge & upturned đao corners)."""
     W_tot = w + 2.0 * over
     hd = d / 2.0 + over
     tk = 0.11
@@ -339,19 +340,29 @@ def _ncur_roof(A, w, d, h, y0, over=0.75, curl=0.45, ridge_curl=0.22, band="ngoi
 
     _add_quad_uv(A, V, F, fuv, col, band, sheet, tint=tint)
 
+    if ends:
+        gw, gd, gz, gy, gcol, gband, gsheet, *gt = ends
+        zs = [z + iz / n_z * hd for iz in range(-n_z, n_z + 1)]
+        zs = sorted({max(gz - gd / 2, min(gz + gd / 2, q)) for q in zs} | {gz - gd / 2, gz + gd / 2})
+        for s in (-1, 1):
+            under = lambda q: roof_y(s * gw / W_tot, abs(q - z) / hd) - tk + 0.03  # noqa: E731
+            A.add_trim(gable_end(x + s * (gw / 2 - 0.07), zs, gy, under), gcol, {"band": gband, "sheet": gsheet}, tint=(gt or [0])[0])
+
     # Exposed timber rafters & eave fascia under the roof
     if rafters:
         nr = max(5, int(W_tot / 0.55))
-        slope_ang = atan2(h, hd) * 0.88
-        rlen = hypot(hd * 0.96, h * 0.92)
         for i in range(nr + 1):
             rx = x - W_tot / 2 + 0.12 + (W_tot - 0.24) * i / nr
             sx = (rx - x) / (W_tot / 2.0)
-            y_mid = (roof_y(sx, 0.1) + roof_y(sx, 0.95)) * 0.5 - tk - 0.02
+            (ya, za), (yb, zb) = ((roof_y(sx, t) - tk - 0.045, t * hd) for t in (0.5, 0.97))  # (the part seen under the eave; it follows the curve)
             for sz in (-1, 1):
-                A.add(box(0.055, 0.06, rlen), "wood_dark", M(rx, y_mid, z + sz * hd * 0.48, sz * slope_ang, 0, 0))
-        for sz in (-1, 1):
-            _nt(A, W_tot + 0.04, 0.08, 0.06, x, y0 - tk * 0.7, z + sz * (hd - 0.02), "#d8b494", "go_lim", "heritage")
+                A.add(box(0.055, 0.06, hypot(zb - za, yb - ya)), "wood_dark", M(rx, (ya + yb) / 2, z + sz * (za + zb) / 2, sz * atan2(ya - yb, zb - za), 0, 0))
+        for ix in range(n_x):
+            s0, s1 = -1.0 + 2.0 * ix / n_x, -1.0 + 2.0 * (ix + 1) / n_x
+            y_0, y_1, wx = roof_y(s0, 1.0), roof_y(s1, 1.0), W_tot / n_x
+            for sz in (-1, 1):
+                A.add_trim(box(hypot(wx, y_1 - y_0) + 0.02, 0.08, 0.06), "#d8b494", {"band": "go_lim", "sheet": "heritage"},
+                           M(x + (s0 + s1) * W_tot / 4, (y_0 + y_1) / 2 - tk - 0.03, z + sz * (hd - 0.03), 0, 0, atan2(y_1 - y_0, wx)))
 
     # Ornate ridge beam (bờ nóc) following ridge_curl
     for ix in range(n_x):
@@ -440,10 +451,10 @@ def pagoda_gate_hall(A):
     for sx in (-1, 1):
         _nt(A, 0.06, 0.9, 1.1, sx * 3.42, 1.4, -0.15, "#ffffff", "bong_gio_co", "indochine")
     # Two-tier curved Vietnamese tiled roof with cổ diêm clerestory
-    _ncur_roof(A, 7.0, 4.4, 1.65, 3.33, over=0.90, curl=0.52, ridge_curl=0.22, band="ngoi_mui_hai", sheet="heritage", n_x=8, n_z=3)
+    _ncur_roof(A, 7.0, 4.4, 1.65, 3.33, over=0.90, curl=0.52, ridge_curl=0.22, band="ngoi_mui_hai", sheet="heritage", n_x=8, n_z=3, ends=(6.8, 4.1, -0.15, 3.31, "#e8c870", "vua_voi_reu", "heritage"))
     _nt(A, 4.6, 0.65, 3.1, 0, 4.65, -0.1, "#e8c870", "vua_voi_reu", "heritage")
     _nt(A, 4.4, 0.42, 3.16, 0, 4.76, -0.1, "#ffffff", "bong_gio_co", "indochine")
-    _ncur_roof(A, 4.5, 3.0, 1.25, 5.25, over=0.72, curl=0.45, ridge_curl=0.28, band="ngoi_mui_hai", sheet="heritage", n_x=8, n_z=3)
+    _ncur_roof(A, 4.5, 3.0, 1.25, 5.25, over=0.72, curl=0.45, ridge_curl=0.28, band="ngoi_mui_hai", sheet="heritage", n_x=8, n_z=3, ends=(4.6, 3.1, -0.1, 5.28, "#e8c870", "vua_voi_reu", "heritage"))
     A.add(lathe([(0.24, 0), (0.16, 0.14), (0.26, 0.32), (0.12, 0.52), (0.0, 0.72)], 10), "gold_leaf", M(0, 6.62, -0.1))
     # Tam quan 3-bay entrance gate at z=5.2
     _nplinth(A, 4.4, 1.3, 0.30, 0.0, 5.2)
@@ -480,7 +491,7 @@ def pagoda_small(A):
     _nt(A, 1.35, 0.38, 0.06, 0, 2.24, 1.44, "#ffffff", "son_thep_frieze", "heritage", bev=0.01)
     for sx in (-1, 1):
         _nt(A, 0.65, 0.72, 0.06, sx * 1.32, 1.25, 1.42, "#ffffff", "bong_gio_co", "indochine")
-    _ncur_roof(A, 4.2, 3.0, 1.38, 2.73, over=0.74, curl=0.42, ridge_curl=0.20, band="ngoi_mui_hai", sheet="heritage", n_x=10, n_z=4)
+    _ncur_roof(A, 4.2, 3.0, 1.38, 2.73, over=0.74, curl=0.42, ridge_curl=0.20, band="ngoi_mui_hai", sheet="heritage", n_x=10, n_z=4, ends=(4.1, 2.9, -0.05, 2.71, "#e8c870", "vua_voi_reu", "heritage"))
     A.add(lathe([(0.18, 0), (0.12, 0.12), (0.20, 0.26), (0.08, 0.42), (0.0, 0.56)], 10), "gold_leaf", M(0, 4.25, 0))
     for sx in (-1, 1):
         _nt(A, 0.32, 0.65, 0.32, sx * 2.15, 0.28, 1.72, "#d8d0c0", "be_da_cham", "heritage", bev=0.012)
@@ -517,7 +528,7 @@ def khmer_vihara(A):
             _nt(A, w + 0.1, 0.38, d + 0.1, 0, y - 0.32, 0, "#ffffff", "phu_dieu_khmer_band", "highland")
         _ncur_roof(A, w, d, rh, y, over=0.68, curl=0.0, ridge_curl=0.14, band="ngoi_khmer", sheet="highland",
                    col="#ffffff" if i != 1 else "#e8b49c", n_x=8, n_z=3, rafters=(i == 0),
-                   ridge_band="phu_dieu_khmer_band", hip_wings=False)
+                   ridge_band="phu_dieu_khmer_band", hip_wings=False, ends=(w, d, 0.0, y - 0.02, "#ffffff", "phu_dieu_khmer", "highland"))
         for sx in (-1, 1):
             for sz in (-1, 1):
                 px, pz = sx * (w / 2 + 0.58), sz * (d / 2 + 0.58)
@@ -592,7 +603,7 @@ def dinh_hall(A):
     _nt(A, 2.4, 0.52, 0.08, 0, 2.52, 2.48, "#ffffff", "son_thep_frieze", "heritage", bev=0.01)
     # Massive sweeping dinh roof in weathered yin-yang clay tiles
     _ncur_roof(A, 8.6, 4.6, 2.65, 2.95, over=1.32, curl=0.62, ridge_curl=0.35, band="ngoi_am_duong", sheet="heritage",
-               col="#a67c68", n_x=12, n_z=5, ridge_band="be_da_cham", ridge_col="#c8bdb0", finial_col="wood_dark")
+               col="#a67c68", n_x=12, n_z=5, ridge_band="be_da_cham", ridge_col="#c8bdb0", finial_col="wood_dark", ends=(8.4, 4.2, -0.2, 2.94, "#c8a080", "go_lim", "heritage"))
     # Lưỡng long chầu nguyệt central solar disc ornament on ridge
     A.add(cyl(0.28, 0.28, 0.10, 12), "gold_leaf", M(0, 5.88, 0, pi / 2, 0, 0))
 
@@ -611,9 +622,9 @@ def temple_hall(A):
     for sx in (-1, 1):
         _nt(A, 0.72, 0.72, 0.06, sx * 1.62, 1.55, 1.37, "#ffffff", "bong_gio_co", "indochine")
     # Double-tier curved roof + cổ diêm clerestory
-    _ncur_roof(A, 5.0, 4.0, 1.60, 3.08, over=0.88, curl=0.48, ridge_curl=0.22, band="ngoi_mui_hai", sheet="heritage", z=-0.6)
+    _ncur_roof(A, 5.0, 4.0, 1.60, 3.08, over=0.88, curl=0.48, ridge_curl=0.22, band="ngoi_mui_hai", sheet="heritage", z=-0.6, ends=(5.0, 3.9, -0.6, 3.06, "#c9482e", "vua_voi_reu", "heritage"))
     _nt(A, 3.3, 0.58, 2.8, 0, 4.35, -0.6, "#c9482e", "vua_voi_reu", "heritage")
-    _ncur_roof(A, 3.2, 2.8, 1.25, 4.92, over=0.70, curl=0.44, ridge_curl=0.26, band="ngoi_mui_hai", sheet="heritage", z=-0.6)
+    _ncur_roof(A, 3.2, 2.8, 1.25, 4.92, over=0.70, curl=0.44, ridge_curl=0.26, band="ngoi_mui_hai", sheet="heritage", z=-0.6, ends=(3.3, 2.8, -0.6, 4.91, "#c9482e", "vua_voi_reu", "heritage"))
     A.add(lathe([(0.20, 0), (0.14, 0.15), (0.22, 0.30), (0.08, 0.48), (0.0, 0.65)], 10), "gold_leaf", M(0, 6.26, -0.6))
     # Twin front nghi môn / trụ biểu gate pillars (x=±2.3, z=2.9)
     for x in (-2.3, 2.3):
@@ -644,7 +655,7 @@ def shrine_small(A):
     for sx in (-0.36, 0.36):
         _nt(A, 0.10, 0.30, 0.10, sx, 0.32, 1.02, "#d8d0c0", "be_da_cham", "heritage", bev=0.01)
     A.add(lathe([(0.12, 0), (0.09, 0.12), (0.14, 0.22), (0.0, 0.24)], 10), "bronze", M(0, 0.72, 1.02))
-    _ncur_roof(A, 2.0, 1.6, 0.90, 1.90, over=0.52, curl=0.30, ridge_curl=0.14, band="ngoi_mui_hai", sheet="heritage", n_x=10, n_z=4)
+    _ncur_roof(A, 2.0, 1.6, 0.90, 1.90, over=0.52, curl=0.30, ridge_curl=0.14, band="ngoi_mui_hai", sheet="heritage", n_x=10, n_z=4, ends=(2.0, 1.6, 0.0, 1.88, "#c9482e", "vua_voi_reu", "heritage"))
     A.add(lathe([(0.13, 0), (0.09, 0.10), (0.14, 0.20), (0.05, 0.32), (0.0, 0.42)], 10), "brass", M(0, 2.92, 0))
 
 
@@ -688,10 +699,10 @@ def assembly_hall(A):
         A.add(cyl(0.08, 0.08, 0.06, 8), "brass", M(lx, 2.62, 2.48))
     # Two-tier green glazed yin-yang tile roofs with ornate gilded ridge
     _ncur_roof(A, 6.0, 4.0, 1.75, 3.30, over=0.98, curl=0.68, ridge_curl=0.30, band="ngoi_am_duong", sheet="heritage",
-               col="#3f9a6e", ridge_band="son_thep_frieze", ridge_col="#ffffff", finial_col="gold_leaf")
+               col="#3f9a6e", ridge_band="son_thep_frieze", ridge_col="#ffffff", finial_col="gold_leaf", ends=(6.0, 4.0, 0.0, 3.28, "#b8322a", "vua_voi_reu", "heritage"))
     _nt(A, 3.7, 0.62, 2.7, 0, 4.72, 0, "#b8322a", "vua_voi_reu", "heritage")
     _ncur_roof(A, 3.6, 2.6, 1.30, 5.10, over=0.78, curl=0.58, ridge_curl=0.32, band="ngoi_am_duong", sheet="heritage",
-               col="#3f9a6e", ridge_band="son_thep_frieze", ridge_col="#ffffff", finial_col="gold_leaf")
+               col="#3f9a6e", ridge_band="son_thep_frieze", ridge_col="#ffffff", finial_col="gold_leaf", ends=(3.7, 2.7, 0.0, 5.32, "#b8322a", "vua_voi_reu", "heritage"))
     A.add(lathe([(0.22, 0), (0.16, 0.16), (0.24, 0.30), (0.10, 0.48), (0.0, 0.65)], 10), "gold_leaf", M(0, 6.52, 0))
 
 
@@ -993,7 +1004,8 @@ def royal_tomb(A):
     _nt(A, 1.25, 0.32, 0.68, 0, 0.74, 0.15, "#8a8678", "be_da_cham", "heritage", bev=0.02)
     _nm(A, 0.92, 1.92, 0.24, 0, 1.06, 0.15, "steel_dark", bev=0.02)
     _ncur_roof(A, 3.6, 2.8, 1.15, 2.90, over=0.55, curl=0.35, ridge_curl=0.18, band="ngoi_am_duong", sheet="heritage",
-               col="#d9a628", z=0.15, n_x=8, n_z=3, ridge_band="son_thep_frieze", finial_col="gold_leaf")
+               col="#d9a628", z=0.15, n_x=8, n_z=3, ridge_band="son_thep_frieze", finial_col="gold_leaf",
+               ends=(3.5, 1.8, 0.15, 2.88, "#d88a78", "go_lim", "heritage"))
     A.add(lathe([(0.16, 0), (0.12, 0.14), (0.18, 0.26), (0.0, 0.42)], 8), "gold_leaf", M(0, 4.20, 0.15))
     # Stone mandarin statues & horses in honour court
     for x in (-2.0, 2.0):
@@ -1080,7 +1092,7 @@ def old_house(A):
         _nwin_arch(A, sx * 1.62, 1.05, 1.60, 0.65, 0.95, recess=0.10, shutters=True)
     # Hipped weathered tile roof with rafters & ridge cap
     _ncur_roof(A, 5.2, 3.4, 1.55, 2.80, over=0.88, curl=0.22, ridge_curl=0.10, band="ngoi_ta_reu", sheet="indochine",
-               ridge_band="be_da_cham", ridge_sheet="heritage", ridge_col="#c8c0b0", finial_col="wood_dark")
+               ridge_band="be_da_cham", ridge_sheet="heritage", ridge_col="#c8c0b0", finial_col="wood_dark", ends=(5.2, 3.3, -0.05, 2.78, "#e2c8ad", "go_lim", "heritage"))
 
 
 # ======================================================== craft stations ================================================

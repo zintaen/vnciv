@@ -905,7 +905,10 @@ function build(m, one = false) {
   N.colorNode = Fn((_, builder) => {
     let c;
     const pCol = getPaints(builder);
-    if (pCol) {
+    if (pCol && g.paintMap && m.map && builder.hasGeometryAttribute("uv")) { // (the albedo's alpha: how much of the paint a texel takes; tools/compose/fleet.py)
+      const t = texSample(() => m.map, uv(), "map");
+      c = t.rgb.mul(mix(vec3(1), pCol, t.a)).toVar();
+    } else if (pCol) {
       c = pCol.toVar();
     } else {
       c = vec3(uniform(m.color)).toVar();
@@ -920,7 +923,7 @@ function build(m, one = false) {
       const signUv = uv().mul(sgR.zw).add(sgR.xy);
       const signFace = step(0.5, attribute("aFace", "float"));
       c.mulAssign(mix(vec3(1), texSample(() => m.map, signUv, "map").rgb, signFace));
-    } else if (m.map && !g.imp && !g.hair && builder.hasGeometryAttribute("uv")) {
+    } else if (m.map && !g.imp && !g.hair && !(pCol && g.paintMap) && builder.hasGeometryAttribute("uv")) {
       c.mulAssign(texSample(() => m.map, uv(), "map").rgb);
     } else if (g.wind && !g.imp && builder.hasGeometryAttribute("uv")) {
       // Foliage atlas may load lazily via texOf("fol")

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "nhaong.glb.gz",
-  "bytes": 65671,
-  "glb_bytes": 314132,
+  "bytes": 92732,
+  "glb_bytes": 442332,
   "assets": [
    "no_shop",
    "no_floor",
@@ -47,8 +47,8 @@
     0.0,
     -0.28
    ],
-   "verts": 942,
-   "tris": 696,
+   "verts": 1682,
+   "tris": 928,
    "tint": [
     1
    ],
@@ -67,8 +67,8 @@
     0.0,
     -0.28
    ],
-   "verts": 824,
-   "tris": 576,
+   "verts": 1482,
+   "tris": 788,
    "tint": [
     1
    ],
@@ -119,7 +119,7 @@
    "pack": "nhaong",
    "size": [
     4.04,
-    2.78,
+    2.69,
     4.04
    ],
    "min": [
@@ -127,8 +127,8 @@
     0.0,
     -2.02
    ],
-   "verts": 993,
-   "tris": 894,
+   "verts": 2387,
+   "tris": 1338,
    "tint": [
     1
    ],
@@ -190,7 +190,7 @@
      "file": "nhaong.glb.gz",
      "tris": 716,
      "verts": 1432,
-     "bytes": 65671,
+     "bytes": 92732,
      "screen": 0.25
     },
     {
@@ -198,7 +198,7 @@
      "file": "lod/nhaong-l1.glb.gz",
      "tris": 358,
      "verts": 766,
-     "bytes": 62660,
+     "bytes": 87936,
      "screen": 0.1
     },
     {
@@ -206,7 +206,7 @@
      "file": "lod/nhaong-l2.glb.gz",
      "tris": 300,
      "verts": 647,
-     "bytes": 25913,
+     "bytes": 26221,
      "screen": 0.04
     }
    ]
@@ -220,18 +220,10 @@
     {
      "level": 0,
      "file": "nhaong.glb.gz",
-     "tris": 696,
-     "verts": 942,
-     "bytes": 65671,
+     "tris": 928,
+     "verts": 1682,
+     "bytes": 92732,
      "screen": 0.25
-    },
-    {
-     "level": 1,
-     "file": "lod/nhaong-l1.glb.gz",
-     "tris": 372,
-     "verts": 746,
-     "bytes": 62660,
-     "screen": 0.1
     }
    ]
   },
@@ -244,18 +236,34 @@
     {
      "level": 0,
      "file": "nhaong.glb.gz",
-     "tris": 576,
-     "verts": 824,
-     "bytes": 65671,
+     "tris": 788,
+     "verts": 1482,
+     "bytes": 92732,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nhaong-l1.glb.gz",
-     "tris": 336,
-     "verts": 663,
-     "bytes": 62660,
+     "tris": 744,
+     "verts": 1392,
+     "bytes": 87936,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nhaong-l2.glb.gz",
+     "tris": 276,
+     "verts": 570,
+     "bytes": 26221,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nhaong-l3.glb.gz",
+     "tris": 252,
+     "verts": 556,
+     "bytes": 12580,
+     "screen": 0
     }
    ]
   },
@@ -270,7 +278,7 @@
      "file": "nhaong.glb.gz",
      "tris": 188,
      "verts": 379,
-     "bytes": 65671,
+     "bytes": 92732,
      "screen": 0.25
     },
     {
@@ -278,7 +286,7 @@
      "file": "lod/nhaong-l1.glb.gz",
      "tris": 108,
      "verts": 230,
-     "bytes": 62660,
+     "bytes": 87936,
      "screen": 0.1
     }
    ]
@@ -294,7 +302,7 @@
      "file": "nhaong.glb.gz",
      "tris": 140,
      "verts": 270,
-     "bytes": 65671,
+     "bytes": 92732,
      "screen": 0.25
     },
     {
@@ -302,7 +310,7 @@
      "file": "lod/nhaong-l1.glb.gz",
      "tris": 120,
      "verts": 242,
-     "bytes": 62660,
+     "bytes": 87936,
      "screen": 0.1
     }
    ]
@@ -311,31 +319,39 @@
    "pack": "nhaong",
    "kind": "kit",
    "class": "building",
-   "radius": 3.151,
+   "radius": 3.132,
    "lods": [
     {
      "level": 0,
      "file": "nhaong.glb.gz",
-     "tris": 894,
-     "verts": 993,
-     "bytes": 65671,
+     "tris": 1338,
+     "verts": 2387,
+     "bytes": 92732,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nhaong-l1.glb.gz",
-     "tris": 446,
-     "verts": 796,
-     "bytes": 62660,
+     "tris": 1310,
+     "verts": 2331,
+     "bytes": 87936,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/nhaong-l2.glb.gz",
-     "tris": 408,
-     "verts": 741,
-     "bytes": 25913,
+     "tris": 276,
+     "verts": 558,
+     "bytes": 26221,
      "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nhaong-l3.glb.gz",
+     "tris": 240,
+     "verts": 479,
+     "bytes": 12580,
+     "screen": 0
     }
    ]
   },
@@ -350,7 +366,7 @@
      "file": "nhaong.glb.gz",
      "tris": 372,
      "verts": 660,
-     "bytes": 65671,
+     "bytes": 92732,
      "screen": 0.25
     },
     {
@@ -358,7 +374,7 @@
      "file": "lod/nhaong-l1.glb.gz",
      "tris": 186,
      "verts": 433,
-     "bytes": 62660,
+     "bytes": 87936,
      "screen": 0.1
     },
     {
@@ -366,7 +382,7 @@
      "file": "lod/nhaong-l2.glb.gz",
      "tris": 156,
      "verts": 358,
-     "bytes": 25913,
+     "bytes": 26221,
      "screen": 0.04
     }
    ]
@@ -382,7 +398,7 @@
      "file": "nhaong.glb.gz",
      "tris": 540,
      "verts": 696,
-     "bytes": 65671,
+     "bytes": 92732,
      "screen": 0.25
     },
     {
@@ -390,7 +406,7 @@
      "file": "lod/nhaong-l1.glb.gz",
      "tris": 300,
      "verts": 628,
-     "bytes": 62660,
+     "bytes": 87936,
      "screen": 0.1
     }
    ]

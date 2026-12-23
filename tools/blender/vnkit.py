@@ -18,7 +18,7 @@ from math import pi, sin, cos, atan2, hypot
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vnkit_lib import Asset, M, lathe, cyl, cone, sphere, capsule, box, loft, sweep, prism, gable, hip, ico, trim_glb_resources  # noqa: E402
+from vnkit_lib import Asset, M, lathe, cyl, cone, sphere, capsule, box, loft, sweep, prism, gable, gable_end, bush, bloom, hip, ico, trim_glb_resources  # noqa: E402
 from glb import write_glb  # noqa: E402
 from vnkit_mh import mh_figure, mh_rider, mh_pillion  # noqa: E402
 
@@ -44,14 +44,8 @@ def blob(r, seg=6, rings=4):
 
 
 def crown(A, rnd, cx, cy, cz, rx, ry, rz, n, greens, rmin=0.45, rmax=0.7, squash=0.8):
-    """n soft leaf blobs inside an ellipsoid (varied greens)."""
-    for _ in range(n):
-        while True:
-            u, v, w = rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)
-            if u * u + v * v + w * w <= 1:
-                break
-        r = min(rx, rz) * rnd.uniform(rmin, rmax)
-        A.add(blob(r), rnd.choice(greens), M(cx + u * rx * 0.75, cy + v * ry * 0.7, cz + w * rz * 0.75, 0, rnd.uniform(0, 6.28), 0, 1, squash, 1))
+    """A leafy crown in an ellipsoid (varied greens; rmin, rmax, squash: of the balls it was once made of)."""
+    bush(A, rnd, (cx, cy, cz), (rx, ry, rz), 14 * n, greens)
 
 
 # ======================================================== trees =========================================================
@@ -1590,11 +1584,9 @@ def planter_box(A):
     A.add(box(1.02, 0.04, 0.30), "stone", M(0, 0.23, 0), bev=0.008)
     A.add(box(0.92, 0.02, 0.22), "#3a2a1c", M(0, 0.245, 0))
     rnd = random.Random(12)
-    for i in range(6):
-        x = -0.4 + i * 0.16
-        A.add(cyl(0.01, 0.014, 0.12, 5), "wood_dark", M(x, 0.28, 0))
-        A.add(blob(0.115, 6, 4), rnd.choice(LEAF), M(x, 0.34, 0, 0, i, 0, 1, 0.8, 1))
-        A.add(sphere(0.045, 5, 4), rnd.choice(["#e74c3c", "#f1c40f", "#e84393", "#ffffff"]), M(x + 0.03, 0.43, 0.06))
+    bush(A, rnd, (0, 0.33, 0), (0.46, 0.13, 0.15), 90, LEAF, 0.1)
+    for i in range(14):  # small open flowers over the leaves
+        bloom(A, rnd, (rnd.uniform(-0.42, 0.42), rnd.uniform(0.40, 0.47), rnd.uniform(-0.09, 0.09)), 0.07, rnd.choice(["#e74c3c", "#f1c40f", "#e84393", "#ffffff"]))
 
 
 @asset("sign_frame_v", "props", wear=0.25, note="biển dọc: a vertical backlit signboard (paint A) in a dark steel box frame with mounting brackets; no text")

@@ -156,13 +156,13 @@ function pickRoadsideSpot(S, seedX, seedY, avoid = null, minSep = 55) {
 export function resolveCityHubs(S) {
   const sx = S.C?.start?.x ?? S.px ?? 0;
   const sy = S.C?.start?.y ?? S.py ?? 0;
-  const at = { x: sx, y: sy };
+  const at = { x: sx, y: sy }; // (the start spot: nothing is built round a player who enters)
   const hSpot = siteOf(S, "hospital", sx + 78, sy + 68, [at], 25);
   const sSpot = siteOf(S, "station", sx - 78, sy - 68, [hSpot, at], 40);
   const pSpot = siteOf(S, "phoShop", sx + 28, sy - 24, [hSpot, sSpot, at], 22);
-  const rSpot = siteOf(S, "repairShop", sx - 36, sy + 32, [hSpot, sSpot, pSpot], 22);
-  const tSpot = siteOf(S, "tailorShop", sx + 42, sy + 24, [hSpot, sSpot, pSpot, rSpot], 22);
-  const cSpot = siteOf(S, "cycloStand", sx - 20, sy - 38, [hSpot, sSpot, pSpot, rSpot, tSpot], 18);
+  const rSpot = siteOf(S, "repairShop", sx - 36, sy + 32, [hSpot, sSpot, pSpot, at], 22);
+  const tSpot = siteOf(S, "tailorShop", sx + 42, sy + 24, [hSpot, sSpot, pSpot, rSpot, at], 22);
+  const cSpot = siteOf(S, "cycloStand", sx - 20, sy - 38, [hSpot, sSpot, pSpot, rSpot, tSpot, at], 18);
   const [bx, bz] = PLACES.hospital.bay, [cx, cz, turn] = PLACES.phoShop.seat;
   return {
     hospital: { ...hSpot, name: "Trạm Y Tế · Cấp Cứu 115", ambulance: { ...toScene(hSpot, bx, bz), h: hSpot.yaw - Math.PI / 2 } },

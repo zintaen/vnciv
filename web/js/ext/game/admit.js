@@ -13,7 +13,7 @@ const state = (o, m) => `${m.blending}${m.transparent ? 1 : 0}${m.colorWrite ? 1
  * @param {import("three").WebGLRenderer} renderer
  * @param {import("three").Scene} scene
  * @returns {{hold(camera, target, many?: number): number, release(): void}} hold: before a draw into target; how many
- *   meshes it leaves out. release: after the draw.
+ *   meshes it leaves out for now. release: after the draw.
  */
 export function createAdmit(renderer, scene, now = () => performance.now()) {
   const gl = renderer.getContext();
@@ -21,6 +21,7 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
   const since = new WeakMap(); // mesh → left out since (in play)
   const programs = new Map(); // material, mesh kind and vertex layout → its program (null: it could not be asked for)
   const drawn = new Set(); // the pipelines drawn once
+  const bad = new Map(); // program → whether it failed to link: it draws nothing but warnings, so its mesh stays out
   const held = [], bare = [], list = []; // this draw's: [mesh, layer mask] left out; the let-in ones, drawn wherever they are; the new ones
   let fence = null, fenceT = 0, letIn = false; // the GPU's mark after the last draw that let something in: the next waits until it is past it
   const find = (o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material && !(o.isInstancedMesh && !o.count) && seen.get(o) !== o.material) list.push(o); };
@@ -37,6 +38,15 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
     }
     return p;
   };
+  const failed = (p) => {
+    let b = bad.get(p);
+    if (b === undefined) {
+      bad.set(p, b = !gl.getProgramParameter(p.program, gl.LINK_STATUS));
+      if (b && renderer.debug.onShaderError) renderer.debug.onShaderError(gl, p.program, p.vertexShader, p.fragmentShader);
+      else if (b) console.error("game: shader", p.name, gl.getProgramInfoLog(p.program), gl.getShaderInfoLog(p.vertexShader), gl.getShaderInfoLog(p.fragmentShader));
+    }
+    return b;
+  };
   return {
     hold(camera, target, many = 1) {
       list.length = 0;
@@ -46,24 +56,31 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
       if (fence && play) {
         if (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED || t0 - fenceT > 2000) { gl.deleteSync(fence); fence = null; } else many = 0;
       }
+      let left = 0;
       renderer.setRenderTarget(target);
       for (const o of list) {
         const late = play && t0 - (since.get(o) ?? t0) > LIMIT_MS;
-        let ok = true;
+        let ok = true, out = false;
         const news = [];
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           if (!m) continue;
           const st = state(o, m), k = `${m.uuid}|${m.version}|${st}`, p = late ? programs.get(k) : ask(o, m, k, t0, camera);
           if (!late && (p === undefined || (p && !p.isReady()))) { ok = false; continue; }
           const d = `${p?.id}|${st}`;
-          if (p && !drawn.has(d)) news.push(d);
+          if (bad.get(p)) out = true;
+          else if (p && !drawn.has(d)) news.push([d, p]);
         }
         if (news.length && many <= 0 && !late) ok = false;
-        if (!ok) { if (play && !since.has(o)) since.set(o, t0); held.push([o, o.layers.mask]); o.layers.mask = 0; continue; }
+        if (ok) for (const [, p] of news) if (p.isReady() && failed(p)) out = true; // (asked as it is let in, not before: the answer waits for the GPU)
+        if (!ok || out) {
+          if (play && !since.has(o)) since.set(o, t0);
+          if (!ok) left++;
+          held.push([o, o.layers.mask]); o.layers.mask = 0; continue;
+        }
         seen.set(o, o.material); since.delete(o);
         if (!news.length) continue;
         many--; letIn = true;
-        for (const d of news) drawn.add(d);
+        for (const [d] of news) drawn.add(d);
         if (o.frustumCulled && o.geometry) { // (out of view, its pipeline would only be built at the turn of the head)
           const b = o.boundingSphere === undefined ? o.geometry : o;
           if (!b.boundingSphere) b.computeBoundingSphere(); // (now: the arrays may go as they upload, in the shadow pass)
@@ -72,7 +89,7 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
       }
       list.length = 0;
       renderer.setRenderTarget(rt);
-      return held.length;
+      return left;
     },
     release() {
       for (const [o, mask] of held) o.layers.mask |= mask;

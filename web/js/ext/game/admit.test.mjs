@@ -4,11 +4,11 @@ import { createAdmit } from "./admit.js";
 
 let T = 0;
 const ready = new Set(), props = new Map();
-const gl = { SYNC_STATUS: 1, SIGNALED: 2, SYNC_GPU_COMMANDS_COMPLETE: 3, done: true, fenceSync: () => ({}), deleteSync() {}, getSyncParameter: () => (gl.done ? 2 : 0) };
-const renderer = { getContext: () => gl, getRenderTarget: () => null, setRenderTarget() {}, properties: { get: (m) => props.get(m) || {} },
-  compile(s) { s.traverse((o) => { if (o.material.breaks) throw new Error("no shader"); props.set(o.material, { currentProgram: { id: o.material.uuid, isReady: () => ready.has(o.material.uuid) } }); }); } };
+const gl = { SYNC_STATUS: 1, SIGNALED: 2, SYNC_GPU_COMMANDS_COMPLETE: 3, done: true, fenceSync: () => ({}), LINK_STATUS: 4, getProgramParameter: (p) => p !== "faulty", deleteSync() {}, getSyncParameter: () => (gl.done ? 2 : 0) };
+const renderer = { debug: { onShaderError: (_, p) => errors.push(p) }, getContext: () => gl, getRenderTarget: () => null, setRenderTarget() {}, properties: { get: (m) => props.get(m) || {} },
+  compile(s) { s.traverse((o) => { if (o.material.breaks) throw new Error("no shader"); props.set(o.material, { currentProgram: { id: o.material.uuid, program: o.material.uuid, isReady: () => ready.has(o.material.uuid) } }); }); } };
 const mesh = (uuid, x = {}) => ({ isMesh: true, frustumCulled: true, layers: { mask: 5 }, geometry: { attributes: { position: 1 }, boundingSphere: {} }, material: { uuid, version: 0, ...x } });
-const kids = [], scene = { traverseVisible: (f) => kids.forEach(f) };
+const errors = [], kids = [], scene = { traverseVisible: (f) => kids.forEach(f) };
 const A = createAdmit(renderer, scene, () => T);
 const warn = console.warn; console.warn = () => {};
 /** One draw: the meshes it shows. */
@@ -34,5 +34,8 @@ T += 9000;
 assert.ok(draw(1).includes(never), "one that never links lets it in after the limit");
 gl.done = false; ready.add("d"); const d = mesh("d"); kids.push(d); draw(1); T += 3000; // (under the limit)
 draw(1); assert.ok(draw(1).includes(d), "a mark the GPU never passes is dropped");
+ready.add("faulty"); const faulty = mesh("faulty"); kids.push(faulty); T += 20000;
+const left = A.hold({}, null, 1); assert.equal(faulty.layers.mask, 0, "a program that failed to link draws nothing"); A.release();
+assert.ok(left === 0 && errors.length === 1 && faulty.layers.mask === 5, "… waits for nothing, said once");
 console.warn = warn;
 console.log("admit ok");

@@ -1244,6 +1244,7 @@ def extract_6panel_and_project(
         proj_hi=proj_hi,
         open_top=vid in ("car_porsche_boxster", "car_bmw_z4"),
         race_livery=vid == "honda_nsr",
+        is_bicycle=vid.startswith(("bike_", "ebike_")),
     )
     return verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps
 
@@ -1345,6 +1346,96 @@ def _drop_tiny_poly_islands(poly_indices: list[int], tri_edges, edge_polys, min_
         return poly_indices
     kept = [pi for c in comps if len(c) >= min_tris for pi in c]
     return kept if kept else poly_indices
+
+
+def _drop_loose_islands(vid: str, polys: list[int], poly_wv, tri_edges, edge_polys, y_min: float, gap: float = 0.02) -> list[int]:
+    """Drop small parts above `y_min` that hang in the air: farther than `gap` from the main body and all it carries."""
+    comps, seen, keep = [], set(), set(polys)
+    for s in polys:
+        if s in seen:
+            continue
+        seen.add(s)
+        comp, stk = [], [s]
+        while stk:
+            cur = stk.pop()
+            comp.append(cur)
+            for e in tri_edges[cur]:
+                for nb in edge_polys[e]:
+                    if nb in keep and nb not in seen:
+                        seen.add(nb)
+                        stk.append(nb)
+        comps.append(comp)
+    comps.sort(key=len, reverse=True)
+    pts = [np.array([tuple(v) for pi in c for v in poly_wv[pi]], dtype=np.float32) for c in comps]
+    held, rest = [0], [i for i in range(1, len(comps))]
+    moved = True
+    while moved and rest:
+        moved = False
+        for i in list(rest):
+            q = pts[i][:: max(1, len(pts[i]) // 400)]
+            if any(min(float(np.sqrt(((pts[h] - x) ** 2).sum(axis=1).min())) for x in q) < gap for h in held):
+                held.append(i)
+                rest.remove(i)
+                moved = True
+    loose = [i for i in rest if len(comps[i]) < 0.06 * len(polys) and pts[i][:, 1].mean() > y_min]
+    for i in loose:
+        print(f"  [{vid}] loose part dropped: {len(comps[i])} tris at {np.round(pts[i].mean(axis=0), 2).tolist()}", flush=True)
+    drop = {pi for i in loose for pi in comps[i]}
+    return [pi for pi in polys if pi not in drop]
+
+
+def _drop_loose_steer(vid: str, B, body_pts, gap: float = 0.025) -> None:
+    """Same for the procedural fork, bars and lamp of a bicycle: a lamp or mudguard set for another frame hangs in the air."""
+    from mathutils.kdtree import KDTree
+
+    st = B.parts.get("steer")
+    if not st or not st.F:
+        return
+    root = list(range(len(st.V)))
+
+    def find(i: int) -> int:
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+
+    for f in st.F:
+        for i in f[1:]:
+            root[find(i)] = find(f[0])
+    faces: dict[int, list[int]] = {}
+    for fi, f in enumerate(st.F):
+        faces.setdefault(find(f[0]), []).append(fi)
+    pts = {}
+    for k, fs in faces.items():  # points every centimetre: long tubes have vertices at their ends only
+        out = []
+        for fi in fs:
+            f = st.F[fi]
+            for a, b in zip(f, [*f[1:], f[0]]):
+                va, vb = Vector(st.V[a]), Vector(st.V[b])
+                n = max(1, int((vb - va).length / 0.01))
+                out.extend(va.lerp(vb, q / n) for q in range(n))
+        pts[k] = out
+    fresh, rest = list(body_pts), set(faces)
+    while fresh and rest:
+        kd = KDTree(len(fresh))
+        for i, p in enumerate(fresh):
+            kd.insert(p, i)
+        kd.balance()
+        held = [k for k in rest if any(kd.find(p)[2] < gap for p in pts[k])]
+        rest.difference_update(held)
+        fresh = [p for k in held for p in pts[k]]
+    drop = {fi for k in rest for fi in faces[k]}
+    if not drop or len(drop) > 0.25 * len(st.F):
+        return
+    for k in rest:
+        c = sum(pts[k], Vector()) / len(pts[k])
+        print(f"  [{vid}] loose steer part dropped: {len(faces[k])} faces at {[round(x, 2) for x in c]}", flush=True)
+    keep = [i for i in range(len(st.F)) if i not in drop]
+    for attr in ("fmat", "fc", "ft", "fuv", "ff", "flamp"):
+        seq = getattr(st, attr, None)
+        if seq is not None and len(seq) == len(st.F):
+            setattr(st, attr, [seq[i] for i in keep])
+    st.F = [st.F[i] for i in keep]
 
 
 def _asset_bbox(A):
@@ -1763,6 +1854,80 @@ def _append_wheel_well_liners(B, wheel_wells: list[tuple[tuple[float, float, flo
         interior.add((verts, faces), "wheel_liner")
 
 
+# Front fender colour on the sheet where it is not the body colour (or the body samples miss it)
+_SHEET_FENDER = {
+    "honda_cb": "#232427",
+    "moto_kawasaki_versys": "#2b2c30",
+    "moto_moto_guzzi": "#1f2124",
+    "moto_daelim_citi": "#7d1a2c",
+}
+
+
+def _sheet_rim_paint(B, views_dir: Path):
+    """Colour of painted alloy rims (NSR orange, R15 and Aerox blue) read from the side sheet, or None for bare/dark rims."""
+    left_p = views_dir / "left.png"
+    if not left_p.exists():
+        return None
+    a = p6.load_rgba(left_p)
+    ys, xs = np.where(a[:, :, 3] > 0.5)
+    r_m = float(B.wheels[0]["r"])
+    s = (int(xs.max()) - int(xs.min())) / float(B.spec["dims_m"][0])
+    yy, xx = np.mgrid[0 : a.shape[0], 0 : a.shape[1]]
+    cy = int(ys.max()) - r_m * s
+    found = []
+    for cx in (int(xs.min()) + r_m * s, int(xs.max()) - r_m * s):
+        d = np.hypot(xx - cx, yy - cy) / (r_m * s)
+        px = a[(d > 0.50) & (d < 0.74) & (a[:, :, 3] > 0.8) & (yy > cy)][:, :3]  # lower half: clear of fenders
+        if len(px) < 50:
+            return None
+        mx = px.max(axis=1)
+        q = (mx > 0.22) & (mx - px.min(axis=1) > 0.5 * mx)
+        found.append((float(q.mean()), np.median(px[q], axis=0) if q.any() else None))
+    # Painted rims score 0.15..0.79 on both wheels; every other alloy wheel of the catalogue scores 0.03 or less
+    return max(found, key=lambda f: f[0])[1] if min(f[0] for f in found) > 0.12 else None
+
+
+def _sheet_side_wheels(views_dir: Path, L_m: float):
+    """((z, r) front, (z, r) rear) of a pedal trike in metres, from the chords its tyres cut just above the ground."""
+    left_p = views_dir / "left.png"
+    if not left_p.exists():
+        return None
+    fg = p6.load_rgba(left_p)[:, :, 3] > 0.5
+    ys, xs = np.where(fg)
+    x0, y1 = int(xs.min()), int(ys.max())
+    s = (int(xs.max()) - x0 + 1) / L_m
+    out = []
+    for h in (0.03, 0.05):
+        row = np.where(fg[int(y1 - h * s)])[0]
+        runs = [q for q in np.split(row, np.where(np.diff(row) > 0.12 * s)[0] + 1) if len(q) > 4]
+        if len(runs) != 2:
+            return None
+        out.append([(L_m * 0.5 - (0.5 * (q[0] + q[-1]) - x0) / s, (((q[-1] - q[0]) * 0.5 / s) ** 2 + h * h) / (2.0 * h)) for q in runs])
+    wheels = [tuple(float(v) for v in np.mean([o[k] for o in out], axis=0)) for k in range(2)]
+    return wheels if all(0.26 < r < 0.42 for _z, r in wheels) else None
+
+
+def _flat_panel_normals(verts_c, nrms_c, tris_c, min_area: float = 0.015):
+    """Give the corners of large flat faces that face's own normal: averaged with small neighbours, glossy box walls
+    showed every big triangle as a lighter or darker wedge."""
+    v = np.asarray(verts_c, dtype=np.float64)
+    n = np.array(nrms_c, dtype=np.float64)
+    t = np.asarray(tris_c, dtype=np.int64)
+    cr = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    area = 0.5 * np.linalg.norm(cr, axis=1)
+    big = np.where(area > min_area)[0]
+    at: dict[tuple, list[int]] = {}
+    for vi, q in enumerate(np.round(v * 5000.0).astype(np.int64)):
+        at.setdefault(tuple(q), []).append(vi)
+    for f in big[np.argsort(area[big])]:  # the largest face writes last
+        fn = cr[f] / (2.0 * area[f])
+        for ci in t[f]:
+            for vi in at[tuple(np.round(v[ci] * 5000.0).astype(np.int64))]:
+                if float(n[vi] @ fn) > 0.90:
+                    n[vi] = fn
+    return [tuple(float(x) for x in r) for r in n]
+
+
 def _refine_2w_wheel_asset(B, views_dir: Path, is_bicycle: bool) -> None:
     """Replace solid hubcap-like cast alloy plates on 2W scooters/motos with open 5-spoke rims & annular rotor."""
     # Wire-spoke and pressed-steel wheels are already right; only cast alloys get the open 5-spoke rim
@@ -1790,6 +1955,7 @@ def _refine_2w_wheel_asset(B, views_dir: Path, is_bicycle: bool) -> None:
                 non_bg = blum[blum <= 0.65]
                 if len(non_bg) > 100 and float(np.quantile(non_bg, 0.65)) < 0.32:
                     wheel_mat = "chrome_dark"
+    rim_paint = _sheet_rim_paint(B, views_dir)
 
     for wi, w in enumerate(B.wheels):
         asset = w.get("asset")
@@ -1817,9 +1983,12 @@ def _refine_2w_wheel_asset(B, views_dir: Path, is_bicycle: bool) -> None:
             (ri * 0.92, -hw_w * 0.58), (ri * 0.89, 0.0), (ri * 0.92, hw_w * 0.58),
             (ri * 1.030, hw_w * 0.86), (ri * 0.96, hw_w * 0.78), (ri * 0.90, hw_w * 0.58),
         ]
+        rim_f0 = len(a_new.F)
         a_new.add(_revolve_ring_x(prof_r, seg), wheel_mat)
+        rim_f1 = len(a_new.F)
         # Compact center axle hub + 5 slim single sculpted spokes (high open-area ratio << 50%)
         a_new.add(cyl(r * 0.125, r * 0.135, ww * 0.62, 14), "steel_dark", M(0, 0, 0, 0, 0, math.pi / 2))
+        spoke_f0 = len(a_new.F)
         for k in range(5):
             ang = 2.0 * math.pi * k / 5.0
             ca, sa = math.cos(ang), math.sin(ang)
@@ -1827,6 +1996,9 @@ def _refine_2w_wheel_asset(B, views_dir: Path, is_bicycle: bool) -> None:
                 p0 = (sx * hw_w * 0.22, sa * r * 0.11, ca * r * 0.11)
                 p1 = (sx * hw_w * 0.42, sa * ri * 0.92, ca * ri * 0.92)
                 a_new.add(_sculpted_spoke(p0, p1, r * 0.028, r * 0.019, r * 0.025, sx), wheel_mat)
+        if rim_paint is not None:
+            for fi in (*range(rim_f0, rim_f1), *range(spoke_f0, len(a_new.F))):
+                a_new.fc[fi] = (*(float(c) for c in rim_paint), 0.38, 0.0)
         if w.get("name") == "wheel_f":
             # Thin open slotted brake rotor ring (0.34r..0.44r) keeping spoke windows open
             r_in = r * 0.34
@@ -3031,6 +3203,9 @@ def build_2w_photoreal(
     # On bicycles a detached island is a leftover arc of the AI tyre or drivetrain, never a frame part
     min_isl = max(10, len(poly_wv) // 40) if is_bicycle else 10
     body_polys = _drop_tiny_poly_islands(list(range(len(poly_wv))), tri_edges_2w, edge_polys_2w, min_tris=min_isl)
+    if is_bicycle:
+        body_polys = _drop_loose_islands(vid, body_polys, poly_wv, tri_edges_2w, edge_polys_2w, y_min=0.60 * H_m)
+        _drop_loose_steer(vid, B, [v for pi in body_polys for v in poly_wv[pi]])
 
     B.parts["body"] = subset_raw_part(f"{vid}_body", body_polys, verts_c, nrms_c, uvs_c, tris_c, mat_spec)
     # Bake exact OEM body paint & clearcoat ORM onto tinted procedural `steer` faces (`ft == 1`)
@@ -3061,6 +3236,8 @@ def build_2w_photoreal(
             if len(fair_px) > 100:
                 med_rgb = [float(np.median(fair_px[:, c])) for c in range(3)]
                 bc_srgb = [0.30 * bc_srgb[c] + 0.70 * med_rgb[c] for c in range(3)]
+        if vid in _SHEET_FENDER:
+            bc_srgb = list(_hex_to_rgb01(_SHEET_FENDER[vid]))
         # The game reads untextured vertex colours as sRGB palette values (assets.js), like every other part here
         cal = p6.FINISH_CLEARCOAT_CALIBRATION.get(str(finish or "solid").lower(), p6.FINISH_CLEARCOAT_CALIBRATION["solid"])
         paint_fc = (bc_srgb[0], bc_srgb[1], bc_srgb[2], cal["rough"], cal["metal"])
@@ -3440,10 +3617,13 @@ def build_heavy3w_photoreal(
         if len(f_tr) >= 20 and len(r_tr) >= 20:
             zf_tr = float(np.median(f_tr[:, 2])) - 0.03
             zr_tr = float(np.median(r_tr[:, 2])) - 0.015
+            r_f = r_r = 0.365
+            on_sheet = _sheet_side_wheels(views_dir, L_m)
+            if on_sheet is not None:
+                (zf_tr, r_f), (zr_tr, r_r) = on_sheet
             if (zf_tr - zr_tr) > 0.65:
-                r_arch = 0.365
                 for w in B.wheels:
-                    nz = zf_tr if float(w["pos"][2]) > 0 else zr_tr
+                    nz, r_arch = (zf_tr, r_f) if float(w["pos"][2]) > 0 else (zr_tr, r_r)
                     old_r = float(w["r"])
                     ast = w.get("asset")
                     if ast and getattr(ast, "V", None) and old_r > 0.15 and abs(r_arch - old_r) > 0.005:
@@ -3451,7 +3631,7 @@ def build_heavy3w_photoreal(
                         ast.V = [(p[0], p[1] * sc_r, p[2] * sc_r) for p in ast.V]
                     w["r"] = r_arch
                     w["pos"] = (w["pos"][0], r_arch, nz)
-                print(f"  [{vid}] aligned trike wheels to AI arches zf={zf_tr:.3f} zr={zr_tr:.3f} r={r_arch:.3f}", flush=True)
+                print(f"  [{vid}] aligned trike wheels to AI arches zf={zf_tr:.3f} zr={zr_tr:.3f} r={r_f:.3f}/{r_r:.3f}", flush=True)
         if (sp.get("style") or {}).get("box_cargo") and "steer" in B.parts:
             B.parts["steer"].F = []  # the AI body already has the handlebar
         for w in B.wheels:
@@ -3490,11 +3670,14 @@ def build_heavy3w_photoreal(
         is_heavy=is_heavy,
     )
 
-    if sp.get("builder") == "trike_xichlo":  # the front wheels run outside the crate or cabin, under the fenders
-        for w in B.wheels:
-            x = float(w["pos"][0])
-            if abs(x) > 0.12:
-                w["pos"] = (math.copysign(W_m * 0.5 - 0.045, x), w["pos"][1], w["pos"][2])
+    def _wheels_under_fenders() -> None:
+        if sp.get("builder") == "trike_xichlo":  # the front wheels run outside the crate or cabin, under the fenders
+            for w in B.wheels:
+                x = float(w["pos"][0])
+                if abs(x) > 0.12:
+                    w["pos"] = (math.copysign(W_m * 0.5 - 0.045, x), w["pos"][1], w["pos"][2])
+
+    _wheels_under_fenders()
 
     wheels = [(w["pos"], w["r"]) for w in B.wheels]
     hw_h = W_m * 0.5
@@ -3560,6 +3743,7 @@ def build_heavy3w_photoreal(
             pair_axles=True,
             is_heavy=is_heavy,
         )
+        _wheels_under_fenders()  # the tuck above pulled them in
     if "glass" in B.parts:
         B.parts["glass"].F = []
     for ph in B.pivots:
@@ -3594,6 +3778,7 @@ def build_heavy3w_photoreal(
         fit_params=fit_params,
         debug_sub=debug_sub or vid,
     )
+    nrms_c = _flat_panel_normals(verts_c, nrms_c, tris_c)
     bpy.data.objects.remove(obj, do_unlink=True)
 
     mat_spec = {

@@ -908,6 +908,7 @@ def project_vehicle_6view(
     proj_lo: np.ndarray | None = None,
     proj_hi: np.ndarray | None = None,
     open_top: bool = False,
+    is_bicycle: bool = False,
     race_livery: bool = False,  # white and several colours: neither glare nor a one-colour scooter
 ) -> dict[str, bytes]:
     """Project 6 eroded-clean orthographic views blended with PaintPBR / OEM fallback and calibrated clearcoat ORM.
@@ -1025,6 +1026,16 @@ def project_vehicle_6view(
                 view_paint_lums[side_vn] = lr_mid
 
     ref_paint_lum = float(np.median(list(view_paint_lums.values()))) if len(view_paint_lums) >= 2 else 0.0
+    # Coloured cab with a white cargo box (seen from above behind the cab): the box is no studio backdrop to strip away
+    white_box = False
+    if is_colored_body and float(hi[2] - lo[2]) > 5.55 and "top" in raw_views:
+        t_a = raw_views["top"]
+        t_ys, t_xs = np.where(t_a[:, :, 3] >= 0.92)
+        if len(t_ys) > 500:
+            tall = np.ptp(t_ys) > np.ptp(t_xs)
+            along = (t_ys - t_ys.min()) / max(1, np.ptp(t_ys)) if tall else (t_xs - t_xs.min()) / max(1, np.ptp(t_xs))
+            box_px = t_a[t_ys, t_xs, :3][(along > 0.45) & (along < 0.90)]
+            white_box = float(np.mean((box_px.min(axis=1) > 0.60) & (np.ptp(box_px, axis=1) < 0.10))) > 0.60
     for vn, rgba in raw_views.items():
         # Harmonize exposure differences across studio angles (prevents C-pillar / trunk brightness steps)
         if ref_paint_lum > 0.08 and vn in view_paint_lums and view_paint_lums[vn] > 0.05:
@@ -1050,8 +1061,8 @@ def project_vehicle_6view(
             dilate_px=dil_p,
             strip_white_edge=(not is_white_body) and (not has_two_tone_dark_2w),
             chroma_dehalo=dehalo_p,
-            strip_interior_holes=(vn != "bottom"),
-            strip_floor_shadow=(vn != "bottom"),
+            strip_interior_holes=(vn != "bottom" and not white_box),
+            strip_floor_shadow=(vn != "bottom" and not white_box),
             is_white_body=is_white_body,
             view_name=vn,
         )
@@ -1061,8 +1072,8 @@ def project_vehicle_6view(
             dilate_px=dil_p,
             strip_white_edge=(not is_white_body) and (not has_two_tone_dark_2w),
             chroma_dehalo=dehalo_p,
-            strip_interior_holes=(vn != "bottom"),
-            strip_floor_shadow=(vn != "bottom"),
+            strip_interior_holes=(vn != "bottom" and not white_box),
+            strip_floor_shadow=(vn != "bottom" and not white_box),
             is_white_body=is_white_body,
             view_name=vn,
         )
@@ -1102,6 +1113,10 @@ def project_vehicle_6view(
         z_ref = _depth_sample_min(zbufs[vn], u, v)
         vis = (depth <= z_ref + depth_tol) & (z_ref < 1e5)
 
+        if vn == "top" and w_span > 1.2:
+            # Thin pickup beds lost some of their upper skin: there the lower one is what shows from above, not underbody
+            seen_back = (nrms[:, 1] < -0.75) & (depth <= z_ref + 0.008) & (z_ref < 1e5) & (pts[:, 1] > lo[1] + 0.25 * h_span)
+            nrms = np.where(seen_back[:, None], -nrms, nrms)
         # Strict dot(N, view) >= 0.55 cutoff eliminates edge bleed on grazing faces
         ndot = nrms @ vdir
         if vn == "bottom":
@@ -1115,6 +1130,9 @@ def project_vehicle_6view(
         w = np.where(vis & (~is_crevice_uv), facing * samp_a * view_bias, 0.0)
 
         samp_rgb = _bilinear_sample(img_rgb, su, sv)
+        if vn == "top":
+            # Under the pillion overhang too, where the step itself is hidden
+            top_rgb, top_seen = samp_rgb.copy(), (samp_a > 0.6) & (vis | (nrms[:, 1] > 0.45))
         if is_white_body and (w_span < 0.95) and (vn in ("front", "rear")):
             # Do not project front/rear black rubber tires onto the white inner legshield behind stripped 2W wheels
             s_mx = samp_rgb.max(axis=1)
@@ -1381,6 +1399,8 @@ def project_vehicle_6view(
             arch_white_bleed = (pts[:, 1] < lo[1] + arch_h * h_span) & (bsat < 0.07) & (blum_p > arch_lum) & (~true_white)
             if b_lum >= 0.35:
                 arch_white_bleed &= np.abs(nrms[:, 0]) > 0.35
+            if is_heavy_commercial:
+                arch_white_bleed &= on_cab_front  # behind the cab this is the white cargo box itself
             blended_rgb = np.where(arch_white_bleed[:, None], under_c if b_lum < 0.35 else oem_base[None, :] * 0.75, blended_rgb)
         if is_colored_body and (not has_two_tone_dark_2w) and w_span <= 1.2 and b_sat > 0.42 and b_lum > 0.35 and not race_livery:
             # Guard bright solid/metallic scooters (e.g. yellow Vespa) against glare without overwriting 2-tone white aprons or dark leather saddles
@@ -1450,6 +1470,25 @@ def project_vehicle_6view(
         )
         blended_rgb = np.where((upper_scooter_shadow | overhang_lip_shadow)[:, None], 0.08 * blended_rgb + 0.92 * oem_base[None, :], blended_rgb)
         blended_rgb = np.where(brown_bleed[:, None], 0.10 * blended_rgb + 0.90 * oem_base[None, :], blended_rgb)
+    if w_span < 0.95 and (not is_bicycle) and "top" in views:
+        # Saddle steps are too steep for the top view to paint, so body colour or sky blue leaked in: where the sheet
+        # shows dark or brown upholstery from above, keep that
+        t_mx, t_mn = top_rgb.max(axis=1), top_rgb.min(axis=1)
+        t_warm = (top_rgb[:, 0] >= top_rgb[:, 1]) & (top_rgb[:, 1] >= top_rgb[:, 2]) & (t_mx - t_mn < 0.16)
+        upholstery = top_seen & (t_mx < 0.50) & ((t_mx - t_mn < 0.07) | t_warm)
+        b_mx, b_mn = blended_rgb.max(axis=1), blended_rgb.min(axis=1)
+        leak = (
+            upholstery
+            & (np.abs(pts[:, 0]) <= 0.13)
+            & (pts[:, 1] >= lo[1] + 0.54 * h_span)
+            & (pts[:, 2] <= 0.12)
+            & (pts[:, 2] >= lo[2] + 0.10 * z_span)
+            & (nrms[:, 1] > 0.0)
+            & (np.abs(nrms[:, 0]) < 0.45)  # tank and side panels belong to the side views
+            & (b_mx - b_mn > 0.10)
+            & (np.linalg.norm(blended_rgb - top_rgb, axis=1) > 0.12)
+        )
+        blended_rgb = np.where(leak[:, None], top_rgb, blended_rgb)
     if open_top:
         # Roadster cabin: seats, dash and tub hide from most views and fell back to body paint; the sheets show black trim
         along = (hi[2] - pts[:, 2]) / z_span

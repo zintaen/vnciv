@@ -303,6 +303,12 @@ Handoff 2026-12-01 (previous session):
     - Hospital revival at `HP = 0` must clear wanted stars and active pursuit units.
     - Streets & signs: exact 1 m OSM geometry from `core/roads`, zero mid-block street-name plates, single-pole multi-board junctions, authentic QCVN 41:2019 sizes & red-white striped poles, clear Dinh Độc Lập front orientation.
     - Proportions & visuals: realistic car heights (~1.48 m sedan, ~1.74 m SUV), urban tree heights, building bays, soft volumetric-style clouds (`vfxClouds`), soft billboard smoke/flame sprites (`fx3d`), lush foliage/grass, and separated `/travel` 3D route.
+- Display audit (2026-12-23), open:
+  - MEDIUM: surface textures pop in after the loading screen: paving, road and roofs switch on together once all 27 PBR
+    files are in (world/materials.js loadTextures; ~2 s on an idle machine, over 6 s on a busy one), the terrain layers
+    (ground.js) only after the first z 9 tile (12 s after the loading screen on a busy machine).
+  - LOW: a street tree's white base flare hangs over the pavement edge at the player's start in Hà Nội (Đinh Tiên Hoàng).
+  - LOW: the vivid look still draws ~5M triangles a frame at the Hà Nội start: that, not pixels, now bounds its fps.
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park

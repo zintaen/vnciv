@@ -235,13 +235,14 @@ _ENTER_ALL = r"""(async () => {
   const x0 = G.px, y0 = G.py;
   // the clinic's ambulance: parked beside it once the player is near
   const H = d.hubs.hospital; go(H.x, H.y); await until(() => L.parked.some((p) => p.id === 'hub_ambulance'), 20000);
+  await until(() => { let ok = false; W.scene.traverse((n) => { ok ||= /ambulance_beacon_L_mesh$/.test(n.name); }); return ok; }, 30000); // (its own model, not the stand-in)
   await enter('clinic ambulance', 'hub_ambulance', () => L.parked.find((p) => p.id === 'hub_ambulance'));
   if (L.car) {
     const horn = () => dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true })), a = L.car, x = a.st.x, y = a.st.y;
     out.sirenOff = !a.siren; horn(); out.sirenOn = !!a.siren;
-    // (what is drawn, not the flag: each lamp's own light, in turn; the model may still be loading: then its bar)
+    // (what is drawn, not the flag: each lamp's own light, in turn)
     const seen = new Set(); await until(() => { const v = []; a.v.object.traverse((n) => { if (n.isMesh && /beacon_[LR]_mesh$/.test(n.name)) v.push(n.material.emissiveIntensity > 1 ? 1 : 0); }); if (v.length) seen.add(v.join('')); return false; }, 1500);
-    out.lamps = !seen.size || (seen.has('10') && seen.has('01') && !seen.has('11')); out.lampsSeen = [...seen]; horn(); out.sirenOffAgain = !a.siren;
+    out.lamps = (seen.has('10') && seen.has('01') && !seen.has('11')); out.lampsSeen = [...seen]; horn(); out.sirenOffAgain = !a.siren;
     dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true })); await until(() => a.st.v > 3 || !L.car, 4000); dispatchEvent(new KeyboardEvent('keyup', { key: 'w', bubbles: true })); out.drove = Math.hypot(a.st.x - x, a.st.y - y) > 0.5; out.v = a.st.v; a.st.v = 0;
     // (it leaves its bay: nothing unseen holds it)
     const B = H.ambulance; await until(() => Math.hypot(a.st.x - B.x, a.st.y - B.y) > 5 || (dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true })), false), 6000); dispatchEvent(new KeyboardEvent('keyup', { key: 'w', bubbles: true })); a.st.v = 0;

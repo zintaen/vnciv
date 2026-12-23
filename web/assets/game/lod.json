@@ -11422,38 +11422,38 @@
    "pack": "service",
    "kind": "kit",
    "class": "building",
-   "radius": 11.465,
+   "radius": 11.467,
    "lods": [
     {
      "level": 0,
      "file": "service.glb.gz",
-     "tris": 13088,
-     "verts": 19821,
-     "bytes": 605115,
+     "tris": 13264,
+     "verts": 20173,
+     "bytes": 610518,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/service-l1.glb.gz",
-     "tris": 7078,
-     "verts": 13847,
-     "bytes": 443976,
+     "tris": 7212,
+     "verts": 14124,
+     "bytes": 448116,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/service-l2.glb.gz",
-     "tris": 3972,
-     "verts": 7998,
-     "bytes": 239879,
+     "tris": 4104,
+     "verts": 8273,
+     "bytes": 243554,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/service-l3.glb.gz",
-     "tris": 784,
-     "verts": 1673,
-     "bytes": 70452,
+     "tris": 900,
+     "verts": 1957,
+     "bytes": 75698,
      "screen": 0
     }
    ]
@@ -11462,38 +11462,38 @@
    "pack": "service",
    "kind": "kit",
    "class": "building",
-   "radius": 8.859,
+   "radius": 8.862,
    "lods": [
     {
      "level": 0,
      "file": "service.glb.gz",
-     "tris": 14186,
-     "verts": 17981,
-     "bytes": 605115,
+     "tris": 14306,
+     "verts": 18221,
+     "bytes": 610518,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/service-l1.glb.gz",
-     "tris": 6872,
-     "verts": 10764,
-     "bytes": 443976,
+     "tris": 6992,
+     "verts": 11000,
+     "bytes": 448116,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/service-l2.glb.gz",
-     "tris": 2836,
-     "verts": 4764,
-     "bytes": 239879,
+     "tris": 2860,
+     "verts": 4825,
+     "bytes": 243554,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/service-l3.glb.gz",
-     "tris": 850,
-     "verts": 1485,
-     "bytes": 70452,
+     "tris": 858,
+     "verts": 1557,
+     "bytes": 75698,
      "screen": 0
     }
    ]
@@ -11502,38 +11502,38 @@
    "pack": "service",
    "kind": "kit",
    "class": "building",
-   "radius": 9.111,
+   "radius": 9.114,
    "lods": [
     {
      "level": 0,
      "file": "service.glb.gz",
-     "tris": 11304,
-     "verts": 19113,
-     "bytes": 605115,
+     "tris": 11436,
+     "verts": 19377,
+     "bytes": 610518,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/service-l1.glb.gz",
-     "tris": 5650,
-     "verts": 10989,
-     "bytes": 443976,
+     "tris": 5718,
+     "verts": 10970,
+     "bytes": 448116,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/service-l2.glb.gz",
-     "tris": 3504,
-     "verts": 6614,
-     "bytes": 239879,
+     "tris": 3624,
+     "verts": 6844,
+     "bytes": 243554,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/service-l3.glb.gz",
-     "tris": 948,
-     "verts": 1903,
-     "bytes": 70452,
+     "tris": 1068,
+     "verts": 2149,
+     "bytes": 75698,
      "screen": 0
     }
    ]

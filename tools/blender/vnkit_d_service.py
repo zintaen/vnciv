@@ -4,7 +4,7 @@
 # After photographs (Wikimedia Commons): Trạm Y tế xã Sơn Trung (CC BY-SA 3.0) and xã Minh Tân (CC BY-SA 4.0), Công an
 # phường Cửa Nam (CC0) and phường Ba Đồn (CC BY-SA 3.0), a phở shop on phố Nguyễn Lương Bằng, Hải Dương (CC BY-SA 4.0); shapes only, no photograph is used.
 # SERVICE[name] goes to the kit.json entry:
-#   signs [{at: [x, y, z], ry?, size: [w, h], bg, frame?, mark?, lines: [[text, colour, share of the height]…]}] (the game
+#   windows [[x, y, z, w, h, ry]…] (panes lit at night, _sv_win), signs [{at: [x, y, z], ry?, size: [w, h], bg, frame?, mark?, lines: [[text, colour, share of the height]…]}] (the game
 #         writes them, social/hubs3d.js: the boards here are blank), solid [[x0, z0, x1, z1]…] wall lines (m), flag [x, z,
 #         pole height], steam [x, y, z]. The ground each takes and the parking bay: hubs3d.js PLACES.
 SV = "service"
@@ -31,10 +31,25 @@ def _sv_wall(A, x0, z0, x1, z1, y0, h, col, holes=(), band="son_ngoai_that", she
     bx(at, b, 0, h)
 
 
-def _sv_win(A, x, y0, z, w, h, ry=0.0, bars=False, frame="alu"):
-    """An aluminium sliding window (lit at night) with a sill and, if bars, a painted steel grille."""
+def _sv_floor(A, x0, x1, z0, z1, y, col, band, sheet, row):
+    """Paving laid in rows as deep as the texture band, so the tiles keep their size (one box would stretch it)."""
+    n = max(1, round((z1 - z0) / row))
+    d = (z1 - z0) / n
+    for k in range(n):
+        _rt(A, x1 - x0, 0.03, d, (x0 + x1) / 2, y - 0.03, z0 + (k + 0.5) * d, col, band, sheet)
+
+
+def _sv_lit(A, x, y0, z, w, h, ry=0.0):
+    """The game lights this pane at night (SERVICE windows)."""
+    SERVICE[A.name].setdefault("windows", []).append([round(v, 3) for v in (x, y0 + h / 2, z, w, h, ry)])
+
+
+def _sv_win(A, x, y0, z, w, h, ry=0.0, bars=False, frame="alu", lit=True):
+    """An aluminium sliding window with a sill and, if bars, a painted steel grille; lit: the game lights it at night."""
     m = M(x, y0, z, 0, ry, 0)
-    A.add(box(w, h, 0.03), "#4f6f80", m @ M(0, h / 2, -0.03), rough=0.08, metal=0.1, lamp=1)
+    A.add(box(w, h, 0.03), "#4f6f80", m @ M(0, h / 2, -0.03), rough=0.08, metal=0.1)
+    if lit:
+        _sv_lit(A, x, y0, z, w, h, ry)
     for dx in (-w / 2, 0, w / 2):
         A.add(box(0.05, h, 0.07), frame, m @ M(dx, h / 2, 0))
     for dy in (0, h * 0.72, h):
@@ -157,8 +172,9 @@ def _sv_bowl(A, x, y, z, full=True):
 def svc_clinic(A):
     F1, F2, Z0, ZF = 3.45, 3.35, -6.6, 1.4  # storeys, back wall, the wings' front
     top = F1 + F2
-    _rt(A, 14.4, 0.62, 15.0, 0, -0.60, 0.7, "#c98f74", "gach_bat_trang", "heritage", tile=(1.6, 1.6))  # the yard on its fill
-    _rt(A, 12.1, 0.03, 7.9, 0, 0.02, -2.6, "#e8efe9", "gach_bong", "indochine", tile=(1.6, 1.6))
+    _rt(A, 14.4, 0.60, 15.0, 0, -0.61, 0.7, "#b9b2a4", "son_ngoai_that", "modern")  # the fill under the yard
+    _sv_floor(A, -7.2, 7.2, ZF, 8.2, 0.02, "#e9ddd4", "gach_bat_trang", "heritage", 1.2)
+    _sv_floor(A, -6.05, 6.05, Z0, ZF, 0.05, "#dfe6e2", "gach_op_granite", "modern", 1.2)
     # ground floor: the hall (6 x 6.4 m) open to an examination room in the right wing; the left wing is closed
     _sv_wall(A, -6.2, Z0, 6.2, Z0, 0.04, top, MINT, holes=[(-2.2, -1.0, 1.0, 2.3), (1.0, 2.2, 1.0, 2.3)])
     for x in (-1.6, 1.6):
@@ -166,10 +182,10 @@ def svc_clinic(A):
     for sx in (-1, 1):
         _sv_wall(A, sx * 6.2, Z0, sx * 6.2, ZF, 0.04, top, MINT, holes=[(-3.2, -1.8, 1.0, 2.3)])
         _sv_win(A, sx * 6.22, 1.04, -2.5, 1.4, 1.3, ry=sx * pi / 2, bars=True)
-        _sv_win(A, sx * 6.32, F1 + 1.0, -2.5, 1.4, 1.35, ry=sx * pi / 2)
+        _sv_win(A, sx * 6.32, F1 + 1.0, -2.5, 1.4, 1.35, ry=sx * pi / 2, lit=False)
         _sv_wall(A, sx * 3.0, ZF, sx * 6.2, ZF, 0.04, top, MINT, holes=[(sx * 4.6 - 0.75, sx * 4.6 + 0.75, 0.95, 2.35)])
         _sv_win(A, sx * 4.6, 0.99, ZF + 0.03, 1.5, 1.4, bars=True)
-        _sv_win(A, sx * 4.6, F1 + 0.95, ZF + 0.12, 1.5, 1.5)
+        _sv_win(A, sx * 4.6, F1 + 0.95, ZF + 0.12, 1.5, 1.5, lit=sx > 0)
         _rt(A, 3.3, 0.10, 0.06, sx * 4.6, 0.62, ZF + 0.11, MINTD, "son_ngoai_that", "modern")
         for px in (3.0, 6.2):  # the darker corner bands of the wings
             _rt(A, 0.42, top, 0.05, sx * (px + (0.16 if px < 4 else -0.16)), 0.04, ZF + 0.11, MINTD, "son_ngoai_that", "modern")
@@ -191,7 +207,7 @@ def svc_clinic(A):
     # first floor: the glazed gallery between the wings
     _rt(A, 6.0, 0.85, 0.14, 0, F1 + 0.14, 0.72, TRIMW, "son_ngoai_that", "modern")
     for k in range(6):
-        _sv_win(A, -2.5 + k, F1 + 1.05, 0.72, 0.94, 1.75)
+        _sv_win(A, -2.5 + k, F1 + 1.05, 0.72, 0.94, 1.75, lit=k > 2)
     _rt(A, 6.0, 0.50, 0.14, 0, F1 + 2.86, 0.72, TRIMW, "son_ngoai_that", "modern")
     for x in (-1.75, 1.75):  # the porch columns
         A.add(cyl(0.13, 0.13, F1 - 0.05, 16), TRIMW, M(x, F1 / 2, ZF - 0.12))
@@ -200,9 +216,9 @@ def svc_clinic(A):
     _rt(A, 6.0, 0.42, 0.24, 0, F1 - 0.30, ZF - 0.08, TRIMW, "son_ngoai_that", "modern")
     # the eaves: a deep white cornice, then the roofs
     _rt(A, 12.9, 0.34, 8.5, 0, top, -2.6, TRIMW, "phao_chi_cornice", "indochine", bev=0.03)
-    _r_roof(A, 11.6, 6.4, 1.45, top + 0.34, over=0.35, band="ngoi", sheet="arch_trim", col="#e8694c", hp=True, z=-3.2, rafters=False, ridge_col="#a8482f")
+    _r_roof(A, 11.6, 6.4, 1.45, top + 0.34, over=0.35, band="ngoi", sheet="arch_trim", col="#c98672", hp=True, z=-3.2, rows=3, rafters=False, ridge_col="#a8482f")
     for sx in (-1, 1):
-        _r_roof(A, 3.4, 3.2, 1.0, top + 0.34, over=0.30, band="ngoi", sheet="arch_trim", col="#e8694c", hp=True, x=sx * 4.6, z=0.0, rafters=False, ridge_col="#a8482f")
+        _r_roof(A, 3.4, 3.2, 1.0, top + 0.34, over=0.30, band="ngoi", sheet="arch_trim", col="#c98672", hp=True, x=sx * 4.6, z=0.0, rows=2, rafters=False, ridge_col="#a8482f")
     n = 14  # the round pediment
     arc = [(-1.05, 0.0)] + [(-1.05 * cos(pi * k / n), 0.35 + 1.05 * sin(pi * k / n)) for k in range(n + 1)] + [(1.05, 0.0)]
     A.add(loft([[(x, top + 0.30 + y, 0.95) for x, y in arc], [(x, top + 0.30 + y, 1.15) for x, y in arc]]), TRIMW, rough=0.8)
@@ -303,8 +319,9 @@ def svc_police(A):
     F1, F2, Z0 = 3.6, 3.3, -6.6
     top = F1 + F2
     ind = dict(band="tuong_vang_kem", sheet="indochine")
-    _rt(A, 10.4, 0.62, 11.6, 0, -0.60, -1.0, "#b9654a", "gach_bat_trang", "heritage", tile=(1.6, 1.6))
-    _rt(A, 8.9, 0.03, 6.5, 0, 0.02, -3.3, "#e6dcc6", "gach_bong", "indochine", tile=(1.6, 1.6))
+    _rt(A, 10.4, 0.60, 11.6, 0, -0.61, -1.0, "#b9b2a4", "son_ngoai_that", "modern")  # the fill under the forecourt
+    _sv_floor(A, -5.2, 5.2, 0, 4.8, 0.02, "#e6d2c6", "gach_bat_trang", "heritage", 1.2)
+    _sv_floor(A, -4.45, 4.45, -6.55, -0.05, 0.05, "#efe9dc", "gach_bong", "indochine", 0.8)
     _sv_wall(A, -4.5, Z0, 4.5, Z0, 0.04, top, OCHRE, **ind)
     for sx in (-1, 1):
         _sv_wall(A, sx * 4.5, Z0, sx * 4.5, 0, 0.04, top, OCHRE, holes=[(-3.9, -2.7, 1.0, 2.5)], **ind)
@@ -318,6 +335,9 @@ def svc_police(A):
         for dy in (0.15, 0.85, 1.55):
             _rm(A, 1.5, 0.03, 0.02, x, 0.94 + dy, 0.12, "#2f6b52")
         _r_win(A, x, F1 + 0.55, 0.12, 1.15, 1.9)
+        if x > 0:
+            _sv_lit(A, x, F1 + 0.55, 0.12, 1.11, 1.9)
+        _sv_lit(A, x, 0.94, 0.03, 1.46, 1.7)
     for sx in (-1, 1):  # corner quoins and the door's pilasters
         for k in range(12):
             _rt(A, 0.52 if k % 2 else 0.38, 0.50, 0.06, sx * (4.5 - (0.26 if k % 2 else 0.19)), 0.10 + k * 0.56, 0.12, "#f0dfae", "phao_chi_plinth", "indochine", bev=0.012)
@@ -429,8 +449,9 @@ def svc_pho(A):
     F1, F2, Z0 = 3.7, 3.2, -7.0
     top = F1 + 2 * F2
     CREAMW = "#efe6cf"
-    _rt(A, 6.3, 0.62, 9.6, 0, -0.60, -2.3, "#c4b8a6", "gach_op_granite", "modern", tile=(1.2, 1.2))
-    _rt(A, 5.7, 0.03, 6.8, 0, 0.02, -3.5, "#d98a62", "gach_bong", "indochine", tile=(1.6, 1.6))
+    _rt(A, 6.3, 0.60, 9.6, 0, -0.61, -2.3, "#c4b8a6", "son_ngoai_that", "modern")
+    _sv_floor(A, -3.15, 3.15, 0, 2.5, 0.02, "#d2c8ba", "gach_op_granite", "modern", 1.25)
+    _sv_floor(A, -2.85, 2.85, -6.9, 0, 0.05, "#f0e2d2", "gach_bong", "indochine", 0.8)
     _sv_wall(A, -3.0, Z0, 3.0, Z0, 0.04, top, CREAMW, holes=[(-2.5, -1.6, 0, 2.1)])
     _rm(A, 0.9, 2.1, 0.05, -2.05, 0.04, Z0, "#8c9a94")
     for sx in (-1, 1):
@@ -456,6 +477,7 @@ def svc_pho(A):
             _rt(A, 0.03, 0.88, 0.80, sx * 2.95, y + 0.62, 0.46, "#ffffff", "chuong_cop" if k else "lan_can_sat", "modern" if k else "indochine")
         _r_door(A, 0.9, y + 0.60, 0.10, 1.3, 2.05, band="cua_chop_xanh", sheet="indochine", frame="#2f6b52")
         _r_win(A, -1.55, y + 1.20, 0.11, 1.1, 1.35)
+        _sv_lit(A, -1.55, y + 1.20, 0.11, 1.06, 1.35)
         _sv_ac(A, 2.35, y + 0.64, 0.12)
         A.add(lathe([(0.10, 0), (0.15, 0.24), (0, 0.22)], 10), "terracotta", M(-2.5, y + 0.60, 0.56))
         for j in range(10):

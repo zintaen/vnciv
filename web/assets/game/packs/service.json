@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "service.glb.gz",
-  "bytes": 605115,
-  "glb_bytes": 2976956,
+  "bytes": 610518,
+  "glb_bytes": 3020612,
   "assets": [
    "svc_clinic",
    "svc_police",
@@ -14,16 +14,16 @@
    "pack": "service",
    "size": [
     14.56,
-    9.31,
+    9.32,
     15.19
    ],
    "min": [
     -7.34,
-    -0.6,
+    -0.61,
     -6.95
    ],
-   "verts": 19821,
-   "tris": 13088,
+   "verts": 20173,
+   "tris": 13264,
    "tint": [],
    "note": "trạm y tế phường: a two-storey health station 12.4 x 8 m, mint-green walls, two hipped wings of red tile either side of a glazed upper gallery, a round pediment with the red cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a blank name board, a bay for the ambulance; origin at the front door, the street toward +z",
    "pbr": true,
@@ -249,6 +249,104 @@
        ]
       ]
      }
+    ],
+    "windows": [
+     [
+      -1.6,
+      1.69,
+      -6.58,
+      1.2,
+      1.3,
+      3.142
+     ],
+     [
+      1.6,
+      1.69,
+      -6.58,
+      1.2,
+      1.3,
+      3.142
+     ],
+     [
+      -6.22,
+      1.69,
+      -2.5,
+      1.4,
+      1.3,
+      -1.571
+     ],
+     [
+      -4.6,
+      1.69,
+      1.43,
+      1.5,
+      1.4,
+      0.0
+     ],
+     [
+      6.22,
+      1.69,
+      -2.5,
+      1.4,
+      1.3,
+      1.571
+     ],
+     [
+      4.6,
+      1.69,
+      1.43,
+      1.5,
+      1.4,
+      0.0
+     ],
+     [
+      4.6,
+      5.15,
+      1.52,
+      1.5,
+      1.5,
+      0.0
+     ],
+     [
+      -2.25,
+      1.69,
+      0.02,
+      1.0,
+      1.4,
+      0.0
+     ],
+     [
+      2.25,
+      1.69,
+      0.02,
+      1.0,
+      1.4,
+      0.0
+     ],
+     [
+      0.5,
+      5.375,
+      0.72,
+      0.94,
+      1.75,
+      0.0
+     ],
+     [
+      1.5,
+      5.375,
+      0.72,
+      0.94,
+      1.75,
+      0.0
+     ],
+     [
+      2.5,
+      5.375,
+      0.72,
+      0.94,
+      1.75,
+      0.0
+     ]
     ]
    }
   },
@@ -256,16 +354,16 @@
    "pack": "service",
    "size": [
     7.29,
-    13.12,
+    13.13,
     10.16
    ],
    "min": [
     -3.675,
-    -0.6,
+    -0.61,
     -7.15
    ],
-   "verts": 17981,
-   "tris": 14186,
+   "verts": 18221,
+   "tris": 14306,
    "tint": [],
    "note": "quán phở: a 6 x 7 m tube-house phở shop, three storeys, the ground floor open to the street under a white panel fascia and a rolled-up green shutter, a white-tiled counter with stock pots and a glass case at the front, wooden tables and benches, two low tables with plastic stools on the pavement; origin in the middle of the open front, the street toward +z",
    "pbr": true,
@@ -415,6 +513,24 @@
        ]
       ]
      }
+    ],
+    "windows": [
+     [
+      -1.55,
+      5.575,
+      0.11,
+      1.06,
+      1.35,
+      0.0
+     ],
+     [
+      -1.55,
+      8.775,
+      0.11,
+      1.06,
+      1.35,
+      0.0
+     ]
     ]
    }
   },
@@ -422,16 +538,16 @@
    "pack": "service",
    "size": [
     10.72,
-    9.39,
+    9.4,
     11.65
    ],
    "min": [
     -5.36,
-    -0.6,
+    -0.61,
     -6.85
    ],
-   "verts": 19113,
-   "tris": 11304,
+   "verts": 19377,
+   "tris": 11436,
    "tint": [],
    "note": "trụ sở công an phường: a two-storey cream-ochre ward police post 9 x 6.6 m, green louvred shutters, an iron balcony, a curved pediment with a round red badge, a walkable duty hall behind a wide door, a brick forecourt, gate pillars under a blank red board, a flagpole; origin at the front door, the street toward +z",
    "pbr": true,
@@ -624,6 +740,32 @@
        ]
       ]
      }
+    ],
+    "windows": [
+     [
+      -3.0,
+      1.79,
+      0.03,
+      1.46,
+      1.7,
+      0.0
+     ],
+     [
+      3.0,
+      5.1,
+      0.12,
+      1.11,
+      1.9,
+      0.0
+     ],
+     [
+      3.0,
+      1.79,
+      0.03,
+      1.46,
+      1.7,
+      0.0
+     ]
     ]
    }
   }
@@ -633,38 +775,38 @@
    "pack": "service",
    "kind": "kit",
    "class": "building",
-   "radius": 11.465,
+   "radius": 11.467,
    "lods": [
     {
      "level": 0,
      "file": "service.glb.gz",
-     "tris": 13088,
-     "verts": 19821,
-     "bytes": 605115,
+     "tris": 13264,
+     "verts": 20173,
+     "bytes": 610518,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/service-l1.glb.gz",
-     "tris": 7078,
-     "verts": 13847,
-     "bytes": 443976,
+     "tris": 7212,
+     "verts": 14124,
+     "bytes": 448116,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/service-l2.glb.gz",
-     "tris": 3972,
-     "verts": 7998,
-     "bytes": 239879,
+     "tris": 4104,
+     "verts": 8273,
+     "bytes": 243554,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/service-l3.glb.gz",
-     "tris": 784,
-     "verts": 1673,
-     "bytes": 70452,
+     "tris": 900,
+     "verts": 1957,
+     "bytes": 75698,
      "screen": 0
     }
    ]
@@ -673,38 +815,38 @@
    "pack": "service",
    "kind": "kit",
    "class": "building",
-   "radius": 8.859,
+   "radius": 8.862,
    "lods": [
     {
      "level": 0,
      "file": "service.glb.gz",
-     "tris": 14186,
-     "verts": 17981,
-     "bytes": 605115,
+     "tris": 14306,
+     "verts": 18221,
+     "bytes": 610518,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/service-l1.glb.gz",
-     "tris": 6872,
-     "verts": 10764,
-     "bytes": 443976,
+     "tris": 6992,
+     "verts": 11000,
+     "bytes": 448116,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/service-l2.glb.gz",
-     "tris": 2836,
-     "verts": 4764,
-     "bytes": 239879,
+     "tris": 2860,
+     "verts": 4825,
+     "bytes": 243554,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/service-l3.glb.gz",
-     "tris": 850,
-     "verts": 1485,
-     "bytes": 70452,
+     "tris": 858,
+     "verts": 1557,
+     "bytes": 75698,
      "screen": 0
     }
    ]
@@ -713,38 +855,38 @@
    "pack": "service",
    "kind": "kit",
    "class": "building",
-   "radius": 9.111,
+   "radius": 9.114,
    "lods": [
     {
      "level": 0,
      "file": "service.glb.gz",
-     "tris": 11304,
-     "verts": 19113,
-     "bytes": 605115,
+     "tris": 11436,
+     "verts": 19377,
+     "bytes": 610518,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/service-l1.glb.gz",
-     "tris": 5650,
-     "verts": 10989,
-     "bytes": 443976,
+     "tris": 5718,
+     "verts": 10970,
+     "bytes": 448116,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/service-l2.glb.gz",
-     "tris": 3504,
-     "verts": 6614,
-     "bytes": 239879,
+     "tris": 3624,
+     "verts": 6844,
+     "bytes": 243554,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/service-l3.glb.gz",
-     "tris": 948,
-     "verts": 1903,
-     "bytes": 70452,
+     "tris": 1068,
+     "verts": 2149,
+     "bytes": 75698,
      "screen": 0
     }
    ]

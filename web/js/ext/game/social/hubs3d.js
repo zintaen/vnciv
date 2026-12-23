@@ -3,8 +3,8 @@
 //      only finds their plot, writes their boards and adds what moves (flag, steam, night light)
 // 4-6. TIỆM SỬA XE, TIỆM TRANG PHỤC, BẾN XÍCH LÔ (still boxes built here)
 import {
-  BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, LOD, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PlaneGeometry, Sprite, SpriteMaterial, SRGBColorSpace,
+  BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, InstancedMesh, LOD, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, Object3D, PlaneGeometry, Sprite, SpriteMaterial, SRGBColorSpace,
 } from "../../../vendor/three/three.module.js";
 import { SIDEWALK, widthOf } from "../../../core/space.js";
 import { KIT_NIGHT, getAsset, kitInfo, levelDone, levelsOf, loadPack, needLevel } from "../assets.js";
@@ -53,9 +53,15 @@ function isHubSpotClear(x, y, hit, wet, occHit = null) {
   return true;
 }
 
-/** Whether a plot is free, level ground: no building, water, carriageway, rail, park (unless `parks`) or placed thing. */
-function plotFree(S, h, [x0, z0, x1, z1], parks) {
-  const W = S.world, sp = W?.space, pts = [], nx = Math.ceil((x1 - x0) / 1.6), nz = Math.ceil((z1 - z0) / 1.6);
+/** Whether a plot is free, level ground: no building, water, carriageway, rail, park (unless `parks`) or placed thing,
+ *  and no street tree on it or in front of its door (unless `trees`). */
+function plotFree(S, h, [x0, z0, x1, z1], { parks, trees }) {
+  const W = S.world, sp = W?.space, pts = [], c = Math.cos(h.yaw), s = Math.sin(h.yaw);
+  if (!trees && W?.crowns?.(h.x, h.y, 24).some(([tx, , ty]) => {
+    const lx = (tx - h.x) * c + (ty - h.y) * s, lz = (tx - h.x) * s - (ty - h.y) * c;
+    return lz > z0 - 0.5 && (lz < z1 + 0.5 ? lx > x0 - 0.5 && lx < x1 + 0.5 : lz < z1 + 5 && Math.abs(lx) < 2.4);
+  })) return false;
+  const nx = Math.ceil((x1 - x0) / 1.6), nz = Math.ceil((z1 - z0) / 1.6);
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
     const p = toScene(h, x0 + ((x1 - x0) * i) / nx, z0 + ((z1 - z0) * j) / nz);
     if (W?.block?.hit?.(p.x, p.y, 0.5) || sp?.wet?.(p.x, p.y) || sp?.clear?.(p.x, p.y) < 0.5 || sp?.rail?.(p.x, p.y) < 1) return false;
@@ -67,7 +73,7 @@ function plotFree(S, h, [x0, z0, x1, z1], parks) {
 }
 
 /** The free plot nearest (sx, sy) within `reach` m that fronts a street squarely, or null. */
-function pickPlot(S, sx, sy, plot, { reach = 150, avoid = [], minSep = 40, parks = false } = {}) {
+function pickPlot(S, sx, sy, plot, { reach = 150, avoid = [], minSep = 40, parks = false, trees = false } = {}) {
   const half = (S.C?.half_m || 220) - 12, cands = [];
   for (const row of S.C?.roads || []) {
     if (row[0] === 5 || row[0] === 7) continue; // (a street an ambulance can use)
@@ -82,18 +88,18 @@ function pickPlot(S, sx, sy, plot, { reach = 150, avoid = [], minSep = 40, parks
       }
     }
   }
-  return cands.sort((a, b) => a.d - b.d).find((h) => plotFree(S, h, plot, parks)) || null;
+  return cands.sort((a, b) => a.d - b.d).find((h) => plotFree(S, h, plot, { parks, trees })) || null;
 }
 
 /** A service place's plot: beside a real one the map has (C.services, pipeline/build/game_services.py), else the nearest
  *  free plot to (sx, sy), then one in a park, then any clear spot. */
 function siteOf(S, id, sx, sy, avoid, minSep) {
   const P = PLACES[id], real = S.C?.services?.[P.kind] || [];
-  for (const [x, y, name] of real) {
-    const h = pickPlot(S, x, y, P.plot, { avoid, minSep });
+  for (const trees of [false, true]) for (const [x, y, name] of real) {
+    const h = pickPlot(S, x, y, P.plot, { avoid, minSep, trees });
     if (h) return { x: h.x, y: h.y, yaw: h.yaw, near: name };
   }
-  const h = pickPlot(S, sx, sy, P.plot, { reach: 600, avoid, minSep }) || pickPlot(S, sx, sy, P.plot, { reach: 600, avoid, minSep, parks: true });
+  const h = pickPlot(S, sx, sy, P.plot, { reach: 600, avoid, minSep }) || pickPlot(S, sx, sy, P.plot, { reach: 600, avoid, minSep, parks: true, trees: true });
   return h ? { x: h.x, y: h.y, yaw: h.yaw } : pickRoadsideSpot(S, sx, sy, avoid, minSep);
 }
 
@@ -270,6 +276,17 @@ function boardTexture({ size: [w, h], bg, frame, mark, lines }) {
   return tex;
 }
 
+/** A lit window seen from outside: a warm ceiling glow, drawn curtains, a mullion (laid over the glass at night). */
+function paneTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, "#fff0cc"); g.addColorStop(0.45, "#e9c48a"); g.addColorStop(1, "#8a6a45");
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  for (const x0 of [0, 96]) for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? "rgba(120,84,50,.62)" : "rgba(150,110,70,.55)"; x.fillRect(x0 + i * 4, 0, 4, 128); }
+  x.fillStyle = "#3a322a"; x.fillRect(62, 0, 4, 128); x.fillRect(0, 34, 128, 3);
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+}
+
 /** A soft round puff of steam. */
 function puffTexture() {
   const c = document.createElement("canvas"); c.width = c.height = 64;
@@ -313,7 +330,8 @@ export function createCityHubs3d(scene, world, hubs) {
   const matCoolLamp = new MeshBasicMaterial({ color: 0xf0fcf8 }); disposables.push(matCoolLamp);
 
   // 1-3. the kit models
-  const boards = [], puffs = [];
+  const boards = [], puffs = [], lights = [];
+  let panes = null;
   let gone = false;
   const place = (id) => {
     const { asset, bay } = PLACES[id], h = hubs[id], info = kitInfo(asset)?.service;
@@ -340,6 +358,15 @@ export function createCityHubs3d(scene, world, hubs) {
       b.position.set(...row.at); b.rotation.y = row.ry || 0;
       boards.push(m); g.add(b);
     }
+    if (info?.windows) {
+      panes ||= tex(paneTexture());
+      const m = mat(new MeshBasicMaterial({ map: panes, color: 0xb0b0b0, transparent: true, opacity: 0, depthWrite: false }));
+      const im = new InstancedMesh(geo(new PlaneGeometry(1, 1)), m, info.windows.length), o = new Object3D();
+      info.windows.forEach(([x, y, z, w, hh, ry], i) => {
+        o.position.set(x + Math.sin(ry) * 0.006, y, z + Math.cos(ry) * 0.006); o.rotation.y = ry; o.scale.set(w, hh, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+      });
+      im.visible = false; lights.push(im); g.add(im);
+    }
     if (info?.steam) {
       const map = tex(puffTexture());
       for (let i = 0; i < 5; i++) {
@@ -352,8 +379,8 @@ export function createCityHubs3d(scene, world, hubs) {
       disposables.push(...f.geos, ...f.mats);
       f.im.position.set(fx, 0, fz); g.add(f.im); // (the model has the pole)
     }
-    const dep = toScene(h, 0, -3); // a warm light in the room at night, from the pool of front lights (systems/lamps.js)
-    hubFronts.push([dep.x, g.position.y + 2.5, -dep.y]);
+    const dep = toScene(h, 0, -1.8); // the room lit at night, from the pool of front lights (systems/lamps.js)
+    hubFronts.push([dep.x, g.position.y + 2.6, -dep.y, "#ffe9cf"]);
     world.space?.occ?.add?.(`hub-${id}`, wallDiscs(h, info?.solid || []));
     if (bay) world.space?.occ?.add?.("hub-bay", [[h.ambulance.x, h.ambulance.y, 1.2]]);
     root.add(g);
@@ -493,6 +520,7 @@ export function createCityHubs3d(scene, world, hubs) {
     update(now = performance.now()) {
       const lit = KIT_NIGHT.uLamps.value;
       for (const m of boards) m.emissiveIntensity = 0.04 + lit * 0.62;
+      for (const im of lights) { im.visible = lit > 0.02; im.material.opacity = lit * 0.9; }
       for (const { s, at, phase } of puffs) {
         const u = (now * 0.00028 + phase) % 1;
         s.position.set(at[0] + Math.sin(u * 5 + phase * 9) * 0.07 * (1 + u), at[1] + u * 0.95, at[2] + Math.cos(u * 4 + phase * 7) * 0.05);

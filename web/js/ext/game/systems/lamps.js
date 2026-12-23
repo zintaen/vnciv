@@ -14,7 +14,8 @@ import { box } from "../world/meshes.js";
 // Cost at night in a lit street (an M5, 1440×900): about +2.8 ms at DPR 1 and +3.8 ms at DPR 1.75; a second shadowed
 // lamp adds about +0.6 ms (each shadowed light adds a map lookup per lit pixel).
 export const NIGHT_LIGHTS = { lamps: 3, shadowed: 1, shops: 2, lamp: 220, shop: 22, open: 0.6, every: 10 };
-/** More lit rooms [x, height, z] for the front lights (social/hubs3d.js: the clinic, the police post, the phở shop). */
+/** Rooms [x, height, z, colour] the front lights light first when the player is within 30 m (social/hubs3d.js: the clinic,
+ *  the police post, the phở shop). */
 export const hubFronts = [];
 
 register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
@@ -194,8 +195,8 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
       pools.setMatrixAt(i, zero); // (the real light draws this pool itself)
     });
     if (pools) pools.instanceMatrix.needsUpdate = true;
-    const rooms = shops.concat(hubFronts), f = fronts.length ? nearest(rooms, fronts.length, x, z) : [];
-    f.forEach((i, j) => fronts[j].position.set(...rooms[i]));
+    const rooms = hubFronts.filter((h) => Math.hypot(h[0] - x, h[2] - z) < 30).concat(nearest(shops, fronts.length, x, z).map((i) => shops[i]));
+    fronts.forEach((p, j) => { const h = rooms[j]; if (h) { p.position.set(h[0], h[1], h[2]); p.color.set(h[3] || "#ffb36b"); } });
   }
   function light(v) { // (toggle active state without adding/removing lights from scene)
     if (v === on) return;

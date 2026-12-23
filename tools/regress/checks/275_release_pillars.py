@@ -307,7 +307,11 @@ _R3_R4_JS = r"""(async () => {
   d.eatUntil = 0; d.eatStool = false; d.activeHijack = null; G.livingPose.npcAction = null; G.livingPose.hijackPhase = null; G.livingPose.hijackT = 0;
 
   // R4: Driving HUD visible while driving sedan with speed > 0 & durability bar
-  const carItem = { id: 'reg_sedan', kind: 'sedan', x: G.px + 2, y: G.py, h: 0, paint: '#2e86c1', rideable: true };
+  // (a way with nobody and nothing on it: a creeping car stops for people, and the passers-by differ from run to run)
+  const onWay = (x, y, h) => [-1.4, 0, 1.4, 2.8, 4.2].map((f) => [x + Math.cos(h) * f, y + Math.sin(h) * f]).map(([a, b]) => (G.world.solidStill(a, b, 1.1) ? 'wall' : G.world.bodyAt(a, b, 1.1, a + 30, b) ? 'person' : '')).find(Boolean) || '';
+  const ways = [2, 5, 8, 12].flatMap((r) => Array.from({ length: 16 }, (_, i) => [G.px + Math.cos(i * 0.393) * r, G.py + Math.sin(i * 0.393) * r, i * 0.393]));
+  const [cx, cy, ch] = ways.find((w) => !onWay(...w)) || ways[0];
+  const carItem = { id: 'reg_sedan', kind: 'sedan', x: cx, y: cy, h: ch, paint: '#2e86c1', rideable: true };
   G.live.parked.push(carItem);
   const mounted = G.live.getOn(carItem, G.me, { living: true });
   G.keys.add('f');
@@ -316,7 +320,7 @@ _R3_R4_JS = r"""(async () => {
   const dhVisibleDriving = !!(dhEl && !dhEl.hidden && getComputedStyle(dhEl).display !== 'none');
   const dhSpeed = Number(Q('.gm-dh-spd')?.textContent || 0);
   const dhBarW = Q('.gm-dh-fill')?.style?.width || '';
-  const st0 = G.live.car?.st, dhWhy = { v: st0?.v, moved: st0 && Math.hypot(st0.x - carItem.x, st0.y - carItem.y), vitals: d.vitals.state, busy: !!G.busy?.(), wanted: d.world.wanted.stars, act: G.livingPose?.npcAction || null, near: G.live.parked.concat(G.live.nearAgents).filter((q) => Math.hypot(q.x - carItem.x, q.y - carItem.y) < 6).map((q) => [q.id, q.kind]), solid: G.world.solid(carItem.x, carItem.y, 1) }; // (told when the speed is 0)
+  const st0 = G.live.car?.st, dhWhy = { v: st0?.v, firstWay: onWay(...ways[0]), way: onWay(cx, cy, ch), vitals: d.vitals.state, busy: !!G.busy?.() }; // (told when the speed is 0)
   G.live.car.st.v = 0;
   const out = G.live.getOff(G.me);
   if (out) { G.px = out.x; G.py = out.y; }

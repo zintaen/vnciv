@@ -24,242 +24,68 @@
   "veh_14_heavy_bus_truck"
  ],
  "packs": {
-  "veh_12a_cars_fr": {
+  "veh_11b_cars_bmw_mini": {
+   "layout": "per_vehicle",
+   "count": 21,
+   "bytes": 33509444,
+   "glb_bytes": 56489156,
+   "ids": [
+    "car_bmw_1",
+    "car_bmw_2",
+    "car_bmw_3",
+    "car_bmw_4",
+    "car_bmw_5",
+    "car_bmw_6",
+    "car_bmw_7",
+    "car_bmw_8",
+    "car_bmw_x1",
+    "car_bmw_x2",
+    "car_bmw_x3",
+    "car_bmw_x4",
+    "car_bmw_x5",
+    "car_bmw_x6",
+    "car_bmw_x7",
+    "car_bmw_z4",
+    "car_bmw_i3",
+    "car_bmw_i4",
+    "car_bmw_ix",
+    "car_bmw_m3",
+    "car_mini_cooper"
+   ]
+  },
+  "veh_14_heavy_bus_truck": {
    "layout": "per_vehicle",
    "count": 27,
-   "bytes": 33347919,
-   "glb_bytes": 59437556,
+   "bytes": 45305544,
+   "glb_bytes": 79656460,
    "ids": [
-    "car_peugeot_2008",
-    "car_peugeot_3008",
-    "car_peugeot_4008",
-    "car_peugeot_5008",
-    "car_peugeot_408",
-    "car_peugeot_508",
-    "car_peugeot_206",
-    "car_peugeot_207",
-    "car_peugeot_307",
-    "car_peugeot_308",
-    "car_peugeot_407",
-    "car_peugeot_partner",
-    "car_peugeot_expert",
-    "car_peugeot_traveller",
-    "car_citroen_ds3",
-    "car_citroen_c4",
-    "car_citroen_c5",
-    "car_citroen_celysee",
-    "car_citroen_c3",
-    "car_citroen_c4_picasso",
-    "car_renault_clio",
-    "car_renault_megane",
-    "car_renault_fluence",
-    "car_renault_koleos",
-    "car_renault_talisman",
-    "car_renault_kaptur",
-    "car_renault_arkana"
-   ]
-  },
-  "veh_08a_cars_mitsu_suz_maz": {
-   "layout": "per_vehicle",
-   "count": 24,
-   "bytes": 30805144,
-   "glb_bytes": 54446928,
-   "ids": [
-    "car_mitsu_xpander",
-    "car_mitsu_pajero",
-    "car_mitsu_pajero_sport",
-    "car_mitsu_triton",
-    "car_mitsu_delica",
-    "truck_mitsu_canter_31",
-    "car_mitsu_lancer",
-    "car_mitsu_mirage",
-    "car_mitsu_attrage",
-    "car_suzuki_swift",
-    "car_suzuki_ertiga",
-    "car_suzuki_grand_vitara",
-    "car_suzuki_vitara",
-    "car_suzuki_super_carry",
-    "car_suzuki_celerio",
-    "car_suzuki_alto",
-    "car_suzuki_sx4",
-    "car_mazda_2",
-    "car_mazda_3",
-    "car_mazda_6",
-    "car_mazda_cx3",
-    "car_mazda_cx5",
-    "car_mazda_cx8",
-    "car_mazda_bt50"
-   ]
-  },
-  "veh_04b_moto_yamaha_suzuki": {
-   "layout": "per_vehicle",
-   "count": 31,
-   "bytes": 23188106,
-   "glb_bytes": 36217776,
-   "ids": [
-    "yamaha_sirius",
-    "yamaha_jupiter",
-    "yamaha_exciter",
-    "yamaha_yb",
-    "yamaha_crypton",
-    "yamaha_nouvo",
-    "yamaha_mio",
-    "yamaha_janus",
-    "yamaha_grande",
-    "yamaha_nvx",
-    "yamaha_aerox",
-    "yamaha_freego",
-    "yamaha_tzm",
-    "yamaha_rxk",
-    "yamaha_r15",
-    "yamaha_mt15",
-    "yamaha_xsr",
-    "suzuki_viva",
-    "suzuki_fx125",
-    "suzuki_gn125",
-    "suzuki_gd110",
-    "suzuki_sport",
-    "suzuki_smash",
-    "suzuki_axelo",
-    "suzuki_rgv_xipo",
-    "suzuki_avenis",
-    "suzuki_address",
-    "suzuki_burgman",
-    "suzuki_gz150",
-    "suzuki_bandit",
-    "suzuki_hayabusa"
-   ]
-  },
-  "veh_07_cars_toyota_honda": {
-   "layout": "per_vehicle",
-   "count": 24,
-   "bytes": 35289690,
-   "glb_bytes": 59582064,
-   "ids": [
-    "car_toyota_vios",
-    "car_toyota_corolla_altis",
-    "car_toyota_camry",
-    "car_toyota_innova",
-    "car_toyota_fortuner",
-    "car_toyota_corolla_cross",
-    "car_toyota_hilux",
-    "car_toyota_land_cruiser",
-    "car_toyota_prado",
-    "car_toyota_wigo",
-    "car_toyota_avanza",
-    "car_toyota_rush",
-    "car_toyota_yaris",
-    "car_toyota_granvia",
-    "car_toyota_hiace",
-    "car_toyota_alphard",
-    "car_toyota_veloz",
-    "car_honda_brio",
-    "car_honda_city",
-    "car_honda_jazz",
-    "car_honda_civic",
-    "car_honda_hrv",
-    "car_honda_crv",
-    "car_honda_accord"
-   ]
-  },
-  "veh_06_cars_vn": {
-   "layout": "per_vehicle",
-   "count": 17,
-   "bytes": 25508352,
-   "glb_bytes": 42425796,
-   "ids": [
-    "car_chien_thang",
-    "car_la_dalat",
-    "truck_vinaxuki",
-    "car_vinfast_fadil",
-    "car_vinfast_lux_a20",
-    "car_vinfast_lux_sa20",
-    "car_vinfast_president",
-    "car_vinfast_vf3",
-    "car_vinfast_vf5",
-    "car_vinfast_vf6",
-    "car_vinfast_vf7",
-    "car_vinfast_vf8",
-    "car_vinfast_vf9",
-    "car_vinfast_vfe34",
-    "car_vinfast_ec_van",
-    "car_vinfast_limo_green",
-    "car_vinfast_minio_green"
-   ]
-  },
-  "veh_11a_cars_mercedes": {
-   "layout": "per_vehicle",
-   "count": 14,
-   "bytes": 19901139,
-   "glb_bytes": 34498000,
-   "ids": [
-    "car_merc_a_class",
-    "car_merc_b_class",
-    "car_merc_c_class",
-    "car_merc_e_class",
-    "car_merc_s_class",
-    "car_merc_gla",
-    "car_merc_glb",
-    "car_merc_glc",
-    "car_merc_gle",
-    "car_merc_gls",
-    "car_merc_g_class",
-    "car_merc_v_class",
-    "car_merc_amg_gt",
-    "car_merc_maybach"
-   ]
-  },
-  "veh_12b_cars_eu_exotic": {
-   "layout": "per_vehicle",
-   "count": 30,
-   "bytes": 37840219,
-   "glb_bytes": 69686764,
-   "ids": [
-    "car_skoda_karoq",
-    "car_skoda_kodiaq",
-    "car_skoda_slavia",
-    "car_skoda_kushaq",
-    "car_fiat_siena",
-    "car_fiat_albea",
-    "car_fiat_doblo",
-    "car_fiat_500",
-    "car_vw_polo",
-    "car_vw_golf",
-    "car_vw_jetta",
-    "car_vw_passat",
-    "car_vw_tiguan",
-    "car_vw_touareg",
-    "car_vw_sharan",
-    "car_vw_amarok",
-    "car_vw_teramont",
-    "car_porsche_911",
-    "car_porsche_cayenne",
-    "car_porsche_macan",
-    "car_porsche_panamera",
-    "car_porsche_cayman",
-    "car_porsche_boxster",
-    "car_porsche_taycan",
-    "car_bentley_continental",
-    "car_rollsroyce_phantom",
-    "car_lamborghini_huracan",
-    "car_ferrari_488",
-    "car_aston_martin_db11",
-    "car_maserati_quattroporte"
-   ]
-  },
-  "veh_05_trikes": {
-   "layout": "per_vehicle",
-   "count": 7,
-   "bytes": 7764815,
-   "glb_bytes": 11859868,
-   "ids": [
-    "trike_triporteur_peugeot",
-    "trike_xichlo",
-    "trike_xichlo_may",
-    "trike_xe_lam_lambretta",
-    "trike_vespa_ape",
-    "trike_ba_gac",
-    "trike_tuktuk_ev"
+    "bus_vinfast_eb6",
+    "bus_vinfast_eb8",
+    "bus_vinfast_eb10",
+    "bus_vinfast_eb12",
+    "bus_thaco_city",
+    "bus_thaco_mobihome",
+    "bus_mercedes_oh",
+    "bus_hyundai_universe",
+    "bus_hino_rk",
+    "bus_isuzu_samco",
+    "truck_hino_300",
+    "truck_hino_500",
+    "truck_isuzu_qkr",
+    "truck_isuzu_f_reefer",
+    "truck_fuso_canter",
+    "truck_hyundai_porter",
+    "truck_hyundai_mighty",
+    "truck_kia_frontier",
+    "van_iveco_daily",
+    "truck_thaco_ollin",
+    "truck_faw_flatbed",
+    "truck_foton_auman",
+    "truck_howo_container40",
+    "truck_howo_dump",
+    "truck_sinotruk_mixer",
+    "truck_hino_garbage",
+    "truck_hyundai_crane"
    ]
   },
   "veh_03_moto_baocap_misc": {
@@ -308,43 +134,6 @@
     "moto_vinfast_theon_s"
    ]
   },
-  "veh_04a_moto_honda": {
-   "layout": "per_vehicle",
-   "count": 29,
-   "bytes": 19518148,
-   "glb_bytes": 31584728,
-   "ids": [
-    "honda_dream_ii",
-    "honda_win100",
-    "honda_wave_alpha",
-    "honda_wave_s",
-    "honda_wave_rs",
-    "honda_future",
-    "honda_blade",
-    "honda_cd",
-    "honda_cg",
-    "honda_spacy",
-    "honda_at",
-    "honda_dylan",
-    "honda_lead",
-    "honda_airblade",
-    "honda_vision",
-    "honda_sh",
-    "honda_pcx",
-    "honda_vario",
-    "honda_nsr",
-    "honda_vt250",
-    "honda_cb",
-    "honda_cbr",
-    "honda_winner",
-    "honda_rebel",
-    "honda_adv350",
-    "honda_ct125",
-    "honda_icon_e",
-    "honda_cuv_e",
-    "honda_uc3"
-   ]
-  },
   "veh_13_cars_cn_ru": {
    "layout": "per_vehicle",
    "count": 12,
@@ -365,39 +154,220 @@
     "car_foton_tunland"
    ]
   },
-  "veh_14_heavy_bus_truck": {
+  "veh_04b_moto_yamaha_suzuki": {
+   "layout": "per_vehicle",
+   "count": 31,
+   "bytes": 23188106,
+   "glb_bytes": 36217776,
+   "ids": [
+    "yamaha_sirius",
+    "yamaha_jupiter",
+    "yamaha_exciter",
+    "yamaha_yb",
+    "yamaha_crypton",
+    "yamaha_nouvo",
+    "yamaha_mio",
+    "yamaha_janus",
+    "yamaha_grande",
+    "yamaha_nvx",
+    "yamaha_aerox",
+    "yamaha_freego",
+    "yamaha_tzm",
+    "yamaha_rxk",
+    "yamaha_r15",
+    "yamaha_mt15",
+    "yamaha_xsr",
+    "suzuki_viva",
+    "suzuki_fx125",
+    "suzuki_gn125",
+    "suzuki_gd110",
+    "suzuki_sport",
+    "suzuki_smash",
+    "suzuki_axelo",
+    "suzuki_rgv_xipo",
+    "suzuki_avenis",
+    "suzuki_address",
+    "suzuki_burgman",
+    "suzuki_gz150",
+    "suzuki_bandit",
+    "suzuki_hayabusa"
+   ]
+  },
+  "veh_08a_cars_mitsu_suz_maz": {
+   "layout": "per_vehicle",
+   "count": 24,
+   "bytes": 30805144,
+   "glb_bytes": 54446928,
+   "ids": [
+    "car_mitsu_xpander",
+    "car_mitsu_pajero",
+    "car_mitsu_pajero_sport",
+    "car_mitsu_triton",
+    "car_mitsu_delica",
+    "truck_mitsu_canter_31",
+    "car_mitsu_lancer",
+    "car_mitsu_mirage",
+    "car_mitsu_attrage",
+    "car_suzuki_swift",
+    "car_suzuki_ertiga",
+    "car_suzuki_grand_vitara",
+    "car_suzuki_vitara",
+    "car_suzuki_super_carry",
+    "car_suzuki_celerio",
+    "car_suzuki_alto",
+    "car_suzuki_sx4",
+    "car_mazda_2",
+    "car_mazda_3",
+    "car_mazda_6",
+    "car_mazda_cx3",
+    "car_mazda_cx5",
+    "car_mazda_cx8",
+    "car_mazda_bt50"
+   ]
+  },
+  "veh_12a_cars_fr": {
    "layout": "per_vehicle",
    "count": 27,
-   "bytes": 38132698,
-   "glb_bytes": 67573748,
+   "bytes": 40686588,
+   "glb_bytes": 67463512,
    "ids": [
-    "bus_vinfast_eb6",
-    "bus_vinfast_eb8",
-    "bus_vinfast_eb10",
-    "bus_vinfast_eb12",
-    "bus_thaco_city",
-    "bus_thaco_mobihome",
-    "bus_mercedes_oh",
-    "bus_hyundai_universe",
-    "bus_hino_rk",
-    "bus_isuzu_samco",
-    "truck_hino_300",
-    "truck_hino_500",
-    "truck_isuzu_qkr",
-    "truck_isuzu_f_reefer",
-    "truck_fuso_canter",
-    "truck_hyundai_porter",
-    "truck_hyundai_mighty",
-    "truck_kia_frontier",
-    "van_iveco_daily",
-    "truck_thaco_ollin",
-    "truck_faw_flatbed",
-    "truck_foton_auman",
-    "truck_howo_container40",
-    "truck_howo_dump",
-    "truck_sinotruk_mixer",
-    "truck_hino_garbage",
-    "truck_hyundai_crane"
+    "car_peugeot_2008",
+    "car_peugeot_3008",
+    "car_peugeot_4008",
+    "car_peugeot_5008",
+    "car_peugeot_408",
+    "car_peugeot_508",
+    "car_peugeot_206",
+    "car_peugeot_207",
+    "car_peugeot_307",
+    "car_peugeot_308",
+    "car_peugeot_407",
+    "car_peugeot_partner",
+    "car_peugeot_expert",
+    "car_peugeot_traveller",
+    "car_citroen_ds3",
+    "car_citroen_c4",
+    "car_citroen_c5",
+    "car_citroen_celysee",
+    "car_citroen_c3",
+    "car_citroen_c4_picasso",
+    "car_renault_clio",
+    "car_renault_megane",
+    "car_renault_fluence",
+    "car_renault_koleos",
+    "car_renault_talisman",
+    "car_renault_kaptur",
+    "car_renault_arkana"
+   ]
+  },
+  "veh_09a_cars_hyundai": {
+   "layout": "per_vehicle",
+   "count": 14,
+   "bytes": 20482846,
+   "glb_bytes": 34518308,
+   "ids": [
+    "car_hyundai_i10",
+    "car_hyundai_accent",
+    "car_hyundai_elantra",
+    "car_hyundai_sonata",
+    "car_hyundai_creta",
+    "car_hyundai_tucson",
+    "car_hyundai_santafe",
+    "car_hyundai_palisade",
+    "car_hyundai_starex",
+    "car_hyundai_stargazer",
+    "car_hyundai_venue",
+    "car_hyundai_kona",
+    "car_hyundai_ioniq5",
+    "car_hyundai_ioniq6"
+   ]
+  },
+  "veh_08b_cars_nis_sub_isu": {
+   "layout": "per_vehicle",
+   "count": 14,
+   "bytes": 17959170,
+   "glb_bytes": 31878684,
+   "ids": [
+    "car_daihatsu_terios",
+    "car_isuzu_dmax",
+    "car_isuzu_mux",
+    "car_nissan_sunny",
+    "car_nissan_teana",
+    "car_nissan_xtrail",
+    "car_nissan_navara",
+    "car_nissan_almera",
+    "car_nissan_terra",
+    "car_subaru_forester",
+    "car_subaru_outback",
+    "car_subaru_xv",
+    "car_subaru_impreza",
+    "car_subaru_wrx"
+   ]
+  },
+  "veh_12b_cars_eu_exotic": {
+   "layout": "per_vehicle",
+   "count": 30,
+   "bytes": 39675509,
+   "glb_bytes": 71683484,
+   "ids": [
+    "car_skoda_karoq",
+    "car_skoda_kodiaq",
+    "car_skoda_slavia",
+    "car_skoda_kushaq",
+    "car_fiat_siena",
+    "car_fiat_albea",
+    "car_fiat_doblo",
+    "car_fiat_500",
+    "car_vw_polo",
+    "car_vw_golf",
+    "car_vw_jetta",
+    "car_vw_passat",
+    "car_vw_tiguan",
+    "car_vw_touareg",
+    "car_vw_sharan",
+    "car_vw_amarok",
+    "car_vw_teramont",
+    "car_porsche_911",
+    "car_porsche_cayenne",
+    "car_porsche_macan",
+    "car_porsche_panamera",
+    "car_porsche_cayman",
+    "car_porsche_boxster",
+    "car_porsche_taycan",
+    "car_bentley_continental",
+    "car_rollsroyce_phantom",
+    "car_lamborghini_huracan",
+    "car_ferrari_488",
+    "car_aston_martin_db11",
+    "car_maserati_quattroporte"
+   ]
+  },
+  "veh_10_cars_usa": {
+   "layout": "per_vehicle",
+   "count": 20,
+   "bytes": 30032360,
+   "glb_bytes": 50345864,
+   "ids": [
+    "car_ford_fiesta",
+    "car_ford_focus",
+    "car_ford_mondeo",
+    "car_ford_escape",
+    "car_ford_kuga",
+    "car_ford_everest",
+    "car_ford_ranger",
+    "car_ford_transit",
+    "car_ford_explorer",
+    "car_ford_mustang",
+    "car_ford_territory",
+    "car_chevy_spark",
+    "car_chevy_aveo",
+    "car_chevy_cruze",
+    "car_chevy_orlando",
+    "car_chevy_captiva",
+    "car_chevy_trailblazer",
+    "car_chevy_colorado",
+    "car_chevy_camaro",
+    "car_chevy_impala"
    ]
   },
   "veh_09b_cars_kia_ss_daewoo": {
@@ -432,33 +402,50 @@
     "car_daewoo_rezzo"
    ]
   },
-  "veh_11b_cars_bmw_mini": {
+  "veh_02_moto_pre1975": {
    "layout": "per_vehicle",
-   "count": 21,
-   "bytes": 33476678,
-   "glb_bytes": 56430536,
+   "count": 38,
+   "bytes": 28208165,
+   "glb_bytes": 46341144,
    "ids": [
-    "car_bmw_1",
-    "car_bmw_2",
-    "car_bmw_3",
-    "car_bmw_4",
-    "car_bmw_5",
-    "car_bmw_6",
-    "car_bmw_7",
-    "car_bmw_8",
-    "car_bmw_x1",
-    "car_bmw_x2",
-    "car_bmw_x3",
-    "car_bmw_x4",
-    "car_bmw_x5",
-    "car_bmw_x6",
-    "car_bmw_x7",
-    "car_bmw_z4",
-    "car_bmw_i3",
-    "car_bmw_i4",
-    "car_bmw_ix",
-    "car_bmw_m3",
-    "car_mini_cooper"
+    "moto_mobylette_av3",
+    "moto_mobylette_av7",
+    "moto_mobylette_av89",
+    "moto_velosolex_330",
+    "moto_velosolex_380",
+    "moto_velosolex_460",
+    "moto_peugeot_moped",
+    "moto_vespa_acma",
+    "moto_vespa_standard150",
+    "moto_vespa_super150",
+    "moto_vespa_sprint_co",
+    "moto_vespa_rally",
+    "moto_lambretta_li1",
+    "moto_lambretta_li2",
+    "moto_lambretta_li3",
+    "moto_lambretta_special",
+    "moto_lambretta_sport",
+    "moto_honda_dame_c50",
+    "moto_honda_67",
+    "moto_honda_cub_c70",
+    "moto_honda_cl50",
+    "moto_honda_cl70",
+    "moto_honda_pc50",
+    "moto_honda_z50",
+    "moto_honda_ct70",
+    "moto_suzuki_dame",
+    "moto_suzuki_as50",
+    "moto_suzuki_cady",
+    "moto_suzuki_m12",
+    "moto_suzuki_m15",
+    "moto_suzuki_m31",
+    "moto_yamaha_dame",
+    "moto_yamaha_yf5",
+    "moto_yamaha_moped50",
+    "moto_kawasaki_moped",
+    "moto_bridgestone_moped",
+    "moto_puch",
+    "moto_sachs_goebel"
    ]
   },
   "veh_01_bicycles": {
@@ -528,122 +515,135 @@
     "car_audi_etron"
    ]
   },
-  "veh_10_cars_usa": {
+  "veh_04a_moto_honda": {
    "layout": "per_vehicle",
-   "count": 20,
-   "bytes": 30032360,
-   "glb_bytes": 50345864,
+   "count": 29,
+   "bytes": 19518148,
+   "glb_bytes": 31584728,
    "ids": [
-    "car_ford_fiesta",
-    "car_ford_focus",
-    "car_ford_mondeo",
-    "car_ford_escape",
-    "car_ford_kuga",
-    "car_ford_everest",
-    "car_ford_ranger",
-    "car_ford_transit",
-    "car_ford_explorer",
-    "car_ford_mustang",
-    "car_ford_territory",
-    "car_chevy_spark",
-    "car_chevy_aveo",
-    "car_chevy_cruze",
-    "car_chevy_orlando",
-    "car_chevy_captiva",
-    "car_chevy_trailblazer",
-    "car_chevy_colorado",
-    "car_chevy_camaro",
-    "car_chevy_impala"
+    "honda_dream_ii",
+    "honda_win100",
+    "honda_wave_alpha",
+    "honda_wave_s",
+    "honda_wave_rs",
+    "honda_future",
+    "honda_blade",
+    "honda_cd",
+    "honda_cg",
+    "honda_spacy",
+    "honda_at",
+    "honda_dylan",
+    "honda_lead",
+    "honda_airblade",
+    "honda_vision",
+    "honda_sh",
+    "honda_pcx",
+    "honda_vario",
+    "honda_nsr",
+    "honda_vt250",
+    "honda_cb",
+    "honda_cbr",
+    "honda_winner",
+    "honda_rebel",
+    "honda_adv350",
+    "honda_ct125",
+    "honda_icon_e",
+    "honda_cuv_e",
+    "honda_uc3"
    ]
   },
-  "veh_09a_cars_hyundai": {
+  "veh_11a_cars_mercedes": {
    "layout": "per_vehicle",
    "count": 14,
-   "bytes": 20482846,
-   "glb_bytes": 34518308,
+   "bytes": 19901139,
+   "glb_bytes": 34498000,
    "ids": [
-    "car_hyundai_i10",
-    "car_hyundai_accent",
-    "car_hyundai_elantra",
-    "car_hyundai_sonata",
-    "car_hyundai_creta",
-    "car_hyundai_tucson",
-    "car_hyundai_santafe",
-    "car_hyundai_palisade",
-    "car_hyundai_starex",
-    "car_hyundai_stargazer",
-    "car_hyundai_venue",
-    "car_hyundai_kona",
-    "car_hyundai_ioniq5",
-    "car_hyundai_ioniq6"
+    "car_merc_a_class",
+    "car_merc_b_class",
+    "car_merc_c_class",
+    "car_merc_e_class",
+    "car_merc_s_class",
+    "car_merc_gla",
+    "car_merc_glb",
+    "car_merc_glc",
+    "car_merc_gle",
+    "car_merc_gls",
+    "car_merc_g_class",
+    "car_merc_v_class",
+    "car_merc_amg_gt",
+    "car_merc_maybach"
    ]
   },
-  "veh_02_moto_pre1975": {
+  "veh_07_cars_toyota_honda": {
    "layout": "per_vehicle",
-   "count": 38,
-   "bytes": 28208165,
-   "glb_bytes": 46341144,
+   "count": 24,
+   "bytes": 35289690,
+   "glb_bytes": 59582064,
    "ids": [
-    "moto_mobylette_av3",
-    "moto_mobylette_av7",
-    "moto_mobylette_av89",
-    "moto_velosolex_330",
-    "moto_velosolex_380",
-    "moto_velosolex_460",
-    "moto_peugeot_moped",
-    "moto_vespa_acma",
-    "moto_vespa_standard150",
-    "moto_vespa_super150",
-    "moto_vespa_sprint_co",
-    "moto_vespa_rally",
-    "moto_lambretta_li1",
-    "moto_lambretta_li2",
-    "moto_lambretta_li3",
-    "moto_lambretta_special",
-    "moto_lambretta_sport",
-    "moto_honda_dame_c50",
-    "moto_honda_67",
-    "moto_honda_cub_c70",
-    "moto_honda_cl50",
-    "moto_honda_cl70",
-    "moto_honda_pc50",
-    "moto_honda_z50",
-    "moto_honda_ct70",
-    "moto_suzuki_dame",
-    "moto_suzuki_as50",
-    "moto_suzuki_cady",
-    "moto_suzuki_m12",
-    "moto_suzuki_m15",
-    "moto_suzuki_m31",
-    "moto_yamaha_dame",
-    "moto_yamaha_yf5",
-    "moto_yamaha_moped50",
-    "moto_kawasaki_moped",
-    "moto_bridgestone_moped",
-    "moto_puch",
-    "moto_sachs_goebel"
+    "car_toyota_vios",
+    "car_toyota_corolla_altis",
+    "car_toyota_camry",
+    "car_toyota_innova",
+    "car_toyota_fortuner",
+    "car_toyota_corolla_cross",
+    "car_toyota_hilux",
+    "car_toyota_land_cruiser",
+    "car_toyota_prado",
+    "car_toyota_wigo",
+    "car_toyota_avanza",
+    "car_toyota_rush",
+    "car_toyota_yaris",
+    "car_toyota_granvia",
+    "car_toyota_hiace",
+    "car_toyota_alphard",
+    "car_toyota_veloz",
+    "car_honda_brio",
+    "car_honda_city",
+    "car_honda_jazz",
+    "car_honda_civic",
+    "car_honda_hrv",
+    "car_honda_crv",
+    "car_honda_accord"
    ]
   },
-  "veh_08b_cars_nis_sub_isu": {
+  "veh_05_trikes": {
    "layout": "per_vehicle",
-   "count": 14,
-   "bytes": 17959170,
-   "glb_bytes": 31878684,
+   "count": 7,
+   "bytes": 7764815,
+   "glb_bytes": 11859868,
    "ids": [
-    "car_daihatsu_terios",
-    "car_isuzu_dmax",
-    "car_isuzu_mux",
-    "car_nissan_sunny",
-    "car_nissan_teana",
-    "car_nissan_xtrail",
-    "car_nissan_navara",
-    "car_nissan_almera",
-    "car_nissan_terra",
-    "car_subaru_forester",
-    "car_subaru_outback",
-    "car_subaru_xv",
-    "car_subaru_impreza",
-    "car_subaru_wrx"
+    "trike_triporteur_peugeot",
+    "trike_xichlo",
+    "trike_xichlo_may",
+    "trike_xe_lam_lambretta",
+    "trike_vespa_ape",
+    "trike_ba_gac",
+    "trike_tuktuk_ev"
+   ]
+  },
+  "veh_06_cars_vn": {
+   "layout": "per_vehicle",
+   "count": 17,
+   "bytes": 25506649,
+   "glb_bytes": 42424332,
+   "ids": [
+    "car_chien_thang",
+    "car_la_dalat",
+    "truck_vinaxuki",
+    "car_vinfast_fadil",
+    "car_vinfast_lux_a20",
+    "car_vinfast_lux_sa20",
+    "car_vinfast_president",
+    "car_vinfast_vf3",
+    "car_vinfast_vf5",
+    "car_vinfast_vf6",
+    "car_vinfast_vf7",
+    "car_vinfast_vf8",
+    "car_vinfast_vf9",
+    "car_vinfast_vfe34",
+    "car_vinfast_ec_van",
+    "car_vinfast_limo_green",
+    "car_vinfast_minio_green"
    ]
   }
  },
@@ -32309,8 +32309,8 @@
   "truck_vinaxuki": {
    "id": "truck_vinaxuki",
    "file": "veh-truck_vinaxuki.glb.gz",
-   "bytes": 1387383,
-   "glb_bytes": 2290700,
+   "bytes": 1385680,
+   "glb_bytes": 2289236,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -66329,8 +66329,8 @@
   "car_bmw_z4": {
    "id": "car_bmw_z4",
    "file": "veh-car_bmw_z4.glb.gz",
-   "bytes": 1656892,
-   "glb_bytes": 2778360,
+   "bytes": 1689658,
+   "glb_bytes": 2836980,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -66512,8 +66512,8 @@
    "ref_sheet": "bmw_z4_m40i_g29_turnaround_1797945994231.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 78387,
-   "tris": 89695
+   "verts": 80141,
+   "tris": 92604
   },
   "car_bmw_i3": {
    "id": "car_bmw_i3",
@@ -74781,9 +74781,9 @@
   "car_renault_clio": {
    "id": "car_renault_clio",
    "file": "veh-car_renault_clio.glb.gz",
-   "bytes": 445498,
-   "glb_bytes": 1310360,
-   "tier": "hard_surface",
+   "bytes": 1545579,
+   "glb_bytes": 2533240,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Renault Clio",
@@ -74800,19 +74800,19 @@
     1.448
    ],
    "actual_size": [
-    1.749,
-    1.601,
-    4.127
+    1.943,
+    1.448,
+    4.058
    ],
    "bbox_min": [
-    -0.8744,
+    -0.9717,
     0.0,
-    -2.0555
+    -1.9502
    ],
    "bbox_max": [
-    0.8744,
-    1.601,
-    2.071
+    0.9717,
+    1.4484,
+    2.1082
    ],
    "wheelbase": 2.589,
    "seats": {
@@ -74877,7 +74877,7 @@
      "r": 0.3,
      "steer": true,
      "pos": [
-      0.736,
+      0.659,
       0.3,
       1.324
      ]
@@ -74887,7 +74887,7 @@
      "r": 0.3,
      "steer": false,
      "pos": [
-      0.736,
+      0.665,
       0.3,
       -1.265
      ]
@@ -74897,7 +74897,7 @@
      "r": 0.3,
      "steer": true,
      "pos": [
-      -0.736,
+      -0.659,
       0.3,
       1.324
      ]
@@ -74907,7 +74907,7 @@
      "r": 0.3,
      "steer": false,
      "pos": [
-      -0.736,
+      -0.665,
       0.3,
       -1.265
      ]
@@ -74974,18 +74974,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Hatchback",
-   "ref_sheet": "hyundai_grand_i10_2024_vn_orthographic_turnaround_1797568974291.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_renault_clio.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 46371,
-   "tris": 47556
+   "verts": 69841,
+   "tris": 91674
   },
   "car_renault_megane": {
    "id": "car_renault_megane",
    "file": "veh-car_renault_megane.glb.gz",
-   "bytes": 444654,
-   "glb_bytes": 1308568,
-   "tier": "hard_surface",
+   "bytes": 1552871,
+   "glb_bytes": 2534252,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Renault Megane",
@@ -75002,19 +75002,19 @@
     1.447
    ],
    "actual_size": [
-    1.822,
-    1.483,
-    4.424
+    1.807,
+    1.433,
+    4.308
    ],
    "bbox_min": [
-    -0.9108,
+    -0.9034,
     -0.0,
-    -2.204
+    -2.1231
    ],
    "bbox_max": [
-    0.9108,
-    1.4834,
-    2.2195
+    0.9034,
+    1.433,
+    2.1845
    ],
    "wheelbase": 2.669,
    "seats": {
@@ -75079,7 +75079,7 @@
      "r": 0.315,
      "steer": true,
      "pos": [
-      0.772,
+      0.592,
       0.315,
       1.368
      ]
@@ -75089,7 +75089,7 @@
      "r": 0.315,
      "steer": false,
      "pos": [
-      0.772,
+      0.582,
       0.315,
       -1.301
      ]
@@ -75099,7 +75099,7 @@
      "r": 0.315,
      "steer": true,
      "pos": [
-      -0.772,
+      -0.592,
       0.315,
       1.368
      ]
@@ -75109,7 +75109,7 @@
      "r": 0.315,
      "steer": false,
      "pos": [
-      -0.772,
+      -0.582,
       0.315,
       -1.301
      ]
@@ -75176,18 +75176,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Hatchback",
-   "ref_sheet": "hyundai_grand_i10_2024_vn_orthographic_turnaround_1797568974291.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_renault_megane.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 46321,
-   "tris": 47420
+   "verts": 69410,
+   "tris": 87388
   },
   "car_renault_fluence": {
    "id": "car_renault_fluence",
    "file": "veh-car_renault_fluence.glb.gz",
-   "bytes": 432493,
-   "glb_bytes": 1306880,
-   "tier": "hard_surface",
+   "bytes": 1351587,
+   "glb_bytes": 2247748,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Renault Fluence",
@@ -75204,19 +75204,19 @@
     1.479
    ],
    "actual_size": [
-    1.817,
-    1.517,
-    4.696
+    1.807,
+    1.48,
+    4.622
    ],
    "bbox_min": [
-    -0.9086,
+    -0.9033,
     -0.0,
-    -2.3445
+    -2.2687
    ],
    "bbox_max": [
-    0.9086,
-    1.5173,
-    2.351
+    0.9033,
+    1.4795,
+    2.353
    ],
    "wheelbase": 2.702,
    "seats": {
@@ -75281,7 +75281,7 @@
      "r": 0.315,
      "steer": true,
      "pos": [
-      0.769,
+      0.603,
       0.315,
       1.389
      ]
@@ -75291,7 +75291,7 @@
      "r": 0.315,
      "steer": false,
      "pos": [
-      0.769,
+      0.61,
       0.315,
       -1.313
      ]
@@ -75301,7 +75301,7 @@
      "r": 0.315,
      "steer": true,
      "pos": [
-      -0.769,
+      -0.603,
       0.315,
       1.389
      ]
@@ -75311,7 +75311,7 @@
      "r": 0.315,
      "steer": false,
      "pos": [
-      -0.769,
+      -0.61,
       0.315,
       -1.313
      ]
@@ -75378,18 +75378,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Sedan",
-   "ref_sheet": "toyota_vios_2023_vn_turnaround_v2_1797568999241.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_renault_fluence.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 44951,
-   "tris": 46690
+   "verts": 59249,
+   "tris": 79461
   },
   "car_renault_koleos": {
    "id": "car_renault_koleos",
    "file": "veh-car_renault_koleos.glb.gz",
-   "bytes": 458319,
-   "glb_bytes": 1358128,
-   "tier": "hard_surface",
+   "bytes": 1601095,
+   "glb_bytes": 2665028,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Renault Koleos",
@@ -75406,19 +75406,19 @@
     1.678
    ],
    "actual_size": [
-    1.847,
-    1.714,
-    4.739
+    1.839,
+    1.677,
+    4.653
    ],
    "bbox_min": [
-    -0.9235,
+    -0.9195,
     0.0,
-    -2.3625
+    -2.3254
    ],
    "bbox_max": [
-    0.9235,
-    1.7143,
-    2.3765
+    0.9195,
+    1.6767,
+    2.328
    ],
    "wheelbase": 2.705,
    "seats": {
@@ -75483,7 +75483,7 @@
      "r": 0.365,
      "steer": true,
      "pos": [
-      0.784,
+      0.58,
       0.365,
       1.392
      ]
@@ -75493,7 +75493,7 @@
      "r": 0.365,
      "steer": false,
      "pos": [
-      0.784,
+      0.591,
       0.365,
       -1.313
      ]
@@ -75503,7 +75503,7 @@
      "r": 0.365,
      "steer": true,
      "pos": [
-      -0.784,
+      -0.58,
       0.365,
       1.392
      ]
@@ -75513,7 +75513,7 @@
      "r": 0.365,
      "steer": false,
      "pos": [
-      -0.784,
+      -0.591,
       0.365,
       -1.313
      ]
@@ -75580,18 +75580,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_renault_koleos.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 47919,
-   "tris": 49516
+   "verts": 74931,
+   "tris": 102401
   },
   "car_renault_talisman": {
    "id": "car_renault_talisman",
    "file": "veh-car_renault_talisman.glb.gz",
-   "bytes": 436961,
-   "glb_bytes": 1326796,
-   "tier": "hard_surface",
+   "bytes": 1369339,
+   "glb_bytes": 2393712,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Renault Talisman",
@@ -75608,19 +75608,19 @@
     1.463
    ],
    "actual_size": [
-    1.871,
-    1.501,
-    4.921
+    1.862,
+    1.463,
+    4.825
    ],
    "bbox_min": [
-    -0.9353,
+    -0.9309,
     0.0,
-    -2.4575
+    -2.4436
    ],
    "bbox_max": [
-    0.9353,
-    1.5008,
-    2.464
+    0.9309,
+    1.4628,
+    2.381
    ],
    "wheelbase": 2.808,
    "seats": {
@@ -75685,7 +75685,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      0.796,
+      0.589,
       0.335,
       1.445
      ]
@@ -75695,7 +75695,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      0.796,
+      0.594,
       0.335,
       -1.363
      ]
@@ -75705,7 +75705,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      -0.796,
+      -0.589,
       0.335,
       1.445
      ]
@@ -75715,7 +75715,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      -0.796,
+      -0.594,
       0.335,
       -1.363
      ]
@@ -75782,18 +75782,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Sedan",
-   "ref_sheet": "toyota_vios_2023_vn_turnaround_v2_1797568999241.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_renault_talisman.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 45731,
-   "tris": 47338
+   "verts": 69935,
+   "tris": 91705
   },
   "car_renault_kaptur": {
    "id": "car_renault_kaptur",
    "file": "veh-car_renault_kaptur.glb.gz",
-   "bytes": 464660,
-   "glb_bytes": 1369124,
-   "tier": "hard_surface",
+   "bytes": 1575355,
+   "glb_bytes": 2575372,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Renault Kaptur",
@@ -75810,19 +75810,19 @@
     1.613
    ],
    "actual_size": [
-    1.82,
-    1.65,
-    4.399
+    1.803,
+    1.613,
+    4.329
    ],
    "bbox_min": [
-    -0.9102,
+    -0.9013,
     0.0,
-    -2.1925
+    -2.1445
    ],
    "bbox_max": [
-    0.9102,
-    1.6496,
-    2.2065
+    0.9013,
+    1.613,
+    2.1843
    ],
    "wheelbase": 2.674,
    "seats": {
@@ -75887,7 +75887,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      0.771,
+      0.624,
       0.34,
       1.37
      ]
@@ -75897,7 +75897,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      0.771,
+      0.644,
       0.34,
       -1.304
      ]
@@ -75907,7 +75907,7 @@
      "r": 0.34,
      "steer": true,
      "pos": [
-      -0.771,
+      -0.624,
       0.34,
       1.37
      ]
@@ -75917,7 +75917,7 @@
      "r": 0.34,
      "steer": false,
      "pos": [
-      -0.771,
+      -0.644,
       0.34,
       -1.304
      ]
@@ -75984,18 +75984,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf_e34_turnaround_1797568976894.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_renault_kaptur.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 48429,
-   "tris": 49848
+   "verts": 70206,
+   "tris": 92143
   },
   "car_renault_arkana": {
    "id": "car_renault_arkana",
    "file": "veh-car_renault_arkana.glb.gz",
-   "bytes": 461296,
-   "glb_bytes": 1364124,
-   "tier": "hard_surface",
+   "bytes": 1486724,
+   "glb_bytes": 2420584,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Renault Arkana",
@@ -76012,19 +76012,19 @@
     1.576
    ],
    "actual_size": [
-    1.828,
-    1.585,
-    4.634
+    2.059,
+    1.573,
+    4.567
    ],
    "bbox_min": [
-    -0.9138,
+    -1.0294,
     -0.0,
-    -2.31
+    -2.262
    ],
    "bbox_max": [
-    0.9138,
-    1.585,
-    2.324
+    1.0294,
+    1.5731,
+    2.3046
    ],
    "wheelbase": 2.72,
    "seats": {
@@ -76089,7 +76089,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      0.775,
+      0.681,
       0.35,
       1.397
      ]
@@ -76099,7 +76099,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      0.775,
+      0.684,
       0.35,
       -1.323
      ]
@@ -76109,7 +76109,7 @@
      "r": 0.35,
      "steer": true,
      "pos": [
-      -0.775,
+      -0.681,
       0.35,
       1.397
      ]
@@ -76119,7 +76119,7 @@
      "r": 0.35,
      "steer": false,
      "pos": [
-      -0.775,
+      -0.684,
       0.35,
       -1.323
      ]
@@ -76186,11 +76186,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "CUV / SUV",
-   "ref_sheet": "vinfast_vf8_orthographic_turnaround_v2_1797568999974.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_renault_arkana.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 48239,
-   "tris": 49524
+   "verts": 65237,
+   "tris": 86965
   },
   "car_skoda_karoq": {
    "id": "car_skoda_karoq",
@@ -80686,8 +80686,8 @@
   "car_porsche_boxster": {
    "id": "car_porsche_boxster",
    "file": "veh-car_porsche_boxster.glb.gz",
-   "bytes": 1781273,
-   "glb_bytes": 3020172,
+   "bytes": 1681622,
+   "glb_bytes": 2884104,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -80869,15 +80869,15 @@
    "ref_sheet": "car_porsche_boxster.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 88955,
-   "tris": 99793
+   "verts": 85530,
+   "tris": 95632
   },
   "car_porsche_taycan": {
    "id": "car_porsche_taycan",
    "file": "veh-car_porsche_taycan.glb.gz",
-   "bytes": 477237,
-   "glb_bytes": 1482212,
-   "tier": "hard_surface",
+   "bytes": 1444169,
+   "glb_bytes": 2546372,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Porsche Taycan",
@@ -80894,19 +80894,19 @@
     1.379
    ],
    "actual_size": [
-    1.962,
-    1.401,
-    5.033
+    1.966,
+    1.379,
+    4.957
    ],
    "bbox_min": [
-    -0.9811,
+    -0.9829,
     -0.0,
-    -2.515
+    -2.4598
    ],
    "bbox_max": [
-    0.9811,
-    1.4012,
-    2.5175
+    0.9829,
+    1.379,
+    2.4974
    ],
    "wheelbase": 2.9,
    "seats": {
@@ -80971,7 +80971,7 @@
      "r": 0.355,
      "steer": true,
      "pos": [
-      0.838,
+      0.683,
       0.355,
       1.491
      ]
@@ -80981,7 +80981,7 @@
      "r": 0.355,
      "steer": false,
      "pos": [
-      0.838,
+      0.688,
       0.355,
       -1.409
      ]
@@ -80991,7 +80991,7 @@
      "r": 0.355,
      "steer": true,
      "pos": [
-      -0.838,
+      -0.683,
       0.355,
       1.491
      ]
@@ -81001,7 +81001,7 @@
      "r": 0.355,
      "steer": false,
      "pos": [
-      -0.838,
+      -0.688,
       0.355,
       -1.409
      ]
@@ -81075,11 +81075,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Sedan",
-   "ref_sheet": "car_mazda3_6view_1797376501670.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_porsche_taycan.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 52049,
-   "tris": 52634
+   "verts": 72367,
+   "tris": 90354
   },
   "car_bentley_continental": {
    "id": "car_bentley_continental",
@@ -81285,9 +81285,9 @@
   "car_rollsroyce_phantom": {
    "id": "car_rollsroyce_phantom",
    "file": "veh-car_rollsroyce_phantom.glb.gz",
-   "bytes": 512057,
-   "glb_bytes": 1611084,
-   "tier": "hard_surface",
+   "bytes": 1480066,
+   "glb_bytes": 2679712,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Rolls-Royce Phantom",
@@ -81304,19 +81304,19 @@
     1.646
    ],
    "actual_size": [
-    2.098,
-    1.682,
-    5.835
+    1.997,
+    1.637,
+    5.758
    ],
    "bbox_min": [
-    -1.0488,
+    -0.9984,
     -0.0,
-    -2.9145
+    -2.9037
    ],
    "bbox_max": [
-    1.0488,
-    1.6818,
-    2.92
+    0.9984,
+    1.6371,
+    2.8539
    ],
    "wheelbase": 3.552,
    "seats": {
@@ -81381,7 +81381,7 @@
      "r": 0.38,
      "steer": true,
      "pos": [
-      0.861,
+      0.708,
       0.38,
       1.82
      ]
@@ -81391,7 +81391,7 @@
      "r": 0.38,
      "steer": false,
      "pos": [
-      0.861,
+      0.731,
       0.38,
       -1.732
      ]
@@ -81401,7 +81401,7 @@
      "r": 0.38,
      "steer": true,
      "pos": [
-      -0.861,
+      -0.708,
       0.38,
       1.82
      ]
@@ -81411,7 +81411,7 @@
      "r": 0.38,
      "steer": false,
      "pos": [
-      -0.861,
+      -0.731,
       0.38,
       -1.732
      ]
@@ -81485,11 +81485,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Sedan",
-   "ref_sheet": "toyota_vios_2023_vn_turnaround_v2_1797568999241.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_rollsroyce_phantom.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 56363,
-   "tris": 57466
+   "verts": 80112,
+   "tris": 101588
   },
   "car_lamborghini_huracan": {
    "id": "car_lamborghini_huracan",
@@ -84743,8 +84743,8 @@
   "bus_vinfast_eb6": {
    "id": "bus_vinfast_eb6",
    "file": "veh-bus_vinfast_eb6.glb.gz",
-   "bytes": 1213333,
-   "glb_bytes": 2069432,
+   "bytes": 1630786,
+   "glb_bytes": 2793156,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -84923,14 +84923,14 @@
    "ref_sheet": "vinbus_eb6_orthographic_turnaround_1797569249812.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 54563,
-   "tris": 62278
+   "verts": 79814,
+   "tris": 99642
   },
   "bus_vinfast_eb8": {
    "id": "bus_vinfast_eb8",
    "file": "veh-bus_vinfast_eb8.glb.gz",
-   "bytes": 1130396,
-   "glb_bytes": 2004168,
+   "bytes": 1530082,
+   "glb_bytes": 2678576,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -85113,14 +85113,14 @@
    "ref_sheet": "vinbus_eb8_orthographic_turnaround_1797569252118.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 54472,
-   "tris": 64922
+   "verts": 77891,
+   "tris": 100204
   },
   "bus_vinfast_eb10": {
    "id": "bus_vinfast_eb10",
    "file": "veh-bus_vinfast_eb10.glb.gz",
-   "bytes": 1216491,
-   "glb_bytes": 2107996,
+   "bytes": 1633237,
+   "glb_bytes": 2826228,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -85303,14 +85303,14 @@
    "ref_sheet": "vinfast_vinbus_eb10_orthographic_turnaround_v2_1797569000948.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 55758,
-   "tris": 65250
+   "verts": 80731,
+   "tris": 102750
   },
   "bus_vinfast_eb12": {
    "id": "bus_vinfast_eb12",
    "file": "veh-bus_vinfast_eb12.glb.gz",
-   "bytes": 1139551,
-   "glb_bytes": 2027012,
+   "bytes": 1706502,
+   "glb_bytes": 2989488,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -85493,14 +85493,14 @@
    "ref_sheet": "vinbus_eb12_orthographic_turnaround_v2_1797545244684.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 55534,
-   "tris": 65288
+   "verts": 88779,
+   "tris": 114880
   },
   "bus_thaco_city": {
    "id": "bus_thaco_city",
    "file": "veh-bus_thaco_city.glb.gz",
-   "bytes": 1280335,
-   "glb_bytes": 2170232,
+   "bytes": 1869070,
+   "glb_bytes": 3164364,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -85690,14 +85690,14 @@
    "ref_sheet": "thaco_city_bus_b95_orthographic_turnaround_1797569252865.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 56145,
-   "tris": 65090
+   "verts": 90642,
+   "tris": 115782
   },
   "bus_thaco_mobihome": {
    "id": "bus_thaco_mobihome",
    "file": "veh-bus_thaco_mobihome.glb.gz",
-   "bytes": 1406186,
-   "glb_bytes": 2601892,
+   "bytes": 2169301,
+   "glb_bytes": 3890320,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -85891,14 +85891,14 @@
    "ref_sheet": "thaco_mobihome_turnaround_sheet_1797514118178.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 72737,
-   "tris": 81072
+   "verts": 117428,
+   "tris": 147476
   },
   "bus_mercedes_oh": {
    "id": "bus_mercedes_oh",
    "file": "veh-bus_mercedes_oh.glb.gz",
-   "bytes": 1139329,
-   "glb_bytes": 2024176,
+   "bytes": 1687388,
+   "glb_bytes": 2949860,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -86077,14 +86077,14 @@
    "ref_sheet": "mb_oh1525_universe_coach_turnaround_final_1797605770588.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 55417,
-   "tris": 65508
+   "verts": 87512,
+   "tris": 112802
   },
   "bus_hyundai_universe": {
    "id": "bus_hyundai_universe",
    "file": "veh-bus_hyundai_universe.glb.gz",
-   "bytes": 1195951,
-   "glb_bytes": 2103196,
+   "bytes": 1608251,
+   "glb_bytes": 2788324,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -86263,14 +86263,14 @@
    "ref_sheet": "hyundai_universe_atlas_white_turnaround_v2_1797514178128.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 57154,
-   "tris": 65536
+   "verts": 80886,
+   "tris": 100616
   },
   "bus_hino_rk": {
    "id": "bus_hino_rk",
    "file": "veh-bus_hino_rk.glb.gz",
-   "bytes": 1166474,
-   "glb_bytes": 2048512,
+   "bytes": 1920789,
+   "glb_bytes": 3322852,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -86453,14 +86453,14 @@
    "ref_sheet": "bus_hino_rk_turnaround_v3_1797590575004.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 54787,
-   "tris": 65264
+   "verts": 99066,
+   "tris": 130054
   },
   "bus_isuzu_samco": {
    "id": "bus_isuzu_samco",
    "file": "veh-bus_isuzu_samco.glb.gz",
-   "bytes": 1184359,
-   "glb_bytes": 2072048,
+   "bytes": 1928397,
+   "glb_bytes": 3311224,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -86643,14 +86643,14 @@
    "ref_sheet": "bus_isuzu_samco_turnaround_v3_1797590361122.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 55782,
-   "tris": 64880
+   "verts": 98742,
+   "tris": 128206
   },
   "truck_hino_300": {
    "id": "truck_hino_300",
    "file": "veh-truck_hino_300.glb.gz",
-   "bytes": 1408886,
-   "glb_bytes": 2400848,
+   "bytes": 1513067,
+   "glb_bytes": 2573992,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -86829,14 +86829,14 @@
    "ref_sheet": "truck_hino_isuzu_6view_1797376455612.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 65974,
-   "tris": 61669
+   "verts": 72015,
+   "tris": 70389
   },
   "truck_hino_500": {
    "id": "truck_hino_500",
    "file": "veh-truck_hino_500.glb.gz",
-   "bytes": 1465965,
-   "glb_bytes": 2497120,
+   "bytes": 1537636,
+   "glb_bytes": 2615996,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -87015,14 +87015,14 @@
    "ref_sheet": "hino_500_turnaround_6view_clean_1797569274125.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 68188,
-   "tris": 64456
+   "verts": 72338,
+   "tris": 70436
   },
   "truck_isuzu_qkr": {
    "id": "truck_isuzu_qkr",
    "file": "veh-truck_isuzu_qkr.glb.gz",
-   "bytes": 1374375,
-   "glb_bytes": 2391432,
+   "bytes": 1445844,
+   "glb_bytes": 2510320,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -87201,14 +87201,14 @@
    "ref_sheet": "isuzu_qkr270_orthographic_turnaround_1797545225645.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 67877,
-   "tris": 61535
+   "verts": 72006,
+   "tris": 67585
   },
   "truck_isuzu_f_reefer": {
    "id": "truck_isuzu_f_reefer",
    "file": "veh-truck_isuzu_f_reefer.glb.gz",
-   "bytes": 1409514,
-   "glb_bytes": 2408888,
+   "bytes": 1477878,
+   "glb_bytes": 2517424,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -87387,14 +87387,14 @@
    "ref_sheet": "truck_isuzu_f_reefer_turnaround_v2_1797590741738.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 64337,
-   "tris": 64487
+   "verts": 68199,
+   "tris": 69703
   },
   "truck_fuso_canter": {
    "id": "truck_fuso_canter",
    "file": "veh-truck_fuso_canter.glb.gz",
-   "bytes": 1378547,
-   "glb_bytes": 2366752,
+   "bytes": 1458475,
+   "glb_bytes": 2496592,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -87573,14 +87573,14 @@
    "ref_sheet": "fuso_canter_turnaround_6view_1797587544105.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 65209,
-   "tris": 61584
+   "verts": 69721,
+   "tris": 68182
   },
   "truck_hyundai_porter": {
    "id": "truck_hyundai_porter",
    "file": "veh-truck_hyundai_porter.glb.gz",
-   "bytes": 1345259,
-   "glb_bytes": 2296452,
+   "bytes": 1407188,
+   "glb_bytes": 2397956,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -87759,14 +87759,14 @@
    "ref_sheet": "hyundai_porter_h150_orthographic_turnaround_v3_1797569302668.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 63097,
-   "tris": 61941
+   "verts": 66602,
+   "tris": 67173
   },
   "truck_hyundai_mighty": {
    "id": "truck_hyundai_mighty",
    "file": "veh-truck_hyundai_mighty.glb.gz",
-   "bytes": 1404611,
-   "glb_bytes": 2393976,
+   "bytes": 1525166,
+   "glb_bytes": 2594156,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -87945,14 +87945,14 @@
    "ref_sheet": "hyundai_new_mighty_box_truck_turnaround_1797587630168.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 65872,
-   "tris": 61736
+   "verts": 72837,
+   "tris": 71880
   },
   "truck_kia_frontier": {
    "id": "truck_kia_frontier",
    "file": "veh-truck_kia_frontier.glb.gz",
-   "bytes": 1338482,
-   "glb_bytes": 2313272,
+   "bytes": 1407941,
+   "glb_bytes": 2426908,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -88131,8 +88131,8 @@
    "ref_sheet": "kia_frontier_k200_k250_orthographic_6view_1797514129085.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 64560,
-   "tris": 61878
+   "verts": 68454,
+   "tris": 67838
   },
   "van_iveco_daily": {
    "id": "van_iveco_daily",
@@ -88335,8 +88335,8 @@
   "truck_thaco_ollin": {
    "id": "truck_thaco_ollin",
    "file": "veh-truck_thaco_ollin.glb.gz",
-   "bytes": 1471302,
-   "glb_bytes": 2460088,
+   "bytes": 1553906,
+   "glb_bytes": 2594176,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -88515,14 +88515,14 @@
    "ref_sheet": "thaco_ollin_6view_turnaround_1797514133642.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 65886,
-   "tris": 61825
+   "verts": 70522,
+   "tris": 68715
   },
   "truck_faw_flatbed": {
    "id": "truck_faw_flatbed",
    "file": "veh-truck_faw_flatbed.glb.gz",
-   "bytes": 1458113,
-   "glb_bytes": 2425376,
+   "bytes": 1542815,
+   "glb_bytes": 2562580,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -88701,14 +88701,14 @@
    "ref_sheet": "faw_j6l_tarpaulin_truck_orthographic_6view_1797605843827.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 63076,
-   "tris": 64608
+   "verts": 67840,
+   "tris": 71909
   },
   "truck_foton_auman": {
    "id": "truck_foton_auman",
    "file": "veh-truck_foton_auman.glb.gz",
-   "bytes": 1483088,
-   "glb_bytes": 2502872,
+   "bytes": 1568111,
+   "glb_bytes": 2645880,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -88887,14 +88887,14 @@
    "ref_sheet": "foton_auman_c160_c240_mui_bat_turnaround_v2_1797606347261.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 66551,
-   "tris": 64574
+   "verts": 71814,
+   "tris": 72192
   },
   "truck_howo_container40": {
    "id": "truck_howo_container40",
    "file": "veh-truck_howo_container40.glb.gz",
-   "bytes": 2339978,
-   "glb_bytes": 5413200,
+   "bytes": 2443048,
+   "glb_bytes": 5584516,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -89160,14 +89160,14 @@
    "ref_sheet": "howo_sitrak_g7_40ft_container_turnaround_1797587629740.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 181790,
-   "tris": 182468
+   "verts": 187737,
+   "tris": 191214
   },
   "truck_howo_dump": {
    "id": "truck_howo_dump",
    "file": "veh-truck_howo_dump.glb.gz",
-   "bytes": 1884193,
-   "glb_bytes": 3600548,
+   "bytes": 1959067,
+   "glb_bytes": 3724308,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -89401,14 +89401,14 @@
    "ref_sheet": "howo_8x4_blueprint_sheet_v2_1797514183396.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 107330,
-   "tris": 104354
+   "verts": 111696,
+   "tris": 110766
   },
   "truck_sinotruk_mixer": {
    "id": "truck_sinotruk_mixer",
    "file": "veh-truck_sinotruk_mixer.glb.gz",
-   "bytes": 1997837,
-   "glb_bytes": 3715928,
+   "bytes": 2304807,
+   "glb_bytes": 4246440,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -89630,14 +89630,14 @@
    "ref_sheet": "sinotruk_howo_8x4_mixer_orthographic_turnaround_1797587704541.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 107794,
-   "tris": 104324
+   "verts": 126484,
+   "tris": 130441
   },
   "truck_hino_garbage": {
    "id": "truck_hino_garbage",
    "file": "veh-truck_hino_garbage.glb.gz",
-   "bytes": 1511563,
-   "glb_bytes": 2504840,
+   "bytes": 1568378,
+   "glb_bytes": 2596792,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -89812,14 +89812,14 @@
    "ref_sheet": "hino_garbage_truck_turnaround_1797587705805.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 66045,
-   "tris": 61378
+   "verts": 69282,
+   "tris": 65912
   },
   "truck_hyundai_crane": {
    "id": "truck_hyundai_crane",
    "file": "veh-truck_hyundai_crane.glb.gz",
-   "bytes": 1634139,
-   "glb_bytes": 2653924,
+   "bytes": 1753973,
+   "glb_bytes": 2854464,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -90006,10 +90006,10 @@
    "ref_sheet": "truck_hyundai_crane_final_1797590864148.jpg",
    "ref_exact": true,
    "glass": true,
-   "verts": 67290,
-   "tris": 64633
+   "verts": 74418,
+   "tris": 74737
   }
  },
  "total_vehicles": 462,
- "total_bytes": 525618564
+ "total_bytes": 541996432
 }

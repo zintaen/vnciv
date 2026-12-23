@@ -1239,6 +1239,7 @@ def extract_6panel_and_project(
         debug_dir=dbg_dir,
         proj_lo=proj_lo,
         proj_hi=proj_hi,
+        open_top=vid in ("car_porsche_boxster", "car_bmw_z4"),
     )
     return verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps
 
@@ -1876,6 +1877,64 @@ def _is_underbody_slab_face(
     return ny_abs > 0.42 or (y_tray_cut > 0.0 and c.y < y_tray_cut and abs(c.z) < L_m * 0.44)
 
 
+def _split_tris_at(split_sp_edges, verts_l, nrms_l, uvs_l, tris_l, sp_of_vert, next_sp_id):
+    """Halve the given edges (pairs of spatial vertex ids) in place, so a window outline can follow finer triangles."""
+    sp_mid_map: dict[tuple[int, int], int] = {}
+    split_corner_edges: dict[tuple[int, int], int] = {}
+    for i0, i1, i2 in tris_l:
+        for a, b in ((i0, i1), (i1, i2), (i2, i0)):
+            sa, sb = sp_of_vert[a], sp_of_vert[b]
+            sek = (sa, sb) if sa < sb else (sb, sa)
+            if sek not in split_sp_edges:
+                continue
+            ek = (a, b) if a < b else (b, a)
+            if ek not in split_corner_edges:
+                sid_m = sp_mid_map.get(sek)
+                if sid_m is None:
+                    sid_m = next_sp_id
+                    next_sp_id += 1
+                    sp_mid_map[sek] = sid_m
+                pa, pb = verts_l[a], verts_l[b]
+                na, nb = nrms_l[a], nrms_l[b]
+                ua, ub = uvs_l[a], uvs_l[b]
+                nx = 0.5 * (na[0] + nb[0])
+                ny = 0.5 * (na[1] + nb[1])
+                nz = 0.5 * (na[2] + nb[2])
+                nl = max(1e-8, math.sqrt(nx * nx + ny * ny + nz * nz))
+                idx_m = len(verts_l)
+                verts_l.append(np.array([0.5 * (pa[0] + pb[0]), 0.5 * (pa[1] + pb[1]), 0.5 * (pa[2] + pb[2])], dtype=np.float32))
+                nrms_l.append(np.array([nx / nl, ny / nl, nz / nl], dtype=np.float32))
+                uvs_l.append(np.array([0.5 * (ua[0] + ub[0]), 0.5 * (ua[1] + ub[1])], dtype=np.float32))
+                sp_of_vert.append(sid_m)
+                split_corner_edges[ek] = idx_m
+    new_tris = []
+    for i0, i1, i2 in tris_l:
+        m01 = split_corner_edges.get((i0, i1) if i0 < i1 else (i1, i0))
+        m12 = split_corner_edges.get((i1, i2) if i1 < i2 else (i2, i1))
+        m20 = split_corner_edges.get((i2, i0) if i2 < i0 else (i0, i2))
+        hit = (m01 is not None) + (m12 is not None) + (m20 is not None)
+        if hit == 0:
+            new_tris.append((i0, i1, i2))
+        elif hit == 3:
+            new_tris.extend(((i0, m01, m20), (m01, i1, m12), (m20, m12, i2), (m01, m12, m20)))
+        elif hit == 1:
+            if m01 is not None:
+                new_tris.extend(((i0, m01, i2), (m01, i1, i2)))
+            elif m12 is not None:
+                new_tris.extend(((i0, i1, m12), (i0, m12, i2)))
+            else:
+                new_tris.extend(((i0, i1, m20), (m20, i1, i2)))
+        else:
+            if m01 is None:
+                a, b, c, mab, mbc, mca = i0, i1, i2, None, m12, m20
+            elif m12 is None:
+                a, b, c, mab, mbc, mca = i1, i2, i0, None, m20, m01
+            else:
+                a, b, c, mab, mbc, mca = i2, i0, i1, None, m01, m12
+            new_tris.extend(((a, b, mbc), (a, mbc, mca), (mca, mbc, c)))
+    return new_tris, next_sp_id
+
+
 def build_car_photoreal(
     B,
     sp: dict,
@@ -2294,60 +2353,7 @@ def build_car_photoreal(
                         split_sp_edges.add((sa, sb) if sa < sb else (sb, sa))
         if not split_sp_edges:
             break
-        sp_mid_map: dict[tuple[int, int], int] = {}
-        split_corner_edges: dict[tuple[int, int], int] = {}
-        for i0, i1, i2 in tris_l:
-            for a, b in ((i0, i1), (i1, i2), (i2, i0)):
-                sa, sb = sp_of_vert[a], sp_of_vert[b]
-                sek = (sa, sb) if sa < sb else (sb, sa)
-                if sek not in split_sp_edges:
-                    continue
-                ek = (a, b) if a < b else (b, a)
-                if ek not in split_corner_edges:
-                    sid_m = sp_mid_map.get(sek)
-                    if sid_m is None:
-                        sid_m = next_sp_id
-                        next_sp_id += 1
-                        sp_mid_map[sek] = sid_m
-                    pa, pb = verts_l[a], verts_l[b]
-                    na, nb = nrms_l[a], nrms_l[b]
-                    ua, ub = uvs_l[a], uvs_l[b]
-                    nx = 0.5 * (na[0] + nb[0])
-                    ny = 0.5 * (na[1] + nb[1])
-                    nz = 0.5 * (na[2] + nb[2])
-                    nl = max(1e-8, math.sqrt(nx * nx + ny * ny + nz * nz))
-                    idx_m = len(verts_l)
-                    verts_l.append(np.array([0.5 * (pa[0] + pb[0]), 0.5 * (pa[1] + pb[1]), 0.5 * (pa[2] + pb[2])], dtype=np.float32))
-                    nrms_l.append(np.array([nx / nl, ny / nl, nz / nl], dtype=np.float32))
-                    uvs_l.append(np.array([0.5 * (ua[0] + ub[0]), 0.5 * (ua[1] + ub[1])], dtype=np.float32))
-                    sp_of_vert.append(sid_m)
-                    split_corner_edges[ek] = idx_m
-        new_tris = []
-        for i0, i1, i2 in tris_l:
-            m01 = split_corner_edges.get((i0, i1) if i0 < i1 else (i1, i0))
-            m12 = split_corner_edges.get((i1, i2) if i1 < i2 else (i2, i1))
-            m20 = split_corner_edges.get((i2, i0) if i2 < i0 else (i0, i2))
-            hit = (m01 is not None) + (m12 is not None) + (m20 is not None)
-            if hit == 0:
-                new_tris.append((i0, i1, i2))
-            elif hit == 3:
-                new_tris.extend(((i0, m01, m20), (m01, i1, m12), (m20, m12, i2), (m01, m12, m20)))
-            elif hit == 1:
-                if m01 is not None:
-                    new_tris.extend(((i0, m01, i2), (m01, i1, i2)))
-                elif m12 is not None:
-                    new_tris.extend(((i0, i1, m12), (i0, m12, i2)))
-                else:
-                    new_tris.extend(((i0, i1, m20), (m20, i1, i2)))
-            else:
-                if m01 is None:
-                    a, b, c, mab, mbc, mca = i0, i1, i2, None, m12, m20
-                elif m12 is None:
-                    a, b, c, mab, mbc, mca = i1, i2, i0, None, m20, m01
-                else:
-                    a, b, c, mab, mbc, mca = i2, i0, i1, None, m01, m12
-                new_tris.extend(((a, b, mbc), (a, mbc, mca), (mca, mbc, c)))
-        tris_l = new_tris
+        tris_l, next_sp_id = _split_tris_at(split_sp_edges, verts_l, nrms_l, uvs_l, tris_l, sp_of_vert, next_sp_id)
 
     verts_c = [(float(v[0]), float(v[1]), float(v[2])) for v in verts_l]
     nrms_c = [(float(n[0]), float(n[1]), float(n[2])) for n in nrms_l]
@@ -3250,6 +3256,39 @@ def _detect_truck_cargo_box_step(
     return (h_cab, float(zs[box_mask].max()))
 
 
+def _in_convex(hull: list, x: float, y: float) -> bool:
+    """Is (x, y) inside the counter-clockwise convex polygon?"""
+    return all((bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0.0 for (ax, ay), (bx, by) in zip(hull, hull[1:] + hull[:1]))
+
+
+def _pane_hulls(flags: list[bool], zones: list, tri_edges, edge_polys) -> dict[str, list]:
+    """Convex outline of the largest connected pane per zone; lone spikes (no all-glass neighbourhood) don't stretch it."""
+    from mathutils.geometry import convex_hull_2d
+
+    nbrs = [[q for e in es for q in edge_polys[e] if q != pi] for pi, es in enumerate(tri_edges)]
+    core = {pi for pi, g in enumerate(flags) if g and zones[pi] and all(flags[q] for q in nbrs[pi])}
+    best: dict[str, list[int]] = {}
+    while core:
+        stack, comp = [core.pop()], []
+        zone = zones[stack[0]][0]
+        while stack:
+            pi = stack.pop()
+            comp.append(pi)
+            for q in nbrs[pi]:
+                if q in core and zones[q][0] == zone:
+                    core.discard(q)
+                    stack.append(q)
+        if len(comp) > max(20, len(best.get(zone, ()))):
+            best[zone] = comp
+    out = {}
+    for zone, comp in best.items():
+        pts = [Vector(zones[pi][1:]) for pi in comp]
+        hull = [tuple(pts[i]) for i in convex_hull_2d(pts)]
+        area = sum(ax * by - bx * ay for (ax, ay), (bx, by) in zip(hull, hull[1:] + hull[:1]))
+        out[zone] = hull if area > 0 else hull[::-1]
+    return out
+
+
 def build_heavy3w_photoreal(
     B,
     sp: dict,
@@ -3600,89 +3639,133 @@ def build_heavy3w_photoreal(
                 front_z_cut = max(front_z_cut, z_box_front + 0.12)
                 side_z_lo = max(side_z_lo, z_box_front + 0.10)
         ih_hw, iw_hw = alb_hw.shape[:2] if alb_hw is not None else (0, 0)
-        raw_g = [False] * len(poly_wv)
-        for pi in all_hw_polys:
-            pvs = poly_wv[pi]
-            cx = sum(p.x for p in pvs) / 3.0
-            cy = sum(p.y for p in pvs) / 3.0
-            cz = sum(p.z for p in pvs) / 3.0
-            tri_i = tris_c[pi]
-            nx_a = abs(sum(nrms_c[ci][0] for ci in tri_i) / 3.0)
-            nz_a = sum(nrms_c[ci][2] for ci in tri_i) / 3.0
-            fw_lim = hw_h * (0.69 if is_short_cab else 0.88)
-            in_front = (nz_a > 0.48) and (cz > front_z_cut) and (abs(cx) < fw_lim) and (yf_lo <= cy <= yf_hi)
-            if is_bus:
-                in_side = (nx_a > 0.56) and (side_z_lo <= cz <= zmax_hw - 0.10) and (abs(cx) > hw_h * 0.72) and (ys_lo <= cy <= ys_hi)
-            elif is_short_cab:
-                in_side = (
-                    (nx_a > 0.40)
-                    and (side_z_lo <= cz <= zmax_hw - 0.095 * L_m)
-                    and (hw_h * 0.56 < abs(cx) < hw_h * 0.91)
-                    and (ys_lo <= cy <= ys_hi)
-                    and not ((cz < zmax_hw - 0.212 * L_m) and (cy < eff_H_hw * 0.640))
-                    and not ((cz > zmax_hw - 0.14 * L_m) and (abs(cx) > hw_h * 0.84))
-                )
-            else:
-                # Truck cab side glass curves strongly inward (|nx| >= 0.32); protect front bumper/corner bezel
-                in_side = (
-                    (nx_a > 0.32)
-                    and (side_z_lo <= cz <= zmax_hw - 0.12)
-                    and (abs(cx) > hw_h * 0.38)
-                    and (ys_lo <= cy <= ys_hi)
-                    and not ((cz > zmax_hw - 0.18 * L_m) and (nx_a < 0.55))
-                )
-            if is_short_cab:
-                in_rear_cab = (
-                    (nz_a < -0.52)
-                    and (zmax_hw - 0.39 * L_m <= cz <= zmax_hw - 0.24 * L_m)
-                    and (abs(cx) < hw_h * 0.46)
-                    and (eff_H_hw * 0.635 <= cy <= eff_H_hw * 0.820)
-                )
-            else:
-                in_rear_cab = (
-                    (not is_bus)
-                    and (nz_a < -0.48)
-                    and (zmax_hw - 0.44 * L_m <= cz <= zmax_hw - 0.20 * L_m)
-                    and (abs(cx) < hw_h * 0.74)
-                    and (eff_H_hw * 0.53 <= cy <= eff_H_hw * 0.85)
-                )
-            if not (in_front or in_side or in_rear_cab):
-                continue
-            if z_box_front is not None and (cz <= z_box_front + 0.10 or cy >= h_cab_lim - 0.04):
-                continue
-            if alb_hw is not None:
-                # Sample each corner UV separately (avoids chart-seam jumps) and take median luminance corner
-                c_samples = []
-                for ci in tri_i:
-                    ui, vi = float(uvs_c[ci][0]), float(uvs_c[ci][1])
-                    cc = alb_hw[min(ih_hw - 1, max(0, int((1.0 - vi) * (ih_hw - 1)))), min(iw_hw - 1, max(0, int(ui * (iw_hw - 1))))]
-                    cl = float(0.2126 * cc[0] + 0.7152 * cc[1] + 0.0722 * cc[2])
-                    cs = (float(cc.max()) - float(cc.min())) / max(float(cc.max()), 1e-4)
-                    c_samples.append((cl, cs))
-                c_samples.sort(key=lambda t: t[0])
-                lum_g, sat_g = c_samples[len(c_samples) // 2]
-                if sat_g > 0.22:
-                    continue
-                # Front bus windshield with baked bright interior curtain/glare OR smoked see-through truck cab glass
-                allow_curtain = is_bus and in_front and (eff_H_hw * 0.44 <= cy <= eff_H_hw * 0.77) and (abs(cx) < hw_h * 0.82) and (nz_a > 0.62) and (sat_g < 0.18) and (lum_g <= 0.80)
-                if is_short_cab:
-                    # Strictly exclude white cab door/A-pillar paint (>0.76) while keeping 0.65..0.74 sky-tinted panes
-                    max_cab_lum = 0.76 if (in_front or in_side) else 0.66
-                    allow_truck_glare = (sat_g < 0.20) and (0.04 <= lum_g <= max_cab_lum)
-                else:
-                    cab_H_g = min(eff_H_hw, h_cab_lim)
-                    cab_ws_g = min(cab_H_g, 2.58)
-                    y_gl_f = cab_ws_g * 0.67 if box_step is not None else cab_H_g * 0.54
-                    y_gl_s = cab_ws_g * 0.63 if box_step is not None else cab_H_g * 0.53
-                    y_gl_hi = min(cab_H_g * 0.91, cab_ws_g * 1.07) if box_step is not None else cab_H_g * 0.85
-                    allow_truck_glare = (not is_bus) and (
-                        (in_front and (y_gl_f <= cy <= y_gl_hi) and (abs(cx) < hw_h * 0.84) and (nz_a > 0.48) and (sat_g < 0.20) and (lum_g <= 0.72))
-                        or ((in_side or in_rear_cab) and (y_gl_s <= cy <= y_gl_hi) and (sat_g < 0.20) and (lum_g <= 0.72))
+        pane_hulls: dict[str, list] = {}  # truck windscreen / door windows: convex outline of the largest pane
+
+        def _classify_glass() -> list[bool]:
+            zones: list[tuple[str, float, float] | None] = [None] * len(poly_wv)
+            raw_g = [False] * len(poly_wv)
+            for pi in all_hw_polys:
+                pvs = poly_wv[pi]
+                cx = sum(p.x for p in pvs) / 3.0
+                cy = sum(p.y for p in pvs) / 3.0
+                cz = sum(p.z for p in pvs) / 3.0
+                tri_i = tris_c[pi]
+                nx_a = abs(sum(nrms_c[ci][0] for ci in tri_i) / 3.0)
+                nz_a = sum(nrms_c[ci][2] for ci in tri_i) / 3.0
+                fw_lim = hw_h * (0.69 if is_short_cab else 0.88)
+                in_front = (nz_a > 0.48) and (cz > front_z_cut) and (abs(cx) < fw_lim) and (yf_lo <= cy <= yf_hi)
+                if is_bus:
+                    in_side = (nx_a > 0.56) and (side_z_lo <= cz <= zmax_hw - 0.10) and (abs(cx) > hw_h * 0.72) and (ys_lo <= cy <= ys_hi)
+                elif is_short_cab:
+                    in_side = (
+                        (nx_a > 0.40)
+                        and (side_z_lo <= cz <= zmax_hw - 0.095 * L_m)
+                        and (hw_h * 0.56 < abs(cx) < hw_h * 0.91)
+                        and (ys_lo <= cy <= ys_hi)
+                        and not ((cz < zmax_hw - 0.212 * L_m) and (cy < eff_H_hw * 0.640))
+                        and not ((cz > zmax_hw - 0.14 * L_m) and (abs(cx) > hw_h * 0.84))
                     )
-                if not allow_curtain and not allow_truck_glare and not (0.02 <= lum_g <= 0.44):
+                else:
+                    # Truck cab side glass curves strongly inward (|nx| >= 0.32); protect front bumper/corner bezel
+                    in_side = (
+                        (nx_a > 0.32)
+                        and (side_z_lo <= cz <= zmax_hw - 0.12)
+                        and (abs(cx) > hw_h * 0.38)
+                        and (ys_lo <= cy <= ys_hi)
+                        and not ((cz > zmax_hw - 0.18 * L_m) and (nx_a < 0.55))
+                    )
+                if is_short_cab:
+                    in_rear_cab = (
+                        (nz_a < -0.52)
+                        and (zmax_hw - 0.39 * L_m <= cz <= zmax_hw - 0.24 * L_m)
+                        and (abs(cx) < hw_h * 0.46)
+                        and (eff_H_hw * 0.635 <= cy <= eff_H_hw * 0.820)
+                    )
+                else:
+                    in_rear_cab = (
+                        (not is_bus)
+                        and (nz_a < -0.48)
+                        and (zmax_hw - 0.44 * L_m <= cz <= zmax_hw - 0.20 * L_m)
+                        and (abs(cx) < hw_h * 0.74)
+                        and (eff_H_hw * 0.53 <= cy <= eff_H_hw * 0.85)
+                    )
+                if not (in_front or in_side or in_rear_cab):
                     continue
-            raw_g[pi] = True
-        for _ in range(3 if is_bus else (0 if is_short_cab else 1)):
+                if z_box_front is not None and (cz <= z_box_front + 0.10 or cy >= h_cab_lim - 0.04):
+                    continue
+                if not is_bus and (in_front or in_side):
+                    zone = "f" if in_front else ("l" if cx < 0 else "r")
+                    zones[pi] = (zone, cx if in_front else cz, cy)
+                    if zone in pane_hulls:
+                        raw_g[pi] = _in_convex(pane_hulls[zone], zones[pi][1], cy)
+                        continue
+                if alb_hw is not None:
+                    # Sample each corner UV separately (avoids chart-seam jumps) and take median luminance corner
+                    c_samples = []
+                    for ci in tri_i:
+                        ui, vi = float(uvs_c[ci][0]), float(uvs_c[ci][1])
+                        cc = alb_hw[min(ih_hw - 1, max(0, int((1.0 - vi) * (ih_hw - 1)))), min(iw_hw - 1, max(0, int(ui * (iw_hw - 1))))]
+                        cl = float(0.2126 * cc[0] + 0.7152 * cc[1] + 0.0722 * cc[2])
+                        cs = (float(cc.max()) - float(cc.min())) / max(float(cc.max()), 1e-4)
+                        c_samples.append((cl, cs))
+                    c_samples.sort(key=lambda t: t[0])
+                    lum_g, sat_g = c_samples[len(c_samples) // 2]
+                    if sat_g > 0.22:
+                        continue
+                    # Front bus windshield with baked bright interior curtain/glare OR smoked see-through truck cab glass
+                    allow_curtain = is_bus and in_front and (eff_H_hw * 0.44 <= cy <= eff_H_hw * 0.77) and (abs(cx) < hw_h * 0.82) and (nz_a > 0.62) and (sat_g < 0.18) and (lum_g <= 0.80)
+                    if is_short_cab:
+                        # Strictly exclude white cab door/A-pillar paint (>0.76) while keeping 0.65..0.74 sky-tinted panes
+                        max_cab_lum = 0.76 if (in_front or in_side) else 0.66
+                        allow_truck_glare = (sat_g < 0.20) and (0.04 <= lum_g <= max_cab_lum)
+                    else:
+                        cab_H_g = min(eff_H_hw, h_cab_lim)
+                        cab_ws_g = min(cab_H_g, 2.58)
+                        y_gl_f = cab_ws_g * 0.67 if box_step is not None else cab_H_g * 0.54
+                        y_gl_s = cab_ws_g * 0.63 if box_step is not None else cab_H_g * 0.53
+                        y_gl_hi = min(cab_H_g * 0.91, cab_ws_g * 1.07) if box_step is not None else cab_H_g * 0.85
+                        allow_truck_glare = (not is_bus) and (
+                            (in_front and (y_gl_f <= cy <= y_gl_hi) and (abs(cx) < hw_h * 0.84) and (nz_a > 0.48) and (sat_g < 0.20) and (lum_g <= 0.72))
+                            or ((in_side or in_rear_cab) and (y_gl_s <= cy <= y_gl_hi) and (sat_g < 0.20) and (lum_g <= 0.72))
+                        )
+                    if not allow_curtain and not allow_truck_glare and not (0.02 <= lum_g <= 0.44):
+                        continue
+                raw_g[pi] = True
+            pane_zones[:] = zones
+            return raw_g
+
+        pane_zones: list = []
+        sp_ids: dict[tuple[float, float, float], int] = {}
+        sp_hw = [sp_ids.setdefault((round(v[0], 4), round(v[1], 4), round(v[2], 4)), len(sp_ids)) for v in verts_c]
+        next_hw = len(sp_ids)
+        verts_c, nrms_c, uvs_c = ([np.asarray(v, dtype=np.float32) for v in seq] for seq in (verts_c, nrms_c, uvs_c))
+        raw_g = _classify_glass()
+        if not is_bus:
+            edges0, polys0 = _build_spatial_tri_adjacency(verts_c, tris_c)
+            pane_hulls.update(_pane_hulls(raw_g, pane_zones, edges0, polys0))
+            ws = [x for x, _y in pane_hulls.get("f", ())]
+            print(f"  [{vid}] windscreen pane width {(max(ws) - min(ws)) / (2 * hw_h) if ws else 0:.2f} of the cab", flush=True)
+            if ws and max(ws) - min(ws) < 0.9 * hw_h:
+                pane_hulls["f"] = [(1e9, 1e9), (1e9 + 1, 1e9), (1e9, 1e9 + 1)]  # only a dark patch of it: keep the painted screen whole
+            raw_g = _classify_glass()
+        for _pass in range(3):
+            # Refine only the triangles on either side of the window outline: whole ones leave a saw-tooth edge
+            by_edge: dict[tuple[int, int], list[int]] = {}
+            for pi in all_hw_polys:
+                sp3 = [sp_hw[ci] for ci in tris_c[pi]]
+                for q in range(3):
+                    by_edge.setdefault(tuple(sorted((sp3[q], sp3[(q + 1) % 3]))), []).append(pi)
+            rim = {pi for ps in by_edge.values() if len({raw_g[pi] for pi in ps}) > 1 for pi in ps}
+            split = {e for e, ps in by_edge.items() if e[0] != e[1] and any(pi in rim for pi in ps)}
+            if not split:
+                break
+            tris_c, next_hw = _split_tris_at(split, verts_c, nrms_c, uvs_c, [tuple(tris_c[pi]) for pi in all_hw_polys], sp_hw, next_hw)
+            poly_wv = [[Vector([float(x) for x in verts_c[ci]]) for ci in t] for t in tris_c]
+            all_hw_polys = list(range(len(tris_c)))
+            raw_g = _classify_glass()
+        tri_edges_hw, edge_polys_hw = _build_spatial_tri_adjacency(verts_c, tris_c)
+        verts_c, nrms_c, uvs_c = ([tuple(float(x) for x in v) for v in seq] for seq in (verts_c, nrms_c, uvs_c))
+        for _ in range(3):
             nxt_g = list(raw_g)
             for pi in all_hw_polys:
                 nbrs = [np_ for e in tri_edges_hw[pi] for np_ in edge_polys_hw[e] if np_ != pi]

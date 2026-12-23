@@ -508,7 +508,16 @@
       "car_porsche_cayenne": "car_porsche_cayenne.jpg",
       "car_porsche_cayman": "car_porsche_cayman.jpg",
       "car_porsche_macan": "car_porsche_macan.jpg",
-      "car_porsche_panamera": "car_porsche_panamera.jpg"
+      "car_porsche_panamera": "car_porsche_panamera.jpg",
+      "car_porsche_taycan": "car_porsche_taycan.jpg",
+      "car_renault_arkana": "car_renault_arkana.jpg",
+      "car_renault_clio": "car_renault_clio.jpg",
+      "car_renault_fluence": "car_renault_fluence.jpg",
+      "car_renault_kaptur": "car_renault_kaptur.jpg",
+      "car_renault_koleos": "car_renault_koleos.jpg",
+      "car_renault_megane": "car_renault_megane.jpg",
+      "car_renault_talisman": "car_renault_talisman.jpg",
+      "car_rollsroyce_phantom": "car_rollsroyce_phantom.jpg"
     }
   },
   "refs": {
@@ -732,6 +741,15 @@
     "car_porsche_cayman": "car_porsche_cayman.jpg",
     "car_porsche_macan": "car_porsche_macan.jpg",
     "car_porsche_panamera": "car_porsche_panamera.jpg",
+    "car_porsche_taycan": "car_porsche_taycan.jpg",
+    "car_renault_arkana": "car_renault_arkana.jpg",
+    "car_renault_clio": "car_renault_clio.jpg",
+    "car_renault_fluence": "car_renault_fluence.jpg",
+    "car_renault_kaptur": "car_renault_kaptur.jpg",
+    "car_renault_koleos": "car_renault_koleos.jpg",
+    "car_renault_megane": "car_renault_megane.jpg",
+    "car_renault_talisman": "car_renault_talisman.jpg",
+    "car_rollsroyce_phantom": "car_rollsroyce_phantom.jpg",
     "car_skoda_karoq": "skoda_karoq_lava_blue_turnaround_clean_1797623080135.jpg",
     "car_skoda_kodiaq": "skoda_kodiaq_race_blue_turnaround_v2_1797623004156.jpg",
     "car_skoda_kushaq": "skoda_kushaq_turnaround_6view_darkglass_1797623248710.jpg",

@@ -907,6 +907,7 @@ def project_vehicle_6view(
     debug_dir: Path | None = None,
     proj_lo: np.ndarray | None = None,
     proj_hi: np.ndarray | None = None,
+    open_top: bool = False,
 ) -> dict[str, bytes]:
     """Project 6 eroded-clean orthographic views blended with PaintPBR / OEM fallback and calibrated clearcoat ORM.
 
@@ -1448,6 +1449,13 @@ def project_vehicle_6view(
         )
         blended_rgb = np.where((upper_scooter_shadow | overhang_lip_shadow)[:, None], 0.08 * blended_rgb + 0.92 * oem_base[None, :], blended_rgb)
         blended_rgb = np.where(brown_bleed[:, None], 0.10 * blended_rgb + 0.90 * oem_base[None, :], blended_rgb)
+    if open_top:
+        # Roadster cabin: seats, dash and tub hide from most views and fell back to body paint; the sheets show black trim
+        along = (hi[2] - pts[:, 2]) / z_span
+        cabin = (along > 0.31) & (along < 0.76) & (np.abs(pts[:, 0]) < 0.34 * w_span) & (pts[:, 1] > lo[1] + 0.25 * h_span)
+        bmx = blended_rgb.max(axis=1)
+        cabin &= (bmx - blended_rgb.min(axis=1)) > 0.22 * np.maximum(bmx, 1e-4)
+        blended_rgb = np.where(cabin[:, None], np.float32(0.055), blended_rgb)
     final_pix = np.where(
         (is_crevice_uv & (is_genuine_underbody | crevice_dark))[:, None],
         under_c,

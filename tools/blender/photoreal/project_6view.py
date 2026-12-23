@@ -908,6 +908,7 @@ def project_vehicle_6view(
     proj_lo: np.ndarray | None = None,
     proj_hi: np.ndarray | None = None,
     open_top: bool = False,
+    race_livery: bool = False,  # white and several colours: neither glare nor a one-colour scooter
 ) -> dict[str, bytes]:
     """Project 6 eroded-clean orthographic views blended with PaintPBR / OEM fallback and calibrated clearcoat ORM.
 
@@ -1381,7 +1382,7 @@ def project_vehicle_6view(
             if b_lum >= 0.35:
                 arch_white_bleed &= np.abs(nrms[:, 0]) > 0.35
             blended_rgb = np.where(arch_white_bleed[:, None], under_c if b_lum < 0.35 else oem_base[None, :] * 0.75, blended_rgb)
-        if is_colored_body and (not has_two_tone_dark_2w) and w_span <= 1.2 and b_sat > 0.42 and b_lum > 0.35:
+        if is_colored_body and (not has_two_tone_dark_2w) and w_span <= 1.2 and b_sat > 0.42 and b_lum > 0.35 and not race_livery:
             # Guard bright solid/metallic scooters (e.g. yellow Vespa) against glare without overwriting 2-tone white aprons or dark leather saddles
             on_vespa_saddle = (
                 (nrms[:, 1] >= 0.32)

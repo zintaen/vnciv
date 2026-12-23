@@ -1885,66 +1885,24 @@ def _stabilize_lower_body_layers(D, HU) -> None:
             sk_a_off += len(sp.V)
     bvh_sk_a = BVHTree.FromPolygons(sk_a_vs, sk_a_ps) if sk_a_ps else None
     if bvh_sk_a is not None:
-        for p in shoe_ps + tr_ps:
-            if len(p.V) == 0:
-                continue
-            is_ft = p in shoe_ps
-            is_shorts = (not is_ft) and float(np.asarray(p.V)[:, 1].min()) > 0.35
-            if not (is_ft or is_shorts):
+        for p in tr_ps:  # shorts only: chars._stabilize_garment_rigging seats shoes and long cuffs as whole rings
+            if len(p.V) == 0 or float(np.asarray(p.V)[:, 1].min()) <= 0.35:
                 continue
             Vf = np.array(p.V, dtype=np.float32, copy=True)
-            side_cx = float(Vf[:, 0].mean()) if is_ft else 0.0
             ch_f = False
             for i in range(len(Vf)):
-                vy_f, vz_f = float(Vf[i, 1]), float(Vf[i, 2])
-                if is_shorts:
-                    if vy_f < 0.40 or vy_f > 0.72:
-                        continue
-                    req_f, max_d = 0.0125, 0.024
-                else:
-                    y_min_f = 0.020 if p.name == "shoe_trim" else 0.015
-                    if vy_f < y_min_f or vy_f > 0.150:
-                        continue
-                    req_f = 0.0245 if vy_f >= 0.072 else (0.0200 if vz_f < 0.025 else 0.0160)
-                    max_d = 0.034
+                if not 0.40 <= float(Vf[i, 1]) <= 0.72:
+                    continue
                 loc, nrm, _, dist = bvh_sk_a.find_nearest(Vector(Vf[i]))
-                if loc is not None and dist < max_d:
+                if loc is not None and dist < 0.024:
                     lp = np.array([float(loc.x), float(loc.y), float(loc.z)], dtype=np.float32)
                     ln = np.array([float(nrm.x), float(nrm.y), float(nrm.z)], dtype=np.float32)
                     ln /= max(float(np.linalg.norm(ln)), 1e-6)
-                    if is_ft and (float(ln[1]) < -0.20 or ((float(Vf[i, 0]) - side_cx) * float(ln[0]) + float(Vf[i, 2]) * float(ln[2])) < -0.002):
-                        continue
-                    if float(np.dot(Vf[i] - lp, ln)) < req_f - 0.0005:
-                        cand = lp + ln * req_f
-                        max_step = 0.036 if vy_f >= 0.068 else 0.018
-                        if not is_ft or float(np.linalg.norm(cand - Vf[i])) < max_step:
-                            Vf[i] = cand
-                            ch_f = True
+                    if float(np.dot(Vf[i] - lp, ln)) < 0.0120:
+                        Vf[i] = lp + ln * 0.0125
+                        ch_f = True
             if ch_f:
                 p.V = Vf
-
-    hi_shoe_ps = [p for p in shoe_ps if len(p.V) and len(p.F) and float(np.asarray(p.V)[:, 1].max()) > 0.06]
-    if hi_shoe_ps and tr_ps:
-        sh_bvh, _, _, _ = _build_bvh_and_weights(hi_shoe_ps)
-        if sh_bvh is not None:
-            for tp in tr_ps:
-                if len(tp.V) == 0:
-                    continue
-                Vt_c = np.array(tp.V, dtype=np.float32, copy=True)
-                ch_c = False
-                for i in range(len(Vt_c)):
-                    if float(Vt_c[i, 1]) > 0.185:
-                        continue
-                    loc, nrm, _, dist = sh_bvh.find_nearest(Vector(Vt_c[i]))
-                    if loc is not None and dist < 0.030:
-                        lp = np.array([float(loc.x), float(loc.y), float(loc.z)], dtype=np.float32)
-                        ln = np.array([float(nrm.x), float(nrm.y), float(nrm.z)], dtype=np.float32)
-                        ln /= max(float(np.linalg.norm(ln)), 1e-6)
-                        if float(np.dot(Vt_c[i] - lp, ln)) < 0.0095:
-                            Vt_c[i] = lp + ln * 0.0100
-                            ch_c = True
-                if ch_c:
-                    tp.V = Vt_c
 
     ank_ref = float(getattr(CH_AN, "ANKLE", D.y.get("ankle", 0.070)))
     ank_lo, ank_hi = ank_ref - 0.020, ank_ref + 0.048
@@ -2196,35 +2154,7 @@ def build_npc_photoreal(
         poly_zones.append(np.full(n_tris, zname, dtype=object))
         poly_pieces.append(np.full(n_tris, p_idx, dtype=np.int32))
 
-    # Re-apply post-decimation cuff clearance & 2D ankle ramp on decimated trousers/skin/footwear
-    from mathutils.bvhtree import BVHTree
-
-    sh_dec_b = [(dc["V"], dc["T"]) for nm, dc in zip(dec_names, parts) if nm in ("shoes", "boots", "sneakers", "clogs", "shoe_trim") and len(dc["V"]) and len(dc["T"]) and float(dc["V"][:, 1].max()) > 0.06]
-    if sh_dec_b:
-        sh_V_d, sh_T_d, off_sd = [], [], 0
-        for sv, st in sh_dec_b:
-            sh_V_d.append(sv)
-            sh_T_d.extend([tuple(int(x) + off_sd for x in f) for f in st])
-            off_sd += len(sv)
-        bvh_sh_dec = BVHTree.FromPolygons([Vector(v) for v in np.vstack(sh_V_d)], sh_T_d)
-        for nm, dc in zip(dec_names, parts):
-            if nm != "trousers" or not len(dc["V"]):
-                continue
-            Vt_d = np.array(dc["V"], dtype=np.float32, copy=True)
-            ch_cd = False
-            for vi_d in range(len(Vt_d)):
-                if float(Vt_d[vi_d, 1]) > 0.185:
-                    continue
-                loc, nrm, _, dist = bvh_sh_dec.find_nearest(Vector(Vt_d[vi_d]))
-                if loc is not None and dist < 0.030:
-                    lp = np.array([loc.x, loc.y, loc.z], dtype=np.float32)
-                    ln = np.array([nrm.x, nrm.y, nrm.z], dtype=np.float32)
-                    ln /= max(float(np.linalg.norm(ln)), 1e-6)
-                    if float(np.dot(Vt_d[vi_d] - lp, ln)) < 0.0095:
-                        Vt_d[vi_d] = lp + ln * 0.0100
-                        ch_cd = True
-            if ch_cd:
-                dc["V"] = Vt_d
+    # Re-apply the 2D ankle weight ramp on decimated trousers/skin/footwear
     ank_dec = float(getattr(CH, "ANKLE", D.y.get("ankle", 0.070)))
     ank_lo_d, ank_hi_d = ank_dec - 0.020, ank_dec + 0.048
     for nm, dc in zip(dec_names, parts):

@@ -363,6 +363,33 @@ def relax(P, F, n, base, N, dmin):
     return P
 
 
+def level_hems(P, F, y_max, ok, passes=12):
+    """Height change that makes each closed hem below y_max (shirt tail, trouser cuffs) level: the region is cut along
+    the body's own quads, which step up and down. The rows above follow, less and less."""
+    e = np.array([(a, b) for f in F for a, b in zip(f, f[1:] + f[:1])], dtype=int)
+    key, cnt = np.unique(np.sort(e, axis=1), axis=0, return_counts=True)
+    d, hem = np.zeros(len(P)), np.zeros(len(P), bool)
+    nb = {}
+    for a, b in key[cnt == 1]:
+        nb.setdefault(int(a), []).append(int(b)); nb.setdefault(int(b), []).append(int(a))
+    while nb:
+        stack, loop = [next(iter(nb))], []
+        while stack:
+            v = stack.pop()
+            if v in nb:
+                loop.append(v)
+                stack += nb.pop(v)
+        y = P[loop, 1]
+        if y.max() < y_max and np.ptp(y) < 0.09 and ok[loop].all():
+            hem[loop] = True
+            d[loop] = y.mean() - y
+    both = np.vstack([key, key[:, ::-1]])
+    deg = np.maximum(np.bincount(both[:, 0], minlength=len(P)), 1)
+    for _ in range(passes):
+        d = np.where(hem, d, np.bincount(both[:, 0], weights=d[both[:, 1]], minlength=len(P)) / deg)
+    return d
+
+
 def folds(P, F, y):
     """Cloth shading baked into the colour (a stand-in for a high-res cloth pass): darker in the hollows of the shell
     (concavity against the neighbours' mean), plus soft horizontal creases where cloth bunches: inside the elbows, behind
@@ -708,6 +735,8 @@ class Dresser:
         P = P + N * o[:, None]
         if smooth:
             P = relax(P, F, smooth, V[ids], self.N[ids], np.where(cov_mask > 0.3, 0.002, 0.6 * o))
+        if name in ("top", "inner_top", "vest", "poncho", "robe", "tunic", "trousers"):
+            P[:, 1] += level_hems(P, F, self.y["waist"] - 0.02, self.arm[ids] < 0.3)
         if name in ("top", "inner_top", "vest", "poncho", "robe", "tunic") and not open_front:
             y_lo_c, y_hi_c = self.y["waist"] + 0.045, self.y["shoulder"] - 0.020
             chest_mask = (self.arm[ids] < 0.28) & (P[:, 2] > self.neck_z + 0.025) & (P[:, 1] > y_lo_c) & (P[:, 1] < y_hi_c)

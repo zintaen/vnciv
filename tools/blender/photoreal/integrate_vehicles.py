@@ -159,7 +159,7 @@ def _point_outside_side_mask(pt, full_lo, full_hi, side_mask_dil, size: int = 12
     return not bool(side_mask_dil[iy, ix])
 
 
-def strip_hy3d_base_plate(obj) -> int:
+def strip_hy3d_base_plate(obj, two_wheeler: bool = False) -> int:
     """Remove flat Hy3D turntable/floor base plates that inflate X-Z footprint beyond vehicle width/length."""
     me = obj.data
     verts_tj = np.array([tuple(C_B2T @ v.co) for v in me.vertices], dtype=np.float32)
@@ -184,7 +184,7 @@ def strip_hy3d_base_plate(obj) -> int:
     area_up = span_x_up * span_z_up
     area_bot = span_x_bot * span_z_bot
     del_faces = []
-    if area_bot > 1.08 * area_up or span_x_bot > 1.15 * span_x_up or span_z_bot > 1.15 * span_z_up:
+    if (two_wheeler and span_x_bot > 0.6 * span_x_up) or area_bot > 1.08 * area_up or span_x_bot > 1.15 * span_x_up or span_z_bot > 1.15 * span_z_up:
         pad_x = 0.03 * span_x_up
         pad_z = 0.03 * span_z_up
         x0, x1 = float(up_lo[0]) - pad_x, float(up_hi[0]) + pad_x
@@ -198,6 +198,9 @@ def strip_hy3d_base_plate(obj) -> int:
             c = C_B2T @ f.calc_center_median()
             if c.y < y_min + 0.055 * h_span and (c.x < x0 or c.x > x1 or c.z < z0 or c.z > z1):
                 del_faces.append(f)
+                continue
+            if two_wheeler and c.y < y_min + 0.055 * h_span and abs(c.x - 0.5 * float(up_lo[0] + up_hi[0])) > 0.18 * span_x_up:
+                del_faces.append(f)  # a shadow on the sheet became a slab beside the tyres
                 continue
             if c.y < y_min + 0.040 * h_span:
                 n_tj = b2t3 @ f.normal
@@ -1240,6 +1243,7 @@ def extract_6panel_and_project(
         proj_lo=proj_lo,
         proj_hi=proj_hi,
         open_top=vid in ("car_porsche_boxster", "car_bmw_z4"),
+        race_livery=vid == "honda_nsr",
     )
     return verts_c, nrms_c, uvs_c, tris_c, poly_wv, maps
 
@@ -2595,14 +2599,14 @@ def build_2w_photoreal(
     finish = paint_spec.get("finish", "solid")
 
     obj = load_raw_mesh(raw_glb)
-    strip_hy3d_base_plate(obj)
+    strip_hy3d_base_plate(obj, two_wheeler=True)
     verts_tj = np.array([tuple(C_B2T @ v.co) for v in obj.data.vertices], dtype=np.float32)
     is_bicycle = sp.get("category", "") == "bicycle"
     h_ov = 1.24 if vid == "yamaha_exciter" else (H_m * 1.02 if is_bicycle else H_m * 1.04)
     fitted_tj, orient_sc, fit_params = auto_orient_and_fit(
         verts_tj, views_dir, (L_m, W_m, H_m), height_override=h_ov, return_fit=True
     )
-    min_orient = 0.36 if is_bicycle else 0.45
+    min_orient = 0.36 if is_bicycle else 0.43
     if orient_sc < min_orient:
         print(f"  [SKIP] {vid} orient_score={orient_sc:.3f} < {min_orient:.2f} -> keeping procedural clearcoat", flush=True)
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -3046,7 +3050,10 @@ def build_2w_photoreal(
             # Most of the atlas is empty margin pre-filled with the catalog colour: leave it out of the sample
             dist_a[np.abs(arr_a - oem_a[None, None, :]).max(axis=2) < 0.01] = 9.0
             oem_sat = (max(bc_srgb) - min(bc_srgb)) / max(max(bc_srgb), 1e-4)
-            if oem_sat < 0.205:  # 0.205 so a paint at exactly 0.20 (#1c2321) stays neutral despite rounding
+            # 0.205 so a paint at exactly 0.20 (#1c2321) stays neutral despite rounding
+            if max(bc_srgb) < 0.20 and max(bc_srgb) - min(bc_srgb) < 0.045:
+                fair_px = []  # near-black (#1f2328): only glare or a tail lamp could match, so keep the catalogue colour
+            elif oem_sat < 0.205:
                 lum_a = 0.2126 * arr_a[:, :, 0] + 0.7152 * arr_a[:, :, 1] + 0.0722 * arr_a[:, :, 2]
                 fair_px = arr_a[(sat_a <= 0.20) & (lum_a > 0.22) & (dist_a < 0.28)]
             else:

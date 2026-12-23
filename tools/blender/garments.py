@@ -1083,38 +1083,34 @@ def apron_tailored(D, col, fab="canvas", tint=2, neck_strap=True, waist_only=Fal
         D.add_mesh("piping", Vbh, Fbh, "#28221e" if col != "#2b231e" else "#5c4a38", _ap_w(Vbh), fab="leather", ratio=1.0)
 
 
+def belt_ring(D, y, bh, col, gap=0.004, n=48):
+    """A closed leather band round whatever covers the waist (a strip cut out of the body mesh has holes where a row of
+    quads does not fit its height)."""
+    Vt, _ = trunk_pts(D, ("vest", "apron", "top", "trousers"), all_pieces=True)
+    Vt = Vt[np.abs(Vt[:, 1] - y) < bh + 0.020]
+    cz = 0.5 * float(Vt[:, 2].min() + Vt[:, 2].max())
+    phi, rho = np.arctan2(Vt[:, 0], Vt[:, 2] - cz), np.hypot(Vt[:, 0], Vt[:, 2] - cz)
+    th = np.linspace(-pi, pi, n, endpoint=False)
+    near = np.abs((phi[None, :] - th[:, None] + pi) % (2 * pi) - pi) < 0.16
+    r = np.array([rho[m].max() if m.any() else np.nan for m in near])
+    ok = ~np.isnan(r)
+    r = np.interp(th, th[ok], r[ok], period=2 * pi)
+    for _ in range(3):
+        r = (np.roll(r, 1) + 2 * r + np.roll(r, -1)) / 4
+    r += gap
+    rows = ((bh, -0.006), (bh, 0.0), (-bh, 0.0), (-bh, -0.006))  # rolled over at both edges
+    V = np.array([(q * sin(t), y + h, cz + q * cos(t)) for h, d in rows for t, q in zip(th, r + d)])
+    F = [(k * n + i, (k + 1) * n + i, (k + 1) * n + (i + 1) % n, k * n + (i + 1) % n) for k in range(3) for i in range(n)]
+    D.add_mesh("belt", V, F, col, D.nearest_w(V), fab="leather", ratio=1.0)
+
+
 def utility_belt(D, belt_col="#231e1b", buckle_col="#d8b23c", off=0.014, star_buckle=False,
                  holster=False, baton=False, radio=False, canteen=False, pouches=0,
                  tool_loops=False, rag=False, support_belt=False, barber_holster=False):
     """3D duty/utility belt seated cleanly outside waist garments with slim hardware & mission pouches."""
     y = D.y["waist"] - 0.032
     bh = 0.056 if support_belt else 0.018
-    D.garment("belt", D.bottom(y + bh, y - bh), belt_col, off=off, cover=False, ratio=0.45, fab="leather")
-    belt_p = next((p for p in reversed(D.pieces) if p.name == "belt"), None)
-    under_names = ("vest", "apron", "top", "trousers")
-    under_cov = [q for q in D.pieces if q.name in under_names and q.V[:, 1].min() < y + 0.015 and q.V[:, 1].max() > y - bh - 0.01]
-    if belt_p is not None and under_cov:
-        # Push utility belt cleanly +4mm outside any apron, coat, vest, or shirt covering the waist
-        bvh_u = _trunk_bvh(D, under_names, arm_limit=0.48, all_pieces=True)
-        Vt_u, Nt_u = trunk_pts(D, under_names, all_pieces=True)
-        Vb_c = D.V[D.inbody & (D.arm < 0.45)]
-        Nb_c = D.N[D.inbody & (D.arm < 0.45)]
-        for vi_b in range(len(belt_p.V)):
-            pb = belt_p.V[vi_b]
-            jb = int(np.argmin(((Vb_c - pb) ** 2).sum(1)))
-            nb_b = Nb_c[jb]
-            if bvh_u is not None:
-                from mathutils import Vector
-                loc, _, _, _ = bvh_u.find_nearest(Vector((float(pb[0]), float(pb[1]), float(pb[2]))))
-                if loc is not None:
-                    d_u = float(np.dot(pb - np.array([loc.x, loc.y, loc.z]), nb_b))
-                    if d_u < 0.0040:
-                        belt_p.V[vi_b] = pb + nb_b * (0.0040 - d_u)
-                    continue
-            ju = int(np.argmin(((Vt_u - pb) ** 2).sum(1)))
-            d_u = float(np.dot(pb - Vt_u[ju], Nt_u[ju]))
-            if d_u < 0.0040:
-                belt_p.V[vi_b] = pb + Nt_u[ju] * (0.0040 - d_u)
+    belt_ring(D, y, bh, belt_col)
     bz = snap_on_trunk(D, [(0.0, y, D.neck_z + 0.16)], offset=0.0024, piece_names=("belt", "trousers", "top"), clamp_z_front=True)[0]
     V_bk, F_bk = P(bevel(box(0.046, 0.032, 0.0055), 0.0014, 1), _m(*bz))
     D.add_mesh("buckle", V_bk, F_bk, buckle_col, "hips", mat=0)
@@ -1631,8 +1627,6 @@ def footwear(D, style="sneakers", col="#26282e", sole_col="#e6e4de", boot_h=0.10
                     for ex in (1, -1):
                         Vh, Fh = P(sphere(0.0032, 6, 4), _m(cx_inst + ex * 0.022, ANKLE + 0.028 + hk * 0.026, z0 + 0.34 * fd))
                         D.add_mesh("buckle", Vh, Fh, "#b89c4c", f"foot_{s}", mat=0)
-            Vc, Fc = P(cyl(0.048, 0.050, 0.016, 12), _m(cx_hb, y_collar - 0.006, z0 + 0.24 * fd))
-            D.add_mesh("shoe_trim", Vc, Fc, "#1c1e22" if style == "boots" else sole_col, f"foot_{s}", fab="leather" if style == "boots" else "cotton", ratio=1.0)
         elif style == "dress":
             Vs, Fs = P(bevel(box(0.54 * inst_w, 0.005, 0.014), 0.0012, 1), _m(cx_inst, y_inst, inst_z, 0.24, 0, 0))
             D.add_mesh("shoe_trim", Vs, Fs, "#141212", f"foot_{s}", fab="leather", ratio=1.0)

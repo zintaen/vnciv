@@ -24,36 +24,54 @@
   "veh_14_heavy_bus_truck"
  ],
  "packs": {
-  "veh_07_cars_toyota_honda": {
+  "veh_12a_cars_fr": {
    "layout": "per_vehicle",
-   "count": 24,
-   "bytes": 35913338,
-   "glb_bytes": 60090508,
+   "count": 27,
+   "bytes": 40686588,
+   "glb_bytes": 67463512,
    "ids": [
-    "car_toyota_vios",
-    "car_toyota_corolla_altis",
-    "car_toyota_camry",
-    "car_toyota_innova",
-    "car_toyota_fortuner",
-    "car_toyota_corolla_cross",
-    "car_toyota_hilux",
-    "car_toyota_land_cruiser",
-    "car_toyota_prado",
-    "car_toyota_wigo",
-    "car_toyota_avanza",
-    "car_toyota_rush",
-    "car_toyota_yaris",
-    "car_toyota_granvia",
-    "car_toyota_hiace",
-    "car_toyota_alphard",
-    "car_toyota_veloz",
-    "car_honda_brio",
-    "car_honda_city",
-    "car_honda_jazz",
-    "car_honda_civic",
-    "car_honda_hrv",
-    "car_honda_crv",
-    "car_honda_accord"
+    "car_peugeot_2008",
+    "car_peugeot_3008",
+    "car_peugeot_4008",
+    "car_peugeot_5008",
+    "car_peugeot_408",
+    "car_peugeot_508",
+    "car_peugeot_206",
+    "car_peugeot_207",
+    "car_peugeot_307",
+    "car_peugeot_308",
+    "car_peugeot_407",
+    "car_peugeot_partner",
+    "car_peugeot_expert",
+    "car_peugeot_traveller",
+    "car_citroen_ds3",
+    "car_citroen_c4",
+    "car_citroen_c5",
+    "car_citroen_celysee",
+    "car_citroen_c3",
+    "car_citroen_c4_picasso",
+    "car_renault_clio",
+    "car_renault_megane",
+    "car_renault_fluence",
+    "car_renault_koleos",
+    "car_renault_talisman",
+    "car_renault_kaptur",
+    "car_renault_arkana"
+   ]
+  },
+  "veh_05_trikes": {
+   "layout": "per_vehicle",
+   "count": 7,
+   "bytes": 8687314,
+   "glb_bytes": 12790796,
+   "ids": [
+    "trike_triporteur_peugeot",
+    "trike_xichlo",
+    "trike_xichlo_may",
+    "trike_xe_lam_lambretta",
+    "trike_vespa_ape",
+    "trike_ba_gac",
+    "trike_tuktuk_ev"
    ]
   },
   "veh_11a_cars_mercedes": {
@@ -76,6 +94,96 @@
     "car_merc_v_class",
     "car_merc_amg_gt",
     "car_merc_maybach"
+   ]
+  },
+  "veh_08b_cars_nis_sub_isu": {
+   "layout": "per_vehicle",
+   "count": 14,
+   "bytes": 20904431,
+   "glb_bytes": 35087020,
+   "ids": [
+    "car_daihatsu_terios",
+    "car_isuzu_dmax",
+    "car_isuzu_mux",
+    "car_nissan_sunny",
+    "car_nissan_teana",
+    "car_nissan_xtrail",
+    "car_nissan_navara",
+    "car_nissan_almera",
+    "car_nissan_terra",
+    "car_subaru_forester",
+    "car_subaru_outback",
+    "car_subaru_xv",
+    "car_subaru_impreza",
+    "car_subaru_wrx"
+   ]
+  },
+  "veh_02_moto_pre1975": {
+   "layout": "per_vehicle",
+   "count": 38,
+   "bytes": 34288680,
+   "glb_bytes": 52808392,
+   "ids": [
+    "moto_mobylette_av3",
+    "moto_mobylette_av7",
+    "moto_mobylette_av89",
+    "moto_velosolex_330",
+    "moto_velosolex_380",
+    "moto_velosolex_460",
+    "moto_peugeot_moped",
+    "moto_vespa_acma",
+    "moto_vespa_standard150",
+    "moto_vespa_super150",
+    "moto_vespa_sprint_co",
+    "moto_vespa_rally",
+    "moto_lambretta_li1",
+    "moto_lambretta_li2",
+    "moto_lambretta_li3",
+    "moto_lambretta_special",
+    "moto_lambretta_sport",
+    "moto_honda_dame_c50",
+    "moto_honda_67",
+    "moto_honda_cub_c70",
+    "moto_honda_cl50",
+    "moto_honda_cl70",
+    "moto_honda_pc50",
+    "moto_honda_z50",
+    "moto_honda_ct70",
+    "moto_suzuki_dame",
+    "moto_suzuki_as50",
+    "moto_suzuki_cady",
+    "moto_suzuki_m12",
+    "moto_suzuki_m15",
+    "moto_suzuki_m31",
+    "moto_yamaha_dame",
+    "moto_yamaha_yf5",
+    "moto_yamaha_moped50",
+    "moto_kawasaki_moped",
+    "moto_bridgestone_moped",
+    "moto_puch",
+    "moto_sachs_goebel"
+   ]
+  },
+  "veh_09a_cars_hyundai": {
+   "layout": "per_vehicle",
+   "count": 14,
+   "bytes": 20482846,
+   "glb_bytes": 34518308,
+   "ids": [
+    "car_hyundai_i10",
+    "car_hyundai_accent",
+    "car_hyundai_elantra",
+    "car_hyundai_sonata",
+    "car_hyundai_creta",
+    "car_hyundai_tucson",
+    "car_hyundai_santafe",
+    "car_hyundai_palisade",
+    "car_hyundai_starex",
+    "car_hyundai_stargazer",
+    "car_hyundai_venue",
+    "car_hyundai_kona",
+    "car_hyundai_ioniq5",
+    "car_hyundai_ioniq6"
    ]
   },
   "veh_14_heavy_bus_truck": {
@@ -113,89 +221,27 @@
     "truck_hyundai_crane"
    ]
   },
-  "veh_04b_moto_yamaha_suzuki": {
+  "veh_11c_cars_audi": {
    "layout": "per_vehicle",
-   "count": 31,
-   "bytes": 23188106,
-   "glb_bytes": 36217776,
+   "count": 15,
+   "bytes": 23380847,
+   "glb_bytes": 39596160,
    "ids": [
-    "yamaha_sirius",
-    "yamaha_jupiter",
-    "yamaha_exciter",
-    "yamaha_yb",
-    "yamaha_crypton",
-    "yamaha_nouvo",
-    "yamaha_mio",
-    "yamaha_janus",
-    "yamaha_grande",
-    "yamaha_nvx",
-    "yamaha_aerox",
-    "yamaha_freego",
-    "yamaha_tzm",
-    "yamaha_rxk",
-    "yamaha_r15",
-    "yamaha_mt15",
-    "yamaha_xsr",
-    "suzuki_viva",
-    "suzuki_fx125",
-    "suzuki_gn125",
-    "suzuki_gd110",
-    "suzuki_sport",
-    "suzuki_smash",
-    "suzuki_axelo",
-    "suzuki_rgv_xipo",
-    "suzuki_avenis",
-    "suzuki_address",
-    "suzuki_burgman",
-    "suzuki_gz150",
-    "suzuki_bandit",
-    "suzuki_hayabusa"
-   ]
-  },
-  "veh_03_moto_baocap_misc": {
-   "layout": "per_vehicle",
-   "count": 38,
-   "bytes": 28073954,
-   "glb_bytes": 44315464,
-   "ids": [
-    "moto_simson_s51",
-    "moto_minsk_125",
-    "moto_babetta_50",
-    "moto_babetta_125",
-    "moto_cub_78",
-    "moto_cub_79",
-    "moto_cub_81",
-    "moto_cub_82",
-    "moto_honda_dd_do",
-    "moto_honda_cd90",
-    "moto_sym_bonus",
-    "moto_sym_husky",
-    "moto_sym_star",
-    "moto_sym_attila",
-    "moto_sym_shark",
-    "moto_sym_naga",
-    "moto_sym_priti",
-    "moto_sym_tuscany",
-    "moto_sym_angela",
-    "moto_vespa_heritage",
-    "moto_vespa_sprint",
-    "moto_piaggio_x9",
-    "moto_piaggio_liberty",
-    "moto_piaggio_fly",
-    "moto_piaggio_beverly",
-    "moto_aprilia",
-    "moto_moto_guzzi",
-    "moto_kawasaki_max",
-    "moto_kawasaki_ksr",
-    "moto_kawasaki_ninja",
-    "moto_kawasaki_z",
-    "moto_kawasaki_versys",
-    "moto_daelim_citi",
-    "moto_daelim_scooter",
-    "moto_vinfast_klara_s",
-    "moto_vinfast_feliz_s",
-    "moto_vinfast_evo200",
-    "moto_vinfast_theon_s"
+    "car_audi_a1",
+    "car_audi_a3",
+    "car_audi_a4",
+    "car_audi_a5",
+    "car_audi_a6",
+    "car_audi_a7",
+    "car_audi_a8",
+    "car_audi_q2",
+    "car_audi_q3",
+    "car_audi_q5",
+    "car_audi_q7",
+    "car_audi_q8",
+    "car_audi_tt",
+    "car_audi_r8",
+    "car_audi_etron"
    ]
   },
   "veh_06_cars_vn": {
@@ -255,41 +301,6 @@
     "car_mazda_bt50"
    ]
   },
-  "veh_12a_cars_fr": {
-   "layout": "per_vehicle",
-   "count": 27,
-   "bytes": 40686588,
-   "glb_bytes": 67463512,
-   "ids": [
-    "car_peugeot_2008",
-    "car_peugeot_3008",
-    "car_peugeot_4008",
-    "car_peugeot_5008",
-    "car_peugeot_408",
-    "car_peugeot_508",
-    "car_peugeot_206",
-    "car_peugeot_207",
-    "car_peugeot_307",
-    "car_peugeot_308",
-    "car_peugeot_407",
-    "car_peugeot_partner",
-    "car_peugeot_expert",
-    "car_peugeot_traveller",
-    "car_citroen_ds3",
-    "car_citroen_c4",
-    "car_citroen_c5",
-    "car_citroen_celysee",
-    "car_citroen_c3",
-    "car_citroen_c4_picasso",
-    "car_renault_clio",
-    "car_renault_megane",
-    "car_renault_fluence",
-    "car_renault_koleos",
-    "car_renault_talisman",
-    "car_renault_kaptur",
-    "car_renault_arkana"
-   ]
-  },
   "veh_10_cars_usa": {
    "layout": "per_vehicle",
    "count": 20,
@@ -318,26 +329,43 @@
     "car_chevy_impala"
    ]
   },
-  "veh_08b_cars_nis_sub_isu": {
+  "veh_04b_moto_yamaha_suzuki": {
    "layout": "per_vehicle",
-   "count": 14,
-   "bytes": 20904431,
-   "glb_bytes": 35087020,
+   "count": 31,
+   "bytes": 27912495,
+   "glb_bytes": 39861364,
    "ids": [
-    "car_daihatsu_terios",
-    "car_isuzu_dmax",
-    "car_isuzu_mux",
-    "car_nissan_sunny",
-    "car_nissan_teana",
-    "car_nissan_xtrail",
-    "car_nissan_navara",
-    "car_nissan_almera",
-    "car_nissan_terra",
-    "car_subaru_forester",
-    "car_subaru_outback",
-    "car_subaru_xv",
-    "car_subaru_impreza",
-    "car_subaru_wrx"
+    "yamaha_sirius",
+    "yamaha_jupiter",
+    "yamaha_exciter",
+    "yamaha_yb",
+    "yamaha_crypton",
+    "yamaha_nouvo",
+    "yamaha_mio",
+    "yamaha_janus",
+    "yamaha_grande",
+    "yamaha_nvx",
+    "yamaha_aerox",
+    "yamaha_freego",
+    "yamaha_tzm",
+    "yamaha_rxk",
+    "yamaha_r15",
+    "yamaha_mt15",
+    "yamaha_xsr",
+    "suzuki_viva",
+    "suzuki_fx125",
+    "suzuki_gn125",
+    "suzuki_gd110",
+    "suzuki_sport",
+    "suzuki_smash",
+    "suzuki_axelo",
+    "suzuki_rgv_xipo",
+    "suzuki_avenis",
+    "suzuki_address",
+    "suzuki_burgman",
+    "suzuki_gz150",
+    "suzuki_bandit",
+    "suzuki_hayabusa"
    ]
   },
   "veh_09b_cars_kia_ss_daewoo": {
@@ -372,93 +400,81 @@
     "car_daewoo_rezzo"
    ]
   },
-  "veh_11c_cars_audi": {
+  "veh_12b_cars_eu_exotic": {
    "layout": "per_vehicle",
-   "count": 15,
-   "bytes": 23380847,
-   "glb_bytes": 39596160,
+   "count": 30,
+   "bytes": 45600492,
+   "glb_bytes": 78106800,
    "ids": [
-    "car_audi_a1",
-    "car_audi_a3",
-    "car_audi_a4",
-    "car_audi_a5",
-    "car_audi_a6",
-    "car_audi_a7",
-    "car_audi_a8",
-    "car_audi_q2",
-    "car_audi_q3",
-    "car_audi_q5",
-    "car_audi_q7",
-    "car_audi_q8",
-    "car_audi_tt",
-    "car_audi_r8",
-    "car_audi_etron"
+    "car_skoda_karoq",
+    "car_skoda_kodiaq",
+    "car_skoda_slavia",
+    "car_skoda_kushaq",
+    "car_fiat_siena",
+    "car_fiat_albea",
+    "car_fiat_doblo",
+    "car_fiat_500",
+    "car_vw_polo",
+    "car_vw_golf",
+    "car_vw_jetta",
+    "car_vw_passat",
+    "car_vw_tiguan",
+    "car_vw_touareg",
+    "car_vw_sharan",
+    "car_vw_amarok",
+    "car_vw_teramont",
+    "car_porsche_911",
+    "car_porsche_cayenne",
+    "car_porsche_macan",
+    "car_porsche_panamera",
+    "car_porsche_cayman",
+    "car_porsche_boxster",
+    "car_porsche_taycan",
+    "car_bentley_continental",
+    "car_rollsroyce_phantom",
+    "car_lamborghini_huracan",
+    "car_ferrari_488",
+    "car_aston_martin_db11",
+    "car_maserati_quattroporte"
    ]
   },
-  "veh_09a_cars_hyundai": {
+  "veh_07_cars_toyota_honda": {
    "layout": "per_vehicle",
-   "count": 14,
-   "bytes": 20482846,
-   "glb_bytes": 34518308,
+   "count": 24,
+   "bytes": 35913338,
+   "glb_bytes": 60090508,
    "ids": [
-    "car_hyundai_i10",
-    "car_hyundai_accent",
-    "car_hyundai_elantra",
-    "car_hyundai_sonata",
-    "car_hyundai_creta",
-    "car_hyundai_tucson",
-    "car_hyundai_santafe",
-    "car_hyundai_palisade",
-    "car_hyundai_starex",
-    "car_hyundai_stargazer",
-    "car_hyundai_venue",
-    "car_hyundai_kona",
-    "car_hyundai_ioniq5",
-    "car_hyundai_ioniq6"
-   ]
-  },
-  "veh_04a_moto_honda": {
-   "layout": "per_vehicle",
-   "count": 29,
-   "bytes": 19518148,
-   "glb_bytes": 31584728,
-   "ids": [
-    "honda_dream_ii",
-    "honda_win100",
-    "honda_wave_alpha",
-    "honda_wave_s",
-    "honda_wave_rs",
-    "honda_future",
-    "honda_blade",
-    "honda_cd",
-    "honda_cg",
-    "honda_spacy",
-    "honda_at",
-    "honda_dylan",
-    "honda_lead",
-    "honda_airblade",
-    "honda_vision",
-    "honda_sh",
-    "honda_pcx",
-    "honda_vario",
-    "honda_nsr",
-    "honda_vt250",
-    "honda_cb",
-    "honda_cbr",
-    "honda_winner",
-    "honda_rebel",
-    "honda_adv350",
-    "honda_ct125",
-    "honda_icon_e",
-    "honda_cuv_e",
-    "honda_uc3"
+    "car_toyota_vios",
+    "car_toyota_corolla_altis",
+    "car_toyota_camry",
+    "car_toyota_innova",
+    "car_toyota_fortuner",
+    "car_toyota_corolla_cross",
+    "car_toyota_hilux",
+    "car_toyota_land_cruiser",
+    "car_toyota_prado",
+    "car_toyota_wigo",
+    "car_toyota_avanza",
+    "car_toyota_rush",
+    "car_toyota_yaris",
+    "car_toyota_granvia",
+    "car_toyota_hiace",
+    "car_toyota_alphard",
+    "car_toyota_veloz",
+    "car_honda_brio",
+    "car_honda_city",
+    "car_honda_jazz",
+    "car_honda_civic",
+    "car_honda_hrv",
+    "car_honda_crv",
+    "car_honda_accord"
    ]
   },
   "veh_01_bicycles": {
    "layout": "per_vehicle",
    "count": 36,
-   "bytes": 24436618,
-   "glb_bytes": 41900896,
+   "bytes": 24828282,
+   "glb_bytes": 42299776,
    "ids": [
     "bike_peugeot_ca_vang",
     "bike_peugeot_tho",
@@ -498,72 +514,6 @@
     "ebike_trek"
    ]
   },
-  "veh_13_cars_cn_ru": {
-   "layout": "per_vehicle",
-   "count": 12,
-   "bytes": 19313322,
-   "glb_bytes": 32931280,
-   "ids": [
-    "car_uaz_hunter",
-    "car_uaz_pickup",
-    "car_uaz_patriot",
-    "car_bac_kinh_bj212",
-    "car_byd_atto3",
-    "car_byd_seal",
-    "car_mg_5",
-    "car_mg_zs",
-    "car_haval_h6",
-    "car_omoda_c5",
-    "car_jetour_dashing",
-    "car_foton_tunland"
-   ]
-  },
-  "veh_02_moto_pre1975": {
-   "layout": "per_vehicle",
-   "count": 38,
-   "bytes": 28208165,
-   "glb_bytes": 46341144,
-   "ids": [
-    "moto_mobylette_av3",
-    "moto_mobylette_av7",
-    "moto_mobylette_av89",
-    "moto_velosolex_330",
-    "moto_velosolex_380",
-    "moto_velosolex_460",
-    "moto_peugeot_moped",
-    "moto_vespa_acma",
-    "moto_vespa_standard150",
-    "moto_vespa_super150",
-    "moto_vespa_sprint_co",
-    "moto_vespa_rally",
-    "moto_lambretta_li1",
-    "moto_lambretta_li2",
-    "moto_lambretta_li3",
-    "moto_lambretta_special",
-    "moto_lambretta_sport",
-    "moto_honda_dame_c50",
-    "moto_honda_67",
-    "moto_honda_cub_c70",
-    "moto_honda_cl50",
-    "moto_honda_cl70",
-    "moto_honda_pc50",
-    "moto_honda_z50",
-    "moto_honda_ct70",
-    "moto_suzuki_dame",
-    "moto_suzuki_as50",
-    "moto_suzuki_cady",
-    "moto_suzuki_m12",
-    "moto_suzuki_m15",
-    "moto_suzuki_m31",
-    "moto_yamaha_dame",
-    "moto_yamaha_yf5",
-    "moto_yamaha_moped50",
-    "moto_kawasaki_moped",
-    "moto_bridgestone_moped",
-    "moto_puch",
-    "moto_sachs_goebel"
-   ]
-  },
   "veh_11b_cars_bmw_mini": {
    "layout": "per_vehicle",
    "count": 21,
@@ -593,57 +543,107 @@
     "car_mini_cooper"
    ]
   },
-  "veh_05_trikes": {
+  "veh_04a_moto_honda": {
    "layout": "per_vehicle",
-   "count": 7,
-   "bytes": 7764815,
-   "glb_bytes": 11859868,
+   "count": 29,
+   "bytes": 25492232,
+   "glb_bytes": 36877144,
    "ids": [
-    "trike_triporteur_peugeot",
-    "trike_xichlo",
-    "trike_xichlo_may",
-    "trike_xe_lam_lambretta",
-    "trike_vespa_ape",
-    "trike_ba_gac",
-    "trike_tuktuk_ev"
+    "honda_dream_ii",
+    "honda_win100",
+    "honda_wave_alpha",
+    "honda_wave_s",
+    "honda_wave_rs",
+    "honda_future",
+    "honda_blade",
+    "honda_cd",
+    "honda_cg",
+    "honda_spacy",
+    "honda_at",
+    "honda_dylan",
+    "honda_lead",
+    "honda_airblade",
+    "honda_vision",
+    "honda_sh",
+    "honda_pcx",
+    "honda_vario",
+    "honda_nsr",
+    "honda_vt250",
+    "honda_cb",
+    "honda_cbr",
+    "honda_winner",
+    "honda_rebel",
+    "honda_adv350",
+    "honda_ct125",
+    "honda_icon_e",
+    "honda_cuv_e",
+    "honda_uc3"
    ]
   },
-  "veh_12b_cars_eu_exotic": {
+  "veh_03_moto_baocap_misc": {
    "layout": "per_vehicle",
-   "count": 30,
-   "bytes": 41779637,
-   "glb_bytes": 73965248,
+   "count": 38,
+   "bytes": 32950053,
+   "glb_bytes": 48869032,
    "ids": [
-    "car_skoda_karoq",
-    "car_skoda_kodiaq",
-    "car_skoda_slavia",
-    "car_skoda_kushaq",
-    "car_fiat_siena",
-    "car_fiat_albea",
-    "car_fiat_doblo",
-    "car_fiat_500",
-    "car_vw_polo",
-    "car_vw_golf",
-    "car_vw_jetta",
-    "car_vw_passat",
-    "car_vw_tiguan",
-    "car_vw_touareg",
-    "car_vw_sharan",
-    "car_vw_amarok",
-    "car_vw_teramont",
-    "car_porsche_911",
-    "car_porsche_cayenne",
-    "car_porsche_macan",
-    "car_porsche_panamera",
-    "car_porsche_cayman",
-    "car_porsche_boxster",
-    "car_porsche_taycan",
-    "car_bentley_continental",
-    "car_rollsroyce_phantom",
-    "car_lamborghini_huracan",
-    "car_ferrari_488",
-    "car_aston_martin_db11",
-    "car_maserati_quattroporte"
+    "moto_simson_s51",
+    "moto_minsk_125",
+    "moto_babetta_50",
+    "moto_babetta_125",
+    "moto_cub_78",
+    "moto_cub_79",
+    "moto_cub_81",
+    "moto_cub_82",
+    "moto_honda_dd_do",
+    "moto_honda_cd90",
+    "moto_sym_bonus",
+    "moto_sym_husky",
+    "moto_sym_star",
+    "moto_sym_attila",
+    "moto_sym_shark",
+    "moto_sym_naga",
+    "moto_sym_priti",
+    "moto_sym_tuscany",
+    "moto_sym_angela",
+    "moto_vespa_heritage",
+    "moto_vespa_sprint",
+    "moto_piaggio_x9",
+    "moto_piaggio_liberty",
+    "moto_piaggio_fly",
+    "moto_piaggio_beverly",
+    "moto_aprilia",
+    "moto_moto_guzzi",
+    "moto_kawasaki_max",
+    "moto_kawasaki_ksr",
+    "moto_kawasaki_ninja",
+    "moto_kawasaki_z",
+    "moto_kawasaki_versys",
+    "moto_daelim_citi",
+    "moto_daelim_scooter",
+    "moto_vinfast_klara_s",
+    "moto_vinfast_feliz_s",
+    "moto_vinfast_evo200",
+    "moto_vinfast_theon_s"
+   ]
+  },
+  "veh_13_cars_cn_ru": {
+   "layout": "per_vehicle",
+   "count": 12,
+   "bytes": 19313322,
+   "glb_bytes": 32931280,
+   "ids": [
+    "car_uaz_hunter",
+    "car_uaz_pickup",
+    "car_uaz_patriot",
+    "car_bac_kinh_bj212",
+    "car_byd_atto3",
+    "car_byd_seal",
+    "car_mg_5",
+    "car_mg_zs",
+    "car_haval_h6",
+    "car_omoda_c5",
+    "car_jetour_dashing",
+    "car_foton_tunland"
    ]
   }
  },
@@ -6440,9 +6440,9 @@
   "ebike_trek": {
    "id": "ebike_trek",
    "file": "veh-ebike_trek.glb.gz",
-   "bytes": 215127,
-   "glb_bytes": 711912,
-   "tier": "hard_surface",
+   "bytes": 606791,
+   "glb_bytes": 1110792,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Trek Đạp điện (Dual Sport+ / Rail)",
@@ -6459,17 +6459,17 @@
     1.04
    ],
    "actual_size": [
-    0.728,
+    0.667,
     1.038,
     1.8
    ],
    "bbox_min": [
-    -0.364,
-    0.0,
+    -0.3333,
+    -0.0,
     -0.9111
    ],
    "bbox_max": [
-    0.364,
+    0.3333,
     1.038,
     0.8889
    ],
@@ -6486,12 +6486,12 @@
     "grip_l": [
      0.29,
      1.01,
-     0.211
+     0.249
     ],
     "grip_r": [
      -0.29,
      1.01,
-     0.211
+     0.249
     ],
     "foot_l": [
      0.172,
@@ -6594,18 +6594,18 @@
    ],
    "vn_law_class": "xe_tho_so",
    "vn_law_sub": "Xe đạp điện",
-   "ref_sheet": "bike_giant_6view_v2_1797376532564.jpg",
-   "ref_exact": false,
+   "ref_sheet": "ebike_trek.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 26008,
-   "tris": 21222
+   "verts": 33238,
+   "tris": 35437
   },
   "moto_mobylette_av3": {
    "id": "moto_mobylette_av3",
    "file": "veh-moto_mobylette_av3.glb.gz",
-   "bytes": 218259,
-   "glb_bytes": 703012,
-   "tier": "hard_surface",
+   "bytes": 1001605,
+   "glb_bytes": 1569236,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Mobylette AV3",
@@ -6624,12 +6624,12 @@
    "actual_size": [
     0.709,
     1.046,
-    1.777
+    1.751
    ],
    "bbox_min": [
     -0.3544,
     0.0,
-    -0.9335
+    -0.9072
    ],
    "bbox_max": [
     0.3544,
@@ -6774,11 +6774,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Xe máy điện / ≤50cc",
-   "ref_sheet": "moto_cub81_6view_1797376408925.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_mobylette_av3.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 25626,
-   "tris": 19702
+   "verts": 40152,
+   "tris": 34717
   },
   "moto_mobylette_av7": {
    "id": "moto_mobylette_av7",
@@ -6963,9 +6963,9 @@
   "moto_mobylette_av89": {
    "id": "moto_mobylette_av89",
    "file": "veh-moto_mobylette_av89.glb.gz",
-   "bytes": 219748,
-   "glb_bytes": 706100,
-   "tier": "hard_surface",
+   "bytes": 889157,
+   "glb_bytes": 1388364,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Mobylette AV89 (Cá Xanh / Đỏ)",
@@ -6984,12 +6984,12 @@
    "actual_size": [
     0.726,
     1.066,
-    1.788
+    1.772
    ],
    "bbox_min": [
     -0.3628,
     0.0,
-    -0.9387
+    -0.9233
    ],
    "bbox_max": [
     0.3628,
@@ -7134,11 +7134,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Xe máy điện / ≤50cc",
-   "ref_sheet": "moto_cub81_6view_1797376408925.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_mobylette_av89.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 25711,
-   "tris": 19870
+   "verts": 34260,
+   "tris": 34722
   },
   "moto_velosolex_330": {
    "id": "moto_velosolex_330",
@@ -8052,9 +8052,9 @@
   "moto_vespa_standard150": {
    "id": "moto_vespa_standard150",
    "file": "veh-moto_vespa_standard150.glb.gz",
-   "bytes": 168898,
-   "glb_bytes": 478200,
-   "tier": "hard_surface",
+   "bytes": 888300,
+   "glb_bytes": 1336628,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Vespa Standard 150 (VBA/VBB)",
@@ -8073,17 +8073,17 @@
    "actual_size": [
     0.742,
     1.103,
-    1.76
+    1.745
    ],
    "bbox_min": [
     -0.3712,
     -0.0,
-    -0.9176
+    -0.9283
    ],
    "bbox_max": [
     0.3712,
     1.1031,
-    0.8427
+    0.8167
    ],
    "wheelbase": 1.21,
    "seats": {
@@ -8232,11 +8232,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_vespa_sprint_6view_1797376425004.jpg",
+   "ref_sheet": "moto_vespa_standard150.jpg",
    "ref_exact": true,
    "glass": false,
-   "verts": 16771,
-   "tris": 17354
+   "verts": 31029,
+   "tris": 35531
   },
   "moto_vespa_super150": {
    "id": "moto_vespa_super150",
@@ -8794,9 +8794,9 @@
   "moto_lambretta_li1": {
    "id": "moto_lambretta_li1",
    "file": "veh-moto_lambretta_li1.glb.gz",
-   "bytes": 175307,
-   "glb_bytes": 494424,
-   "tier": "hard_surface",
+   "bytes": 846187,
+   "glb_bytes": 1289288,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Lambretta LI Series 1",
@@ -8815,17 +8815,17 @@
    "actual_size": [
     0.742,
     1.103,
-    1.846
+    1.808
    ],
    "bbox_min": [
     -0.3712,
     0.0,
-    -0.964
+    -0.9639
    ],
    "bbox_max": [
     0.3712,
     1.1031,
-    0.8823
+    0.8436
    ],
    "wheelbase": 1.28,
    "seats": {
@@ -8967,11 +8967,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_vespa_sprint_6view_1797376425004.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_lambretta_li1.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 17315,
-   "tris": 17894
+   "verts": 30815,
+   "tris": 35274
   },
   "moto_lambretta_li2": {
    "id": "moto_lambretta_li2",
@@ -10572,9 +10572,9 @@
   "moto_honda_pc50": {
    "id": "moto_honda_pc50",
    "file": "veh-moto_honda_pc50.glb.gz",
-   "bytes": 211639,
-   "glb_bytes": 675152,
-   "tier": "hard_surface",
+   "bytes": 903876,
+   "glb_bytes": 1403256,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda PC50 (có bàn đạp)",
@@ -10593,12 +10593,12 @@
    "actual_size": [
     0.709,
     1.046,
-    1.758
+    1.72
    ],
    "bbox_min": [
     -0.3544,
     0.0,
-    -0.9235
+    -0.8849
    ],
    "bbox_max": [
     0.3544,
@@ -10743,18 +10743,18 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Xe máy điện / ≤50cc",
-   "ref_sheet": "moto_cub81_6view_1797376408925.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_honda_pc50.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 24693,
-   "tris": 18810
+   "verts": 35358,
+   "tris": 33631
   },
   "moto_honda_z50": {
    "id": "moto_honda_z50",
    "file": "veh-moto_honda_z50.glb.gz",
-   "bytes": 236003,
-   "glb_bytes": 750244,
-   "tier": "hard_surface",
+   "bytes": 1256663,
+   "glb_bytes": 1827992,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda Z50 (Monkey)",
@@ -10773,17 +10773,17 @@
    "actual_size": [
     0.704,
     0.913,
-    1.363
+    1.325
    ],
    "bbox_min": [
     -0.3522,
     -0.0,
-    -0.69
+    -0.6816
    ],
    "bbox_max": [
     0.3522,
     0.9131,
-    0.6729
+    0.6437
    ],
    "wheelbase": 0.9,
    "seats": {
@@ -10912,11 +10912,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Xe máy điện / ≤50cc",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_honda_z50.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 26465,
-   "tris": 23922
+   "verts": 40236,
+   "tris": 36782
   },
   "moto_honda_ct70": {
    "id": "moto_honda_ct70",
@@ -11096,9 +11096,9 @@
   "moto_suzuki_dame": {
    "id": "moto_suzuki_dame",
    "file": "veh-moto_suzuki_dame.glb.gz",
-   "bytes": 226500,
-   "glb_bytes": 721512,
-   "tier": "hard_surface",
+   "bytes": 962089,
+   "glb_bytes": 1433420,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Suzuki Dame",
@@ -11117,17 +11117,17 @@
    "actual_size": [
     0.742,
     1.103,
-    1.84
+    1.788
    ],
    "bbox_min": [
     -0.3712,
     0.0,
-    -0.9497
+    -0.925
    ],
    "bbox_max": [
     0.3712,
     1.1031,
-    0.8904
+    0.8628
    ],
    "wheelbase": 1.18,
    "seats": {
@@ -11262,11 +11262,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Xe máy điện / ≤50cc",
-   "ref_sheet": "moto_cub81_6view_1797376408925.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_suzuki_dame.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 26116,
-   "tris": 20296
+   "verts": 33798,
+   "tris": 32795
   },
   "moto_suzuki_as50": {
    "id": "moto_suzuki_as50",
@@ -12660,9 +12660,9 @@
   "moto_kawasaki_moped": {
    "id": "moto_kawasaki_moped",
    "file": "veh-moto_kawasaki_moped.glb.gz",
-   "bytes": 241041,
-   "glb_bytes": 778752,
-   "tier": "hard_surface",
+   "bytes": 1030033,
+   "glb_bytes": 1526460,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Kawasaki Moped (M5/G3)",
@@ -12681,17 +12681,17 @@
    "actual_size": [
     0.756,
     1.073,
-    1.79
+    1.776
    ],
    "bbox_min": [
     -0.378,
     -0.0,
-    -0.902
+    -0.9177
    ],
    "bbox_max": [
     0.378,
     1.0731,
-    0.8877
+    0.8585
    ],
    "wheelbase": 1.18,
    "seats": {
@@ -12826,11 +12826,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Xe máy điện / ≤50cc",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_kawasaki_moped.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 28063,
-   "tris": 22050
+   "verts": 34964,
+   "tris": 33942
   },
   "moto_bridgestone_moped": {
    "id": "moto_bridgestone_moped",
@@ -13370,9 +13370,9 @@
   "moto_simson_s51": {
    "id": "moto_simson_s51",
    "file": "veh-moto_simson_s51.glb.gz",
-   "bytes": 242827,
-   "glb_bytes": 786364,
-   "tier": "hard_surface",
+   "bytes": 980746,
+   "glb_bytes": 1492236,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Simson SS51 (Simson Kích)",
@@ -13391,17 +13391,17 @@
    "actual_size": [
     0.782,
     1.113,
-    1.838
+    1.87
    ],
    "bbox_min": [
     -0.3909,
     -0.0,
-    -0.9265
+    -0.9879
    ],
    "bbox_max": [
     0.3909,
     1.1131,
-    0.9116
+    0.8823
    ],
    "wheelbase": 1.21,
    "seats": {
@@ -13536,11 +13536,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Xe máy điện / ≤50cc",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_simson_s51.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 28279,
-   "tris": 22450
+   "verts": 36332,
+   "tris": 33872
   },
   "moto_minsk_125": {
    "id": "moto_minsk_125",
@@ -13900,9 +13900,9 @@
   "moto_babetta_125": {
    "id": "moto_babetta_125",
    "file": "veh-moto_babetta_125.glb.gz",
-   "bytes": 240791,
-   "glb_bytes": 777796,
-   "tier": "hard_surface",
+   "bytes": 887955,
+   "glb_bytes": 1396164,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Babetta 125 (Mustang / Jawa)",
@@ -13921,17 +13921,17 @@
    "actual_size": [
     0.747,
     1.073,
-    1.799
+    1.837
    ],
    "bbox_min": [
     -0.3737,
     0.0,
-    -0.9066
+    -0.9737
    ],
    "bbox_max": [
     0.3737,
     1.0731,
-    0.8923
+    0.8631
    ],
    "wheelbase": 1.18,
    "seats": {
@@ -14066,18 +14066,18 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_babetta_125.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 28029,
-   "tris": 22038
+   "verts": 36134,
+   "tris": 33914
   },
   "moto_cub_78": {
    "id": "moto_cub_78",
    "file": "veh-moto_cub_78.glb.gz",
-   "bytes": 225991,
-   "glb_bytes": 719720,
-   "tier": "hard_surface",
+   "bytes": 979053,
+   "glb_bytes": 1458712,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda Cub 78",
@@ -14096,17 +14096,17 @@
    "actual_size": [
     0.751,
     1.113,
-    1.84
+    1.809
    ],
    "bbox_min": [
     -0.3754,
     0.0,
-    -0.9497
+    -0.9466
    ],
    "bbox_max": [
     0.3754,
     1.1131,
-    0.8904
+    0.8628
    ],
    "wheelbase": 1.18,
    "seats": {
@@ -14241,18 +14241,18 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Xe máy điện / ≤50cc",
-   "ref_sheet": "moto_cub81_6view_1797376408925.jpg",
+   "ref_sheet": "moto_cub_78.jpg",
    "ref_exact": true,
    "glass": false,
-   "verts": 26052,
-   "tris": 20272
+   "verts": 34614,
+   "tris": 32849
   },
   "moto_cub_79": {
    "id": "moto_cub_79",
    "file": "veh-moto_cub_79.glb.gz",
-   "bytes": 226947,
-   "glb_bytes": 722504,
-   "tier": "hard_surface",
+   "bytes": 862636,
+   "glb_bytes": 1321852,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda Cub 79 (Cánh én)",
@@ -14271,17 +14271,17 @@
    "actual_size": [
     0.768,
     1.118,
-    1.84
+    1.827
    ],
    "bbox_min": [
     -0.3838,
     0.0,
-    -0.9497
+    -0.9639
    ],
    "bbox_max": [
     0.3838,
     1.1181,
-    0.8904
+    0.8628
    ],
    "wheelbase": 1.18,
    "seats": {
@@ -14416,11 +14416,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Xe máy điện / ≤50cc",
-   "ref_sheet": "moto_cub81_6view_1797376408925.jpg",
+   "ref_sheet": "moto_cub_79.jpg",
    "ref_exact": true,
    "glass": false,
-   "verts": 26148,
-   "tris": 20352
+   "verts": 32712,
+   "tris": 32816
   },
   "moto_cub_81": {
    "id": "moto_cub_81",
@@ -14957,9 +14957,9 @@
   "moto_honda_cd90": {
    "id": "moto_honda_cd90",
    "file": "veh-moto_honda_cd90.glb.gz",
-   "bytes": 245149,
-   "glb_bytes": 793860,
-   "tier": "hard_surface",
+   "bytes": 833861,
+   "glb_bytes": 1353616,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda CD90 Benly (Hoàng tử đen)",
@@ -14978,17 +14978,17 @@
    "actual_size": [
     0.79,
     1.103,
-    1.848
+    1.824
    ],
    "bbox_min": [
     -0.3952,
     -0.0,
-    -0.9316
+    -0.9365
    ],
    "bbox_max": [
     0.3952,
     1.1031,
-    0.9165
+    0.8873
    ],
    "wheelbase": 1.22,
    "seats": {
@@ -15123,11 +15123,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_honda_cd90.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 28554,
-   "tris": 22602
+   "verts": 36960,
+   "tris": 33808
   },
   "moto_sym_bonus": {
    "id": "moto_sym_bonus",
@@ -18324,9 +18324,9 @@
   "moto_kawasaki_ksr": {
    "id": "moto_kawasaki_ksr",
    "file": "veh-moto_kawasaki_ksr.glb.gz",
-   "bytes": 248265,
-   "glb_bytes": 828096,
-   "tier": "hard_surface",
+   "bytes": 951956,
+   "glb_bytes": 1392800,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Kawasaki KSR 110",
@@ -18345,17 +18345,17 @@
    "actual_size": [
     0.79,
     1.061,
-    1.711
+    1.682
    ],
    "bbox_min": [
     -0.3952,
     -0.0,
-    -0.871
+    -0.8684
    ],
    "bbox_max": [
     0.3952,
     1.061,
-    0.8403
+    0.8133
    ],
    "wheelbase": 1.16,
    "seats": {
@@ -18484,11 +18484,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_kawasaki_ksr.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 30081,
-   "tris": 24738
+   "verts": 32898,
+   "tris": 28265
   },
   "moto_kawasaki_ninja": {
    "id": "moto_kawasaki_ninja",
@@ -19193,9 +19193,9 @@
   "moto_daelim_scooter": {
    "id": "moto_daelim_scooter",
    "file": "veh-moto_daelim_scooter.glb.gz",
-   "bytes": 192462,
-   "glb_bytes": 582136,
-   "tier": "hard_surface",
+   "bytes": 1002324,
+   "glb_bytes": 1348664,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Daelim Xe tay ga (Beso / S3)",
@@ -19214,17 +19214,17 @@
    "actual_size": [
     0.759,
     1.141,
-    1.938
+    1.949
    ],
    "bbox_min": [
     -0.3796,
     -0.0,
-    -1.0098
+    -1.0466
    ],
    "bbox_max": [
     0.3796,
     1.141,
-    0.928
+    0.902
    ],
    "wheelbase": 1.32,
    "seats": {
@@ -19359,11 +19359,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "honda_vision_110_2024_turnaround_v3_1797569008616.jpg",
-   "ref_exact": false,
+   "ref_sheet": "moto_daelim_scooter.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 20724,
-   "tris": 20006
+   "verts": 25220,
+   "tris": 26983
   },
   "moto_vinfast_klara_s": {
    "id": "moto_vinfast_klara_s",
@@ -20271,9 +20271,9 @@
   "honda_win100": {
    "id": "honda_win100",
    "file": "veh-honda_win100.glb.gz",
-   "bytes": 252015,
-   "glb_bytes": 822476,
-   "tier": "hard_surface",
+   "bytes": 822744,
+   "glb_bytes": 1393328,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda Win 100",
@@ -20292,17 +20292,17 @@
    "actual_size": [
     0.808,
     1.113,
-    1.878
+    1.909
    ],
    "bbox_min": [
     -0.4038,
     -0.0,
-    -0.9469
+    -1.0067
    ],
    "bbox_max": [
     0.4038,
     1.1131,
-    0.9312
+    0.902
    ],
    "wheelbase": 1.25,
    "seats": {
@@ -20437,11 +20437,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "honda_win100.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 29864,
-   "tris": 23162
+   "verts": 40417,
+   "tris": 35129
   },
   "honda_wave_alpha": {
    "id": "honda_wave_alpha",
@@ -21342,9 +21342,9 @@
   "honda_cd": {
    "id": "honda_cd",
    "file": "veh-honda_cd.glb.gz",
-   "bytes": 246450,
-   "glb_bytes": 799568,
-   "tier": "hard_surface",
+   "bytes": 888719,
+   "glb_bytes": 1397160,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda CD125 Benly",
@@ -21363,17 +21363,17 @@
    "actual_size": [
     0.816,
     1.123,
-    1.927
+    1.936
    ],
    "bbox_min": [
     -0.4081,
     -0.0,
-    -0.9719
+    -1.0103
    ],
    "bbox_max": [
     0.4081,
     1.1231,
-    0.9553
+    0.9261
    ],
    "wheelbase": 1.29,
    "seats": {
@@ -21508,18 +21508,18 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "honda_cd.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 28767,
-   "tris": 22722
+   "verts": 36131,
+   "tris": 33875
   },
   "honda_cg": {
    "id": "honda_cg",
    "file": "veh-honda_cg.glb.gz",
-   "bytes": 241018,
-   "glb_bytes": 780588,
-   "tier": "hard_surface",
+   "bytes": 1044187,
+   "glb_bytes": 1547664,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda CG125",
@@ -21538,17 +21538,17 @@
    "actual_size": [
     0.799,
     1.113,
-    1.897
+    1.89
    ],
    "bbox_min": [
     -0.3995,
     -0.0,
-    -0.9566
+    -0.9783
    ],
    "bbox_max": [
     0.3995,
     1.1131,
-    0.9406
+    0.9114
    ],
    "wheelbase": 1.26,
    "seats": {
@@ -21683,11 +21683,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "honda_cg.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 28125,
-   "tris": 22126
+   "verts": 35432,
+   "tris": 33876
   },
   "honda_spacy": {
    "id": "honda_spacy",
@@ -21867,9 +21867,9 @@
   "honda_at": {
    "id": "honda_at",
    "file": "veh-honda_at.glb.gz",
-   "bytes": 204622,
-   "glb_bytes": 616752,
-   "tier": "hard_surface",
+   "bytes": 887130,
+   "glb_bytes": 1220308,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda @ 150",
@@ -21888,17 +21888,17 @@
    "actual_size": [
     0.776,
     1.161,
-    1.997
+    2.022
    ],
    "bbox_min": [
     -0.388,
-    0.0,
-    -1.0406
+    -0.0,
+    -1.0911
    ],
    "bbox_max": [
     0.388,
     1.161,
-    0.9565
+    0.9305
    ],
    "wheelbase": 1.36,
    "seats": {
@@ -22033,18 +22033,18 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_sh160i_6view_1797376411982.jpg",
-   "ref_exact": false,
+   "ref_sheet": "honda_at.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 22114,
-   "tris": 21002
+   "verts": 24168,
+   "tris": 26996
   },
   "honda_dylan": {
    "id": "honda_dylan",
    "file": "veh-honda_dylan.glb.gz",
-   "bytes": 202773,
-   "glb_bytes": 614988,
-   "tier": "hard_surface",
+   "bytes": 929179,
+   "glb_bytes": 1260560,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda Dylan 150",
@@ -22063,17 +22063,17 @@
    "actual_size": [
     0.768,
     1.161,
-    1.987
+    2.027
    ],
    "bbox_min": [
     -0.3838,
     -0.0,
-    -1.0354
+    -1.101
    ],
    "bbox_max": [
     0.3838,
     1.161,
-    0.9517
+    0.9257
    ],
    "wheelbase": 1.35,
    "seats": {
@@ -22208,11 +22208,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_sh160i_6view_1797376411982.jpg",
-   "ref_exact": false,
+   "ref_sheet": "honda_dylan.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 22072,
-   "tris": 20866
+   "verts": 24203,
+   "tris": 26977
   },
   "honda_lead": {
    "id": "honda_lead",
@@ -23309,9 +23309,9 @@
   "honda_nsr": {
    "id": "honda_nsr",
    "file": "veh-honda_nsr.glb.gz",
-   "bytes": 275099,
-   "glb_bytes": 920740,
-   "tier": "hard_surface",
+   "bytes": 1140663,
+   "glb_bytes": 1540392,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda NSR 150SP (2 thì)",
@@ -23330,17 +23330,17 @@
    "actual_size": [
     0.747,
     1.071,
-    1.967
+    1.954
    ],
    "bbox_min": [
     -0.3735,
     -0.0,
-    -1.0027
+    -1.0166
    ],
    "bbox_max": [
     0.3735,
     1.0709,
-    0.9642
+    0.9371
    ],
    "wheelbase": 1.33,
    "seats": {
@@ -23475,18 +23475,18 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "honda_nsr.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 33318,
-   "tris": 27594
+   "verts": 30548,
+   "tris": 26905
   },
   "honda_vt250": {
    "id": "honda_vt250",
    "file": "veh-honda_vt250.glb.gz",
-   "bytes": 267739,
-   "glb_bytes": 896900,
-   "tier": "hard_surface",
+   "bytes": 1173096,
+   "glb_bytes": 1594884,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda VT250 (Spada / VTR)",
@@ -23505,17 +23505,17 @@
    "actual_size": [
     0.79,
     1.133,
-    2.036
+    2.001
    ],
    "bbox_min": [
     -0.3952,
     -0.0,
-    -1.0382
+    -1.0304
    ],
    "bbox_max": [
     0.3952,
     1.1331,
-    0.9977
+    0.9708
    ],
    "wheelbase": 1.38,
    "seats": {
@@ -23650,11 +23650,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "honda_vt250.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 32477,
-   "tris": 26580
+   "verts": 31183,
+   "tris": 28549
   },
   "honda_cb": {
    "id": "honda_cb",
@@ -24541,9 +24541,9 @@
   "honda_ct125": {
    "id": "honda_ct125",
    "file": "veh-honda_ct125.glb.gz",
-   "bytes": 237375,
-   "glb_bytes": 773680,
-   "tier": "hard_surface",
+   "bytes": 1015457,
+   "glb_bytes": 1563812,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Honda CT125 Hunter Cub",
@@ -24567,7 +24567,7 @@
    "bbox_min": [
     -0.3856,
     -0.0,
-    -0.998
+    -0.9976
    ],
    "bbox_max": [
     0.3856,
@@ -24707,11 +24707,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_cub81_6view_1797376408925.jpg",
+   "ref_sheet": "honda_ct125.jpg",
    "ref_exact": true,
    "glass": false,
-   "verts": 28207,
-   "tris": 21668
+   "verts": 39069,
+   "tris": 33999
   },
   "honda_icon_e": {
    "id": "honda_icon_e",
@@ -25787,9 +25787,9 @@
   "yamaha_yb": {
    "id": "yamaha_yb",
    "file": "veh-yamaha_yb.glb.gz",
-   "bytes": 242757,
-   "glb_bytes": 790832,
-   "tier": "hard_surface",
+   "bytes": 837395,
+   "glb_bytes": 1264284,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Yamaha YB125SP",
@@ -25808,17 +25808,17 @@
    "actual_size": [
     0.808,
     1.123,
-    1.917
+    1.894
    ],
    "bbox_min": [
     -0.4038,
     -0.0,
-    -0.9668
+    -0.9728
    ],
    "bbox_max": [
     0.4038,
     1.1231,
-    0.9504
+    0.9212
    ],
    "wheelbase": 1.28,
    "seats": {
@@ -25953,18 +25953,18 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "yamaha_yb.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 28491,
-   "tris": 22366
+   "verts": 30899,
+   "tris": 29008
   },
   "yamaha_crypton": {
    "id": "yamaha_crypton",
    "file": "veh-yamaha_crypton.glb.gz",
-   "bytes": 239866,
-   "glb_bytes": 763452,
-   "tier": "hard_surface",
+   "bytes": 864934,
+   "glb_bytes": 1310112,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Yamaha Crypton",
@@ -25983,17 +25983,17 @@
    "actual_size": [
     0.734,
     1.111,
-    1.895
+    1.868
    ],
    "bbox_min": [
     -0.367,
     0.0,
-    -0.9757
+    -0.9765
    ],
    "bbox_max": [
     0.367,
     1.111,
-    0.9195
+    0.8919
    ],
    "wheelbase": 1.23,
    "seats": {
@@ -26128,11 +26128,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_sirius_6view_1797376479151.jpg",
-   "ref_exact": false,
+   "ref_sheet": "yamaha_crypton.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 27464,
-   "tris": 21904
+   "verts": 31716,
+   "tris": 32566
   },
   "yamaha_nouvo": {
    "id": "yamaha_nouvo",
@@ -27390,9 +27390,9 @@
   "yamaha_tzm": {
    "id": "yamaha_tzm",
    "file": "veh-yamaha_tzm.glb.gz",
-   "bytes": 274506,
-   "glb_bytes": 918144,
-   "tier": "hard_surface",
+   "bytes": 1005879,
+   "glb_bytes": 1396356,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Yamaha TZM 150 (2 thì)",
@@ -27411,17 +27411,17 @@
    "actual_size": [
     0.756,
     1.091,
-    1.977
+    1.926
    ],
    "bbox_min": [
     -0.3778,
     -0.0,
-    -1.0078
+    -0.9842
    ],
    "bbox_max": [
     0.3778,
     1.0908,
-    0.9691
+    0.942
    ],
    "wheelbase": 1.34,
    "seats": {
@@ -27556,18 +27556,18 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "yamaha_tzm.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 33206,
-   "tris": 27530
+   "verts": 29763,
+   "tris": 26963
   },
   "yamaha_rxk": {
    "id": "yamaha_rxk",
    "file": "veh-yamaha_rxk.glb.gz",
-   "bytes": 251772,
-   "glb_bytes": 821784,
-   "tier": "hard_surface",
+   "bytes": 884852,
+   "glb_bytes": 1420176,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Yamaha RX-K 135",
@@ -27586,17 +27586,17 @@
    "actual_size": [
     0.808,
     1.123,
-    1.907
+    1.899
    ],
    "bbox_min": [
     -0.4038,
     -0.0,
-    -0.9617
+    -0.9823
    ],
    "bbox_max": [
     0.4038,
     1.1231,
-    0.9455
+    0.9163
    ],
    "wheelbase": 1.27,
    "seats": {
@@ -27731,11 +27731,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "yamaha_rxk.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 29836,
-   "tris": 23162
+   "verts": 37263,
+   "tris": 35128
   },
   "yamaha_r15": {
    "id": "yamaha_r15",
@@ -28440,9 +28440,9 @@
   "suzuki_fx125": {
    "id": "suzuki_fx125",
    "file": "veh-suzuki_fx125.glb.gz",
-   "bytes": 273321,
-   "glb_bytes": 885276,
-   "tier": "hard_surface",
+   "bytes": 1012487,
+   "glb_bytes": 1404476,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Suzuki FX 125",
@@ -28461,17 +28461,17 @@
    "actual_size": [
     0.734,
     1.131,
-    1.925
+    1.9
    ],
    "bbox_min": [
     -0.367,
     -0.0,
-    -0.9771
+    -0.9795
    ],
    "bbox_max": [
     0.367,
     1.131,
-    0.9484
+    0.9207
    ],
    "wheelbase": 1.27,
    "seats": {
@@ -28606,18 +28606,18 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "suzuki_fx125.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 32023,
-   "tris": 27182
+   "verts": 28459,
+   "tris": 28178
   },
   "suzuki_gn125": {
    "id": "suzuki_gn125",
    "file": "veh-suzuki_gn125.glb.gz",
-   "bytes": 249247,
-   "glb_bytes": 804504,
-   "tier": "hard_surface",
+   "bytes": 1068229,
+   "glb_bytes": 1469328,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Suzuki GN125",
@@ -28636,17 +28636,17 @@
    "actual_size": [
     0.851,
     1.163,
-    1.917
+    1.908
    ],
    "bbox_min": [
     -0.4256,
     -0.0,
-    -0.9668
+    -0.9866
    ],
    "bbox_max": [
     0.4256,
     1.1631,
-    0.9504
+    0.9212
    ],
    "wheelbase": 1.28,
    "seats": {
@@ -28781,11 +28781,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "suzuki_gn125.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 29223,
-   "tris": 22748
+   "verts": 29014,
+   "tris": 28844
   },
   "suzuki_gd110": {
    "id": "suzuki_gd110",
@@ -29490,9 +29490,9 @@
   "suzuki_rgv_xipo": {
    "id": "suzuki_rgv_xipo",
    "file": "veh-suzuki_rgv_xipo.glb.gz",
-   "bytes": 269783,
-   "glb_bytes": 873264,
-   "tier": "hard_surface",
+   "bytes": 851865,
+   "glb_bytes": 1236112,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Suzuki RGV 120 (Xì-po)",
@@ -29511,17 +29511,17 @@
    "actual_size": [
     0.734,
     1.081,
-    1.886
+    1.857
    ],
    "bbox_min": [
     -0.367,
     -0.0,
-    -0.9568
+    -0.9556
    ],
    "bbox_max": [
     0.367,
     1.081,
-    0.929
+    0.9014
    ],
    "wheelbase": 1.24,
    "seats": {
@@ -29663,11 +29663,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 2 bánh",
-   "ref_sheet": "moto_exciter155_6view_v2_1797376504370.jpg",
-   "ref_exact": false,
+   "ref_sheet": "suzuki_rgv_xipo.jpg",
+   "ref_exact": true,
    "glass": false,
-   "verts": 31365,
-   "tris": 27054
+   "verts": 27966,
+   "tris": 28246
   },
   "suzuki_avenis": {
    "id": "suzuki_avenis",
@@ -31403,9 +31403,9 @@
   "trike_vespa_ape": {
    "id": "trike_vespa_ape",
    "file": "veh-trike_vespa_ape.glb.gz",
-   "bytes": 248930,
-   "glb_bytes": 739740,
-   "tier": "hard_surface",
+   "bytes": 1171429,
+   "glb_bytes": 1670668,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Vespa Apé (Piaggio)",
@@ -31422,19 +31422,19 @@
     1.58
    ],
    "actual_size": [
-    1.317,
-    1.575,
-    2.76
+    1.192,
+    1.58,
+    2.652
    ],
    "bbox_min": [
-    -0.6585,
+    -0.5958,
     -0.0,
-    -1.365
+    -1.3363
    ],
    "bbox_max": [
-    0.6585,
-    1.575,
-    1.3949
+    0.5958,
+    1.5804,
+    1.3153
    ],
    "wheelbase": 1.85,
    "seats": {
@@ -31484,8 +31484,8 @@
      "steer": true,
      "pos": [
       0.0,
-      0.0,
-      -0.0
+      -0.018,
+      0.073
      ]
     },
     {
@@ -31493,9 +31493,9 @@
      "r": 0.21,
      "steer": false,
      "pos": [
-      0.575,
+      0.468,
       0.21,
-      -0.82
+      -0.797
      ]
     },
     {
@@ -31503,9 +31503,9 @@
      "r": 0.21,
      "steer": false,
      "pos": [
-      -0.575,
+      -0.468,
       0.21,
-      -0.82
+      -0.797
      ]
     }
    ],
@@ -31561,11 +31561,11 @@
    ],
    "vn_law_class": "xe_gan_may_moto",
    "vn_law_sub": "Mô tô 3 bánh",
-   "ref_sheet": "trike_xelam_6view_v2_1797376522568.jpg",
+   "ref_sheet": "trike_vespa_ape.jpg",
    "ref_exact": true,
-   "glass": true,
-   "verts": 25139,
-   "tris": 28074
+   "glass": false,
+   "verts": 37337,
+   "tris": 36681
   },
   "trike_ba_gac": {
    "id": "trike_ba_gac",
@@ -77835,9 +77835,9 @@
   "car_vw_polo": {
    "id": "car_vw_polo",
    "file": "veh-car_vw_polo.glb.gz",
-   "bytes": 447606,
-   "glb_bytes": 1315048,
-   "tier": "hard_surface",
+   "bytes": 1440938,
+   "glb_bytes": 2400196,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Volkswagen Polo",
@@ -77854,19 +77854,19 @@
     1.446
    ],
    "actual_size": [
-    1.761,
-    1.483,
-    4.119
+    1.744,
+    1.446,
+    4.047
    ],
    "bbox_min": [
-    -0.8807,
+    -0.8722,
     -0.0,
-    -2.051
+    -1.9429
    ],
    "bbox_max": [
-    0.8807,
-    1.4828,
-    2.0682
+    0.8722,
+    1.4462,
+    2.1045
    ],
    "wheelbase": 2.552,
    "seats": {
@@ -77931,7 +77931,7 @@
      "r": 0.295,
      "steer": true,
      "pos": [
-      0.744,
+      0.574,
       0.295,
       1.306
      ]
@@ -77941,7 +77941,7 @@
      "r": 0.295,
      "steer": false,
      "pos": [
-      0.744,
+      0.588,
       0.295,
       -1.246
      ]
@@ -77951,7 +77951,7 @@
      "r": 0.295,
      "steer": true,
      "pos": [
-      -0.744,
+      -0.574,
       0.295,
       1.306
      ]
@@ -77961,7 +77961,7 @@
      "r": 0.295,
      "steer": false,
      "pos": [
-      -0.744,
+      -0.588,
       0.295,
       -1.246
      ]
@@ -78028,11 +78028,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Hatchback",
-   "ref_sheet": "hyundai_grand_i10_2024_vn_orthographic_turnaround_1797568974291.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_vw_polo.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 46567,
-   "tris": 47622
+   "verts": 67327,
+   "tris": 85401
   },
   "car_vw_golf": {
    "id": "car_vw_golf",
@@ -78246,9 +78246,9 @@
   "car_vw_jetta": {
    "id": "car_vw_jetta",
    "file": "veh-car_vw_jetta.glb.gz",
-   "bytes": 431621,
-   "glb_bytes": 1304788,
-   "tier": "hard_surface",
+   "bytes": 1377355,
+   "glb_bytes": 2289732,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Volkswagen Jetta",
@@ -78265,19 +78265,19 @@
     1.453
    ],
    "actual_size": [
-    1.785,
-    1.491,
-    4.734
+    1.772,
+    1.45,
+    4.647
    ],
    "bbox_min": [
-    -0.8927,
+    -0.8858,
     0.0,
-    -2.363
+    -2.3301
    ],
    "bbox_max": [
-    0.8927,
-    1.4913,
-    2.3712
+    0.8858,
+    1.4498,
+    2.3167
    ],
    "wheelbase": 2.651,
    "seats": {
@@ -78342,7 +78342,7 @@
      "r": 0.31,
      "steer": true,
      "pos": [
-      0.756,
+      0.571,
       0.31,
       1.366
      ]
@@ -78352,7 +78352,7 @@
      "r": 0.31,
      "steer": false,
      "pos": [
-      0.756,
+      0.576,
       0.31,
       -1.285
      ]
@@ -78362,7 +78362,7 @@
      "r": 0.31,
      "steer": true,
      "pos": [
-      -0.756,
+      -0.571,
       0.31,
       1.366
      ]
@@ -78372,7 +78372,7 @@
      "r": 0.31,
      "steer": false,
      "pos": [
-      -0.756,
+      -0.576,
       0.31,
       -1.285
      ]
@@ -78439,18 +78439,18 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Sedan",
-   "ref_sheet": "toyota_vios_2023_vn_turnaround_v2_1797568999241.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_vw_jetta.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 44899,
-   "tris": 46620
+   "verts": 61106,
+   "tris": 79722
   },
   "car_vw_passat": {
    "id": "car_vw_passat",
    "file": "veh-car_vw_passat.glb.gz",
-   "bytes": 441592,
-   "glb_bytes": 1338828,
-   "tier": "hard_surface",
+   "bytes": 1266244,
+   "glb_bytes": 2273400,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Volkswagen Passat",
@@ -78467,19 +78467,19 @@
     1.456
    ],
    "actual_size": [
-    1.833,
-    1.494,
-    4.842
+    1.822,
+    1.456,
+    4.749
    ],
    "bbox_min": [
-    -0.9167,
+    -0.9108,
     0.0,
-    -2.417
+    -2.379
    ],
    "bbox_max": [
-    0.9167,
-    1.494,
-    2.4252
+    0.9108,
+    1.4564,
+    2.37
    ],
    "wheelbase": 2.791,
    "seats": {
@@ -78544,7 +78544,7 @@
      "r": 0.33,
      "steer": true,
      "pos": [
-      0.78,
+      0.578,
       0.33,
       1.435
      ]
@@ -78554,7 +78554,7 @@
      "r": 0.33,
      "steer": false,
      "pos": [
-      0.78,
+      0.582,
       0.33,
       -1.356
      ]
@@ -78564,7 +78564,7 @@
      "r": 0.33,
      "steer": true,
      "pos": [
-      -0.78,
+      -0.578,
       0.33,
       1.435
      ]
@@ -78574,7 +78574,7 @@
      "r": 0.33,
      "steer": false,
      "pos": [
-      -0.78,
+      -0.582,
       0.33,
       -1.356
      ]
@@ -78641,11 +78641,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "Sedan",
-   "ref_sheet": "toyota_vios_2023_vn_turnaround_v2_1797568999241.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_vw_passat.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 46171,
-   "tris": 47624
+   "verts": 68045,
+   "tris": 88017
   },
   "car_vw_tiguan": {
    "id": "car_vw_tiguan",
@@ -79061,9 +79061,9 @@
   "car_vw_sharan": {
    "id": "car_vw_sharan",
    "file": "veh-car_vw_sharan.glb.gz",
-   "bytes": 443888,
-   "glb_bytes": 1313300,
-   "tier": "hard_surface",
+   "bytes": 1501025,
+   "glb_bytes": 2450188,
+   "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
    "name": "Volkswagen Sharan",
@@ -79080,19 +79080,19 @@
     1.72
    ],
    "actual_size": [
-    1.901,
-    1.755,
-    4.922
+    2.109,
+    1.719,
+    4.853
    ],
    "bbox_min": [
-    -0.9506,
+    -1.0544,
     0.0,
-    -2.453
+    -2.3679
    ],
    "bbox_max": [
-    0.9506,
-    1.7554,
-    2.4687
+    1.0544,
+    1.719,
+    2.4853
    ],
    "wheelbase": 2.919,
    "seats": {
@@ -79157,7 +79157,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      0.811,
+      0.725,
       0.335,
       1.498
      ]
@@ -79167,7 +79167,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      0.811,
+      0.728,
       0.335,
       -1.421
      ]
@@ -79177,7 +79177,7 @@
      "r": 0.335,
      "steer": true,
      "pos": [
-      -0.811,
+      -0.725,
       0.335,
       1.498
      ]
@@ -79187,7 +79187,7 @@
      "r": 0.335,
      "steer": false,
      "pos": [
-      -0.811,
+      -0.728,
       0.335,
       -1.421
      ]
@@ -79254,11 +79254,11 @@
    ],
    "vn_law_class": "oto_con",
    "vn_law_sub": "MPV (Đa dụng)",
-   "ref_sheet": "xpander_2022_2024_white_6view_turnaround_1797568965307.jpg",
-   "ref_exact": false,
+   "ref_sheet": "car_vw_sharan.jpg",
+   "ref_exact": true,
    "glass": true,
-   "verts": 46317,
-   "tris": 47878
+   "verts": 65834,
+   "tris": 90093
   },
   "car_vw_amarok": {
    "id": "car_vw_amarok",
@@ -90011,5 +90011,5 @@
   }
  },
  "total_vehicles": 462,
- "total_bytes": 559572054
+ "total_bytes": 586362159
 }

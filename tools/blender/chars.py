@@ -1498,6 +1498,8 @@ def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, 
     ratio_eff = 1.0 if sleeve == "none" else ratio
     D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off_eff, hem_flare=hem_flare, ratio=ratio_eff, smooth=smooth, fab=fab)
     top_p = next((p for p in reversed(D.pieces) if p.name == "top"), None)
+    if top_p is not None:
+        top_p.tucked = tucked
     if not tucked and top_p is not None and top_p.src is not None and hem < D.y["waist"] - 0.02:
         # Bridge rear lumbar/gluteal cleft and let untucked shirt hems hang vertically off glute crest (no vacuum tuck or hem shelf)
         V_tp = top_p.V
@@ -2020,8 +2022,7 @@ def tie(D, col="#7a2a2a"):
 
 def belt(D, col="#2d221b", buckle_col="#d8b23c"):
     y = D.y["waist"] - 0.035
-    m = D.bottom(y + 0.018, y - 0.018)
-    D.garment("belt", m, col, off=0.012, cover=False, ratio=0.42, fab="leather")
+    GM.belt_ring(D, y, 0.016, col)
     bz = _snap_on_trunk(D, [(0.0, y, D.neck_z + 0.16)], offset=0.007, piece_names=("belt", "trousers", "top"), clamp_z_front=True)[0]
     V_bk, F_bk = P(hs_bevel(box(0.040, 0.028, 0.008), 0.0018, 1), M(*bz))
     D.add_mesh("buckle", V_bk, F_bk, buckle_col, "hips", mat=0)
@@ -2252,7 +2253,7 @@ def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th
     if th[1] - th[0] > 6 and name == "skirt" and y1 < D.y["knee"] + 0.06:
         cols_f = max(16, cols // 2 + 2)
         cols_b = max(16, cols // 2 + 2)
-        V_f, F_f, W_f, C_f, FU_f = _build_skirt_sheet(-0.92, 0.92, off + 0.0095, False, cols_f, "panel_f")
+        V_f, F_f, W_f, C_f, FU_f = _build_skirt_sheet(-1.72, 1.72, off + 0.0095, False, cols_f, "panel_f")
         V_b, F_b, W_b, C_b, FU_b = _build_skirt_sheet(-1.46, 1.46, off, True, cols_b, "panel_b", back_side_flare=False)
         n_f = len(V_f)
         V2 = np.vstack([V_f, V_b])
@@ -3119,11 +3120,11 @@ def c_artisan(D):
       life=dict(where=["city", "town", "village"], hours=[5, 19], group=[1, 2], share=0.06), face="face_m1",
       sector="agri_culture_life", label_vi="Sư thầy")
 def c_monk(D):
-    hem = D.y["knee"] - 0.06
-    shirt(D, "long", tint=1, col=W, hem=hem, neck=0.005, front_drop=0.03, off=0.040,
-          hem_flare=(D.y["shoulder"] - 0.10, hem, 0.108), smooth=14, fab="linen", ratio=0.90)
+    hem = D.y["hip"] - 0.02  # (one ankle-length gown: below the hips it is the skirt, a body shell would follow each leg)
+    shirt(D, "long", tint=1, col=W, hem=hem, neck=0.005, front_drop=0.03, off=0.034,
+          hem_flare=(D.y["shoulder"] - 0.10, hem, 0.030), smooth=14, fab="linen", ratio=0.90)
     collar(D, col=W, tint=1, h=0.032, off=0.010, fab="linen", style="mandarin")
-    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.05, W, tint=2, off=0.022, flare=0.095, rows=18, fab="linen")
+    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.05, W, tint=1, off=0.022, flare=0.075, rows=18, fab="linen")
     trousers(D, tint=2, loose=False, off=0.0055, fab="linen", straight_leg=False)
     sandals(D, "#4a3828")
 
@@ -3161,8 +3162,8 @@ def c_monk_khmer(D):
       life=dict(NM, share=0.25, people="Tày", source=["https://vietnam.vnanet.vn/english/tin-tuc/traditional-costume-of-the-tay-people-346032.html"]), face="face_f5",
       sector="agri_culture_life", label_vi="Phụ nữ Tày")
 def c_tay_f(D):
-    shirt(D, "long", tint=1, col=W, hem=D.y["knee"] + 0.04, neck=0.015, front_drop=0.03, off=0.018, smooth=8, fab="linen",
-          hem_flare=(D.y["waist"], D.y["knee"] + 0.04, 0.016))
+    shirt(D, "long", tint=1, col=W, hem=D.y["hip"] - 0.02, neck=0.015, front_drop=0.03, off=0.018, smooth=8, fab="linen")
+    skirt(D, D.y["waist"] - 0.01, D.y["knee"] + 0.04, W, tint=1, off=0.020, flare=0.030, fab="linen")  # (the tunic's tails)
     D.garment("sash", D.bottom(D.y["waist"] + 0.03, D.y["waist"] - 0.04), "#2b426b", tint=2, off=0.026, cover=False, ratio=0.4, smooth=8, fab="brocade")
     silver_ring(D)
     trousers(D, tint=2, loose=True, fab="cotton")
@@ -3974,6 +3975,25 @@ def _edge_smooth_weights(V, F, W, zone_mask, iters=16, max_grad=4.0, max_edge_le
     return W_cur / np.maximum(s, 1e-9)
 
 
+def _spread_push(F, need, way, passes=10):
+    """Per-vertex pushes (metres `need` along horizontal unit `way`) shared with the neighbours, never less than needed:
+    cloth moves as a sheet and a hem keeps its height, instead of single vertices jumping out as teeth."""
+    e = np.array([(a, b) for f in F for a, b in zip(f, tuple(f[1:]) + tuple(f[:1]))], dtype=int)
+    e = np.vstack([e, e[:, ::-1]])
+    deg = np.maximum(np.bincount(e[:, 0], minlength=len(need)), 1)
+
+    def mean(x):
+        return np.bincount(e[:, 0], weights=x[e[:, 1]], minlength=len(need)) / deg
+
+    m = need.copy()
+    w = way * need[:, None]
+    for _ in range(passes):
+        m = np.maximum(need, 0.5 * m + 0.5 * mean(m))
+        w = 0.5 * w + 0.5 * np.column_stack([mean(w[:, k]) for k in range(3)])
+    n = np.linalg.norm(w, axis=1)
+    return np.where(n[:, None] > 1e-9, w / np.maximum(n, 1e-9)[:, None], 0.0) * m[:, None]
+
+
 def _stabilize_garment_rigging(D):
     """Unified rest-pose nesting, collar/neck gap closure, ankle cuff clearance, and gradient-limited weights."""
     from mathutils import Vector
@@ -4190,7 +4210,7 @@ def _stabilize_garment_rigging(D):
             if ch:
                 tp.V = Vt
 
-    def _push_outside(outer_ps, inner_ps, min_clear, y_lo_bound=None, is_top=False, align_w=False, y_hi_cap=None):
+    def _push_outside(outer_ps, inner_ps, min_clear, y_lo_bound=None, is_top=False, align_w=False, y_hi_cap=None, legs=False):
         bvh_in = _bvh_of(inner_ps, lambda p, Vp: (D.arm[p.src] < 0.35) if (p.src is not None) else np.ones(len(Vp), dtype=bool))
         if bvh_in is None:
             return
@@ -4201,13 +4221,18 @@ def _stabilize_garment_rigging(D):
         y_in_hi = max(float(p.V[:, 1].max()) for p in all_in) + 0.01
         if y_hi_cap is not None:
             y_in_hi = min(y_in_hi, y_hi_cap)
+        if legs:
+            sh = D.V[D.B.body]
+            sh = sh[(sh[:, 1] > ANKLE + 0.02) & (sh[:, 1] < ANKLE + 0.10)]
+            leg_ax = [tuple(sh[(sh[:, 0] > 0) == side][:, [0, 2]].mean(0)) for side in (False, True)]
         for op in outer_ps:
             if not len(op.V):
                 continue
             Vo = np.array(op.V, dtype=float, copy=True)
             Wo = np.array(op.W, dtype=float, copy=True) if (align_w and op.W is not None) else None
             m_ok = (_arm_w(op) < 0.35) if is_top else np.ones(len(Vo), dtype=bool)
-            ch = False
+            need = np.zeros(len(Vo))
+            way = np.zeros((len(Vo), 3))
             for i in range(len(Vo)):
                 vy = Vo[i, 1]
                 if not m_ok[i] or vy < y_in_lo or vy > y_in_hi:
@@ -4218,13 +4243,20 @@ def _stabilize_garment_rigging(D):
                 lp = np.array([loc.x, loc.y, loc.z])
                 ln = np.array([nrm.x, nrm.y, nrm.z])
                 ln /= max(float(np.linalg.norm(ln)), 1e-6)
-                rad_v = np.array([Vo[i, 0], 0.0, Vo[i, 2] - cz_p])
+                ax = leg_ax[int(Vo[i, 0] > 0)] if legs else (0.0, cz_p)  # (outward: from the body's axis, or from each leg's)
+                rad_v = np.array([Vo[i, 0] - ax[0], 0.0, Vo[i, 2] - ax[1]])
                 if float(np.dot(ln, rad_v)) < 0.0:
                     ln = -ln
                 sd = float(np.dot(Vo[i] - lp, ln))
-                if sd < min_clear:
-                    Vo[i] = lp + ln * min_clear
-                    ch = True
+                # over a waistband the gap closes gradually (no shelf round the waist)
+                gap = min_clear * (float(np.clip((y_hi_cap - vy) / 0.10, 0.2, 1.0)) if is_top and y_hi_cap is not None else 1.0)
+                level = float(np.hypot(ln[0], ln[2]))
+                if sd < gap and level > 0.5:  # (the top or bottom rim of the inner piece says nothing about sideways room)
+                    way[i] = np.array([ln[0], 0.0, ln[2]]) / level
+                    need[i] = min((gap - sd) / level, min_clear)
+            ch = bool(need.any())
+            if ch:
+                Vo += _spread_push(op.F, need, way)
             if Wo is not None and is_top:
                 has_fl = (Wo[:, HU.BI["flap_F"]] + Wo[:, HU.BI["flap_F2"]] + Wo[:, HU.BI["flap_B"]] + Wo[:, HU.BI["flap_B2"]]) > 0.10
                 m_skirt_zone = m_ok & (Vo[:, 1] < y_waist - 0.01) & (~has_fl)
@@ -4273,7 +4305,7 @@ def _stabilize_garment_rigging(D):
             r_t = float(np.hypot(waist_band_t[:, 0], waist_band_t[:, 2] - cz_p).mean()) if len(waist_band_t) else 0.0
             r_tr = float(np.hypot(waist_band_tr[:, 0], waist_band_tr[:, 2] - cz_p).mean()) if len(waist_band_tr) else 0.0
             is_tucked_sk = bool(sk_ps and tp.name == "top" and not has_lapel and y_lo_t >= y_waist - 0.16)
-            is_tucked = (tp.name == "inner_top") or is_tucked_sk or (not sk_ps and not cs_ps and tp.name == "top" and y_lo_t >= y_hip - 0.04 and r_t <= r_tr + 0.0015)
+            is_tucked = (tp.name == "inner_top") or is_tucked_sk or (not sk_ps and not cs_ps and tp.name == "top" and (getattr(tp, "tucked", False) or (y_lo_t >= y_hip - 0.04 and r_t <= r_tr + 0.0015)))
             bvh_tuck = (_bvh_of(sk_ps) if is_tucked_sk else bvh_tr)
             tuck_hi = (max(float(p.V[:, 1].max()) for p in sk_ps if len(p.V)) if is_tucked_sk else y_tr_hi)
             if is_tucked and bvh_tuck is not None:
@@ -4573,33 +4605,18 @@ def _stabilize_garment_rigging(D):
                     Wi[i] = (1.0 - 0.85 * ti) * Wi[i] + (0.85 * ti) * W_tp_ref[j]
                 ip.W = Wi
 
+    if belt_in_ps and not sk_ps and not ap_ps:
+        _push_outside(belt_in_ps, top_ps + tr_ps, 0.0050)
+
     # 4. Shoe / boot / sneaker / trim upper collar & instep clearance outside shin/foot skin and clear inside trouser cuffs
     _SHOE_NAMES = ("shoes", "boots", "sneakers", "clogs", "sandals", "shoe_trim")
     shoe_all_ps = [p for p in D.pieces if (p.name in _SHOE_NAMES or (p.name == "strap" and len(p.V) and float(p.V[:, 1].max()) < 0.25))]
-    if bvh_skin_lo is not None:
-        for fp in shoe_all_ps:
-            if not len(fp.V):
-                continue
-            Vf = np.array(fp.V, dtype=float, copy=True)
-            ch = False
-            for i in range(len(Vf)):
-                y_min_p = 0.018 if fp.name == "shoe_trim" else 0.010
-                if Vf[i, 1] < y_min_p or Vf[i, 1] > 0.145:
-                    continue
-                loc, nrm, _, dist = bvh_skin_lo.find_nearest(Vector(Vf[i]))
-                if loc is not None and dist < 0.026:
-                    lp = np.array([loc.x, loc.y, loc.z])
-                    ln = np.array([nrm.x, nrm.y, nrm.z])
-                    ln /= max(float(np.linalg.norm(ln)), 1e-6)
-                    if float(np.dot(Vf[i] - lp, ln)) < 0.0155:
-                        Vf[i] = lp + ln * 0.0158
-                        ch = True
-            if ch:
-                fp.V = Vf
+    if skin_ps and shoe_all_ps:
+        _push_outside(shoe_all_ps, skin_ps, 0.0050, y_lo_bound=ANKLE - 0.01, y_hi_cap=0.200, legs=True)
     if tr_ps and shoe_all_ps:
         shoe_cov_ps = [p for p in shoe_all_ps if p.name in ("shoes", "boots", "sneakers", "clogs", "shoe_trim") and len(p.V) and float(p.V[:, 1].max()) > 0.06]
         if shoe_cov_ps:
-            _push_outside(tr_ps, shoe_cov_ps, 0.0072, y_lo_bound=0.032, y_hi_cap=0.170)
+            _push_outside(tr_ps, shoe_cov_ps, 0.0100, y_lo_bound=0.032, y_hi_cap=0.200, legs=True)
 
     sc_red_ps = [p for p in D.pieces if p.name in ("scarf", "scarf_red") and len(p.V)]
     col_only_ps = [p for p in D.pieces if p.name == "collar" and len(p.V)]

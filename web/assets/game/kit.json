@@ -2,8 +2,8 @@
  "packs": {
   "animals": {
    "file": "animals.glb.gz",
-   "bytes": 508575,
-   "glb_bytes": 880692,
+   "bytes": 339718,
+   "glb_bytes": 616792,
    "assets": [
     "duck",
     "egret",
@@ -14,13 +14,11 @@
   },
   "animals2": {
    "file": "animals2.glb.gz",
-   "bytes": 804098,
-   "glb_bytes": 1972864,
+   "bytes": 980006,
+   "glb_bytes": 2082864,
    "assets": [
-    "cow_yellow",
     "cow_calf",
     "buffalo_calf",
-    "buffalo_graze",
     "buffalo_rider",
     "goat",
     "goat_herd",
@@ -30,12 +28,14 @@
     "chicken_flock",
     "duck_flock",
     "duck_herder",
-    "dog_yellow",
-    "dog_black",
     "cat",
     "cat_lying",
     "horse",
-    "horse_rider"
+    "horse_rider",
+    "dog_yellow",
+    "dog_black",
+    "buffalo_graze",
+    "cow_yellow"
    ]
   },
   "boats": {
@@ -1006,8 +1006,8 @@
   },
   "wild": {
    "file": "wild.glb.gz",
-   "bytes": 1517933,
-   "glb_bytes": 3597776,
+   "bytes": 1427175,
+   "glb_bytes": 3451372,
    "assets": [
     "wild_sarus_crane",
     "wild_crane_fly",
@@ -3652,16 +3652,16 @@
   "buffalo": {
    "pack": "animals",
    "size": [
-    1.03,
-    1.68,
-    2.76
+    1.14,
+    1.67,
+    2.83
    ],
    "min": [
-    -0.511,
-    -0.005,
-    -1.377
+    -0.568,
+    0.001,
+    -1.416
    ],
-   "verts": 12948,
+   "verts": 5985,
    "tris": 11999,
    "tint": [],
    "note": "con trâu: grey water buffalo with swept-back horns, ~2.6 m",
@@ -3747,17 +3747,17 @@
   "buffalo_graze": {
    "pack": "animals2",
    "size": [
-    1.12,
-    1.56,
-    3.05
+    1.14,
+    1.51,
+    2.46
    ],
    "min": [
-    -0.558,
-    -0.0,
-    -1.22
+    -0.568,
+    0.0,
+    -1.232
    ],
-   "verts": 4484,
-   "tris": 2590,
+   "verts": 4485,
+   "tris": 8999,
    "tint": [],
    "note": "trâu gặm cỏ: a buffalo with its head down grazing, ~2.4 m",
    "pbr": true,
@@ -4860,19 +4860,19 @@
   "cow_yellow": {
    "pack": "animals2",
    "size": [
-    0.57,
-    1.19,
-    1.7
+    0.53,
+    1.23,
+    1.85
    ],
    "min": [
-    -0.285,
-    0.019,
-    -0.622
+    -0.265,
+    -0.0,
+    -0.926
    ],
-   "verts": 5415,
-   "tris": 2416,
+   "verts": 4002,
+   "tris": 7999,
    "tint": [],
-   "note": "bò vàng: small tan Vietnamese cattle with a low hump and short horns, ~1.1 m at the withers, 1.9 m long",
+   "note": "bò vàng: the small yellow-brown Vietnamese cow, 1.2 m at the hump, 1.85 m long",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -5367,15 +5367,15 @@
    "size": [
     0.27,
     0.75,
-    0.85
+    0.88
    ],
    "min": [
-    -0.136,
-    -0.003,
-    -0.426
+    -0.134,
+    0.0,
+    -0.438
    ],
-   "verts": 11177,
-   "tris": 10000,
+   "verts": 4945,
+   "tris": 9999,
    "tint": [],
    "note": "chó ta: tan village dog with a curled tail, ~0.7 m",
    "pbr": true,
@@ -5403,17 +5403,17 @@
   "dog_black": {
    "pack": "animals2",
    "size": [
-    0.23,
-    0.53,
-    0.72
+    0.26,
+    0.73,
+    0.84
    ],
    "min": [
-    -0.116,
-    0.025,
-    -0.282
+    -0.129,
+    -0.0,
+    -0.422
    ],
-   "verts": 3364,
-   "tris": 1986,
+   "verts": 3945,
+   "tris": 7999,
    "tint": [],
    "note": "chó đen: a black village dog with a lighter muzzle, ~0.55 m",
    "pbr": true,
@@ -5438,17 +5438,17 @@
   "dog_yellow": {
    "pack": "animals2",
    "size": [
-    0.23,
-    0.53,
-    0.72
+    0.25,
+    0.71,
+    0.82
    ],
    "min": [
-    -0.116,
-    0.025,
-    -0.282
+    -0.126,
+    -0.0,
+    -0.412
    ],
-   "verts": 4819,
-   "tris": 1986,
+   "verts": 3945,
+   "tris": 7999,
    "tint": [],
    "note": "chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m",
    "pbr": true,
@@ -30549,16 +30549,16 @@
   "wild_elephant": {
    "pack": "wild",
    "size": [
-    1.64,
-    2.73,
-    3.77
+    1.6,
+    2.7,
+    3.67
    ],
    "min": [
-    -0.815,
-    -0.024,
-    -1.878
+    -0.801,
+    -0.001,
+    -1.833
    ],
-   "verts": 13288,
+   "verts": 5968,
    "tris": 12000,
    "tint": [],
    "note": "Voi châu Á: grey Asian elephant, twin-domed head, small ears, short tusks, 2.75 m",
@@ -31986,6 +31986,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 31774715,
+ "total_bytes": 31691008,
  "lod": "lod.json"
 }

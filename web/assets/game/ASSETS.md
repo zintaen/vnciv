@@ -123,27 +123,25 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 31030 kB)
+## Assets (mirrors kit.json; total 30948 kB)
 
 
-### `animals` — animals.glb.gz, 496.7 kB (5 assets)
+### `animals` — animals.glb.gz, 331.8 kB (5 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `duck` | 0.3×0.5×0.6 | 1744 | — | con vịt, ~0.45 m |
 | `egret` | 0.3×1.1×0.8 | 1678 | — | con cò: white egret with long legs, ~0.9 m |
 | `chicken` | 0.3×0.6×0.6 | 1950 | — | con gà: a rooster, ~0.5 m |
-| `buffalo` | 1.0×1.7×2.8 | 11999 | — | con trâu: grey water buffalo with swept-back horns, ~2.6 m |
-| `dog` | 0.3×0.8×0.8 | 10000 | — | chó ta: tan village dog with a curled tail, ~0.7 m |
+| `buffalo` | 1.1×1.7×2.8 | 11999 | — | con trâu: grey water buffalo with swept-back horns, ~2.6 m |
+| `dog` | 0.3×0.8×0.9 | 9999 | — | chó ta: tan village dog with a curled tail, ~0.7 m |
 
-### `animals2` — animals2.glb.gz, 785.3 kB (19 assets)
+### `animals2` — animals2.glb.gz, 957.0 kB (19 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `cow_yellow` | 0.6×1.2×1.7 | 2416 | — | bò vàng: small tan Vietnamese cattle with a low hump and short horns, ~1.1 m at the withers, 1.9 m long |
 | `cow_calf` | 0.3×0.6×1.0 | 2102 | — | bê: a yellow calf, ~0.65 m at the withers |
 | `buffalo_calf` | 0.5×0.8×1.4 | 2102 | — | nghé: a grey buffalo calf with horn buds, ~0.8 m at the withers |
-| `buffalo_graze` | 1.1×1.6×3.0 | 2590 | — | trâu gặm cỏ: a buffalo with its head down grazing, ~2.4 m |
 | `buffalo_rider` | 1.1×2.0×3.0 | 2716 | — | cưỡi trâu: the grazing buffalo with a small boy sitting on its back; a child in a yellow shirt and nón lá |
 | `goat` | 0.3×0.8×0.8 | 2012 | — | dê núi: black-and-brown highland goat with swept horns and a beard, ~0.65 m |
 | `goat_herd` | 1.9×0.8×2.1 | 1604 | — | đàn dê: 5 goats (black, brown, tan, white, a kid) on one 2.4 m base |
@@ -153,12 +151,14 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `chicken_flock` | 1.2×0.6×0.8 | 2264 | — | gà mẹ con: a hen with 5 chicks and a rooster, 1.4 m base |
 | `duck_flock` | 2.8×0.6×2.6 | 2502 | — | đàn vịt: 9 ducks (white and brown) in a loose V, as herded on the Red River / Mekong, ~3 m long |
 | `duck_herder` | 1.1×3.0×0.5 | 2384 | A | người chăn vịt: a man in a nón lá with a 3 m bamboo pole and a red cloth, behind the flock; paint A = shirt, B = trousers |
-| `dog_yellow` | 0.2×0.5×0.7 | 1986 | — | chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m |
-| `dog_black` | 0.2×0.5×0.7 | 1986 | — | chó đen: a black village dog with a lighter muzzle, ~0.55 m |
 | `cat` | 0.3×0.4×0.3 | 2034 | — | mèo mướp: an orange-brown tabby cat sitting with a curled tail, ~0.3 m |
 | `cat_lying` | 0.2×0.2×0.5 | 1984 | — | mèo nằm: an orange-brown tabby cat lying with its head on its paws, ~0.45 m long |
 | `horse` | 0.5×1.6×2.0 | 2374 | — | ngựa: small northern highland horse, bay-brown with black mane and tail, saddle-less, ~1.3 m at the withers |
 | `horse_rider` | 0.8×2.3×2.0 | 2592 | — | ngựa Bắc Hà: the horse with a man in a nón lá riding astride on a red saddle cloth |
+| `dog_yellow` | 0.2×0.7×0.8 | 7999 | — | chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m |
+| `dog_black` | 0.3×0.7×0.8 | 7999 | — | chó đen: a black village dog with a lighter muzzle, ~0.55 m |
+| `buffalo_graze` | 1.1×1.5×2.5 | 8999 | — | trâu gặm cỏ: a buffalo with its head down grazing, ~2.4 m |
+| `cow_yellow` | 0.5×1.2×1.9 | 7999 | — | bò vàng: the small yellow-brown Vietnamese cow, 1.2 m at the hump, 1.85 m long |
 
 ### `boats` — boats.glb.gz, 241.8 kB (5 assets)
 
@@ -966,7 +966,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `veh_tractor` | 1.7×1.9×4.1 | 1472 | A+B | máy cày tay kéo rơ moóc (trâu sắt): a two-wheel walking tractor pulling a small wooden trailer with straw and sacks, the farmer in a nón lá seated at its front holding the handlebars; paint A = engine, paint B = farmer |
 | `veh_tractor_field` | 1.1×1.8×3.5 | 1212 | A+B | máy cày tay ngoài ruộng: the walking tractor on iron paddy cage wheels, a plough under the handlebars, the farmer in a nón lá walking behind; paint A = engine, paint B = farmer's shirt |
 
-### `wild` — wild.glb.gz, 1482.4 kB (34 assets)
+### `wild` — wild.glb.gz, 1393.7 kB (34 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -1003,7 +1003,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `wild_kite` | 1.4×0.1×0.7 | 1738 | — | Diều hâu (black kite) soaring at ~6 m, brown, wings spread 1.45 m, forked tail |
 | `wild_reef_fish` | 0.8×0.5×1.0 | 3300 | — | Đàn cá rạn san hô: 9 colourful reef fish at y≈0.3 (clear water), ~1 m across |
 | `wild_fish_river` | 0.7×0.3×1.3 | 2208 | — | Cá sông: 3 larger river fish (carp / pangasius-like, 0.4-0.6 m) at y≈0.2 |
-| `wild_elephant` | 1.6×2.7×3.8 | 12000 | — | Voi châu Á: grey Asian elephant, twin-domed head, small ears, short tusks, 2.75 m |
+| `wild_elephant` | 1.6×2.7×3.7 | 12000 | — | Voi châu Á: grey Asian elephant, twin-domed head, small ears, short tusks, 2.75 m |
 
 ### `work2` — work2.glb.gz, 807.4 kB (15 assets)
 

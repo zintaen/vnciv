@@ -2,40 +2,40 @@
  "packs": {
   "animals": {
    "file": "animals.glb.gz",
-   "bytes": 339718,
-   "glb_bytes": 616792,
+   "bytes": 410726,
+   "glb_bytes": 647792,
    "assets": [
-    "duck",
     "egret",
-    "chicken",
     "buffalo",
-    "dog"
+    "dog",
+    "chicken",
+    "duck"
    ]
   },
   "animals2": {
    "file": "animals2.glb.gz",
-   "bytes": 980006,
-   "glb_bytes": 2082864,
+   "bytes": 1437696,
+   "glb_bytes": 2346556,
    "assets": [
-    "cow_calf",
-    "buffalo_calf",
-    "buffalo_rider",
-    "goat",
-    "goat_herd",
-    "pig",
-    "pig_black",
     "piglets",
-    "chicken_flock",
-    "duck_flock",
     "duck_herder",
-    "cat",
-    "cat_lying",
     "horse",
     "horse_rider",
     "dog_yellow",
     "dog_black",
+    "buffalo_calf",
     "buffalo_graze",
-    "cow_yellow"
+    "cow_calf",
+    "pig",
+    "cow_yellow",
+    "goat",
+    "cat",
+    "cat_lying",
+    "buffalo_rider",
+    "pig_black",
+    "goat_herd",
+    "chicken_flock",
+    "duck_flock"
    ]
   },
   "boats": {
@@ -940,8 +940,8 @@
   },
   "vehicles2": {
    "file": "vehicles2.glb.gz",
-   "bytes": 1542466,
-   "glb_bytes": 3197280,
+   "bytes": 1616602,
+   "glb_bytes": 3283856,
    "assets": [
     "veh_congnong",
     "veh_bagac",
@@ -960,8 +960,8 @@
     "boat_fastferry",
     "cable_gondola",
     "cable_tram",
-    "horse_pack",
-    "boat_pha"
+    "boat_pha",
+    "horse_pack"
    ]
   },
   "vehicles3": {
@@ -1006,8 +1006,8 @@
   },
   "wild": {
    "file": "wild.glb.gz",
-   "bytes": 1427175,
-   "glb_bytes": 3451372,
+   "bytes": 1711119,
+   "glb_bytes": 3617624,
    "assets": [
     "wild_sarus_crane",
     "wild_crane_fly",
@@ -1023,14 +1023,6 @@
     "wild_dugong",
     "wild_ca_linh",
     "wild_fishes",
-    "wild_rs_douc",
-    "wild_bs_douc",
-    "wild_delacour_langur",
-    "wild_catba_langur",
-    "wild_hatinh_langur",
-    "wild_snub_monkey",
-    "wild_gibbon",
-    "wild_macaque",
     "wild_gaur",
     "wild_saola",
     "wild_otter",
@@ -1042,7 +1034,15 @@
     "wild_kite",
     "wild_reef_fish",
     "wild_fish_river",
-    "wild_elephant"
+    "wild_elephant",
+    "wild_macaque",
+    "wild_bs_douc",
+    "wild_catba_langur",
+    "wild_snub_monkey",
+    "wild_gibbon",
+    "wild_rs_douc",
+    "wild_delacour_langur",
+    "wild_hatinh_langur"
    ]
   },
   "work2": {
@@ -3704,19 +3704,19 @@
   "buffalo_calf": {
    "pack": "animals2",
    "size": [
-    0.48,
-    0.83,
+    0.54,
+    0.96,
     1.36
    ],
    "min": [
-    -0.238,
-    0.001,
-    -0.61
+    -0.271,
+    -0.001,
+    -0.681
    ],
-   "verts": 3910,
-   "tris": 2102,
+   "verts": 3504,
+   "tris": 7000,
    "tint": [],
-   "note": "nghé: a grey buffalo calf with horn buds, ~0.8 m at the withers",
+   "note": "nghé: a grey-brown buffalo calf, ~0.9 m at the withers",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -3797,19 +3797,19 @@
   "buffalo_rider": {
    "pack": "animals2",
    "size": [
-    1.12,
-    1.99,
-    3.05
+    1.19,
+    2.42,
+    2.85
    ],
    "min": [
-    -0.558,
-    -0.0,
-    -1.22
+    -0.594,
+    -0.001,
+    -1.425
    ],
-   "verts": 4530,
-   "tris": 2716,
+   "verts": 4000,
+   "tris": 8000,
    "tint": [],
-   "note": "cưỡi trâu: the grazing buffalo with a small boy sitting on its back; a child in a yellow shirt and nón lá",
+   "note": "cưỡi trâu: a small boy in a brown shirt and nón lá on a grey buffalo",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -3995,19 +3995,19 @@
   "cat": {
    "pack": "animals2",
    "size": [
-    0.28,
-    0.37,
-    0.28
+    0.26,
+    0.4,
+    0.5
    ],
    "min": [
-    -0.122,
+    -0.13,
     -0.0,
-    -0.143
+    -0.248
    ],
-   "verts": 4597,
-   "tris": 2034,
+   "verts": 4287,
+   "tris": 8999,
    "tint": [],
-   "note": "mèo mướp: an orange-brown tabby cat sitting with a curled tail, ~0.3 m",
+   "note": "mèo mướp: a grey-brown tabby sitting with its tail round it, 0.4 m high",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -4030,19 +4030,19 @@
   "cat_lying": {
    "pack": "animals2",
    "size": [
-    0.25,
-    0.16,
-    0.47
+    0.23,
+    0.32,
+    0.72
    ],
    "min": [
-    -0.088,
+    -0.117,
     -0.0,
-    -0.203
+    -0.36
    ],
-   "verts": 4232,
-   "tris": 1984,
+   "verts": 4426,
+   "tris": 9000,
    "tint": [],
-   "note": "mèo nằm: an orange-brown tabby cat lying with its head on its paws, ~0.45 m long",
+   "note": "mèo nằm: a grey-brown tabby lying with its paws ahead, 0.7 m with the tail",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -4184,19 +4184,19 @@
   "chicken": {
    "pack": "animals",
    "size": [
-    0.28,
-    0.61,
-    0.63
+    0.24,
+    0.58,
+    0.59
    ],
    "min": [
-    -0.14,
-    0.0,
-    -0.369
+    -0.119,
+    -0.001,
+    -0.295
    ],
-   "verts": 4151,
-   "tris": 1950,
+   "verts": 3180,
+   "tris": 7000,
    "tint": [],
-   "note": "con gà: a rooster, ~0.5 m",
+   "note": "gà trống ta: a red-gold rooster with a black tail, 0.58 m",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -4226,19 +4226,19 @@
   "chicken_flock": {
    "pack": "animals2",
    "size": [
-    1.18,
-    0.61,
-    0.85
+    1.11,
+    0.58,
+    0.81
    ],
    "min": [
-    -0.517,
-    0.0,
-    -0.405
+    -0.394,
+    -0.001,
+    -0.413
    ],
-   "verts": 3904,
-   "tris": 2264,
+   "verts": 3210,
+   "tris": 7203,
    "tint": [],
-   "note": "gà mẹ con: a hen with 5 chicks and a rooster, 1.4 m base",
+   "note": "gà mẹ con: a hen with five chicks and a rooster",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -4815,19 +4815,19 @@
   "cow_calf": {
    "pack": "animals2",
    "size": [
-    0.31,
-    0.62,
-    0.97
+    0.47,
+    0.88,
+    1.05
    ],
    "min": [
-    -0.157,
-    0.01,
-    -0.342
+    -0.236,
+    -0.0,
+    -0.525
    ],
-   "verts": 4767,
-   "tris": 2102,
+   "verts": 3502,
+   "tris": 6999,
    "tint": [],
-   "note": "bê: a yellow calf, ~0.65 m at the withers",
+   "note": "bê: a yellow calf, 0.8 m at the withers",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -5492,19 +5492,19 @@
   "duck": {
    "pack": "animals",
    "size": [
-    0.31,
-    0.48,
-    0.63
+    0.21,
+    0.47,
+    0.58
    ],
    "min": [
-    -0.155,
-    0.0,
-    -0.28
+    -0.105,
+    -0.0,
+    -0.288
    ],
-   "verts": 4072,
-   "tris": 1744,
+   "verts": 3500,
+   "tris": 7000,
    "tint": [],
-   "note": "con vịt, ~0.45 m",
+   "note": "vịt cỏ: a light brown field duck, 0.47 m",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -5539,19 +5539,19 @@
   "duck_flock": {
    "pack": "animals2",
    "size": [
-    2.81,
-    0.55,
-    2.57
+    2.76,
+    0.47,
+    2.72
    ],
    "min": [
-    -1.413,
+    -1.353,
     0.0,
-    -0.996
+    -1.325
    ],
-   "verts": 6132,
-   "tris": 2502,
+   "verts": 4950,
+   "tris": 9900,
    "tint": [],
-   "note": "đàn vịt: 9 ducks (white and brown) in a loose V, as herded on the Red River / Mekong, ~3 m long",
+   "note": "đàn vịt cỏ: nine ducks, brown and white, in a loose V, ~2.7 m",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -6285,19 +6285,19 @@
   "goat": {
    "pack": "animals2",
    "size": [
-    0.27,
-    0.77,
-    0.83
+    0.29,
+    0.73,
+    1.02
    ],
    "min": [
-    -0.133,
-    0.029,
-    -0.306
+    -0.146,
+    -0.0,
+    -0.508
    ],
-   "verts": 3834,
-   "tris": 2012,
+   "verts": 3000,
+   "tris": 6000,
    "tint": [],
-   "note": "dê núi: black-and-brown highland goat with swept horns and a beard, ~0.65 m",
+   "note": "dê cỏ: a brown goat with a black back stripe and beard, ~0.6 m at the withers",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -6329,19 +6329,19 @@
   "goat_herd": {
    "pack": "animals2",
    "size": [
-    1.89,
-    0.78,
-    2.07
+    1.66,
+    0.73,
+    2.43
    ],
    "min": [
-    -0.946,
-    0.016,
-    -1.056
+    -0.869,
+    -0.001,
+    -1.306
    ],
-   "verts": 3700,
-   "tris": 1604,
+   "verts": 4400,
+   "tris": 8800,
    "tint": [],
-   "note": "đàn dê: 5 goats (black, brown, tan, white, a kid) on one 2.4 m base",
+   "note": "đàn dê cỏ: four goats and a kid in brown, black and pale coats",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -6457,19 +6457,19 @@
   "horse_pack": {
    "pack": "vehicles2",
    "size": [
-    1.33,
-    1.75,
-    2.07
+    1.1,
+    1.48,
+    2.0
    ],
    "min": [
-    -0.667,
+    -0.552,
     0.0,
-    -0.878
+    -1.001
    ],
-   "verts": 804,
-   "tris": 818,
+   "verts": 3968,
+   "tris": 8000,
    "tint": [],
-   "note": "ngựa thồ: a small brown mountain pack horse with a basket each side, ~2 m",
+   "note": "ngựa thồ: a small bay mountain horse with a basket of maize each side of a wooden pack saddle, 2 m",
    "lights": {
     "head": [],
     "tail": [],
@@ -18111,19 +18111,19 @@
   "pig": {
    "pack": "animals2",
    "size": [
-    0.36,
-    0.51,
-    0.97
+    0.35,
+    0.75,
+    1.15
    ],
    "min": [
-    -0.18,
-    0.009,
-    -0.408
+    -0.174,
+    -0.0,
+    -0.575
    ],
-   "verts": 4868,
-   "tris": 2128,
+   "verts": 3500,
+   "tris": 7000,
    "tint": [],
-   "note": "lợn: a pinkish-grey pig with floppy ears and a curly tail, ~0.6 m tall, 1.1 m long",
+   "note": "lợn trắng: a pink-white farm pig, 1.15 m long",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -18156,18 +18156,18 @@
    "pack": "animals2",
    "size": [
     0.29,
-    0.49,
-    0.84
+    0.58,
+    0.92
    ],
    "min": [
-    -0.147,
-    0.008,
-    -0.335
+    -0.143,
+    -0.0,
+    -0.46
    ],
-   "verts": 3311,
-   "tris": 2090,
+   "verts": 3481,
+   "tris": 7000,
    "tint": [],
-   "note": "lợn đen / lợn mán: a smaller black highland pig with a bristly back, ~0.5 m",
+   "note": "lợn đen (ỉ / Mường Khương type): a black pig with white feet, 0.9 m long",
    "pbr": true,
    "life": {
     "cls": "animal",
@@ -30222,19 +30222,19 @@
   "wild_bs_douc": {
    "pack": "wild",
    "size": [
-    0.45,
-    0.84,
-    0.74
+    0.57,
+    0.62,
+    0.81
    ],
    "min": [
-    -0.181,
+    -0.283,
     0.0,
-    -0.509
+    -0.404
    ],
-   "verts": 3508,
-   "tris": 2048,
+   "verts": 3501,
+   "tris": 6999,
    "tint": [],
-   "note": "Chà vá chân đen: grey back, black limbs, blue face with yellow eye-rings, on a stump",
+   "note": "Chà vá chân đen: grey body, dark forearms, black legs, blue-grey face, sitting",
    "pbr": true,
    "life": {
     "cls": "wildlife",
@@ -30321,19 +30321,19 @@
   "wild_catba_langur": {
    "pack": "wild",
    "size": [
-    0.55,
-    0.92,
-    0.78
+    0.32,
+    0.58,
+    0.77
    ],
    "min": [
-    -0.238,
-    -0.013,
-    -0.547
+    -0.161,
+    0.0,
+    -0.384
    ],
-   "verts": 4701,
-   "tris": 2268,
+   "verts": 3501,
+   "tris": 7000,
    "tint": [],
-   "note": "Voọc Cát Bà: dark brown langur, golden-white head and shoulders, on limestone",
+   "note": "Voọc Cát Bà: dark brown langur, golden head and shoulders, sitting",
    "pbr": true,
    "life": {
     "cls": "wildlife",
@@ -30420,19 +30420,19 @@
   "wild_delacour_langur": {
    "pack": "wild",
    "size": [
-    0.59,
-    0.97,
-    0.85
+    0.33,
+    0.6,
+    0.79
    ],
    "min": [
-    -0.238,
-    -0.013,
-    -0.586
+    -0.167,
+    0.0,
+    -0.398
    ],
-   "verts": 4030,
-   "tris": 2270,
+   "verts": 3502,
+   "tris": 7000,
    "tint": [],
-   "note": "Voọc mông trắng: black langur with white 'shorts', pointed crest, on limestone",
+   "note": "Voọc mông trắng: black langur with white 'shorts', grey cheeks, pointed crest, sitting",
    "pbr": true,
    "life": {
     "cls": "wildlife",
@@ -30779,19 +30779,19 @@
   "wild_gibbon": {
    "pack": "wild",
    "size": [
-    1.03,
-    1.24,
-    0.2
+    0.65,
+    0.6,
+    0.43
    ],
    "min": [
-    -0.515,
-    0.005,
-    -0.086
+    -0.323,
+    -0.001,
+    -0.217
    ],
-   "verts": 2935,
-   "tris": 2122,
+   "verts": 3503,
+   "tris": 6999,
    "tint": [],
-   "note": "Vượn đen má vàng: black male gibbon, golden cheeks, upright with long arms raised, 0.8 m",
+   "note": "Vượn đen má vàng: a female (golden, black crown and face; the male is black), sitting, 0.6 m",
    "pbr": true,
    "life": {
     "cls": "wildlife",
@@ -30885,19 +30885,19 @@
   "wild_hatinh_langur": {
    "pack": "wild",
    "size": [
-    0.58,
-    0.95,
-    0.82
+    0.33,
+    0.6,
+    0.79
    ],
    "min": [
-    -0.238,
-    -0.013,
-    -0.568
+    -0.167,
+    0.0,
+    -0.398
    ],
-   "verts": 3634,
-   "tris": 2322,
+   "verts": 3502,
+   "tris": 7000,
    "tint": [],
-   "note": "Voọc Hà Tĩnh: black langur, white cheek band past the ears to the neck, on limestone",
+   "note": "Voọc Hà Tĩnh: black langur with a white band across the cheek, sitting",
    "pbr": true,
    "life": {
     "cls": "wildlife",
@@ -31110,19 +31110,19 @@
   "wild_macaque": {
    "pack": "wild",
    "size": [
-    0.21,
-    0.51,
+    0.26,
+    0.59,
     0.96
    ],
    "min": [
-    -0.105,
-    0.003,
-    -0.623
+    -0.129,
+    0.0,
+    -0.48
    ],
-   "verts": 4894,
-   "tris": 2122,
+   "verts": 4002,
+   "tris": 8000,
    "tint": [],
-   "note": "Khỉ đuôi dài: grey-brown macaque on all fours, long arched tail, 0.45 m body",
+   "note": "Khỉ đuôi dài: a grey-brown long-tailed macaque on all fours, 0.96 m with the tail",
    "pbr": true,
    "life": {
     "cls": "wildlife",
@@ -31353,19 +31353,19 @@
   "wild_rs_douc": {
    "pack": "wild",
    "size": [
-    0.5,
-    0.96,
-    0.83
+    0.57,
+    0.62,
+    0.81
    ],
    "min": [
-    -0.195,
+    -0.283,
     0.0,
-    -0.541
+    -0.404
    ],
-   "verts": 4534,
-   "tris": 2000,
+   "verts": 3501,
+   "tris": 6999,
    "tint": [],
-   "note": "Chà vá chân nâu: grey douc, maroon shins, white forearms, golden face, on a stump",
+   "note": "Chà vá chân nâu: grey body, maroon shins, white forearms, golden face, sitting",
    "pbr": true,
    "life": {
     "cls": "wildlife",
@@ -31587,19 +31587,19 @@
   "wild_snub_monkey": {
    "pack": "wild",
    "size": [
-    0.51,
-    0.89,
-    0.8
+    0.37,
+    0.62,
+    0.83
    ],
    "min": [
-    -0.181,
-    0.0,
-    -0.557
+    -0.185,
+    -0.0,
+    -0.415
    ],
-   "verts": 3922,
-   "tris": 1982,
+   "verts": 3497,
+   "tris": 6999,
    "tint": [],
-   "note": "Voọc mũi hếch: black back, cream front, blue face, pink lips, on a stump",
+   "note": "Voọc mũi hếch: black back, cream front, orange throat, blue-grey face, sitting",
    "pbr": true,
    "life": {
     "cls": "wildlife",
@@ -31986,6 +31986,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 31691008,
+ "total_bytes": 32577786,
  "lod": "lod.json"
 }

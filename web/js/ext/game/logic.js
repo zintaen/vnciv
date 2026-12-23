@@ -207,7 +207,7 @@ export function footPace(r, pace, run, got, dt) {
   r.v = Math.min(r.v, Math.max(0, got) + PACE.off);
   r.t = run && r.v > pace[1] - 0.3 ? r.t + dt : 0;
   const top = !run ? pace[0] : r.t >= PACE.after ? pace[2] ?? pace[1] : pace[1];
-  r.v = r.v > top ? Math.max(top, r.v - PACE.down * dt) : Math.min(top, r.v + (r.v < pace[1] ? PACE.up : PACE.sprint) * dt);
+  r.v = r.v > top ? Math.max(top, r.v - PACE.down * dt) : Math.min(top, Math.max(r.v, PACE.off) + (r.v < pace[1] ? PACE.up : PACE.sprint) * dt);
   return r.v;
 }
 /** The player's figure turns toward the walk's heading (glide's), eased, never in one frame (it snapped with the

@@ -8,7 +8,7 @@ import { decodeLook, encodeLook } from "../logic.js";
 import { vnHour, freshWeather, rainLevel, now as clockNow } from "../../../core/clock.js";
 import { VEHICLE_SPECS, isHumanPowered, resolveVehicleModel } from "../drive/specs.js";
 import { DMG_STAGE } from "../drive/damage.js";
-import { modelSteer } from "../drive/vehicle.js";
+import { BOARD_V, boardPath, modelSteer } from "../drive/vehicle.js";
 import { applyDamage, startMelee, createVitals, reviveAtHospital, throwBody, GETUP_MS } from "../social/combat.js";
 import { createLivingFx3d } from "../social/fx3d.js";
 import { createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, stepThrown, registerEjectedDriver } from "../social/bubble.js";
@@ -471,7 +471,11 @@ export function doHijackOrBail(S, explicitCand = null) {
     }
     const vh = cand.item?.h ?? 0;
     const sideDist = isBike ? 0.58 : 0.95;
+    const path = boardPath(S.px, S.py, cand.x - Math.sin(vh) * sideDist, cand.y + Math.cos(vh) * sideDist, { ...cand.item, kind: cand.vehKind });
+    const appMs = Math.max(210, (path.len / BOARD_V) * 1000); // (no quicker than a run)
     d.mountSeq = {
+      path,
+      appMs,
       item: cand.item,
       vehKind: cand.vehKind,
       isBike,
@@ -483,7 +487,7 @@ export function doHijackOrBail(S, explicitCand = null) {
       y: cand.y,
       targetYaw: Math.PI / 2 - vh,
       startedAt: now,
-      durMs: isBike ? 560 : 760,
+      durMs: appMs + (isBike ? 350 : 500),
     };
     return;
   }
@@ -528,7 +532,6 @@ export function doHijackOrBail(S, explicitCand = null) {
     sx,
     sy,
     startedAt: now,
-    durMs: 860,
     ejected: false,
   };
   addOffense(d.world.wanted, "CARJACK", now, { x: S.px, y: S.py });
@@ -804,13 +807,12 @@ function onLivingMove(S, dt) {
     }
     if (d.hijackSeq) {
       const h = d.hijackSeq, el = now - h.startedAt;
-      const pullMs = Math.min(380, Math.round(h.durMs * 0.46));
+      const path = (h.path ??= boardPath(h.x0, h.y0, h.sx, h.sy, h.staged)), runMs = (path.len / BOARD_V) * 1000, pullMs = Math.max(380, runMs), durMs = pullMs + 480;
       if (el < pullMs) {
-        const u = Math.max(0, Math.min(1, el / Math.max(1, pullMs)));
-        d.activeHijack = { phase: h.staged.isBike ? "pull_bike" : "pull_car", t: u };
-        const px = h.x0 + (h.sx - h.x0) * u, py = h.y0 + (h.sy - h.y0) * u;
-        const yaw = Math.atan2(h.staged.x - px, h.staged.y - py);
-        return { x: px, y: py, yaw, speed: u < 0.7 ? 2.4 : 0 };
+        const pull = 380, u = Math.max(0, Math.min(1, (el - pullMs + pull) / pull));
+        const [px, py, dx, dy] = path.at(runMs > 0 ? el / runMs : 1), there = el >= runMs; // (they run up; the last 0.38 s pull)
+        d.activeHijack = u > 0 ? { phase: h.staged.isBike ? "pull_bike" : "pull_car", t: u } : null;
+        return { x: px, y: py, yaw: there || u > 0 ? Math.atan2(h.staged.x - px, h.staged.y - py) : Math.atan2(dx, dy), speed: there ? 0 : BOARD_V };
       }
       if (!h.ejected) {
         h.ejected = true;
@@ -837,8 +839,8 @@ function onLivingMove(S, dt) {
           S.sound?.cue?.("kick");
         }
       }
-      if (el < h.durMs) {
-        const u = Math.max(0, Math.min(1, (el - pullMs) / Math.max(1, h.durMs - pullMs)));
+      if (el < durMs) {
+        const u = Math.max(0, Math.min(1, (el - pullMs) / Math.max(1, durMs - pullMs)));
         d.activeHijack = { phase: h.staged.isBike ? "mount_bike" : "enter_car", t: u };
         const slideT = h.staged.isBike ? Math.max(0, (u - 0.15) / 0.85) : Math.max(0, (u - 0.42) / 0.58);
         const slideSm = slideT * slideT * (3 - 2 * slideT);
@@ -861,20 +863,15 @@ function onLivingMove(S, dt) {
     if (d.mountSeq) {
       const m = d.mountSeq, el = now - m.startedAt;
       if (el < m.durMs) {
-        const u = Math.max(0, Math.min(1, el / m.durMs));
         const sx = m.sx ?? m.x, sy = m.sy ?? m.y;
         const sideYaw = Math.hypot(m.x - sx, m.y - sy) > 1e-4 ? Math.atan2(m.x - sx, m.y - sy) : Math.atan2(m.x - m.x0, m.y - m.y0);
         const targetYaw = m.targetYaw ?? (m.item?.h != null ? Math.PI / 2 - m.item.h : sideYaw);
-        const appEnd = m.isBike ? 0.38 : 0.34;
-        if (u < appEnd) {
-          const p = u / appEnd;
+        if (el < m.appMs) {
           d.activeHijack = null;
-          const px = m.x0 + (sx - m.x0) * p;
-          const py = m.y0 + (sy - m.y0) * p;
-          const yaw = Math.hypot(sx - m.x0, sy - m.y0) > 0.1 ? Math.atan2(sx - m.x0, sy - m.y0) : sideYaw;
-          return { x: px, y: py, yaw, speed: 2.2 };
+          const [px, py, dx, dy] = m.path.at(el / m.appMs);
+          return { x: px, y: py, yaw: m.path.len > 0.1 ? Math.atan2(dx, dy) : sideYaw, speed: m.path.len / (m.appMs / 1000) };
         }
-        const p = (u - appEnd) / (1 - appEnd);
+        const p = (el - m.appMs) / (m.durMs - m.appMs);
         d.activeHijack = { phase: m.isBike ? "mount_bike" : "enter_car", t: p };
         const slideT = m.isBike ? Math.max(0, (p - 0.18) / 0.82) : Math.max(0, (p - 0.42) / 0.58);
         const slideSm = slideT * slideT * (3 - 2 * slideT);

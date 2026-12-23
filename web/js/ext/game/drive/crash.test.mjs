@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BODY, RIDER_KG, boxContact, boxDist, collide, flightFacing, pedThrow, riderThrow, setLoose, stepLoose } from "./crash.js";
-import { createVehicle, modelSteer, stepLivingVehicle, stepVehicle } from "./vehicle.js";
+import { boardPath, createVehicle, modelSteer, stepLivingVehicle, stepVehicle } from "./vehicle.js";
 import { VEHICLE_SPECS, createDriveState, stepDriveDynamics } from "./specs.js";
 import { throwBody, stepRagdollSlide } from "../social/combat.js";
 import { createSocialWorld, stepSocialWorld, stepThrown, syncBubble } from "../social/bubble.js";
@@ -142,4 +142,13 @@ test("a vehicle knocks down who its body meets, the way it goes (reversing too),
   assert.equal(strike(car, -2.3, 0), undefined, "driving away from them");
   const me = strike(car, 2.3, 0, true); assert.ok(me.kx > 8 && me.kz > 0);
   const t = pedThrow(10, 0, 1320 + RIDER_KG, 1, 0); assert.ok(t.vx < 14 && t.vz <= 4.2);
+});
+test("the way to a vehicle's saddle goes round it, never through, at no more than a run", () => {
+  for (const kind of ["scooter", "sedan", "bus"]) for (let a = 0; a < 6.3; a += 0.4) {
+    const v = { kind, x: 10, y: 5, h: 0.7, L: BODY[kind][0], W: BODY[kind][1] }, side = v.W / 2 + 0.3;
+    const x0 = v.x + Math.cos(a) * 4.4, y0 = v.y + Math.sin(a) * 4.4; if (boxDist(v, x0, y0) < 0.3) continue;
+    const sx = v.x - Math.sin(v.h) * side, sy = v.y + Math.cos(v.h) * side, p = boardPath(x0, y0, sx, sy, v);
+    for (let u = 0; u <= 1; u += 0.02) { const [x, y] = p.at(u); assert.ok(boxDist(v, x, y) > 0, `${kind} from ${a.toFixed(1)}: ${u.toFixed(2)}`); }
+    const [ex, ey] = p.at(1); near(Math.hypot(ex - sx, ey - sy), 0, 1e-6, "there");
+  }
 });

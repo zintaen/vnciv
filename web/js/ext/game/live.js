@@ -1606,15 +1606,17 @@ export function createLive(S) {
     const mounted = completeHijackMount(staged, me, { living: true });
     return mounted ? { ...mounted, driver: drv } : null;
   }
+  /** What takes the ground someone gets off onto: a building, water, a thing, another vehicle, a person. */
+  const footHit = (dry) => (x, y, r) => world.block.hit(x, y, r) || !!world.solid?.(x, y, r) || (dry && !!world.space?.wet?.(x, y));
   /** Eject or bail out from the current vehicle at ANY speed (keeps damaged vehicle parked on the street). */
   function eject(me) {
     if (!car) return null;
     const st = car.st, vid = car.id, wasMine = car.mine;
     const isBoat = !!KINDS[st.kind]?.watercraft;
     const w = (KINDS[st.kind]?.r || 1) * 0.6 + 0.9;
-    const hitFn = isBoat ? ((x, y, r) => world.block.hit(x, y, r) || !!world.space?.wet?.(x, y)) : world.block.hit;
+    const hitFn = footHit(isBoat);
     let ex = st.x, ey = st.y;
-    for (const [ox, oy] of [[0.5, w], [0.5, -w], [-w - 1, 0], [0, 0]]) {
+    for (const [ox, oy] of [[0.5, w], [0.5, -w], [-(BODY[st.kind]?.[0] || 4) / 2 - 0.6, 0], [0, 0]]) {
       const cx = st.x + Math.cos(st.h) * ox - Math.sin(st.h) * oy;
       const cy = st.y + Math.sin(st.h) * ox + Math.cos(st.h) * oy;
       if (!hitFn || !hitFn(cx, cy, 0.4)) { ex = cx; ey = cy; break; }
@@ -1680,7 +1682,7 @@ export function createLive(S) {
   function getOff(me) {
     if (!car) return null;
     const st = car.st, isBoat = !!KINDS[st.kind].watercraft;
-    const out = exitParked(parked, st, isBoat ? ((x, y, r) => world.block.hit(x, y, r) || !!world.space?.wet?.(x, y)) : world.block.hit);
+    const out = exitParked(parked, st, footHit(isBoat)); // (never into a tree, another vehicle or a passer-by)
     if (!out) return null;
     const parkedEntry = parked[parked.length - 1];
     Object.assign(parkedEntry, {

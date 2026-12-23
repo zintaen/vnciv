@@ -305,6 +305,23 @@ export function enter(list, p) {
   list.splice(i, 1);
   return createVehicle(p.kind, p.x, p.y, p.h);
 }
+export const BOARD_V = 5; // m/s: the way to the saddle or the door is run
+/** The way of someone on foot at (x0, y0) to (sx, sy) at the left side of the vehicle v {kind, x, y, h}: straight, or from
+ *  its right side round its nearer end, never through it. → {pts, len}; at(u 0..1) → [x, y, dx, dy (the way it goes)]. */
+export function boardPath(x0, y0, sx, sy, v) {
+  const c = Math.cos(v.h), s = Math.sin(v.h), [L, W] = BODY[v.kind] || BODY.sedan, f = (x0 - v.x) * c + (y0 - v.y) * s, l = -(x0 - v.x) * s + (y0 - v.y) * c;
+  const pts = [[x0, y0]], end = (Math.sign(f) || -1) * (L / 2 + 0.4), put = (a, b) => pts.push([v.x + a * c - b * s, v.y + a * s + b * c]);
+  if (l < 0 && Math.abs(f) < L / 2) put(end, Math.min(l, -W / 2 - 0.2));
+  if (l < 0 || (Math.abs(f) > L / 2 && l < W / 2 + 0.2)) put(end, W / 2 + 0.2);
+  pts.push([sx, sy]);
+  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), len = seg.reduce((a, b) => a + b, 0);
+  return { pts, len, at(u) {
+    let d = Math.max(0, Math.min(1, u)) * len, i = 0;
+    while (i < seg.length - 1 && d > seg[i]) d -= seg[i++];
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], k = seg[i] > 1e-6 ? Math.min(1, d / seg[i]) : 1;
+    return [ax + (bx - ax) * k, ay + (by - ay) * k, bx - ax, by - ay];
+  } };
+}
 let exits = 0;
 /** Heading h (atan2, from east) → the walking code's yaw (logic.step: from north, clockwise). */
 export const toYaw = (h) => Math.PI / 2 - h;
@@ -314,7 +331,7 @@ export function exit(list, st, hit = null) {
   if (Math.abs(st.v) >= 1) return null;
   list.push({ id: `x${++exits}`, kind: st.kind, x: st.x, y: st.y, h: st.h, ...(st.health ? { health: st.health } : {}) });
   const w = KINDS[st.kind].r * 0.6 + 0.8;
-  for (const [ox, oy] of [[0, w], [0, -w], [-w - 1, 0]]) { // in the vehicle frame: +y left
+  for (const [ox, oy] of [[0, w], [0, -w], [-(BODY[st.kind]?.[0] || 4) / 2 - 0.6, 0]]) { // in the vehicle frame: +y left; behind it, past its tail
     const x = st.x + Math.cos(st.h) * ox - Math.sin(st.h) * oy, y = st.y + Math.sin(st.h) * ox + Math.cos(st.h) * oy;
     if (!hit || !hit(x, y, 0.4)) return { x, y, yaw: toYaw(st.h) };
   }

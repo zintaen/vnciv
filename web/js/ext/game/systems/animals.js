@@ -8,6 +8,7 @@ import { buffaloCrossings, stepCrosser } from "../world/place.js";
 import { turnTo } from "../../../core/util.js";
 import { hk, kitDy } from "./houses.js";
 import { react, SHY, wingGeo } from "../world/startle.js";
+import { walker, stepGait } from "../world/gait.js";
 import { Color, Matrix4, MeshLambertMaterial } from "../../../vendor/three/three.module.js";
 import { VEH } from "../../street/mix.js";
 
@@ -60,6 +61,7 @@ register("scene", { id: "animals", order: 960, build(w) {
     return out;
   }
   let lastAT = null;
+  const legged = (a, n) => { const q = walker(a, n); return Object.assign(pool(q.geometry, q.material, n), { G: q.G, gait: q.gait }); }; // (its legs: world/gait.js)
   // what comes at them: the player on foot or its vehicle (w.ride) and the traffic round it, with their speeds [{x, y, vx, vy, L, W}]
   const T = [], was = new Map(), mW = new Matrix4(), mI = new Matrix4(), col = new Color();
   const see = (id, x, y, L, W, dt) => { const p = was.get(id), far = !p || Math.hypot(x - p[0], y - p[1]) > 60 * dt + 2; T.push({ x, y, vx: far ? 0 : (x - p[0]) / dt, vy: far ? 0 : (y - p[1]) / dt, L, W }); now.set(id, [x, y]); };
@@ -109,22 +111,26 @@ register("scene", { id: "animals", order: 960, build(w) {
           // a buffalo grazes head down; o.pose = what was drawn (tools/regress.py motion3d)
           o.hs = o.hs === undefined ? out3[2] : turnTo(o.hs, out3[2], 2.5 * dtA);
           const still = out3[3] < 0.05;
-          const peck = !still ? 0 : o.slot === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : o.slot === "buffalo" ? 0.12 + 0.05 * Math.sin(t * 0.5 + o.ph) : 0;
+          const peck = !still ? 0 : o.slot === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : o.slot === "buffalo" && !ap.G ? 0.12 + 0.05 * Math.sin(t * 0.5 + o.ph) : 0;
           const ps = (o.pose ||= [0, 0, 0, 0]); ps[0] = out3[0]; ps[1] = out3[1]; ps[2] = o.hs; ps[3] = out3[3];
           tmpQ.setFromEuler(aE.set(o.slot === "egret" && up > 0.05 ? Math.min(0.9, up * 0.6) : peck, o.hs + Math.PI / 2, 0));
           tmpM.compose(tmpP.set(out3[0], o.slot === "duck" ? ground0(out3[0], out3[1]) + 0.08 : surface(out3[0], out3[1]) + kitDy(o.kind) + up, -out3[1]), tmpQ, tmpS.set(1, 1, 1)); // (a duck floats on the water)
-          ap.put(tmpM);
+          const at = ap.at(); ap.put(tmpM);
+          if (ap.G) { // its legs; standing on open ground it grazes, its head up again now and then
+            const q = stepGait((o.gait ||= [o.ph, 0, 0]), o.slot === "duck" ? 0 : out3[3], ap.G.leg, o.slot === "buffalo" && !o.cross && Math.sin(t * 0.35 + o.ph) > -0.5 ? ap.G.dip : 0, dtA);
+            if (ap.at() > at) ap.gait.setXYZ(at, q[0], q[1], q[2]);
+          }
           if (beat > 0) flap(o, t, beat, o.slot === "egret");
         }
-        for (const p of apool.values()) p.done();
+        for (const p of apool.values()) { p.done(); if (p.gait) p.gait.needsUpdate = true; }
         if (wings) { wings.done(); if (wings.m.instanceColor) wings.m.instanceColor.needsUpdate = true; }
       }
     },
     relife(x, y) { if (apool.size) w.animals = planAnimals(x, y, 41 + w.lifeN); },
     kitLife() {
-      for (const kind of Object.keys(ANIM)) if (!apool.has(kind)) { const a = getAsset(kind); if (a) apool.set(kind, pool(a.geometry, a.material, ANIM[kind])); }
+      for (const kind of Object.keys(ANIM)) if (!apool.has(kind)) { const a = getAsset(kind); if (a) apool.set(kind, legged(a, ANIM[kind])); }
       if (apool.size && !w.animals.length) w.animals = planAnimals(pl[0], pl[1], 41);
-      for (const o of w.animals) if (!apool.has(o.kind) && needLevel(o.kind, 0)) { const a = getAsset(o.kind); if (a) apool.set(o.kind, pool(a.geometry, a.material, 18)); } // (catalog kinds: their packs load on need)
+      for (const o of w.animals) if (!apool.has(o.kind) && needLevel(o.kind, 0)) { const a = getAsset(o.kind); if (a) apool.set(o.kind, legged(a, 18)); } // (catalog kinds: their packs load on need)
     },
     lifeKinds() { w.animals = []; },
     lifeKindsAfter() { if (!w.animals.length && apool.size) w.animals = planAnimals(pl[0], pl[1], 41); },

@@ -829,32 +829,32 @@
   },
   "street2": {
    "file": "street2.glb.gz",
-   "bytes": 960128,
-   "glb_bytes": 1829264,
+   "bytes": 1600723,
+   "glb_bytes": 3917460,
    "assets": [
+    "stall_nuocmia",
+    "o_du_via_he",
+    "ban_tho_ong_dia",
+    "cart_flowers",
+    "stand_lottery",
+    "shoeshine_kit",
+    "speaker_karaoke",
+    "xeom_queue",
+    "vendor_ganh_fruit",
+    "vendor_ganh_flowers",
+    "stall_banhmi",
     "stall_steamer",
     "stall_che",
-    "stall_nuocmia",
     "stall_coconut",
     "stall_fruit",
     "stall_banhxeo",
     "stall_bun",
     "stall_grill",
     "stall_coffee",
-    "o_du_via_he",
-    "ban_tho_ong_dia",
-    "cart_flowers",
-    "stand_lottery",
     "barber_sidewalk",
-    "shoeshine_kit",
-    "speaker_karaoke",
     "moto_parking_row",
     "repair_bike",
-    "xeom_queue",
-    "stall_tet_flowers",
-    "vendor_ganh_fruit",
-    "vendor_ganh_flowers",
-    "stall_banhmi"
+    "stall_tet_flowers"
    ]
   },
   "trees": {
@@ -1884,22 +1884,22 @@
   "barber_sidewalk": {
    "pack": "street2",
    "size": [
-    2.2,
-    3.87,
-    1.92
+    2.56,
+    2.36,
+    2.25
    ],
    "min": [
-    -1.09,
+    -1.456,
     -0.011,
-    -0.977
+    -1.855
    ],
-   "verts": 1569,
-   "tris": 950,
+   "verts": 2788,
+   "tris": 2406,
    "tint": [
     1,
     2
    ],
-   "note": "cắt tóc vỉa hè: a mirror and a small shelf nailed to a street tree, one old chair, a customer under a white cape, the barber cutting with scissors, ~3 m (tree); paint A = chair, B = barber",
+   "note": "cắt tóc vỉa hè: a mirror and a small shelf on a wooden frame under a parasol, one old chair, a customer under a white cape, the barber cutting with scissors, ~2.4 m; paint A = chair, B = barber",
    "pbr": true,
    "life": {
     "cls": "stall",
@@ -17385,8 +17385,8 @@
     -0.01,
     -1.191
    ],
-   "verts": 3075,
-   "tris": 1802,
+   "verts": 5955,
+   "tris": 5930,
    "tint": [
     1,
     2
@@ -18459,8 +18459,8 @@
   "repair_bike": {
    "pack": "street2",
    "size": [
-    2.58,
-    1.07,
+    2.61,
+    1.25,
     1.59
    ],
    "min": [
@@ -18468,8 +18468,8 @@
     -0.01,
     -0.642
    ],
-   "verts": 1363,
-   "tris": 918,
+   "verts": 1869,
+   "tris": 1618,
    "tint": [
     1,
     2
@@ -19667,17 +19667,17 @@
   "stall_banhxeo": {
    "pack": "street2",
    "size": [
-    1.85,
-    1.47,
+    1.91,
+    1.25,
     1.75
    ],
    "min": [
-    -0.912,
+    -0.928,
     -0.018,
     -0.771
    ],
-   "verts": 1548,
-   "tris": 1142,
+   "verts": 5958,
+   "tris": 5232,
    "tint": [
     1,
     2
@@ -19736,17 +19736,17 @@
   "stall_bun": {
    "pack": "street2",
    "size": [
-    1.59,
-    1.67,
+    1.7,
+    1.6,
     1.62
    ],
    "min": [
-    -0.69,
-    0.0,
+    -0.753,
+    -0.003,
     -0.812
    ],
-   "verts": 1398,
-   "tris": 1074,
+   "verts": 6792,
+   "tris": 6372,
    "tint": [
     1,
     2
@@ -19822,16 +19822,16 @@
    "pack": "street2",
    "size": [
     1.5,
-    1.59,
-    1.78
+    1.6,
+    1.86
    ],
    "min": [
-    -0.882,
-    -0.0,
+    -0.875,
+    -0.003,
     -0.88
    ],
-   "verts": 1717,
-   "tris": 1110,
+   "verts": 7570,
+   "tris": 7310,
    "tint": [
     1,
     2
@@ -19884,17 +19884,17 @@
   "stall_coconut": {
    "pack": "street2",
    "size": [
-    2.22,
+    2.31,
     1.59,
-    1.92
+    1.95
    ],
    "min": [
-    -1.15,
+    -1.245,
     -0.002,
     -1.2
    ],
-   "verts": 1631,
-   "tris": 1166,
+   "verts": 5536,
+   "tris": 6600,
    "tint": [
     2
    ],
@@ -19951,17 +19951,17 @@
   "stall_coffee": {
    "pack": "street2",
    "size": [
-    1.26,
+    1.37,
     1.14,
-    1.25
+    1.26
    ],
    "min": [
-    -0.615,
+    -0.696,
     -0.12,
-    -0.576
+    -0.574
    ],
-   "verts": 1482,
-   "tris": 992,
+   "verts": 7247,
+   "tris": 5838,
    "tint": [
     1,
     2
@@ -20014,17 +20014,17 @@
   "stall_fruit": {
    "pack": "street2",
    "size": [
-    1.43,
-    1.26,
-    1.44
+    1.56,
+    1.25,
+    1.69
    ],
    "min": [
-    -0.5,
-    -0.031,
+    -0.613,
+    -0.018,
     -0.841
    ],
-   "verts": 1622,
-   "tris": 1118,
+   "verts": 8439,
+   "tris": 8700,
    "tint": [
     1,
     2
@@ -20078,17 +20078,17 @@
   "stall_grill": {
    "pack": "street2",
    "size": [
-    2.31,
-    2.63,
-    1.58
+    1.64,
+    1.14,
+    1.56
    ],
    "min": [
-    -0.95,
+    -1.075,
     -0.01,
-    -0.756
+    -0.754
    ],
-   "verts": 1487,
-   "tris": 918,
+   "verts": 7390,
+   "tris": 6466,
    "tint": [
     1,
     2
@@ -20204,17 +20204,17 @@
   "stall_steamer": {
    "pack": "street2",
    "size": [
-    2.04,
-    1.39,
-    1.55
+    2.06,
+    1.25,
+    1.54
    ],
    "min": [
-    -0.8,
+    -0.823,
     -0.018,
     -0.771
    ],
-   "verts": 1248,
-   "tris": 872,
+   "verts": 4772,
+   "tris": 4356,
    "tint": [
     1,
     2
@@ -20273,17 +20273,17 @@
   "stall_tet_flowers": {
    "pack": "street2",
    "size": [
-    2.65,
-    2.2,
-    1.77
+    2.63,
+    1.87,
+    1.83
    ],
    "min": [
-    -1.103,
+    -1.172,
     0.0,
     -1.01
    ],
-   "verts": 2317,
-   "tris": 1498,
+   "verts": 14709,
+   "tris": 9450,
    "tint": [
     1,
     2
@@ -31986,6 +31986,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 32577786,
+ "total_bytes": 33218381,
  "lod": "lod.json"
 }

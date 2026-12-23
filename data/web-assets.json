@@ -783,9 +783,9 @@
    "name": "19ff1d5752a186ad0209.glb.gz"
   },
   "web/assets/game/entities/barber_sidewalk.glb.gz": {
-   "sha256": "4bb4adf8d8d05aba33556fa7e1d89a4d03efd44086936123aa96efb1765a494b",
-   "bytes": 17262,
-   "name": "4bb4adf8d8d05aba3355.glb.gz"
+   "sha256": "9341a367ceba775f6ba726f7b1887b2a4042bdd533d8bc4d5160bce9876aa0a8",
+   "bytes": 31343,
+   "name": "9341a367ceba775f6ba7.glb.gz"
   },
   "web/assets/game/entities/basket_pile.glb.gz": {
    "sha256": "7d05f4b47c38ee8166dee474207e885f4456637429d6115b0d81b60a5793b0d6",
@@ -1443,9 +1443,9 @@
    "name": "62b1f5de74b557f9d174.glb.gz"
   },
   "web/assets/game/entities/moto_parking_row.glb.gz": {
-   "sha256": "5293c81f175bbad4a54eb24a58c3695c4dc27c531301eeb6cd6e49d83c3e39f3",
-   "bytes": 28437,
-   "name": "5293c81f175bbad4a54e.glb.gz"
+   "sha256": "f4d461b46a991e486939b7b7010d43fbeafea696f4c5b7ece15dd722e86c48ef",
+   "bytes": 67364,
+   "name": "f4d461b46a991e486939.glb.gz"
   },
   "web/assets/game/entities/non_la.glb.gz": {
    "sha256": "72b7efe97f1d1589b1773aa1d79f3ba66869f7e62e8e54794838765e41fa1876",
@@ -1548,9 +1548,9 @@
    "name": "fe7469bd027df1091af8.glb.gz"
   },
   "web/assets/game/entities/repair_bike.glb.gz": {
-   "sha256": "55ef700f0793b64f3f5a32e78112b2fd2385e11d591bf1d313df4b7829d59ac0",
-   "bytes": 14627,
-   "name": "55ef700f0793b64f3f5a.glb.gz"
+   "sha256": "9993b05f4345642992e2a9413147e55fc37b1ff929ffec268699b723bddbf69d",
+   "bytes": 20593,
+   "name": "9993b05f4345642992e2.glb.gz"
   },
   "web/assets/game/entities/rice_paddy_patch_flooded.glb.gz": {
    "sha256": "517bc314e7c115549203788e68c55aa33c98e992bb2034bbc15ca2d5ee3a2a0f",
@@ -1703,14 +1703,14 @@
    "name": "a8c0cfae43d826ad3413.glb.gz"
   },
   "web/assets/game/entities/stall_banhxeo.glb.gz": {
-   "sha256": "80ae31db2aed36c75a577fd552681212b62ca656730bd756a6cbb258f3c4ed21",
-   "bytes": 16151,
-   "name": "80ae31db2aed36c75a57.glb.gz"
+   "sha256": "89167154287d19283935fc88a6e4ad951c81383a89dfcc1749ef225a790d279e",
+   "bytes": 63047,
+   "name": "89167154287d19283935.glb.gz"
   },
   "web/assets/game/entities/stall_bun.glb.gz": {
-   "sha256": "d171647a7ed80dbfad218a15326c8146d42d1b9f6c43b128b2bf15f4f84482fe",
-   "bytes": 15621,
-   "name": "d171647a7ed80dbfad21.glb.gz"
+   "sha256": "d049f681ca492962aac675b0147b9f1909a78d607b6596d4c08d692cbbc74618",
+   "bytes": 79940,
+   "name": "d049f681ca492962aac6.glb.gz"
   },
   "web/assets/game/entities/stall_cart.glb.gz": {
    "sha256": "713e26fac03cfbeed79bf9c47169eeab9af0fe16015a0ea5da09786f035b5bd9",
@@ -1718,29 +1718,29 @@
    "name": "713e26fac03cfbeed79b.glb.gz"
   },
   "web/assets/game/entities/stall_che.glb.gz": {
-   "sha256": "307e5172a575b682b7d0095f4b7b867ed504d2a2cb24119ec0eb0db3a2044258",
-   "bytes": 16621,
-   "name": "307e5172a575b682b7d0.glb.gz"
+   "sha256": "cb632e94b4e59bf0677ff945a2a3528475ab37ff93d20a6ab720e71fd5dae3d0",
+   "bytes": 71836,
+   "name": "cb632e94b4e59bf0677f.glb.gz"
   },
   "web/assets/game/entities/stall_coconut.glb.gz": {
-   "sha256": "dfbb711fcc16b6b97379bd37acbb6859a824e4afeba58f8b88d59e42cd008aee",
-   "bytes": 17880,
-   "name": "dfbb711fcc16b6b97379.glb.gz"
+   "sha256": "a9f61ceb5be01a4461c66dcf41e64a1d8a5a668857124b0a0c6b3b10453e97a9",
+   "bytes": 76536,
+   "name": "a9f61ceb5be01a4461c6.glb.gz"
   },
   "web/assets/game/entities/stall_coffee.glb.gz": {
-   "sha256": "9ad1d2976736c5289ce0f8aa830f1cb26c857a14fea588658db9d77db0528a51",
-   "bytes": 16960,
-   "name": "9ad1d2976736c5289ce0.glb.gz"
+   "sha256": "4a43c7638593ec9af844a0e148d73f14b37e8685e1f7c86196406c87dfc7130e",
+   "bytes": 79193,
+   "name": "4a43c7638593ec9af844.glb.gz"
   },
   "web/assets/game/entities/stall_fruit.glb.gz": {
-   "sha256": "d6c9958d4da7968fff8a770ece13242ff4419107942189cc1a51ae632eec28cc",
-   "bytes": 17382,
-   "name": "d6c9958d4da7968fff8a.glb.gz"
+   "sha256": "5b3a09dac5452a963ba8926167b7bcf7422515e42b1e751d8700feab724c65e1",
+   "bytes": 105552,
+   "name": "5b3a09dac5452a963ba8.glb.gz"
   },
   "web/assets/game/entities/stall_grill.glb.gz": {
-   "sha256": "e9e8f5eead45f580b8eac76fe3a9c19be7a8026b12d2d295ed8c52a091b81ca7",
-   "bytes": 14526,
-   "name": "e9e8f5eead45f580b8ea.glb.gz"
+   "sha256": "18a023678dab3a76791c6141aace5d5135621ead615e661d5245874ea5319d6b",
+   "bytes": 70484,
+   "name": "18a023678dab3a76791c.glb.gz"
   },
   "web/assets/game/entities/stall_nuocmia.glb.gz": {
    "sha256": "8cc6e8b016c033cf2426ca40c53b2d39697a7128f77438cd76cef80b58e5d087",
@@ -1748,14 +1748,14 @@
    "name": "8cc6e8b016c033cf2426.glb.gz"
   },
   "web/assets/game/entities/stall_steamer.glb.gz": {
-   "sha256": "e11232f32238432b2760143b74519ebfcb4edf90ad881b9d8e710bbe5cbffc43",
-   "bytes": 13546,
-   "name": "e11232f32238432b2760.glb.gz"
+   "sha256": "a6411c71627895d34e56adf0202bc0f67649af0cea47f319caf4f45f06178f60",
+   "bytes": 47347,
+   "name": "a6411c71627895d34e56.glb.gz"
   },
   "web/assets/game/entities/stall_tet_flowers.glb.gz": {
-   "sha256": "af72a971f9dc47d46114792297589f7500d93c87ddec70073cb3d086faec3f88",
-   "bytes": 21847,
-   "name": "af72a971f9dc47d46114.glb.gz"
+   "sha256": "09848db4eb979dfaec09805c606dfbe863f11784a4d622370ffeb6f6659668bb",
+   "bytes": 132596,
+   "name": "09848db4eb979dfaec09.glb.gz"
   },
   "web/assets/game/entities/stand_lottery.glb.gz": {
    "sha256": "4ea4a110bbe00e1ec5ae44186294f9eb727e6b1b3d7b2a385a3f9f0bc46fa4d5",
@@ -2413,14 +2413,19 @@
    "name": "0234f408142683398d1a.glb.gz"
   },
   "web/assets/game/lod/street2-l1.glb.gz": {
-   "sha256": "eca1c50fbef3de542e2d96f7a5d6ce4d0deb8c6335eb9c4e734429240282d110",
-   "bytes": 676103,
-   "name": "eca1c50fbef3de542e2d.glb.gz"
+   "sha256": "8b35519c54ac860db10244216ac56405c076cbc07b08a673ddfbc29684877bfa",
+   "bytes": 1179274,
+   "name": "8b35519c54ac860db102.glb.gz"
   },
   "web/assets/game/lod/street2-l2.glb.gz": {
-   "sha256": "e8f53a7e9fbfc0be60ff8127d486c319c4fb84399ed35ae4c76e8c6dae7864a3",
-   "bytes": 384707,
-   "name": "e8f53a7e9fbfc0be60ff.glb.gz"
+   "sha256": "f21a1235b50e98ba3b6fcbb651611639993632f8f8dd757f13c51ff9f40ce2fa",
+   "bytes": 607226,
+   "name": "f21a1235b50e98ba3b6f.glb.gz"
+  },
+  "web/assets/game/lod/street2-l3.glb.gz": {
+   "sha256": "6f8ac527e0990fe02c07a911c7e85cd985a00145544d5852fd72078c0a58d618",
+   "bytes": 290552,
+   "name": "6f8ac527e0990fe02c07.glb.gz"
   },
   "web/assets/game/lod/trees2-l1.glb.gz": {
    "sha256": "e1b04581df24b4a7191a16061e1e8fae6b8da678304dd7b48862ebe0664ced74",
@@ -2533,9 +2538,9 @@
    "name": "7a4130114a8a3433d310.glb.gz"
   },
   "web/assets/game/street2.glb.gz": {
-   "sha256": "c102b19777a2d1df137889f7bf56b076d7632486604de0599ca4b4dc8e896fbd",
-   "bytes": 960128,
-   "name": "c102b19777a2d1df1378.glb.gz"
+   "sha256": "45bbeac2377cc9e306d355984548c0267a36fb3319b3652cab9ce9f440fc6fb2",
+   "bytes": 1600723,
+   "name": "45bbeac2377cc9e306d3.glb.gz"
   },
   "web/assets/game/tex/arch_trim_albedo.ktx2": {
    "sha256": "1a482072870783ab53de05368ebf4ce537feac37c367a17f90e03650ac8b8e70",

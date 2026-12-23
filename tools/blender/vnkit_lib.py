@@ -656,7 +656,7 @@ class Asset:
                 attrs["TEXCOORD_0"] = {"componentType": 5123, "normalized": True, "type": "VEC2", "values": loop_uvs}
 
         if self.has_trim:
-            # Compute Lengyel tangent-space vectors (VEC4 FLOAT) for crisp normal mapping
+            # Compute Lengyel tangent-space vectors (VEC4, 8 bits: the game stores them so) for crisp normal mapping
             tan_s = {}
             tan_t = {}
             for l0, l1, l2 in tris:
@@ -692,7 +692,7 @@ class Asset:
                     td = tan_t[k]
                     w = -1.0 if nn.cross(sd).dot(td) < 0.0 else 1.0
                     tangents.append((t_orth.x, t_orth.y, t_orth.z, w))
-            attrs["TANGENT"] = {"componentType": 5126, "normalized": False, "type": "VEC4", "values": tangents}
+            attrs["TANGENT"] = {"componentType": 5120, "normalized": True, "type": "VEC4", "values": tangents}
 
         if PLANT.match(self.name):
             H = max(hi[1], 0.3)

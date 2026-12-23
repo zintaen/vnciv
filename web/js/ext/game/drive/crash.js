@@ -68,6 +68,15 @@ export function collide(a, b, c, e = RESTITUTION, mu = SCRUB) {
   return closing;
 }
 
+/** The contact c of a's box (heading h, width W) with a two-wheeler lying in front of it (or behind): a bumper is round in
+ *  plan, so it pushes the bike off to the side it lies on, more the further out (the flat box face carried it on for good). */
+export function offBumper(c, a, W, o) {
+  const f = -(c.nx * Math.cos(a.h) + c.ny * Math.sin(a.h));
+  if (Math.abs(f) < 0.8) return c; // (its side)
+  const l = -(o.x - a.x) * Math.sin(a.h) + (o.y - a.y) * Math.cos(a.h), t = Math.sign(l || 1) * Math.sign(f) * clamp((Math.abs(l) / (W / 2)) * 0.6, 0.35, 0.75), C = Math.cos(t), S = Math.sin(t);
+  return { ...c, nx: c.nx * C - c.ny * S, ny: c.nx * S + c.ny * C };
+}
+
 const G = 9.81;
 /** Set the body w {kind, x, y, h} moving after a hit that changed its velocity to (vx, vy) and spin to spin; a two-wheeler
  *  pushed hard enough goes down on the side it is pushed to. */

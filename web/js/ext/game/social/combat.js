@@ -228,6 +228,7 @@ export function stepRagdollSlide(body, dt = 0.016, hitFn = null) {
   for (let i = 1; i < n && body.active; i++) slideOnce(body, dt / n, hitFn);
   return body.active && slideOnce(body, dt / n, hitFn);
 }
+const BODY_BOUNCE = 0.1, BODY_SCRUB = 0.7; // (a body crumples on what it hits: hardly any rebound, and it drags along it)
 function slideOnce(body, dt, hitFn) {
   body.vz -= 9.81 * dt;
   const nx = body.x + body.vx * dt;
@@ -237,15 +238,15 @@ function slideOnce(body, dt, hitFn) {
     const hx = hitFn(nx, body.y, 0.4, body.z, body.x, body.y), hy = hitFn(body.x, ny, 0.4, body.z, body.x, body.y);
     if (!hx && hy) {
       body.x = nx;
-      body.vy *= -0.35;
-      body.vx *= 0.72;
+      body.vy *= -BODY_BOUNCE;
+      body.vx *= BODY_SCRUB;
     } else if (hx && !hy) {
       body.y = ny;
-      body.vx *= -0.35;
-      body.vy *= 0.72;
+      body.vx *= -BODY_BOUNCE;
+      body.vy *= BODY_SCRUB;
     } else {
-      body.vx *= -0.35;
-      body.vy *= -0.35;
+      body.vx *= -BODY_BOUNCE;
+      body.vy *= -BODY_BOUNCE;
     }
   } else {
     body.x = nx;
@@ -285,7 +286,7 @@ function slideOnce(body, dt, hitFn) {
     body.roll += body.spinRate * dt;
   }
 
-  const rollDone = body.targetRoll == null || Math.abs(body.targetRoll - body.roll) < 0.04;
+  const rollDone = body.targetRoll == null || Math.abs(body.targetRoll - body.roll) < 0.02;
   if (body.z === 0 && speed < 0.25 && body.groundTimer > 0.35 && rollDone) {
     body.vx = 0;
     body.vy = 0;

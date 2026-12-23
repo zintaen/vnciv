@@ -16,7 +16,7 @@ export const VEHICLE_SPECS = {
   bicycle: {
     group: "bike", propulsion: "pedal", mass: 85, curbKg: 15, vmax: 12.7, pace: 9.5, rev: 1.0,
     accel: 3.2, brake: 6.2, drag: 0.35, wb: 1.16, steer: 0.62, alat: 5.0, grip: 9.0, r: 0.6,
-    seats: 1, openCabin: true, bailSpeed: 7.5, tipFactor: 0.15, bike: true, free: true,
+    seats: 1, openCabin: true, bailSpeed: 7.5, bike: true, free: true,
     staminaDrain: 0.5, staminaSprintDrain: 15.6,
   },
   xichlo: {
@@ -28,7 +28,7 @@ export const VEHICLE_SPECS = {
   underbone: {
     group: "bike", propulsion: "geared", mass: 100, curbKg: 100, vmax: 30.6, pace: null, rev: 2.0,
     accel: 4.1, brake: 7.6, drag: 0.40, wb: 1.25, steer: 0.6, alat: 6.2, grip: 9.2, r: 0.9,
-    seats: 2, openCabin: true, bailSpeed: 8.5, tipFactor: 0.25, bike: true, free: false,
+    seats: 2, openCabin: true, bailSpeed: 8.5, bike: true, free: false,
     gears: [
       { maxV: 7.5, mult: 1.40 },
       { maxV: 14.5, mult: 1.10 },
@@ -39,7 +39,7 @@ export const VEHICLE_SPECS = {
   scooter: {
     group: "bike", propulsion: "cvt", mass: 115, curbKg: 115, vmax: 29.2, pace: null, rev: 2.0,
     accel: 3.7, brake: 7.4, drag: 0.40, wb: 1.3, steer: 0.6, alat: 6.0, grip: 9.0, r: 0.9,
-    seats: 2, openCabin: true, bailSpeed: 8.5, tipFactor: 0.22, bike: true, free: false,
+    seats: 2, openCabin: true, bailSpeed: 8.5, bike: true, free: false,
   },
   bagac: {
     group: "bike", propulsion: "heavy", mass: 420, curbKg: 380, vmax: 16.7, pace: 13.5, rev: 2.5,
@@ -526,7 +526,7 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
   if (K.bike) {
     st.lean += (clamp(Math.atan((st.v * -yaw) / 9.81), -0.6, 0.6) - st.lean) * Math.min(1, 5 * dt);
   }
-  const targetTip = clamp((latAccel / Math.max(1, K.alat)) * (K.tipFactor || 0.2) * Math.sign(K.bike || K.watercraft ? -yaw : yaw), -0.65, 0.65); // (+ leans right: a bike and a hull lean into the turn; a car or a three-wheeler rolls out of it, its inner wheel lifting)
+  const targetTip = K.bike ? 0 : clamp((latAccel / Math.max(1, K.alat)) * (K.tipFactor || 0.2) * Math.sign(K.watercraft ? -yaw : yaw), -0.65, 0.65); // (+ leans right: a hull leans into the turn; a car or a three-wheeler rolls out of it, its inner wheel lifting; a bike balances: st.lean is all of it)
   st.tipRoll += (targetTip - st.tipRoll) * Math.min(1, 6 * dt);
   if (K.tipThreshold && latAccel > K.tipThreshold) {
     ev.push({ type: "wheel_lift", roll: st.tipRoll, latAccel });

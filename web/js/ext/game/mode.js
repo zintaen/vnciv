@@ -25,7 +25,7 @@ import { createGamepadPoller } from "./gamepad.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
 import { RELEASE } from "../../app/version.js";
-import { createLive, lookChar, paceOf, SWIM, WALK } from "./live.js";
+import { createLive, lookChar, paceOf, SWIM } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, now as clockNow, VN_MS } from "../../core/clock.js";
@@ -744,6 +744,10 @@ class Session {
       moved = lm.speed || 0;
     } else {
       let sp = pace[run ? 1 : 0];
+      if (!this.swim && !F?.s.on) { // the pace builds up (logic.js footPace) from the speed made last frame toward the keys' heading
+        const d = L.step(0, 0, [ix, iy], this.yaw, 1, 1, Infinity) || [0, 0], n = Math.hypot(d[0], d[1]), r = this.foot ||= { v: 0, t: 0 };
+        sp = n ? L.footPace(r, pace, run, Math.min(this.made || 0, (this.vel[0] * d[0] + this.vel[1] * d[1]) / n), dt) : (r.v = r.t = 0, sp);
+      }
       const cy = this.carry; // (fun mode: a landing faster than the walk carries its speed on while the walk is held; features/fun.js, fun.js carried)
       if (cy) { cy.t += dt; const v = (ix || iy) && !this.swim ? this.fun?.m.carried(cy, sp) ?? 0 : 0; if (v > sp) sp = v; else this.carry = null; }
       // a stop (no key, still moving): the deceleration ends in step with the feet (live.js stopTau: the body comes to rest
@@ -774,6 +778,7 @@ class Session {
       this.sink = (this.sink || 0) + ((this.swim ? 1 : 0) - (this.sink || 0)) * (1 - Math.exp(-dt / SWIM_EASE));
       if (this.sink < 1e-3) this.sink = 0; else g += (this.wl - SWIM_D - g) * this.sink;
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
+      this.made = moved;
       if (this.swim && !this._wasSwim) { this.world?.splash?.(this.px, this.py, 1.35); this._swimRipT = 0; }
       else if (!this.swim && this._wasSwim) { this.world?.splash?.(this.px, this.py, 0.85); this._swimRipT = 0; }
       this._wasSwim = this.swim;

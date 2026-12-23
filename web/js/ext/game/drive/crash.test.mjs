@@ -33,10 +33,16 @@ test("steering right turns the model's front wheel, bars and hands right (the mo
   }
 });
 test("a car and a three-wheeler roll out of the turn, a bike leans into it", () => {
-  for (const [kind, sign] of [["sedan", -1], ["bagac", -1], ["xichlo", -1], ["scooter", 1]]) {
+  for (const kind of ["sedan", "bagac", "xichlo"]) {
     const st = createDriveState(kind); st.v = 6;
     for (let i = 0; i < 25; i++) stepDriveDynamics(st, { throttle: 1, steer: 1 }, 1 / 30);
-    assert.ok(st.tipRoll * sign > 0, `${kind} turning right: ${st.tipRoll}`);
+    assert.ok(st.tipRoll < 0, `${kind} turning right: ${st.tipRoll}`);
+  }
+  for (const kind of ["scooter", "underbone", "bicycle"]) for (const steer of [1, -1]) {
+    const st = createDriveState(kind); st.v = 9;
+    for (let i = 0; i < 60; i++) stepDriveDynamics(st, { throttle: 0.6, steer }, 1 / 30);
+    const all = st.lean + st.tipRoll, needs = Math.atan((-st.v * st.yawRate) / 9.81);
+    assert.ok(all * steer > 0.3 && Math.abs(all - needs) < 0.06 && Math.abs(all) < 0.62, `${kind}: leans as the turn needs, once (${all} / ${needs})`);
   }
 });
 
@@ -62,6 +68,19 @@ test("a car keeps most of its speed against a motorbike and a bicycle; a bus aga
   assert.ok(ram("sedan", 12, other("bus", 12, 0)).v1 < 1.5);
   const bike = ram("underbone", 12, other("sedan", 6, 0, Math.PI / 2));
   assert.ok(bike.v1 < 1 && Math.hypot(bike.o.x - 6, bike.o.y) < 0.6, `a motorbike stops against a car (${bike.v1})`);
+});
+test("a fallen motorbike slips off the bumper that pushes it, even hit dead centre with the throttle held", () => {
+  for (const kind of ["sedan", "suv", "bus"]) {
+    const st = createVehicle(kind, 0, 0, 0), p = { kind: "underbone", x: kind === "bus" ? 9 : 5, y: 0, h: Math.PI / 2 }; st.v = 12; let pushed = 0;
+    for (let t = 0; t < 6; t += 1 / 60) {
+      const q = other("underbone", p.x, p.y, p.h, { vx: p.vx || 0, vy: p.vy || 0, w: p.w || 0, down: !!p.fall });
+      const e = stepLivingVehicle(st, { throttle: 1 }, 1 / 60, { now: 1000 + t * 1000, others: [q] }).find((k) => k.type === "struck");
+      if (e) { pushed = t; Object.assign(p, { x: q.x, y: q.y }); if (e.dv >= 0.15) setLoose(p, e.vx, e.vy, e.w, e.dv); }
+      stepLoose(p, 1 / 60);
+    }
+    assert.ok(pushed < 3 && Math.abs(p.y) > 1.5 && p.x < 50, `${kind}: pushed ${pushed.toFixed(1)} s, left at ${p.x.toFixed(0)}, ${p.y.toFixed(1)}`);
+    assert.ok(st.v > 11, `${kind} goes on (${st.v})`);
+  }
 });
 test("bodies are boxes: a car passes a motorbike 1.6 m beside it, a bus a car in the next lane", () => {
   for (const [a, b, d] of [["sedan", "underbone", 1.6], ["bus", "sedan", 3], ["underbone", "bus", 2]]) {
@@ -96,6 +115,8 @@ test("the body lies along its flight, falls by gravity, and hits what stands in 
   const f = throwBody({ x: 0, y: 0, z: 0.7, vx: 8, vy: 0, vz: 2, h: 0 }).body, car = (x, y, r, z) => z < 1.4 && x > 3 && x < 5;
   let top = 0; for (let i = 0; i < 400 && stepRagdollSlide(f, 1 / 60, car); i++) top = Math.max(top, f.z);
   assert.ok(f.x < 3.01, `stopped by the car (${f.x})`); near(top, 0.7 + 4 / (2 * 9.81), 0.06, "the arc's top");
+  const hard = throwBody({ x: 0, y: 0, z: 0.7, vx: 9, vz: 2 }).body; for (let i = 0; i < 400 && stepRagdollSlide(hard, 1 / 60, (x) => x > 3); i++);
+  assert.ok(hard.x > 1.8, `it crumples on a wall, no ball (${hard.x})`);
   const thin = throwBody({ x: 0, y: 0, vx: 14, vz: 1 }).body;
   for (let i = 0; i < 100 && stepRagdollSlide(thin, 0.1, (x) => x > 3 && x < 3.4); i++);
   assert.ok(thin.x < 3.01, `no post skipped at 10 fps (${thin.x})`);

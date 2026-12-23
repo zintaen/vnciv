@@ -24,7 +24,7 @@ import { createVehicle, stepVehicle, stepLivingVehicle, attachLivingState, planP
 import { angDiff, hashStr as hash } from "../../core/util.js";
 import { VEH, agentPaint, agentLivery } from "../street/mix.js";
 import { VEHICLE_SPECS, resolveVehicleModel } from "./drive/specs.js";
-import { BODY, TRAFFIC_KG, RIDER_KG, PED_KG, PUSH_V, boxDist, setLoose, stepLoose, riderThrow, pedThrow } from "./drive/crash.js";
+import { BODY, TRAFFIC_KG, RIDER_KG, PED_KG, PUSH_V, TWO_WHEELS, boxDist, setLoose, stepLoose, riderThrow, pedThrow } from "./drive/crash.js";
 import { clearPlateTextureCache, makePlateSpec, stateAbbrFromCityId } from "./world/plates.js";
 import { clearBadgeCache } from "./world/veh_badges.js";
 import { makePersona } from "./npc/persona.js";
@@ -34,12 +34,12 @@ import { getPursuitVehicles, getEmsVehicles } from "./social/bubble.js";
 import { NIGHT, RAINU } from "./world/materials.js";
 const LIFE3D = () => import("./life3d.js"); // (life at places: a lazy chunk with core/life and core/entities, fetched with the scene's data)
 
-// m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
-// keeps its feet planted at any speed (chars.js gaitClip: the clip and its timeScale follow the speed given)
-export const WALK = 4.7, RUN = 9.3; // m/s, the player (owner 2026-12-06: the reference's pace); NPCs keep their own true speeds
-/** m/s: the run key with fun mode on, and swimming [the walk key, the run key] (the reference's, measured on its own
- *  player state: 12.0 running in fun mode; 1.5 and 2.3 swimming). */
-export const RUN_FUN = 12, SWIM = [1.5, 2.3];
+// m/s, the player on foot (owner 2026-12-23: true to life; before it the reference's 4.7 / 9.3): the walk key, the run
+// key, and the sprint a run held on builds up to (logic.js footPace: reached gradually); the figure keeps its feet planted
+// at any speed (chars.js gaitClip: the clip and its timeScale follow the speed given)
+export const WALK = 1.4, RUN = 5, SPRINT = 7;
+/** m/s: fun mode's toys keep the reference's paces [the walk key, the run key]; swimming the same two keys. */
+export const PACE_FUN = [4.7, 12], SWIM = [1.5, 2.3];
 /** The player's air clips' speed (people-fun's jump and fall: their loop at full speed read busier than the reference's). */
 export const AIR_TS = { jump: 0.5, fall: 0.5 };
 /** s: the player's cross-fade into, between and out of the air clips (most of a jump's frames are in a fade: at 0.15 s
@@ -56,9 +56,10 @@ export const ROLL_FADE = 0.06;
  *  walking, 0.71 m at 9.5 m/s, 1.49 m at 12 (its recordings, desktop-ref-walk / walk_nofun / run9 / run); ours ≤ 0.42 /
  *  0.84 / 1.08 m (a 0.2 s cap went 1.4 m from 9.3 m/s: regress 250 holds it under 1 m). */
 export const STOP = { phase: [0.125, 0], fast: 7, tau: [0.06, 0.09], k: 1 };
-/** [walk, run] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to ~1.6 m/s and
- *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN (RUN_FUN with fun mode on). */
-export const paceOf = (id, fun = false) => (id === "elder" || id === "elder_f" ? [1.6, 1.6] : [WALK, fun ? RUN_FUN : RUN]);
+/** [walk, run, sprint] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to
+ *  ~1.6 m/s and has no run, so an elder figure walks slower, hurries at 1.6 and never runs; everyone else WALK / RUN /
+ *  SPRINT (PACE_FUN with fun mode on: no sprint). */
+export const paceOf = (id, fun = false) => (id === "elder" || id === "elder_f" ? [1.1, 1.6] : fun ? PACE_FUN : [WALK, RUN, SPRINT]);
 const PARKED_PAINTS = ["#f5f4ef", "#c4cbd3", "#1d2026", "#4c5159", "#8e1f24", "#284b7a", "#2f7f8f", "#1d7f46", "#d4a238", "#9a2e22"];
 const BODY_L = 1.7; // m: the ridden bicycle's length (the catalog's xe đạp), nose to tail
 const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
@@ -1624,7 +1625,8 @@ export function createLive(S) {
       paint: car.paint, variant: car.variant, livery: car.livery,
       plate: car.plate, plateSpec: car.plateSpec, modelLabel: car.modelLabel, modelSpec: car.modelSpec,
     };
-    if (!isBoat && Math.hypot(st.vx || 0, st.vy || 0) > 0.8) setLoose(pk, st.vx, st.vy, st.yawRate || 0); // (it goes on without its rider, and down)
+    const left = Math.hypot(st.vx || 0, st.vy || 0);
+    if (!isBoat && (left > 0.8 || TWO_WHEELS.has(st.kind))) setLoose(pk, st.vx || 0, st.vy || 0, st.yawRate || 0, Math.max(left, 2)); // (it goes on without its rider; a bike goes down, even one stopped dead by what it hit)
     parked.push(pk);
     if (wasMine) mine = pk;
     if (car.docked) docked.push(pk);
@@ -1852,7 +1854,7 @@ export function createLive(S) {
     const others = isBoat
       ? parked.filter((p) => KINDS[p.kind]?.watercraft).slice(0, 60).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, r: KINDS[p.kind]?.r || 1, mass: VEHICLE_SPECS[p.kind]?.mass || 350, v: 0 }))
       : [
-          ...parked.filter((p) => !KINDS[p.kind]?.watercraft && near(p, 25)).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, L: BODY[p.kind]?.[0], W: BODY[p.kind]?.[1], mass: massOf(p.kind), vx: p.vx || 0, vy: p.vy || 0, w: p.w || 0, movable: true, p })),
+          ...parked.filter((p) => !KINDS[p.kind]?.watercraft && near(p, 25)).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, L: BODY[p.kind]?.[0], W: BODY[p.kind]?.[1], mass: massOf(p.kind), vx: p.vx || 0, vy: p.vy || 0, w: p.w || 0, movable: true, down: !!p.fall, p })),
           ...nearAgents.filter((a) => near(a, 25) && (a.alpha ?? 1) >= 0.5).map((a) => {
             const V = VEH[a.kind], info = mapTrafficVehicle(a);
             return { id: `t_${a.id}`, kind: info.kind, x: a.x, y: a.y, h: a.h, L: a.len || V.lenM, W: (a.w || V.wM) * 0.92, mass: massOf(info.kind, V.id), v: a.v || 0, movable: info.heroOk, minHit: V.cls === "bike" ? 0.8 : 2.5, a, info };

@@ -107,7 +107,7 @@ register("feature", {
     F.pressed.clear(); F.released.clear();
     if (air0 && !b.air && !b.hang && !b.climb) { // landed (on the ground or a roof): the walk goes on from the body's velocity, a speed above the walk's carried on (mode.js, fun.js carried)
       S.vel[0] = b.vx; S.vel[1] = b.vy; const v = Math.hypot(b.vx, b.vy);
-      S.carry = v > 0.5 ? { v, t: 0 } : null;
+      S.carry = v > 0.5 && F.s.on ? { v, t: 0 } : null; // (fun mode off: the walk or run held goes on at its own pace)
     }
     if (b.zip && b.zip !== F.hook) { F.hook = b.zip; F.shots = (F.shots || 0) + 1; } // (the web's shots and the last hook: regress 251, 254 read them)
     S.funZ = b.z; S.air = !!(b.air || b.zip || b.wall || b.hang || b.climb); // (mode.js: no interaction prompt while off the ground)

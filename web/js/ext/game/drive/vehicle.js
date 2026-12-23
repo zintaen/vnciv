@@ -6,7 +6,7 @@ import { pointAt, laneOffset, limitOf, LANE_W } from "./roads.js";
 import { bodyDiscs as bodyAt } from "../world/place.js";
 import { VEHICLE_SPECS, createDriveState, stepDriveDynamics, syncDriveVelocity, resolveWallImpact, integrateVelocityAndYaw } from "./specs.js";
 import { createVehicleHealth, speedScaleOf, resolveVehicleImpact, stepVehicleHealth, MAX_HP_BY_KIND } from "./damage.js";
-import { BODY, TWO_WHEELS, RIDER_KG, boxContact, collide, riderThrow } from "./crash.js";
+import { BODY, TWO_WHEELS, RIDER_KG, RESTITUTION, boxContact, collide, offBumper, riderThrow } from "./crash.js";
 
 /** Drivable kinds (G5a draws scooter, underbone, sedan, SUV, bus with wheels as separate nodes + 4 extended VN classes). */
 export const KINDS = {
@@ -83,7 +83,7 @@ function applyCrashJolt(st, impactSpeed, sideSign = 0) {
 }
 
 /** The bodies this one runs into ({id, kind, x, y, h, v or vx, vy, mass, r; L, W (m): its box, else a disc of r; movable:
- *  it can be knocked away, from minHit m/s on}): each contact is one impulse between the two masses (crash.js), so a car keeps its speed
+ *  it can be knocked away, from minHit m/s on; down: a two-wheeler lying on its side}): each contact is one impulse between the two masses (crash.js), so a car keeps its speed
  *  against a motorbike and stops against a bus. A movable one gets its share: o.x, o.y pushed out, event {type: "struck",
  *  with, other: o, vx, vy, w: its velocity after, dv, speed: the closing speed}. */
 function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving = false, vh = null, input = null, now = 0, joltTarget = st } = {}) {
@@ -100,6 +100,7 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
       c = depth > 0 ? { nx, ny, depth, px: o.x + nx * (o.r || 1), py: o.y + ny * (o.r || 1) } : null;
     }
     if (!c) continue;
+    if (o.down) c = offBumper(c, st, W, o);
     const meets = -((st.vx - (o.vx ?? Math.cos(o.h || 0) * (o.v || 0))) * c.nx + (st.vy - (o.vy ?? Math.sin(o.h || 0) * (o.v || 0))) * c.ny);
     const movable = !!o.movable && meets >= (o.minHit || 0), share = !movable ? 1 : oMass === Infinity ? 1 : oMass / (m + oMass);
     st.x += c.nx * c.depth * share; st.y += c.ny * c.depth * share;
@@ -111,7 +112,7 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
       x: o.x, y: o.y, vx: o.vx ?? Math.cos(o.h || 0) * (o.v || 0), vy: o.vy ?? Math.sin(o.h || 0) * (o.v || 0), w: o.w || 0,
       m: oMass, L: o.L || (o.r || 1) * 2, W: o.W || (o.r || 1) * 2,
     };
-    const ox = it.vx, oy = it.vy, closing = collide(me, it, c);
+    const ox = it.vx, oy = it.vy, closing = o.down ? collide(me, it, c, RESTITUTION, 0.1) : collide(me, it, c); // (paint slides on a bumper)
     if (closing > 0) {
       st.vx = me.vx; st.vy = me.vy;
       const spin = clamp(me.w, -2.5, 2.5);
@@ -121,7 +122,7 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
       o.vx = it.vx; o.vy = it.vy; o.w = it.w;
       if (movable) ev.push({ type: "struck", with: o.id, other: o, vx: it.vx, vy: it.vy, w: it.w, dv: Math.hypot(it.vx - ox, it.vy - oy), speed: closing });
     }
-    if (speed > 0.5 || closing > 0.5) {
+    if (closing > 0.5 || (!o.down && speed > 0.5)) { // (pushing a fallen bike along is no new blow each frame)
       ev.push({ type: "bump", with: o.id, speed: Math.max(speed, closing) });
       if (isLiving && closing >= 2.5) {
         const imp = resolveVehicleImpact({

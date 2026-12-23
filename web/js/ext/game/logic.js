@@ -187,7 +187,7 @@ export function step(x, y, input, yaw, speed, dt, half) {
   return [Math.max(-lx, Math.min(lx, x + vx * speed * dt)), Math.max(-ly, Math.min(ly, y + vy * speed * dt)), Math.atan2(vx, vy)];
 }
 /** Inertia (owner 2026-12-06): the velocity vel ([vx, vy] m/s, the caller's, changed here) eases toward input × speed
- * with time constant TAU: 95 % of the speed in 0.25 s, and a stop within speed × TAU (0.75 m from a 9.3 m/s run). → a
+ * with time constant TAU: 95 % of the speed in 0.25 s, and a stop within speed × TAU (0.6 m from a 7 m/s sprint). → a
  * step's [x, y, heading] (kept inside ±half as step), or null once at rest. */
 export const TAU = 0.083;
 export function glide(x, y, vel, input, yaw, speed, dt, half, tau = TAU) {
@@ -196,6 +196,19 @@ export function glide(x, y, vel, input, yaw, speed, dt, half, tau = TAU) {
   if (Math.hypot(vel[0], vel[1]) < 0.05) { vel[0] = vel[1] = 0; return null; }
   const lx = Math.max(half - 5, Math.abs(x)), ly = Math.max(half - 5, Math.abs(y));
   return [Math.max(-lx, Math.min(lx, x + vel[0] * dt)), Math.max(-ly, Math.min(ly, y + vel[1] * dt)), Math.atan2(vel[0], vel[1])];
+}
+/** How the player's pace builds on foot: up (m/s²) to the run, held `after` s before the sprint comes at `sprint` m/s², and
+ * down (m/s²) from a run to the walk. A step off starts at `off` m/s, at most that much over the speed truly made. */
+export const PACE = { up: 3, after: 2, sprint: 0.8, down: 8, off: 0.8 };
+/** The speed (m/s) to glide at now, toward the pace of the keys: r {v, t} the caller's, changed here (t: s at the run's
+ * full pace); pace [walk, run, sprint?]; got: the speed truly made toward where the keys point (a wall or a turn takes the
+ * pace back, so it is built up again). */
+export function footPace(r, pace, run, got, dt) {
+  r.v = Math.min(r.v, Math.max(0, got) + PACE.off);
+  r.t = run && r.v > pace[1] - 0.3 ? r.t + dt : 0;
+  const top = !run ? pace[0] : r.t >= PACE.after ? pace[2] ?? pace[1] : pace[1];
+  r.v = r.v > top ? Math.max(top, r.v - PACE.down * dt) : Math.min(top, r.v + (r.v < pace[1] ? PACE.up : PACE.sprint) * dt);
+  return r.v;
 }
 /** The player's figure turns toward the walk's heading (glide's), eased, never in one frame (it snapped with the
  * heading). Fitted on the whole turn as the reference's (triton.player.facing; 90 % of a 90° / 180° turn from the key:

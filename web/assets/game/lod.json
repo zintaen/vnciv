@@ -11418,6 +11418,126 @@
     "bytes": 53632
    }
   },
+  "svc_clinic": {
+   "pack": "service",
+   "kind": "kit",
+   "class": "building",
+   "radius": 11.465,
+   "lods": [
+    {
+     "level": 0,
+     "file": "service.glb.gz",
+     "tris": 13088,
+     "verts": 19821,
+     "bytes": 605115,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/service-l1.glb.gz",
+     "tris": 7078,
+     "verts": 13847,
+     "bytes": 443976,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/service-l2.glb.gz",
+     "tris": 3972,
+     "verts": 7998,
+     "bytes": 239879,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/service-l3.glb.gz",
+     "tris": 784,
+     "verts": 1673,
+     "bytes": 70452,
+     "screen": 0
+    }
+   ]
+  },
+  "svc_pho": {
+   "pack": "service",
+   "kind": "kit",
+   "class": "building",
+   "radius": 8.859,
+   "lods": [
+    {
+     "level": 0,
+     "file": "service.glb.gz",
+     "tris": 14186,
+     "verts": 17981,
+     "bytes": 605115,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/service-l1.glb.gz",
+     "tris": 6872,
+     "verts": 10764,
+     "bytes": 443976,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/service-l2.glb.gz",
+     "tris": 2836,
+     "verts": 4764,
+     "bytes": 239879,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/service-l3.glb.gz",
+     "tris": 850,
+     "verts": 1485,
+     "bytes": 70452,
+     "screen": 0
+    }
+   ]
+  },
+  "svc_police": {
+   "pack": "service",
+   "kind": "kit",
+   "class": "building",
+   "radius": 9.111,
+   "lods": [
+    {
+     "level": 0,
+     "file": "service.glb.gz",
+     "tris": 11304,
+     "verts": 19113,
+     "bytes": 605115,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/service-l1.glb.gz",
+     "tris": 5650,
+     "verts": 10989,
+     "bytes": 443976,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/service-l2.glb.gz",
+     "tris": 3504,
+     "verts": 6614,
+     "bytes": 239879,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/service-l3.glb.gz",
+     "tris": 948,
+     "verts": 1903,
+     "bytes": 70452,
+     "screen": 0
+    }
+   ]
+  },
   "table_plastic": {
    "pack": "props",
    "kind": "kit",

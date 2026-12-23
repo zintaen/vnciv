@@ -69,6 +69,7 @@ TAXONOMY = [
     (r"^(seagrass_tuft|reef_coral_patch|lotus_pond|water_hyacinth)$", "flora", "water", "{0}"),
     (r"^house_(.+)$", "building", "house", "{0}"),
     (r"^(choi_vit)$", "building", "hut", "{0}"),
+    (r"^svc_(.+)$", "building", "service", "{0}"),
     (r"^(pagoda.*|khmer_vihara|cham_tower|dinh_hall|temple_hall|shrine_small|family_hall|assembly_hall|church.*|caodai_temple|mosque_small|hindu_gopuram)$", "building", "worship", "{0}"),
     (r"^(old_house|royal_tomb|flag_tower|martyrs_cemetery|lighthouse|cong_lang)$", "building", "heritage", "{0}"),
     (r"^(karst_.+|terrace_slope|waterfall)$", "structure", "landform", "{0}"),
@@ -144,7 +145,7 @@ EXPRESSWAY = {"car", "bus", "truck"}
 CLS_DOMAIN = {"wildlife": "animal"}
 # models whose sizes or looks were drawn from photos or memory, not checked against a published source (the part files
 # say so next to the numbers): provenance "illustrative" with that note
-APPROX = re.compile(r"^(boat_fish_(central|north|south)|wild_ca_linh|wild_fishes|house_(rong|floating|trinh_tuong|phoco_hn|phoco|mekong|cap4|tube_new)"
+APPROX = re.compile(r"^(svc_.+|boat_fish_(central|north|south)|wild_ca_linh|wild_fishes|house_(rong|floating|trinh_tuong|phoco_hn|phoco|mekong|cap4|tube_new)"
                     r"|choi_vit|rap_cuoi|san_phoi_lua|cow.*|buffalo_calf|buffalo_graze|buffalo_rider|goat.*|pig.*|piglets|dog_.+|cat.*|horse|horse_rider"
                     r"|chicken_flock|duck_flock|duck_herder|veh_(cargo_trike|xeloi|bagac_.+|garbage.*|tractor.*|truck_flatbed|truck_tanker|moto_.+|bicycle_vendor)"
                     r"|stall_.+|cart_.+|stand_.+|barber_.+|shoeshine_.+|speaker_.+|moto_parking_row|repair_.+|xeom_queue|vendor_ganh_.+|worker_salt"

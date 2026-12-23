@@ -123,7 +123,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 26099 kB)
+## Assets (mirrors kit.json; total 26690 kB)
 
 
 ### `animals` — animals.glb.gz, 496.7 kB (5 assets)
@@ -772,6 +772,14 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `fx_fire_a` | 1.9×1.3×2.0 | 556 | — | lửa A: burning field, 5 curling flame tongues over glowing embers and a burnt patch, ~1.5 m |
 | `fx_fire_b` | 1.7×1.7×1.8 | 516 | — | lửa B: forest fire, one tall column of flame ~2 m with a bent tip and 4 small tongues around, embers and char |
 | `fx_fire_c` | 3.2×0.8×1.2 | 572 | — | lửa C: stubble/grass fire, a low line of 7 small flickering flames ~0.9 m over a long burnt strip with embers |
+
+### `service` — service.glb.gz, 590.9 kB (3 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `svc_clinic` | 14.6×9.3×15.2 | 13088 | — | trạm y tế phường: a two-storey health station 12.4 x 8 m, mint-green walls, two hipped wings of red tile either side of a glazed upper gallery, a round pediment with the red cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a blank name board, a bay for the ambulance; origin at the front door, the street toward +z |
+| `svc_police` | 10.7×9.4×11.7 | 11304 | — | trụ sở công an phường: a two-storey cream-ochre ward police post 9 x 6.6 m, green louvred shutters, an iron balcony, a curved pediment with a round red badge, a walkable duty hall behind a wide door, a brick forecourt, gate pillars under a blank red board, a flagpole; origin at the front door, the street toward +z |
+| `svc_pho` | 7.3×13.1×10.2 | 14186 | — | quán phở: a 6 x 7 m tube-house phở shop, three storeys, the ground floor open to the street under a white panel fascia and a rolled-up green shutter, a white-tiled counter with stock pots and a glass case at the front, wooden tables and benches, two low tables with plastic stools on the pavement; origin in the middle of the open front, the street toward +z |
 
 ### `ships` — ships.glb.gz, 315.6 kB (10 assets)
 

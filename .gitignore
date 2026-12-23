@@ -226,6 +226,8 @@ web/dev/streets
 /web/assets/game/lod/regional-l1.glb.gz
 /web/assets/game/lod/regional-l2.glb.gz
 /web/assets/game/lod/regional-l3.glb.gz
+/web/assets/game/lod/service-l1.glb.gz
+/web/assets/game/lod/service-l2.glb.gz
 /web/assets/game/lod/ships-l1.glb.gz
 /web/assets/game/lod/street2-l1.glb.gz
 /web/assets/game/lod/street2-l2.glb.gz
@@ -244,6 +246,7 @@ web/dev/streets
 /web/assets/game/nature.glb.gz
 /web/assets/game/people2.glb.gz
 /web/assets/game/regional.glb.gz
+/web/assets/game/service.glb.gz
 /web/assets/game/ships.glb.gz
 /web/assets/game/street2.glb.gz
 /web/assets/game/tex/arch_trim_albedo.ktx2

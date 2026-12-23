@@ -2762,6 +2762,9 @@ Contextual only (no button, no menu): everything is reached through the E prompt
   from_h: 17, url, quote}, banhchung: {kind, before_tet: 7, url, quote}, rice: {kind, cls: 2, stages: [plant, harvest],
   src}, thung | pottery: {kind, radius_m, places: [{name, map, …}], url, quote}}}`. Each `quote` is word for word from
   its Vietnamese Wikipedia article (the build checks it; `tests/test_playlife.py` again when the raw files exist).
+* **services.json** (`web/data/game/services.json`, ~15 kB, `uv run python -m pipeline.build.game_services`):
+  `{version, osm_date, sources, rules, scenes: {scene id: {clinic | police | pho: [[x, y, name] … ≤ 6]}}}`, scene metres.
+  The game stands its clinic, police post and phở shop on the nearest free roadside plot to a site (social/hubs3d.js).
 * **C10 interiors** (`life/index.js`, `life/interior.js`): a door prompt at every scene landmark whose template has an
   interior (reach = the outline's farthest vertex + 6 m, 20 without one, ≤ 60) and at the listed places; inside, a room
   of its own (one style per type, kit culture packs + procedural textures, illustrative) drawn by the world's renderer
@@ -3354,7 +3357,7 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
 `blender -b --factory-startup -P tools/blender/vnkit_d.py [-- --packs a,b] [-- --dry --sheet DIR]` (after vnkit.py,
 vnkit_v.py, vnkit_n.py) runs the part files `vnkit_d_<part>.py` in vnkit.py's namespace (helpers prefixed per part:
 one namespace) and writes only its packs' kit.json entries, then `tools/lod.py` per pack (vehicle: ships, boats2,
-vehicles3, vehicles4; prop: wild, animals2, people2; building: regional, trees2, street2, work2). `SPLIT` in vnkit_d.py
+vehicles3, vehicles4; prop: wild, animals2, people2; building: regional, service, trees2, street2, work2). `SPLIT` in vnkit_d.py
 moves models into sibling packs so each stays ≤ ~350 kB (finer lazy loading): vehicles4 = the three- and four-wheelers
 of vehicles3 (which keeps the two-wheelers and the xe lôi), boats2 = the river and inland boats of ships, work2 = the
 craftspeople, pickers and field / water workers of street2. Packs, all lazy (not in `core`, loaded by need):
@@ -3370,7 +3373,9 @@ plantations, karst towers, terraces, fish / shrimp / lotus ponds, salt fields, w
 (food stalls by dish, street trades, craftspeople, pickers, salt workers, beekeepers), `people2` (map walkers by age,
 build, work, weather, season; ethnic-minority dress from the sources in chars/CHARS.md; the map's highland-market
 figure picks the northern dresses north of 16° N and the Central Highlands' south of it: twofive/models.js
-`patternVariant`). Each asset may carry
+`patternVariant`), `service` (the places a player goes back to: health station, ward police post, phở shop, walk-in
+ground floors; the kit entry's `service` = {signs, solid, flag?, steam?}, metres in the model's frame, origin at the
+front doorway, +z to the street; the game writes the signs, social/hubs3d.js). Each asset may carry
 `life` = `{cls, regions (vehmix ids) | null, where, months, hours, weather rain|dry|cold, group, share, paints [[A, B]…],
 sticker [sheet, kind, v], species?, people?, source?, bloom?}` (`hours` = windows [[from, to, weight]…]), illustrative
 except where sourced (the catalog marks the models drawn from photos, not a published source, "illustrative");

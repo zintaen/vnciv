@@ -3,14 +3,14 @@
  "cdn": "https://tiles.atlasvn.online/assets/",
  "files": {
   "web/assets/game/animals.glb.gz": {
-   "sha256": "a93f1226690d7324177168ba152070e13e103f9b432af17139907428d3be1261",
-   "bytes": 508575,
-   "name": "a93f1226690d73241771.glb.gz"
+   "sha256": "65fb1cb68bd3246869971e1f18c3a102f48bf55d996c46df84cae764dec6c1ac",
+   "bytes": 339718,
+   "name": "65fb1cb68bd324686997.glb.gz"
   },
   "web/assets/game/animals2.glb.gz": {
-   "sha256": "65150e4056b4d7d48f0f3093935d3738aba55192291a1e3fe010498ac243c4b0",
-   "bytes": 804098,
-   "name": "65150e4056b4d7d48f0f.glb.gz"
+   "sha256": "a85bc1d64dc0140e16539b597ddaa78dbcd8ced02354e23f4162d2206527c4df",
+   "bytes": 980006,
+   "name": "a85bc1d64dc0140e1653.glb.gz"
   },
   "web/assets/game/basis/basis_transcoder.wasm": {
    "sha256": "6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a",
@@ -923,9 +923,9 @@
    "name": "abe8daea46f2f256db71.glb.gz"
   },
   "web/assets/game/entities/buffalo.glb.gz": {
-   "sha256": "8e77302905f7331051ef194a9342513ee7b55dfe836d39048517de34cc55ef26",
-   "bytes": 215847,
-   "name": "8e77302905f7331051ef.glb.gz"
+   "sha256": "e6ecfd0445bacc7b2f3623f59ebb73d15baa9d6f6ca86743eedc97a6bfc1f163",
+   "bytes": 129883,
+   "name": "e6ecfd0445bacc7b2f36.glb.gz"
   },
   "web/assets/game/entities/buffalo_calf.glb.gz": {
    "sha256": "e94ba447a53a340beea9f07a8ec9fe880e8a7ed7e83d4f8aa3a264835c6c148b",
@@ -933,9 +933,9 @@
    "name": "e94ba447a53a340beea9.glb.gz"
   },
   "web/assets/game/entities/buffalo_graze.glb.gz": {
-   "sha256": "214bae6920298912708e2cc4a538a5d08557b3126d8d123cfdec582ee5bfdcaa",
-   "bytes": 44334,
-   "name": "214bae6920298912708e.glb.gz"
+   "sha256": "a6f4b5cb88282fb3a92af1b41b4fb40108194ee1a86f90e9a2ca820a403f50d9",
+   "bytes": 96742,
+   "name": "a6f4b5cb88282fb3a92a.glb.gz"
   },
   "web/assets/game/entities/buffalo_rider.glb.gz": {
    "sha256": "cf08a7d033bbf54ee7036ce7b0f3d37f59ae383f5b07c794073489c697c64e7b",
@@ -1078,9 +1078,9 @@
    "name": "170bf6fe67638f0f9730.glb.gz"
   },
   "web/assets/game/entities/cow_yellow.glb.gz": {
-   "sha256": "1e55d6e1895d41cb199115e7ce4c762a76deff1c828cb28846bf8382cd88136d",
-   "bytes": 48666,
-   "name": "1e55d6e1895d41cb1991.glb.gz"
+   "sha256": "add70444d0514e97d1f978ef1a98167f974918eff0435d3b498f00832d0f6170",
+   "bytes": 88150,
+   "name": "add70444d0514e97d1f9.glb.gz"
   },
   "web/assets/game/entities/crop_cassava.glb.gz": {
    "sha256": "2de2f4a0ffc680c77e0074c663359ac522cbe48dfbe4147a1bb1d460810284cd",
@@ -1138,19 +1138,19 @@
    "name": "13595f18f0beab91235e.glb.gz"
   },
   "web/assets/game/entities/dog.glb.gz": {
-   "sha256": "80fecb0c6b59f605cb73f4b4341ff3872ae78e52fcfa3bbc25c32cb2c87251c4",
-   "bytes": 189254,
-   "name": "80fecb0c6b59f605cb73.glb.gz"
+   "sha256": "de6c71f40539d38411cc156ee5de470ee44646ba8aeeff86f467f87cb97f8462",
+   "bytes": 106845,
+   "name": "de6c71f40539d38411cc.glb.gz"
   },
   "web/assets/game/entities/dog_black.glb.gz": {
-   "sha256": "166122d776efca90a7705d3452cd3fa47327f3fbdd10cd2f445decdc21b92b0a",
-   "bytes": 33386,
-   "name": "166122d776efca90a770.glb.gz"
+   "sha256": "d88a8cfd6ab027e8ccc1f0441926b3f63cf8f55f6669e1714cb8daf35d2039f1",
+   "bytes": 79165,
+   "name": "d88a8cfd6ab027e8ccc1.glb.gz"
   },
   "web/assets/game/entities/dog_yellow.glb.gz": {
-   "sha256": "a567c68ca62c5e2801431175ddc68db1fbfe3e90fda0cc34677a8426568485cc",
-   "bytes": 43198,
-   "name": "a567c68ca62c5e280143.glb.gz"
+   "sha256": "8f2bfaf99d26932a9c0a3c653a195e12e07a45060f03e12e9cda3bbef8da8ce5",
+   "bytes": 84030,
+   "name": "8f2bfaf99d26932a9c0a.glb.gz"
   },
   "web/assets/game/entities/drying_rack.glb.gz": {
    "sha256": "b5e7b741ad88fdfef586b417a4246a8a9e6c4a066a56f7501d5435295323d8f7",
@@ -1983,9 +1983,9 @@
    "name": "712635d001f32ecb4cc4.glb.gz"
   },
   "web/assets/game/entities/wild_elephant.glb.gz": {
-   "sha256": "ef231f47c1560ff609501a65c9782aad7f4d88cde0cc501b6090f0019153999e",
-   "bytes": 221786,
-   "name": "ef231f47c1560ff60950.glb.gz"
+   "sha256": "4ad9198c6a728677ca4211a0a2696e59e3aeaa09cef3a3f8000f4aed5af226d0",
+   "bytes": 131221,
+   "name": "4ad9198c6a728677ca42.glb.gz"
   },
   "web/assets/game/entities/wild_fish_river.glb.gz": {
    "sha256": "2da9356badc5e241dbaca57f4735924fbf1358179410534bade482b1960d454e",
@@ -2228,19 +2228,24 @@
    "name": "509d85117d5c8828bfe1.glb.gz"
   },
   "web/assets/game/lod/animals-l1.glb.gz": {
-   "sha256": "97d2a5afe0a2774413216ad032f8d7fea18c7c74c20d73f6214789daefecce63",
-   "bytes": 286621,
-   "name": "97d2a5afe0a277441321.glb.gz"
+   "sha256": "22925d1d6911011fa2be071d0acbf888befd5bee03023b84307cb49872c864a2",
+   "bytes": 171644,
+   "name": "22925d1d6911011fa2be.glb.gz"
   },
   "web/assets/game/lod/animals-l2.glb.gz": {
-   "sha256": "ccb5bacecf3e2ffdb39b2cfaa0ad742d026321010437ba1de97a454bf3d8b082",
-   "bytes": 130124,
-   "name": "ccb5bacecf3e2ffdb39b.glb.gz"
+   "sha256": "6c06f6f1d1f5ce64d2f552b57f391877d5742c6ff9704305ca62368941573926",
+   "bytes": 77438,
+   "name": "6c06f6f1d1f5ce64d2f5.glb.gz"
   },
   "web/assets/game/lod/animals2-l1.glb.gz": {
-   "sha256": "7a6f85bd9f158af79d7c1fc2a05f78d4f50b0cb5f3d47de6020ca37e5ac54ca0",
-   "bytes": 323697,
-   "name": "7a6f85bd9f158af79d7c.glb.gz"
+   "sha256": "c4756e7deb486eed01aa7e4b2145816d2e5cfeb07163116143a14890aabf10b8",
+   "bytes": 462461,
+   "name": "c4756e7deb486eed01aa.glb.gz"
+  },
+  "web/assets/game/lod/animals2-l2.glb.gz": {
+   "sha256": "445fa457084bf5dbd09c86fcc72e0a9c98e843fdde0658d4437747918f8e0c0e",
+   "bytes": 208534,
+   "name": "445fa457084bf5dbd09c.glb.gz"
   },
   "web/assets/game/lod/boats2-l1.glb.gz": {
    "sha256": "75b7ba20f7f23cb57f2785544296b32b556661859bd3bfb88dc62a79bee65d5c",
@@ -2478,14 +2483,14 @@
    "name": "dc13c4a729fda9dff9fa.glb.gz"
   },
   "web/assets/game/lod/wild-l1.glb.gz": {
-   "sha256": "06a4516ec6f05ba5fa1549123b8d27731e3e6677f86616f4a02e156c0e0615a0",
-   "bytes": 678077,
-   "name": "06a4516ec6f05ba5fa15.glb.gz"
+   "sha256": "2b2f5b5adf46c4a5b86f128c001d5eb94a3d82bc302689a8d61f251a54af4569",
+   "bytes": 612986,
+   "name": "2b2f5b5adf46c4a5b86f.glb.gz"
   },
   "web/assets/game/lod/wild-l2.glb.gz": {
-   "sha256": "6d954bc08028fcc18733d2a702124f6fb18cbc94a20ff70094e84cbe40697585",
-   "bytes": 264973,
-   "name": "6d954bc08028fcc18733.glb.gz"
+   "sha256": "a88209389c67229c598618d5b47d0f2ea2b4b89179a7b1b23f3ea989ce73dbe9",
+   "bytes": 239138,
+   "name": "a88209389c67229c5986.glb.gz"
   },
   "web/assets/game/lod/work2-l1.glb.gz": {
    "sha256": "437dc8352ff0b8c6bc65373ee91586305dc780c664424d50e7bc10043ec19566",
@@ -5163,9 +5168,9 @@
    "name": "95aa06f18d7fadb5945a.glb.gz"
   },
   "web/assets/game/wild.glb.gz": {
-   "sha256": "09d6fc3180792f6c6b0f56021c90247103a54ea0ba9154bcfddb7938a641adb5",
-   "bytes": 1517933,
-   "name": "09d6fc3180792f6c6b0f.glb.gz"
+   "sha256": "44e8aa7ce81f6440384de29fed39d778a353d37e722fb7b1db2ff74bc7c2c387",
+   "bytes": 1427175,
+   "name": "44e8aa7ce81f6440384d.glb.gz"
   },
   "web/assets/game/work2.glb.gz": {
    "sha256": "9e29ca2fbc2743f008a293d7eb96c0654b5ceb2d19619320a93a191a759f4add",

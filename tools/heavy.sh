@@ -1,8 +1,8 @@
 #!/bin/sh
 # Heavy commands on this machine, shared by the agent sessions (regress, sweeps, Blender, 3D generation, big builds): up to
 # HEAVY_SLOTS (3) at a time, first come first served, each with nice -n 10 and only while a quarter of the memory is free.
-# A measurement of time or fps runs alone: HEAVY_ALONE=1 waits for the others to end and for the load to fall to 12
-# (10 minutes at most, then it says so). CI and other machines have their own.
+# A measurement of time or fps runs alone: HEAVY_ALONE=1 waits until nothing else runs or waits and for the load to fall
+# to 12 (10 minutes at most, then it says so). CI and other machines have their own.
 #   sh tools/heavy.sh uv run --with playwright python tools/regress.py
 #   HEAVY_ALONE=1 sh tools/heavy.sh python fps.py
 D=${HEAVY_DIR:-/tmp}
@@ -10,8 +10,7 @@ L=$D/vnciv-heavy.lock    # held by a command that runs alone
 Q=$D/vnciv-heavy.queue   # one ticket per waiter, <epoch seconds>-<pid>
 S=$D/vnciv-heavy.slots   # one folder per running command, named by its number, holding its pid
 N=${HEAVY_SLOTS:-3}
-Y=0; [ -n "$HEAVY_ALONE" ] && Y=${HEAVY_YIELD:-1200}  # a measurement lets the work of its first 20 minutes go before it: slots stay full
-T=$(($(date +%s) + Y))-$$
+T=${HEAVY_ALONE:+9}$(date +%s)-$$  # (the 9 sorts a measurement behind every other command, whenever it came)
 mine=
 live() { p=$(cat "$1/pid" 2>/dev/null); if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$1"; fi; [ -d "$1" ]; }  # a dead holder's is dropped
 first() {  # the oldest ticket whose process lives; dead ones are dropped
@@ -25,7 +24,7 @@ take() {
   if [ "$mine" = "$L" ]; then ! busy; return; fi  # the lock is ours: nothing new starts, and the running ones end
   [ "$(first)" = "$T" ] || return 1
   if [ -n "$HEAVY_ALONE" ]; then
-    busy && [ "$(date +%s)" -lt "${T%-*}" ] && return 1
+    busy && return 1
     live "$L" && return 1
     mkdir "$L" 2>/dev/null || return 1
     echo $$ > "$L/pid"; mine=$L

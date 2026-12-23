@@ -123,42 +123,42 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 30948 kB)
+## Assets (mirrors kit.json; total 31814 kB)
 
 
-### `animals` — animals.glb.gz, 331.8 kB (5 assets)
+### `animals` — animals.glb.gz, 401.1 kB (5 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `duck` | 0.3×0.5×0.6 | 1744 | — | con vịt, ~0.45 m |
 | `egret` | 0.3×1.1×0.8 | 1678 | — | con cò: white egret with long legs, ~0.9 m |
-| `chicken` | 0.3×0.6×0.6 | 1950 | — | con gà: a rooster, ~0.5 m |
 | `buffalo` | 1.1×1.7×2.8 | 11999 | — | con trâu: grey water buffalo with swept-back horns, ~2.6 m |
 | `dog` | 0.3×0.8×0.9 | 9999 | — | chó ta: tan village dog with a curled tail, ~0.7 m |
+| `chicken` | 0.2×0.6×0.6 | 7000 | — | gà trống ta: a red-gold rooster with a black tail, 0.58 m |
+| `duck` | 0.2×0.5×0.6 | 7000 | — | vịt cỏ: a light brown field duck, 0.47 m |
 
-### `animals2` — animals2.glb.gz, 957.0 kB (19 assets)
+### `animals2` — animals2.glb.gz, 1404.0 kB (19 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `cow_calf` | 0.3×0.6×1.0 | 2102 | — | bê: a yellow calf, ~0.65 m at the withers |
-| `buffalo_calf` | 0.5×0.8×1.4 | 2102 | — | nghé: a grey buffalo calf with horn buds, ~0.8 m at the withers |
-| `buffalo_rider` | 1.1×2.0×3.0 | 2716 | — | cưỡi trâu: the grazing buffalo with a small boy sitting on its back; a child in a yellow shirt and nón lá |
-| `goat` | 0.3×0.8×0.8 | 2012 | — | dê núi: black-and-brown highland goat with swept horns and a beard, ~0.65 m |
-| `goat_herd` | 1.9×0.8×2.1 | 1604 | — | đàn dê: 5 goats (black, brown, tan, white, a kid) on one 2.4 m base |
-| `pig` | 0.4×0.5×1.0 | 2128 | — | lợn: a pinkish-grey pig with floppy ears and a curly tail, ~0.6 m tall, 1.1 m long |
-| `pig_black` | 0.3×0.5×0.8 | 2090 | — | lợn đen / lợn mán: a smaller black highland pig with a bristly back, ~0.5 m |
 | `piglets` | 0.9×0.2×1.0 | 2898 | — | lợn con: a group of 4 piglets (pink, pink, spotted, black), 1.2 m base |
-| `chicken_flock` | 1.2×0.6×0.8 | 2264 | — | gà mẹ con: a hen with 5 chicks and a rooster, 1.4 m base |
-| `duck_flock` | 2.8×0.6×2.6 | 2502 | — | đàn vịt: 9 ducks (white and brown) in a loose V, as herded on the Red River / Mekong, ~3 m long |
 | `duck_herder` | 1.1×3.0×0.5 | 2384 | A | người chăn vịt: a man in a nón lá with a 3 m bamboo pole and a red cloth, behind the flock; paint A = shirt, B = trousers |
-| `cat` | 0.3×0.4×0.3 | 2034 | — | mèo mướp: an orange-brown tabby cat sitting with a curled tail, ~0.3 m |
-| `cat_lying` | 0.2×0.2×0.5 | 1984 | — | mèo nằm: an orange-brown tabby cat lying with its head on its paws, ~0.45 m long |
 | `horse` | 0.5×1.6×2.0 | 2374 | — | ngựa: small northern highland horse, bay-brown with black mane and tail, saddle-less, ~1.3 m at the withers |
 | `horse_rider` | 0.8×2.3×2.0 | 2592 | — | ngựa Bắc Hà: the horse with a man in a nón lá riding astride on a red saddle cloth |
 | `dog_yellow` | 0.2×0.7×0.8 | 7999 | — | chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m |
 | `dog_black` | 0.3×0.7×0.8 | 7999 | — | chó đen: a black village dog with a lighter muzzle, ~0.55 m |
+| `buffalo_calf` | 0.5×1.0×1.4 | 7000 | — | nghé: a grey-brown buffalo calf, ~0.9 m at the withers |
 | `buffalo_graze` | 1.1×1.5×2.5 | 8999 | — | trâu gặm cỏ: a buffalo with its head down grazing, ~2.4 m |
+| `cow_calf` | 0.5×0.9×1.1 | 6999 | — | bê: a yellow calf, 0.8 m at the withers |
+| `pig` | 0.3×0.8×1.1 | 7000 | — | lợn trắng: a pink-white farm pig, 1.15 m long |
 | `cow_yellow` | 0.5×1.2×1.9 | 7999 | — | bò vàng: the small yellow-brown Vietnamese cow, 1.2 m at the hump, 1.85 m long |
+| `goat` | 0.3×0.7×1.0 | 6000 | — | dê cỏ: a brown goat with a black back stripe and beard, ~0.6 m at the withers |
+| `cat` | 0.3×0.4×0.5 | 8999 | — | mèo mướp: a grey-brown tabby sitting with its tail round it, 0.4 m high |
+| `cat_lying` | 0.2×0.3×0.7 | 9000 | — | mèo nằm: a grey-brown tabby lying with its paws ahead, 0.7 m with the tail |
+| `buffalo_rider` | 1.2×2.4×2.9 | 8000 | — | cưỡi trâu: a small boy in a brown shirt and nón lá on a grey buffalo |
+| `pig_black` | 0.3×0.6×0.9 | 7000 | — | lợn đen (ỉ / Mường Khương type): a black pig with white feet, 0.9 m long |
+| `goat_herd` | 1.7×0.7×2.4 | 8800 | — | đàn dê cỏ: four goats and a kid in brown, black and pale coats |
+| `chicken_flock` | 1.1×0.6×0.8 | 7203 | — | gà mẹ con: a hen with five chicks and a rooster |
+| `duck_flock` | 2.8×0.5×2.7 | 9900 | — | đàn vịt cỏ: nine ducks, brown and white, in a loose V, ~2.7 m |
 
 ### `boats` — boats.glb.gz, 241.8 kB (5 assets)
 
@@ -906,7 +906,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `veh_boxtruck` | 2.1×3.0×6.9 | 3124 | A | box truck; paint A = cab |
 | `veh_container` | 2.5×3.9×15.0 | 4362 | A+B | container truck; paint A = cab, paint B = the container |
 
-### `vehicles2` — vehicles2.glb.gz, 1506.3 kB (19 assets)
+### `vehicles2` — vehicles2.glb.gz, 1578.7 kB (19 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -927,8 +927,8 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `boat_fastferry` | 10.2×9.3×40.4 | 640 | A | tàu cao tốc: a 40 m high-speed passenger catamaran to the islands; paint A = hulls and band |
 | `cable_gondola` | 1.8×3.7×2.0 | 620 | A | cable-car gondola: an 8-seat cabin with a wraparound glass band under a curved hanger and a detachable grip (origin = the cable); paint A = cabin |
 | `cable_tram` | 4.0×5.7×6.5 | 388 | A | aerial tramway car (large cabin under a wheeled carriage; origin = the cable); paint A = cabin |
-| `horse_pack` | 1.3×1.8×2.1 | 818 | — | ngựa thồ: a small brown mountain pack horse with a basket each side, ~2 m |
 | `boat_pha` | 8.0×10.9×30.0 | 16000 | — | phà: a 30 m steel river car ferry, ramps hinged at both ends, side railings, a raised wheelhouse and passenger shelter on one side, cars, a minibus and motorbikes on deck; paint A = hull |
+| `horse_pack` | 1.1×1.5×2.0 | 8000 | — | ngựa thồ: a small bay mountain horse with a basket of maize each side of a wooden pack saddle, 2 m |
 
 ### `vehicles3` — vehicles3.glb.gz, 867.8 kB (10 assets)
 
@@ -966,7 +966,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `veh_tractor` | 1.7×1.9×4.1 | 1472 | A+B | máy cày tay kéo rơ moóc (trâu sắt): a two-wheel walking tractor pulling a small wooden trailer with straw and sacks, the farmer in a nón lá seated at its front holding the handlebars; paint A = engine, paint B = farmer |
 | `veh_tractor_field` | 1.1×1.8×3.5 | 1212 | A+B | máy cày tay ngoài ruộng: the walking tractor on iron paddy cage wheels, a plough under the handlebars, the farmer in a nón lá walking behind; paint A = engine, paint B = farmer's shirt |
 
-### `wild` — wild.glb.gz, 1393.7 kB (34 assets)
+### `wild` — wild.glb.gz, 1671.0 kB (34 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -984,14 +984,6 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `wild_dugong` | 1.4×0.7×2.8 | 1886 | — | Bò biển: grey dugong resting on the seagrass, fluked tail, 2.7 m |
 | `wild_ca_linh` | 0.1×0.1×0.2 | 1546 | — | Cá linh: one 16 cm silver mud carp at y 0.2, dark tail spot |
 | `wild_fishes` | 0.6×0.1×0.7 | 3488 | — | Đàn cá linh: a shoal of 8 cá linh at y≈0.2 in shallow flood water, ~0.8 m across |
-| `wild_rs_douc` | 0.5×1.0×0.8 | 2000 | — | Chà vá chân nâu: grey douc, maroon shins, white forearms, golden face, on a stump |
-| `wild_bs_douc` | 0.5×0.8×0.7 | 2048 | — | Chà vá chân đen: grey back, black limbs, blue face with yellow eye-rings, on a stump |
-| `wild_delacour_langur` | 0.6×1.0×0.8 | 2270 | — | Voọc mông trắng: black langur with white 'shorts', pointed crest, on limestone |
-| `wild_catba_langur` | 0.6×0.9×0.8 | 2268 | — | Voọc Cát Bà: dark brown langur, golden-white head and shoulders, on limestone |
-| `wild_hatinh_langur` | 0.6×0.9×0.8 | 2322 | — | Voọc Hà Tĩnh: black langur, white cheek band past the ears to the neck, on limestone |
-| `wild_snub_monkey` | 0.5×0.9×0.8 | 1982 | — | Voọc mũi hếch: black back, cream front, blue face, pink lips, on a stump |
-| `wild_gibbon` | 1.0×1.2×0.2 | 2122 | — | Vượn đen má vàng: black male gibbon, golden cheeks, upright with long arms raised, 0.8 m |
-| `wild_macaque` | 0.2×0.5×1.0 | 2122 | — | Khỉ đuôi dài: grey-brown macaque on all fours, long arched tail, 0.45 m body |
 | `wild_gaur` | 0.8×1.8×2.6 | 2582 | — | Bò tót: dark brown gaur, white stockings, dorsal ridge, pale brow, curved horns, 1.85 m |
 | `wild_saola` | 0.3×1.2×1.6 | 2264 | — | Sao la: chocolate-brown forest bovid, long straight parallel horns, white face marks, 0.84 m |
 | `wild_otter` | 0.2×0.3×1.2 | 1954 | — | Rái cá lông mũi: dark brown otter, white chin and throat, on a riverbank, 1.1 m |
@@ -1004,6 +996,14 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `wild_reef_fish` | 0.8×0.5×1.0 | 3300 | — | Đàn cá rạn san hô: 9 colourful reef fish at y≈0.3 (clear water), ~1 m across |
 | `wild_fish_river` | 0.7×0.3×1.3 | 2208 | — | Cá sông: 3 larger river fish (carp / pangasius-like, 0.4-0.6 m) at y≈0.2 |
 | `wild_elephant` | 1.6×2.7×3.7 | 12000 | — | Voi châu Á: grey Asian elephant, twin-domed head, small ears, short tusks, 2.75 m |
+| `wild_macaque` | 0.3×0.6×1.0 | 8000 | — | Khỉ đuôi dài: a grey-brown long-tailed macaque on all fours, 0.96 m with the tail |
+| `wild_bs_douc` | 0.6×0.6×0.8 | 6999 | — | Chà vá chân đen: grey body, dark forearms, black legs, blue-grey face, sitting |
+| `wild_catba_langur` | 0.3×0.6×0.8 | 7000 | — | Voọc Cát Bà: dark brown langur, golden head and shoulders, sitting |
+| `wild_snub_monkey` | 0.4×0.6×0.8 | 6999 | — | Voọc mũi hếch: black back, cream front, orange throat, blue-grey face, sitting |
+| `wild_gibbon` | 0.7×0.6×0.4 | 6999 | — | Vượn đen má vàng: a female (golden, black crown and face; the male is black), sitting, 0.6 m |
+| `wild_rs_douc` | 0.6×0.6×0.8 | 6999 | — | Chà vá chân nâu: grey body, maroon shins, white forearms, golden face, sitting |
+| `wild_delacour_langur` | 0.3×0.6×0.8 | 7000 | — | Voọc mông trắng: black langur with white 'shorts', grey cheeks, pointed crest, sitting |
+| `wild_hatinh_langur` | 0.3×0.6×0.8 | 7000 | — | Voọc Hà Tĩnh: black langur with a white band across the cheek, sitting |
 
 ### `work2` — work2.glb.gz, 807.4 kB (15 assets)
 

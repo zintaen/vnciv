@@ -1085,7 +1085,7 @@
   "boat_fastferry": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 20.973,
    "lods": [
     {
@@ -1093,7 +1093,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 640,
      "verts": 751,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
@@ -1101,7 +1101,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 320,
      "verts": 425,
-     "bytes": 987095,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
@@ -1109,7 +1109,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 144,
      "verts": 254,
-     "bytes": 533761,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
@@ -1117,7 +1117,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 132,
      "verts": 236,
-     "bytes": 271762,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -1285,7 +1285,7 @@
   "boat_ghebau": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 9.913,
    "lods": [
     {
@@ -1293,7 +1293,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 888,
      "verts": 1308,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
@@ -1301,7 +1301,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 444,
      "verts": 806,
-     "bytes": 987095,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
@@ -1309,7 +1309,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 408,
      "verts": 734,
-     "bytes": 533761,
+     "bytes": 502028,
      "screen": 0.04
     }
    ]
@@ -1461,7 +1461,7 @@
   "boat_pha": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 15.366,
    "lods": [
     {
@@ -1469,7 +1469,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 16000,
      "verts": 19888,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
@@ -1477,7 +1477,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 7999,
      "verts": 11227,
-     "bytes": 987095,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
@@ -1485,7 +1485,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 3199,
      "verts": 5049,
-     "bytes": 533761,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
@@ -1493,7 +1493,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 1175,
      "verts": 2273,
-     "bytes": 271762,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -1829,7 +1829,7 @@
      "file": "animals.glb.gz",
      "tris": 11999,
      "verts": 5985,
-     "bytes": 339718,
+     "bytes": 410726,
      "screen": 0.25
     },
     {
@@ -1837,7 +1837,7 @@
      "file": "lod/animals-l1.glb.gz",
      "tris": 5999,
      "verts": 3841,
-     "bytes": 171644,
+     "bytes": 242343,
      "screen": 0.1
     },
     {
@@ -1845,7 +1845,7 @@
      "file": "lod/animals-l2.glb.gz",
      "tris": 2399,
      "verts": 1887,
-     "bytes": 77438,
+     "bytes": 118128,
      "screen": 0.04
     },
     {
@@ -1853,7 +1853,7 @@
      "file": "lod/animals-l3.glb.gz",
      "tris": 719,
      "verts": 866,
-     "bytes": 29182,
+     "bytes": 30266,
      "screen": 0
     }
    ]
@@ -1862,38 +1862,38 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.687,
+   "radius": 0.77,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 2102,
-     "verts": 3910,
-     "bytes": 980006,
+     "tris": 7000,
+     "verts": 3504,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 1050,
-     "verts": 1157,
-     "bytes": 462461,
+     "tris": 3498,
+     "verts": 1964,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 420,
-     "verts": 426,
-     "bytes": 208534,
+     "tris": 1400,
+     "verts": 969,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals2-l3.glb.gz",
-     "tris": 126,
-     "verts": 169,
-     "bytes": 78674,
+     "tris": 420,
+     "verts": 420,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -1909,7 +1909,7 @@
      "file": "animals2.glb.gz",
      "tris": 8999,
      "verts": 4485,
-     "bytes": 980006,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
@@ -1917,7 +1917,7 @@
      "file": "lod/animals2-l1.glb.gz",
      "tris": 4499,
      "verts": 3102,
-     "bytes": 462461,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
@@ -1925,7 +1925,7 @@
      "file": "lod/animals2-l2.glb.gz",
      "tris": 1799,
      "verts": 1566,
-     "bytes": 208534,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
@@ -1933,7 +1933,7 @@
      "file": "lod/animals2-l3.glb.gz",
      "tris": 539,
      "verts": 746,
-     "bytes": 78674,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -1942,38 +1942,38 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.78,
+   "radius": 1.756,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 2716,
-     "verts": 4530,
-     "bytes": 980006,
+     "tris": 8000,
+     "verts": 4000,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 1358,
-     "verts": 1594,
-     "bytes": 462461,
+     "tris": 4000,
+     "verts": 2421,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 542,
-     "verts": 720,
-     "bytes": 208534,
+     "tris": 1600,
+     "verts": 1343,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals2-l3.glb.gz",
-     "tris": 162,
-     "verts": 279,
-     "bytes": 78674,
+     "tris": 480,
+     "verts": 582,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -1981,7 +1981,7 @@
   "cable_gondola": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 2.121,
    "lods": [
     {
@@ -1989,7 +1989,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 620,
      "verts": 625,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
@@ -1997,7 +1997,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 310,
      "verts": 474,
-     "bytes": 987095,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
@@ -2005,7 +2005,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 180,
      "verts": 246,
-     "bytes": 533761,
+     "bytes": 502028,
      "screen": 0.04
     }
    ]
@@ -2013,7 +2013,7 @@
   "cable_tram": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 4.574,
    "lods": [
     {
@@ -2021,7 +2021,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 388,
      "verts": 429,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
@@ -2029,7 +2029,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 194,
      "verts": 341,
-     "bytes": 987095,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
@@ -2037,7 +2037,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 132,
      "verts": 232,
-     "bytes": 533761,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
@@ -2045,7 +2045,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 84,
      "verts": 136,
-     "bytes": 271762,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -2118,38 +2118,38 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.218,
+   "radius": 0.322,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 2034,
-     "verts": 4597,
-     "bytes": 980006,
+     "tris": 8999,
+     "verts": 4287,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 1016,
-     "verts": 1527,
-     "bytes": 462461,
+     "tris": 4499,
+     "verts": 3872,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 406,
-     "verts": 666,
-     "bytes": 208534,
+     "tris": 1798,
+     "verts": 2486,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals2-l3.glb.gz",
-     "tris": 122,
-     "verts": 267,
-     "bytes": 78674,
+     "tris": 1192,
+     "verts": 2071,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -2158,38 +2158,38 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.246,
+   "radius": 0.386,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 1984,
-     "verts": 4232,
-     "bytes": 980006,
+     "tris": 9000,
+     "verts": 4426,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 992,
-     "verts": 1099,
-     "bytes": 462461,
+     "tris": 4500,
+     "verts": 3046,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 396,
-     "verts": 497,
-     "bytes": 208534,
+     "tris": 1800,
+     "verts": 1619,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals2-l3.glb.gz",
-     "tris": 118,
-     "verts": 194,
-     "bytes": 78674,
+     "tris": 540,
+     "verts": 891,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -2387,39 +2387,31 @@
    "pack": "animals",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.376,
+   "radius": 0.371,
    "lods": [
     {
      "level": 0,
      "file": "animals.glb.gz",
-     "tris": 1950,
-     "verts": 4151,
-     "bytes": 339718,
+     "tris": 7000,
+     "verts": 3180,
+     "bytes": 410726,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals-l1.glb.gz",
-     "tris": 974,
-     "verts": 1066,
-     "bytes": 171644,
+     "tris": 3498,
+     "verts": 5044,
+     "bytes": 242343,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals-l2.glb.gz",
-     "tris": 390,
-     "verts": 497,
-     "bytes": 77438,
+     "tris": 1998,
+     "verts": 3645,
+     "bytes": 118128,
      "screen": 0.04
-    },
-    {
-     "level": 3,
-     "file": "lod/animals-l3.glb.gz",
-     "tris": 132,
-     "verts": 254,
-     "bytes": 29182,
-     "screen": 0
     }
    ]
   },
@@ -2427,39 +2419,31 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.733,
+   "radius": 0.649,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 2264,
-     "verts": 3904,
-     "bytes": 980006,
+     "tris": 7203,
+     "verts": 3210,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 1132,
-     "verts": 1002,
-     "bytes": 462461,
+     "tris": 3601,
+     "verts": 5758,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 452,
-     "verts": 526,
-     "bytes": 208534,
+     "tris": 2505,
+     "verts": 4723,
+     "bytes": 393949,
      "screen": 0.04
-    },
-    {
-     "level": 3,
-     "file": "lod/animals2-l3.glb.gz",
-     "tris": 144,
-     "verts": 246,
-     "bytes": 78674,
-     "screen": 0
     }
    ]
   },
@@ -3139,38 +3123,38 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.506,
+   "radius": 0.644,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 2102,
-     "verts": 4767,
-     "bytes": 980006,
+     "tris": 6999,
+     "verts": 3502,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 1050,
-     "verts": 1311,
-     "bytes": 462461,
+     "tris": 3499,
+     "verts": 1883,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 420,
-     "verts": 535,
-     "bytes": 208534,
+     "tris": 1399,
+     "verts": 938,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals2-l3.glb.gz",
-     "tris": 126,
-     "verts": 199,
-     "bytes": 78674,
+     "tris": 419,
+     "verts": 464,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -3186,7 +3170,7 @@
      "file": "animals2.glb.gz",
      "tris": 7999,
      "verts": 4002,
-     "bytes": 980006,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
@@ -3194,7 +3178,7 @@
      "file": "lod/animals2-l1.glb.gz",
      "tris": 3999,
      "verts": 2361,
-     "bytes": 462461,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
@@ -3202,7 +3186,7 @@
      "file": "lod/animals2-l2.glb.gz",
      "tris": 1599,
      "verts": 1188,
-     "bytes": 208534,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
@@ -3210,7 +3194,7 @@
      "file": "lod/animals2-l3.glb.gz",
      "tris": 479,
      "verts": 487,
-     "bytes": 78674,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -3678,7 +3662,7 @@
      "file": "animals.glb.gz",
      "tris": 9999,
      "verts": 4945,
-     "bytes": 339718,
+     "bytes": 410726,
      "screen": 0.25
     },
     {
@@ -3686,7 +3670,7 @@
      "file": "lod/animals-l1.glb.gz",
      "tris": 4999,
      "verts": 3536,
-     "bytes": 171644,
+     "bytes": 242343,
      "screen": 0.1
     },
     {
@@ -3694,7 +3678,7 @@
      "file": "lod/animals-l2.glb.gz",
      "tris": 1999,
      "verts": 1967,
-     "bytes": 77438,
+     "bytes": 118128,
      "screen": 0.04
     },
     {
@@ -3702,7 +3686,7 @@
      "file": "lod/animals-l3.glb.gz",
      "tris": 599,
      "verts": 984,
-     "bytes": 29182,
+     "bytes": 30266,
      "screen": 0
     }
    ]
@@ -3718,7 +3702,7 @@
      "file": "animals2.glb.gz",
      "tris": 7999,
      "verts": 3945,
-     "bytes": 980006,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
@@ -3726,7 +3710,7 @@
      "file": "lod/animals2-l1.glb.gz",
      "tris": 3999,
      "verts": 2955,
-     "bytes": 462461,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
@@ -3734,7 +3718,7 @@
      "file": "lod/animals2-l2.glb.gz",
      "tris": 1599,
      "verts": 1696,
-     "bytes": 208534,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
@@ -3742,7 +3726,7 @@
      "file": "lod/animals2-l3.glb.gz",
      "tris": 479,
      "verts": 851,
-     "bytes": 78674,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -3758,7 +3742,7 @@
      "file": "animals2.glb.gz",
      "tris": 7999,
      "verts": 3945,
-     "bytes": 980006,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
@@ -3766,7 +3750,7 @@
      "file": "lod/animals2-l1.glb.gz",
      "tris": 3999,
      "verts": 2964,
-     "bytes": 462461,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
@@ -3774,7 +3758,7 @@
      "file": "lod/animals2-l2.glb.gz",
      "tris": 1599,
      "verts": 1697,
-     "bytes": 208534,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
@@ -3782,7 +3766,7 @@
      "file": "lod/animals2-l3.glb.gz",
      "tris": 479,
      "verts": 820,
-     "bytes": 78674,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -3831,38 +3815,38 @@
    "pack": "animals",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.35,
+   "radius": 0.316,
    "lods": [
     {
      "level": 0,
      "file": "animals.glb.gz",
-     "tris": 1744,
-     "verts": 4072,
-     "bytes": 339718,
+     "tris": 7000,
+     "verts": 3500,
+     "bytes": 410726,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals-l1.glb.gz",
-     "tris": 872,
-     "verts": 1154,
-     "bytes": 171644,
+     "tris": 3500,
+     "verts": 2117,
+     "bytes": 242343,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals-l2.glb.gz",
-     "tris": 348,
-     "verts": 470,
-     "bytes": 77438,
+     "tris": 1400,
+     "verts": 1015,
+     "bytes": 118128,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals-l3.glb.gz",
-     "tris": 104,
-     "verts": 178,
-     "bytes": 29182,
+     "tris": 420,
+     "verts": 388,
+     "bytes": 30266,
      "screen": 0
     }
    ]
@@ -3871,38 +3855,38 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.743,
+   "radius": 1.606,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 2502,
-     "verts": 6132,
-     "bytes": 980006,
+     "tris": 9900,
+     "verts": 4950,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 1250,
-     "verts": 1798,
-     "bytes": 462461,
+     "tris": 4950,
+     "verts": 4262,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 500,
-     "verts": 755,
-     "bytes": 208534,
+     "tris": 1980,
+     "verts": 1938,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals2-l3.glb.gz",
-     "tris": 150,
-     "verts": 375,
-     "bytes": 78674,
+     "tris": 594,
+     "verts": 946,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -3918,7 +3902,7 @@
      "file": "animals2.glb.gz",
      "tris": 2384,
      "verts": 2627,
-     "bytes": 980006,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
@@ -3926,7 +3910,7 @@
      "file": "lod/animals2-l1.glb.gz",
      "tris": 1191,
      "verts": 2018,
-     "bytes": 462461,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
@@ -3934,7 +3918,7 @@
      "file": "lod/animals2-l2.glb.gz",
      "tris": 648,
      "verts": 1223,
-     "bytes": 208534,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
@@ -3942,7 +3926,7 @@
      "file": "lod/animals2-l3.glb.gz",
      "tris": 384,
      "verts": 706,
-     "bytes": 78674,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -3958,7 +3942,7 @@
      "file": "animals.glb.gz",
      "tris": 1678,
      "verts": 3146,
-     "bytes": 339718,
+     "bytes": 410726,
      "screen": 0.25
     },
     {
@@ -3966,7 +3950,7 @@
      "file": "lod/animals-l1.glb.gz",
      "tris": 838,
      "verts": 969,
-     "bytes": 171644,
+     "bytes": 242343,
      "screen": 0.1
     },
     {
@@ -3974,7 +3958,7 @@
      "file": "lod/animals-l2.glb.gz",
      "tris": 334,
      "verts": 354,
-     "bytes": 77438,
+     "bytes": 118128,
      "screen": 0.04
     },
     {
@@ -3982,7 +3966,7 @@
      "file": "lod/animals-l3.glb.gz",
      "tris": 100,
      "verts": 142,
-     "bytes": 29182,
+     "bytes": 30266,
      "screen": 0
     }
    ]
@@ -4587,38 +4571,38 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.489,
+   "radius": 0.541,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 2012,
-     "verts": 3834,
-     "bytes": 980006,
+     "tris": 6000,
+     "verts": 3000,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 1006,
-     "verts": 1086,
-     "bytes": 462461,
+     "tris": 3000,
+     "verts": 1894,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 402,
-     "verts": 385,
-     "bytes": 208534,
+     "tris": 1200,
+     "verts": 995,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals2-l3.glb.gz",
-     "tris": 120,
-     "verts": 177,
-     "bytes": 78674,
+     "tris": 360,
+     "verts": 444,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -4627,38 +4611,38 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.192,
+   "radius": 1.251,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 1604,
-     "verts": 3700,
-     "bytes": 980006,
+     "tris": 8800,
+     "verts": 4400,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 802,
-     "verts": 1469,
-     "bytes": 462461,
+     "tris": 4400,
+     "verts": 4127,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 320,
-     "verts": 584,
-     "bytes": 208534,
+     "tris": 1760,
+     "verts": 2159,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals2-l3.glb.gz",
-     "tris": 96,
-     "verts": 253,
-     "bytes": 78674,
+     "tris": 528,
+     "verts": 875,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -4746,7 +4730,7 @@
      "file": "animals2.glb.gz",
      "tris": 2374,
      "verts": 4786,
-     "bytes": 980006,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
@@ -4754,7 +4738,7 @@
      "file": "lod/animals2-l1.glb.gz",
      "tris": 1186,
      "verts": 1435,
-     "bytes": 462461,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
@@ -4762,7 +4746,7 @@
      "file": "lod/animals2-l2.glb.gz",
      "tris": 474,
      "verts": 544,
-     "bytes": 208534,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
@@ -4770,7 +4754,7 @@
      "file": "lod/animals2-l3.glb.gz",
      "tris": 142,
      "verts": 227,
-     "bytes": 78674,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -4778,39 +4762,39 @@
   "horse_pack": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
-   "radius": 1.32,
+   "class": "prop",
+   "radius": 1.132,
    "lods": [
     {
      "level": 0,
      "file": "vehicles2.glb.gz",
-     "tris": 818,
-     "verts": 804,
-     "bytes": 1542466,
+     "tris": 8000,
+     "verts": 3968,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 408,
-     "verts": 577,
-     "bytes": 987095,
+     "tris": 4000,
+     "verts": 3955,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 252,
-     "verts": 453,
-     "bytes": 533761,
+     "tris": 1600,
+     "verts": 1914,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 204,
-     "verts": 376,
-     "bytes": 271762,
+     "tris": 480,
+     "verts": 786,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -4826,7 +4810,7 @@
      "file": "animals2.glb.gz",
      "tris": 2592,
      "verts": 4896,
-     "bytes": 980006,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
@@ -4834,7 +4818,7 @@
      "file": "lod/animals2-l1.glb.gz",
      "tris": 1296,
      "verts": 1669,
-     "bytes": 462461,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
@@ -4842,7 +4826,7 @@
      "file": "lod/animals2-l2.glb.gz",
      "tris": 518,
      "verts": 741,
-     "bytes": 208534,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
@@ -4850,7 +4834,7 @@
      "file": "lod/animals2-l3.glb.gz",
      "tris": 154,
      "verts": 320,
-     "bytes": 78674,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -9119,38 +9103,38 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.54,
+   "radius": 0.628,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 2128,
-     "verts": 4868,
-     "bytes": 980006,
+     "tris": 7000,
+     "verts": 3500,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 1064,
-     "verts": 1262,
-     "bytes": 462461,
+     "tris": 3500,
+     "verts": 2036,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 424,
-     "verts": 497,
-     "bytes": 208534,
+     "tris": 1400,
+     "verts": 1090,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals2-l3.glb.gz",
-     "tris": 126,
-     "verts": 194,
-     "bytes": 78674,
+     "tris": 420,
+     "verts": 484,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -9159,38 +9143,38 @@
    "pack": "animals2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.445,
+   "radius": 0.473,
    "lods": [
     {
      "level": 0,
      "file": "animals2.glb.gz",
-     "tris": 2090,
-     "verts": 3311,
-     "bytes": 980006,
+     "tris": 7000,
+     "verts": 3481,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/animals2-l1.glb.gz",
-     "tris": 1044,
-     "verts": 956,
-     "bytes": 462461,
+     "tris": 3499,
+     "verts": 2898,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/animals2-l2.glb.gz",
-     "tris": 418,
-     "verts": 420,
-     "bytes": 208534,
+     "tris": 1399,
+     "verts": 1303,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/animals2-l3.glb.gz",
-     "tris": 124,
-     "verts": 184,
-     "bytes": 78674,
+     "tris": 419,
+     "verts": 552,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -9206,7 +9190,7 @@
      "file": "animals2.glb.gz",
      "tris": 2898,
      "verts": 6356,
-     "bytes": 980006,
+     "bytes": 1437696,
      "screen": 0.25
     },
     {
@@ -9214,7 +9198,7 @@
      "file": "lod/animals2-l1.glb.gz",
      "tris": 1448,
      "verts": 2188,
-     "bytes": 462461,
+     "bytes": 829552,
      "screen": 0.1
     },
     {
@@ -9222,7 +9206,7 @@
      "file": "lod/animals2-l2.glb.gz",
      "tris": 578,
      "verts": 885,
-     "bytes": 208534,
+     "bytes": 393949,
      "screen": 0.04
     },
     {
@@ -9230,7 +9214,7 @@
      "file": "lod/animals2-l3.glb.gz",
      "tris": 172,
      "verts": 355,
-     "bytes": 78674,
+     "bytes": 137003,
      "screen": 0
     }
    ]
@@ -12709,7 +12693,7 @@
   "veh_bagac": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 1.648,
    "lods": [
     {
@@ -12717,31 +12701,31 @@
      "file": "vehicles2.glb.gz",
      "tris": 7947,
      "verts": 7299,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 5525,
-     "verts": 4775,
-     "bytes": 987095,
+     "tris": 3972,
+     "verts": 7029,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 3436,
-     "verts": 2724,
-     "bytes": 533761,
+     "tris": 1589,
+     "verts": 3702,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 1917,
-     "verts": 1513,
-     "bytes": 271762,
+     "tris": 1346,
+     "verts": 3140,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -12989,7 +12973,7 @@
   "veh_brt": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 6.397,
    "lods": [
     {
@@ -12997,7 +12981,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 1180,
      "verts": 1743,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
@@ -13005,7 +12989,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 590,
      "verts": 947,
-     "bytes": 987095,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
@@ -13013,7 +12997,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 372,
      "verts": 632,
-     "bytes": 533761,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
@@ -13021,7 +13005,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 216,
      "verts": 373,
-     "bytes": 271762,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -13229,7 +13213,7 @@
   "veh_congnong": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 2.018,
    "lods": [
     {
@@ -13237,7 +13221,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 4052,
      "verts": 4451,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
@@ -13245,7 +13229,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 2026,
      "verts": 2765,
-     "bytes": 987095,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
@@ -13253,7 +13237,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 810,
      "verts": 1576,
-     "bytes": 533761,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
@@ -13261,7 +13245,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 612,
      "verts": 1314,
-     "bytes": 271762,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -13389,7 +13373,7 @@
   "veh_courier": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 1.118,
    "lods": [
     {
@@ -13397,31 +13381,31 @@
      "file": "vehicles2.glb.gz",
      "tris": 5076,
      "verts": 5922,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 3242,
-     "verts": 3646,
-     "bytes": 987095,
+     "tris": 2538,
+     "verts": 4463,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 1803,
-     "verts": 1837,
-     "bytes": 533761,
+     "tris": 1015,
+     "verts": 2333,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 865,
-     "verts": 762,
-     "bytes": 271762,
+     "tris": 592,
+     "verts": 1430,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -13709,7 +13693,7 @@
   "veh_moto_chicken": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 1.118,
    "lods": [
     {
@@ -13717,31 +13701,31 @@
      "file": "vehicles2.glb.gz",
      "tris": 7183,
      "verts": 8291,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 4871,
-     "verts": 5520,
-     "bytes": 987095,
+     "tris": 3599,
+     "verts": 5965,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 2949,
-     "verts": 3252,
-     "bytes": 533761,
+     "tris": 1572,
+     "verts": 3235,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 1584,
-     "verts": 1847,
-     "bytes": 271762,
+     "tris": 1007,
+     "verts": 2163,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -13829,7 +13813,7 @@
   "veh_moto_foam": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 1.398,
    "lods": [
     {
@@ -13837,31 +13821,31 @@
      "file": "vehicles2.glb.gz",
      "tris": 5566,
      "verts": 6638,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 3615,
-     "verts": 4201,
-     "bytes": 987095,
+     "tris": 2783,
+     "verts": 4645,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 2072,
-     "verts": 2222,
-     "bytes": 533761,
+     "tris": 1113,
+     "verts": 2419,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 1035,
-     "verts": 1044,
-     "bytes": 271762,
+     "tris": 504,
+     "verts": 1209,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -13909,7 +13893,7 @@
   "veh_moto_kumquat": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 1.411,
    "lods": [
     {
@@ -13917,31 +13901,31 @@
      "file": "vehicles2.glb.gz",
      "tris": 7737,
      "verts": 9790,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 5306,
-     "verts": 6877,
-     "bytes": 987095,
+     "tris": 7647,
+     "verts": 12774,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 3260,
-     "verts": 4258,
-     "bytes": 533761,
+     "tris": 1547,
+     "verts": 2845,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 1779,
-     "verts": 2462,
-     "bytes": 271762,
+     "tris": 464,
+     "verts": 1143,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -13949,7 +13933,7 @@
   "veh_moto_peach": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 1.525,
    "lods": [
     {
@@ -13957,31 +13941,31 @@
      "file": "vehicles2.glb.gz",
      "tris": 7632,
      "verts": 11191,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 5222,
-     "verts": 7796,
-     "bytes": 987095,
+     "tris": 3815,
+     "verts": 6293,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 3200,
-     "verts": 5043,
-     "bytes": 533761,
+     "tris": 1525,
+     "verts": 3119,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 1741,
-     "verts": 2785,
-     "bytes": 271762,
+     "tris": 457,
+     "verts": 1133,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -14109,7 +14093,7 @@
   "veh_rain_scooter": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 1.165,
    "lods": [
     {
@@ -14117,31 +14101,31 @@
      "file": "vehicles2.glb.gz",
      "tris": 5671,
      "verts": 6276,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 3699,
-     "verts": 3937,
-     "bytes": 987095,
+     "tris": 2834,
+     "verts": 4603,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 2105,
-     "verts": 2017,
-     "bytes": 533761,
+     "tris": 1134,
+     "verts": 2434,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 1059,
-     "verts": 880,
-     "bytes": 271762,
+     "tris": 554,
+     "verts": 1336,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -14149,7 +14133,7 @@
   "veh_ridehail": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 1.136,
    "lods": [
     {
@@ -14157,31 +14141,31 @@
      "file": "vehicles2.glb.gz",
      "tris": 6777,
      "verts": 7716,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 4258,
-     "verts": 4695,
-     "bytes": 987095,
+     "tris": 3387,
+     "verts": 5922,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 2311,
-     "verts": 2311,
-     "bytes": 533761,
+     "tris": 1356,
+     "verts": 3001,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 1068,
-     "verts": 967,
-     "bytes": 271762,
+     "tris": 587,
+     "verts": 1425,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -14189,7 +14173,7 @@
   "veh_schoolbus": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 4.543,
    "lods": [
     {
@@ -14197,31 +14181,31 @@
      "file": "vehicles2.glb.gz",
      "tris": 3192,
      "verts": 3229,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 2112,
-     "verts": 2114,
-     "bytes": 987095,
+     "tris": 1596,
+     "verts": 2633,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 1247,
-     "verts": 1249,
-     "bytes": 533761,
+     "tris": 708,
+     "verts": 1406,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 656,
-     "verts": 641,
-     "bytes": 271762,
+     "tris": 191,
+     "verts": 464,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -14821,7 +14805,7 @@
   "veh_xebo": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 2.249,
    "lods": [
     {
@@ -14829,7 +14813,7 @@
      "file": "vehicles2.glb.gz",
      "tris": 3302,
      "verts": 4024,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
@@ -14837,7 +14821,7 @@
      "file": "lod/vehicles2-l1.glb.gz",
      "tris": 1650,
      "verts": 2303,
-     "bytes": 987095,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
@@ -14845,7 +14829,7 @@
      "file": "lod/vehicles2-l2.glb.gz",
      "tris": 732,
      "verts": 1602,
-     "bytes": 533761,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
@@ -14853,7 +14837,7 @@
      "file": "lod/vehicles2-l3.glb.gz",
      "tris": 672,
      "verts": 1493,
-     "bytes": 271762,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -14901,7 +14885,7 @@
   "veh_xeom": {
    "pack": "vehicles2",
    "kind": "kit",
-   "class": "vehicle",
+   "class": "prop",
    "radius": 1.116,
    "lods": [
     {
@@ -14909,31 +14893,31 @@
      "file": "vehicles2.glb.gz",
      "tris": 6767,
      "verts": 7606,
-     "bytes": 1542466,
+     "bytes": 1616602,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles2-l1.glb.gz",
-     "tris": 4265,
-     "verts": 4608,
-     "bytes": 987095,
+     "tris": 3383,
+     "verts": 5686,
+     "bytes": 1084358,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles2-l2.glb.gz",
-     "tris": 2312,
-     "verts": 2255,
-     "bytes": 533761,
+     "tris": 2160,
+     "verts": 3896,
+     "bytes": 502028,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles2-l3.glb.gz",
-     "tris": 1063,
-     "verts": 1032,
-     "bytes": 271762,
+     "tris": 480,
+     "verts": 1210,
+     "bytes": 228988,
      "screen": 0
     }
    ]
@@ -17045,7 +17029,7 @@
      "file": "wild.glb.gz",
      "tris": 1664,
      "verts": 3456,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17053,7 +17037,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 832,
      "verts": 943,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17061,7 +17045,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 332,
      "verts": 349,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17069,7 +17053,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 98,
      "verts": 134,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17078,38 +17062,38 @@
    "pack": "wild",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.59,
+   "radius": 0.571,
    "lods": [
     {
      "level": 0,
      "file": "wild.glb.gz",
-     "tris": 2048,
-     "verts": 3508,
-     "bytes": 1427175,
+     "tris": 6999,
+     "verts": 3501,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/wild-l1.glb.gz",
-     "tris": 1024,
-     "verts": 1099,
-     "bytes": 612986,
+     "tris": 3499,
+     "verts": 2340,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/wild-l2.glb.gz",
-     "tris": 408,
-     "verts": 507,
-     "bytes": 239138,
+     "tris": 1399,
+     "verts": 1124,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/wild-l3.glb.gz",
-     "tris": 122,
-     "verts": 237,
-     "bytes": 90106,
+     "tris": 419,
+     "verts": 483,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17125,7 +17109,7 @@
      "file": "wild.glb.gz",
      "tris": 1546,
      "verts": 2415,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17133,7 +17117,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 772,
      "verts": 609,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17141,7 +17125,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 308,
      "verts": 250,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17149,7 +17133,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 92,
      "verts": 102,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17158,38 +17142,38 @@
    "pack": "wild",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.643,
+   "radius": 0.498,
    "lods": [
     {
      "level": 0,
      "file": "wild.glb.gz",
-     "tris": 2268,
-     "verts": 4701,
-     "bytes": 1427175,
+     "tris": 7000,
+     "verts": 3501,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/wild-l1.glb.gz",
-     "tris": 1134,
-     "verts": 1330,
-     "bytes": 612986,
+     "tris": 3500,
+     "verts": 2066,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/wild-l2.glb.gz",
-     "tris": 452,
-     "verts": 527,
-     "bytes": 239138,
+     "tris": 1400,
+     "verts": 1046,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/wild-l3.glb.gz",
-     "tris": 136,
-     "verts": 230,
-     "bytes": 90106,
+     "tris": 420,
+     "verts": 439,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17205,7 +17189,7 @@
      "file": "wild.glb.gz",
      "tris": 1762,
      "verts": 3583,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17213,7 +17197,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 880,
      "verts": 947,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17221,7 +17205,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 352,
      "verts": 326,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17229,7 +17213,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 104,
      "verts": 130,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17238,38 +17222,38 @@
    "pack": "wild",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.686,
+   "radius": 0.516,
    "lods": [
     {
      "level": 0,
      "file": "wild.glb.gz",
-     "tris": 2270,
-     "verts": 4030,
-     "bytes": 1427175,
+     "tris": 7000,
+     "verts": 3502,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/wild-l1.glb.gz",
-     "tris": 1134,
-     "verts": 1276,
-     "bytes": 612986,
+     "tris": 3500,
+     "verts": 2067,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/wild-l2.glb.gz",
-     "tris": 454,
-     "verts": 500,
-     "bytes": 239138,
+     "tris": 1400,
+     "verts": 1058,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/wild-l3.glb.gz",
-     "tris": 136,
-     "verts": 247,
-     "bytes": 90106,
+     "tris": 420,
+     "verts": 456,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17285,7 +17269,7 @@
      "file": "wild.glb.gz",
      "tris": 1886,
      "verts": 3480,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17293,7 +17277,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 942,
      "verts": 1203,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17301,7 +17285,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 376,
      "verts": 395,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17309,7 +17293,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 112,
      "verts": 114,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17325,7 +17309,7 @@
      "file": "wild.glb.gz",
      "tris": 3240,
      "verts": 6892,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17333,7 +17317,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1620,
      "verts": 3575,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17341,7 +17325,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 648,
      "verts": 1171,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17349,7 +17333,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 216,
      "verts": 485,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17365,7 +17349,7 @@
      "file": "wild.glb.gz",
      "tris": 12000,
      "verts": 5968,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17373,7 +17357,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 6000,
      "verts": 3974,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17381,7 +17365,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 2400,
      "verts": 1949,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17389,7 +17373,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 720,
      "verts": 914,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17405,7 +17389,7 @@
      "file": "wild.glb.gz",
      "tris": 2208,
      "verts": 4275,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17413,7 +17397,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1104,
      "verts": 1083,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17421,7 +17405,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 440,
      "verts": 441,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17429,7 +17413,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 132,
      "verts": 188,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17445,7 +17429,7 @@
      "file": "wild.glb.gz",
      "tris": 3488,
      "verts": 5940,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17453,7 +17437,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1744,
      "verts": 2330,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17461,7 +17445,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 696,
      "verts": 798,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17469,7 +17453,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 208,
      "verts": 359,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17485,7 +17469,7 @@
      "file": "wild.glb.gz",
      "tris": 3316,
      "verts": 6492,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17493,7 +17477,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1658,
      "verts": 3446,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17501,7 +17485,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 662,
      "verts": 1014,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17509,7 +17493,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 198,
      "verts": 362,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17525,7 +17509,7 @@
      "file": "wild.glb.gz",
      "tris": 2582,
      "verts": 4171,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17533,7 +17517,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1290,
      "verts": 1293,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17541,7 +17525,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 516,
      "verts": 566,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17549,7 +17533,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 154,
      "verts": 229,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17558,38 +17542,38 @@
    "pack": "wild",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.803,
+   "radius": 0.479,
    "lods": [
     {
      "level": 0,
      "file": "wild.glb.gz",
-     "tris": 2122,
-     "verts": 2935,
-     "bytes": 1427175,
+     "tris": 6999,
+     "verts": 3503,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/wild-l1.glb.gz",
-     "tris": 1060,
-     "verts": 893,
-     "bytes": 612986,
+     "tris": 3499,
+     "verts": 2143,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/wild-l2.glb.gz",
-     "tris": 424,
-     "verts": 409,
-     "bytes": 239138,
+     "tris": 1399,
+     "verts": 989,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/wild-l3.glb.gz",
-     "tris": 126,
-     "verts": 195,
-     "bytes": 90106,
+     "tris": 419,
+     "verts": 399,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17605,7 +17589,7 @@
      "file": "wild.glb.gz",
      "tris": 1972,
      "verts": 4203,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17613,7 +17597,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 986,
      "verts": 1406,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17621,7 +17605,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 394,
      "verts": 515,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17629,7 +17613,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 118,
      "verts": 193,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17638,38 +17622,38 @@
    "pack": "wild",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.662,
+   "radius": 0.516,
    "lods": [
     {
      "level": 0,
      "file": "wild.glb.gz",
-     "tris": 2322,
-     "verts": 3634,
-     "bytes": 1427175,
+     "tris": 7000,
+     "verts": 3502,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/wild-l1.glb.gz",
-     "tris": 1160,
-     "verts": 1064,
-     "bytes": 612986,
+     "tris": 3500,
+     "verts": 2067,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/wild-l2.glb.gz",
-     "tris": 464,
-     "verts": 454,
-     "bytes": 239138,
+     "tris": 1400,
+     "verts": 1058,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/wild-l3.glb.gz",
-     "tris": 138,
-     "verts": 230,
-     "bytes": 90106,
+     "tris": 420,
+     "verts": 456,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17685,7 +17669,7 @@
      "file": "wild.glb.gz",
      "tris": 1982,
      "verts": 4287,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17693,7 +17677,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 990,
      "verts": 1430,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17701,7 +17685,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 396,
      "verts": 510,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17709,7 +17693,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 118,
      "verts": 205,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17725,7 +17709,7 @@
      "file": "wild.glb.gz",
      "tris": 1832,
      "verts": 3708,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17733,7 +17717,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 916,
      "verts": 1219,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17741,7 +17725,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 366,
      "verts": 451,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17749,7 +17733,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 108,
      "verts": 187,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17765,7 +17749,7 @@
      "file": "wild.glb.gz",
      "tris": 1760,
      "verts": 3357,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17773,7 +17757,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 880,
      "verts": 1054,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17781,7 +17765,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 352,
      "verts": 428,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17789,7 +17773,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 104,
      "verts": 174,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17805,7 +17789,7 @@
      "file": "wild.glb.gz",
      "tris": 1738,
      "verts": 2813,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17813,7 +17797,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 868,
      "verts": 807,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17821,7 +17805,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 346,
      "verts": 298,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17829,7 +17813,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 104,
      "verts": 118,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17838,38 +17822,38 @@
    "pack": "wild",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.506,
+   "radius": 0.555,
    "lods": [
     {
      "level": 0,
      "file": "wild.glb.gz",
-     "tris": 2122,
-     "verts": 4894,
-     "bytes": 1427175,
+     "tris": 8000,
+     "verts": 4002,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/wild-l1.glb.gz",
-     "tris": 1060,
-     "verts": 1278,
-     "bytes": 612986,
+     "tris": 4000,
+     "verts": 2431,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/wild-l2.glb.gz",
-     "tris": 424,
-     "verts": 455,
-     "bytes": 239138,
+     "tris": 1600,
+     "verts": 1274,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/wild-l3.glb.gz",
-     "tris": 126,
-     "verts": 221,
-     "bytes": 90106,
+     "tris": 480,
+     "verts": 546,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17885,7 +17869,7 @@
      "file": "wild.glb.gz",
      "tris": 1640,
      "verts": 3380,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17893,7 +17877,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 820,
      "verts": 893,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17901,7 +17885,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 328,
      "verts": 316,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17909,7 +17893,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 98,
      "verts": 99,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17925,7 +17909,7 @@
      "file": "wild.glb.gz",
      "tris": 1954,
      "verts": 3435,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17933,7 +17917,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 976,
      "verts": 1035,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17941,7 +17925,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 390,
      "verts": 305,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17949,7 +17933,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 116,
      "verts": 160,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -17965,7 +17949,7 @@
      "file": "wild.glb.gz",
      "tris": 2070,
      "verts": 4394,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -17973,7 +17957,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1034,
      "verts": 1344,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -17981,7 +17965,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 414,
      "verts": 498,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -17989,7 +17973,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 124,
      "verts": 183,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -18005,7 +17989,7 @@
      "file": "wild.glb.gz",
      "tris": 3300,
      "verts": 6556,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -18013,7 +17997,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1650,
      "verts": 3055,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -18021,7 +18005,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 660,
      "verts": 1088,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -18029,7 +18013,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 216,
      "verts": 423,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -18038,38 +18022,38 @@
    "pack": "wild",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.668,
+   "radius": 0.571,
    "lods": [
     {
      "level": 0,
      "file": "wild.glb.gz",
-     "tris": 2000,
-     "verts": 4534,
-     "bytes": 1427175,
+     "tris": 6999,
+     "verts": 3501,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/wild-l1.glb.gz",
-     "tris": 1000,
-     "verts": 1515,
-     "bytes": 612986,
+     "tris": 3499,
+     "verts": 2340,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/wild-l2.glb.gz",
-     "tris": 400,
-     "verts": 661,
-     "bytes": 239138,
+     "tris": 1399,
+     "verts": 1124,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/wild-l3.glb.gz",
-     "tris": 120,
-     "verts": 288,
-     "bytes": 90106,
+     "tris": 419,
+     "verts": 483,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -18085,7 +18069,7 @@
      "file": "wild.glb.gz",
      "tris": 2264,
      "verts": 4208,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -18093,7 +18077,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1132,
      "verts": 1281,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -18101,7 +18085,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 452,
      "verts": 495,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -18109,7 +18093,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 134,
      "verts": 195,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -18125,7 +18109,7 @@
      "file": "wild.glb.gz",
      "tris": 1742,
      "verts": 3701,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -18133,7 +18117,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 870,
      "verts": 1082,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -18141,7 +18125,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 348,
      "verts": 350,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -18149,7 +18133,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 104,
      "verts": 157,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -18165,7 +18149,7 @@
      "file": "wild.glb.gz",
      "tris": 1664,
      "verts": 3356,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -18173,7 +18157,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 832,
      "verts": 890,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -18181,7 +18165,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 332,
      "verts": 304,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -18189,7 +18173,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 98,
      "verts": 95,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -18205,7 +18189,7 @@
      "file": "wild.glb.gz",
      "tris": 2416,
      "verts": 4894,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -18213,7 +18197,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1208,
      "verts": 1536,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -18221,7 +18205,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 482,
      "verts": 479,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -18229,7 +18213,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 144,
      "verts": 200,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -18238,38 +18222,38 @@
    "pack": "wild",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.644,
+   "radius": 0.534,
    "lods": [
     {
      "level": 0,
      "file": "wild.glb.gz",
-     "tris": 1982,
-     "verts": 3922,
-     "bytes": 1427175,
+     "tris": 6999,
+     "verts": 3497,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/wild-l1.glb.gz",
-     "tris": 990,
-     "verts": 1415,
-     "bytes": 612986,
+     "tris": 3499,
+     "verts": 2088,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/wild-l2.glb.gz",
-     "tris": 396,
-     "verts": 617,
-     "bytes": 239138,
+     "tris": 1399,
+     "verts": 1091,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/wild-l3.glb.gz",
-     "tris": 118,
-     "verts": 264,
-     "bytes": 90106,
+     "tris": 419,
+     "verts": 492,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -18285,7 +18269,7 @@
      "file": "wild.glb.gz",
      "tris": 1752,
      "verts": 3430,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -18293,7 +18277,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 876,
      "verts": 1098,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -18301,7 +18285,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 350,
      "verts": 407,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -18309,7 +18293,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 104,
      "verts": 161,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -18325,7 +18309,7 @@
      "file": "wild.glb.gz",
      "tris": 2856,
      "verts": 5744,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -18333,7 +18317,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1428,
      "verts": 1498,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -18341,7 +18325,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 192,
      "verts": 312,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     },
     {
@@ -18349,7 +18333,7 @@
      "file": "lod/wild-l3.glb.gz",
      "tris": 16,
      "verts": 26,
-     "bytes": 90106,
+     "bytes": 115529,
      "screen": 0
     }
    ]
@@ -18365,7 +18349,7 @@
      "file": "wild.glb.gz",
      "tris": 3052,
      "verts": 4570,
-     "bytes": 1427175,
+     "bytes": 1711119,
      "screen": 0.25
     },
     {
@@ -18373,7 +18357,7 @@
      "file": "lod/wild-l1.glb.gz",
      "tris": 1526,
      "verts": 1448,
-     "bytes": 612986,
+     "bytes": 815100,
      "screen": 0.1
     },
     {
@@ -18381,7 +18365,7 @@
      "file": "lod/wild-l2.glb.gz",
      "tris": 20,
      "verts": 30,
-     "bytes": 239138,
+     "bytes": 315914,
      "screen": 0.04
     }
    ]

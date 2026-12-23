@@ -651,11 +651,8 @@ function onEntered(S) {
       const out = [];
       for (const npc of ld.world.npcs.values()) {
         if (npc.vitals.state !== "ok" || (npc.intent?.urgent && npc.intent.action !== "flee")) {
-          out.push({ x: npc.x, y: npc.y, v: 0, r: 0.75 });
+          out.push({ x: npc.x, y: npc.y, v: 0, r: 0.75, ...(npc.vitals.state === "ko" && { pass: true }) }); // (one lying there is gone round)
         }
-      }
-      for (const lv of ld.lingeringVehs.values()) {
-        out.push({ x: lv.st.x, y: lv.st.y, v: 0, r: (VEHICLE_SPECS[lv.st.kind]?.r || 1.2) + 0.6 });
       }
       return out;
     });

@@ -11,6 +11,7 @@
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "../../../vendor/three/three.module.js";
 import { getAsset, kitInfo, loadPack, packOf } from "../assets.js";
 import { signSpots } from "./spots.js";
+import { seeThrough } from "./materials.js";
 import { mapillarySceneSpots } from "./mapillary.js";
 import { drawQcvnSignCanvas } from "./sign_art.js";
 
@@ -79,7 +80,7 @@ const spotKey = (s) => `${s.model}|${Math.round(s.x * 100)},${Math.round(s.y * 1
 export function createSigns(core, sp, surface, scene, again, { half = Infinity, more = null, drawSignFace = null, scale = null } = {}) {
   const spots = core ? signSpots(core, sp).filter((s) => Math.abs(s.x) <= half && Math.abs(s.y) <= half) : [], R = SIGN_R, T = TEXT;
   const tex = new Map(), quadMap = new Map(), idleQuads = [], geos = new Map(), stats = { spots: spots.length, near: 0, faces: 0, tiles: 0, mapillary: 0 };
-  const backMat = new MeshLambertMaterial({ color: "#d8dde4" });
+  const backMat = seeThrough(new MeshLambertMaterial({ color: "#d8dde4" }));
   const stackGeo = (w, h) => { const k = `box|${w}x${h}`; let g = geos.get(k); if (!g) geos.set(k, (g = new BoxGeometry(w + 0.06, h + 0.05, 0.03))); return g; };
   let asked = false, instDrawFace = typeof drawSignFace === "function" ? drawSignFace : null, instVer = 0;
   const setInstanceDrawSignFace = (fn) => { instDrawFace = typeof fn === "function" ? fn : null; instVer++; };
@@ -165,7 +166,7 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
       if (!q) {
         q = idleQuads.pop();
         if (!q) {
-          const grp = new Group(), mesh = new Mesh(geoOf(1, 1), new MeshLambertMaterial({ transparent: true, alphaTest: 0.5 }));
+          const grp = new Group(), mesh = new Mesh(geoOf(1, 1), seeThrough(new MeshLambertMaterial({ transparent: true, alphaTest: 0.5 })));
           const plate = new Mesh(stackGeo(1, 0.3), backMat);
           plate.visible = false;
           grp.add(plate, mesh);

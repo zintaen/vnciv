@@ -8,7 +8,7 @@
 import { CircleGeometry, MeshBasicMaterial } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { getAsset, kitInfo, loadPack, packOf } from "../assets.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, seeThrough } from "../world/materials.js";
 
 export const R = 220, LIST_S = 0.5, CAP = 400; // m, s, heads drawn at most
 const MODEL = "traffic_light", LIT = { red: "#ff3b2f", yellow: "#ffbf1f", green: "#36e07a" };
@@ -18,13 +18,13 @@ register("scene", { id: "signals", order: 975, build(w) {
   const { C, surface, pool } = w;
   let own = [], near = [], listAt = -1e9, body = null, lens = null, asked = false, H = null;
   let camX = Infinity, camZ = Infinity, camYaw = Infinity, surfAge = 0, polesDirty = true;
-  const cachedHeads = []; // cached surface height & trig per head so stationary lights skip spatial queries
+  const cachedHeads = []; // cached surface height per head so stationary lights skip spatial queries
   const prevState = new Int8Array(CAP);
   prevState.fill(-1);
   const stats = w.signalStats = { builds: 0, skips: 0, lensUpdates: 0, heads: 0 };
   const sigPose = (hd) => {
     const yaw = H.headYaw(hd.h);
-    return { hd, x: hd.x, y: hd.y, yaw, cos: Math.cos(yaw), sin: Math.sin(yaw), z: surface(hd.x, hd.y) };
+    return { hd, x: hd.x, y: hd.y, yaw, z: surface(hd.x, hd.y) };
   };
   w.setLightGraph = (g, heads) => { // (the scene's own: its nodes inside the square, off its drawn carriageways)
     const h = C.half_m;
@@ -52,9 +52,9 @@ register("scene", { id: "signals", order: 975, build(w) {
     if (near.length && !body) {
       const a = getAsset(MODEL);
       if (!a) { if (!asked) { asked = true; const p = packOf(MODEL); if (p) loadPack(p).catch(() => {}); } return; }
-      const L = kitInfo(MODEL)?.lights, g = new CircleGeometry(L?.r || 0.1, 12);
-      body = pool(a.geometry, a.material, CAP);
-      lens = Object.fromEntries(Object.entries(LIT).map(([k, c]) => [k, { at: L?.[k]?.[0] || [0, 3, 0.3], p: pool(g, new MeshBasicMaterial({ color: c, toneMapped: false }), CAP) }]));
+      const L = kitInfo(MODEL)?.lights;
+      body = pool(a.geometry, seeThrough(a.material), CAP);
+      lens = Object.fromEntries(Object.entries(LIT).map(([k, c]) => [k, pool(new CircleGeometry(L?.r || 0.1, 12).translate(...(L?.[k]?.[0] || [0, 3, 0.3])), seeThrough(new MeshBasicMaterial({ color: c, toneMapped: false })), CAP)]));
       polesDirty = true;
     }
   }
@@ -92,14 +92,14 @@ register("scene", { id: "signals", order: 975, build(w) {
         stats.builds++;
       }
       if (lensDirty) {
-        for (const k in lens) lens[k].p.reset();
+        for (const k in lens) lens[k].reset();
         for (let i = 0; i < cachedHeads.length; i++) {
-          const c = cachedHeads[i], st = H.headState(c.hd, t), L = lens[st], [ax, ay, az] = L.at;
+          const c = cachedHeads[i];
           tmpQ.setFromAxisAngle(UP, c.yaw);
-          tmpM.compose(tmpP.set(c.x + ax * c.cos + az * c.sin, c.z + ay, -c.y - ax * c.sin + az * c.cos), tmpQ, tmpS.set(1, 1, 1));
-          L.p.put(tmpM);
+          tmpM.compose(tmpP.set(c.x, c.z, -c.y), tmpQ, tmpS.set(1, 1, 1)); // (at the post's foot, as the post: they fade as one)
+          lens[H.headState(c.hd, t)].put(tmpM);
         }
-        for (const k in lens) lens[k].p.done();
+        for (const k in lens) lens[k].done();
         stats.lensUpdates++;
       }
     },

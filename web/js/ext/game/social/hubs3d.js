@@ -11,6 +11,7 @@ import { KIT_NIGHT, getAsset, kitInfo, levelDone, levelsOf, loadPack, needLevel 
 import { track } from "../look/shade.js";
 import { hubFronts } from "../systems/lamps.js";
 import { flagCloth } from "../systems/vfx.js";
+import { seeThrough } from "../world/materials.js";
 
 // The kit model of each place and the ground it takes: plot [x0, z0, x1, z1] m (the origin is the front door, where the
 // player comes back; the street is toward +z), bay [x, z] the ambulance's parking spot, seat [x, z, turn] the eater's stool.
@@ -497,11 +498,11 @@ export function createCityHubs3d(scene, world, hubs) {
     cGrp.position.set(hubs.cycloStand.x, cgY, -hubs.cycloStand.y);
     cGrp.rotation.y = hubs.cycloStand.yaw || 0;
 
-    const cMatGreen = mat(new MeshStandardMaterial({ color: 0x1f7a4c, roughness: 0.55 }));
-    const cPole = new Mesh(geo(new CylinderGeometry(0.05, 0.06, 2.25, 10)), matSteel);
+    const cMatGreen = seeThrough(mat(new MeshStandardMaterial({ color: 0x1f7a4c, roughness: 0.55 })));
+    const cPole = new Mesh(geo(new CylinderGeometry(0.05, 0.06, 2.25, 10)), seeThrough(matSteel));
     cPole.position.set(-1.1, 1.12, 0); cPole.castShadow = true;
     const cSignTex = tex(makeSignTexture("BẾN XÍCH LÔ · XE ÔM", "ĐÓN KHÁCH · DU LỊCH", "#1f7a4c", "#ffffff", "#ffd54f", "sign"));
-    const cSignMat = new MeshBasicMaterial({ map: cSignTex }); disposables.push(cSignMat);
+    const cSignMat = seeThrough(new MeshBasicMaterial({ map: cSignTex })); disposables.push(cSignMat);
     const cBoard = new Mesh(geo(new BoxGeometry(1.55, 0.46, 0.08)), cMatGreen);
     cBoard.position.set(-0.35, 2.05, 0);
     const cFace = new Mesh(geo(new PlaneGeometry(1.48, 0.40)), cSignMat);

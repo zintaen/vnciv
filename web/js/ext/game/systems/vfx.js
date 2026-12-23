@@ -11,7 +11,7 @@ import { register } from "../registry.js";
 import { preserveGm } from "../detail/mask.js";
 import { track } from "../look/shade.js";
 import { WIND } from "../assets.js";
-import { NIGHT } from "../world/materials.js";
+import { NIGHT, seeThrough } from "../world/materials.js";
 import { activeEvents } from "../events.js";
 import { loadLandmarks } from "../cities.js";
 import { toLocal } from "../logic.js";
@@ -319,7 +319,7 @@ export function flagCloth(flagList, surf) {
 
   const pGeo = new CylinderGeometry(0.032, 0.042, 1, 6);
   pGeo.translate(0, 0.5, 0);
-  const pMat = new MeshBasicMaterial({ color: "#b6b1a6" });
+  const pMat = seeThrough(new MeshBasicMaterial({ color: "#b6b1a6" }));
   const poles = new InstancedMesh(pGeo, pMat, flagList.length);
   poles.frustumCulled = false;
 

@@ -390,13 +390,14 @@ class Session {
         // the first frames behind the loading screen, a few new programs and pipelines each (admit.js), WARM_MS at most:
         // what is left then comes in while playing
         const bar = this.$(".gm-loading i"), t1 = performance.now();
-        for (let most = 1, left = this.world.admits ? 1 : 0; left && performance.now() - t1 < WARM_MS;) {
+        for (let most = 1, done = 0, left = this.world.admits ? 1 : 0; left && performance.now() - t1 < WARM_MS;) {
           await nextTurn();
           if (S !== this || this.C !== C) return false;
           this.clearTop();
           left = this.world.warm(this.camD ?? this.dist);
           most = Math.max(most, left);
-          if (bar) bar.style.width = `${Math.round(100 * (1 - left / most))}%`;
+          done = Math.max(done, 1 - left / most, (performance.now() - t1) / WARM_MS); // (never back, never still)
+          if (bar) bar.style.width = `${Math.round(100 * done)}%`;
         }
         if (soft && !this.world?.admits && S === this && this.C === C && this.world) {
           // On software WebGL (SwiftShader/llvmpipe), warm-draw and flush the GPU queue before

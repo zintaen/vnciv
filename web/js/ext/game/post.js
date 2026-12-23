@@ -126,7 +126,7 @@ const AO_BLUR = `uniform sampler2D tAO; uniform sampler2D tDepth; uniform vec2 d
 const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tAO; uniform sampler2D tH2; uniform sampler2D tH4; uniform sampler2D tBloom;
   uniform mat4 proj; uniform vec2 res; uniform vec3 uSunView; uniform float uSunUp; uniform float uDusk;
   uniform float useAO; uniform float near; uniform float far; uniform float focus; uniform float dof; uniform float bloom;
-  uniform float sat; uniform vec3 balance; uniform float vignette; uniform float tilt; varying vec2 vUv;
+  uniform float sat; uniform float punch; uniform vec3 balance; uniform float vignette; uniform float tilt; varying vec2 vUv;
   float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
   vec3 safeFin(vec3 v) { return vec3(v.r >= 0.0 && v.r < 65000.0 ? v.r : 0.0, v.g >= 0.0 && v.g < 65000.0 ? v.g : 0.0, v.b >= 0.0 && v.b < 65000.0 ? v.b : 0.0); }
   // the half-size AO at a full-size pixel: its four texels weighed by how near their depth is to the pixel's (plain
@@ -245,6 +245,12 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     gl_FragColor = vec4(c, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    // AgX hands over a flat, greyed picture to be graded: an S-curve (black and white stay put, nothing clips) and a
+    // saturation that spares what is already saturated; full by day, a third of it at dusk and at night (warm / dark enough)
+    vec3 g = gl_FragColor.rgb;
+    g = mix(g, g * g * (3.0 - 2.0 * g), punch);
+    float chroma = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b));
+    gl_FragColor.rgb = clamp(mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 1.0 + 0.2 * punch * (1.0 - chroma)), 0.0, 1.0);
   }`;
 
 /** The scene is never drawn at fewer device pixels per CSS pixel than this (or than the look's own ratio when that is
@@ -351,7 +357,7 @@ export function postChain(renderer) {
     tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tAO: { value: aoRT.texture }, tH2: { value: h2.texture }, tH4: { value: h4.texture }, tBloom: { value: b8.texture },
     proj: { value: new Matrix4() }, res: { value: new Vector2(1, 1) }, uSunView: { value: new Vector3(0.4, 0.8, 0.3) }, uSunUp: { value: 1 }, uDusk: { value: 0 },
     useAO: { value: 0.85 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: 1 }, bloom: { value: 0.6 },
-    sat: { value: 0.94 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 },
+    sat: { value: 0.94 }, punch: { value: 1 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 },
   });
   for (const k of ["proj", "uSunView", "uSunUp"]) ao.uniforms[k] = comp.uniforms[k]; // (one value, both passes)
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(quad, cam); };
@@ -394,6 +400,7 @@ export function postChain(renderer) {
       comp.uniforms.bloom.value = (0.14 + f * 0.36) * bloomK;
       comp.uniforms.balance.value.setRGB(1.03 - f * 0.03 + dusk * 0.1, 1 - f * 0.05 + dusk * 0.02, 0.96 + f * 0.06 - dusk * 0.12);
       comp.uniforms.sat.value = 1.12 - f * 0.14 + dusk * 0.10;
+      comp.uniforms.punch.value = 1 - 0.67 * Math.max(f, dusk);
     },
     render(scene, camera, focus, labels = true) {
       const bg = scene.background;

@@ -10,6 +10,8 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: RUN_CLOCK, 
 # sims run in the page (the init refuses the sim's Web Worker: the same core/sim.js, stepped in time).
 # A vehicle runs a red when it crosses a head's stop line (within 4 m of the lane's middle, heading along the approach)
 # more than 2 s into the red (one that could not stop at the yellow may still clear the line: core/traffic.js `go`).
+# Not a run: a second line within 6 s of a line crossed on green, two nodes of one junction (core/traffic.js reserves the
+# cluster whole and clears it). Crossings are followed at any speed (the last side of the line seen, not the last sample).
 _RUN = ("(async () => { const G = __game, W = G.world, S = G.stream, T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
         " let ts = performance.now() / 1000; dispatchEvent(new Event('blur'));"
         " const until = async (f, ms) => { for (let i = 0, n = Math.round(ms * 0.03); i < n && !f(); i++) { G.update(1 / 30, (ts += 1 / 30)); if (i % 3 === 2) await T(10); } return f(); };"
@@ -23,7 +25,7 @@ _RUN = ("(async () => { const G = __game, W = G.world, S = G.stream, T = (ms) =>
         " let now = Date.parse('2027-01-15T05:10:00Z'); Date.now = () => now; "
         " const H = S.detail.heads(G.px, G.py, 120), A = [], seen = H.map(() => new Set()), redAt = H.map(() => null);"
         " for (let i = 0; i < 400 && !S.detail.agents(G.px, G.py, now / 1000, 50, [], A.splice(0), 200) ; i++) await T(0);"
-        " const res = { heads: H.length, drawn: 0, pairs: 0, opposed: 0, crossGreen: 0, runs: 0, stops: 0, cars: 0, ms: 0 }, prev = new Map();"
+        " const res = { heads: H.length, drawn: 0, pairs: 0, opposed: 0, crossGreen: 0, runs: 0, stops: 0, cars: 0, ms: 0 }, prev = new Map(), inside = new Map();"
         " const t0 = performance.now();"
         " for (let k = 0; k < 75 * 30; k++) { now += 1000 / 30; G.update(1 / 30, (ts += 1 / 30));"
         "  const t = now / 1000, st = H.map((hd) => headState(hd, t));"
@@ -34,9 +36,10 @@ _RUN = ("(async () => { const G = __game, W = G.world, S = G.stream, T = (ms) =>
         "  if (k % 3) continue;"
         "  A.length = 0; S.detail.agents(G.px, G.py, t, Infinity, [], A, 200); res.cars = Math.max(res.cars, A.length);"
         "  for (const a of A) H.forEach((hd, i) => { const ux = Math.cos(hd.h), uy = Math.sin(hd.h), dx = a.x - hd.sx, dy = a.y - hd.sy, al = dx * ux + dy * uy, lat = Math.abs(-dx * uy + dy * ux);"
-        "   if (lat > 4 || Math.cos(a.h - hd.h) < 0.8) return; const key = a.id + ':' + i, p = prev.get(key); prev.set(key, al);"
+        "   if (lat > 4 || Math.cos(a.h - hd.h) < 0.8) return; const key = a.id + ':' + i, p = prev.get(key), over = p != null && p < -0.5 && al > 0.5; if (Math.abs(al) > 0.5) prev.set(key, al);"
         "   if (st[i] === 'red' && al < -1 && al > -30 && a.v < 0.5) res.stops++;"
-        "   if (p != null && p < -0.5 && al > 0.5 && st[i] === 'red' && t - redAt[i] > 2) res.runs++; }); }"
+        "   if (over && st[i] !== 'red') inside.set(a.id, t); // (its own light let it in)\n"
+        "   if (over && st[i] === 'red' && t - redAt[i] > 2 && !(t - inside.get(a.id) < 6)) res.runs++; }); }"
         " res.ms = Math.round((performance.now() - t0) / (75 * 30) * 100) / 100; res.phases = Math.min(...seen.map((s) => s.size)); return res; })()")
 
 _INIT = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); " + RUN_CLOCK +

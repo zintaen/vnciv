@@ -114,7 +114,8 @@ function onFrame(S, dt) {
   const now = Date.now();
   const car = S.live?.car;
   const v = car ? Math.abs(car.st?.v || 0) : 0;
-  const prevV = S._jobPrevV ?? v;
+  const prevV = S._jobPrevCar === car ? S._jobPrevV ?? v : v; // (getting on or off is no hard braking)
+  S._jobPrevCar = car;
   let decel = dt > 0 ? Math.max(0, (prevV - v) / dt, car?.st?.decel || 0) : 0;
   S._jobPrevV = v;
   const events = S._jobDriveEv?.length ? S._jobDriveEv.splice(0) : [];
@@ -144,7 +145,7 @@ function onExit(S) {
   S.jobs = null;
   S.jobsP = null;
   S._jobMod = null;
-  S._jobPrevV = null;
+  S._jobPrevV = S._jobPrevCar = null;
   S._jobPenaltyAt = 0;
   S._jobDriveEv = null;
   S.openJobs = null;

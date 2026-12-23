@@ -304,6 +304,13 @@ Handoff 2026-12-01 (previous session):
     - Streets & signs: exact 1 m OSM geometry from `core/roads`, zero mid-block street-name plates, single-pole multi-board junctions, authentic QCVN 41:2019 sizes & red-white striped poles, clear Dinh Độc Lập front orientation.
     - Proportions & visuals: realistic car heights (~1.48 m sedan, ~1.74 m SUV), urban tree heights, building bays, soft volumetric-style clouds (`vfxClouds`), soft billboard smoke/flame sprites (`fx3d`), lush foliage/grass, and separated `/travel` 3D route.
 
+- Physics and gameplay audit (2026-12-23), left open:
+  - LOW: traffic stops behind a vehicle left in its lane and waits there until the player is 60 m away: the traffic sim
+    (core/traffic.js) has no overtaking; a wreck in a one-lane street makes a queue.
+  - LOW → owner: only the food job has a time limit that ends it; the motorbike-taxi and cyclo jobs carry a deadline
+    (jobs.js deadlineMs) that nothing enforces. Enforce it, or drop it?
+  - LOW: stepping off a quay the figure drops ~0.4 m in one frame before the swim's easing takes over (mode.js sink).
+
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.

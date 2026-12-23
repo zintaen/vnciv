@@ -53,14 +53,31 @@ export function pickNearestRoadPoint(C, x = 0, y = 0, minD = 0, maxD = 260) {
     if (d >= minD && d <= maxD && d < bd) { bd = d; best = p; }
   }
   if (best) return best;
-  return { x: x + Math.max(8, minD), y };
+  const q = atRoad(C, x, y); // (no road point near: the nearest road, however far)
+  return q.x !== x || q.y !== y ? q : { x: x + Math.max(8, minD), y };
+}
+
+/** The spot on the nearest road to (x, y): a landmark's own point is inside its building or out in its lake, where no
+ *  vehicle (nor a person) can come within the arrival radius. */
+export function atRoad(C, x, y) {
+  let best = null, bd = Infinity;
+  for (const r of C?.roads || []) {
+    if (r[0] > 4) continue;
+    for (let i = 1; i + 3 < r.length; i += 2) {
+      const ax = r[i], ay = r[i + 1], dx = r[i + 2] - ax, dy = r[i + 3] - ay;
+      const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(ax + dx * u - x, ay + dy * u - y);
+      if (d < bd) { bd = d; best = { x: ax + dx * u, y: ay + dy * u }; }
+    }
+  }
+  return best || { x, y };
 }
 
 function sceneTargets(C, px = 0, py = 0) {
   const out = [];
   for (const it of C?.landmarks || C?.lmRows || []) {
     if (Number.isFinite(it?.x) && Number.isFinite(it?.y) && it.name) {
-      out.push({ x: it.x, y: it.y, label: String(it.name) });
+      out.push({ ...atRoad(C, it.x, it.y), label: String(it.name) });
     }
   }
   return out.sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
@@ -87,7 +104,7 @@ function pickDropoff(C, px, py, seed, minD = 55, maxD = 210) {
   }
   const ang = r() * Math.PI * 2;
   const dist = minD + r() * (maxD - minD) * 0.5;
-  return { x: Math.round(px + Math.cos(ang) * dist), y: Math.round(py + Math.sin(ang) * dist), label: t("City Market") };
+  return { ...atRoad(C, px + Math.cos(ang) * dist, py + Math.sin(ang) * dist), label: t("City Market") };
 }
 
 /** Build a deterministic mini-job offer for `kind` around `(px, py)` in scene `C`. */
@@ -155,8 +172,7 @@ export function buildJobOffer(kind, { C = null, cityId = "hn", px = 0, py = 0, n
     } else {
       const a = (i * Math.PI * 2) / 3 + r() * 0.4;
       waypoints.push({
-        x: Math.round(pickupPt.x + Math.cos(a) * (48 + i * 14)),
-        y: Math.round(pickupPt.y + Math.sin(a) * (48 + i * 14)),
+        ...atRoad(C, pickupPt.x + Math.cos(a) * (48 + i * 14), pickupPt.y + Math.sin(a) * (48 + i * 14)),
         label: names[i % names.length],
       });
     }

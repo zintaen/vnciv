@@ -169,7 +169,7 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
   const A = atlasOf(C, places, vehmix); // (places: data/life_places.json; the atlas's identity for the places it knows)
   const fixed = [...scenePlaces(C, A), ...schoolPlaces(C, schools, A)].map((p) => (p.region ? p : { ...p, region, landcover: A?.landAt(p.x, p.y) ?? landcover }));
   let shops = [], shopsAt = null, ready = false, lastAt = -1e9, lastP = [1e9, 1e9];
-  const plans = new Map(), shown = new Map(); // place id → plan; member key → {m, g, j, p}
+  const struck = new Set(), plans = new Map(), shown = new Map(); // place id → plan; member key → {m, g, j, p}
   let catP = null; // (a failed load is tried again 3 s later)
   const ensureCat = () => (catP ||= loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }).then((ok) => { ready = ok; if (!ok) setTimeout(() => { catP = null; }, 3000); else worldKinds(); }));
   // the world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
@@ -252,6 +252,7 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
     }
     for (const pm of props.values()) if (pm) { pm.mesh.count = pm.n; pm.mesh.instanceMatrix.needsUpdate = true; }
     world.setObstacles?.(obst); // (the world's sidewalk walkers step round these groups)
+    for (const k of struck) want.delete(k); // (knocked down by a vehicle: someone else now, features/living.js)
     for (const [k, s] of shown) if (!want.has(k)) { crowd.remove(s.m); shown.delete(k); }
     for (const [k, w] of want) {
       let s = shown.get(k);
@@ -316,6 +317,16 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
      *  body of (x, y) that a step from (fx, fy) comes closer to (world.js solid: the player never walks through one). */
     /** Where the strollers are now: [[x, y]] (scene metres; regress 210). */
     strollers: () => [...shown.values()].filter((s) => s.q.loop).map((s) => [s.m.x, -s.m.z]),
+    /** The strollers near(x, y) says a vehicle runs into (a standing group's ground is solid): taken out of their group → [{x, y, yaw, char, paints}]. */
+    strike(near) {
+      const out = [];
+      for (const [k, s] of shown) {
+        if (!s.q.loop || !near(s.m.x, -s.m.z)) continue;
+        out.push({ x: s.m.x, y: -s.m.z, yaw: s.m.yaw || 0, char: s.m.char, paints: s.m.paints });
+        crowd.remove(s.m); shown.delete(k); struck.add(k);
+      }
+      return out;
+    },
     strollerAt(x, y, r, fx = x, fy = y) {
       const R = r + 0.3;
       for (const s of shown.values()) {

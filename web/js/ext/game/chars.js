@@ -880,11 +880,11 @@ export function clipFor(id, name) {
 export const WALK_MAX = 3.2, GAIT_BLEND = 0.3;
 /** m/s (reference size): standing below IDLE_LO, striding fully from IDLE_HI (a start or a stop blends the two). */
 export const IDLE_LO = 0.15, IDLE_HI = 0.6;
-/** m/s (reference size): the run lengthens into the sprint between these (the player's 4.7 m/s walk key is a run,
- * its 9.3 m/s run key a sprint: live.js WALK / RUN; the cadence stays ~3.3 steps/s, the stride grows). */
+/** m/s (reference size): the run lengthens into the sprint between these (the player's 5 m/s run key a run, held on to
+ * 7 m/s: live.js RUN / SPRINT; the cadence stays ~3.4 steps/s, the stride grows). */
 export const RUN_LO = 5, RUN_HI = 8.5;
-/** m/s (reference size): the sprint lengthens into the dash between these (fun mode's 12 m/s run key, live.js RUN_FUN:
- * the reference's 3.5 steps/s of 3.4 m there; the 9.3 m/s run without fun mode stays the sprint). The dash is in a lazy
+/** m/s (reference size): the sprint lengthens into the dash between these (fun mode's 12 m/s run key, live.js PACE_FUN:
+ * the reference's 3.5 steps/s of 3.4 m there; the run without fun mode never comes near it). The dash is in a lazy
  * part (people-fun): until it is loaded the sprint plays on faster, feet still planted. */
 export const DASH_LO = 9.5, DASH_HI = 11.5;
 /** idle / walk / run for a speed in m/s (the character's scale applied) and the timeScale that keeps feet planted. */

@@ -4,13 +4,11 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import * as ST from "./stream.js";
 import * as J from "./journal.js";
-import { WALK, RUN, charFor, lookChar, paceOf } from "./live.js";
+import { WALK, RUN, SPRINT, charFor, lookChar, paceOf } from "./live.js";
 import { cellOf, cellCentre } from "./net.js";
 import * as P from "../../../../worker/presence.js";
 import { registered } from "./registry.js";
 
-// walking: brisk 2.5 m/s, running 5 m/s (3D-4); the gait follows the speed, feet planted (chars.js gaitClip)
-assert.equal(WALK, 4.7); assert.equal(RUN, 9.3);
 // stream: fades never pop, the cover is selected again after moving or switching how one travels
 assert.equal(ST.fadeAt(0, null, 0), 0); assert.equal(ST.fadeAt(0, null, ST.FADE), 1); assert.ok(ST.fadeAt(0, null, ST.FADE / 2) > 0.4);
 assert.equal(ST.fadeAt(0, 10, 10), 1); assert.ok(ST.fadeAt(0, 10, 10 + ST.FADE) < 1e-9);
@@ -88,8 +86,8 @@ console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities
   const md = readFileSync(new URL("./mode.js", import.meta.url), "utf8"); // the plain note line leads with the sovereignty note (owner 2026-12-08)
   assert.ok(md.includes('(C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "")'));
 }
-// the elder walks at most 1.6 m/s and never runs (walk_old is a 0.7 m/s stoop); everyone else WALK / RUN
-assert.deepEqual(paceOf("elder"), [1.6, 1.6]); assert.deepEqual(paceOf("man"), [WALK, RUN]);
+// the elder hurries at 1.6 m/s and never runs (walk_old is a 0.7 m/s stoop); everyone else WALK / RUN / SPRINT
+assert.deepEqual(paceOf("elder"), [1.1, 1.6]); assert.deepEqual(paceOf("man"), [WALK, RUN, SPRINT]);
 // one occupancy of the ground (world/place.js, loop3d): the shop-front bodies are the catalog's true_m; a body's discs
 // cover its length; a disc in another owner's ground is a hit, its own owner's after set() replaces is not
 { const PL = await import("./world/place.js"), cat = (d) => new Map(JSON.parse(readFileSync(new URL(`../../../data/catalog/${d}.json`, import.meta.url))).archetypes.map((a) => [a.visual?.model, a.visual?.scale?.true_m]));

@@ -1,6 +1,8 @@
 // Player & NPC vitals, lighthearted 3-hit melee combat, helmet fall mitigation, spinning stars,
 // comedic ragdoll ground slide, street stall healing, and "115" hospital revival. Pure JS.
 
+import { flightFacing } from "../drive/crash.js";
+
 export const MELEE_MOVES = Object.freeze([
   { step: 0, name: "jab", dmg: 12, range: 1.9, cooldownMs: 380, staminaCost: 8, knockback: 2.2, dizzyMs: 0, forceKnockdown: false },
   { step: 1, name: "hook", dmg: 16, range: 2.0, cooldownMs: 440, staminaCost: 12, knockback: 3.4, dizzyMs: 900, forceKnockdown: false },
@@ -203,6 +205,12 @@ export function stepVitals(vitals, dt = 0.016, opts = {}) {
   return { needsHospitalRevive: false };
 }
 
+/** Set a body flying: the actor {vitals} goes down along the flight (crash.js flightFacing) → the ragdoll and h, the
+ *  heading it faces. */
+export function throwBody({ x, y, z = 0.6, vx = 0, vy = 0, vz = 2.5, h = 0, spinRate = null }) {
+  const f = flightFacing(vx, vy, h), v = Math.hypot(vx, vy);
+  return { h: f.h, dir: f.dir, body: createRagdollBody({ x, y, z, vx, vy, vz, spinRate: spinRate ?? Math.min(5, v * 0.55) }) };
+}
 /** Create an airborne/sliding ragdoll body for inertial bike bail-outs or heavy knockdowns. */
 export function createRagdollBody({ x = 0, y = 0, z = 0.6, vx = 0, vy = 0, vz = 2.5, yaw = 0, spinRate = 5 } = {}) {
   return { x, y, z, vx, vy, vz, yaw, roll: 0, targetRoll: null, spinRate, active: true, groundTimer: 0 };
@@ -210,29 +218,35 @@ export function createRagdollBody({ x = 0, y = 0, z = 0.6, vx = 0, vy = 0, vz = 
 
 /**
  * Lightweight inertial ragdoll slide simulation: gravity arc, ground friction, wall slide/bounce,
- * and smooth roll settling onto a resting supine/prone orientation before deactivation.
+ * and smooth roll settling onto a resting supine/prone orientation before deactivation. hitFn(x, y, r, z, fx, fy): the
+ * solids at the feet's height z for a step from (fx, fy).
  */
 export function stepRagdollSlide(body, dt = 0.016, hitFn = null) {
   if (!body || !body.active) return false;
-  dt = Math.min(dt, 0.05);
-
+  dt = Math.min(dt, 0.1);
+  const n = Math.max(1, Math.ceil(dt / 0.05), Math.min(8, Math.ceil((Math.hypot(body.vx, body.vy) * dt) / 0.25))); // (no thin post skipped in one frame)
+  for (let i = 1; i < n && body.active; i++) slideOnce(body, dt / n, hitFn);
+  return body.active && slideOnce(body, dt / n, hitFn);
+}
+const BODY_BOUNCE = 0.1, BODY_SCRUB = 0.7; // (a body crumples on what it hits: hardly any rebound, and it drags along it)
+function slideOnce(body, dt, hitFn) {
   body.vz -= 9.81 * dt;
   const nx = body.x + body.vx * dt;
   const ny = body.y + body.vy * dt;
 
-  if (hitFn && hitFn(nx, ny, 0.4)) {
-    const hx = hitFn(nx, body.y, 0.4), hy = hitFn(body.x, ny, 0.4);
+  if (hitFn && hitFn(nx, ny, 0.4, body.z, body.x, body.y)) {
+    const hx = hitFn(nx, body.y, 0.4, body.z, body.x, body.y), hy = hitFn(body.x, ny, 0.4, body.z, body.x, body.y);
     if (!hx && hy) {
       body.x = nx;
-      body.vy *= -0.35;
-      body.vx *= 0.72;
+      body.vy *= -BODY_BOUNCE;
+      body.vx *= BODY_SCRUB;
     } else if (hx && !hy) {
       body.y = ny;
-      body.vx *= -0.35;
-      body.vy *= 0.72;
+      body.vx *= -BODY_BOUNCE;
+      body.vy *= BODY_SCRUB;
     } else {
-      body.vx *= -0.35;
-      body.vy *= -0.35;
+      body.vx *= -BODY_BOUNCE;
+      body.vy *= -BODY_BOUNCE;
     }
   } else {
     body.x = nx;
@@ -272,7 +286,7 @@ export function stepRagdollSlide(body, dt = 0.016, hitFn = null) {
     body.roll += body.spinRate * dt;
   }
 
-  const rollDone = body.targetRoll == null || Math.abs(body.targetRoll - body.roll) < 0.04;
+  const rollDone = body.targetRoll == null || Math.abs(body.targetRoll - body.roll) < 0.02;
   if (body.z === 0 && speed < 0.25 && body.groundTimer > 0.35 && rollDone) {
     body.vx = 0;
     body.vy = 0;

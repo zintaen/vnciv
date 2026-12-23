@@ -4,13 +4,24 @@
 import assert from "node:assert/strict";
 import "./mode.js"; // (registers features/*.js, as the mode does)
 import { registered } from "./registry.js";
-import { WALK, RUN } from "./live.js";
-import { glide, CAM } from "./logic.js";
+import { WALK, RUN, SPRINT, PACE_FUN } from "./live.js";
+import { footPace, glide, CAM } from "./logic.js";
 
 // owner 2026-12-08 + R4 spatial audio + living world + Release 5 Pillars: registered role-play features
 assert.deepEqual(registered("feature").map((f) => f.id).sort(), ["bike", "chat", "coop", "fun", "hud", "jobs", "living", "photo", "play", "sound", "tag"]);
-// the walking pace (owner 2026-12-06: the reference's 4.7 / 9.3 m/s)
-assert.deepEqual([WALK, RUN], [4.7, 9.3]);
+// the pace on foot (owner 2026-12-23: true to life); fun mode keeps the reference's
+assert.deepEqual([WALK, RUN, SPRINT, PACE_FUN], [1.4, 5, 7, [4.7, 12]]);
+// it builds up (logic.js footPace): the walk within 0.5 s, the run in 1–2 s, the sprint only after the run is held; a wall
+// or a turn back takes it away; the run key let go eases to the walk
+for (const fps of [10, 30, 60]) {
+  const dt = 1 / fps, r = { v: 0, t: 0 }, v = [0, 0], pace = [WALK, RUN, SPRINT], at = {}; let prev = 0, jump = 0;
+  const go = (run, s, wall = false) => { for (let i = 0; i < Math.round(s * fps); i++) { glide(0, 0, v, [0, 1], 0, footPace(r, pace, run, wall ? 0 : v[1], dt), dt, Infinity); jump = Math.max(jump, v[1] - prev); prev = v[1]; for (const x of [1.3, 4.8, 6.8]) if (v[1] >= x) at[x] ??= (i + 1) * dt; } };
+  go(true, 8);
+  assert.ok(at[1.3] < 0.6 && at[4.8] > 1 && at[4.8] < 2.2 && at[6.8] > 5 && at[6.8] < 7, `fps ${fps}: ${JSON.stringify(at)}`);
+  assert.ok(jump <= 0.85 && Math.abs(v[1] - SPRINT) < 0.05, `fps ${fps}: no leap in one frame (${jump})`);
+  go(false, 1.2); assert.ok(Math.abs(v[1] - WALK) < 0.05, `fps ${fps}: back to the walk (${v[1]})`);
+  go(true, 3); go(true, 0.3, true); assert.ok(r.v < 1.2, `fps ${fps}: stopped by a wall, it starts again (${r.v})`);
+}
 // inertia (logic.js glide): ≥ 95 % of the run in 0.25 s, a stop within 1 m, at 30 fps, 60 fps and a slow 10 fps
 for (const fps of [10, 30, 60]) {
   const dt = 1 / fps, v = [0, 0];

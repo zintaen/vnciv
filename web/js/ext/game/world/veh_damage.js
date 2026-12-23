@@ -9,6 +9,7 @@ import {
 import { crushOf } from "../drive/dents.js";
 import { preserveGm } from "../detail/mask.js";
 import { track, wear } from "../look/shade.js";
+import { cutOut } from "./knock.js";
 
 /** Vehicles drawn damaged at once (each has its own ~2 MB of geometry); past it the longest undrawn one looks whole again. */
 export const MAX_DAMAGED = 12;
@@ -276,11 +277,9 @@ export function createVehicleDamage(v, kind) {
 }
 /** The triangles idx of g as a piece of its own, about its middle (m: g's frame → the model's). */
 function piece(g, idx, m, material, part, key) {
-  const map = new Map(), out = new BufferGeometry(), ids = [], I = [];
-  for (const i of idx) { let k = map.get(i); if (k === undefined) { map.set(i, (k = ids.length)); ids.push(i); } I.push(k); }
-  for (const k in g.attributes) { const a = g.attributes[k], b = new BufferAttribute(new a.array.constructor(ids.length * a.itemSize), a.itemSize, a.normalized); ids.forEach((i, j) => { for (let c = 0; c < a.itemSize; c++) b.setComponent(j, c, a.getComponent(i, c)); }); out.setAttribute(k, b); }
+  const out = cutOut(g, idx);
   if (part === "bumper" && out.attributes.color) out.attributes.color.array.fill(235); // (what stays on the vehicle is the dark beam behind it)
-  out.setIndex(I); out.applyMatrix4(m);
+  out.applyMatrix4(m);
   return centred(out, material, part, key);
 }
 function centred(g, material, part, key = part) {

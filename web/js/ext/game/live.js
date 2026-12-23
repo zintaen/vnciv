@@ -12,7 +12,7 @@
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
 import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, looseProp, isCharsLoaded, prunePaintedCache, paintedCount, catalogManifest, catalogSpec, catalogStats, isCatalogVehicleReady, loadCatalogManifest, loadCatalogVehicle, prefetchCatalogVehicles, registerPoolPruner, trimCatalogLru } from "./chars.js";
-import { Vector3 } from "../../vendor/three/three.module.js";
+import { Color, Vector3 } from "../../vendor/three/three.module.js";
 import { acquireCatalogVehicle } from "./vehicles_catalog.js";
 import { vnHour, now as clockNow } from "../../core/clock.js";
 import { lightAt } from "../../core/graph.js";
@@ -25,6 +25,7 @@ import { createSharedSim } from "../../core/simclient.js";
 import { addHit, layDown, ownSpeed, wallContact } from "./drive/dents.js";
 import { createVehicleHealth, applyVehicleDamage } from "./drive/damage.js";
 import { createDebris } from "./world/debris.js";
+import { THINGS, throwThing } from "./world/knock.js";
 import { createVehicle, stepVehicle, stepLivingVehicle, attachLivingState, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS, toYaw, modelSteer } from "./drive/vehicle.js";
 import { angDiff, hashStr as hash } from "../../core/util.js";
 import { VEH, agentPaint, agentLivery } from "../street/mix.js";
@@ -646,7 +647,7 @@ export function createLive(S) {
   };
   const liveTrafficIds = new Set();
   const pursuitEntries = new Map();
-  let debris = null; // (world/debris.js)
+  let debris = null, lastAt = null; // (world/debris.js; where the player on foot was a frame ago)
   let car = null, carStill = 0, ambulance = null, jobPassenger = null, world = null, C = null, gen = 0, npcOverrides = null, extraObstaclesFn = null;
   const hiddenAgents = new Map(); // stolen AI traffic ids -> expiry timestamp ms
   const catalogPending = new Set();
@@ -977,6 +978,11 @@ export function createLive(S) {
       S.stream?.detail?.agents(S.px, S.py, Date.now() / 1000, 4, obst, nearAgents, DRAW_R); // C14: the street tiles' own sims off the square
       if (hiddenAgents.size) for (let i = nearAgents.length - 1; i >= 0; i--) if (hiddenAgents.has(nearAgents[i].id)) nearAgents.splice(i, 1); // (the tiles' too)
       stepLooseVehicles(dt);
+      if (!car && debris && dt > 0) { // a runner bumps into what is light
+        const vx = lastAt ? (S.px - lastAt[0]) / dt : 0, vy = lastAt ? (S.py - lastAt[1]) / dt : 0, v = Math.hypot(vx, vy);
+        lastAt = [S.px, S.py];
+        if (v > 3.2 && v < 12) bowl({ x: S.px + (vx / v) * 0.35, y: S.py + (vy / v) * 0.35, h: Math.atan2(vy, vx), L: 0.9, W: 0.6 }, vx * 0.6, vy * 0.6, RIDER_KG);
+      } else lastAt = null;
       debris?.update(dt, S.px, -S.py, inView);
       S.stats.simMs = (S.stats.simMs || 0) * 0.95 + (performance.now() - c0) * 0.05; // (main-thread traffic ms per frame)
       const parkClean = world.lodTier === "clean" || charQuality() === "clean";
@@ -1846,6 +1852,7 @@ export function createLive(S) {
     let settled = false;
     for (const p of parked) {
       if (!p.loose) continue;
+      if (Math.hypot(p.vx, p.vy) > 1.5 && BODY[p.kind]) { const k = bowl({ x: p.x, y: p.y, h: p.h, L: BODY[p.kind][0] + 0.2, W: BODY[p.kind][1] + 0.2 }, p.vx, p.vy, massOf(p.kind)); p.vx *= k; p.vy *= k; }
       stepLoose(p, dt, (x, y, r) => world.solidStill(x, y, r) || vehicleAt(x, y, r, 0, p.x, p.y, p.id));
       if (!p.loose) settled = true;
     }
@@ -1934,6 +1941,23 @@ export function createLive(S) {
     if (n > (d.shed || 0)) debris?.burst(x, world.surface(x, y) + z + (n - (d.shed || 0) > 2 ? 0.4 : 0), -y, vx, -vy, Math.min(60, (n - (d.shed || 0)) * 14));
     d.shed = Math.max(n, d.shed || 0);
   }
+  /** Street things in the way of a body b {x, y, h, L, W} of M kg moving at (vx, vy): over they go. → the share of its speed it keeps. */
+  function bowl(b, vx, vy, M, own = null) {
+    const v = Math.hypot(vx, vy); let k = 1;
+    for (const t of debris ? world.loosen?.(b, v) || [] : []) {
+      const T = THINGS[t.name], x = t.x, y = -t.z;
+      if (T.bike) { // (a shop's parked motorbike: from now on a vehicle of its own, on its side)
+        const h = Math.PI / -2 + t.yaw, p = { id: `row_${Math.round(x * 20)}_${Math.round(y * 20)}`, kind: T.bike, x, y, h, rideable: true, paint: `#${new Color(...t.pa).getHexString()}` };
+        const n = Math.hypot(x - b.x, y - b.y) || 1, e = (1.15 * M) / (M + T.kg), nx = (x - b.x) / n, ny = (y - b.y) / n;
+        parked.push(setLoose(p, vx * e + nx * 0.6, vy * e + ny * 0.6, 1.5 * Math.sign(Math.sin(h) * vx - Math.cos(h) * vy || 1), Math.max(1.2, v)));
+        dentOther(p, { at: { px: x - nx * 0.35, py: y - ny * 0.35, nx: -nx, ny: -ny }, speed: v, m: M, mo: T.kg });
+      } else throwThing(debris, t, vx, vy);
+      k *= M / (M + T.kg);
+      if (own && T.kg > 20) { const sp = v || 1; if (addHit(own.health, own, { px: x - (vx / sp) * 0.1, py: y - (vy / sp) * 0.1, nx: -vx / sp, ny: -vy / sp, v: ownSpeed(v, M, T.kg), narrow: !!T.post })) splinter(x, y, 0.6, vx, vy, own.health); }
+      S.sound?.cue?.(T.kg > 20 && v > 5 ? "crash" : "kick");
+    }
+    return k;
+  }
   /** A hat or helmet that came off a head at (x, y, z m up) flying at (vx, vy): → false when it is no hat the game has. */
   function dropHat(id, x, y, z, vx, vy) {
     const mesh = debris && id && looseProp(id);
@@ -1996,6 +2020,11 @@ export function createLive(S) {
         ];
     const water = opts.water ?? (isBoat ? ((x, y) => (world.space?.wet?.(x, y) ?? (world.water?.(x, y) != null))) : null);
     const stepFn = car.living ? stepLivingVehicle : stepVehicle;
+    if (car.living && !isBoat && Math.abs(car.st.v) > 1) { // (before the step: what gives way is no wall)
+      const q = car.st, [bl, bw] = BODY[q.kind], ahead = Math.abs(q.v) * dt + 0.25, c = Math.cos(q.h), s = Math.sin(q.h), f = Math.sign(q.v) * ahead / 2;
+      const k = bowl({ x: q.x + c * f, y: q.y + s * f, h: q.h, L: bl + ahead, W: Math.max(bw, KINDS[q.kind].r * 1.2) + 0.1 }, q.vx || c * q.v, q.vy || s * q.v, massOf(q.kind) + (KINDS[q.kind].bike ? RIDER_KG : 0), q);
+      if (k < 1) { q.v *= k; q.vx *= k; q.vy *= k; q._syncV = q.v; }
+    }
     const ev = stepFn(car.st, input, dt, {
       graph: isBoat || opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph,
       water,

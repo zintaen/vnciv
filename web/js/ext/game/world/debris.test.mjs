@@ -12,6 +12,11 @@ const piece = (h, v = [3, 2, 0]) => ({ p: new Vector3(0, 1, 0), q: new Quaternio
     assert.ok(Math.abs(b.p.y - 0.2) < 0.08 && b.p.x > 0.5);
   }
 }
+{ // a sign post sheared off at its foot goes down, though the blow only tips it
+  const b = { p: new Vector3(0, 1.3, 0), q: new Quaternion(), v: new Vector3(3, 0.5, 0), w: new Vector3(0, 0, -1.6), h: [0.35, 1.3, 0.05] };
+  for (let i = 0; i < 900 && !b.still; i++) stepPiece(b, 1 / 60, () => 0);
+  assert.ok(b.still && b.p.y < 0.4, `${b.p.y}`);
+}
 { // a wall stops it
   const b = piece([0.1, 0.1, 0.1], [8, 1, 0]); for (let i = 0; i < 300; i++) stepPiece(b, 1 / 60, () => 0, (x) => x > 1);
   assert.ok(b.p.x <= 1);
@@ -19,10 +24,10 @@ const piece = (h, v = [3, 2, 0]) => ({ p: new Vector3(0, 1, 0), q: new Quaternio
 { // bounded; gone when old and unseen, and then the prop is put back
   const s = new Group(), d = createDebris(s, { ground: () => 0 }), g = new BoxGeometry(0.3, 0.4, 0.3), m = new MeshBasicMaterial(); let back = 0;
   for (let i = 0; i < MAX + 9; i++) d.add({ mesh: new Mesh(g, m), v: new Vector3(1, 1, 0), w: new Vector3(), back: () => back++ });
-  assert.ok(d.list.length === MAX && back === 9);
+  assert.ok(d.list.length === MAX && back === 0);
   for (let i = 0; i < 80; i++) { d.list.forEach((b) => { b.age += 1; }); d.update(0.016, 0, 0, () => true); }
-  assert.equal(d.list.length, MAX, "not while it is seen");
-  d.update(0.016, 0, 0, () => false); assert.ok(d.list.length === 0 && back === MAX + 9);
+  assert.equal(d.list.length, MAX, "not while it is seen"); assert.equal(back, 0);
+  d.update(0.016, 0, 0, () => false); d.update(80, 0, 0, () => false); assert.ok(d.list.length === 0 && back === MAX + 9, `${back}`);
   d.dispose(); assert.equal(s.children.length, 0);
 }
 console.log("debris ok");

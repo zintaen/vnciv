@@ -2,7 +2,7 @@
 // flies, bounces, slides, tumbles onto its flattest side and rests; walls stop it, a vehicle or a runner kicks it on.
 // Bounded: MAX pieces and SHARDS splinters. A piece goes when it is old and out of sight (a prop's `back` then puts the
 // prop where it stood). Scene frame: x east, y up, z south.
-import { BoxGeometry, DoubleSide, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3, Color } from "../../../vendor/three/three.module.js";
+import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3, Color } from "../../../vendor/three/three.module.js";
 import { track } from "../look/shade.js";
 
 export const MAX = 40, SHARDS = 160;
@@ -20,12 +20,12 @@ export function stepPiece(b, dt, ground, solid = null) {
   if (solid?.(b.p.x, b.p.z, 0.12) && !solid(x0, z0, 0.12)) { b.p.x = x0; b.p.z = z0; b.v.x *= -0.3; b.v.z *= -0.3; }
   const a = b.w.length();
   if (a > 1e-4) b.q.premultiply(Q.setFromAxisAngle(A.copy(b.w).divideScalar(a), a * dt)).normalize();
-  // the lowest point of the turned box, and the axis it will come to rest on (short ones win: a plate lies flat)
+  // the lowest point of the turned box, and the axis it will come to rest on (short ones win: a plate lies flat; a long thin one never stands)
   let low = 0, best = -1, ax = 1, up = 1;
   for (let i = 0; i < 3; i++) {
     const y = U.set(+(i === 0), +(i === 1), +(i === 2)).applyQuaternion(b.q).y;
     low += Math.abs(y) * b.h[i];
-    const s = Math.abs(y) / Math.sqrt(b.h[i] + 0.01); if (s > best) { best = s; ax = i; up = Math.sign(y) || 1; }
+    const s = b.h[i] > 2.4 * (b.h[0] + b.h[1] + b.h[2] - b.h[i] - Math.min(...b.h)) ? 0 : Math.abs(y) / (b.h[i] + 0.02); if (s > best) { best = s; ax = i; up = Math.sign(y) || 1; }
   }
   const gy = ground(b.p.x, b.p.z) + low;
   if (b.p.y > gy + 0.004) return true;
@@ -42,26 +42,35 @@ export function stepPiece(b, dt, ground, solid = null) {
 
 /** @param ground(x, z) scene → height; solid(x, z, r) → truthy at a wall. */
 export function createDebris(scene, { ground, solid = null }) {
-  const list = [];
+  const list = [], wait = []; // (wait: props whose pieces are gone, {home, back, t}: back where they stood once nobody looks)
   let shards = null, sn = 0;
   const sh = Array.from({ length: SHARDS }, () => ({ t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, r: 0, s: 1 }));
   const rnd = (() => { let s = 0x2545f491; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; })(); // (seeded: the same run, the same splinters)
   function drop(b) {
     b.mesh.removeFromParent(); if (b.own) b.mesh.geometry.dispose();
-    b.release?.(); b.back?.(); list.splice(list.indexOf(b), 1);
+    b.release?.(); list.splice(list.indexOf(b), 1); if (b.back) later(b.home || b.p.clone(), b.back, b.age);
   }
-  /** o: {mesh, p, v, w: Vector3 (copied), own: dispose its geometry, release(), back() (when it is gone), kind} */
+  const later = (home, back, t = 0) => { if (back) wait.push({ home, back, t }); };
+  /** o: {mesh, home?: where it stood, v, w: Vector3 (copied), own: dispose its geometry, release(), back() (when it is gone and its home is out of sight), kind} */
   function add(o) {
     while (list.length >= MAX) drop(list.find((b) => b.still) || list[0]);
     const g = o.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox();
     const s = g.boundingBox.getSize(new Vector3()).multiply(o.mesh.scale), c = g.boundingBox.getCenter(new Vector3());
-    if (c.lengthSq() > 1e-8) { o.mesh.geometry = g.clone().translate(-c.x, -c.y, -c.z); o.own = true; o.mesh.position.add(c.multiply(o.mesh.scale).applyQuaternion(o.mesh.quaternion)); }
+    if (c.lengthSq() > 1e-8) { // (turned about its middle: its own copy of the positions, the rest shared)
+      const n = new BufferGeometry(), a = g.attributes.position, p = new Float32Array(a.count * 3);
+      for (let i = 0; i < a.count; i++) { p[i * 3] = a.getX(i) - c.x; p[i * 3 + 1] = a.getY(i) - c.y; p[i * 3 + 2] = a.getZ(i) - c.z; }
+      for (const k in g.attributes) n.setAttribute(k, g.attributes[k]);
+      n.setAttribute("position", new BufferAttribute(p, 3)); n.setIndex(g.index); for (const q of g.groups) n.addGroup(q.start, q.count, q.materialIndex); n.userData = g.userData; n.computeBoundingSphere();
+      if (o.own) g.dispose();
+      for (const k of o.mesh.children) k.position.sub(c);
+      o.mesh.geometry = n; o.own = true; if (o.mesh.isInstancedMesh) o.mesh.boundingSphere = null; o.mesh.position.add(c.multiply(o.mesh.scale).applyQuaternion(o.mesh.quaternion));
+    }
     const b = { ...o, p: o.mesh.position, q: o.mesh.quaternion, v: o.v.clone(), w: o.w.clone(), h: [s.x / 2, s.y / 2, s.z / 2], age: 0, still: false, mu: o.mu };
     o.mesh.castShadow = true; scene.add(o.mesh); list.push(b);
     return b;
   }
   /** n splinters bursting from (x, y, z), carried along by (vx, vz). color: "#…" */
-  function burst(x, y, z, vx, vz, n, color = "#cfe3e6", spread = 0.6) {
+  function burst(x, y, z, vx, vz, n, color = "#cfe3e6", spread = 0.6, size = 1) {
     if (!shards) {
       const g = new BoxGeometry(0.022, 0.004, 0.016);
       shards = new InstancedMesh(g, track(new MeshStandardMaterial({ roughness: 0.25, side: DoubleSide })), SHARDS); shards.frustumCulled = false; shards.count = SHARDS; shards.name = "shards";
@@ -70,7 +79,7 @@ export function createDebris(scene, { ground, solid = null }) {
     const c = new Color(color), gy = ground(x, z);
     for (let i = 0; i < n; i++) {
       const q = sh[sn], a = rnd() * 6.283, v = rnd() * 2.2;
-      Object.assign(q, { t: 26 + rnd() * 6, x: x + (rnd() - 0.5) * spread, y: y + (rnd() - 0.5) * spread * 0.6, z: z + (rnd() - 0.5) * spread, vx: vx * (0.3 + rnd() * 0.6) + Math.cos(a) * v, vy: rnd() * 2.4, vz: vz * (0.3 + rnd() * 0.6) + Math.sin(a) * v, g: gy, r: rnd() * 6, s: 0.6 + rnd() * 1.3 });
+      Object.assign(q, { t: 26 + rnd() * 6, x: x + (rnd() - 0.5) * spread, y: y + (rnd() - 0.5) * spread * 0.6, z: z + (rnd() - 0.5) * spread, vx: vx * (0.3 + rnd() * 0.6) + Math.cos(a) * v, vy: rnd() * 2.4, vz: vz * (0.3 + rnd() * 0.6) + Math.sin(a) * v, g: gy, r: rnd() * 6, s: (0.6 + rnd() * 1.3) * size });
       shards.setColorAt(sn, c); sn = (sn + 1) % SHARDS;
     }
     shards.instanceColor.needsUpdate = true;
@@ -92,6 +101,7 @@ export function createDebris(scene, { ground, solid = null }) {
       stepPiece(b, dt, ground, solid);
       if (b.age > REST_S && (Math.hypot(b.p.x - px, b.p.z - pz) > FAR_M || !seen(b.p)) && (!b.home || !seen(b.home))) drop(b);
     }
+    for (let i = wait.length; i--;) { const q = wait[i]; q.t += dt; if (q.t > REST_S && (Math.hypot(q.home.x - px, q.home.z - pz) > FAR_M || !seen(q.home))) { wait.splice(i, 1); q.back(); } }
     if (!shards) return;
     let on = false;
     for (let i = 0; i < SHARDS; i++) {
@@ -106,7 +116,7 @@ export function createDebris(scene, { ground, solid = null }) {
     shards.visible = on;
   }
   return {
-    add, burst, kick, update, list,
-    dispose() { while (list.length) { const b = list[0]; b.back = null; drop(b); } if (shards) { shards.removeFromParent(); shards.geometry.dispose(); shards.material.dispose(); shards.dispose(); } },
+    add, burst, kick, later, update, list,
+    dispose() { while (list.length) { const b = list[0]; b.back = null; drop(b); } wait.length = 0; if (shards) { shards.removeFromParent(); shards.geometry.dispose(); shards.material.dispose(); shards.dispose(); } },
   };
 }

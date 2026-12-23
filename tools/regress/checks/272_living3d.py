@@ -241,8 +241,14 @@ _ENTER_ALL = r"""(async () => {
   }
   // one parked vehicle of every kind there is round the start (the kerb's rows, the trikes, a moored boat)
   if (L.car) L.eject(G.me); go(x0, y0); await until(() => L.parked.some((p) => /^p\d/.test(p.id)), 8000);
-  const kinds = new Map(); for (const p of L.parked) if (p.id !== 'hub_ambulance' && !p.loose && Math.hypot(p.x - x0, p.y - y0) < 250 && !kinds.has(p.kind)) kinds.set(p.kind, p);
-  for (const [k, p] of kinds) await enter('parked ' + k, p.id, () => p);
+  await until(() => false, 600);
+  // (the rows are laid out anew every 90-300 m: go to it, let them settle, then take the nearest one of that kind)
+  const near = (k) => L.parked.filter((p) => p.kind === k && p.id !== 'hub_ambulance' && !p.loose).sort((a, b) => Math.hypot(a.x - G.px, a.y - G.py) - Math.hypot(b.x - G.px, b.y - G.py))[0];
+  for (const k of new Set(L.parked.filter((p) => p.id !== 'hub_ambulance').map((p) => p.kind))) {
+    if (L.car) L.eject(G.me); go(x0, y0); await until(() => false, 300);
+    const q = near(k); if (q) { go(q.x, q.y); await until(() => false, 300); }
+    const p = near(k); if (p) await enter('parked ' + k, p.id, () => p);
+  }
   // the ambulance that answers a call: taken while the crew treats somebody, who still gets up
   if (L.car) L.eject(G.me); go(x0, y0); await until(() => d.world.npcs.size > 0, 8000);
   const n = [...d.world.npcs.values()].find((q) => !q.profile?.isOfficer);

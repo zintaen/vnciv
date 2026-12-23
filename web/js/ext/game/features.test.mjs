@@ -5,12 +5,30 @@ import assert from "node:assert/strict";
 import "./mode.js"; // (registers features/*.js, as the mode does)
 import { registered } from "./registry.js";
 import { WALK, RUN, SPRINT, PACE_FUN } from "./live.js";
-import { footPace, glide, CAM } from "./logic.js";
+import { footPace, stepDown, fitArm, ARM, glide, CAM } from "./logic.js";
 
 // owner 2026-12-08 + R4 spatial audio + living world + Release 5 Pillars: registered role-play features
 assert.deepEqual(registered("feature").map((f) => f.id).sort(), ["bike", "chat", "coop", "fun", "hud", "jobs", "living", "photo", "play", "sound", "tag"]);
 // the pace on foot (owner 2026-12-23: true to life); fun mode keeps the reference's
 assert.deepEqual([WALK, RUN, SPRINT, PACE_FUN], [1.4, 5, 7, [4.7, 12]]);
+// the camera's arm with a wall b m behind (the player looks away from it): never steep, clear or short, on one side
+for (const b of [0.6, 1.5, 3]) for (const skew of [0, 0.4, -0.4]) {
+  const clear = (p, w) => { const c = Math.cos(p) * Math.cos(w + skew); return c > 0 ? Math.min(b / c, 9) : 9; };
+  const [up, sw] = fitArm(clear, 0.18, 5), again = fitArm((p, w) => clear(p, w) + (Math.random() - 0.5) * 0.02, 0.18, 5, [up, sw]);
+  assert.ok(0.18 + up <= ARM.pitch + 1e-9 && Math.abs(sw) <= ARM.swing, `${b}, ${skew}: ${up}, ${sw}`);
+  assert.ok(clear(0.18 + up, sw) >= clear(0.18, 0) && (again[1] - sw) ** 2 < 0.3, "clearer than straight behind; a hair's change does not flip it");
+}
+assert.deepEqual(fitArm(() => 9, 0.18, 5), [0, 0], "nothing behind: the player's own view");
+// off a quay the feet fall (g), never 0.35 m or the swim's 1.2 m at once; a slope is walked exactly; a teleport is at once
+{
+  for (const [drop, most] of [[0.35, 0.3], [1.2, 0.55]]) {
+    let p = null, big = 0, t = 0; const x = (i) => i * 0.08; // (5 m/s at 60 fps)
+    for (let i = 0; i < 60; i++) { const z = p?.z ?? 0; p = stepDown(p, x(i), 0, i < 5 ? 0 : -drop, 1 / 60); big = Math.max(big, z - p.z); if (p.z > -drop) t = i - 4; }
+    if (!(big < 0.1 && p.z === -drop && t / 60 < most)) throw new Error(`a fall of ${drop}: ${big} m in a frame, ${t} frames`);
+  }
+  let p = null; for (let i = 0; i < 60; i++) { p = stepDown(p, i * 0.08, 0, -i * 0.04, 1 / 60); if (p.z !== -i * 0.04) throw new Error("a slope is followed"); }
+  if (stepDown(p, 90, 0, -30, 1 / 60).z !== -30 || stepDown(p, p.x, 0, p.z + 0.5, 1 / 60).z !== p.z + 0.5) throw new Error("a teleport, a step up");
+}
 // it builds up (logic.js footPace): the walk within 0.5 s, the run in 1–2 s, the sprint only after the run is held; a wall
 // or a turn back takes it away; the run key let go eases to the walk
 for (const fps of [10, 30, 60]) {

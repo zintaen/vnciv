@@ -357,7 +357,7 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
         S.fp = savedCam.fp;
         S.camD = savedCam.camD;
         S.camT = null;
-        S.camUp = undefined;
+        S.camArm = undefined;
         S.camF = undefined;
         const cam = S.world.camera;
         if (savedCam.pos && cam?.position?.fromArray) cam.position.fromArray(savedCam.pos);

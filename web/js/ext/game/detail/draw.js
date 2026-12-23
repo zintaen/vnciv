@@ -610,12 +610,12 @@ export function createDetail(o) {
   }
   /** The camera arm against the street tiles' building volumes (logic.js blocker ray; z above the ground, scene metres):
    *  the share of the segment (ax, ay, az) → (bx, by, bz) before it enters a building, 1 when clear. */
-  function ray(ax, ay, az, bx, by, bz, stepM, r) {
+  function ray(ax, ay, az, bx, by, bz, ...how) {
     const f = F(), [AX, AY] = f.toM(ax, ay), [BX, BY] = f.toM(bx, by);
     let best = 1;
     for (const e of at((AX + BX) / 2, (AY + BY) / 2, Math.hypot(BX - AX, BY - AY) / 2 + 1)) {
       e.block ??= blocker(e.plan.all, e.H + 60);
-      best = Math.min(best, e.block.ray(AX - e.ox, AY - e.oy, az, BX - e.ox, BY - e.oy, bz, stepM, r));
+      best = Math.min(best, e.block.ray(AX - e.ox, AY - e.oy, az, BX - e.ox, BY - e.oy, bz, ...how));
     }
     return best;
   }

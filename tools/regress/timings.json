@@ -258,7 +258,7 @@
 "sweep: no traffic icon over a city plate at the national and country zooms": 10,
 "sweep: the closest zooms over Hà Nội's scene square: no straight seams, no stamp or animal bigger than its zoom calls for": 24,
 "sweep: the national view: no label on another label; the country zoom renders the static map well under a second": 10,
-"swim: the player walks into the water and swims (1.5 m/s, the swim clip, feet ~1.25 m under, the camera ~4.8 m behind the head just over the water), stays there, walks out; a jump in lands swimming; never a step over 1 m in a frame": 33,
+"swim: the player walks into the water and swims (1.5 m/s, the swim clip, feet ~1.25 m under, the camera ~4.8 m behind the head just over the water), stays there, walks out; a jump in lands swimming; never a step over 1 m, nor down over 0.25 m, in a frame": 33,
 "tag: T (the prompt \"Challenge Bình to tag\") challenges the player 2 m away; a challenge's card, Y accepts; the chaser's clock; a touch is sent after the grace; \"it\" passes; a leave ends it": 66,
 "top bar: four buttons in order (Role-play accent, Journeys, Data, ⋯); the ⋯ menu holds share, help, language, the author": 6,
 "wheel: a trackpad scroll pans, a pinch and a mouse wheel zoom (2D map)": 26,

@@ -5,7 +5,7 @@ import { heightOf } from "../logic.js";
 /**
  * A grid over the footprints rows [h_dm, src, x0, y0, …] (cell m): hit(x, y, r) → does a circle of radius r touch a
  * building; ray(ax, ay, az, bx, by, bz) → the share 0..1 of the segment before it first enters a building below its
- * roof (1 = clear), or passes within r m of one (a cell's own buildings only: r well under the cell). Heights from heightOf, so the default-height ones block too.
+ * roof (1 = clear), or passes within r0 (at its start) … r1 m (at its end) of one (a cell's own buildings only: well under the cell). Heights from heightOf, so the default-height ones block too.
  */
 export function blocker(rows, half, cell = 10) {
   // (typed and flat: a cell list per 10 m was ~160k arrays, mostly empty, and a box object per building; the scene keeps
@@ -61,10 +61,10 @@ export function blocker(rows, half, cell = 10) {
     }
     return false;
   }
-  function ray(ax, ay, az, bx, by, bz, stepM = 0.8, r = 0) {
+  function ray(ax, ay, az, bx, by, bz, stepM = 0.8, r0 = 0, r1 = r0) {
     const L = Math.hypot(bx - ax, by - ay, bz - az), steps = Math.max(1, Math.ceil(L / stepM)); // (its whole length: a steep one stepped over a thin building)
     for (let s = 1; s <= steps; s++) {
-      const f = s / steps, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, z = az + (bz - az) * f;
+      const f = s / steps, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, z = az + (bz - az) * f, r = r0 + (r1 - r0) * f;
       for (let q = at[ci(y) * n + ci(x)], qe = at[ci(y) * n + ci(x) + 1]; q < qe; q++) {
         const k = ks[q];
         if (z < bh[k] && x + r >= bb[4 * k] && x - r <= bb[4 * k + 2] && y + r >= bb[4 * k + 1] && y - r <= bb[4 * k + 3] && (inRing(k, x, y) || (r && edgeD2(k, x, y) < r * r))) return (s - 1) / steps;

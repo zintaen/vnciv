@@ -305,7 +305,7 @@ export async function buildWorld(C, opts) {
   const walls = (x, y, r) => block.hit(x, y, r) || (!!w.far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && w.far.hit(x, y, r));
   const water = (x, y) => (Math.abs(x) > half || Math.abs(y) > half ? w.far?.wet?.(x, y) ?? null : wet(x, y) && roadD(x, y) > 9 ? ground0(x, y) + 0.12 : null);
   const walk = { ...block, built: walls, hit: (x, y, r) => walls(x, y, r) || (wet(x, y) && roadD(x, y) > 9),
-    ray: (ax, ay, az, bx, by, bz, stepM, r) => Math.min(block.ray(ax, ay, az, bx, by, bz, stepM, r), w.far?.ray && (Math.max(Math.abs(ax), Math.abs(ay), Math.abs(bx), Math.abs(by)) > half) ? w.far.ray(ax, ay, az, bx, by, bz, stepM, r) : 1), // (the camera arm: the street tiles' buildings too)
+    ray: (ax, ay, az, bx, by, bz, ...how) => Math.min(block.ray(ax, ay, az, bx, by, bz, ...how), w.far?.ray && (Math.max(Math.abs(ax), Math.abs(ay), Math.abs(bx), Math.abs(by)) > half) ? w.far.ray(ax, ay, az, bx, by, bz, ...how) : 1), // (the camera arm: the street tiles' buildings too)
     // fun mode (fun.js): the roof a circle stands on and the nearest wall, on the square and on the street tiles (their frame's
     // grid convergence, under a degree, is left in the far wall's normal)
     top: (x, y, r) => Math.max(block.top(x, y, r), w.far?.top && (Math.abs(x) > half - r || Math.abs(y) > half - r) ? w.far.top(x, y, r) : 0),

@@ -81,10 +81,10 @@ CHECKS = [
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_AIR),
          expect="S.r[0].join() === 'jump,jump' && S.r[1].join() === 'fall,fall' && S.r[2].join() === 'glide,glide,true' && S.r[3][0] === null && S.r[3][2] === false && S.r[3][3] === true"
                 " && S.r[4].join() === 'hang,hang' && S.r[5].join() === 'climb,climb' && S.r[6] && S.r[6][0] >= 0.04 && S.r[6][1] < 0.05 || (console.log(JSON.stringify(S.r)), false)"),
-    dict(name="swim: the player walks into the water and swims (1.5 m/s, the swim clip, feet ~1.25 m under, the camera ~4.8 m behind the head just over the water), stays there, walks out; a jump in lands swimming; never a step over 1 m in a frame",
+    dict(name="swim: the player walks into the water and swims (1.5 m/s, the swim clip, feet ~1.25 m under, the camera ~4.8 m behind the head just over the water), stays there, walks out; a jump in lands swimming; never a step over 1 m, nor down over 0.25 m, in a frame",
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_SWIM),
          expect="S.r.inn && S.r.still.join() === 'true,1' && Math.abs(S.r.v - 1.5) < 0.1 && Math.abs(S.r.depth - 1.25) < 0.1 && S.r.clip === 'swim' && S.r.cam[0] > 4.3 && S.r.cam[0] < 5.4 && S.r.cam[1] > 0.5 && S.r.cam[1] < 1.6 && S.r.back.join() === 'true,idle,true'"
-                " && S.r.walk[0] < 1 && S.r.jump[0] && S.r.jump[1] && S.r.jump[2] < 1 || (console.log(JSON.stringify(S.r)), false)"),
+                " && S.r.walk[0] < 1 && S.r.walk[1] < 0.25 && S.r.jump[0] && S.r.jump[1] && S.r.jump[2] < 1 || (console.log(JSON.stringify(S.r)), false)"),
 ]
 
 # --- the player's animation quality (acceptance 2026-12-08, against the reference measured on its own avatar's bones) ---

@@ -30,9 +30,87 @@ TEX_DIR = GAME / "tex"
 # Rejected (upgraded procedural Blender PBR kept): chicken (rooster.glb rear/tail holes),
 # boat_thung (rim gaps & pitch-black base), boat_ghebau (eroded planks), pho_stall (fragmented),
 # tra_da (severed table legs & pitcher holes).
+# Poses: joints from the tip to the base, in the raw mesh's own units (length 1, +Z ahead, +Y up):
+# (z0, z1, y0, y1: where the bend fades in; pivot x, y, z; turn left, nod down in degrees). Each stage starts from the last one's pose.
+_BUFFALO_AHEAD = [(.20, .32, -.12, .0, (0, .16, .25), -22, 0), (.06, .22, -.14, -.02, (0, .08, .13), -16, 0)]
+POSES = {
+    "buffalo": [_BUFFALO_AHEAD],
+    "graze": [_BUFFALO_AHEAD, [(.20, .30, -.14, -.02, (0, .15, .24), 0, 24), (.02, .24, -.14, -.02, (0, .05, .10), 0, 50)]],
+    "dog": [[(.27, .36, .0, .1, (0, .2, .27), 26, 0), (.12, .3, .0, .12, (0, .1, .2), 10, 0)]],
+}
+_HORNS = (.085, .17, .165)  # |x|, y, z beyond which a buffalo's vertices are horn: they follow the head whole
+
+
+def pose(P, name: str):
+    import numpy as np
+
+    def ss(a, b, x):
+        t = np.clip((x - a) / (b - a), 0, 1)
+        return t * t * (3 - 2 * t)
+
+    for i, joints in enumerate(POSES[name]):
+        R = P.copy()
+        horn = (np.abs(P[:, 0]) > _HORNS[0]) & (P[:, 1] > _HORNS[1]) & (P[:, 2] > _HORNS[2]) if name == "graze" and i else 0
+        for z0, z1, y0, y1, c, yaw, nod in joints:
+            w = np.maximum(ss(z0, z1, P[:, 2]) * ss(y0, y1, P[:, 1]), horn)[:, None]
+            a, b = math.radians(yaw / 8), math.radians(nod / 8)  # (small steps: an arc, not a shear)
+            m = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]) @ \
+                np.array([[1, 0, 0], [0, math.cos(b), -math.sin(b)], [0, math.sin(b), math.cos(b)]])
+            for _ in range(8):
+                R = R + w * ((R - c) @ m.T - (R - c))
+        P = R
+    return P
+
+
+def _dog_tail(P, C):
+    """The scan's tail lost its outer skin (pale lining with flecks of coat): it takes the back's colour. P: raw units, posed; C: linear rgb."""
+    import numpy as np
+    back = (P[:, 1] > .1) & (np.abs(P[:, 2]) < .25)
+    t = np.clip((-.30 - P[:, 2]) / .05, 0, 1) * np.clip((P[:, 1] - .10) / .05, 0, 1)
+    return C + t[:, None] * (np.median(C[back], axis=0) - C)
+
+
+def _dog_socks(P, C):
+    """The yellow dog's white: chest, belly line, feet, tail tip."""
+    import numpy as np
+    C = _dog_tail(P, C)
+    ramp = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1)  # noqa: E731
+    w = np.maximum.reduce([ramp(-.27, -.33, P[:, 1]), ramp(.06, .03, np.abs(P[:, 0])) * ramp(.20, .26, P[:, 2]) * ramp(.10, .04, P[:, 1]),
+                           ramp(.04, .02, np.abs(P[:, 0])) * ramp(-.02, -.06, P[:, 1]), ramp(.36, .40, P[:, 1]) * ramp(-.36, -.40, P[:, 2])])
+    return C + (w * .9)[:, None] * (np.array([.72, .66, .56]) - C)
+
+
+def _langur(kind):
+    """One shape, its relatives' coats (after photos): the douc sheet's grey body and the Cat Ba langur's crest are shared.
+    P: raw units, the body centred (2 long with the tail, head to +z); C: linear rgb."""
+    def coat(P, C):
+        import numpy as np
+        y, z, lum = P[:, 1], P[:, 2], C.mean(1)
+        ramp = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1)  # noqa: E731
+        mix = lambda C, w, to: C + np.asarray(w)[:, None] * (np.asarray(to) - C)  # noqa: E731
+        skin = C[:, 0] > 1.35 * C[:, 2]
+        if kind == "black-shanked":  # dark grey forearms and hands, black legs
+            return np.where(((lum > .12) & ~skin & (y < .18) & (y > -.5) & (z > .3))[:, None], C * .16, C)
+        if kind == "red-shanked":  # maroon shins, white forearms, a golden face
+            mid = np.abs(P[:, 0] - np.median(P[z > .5, 0]))
+            C = mix(C, ramp(.14, .06, lum) * ramp(-.02, -.30, y) * ramp(-.66, -.52, y) * ramp(.36, .52, z) * ramp(.84, .76, z) * ramp(.06, .16, mid),
+                    np.array([.075, .017, .010]) + lum[:, None] * (1.6, .35, .2))
+            face = (C[:, 2] > 1.12 * C[:, 0]) & (y > .32) & (z > .6)
+            return np.where(face[:, None], np.array([1.9, 1.05, .42]) * lum[:, None], C)
+        C = np.array([.013, .012, .014]) + .03 * lum[:, None]  # black
+        spot = lambda y0, z0, ry, rz: ramp(1.25, .8, np.hypot((y - y0) / ry, (z - z0) / rz))  # noqa: E731
+        cheek = ramp(.07, .13, np.abs(P[:, 0])) * spot(.40 + .12 * (.72 - z), .70, .055, .19)
+        if kind == "hatinh":  # a white band from the mouth past the ears
+            return mix(C, cheek, (.62, .60, .56))
+        shorts = spot(-.40, .36, .24, .36) * ramp(-.70, -.62, y)
+        return mix(mix(C, cheek * .6, (.30, .27, .25)), shorts, (.70, .66, .57))  # delacour: white shorts, grey cheeks
+    return coat
+
+
 HERO_SPECS = {
     "buffalo": {
-        "src": "buffalo.glb",
+        "src": "buffalo_skin.glb", "sheet": True,
+        "pose": "buffalo",
         "pack": "animals",
         "mode": "vcol",
         "yaw_deg": 0.0,
@@ -41,8 +119,22 @@ HERO_SPECS = {
         "ground_y": 0.0,
         "target_tris": 12000,
     },
+    "buffalo_graze": {
+        "src": "buffalo_skin.glb", "sheet": True, "pack": "animals2", "mode": "vcol", "yaw_deg": 0.0, "target_axis": "z", "target_m": 2.75,
+        "ground_y": 0.0, "target_tris": 9000, "pose": "graze", "gain": (.60, .60, .62),
+    },
+    "dog_yellow": {
+        "src": "dog_skin.glb", "sheet": True, "pack": "animals2", "mode": "vcol", "yaw_deg": 0.0, "target_axis": "z", "target_m": 0.80,
+        "ground_y": 0.0, "target_tris": 8000, "pose": "dog", "gain": (.62, .44, .30), "coat": _dog_socks,
+    },
+    "dog_black": {
+        "src": "dog_skin.glb", "sheet": True, "pack": "animals2", "mode": "vcol", "yaw_deg": 0.0, "target_axis": "z", "target_m": 0.82,
+        "ground_y": 0.0, "target_tris": 8000, "pose": "dog", "grey": True, "gain": (.150, .132, .118), "coat": _dog_tail, "rough": .5,
+    },
     "dog": {
-        "src": "dog.glb",
+        "src": "dog_skin.glb", "sheet": True,
+        "pose": "dog",
+        "coat": _dog_tail,
         "pack": "animals",
         "mode": "vcol",
         "yaw_deg": 0.0,
@@ -52,7 +144,7 @@ HERO_SPECS = {
         "target_tris": 10000,
     },
     "wild_elephant": {
-        "src": "elephant.glb",
+        "src": "elephant_skin.glb", "sheet": True,
         "pack": "wild",
         "mode": "vcol",
         "yaw_deg": -90.0,
@@ -103,6 +195,7 @@ HERO_SPECS = {
         "yaw_deg": 0.0,
         "target_axis": "y",
         "target_m": 1.40,
+        "wind": True,
         "ground_y": 0.0,
         "target_tris": 18000,
     },
@@ -134,6 +227,49 @@ def _read_glb_textures(glb_path: Path):
     return alb, mr
 
 
+# From six-view sheets (sheets_nb/<id>.png): crop_6view.py → run_hy3d_mv.py → sheet_color.py → hero_entities/<id>.glb.
+# id: (pack, the measured axis, metres, triangles)
+SHEETS = {  # (another source file and further keys may follow)
+    "cow_yellow": ("animals2", "z", 1.85, 8000),
+    "cow_calf": ("animals2", "z", 1.05, 7000),
+    "buffalo_calf": ("animals2", "z", 1.36, 7000),
+    "goat": ("animals2", "z", 1.02, 6000),
+    "pig": ("animals2", "z", 1.15, 7000),
+    "pig_black": ("animals2", "z", 0.92, 7000),
+    "cat": ("animals2", "y", 0.40, 9000),
+    "cat_lying": ("animals2", "z", 0.72, 9000),
+    "chicken": ("animals", "y", 0.58, 7000),
+    "duck": ("animals", "y", 0.47, 7000),
+    "wild_macaque": ("wild", "z", 0.96, 8000, "macaque"),
+    "buffalo_rider": ("animals2", "z", 2.85, 8000),
+    "horse_pack": ("vehicles2", "z", 2.0, 8000),
+    "wild_bs_douc": ("wild", "y", 0.62, 7000, "bs_douc", {"coat": _langur("black-shanked")}),
+    "wild_rs_douc": ("wild", "y", 0.62, 7000, "bs_douc", {"coat": _langur("red-shanked")}),
+    "wild_catba_langur": ("wild", "y", 0.58, 7000, "catba_langur"),
+    "wild_delacour_langur": ("wild", "y", 0.60, 7000, "catba_langur", {"coat": _langur("delacour")}),
+    "wild_hatinh_langur": ("wild", "y", 0.60, 7000, "catba_langur", {"coat": _langur("hatinh")}),
+    "wild_snub_monkey": ("wild", "y", 0.62, 7000, "snub_monkey"),
+    "wild_gibbon": ("wild", "y", 0.60, 7000, "gibbon"),
+    "_hen": ("", "y", 0.42, 3600, "chicken_flock"),
+    "_chick": ("", "y", 0.11, 400, "chicken_flock", {"part": 1}),
+}
+HERO_SPECS.update({k: {"src": f"{(*r, k)[0]}.glb", "sheet": True, "part": 0, "mode": "vcol", "pack": p, "yaw_deg": 0.0, "target_axis": a, "target_m": m,
+                       "ground_y": 0.0, "target_tris": t, **(r[1] if len(r) > 1 else {})} for k, (p, a, m, t, *r) in SHEETS.items()})
+
+
+# groups: (member, x, z, turn in degrees, scale, triangles, colour gain)
+HERO_SPECS["goat_herd"] = {"pack": "animals2", "mode": "vcol", "group": [
+    ("goat", 0.0, 0.62, 8, 1.0, 1900, (1, 1, 1)), ("goat", 0.62, -0.1, -14, .93, 1900, (.16, .20, .30)), ("goat", -0.66, 0.12, 20, .96, 1900, (1.5, 1.9, 2.5)),
+    ("goat", 0.28, -0.85, 4, .9, 1900, (.62, .56, .55)), ("goat", -0.42, -0.78, -30, .55, 1200, (1.1, 1.2, 1.3))]}
+HERO_SPECS["chicken_flock"] = {"pack": "animals2", "mode": "vcol", "group": [
+    ("_hen", 0.0, 0.05, 12, 1.0, 2600, (1, 1, 1)), ("chicken", 0.52, -0.12, -25, 1.0, 2800, (1, 1, 1)),
+    *(("_chick", x, z, r, 1.0, 360, (1, 1, 1)) for x, z, r in ((-.27, .20, 30), (-.36, .02, -40), (-.22, -.18, 100), (.24, .26, -15), (.02, .36, 60)))]}
+HERO_SPECS["duck_flock"] = {"pack": "animals2", "mode": "vcol", "group": [
+    ("duck", x, z, r, k, 1100, (1.7, 2.3, 3.4) if w else (1, 1, 1)) for x, z, r, k, w in (
+        (0, 1.1, 0, 1.0, 0), (.45, .6, 6, .96, 1), (-.5, .55, -8, 1.0, 0), (.95, .1, 10, .98, 0), (-.9, 0, -4, .95, 1), (1.3, -.5, 3, 1.0, 0),
+        (-1.25, -.55, 12, .97, 0), (.1, -.35, -14, .94, 1), (-.3, -1.05, 5, .96, 0))]}
+
+
 def _prepare_textures(selected: dict, tmp_dir: Path) -> list[str]:
     """Export 1024x1024 WebP hero textures for 'tex' assets and .npy arrays for Blender sampling."""
     import numpy as np
@@ -141,7 +277,9 @@ def _prepare_textures(selected: dict, tmp_dir: Path) -> list[str]:
 
     TEX_DIR.mkdir(parents=True, exist_ok=True)
     ktx_stems = []
-    for name, spec in selected.items():
+    for name, spec in {**selected, **{m[0]: HERO_SPECS[m[0]] for q in selected.values() for m in q.get("group", ())}}.items():
+        if "group" in spec or spec.get("sheet"):  # (a sheet's shape has its colours on the vertices)
+            continue
         alb, mr = _read_glb_textures(HERO_DIR / spec["src"])
         if spec["mode"] == "tex":
             alb_r = alb.resize((1024, 1024), Image.Resampling.LANCZOS)
@@ -178,7 +316,7 @@ def _blender_worker(args):
 
     tmp_dir = Path(args.tmp_dir)
     kit = json.loads((GAME / "kit.json").read_text())
-    only = set(args.ids.split(",")) if args.ids else set(HERO_SPECS)
+    only = set(args.ids.split(",")) if args.ids else {k for k in HERO_SPECS if k[0] != "_"}
 
     def sample_uv(arr: np.ndarray, u: float, bl_v: float) -> np.ndarray:
         h, w = arr.shape[:2]
@@ -221,12 +359,35 @@ def _blender_worker(args):
             out.append(max(0.45, 1.0 - 0.52 * (hits / n_rays)))
         return out
 
-    for name, spec in HERO_SPECS.items():
-        if name not in only:
-            continue
-        bpy.ops.wm.read_factory_settings(use_empty=True)
+    def _to_vertices(ob, alb, mr, sample):
+        """The source's colours to the vertices, so that thinning averages them (a skin has them already: scan_skin.py, sheet_color.py)."""
+        me = ob.data
+        uvl = me.uv_layers[0].data if alb is not None else None
+        if alb is None:  # (sheet_color.py's colours, linear)
+            at = me.color_attributes[0]
+            c = np.empty(len(at.data) * 4)
+            at.data.foreach_get("color", c)
+            c = c.reshape(-1, 4)[:, :3]
+            if at.domain == "CORNER":
+                vi, q = np.empty(len(me.loops), int), np.zeros((len(me.vertices), 3))
+                me.loops.foreach_get("vertex_index", vi)
+                np.add.at(q, vi, c)
+                c = q / np.maximum(np.bincount(vi, minlength=len(q)), 1)[:, None]
+            for key, val in (("_alb", c), ("_mr", np.tile((0, .8, 0), (len(me.vertices), 1)))):
+                me.attributes.new(key, "FLOAT_VECTOR", "POINT").data.foreach_set("vector", val.astype(np.float32).ravel())
+        for key, arr in (("_alb", alb), ("_mr", mr)) if alb is not None else ():
+            tot, cnt = np.zeros((len(me.vertices), 3)), np.zeros(len(me.vertices))
+            for lp in me.loops:
+                tot[lp.vertex_index] += sample(arr, *uvl[lp.index].uv)[:3] ** (2.2 if key == "_alb" else 1)
+                cnt[lp.vertex_index] += 1
+            at = me.attributes.new(key, "FLOAT_VECTOR", "POINT")
+            at.data.foreach_set("vector", (tot / np.maximum(cnt, 1)[:, None]).ravel())
+
+    def prep(name, spec):
+        """The source of `name` imported, turned, posed, scaled to life, its holes closed, thinned and coloured → the object."""
+        was = set(bpy.context.scene.objects)
         bpy.ops.import_scene.gltf(filepath=str(HERO_DIR / spec["src"]))
-        meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+        meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and o not in was]
         if not meshes:
             raise RuntimeError(f"{name}: no meshes imported")
         bpy.ops.object.select_all(action="DESELECT")
@@ -237,6 +398,14 @@ def _blender_worker(args):
             bpy.ops.object.join()
         ob = bpy.context.view_layer.objects.active
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+        if "part" in spec:  # (0: the body without crumbs; 1: the second one, the hen's chick)
+            bpy.ops.mesh.separate(type="LOOSE")
+            bodies = sorted((o for o in bpy.context.scene.objects if o not in was and o.type == "MESH"), key=lambda o: -len(o.data.vertices))
+            ob = bodies.pop(spec["part"])
+            for o in bodies:
+                bpy.data.objects.remove(o)
+            bpy.context.view_layer.objects.active = ob
 
         if spec.get("open_showcase"):
             bm = bmesh.new()
@@ -265,19 +434,29 @@ def _blender_worker(args):
         by0, by1 = min(v.y for v in vs), max(v.y for v in vs)
         bz0, bz1 = min(v.z for v in vs), max(v.z for v in vs)
         cur_span = {"x": bx1 - bx0, "y": bz1 - bz0, "z": by1 - by0}[spec["target_axis"]]
+        if spec.get("pose"):
+            co = np.empty(len(ob.data.vertices) * 3)
+            ob.data.vertices.foreach_get("co", co)
+            q = pose(co.reshape(-1, 3)[:, [0, 2, 1]] * (1, 1, -1), spec["pose"])
+            ob.data.vertices.foreach_set("co", (q[:, [0, 2, 1]] * (1, -1, 1)).ravel())
+            ob.data.update()
+            vs = [v.co for v in ob.data.vertices]
+            bx0, bx1, by0, by1, bz0 = min(v.x for v in vs), max(v.x for v in vs), min(v.y for v in vs), max(v.y for v in vs), min(v.z for v in vs)
         sc = spec["target_m"] / max(cur_span, 1e-6)
         cx, cy = (bx0 + bx1) * 0.5, (by0 + by1) * 0.5
         t_m = Matrix.Translation((0.0, 0.0, spec["ground_y"])) @ Matrix.Scale(sc, 4) @ Matrix.Translation((-cx, -cy, -bz0))
         ob.data.transform(t_m)
         ob.data.update()
 
-        if spec.get("weld_before_decimate"):
+        if spec["mode"] == "vcol" or spec.get("weld_before_decimate"):  # (texture seams come in split: thinned unwelded, they open as pinholes)
             bm_w = bmesh.new()
             bm_w.from_mesh(ob.data)
             bmesh.ops.remove_doubles(bm_w, verts=bm_w.verts, dist=1e-4)
             bm_w.to_mesh(ob.data)
             bm_w.free()
             ob.data.update()
+        if spec["mode"] == "vcol":
+            _to_vertices(ob, *(None if spec.get("sheet") else np.load(tmp_dir / f"{name}_{k}.npy") for k in ("alb", "mr")), sample_uv)
 
         # Keep native manifold topology prior to DECIMATE unless explicit seam weld requested
         cur_tris = len(ob.data.polygons)
@@ -286,10 +465,48 @@ def _blender_worker(args):
             mod.ratio = spec["target_tris"] / cur_tris
             mod.use_collapse_triangulate = True
             bpy.ops.object.modifier_apply(modifier=mod.name)
+        if spec["mode"] == "vcol":
+            me = ob.data
+            va, vm = (np.empty(len(me.vertices) * 3) for _ in range(2))
+            me.attributes["_alb"].data.foreach_get("vector", va)
+            va = va.reshape(-1, 3)
+            if spec.get("grey"):
+                va = np.repeat((va @ (.2126, .7152, .0722))[:, None], 3, 1)
+            va = va * spec.get("gain", (1, 1, 1))
+            if spec.get("coat"):
+                co = np.array([v.co[:] for v in me.vertices])[:, [0, 2, 1]] * (1, 1, -1) / sc
+                co[:, 1] -= (co[:, 1].max() + co[:, 1].min()) / 2
+                va = spec["coat"](co, va)
+            me.attributes["_alb"].data.foreach_set("vector", va.ravel())
+            if spec.get("rough"):
+                me.attributes["_mr"].data.foreach_get("vector", vm)
+                vm = vm.reshape(-1, 3)
+                vm[:, 1] = spec["rough"]
+                me.attributes["_mr"].data.foreach_set("vector", vm.ravel())
+        return ob
+
+    for name, spec in HERO_SPECS.items():
+        if name not in only:
+            continue
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        if "group" in spec:
+            obs = []
+            for i, (mid, x, z, yaw, scale, tris, gain) in enumerate(spec["group"]):
+                q = prep(mid, {**HERO_SPECS[mid], "target_tris": tris, "gain": tuple(np.multiply(HERO_SPECS[mid].get("gain", (1, 1, 1)), gain))})
+                q.data.transform(Matrix.Translation((x, -z, 0)) @ Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Scale(scale, 4))
+                obs.append(q)
+            bpy.ops.object.select_all(action="DESELECT")
+            for q in obs:
+                q.select_set(True)
+            bpy.context.view_layer.objects.active = ob = obs[0]
+            bpy.ops.object.join()
+        else:
+            ob = prep(name, spec)
 
         bm = bmesh.new()
         bm.from_mesh(ob.data)
         bmesh.ops.triangulate(bm, faces=bm.faces)
+        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
         bm.to_mesh(ob.data)
         bm.free()
 
@@ -299,8 +516,12 @@ def _blender_worker(args):
         me.update()
 
         vert_ao = compute_bvh_ao(me, n_rays=16)
-        mr_arr = np.load(tmp_dir / f"{name}_mr.npy")
-        alb_arr = np.load(tmp_dir / f"{name}_alb.npy") if spec["mode"] == "vcol" else None
+        if spec["mode"] == "vcol":
+            va, vm = (np.empty(len(me.vertices) * 3) for _ in range(2))
+            me.attributes["_alb"].data.foreach_get("vector", va)
+            me.attributes["_mr"].data.foreach_get("vector", vm)
+            va, vm = va.reshape(-1, 3), vm.reshape(-1, 3)
+        mr_arr = np.load(tmp_dir / f"{name}_mr.npy") if spec["mode"] == "tex" else None
         uv_layer = me.uv_layers[0].data if me.uv_layers else None
         cnrm = me.corner_normals
 
@@ -308,21 +529,17 @@ def _blender_worker(args):
         for li, lp in enumerate(me.loops):
             co = me.vertices[lp.vertex_index].co
             nrm = cnrm[li].vector
+            if nrm.length < .5:  # (thinning folded a fin flat: its two sides cancel out)
+                nrm = me.polygons[li // 3].normal if me.polygons[li // 3].area else Vector((0, 0, 1))
             g_co = (float(co.x), float(co.z), float(-co.y))
             g_nrm = (float(nrm.x), float(nrm.z), float(-nrm.y))
             u, bv = (uv_layer[li].uv[0], uv_layer[li].uv[1]) if uv_layer else (0.5, 0.5)
             ao = vert_ao[lp.vertex_index]
-            mr_s = sample_uv(mr_arr, u, bv)
+            mr_s = vm[lp.vertex_index] if spec["mode"] == "vcol" else sample_uv(mr_arr, u, bv)
             rms.append((float(max(0.05, min(1.0, mr_s[1]))), float(max(0.0, min(1.0, mr_s[2])))))
             if spec["mode"] == "vcol":
-                c_s = sample_uv(alb_arr, u, bv)
-                # Convert sRGB PNG pixels to linear RGB matching vnkit vertex colors + AO
-                rgba = (
-                    (c_s[0] ** 2.2) * ao,
-                    (c_s[1] ** 2.2) * ao,
-                    (c_s[2] ** 2.2) * ao,
-                    0.0,
-                )
+                lin = va[lp.vertex_index] * ao  # linear rgb matching vnkit vertex colours, with the AO
+                rgba = (float(lin[0]), float(lin[1]), float(lin[2]), 0.0)
             else:
                 rgba = (ao, ao, ao, 0.0)
                 uvs.append((float(u), float(1.0 - bv)))
@@ -379,7 +596,7 @@ def _blender_worker(args):
                 {"uri": f"tex/hero_{name}_orm.webp"},
             ]
             kwargs["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
-        elif name == "cay_quat":
+        elif spec.get("wind"):
             h_max = max(hi[1], 0.3)
             amp = min(1.0, 0.15 + h_max / 25.0)
             wind_vals = []
@@ -453,7 +670,7 @@ def _splice_packs(selected: dict, tmp_dir: Path):
 
 def main():
     ap = argparse.ArgumentParser(description="Integrate TRELLIS.2 hero entities into scene packs")
-    ap.add_argument("--ids", help="Comma-separated target model names (default: all 7 promoted)")
+    ap.add_argument("--ids", help="Comma-separated target model names (default: all)")
     ap.add_argument("--blender-worker", action="store_true", help="Internal Blender entrypoint")
     ap.add_argument("--tmp-dir", help="Internal temp working directory")
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
@@ -463,7 +680,7 @@ def main():
         _blender_worker(args)
         return
 
-    only = set(args.ids.split(",")) if args.ids else set(HERO_SPECS)
+    only = set(args.ids.split(",")) if args.ids else {k for k in HERO_SPECS if k[0] != "_"}
     unknown = only - set(HERO_SPECS)
     if unknown:
         raise SystemExit(f"Unknown hero IDs: {sorted(unknown)}")

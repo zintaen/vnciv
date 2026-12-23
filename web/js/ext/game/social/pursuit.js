@@ -709,7 +709,7 @@ export function stepPursuit(pursuitState, {
     const targetSteer = clamp((dh / safeDt) * 0.35, -0.5, 0.5);
     unit.steer += (targetSteer - unit.steer) * Math.min(1, safeDt * 10);
     if (unit.role === "police_moto") {
-      const targetLean = clamp((unit.v * (dh / safeDt)) / 9.81, -0.45, 0.45);
+      const targetLean = clamp((-unit.v * (dh / safeDt)) / 9.81, -0.45, 0.45);
       unit.lean += (targetLean - unit.lean) * Math.min(1, safeDt * 6);
     } else {
       unit.lean = 0;

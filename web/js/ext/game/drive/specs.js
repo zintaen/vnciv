@@ -526,7 +526,7 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
   if (K.bike) {
     st.lean += (clamp(Math.atan((st.v * -yaw) / 9.81), -0.6, 0.6) - st.lean) * Math.min(1, 5 * dt);
   }
-  const targetTip = clamp((latAccel / Math.max(1, K.alat)) * (K.tipFactor || 0.2) * Math.sign(-yaw), -0.65, 0.65);
+  const targetTip = clamp((latAccel / Math.max(1, K.alat)) * (K.tipFactor || 0.2) * Math.sign(K.bike || K.watercraft ? -yaw : yaw), -0.65, 0.65); // (+ leans right: a bike and a hull lean into the turn; a car or a three-wheeler rolls out of it, its inner wheel lifting)
   st.tipRoll += (targetTip - st.tipRoll) * Math.min(1, 6 * dt);
   if (K.tipThreshold && latAccel > K.tipThreshold) {
     ev.push({ type: "wheel_lift", roll: st.tipRoll, latAccel });

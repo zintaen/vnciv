@@ -1,4 +1,4 @@
-"""Blender headless batch builder & per-vehicle packager for all 462 PDF vehicles.
+"""Blender headless batch builder & per-vehicle packager for every catalogue vehicle.
 
 Usage:
   blender --background --python tools/blender/vehicles/build_all.py

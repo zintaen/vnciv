@@ -3342,6 +3342,11 @@
    "bytes": 1412427,
    "name": "6f80bdcaeedd239ce62f.glb.gz"
   },
+  "web/assets/game/vehicles/veh-car_ford_transit_ambulance.glb.gz": {
+   "sha256": "8a564320003db84a3dba5eec0908db7ae37fba17a6cd89ed3e237227e9fe659b",
+   "bytes": 1376111,
+   "name": "8a564320003db84a3dba.glb.gz"
+  },
   "web/assets/game/vehicles/veh-car_foton_tunland.glb.gz": {
    "sha256": "5e98314dbf7eb48d61c2ecdd38127a5eb0f90aa20a95ef9ec21808dd1a0e90b3",
    "bytes": 1722547,

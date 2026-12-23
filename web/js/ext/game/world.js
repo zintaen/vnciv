@@ -197,8 +197,8 @@ export async function buildWorld(C, opts) {
   }
   H.clear();
   scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); }); // (every pass sees every light, the water's mirror and the labels too: other lights are other programs, each one built twice)
-  // (a software GPU has no pipelines to wait for: entering warms it in one draw, mode.js; __admit forces it there, tools/regress/checks/280_admit3d.py)
-  const admit = gpu || (isSoftwareGpu(rendererName(renderer)) && !globalThis.__admit) ? null : createAdmit(renderer, scene);
+  // (a renderer without a context: a test's stub; a software GPU has no pipelines to wait for: entering warms it in one draw, mode.js; __admit forces it there, tools/regress/checks/280_admit3d.py)
+  const admit = gpu || !renderer.getContext || (isSoftwareGpu(rendererName(renderer)) && !globalThis.__admit) ? null : createAdmit(renderer, scene);
   const standIn = admit && lmStandIn();
   if (standIn) scene.add(standIn);
   let left = 0;

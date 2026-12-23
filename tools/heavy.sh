@@ -1,25 +1,50 @@
 #!/bin/sh
-# Run one heavy command at a time across the agent sessions on this machine (CI and other machines have their own) (regress, perf_heap, full validate_world, sweeps,
-# Blender, big builds), first come first served: wait for the shared lock and for the 5-minute load to be <= 12, then run it with nice -n 10.
+# Heavy commands on this machine, shared by the agent sessions (regress, sweeps, Blender, 3D generation, big builds): up to
+# HEAVY_SLOTS (3) at a time, first come first served, each with nice -n 10 and only while a quarter of the memory is free.
+# A measurement of time or fps runs alone: HEAVY_ALONE=1 waits for the others to end and for the load to fall to 12
+# (10 minutes at most, then it says so). CI and other machines have their own.
 #   sh tools/heavy.sh uv run --with playwright python tools/regress.py
-L=/tmp/vnciv-heavy.lock
-Q=/tmp/vnciv-heavy.queue  # one ticket per waiter, <epoch seconds>-<pid>
+#   HEAVY_ALONE=1 sh tools/heavy.sh python fps.py
+D=${HEAVY_DIR:-/tmp}
+L=$D/vnciv-heavy.lock    # held by a command that runs alone
+Q=$D/vnciv-heavy.queue   # one ticket per waiter, <epoch seconds>-<pid>
+S=$D/vnciv-heavy.slots   # one folder per running command, named by its number, holding its pid
+N=${HEAVY_SLOTS:-3}
 T=$(date +%s)-$$
+mine=
+live() { p=$(cat "$1/pid" 2>/dev/null); if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$1"; fi; [ -d "$1" ]; }  # a dead holder's is dropped
 first() {  # the oldest ticket whose process lives; dead ones are dropped
   for f in $(ls "$Q" | sort -n); do
     if kill -0 "${f#*-}" 2>/dev/null; then echo "$f"; return; fi
     rm -f "$Q/$f"
   done
 }
-mkdir -p "$Q" && : > "$Q/$T"
-trap 'rm -f "$Q/$T"' EXIT
+busy() { for s in $(ls "$S"); do live "$S/$s" && return 0; done; return 1; }
+take() {
+  [ "$(first)" = "$T" ] || return 1
+  if [ -n "$HEAVY_ALONE" ]; then
+    if [ "$mine" != "$L" ]; then live "$L" && return 1; mkdir "$L" 2>/dev/null || return 1; echo $$ > "$L/pid"; mine=$L; fi
+    busy && return 1; return 0  # (the lock is ours: no new command starts while the running ones end)
+  fi
+  live "$L" && return 1
+  i=1; while [ "$i" -le "$N" ]; do
+    if ! live "$S/$i" && mkdir "$S/$i" 2>/dev/null; then echo $$ > "$S/$i/pid"; mine=$S/$i; return 0; fi
+    i=$((i + 1))
+  done
+  return 1
+}
+load() { uptime | sed 's/.*averages*: *//' | tr -s ', ' ' ' | cut -d' ' -f1 | cut -d. -f1; }
+free() { memory_pressure 2>/dev/null | sed -n 's/.*free percentage: *\([0-9]*\).*/\1/p'; }
+mkdir -p "$Q" "$S" && : > "$Q/$T"
+trap 'rm -f "$Q/$T"; [ -n "$mine" ] && rm -rf "$mine"' EXIT
 trap 'exit 130' INT TERM
-until [ "$(first)" = "$T" ] && mkdir "$L" 2>/dev/null; do
-  p=$(cat "$L/pid" 2>/dev/null)
-  if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$L"; continue; fi  # a dead holder's lock
-  sleep 3
-done
-echo $$ > "$L/pid"
-trap 'rm -rf "$L" "$Q/$T"' EXIT
-while [ "$(uptime | sed 's/.*averages*: *//' | tr -s ', ' ' ' | cut -d' ' -f2 | cut -d. -f1)" -gt 12 ]; do sleep 30; done
+until take; do sleep 2; done
+while f=$(free); [ -n "$f" ] && [ "$f" -lt 25 ]; do sleep 10; done
+rm -f "$Q/$T"  # running: the next in line may take the next slot
+if [ -n "$HEAVY_ALONE" ]; then
+  n=0; while [ "$(load)" -gt "${HEAVY_LOAD:-12}" ]; do
+    n=$((n + 1)); [ "$n" -gt 40 ] && { echo "heavy.sh: measured under a load of $(load), other programs are busy" >&2; break; }
+    sleep 15
+  done
+fi
 nice -n 10 "$@"

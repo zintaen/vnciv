@@ -54,7 +54,8 @@ export const ROLL_FADE = 0.06;
  *  mean of six stops at different phases (regress 258): walk 31.8 → 21.9 cm, 9.3 m/s 31.8 → 27.8, 12 m/s 39.9 → 31.5.
  *  tau ≤ 0.09 s keeps the body's way (v × tau) at the reference's: from the key's release to rest it goes 0.36–0.60 m
  *  walking, 0.71 m at 9.5 m/s, 1.49 m at 12 (its recordings, desktop-ref-walk / walk_nofun / run9 / run); ours ≤ 0.42 /
- *  0.84 / 1.08 m (a 0.2 s cap went 1.4 m from 9.3 m/s: regress 250 holds it under 1 m). */
+ *  0.84 / 1.08 m (a 0.2 s cap went 1.4 m from 9.3 m/s: regress 250 holds it under 1 m).
+ *  At the paces since 2026-12-23 (1.4 / 5 / 7 m/s): slide 12 / 17 / 13 cm, way 0.11 / 0.40 / 0.57 m. */
 export const STOP = { phase: [0.125, 0], fast: 7, tau: [0.06, 0.09], k: 1 };
 /** [walk, run, sprint] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to
  *  ~1.6 m/s and has no run, so an elder figure walks slower, hurries at 1.6 and never runs; everyone else WALK / RUN /
@@ -945,11 +946,16 @@ export function createLive(S) {
       // bicycle backing off a bump drove into a motorbike's path between two of them)
       const baseObst = car ? { x: car.st.x, y: car.st.y, v: car.st.v, r: Math.max(KINDS[car.st.kind].r, BODY_L / 2) + Math.abs(car.st.v) * SIM_DT } : { x: S.px, y: S.py, v: 0, r: 0.6 };
       const extraObst = extraObstaclesFn ? extraObstaclesFn() : [];
-      const obst = [baseObst, ...(world.crossers?.() || []), ...(Array.isArray(extraObst) ? extraObst : [])];
+      const obst = [baseObst, ...(world.crossers?.() || []), ...(Array.isArray(extraObst) ? extraObst : []), ...strays()];
       sim.advance(Date.now() / 1000, 6, obst); // (a joining view catches up in slices of a few ms)
       nearAgents.length = 0;
       const nowMs = Date.now();
-      for (const [aid, exp] of hiddenAgents) if (nowMs > exp) hiddenAgents.delete(aid);
+      for (const [aid, exp] of hiddenAgents) { // (one that left the sim comes back when its vehicle here is gone: never two of it)
+        if (nowMs < exp || car?.id === `ai_${aid}`) continue;
+        const i = parked.findIndex((p) => p.id === `ai_${aid}`);
+        if (i >= 0) { if (Math.hypot(parked[i].x - S.px, parked[i].y - S.py) < 60) continue; parked.splice(i, 1); holdParked(); } // (towed away once the player is far off)
+        hiddenAgents.delete(aid);
+      }
       for (const a of sim.agents) if (!hiddenAgents.has(a.id) && Math.abs(a.x - S.px) < DRAW_R && Math.abs(a.y - S.py) < DRAW_R) nearAgents.push(a);
       S.stream?.detail?.agents(S.px, S.py, Date.now() / 1000, 4, obst, nearAgents, DRAW_R); // C14: the street tiles' own sims off the square
       if (hiddenAgents.size) for (let i = nearAgents.length - 1; i >= 0; i--) if (hiddenAgents.has(nearAgents[i].id)) nearAgents.splice(i, 1); // (the tiles' too)
@@ -1746,7 +1752,8 @@ export function createLive(S) {
     const idleBikeLean = K.bike ? ((st._idleLean ??= 0) + (((Math.abs(st.v || 0) < 0.45 ? -0.105 : 0) - (st._idleLean || 0)) * 0.18)) : 0;
     if (K.bike) st._idleLean = idleBikeLean;
     const pitchTerm = st.suspPitch ?? dyn?.pitch ?? 0;
-    o.position.set(st.x, baseY + (st.bob || 0) + (st.suspHeave || 0), -st.y);
+    const tip = Math.sin(Math.abs(dyn?.tipRoll || 0)) * (BODY[st.kind]?.[1] || 0) / 2; // (it turns over its outer wheel, not through the road)
+    o.position.set(st.x, baseY + (st.bob || 0) + (st.suspHeave || 0) + tip, -st.y);
     o.rotation.set(-(pitchTerm + (gp?.pitch || 0)), st.h + Math.PI / 2, (K.bike ? st.lean + idleBikeLean : 0) + (dyn?.tipRoll || 0) + (st.roll || 0) + (st.suspRoll || 0) + (gp?.roll || 0));
     if (car.riderObj?.userData?.seated) {
       if (car.riderObj.position.lengthSq() > 1e-6) car.riderObj.position.set(0, 0, 0);
@@ -1758,6 +1765,10 @@ export function createLive(S) {
   function holdParked() {
     world?.space?.occ?.set("parked", parked.filter((p) => !p.loose && BODY[p.kind] && !KINDS[p.kind]?.watercraft).flatMap((p) => bodyDiscs(p.x, p.y, p.h, BODY[p.kind][1], BODY[p.kind][0])));
   }
+  /** What stands in the traffic's way: the vehicles knocked over or left in the road (the kerb's own rows, planParked's
+   *  p<n>, stand clear of the lanes) → the sim's obstacles [{x, y, v, r}]. */
+  const strays = () => parked.filter((p) => (p.vx != null || !/^p\d/.test(p.id)) && BODY[p.kind] && !p.docked && !KINDS[p.kind]?.watercraft && Math.abs(p.x - S.px) < DRAW_R && Math.abs(p.y - S.py) < DRAW_R)
+    .flatMap((p) => bodyDiscs(p.x, p.y, p.h, BODY[p.kind][1], BODY[p.kind][0]).map(([x, y, r]) => ({ x, y, v: 0, r })));
   /** The vehicles knocked away or left moving (crash.js stepLoose) slide on until they rest, stopped by the walls and by
    *  the other vehicles. */
   function stepLooseVehicles(dt) {

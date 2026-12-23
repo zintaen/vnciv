@@ -33,10 +33,11 @@ test("steering right turns the model's front wheel, bars and hands right (the mo
   }
 });
 test("a car and a three-wheeler roll out of the turn, a bike leans into it", () => {
-  for (const kind of ["sedan", "bagac", "xichlo"]) {
-    const st = createDriveState(kind); st.v = 6;
-    for (let i = 0; i < 25; i++) stepDriveDynamics(st, { throttle: 1, steer: 1 }, 1 / 30);
-    assert.ok(st.tipRoll < 0, `${kind} turning right: ${st.tipRoll}`);
+  for (const [kind, max] of [["sedan", 8], ["suv", 8], ["bus", 6], ["bagac", 20], ["xichlo", 8]]) {
+    const st = createVehicle(kind, 0, 0, 0); st.v = 6;
+    for (let i = 0; i < 50; i++) stepLivingVehicle(st, { throttle: 1, steer: 1 }, 1 / 60, { now: i });
+    const roll = ((st.dyn.tipRoll + st.suspRoll + st.roll) * 180) / Math.PI;
+    assert.ok(roll < -0.5 && roll > -max, `${kind} turning right rolls ${roll}°`);
   }
   for (const kind of ["scooter", "underbone", "bicycle"]) for (const steer of [1, -1]) {
     const st = createDriveState(kind); st.v = 9;

@@ -924,9 +924,10 @@ function onFrame(S, dt) {
       if (!w || w.x > 9e4) continue;
       railNpcs.push({ id: `npc_${w.i}`, slotIdx: w.i, seed: w.i, x: w.x, y: w.y, yaw: w.h + Math.PI / 2 });
     }
+    const near = (l) => (l || []).filter((q) => Math.abs(q.x - S.px) < 60 && Math.abs(q.y - S.py) < 60); // (all of them: the first 40 of the list missed most of the traffic round the player)
     const railVehs = [
-      ...(S.live?.parked || []).slice(0, 60).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, controller: "empty", v: p.loose ? p.v : 0, mh: p.loose ? p.mh : null, moved: true })),
-      ...(S.live?.nearAgents || []).slice(0, 40).map((a) => ({
+      ...near(S.live?.parked).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, controller: "empty", v: p.loose ? p.v : 0, mh: p.loose ? p.mh : null, moved: true })),
+      ...near(S.live?.nearAgents).map((a) => ({
         id: `ai_${a.id}`, kind: S.live?.mapTrafficKind ? S.live.mapTrafficKind(a.kind) : "scooter",
         x: a.x, y: a.y, h: a.h, v: a.v, controller: "ai",
       })),

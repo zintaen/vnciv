@@ -22,6 +22,18 @@ os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 os.environ.setdefault("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "0.0")
 
 
+VARIANT_SUBDIRS = {
+    "base": "hunyuan3d-dit-v2-mv",
+    "fast": "hunyuan3d-dit-v2-mv-fast",
+    "turbo": "hunyuan3d-dit-v2-mv-turbo",
+}
+VARIANT_DEFAULT_STEPS = {
+    "base": 30,
+    "fast": 15,
+    "turbo": 7,
+}
+
+
 def _find_hy3d_dir(explicit: Path | None) -> Path:
     if explicit:
         return explicit.expanduser().resolve()
@@ -87,7 +99,47 @@ def _resolve_4views(args_or_job: dict, views_dir: Path | None) -> dict[str, Path
     return mapping
 
 
-def _load_mv_pipeline(hy_dir: Path, weights_dir: Path):
+def _patch_consistency_scheduler_timestep_lookup(torch_mod) -> bool:
+    """Apply nearest-timestep fallback to ConsistencyFlowMatchEulerDiscreteScheduler (`mv-turbo`)."""
+    try:
+        from hy3dshape import schedulers
+    except Exception as e:
+        print(f"[compat] consistency scheduler patch skipped ({type(e).__name__}: {e})", flush=True)
+        return False
+
+    target = getattr(schedulers, "ConsistencyFlowMatchEulerDiscreteScheduler", None)
+    if target is None or not hasattr(target, "index_for_timestep"):
+        print("[compat] consistency scheduler patch skipped: unexpected upstream layout", flush=True)
+        return False
+    if getattr(target.index_for_timestep, "_hy3d_patched", False):
+        return True
+
+    original = target.index_for_timestep
+
+    def index_for_timestep(self, timestep, schedule_timesteps=None):
+        try:
+            return original(self, timestep, schedule_timesteps)
+        except IndexError:
+            steps = self.timesteps if schedule_timesteps is None else schedule_timesteps
+            if steps is None or len(steps) == 0:
+                raise
+            t = timestep
+            if isinstance(t, torch_mod.Tensor):
+                t = t.to(steps.device)
+            idx = int(torch_mod.argmin((steps - t).abs()).item())
+            print(
+                f"[compat] consistency scheduler: timestep {float(t):g} had no exact match; "
+                f"using nearest index {idx} ({float(steps[idx]):g})",
+                flush=True,
+            )
+            return idx
+
+    index_for_timestep._hy3d_patched = True
+    target.index_for_timestep = index_for_timestep
+    return True
+
+
+def _load_mv_pipeline(hy_dir: Path, weights_dir: Path, variant: str = "base"):
     import backend as backend_mod
     import compat_patches
     import torch
@@ -101,23 +153,30 @@ def _load_mv_pipeline(hy_dir: Path, weights_dir: Path):
 
     _register_hy3dgen_aliases()
     compat_patches.patch_scheduler_timestep_lookup()
+    _patch_consistency_scheduler_timestep_lookup(torch)
 
     from hy3dshape.pipelines import Hunyuan3DDiTFlowMatchingPipeline
 
-    sub_dir = weights_dir / "hunyuan3d-dit-v2-mv"
+    sub_name = VARIANT_SUBDIRS[variant]
+    sub_dir = weights_dir / sub_name
     if not sub_dir.is_dir():
-        sub_dir = weights_dir
+        if variant == "base" and (weights_dir / "config.yaml").is_file():
+            sub_dir = weights_dir
+        else:
+            raise FileNotFoundError(
+                f"Missing Hunyuan3D-2mv '{variant}' weights directory: {sub_dir}"
+            )
     cfg_path = sub_dir / "config.yaml"
     ckpt_path = sub_dir / "model.fp16.safetensors"
     if not cfg_path.is_file() or not ckpt_path.is_file():
         raise FileNotFoundError(
-            f"Missing Hunyuan3D-2mv weights in {sub_dir} "
+            f"Missing Hunyuan3D-2mv '{variant}' weights in {sub_dir} "
             f"(expected config.yaml + model.fp16.safetensors)"
         )
 
     print(
-        f"[run_hy3d_mv] loading {ckpt_path.name} on backend={b.kind} "
-        f"device={b.device} dtype={b.dtype}",
+        f"[run_hy3d_mv] loading variant={variant} ({sub_dir.name}/{ckpt_path.name}) "
+        f"on backend={b.kind} device={b.device} dtype={b.dtype}",
         flush=True,
     )
     pipe = Hunyuan3DDiTFlowMatchingPipeline.from_single_file(
@@ -199,13 +258,16 @@ def main() -> int:
     ap.add_argument("--batch-json", type=Path, default=None, help="JSON list of {id, views_dir/views, out_dir, out_name?}")
     ap.add_argument("--hy3d-dir", type=Path, default=None)
     ap.add_argument("--weights-dir", type=Path, default=None)
-    ap.add_argument("--steps", type=int, default=30)
+    ap.add_argument("--variant", default="base", choices=("base", "fast", "turbo"))
+    ap.add_argument("--steps", type=int, default=None)
     ap.add_argument("--guidance", type=float, default=5.0)
     ap.add_argument("--octree", type=int, default=256)
     ap.add_argument("--num-chunks", type=int, default=8000)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args()
+
+    default_steps = VARIANT_DEFAULT_STEPS[args.variant] if args.steps is None else int(args.steps)
 
     hy_dir = _find_hy3d_dir(args.hy3d_dir)
     if not hy_dir.is_dir():
@@ -217,7 +279,7 @@ def main() -> int:
     )
 
     sys.path.insert(0, str(hy_dir))
-    pipe, _b, torch_mod = _load_mv_pipeline(hy_dir, weights_dir)
+    pipe, _b, torch_mod = _load_mv_pipeline(hy_dir, weights_dir, variant=args.variant)
 
     if args.batch_json:
         jobs = json.loads(args.batch_json.read_text(encoding="utf-8"))
@@ -236,7 +298,7 @@ def main() -> int:
                 torch_mod,
                 view_paths,
                 out_glb,
-                steps=job.get("steps", args.steps),
+                steps=job.get("steps", default_steps),
                 guidance=job.get("guidance", args.guidance),
                 octree=job.get("octree", args.octree),
                 num_chunks=job.get("num_chunks", args.num_chunks),
@@ -258,7 +320,7 @@ def main() -> int:
         torch_mod,
         view_paths,
         args.out_dir / args.out_name,
-        steps=args.steps,
+        steps=default_steps,
         guidance=args.guidance,
         octree=args.octree,
         num_chunks=args.num_chunks,

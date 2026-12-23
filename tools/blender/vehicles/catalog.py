@@ -9,8 +9,22 @@ from __future__ import annotations
 import json
 import os
 
-_REF_INDEX_PATH = os.environ.get("VNCIV_VEHICLE_REFS_INDEX") or os.path.join(
-    os.path.expanduser("~"),
+_EXACT_REFS_PATH = os.path.normpath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "data", "vehicle_exact_refs.json")
+)
+
+
+def _load_exact_refs_doc():
+    try:
+        with open(_EXACT_REFS_PATH, encoding="utf-8") as f:
+            doc = json.load(f)
+        return doc if isinstance(doc, dict) else {}
+    except OSError:
+        return {}
+
+
+_EXACT_REFS_DOC = _load_exact_refs_doc()
+_REF_INDEX_REL = _EXACT_REFS_DOC.get("refs_index_rel") or os.path.join(
     ".gemini",
     "antigravity",
     "brain",
@@ -18,46 +32,35 @@ _REF_INDEX_PATH = os.environ.get("VNCIV_VEHICLE_REFS_INDEX") or os.path.join(
     "vehicle_refs",
     "refs_index.json",
 )
-
-
-_REF_BASENAMES = {
-    "bike_thong_nhat": "bike_thong_nhat_6view_1797376413856.jpg",
-    "bike_peugeot": "bike_peugeot_6view_1797376514227.jpg",
-    "bike_giant": "bike_giant_6view_v2_1797376532564.jpg",
-    "moto_cub81": "moto_cub81_6view_1797376408925.jpg",
-    "moto_wave_alpha": "moto_wave_alpha_6view_1797376404688.jpg",
-    "moto_sirius": "moto_sirius_6view_1797376479151.jpg",
-    "moto_exciter155": "moto_exciter155_6view_v2_1797376504370.jpg",
-    "moto_vision": "moto_vision_6view_1797376416128.jpg",
-    "moto_sh160i": "moto_sh160i_6view_1797376411982.jpg",
-    "moto_vespa_sprint": "moto_vespa_sprint_6view_1797376425004.jpg",
-    "moto_klara_s": "moto_klara_s_6view_v2_1797376441679.jpg",
-    "car_vf3": "car_vf3_6view_1797376427305.jpg",
-    "car_i10": "car_i10_6view_1797376475338.jpg",
-    "car_vios": "car_vios_6view_solidroof_1797376460769.jpg",
-    "car_mazda3": "car_mazda3_6view_1797376501670.jpg",
-    "car_vfe34": "car_vfe34_6view_v2_1797376458068.jpg",
-    "car_fortuner": "car_fortuner_6view_1797376457524.jpg",
-    "car_vf8": "car_vf8_6view_1797376454860.jpg",
-    "car_xpander": "car_xpander_6view_1797376499581.jpg",
-    "car_ranger": "car_ranger_6view_1797376456332.jpg",
-    "trike_xichlo": "trike_xichlo_6view_v2_1797376542559.jpg",
-    "trike_xelam": "trike_xelam_6view_v2_1797376522568.jpg",
-    "trike_bagac": "trike_bagac_6view_1797376502464.jpg",
-    "bus_vinbus_thaco": "bus_vinbus_thaco_6view_v2_1797376485386.jpg",
-    "truck_hino_isuzu": "truck_hino_isuzu_6view_1797376455612.jpg",
-}
+_REF_INDEX_PATH = os.environ.get("VNCIV_VEHICLE_REFS_INDEX") or os.path.join(
+    os.path.expanduser("~"),
+    _REF_INDEX_REL,
+)
 
 
 def _load_refs():
-    out = dict(_REF_BASENAMES)
+    refs_by_id = _EXACT_REFS_DOC.get("refs") or {}
+    aliases = _EXACT_REFS_DOC.get("legacy_aliases") or {}
+    out = {}
+    for alias, canon in aliases.items():
+        val = refs_by_id.get(canon)
+        if isinstance(val, str) and val:
+            out[alias] = os.path.basename(val)
+    if isinstance(refs_by_id, dict):
+        for vid, fname in refs_by_id.items():
+            if isinstance(fname, str) and fname:
+                out[vid] = os.path.basename(fname)
     try:
         with open(_REF_INDEX_PATH, encoding="utf-8") as f:
             raw = json.load(f)
         if isinstance(raw, dict):
+            fixes = (_EXACT_REFS_DOC.get("waves") or {}).get("ai60_fixes") or {}
+            fixed_aliases = {a for a, c in aliases.items() if c in fixes}
             for k, v in raw.items():
+                if k in fixed_aliases or k in fixes:
+                    continue
                 if isinstance(v, str) and v:
-                    out[k] = os.path.basename(v)
+                    out.setdefault(k, os.path.basename(v))
     except OSError:
         pass
     return out
@@ -254,12 +257,12 @@ _C_MTB_BIKE = ("#2f3640", "#d45a28", "#2d6e4e", "#205a94")
 
 _w2(P1, "bike_peugeot_ca_vang", "Peugeot Cá Vàng (huyền thoại)", "Peugeot", "Pháp", "Trước 1975", "1.1 Xe đạp (Pháp)", "bicycle_diamond", (1.78, 0.56, 1.04), 1.14, 0.34, 0.80, 1, _C_GOLD_BIKE, ref="bike_peugeot", wheel="bicycle_road", lamp="chrome_round", rack=True, dynamo=True, mudguard=True, bell=True)
 _w2(P1, "bike_peugeot_tho", "Peugeot Thồ", "Peugeot", "Pháp", "Trước 1975", "1.1 Xe đạp (Pháp)", "bicycle_diamond", (1.82, 0.58, 1.05), 1.16, 0.34, 0.79, 1, _C_CLASSIC_BIKE, ref="bike_peugeot", wheel="bicycle_city", rack=True, pannier_bars=True, double_top_tube=True, mudguard=True)
-_w2(P1, "bike_peugeot_nu", "Peugeot Nữ (Mixte)", "Peugeot", "Pháp", "Trước 1975", "1.1 Xe đạp (Pháp)", "bicycle_stepthrough", (1.75, 0.57, 1.04), 1.11, 0.33, 0.77, 1, ("#e8e2d0", "#2f6b58", "#9a2a2e"), ref="bike_peugeot", wheel="bicycle_city", basket=True, mudguard=True, mixte=True)
+_w2(P1, "bike_peugeot_nu", "Peugeot Nữ (Mixte)", "Peugeot", "Pháp", "Trước 1975", "1.1 Xe đạp (Pháp)", "bicycle_stepthrough", (1.75, 0.57, 1.04), 1.11, 0.33, 0.77, 1, ("#e8e2d0", "#2f6b58", "#9a2a2e"), ref="bike_peugeot", wheel="bicycle_city", mudguard=True, mixte=True)
 _w2(P1, "bike_gr", "Xe đạp GR (1930–1960)", "GR", "Pháp", "1930–1960", "1.1 Xe đạp (Pháp)", "bicycle_diamond", (1.78, 0.56, 1.05), 1.14, 0.34, 0.79, 1, ("#243b2e", "#2d2f34", "#6e2b26"), wheel="bicycle_city", mudguard=True, lamp="chrome_round")
 _w2(P1, "bike_aviac", "Aviac (nhôm cao cấp)", "Aviac", "Pháp", "1940–1960", "1.1 Xe đạp (Pháp)", "bicycle_diamond", (1.77, 0.55, 1.03), 1.13, 0.34, 0.79, 1, ("#c8ced4", "#a8b2ba", "#3a4a5a"), wheel="bicycle_road", mudguard=True, alloy_lug=True)
 _w2(P1, "bike_follis_lyon", "Follis Lyon", "Follis", "Pháp", "1950–1965", "1.1 Xe đạp (Pháp)", "bicycle_diamond", (1.77, 0.55, 1.04), 1.13, 0.34, 0.79, 1, ("#234d6a", "#8e2d29", "#d8cfb8"), wheel="bicycle_road", mudguard=True, rack=True, dropbar=True)
 
-_w2(P1, "bike_thong_nhat_ld", "Thống Nhất LD (xe nữ)", "Thống Nhất", "Việt Nam", "Bao cấp / Từ 1960", "1.1 Xe đạp (Việt Nam)", "bicycle_stepthrough", (1.74, 0.57, 1.05), 1.12, 0.33, 0.78, 1, _C_CLASSIC_BIKE, ref="bike_thong_nhat", wheel="bicycle_city", basket=True, rack=True, mudguard=True, bell=True)
+_w2(P1, "bike_thong_nhat_ld", "Thống Nhất LD (xe nữ)", "Thống Nhất", "Việt Nam", "Bao cấp / Từ 1960", "1.1 Xe đạp (Việt Nam)", "bicycle_stepthrough", (1.74, 0.57, 1.05), 1.12, 0.33, 0.78, 1, _C_CLASSIC_BIKE, ref="bike_thong_nhat", wheel="bicycle_city", rack=True, mudguard=True, bell=True)
 _w2(P1, "bike_thong_nhat_219", "Thống Nhất 219", "Thống Nhất", "Việt Nam", "Bao cấp", "1.1 Xe đạp (Việt Nam)", "bicycle_diamond", (1.76, 0.56, 1.05), 1.13, 0.33, 0.78, 1, _C_CLASSIC_BIKE, ref="bike_thong_nhat", wheel="bicycle_city", rack=True, mudguard=True, chain_guard=True)
 _w2(P1, "bike_thong_nhat_new", "Thống Nhất New (đô thị)", "Thống Nhất", "Việt Nam", "Hiện đại", "1.1 Xe đạp (Việt Nam)", "bicycle_stepthrough", (1.74, 0.58, 1.03), 1.10, 0.33, 0.78, 1, ("#e8e4da", "#2b6fa0", "#d45548", "#2d6a58"), ref="bike_thong_nhat", wheel="bicycle_city", basket=True, rack=True, mudguard=True)
 _w2(P1, "bike_thong_nhat_mtb", "Thống Nhất MTB", "Thống Nhất", "Việt Nam", "Hiện đại", "1.1 Xe đạp (Việt Nam)", "bicycle_mtb_ebike", (1.76, 0.64, 1.03), 1.09, 0.34, 0.84, 1, _C_MTB_BIKE, wheel="bicycle_mtb", susp_fork=True)
@@ -385,7 +388,7 @@ _w2(P3, "moto_moto_guzzi", "Moto Guzzi (V7)", "Moto Guzzi", "Ý", "Hiện đại
 _w2(P3, "moto_kawasaki_max", "Kawasaki Max (Kaze / Max II)", "Kawasaki", "Nhật Bản", "1998–2005", "1.3 Kawasaki", "underbone_cub_wave", (1.90, 0.69, 1.07), 1.24, 0.285, 0.77, 2, ("#2c7844", "#23262e", "#8e2d28"), wheel="wire")
 _w2(P3, "moto_kawasaki_ksr", "Kawasaki KSR 110", "Kawasaki", "Nhật Bản", "2005–2015", "1.3 Kawasaki", "moto_sport_adv", (1.72, 0.72, 1.02), 1.16, 0.24, 0.75, 1, ("#4aa638", "#1d2026", "#f0efe8"), wheel="alloy5", naked=True, mini=True)
 _w2(P3, "moto_kawasaki_ninja", "Kawasaki Ninja (400 / ZX-6R)", "Kawasaki", "Nhật Bản", "Hiện đại", "1.3 Kawasaki", "moto_sport_adv", (2.02, 0.73, 1.13), 1.39, 0.30, 0.79, 2, ("#32a644", "#1d2026", "#f0efe8"), wheel="sport", fairing=True, dual_head=True)
-_w2(P3, "moto_kawasaki_z", "Kawasaki Z (Z400 / Z900 / Z1000)", "Kawasaki", "Nhật Bản", "Hiện đại", "1.3 Kawasaki", "moto_sport_adv", (2.07, 0.82, 1.08), 1.44, 0.305, 0.80, 2, ("#2a9c40", "#1e2026", "#464c54"), wheel="sport", naked=True, streetfighter=True)
+_w2(P3, "moto_kawasaki_z", "Kawasaki Z (Z400 / Z900 / Z1000)", "Kawasaki", "Nhật Bản", "Hiện đại", "1.3 Kawasaki", "moto_sport_adv", (2.07, 0.82, 1.08), 1.44, 0.305, 0.80, 2, ("#1e2026", "#2a9c40", "#464c54"), wheel="sport", naked=True, streetfighter=True)
 _w2(P3, "moto_kawasaki_versys", "Kawasaki Versys (X-300 / 650)", "Kawasaki", "Nhật Bản", "Hiện đại", "1.3 Kawasaki", "moto_sport_adv", (2.16, 0.84, 1.38), 1.43, 0.32, 0.82, 2, ("#2f8e46", "#232730", "#d8dad4"), wheel="alloy5twin", adv=True, windscreen=True, beak=True)
 
 _w2(P3, "moto_daelim_citi", "Daelim Citi 100", "Daelim", "Hàn Quốc", "1995–2005", "1.3 Daelim", "underbone_cub_wave", (1.89, 0.69, 1.06), 1.22, 0.28, 0.76, 2, ("#8e2428", "#233c68", "#d6d4cc"), wheel="wire", retro_cub=True, legshield=True)
@@ -442,7 +445,7 @@ P4B = "veh_04b_moto_yamaha_suzuki"
 _w2(P4B, "yamaha_sirius", "Yamaha Sirius", "Yamaha", "Nhật Bản", "1999–nay", "1.3 Yamaha VN (Xe số)", "underbone_cub_wave", (1.89, 0.665, 1.035), 1.235, 0.28, 0.775, 2, ("#c6332c", "#20232a", "#d9d8d2", "#265699"), ref="moto_sirius", wheel="alloy5")
 _w2(P4B, "yamaha_jupiter", "Yamaha Jupiter (Gravita / Finn)", "Yamaha", "Nhật Bản", "2001–nay", "1.3 Yamaha VN (Xe số)", "underbone_cub_wave", (1.94, 0.68, 1.07), 1.24, 0.285, 0.775, 2, ("#20242c", "#b82828", "#1f4e8c", "#e8e4da"), ref="moto_sirius", wheel="alloy5twin", sporty_cowl=True)
 _w2(P4B, "yamaha_exciter", "Yamaha Exciter 155 VVA", "Yamaha", "Nhật Bản", "2005–nay", "1.3 Yamaha VN (Xe số/côn tay)", "underbone_cub_wave", (1.975, 0.665, 1.085), 1.29, 0.295, 0.795, 2, ("#1e4ca3", "#1d2026", "#c42b2b", "#f0efe8"), ref="moto_exciter155", wheel="alloy5twin", hyper_underbone=True)
-_w2(P4B, "yamaha_yb", "Yamaha YB125SP", "Yamaha", "Nhật Bản", "Hiện đại", "1.3 Yamaha VN (Xe số)", "moto_standard_retro", (1.95, 0.74, 1.07), 1.28, 0.29, 0.77, 2, ("#1e2128", "#8e2228", "#f0efe8"), wheel="wire", chrome_tank=True)
+_w2(P4B, "yamaha_yb", "Yamaha YB125SP", "Yamaha", "Nhật Bản", "Hiện đại", "1.3 Yamaha VN (Xe số)", "moto_standard_retro", (1.95, 0.74, 1.07), 1.28, 0.29, 0.77, 2, ("#1e2128", "#8e2228", "#f0efe8"), wheel="alloy5", chrome_tank=True)
 _w2(P4B, "yamaha_crypton", "Yamaha Crypton", "Yamaha", "Nhật Bản", "1998–2008", "1.3 Yamaha VN (Xe số)", "underbone_cub_wave", (1.89, 0.67, 1.05), 1.23, 0.28, 0.76, 2, ("#8e2828", "#245494", "#22262e"), wheel="wire")
 
 _w2(P4B, "yamaha_nouvo", "Yamaha Nouvo", "Yamaha", "Nhật Bản", "2002–2016", "1.3 Yamaha VN (Xe tay ga)", "scooter_classic_steel", (1.94, 0.70, 1.08), 1.29, 0.28, 0.77, 2, ("#1e2128", "#c82d2d", "#eae6dc", "#265699"), wheel="alloy5", modern_sc=True, backbone_tunnel=True)
@@ -461,16 +464,16 @@ _w2(P4B, "yamaha_xsr", "Yamaha XSR 155", "Yamaha", "Nhật Bản", "Hiện đạ
 
 _w2(P4B, "suzuki_viva", "Suzuki Viva 110", "Suzuki", "Nhật Bản", "1996–2015", "1.3 Suzuki VN (Xe số)", "underbone_cub_wave", (1.91, 0.68, 1.06), 1.23, 0.285, 0.77, 2, ("#26588c", "#8e2428", "#1f2328"), wheel="alloy5")
 _w2(P4B, "suzuki_fx125", "Suzuki FX 125", "Suzuki", "Nhật Bản", "1999–2004", "1.3 Suzuki VN (Xe số)", "underbone_cub_wave", (1.94, 0.67, 1.07), 1.27, 0.29, 0.78, 2, ("#2b5ea8", "#c82d2d", "#c6cbd2"), wheel="alloy5twin", hyper_underbone=True)
-_w2(P4B, "suzuki_gn125", "Suzuki GN125", "Suzuki", "Nhật Bản", "1995–nay", "1.3 Suzuki VN (Xe số)", "moto_standard_retro", (1.94, 0.81, 1.11), 1.28, 0.29, 0.74, 2, ("#8e2228", "#1d2026", "#265699"), wheel="wire", cruiser=True, chrome_tank=True)
+_w2(P4B, "suzuki_gn125", "Suzuki GN125", "Suzuki", "Nhật Bản", "1995–nay", "1.3 Suzuki VN (Xe số)", "moto_standard_retro", (1.94, 0.81, 1.11), 1.28, 0.29, 0.74, 2, ("#8e2228", "#1d2026", "#265699"), wheel="alloy5", cruiser=True, chrome_tank=True)
 _w2(P4B, "suzuki_gd110", "Suzuki GD110", "Suzuki", "Nhật Bản", "2017–nay", "1.3 Suzuki VN (Xe số)", "moto_standard_retro", (1.90, 0.75, 1.05), 1.215, 0.28, 0.76, 2, ("#1e2128", "#9a2228", "#4e545c"), wheel="wire", flat_seat=True)
 _w2(P4B, "suzuki_sport", "Suzuki Sport (Satria/Raider)", "Suzuki", "Nhật Bản", "1998–nay", "1.3 Suzuki VN (Xe số)", "underbone_cub_wave", (1.96, 0.67, 1.02), 1.28, 0.29, 0.76, 2, ("#1f58a8", "#c82d2d", "#1e2026"), wheel="alloy5twin", hyper_underbone=True)
-_w2(P4B, "suzuki_smash", "Suzuki Smash", "Suzuki", "Nhật Bản", "2003–2015", "1.3 Suzuki VN (Xe số)", "underbone_cub_wave", (1.91, 0.68, 1.06), 1.235, 0.285, 0.76, 2, ("#1f4b8c", "#c6332c", "#20232a"), wheel="wire")
+_w2(P4B, "suzuki_smash", "Suzuki Smash", "Suzuki", "Nhật Bản", "2003–2015", "1.3 Suzuki VN (Xe số)", "underbone_cub_wave", (1.91, 0.68, 1.06), 1.235, 0.285, 0.76, 2, ("#1f4b8c", "#c6332c", "#20232a"), wheel="alloy5")
 _w2(P4B, "suzuki_axelo", "Suzuki Axelo 125", "Suzuki", "Nhật Bản", "2013–2019", "1.3 Suzuki VN (Xe số)", "underbone_cub_wave", (1.90, 0.68, 1.07), 1.22, 0.285, 0.76, 2, ("#1f58a8", "#c82d2d", "#1e2228"), wheel="alloy5")
 _w2(P4B, "suzuki_rgv_xipo", "Suzuki RGV 120 (Xì-po)", "Suzuki", "Nhật Bản", "1997–2002", "1.3 Suzuki VN (Xe 2 thì)", "underbone_cub_wave", (1.94, 0.67, 1.02), 1.24, 0.285, 0.75, 2, ("#b82424", "#1f58a8", "#2d6a4e", "#e8c42a"), wheel="alloy5", hyper_underbone=True)
 _w2(P4B, "suzuki_avenis", "Suzuki Avenis 125", "Suzuki", "Nhật Bản", "Hiện đại", "1.3 Suzuki VN (Xe tay ga)", "scooter_classic_steel", (1.94, 0.69, 1.15), 1.28, 0.24, 0.77, 2, ("#eae6de", "#265699", "#22262e"), wheel="alloy5", modern_sc=True)
 _w2(P4B, "suzuki_address", "Suzuki Address 110", "Suzuki", "Nhật Bản", "Hiện đại", "1.3 Suzuki VN (Xe tay ga)", "scooter_classic_steel", (1.84, 0.66, 1.09), 1.26, 0.255, 0.755, 2, ("#f2efe8", "#1e2128", "#b42424"), wheel="alloy5", modern_sc=True)
 _w2(P4B, "suzuki_burgman", "Suzuki Burgman Street 125", "Suzuki", "Nhật Bản", "Hiện đại", "1.3 Suzuki VN (Xe tay ga)", "scooter_classic_steel", (1.88, 0.70, 1.14), 1.29, 0.245, 0.78, 2, ("#eae6de", "#232730", "#8e2428"), wheel="alloy5", modern_sc=True, maxi=True, windscreen=True)
-_w2(P4B, "suzuki_gz150", "Suzuki GZ150-A (Cruiser)", "Suzuki", "Nhật Bản", "Hiện đại", "1.3 Suzuki VN (Mô tô)", "moto_standard_retro", (2.25, 0.90, 1.16), 1.45, 0.30, 0.71, 2, ("#1d2026", "#7a1f24"), wheel="alloy5", cruiser=True, windscreen=True, saddlebags=True)
+_w2(P4B, "suzuki_gz150", "Suzuki GZ150-A (Cruiser)", "Suzuki", "Nhật Bản", "Hiện đại", "1.3 Suzuki VN (Mô tô)", "moto_standard_retro", (2.25, 0.90, 1.16), 1.45, 0.30, 0.71, 2, ("#1d2026", "#7a1f24"), wheel="alloy5", cruiser=True, saddlebags=True)
 _w2(P4B, "suzuki_bandit", "Suzuki GSX-S150 Bandit", "Suzuki", "Nhật Bản", "Hiện đại", "1.3 Suzuki VN (Mô tô)", "moto_sport_adv", (2.00, 0.74, 1.03), 1.30, 0.295, 0.79, 2, ("#1e2128", "#c82d2d", "#265699"), wheel="sport", naked=True)
 _w2(P4B, "suzuki_hayabusa", "Suzuki Hayabusa (GSX1300R)", "Suzuki", "Nhật Bản", "Hiện đại", "1.3 Suzuki VN (Mô tô)", "moto_sport_adv", (2.18, 0.735, 1.165), 1.48, 0.31, 0.80, 2, ("#1e2128", "#eae6de", "#d46624"), wheel="sport", fairing=True, hayabusa=True, twin_pipe=True)
 
@@ -886,56 +889,13 @@ BY_ID = {}
 BRANDS = []
 _seen_brands = set()
 
-_EXACT_CAR_REFS = frozenset({
-    "car_vinfast_vf3",
-    "car_hyundai_i10",
-    "car_toyota_vios",
-    "car_mazda_3",
-    "car_vinfast_vfe34",
-    "car_toyota_fortuner",
-    "car_vinfast_vf8",
-    "car_mitsu_xpander",
-    "car_ford_ranger",
-})
+_EXACT_CAR_REFS = frozenset(_EXACT_REFS_DOC.get("exact_car_ids", []))
 
-# Exact dedicated 6-view turnaround sheets generated for Wave 2 (20) & Wave 3 (15).
-# Kept mirrored with pipeline/devapi.py without importing pipeline so standalone Blender stays decoupled.
+# Single source of truth in data/vehicle_exact_refs.json (shared cleanly with pipeline/devapi.py without importing pipeline).
 _EXACT_VEHICLE_REFS: dict[str, str] = {
-    "moto_piaggio_liberty": "piaggio_liberty_bianco_innocenza_6view_1797514060484.jpg",
-    "moto_vinfast_evo200": "vinfast_evo200_white_turnaround_1797514058872.jpg",
-    "honda_dream_ii": "honda_dream_ii_6view_turnaround_1797514058832.jpg",
-    "honda_lead": "honda_lead_125_orthographic_turnaround_1797514057858.jpg",
-    "honda_winner": "honda_winner_x_150_6view_turnaround_v3_1797514136769.jpg",
-    "yamaha_grande": "yamaha_grande_orthographic_turnaround_1797514060397.jpg",
-    "car_vinfast_lux_a20": "vinfast_lux_a20_orthographic_turnaround_1797514188590.jpg",
-    "car_vinfast_vf5": "vinfast_vf5_orthographic_turnaround_v2_1797514081733.jpg",
-    "car_vinfast_vf9": "vinfast_vf9_orthographic_turnaround_1797514066797.jpg",
-    "car_toyota_camry": "toyota_camry_attitude_black_6view_orthographic_1797514122138.jpg",
-    "car_toyota_innova": "toyota_innova_blueprint_6view_1797514114446.jpg",
-    "car_honda_crv": "honda_crv_blueprint_6view_1797514128964.jpg",
-    "car_hyundai_accent": "hyundai_accent_atlas_white_turnaround_v2_1797514132412.jpg",
-    "car_kia_morning": "kia_morning_turnaround_6view_tinted_1797514149327.jpg",
-    "car_ford_transit": "ford_transit_white_orthographic_6view_clean_1797514151334.jpg",
-    "bus_thaco_mobihome": "thaco_mobihome_turnaround_sheet_1797514118178.jpg",
-    "bus_hyundai_universe": "hyundai_universe_atlas_white_turnaround_v2_1797514178128.jpg",
-    "truck_kia_frontier": "kia_frontier_k200_k250_orthographic_6view_1797514129085.jpg",
-    "truck_thaco_ollin": "thaco_ollin_6view_turnaround_1797514133642.jpg",
-    "truck_howo_dump": "howo_8x4_blueprint_sheet_v2_1797514183396.jpg",
-    "honda_airblade": "honda_air_blade_turnaround_6view_1797545203173.jpg",
-    "honda_future": "honda_future_125_fi_turnaround_1797545205586.jpg",
-    "honda_vario": "honda_vario_160_6view_turnaround_1797545204686.jpg",
-    "honda_pcx": "honda_pcx_160_orthographic_6view_v2_1797545224267.jpg",
-    "yamaha_nvx": "yamaha_nvx_155_vva_turnaround_v2_1797545228583.jpg",
-    "car_mazda_cx5": "mazda_cx5_2024_6view_orthographic_1797545204835.jpg",
-    "car_hyundai_tucson": "tucson_nx4_6view_orthographic_1797545204316.jpg",
-    "car_hyundai_santafe": "hyundai_santa_fe_mx5_6view_turnaround_final_1797545242374.jpg",
-    "car_kia_seltos": "kia_seltos_2024_orthographic_6view_1797545224566.jpg",
-    "car_toyota_corolla_cross": "corolla_cross_2024_orthographic_6view_v3_1797545266997.jpg",
-    "car_ford_everest": "ford_everest_titanium_6view_turnaround_v3_1797545254340.jpg",
-    "car_mitsu_triton": "triton_2024_athlete_6view_turnaround_1797545221879.jpg",
-    "bus_vinfast_eb12": "vinbus_eb12_orthographic_turnaround_v2_1797545244684.jpg",
-    "truck_isuzu_qkr": "isuzu_qkr270_orthographic_turnaround_1797545225645.jpg",
-    "car_la_dalat": "citroen_la_dalat_turnaround_v2_1797545252419.jpg",
+    vid: os.path.basename(fname)
+    for vid, fname in (_EXACT_REFS_DOC.get("refs") or {}).items()
+    if isinstance(fname, str) and fname
 }
 
 for _sp in CATALOG:

@@ -277,12 +277,256 @@ def _crop_portrait(img: Image.Image, box_norm: tuple[float, float, float, float]
     return padded
 
 
+def _studio_flood_backdrop(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Flood-fill uniform light neutral studio backdrop from cell borders."""
+    h, w = rgb.shape[:2]
+    f = rgb.astype(np.float32)
+    edge_px = np.concatenate(
+        [f[:3, :].reshape(-1, 3), f[-3:, :].reshape(-1, 3), f[:, :3].reshape(-1, 3), f[:, -3:].reshape(-1, 3)],
+        axis=0,
+    )
+    bg_med = np.median(edge_px, axis=0)
+    sat = f.max(axis=2) - f.min(axis=2)
+    dist = np.linalg.norm(f - bg_med[None, None, :], axis=2)
+    bg_cand = (dist < 28.0) & (sat < 16.0)
+    vis = np.zeros((h, w), dtype=bool)
+    q: deque[tuple[int, int]] = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if bg_cand[y, x] and not vis[y, x]:
+                vis[y, x] = True
+                q.append((y, x))
+    for y in range(h):
+        for x in (0, w - 1):
+            if bg_cand[y, x] and not vis[y, x]:
+                vis[y, x] = True
+                q.append((y, x))
+    while q:
+        cy, cx = q.popleft()
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            ny, nx = cy + dy, cx + dx
+            if 0 <= ny < h and 0 <= nx < w and not vis[ny, nx] and bg_cand[ny, nx]:
+                vis[ny, nx] = True
+                q.append((ny, nx))
+    return (~vis), bg_med
+
+
+def _blur2d(arr: np.ndarray, sigma: float) -> np.ndarray:
+    im = Image.fromarray(np.clip(arr, 0.0, 255.0).astype(np.uint8) if arr.max() > 1.5 else np.clip(arr * 255.0, 0.0, 255.0).astype(np.uint8), mode="L")
+    # Run float convolution via ImageFilter.GaussianBlur cleanly in float scale
+    sc = float(np.max(np.abs(arr))) if arr.size else 1.0
+    if sc <= 1e-6:
+        return np.zeros_like(arr, dtype=np.float32)
+    u8 = np.clip((arr / sc) * 255.0, 0.0, 255.0).astype(np.uint8)
+    bl = Image.fromarray(u8, mode="L").filter(ImageFilter.GaussianBlur(radius=max(0.5, float(sigma))))
+    return np.array(bl, dtype=np.float32) * (sc / 255.0)
+
+
+def _detect_studio_eyes(rgb: np.ndarray) -> dict[str, object]:
+    """Locate straight-on pupil centers + rough hairline/backdrop avoiding thick-brow traps."""
+    import math as _m
+
+    h, w = rgb.shape[:2]
+    fg, bg = _studio_flood_backdrop(rgb)
+    f = rgb.astype(np.float32)
+    r, g, b = f[..., 0], f[..., 1], f[..., 2]
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    skin = fg & (r > g + 4.0) & (r > b + 12.0) & (g >= b - 4.0) & (r > 65.0) & ((r - b) < 115.0)
+    ys_fg, _ = np.where(fg)
+    y_top_fg = int(ys_fg.min()) if len(ys_fg) else int(0.05 * h)
+    sat = f.max(axis=2) - f.min(axis=2)
+    dark_shirt = fg & (lum < 82.0) & (sat < 22.0)
+    mid_x0, mid_x1 = int(0.35 * w), int(0.65 * w)
+    s0 = y_top_fg + int(0.55 * (h - y_top_fg))
+    s_rows = np.where(dark_shirt[s0:, mid_x0:mid_x1].mean(axis=1) > 0.40)[0]
+    y_shirt = (s0 + int(s_rows[0])) if len(s_rows) else int(0.86 * h)
+    person_h = max(60.0, float(y_shirt - y_top_fg))
+
+    hb0, hb1 = y_top_fg + int(0.32 * person_h), min(h, y_top_fg + int(0.65 * person_h))
+    col_counts = skin[hb0:hb1, :].sum(axis=0)
+    if col_counts.max() > 5:
+        good_x = np.where(col_counts > 0.32 * col_counts.max())[0]
+        x0, x1 = int(good_x.min()), int(good_x.max())
+    else:
+        x0, x1 = int(0.28 * w), int(0.72 * w)
+    cx_est = 0.5 * (x0 + x1)
+    fw = max(24.0, float(x1 - x0))
+    core_x0, core_x1 = max(0, int(cx_est - 0.22 * fw)), min(w, int(cx_est + 0.22 * fw))
+    row_skin = skin[:, core_x0:core_x1].mean(axis=1)
+    up_rows = np.where(row_skin[y_top_fg:y_shirt] > 0.55)[0]
+    hairline_y = float(y_top_fg + int(up_rows[0])) if len(up_rows) else float(y_top_fg + 0.18 * person_h)
+
+    c_nx0, c_nx1 = max(0, int(cx_est - 0.12 * fw)), min(w, int(cx_est + 0.12 * fw))
+    sm_c = np.convolve(lum[:, c_nx0:c_nx1].mean(axis=1), np.ones(5) / 5.0, mode="same")
+    dg = np.diff(sm_c)
+    js0 = int(hairline_y + 0.62 * max(30.0, y_shirt - hairline_y))
+    js1 = max(js0 + 10, y_shirt - int(0.06 * person_h))
+    c_cand = np.arange(js0, min(len(dg), js1))
+    chin_r = float(c_cand[int(np.argmin(dg[c_cand]))]) if len(c_cand) else float(hairline_y + 1.18 * fw)
+    est_fh = max(1.0 * fw, min(1.55 * fw, chin_r - hairline_y))
+    eb_y0 = max(0, int(hairline_y + 0.18 * est_fh))
+    eb_y1 = min(h, int(max(hairline_y + 0.62 * est_fh, y_top_fg + 0.52 * person_h)))
+
+    def _imap(bx0: int, bx1: int) -> np.ndarray:
+        patch = lum[eb_y0:eb_y1, bx0:bx1].astype(np.float32)
+        bg_loc = _blur2d(patch, max(3.0, 0.06 * fw))
+        score = np.clip(bg_loc - patch, 0.0, None)
+        score *= np.linspace(0.75, 1.15, patch.shape[0], dtype=np.float32)[:, None]
+        imap = _blur2d(score, max(1.8, 0.025 * fw))
+        imap[:3, :] = 0
+        imap[-3:, :] = 0
+        imap[:, :3] = 0
+        imap[:, -3:] = 0
+        return imap
+
+    lb0, lb1 = max(0, int(cx_est - 0.38 * fw)), max(1, int(cx_est - 0.09 * fw))
+    rb0, rb1 = min(w - 1, int(cx_est + 0.09 * fw)), min(w, int(cx_est + 0.38 * fw))
+    il, ir = _imap(lb0, lb1), _imap(rb0, rb1)
+    prof_y = il.max(axis=1) + ir.max(axis=1)
+    top_py = int(np.argmax(prof_y))
+    sep = max(4, int(round(0.08 * fw)))
+    l0 = min(len(prof_y) - 1, top_py + sep)
+    l1 = min(len(prof_y), top_py + max(sep + 4, int(round(0.36 * fw))))
+    yr0 = 0
+    if l1 > l0 + 1:
+        lp = l0 + int(np.argmax(prof_y[l0:l1]))
+        dip = float(prof_y[top_py:lp].min()) if lp > top_py else float(prof_y[top_py])
+        if float(prof_y[lp]) >= 0.45 * float(prof_y[top_py]) and dip <= 0.85 * float(prof_y[lp]):
+            yr0 = max(0, (top_py + lp) // 2)
+
+    def _ext(im: np.ndarray, bx0: int, ym: int) -> tuple[float, float]:
+        sub = im.copy()
+        if ym > 0:
+            sub[:ym, :] = 0
+        py, px = np.unravel_index(np.argmax(sub), sub.shape)
+        wy0, wy1 = max(0, py - 2), min(sub.shape[0], py + 3)
+        wx0, wx1 = max(0, px - 2), min(sub.shape[1], px + 3)
+        wp = np.maximum(0.0, sub[wy0:wy1, wx0:wx1] - 0.5 * sub[py, px])
+        s = float(wp.sum()) + 1e-6
+        yy, xx = np.mgrid[wy0:wy1, wx0:wx1]
+        return float((xx * wp).sum() / s) + bx0, float((yy * wp).sum() / s) + eb_y0
+
+    lx, ly = _ext(il, lb0, yr0)
+    rx, ry = _ext(ir, rb0, yr0)
+    if abs(ly - ry) > 0.055 * fw:
+        yb = max(ly, ry) - eb_y0
+        blo = max(0, int(round(yb - 0.06 * fw)))
+        bhi = min(il.shape[0], int(round(yb + 0.06 * fw)) + 1)
+        il_b = il.copy(); il_b[:blo, :] = 0; il_b[bhi:, :] = 0
+        ir_b = ir.copy(); ir_b[:blo, :] = 0; ir_b[bhi:, :] = 0
+        lx, ly = _ext(il_b, lb0, 0)
+        rx, ry = _ext(ir_b, rb0, 0)
+
+    dx, dy = rx - lx, ry - ly
+    return {
+        "cx": 0.5 * (lx + rx),
+        "eye_y": 0.5 * (ly + ry),
+        "half_dx": max(0.16 * fw, 0.5 * _m.hypot(dx, dy)),
+        "tilt_deg": _m.degrees(_m.atan2(dy, dx)) if abs(_m.degrees(_m.atan2(dy, dx))) <= 12.0 else 0.0,
+        "hairline_y": hairline_y,
+        "bg": bg.tolist(),
+    }
+
+
+def align_studio_portrait(img: Image.Image, cid: str, out_dir: Path) -> tuple[Image.Image, dict[str, object]]:
+    """Align a clean studio headshot onto 1024x1024 RGBA (cx=512, eye_y=445, half_dx=102) & calibrate lower-face Y."""
+    import math as _m
+
+    rgb = np.array(img.convert("RGB"), dtype=np.uint8)
+    lm = _detect_studio_eyes(rgb)
+    tgt_cx, tgt_eye_y, tgt_half_dx = 512.0, 445.0, 102.0
+    cur_hdx = float(lm["half_dx"])
+    scale = tgt_half_dx / max(12.0, cur_hdx)
+    rad = _m.radians(float(lm["tilt_deg"]))
+    ca, sa = _m.cos(rad) / scale, _m.sin(rad) / scale
+    a, b = ca, -sa
+    c = float(lm["cx"]) - a * tgt_cx - b * tgt_eye_y
+    d, e = sa, ca
+    f_off = float(lm["eye_y"]) - d * tgt_cx - e * tgt_eye_y
+    bg = lm["bg"]
+    aligned = img.convert("RGB").transform(
+        (1024, 1024),
+        Image.Transform.AFFINE,
+        (a, b, c, d, e, f_off),
+        resample=Image.Resampling.BICUBIC,
+        fillcolor=(int(round(bg[0])), int(round(bg[1])), int(round(bg[2]))),
+    )
+    if cur_hdx < 75.0:
+        aligned = aligned.filter(ImageFilter.UnsharpMask(radius=1.2, percent=42, threshold=4))
+
+    arr = np.array(aligned, dtype=np.uint8)
+    fg, _ = _studio_flood_backdrop(arr)
+    alpha = np.clip((_blur2d(fg.astype(np.float32), 1.1) - 0.15) / 0.70, 0.0, 1.0)
+    rgba = np.dstack([arr, (alpha * 255.0).round().astype(np.uint8)])
+    out_img = Image.fromarray(rgba, mode="RGBA")
+    out_img.save(out_dir / f"{cid}.png")
+
+    af = arr.astype(np.float32)
+    alum = 0.299 * af[..., 0] + 0.587 * af[..., 1] + 0.114 * af[..., 2]
+    cx_i = int(tgt_cx)
+    col_lum = alum[:, cx_i - 42 : cx_i + 42].mean(axis=1)
+    col_red = (af[:, cx_i - 42 : cx_i + 42, 0] - af[:, cx_i - 42 : cx_i + 42, 1]).mean(axis=1)
+    nose_y = float(545 + int(np.argmin(col_lum[545:615])))
+    m_lo, m_hi = max(635, int(nose_y) + 52), min(715, int(nose_y) + 115)
+    m_smooth = np.convolve(col_lum, np.ones(11) / 11.0, mode="same")[m_lo:m_hi]
+    mouth_y = float(m_lo + int(np.argmax((m_smooth - col_lum[m_lo:m_hi]) + 0.35 * np.clip(col_red[m_lo:m_hi], 0.0, 45.0))))
+    c_lo, c_hi = int(mouth_y) + 68, min(820, int(mouth_y) + 135)
+    shirt_rows = np.where(col_lum[730:] < 80.0)[0]
+    if len(shirt_rows):
+        c_hi = min(c_hi, 730 + int(shirt_rows[0]) - 10)
+    if c_hi > c_lo + 6:
+        dg_c = np.diff(np.convolve(col_lum, np.ones(11) / 11.0, mode="same"))
+        chin_y = float(c_lo + int(np.argmin(dg_c[c_lo:c_hi])))
+    else:
+        chin_y = float(mouth_y + 105.0)
+    chin_y = max(mouth_y + 72.0, min(815.0, chin_y))
+    hairline_y = max(130.0, min(tgt_eye_y - 0.85 * tgt_half_dx, tgt_eye_y + (float(lm["hairline_y"]) - float(lm["eye_y"])) * scale))
+
+    return out_img, {
+        "path": f"{cid}.png",
+        "cx": round(tgt_cx, 1),
+        "eye_y": round(tgt_eye_y, 1),
+        "half_dx": round(tgt_half_dx, 1),
+        "nose_y": round(nose_y, 1),
+        "mouth_y": round(mouth_y, 1),
+        "chin_y": round(chin_y, 1),
+        "hairline_y": round(hairline_y, 1),
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--refs-index", required=True, type=Path, help="Path to npc_refs/refs_index.json")
+    ap.add_argument("--refs-index", default=None, type=Path, help="Legacy npc_refs/refs_index.json")
+    ap.add_argument("--studio-manifest", default=None, type=Path, help="JSON mapping {grids: [[path, {slot: cid}]], standalone: {cid: path}}")
     ap.add_argument("--out-dir", default=_ROOT / "data/interim/photoreal_3d/faces", type=Path)
     ap.add_argument("--sheet-out", default=None, type=Path, help="Optional contact sheet path for visual inspection")
     args = ap.parse_args()
+
+    if args.studio_manifest is not None:
+        spec = json.loads(args.studio_manifest.read_text(encoding="utf-8"))
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        lm_path = args.out_dir / "landmarks.json"
+        landmarks: dict[str, dict] = json.loads(lm_path.read_text(encoding="utf-8")) if lm_path.exists() else {}
+        tiles = []
+        for gpath, slot_map in spec.get("grids", []):
+            im = Image.open(gpath).convert("RGB")
+            cw, ch = im.width // 4, im.height // 2
+            for slot_s, cid in slot_map.items():
+                r, c = divmod(int(slot_s), 4)
+                crop = im.crop((c * cw + 3, r * ch + 3, (c + 1) * cw - 3, (r + 1) * ch - 3))
+                rgba, lm = align_studio_portrait(crop, cid, args.out_dir)
+                landmarks[cid] = lm
+                tiles.append((cid, rgba, lm))
+        for cid, spath in spec.get("standalone", {}).items():
+            rgba, lm = align_studio_portrait(Image.open(spath).convert("RGB"), cid, args.out_dir)
+            landmarks[cid] = lm
+            tiles.append((cid, rgba, lm))
+        lm_path.write_text(json.dumps(landmarks, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"Studio extracted {len(tiles)} portraits -> {args.out_dir}")
+        return 0
+
+    if args.refs_index is None:
+        ap.error("Provide either --studio-manifest or --refs-index")
 
     refs = json.loads(args.refs_index.read_text(encoding="utf-8"))
     faces_sheet = Image.open(refs["npc_ref_faces_hats"]).convert("RGB")

@@ -907,6 +907,8 @@ def project_vehicle_6view(
     debug_dir: Path | None = None,
     proj_lo: np.ndarray | None = None,
     proj_hi: np.ndarray | None = None,
+    open_top: bool = False,
+    race_livery: bool = False,  # white and several colours: neither glare nor a one-colour scooter
 ) -> dict[str, bytes]:
     """Project 6 eroded-clean orthographic views blended with PaintPBR / OEM fallback and calibrated clearcoat ORM.
 
@@ -958,8 +960,37 @@ def project_vehicle_6view(
         b_sat = float(b_chroma / max(float(body_c.max()), 1e-4))
         is_white_body = b_lum > 0.72 and b_sat < 0.14
         is_colored_body = b_chroma > 0.12 and b_sat > 0.22
+    def _apron_cream_frac(arr: np.ndarray | None, is_left: bool) -> float:
+        if arr is None:
+            return 0.0
+        fg_y, fg_x = np.where(arr[:, :, 3] >= 0.90)
+        if len(fg_y) < 50:
+            return 0.0
+        y0, y1, x0, x1 = int(fg_y.min()), int(fg_y.max()), int(fg_x.min()), int(fg_x.max())
+        if is_left:
+            sub = arr[int(y0 + 0.44 * (y1 - y0)) : int(y0 + 0.78 * (y1 - y0)), int(x0 + 0.62 * (x1 - x0)) : int(x0 + 0.84 * (x1 - x0))]
+        else:
+            s1 = arr[int(y0 + 0.35 * (y1 - y0)) : int(y0 + 0.78 * (y1 - y0)), int(x0 + 0.18 * (x1 - x0)) : int(x0 + 0.38 * (x1 - x0))]
+            s2 = arr[int(y0 + 0.35 * (y1 - y0)) : int(y0 + 0.78 * (y1 - y0)), int(x0 + 0.62 * (x1 - x0)) : int(x0 + 0.82 * (x1 - x0))]
+            sub = np.concatenate([s1, s2], axis=1)
+        m = sub[:, :, 3] >= 0.90
+        if int(m.sum()) < 50:
+            return 0.0
+        rgb_s = sub[:, :, :3][m]
+        mx_s, mn_s = rgb_s.max(axis=1), rgb_s.min(axis=1)
+        sat_s = (mx_s - mn_s) / np.maximum(mx_s, 1e-4)
+        lum_s = 0.2126 * rgb_s[:, 0] + 0.7152 * rgb_s[:, 1] + 0.0722 * rgb_s[:, 2]
+        return float(((lum_s >= 0.68) & (lum_s <= 0.94) & (sat_s <= 0.22)).mean())
+
     w_span_pre = float(hi[0] - lo[0])
-    has_two_tone_dark_2w = (body_c is not None) and (b_lum < 0.28) and (w_span_pre <= 1.2)
+    has_two_tone_dark_2w = (
+        (body_c is not None)
+        # Dark paint, or any clearly coloured mid-tone (green/blue/red Cubs); never cream or white scooters
+        and (b_lum < 0.28 or (b_lum < 0.70 and float(body_c.max() - body_c.min()) > 0.12))
+        and (w_span_pre <= 1.2)
+        and (_apron_cream_frac(raw_views.get("front"), False) >= 0.30)
+        and (_apron_cream_frac(left_raw, True) >= (0.06 if b_lum < 0.28 else 0.03))
+    )
 
     views = {}
     views_deep = {}
@@ -1043,7 +1074,13 @@ def project_vehicle_6view(
     ys_cov, xs_cov = np.where(cov)
     pts = P[ys_cov, xs_cov]
     nrms = N[ys_cov, xs_cov]
+    w_span = float(hi[0] - lo[0])
     h_span = max(float(hi[1] - lo[1]), 0.1)
+    z_span = max(float(hi[2] - lo[2]), 0.1)
+    # Behind the bars and this high up, a two-wheeler's dark or brown pixels are its saddle: keep the sides too
+    saddle_high = (pts[:, 1] >= lo[1] + 0.68 * h_span) & (pts[:, 2] < 0.05)
+    is_heavy_commercial = (z_span > 5.55) or (h_span > 2.25) or (w_span > 2.22)
+    on_cab_front = pts[:, 2] >= (hi[2] - 0.28 * z_span)
 
     is_crevice_uv = (xs_cov >= int(albedo_size * 0.67)) & (ys_cov >= int(albedo_size * 0.66))
 
@@ -1078,6 +1115,21 @@ def project_vehicle_6view(
         w = np.where(vis & (~is_crevice_uv), facing * samp_a * view_bias, 0.0)
 
         samp_rgb = _bilinear_sample(img_rgb, su, sv)
+        if is_white_body and (w_span < 0.95) and (vn in ("front", "rear")):
+            # Do not project front/rear black rubber tires onto the white inner legshield behind stripped 2W wheels
+            s_mx = samp_rgb.max(axis=1)
+            s_mn = samp_rgb.min(axis=1)
+            s_sat = (s_mx - s_mn) / np.maximum(s_mx, 1e-4)
+            s_lum = 0.2126 * samp_rgb[:, 0] + 0.7152 * samp_rgb[:, 1] + 0.0722 * samp_rgb[:, 2]
+            in_tire_corridor = (
+                (np.abs(pts[:, 0]) < 0.115)
+                & (pts[:, 1] < lo[1] + 0.44 * h_span)
+                & (pts[:, 2] < hi[2] - 0.12)
+                & (pts[:, 2] > lo[2] + 0.12)
+                & (s_sat < 0.20)
+                & (s_lum < 0.40)
+            )
+            w = np.where(in_tire_corridor, w * 0.04, w)
         acc_rgb += samp_rgb * w[:, None]
         acc_w += w
 
@@ -1131,11 +1183,11 @@ def project_vehicle_6view(
         # On white/bright scooters and cars, prevent upper curved fairing edges from catching dark tire/backdrop shadows
         is_soft_dark_trim = is_soft_dark_trim & (pts[:, 1] < lo[1] + 0.42 * h_span)
     # Clamp chalky white specular/backdrop bleed inside soft_samp on non-white lower bumper/body regions
-    w_span = float(hi[0] - lo[0])
-    has_two_tone_dark_2w = (body_c is not None) and (b_lum < 0.28) and (w_span <= 1.2)
     if (not is_white_body) and (not has_two_tone_dark_2w):
         soft_lim = 0.46 if b_lum < 0.28 else (0.56 if is_colored_body else 0.70)
         soft_glare = has_soft_any & (ssat < 0.18) & (slum > soft_lim)
+        if is_heavy_commercial:
+            soft_glare &= on_cab_front
         glare_fill = np.where(is_lower_trim_zone[:, None], under_c[None, :], oem_base[None, :])
         soft_samp = np.where(soft_glare[:, None], glare_fill, soft_samp)
 
@@ -1153,6 +1205,7 @@ def project_vehicle_6view(
     fallback_rgb = np.where(crevice_dark[:, None], under_c, fallback_rgb)
 
     pb_alb_pix = None
+    pb_white = np.zeros(len(ys_cov), dtype=bool)
     pb_met_m = None
     pb_rgh_m = None
     pb_valid_m = None
@@ -1172,6 +1225,7 @@ def project_vehicle_6view(
             pb_mn0 = pb_alb_pix.min(axis=1)
             pb_sat0 = (pb_mx0 - pb_mn0) / np.maximum(pb_mx0, 1e-4)
             pb_lum0 = 0.2126 * pb_alb_pix[:, 0] + 0.7152 * pb_alb_pix[:, 1] + 0.0722 * pb_alb_pix[:, 2]
+            pb_white = v_pix & (pb_sat0 < 0.15) & (pb_lum0 > 0.60)
             pb_painted_m = v_pix & (pb_sat0 > 0.22) & (pb_lum0 > 0.06)
             if ref_paint_lum > 0.08 and np.sum(pb_painted_m) >= 120:
                 pb_med_lum = float(np.median(pb_lum0[pb_painted_m]))
@@ -1195,15 +1249,17 @@ def project_vehicle_6view(
             )
             on_saddle_2w = (
                 (w_span < 0.95)
-                & (nrms[:, 1] >= 0.44)
-                & (np.abs(pts[:, 0]) <= 0.165)
-                & (pts[:, 2] >= -0.48)
-                & (pts[:, 2] <= 0.08)
+                & ((nrms[:, 1] >= 0.25) | saddle_high)
+                & (np.abs(pts[:, 0]) <= 0.21)
+                & (pts[:, 2] >= lo[2] + 0.10 * z_span)
+                & (pts[:, 2] <= 0.12)
                 & (pts[:, 1] >= lo[1] + 0.54 * h_span)
+                & ((pb_lum < 0.56) | (slum < 0.56))
             )
             if is_white_body:
                 # Strip PaintPBR dark/grey ink & chrome hallucinations on upper white fairings while sparing brown 2W saddles
-                upper_w = (pts[:, 1] > (lo[1] + 0.34 * h_span)) & (~on_saddle_2w)
+                outward_w_cowl = (w_span < 0.95) & (pts[:, 1] > lo[1] + 0.18 * h_span) & ((np.abs(nrms[:, 0]) > 0.30) | (nrms[:, 2] > 0.40))
+                upper_w = ((pts[:, 1] > (lo[1] + 0.34 * h_span)) | outward_w_cowl) & (~on_saddle_2w)
                 dark_ink = upper_w & (pb_lum < 0.60) & (pb_sat < 0.22) & (~is_soft_dark_trim)
                 overhang_pb = (pts[:, 1] > lo[1] + 0.36 * h_span) & (nrms[:, 1] < -0.25)
                 v_pix = v_pix & (~dark_ink) & (~overhang_pb)
@@ -1220,12 +1276,31 @@ def project_vehicle_6view(
                 teal_fleck = (pb_sat > 0.16) & ((pb_alb_pix[:, 2] > pb_alb_pix[:, 0] + 0.04) | (pb_alb_pix[:, 1] > pb_alb_pix[:, 0] + 0.04))
                 v_pix = v_pix & (~teal_fleck)
             w_span = float(hi[0] - lo[0])
-            if (body_c is not None) and (not is_white_body) and ((is_colored_body and b_lum > 0.28) or (w_span > 1.2 and b_lum < 0.28)):
+            if (body_c is not None) and (not is_colored_body) and (not is_white_body) and (w_span > 1.2):
+                # Suppress PaintPBR sky/Fresnel cyan/blue/green hallucinations on neutral black/charcoal/silver cars
+                # while keeping red/amber brake & turn-signal lamps intact.
+                is_warm_lamp = (pb_alb_pix[:, 0] > pb_alb_pix[:, 1] + 0.08) & (pb_alb_pix[:, 0] > pb_alb_pix[:, 2] + 0.12)
+                chroma_halluc = (pb_sat > 0.24) & (~is_warm_lamp)
+                v_pix = v_pix & (~chroma_halluc)
+                if b_lum < 0.24:
+                    # Prevent pale chalky PaintPBR glare on dark black/charcoal bumpers & pillars when ortho shows dark
+                    dark_ortho_ok = has_soft_any & (slum < 0.36) & (ssat < 0.22)
+                    pale_pb_on_dark = dark_ortho_ok & (pb_lum > 0.42) & (pb_sat < 0.28)
+                    pb_alb_pix = np.where(pale_pb_on_dark[:, None], soft_samp, pb_alb_pix)
+            elif (body_c is not None) and is_colored_body and (w_span > 1.2) and (body_c[2] < max(body_c[0], body_c[1]) - 0.04):
+                # Suppress spurious blue/cyan PaintPBR studio reflections on warm-painted vehicles & rear cargo tarps
+                cyan_halluc = (pb_sat > 0.26) & (pb_alb_pix[:, 2] > np.maximum(pb_alb_pix[:, 0], pb_alb_pix[:, 1]) + 0.14) & (pts[:, 1] > lo[1] + 0.40 * h_span)
+                v_pix = v_pix & (~cyan_halluc)
+            if (body_c is not None) and (not is_white_body) and (not has_two_tone_dark_2w) and ((is_colored_body and b_lum > 0.28) or (w_span > 1.2 and b_lum < 0.28)):
                 # Keep dark front grille / lower air-dam trim dark; only de-glare upper/outer painted panels
                 in_dark_grille = has_soft_any & (slum < 0.36) & (ssat < 0.24)
                 wash_sat = 0.24 if (is_colored_body and b_sat > 0.40) else 0.16
                 neutral_wash = (~is_lower_trim_zone) & (~in_dark_grille) & (pb_sat < wash_sat) & (pb_lum > (0.34 if b_lum < 0.28 else 0.28)) & (pb_lum < 0.88)
                 spec_glare = (~is_lower_trim_zone) & (~in_dark_grille) & (pb_lum > (0.52 if b_lum < 0.28 else 0.62)) & (pb_sat < 0.28)
+                if is_heavy_commercial:
+                    # Never flood galvanized/canvas rear cargo bodies with front cab paint color
+                    neutral_wash &= on_cab_front
+                    spec_glare &= on_cab_front
                 glare_repl = np.where((has_soft_any & (ssat > 0.25))[:, None], 0.65 * soft_samp + 0.35 * oem_base[None, :], oem_base[None, :])
                 pb_alb_pix = np.where(
                     neutral_wash[:, None],
@@ -1294,16 +1369,20 @@ def project_vehicle_6view(
                 )
                 is_amber_ref = (blended_rgb[:, 0] > 0.55) & (blended_rgb[:, 1] > 0.28) & (blended_rgb[:, 2] < 0.15)
                 apron_bleed = apron_wing & (blum_p < 0.60) & (~is_amber_ref)
+                if b_lum >= 0.28:
+                    apron_bleed &= bsat < 0.30  # painted fork covers share this zone; keep their colour
                 blended_rgb = np.where(apron_bleed[:, None], cream_c[None, :], blended_rgb)
+    # A panel both the sheet (seen head-on) and PaintPBR call white is white paint, not glare or backdrop
+    true_white = pb_white & (acc_w > 0.30) & (bsat < 0.12) & (blum_p > 0.70)
     if not is_white_body:
         if not has_two_tone_dark_2w:
             arch_h = 0.54 if b_lum < 0.35 else 0.44
             arch_lum = 0.72 if b_lum < 0.35 else 0.80
-            arch_white_bleed = (pts[:, 1] < lo[1] + arch_h * h_span) & (bsat < 0.07) & (blum_p > arch_lum)
+            arch_white_bleed = (pts[:, 1] < lo[1] + arch_h * h_span) & (bsat < 0.07) & (blum_p > arch_lum) & (~true_white)
             if b_lum >= 0.35:
                 arch_white_bleed &= np.abs(nrms[:, 0]) > 0.35
             blended_rgb = np.where(arch_white_bleed[:, None], under_c if b_lum < 0.35 else oem_base[None, :] * 0.75, blended_rgb)
-        if is_colored_body and w_span <= 1.2 and b_sat > 0.42 and b_lum > 0.35:
+        if is_colored_body and (not has_two_tone_dark_2w) and w_span <= 1.2 and b_sat > 0.42 and b_lum > 0.35 and not race_livery:
             # Guard bright solid/metallic scooters (e.g. yellow Vespa) against glare without overwriting 2-tone white aprons or dark leather saddles
             on_vespa_saddle = (
                 (nrms[:, 1] >= 0.32)
@@ -1314,21 +1393,18 @@ def project_vehicle_6view(
             )
             is_dark_leather = (bsat < 0.45) & (blum_p < 0.46)
             not_trim_or_lamp = (~is_lower_trim_zone) & (~on_vespa_saddle) & (~is_dark_leather) & (bsat < 0.25) & (blum_p > 0.52)
-            moto_glare = not_trim_or_lamp & (pts[:, 1] > lo[1] + 0.26 * h_span)
+            moto_glare = not_trim_or_lamp & (~true_white) & (pts[:, 1] > lo[1] + 0.26 * h_span)
             blended_rgb = np.where(moto_glare[:, None], 0.25 * blended_rgb + 0.75 * oem_base[None, :], blended_rgb)
             if is_vivid_solid_scooter:
                 # Boost yellow/orange painted body panels while strictly sparing saddle/trim and suppressing blue-sky Fresnel wash
-                vivid_base = np.array(
-                    [min(1.0, oem_base[0] * 1.10), min(1.0, oem_base[1] * 1.07), 0.008],
-                    dtype=np.float32,
-                )
+                vivid_base = np.asarray(oem_base, dtype=np.float32)  # the paint itself: zeroing blue turned rust and gold into neon
                 in_dark_clip = has_soft_any & (slum < 0.26) & (ssat < 0.24)
                 keep_body = (~is_lower_trim_zone) & (~on_vespa_saddle) & (~is_dark_leather) & (~in_dark_clip)
                 vivid_panel = keep_body & (pts[:, 1] > lo[1] + 0.20 * h_span) & (bsat > 0.32) & (blum_p > 0.28)
                 dull_yellow = keep_body & (pts[:, 1] > lo[1] + 0.24 * h_span) & (bsat < 0.65) & (blum_p > 0.40)
                 blended_rgb = np.where(vivid_panel[:, None], 0.20 * blended_rgb + 0.80 * vivid_base[None, :], blended_rgb)
                 blended_rgb = np.where(dull_yellow[:, None], 0.15 * blended_rgb + 0.85 * vivid_base[None, :], blended_rgb)
-        if is_colored_body and w_span > 1.2:
+        if is_colored_body and w_span > 1.2 and (not is_heavy_commercial):
             hw_max = max(abs(float(lo[0])), abs(float(hi[0])), 0.1)
             upper_halo = (
                 (pts[:, 1] > lo[1] + 0.55 * h_span)
@@ -1341,26 +1417,46 @@ def project_vehicle_6view(
             blended_rgb = np.where(upper_halo[:, None], 0.20 * blended_rgb + 0.80 * oem_base[None, :], blended_rgb)
     elif w_span < 0.95:
         # Clean upper dark shadow, black-chrome stains, and off-saddle brown bleed off white scooter cowls
+        # while strictly preserving the full 2-person brown/black saddle and dark inner legshield/mudflap
         on_saddle = (
-            (nrms[:, 1] >= 0.44)
-            & (np.abs(pts[:, 0]) <= 0.165)
-            & (pts[:, 2] >= -0.48)
-            & (pts[:, 2] <= 0.08)
+            ((nrms[:, 1] >= 0.25) | saddle_high)
+            & (np.abs(pts[:, 0]) <= 0.21)
+            & (pts[:, 2] >= lo[2] + 0.10 * z_span)
+            & (pts[:, 2] <= 0.12)
             & (pts[:, 1] >= lo[1] + 0.54 * h_span)
+            & ((blum_p < 0.56) | (bsat > 0.14))
         )
-        upper_scooter_shadow = (~on_saddle) & (pts[:, 1] > lo[1] + 0.44 * h_span) & (bsat < 0.12) & (blum_p < 0.62)
-        overhang_lip_shadow = (~on_saddle) & (pts[:, 1] > lo[1] + 0.36 * h_span) & (nrms[:, 1] < -0.15) & (bsat < 0.12) & (blum_p < 0.56)
+        is_inner_legshield = (nrms[:, 2] < -0.35) & (pts[:, 2] > -0.15) & (pts[:, 2] < 0.45) & (blum_p < 0.28)
+        is_rear_mudflap = (pts[:, 1] < lo[1] + 0.48 * h_span) & (pts[:, 2] < lo[2] + 0.18 * z_span) & (blum_p < 0.28)
+        keep_dark_2w = on_saddle | is_inner_legshield | is_rear_mudflap
+        upper_scooter_shadow = (
+            (~keep_dark_2w)
+            & (
+                (pts[:, 1] > lo[1] + 0.44 * h_span)
+                | ((pts[:, 2] > 0.10) & (pts[:, 1] > lo[1] + 0.30 * h_span) & (nrms[:, 2] > 0.15))
+            )
+            & (bsat < 0.14)
+            & (blum_p < 0.72)
+        )
+        overhang_lip_shadow = (~keep_dark_2w) & (pts[:, 1] > lo[1] + 0.36 * h_span) & (nrms[:, 1] < -0.15) & (bsat < 0.12) & (blum_p < 0.60)
         not_red_lamp = (blended_rgb[:, 0] - blended_rgb[:, 1] <= 0.22) | (blended_rgb[:, 0] <= 0.40)
         brown_bleed = (
-            (~on_saddle)
+            (~keep_dark_2w)
             & not_red_lamp
             & (pts[:, 1] > lo[1] + 0.36 * h_span)
             & (blended_rgb[:, 0] > blended_rgb[:, 2] + 0.025)
             & (bsat > 0.07)
             & (blum_p < 0.76)
         )
-        blended_rgb = np.where((upper_scooter_shadow | overhang_lip_shadow)[:, None], 0.15 * blended_rgb + 0.85 * oem_base[None, :], blended_rgb)
+        blended_rgb = np.where((upper_scooter_shadow | overhang_lip_shadow)[:, None], 0.08 * blended_rgb + 0.92 * oem_base[None, :], blended_rgb)
         blended_rgb = np.where(brown_bleed[:, None], 0.10 * blended_rgb + 0.90 * oem_base[None, :], blended_rgb)
+    if open_top:
+        # Roadster cabin: seats, dash and tub hide from most views and fell back to body paint; the sheets show black trim
+        along = (hi[2] - pts[:, 2]) / z_span
+        cabin = (along > 0.31) & (along < 0.76) & (np.abs(pts[:, 0]) < 0.34 * w_span) & (pts[:, 1] > lo[1] + 0.25 * h_span)
+        bmx = blended_rgb.max(axis=1)
+        cabin &= (bmx - blended_rgb.min(axis=1)) > 0.22 * np.maximum(bmx, 1e-4)
+        blended_rgb = np.where(cabin[:, None], np.float32(0.055), blended_rgb)
     final_pix = np.where(
         (is_crevice_uv & (is_genuine_underbody | crevice_dark))[:, None],
         under_c,
@@ -1410,6 +1506,7 @@ def project_vehicle_6view(
 
     cal = FINISH_CLEARCOAT_CALIBRATION.get(str(finish or "solid").lower(), FINISH_CLEARCOAT_CALIBRATION["solid"])
     is_light_neutral_body = (body_c is not None) and (b_lum > 0.50) and (b_sat < 0.22)
+    is_dark_neutral_body = (body_c is not None) and (b_lum < 0.24) and (b_sat < 0.24)
     is_painted = (sat > 0.16) & (lum > 0.05)
     if body_c is not None:
         dist_b = np.linalg.norm(alb_m - body_c[None, None, :], axis=2)
@@ -1418,16 +1515,30 @@ def project_vehicle_6view(
         is_painted = is_painted | ((sat < 0.24) & (lum > 0.38))
     elif is_light_neutral_body:
         is_painted = is_painted | ((sat < 0.24) & (lum > 0.28))
+    elif is_dark_neutral_body:
+        # Keep specular highlights on black/charcoal metallic paint inside calibrated clearcoat instead of raw chrome
+        is_painted = is_painted | ((sat < 0.20) & (lum < 0.52) & (p_m[:, :, 1] > lo[1] + 0.18 * h_span))
 
     is_rim_metal = np.zeros_like(is_painted)
     if pb_met_m is not None and pb_valid_m is not None:
-        rim_lum_min = 0.68 if (is_white_body or is_light_neutral_body) else 0.46
-        rim_y_ok = (p_m[:, :, 1] < lo[1] + 0.50 * h_span) if is_white_body else (p_m[:, :, 1] > lo[1] + 0.18 * h_span)
-        is_rim_metal = (~is_painted) & pb_valid_m & (pb_met_m > 0.72) & (lum > rim_lum_min) & rim_y_ok
+        if w_span > 1.2:
+            # On cars/heavy vehicles (procedural wheels), only bright chrome badges/trim qualify as raw metal
+            is_rim_metal = (~is_painted) & pb_valid_m & (pb_met_m > 0.78) & (lum > 0.66) & (sat < 0.14)
+        else:
+            rim_lum_min = 0.68 if (is_white_body or is_light_neutral_body) else 0.46
+            rim_y_ok = (p_m[:, :, 1] < lo[1] + 0.50 * h_span) if is_white_body else (p_m[:, :, 1] > lo[1] + 0.18 * h_span)
+            is_rim_metal = (~is_painted) & pb_valid_m & (pb_met_m > 0.72) & (lum > rim_lum_min) & rim_y_ok
     is_chrome = (~is_painted) & (sat < 0.10) & (lum > np.where(p_m[:, :, 1] < lo[1] + 0.24 * h_span, 0.84, 0.80))
-    if is_white_body or is_light_neutral_body:
+    if pb_met_m is not None and pb_valid_m is not None:
+        # White paint (bus roofs, stripes) is as bright as chrome; PaintPBR's metal map tells them apart
+        is_chrome &= ~(pb_valid_m & (pb_met_m < 0.50))
+    if float((is_chrome & cov_m).sum()) > 0.015 * float(cov_m.sum()):
+        # Real chrome trim covers under ~1.2 % of a body; more than that is white livery, whatever the metal map says
+        is_chrome[:] = False
+        is_rim_metal &= lum < 0.80
+    if is_white_body or is_light_neutral_body or is_dark_neutral_body:
         is_chrome = is_rim_metal
-    dark_lim = 0.24 if is_light_neutral_body else 0.34
+    dark_lim = 0.24 if is_light_neutral_body else (0.14 if is_dark_neutral_body else 0.34)
     is_dark = (~is_painted) & (~is_chrome) & (~is_rim_metal) & (lum < dark_lim) & (sat < 0.16)
 
     rough = np.full((map_size, map_size), cal["rough"], dtype=np.float32)

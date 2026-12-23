@@ -28,72 +28,72 @@ FACES_DIR = _ROOT / "data" / "interim" / "photoreal_3d" / "faces"
 MAPS_DIR = _ROOT / "data" / "interim" / "photoreal_3d" / "maps"
 CHARS_OUT = _ROOT / "web" / "assets" / "game" / "chars"
 
-# Dedicated 64-NPC mapping onto 35 calibrated Vietnamese portraits covering ages, genders, roles & ethnic groups
+# Dedicated 1:1 mapping of all 64 Vietnamese NPCs to unique studio-lit, hat-free 1024x1024 portraits
 NPC_PORTRAIT_MAP: dict[str, str] = {
-    "man": "young_m",
-    "woman": "young_f",
-    "aodai": "aodai_f",
-    "farmer": "weath_m",
-    "vendor": "vendor_f",
-    "office": "office_m",
-    "worker": "mechanic_m",
-    "elder": "elder_f",
-    "farmer_f": "auntie_f",
-    "office_f": "city_f",
-    "rider": "driver_m",
+    "man": "man",
+    "woman": "woman",
+    "aodai": "aodai",
+    "farmer": "farmer",
+    "vendor": "vendor",
+    "office": "office",
+    "worker": "worker",
+    "elder": "elder",
+    "farmer_f": "farmer_f",
+    "office_f": "office_f",
+    "rider": "rider",
     "child": "child",
-    "pyjama_f": "auntie_f",
-    "sunjacket_f": "sales_f",
-    "shorts_m": "ath_m",
+    "pyjama_f": "pyjama_f",
+    "sunjacket_f": "sunjacket_f",
+    "shorts_m": "shorts_m",
     "elder_m": "elder_m",
-    "winter_m": "office_m",
+    "winter_m": "winter_m",
     "hmong_f": "hmong_f",
-    "thai_f": "aodai_f",
-    "dao_f": "vendor_f",
-    "ede_f": "sanit_f",
-    "vendor_ganh": "auntie_f",
-    "artisan": "labor_m",
-    "monk": "monk_m",
+    "thai_f": "thai_f",
+    "dao_f": "dao_f",
+    "ede_f": "ede_f",
+    "vendor_ganh": "vendor_ganh",
+    "artisan": "artisan",
+    "monk": "monk",
     "monk_khmer": "monk_khmer",
-    "tay_f": "bank_f",
-    "cham_f": "jogger_f",
-    "elder_f": "elder_kinh_f",
-    "student_aodai": "aodai_f",
-    "school_boy": "student_m",
-    "xeom_driver": "driver_m",
-    "hmong_m": "photo_m",
-    "dao_m": "labor_m",
-    "fisherman": "labor_m",
-    "guard": "cop_m",
-    "porter": "porter_m",
-    "police": "cop_m",
-    "doctor": "doctor_m",
-    "csgt": "csgt_m",
-    "firefighter": "soldier_m",
-    "soldier": "soldier_m",
-    "militia": "ath_m",
-    "nurse": "nurse_f",
-    "pharmacist": "bank_f",
-    "teacher_f": "city_f",
-    "teacher_m": "exec_m",
-    "univ_student": "student_m",
-    "businessman": "exec_m",
-    "engineer": "mechanic_m",
-    "tech_dev": "photo_m",
-    "bank_staff": "bank_f",
-    "shipper": "barber_m",
-    "taxi_driver": "driver_m",
-    "cyclo_driver": "elder_m",
-    "chef": "chef_m",
-    "barista_waiter": "sales_f",
-    "barber_salon": "barber_m",
-    "tour_guide": "jogger_f",
-    "mechanic": "porter_m",
-    "electrician": "mechanic_m",
-    "sanitation": "sanit_f",
-    "factory_worker": "factory_f",
-    "artist_photographer": "photo_m",
-    "athlete_jogger": "jogger_f",
+    "tay_f": "tay_f",
+    "cham_f": "cham_f",
+    "elder_f": "elder_f",
+    "student_aodai": "student_aodai",
+    "school_boy": "school_boy",
+    "xeom_driver": "xeom_driver",
+    "hmong_m": "hmong_m",
+    "dao_m": "dao_m",
+    "fisherman": "fisherman",
+    "guard": "guard",
+    "porter": "porter",
+    "police": "police",
+    "doctor": "doctor",
+    "csgt": "csgt",
+    "firefighter": "firefighter",
+    "soldier": "soldier",
+    "militia": "militia",
+    "nurse": "nurse",
+    "pharmacist": "pharmacist",
+    "teacher_f": "teacher_f",
+    "teacher_m": "teacher_m",
+    "univ_student": "univ_student",
+    "businessman": "businessman",
+    "engineer": "engineer",
+    "tech_dev": "tech_dev",
+    "bank_staff": "bank_staff",
+    "shipper": "shipper",
+    "taxi_driver": "taxi_driver",
+    "cyclo_driver": "cyclo_driver",
+    "chef": "chef",
+    "barista_waiter": "barista_waiter",
+    "barber_salon": "barber_salon",
+    "tour_guide": "tour_guide",
+    "mechanic": "mechanic",
+    "electrician": "electrician",
+    "sanitation": "sanitation",
+    "factory_worker": "factory_worker",
+    "artist_photographer": "artist_photographer",
+    "athlete_jogger": "athlete_jogger",
 }
 
 FACE_PORTRAIT_MAP: dict[str, str] = {
@@ -176,18 +176,20 @@ _UPPER_PIECE_TOKENS = (
 
 
 def _piece_hi_ratio(pname: str, raw_ratio: float | None) -> float:
-    """Keep collars, lapels, chest shells, badges, buttons, trim, and head features at 1.0 with zero tearing."""
+    """Keep collars, lapels, chest shells, skin, trousers, footwear, trim, and head features at 1.0 with zero tearing."""
     r = float(raw_ratio) if raw_ratio is not None else 0.65
     if pname.startswith("hair") or pname in ("eyes", "lashes", "lids", "headwrap", "headwrap_band"):
         return 1.0
+    if pname in ("skin", "mask", "shorts", "shoes", "sneakers", "boots", "clogs", "sandals", "shoe_trim", "knee_pad", "band", "legwrap", "socks"):
+        return 1.0
+    if pname == "trousers":
+        return r
     if any(tok in pname for tok in _TRIM_PIECE_TOKENS):
         return 1.0
     if pname in _UPPER_PIECE_TOKENS or any(
         pname.startswith(tok) for tok in ("panel_", "coat_", "apron", "vest", "skirt", "dress", "robe", "poncho", "sash")
     ):
         return 1.0
-    if pname == "skin":
-        return max(r, 0.85)
     return max(r, 0.85)
 
 
@@ -346,8 +348,11 @@ def _pack_npc_uvs(
     poly_piece: np.ndarray,
     poly_rgb: np.ndarray,
     head_ctr: np.ndarray | None = None,
+    eye_occ_polys: tuple[list, list] | None = None,
 ):
     """Unwrap character cleanly: full intact cylindrical head skin on left half; color-isolated material zones on right half."""
+    from mathutils.bvhtree import BVHTree
+
     me = bpy.data.meshes.new("npc_uv_tmp")
     obj = bpy.data.objects.new("npc_uv_tmp", me)
     bpy.context.scene.collection.objects.link(obj)
@@ -364,10 +369,17 @@ def _pack_npc_uvs(
     h_ctr = np.asarray(head_ctr, dtype=np.float32) if head_ctr is not None else np.array([0.0, 1.43, 0.03], dtype=np.float32)
     uv_out = np.zeros((len(me.loops), 2), dtype=np.float32)
 
-    # Keep outer forward/side head triangles (positive cylindrical UV winding & outward-facing normal); route inner mouth/eye/ear cavities to skin_body
+    # Keep outer forward/side head triangles; route occluded inner nasal/mouth/socket cavities and inverted wraps to skin_body
     face_is_head = np.array([bool(head_skin_mask[tris[pi]].all()) for pi in range(len(me.polygons))], dtype=bool)
     z_axis_ref = float(h_ctr[2])
-    for pi in np.where(face_is_head)[0]:
+    head_tri_idxs = np.where(face_is_head)[0]
+    bvh_head_occ = (
+        BVHTree.FromPolygons([Vector(v.tolist()) for v in verts], [tuple(int(x) for x in tris[int(pi)]) for pi in head_tri_idxs])
+        if len(head_tri_idxs)
+        else None
+    )
+    bvh_eye_occ = BVHTree.FromPolygons(eye_occ_polys[0], eye_occ_polys[1]) if (eye_occ_polys and eye_occ_polys[1]) else None
+    for pi in head_tri_idxs:
         t = tris[int(pi)]
         v0, v1, v2 = verts[t[0]], verts[t[1]], verts[t[2]]
         fn = np.cross(v1 - v0, v2 - v0)
@@ -378,12 +390,31 @@ def _pack_npc_uvs(
             continue
         fn /= fn_len
         ctr = (v0 + v1 + v2) / 3.0
+        dx_r, dz_r = float(ctr[0]), float(ctr[2] - z_axis_ref)
+        r_xz = math.hypot(dx_r, dz_r)
+        if r_xz < 1e-4:
+            face_is_head[int(pi)] = False
+            poly_zone[int(pi)] = "skin_body"
+            continue
+        d_hor = np.array([dx_r / r_xz, 0.0, dz_r / r_xz], dtype=np.float32)
+        if bvh_head_occ is not None:
+            loc_h, _, _, d_h = bvh_head_occ.ray_cast(Vector((ctr + d_hor * 0.0015).tolist()), Vector(d_hor.tolist()), 0.14)
+            if loc_h is not None and d_h > 0.0045:
+                face_is_head[int(pi)] = False
+                poly_zone[int(pi)] = "skin_body"
+                continue
+        if bvh_eye_occ is not None and float(ctr[2]) > z_axis_ref and abs(float(ctr[0])) < 0.058:
+            loc_e, _, _, _ = bvh_eye_occ.ray_cast(Vector((float(ctr[0]), float(ctr[1]), float(ctr[2]) + 0.001)), Vector((0.0, 0.0, 1.0)), 0.08)
+            if loc_e is not None:
+                face_is_head[int(pi)] = False
+                poly_zone[int(pi)] = "skin_body"
+                continue
         rad = ctr - h_ctr
         rad_len = float(np.linalg.norm(rad))
         if rad_len > 1e-8:
             rad /= rad_len
         is_front_vis = float(fn[2]) > 0.05 and float(ctr[2]) > z_axis_ref + 0.050 and abs(float(ctr[0])) < 0.075
-        if float(np.dot(fn, rad)) <= (-0.42 if is_front_vis else -0.25):
+        if float(np.dot(fn, rad)) <= (-0.55 if is_front_vis else -0.30):
             face_is_head[int(pi)] = False
             poly_zone[int(pi)] = "skin_body"
             continue
@@ -400,11 +431,12 @@ def _pack_npc_uvs(
     h_polys = np.where(face_is_head)[0]
     b_polys = np.where(~face_is_head)[0]
 
-    # Left half [0.03..0.47, 0.04..0.96]: continuous cylindrical UV unwrap of head skin centered on +Z nose
+    # Left island [0.015..0.595, 0.015..0.985]: >=36% atlas area + front-focused cylindrical UV warp (1.65x center density)
     hy_pts = verts[tris[h_polys]] if len(h_polys) else np.zeros((0, 3, 3), dtype=np.float32)
     hy_min = float(hy_pts[:, :, 1].min()) if len(hy_pts) else 1.32
     hy_max = float(hy_pts[:, :, 1].max()) if len(hy_pts) else 1.51
     hy_span = max(0.05, hy_max - hy_min)
+    k_front = 0.65
     for pi in h_polys:
         p = me.polygons[int(pi)]
         angles = []
@@ -417,19 +449,24 @@ def _pack_npc_uvs(
         if max(angles) - min(angles) > math.pi:
             angles = [a + 2.0 * math.pi if a < 0 else a for a in angles]
         for ci, li in enumerate(p.loop_indices):
-            u_norm = 0.5 + angles[ci] / (2.0 * math.pi)
-            uv_out[li, 0] = 0.03 + max(0.0, min(1.0, u_norm)) * 0.44
-            uv_out[li, 1] = 0.04 + max(0.0, min(1.0, vs_v[ci])) * 0.92
+            t = angles[ci] / math.pi
+            tw = t - 2.0 if t > 1.0 else t
+            fw = tw + k_front * math.sin(math.pi * tw) / math.pi
+            if t > 1.0:
+                fw += 2.0
+            u_norm = 0.5 + 0.5 * fw
+            uv_out[li, 0] = 0.015 + max(0.0, min(1.0, u_norm)) * 0.580
+            uv_out[li, 1] = 0.015 + max(0.0, min(1.0, vs_v[ci])) * 0.970
 
-    # Right half [0.505..0.985, 0.015..0.985]: strict non-overlapping material zones + color-bucket split (>=0.016 gutter)
+    # Right island [0.615..0.985, 0.015..0.985]: strict non-overlapping material zones + color-bucket split (>=0.017 gutter)
     zone_rects: dict[str, tuple[float, float, float, float]] = {
-        "skin_body": (0.505, 0.015, 0.785, 0.195),
-        "eyes": (0.805, 0.015, 0.985, 0.115),
-        "hair": (0.805, 0.132, 0.985, 0.345),
-        "shoes": (0.805, 0.362, 0.985, 0.545),
-        "trim": (0.805, 0.562, 0.985, 0.985),
-        "lower": (0.505, 0.212, 0.785, 0.525),
-        "upper": (0.505, 0.542, 0.785, 0.985),
+        "skin_body": (0.615, 0.015, 0.815, 0.195),
+        "eyes": (0.835, 0.015, 0.985, 0.115),
+        "hair": (0.835, 0.132, 0.985, 0.345),
+        "shoes": (0.835, 0.362, 0.985, 0.545),
+        "trim": (0.835, 0.562, 0.985, 0.985),
+        "lower": (0.615, 0.212, 0.815, 0.525),
+        "upper": (0.615, 0.542, 0.815, 0.985),
     }
     zone_max_k = {"skin_body": 1, "eyes": 2, "hair": 1, "shoes": 2, "trim": 3, "lower": 2, "upper": 3}
 
@@ -535,85 +572,30 @@ def _harmonize_portrait_to_skin(
     w_bg = np.clip((0.92 - a_chan) / 0.62, 0.0, 1.0).astype(np.float32)
     rgb = rgb * (1.0 - w_bg) + p_cheek[None, None, :] * w_bg
 
-    # Feature-masked 2D Retinex + jaw/eye-socket shadow neutralizer (smooth elliptical weights, zero rectangular stamps)
+    # Wide low-frequency skin illumination leveling ONLY across clean cheek/forehead samples:
+    # avoids thresholding dark pixels so eyebrows, eyelashes, wrinkles, freckles, moles, and beards stay 100% intact.
     ys_g = np.arange(fh, dtype=np.float32)[:, None]
     xs_g = np.arange(fw, dtype=np.float32)[None, :]
-    d_y_en = max(26.0, rny - rey)
-    d_y_nm = max(20.0, rmy - rny)
-    brow_top_y = rey - 0.42 * max(30.0, rny - rey)
-    rchin_y = float(face_lm.get("chin_y", rmy + 1.15 * d_y_nm))
+    rchin_y = float(face_lm.get("chin_y", rmy + 1.15 * max(20.0, rmy - rny)))
+    d_y = max(60.0, rchin_y - rey)
+    dx_n = (xs_g - rcx) / rdx
 
-    def _feat_ell(cx0: float, cy0_e: float, rx: float, ry: float) -> np.ndarray:
-        d2 = ((xs_g - cx0) / rx) ** 2 + ((ys_g - cy0_e) / ry) ** 2
-        return np.clip(1.0 - np.maximum(d2 - 0.30, 0.0) / 0.70, 0.0, 1.0).astype(np.float32)
-
-    # Protect strictly irises/lashes, brows, nostrils, and closed mouth — leave under-eye/socket cast shadows open for equalization
-    feat_w = np.maximum.reduce([
-        _feat_ell(rcx - rdx, rey, 0.30 * rdx, 0.17 * d_y_en),
-        _feat_ell(rcx + rdx, rey, 0.30 * rdx, 0.17 * d_y_en),
-        _feat_ell(rcx - rdx, rey - 0.34 * d_y_en, 0.44 * rdx, 0.12 * d_y_en),
-        _feat_ell(rcx + rdx, rey - 0.34 * d_y_en, 0.44 * rdx, 0.12 * d_y_en),
-        _feat_ell(rcx, rny + 0.04 * d_y_en, 0.36 * rdx, 0.18 * d_y_en),
-        _feat_ell(rcx, rmy, 0.58 * rdx, 0.32 * d_y_nm),
-    ])
-
-    face_cy = 0.5 * (brow_top_y - 0.70 * d_y_en + rchin_y + 0.35 * d_y_en)
-    face_ry = max(65.0, 0.5 * ((rchin_y + 0.35 * d_y_en) - (brow_top_y - 0.70 * d_y_en)))
-    d2_face = ((xs_g - rcx) / (2.25 * rdx)) ** 2 + ((ys_g - face_cy) / face_ry) ** 2
-    w_ell = np.clip(1.0 - np.maximum(d2_face - 0.65, 0.0) / 0.35, 0.0, 1.0).astype(np.float32)
-
-    # Measure brighter cheek reference after L-R balancing so heavily shaded half-faces equalize cleanly up toward lit skin
-    chk_eq_l = rgb[cy0:cy1, cl0:cl1][ml] if ml.sum() >= 20 else cheek_l.reshape(-1, 3)
-    chk_eq_r = rgb[cy0:cy1, cr0:cr1][mr] if mr.sum() >= 20 else cheek_r.reshape(-1, 3)
-    chk_all = np.concatenate([chk_eq_l, chk_eq_r], axis=0)
-    chk_lums = 0.2126 * chk_all[:, 0] + 0.7152 * chk_all[:, 1] + 0.0722 * chk_all[:, 2]
-    lit_mask = chk_lums >= float(np.percentile(chk_lums, 62))
-    p_lit = np.clip(np.median(chk_all[lit_mask], axis=0) if np.any(lit_mask) else p_cheek, 0.20, 0.92).astype(np.float32)
-    lit_lum = max(cheek_lum, float(0.2126 * p_lit[0] + 0.7152 * p_lit[1] + 0.0722 * p_lit[2]))
-
+    l_chk = ((dx_n + 1.05) / 0.52) ** 2 + ((ys_g - (rey + 0.36 * d_y)) / (0.14 * d_y)) ** 2 <= 1.0
+    r_chk = ((dx_n - 1.05) / 0.52) ** 2 + ((ys_g - (rey + 0.36 * d_y)) / (0.14 * d_y)) ** 2 <= 1.0
+    fore_mid = ((dx_n / 0.85) ** 2 + ((ys_g - (rey - 0.52 * d_y)) / (0.10 * d_y)) ** 2) <= 1.0
     pix_lum = (0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]).astype(np.float32)
-    # Keep dark forehead hair (< 0.45 * cheek_lum) out of illumination estimation without touching shaded forehead skin
-    is_dark_bangs = (ys_g < brow_top_y) & (pix_lum < cheek_lum * 0.45)
-    w_skin = np.clip((a_chan[..., 0] - 0.45) / 0.45, 0.0, 1.0) * (1.0 - feat_w) * (~is_dark_bangs)
-    lum_in = pix_lum * w_skin + lit_lum * (1.0 - w_skin)
-    rad_illum = max(28, int(0.45 * rdx))
-    illum = _box_blur_2d(_box_blur_2d(lum_in, rad_illum), rad_illum)
+    warm = (rgb[..., 0] > rgb[..., 1] + 0.015) & (rgb[..., 0] > rgb[..., 2] + 0.04) & (pix_lum > 0.18) & fg_mask
+    pure_skin = ((l_chk | r_chk | fore_mid) & warm).astype(np.float32)
 
-    rad_det = max(14, int(0.20 * rdx))
-    rgb_in = rgb * w_skin[..., None] + p_lit[None, None, :] * (1.0 - w_skin[..., None])
-    rgb_blur = np.stack([_box_blur_2d(rgb_in[..., c], rad_det) for c in range(3)], axis=-1)
-    detail = rgb - rgb_blur
-
-    illum_target = np.where(
-        illum < lit_lum * 0.98,
-        0.08 * illum + 0.92 * lit_lum,
-        np.where(illum > lit_lum * 1.12, 0.45 * illum + 0.55 * lit_lum, illum),
-    )
-    eq_gain = np.clip(illum_target / np.maximum(illum, 0.08), 0.82, 2.45)
-    eq_eff = 1.0 + (eq_gain - 1.0) * w_skin * w_ell
-    rgb = np.clip(rgb * eq_eff[..., None], 0.0, 1.0)
-
-    # Neutralize remaining muddy/bruised lower-cheek, eye-socket, or jaw shadow blotches while keeping micro-pores crisp
-    lum_eq = (0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]).astype(np.float32)
-    blotch = (w_ell > 0.02) & (lum_eq < 0.89 * lit_lum) & (~is_dark_bangs)
-    if np.any(blotch):
-        w_lift = np.where(
-            blotch,
-            np.clip((0.91 * lit_lum - lum_eq) / max(0.06, 0.20 * lit_lum), 0.0, 0.95) * (1.0 - feat_w) * w_ell,
-            0.0,
-        )
-        lum_floor = np.maximum(lum_eq, 0.89 * lit_lum)
-        clean_shadow = p_lit[None, None, :] * (lum_floor / max(0.10, lit_lum))[..., None] + detail * 0.68
-        rgb = np.clip(rgb * (1.0 - w_lift[..., None]) + clean_shadow * w_lift[..., None], 0.0, 1.0)
-
-    # Smooth elliptical bangs fade ONLY for genuinely dark hair (< 0.48 * cheek_lum) over forehead (no square stamps)
-    fore_w = np.clip((brow_top_y - ys_g) / max(12.0, 0.28 * d_y_en), 0.0, 1.0) * np.exp(-0.5 * ((xs_g - rcx) / (1.35 * rdx)) ** 4)
-    in_fore_zone = (fore_w > 0.05) & (pix_lum < cheek_lum * 0.48)
-    if np.any(in_fore_zone):
-        fade = np.clip((pix_lum - cheek_lum * 0.30) / max(0.04, cheek_lum * 0.18), 0.0, 1.0)
-        eff_fade = 1.0 - (1.0 - fade) * fore_w
-        a_chan = np.where(in_fore_zone, a_chan[..., 0] * eff_fade, a_chan[..., 0])[..., None]
-        rgb = np.where(in_fore_zone[..., None], p_cheek[None, None, :], rgb)
+    rad_illum = max(24, int(round(0.22 * d_y)))
+    num = _box_blur_2d(_box_blur_2d(_box_blur_2d(pix_lum * pure_skin, rad_illum), rad_illum), rad_illum)
+    den = _box_blur_2d(_box_blur_2d(_box_blur_2d(pure_skin, rad_illum), rad_illum), rad_illum)
+    w_den = np.clip(den / 0.35, 0.0, 1.0)
+    local_lum = (num / np.maximum(den, 1e-4)) * w_den + cheek_lum * (1.0 - w_den)
+    illum_gain = np.clip(cheek_lum / np.maximum(local_lum, 0.12), 0.90, 1.12)
+    in_face_oval = (((dx_n / 1.95) ** 2 + ((ys_g - (rey + 0.18 * d_y)) / (0.95 * d_y)) ** 2) <= 1.0).astype(np.float32)
+    w_illum = _box_blur_2d(_box_blur_2d(_box_blur_2d(in_face_oval, 24), 24), 24) * w_den * a_chan[..., 0]
+    rgb = np.clip(rgb * (1.0 - w_illum[..., None] + w_illum[..., None] * illum_gain[..., None]), 0.0, 1.0)
 
     target = np.clip(skin_target_rgb * 0.96, 0.22, 0.90)
     ratio = target / np.maximum(p_cheek, 0.08)
@@ -939,7 +921,9 @@ def _stabilize_chest_layers(D, CH):
             )
             y_cut_lo = (y_lap_lo + 0.055) if has_lower_front else (y_lap_lo - 0.010)
 
-    # Tuck top neck-rim & upper shoulder vertices cleanly underneath collar / scarf (fixes aodai pin, child V-seam, farmer krama poke-through!)
+    # Tuck top neck-rim & upper shoulder vertices cleanly underneath collar / scarf,
+    # keeping top >= 8.0mm outside skin neck so chin/head pitch never penetrates collar rim.
+    b_skin_tor_early, _, _, _ = _build_bvh_and_weights([p for p in D.pieces if p.name == "skin"])
     if top_ps and (collar_only_ps or scarf_only_ps):
         b_col_outer, _, _, _ = _build_bvh_and_weights(collar_only_ps)
         b_sc_outer, _, _, _ = _build_bvh_and_weights(scarf_only_ps)
@@ -951,20 +935,30 @@ def _stabilize_chest_layers(D, CH):
                 vy = float(Vt_new[i, 1])
                 if vy <= 1.245 or abs(float(Vt_new[i, 0])) > 0.125:
                     continue
+                cand = Vt_new[i].copy()
                 for b_out, margin in ((b_col_outer, 0.0034), (b_sc_outer, 0.0040)):
                     if b_out is None:
                         continue
-                    r_out, r_v = outside_in_raycast(b_out, Vt_new[i], z_axis=zc_n)
+                    r_out, r_v = outside_in_raycast(b_out, cand, z_axis=zc_n)
                     if r_out is not None and (r_out - 0.022) < r_v and r_v > (r_out - margin + 0.0008):
                         sc = max(0.2, (r_out - margin) / max(1e-5, r_v))
-                        Vt_new[i, 0] *= sc
-                        Vt_new[i, 2] = zc_n + (Vt_new[i, 2] - zc_n) * sc
-                        ch_t = True
+                        cand[0] *= sc
+                        cand[2] = zc_n + (cand[2] - zc_n) * sc
                 if b_sc_outer is not None:
-                    y_sc = down_raycast_y(b_sc_outer, Vt_new[i])
-                    if y_sc is not None and (y_sc - 0.022) < float(Vt_new[i, 1]) < (y_sc + 0.025):
-                        Vt_new[i, 1] = min(float(Vt_new[i, 1]), y_sc - 0.0045)
-                        ch_t = True
+                    y_sc = down_raycast_y(b_sc_outer, cand)
+                    if y_sc is not None and (y_sc - 0.022) < float(cand[1]) < (y_sc + 0.025):
+                        cand[1] = min(float(cand[1]), y_sc - 0.0045)
+                if b_skin_tor_early is not None:
+                    loc_s, nrm_s, _, dist_s = b_skin_tor_early.find_nearest(Vector(cand))
+                    if loc_s is not None and dist_s < 0.014:
+                        lp_s = np.array([loc_s.x, loc_s.y, loc_s.z], dtype=np.float32)
+                        ln_s = np.array([nrm_s.x, nrm_s.y, nrm_s.z], dtype=np.float32)
+                        ln_s /= max(float(np.linalg.norm(ln_s)), 1e-6)
+                        if float(np.dot(cand - lp_s, ln_s)) < 0.0080:
+                            cand = lp_s + ln_s * 0.0082
+                if float(np.linalg.norm(cand - Vt_new[i])) > 1e-5:
+                    Vt_new[i] = cand
+                    ch_t = True
             if ch_t:
                 tp.V = Vt_new
 
@@ -983,19 +977,25 @@ def _stabilize_chest_layers(D, CH):
             return None, rv
         return float(dist), rv
 
-    # Tuck chef collar binding cleanly underneath when scarf_red sits over it so navy piping never chops the red scarf
+    # Keep scarf_red cleanly outside collar binding without burying binding inside skin neck
     if any(p.name == "scarf_red" for p in D.pieces):
-        for bp in D.pieces:
-            if bp.name == "binding":
-                Vb = np.array(bp.V, dtype=np.float32, copy=True)
-                for i in range(len(Vb)):
-                    rv = math.hypot(float(Vb[i, 0]), float(Vb[i, 2]))
-                    if rv > 1e-4:
-                        s = max(0.2, (rv - 0.012) / rv)
-                        Vb[i, 0] *= s
-                        Vb[i, 2] *= s
-                    Vb[i, 1] -= 0.006
-                bp.V = Vb
+        b_bind, _, _, _ = _build_bvh_and_weights([p for p in D.pieces if p.name == "binding"])
+        if b_bind is not None:
+            for sp_r in D.pieces:
+                if sp_r.name == "scarf_red" and len(sp_r.V):
+                    Vs = np.array(sp_r.V, dtype=np.float32, copy=True)
+                    ch_s = False
+                    for i in range(len(Vs)):
+                        loc, nrm, _, dist = b_bind.find_nearest(Vector(Vs[i]))
+                        if loc is not None and dist < 0.014:
+                            lp = np.array([loc.x, loc.y, loc.z], dtype=np.float32)
+                            ln = np.array([nrm.x, nrm.y, nrm.z], dtype=np.float32)
+                            ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                            if float(np.dot(Vs[i] - lp, ln)) < 0.0048:
+                                Vs[i] = lp + ln * 0.0052
+                                ch_s = True
+                    if ch_s:
+                        sp_r.V = Vs
 
     # 1. Pull skin inward ONLY where it genuinely pokes outside covering top/inner_top/vest (avoids front throat craters)
     has_one_shoulder = any(p.name == "sash" for p in D.pieces) and not any(p.name == "necklace" for p in D.pieces)
@@ -1053,9 +1053,10 @@ def _stabilize_chest_layers(D, CH):
             V_new = np.array(p.V, dtype=np.float32, copy=True)
             W_new = np.array(p.W, dtype=np.float32, copy=True)
             changed_v = False
+            has_arm = (W_new[:, list(arm_idxs)].sum(axis=1) >= 0.25) if arm_idxs else np.zeros(len(V_new), dtype=bool)
             for i in range(len(V_new)):
                 vx, vy, vz = float(V_new[i, 0]), float(V_new[i, 1]), float(V_new[i, 2])
-                if vy > 0.90:
+                if vy > 0.90 and not has_arm[i] and abs(vx) < 0.165:
                     sw = _sample_surface_weight(b_top, V_top, W_top, T_top, V_new[i], jaw_idx)
                     if sw is not None:
                         W_new[i] = sw
@@ -1103,15 +1104,26 @@ def _stabilize_chest_layers(D, CH):
             if changed_v:
                 p.V = V_new
 
+        waist_y = float(D.y["waist"]) if hasattr(D, "y") and "waist" in D.y else 0.96
+        flap_idxs = tuple(bnames.index(n) for n in ("flap_F", "flap_F2", "flap_B", "flap_B2") if n in bnames)
+        fa_hd_idxs = tuple(bnames.index(n) for n in ("forearm_L", "forearm_R", "hand_L", "hand_R") if n in bnames)
+        ua_idxs = tuple(bnames.index(n) for n in ("upperarm_L", "upperarm_R") if n in bnames)
         for vp in vest_ps:
             V_new = np.array(vp.V, dtype=np.float32, copy=True)
             W_new = np.array(vp.W, dtype=np.float32, copy=True)
+            has_flap_v = (W_new[:, list(flap_idxs)].sum(axis=1) > 0.005) if flap_idxs else np.zeros(len(V_new), dtype=bool)
             changed_v = False
             for i in range(len(V_new)):
-                sw = _sample_surface_weight(b_top, V_top, W_top, T_top, V_new[i], jaw_idx)
-                if sw is not None:
-                    W_new[i] = sw
                 vx, vy, vz = float(V_new[i, 0]), float(V_new[i, 1]), float(V_new[i, 2])
+                if vy >= waist_y - 0.02 and abs(vx) < 0.11 and not has_flap_v[i]:
+                    sw = _sample_surface_weight(b_top, V_top, W_top, T_top, V_new[i], jaw_idx)
+                    if (
+                        sw is not None
+                        and (not flap_idxs or float(sw[list(flap_idxs)].sum()) < 0.005)
+                        and (not fa_hd_idxs or float(sw[list(fa_hd_idxs)].sum()) < 0.01)
+                        and (not ua_idxs or float(sw[list(ua_idxs)].sum()) <= float(W_new[i, list(ua_idxs)].sum()) + 0.05)
+                    ):
+                        W_new[i] = sw
                 if 0.85 < vy < 1.36 and abs(vx) < 0.195:
                     r_hit, rv = radial_raycast(b_top_all, V_new[i], min_dot=0.20, max_r=0.45)
                     if r_hit is not None and rv < r_hit + 0.0050:
@@ -1123,8 +1135,8 @@ def _stabilize_chest_layers(D, CH):
             if changed_v:
                 vp.V = V_new
 
-    # Subdivide flat strap belts and sparse chest lanyards so curves hug rounded bust surfaces smoothly
-    strap_pieces = {"lanyard", "backpack_strap", "whistle_cord", "sash_cross"}
+    # Subdivide sparse chest cords/lanyards (keep backpack_strap un-subdivided to avoid dense strap-vs-shirt clashes)
+    strap_pieces = {"lanyard", "whistle_cord", "sash_cross"}
     for p in D.pieces:
         if p.name in strap_pieces:
             _subdivide_piece_edges(p, max_len=(0.016 if p.name == "lanyard" else 0.022), max_iters=2)
@@ -1231,31 +1243,55 @@ def _stabilize_chest_layers(D, CH):
         "pocket", "pocket_flap", "pocket_btn", "button", "placket", "vest_stripe",
     }
 
-    # Keep surgical face masks cleanly outside nose/cheeks without poking through skin
+    # Keep surgical face masks cleanly outside nose bridge/nostrils/cheeks (>= 7.5-8.0mm) without touching ear loops
     mask_ps = [p for p in D.pieces if p.name == "mask"]
     if mask_ps:
-        b_skin_h, V_sk, W_sk, T_sk = _build_bvh_and_weights([p for p in D.pieces if p.name == "skin"])
-        if b_skin_h is not None:
-            for mp in mask_ps:
-                Vm = np.array(mp.V, dtype=np.float32, copy=True)
-                Wm = np.array(mp.W, dtype=np.float32, copy=True)
-                for i in range(len(Vm)):
-                    sw = _sample_surface_weight(b_skin_h, V_sk, W_sk, T_sk, Vm[i], jaw_idx)
-                    if sw is not None:
-                        Wm[i] = sw
-                    loc, nor, _, dist = b_skin_h.find_nearest(Vector(Vm[i]))
-                    if loc is not None and dist < 0.015:
-                        lp = np.array([loc.x, loc.y, loc.z], dtype=np.float32)
-                        ln = np.array([nor.x, nor.y, nor.z], dtype=np.float32)
-                        sd = float(np.dot(Vm[i] - lp, ln))
-                        if sd < 0.0032:
-                            Vm[i] = lp + ln * 0.0036
-                    if float(Vm[i, 2]) > 0.05:
-                        lh, _, _, _ = b_skin_h.ray_cast(Vector((float(Vm[i, 0]), float(Vm[i, 1]), 0.30)), Vector((0.0, 0.0, -1.0)), 0.30)
-                        if lh is not None and float(Vm[i, 2]) < float(lh.z) + 0.0042:
-                            Vm[i, 2] = float(lh.z) + 0.0045
-                mp.V = Vm
-                mp.W = Wm
+        skin_m_ps = [p for p in D.pieces if p.name == "skin"]
+        if skin_m_ps:
+            from mathutils.bvhtree import BVHTree
+
+            sk_mv, sk_mp, sk_mw, sk_m_off = [], [], [], 0
+            for sp_m in skin_m_ps:
+                if not len(sp_m.V) or not len(sp_m.F):
+                    continue
+                sk_mv.extend(Vector(v) for v in sp_m.V)
+                sk_mw.append(np.asarray(sp_m.W, dtype=np.float32))
+                for f in _triangulate_faces(sp_m.F):
+                    p0, p1, p2 = sp_m.V[f[0]], sp_m.V[f[1]], sp_m.V[f[2]]
+                    fn = np.cross(p1 - p0, p2 - p0)
+                    nl = float(np.linalg.norm(fn))
+                    # Exclude inward nostril/mouth cavity faces whose backward normals pull mask inward
+                    if nl > 1e-8 and (float(fn[2]) / nl) > -0.15:
+                        sk_mp.append([int(x) + sk_m_off for x in f])
+                sk_m_off += len(sp_m.V)
+            b_skin_h = BVHTree.FromPolygons(sk_mv, sk_mp) if sk_mp else None
+            if b_skin_h is not None:
+                V_sk = np.vstack([np.asarray(p.V, dtype=np.float32) for p in skin_m_ps if len(p.V) and len(p.F)])
+                W_sk = np.vstack(sk_mw)
+                T_sk = np.asarray(sk_mp, dtype=np.int32)
+                for mp in mask_ps:
+                    Vm = np.array(mp.V, dtype=np.float32, copy=True)
+                    Wm = np.array(mp.W, dtype=np.float32, copy=True)
+                    is_cloth_panel = len(Vm) > 40
+                    for i in range(len(Vm)):
+                        sw = _sample_surface_weight(b_skin_h, V_sk, W_sk, T_sk, Vm[i], jaw_idx)
+                        if sw is not None:
+                            Wm[i] = sw
+                        if not is_cloth_panel:
+                            continue
+                        loc, nor, _, dist = b_skin_h.find_nearest(Vector(Vm[i]))
+                        if loc is not None and dist < 0.022:
+                            lp = np.array([loc.x, loc.y, loc.z], dtype=np.float32)
+                            ln = np.array([nor.x, nor.y, nor.z], dtype=np.float32)
+                            ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                            if float(ln[2]) > -0.15 and float(np.dot(Vm[i] - lp, ln)) < 0.0075:
+                                Vm[i] = lp + ln * 0.0080
+                        if float(Vm[i, 2]) > 0.04:
+                            lh, _, _, _ = b_skin_h.ray_cast(Vector((float(Vm[i, 0]), float(Vm[i, 1]), 0.30)), Vector((0.0, 0.0, -1.0)), 0.30)
+                            if lh is not None and float(Vm[i, 2]) < float(lh.z) + 0.0080:
+                                Vm[i, 2] = float(lh.z) + 0.0084
+                    mp.V = Vm
+                    mp.W = Wm
 
     # 3. Sync bone weights and outside-in / downward clearance on chest drapes (no double-walled normal traps!)
     for p in D.pieces:
@@ -1267,6 +1303,9 @@ def _stabilize_chest_layers(D, CH):
         if is_handheld or pname in ("collar", "lapel"):
             continue
         V_cur = np.array(p.V, dtype=np.float32, copy=True)
+        # Never overwrite thigh cargo pockets (< hip - 0.03) or knee pads with chest/flap weights
+        if pname == "knee_pad" or (pname in ("pocket", "pocket_flap", "pocket_btn") and float(V_cur[:, 1].max()) < float(D.y["hip"]) - 0.03):
+            continue
         y_mean = float(V_cur[:, 1].mean())
         is_chest_badge = pname == "badge" and y_mean > 1.05
         is_tie = pname == "tie"
@@ -1395,6 +1434,134 @@ def _stabilize_chest_layers(D, CH):
                                 V_cur[i, 1] = y_hit + clear
                 p.V = V_cur
 
+    # 3b. Sync belt, band, and waist apron straps cleanly to carrying shells (matches CH.lod_mesh)
+    tr_ps_s = [p for p in D.pieces if p.name == "trousers" and len(p.V)]
+    ap_ps_s = [p for p in D.pieces if p.name == "apron" and len(p.V)]
+    b_tr_s, V_tr_s, W_tr_s, _ = _build_bvh_and_weights(tr_ps_s)
+    V_ap_s = np.vstack([np.asarray(p.V, dtype=np.float32) for p in ap_ps_s]) if ap_ps_s else None
+    W_ap_s = np.vstack([np.asarray(p.W, dtype=np.float32) for p in ap_ps_s]) if ap_ps_s else None
+    waist_y_s = float(D.y["waist"]) if hasattr(D, "y") and "waist" in D.y else 0.96
+    hip_y_s = float(D.y["hip"]) if hasattr(D, "y") and "hip" in D.y else 0.85
+    edge_smooth_ch = getattr(CH, "_edge_smooth_weights", None)
+    for p in D.pieces:
+        pname = p.name
+        if pname not in ("band", "belt", "strap") or not len(p.V) or not len(p.W):
+            continue
+        Vp = np.array(p.V, dtype=np.float32, copy=True)
+        y_max_p = float(Vp[:, 1].max())
+        if pname == "strap" and y_max_p >= waist_y_s + 0.04:
+            continue
+        if pname == "band" and y_max_p < hip_y_s - 0.03:
+            if b_tr_s is not None and V_tr_s is not None:
+                ch_b = False
+                for i in range(len(Vp)):
+                    loc, nrm, _, dist = b_tr_s.find_nearest(Vector(Vp[i]))
+                    if loc is not None and dist < 0.022:
+                        lp = np.array([loc.x, loc.y, loc.z], dtype=np.float32)
+                        ln = np.array([nrm.x, nrm.y, nrm.z], dtype=np.float32)
+                        ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                        if float(np.dot(Vp[i] - lp, ln)) < 0.0052:
+                            Vp[i] = lp + ln * 0.0056
+                            ch_b = True
+                if ch_b:
+                    p.V = Vp
+                Wp = np.array(p.W, dtype=np.float32, copy=True)
+                for i in range(len(Vp)):
+                    Wp[i] = W_tr_s[int(np.argmin(((V_tr_s - Vp[i]) ** 2).sum(axis=1)))]
+                p.W = edge_smooth_ch(Vp, _triangulate_faces(p.F), Wp, np.ones(len(Vp), bool), iters=160, max_grad=6.0) if (edge_smooth_ch and len(p.F)) else Wp
+            continue
+        if pname == "strap" and V_ap_s is not None and W_ap_s is not None:
+            Wp = np.array(p.W, dtype=np.float32, copy=True)
+            for i in range(len(Vp)):
+                d2 = ((V_ap_s - Vp[i]) ** 2).sum(axis=1)
+                j = int(np.argmin(d2))
+                if d2[j] < 0.012:
+                    Wp[i] = W_ap_s[j]
+            p.W = Wp
+            continue
+        if pname == "belt":
+            ref_vs, ref_ws = [], []
+            if V_top is not None and W_top is not None:
+                m_trk_b = (W_top[:, list(arm_idxs)].sum(axis=1) < 0.05) & (V_top[:, 1] <= waist_y_s + 0.10) if arm_idxs else (V_top[:, 1] <= waist_y_s + 0.10)
+                if m_trk_b.any():
+                    ref_vs.append(V_top[m_trk_b]); ref_ws.append(W_top[m_trk_b])
+            if V_tr_s is not None:
+                ref_vs.append(V_tr_s); ref_ws.append(W_tr_s)
+            if ref_vs:
+                rv_all, rw_all = np.vstack(ref_vs), np.vstack(ref_ws)
+                Wp = np.array(p.W, dtype=np.float32, copy=True)
+                for i in range(len(Vp)):
+                    d2 = ((rv_all - Vp[i]) ** 2).sum(axis=1)
+                    j = int(np.argmin(d2))
+                    if d2[j] < 0.0036:
+                        Wp[i] = rw_all[j]
+                p.W = edge_smooth_ch(Vp, _triangulate_faces(p.F), Wp, np.ones(len(Vp), bool), iters=64, max_grad=4.2) if (edge_smooth_ch and len(p.F)) else Wp
+
+    # 4. Keep collars/scarves/neck straps clear outside skin/collar and sync neck rims cleanly
+    if b_skin_tor is not None and jaw_idx >= 0:
+        neck_y = float(D.y["neck"]) if hasattr(D, "y") and "neck" in D.y else 1.34
+        neck_z = float(getattr(D, "neck_z", 0.0))
+        sk_nk_vs, sk_nk_ws = [], []
+        for sp in D.pieces:
+            if sp.name == "skin" and len(sp.V) and len(sp.W):
+                m_nk = (sp.V[:, 1] >= neck_y - 0.055) & (np.abs(sp.V[:, 0]) < 0.095) & (sp.W[:, jaw_idx] < 0.01)
+                if m_nk.any():
+                    sk_nk_vs.append(sp.V[m_nk])
+                    sk_nk_ws.append(sp.W[m_nk])
+        sv_nk = np.vstack(sk_nk_vs) if sk_nk_vs else None
+        sw_nk = np.vstack(sk_nk_ws) if sk_nk_ws else None
+        for p in D.pieces:
+            pname = p.name
+            if pname not in ("collar", "scarf", "scarf_red", "scarf_knot", "scarf_tails", "backpack_strap", "vest_stripe", "lanyard", "stethoscope", "strap") or not len(p.V):
+                continue
+            Vp = np.array(p.V, dtype=np.float32, copy=True)
+            if pname == "strap" and float(Vp[:, 1].max()) < neck_y - 0.08:
+                continue
+            if pname in ("collar", "scarf", "scarf_red", "scarf_knot", "scarf_tails", "backpack_strap", "vest_stripe"):
+                y_cut = neck_y - (0.032 if pname == "collar" else 0.055)
+                req_nk = 0.0092 if pname == "collar" else 0.0103
+                ch_nk = False
+                for i in range(len(Vp)):
+                    if float(Vp[i, 1]) < y_cut:
+                        continue
+                    if pname == "backpack_strap" and float(Vp[i, 2]) <= neck_z - 0.09:
+                        continue
+                    loc, nrm, _, dist = b_skin_tor.find_nearest(Vector(Vp[i]))
+                    if loc is not None and dist < 0.026:
+                        lp = np.array([loc.x, loc.y, loc.z], dtype=np.float32)
+                        ln = np.array([nrm.x, nrm.y, nrm.z], dtype=np.float32)
+                        ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                        if float(np.dot(Vp[i] - lp, ln)) < req_nk:
+                            Vp[i] = lp + ln * (req_nk + 0.0005)
+                            ch_nk = True
+                if pname == "backpack_strap" and b_top_all is not None:
+                    for i in range(len(Vp)):
+                        if float(Vp[i, 1]) < waist_y_s - 0.02 or float(Vp[i, 2]) < -0.14:
+                            continue
+                        loc_b, nrm_b, _, dist_b = b_top_all.find_nearest(Vector(Vp[i]))
+                        if loc_b is not None and dist_b < 0.028:
+                            lp_b = np.array([loc_b.x, loc_b.y, loc_b.z], dtype=np.float32)
+                            ln_b = np.array([nrm_b.x, nrm_b.y, nrm_b.z], dtype=np.float32)
+                            ln_b /= max(float(np.linalg.norm(ln_b)), 1e-6)
+                            if float(np.dot(Vp[i] - lp_b, ln_b)) < 0.0125:
+                                Vp[i] = lp_b + ln_b * 0.0130
+                                ch_nk = True
+                if ch_nk:
+                    p.V = Vp
+            if sv_nk is not None and pname in ("scarf", "scarf_red", "scarf_knot", "scarf_tails", "lanyard", "stethoscope", "backpack_strap", "strap"):
+                Wp = np.array(p.W, dtype=np.float32, copy=True)
+                y_nk_lo = neck_y - 0.045
+                m_nks = (Vp[:, 1] >= y_nk_lo) & (np.abs(Vp[:, 0]) < 0.095)
+                if m_nks.any():
+                    for vi_s in np.nonzero(m_nks)[0]:
+                        js = int(np.argmin(((sv_nk - Vp[vi_s]) ** 2).sum(axis=1)))
+                        Wp[vi_s] = sw_nk[js]
+                    if edge_smooth_ch is not None and len(p.F):
+                        m_band_nk = (Vp[:, 1] >= y_nk_lo - 0.022) & (Vp[:, 1] <= y_nk_lo + 0.005)
+                        if m_band_nk.any():
+                            Wp = edge_smooth_ch(Vp, _triangulate_faces(p.F), Wp, m_band_nk, iters=32, max_grad=3.8)
+                    p.W = Wp
+
 
 def _stabilize_hair_layers(D, lm3: dict[str, float]):
     """Subdivide & smooth forehead hairline rims on hair caps, keep outside skull skin, and tuck cap behind clumps."""
@@ -1406,6 +1573,46 @@ def _stabilize_hair_layers(D, lm3: dict[str, float]):
     clumps = [p for p in D.pieces if p.name.startswith("hair_") and p.name != "hair_scalp_fill"]
     cap_hs = base_hs + scalp_fills
     all_hs = cap_hs + clumps
+
+    # Trim built-in hair cap triangles wrapping onto protruding ear helix & pull flaring hair_curly temple wings inward
+    hv = D.inbody & (D.headw > 0.5)
+    if hv.any():
+        ht_sk = float(D.V[hv, 1].max())
+        zf_sk = float(D.V[hv & (D.V[:, 1] > ht_sk - 0.06), 2].max())
+        zb_sk = float(D.V[hv, 2].min())
+        temple_sk = D.V[
+            hv
+            & (D.V[:, 1] >= ht_sk - 0.075)
+            & (D.V[:, 1] <= ht_sk - 0.045)
+            & (D.V[:, 2] > zb_sk + 0.35 * (zf_sk - zb_sk))
+            & (D.V[:, 2] < zb_sk + 0.72 * (zf_sk - zb_sk))
+        ]
+        skull_rx = float(np.abs(temple_sk[:, 0]).max()) if len(temple_sk) else 0.068
+        ear_y_top = max(lm3["eye_y"] + 0.020, ht_sk - 0.082)
+        for hp in base_hs:
+            if len(hp.V) == 0 or len(hp.F) == 0:
+                continue
+            Vh = np.asarray(hp.V, dtype=np.float32)
+            ear_v = (
+                (np.abs(Vh[:, 0]) > skull_rx * 0.98)
+                & (Vh[:, 1] < ear_y_top)
+                & (Vh[:, 2] > zb_sk + 0.34 * (zf_sk - zb_sk))
+                & (Vh[:, 2] < zb_sk + 0.72 * (zf_sk - zb_sk))
+            )
+            if ear_v.any():
+                kept_f = [f for f in hp.F if not any(ear_v[int(vi)] for vi in f)]
+                if len(kept_f) >= max(16, int(0.45 * len(hp.F))):
+                    hp.F = kept_f
+        for cp in clumps:
+            if cp.name != "hair_curly" or len(cp.V) == 0:
+                continue
+            Vc = np.array(cp.V, dtype=np.float32, copy=True)
+            lat_limit = skull_rx + 0.003
+            flare = (Vc[:, 1] < ht_sk - 0.058) & (np.abs(Vc[:, 0]) > lat_limit)
+            if flare.any():
+                excess = np.abs(Vc[flare, 0]) - lat_limit
+                Vc[flare, 0] = np.sign(Vc[flare, 0]) * (lat_limit + np.minimum(0.004, excess * 0.20))
+                cp.V = Vc
 
     for hp in cap_hs:
         _subdivide_piece_edges(hp, max_len=0.015, max_iters=1)
@@ -1502,25 +1709,25 @@ def _postprocess_npc_maps(cid: str, maps: dict[str, bytes]) -> dict[str, bytes]:
         vs = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
         cov = arr[..., 0] > 0.03
 
-        # Hair UV zone (0.805..0.985, 0.132..0.345): natural keratin sheen 0.48..0.58 instead of flat chalkboard 0.74..0.84
-        m_hair = cov & (us >= 0.798) & (us <= 0.992) & (vs >= 0.125) & (vs <= 0.352)
+        # Hair UV zone (0.835..0.985, 0.132..0.345): matte natural keratin roughness 0.66..0.75 (zero plastic specular)
+        m_hair = cov & (us >= 0.828) & (us <= 0.992) & (vs >= 0.125) & (vs <= 0.352)
         if np.any(m_hair):
-            arr[..., 1] = np.where(m_hair, np.clip(arr[..., 1] * 0.65 + 0.18, 0.46, 0.58), arr[..., 1])
+            arr[..., 1] = np.where(m_hair, np.clip(arr[..., 1] * 0.45 + 0.36, 0.66, 0.75), arr[..., 1])
 
-        # Shoes UV zone (0.805..0.985, 0.362..0.545): satin leather/rubber 0.46 instead of wet 0.28
-        m_shoes = cov & (us >= 0.798) & (us <= 0.992) & (vs >= 0.355) & (vs <= 0.552)
+        # Shoes UV zone (0.835..0.985, 0.362..0.545): satin leather/rubber 0.46 instead of wet 0.28
+        m_shoes = cov & (us >= 0.828) & (us <= 0.992) & (vs >= 0.355) & (vs <= 0.552)
         if np.any(m_shoes):
             arr[..., 1] = np.where(m_shoes & (arr[..., 1] < 0.42), 0.46, arr[..., 1])
 
-        # Face (0..0.495) & Skin body (0.500..0.792, 0.010..0.202): soft skin roughness 0.56
-        m_skin = cov & ((us <= 0.492) | ((us >= 0.498) & (us <= 0.792) & (vs >= 0.010) & (vs <= 0.202)))
+        # Face (0..0.605) & Skin body (0.615..0.815, 0.015..0.195): soft skin roughness 0.56
+        m_skin = cov & ((us <= 0.605) | ((us >= 0.608) & (us <= 0.822) & (vs >= 0.010) & (vs <= 0.202)))
         if np.any(m_skin):
             arr[..., 1] = np.where(m_skin & (arr[..., 1] < 0.55), 0.57, arr[..., 1])
 
         # Silk garments & non-metallic cloth trims/sashes: woven satin 0.66 instead of plastic 0.46
         m_cloth_silk = cov & (
-            ((us >= 0.498) & (us <= 0.792) & (vs >= 0.205) & (vs <= 0.992))
-            | ((us >= 0.798) & (us <= 0.992) & (vs >= 0.555) & (vs <= 0.992) & (arr[..., 2] < 0.25))
+            ((us >= 0.608) & (us <= 0.822) & (vs >= 0.205) & (vs <= 0.992))
+            | ((us >= 0.828) & (us <= 0.992) & (vs >= 0.555) & (vs <= 0.992) & (arr[..., 2] < 0.25))
         )
         if np.any(m_cloth_silk):
             arr[..., 1] = np.where(m_cloth_silk & (arr[..., 1] < 0.62), 0.66, arr[..., 1])
@@ -1619,8 +1826,8 @@ def _stabilize_lower_body_layers(D, HU) -> None:
             if float(np.dot(Nt[i], ln)) < 0.35:
                 continue
             sd = float(np.dot(V_t[i] - lp, ln))
-            if sd < 0.0046:
-                V_t[i] = lp + ln * 0.0048
+            if sd < 0.0080:
+                V_t[i] = lp + ln * 0.0085
                 ch = True
         if ch:
             tp.V = V_t
@@ -1651,16 +1858,84 @@ def _stabilize_lower_body_layers(D, HU) -> None:
                 if float(np.dot(Ns[i], ln)) < 0.35:
                     continue
                 sd = float(np.dot(V_sk[i] - lp, ln))
-                if sd > -0.0028:
-                    V_sk[i] = lp - ln * 0.0034
+                if sd > -0.0055:
+                    V_sk[i] = lp - ln * 0.0060
                     ch = True
             if ch:
                 sp.V = V_sk
 
-    # 4. Nest trousers cleanly (-4.2mm) inside covering outer drapes (coat_skirt, skirt, apron, long top)
+    # 3b. Footwear/shorts/cuff clearances + identical 2D analytic ankle ramp across skin, trousers, and footwear
+    import chars as CH_AN
+
+    shoe_ps = [p for p in D.pieces if p.name in ("shoes", "boots", "sneakers", "clogs", "shoe_trim")]
+    sk_a_vs, sk_a_ps = [], []
+    sk_a_off = 0
+    for sp in skin_ps:
+        if len(sp.V) and len(sp.F) and float(sp.V[:, 1].min()) <= 0.160:
+            sk_a_vs.extend(Vector(v) for v in sp.V)
+            for f in sp.F:
+                p0, p1, p2 = sp.V[f[0]], sp.V[f[1]], sp.V[f[2]]
+                if max(float(p0[1]), float(p1[1]), float(p2[1])) > 0.165:
+                    continue
+                fn = np.cross(p1 - p0, p2 - p0)
+                nl = float(np.linalg.norm(fn))
+                # Exclude downward sole/cut-cap normals that would pull shoe heels/tongues across the ankle
+                if nl > 1e-8 and (float(fn[1]) / nl) > -0.25:
+                    sk_a_ps.append([int(vi) + sk_a_off for vi in f])
+            sk_a_off += len(sp.V)
+    bvh_sk_a = BVHTree.FromPolygons(sk_a_vs, sk_a_ps) if sk_a_ps else None
+    if bvh_sk_a is not None:
+        for p in tr_ps:  # shorts only: chars._stabilize_garment_rigging seats shoes and long cuffs as whole rings
+            if len(p.V) == 0 or float(np.asarray(p.V)[:, 1].min()) <= 0.35:
+                continue
+            Vf = np.array(p.V, dtype=np.float32, copy=True)
+            ch_f = False
+            for i in range(len(Vf)):
+                if not 0.40 <= float(Vf[i, 1]) <= 0.72:
+                    continue
+                loc, nrm, _, dist = bvh_sk_a.find_nearest(Vector(Vf[i]))
+                if loc is not None and dist < 0.024:
+                    lp = np.array([float(loc.x), float(loc.y), float(loc.z)], dtype=np.float32)
+                    ln = np.array([float(nrm.x), float(nrm.y), float(nrm.z)], dtype=np.float32)
+                    ln /= max(float(np.linalg.norm(ln)), 1e-6)
+                    if float(np.dot(Vf[i] - lp, ln)) < 0.0120:
+                        Vf[i] = lp + ln * 0.0125
+                        ch_f = True
+            if ch_f:
+                p.V = Vf
+
+    ank_ref = float(getattr(CH_AN, "ANKLE", D.y.get("ankle", 0.070)))
+    ank_lo, ank_hi = ank_ref - 0.020, ank_ref + 0.048
+    for p in skin_ps + tr_ps + shoe_ps:
+        if len(p.V) == 0 or len(p.W) == 0:
+            continue
+        Vp = np.asarray(p.V, dtype=np.float32)
+        Wp = np.array(p.W, dtype=np.float32, copy=True)
+        is_ft_or_sk = (p in shoe_ps) or (p in skin_ps)
+        z_fwd = np.maximum(0.0, Vp[:, 2] - 0.050) * 0.50
+        ya_lo, ya_hi = ank_lo + z_fwd, ank_hi + z_fwd
+        for b_sh, b_ft in ((HU.BI["shin_L"], HU.BI["foot_L"]), (HU.BI["shin_R"], HU.BI["foot_R"])):
+            s_af = Wp[:, b_sh] + Wp[:, b_ft]
+            m_hi = (Vp[:, 1] > ya_hi) & (Vp[:, 1] <= 0.22) & (s_af > 0.50) & (Wp[:, b_ft] > 0.0)
+            if m_hi.any():
+                Wp[m_hi, b_sh] += Wp[m_hi, b_ft]
+                Wp[m_hi, b_ft] = 0.0
+            if is_ft_or_sk:
+                m_lo = (Vp[:, 1] < ya_lo) & (s_af > 0.50) & (Wp[:, b_sh] > 0.0)
+                if m_lo.any():
+                    Wp[m_lo, b_ft] += Wp[m_lo, b_sh]
+                    Wp[m_lo, b_sh] = 0.0
+                m_band = (Vp[:, 1] >= ya_lo) & (Vp[:, 1] <= ya_hi) & (s_af > 0.72) & ((Wp[:, b_sh] > 0.01) | (Wp[:, b_ft] > 0.01))
+                if m_band.any():
+                    u_a = np.clip((Vp[m_band, 1] - ya_lo[m_band]) / 0.068, 0.0, 1.0)
+                    Wp[m_band, b_sh] = s_af[m_band] * u_a
+                    Wp[m_band, b_ft] = s_af[m_band] * (1.0 - u_a)
+        p.W = Wp
+
+    # 4. Nest trousers cleanly inside covering outer drapes (skip pleated skirt already fitted in CH.dress)
     outer_candidates = []
     for p in D.pieces:
-        if p.name in ("coat_skirt", "skirt", "apron", "panel_f", "panel_b"):
+        if p.name in ("coat_skirt", "apron", "panel_f", "panel_b"):
             outer_candidates.append(p)
         elif p.name == "top" and len(p.V) and float(np.asarray(p.V)[:, 1].min()) < D.y["waist"] - 0.025:
             outer_candidates.append(p)
@@ -1713,21 +1988,22 @@ def _stabilize_lower_body_layers(D, HU) -> None:
             if hit is None or abs(float(hit.y) - vy) > 0.032:
                 continue
             r_out = math.hypot(float(hit.x), float(hit.z) - cz_p)
-            if r_out < 0.045 or r_v <= r_out - 0.0040:
+            if r_out < 0.045 or r_v <= r_out - 0.0044:
                 continue
             hs, _, _, _ = skin_bvh.ray_cast(org, d_in, 0.42)
             r_skin = math.hypot(float(hs.x), float(hs.z) - cz_p) if hs is not None else 0.0
-            r_lim = r_out - 0.0044
-            if r_lim >= r_skin + 0.0040:
+            r_lim = r_out - 0.0048
+            if r_lim >= r_skin + 0.0110:
                 V_t[i, 0] = ux * r_lim
                 V_t[i, 2] = cz_p + uz * r_lim
                 ch = True
             else:
-                r_tr = r_skin + 0.0042
-                V_t[i, 0] = ux * r_tr
-                V_t[i, 2] = cz_p + uz * r_tr
-                ch = True
-                push_reqs.append((np.array([float(hit.x), float(hit.y), float(hit.z)], dtype=np.float32), r_tr + 0.0046))
+                r_tr = max(r_v, r_skin + 0.0110)
+                if r_tr > r_v + 1e-4:
+                    V_t[i, 0] = ux * r_tr
+                    V_t[i, 2] = cz_p + uz * r_tr
+                    ch = True
+                push_reqs.append((np.array([float(hit.x), float(hit.y), float(hit.z)], dtype=np.float32), r_tr + 0.0085))
         if ch:
             tp.V = V_t
         if push_reqs:
@@ -1777,6 +2053,22 @@ def build_npc_photoreal(
     # Add feathered textured hair base ONLY when hair is swappable; zero bathing-cap rim step
     if not has_builtin_hair and not is_shaved and not meta.get("headwrap"):
         sc_mask, h_top, zf_s, zb_s = D.scalp(front=0.0040, nape=-0.006, sides=0.006, notch_ear=True)
+        hv_s = D.inbody & (D.headw > 0.5)
+        temple_s = D.V[
+            hv_s
+            & (D.V[:, 1] >= h_top - 0.075)
+            & (D.V[:, 1] <= h_top - 0.045)
+            & (D.V[:, 2] > zb_s + 0.35 * (zf_s - zb_s))
+            & (D.V[:, 2] < zb_s + 0.72 * (zf_s - zb_s))
+        ]
+        skull_rx_s = float(np.abs(temple_s[:, 0]).max()) if len(temple_s) else 0.068
+        ear_top_y = float(D.V[hv_s, 1].max() - 0.085)
+        sc_mask &= ~(
+            (np.abs(D.V[:, 0]) > skull_rx_s * 0.96)
+            & (D.V[:, 1] < ear_top_y)
+            & (D.V[:, 2] > zb_s + 0.34 * (zf_s - zb_s))
+            & (D.V[:, 2] < zb_s + 0.72 * (zf_s - zb_s))
+        )
         s_ids, s_faces = HU._sub(sc_mask, D.B.body_faces)
         if len(s_ids) and len(s_faces):
             ring_s = HU.border_rings(len(s_ids), s_faces, 2)
@@ -1812,11 +2104,47 @@ def build_npc_photoreal(
     piece_face_skin: list[np.ndarray] = []
     poly_zones: list[np.ndarray] = []
     poly_pieces: list[np.ndarray] = []
+    edge_smooth_fn = getattr(CH, "_edge_smooth_weights", None)
+    dec_names: list[str] = []
     for p_idx, p in enumerate(D.pieces):
         pname = p.name
         hi_ratio = _piece_hi_ratio(pname, p.ratio)
         dec = HU.decimate(p, min(1.0, hi_ratio), sub, keep=True, uv=True)
+        if edge_smooth_fn is not None and len(dec["V"]) and len(dec["T"]) and pname in ("top", "vest", "coat_skirt"):
+            V_d, W_d = dec["V"], dec["W"]
+            has_fl_d = (W_d[:, HU.BI["flap_F"]] + W_d[:, HU.BI["flap_F2"]] + W_d[:, HU.BI["flap_B"]] + W_d[:, HU.BI["flap_B2"]]) > 0.005
+            arm_d = (W_d[:, HU.BI["upperarm_L"]] + W_d[:, HU.BI["upperarm_R"]] + W_d[:, HU.BI["forearm_L"]] + W_d[:, HU.BI["forearm_R"]] + W_d[:, HU.BI["hand_L"]] + W_d[:, HU.BI["hand_R"]]) > 0.30
+            if arm_d.any():
+                dec["W"] = edge_smooth_fn(V_d, dec["T"], dec["W"], arm_d & (V_d[:, 1] >= D.y["elbow"] - 0.155) & (V_d[:, 1] <= D.y["elbow"] + 0.105), iters=80, max_grad=5.5)
+            m_sh_d = (~has_fl_d) & (((~arm_d) & (V_d[:, 1] >= 0.87) & (V_d[:, 1] <= 1.38)) | (arm_d & (V_d[:, 1] >= D.y["elbow"] - 0.01)))
+            if m_sh_d.any():
+                dec["W"] = edge_smooth_fn(V_d, dec["T"], dec["W"], m_sh_d, iters=180, max_grad=3.8)
+            m_groin_d = (~has_fl_d) & (~arm_d) & (V_d[:, 1] >= (0.64 if pname == "coat_skirt" else 0.455)) & (V_d[:, 1] <= 0.94)
+            if m_groin_d.any():
+                dec["W"] = edge_smooth_fn(V_d, dec["T"], dec["W"], m_groin_d, iters=380, max_grad=6.2 if pname == "coat_skirt" else 2.20)
+            if float(V_d[:, 1].min()) < 0.88:
+                m_ut_d = (~arm_d) & (V_d[:, 1] >= 0.20) & (V_d[:, 1] <= 1.04)
+                if m_ut_d.any():
+                    z_g_du = (-0.06, 0.08, 1.1, 2.4) if pname == "coat_skirt" else (-0.055, 0.075, 1.15, 2.6)
+                    dec["W"] = edge_smooth_fn(V_d, dec["T"], dec["W"], m_ut_d, iters=900, z_grad=z_g_du)
+            m_knee_d = (~has_fl_d) & (~arm_d) & (V_d[:, 1] >= D.y["knee"] - 0.125) & (V_d[:, 1] <= D.y["knee"] + 0.048)
+            if m_knee_d.any():
+                dec["W"] = edge_smooth_fn(V_d, dec["T"], dec["W"], m_knee_d, iters=96, max_grad=7.8)
+            if arm_d.any():
+                m_cuff_d = arm_d & (V_d[:, 1] <= D.y["elbow"] - 0.135)
+                if m_cuff_d.any():
+                    dec["W"] = edge_smooth_fn(V_d, dec["T"], dec["W"], m_cuff_d, iters=64, max_grad=4.2, max_edge_len=0.032)
+        elif edge_smooth_fn is not None and len(dec["V"]) and len(dec["T"]) and pname == "trousers" and min(1.0, hi_ratio) < 0.995:
+            V_d, W_d = dec["V"], dec["W"]
+            has_fl_d = (W_d[:, HU.BI["flap_F"]] + W_d[:, HU.BI["flap_F2"]] + W_d[:, HU.BI["flap_B"]] + W_d[:, HU.BI["flap_B2"]]) > 0.005
+            m_groin_d = (~has_fl_d) & (V_d[:, 1] >= 0.482) & (V_d[:, 1] <= 0.94)
+            if m_groin_d.any():
+                dec["W"] = edge_smooth_fn(V_d, dec["T"], dec["W"], m_groin_d, iters=260, max_grad=2.55)
+            m_knee_d = (~has_fl_d) & (V_d[:, 1] >= D.y["knee"] - 0.155) & (V_d[:, 1] <= D.y["knee"] + 0.032)
+            if m_knee_d.any():
+                dec["W"] = edge_smooth_fn(V_d, dec["T"], dec["W"], m_knee_d, iters=160, max_grad=6.5)
         parts.append(dec)
+        dec_names.append(pname)
         tag = _classify_piece_tag(cid, pname, dec["V"], int(p.fab) if p.fab is not None else 0, is_shaved=is_shaved)
         zname = _zone_of_piece(pname, tag, is_shaved=is_shaved)
         n_v = len(dec["V"])
@@ -1825,6 +2153,35 @@ def build_npc_photoreal(
         n_tris = len(dec["T"])
         poly_zones.append(np.full(n_tris, zname, dtype=object))
         poly_pieces.append(np.full(n_tris, p_idx, dtype=np.int32))
+
+    # Re-apply the 2D ankle weight ramp on decimated trousers/skin/footwear
+    ank_dec = float(getattr(CH, "ANKLE", D.y.get("ankle", 0.070)))
+    ank_lo_d, ank_hi_d = ank_dec - 0.020, ank_dec + 0.048
+    for nm, dc in zip(dec_names, parts):
+        if nm not in ("skin", "trousers", "shoes", "boots", "sneakers", "clogs", "shoe_trim") or not len(dc["V"]):
+            continue
+        Vd_a = np.asarray(dc["V"], dtype=np.float32)
+        Wd_a = np.array(dc["W"], dtype=np.float32, copy=True)
+        z_fw = np.maximum(0.0, Vd_a[:, 2] - 0.050) * 0.50
+        ya_l, ya_h = ank_lo_d + z_fw, ank_hi_d + z_fw
+        is_sk_sh = nm != "trousers"
+        for b_sh, b_ft in ((HU.BI["shin_L"], HU.BI["foot_L"]), (HU.BI["shin_R"], HU.BI["foot_R"])):
+            s_af = Wd_a[:, b_sh] + Wd_a[:, b_ft]
+            m_hi = (Vd_a[:, 1] > ya_h) & (Vd_a[:, 1] <= 0.22) & (s_af > 0.50) & (Wd_a[:, b_ft] > 0.0)
+            if m_hi.any():
+                Wd_a[m_hi, b_sh] += Wd_a[m_hi, b_ft]
+                Wd_a[m_hi, b_ft] = 0.0
+            if is_sk_sh:
+                m_lo = (Vd_a[:, 1] < ya_l) & (s_af > 0.50) & (Wd_a[:, b_sh] > 0.0)
+                if m_lo.any():
+                    Wd_a[m_lo, b_ft] += Wd_a[m_lo, b_sh]
+                    Wd_a[m_lo, b_sh] = 0.0
+                m_band = (Vd_a[:, 1] >= ya_l) & (Vd_a[:, 1] <= ya_h) & (s_af > 0.72) & ((Wd_a[:, b_sh] > 0.01) | (Wd_a[:, b_ft] > 0.01))
+                if m_band.any():
+                    u_a = np.clip((Vd_a[m_band, 1] - ya_l[m_band]) / 0.068, 0.0, 1.0)
+                    Wd_a[m_band, b_sh] = s_af[m_band] * u_a
+                    Wd_a[m_band, b_ft] = s_af[m_band] * (1.0 - u_a)
+        dc["W"] = Wd_a
 
     m0 = HU.merge(parts, D.morphs)
     ptags_raw = np.concatenate(piece_tags)
@@ -1844,10 +2201,17 @@ def build_npc_photoreal(
 
     head_skin_mask = is_face_skin_v & (m0["V"][:, 1] >= (lm3["chin_y"] - 0.025))
     head_ctr = np.array([0.0, lm3["head_ctr_y"], lm3["head_ctr_z"]], dtype=np.float32)
+    eye_v, eye_f, eye_off = [], [], 0
+    for ep in D.pieces:
+        if "eye" in ep.name and len(ep.V) and len(ep.F):
+            eye_v.extend(Vector(v.tolist()) for v in ep.V)
+            eye_f.extend([tuple(int(x) + eye_off for x in f) for f in _triangulate_faces(ep.F)])
+            eye_off += len(ep.V)
     V_s, src, uv_new, T_new = _pack_npc_uvs(
         m0["V"], m0["N"], m0["T"],
         head_skin_mask, poly_zone, poly_piece, poly_rgb,
         head_ctr=head_ctr,
+        eye_occ_polys=(eye_v, eye_f) if eye_f else None,
     )
     N_s = m0["N"][src]
     J_s = m0["J"][src]
@@ -1861,6 +2225,10 @@ def build_npc_photoreal(
     skin_med_clean = np.median(raw_c[body_skin_s], axis=0) if np.any(body_skin_s) else sk_c
     if np.any(head_skin_s):
         raw_c[head_skin_s] = skin_med_clean
+    vcol_out = m0["C"][src].copy()
+    vcol_skin_clean = np.median(vcol_out[body_skin_s], axis=0) if np.any(body_skin_s) else np.ones(3, dtype=np.float32)
+    if np.any(head_skin_s):
+        vcol_out[head_skin_s] = vcol_skin_clean
     morphs_s = {k: v[src] for k, v in (m0.get("morphs") or {}).items()} if m0.get("morphs") else None
 
     vert_ao = ip._bake_vertex_ao(V_s, N_s, T_new, n_rays=20)
@@ -1895,7 +2263,7 @@ def build_npc_photoreal(
     w_nz = np.where(is_front_skin, wx_f * wy_lo * wy_hi, 0.0).astype(np.float32)
     nz_lift = w_nz > 0.05
     if np.any(nz_lift):
-        target_nz = np.maximum(N_bake[nz_lift, 2], 0.62 * w_nz[nz_lift] + N_bake[nz_lift, 2] * (1.0 - w_nz[nz_lift]))
+        target_nz = np.maximum(N_bake[nz_lift, 2], 0.74 * w_nz[nz_lift] + N_bake[nz_lift, 2] * (1.0 - w_nz[nz_lift]))
         N_bake[nz_lift, 2] = target_nz
         nlen = np.maximum(np.linalg.norm(N_bake[nz_lift], axis=1, keepdims=True), 1e-8)
         N_bake[nz_lift] /= nlen
@@ -1936,7 +2304,7 @@ def build_npc_photoreal(
                 continue
             us = uv_new[tri, 0]
             vs = uv_new[tri, 1]
-            if float(us.min()) < 0.50:
+            if float(us.min()) < 0.605:
                 continue
             px0 = max(1, int(np.floor(us.min() * W_a)) - 1)
             px1 = min(W_a - 2, int(np.ceil(us.max() * W_a)) + 1)
@@ -1965,7 +2333,7 @@ def build_npc_photoreal(
     m_out = {
         "V": V_s,
         "N": N_s,
-        "C": m0["C"][src],
+        "C": vcol_out,
         "tint": m0["tint"][src],
         "J": J_s,
         "w": w_s,

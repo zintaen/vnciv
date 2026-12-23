@@ -112,8 +112,9 @@ def _strip_dark_bordered_holes(
     dark_frac: float = 0.45,
     max_area_frac: float = 0.22,
     min_b_tot: int = 12,
+    contrast_mask: np.ndarray | None = None,
 ) -> None:
-    """In-place strip of enclosed neutral studio backdrop pockets bordered by darker subject lines."""
+    """In-place strip of enclosed neutral studio backdrop pockets bordered by contrasting subject lines."""
     h, w = alpha.shape
     h_id = np.zeros((h, w), dtype=np.int32)
     hid = 0
@@ -139,7 +140,15 @@ def _strip_dark_bordered_holes(
                             hq.append((nx, ny))
                     elif alpha[ny, nx] > 40:
                         b_tot += 1
-                        if float(mean_lum[ny, nx]) < dark_thresh:
+                        if contrast_mask is not None:
+                            hit_c = bool(contrast_mask[ny, nx])
+                            if not hit_c:
+                                sx2, sy2 = nx + (nx - px), ny + (ny - py)
+                                if 0 <= sx2 < w and 0 <= sy2 < h and alpha[sy2, sx2] > 40:
+                                    hit_c = bool(contrast_mask[sy2, sx2])
+                            if hit_c:
+                                b_dark += 1
+                        elif float(mean_lum[ny, nx]) < dark_thresh:
                             b_dark += 1
             area = len(pts)
             if 18 <= area <= int(h * w * max_area_frac) and b_tot >= min_b_tot and (b_dark / b_tot) >= dark_frac:
@@ -377,39 +386,65 @@ def remove_border_backdrop(
             a = int(255 * (d - eff_thresh) / max(1, eff_soft))
             alpha[y, x] = min(alpha[y, x], a)
 
-    # Drop faint darker-than-backdrop cast shadow under tires/shoes/top-view bikes without eroding white paint
+    # Drop faint darker-than-backdrop cast shadow under tires/shoes on white studio sheets without eroding grey car bumpers
     sat = np.max(rgb, axis=-1) - np.min(rgb, axis=-1)
     mean_lum = np.mean(rgb, axis=-1)
-    darker_than_bg = mean_lum < (float(np.mean(bg)) - 6.0)
-    near_bg = (diff <= eff_thresh + 10) & (sat <= 14) & (alpha > 0) & darker_than_bg
-    shadow_zone = np.zeros((h, w), dtype=bool)
-    shadow_zone[int(h * 0.74):, :] = True
-    alpha[near_bg & shadow_zone] = 0
+    bg_lum_val = float(np.mean(bg))
+    if bg_lum_val > 205.0:
+        darker_than_bg = mean_lum < (bg_lum_val - 6.0)
+        near_bg = (diff <= eff_thresh + 10) & (sat <= 14) & (alpha > 0) & darker_than_bg
+        shadow_zone = np.zeros((h, w), dtype=bool)
+        shadow_zone[int(h * 0.74):, :] = True
+        alpha[near_bg & shadow_zone] = 0
 
     # Flood-fill softer exterior-connected studio cast shadows (e.g. grey oval halos in top/elevation bike sheets)
-    if float(np.mean(bg)) > 215.0:
+    if bg_lum_val > 215.0:
         sh_cand = (
             (alpha > 0)
             & (sat <= 13)
             & (mean_lum >= 168.0)
-            & (mean_lum <= float(np.mean(bg)) - 4.0)
+            & (mean_lum <= bg_lum_val - 4.0)
             & (diff <= 82)
         )
         _flood_rgba_cast_shadow(alpha, rgb, sat, mean_lum, sh_cand, y_min=0, grad_lim=18.0)
 
-    if strip_holes and float(np.mean(bg)) > 205.0:
+    if strip_holes and bg_lum_val > 95.0:
         # Remove enclosed studio backdrop pockets (spokes, bicycle frame triangles, wheel-arch gaps)
-        # without touching smooth painted white car body panels.
-        bg_lum = float(np.mean(bg))
-        hole_cand = (
-            (alpha > 20)
-            & (diff <= max(eff_thresh, 20))
-            & (sat <= 12)
-            & (mean_lum >= bg_lum - 18.0)
-        )
-        _strip_dark_bordered_holes(
-            alpha, sat, mean_lum, hole_cand, dark_thresh=bg_lum - 38.0, dark_frac=0.45, max_area_frac=0.22, min_b_tot=12
-        )
+        # matching exact uniform studio backdrop color without touching car windshields or painted panels.
+        pad_l = np.pad(mean_lum, 1, mode="edge")
+        loc_min = pad_l[1 : 1 + h, 1 : 1 + w].copy()
+        loc_max = loc_min.copy()
+        for dy in range(3):
+            for dx in range(3):
+                sl = pad_l[dy : dy + h, dx : dx + w]
+                loc_min = np.minimum(loc_min, sl)
+                loc_max = np.maximum(loc_max, sl)
+        loc_rng = loc_max - loc_min
+        if bg_lum_val > 205.0:
+            hole_cand = (
+                (alpha > 20)
+                & (diff <= max(eff_thresh, 20))
+                & (sat <= 12)
+                & (mean_lum >= bg_lum_val - 18.0)
+            )
+            _strip_dark_bordered_holes(
+                alpha, sat, mean_lum, hole_cand, dark_thresh=bg_lum_val - 38.0, dark_frac=0.45, max_area_frac=0.22, min_b_tot=12
+            )
+        else:
+            # Neutral #808080 backdrop: strip ONLY exact uniform studio backdrop pockets
+            # (e.g. bicycle frame triangles & spoke gaps), never shaded matte-grey car doors.
+            hole_cand = (
+                (alpha > 20)
+                & (diff <= 4)
+                & (sat <= 4)
+                & (loc_rng <= 5.0)
+                & (np.abs(mean_lum - bg_lum_val) <= 4.0)
+            )
+            border_contrast = (diff >= 12) | (sat >= 12) | (np.abs(mean_lum - bg_lum_val) >= 12.0)
+            _strip_dark_bordered_holes(
+                alpha, sat, mean_lum, hole_cand, dark_thresh=bg_lum_val - 22.0,
+                dark_frac=0.52, max_area_frac=0.14, min_b_tot=8, contrast_mask=border_contrast,
+            )
 
     if strip_hairlines and h > 16 and w > 16:
         # Remove thin <=3px light-grey drafting guide hairlines crossing studio margins
@@ -479,7 +514,50 @@ def trim_and_pad(rgba: Image.Image, size: int = 1024, margin: float = 0.08) -> I
     return canvas
 
 
-def crop_grid6(src_path: Path, out_dir: Path, size: int = 1024) -> dict[str, str]:
+def _find_caption_cut_y(cell_rgb: Image.Image, default_frac: float = 0.895) -> int:
+    """Locate the clean horizontal gap between a grid6 vehicle view and its bottom label caption."""
+    arr = np.asarray(cell_rgb, dtype=np.int16)
+    ch, cw = arr.shape[:2]
+    bg = np.median(arr[min(6, ch - 1), :, :], axis=0)
+    diff = np.max(np.abs(arr - bg[None, None, :]), axis=2)
+    row_fg = np.sum(diff > 16, axis=1)
+    y_scan_lo = int(round(ch * 0.78))
+    y_scan_hi = int(round(ch * 0.96))
+    # Look for a text-label band near the bottom separated from the vehicle by >= 4 empty background rows
+    empty_runs: list[tuple[int, int]] = []
+    cur_start: int | None = None
+    for y in range(y_scan_lo, min(ch, y_scan_hi)):
+        if int(row_fg[y]) <= max(2, int(cw * 0.004)):
+            if cur_start is None:
+                cur_start = y
+        else:
+            if cur_start is not None:
+                empty_runs.append((cur_start, y - 1))
+                cur_start = None
+    if cur_start is not None:
+        empty_runs.append((cur_start, min(ch, y_scan_hi) - 1))
+    # Pick the lowest clear gap below any foreground content above y=0.80*ch that precedes a label band
+    for g0, g1 in reversed(empty_runs):
+        if g1 - g0 >= 3 and g0 >= int(round(ch * 0.80)):
+            has_label_below = bool(np.any(row_fg[g1 + 1 : min(ch, y_scan_hi + 8)] > 4))
+            if has_label_below:
+                return (g0 + g1) // 2
+    return int(round(ch * default_frac))
+
+
+def crop_grid6(
+    src_path: Path,
+    out_dir: Path,
+    size: int = 1024,
+    *,
+    inset_px: int = 6,
+    thresh: int = 24,
+    soft: int = 10,
+    adaptive: bool = True,
+    strip_hairlines: bool = False,
+    rembg: bool = False,
+    y_max_frac: float = 0.895,
+) -> dict[str, str]:
     """Crop a 3x2 sheet (`FRONT, REAR, LEFT / RIGHT, TOP, BOTTOM`) into padded RGBA views."""
     out_dir.mkdir(parents=True, exist_ok=True)
     im = Image.open(src_path).convert("RGB")
@@ -493,14 +571,46 @@ def crop_grid6(src_path: Path, out_dir: Path, size: int = 1024) -> dict[str, str
         ("top", 1, 1),
         ("bottom", 2, 1),
     ]
+    rembg_fn = None
+    rembg_sess = None
+    if rembg:
+        try:
+            import rembg as _rembg  # type: ignore
+
+            rembg_fn = _rembg.remove
+            rembg_sess = _rembg.new_session("u2net")
+        except ImportError:
+            rembg_fn = None
+
     out: dict[str, str] = {}
     for label, gx, gy in names:
-        x0 = int(round(gx * cw))
-        x1 = int(round((gx + 1) * cw))
-        y0 = int(round(gy * ch))
-        y1 = int(round((gy + 0.84) * ch))
-        cell = im.crop((x0, y0, x1, y1))
-        rgba = remove_border_backdrop(cell, thresh=26, soft=12, keep_center=True)
+        x0 = min(w - 1, max(0, int(round(gx * cw)) + inset_px))
+        x1 = max(x0 + 1, min(w, int(round((gx + 1) * cw)) - inset_px))
+        y0 = min(h - 1, max(0, int(round(gy * ch)) + inset_px))
+        y_cell_end = min(h, int(round((gy + 1) * ch)))
+        raw_cell = im.crop((x0, y0, x1, y_cell_end))
+        cut_rel = _find_caption_cut_y(raw_cell, default_frac=y_max_frac)
+        cell = raw_cell.crop((0, 0, raw_cell.width, max(32, min(raw_cell.height, cut_rel))))
+
+        if rembg_fn is not None:
+            rgba = rembg_fn(cell, session=rembg_sess).convert("RGBA")
+            arr_rb = np.array(rgba, dtype=np.uint8)
+            rgb_rb = arr_rb[..., :3].astype(np.int16)
+            sat_rb = np.max(rgb_rb, axis=-1) - np.min(rgb_rb, axis=-1)
+            lum_rb = np.mean(rgb_rb, axis=-1)
+            bg_est = float(np.median(np.concatenate([rgb_rb[0, :], rgb_rb[:, 0], rgb_rb[:, -1]], axis=0)))
+            if bg_est > 205.0:
+                rgba = strip_rgba_cast_shadows(rgba, label, strip_holes=True, recenter=False)
+            else:
+                alpha_rb = arr_rb[..., 3].copy()
+                _keep_main_island(alpha_rb, min_area=48, strict_single=False)
+                arr_rb[..., 3] = alpha_rb
+                rgba = Image.fromarray(arr_rb)
+        else:
+            rgba = remove_border_backdrop(
+                cell, thresh=thresh, soft=soft, keep_center=True, adaptive=adaptive,
+                strip_holes=(label in ("left", "right")), strip_hairlines=strip_hairlines,
+            )
         padded = trim_and_pad(rgba, size=size)
         dst = out_dir / f"{label}.png"
         padded.save(dst)
@@ -600,6 +710,28 @@ def crop_single(src_path: Path, out_path: Path, size: int = 1024) -> dict[str, s
     return {"hero": str(out_path)}
 
 
+def open_backdrop_pockets(src_path: Path, out_dir: Path, thresh: int = 12, min_px: int = 60) -> int:
+    """Clear backdrop trapped inside open frames and spokes: flat areas in the sheet's own backdrop colour. For 2/3-wheelers only."""
+    from scipy import ndimage
+
+    sheet = np.asarray(Image.open(src_path).convert("RGB"))
+    bg = np.median(sheet[:12].reshape(-1, 3), axis=0)
+    cleared = 0
+    for name in ("front", "rear", "left", "right", "top", "bottom"):
+        f = out_dir / f"{name}.png"
+        a = np.asarray(Image.open(f).convert("RGBA")).copy()
+        flat = (np.abs(a[:, :, :3].astype(int) - bg).max(axis=2) <= thresh) & (a[:, :, 3] > 0)
+        lab, n = ndimage.label(flat)
+        if n:
+            big = np.bincount(lab.ravel()) >= min_px
+            big[0] = False
+            hole = big[lab]
+            a[hole] = 0
+            cleared += int(hole.sum())
+            Image.fromarray(a).save(f)
+    return cleared
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--kind", required=True, choices=("grid6", "npc_safety", "single"))
@@ -608,10 +740,15 @@ def main() -> int:
     ap.add_argument("--col", type=int, default=1, help="0-based column index for npc_safety (1 = CSGT)")
     ap.add_argument("--out", required=True, type=Path, help="Output directory (or file path for single)")
     ap.add_argument("--size", type=int, default=1024)
+    ap.add_argument("--rembg", action="store_true", help="Use rembg neural segmentation for grid6 when available")
+    ap.add_argument("--open-pockets", action="store_true", help="grid6: clear backdrop trapped in open frames and spokes (2/3-wheelers)")
+    ap.add_argument("--strip-hairlines", action="store_true", help="grid6: drop hair-thin parts (e.g. a roof mast that inflates the height)")
     args = ap.parse_args()
 
     if args.kind == "grid6":
-        res = crop_grid6(args.input, args.out, size=args.size)
+        res = crop_grid6(args.input, args.out, size=args.size, rembg=args.rembg, strip_hairlines=args.strip_hairlines)
+        if args.open_pockets:
+            print("pocket px cleared:", open_backdrop_pockets(Path(args.input), Path(args.out)))
     elif args.kind == "single":
         dst = args.out if args.out.suffix else args.out / "hero_34.png"
         res = crop_single(args.input, dst, size=args.size)

@@ -78,8 +78,26 @@ _REF_DOMAIN_ALIASES = {
 }
 _REF_EXTS = (".webp", ".jpg", ".jpeg", ".png")
 _MULTI_ANGLE_RE = re.compile(r"__\d+$")
-VEHICLE_REFS_REL = Path(".gemini") / "antigravity" / "brain" / "3920aacf-42d7-453b-9ad5-d55974bfcd3a" / "vehicle_refs" / "refs_index.json"
-NPC_REFS_DIR_REL = Path(".gemini") / "antigravity" / "brain" / "3920aacf-42d7-453b-9ad5-d55974bfcd3a"
+VEHICLE_EXACT_REFS_REL = Path("data") / "vehicle_exact_refs.json"
+
+
+def _load_exact_vehicle_refs_doc() -> dict:
+    try:
+        doc = json.loads((ROOT / VEHICLE_EXACT_REFS_REL).read_text(encoding="utf-8"))
+        return doc if isinstance(doc, dict) else {}
+    except Exception:
+        return {}
+
+
+_EXACT_VEHICLE_REFS_DOC = _load_exact_vehicle_refs_doc()
+VEHICLE_REFS_REL = Path(
+    _EXACT_VEHICLE_REFS_DOC.get("refs_index_rel")
+    or ".gemini/antigravity/brain/3920aacf-42d7-453b-9ad5-d55974bfcd3a/vehicle_refs/refs_index.json"
+)
+NPC_REFS_DIR_REL = Path(
+    _EXACT_VEHICLE_REFS_DOC.get("brain_refs_dir_rel")
+    or ".gemini/antigravity/brain/3920aacf-42d7-453b-9ad5-d55974bfcd3a"
+)
 NPC_REF_FILES = {
     "safety": "npc_ref_g1_safety_1797377044620.jpg",
     "health_edu": "npc_ref_g2_health_edu_1797377054295.jpg",
@@ -91,44 +109,12 @@ NPC_REF_FILES = {
     "faces_hats": "npc_ref_faces_hats_1797377068659.jpg",
     "faces_hats_detail": "npc_ref_faces_hats_1797377048553.jpg",
 }
+_EXACT_WAVES = _EXACT_VEHICLE_REFS_DOC.get("waves") or {}
 WAVE2_VEHICLE_REF_FILES = {
-    "moto_piaggio_liberty": "piaggio_liberty_bianco_innocenza_6view_1797514060484.jpg",
-    "moto_vinfast_evo200": "vinfast_evo200_white_turnaround_1797514058872.jpg",
-    "honda_dream_ii": "honda_dream_ii_6view_turnaround_1797514058832.jpg",
-    "honda_lead": "honda_lead_125_orthographic_turnaround_1797514057858.jpg",
-    "honda_winner": "honda_winner_x_150_6view_turnaround_v3_1797514136769.jpg",
-    "yamaha_grande": "yamaha_grande_orthographic_turnaround_1797514060397.jpg",
-    "car_vinfast_lux_a20": "vinfast_lux_a20_orthographic_turnaround_1797514188590.jpg",
-    "car_vinfast_vf5": "vinfast_vf5_orthographic_turnaround_v2_1797514081733.jpg",
-    "car_vinfast_vf9": "vinfast_vf9_orthographic_turnaround_1797514066797.jpg",
-    "car_toyota_camry": "toyota_camry_attitude_black_6view_orthographic_1797514122138.jpg",
-    "car_toyota_innova": "toyota_innova_blueprint_6view_1797514114446.jpg",
-    "car_honda_crv": "honda_crv_blueprint_6view_1797514128964.jpg",
-    "car_hyundai_accent": "hyundai_accent_atlas_white_turnaround_v2_1797514132412.jpg",
-    "car_kia_morning": "kia_morning_turnaround_6view_tinted_1797514149327.jpg",
-    "car_ford_transit": "ford_transit_white_orthographic_6view_clean_1797514151334.jpg",
-    "bus_thaco_mobihome": "thaco_mobihome_turnaround_sheet_1797514118178.jpg",
-    "bus_hyundai_universe": "hyundai_universe_atlas_white_turnaround_v2_1797514178128.jpg",
-    "truck_kia_frontier": "kia_frontier_k200_k250_orthographic_6view_1797514129085.jpg",
-    "truck_thaco_ollin": "thaco_ollin_6view_turnaround_1797514133642.jpg",
-    "truck_howo_dump": "howo_8x4_blueprint_sheet_v2_1797514183396.jpg",
+    k: os.path.basename(v) for k, v in (_EXACT_WAVES.get("wave2") or {}).items() if isinstance(v, str) and v
 }
 WAVE3_VEHICLE_REF_FILES = {
-    "honda_airblade": "honda_air_blade_turnaround_6view_1797545203173.jpg",
-    "honda_future": "honda_future_125_fi_turnaround_1797545205586.jpg",
-    "honda_vario": "honda_vario_160_6view_turnaround_1797545204686.jpg",
-    "honda_pcx": "honda_pcx_160_orthographic_6view_v2_1797545224267.jpg",
-    "yamaha_nvx": "yamaha_nvx_155_vva_turnaround_v2_1797545228583.jpg",
-    "car_mazda_cx5": "mazda_cx5_2024_6view_orthographic_1797545204835.jpg",
-    "car_hyundai_tucson": "tucson_nx4_6view_orthographic_1797545204316.jpg",
-    "car_hyundai_santafe": "hyundai_santa_fe_mx5_6view_turnaround_final_1797545242374.jpg",
-    "car_kia_seltos": "kia_seltos_2024_orthographic_6view_1797545224566.jpg",
-    "car_toyota_corolla_cross": "corolla_cross_2024_orthographic_6view_v3_1797545266997.jpg",
-    "car_ford_everest": "ford_everest_titanium_6view_turnaround_v3_1797545254340.jpg",
-    "car_mitsu_triton": "triton_2024_athlete_6view_turnaround_1797545221879.jpg",
-    "bus_vinfast_eb12": "vinbus_eb12_orthographic_turnaround_v2_1797545244684.jpg",
-    "truck_isuzu_qkr": "isuzu_qkr270_orthographic_turnaround_1797545225645.jpg",
-    "car_la_dalat": "citroen_la_dalat_turnaround_v2_1797545252419.jpg",
+    k: os.path.basename(v) for k, v in (_EXACT_WAVES.get("wave3") or {}).items() if isinstance(v, str) and v
 }
 BACKUP_DIR = Path.home() / ".cache" / "vnciv-dev-backups"
 MAX_BACKUPS = 40
@@ -791,21 +777,41 @@ def _safe_image_file(base_dir: Path, cand: Path) -> Path | None:
 
 def _load_vehicle_refs_index() -> tuple[dict[str, str], dict[Path, Path], dict[str, Path]]:
     env_idx = os.environ.get("VNCIV_VEHICLE_REFS_INDEX")
-    idx_path = Path(env_idx) if env_idx else (Path.home() / VEHICLE_REFS_REL)
-    if not idx_path.is_file() or idx_path.is_symlink():
+    refs: dict[str, str] = {}
+    if env_idx:
+        idx_path = Path(env_idx)
+        if not idx_path.is_file() or idx_path.is_symlink():
+            return {}, {}, {}
+        try:
+            loaded = json.loads(idx_path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}, {}, {}
+        if not isinstance(loaded, dict):
+            return {}, {}, {}
+        refs.update(loaded)
+        brain_root = idx_path.parent.parent.resolve()
+    else:
+        doc = _load_exact_vehicle_refs_doc()
+        brain_rel = doc.get("brain_refs_dir_rel")
+        brain_root = (Path.home() / brain_rel).resolve() if isinstance(brain_rel, str) and brain_rel else (Path.home() / VEHICLE_REFS_REL).parent.parent.resolve()
+        idx_path = Path.home() / VEHICLE_REFS_REL
+        if idx_path.is_file() and not idx_path.is_symlink():
+            try:
+                loaded = json.loads(idx_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    refs.update(loaded)
+            except Exception:
+                pass
+        for vid, fname in (doc.get("refs") or {}).items():
+            if isinstance(fname, str) and fname:
+                cand = brain_root / os.path.basename(fname)
+                if cand.is_file() and not cand.is_symlink():
+                    refs[vid] = str(cand)
+        for alias, canon in (doc.get("legacy_aliases") or {}).items():
+            if canon in refs:
+                refs[alias] = refs[canon]
+    if not refs:
         return {}, {}, {}
-    try:
-        refs = json.loads(idx_path.read_text(encoding="utf-8"))
-    except Exception:
-        return {}, {}, {}
-    if not isinstance(refs, dict):
-        return {}, {}, {}
-    brain_root = idx_path.parent.parent.resolve()
-    if not env_idx:
-        for vid, fname in (*WAVE2_VEHICLE_REF_FILES.items(), *WAVE3_VEHICLE_REF_FILES.items()):
-            cand = brain_root / fname
-            if cand.is_file() and not cand.is_symlink():
-                refs[vid] = str(cand)
     allowed: dict[Path, Path] = {}
     allowed_by_name: dict[str, Path] = {}
     for p_str in refs.values():
@@ -860,12 +866,14 @@ def _vehicle_ref_path(vid: str | None, root: Path, out: Path) -> Path | None:
     if not safe_vid:
         return None
     refs, allowed, allowed_by_name = _load_vehicle_refs_index()
-    if not allowed and not allowed_by_name:
-        return None
-    vehicles_doc = None
-    if not refs.get(safe_vid):
-        vehicles_doc = _vehicles_manifest_map(root, out)
-    return _resolve_vehicle_ref_entry(safe_vid, refs, allowed, allowed_by_name, vehicles_doc)
+    if allowed or allowed_by_name:
+        vehicles_doc = None if refs.get(safe_vid) else _vehicles_manifest_map(root, out)
+        hit = _resolve_vehicle_ref_entry(safe_vid, refs, allowed, allowed_by_name, vehicles_doc)
+        if hit is not None:
+            return hit
+    # Later sheets live only in the repo's own raw folder, named <vid>.jpg
+    raw_dir = root / (_EXACT_VEHICLE_REFS_DOC.get("raw_refs_dir_rel") or "data/interim/photoreal_3d/raw")
+    return _safe_image_file(raw_dir, raw_dir / f"{safe_vid}.jpg")
 
 
 def _npc_ref_path(sector: str | None) -> Path | None:

@@ -586,4 +586,53 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
 
   if (qPrev) C.setCharQuality(qPrev);
 }
+
+// Dynamic clothing panels (áo dài + aprons + wrapped skirts): 300-frame multi-clip bounded spring/drape, +50m teleport & Crowd.release reset
+{
+  const panelClips = [
+    ["idle", 0.0], ["walk", 1.4], ["run", 3.5], ["sprint", 5.8],
+    ["ride", 10.0], ["pillion", 8.0], ["drive", 10.0], ["passenger", 10.0],
+  ];
+  for (const id of ["aodai", "student_aodai", "teacher_f", "chef", "hmong_f", "ede_f", "monk"]) {
+    const c = C.character(id);
+    const fF = c.object.getObjectByName("flap_F");
+    const fF2 = c.object.getObjectByName("flap_F2");
+    const fB = c.object.getObjectByName("flap_B");
+    const fB2 = c.object.getObjectByName("flap_B2");
+    assert.ok(fF && fF2 && fB && fB2, `${id} has flap_F/F2/B/B2 panel bones`);
+    for (const [clip, speed] of panelClips) {
+      c.play(clip, { fade: 0 });
+      c.object.position.set(0, 0, 0);
+      c.object.rotation.y = 0;
+      for (let i = 0; i < 300; i++) {
+        if (i === 150) c.object.position.z += 50.0; // teleport spike guard
+        else c.object.position.z += speed * 0.016;
+        c.update(0.016);
+        assert.ok(Number.isFinite(fF.rotation.x) && fF.rotation.x <= 0.1 && fF.rotation.x >= -2.30, `${id}/${clip}@${i} flap_F bounded (${fF.rotation.x})`);
+        assert.ok(Number.isFinite(fF2.rotation.x) && fF2.rotation.x >= -0.25 && fF2.rotation.x <= 2.15, `${id}/${clip}@${i} flap_F2 bounded (${fF2.rotation.x})`);
+        assert.ok(Number.isFinite(fB.rotation.x) && fB.rotation.x >= -0.05 && fB.rotation.x <= 1.05, `${id}/${clip}@${i} flap_B bounded (${fB.rotation.x})`);
+        assert.ok(Number.isFinite(fB2.rotation.x) && fB2.rotation.x >= -0.60 && fB2.rotation.x <= 0.70, `${id}/${clip}@${i} flap_B2 bounded (${fB2.rotation.x})`);
+        assert.ok(Math.abs(fF2.rotation.z) <= 0.12 && Math.abs(fB2.rotation.z) <= 0.12, `${id}/${clip}@${i} roll bounded`);
+      }
+      if (id === "chef" || id === "hmong_f" || id === "ede_f" || id === "monk") {
+        for (const p of c.panels) assert.equal(p.x, 0, `${id} non-aodai panel stays deterministic (${clip})`);
+      }
+    }
+    c.dispose();
+  }
+
+  // Crowd pool reuse: release() clears panelUndo/panels/lastPos/lastYaw cleanly before respawn
+  const crowdP = new C.Crowd(new Group(), { near: 4, nearR: 30, farR: 80 });
+  const h = crowdP.add({ char: "aodai", x: 0, z: 0, yaw: 0, speed: 3.5 });
+  for (let i = 0; i < 60; i++) { h.z += 3.5 * 0.016; crowdP.update(0.016, new Vector3(0, 1.6, h.z + 1)); }
+  assert.ok(h.c && h.c.panels.length === 2, "Crowd active aodai initializes 2 panels");
+  const prevChar = h.c;
+  crowdP.release(h);
+  assert.equal(h.c, null);
+  assert.equal(prevChar.lastPos, null, "Crowd.release clears lastPos");
+  assert.equal(prevChar.lastYaw, null, "Crowd.release clears lastYaw");
+  assert.equal(prevChar.panelUndo, null, "Crowd.release clears panelUndo");
+  for (const p of prevChar.panels) assert.ok(p.x === 0 && p.v === 0 && p.rz === 0 && p.prev === null, "Crowd.release resets panel spring state");
+  crowdP.dispose();
+}
 console.log(`chars ok: ${C.charIds().length} characters × ${C.clipNames().length} clips (${checked} feet checks), ${C.vehicleIds().length} vehicles, ${total} B`);

@@ -8,7 +8,7 @@
 // metres back, so it has room to steer out.
 import { laneOff, lanesOf, LANE_W, pointAt } from "./graph.js";
 
-const SIDE = 0.3; // m kept beside the thing
+const SIDE = 0.35; // m kept beside the thing
 const SLOPE = 0.45; // m sideways per m driven, at most
 const CREEP = 0.3; // m/s sideways, at least (a vehicle that stopped too close still gets out)
 const PASS_V = 5; // m/s
@@ -166,7 +166,7 @@ export function createPass({ agents, LAT, CURVE }) {
   }
   function touch(b, o) {
     const dx = o.x - b.x, dy = o.y - b.y, c = Math.cos(b.h), s = Math.sin(b.h);
-    return Math.hypot(Math.max(0, Math.abs(dx * c + dy * s) - b.len / 2), Math.max(0, Math.abs(dy * c - dx * s) - b.w / 2)) < o.r - 0.05;
+    return Math.hypot(Math.max(0, Math.abs(dx * c + dy * s) - b.len / 2), Math.max(0, Math.abs(dy * c - dx * s) - b.w / 2)) < o.r + 0.05;
   }
   /** Is somebody going round something on edge e? */
   const used = (e) => out.some((q) => q.e === e);

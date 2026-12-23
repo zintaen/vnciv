@@ -946,7 +946,7 @@ export function createLive(S) {
       // bicycle backing off a bump drove into a motorbike's path between two of them)
       const baseObst = car ? { x: car.st.x, y: car.st.y, v: car.st.v, r: Math.max(KINDS[car.st.kind].r, BODY_L / 2) + Math.abs(car.st.v) * SIM_DT } : { x: S.px, y: S.py, v: 0, r: 0.6 };
       carStill = car && Math.abs(car.st.v) < 0.1 ? carStill + dt : 0; // (the player's vehicle standing in the road over 4 s: gone round like one left there)
-      const own = carStill > 4 && BODY[car.st.kind] ? bodyDiscs(car.st.x, car.st.y, car.st.h, BODY[car.st.kind][1], BODY[car.st.kind][0]).map(([x, y, r]) => ({ x, y, v: 0, r, pass: true })) : [baseObst];
+      const own = carStill > 4 && BODY[car.st.kind] ? bodyDiscs(car.st.x, car.st.y, car.st.h, BODY[car.st.kind][1], BODY[car.st.kind][0], true).map(([x, y, r]) => ({ x, y, v: 0, r, pass: true })) : [baseObst];
       const extraObst = extraObstaclesFn ? extraObstaclesFn() : [];
       const obst = [...own, ...(world.crossers?.() || []), ...(Array.isArray(extraObst) ? extraObst : []), ...strays()];
       sim.advance(Date.now() / 1000, 6, obst); // (a joining view catches up in slices of a few ms)
@@ -1771,7 +1771,7 @@ export function createLive(S) {
    *  p<n>, stand clear of the lanes) → the sim's obstacles [{x, y, v, r, pass}]: at rest the traffic goes round them where
    *  there is room (core/pass.js). */
   const strays = () => parked.filter((p) => (p.vx != null || !/^p\d/.test(p.id)) && BODY[p.kind] && !p.docked && !KINDS[p.kind]?.watercraft && Math.abs(p.x - S.px) < DRAW_R && Math.abs(p.y - S.py) < DRAW_R)
-    .flatMap((p) => bodyDiscs(p.x, p.y, p.h, BODY[p.kind][1], BODY[p.kind][0]).map(([x, y, r]) => ({ x, y, v: 0, r, pass: !p.loose })));
+    .flatMap((p) => bodyDiscs(p.x, p.y, p.h, BODY[p.kind][1], BODY[p.kind][0], true).map(([x, y, r]) => ({ x, y, v: 0, r, pass: !p.loose })));
   /** The vehicles knocked away or left moving (crash.js stepLoose) slide on until they rest, stopped by the walls and by
    *  the other vehicles. */
   function stepLooseVehicles(dt) {

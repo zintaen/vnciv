@@ -7,9 +7,10 @@ import { register } from "../registry.js";
 import { lodBands, lodFade } from "../look/lod.js";
 import { track, wear } from "../look/shade.js";
 import { KIT_NIGHT, batchTexture, getAsset, lodEntry, lodFull, needLevel } from "../assets.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, instanced, FACADE_KIT, KITU, holed } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, instanced, FACADE_KIT, KITU, holed, seeThrough, tallProp } from "../world/materials.js";
 import { kitHouse, kitBlock, blockCost, hk, FRONT_P } from "./houses.js";
-import { frontProps, frontKey, frontOrder } from "../world/place.js";
+import { frontProps, frontKey, frontOrder, FRONT_BODY } from "../world/place.js";
+import { POST, THINGS } from "../world/knock.js";
 import { free } from "../../../core/util.js";
 
 const batchGeos = new WeakMap();
@@ -144,9 +145,12 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     trimMats.set(mKey, m);
     return m;
   }
+  const down = new Set(), spot = (name, x, z) => `${name}|${Math.round(x * 20)}|${Math.round(z * 20)}`; // (things knocked over: not in the street till they are put back)
   const kput = (name, x, y, z, yaw, sx, sy, sz, a, b) => {
+    if (down.size && down.has(spot(name, x, z))) return;
     let o = kits.get(name);
     if (!o) { if (!getAsset(name)) return; kits.set(name, (o = { name, buf: [] })); }
+    o.see ??= !FACADE_KIT.test(name) && tallProp(getAsset(name).geometry); // (fades between the camera and the player: world/materials.js)
     o.buf.push(x, y, z, yaw, sx, sy, sz, a || null, b || null);
   };
   const WHITE = [1, 1, 1], NOFADE = [0, 0, 0, 0];
@@ -291,8 +295,8 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
             if (k.m) { scene.remove(k.m); k.m.geometry.dispose(); k.m.dispose(); }
             k.cap = Math.ceil(list.length * 1.4) + 8;
             const asset = getAsset(key0);
-            const mat = asset.geometry.userData?._mats?.length ? asset.material : kmat;
-            k.m = instanced(asset.geometry, mat, k.cap, !!s);
+            const mat = asset.geometry.userData?._mats?.length ? (o.see ? seeThrough(asset.material) : asset.material) : kmat;
+            k.m = instanced(asset.geometry, mat, k.cap, !!s); k.m.userData.see = o.see;
             if (Array.isArray(k.m.material)) k.m.material = k.m.material.map((m) => gpu.nodeOf(m, k.m));
             else k.m.material = gpu.nodeOf(k.m.material, k.m);
             k.m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(k.cap * 4), 4));
@@ -330,7 +334,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
         m.setVisibleAt(j, true);
         mData.set(o.mx.subarray(i * 16, i * 16 + 16), j * 16);
         const bo = j * 16;
-        dArr[bo] = o.pa[i * 3]; dArr[bo + 1] = o.pa[i * 3 + 1]; dArr[bo + 2] = o.pa[i * 3 + 2]; dArr[bo + 3] = 1;
+        dArr[bo] = o.pa[i * 3]; dArr[bo + 1] = o.pa[i * 3 + 1]; dArr[bo + 2] = o.pa[i * 3 + 2]; dArr[bo + 3] = o.see ? 1 : 0;
         dArr[bo + 4] = o.pb[i * 3]; dArr[bo + 5] = o.pb[i * 3 + 1]; dArr[bo + 6] = o.pb[i * 3 + 2]; dArr[bo + 7] = 1;
         dArr[bo + 8] = fade[0]; dArr[bo + 9] = fade[1]; dArr[bo + 10] = fade[2]; dArr[bo + 11] = fade[3];
       }
@@ -470,13 +474,37 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       tmpM.compose(tmpP.set(px, surface(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
     }
     farFill(x, y);
-    w.signs?.relay(x, y, kput);
+    w.signs?.relay(x, y, kput, w.isDown);
     if (poleFar) { poleFar.count = np; poleFar.instanceMatrix.needsUpdate = true; poleFar.computeBoundingSphere(); }
     let mods = 0;
     for (const o of kits.values()) mods += o.buf.length / 9;
     kflush(); clutter?.flush();
     Object.assign(kitStats, { houses: nh, blocks: nbk, modules: mods, r: Math.round(r), poles: poleSet.size });
   }
+  /** The knockable things (world/knock.js) a body {x, y, h, L, W} moving at v m/s runs into, taken out of the street:
+   *  what throwThing() needs of each (look: only where they are, nothing is taken). */
+  function loosen(b, v, look = false) {
+    const out = [], c = Math.cos(b.h), s = Math.sin(b.h);
+    for (const name in THINGS) {
+      const o = kits.get(name), T = THINGS[name]; if (!o?.n || v < T.v) continue;
+      const [fw, fl] = FRONT_BODY[name] || [POST * 2, POST * 2], r = Math.min(fw, fl) / 2 + Math.abs(fl - fw) * 0.25;
+      for (let i = 0; i < o.n; i++) {
+        const q = i * 16, x = o.mx[q + 12], z = o.mx[q + 14], dx = x - b.x, dy = -z - b.y;
+        if (Math.abs(dx) > b.L / 2 + 9 || Math.abs(dy) > b.L / 2 + 9 || down.has(spot(name, x, z))) continue;
+        if (Math.abs(dx * c + dy * s) > b.L / 2 + r || Math.abs(-dx * s + dy * c) > b.W / 2 + r) continue;
+        if (look) { out.push({ name, x, y: -z }); continue; }
+        const key = spot(name, x, z), held = T.post ? [] : w.sp?.occ?.take(x, -z, Math.max(fw, fl) / 2, (k) => k.startsWith("front:")) || [], pa = [...o.pa.subarray(i * 3, i * 3 + 3)], pb = [...o.pb.subarray(i * 3, i * 3 + 3)], a = getAsset(name);
+        if (!a) continue;
+        down.add(key);
+        out.push({ name, x, y: o.mx[q + 13], z, yaw: Math.atan2(o.mx[q + 8], o.mx[q]), pa, pb, g: a.geometry, faces: T.post ? w.signs?.takeFaces?.(x, -z) : null,
+          mesh: (g) => { const m = instanced(g, a.material, 1); m.setMatrixAt(0, tmpM.identity()); if (g.attributes.paintA) { g.attributes.paintA.setXYZ(0, ...pa); g.attributes.paintB.setXYZ(0, ...pb); } if (gpu) { m.material = Array.isArray(a.material) ? a.material.map((q2) => gpu.nodeOf(q2, m)) : gpu.nodeOf(a.material, m); gpu.fixGeo(g, m); } else track(m); return m; },
+          back: () => { down.delete(key); for (const d of held) w.sp.occ.add(d[3], [d]); w.kitAt = null; } });
+        o.mx[q] = o.mx[q + 5] = o.mx[q + 10] = o.mx[q + 2] = o.mx[q + 8] = 0; o.mx[q + 13] = -500; kbAt[0] = Infinity; // (gone now; the next relay leaves it out)
+      }
+    }
+    return out;
+  }
+  w.isDown = (name, x, y) => down.size > 0 && down.has(spot(name, x, -y));
   function pool(g, mat, cap, blob = true) { // (blob: a soft contact shadow under each instance, systems/blobs.js)
     const m = instanced(g, mat, cap);
     m.userData.blob = blob;
@@ -486,7 +514,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     const A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB;
     let n = 0;
     return {
-      m, ok: () => n < cap, reset() { n = 0; },
+      m, ok: () => n < cap, at: () => n, reset() { n = 0; },
       put(mx, pa) { // (none beyond 0.6 × FAR_R of the camera or outside the view wedge: people and vehicles are dots there)
         const dx = mx.elements[12] - camera.position.x, dz = mx.elements[14] - camera.position.z, d = Math.hypot(dx, dz);
         if (d > w.FAR_R * 0.6 || !inWedge(dx, dz, d)) return;
@@ -502,7 +530,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   /** House o's front things on the ground, its earlier neighbours' first (world/place.js frontProps keeps off those). */
   const fill = (o) => { if (w.sp.occ.has(frontKey(o))) return; near(o.x, o.y, 30, (q) => { if (frontOrder(q, o) < 0 && Math.hypot(q.x - o.x, q.y - o.y) < 30) fill(q); }); frontProps(o, w.sp, hk, FRONT_P); };
   if (w.sp?.occ) { w.sp.occ.need = (x, y, R) => near(x, y, R + 14, fill); w.fillFront = fill; }
-  Object.assign(w, { hasMid, kitHouses, kitBlocks, kput, wedgeNow, inShadow, inWedge, turned, farSet, pool, kitStats });
+  Object.assign(w, { loosen, hasMid, kitHouses, kitBlocks, kput, wedgeNow, inShadow, inWedge, turned, farSet, pool, kitStats });
   return {
     draw: kbucket,
     view: (x, y) => relay(x, y),

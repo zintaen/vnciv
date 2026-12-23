@@ -1,7 +1,7 @@
 // Lazy per-vehicle standalone catalog streamer (`assets/game/vehicles/manifest.json` v2 + `veh-<id>.glb.gz`).
 // Keeps startup / first-frame payloads at 0 bytes: never called from `chars.js:loadChars()`, only invoked lazily
 // after the first frame in gameplay. Enforces a strict ref-counted LRU cache (`<= 12` parsed templates in memory).
-import { MeshStandardMaterial } from "../../vendor/three/three.module.js";
+import { BufferAttribute, MeshStandardMaterial, Vector3 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
 import { free } from "../../core/util.js";
@@ -254,6 +254,28 @@ export function catalogStats() {
   };
 }
 
+/** Our GLBs keep true normals under a node whose uneven scale only dequantizes the positions; the renderer divides normals
+ * by that scale, so flat sides shade as if they leaned. Multiply it in first, once per geometry (16 bits: it is divided out again). */
+export function trueNormals(scene) {
+  scene.updateMatrixWorld(true);
+  const seen = new Set(), s = new Vector3(), v = new Vector3();
+  scene.traverse((o) => {
+    const g = o.geometry, n = g?.attributes?.normal;
+    if (!n || o.isSkinnedMesh || seen.has(g)) return;
+    seen.add(g);
+    s.setFromMatrixScale(o.matrixWorld);
+    const hi = Math.max(s.x, s.y, s.z);
+    if (Math.min(s.x, s.y, s.z) > hi * 0.999) return;
+    s.divideScalar(hi);
+    const out = new Int16Array(n.count * 3);
+    for (let i = 0; i < n.count; i++) {
+      v.fromBufferAttribute(n, i).multiply(s).normalize().multiplyScalar(32767);
+      out[i * 3] = Math.round(v.x); out[i * 3 + 1] = Math.round(v.y); out[i * 3 + 2] = Math.round(v.z);
+    }
+    g.setAttribute("normal", new BufferAttribute(out, 3, true));
+  });
+}
+
 async function parseCatalogGlbRaw(raw, br, skipTex = !globalThis.document) {
   if (br?.parseGlbRaw) return br.parseGlbRaw(raw, skipTex);
   const buf = await gunzip(raw);
@@ -263,6 +285,7 @@ async function parseCatalogGlbRaw(raw, br, skipTex = !globalThis.document) {
   if (skipTex) loader.register(() => ({ name: "SkipTex", loadTexture: () => Promise.resolve(null) }));
   const gltf = await loader.parseAsync(buf, "");
   free(buf);
+  trueNormals(gltf.scene);
   return gltf;
 }
 

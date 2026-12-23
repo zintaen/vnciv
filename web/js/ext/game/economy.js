@@ -121,6 +121,7 @@ export function repairVehicle(gs, target, now = Date.now()) {
   vh.brokenLightL = false;
   vh.brokenLightR = false;
   vh.steerBias = 0;
+  vh.dents = null; // (its body, glass, lamps and lost parts: drive/dents.js)
   vh.burnTimer = 0;
   vh.exploded = false;
   vh.explodedAt = null;

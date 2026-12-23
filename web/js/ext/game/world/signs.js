@@ -11,6 +11,7 @@
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "../../../vendor/three/three.module.js";
 import { getAsset, kitInfo, loadPack, packOf } from "../assets.js";
 import { signSpots } from "./spots.js";
+import { seeThrough } from "./materials.js";
 import { mapillarySceneSpots } from "./mapillary.js";
 import { drawQcvnSignCanvas } from "./sign_art.js";
 
@@ -79,7 +80,7 @@ const spotKey = (s) => `${s.model}|${Math.round(s.x * 100)},${Math.round(s.y * 1
 export function createSigns(core, sp, surface, scene, again, { half = Infinity, more = null, drawSignFace = null, scale = null } = {}) {
   const spots = core ? signSpots(core, sp).filter((s) => Math.abs(s.x) <= half && Math.abs(s.y) <= half) : [], R = SIGN_R, T = TEXT;
   const tex = new Map(), quadMap = new Map(), idleQuads = [], geos = new Map(), stats = { spots: spots.length, near: 0, faces: 0, tiles: 0, mapillary: 0 };
-  const backMat = new MeshLambertMaterial({ color: "#d8dde4" });
+  const backMat = seeThrough(new MeshLambertMaterial({ color: "#d8dde4" }));
   const stackGeo = (w, h) => { const k = `box|${w}x${h}`; let g = geos.get(k); if (!g) geos.set(k, (g = new BoxGeometry(w + 0.06, h + 0.05, 0.03))); return g; };
   let asked = false, instDrawFace = typeof drawSignFace === "function" ? drawSignFace : null, instVer = 0;
   const setInstanceDrawSignFace = (fn) => { instDrawFace = typeof fn === "function" ? fn : null; instVer++; };
@@ -111,7 +112,16 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
   };
   const geoOf = (w, h) => { const k = `${w}x${h}`; let g = geos.get(k); if (!g) geos.set(k, (g = new PlaneGeometry(w, h))); return g; };
   const nearPool = [], facePool = [], topFaces = [], wanted = new Set(), EMPTY = [];
-  function relay(x, y, kput) {
+  /** The drawn faces on the post at (x, y), off it: → objects placed in the scene (a sign knocked over takes them along). */
+  function takeFaces(x, y) {
+    const out = [];
+    for (const [key, q] of quadMap) {
+      if (Math.hypot(q.grp.position.x - x, -q.grp.position.z - y) > 0.3) continue;
+      q.grp.removeFromParent(); quadMap.delete(key); out.push(q.grp); // (its texture is trimmed only while unused: keep it named)
+    }
+    return out;
+  }
+  function relay(x, y, kput, down = null) {
     let nearN = 0, faceN = 0;
     const maxFaces = T.n * 2;
     const addSpot = (s) => {
@@ -130,6 +140,7 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
     if (nearN && !getAsset(nearPool[0].s.model)) { if (!asked) { asked = true; const p = packOf("sign_street"); if (p) loadPack(p).then(() => again?.(), () => {}); } }
     for (let i = 0; i < nearN; i++) {
       const { d, s } = nearPool[i];
+      if (down?.(s.model, s.x, s.y)) continue;
       const baseG = surface(s.x, s.y);
       const faceInfo = kitInfo(s.model)?.plates?.face;
       const g = baseG + (s.lift ? s.lift * ((faceInfo?.size[1] ?? 0.3) + 0.08) : 0);
@@ -165,7 +176,7 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
       if (!q) {
         q = idleQuads.pop();
         if (!q) {
-          const grp = new Group(), mesh = new Mesh(geoOf(1, 1), new MeshLambertMaterial({ transparent: true, alphaTest: 0.5 }));
+          const grp = new Group(), mesh = new Mesh(geoOf(1, 1), seeThrough(new MeshLambertMaterial({ transparent: true, alphaTest: 0.5 })));
           const plate = new Mesh(stackGeo(1, 0.3), backMat);
           plate.visible = false;
           grp.add(plate, mesh);
@@ -209,5 +220,5 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
     for (const g of geos.values()) g.dispose();
     tex.clear(); quadMap.clear(); idleQuads.length = 0;
   }
-  return { relay, addMapillary, setDrawSignFace: setInstanceDrawSignFace, dispose, stats, spots };
+  return { relay, takeFaces, addMapillary, setDrawSignFace: setInstanceDrawSignFace, dispose, stats, spots };
 }

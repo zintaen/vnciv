@@ -133,6 +133,14 @@ export function occupancy(cell = 6) {
     },
     add(key, discs) { const cs = own.get(key) || new Set(); for (const [x, y, r] of discs) { const c = K(Math.floor(x / cell), Math.floor(y / cell)); (g.get(c) || g.set(c, []).get(c)).push([x, y, r, key]); cs.add(c); } own.set(key, cs); },
     has: (key) => own.has(key),
+    /** Take the discs [x, y, r, owner] centred within R of (x, y) off the ground (owners `only` accepts): → them, for add(). */
+    take(x, y, R, only) {
+      const out = [];
+      for (let i = Math.floor((x - R) / cell); i <= Math.floor((x + R) / cell); i++) for (let j = Math.floor((y - R) / cell); j <= Math.floor((y + R) / cell); j++) {
+        const a = g.get(K(i, j)); if (a) g.set(K(i, j), a.filter((d) => { const t = only(d[3]) && Math.hypot(d[0] - x, d[1] - y) < R; if (t) out.push(d); return !t; }));
+      }
+      return out;
+    },
     /** The owner of the first disc (of an owner `only(key)` accepts) that a disc [x, y, r] reaches into by more than
      *  tol, or null. */
     hit(x, y, r, only = null, tol = 0.05, quiet = false) {

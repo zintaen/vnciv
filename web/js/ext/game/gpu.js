@@ -15,7 +15,7 @@ import {
   smoothstep, sqrt, step, storage, texture, uniform, uniformArray, uv, varyingProperty, vec2, vec3, vec4, vertexColor,
 } from "../../vendor/three/three.tsl.js";
 import { KITC_M } from "./geom.js";
-import { SHORE } from "./world/materials.js";
+import { SEE_R, SEE_TREE, SHORE } from "./world/materials.js";
 
 export { WebGPURenderer, PMREMGenerator, RenderPipeline, PostProcessing, RenderTarget };
 
@@ -402,6 +402,14 @@ function repaintNode(m, lift) {
   return N;
 }
 
+/** materials.js seeGone: how far a tall prop with its foot at o has faded between the camera and the player. */
+const seeGone = Fn(([o, eye, focus, r]) => {
+  const ab = focus.xz.sub(eye.xz), p = o.xz.sub(eye.xz), L = max(length(ab), 0.001), d = ab.div(L), tp = dot(p, d), t = clamp(tp, 0, L);
+  const y = mix(eye.y, focus.y, t.div(L)).sub(o.y);
+  return float(1).sub(smoothstep(r.x.add(r.y.mul(t)), r.z.add(r.w.mul(t)), length(p.sub(d.mul(t))))).mul(float(1).sub(smoothstep(L.sub(0.9), L.sub(0.3), tp)))
+    .mul(smoothstep(-4.0, -2.5, y)).mul(float(1).sub(smoothstep(7.0, 10.0, y))).mul(smoothstep(1.0, 2.0, L));
+});
+
 function build(m, one = false) {
   const g = m.userData.gm;
   if (g.repaint) return repaintNode(m, g.repaint);
@@ -417,7 +425,7 @@ function build(m, one = false) {
   if (g.charImpostor) return charImpostorMat(m.uniforms);
 
   const isStd = !!(m.isMeshStandardMaterial || g.facadePbr || g.surface || g.rm || g.ground || (g.folPbr && !g.imp) || m.map?.userData?.facadePbr || m.map?.userData?.facadePbrInit);
-  const N = isStd ? new MeshStandardNodeMaterial() : new MeshLambertNodeMaterial();
+  const N = isStd ? new MeshStandardNodeMaterial() : m.isMeshBasicMaterial ? new MeshBasicNodeMaterial() : new MeshLambertNodeMaterial();
   const prevUd = m.userData;
   m.userData = {};
   try { N.copy(m); } finally { m.userData = prevUd; }
@@ -461,6 +469,7 @@ function build(m, one = false) {
   const vW0 = g.ground ? varyingProperty("vec4", "vGmW0") : null;
   const vW1 = g.ground ? varyingProperty("vec4", "vGmW1") : null;
   const vLamp = g.lamp ? varyingProperty("vec2", "vGmLamp") : null; // x:lamp, y:side
+  const vGone = g.see ? varyingProperty("float", "vGmGone") : null; // (a tall prop between the camera and the player: materials.js seePatch)
 
   const origSetup = N.setupPosition.bind(N);
   N.setupPosition = function (builder) {
@@ -512,7 +521,7 @@ function build(m, one = false) {
         wm = modelWorldMatrix.mul(instMatrixAt(builder));
       }
       const ph = dot(wm[3].xz, vec2(0.37, 0.23));
-      const wd = normalize(vec4(0.8, 0.0, 0.6, 0.0).mul(wm).xyz.add(1e-5));
+      const wd = normalize(vec4(live(() => g.wind.uWindDir?.value.x ?? 0.8), 0.0, live(() => g.wind.uWindDir?.value.y ?? 0.6), 0.0).mul(wm).xyz.add(1e-5));
       const sway = float(0.55).add(sin(wt.mul(0.9).add(ph)).mul(0.35)).add(sin(wt.mul(2.1).add(ph.mul(1.7))).mul(0.15));
       positionLocal.addAssign(wd.mul(windA.x).mul(0.6).mul(ws).mul(sway));
       const flut = sin(wt.mul(5.3).add(ph.mul(3.0)).add(dot(pos0, vec3(2.1, 1.3, 1.7))));
@@ -722,6 +731,11 @@ function build(m, one = false) {
       const lAttr = builder.hasGeometryAttribute("lamp") ? attribute("lamp", "float").mul(hasL) : float(0);
       vLamp.assign(vec2(lAttr, pos0.x));
     }
+    if (vGone) {
+      const on = uniform(1).onObjectUpdate(({ object: o }) => (o?.userData?.see === false ? 0 : 1));
+      const im = object?.isInstancedMesh && object.instanceMatrix ? instMatrixAt(builder).mul(vec4(0, 0, 0, 1)) : vec4(0, 0, 0, 1);
+      vGone.assign(object?.isBatchedMesh ? float(0) : seeGone(modelWorldMatrix.mul(im).xyz, uniform(g.see.uEye.value), uniform(g.see.uFocus.value), vec4(...(g.leafy || g.wind ? SEE_TREE : SEE_R))).mul(on));
+    }
 
     return out;
   };
@@ -741,10 +755,11 @@ function build(m, one = false) {
   };
 
   // --- Fragment maskNode (cuts, holes, LOD dither, rim discard, face hide, hair cards, masked tiles, roadFade) ----
-  const needMask = !!(g.holed || g.box || g.leafy || g.wind || g.imp || useLod || g.lm || g.hair || g.masked || g.roadFade || g.char?.mode === "hide");
+  const needMask = !!(g.see || g.holed || g.box || g.leafy || g.wind || g.imp || useLod || g.lm || g.hair || g.masked || g.roadFade || g.char?.mode === "hide");
   if (needMask) {
     N.maskNode = Fn((_, builder) => {
       const keep = bool(true).toVar();
+      if (vGone) keep.assign(vGone.lessThanEqual(interleavedGradientNoise(screenCoordinate.xy)));
 
       if (g.masked?.det?.uDet && g.masked.det?.uDetN && g.masked.det?.uDetM0 && g.masked.det?.uDetM1) {
         if (g.masked.how === "inst") {
@@ -2141,7 +2156,7 @@ function vfxFlag(g) {
     p.subAssign(k2.mul(max(dot(k2, p), 0.0).mul(2.0)));
     p.x.assign(abs(p.x));
     p.y.subAssign(r);
-    const ba = vec2(-0.309016994, 0.951056516).mul(0.381966).sub(vec2(0.0, 1.0));
+    const ba = vec2(0.587785252, 0.809016994).mul(0.381966).sub(vec2(0.0, 1.0));
     const h = clamp(dot(p, ba).div(dot(ba, ba)), float(0.0), r);
     const d = p.sub(ba.mul(h));
     const sg = select(p.y.mul(ba.x).sub(p.x.mul(ba.y)).lessThan(0.0), float(-1.0), float(1.0));
@@ -2149,7 +2164,7 @@ function vfxFlag(g) {
   });
   m.colorNode = Fn(() => {
     const sp = vUv.sub(0.5).mul(vec2(1.5, 1.0));
-    const star = smoothstep(0.02, -0.015, star5(vec2(sp.x, sp.y.negate()), 0.22));
+    const star = smoothstep(0.02, -0.015, star5(sp, 0.3));
     const vn = mix(vec3(0.84, 0.11, 0.09), vec3(1.0, 0.82, 0.08), star);
     const band = floor(clamp(vUv.y, 0.0, 0.999).mul(5.0));
     const b1 = select(band.lessThan(0.5), vec3(0.86, 0.13, 0.11), select(band.lessThan(1.5), vec3(0.95, 0.71, 0.16), select(band.lessThan(2.5), vec3(0.14, 0.52, 0.25), select(band.lessThan(3.5), vec3(0.16, 0.36, 0.68), vec3(0.94, 0.92, 0.87)))));
@@ -2183,10 +2198,13 @@ function vfxLantern(g) {
 function vfxLampCone(g) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2, fog: false });
   const uLit = live(() => g.uLit?.value ?? 0), uRain = live(() => g.uRain?.value ?? 0);
-  const vY = varyingProperty("float", "vLcY");
+  const vY = varyingProperty("float", "vLcY"), vIn = varyingProperty("float", "vLcIn");
   const origSetup = m.setupPosition.bind(m);
   m.setupPosition = function (builder) {
     vY.assign(clamp(positionGeometry.y.add(3.3).div(6.6), 0.0, 1.0));
+    const co = builder.object?.instanceMatrix ? instMatrixAt(builder).mul(vec4(0, 0, 0, 1)) : vec4(0, 0, 0, 1);
+    const ce = cameraPosition.sub(modelWorldMatrix.mul(co).xyz);
+    vIn.assign(max(smoothstep(0.0, 2.0, length(ce.xz).sub(clamp(float(3.3).sub(ce.y).div(6.6), 0.0, 1.0).mul(3.4))), smoothstep(3.3, 5.3, abs(ce.y))));
     return origSetup(builder);
   };
   m.colorNode = Fn(() => vec3(1.0, 0.80, 0.48))();
@@ -2197,7 +2215,7 @@ function vfxLampCone(g) {
     const edge = pow(clamp(nv, 0.0, 1.0), 1.65);
     const vert = smoothstep(0.0, 0.55, vY).mul(smoothstep(1.0, 0.78, vY));
     const distFade = float(1.0).sub(smoothstep(55.0, 95.0, length(cameraPosition.sub(positionWorld))));
-    return min(0.28, edge.mul(vert).mul(distFade).mul(uLit).mul(float(0.20).add(clamp(uRain, 0.0, 1.0).mul(0.08))));
+    return min(0.28, edge.mul(vert).mul(distFade).mul(vIn).mul(uLit).mul(float(0.20).add(clamp(uRain, 0.0, 1.0).mul(0.08))));
   })();
   return m;
 }

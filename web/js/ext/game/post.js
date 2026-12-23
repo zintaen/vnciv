@@ -245,10 +245,11 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     gl_FragColor = vec4(c, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    // AgX hands over a flat, greyed picture to be graded: an S-curve over a slight darkening (black and white stay put,
+    // AgX hands over a flat, greyed picture to be graded: a mild S-curve (0.4 of the first one, the owner's choice
+    // 2026-12-24: the street at noon shimmered in full, 253_look3d_shots) over a slight darkening (black and white stay put,
     // nothing clips, a bright haze stays as bright), then a saturation that spares what is already saturated; in full by
     // day, a third of it at dusk and at night (warm and dark enough already)
-    float con = punch * (1.0 - 0.7 * smoothstep(100.0, 400.0, z)); // (a third of it for the far city and the sky: the air's calm; in full, the city shimmered from 200 m up)
+    float con = 0.4 * punch * (1.0 - 0.7 * smoothstep(100.0, 400.0, z)); // (a third of it for the far city and the sky: the air's calm; in full, the city shimmered from 200 m up)
     vec3 g = pow(gl_FragColor.rgb, vec3(1.0 + 0.05 * con));
     g = mix(g, g * g * (3.0 - 2.0 * g), 0.85 * con);
     float chroma = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b));

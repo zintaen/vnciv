@@ -12,6 +12,7 @@ import { loadCatalogVehicle, loadChars, vehicle } from "../chars.js";
 import { track } from "../look/shade.js";
 import { hubFronts } from "../systems/lamps.js";
 import { flagCloth } from "../systems/vfx.js";
+import { seeThrough } from "../world/materials.js";
 
 // The kit model of each place and the ground it takes: plot [x0, z0, x1, z1] m (the origin is the front door, where the
 // player comes back; the street is toward +z), bay [x, z] the ambulance's parking spot, seat [x, z, turn] the eater's stool.
@@ -249,7 +250,7 @@ export function createCityHubs3d(scene, world, hubs) {
   const place = (id) => {
     const { asset, bay } = PLACES[id], h = hubs[id], info = kitInfo(asset)?.service;
     if (!getAsset(asset) || !h) return;
-    const g = new Group();
+    const g = new Group(), see = id === "cycloStand" ? seeThrough : (m) => m; // (posts and boards, no walls: gone while before the player)
     g.name = asset;
     g.position.set(h.x, world.surface ? world.surface(h.x, h.y) : 0, -h.y);
     g.rotation.y = h.yaw || 0;
@@ -257,7 +258,7 @@ export function createCityHubs3d(scene, world, hubs) {
     for (const lv of levelsOf(asset)) {
       const add = (m) => {
         if (gone || !m) return;
-        const mesh = new Mesh(m.geometry, m.material);
+        const mesh = new Mesh(m.geometry, see(m.material));
         mesh.castShadow = lv < 2; mesh.receiveShadow = true;
         lod.addLevel(mesh, [0, 45, 110, 220][lv]);
       };
@@ -267,7 +268,7 @@ export function createCityHubs3d(scene, world, hubs) {
     g.add(lod);
     for (const row of info?.signs || []) {
       const map = tex(boardTexture(row)), m = mat(new MeshStandardMaterial({ map, roughness: 0.42, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.04 }));
-      const b = new Mesh(geo(new PlaneGeometry(...row.size)), m);
+      const b = new Mesh(geo(new PlaneGeometry(...row.size)), see(m));
       b.position.set(...row.at); b.rotation.y = row.ry || 0;
       boards.push(m); g.add(b);
     }

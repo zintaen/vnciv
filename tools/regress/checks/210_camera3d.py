@@ -34,6 +34,7 @@ CHECKS = [
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, FIRST_VIEW),
                 ("js", "window.__k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true })); window.__y0 = __game.yaw; __k('keydown', 'z')"), ("wait", 600, "Z held: it must not turn the view now"),
                 ("js", "__k('keyup', 'z'); window.__yz = __game.yaw; __game.yaw += 0.8; __game.orbitT = performance.now() / 1000; window.__y1 = __game.yaw; window.__p0 = [__game.px, __game.py]; __k('keydown', 'w'); __k('keydown', 'a')"), ("wait", 1500, "the walk: w and a held 1.5 s"),
+                ("until", "Math.hypot(__game.px - __p0[0], __game.py - __p0[1]) > 0.15", 30000),  # the walk builds up from 0 to 1.4 m/s: a slow runner has drawn 3 frames by now
                 ("js", "__k('keyup', 'w'); __k('keyup', 'a'); window.__y2 = __game.yaw; window.__moved = Math.hypot(__game.px - __p0[0], __game.py - __p0[1])"),
                 ("save", "r", "[__y0, __y1, __y2, __moved, __yz]"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="Math.abs(S.r[4] - S.r[0]) < 0.01 && Math.abs(S.r[2] - S.r[1]) < 0.2 && S.r[3] > 0.1 || (console.log(JSON.stringify(S.r)), false)"),

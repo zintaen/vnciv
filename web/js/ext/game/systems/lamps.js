@@ -14,6 +14,9 @@ import { box } from "../world/meshes.js";
 // Cost at night in a lit street (an M5, 1440×900): about +2.8 ms at DPR 1 and +3.8 ms at DPR 1.75; a second shadowed
 // lamp adds about +0.6 ms (each shadowed light adds a map lookup per lit pixel).
 export const NIGHT_LIGHTS = { lamps: 3, shadowed: 1, shops: 2, lamp: 220, shop: 22, open: 0.6, every: 10 };
+/** More lit rooms [x, height, z] for the front lights (social/hubs3d.js: the clinic, the police post, the phở shop). */
+export const hubFronts = [];
+
 register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   const { ground, baseGround, surface, scene, keep, bgeo, F } = w;
   const gnd = baseGround || ground;
@@ -191,8 +194,8 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
       pools.setMatrixAt(i, zero); // (the real light draws this pool itself)
     });
     if (pools) pools.instanceMatrix.needsUpdate = true;
-    const f = fronts.length ? nearest(shops, fronts.length, x, z) : [];
-    f.forEach((i, j) => fronts[j].position.set(...shops[i]));
+    const rooms = shops.concat(hubFronts), f = fronts.length ? nearest(rooms, fronts.length, x, z) : [];
+    f.forEach((i, j) => fronts[j].position.set(...rooms[i]));
   }
   function light(v) { // (toggle active state without adding/removing lights from scene)
     if (v === on) return;

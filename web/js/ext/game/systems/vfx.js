@@ -299,6 +299,51 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** Flags on poles: rows {x, y, kind (0 the national flag, 1 the five-colour festival flag), h (pole, m), yaw}, surf(x, y) the
+ *  ground → {im (the cloth, waving with WIND), poles, geos, mats}. The caller adds and disposes them. */
+export function flagCloth(flagList, surf) {
+  const geo = new PlaneGeometry(1.05, 0.66, 8, 2);
+  geo.translate(0.525, 0, 0);
+  const aFlag = new Float32Array(flagList.length * 4), M4 = new Matrix4(), P3 = new Vector3(), Q4 = new Quaternion(), S3 = new Vector3();
+  const mat = preserveGm(new ShaderMaterial({
+    userData: { gm: { kind: "vfx_flag", uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength } },
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { uWindTime: { value: 0 }, uWindStrength: { value: 1 } }]),
+    vertexShader: FLAG_VERT,
+    fragmentShader: FLAG_FRAG,
+    side: DoubleSide,
+    fog: true,
+  }));
+  Object.assign(mat.uniforms, { uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength });
+  const im = new InstancedMesh(geo, mat, flagList.length);
+  im.frustumCulled = false;
+
+  const pGeo = new CylinderGeometry(0.032, 0.042, 1, 6);
+  pGeo.translate(0, 0.5, 0);
+  const pMat = new MeshBasicMaterial({ color: "#b6b1a6" });
+  const poles = new InstancedMesh(pGeo, pMat, flagList.length);
+  poles.frustumCulled = false;
+
+  for (let i = 0; i < flagList.length; i++) {
+    const fl = flagList[i], gy = surf(fl.x, fl.y);
+    P3.set(fl.x, gy + fl.h - 0.35, -fl.y);
+    Q4.setFromAxisAngle(new Vector3(0, 1, 0), fl.yaw);
+    S3.set(1, 1, 1);
+    M4.compose(P3, Q4, S3);
+    im.setMatrixAt(i, M4);
+    aFlag[i * 4] = fl.kind;
+    aFlag[i * 4 + 1] = (i * 1.37) % 6.283;
+
+    P3.set(fl.x, gy, -fl.y);
+    Q4.identity();
+    S3.set(1, fl.h, 1);
+    M4.compose(P3, Q4, S3);
+    poles.setMatrixAt(i, M4);
+  }
+  geo.setAttribute("aFlag", new InstancedBufferAttribute(aFlag, 4));
+  im.instanceMatrix.needsUpdate = poles.instanceMatrix.needsUpdate = true;
+  return { im, poles, geos: [geo, pGeo], mats: [mat, pMat] };
+}
+
 const LANTERN_VERT = `uniform float uWindTime;
 uniform float uWindStrength;
 attribute vec3 aLanternCol;
@@ -516,47 +561,9 @@ register("scene", { id: "vfx", order: 978, build(w) {
 
   // 2. Flags & bunting (1 draw call for cloth + 1 for poles)
   if (flagList.length) {
-    const geo = new PlaneGeometry(1.05, 0.66, 8, 2);
-    geo.translate(0.525, 0, 0);
-    const aFlag = new Float32Array(flagList.length * 4);
-    const mat = preserveGm(new ShaderMaterial({
-      userData: { gm: { kind: "vfx_flag", uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength } },
-      uniforms: UniformsUtils.merge([UniformsLib.fog, { uWindTime: { value: 0 }, uWindStrength: { value: 1 } }]),
-      vertexShader: FLAG_VERT,
-      fragmentShader: FLAG_FRAG,
-      side: DoubleSide,
-      fog: true,
-    }));
-    Object.assign(mat.uniforms, { uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength });
-    const im = new InstancedMesh(geo, mat, flagList.length);
-    im.frustumCulled = false;
-
-    const pGeo = new CylinderGeometry(0.032, 0.042, 1, 6);
-    pGeo.translate(0, 0.5, 0);
-    const pMat = new MeshBasicMaterial({ color: "#b6b1a6" });
-    const poles = new InstancedMesh(pGeo, pMat, flagList.length);
-    poles.frustumCulled = false;
-
-    for (let i = 0; i < flagList.length; i++) {
-      const fl = flagList[i], gy = surf(fl.x, fl.y);
-      P3.set(fl.x, gy + fl.h - 0.35, -fl.y);
-      Q4.setFromAxisAngle(new Vector3(0, 1, 0), fl.yaw);
-      S3.set(1, 1, 1);
-      M4.compose(P3, Q4, S3);
-      im.setMatrixAt(i, M4);
-      aFlag[i * 4] = fl.kind;
-      aFlag[i * 4 + 1] = (i * 1.37) % 6.283;
-
-      P3.set(fl.x, gy, -fl.y);
-      Q4.identity();
-      S3.set(1, fl.h, 1);
-      M4.compose(P3, Q4, S3);
-      poles.setMatrixAt(i, M4);
-    }
-    geo.setAttribute("aFlag", new InstancedBufferAttribute(aFlag, 4));
-    im.instanceMatrix.needsUpdate = poles.instanceMatrix.needsUpdate = true;
+    const { im, poles, geos, mats } = flagCloth(flagList, surf);
     scene.add(im, poles);
-    ownedGeo.push(geo, pGeo); ownedMat.push(mat, pMat); ownedMesh.push(im, poles);
+    ownedGeo.push(...geos); ownedMat.push(...mats); ownedMesh.push(im, poles);
   }
 
   // 3. Hội An & festival night lanterns (1 draw call)

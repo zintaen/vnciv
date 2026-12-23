@@ -56,6 +56,21 @@ export function createLayer({ shadows = true } = {}) {
     return out;
   }
 
+  // a composed model's sheet (tools/compose/fleet.py) without its gloss and metal: those live on the sun alone, and at
+  // dusk the figures sank below the map's own shade (begin()'s sky light counts on matte ones)
+  const matteCache = new WeakMap();
+  function matteOf(mat) {
+    if (Array.isArray(mat)) return mat.map(matteOf);
+    if (!mat?.isMeshStandardMaterial || !mat.userData?.gm?.paintMap) return mat;
+    let out = matteCache.get(mat);
+    if (out) return out;
+    out = new MeshLambertMaterial({ vertexColors: true, map: mat.map, side: mat.side });
+    out.onBeforeCompile = mat.onBeforeCompile;
+    out.customProgramCacheKey = () => `${mat.customProgramCacheKey()}|matte`;
+    matteCache.set(mat, out);
+    return out;
+  }
+
   const pools = new Map(); // "asset@level[|lit]" → {mesh, cap, n, A, B}
   let landed = 0;
   const offLevels = onLevels(() => { landed++; });
@@ -67,7 +82,7 @@ export function createLayer({ shadows = true } = {}) {
     if (p) return p;
     const a = getAsset(name);
     if (!a) return null;
-    p = { a, mat: lit ? litOf(a.material) : a.material, mesh: null, cap: 0, n: 0, A: null, B: null, top: tops.has(name.split("@")[0]) };
+    p = { a, mat: lit ? litOf(a.material) : matteOf(a.material), mesh: null, cap: 0, n: 0, A: null, B: null, top: tops.has(name.split("@")[0]) };
     grow(p, 32);
     pools.set(key, p);
     return p;

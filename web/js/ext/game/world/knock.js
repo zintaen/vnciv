@@ -44,6 +44,16 @@ export function islands(g) {
   }
   return [...parts.values()];
 }
+/** Islands grouped by what stands on or against what: a table with its glasses, each stool on its own. */
+function clusters(isl) {
+  const groups = [];
+  for (const q of isl) {
+    const hit = groups.filter((o) => o.list.some((b) => touch(q, b, 0.015)));
+    if (!hit.length) groups.push({ list: [q] });
+    else { hit[0].list.push(q); for (const o of hit.slice(1)) { hit[0].list.push(...o.list); groups.splice(groups.indexOf(o), 1); } }
+  }
+  return groups;
+}
 const touch = (a, b, gap) => [0, 1, 2].every((c) => a.min[c] - gap < b.max[c] && b.min[c] - gap < a.max[c]);
 
 /** The model of thing `name` as pieces: [{geometry, kg share, clay: this is the pot}] (once per name). Separate parts fall
@@ -55,16 +65,12 @@ export function pieces(name, g, loose = 8) {
   if (/^stall|tra_da/.test(name)) { // goods: small things standing at the counter's height or above, spread over the stall
     const top = isl.filter((q) => q.min[1] > 0.55 && size(q) < 0.4 && size(q) > 0.05 && q.tris.length >= 8).sort((a, b) => Math.sin(a.min[0] * 91 + a.min[2] * 57) - Math.sin(b.min[0] * 91 + b.min[2] * 57)).slice(0, loose);
     for (const q of top) groups.push({ list: [q] });
-    groups.push({ list: isl.filter((q) => !top.includes(q)) });
+    groups.push(...clusters(isl.filter((q) => !top.includes(q)))); loose += groups.length; // (its table, stools and cabinet each fall by themselves)
   } else if (spec.clay) { // the pot (it is what takes the paint) and what grows in it
     const pot = isl.filter((q) => q.painted > q.tris.length), rest = isl.filter((q) => !pot.includes(q));
     if (pot.length && rest.length) groups.push({ list: pot, clay: true }, { list: rest }); else groups.push({ list: isl, clay: true });
   } else { // parts that do not touch: a table and its stools
-    for (const q of isl) {
-      const hit = groups.filter((o) => o.list.some((b) => touch(q, b, 0.015)));
-      if (!hit.length) groups.push({ list: [q] });
-      else { hit[0].list.push(q); for (const o of hit.slice(1)) { hit[0].list.push(...o.list); groups.splice(groups.indexOf(o), 1); } }
-    }
+    groups.push(...clusters(isl));
   }
   const all = groups.reduce((n, o) => n + o.list.reduce((m, q) => m + q.tris.length, 0), 0) || 1;
   return groups.filter((o) => o.list.length).slice(0, loose + 1).map((o) => {

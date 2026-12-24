@@ -33,7 +33,7 @@ export async function openStreet(app, { layer, sc, x, y, onState, pitch0 = START
   const [C0, look, transit, travel] = await Promise.all([K.loadCity(id, { prefer: entry?.fallback ? "json" : "archive" }), K.loadLook(id).catch(() => null),
     K.loadTransit().catch(() => null), K.loadTravel().catch(() => null), A.loadKit(plan.first)]);
   const C = { ...C0, look, lmRows: rows };
-  const world = await W.buildWorld(C, { canvas: layer.canvas, post: false, stream: true, renderer: layer.renderer, transit, travel });
+  const world = await W.buildWorld(C, { canvas: layer.canvas, post: false, admit: false, stream: true, renderer: layer.renderer, transit, travel });
   // --- the view's element: the layer's canvas, a back button, a hint, the attribution -------------------------------
   if (!document.getElementById("tf-css")) document.head.append(Object.assign(document.createElement("style"), { id: "tf-css", textContent: CSS }));
   const el = document.createElement("div");

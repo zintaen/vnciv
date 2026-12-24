@@ -689,7 +689,7 @@ def stall_coffee(A):
     for x, z, r in ((-0.52, 0.12, 0.2), (-0.12, 0.52, 0.1), (0.28, 0.5, -0.3)):
         stool(A, M(x, 0, z, 0, r, 0), H=0.24)  # noqa: F821
     stool(A, M(-0.1, 0, -0.42), H=0.24)  # noqa: F821
-    st_fig(A, M(-0.05, 0, -0.42) @ M(0, -0.11, 0), "sit", arms=((1.25, 0.0), (0.7, 0.3)))  # noqa: F821
+    st_fig(A, M(-0.05, 0, -0.42), "sit", arms=((1.25, 0.0), (0.7, 0.3)))  # noqa: F821
 
 st_life("stall_coffee", "stall", ST_ALL, ST_CITY, [6, 11], 0.18, group=(1, 3))
 

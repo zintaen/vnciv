@@ -829,8 +829,8 @@
   },
   "street2": {
    "file": "street2.glb.gz",
-   "bytes": 1600723,
-   "glb_bytes": 3917460,
+   "bytes": 1600528,
+   "glb_bytes": 3918312,
    "assets": [
     "stall_nuocmia",
     "o_du_via_he",
@@ -850,11 +850,11 @@
     "stall_banhxeo",
     "stall_bun",
     "stall_grill",
-    "stall_coffee",
     "barber_sidewalk",
     "moto_parking_row",
     "repair_bike",
-    "stall_tet_flowers"
+    "stall_tet_flowers",
+    "stall_coffee"
    ]
   },
   "trees": {
@@ -19957,7 +19957,7 @@
    ],
    "min": [
     -0.696,
-    -0.12,
+    -0.01,
     -0.574
    ],
    "verts": 7247,
@@ -31986,6 +31986,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 33218381,
+ "total_bytes": 33218186,
  "lod": "lod.json"
 }

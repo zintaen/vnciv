@@ -62,6 +62,13 @@ class KitPacks(unittest.TestCase):
                 seen[n] = f.name
         self.assertEqual(set(seen), set(json.loads((OUT / "kit.json").read_text())["assets"]))
 
+    def test_composed_models_have_a_far_level_the_maps_can_draw_by_the_thousand(self):
+        lod = json.loads((OUT / "lod.json").read_text())["assets"]
+        for n in json.loads((ROOT / "tools/compose/specs.json").read_text())["assets"]:
+            tris = [q["tris"] for q in lod[n]["lods"]]
+            self.assertEqual(len(tris), 4, n)
+            self.assertLessEqual(tris[3], 430, f"{n}: tools/compose (FAR); was its pack reduced again by tools/lod.py?")
+
 
 if __name__ == "__main__":
     unittest.main()

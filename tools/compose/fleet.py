@@ -234,8 +234,8 @@ def bounds(rec):
 
 
 def graft(js, b, new, nb):
-    """The pack (js, b) with the meshes of the GLB (new, nb) in place of its own of the same names; the rest stays byte for
-    byte, and what nothing uses any more is dropped. Returns (json, binary)."""
+    """The pack (js, b) with the meshes of the GLB (new, nb) in place of its own of the same names (or added); the rest stays byte
+    for byte, and what nothing uses any more is dropped. Returns (json, binary)."""
     names = {n["name"] for n in new["nodes"]}
     at = {n["name"]: i for i, n in enumerate(new["nodes"])}
     out = {**js, **{k: [] for k in ("nodes", "meshes", "accessors", "bufferViews", "materials", "textures", "images", "samplers")}}
@@ -271,10 +271,11 @@ def graft(js, b, new, nb):
         out[kind].append(o)
         return memo[key]
 
-    for node in js["nodes"]:
+    for node in js["nodes"] + [n for n in new["nodes"] if n["name"] not in {m["name"] for m in js["nodes"]}]:
         src, sb, n = (new, nb, new["nodes"][at[node["name"]]]) if node["name"] in names else (js, b, node)
         out["nodes"].append({**n, "mesh": take(src, sb, "meshes", n["mesh"])})
     out["buffers"] = [{"byteLength": len(data)}]
+    out["scenes"] = [{**js["scenes"][0], "nodes": list(range(len(out["nodes"])))}]
     return {k: v for k, v in out.items() if v != []}, bytes(data)
 
 
@@ -310,7 +311,10 @@ def swap(pack, levels, atlas):
         raw = struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
         f.write_bytes(gzip.compress(raw, 9, mtime=0))
         for r in ours:
-            for q in man["lod"][r["name"]]["lods"]:
+            lods = man["lod"][r["name"]]["lods"]
+            if lv == len(lods):  # (the old model was too light for this level)
+                lods.append({"level": lv, "file": f"lod/{f.name}", "screen": [0.25, 0.1, 0.04, 0][lv]})
+            for q in lods:
                 if q["level"] == lv:
                     q.update(verts=r["verts"], tris=r["tri_count"])
             if not lv:

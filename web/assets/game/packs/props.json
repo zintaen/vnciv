@@ -408,7 +408,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 60,
      "verts": 92,
-     "bytes": 58068,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -478,9 +478,9 @@
     {
      "level": 3,
      "file": "lod/props-l3.glb.gz",
-     "tris": 682,
-     "verts": 608,
-     "bytes": 58068,
+     "tris": 415,
+     "verts": 369,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -518,9 +518,9 @@
     {
      "level": 3,
      "file": "lod/props-l3.glb.gz",
-     "tris": 673,
-     "verts": 672,
-     "bytes": 58068,
+     "tris": 418,
+     "verts": 427,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -576,7 +576,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 136,
      "verts": 190,
-     "bytes": 58068,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -648,7 +648,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 48,
      "verts": 96,
-     "bytes": 58068,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -712,7 +712,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 768,
      "verts": 1307,
-     "bytes": 58068,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -784,7 +784,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 528,
      "verts": 945,
-     "bytes": 58068,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -824,7 +824,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 36,
      "verts": 64,
-     "bytes": 58068,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -896,7 +896,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 180,
      "verts": 344,
-     "bytes": 58068,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -936,7 +936,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 144,
      "verts": 279,
-     "bytes": 58068,
+     "bytes": 51515,
      "screen": 0
     }
    ]

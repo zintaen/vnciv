@@ -457,9 +457,9 @@
     {
      "level": 3,
      "file": "lod/people-l3.glb.gz",
-     "tris": 189,
-     "verts": 186,
-     "bytes": 22684,
+     "tris": 171,
+     "verts": 171,
+     "bytes": 22133,
      "screen": 0
     }
    ]
@@ -499,7 +499,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 183,
      "verts": 188,
-     "bytes": 22684,
+     "bytes": 22133,
      "screen": 0
     }
    ]
@@ -539,7 +539,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 184,
      "verts": 172,
-     "bytes": 22684,
+     "bytes": 22133,
      "screen": 0
     }
    ]
@@ -579,7 +579,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 167,
      "verts": 185,
-     "bytes": 22684,
+     "bytes": 22133,
      "screen": 0
     }
    ]
@@ -619,7 +619,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 184,
      "verts": 177,
-     "bytes": 22684,
+     "bytes": 22133,
      "screen": 0
     }
    ]
@@ -657,9 +657,9 @@
     {
      "level": 3,
      "file": "lod/people-l3.glb.gz",
-     "tris": 188,
-     "verts": 194,
-     "bytes": 22684,
+     "tris": 164,
+     "verts": 172,
+     "bytes": 22133,
      "screen": 0
     }
    ]
@@ -699,7 +699,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 183,
      "verts": 183,
-     "bytes": 22684,
+     "bytes": 22133,
      "screen": 0
     }
    ]
@@ -739,7 +739,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 142,
      "verts": 153,
-     "bytes": 22684,
+     "bytes": 22133,
      "screen": 0
     }
    ]

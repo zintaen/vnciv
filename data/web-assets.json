@@ -2413,19 +2413,19 @@
    "name": "0234f408142683398d1a.glb.gz"
   },
   "web/assets/game/lod/street2-l1.glb.gz": {
-   "sha256": "f75011dbd10f13947e1395d6a31a2174ef1cf5569059fc259712ded9614af36d",
-   "bytes": 1180641,
-   "name": "f75011dbd10f13947e13.glb.gz"
+   "sha256": "1c651b3557defb880dc4e20418fecee2c6d114acf41b477b4338a11367c0e951",
+   "bytes": 1153284,
+   "name": "1c651b3557defb880dc4.glb.gz"
   },
   "web/assets/game/lod/street2-l2.glb.gz": {
-   "sha256": "0e4d3f35833ca9cb29b0229cd001fb104a63a6b904894279d8729ac3bfcbca32",
-   "bytes": 606998,
-   "name": "0e4d3f35833ca9cb29b0.glb.gz"
+   "sha256": "7b840529503f8f800aca0662ed5a4cd2af16c1278335d1e8bd998cdda79f77d9",
+   "bytes": 578163,
+   "name": "7b840529503f8f800aca.glb.gz"
   },
   "web/assets/game/lod/street2-l3.glb.gz": {
-   "sha256": "5ead6dd808ce9fd34111a84b6456699babe4845c88cfe827590e8fa43e17993e",
-   "bytes": 289965,
-   "name": "5ead6dd808ce9fd34111.glb.gz"
+   "sha256": "f7c815e2fe24452342055ea7f8811b6aef2a6a2937631e8770b8d9138a8bf5c3",
+   "bytes": 262520,
+   "name": "f7c815e2fe2445234205.glb.gz"
   },
   "web/assets/game/lod/trees2-l1.glb.gz": {
    "sha256": "e1b04581df24b4a7191a16061e1e8fae6b8da678304dd7b48862ebe0664ced74",
@@ -2543,9 +2543,9 @@
    "name": "7a4130114a8a3433d310.glb.gz"
   },
   "web/assets/game/street2.glb.gz": {
-   "sha256": "f1111c72c4e2ce892bbf8ccce7872a6451cea8b9dbec8d083d9c2e302e337cd0",
-   "bytes": 1600528,
-   "name": "f1111c72c4e2ce892bbf.glb.gz"
+   "sha256": "2d165ab807fac7520901b4c7eae44b00433206970f049ffe924bf36a19a4a0f4",
+   "bytes": 1596779,
+   "name": "2d165ab807fac7520901.glb.gz"
   },
   "web/assets/game/tex/arch_trim_albedo.ktx2": {
    "sha256": "1a482072870783ab53de05368ebf4ce537feac37c367a17f90e03650ac8b8e70",

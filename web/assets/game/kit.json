@@ -829,8 +829,8 @@
   },
   "street2": {
    "file": "street2.glb.gz",
-   "bytes": 1600528,
-   "glb_bytes": 3918312,
+   "bytes": 1596779,
+   "glb_bytes": 3918424,
    "assets": [
     "stall_nuocmia",
     "o_du_via_he",
@@ -31986,6 +31986,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 33238784,
+ "total_bytes": 33235035,
  "lod": "lod.json"
 }

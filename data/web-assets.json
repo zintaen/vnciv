@@ -1728,9 +1728,9 @@
    "name": "a9f61ceb5be01a4461c6.glb.gz"
   },
   "web/assets/game/entities/stall_coffee.glb.gz": {
-   "sha256": "4a43c7638593ec9af844a0e148d73f14b37e8685e1f7c86196406c87dfc7130e",
-   "bytes": 79193,
-   "name": "4a43c7638593ec9af844.glb.gz"
+   "sha256": "fcc1eb2713fdc1de3b8e7666e154a32fddba208a5bc796a3961d1de4cb950aa3",
+   "bytes": 79232,
+   "name": "fcc1eb2713fdc1de3b8e.glb.gz"
   },
   "web/assets/game/entities/stall_fruit.glb.gz": {
    "sha256": "5b3a09dac5452a963ba8926167b7bcf7422515e42b1e751d8700feab724c65e1",
@@ -2413,19 +2413,19 @@
    "name": "0234f408142683398d1a.glb.gz"
   },
   "web/assets/game/lod/street2-l1.glb.gz": {
-   "sha256": "8b35519c54ac860db10244216ac56405c076cbc07b08a673ddfbc29684877bfa",
-   "bytes": 1179274,
-   "name": "8b35519c54ac860db102.glb.gz"
+   "sha256": "f75011dbd10f13947e1395d6a31a2174ef1cf5569059fc259712ded9614af36d",
+   "bytes": 1180641,
+   "name": "f75011dbd10f13947e13.glb.gz"
   },
   "web/assets/game/lod/street2-l2.glb.gz": {
-   "sha256": "f21a1235b50e98ba3b6fcbb651611639993632f8f8dd757f13c51ff9f40ce2fa",
-   "bytes": 607226,
-   "name": "f21a1235b50e98ba3b6f.glb.gz"
+   "sha256": "0e4d3f35833ca9cb29b0229cd001fb104a63a6b904894279d8729ac3bfcbca32",
+   "bytes": 606998,
+   "name": "0e4d3f35833ca9cb29b0.glb.gz"
   },
   "web/assets/game/lod/street2-l3.glb.gz": {
-   "sha256": "6f8ac527e0990fe02c07a911c7e85cd985a00145544d5852fd72078c0a58d618",
-   "bytes": 290552,
-   "name": "6f8ac527e0990fe02c07.glb.gz"
+   "sha256": "5ead6dd808ce9fd34111a84b6456699babe4845c88cfe827590e8fa43e17993e",
+   "bytes": 289965,
+   "name": "5ead6dd808ce9fd34111.glb.gz"
   },
   "web/assets/game/lod/trees2-l1.glb.gz": {
    "sha256": "e1b04581df24b4a7191a16061e1e8fae6b8da678304dd7b48862ebe0664ced74",
@@ -2538,9 +2538,9 @@
    "name": "7a4130114a8a3433d310.glb.gz"
   },
   "web/assets/game/street2.glb.gz": {
-   "sha256": "45bbeac2377cc9e306d355984548c0267a36fb3319b3652cab9ce9f440fc6fb2",
-   "bytes": 1600723,
-   "name": "45bbeac2377cc9e306d3.glb.gz"
+   "sha256": "f1111c72c4e2ce892bbf8ccce7872a6451cea8b9dbec8d083d9c2e302e337cd0",
+   "bytes": 1600528,
+   "name": "f1111c72c4e2ce892bbf.glb.gz"
   },
   "web/assets/game/tex/arch_trim_albedo.ktx2": {
    "sha256": "1a482072870783ab53de05368ebf4ce537feac37c367a17f90e03650ac8b8e70",

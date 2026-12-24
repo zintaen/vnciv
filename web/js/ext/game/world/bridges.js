@@ -33,7 +33,7 @@ const COL_RAIL = hex3("#8e877a");
 const COL_PIER = hex3("#9b9384");
 const COL_PIER_BASE = hex3("#7b7468");
 
-const cellKey = (ix, iy) => `${ix},${iy}`;
+const cellKey = (ix, iy) => ix * 32768 + iy; // (a small integer, no string per lookup: a scene spans ±2.5 km, the finest cell 0.6 m)
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const hermite = (t) => {
   const c = clamp(t, 0, 1);
@@ -737,12 +737,11 @@ function createBridgeEvaluators(liftedSegs, grid, ground0, boxes, compactRowIds,
   return { lift, liftFor, isBridgeRow, hasRowLift };
 }
 
+const touching = (dx, dy) => dx * dx + dy * dy < 0.36; // (0.6 m; Math.hypot allocates on each call)
 function connectedHeadToTail(a, b) {
-  const dAB = Math.hypot(a.bx - b.ax, a.by - b.ay), dBA = Math.hypot(a.ax - b.bx, a.ay - b.by);
   const dot = a.tx * b.tx + a.ty * b.ty;
-  if ((dAB < 0.6 || dBA < 0.6) && dot > 0.5) return true;
-  const dAA = Math.hypot(a.ax - b.ax, a.ay - b.ay), dBB = Math.hypot(a.bx - b.bx, a.by - b.by);
-  return (dAA < 0.6 || dBB < 0.6) && dot < -0.5;
+  if (dot > 0.5) return touching(a.bx - b.ax, a.by - b.ay) || touching(a.ax - b.bx, a.ay - b.by);
+  return dot < -0.5 && (touching(a.ax - b.ax, a.ay - b.ay) || touching(a.bx - b.bx, a.by - b.by));
 }
 
 /**
@@ -821,7 +820,7 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
         if (rLen < 0.1) continue;
         const rmx = (ax + bx) * 0.5, rmy = (ay + by) * 0.5;
         if (inBridgeFootprint(rmx, rmy, (bx - ax) / rLen, (by - ay) / rLen)) continue;
-        const rSeg = [ax, ay, bx, by, rLen, hw];
+        const rSeg = { rax: ax, ray: ay, rbx: bx, rby: by, rLen, rHw: hw };
         const pad = hw + 1.0;
         addGrid(roadGrid, ROAD_CELL, Math.min(ax, bx) - pad, Math.min(ay, by) - pad, Math.max(ax, bx) + pad, Math.max(ay, by) + pad, rSeg);
       }
@@ -831,7 +830,7 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
   const hitsUnderpassRoad = (px, py, extraPad = 0.8) => {
     if (!roadGrid) return false;
     return visitGrid(roadGrid, ROAD_CELL, px, py, (r) => {
-      const [rax, ray, rbx, rby, rLen, rHw] = r;
+      const { rax, ray, rbx, rby, rLen, rHw } = r;
       const dx = rbx - rax, dy = rby - ray;
       const sProj = ((px - rax) * dx + (py - ray) * dy) / rLen;
       if (sProj < -0.5 || sProj > rLen + 0.5) return false;
@@ -855,7 +854,7 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
     if (hitBridge) return true;
     if (!roadGrid) return false;
     return visitGrid(roadGrid, ROAD_CELL, px, py, (r) => {
-      const [rax, ray, rbx, rby, rLen, rHw] = r;
+      const { rax, ray, rbx, rby, rLen, rHw } = r;
       const dx = rbx - rax, dy = rby - ray;
       const sProj = ((px - rax) * dx + (py - ray) * dy) / rLen;
       if (sProj < -0.5 || sProj > rLen + 0.5) return false;
@@ -987,12 +986,13 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
             const pz = deckTopA + (deckTopB - deckTopA) * t;
             return !isParapetMasked(px, py, pz, selfSeg);
           };
-          let runStart = -1;
+          let runStart = -1, okEnd = ptOk(0); // (each step's end is the next one's start)
           for (let k = 0; k <= nSteps; k++) {
             let ok = false;
             if (k < nSteps) {
-              const t0 = k / nSteps, t1 = (k + 1) / nSteps;
-              ok = ptOk(t0) && ptOk((t0 + t1) * 0.5) && ptOk(t1);
+              const t0 = k / nSteps, t1 = (k + 1) / nSteps, from = okEnd;
+              okEnd = ptOk(t1);
+              ok = from && okEnd && ptOk((t0 + t1) * 0.5);
             }
             if (ok && runStart < 0) runStart = k;
             if (!ok && runStart >= 0) {

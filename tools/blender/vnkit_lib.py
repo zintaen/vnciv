@@ -9,7 +9,7 @@ import math
 import os
 import re
 import sys
-from math import sin, cos, pi
+from math import atan2, sin, cos, pi
 
 import bmesh
 import bpy
@@ -254,6 +254,40 @@ def gable(w, l, h, eave=0.0, y0=0.0):
     x = w / 2 + eave
     tri = lambda z: [(-x, y0, z), (x, y0, z), (0, y0 + h, z)]  # noqa: E731
     return loft([tri(-l / 2), tri(l / 2)])
+
+
+def gable_end(x, zs, y0, top, t=0.14):
+    """The wall under a gable: a slab t thick centred on x, from y0 up to the roof's underside top(z) at each z of zs."""
+    V = [(x + s * t / 2, y, z) for z in zs for s, y in ((-1, y0), (1, y0), (1, max(top(z), y0 + 0.002)), (-1, max(top(z), y0 + 0.002)))]
+    F = [(4 * i + a, 4 * i + b, 4 * i + b + 4, 4 * i + a + 4) for i in range(len(zs) - 1) for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))]
+    return V, F + [(3, 2, 1, 0), tuple(len(V) - 4 + k for k in range(4))]
+
+
+def bush(A, rnd, c, r, n, cols, size=0.0):
+    """A leafy bush in the ellipsoid (centre c, radii r): n leaves (folded lozenges, seen from both sides, size m long)
+    on its shell around a dark inside; never a ball."""
+    size = size or 0.68 * min(r)
+    A.add(sphere(1.0, 6, 4), "#2f5528", M(*c, 0, 0, 0, *(0.48 * q for q in r)))
+    for _ in range(n):
+        d = [rnd.gauss(0, 1) for _ in range(3)]
+        k = rnd.uniform(0.42, 0.95) / (sum(q * q for q in d) ** 0.5 or 1)
+        s, yaw, up = size * rnd.uniform(0.75, 1.2), atan2(d[0], d[2]) + rnd.uniform(-0.9, 0.9), rnd.uniform(-0.35, 0.75)
+        V = xf(([(0, 0, -0.3 * s), (0.28 * s, 0.10 * s, 0.15 * s), (0, 0, 0.7 * s), (-0.28 * s, 0.10 * s, 0.15 * s)], []),
+               M(*(c[i] + d[i] * k * r[i] for i in range(3)), 0, yaw, 0) @ M(0, 0, 0, -up))[0]
+        A.add((V, [(0, 1, 2, 3)]), col := rnd.choice(cols), flat=True)
+        A.add(([(x, y - 0.002, z) for x, y, z in V], [(3, 2, 1, 0)]), col, flat=True)
+
+
+def bloom(A, rnd, p, size, col, tint=0):
+    """An open five-petalled flower, size m across, facing out at random (both sides)."""
+    m = M(*p, rnd.uniform(-1.2, 1.2), rnd.uniform(0, 2 * pi), 0)
+    V, F = [(0, 0, 0)], []
+    for k in range(5):
+        for t, r, y in ((-0.32, 0.36, 0.05), (0.0, 0.5, 0.12), (0.32, 0.36, 0.05)):
+            V.append((sin(k * 1.257 + t * 1.6) * r * size, y * size, cos(k * 1.257 + t * 1.6) * r * size))
+        F.append((0, 3 * k + 1, 3 * k + 2, 3 * k + 3))
+    A.add((V, F), col, m, tint=tint, flat=True)
+    A.add(([(x, y - 0.001, z) for x, y, z in V], [tuple(reversed(f)) for f in F]), col, m, tint=tint, flat=True)
 
 
 def hip(w, l, h, y0=0.0):
@@ -622,7 +656,7 @@ class Asset:
                 attrs["TEXCOORD_0"] = {"componentType": 5123, "normalized": True, "type": "VEC2", "values": loop_uvs}
 
         if self.has_trim:
-            # Compute Lengyel tangent-space vectors (VEC4 FLOAT) for crisp normal mapping
+            # Compute Lengyel tangent-space vectors (VEC4, 8 bits: the game stores them so) for crisp normal mapping
             tan_s = {}
             tan_t = {}
             for l0, l1, l2 in tris:
@@ -658,7 +692,7 @@ class Asset:
                     td = tan_t[k]
                     w = -1.0 if nn.cross(sd).dot(td) < 0.0 else 1.0
                     tangents.append((t_orth.x, t_orth.y, t_orth.z, w))
-            attrs["TANGENT"] = {"componentType": 5126, "normalized": False, "type": "VEC4", "values": tangents}
+            attrs["TANGENT"] = {"componentType": 5120, "normalized": True, "type": "VEC4", "values": tangents}
 
         if PLANT.match(self.name):
             H = max(hi[1], 0.3)

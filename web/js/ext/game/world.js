@@ -14,14 +14,18 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { deckLift, densify } from "./landmarks.js";
 import { detectOsmBridges, BRIDGE_SIDEWALK } from "./world/bridges.js";
-import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
+import { kitInfo, onLevels, lodRest } from "./assets.js";
+import { blow } from "./world/cloth.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome, disposeFacadeCache } from "./world/materials.js";
 export { disposeFacadeCache };
 import { setKtxRenderer, releaseTexCpu, disposeTexCpu } from "./world/ktx2.js";
 import { refreshCharTex } from "./chars.js";
-import { loadDetail } from "./lmdraw.js";
+import { lmStandIn, loadDetail } from "./lmdraw.js";
+import { loadGroundDoc, loadGroundTextures } from "./ground.js";
 import { compileSliced } from "./post.js";
+import { createAdmit } from "./admit.js";
+import { isSoftwareGpu, rendererName } from "./look/tier.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { vehicleGeo } from "./world/meshes.js";
 import { fitScene } from "./world/streets.js";
@@ -40,6 +44,13 @@ export function initRenderer(canvas) {
   const r = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   setKtxRenderer(r);
   return r;
+}
+
+/** The real look's surface textures (paving, asphalt, grass, tiles, walls, roofs, the atlas), asked for while the city
+ *  loads: a scene is shown with them (mode.js enter), not with bare colours for the 14 s they took behind the vehicles'. */
+export function preloadSurfaces(renderer) {
+  loadGroundDoc().then((G) => G && loadGroundTextures(G)); // (the country's ground past the square: not waited for)
+  return Promise.all([loadTextures(renderer), loadDetail()]);
 }
 
 /** Clear the active WebGLRenderer reference on session teardown so shared GPU caches reset cleanly. */
@@ -185,6 +196,12 @@ export async function buildWorld(C, opts) {
     built.push([s, s.build?.(w) || s]);
   }
   H.clear();
+  scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); }); // (every pass sees every light, the water's mirror and the labels too: other lights are other programs, each one built twice)
+  // (admit false: the map's street view, no loading screen before it; a renderer without a context: a test's stub; a software GPU has no pipelines to wait for: entering warms it in one draw, mode.js; __admit forces it there, tools/regress/checks/280_admit3d.py)
+  const admit = gpu || opts.admit === false || !renderer.getContext || (isSoftwareGpu(rendererName(renderer)) && !globalThis.__admit) ? null : createAdmit(renderer, scene);
+  const standIn = admit && lmStandIn();
+  if (standIn) scene.add(standIn);
+  let left = 0;
   w.opts = null; // (not kept for the scene's life)
 
   /** The late kit packs (assets.js LATE: trees, vehicles, people, boats, animals arrive after the first frame): swap
@@ -244,7 +261,14 @@ export async function buildWorld(C, opts) {
   }
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
   function draw(focus = 16) {
-    WIND.uWindTime.value = performance.now() / 1000; // (the plants' sway: assets.js WIND)
+    if (standIn) standIn.visible = !!out.warming;
+    left = admit?.hold(camera, w.chain?.target ?? null, out.warming ? 3 : 1) || 0;
+    try { drawAll(focus); } finally { admit?.release(); }
+  }
+  /** A draw behind the loading screen: more new pipelines at once (admit.js). How many meshes still wait. */
+  function warm(focus) { out.warming = true; try { out.draw(focus); } finally { out.warming = false; } return left; }
+  function drawAll(focus) {
+    blow(performance.now() / 1000); // (the wind: plants, flags, clothes; world/cloth.js)
     lodRest(camera); // (the LOD dither settles while the camera rests)
     for (const x of on("draw")) x.draw(w);
     // the shadow map every second frame (15 Hz at the loop's 30): the sun does not move and the map keeps its own
@@ -305,7 +329,7 @@ export async function buildWorld(C, opts) {
   const walls = (x, y, r) => block.hit(x, y, r) || (!!w.far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && w.far.hit(x, y, r));
   const water = (x, y) => (Math.abs(x) > half || Math.abs(y) > half ? w.far?.wet?.(x, y) ?? null : wet(x, y) && roadD(x, y) > 9 ? ground0(x, y) + 0.12 : null);
   const walk = { ...block, built: walls, hit: (x, y, r) => walls(x, y, r) || (wet(x, y) && roadD(x, y) > 9),
-    ray: (ax, ay, az, bx, by, bz) => Math.min(block.ray(ax, ay, az, bx, by, bz), w.far?.ray && (Math.max(Math.abs(ax), Math.abs(ay), Math.abs(bx), Math.abs(by)) > half) ? w.far.ray(ax, ay, az, bx, by, bz) : 1), // (the camera arm: the street tiles' buildings too)
+    ray: (ax, ay, az, bx, by, bz, ...how) => Math.min(block.ray(ax, ay, az, bx, by, bz, ...how), w.far?.ray && (Math.max(Math.abs(ax), Math.abs(ay), Math.abs(bx), Math.abs(by)) > half) ? w.far.ray(ax, ay, az, bx, by, bz, ...how) : 1), // (the camera arm: the street tiles' buildings too)
     // fun mode (fun.js): the roof a circle stands on and the nearest wall, on the square and on the street tiles (their frame's
     // grid convergence, under a degree, is left in the far wall's normal)
     top: (x, y, r) => Math.max(block.top(x, y, r), w.far?.top && (Math.abs(x) > half - r || Math.abs(y) > half - r) ? w.far.top(x, y, r) : 0),
@@ -321,6 +345,12 @@ export async function buildWorld(C, opts) {
   // the square the street tiles' things (detail/draw.js solid); swim: water is no wall (the player on foot swims; vehicles stop)
   const solid = (x, y, r, skip = null, only = null, fx = x, fy = y, swim = false) => (swim ? walls : walk.hit)(x, y, r) || !!w.sp?.occ?.hit(x, y, r, (k) => k !== skip && (!only || only(k))) ||
     (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r)) || !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy);
+  /** What stands still at (x, y) for a body of radius r whose feet are z m up (vehicles, people thrown off them): the
+   *  buildings, water unless swim, the ground's things (above 1.2 m only the trunks and posts), never the people and the
+   *  traffic: those are bodies with a mass, hit and pushed (drive/crash.js), not walls. */
+  const solidStill = (x, y, r, skip = null, z = 0, swim = false) => (swim ? walls : walk.hit)(x, y, r) || !!w.sp?.occ?.hit(x, y, r, (k) => k !== skip && k !== "parked" && (z < 1.2 || k === "street")) ||
+    (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r));
+  w.solidStill = solidStill; // (the animals' way out: systems/animals.js)
   /** Fun mode: solid at height z (m above the ground) for a body standing there: a building whose roof is above z + 0.5
    *  (a lower one is stepped onto), the ground's things below 8 m (no heights kept for trunks, posts and stalls: a cap
    *  over the tallest lamp post), the walkers below 2 m; water is never solid (the player swims). */
@@ -338,7 +368,7 @@ export async function buildWorld(C, opts) {
     }
     return "soil";
   };
-  const out = { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  const out = { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, solidStill, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, setSwimmer: (o) => { w.swimmer = o; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), loosen: (b, v, look) => w.loosen?.(b, v, look) || [], occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, warm, admits: !!admit, get waiting() { return left; }, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
   w.setDay = (h) => out.setDay(h);
   return out;
 }
@@ -375,7 +405,7 @@ register("scene", { id: "gate", order: 980, build(w) {
   });
   w.disposables.push({ dispose: offLevels });
   gate.then(() => { w.levelsOn = true; for (const x of on("levelsOn")) x.levelsOn(w); });
-  gate.then(() => loadDetail(w.lodTier !== "clean")); // the surface atlas of the streets and landmarks (lmdraw.js), after the first frame
+  gate.then(() => loadDetail(w.lodTier !== "clean")); // the surface atlas of the streets and landmarks (lmdraw.js): asked for by preloadSurfaces, here after a switch of look
   for (const [m, , mode] of w.texUse) if (mode === 1 && !("realMap" in m.userData)) m.userData.realMap = m.map;
   const realStreet = { walk: null, road: null };
   let cleanTexP = null, cleanStreet = null;

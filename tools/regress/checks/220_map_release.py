@@ -4,6 +4,8 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 
 LIFE = "(__app.people?.state.life?.places || 0)"
 
+_MAP = "[__app.advisors, __app.analysis, __app.journeys, __app.twofive, __app.data.places, __app.data.trade].map((x) => !!x)"
+
 CHECKS = [
     dict(name="map release: the people's life at places goes while the role-play covers the map and is back when it closes",
          url="#at=4588,7227,6", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
@@ -27,4 +29,11 @@ CHECKS = [
                 ("save", "mid", "window.__mf"), ("save", "covered", "__app.mapBuffers()"),
                 ("js", "__game.exit()"), ("until", "!__app.motion.paused()", 10000)],
          expect="S.mid.fading && S.mid.spare > 0 && !S.covered.fading && S.covered.spare === 0 && S.covered.soon === 0 || (console.log(JSON.stringify(S)), false)"),
+    # a player who opens a link into the role-play sees no map: its data and extensions (tens of MB) come when they leave
+    dict(name="map release: a #game= link loads none of the map's extensions and data behind the role-play; leaving it loads them all",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 3000, "the map's data used to start 0.4 s after its first drawing, its late extensions 1.5 s after the rest"),
+                ("save", "in", _MAP), ("js", "__game.exit()"), ("until", READY, 180000), ("until", _MAP + ".every(Boolean)", 60000),
+                ("save", "out", _MAP + ".concat(!__app.motion.paused(), !!document.querySelector('#btn-game'))")],
+         expect="S.in.every((x) => !x) && S.out.every(Boolean) || (console.log(JSON.stringify(S)), false)"),
 ]

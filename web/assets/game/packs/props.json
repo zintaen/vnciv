@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "props.glb.gz",
-  "bytes": 153542,
-  "glb_bytes": 466192,
+  "bytes": 266008,
+  "glb_bytes": 687048,
   "assets": [
    "moto_park_scooter",
    "moto_park_underbone",
@@ -65,57 +65,61 @@
   "moto_park_scooter": {
    "pack": "props",
    "size": [
-    0.78,
-    1.27,
-    1.81
+    0.72,
+    1.19,
+    1.86
    ],
    "min": [
-    -0.389,
-    0.006,
-    -0.912
+    -0.207,
+    -0.023,
+    -0.991
    ],
-   "verts": 828,
-   "tris": 896,
+   "verts": 4296,
+   "tris": 3543,
    "tint": [
     1
    ],
    "note": "a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body",
-   "pbr": true
+   "ref": [
+    "honda_vision"
+   ]
   },
   "moto_park_underbone": {
    "pack": "props",
    "size": [
-    0.78,
-    1.23,
+    0.79,
+    1.18,
     1.88
    ],
    "min": [
-    -0.389,
-    0.007,
-    -0.951
+    -0.27,
+    -0.024,
+    -0.982
    ],
-   "verts": 880,
-   "tris": 920,
+   "verts": 4367,
+   "tris": 3538,
    "tint": [
     1
    ],
    "note": "a parked xe số, no rider; paint A = body",
-   "pbr": true
+   "ref": [
+    "honda_wave_alpha"
+   ]
   },
   "planter_box": {
    "pack": "props",
    "size": [
     1.02,
-    0.48,
-    0.3
+    0.5,
+    0.36
    ],
    "min": [
     -0.51,
     0.0,
-    -0.15
+    -0.163
    ],
-   "verts": 679,
-   "tris": 592,
+   "verts": 1453,
+   "tris": 776,
    "tint": [],
    "note": "a brick planter box with coping rim, soil and flowering shrubs",
    "pbr": true,
@@ -143,17 +147,17 @@
   "pot_plant": {
    "pack": "props",
    "size": [
-    0.7,
-    1.19,
-    0.88
+    0.83,
+    1.22,
+    0.92
    ],
    "min": [
-    -0.428,
+    -0.419,
     0,
-    -0.484
+    -0.466
    ],
-   "verts": 439,
-   "tris": 482,
+   "verts": 895,
+   "tris": 618,
    "tint": [
     1
    ],
@@ -164,17 +168,17 @@
   "pot_tall": {
    "pack": "props",
    "size": [
-    1.18,
-    2.23,
-    1.05
+    1.32,
+    2.28,
+    1.09
    ],
    "min": [
-    -0.71,
+    -0.702,
     0,
-    -0.416
+    -0.54
    ],
-   "verts": 519,
-   "tris": 540,
+   "verts": 1061,
+   "tris": 696,
    "tint": [
     1
    ],
@@ -372,7 +376,7 @@
   "antenna_dish": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 0.71,
    "lods": [
     {
@@ -380,7 +384,7 @@
      "file": "props.glb.gz",
      "tris": 232,
      "verts": 233,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -388,7 +392,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 116,
      "verts": 174,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -396,7 +400,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 72,
      "verts": 118,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     },
     {
@@ -404,7 +408,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 60,
      "verts": 92,
-     "bytes": 47179,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -412,7 +416,7 @@
   "antenna_tv": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.626,
    "lods": [
     {
@@ -420,7 +424,7 @@
      "file": "props.glb.gz",
      "tris": 204,
      "verts": 324,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -428,7 +432,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 132,
      "verts": 230,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -436,7 +440,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 96,
      "verts": 178,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     }
    ]
@@ -444,39 +448,39 @@
   "moto_park_scooter": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
-   "radius": 1.012,
+   "class": "building",
+   "radius": 1.001,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 896,
-     "verts": 828,
-     "bytes": 153542,
+     "tris": 3543,
+     "verts": 4296,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 448,
-     "verts": 594,
-     "bytes": 119216,
+     "tris": 2316,
+     "verts": 2664,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 264,
-     "verts": 463,
-     "bytes": 83983,
+     "tris": 1343,
+     "verts": 1405,
+     "bytes": 96808,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/props-l3.glb.gz",
-     "tris": 168,
-     "verts": 306,
-     "bytes": 47179,
+     "tris": 415,
+     "verts": 369,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -484,39 +488,39 @@
   "moto_park_underbone": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
-   "radius": 1.012,
+   "class": "building",
+   "radius": 0.994,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 920,
-     "verts": 880,
-     "bytes": 153542,
+     "tris": 3538,
+     "verts": 4367,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 460,
-     "verts": 629,
-     "bytes": 119216,
+     "tris": 2314,
+     "verts": 2623,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 288,
-     "verts": 509,
-     "bytes": 83983,
+     "tris": 1342,
+     "verts": 1398,
+     "bytes": 96808,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/props-l3.glb.gz",
-     "tris": 192,
-     "verts": 372,
-     "bytes": 47179,
+     "tris": 418,
+     "verts": 427,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -524,39 +528,23 @@
   "planter_box": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
-   "radius": 0.556,
+   "class": "building",
+   "radius": 0.566,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 592,
-     "verts": 679,
-     "bytes": 153542,
+     "tris": 776,
+     "verts": 1453,
+     "bytes": 266008,
      "screen": 0.25
-    },
-    {
-     "level": 1,
-     "file": "lod/props-l1.glb.gz",
-     "tris": 296,
-     "verts": 564,
-     "bytes": 119216,
-     "screen": 0.1
-    },
-    {
-     "level": 2,
-     "file": "lod/props-l2.glb.gz",
-     "tris": 252,
-     "verts": 494,
-     "bytes": 83983,
-     "screen": 0.04
     }
    ]
   },
   "pole_transformer": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 5.027,
    "lods": [
     {
@@ -564,7 +552,7 @@
      "file": "props.glb.gz",
      "tris": 2292,
      "verts": 2436,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -572,7 +560,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 1146,
      "verts": 1667,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -580,7 +568,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 458,
      "verts": 753,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     },
     {
@@ -588,7 +576,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 136,
      "verts": 190,
-     "bytes": 47179,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -596,71 +584,39 @@
   "pot_plant": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
-   "radius": 0.644,
+   "class": "building",
+   "radius": 0.702,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 482,
-     "verts": 439,
-     "bytes": 153542,
+     "tris": 618,
+     "verts": 895,
+     "bytes": 266008,
      "screen": 0.25
-    },
-    {
-     "level": 1,
-     "file": "lod/props-l1.glb.gz",
-     "tris": 240,
-     "verts": 274,
-     "bytes": 119216,
-     "screen": 0.1
-    },
-    {
-     "level": 2,
-     "file": "lod/props-l2.glb.gz",
-     "tris": 132,
-     "verts": 229,
-     "bytes": 83983,
-     "screen": 0.04
     }
    ]
   },
   "pot_tall": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
-   "radius": 1.165,
+   "class": "building",
+   "radius": 1.171,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 540,
-     "verts": 519,
-     "bytes": 153542,
+     "tris": 696,
+     "verts": 1061,
+     "bytes": 266008,
      "screen": 0.25
-    },
-    {
-     "level": 1,
-     "file": "lod/props-l1.glb.gz",
-     "tris": 270,
-     "verts": 295,
-     "bytes": 119216,
-     "screen": 0.1
-    },
-    {
-     "level": 2,
-     "file": "lod/props-l2.glb.gz",
-     "tris": 144,
-     "verts": 269,
-     "bytes": 83983,
-     "screen": 0.04
     }
    ]
   },
   "sign_frame_h": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.89,
    "lods": [
     {
@@ -668,7 +624,7 @@
      "file": "props.glb.gz",
      "tris": 308,
      "verts": 369,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -676,7 +632,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 156,
      "verts": 340,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -684,7 +640,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 120,
      "verts": 272,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     },
     {
@@ -692,7 +648,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 48,
      "verts": 96,
-     "bytes": 47179,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -700,7 +656,7 @@
   "sign_frame_v": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.355,
    "lods": [
     {
@@ -708,7 +664,7 @@
      "file": "props.glb.gz",
      "tris": 128,
      "verts": 192,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -716,7 +672,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 96,
      "verts": 192,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     }
    ]
@@ -724,7 +680,7 @@
   "stall_cart": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.423,
    "lods": [
     {
@@ -732,7 +688,7 @@
      "file": "props.glb.gz",
      "tris": 1976,
      "verts": 2402,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -740,7 +696,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 988,
      "verts": 1602,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -748,7 +704,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 864,
      "verts": 1499,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     },
     {
@@ -756,7 +712,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 768,
      "verts": 1307,
-     "bytes": 47179,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -764,7 +720,7 @@
   "stool_plastic": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 0.244,
    "lods": [
     {
@@ -772,7 +728,7 @@
      "file": "props.glb.gz",
      "tris": 268,
      "verts": 344,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -780,7 +736,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 134,
      "verts": 202,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -788,7 +744,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 96,
      "verts": 158,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     }
    ]
@@ -796,7 +752,7 @@
   "stools_set": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 0.828,
    "lods": [
     {
@@ -804,7 +760,7 @@
      "file": "props.glb.gz",
      "tris": 1846,
      "verts": 2279,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -812,7 +768,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 922,
      "verts": 1390,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -820,7 +776,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 624,
      "verts": 1138,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     },
     {
@@ -828,7 +784,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 528,
      "verts": 945,
-     "bytes": 47179,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -836,7 +792,7 @@
   "street_lamp": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 3.965,
    "lods": [
     {
@@ -844,7 +800,7 @@
      "file": "props.glb.gz",
      "tris": 436,
      "verts": 480,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -852,7 +808,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 216,
      "verts": 271,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -860,7 +816,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 86,
      "verts": 130,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     },
     {
@@ -868,7 +824,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 36,
      "verts": 64,
-     "bytes": 47179,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -876,7 +832,7 @@
   "table_plastic": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 0.482,
    "lods": [
     {
@@ -884,7 +840,7 @@
      "file": "props.glb.gz",
      "tris": 344,
      "verts": 416,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -892,7 +848,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 172,
      "verts": 276,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -900,7 +856,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 118,
      "verts": 238,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     }
    ]
@@ -908,7 +864,7 @@
   "water_tank_h": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.035,
    "lods": [
     {
@@ -916,7 +872,7 @@
      "file": "props.glb.gz",
      "tris": 724,
      "verts": 892,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -924,7 +880,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 362,
      "verts": 628,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -932,7 +888,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 192,
      "verts": 372,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     },
     {
@@ -940,7 +896,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 180,
      "verts": 344,
-     "bytes": 47179,
+     "bytes": 51515,
      "screen": 0
     }
    ]
@@ -948,7 +904,7 @@
   "water_tank_v": {
    "pack": "props",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 0.939,
    "lods": [
     {
@@ -956,7 +912,7 @@
      "file": "props.glb.gz",
      "tris": 602,
      "verts": 718,
-     "bytes": 153542,
+     "bytes": 266008,
      "screen": 0.25
     },
     {
@@ -964,7 +920,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 300,
      "verts": 519,
-     "bytes": 119216,
+     "bytes": 157021,
      "screen": 0.1
     },
     {
@@ -972,7 +928,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 156,
      "verts": 297,
-     "bytes": 83983,
+     "bytes": 96808,
      "screen": 0.04
     },
     {
@@ -980,7 +936,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 144,
      "verts": 279,
-     "bytes": 47179,
+     "bytes": 51515,
      "screen": 0
     }
    ]

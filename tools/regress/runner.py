@@ -27,13 +27,14 @@ import http.server
 import importlib.util
 import json
 import os
+import re
 import sys
 import threading
 import time
 import urllib.request
 from pathlib import Path
 
-from regress.common import BASE, READY, SETTLED, WEATHER, WEATHER_FIXTURE, WEB, serves_this_tree  # noqa: F401
+from regress.common import BASE, GAME_READY, READY, SETTLED, WEATHER, WEATHER_FIXTURE, WEB, serves_this_tree  # noqa: F401
 
 CHECKS_DIR = Path(__file__).resolve().parent / "checks"
 KNOWN = Path(__file__).resolve().parent / "known_failures.txt"
@@ -114,6 +115,9 @@ CHECK_SCOPE = {
     "271_seamless3d.py": "3d",
     "272_living3d.py": "3d",
     "275_release_pillars.py": "both",
+    "278_crash3d.py": "3d",
+    "278_seethrough3d.py": "3d",
+    "279_resize3d.py": "3d",
     "277_travel_route.py": "3d",
 }
 
@@ -269,7 +273,10 @@ def run(browser, c):
 
         def goto(u):
             pg.goto(base + u)
-            pg.wait_for_function(c.get("ready", READY), timeout=60000)
+            # (a link into the role-play loads the map's extensions, READY, only once the mode is left (main.js mapShown): there
+            # the game's own signal, its scene built and the loading screen gone)
+            game = "ready" not in c and re.search(r"[#&]game=", u)
+            pg.wait_for_function(GAME_READY if game else c.get("ready", READY), timeout=180000 if game else 60000)
             pg.wait_for_timeout(1500)
 
         goto(c.get("url", ""))

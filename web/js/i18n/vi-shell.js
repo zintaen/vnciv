@@ -313,6 +313,7 @@ export default {
     "Atlas này do CyberSkill thực hiện, một studio phần mềm tại TP. Hồ Chí Minh thành lập năm 2020, chuyên xây dựng ứng dụng web, ứng dụng di động, hệ thống nội bộ và cung cấp dịch vụ AI.",
   "Made by CyberSkill": "Thực hiện bởi CyberSkill",
   "Open source": "Mã nguồn mở",
+  "Version {v}": "Phiên bản {v}",
   "Source on GitHub": "Mã nguồn trên GitHub",
   "The atlas itself is open source under the MIT licence:": "Bản thân atlas là mã nguồn mở theo giấy phép MIT:",
   "Fonts: Be Vietnam Pro and Lora (shown as \"AtlasVN Serif\"), SIL Open Font License 1.1.": "Phông chữ: Be Vietnam Pro và Lora (mang tên \"AtlasVN Serif\"), giấy phép SIL Open Font License 1.1.",

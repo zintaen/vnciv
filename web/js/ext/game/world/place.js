@@ -102,11 +102,16 @@ export function surfaceRail(rows, hitBuilding) {
 // --- one occupancy of the ground -------------------------------------------------------------------------------------
 /** Footprint radii (m) of a street tree's trunk at its foot and of a power pole or lamp post. */
 export const TRUNK_R = 0.35, POST_R = 0.2;
-/** A body W m wide and L m long (along heading h, radians from east) at (x, y) as discs [x, y, r] down its long axis. */
-export function bodyDiscs(x, y, h, W, L) {
+/** A body W m wide and L m long (along heading h, radians from east) at (x, y) as discs [x, y, r] down its long axis;
+ *  corners: with a small one in each corner too, which stand 0.2 W out of the others. */
+export function bodyDiscs(x, y, h, W, L, corners = false) {
   const long = L >= W, r = (long ? W : L) / 2, n = Math.max(1, Math.ceil((long ? L : W) / (2 * r))), sp = n > 1 ? ((long ? L : W) - 2 * r) / (n - 1) : 0;
   const ux = long ? Math.cos(h) : -Math.sin(h), uy = long ? Math.sin(h) : Math.cos(h), out = [];
   for (let i = 0; i < n; i++) { const t = (i - (n - 1) / 2) * sp; out.push([x + ux * t, y + uy * t, r]); }
+  if (corners) for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    const q = 0.3 * r, c = Math.cos(h), s = Math.sin(h), f = a * (L / 2 - q), l = b * (W / 2 - q);
+    out.push([x + c * f - s * l, y + s * f + c * l, q]);
+  }
   return out;
 }
 /**
@@ -128,6 +133,14 @@ export function occupancy(cell = 6) {
     },
     add(key, discs) { const cs = own.get(key) || new Set(); for (const [x, y, r] of discs) { const c = K(Math.floor(x / cell), Math.floor(y / cell)); (g.get(c) || g.set(c, []).get(c)).push([x, y, r, key]); cs.add(c); } own.set(key, cs); },
     has: (key) => own.has(key),
+    /** Take the discs [x, y, r, owner] centred within R of (x, y) off the ground (owners `only` accepts): → them, for add(). */
+    take(x, y, R, only) {
+      const out = [];
+      for (let i = Math.floor((x - R) / cell); i <= Math.floor((x + R) / cell); i++) for (let j = Math.floor((y - R) / cell); j <= Math.floor((y + R) / cell); j++) {
+        const a = g.get(K(i, j)); if (a) g.set(K(i, j), a.filter((d) => { const t = only(d[3]) && Math.hypot(d[0] - x, d[1] - y) < R; if (t) out.push(d); return !t; }));
+      }
+      return out;
+    },
     /** The owner of the first disc (of an owner `only(key)` accepts) that a disc [x, y, r] reaches into by more than
      *  tol, or null. */
     hit(x, y, r, only = null, tol = 0.05, quiet = false) {
@@ -153,10 +166,10 @@ export const FRONT_R = {
 /** Their bodies [width, length] (m, the model's x and z): the catalog's true_m (prop.street.*, prop.stall.*,
  *  prop.sign.frame_v; the parked bikes as vehicle.motorbike.scooter / underbone), held equal by world.test.mjs. */
 export const FRONT_BODY = {
-  pot_plant: [0.7, 0.88], pot_tall: [1.18, 1.05], planter_box: [1.02, 0.3], sign_frame_v: [0.7, 0.44], ban_tho_ong_dia: [0.58, 0.48], o_du_via_he: [2.44, 2.44],
-  stall_cart: [1.75, 1.22], stall_banhmi: [1.82, 0.99], stall_coffee: [1.26, 1.25], stall_nuocmia: [1.86, 1.21], tra_da: [1.11, 1.34],
+  pot_plant: [0.83, 0.92], pot_tall: [1.32, 1.09], planter_box: [1.02, 0.36], sign_frame_v: [0.7, 0.44], ban_tho_ong_dia: [0.58, 0.48], o_du_via_he: [2.44, 2.44],
+  stall_cart: [1.75, 1.22], stall_banhmi: [1.82, 0.99], stall_coffee: [1.37, 1.26], stall_nuocmia: [1.86, 1.21], tra_da: [1.11, 1.34],
   stools_set: [1.46, 1.37], stool_plastic: [0.3, 0.31], table_plastic: [0.62, 0.62],
-  moto_park_scooter: [0.71, 2.04], moto_park_underbone: [0.68, 2.02],
+  moto_park_scooter: [0.72, 1.86], moto_park_underbone: [0.7, 1.82],
 };
 const yawH = (yaw) => -Math.PI / 2 + yaw; // (a model's +z turned by three's yaw → its heading from east in scene metres)
 /** The discs of front thing [name, x, y, yaw]. */

@@ -200,6 +200,9 @@ assert.ok(B.hit(5, 5) && !B.hit(20, 5) && B.hit(10.3, 5, 0.4) && !B.hit(10.5, 5,
 near(B.ray(20, 5, 2, -10, 5, 2), 10 / 30, 0.05); // enters the 10 m square at x = 10
 assert.equal(B.ray(20, 5, 12, -10, 5, 12), 1, "over the roof (10 m)");
 assert.equal(B.ray(35, 5, 6, 35, 5, 6), 0, "inside the default-height block (7 m)");
+assert.ok(B.ray(10.3, 5, 1.5, 9.5, 5, 11.5) < 1, "a steep arm (0.8 m across, 10 m up) through the wall under the roof");
+assert.equal(B.ray(10.2, -3, 2, 10.2, 13, 2), 1, "past the wall, 0.2 m off");
+assert.ok(B.ray(10.2, -3, 2, 10.2, 13, 2, 0.25, 0.3) < 1, "…not for one 0.3 m round");
 assert.deepEqual(L.slide(12, 5, 9, 5, B.hit), [12, 5]); // straight into the wall: stays
 assert.deepEqual(L.slide(12, 5, 10.2, 7, B.hit, 0.4), [12, 7]); // slides along it (y only)
 const fs = L.freeSpot(5, 5, B.hit);
@@ -234,6 +237,17 @@ assert.equal(L.withGame("#game=dn", null), "");
 
 const pg = polygons([sq], "#3f8ea6", 0.1);
 assert.equal(pg.index.length, 6);
+{ // a pavement's sides (style.sides): 2 faces a segment, d m down from its lift, none on a bridge; its normal looks outward
+  const sty = (br) => () => ({ w: 4, c: "#ffffff", lift: 0.1, bridgeLift: br && (() => 1), sides: { w: 6, lift: 0.14, d: 0.5, c: "#888888" } });
+  const g = ribbons([[1, 0, 0, 10, 0]], sty(false)), p = g.position, ix = g.index;
+  assert.equal(ix.length, 18); assert.equal(ribbons([[1, 0, 0, 10, 0]], sty(true)).index.length, 6);
+  for (let f = 6; f < 18; f += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => [...p.slice(ix[f + k] * 3, ix[f + k] * 3 + 3)]);
+    const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    assert.ok(nz * a[2] > 0 && Math.abs(Math.abs(a[2]) - 3) < 1e-6, "outward, on the band's edge");
+    assert.ok(Math.min(a[1], b[1], c[1]) > -0.361 && Math.max(a[1], b[1], c[1]) < 0.141);
+  }
+}
 const rb = ribbons([[1, 0, 0, 100, 0], [9, 0, 0, 1, 1]], (c) => (c === 1 ? { w: 10, c: "#555555", lift: 0.2 } : null));
 assert.equal(rb.index.length, 6);
 assert.ok(inside(sq, 5, 5) && !inside(sq, 15, 5));

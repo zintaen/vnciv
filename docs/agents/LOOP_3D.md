@@ -32,7 +32,7 @@ Worktree `.worktrees/loop3d`, branch `wt/loop3d`, ports 8790–8794. You land yo
   - in hn, dn, hcm and hue, near crowns (within 15 m) cover ≤ 10% of the first view, and the start is on a sidewalk;
   - in hn, the lake is in frame.
 - `220_country3d`: walk out over the country layer with 0 WebGL errors.
-- `270_signals3d` – `276_perf_quality_webgpu`: traffic signals & street-name plates, seamless streaming, living-world social/combat/EMS/pursuit/IK mechanics (`272_living3d`), release pillars (`275_release_pillars`), and default `"real"` quality / auto-60fps / WebGPU node parity (`276_perf_quality_webgpu`).
+- `270_signals3d` – `276_perf_quality_webgpu`: traffic signals & street-name plates, seamless streaming, living-world social/combat/EMS/pursuit/IK mechanics (`272_living3d`), release pillars (`275_release_pillars`), default `"real"` quality / auto-60fps / WebGPU node parity (`276_perf_quality_webgpu`), and what crashes, wind and passers-by do to vehicles, props, clothes and animals (`278_crash3d`).
 - `230_accuracy` (`tools/accuracy.py --gate`): roads ≤ 3 m mean offset vs OSM, landmarks ≤ 2 m / ≤ 5°.
 - `validate_world`: every must-be-zero count stays 0, and the caps hold.
 

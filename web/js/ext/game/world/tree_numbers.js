@@ -209,10 +209,12 @@ function makePlateAtlasTex() {
 }
 
 function makeCollarGeo() {
-  // 20-segment multi-ring flared sleeve spanning y = -0.10..0.88m (concave root flare hugs GLB buttresses cleanly; zero z-fighting)
+  // 20-segment multi-ring flared sleeve spanning y = -0.04..0.88m (under the ground's line it draws in, so it does not break
+  // through a pavement's side face; concave root flare hugs GLB buttresses cleanly; zero z-fighting)
   const seg = 20;
   const rings = [
-    [-0.10, 1.58, 0.0],
+    [-0.04, 0.95, 0.0],
+    [0.05, 1.38, 0.18],
     [0.16, 1.32, 0.27],
     [0.46, 1.10, 0.57],
     [0.88, 1.00, 1.0],
@@ -447,7 +449,7 @@ export function createTreeNumbers(w, treeTiles) {
       const rCollar = rTop * e.s;
       const hScale = Math.min(1.12, Math.max(0.84, e.sy));
 
-      // Whitewashed base collar (`g - 0.10 .. g + 0.88 m`)
+      // Whitewashed base collar (`g - 0.04 .. g + 0.88 m`)
       const collarY = Math.abs(e.g - e.gTree) < 0.25 ? Math.min(e.g, e.gTree) : e.g;
       m4.compose(
         p3.set(e.x, collarY, e.z),

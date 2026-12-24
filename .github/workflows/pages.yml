@@ -76,7 +76,7 @@ jobs:
       - name: Pack the data, stamp the version
         run: |
           python3 -c "from pipeline.build.pack import pack, pack_world; pack(); pack_world()"
-          echo "export const VERSION = \"${GITHUB_SHA::7}\";" > web/js/app/version.js
+          sed -i "s/^export const VERSION = .*/export const VERSION = \"${GITHUB_SHA::7}\";/" web/js/app/version.js && grep -q "^export const VERSION = \"${GITHUB_SHA::7}\";" web/js/app/version.js
           sed -i "s/^const BUILD = .*/const BUILD = \"${GITHUB_SHA::7}\";/" web/sw.js && grep -q "^const BUILD = \"${GITHUB_SHA::7}\";" web/sw.js
       # web/ → dist/: bundles (esbuild, pinned in tools/build.py), inlined CSS, the modulepreload block; leaves out
       # web/dev (developer pages) and data/lenses.json.

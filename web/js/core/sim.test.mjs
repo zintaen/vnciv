@@ -150,4 +150,36 @@ const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k)
   }
   assert.equal(worst, 0, "the mover never drives into the body standing on the ramp");
 }
+// traffic goes round a wreck where the room beside it is free, waits for the oncoming ones first, never touches it (3D
+// role-play, owner 2026-12-23); one far off, or an obstacle without `pass`, changes nothing (the 2D map sends none)
+{
+  const road = buildGraph([[2, -200, 0, 200, 0]]), e = road.edges[0], sedan = VEH.findIndex((k) => k.id === "sedan"), bike = VEH.findIndex((k) => k.id === "scooter");
+  const run = (wreck, oncoming, kinds = [sedan, bike, sedan]) => {
+    const sim = createTraffic(road, { seed: 3, max: 0, radius: Infinity }), own = kinds.map((kind, i) => sim.add({ e, dir: 1, s: 120 - i * 25, kind, v: 8, lane: 0 }));
+    const them = oncoming.map((s) => sim.add({ e, dir: -1, s, kind: sedan, v: 8, lane: 0 })), r = { sim, touch: 0, meet: 0, jump: 0 };
+    for (let k = 0; k < 20 * 60 && !(r.done ||= own.every((a) => a.s > 225 || a.e !== e) && 1); k++) {
+      const was = own.map((a) => [a.x, a.y]);
+      sim.step(0.05, k * 0.05, { x: 0, y: 0 }, wreck);
+      r.t = k * 0.05;
+      for (const a of sim.agents) for (const o of wreck) if (o.pass && Math.hypot(Math.max(0, Math.abs(o.x - a.x) - a.len / 2), Math.max(0, Math.abs(o.y - a.y) - a.w / 2)) < o.r - 0.06) r.touch++;
+      for (const a of own) for (const b of them) if (boxesOverlap(a, b, 0.05)) r.meet++;
+      own.forEach((a, i) => { if (Math.hypot(a.x - was[i][0], a.y - was[i][1]) > a.v * 0.05 + 0.1) r.jump++; });
+      if (own.some((a) => Math.abs(a.x) < 2 && Math.abs(a.off - 1.625) > 1)) r.beside ??= them.every((b) => b.x < -4 || b.x > 12);
+    }
+    return Object.assign(r, { own });
+  };
+  const car = [-1.4, 0, 1.4].map((x) => ({ x, y: -1.6, v: 0, r: 0.9, pass: true })); // (in the lane of those going east, x = 0)
+  for (const them of [[], [60, 90, 120]]) {
+    const r = run(car, them);
+    assert.ok(r.done && !r.touch && !r.meet && !r.jump && r.beside, `they pass it (${r.t} s, ${JSON.stringify([r.touch, r.meet, r.jump, r.beside])})`);
+    assert.ok(r.own.every((a) => !a.dodge), "back in their lane");
+  }
+  const shut = run([...car, ...car.map((o) => ({ ...o, y: 1.6 }))], []);
+  assert.ok(!shut.done && !shut.touch && shut.own.every((a) => a.s < 197 && a.v < 0.05), "the whole road blocked: they wait, clear of it");
+  assert.ok(!run(car.map((o) => ({ ...o, pass: false })), []).done, "one still sliding is waited for");
+  const { pass, ...plain } = car[1];
+  assert.ok(pass && !run([plain], []).done, "an obstacle without `pass` (the player on foot, a walker) is waited for, as ever");
+  const trace = (ob) => { const s = createTraffic(g, { seed: 5, max: 60, radius: 260 }); s.populate({ x: 0, y: 0 }); for (let k = 0; k < 600; k++) s.step(0.05, k * 0.05, { x: 0, y: 0 }, ob); return JSON.stringify(s.agents.map((a) => [a.id, a.x, a.y, a.h, a.v, a.off])); };
+  assert.equal(trace([{ x: 9e5, y: 9e5, v: 0, r: 1, pass: true }]), trace([]), "a wreck elsewhere changes nothing");
+}
 console.log("core/sim ok");

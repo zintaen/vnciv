@@ -123,42 +123,42 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 26099 kB)
+## Assets (mirrors kit.json; total 32456 kB)
 
 
-### `animals` — animals.glb.gz, 496.7 kB (5 assets)
+### `animals` — animals.glb.gz, 401.1 kB (5 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `duck` | 0.3×0.5×0.6 | 1744 | — | con vịt, ~0.45 m |
 | `egret` | 0.3×1.1×0.8 | 1678 | — | con cò: white egret with long legs, ~0.9 m |
-| `chicken` | 0.3×0.6×0.6 | 1950 | — | con gà: a rooster, ~0.5 m |
-| `buffalo` | 1.0×1.7×2.8 | 11999 | — | con trâu: grey water buffalo with swept-back horns, ~2.6 m |
-| `dog` | 0.3×0.8×0.8 | 10000 | — | chó ta: tan village dog with a curled tail, ~0.7 m |
+| `buffalo` | 1.1×1.7×2.8 | 11999 | — | con trâu: grey water buffalo with swept-back horns, ~2.6 m |
+| `dog` | 0.3×0.8×0.9 | 9999 | — | chó ta: tan village dog with a curled tail, ~0.7 m |
+| `chicken` | 0.2×0.6×0.6 | 7000 | — | gà trống ta: a red-gold rooster with a black tail, 0.58 m |
+| `duck` | 0.2×0.5×0.6 | 7000 | — | vịt cỏ: a light brown field duck, 0.47 m |
 
-### `animals2` — animals2.glb.gz, 756.1 kB (19 assets)
+### `animals2` — animals2.glb.gz, 1403.7 kB (19 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `cow_yellow` | 0.6×1.2×1.7 | 2416 | — | bò vàng: small tan Vietnamese cattle with a low hump and short horns, ~1.1 m at the withers, 1.9 m long |
-| `cow_calf` | 0.3×0.6×1.0 | 2102 | — | bê: a yellow calf, ~0.65 m at the withers |
-| `buffalo_calf` | 0.5×0.8×1.4 | 2102 | — | nghé: a grey buffalo calf with horn buds, ~0.8 m at the withers |
-| `buffalo_graze` | 1.1×1.6×3.0 | 2590 | — | trâu gặm cỏ: a buffalo with its head down grazing, ~2.4 m |
-| `buffalo_rider` | 1.1×2.0×3.0 | 2716 | — | cưỡi trâu: the grazing buffalo with a small boy sitting on its back; a child in a yellow shirt and nón lá |
-| `goat` | 0.3×0.8×0.8 | 2012 | — | dê núi: black-and-brown highland goat with swept horns and a beard, ~0.65 m |
-| `goat_herd` | 1.9×0.8×2.1 | 1604 | — | đàn dê: 5 goats (black, brown, tan, white, a kid) on one 2.4 m base |
-| `pig` | 0.4×0.5×1.0 | 2128 | — | lợn: a pinkish-grey pig with floppy ears and a curly tail, ~0.6 m tall, 1.1 m long |
-| `pig_black` | 0.3×0.5×0.8 | 2090 | — | lợn đen / lợn mán: a smaller black highland pig with a bristly back, ~0.5 m |
 | `piglets` | 0.9×0.2×1.0 | 2898 | — | lợn con: a group of 4 piglets (pink, pink, spotted, black), 1.2 m base |
-| `chicken_flock` | 1.2×0.6×0.8 | 2264 | — | gà mẹ con: a hen with 5 chicks and a rooster, 1.4 m base |
-| `duck_flock` | 2.8×0.6×2.6 | 2502 | — | đàn vịt: 9 ducks (white and brown) in a loose V, as herded on the Red River / Mekong, ~3 m long |
-| `duck_herder` | 1.2×3.0×0.8 | 648 | A+B | người chăn vịt: a man in a nón lá with a 3 m bamboo pole and a red cloth, behind the flock; paint A = shirt, B = trousers |
-| `dog_yellow` | 0.2×0.5×0.7 | 1986 | — | chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m |
-| `dog_black` | 0.2×0.5×0.7 | 1986 | — | chó đen: a black village dog with a lighter muzzle, ~0.55 m |
-| `cat` | 0.3×0.4×0.3 | 2034 | — | mèo mướp: an orange-brown tabby cat sitting with a curled tail, ~0.3 m |
-| `cat_lying` | 0.2×0.2×0.5 | 1984 | — | mèo nằm: an orange-brown tabby cat lying with its head on its paws, ~0.45 m long |
+| `duck_herder` | 1.1×3.0×0.5 | 2384 | A | người chăn vịt: a man in a nón lá with a 3 m bamboo pole and a red cloth, behind the flock; paint A = shirt, B = trousers |
 | `horse` | 0.5×1.6×2.0 | 2374 | — | ngựa: small northern highland horse, bay-brown with black mane and tail, saddle-less, ~1.3 m at the withers |
 | `horse_rider` | 0.8×2.3×2.0 | 2592 | — | ngựa Bắc Hà: the horse with a man in a nón lá riding astride on a red saddle cloth |
+| `dog_yellow` | 0.2×0.7×0.8 | 7999 | — | chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m |
+| `dog_black` | 0.3×0.7×0.8 | 7999 | — | chó đen: a black village dog with a lighter muzzle, ~0.55 m |
+| `buffalo_calf` | 0.5×1.0×1.4 | 7000 | — | nghé: a grey-brown buffalo calf, ~0.9 m at the withers |
+| `buffalo_graze` | 1.1×1.5×2.5 | 8999 | — | trâu gặm cỏ: a buffalo with its head down grazing, ~2.4 m |
+| `cow_calf` | 0.5×0.9×1.1 | 6999 | — | bê: a yellow calf, 0.8 m at the withers |
+| `pig` | 0.3×0.8×1.1 | 7000 | — | lợn trắng: a pink-white farm pig, 1.15 m long |
+| `cow_yellow` | 0.5×1.2×1.9 | 7999 | — | bò vàng: the small yellow-brown Vietnamese cow, 1.2 m at the hump, 1.85 m long |
+| `goat` | 0.3×0.7×1.0 | 6000 | — | dê cỏ: a brown goat with a black back stripe and beard, ~0.6 m at the withers |
+| `cat` | 0.3×0.4×0.5 | 8999 | — | mèo mướp: a grey-brown tabby sitting with its tail round it, 0.4 m high |
+| `cat_lying` | 0.2×0.3×0.7 | 9000 | — | mèo nằm: a grey-brown tabby lying with its paws ahead, 0.7 m with the tail |
+| `buffalo_rider` | 1.2×2.4×2.9 | 8000 | — | cưỡi trâu: a small boy in a brown shirt and nón lá on a grey buffalo |
+| `pig_black` | 0.3×0.6×0.9 | 7000 | — | lợn đen (ỉ / Mường Khương type): a black pig with white feet, 0.9 m long |
+| `goat_herd` | 1.7×0.7×2.4 | 8800 | — | đàn dê cỏ: four goats and a kid in brown, black and pale coats |
+| `chicken_flock` | 1.1×0.6×0.8 | 7203 | — | gà mẹ con: a hen with five chicks and a rooster |
+| `duck_flock` | 2.8×0.5×2.7 | 9900 | — | đàn vịt cỏ: nine ducks, brown and white, in a loose V, ~2.7 m |
 
 ### `boats` — boats.glb.gz, 241.8 kB (5 assets)
 
@@ -197,13 +197,13 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `cover_weed_clump` | 0.5×0.3×0.5 | 16 | — | cỏ dại lá rộng: a low F_broadleaf weed F_clump ~0.3 m tall, ~0.5 m across |
 | `cover_reed_clump` | 0.9×1.4×1.0 | 18 | — | lau sậy / cói: a reed and sedge F_clump at a wet edge ~1.3 m tall with plumes, ~0.8 m across |
 
-### `culture-home` — culture-home.glb.gz, 513.7 kB (7 assets)
+### `culture-home` — culture-home.glb.gz, 528.0 kB (7 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `quat` | 0.3×0.4×0.0 | 304 | A | quạt nan: a round hand fan of split bamboo ribs fanned from a bamboo handle and covered with paper (paint A), ~0.42 m long; origin at the handle's end, the face upright along +y |
 | `long_den` | 0.5×1.4×0.1 | 512 | A+B | đèn ông sao: the Trung thu five-pointed star lantern of a bamboo frame covered in red cellophane (paint A), 0.5 m across, with paper tassels at two points and a candle inside, carried on a 0.9 m bamboo stick; origin at the stick's foot |
-| `cay_dao` | 0.6×1.6×0.9 | 5690 | A | cây đào Tết: a peach-blossom branch tree ~1.8 m in a glazed pot, bare dark branches with pink blossom clusters (paint A, so bích đào / phai / bạch are paints) and a few young leaves |
+| `cay_dao` | 0.6×1.6×0.8 | 3770 | A | cây đào Tết: a peach-blossom branch tree ~1.8 m in a glazed pot, bare dark branches with pink blossom clusters (paint A, so bích đào / phai / bạch are paints) and a few young leaves |
 | `cau_doi` | 1.2×1.6×0.0 | 184 | — | câu đối: a pair of vertical lacquered red boards with gilt borders, 1.6 x 0.26 m, hung 0.9 m apart either side of an altar or a door (blank: the kit carries no characters); origin on the floor between them, boards facing +z, against a wall at z = 0 |
 | `ban_tho` | 2.1×2.6×0.7 | 2302 | — | bàn thờ gia tiên: a carved dark wood altar 1.53 x 0.61 m (a Lỗ Ban size), its top at 1.27 m on a stepped base, with a bronze incense bowl (bát hương), two candlesticks, a five-fruit tray (mâm ngũ quả), vases of flowers, cups and a framed board behind (blank), a blank câu đối pair either side; faces +z, back at z = -0.31 |
 | `co` | 1.3×4.0×0.1 | 220 | — | cờ đỏ sao vàng on a 4 m pole (household / street flag): a 1.2 x 0.8 m red field (width 2/3 of the length) with a centred yellow five-pointed star whose points lie 1/5 of the length from its centre, slightly waved; origin at the pole foot, the flag flying toward +x |
@@ -586,7 +586,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `co_floor` | 4.0×4.2×0.8 | 456 | A | colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade |
 | `co_cornice` | 4.0×1.3×0.6 | 796 | A | colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade |
 
-### `nature` — nature.glb.gz, 1883.8 kB (55 assets)
+### `nature` — nature.glb.gz, 1956.4 kB (55 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -603,15 +603,15 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `blossom_tree` | 5.3×6.6×5.4 | 1088 | A | hoa: spreading flowering tree (đào, mai, phượng, bằng lăng…) with gnarled branches & dense blossom; ~6 m; paint A = blossom |
 | `banana_plant` | 5.7×3.7×5.3 | 478 | — | chuối (Musa): a F_clump of a fruiting pseudostem ~3 m with 7 broad torn leaves to 2.5 m and a hanging bunch, plus a sucker; ~4.5 m |
 | `sugarcane_clump` | 2.7×3.9×3.0 | 996 | — | mía (Saccharum): dense clump of jointed green-gold canes with arching leaf blades & silvery plumes, ~3.6 m |
-| `pagoda_gate_hall` | 11.6×7.4×9.7 | 7980 | — | chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m |
-| `pagoda_small` | 6.1×5.0×5.0 | 3136 | — | a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m |
-| `khmer_vihara` | 9.4×9.1×7.0 | 6040 | — | chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m |
+| `pagoda_gate_hall` | 11.6×7.4×9.7 | 8492 | — | chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m |
+| `pagoda_small` | 6.1×5.0×5.0 | 3456 | — | a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m |
+| `khmer_vihara` | 9.4×9.1×7.0 | 6488 | — | chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m |
 | `cham_tower` | 6.2×16.0×8.1 | 3436 | — | tháp Chăm: a kalan of three tapering brick storeys with blind niches, a lotus-bud crown and a doorway porch, ~16 m |
-| `dinh_hall` | 11.7×6.6×7.7 | 5112 | — | đình làng: a wide low communal house on stilted wood columns, a huge roof with curled ridge ends, ~8 m |
-| `temple_hall` | 7.2×7.1×7.8 | 4750 | — | đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m |
-| `shrine_small` | 3.5×3.6×3.4 | 2736 | — | miếu / am: a tiny shrine on a stone plinth with a curved tiled roof and an offering step, ~3 m |
-| `family_hall` | 8.4×5.5×5.6 | 3354 | — | nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m |
-| `assembly_hall` | 8.4×7.4×6.5 | 5166 | — | hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m |
+| `dinh_hall` | 11.7×6.6×7.7 | 5496 | — | đình làng: a wide low communal house on stilted wood columns, a huge roof with curled ridge ends, ~8 m |
+| `temple_hall` | 7.2×7.1×7.8 | 5390 | — | đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m |
+| `shrine_small` | 3.5×3.6×3.4 | 3056 | — | miếu / am: a tiny shrine on a stone plinth with a curved tiled roof and an offering step, ~3 m |
+| `family_hall` | 8.4×5.5×5.6 | 3570 | — | nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m |
+| `assembly_hall` | 8.4×7.4×6.5 | 5806 | — | hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m |
 | `church_parish` | 4.9×10.7×9.9 | 4148 | — | nhà thờ giáo xứ: a long nave with a front gable, a square bell tower and spire, rose window, cross, ~14 m |
 | `church_small` | 3.4×6.6×6.6 | 3558 | — | a small parish chapel: one nave, a bell tower with a short spire, ~8 m |
 | `caodai_temple` | 7.4×11.6×4.8 | 3924 | — | Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m |
@@ -620,9 +620,9 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `lighthouse` | 3.6×18.2×4.0 | 3764 | — | hải đăng: a tapering white tower with two red bands, a gallery and a glazed lantern under a red cap, ~18 m; lights.beam = the lantern |
 | `waterfall` | 8.3×5.5×6.8 | 846 | — | thác nước: a stratified mossy rock cliff with cascading water ribs, deep turquoise pool and mist, ~7 m |
 | `martyrs_cemetery` | 9.2×4.9×8.2 | 3180 | — | nghĩa trang liệt sĩ: a gate, a tall obelisk and rows of white headstones, ~8 m wide |
-| `royal_tomb` | 8.8×4.9×8.6 | 3286 | — | lăng vua: a walled court with a stele pavilion, two mandarin statues and stone horses on a stone terrace, ~6 m |
+| `royal_tomb` | 8.8×4.9×8.6 | 3526 | — | lăng vua: a walled court with a stele pavilion, two mandarin statues and stone horses on a stone terrace, ~6 m |
 | `flag_tower` | 5.4×19.8×5.2 | 4164 | — | cột cờ: a three-step base, a tapering octagonal shaft in three stages and the red flag with a yellow star, ~24 m |
-| `old_house` | 7.4×5.1×5.4 | 3236 | — | nhà cổ: a raised wooden house with a hipped tiled roof, columns and carved doors, ~6 m (not in the plan, needed by the 2D old_house sprite) |
+| `old_house` | 7.4×5.1×5.4 | 3556 | — | nhà cổ: a raised wooden house with a hipped tiled roof, columns and carved doors, ~6 m (not in the plan, needed by the 2D old_house sprite) |
 | `workbench` | 2.0×1.0×1.3 | 676 | — | bàn thợ mộc: laminated hardwood workbench with mortised trestle legs, wood vise, plane, chisel & stacked planks, ~2 m |
 | `basket_pile` | 1.9×0.8×1.5 | 882 | — | đống thúng sọt: woven bamboo baskets with rolled rims & stacked bamboo strips, ~1 m |
 | `drying_rack` | 2.5×2.1×0.8 | 776 | — | giàn phơi: lashed bamboo A-frame drying rack with hanging rice-paper/noodle sheets, ~2 m |
@@ -646,90 +646,90 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `sign_ql` | 0.7×2.9×0.3 | 532 | — | biển số hiệu quốc lộ (QL): blue shield with white rim on striped post, ~2.9 m |
 | `sign_post_plate` | 1.1×2.7×0.2 | 172 | — | a long urban street-name board 1.0 x 0.34 m on double post, plates.face = text slot |
 
-### `nhaong` — nhaong.glb.gz, 64.1 kB (8 assets)
+### `nhaong` — nhaong.glb.gz, 90.6 kB (8 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `no_shop` | 4.0×3.6×2.6 | 540 | A+B | ground floor shop front 4 × 3.6 m: paint A = facade, paint B = awning and sign |
 | `no_floor` | 4.0×3.3×0.4 | 716 | A | upper floor 4 × 3.3 m with two shuttered windows; paint A = facade |
-| `no_floor_balcony` | 4.0×3.3×1.4 | 696 | A | upper floor with a balcony, railing, plants and laundry; paint A = facade |
-| `no_floor_cage` | 4.0×3.3×1.1 | 576 | A | upper floor with an iron window cage (chuồng cọp) and plants; paint A = facade |
+| `no_floor_balcony` | 4.0×3.3×1.4 | 928 | A | upper floor with a balcony, railing, plants and laundry; paint A = facade |
+| `no_floor_cage` | 4.0×3.3×1.1 | 788 | A | upper floor with an iron window cage (chuồng cọp) and plants; paint A = facade |
 | `no_roof_flat` | 4.0×2.5×4.1 | 188 | A | flat roof 4 × 4 m (scale to the footprint): parapet and a stair hut; paint A = walls |
 | `no_roof_ton` | 4.4×2.9×4.3 | 372 | A+B | corrugated tôn shed on the roof (4 × 4 m); paint A = posts, paint B = sheets |
 | `no_roof_ngoi` | 4.5×1.8×4.7 | 140 | A | clay-tile gable roof, ridge along x (4 × 4 m); paint A = gable walls |
-| `no_roof_terrace` | 4.0×2.8×4.0 | 894 | A | roof terrace 4 × 4 m: parapet, pergola and potted plants; paint A = walls |
+| `no_roof_terrace` | 4.0×2.7×4.0 | 1338 | A | roof terrace 4 × 4 m: parapet, pergola and potted plants; paint A = walls |
 
-### `people` — people.glb.gz, 73.0 kB (8 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `walker_base` | 0.5×1.7×0.3 | 478 | A+B | paint A = top, paint B = trousers |
-| `walker_nonla` | 0.6×1.9×0.6 | 792 | A+B | nón lá; paint A = top, paint B = trousers |
-| `walker_aodai` | 0.5×1.7×0.3 | 658 | A | áo dài with front/back panels; paint A = the dress; white trousers |
-| `walker_aobaba` | 0.5×1.7×0.4 | 710 | A+B | áo bà ba and a khăn rằn scarf; paint A = top, paint B = trousers |
-| `walker_school` | 0.4×1.5×0.4 | 504 | A | school uniform: white shirt, navy trousers, red scarf, a backpack (paint A) |
-| `walker_office` | 0.6×1.7×0.4 | 578 | A+B | office: paint A = shirt, paint B = trousers; a tie and a briefcase |
-| `walker_hivis` | 0.5×1.7×0.3 | 680 | A+B | worker: hi-vis vest, hard hat; paint A = shirt, paint B = trousers |
-| `walker_elderly` | 0.5×1.6×0.4 | 590 | A+B | elderly, stooped with a cane; paint A = top, paint B = trousers |
-
-### `people2` — people2.glb.gz, 307.7 kB (38 assets)
+### `people` — people.glb.gz, 271.9 kB (8 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `walker_child` | 0.5×1.2×0.5 | 508 | A+B | trẻ con: child ≈1.2 m playing with a ball, one arm up; paint A = T-shirt, paint B = shorts |
-| `walker_child_girl` | 0.4×1.2×0.3 | 588 | A+B | bé gái: girl ≈1.15 m in a dress, pigtails; paint A = dress top, paint B = skirt |
-| `walker_teen` | 0.5×1.6×0.8 | 472 | A+B | thiếu niên: teen in a T-shirt and jeans, backpack, looking at a phone; paint A = T-shirt, paint B = jeans |
-| `walker_old_man` | 0.5×1.6×0.4 | 540 | A+B | ông cụ: old man, white áo, mũ cối pith helmet, slight stoop; paint A = áo (white usual), paint B = trousers |
-| `walker_heavy` | 0.5×1.7×0.3 | 464 | A+B | người to béo: stocky man in a polo shirt; paint A = polo, paint B = trousers |
-| `walker_mother_baby` | 0.5×1.7×0.6 | 728 | A+B | mẹ bế con: woman carrying a baby on her hip; paint A = her top, paint B = trousers |
-| `walker_pyjama` | 0.4×1.7×0.3 | 674 | A+B | bộ đồ bộ: woman in a matching flowered pyjama-style set, flip-flops; paint A = the set, paint B = the flower print |
-| `walker_sunjacket` | 0.5×1.7×0.4 | 578 | A+B | áo chống nắng: long hooded sun jacket to the knees, face mask, bucket hat; paint A = jacket, paint B = trousers |
-| `walker_shorts` | 0.5×1.7×0.3 | 440 | A+B | đàn ông quần đùi: man in a T-shirt, shorts and flip-flops; paint A = T-shirt, paint B = shorts |
-| `walker_sporty` | 0.6×1.7×0.8 | 476 | A+B | tập thể dục: morning exerciser in a tracksuit, white stripes and sneakers, arms swinging; paint A = jacket, paint B = trousers |
-| `walker_student_aodai` | 0.6×1.8×0.9 | 560 | A | nữ sinh áo dài: schoolgirl in a white áo dài and nón lá holding books (Huế / central); paint A = the books |
-| `walker_raincoat` | 0.9×1.7×0.9 | 502 | A+B | áo mưa cánh dơi: bright 'bat-wing' plastic rain poncho with hood; paint A = the poncho, paint B = trousers |
-| `walker_umbrella` | 1.1×2.1×1.1 | 454 | A+B | che ô: walker under an umbrella (≈1 m canopy); paint A = umbrella, paint B = clothes |
-| `walker_winter` | 0.6×1.8×0.4 | 588 | A+B | áo phao mùa đông: northern-winter padded jacket, scarf and beanie; paint A = jacket, paint B = scarf and beanie |
-| `walker_coat_wool` | 0.5×1.6×0.4 | 494 | A+B | áo khoác dạ: older Hà Nội man in a long wool coat and beret; paint A = coat (camel / grey), paint B = trousers |
-| `walker_fisherman` | 0.6×1.8×0.7 | 616 | A+B | ngư dân: fisherman, rolled trousers, barefoot, nón lá, cast net over the shoulder; paint A = top, paint B = trousers |
-| `walker_farmer_hoe` | 0.6×1.8×1.3 | 528 | A+B | nông dân vác cuốc: farmer with a hoe on the shoulder, nón lá, rolled trousers; paint A = top, paint B = trousers |
-| `walker_lottery` | 0.4×1.6×0.7 | 534 | A+B | bán vé số: lottery-ticket seller holding the ticket board in front, bucket hat; paint A = top, paint B = trousers |
-| `walker_xeom_driver` | 0.6×1.7×0.4 | 556 | A+B | xe ôm: motorbike-taxi driver standing by, half-shell helmet and jacket; paint A = jacket, paint B = helmet |
-| `walker_vendor_basket` | 0.8×1.9×0.7 | 712 | A+B | bán rong: woman vendor, nón lá, a flat mẹt basket of fruit on her hip; paint A = top, paint B = trousers |
-| `walker_porter` | 1.0×1.7×0.4 | 508 | A+B | cửu vạn: market porter with a big sack on the shoulder, cap; paint A = top, paint B = trousers |
-| `walker_guard` | 0.5×1.7×0.3 | 516 | A+B | bảo vệ: security guard, plain uniform shirt, belt and peaked cap, no insignia; paint A = shirt, paint B = trousers and cap |
-| `walker_monk` | 0.5×1.6×0.4 | 562 | — | nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag |
-| `walker_monk_khmer` | 0.4×1.6×0.7 | 580 | — | sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl |
-| `walker_construction` | 0.7×1.8×0.6 | 652 | A+B | thợ hồ: construction worker, nón lá over a face scarf, gloves, a mortar bucket; paint A = top, paint B = trousers |
-| `walker_tourist` | 0.5×1.7×0.6 | 538 | A+B | khách du lịch ba lô: backpacker, big trekking pack, sun hat, shorts; paint A = T-shirt, paint B = backpack |
-| `walker_school_ao_trang` | 0.5×1.6×0.4 | 518 | A | nữ sinh áo trắng: high-school girl in a white áo dài and white trousers, school bag on the shoulder; paint A = the bag |
-| `walker_school_boy` | 0.4×1.3×0.4 | 442 | A | học sinh tiểu học: primary schoolboy, white shirt, blue trousers, red scarf, backpack; paint A = backpack |
-| `walker_buffalo_herder` | 0.5×1.5×1.2 | 512 | A+B | trẻ chăn trâu: boy with a switch and nón lá who walks beside a buffalo; paint A = top, paint B = shorts |
-| `walker_hmong_f` | 0.5×1.6×0.5 | 760 | — | H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring |
-| `walker_hmong_m` | 0.5×1.7×0.3 | 556 | — | H'Mông Đen man (Sa Pa): near-black indigo hemp jacket with an embroidered collar and silver buttons, loose trousers |
-| `walker_dao_f` | 0.5×1.7×0.4 | 760 | — | Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin |
-| `walker_dao_m` | 0.5×1.7×0.3 | 524 | — | Dao Đỏ man: wound black-indigo head cloth, short indigo jacket with a red strip on the left and silver buttons, dark trousers |
-| `walker_thai_f` | 0.4×1.6×0.4 | 594 | — | Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends |
-| `walker_tay_f` | 0.4×1.6×0.4 | 538 | — | Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace |
-| `walker_ede_f` | 0.5×1.7×0.4 | 852 | — | Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel |
+| `walker_base` | 0.6×1.7×0.9 | 2299 | A | paint A = top, paint B = trousers |
+| `walker_nonla` | 0.6×1.7×0.9 | 2298 | A | nón lá; paint A = top, paint B = trousers |
+| `walker_aodai` | 0.5×1.6×1.0 | 2297 | A | áo dài with front/back panels; paint A = the dress; white trousers |
+| `walker_aobaba` | 0.5×1.6×0.8 | 2297 | A | áo bà ba and a khăn rằn scarf; paint A = top, paint B = trousers |
+| `walker_school` | 0.4×1.2×0.6 | 1800 | — | school uniform: white shirt, navy trousers, red scarf, a backpack (paint A) |
+| `walker_office` | 0.6×1.7×0.9 | 2299 | A | office: paint A = shirt, paint B = trousers; a tie and a briefcase |
+| `walker_hivis` | 0.6×1.6×0.9 | 2300 | A | worker: hi-vis vest, hard hat; paint A = shirt, paint B = trousers |
+| `walker_elderly` | 0.5×1.5×0.7 | 1850 | A | elderly, stooped with a cane; paint A = top, paint B = trousers |
+
+### `people2` — people2.glb.gz, 1299.6 kB (38 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `walker_child` | 0.5×1.3×0.5 | 2546 | A | trẻ con: child ≈1.2 m playing with a ball, one arm up; paint A = T-shirt, paint B = shorts |
+| `walker_child_girl` | 0.4×1.2×0.6 | 2299 | A | bé gái: girl ≈1.15 m in a flowered bộ đồ bộ; paint A = the set |
+| `walker_teen` | 0.5×1.6×0.6 | 1855 | A | thiếu niên: teen in a T-shirt and jeans, backpack, looking at a phone; paint A = T-shirt, paint B = jeans |
+| `walker_old_man` | 0.6×1.6×0.7 | 2299 | A | ông cụ: old man, white áo, mũ cối pith helmet, slight stoop; paint A = áo (white usual), paint B = trousers |
+| `walker_heavy` | 0.7×1.7×1.1 | 2299 | A | người to béo: stocky man in a polo shirt; paint A = polo, paint B = trousers |
+| `walker_mother_baby` | 0.5×1.6×0.5 | 3797 | A | mẹ bế con: woman carrying a baby on her hip; paint A = her top, paint B = trousers |
+| `walker_pyjama` | 0.5×1.6×0.8 | 2298 | A | bộ đồ bộ: woman in a matching flowered pyjama-style set, flip-flops; paint A = the set, paint B = the flower print |
+| `walker_sunjacket` | 0.6×1.6×0.6 | 2299 | A | áo chống nắng: long hooded sun jacket to the knees, face mask, bucket hat; paint A = jacket, paint B = trousers |
+| `walker_shorts` | 0.6×1.7×0.9 | 2298 | A | đàn ông quần đùi: man in a T-shirt, shorts and flip-flops; paint A = T-shirt, paint B = shorts |
+| `walker_sporty` | 0.5×1.6×0.7 | 2298 | A | tập thể dục: morning exerciser in a tracksuit, white stripes and sneakers, arms swinging; paint A = jacket, paint B = trousers |
+| `walker_student_aodai` | 0.5×1.6×1.0 | 2298 | — | nữ sinh áo dài: schoolgirl in a white áo dài and nón lá holding books (Huế / central); paint A = the books |
+| `walker_raincoat` | 0.6×1.6×0.9 | 2300 | A | áo mưa cánh dơi: bright 'bat-wing' plastic rain poncho with hood; paint A = the poncho, paint B = trousers |
+| `walker_umbrella` | 1.1×2.2×1.1 | 2515 | A+B | che ô: walker under an umbrella (≈1 m canopy); paint A = umbrella, paint B = clothes |
+| `walker_winter` | 0.6×1.7×0.9 | 2299 | A | áo phao mùa đông: northern-winter padded jacket, scarf and beanie; paint A = jacket, paint B = scarf and beanie |
+| `walker_coat_wool` | 0.7×1.7×1.1 | 1800 | A | áo dạ: older Hà Nội man in a tailored wool jacket over a shirt and tie, grey hair; paint A = jacket |
+| `walker_fisherman` | 0.5×1.7×0.9 | 2298 | A | ngư dân: fisherman, rolled trousers, barefoot, nón lá, cast net over the shoulder; paint A = top, paint B = trousers |
+| `walker_farmer_hoe` | 0.6×1.7×1.4 | 2381 | A | nông dân vác cuốc: farmer with a hoe on the shoulder, nón lá, rolled trousers; paint A = top, paint B = trousers |
+| `walker_lottery` | 0.6×1.6×0.9 | 2619 | A | bán vé số: lottery-ticket seller holding the ticket board in front, bucket hat; paint A = top, paint B = trousers |
+| `walker_xeom_driver` | 0.6×1.6×0.9 | 2299 | A | xe ôm: motorbike-taxi driver standing by, half-shell helmet and jacket; paint A = jacket, paint B = helmet |
+| `walker_vendor_basket` | 0.8×1.6×0.8 | 4838 | A | bán rong: woman vendor, nón lá, a flat mẹt basket of fruit on her hip; paint A = top, paint B = trousers |
+| `walker_porter` | 0.6×1.6×0.9 | 1799 | A | cửu vạn: market porter with a big sack on the shoulder, cap; paint A = top, paint B = trousers |
+| `walker_guard` | 0.6×1.7×0.9 | 2300 | A | bảo vệ: security guard, plain uniform shirt, belt and peaked cap, no insignia; paint A = shirt, paint B = trousers and cap |
+| `walker_monk` | 0.7×1.7×0.7 | 1800 | — | nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag |
+| `walker_monk_khmer` | 0.6×1.7×0.6 | 1800 | — | sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl |
+| `walker_construction` | 0.7×1.7×0.9 | 2557 | A | thợ hồ: construction worker, nón lá over a face scarf, gloves, a mortar bucket; paint A = top, paint B = trousers |
+| `walker_tourist` | 0.6×1.7×0.9 | 2611 | A+B | khách du lịch ba lô: backpacker, big trekking pack, sun hat, shorts; paint A = T-shirt, paint B = backpack |
+| `walker_school_ao_trang` | 0.6×1.6×1.0 | 2390 | A | nữ sinh áo trắng: high-school girl in a white áo dài and white trousers, school bag on the shoulder; paint A = the bag |
+| `walker_school_boy` | 0.5×1.4×0.7 | 2300 | — | học sinh tiểu học: primary schoolboy, white shirt, blue trousers, red scarf, backpack; paint A = backpack |
+| `walker_buffalo_herder` | 0.5×1.4×1.4 | 2325 | A | trẻ chăn trâu: boy with a switch and nón lá who walks beside a buffalo; paint A = top, paint B = shorts |
+| `walker_hmong_f` | 0.6×1.6×0.7 | 1781 | — | H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring |
+| `walker_hmong_m` | 0.6×1.6×0.9 | 1800 | — | H'Mông Đen man (Sa Pa): near-black indigo hemp jacket with an embroidered collar and silver buttons, loose trousers |
+| `walker_dao_f` | 0.6×1.6×0.5 | 1785 | — | Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin |
+| `walker_dao_m` | 0.6×1.6×0.9 | 1799 | — | Dao Đỏ man: wound black-indigo head cloth, short indigo jacket with a red strip on the left and silver buttons, dark trousers |
+| `walker_thai_f` | 0.6×1.6×0.7 | 1790 | — | Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends |
+| `walker_tay_f` | 0.6×1.6×0.5 | 1800 | — | Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace |
+| `walker_ede_f` | 0.6×1.6×0.7 | 2287 | — | Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel |
 | `walker_giarai_f` | 0.5×1.7×0.4 | 772 | — | Gia Rai woman: indigo wrapped skirt with a patterned hem border and tasselled waistband, fitted blouse with one embroidered sleeve |
-| `walker_cham_f` | 0.5×1.7×0.4 | 510 | A | Chăm woman: long closed áo dài (paint A) over a dark skirt, headscarf; paint A = the dress |
+| `walker_cham_f` | 0.6×1.6×0.6 | 1783 | A | Chăm woman: long closed áo dài (paint A) over a dark skirt, headscarf; paint A = the dress |
 
-### `props` — props.glb.gz, 149.9 kB (17 assets)
+### `props` — props.glb.gz, 259.8 kB (17 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `moto_park_scooter` | 0.8×1.3×1.8 | 896 | A | a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body |
-| `moto_park_underbone` | 0.8×1.2×1.9 | 920 | A | a parked xe số, no rider; paint A = body |
+| `moto_park_scooter` | 0.7×1.2×1.9 | 3543 | A | a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body |
+| `moto_park_underbone` | 0.8×1.2×1.9 | 3538 | A | a parked xe số, no rider; paint A = body |
 | `pole_transformer` | 2.2×10.0×1.1 | 2292 | — | concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, cable coils & meter box |
 | `street_lamp` | 0.4×7.5×2.4 | 436 | — | street lamp: bolted galvanized fluted column + sweeping arm + finned luminaire housing + diffuser glass (head at z≈1.9, y≈7.3) |
 | `stall_cart` | 1.8×2.1×1.2 | 1976 | A | xe bánh mì: a wooden street cart on two bicycle wheels with a glass case of baguettes and fillings, a charcoal grill, a cutting board and a canvas awning on poles; paint A = awning |
 | `stool_plastic` | 0.3×0.3×0.3 | 268 | A | ghế nhựa lùn: the low plastic stool of street eateries, 0.27 m high, rounded-square seat with a hand hole on four flared legs and a stacking ring; paint A |
 | `table_plastic` | 0.6×0.5×0.6 | 344 | A | bàn nhựa thấp: a low square plastic table, 0.47 m, ribbed top with a rim, four square legs and a low rail; paint A |
 | `stools_set` | 1.5×0.8×1.4 | 1846 | A+B | a low plastic table (paint A) with four low stools (paint B), two glasses of trà đá, a chopstick tube and a sauce bottle |
-| `pot_plant` | 0.7×1.2×0.9 | 482 | A | a glazed pot (paint A) with potting soil, upright canes and a leafy plant |
-| `pot_tall` | 1.2×2.2×1.1 | 540 | A | a tall fluted planter with a clipped ornamental bonsai tree (cây cảnh); paint A = pot |
-| `planter_box` | 1.0×0.5×0.3 | 592 | — | a brick planter box with coping rim, soil and flowering shrubs |
+| `pot_plant` | 0.8×1.2×0.9 | 618 | A | a glazed pot (paint A) with potting soil, upright canes and a leafy plant |
+| `pot_tall` | 1.3×2.3×1.1 | 696 | A | a tall fluted planter with a clipped ornamental bonsai tree (cây cảnh); paint A = pot |
+| `planter_box` | 1.0×0.5×0.4 | 776 | — | a brick planter box with coping rim, soil and flowering shrubs |
 | `sign_frame_v` | 0.7×2.6×0.4 | 128 | A | biển dọc: a vertical backlit signboard (paint A) in a dark steel box frame with mounting brackets; no text |
 | `sign_frame_h` | 3.6×1.1×0.4 | 308 | A+B | a horizontal shop fascia sign (paint A) in a framed box (paint B) with gooseneck lamps; no text |
 | `water_tank_h` | 1.6×1.6×0.9 | 724 | — | bồn inox: a horizontal stainless-steel water tank (modern inox trim) with stiffening ribs, manhole & galvanized cradle |
@@ -737,25 +737,25 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `antenna_tv` | 1.1×3.0×1.4 | 204 | — | a galvanized TV Yagi antenna on a clamped mast |
 | `antenna_dish` | 0.8×1.3×0.7 | 232 | — | a small parabolic satellite dish on a galvanized bracket with LNB horn |
 
-### `regional` — regional.glb.gz, 1258.4 kB (31 assets)
+### `regional` — regional.glb.gz, 1401.3 kB (31 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `house_stilt` | 11.2×7.9×8.3 | 5148 | A | nhà sàn Thái/Tày: stilt house ~10 x 7 m, floor 1.9 m up, woven bamboo walls, front balcony with rail, hip thatch roof, ladder; paint A = roof |
-| `house_stilt_long` | 24.9×6.8×8.9 | 9888 | A | nhà dài Ê Đê: long narrow stilt house ~24 x 6 m, floor 1.6 m, woven walls, front veranda + rail, low thatch gable roof with ridge, front stair; paint A = roof |
+| `house_stilt` | 11.2×7.9×8.3 | 5164 | A | nhà sàn Thái/Tày: stilt house ~10 x 7 m, floor 1.9 m up, woven bamboo walls, front balcony with rail, hip thatch roof, ladder; paint A = roof |
+| `house_stilt_long` | 24.9×6.8×8.9 | 9960 | A | nhà dài Ê Đê: long narrow stilt house ~24 x 6 m, floor 1.6 m, woven walls, front veranda + rail, low thatch gable roof with ridge, front stair; paint A = roof |
 | `house_rong` | 12.3×19.9×7.2 | 4012 | — | nhà rông Ba Na/Gia Rai: communal house on posts, floor 2.6 m, very tall steep 'axe-blade' thatch roof ~19 m, crossed ridge horns, high ladder, 8 x 5 m base |
-| `house_ruong` | 14.3×7.7×11.2 | 3440 | A | nhà rường Huế: timber house 12 x 8 m on a stone plinth, curved-ridge dark tiled roof with tile ribs, columns, porch, screen wall + pots; paint A = roof tile |
-| `house_phoco` | 13.2×8.0×10.5 | 5940 | A | Hội An phố cổ: row of three yellow joined shophouses 12.6 x 9 m, 1-2 storey, tiled roofs with tile ribs, shutters, wooden fronts, red lanterns; paint A = wall yellow |
-| `house_phoco_hn` | 4.6×10.3×13.3 | 2916 | A | Hà Nội phố cổ nhà ống: narrow 3-storey tube house 4 x 12 m, balconies with rails, shutters, tiled roof with ribs, shop front + blank sign; paint A = wall colour (ochre/pale yellow) |
-| `house_cap4` | 9.2×5.1×7.7 | 3108 | A+B | nhà cấp 4: single-storey brick house ~9 x 6 m, low gable roof (tôn/tile) with ridge cap, front porch, door, windows with shutters, small blank sign; paint A = wall, paint B = roof |
-| `house_tube_new` | 4.6×14.8×13.0 | 2936 | A+B | nhà ống mới: modern 4-storey tube house 4.5 x 12 m, balconies with rails, door + rolling shutter, windows, blank sign board, flat roof with water tank; paint A = facade, paint B = balcony/trim colour |
-| `house_mekong` | 8.3×5.9×9.5 | 3964 | — | nhà sàn Nam Bộ ven kênh: wooden house on stilts over the canal bank, nipa-palm roof with thick eave, veranda rail, small jetty, 7 x 5 m |
-| `house_hmong` | 12.6×4.5×8.7 | 3212 | A | nhà trình tường H'Mông (Hà Giang): low rammed-earth house 9 x 6 m, thick walls, small windows, yin-yang tile roof with tile ribs, stone fence; paint A = earth wall |
-| `house_stilt_muong` | 9.6×6.6×7.6 | 4128 | A | nhà sàn Mường (Hòa Bình): stilt house ~9 x 6 m, floor 1.8 m, woven walls, balcony rail, steep hipped roof with ribs, front stair; paint A = roof |
-| `house_trinh_tuong` | 10.6×5.3×7.8 | 2352 | A | nhà trình tường Hà Nhì (Y Tý, Lào Cai): rammed-earth house 9 x 6 m, thick earth walls with small windows, thick thatched hip roof; paint A = earth wall |
-| `house_ba_gian` | 10.2×5.0×11.4 | 2976 | A | nhà ba gian Bắc Bộ: 3-bay brick house 9 x 5.4 m, tile roof with ribs and ridge, red-brick sân gạch yard + low wall; paint A = wall |
-| `house_vuon_nambo` | 15.6×5.7×9.2 | 3640 | A | nhà vườn Nam Bộ: wooden house 10 x 7 m with hip tile roof (ribs) and front veranda with columns, among fruit trees; paint A = roof |
-| `house_floating` | 11.0×3.9×5.0 | 3624 | A | nhà nổi / nhà bè (Châu Đốc, Mekong): 7 x 5 m floating house on blue drums, tôn roof with ribs, deck + rail, fish cage beside it; paint A = roof |
+| `house_ruong` | 14.3×7.7×11.2 | 4508 | A | nhà rường Huế: timber house 12 x 8 m on a stone plinth, curved-ridge dark tiled roof with tile ribs, columns, porch, screen wall + pots; paint A = roof tile |
+| `house_phoco` | 13.2×8.0×10.5 | 6252 | A | Hội An phố cổ: row of three yellow joined shophouses 12.6 x 9 m, 1-2 storey, tiled roofs with tile ribs, shutters, wooden fronts, red lanterns; paint A = wall yellow |
+| `house_phoco_hn` | 4.6×10.3×13.3 | 3260 | A | Hà Nội phố cổ nhà ống: narrow 3-storey tube house 4 x 12 m, balconies with rails, shutters, tiled roof with ribs, shop front + blank sign; paint A = wall colour (ochre/pale yellow) |
+| `house_cap4` | 9.2×5.1×7.7 | 3436 | A+B | nhà cấp 4: single-storey brick house ~9 x 6 m, low gable roof (tôn/tile) with ridge cap, front porch, door, windows with shutters, small blank sign; paint A = wall, paint B = roof |
+| `house_tube_new` | 4.6×14.8×13.0 | 3296 | A+B | nhà ống mới: modern 4-storey tube house 4.5 x 12 m, balconies with rails, door + rolling shutter, windows, blank sign board, flat roof with water tank; paint A = facade, paint B = balcony/trim colour |
+| `house_mekong` | 8.3×5.9×9.5 | 4052 | — | nhà sàn Nam Bộ ven kênh: wooden house on stilts over the canal bank, nipa-palm roof with thick eave, veranda rail, small jetty, 7 x 5 m |
+| `house_hmong` | 12.6×4.5×8.7 | 3316 | A | nhà trình tường H'Mông (Hà Giang): low rammed-earth house 9 x 6 m, thick walls, small windows, yin-yang tile roof with tile ribs, stone fence; paint A = earth wall |
+| `house_stilt_muong` | 9.6×6.6×7.6 | 4144 | A | nhà sàn Mường (Hòa Bình): stilt house ~9 x 6 m, floor 1.8 m, woven walls, balcony rail, steep hipped roof with ribs, front stair; paint A = roof |
+| `house_trinh_tuong` | 10.6×5.3×7.8 | 2368 | A | nhà trình tường Hà Nhì (Y Tý, Lào Cai): rammed-earth house 9 x 6 m, thick earth walls with small windows, thick thatched hip roof; paint A = earth wall |
+| `house_ba_gian` | 10.2×5.0×11.4 | 3112 | A | nhà ba gian Bắc Bộ: 3-bay brick house 9 x 5.4 m, tile roof with ribs and ridge, red-brick sân gạch yard + low wall; paint A = wall |
+| `house_vuon_nambo` | 16.0×5.7×9.3 | 7312 | A | nhà vườn Nam Bộ: wooden house 10 x 7 m with hip tile roof (ribs) and front veranda with columns, among fruit trees; paint A = roof |
+| `house_floating` | 11.0×3.9×5.0 | 3712 | A | nhà nổi / nhà bè (Châu Đốc, Mekong): 7 x 5 m floating house on blue drums, tôn roof with ribs, deck + rail, fish cage beside it; paint A = roof |
 | `choi_vit` | 3.1×3.4×3.3 | 2156 | — | chòi canh vịt: small thatched hut 2.4 x 2 m on 4 stilts at the field edge, floor 1.2 m, short ladder |
 | `rap_cuoi` | 9.0×4.4×13.4 | 5540 | A+B | rạp cưới: framed wedding tent 8 x 12 m on galvanized trusses, coloured fabric roof (paint A) with white valance & column drapes (paint B), banquet tables, chairs and wedding stage |
 | `san_phoi_lua` | 8.2×1.9×8.2 | 668 | — | sân phơi lúa: 8 x 8 m concrete yard with brick kerb, golden rice raked in ridges, winnowing baskets & farmer with bamboo rake |
@@ -772,6 +772,17 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `fx_fire_a` | 1.9×1.3×2.0 | 556 | — | lửa A: burning field, 5 curling flame tongues over glowing embers and a burnt patch, ~1.5 m |
 | `fx_fire_b` | 1.7×1.7×1.8 | 516 | — | lửa B: forest fire, one tall column of flame ~2 m with a bent tip and 4 small tongues around, embers and char |
 | `fx_fire_c` | 3.2×0.8×1.2 | 572 | — | lửa C: stubble/grass fire, a low line of 7 small flickering flames ~0.9 m over a long burnt strip with embers |
+
+### `service` — service.glb.gz, 1096.3 kB (6 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `svc_clinic` | 14.6×9.3×15.2 | 13264 | — | trạm y tế phường: a two-storey health station 12.4 x 8 m, mint-green walls, two hipped wings of red tile either side of a glazed upper gallery, a round pediment with the red cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a blank name board, a bay for the ambulance; origin at the front door, the street toward +z |
+| `svc_police` | 10.7×9.4×11.7 | 11436 | — | trụ sở công an phường: a two-storey cream-ochre ward police post 9 x 6.6 m, green louvred shutters, an iron balcony, a curved pediment with a round red badge, a walkable duty hall behind a wide door, a brick forecourt, gate pillars under a blank red board, a flagpole; origin at the front door, the street toward +z |
+| `svc_pho` | 7.3×13.1×10.2 | 14306 | — | quán phở: a 6 x 7 m tube-house phở shop, three storeys, the ground floor open to the street under a white panel fascia and a rolled-up green shutter, a white-tiled counter with stock pots and a glass case at the front, wooden tables and benches, two low tables with plastic stools on the pavement; origin in the middle of the open front, the street toward +z |
+| `svc_repair` | 5.9×4.8×8.2 | 11142 | — | tiệm sửa xe: a one-storey motorbike repair shop 5.6 x 5.8 m, stained cream walls with block quoins, a wide open front under a long sign board, pale green room with an oil rack, tool board, compressor with its yellow hose, tyres, a steel work stand, a washing bay with a pump; origin in the middle of the open front, the street toward +z |
+| `svc_tailor` | 6.3×5.4×8.0 | 23054 | — | tiệm trang phục: a one-storey tailor's house of Hội An, 5.2 x 5.6 m, ochre walls, a dark timber front open to the street under a tiled roof and a folding awning, patterned floor tiles, jackets and áo dài on turned stands, a rail of garments, shelves of cloth, nón lá on strings, a treadle sewing machine; origin in the middle of the open front, the street toward +z |
+| `svc_cyclo` | 5.5×2.7×1.6 | 1492 | — | bến xích lô: a small stand on the pavement, 5.4 x 2 m: a steel shelter of green sheet on two posts with a bench of slats, a pole with the stand's board, a board of fares, a tea jar with glasses on a low table and two stools; the cycles wait in front; origin at its middle, the street toward +z |
 
 ### `ships` — ships.glb.gz, 315.6 kB (10 assets)
 
@@ -794,33 +805,33 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `traffic_light` | 0.5×3.3×0.6 | 836 | — | đèn tín hiệu giao thông: a three-aspect head (red over yellow over green) on a galvanized post with concrete plinth, target backplate, black housings & curved hooded visors, ~3.3 m; lights = the lens centres the run time lights by phase |
 
-### `street2` — street2.glb.gz, 836.2 kB (23 assets)
+### `street2` — street2.glb.gz, 1559.4 kB (23 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `stall_steamer` | 2.0×1.4×1.6 | 872 | A+B | quán vỉa hè: a big pot on a honeycomb-charcoal stove, a low table with bowls and plastic stools, the vendor in a nón lá on a stool, ~2 m; paint A = table and stools, paint B = vendor |
-| `stall_che` | 1.5×1.6×1.8 | 1110 | A+B | xe chè: a cart with three stepped rows of jars of coloured sweet soups (pandan, mung bean, red bean, coconut, taro, grass jelly...), an ice box and cups, the vendor behind, ~1.5 m; paint A = cart, B = vendor |
 | `stall_nuocmia` | 1.9×2.3×1.2 | 942 | A+B | xe nước mía: a sugarcane-juice cart with the cast-iron press and its 0.6 m flywheel, cane stalks leaning on it, peeled canes, glasses of juice, the vendor feeding a cane, ~1.6 m; paint A = cart, B = vendor |
-| `stall_coconut` | 2.2×1.6×1.9 | 1166 | B | xe dừa: a flat wooden hand cart piled with green coconuts and trimmed white ones, a chopping stump, the vendor with a machete raised, ~2 m; paint B = vendor (no paint A) |
-| `stall_fruit` | 1.4×1.3×1.4 | 1118 | A+B | sạp trái cây: a round woven tray on a folding stand with mangoes, dragon fruit and bananas, a basket of pomelos, the vendor in a nón lá on a stool, ~1.6 m; paint A = stool, B = vendor |
-| `stall_banhxeo` | 1.9×1.5×1.8 | 1142 | A+B | bánh xèo / bánh khọt: a long charcoal stove with four small pans of yellow crêpes, a basin of batter, a basket of greens, the vendor on a stool, a low table and two stools, ~2 m; paint A = table and stools, B = vendor |
-| `stall_bun` | 1.6×1.7×1.6 | 1074 | A+B | quán bún riêu / bún: a big broth pot (red-orange with crab foam) on a gas ring, a bench with a tray of noodles, a basket of herbs and bowls, the vendor with a ladle, two stools; paint A = stools, B = vendor |
-| `stall_grill` | 2.3×2.6×1.6 | 918 | A+B | thịt nướng / bánh tráng nướng: a charcoal grill trough with skewers and toasting rice paper over glowing coals, rising smoke, a tray of skewers, the vendor fanning on a stool, ~2 m; paint A = stool, B = vendor |
-| `stall_coffee` | 1.3×1.1×1.2 | 992 | A+B | cà phê vỉa hè: a low table with glasses under dripping phin filters, condensed milk can, red tea jug, sidewalk chalkboard, three stools and a seated customer, ~1.4 m; paint A = table and stools, B = customer's shirt |
 | `o_du_via_he` | 2.4×2.6×2.4 | 334 | A | ô dù vỉa hè: heavy-base sidewalk market/café parasol umbrella with steel mast, ribs & scalloped canopy; paint A = canopy |
 | `ban_tho_ong_dia` | 0.6×0.7×0.5 | 532 | — | bàn thờ ông Địa: miniature threshold floor shrine in timber, gilt trim, glazed incense bowl & offering tray |
 | `cart_flowers` | 1.4×1.6×1.7 | 1278 | A+B | xe hoa Hà Nội: a bicycle with a rack and side baskets loaded with bunches of flowers, the seller in a nón lá at the handlebar, ~1.8 m; paint A = bicycle frame, B = seller |
 | `stand_lottery` | 1.2×1.2×0.8 | 762 | A+B | bán vé số: a lottery seller's board on a folding stand with rows of tickets, the seller on a low stool holding a fan of tickets, ~1.2 m; paint A = stool, B = seller |
-| `barber_sidewalk` | 2.2×3.9×1.9 | 950 | A+B | cắt tóc vỉa hè: a mirror and a small shelf nailed to a street tree, one old chair, a customer under a white cape, the barber cutting with scissors, ~3 m (tree); paint A = chair, B = barber |
 | `shoeshine_kit` | 0.8×0.9×0.9 | 532 | A+B | đánh giày: a shoe-shine boy on a low stool with his wooden box (foot rest on top, tins and brushes), a customer's shoe in hand and a pair waiting, ~0.8 m; paint A = stool, B = boy's shirt |
 | `speaker_karaoke` | 1.4×1.6×1.3 | 784 | A+B | loa kéo karaoke: a trolley speaker with a lit woofer ring and LED strips, a singer with a microphone, a stool with drinks, ~1.6 m; paint A = stool, B = singer's shirt |
-| `moto_parking_row` | 5.4×2.3×2.6 | 1802 | A+B | bãi giữ xe: a row of six parked motorbikes in mixed paints under a tarp on four poles, the attendant on a stool with a ticket pad, ~5.4 x 2.4 m; paint A = tarp, B = attendant |
-| `repair_bike` | 2.6×1.1×1.6 | 918 | A+B | sửa xe / vá xe: a sidewalk repair spot: a motorbike on its stand, a tyre leaning (the vá xe sign), a foot pump, an open toolbox, a basin of water, the mechanic squatting at the rear wheel, ~2.4 m; paint A = toolbox, B = mechanic |
-| `xeom_queue` | 2.8×1.6×1.9 | 1830 | B | xe ôm: three motorbike-taxi drivers waiting at a corner, two astride their bikes, one sitting sideways, ~2.4 m; paint B = drivers' shirts (no paint A) |
-| `stall_tet_flowers` | 2.6×2.2×1.8 | 1498 | A+B | chợ hoa Tết: a stall of potted yellow chrysanthemums, kumquat trees hung with fruit, a peach-blossom branch in a tall pot, the seller beside them, ~2.4 m; paint A = pots, B = seller |
-| `vendor_ganh_fruit` | 0.8×1.6×2.1 | 1004 | B | gánh trái cây: a woman in a nón lá walking with a shoulder pole, round baskets of pomelos, mangoes and rambutans at both ends, ~1.8 m; paint B = her shirt (no paint A) |
-| `vendor_ganh_flowers` | 0.9×1.6×2.2 | 964 | B | gánh hoa: a woman in a nón lá walking with a shoulder pole, two baskets of upright flower bunches (roses, lilies, sunflowers, daisies), ~1.8 m; paint B = her shirt (no paint A) |
+| `xeom_queue` | 2.5×1.6×2.0 | 5655 | B | xe ôm: three motorbike-taxi drivers waiting at a corner, two astride their bikes, one sitting sideways, ~2.4 m; paint B = drivers' shirts (no paint A) |
+| `vendor_ganh_fruit` | 0.7×1.6×1.9 | 2799 | B | gánh trái cây: a woman in a nón lá walking with a shoulder pole, round baskets of pomelos, mangoes and rambutans at both ends, ~1.8 m; paint B = her shirt (no paint A) |
+| `vendor_ganh_flowers` | 0.9×1.6×2.2 | 2768 | B | gánh hoa: a woman in a nón lá walking with a shoulder pole, two baskets of upright flower bunches (roses, lilies, sunflowers, daisies), ~1.8 m; paint B = her shirt (no paint A) |
 | `stall_banhmi` | 1.8×1.9×1.0 | 14000 | — | xe bánh mì: glass-case stainless & wood bread cart with baguettes, fillings, condiment bottles, charcoal brazier & awning, vendor at the push handle, ~1.8 x 2.0 m; paint A = awning, paint B = vendor's shirt |
+| `stall_steamer` | 2.1×1.2×1.5 | 4356 | A+B | quán vỉa hè: a big pot on a honeycomb-charcoal stove, a low table with bowls and plastic stools, the vendor in a nón lá on a stool, ~2 m; paint A = table and stools, paint B = vendor |
+| `stall_che` | 1.5×1.6×1.9 | 7310 | A+B | xe chè: a cart with three stepped rows of jars of coloured sweet soups (pandan, mung bean, red bean, coconut, taro, grass jelly...), an ice box and cups, the vendor behind, ~1.5 m; paint A = cart, B = vendor |
+| `stall_coconut` | 2.3×1.6×1.9 | 6600 | B | xe dừa: a flat wooden hand cart piled with green coconuts and trimmed white ones, a chopping stump, the vendor with a machete raised, ~2 m; paint B = vendor (no paint A) |
+| `stall_fruit` | 1.6×1.2×1.7 | 8700 | A+B | sạp trái cây: a round woven tray on a folding stand with mangoes, dragon fruit and bananas, a basket of pomelos, the vendor in a nón lá on a stool, ~1.6 m; paint A = stool, B = vendor |
+| `stall_banhxeo` | 1.9×1.2×1.8 | 5232 | A+B | bánh xèo / bánh khọt: a long charcoal stove with four small pans of yellow crêpes, a basin of batter, a basket of greens, the vendor on a stool, a low table and two stools, ~2 m; paint A = table and stools, B = vendor |
+| `stall_bun` | 1.7×1.6×1.6 | 6372 | A+B | quán bún riêu / bún: a big broth pot (red-orange with crab foam) on a gas ring, a bench with a tray of noodles, a basket of herbs and bowls, the vendor with a ladle, two stools; paint A = stools, B = vendor |
+| `stall_grill` | 1.6×1.1×1.6 | 6466 | A+B | thịt nướng / bánh tráng nướng: a charcoal grill trough with skewers and toasting rice paper over glowing coals, rising smoke, a tray of skewers, the vendor fanning on a stool, ~2 m; paint A = stool, B = vendor |
+| `barber_sidewalk` | 2.6×2.4×2.2 | 2406 | A+B | cắt tóc vỉa hè: a mirror and a small shelf on a wooden frame under a parasol, one old chair, a customer under a white cape, the barber cutting with scissors, ~2.4 m; paint A = chair, B = barber |
+| `moto_parking_row` | 5.4×2.3×2.6 | 5930 | A+B | bãi giữ xe: a row of six parked motorbikes in mixed paints under a tarp on four poles, the attendant on a stool with a ticket pad, ~5.4 x 2.4 m; paint A = tarp, B = attendant |
+| `repair_bike` | 2.6×1.2×1.6 | 1618 | A+B | sửa xe / vá xe: a sidewalk repair spot: a motorbike on its stand, a tyre leaning (the vá xe sign), a foot pump, an open toolbox, a basin of water, the mechanic squatting at the rear wheel, ~2.4 m; paint A = toolbox, B = mechanic |
+| `stall_tet_flowers` | 2.6×1.9×1.8 | 9450 | A+B | chợ hoa Tết: a stall of potted yellow chrysanthemums, kumquat trees hung with fruit, a peach-blossom branch in a tall pot, the seller beside them, ~2.4 m; paint A = pots, B = seller |
+| `stall_coffee` | 1.4×1.1×1.3 | 5838 | A+B | cà phê vỉa hè: a low table with glasses under dripping phin filters, condensed milk can, red tea jug, sidewalk chalkboard, three stools and a seated customer, ~1.4 m; paint A = table and stools, B = customer's shirt |
 
 ### `trees` — trees.glb.gz, 158.1 kB (6 assets)
 
@@ -872,90 +883,90 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `plantation_acacia` | 13.5×14.8×13.9 | 6168 | — | rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground shader paints the soil; only a dark patch at each foot) |
 | `bamboo_grove` | 19.1×9.6×10.8 | 2720 | — | lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of arching culms ~8-10 m with leaf sprays |
 
-### `vehicles` — vehicles.glb.gz, 912.9 kB (18 assets)
+### `vehicles` — vehicles.glb.gz, 1075.2 kB (18 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `veh_scooter` | 0.7×1.7×2.0 | 3380 | A+B | xe tay ga (Vision-class scooter, generic, no logo): flat floor, apron with indicators, headlamp in the bar cover, 14 in cast wheels, wheelbase 1.28 m, seat 0.785 m; paint A = body, paint B = rider |
-| `veh_underbone` | 0.7×1.7×2.0 | 4324 | A+B | xe số (Cub / Wave-style underbone, generic, no logo): step-through frame, curved leg shield, 17 in spoked wheels, chrome muffler and rear rack, wheelbase 1.225 m; paint A = body, paint B = rider |
-| `veh_sport` | 0.8×1.7×1.9 | 4246 | A+B | xe côn tay (manual motorbike); paint A = tank and fairings, paint B = rider |
-| `veh_escooter` | 0.7×1.7×1.7 | 4362 | A+B | xe máy điện: smooth body, LED band; paint A = body, paint B = rider |
-| `veh_delivery` | 0.7×1.7×1.9 | 4458 | A+B | delivery motorbike: box and jacket share paint B (no logos) |
-| `veh_cargo` | 1.1×1.9×1.9 | 4114 | A+B | motorbike carrying goods (sacks, crates); paint A = body, paint B = rider |
-| `veh_bicycle` | 0.6×1.9×1.7 | 4090 | A+B | xe đạp; paint A = frame, paint B = rider (nón lá) |
-| `veh_xichlo` | 1.0×2.0×2.5 | 3990 | A+B | xích lô: passenger tub between two front wheels (paint A), folding canvas hood, the driver pedalling behind (paint B) on a bicycle rear end |
-| `veh_sedan` | 2.0×1.6×4.6 | 5440 | A | paint A = body |
-| `veh_hatch` | 2.0×1.6×4.0 | 5464 | A | hatchback; paint A = body |
-| `veh_suv` | 2.1×1.9×4.7 | 5624 | A | SUV with roof rails; paint A = body |
-| `veh_mpv` | 2.1×1.9×4.7 | 5464 | A | MPV / minivan; paint A = body |
-| `veh_pickup` | 2.1×1.8×5.3 | 5620 | A | pickup with an open bed; paint A = body |
-| `veh_taxi` | 1.9×1.7×4.5 | 3656 | A | taxi: a generic 4.4 m B-segment sedan (no brand, no text) with a blank roof light; paint A = body |
-| `veh_bus` | 2.8×3.4×10.9 | 4340 | A | city bus: a generic 10.5 m low-entry bus (no brand, blank destination panel), front and middle doors on the right (-x), roof air-conditioning; paint A = body |
-| `veh_coach` | 2.9×3.8×12.2 | 5764 | A | sleeper coach (xe giường nằm): two window rows; paint A = body |
-| `veh_boxtruck` | 2.7×3.2×7.1 | 4404 | A | box truck; paint A = cab |
-| `veh_container` | 2.9×3.6×12.6 | 5312 | A+B | container truck; paint A = cab, paint B = the container |
+| `veh_scooter` | 0.7×1.6×1.9 | 5055 | A+B | xe tay ga (Vision-class scooter, generic, no logo): flat floor, apron with indicators, headlamp in the bar cover, 14 in cast wheels, wheelbase 1.28 m, seat 0.785 m; paint A = body, paint B = rider |
+| `veh_underbone` | 0.7×1.6×1.8 | 5079 | A+B | xe số (Cub / Wave-style underbone, generic, no logo): step-through frame, curved leg shield, 17 in spoked wheels, chrome muffler and rear rack, wheelbase 1.225 m; paint A = body, paint B = rider |
+| `veh_sport` | 0.7×1.7×2.0 | 5076 | A+B | xe côn tay (manual motorbike); paint A = tank and fairings, paint B = rider |
+| `veh_escooter` | 0.7×1.6×1.9 | 5078 | A+B | xe máy điện: smooth body, LED band; paint A = body, paint B = rider |
+| `veh_delivery` | 0.7×1.6×1.8 | 5077 | A+B | delivery motorbike: box and jacket share paint B (no logos) |
+| `veh_cargo` | 1.1×1.6×1.9 | 5453 | A+B | motorbike carrying goods (sacks, crates); paint A = body, paint B = rider |
+| `veh_bicycle` | 0.6×1.7×1.8 | 5136 | A+B | xe đạp; paint A = frame, paint B = rider (nón lá) |
+| `veh_xichlo` | 0.9×1.6×2.3 | 6985 | A+B | xích lô: passenger tub between two front wheels (paint A), folding canvas hood, the driver pedalling behind (paint B) on a bicycle rear end |
+| `veh_sedan` | 1.8×1.4×4.6 | 3128 | A | paint A = body |
+| `veh_hatch` | 1.6×1.4×3.8 | 3130 | A | hatchback; paint A = body |
+| `veh_suv` | 2.1×1.7×4.6 | 3128 | A | SUV with roof rails; paint A = body |
+| `veh_mpv` | 2.0×1.7×4.5 | 3128 | A | MPV / minivan; paint A = body |
+| `veh_pickup` | 2.1×1.8×5.3 | 3104 | A | pickup with an open bed; paint A = body |
+| `veh_taxi` | 1.7×1.6×4.4 | 3157 | A | taxi: a generic 4.4 m B-segment sedan (no brand, no text) with a blank roof light; paint A = body |
+| `veh_bus` | 2.4×3.2×9.5 | 3127 | A | city bus: a generic 10.5 m low-entry bus (no brand, blank destination panel), front and middle doors on the right (-x), roof air-conditioning; paint A = body |
+| `veh_coach` | 2.5×3.6×12.1 | 3364 | A | sleeper coach (xe giường nằm): two window rows; paint A = body |
+| `veh_boxtruck` | 2.1×3.0×6.9 | 3124 | A | box truck; paint A = cab |
+| `veh_container` | 2.5×3.9×15.0 | 4362 | A+B | container truck; paint A = cab, paint B = the container |
 
-### `vehicles2` — vehicles2.glb.gz, 1115.4 kB (19 assets)
+### `vehicles2` — vehicles2.glb.gz, 1579.5 kB (19 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `veh_congnong` | 1.6×1.9×3.8 | 4052 | A+B | xe công nông: a single-cylinder diesel with radiator, open flywheel and belt on a two-wheeled front unit steered by long tiller handles, pulling a wooden-sided bed of sacks on two big wheels; paint A = engine, paint B = driver's shirt |
-| `veh_bagac` | 1.2×1.7×2.7 | 4692 | A+B | xe ba gác máy: an underbone front end pulling a flat steel-framed bed of 20 L water jugs on two wheels; paint A = front body, paint B = rider |
+| `veh_bagac` | 1.2×1.6×3.0 | 7947 | A+B | xe ba gác máy: an underbone front end pulling a flat steel-framed bed of 20 L water jugs on two wheels; paint A = front body, paint B = rider |
 | `veh_xebo` | 1.6×2.0×4.2 | 3302 | B | xe bò: a yellow ox under a wooden yoke pulling a two-wheeled cart (1.3 m spoked wooden wheels) with a woven bamboo arched roof, the driver sitting on the front; paint B = driver's shirt |
-| `veh_moto_chicken` | 1.4×1.8×2.0 | 5002 | A+B | motorbike carrying domed bamboo chicken cages; paint A = body, paint B = rider |
-| `veh_moto_foam` | 1.3×1.9×2.0 | 4612 | A+B | motorbike with a tall stack of white styrofoam boxes; paint A = body, paint B = rider |
-| `veh_moto_kumquat` | 1.0×2.4×2.2 | 4260 | A+B | Tết: a potted kumquat tree strapped behind the rider; paint A = body, paint B = rider |
-| `veh_moto_peach` | 1.1×2.2×2.1 | 4204 | A+B | Tết: a peach-blossom branch strapped behind the rider; paint A = body, paint B = rider |
-| `veh_xeom` | 0.7×1.7×2.0 | 4714 | A+B | xe ôm: an underbone (xe số) with its rider (faded jacket = paint B) and a passenger; paint A = body |
-| `veh_ridehail` | 0.8×1.7×1.8 | 1760 | A+B | ride-hail scooter: rider in a plain jacket (paint B, never a brand colour, no logo) and a passenger; paint A = body |
-| `veh_courier` | 0.8×1.7×1.8 | 1426 | A+B | delivery scooter with a big insulated cube bag (paint B, plain, no logo) and a matching plain jacket; paint A = body |
-| `veh_rain_scooter` | 1.0×1.9×1.8 | 1510 | A+B | scooter rider in an áo mưa poncho (paint B) draped over the handlebar; paint A = body |
+| `veh_moto_chicken` | 1.5×1.6×1.9 | 7183 | A+B | motorbike carrying domed bamboo chicken cages; paint A = body, paint B = rider |
+| `veh_moto_foam` | 1.2×1.9×1.9 | 5566 | A+B | motorbike with a tall stack of white styrofoam boxes; paint A = body, paint B = rider |
+| `veh_moto_kumquat` | 0.9×2.3×2.1 | 7737 | B | Tết: a potted kumquat tree strapped behind the rider; paint A = body, paint B = rider |
+| `veh_moto_peach` | 1.0×2.1×2.2 | 7632 | A+B | Tết: a peach-blossom branch strapped behind the rider; paint A = body, paint B = rider |
+| `veh_xeom` | 0.7×1.6×1.9 | 6767 | A+B | xe ôm: an underbone (xe số) with its rider (faded jacket = paint B) and a passenger; paint A = body |
+| `veh_ridehail` | 0.7×1.7×1.9 | 6777 | A+B | ride-hail scooter: rider in a plain jacket (paint B, never a brand colour, no logo) and a passenger; paint A = body |
+| `veh_courier` | 0.7×1.6×1.9 | 5076 | A+B | delivery scooter with a big insulated cube bag (paint B, plain, no logo) and a matching plain jacket; paint A = body |
+| `veh_rain_scooter` | 0.9×1.8×1.9 | 5671 | A+B | scooter rider in an áo mưa poncho (paint B) draped over the handlebar; paint A = body |
 | `veh_brt` | 3.0×3.5×12.3 | 1180 | A | BRT bus, 12 m: raised floor, doors on the left for island platforms (+x); paint A = body |
-| `veh_schoolbus` | 2.7×2.9×7.8 | 1048 | A | school minibus, 7.5 m, yellow with a dark band and a plain roof sign; paint A = body |
+| `veh_schoolbus` | 2.3×3.2×8.6 | 3192 | A | school minibus, 7.5 m, yellow with a dark band and a plain roof sign; paint A = body |
 | `boat_ghebau` | 4.5×11.9×15.9 | 888 | A | ghe bầu: a broad Central-coast wooden sailing boat, ~15 m, three masts with battened lug sails; paint A = hull |
 | `boat_fastferry` | 10.2×9.3×40.4 | 640 | A | tàu cao tốc: a 40 m high-speed passenger catamaran to the islands; paint A = hulls and band |
 | `cable_gondola` | 1.8×3.7×2.0 | 620 | A | cable-car gondola: an 8-seat cabin with a wraparound glass band under a curved hanger and a detachable grip (origin = the cable); paint A = cabin |
 | `cable_tram` | 4.0×5.7×6.5 | 388 | A | aerial tramway car (large cabin under a wheeled carriage; origin = the cable); paint A = cabin |
-| `horse_pack` | 1.3×1.8×2.1 | 818 | — | ngựa thồ: a small brown mountain pack horse with a basket each side, ~2 m |
 | `boat_pha` | 8.0×10.9×30.0 | 16000 | — | phà: a 30 m steel river car ferry, ramps hinged at both ends, side railings, a raised wheelhouse and passenger shelter on one side, cars, a minibus and motorbikes on deck; paint A = hull |
+| `horse_pack` | 1.1×1.5×2.0 | 8000 | — | ngựa thồ: a small bay mountain horse with a basket of maize each side of a wooden pack saddle, 2 m |
 
-### `vehicles3` — vehicles3.glb.gz, 356.7 kB (10 assets)
+### `vehicles3` — vehicles3.glb.gz, 874.9 kB (10 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `veh_scooter_big` | 0.7×1.7×2.1 | 1306 | A+B | xe tay ga thể thao (Air Blade class, generic): sharp angular fairings, twin V headlamps in the apron, kicked-up tail, 14 in wheels, wheelbase 1.29 m; paint A = body, paint B = rider's shirt |
-| `veh_scooter_lead` | 0.7×1.9×2.0 | 1446 | A+B | xe tay ga cốp rộng (Lead class, generic): upright boxy apron with one big lamp, wide floor, deep rounded rear, 12/10 in wheels; a woman rider in an áo chống nắng (long sleeves, hood over the helmet, face mask, wrap skirt over the knees); paint A = body, paint B = sun jacket |
-| `veh_underbone_old` | 0.7×1.9×2.0 | 1514 | A+B | old Cub / Dream-class underbone (generic): chrome fender and hubs, a wire basket on the front, an older man in a half-shell bucket helmet with a brim; paint A = body, paint B = shirt |
-| `veh_moto_family` | 0.7×1.7×2.0 | 2246 | A+B | gia đình trên xe số: dad riding (paint B shirt), a small child on the seat in front of him, mum behind with long hair; paint A = body |
-| `veh_moto_boxes` | 0.7×2.5×2.0 | 1578 | A+B | xe số chở thùng các-tông: a tall stack of cardboard boxes strapped on a board behind the rider; paint A = body, paint B = rider |
-| `veh_moto_water` | 1.0×1.7×2.0 | 1790 | A+B | xe số giao nước: two 20 L water jugs standing in steel side frames by the rear wheel; paint A = body, paint B = rider |
-| `veh_moto_flowers` | 1.4×1.8×2.0 | 1614 | A+B | xe đạp bán hoa (Hà Nội): a bicycle laden with a wide flat basket of flowers behind and a front basket, walked by a woman in a nón lá; paint A = frame, paint B = her top |
-| `veh_bicycle_vendor` | 1.2×1.9×1.7 | 1790 | A+B | xe đạp bán hàng rong: a bicycle with two fruit baskets hung either side of the rack, bread loaves in a crate on top and the front basket; rider in a nón lá; paint A = frame, paint B = rider's top |
-| `veh_moto_highland` | 1.4×1.8×2.0 | 1902 | A+B | xe máy vùng cao: an old underbone with a widened wooden rack loaded high with sacks of maize cobs and a bundle of firewood, chains round the rear tyre, rider in a jacket; paint A = body, paint B = jacket |
+| `veh_scooter_big` | 0.7×1.6×1.9 | 5079 | B | xe tay ga thể thao (Air Blade class, generic): sharp angular fairings, twin V headlamps in the apron, kicked-up tail, 14 in wheels, wheelbase 1.29 m; paint A = body, paint B = rider's shirt |
+| `veh_scooter_lead` | 0.7×1.6×1.9 | 5066 | A+B | xe tay ga cốp rộng (Lead class, generic): upright boxy apron with one big lamp, wide floor, deep rounded rear, 12/10 in wheels; a woman rider in an áo chống nắng (long sleeves, hood over the helmet, face mask, wrap skirt over the knees); paint A = body, paint B = sun jacket |
+| `veh_underbone_old` | 0.7×1.6×1.8 | 5079 | B | old Cub / Dream-class underbone (generic): chrome fender and hubs, a wire basket on the front, an older man in a half-shell bucket helmet with a brim; paint A = body, paint B = shirt |
+| `veh_moto_family` | 0.7×1.7×1.9 | 8463 | B | gia đình trên xe số: dad riding (paint B shirt), a small child on the seat in front of him, mum behind with long hair; paint A = body |
+| `veh_moto_boxes` | 0.7×2.2×1.9 | 5436 | A+B | xe số chở thùng các-tông: a tall stack of cardboard boxes strapped on a board behind the rider; paint A = body, paint B = rider |
+| `veh_moto_water` | 1.0×1.6×1.9 | 6023 | A+B | xe số giao nước: two 20 L water jugs standing in steel side frames by the rear wheel; paint A = body, paint B = rider |
+| `veh_moto_flowers` | 0.9×1.7×1.9 | 7553 | A+B | xe đạp bán hoa (Hà Nội): a bicycle laden with a wide flat basket of flowers behind and a front basket, walked by a woman in a nón lá; paint A = frame, paint B = her top |
+| `veh_bicycle_vendor` | 1.1×1.7×1.8 | 8037 | A+B | xe đạp bán hàng rong: a bicycle with two fruit baskets hung either side of the rack, bread loaves in a crate on top and the front basket; rider in a nón lá; paint A = frame, paint B = rider's top |
+| `veh_moto_highland` | 1.1×1.7×2.0 | 6202 | B | xe máy vùng cao: an old underbone with a widened wooden rack loaded high with sacks of maize cobs and a bundle of firewood, chains round the rear tyre, rider in a jacket; paint A = body, paint B = jacket |
 | `veh_xeloi` | 1.4×1.9×4.0 | 2174 | A+B | xe lôi (Mekong): an underbone towing a two-wheeled passenger cart with side benches and a tarp roof on posts, a passenger aboard; paint A = motorbike body and cart sides, paint B = driver |
 
-### `vehicles4` — vehicles4.glb.gz, 353.2 kB (16 assets)
+### `vehicles4` — vehicles4.glb.gz, 744.3 kB (16 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `veh_bagac_sand` | 1.1×1.7×2.7 | 1552 | A+B | ba gác chở xi măng / cát: two layers of cement and sand sacks on the bed; paint A = front body, paint B = rider |
-| `veh_bagac_scrap` | 1.1×1.8×2.7 | 1630 | A+B | ba gác ve chai: a tall tied heap of flattened cartons, sacks of cans and bottles, scrap metal and a fan; paint A = front body, paint B = rider |
-| `veh_bagac_furniture` | 1.1×2.2×2.7 | 1448 | A+B | ba gác chở đồ (moving house): an upright wooden wardrobe, two chairs and a rolled mattress; paint A = front body, paint B = rider |
-| `veh_cargo_trike` | 1.3×1.7×3.4 | 1204 | A+B | xe ba bánh chở hàng: a motor tricycle with an open seat, a windscreen and a steel tray with drop sides (crates and a sack); paint A = front body and tray, paint B = driver |
-| `veh_truck_small` | 2.2×2.5×5.2 | 900 | A+B | xe tải nhẹ 1-1.5 t (cabover, generic): narrow cab, a steel bed under a canvas cover on bows; paint A = cab, paint B = the canvas |
-| `veh_truck_dump` | 3.0×3.0×8.6 | 1138 | A+B | xe ben 6x4: cabover with a tipper body heaped with sand, a cab-protector lip and the lifting ram; paint A = cab, paint B = tipper |
+| `veh_bagac_sand` | 1.2×1.6×3.0 | 5243 | A+B | ba gác chở xi măng / cát: two layers of cement and sand sacks on the bed; paint A = front body, paint B = rider |
+| `veh_bagac_scrap` | 1.2×1.6×3.0 | 5657 | A+B | ba gác ve chai: a tall tied heap of flattened cartons, sacks of cans and bottles, scrap metal and a fan; paint A = front body, paint B = rider |
+| `veh_bagac_furniture` | 1.2×2.2×3.0 | 5395 | A+B | ba gác chở đồ (moving house): an upright wooden wardrobe, two chairs and a rolled mattress; paint A = front body, paint B = rider |
+| `veh_cargo_trike` | 1.2×1.7×3.0 | 7081 | A+B | xe ba bánh chở hàng: a motor tricycle with an open seat, a windscreen and a steel tray with drop sides (crates and a sack); paint A = front body and tray, paint B = driver |
+| `veh_truck_small` | 1.7×2.5×5.3 | 3111 | A | xe tải nhẹ 1-1.5 t (cabover, generic): narrow cab, a steel bed under a canvas cover on bows; paint A = cab, paint B = the canvas |
+| `veh_truck_dump` | 2.5×3.4×8.9 | 4581 | A+B | xe ben 6x4: cabover with a tipper body heaped with sand, a cab-protector lip and the lifting ram; paint A = cab, paint B = tipper |
 | `veh_truck_flatbed` | 2.9×2.8×8.5 | 1148 | A+B | xe tải sàn: cabover with a flat deck and low drop sides carrying bundles of rebar and two pallets of bricks; paint A = cab, paint B = drop sides |
 | `veh_truck_tanker` | 2.9×3.0×8.1 | 1104 | A+B | xe bồn chở xăng dầu: cabover with an elliptical fuel tank, top hatches, a walkway rail, rear ladder and hose box; paint A = cab, paint B = tank |
-| `veh_garbage` | 2.4×2.5×6.1 | 948 | A+B | xe ép rác: a small rear-loader compactor on a cabover chassis, sloped hopper at the back with lifting arms; paint A = cab, paint B = body |
-| `veh_minibus` | 2.4×2.3×5.9 | 844 | A | xe 16 chỗ (Transit class, generic): semi-bonnet van, high roof, a side window band, sliding door on the right; paint A = body |
-| `veh_coach_seats` | 2.9×3.7×12.4 | 868 | A+B | xe khách 45 chỗ ngồi (12 m tourist coach, generic): high floor, one tall window band (unlike the sleeper's two), luggage bays, a big windscreen, rabbit-ear mirrors, roof AC; paint A = body, paint B = side band |
+| `veh_garbage` | 2.2×2.9×6.8 | 3112 | A+B | xe ép rác: a small rear-loader compactor on a cabover chassis, sloped hopper at the back with lifting arms; paint A = cab, paint B = body |
+| `veh_minibus` | 2.0×2.5×6.0 | 3121 | A | xe 16 chỗ (Transit class, generic): semi-bonnet van, high roof, a side window band, sliding door on the right; paint A = body |
+| `veh_coach_seats` | 2.5×3.6×12.0 | 3122 | A | xe khách 45 chỗ ngồi (12 m tourist coach, generic): high floor, one tall window band (unlike the sleeper's two), luggage bays, a big windscreen, rabbit-ear mirrors, roof AC; paint A = body, paint B = side band |
 | `veh_container_20` | 2.9×3.9×10.6 | 2004 | A+B | đầu kéo + rơ moóc 20 ft: a conventional long-nose 6x4 tractor (hood, chrome grille and stacks, sleeper) on a skeletal trailer with one 20 ft container; paint A = tractor, paint B = container |
-| `veh_container_40` | 2.9×3.9×16.7 | 2292 | A+B | đầu kéo + rơ moóc 40 ft: the conventional tractor with a three-axle skeletal trailer and one 40 ft container; paint A = tractor, paint B = container |
+| `veh_container_40` | 2.5×3.9×15.0 | 4362 | A+B | đầu kéo + rơ moóc 40 ft: the conventional tractor with a three-axle skeletal trailer and one 40 ft container; paint A = tractor, paint B = container |
 | `veh_garbage_cart` | 1.0×1.8×2.4 | 880 | A+B | xe đẩy rác tay: a steel bin on two wheels with push handles, a sanitation worker behind it in a reflective-striped uniform, nón lá and face mask; paint A = bin, paint B = uniform (orange) |
 | `veh_tractor` | 1.7×1.9×4.1 | 1472 | A+B | máy cày tay kéo rơ moóc (trâu sắt): a two-wheel walking tractor pulling a small wooden trailer with straw and sacks, the farmer in a nón lá seated at its front holding the handlebars; paint A = engine, paint B = farmer |
 | `veh_tractor_field` | 1.1×1.8×3.5 | 1212 | A+B | máy cày tay ngoài ruộng: the walking tractor on iron paddy cage wheels, a plough under the handlebars, the farmer in a nón lá walking behind; paint A = engine, paint B = farmer's shirt |
 
-### `wild` — wild.glb.gz, 1482.4 kB (34 assets)
+### `wild` — wild.glb.gz, 1671.0 kB (34 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -973,14 +984,6 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `wild_dugong` | 1.4×0.7×2.8 | 1886 | — | Bò biển: grey dugong resting on the seagrass, fluked tail, 2.7 m |
 | `wild_ca_linh` | 0.1×0.1×0.2 | 1546 | — | Cá linh: one 16 cm silver mud carp at y 0.2, dark tail spot |
 | `wild_fishes` | 0.6×0.1×0.7 | 3488 | — | Đàn cá linh: a shoal of 8 cá linh at y≈0.2 in shallow flood water, ~0.8 m across |
-| `wild_rs_douc` | 0.5×1.0×0.8 | 2000 | — | Chà vá chân nâu: grey douc, maroon shins, white forearms, golden face, on a stump |
-| `wild_bs_douc` | 0.5×0.8×0.7 | 2048 | — | Chà vá chân đen: grey back, black limbs, blue face with yellow eye-rings, on a stump |
-| `wild_delacour_langur` | 0.6×1.0×0.8 | 2270 | — | Voọc mông trắng: black langur with white 'shorts', pointed crest, on limestone |
-| `wild_catba_langur` | 0.6×0.9×0.8 | 2268 | — | Voọc Cát Bà: dark brown langur, golden-white head and shoulders, on limestone |
-| `wild_hatinh_langur` | 0.6×0.9×0.8 | 2322 | — | Voọc Hà Tĩnh: black langur, white cheek band past the ears to the neck, on limestone |
-| `wild_snub_monkey` | 0.5×0.9×0.8 | 1982 | — | Voọc mũi hếch: black back, cream front, blue face, pink lips, on a stump |
-| `wild_gibbon` | 1.0×1.2×0.2 | 2122 | — | Vượn đen má vàng: black male gibbon, golden cheeks, upright with long arms raised, 0.8 m |
-| `wild_macaque` | 0.2×0.5×1.0 | 2122 | — | Khỉ đuôi dài: grey-brown macaque on all fours, long arched tail, 0.45 m body |
 | `wild_gaur` | 0.8×1.8×2.6 | 2582 | — | Bò tót: dark brown gaur, white stockings, dorsal ridge, pale brow, curved horns, 1.85 m |
 | `wild_saola` | 0.3×1.2×1.6 | 2264 | — | Sao la: chocolate-brown forest bovid, long straight parallel horns, white face marks, 0.84 m |
 | `wild_otter` | 0.2×0.3×1.2 | 1954 | — | Rái cá lông mũi: dark brown otter, white chin and throat, on a riverbank, 1.1 m |
@@ -992,24 +995,32 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `wild_kite` | 1.4×0.1×0.7 | 1738 | — | Diều hâu (black kite) soaring at ~6 m, brown, wings spread 1.45 m, forked tail |
 | `wild_reef_fish` | 0.8×0.5×1.0 | 3300 | — | Đàn cá rạn san hô: 9 colourful reef fish at y≈0.3 (clear water), ~1 m across |
 | `wild_fish_river` | 0.7×0.3×1.3 | 2208 | — | Cá sông: 3 larger river fish (carp / pangasius-like, 0.4-0.6 m) at y≈0.2 |
-| `wild_elephant` | 1.6×2.7×3.8 | 12000 | — | Voi châu Á: grey Asian elephant, twin-domed head, small ears, short tusks, 2.75 m |
+| `wild_elephant` | 1.6×2.7×3.7 | 12000 | — | Voi châu Á: grey Asian elephant, twin-domed head, small ears, short tusks, 2.75 m |
+| `wild_macaque` | 0.3×0.6×1.0 | 8000 | — | Khỉ đuôi dài: a grey-brown long-tailed macaque on all fours, 0.96 m with the tail |
+| `wild_bs_douc` | 0.6×0.6×0.8 | 6999 | — | Chà vá chân đen: grey body, dark forearms, black legs, blue-grey face, sitting |
+| `wild_catba_langur` | 0.3×0.6×0.8 | 7000 | — | Voọc Cát Bà: dark brown langur, golden head and shoulders, sitting |
+| `wild_snub_monkey` | 0.4×0.6×0.8 | 6999 | — | Voọc mũi hếch: black back, cream front, orange throat, blue-grey face, sitting |
+| `wild_gibbon` | 0.7×0.6×0.4 | 6999 | — | Vượn đen má vàng: a female (golden, black crown and face; the male is black), sitting, 0.6 m |
+| `wild_rs_douc` | 0.6×0.6×0.8 | 6999 | — | Chà vá chân nâu: grey body, maroon shins, white forearms, golden face, sitting |
+| `wild_delacour_langur` | 0.3×0.6×0.8 | 7000 | — | Voọc mông trắng: black langur with white 'shorts', grey cheeks, pointed crest, sitting |
+| `wild_hatinh_langur` | 0.3×0.6×0.8 | 7000 | — | Voọc Hà Tĩnh: black langur with a white band across the cheek, sitting |
 
-### `work2` — work2.glb.gz, 103.3 kB (15 assets)
+### `work2` — work2.glb.gz, 807.4 kB (15 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `artisan_artisan` | 2.4×1.4×1.5 | 780 | A+B | đan lát: a basket weaver on a low stool shaping a half-made basket, a stack of finished baskets and split bamboo strips, ~2.4 m; paint A = stool, B = weaver |
-| `artisan_carpenter` | 1.6×1.7×1.5 | 436 | B | thợ mộc: a carpenter in a straw hat planing a board on his bench, planks stacked in front, ~1.8 m; paint B = shirt (no paint A) |
-| `artisan_cook` | 1.8×1.9×1.1 | 532 | B | nấu: a cook stirring a huge wok on a brick firewood stove, steam rising, firewood stacked, ~1.8 m (a village kitchen, a noodle or candy maker); paint B = shirt (no paint A) |
-| `artisan_incense` | 2.6×1.6×2.1 | 624 | B | làng hương: a woman in a nón lá squatting by a fan of drying red-and-yellow incense sticks, a bundle in her hands, ~2 m; paint B = shirt (no paint A) |
-| `artisan_kiln` | 2.8×2.5×2.3 | 438 | B | lò gạch / lò gốm: a small domed brick kiln with a chimney and a glowing mouth, a worker carrying a stack of bricks, ~2.6 m; paint B = shirt (no paint A) |
-| `artisan_loom` | 1.6×1.6×2.2 | 382 | B | dệt: a weaver on a bench at a wooden loom with a half-woven red cloth, seen from behind over the cloth beam, ~2 m; paint B = shirt (no paint A) |
-| `artisan_potter` | 2.3×1.5×1.6 | 790 | B | làng gốm: a potter on a low stool throwing a pot on a kick wheel, finished pots and a lump of clay around, ~2 m; paint B = shirt (no paint A) |
-| `artisan_smith` | 2.6×1.7×1.7 | 394 | B | lò rèn: a smith swinging a hammer over a hot bar on the anvil, the glowing forge beside, ~2.4 m; paint B = shirt (no paint A) |
-| `picker_coffee` | 1.8×1.9×1.1 | 582 | A+B | hái cà phê: a picker in a nón lá with a basket at her hip, reaching into a coffee bush with red cherries, ~1.6 m; paint A = the cherries (red ripe / green), B = her shirt |
-| `picker_tea` | 2.7×1.8×2.3 | 640 | B | hái chè: a picker in a nón lá with a basket on her back between two rows of pruned flat-topped tea bushes (~0.8 m), ~2.4 m; paint B = her shirt (no paint A) |
-| `worker_salt` | 3.2×2.5×2.2 | 388 | B | làm muối: a salt worker in a nón lá raking white salt into rows in a shallow pan with clay bunds, a heap of salt, ~3 x 2 m; paint B = shirt (no paint A) |
-| `beekeeper` | 2.1×2.0×1.5 | 582 | A | nuôi ong: a beekeeper in a veiled hat lifting a honeycomb frame beside three hive boxes on bricks, a smoker at his feet, ~2 m; paint A = hive boxes, B = shirt |
-| `kite_flyers` | 1.8×6.7×5.5 | 588 | A+B | thả diều: a boy and a man flying a diamond kite with a long tail high on its line over a field, the kite ~6 m up; paint A = kite, B = shirts |
-| `fish_traps` | 2.7×1.8×1.7 | 630 | B | lờ / đó: bamboo fish traps stacked by the water and a fisherman on a low stool mending a net hung on a bamboo pole, ~2.2 m; paint B = shirt (no paint A) |
-| `fisher_chai` | 2.3×2.4×4.1 | 632 | B | quăng chài: a fisherman on a riverbank throwing a round cast net, the net open in mid-air ~2.6 m across with its lead sinkers, ~3.5 m; paint B = shirt (no paint A) |
+| `artisan_artisan` | 2.4×1.1×1.5 | 2896 | A+B | đan lát: a basket weaver on a low stool shaping a half-made basket, a stack of finished baskets and split bamboo strips, ~2.4 m; paint A = stool, B = weaver |
+| `artisan_carpenter` | 1.6×1.7×1.5 | 2983 | B | thợ mộc: a carpenter in a straw hat planing a board on his bench, planks stacked in front, ~1.8 m; paint B = shirt (no paint A) |
+| `artisan_cook` | 1.8×1.5×1.3 | 1965 | B | nấu: a cook stirring a huge wok on a brick firewood stove, steam rising, firewood stacked, ~1.8 m (a village kitchen, a noodle or candy maker); paint B = shirt (no paint A) |
+| `artisan_incense` | 2.5×1.2×1.9 | 2994 | B | làng hương: a woman in a nón lá squatting by a fan of drying red-and-yellow incense sticks, a bundle in her hands, ~2 m; paint B = shirt (no paint A) |
+| `artisan_kiln` | 2.5×2.5×2.2 | 3154 | B | lò gạch / lò gốm: a small domed brick kiln with a chimney and a glowing mouth, a worker carrying a stack of bricks, ~2.6 m; paint B = shirt (no paint A) |
+| `artisan_loom` | 1.6×1.5×2.1 | 3076 | B | dệt: a weaver on a bench at a wooden loom with a half-woven red cloth, seen from behind over the cloth beam, ~2 m; paint B = shirt (no paint A) |
+| `artisan_potter` | 2.3×1.1×1.6 | 2312 | B | làng gốm: a potter on a low stool throwing a pot on a kick wheel, finished pots and a lump of clay around, ~2 m; paint B = shirt (no paint A) |
+| `artisan_smith` | 2.7×1.7×1.6 | 2698 | B | lò rèn: a smith swinging a hammer over a hot bar on the anvil, the glowing forge beside, ~2.4 m; paint B = shirt (no paint A) |
+| `picker_coffee` | 1.6×1.6×1.1 | 5880 | A+B | hái cà phê: a picker in a nón lá with a basket at her hip, reaching into a coffee bush with red cherries, ~1.6 m; paint A = the cherries (red ripe / green), B = her shirt |
+| `picker_tea` | 2.9×1.6×2.5 | 7737 | B | hái chè: a picker in a nón lá with a basket on her back between two rows of pruned flat-topped tea bushes (~0.8 m), ~2.4 m; paint B = her shirt (no paint A) |
+| `worker_salt` | 3.2×1.8×2.2 | 2442 | B | làm muối: a salt worker in a nón lá raking white salt into rows in a shallow pan with clay bunds, a heap of salt, ~3 x 2 m; paint B = shirt (no paint A) |
+| `beekeeper` | 2.1×1.7×1.6 | 2989 | A+B | nuôi ong: a beekeeper in a veiled hat lifting a honeycomb frame beside three hive boxes on bricks, a smoker at his feet, ~2 m; paint A = hive boxes, B = shirt |
+| `kite_flyers` | 1.7×6.7×5.3 | 3661 | A+B | thả diều: a boy and a man flying a diamond kite with a long tail high on its line over a field, the kite ~6 m up; paint A = kite, B = shirts |
+| `fish_traps` | 2.7×1.9×1.7 | 2646 | B | lờ / đó: bamboo fish traps stacked by the water and a fisherman on a low stool mending a net hung on a bamboo pole, ~2.2 m; paint B = shirt (no paint A) |
+| `fisher_chai` | 2.3×2.4×4.1 | 2668 | B | quăng chài: a fisherman on a riverbank throwing a round cast net, the net open in mid-air ~2.6 m across with its lead sinkers, ~3.5 m; paint B = shirt (no paint A) |

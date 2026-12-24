@@ -434,8 +434,10 @@ export function attachVehLights(object, id, spec) {
   for (const m of [...hls, ...coronas, ...cones, ...tails, ...brks, ...sigL, ...sigR]) m.visible = false;
   object.add(grp);
 
+  let out = null; // the lamps that broke: {fL, fR, rL, rR} (drive/dents.js)
+  const works = (list, k, i) => !out || (list.length < 2 ? !(out[`${k}L`] || out[`${k}R`]) : !out[`${k}${i % 2 ? "R" : "L"}`]);
   let lastH = false, lastB = false, lastSL = false, lastSR = false, lastPlayer = false;
-  return ({ headlights = false, brake = false, turn = 0, hazard = false, t = 0, isPlayer = false } = {}) => {
+  const set = ({ headlights = false, brake = false, turn = 0, hazard = false, t = 0, isPlayer = false } = {}) => {
     const h = !!headlights, b = !!brake, pl = !!isPlayer;
     const blink = (turn !== 0 || hazard) && Math.sin(t * 9.0) > 0;
     const sL = blink && (turn > 0 || hazard);
@@ -450,20 +452,23 @@ export function attachVehLights(object, id, spec) {
     }
     if (h !== lastH) {
       lastH = h;
-      pool.visible = h;
-      for (const m of hls) m.visible = h;
-      for (const m of coronas) m.visible = h;
-      for (const m of cones) m.visible = h;
-      for (const m of tails) m.visible = h && !lastB;
+      const lit = (list) => list.forEach((m, i) => { m.visible = h && works(list, "f", i); });
+      lit(hls); lit(coronas); lit(cones);
+      pool.visible = hls.some((m) => m.visible);
+      tails.forEach((m, i) => { m.visible = h && !lastB && works(tails, "r", i); });
     }
     if (b !== lastB) {
       lastB = b;
-      for (const m of brks) m.visible = b;
-      for (const m of tails) m.visible = lastH && !b;
+      brks.forEach((m, i) => { m.visible = b && works(tails, "r", i); });
+      tails.forEach((m, i) => { m.visible = lastH && !b && works(tails, "r", i); });
     }
     if (sL !== lastSL) { lastSL = sL; for (const m of sigL) m.visible = sL; }
     if (sR !== lastSR) { lastSR = sR; for (const m of sigR) m.visible = sR; }
+    if (out) { if (out.rL) sigL[0].visible = sigL[2].visible = false; if (out.fL) sigL[1].visible = sigL[3].visible = false; if (out.rR) sigR[0].visible = sigR[2].visible = false; if (out.fR) sigR[1].visible = sigR[3].visible = false; }
   };
+  set.broken = (o) => { out = o ? { ...o } : null; const h = lastH, b = lastB; lastH = null; lastB = null; set({ headlights: h, brake: b, isPlayer: lastPlayer }); };
+  set.lampAt = { fL: [lxF, lyF, fz], fR: [P.dualHead ? -lxF : 0, lyF, fz], rL: [P.dualTail ? lxR : 0, lyR, rz], rR: [P.dualTail ? -lxR : 0, lyR, rz] };
+  return set;
 }
 
 /** Shared far-traffic / pooled-traffic smooth ground headlight pool & material helper. */

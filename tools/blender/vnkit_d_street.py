@@ -13,6 +13,7 @@ Sizes (approx., from common items and makers' listings):
  - salt-pan cào (wooden rake) ~0.6 m head on a ~2 m handle; bee hive box ~0.5 x 0.3 x 0.4 m (Langstroth-like).
 Figures are the kit's chibi people (~1.55 m, vnkit.py person()), built here lighter and posable (stand, sit on a low
 stool, chair, squat)."""
+from math import sqrt
 ST_PACK = "street2"
 ST_RS = random.Random(23)  # noqa: F821
 ST_PANTS, ST_SHOE, ST_WOODS = "#2f3a4f", DARK, "wood"  # noqa: F821
@@ -160,21 +161,19 @@ def st_puff(A, m, n=3, r=0.12, col="#e6e4de"):
         A.add(sphere(r * (1 + 0.35 * k), 6, 4), col, m @ M(0.05 * sin(k * 2.1), 0.25 * k * (1 + 0.2 * k), 0.05 * cos(k * 2.1)))  # noqa: F821
 
 
-def st_moto(A, m, col=W, tint=0):  # noqa: F821
-    """A parked underbone motorbike, kept light (~300 tris) for rows and queues; faces +z."""
-    for z in (0.62, -0.62):
-        A.add(cyl(0.27, 0.27, 0.09, 8), "tyre", m @ M(0, 0.27, z, 0, 0, pi / 2))  # noqa: F821
-        A.add(cyl(0.12, 0.12, 0.1, 5), "steel", m @ M(0, 0.27, z, 0, 0, pi / 2))  # noqa: F821
-    A.add(box(0.36, 0.55, 0.1), col, m @ M(0, 0.62, 0.45, -0.35), tint=tint)  # noqa: F821
-    A.add(capsule(0.17, 0.42, 6, 2), col, m @ M(0, 0.6, -0.4, pi / 2, 0, 0, 1, 1.1, 0.8), tint=tint)  # noqa: F821
-    A.add(box(0.24, 0.25, 0.3), "#6a6e73", m @ M(0, 0.38, 0))  # noqa: F821
-    A.add(box(0.27, 0.09, 0.6), "vinyl", m @ M(0, 0.82, -0.3))  # noqa: F821
-    A.add(box(0.18, 0.08, 0.42), col, m @ M(0, 0.6, 0.66, 0.3), tint=tint)  # noqa: F821
-    A.add(cyl(0.02, 0.02, 0.65, 4), "steel", m @ M(0, 0.68, 0.62, -0.35, 0, 0))  # noqa: F821
-    A.add(box(0.6, 0.04, 0.04), DARK, m @ M(0, 1.0, 0.5))  # noqa: F821
-    A.add(box(0.22, 0.15, 0.15), col, m @ M(0, 0.97, 0.55, -0.2), tint=tint)  # noqa: F821
-    A.add(sphere(0.06, 4, 2), "glass_lamp", m @ M(0, 0.96, 0.63))  # noqa: F821
-    A.add(cyl(0.035, 0.035, 0.6, 5), "chrome", m @ M(-0.16, 0.3, -0.4, pi / 2 - 0.1, 0, 0))  # noqa: F821
+# (paint, a scooter: xe tay ga, or an underbone: xe số)
+ST_BIKES = (("#a8202a", False), ("#e9e6df", True), ("#23262b", False), ("#27497e", True), ("#8f9499", False), ("#6e1f2b", True))
+
+
+def st_moto(A, m, col="#27497e", scooter=False):
+    """A parked motorbike facing +z: the kit's own (moto_park_underbone, moto_park_scooter) in the paint `col`."""
+    from vnkit_lib import hexc
+    sub = Asset("_", "_")  # noqa: F821
+    (scooter_body if scooter else underbone_body)(sub)  # noqa: F821
+    sub.fc = [hexc(col) + (0.3, 0.0) if t else c for c, t in zip(sub.fc, sub.ft)]
+    sub.ft = [0] * len(sub.ft)
+    A.pbr = True
+    _graft(A, sub, m)  # noqa: F821
 
 
 def st_pot(A, m, r=0.15, h=0.28, col="terracotta"):
@@ -195,6 +194,189 @@ def st_bunch(A, m, cols, rnd, n=4, h=0.45):
 
 def st_ring(A, m, r=0.3, w=0.06, col="tyre", seg=10):  # a tyre / hoop standing in the y-z plane of m
     A.add(lathe([(r - w / 2, -w / 2), (r, -w / 2), (r, w / 2), (r - w / 2, w / 2)], seg), col, m @ M(0, 0, 0, 0, 0, pi / 2))  # noqa: F821
+
+
+# ======================================================== shared stall parts ===========================================
+# One set builds every stall and sidewalk trade; the plastic stool, low table, bowl, tea glass and chopstick tube are
+# vnkit_c_street.py's. Parts stand apart from each other, so a knocked stall falls into them (world/knock.js).
+_LIM, _TRE = {"band": "go_lim", "sheet": "heritage"}, {"band": "phen_tre", "sheet": "highland"}
+ST_GLASS = "#c3d2d1"
+
+
+def st_wood(A, w, h, l, m, col="#b98f68", bev=0.004):  # noqa: E741
+    A.add_trim(box(w, h, l), col, _LIM, m, bev=bev)  # noqa: F821
+
+
+def st_table_fold(A, m, w=0.72, l=0.5, H=0.5):  # noqa: E741
+    """bàn gỗ xếp: a slatted top on two crossed pairs of legs, a stretcher between them."""
+    for k in range(6):
+        st_wood(A, w, 0.018, l / 6 - 0.008, m @ M(0, H - 0.009, (k - 2.5) * l / 6))  # noqa: F821
+    for sx in (1, -1):
+        st_wood(A, 0.03, 0.03, l - 0.04, m @ M(sx * (w / 2 - 0.09), H - 0.033, 0))  # noqa: F821
+        a = atan2(l * 0.8, H - 0.05)  # noqa: F821
+        for k, sz in enumerate((1, -1)):
+            st_wood(A, 0.022, hypot(l * 0.8, H - 0.05), 0.034, m @ M(sx * (w / 2 - 0.09 - 0.024 * k), (H - 0.045) / 2, 0, sz * a), "#a67c58")  # noqa: F821
+    for y, z in ((0.1, 0.13), (0.1, -0.13)):
+        A.add(cyl(0.01, 0.01, w - 0.18, 6), "wood_dark", m @ M(0, y, z, 0, 0, pi / 2))  # noqa: F821
+
+
+def st_castor(A, m):
+    A.add(box(0.03, 0.035, 0.03), "steel", m @ M(0, 0.077, 0))  # noqa: F821
+    A.add(cyl(0.032, 0.032, 0.02, 10), "plastic_black", m @ M(0, 0.032, 0.012, 0, 0, pi / 2))  # noqa: F821
+
+
+def st_trolley(A, m, w=0.46, l=0.42, H=0.66):  # noqa: E741
+    """tủ gỗ đẩy: a small wooden cabinet on castors, a drawer over a door, a rail round the top."""
+    st_wood(A, w, H - 0.1, l, m @ M(0, 0.1 + (H - 0.1) / 2, 0), "#a9805b", 0.008)  # noqa: F821
+    st_wood(A, w + 0.03, 0.022, l + 0.03, m @ M(0, H + 0.011, 0))  # noqa: F821
+    st_wood(A, w - 0.08, 0.11, 0.014, m @ M(0, H - 0.09, l / 2 + 0.004), "#c39a72")  # noqa: F821
+    st_wood(A, w - 0.08, H - 0.32, 0.014, m @ M(0, 0.13 + (H - 0.32) / 2, l / 2 + 0.004), "#c39a72")  # noqa: F821
+    A.add(sphere(0.013, 8, 5), "steel", m @ M(0, H - 0.09, l / 2 + 0.02))  # noqa: F821
+    A.add(box(0.012, 0.07, 0.012), "steel", m @ M(-w / 2 + 0.075, 0.3, l / 2 + 0.016))  # noqa: F821
+    for sx in (1, -1):
+        for sz in (1, -1):
+            A.add(cyl(0.009, 0.009, 0.09, 6), "wood_dark", m @ M(sx * w / 2, H + 0.065, sz * l / 2))  # noqa: F821
+            st_castor(A, m @ M(sx * (w / 2 - 0.04), 0, sz * (l / 2 - 0.04)))  # noqa: F821
+        st_wood(A, 0.014, 0.022, l, m @ M(sx * w / 2, H + 0.105, 0))  # noqa: F821
+    st_wood(A, w, 0.022, 0.014, m @ M(0, H + 0.105, -l / 2))  # noqa: F821
+
+
+def st_thermos(A, m, col="#b3352a"):
+    """phích nước: the 2.5 L vacuum flask, tin shell, steel shoulder and cup, a wire handle."""
+    A.add(lathe([(0.066, 0), (0.07, 0.01), (0.07, 0.24), (0.064, 0.255)], 18), col, m, rough=0.3)  # noqa: F821
+    A.add(lathe([(0.071, 0.0), (0.073, 0.012), (0.071, 0.025)], 18), "steel", m)  # noqa: F821
+    A.add(lathe([(0.066, 0.25), (0.06, 0.27), (0.04, 0.29), (0.036, 0.3), (0.036, 0.36), (0.03, 0.37), (0, 0.37)], 18), "steel", m)  # noqa: F821
+    A.add(sweep([(0.068, 0.25, 0), (0.1, 0.23, 0), (0.105, 0.14, 0), (0.07, 0.09, 0)], 0.006, 6), "steel", m)  # noqa: F821
+
+
+def st_iced(A, m, col="#2c1509", h=0.11, spoon=True):
+    """A glass of iced coffee (or another drink): the drink shows through, ice on top, a spoon."""
+    A.add(lathe([(0.026, 0), (0.028, 0.004), (0.034, h), (0.031, h), (0.03, h * 0.86)], 14), ST_GLASS, m, rough=0.06)  # noqa: F821
+    A.add(cyl(0.0335, 0.0285, h * 0.8, 14), col, m @ M(0, 0.006 + h * 0.4, 0), rough=0.12)  # noqa: F821
+    for k in range(3):
+        A.add(box(0.018, 0.016, 0.018), "#dfe9ea", m @ M(0.013 * sin(k * 2.1), h * 0.83, 0.013 * cos(k * 2.1), 0.4 * k, k, 0.3), rough=0.08)  # noqa: F821
+    if spoon:
+        A.add(cyl(0.0022, 0.0022, 0.17, 5), "steel", m @ M(0.012, 0.09, 0, 0, 0, -0.16))  # noqa: F821
+
+
+def st_phin(A, m):
+    """phin: the drip filter on its glass, coffee over condensed milk below."""
+    A.add(lathe([(0.027, 0), (0.029, 0.004), (0.033, 0.085), (0.03, 0.085)], 14), ST_GLASS, m, rough=0.06)  # noqa: F821
+    A.add(cyl(0.0325, 0.029, 0.018, 14), "#e9d9b4", m @ M(0, 0.012, 0), rough=0.2)  # noqa: F821
+    A.add(cyl(0.0332, 0.0325, 0.022, 14), "#2c1509", m @ M(0, 0.032, 0), rough=0.12)  # noqa: F821
+    A.add(lathe([(0, 0.086), (0.046, 0.086), (0.047, 0.09), (0.031, 0.092), (0.032, 0.138), (0.034, 0.14)], 18), "steel", m)  # noqa: F821
+    A.add(lathe([(0.036, 0.138), (0.036, 0.146), (0.01, 0.15), (0.008, 0.162), (0, 0.163)], 18), "steel", m)  # noqa: F821
+
+
+def st_kettle(A, m, r=0.062):
+    """ấm nhôm: a small tin teapot."""
+    A.add(lathe([(r * 0.8, 0), (r, r * 0.45), (r * 0.92, r * 1.2), (r * 0.5, r * 1.6), (r * 0.5, r * 1.68), (r * 0.1, r * 1.85), (r * 0.16, r * 2.0), (0, r * 2.08)], 16), "steel", m)  # noqa: F821
+    A.add(sweep([(r * 0.85, r * 0.6, 0), (r * 1.4, r * 0.95, 0), (r * 1.7, r * 1.6, 0)], [r * 0.2, r * 0.13, r * 0.09], 7), "steel", m)  # noqa: F821
+    A.add(sweep([(-r * 0.8, r * 1.35, 0), (-r * 1.45, r * 1.4, 0), (-r * 1.5, r * 0.75, 0), (-r * 0.95, r * 0.5, 0)], r * 0.09, 6), "steel", m)  # noqa: F821
+
+
+def st_jar(A, m, col, r=0.055, h=0.15, lid="#b8322a"):
+    """hũ thủy tinh: the filling fills most of the jar, clear glass above it, a screw lid."""
+    A.add(cyl(r, r, h * 0.72, 14), col, m @ M(0, h * 0.36, 0), rough=0.16)  # noqa: F821
+    A.add(lathe([(r, h * 0.72), (r, h * 0.84), (r * 0.8, h * 0.92)], 14), ST_GLASS, m, rough=0.06)  # noqa: F821
+    A.add(lathe([(r * 0.84, h * 0.9), (r * 0.84, h * 1.03), (r * 0.78, h * 1.05), (0, h * 1.05)], 14), lid, m, rough=0.35)  # noqa: F821
+
+
+def st_stockpot(A, m, r=0.26, h=0.36, soup="#b98a4e", lid=False):
+    """nồi inox: rolled rim, two handles; open with its broth, or lidded."""
+    A.add(lathe([(r * 0.97, 0), (r, 0.02), (r, h - 0.02), (r + 0.014, h - 0.01), (r + 0.014, h + 0.004), (r - 0.012, h + 0.004), (r - 0.014, h - 0.05)], 24), "steel", m)  # noqa: F821
+    for sx in (1, -1):
+        A.add(sweep([(sx * r, h * 0.74, 0.06), (sx * (r + 0.045), h * 0.76, 0.045), (sx * (r + 0.045), h * 0.76, -0.045), (sx * r, h * 0.74, -0.06)], 0.009, 6), "steel_dark", m)  # noqa: F821
+    if lid:
+        A.add(lathe([(r + 0.008, h + 0.006), (r * 0.7, h + 0.045), (0.03, h + 0.06), (0.012, h + 0.07), (0.022, h + 0.095), (0, h + 0.1)], 24), "alu", m)  # noqa: F821
+    else:
+        A.add(cyl(r - 0.013, r - 0.013, 0.008, 24), soup, m @ M(0, h - 0.045, 0), rough=0.1)  # noqa: F821
+
+
+def st_stove(A, m, r=0.17, h=0.28):
+    """bếp than tổ ong: a tin-clad clay stove, the briquette glowing inside, three lugs for the pot."""
+    A.add(lathe([(r * 0.88, 0), (r, 0.02), (r, h - 0.02), (r * 0.94, h), (r * 0.6, h), (r * 0.58, h - 0.05)], 18), "#8d8880", m, rough=0.55, metal=0.4)  # noqa: F821
+    A.add(cyl(r * 0.585, r * 0.585, 0.012, 14), "#e2571c", m @ M(0, h - 0.055, 0))  # noqa: F821
+    A.add(box(0.1, 0.06, 0.02), "#2b2724", m @ M(0, 0.07, r * 0.96))  # noqa: F821
+    for k in range(3):
+        A.add(box(0.03, 0.026, 0.05), "#6d5a4c", m @ M(sin(k * 2.094) * r * 0.76, h + 0.012, cos(k * 2.094) * r * 0.76, 0, k * 2.094))  # noqa: F821
+
+
+def st_ring_gas(A, m, r=0.2, h=0.2):
+    """bếp khò: an iron gas ring on three legs."""
+    A.add(lathe([(r - 0.02, h - 0.02), (r, h - 0.02), (r, h), (r - 0.02, h)], 18), "steel_dark", m)  # noqa: F821
+    A.add(cyl(0.06, 0.05, 0.05, 12), "steel_dark", m @ M(0, h - 0.07, 0))  # noqa: F821
+    for k in range(3):
+        a = k * 2.094
+        A.add(sweep([(sin(a) * (r + 0.02), 0, cos(a) * (r + 0.02)), (sin(a) * r, h - 0.01, cos(a) * r), (0, h - 0.07, 0)], 0.01, 5), "steel_dark", m)  # noqa: F821
+
+
+def st_bowls(A, m, n=6, r=0.085):
+    for k in range(n):
+        A.add(lathe([(r * 0.42, 0), (r * 0.8, 0.03), (r, 0.06), (r * 0.95, 0.06), (r * 0.76, 0.034)], 14), "#efece4", m @ M(0, 0.018 * k, 0, 0, k), rough=0.25)  # noqa: F821
+
+
+def st_weave(A, m, r=0.22, h=0.14, flat=False):
+    """A woven bamboo basket (or, flat, a mẹt tray) with a bound rim."""
+    A.add_trim(lathe([(0, 0.004), (r * 0.72, 0), (r, h), (r * 0.965, h), (r * 0.7, 0.014), (0, 0.016)], 22), "#e3c391", _TRE, m)  # noqa: F821
+    A.add(lathe([(r * 0.955, h - 0.012), (r * 1.02, h - 0.012), (r * 1.02, h + 0.01), (r * 0.955, h + 0.01)], 22), "bamboo", m)  # noqa: F821
+
+
+def st_greens(A, m, r=0.16, n=16, seed=1):
+    """rau sống: overlapping leaves in a heap, greens and purple."""
+    rnd = random.Random(seed)  # noqa: F821
+    for k in range(n):
+        a, q = rnd.uniform(0, 6.28), r * sqrt(rnd.random())  # noqa: F821
+        A.add(sphere(0.055, 6, 4), rnd.choice(["#4c8f38", "#69a746", "#3b7a2e", "#7fb556", "#5b2f4c"]),  # noqa: F821
+              m @ M(sin(a) * q, 0.035 + 0.55 * (r - q) * 0.6, cos(a) * q, rnd.uniform(-0.7, 0.7), a, rnd.uniform(-0.6, 0.6), 1.0, 0.16, 1.5), rough=0.5)  # noqa: F821
+
+
+def st_case(A, m, w=1.0, l=0.42, h=0.44, shelf=True):  # noqa: E741
+    """tủ kính: an aluminium frame, a glass back and ends, open to the seller."""
+    for sx in (1, -1):
+        for sz in (1, -1):
+            A.add(box(0.016, h, 0.016), "alu", m @ M(sx * (w / 2 - 0.008), h / 2, sz * (l / 2 - 0.008)))  # noqa: F821
+        A.add(box(0.004, h - 0.03, l - 0.03), ST_GLASS, m @ M(sx * (w / 2 - 0.004), h / 2, 0), rough=0.05)  # noqa: F821
+        for y in (0.008, h - 0.008):
+            A.add(box(0.016, 0.016, l), "alu", m @ M(sx * (w / 2 - 0.008), y, 0))  # noqa: F821
+    for sz in (1, -1):
+        for y in (0.008, h - 0.008):
+            A.add(box(w, 0.016, 0.016), "alu", m @ M(0, y, sz * (l / 2 - 0.008)))  # noqa: F821
+    A.add(box(w, 0.012, l), "alu", m @ M(0, h + 0.004, 0))  # noqa: F821
+    if shelf:
+        A.add(box(w - 0.02, 0.006, l - 0.02), ST_GLASS, m @ M(0, h * 0.5, 0), rough=0.05)  # noqa: F821
+
+
+def st_barrow(A, m, w=1.25, l=0.6, H=0.78, col="paint"):  # noqa: E741
+    """xe đẩy: a steel-topped cart body with a skirting, two spoked wheels, legs and a push bar at -x."""
+    A.add(box(w, H - 0.36, l), col, m @ M(0, 0.34 + (H - 0.36) / 2, 0), tint=1, bev=0.012)  # noqa: F821
+    for sx in (-1, 0, 1):
+        A.add(box(0.03, H - 0.4, 0.012), "alu", m @ M(sx * (w / 2 - 0.03), 0.35 + (H - 0.38) / 2, l / 2 + 0.005))  # noqa: F821
+    A.add_trim(box(w + 0.05, 0.022, l + 0.05), "#ffffff", {"band": "inox", "sheet": "modern"}, m @ M(0, H + 0.001, 0), bev=0.005)  # noqa: F821
+    for sz in (1, -1):
+        c = m @ M(w * 0.2, 0.26, sz * (l / 2 + 0.05), pi / 2, 0, 0)  # noqa: F821
+        A.add(lathe([(0.225, -0.02), (0.255, -0.02), (0.26, 0), (0.255, 0.02), (0.225, 0.02)], 22), "tyre", c)  # noqa: F821
+        A.add(lathe([(0.21, -0.012), (0.228, -0.012), (0.228, 0.012), (0.21, 0.012)], 22), "chrome", c)  # noqa: F821
+        A.add(cyl(0.03, 0.03, 0.07, 10), "steel", c)  # noqa: F821
+        for k in range(8):
+            A.add(cyl(0.004, 0.004, 0.42, 4), "chrome", c @ M(0, 0, 0, 0, k * pi / 8, 0) @ M(0, 0, 0, pi / 2, 0, 0))  # noqa: F821
+        A.add(cyl(0.016, 0.016, 0.36, 8), "steel", m @ M(-w / 2 + 0.07, 0.18, sz * (l / 2 - 0.05)))  # noqa: F821
+        A.add(sweep([(-w / 2, H - 0.08, sz * (l / 2 - 0.05)), (-w / 2 - 0.26, H - 0.02, sz * (l / 2 - 0.05))], 0.013, 6), "steel", m)  # noqa: F821
+    A.add(cyl(0.015, 0.015, l - 0.06, 8), "plastic_black", m @ M(-w / 2 - 0.26, H - 0.02, 0, pi / 2, 0, 0))  # noqa: F821
+
+
+def st_parasol(A, m, r=1.15, H=2.25, col="fabric"):
+    """dù vỉa hè: eight ribs, a hemmed canopy, a mast in a concrete foot."""
+    A.add(lathe([(0.2, 0), (0.22, 0.02), (0.2, 0.09), (0.04, 0.11)], 16), "concrete", m)  # noqa: F821
+    A.add(cyl(0.02, 0.022, H, 10), "alu", m @ M(0, H / 2, 0))  # noqa: F821
+    rim = [[(sin(a) * q, y, cos(a) * q) for a in [k * pi / 8 for k in range(16)]] for q, y in ((0.03, H + 0.05), (r * 0.5, H - 0.13), (r, H - 0.36), (r * 1.005, H - 0.48))]
+    A.add(loft(rim, caps=False), col, m, tint=1)  # noqa: F821
+    A.add(loft([[(x * 0.985, y - 0.012, z * 0.985) for x, y, z in ring] for ring in rim[:3]][::-1], caps=False), "#d8d2c4", m)  # noqa: F821
+    for k in range(8):
+        a = k * pi / 4
+        A.add(sweep([(sin(a) * 0.03, H - 0.0, cos(a) * 0.03), (sin(a) * r * 0.97, H - 0.385, cos(a) * r * 0.97)], 0.006, 4), "steel", m)  # noqa: F821
+        A.add(sweep([(sin(a) * 0.025, H - 0.55, cos(a) * 0.025), (sin(a) * r * 0.5, H - 0.17, cos(a) * r * 0.5)], 0.005, 4), "steel", m)  # noqa: F821
+    A.add(sphere(0.028, 8, 6), "plastic_white" if "plastic_white" in MAT else "#f2f2ee", m @ M(0, H + 0.07, 0))  # noqa: F821
 
 
 # [paint A, paint B] pairs, first = default: A = plastic / cart / awning colours, B = shirts
@@ -246,19 +428,17 @@ st_life("stall_banhmi", "stall", ST_ALL, ST_CITY, [[6, 10, 1], [16, 21, 0.8]], 0
 @asset("stall_steamer", ST_PACK, note="quán vỉa hè: a big pot on a honeycomb-charcoal stove, a low table with bowls "  # noqa: F821
        "and plastic stools, the vendor in a nón lá on a stool, ~2 m; paint A = table and stools, paint B = vendor")
 def stall_steamer(A):
-    A.add(cyl(0.17, 0.15, 0.3, 10), "#5a5550", M(-0.5, 0.15, 0))  # noqa: F821
-    A.add(cyl(0.12, 0.12, 0.02, 10), "#ff7a2a", M(-0.5, 0.3, 0))  # noqa: F821
-    A.add(cyl(0.3, 0.27, 0.42, 12), "steel", M(-0.5, 0.52, 0))  # noqa: F821
-    A.add(sphere(0.3, 12, 4, y0=0), "alu", M(-0.5, 0.73, 0, 0, 0, 0, 1, 0.3, 1))  # noqa: F821
-    st_puff(A, M(-0.6, 0.95, 0.15), 2, 0.09)  # noqa: F821
-    st_table(A, M(0.45, 0, 0.05), w=0.7, l=0.5, H=0.42)  # noqa: F821
-    for x, z in ((0.3, 0.12), (0.58, -0.05)):
-        A.add(cyl(0.08, 0.05, 0.06, 8), "#f2efe6", M(x, 0.45, z))  # noqa: F821
+    st_stove(A, M(-0.5, 0, 0.05))  # noqa: F821
+    st_stockpot(A, M(-0.5, 0.3, 0.05), 0.27, 0.36, lid=True)  # noqa: F821
+    low_table(A, M(0.45, 0, 0.05), W_=0.7, L_=0.5, H=0.42)  # noqa: F821
+    for x, z, f in ((0.3, 0.12, "#e7dcc0"), (0.62, -0.04, "#d8b27a")):
+        bowl(A, M(x, 0.42, z), 0.085, f)  # noqa: F821
+    st_bowls(A, M(0.5, 0.42, -0.14), 7)  # noqa: F821
+    chopsticks_tube(A, M(0.22, 0.42, -0.12))  # noqa: F821
     for x, z in ((0.45, 0.58), (1.05, 0.05), (0.45, -0.5)):
-        st_stool(A, M(x, 0, z, 0, 0.3, 0))  # noqa: F821
-    st_stool(A, M(-0.5, 0, -0.55))  # noqa: F821
+        stool(A, M(x, 0, z, 0, 0.3, 0))  # noqa: F821
+    stool(A, M(-0.5, 0, -0.55))  # noqa: F821
     st_fig(A, M(-0.5, 0, -0.55), "sit", hat="nonla", hair="bun", arms=((1.2, 0.1), (1.0, 0.2)))  # noqa: F821
-
 
 st_life("stall_steamer", "stall", ST_ALL, ST_MKT, [5, 11], 0.18, sticker=["r", "steamer", 0])
 
@@ -269,17 +449,18 @@ ST_CHE = ["#5fa04a", "#e8c040", "#a8352a", "#f2ece0", "#8a5aa0", "#2a2622", "#e0
 @asset("stall_che", ST_PACK, note="xe chè: a cart with three stepped rows of jars of coloured sweet soups (pandan, mung "  # noqa: F821
        "bean, red bean, coconut, taro, grass jelly...), an ice box and cups, the vendor behind, ~1.5 m; paint A = cart, B = vendor")
 def stall_che(A):
-    st_cart(A, M(0, 0, 0.1), 1.2, 0.6)  # noqa: F821
-    A.add(box(0.95, 0.12, 0.2), "alu", M(0.05, 0.93, -0.05))  # noqa: F821
-    for row, (y, z) in enumerate(((0.87, 0.28), (0.87, 0.08), (0.99, -0.12))):
-        for i in range(5):
-            x = -0.36 + i * 0.18 + 0.04 * row
-            A.add(cyl(0.07, 0.065, 0.2, 6), ST_CHE[(i * 3 + row * 2) % len(ST_CHE)], M(x, y + 0.1, z))  # noqa: F821
-    A.add(box(0.3, 0.25, 0.3), "#f2f2ee", M(-0.45, 0.13, 0.75))  # noqa: F821
-    for k in range(4):
-        A.add(cyl(0.04, 0.03, 0.08, 6), "glass", M(0.52, 0.92 + 0.0, 0.28 - k * 0.09))  # noqa: F821
+    st_barrow(A, M(0, 0, 0.1), 1.2, 0.58)  # noqa: F821
+    st_case(A, M(0.06, 0.79, 0.0), 0.98, 0.34, 0.42)  # noqa: F821
+    for row, y in enumerate((0.8, 1.004)):
+        for i in range(7):
+            st_jar(A, M(-0.36 + i * 0.14, y, 0.0 + 0.03 * (row - 0.5)), ST_CHE[(i * 3 + row * 2) % len(ST_CHE)], 0.056, 0.155, "#e9e6de" if row else "#b8322a")  # noqa: F821
+    for k in range(5):
+        st_iced(A, M(-0.38 + k * 0.1, 0.79, 0.3), ST_CHE[(k * 2 + 1) % len(ST_CHE)], 0.1, spoon=k % 2 == 0)  # noqa: F821
+    st_bowls(A, M(0.3, 0.79, 0.29), 6, 0.07)  # noqa: F821
+    A.add(box(0.42, 0.3, 0.3), "#f2f2ee", M(-0.42, 0.15, 0.82), bev=0.02, rough=0.6)  # noqa: F821  (foam ice box and its lid)
+    A.add(box(0.44, 0.05, 0.32), "#e4e6e4", M(-0.42, 0.325, 0.82), bev=0.012, rough=0.6)  # noqa: F821
+    stool(A, M(0.25, 0, 0.78, 0, 0.3, 0))  # noqa: F821
     st_fig(A, M(0.05, 0, -0.62), arms=((0.9, 0.05), (0.6, 0.2)), hair="bun", hat="nonla")  # noqa: F821
-
 
 st_life("stall_che", "stall", ST_ALL, ST_CITY, [14, 22], 0.1)
 
@@ -310,24 +491,38 @@ st_life("stall_nuocmia", "stall", ST_ALL, ST_CITY, [9, 20], 0.1)
 @asset("stall_coconut", ST_PACK, note="xe dừa: a flat wooden hand cart piled with green coconuts and trimmed white ones, "  # noqa: F821
        "a chopping stump, the vendor with a machete raised, ~2 m; paint B = vendor (no paint A)")
 def stall_coconut(A):
-    A.add(box(1.4, 0.06, 0.8), "wood_weathered", M(0, 0.6, 0.25))  # noqa: F821
+    for k in range(6):
+        st_wood(A, 1.4, 0.035, 0.125, M(0, 0.6, -0.08 + k * 0.133), "#a98a6a")  # noqa: F821
     for sx in (1, -1):
-        A.add(cyl(0.3, 0.3, 0.05, 12), "tyre", M(0.3, 0.3, 0.25 + sx * 0.45, pi / 2, 0, 0))  # noqa: F821
-        A.add(box(0.04, 0.58, 0.04), "wood_dark", M(-0.62, 0.29, 0.25 + sx * 0.33))  # noqa: F821
-        A.add(box(0.5, 0.04, 0.04), "wood_dark", M(-0.9, 0.62, 0.25 + sx * 0.33))  # noqa: F821
+        c = M(0.3, 0.3, 0.25 + sx * 0.46, pi / 2, 0, 0)  # noqa: F821
+        A.add(lathe([(0.26, -0.022), (0.295, -0.022), (0.3, 0), (0.295, 0.022), (0.26, 0.022)], 22), "tyre", c)  # noqa: F821
+        A.add(lathe([(0.245, -0.014), (0.262, -0.014), (0.262, 0.014), (0.245, 0.014)], 22), "steel", c)  # noqa: F821
+        A.add(cyl(0.034, 0.034, 0.08, 10), "steel", c)  # noqa: F821
+        for k in range(8):
+            A.add(cyl(0.005, 0.005, 0.49, 4), "steel", c @ M(0, 0, 0, 0, k * pi / 8, 0) @ M(0, 0, 0, pi / 2, 0, 0))  # noqa: F821
+        st_wood(A, 0.045, 0.58, 0.045, M(-0.62, 0.29, 0.25 + sx * 0.33), "#8d6c4e")  # noqa: F821
+        st_wood(A, 1.95, 0.045, 0.045, M(-0.27, 0.56, 0.25 + sx * 0.33), "#8d6c4e")  # noqa: F821
+        st_wood(A, 1.4, 0.1, 0.02, M(0, 0.665, 0.25 + sx * 0.4), "#a98a6a")  # noqa: F821
     rnd = random.Random(4)  # noqa: F821
-    for lay, n in ((0, 9), (1, 4), (2, 2)):
-        for i in range(n):
-            x, z = rnd.uniform(-0.55 + lay * 0.15, 0.55 - lay * 0.15), rnd.uniform(-0.05 + lay * 0.1, 0.55 - lay * 0.1) + 0.0
-            A.add(sphere(0.13, 6, 3), rnd.choice(["#5a8a32", "#6f9a3a", "#4f7a2a"]), M(x, 0.74 + lay * 0.17, z, rnd.uniform(-1, 1), 0, 0, 1, 1.12, 1), rough=0.40)  # noqa: F821
-    for i in range(3):
-        A.add(lathe([(0, 0), (0.1, 0.02), (0.1, 0.1), (0.04, 0.18), (0, 0.2)], 7), "#efe6cc", M(0.45 + 0.0 * i, 0.5, -0.45 + 0.0, 0, 0, 0) @ M(-0.25 + 0.22 * i, 0, 0), rough=0.68)  # noqa: F821
-    A.add(cyl(0.18, 0.2, 0.5, 8), "wood", M(0.75, 0.25, -0.45))  # noqa: F821
-    A.add(sphere(0.11, 7, 4), "#6f9a3a", M(0.75, 0.6, -0.45), rough=0.40)  # noqa: F821
+    husk = [(0, 0), (0.05, 0.008), (0.105, 0.06), (0.125, 0.13), (0.112, 0.2), (0.065, 0.25), (0.02, 0.262), (0, 0.262)]
+    for lay, (nx, nz) in enumerate(((5, 3), (4, 2), (3, 1))):  # close-packed rows, each nut turned its own way
+        for i in range(nx):
+            for j in range(nz):
+                x, z = (i - (nx - 1) / 2) * 0.255 + rnd.uniform(-0.012, 0.012), 0.25 + (j - (nz - 1) / 2) * 0.25
+                A.add(lathe(husk, 12), rnd.choice(["#5f8f35", "#739e3e", "#52802e", "#86a548"]), M(x, 0.62 + lay * 0.185, z) @ M(0, 0.12, 0, rnd.uniform(-1.2, 1.2), rnd.uniform(0, 6), rnd.uniform(-1.2, 1.2)) @ M(0, -0.13, 0), rough=0.42)  # noqa: F821
+    st_wood(A, 0.7, 0.03, 0.3, M(-0.1, 0.4, -0.45))  # noqa: F821
+    for sx in (1, -1):
+        st_wood(A, 0.03, 0.385, 0.26, M(-0.1 + sx * 0.3, 0.193, -0.45), "#8d6c4e")  # noqa: F821
+    for i in range(3):  # trimmed nuts: a white cone, a cut top, a straw in the first
+        m = M(-0.32 + 0.21 * i, 0.415, -0.45)  # noqa: F821
+        A.add(lathe([(0, 0), (0.07, 0), (0.095, 0.03), (0.09, 0.1), (0.035, 0.165), (0, 0.165)], 12), "#efe6cc", m, rough=0.7)  # noqa: F821
+        A.add(cyl(0.034, 0.034, 0.004, 12), "#f8f5ea", m @ M(0, 0.166, 0))  # noqa: F821
+    A.add(cyl(0.004, 0.004, 0.2, 6), "#e0483a", M(-0.32, 0.64, -0.45, 0.2, 0, 0.1))  # noqa: F821
+    A.add(lathe([(0.2, 0), (0.19, 0.06), (0.175, 0.46), (0.18, 0.48), (0, 0.48)], 14), "wood_weathered", M(0.75, 0, -0.45))  # noqa: F821
+    A.add(lathe(husk, 12), "#739e3e", M(0.75, 0.48, -0.45), rough=0.42)  # noqa: F821
     _, hands = st_fig(A, M(0.75, 0, -0.95), arms=((2.4, 0.15), (1.1, 0.1)), hat="nonla")  # noqa: F821
     A.add(box(0.025, 0.12, 0.03), "wood_dark", hands[0] @ M(0, -0.05, 0))  # noqa: F821
     A.add(box(0.012, 0.34, 0.07), "steel", hands[0] @ M(0, -0.28, 0.02))  # noqa: F821
-
 
 st_life("stall_coconut", "stall", ["mekong", "south_east", "central_coast"], ST_CITY + ["coast"], [8, 18], 0.1)
 
@@ -335,27 +530,35 @@ st_life("stall_coconut", "stall", ["mekong", "south_east", "central_coast"], ST_
 @asset("stall_fruit", ST_PACK, note="sạp trái cây: a round woven tray on a folding stand with mangoes, dragon fruit and "  # noqa: F821
        "bananas, a basket of pomelos, the vendor in a nón lá on a stool, ~1.6 m; paint A = stool, B = vendor")
 def stall_fruit(A):
-    for sx in (1, -1):
-        A.add(box(0.04, 0.85, 0.04), "wood_dark", M(sx * 0.25, 0.36, 0.1, sx * 0.45, 0, 0))  # noqa: F821
-        A.add(box(0.04, 0.85, 0.04), "wood_dark", M(sx * 0.25, 0.36, 0.1, -sx * 0.45, 0, 0))  # noqa: F821
-    A.add(lathe([(0, 0), (0.45, 0.01), (0.5, 0.05), (0.47, 0.05), (0, 0.02)], 12), "bamboo", M(0, 0.7, 0.1))  # noqa: F821
-    rnd = random.Random(8)  # noqa: F821
-    for i in range(7):  # mangoes
-        a = i * 0.9
-        A.add(sphere(0.06, 5, 3), "#e8b030" if i % 3 else "#9ab040", M(-0.15 + 0.13 * sin(a), 0.77, 0.25 + 0.1 * cos(a), 0, a, 0, 1, 0.85, 1.45), rough=0.34)  # noqa: F821
-    for x, z in ((0.22, 0.25), (0.3, 0.05), (0.12, 0.12)):  # dragon fruit
-        A.add(sphere(0.075, 5, 3), "#d02a7a", M(x, 0.79, z, 0, 0, 0, 1, 1.2, 1), rough=0.36)  # noqa: F821
+    for x, z, h, t in ((-0.32, 0.2, 0.5, 0), (0.32, 0.2, 0.5, 1), (0.0, -0.18, 0.66, 2)):  # three trays on crates, the back one higher
+        A.add(box(0.42, h - 0.02, 0.34), "#c33a30" if t % 2 else "#2f6db5", M(x, (h - 0.02) / 2, z), bev=0.012, rough=0.4)  # noqa: F821
         for k in range(3):
-            A.add(cone(0.025, 0.07, 3), "#7ab040", M(x + 0.06 * sin(k * 2.1), 0.82, z + 0.06 * cos(k * 2.1), 0.8 * cos(k * 2.1), 0, -0.8 * sin(k * 2.1)), rough=0.46)  # noqa: F821
-    for k in range(5):  # a hand of bananas
-        A.add(sweep([(-0.15 + 0.05 * k, 0.76, -0.2), (-0.13 + 0.05 * k, 0.82, -0.07), (-0.15 + 0.05 * k, 0.8, 0.02)], 0.024, 5), "#f0d040", rough=0.42)  # noqa: F821
-    st_basket(A, M(0.7, 0, 0.3), 0.24, 0.25)  # noqa: F821
-    for i in range(4):
-        A.add(sphere(0.09, 6, 4), "#a8c050", M(0.7 + 0.08 * sin(i * 1.6), 0.28 + 0.04 * (i == 3), 0.3 + 0.08 * cos(i * 1.6)), rough=0.38)  # noqa: F821
-    st_stool(A, M(-0.05, 0, -0.62))  # noqa: F821
+            A.add(box(0.36, 0.035, 0.346), "#7c221c" if t % 2 else "#1d4470", M(x, 0.1 + k * (h - 0.16) / 2, z), rough=0.6)  # noqa: F821
+        st_weave(A, M(x, h, z), 0.29, 0.055)  # noqa: F821
+    rnd = random.Random(8)  # noqa: F821
+    for i in range(16):  # mangoes, piled
+        a, q, up = i * 2.4, 0.052 * sqrt(i % 11) + 0.01, i // 11  # noqa: F821
+        A.add(sphere(0.052, 10, 7), ["#e9b131", "#e2a02a", "#c9b23c"][i % 3], M(-0.32 + q * sin(a), 0.555 + 0.075 * up, 0.2 + q * cos(a), 0, a + 1.2, 0.15, 0.95, 0.85, 1.4), rough=0.36)  # noqa: F821
+    for i in range(9):  # dragon fruit with green scales
+        a, q, up = i * 2.4, 0.075 * sqrt(i % 7), i // 7  # noqa: F821
+        m = M(0.32 + q * sin(a), 0.565 + 0.1 * up, 0.2 + q * cos(a), rnd.uniform(-0.4, 0.4), a, 1.2)  # noqa: F821
+        A.add(sphere(0.06, 10, 7), "#cf2a72", m @ M(0, 0, 0, 0, 0, 0, 1, 1.3, 1), rough=0.38)  # noqa: F821
+        for k in range(7):
+            b = k * 2.4
+            A.add(cone(0.014, 0.06, 4), "#86b13f" if k % 2 else "#d4567f", m @ M(0.05 * sin(b), -0.05 + 0.02 * k, 0.05 * cos(b), 0.7 * cos(b), 0, -0.7 * sin(b)), rough=0.5)  # noqa: F821
+    for i in range(12):  # rambutan / oranges at the back
+        a, q, up = i * 2.4, 0.062 * sqrt(i % 8), i // 8  # noqa: F821
+        A.add(sphere(0.05, 10, 7), "#e9851f" if i % 4 else "#d97415", M(q * sin(a), 0.715 + 0.075 * up, -0.18 + q * cos(a)), rough=0.42)  # noqa: F821
+    for hnd in range(2):  # hands of bananas over the front edge
+        for k in range(7):
+            m = M(-0.02 + 0.13 * hnd, 0.0, 0.62) @ M(0, 0.17, 0, 0, (k - 3) * 0.24, 0)  # noqa: F821
+            A.add(sweep([(0, 0.05, -0.02), (0, 0.02, 0.05), (0, -0.05, 0.1), (0, -0.12, 0.11)], [0.008, 0.017, 0.018, 0.008], 7), "#ecc936" if hnd else "#d8c63e", m, rough=0.45)  # noqa: F821
+    st_weave(A, M(0.05, 0, 0.62), 0.22, 0.1)  # noqa: F821
+    st_weave(A, M(0.7, 0, 0.05), 0.24, 0.22)  # noqa: F821
+    for i in range(5):  # pomelos
+        A.add(lathe([(0, 0), (0.06, 0.012), (0.09, 0.07), (0.075, 0.13), (0.03, 0.165), (0, 0.17)], 12), "#a9bd55" if i % 2 else "#bcc863", M(0.7 + 0.105 * sin(i * 1.57) * (i < 4), 0.12 + 0.1 * (i == 4), 0.05 + 0.105 * cos(i * 1.57) * (i < 4)), rough=0.45)  # noqa: F821
+    stool(A, M(-0.05, 0, -0.62))  # noqa: F821
     st_fig(A, M(-0.05, 0, -0.62), "sit", hat="nonla", hair="bun", arms=((0.8, 0.15), (0.5, 0.2)))  # noqa: F821
-    del rnd
-
 
 st_life("stall_fruit", "stall", ST_ALL, ST_MKT, [6, 19], 0.15)
 
@@ -364,24 +567,36 @@ st_life("stall_fruit", "stall", ST_ALL, ST_MKT, [6, 19], 0.15)
        "crêpes, a basin of batter, a basket of greens, the vendor on a stool, a low table and two stools, ~2 m; paint A = "
        "table and stools, B = vendor")
 def stall_banhxeo(A):
-    A.add(box(1.0, 0.36, 0.38), "#7a4a32", M(0, 0.18, 0))  # noqa: F821
-    A.add(box(0.92, 0.02, 0.3), "#ff7a2a", M(0, 0.37, 0))  # noqa: F821
+    A.add_trim(box(1.04, 0.3, 0.4), "#c0b3a4", {"band": "brick", "sheet": "arch_trim"}, M(0, 0.15, 0))  # noqa: F821
+    A.add(box(0.98, 0.012, 0.34), "#2b2521", M(0, 0.302, 0))  # noqa: F821
     for i in range(4):
-        x = -0.36 + 0.24 * i
-        A.add(cyl(0.11, 0.09, 0.05, 10), "steel_dark", M(x, 0.4, 0))  # noqa: F821
-        A.add(cyl(0.09, 0.09, 0.012, 10), "#e8b830", M(x, 0.43, 0, 0, 0, 0, 1, 1, 0.55 if i % 2 else 1))  # noqa: F821
-    st_puff(A, M(0.1, 0.6, 0), 3, 0.09)  # noqa: F821
-    A.add(cyl(0.17, 0.14, 0.14, 10), "plastic_blue", M(-0.75, 0.07, -0.15))  # noqa: F821
-    A.add(cyl(0.16, 0.16, 0.01, 10), "#f0e2a0", M(-0.75, 0.13, -0.15))  # noqa: F821
-    st_basket(A, M(0.75, 0, -0.1), 0.2, 0.16)  # noqa: F821
-    A.add(sphere(0.18, 7, 4, y0=0), "#5f9a45", M(0.75, 0.14, -0.1, 0, 0, 0, 1, 0.7, 1))  # noqa: F821
-    st_stool(A, M(0, 0, -0.55))  # noqa: F821
+        x = -0.375 + 0.25 * i
+        A.add(cyl(0.08, 0.08, 0.02, 14), "#e2571c", M(x, 0.312, 0))  # noqa: F821
+        for k in range(3):
+            A.add(box(0.02, 0.05, 0.03), "#6d5a4c", M(x + 0.1 * sin(k * 2.094), 0.33, 0.1 * cos(k * 2.094)))  # noqa: F821
+        A.add(lathe([(0, 0), (0.08, 0.002), (0.115, 0.045), (0.119, 0.045), (0.085, -0.006), (0, -0.008)], 20), "steel_dark", M(x, 0.362, 0))  # noqa: F821
+        A.add(sweep([(x, 0.4, 0.115), (x, 0.42, 0.2), (x, 0.425, 0.27)], [0.008, 0.008, 0.012], 6), "wood_dark")  # noqa: F821
+        if i % 2:  # folded over its filling
+            A.add(loft([[(x + 0.1 * cos(b), 0.366 + d, -0.02 + 0.08 * sin(b) * (1 - 6 * d)) for b in [pi * q / 9 for q in range(10)]] for d in (0, 0.03, 0.036)]), "#e2a92e", rough=0.42)  # noqa: F821
+        else:
+            A.add(cyl(0.1, 0.092, 0.01, 18), "#ecc04a", M(x, 0.376, 0), rough=0.4)  # noqa: F821
+            for k in range(6):
+                A.add(capsule(0.008, 0.02, 6, 3), "#e07a4a" if k % 2 else "#f4efe0", M(x + 0.05 * sin(k * 2.3), 0.387, 0.05 * cos(k * 2.3), pi / 2, k, 0), rough=0.4)  # noqa: F821
+    A.add(lathe([(0.12, 0), (0.17, 0.13), (0.178, 0.13), (0.178, 0.142), (0.163, 0.142), (0.158, 0.11)], 20), "plastic_blue", M(-0.75, 0, -0.15))  # noqa: F821
+    A.add(cyl(0.158, 0.158, 0.008, 20), "#f0dc8c", M(-0.75, 0.105, -0.15), rough=0.2)  # noqa: F821
+    st_weave(A, M(0.76, 0, -0.1), 0.22, 0.13)  # noqa: F821
+    st_greens(A, M(0.76, 0.09, -0.1), 0.17, 20)  # noqa: F821
+    stool(A, M(0, 0, -0.55))  # noqa: F821
+    low_table(A, M(0.1, 0, 0.75), W_=0.6, L_=0.45, H=0.42)  # noqa: F821
+    A.add(lathe([(0, 0), (0.1, 0.004), (0.13, 0.02), (0.128, 0.024), (0, 0.01)], 18), "ceramic_glaze", M(0.02, 0.42, 0.74))  # noqa: F821
+    A.add(loft([[(0.02 + 0.095 * cos(b), 0.434 + d, 0.71 + 0.08 * sin(b) * (1 - 6 * d)) for b in [pi * q / 9 for q in range(10)]] for d in (0, 0.028, 0.034)]), "#e2a92e", rough=0.42)  # noqa: F821
+    bowl(A, M(0.27, 0.42, 0.68), 0.05, "#c98a35")  # noqa: F821
+    chopsticks_tube(A, M(0.3, 0.42, 0.88))  # noqa: F821
+    for x in (-0.38, 0.6):
+        stool(A, M(x, 0, 0.8))  # noqa: F821
     st_fig(A, M(0, 0, -0.55), "sit", hat="nonla", hair="bun", arms=((1.1, 0.0), (0.9, 0.2)))  # noqa: F821
     st_table(A, M(0.1, 0, 0.75), w=0.6, l=0.45, H=0.42)  # noqa: F821
-    for x in (-0.35, 0.55):
-        st_stool(A, M(x, 0, 0.8))  # noqa: F821
     A.add(cyl(0.1, 0.06, 0.03, 8), "#f2efe6", M(0.1, 0.43, 0.75))  # noqa: F821
-
 
 st_life("stall_banhxeo", "stall", ["central_coast", "south_east", "mekong", "highlands"], ST_MKT, [15, 21], 0.08)
 
@@ -389,25 +604,28 @@ st_life("stall_banhxeo", "stall", ["central_coast", "south_east", "mekong", "hig
 @asset("stall_bun", ST_PACK, note="quán bún riêu / bún: a big broth pot (red-orange with crab foam) on a gas ring, a "  # noqa: F821
        "bench with a tray of noodles, a basket of herbs and bowls, the vendor with a ladle, two stools; paint A = stools, B = vendor")
 def stall_bun(A):
-    A.add(cyl(0.22, 0.24, 0.16, 8), "steel_dark", M(-0.35, 0.08, 0))  # noqa: F821
-    A.add(cyl(0.34, 0.32, 0.46, 12), "steel", M(-0.35, 0.39, 0))  # noqa: F821
-    A.add(cyl(0.32, 0.32, 0.02, 12), "#c8562a", M(-0.35, 0.6, 0))  # noqa: F821
-    for k in range(5):
-        A.add(sphere(0.05, 5, 3), "#b8783a" if k % 2 else "#d83a2a", M(-0.35 + 0.18 * sin(k * 1.3), 0.61, 0.18 * cos(k * 1.3), 0, 0, 0, 1, 0.5, 1))  # noqa: F821
-    st_puff(A, M(-0.35, 0.8, 0), 3, 0.1)  # noqa: F821
-    A.add(box(0.85, 0.05, 0.45), "wood", M(0.45, 0.45, 0))  # noqa: F821
-    for sx in (1, -1):
-        A.add(box(0.05, 0.43, 0.4), "wood_dark", M(0.45 + sx * 0.36, 0.215, 0))  # noqa: F821
-    A.add(box(0.3, 0.06, 0.22), "#f4f1e6", M(0.3, 0.5, 0.05))  # noqa: F821
-    st_basket(A, M(0.65, 0.47, 0.02), 0.15, 0.1)  # noqa: F821
-    A.add(sphere(0.15, 7, 4, y0=0), "#4f9a3c", M(0.65, 0.56, 0.02, 0, 0, 0, 1, 0.8, 1))  # noqa: F821
-    for k in range(3):
-        A.add(cyl(0.08, 0.05, 0.05, 8), "#f2efe6", M(0.35, 0.5 + 0.05 * k, -0.15))  # noqa: F821
+    st_ring_gas(A, M(-0.4, 0, 0), 0.24, 0.2)  # noqa: F821
+    st_stockpot(A, M(-0.4, 0.2, 0), 0.3, 0.42, "#c4552a")  # noqa: F821
+    rnd = random.Random(5)  # noqa: F821
+    for k in range(16):  # crab foam, tomato wedges, fried tofu on the broth
+        a, q = k * 2.4, 0.065 * sqrt(k)  # noqa: F821
+        c = ["#b9763c", "#d2402c", "#d9a650"][k % 3]
+        A.add(box(0.045, 0.028, 0.045) if k % 3 == 2 else sphere(0.032, 7, 5), c, M(-0.4 + q * sin(a), 0.582, q * cos(a), 0, a, 0, 1.2, 0.6, 1), rough=0.3)  # noqa: F821
+    A.add(sweep([(-0.3, 0.56, 0.12), (-0.2, 0.75, 0.2), (-0.12, 0.92, 0.27)], 0.007, 6), "steel")  # noqa: F821  (the ladle)
+    low_table(A, M(0.45, 0, 0), W_=0.85, L_=0.5, H=0.46)  # noqa: F821
+    st_weave(A, M(0.2, 0.46, 0.02), 0.19, 0.045)  # noqa: F821
+    for k in range(9):  # coils of rice noodle
+        a, q = k * 2.4, 0.048 * sqrt(k)  # noqa: F821
+        A.add(lathe([(0.012, 0.0), (0.04, 0.0), (0.045, 0.014), (0.034, 0.028), (0.012, 0.024)], 12), "#f3efe2", M(0.2 + q * sin(a), 0.476, 0.02 + q * cos(a)), rough=0.35)  # noqa: F821
+    st_weave(A, M(0.63, 0.46, 0.04), 0.17, 0.09)  # noqa: F821
+    st_greens(A, M(0.63, 0.52, 0.04), 0.13, 16, 3)  # noqa: F821
+    st_bowls(A, M(0.42, 0.46, -0.15), 8)  # noqa: F821
+    chopsticks_tube(A, M(0.8, 0.46, -0.17))  # noqa: F821
+    for x in (0.05, 0.75):
+        stool(A, M(x, 0, 0.62, 0, 0.4, 0))  # noqa: F821
+    del rnd
     _, hands = st_fig(A, M(0.05, 0, -0.6, 0, -0.4, 0), arms=((1.25, 0.1), (0.4, 0.2)), stoop=0.15, hat="nonla", hair="bun")  # noqa: F821
     A.add(cyl(0.012, 0.012, 0.5, 4), "steel", hands[0] @ M(0, -0.15, 0, 0.6, 0, 0))  # noqa: F821
-    for x in (0.0, 0.7):
-        st_stool(A, M(x, 0, 0.6, 0, 0.4, 0))  # noqa: F821
-
 
 st_life("stall_bun", "stall", ST_ALL, ST_MKT, [6, 13], 0.14)
 
@@ -415,27 +633,39 @@ st_life("stall_bun", "stall", ST_ALL, ST_MKT, [6, 13], 0.14)
 @asset("stall_grill", ST_PACK, note="thịt nướng / bánh tráng nướng: a charcoal grill trough with skewers and toasting "  # noqa: F821
        "rice paper over glowing coals, rising smoke, a tray of skewers, the vendor fanning on a stool, ~2 m; paint A = stool, B = vendor")
 def stall_grill(A):
-    A.add(box(1.0, 0.18, 0.32), "steel_dark", M(0, 0.55, 0))  # noqa: F821
-    A.add(box(0.94, 0.02, 0.26), "#ff6a1a", M(0, 0.64, 0))  # noqa: F821
-    for sx in (1, -1):
+    for sx in (1, -1):  # the trough: folded steel, open at the top, on angle legs
+        A.add(box(0.006, 0.16, 0.32), "steel_dark", M(sx * 0.5, 0.57, 0))  # noqa: F821
+        A.add(box(1.0, 0.16, 0.006), "steel_dark", M(0, 0.57, sx * 0.16))  # noqa: F821
+        A.add(box(1.03, 0.012, 0.03), "steel", M(0, 0.652, sx * 0.165))  # noqa: F821
         for sz in (1, -1):
-            A.add(box(0.03, 0.48, 0.03), "steel_dark", M(sx * 0.46, 0.24, sz * 0.13))  # noqa: F821
-    for k in range(7):
-        A.add(box(0.05, 0.03, 0.34), "#7a3a1e", M(-0.42 + k * 0.1, 0.67, 0))  # noqa: F821
-    for x in (0.32, 0.12):
-        A.add(cyl(0.1, 0.1, 0.01, 10), "#e8d8a8", M(x, 0.68, 0.0))  # noqa: F821
-        A.add(cyl(0.05, 0.05, 0.012, 8), "#e88a2a", M(x, 0.687, 0.0))  # noqa: F821
+            A.add(box(0.028, 0.5, 0.028), "steel_dark", M(sx * 0.47, 0.25, sz * 0.14))  # noqa: F821
+        A.add(sweep([(sx * 0.5, 0.6, 0.06), (sx * 0.56, 0.6, 0.05), (sx * 0.56, 0.6, -0.05), (sx * 0.5, 0.6, -0.06)], 0.008, 6), "steel")  # noqa: F821
+    A.add(box(0.99, 0.01, 0.31), "#1d1a18", M(0, 0.5, 0))  # noqa: F821
     rnd = random.Random(3)  # noqa: F821
-    for k in range(6):  # smoke drifting up and away
-        A.add(sphere(0.12 + 0.05 * k, 5, 3), "#d4d2cc" if k % 2 else "#e2e0da", M(0.1 + 0.2 * k + rnd.uniform(-0.05, 0.05), 0.85 + 0.28 * k, 0.1 * k))  # noqa: F821
-    A.add(box(0.4, 0.04, 0.3), "alu", M(-0.75, 0.42, 0.1))  # noqa: F821
-    A.add(box(0.04, 0.4, 0.26), "steel_dark", M(-0.75, 0.2, 0.1))  # noqa: F821
-    for k in range(5):
-        A.add(box(0.05, 0.03, 0.26), "#b8603a", M(-0.85 + 0.05 * k, 0.455, 0.1))  # noqa: F821
-    st_stool(A, M(0.05, 0, -0.6))  # noqa: F821
+    for k in range(46):  # charcoal, some of it glowing
+        A.add(box(0.05, 0.035, 0.035), rnd.choice(["#24201e", "#3a332f", "#8d8985", "#e2571c", "#f08a30"]), M(rnd.uniform(-0.46, 0.46), 0.525 + rnd.uniform(0, 0.03), rnd.uniform(-0.12, 0.12), rnd.random(), rnd.random() * 3, rnd.random()))  # noqa: F821
+    for k in range(26):  # the grate
+        A.add(cyl(0.003, 0.003, 0.34, 4), "steel", M(-0.475 + k * 0.038, 0.66, 0, pi / 2, 0, 0))  # noqa: F821
+    for k in range(7):  # skewers: pieces of meat on a stick
+        x = -0.43 + k * 0.075
+        A.add(cyl(0.003, 0.003, 0.4, 4), "bamboo", M(x, 0.682, 0.03, pi / 2, 0, 0))  # noqa: F821
+        for q in range(5):
+            A.add(sphere(0.02, 7, 5), ["#8a4526", "#a4562e", "#6e351d"][(k + q) % 3], M(x, 0.682, -0.11 + q * 0.045, 0, 0, 0.3 * q, 1.15, 0.75, 1.2), rough=0.3)  # noqa: F821
+    for x in (0.2, 0.39):  # bánh tráng nướng: the sheet, egg, spring onion, sausage
+        A.add(cyl(0.095, 0.095, 0.004, 20), "#e6d3a0", M(x, 0.668, 0))  # noqa: F821
+        A.add(cyl(0.08, 0.08, 0.004, 20), "#e8b23c", M(x, 0.671, 0), rough=0.35)  # noqa: F821
+        for q in range(12):
+            A.add(box(0.014, 0.004, 0.01), "#4f9a3c" if q % 3 else "#c44a34", M(x + 0.02 * sqrt(q) * sin(q * 2.4), 0.675, 0.02 * sqrt(q) * cos(q * 2.4), 0, q, 0))  # noqa: F821
+    low_table(A, M(-0.85, 0, 0.1), W_=0.45, L_=0.4, H=0.42)  # noqa: F821
+    A.add_trim(box(0.36, 0.014, 0.26), "#ffffff", {"band": "inox", "sheet": "modern"}, M(-0.85, 0.428, 0.1), bev=0.004)  # noqa: F821
+    for k in range(6):
+        A.add(cyl(0.003, 0.003, 0.3, 4), "bamboo", M(-0.97 + 0.046 * k, 0.45, 0.12, pi / 2, 0, 0))  # noqa: F821
+        for q in range(4):
+            A.add(sphere(0.019, 7, 5), "#c0705a" if q % 2 else "#d8a08a", M(-0.97 + 0.046 * k, 0.45, 0.03 + q * 0.045, 0, 0, 0, 1.1, 0.8, 1.2), rough=0.3)  # noqa: F821
+    stool(A, M(0.05, 0, -0.6))  # noqa: F821
+    stool(A, M(-0.35, 0, 0.62, 0, 0.3, 0))  # noqa: F821
     _, hands = st_fig(A, M(0.05, 0, -0.6), "sit", arms=((1.25, 0.1), (1.6, -0.1)), hat="cap")  # noqa: F821
     A.add(cyl(0.16, 0.16, 0.01, 10), "bamboo", hands[1] @ M(0, -0.14, 0, 0, 0, pi / 2))  # noqa: F821
-
 
 st_life("stall_grill", "stall", ST_ALL, ST_CITY, [17, 23], 0.1)
 
@@ -443,28 +673,23 @@ st_life("stall_grill", "stall", ST_ALL, ST_CITY, [17, 23], 0.1)
 @asset("stall_coffee", ST_PACK, wear=0.3, note="cà phê vỉa hè: a low table with glasses under dripping phin filters, condensed milk can, red tea "  # noqa: F821
        "jug, sidewalk chalkboard, three stools and a seated customer, ~1.4 m; paint A = table and stools, B = customer's shirt")
 def stall_coffee(A):
-    st_table(A, M(0, 0, 0.05), w=0.50, l=0.50, H=0.42)  # noqa: F821
-    A.add(box(0.46, 0.015, 0.46), "wood", M(0, 0.425, 0.05))  # noqa: F821
-    for x, z in ((-0.11, 0.12), (0.12, -0.02)):
-        A.add(cyl(0.036, 0.03, 0.09, 10), "glass", M(x, 0.47, z))  # noqa: F821
-        A.add(cyl(0.034, 0.029, 0.055, 10), "#4a2a14", M(x, 0.458, z))  # noqa: F821
-        A.add(cyl(0.052, 0.045, 0.06, 10), "alu", M(x, 0.545, z))  # noqa: F821
-        A.add(cyl(0.055, 0.055, 0.012, 10), "alu", M(x, 0.58, z))  # noqa: F821
-        A.add(cyl(0.012, 0.012, 0.015, 8), "plastic_black", M(x, 0.592, z))  # noqa: F821
-    A.add(cyl(0.036, 0.036, 0.08, 10), "alu", M(-0.12, 0.47, -0.10))  # noqa: F821  condensed milk tin
-    A.add(box(0.11, 0.05, 0.08), "plastic_red", M(0.12, 0.455, 0.16))  # noqa: F821  napkin box
-    A.add(cyl(0.095, 0.105, 0.28, 12), "plastic_red", M(0.42, 0.14, 0.45))  # noqa: F821
-    A.add(cyl(0.06, 0.06, 0.03, 10), "sign_white", M(0.42, 0.295, 0.45))  # noqa: F821
-    A.add(cyl(0.012, 0.012, 0.04, 6), "sign_white", M(0.42, 0.09, 0.56, pi / 2, 0, 0))  # noqa: F821
-    # Small wooden chalkboard easel beside table
-    for sz, rx in ((0.06, -0.14), (-0.06, 0.14)):
-        A.add(box(0.32, 0.52, 0.025), "wood_dark", M(-0.46, 0.26, 0.36 + sz, rx, 0.35, 0))  # noqa: F821
-    A.add(box(0.26, 0.36, 0.01), "plastic_black", M(-0.45, 0.30, 0.43, -0.14, 0.35, 0))  # noqa: F821
-    for x, z in ((0.45, 0.05), (0.0, 0.48)):
-        st_stool(A, M(x, 0, z, 0, 0.3, 0), H=0.22)  # noqa: F821
-    st_stool(A, M(-0.05, 0, -0.42), H=0.22)  # noqa: F821
-    st_fig(A, M(-0.05, 0, -0.42) @ M(0, -0.11, 0), "sit", arms=((1.25, 0.0), (0.7, 0.3)))  # noqa: F821
-
+    st_table_fold(A, M(-0.1, 0, 0.1), 0.62, 0.46, 0.46)  # noqa: F821
+    st_iced(A, M(-0.27, 0.46, 0.17))  # noqa: F821
+    st_phin(A, M(-0.08, 0.46, 0.12))  # noqa: F821
+    st_phin(A, M(-0.19, 0.46, 0.0))  # noqa: F821
+    st_kettle(A, M(0.08, 0.46, 0.13))  # noqa: F821
+    A.add(cyl(0.037, 0.037, 0.08, 14), "#e8e2d2", M(0.07, 0.5, -0.03), rough=0.35)  # noqa: F821  (condensed milk)
+    A.add(cyl(0.0375, 0.0375, 0.035, 14), "#2f6db5", M(0.07, 0.5, -0.03), rough=0.35)  # noqa: F821
+    st_trolley(A, M(0.46, 0, -0.18), 0.4, 0.36, 0.6)  # noqa: F821
+    st_thermos(A, M(0.55, 0.622, -0.26))  # noqa: F821
+    for x, z, c, l in ((0.33, -0.27, "#6b4122", "#b8322a"), (0.44, -0.28, "#3a2114", "#3f7a3a")):  # noqa: E741
+        st_jar(A, M(x, 0.622, z), c, 0.05, 0.13, l)  # noqa: F821
+    for k in range(5):
+        A.add(lathe([(0.024, 0), (0.026, 0.004), (0.031, 0.09), (0.028, 0.09), (0.024, 0.008)], 12), ST_GLASS, M(0.33 + 0.07 * (k % 3), 0.622, -0.14 + 0.075 * (k // 3)), rough=0.06)  # noqa: F821
+    for x, z, r in ((-0.52, 0.12, 0.2), (-0.12, 0.52, 0.1), (0.28, 0.5, -0.3)):
+        stool(A, M(x, 0, z, 0, r, 0), H=0.24)  # noqa: F821
+    stool(A, M(-0.1, 0, -0.42), H=0.24)  # noqa: F821
+    st_fig(A, M(-0.05, 0, -0.42), "sit", arms=((1.25, 0.0), (0.7, 0.3)))  # noqa: F821
 
 st_life("stall_coffee", "stall", ST_ALL, ST_CITY, [6, 11], 0.18, group=(1, 3))
 
@@ -557,8 +782,8 @@ def stand_lottery(A):
 st_life("stand_lottery", "stall", ["south_east", "mekong", "central_coast", "highlands"], ST_CITY, [7, 19], 0.1)
 
 
-@asset("barber_sidewalk", ST_PACK, note="cắt tóc vỉa hè: a mirror and a small shelf nailed to a street tree, one old "  # noqa: F821
-       "chair, a customer under a white cape, the barber cutting with scissors, ~3 m (tree); paint A = chair, B = barber")
+@asset("barber_sidewalk", ST_PACK, note="cắt tóc vỉa hè: a mirror and a small shelf on a wooden frame under a parasol, one old "  # noqa: F821
+       "chair, a customer under a white cape, the barber cutting with scissors, ~2.4 m; paint A = chair, B = barber")
 def barber_sidewalk(A):
     sub = Asset("_", "_")  # noqa: F821
     st_barber(sub)
@@ -566,19 +791,24 @@ def barber_sidewalk(A):
 
 
 def st_barber(A):
-    A.add(lathe([(0.2, 0), (0.17, 1.6), (0.14, 2.8), (0, 3.0)], 7), "#6b5640", M(0, 0, -0.55))  # noqa: F821
-    for x, y, z, r in ((0.4, 3.0, -0.6, 0.7), (-0.45, 3.1, -0.5, 0.6), (0, 3.4, -0.6, 0.65)):
-        A.add(blob(r, 5, 3), LEAF[1], M(x, y, z, 0, 0, 0, 1, 0.7, 1))  # noqa: F821
-    A.add(box(0.42, 0.55, 0.03), "wood", M(0, 1.32, -0.35))  # noqa: F821
-    A.add(box(0.36, 0.49, 0.01), "#c8dce8", M(0, 1.32, -0.33), rough=0.04, metal=0.85)  # noqa: F821 mirror glass
-    A.add(box(0.4, 0.03, 0.14), "wood", M(0, 0.98, -0.32))  # noqa: F821
-    for k in range(3):
-        A.add(cyl(0.025, 0.025, 0.12, 6), ["#3a6ab0", "#f2f2ee", "#c0392b"][k], M(-0.12 + 0.12 * k, 1.05, -0.3), rough=0.35)  # noqa: F821
-    A.add(box(0.44, 0.05, 0.42), "paint_matte", M(0, 0.45, 0.2), tint=1)  # noqa: F821
-    A.add(box(0.44, 0.45, 0.04), "paint_matte", M(0, 0.7, 0.42, -0.1), tint=1)  # noqa: F821
-    for sx in (1, -1):
-        for sz in (1, -1):
-            A.add(box(0.03, 0.43, 0.03), "steel", M(sx * 0.19, 0.215, 0.2 + sz * 0.18))  # noqa: F821
+    st_parasol(A, M(0.75, 0, -0.35), 1.1, 2.25)  # noqa: F821
+    for sx in (1, -1):  # a folding frame with the mirror and the shelf of tools
+        st_wood(A, 0.035, 1.62, 0.035, M(sx * 0.27, 0.8, -0.5, -0.06), "#8d6c4e")  # noqa: F821
+        st_wood(A, 0.03, 1.5, 0.03, M(sx * 0.27, 0.74, -0.72, 0.13), "#8d6c4e")  # noqa: F821
+    st_wood(A, 0.5, 0.6, 0.024, M(0, 1.25, -0.5, -0.06), "#a67c58")  # noqa: F821
+    A.add(box(0.43, 0.53, 0.008), "#cfdde2", M(0, 1.25, -0.485, -0.06), rough=0.03, metal=0.9)  # noqa: F821
+    st_wood(A, 0.58, 0.022, 0.2, M(0, 0.86, -0.4))  # noqa: F821
+    for k, c in enumerate(("#3a6ab0", "#f2f2ee", "#c0392b", "#d8c23a")):
+        A.add(lathe([(0.022, 0), (0.024, 0.005), (0.024, 0.1), (0.01, 0.12), (0.01, 0.15), (0, 0.15)], 10), c, M(-0.2 + 0.07 * k, 0.871, -0.42), rough=0.3)  # noqa: F821
+    A.add(cyl(0.03, 0.028, 0.09, 12), "steel", M(0.13, 0.916, -0.4))  # noqa: F821
+    for k in range(4):
+        A.add(box(0.012, 0.15, 0.004), ["#1c1c1e", "#7a2f1c", "steel", "#e8e4da"][k], M(0.12 + 0.012 * k, 0.98, -0.4, 0.1 * k, k, 0.1))  # noqa: F821
+    for sx in (1, -1):  # the chair: bent steel tube, padded vinyl seat, back and arms
+        A.add(sweep([(sx * 0.24, 0.02, 0.44), (sx * 0.24, 0.02, 0.0), (sx * 0.24, 0.42, 0.02), (sx * 0.24, 0.44, 0.38), (sx * 0.23, 0.95, 0.5)], 0.013, 7), "chrome")  # noqa: F821
+        A.add(sweep([(sx * 0.26, 0.42, 0.04), (sx * 0.27, 0.63, 0.02), (sx * 0.27, 0.65, 0.38)], 0.011, 6), "chrome")  # noqa: F821
+        A.add(box(0.05, 0.035, 0.3), "vinyl", M(sx * 0.27, 0.67, 0.2), bev=0.012)  # noqa: F821
+    A.add(box(0.46, 0.08, 0.44), "paint_matte", M(0, 0.47, 0.2), tint=1, bev=0.025)  # noqa: F821
+    A.add(box(0.44, 0.42, 0.06), "paint_matte", M(0, 0.77, 0.45, -0.18), tint=1, bev=0.022)  # noqa: F821
     torso, _ = st_fig(A, M(0, 0, 0.3, 0, pi, 0), "chair", top="#d8d6d0", tt=0, arms=((0.3, 0.05), (0.3, 0.05)))  # noqa: F821
     A.add(cone(0.42, 0.75, 10), "#f6f6f2", torso @ M(0, -0.05, 0))  # noqa: F821
     _, hands = st_fig(A, M(0.12, 0, 1.0, 0, pi, 0), arms=((1.55, -0.05), (1.4, 0.1)), stoop=0.1)  # noqa: F821
@@ -637,8 +867,8 @@ st_life("speaker_karaoke", "stall", ST_ALL, ["city", "town", "village"], [17, 23
        "four poles, the attendant on a stool with a ticket pad, ~5.4 x 2.4 m; paint A = tarp, B = attendant")
 def moto_parking_row(A):
     rnd = random.Random(6)  # noqa: F821
-    for i, c in enumerate(["#c0392b", "#f2f2ee", "#2a2622", "#2f6db5", "#8a8e93", "#7a1f2a"]):
-        st_moto(A, M(-1.9 + 0.76 * i, 0, 0, 0, pi + rnd.uniform(-0.1, 0.1), 0), c)  # noqa: F821
+    for i, (col, scooter) in enumerate(ST_BIKES):
+        st_moto(A, M(-1.9 + 0.76 * i, 0, 0, 0, pi + rnd.uniform(-0.1, 0.1), 0), col, scooter)  # noqa: F821
     for sx in (1, -1):
         for sz in (1, -1):
             A.add(cyl(0.025, 0.025, 2.3 if sz < 0 else 2.0, 5), "galv", M(sx * 2.4, 1.15 if sz < 0 else 1.0, sz * 1.05))  # noqa: F821
@@ -655,7 +885,7 @@ st_life("moto_parking_row", "stall", ST_ALL, ["city", "town", "market"], [6, 23]
        "(the vá xe sign), a foot pump, an open toolbox, a basin of water, the mechanic squatting at the rear wheel, ~2.4 m; "
        "paint A = toolbox, B = mechanic")
 def repair_bike(A):
-    st_moto(A, M(0.25, 0, -0.1, 0, pi / 2, 0), "#2f6db5")  # noqa: F821
+    st_moto(A, M(0.25, 0, -0.1, 0, pi / 2, 0), "#6e1f2b")  # noqa: F821
     st_ring(A, M(-1.15, 0.3, -0.35, -0.2, 0.3, 0), 0.3, 0.08)  # noqa: F821
     st_ring(A, M(-1.15, 0.03, 0.25, 0, 0, pi / 2), 0.3, 0.08)  # noqa: F821
     A.add(cyl(0.03, 0.03, 0.6, 6), "plastic_red", M(0.95, 0.32, 0.65))  # noqa: F821
@@ -675,9 +905,9 @@ st_life("repair_bike", "stall", ST_ALL, ["city", "town", "highway"], [6, 20], 0.
 @asset("xeom_queue", ST_PACK, note="xe ôm: three motorbike-taxi drivers waiting at a corner, two astride their bikes, one "  # noqa: F821
        "sitting sideways, ~2.4 m; paint B = drivers' shirts (no paint A)")
 def xeom_queue(A):
-    for i, (x, z, ry, c) in enumerate([(-0.85, 0.1, 0.35, "#c0392b"), (0, -0.1, 0.0, "#2a2622"), (0.85, 0.1, -0.35, "#8a8e93")]):
+    for i, (x, z, ry, b) in enumerate([(-0.85, 0.1, 0.35, ST_BIKES[0]), (0, -0.1, 0.0, ST_BIKES[1]), (0.85, 0.1, -0.35, ST_BIKES[3])]):
         sub = Asset("_", "_")  # noqa: F821
-        st_moto(sub, M(), c)  # noqa: F821
+        st_moto(sub, M(), *b)  # noqa: F821
         if i < 2:  # astride, hands on the bars
             mh_rider(sub, -0.26, 0.68, helmet=("#c0392b", "#3f7a3a")[i], reach=0.66, bar_y=0.98,  # noqa: F821
                      lean=0.14 * (1 - i), hat="helmet", t_shirt=2, shirt=W, mask=False, target_tris=300)  # noqa: F821
@@ -696,27 +926,39 @@ st_life("xeom_queue", "stall", ST_ALL, ["city", "town", "market"], [6, 22], 0.06
        "with fruit, a peach-blossom branch in a tall pot, the seller beside them, ~2.4 m; paint A = pots, B = seller")
 def stall_tet_flowers(A):
     rnd = random.Random(12)  # noqa: F821
-    for i in range(4):  # cúc mâm xôi: round domes of yellow flowers
+    pot = [(0.0, 0), (0.12, 0), (0.165, 0.22), (0.18, 0.22), (0.18, 0.25), (0.16, 0.25), (0.15, 0.225), (0, 0.225)]
+    for i in range(4):  # cúc mâm xôi: a dense dome of small flowers over leaves
         x = -0.9 + 0.5 * i
-        st_pot(A, M(x, 0, 0.55), 0.16, 0.26, "paint_matte") if False else A.add(cyl(0.17, 0.13, 0.26, 8), "paint_matte", M(x, 0.13, 0.55), tint=1)  # noqa: F821
-        A.add(sphere(0.24, 7, 3, y0=-0.2), "#f0c020" if i % 2 else "#e8a818", M(x, 0.33, 0.55), rough=0.44)  # noqa: F821
-    for x in (-0.6, 0.35):  # kumquat (quất)
-        A.add(cyl(0.22, 0.17, 0.34, 8), "ceramic_glaze", M(x, 0.17, -0.1))  # noqa: F821
-        A.add(cyl(0.03, 0.04, 0.4, 5), "wood_dark", M(x, 0.5, -0.1))  # noqa: F821
-        A.add(blob(0.42, 6, 4), "#3f7a32", M(x, 1.0, -0.1, 0, 0, 0, 1, 1.1, 1), rough=0.38)  # noqa: F821
-        for k in range(8):
-            a, b = rnd.uniform(0, 6.28), rnd.uniform(-0.8, 0.8)
-            A.add(sphere(0.045, 4, 3), "#f08a1a", M(x + 0.42 * cos(b) * sin(a), 1.0 + 0.44 * sin(b), -0.1 + 0.42 * cos(b) * cos(a)), rough=0.28)  # noqa: F821
-    A.add(cyl(0.2, 0.16, 0.5, 8), "ceramic_glaze", M(1.05, 0.25, -0.2))  # noqa: F821
-    for k in range(5):  # peach branch (đào)
-        a = k * 1.3
-        P = [(1.05, 0.5, -0.2), (1.05 + 0.25 * sin(a), 1.2, -0.2 + 0.25 * cos(a)), (1.05 + 0.5 * sin(a), 1.8 + 0.1 * k % 2, -0.2 + 0.45 * cos(a))]
-        A.add(sweep(P, [0.04, 0.025, 0.012], 4), "#4a3428", rough=0.72)  # noqa: F821
-        for j in range(3):
-            t = 0.45 + 0.27 * j
-            A.add(sphere(0.07, 5, 3), "#f4a0b8" if j % 2 else "#e87898", M(1.05 + 0.5 * t * sin(a) + rnd.uniform(-0.05, 0.05), 0.6 + 1.25 * t, -0.2 + 0.45 * t * cos(a)), rough=0.40)  # noqa: F821
+        A.add(lathe(pot, 18), "terracotta", M(x, 0, 0.55), tint=1)  # noqa: F821
+        A.add(sphere(0.225, 14, 7, y0=-0.35), "#5f8436", M(x, 0.36, 0.55), rough=0.7)  # noqa: F821
+        for k in range(44):  # (sunflower spacing over the dome)
+            u = 1 - 1.25 * (k + 0.5) / 44
+            r, a = sqrt(max(0, 1 - u * u)), k * 2.39996  # noqa: F821
+            A.add(sphere(0.042, 5, 2), rnd.choice(["#f2c41e", "#eab012", "#f7d548"] if i % 2 else ["#e9a615", "#f0b92a", "#d8920f"]), M(x + 0.232 * r * sin(a), 0.36 + 0.232 * u, 0.55 + 0.232 * r * cos(a), 0, 0, 0, 1, 0.8, 1), rough=0.6)  # noqa: F821
+    for x in (-0.6, 0.35):  # quất: a glazed pot, a cone of leaves, fruit all over it
+        A.add(lathe([(q * 1.35, y * 1.35) for q, y in pot], 18), "ceramic_glaze", M(x, 0, -0.1))  # noqa: F821
+        A.add(sweep([(x, 0.28, -0.1), (x + 0.02, 0.6, -0.1), (x, 1.2, -0.1)], [0.026, 0.02, 0.006], 7), "wood_dark")  # noqa: F821
+        for k in range(130):
+            t = rnd.random() ** 0.75
+            a, R = k * 2.39996, (0.40 * (1 - t) + 0.05) * rnd.uniform(0.75, 1.0)
+            A.add(sphere(0.066, 4, 2), rnd.choice(["#2f6a28", "#3f7d32", "#4f8f3c", "#285c24"]), M(x + R * sin(a), 0.52 + 0.88 * t, -0.1 + R * cos(a), rnd.uniform(-0.8, 0.8), a, rnd.uniform(-0.5, 0.5), 0.62, 0.14, 1.25), rough=0.45)  # noqa: F821
+        for k in range(30):
+            t = (k + 0.5) / 30
+            a, R = k * 2.39996, 0.42 * (1 - t) + 0.055
+            A.add(sphere(0.028, 6, 3), "#f0881a" if k % 5 else "#d8a52a", M(x + R * sin(a), 0.5 + 0.88 * t, -0.1 + R * cos(a)), rough=0.3)  # noqa: F821
+    A.add(lathe([(0, 0), (0.12, 0), (0.19, 0.16), (0.18, 0.32), (0.12, 0.42), (0.14, 0.47), (0.12, 0.47), (0.1, 0.42), (0, 0.42)], 20), "ceramic_glaze", M(1.05, 0, -0.2))  # noqa: F821
+    for k in range(9):  # đào: forked twigs set with blossom
+        a = k * 2.39996
+        q = 0.22 + 0.05 * (k % 3)
+        P = [(1.05, 0.4, -0.2), (1.05 + 0.4 * q * sin(a), 0.85, -0.2 + 0.4 * q * cos(a)), (1.05 + 1.3 * q * sin(a), 1.3 + 0.05 * (k % 4), -0.2 + 1.3 * q * cos(a)), (1.05 + 1.9 * q * sin(a + 0.25), 1.75 + 0.06 * (k % 3), -0.2 + 1.9 * q * cos(a + 0.25))]
+        A.add(sweep(P, [0.02, 0.014, 0.008, 0.003], 5), "#4a3428", rough=0.75)  # noqa: F821
+        for j in range(14):
+            t = 0.9 + 2.1 * (j + rnd.random()) / 14
+            n = min(2, int(t))
+            f = t - n
+            c = [P[n][d] * (1 - f) + P[n + 1][d] * f + rnd.uniform(-0.05, 0.05) for d in range(3)]
+            A.add(sphere(0.03, 5, 2), rnd.choice(["#f3a4ba", "#ea7f9e", "#f7c3d0", "#dd5c84"]) if j % 6 else "#7fa648", M(*c, rnd.random() * 3, 0, rnd.random() * 3, 1, 0.55, 1), rough=0.55)  # noqa: F821
     st_fig(A, M(-0.1, 0, -0.75), arms=((0.4, 0.3), (0.9, 0.1)), hat="nonla", hair="bun")  # noqa: F821
-
 
 st_life("stall_tet_flowers", "stall", ST_ALL, ["city", "town", "market"], [6, 22], 0.2, months=[1, 2])
 
@@ -888,8 +1130,11 @@ def worker_salt(A):
         A.add(gable(0.3, 2.2, 0.09), "#f6f6f2", M(-0.15, 0.03, -0.6 + 0.45 * k, 0, pi / 2, 0))  # noqa: F821
     A.add(cone(0.4, 0.5, 9), "#fbfbf8", M(1.05, 0.28, 0.55))  # noqa: F821
     _, hands = st_fig(A, M(-0.6, 0.03, 0.55, 0, pi / 2 + 0.3, 0), arms=((0.95, -0.05), (0.75, -0.05)), stoop=0.25, hat="nonla")  # noqa: F821
-    A.add(cyl(0.016, 0.016, 2.0, 4), "wood", hands[0] @ M(0, -0.65, 0.1, 0.35, 0, 0))  # noqa: F821
-    A.add(box(0.55, 0.1, 0.03), "wood", hands[0] @ M(0, -1.6, 0.42, 0.35, 0, 0))  # noqa: F821
+    m, h = M(-0.6, 0.03, 0.55, 0, pi / 2 + 0.3, 0), hands[0]  # noqa: F821
+    tip = m @ M(0.1, 0.05, 1.3)  # noqa: F821  (the rake: from over the shoulder through the hand to the salt)
+    P, Q = [tip[i][3] for i in range(3)], [h[i][3] for i in range(3)]
+    A.add(sweep([P, Q, [q + (q - p) * 0.45 for p, q in zip(P, Q)]], 0.016, 6), "wood")  # noqa: F821
+    A.add(box(0.55, 0.1, 0.03), "wood", tip)  # noqa: F821
 
 
 st_life("worker_salt", "people", ["mekong", "central_coast", "red_river"], ["coast"], [5, 17], 0.3, months=[1, 2, 3, 4, 5], group=(1, 4), weather="dry")

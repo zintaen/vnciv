@@ -198,6 +198,7 @@ web/dev/streets
 /web/assets/game/lma-vn-vanmieu.glb.gz
 /web/assets/game/lod/animals-l1.glb.gz
 /web/assets/game/lod/animals2-l1.glb.gz
+/web/assets/game/lod/animals2-l2.glb.gz
 /web/assets/game/lod/boats2-l1.glb.gz
 /web/assets/game/lod/boats2-l2.glb.gz
 /web/assets/game/lod/boats2-l3.glb.gz
@@ -226,9 +227,12 @@ web/dev/streets
 /web/assets/game/lod/regional-l1.glb.gz
 /web/assets/game/lod/regional-l2.glb.gz
 /web/assets/game/lod/regional-l3.glb.gz
+/web/assets/game/lod/service-l1.glb.gz
+/web/assets/game/lod/service-l2.glb.gz
 /web/assets/game/lod/ships-l1.glb.gz
 /web/assets/game/lod/street2-l1.glb.gz
 /web/assets/game/lod/street2-l2.glb.gz
+/web/assets/game/lod/street2-l3.glb.gz
 /web/assets/game/lod/trees2-l1.glb.gz
 /web/assets/game/lod/trees3-l1.glb.gz
 /web/assets/game/lod/vehicles-l1.glb.gz
@@ -244,6 +248,7 @@ web/dev/streets
 /web/assets/game/nature.glb.gz
 /web/assets/game/people2.glb.gz
 /web/assets/game/regional.glb.gz
+/web/assets/game/service.glb.gz
 /web/assets/game/ships.glb.gz
 /web/assets/game/street2.glb.gz
 /web/assets/game/tex/arch_trim_albedo.ktx2
@@ -309,10 +314,27 @@ web/dev/streets
 /web/assets/twofive/sprites-12-0.webp
 /web/assets/twofive/sprites-12-1.webp
 /web/assets/twofive/sprites-12-2.webp
+/web/assets/twofive/sprites-12-3.webp
 /web/assets/twofive/sprites-24-0.webp
 /web/assets/twofive/sprites-24-1.webp
 /web/assets/twofive/sprites-24-2.webp
+/web/assets/twofive/sprites-24-3.webp
+/web/assets/twofive/sprites-24-4.webp
 /web/assets/twofive/sprites.webp
+/web/assets/game/lod/people2-l2.glb.gz
+/web/assets/game/props.glb.gz
+/web/assets/game/lod/vehicles-l3.glb.gz
+/web/assets/game/lod/vehicles3-l2.glb.gz
+/web/assets/game/lod/work2-l1.glb.gz
+/web/assets/game/lod/work2-l2.glb.gz
+/web/assets/game/people.glb.gz
+/web/assets/game/work2.glb.gz
+/web/assets/game/tex/fleet_albedo.ktx2
+/web/assets/game/tex/fleet_albedo.webp
+/web/assets/game/tex/fleet_orm.ktx2
+/web/assets/game/tex/fleet_orm.webp
+/web/assets/game/tex/folk_albedo.ktx2
+/web/assets/game/tex/folk_albedo.webp
 
 # wrangler local state (request metadata: location, network) — never commit
 .wrangler/

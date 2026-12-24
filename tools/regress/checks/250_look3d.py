@@ -4,20 +4,21 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 _SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
 _LOADED = ("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000)
 # The camera rides close behind the player (logic.js CAM: 5 m back, 2.3 m up, FOV 55) at rest; holding W the player
-# reaches the walk pace (4.7 m/s; the velocity read, not time: CI draws a few frames a second), with Shift the run
-# (9.3 m/s) and a wider view (FOV > 55); let go, they stop within 1 m; a desktop's 60 fps choice sets the frame cap.
+# reaches the walk pace (1.4 m/s, owner 2026-12-23: true to life; the velocity read, not time: CI draws a few frames a
+# second), with Shift the run (5 m/s, not before 1 s of it: the pace builds up) and, held on, the sprint (7 m/s) with a
+# wider view (FOV > 55); let go, they stop within 1 m; a desktop's 60 fps choice sets the frame cap.
 _REST = ("(() => { const G = __game, c = G.world.camera, g = G.world.surface(G.px, G.py);"
          " return [Math.round(Math.hypot(c.position.x - G.px, -c.position.z - G.py) * 100) / 100, Math.round((c.position.y - g) * 100) / 100, Math.round(c.fov * 10) / 10]; })()")
 _K = "window.__k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
 _MOVE = (_K + " (() => { const G = __game; G.yaw = G.ph; dispatchEvent(new Event('blur')); let ts = performance.now() / 1000;"
-         " const stepTo = (f) => { for (let i = 0; i < 150 && !f(); i++) G.update(1 / 30, (ts += 1 / 30)); };"
-         " __k('keydown', 'w'); stepTo(() => Math.hypot(...G.vel) > 4.6); window.__w = Math.round(Math.hypot(...G.vel) * 100) / 100;"
-         " __k('keydown', 'Shift'); stepTo(() => Math.hypot(...G.vel) > 9.2 && G.world.camera.fov > 56.6);"
-         " window.__rn = [Math.round(Math.hypot(...G.vel) * 100) / 100, Math.round(G.world.camera.fov * 10) / 10];"
+         " const stepTo = (f) => { let i = 0; for (; i < 300 && !f(); i++) G.update(1 / 30, (ts += 1 / 30)); return i / 30; };"
+         " __k('keydown', 'w'); stepTo(() => Math.hypot(...G.vel) > 1.38); window.__w = Math.round(Math.hypot(...G.vel) * 100) / 100;"
+         " __k('keydown', 'Shift'); const t = stepTo(() => Math.hypot(...G.vel) > 4.95), v5 = Math.hypot(...G.vel); stepTo(() => Math.hypot(...G.vel) > 6.95 && G.world.camera.fov > 56.6);"
+         " window.__rn = [Math.round(Math.hypot(...G.vel) * 100) / 100, Math.round(G.world.camera.fov * 10) / 10, Math.round(v5 * 100) / 100, Math.round(t * 10) / 10];"
          " __k('keyup', 'w'); __k('keyup', 'Shift'); const p0 = [G.px, G.py]; stepTo(() => Math.hypot(...G.vel) === 0);"
          " window.__st = Math.round(Math.hypot(G.px - p0[0], G.py - p0[1]) * 100) / 100; dispatchEvent(new Event('focus')); })()")
 CHECKS = [
-    dict(name="look3d: the camera rides 5 m behind and 2.3 m up; walk 4.7 m/s, run 9.3 m/s with a wider view; a stop within 1 m; the 60 fps choice",
+    dict(name="look3d: the camera rides 5 m behind and 2.3 m up; walk 1.4 m/s, run 5 m/s, building up to a sprint of 7, with a wider view; a stop within 1 m; the 60 fps choice",
          url="#game=hn", ready="!!window.__app", init=_SAVE,
          steps=[_LOADED, ("wait", 2500, "the player's first view after the load"),
                 ("save", "rest", _REST),
@@ -26,7 +27,7 @@ CHECKS = [
                 ("js", "__game.panel(true); __game.renderTab('display'); const b = document.querySelector('.gm-tabbody [name=fps]'); b.value = '60'; b.dispatchEvent(new Event('change')); __game.panel(false)"),
                 ("save", "fps", "[Math.round(__game.frameMs * 10) / 10, localStorage.getItem('vnciv-game-fps')]"),
                 ("js", "localStorage.removeItem('vnciv-game-fps'); __game.exit()"), ("wait", 800, TEARDOWN)],
-         expect="Math.abs(S.rest[0] - 5) < 0.6 && Math.abs(S.rest[1] - 2.3) < 0.4 && Math.abs(S.rest[2] - 55) < 0.5 && S.walk <= 4.71 && S.run[0] <= 9.31 && S.run[1] > 56.5"
+         expect="Math.abs(S.rest[0] - 5) < 0.6 && Math.abs(S.rest[1] - 2.3) < 0.4 && Math.abs(S.rest[2] - 55) < 0.5 && S.walk >= 1.38 && S.walk <= 1.41 && S.run[0] >= 6.95 && S.run[0] <= 7.01 && S.run[1] > 56.5 && S.run[2] >= 4.95 && S.run[2] < 5.2 && S.run[3] > 0.9 && S.run[3] < 2.5"
                 " && S.stop < 1 && S.fps[0] < 17 && S.fps[1] === '60' || (console.log(JSON.stringify(S)), false)"),
 ]
 # The one ⚙️ (owner 2026-12-06; the reference's since 2026-12-08: no chips, no welcome card, the credit one plain line

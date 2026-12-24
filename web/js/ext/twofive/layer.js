@@ -14,7 +14,8 @@ import { NIGHT_A } from "../daynight/sun.js";
 
 export const A_MAP = [1, 0, 0, -1, 0, 0]; // (proj.js's local frame = map units, y north = −map y)
 const UP = new Vector3(0, 1, 0), tmpE = new Euler(0, 0, 0, "YXZ"), tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpP = new Vector3(), tmpS = new Vector3();
-const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffd9a0, DAY_LIGHT = 1.8 + 0.95; // (a high sun's key + sky light, below)
+const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffd9a0, DAY_LIGHT = 1.8 + 0.95, // (a high sun's key + sky light, below)
+  HEMI_LUMA = 0.798, UP_LIGHT = 2.36; // (the sky light's own colour, 0xdfe8f2; what a matte surface facing up gets of both at 10:00)
 const hexCache = new Map();
 const rgb = (h) => { let c = hexCache.get(h); if (!c) hexCache.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255])); return c; };
 
@@ -56,6 +57,21 @@ export function createLayer({ shadows = true } = {}) {
     return out;
   }
 
+  // a sheet's gloss and metal (tools/compose/fleet.py, the trim atlases) left out: those live on the sun alone, and at
+  // dusk the figures and the steel carts sank below the map's own shade (begin()'s sky light counts on matte ones)
+  const matteCache = new WeakMap();
+  function matteOf(mat) {
+    if (Array.isArray(mat)) return mat.map(matteOf);
+    if (!mat?.isMeshStandardMaterial || !mat.map) return mat;
+    let out = matteCache.get(mat);
+    if (out) return out;
+    out = new MeshLambertMaterial({ vertexColors: mat.vertexColors, color: mat.color, map: mat.map, alphaTest: mat.alphaTest, side: mat.side });
+    out.onBeforeCompile = mat.onBeforeCompile;
+    out.customProgramCacheKey = () => `${mat.customProgramCacheKey()}|matte`;
+    matteCache.set(mat, out);
+    return out;
+  }
+
   const pools = new Map(); // "asset@level[|lit]" → {mesh, cap, n, A, B}
   let landed = 0;
   const offLevels = onLevels(() => { landed++; });
@@ -67,7 +83,7 @@ export function createLayer({ shadows = true } = {}) {
     if (p) return p;
     const a = getAsset(name);
     if (!a) return null;
-    p = { a, mat: lit ? litOf(a.material) : a.material, mesh: null, cap: 0, n: 0, A: null, B: null, top: tops.has(name.split("@")[0]) };
+    p = { a, mat: lit ? litOf(a.material) : matteOf(a.material), mesh: null, cap: 0, n: 0, A: null, B: null, top: tops.has(name.split("@")[0]) };
     grow(p, 32);
     pools.set(key, p);
     return p;
@@ -120,7 +136,10 @@ export function createLayer({ shadows = true } = {}) {
       const dark = 1 - 0.72 * (o.night || 0);
       sun.intensity = (0.45 + 1.35 * day) * dark;
       const sunLuma = 0.2126 * sun.color.r + 0.7152 * sun.color.g + 0.0722 * sun.color.b;
-      hemi.intensity = Math.max((0.7 + 0.25 * day) * dark, DAY_LIGHT * (1 - NIGHT_A * (o.night || 0)) ** 2.2 - sun.intensity * sunLuma * (0.65 + 0.35 * d[1]));
+      const shade = (1 - NIGHT_A * (o.night || 0)) ** 2.2, up = (UP_LIGHT * shade - sun.intensity * sunLuma * Math.max(0, d[1])) / HEMI_LUMA;
+      hemi.intensity = Math.max((0.7 + 0.25 * day) * dark, DAY_LIGHT * shade - sun.intensity * sunLuma * (0.65 + 0.35 * d[1]));
+      // (what faces up, roofs, hats and bonnets, gets next to nothing of a sun at the horizon: the sky light makes up for it too, eased in with the dusk)
+      hemi.intensity += Math.max(0, up - hemi.intensity) * Math.min(1, (o.night || 0) / 0.2);
       const em = 0.5 * (o.night || 0); // (a flood light lifts the facade's own colours, warm; not a flat glow)
       litMat.emissiveIntensity = em; for (const m of litMats) m.emissiveIntensity = em;
       const g = groundView(c, A_MAP, o.tall || 0, 2 / cam.scale);

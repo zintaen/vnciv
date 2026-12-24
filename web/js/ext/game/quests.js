@@ -16,7 +16,7 @@ export const PTS = { daily: 20, weekly: 50, trip: 10, stamp: 5 };
 export const VND_REWARDS = { daily: 15000, weekly: 40000, stamp: 10000 };
 export const questVndReward = (q) => (q?.vnd != null ? q.vnd : VND_REWARDS[q?.set] ?? VND_REWARDS.daily);
 export const DWELL_S = 60; // seconds in the scene before a visit quest counts
-export const RUN_MS = 14; // m/s: a city scooter (walk 2.5 / run 5, live.js; vehicles faster); a stamp claim needs the trip from the start at it
+export const RUN_MS = 14; // m/s: a city scooter (faster than anyone on foot, live.js; vehicles faster); a stamp claim needs the trip from the start at it
 export const REACH_M = 300; // slack for the start point (the nearest road to the centre) and the stamp's reach
 export const MARKET_H = [5, 10]; // the morning market (people/plan.js marketLevel ≥ 0.5 from about 5:00 to 9:45)
 export const TRIPS_N = 5, PROVINCES_N = 3;

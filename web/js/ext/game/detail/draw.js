@@ -12,7 +12,7 @@ import {
   BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Color, DoubleSide, BoxGeometry, ConeGeometry,
   LineSegments,
 } from "../../../vendor/three/three.module.js";
-import { geo, freeGeoScratch, ROAD, WALK, KERB, WATER, cachedFacade, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP, wireMat } from "../world/materials.js";
+import { geo, freeGeoScratch, ROAD, WALK, KERB, WATER, cachedFacade, holed, seeThrough, merge, M, tmpM, tmpQ, tmpS, tmpP, UP, wireMat } from "../world/materials.js";
 import { buildings as geomBuildings, ribbons, markings, zebraBands, polygons, MAT, roadIndex } from "../geom.js";
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
@@ -86,15 +86,16 @@ export function createDetail(o) {
     for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) fac[k].userData.pbr = { roughness: p };
     const flat = (u, f = -1) => { const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: u }); m.userData.look = false; return m; };
     const layer = { water: tileFade(flat(2, 0)), walk: tileFade(surfaced(flat(-2), SURF.paving)), kerb: tileFade(surfaced(flat(-3), SURF.slab)), road: tileFade(surfaced(flat(-4), SURF.asphalt)), mark: tileFade(flat(-6)) };
-    const thing = tileFade(new MeshLambertMaterial({ vertexColors: true }));
+    const thing = tileFade(seeThrough(new MeshLambertMaterial({ vertexColors: true })));
     const bridgeMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
     bridgeMat.userData.look = false; bridgeMat.userData.pbr = { roughness: 0.86 };
     const bridge = tileFade(surfaced(bridgeMat, SURF.slab));
     const wire = tileFade(wireMat({ vertexColors: true })), fence = tileFade(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
     const kit = rmBind(new MeshLambertMaterial({ vertexColors: true })); kit.onBeforeCompile = kitPatch; kit.customProgramCacheKey = () => "kit"; kit.userData.gm = { ...kit.userData.gm, kit: {}, rm: RMU, lod: LODU, batch: BATCHU }; tileFade(kit);
-    const all = [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, bridge, wire, fence, kit];
+    const kitTree = seeThrough(kit);
+    const all = [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, bridge, wire, fence, kit, kitTree];
     for (const m of all) { delete m.userData.look; track(m); }
-    return { fac, layer, thing, bridge, wire, fence, kit, all };
+    return { fac, layer, thing, bridge, wire, fence, kit, kitTree, all };
   })();
   const clearStreetTex = () => {
     lastTex = null;
@@ -255,7 +256,7 @@ export function createDetail(o) {
     for (let i = 0; i < p.roads.length; i += RS) {
       const rs = p.roads.slice(i, i + RS);
       add(ribbons(rs, (c, row) => { const w = wOf(row); return c >= 5 ? null : { w: w + (isBrRow(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)), wBase: w, c: WALK, lift: PAVE.walk, ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.walk); yield "walk";
-      add(ribbons(rs, (c, row) => { const w = wOf(row); return c >= 5 ? null : { w: w + 0.7, wBase: w, c: KERB, lift: PAVE.kerb, ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.kerb); yield "kerb";
+      add(ribbons(rs, (c, row) => { const w = wOf(row); return c >= 5 ? null : { w: w + 0.7, wBase: w, c: KERB, lift: PAVE.kerb, sides: { w: w + SIDEWALK(c), lift: PAVE.walk, d: 0.5, c: "#b9b1a2" }, ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.kerb); yield "kerb";
       add(ribbons(rs, (c, row) => { const s = st(c, row); return { ...s, wBase: s.w, lift: PAVE.road(c), ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift), mats.layer.road); yield "road";
     }
     yield "dashes";
@@ -365,7 +366,7 @@ export function createDetail(o) {
       const tr = [], other = [];
       for (const t of pts) (TREE.has(t[0]) ? tr : other).push(t);
       const st = kt(tr.map((t) => [t[1], t[2], t[5], t]), o.frame());
-      if (st.mat) { st.mat.dispose(); for (const q of st.groups) { const im = new InstancedMesh(q.geo, mats.kit, q.list.length); q.list.forEach(([x, y], i) => { treeAt([0, x, y]); im.setMatrixAt(i, tmpM); }); kitIm(e, im, q.geo); g.add(im); } }
+      if (st.mat) { st.mat.dispose(); for (const q of st.groups) { const im = new InstancedMesh(q.geo, mats.kitTree, q.list.length); q.list.forEach(([x, y], i) => { treeAt([0, x, y]); im.setMatrixAt(i, tmpM); }); kitIm(e, im, q.geo); g.add(im); } }
       pts = other.concat(st.rest.map((r) => r[3]));
       yield "trees";
     }
@@ -610,12 +611,12 @@ export function createDetail(o) {
   }
   /** The camera arm against the street tiles' building volumes (logic.js blocker ray; z above the ground, scene metres):
    *  the share of the segment (ax, ay, az) → (bx, by, bz) before it enters a building, 1 when clear. */
-  function ray(ax, ay, az, bx, by, bz) {
+  function ray(ax, ay, az, bx, by, bz, ...how) {
     const f = F(), [AX, AY] = f.toM(ax, ay), [BX, BY] = f.toM(bx, by);
     let best = 1;
     for (const e of at((AX + BX) / 2, (AY + BY) / 2, Math.hypot(BX - AX, BY - AY) / 2 + 1)) {
       e.block ??= blocker(e.plan.all, e.H + 60);
-      best = Math.min(best, e.block.ray(AX - e.ox, AY - e.oy, az, BX - e.ox, BY - e.oy, bz));
+      best = Math.min(best, e.block.ray(AX - e.ox, AY - e.oy, az, BX - e.ox, BY - e.oy, bz, ...how));
     }
     return best;
   }

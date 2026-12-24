@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Group, Vector3 } from "../../../vendor/three/three.module.js";
 import { playerLayer, npcLayer, meleeCurve } from "../pose.js";
-import { resolveCityHubs } from "./hubs3d.js";
+import { readFileSync } from "node:fs";
+import { createSpace } from "../../../core/space.js";
+import { resolveCityHubs, wallDiscs } from "./hubs3d.js";
 import { createLive, charFor, lookOptsFor, paintsFor } from "../live.js";
 import { FACE_SETS } from "../chars.js";
 import { JOBS } from "../npc/persona.js";
@@ -365,6 +367,21 @@ test("PR 0 3D rigs & hubs: npcLayer baton/hit/getup/footDown IK/hijack/actions, 
   assert.ok(hubs.hospital && Number.isFinite(hubs.hospital.x) && Number.isFinite(hubs.hospital.y));
   assert.ok(hubs.station && Number.isFinite(hubs.station.x) && Number.isFinite(hubs.station.y));
   assert.ok(Math.hypot(hubs.hospital.x - hubs.station.x, hubs.hospital.y - hubs.station.y) >= 40);
+
+  // (on a real map: each beside a real site, its whole plot free, fronting a street; the ambulance's bay inside the plot)
+  for (const id of ["hn", "hcm", "dn"]) {
+    const read = (f) => JSON.parse(readFileSync(new URL(`../../../../data/game/${f}.json`, import.meta.url), "utf8"));
+    const C = Object.assign(read(id), { services: read("services").scenes[id] }), space = createSpace(C);
+    const h = resolveCityHubs({ px: 0, py: 0, C, world: { block: { hit: space.hit }, space } }), a = h.hospital.ambulance;
+    for (const [k, p] of Object.entries(h)) assert.ok(Math.hypot(p.x, p.y) >= 18, `${id}: ${k} leaves the start spot free`);
+    for (const [p, reach] of [[h.hospital, 6], [h.station, 4.5], [h.phoShop, 2.5]]) {
+      assert.ok(p.near, `${id}: beside a real site`);
+      assert.ok(!space.hit(p.x, p.y, reach) && space.clear(p.x, p.y) > 2 && space.clear(p.x, p.y) < 14, `${id}: free ground by a street`);
+    }
+    assert.ok(Number.isFinite(a.h) && !space.hit(a.x, a.y, 1.2) && space.clear(a.x, a.y) > 0, `${id}: the ambulance's bay is off the road`);
+    assert.ok(Math.abs(Math.hypot(a.x - h.hospital.x, a.y - h.hospital.y) - Math.hypot(4.5, 4.75)) < 0.01);
+  }
+  assert.ok(wallDiscs({ x: 0, y: 0, yaw: 0 }, [[-2, 0, 2, 0]]).every(([x], i, l) => !i || x - l[i - 1][0] < 0.28), "no gap in a wall");
 
   // 3. mapTrafficVehicle + parked exit preserve exact kind, paint and variant
   const liveApi = createLive({ C: { id: "hcm" }, stats: {} });

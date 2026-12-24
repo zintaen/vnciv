@@ -2,6 +2,7 @@
 signature, against a temp folder and an in-memory bucket (no network)."""
 import datetime as dt
 import hashlib
+import http.client
 import importlib.util
 import json
 import os
@@ -371,8 +372,10 @@ class RetryTest(unittest.TestCase):
 
             def flaky():
                 n[0] += 1
-                if n[0] < 3:
+                if n[0] == 1:
                     raise TimeoutError("read timed out")
+                if n[0] == 2:
+                    raise http.client.IncompleteRead(b"half")  # a body cut short is not an OSError
                 return "ok"
             self.assertEqual(store.retried(flaky), "ok")
             self.assertEqual(n[0], 3)

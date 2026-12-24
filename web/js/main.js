@@ -21,6 +21,7 @@ import { parseHash } from "./app/urlstate.js";
 import { drawHighlight, drawOverlays, invalidateHighlight, highlightBounds } from "./render/overlays.js";
 import { resourceFilterSig, layerActive, layerError, Z as LAYER_Z } from "./render/map.js";
 import { installExtensions, hurryLate } from "./ext/index.js";
+import { MODULES } from "./ext/list.js";
 import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
 import { initDonate } from "./app/donate.js";
@@ -29,6 +30,7 @@ import { createSearchHighlight } from "./app/highlight.js";
 import { maybeWelcome } from "./app/welcome.js";
 import { initEmbed, openEmbedDialog } from "./app/embedui.js";
 import { cyberskillUrl, REPO_URL, GITHUB_SVG } from "./app/brand.js";
+import { RELEASE } from "./app/version.js";
 import { t, lang, setLang, loadMore, onMore } from "./i18n.js";
 import { esc, int, setAirportNames } from "./format.js";
 import { decodeWorld, gunzip } from "./app/worldbin.js";
@@ -56,7 +58,7 @@ globalThis.__vnMain = true; // the module tree arrived (app/boot.js reports it o
   // Map attribution: OpenStreetMap's credit links to its copyright page (ODbL).
   const OSM = `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${esc(t("© OpenStreetMap contributors"))}</a>`;
   const at = document.getElementById("map-attrib");
-  if (at) at.innerHTML = `${OSM} · Natural Earth · OCHA COD-AB · <a href="${cyberskillUrl("attribution")}" target="_blank" rel="noopener">${esc(t("Made by CyberSkill"))}</a> · <a href="${REPO_URL}" target="_blank" rel="noopener">${esc(t("Open source"))} · ${GITHUB_SVG}GitHub</a>`;
+  if (at) at.innerHTML = `${OSM} · Natural Earth · OCHA COD-AB · <a href="${cyberskillUrl("attribution")}" target="_blank" rel="noopener">${esc(t("Made by CyberSkill"))}</a> · <a href="${REPO_URL}" target="_blank" rel="noopener">${esc(t("Open source"))} · ${GITHUB_SVG}GitHub</a> · <span class="app-version">${esc(t("Version {v}", { v: RELEASE }))}</span>`;
   // The line above is the bottom-right attribution strip on desktop (css .map-attrib); the small "© OpenStreetMap"
   // link stands in wherever that strip is hidden (phones).
   const mini = document.getElementById("attrib-mini"), wrap = document.getElementById("minimap-wrap");
@@ -2142,15 +2144,23 @@ async function main() {
   // (A timer backs up the frame callback, which never fires while the page is in a background tab.)
   let eagerKicked = false;
   const kickEager = () => { if (!eagerKicked) { eagerKicked = true; loadSources(); EAGER_DATA.forEach((n) => loadData(n)); } };
-  requestAnimationFrame(() => setTimeout(kickEager, 0));
-  setTimeout(kickEager, 400);
+  // A link straight into the role-play (#game=hn) shows no map: only the mode is installed, and the map's own data and
+  // extensions wait until the mode is left, or did not open (a phone, no WebGL).
+  const straight = !EMBED && /[#&]game=[a-z0-9]/.test(location.hash) && MODULES.find((m) => m.includes("/game/"));
+  const mapShown = !straight ? null : installExtensions(app, [straight], []).then(async () => {
+    initPwa();
+    await app.game?.opened;
+    if (app.game?.mode?.isOpen()) await new Promise((r) => motion.releasable({ id: "map-data", release() {}, restore: () => r() }));
+  });
+  if (mapShown) mapShown.then(kickEager);
+  else { requestAnimationFrame(() => setTimeout(kickEager, 0)); setTimeout(kickEager, 400); }
   // back online: fetch again what failed (loadData kept no copy of it; ext/layers takes it from the "data" event)
   addEventListener("online", () => { if (eagerKicked) { loadSources(); EAGER_DATA.forEach((n) => loadData(n)); } });
   // Extensions load after the first frame is on its way; a missing extension folder is fine.
-  installExtensions(app).then(() => {
+  (mapShown ? mapShown.then(() => installExtensions(app, MODULES.filter((m) => m !== straight))) : installExtensions(app)).then(() => {
     // First visit: a welcome card (once per browser; never over a link that carries a view, nor in automated runs).
     if (cache.vp && cache.vp.cssW === cam.w) { cache.key = null; requestDraw(); } // still the lean first render
-    initPwa(); // the service worker (offline, updates), once the map and its extensions are up
+    if (!mapShown) initPwa(); // the service worker (offline, updates), once the map and its extensions are up
     if (EMBED) initEmbed(app);
     else if (!deep && !location.hash.length) welcome = maybeWelcome();
   });

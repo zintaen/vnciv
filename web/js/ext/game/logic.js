@@ -187,7 +187,7 @@ export function step(x, y, input, yaw, speed, dt, half) {
   return [Math.max(-lx, Math.min(lx, x + vx * speed * dt)), Math.max(-ly, Math.min(ly, y + vy * speed * dt)), Math.atan2(vx, vy)];
 }
 /** Inertia (owner 2026-12-06): the velocity vel ([vx, vy] m/s, the caller's, changed here) eases toward input × speed
- * with time constant TAU: 95 % of the speed in 0.25 s, and a stop within speed × TAU (0.75 m from a 9.3 m/s run). → a
+ * with time constant TAU: 95 % of the speed in 0.25 s, and a stop within speed × TAU (0.6 m from a 7 m/s sprint). → a
  * step's [x, y, heading] (kept inside ±half as step), or null once at rest. */
 export const TAU = 0.083;
 export function glide(x, y, vel, input, yaw, speed, dt, half, tau = TAU) {
@@ -196,6 +196,44 @@ export function glide(x, y, vel, input, yaw, speed, dt, half, tau = TAU) {
   if (Math.hypot(vel[0], vel[1]) < 0.05) { vel[0] = vel[1] = 0; return null; }
   const lx = Math.max(half - 5, Math.abs(x)), ly = Math.max(half - 5, Math.abs(y));
   return [Math.max(-lx, Math.min(lx, x + vel[0] * dt)), Math.max(-ly, Math.min(ly, y + vel[1] * dt)), Math.atan2(vel[0], vel[1])];
+}
+/** The third-person arm beside walls: steepest look (rad), farthest swing round the player (rad: the keys still go
+ *  about where the view looks), and what a rise, a swing and a short arm cost. */
+export const ARM = { pitch: 0.95, swing: 1, rise: 1, side: 0.5, short: 4, stay: 0.4 };
+/** The [rise, swing] (rad) of the arm that costs least: clear(pitch, swing) → its clear metres; pitch: the player's own;
+ *  need: the metres wanted; cur: the arm's now (a little dearer to leave: it does not flip from one side to the other). */
+export function fitArm(clear, pitch, need, cur = null) {
+  if (clear(pitch, 0) >= need) return [0, 0];
+  const top = Math.max(0, ARM.pitch - pitch); let best = null, bc = Infinity;
+  for (let i = 0; i <= 5; i++) for (let j = -4; j <= 4; j++) {
+    const up = (top * i) / 5, sw = (ARM.swing * j) / 4, c0 = ARM.rise * (up / 0.9) ** 2 + ARM.side * (sw / ARM.swing) ** 2 + (cur ? ARM.stay * ((up - cur[0]) ** 2 + (sw - cur[1]) ** 2) : 0);
+    if (c0 >= bc) continue;
+    const c = c0 + ARM.short * Math.max(0, 1 - clear(pitch + up, sw) / need) ** 2;
+    if (c < bc) { bc = c; best = [up, sw]; }
+  }
+  return best;
+}
+/** The feet's height as the ground under them drops from one frame to the next (off a quay, a kerb): down as a body falls,
+ *  not at once; a slope (up to 35°) and any step up are followed as they are. p: the last frame's return (null: none;
+ *  a jump of the player, over 1.5 m, starts anew); z: the ground's height now → {x, y, z, v (m/s down)}. */
+export function stepDown(p, x, y, z, dt) {
+  const d = p ? Math.hypot(x - p.x, y - p.y) : Infinity;
+  if (!p || d > 1.5 || !(dt > 0) || z >= p.z - Math.max(d * 0.7, 0.02)) return { x, y, z, v: 0 };
+  const v = p.v + 9.81 * dt;
+  return { x, y, z: Math.max(z, p.z - Math.max(v * dt, d * 0.7)), v };
+}
+/** How the player's pace builds on foot: up (m/s²) to the run, held `after` s before the sprint comes at `sprint` m/s², and
+ * down (m/s²) from a run to the walk. A step off starts at `off` m/s, at most that much over the speed truly made. */
+export const PACE = { up: 3, after: 2, sprint: 0.8, down: 8, off: 0.8 };
+/** The speed (m/s) to glide at now, toward the pace of the keys: r {v, t} the caller's, changed here (t: s at the run's
+ * full pace); pace [walk, run, sprint?]; got: the speed truly made toward where the keys point (a wall or a turn takes the
+ * pace back, so it is built up again). */
+export function footPace(r, pace, run, got, dt) {
+  r.v = Math.min(r.v, Math.max(0, got) + PACE.off);
+  r.t = run && r.v > pace[1] - 0.3 ? r.t + dt : 0;
+  const top = !run ? pace[0] : r.t >= PACE.after ? pace[2] ?? pace[1] : pace[1];
+  r.v = r.v > top ? Math.max(top, r.v - PACE.down * dt) : Math.min(top, Math.max(r.v, PACE.off) + (r.v < pace[1] ? PACE.up : PACE.sprint) * dt);
+  return r.v;
 }
 /** The player's figure turns toward the walk's heading (glide's), eased, never in one frame (it snapped with the
  * heading). Fitted on the whole turn as the reference's (triton.player.facing; 90 % of a 90° / 180° turn from the key:

@@ -86,6 +86,13 @@ class TelemetryTest(unittest.TestCase):
         self.assertIn('export const TELEMETRY_ENDPOINT = "https://lvnzcwjxreamelewdwql.supabase.co/functions/v1/vnciv-telemetry";', src)
         self.assertRegex((ROOT / "web/js/app/version.js").read_text(), r'export const VERSION = "[^"]+";')
 
+    def test_release(self):
+        """yyyy.mm.N, the same in the interface and in pyproject.toml; CI stamps only the commit line."""
+        rel = re.search(r'^export const RELEASE = "(20\d\d\.(?:0[1-9]|1[0-2])\.[1-9]\d*)";$', (ROOT / "web/js/app/version.js").read_text(), re.M)
+        self.assertTrue(rel)
+        self.assertIn(f'\nversion = "{rel[1]}"\n', (ROOT / "pyproject.toml").read_text())
+        self.assertIn("s/^export const VERSION = ", (ROOT / ".github/workflows/pages.yml").read_text())
+
 
 class FreshnessIssueTest(unittest.TestCase):
     def test_fetched_text_cannot_mention_or_link(self):

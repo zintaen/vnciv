@@ -44,17 +44,18 @@ onKtxRendererChange(() => {
  *  detail maps instead and skips the download, the transcode and the upload (CI's software GL: the 2048 × 2560 atlas
  *  slowed every 3D check). */
 export function loadDetail(real = true) {
-  if (texP || !globalThis.document || !real) return;
+  if (texP || !globalThis.document || !real) return texP;
   const seq = texSeq;
   const ld = new TextureLoader(), ktx = ktxOK(); // (KTX2 where the transcoder may run: world/ktx2.js; rows stored as flipY reads the WebP)
   const webp = (k) => ld.loadAsync(assetURL(`tex/lm_detail_${k}.webp`)).then((t) => { if (k === "albedo") t.colorSpace = SRGBColorSpace; return t; });
-  texP = Promise.all(["albedo", "normal"].map((k) => (ktx ? loadKTX2(assetURL(`tex/lm_detail_${k}.ktx2`)).catch(() => webp(k)) : webp(k)))).then(([a, n]) => {
+  texP = Promise.all(["albedo", "normal"].map((k) => (ktx ? loadKTX2(assetURL(`tex/lm_detail_${k}.ktx2`), { priority: 2 }).catch(() => webp(k)) : webp(k)))).then(([a, n]) => {
     if (texSeq !== seq) { disposeTexCpu(a); disposeTexCpu(n); return; }
     a.anisotropy = n.anisotropy = 8;
     // on the GPU: the CPU copy goes (2 × 7 MB of transcoded mip levels, or the decoded WebP twins)
     for (const t of [a, n]) { t.userData = { ...t.userData, shared: true }; releaseTexCpu(t, true); }
     TEX.lmAlb.value = a; TEX.lmNrm.value = n; TEX.lmOn.value = 1;
   }).catch((e) => console.warn("game: landmark textures", e));
+  return texP;
 }
 const DETAIL_V = ["#include <common>\nattribute float surf;\nvarying float vSurf;\nvarying vec3 vLmP;\nvarying vec3 vLmN;",
   `#include <project_vertex>
@@ -367,7 +368,7 @@ const SF_FN = (cls, kind) => {
   vec2 sfQ = sfTon ? vec2(vSfU.y, vSfU.x - 1000.0) / ${T(SURF.ton)} : vSfU / ${T(cls)};`
     : kind === "wall" ? `float sfK = ${K(cls)}; vec3 sfF = normalize(cross(dFdx(vSfP), dFdy(vSfP))); vec2 sfH = sfF.xz; float sfL = length(sfH); // (the face's own normal: a vertex normal shared with a roof leans up)
   vec2 sfQ = (sfL > 0.5 ? vec2(dot(vSfP.xz, vec2(-sfH.y, sfH.x) / sfL), vSfP.y) : vSfP.xz) / ${T(cls)};`
-      : `float sfK = ${K(cls)}; vec2 sfQ = vec2(vSfP.x, -vSfP.z) / ${T(cls)};`;
+      : `float sfK = ${K(cls)}; vec2 sfQ = (vec2(vSfP.x, -vSfP.z)${cls === SURF.slab ? " + vSfP.y" : ""}) / ${T(cls)};`; // (+ y: no smear down a pavement's side faces)
   const mask = kind === "wall" ? "smoothstep(0.45, 0.7, dot(texture2D(map, vMapUv).rgb, vec3(0.3, 0.59, 0.11)))" : "1.0";
   const flatBreak = kind === "flat"
     ? `float sfMac = lmFbm(vSfP.xz * 0.075) * 0.65 + lmFbm(vSfP.xz * 0.23 + 4.1) * 0.35;
@@ -639,6 +640,16 @@ export function modelMesh(name, o = {}) {
   const m = new Mesh(a.geometry, mat);
   m.name = name; m.castShadow = m.receiveShadow = true; m.userData.shared = true; // (the kit's buffers: not disposed)
   if (!bare) modelExtras(m, name);
+  return m;
+}
+
+/** One empty triangle in a landmark's material: its program, the largest of the game (a second to build), is drawn once
+ * behind the loading screen (world.js warm), not when the first landmark arrives in play. */
+export function lmStandIn() {
+  const g = new BufferGeometry();
+  for (const [k, n] of [["position", 3], ["normal", 3], ["color", 3], ["surf", 1]]) g.setAttribute(k, new BufferAttribute(new Float32Array(3 * n), n));
+  const m = new Mesh(g, lmMaterial(undefined, 20, {}, true));
+  m.castShadow = m.receiveShadow = true;
   return m;
 }
 

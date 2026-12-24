@@ -557,6 +557,59 @@ _VEHICLE_CHARTS = {
 }
 
 
+def _pack_hidden_tris(tri_pts: np.ndarray, tris: np.ndarray, facing: np.ndarray, rect: tuple[float, float, float, float], pad: float = 0.0016):
+    """UVs of the triangles hidden from their own view, each patch flat in its own place of `rect`.
+
+    They used to share one side-view projection: a wall facing front or up collapsed to a line there and showed up as
+    stripes, and both walls of a crate wrote over each other.
+    """
+    root = list(range(len(tris)))
+
+    def find(i: int) -> int:
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+
+    by_edge: dict[tuple[int, int, int], int] = {}
+    for i, ((a, b, c), f) in enumerate(zip(tris.tolist(), facing.tolist())):
+        for e0, e1 in ((a, b), (b, c), (c, a)):
+            j = by_edge.setdefault((min(e0, e1), max(e0, e1), f), i)
+            root[find(i)] = find(j)
+    patches: dict[int, list[int]] = {}
+    for i in range(len(tris)):
+        patches.setdefault(find(i), []).append(i)
+    # Image right and up of each view, so that text and the normal map keep their handedness
+    axes = {"front": (0, 1, 1, 1), "rear": (0, -1, 1, 1), "left": (2, -1, 1, 1), "right": (2, 1, 1, 1), "top": (2, -1, 0, -1), "bottom": (2, -1, 0, 1)}
+    flat = []
+    for ids in patches.values():
+        ax_u, sg_u, ax_v, sg_v = axes[VIEW_NAMES[int(facing[ids[0]])]]
+        p = np.stack([tri_pts[ids][:, :, ax_u] * sg_u, tri_pts[ids][:, :, ax_v] * sg_v], axis=-1)
+        p = p - p.reshape(-1, 2).min(axis=0)
+        flat.append((ids, p, p.reshape(-1, 2).max(axis=0)))
+    flat.sort(key=lambda f: -float(f[2][1]))
+    u0, u1, v0, v1 = rect
+    scale = 0.5  # atlas widths per metre
+    while True:
+        at, x, y, row = [], u0, v0, 0.0
+        for _ids, _p, (w, h) in flat:
+            if x + w * scale > u1 and x > u0:
+                x, y, row = u0, y + row + pad, 0.0
+            at.append((x, y))
+            x, row = x + w * scale + pad, max(row, float(h) * scale)
+            if x - pad > u1 or y + row > v1:
+                break
+        if len(at) == len(flat) and x - pad <= u1 and y + row <= v1:
+            break
+        scale *= 0.93
+        if scale < 1e-4:  # more patches than the gutters leave room for: let them touch
+            pad, scale = pad * 0.5, 0.5
+    out = np.zeros((len(tris), 3, 2), dtype=np.float32)
+    for (ids, p, _wh), xy in zip(flat, at):
+        out[ids] = p * scale + np.array(xy, dtype=np.float32)
+    return out
+
+
 def assign_6panel_uvs(verts: np.ndarray, tris: np.ndarray, lo: np.ndarray | None = None, hi: np.ndarray | None = None):
     """Build smooth contiguous 6-panel + crevice UV charts per triangle corner (eliminates Smart-UV micro-confetti).
 
@@ -566,6 +619,7 @@ def assign_6panel_uvs(verts: np.ndarray, tris: np.ndarray, lo: np.ndarray | None
     Returns:
       corner_uvs: (F, 3, 2) float32 Blender bottom-up UV coordinates in [0..1]
       zbufs: dict of depth buffers computed over the full mesh
+      order: (F,) triangle order to bake in: where two share a texel, the one the view sees is written last
     """
     verts = np.asarray(verts, dtype=np.float32)
     tris = np.asarray(tris, dtype=np.int32)
@@ -622,13 +676,21 @@ def assign_6panel_uvs(verts: np.ndarray, tris: np.ndarray, lo: np.ndarray | None
     # Re-route deeply occluded cavities into "crevice" chart (#6) while keeping shallow bumper indents sharp
     max_span = float(max(hi - lo))
     occ_tol = max(0.145, 0.065 * max_span)
+    facing_idx = chart_idx.copy()
+    tri_depth = np.zeros(n_f, dtype=np.float32)
     for ci, vn in enumerate(VIEW_NAMES):
         sel = chart_idx == ci
         if not np.any(sel):
             continue
         uc, vc, dc, _ = _view_coords_and_depth(centroids[sel], lo, hi, vn)
+        tri_depth[sel] = dc
         z_ref = _depth_sample_min(zbufs[vn], uc, vc)
         occluded = (dc > z_ref + occ_tol) | (z_ref >= 1e5)
+        if max_span > 5.0:
+            # A truck's box above its cab, only partly covered, would share the texels of the windscreen in front of it
+            uk, vk, dk, _ = _view_coords_and_depth(verts[tris[sel]], lo, hi, vn)
+            z_k = _depth_sample_min(zbufs[vn], uk.ravel(), vk.ravel()).reshape(uk.shape)
+            occluded |= ((dk > z_k + 0.60) & (z_k < 1e5)).any(axis=1)
         sel_idx = np.where(sel)[0]
         chart_idx[sel_idx[occluded]] = 6
 
@@ -636,21 +698,23 @@ def assign_6panel_uvs(verts: np.ndarray, tris: np.ndarray, lo: np.ndarray | None
     corner_uvs = np.zeros((n_f, 3, 2), dtype=np.float32)
     tri_pts = verts[tris]  # (F, 3, 3)
 
-    for ci, vn in enumerate((*VIEW_NAMES, "crevice")):
+    for ci, vn in enumerate(VIEW_NAMES):
         sel = chart_idx == ci
         if not np.any(sel):
             continue
         u0, u1, v0_c, v1_c = _VEHICLE_CHARTS[vn]
         pts_c = tri_pts[sel]  # (K, 3, 3)
-        proj_v = "left" if vn == "crevice" else vn
-        uu, vv, _, _ = _view_coords_and_depth(pts_c, lo, hi, proj_v)
+        uu, vv, _, _ = _view_coords_and_depth(pts_c, lo, hi, vn)
         # Note: uu, vv are [0..1] where vv=0 is image TOP; Blender UV v=1 is TOP!
         cu = u0 + np.clip(uu, 0.0, 1.0) * (u1 - u0)
         cv = v0_c + (1.0 - np.clip(vv, 0.0, 1.0)) * (v1_c - v0_c)
         corner_uvs[sel, :, 0] = cu
         corner_uvs[sel, :, 1] = cv
+    hidden = np.where(chart_idx == 6)[0]
+    if len(hidden):
+        corner_uvs[hidden] = _pack_hidden_tris(tri_pts[hidden], tris[hidden], facing_idx[hidden], _VEHICLE_CHARTS["crevice"])
 
-    return corner_uvs, zbufs
+    return corner_uvs, zbufs, np.argsort(-tri_depth, kind="stable")
 
 
 def _rasterize_uv_atlas(
@@ -892,6 +956,78 @@ def bake_hard_surface_pbr(
     }
 
 
+def _white_panel_share(rgba) -> float:
+    """Share of a side sheet's own pixels (backdrop excluded) that are plain white, below the seat and above the axles."""
+    h = rgba.shape[0]
+    band = rgba[int(h * 0.42) : int(h * 0.80)]
+    fg = band[:, :, 3] >= 0.90
+    mx, mn = band[:, :, :3].max(axis=2), band[:, :, :3].min(axis=2)
+    return float((fg & (mn > 0.70) & (mx - mn < 0.10)).sum() / max(1, fg.sum()))
+
+
+def _nearest_seen_rgb(pts: np.ndarray, nrms: np.ndarray, rgb: np.ndarray, seen: np.ndarray, want: np.ndarray, walls: bool = False) -> np.ndarray:
+    """Colour of the closest surface the sheet shows, for the texels in `want`: first of walls lying the same way, over
+    growing boxes, averaged over four shifted grids so that the boxes leave no edges. `walls`: large flat sides (a truck's
+    box) take their own plane's median colour, so a few cab texels at the edge do not spread over them."""
+    src, dst = np.where(seen)[0], np.where(want)[0]
+    if len(src) > 400000:
+        src = src[:: len(src) // 400000 + 1]
+    out = np.zeros((len(dst), 3), dtype=np.float32)
+    if not len(src) or not len(dst):
+        return out
+    axis = np.abs(nrms).argmax(axis=1)
+    side = axis * 2 + (nrms[np.arange(len(nrms)), axis] > 0)
+    steps = [(0.04, True), (0.08, True), (0.16, True), (0.32, True), (0.32, False), (0.7, True), (1.5, False), (50.0, False)]
+    if walls:
+        steps[:0] = [(1.2, "wall"), (3.0, "wall")]
+    lum = rgb[src] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    total = np.zeros(len(dst), dtype=np.float32)
+    for shift in ((0.0, 0.0, 0.0), (0.5, 0.5, 0.0), (0.5, 0.0, 0.5), (0.0, 0.5, 0.5)):
+        todo = np.ones(len(dst), dtype=bool)
+        for box, same_way in steps:
+            q = np.where(todo)[0]
+            if not len(q):
+                break
+            both = np.concatenate([src, dst[q]])
+            size = np.full((len(both), 3), box, dtype=np.float32)
+            if same_way == "wall":
+                size[np.arange(len(both)), axis[both]] = 0.15
+            cell = np.floor(pts[both] / size + np.array(shift)).astype(np.int64) + 5000
+            key = ((cell[:, 0] * 10007 + cell[:, 1]) * 10007 + cell[:, 2]) * 6 + (side[both] if same_way == "wall" else axis[both] if same_way else 0)
+            _, inv = np.unique(key, return_inverse=True)
+            inv = inv.ravel()
+            i_src, i_dst = inv[: len(src)], inv[len(src) :]
+            n = np.bincount(i_src, minlength=int(inv.max()) + 1)
+            got = n[i_dst] >= 12
+            if not got.any():
+                continue
+            if same_way == "wall":
+                mean = rgb[src[np.lexsort((lum, i_src))[np.minimum(np.cumsum(n) - n + n // 2, len(src) - 1)]]]
+            else:
+                mean = np.stack([np.bincount(i_src, weights=rgb[src, c], minlength=len(n)) for c in range(3)], axis=1) / np.maximum(n, 1)[:, None]
+            out[q[got]] += mean[i_dst[got]].astype(np.float32)
+            total[q[got]] += 1.0
+            todo[q[got]] = False
+    return out / np.maximum(total, 1.0)[:, None]
+
+
+def _stamp_livery(rgb: np.ndarray, pts: np.ndarray, nrms: np.ndarray, lo: np.ndarray, hi: np.ndarray, zbufs: dict, stem: str) -> np.ndarray:
+    """Lay `livery/<stem>_<view>.png` (same frame as the sheet view) over the paint: vinyl lettering and frosted film stay
+    sharp and in their own colour, where the sheet blending would mix two views or take red on white for a stain."""
+    lum = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    shade = np.where(lum > 0.50, np.clip(lum / 0.90, 0.75, 1.0), 1.0)[:, None]
+    for vn in ("left", "right", "rear", "front"):
+        path = Path(__file__).resolve().parent / "livery" / f"{stem}_{vn}.png"
+        if not path.exists():
+            continue
+        u, v, depth, vdir = _view_coords_and_depth(pts, lo, hi, vn)
+        on = ((nrms @ vdir) > {"front": 0.12, "rear": 0.60}.get(vn, 0.30)) & (depth <= _depth_sample_min(zbufs[vn], u, v) + 0.12)
+        px = _bilinear_sample(load_rgba(path), u, v)
+        a = np.where(on, px[:, 3], 0.0)[:, None]
+        rgb = rgb * (1.0 - a) + px[:, :3] * shade * a
+    return rgb.astype(np.float32)
+
+
 def project_vehicle_6view(
     verts: np.ndarray,
     normals: np.ndarray,
@@ -908,6 +1044,8 @@ def project_vehicle_6view(
     proj_lo: np.ndarray | None = None,
     proj_hi: np.ndarray | None = None,
     open_top: bool = False,
+    is_bicycle: bool = False,
+    livery: str | None = None,
     race_livery: bool = False,  # white and several colours: neither glare nor a one-colour scooter
 ) -> dict[str, bytes]:
     """Project 6 eroded-clean orthographic views blended with PaintPBR / OEM fallback and calibrated clearcoat ORM.
@@ -1025,6 +1163,16 @@ def project_vehicle_6view(
                 view_paint_lums[side_vn] = lr_mid
 
     ref_paint_lum = float(np.median(list(view_paint_lums.values()))) if len(view_paint_lums) >= 2 else 0.0
+    # Coloured cab with a white cargo box (seen from above behind the cab): the box is no studio backdrop to strip away
+    white_box = False
+    if is_colored_body and float(hi[2] - lo[2]) > 5.55 and "top" in raw_views:
+        t_a = raw_views["top"]
+        t_ys, t_xs = np.where(t_a[:, :, 3] >= 0.92)
+        if len(t_ys) > 500:
+            tall = np.ptp(t_ys) > np.ptp(t_xs)
+            along = (t_ys - t_ys.min()) / max(1, np.ptp(t_ys)) if tall else (t_xs - t_xs.min()) / max(1, np.ptp(t_xs))
+            box_px = t_a[t_ys, t_xs, :3][(along > 0.45) & (along < 0.90)]
+            white_box = float(np.mean((box_px.min(axis=1) > 0.60) & (np.ptp(box_px, axis=1) < 0.10))) > 0.60
     for vn, rgba in raw_views.items():
         # Harmonize exposure differences across studio angles (prevents C-pillar / trunk brightness steps)
         if ref_paint_lum > 0.08 and vn in view_paint_lums and view_paint_lums[vn] > 0.05:
@@ -1050,8 +1198,8 @@ def project_vehicle_6view(
             dilate_px=dil_p,
             strip_white_edge=(not is_white_body) and (not has_two_tone_dark_2w),
             chroma_dehalo=dehalo_p,
-            strip_interior_holes=(vn != "bottom"),
-            strip_floor_shadow=(vn != "bottom"),
+            strip_interior_holes=(vn != "bottom" and not white_box),
+            strip_floor_shadow=(vn != "bottom" and not white_box),
             is_white_body=is_white_body,
             view_name=vn,
         )
@@ -1061,8 +1209,8 @@ def project_vehicle_6view(
             dilate_px=dil_p,
             strip_white_edge=(not is_white_body) and (not has_two_tone_dark_2w),
             chroma_dehalo=dehalo_p,
-            strip_interior_holes=(vn != "bottom"),
-            strip_floor_shadow=(vn != "bottom"),
+            strip_interior_holes=(vn != "bottom" and not white_box),
+            strip_floor_shadow=(vn != "bottom" and not white_box),
             is_white_body=is_white_body,
             view_name=vn,
         )
@@ -1084,6 +1232,7 @@ def project_vehicle_6view(
 
     is_crevice_uv = (xs_cov >= int(albedo_size * 0.67)) & (ys_cov >= int(albedo_size * 0.66))
 
+    behind = np.zeros(len(ys_cov), dtype=bool)  # turned to a view, but something stands in front of it there
     acc_rgb = np.zeros((len(ys_cov), 3), dtype=np.float32)
     acc_w = np.zeros(len(ys_cov), dtype=np.float32)
     soft_rgb = np.zeros((len(ys_cov), 3), dtype=np.float32)
@@ -1101,7 +1250,12 @@ def project_vehicle_6view(
 
         z_ref = _depth_sample_min(zbufs[vn], u, v)
         vis = (depth <= z_ref + depth_tol) & (z_ref < 1e5)
+        seen = vis | (~is_crevice_uv)  # hidden patches have their own texels: only what the view does see of them
 
+        if vn == "top" and w_span > 1.2:
+            # Thin pickup beds lost some of their upper skin: there the lower one is what shows from above, not underbody
+            seen_back = (nrms[:, 1] < -0.75) & (depth <= z_ref + 0.008) & (z_ref < 1e5) & (pts[:, 1] > lo[1] + 0.25 * h_span)
+            nrms = np.where(seen_back[:, None], -nrms, nrms)
         # Strict dot(N, view) >= 0.55 cutoff eliminates edge bleed on grazing faces
         ndot = nrms @ vdir
         if vn == "bottom":
@@ -1110,11 +1264,15 @@ def project_vehicle_6view(
             facing = np.where(bottom_zone, np.clip((ndot - 0.78) / 0.22, 0.0, 1.0) ** 1.35, 0.0)
         else:
             facing = np.where(ndot >= 0.55, np.clip((ndot - 0.55) / 0.45, 0.0, 1.0) ** 1.35, 0.0)
+        behind |= (facing > 0.0) & (~vis)
         samp_a = _bilinear_sample(img_a, su, sv)
         view_bias = 0.68 if vn == "top" else (0.45 if vn == "bottom" else 1.0)
-        w = np.where(vis & (~is_crevice_uv), facing * samp_a * view_bias, 0.0)
+        w = np.where(vis, facing * samp_a * view_bias, 0.0)
 
         samp_rgb = _bilinear_sample(img_rgb, su, sv)
+        if vn == "top":
+            # Under the pillion overhang too, where the step itself is hidden
+            top_rgb, top_seen = samp_rgb.copy(), (samp_a > 0.6) & (vis | (nrms[:, 1] > 0.45))
         if is_white_body and (w_span < 0.95) and (vn in ("front", "rear")):
             # Do not project front/rear black rubber tires onto the white inner legshield behind stripped 2W wheels
             s_mx = samp_rgb.max(axis=1)
@@ -1144,12 +1302,12 @@ def project_vehicle_6view(
             # Keep top view overhang paint off lower bumper skirts
             top_ok = (ndot >= 0.38) & (pts[:, 1] > lo[1] + 0.32 * h_span)
             soft_f = np.where(top_ok & (ndot < 0.55), np.clip((ndot - 0.38) / 0.17, 0.0, 1.0), 0.0)
-            uw = np.where(top_ok & (~is_crevice_uv), np.clip(ndot, 0.0, 1.0) * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
+            uw = np.where(top_ok & seen, np.clip(ndot, 0.0, 1.0) * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
         else:
             soft_lo = 0.08 if has_two_tone_dark_2w else 0.18
             soft_f = np.where((ndot >= soft_lo) & (ndot < 0.55), np.clip((ndot - soft_lo) / (0.55 - soft_lo), 0.0, 1.0), 0.0)
-            uw = np.where((ndot >= (0.12 if has_two_tone_dark_2w else 0.22)) & (~is_crevice_uv), np.clip(ndot, 0.0, 1.0) * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
-        sw = np.where(vis & (~is_crevice_uv), soft_f * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
+            uw = np.where((ndot >= (0.12 if has_two_tone_dark_2w else 0.22)) & seen, np.clip(ndot, 0.0, 1.0) * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
+        sw = np.where(vis, soft_f * _bilinear_sample(d_a, dsu, dsv) * view_bias, 0.0)
         d_samp = _bilinear_sample(d_rgb, dsu, dsv)
         soft_rgb += d_samp * sw[:, None]
         soft_w += sw
@@ -1201,7 +1359,8 @@ def project_vehicle_6view(
     fallback_rgb = np.where((has_soft_any & (~is_genuine_underbody) & allow_soft_fb)[:, None], soft_samp, fallback_rgb)
     fallback_rgb = np.where((is_soft_dark_trim & (~is_genuine_underbody))[:, None], soft_samp, fallback_rgb)
     crevice_h = 0.38 if is_white_body else 0.55
-    crevice_dark = is_crevice_uv & (pts[:, 1] < lo[1] + crevice_h * h_span) & (is_soft_dark_trim | (nrms[:, 1] < -0.35))
+    own_soft = ~(behind & is_heavy_commercial)  # behind a truck's cab the sheet shows the cab's dark windscreen, not this wall
+    crevice_dark = is_crevice_uv & (pts[:, 1] < lo[1] + crevice_h * h_span) & ((is_soft_dark_trim & own_soft) | (nrms[:, 1] < -0.35))
     fallback_rgb = np.where(crevice_dark[:, None], under_c, fallback_rgb)
 
     pb_alb_pix = None
@@ -1328,6 +1487,13 @@ def project_vehicle_6view(
 
     blend_primary = np.clip((acc_w - 0.015) / 0.065, 0.0, 1.0)[:, None]
     ortho_rgb = acc_rgb / np.maximum(acc_w[:, None], 1e-6)
+    unseen = (is_crevice_uv | behind) & (acc_w < 0.08) & (~crevice_dark)
+    if unseen.any() and (acc_w > 0.30).any():
+        # No view shows this patch (box front behind the cab, inside of a crate): go on with the colour of what lies next
+        # to it. PaintPBR invents colours there, so it only keeps its say where it nearly agrees
+        near = _nearest_seen_rgb(pts, nrms, ortho_rgb, acc_w > 0.30, unseen, walls=is_heavy_commercial)
+        odd = np.linalg.norm(fallback_rgb[unseen] - near, axis=1) > 0.16
+        fallback_rgb[unseen] = np.where(odd[:, None], near, fallback_rgb[unseen])
     blended_rgb = blend_primary * ortho_rgb + (1.0 - blend_primary) * fallback_rgb
     # Suppress trapped pure-white studio backdrop pockets on lower non-white wheel-arch skirts (e.g. trike_xichlo)
     # and desaturated pale studio edge halos on outer colored car A/D-pillars & mirrors (e.g. vf8, mazda_3)
@@ -1374,6 +1540,8 @@ def project_vehicle_6view(
                 blended_rgb = np.where(apron_bleed[:, None], cream_c[None, :], blended_rgb)
     # A panel both the sheet (seen head-on) and PaintPBR call white is white paint, not glare or backdrop
     true_white = pb_white & (acc_w > 0.30) & (bsat < 0.12) & (blum_p > 0.70)
+    if w_span < 0.95 and left_raw is not None and _white_panel_share(left_raw) > 0.12:
+        true_white |= (acc_w > 0.08) & (bsat < 0.12) & (blum_p > 0.70)  # white leg shield of a cub, PaintPBR or not
     if not is_white_body:
         if not has_two_tone_dark_2w:
             arch_h = 0.54 if b_lum < 0.35 else 0.44
@@ -1381,6 +1549,8 @@ def project_vehicle_6view(
             arch_white_bleed = (pts[:, 1] < lo[1] + arch_h * h_span) & (bsat < 0.07) & (blum_p > arch_lum) & (~true_white)
             if b_lum >= 0.35:
                 arch_white_bleed &= np.abs(nrms[:, 0]) > 0.35
+            if is_heavy_commercial:
+                arch_white_bleed &= on_cab_front  # behind the cab this is the white cargo box itself
             blended_rgb = np.where(arch_white_bleed[:, None], under_c if b_lum < 0.35 else oem_base[None, :] * 0.75, blended_rgb)
         if is_colored_body and (not has_two_tone_dark_2w) and w_span <= 1.2 and b_sat > 0.42 and b_lum > 0.35 and not race_livery:
             # Guard bright solid/metallic scooters (e.g. yellow Vespa) against glare without overwriting 2-tone white aprons or dark leather saddles
@@ -1450,6 +1620,25 @@ def project_vehicle_6view(
         )
         blended_rgb = np.where((upper_scooter_shadow | overhang_lip_shadow)[:, None], 0.08 * blended_rgb + 0.92 * oem_base[None, :], blended_rgb)
         blended_rgb = np.where(brown_bleed[:, None], 0.10 * blended_rgb + 0.90 * oem_base[None, :], blended_rgb)
+    if w_span < 0.95 and (not is_bicycle) and "top" in views:
+        # Saddle steps are too steep for the top view to paint, so body colour or sky blue leaked in: where the sheet
+        # shows dark or brown upholstery from above, keep that
+        t_mx, t_mn = top_rgb.max(axis=1), top_rgb.min(axis=1)
+        t_warm = (top_rgb[:, 0] >= top_rgb[:, 1]) & (top_rgb[:, 1] >= top_rgb[:, 2]) & (t_mx - t_mn < 0.16)
+        upholstery = top_seen & (t_mx < 0.50) & ((t_mx - t_mn < 0.07) | t_warm)
+        b_mx, b_mn = blended_rgb.max(axis=1), blended_rgb.min(axis=1)
+        leak = (
+            upholstery
+            & (np.abs(pts[:, 0]) <= 0.13)
+            & (pts[:, 1] >= lo[1] + 0.54 * h_span)
+            & (pts[:, 2] <= 0.12)
+            & (pts[:, 2] >= lo[2] + 0.10 * z_span)
+            & (nrms[:, 1] > 0.0)
+            & (np.abs(nrms[:, 0]) < 0.45)  # tank and side panels belong to the side views
+            & (b_mx - b_mn > 0.10)
+            & (np.linalg.norm(blended_rgb - top_rgb, axis=1) > 0.12)
+        )
+        blended_rgb = np.where(leak[:, None], top_rgb, blended_rgb)
     if open_top:
         # Roadster cabin: seats, dash and tub hide from most views and fell back to body paint; the sheets show black trim
         along = (hi[2] - pts[:, 2]) / z_span
@@ -1463,6 +1652,8 @@ def project_vehicle_6view(
         blended_rgb,
     )
 
+    if livery:
+        final_pix = _stamp_livery(final_pix, pts, nrms, lo, hi, zbufs, livery)
     albedo_f = np.zeros((albedo_size, albedo_size, 3), dtype=np.float32)
     albedo_f[ys_cov, xs_cov] = np.clip(final_pix, 0.0, 1.0)
     albedo_f = _dilate_atlas(albedo_f, cov, iters=24, fill_bg=oem_base.astype(np.float32))

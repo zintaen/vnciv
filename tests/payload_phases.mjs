@@ -2,9 +2,9 @@
 // asked of the loaders themselves (assets.js, chars.js, world/materials.js) with a recording fetch, so
 // tests/test_payload_budget.py counts exactly what the game downloads:
 //   first      before the scene's first frame: assets.js scenePlan(...).first (as mode.js enter), the people's base
-//              files and the largest player LOD0 + hair, the people's texture tier ("m");
-//   late       right after it: the LATE packs, the world's detail textures (world/materials.js detailFiles), the
-//              surface atlas of the streets and landmarks (lmdraw.js loadDetail, world.js: after the first frame);
+//              files and the largest player LOD0 + hair, the people's texture tier ("m"), the world's detail textures
+//              (world/materials.js detailFiles) and the surface atlas (lmdraw.js loadDetail; world.js preloadSurfaces);
+//   late       right after it: the LATE packs;
 //   landmarks  the tier-A models at the levels world.js lmLod fetches for a camera standing at the worst spot of the
 //              scene (a 100 m grid; moving, it also prefetches the next finer level, landmarks.js LM_PREFETCH, and keeps
 //              what it fetched: that is the lazy, cumulative part), not every model at LOD0;
@@ -38,6 +38,7 @@ const html = readFileSync(fileURLToPath(new URL("index.html", WEB)), "utf8");
 const csp = html.match(/Content-Security-Policy" content="([^"]*)/)?.[1] || "";
 const ktx = !csp || (/script-src[^;]*'wasm-unsafe-eval'/.test(csp) && /worker-src[^;]*blob:/.test(csp)); // (world/ktx2.js ktxOK's test)
 const LMD = ["albedo", "normal"].map((k) => `assets/game/tex/lm_detail_${k}.${ktx ? "ktx2" : "webp"}`); // (lmdraw.js loadDetail)
+const SURF = [...detailFiles(ktx).map(([, , f]) => `assets/game/tex/${f}`), ...LMD, ...(ktx ? ["assets/game/basis/basis_transcoder.js", "assets/game/basis/basis_transcoder.wasm"] : [])];
 const TIER = "real", VIEW_H = 1080, TEX = "m";
 const fovY = (50 * Math.PI) / 180; // world.js camera
 
@@ -64,9 +65,9 @@ for (const scene of Object.keys(kit.scenes)) {
   const rows = reg.landmarks.filter((r) => r.scene === scene && r.tier !== "C");
   const plan = await A.scenePlan(scene, LM.buildModels(rows));
   await A.loadKit(plan.first);
-  const first = [...take(), ...P.first];
+  const first = [...take(), ...P.first, ...SURF];
   await A.loadKit(plan.late);
-  const late = [...take(), ...detailFiles(ktx).map(([, , f]) => `assets/game/tex/${f}`), ...LMD, ...(ktx ? ["assets/game/basis/basis_transcoder.js", "assets/game/basis/basis_transcoder.wasm"] : [])];
+  const late = take();
   // tier-A models: the levels lmLod asks for from the worst spot (most bytes) of a 100 m grid over the scene
   await A.lodTable();
   const places = [...rows.filter((r) => r.asset && kit.assets[r.asset]).map((r) => [r.asset, r.x, r.y]), ...A.kitPlaces(scene).map(([n, a]) => [n, a.place.x, a.place.y])];

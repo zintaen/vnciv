@@ -16,19 +16,19 @@ export const VEHICLE_SPECS = {
   bicycle: {
     group: "bike", propulsion: "pedal", mass: 85, curbKg: 15, vmax: 12.7, pace: 9.5, rev: 1.0,
     accel: 3.2, brake: 6.2, drag: 0.35, wb: 1.16, steer: 0.62, alat: 5.0, grip: 9.0, r: 0.6,
-    seats: 1, openCabin: true, bailSpeed: 7.5, tipFactor: 0.15, bike: true, free: true,
+    seats: 1, openCabin: true, bailSpeed: 7.5, bike: true, free: true,
     staminaDrain: 0.5, staminaSprintDrain: 15.6,
   },
   xichlo: {
     group: "bike", propulsion: "pedal", mass: 165, curbKg: 92, vmax: 7.2, pace: 5.5, rev: 1.2,
     accel: 1.2, brake: 5.0, drag: 0.48, wb: 1.5, steer: 0.68, alat: 4.2, grip: 8.0, r: 1.0,
-    seats: 2, openCabin: true, bailSpeed: 8.5, tipFactor: 0.65, bike: false, free: true,
+    seats: 2, openCabin: true, bailSpeed: 8.5, tipFactor: 0.08, bike: false, free: true,
     staminaDrain: 5.5, staminaSprintDrain: 18.0,
   },
   underbone: {
     group: "bike", propulsion: "geared", mass: 100, curbKg: 100, vmax: 30.6, pace: null, rev: 2.0,
     accel: 4.1, brake: 7.6, drag: 0.40, wb: 1.25, steer: 0.6, alat: 6.2, grip: 9.2, r: 0.9,
-    seats: 2, openCabin: true, bailSpeed: 8.5, tipFactor: 0.25, bike: true, free: false,
+    seats: 2, openCabin: true, bailSpeed: 8.5, bike: true, free: false,
     gears: [
       { maxV: 7.5, mult: 1.40 },
       { maxV: 14.5, mult: 1.10 },
@@ -39,38 +39,43 @@ export const VEHICLE_SPECS = {
   scooter: {
     group: "bike", propulsion: "cvt", mass: 115, curbKg: 115, vmax: 29.2, pace: null, rev: 2.0,
     accel: 3.7, brake: 7.4, drag: 0.40, wb: 1.3, steer: 0.6, alat: 6.0, grip: 9.0, r: 0.9,
-    seats: 2, openCabin: true, bailSpeed: 8.5, tipFactor: 0.22, bike: true, free: false,
+    seats: 2, openCabin: true, bailSpeed: 8.5, bike: true, free: false,
   },
   bagac: {
     group: "bike", propulsion: "heavy", mass: 420, curbKg: 380, vmax: 16.7, pace: 13.5, rev: 2.5,
     accel: 2.2, brake: 5.8, drag: 0.55, wb: 1.62, steer: 0.62, alat: 4.5, grip: 6.8, r: 1.15,
-    seats: 2, openCabin: true, bailSpeed: 10.5, tipFactor: 1.25, tipThreshold: 3.6, bike: false, free: false,
+    seats: 2, openCabin: true, bailSpeed: 10.5, tipFactor: 0.24, tipThreshold: 3.6, bike: false, free: false,
   },
   sedan: {
     group: "car", propulsion: "car", mass: 1320, curbKg: 1320, vmax: 48.6, pace: null, rev: 5.2,
     accel: 3.8, brake: 8.8, drag: 0.34, wb: 2.7, steer: 0.55, alat: 7.3, grip: 6.4, r: 2.2,
-    seats: 4, openCabin: false, bailSpeed: 22.0, tipFactor: 0.2, bike: false, free: false,
+    seats: 4, openCabin: false, bailSpeed: 22.0, bike: false, free: false,
   },
   suv: {
     group: "car", propulsion: "car", mass: 2100, curbKg: 2100, vmax: 51.4, pace: null, rev: 5.2,
     accel: 3.5, brake: 8.4, drag: 0.38, wb: 2.8, steer: 0.52, alat: 6.7, grip: 5.8, r: 2.3,
-    seats: 5, openCabin: false, bailSpeed: 24.0, tipFactor: 0.28, bike: false, free: true,
+    seats: 5, openCabin: false, bailSpeed: 24.0, bike: false, free: true,
+  },
+  ambulance: { // a Ford Transit high roof fitted out (stretcher, oxygen, crew of two): ~2.9 t, 5.98 m, high up: it corners slower
+    group: "car", propulsion: "car", mass: 2900, curbKg: 2900, vmax: 43.0, pace: null, rev: 4.5,
+    accel: 2.6, brake: 7.8, drag: 0.42, wb: 3.75, steer: 0.6, alat: 5.6, grip: 5.2, r: 2.9,
+    seats: 4, openCabin: false, bailSpeed: 24.0, bike: false, free: false,
   },
   bus: {
     group: "big", propulsion: "heavy", mass: 12000, curbKg: 8900, vmax: 25.0, pace: null, rev: 3.0,
     accel: 1.45, brake: 5.0, drag: 0.45, wb: 6.0, steer: 0.58, alat: 3.4, grip: 4.2, r: 4.5,
-    seats: 20, openCabin: false, bailSpeed: 28.0, tipFactor: 0.3, bike: false, free: false,
+    seats: 20, openCabin: false, bailSpeed: 28.0, bike: false, free: false,
   },
   xuong: {
     group: "boat", propulsion: "paddle", mass: 140, curbKg: 75, vmax: 10.5, pace: 8.2, rev: 2.5,
     accel: 2.1, brake: 3.2, drag: 0.65, wb: 2.4, steer: 0.58, alat: 3.0, grip: 3.2, r: 1.4,
-    seats: 3, openCabin: true, bailSpeed: 12.0, tipFactor: 0.45, watercraft: true, bike: false, free: true,
+    seats: 3, openCabin: true, bailSpeed: 12.0, watercraft: true, bike: false, free: true,
     staminaDrain: 4.8, staminaSprintDrain: 15.0,
   },
   boat_motor: {
     group: "boat", propulsion: "motorboat", mass: 420, curbKg: 350, vmax: 19.4, pace: 14.5, rev: 3.5,
     accel: 3.4, brake: 4.5, drag: 0.50, wb: 3.0, steer: 0.52, alat: 4.2, grip: 3.8, r: 1.8,
-    seats: 4, openCabin: true, bailSpeed: 14.0, tipFactor: 0.35, watercraft: true, bike: false, free: true,
+    seats: 4, openCabin: true, bailSpeed: 14.0, watercraft: true, bike: false, free: true,
   },
 };
 
@@ -95,6 +100,9 @@ export const VN_VEHICLE_MODELS = Object.freeze({
   suv: Object.freeze([
     { id: "toyota_fortuner", brand: "Toyota", model: "Fortuner", displayName: "Toyota Fortuner", curbKg: 2100, vmaxKmh: 185, vmax: 51.4, accel: 3.4, weight: 65 },
     { id: "vinfast_vf8", brand: "VinFast", model: "VF 8", displayName: "VinFast VF 8", curbKg: 2280, vmaxKmh: 200, vmax: 55.6, accel: 4.8, ev: true, weight: 35 },
+  ]),
+  ambulance: Object.freeze([
+    { id: "ford_transit_ambulance", brand: "Ford", model: "Transit 115", displayName: "Ford Transit 115", curbKg: 2900, vmaxKmh: 155, vmax: 43.0, accel: 2.6, weight: 100 },
   ]),
   bus: Object.freeze([
     { id: "thaco_city_bus", brand: "Thaco", model: "City Bus", displayName: "Thaco City Bus", curbKg: 8900, vmaxKmh: 90, vmax: 25.0, accel: 1.45, weight: 60 },
@@ -526,7 +534,9 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
   if (K.bike) {
     st.lean += (clamp(Math.atan((st.v * -yaw) / 9.81), -0.6, 0.6) - st.lean) * Math.min(1, 5 * dt);
   }
-  const targetTip = clamp((latAccel / Math.max(1, K.alat)) * (K.tipFactor || 0.2) * Math.sign(-yaw), -0.65, 0.65);
+  // the roll of a three-wheeler, out of the turn, its inner wheel lifting (rad, + right): the only one with this term. A
+  // bike balances (st.lean), a car rolls on its springs (vehicle.js suspRoll), a hull banks (st.roll): one roll each
+  const targetTip = K.tipFactor ? clamp((latAccel / Math.max(1, K.alat)) * K.tipFactor, 0, 0.26) * Math.sign(yaw) : 0;
   st.tipRoll += (targetTip - st.tipRoll) * Math.min(1, 6 * dt);
   if (K.tipThreshold && latAccel > K.tipThreshold) {
     ev.push({ type: "wheel_lift", roll: st.tipRoll, latAccel });

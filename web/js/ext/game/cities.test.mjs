@@ -79,8 +79,10 @@ if (existsSync(WEB + man.archive.dev_url)) {
   }
   // the archive copy of a fallback city equals the JSON file served with the site
   const a = await loadCity("dn"), j = JSON.parse(readFileSync(WEB + "data/game/dn.json", "utf8"));
-  assert.deepEqual(a, j);
-  assert.ok(!log.some((l) => l.startsWith("data/game/") && l.endsWith(".json") && !l.includes("manifest")), "all from the archive");
+  const { services, ...rest } = a;
+  assert.deepEqual(rest, j);
+  assert.match(services.police[0][2], /Công an/); // (data/game/services.json: the real sites, social/hubs3d.js)
+  assert.ok(!log.some((l) => l.startsWith("data/game/") && l.endsWith(".json") && !/manifest|services/.test(l)), "all from the archive");
   console.log(`cities.test: ${man.cities.length} scenes read from ${man.archive.file}, ${sizes.reduce((s, v) => s + v, 0)} bytes`);
 } else console.log("cities.test: no local archive (web/dev/game); archive reads skipped");
 console.log("cities.test: ok");

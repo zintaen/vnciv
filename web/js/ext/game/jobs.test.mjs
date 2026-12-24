@@ -119,8 +119,30 @@ const mockScene = {
   assert.equal(gs.get().vnd, GS.DEFAULT_VND + offer.rewardVnd);
 }
 
+// 3b. only the food job has a time limit (owner 2026-12-23): the others run as long as the ride takes, and show no timer
+for (const [kind, vehKind] of [["xe_om", "underbone"], ["xichlo_tour", "xichlo"]]) {
+  const mgr = J.createJobManager({}), offer = J.buildJobOffer(kind, { C: mockScene, px: 0, py: 0, now: 1000 });
+  assert.ok(!("deadlineMs" in offer) && !("durationMs" in offer), kind);
+  mgr.accept(offer, { px: offer.pickup.x, py: offer.pickup.y, vehKind, now: 1000 });
+  mgr.step({ px: 500, py: 500, vehKind, now: 1000 + 86400000 });
+  assert.equal(mgr.getState().phase, "active", `${kind} a day later`);
+  assert.equal(J.formatJobStatus(mgr.getState(), 0, 0, 1000 + 86400000).remainingS, null);
+}
+
 // 4. formatVnd re-export for features/jobs.js
 assert.equal(typeof J.formatVnd, "function");
 assert.match(J.formatVnd(45000), /45[.,]000 VNĐ/);
+
+// 5. a landmark off the road (a tower in its lake, a hall inside its walls): the stop is on the nearest road, under its name
+{
+  const C = { roads: [[2, 0, 0, 400, 0]], landmarks: [{ name: "Tháp Rùa", x: 120, y: 90 }] };
+  assert.deepEqual(J.atRoad(C, 120, 90), { x: 120, y: 0 });
+  assert.deepEqual(J.atRoad(null, 3, 4), { x: 3, y: 4 });
+  for (const kind of J.JOB_KINDS) {
+    const o = J.buildJobOffer(kind, { C, px: 10, py: 2, now: 0 });
+    for (const p of [o.pickup, o.dropoff, ...(o.waypoints || [])]) assert.equal(p.y, 0, `${kind}: ${p.label} on the road`);
+  }
+  assert.equal(J.buildJobOffer("xe_om", { C, px: 10, py: 2 }).dropoff.label, "Tháp Rùa");
+}
 
 console.log("jobs ok");

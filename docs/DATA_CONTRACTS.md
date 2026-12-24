@@ -1162,7 +1162,7 @@ change to the cached map (an extension's layers, data arriving) waits up to 250 
 render (a pan off the cache or a zoom renders at once; during a camera flight in that window or in the first-visit
 intro it waits for the landing while the scaled cache covers the view at most 2× zoomed in, not during a lens fade).
 Extensions that wait for data in `install` (story) come after the map's own art in the install order (`order` in each `ext/<name>/manifest.json`, generated into
-`ext/list.js` by `tools/regen.py`). The opt-in ones (manifest `late`, `ext/list.js` LATE: `h3`, off by default, and `game`, a menu item) are not preloaded: they install once the rest are in and the page is idle (`requestIdleCallback`, ≤ 1.5 s), unless the link names them (`layers=…h3`, `h3t=`, `game=`), which loads them with the rest; their hash keys wait in the link meanwhile, `app.extensions` grows and `extensions` is emitted again. `manifest.webmanifest` (icons in `img/app/`, from the flag
+`ext/list.js` by `tools/regen.py`). The opt-in ones (manifest `late`, `ext/list.js` LATE: `h3`, off by default, and `game`, a menu item) are not preloaded: they install once the rest are in and the page is idle (`requestIdleCallback`, ≤ 1.5 s), unless the link names them (`layers=…h3`, `h3t=`, `game=`), which loads them with the rest; their hash keys wait in the link meanwhile, `app.extensions` grows and `extensions` is emitted again. A `game=` link installs only `game` and shows no map: the other extensions and the eager data files wait until the role-play is left, or did not open (`main.js` mapShown). `manifest.webmanifest` (icons in `img/app/`, from the flag
 emblem) and `sw.js`, registered by `app/pwa.js` after the extensions (https or localhost; never in an embed; a local
 checkout, version "dev", only with `?sw=1`): one cache per build `vnciv-<BUILD>` (CI stamps `BUILD` in sw.js with
 the commit, like version.js), the app shell precached, other same-origin files and `data/` cache-first (a hit is
@@ -2762,6 +2762,9 @@ Contextual only (no button, no menu): everything is reached through the E prompt
   from_h: 17, url, quote}, banhchung: {kind, before_tet: 7, url, quote}, rice: {kind, cls: 2, stages: [plant, harvest],
   src}, thung | pottery: {kind, radius_m, places: [{name, map, …}], url, quote}}}`. Each `quote` is word for word from
   its Vietnamese Wikipedia article (the build checks it; `tests/test_playlife.py` again when the raw files exist).
+* **services.json** (`web/data/game/services.json`, ~15 kB, `uv run python -m pipeline.build.game_services`):
+  `{version, osm_date, sources, rules, scenes: {scene id: {clinic | police | pho: [[x, y, name] … ≤ 6]}}}`, scene metres.
+  The game stands its clinic, police post and phở shop on the nearest free roadside plot to a site (social/hubs3d.js).
 * **C10 interiors** (`life/index.js`, `life/interior.js`): a door prompt at every scene landmark whose template has an
   interior (reach = the outline's farthest vertex + 6 m, 20 without one, ≤ 60) and at the listed places; inside, a room
   of its own (one style per type, kit culture packs + procedural textures, illustrative) drawn by the world's renderer
@@ -2850,7 +2853,7 @@ first level fades in; never by a coarser one). Per scene visit, in order:
 | phase | what | when |
 |---|---|---|
 | first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first`, `people-base` + `people-lod1` + `people-lod1b` + `vehicles`, the player's LOD0 + its body's hair, the desktop texture tier (`m`) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
-| late | `assets.LATE` (boats only where the scene has rivers), the world's detail texture (`detailFiles`: the glass), the surface atlas of the streets and landmarks (`lmdraw.js loadDetail`) | after the first frame (`world.late()`) |
+| late | `assets.LATE` (boats only where the scene has rivers) | after the first frame (`world.late()`) |
 | tier-A models | each place a Group of its LOD levels (lod.json bands and the dithered crossfade, as the kit): the level of the band it is in, and while the camera closes in the next finer one within `LM_PREFETCH` (1.15) of its band; nearest place first, two files at a time; compiled off the frame, the first level fades in over 0.6 s | after the first frame, then as the camera moves |
 | coarser kit levels | L1–L3 per pack and level when an instance first falls in that band (phones in lite: their base is L1) | after the first frame, as the view needs |
 | people | a crowd member's LOD0 + hair when it comes within `nearR` (LOD1 batches meanwhile); the face tier (`faces.glb.gz` + `f` textures) on the first close face, real tier only | on approach |
@@ -3005,6 +3008,16 @@ glass, bamboo, wood, lacquer, terracotta, retro-reflective sign sheeting…) car
 realistic tier (stream look) reads it. `COLOR_0` stays the albedo × baked AO; with `Asset(wear=…)` it also holds baked
 grime (road dust on the lowest 0.7 m, blotchy dirt, darker in crevices) and `_RM` gets the matching roughness rise.
 The same values are in the `.blend` as corner colour attribute `RM` (R roughness, G metalness) for baking.
+
+**Composed models** (tools/compose/): the everyday vehicles and people of the kit (`veh_*`, `walker_*`, the carriers of
+work2 and people2) are made of the installed good ones, so one definition feeds 2D, 2.5D and 3D. `specs.json` says which
+(`veh`: a vehicles/manifest.json id, `char`: a chars.json id, its pose, load and scale); `loads.py` (Blender) models what
+they carry, `compose.mjs` poses and joins them, `fleet.py --atlas fleet|folk` reduces them to one mesh each (LODs too) on
+one shared sheet (`tex/fleet_*`, `tex/folk_*`) and swaps them into the packs. kit.json then says `ref` (what it is made
+of; the catalogue repeats it as `visual.made_of`) and `ref_scale`. The sheet's albedo alpha is how much of the paint A/B
+a texel takes (material extras `paintMap`, assets.js). **After a Blender build of props, street2, work2, people2 or
+animals2, run fleet.py for both sheets again**, then `kitpacks.py`, `ktx2_twins.py fleet folk`, `regen.py`,
+`store.py web-scan` and `twofive_bake.py`.
 
 **Replaced ids**: vnkit_c.py's `replace(id, pack)` swaps the model behind an existing id (same pack, same paint A/B
 meaning, `lights` anchors re-measured for vehicles2 ids), so world.js, ride.js, vehicles_v.js and sacred/plan.js keep
@@ -3354,7 +3367,7 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
 `blender -b --factory-startup -P tools/blender/vnkit_d.py [-- --packs a,b] [-- --dry --sheet DIR]` (after vnkit.py,
 vnkit_v.py, vnkit_n.py) runs the part files `vnkit_d_<part>.py` in vnkit.py's namespace (helpers prefixed per part:
 one namespace) and writes only its packs' kit.json entries, then `tools/lod.py` per pack (vehicle: ships, boats2,
-vehicles3, vehicles4; prop: wild, animals2, people2; building: regional, trees2, street2, work2). `SPLIT` in vnkit_d.py
+vehicles3, vehicles4; prop: wild, animals2, people2; building: regional, service, trees2, street2, work2). `SPLIT` in vnkit_d.py
 moves models into sibling packs so each stays ≤ ~350 kB (finer lazy loading): vehicles4 = the three- and four-wheelers
 of vehicles3 (which keeps the two-wheelers and the xe lôi), boats2 = the river and inland boats of ships, work2 = the
 craftspeople, pickers and field / water workers of street2. Packs, all lazy (not in `core`, loaded by need):
@@ -3370,7 +3383,9 @@ plantations, karst towers, terraces, fish / shrimp / lotus ponds, salt fields, w
 (food stalls by dish, street trades, craftspeople, pickers, salt workers, beekeepers), `people2` (map walkers by age,
 build, work, weather, season; ethnic-minority dress from the sources in chars/CHARS.md; the map's highland-market
 figure picks the northern dresses north of 16° N and the Central Highlands' south of it: twofive/models.js
-`patternVariant`). Each asset may carry
+`patternVariant`), `service` (the places a player goes back to: health station, ward police post, phở shop, walk-in
+ground floors; the kit entry's `service` = {signs, solid, flag?, steam?}, metres in the model's frame, origin at the
+front doorway, +z to the street; the game writes the signs, social/hubs3d.js). Each asset may carry
 `life` = `{cls, regions (vehmix ids) | null, where, months, hours, weather rain|dry|cold, group, share, paints [[A, B]…],
 sticker [sheet, kind, v], species?, people?, source?, bloom?}` (`hours` = windows [[from, to, weight]…]), illustrative
 except where sourced (the catalog marks the models drawn from photos, not a published source, "illustrative");
@@ -3424,6 +3439,7 @@ Generated by tools/docs.py from `web/data/catalog/schema.json#/$defs/archetype`;
 | `visual.paints` | [[hex]] |  | [paint A, paint B] choices for tinted parts; [0] = default |
 | `visual.tint` | [`1` \| `2`] |  |  |
 | `visual.tris` | integer |  |  |
+| `visual.made_of` | [string] |  | installed models the kit model is composed from (vehicle ids of vehicles/manifest.json, figure ids of chars.json; tools/compose/specs.json) |
 | `anim` | object |  |  |
 | `anim.clips` | object |  | role → clip id (chars.json clips) e.g. idle, move, work |
 | `anim.speed_ref_mps` | number |  | ground speed at which the move clip plays at 1× |

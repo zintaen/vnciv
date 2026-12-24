@@ -25,6 +25,7 @@ export const MAX_HP_BY_KIND = Object.freeze({
   bagac: 140,
   sedan: 180,
   suv: 240,
+  ambulance: 300,
   bus: 420,
   xuong: 90,
   boat_motor: 130,
@@ -135,6 +136,7 @@ export function resolveVehicleImpact({
   hardBrakeDecel = 0,
   voluntaryJump = false,
   now = 0,
+  thrown = null, // [vx, vy] the rider leaves with (crash.js riderThrow), else along the heading
 } = {}) {
   const K = specOf(selfKind);
   const absV = Math.abs(selfSpeed);
@@ -159,8 +161,8 @@ export function resolveVehicleImpact({
 
   let bailOut = null;
   if (brakeBail || crashBail || jumpBail) {
-    const ejectSpeed = Math.max(3.5, absV * 0.85);
-    const dir = selfSpeed >= 0 ? selfHeading : selfHeading + Math.PI;
+    const ejectSpeed = Math.max(2.5, thrown ? Math.hypot(thrown[0], thrown[1]) : absV * 0.85);
+    const dir = thrown && Math.hypot(thrown[0], thrown[1]) > 0.1 ? Math.atan2(thrown[1], thrown[0]) : selfSpeed >= 0 ? selfHeading : selfHeading + Math.PI;
     const baseDmg = brakeBail
       ? (absV - 6.0) * 2.4
       : jumpBail
@@ -174,7 +176,7 @@ export function resolveVehicleImpact({
       cause: brakeBail ? "hard_brake" : jumpBail ? "jump" : "crash",
       vx: Math.cos(dir) * ejectSpeed,
       vy: Math.sin(dir) * ejectSpeed,
-      vz: clamp(2.4 + ejectSpeed * 0.22, 2.4, 6.2),
+      vz: clamp(1.2 + ejectSpeed * 0.2, 1.6, 4.5),
       spinRate: (brakeBail ? 6.5 : 4.8),
       riderDamage,
       helmetReduced: !!riderHelmet,

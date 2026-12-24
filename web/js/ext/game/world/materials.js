@@ -720,7 +720,59 @@ if (vLeaf > 0.5 && uSunUp > 0.01) {
   vec3 sssCol = diffuseColor.rgb * vec3(1.10, 1.32, 0.48);
   reflectedLight.directDiffuse += sssCol * uSunColor * (0.28 * sssBack + 0.10 * sssRim * sssUp + 0.18 * sssCanopy) * uSunUp;
   reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.42, 0.56, 0.22) * (0.08 + 0.22 * sssCanopy) * uSunUp;
+  reflectedLight.directSpecular *= 0.2; // (a leaf's wax glints, it is no mirror: at full strength a crown against the sun went white)
 }`;
+// --- tall props (trees with their whitewash, lamp and sign posts, poles, traffic lights, parasols, stalls): one that
+// stands between the camera and the player, or round the camera, fades whole (dithered) by the plan distance of its foot
+// to the sightline, so no base, collar or board is left hanging; not where the sightline passes well over it (an air
+// view) nor under its foot (a lamp on a bridge above), nor in the first person (gpu.js seeGone: its TSL version)
+const SEE = `float seeGone(vec3 o, vec4 r) { // (r: whole within r.x + r.y t m of the sightline, t m along it, nothing beyond r.z + r.w t)
+  vec2 ab = uFocus.xz - uEye.xz, p = o.xz - uEye.xz; float L = length(ab), tp = dot(p, ab / max(L, 0.001)), t = clamp(tp, 0.0, L);
+  float y = mix(uEye.y, uFocus.y, t / max(L, 0.001)) - o.y;
+  return (1.0 - smoothstep(r.x + r.y * t, r.z + r.w * t, length(p - ab / max(L, 0.001) * t))) * (1.0 - smoothstep(L - 0.9, L - 0.3, tp))
+    * smoothstep(-4.0, -2.5, y) * (1.0 - smoothstep(7.0, 10.0, y)) * smoothstep(1.0, 2.0, L);
+}`;
+const SEE_R = [1.3, 0, 2.1, 0], SEE_TREE = [1.8, 0.06, 2.8, 0.08]; // (a tree as far as its leaves do, LEAFY: its trunk is thick)
+/** Patch a shader so; flag: a batch's instances say in their first texel's w whether they are such props (systems/kit.js). */
+function seePatch(s, flag = false, r = SEE_R) {
+  if (s.vertexShader.includes("seeGone(")) return;
+  Object.assign(s.uniforms, HOLE);
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec3 uEye;\nuniform vec3 uFocus;\nvarying float vGone;\n" + SEE)
+    .replace("#include <project_vertex>", `#include <project_vertex>
+{ vec4 so = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef USE_BATCHING
+so = batchingMatrix * so;
+#elif defined(USE_INSTANCING)
+so = instanceMatrix * so;
+#endif
+vGone = seeGone((modelMatrix * so).xyz, vec4(${r.map((x) => x.toFixed(2)).join(", ")}));${flag ? `
+#ifdef USE_BATCHING
+{ int si = int(getIndirectIndex(gl_DrawID)); vGone *= texelFetch(uBatchData, ivec2((si & 1023) * 4, si >> 10), 0).w; }
+#endif` : ""}
+}`);
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vGone;")
+    .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (vGone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;");
+}
+/** Is geometry g such a prop: over head height and slim, or a plant (a forest stand and a house are places, not props). */
+function tallProp(g) {
+  if (!g.boundingBox) g.computeBoundingBox();
+  const { min, max } = g.boundingBox;
+  return max.y > 1.7 && Math.max(max.x - min.x, max.z - min.z) < (g.attributes.wind ? 16 : 4);
+}
+const seen = new WeakMap();
+/** The material (or list of them) of a tall prop: a copy of m that fades between the camera and the player. */
+function seeThrough(m) {
+  if (Array.isArray(m)) return m.map(seeThrough);
+  if (seen.has(m)) return seen.get(m);
+  const t = preserveGm(m).clone();
+  t.onBeforeCompile = (s, r) => { m.onBeforeCompile(s, r); seePatch(s, false, m.userData.gm?.wind ? SEE_TREE : SEE_R); };
+  t.customProgramCacheKey = () => `${m.customProgramCacheKey()}|see`;
+  t.onBeforeRender = m.onBeforeRender;
+  t.userData.gm = { ...t.userData.gm, see: HOLE };
+  m.addEventListener("dispose", () => t.dispose());
+  seen.set(m, t);
+  return track(preserveGm(t));
+}
 /** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints; facade PBR + Interior Mapping). */
 function holed(m, tag = "", leafy = false, opts = {}) {
   if (typeof tag === "object" && tag !== null) { opts = tag; tag = opts.tag || ""; leafy = !!opts.leafy; }
@@ -928,11 +980,13 @@ if (fWin > 0.01) totalEmissiveRadiance *= mix(1.0, fRoomGlow, fWin);
     }
   }`);
     }
+    if (leafy || tag === "kit") seePatch(s, !leafy, leafy ? SEE_TREE : SEE_R);
   };
   m.customProgramCacheKey = () => `holed${tag}${leafy ? "|leafy" : ""}${tag !== "kit" && useLod ? "|lod" : ""}${useHole ? "|hole" : ""}${hasFacPbr ? "|fpbr" : ""}${hasGlassPbr ? "|glpbr" : ""}`;
   m.userData.gm = {
     ...m.userData.gm,
     holed: HOLE,
+    ...((leafy || tag === "kit") && { see: HOLE }),
     ...(tag === "box" && { box: KITU }),
     ...(tag === "kit" && { kit: NIGHT, rm: RMU, lod: LODU, batch: BATCHU }),
     ...(tag !== "kit" && useLod && { lod: LODU }),
@@ -1062,7 +1116,7 @@ const WORLD_PBR = {
 const CLEAN_NAMES = ["tiles", "asphalt", "paving", "grass", "glass", "roof_ngoi"];
 const REAL_NAMES = ["asphalt", "paving", "grass", "tiles", "glass", "roof_ngoi", "roof_ton", "facade_wall", "roof_flat"];
 const REAL_KINDS = ["albedo", "normal", "orm"];
-/** The detail textures loadTextures fetches (after the first frame): [[name, kind, file under assets/game/tex/]…];
+/** The detail textures loadTextures fetches (real: while the city loads, world.js preloadSurfaces): [[name, kind, file under assets/game/tex/]…];
  *  real loads PBR triplets (albedo, normal, orm) for world surfaces, glass, roofs (roof_ngoi + roof_ton + roof_flat),
  *  and building walls (facade_wall); clean loads albedo-only maps (Lambert uses no normal or ORM map); KTX2 where the
  *  page allows the Basis transcoder (basis/), else the WebP twins. */
@@ -1085,7 +1139,7 @@ async function loadTextures(renderer, clean = false) {
   const ktx = ktxOK(), base = new URL("assets/game/tex/", document.baseURI).href; // (page-relative: the built bundle moves the modules)
   const { TextureLoader } = await import("../../../vendor/three/three.module.js");
   const webp = (file) => new TextureLoader().loadAsync(base + file.replace(/\.ktx2$/, ".webp")).then((t) => { if (/_albedo/.test(file)) t.colorSpace = SRGBColorSpace; return t; });
-  const fetchOne = (name, kind, file) => (ktx ? loadKTX2(base + file).catch(() => webp(file)) : webp(file)).then((t) => {
+  const fetchOne = (name, kind, file) => (ktx ? loadKTX2(base + file, { priority: 2 }).catch(() => webp(file)) : webp(file)).then((t) => {
     const tile = TEX[name];
     t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(1 / tile, 1 / tile); t.anisotropy = 8;
     return t;
@@ -1210,6 +1264,7 @@ function waterMat() {
       refl: { value: new Color("#366045") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff0d0") },
       glow: { value: 0 }, uRain: { value: 0 }, uOpaque: { value: 0 }, uGB: { value: null }, uGHalf: { value: 1500 },
       uReflTex: { value: WATER_REFL_DUMMY }, uReflOn: { value: 0 }, uReflMat: { value: new Matrix4() },
+      uBody: { value: WATER_REFL_DUMMY }, uBodyOn: { value: 0 }, uBodyMat: { value: new Matrix4() }, // (who swims, drawn alone: systems/ground.js)
       uRipples: { value: Array.from({ length: 8 }, () => new Vector4(0, 0, -99, 0)) },
     }]),
     vertexShader: `varying vec3 vW;
@@ -1219,7 +1274,7 @@ function waterMat() {
       }`,
     fragmentShader: `#define SHORE_M ${SHORE.m.toFixed(1)}
       #define SHORE_OPEN vec2(${SHORE.open[0].toFixed(2)}, ${SHORE.open[1].toFixed(2)})
-      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyMid; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform float uRain; uniform float uOpaque; uniform sampler2D uGB; uniform float uGHalf; uniform sampler2D uReflTex; uniform float uReflOn; uniform mat4 uReflMat; uniform vec4 uRipples[8]; varying vec3 vW;
+      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyMid; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform float uRain; uniform float uOpaque; uniform sampler2D uGB; uniform float uGHalf; uniform sampler2D uReflTex; uniform float uReflOn; uniform mat4 uReflMat; uniform sampler2D uBody; uniform float uBodyOn; uniform mat4 uBodyMat; uniform vec4 uRipples[8]; varying vec3 vW;
       #include <common>
       #include <fog_pars_fragment>
       vec2 wRainRing(vec2 q, float tm) {
@@ -1291,14 +1346,25 @@ function waterMat() {
         c = mix(c, sk, reflW);
         float caustic = pow(max(0.0, sin(p.x * 2.1 + t * 1.8) * cos(p.y * 2.3 - t * 1.5)), 2.0) * smoothstep(0.06, 0.56, dry) * fade * (1.0 - ng);
         c += sunC * caustic * 0.18;
+        float body = 0.0; // the swimmer under the surface: in their own colours, tinted by the water; foam and sparks over them
+        if (uBodyOn > 0.5) {
+          vec4 bc = uBodyMat * vec4(vW, 1.0), bt = texture2D(uBody, bc.xy / bc.w * 0.5 + 0.5 + n.xz * 0.012);
+          body = bt.a * 0.92;
+          if (body > 0.0) c = mix(c, bt.rgb / bt.a * vec3(0.8, 1.0, 1.05) * 1.4 + mix(shallow, deep, depth) * 0.06, body);
+        }
         float foamWave = sin(dry * 54.0 - t * 2.2 + sin(p.x * 0.35 + p.y * 0.35)) * 0.5 + 0.5;
         float foamBand = smoothstep(0.44, 0.56, dry) * mix(0.45, 0.95, foamWave) * open;
         float totFoam = clamp(foamBand * 0.48 + ripFoam, 0.0, 0.85);
         c = mix(c, vec3(0.92, 0.97, 0.96) * (1.0 - ng * 0.85), totFoam);
-        float sdot = max(dot(r, normalize(sun)), 0.0);
-        c += sunC * (pow(sdot, 96.0) * 1.9 + pow(sdot, 14.0) * 0.24);
+        // the sun's glitter: fine ripples near the eye break it into sparks (on the long waves alone it was one white disc
+        // metres wide, over whoever swam there), a faint sheen round them
+        vec2 gs = vec2(sin(p.x * 8.3 + p.y * 3.1 + w1 * 1.7 + t * 3.1) + sin(p.x * 14.9 - p.y * 11.3 - t * 4.3), sin(p.y * 9.7 - p.x * 4.3 - w1 * 1.3 - t * 2.7) + sin(p.y * 16.1 + p.x * 9.1 + t * 3.9));
+        vec3 rg = reflect(-v, normalize(n + vec3(gs.x, 0.0, gs.y) * 0.06 * clamp(1.0 - length(cameraPosition - vW) / 60.0, 0.0, 1.0)));
+        vec3 sd = normalize(sun);
+        c += sunC * (pow(max(dot(rg, sd), 0.0), 700.0) * 1.9 + pow(max(dot(r, sd), 0.0), 14.0) * 0.08 * (1.0 - body));
         c += vec3(1.0, 0.72, 0.4) * glow * (mix(0.05, 0.01, ng) * fr + band * mix(0.18, 0.032, ng) * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
         float alpha = uOpaque > 0.5 ? 1.0 : clamp(0.46 + depth * 0.30 + fr * 0.28 + totFoam * 0.30, 0.44, 0.94);
+        alpha = max(alpha, body);
         gl_FragColor = vec4(c, alpha);
         #include <fog_fragment>
         #include <tonemapping_fragment>
@@ -1325,4 +1391,4 @@ function wireMat(opts = {}) {
   return m;
 }
 
-export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, freeGeoScratch, M, merge, NIGHT, tinted, instanced, paint, label, facade, cachedFacade, disposeFacadeCache, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, WORLD_PBR, loadTextures, skyDome, waterMat, wireMat };
+export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, freeGeoScratch, M, merge, NIGHT, tinted, instanced, seeThrough, tallProp, SEE_R, SEE_TREE, paint, label, facade, cachedFacade, disposeFacadeCache, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, WORLD_PBR, loadTextures, skyDome, waterMat, wireMat };

@@ -24,13 +24,15 @@ import * as net from "./net.js";
 import { createGamepadPoller } from "./gamepad.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
-import { createLive, lookChar, paceOf, SWIM, WALK } from "./live.js";
+import { RELEASE } from "../../app/version.js";
+import { createLive, lookChar, paceOf, SWIM } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, now as clockNow, VN_MS } from "../../core/clock.js";
 import { settings, MOVE } from "./mode/settings.js";
 import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
+import { setWind } from "./world/cloth.js";
 import { registered } from "./registry.js";
 import { isSoftwareGpu, rendererName } from "./look/tier.js";
 import { mapillaryCreditHtml } from "./world/mapillary.js";
@@ -49,6 +51,7 @@ const VEHICLE_PROMPT = {
   underbone: "Get on the motorbike",
   sedan: "Get in the car",
   suv: "Get in the car",
+  ambulance: "Get in the ambulance",
   bus: "Board the bus",
 };
 // swimming (the reference's, measured on its own player state): the feet 1.25 m under the water's surface; the body eases
@@ -70,6 +73,7 @@ const idleTurn = () => new Promise((ok) => (globalThis.requestIdleCallback ? req
 const FPS = "vnciv-game-fps"; // this browser's frame cap: "30", "60", or none (auto)
 const fpsGet = () => { try { const v = +localStorage.getItem(FPS); return v === 30 || v === 60 ? v : null; } catch { return null; } };
 const IDLE_MS = 3000; // auto (no choice saved): 60 fps while the player gives input, 30 once idle this long (owner 2026-12-06)
+const WARM_MS = 15000; // the longest the first frames are drawn behind the loading screen (first visit; a repeat one needs a few)
 const M_UNIT = 200; // metres per atlas map unit
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** A player's figure is final: the rigged character at LOD0 (not the procedural avatar, not LOD1 while LOD0 streams in). */
@@ -143,7 +147,7 @@ class Session {
         <button type="button" class="gm-btn gm-gear" data-act="settings" data-opens="game-settings" aria-expanded="false" aria-controls="gm-set" title="${esc(t("Menu and settings (Esc closes)"))}" aria-label="${esc(t("Menu and settings"))}">${ICON("M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8")}</button>
       </div>
       <div class="gm-set" id="gm-set" role="dialog" aria-modal="false" aria-label="${esc(t("Menu and settings"))}" hidden>
-        <h2 class="gm-settitle">${esc(t("Settings"))}</h2>
+        <h2 class="gm-settitle">${esc(t("Settings"))} <small class="app-version">${esc(t("Version {v}", { v: RELEASE }))}</small></h2>
         <div class="gm-tabs" role="tablist"></div>
         <div class="gm-tabbody" role="tabpanel"></div>
         <div class="gm-setfoot"><!-- (owner 2026-12-08: the reference's pills; MAIN MENU is the way back to the atlas) -->
@@ -160,7 +164,7 @@ class Session {
       <p class="gm-note"></p>
       <div class="gm-srclist" role="dialog" aria-label="${esc(t("Sources"))}" hidden></div>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
-      <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
+      <div class="gm-loading" role="status">${esc(t("Building the city…"))}<i aria-hidden="true"></i></div>`;
     document.body.appendChild(el);
     // the atlas under the layer (skipped on standalone `/travel`): out of reach until exit()
     this.inert = this.opts.standalone ? [] : [...document.body.children].filter((n) => n !== el && !n.inert);
@@ -275,12 +279,13 @@ class Session {
       await idleTurn(); // (idle time: V8 collects there)
       if (S !== this) return false;
     }
+    const surfaces = initTier !== "clean" && !isSoft && this.renderer ? this.W.preloadSurfaces(this.renderer) : null;
     this.live.init(this.lookCode()); // (after motion.settled() and setQuality(initTier), in parallel with city/kit fetch; GC'd before buildWorld)
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, the tier-A models the build reads: assets.js
     // scenePlan) before it; the rest (assets.js LATE), the other tier-A models (world.js streams them nearest first),
-    // the coarser LOD levels in view, the detail textures and the country layer after the first frame
+    // the coarser LOD levels in view and the country layer after the first frame
     const kitA = import("./assets.js");
     // the catalog's kinds (street trees, boats, animals, the sidewalk crowd) with the scene's data, so the build draws the
     // street trees as they stay (no swap after the first frame) and the start sees their crowns (one start, whatever the network: 8 s at most past the data)
@@ -382,7 +387,19 @@ class Session {
         } else if (gpu && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
           await this.world.renderer.compileAsync(this.world.scene, this.world.camera);
         }
-        if (soft && S === this && this.C === C && this.world) {
+        // the first frames behind the loading screen, a few new programs and pipelines each (admit.js), WARM_MS at most:
+        // what is left then comes in while playing
+        const bar = this.$(".gm-loading i"), t1 = performance.now();
+        for (let most = 1, done = 0, left = this.world.admits ? 1 : 0; left && performance.now() - t1 < WARM_MS;) {
+          await nextTurn();
+          if (S !== this || this.C !== C) return false;
+          this.clearTop();
+          left = this.world.warm(this.camD ?? this.dist);
+          most = Math.max(most, left);
+          done = Math.max(done, 1 - left / most, (performance.now() - t1) / WARM_MS); // (never back, never still)
+          if (bar) bar.style.width = `${Math.round(100 * done)}%`;
+        }
+        if (soft && !this.world?.admits && S === this && this.C === C && this.world) {
           // On software WebGL (SwiftShader/llvmpipe), warm-draw and flush the GPU queue before
           // hiding .gm-loading so JIT shader compilation finishes inside the load window instead
           // of stalling the first post-load rAF frames.
@@ -394,6 +411,7 @@ class Session {
           }
         }
       } catch { /* compiled on first draw instead */ }
+      if (surfaces) await Promise.race([surfaces, new Promise((r) => setTimeout(r, 4000))]); // (4 s at most past the rest: a slow line)
     } finally { this.entering = false; }
     if (S !== this || this.C !== C) return false;
     this.loadMs = Math.round(performance.now() - t0);
@@ -743,6 +761,10 @@ class Session {
       moved = lm.speed || 0;
     } else {
       let sp = pace[run ? 1 : 0];
+      if (!this.swim && !F?.s.on) { // the pace builds up (logic.js footPace) from the speed made last frame toward the keys' heading
+        const d = L.step(0, 0, [ix, iy], this.yaw, 1, 1, Infinity) || [0, 0], n = Math.hypot(d[0], d[1]), r = this.foot ||= { v: 0, t: 0 };
+        sp = n ? L.footPace(r, pace, run, Math.min(this.made || 0, (this.vel[0] * d[0] + this.vel[1] * d[1]) / n), dt) : (r.v = r.t = 0, sp);
+      }
       const cy = this.carry; // (fun mode: a landing faster than the walk carries its speed on while the walk is held; features/fun.js, fun.js carried)
       if (cy) { cy.t += dt; const v = (ix || iy) && !this.swim ? this.fun?.m.carried(cy, sp) ?? 0 : 0; if (v > sp) sp = v; else this.carry = null; }
       // a stop (no key, still moving): the deceleration ends in step with the feet (live.js stopTau: the body comes to rest
@@ -772,10 +794,14 @@ class Session {
       this.swim = wl != null;
       this.sink = (this.sink || 0) + ((this.swim ? 1 : 0) - (this.sink || 0)) * (1 - Math.exp(-dt / SWIM_EASE));
       if (this.sink < 1e-3) this.sink = 0; else g += (this.wl - SWIM_D - g) * this.sink;
+      this.fall = fg === undefined ? L.stepDown(this.fall, this.px, this.py, g, dt) : null; // (off a quay or a kerb: down as a body falls)
+      if (this.fall) g = this.fall.z;
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
+      this.made = moved;
       if (this.swim && !this._wasSwim) { this.world?.splash?.(this.px, this.py, 1.35); this._swimRipT = 0; }
       else if (!this.swim && this._wasSwim) { this.world?.splash?.(this.px, this.py, 0.85); this._swimRipT = 0; }
       this._wasSwim = this.swim;
+      this.world.setSwimmer?.(this.sink > 0 ? this.me : null); // (the water shows their body: systems/ground.js)
       if (this.swim) {
         this._swimRipT = (this._swimRipT || 0) + dt;
         if (moved > 0.35 && this._swimRipT >= 0.42) { this.world?.splash?.(this.px, this.py, 0.72); this._swimRipT = 0; }
@@ -877,29 +903,27 @@ class Session {
         if (!(dt > 0) || Math.hypot(P[0] - tx, P[1] - py, P[2] - ty) > 25) P.splice(0, 3, tx, py, ty);
         else { const k = 1 - Math.exp(-dt / L.CAM_LAG); P[0] += (tx - P[0]) * k; P[1] += (py - P[1]) * k; P[2] += (ty - P[2]) * k; }
         const lx = P[0] - tx, ly = P[1] - py, lz = P[2] - ty;
-        let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist * (1 - (1 - SWIM_CAM) * (this.sink || 0)), pit = this.pitch, arm = 1, len = want;
-        let ex = 0, ey = 0, ez = 0;
-        const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
-        const cast = (p) => {
+        const want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist * (1 - (1 - SWIM_CAM) * (this.sink || 0));
+        const hz = (this.funZ || 0) + this.world.surface(this.px, this.py) - this.world.ground(this.px, this.py); // (fun mode: on a roof or in the air, the arm starts at the head; roofs are measured from the ground, a road lies 0.3 m under it, a bridge's deck far over it)
+        let ex = 0, ey = 0, ez = 0, len = want;
+        /** The arm at pitch p, swung w round the player → the metres of it clear of the buildings (m metres past its end and round it). */
+        const cast = (p, w, m = 0.3, step = 0.25) => {
           const c = Math.cos(p) * want;
-          ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(p) * want; len = Math.hypot(ex, ey, ez);
-          arm = B.ray(tx, py, L.CAM.aim + hz, tx + ex, py + ey, L.CAM.aim + hz + ez);
-          return arm * len >= Math.min(len, 6);
+          ex = lx - Math.sin(this.yaw + w) * c; ey = ly - Math.cos(this.yaw + w) * c; ez = lz + Math.sin(p) * want; len = Math.hypot(ex, ey, ez);
+          const q = 1 + m / len, r = B.ray(tx, py, L.CAM.aim + hz, tx + ex * q, py + ey * q, L.CAM.aim + hz + ez * q, step, m, m < 0.3 ? m : 0.8); // (a cone, 0.8 m wide of the tip: a corner that comes in from the side is seen before it is there)
+          return r < 1 ? Math.max(0, r * (len + m) - m) : Infinity;
         };
-        // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens: the least rise that clears
-        // (0.05 rad steps, then halved 4 times: a rise that follows the wall's edge smoothly, not in 0.7 m steps); it rises at
-        // once and settles back gently (~0.25 s), so an edge at the arm's tip no longer flips it each frame
-        while (!cast(pit) && pit < 1.35) pit = Math.min(1.35, pit + 0.05);
-        if (pit > this.pitch && pit < 1.35) {
-          let lo = Math.max(this.pitch, pit - 0.05);
-          for (let i = 0; i < 4; i++) { const m = (lo + pit) / 2; if (cast(m)) pit = m; else lo = m; }
-          cast(pit);
-        }
-        const up = pit - this.pitch, u0 = this.camUp ?? up; // (the rise over the player's own pitch: a drag still turns at once)
-        this.camUp = up >= u0 || !(dt > 0) ? up : u0 + (up - u0) * Math.min(1, dt * 4);
-        if (this.camUp !== up) cast(this.pitch + this.camUp);
-        const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
-        const f0 = this.camF ?? f; this.camF = f < f0 ? f : f0 + (f - f0) * Math.min(1, dt * 4); // (in at once, out gently)
+        // a wall behind: a little steeper, swung a little along the wall, a shorter arm: the least of the three together
+        // (logic.js fitArm), eased to; the arm shortens to 0.3 m off a wall within ~0.1 s and at once to 0.1 m, so it is never in one
+        const cur = this.camArm, snap = !cur || !(dt > 0), to = L.fitArm(cast, this.pitch, Math.min(want, 6), cur);
+        // (eased twice, the goal and then the arm: it starts and stops softly, whatever the goal does from frame to frame)
+        const ke = snap ? 1 : 1 - Math.exp(-dt * 8), soft = (a, b, k) => a + (b - a) * k;
+        const g0 = snap ? to[0] : soft(cur[2], to[0], ke), g1 = snap ? to[1] : soft(cur[3], to[1], ke);
+        this.camArm = snap ? [...to, ...to] : [soft(cur[0], g0, ke), soft(cur[1], g1, ke), g0, g1];
+        const [au, aw] = this.camArm, share = (m) => { const c = cast(this.pitch + au, aw, m, 0.05); return c < len ? Math.max(0.2, c) / len : 1; }, f = share(0.3); // (the share of the arm left clear of the walls)
+        const F = snap || this.camF === undefined ? [f, f] : [soft(this.camFg ?? f, f, 1 - Math.exp(-dt * (f < this.camF ? 25 : 5)))]; this.camFg = F[0]; // (in fast, out gently)
+        this.camF = F[1] ?? Math.min(share(0.1), soft(this.camF, F[0], 1 - Math.exp(-dt * (F[0] < this.camF ? 25 : 5))));
+        this.me.visible = len * this.camF > 0.65; // (closer, the figure would fill the view)
         this.camD = len * this.camF;
         this.world.camera.position.set(tx + ex * this.camF, ty + ez * this.camF, tz - ey * this.camF);
         this.world.camera.lookAt(tx, ty, tz);
@@ -1007,6 +1031,7 @@ class Session {
     const w = worldAt(now, C.origin, docs);
     this.clock = w;
     const wx = freshWeather(w.weather); // missing or stale (core/clock.js): the neutral sky, no rain
+    setWind(wx);
     this.world.setWeather({ rain: this.rainFix ?? (wx ? rainLevel(wx.mm) : 0), cloud: wx?.cloud ?? 0 });
     if (w.rice) { this.stream?.setColors?.({ 2: STAGE_COLOR[w.rice.stage] }); this.stream?.setStage?.(w.rice.stage); }
     this.world.renderer.setClearColor(this.world.scene.background);

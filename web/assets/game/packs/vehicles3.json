@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "vehicles3.glb.gz",
-  "bytes": 365251,
-  "glb_bytes": 1016564,
+  "bytes": 895917,
+  "glb_bytes": 1847256,
   "assets": [
    "veh_scooter_big",
    "veh_scooter_lead",
@@ -20,23 +20,22 @@
   "veh_bicycle_vendor": {
    "pack": "vehicles3",
    "size": [
-    1.16,
-    1.86,
-    1.74
+    1.11,
+    1.67,
+    1.77
    ],
    "min": [
-    -0.58,
-    0.016,
-    -0.87
+    -0.556,
+    0.005,
+    -0.896
    ],
-   "verts": 2040,
-   "tris": 1790,
+   "verts": 8343,
+   "tris": 8037,
    "tint": [
     1,
     2
    ],
    "note": "xe đạp bán hàng rong: a bicycle with two fruit baskets hung either side of the rack, bread loaves in a crate on top and the front basket; rider in a nón lá; paint A = frame, paint B = rider's top",
-   "pbr": true,
    "lights": {
     "head": [],
     "tail": [],
@@ -80,65 +79,68 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "bike_thong_nhat_ld",
+    "vendor"
+   ]
   },
   "veh_moto_boxes": {
    "pack": "vehicles3",
    "size": [
-    0.71,
-    2.55,
-    2.05
+    0.72,
+    2.25,
+    1.89
    ],
    "min": [
-    -0.355,
-    0.014,
-    -1.06
+    -0.373,
+    0.0,
+    -1.0
    ],
-   "verts": 2147,
-   "tris": 1578,
+   "verts": 6685,
+   "tris": 5436,
    "tint": [
     1,
     2
    ],
    "note": "xe số chở thùng các-tông: a tall stack of cardboard boxes strapped on a board behind the rider; paint A = body, paint B = rider",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.62
+      -0.013,
+      0.839,
+      0.549
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      -0.013,
+      0.667,
+      -0.926
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.62
+      0.118,
+      0.839,
+      0.549
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.118,
+      0.667,
+      -0.926
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.62
+      -0.144,
+      0.839,
+      0.549
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.144,
+      0.667,
+      -0.926
      ]
     ]
    },
@@ -187,65 +189,67 @@
      "courier",
      2
     ]
-   }
+   },
+   "ref": [
+    "yamaha_sirius",
+    "rider"
+   ]
   },
   "veh_moto_family": {
    "pack": "vehicles3",
    "size": [
-    0.68,
-    1.68,
-    1.98
+    0.73,
+    1.67,
+    1.88
    ],
    "min": [
-    -0.342,
-    0.014,
-    -0.99
+    -0.37,
+    0.003,
+    -0.982
    ],
-   "verts": 3034,
-   "tris": 2246,
+   "verts": 9511,
+   "tris": 8463,
    "tint": [
-    1,
     2
    ],
    "note": "gia đình trên xe số: dad riding (paint B shirt), a small child on the seat in front of him, mum behind with long hair; paint A = body",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.62
+      -0.003,
+      0.948,
+      0.547
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      -0.003,
+      0.754,
+      -0.972
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.62
+      0.137,
+      0.948,
+      0.547
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.137,
+      0.754,
+      -0.972
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.62
+      -0.142,
+      0.948,
+      0.547
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.142,
+      0.754,
+      -0.972
      ]
     ]
    },
@@ -289,28 +293,33 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "honda_wave_alpha",
+    "man",
+    "child",
+    "woman"
+   ]
   },
   "veh_moto_flowers": {
    "pack": "vehicles3",
    "size": [
-    1.38,
-    1.77,
-    1.97
+    0.9,
+    1.66,
+    1.94
    ],
    "min": [
-    -0.896,
-    0.001,
-    -1.1
+    -0.479,
+    0.005,
+    -1.032
    ],
-   "verts": 2367,
-   "tris": 1614,
+   "verts": 11129,
+   "tris": 7553,
    "tint": [
     1,
     2
    ],
    "note": "xe đạp bán hoa (Hà Nội): a bicycle laden with a wide flat basket of flowers behind and a front basket, walked by a woman in a nón lá; paint A = frame, paint B = her top",
-   "pbr": true,
    "lights": {
     "head": [],
     "tail": [],
@@ -354,65 +363,67 @@
       "#9ac8e8"
      ]
     ]
-   }
+   },
+   "ref": [
+    "bike_thong_nhat_ld",
+    "farmer_f"
+   ]
   },
   "veh_moto_highland": {
    "pack": "vehicles3",
    "size": [
-    1.4,
-    1.83,
-    2.05
+    1.05,
+    1.66,
+    2.04
    ],
    "min": [
-    -0.73,
-    -0.02,
-    -1.064
+    -0.526,
+    0.002,
+    -1.117
    ],
-   "verts": 2455,
-   "tris": 1902,
+   "verts": 7143,
+   "tris": 6202,
    "tint": [
-    1,
     2
    ],
    "note": "xe máy vùng cao: an old underbone with a widened wooden rack loaded high with sacks of maize cobs and a bundle of firewood, chains round the rear tyre, rider in a jacket; paint A = body, paint B = jacket",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.62
+      0.022,
+      0.895,
+      0.559
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      0.022,
+      0.719,
+      -1.033
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.62
+      0.119,
+      0.895,
+      0.559
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.119,
+      0.719,
+      -1.033
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.62
+      -0.076,
+      0.895,
+      0.559
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.076,
+      0.719,
+      -1.033
      ]
     ]
    },
@@ -461,65 +472,68 @@
       "#4a5a3a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "moto_minsk_125",
+    "hmong_m"
+   ]
   },
   "veh_moto_water": {
    "pack": "vehicles3",
    "size": [
-    0.96,
-    1.68,
-    1.98
+    0.98,
+    1.62,
+    1.86
    ],
    "min": [
-    -0.48,
-    0.014,
-    -0.99
+    -0.49,
+    0.003,
+    -0.969
    ],
-   "verts": 2227,
-   "tris": 1790,
+   "verts": 6635,
+   "tris": 6023,
    "tint": [
     1,
     2
    ],
    "note": "xe số giao nước: two 20 L water jugs standing in steel side frames by the rear wheel; paint A = body, paint B = rider",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.62
+      0.0,
+      0.92,
+      0.543
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      0.0,
+      0.732,
+      -0.96
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.62
+      0.133,
+      0.92,
+      0.543
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.133,
+      0.732,
+      -0.96
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.62
+      -0.133,
+      0.92,
+      0.543
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.133,
+      0.732,
+      -0.96
      ]
     ]
    },
@@ -562,70 +576,72 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "honda_dream_ii",
+    "man"
+   ]
   },
   "veh_scooter_big": {
    "pack": "vehicles3",
    "size": [
-    0.71,
-    1.72,
-    2.08
+    0.73,
+    1.63,
+    1.87
    ],
    "min": [
-    -0.353,
-    0.012,
-    -1.117
+    -0.366,
+    0.0,
+    -0.976
    ],
-   "verts": 1660,
-   "tris": 1306,
+   "verts": 5966,
+   "tris": 5079,
    "tint": [
-    1,
     2
    ],
    "note": "xe tay ga thể thao (Air Blade class, generic): sharp angular fairings, twin V headlamps in the apron, kicked-up tail, 14 in wheels, wheelbase 1.29 m; paint A = body, paint B = rider's shirt",
-   "pbr": true,
    "lights": {
     "head": [
      [
       0.1,
-      0.8,
-      0.68
+      0.747,
+      0.64
      ],
      [
-      -0.1,
-      0.8,
-      0.68
+      -0.106,
+      0.747,
+      0.64
      ]
     ],
     "tail": [
      [
-      0,
-      0.82,
-      -1.1
+      -0.003,
+      0.766,
+      -0.961
      ]
     ],
     "left": [
      [
-      0.17,
-      0.8,
-      0.68
+      0.171,
+      0.747,
+      0.64
      ],
      [
-      0.17,
-      0.82,
-      -1.1
+      0.171,
+      0.766,
+      -0.961
      ]
     ],
     "right": [
      [
-      -0.17,
-      0.8,
-      0.68
+      -0.178,
+      0.747,
+      0.64
      ],
      [
-      -0.17,
-      0.82,
-      -1.1
+      -0.178,
+      0.766,
+      -0.961
      ]
     ]
    },
@@ -663,65 +679,68 @@
       "#e8e4da"
      ]
     ]
-   }
+   },
+   "ref": [
+    "honda_airblade",
+    "tech_dev"
+   ]
   },
   "veh_scooter_lead": {
    "pack": "vehicles3",
    "size": [
-    0.71,
-    1.92,
-    1.99
+    0.72,
+    1.63,
+    1.9
    ],
    "min": [
-    -0.353,
-    0.011,
-    -1.08
+    -0.362,
+    0.0,
+    -1.031
    ],
-   "verts": 1786,
-   "tris": 1446,
+   "verts": 5947,
+   "tris": 5066,
    "tint": [
     1,
     2
    ],
    "note": "xe tay ga cốp rộng (Lead class, generic): upright boxy apron with one big lamp, wide floor, deep rounded rear, 12/10 in wheels; a woman rider in an áo chống nắng (long sleeves, hood over the helmet, face mask, wrap skirt over the knees); paint A = body, paint B = sun jacket",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.82,
-      0.63
+      -0.004,
+      0.687,
+      0.602
      ]
     ],
     "tail": [
      [
-      0,
-      0.76,
-      -1.08
+      -0.004,
+      0.636,
+      -1.031
      ]
     ],
     "left": [
      [
-      0.18,
-      0.82,
-      0.63
+      0.179,
+      0.687,
+      0.602
      ],
      [
-      0.18,
-      0.76,
-      -1.08
+      0.179,
+      0.636,
+      -1.031
      ]
     ],
     "right": [
      [
-      -0.18,
-      0.82,
-      0.63
+      -0.187,
+      0.687,
+      0.602
      ],
      [
-      -0.18,
-      0.76,
-      -1.08
+      -0.187,
+      0.636,
+      -1.031
      ]
     ]
    },
@@ -765,65 +784,67 @@
       "#9ac8a8"
      ]
     ]
-   }
+   },
+   "ref": [
+    "honda_lead",
+    "sunjacket_f"
+   ]
   },
   "veh_underbone_old": {
    "pack": "vehicles3",
    "size": [
-    0.68,
-    1.86,
-    1.98
+    0.72,
+    1.6,
+    1.79
    ],
    "min": [
-    -0.342,
-    0.014,
-    -0.99
+    -0.362,
+    0.003,
+    -0.921
    ],
-   "verts": 1997,
-   "tris": 1514,
+   "verts": 5907,
+   "tris": 5079,
    "tint": [
-    1,
     2
    ],
    "note": "old Cub / Dream-class underbone (generic): chrome fender and hubs, a wire basket on the front, an older man in a half-shell bucket helmet with a brim; paint A = body, paint B = shirt",
-   "pbr": true,
    "lights": {
     "head": [
      [
-      0,
-      0.965,
-      0.62
+      0.0,
+      0.821,
+      0.535
      ]
     ],
     "tail": [
      [
-      0,
-      0.77,
-      -0.98
+      0.0,
+      0.653,
+      -0.912
      ]
     ],
     "left": [
      [
-      0.13,
-      0.965,
-      0.62
+      0.138,
+      0.821,
+      0.535
      ],
      [
-      0.13,
-      0.77,
-      -0.98
+      0.138,
+      0.653,
+      -0.912
      ]
     ],
     "right": [
      [
-      -0.13,
-      0.965,
-      0.62
+      -0.137,
+      0.821,
+      0.535
      ],
      [
-      -0.13,
-      0.77,
-      -0.98
+      -0.137,
+      0.653,
+      -0.912
      ]
     ]
    },
@@ -858,7 +879,11 @@
       "#5a6a4a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "moto_cub_81",
+    "elder_m"
+   ]
   },
   "veh_xeloi": {
    "pack": "vehicles3",
@@ -971,38 +996,38 @@
    "pack": "vehicles3",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.143,
+   "radius": 1.083,
    "lods": [
     {
      "level": 0,
      "file": "vehicles3.glb.gz",
-     "tris": 1790,
-     "verts": 2040,
-     "bytes": 365251,
+     "tris": 8037,
+     "verts": 8343,
+     "bytes": 895917,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles3-l1.glb.gz",
-     "tris": 894,
-     "verts": 1527,
-     "bytes": 263479,
+     "tris": 5618,
+     "verts": 5843,
+     "bytes": 585714,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles3-l2.glb.gz",
-     "tris": 624,
-     "verts": 1144,
-     "bytes": 183671,
+     "tris": 3548,
+     "verts": 3656,
+     "bytes": 328856,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles3-l3.glb.gz",
-     "tris": 420,
-     "verts": 817,
-     "bytes": 128842,
+     "tris": 382,
+     "verts": 481,
+     "bytes": 63510,
      "screen": 0
     }
    ]
@@ -1011,38 +1036,38 @@
    "pack": "vehicles3",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.645,
+   "radius": 1.462,
    "lods": [
     {
      "level": 0,
      "file": "vehicles3.glb.gz",
-     "tris": 1578,
-     "verts": 2147,
-     "bytes": 365251,
+     "tris": 5436,
+     "verts": 6685,
+     "bytes": 895917,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles3-l1.glb.gz",
-     "tris": 788,
-     "verts": 1312,
-     "bytes": 263479,
+     "tris": 3519,
+     "verts": 4189,
+     "bytes": 585714,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles3-l2.glb.gz",
-     "tris": 564,
-     "verts": 1024,
-     "bytes": 183671,
+     "tris": 2000,
+     "verts": 2164,
+     "bytes": 328856,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles3-l3.glb.gz",
-     "tris": 444,
-     "verts": 845,
-     "bytes": 128842,
+     "tris": 399,
+     "verts": 370,
+     "bytes": 63510,
      "screen": 0
     }
    ]
@@ -1051,38 +1076,38 @@
    "pack": "vehicles3",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.192,
+   "radius": 1.13,
    "lods": [
     {
      "level": 0,
      "file": "vehicles3.glb.gz",
-     "tris": 2246,
-     "verts": 3034,
-     "bytes": 365251,
+     "tris": 8463,
+     "verts": 9511,
+     "bytes": 895917,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles3-l1.glb.gz",
-     "tris": 1122,
-     "verts": 1853,
-     "bytes": 263479,
+     "tris": 5281,
+     "verts": 5744,
+     "bytes": 585714,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles3-l2.glb.gz",
-     "tris": 540,
-     "verts": 1093,
-     "bytes": 183671,
+     "tris": 2821,
+     "verts": 2814,
+     "bytes": 328856,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles3-l3.glb.gz",
-     "tris": 360,
-     "verts": 764,
-     "bytes": 128842,
+     "tris": 399,
+     "verts": 387,
+     "bytes": 63510,
      "screen": 0
     }
    ]
@@ -1091,38 +1116,38 @@
    "pack": "vehicles3",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.209,
+   "radius": 1.118,
    "lods": [
     {
      "level": 0,
      "file": "vehicles3.glb.gz",
-     "tris": 1614,
-     "verts": 2367,
-     "bytes": 365251,
+     "tris": 7553,
+     "verts": 11129,
+     "bytes": 895917,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles3-l1.glb.gz",
-     "tris": 806,
-     "verts": 1452,
-     "bytes": 263479,
+     "tris": 5252,
+     "verts": 7998,
+     "bytes": 585714,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles3-l2.glb.gz",
-     "tris": 624,
-     "verts": 1170,
-     "bytes": 183671,
+     "tris": 3287,
+     "verts": 5253,
+     "bytes": 328856,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles3-l3.glb.gz",
-     "tris": 324,
-     "verts": 622,
-     "bytes": 128842,
+     "tris": 384,
+     "verts": 535,
+     "bytes": 63510,
      "screen": 0
     }
    ]
@@ -1131,38 +1156,38 @@
    "pack": "vehicles3",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.426,
+   "radius": 1.195,
    "lods": [
     {
      "level": 0,
      "file": "vehicles3.glb.gz",
-     "tris": 1902,
-     "verts": 2455,
-     "bytes": 365251,
+     "tris": 6202,
+     "verts": 7143,
+     "bytes": 895917,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles3-l1.glb.gz",
-     "tris": 950,
-     "verts": 1544,
-     "bytes": 263479,
+     "tris": 4118,
+     "verts": 4464,
+     "bytes": 585714,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles3-l2.glb.gz",
-     "tris": 636,
-     "verts": 1133,
-     "bytes": 183671,
+     "tris": 2418,
+     "verts": 2469,
+     "bytes": 328856,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles3-l3.glb.gz",
-     "tris": 420,
-     "verts": 817,
-     "bytes": 128842,
+     "tris": 409,
+     "verts": 437,
+     "bytes": 63510,
      "screen": 0
     }
    ]
@@ -1171,38 +1196,38 @@
    "pack": "vehicles3",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.192,
+   "radius": 1.106,
    "lods": [
     {
      "level": 0,
      "file": "vehicles3.glb.gz",
-     "tris": 1790,
-     "verts": 2227,
-     "bytes": 365251,
+     "tris": 6023,
+     "verts": 6635,
+     "bytes": 895917,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles3-l1.glb.gz",
-     "tris": 894,
-     "verts": 1363,
-     "bytes": 263479,
+     "tris": 3977,
+     "verts": 4229,
+     "bytes": 585714,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles3-l2.glb.gz",
-     "tris": 528,
-     "verts": 946,
-     "bytes": 183671,
+     "tris": 2319,
+     "verts": 2321,
+     "bytes": 328856,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles3-l3.glb.gz",
-     "tris": 408,
-     "verts": 719,
-     "bytes": 128842,
+     "tris": 404,
+     "verts": 379,
+     "bytes": 63510,
      "screen": 0
     }
    ]
@@ -1211,38 +1236,38 @@
    "pack": "vehicles3",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.216,
+   "radius": 1.121,
    "lods": [
     {
      "level": 0,
      "file": "vehicles3.glb.gz",
-     "tris": 1306,
-     "verts": 1660,
-     "bytes": 365251,
+     "tris": 5079,
+     "verts": 5966,
+     "bytes": 895917,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles3-l1.glb.gz",
-     "tris": 652,
-     "verts": 1025,
-     "bytes": 263479,
+     "tris": 3215,
+     "verts": 3571,
+     "bytes": 585714,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles3-l2.glb.gz",
-     "tris": 420,
-     "verts": 798,
-     "bytes": 183671,
+     "tris": 1802,
+     "verts": 1822,
+     "bytes": 328856,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles3-l3.glb.gz",
-     "tris": 240,
-     "verts": 487,
-     "bytes": 128842,
+     "tris": 404,
+     "verts": 348,
+     "bytes": 63510,
      "screen": 0
     }
    ]
@@ -1251,38 +1276,38 @@
    "pack": "vehicles3",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.259,
+   "radius": 1.136,
    "lods": [
     {
      "level": 0,
      "file": "vehicles3.glb.gz",
-     "tris": 1446,
-     "verts": 1786,
-     "bytes": 365251,
+     "tris": 5066,
+     "verts": 5947,
+     "bytes": 895917,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles3-l1.glb.gz",
-     "tris": 722,
-     "verts": 1130,
-     "bytes": 263479,
+     "tris": 3235,
+     "verts": 3593,
+     "bytes": 585714,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles3-l2.glb.gz",
-     "tris": 480,
-     "verts": 906,
-     "bytes": 183671,
+     "tris": 1803,
+     "verts": 1814,
+     "bytes": 328856,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles3-l3.glb.gz",
-     "tris": 276,
-     "verts": 569,
-     "bytes": 128842,
+     "tris": 409,
+     "verts": 354,
+     "bytes": 63510,
      "screen": 0
     }
    ]
@@ -1291,38 +1316,38 @@
    "pack": "vehicles3",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 1.244,
+   "radius": 1.076,
    "lods": [
     {
      "level": 0,
      "file": "vehicles3.glb.gz",
-     "tris": 1514,
-     "verts": 1997,
-     "bytes": 365251,
+     "tris": 5079,
+     "verts": 5907,
+     "bytes": 895917,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles3-l1.glb.gz",
-     "tris": 756,
-     "verts": 1236,
-     "bytes": 263479,
+     "tris": 3234,
+     "verts": 3581,
+     "bytes": 585714,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles3-l2.glb.gz",
-     "tris": 504,
-     "verts": 917,
-     "bytes": 183671,
+     "tris": 1801,
+     "verts": 1843,
+     "bytes": 328856,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles3-l3.glb.gz",
-     "tris": 396,
-     "verts": 747,
-     "bytes": 128842,
+     "tris": 401,
+     "verts": 389,
+     "bytes": 63510,
      "screen": 0
     }
    ]
@@ -1338,7 +1363,7 @@
      "file": "vehicles3.glb.gz",
      "tris": 2174,
      "verts": 2929,
-     "bytes": 365251,
+     "bytes": 895917,
      "screen": 0.25
     },
     {
@@ -1346,7 +1371,7 @@
      "file": "lod/vehicles3-l1.glb.gz",
      "tris": 1086,
      "verts": 1744,
-     "bytes": 263479,
+     "bytes": 585714,
      "screen": 0.1
     },
     {
@@ -1354,7 +1379,7 @@
      "file": "lod/vehicles3-l2.glb.gz",
      "tris": 576,
      "verts": 1145,
-     "bytes": 183671,
+     "bytes": 328856,
      "screen": 0.04
     },
     {
@@ -1362,7 +1387,7 @@
      "file": "lod/vehicles3-l3.glb.gz",
      "tris": 384,
      "verts": 783,
-     "bytes": 128842,
+     "bytes": 63510,
      "screen": 0
     }
    ]

@@ -6,6 +6,7 @@ import { pointAt, laneOffset, limitOf, LANE_W } from "./roads.js";
 import { bodyDiscs as bodyAt } from "../world/place.js";
 import { VEHICLE_SPECS, createDriveState, stepDriveDynamics, syncDriveVelocity, resolveWallImpact, integrateVelocityAndYaw } from "./specs.js";
 import { createVehicleHealth, speedScaleOf, resolveVehicleImpact, stepVehicleHealth, MAX_HP_BY_KIND } from "./damage.js";
+import { BODY, TWO_WHEELS, RIDER_KG, boxContact, collide, offBumper, riderThrow } from "./crash.js";
 
 /** Drivable kinds (G5a draws scooter, underbone, sedan, SUV, bus with wheels as separate nodes + 4 extended VN classes). */
 export const KINDS = {
@@ -16,6 +17,7 @@ export const KINDS = {
   // the player's own xe đạp (B, owner 2026-12-06: 9.5 m/s pedalling, 12.7 with Shift): pace = the pedalling cap; free =
   // no off-road slowdown (the player rides on grass and sidewalks as they walk there)
   bicycle: { alat: 5, group: "bike", vmax: 12.7, pace: 9.5, rev: 1, accel: 4.5, brake: 6, wb: 1.16, steer: 0.6, grip: 9, r: 0.6, bike: true, free: true },
+  ambulance: { alat: 5.6, group: "car", vmax: 42, rev: 4.5, accel: 2.6, brake: 7.6, wb: 3.75, steer: 0.6, grip: 5.2, r: 2.9 },
   bus: { alat: 3.5, group: "big", vmax: 27, rev: 3, accel: 1.4, brake: 5, wb: 6, steer: 0.6, grip: 4, r: 4.5 },
   xichlo: { alat: 4.5, group: "bike", vmax: 7.5, pace: 5.8, rev: 1.2, accel: 2.6, brake: 5, wb: 1.5, steer: 0.65, grip: 8, r: 1.0, free: true },
   bagac: { alat: 4.8, group: "bike", vmax: 16, pace: 13.5, rev: 2.5, accel: 2.8, brake: 6, wb: 1.62, steer: 0.6, grip: 7, r: 1.15 },
@@ -25,6 +27,9 @@ export const KINDS = {
 const OFFROAD = 0.45; // top speed share away from any road (pavements, grass): arcade
 const BIKE_PACE = 0.85; // a motorbike's pace on the gas: this share of the limit (city 50 / 60 → 43 / 51 km/h; game tuning)
 const ROAD_D = 9; // m from a centre line still "on the road"
+
+/** The steering of the drawn model and its rider's hands (chars.js vehicle(), pose.js): + left there, st.steer + right. */
+export const modelSteer = (st) => -(st?.steer || 0);
 
 /** A vehicle state. */
 export function createVehicle(kind = "scooter", x = 0, y = 0, h = 0) {
@@ -78,59 +83,59 @@ function applyCrashJolt(st, impactSpeed, sideSign = 0) {
   if (sideSign) st.suspRollV = clamp((st.suspRollV || 0) + sideSign * j * 0.65, -1.4, 1.4);
 }
 
+/** The bodies this one runs into ({id, kind, x, y, h, v or vx, vy, mass, r; L, W (m): its box, else a disc of r; movable:
+ *  it can be knocked away, from minHit m/s on; down: a two-wheeler lying on its side}): each contact is one impulse between the two masses (crash.js), so a car keeps its speed
+ *  against a motorbike and stops against a bus. A movable one gets its share: o.x, o.y pushed out, event {type: "struck",
+ *  with, other: o, vx, vy, w: its velocity after, dv, speed: the closing speed}. */
 function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving = false, vh = null, input = null, now = 0, joltTarget = st } = {}) {
   if (!others?.length) return;
   syncDriveVelocity(st);
-  const ch = Math.cos(st.h), sh = Math.sin(st.h);
+  const [L, W] = BODY[st.kind] || [selfRadius * 2, selfRadius * 2], m = selfMass + (TWO_WHEELS.has(st.kind) && st.kind !== "bicycle" ? RIDER_KG : 0);
   for (const o of others) {
-    const dx = st.x - o.x, dy = st.y - o.y, d = Math.hypot(dx, dy), m = selfRadius + (o.r || 1);
-    if (d >= m) continue;
-    const nx = d > 1e-6 ? dx / d : -ch;
-    const ny = d > 1e-6 ? dy / d : -sh;
-    st.x = o.x + nx * m;
-    st.y = o.y + ny * m;
-
-    const otherVx = o.vx ?? (o.h !== undefined ? Math.cos(o.h) * (o.v || 0) : 0);
-    const otherVy = o.vy ?? (o.h !== undefined ? Math.sin(o.h) * (o.v || 0) : 0);
-    const rvx = st.vx - otherVx, rvy = st.vy - otherVy;
-    const tx = -ny, ty = nx;
-    const closing = -(rvx * nx + rvy * ny);
-    const relVt = rvx * tx + rvy * ty;
-    const speed = Math.hypot(st.vx, st.vy);
-
     const oMass = o.mass ?? (VEHICLE_SPECS[o.kind]?.mass || ((o.r || 1) >= 3.5 ? 8000 : 1200));
-    const massShare = oMass === Infinity ? 1.0 : oMass / (selfMass + oMass);
+    let c;
+    if (o.L) c = boxContact({ x: st.x, y: st.y, h: st.h, L, W }, { x: o.x, y: o.y, h: o.h || 0, L: o.L, W: o.W });
+    else {
+      const dx = st.x - o.x, dy = st.y - o.y, d = Math.hypot(dx, dy), depth = selfRadius + (o.r || 1) - d;
+      const nx = d > 1e-6 ? dx / d : -Math.cos(st.h), ny = d > 1e-6 ? dy / d : -Math.sin(st.h);
+      c = depth > 0 ? { nx, ny, depth, px: o.x + nx * (o.r || 1), py: o.y + ny * (o.r || 1) } : null;
+    }
+    if (!c) continue;
+    const light = !!o.movable && TWO_WHEELS.has(o.kind) && !TWO_WHEELS.has(st.kind);
+    if (light) c = offBumper(c, st, W, o);
+    const meets = -((st.vx - (o.vx ?? Math.cos(o.h || 0) * (o.v || 0))) * c.nx + (st.vy - (o.vy ?? Math.sin(o.h || 0) * (o.v || 0))) * c.ny);
+    const movable = !!o.movable && meets >= (o.minHit || 0), share = !movable ? 1 : oMass === Infinity ? 1 : oMass / (m + oMass);
+    st.x += c.nx * c.depth * share; st.y += c.ny * c.depth * share;
+    if (share < 1) { o.x -= c.nx * c.depth * (1 - share); o.y -= c.ny * c.depth * (1 - share); }
 
-    if (speed > 0.5 || closing > 0.5) {
+    const v0x = st.vx, v0y = st.vy, speed = Math.hypot(v0x, v0y);
+    const me = { x: st.x, y: st.y, vx: v0x, vy: v0y, w: 0, m, L, W }; // (the yaw rate it steers with is no spin to hit with)
+    const it = {
+      x: o.x, y: o.y, vx: o.vx ?? Math.cos(o.h || 0) * (o.v || 0), vy: o.vy ?? Math.sin(o.h || 0) * (o.v || 0), w: o.w || 0,
+      m: oMass, L: o.L || (o.r || 1) * 2, W: o.W || (o.r || 1) * 2,
+    };
+    const ox = it.vx, oy = it.vy, closing = light ? collide(me, it, c, 0.05, 0.1) : collide(me, it, c); // (it crumples, its paint slides on the bumper)
+    if (closing > 0) {
+      st.vx = me.vx; st.vy = me.vy;
+      const spin = clamp(me.w, -2.5, 2.5);
+      st.h = wrap(st.h + spin * 0.03);
+      st.yawRate = (st.yawRate || 0) + spin;
+      applyCrashJolt(joltTarget, Math.hypot(me.vx - v0x, me.vy - v0y), Math.sign(spin));
+      o.vx = it.vx; o.vy = it.vy; o.w = it.w;
+      if (movable) ev.push({ type: "struck", with: o.id, other: o, vx: it.vx, vy: it.vy, w: it.w, dv: Math.hypot(it.vx - ox, it.vy - oy), speed: closing, at: c, m, mo: oMass });
+    }
+    if (closing > 0.5 || (!o.down && speed > 0.5)) { // (pushing a fallen bike along is no new blow each frame)
       ev.push({ type: "bump", with: o.id, speed: Math.max(speed, closing) });
       if (isLiving && closing >= 2.5) {
         const imp = resolveVehicleImpact({
           selfKind: st.kind, selfHealth: vh, selfSpeed: closing, selfHeading: st.h,
           otherMass: oMass, otherSpeed: 0, riderHelmet: !!input?.helmet, riderSeated: input?.riderSeated !== false, now,
+          thrown: riderThrow(v0x, v0y, st.vx - v0x, st.vy - v0y),
         });
-        ev.push({ type: "impact", with: o.id, speed: closing, other: o, ...imp });
+        ev.push({ type: "impact", with: o.id, speed: closing, other: o, at: c, m, mo: oMass, ...imp });
         for (const he of imp.healthEvents) ev.push(he);
       }
     }
-
-    if (closing > 0) {
-      const restitution = 0.22;
-      const dvN = (1 + restitution) * closing * massShare;
-      const scrub = 0.22 * massShare;
-      st.vx += dvN * nx - relVt * scrub * tx;
-      st.vy += dvN * ny - relVt * scrub * ty;
-      const sideLever = ch * ny - sh * nx;
-      const yawKick = clamp(sideLever * closing * massShare * 0.12, -0.45, 0.45);
-      st.h = wrap(st.h + yawKick * 0.25);
-      st.yawRate = (st.yawRate || 0) + yawKick * 1.8;
-      applyCrashJolt(joltTarget, closing * massShare, Math.sign(sideLever));
-    } else {
-      // Gentle side-graze scrub without throwing vehicle backwards
-      const grazeFactor = 1 - 0.06 * massShare;
-      st.vx *= grazeFactor;
-      st.vy *= grazeFactor;
-    }
-
     const ch1 = Math.cos(st.h), sh1 = Math.sin(st.h);
     st.v = st.vx * ch1 + st.vy * sh1;
     st.mh = Math.hypot(st.vx, st.vy) > 0.15 ? Math.atan2(st.vy, st.vx) : st.h;
@@ -302,6 +307,23 @@ export function enter(list, p) {
   list.splice(i, 1);
   return createVehicle(p.kind, p.x, p.y, p.h);
 }
+export const BOARD_V = 5; // m/s: the way to the saddle or the door is run
+/** The way of someone on foot at (x0, y0) to (sx, sy) at the left side of the vehicle v {kind, x, y, h}: straight, or from
+ *  its right side round its nearer end, never through it. → {pts, len}; at(u 0..1) → [x, y, dx, dy (the way it goes)]. */
+export function boardPath(x0, y0, sx, sy, v) {
+  const c = Math.cos(v.h), s = Math.sin(v.h), [L, W] = BODY[v.kind] || BODY.sedan, f = (x0 - v.x) * c + (y0 - v.y) * s, l = -(x0 - v.x) * s + (y0 - v.y) * c;
+  const pts = [[x0, y0]], end = (Math.sign(f) || -1) * (L / 2 + 0.4), put = (a, b) => pts.push([v.x + a * c - b * s, v.y + a * s + b * c]);
+  if (l < 0 && Math.abs(f) < L / 2) put(end, Math.min(l, -W / 2 - 0.2));
+  if (l < 0 || (Math.abs(f) > L / 2 && l < W / 2 + 0.2)) put(end, W / 2 + 0.2);
+  pts.push([sx, sy]);
+  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), len = seg.reduce((a, b) => a + b, 0);
+  return { pts, len, at(u) {
+    let d = Math.max(0, Math.min(1, u)) * len, i = 0;
+    while (i < seg.length - 1 && d > seg[i]) d -= seg[i++];
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], k = seg[i] > 1e-6 ? Math.min(1, d / seg[i]) : 1;
+    return [ax + (bx - ax) * k, ay + (by - ay) * k, bx - ax, by - ay];
+  } };
+}
 let exits = 0;
 /** Heading h (atan2, from east) → the walking code's yaw (logic.step: from north, clockwise). */
 export const toYaw = (h) => Math.PI / 2 - h;
@@ -311,7 +333,7 @@ export function exit(list, st, hit = null) {
   if (Math.abs(st.v) >= 1) return null;
   list.push({ id: `x${++exits}`, kind: st.kind, x: st.x, y: st.y, h: st.h, ...(st.health ? { health: st.health } : {}) });
   const w = KINDS[st.kind].r * 0.6 + 0.8;
-  for (const [ox, oy] of [[0, w], [0, -w], [-w - 1, 0]]) { // in the vehicle frame: +y left
+  for (const [ox, oy] of [[0, w], [0, -w], [-(BODY[st.kind]?.[0] || 4) / 2 - 0.6, 0]]) { // in the vehicle frame: +y left; behind it, past its tail
     const x = st.x + Math.cos(st.h) * ox - Math.sin(st.h) * oy, y = st.y + Math.sin(st.h) * ox + Math.cos(st.h) * oy;
     if (!hit || !hit(x, y, 0.4)) return { x, y, yaw: toYaw(st.h) };
   }
@@ -345,6 +367,8 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
   st.limit = nr ? limitOf(nr.e, K.group) : null;
   st.hint = nr ? laneHint(nr, st) : null;
 
+  syncDriveVelocity(st);
+  const v0x = st.vx, v0y = st.vy; // (a rider thrown by a wall flies on with it)
   const dynEv = stepDriveDynamics(dyn, {
     ...input,
     offroad: !nr && !!env.graph && !K.free,
@@ -358,6 +382,7 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
         const imp = resolveVehicleImpact({
           selfKind: st.kind, selfHealth: vh, selfSpeed: impSpd, selfHeading: dyn.h,
           otherMass: Infinity, isWall: true, riderHelmet: !!input.helmet, riderSeated: input.riderSeated !== false, now,
+          thrown: riderThrow(v0x, v0y, 0, 0),
         });
         ev.push({ type: "impact", with: "building", speed: impSpd, ...imp });
         for (const he of imp.healthEvents) ev.push(he);

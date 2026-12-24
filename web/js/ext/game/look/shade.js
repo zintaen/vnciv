@@ -1,7 +1,7 @@
 // Role-play look: one material system, two modes, switched at runtime without reloading any asset.
 //   "real"  (Gần chân thực, the default): standard PBR materials (roughness/metalness from material.userData.pbr),
 //           the hour's sky as image-based light and reflections (PMREM of the sky dome, desktop), soft shadows from a
-//           2k map, the post chain (depth AO, gentle depth of field, bloom, grading), AgX tone mapping.
+//           2k map, the post chain (depth AO, bloom, grading; no depth of field: it only softened the skyline), AgX tone mapping.
 //   "clean" (Nhẹ, weak devices): the same meshes, textures and vertex colours (with their baked AO) on Lambert
 //           materials, the sun and the sky's hemisphere light only, a smaller shadow map, no screen-space effects,
 //           neutral tone mapping (albedo-forward), a lower resolution cap.
@@ -22,8 +22,8 @@ const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C =
 /** Per mode: renderer, light and post settings (multipliers over what world.setDay sets for the hour). */
 export const MODES = {
   // (real: the sky light at 0.3: at full strength its blue fills every shadow and the city looks washed out)
-  real: { tone: AgXToneMapping, exp: 1.0, hemi: 0.45, sun: 1.3, env: true, envI: 0.5, shadow: [2048, 1024], radius: [1.5, 1.5], prCap: [1.75, 1.25], post: true, fx: { dof: 0.3, tilt: 0, bloom: 1, vignette: 0.12 } },
-  clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.0, sun: 0.85, env: false, shadow: [512, 512], radius: [2, 1.5], prCap: [1.25, 1], post: false, fx: null },
+  real: { tone: AgXToneMapping, exp: 1.0, hemi: 0.45, sun: 1.3, env: true, envI: 0.5, shadow: [2048, 1024], radius: [1.5, 1.5], prCap: [1.75, 1.25], post: true, fx: { dof: 0, tilt: 0, bloom: 1, vignette: 0.12 } },
+  clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.0, sun: 0.85, env: false, shadow: [512, 512], radius: [2, 1.5], prCap: [1.5, 1], post: false, fx: null },
 };
 
 const twins = new Map(); // original material → its twin (the other kind)
@@ -155,7 +155,7 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
   try { saved = JSON.parse(store?.getItem(PROBE_KEY) || "null"); } catch { /* none */ }
   const guess = classify({ gpu, memory: nav.deviceMemory, cores: nav.hardwareConcurrency, phone });
   const st = { pref: readPref(pref), why: guess.why, probe: prev?.state().probe ?? (saved?.sig === sig ? saved.ms : null), auto: prev?.state().auto ?? (saved?.sig === sig ? saved.tier : guess.tier) };
-  let mode = null, adapt = null, scale = 1, ao = true, n = 0, base = null, probing = null, last = 0, dead = false;
+  let mode = null, adapt = null, scale = 1, ao = true, n = 0, base = null, probing = null, last = 0, dead = false, due = null;
   const tierOf = () => (st.pref === "auto" ? st.auto : (!explicitPref && st.pref === "real" && isSoftwareGpu(gpu) ? "clean" : st.pref));
   const P = phone ? 1 : 0;
   const gl = (() => { try { return R.getContext?.() || null; } catch { return null; } })();
@@ -206,7 +206,11 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
   if (kitLife) world.kitLife = (...a) => { const r = kitLife(...a); if (mode) sweep(scene, mode === "real"); return r; };
   // every draw: twins in sync, non-blocking GPU timer query (or RAF work timing) for probing and adaptive ladder
   const draw = world.draw;
+  // a new tier or size waits for the next draw and is set before it: sizing the canvas empties it, so set after a draw
+  // it put one black frame on the screen (tools/regress/checks/279_resize3d.py)
   world.draw = (focus) => {
+    if (world.warming) { sync(); draw(focus); return; } // (behind the loading screen: no frame to judge)
+    const next = due; due = null; next?.();
     const t0 = performance.now();
     ++n;
     if (probing && tq && probing.q.length) {
@@ -235,16 +239,16 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
         freeQueries();
         probing = null; st.probe = Math.round(ms * 10) / 10; st.auto = fromProbe(ms, phone);
         try { store?.setItem(PROBE_KEY, JSON.stringify({ sig, tier: st.auto, ms: st.probe })); } catch { /* private mode */ }
-        start();
+        due = start;
       }
     } else if (adapt) {
       const r = adapt.frame(last ? t0 - last : 0, performance.now() - t0);
-      if (r) { scale = r.scale; ao = r.ao !== false; if (st.pref === "auto") st.auto = r.tier; apply(r.tier); } // (the session keeps a tier it fell to)
+      if (r) due = () => { scale = r.scale; ao = r.ao !== false; if (st.pref === "auto") st.auto = r.tier; apply(r.tier); }; // (the session keeps a tier it fell to)
     }
     last = t0;
   };
   function start() { // (re)start the adaptive ladder on the chosen tier
-    scale = 1; ao = true;
+    scale = 1; ao = true; due = null;
     adapt = new Adapt({ tier: tierOf(), locked: st.pref !== "auto" });
     apply(tierOf());
   }
@@ -258,7 +262,7 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
     set(p) { explicitPref = true; st.pref = readPref(p); probeArmed = false; freeQueries(); probing = null; start(); },
     state: () => ({ ...st, tier: mode, scale, ao, level: adapt?.state.level ?? 0, probing: !!probing, twins: twins.size }),
     /** For measuring: force a tier and scale without the ladder (null = back to the ladder). */
-    force(tier, s = 1) { probeArmed = false; freeQueries(); if (!tier) return start(); adapt = null; probing = null; scale = s; ao = true; apply(tier); },
+    force(tier, s = 1) { probeArmed = false; freeQueries(); if (!tier) return start(); adapt = null; probing = null; due = null; scale = s; ao = true; apply(tier); },
     /** Before the world's dispose: its meshes back on their originals, so disposing them frees the twins too. */
     dispose() {
       dead = true; probeArmed = false; activeReal = null; freeQueries(); probing = null;

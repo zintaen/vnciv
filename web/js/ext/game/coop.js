@@ -34,6 +34,7 @@ export const VEHICLE_SEAT2 = {
   xichlo: { pos: [0, 0.64, 0.48], clip: "passenger" },
   sedan: { pos: [-0.387, 0.58, 0.12], clip: "passenger" },
   suv: { pos: [-0.409, 0.72, 0.15], clip: "passenger" },
+  ambulance: { pos: [-0.42, 0.84, 0.755], clip: "passenger" },
   xuong: { pos: [0, 0.32, 0.35], clip: "passenger" },
   boat_motor: { pos: [0, 0.37, 1.15], clip: "passenger" },
   bicycle: { pos: [0, 0.76, -0.58], clip: "sit" },

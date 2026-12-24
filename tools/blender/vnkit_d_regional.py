@@ -22,6 +22,9 @@ def rleaf(A, x, y, z, L, yaw, pitch, col, w=0.08, tint=0):
     A.add(p, col, M(x, y, z, 0, yaw, 0), tint=tint)
 
 
+RLEAF = ["#4f8a3e", "#3f7a34", "#5f9a48"]
+
+
 # ---------------------------------------------------------------- PBR & trim sheet architectural helpers -----------
 def _rt(A, w, h, l, x, y0, z, col, band, sheet, tint=0, bev=0.0, ry=0.0, proj=None, tile=None):
     tr = {"band": band, "sheet": sheet}
@@ -158,13 +161,16 @@ def _r_shutter_roll(A, x, y0, z, w, h, tint=0):
 
 
 def _r_roof(A, w, d, h, y0, over=0.45, band="ngoi_mui_hai", sheet="heritage", col="#ffffff",
-            hp=False, curl=0.0, x=0.0, z=0.0, tint=0, n_x=8, n_z=3, rafters=True, ridge_col="wood_dark", eave_band=None):
-    """Closed continuous-UV gable, hip, or curved roof with rafters, eave border & ridge cap."""
+            hp=False, curl=0.0, x=0.0, z=0.0, tint=0, n_x=8, n_z=3, rafters=True, ridge_col="wood_dark", eave_band=None, rows=None, ends=None):
+    """Closed continuous-UV gable, hip, or curved roof with rafters, eave border & ridge cap. rows (hip): courses of the
+    tile band up each slope, so the tiles keep their size (None: as many as the slope is long). ends (gable): the walls
+    under the two gables, (house width, wall depth, wall centre z, wall top y, colour, band, sheet[, tint])."""
     W_tot, D_tot = w + 2.0 * over, d + 2.0 * over
     hw = D_tot / 2.0
     tk = 0.10
-    tw, _ = _r_btile(band, sheet)
+    tw, th = _r_btile(band, sheet)
     tw = max(float(tw), 0.5)
+    rows = rows or max(1, round(hypot(hw, h) / float(th)))
     V, F, fuv = [], [], []
 
     if hp:
@@ -176,13 +182,15 @@ def _r_roof(A, w, d, h, y0, over=0.45, band="ngoi_mui_hai", sheet="heritage", co
         # Top slopes: back, front, right hip, left hip
         slopes = [((0, 1, 5, 4), W_tot), ((2, 3, 4, 5), W_tot), ((1, 2, 5), D_tot), ((3, 0, 4), D_tot)]
         for f, span in slopes:
-            F.append(f)
-            if len(f) == 4:
-                fuv.append([_r_tuv(band, 0.0, 1.0, False, sheet=sheet), _r_tuv(band, span / tw, 1.0, False, sheet=sheet),
-                            _r_tuv(band, span * 0.75 / tw, 0.0, False, sheet=sheet), _r_tuv(band, span * 0.25 / tw, 0.0, False, sheet=sheet)])
-            else:
-                fuv.append([_r_tuv(band, 0.0, 1.0, False, sheet=sheet), _r_tuv(band, span / tw, 1.0, False, sheet=sheet),
-                            _r_tuv(band, span * 0.5 / tw, 0.0, False, sheet=sheet)])
+            a, b, c, d = [V[i] for i in (f if len(f) == 4 else (*f, f[2]))]
+            ax = 0 if len(f) == 4 else 2
+            at = lambda p, q, t: tuple(p[i] + (q[i] - p[i]) * t for i in range(3))  # noqa: E731
+            for k in range(rows):
+                t0, t1, o = k / rows, (k + 1) / rows, len(V)
+                V += [at(a, d, t0), at(b, c, t0), at(b, c, t1), at(a, d, t1)]
+                n = 3 if len(f) == 3 and k == rows - 1 else 4  # (the hip's last course ends in a point)
+                F.append(tuple(range(o, o + n)))
+                fuv.append([_r_tuv(band, abs(V[o + i][ax] - a[ax]) / tw, 1.0 if i < 2 else 0.0, False, sheet=sheet) for i in range(n)])
         # Bottom soffit & perimeter rim
         for f, span in slopes:
             bf = tuple(reversed([i + 6 for i in f]))
@@ -251,16 +259,24 @@ def _r_roof(A, w, d, h, y0, over=0.45, band="ngoi_mui_hai", sheet="heritage", co
             for sz in (-1, 1):
                 _rt(A, W_tot + 0.08, 0.16, 0.12, x, y0 - 0.04, z + sz * (hw + 0.02), col, eave_band, sheet, tint=tint, bev=0.01)
 
+    if ends:
+        gw, gd, gz, gy, gcol, gband, gsheet, *gt = ends
+        zs = [z + iz / n_z * hw for iz in range(-n_z, n_z + 1)]
+        zs = sorted({max(gz - gd / 2, min(gz + gd / 2, q)) for q in zs} | {gz - gd / 2, gz + gd / 2})
+        for s in (-1, 1):
+            under = lambda q: ry(s * gw / W_tot, abs(q - z) / hw) - tk + 0.03  # noqa: E731
+            A.add_trim(gable_end(x + s * (gw / 2 - 0.07), zs, gy, under), gcol, {"band": gband, "sheet": gsheet}, tint=(gt or [0])[0])
+
     if rafters:
         nr = max(5, int(W_tot / 0.65))
-        ang = atan2(h, hw) * 0.90
-        rlen = hypot(hw * 0.94, h * 0.90)
         for i in range(nr + 1):
             rx_i = x - W_tot / 2 + 0.16 + (W_tot - 0.32) * i / nr
             if hp and abs(rx_i - x) > max(0.2, (W_tot - D_tot) / 2.0):
                 continue
+            at_y = (lambda t: y0 + h * (1 - t)) if hp else (lambda t: ry((rx_i - x) / (W_tot / 2), t))
+            (ya, za), (yb, zb) = ((at_y(t) - tk - 0.045, t * hw) for t in (0.5, 0.97))  # (the part seen under the eave; it follows the curve)
             for sz in (-1, 1):
-                A.add(box(0.05, 0.06, rlen), "wood_dark", M(rx_i, y0 + h * 0.45 - tk, z + sz * hw * 0.48, sz * ang, 0, 0))
+                A.add(box(0.05, 0.06, hypot(zb - za, yb - ya)), "wood_dark", M(rx_i, (ya + yb) / 2, z + sz * (za + zb) / 2, sz * atan2(ya - yb, zb - za), 0, 0))
 
 
 # ---------------------------------------------------------------- regional architecture --------------------------
@@ -307,7 +323,7 @@ def house_stilt_long(A):
     _r_door(A, -9.5, 1.82, 2.34, 1.0, 1.35, band="go_nha_san", sheet="highland", col="#c8a880")
     _rt(A, 22.0, 0.12, 1.25, 0, 1.80, 3.0, "#d8c0a0", "go_nha_san", "highland", bev=0.01)
     _r_rail(A, -11.0, 11.0, 3.55, 1.82, 0.80, 0.65)
-    _r_roof(A, 23.0, 5.2, 2.6, 3.30, over=0.90, band="tranh_la", sheet="highland", col="#ffffff", hp=False, tint=1, n_x=12, n_z=3, eave_band="tranh_la_eave")
+    _r_roof(A, 23.0, 5.2, 2.6, 3.30, over=0.90, band="tranh_la", sheet="highland", col="#ffffff", hp=False, tint=1, n_x=12, n_z=3, eave_band="tranh_la_eave", ends=(22.0, 4.56, 0.0, 3.30, "#ffffff", "phen_tre", "highland"))
     for s in (-1, 1):
         A.add(box(0.11, 1.25, 0.11), "wood", M(s * 11.8, 6.2, 0, 0, 0, s * 0.45), bev=0.01)
     _rt(A, 1.6, 0.12, 1.6, -9.5, 1.55, 3.9, "#d8c0a0", "go_nha_san", "highland", bev=0.01)
@@ -388,7 +404,7 @@ def house_ruong(A):
         _r_door(A, x, 0.50, 3.12, 2.0, 1.95, band="cua_buc_ban", sheet="heritage", proj="fit")
     # Curved Huế yin-yang tile roof (paint A = roof tile, tint=1) + upturned corner finials
     _r_roof(A, 12.6, 7.6, 3.15, 3.10, over=0.60, band="ngoi_am_duong", sheet="heritage", col="#ffffff",
-            hp=False, curl=0.78, tint=1, n_x=10, n_z=4, rafters=True, ridge_col="stone")
+            hp=False, curl=0.78, tint=1, n_x=10, n_z=4, rafters=True, ridge_col="stone", ends=(11.0, 7.0, -0.4, 2.88, "#e6d9bd", "vua_voi_reu", "heritage"))
     for s in (1, -1):
         A.add(sweep([(s * 6.85, 6.8, 0), (s * 7.05, 7.25, 0), (s * 7.15, 7.65, 0)], [0.09, 0.06, 0.02], 6), "stone")
         for t in (1, -1):
@@ -400,7 +416,7 @@ def house_ruong(A):
     _rt(A, 1.35, 0.88, 0.08, 0, 0.55, 5.95, "#ffffff", "son_thep_frieze", "heritage", bev=0.008)
     for x in (-3.3, 3.3):
         A.add(lathe([(0.44, 0), (0.60, 0.55), (0.64, 0.65), (0.48, 0.65), (0.0, 0.52)], 10), "terracotta", M(x, 0, 5.0))
-        A.add(blob(0.75, 7, 4), "#4f8a3e", M(x, 1.25, 5.0))
+        bush(A, random.Random(3), (x, 1.2, 5.0), (0.6, 0.62, 0.6), 120, RLEAF, 0.3)
 
 
 @asset("house_phoco", RP, wear=0.25, note="Hội An phố cổ: row of three yellow joined shophouses 12.6 x 9 m, 1-2 storey, tiled roofs with tile ribs, shutters, "
@@ -420,7 +436,7 @@ def house_phoco(A):
             for s in (1, -1):
                 _r_win(A, x + s * w * 0.24, h - 2.1, 4.30, 0.68, 1.15, shut=True)
             _r_roof(A, w + 0.10, 1.4, 0.62, 3.10, over=0.12, band="ngoi_ta_reu", sheet="indochine", col="#ffffff", x=x, z=4.8, n_x=6, n_z=2, rafters=True)
-        _r_roof(A, w + 0.12, 9.2, 1.85, h, over=0.28, band="ngoi_ta_reu", sheet="indochine", col="#ffffff", x=x, n_x=6, n_z=3, rafters=True)
+        _r_roof(A, w + 0.12, 9.2, 1.85, h, over=0.28, band="ngoi_ta_reu", sheet="indochine", col="#ffffff", x=x, n_x=6, n_z=3, rafters=True, ends=(w, 8.6, 0.0, h - 0.02, "#ffffff", "tuong_vang_kem", "indochine", 1))
     # Hanging red Hội An silk lanterns with golden tassels
     for x in (-2.1, 0.0, 2.1, 4.2, 6.0):
         A.add(cyl(0.016, 0.016, 0.42, 6), "wood_dark", M(x, 2.95, 4.75))
@@ -452,9 +468,9 @@ def house_phoco_hn(A):
         _r_win(A, 1.02, y + 0.45, 6.03, 0.70, 1.48, shut=True)
         _rt(A, 4.14, 0.14, 0.18, 0, y + 2.40, 6.04, "#f2efe4", "phao_chi_cornice", "indochine", bev=0.01)
         A.add(lathe([(0.10, 0), (0.14, 0.22), (0.0, 0.20)], 8), "terracotta", M(-1.45, y + 0.18, 6.38))
-        A.add(blob(0.22, 6, 4), "#4f8a3e", M(-1.45, y + 0.50, 6.38))
+        bush(A, random.Random(4), (-1.45, y + 0.50, 6.38), (0.22, 0.22, 0.22), 30, RLEAF)
     _rt(A, 4.08, 0.22, 0.14, 0, 8.88, 6.02, "#ffffff", "bong_gio_co", "indochine")
-    _r_roof(A, 4.2, 12.4, 1.2, 9.0, over=0.20, band="ngoi_ta_reu", sheet="indochine", col="#ffffff", n_x=8, n_z=3)
+    _r_roof(A, 4.2, 12.4, 1.2, 9.0, over=0.20, band="ngoi_ta_reu", sheet="indochine", col="#ffffff", n_x=8, n_z=3, ends=(4.0, 12.0, 0.0, 8.98, "#ffffff", "tuong_vang_kem", "indochine", 1))
     _rt(A, 0.65, 0.52, 0.65, 1.0, 9.6, -2.0, "#a8a49c", "phao_chi_plinth", "indochine", bev=0.015)
 
 
@@ -479,8 +495,8 @@ def house_cap4(A):
         A.add(cyl(0.09, 0.10, 2.20, 10), "#e8e0d0", M(x, 0.44 + 1.10, 3.7))
         _rt(A, 0.26, 0.12, 0.26, x, 2.48, 3.7, "#e8e0d0", "phao_chi_cornice", "indochine", bev=0.008)
         A.add(lathe([(0.12, 0), (0.16, 0.26), (0.0, 0.24)], 8), "terracotta", M(x, 0.30, 3.25))
-        A.add(blob(0.24, 6, 4), "#4f8a3e", M(x, 0.68, 3.25))
-    _r_roof(A, 8.4, 6.4, 1.9, 3.10, over=0.40, band="ton_chong_nong", sheet="modern", col="#ffffff", tint=2, n_x=10, n_z=3)
+        bush(A, random.Random(4), (x, 0.68, 3.25), (0.24, 0.24, 0.24), 30, RLEAF)
+    _r_roof(A, 8.4, 6.4, 1.9, 3.10, over=0.40, band="ton_chong_nong", sheet="modern", col="#ffffff", tint=2, n_x=10, n_z=3, ends=(7.6, 5.2, -0.2, 3.08, "#ffffff", "son_ngoai_that", "modern", 1))
     _rt(A, 0.52, 1.0, 0.52, -3.3, 3.1, -1.5, "#b8b2a4", "da_ong", "heritage", bev=0.012)
 
 
@@ -507,7 +523,7 @@ def house_tube_new(A):
         _rt(A, 0.76, 0.48, 0.26, 1.72, y + 0.55, 6.14, "#d8dcde", "inox", "modern", bev=0.015)
         A.add(cyl(0.18, 0.18, 0.06, 10), "steel_dark", M(1.62, y + 0.79, 6.26, pi / 2, 0, 0))
         A.add(lathe([(0.12, 0), (0.15, 0.24), (0.0, 0.22)], 8), "terracotta", M(-1.72, y + 2.92, 6.42))
-        A.add(blob(0.22, 6, 4), "#4f8a3e", M(-1.72, y + 3.24, 6.42))
+        bush(A, random.Random(4), (-1.72, y + 3.24, 6.42), (0.22, 0.22, 0.22), 30, RLEAF)
     _rt(A, 4.62, 0.30, 12.12, 0, 12.90, 0, "#ffffff", "son_ngoai_that", "modern", tint=2, bev=0.015)
     _rt(A, 4.54, 0.70, 0.18, 0, 13.20, 5.95, "#ffffff", "bong_gio_hien_dai", "modern")
     for sx in (-1.55, -0.85):
@@ -532,7 +548,7 @@ def house_mekong(A):
         _r_weave_wall(A, sx * 3.08, -0.2, 3.56, 1.68, 2.02, axis="z", bays=4)
     _r_door(A, 0.8, 1.68, 1.62, 1.0, 1.52, band="go_nha_san", sheet="highland", col="#c8a880")
     _r_win(A, -1.8, 2.48, 1.62, 0.90, 0.72, shut=True)
-    _r_roof(A, 7.2, 4.8, 2.1, 3.70, over=0.50, band="tranh_la", sheet="highland", col="#ffffff", hp=False, n_x=8, n_z=3, eave_band="tranh_la_eave")
+    _r_roof(A, 7.2, 4.8, 2.1, 3.70, over=0.50, band="tranh_la", sheet="highland", col="#ffffff", hp=False, n_x=8, n_z=3, eave_band="tranh_la_eave", ends=(6.2, 3.56, -0.2, 3.68, "#ffffff", "phen_tre", "highland"))
     _rt(A, 7.2, 0.12, 1.2, 0, 1.54, 2.9, "#d8c0a0", "go_nha_san", "highland", bev=0.01)
     _r_rail(A, -3.5, 3.5, 3.45, 1.66, 0.80, 0.50)
     _rt(A, 1.05, 0.10, 4.0, 3.3, 0.50, 4.5, "#c8a880", "go_nha_san", "highland", bev=0.01)
@@ -551,7 +567,7 @@ def house_hmong(A):
     _r_door(A, 0, 0, 2.72, 1.02, 1.82, band="go_nha_san", sheet="highland", col="#c8a880")
     for x in (-2.6, 2.6):
         _r_win(A, x, 1.48, 2.72, 0.48, 0.48, shut=True, shut_band="go_nha_san", shut_sheet="highland", shut_col="#b89870")
-    _r_roof(A, 9.2, 6.2, 1.7, 2.70, over=0.45, band="ngoi_am_duong", sheet="heritage", col="#7a6d66", hp=False, n_x=12, n_z=3)
+    _r_roof(A, 9.2, 6.2, 1.7, 2.70, over=0.45, band="ngoi_am_duong", sheet="heritage", col="#7a6d66", hp=False, n_x=12, n_z=3, ends=(8.4, 5.4, 0.0, 2.68, "#ffffff", "trinh_tuong", "highland", 1))
     _r_plinth(A, 3.0, 1.0, 0.14, 0.0, 3.4)
     for i in range(14):
         x = -6.0 + i * 0.9
@@ -622,15 +638,13 @@ def house_ba_gian(A):
     for x in (-1.4, 1.4):
         _r_win(A, x, 1.75, 2.42, 0.54, 0.64, shut=False)
         _rt(A, 0.50, 0.56, 0.06, x, 1.78, 2.44, "#ffffff", "bong_gio_co", "indochine")
-    for sx in (-1, 1):
-        _rt(A, 0.18, 1.45, 4.8, sx * 4.18, 3.25, 0, "#ffffff", "vua_voi_reu", "heritage", tint=1, bev=0.01)
-    _r_roof(A, 9.2, 5.8, 1.6, 3.25, over=0.50, band="ngoi_mui_hai", sheet="heritage", col="#ffffff", hp=False, n_x=10, n_z=3, ridge_col="terracotta")
+    _r_roof(A, 9.2, 5.8, 1.6, 3.25, over=0.50, band="ngoi_mui_hai", sheet="heritage", col="#ffffff", hp=False, n_x=10, n_z=3, ridge_col="terracotta", ends=(8.4, 4.8, 0.0, 3.23, "#ffffff", "vua_voi_reu", "heritage", 1))
     _rt(A, 9.0, 0.08, 5.0, 0, 0, 5.2, "#ffffff", "gach_bat_trang", "heritage")
     _rt(A, 9.0, 0.56, 0.22, 0, 0, 7.8, "#d8ccb0", "vua_voi_reu", "heritage", bev=0.012)
     _rt(A, 1.65, 0.92, 0.32, 0, 0, 7.8, "#c8c2b4", "be_da_cham", "heritage", bev=0.015)
     A.add(lathe([(0.18, 0), (0.30, 0.28), (0.32, 0.52), (0.20, 0.72), (0.24, 0.78), (0.0, 0.70)], 10), "ceramic_glaze", M(-3.5, 0.08, 3.8))
     A.add(lathe([(0.16, 0), (0.22, 0.32), (0.0, 0.30)], 8), "terracotta", M(3.4, 0.08, 3.6))
-    A.add(blob(0.32, 6, 4), "#4f8a3e", M(3.4, 0.58, 3.6))
+    bush(A, random.Random(4), (3.4, 0.58, 3.6), (0.32, 0.32, 0.32), 30, RLEAF)
 
 
 @asset("house_vuon_nambo", RP, wear=0.25, note="nhà vườn Nam Bộ: wooden house 10 x 7 m with hip tile roof (ribs) and front veranda with columns, among fruit trees; "
@@ -654,10 +668,13 @@ def house_vuon_nambo(A):
     rnd = random.Random(21)
     for x, z in ((-6.5, 1.0), (6.5, -1.0), (-6.5, -4.0), (7.0, 3.0)):
         A.add(cyl(0.11, 0.18, 1.4, 8), "wood_weathered", M(x, 0.7, z))
-        A.add(blob(1.1, 7, 4), rnd.choice(["#3f7a3a", "#4a8a3c"]), M(x, 2.1, z, 0, 0, 0, 1, 0.9, 1))
-        for _ in range(4):
+        for k in range(4):
+            a = k * 1.6 + x
+            A.add(sweep([(x, 1.2, z), (x + sin(a) * 0.3, 1.6, z + cos(a) * 0.3), (x + sin(a) * 0.75, 2.1, z + cos(a) * 0.75)], [0.07, 0.05, 0.02], 5), "wood_weathered")
+        bush(A, rnd, (x, 2.2, z), (1.15, 0.9, 1.15), 170, RLEAF, 0.46)
+        for _ in range(6):
             a = rnd.uniform(0, 6.28)
-            A.add(blob(0.12, 5, 3), "#e8b830", M(x + sin(a) * 1.0, 1.9 + rnd.uniform(0, .5), z + cos(a) * 1.0))
+            A.add(sphere(0.055, 6, 4), "#e8b830", M(x + sin(a) * 1.05, 1.8 + rnd.uniform(0, .6), z + cos(a) * 1.05))
 
 
 @asset("house_floating", RP, wear=0.25, note="nhà nổi / nhà bè (Châu Đốc, Mekong): 7 x 5 m floating house on blue drums, tôn roof with ribs, deck + rail, fish "
@@ -671,7 +688,7 @@ def house_floating(A):
     _r_door(A, 0, 0.70, 1.43, 0.92, 1.52, band="go_nha_san", sheet="highland", col="#c8a880")
     _r_win(A, -1.9, 1.48, 1.43, 0.80, 0.72, shut=True)
     _r_win(A, 1.92, 1.48, -0.4, 0.75, 0.72, ry=pi / 2, shut=False)
-    _r_roof(A, 5.6, 4.4, 1.0, 2.70, over=0.30, band="ton_chong_nong", sheet="modern", col="#ffffff", hp=False, x=-0.6, tint=1, n_x=10, n_z=3, ridge_col="alu")
+    _r_roof(A, 5.6, 4.4, 1.0, 2.70, over=0.30, band="ton_chong_nong", sheet="modern", col="#ffffff", hp=False, x=-0.6, tint=1, n_x=10, n_z=3, ridge_col="alu", ends=(5.0, 3.6, -0.4, 2.68, "#9ab0b8", "ton_chong_nong", "modern"))
     _r_rail(A, -3.3, 3.3, 2.35, 0.70, 0.72, 0.42)
     A.add(lathe([(0.16, 0), (0.24, 0.06), (0.16, 0.12), (0.09, 0.06)], 12), "plastic_red", M(-2.8, 1.15, 2.40, pi / 2, 0, 0))
     _rt(A, 3.6, 0.50, 3.0, 5.4, 0.10, 0, "#c8a880", "go_nha_san", "highland", bev=0.015)

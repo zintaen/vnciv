@@ -34,6 +34,7 @@ CHECKS = [
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, FIRST_VIEW),
                 ("js", "window.__k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true })); window.__y0 = __game.yaw; __k('keydown', 'z')"), ("wait", 600, "Z held: it must not turn the view now"),
                 ("js", "__k('keyup', 'z'); window.__yz = __game.yaw; __game.yaw += 0.8; __game.orbitT = performance.now() / 1000; window.__y1 = __game.yaw; window.__p0 = [__game.px, __game.py]; __k('keydown', 'w'); __k('keydown', 'a')"), ("wait", 1500, "the walk: w and a held 1.5 s"),
+                ("until", "Math.hypot(__game.px - __p0[0], __game.py - __p0[1]) > 0.15", 30000),  # the walk builds up from 0 to 1.4 m/s: a slow runner has drawn 3 frames by now
                 ("js", "__k('keyup', 'w'); __k('keyup', 'a'); window.__y2 = __game.yaw; window.__moved = Math.hypot(__game.px - __p0[0], __game.py - __p0[1])"),
                 ("save", "r", "[__y0, __y1, __y2, __moved, __yz]"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="Math.abs(S.r[4] - S.r[0]) < 0.01 && Math.abs(S.r[2] - S.r[1]) < 0.2 && S.r[3] > 0.1 || (console.log(JSON.stringify(S.r)), false)"),
@@ -93,3 +94,17 @@ CHECKS.append(dict(name="camera3d: the player stops at a street tree on the squa
                    steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, FIRST_VIEW),
                           ("save", "r", _INTO), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r[0] >= 0.6 && S.r[1] !== null && S.r[1] >= 0.4 && S.r[2][0] === true && S.r[2][1] === false && S.r[3] && S.r[3][0] === true && S.r[3][1] === false || (console.log(JSON.stringify(S.r)), false)"))
+
+# Beside walls (owner 2026-12-23: the view stood nearly straight above the player there): at up to 12 spots 1 m off a wall,
+# all round, the camera is never inside a building, never steeper than 1 rad (it was 1.5) and the line to the player is clear.
+_WALLS = ("(() => { const G = __game, W = G.world, x0 = G.px, y0 = G.py; dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const step = (n) => { for (let i = 0; i < n; i++) G.update(1 / 30, (ts += 1 / 30)); };"
+          " const at = []; for (let r = 5; r < 260 && at.length < 12; r += 5) for (let i = 0; i < 24 && at.length < 12; i++) { const x = x0 + Math.cos(i / 3.82 + r) * r, y = y0 + Math.sin(i / 3.82 + r) * r; if (W.block.hit(x, y, 0.4)) continue; const e = W.block.wall(x, y, 1.2); if (e && e.d < 1.1 && e.h > 3) at.push([x, y]); }"
+          " let inside = 0, cut = 0, steep = 0; for (const [x, y] of at) for (let j = 0; j < 8; j++) { G.px = x; G.py = y; G.yaw = j * Math.PI / 4; G.pitch = 0.18; G.camT = null; G.camF = G.camArm = undefined; step(2); const c = W.camera.position, up = c.y - W.ground(c.x, -c.z);"
+          " if (W.block.built(c.x, -c.z, 0.05) && up < W.block.top(c.x, -c.z, 0.05) - 0.1) inside++; if (W.block.ray(G.px, G.py, 1.5 + W.surface(G.px, G.py) - W.ground(G.px, G.py), c.x, -c.z, c.y - W.ground(G.px, G.py), 0.1) < 0.98) cut++; const f = c.clone(); W.camera.getWorldDirection(f); steep = Math.max(steep, Math.asin(-f.y)); }"
+          " G.px = x0; G.py = y0; dispatchEvent(new Event('focus')); return [at.length, inside, cut, steep]; })()")
+CHECKS.append(dict(name="camera3d: beside a wall, all round, the camera is in no building, sees the player and looks down at most 1 rad",
+                   url="#game=hn", ready="!!window.__app",
+                   init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+                   steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, FIRST_VIEW),
+                          ("save", "r", _WALLS), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r[0] >= 8 && S.r[1] === 0 && S.r[2] === 0 && S.r[3] < 1 || (console.log(JSON.stringify(S.r)), false)"))

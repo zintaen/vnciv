@@ -61,7 +61,7 @@ The heavy gates run on CI (`.github/workflows/gates.yml`) on every pull request 
 ## Heavy runs
 On one machine, regress, perf_heap, full validate_world, sweeps, Blender and big builds run one at a time across its
 sessions:
-`sh tools/heavy.sh <command…>`. It waits for the shared lock and for load ≤ 12, and runs the command with nice -n 10.
+`sh tools/heavy.sh <command…>`. Up to three run at a time (first come first served, a quarter of the memory free, nice -n 10). A measurement of time or fps runs alone: `HEAVY_ALONE=1 sh tools/heavy.sh <command…>` waits until nothing else runs or waits, and for load ≤ 12.
 Iterate on local regress checks with the GPU (the default); use `REGRESS_SW_GL=1` only for one final confirmation
 (software GL is 5–10x slower).
 Ports: feature 8780–8784, loop2d 8785–8789, loop3d 8790–8794, temporary checks 8795–8799. Stop your servers when done.

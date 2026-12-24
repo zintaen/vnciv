@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "work2.glb.gz",
-  "bytes": 105760,
-  "glb_bytes": 299692,
+  "bytes": 826802,
+  "glb_bytes": 1570196,
   "assets": [
    "artisan_artisan",
    "artisan_carpenter",
@@ -25,23 +25,22 @@
   "artisan_artisan": {
    "pack": "work2",
    "size": [
-    2.4,
-    1.45,
-    1.52
+    2.42,
+    1.09,
+    1.54
    ],
    "min": [
     -0.868,
     0.0,
-    -0.724
+    -0.745
    ],
-   "verts": 1050,
-   "tris": 780,
+   "verts": 3116,
+   "tris": 2896,
    "tint": [
     1,
     2
    ],
    "note": "đan lát: a basket weaver on a low stool shaping a half-made basket, a stack of finished baskets and split bamboo strips, ~2.4 m; paint A = stool, B = weaver",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -85,27 +84,29 @@
      "artisan",
      0
     ]
-   }
+   },
+   "ref": [
+    "artisan"
+   ]
   },
   "artisan_carpenter": {
    "pack": "work2",
    "size": [
     1.6,
-    1.73,
-    1.51
+    1.66,
+    1.5
    ],
    "min": [
     -0.7,
     0.0,
-    -0.679
+    -0.663
    ],
-   "verts": 594,
-   "tris": 436,
+   "verts": 2921,
+   "tris": 2983,
    "tint": [
     2
    ],
    "note": "thợ mộc: a carpenter in a straw hat planing a board on his bench, planks stacked in front, ~1.8 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -149,27 +150,29 @@
      "carpenter",
      0
     ]
-   }
+   },
+   "ref": [
+    "artisan"
+   ]
   },
   "artisan_cook": {
    "pack": "work2",
    "size": [
-    1.83,
-    1.87,
-    1.15
+    1.81,
+    1.54,
+    1.28
    ],
    "min": [
-    -0.986,
-    -0.0,
-    -0.44
+    -0.962,
+    0.0,
+    -0.567
    ],
-   "verts": 666,
-   "tris": 532,
+   "verts": 2250,
+   "tris": 1965,
    "tint": [
     2
    ],
    "note": "nấu: a cook stirring a huge wok on a brick firewood stove, steam rising, firewood stacked, ~1.8 m (a village kitchen, a noodle or candy maker); paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -213,27 +216,29 @@
      "cook",
      0
     ]
-   }
+   },
+   "ref": [
+    "vendor"
+   ]
   },
   "artisan_incense": {
    "pack": "work2",
    "size": [
-    2.63,
-    1.62,
-    2.06
+    2.48,
+    1.18,
+    1.9
    ],
    "min": [
-    -1.277,
-    0.0,
-    -0.861
+    -1.123,
+    -0.061,
+    -0.7
    ],
-   "verts": 1020,
-   "tris": 624,
+   "verts": 3792,
+   "tris": 2994,
    "tint": [
     2
    ],
    "note": "làng hương: a woman in a nón lá squatting by a fan of drying red-and-yellow incense sticks, a bundle in her hands, ~2 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -280,27 +285,29 @@
      "incense",
      0
     ]
-   }
+   },
+   "ref": [
+    "farmer_f"
+   ]
   },
   "artisan_kiln": {
    "pack": "work2",
    "size": [
-    2.75,
-    2.48,
-    2.32
+    2.47,
+    2.49,
+    2.18
    ],
    "min": [
-    -1.492,
+    -1.166,
     0.0,
-    -1.176
+    -1.206
    ],
-   "verts": 569,
-   "tris": 438,
+   "verts": 3161,
+   "tris": 3154,
    "tint": [
     2
    ],
    "note": "lò gạch / lò gốm: a small domed brick kiln with a chimney and a glowing mouth, a worker carrying a stack of bricks, ~2.6 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -348,27 +355,29 @@
      "kiln",
      0
     ]
-   }
+   },
+   "ref": [
+    "porter"
+   ]
   },
   "artisan_loom": {
    "pack": "work2",
    "size": [
     1.63,
-    1.63,
-    2.16
+    1.53,
+    2.13
    ],
    "min": [
     -0.816,
-    -0.06,
-    -0.98
+    -0.136,
+    -0.997
    ],
-   "verts": 559,
-   "tris": 382,
+   "verts": 2876,
+   "tris": 3076,
    "tint": [
     2
    ],
    "note": "dệt: a weaver on a bench at a wooden loom with a half-woven red cloth, seen from behind over the cloth beam, ~2 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -417,13 +426,16 @@
      "loom",
      0
     ]
-   }
+   },
+   "ref": [
+    "pyjama_f"
+   ]
   },
   "artisan_potter": {
    "pack": "work2",
    "size": [
     2.27,
-    1.48,
+    1.14,
     1.58
    ],
    "min": [
@@ -431,13 +443,12 @@
     -0.021,
     -0.606
    ],
-   "verts": 827,
-   "tris": 790,
+   "verts": 2400,
+   "tris": 2312,
    "tint": [
     2
    ],
    "note": "làng gốm: a potter on a low stool throwing a pot on a kick wheel, finished pots and a lump of clay around, ~2 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -485,27 +496,29 @@
      "potter",
      0
     ]
-   }
+   },
+   "ref": [
+    "artisan"
+   ]
   },
   "artisan_smith": {
    "pack": "work2",
    "size": [
-    2.62,
-    1.68,
-    1.71
+    2.67,
+    1.71,
+    1.61
    ],
    "min": [
     -1.3,
     0.0,
-    -0.705
+    -0.608
    ],
-   "verts": 571,
-   "tris": 394,
+   "verts": 2997,
+   "tris": 2698,
    "tint": [
     2
    ],
    "note": "lò rèn: a smith swinging a hammer over a hot bar on the anvil, the glowing forge beside, ~2.4 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -552,27 +565,30 @@
      "smith",
      0
     ]
-   }
+   },
+   "ref": [
+    "mechanic"
+   ]
   },
   "beekeeper": {
    "pack": "work2",
    "size": [
     2.12,
-    1.97,
-    1.52
+    1.66,
+    1.55
    ],
    "min": [
     -1.06,
     0.0,
     -0.675
    ],
-   "verts": 811,
-   "tris": 582,
+   "verts": 3527,
+   "tris": 2989,
    "tint": [
-    1
+    1,
+    2
    ],
    "note": "nuôi ong: a beekeeper in a veiled hat lifting a honeycomb frame beside three hive boxes on bricks, a smoker at his feet, ~2 m; paint A = hive boxes, B = shirt",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -614,27 +630,29 @@
       "#f0ece0"
      ]
     ]
-   }
+   },
+   "ref": [
+    "artisan"
+   ]
   },
   "fish_traps": {
    "pack": "work2",
    "size": [
     2.71,
-    1.82,
+    1.9,
     1.72
    ],
    "min": [
     -1.175,
-    -0.02,
+    -0.102,
     -0.75
    ],
-   "verts": 761,
-   "tris": 630,
+   "verts": 2921,
+   "tris": 2646,
    "tint": [
     2
    ],
    "note": "lờ / đó: bamboo fish traps stacked by the water and a fisherman on a low stool mending a net hung on a bamboo pole, ~2.2 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -680,7 +698,10 @@
      ]
     ]
    },
-   "standalone_file": "entities/fish_traps.glb.gz"
+   "standalone_file": "entities/fish_traps.glb.gz",
+   "ref": [
+    "fisherman"
+   ]
   },
   "fisher_chai": {
    "pack": "work2",
@@ -694,13 +715,12 @@
     0.0,
     -1.0
    ],
-   "verts": 1018,
-   "tris": 632,
+   "verts": 3246,
+   "tris": 2668,
    "tint": [
     2
    ],
    "note": "quăng chài: a fisherman on a riverbank throwing a round cast net, the net open in mid-air ~2.6 m across with its lead sinkers, ~3.5 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -746,28 +766,30 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "fisherman"
+   ]
   },
   "kite_flyers": {
    "pack": "work2",
    "size": [
-    1.75,
+    1.68,
     6.67,
-    5.52
+    5.34
    ],
    "min": [
-    -0.553,
+    -0.477,
     0.0,
-    -0.554
+    -0.372
    ],
-   "verts": 767,
-   "tris": 588,
+   "verts": 3724,
+   "tris": 3661,
    "tint": [
     1,
     2
    ],
    "note": "thả diều: a boy and a man flying a diamond kite with a long tail high on its line over a field, the kite ~6 m up; paint A = kite, B = shirts",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -809,28 +831,32 @@
       "#f2f0e8"
      ]
     ]
-   }
+   },
+   "ref": [
+    "shorts_m",
+    "man"
+   ],
+   "ref_scale": 0.74
   },
   "picker_coffee": {
    "pack": "work2",
    "size": [
-    1.83,
-    1.86,
-    1.07
+    1.56,
+    1.64,
+    1.13
    ],
    "min": [
-    -0.723,
+    -0.394,
     0.0,
-    -0.533
+    -0.557
    ],
-   "verts": 899,
-   "tris": 582,
+   "verts": 9627,
+   "tris": 5880,
    "tint": [
     1,
     2
    ],
    "note": "hái cà phê: a picker in a nón lá with a basket at her hip, reaching into a coffee bush with red cherries, ~1.6 m; paint A = the cherries (red ripe / green), B = her shirt",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -877,27 +903,29 @@
      "picker",
      0
     ]
-   }
+   },
+   "ref": [
+    "farmer_f"
+   ]
   },
   "picker_tea": {
    "pack": "work2",
    "size": [
-    2.67,
-    1.84,
-    2.32
+    2.88,
+    1.64,
+    2.53
    ],
    "min": [
-    -1.334,
+    -1.441,
     0.0,
-    -1.157
+    -1.282
    ],
-   "verts": 744,
-   "tris": 640,
+   "verts": 13064,
+   "tris": 7737,
    "tint": [
     2
    ],
    "note": "hái chè: a picker in a nón lá with a basket on her back between two rows of pruned flat-topped tea bushes (~0.8 m), ~2.4 m; paint B = her shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -949,27 +977,29 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "farmer_f"
+   ]
   },
   "worker_salt": {
    "pack": "work2",
    "size": [
     3.22,
-    2.46,
+    1.78,
     2.22
    ],
    "min": [
     -1.61,
-    -0.602,
+    0.0,
     -1.11
    ],
-   "verts": 561,
-   "tris": 388,
+   "verts": 2780,
+   "tris": 2442,
    "tint": [
     2
    ],
    "note": "làm muối: a salt worker in a nón lá raking white salt into rows in a shallow pan with clay bunds, a heap of salt, ~3 x 2 m; paint B = shirt (no paint A)",
-   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -1018,7 +1048,10 @@
       "#6a8a5a"
      ]
     ]
-   }
+   },
+   "ref": [
+    "farmer"
+   ]
   }
  },
  "lod": {
@@ -1026,23 +1059,39 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.596,
+   "radius": 1.535,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 780,
-     "verts": 1050,
-     "bytes": 105760,
+     "tris": 2896,
+     "verts": 3116,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 444,
-     "verts": 631,
-     "bytes": 81605,
+     "tris": 1674,
+     "verts": 1911,
+     "bytes": 488225,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "screen": 0.04,
+     "verts": 1021,
+     "tris": 910,
+     "bytes": 243651
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "screen": 0,
+     "verts": 483,
+     "tris": 398,
+     "bytes": 72800
     }
    ]
   },
@@ -1050,23 +1099,39 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.313,
+   "radius": 1.288,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 436,
-     "verts": 594,
-     "bytes": 105760,
+     "tris": 2983,
+     "verts": 2921,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 276,
-     "verts": 446,
-     "bytes": 81605,
+     "tris": 1630,
+     "verts": 1628,
+     "bytes": 488225,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "screen": 0.04,
+     "verts": 800,
+     "tris": 826,
+     "bytes": 243651
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "screen": 0,
+     "verts": 411,
+     "tris": 375,
+     "bytes": 72800
     }
    ]
   },
@@ -1074,23 +1139,39 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.408,
+   "radius": 1.33,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 532,
-     "verts": 666,
-     "bytes": 105760,
+     "tris": 1965,
+     "verts": 2250,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 300,
-     "verts": 475,
-     "bytes": 81605,
+     "tris": 1016,
+     "verts": 1233,
+     "bytes": 488225,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "screen": 0.04,
+     "verts": 523,
+     "tris": 473,
+     "bytes": 243651
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "screen": 0,
+     "verts": 221,
+     "tris": 190,
+     "bytes": 72800
     }
    ]
   },
@@ -1098,38 +1179,38 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.632,
+   "radius": 1.455,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 624,
-     "verts": 1020,
-     "bytes": 105760,
+     "tris": 2994,
+     "verts": 3792,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 480,
-     "verts": 824,
-     "bytes": 81605,
+     "tris": 1636,
+     "verts": 2314,
+     "bytes": 488225,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/work2-l2.glb.gz",
-     "tris": 456,
-     "verts": 736,
-     "bytes": 43805,
+     "tris": 832,
+     "verts": 1235,
+     "bytes": 243651,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/work2-l3.glb.gz",
-     "tris": 444,
-     "verts": 701,
-     "bytes": 34959,
+     "tris": 379,
+     "verts": 623,
+     "bytes": 72800,
      "screen": 0
     }
    ]
@@ -1138,38 +1219,38 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 2.173,
+   "radius": 1.999,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 438,
-     "verts": 569,
-     "bytes": 105760,
+     "tris": 3154,
+     "verts": 3161,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 288,
-     "verts": 467,
-     "bytes": 81605,
+     "tris": 1754,
+     "verts": 1759,
+     "bytes": 488225,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/work2-l2.glb.gz",
-     "tris": 264,
-     "verts": 435,
-     "bytes": 43805,
+     "tris": 905,
+     "verts": 818,
+     "bytes": 243651,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/work2-l3.glb.gz",
-     "tris": 144,
-     "verts": 261,
-     "bytes": 34959,
+     "tris": 394,
+     "verts": 343,
+     "bytes": 72800,
      "screen": 0
     }
    ]
@@ -1178,23 +1259,39 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.465,
+   "radius": 1.509,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 382,
-     "verts": 559,
-     "bytes": 105760,
+     "tris": 3076,
+     "verts": 2876,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 252,
-     "verts": 472,
-     "bytes": 81605,
+     "tris": 1697,
+     "verts": 1613,
+     "bytes": 488225,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "screen": 0.04,
+     "verts": 829,
+     "tris": 868,
+     "bytes": 243651
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "screen": 0,
+     "verts": 422,
+     "tris": 400,
+     "bytes": 72800
     }
    ]
   },
@@ -1202,38 +1299,38 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.368,
+   "radius": 1.3,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 790,
-     "verts": 827,
-     "bytes": 105760,
+     "tris": 2312,
+     "verts": 2400,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 394,
-     "verts": 611,
-     "bytes": 81605,
+     "tris": 1261,
+     "verts": 1324,
+     "bytes": 488225,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/work2-l2.glb.gz",
-     "tris": 288,
-     "verts": 533,
-     "bytes": 43805,
+     "tris": 635,
+     "verts": 617,
+     "bytes": 243651,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/work2-l3.glb.gz",
-     "tris": 228,
-     "verts": 438,
-     "bytes": 34959,
+     "tris": 288,
+     "verts": 327,
+     "bytes": 72800,
      "screen": 0
     }
    ]
@@ -1242,23 +1339,39 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.776,
+   "radius": 1.761,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 394,
-     "verts": 571,
-     "bytes": 105760,
+     "tris": 2698,
+     "verts": 2997,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 276,
-     "verts": 444,
-     "bytes": 81605,
+     "tris": 1428,
+     "verts": 1655,
+     "bytes": 488225,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "screen": 0.04,
+     "verts": 710,
+     "tris": 692,
+     "bytes": 243651
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "screen": 0,
+     "verts": 294,
+     "tris": 296,
+     "bytes": 72800
     }
    ]
   },
@@ -1266,38 +1379,38 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.499,
+   "radius": 1.407,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 582,
-     "verts": 811,
-     "bytes": 105760,
+     "tris": 2989,
+     "verts": 3527,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 360,
-     "verts": 591,
-     "bytes": 81605,
+     "tris": 1641,
+     "verts": 1984,
+     "bytes": 488225,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/work2-l2.glb.gz",
-     "tris": 324,
-     "verts": 557,
-     "bytes": 43805,
+     "tris": 831,
+     "verts": 970,
+     "bytes": 243651,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/work2-l3.glb.gz",
-     "tris": 264,
-     "verts": 457,
-     "bytes": 34959,
+     "tris": 369,
+     "verts": 551,
+     "bytes": 72800,
      "screen": 0
     }
    ]
@@ -1306,38 +1419,38 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.765,
+   "radius": 1.786,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 630,
-     "verts": 761,
-     "bytes": 105760,
+     "tris": 2646,
+     "verts": 2921,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 314,
-     "verts": 552,
-     "bytes": 81605,
+     "tris": 1393,
+     "verts": 1625,
+     "bytes": 488225,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/work2-l2.glb.gz",
-     "tris": 300,
-     "verts": 533,
-     "bytes": 43805,
+     "tris": 667,
+     "verts": 769,
+     "bytes": 243651,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/work2-l3.glb.gz",
-     "tris": 240,
-     "verts": 439,
-     "bytes": 34959,
+     "tris": 262,
+     "verts": 315,
+     "bytes": 72800,
      "screen": 0
     }
    ]
@@ -1351,33 +1464,33 @@
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 632,
-     "verts": 1018,
-     "bytes": 105760,
+     "tris": 2668,
+     "verts": 3246,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 360,
-     "verts": 585,
-     "bytes": 81605,
+     "tris": 1410,
+     "verts": 1764,
+     "bytes": 488225,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/work2-l2.glb.gz",
-     "tris": 168,
-     "verts": 276,
-     "bytes": 43805,
+     "tris": 678,
+     "verts": 786,
+     "bytes": 243651,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/work2-l3.glb.gz",
-     "tris": 108,
-     "verts": 177,
-     "bytes": 34959,
+     "tris": 286,
+     "verts": 304,
+     "bytes": 72800,
      "screen": 0
     }
    ]
@@ -1386,38 +1499,38 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 4.202,
+   "radius": 4.264,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 588,
-     "verts": 767,
-     "bytes": 105760,
+     "tris": 3661,
+     "verts": 3724,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 348,
-     "verts": 582,
-     "bytes": 81605,
+     "tris": 1847,
+     "verts": 1931,
+     "bytes": 488225,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/work2-l2.glb.gz",
-     "tris": 168,
-     "verts": 267,
-     "bytes": 43805,
+     "tris": 823,
+     "verts": 805,
+     "bytes": 243651,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/work2-l3.glb.gz",
-     "tris": 72,
-     "verts": 105,
-     "bytes": 34959,
+     "tris": 309,
+     "verts": 320,
+     "bytes": 72800,
      "screen": 0
     }
    ]
@@ -1426,23 +1539,39 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.098,
+   "radius": 1.093,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 582,
-     "verts": 899,
-     "bytes": 105760,
+     "tris": 5880,
+     "verts": 9627,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 384,
-     "verts": 638,
-     "bytes": 81605,
+     "tris": 3682,
+     "verts": 6377,
+     "bytes": 488225,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "screen": 0.04,
+     "verts": 3885,
+     "tris": 2187,
+     "bytes": 243651
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "screen": 0,
+     "verts": 751,
+     "tris": 401,
+     "bytes": 72800
     }
    ]
   },
@@ -1450,38 +1579,38 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 1.939,
+   "radius": 1.902,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 640,
-     "verts": 744,
-     "bytes": 105760,
+     "tris": 7737,
+     "verts": 13064,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 320,
-     "verts": 600,
-     "bytes": 81605,
+     "tris": 4992,
+     "verts": 8750,
+     "bytes": 488225,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/work2-l2.glb.gz",
-     "tris": 276,
-     "verts": 530,
-     "bytes": 43805,
+     "tris": 3059,
+     "verts": 5357,
+     "bytes": 243651,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/work2-l3.glb.gz",
-     "tris": 228,
-     "verts": 468,
-     "bytes": 34959,
+     "tris": 408,
+     "verts": 501,
+     "bytes": 72800,
      "screen": 0
     }
    ]
@@ -1490,38 +1619,38 @@
    "pack": "work2",
    "kind": "kit",
    "class": "building",
-   "radius": 2.047,
+   "radius": 2.141,
    "lods": [
     {
      "level": 0,
      "file": "work2.glb.gz",
-     "tris": 388,
-     "verts": 561,
-     "bytes": 105760,
+     "tris": 2442,
+     "verts": 2780,
+     "bytes": 826802,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/work2-l1.glb.gz",
-     "tris": 288,
-     "verts": 467,
-     "bytes": 81605,
+     "tris": 1252,
+     "verts": 1520,
+     "bytes": 488225,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/work2-l2.glb.gz",
-     "tris": 264,
-     "verts": 454,
-     "bytes": 43805,
+     "tris": 574,
+     "verts": 676,
+     "bytes": 243651,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/work2-l3.glb.gz",
-     "tris": 204,
-     "verts": 346,
-     "bytes": 34959,
+     "tris": 218,
+     "verts": 263,
+     "bytes": 72800,
      "screen": 0
     }
    ]

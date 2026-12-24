@@ -137,7 +137,7 @@ function meshes(g) {
         nn.applyMatrix3(m3).normalize().toArray(N, i * 3); v.applyMatrix4(o.matrixWorld).toArray(P, i * 3);
       }
       const f = (at, k, d) => { const r = new Float32Array(n * k).fill(d); if (at) for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) r[i * k + j] = at.getComponent(i, j); return r; };
-      const map = !!part.veh ? !!a.uv && a.uv.count > 0 : o.isSkinnedMesh && o.parent.children.find((q) => q.isSkinnedMesh) === o;
+      const map = !!part.veh ? !!a.uv && a.uv.count > 0 : o.isSkinnedMesh && !/^hat_/.test(o.name) && o.parent.children.find((q) => q.isSkinnedMesh) === o;
       const glass = /_glass/.test(o.name);
       out.push({ name: o.name, veh: !!part.veh, wheel: /wheel/.test(o.name), glass, sheet: map && !glass ? src : null, part, n, P, N, I: o.geometry.index ? Uint32Array.from(o.geometry.index.array) : Uint32Array.from({ length: n }, (_, i) => i),
         UV: f(a.uv, 2, 0), C: f(a.color, 3, 1), T: map && part.veh && !glass ? new Float32Array(n).fill(1) : f(a.tint, 1, 0) });
@@ -162,7 +162,7 @@ function reduce(list, tris, share = 1) {
     o += m.n;
   }
   const idx = Uint32Array.from(I), sheet = !!list[0].sheet;
-  let [R] = idx.length / 3 > tris ? S.simplifyWithAttributes(idx, P, 3, A, 9, sheet ? [0.35, 0.35, 0.35, 4, 4, 0, 0, 0, 0.5] : [0.35, 0.35, 0.35, 0, 0, 0.6, 0.6, 0.6, 0.5], null, tris * 3, share < 0.3 ? 0.6 : 0.2, sheet ? ["Permissive", "Prune"] : list[0].wheel || share < 1 ? ["Permissive"] : []) : [idx];
+  let [R] = idx.length / 3 > tris ? S.simplifyWithAttributes(idx, P, 3, A, 9, sheet ? [0.35, 0.35, 0.35, 4, 4, 0, 0, 0, 0.5] : [0.35, 0.35, 0.35, 0, 0, 0.6, 0.6, 0.6, 0.5], null, tris * 3, share < 0.3 ? 0.6 : 0.2, sheet ? ["Permissive", "Prune"] : share < 0.1 ? ["Permissive", "Prune"] : list[0].wheel || share < 1 ? ["Permissive"] : []) : [idx];
   const used = new Map(), J = [];
   for (const i of R) { if (!used.has(i)) used.set(i, used.size); J.push(used.get(i)); }
   const keep = [...used.keys()], g = (a, w, at) => keep.flatMap((i) => Array.from(a.subarray(i * w + at[0], i * w + at[1]), (x) => +x.toFixed(4)));
@@ -180,6 +180,8 @@ function loadOf(name) {
 // of the budget's triangles, LOD0..3 (as tools/lod.py's); vehicles start at half: side by side at 8 m the halves can't be told
 // apart, and every kit triangle costs about 4.5 times its bytes on the way in (tools/perf_heap.py's churn)
 const SHARES = [1, 0.5, 0.22, 0.08], VEH_SHARES = [0.5, 0.3, 0.15, 0.06];
+// LOD3 is what the 2D and 2.5D maps draw by the thousand, a few px each: at most FAR triangles for the whole asset
+const FAR = 400;
 const [OUT, ...only] = process.argv.slice(2);
 const { MeshoptSimplifier: S } = await import(`file://${process.env.MESHOPT || join(ROOT, "node_modules/meshoptimizer")}/meshopt_simplifier.js`);
 await S.ready;
@@ -192,8 +194,11 @@ for (const [name, spec] of Object.entries(specs)) {
   const by = Map.groupBy(all, key), tris = { v: spec.tris?.veh ?? 4000, w: spec.tris?.wheel ?? 1600, c: spec.tris?.char ?? 2400, p: spec.tris?.p ?? 1000 };
   for (const u of g.userData.used) u.dispose?.(); // (the loader keeps 12 vehicles)
   const budget = (l) => Math.min(l.reduce((q, m) => q + m.I.length / 3, 0), l[0].load ? spec.tris?.load ?? 6000 : l[0].wheel ? Math.max(tris.w, 280 * l.length) : l[0].veh ? (l[0].sheet ? tris.v : 500) : l[0].sheet ? tris.c : tris.p);
-  const levels = (spec.parts.some((p) => p.veh) ? VEH_SHARES : SHARES).map((share) => [...by.values()].map((l) => reduce(l, Math.max(24, Math.round(budget(l) * (l[0].load || l[0].wheel ? Math.sqrt(share) : share))), share)).filter((g) => g.idx.length)), groups = levels[0];
+  const levels = (spec.parts.some((p) => p.veh) ? VEH_SHARES : SHARES).map((share, lv) => {
+    const L = [...by.values()], want = L.map((l) => budget(l) * (l[0].load || l[0].wheel ? Math.sqrt(share) : share)), cut = lv === 3 ? Math.min(1, FAR / want.reduce((x, y) => x + y, 0)) : 1;
+    return L.map((l, i) => reduce(l, Math.max(24, Math.round(want[i] * cut)), share)).filter((g) => g.idx.length);
+  }), groups = levels[0];
   const panes = all.filter((m) => m.veh && m.glass && m.sheet).flatMap((m) => Array.from({ length: m.I.length / 3 }, (_, t) => [0, 1, 2].map((e) => Array.from(m.UV.subarray(m.I[t * 3 + e] * 2, m.I[t * 3 + e] * 2 + 2)))));
   writeFileSync(join(OUT, `${name}.json`), JSON.stringify({ name, pack: spec.pack, levels, panes }));
-  console.log(name, all.reduce((s, x) => s + x.I.length / 3, 0), "→", groups.map((x) => `${x.sheet || "colours"} ${x.idx.length / 3}`).join(", "));
+  console.log(name, all.reduce((s, x) => s + x.I.length / 3, 0), "→", groups.map((x) => `${x.sheet || "colours"} ${x.idx.length / 3}`).join(", "), "| LOD", levels.map((l) => l.reduce((q, x) => q + x.idx.length / 3, 0)).join(" "));
 }

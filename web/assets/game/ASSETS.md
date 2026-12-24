@@ -123,7 +123,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 32440 kB)
+## Assets (mirrors kit.json; total 32460 kB)
 
 
 ### `animals` — animals.glb.gz, 401.1 kB (5 assets)
@@ -136,7 +136,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `chicken` | 0.2×0.6×0.6 | 7000 | — | gà trống ta: a red-gold rooster with a black tail, 0.58 m |
 | `duck` | 0.2×0.5×0.6 | 7000 | — | vịt cỏ: a light brown field duck, 0.47 m |
 
-### `animals2` — animals2.glb.gz, 1404.0 kB (19 assets)
+### `animals2` — animals2.glb.gz, 1403.7 kB (19 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -883,7 +883,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `plantation_acacia` | 13.5×14.8×13.9 | 6168 | — | rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground shader paints the soil; only a dark patch at each foot) |
 | `bamboo_grove` | 19.1×9.6×10.8 | 2720 | — | lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of arching culms ~8-10 m with leaf sprays |
 
-### `vehicles` — vehicles.glb.gz, 1069.2 kB (18 assets)
+### `vehicles` — vehicles.glb.gz, 1075.2 kB (18 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -894,7 +894,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `veh_delivery` | 0.7×1.6×1.8 | 5077 | A+B | delivery motorbike: box and jacket share paint B (no logos) |
 | `veh_cargo` | 1.1×1.6×1.9 | 5453 | A+B | motorbike carrying goods (sacks, crates); paint A = body, paint B = rider |
 | `veh_bicycle` | 0.6×1.7×1.8 | 5136 | A+B | xe đạp; paint A = frame, paint B = rider (nón lá) |
-| `veh_xichlo` | 0.9×1.6×2.3 | 6485 | A+B | xích lô: passenger tub between two front wheels (paint A), folding canvas hood, the driver pedalling behind (paint B) on a bicycle rear end |
+| `veh_xichlo` | 0.9×1.6×2.3 | 6985 | A+B | xích lô: passenger tub between two front wheels (paint A), folding canvas hood, the driver pedalling behind (paint B) on a bicycle rear end |
 | `veh_sedan` | 1.8×1.4×4.6 | 3128 | A | paint A = body |
 | `veh_hatch` | 1.6×1.4×3.8 | 3130 | A | hatchback; paint A = body |
 | `veh_suv` | 2.1×1.7×4.6 | 3128 | A | SUV with roof rails; paint A = body |
@@ -906,7 +906,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `veh_boxtruck` | 2.1×3.0×6.9 | 3124 | A | box truck; paint A = cab |
 | `veh_container` | 2.5×3.9×15.0 | 4362 | A+B | container truck; paint A = cab, paint B = the container |
 
-### `vehicles2` — vehicles2.glb.gz, 1578.7 kB (19 assets)
+### `vehicles2` — vehicles2.glb.gz, 1579.5 kB (19 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -930,7 +930,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `boat_pha` | 8.0×10.9×30.0 | 16000 | — | phà: a 30 m steel river car ferry, ramps hinged at both ends, side railings, a raised wheelhouse and passenger shelter on one side, cars, a minibus and motorbikes on deck; paint A = hull |
 | `horse_pack` | 1.1×1.5×2.0 | 8000 | — | ngựa thồ: a small bay mountain horse with a basket of maize each side of a wooden pack saddle, 2 m |
 
-### `vehicles3` — vehicles3.glb.gz, 867.8 kB (10 assets)
+### `vehicles3` — vehicles3.glb.gz, 874.9 kB (10 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -941,18 +941,18 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `veh_moto_boxes` | 0.7×2.2×1.9 | 5436 | A+B | xe số chở thùng các-tông: a tall stack of cardboard boxes strapped on a board behind the rider; paint A = body, paint B = rider |
 | `veh_moto_water` | 1.0×1.6×1.9 | 6023 | A+B | xe số giao nước: two 20 L water jugs standing in steel side frames by the rear wheel; paint A = body, paint B = rider |
 | `veh_moto_flowers` | 0.9×1.7×1.9 | 7553 | A+B | xe đạp bán hoa (Hà Nội): a bicycle laden with a wide flat basket of flowers behind and a front basket, walked by a woman in a nón lá; paint A = frame, paint B = her top |
-| `veh_bicycle_vendor` | 1.1×1.7×1.8 | 7537 | A+B | xe đạp bán hàng rong: a bicycle with two fruit baskets hung either side of the rack, bread loaves in a crate on top and the front basket; rider in a nón lá; paint A = frame, paint B = rider's top |
+| `veh_bicycle_vendor` | 1.1×1.7×1.8 | 8037 | A+B | xe đạp bán hàng rong: a bicycle with two fruit baskets hung either side of the rack, bread loaves in a crate on top and the front basket; rider in a nón lá; paint A = frame, paint B = rider's top |
 | `veh_moto_highland` | 1.1×1.7×2.0 | 6202 | B | xe máy vùng cao: an old underbone with a widened wooden rack loaded high with sacks of maize cobs and a bundle of firewood, chains round the rear tyre, rider in a jacket; paint A = body, paint B = jacket |
 | `veh_xeloi` | 1.4×1.9×4.0 | 2174 | A+B | xe lôi (Mekong): an underbone towing a two-wheeled passenger cart with side benches and a tarp roof on posts, a passenger aboard; paint A = motorbike body and cart sides, paint B = driver |
 
-### `vehicles4` — vehicles4.glb.gz, 737.9 kB (16 assets)
+### `vehicles4` — vehicles4.glb.gz, 744.3 kB (16 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `veh_bagac_sand` | 1.2×1.6×3.0 | 5243 | A+B | ba gác chở xi măng / cát: two layers of cement and sand sacks on the bed; paint A = front body, paint B = rider |
 | `veh_bagac_scrap` | 1.2×1.6×3.0 | 5657 | A+B | ba gác ve chai: a tall tied heap of flattened cartons, sacks of cans and bottles, scrap metal and a fan; paint A = front body, paint B = rider |
 | `veh_bagac_furniture` | 1.2×2.2×3.0 | 5395 | A+B | ba gác chở đồ (moving house): an upright wooden wardrobe, two chairs and a rolled mattress; paint A = front body, paint B = rider |
-| `veh_cargo_trike` | 1.2×1.6×3.0 | 6579 | A+B | xe ba bánh chở hàng: a motor tricycle with an open seat, a windscreen and a steel tray with drop sides (crates and a sack); paint A = front body and tray, paint B = driver |
+| `veh_cargo_trike` | 1.2×1.7×3.0 | 7081 | A+B | xe ba bánh chở hàng: a motor tricycle with an open seat, a windscreen and a steel tray with drop sides (crates and a sack); paint A = front body and tray, paint B = driver |
 | `veh_truck_small` | 1.7×2.5×5.3 | 3111 | A | xe tải nhẹ 1-1.5 t (cabover, generic): narrow cab, a steel bed under a canvas cover on bows; paint A = cab, paint B = the canvas |
 | `veh_truck_dump` | 2.5×3.4×8.9 | 4581 | A+B | xe ben 6x4: cabover with a tipper body heaped with sand, a cab-protector lip and the lifting ram; paint A = cab, paint B = tipper |
 | `veh_truck_flatbed` | 2.9×2.8×8.5 | 1148 | A+B | xe tải sàn: cabover with a flat deck and low drop sides carrying bundles of rebar and two pallets of bricks; paint A = cab, paint B = drop sides |

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-oquanchuong.glb.gz",
-  "bytes": 87423,
-  "glb_bytes": 394592,
+  "bytes": 67148,
+  "glb_bytes": 295344,
   "assets": [
    "lma_oquanchuong"
   ]
@@ -166,38 +166,38 @@
    "pack": "lma-hn-oquanchuong",
    "kind": "kit",
    "class": "landmark",
-   "radius": 11.382,
+   "radius": 11.397,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-oquanchuong.glb.gz",
      "tris": 4596,
      "verts": 8272,
-     "bytes": 87423,
+     "bytes": 67148,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-oquanchuong-l1.glb.gz",
-     "tris": 2298,
-     "verts": 5021,
-     "bytes": 72158,
+     "tris": 2400,
+     "verts": 5176,
+     "bytes": 49361,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-oquanchuong-l2.glb.gz",
-     "tris": 984,
-     "verts": 2313,
-     "bytes": 39098,
+     "tris": 1116,
+     "verts": 2567,
+     "bytes": 30131,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-oquanchuong-l3.glb.gz",
-     "tris": 468,
-     "verts": 1180,
-     "bytes": 21597,
+     "tris": 504,
+     "verts": 1269,
+     "bytes": 17981,
      "screen": 0
     }
    ]

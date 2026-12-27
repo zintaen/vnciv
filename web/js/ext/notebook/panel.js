@@ -524,7 +524,7 @@ async function onClick(e) {
     const blob = new Blob([JSON.stringify(await S.exportAll())], { type: "application/json" }), u = document.createElement("a");
     u.href = URL.createObjectURL(blob); u.download = `atlasvn-notebook-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(u); u.click(); u.remove(); setTimeout(() => URL.revokeObjectURL(u.href), 4000);
   } else if (a === "wipe") {
-    if (!confirm(t("Delete everything in your notebook on this device: places, food ticks, postcard notes, your own photos and the role-play journal? Your character and passport stamps stay (🎮 › Account). This cannot be undone."))) return;
+    if (!confirm(t("Delete everything in your notebook on this device: places, food ticks, postcard notes, your own photos and the role-play journal? Your character and passport stamps stay. This cannot be undone."))) return;
     await S.deleteAll(); nb = S.load(); V.pc = null;
     refreshPins(); show(V.tab);
   }

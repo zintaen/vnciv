@@ -3,13 +3,16 @@
 // items as the kit's models (instanced, one shared geometry per model), moves the traffic along the country roads, and
 // keeps the sea's vessels (planSea) around the player, squid boats lit at night. Pack not in yet: the item is left to
 // the layer's plain shapes and the tile is built again once the pack lands (onPack).
-import { InstancedMesh, Matrix4, Quaternion, Vector3, Group, MeshLambertMaterial, MeshBasicMaterial, InstancedBufferAttribute, SphereGeometry, PlaneGeometry, ShaderMaterial, AdditiveBlending } from "../../vendor/three/three.module.js";
-import { getAsset, packOf, loadPack, kitPatch, dress } from "./assets.js";
+import { InstancedMesh, Matrix4, Quaternion, Vector3, Group, MeshLambertMaterial, MeshBasicMaterial, InstancedBufferAttribute, Box3, SphereGeometry, PlaneGeometry, ShaderMaterial, AdditiveBlending } from "../../vendor/three/three.module.js";
+import { getAsset, packOf, later, loadPack, kitPatch, dress, farShapes, shapeName, spread, varyCopies } from "./assets.js";
 import { masked } from "./detail/mask.js";
 import { seeThrough, tallProp } from "./world/materials.js";
 import * as CL from "./countrylife.js";
 import { visualOf } from "../../core/entities.js";
-import { free } from "../../core/util.js";
+import { free, reflectance as hex } from "../../core/util.js";
+import { classOf, trunksOf } from "../../core/rules/solid.js";
+import { bodyDiscs } from "./world/place.js";
+import { behind } from "./world/behind.js";
 
 function gone() { free(this.array); this.array = null; } // (an array once uploaded: core/util.js free)
 const CELL = 6400 / 6; // m: the regional life's LOD cells (a z9 tile is 6.4 km: one level for all of it kept LOD0 trees 3 km off)
@@ -22,7 +25,6 @@ export function createLifeDraw(o) {
   const ready = new Set(); // models whose pack is in
   const geoOf = (model) => ready.has(model) || (getAsset(model) && ready.add(model));
   // a mesh's own geometry over the kit's buffers with its instances' paints (the catalog's: countrylife paintOf)
-  const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255);
   const month = () => new Date(o.nowMs() + 7 * 3.6e6).getUTCMonth() + 1;
   const painted = (model, ids, cap = ids.length) => {
     const a = getAsset(model), n = Math.max(1, cap), A = new Float32Array(3 * n).fill(1), B = new Float32Array(3 * n).fill(1), m = month();
@@ -42,12 +44,12 @@ export function createLifeDraw(o) {
     for (const it of plan.items) {
       if (!free(it.x, -it.y)) continue;
       if (!geoOf(it.model)) { const p = packOf(it.model); if (p) need.add(p); continue; }
-      const c = it.cat === "road" ? "road" : `${Math.floor(it.x / CELL)},${Math.floor(it.y / CELL)}`, gk = `${it.model}|${c}`; // (a model's instances per cell: their level follows the camera cell by cell)
+      const c = it.cat === "road" ? "road" : `${Math.floor(it.x / CELL)},${Math.floor(it.y / CELL)}`, gk = `${shapeName(it.model, it.x, it.y)}|${c}`; // (a model's instances per cell: their level follows the camera cell by cell)
       if (!groups.has(gk)) groups.set(gk, []);
       groups.get(gk).push(it);
       if (it.house != null) skipHouse.add(it.house);
     }
-    if (need.size) Promise.all([...need].map(loadPack)).then(() => o.onPack(key));
+    if (need.size) Promise.all([...need].map(later)).then(() => o.onPack(key));
     if (groups.size) {
       const km = kitMat(); mats.push(km);
       for (const [gk, list] of groups) {
@@ -55,15 +57,24 @@ export function createLifeDraw(o) {
         { dress(im); if (im.geometry.attributes.wind && tallProp(im.geometry)) im.material = seeThrough(im.material); if (!mats.includes(im.material)) mats.push(im.material); } // (a plant: its wind / leaf-card variant fades with the tile, a tree out of the sightline too)
         im.castShadow = list.length < 400;
         list.forEach((it, i) => {
-          im.setMatrixAt(i, tM.compose(tP.set(it.x, it.z, it.y), tQ.setFromAxisAngle(UP, it.yaw), tS.set(it.s[0], it.s[1], it.s[2])));
+          tM.compose(tP.set(it.x, it.z, it.y), tQ.setFromAxisAngle(UP, it.yaw), tS.set(it.s[0], it.s[1], it.s[2])); if (it.lean) CL.shear(tM.elements, ...it.lean);
+          im.setMatrixAt(i, tM);
           if (it.cat === "road") movers.push({ im, i, it, v: 6 + 8 * ((i * 0.618) % 1) });
         });
-        im.computeBoundingSphere(); g.add(im); im.userData.model = model;
-        if (!cells.has(c)) { const [i, j] = c === "road" ? [0, 0] : c.split(",").map(Number); cells.set(c, { kit: [], lv: -1, x0: x0 + (i * CELL) / M, y0: y0 + (j * CELL) / M, side: (c === "road" ? 6400 : CELL) / M }); } // (the traffic moves: its cell is the tile)
-        cells.get(c).kit.push(im); // (stream.js relevels each cell by its distance: assets.js relevel)
-        im.geometry.attributes.paintA.onUpload(gone); im.geometry.attributes.paintB.onUpload(gone); // (painted once: on the GPU only)
-        if (!list.some((it) => it.cat === "road")) im.instanceMatrix.onUpload(gone); // (the traffic's move each frame)
+        if (c !== "road") varyCopies(im, model);
+        im.computeBoundingSphere(); im.userData.model = model;
+        if (!cells.has(c)) { const [i, j] = c === "road" ? [0, 0] : c.split(",").map(Number); cells.set(c, { road: c === "road", kit: [], lv: -1, x0: x0 + (i * CELL) / M, y0: y0 + (j * CELL) / M, side: (c === "road" ? 6400 : CELL) / M, g: new Group(), box: new Box3() }), g.add(cells.get(c).g); } // (the traffic moves: its cell is the tile)
+        cells.get(c).kit.push(im); cells.get(c).g.add(im); if (c !== "road") { im.computeBoundingBox(); cells.get(c).box.union(im.boundingBox); } // (stream.js relevels each cell by its distance: assets.js relevel)
       }
+      for (const { kit, g } of cells.values()) { // (a species' shapes past the first ring: one draw, assets.js farShapes)
+        const kinds = new Map(); for (const im of kit) { const s = im.userData.model.replace(/_s\d$/, ""); if (/^(tree|palm)_/.test(s)) (kinds.get(s) || kinds.set(s, []).get(s)).push(im); }
+        for (const L of kinds.values()) { const far = farShapes(L); if (!far) continue; dress(far); far.material = L[0].material; far.userData.model = far.geometry.name; varyCopies(far, far.geometry.name); far.computeBoundingSphere(); g.add(far); kit.push(far); }
+      }
+      for (const { road, kit } of cells.values()) for (const im of kit) if (road || !spread(im)) {
+        for (const k of ["paintA", "paintB"]) im.geometry.attributes[k]?.onUpload(gone); // (painted once: on the GPU only)
+        if (!road) im.instanceMatrix.onUpload(gone); // (the traffic's move each frame)
+      }
+      for (const c of cells.values()) if (!c.road && !c.box.isEmpty()) c.behind = behind(g, c.g, c.box, o.eye, o.low);
       o.stats.life += plan.items.length;
     }
     return { skipHouse, zone: need.size ? null : [(near[0] - x0) * M, (near[1] - y0) * M, lifeR], movers, mats, cells: [...cells.values()] };
@@ -108,14 +119,14 @@ export function createLifeDraw(o) {
   poolM.userData.look = false;
   const glows = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolM, 64);
   lamps.count = glows.count = 0; lamps.frustumCulled = glows.frustumCulled = false; seaG.add(lamps, glows); o.root.add(seaG);
-  let seaAt = 0;
+  let seaAt = 0, afloat = [];
   function sea(mx, my, tn, how) {
     if (tn - seaAt < 0.25) return;
     seaAt = tn;
     // hulls within range; at night the lit squid boats far out too (their lamps on the horizon, no hull drawn)
     const ms = o.nowMs(), hr = ((ms / 3.6e6 + 7) % 24 + 24) % 24, night = hr >= 18 || hr < 5, R0 = 40;
     const list = how === "air" ? [] : CL.planSea(env, mx, my, ms, { waterAt: night ? (x, y) => (Math.abs(x - mx) > R0 || Math.abs(y - my) > R0 ? true : o.waterAt(x, y)) : o.waterAt, range: night ? 100 : R0 }), used = new Map(), F = o.frame(), base = o.base();
-    let nl = 0, ng = 0;
+    let nl = 0, ng = 0; afloat = [];
     const glow = (X, Y, r) => { if (ng < 64) glows.setMatrixAt(ng++, tM.compose(tP.set(X, -base + 0.15, -Y), tQ.identity(), tS.set(r, 1, r))); };
     for (const v of list) {
       if (Math.abs(v.mx - mx) > R0 || Math.abs(v.my - my) > R0) { // (far: its light only)
@@ -138,7 +149,7 @@ export function createLifeDraw(o) {
       pool.setMatrixAt(n, tM.compose(tP.set(X, -base, -Y), tQ.setFromAxisAngle(UP, v.yaw), tS.setScalar(1)));
       const pt = CL.paintOf(v.id, CL.hash(Math.round(v.mx * 7), Math.round(v.my * 7), 5, 0), 1), ga = pool.geometry.attributes;
       if (pt && ga.paintA.count > n) { ga.paintA.setXYZ(n, ...hex(pt[0])); ga.paintB.setXYZ(n, ...hex(pt[1])); ga.paintA.needsUpdate = ga.paintB.needsUpdate = true; }
-      used.set(pool, n + 1);
+      used.set(pool, n + 1); { const a = getAsset(v.model)?.geometry; if (a) { if (!a.boundingBox) a.computeBoundingBox(); const b = a.boundingBox; afloat.push({ X, Y, h: Math.atan2(-Math.cos(v.yaw), Math.sin(v.yaw)), L: b.max.z - b.min.z, W: b.max.x - b.min.x, H: b.max.y }); } }
       if (v.light) { // a row of bulbs along the hull, ~3.5 m up (squid boats hang 20–40 lamps on lines above the deck)
         const ca = Math.sin(v.yaw), sa = Math.cos(v.yaw);
         for (let b = 0; b < 6 && nl < 64 * 6; b++) { const u = (b - 2.5) * 1.6; lamps.setMatrixAt(nl++, tM.compose(tP.set(X + ca * u, -base + 3.5, -Y + sa * u), tQ.identity(), tS.setScalar(0.32))); }
@@ -154,22 +165,36 @@ export function createLifeDraw(o) {
     lamps.geometry.dispose(); lamps.material.dispose(); glows.geometry.dispose(); poolM.dispose(); seaMat.dispose();
     ready.clear(); // (the kit's buffers are the asset cache's)
   }
-  /** The street tiles' trees as kit trees: [[x, y, id?…]] (id: a mapped species) → [{geo, list}], rest, mat. */
-  function streetTrees(list, F) {
+  /** The street tiles' trees as kit trees: [[x, y, id?…]] (id: a mapped species) → [{geo, list}], rest, mat; wait: a promise while a model's pack is on its way.
+   *  last: no more waiting: a tree without its model takes one that is in, near by the plain shape showed as a green ball. */
+  function streetTrees(list, F, last = false) {
     const by = new Map(), rest = [], need = new Set();
     for (const it of list) {
       const [x, y, given] = it;
       const mx = F.x + x / M, my = F.y - y / M, id = given || CL.treeAt(env, mx, my, CL.hash(Math.round(x), Math.round(y), 91, 0), { ms: o.nowMs() });
-      const model = id && visualOf(id)?.model, g = model && geoOf(model);
+      const kind = id && visualOf(id)?.model, model = kind && shapeName(kind, x, -y), g = model && geoOf(model);
       if (!g) { rest.push(it); if (model && packOf(model)) need.add(packOf(model)); continue; }
       if (!by.has(model)) by.set(model, { list: [], ids: [] });
       by.get(model).list.push([x, y]); by.get(model).ids.push([id, CL.hash(Math.round(x), Math.round(y), 5, 0)]);
     }
-    need.forEach((p) => loadPack(p));
+    const wait = need.size ? Promise.all([...need].map((p) => loadPack(p))) : null, have = [...by.keys()]; if (wait && !last) return { wait };
+    if (have.length) for (const [x, y] of rest.splice(0)) { const q = by.get(have[Math.floor(CL.hash(Math.round(x), Math.round(y), 17, 0) * have.length)]); q.list.push([x, y]); q.ids.push([q.ids[0][0], CL.hash(Math.round(x), Math.round(y), 5, 0)]); }
     let mat = null;
     if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; } // (not masked: these are the street tile's own)
-    return { groups: [...by].map(([model, q]) => ({ geo: painted(model, q.ids), list: q.list })), rest, mat };
+    return { groups: [...by].map(([model, q]) => ({ geo: painted(model, q.ids), list: q.list, seat: CL.leans(q.ids[0][0]) ? (e, sf, x, y, s) => seat(q.ids[0][0], model, e, sf, x, y, s) : null })), rest, mat, wait };
   }
+  /** The ground a kit model takes, as discs [x, z, r] of its own: a body its box, a tree or a stand its trunks (its wood
+   *  cut at 0.7 m), a plant none (core/rules/solid.js). */
+  const feet = new Map();
+  function feetOf(model, id) {
+    if (feet.has(model)) return feet.get(model); const c = classOf(id), g = ready.has(model) && getAsset(model)?.geometry; if (!g) return []; let out = [];
+    if (c === "trunk") {
+      const w = g.attributes.wind; out = trunksOf(g.attributes.position, g.index, (i) => !w || w.getY(i) < 0.01).map(([x, z, r]) => [x, z, Math.max(0.08, r)]); if (!out.length && id.startsWith("flora.tree.")) out = [[0, 0, 0.25]]; // (wood: assets.js raise)
+    } else if (["animal", "thing", "landmark", "vehicle", "vessel", "building"].includes(c)) { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; out = bodyDiscs((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, 0, b.max.z - b.min.z, b.max.x - b.min.x); }
+    feet.set(model, out); return out;
+  }
+  /** Sets a matrix's height at (x, y north) on the ground sf, and its lean (countrylife.js seat). */
+  const seat = (id, model, e, sf, x, y, s) => { const k = env.kit[model]?.size || [2, 2, 2], [z, gx, gy] = CL.seat(sf, id, x, y, (Math.hypot(k[0], k[2]) / 2) * s); e[13] = z; if (gx || gy) CL.shear(e, gx, -gy); };
   /** A street tile's life slots (detail/tiles.js LIFE: a Float32Array of x, y, cls, k, r per slot, frame metres) as the region's kinds →
    *  {groups: [{geo, list: [[x, y, yaw, s]]}], mat} (a model not in yet: its pack starts loading, the slot stays empty). */
   function streetLife(slots, F) {
@@ -177,47 +202,13 @@ export function createLifeDraw(o) {
     for (let i = 0; i + 4 < (slots?.length || 0); i += 5) {
       const x = slots[i], y = slots[i + 1], c = slots[i + 2], k = slots[i + 3], r = slots[i + 4];
       const mx = F.x + x / M, my = F.y - y / M, q = CL.slotAt(env, mx, my, c, k, r, { ms, elev: o.elevAt?.(mx, my) ?? 0 }), g = q && geoOf(q.model);
-      if (!g) { if (q && packOf(q.model)) loadPack(packOf(q.model)); continue; }
-      if (!by.has(q.model)) by.set(q.model, { list: [], ids: [] });
+      if (!g) { if (q && packOf(q.model)) later(packOf(q.model)); continue; }
+      if (!by.has(q.model)) by.set(q.model, { list: [], ids: [], feet: feetOf(q.model, q.id), cls: classOf(q.id) });
       by.get(q.model).list.push([x, y, CL.hash(Math.round(x), Math.round(y), k, 99) * 6.283, q.s]); by.get(q.model).ids.push([q.id, CL.hash(Math.round(x), Math.round(y), 5, 0)]);
     }
     let mat = null;
     if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; }
-    return { groups: [...by].map(([model, q]) => ({ geo: painted(model, q.ids), list: q.list })), mat };
+    return { groups: [...by].map(([model, q]) => ({ geo: painted(model, q.ids), list: q.list, feet: q.feet, cls: q.cls, seat: (e, sf, x, y, s) => seat(q.ids[0][0], model, e, sf, x, y, s) })), mat };
   }
-  /** A street tile's houses as the region's (rows [h_dm, src, x0, y0, …] frame metres; gr(x, y) its ground): in a
-   *  rural or peri-urban tile (under DENSE footprints a km²), a low small footprint (≤ 300 m², ≤ 12 m) takes the
-   *  regional archetype (countrylife houseAt, the country layer's choice), turned along its longest wall and scaled
-   *  to fit inside it; the rest, and any too small for its model, stay the extruded footprints. → {groups, rest, mat}. */
-  const DENSE = 1400;
-  function streetHouses(rows, F, gr, half) {
-    const rest = [], by = new Map();
-    if (rows.length / ((2 * half) / 1000) ** 2 > DENSE) return { groups: [], rest: rows, mat: null };
-    for (const row of rows) {
-      const n = (row.length - 2) >> 1;
-      let A = 0, cx = 0, cy = 0, best = 0, ux = 1, uy = 0;
-      for (let i = 0; i < n; i++) {
-        const ax = row[2 + 2 * i], ay = row[3 + 2 * i], bx = row[2 + 2 * ((i + 1) % n)], by_ = row[3 + 2 * ((i + 1) % n)], L = Math.hypot(bx - ax, by_ - ay);
-        A += ax * by_ - bx * ay; cx += ax; cy += ay;
-        if (L > best) { best = L; ux = (bx - ax) / L; uy = (by_ - ay) / L; }
-      }
-      A = Math.abs(A) / 2; cx /= n; cy /= n;
-      if (n < 3 || A > 300 || (row[0] || 0) > 120) { rest.push(row); continue; }
-      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity, low = Infinity; // extents along / across the longest wall
-      for (let i = 0; i < n; i++) { const dx = row[2 + 2 * i] - cx, dy = row[3 + 2 * i] - cy, u = dx * ux + dy * uy, v = -dx * uy + dy * ux; a0 = Math.min(a0, u); a1 = Math.max(a1, u); b0 = Math.min(b0, v); b1 = Math.max(b1, v); low = Math.min(low, gr(row[2 + 2 * i], row[3 + 2 * i])); }
-      const mx = F.x + cx / M, my = F.y - cy / M, id = CL.houseAt(env, mx, my, o.elevAt?.(mx, my) ?? 0, CL.hash(Math.round(cx), Math.round(cy), 7, 1));
-      const model = id && visualOf(id)?.model, sz = model && env.kit[model]?.size;
-      if (!sz || !geoOf(model)) { if (model && packOf(model)) loadPack(packOf(model)); rest.push(row); continue; }
-      const along = Math.max(sz[0], sz[2]), across = Math.min(sz[0], sz[2]), sc = Math.min(1.15, (a1 - a0) / along, (b1 - b0) / across);
-      if (sc < 0.55) { rest.push(row); continue; }
-      const mid = [(a0 + a1) / 2, (b0 + b1) / 2], px = cx + mid[0] * ux - mid[1] * uy, py = cy + mid[0] * uy + mid[1] * ux;
-      const yaw = Math.atan2(ux, -uy) + (sz[0] >= sz[2] ? Math.PI / 2 : 0); // (three yaw: the model's long side along the wall; y north → three −z)
-      if (!by.has(model)) by.set(model, { list: [], ids: [] });
-      by.get(model).list.push([px, py, low, yaw, sc]); by.get(model).ids.push([id, CL.hash(Math.round(cx), Math.round(cy), 5, 0)]);
-    }
-    let mat = null;
-    if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; }
-    return { groups: [...by].map(([model, q]) => ({ geo: painted(model, q.ids), list: q.list })), rest, mat };
-  }
-  return { tile, move, sea, dispose, lifeR, streetTrees, streetLife, streetHouses };
+  return { tile, move, sea, dispose, lifeR, streetTrees, streetLife, get afloat() { return afloat; } };
 }

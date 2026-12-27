@@ -32,7 +32,7 @@
 import { hash01 } from "../../hex.js";
 import { lodFor, atLeast } from "./lod.js";
 import { bucketPx, deviceScale, getSprite, drawSprite } from "./sprites.js";
-import { seaField, blitField } from "./base.js";
+import { seaField, blitSea } from "./base.js";
 
 export const WATER_OCEAN = 1, WATER_COAST = 2, WATER_LAKE = 3;
 
@@ -63,7 +63,7 @@ export function drawWater(ctx, vp, w, cells, opts = {}) {
  *  colour differs from a sea neighbour spreads its own colour over its edges with a soft radial falloff. */
 function blendWaterTiles(ctx, w, cells, Rpx, vp) {
   const F = vp?.x1 != null && seaField(w); // (at every zoom: at the national one the shelf's hex steps read as a staircase)
-  if (F) { ctx.save(); blitField(ctx, F, vp); ctx.restore(); return true; }
+  if (F) { ctx.save(); blitSea(ctx, F, vp); ctx.restore(); return true; }
   if (Rpx < 6 || !w.rgb) return false;
   const { grid, water, rgb } = w;
   const R = grid.R, r1 = R * 1.25;
@@ -703,6 +703,8 @@ export function drawShore(ctx, w, cells, opts = {}) {
     let P = null, cur = -1, on = false;
     for (let q = 0; q < L.x.length; q++) {
       const x = L.x[q], y = L.y[q];
+      // (across a river's mouth or a bay's, mapped water 40 m inside it too: no shore there)
+      if (on && w.shoreWater) { const mx = (x + L.x[q - 1]) / 2 - L.nx[q] * 0.2, my = (y + L.y[q - 1]) / 2 - L.ny[q] * 0.2; if (w.shoreWater(mx, my)) { on = false; P = null; cur = -1; } }
       if (view && (x < view[0] - padV || x > view[2] + padV || y < view[1] - padV || y > view[3] + padV)) { on = false; P = null; cur = -1; continue; }
       const kd = L.kinds[q] === 255 ? COAST.SAND : L.kinds[q];
       if (on) sea2.lineTo(x, y); else { sea2.moveTo(x, y); on = true; n2++; }
@@ -972,12 +974,15 @@ export function surfArcs(w) {
   const hit = G.arcsBy.get(coast);
   if (hit && hit.kinds === kinds) return hit.arcs;
   const band = coast ? w.coastCells : null, grid = w.grid;
+  // (the band's own hexes and the ones next to them: the grid's shore wanders a hex out to sea from the coast, and its surf
+  // broke in lines across the bays)
+  const inBand = (c) => c >= 0 && (!!band[c] || [0, 1, 2, 3, 4, 5].some((d) => { const j = grid.neighbour(c, d); return j >= 0 && !!band[j]; }));
   const X = [], Y = [], NX = [], NY = [], PH = [], start = [], len = [], group = [], bbox = [];
   let g = 0;
   for (const L of band ? G.loops.concat(coast) : G.loops) {
     const m = L.x.length, ka = L.kinds || kinds?.get(L), own = !L.kinds;
     // (lake shore, grid edge, calm shore: no surf; a grid loop's points in the OSM coast's band: that coast's instead)
-    const ok = (q) => !L.at[q] && !(ka && CALM.has(ka[q])) && !(own && band && band[grid.cellAt(L.x[q], L.y[q])]);
+    const ok = (q) => !L.at[q] && !(ka && CALM.has(ka[q])) && !(own && band && inBand(grid.cellAt(L.x[q], L.y[q])));
     let q = 0;
     while (q < m) {
       if (!ok(q)) { q++; continue; }
@@ -1176,7 +1181,8 @@ function ribbon(P, p, halfWidth) {
  *  ribbon (its widest measured water, else its class width at s), within pad map units? (Vessels go only there: core/rules
  *  vesselOnWater; the 2D probe asks the same.) */
 export function waterDrawnAt(w, x, y, s, pad = 0) {
-  return !landAt(w, x, y) || riverHalfWidthAt(w, x, y, s, pad) > 0;
+  const true_ = landAt(w, x, y) ? w.shoreWater?.(x, y) : true; // (where the mapped shorelines are drawn, they say: ext/world; undefined elsewhere)
+  return true_ ?? riverHalfWidthAt(w, x, y, s, pad) > 0;
 }
 /** The half width (map units) of the drawn river ribbon (x, y) is on within pad, the widest there; 0 off every river. */
 const RIX_G = 8, RIX_PAD = 3; // (the index's cell and the reach it covers round each river's box, map units)
@@ -1271,7 +1277,7 @@ export function riverBank(w, s, pad = 0) {
   };
 }
 
-export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
+export function drawRivers(ctx, w, { s, Rpx, lod, lens = false, clip = null }) {
   const R = w.grid?.R ?? (Rpx && s ? Rpx / s : 25);
   Rpx = Rpx ?? R * s;
   lod = lod ?? lodFor(Rpx);
@@ -1280,6 +1286,7 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
     const q = pendingShore;
     drawShore(ctx, w, q.cells, { ...q.opts, s, Rpx, lod, lens });
   }
+  clip?.(); // (the rivers' own, not the shore's)
   const rivers = prepRivers(w);
   const view = visibleRect(ctx);
   ctx.lineJoin = "round";
@@ -1306,15 +1313,17 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
   const showCentre = atLeast(lod, "mid");
   // (widths: ribbonWidth)
   const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000;
+  // (where the water's true areas are drawn already, ext/world, a ribbon only fills the stretches with none)
+  const real = !!view && !!w.shoresIn?.(view);
   for (const rv of rivers) {
-    const { Wm, hwPx, hw } = ribbonWidth(rv, s, Rpx, mPerUnit);
+    const { Wm, hwPx: px, hw: wide } = ribbonWidth(rv, s, Rpx, mPerUnit), hid = (f) => (real && rv.wm ? (k) => (rv.wm[k] > 0 ? 0 : f(k)) : f), hwPx = hid(px), hw = hid(wide);
     if (!visible(rv, (Wm * 2) / s + (rv.wm ? 8 : 0))) continue;
     const body = new Path2D(), bank = new Path2D();
     ribbon(body, rv.pts, hw);
-    ribbon(bank, rv.pts, (k) => hw(k) + (hwPx(k) * 0.25 + 0.75) / s);
+    ribbon(bank, rv.pts, (k) => (hwPx(k) ? hw(k) + (hwPx(k) * 0.25 + 0.75) / s : 0));
     bodies.push(body);
     banks.push(bank);
-    if (showCentre && Wm >= 2.2) {
+    if (showCentre && !real && Wm >= 2.2) {
       // The centre line starts some way down, where the river has some width.
       const p = rv.pts;
       let started = false;

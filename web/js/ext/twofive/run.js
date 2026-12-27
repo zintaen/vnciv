@@ -10,6 +10,7 @@
 // three.js and the models load the first time a figure with a model is asked for; meanwhile, and on a device without
 // WebGL 2, a software renderer or one too slow for it (and with ?twofive=0), the figures are drawn from sprites baked
 // from the same models (tools/twofive_bake.py), else their old stickers.
+import { createStep } from "./step.js";
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
 import { azimuthAt, unitsPerM, localOf, OBLIQUE } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
@@ -50,7 +51,8 @@ export function start(app) {
     why = weak();
     if (why) return;
     loading = import("./layer.js").then((m) => {
-      try { L = m.createLayer({ shadows: true }); } catch (e) { why = "WebGL failed"; console.info("twofive: sprites,", e.message); }
+      try { L = m.createLayer({ shadows: true, strong: !!step }); // (strong: the street is built in it too)
+      } catch (e) { why = "WebGL failed"; console.info("twofive: sprites,", e.message); }
       L?.canvas.addEventListener("webglcontextlost", () => { L = null; loading = null; ready = null; }); // (asked again next frame)
       L?.ready.then(() => app.requestDraw?.());
       app.requestDraw?.();
@@ -159,7 +161,7 @@ export function start(app) {
   // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
   // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m,
   // carrier px, width m, length m, unit ("true": at true size, off the law), height m].
-  const lawAt = (r) => worldLaw(BOOST.m * symbolPxPerM(r), r, (app.atlas25d?.stats?.q || 0) / OBLIQUE); // (the law's band fade is already the fastest core/rules scaleContinuity allows; in the 2.5D world eased to true size, core/scale.js worldLaw)
+  const lawAt = (r) => worldLaw(BOOST.m * symbolPxPerM(r), r, Math.max((app.atlas25d?.stats?.q || 0) / OBLIQUE, (app.atlas25d?.stats?.alpha || 0) / 2)); /* (its houses stand before it tilts: true size with them) */ // (the law's band fade is already the fastest core/rules scaleContinuity allows; in the 2.5D world eased to true size, core/scale.js worldLaw)
   const lawPx = () => lawAt((app.w?.grid?.R ?? 25) * app.cam.scale);
   // a figure's css px per model metre: the law (an upright thing at most UPRIGHT_MAX_M tall on it, core/scale.js
   // uprightFit), fitted to its carrier when it has one (core/scale.js carrierFit: its width, the model's size[0], at
@@ -359,7 +361,7 @@ export function start(app) {
     draw(ctx) {
       if (!frame.on || !L) return;
       const r = L.end();
-      Object.assign(stats, r);
+      Object.assign(stats, r); if (r.wait) app.requestDraw?.();
       if (!r.drawn) return;
       const t0 = performance.now();
       ctx.save();
@@ -410,10 +412,31 @@ export function start(app) {
   // (./street.js; a view only, the player is never moved). Wheel, keys and pinch all zoom through the camera: an
   // attempt beyond maxScale worth OVER × in OVER_MS starts it at the zoom's anchor. The zoom is the opener: no button.
   const OVER = Math.log(1.8), OVER_MS = 1200, EDGE_M = 250;
-  let street = null, opening = false, over = 0, overT = 0;
+  let street = null, opening = false, over = 0, overT = 0, turnT = -1e9, turnAtEnd = false;
   const cam0 = app.cam;
+  // ?seamless=1 (off by default until it is complete, docs/DECISIONS.md): one step past the last level instead (./step.js)
+  const step = new URLSearchParams(location.search).get("seamless") === "1" ? createStep() : null;
+  const FAR = 600; // map units: 120 km
+  // the nearest scene lends its session, wherever in the country the place is (game/farcity.js lays the city view round it)
+  const inFar = () => { let id, min = FAR; for (const sc of S?.scenes.values() ?? []) { const d = Math.hypot((sc.box[0] + sc.box[2]) / 2 - cam0.x, (sc.box[1] + sc.box[3]) / 2 - cam0.y); if (d < min) { min = d; id = sc.id; } } return id; };
+  const seam = step && !why ? import("./seam.js").then((m) => m.createSeam(app, { layer: () => L, hold: (on) => hold("seam", on), release, toward: () => inFar() ? [0, inFar()] : [...(S?.scenes.values() ?? [])].map((sc) => [Math.max(sc.box[0] - cam0.x, cam0.x - sc.box[2], sc.box[1] - cam0.y, cam0.y - sc.box[3]) * cam0.scale, sc.id]).sort((a, b) => a[0] - b[0])[0], at() {
+    const { x: mx, y: my } = cam0, sc = [...(S?.scenes.values() ?? [])].find(({ box: b }) => mx > b[0] && mx < b[2] && my > b[1] && my < b[3]);
+    if (!S?.scenes.size) return undefined; // (the list of cities is on its way)
+    if (!sc) return inFar() ? { id: inFar() } : null;
+    if (sc.state !== 2 || !sc.art) return undefined;
+    const [x, y] = localOf(sc.art.aff, mx, my), half = sc.doc?.half_m ?? 1500;
+    return Math.max(Math.abs(x), Math.abs(y)) > half - EDGE_M && !inFar() ? null : { id: sc.id, x, y };
+  } })).then((s) => { app.seam = s; if (app.seamWish) s.wish(...app.seamWish); }).catch((e) => console.warn("seamless zoom", e)) : null;
+  void seam;
   function overzoom(sx, sy, f) {
-    if (street || opening || why || !L || !ready || !S || f <= 1.0001 || cam0.scale < cam0.maxScale * 0.98) return;
+    // (the wheel's own time: on a held-up page two notches of one turn arrive far apart and would pass for a new step)
+    // (a turn of the wheel or of two fingers that began farther out ends at the map's last level: its swing opened the street)
+    const at = window.event?.timeStamp || performance.now(), a25 = app.atlas25d;
+    const end = cam0.scale >= Math.max(cam0.maxScale, a25 && !a25.stats.why ? a25.limit : 0) * 0.98; // (at 40 the 2.5D world still loads: not the end)
+    if (step) { if (step.feed(at, f, end)) { stats.step = { x: sx, y: sy, n: (stats.step?.n || 0) + 1 }; app.seam?.go(sx, sy); } return; }
+    if (at - turnT > 300) turnAtEnd = end;
+    turnT = at;
+    if (street || opening || why || !L || !ready || !S || f <= 1.0001 || !end || !turnAtEnd) return;
     const tn = performance.now();
     if (tn - overT > OVER_MS) over = 0;
     overT = tn; over += Math.log(f);

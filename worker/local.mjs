@@ -40,7 +40,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { default: worker } = await import("./index.js");
   const up = process.argv[3];
   const relay = { fetch: (req) => { const u = new URL(req.url), r = req.headers.get("Range"); return fetch(new URL(u.pathname.slice(1) + u.search, up), { headers: r ? { Range: r } : {} }); } };
-  const env = { DB: d1(), PIN_PEPPER: randomBytes(32).toString("hex"), ASSETS: up ? relay : ASSETS };
+  const env = { ONLINE: "1", DB: d1(), PIN_PEPPER: randomBytes(32).toString("hex"), ASSETS: up ? relay : ASSETS };
   const port = +(process.argv[2] || 8781);
   createServer(async (req, res) => {
     const chunks = [];

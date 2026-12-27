@@ -3,6 +3,7 @@
 import { MeshLambertMaterial, Mesh } from "../../../vendor/three/three.module.js";
 import { masked } from "../detail/mask.js";
 import { register } from "../registry.js";
+import { mirror } from "../look/sky.js";
 
 const LINE = { 1: ["#4a4c50", (a) => [14, 10, 8][a] || 8, 0.6], 2: ["#8a7f74", () => 4.5, 0.6], 3: ["#3f8ea6", (a) => a || 20, 0.3], 4: ["#4f97ad", () => 6, 0.3] };
 
@@ -23,7 +24,7 @@ register("tile", {
     }
     for (const [k, list] of Object.entries(byKind)) {
       const m = new MeshLambertMaterial({ color: LINE[k][0], transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-      if (+k === 1 || +k >= 3) masked(m, "frag"); // (C14: the street tiles draw the roads, rivers and canals where they are)
+      if (+k === 1 || +k >= 3) masked(m, "frag"); if (+k >= 3) mirror(m); // (C14: the street tiles draw the roads, rivers and canals where they are)
       if (+k === 1) { // R2(c): smooth aerial fade beyond ~650–1450 m in perspective 3D so distant road strips do not alias into dark dashes
         m.userData.fadeAlpha = true;
         m.userData.gm = { ...m.userData.gm, roadFade: true };

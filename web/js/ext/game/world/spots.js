@@ -1,5 +1,8 @@
 // Where the street-name plates and QCVN 41 sign posts stand (pure: no DOM, no three.js; the street tiles' worker runs it
 // too: detail/tiles.js plan). Split out of world/signs.js, which draws them; see its header for the rules.
+import { aside } from "../../../core/streetplan.js";
+import { ROAD, plateOf, signDoc, signOf } from "../../../core/signs.js";
+import { POST_R, rootedKey } from "./place.js";
 const KERB = 1.15; // m past the carriageway's edge (keeps plate/sign well inside sidewalk, never on asphalt)
 export const deg = Math.PI / 180;
 /** three.js yaw of a +z-facing model whose front looks along map direction (nx, ny) (x east, y north). */
@@ -18,35 +21,23 @@ export function isRealJunction(core, nodeIdx) {
   return false;
 }
 
-/** The kit model of a sign (QCVN 41 group, core/roads.js signInfo) or null (not drawn: supplementary plates,
- *  expressway guide boards, codes the kit has no model for). */
-export function signModel(s) {
-  if (s.code === "P.102") return "sign_noentry";
-  if (s.code === "R.122") return "sign_prohibit"; // (Dừng lại: the red octagon drawn on its face, signFace)
-  return {
-    prohibition: "sign_prohibit",
-    "end of prohibition": "sign_prohibit",
-    warning: "sign_warn",
-    mandatory: "sign_mandatory",
-    guide: "sign_indicate",
-  }[s.group] || null;
+/** What stands on one post, in the order of Article 18 (prohibition, mandatory, warning, guide), at most three with their plates. */
+export const onPost = (codes) => codes.map((c, i) => [c, i]).sort(([[a], i], [[b], j]) => RANK(a) - RANK(b) || i - j).map(([c]) => c);
+const RANK = (c) => ["P", "DP", "R", "W", "I", "IE"].indexOf(c.split(".")[0]) + 1 || 9;
+/** The code as the table writes it, or null: what it does not hold is counted as missing and never drawn as another sign.
+ *  A pedestrian crossing noted without its letter takes the walker who heads for the carriageway (p. 152): left of the road
+ *  the figure walks to the viewer's right. The chevrons of figure 34 (page 73): black on yellow is IE.469's plate, white on red H.34b. */
+export const codeOf = (code, left = false) => { const c = code === "I.423" ? (left ? "I.423a" : "I.423b") : code === "H.34a:left" ? "IE.469b" : code === "H.34a:right" ? "IE.469a" : code === "H.34b:right" ? "H.34b1" : code === "H.34b:left" ? "H.34b2" : code; return !signDoc() || signOf(c)?.w ? c : null; };
+/** The road's type for a sign's size: expressway, street in a town (houses round it), open road or narrow road. */
+export function roadType(sp, x, y, cls) {
+  if (cls === 0) return ROAD.fast;
+  let n = 0; for (let i = 0; i < 12 && n < 3; i++) { const a = (i * Math.PI) / 6, r = i % 2 ? 16 : 32; if (sp.hit(x + r * Math.cos(a), y + r * Math.sin(a), 3)) n++; }
+  return n > 2 ? ROAD.town : cls >= 5 ? ROAD.narrow : ROAD.open; // ponytail: houses within 32 m stand for the built-up area; its own signs (R.420) once they are mapped
 }
-
-/**
- * What is drawn on a sign_prohibit's face (`plates.face` slot): speed limit, turn ban, STOP, no stopping/parking,
- * vehicle bans, or end-of-prohibition. Returns null for models without `plates.face` (`sign_noentry`, `sign_warn`,
- * `sign_mandatory`, `sign_indicate`) so `world/signs.js` keeps its face-budget for textured signs & street plates.
- */
-export const signFace = (s) => {
-  if (!s?.code) return null;
-  if (s.code === "P.127" && s.value) return `#v${s.value}`;
-  if (/^P\.12[34]/.test(s.code)) return `#${s.code}`;
-  if (s.code === "R.122") return "#stop";
-  if (s.code === "P.101" || /^P\.10[346]/.test(s.code) || /^P\.13[01]/.test(s.code) || s.code.startsWith("DP.")) {
-    return `#${s.code}${s.value ? `:${s.value}` : ""}`;
-  }
-  return null;
-};
+/** Half the widest plate's width (m) of these codes. */
+export const halfOf = (codes, road) => Math.max(0.35, ...codes.map(([c]) => (plateOf(c, road)?.w || 0) / 2));
+/** How far a post stands off the carriageway: the plate's edge 0.5 to 1.7 m from it (Article 18). */
+export const offsets = (half) => { const lo = half + 0.5; return [Math.max(KERB, lo), Math.max(KERB, lo) + 0.55, lo, lo + 1.1]; };
 
 /** Find the real junction node nearest (x, y) within maxD (m). */
 function nearestJunctionNode(core, x, y, maxD = 10) {
@@ -68,14 +59,14 @@ function nearestJunctionNode(core, x, y, maxD = 10) {
  */
 export function signSpots(core, sp) {
   const out = [];
-  const ok = (x, y) => (
-    sp.clear(x, y) >= 0.50
-    && !sp.hit(x, y, 0.42)
+  const ok = (x, y, half = 0.35) => (
+    (sp.posts || sp.clear)(x, y) >= Math.max(0.5, half + 0.45)
+    && !sp.hit(x, y, Math.max(0.42, half + 0.05))
     && !sp.wet(x, y)
-    && !sp.occ?.hit(x, y, 0.25, (k) => k === "street" || k === "statue", 0.05, true)
+    && !sp.occ?.hit(x, y, Math.max(half + 0.05, POST_R), (k) => rootedKey(k) || k === "heads" || k === "things" || k === "statue" || k === "parked", 0.05, true)
   );
   // Snap centreline point (cx, cy) onto the fitted carriageway when available so post-fit road shifts never land in asphalt.
-  const kerb = (cx, cy, dx, dy, s, fallback, kOffs = [KERB, KERB + 0.5, KERB - 0.4]) => {
+  const kerb = (cx, cy, dx, dy, s, fallback, kOffs = [KERB, KERB + 0.5, KERB - 0.4], half = 0) => {
     const n = sp.road.nearest(cx, cy, 8);
     let ax = cx, ay = cy, hw = fallback;
     if (n && n.d - n.hw < 3.0) {
@@ -88,7 +79,7 @@ export function signSpots(core, sp) {
     }
     for (const k of kOffs) {
       const o = s * (hw + k), x = ax + dy * o, y = ay - dx * o;
-      if (ok(x, y)) return [x, y];
+      if (ok(x, y, half)) return [x, y];
     }
     return null;
   };
@@ -142,12 +133,13 @@ export function signSpots(core, sp) {
   };
 
   for (const s of core.signs || []) {
-    const model = signModel(s);
-    if (!model) continue;
+    const code = codeOf(s.code);
+    if (!code || /^S\./.test(code)) continue; // (an additional plate alone says nothing)
+    const codes = [[code, s.value]], nr = sp.road.nearest(s.x, s.y, 12), road = roadType(sp, s.x, s.y, nr?.row[0]), half = halfOf(codes, road), off = offsets(half);
     let q = null, nx = 0, ny = -1;
     if (s.src === 0) { // an OSM node on the road
-      const n = sp.road.nearest(s.x, s.y, 10);
-      if (!n || n.d - n.hw > 1.5) continue;
+      const n = nr;
+      if (!n || n.d > 10 || n.d - n.hw > 1.5) continue;
       const r = n.row, L = Math.hypot(r[n.i + 2] - r[n.i], r[n.i + 3] - r[n.i + 1]) || 1;
       let dx = (r[n.i + 2] - r[n.i]) / L, dy = (r[n.i + 3] - r[n.i + 1]) / L;
       if (Number.isFinite(s.h) && dx * Math.cos(s.h * deg) + dy * Math.sin(s.h * deg) < 0) {
@@ -155,7 +147,7 @@ export function signSpots(core, sp) {
       }
       const fx = r[n.i] + (r[n.i + 2] - r[n.i]) * n.t, fy = r[n.i + 1] + (r[n.i + 3] - r[n.i + 1]) * n.t;
       for (const back of [0, 2.5, 5.0]) {
-        q = kerb(fx - dx * back, fy - dy * back, dx, dy, 1, n.hw, [KERB, KERB + 0.55, KERB - 0.45]);
+        q = kerb(fx - dx * back, fy - dy * back, dx, dy, 1, n.hw, off, half);
         if (q) break;
       }
       nx = -dx; ny = -dy;
@@ -165,26 +157,34 @@ export function signSpots(core, sp) {
       nx = ban ? dx : -dx; ny = ban ? dy : -dy; // faces oncoming driver (`-travelDir`)
       // Upstream direction along the approach is `(nx, ny)`
       for (const back of [0, 2.5, 5.0]) {
-        q = kerb(cx + nx * back, cy + ny * back, dx, dy, side, 3, [KERB, KERB + 0.55, KERB + 1.0, KERB - 0.45]);
+        q = kerb(cx + nx * back, cy + ny * back, dx, dy, side, 3, off, half);
         if (q) break;
       }
     }
     if (!q) continue;
-    // Deduplicate overlapping sign posts at the same kerb spot; shift distinct signs slightly upstream when clear
-    const hit = nearSign(q[0], q[1], 1.4);
-    if (hit) {
-      if (hit.code === s.code && Math.abs(Math.cos(hit.yaw - yawOf(nx, ny))) > 0.7) continue;
+    const yaw = yawOf(nx, ny), hit = nearSign(q[0], q[1], 2 * half + 0.7);
+    if (hit) { // two signs at one place: on one post when they face the same way (Article 18: up to three), else a step upstream
+      const same = Math.cos(hit.yaw - yaw) > 0.94;
+      if (Math.abs(Math.cos(hit.yaw - yaw)) > 0.7 && hit.codes.some(([c]) => c === code)) continue;
+      if (same && hit.codes.length < 3) { hit.codes = onPost([...hit.codes, ...codes]); hit.src = Math.min(hit.src, s.src); hit.code = hit.codes[0][0]; continue; }
       let shifted = null;
       for (const dShift of [2.2, -2.2, 4.0]) {
         const sx = q[0] + nx * dShift, sy = q[1] + ny * dShift;
-        if (ok(sx, sy) && !nearSign(sx, sy, 1.4)) { shifted = [sx, sy]; break; }
+        if (ok(sx, sy, half) && !nearSign(sx, sy, 2 * half + 0.7)) { shifted = [sx, sy]; break; }
       }
       if (!shifted) continue;
       q = shifted;
     }
-    const spot = { kind: "sign", model, x: q[0], y: q[1], yaw: yawOf(nx, ny), face: signFace(s), code: s.code, hasPost: true, src: s.src };
+    const spot = { kind: "sign", codes, code, road, x: q[0], y: q[1], yaw, hasPost: true, src: s.src, ...(code !== s.code && { derived: s.code }) };
     out.push(spot);
     addSignToGrid(spot);
+  }
+  // a name plate has no mapped place of its own: where a sign or another plate's post stands in it, its post (with all its plates) steps aside
+  const posts = new Map(), near = 2 * POST_R; for (const p of out) if (p.kind === "plate") { const k = `${p.x},${p.y}`; (posts.get(k) || posts.set(k, []).get(k)).push(p); }
+  for (const all of posts.values()) {
+    const [{ x, y }] = all, busy = (u, v) => !!nearSign(u, v, near), free = (u, v) => (ok(u, v, 0.05) ? 1 : -1);
+    if (busy(x, y)) { const q = aside(free, x, y, 0.3, undefined, 3, busy) || aside(free, x, y, 0.3, undefined, 9, busy); if (q) for (const p of all) [p.x, p.y] = q; }
+    addSignToGrid(all[0]);
   }
   return out;
 }

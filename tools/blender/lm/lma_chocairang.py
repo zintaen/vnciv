@@ -125,8 +125,8 @@ def lma_chocairang(A, L):
         add_t(cyl(0.16, 0.16, 4.0, 10), hull_d, "go_lim", M(sx, 2.4, 0), sheet="heritage")
     add_t(box(7.8, 0.45, 0.9), sign_c, "son_thep_frieze", M(0, 4.05, 0), sheet="heritage")
     # Two-tier tiled gate roof
-    add_t(_vn_hip(8.4, 2.6, 1.15, 0.6), tile_r, "ngoi_mui_hai", M(0, 4.55, 0), sheet="heritage")
-    add_t(_vn_hip(5.4, 1.8, 0.95, 0.35), tile_r, "ngoi_mui_hai", M(0, 5.55, 0), sheet="heritage")
+    add_t(_vn_hip(8.4, 2.6, 1.15, 0.6), tile_r, "ngoi_mui_hai", M(0, 4.25, 0), sheet="heritage")
+    add_t(_vn_hip(5.4, 1.8, 0.95, 0.35), tile_r, "ngoi_mui_hai", M(0, 5.2, 0), sheet="heritage")
     for sx in (-3.2, 3.2):
         add(sphere(0.22, 8), lantern, M(sx, 3.4, 0.65))
 

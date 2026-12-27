@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "people2.glb.gz",
-  "bytes": 1330840,
-  "glb_bytes": 2358892,
+  "bytes": 1331863,
+  "glb_bytes": 2362544,
   "assets": [
    "walker_child",
    "walker_child_girl",
@@ -108,16 +108,16 @@
    "pack": "people2",
    "size": [
     0.59,
-    1.56,
-    0.56
+    1.57,
+    0.46
    ],
    "min": [
     -0.267,
     0.0,
-    -0.226
+    -0.174
    ],
-   "verts": 2035,
-   "tris": 1783,
+   "verts": 2107,
+   "tris": 1776,
    "tint": [
     1
    ],
@@ -413,16 +413,16 @@
    "pack": "people2",
    "size": [
     0.57,
-    1.55,
-    0.54
+    1.54,
+    0.46
    ],
    "min": [
-    -0.259,
+    -0.261,
     0.0,
-    -0.228
+    -0.17
    ],
-   "verts": 1982,
-   "tris": 1785,
+   "verts": 2048,
+   "tris": 1788,
    "tint": [],
    "note": "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin",
    "life": {
@@ -514,17 +514,17 @@
   "walker_ede_f": {
    "pack": "people2",
    "size": [
-    0.6,
+    0.58,
     1.59,
-    0.68
+    0.51
    ],
    "min": [
-    -0.29,
+    -0.265,
     0.0,
-    -0.28
+    -0.173
    ],
-   "verts": 2208,
-   "tris": 2287,
+   "verts": 2189,
+   "tris": 2294,
    "tint": [],
    "note": "Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel",
    "life": {
@@ -835,17 +835,17 @@
   "walker_hmong_f": {
    "pack": "people2",
    "size": [
-    0.62,
+    0.6,
     1.57,
-    0.7
+    0.59
    ],
    "min": [
-    -0.308,
+    -0.287,
     0.0,
-    -0.29
+    -0.225
    ],
-   "verts": 1880,
-   "tris": 1781,
+   "verts": 1882,
+   "tris": 1789,
    "tint": [],
    "note": "H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring",
    "life": {
@@ -1003,14 +1003,14 @@
    "size": [
     0.68,
     1.67,
-    0.67
+    0.51
    ],
    "min": [
-    -0.314,
+    -0.313,
     0.0,
-    -0.269
+    -0.159
    ],
-   "verts": 2145,
+   "verts": 2222,
    "tris": 1800,
    "tint": [],
    "note": "nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag",
@@ -1051,16 +1051,16 @@
    "pack": "people2",
    "size": [
     0.62,
-    1.67,
-    0.61
+    1.68,
+    0.44
    ],
    "min": [
     -0.285,
     0.0,
-    -0.236
+    -0.126
    ],
-   "verts": 1999,
-   "tris": 1800,
+   "verts": 1964,
+   "tris": 1799,
    "tint": [],
    "note": "sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl",
    "life": {
@@ -1403,14 +1403,14 @@
    "size": [
     0.59,
     1.56,
-    0.96
+    0.9
    ],
    "min": [
     -0.316,
     -0.0,
-    -0.57
+    -0.515
    ],
-   "verts": 2306,
+   "verts": 2292,
    "tris": 2390,
    "tint": [
     1
@@ -1672,14 +1672,14 @@
    "size": [
     0.53,
     1.56,
-    0.96
+    0.9
    ],
    "min": [
-    -0.26,
+    -0.259,
     -0.0,
-    -0.57
+    -0.515
    ],
-   "verts": 2202,
+   "verts": 2188,
    "tris": 2298,
    "tint": [],
    "note": "nữ sinh áo dài: schoolgirl in a white áo dài and nón lá holding books (Huế / central); paint A = the books",
@@ -1734,17 +1734,17 @@
   "walker_sunjacket": {
    "pack": "people2",
    "size": [
-    0.58,
-    1.61,
-    0.56
+    0.59,
+    1.6,
+    0.46
    ],
    "min": [
-    -0.265,
+    -0.268,
     0.0,
-    -0.224
+    -0.164
    ],
-   "verts": 2342,
-   "tris": 2299,
+   "verts": 2360,
+   "tris": 2298,
    "tint": [
     1
    ],
@@ -1812,16 +1812,16 @@
    "pack": "people2",
    "size": [
     0.59,
-    1.58,
-    0.49
+    1.57,
+    0.41
    ],
    "min": [
     -0.268,
     0.0,
-    -0.203
+    -0.138
    ],
-   "verts": 2138,
-   "tris": 1800,
+   "verts": 2160,
+   "tris": 1799,
    "tint": [],
    "note": "Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace",
    "life": {
@@ -1925,17 +1925,17 @@
   "walker_thai_f": {
    "pack": "people2",
    "size": [
-    0.6,
+    0.58,
     1.58,
-    0.65
+    0.5
    ],
    "min": [
-    -0.288,
+    -0.267,
     0.0,
-    -0.272
+    -0.172
    ],
-   "verts": 1971,
-   "tris": 1790,
+   "verts": 1978,
+   "tris": 1794,
    "tint": [],
    "note": "Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends",
    "life": {
@@ -2289,7 +2289,7 @@
      "file": "people2.glb.gz",
      "tris": 2325,
      "verts": 2566,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2297,7 +2297,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1174,
      "verts": 1367,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2305,7 +2305,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 530,
      "verts": 561,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2313,7 +2313,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 189,
      "verts": 204,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2322,38 +2322,38 @@
    "pack": "people2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.812,
+   "radius": 0.813,
    "lods": [
     {
      "level": 0,
      "file": "people2.glb.gz",
-     "tris": 1783,
-     "verts": 2035,
-     "bytes": 1330840,
+     "tris": 1776,
+     "verts": 2107,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
-     "tris": 899,
-     "verts": 1046,
-     "bytes": 689116,
+     "tris": 895,
+     "verts": 1065,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
-     "tris": 395,
-     "verts": 405,
-     "bytes": 272850,
+     "tris": 396,
+     "verts": 397,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
-     "tris": 144,
-     "verts": 149,
-     "bytes": 106389,
+     "tris": 123,
+     "verts": 120,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2369,7 +2369,7 @@
      "file": "people2.glb.gz",
      "tris": 2546,
      "verts": 2380,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2377,7 +2377,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1324,
      "verts": 1274,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2385,7 +2385,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 622,
      "verts": 537,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2393,7 +2393,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 252,
      "verts": 222,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2409,7 +2409,7 @@
      "file": "people2.glb.gz",
      "tris": 2299,
      "verts": 2221,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2417,7 +2417,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1148,
      "verts": 1144,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2425,7 +2425,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 505,
      "verts": 501,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2433,7 +2433,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 183,
      "verts": 179,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2449,7 +2449,7 @@
      "file": "people2.glb.gz",
      "tris": 1800,
      "verts": 1967,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2457,7 +2457,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 898,
      "verts": 1051,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2465,7 +2465,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 396,
      "verts": 400,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2473,7 +2473,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 120,
      "verts": 119,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2489,7 +2489,7 @@
      "file": "people2.glb.gz",
      "tris": 2557,
      "verts": 2893,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2497,7 +2497,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1331,
      "verts": 1531,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2505,7 +2505,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 623,
      "verts": 637,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2513,7 +2513,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 239,
      "verts": 238,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2522,38 +2522,38 @@
    "pack": "people2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.8,
+   "radius": 0.798,
    "lods": [
     {
      "level": 0,
      "file": "people2.glb.gz",
-     "tris": 1785,
-     "verts": 1982,
-     "bytes": 1330840,
+     "tris": 1788,
+     "verts": 2048,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
-     "tris": 900,
-     "verts": 1016,
-     "bytes": 689116,
+     "tris": 897,
+     "verts": 1048,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
      "tris": 396,
-     "verts": 327,
-     "bytes": 272850,
+     "verts": 333,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
      "tris": 144,
-     "verts": 123,
-     "bytes": 106389,
+     "verts": 120,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2569,7 +2569,7 @@
      "file": "people2.glb.gz",
      "tris": 1799,
      "verts": 2024,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2577,7 +2577,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 900,
      "verts": 1001,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2585,7 +2585,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 395,
      "verts": 338,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2593,7 +2593,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 144,
      "verts": 131,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2602,38 +2602,38 @@
    "pack": "people2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.82,
+   "radius": 0.827,
    "lods": [
     {
      "level": 0,
      "file": "people2.glb.gz",
-     "tris": 2287,
-     "verts": 2208,
-     "bytes": 1330840,
+     "tris": 2294,
+     "verts": 2189,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
-     "tris": 1140,
-     "verts": 1121,
-     "bytes": 689116,
+     "tris": 1148,
+     "verts": 1130,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
-     "tris": 501,
-     "verts": 443,
-     "bytes": 272850,
+     "tris": 503,
+     "verts": 445,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
-     "tris": 183,
-     "verts": 175,
-     "bytes": 106389,
+     "tris": 184,
+     "verts": 169,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2649,7 +2649,7 @@
      "file": "people2.glb.gz",
      "tris": 2381,
      "verts": 2618,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2657,7 +2657,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1208,
      "verts": 1385,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2665,7 +2665,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 543,
      "verts": 584,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2673,7 +2673,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 188,
      "verts": 217,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2689,7 +2689,7 @@
      "file": "people2.glb.gz",
      "tris": 2298,
      "verts": 2550,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2697,7 +2697,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1147,
      "verts": 1313,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2705,7 +2705,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 504,
      "verts": 534,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2713,7 +2713,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 167,
      "verts": 175,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2729,7 +2729,7 @@
      "file": "people2.glb.gz",
      "tris": 772,
      "verts": 1073,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2737,7 +2737,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 386,
      "verts": 599,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2745,7 +2745,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 154,
      "verts": 255,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2753,7 +2753,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 94,
      "verts": 121,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2769,7 +2769,7 @@
      "file": "people2.glb.gz",
      "tris": 2300,
      "verts": 2599,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2777,7 +2777,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1150,
      "verts": 1265,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2785,7 +2785,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 503,
      "verts": 498,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2793,7 +2793,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 184,
      "verts": 198,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2809,7 +2809,7 @@
      "file": "people2.glb.gz",
      "tris": 2299,
      "verts": 2253,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2817,7 +2817,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1150,
      "verts": 1143,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2825,7 +2825,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 503,
      "verts": 451,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2833,7 +2833,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 184,
      "verts": 166,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2842,38 +2842,38 @@
    "pack": "people2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.81,
+   "radius": 0.812,
    "lods": [
     {
      "level": 0,
      "file": "people2.glb.gz",
-     "tris": 1781,
-     "verts": 1880,
-     "bytes": 1330840,
+     "tris": 1789,
+     "verts": 1882,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
-     "tris": 897,
-     "verts": 958,
-     "bytes": 689116,
+     "tris": 899,
+     "verts": 938,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
-     "tris": 395,
-     "verts": 360,
-     "bytes": 272850,
+     "tris": 396,
+     "verts": 356,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
-     "tris": 144,
-     "verts": 125,
-     "bytes": 106389,
+     "tris": 140,
+     "verts": 128,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2889,7 +2889,7 @@
      "file": "people2.glb.gz",
      "tris": 1800,
      "verts": 1991,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2897,7 +2897,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 900,
      "verts": 998,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2905,7 +2905,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 395,
      "verts": 350,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2913,7 +2913,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 144,
      "verts": 136,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2929,7 +2929,7 @@
      "file": "people2.glb.gz",
      "tris": 2619,
      "verts": 2859,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -2937,7 +2937,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1376,
      "verts": 1642,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -2945,7 +2945,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 655,
      "verts": 813,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -2953,7 +2953,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 272,
      "verts": 373,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -2962,38 +2962,38 @@
    "pack": "people2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.868,
+   "radius": 0.874,
    "lods": [
     {
      "level": 0,
      "file": "people2.glb.gz",
      "tris": 1800,
-     "verts": 2145,
-     "bytes": 1330840,
+     "verts": 2222,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
-     "tris": 899,
-     "verts": 1034,
-     "bytes": 689116,
+     "tris": 897,
+     "verts": 1084,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
-     "tris": 395,
-     "verts": 428,
-     "bytes": 272850,
+     "tris": 396,
+     "verts": 457,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
-     "tris": 144,
-     "verts": 159,
-     "bytes": 106389,
+     "tris": 135,
+     "verts": 157,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3002,38 +3002,38 @@
    "pack": "people2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.868,
+   "radius": 0.878,
    "lods": [
     {
      "level": 0,
      "file": "people2.glb.gz",
-     "tris": 1800,
-     "verts": 1999,
-     "bytes": 1330840,
+     "tris": 1799,
+     "verts": 1964,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
      "tris": 899,
-     "verts": 1001,
-     "bytes": 689116,
+     "verts": 1007,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
      "tris": 396,
-     "verts": 425,
-     "bytes": 272850,
+     "verts": 422,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
      "tris": 144,
-     "verts": 156,
-     "bytes": 106389,
+     "verts": 163,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3049,7 +3049,7 @@
      "file": "people2.glb.gz",
      "tris": 3797,
      "verts": 3642,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3057,7 +3057,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1897,
      "verts": 1861,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3065,7 +3065,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 835,
      "verts": 761,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3073,7 +3073,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 302,
      "verts": 303,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3089,7 +3089,7 @@
      "file": "people2.glb.gz",
      "tris": 2299,
      "verts": 2474,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3097,7 +3097,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1149,
      "verts": 1265,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3105,7 +3105,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 506,
      "verts": 519,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3113,7 +3113,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 183,
      "verts": 181,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3129,7 +3129,7 @@
      "file": "people2.glb.gz",
      "tris": 1799,
      "verts": 2090,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3137,7 +3137,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 898,
      "verts": 1051,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3145,7 +3145,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 395,
      "verts": 368,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3153,7 +3153,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 144,
      "verts": 132,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3169,7 +3169,7 @@
      "file": "people2.glb.gz",
      "tris": 2298,
      "verts": 2237,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3177,7 +3177,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1149,
      "verts": 1135,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3185,7 +3185,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 505,
      "verts": 493,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3193,7 +3193,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 182,
      "verts": 184,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3209,7 +3209,7 @@
      "file": "people2.glb.gz",
      "tris": 2300,
      "verts": 2558,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3217,7 +3217,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1149,
      "verts": 1274,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3225,7 +3225,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 505,
      "verts": 472,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3233,7 +3233,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 184,
      "verts": 176,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3242,38 +3242,38 @@
    "pack": "people2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.922,
+   "radius": 0.908,
    "lods": [
     {
      "level": 0,
      "file": "people2.glb.gz",
      "tris": 2390,
-     "verts": 2306,
-     "bytes": 1330840,
+     "verts": 2292,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
-     "tris": 1208,
-     "verts": 1155,
-     "bytes": 689116,
+     "tris": 1207,
+     "verts": 1169,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
-     "tris": 545,
-     "verts": 553,
-     "bytes": 272850,
+     "tris": 546,
+     "verts": 548,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
-     "tris": 207,
-     "verts": 220,
-     "bytes": 106389,
+     "tris": 208,
+     "verts": 217,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3289,7 +3289,7 @@
      "file": "people2.glb.gz",
      "tris": 2300,
      "verts": 2386,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3297,7 +3297,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1150,
      "verts": 1207,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3305,7 +3305,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 506,
      "verts": 489,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3313,7 +3313,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 183,
      "verts": 188,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3329,7 +3329,7 @@
      "file": "people2.glb.gz",
      "tris": 2298,
      "verts": 2269,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3337,7 +3337,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1147,
      "verts": 1159,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3345,7 +3345,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 505,
      "verts": 481,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3353,7 +3353,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 183,
      "verts": 181,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3369,7 +3369,7 @@
      "file": "people2.glb.gz",
      "tris": 2298,
      "verts": 2622,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3377,7 +3377,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1150,
      "verts": 1337,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3385,7 +3385,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 505,
      "verts": 525,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3393,7 +3393,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 183,
      "verts": 187,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3402,38 +3402,38 @@
    "pack": "people2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.918,
+   "radius": 0.903,
    "lods": [
     {
      "level": 0,
      "file": "people2.glb.gz",
      "tris": 2298,
-     "verts": 2202,
-     "bytes": 1330840,
+     "verts": 2188,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
-     "tris": 1144,
-     "verts": 1082,
-     "bytes": 689116,
+     "tris": 1143,
+     "verts": 1096,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
-     "tris": 505,
-     "verts": 502,
-     "bytes": 272850,
+     "tris": 506,
+     "verts": 497,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
-     "tris": 181,
-     "verts": 191,
-     "bytes": 106389,
+     "tris": 182,
+     "verts": 188,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3447,33 +3447,33 @@
     {
      "level": 0,
      "file": "people2.glb.gz",
-     "tris": 2299,
-     "verts": 2342,
-     "bytes": 1330840,
+     "tris": 2298,
+     "verts": 2360,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
-     "tris": 1147,
-     "verts": 1209,
-     "bytes": 689116,
+     "tris": 1144,
+     "verts": 1219,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
-     "tris": 503,
-     "verts": 512,
-     "bytes": 272850,
+     "tris": 505,
+     "verts": 519,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
-     "tris": 182,
-     "verts": 194,
-     "bytes": 106389,
+     "tris": 183,
+     "verts": 192,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3482,38 +3482,38 @@
    "pack": "people2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.814,
+   "radius": 0.816,
    "lods": [
     {
      "level": 0,
      "file": "people2.glb.gz",
-     "tris": 1800,
-     "verts": 2138,
-     "bytes": 1330840,
+     "tris": 1799,
+     "verts": 2160,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
      "tris": 899,
-     "verts": 1040,
-     "bytes": 689116,
+     "verts": 1052,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
-     "tris": 395,
-     "verts": 388,
-     "bytes": 272850,
+     "tris": 396,
+     "verts": 376,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
-     "tris": 139,
-     "verts": 140,
-     "bytes": 106389,
+     "tris": 142,
+     "verts": 150,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3529,7 +3529,7 @@
      "file": "people2.glb.gz",
      "tris": 1855,
      "verts": 2032,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3537,7 +3537,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 936,
      "verts": 1068,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3545,7 +3545,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 421,
      "verts": 459,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3553,7 +3553,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 166,
      "verts": 191,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3562,38 +3562,38 @@
    "pack": "people2",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.815,
+   "radius": 0.821,
    "lods": [
     {
      "level": 0,
      "file": "people2.glb.gz",
-     "tris": 1790,
-     "verts": 1971,
-     "bytes": 1330840,
+     "tris": 1794,
+     "verts": 1978,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people2-l1.glb.gz",
-     "tris": 899,
-     "verts": 999,
-     "bytes": 689116,
+     "tris": 887,
+     "verts": 1008,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people2-l2.glb.gz",
-     "tris": 395,
-     "verts": 328,
-     "bytes": 272850,
+     "tris": 396,
+     "verts": 332,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people2-l3.glb.gz",
-     "tris": 143,
-     "verts": 119,
-     "bytes": 106389,
+     "tris": 144,
+     "verts": 121,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3609,7 +3609,7 @@
      "file": "people2.glb.gz",
      "tris": 2611,
      "verts": 2695,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3617,7 +3617,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1363,
      "verts": 1465,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3625,7 +3625,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 651,
      "verts": 681,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3633,7 +3633,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 271,
      "verts": 288,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3649,7 +3649,7 @@
      "file": "people2.glb.gz",
      "tris": 2515,
      "verts": 2676,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3657,7 +3657,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1302,
      "verts": 1441,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3665,7 +3665,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 605,
      "verts": 637,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3673,7 +3673,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 230,
      "verts": 228,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3689,7 +3689,7 @@
      "file": "people2.glb.gz",
      "tris": 4838,
      "verts": 3902,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3697,7 +3697,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 2945,
      "verts": 2327,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3705,7 +3705,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 1695,
      "verts": 1244,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3713,7 +3713,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 382,
      "verts": 312,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3729,7 +3729,7 @@
      "file": "people2.glb.gz",
      "tris": 2299,
      "verts": 2379,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3737,7 +3737,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1148,
      "verts": 1216,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3745,7 +3745,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 504,
      "verts": 472,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3753,7 +3753,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 183,
      "verts": 181,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]
@@ -3769,7 +3769,7 @@
      "file": "people2.glb.gz",
      "tris": 2299,
      "verts": 2525,
-     "bytes": 1330840,
+     "bytes": 1331863,
      "screen": 0.25
     },
     {
@@ -3777,7 +3777,7 @@
      "file": "lod/people2-l1.glb.gz",
      "tris": 1150,
      "verts": 1282,
-     "bytes": 689116,
+     "bytes": 690580,
      "screen": 0.1
     },
     {
@@ -3785,7 +3785,7 @@
      "file": "lod/people2-l2.glb.gz",
      "tris": 501,
      "verts": 461,
-     "bytes": 272850,
+     "bytes": 272732,
      "screen": 0.04
     },
     {
@@ -3793,7 +3793,7 @@
      "file": "lod/people2-l3.glb.gz",
      "tris": 182,
      "verts": 173,
-     "bytes": 106389,
+     "bytes": 106059,
      "screen": 0
     }
    ]

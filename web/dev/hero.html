@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Siêu anh hùng (dev)</title><meta name="robots" content="noindex"><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#20242a;font:14px system-ui,sans-serif}canvas{display:block}#ui{position:fixed;top:8px;left:8px;background:#fffd;padding:6px 8px;border-radius:6px}</style></head>
+<body><div id="ui"></div><canvas id="c"></canvas>
+<script type="module">
+// Both heroes in the game's renderer settings and daylight (look/shade.js MODES.real, systems/sky.js setDay, post.js).
+// Keys of the address: ?id=M|F|both &pose=chong-hong|nhun|bay|dap-dat|nghi|clip:walk &cam=front|back|side|three|face|chest|hand|boot &hour=9 &el=0.3 (a lower sun: light under the hat) &light=trua|dem|mua|chan-dung (noon, evening under street lamps, rain) &lod=0|1 &still=1 (settle, draw once) &moves=1 (the moves and the film: buttons; Esc skips) &npc=1 (the game's own figures: __npc)
+import * as THREE from "../js/vendor/three/three.module.js";
+import * as C from "../js/ext/game/chars.js";
+import { MODES } from "../js/ext/game/look/shade.js";
+import { postChain } from "../js/ext/game/post.js";
+import { skyDome } from "../js/ext/game/world/materials.js";
+import { createRain } from "../js/ext/game/rain.js";
+import { hero, POSES } from "./hero.js";
+import { moves, shot } from "./hero_moves.js";
+import { blow, setWind } from "../js/ext/game/world/cloth.js";
+const P = new URLSearchParams(location.search), base = new URL("../", location.href).href, still = P.get("still") === "1", M = MODES.real;
+const R = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, preserveDrawingBuffer: true });
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = M.tone; R.setPixelRatio(+(P.get("pr") || Math.min(devicePixelRatio, 1.75)));
+const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 2000);
+// the hour's light as systems/sky.js setDay has it (its constants), the sun kept on the camera's side
+const clamp = (x) => Math.max(0, Math.min(1, x)), mode = P.get("light") || "", rainy = mode === "mua" ? 0.8 : 0, hour = +(P.get("hour") || { trua: 12, dem: 19.5, mua: 10 }[mode] || 9), a = ((hour - 6) / 12) * Math.PI, el = Math.sin(a), day = clamp(el * 2.2 + 0.25), night = 1 - Math.min(1, day * 2.5), lo = el < 0 ? 0 : 1 - clamp((el - 0.05) / 0.3), C3 = (h) => new THREE.Color(h);
+const dir = el < 0 ? new THREE.Vector3(-0.35, 0.8, 0.45).normalize() : new THREE.Vector3(Math.cos(a) * 0.75, +(P.get("el") || Math.max(0.18, el)), mode === "trua" ? 0.45 : 0.62).normalize();
+const sun = new THREE.DirectionalLight(el < 0 ? C3("#aab0e8") : C3("#fff0d0").lerp(C3("#ffb070"), lo), (el < 0 ? 0.28 : (0.45 + 1.55 * day) * (1 + 0.45 * day) * (1 + 0.35 * day)) * (1 - 0.55 * rainy) * M.sun);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 2.5; sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.006; Object.assign(sun.shadow.camera, { left: -1.9, right: 1.9, top: 1.9, bottom: -1.9, near: 1, far: 12 });
+const hemi = new THREE.HemisphereLight(el < 0 ? "#987cb4" : "#c8e2ff", el < 0 ? "#4a3a34" : "#96a374", (0.75 + 0.25 * day) * (1 - 0.15 * day) * (1 + 0.2 * day) * M.hemi); S.add(sun, sun.target, hemi); R.toneMappingExposure = 1 + night * 0.2;
+const studio = mode === "chan-dung"; // a portrait: a large soft key from the left, a fill, a warm rim from behind, a plain ground
+if (studio) { dir.set(-0.62, 0.62, 0.78).normalize(); sun.color.set("#fff1e2"); sun.intensity = 2.5 * M.sun; sun.shadow.radius = 9; hemi.color.set("#dfe6f2"); hemi.groundColor.set("#b39a86"); hemi.intensity = 0.85 * M.hemi; for (const [c, k, x, y, z] of [["#dce8ff", 0.55, 3, 0.6, 3], ["#ffe8d0", 1.7, 2.2, 1.6, -3], ["#cfe0ff", 1.2, -2.6, 1.2, -3]]) { const l = new THREE.DirectionalLight(c, k * M.sun); l.position.set(x, y, z); S.add(l); } }
+const dome = skyDome(), du = dome.material.uniforms; du.sun.value.copy(dir); S.add(dome);
+if (el < 0) { du.top.value.set("#0b1428"); du.mid.value.set("#18223c"); du.hor.value.set("#2a3350"); du.sunC.value.copy(sun.color); du.night.value = night; }
+if (rainy) { const G = C3("#8e98a3"); du.top.value.lerp(G, rainy * 0.7); du.mid.value.lerp(G, rainy * 0.65); du.hor.value.lerp(G, rainy * 0.6); du.cov.value = 0.98; }
+if (el < 0) for (const [x, z, k] of [[1.6, 1.9, 1], [-9, -6, 0], [10, -14, 0]]) { // systems/lamps.js: lamps at 7 m, the nearest with shadows, and the glow of an open shop front
+  const s = new THREE.SpotLight("#ffc983", 220, 36, 1.1, 0.8, 2); s.position.set(x, 6.85, z); s.target.position.set(x, 0, z); S.add(s, s.target); if (k) { s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.camera.near = 0.5; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; const p = new THREE.PointLight("#ffb36b", 22, 13, 2); p.position.set(-1.5, 2.4, 4.2); S.add(p); }
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 7, 10), new THREE.MeshStandardMaterial({ color: "#3a3d40", roughness: 0.6 })), head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 10), new THREE.MeshBasicMaterial({ color: C3("#ffd9a0").multiplyScalar(4) })); post.position.set(x + 0.5, 3.5, z); head.position.set(x, 6.95, z); if (!k) S.add(post, head); }
+const rain = rainy ? createRain(S, cam) : null; rain?.set(rainy); rain?.tick(12.3);
+const es = new THREE.Scene(), gnd = new THREE.Mesh(new THREE.SphereGeometry(850, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: C3("#8a765c").multiplyScalar(1 - 0.9 * night), side: THREE.BackSide })); es.add(new THREE.Mesh(dome.geometry, dome.material), gnd);
+S.environment = new THREE.PMREMGenerator(R).fromScene(es, 0, 1, 1200).texture; S.environmentIntensity = M.envI;
+const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshStandardMaterial({ color: rainy ? "#6f675b" : "#a89c88", roughness: rainy ? 0.35 : 0.95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor); S.fog = new THREE.Fog(du.hor.value, 30, 90);
+if (studio) { dome.visible = floor.visible = false; S.background = C3("#565b63"); S.fog = null; }
+const chain = P.get("post") === "0" ? null : postChain(R); chain?.setFx(M.fx); chain?.setSun(dir, el > 0 ? 1 : 0, 0); chain?.setNight(night, 0);
+C.configure({ base }); await C.loadChars();
+const ids = P.get("npc") ? [] : (P.get("id") || "both") === "both" ? ["M", "F"] : [P.get("id")], H = [];
+for (const id of ids) { const h = await hero(C, id, { base, lod: +(P.get("lod") || 0), face: P.get("face") }).catch((e) => { console.error(e); return null; }); if (!h) continue; if (P.get("hat") === "0") for (const m of h.meshes) if (m.userData.mat === "hat") m.layers.disableAll(); S.add(h.root); H.push(h); }
+H.forEach((h, i) => { h.root.position.x = H.length > 1 ? (i ? -0.75 : 0.75) : 0; h.root.rotation.y = +(P.get("yaw") || 0); });
+const VIEW = { front: [0, 1.15, 5.4, 0.98, 24], three: [2.9, 1.25, 4.5, 0.98, 24], side: [5.3, 1.15, 0.2, 0.98, 24], back: [-1.5, 1.5, -5.2, 0.98, 24], face: [0.28, 1.62, 1.15, 1.60, 24], face2: [0.75, 1.55, 0.95, 1.60, 22], chest: [0.35, 1.42, 1.6, 1.32, 24], hand: [0.95, 1.05, 1.15, 1.02, 20], boot: [0.9, 0.55, 1.35, 0.2, 22], fly: [4.6, 1.5, 3.4, 1.35, 30], fly2: [3.2, 2.6, 4.2, 1.3, 30], land: [3.0, 1.0, 3.9, 0.62, 25], crouch: [3.3, 1.1, 4.0, 0.72, 25] };
+const setCam = (n) => { const v = (n.includes(",") ? n.split(",").map(Number) : VIEW[n]) || VIEW.front, k = H.length === 1 ? H[0].scale / 1.1 : 1; cam.position.set(v[0], v[1] * k, v[2]); cam.fov = v[4]; cam.updateProjectionMatrix(); cam.lookAt(v[5] || 0, v[3] * k, v[6] || 0); const f = cam.position.z < 0 ? -1 : 1; sun.position.set(dir.x * 5, dir.y * 5, dir.z * 5 * f); };
+const size = () => { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); chain?.setSize(innerWidth, innerHeight); }; addEventListener("resize", size); size();
+const wind = new THREE.Vector3(), draw = () => { const w = sun.target.position; w.set(0, 0.95, 0); sun.position.add(w); if (chain) chain.render(S, cam, 6); else R.render(S, cam); sun.position.sub(w); };
+let pose = P.get("pose") || "chong-hong";
+function go(name, settle = 2.6) {
+  pose = name; const p = POSES[name];
+  for (const h of H) { if (p) h.setPose(name, settle ? 0 : 1); else { h.pose = null; h.root.position.y = 0; h.char.play(name.replace("clip:", ""), 0); h.char.mixer.setTime(+(P.get("t") || 0)); }
+    if (!h.cloths.length) h.cloth(S, chain, R); for (const c of h.cloths) c.reset(); h.posing = 1;
+    wind.set(...(p?.wind || [0.2, 0, -1.6])); if (settle) for (let t = 0; t < settle; t += 1 / 60) { if (p && t < 1.3) h.setPose(name, Math.min(1, t / 1.2)); h.update(1 / 60, wind); } h.posing = 0; }
+}
+window.__blow = (v, t, view) => { for (; t > 0; t -= 1 / 60) for (const h of H) h.update(1 / 60, wind.set(...v)); setCam(view); R.shadowMap.needsUpdate = true; draw(); draw(); };
+window.__shot = (name, view, settle) => { go(name, settle); setCam(view); R.shadowMap.needsUpdate = true; draw(); draw(); return H.map((h) => h.cloths.map((c) => c.state())); };
+if (P.get("npc")) npc(); else if (P.get("moves")) play(); else {
+setCam(P.get("cam") || "front"); go(pose, still ? 2.6 : 0.6);
+if (still) { draw(); draw(); } else {
+  document.getElementById("ui").innerHTML = "Tư thế " + [...Object.keys(POSES), "clip:idle", "clip:walk", "clip:run"].map((k) => `<button>${k}</button>`).join(" ") + ' · góc <select>' + Object.keys(VIEW).map((k) => `<option>${k}</option>`).join("") + '</select> · gió <input type="range" min="0" max="20" step="0.5" value="1.6">';
+  document.querySelectorAll("#ui button").forEach((b) => (b.onclick = () => go(b.textContent, 0))); document.querySelector("#ui select").onchange = (e) => setCam(e.target.value); document.querySelector("#ui input").oninput = (e) => wind.set(0.5, 0, -e.target.value);
+  let last = performance.now(); R.setAnimationLoop((now) => { const dt = Math.min(0.033, (now - last) / 1000); last = now; rain?.tick(now / 1000); for (const h of H) { if (!POSES[pose]) h.char.mixer.update(dt); h.update(dt, wind); } draw(); });
+}
+}
+function npc() { // a figure of the game in one of its clips: __npc({id, clip, speed m/s, wind km/h, t s, lod, paints}, view)
+  let c = null, key = "", z = 0; const step = (dt, v) => { z += v * dt; c.object.position.z = z; blow((step.t = (step.t || 0) + dt)); c.update(dt); };
+  window.__npc = async ({ id, clip = "idle", speed = 0, wind: w = 9, t = 2, lod = 0, paints, yaw = 0 }, view = "front") => {
+    await C.loadChar(id); await C.loadPart?.("people-fun"); setWind({ ws: w, wd: 20 }); const k = JSON.stringify([id, lod, w, yaw]);
+    if (k !== key) { if (c) { S.remove(c.object); c.dispose(); } c = C.character(id, { lod, paints }); S.add(c.object); key = k; z = 0; c.object.rotation.y = yaw; c.play(clip, 0); }
+    c.play(clip); // (another clip of the same figure: as in the game it fades over)
+    for (let i = 0; i < t * 60; i++) step(1 / 60, speed);
+    c.object.position.z = 0; setCam(view); c.object.updateMatrixWorld(true); draw(); draw(); };
+  window.__ready = true;
+}
+function play() { // the moves, in a street of plain blocks (the camera must keep out of them)
+  const air = new THREE.Vector3(0.3, 0, -0.9), walls = []; Object.assign(sun.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 34 }); sun.shadow.camera.updateProjectionMatrix();
+  for (let i = 0; i < 9; i++) for (const k of [-1, 1]) { const w = 5.2, t = 6 + ((i * 37 + k * 11 + 50) % 7), b = new THREE.Mesh(new THREE.BoxGeometry(6, t, w - 0.15), new THREE.MeshStandardMaterial({ color: ["#b9ab94", "#a7b0ae", "#c2b7a6", "#9fa7a0"][(i * 3 + k + 5) % 4], roughness: 0.9 })); b.position.set(k * 10, t / 2, -9 + i * w); b.castShadow = b.receiveShadow = true; b.updateMatrixWorld(); if (P.get("walls") !== "0") { S.add(b); walls.push(b); } }
+  let film = null, view = P.get("cam") || "front"; const A = new THREE.Vector3(0, 0, -5), Z = new THREE.Vector3(0, 0, 25);
+  for (const h of H) { const x = h.root.position.x; h.cloth(S, chain, R); moves(h, S); h.moves.place(x, 0, 0, 0); h.moves.reset(); }
+  const V = { front: [0.5, 1.25, 5.6, 30], side: [5.6, 1.25, 0.4, 30], three: [3.6, 1.3, 4.4, 30], back: [-1.6, 1.6, -5.4, 30] }, at = new THREE.Vector3(), rest = () => { cam.position.set(0, 1, 5); at.set(0, 0, 0); };
+  const follow = (dt) => { const v = V[view] || view.split(",").map(Number), t = H.reduce((s, h) => s.add(h.B.hips.getWorldPosition(new THREE.Vector3())), new THREE.Vector3()).divideScalar(H.length); if (!at.lengthSq()) at.copy(t); at.lerp(t, Math.min(1, dt * 8)); cam.position.set(at.x + v[0], Math.max(0.3, v[1] + (at.y - 0.9) * 0.8), at.z + v[2]); cam.fov = v[3]; cam.updateProjectionMatrix(); cam.lookAt(at.x, at.y, at.z); };
+  const tick = (dt) => { film?.update(dt); for (const h of H) h.update(dt, air); if (film && !film.done) film.camera(dt); else if (!film) follow(dt); };
+  const picture = () => { const t = H[0].moves.base, w = sun.target.position.set(t.x, 1.5 + H[0].moves.lift * 0.5, t.z); sun.position.copy(w).addScaledVector(dir, 16); if (!walls.length) floor.position.set(t.x, 0, t.z); if (chain) chain.render(S, cam, 6); else R.render(S, cam); };
+  const start = () => { film = shot(H[0], cam, A, Z, walls, () => 0); };
+  Object.assign(window, { __air: air, __tick: (dt = 1 / 60) => tick(dt), __draw: picture, __play: (n) => H.forEach((h) => h.play(n)), __shotStart: start, __skip: () => film?.skip(), __film: () => film, __view: (v) => { view = v; at.set(0, 0, 0); film = null; }, __cam: cam, __walls: walls });
+  if (still) return;
+  document.getElementById("ui").innerHTML = ["transform", "crouch", "leap", "fly", "land", "rise", "idle", "walk"].map((k) => `<button>${k}</button>`).join(" ") + " <button>phim</button> <button>bỏ qua</button>"; document.querySelectorAll("#ui button").forEach((b) => (b.onclick = () => (b.textContent === "phim" ? start() : b.textContent === "bỏ qua" ? film?.skip() : (film = null, H.forEach((h) => h.play(b.textContent))))));
+  addEventListener("keydown", (e) => { if (e.key === "Escape") film?.skip(); }); let last = performance.now(); R.setAnimationLoop((now) => { const dt = Math.min(0.033, (now - last) / 1000); last = now; tick(dt); picture(); });
+}
+document.getElementById("ui").hidden = still; window.__H = H; window.__POSES = POSES; window.__ready = true;
+</script></body></html>

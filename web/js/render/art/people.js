@@ -94,7 +94,7 @@ export const CITIZEN_KINDS = {
     }),
   },
   healer: {
-    label: "Health worker", row: "workforce", cloth: "#eef0f2", accent: "#c8323a",
+    label: "Health worker", row: "workforce", cloth: "#eef0f2", accent: "#1f8a4c",
     shapes: () => person({
       torso: [
         { d: "M12 11.6l-2.4 5.8M12 11.6l2.4 5.8", fill: "none", stroke: "#b9bec6", w: 0.9 },

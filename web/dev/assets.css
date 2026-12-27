@@ -644,10 +644,12 @@ body {
 
 .studio-stage-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 248px;
+  grid-template-columns: minmax(0, 1fr) 312px;
   gap: var(--space-4);
-  align-items: stretch;
+  align-items: start;
 }
+/* (the 3D view stays in sight while the panel beside it scrolls; its toolbar may go) */
+@media (min-width: 1121px) { .studio-2d-col { grid-row: 1; grid-column: 2; } .studio-viewport-card { position: sticky; top: -190px; } }
 
 .studio-viewport-card {
   padding: var(--space-4);
@@ -1088,6 +1090,25 @@ body {
 .studio-status.ok { color: var(--success); }
 .studio-status.err { color: var(--destructive); }
 
+/* ---------- Hand edits and marks by eye (assets_edit.js) ---------- */
+.studio-edit-part { border-top: 1px solid var(--border); padding: var(--space-2) 0; }
+.studio-edit-part > summary { cursor: pointer; font: 600 0.875rem/1.5rem var(--font-sans); }
+.studio-edit-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-1) 0; }
+.studio-edit-row > label { color: var(--text); }
+.studio-edit-row > .cs-caption:not(label), .studio-edit-row > .cs-button { grid-column: 2; justify-self: start; }
+.studio-edit-row[data-mine] { box-shadow: inset 3px 0 0 var(--accent); padding-left: var(--space-2); }
+.cs-button:disabled { opacity: 0.5; cursor: default; }
+.studio-unit { white-space: nowrap; }
+.studio-edit-control { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.studio-edit-control input[aria-invalid="true"] { border-color: var(--destructive); }
+.studio-mark-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
+.studio-mark-count { display: grid; gap: 2px; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--raised); color: var(--text); font: 500 0.75rem/1rem var(--font-sans); text-align: left; cursor: pointer; }
+.studio-mark-count b { font: 700 1.25rem/1.5rem var(--font-display); font-variant-numeric: tabular-nums; }
+.studio-review-bar { margin-bottom: var(--space-3); }
+.studio-review-bar select { width: auto; }
+.studio-fault { white-space: pre-line; min-width: 16rem; }
+.studio-row-pill[data-veh-status="recheck"] { background: var(--warning-soft); border-color: var(--warning-line); color: var(--warning-text); }
+
 /* ---------- Textures Gallery ---------- */
 .studio-tex-grid {
   display: grid;
@@ -1282,3 +1303,49 @@ body {
     outline-offset: 2px;
   }
 }
+
+/* what was picked in the running game (assets_from_game.js) */
+.from-game { background: var(--panel); display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 10px 20px; border-bottom: 1px solid var(--border); }
+.from-game p { margin: 0; }
+.from-game dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; flex-basis: 100%; }
+.from-game dt { opacity: 0.75; }
+.from-game dd { margin: 0; overflow-wrap: anywhere; }
+
+/* --- Phố: mức độ dựng (assets_streets.js) --- */
+.lv { --lv-paper: var(--panel); align-content: stretch; grid-template-rows: auto auto minmax(0, 1fr); height: calc(100vh - 64px); padding-bottom: var(--space-4); gap: var(--space-3); }
+.lv-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.lv-chip { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 5px 12px 5px 8px; border-radius: 10px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lv-chip b { display: block; font-size: 13px; } .lv small { display: block; font-size: 12px; opacity: .75; font-weight: 400; }
+.lv-chip[aria-pressed="false"] { opacity: .5; border-style: dashed; } .lv-chip[aria-pressed="false"] b { text-decoration: line-through; }
+.lv-sw { width: 22px; height: 22px; border-radius: 5px; flex: none; border: 1px solid rgba(0, 0, 0, .25); }
+.lv-body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--space-4); min-height: 0; }
+.lv-map { position: relative; min-height: 360px; border-radius: 14px; overflow: hidden; border: 1px solid color-mix(in srgb, currentColor 16%, transparent); background: color-mix(in srgb, #6f9fb8 16%, var(--lv-paper)); }
+.lv-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.lv-map canvas:focus-visible, .lv button:focus-visible { outline: 3px solid #2b6fd6; outline-offset: -3px; }
+.lv-zoom { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; }
+.lv-zoom button { width: 44px; height: 44px; border-radius: 10px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: var(--lv-paper); color: inherit; font-size: 19px; cursor: pointer; }
+.lv-say { position: absolute; left: 12px; bottom: 8px; margin: 0; font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--lv-paper); } .lv-say:empty { display: none; }
+.lv-side { overflow-y: auto; min-height: 0; display: grid; gap: var(--space-3); align-content: start; }
+.lv-side > section { padding: 14px 16px; } .lv-side p { margin: 4px 0; }
+.lv-side ul { list-style: none; margin: 8px 0 0; padding: 0; } .lv-dl ul { list-style: disc; margin: 0; padding-left: 16px; }
+.lv-side li > button { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 5px 6px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.lv-side li > button:hover, .lv-side li > button[aria-current] { background: color-mix(in srgb, currentColor 9%, transparent); }
+.lv-side li > button > span:first-of-type { flex: 1; min-width: 0; }
+.lv-bar { display: flex; width: 120px; height: 14px; border-radius: 4px; overflow: hidden; flex: none; } .lv-bar i { height: 100%; }
+.lv-level { display: flex; gap: 8px; align-items: center; } .lv-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 8px 0 12px; font-size: 13.5px; } .lv-dl dt { opacity: .7; } .lv-dl dd { margin: 0; }
+@media (max-width: 1000px) { .lv { height: auto; } .lv-body { grid-template-columns: 1fr; } .lv-map { height: 60vh; } }
+.lv-shares [data-back] { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* the signs and markings of QCVN 41 */
+.sg-main { overflow-y: auto; min-height: 0; display: grid; gap: var(--space-3); align-content: start; padding: 3px; }
+.sg-say { margin: 0; } .sg-say:empty { display: none; }
+.sg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 10px; } .sg-grid.sg-miss { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start; } .sg-miss table { width: 100%; } .sg-miss :is(td, th) { text-align: left; padding: 4px 6px 4px 0; overflow-wrap: anywhere; } .sg-miss :is(td, th):last-child { text-align: right; white-space: nowrap; overflow-wrap: normal; } .sg-miss .cs-card { padding: 14px 16px; max-height: 620px; overflow-y: auto; }
+.sg-card { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 8px; border-radius: 10px; border: 1px solid color-mix(in srgb, currentColor 16%, transparent); background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; text-align: center; }
+.sg-card i { display: grid; place-items: center; width: 100%; height: 112px; } .sg-card canvas { max-width: 112px; max-height: 108px; } .sg-card em { font-style: normal; font-size: 12px; opacity: .75; }
+.sg-card:hover { background: color-mix(in srgb, currentColor 7%, transparent); } .sg-card[aria-current] { outline: 3px solid #2b6fd6; outline-offset: -1px; }
+.sg-card canvas, .sg-views canvas { filter: drop-shadow(0 0 1px #59626b); } /* (a white plate on a white card) */
+.sg-road { margin: 0; } .sg-road canvas { width: 100%; height: 420px; border-radius: 12px; display: block; }
+.sg-views { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin: 10px 0; } .sg-views figure { margin: 0; } .sg-views figcaption { font-size: 12px; opacity: .8; margin-top: 4px; }
+.sg-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 6px 0; font-size: 13.5px; } .sg-row .cs-input { max-width: 230px; } .sg-todo { columns: 1; }
+.lv-chip[data-g][aria-pressed="false"] { opacity: 1; border-style: solid; } .lv-chip[data-g][aria-pressed="false"] b { text-decoration: none; } .lv-chip[data-g][aria-pressed="true"] { outline: 2px solid #2b6fd6; }
+@media (max-width: 900px) { .sg-road canvas { height: 300px; } }

@@ -4,7 +4,7 @@ regional houses and crops). Every model is original work made in code, no brand 
 
     blender -b --factory-startup -P tools/blender/vnkit_d.py                        # every divassets pack → web/assets/game/
     blender -b --factory-startup -P tools/blender/vnkit_d.py -- --packs wild,ships  # only these packs
-    blender -b --factory-startup -P tools/blender/vnkit_d.py -- --ids stall_che     # only this model, put into its pack
+    blender -b --factory-startup -P tools/blender/vnkit_d.py -- --ids stall_che     # only this model, put into its pack (any vnkit pack)
     blender -b --factory-startup -P tools/blender/vnkit_d.py -- --dry --sheet DIR   # build + 3/4 renders, write nothing
     VNKIT_D_PARTS=wild blender ... -- --dry --sheet DIR                             # load only vnkit_d_wild.py
 
@@ -33,11 +33,12 @@ _src = open(os.path.join(HERE, "vnkit.py")).read()
 if not _src.rstrip().endswith("main()"):
     raise SystemExit("vnkit_d.py: vnkit.py no longer ends with main()")
 exec(compile(_src.rstrip()[: -len("main()")], "vnkit.py", "exec"))  # noqa: S102 (our own file)
+OTHERS = list(REG)  # noqa: F821 (vnkit.py's and vnkit_c.py's packs: reached by --ids only)
 REG.clear()  # noqa: F821
 _v = open(os.path.join(HERE, "vnkit_v.py")).read()
 exec(compile(_v[_v.index("def sheet("): _v.index("def build():")], "vnkit_v.py:sheet", "exec"))  # noqa: S102
 
-PACKS = ("wild", "ships", "boats2", "animals2", "vehicles3", "vehicles4", "people2", "street2", "work2", "regional", "service", "trees2", "trees3")
+PACKS = ("wild", "ships", "boats2", "animals2", "vehicles3", "vehicles4", "people2", "street2", "work2", "regional", "service", "trees2", "trees3", "trees5", "trees6", "trees7", "trees8")
 # finer lazy loading (each pack ≤ ~350 kB): a part registers into its pack, these rules move some models to a sibling
 SPLIT = [(r"^veh_(truck_.+|container_.+|minibus|coach_seats|garbage.*|tractor.*|cargo_trike|bagac_.+)$", "vehicles4"),
          (r"^boat_(barge_.+|xuong|tourist_river|trang_an|do_ngang|net_raft|kayak|motor)$", "boats2"),
@@ -76,8 +77,11 @@ def build():
     if bad:
         raise SystemExit(f"vnkit_d: unknown packs {bad}")
     by = {}
-    for fn, name, pack, kw in REG:  # noqa: F821
-        if pack in only and (only_ids is None or name in only_ids):
+    mine = {n for _, n, _, _ in REG}  # noqa: F821
+    # (vnkit_n.py's pack: its models that vnkit_c_foliage.py replaces)
+    more = [(f, n, p, kw) for f, n, p, kw in OTHERS + [(f, n, "nature", kw) for n, (f, kw) in OVR.items()] if n not in mine] if only_ids else []  # noqa: F821
+    for fn, name, pack, kw in REG + list({n: r for r in reversed(more) for n in [r[1]]}.values()):  # noqa: F821
+        if (only_ids and name in only_ids) if only_ids else pack in only:
             A = Asset(name, pack, **kw)  # noqa: F821
             fn(A)
             by.setdefault(pack, []).append(A)

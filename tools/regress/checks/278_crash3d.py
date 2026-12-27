@@ -1,7 +1,7 @@
 """tools/regress checks: what a crash leaves: dents, scratches, glass, lamps and lost parts on the vehicles, and the repair shop."""
 from regress.common import *  # noqa: F401,F403
 
-_INIT = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); " + RUN_CLOCK
+_INIT = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn', pos: {city: 'hn', x: 151.2, y: 28.1, yaw: 3.927}})); " + RUN_CLOCK
 _LOAD = [
     ("until", "window.__game && __game.world && __game.livingData && document.querySelector('.gm-loading').hidden && __game.live?.graph && __game.live.nearAgents.length > 3", 180000),
     ("wait", 1200, "living mode settled after load"),
@@ -17,8 +17,8 @@ _LIB = r"""
 _CRASH = "(async () => {" + _LIB + r"""
   const DM = await import('/js/ext/game/drive/damage.js'), D = await import('/js/ext/game/drive/dents.js'), EC = await import('/js/ext/game/economy.js'), out = {};
   // a clear run of 26 m
-  let run0 = null;
-  for (let r = 0; r < 300 && !run0; r += 3) for (let i = 0; i < 64 && !run0; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; for (let j = 0; j < 16 && !run0; j++) { const a = j / 2.55; if (Array.from({ length: 54 }, (_, d) => d / 2).every((d) => !W.solid(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.2, null, null, x, y, false))) run0 = [x, y, a]; } }
+  let run0 = null; const X0 = G.px, Y0 = G.py, clear = (x, y, a) => Array.from({ length: 56 }, (_, d) => d / 2 - 1).every((d) => !W.solid(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.2, null, null, x, y, false));
+  for (let r = 0; r < 300 && !run0; r += 3) for (let i = 0; i < 64 && !run0; i++) { const x = X0 + Math.cos(i / 10.19) * r, y = Y0 + Math.sin(i / 10.19) * r; for (let j = 0; j < 16 && !run0; j++) { const a = j / 2.55; if (clear(x, y, a)) { G.px = x; G.py = y; await run(30); if (clear(x, y, a)) run0 = [x, y, a]; } } } // (looked at again from there: a hub's things stand only once somebody is near)
   if (!run0) return { err: 'no clear run' };
   const [x, y, a] = run0, me = { id: 'own', kind: 'sedan', x, y, h: a, rideable: true }, it = { id: 'other', kind: 'scooter', x: x + Math.cos(a) * 16, y: y + Math.sin(a) * 16, h: a + 1.2, rideable: true };
   G.px = x; G.py = y; await run(30);
@@ -55,12 +55,13 @@ _CRASH = "(async () => {" + _LIB + r"""
 _PROPS = "(async () => {" + _LIB + r"""
   const out = {}, KN = await import('/js/ext/game/world/knock.js'), all = (R = 300) => W.loosen({ x: G.px, y: G.py, h: 0, L: R, W: R }, 99, true);
   // (the posts are a pack of their own, asked for once the player stands near one: a slow machine has it after the settle)
-  await run(20); for (let i = 0; i < 240 && !all().some((q) => /^sign_(pro|no|ind|warn|man)/.test(q.name)); i++) { await run(2); await T(250); }
+  await run(20); for (let i = 0; i < 240 && !all().some((q) => /^sign\|/.test(q.name)); i++) { await run(2); await T(250); }
   const at = (t) => all(20).some((q) => q.name === t.name && Math.hypot(q.x - t.x, q.y - t.y) < 0.05);
   const from = (t, d) => { for (let j = 0; j < 24; j++) { const a = j / 3.82; let ok = true; for (let q = 0; q <= d - 1.5 && ok; q += 0.5) ok = !W.solidStill(t.x - Math.cos(a) * (d - q), t.y - Math.sin(a) * (d - q), 1.0); if (ok) return [t.x - Math.cos(a) * d, t.y - Math.sin(a) * d, a]; } return null; };
   // (nine metres of clear run at it, or less where a shop stands near: the car starts at 9 m/s)
+  const kinds = {}; for (const q of all()) { const k = /^sign\|/.test(q.name) ? 'post' : /^moto_park/.test(q.name) ? 'bikes' : /^stool|^sign_frame|^pot_/.test(q.name) ? 'light' : 'other'; kinds[k] = (kinds[k] || 0) + 1; } out.kinds = kinds;
   const list = all().sort((a, b) => Math.hypot(a.x - G.px, a.y - G.py) - Math.hypot(b.x - G.px, b.y - G.py)); out.n = list.length;
-  for (const [tag, re] of [['light', /^stool|^sign_frame|^pot_/], ['post', /^sign_(pro|no|ind|warn|man)/], ['bikes', /^moto_park/]]) for (const t of list.filter((q) => re.test(q.name)).slice(0, 14)) {
+  for (const [tag, re] of [['light', /^stool|^sign_frame|^pot_/], ['post', /^sign\|/], ['bikes', /^moto_park/]]) for (const t of list.filter((q) => re.test(q.name)).slice(0, 14)) {
     const f = from(t, 9) || from(t, 7) || from(t, 5); if (!f) continue; const [x, y, a] = f; if (L.car) L.eject(G.me);
     G.px = x; G.py = y; await run(6); for (let i = L.parked.length; i--;) if (Math.hypot(L.parked[i].x - x, L.parked[i].y - y) < 12 && !/^row_/.test(L.parked[i].id)) L.parked.splice(i, 1);
     const p = { id: `own${tag}`, kind: 'sedan', x, y, h: a, rideable: true }; L.parked.push(p); await run(6); if (!at(t) || !L.getOn(p, G.me, { living: true })) continue;
@@ -76,6 +77,7 @@ _PROPS = "(async () => {" + _LIB + r"""
 
 _CLOTH = "(async () => {" + _LIB + r"""
   const CL = await import('/js/ext/game/world/cloth.js'), A = await import('/js/ext/game/assets.js'), out = {};
+  await G.applyClock(Date.now()); G.applyClock = async () => {}; // (the live weather that comes in while this runs, or with the next minute, would turn the wind being measured)
   if (L.car) L.eject(G.me); await run(4); const me = L.me || G.me?.char, wind = (ws, wd) => { CL.setWind({ ws, wd }); CL.blow(0); }; // (blow: once a frame when drawn; the steps here do not draw)
   const c = [...(await import('/js/ext/game/chars.js')).liveChars()].filter((q) => q.flow && q.mesh.geometry.attributes.sway && q.object.parent).sort((a, b) => { const d = (q) => Math.hypot(q.object.matrixWorld.elements[12] - G.px, q.object.matrixWorld.elements[14] + G.py); return d(a) - d(b); })[0];
   if (!c) return { none: true };
@@ -87,7 +89,7 @@ _CLOTH = "(async () => {" + _LIB + r"""
   // the flags, the trees and the clothes share one wind
   const V = await import('/js/ext/game/systems/vfx.js'), f = V.flagCloth([{ x: G.px, y: G.py, kind: 0, h: 4, yaw: 0 }], W.surface);
   out.one = f.im.material.uniforms.uWindDir === A.WIND.uWindDir && f.im.material.uniforms.uWindStrength === A.WIND.uWindStrength; f.geos.forEach((g) => g.dispose()); f.mats.forEach((m) => m.dispose());
-  let hang = 0; W.scene.traverse((o) => { if (o.geometry?.attributes.hang) hang++; }); out.hang = hang; CL.setWind(null);
+  let hang = 0; W.scene.traverse((o) => { if (o.geometry?.attributes.hang) hang++; }); out.hang = hang; CL.setWind(null); delete G.applyClock;
   return out;
 })()"""
 
@@ -96,9 +98,12 @@ _ANIMALS = "(async () => {" + _LIB + r"""
   let t = (Date.now() / 1000) % 86400; const adv = () => W.tick((t += 1 / 30)), out = {};
   // somebody walks up to a bird (a vehicle drives at a dog or a hen): [how far it went, how high, the nearest it came, back at its stroll]
   const meet = async (slot, car) => {
-    const o = A().filter((q) => q.slot === slot && q.pose && !q.st && !q.p && !/^cat/.test(q.kind)).sort((a, b) => Math.hypot(a.x - G.px, a.y - G.py) - Math.hypot(b.x - G.px, b.y - G.py))[0]; if (!o) return null;
-    const [x, y] = o.pose; let a = 0; for (let j = 0; j < 16; j++) { a = j / 2.55; let ok = true; for (let r = 0.5; r < 7 && ok; r += 0.5) ok = !W.solidStill(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.4); if (ok) break; }
-    const c = Math.cos(a), s = Math.sin(a); W.setRide(null); W.view(x + c * 40, y + s * 40, 0, true); adv(); let far = 0, up = 0, near = 99, went = false; const N = car ? 150 : 210;
+    // (one with 7 m of free way to come from, round the start or, where none lives there, two streets on)
+    const free = ([x, y]) => { for (let j = 0; j < 16; j++) { const a = j / 2.55; let ok = true; for (let r = 0.5; r < 7 && ok; r += 0.5) ok = !W.solidStill(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.4); if (ok) return a; } return null; };
+    let o = null, a = 0; for (const [u, v] of [[G.px, G.py], [106, -187], [300, 200], [-300, 200]]) { W.view(u, v, 0, true); for (let i = 0; i < 60; i++) { adv(); if (i % 10 === 9) await T(100); }
+      for (const q of A().filter((q) => q.slot === slot && q.pose && !q.st && !q.p && !/^cat/.test(q.kind) && free(q.pose) != null).sort((a, b) => Math.hypot(a.x - u, a.y - v) - Math.hypot(b.x - u, b.y - v))) { a = free(q.pose); W.setRide(null); W.view(q.pose[0] + Math.cos(a) * 40, q.pose[1] + Math.sin(a) * 40, 0, true); adv(); if (A().includes(q)) { o = q; break; } } if (o) break; } // (the animals are planned anew where one looks from: one that is still among them)
+    if (!o) return null; const [x, y] = o.pose;
+    const c = Math.cos(a), s = Math.sin(a); let far = 0, up = 0, near = 99, went = false; const N = car ? 150 : 210;
     for (let i = 0; i < N; i++) {
       const d = car ? 24 - i * 0.3 : Math.max(1.2, 12 - i * 0.05), px = x + c * d, py = y + s * d; if (car) W.setRide({ x: px, y: py, h: a + Math.PI, len: 4.4, w: 1.8 }); else W.view(px, py, 0); adv();
       const X = o.pose[0], Y = o.pose[1]; far = Math.max(far, Math.hypot(X - x, Y - y)); up = Math.max(up, o.st?.z || 0); went ||= o.st?.mode === "go";
@@ -126,17 +131,22 @@ CHECKS = [
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),
-    dict(
-        name="crash3d: what stands on the sidewalk gives way to a car: a stool, pot or board flies, a sign post goes down, a shop's motorbikes fall and mark the car; back once old and unseen",
-        url="#game=hn",
+    # (an unmeasured house is a plain block without a shop, owner 2026-12-25: at Hà Nội's square a stool, board or shop
+    # motorbike is either not there or gives way; what stands before the measured fronts of Tôn Thất Thiệp must be there and
+    # must. Its rows of motorbikes are bodies of the physics: 282 drives a car into them)
+    *[dict(
+        name=f"crash3d: what stands on the sidewalk gives way to a car, {what}; back once old and unseen",
+        url=f"#game={city}",
         ready="!!window.__app",
-        init=_INIT,
+        init=_INIT if city == "hn" else _INIT.replace("city: 'hn'", "city: 'hcm'").replace("x: 151.2, y: 28.1", "x: 446.4, y: 90.9"),
         steps=_LOAD + [("save", "r", _PROPS)] + _END,
         expect=(
-            "S.r && S.r.light?.moved && S.r.light.free && S.r.light.v > 6 && S.r.post?.moved && S.r.post.down && S.r.bikes?.bikes > 0 && S.r.bikes.mark && S.r.bikes.wear > 0.005 && S.r.bikes.wear < 0.1 && S.r.was > 0 && S.r.left === 0 && S.r.back"
+            "S.r && [['light', S.r.light?.moved && S.r.light.free && S.r.light.v > 6], ['post', S.r.post?.moved && S.r.post.down], ['bikes', S.r.bikes?.bikes > 0 && S.r.bikes.mark && S.r.bikes.wear > 0.005 && S.r.bikes.wear < 0.1]].every(([k, ok]) => ok || !S.r.kinds[k])"
+            f" && S.r.kinds.{must} > 0 && S.r.{must} && S.r.was > 0 && S.r.left === 0 && S.r.back"
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
-    ),
+    ) for city, what, must in [("hn", "Hà Nội's square: a sign post goes down, a stool, board or shop's motorbike where there is one", "post"),
+                               ("hcm", "Tôn Thất Thiệp: a pot or board flies", "light")]],
     dict(
         name="crash3d: clothes follow the wearer and the weather's one wind: a figure standing feels the street's wind, one running the air from ahead; flags, trees and awnings share it",
         url="#game=hn",

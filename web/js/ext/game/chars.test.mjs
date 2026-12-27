@@ -82,19 +82,20 @@ assert.ok(L, "loaded on the next call (not disabled until a reload)");
   const n = C.paintedCount();
   for (let i = 0; i < 20; i++) { C.vehicle(vid, { paint: "#c0392b" }).dispose(); C.character(cid, { paints: ["#c0392b", "#2f3a4f"] }).dispose(); }
   assert.equal(C.paintedCount(), n, "no new painted geometry per figure");
+  { const v = C.vehicle(vid, { paint: "#c0392c" }); let m = null; v.object.traverse((n) => { if (!m && n.isMesh && n.geometry?.attributes.position) m = n; }); // (a dented vehicle draws a copy: the whole one it comes back to stays)
+    const g = m.geometry, copy = g.clone(); copy.userData = { of: g }; m.geometry = copy; C.prunePaintedCache(); assert.ok(g.attributes.position, "the whole geometry of a damaged vehicle is kept"); m.geometry = g; v.dispose(); }
 }
 assert.deepEqual(C.charIds().sort(), Object.keys(man.characters).sort());
 assert.deepEqual(C.vehicleIds().sort(), Object.keys(man.vehicles).sort());
-// people-fun (a lazy part: fun mode's clips, the dash, the glider) is not in the base files; loadPart brings its clips in
+// people-air (a lazy part: jump, fall, swim) is not in the base files; loadPart brings its clips in
 assert.deepEqual(C.clipNames().sort(), Object.keys(man.clips).filter((n) => !man.clips[n].file).sort());
 assert.equal(C.hasClip("swim"), false);
 got.length = 0;
-assert.equal(await C.loadPart("people-fun"), true);
-assert.deepEqual(got, [`chars/${man.files["people-fun"].file}`], "loadPart: that part alone");
+assert.equal(await C.loadPart("people-air"), true);
+assert.deepEqual(got, [`chars/${man.files["people-air"].file}`], "loadPart: that part alone");
 assert.deepEqual(C.clipNames().sort(), Object.keys(man.clips).sort());
-assert.ok(C.hasClip("swim") && L.props.has("glider"), "the fun clips and the glider loaded");
-assert.equal(L.m.clips.dash.lazy, false, "the dash now in the gait blend");
-// every clip, key to key: no bone turns more than 30° (the sprint's and the dash's shins flipped 180° in one key, twice a
+assert.ok(C.hasClip("swim"), "the air clips loaded");
+// every clip, key to key: no bone turns more than 30° (the sprint's shins flipped 180° in one key, twice a
 // stride, a sitter's elbow as the cup came up: chars.py limb now keeps the limb plane's normal as both bones' x axis)
 for (const [name, clip] of L.clips) for (const tr of clip.tracks) {
   if (!tr.name.endsWith(".quaternion")) continue;
@@ -125,10 +126,10 @@ let checked = 0;
 for (const id of C.charIds()) {
   const spec = man.characters[id], s = spec.scale, c = C.character(id);
   assert.ok(c.mesh.isSkinnedMesh, `${id} skinned`);
-  assert.equal(c.mesh.skeleton.bones.length, man.bones.length);
+  assert.equal(c.mesh.skeleton.bones.length, man.bones.length + 4); // (+4: the panels' right halves, chars.js sided())
   const g = c.mesh.geometry;
   assert.equal(g.attributes.position.count, spec.verts, `${id} verts`);
-  assert.equal(g.index.count / 3, spec.tris, `${id} tris`);
+  assert.equal((g.userData.levels?.[0] ?? g.index.count) / 3, spec.tris, `${id} tris`);
   for (const [name, clip] of Object.entries(man.clips)) {
     if (clip.ground !== "feet" || C.clipFor(id, name) !== name) continue; // (an alias is checked under its own name)
     const eps = 0.015 * s, rows = [];
@@ -143,8 +144,8 @@ for (const id of C.charIds()) {
       assert.ok(Math.min(r.L, r.R) > -eps, `${id}/${name} t=${r.t.toFixed(2)}: a foot sinks (${Math.min(r.L, r.R).toFixed(3)})`);
       if (Math.min(r.L, r.R) > eps) air++;
     }
-    // (runs ≤ 30 % in the air; the sprint's and the dash's long flight ≤ 80 %: a fast run's feet touch down ~0.06–0.08 s of every ~0.3 s step)
-    if (clip.flight) assert.ok(air / N <= (name === "sprint" || name === "dash" ? 0.8 : 0.3), `${id}/${name}: airborne ${air}/${N}`);
+    // (runs ≤ 30 % in the air; the sprint's long flight ≤ 80 %: a fast run's feet touch down ~0.06–0.08 s of every ~0.3 s step)
+    if (clip.flight) assert.ok(air / N <= (name === "sprint" ? 0.8 : 0.3), `${id}/${name}: airborne ${air}/${N}`);
     else assert.equal(air, 0, `${id}/${name}: floating (${air}/${N} frames with no foot on the ground)`);
     if (clip.speed) { // stance: the sole's points touching the ground move back at the clip's speed (× scale) — fixed in the world
       const v = clip.speed * s, dt = clip.duration / N;
@@ -610,8 +611,8 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
         c.update(0.016);
         assert.ok(Number.isFinite(fF.rotation.x) && fF.rotation.x <= 0.1 && fF.rotation.x >= -2.30, `${id}/${clip}@${i} flap_F bounded (${fF.rotation.x})`);
         assert.ok(Number.isFinite(fF2.rotation.x) && fF2.rotation.x >= -0.25 && fF2.rotation.x <= 2.15, `${id}/${clip}@${i} flap_F2 bounded (${fF2.rotation.x})`);
-        assert.ok(Number.isFinite(fB.rotation.x) && fB.rotation.x >= -0.05 && fB.rotation.x <= (clip === "ride" || clip === "pillion" ? 1.5 : 1.05), `${id}/${clip}@${i} flap_B bounded (${fB.rotation.x})`);
-        assert.ok(Number.isFinite(fB2.rotation.x) && fB2.rotation.x >= -0.60 && fB2.rotation.x <= 0.70, `${id}/${clip}@${i} flap_B2 bounded (${fB2.rotation.x})`);
+        assert.ok(Number.isFinite(fB.rotation.x) && fB.rotation.x >= (/aodai|teacher_f/.test(id) ? -0.05 : -1.75) /* (it is sat on: with the thighs) */ && fB.rotation.x <= (clip === "ride" || clip === "pillion" ? 1.5 : 1.05), `${id}/${clip}@${i} flap_B bounded (${fB.rotation.x})`);
+        assert.ok(Number.isFinite(fB2.rotation.x) && fB2.rotation.x >= -0.60 && fB2.rotation.x <= (/aodai|teacher_f/.test(id) ? 0.70 : 1.75) /* (a skirt goes with the trailing shin: panels.test.mjs) */, `${id}/${clip}@${i} flap_B2 bounded (${fB2.rotation.x})`);
         assert.ok(Math.abs(fF2.rotation.z) <= 0.12 && Math.abs(fB2.rotation.z) <= 0.12, `${id}/${clip}@${i} roll bounded`);
       }
       if (id === "chef" || id === "hmong_f" || id === "ede_f" || id === "monk") {

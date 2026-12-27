@@ -9,7 +9,9 @@ import pathlib
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ZERO = ["bRoad", "props.road", "props.building", "props.water", "spawn.wOnRoad", "spawn.wInBuilding", "spawn.wInWater",
@@ -39,14 +41,32 @@ def get(s, key):
 class ValidateWorld(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with tempfile.TemporaryDirectory() as d:
-            out = pathlib.Path(d) / "v.json"
-            args = ["node", "tools/validate_world.mjs", "--json", str(out)]
-            if not list((ROOT / "web/dev/country").glob("*.pmtiles")):
-                args.append("--no-country")
-            p = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=1800)
-            assert p.returncode == 0, p.stderr[-2000:]
-            cls.res = json.loads(out.read_text())
+        # the country layer, the street tiles and each scene are processes of their own, as many at a time as there are cores (4 at most), the long ones first; what each finds is printed as it ends
+        cities = json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"]
+        jobs = [["--only-country"]] if list((ROOT / "web/dev/country").glob("*.pmtiles")) else []
+        jobs += [["--only-streets"]] + [["--scenes", c["id"]] for c in cities]
+        end = time.monotonic() + 3000
+
+        def run(d, n, job):
+            out, name = pathlib.Path(d) / f"{n}.json", job[-1].removeprefix("--only-")
+            t0 = time.monotonic()
+            try:
+                p = subprocess.run(["node", "tools/validate_world.mjs", *job, "--json", str(out)], cwd=ROOT, capture_output=True, text=True, timeout=max(1, end - t0))
+                said, ok = p.stderr, p.returncode == 0
+            except subprocess.TimeoutExpired as e:
+                said, ok = (e.stderr or b"").decode(errors="replace") + "\nnot ended in time", False
+            res = json.loads(out.read_text()) if ok else {}
+            worst = [f"{k}: {get(s, k)} {json.dumps((s.get(k.split('.')[0]) or {}).get('worst'))[:600]}" for s in res.get("scenes", []) for k in ZERO if get(s, k)] + [json.dumps((res.get(k) or {}).get("worst")) for k in ("country", "streets") if res.get(k)]
+            print(f"{name} ({time.monotonic() - t0:.0f} s): {said[-3000:].strip()}", *worst, sep="\n  ", flush=True)
+            return name, ok, res
+
+        with tempfile.TemporaryDirectory() as d, ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+            done = list(pool.map(run, [d] * len(jobs), range(len(jobs)), jobs))
+        failed = [name for name, ok, _ in done if not ok]
+        assert not failed, f"not ended: {failed}"
+        cls.res = {"scenes": [s for *_, r in done for s in r["scenes"]]}
+        for k in ("country", "streets"):
+            cls.res[k] = next((r[k] for *_, r in done if r.get(k)), None)
 
     def test_never(self):
         bad = [(s["id"], k, get(s, k)) for s in self.res["scenes"] for k in ZERO if get(s, k)]
@@ -93,6 +113,7 @@ class ValidateWorld(unittest.TestCase):
         self.assertEqual((st["bRoad"], st["pRoad"], st["pWater"]), (0, 0, 0))  # (pWater: each tile's own square's water, detail/tiles.js ownRings)
         self.assertGreater(st.get("feet", 0), 10_000)  # street furniture and the centre tiles' sim agents on the drawn street layer
         self.assertEqual((st["feetLow"], st["feetHigh"]), (0, 0))
+        print(f"\n    houses over water: {st['bWater']}, and {st.get('bWaterUnder', 0)} with under 2 m2 over it (not counted)")
         for k, cap in {"bRail": 30, "bWater": 120, "bB": 400, "pBuilding": 10, "vInBuilding": 40, "vInWater": 50}.items():
             with self.subTest(k):
                 self.assertLessEqual(st[k], cap)
@@ -109,6 +130,8 @@ class ValidateWorld(unittest.TestCase):
         self.assertGreater(sm["matched"], 4000)
         self.assertLessEqual(sm["max"], 0.5)
         self.assertLessEqual(sm["unmatched"] + sm["paired"], 120)
+        self.assertGreater(sm["kerbs"]["n"], 150)  # (the scenes in true metres: kerb to kerb)
+        self.assertLessEqual(sm["kerbs"]["max"], 0.3)
 
 
 if __name__ == "__main__":

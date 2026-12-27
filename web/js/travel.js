@@ -2,7 +2,8 @@
 import { EMBED } from "./app/embed.js";
 import { lang, loadMore } from "./i18n.js";
 import { setSimWorker } from "./core/simclient.js";
-import { setDetailWorker } from "./ext/game/detail/spawn.js";
+import { setAreaWorker, setDetailWorker } from "./ext/game/detail/spawn.js";
+import { setPlanWorker } from "./ext/game/planworker.js";
 import { setCountryWorker } from "./ext/game/stream.js";
 import { hashCity } from "./ext/game/logic.js";
 import { open } from "./ext/game/mode.js";
@@ -13,7 +14,9 @@ if (bootEl && lang === "en") bootEl.textContent = "Loading 3D role-play…";
 
 setSimWorker(() => new Worker(new URL("./core/simworker.js", import.meta.url), { type: "module" }));
 setDetailWorker(() => new Worker(new URL("./ext/game/detail/worker.js", import.meta.url), { type: "module" }));
+setPlanWorker(() => new Worker(new URL("./ext/game/planworker.js", import.meta.url), { type: "module" }));
 setCountryWorker(() => new Worker(new URL("./ext/game/countryworker.js", import.meta.url), { type: "module" }));
+setAreaWorker(() => new Worker(new URL("./ext/game/farworker.js", import.meta.url), { type: "module" }));
 
 async function boot() {
   const statesP = fetch(new URL("data/states.json", document.baseURI))

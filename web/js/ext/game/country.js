@@ -10,7 +10,7 @@
 //   const xyz = await country.drapePath(leg.path, { mode: leg.mode, origin });  // a travel leg on the terrain
 import { openArchive, gunzip } from "../h3/pmtiles.js";
 import { segDist } from "../../core/space.js";
-import { free } from "../../core/util.js";
+import { free, reflectance } from "../../core/util.js";
 
 export const M_PER_UNIT = 200; // metres per atlas map unit (world.json km_per_unit 0.2)
 const WORLD = 16384, LEVELS = [5, 7, 9], MAX_TILES = 96;
@@ -24,7 +24,7 @@ const url = (p) => new URL(p, E().base).href;
 export const side = (z) => WORLD / 2 ** z;
 
 /** Tests (or a non-browser host) set fetch/base/search/host, or `load(z, x, y) → ArrayBuffer (gzip) | null`. */
-export function configure(o) { env = o; man = null; arc = null; arcUrl = null; rides = null; cache.clear(); nLines.clear(); }
+export function configure(o) { env = o; man = null; arc = null; arcUrl = null; rides = null; cache.clear(); nLines.clear(); raws.clear(); }
 
 /** → Promise<web/data/game/country.json> (cached; a failure is not). */
 export function loadManifest() {
@@ -50,7 +50,16 @@ const rangeOf = (u) => async (offset, length) => {
   return r.arrayBuffer();
 };
 
-async function rawTile(z, x, y) {
+const raws = new Map(); // "z/x/y" → Promise<its bytes as they came>, a few MB: a tile is asked for as itself and as its neighbours' neighbour
+function rawTile(z, x, y) {
+  const key = `${z}/${x}/${y}`, had = raws.get(key);
+  if (had) { raws.delete(key); raws.set(key, had); return had; }
+  const p = readTile(z, x, y);
+  p.catch(() => raws.delete(key)); raws.set(key, p);
+  while (raws.size > MAX_TILES) raws.delete(raws.keys().next().value);
+  return p;
+}
+async function readTile(z, x, y) {
   if (E().load) return E().load(z, x, y);
   const m = await loadManifest();
   const u = archiveUrl(m);
@@ -158,15 +167,33 @@ export function withFine(t, f, cells = f.F, edge = 200) {
   }
   return { ...t, F, hf };
 }
+/** The country's own heights (m) round a scene square, x, y scene metres, out to `reach` m past its half → Promise<(x, y) → m | null>.
+ *  The scene's ground goes on by them past its edge (world.js): it went on level, and the hills began in one step, 165 m at Cao Bang. */
+export async function rimHeights(toMap, half, reach = 700) {
+  const s = side(9), r = half + reach, at = new Map(), keys = new Set();
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) keys.add(toMap((i * r) / 4, (j * r) / 4).map((v) => Math.floor(v / s)).join("/"));
+  await Promise.all([...keys].map(async (k) => { const [x, y] = k.split("/").map(Number), t = await getTile(9, x, y), f = t && await fineHeights(x, y).catch(() => null); if (t) at.set(k, f ? withFine(t, f) : t); }));
+  return (x, y) => { const [mx, my] = toMap(x, y), t = at.get(`${Math.floor(mx / s)}/${Math.floor(my / s)}`); return t ? tileHeight(t, mx, my) : null; };
+}
 /** A tile's drawn height grid: [heights (dm), cells a side] (the finer one when stream.js gave it one). */
 export const hgrid = (t) => (t.hf ? [t.hf, t.F] : [t.h, t.G]);
 /** Tile t's classes at its drawn grid's cells (each class cell split k × k when finer heights are in). */
+/** The land classes on the drawn grid (hgrid): the 100 m cells', and where the fine heights are in, no water up a hillside (dm). */
 export function vertexCls(t) {
   const [, F] = hgrid(t), G = t.G;
   if (F === G) return t.cls;
-  const out = new Uint8Array(F * F);
-  for (let j = 0; j < F; j++) for (let i = 0; i < F; i++) out[j * F + i] = t.cls[Math.floor((j * G) / F) * G + Math.floor((i * G) / F)];
-  return out;
+  if (t.vc) return t.vc;
+  const out = new Uint8Array(F * F), n = F / G, R = 2, low = new Map();
+  // a 100 m cell of water often takes in the foot of a hill: there it is water only within DRY of its own level (the lowest of
+  // the water cells round it), above it stands the hill's foot, in shrubs
+  const DRY = 25, wet = (c) => c === 1 || c === 9, around = (a, b, f) => { for (let q = -R; q <= R; q++) for (let p = -R; p <= R; p++) if (a + p >= 0 && b + q >= 0 && a + p < G && b + q < G ) f(a + p, b + q); };
+  const level = (a, b) => { const k = b * G + a; if (!low.has(k)) { let m = Infinity; around(a, b, (p, q) => { if (wet(t.cls[q * G + p])) for (let y = q * n; y <= (q + 1) * n; y++) for (let x = p * n; x <= (p + 1) * n; x++) m = Math.min(m, t.hf[y * (F + 1) + x]); }); low.set(k, m); } return low.get(k); };
+  for (let j = 0; j < F; j++) for (let i = 0; i < F; i++) {
+    const a = Math.floor(i / n), b = Math.floor(j / n); let c = t.cls[b * G + a];
+    if (wet(c) && Math.max(t.hf[j * (F + 1) + i], t.hf[(j + 1) * (F + 1) + i + 1]) > level(a, b) + DRY) c = 5;
+    out[j * F + i] = c;
+  }
+  return (t.vc = out);
 }
 
 /** The drawn road / rail lines of the z9 neighbours a house of tile t could reach (a house near an edge stands by a
@@ -301,7 +328,6 @@ export function tileHeight(t, px, py) {
   return (h[j * P + i] * (1 - u) * (1 - v) + h[j * P + i + 1] * u * (1 - v) + h[(j + 1) * P + i] * (1 - u) * v + h[(j + 1) * P + i + 1] * u * v) / 10;
 }
 
-const hex = (s) => [1, 3, 5].map((k) => parseInt(s.slice(k, k + 2), 16) / 255);
 // trees per 100 m cell by class (procedural decoration from the land use, not data): see DATA_CONTRACTS
 export const TREES_PER_CELL = { 2: 0.15, 3: 0.5, 4: 3, 5: 1.5, 6: 0.3, 7: 0.6, 8: 0.2, 11: 0.4, 12: 3, 15: 0.2 };
 export const TREE = { broadleaf: 0, pine: 1, mangrove: 2, bush: 3 };
@@ -378,10 +404,10 @@ export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, h
   const [hg, G] = hgrid(t), P = G + 1, s = t.side, step = s / G, M = M_PER_UNIT, x0 = t.x * s, y0 = t.y * s; // (G: the drawn grid, t.G the classes')
   const ox = origin.x, oy = origin.y; // (inlined, no closures: a closure made per call deopts the loops on every tile, and unoptimized loops box every number)
   const pal = new Float64Array(48);
-  for (let k = 0; k < 16; k++) pal.set(hex(palette?.[k] || "#b0a98f"), 3 * k);
+  for (let k = 0; k < 16; k++) pal.set(reflectance(palette?.[k] || "#b0a98f"), 3 * k);
   const nv = P * P, ns = 4 * G; // grid + skirt vertices
   const positions = new Float32Array((nv + ns) * 3), normals = new Float32Array((nv + ns) * 3), colors = new Float32Array((nv + ns) * 3);
-  terrain(hg, t.cls, t.G, pal, G, x0, y0, step, ox, oy, positions, normals, colors);
+  terrain(hg, vertexCls(t), G, pal, G, x0, y0, step, ox, oy, positions, normals, colors);
   const idx = new (nv + ns > 65535 ? Uint32Array : Uint16Array)(6 * G * G + 6 * ns); // (16 bits when they fit: three's setIndex rule)
   let ni = 0;
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {

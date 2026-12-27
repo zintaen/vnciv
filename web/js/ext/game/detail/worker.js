@@ -2,7 +2,7 @@
 // + vertex normals + merge).
 // Messages:
 //   {type: "config", base, search, host} once;
-//   {type: "buildings", id, rows, roads, look, roofs, hv?, H?, N?, rowGround?} → {id, geom | null} (Transferable typed arrays);
+//   {type: "buildings", id, rows, roads, look, roofs, hv?, H?, N?, rowGround?, cornerGround?} → {id, geom | null} (Transferable typed arrays);
 //   {id, x, y, hole, cls} → {id, plan (tiles.js packPlan) | null} or {id, error}.
 import { configure, planTile } from "./tiles.js";
 import { buildings as geomBuildings, roadIndex } from "../geom.js";
@@ -56,6 +56,15 @@ export function mergeParts(parts) {
   return { position, color, normal, uv, index, groups };
 }
 
+/** A street tile's ground hv, (N + 1)² heights over its 2 H m from the north-west, at local metres (x, y): on the drawn terrain's triangles.
+ *  The streets, the feet and the houses (built here, off the main thread) all read this one: with the houses reading a grid of 100 m
+ *  where the tile had handed over one of 25 m, whole towns stood under the ground. */
+export const gridHeight = (hv, H, N) => (x, y) => {
+  const c = N / (2 * H), P1 = N + 1, fi = Math.min(Math.max((x + H) * c, 0), N - 1e-9), fj = Math.min(Math.max((H - y) * c, 0), N - 1e-9);
+  const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, w = fj - j, k = j * P1 + i;
+  return u + w <= 1 ? hv[k] + u * (hv[k + 1] - hv[k]) + w * (hv[k + P1] - hv[k]) : hv[k + P1 + 1] + (1 - u) * (hv[k + P1] - hv[k + P1 + 1]) + (1 - w) * (hv[k + 1] - hv[k + P1 + 1]);
+};
+
 export function buildBuildings(m) {
   if (!m?.rows?.length) return null;
   let gr, rows = m.rows;
@@ -73,18 +82,17 @@ export function buildBuildings(m) {
       rows = m.rows.filter((r) => ((r.length - 2) >> 1) >= 3);
       gr = (_x, _y, idx) => rg[idx] ?? 0;
     }
+    if (m.cornerGround) { // (each row's corners in turn, on a hill: the walls go down to the ground at each)
+      const mid = gr, at = []; let n = 0; for (const r of rows) { at.push(n); n += (r.length - 2) >> 1; }
+      gr = (x, y, idx) => { const r = rows[idx]; for (let j = 2; j + 1 < r.length; j += 2) if (Math.abs(r[j] - x) < 0.01 && Math.abs(r[j + 1] - y) < 0.01) return m.cornerGround[at[idx] + ((j - 2) >> 1)]; return mid(x, y, idx); };
+    }
   } else if (m.hv && m.H && m.N) {
-    const hv = m.hv, H = m.H, N = m.N, P1 = N + 1;
-    gr = (x, y) => {
-      const fi = Math.min(Math.max((x + H) / 100, 0), N - 1e-9), fj = Math.min(Math.max((H - y) / 100, 0), N - 1e-9);
-      const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, w = fj - j, k = j * P1 + i;
-      return u + w <= 1 ? hv[k] + u * (hv[k + 1] - hv[k]) + w * (hv[k + P1] - hv[k]) : hv[k + P1 + 1] + (1 - u) * (hv[k + P1] - hv[k + P1 + 1]) + (1 - w) * (hv[k + 1] - hv[k + P1 + 1]);
-    };
+    gr = gridHeight(m.hv, m.H, m.N);
   } else {
     gr = () => 0;
   }
   if (!rows.length) return null;
-  const b = geomBuildings(rows, gr, { tags: lookTags(m.look), roadD: roadIndex(m.roads), detail: true, blocks: false, roofs: m.roofs });
+  const b = geomBuildings(rows, gr, { slopedGround: !!(m.hv || m.cornerGround), tags: lookTags(m.look), roadD: roadIndex(m.roads), detail: true, blocks: false, roofs: m.roofs });
   free(b.kitc);
   delete b.kitc;
   if (!b.index.length) {

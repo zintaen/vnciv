@@ -1,25 +1,27 @@
 // The trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings; the
 // kit's trees (bàng, sao, dầu, or the catalog's regional species) crossfaded across LOD0 (near), LOD1 (mid) and the
 // lighter procedural lowTrees() beyond, with procedural trees standing in until the kit lands.
-import { Color, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial } from "../../../vendor/three/three.module.js";
+import { BufferGeometry, Color, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial } from "../../../vendor/three/three.module.js";
 import { archetypesOf, slotOf, visualOf } from "../../../core/entities.js";
 import { register } from "../registry.js";
-import { getAsset, needLevel, dress, kitInfo, lodFull } from "../assets.js";
+import { getAsset, needLevel, dress, kitInfo, lodFull, shapeName, varied } from "../assets.js";
 import { lodBands } from "../look/lod.js";
 import { wear } from "../look/shade.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, holed } from "../world/materials.js";
 import { hex3 } from "../geom.js";
 import { lowTrees } from "../world/meshes.js";
-import { createTreeNumbers } from "../world/tree_numbers.js";
+import { createTreeNumbers, trunkRadius } from "../world/tree_numbers.js";
+import { TRUNK_R } from "../world/place.js";
+import { ownShape, treeForm } from "../world/treeform.js";
 import { vnParts, now as clockNow } from "../../../core/clock.js";
 import { free } from "../../../core/util.js";
 
 register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife: 955 }, build(w) {
   const { ground, baseGround, scene, camera, renderer, disposables, tile, treeR: r, tgs, treeAt } = w;
   const gnd = baseGround || ground;
-  const month = vnParts(clockNow()).m, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
+  const month = vnParts(clockNow()).m, cool = (w.C?.origin?.lat ?? 21) > 16.2, redBang = cool && (month === 12 || month <= 2); // bàng leaves turn red in the cool months, north of the Hải Vân pass (the south has no autumn: its crowns stay green)
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
-  const GREEN_FOL = ["#5fa342", "#4b8b38", "#6bb34a", "#427d32"].map(hex3);
+  const GREEN_FOL = ["#5c9443", "#4b813a", "#669e4a", "#427434"].map(hex3);
   const WHITE3 = [1, 1, 1], DIP_BROWN = hex3("#a4642e"), DIP_OLIVE = hex3("#7a8a3a"), DIP_GREEN = hex3("#5f8a3a"), SU_FALLBACK = hex3("#f2a6c0");
   const BLOOM_MONTHS = { tree_phuong: [5, 6, 7], tree_bang_lang: [4, 5, 6], tree_gao: [3, 4], tree_ban: [2, 3, 4] };
   const modelPaints = new Map();
@@ -33,7 +35,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     const ps = modelPaints.get(baseName);
     if (baseName === "tree_su") return ps?.length ? ps[idx % ps.length] : SU_FALLBACK;
     if (baseName === "tree_dipterocarp") {
-      if ((month === 12 || month <= 3) && (idx % 4) === 0) return DIP_BROWN;
+      if (cool && (month === 12 || month <= 3) && (idx % 4) === 0) return DIP_BROWN;
       return idx % 2 ? DIP_OLIVE : DIP_GREEN;
     }
     const bm = BLOOM_MONTHS[baseName];
@@ -70,6 +72,12 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     const list = catalogTrees();
     return list.length ? list[tt.k % list.length] : null;
   };
+  /** The model of tree i of a tile: its species' shape there. */
+  const treeOf = (tt, i) => { const m = modelOf(tt), A = tt.far.instanceMatrix.array; return m && shapeName(m, A[i * 16 + 12], A[i * 16 + 14]); };
+  /** The trunk's radius in m where one walks into it. */
+  const trunkOf = (tt, i) => { const A = tt.far.instanceMatrix.array, o = i * 16; return trunkRadius(treeOf(tt, i), tt.k, true) * Math.hypot(A[o], A[o + 2]) * treeForm(A[o + 12], A[o + 14]).girth; };
+  /** Each trunk of a tile takes the ground it really covers (placed as TRUNK_R, before its species was known). */
+  const footing = (tt) => { const occ = w.sp?.occ, A = tt.far.instanceMatrix.array, own = (k) => k === "street"; if (occ) for (let i = 0; i < tt.far.count; i++) { const x = A[i * 16 + 12], y = -A[i * 16 + 14]; for (const d of occ.take(x, y, 0.05, own)) occ.add("street", [[d[0], d[1], trunkOf(tt, i)]]); } };
   // the crowns near a point: the one query of where the crowns are (systems/start.js's first view, mode.js's label pass,
   // regress 210's measure). Each street and park tree as the crown of the model its tile draws near (the catalog's pick,
   // setLifeKinds, else the kind's kit tree; kit.json size: as round as its width, its top at its height; the procedural
@@ -113,6 +121,26 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     }
   });
   w.treeTiles = treeTiles;
+  /** The square's trees within R of (x, y) as what a hard blow fells (physics/around.js, as detail/draw.js fixtures). */
+  w.fixtures = (x, y, R) => {
+    const out = []; for (const tt of treeTiles) { if (Math.abs(tt.x - x) > R + tile / 2 + 1 || Math.abs(tt.y - y) > R + tile / 2 + 1) continue; const X = tt.far.instanceMatrix.array; for (let i = 0; i < tt.far.count; i++) { const a = X[i * 16 + 12], b = -X[i * 16 + 14]; if (Math.abs(a - x) < R && Math.abs(b - y) < R) out.push({ key: `tree|${Math.round(a * 10)}|${Math.round(b * 10)}`, cls: "trunk", name: modelOf(tt) || "tree", x: a, y: b, r: tt.has0 ? trunkOf(tt, i) : TRUNK_R, tt, i, make: treeFixture }); } } return out;
+  };
+  function treeFixture(o) {
+    const { tt, i } = o, A = tt.far.instanceMatrix.array, own = A.slice(i * 16, i * 16 + 16), occ = w.sp?.occ; let mesh = null, disc = [];
+    const pool = () => { const tn = treeOf(tt, i), P = treePools[tt.k]; return (tn && [...kitPools.values()].find((p) => p.m && p.modelKey.split("@")[0] === tn)?.m) || P.mid; }, src = () => { const tn = treeOf(tt, i); return (tn && (getAsset(tn) || getAsset(`${tn}@1`))?.geometry) || tgs[tt.k]; };
+    const show = (on) => { A.set(own, i * 16); if (!on) for (const k of [0, 1, 2, 4, 5, 6, 8, 9, 10]) A[i * 16 + k] = 0; tbAt[0] = Infinity; };
+    return Object.assign(o, {
+      alive: () => !w.disposed, hold() {}, size: () => { const g = src(); if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox; },
+      stands: () => { const p = tmpP.clone(), q = tmpQ.clone(), s = tmpS.clone(); tmpM.fromArray(own).decompose(p, q, s); return [p, q, s]; },
+      fell: () => { disc = occ?.take(o.x, o.y, 0.2, (k) => k === "street") || []; o.down = true; }, rise: () => { if (o.down) { o.down = false; if (disc.length) occ.add("street", disc); } },
+      lift: () => {
+        const m = pool(), g = new BufferGeometry(), S = src(); for (const k in S.attributes) if (!S.attributes[k].isInstancedBufferAttribute) g.setAttribute(k, S.attributes[k]); g.setIndex(S.index); g.boundingSphere = S.boundingSphere; if (getAsset(treeOf(tt, i))) ownShape(g, own[12], own[14]);
+        const at = (n, v) => g.setAttribute(n, new InstancedBufferAttribute(new Float32Array(v), v.length)), pa = treePaint((modelOf(tt) || "").split("@")[0], tt.x * 13 + tt.y * 7 + i); at("lodF", [tt.lime?.[i] ? -1e-3 : 0, 0, 1e5, 1e6]); /* (its whitewash: assets.js LIME) */ if (m.geometry.attributes.paintA) { at("paintA", pa); at("paintB", [1, 1, 1]); }
+        mesh = new InstancedMesh(g, m.material, 1); mesh.setMatrixAt(0, tmpM.makeScale(own[5] ? Math.hypot(own[0], own[1], own[2]) : 1, own[5], Math.hypot(own[8], own[9], own[10]))); mesh.instanceColor = new InstancedBufferAttribute(tt.far.instanceColor.array.slice(i * 3, i * 3 + 3), 3); mesh.castShadow = true; mesh.frustumCulled = false; show(false); return mesh;
+      },
+      back: () => { if (!mesh) return; show(true); dropKitGeo(mesh.geometry); mesh.dispose(); mesh = null; },
+    });
+  }
   w.treeNumbers ??= createTreeNumbers(w, treeTiles);
   w.onTreeTilesReady?.(treeTiles, w);
   // trees per kind and distance band: procedural "mid"/"mids" until the kit arrives, kit LOD0 near (< ~50 m / lodBands),
@@ -129,17 +157,18 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     };
     return { mid: mk(tgs[k], false), mids: mk(tgs[k], true), low: mk(lowTG[k], false) }; // (mids: inside the shadow box, casting)
   });
-  const kitPools = new Map(); // `${modelKey}|${cast}` → { m, cap, idx, fade, modelKey, cast }
+  const kitPools = new Map(); // `${modelKey}|${cast}|${seen}` → { m, cap, idx, fade, modelKey, cast, seen }
   const dropKitGeo = (g) => { for (const k of Object.keys(g.attributes)) if (k !== "lodF" && k !== "paintA" && k !== "paintB") g.deleteAttribute(k); g.setIndex(null); g.dispose(); };
   /** The distance (camera → tree) where the mid-band trees give way to lowTrees(). */
   const TREE_D = () => (w.lodTier === "clean" ? 80 : 220); // (220, owner 2026-12-06: the full shapes farther; the same instance buffers, no GPU memory)
   const TREE_KEEP_R = 75, TREE_ORBIT_PAD = 16;
   const tbAt = [Infinity, Infinity, 0];
   let tbTier = "";
-  const putKit = (modelKey, cast, fade, ttIdx, i) => {
-    const k = `${modelKey}|${cast}`;
+  // (seen: a tree beside or behind the camera stands in a pool only the shadow pictures draw: a third to a half of what the trees cost)
+  const putKit = (modelKey, cast, fade, ttIdx, i, seen) => {
+    if (!seen && !cast) return; const k = `${modelKey}|${cast}|${seen}`;
     let p = kitPools.get(k);
-    if (!p) kitPools.set(k, (p = { m: null, cap: 0, idx: [], fades: [], modelKey, cast }));
+    if (!p) kitPools.set(k, (p = { m: null, cap: 0, idx: [], fades: [], modelKey, cast, seen }));
     p.idx.push(ttIdx, i);
     p.fades.push(fade);
   };
@@ -157,7 +186,9 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     w.treeNumbers?.update?.(ax, -az);
     const TD = TREE_D(), FT = FAR_R * 1.6, fm = [0, 0, TD * 0.9, TD * 1.1], fl = [TD * 0.9, TD * 1.1, 0, 0];
     const keepR = w.lodTier === "clean" ? 36 : TREE_KEEP_R, orbitPad = w.lodTier === "clean" ? 8 : TREE_ORBIT_PAD;
-    const fovY = (camera.fov * Math.PI) / 180, viewH = renderer?.domElement?.clientHeight || renderer?.domElement?.height || 900;
+    const fovY = (camera.fov * Math.PI) / 180, viewH = w.viewH || renderer?.domElement?.clientHeight || renderer?.domElement?.height || 900;
+    const { fx, fz, half } = w.wedge, vs = Math.sin(half + 0.08), vc = Math.cos(half + 0.08); // (laid anew at every 4 degrees and 6 m; a crown reaches 14 m)
+    const inView = (x, z) => { const u = x - cx, v = z - cz; return Math.abs(u * fz - v * fx) * vc - (u * fx + v * fz) * vs < 20; };
     const cnt = treePools.map(() => [0, 0, 0]);
     for (const p of kitPools.values()) { p.idx.length = 0; p.fades.length = 0; }
     for (let ttIdx = 0; ttIdx < treeTiles.length; ttIdx++) {
@@ -184,8 +215,10 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
           if (d < TD * 1.1 + orbitPad) { const s = inShadow(px, pz) ? 2 : 0, M = s ? P.mids : P.mid, j = c[s]++; M.instanceMatrix.array.set(X.subarray(i * 16, i * 16 + 16), j * 16); M.instanceColor.array.set(Cc.subarray(i * 3, i * 3 + 3), j * 3); M.geometry.attributes.lodF.array.set(fm, j * 4); }
         } else {
           const sh = inShadow(px, pz) ? 1 : 0;
-          if (use0 && d < (use1 ? D0 : TD) * 1.1 + orbitPad) putKit(tn, sh, f0, ttIdx, i);
-          if (use1 && (!use0 || d > Math.max(0, D0 * 0.9 - orbitPad)) && d < TD * 1.1 + orbitPad) putKit(`${tn}@1`, sh, f1, ttIdx, i);
+          const own = shapeName(tn, px, pz), seen = !!w.gpu || inView(px, pz);
+          // (few draws: one pool per shape and level, and where both levels are in, the lighter one casts for both: a near tree stands in it unseen, its fade at nought)
+          if (use0 && d < (use1 ? D0 : TD) * 1.1 + orbitPad) putKit(own, use1 ? 0 : 1, f0, ttIdx, i, seen);
+          if (use1 && (!use0 || sh || d > Math.max(0, D0 * 0.9 - orbitPad)) && d < TD * 1.1 + orbitPad) putKit(getAsset(`${own}@1`) ? `${own}@1` : `${tn}@1`, 1, f1, ttIdx, i, seen);
         }
         if (d > Math.max(0, TD * 0.9 - orbitPad) && d < FT) { const j = c[1]++; P.low.instanceMatrix.array.set(X.subarray(i * 16, i * 16 + 16), j * 16); P.low.instanceColor.array.set(Cc.subarray(i * 3, i * 3 + 3), j * 3); P.low.geometry.attributes.lodF.array.set(fl, j * 4); }
       }
@@ -194,7 +227,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     for (const p of kitPools.values()) {
       const n = p.idx.length >> 1;
       if (!n) { if (p.m) { p.m.count = 0; p.m.visible = false; } continue; }
-      const baseName = p.modelKey.split("@")[0], tinted = !!kitInfo(baseName)?.tint?.includes(1);
+      const baseName = p.modelKey.split("@")[0], kind = baseName.replace(/_s\d$/, ""), tinted = !!kitInfo(baseName)?.tint?.includes(1);
       if (n > p.cap) {
         if (p.m) {
           scene.remove(p.m);
@@ -211,13 +244,14 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
           m.geometry.setAttribute("paintA", new InstancedBufferAttribute(new Float32Array(p.cap * 3), 3));
           m.geometry.setAttribute("paintB", new InstancedBufferAttribute(new Float32Array(p.cap * 3), 3));
         }
-        m.castShadow = !!p.cast;
+        m.castShadow = !!p.cast; if (!p.seen) m.intersectsFrustum = (f) => !!f.cascade && f.intersectsObject(m);
         m.count = 0; m.visible = false; w.markRefl?.(m); scene.add(m);
         p.m = m;
       }
       const m = p.m, IM = m.instanceMatrix.array, IC = m.instanceColor.array, LF = m.geometry.attributes.lodF.array;
       const PA = tinted ? m.geometry.attributes.paintA?.array : null, PB = tinted ? m.geometry.attributes.paintB?.array : null;
-      const fades = p.fades, idx = p.idx;
+      const X = (j) => treeTiles[p.idx[2 * j]].far.instanceMatrix.array, off = (j) => { const A = X(j), o = 16 * p.idx[2 * j + 1]; return (A[o + 12] - ax) ** 2 + (A[o + 14] - az) ** 2; };
+      const by = Float64Array.from({ length: n }, (_, j) => off(j)), ord = [...by.keys()].sort((a, b) => by[a] - by[b]), fades = ord.map((j) => p.fades[j]), idx = ord.flatMap((j) => [p.idx[2 * j], p.idx[2 * j + 1]]); // (nearest first: world/cascades.js trim)
       const bm = dress(m);
       m.material = wear(bm);
       if (bm?.map && m.material.map !== bm.map) { m.material.map = bm.map; m.material.needsUpdate = true; }
@@ -225,9 +259,12 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
         const tt = treeTiles[idx[j * 2]], i = idx[j * 2 + 1];
         IM.set(tt.far.instanceMatrix.array.subarray(i * 16, i * 16 + 16), j * 16);
         IC.set(tt.far.instanceColor.array.subarray(i * 3, i * 3 + 3), j * 3);
+        const vc = varied(kind, tt.x * 13 + tt.y * 7 + i); // (copies set to differ)
+        if (vc) for (let q = 0; q < 3; q++) IC[j * 3 + q] *= vc[q];
         LF.set(fades[j], j * 4);
+        if (tt.lime?.[i]) LF[j * 4] = -(LF[j * 4] || 1e-3); // (whitewashed foot: assets.js LIME)
         if (PA && PB) {
-          const pa = treePaint(baseName, tt.x * 13 + tt.y * 7 + i);
+          const pa = treePaint(kind, tt.x * 13 + tt.y * 7 + i);
           PA[j * 3] = pa[0]; PA[j * 3 + 1] = pa[1]; PA[j * 3 + 2] = pa[2];
           PB[j * 3] = 1; PB[j * 3 + 1] = 1; PB[j * 3 + 2] = 1;
         }
@@ -244,9 +281,10 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     for (const tt of treeTiles) {
       const tn = modelOf(tt); // (divlife: a regional tree of the catalog for this tile, setLifeKinds)
       if (!tn) continue;
+      if (tt.kind !== tn) { tt.kind = tn; const C = tt.far.instanceColor.array; if (tn !== "tree_bang") for (let i = 0; i < C.length; i += 3) if (C[i + 2] < 0.4) { C.fill(1, i, i + 3); changed = true; } } // (the red of the cool months, given before the kind was known, is a bàng's)
       if (!tt.has0) {
-        if (getAsset(tn)) { tt.has0 = true; changed = true; }
-        else if (!req0.has(tn)) { req0.add(tn); if (needLevel(tn, 0) && getAsset(tn)) { tt.has0 = true; changed = true; } }
+        if (getAsset(tn)) { tt.has0 = true; changed = true; footing(tt); }
+        else if (!req0.has(tn)) { req0.add(tn); if (needLevel(tn, 0) && getAsset(tn)) { tt.has0 = true; changed = true; footing(tt); } }
       }
       if (w.levelsOn && !tt.has1) {
         if (getAsset(`${tn}@1`)) { tt.has1 = true; changed = true; }

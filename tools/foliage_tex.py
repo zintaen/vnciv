@@ -13,6 +13,7 @@ ORM encodes R=AO, G=Roughness, B=Metalness. Transparent leaf texels are bleed-fi
 import argparse
 import json
 import math
+import zlib
 import random
 import sys
 from pathlib import Path
@@ -466,21 +467,33 @@ def _aniso_pfbm(n: int, fx: int, fy: int, seed: int) -> np.ndarray:
 def make_bark(kind: str, n: int = 1024):
     """Return (albedo_rgb, normal_rgb, orm_rgb) PIL Images (all near-neutral so GLB vertex colour supplies tree tint)."""
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) / float(n)
-    fine = _pfbm(n, (32, 64, 128), (0.5, 0.32, 0.18), hash(kind) & 0xFFFF)
+    fine = _pfbm(n, (32, 64, 128), (0.5, 0.32, 0.18), zlib.crc32(kind.encode()) & 0xFFFF)  # (not hash(): another number in every run)
 
     if kind == "smooth":
-        # Smooth tropical trunk (bàng, phượng vĩ, bằng lăng): subtle peeling plates + horizontal lenticels + lichen patches
-        macro = _pfbm(n, (4, 8, 16), (0.5, 0.32, 0.18), 4101)
-        grain = _aniso_pfbm(n, 48, 8, 4102) * 0.6 + _aniso_pfbm(n, 96, 16, 4103) * 0.4
-        lenticel_band = np.sin((yy * 28.0 + macro * 1.4) * 2.0 * math.pi)
-        lenticels = np.clip((lenticel_band - 0.84) / 0.16, 0.0, 1.0) * np.clip(_aniso_pfbm(n, 24, 64, 4104) * 1.4 - 0.35, 0.0, 1.0)
-        plate = np.clip((macro - 0.56) * 4.0, 0.0, 1.0) * 0.16
-        height = np.clip(0.50 + 0.16 * (macro - 0.5) + 0.14 * (grain - 0.5) + 0.08 * (fine - 0.5) - 0.18 * lenticels + plate, 0.0, 1.0)
-        lum = np.clip(0.84 + 0.10 * (macro - 0.5) + 0.08 * (grain - 0.5) + 0.06 * plate - 0.16 * lenticels, 0.56, 0.98)
-        rgb = np.dstack([lum * 1.01, lum * 0.99, lum * 0.95])
-        ao = np.clip(0.95 - 0.22 * lenticels - 0.08 * (1.0 - height), 0.68, 1.0)
-        rough = np.clip(0.74 + 0.10 * (1.0 - height) - 0.08 * plate + 0.05 * (fine - 0.5), 0.58, 0.92)
-        nrm = height_to_normal(height, strength=2.6)
+        # Smooth pale tropical trunk (dầu rái, sấu, bằng lăng, phượng vĩ): grey bark that peels in small flakes, a hand to two across, the new
+        # bark under them lighter and warmer; dots (lenticels) and hair-fine upright cracks. No rings: those are a palm's or a cherry's.
+        macro = _pfbm(n, (3, 7, 15), (0.5, 0.32, 0.18), 4101)
+        grain = _aniso_pfbm(n, 64, 10, 4102) * 0.6 + _aniso_pfbm(n, 128, 22, 4103) * 0.4
+        gx, gy, rng = 19, 12, np.random.default_rng(4105)  # (the flakes: cells of a periodic grid of scattered points)
+        sx, sy, tone, up = (rng.random((gy, gx), dtype=np.float32) for _ in range(4))
+        u, v = xx * gx + (_pfbm(n, (9, 20, 44), (0.5, 0.3, 0.2), 4106) - 0.5) * 1.5, yy * gy + (_pfbm(n, (9, 20, 44), (0.5, 0.3, 0.2), 4107) - 0.5) * 1.5
+        iu, iv, d1, d2, who = np.floor(u).astype(int), np.floor(v).astype(int), np.full((n, n), 9.0, np.float32), np.full((n, n), 9.0, np.float32), np.zeros((n, n), int)
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                ci, cj = (iu + a) % gx, (iv + b) % gy
+                d = np.hypot(iu + a + sx[cj, ci] - u, iv + b + sy[cj, ci] - v)
+                d2, who, d1 = np.where(d < d1, d1, np.minimum(d2, d)), np.where(d < d1, cj * gx + ci, who), np.minimum(d1, d)
+        edge, fresh = np.clip(1 - (d2 - d1) / 0.10, 0, 1), (up.ravel()[who] > 0.74).astype(np.float32)
+        near = fresh * np.clip((d2 - d1) / 0.12, 0, 1)  # (where a flake has gone, softly to its rim)
+        crack = np.clip(0.5 - np.abs(_aniso_pfbm(n, 40, 6, 4108) - 0.5) * 16, 0, 1) * np.clip(_pfbm(n, (6, 14), (0.6, 0.4), 4109) * 2.6 - 1.0, 0, 1)
+        dots = np.clip((_aniso_pfbm(n, 150, 110, 4110) - 0.80) * 9, 0, 1)
+        flat = tone.ravel()[who] - 0.5
+        height = np.clip(0.52 + 0.10 * (macro - 0.5) + 0.10 * (grain - 0.5) + 0.08 * (fine - 0.5) - 0.16 * near - 0.10 * edge * (1 - near) - 0.22 * crack + 0.10 * dots, 0.0, 1.0)
+        lum = np.clip(0.80 + 0.12 * (macro - 0.5) + 0.10 * (grain - 0.5) + 0.06 * (fine - 0.5) + 0.05 * flat + 0.035 * near - 0.05 * edge * (0.4 + 0.6 * macro) - 0.24 * crack - 0.08 * dots, 0.46, 0.98)
+        rgb = np.dstack([lum * (1.01 + 0.008 * near), lum * 0.995, lum * (0.955 - 0.018 * near)])
+        ao = np.clip(0.97 - 0.10 * edge - 0.30 * crack, 0.62, 1.0)
+        rough = np.clip(0.80 - 0.08 * near + 0.06 * (fine - 0.5), 0.62, 0.92)
+        nrm = height_to_normal(height, strength=3.0)
 
     elif kind == "fissured":
         # Deeply furrowed tropical bark (cây đa/bồ đề, lim, xà cừ): braided longitudinal ridges + craggy crevices
@@ -544,6 +557,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--png")
     ap.add_argument("--only", choices=("foliage", "bark"))
+    ap.add_argument("--kinds", default="smooth,fissured,palm,bamboo", help="of bark")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
 
@@ -581,7 +595,7 @@ def main():
         print(", ".join(f"{t['file']} {t['bytes']} B" for t in albedo_tiers + normal_tiers + orm_tiers))
 
     if a.only != "foliage":
-        for kind in ("smooth", "fissured", "palm", "bamboo"):
+        for kind in a.kinds.split(","):
             alb, nrm, orm = make_bark(kind, 1024)
             fa, fn, fo = f"bark_{kind}_albedo.webp", f"bark_{kind}_normal.webp", f"bark_{kind}_orm.webp"
             alb.save(OUT / fa, "WEBP", quality=88, method=6)

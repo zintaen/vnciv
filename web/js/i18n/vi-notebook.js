@@ -91,7 +91,7 @@ export default {
   "Find a dish": "Tìm món",
   "About {name}": "Về {name}",
   "Link copied.": "Đã sao chép liên kết.",
-  "Delete everything in your notebook on this device: places, food ticks, postcard notes, your own photos and the role-play journal? Your character and passport stamps stay (🎮 › Account). This cannot be undone.": "Xoá mọi thứ trong sổ tay trên thiết bị này: nơi chốn, món đã thử, lời nhắn bưu thiếp, ảnh của bạn và nhật ký Nhập vai? Nhân vật và dấu hộ chiếu vẫn giữ (🎮 › Tài khoản). Không thể hoàn tác.",
+  "Delete everything in your notebook on this device: places, food ticks, postcard notes, your own photos and the role-play journal? Your character and passport stamps stay. This cannot be undone.": "Xoá mọi thứ trong sổ tay trên thiết bị này: nơi chốn, món đã thử, lời nhắn bưu thiếp, ảnh của bạn và nhật ký Nhập vai? Nhân vật và dấu hộ chiếu vẫn giữ. Không thể hoàn tác.",
   "Imported: {p} places, {f} photos, {i} journal notes": "Đã nhập: {p} nơi, {f} ảnh, {i} ghi chép nhật ký",
   "Your notebook (⋯ › My notebook: your places, own photos, postcards, plans and dishes) stays in this browser and is never sent; the position of your own photos is read on your device. It has its own Export, Import and Delete all.": "Sổ tay của bạn (⋯ › Sổ tay của tôi: nơi chốn, ảnh của bạn, bưu thiếp, lịch trình và món ăn) chỉ nằm trong trình duyệt này và không bao giờ được gửi đi; vị trí trong ảnh của bạn được đọc ngay trên thiết bị. Sổ tay có nút Xuất, Nhập và Xoá tất cả riêng.",
   "That file is not a notebook export.": "Tệp này không phải bản xuất của sổ tay.",

@@ -105,6 +105,42 @@ export function releaseTexCpu(t, eager = false) {
   return t;
 }
 
+/** One picture to the GPU, a large one a band of 256 rows every 12 ms (1536² px at once held the page up for 80 ms). It must not be drawn before this is through. */
+export async function uploadInBands(t) {
+  const im = t.image, ready = () => R?.isWebGLRenderer && !R.getContext?.()?.isContextLost?.(), P = ready() && R.properties;
+  const whole = typeof ImageBitmap === "undefined" || !(im instanceof ImageBitmap) || im.width * im.height < 4e5 || Math.max(im.width, im.height) > (R?.capabilities?.maxTextureSize || 0) || t.flipY || t.format !== 1023 || t.type !== 1009 || (P && P.get(t).__version === t.version); // (RGBA, bytes)
+  try {
+    if (!ready()) return;
+    if (whole) { R.initTexture(t); return; }
+    const gl = R.getContext(), S = R.state, G = gl.TEXTURE_2D, h = im.height, done = t.onUpdate, auto = t.mipmapsAutoUpdate, version = t.version;
+    t.onUpdate = null; t.source.dataReady = false; t.mipmapsAutoUpdate = false;
+    try { R.initTexture(t); } finally { t.source.dataReady = true; t.mipmapsAutoUpdate = auto; }
+    for (let y = 0; y < h; y += 256) {
+      await new Promise((r) => setTimeout(r, 12));
+      const tex = ready() && P.get(t).__webglTexture;
+      if (!tex || t.version !== version || !im.width) return; // (let go, or its context lost, meanwhile)
+      S.activeTexture(); S.bindTexture(G, tex);
+      for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, t.flipY], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, t.premultiplyAlpha], [gl.UNPACK_ALIGNMENT, t.unpackAlignment], [gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE]]) S.pixelStorei(k, v);
+      S.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      gl.texSubImage2D(G, 0, 0, y, im.width, Math.min(256, h - y), gl.RGBA, gl.UNSIGNED_BYTE, im);
+      S.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    }
+    if (t.generateMipmaps) gl.generateMipmap(G);
+    done?.(t);
+  } catch { /* uploaded on first draw instead */ }
+}
+
+/** A loaded model's pictures to the GPU, one every 30 ms (all of a figure's at its first draw: a pause of 100 ms and more). */
+export async function uploadSlowly(root) {
+  const pics = new Set();
+  root.traverse((o) => { for (const m of [o.material].flat()) for (const k in m || {}) if (m[k]?.isTexture && m[k].image) pics.add(m[k]); });
+  for (const t of pics) {
+    if (!R?.isWebGLRenderer || R.getContext?.()?.isContextLost?.()) return;
+    await uploadInBands(t);
+    await new Promise((r) => setTimeout(r, 30));
+  }
+}
+
 /** Release GPU handle plus any un-uploaded CPU mipmaps or ImageBitmap on a discarded texture. */
 export function disposeTexCpu(t) {
   if (!t) return;

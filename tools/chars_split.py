@@ -1,7 +1,7 @@
 """Split the people GLB (tools/blender/chars.py builds it whole) into the files the game streams, each <= 200 kB gz:
 
     people-base.glb.gz      skeleton, every clip, props and hats, the LOD2 figures (crowds far off), but the lazy parts'
-    people-fun.glb.gz       a lazy part: fun mode's clips, the dash and the glider (chars.py `file`), fetched at first need
+    people-air.glb.gz       a lazy part: the clips off the ground: jump, fall, swim (chars.py `file`), fetched at first need
     people-lod1.glb.gz      the LOD1 figures (crowds; the impostor atlas is rendered from them), LOD1_PART characters
     people-lod1b.glb.gz     ... per part in chars.py's order (b, c, ...: every part is eager, so each stays <= 200 kB)
     people-<id>.glb.gz      one character's LOD0 (near figures, the player), fetched on approach

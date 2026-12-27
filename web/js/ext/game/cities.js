@@ -7,6 +7,7 @@
 //   const man = await listCities();            // {cities: [{id, name, kind, province, state_abbr, map, tile, ...}], ...}
 //   const city = await loadCity("vinh");       // the scene JSON (same shape as data/game/hcm.json)
 import { openArchive, gunzip } from "../h3/pmtiles.js";
+import { reliefOf } from "./world/heights.js";
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 let env = null; // {fetch, base, search, host}: the browser's by default; tests pass their own with configure()
@@ -60,6 +61,14 @@ function archive(m) {
   return arc;
 }
 
+/** Footprint rows [h, src, x0, y0, …] from a scene file's columns {h, s, n, x, y} (pipeline/build/game_city.py pack_rows:
+ *  each vertex a step from the one before), or the rows themselves in a file written before them. */
+export function unpackRows(d) {
+  if (!d?.h) return d;
+  let i = 0, x = 0, y = 0;
+  return d.h.map((h, k) => { const r = [h, d.s[k]]; for (let n = d.n[k]; n > 0; n--, i++) r.push((x += d.x[i]), (y += d.y[i])); return r; });
+}
+
 async function fromArchive(m, c) {
   const buf = await archive(m).tile(...c.tile);
   if (!buf) throw new Error(`${c.id}: not in the archive`);
@@ -92,12 +101,15 @@ export function loadCity(id, { prefer = "archive" } = {}) {
       if (!c.fallback) throw e;
       return fromJson(c);
     }
-  })().then(async (d) => { const s = (await sites)?.scenes?.[id]; return s ? Object.assign(d, { services: s }) : d; }); // (real clinics, police posts and phở shops: social/hubs3d.js)
+  })().then(async (d) => { const s = (await sites)?.scenes?.[id]; d.buildings_ms = unpackRows(d.buildings_ms); let k = 0; for (const n of d.unseen_ms || []) if (d.buildings_ms[(k += n)]) d.buildings_ms[k].gone = true; for (const [rows, steps] of [[d.buildings, d.posts], [d.buildings_ms, d.posts_ms]]) { let j = 0; for (const n of steps || []) if (rows[(j += n)]) rows[j].posts = true; } if (d.kept) d.kept.rings = keptRings(d); return s ? Object.assign(d, { services: s }) : d; }); // (real clinics, police posts and phở shops: social/hubs3d.js)
   p.catch(() => cache.delete(key)); // a failure is not remembered
   cache.set(key, p);
   while (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value);
   return p;
 }
+
+/** What never breaks in a scene (pipeline/build/game_kept.py: rows of its houses as the archive numbers them, and grounds): their outlines. */
+export const keptRings = (d) => [[d.buildings, d.kept.b], [d.buildings_ms, d.kept.ms]].flatMap(([rows, steps]) => { let k = 0; return (steps || []).map((n) => rows?.[(k += n)]?.slice(2)).filter((r) => r?.length >= 6); }).concat(d.kept.ground || []);
 
 const json = (name) => (once[name] ??= E().fetch(url(`data/game/${name}.json`)).then((r) => {
   if (!r.ok) throw new Error(`data/game/${name}.json: HTTP ${r.status}`);
@@ -110,6 +122,8 @@ export const loadTransit = () => (once.transit ??= E().fetch(url("data/transit.j
   if (!r.ok) throw new Error(`data/transit.json: HTTP ${r.status}`);
   return r.json();
 }).catch((e) => { delete once.transit; throw e; }));
+/** What each part of a vehicle stands (data/game/hurt.json; drive/blow.js). */
+export const loadHurt = () => json("hurt");
 /** The passport (data/game/passport.json): provinces, their scenes and landmark stamps. */
 export const loadPassport = () => json("passport");
 /** The landmark registry (data/game/landmarks.json): famous places, their tier and OSM parts (landmarks.js draws them). */
@@ -126,8 +140,12 @@ export async function loadLook(id) {
   } catch { return null; }
 }
 
-/** Per-city Copernicus 30m/90m relief grid (data/game/relief.json) → Promise<record | null>; never rejects. */
+/** Per-city relief → Promise<record | null>; never rejects. The true heights where the scene has them (data/game/heights/<id>.json: world/heights.js; index.json lists
+ *  them), else the Copernicus 30m/90m grid (data/game/relief.json). */
 export async function loadRelief(id) {
+  try {
+    if ((await json("heights/index")).scenes?.[id]) { const r = await E().fetch(url(`data/game/heights/${id}.json`)), h = r.ok ? reliefOf(await r.json()) : null; if (h) return h; }
+  } catch { /* none built: the older grid */ }
   try { return (await json("relief"))?.scenes?.[id] || null; } catch { return null; }
 }
 

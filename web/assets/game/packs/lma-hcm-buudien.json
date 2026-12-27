@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-buudien.glb.gz",
-  "bytes": 405483,
-  "glb_bytes": 1943168,
+  "bytes": 278046,
+  "glb_bytes": 1451896,
   "assets": [
    "lma_buudien"
   ]
@@ -39,7 +39,7 @@
     ],
     [
      7.5,
-     -42.1
+     -42.2
     ],
     [
      7.8,
@@ -102,8 +102,8 @@
      7.0
     ]
    ],
-   "verts": 40807,
-   "tris": 24096,
+   "verts": 40761,
+   "tris": 24076,
    "tint": [],
    "note": "Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall",
    "lod": 0,
@@ -213,33 +213,33 @@
     {
      "level": 0,
      "file": "lma-hcm-buudien.glb.gz",
-     "tris": 24096,
-     "verts": 40807,
-     "bytes": 405483,
+     "tris": 24076,
+     "verts": 40761,
+     "bytes": 278046,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-buudien-l1.glb.gz",
-     "tris": 12048,
-     "verts": 22553,
-     "bytes": 324644,
+     "tris": 12038,
+     "verts": 22525,
+     "bytes": 201475,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-buudien-l2.glb.gz",
-     "tris": 1448,
-     "verts": 2383,
-     "bytes": 35537,
+     "tris": 1428,
+     "verts": 2350,
+     "bytes": 21870,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-buudien-l3.glb.gz",
-     "tris": 728,
-     "verts": 1328,
-     "bytes": 20558,
+     "tris": 708,
+     "verts": 1306,
+     "bytes": 13362,
      "screen": 0
     }
    ]

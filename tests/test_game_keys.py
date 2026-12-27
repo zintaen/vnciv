@@ -8,7 +8,6 @@ GAME = Path(__file__).resolve().parents[1] / "web" / "js" / "ext" / "game"
 ROWS = [
     re.compile(r'addKey\(\{ action: "(\w+)", default: "([^"]*)"'),  # a feature's own key
     re.compile(r'\[\d+, "(\w+)", "([^"]*)", G\.'),  # mode/settings.js's table
-    re.compile(r'\["(\w+)", "([^"]*)", \(\) => t\('),  # features/fun.js ACTS
 ]
 # a key read straight off the event, beside the registry (a feature's key hook that claims y / n only on its own card is fine)
 RAW = re.compile(r'e\.key(?:\.toLowerCase\(\))? [!=]==? "[a-z]"')
@@ -24,5 +23,5 @@ class GameKeys(unittest.TestCase):
                     assert key not in seen, f"default key {key!r}: {seen[key]} and {action} ({p.name})"
                     seen[key] = action
             raw += [f"{p.name}: {m}" for m in RAW.findall(s)]
-        assert len(seen) >= 18, sorted(seen.items())  # (the scan still finds the tables)
+        assert len(seen) >= 15, sorted(seen.items())  # (the scan still finds the tables)
         assert not raw, raw

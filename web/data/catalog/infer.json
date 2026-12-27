@@ -133,6 +133,7 @@
    "level_m": 3.2
   }
  ],
+ "height_unsettled": {"id": "h.base", "nature": "illustrative", "note": "a base whose roof the height raster does not show apart from the towers on it: drawn at the lowest of its roof, listed beside the province's part for a photograph"},
  "height_by_tag": {
   "note": "OSM building=* values that set the floors when a building has no height, levels or GHSL value (before the footprint rules).",
   "rule": "h.by_tag",
@@ -357,7 +358,7 @@
   "rule": "z.signal_approach",
   "note": "A zebra crossing on each approach of a signalled junction (core/graph.js lights: OSM highway=traffic_signals and the junctions grouped with them) where OpenStreetMap maps no crossing (highway=crossing, crossing=* not unmarked) on that arm within mapped_m; across the carriageway, its middle back_m before the stop line the vehicles wait at (core/traffic.js stopLine) and at least clear_m past the cross street's carriageway (world/heads.js crossingSpots reads these numbers).",
   "mapped_m": 20,
-  "back_m": 1.8,
+  "back_m": 3.4,
   "clear_m": 1.8
  }
 }

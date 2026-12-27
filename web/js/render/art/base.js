@@ -55,6 +55,19 @@ export function blitField(ctx, F, vp) {
   return true;
 }
 
+/** The sea's field, from the zoom of the true land cover (s 6–8) mostly the inland water's own blue (built.js ponds): a bay or a river mouth, mapped
+ *  as water inside the coast's line, met the sea in two blues along a straight line. */
+export function blitSea(ctx, F, vp) {
+  if (!blitField(ctx, F, vp)) return;
+  const a = 0.8 * smooth(6, 8, vp.s);
+  if (a <= 0) return;
+  if (!F.pale) {
+    F.pale = Object.assign(document.createElement("canvas"), { width: F.canvas.width, height: F.canvas.height });
+    const g = F.pale.getContext("2d"); g.drawImage(F.canvas, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#4692c8"; g.fillRect(0, 0, F.pale.width, F.pale.height);
+  }
+  ctx.save(); ctx.globalAlpha *= a; blitField(ctx, { canvas: F.pale, k: F.k }, vp); ctx.restore();
+}
+
 const GRAIN_S = [5, 16]; // css px per km over which the ground grain fades in (close zoom; the camera stops at 40)
 function paintGrain(g, n) {
   let seed = 7;

@@ -17,11 +17,12 @@ function openCoop(S) {
   else load(S).then((c) => { if (c && current(S)) c.openDialog(); });
 }
 
-addKey({ action: "emote", default: "o", order: 67, group: () => t("Online"), label: () => t("Co-op & Emotes"), run: openCoop });
+addKey({ online: true, action: "emote", default: "o", order: 67, group: () => t("Online"), label: () => t("Co-op & Emotes"), run: openCoop });
 
 register("feature", {
   id: "coop",
   order: 77,
+  online: true,
   open: (S) => { load(S); },
   frame: (S, dt) => S.coop?.frame(dt),
   key: (S, k) => S.coop?.onKey(k),

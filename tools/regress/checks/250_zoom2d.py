@@ -47,12 +47,12 @@ CHECKS = [
                 " && __ZT[1][1] === 'Vùng' && __ZT[7][1] === 'Phố' && __ZT[0][2] === '20 km' && __ZT[7][2] === '200 m'"
                 " && JSON.stringify(__ZS) === JSON.stringify([3, 13, 40, true, 13])"
                 " || (console.log(JSON.stringify({ ZT: __ZT, ZS: __ZS })), false)"),
-    # the real buildings in a square at s 8 (Rpx 200: the veil whole) draw once their module and tiles land: the module's
+    # the real buildings at s 30 (Rpx 750: theirs alone; the country tiles' houses stand below it) draw once their module and tiles land: the module's
     # arrival moved no layer's sig, so a view that settled before it never drew them (main: none at s 8 over Hà Nội)
-    dict(name="zoom tiers: a square's real buildings draw at s 8 over Hà Nội within 30 s, the view left still",
+    dict(name="zoom tiers: a square's real buildings draw at s 30 over Hà Nội within 30 s, the view left still",
          url="#at=4120,1510,4",
          steps=[("until", READY, 120000),
-                ("js", "(() => { const c = __app.cam; c.stop(); c.x = 4120; c.y = 1510; c.scale = 8; __app.requestDraw(); })()"),
+                ("js", "(() => { const c = __app.cam; c.stop(); c.x = 4120; c.y = 1510; c.scale = 30; __app.requestDraw(); })()"),
                 ("js", "window.__t0 = performance.now()"),
                 ("until", "__app.streets?.bldDrawn > 0 || performance.now() - __t0 > 30000", 40000),
                 ("save", "r", "[__app.streets?.bldDrawn, Math.round(__app.w.grid.R * __app.cam.scale), __app.streets?.gate?.ok, __app.streets?.gate?.keys.length, Math.round(performance.now() - __t0)]")],

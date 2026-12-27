@@ -5,7 +5,7 @@
 // (one pre-rendered canvas masked by the shade) into one layer; a frame blits a screen-sized copy of it (see draw).
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
-import { mapToLonLat, sunState, elevationAt, nightness, NIGHT_A } from "./sun.js";
+import { mapToLonLat, sunState, elevationAt, nightness, warmth, NIGHT_A } from "./sun.js";
 import { vnTimeLabel, now as clockNow, simulated } from "../../core/clock.js";
 
 const GX = 48, GY = 38; // shade grid (one sun computation per pixel)
@@ -14,8 +14,7 @@ const MOVE_MS = 250; // the shade is drawn at css-pixel resolution until the cam
 const DAY_S = 20; // "▶ 24 h" plays a day in this many seconds
 const NIGHT_RGB = [8, 14, 40]; // (NIGHT_A: sun.js)
 // Golden hours: a warm tint while the sun is low (−6° … +14°, strongest near +1°), gold at dawn, orange at dusk;
-// the high sun (midday) leaves the map neutral. WARM_A: its strongest alpha.
-const DAWN_RGB = [255, 196, 92], DUSK_RGB = [255, 124, 48], WARM_A = 0.2;
+// the high sun (midday) leaves the map neutral (sun.js warmth).
 
 export function install(app) {
   const M = app.motion, raw = app.w.raw, grid = app.w.grid;
@@ -52,11 +51,7 @@ export function install(app) {
       const e = elevationAt(lat[k], lon[k], st), n = nightness(e);
       night[k] = n;
       if (n > maxNight) maxNight = n;
-      // warm light: 0 below −6° and above +14°, 1 at +1°; dawn before local solar noon, dusk after
-      const up = Math.min(1, Math.max(0, (e + 6) / 7)), down = Math.min(1, Math.max(0, (14 - e) / 13));
-      const g = up * up * (3 - 2 * up) * down * down * (3 - 2 * down);
-      const warm = ((((st.utcMin + st.eqt + 4 * lon[k]) % 1440) + 1440) % 1440) < 720 ? DAWN_RGB : DUSK_RGB;
-      const an = NIGHT_A * n, aw = WARM_A * g * (1 - an), a = an + aw;
+      const an = NIGHT_A * n, [warm, g] = warmth(e, lon[k], st), aw = g * (1 - an), a = an + aw;
       const o = k * 4;
       for (let c = 0; c < 3; c++) d[o + c] = a > 0 ? Math.round((NIGHT_RGB[c] * an + warm[c] * aw) / a) : 0;
       // the raster ends at the world's rectangle: its outer ring is left clear, so the scaled-up shade fades out

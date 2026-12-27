@@ -18,8 +18,8 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 _COMMON = ("const G = __game, w = G.world, gl = w.renderer.getContext(), T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
            " dispatchEvent(new Event('blur')); let ts = performance.now();"
            " const step = (n, d = 2) => { for (let i = 0; i < n; i++) { ts += 1000 / 30; G.update(1 / 30, ts / 1000); if (i >= n - d) G.render(); } }; /* (game time steps every frame; only the last d are drawn: setHour places lamps synchronously and grab() cycles all shadowed lamps) */"
-           " const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;"
-           " const grab = () => { for (let i = 0; i < 4; i++) G.render(); const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; }; /* (four draws: the sun's and the two lamps' shadow maps redraw every second draw) */"
+           " let W, H; const size = () => { W = gl.drawingBufferWidth; H = gl.drawingBufferHeight; }; /* (asked at each use: the picture begins at 0.85 of its size on a slow start and grows back, and the spots were then read beside the shadow) */"
+           " const grab = () => { for (let i = 0; i < 4; i++) G.render(); size(); const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; }; /* (four draws: the sun's and the two lamps' shadow maps redraw every second draw) */"
            " const luma = (px, i) => 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];"
            " const lights = () => { const a = []; w.scene.traverse((o) => { if ((o.isSpotLight || o.isPointLight) && o.visible) a.push(o); }); return a; };"
            " G.look?.force('real'); G.setHour(21.5); step(30); await T(500); step(2);")
@@ -29,7 +29,7 @@ _NEAR = ("(async () => { " + _COMMON +
 _UNDER = ("(async () => { " + _COMMON +
           " const spot = lights().filter((l) => l.isSpotLight && l.castShadow && l.intensity > 0).sort((a, b) => Math.hypot(a.position.x - G.px, a.position.z + G.py) - Math.hypot(b.position.x - G.px, b.position.z + G.py))[0];"
           " if (!spot) return { none: true };"
-          " const cam = w.camera, scr = (x, y, z) => { const v = cam.position.clone().set(x, y, z).project(cam); return [(v.x + 1) / 2 * W, (v.y + 1) / 2 * H]; };"
+          " const cam = w.camera, scr = (x, y, z) => { size(); const v = cam.position.clone().set(x, y, z).project(cam); return [(v.x + 1) / 2 * W, (v.y + 1) / 2 * H]; };"
           " const patch = (px, pts, r) => pts.map(([x, y]) => { let s = 0, n = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { s += luma(px, ((Math.round(y) + j) * W + Math.round(x) + i) * 4); n++; } return s / n; });"
           " for (const a of [0, 1.571, 3.142, 4.712, 0.785, 2.356, 3.927, 5.498]) { /* (round the lamp's foot, 2.5 m out: the first spot on open, lit ground) */"
           "  G.px = spot.position.x + Math.cos(a) * 2.5; G.py = -(spot.position.z + Math.sin(a) * 2.5); G.yaw = a; G.pitch = 0.9; G.dist = 6; G.camD = 6; step(40); await T(300); step(2);"

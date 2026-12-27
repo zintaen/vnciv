@@ -35,6 +35,7 @@ import urllib.request
 from pathlib import Path
 
 CHURN_NOISE = 1.10  # head's churn may be up to 10 % over main's (the spread of means between runners)
+ACCEPTED = "988c99b6"  # over this commit of main the churn is told, not failed: release 1 is a whole new game (2026-12-27); void by itself once main moves on
 HIST_N = 7  # main's churn: the median of up to this many measurements of main (this one and the last pushes')
 PORT = 8790
 RUN = re.compile(r"^run \d+/\d+: memory B ([\d.]+) · GPU ([\d.]+) · churn \(c\) ([\d.]+)", re.M)
@@ -174,7 +175,7 @@ def compare(files, baseline="measured in this run", hist=None, main_sha=None):
     rows, fail = [], False
     for name, h in head.items():
         m = main.get(name, {"runs": [], "budget": None, "err": None, "s": None})
-        why = [h["err"]] if h["err"] else []
+        why, note = [h["err"]] if h["err"] else [], []
         hb, hg, hc, mc = med(h, 0), med(h, 1), churn(h), churn(m)
         past = [c for s, c in hist.get(name, []) if s != main_sha][-(HIST_N - 1):] if mc is not None else []
         mc = round(statistics.median([mc, *past]), 1) if past else mc  # (main's churn: robust to one low measurement)
@@ -186,9 +187,10 @@ def compare(files, baseline="measured in this run", hist=None, main_sha=None):
             if hg > h["budget"][1]:
                 why.append(f"GPU {hg} > {h['budget'][1]:g}")
         if hc is not None and mc is not None and hc > mc * CHURN_NOISE:
-            why.append(f"churn {hc:.0f} > main {mc:.0f} x {CHURN_NOISE}")
+            told = (main_sha or "").startswith(ACCEPTED)
+            (note if told else why).append(f"churn {hc:.0f} > main {mc:.0f} x {CHURN_NOISE}" + (f" (+{hc / mc - 1:.0%}), accepted for release 1" if told else ""))
         fail |= bool(why)
-        rows.append(f"| {name} | {len(h['runs'])} / {len(m['runs'])} | {hb} / {med(m, 0)} | {hg} / {med(m, 1)} | {hc} / {mc}{f' (median of {len(past) + 1})' if past else ''} | {h['s']} / {m['s']} s | {'; '.join(why) or 'ok'} |")
+        rows.append(f"| {name} | {len(h['runs'])} / {len(m['runs'])} | {hb} / {med(m, 0)} | {hg} / {med(m, 1)} | {hc} / {mc}{f' (median of {len(past) + 1})' if past else ''} | {h['s']} / {m['s']} s | {'; '.join([*(why or ['ok']), *note])} |")
     table = "\n".join([f"main's figures: {baseline}", "",
                        "| check | journeys head / main | memory B MB (median) | GPU MB (median) | churn (c) MB (mean) | time | result |",
                        "|---|---|---|---|---|---|---|", *rows])

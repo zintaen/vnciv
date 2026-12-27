@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-cairang.glb.gz",
-  "bytes": 137953,
-  "glb_bytes": 402344,
+  "bytes": 96790,
+  "glb_bytes": 309832,
   "assets": [
    "lma_chocairang"
   ]
@@ -12,7 +12,7 @@
    "pack": "lma-vn-cairang",
    "size": [
     24.68,
-    7.18,
+    6.83,
     28.23
    ],
    "min": [
@@ -207,22 +207,22 @@
    "pack": "lma-vn-cairang",
    "kind": "kit",
    "class": "landmark",
-   "radius": 16.089,
+   "radius": 16.062,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-cairang.glb.gz",
      "tris": 9834,
      "verts": 7711,
-     "bytes": 137953,
+     "bytes": 96790,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-cairang-l1.glb.gz",
      "tris": 4916,
-     "verts": 4457,
-     "bytes": 94427,
+     "verts": 4455,
+     "bytes": 65166,
      "screen": 0.1
     },
     {
@@ -230,15 +230,15 @@
      "file": "lod/lma-vn-cairang-l2.glb.gz",
      "tris": 1524,
      "verts": 2519,
-     "bytes": 45490,
+     "bytes": 30082,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-cairang-l3.glb.gz",
      "tris": 590,
-     "verts": 1047,
-     "bytes": 23244,
+     "verts": 1044,
+     "bytes": 16854,
      "screen": 0
     }
    ]

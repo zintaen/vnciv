@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-bacbophu.glb.gz",
-  "bytes": 300843,
-  "glb_bytes": 1395584,
+  "bytes": 209904,
+  "glb_bytes": 1042924,
   "assets": [
    "lma_bacbophu"
   ]
@@ -110,7 +110,7 @@
      12.7
     ]
    ],
-   "verts": 29399,
+   "verts": 29403,
    "tris": 16479,
    "tint": [],
    "note": "Tonkin Palace: long yellow facade on Ngô Quyền, green windows, pediment, mansard, balustraded parapet, glazed marquise",
@@ -120,19 +120,7 @@
     "scene": "hn",
     "key": "Q10743330",
     "id": "hn:q10743330",
-    "front": 1.8675,
-    "hide": [
-     [
-      15.0,
-      -33.0,
-      42.0,
-      -33.0,
-      42.0,
-      27.0,
-      15.0,
-      27.0
-     ]
-    ]
+    "front": 1.8675
    },
    "materials": {
     "bbp_base_wall": [
@@ -252,24 +240,24 @@
      "level": 0,
      "file": "lma-hn-bacbophu.glb.gz",
      "tris": 16479,
-     "verts": 29399,
-     "bytes": 300843,
+     "verts": 29403,
+     "bytes": 209904,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-bacbophu-l1.glb.gz",
      "tris": 8239,
-     "verts": 16816,
-     "bytes": 246233,
+     "verts": 16701,
+     "bytes": 157475,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-bacbophu-l2.glb.gz",
      "tris": 3295,
-     "verts": 7493,
-     "bytes": 116033,
+     "verts": 7480,
+     "bytes": 79047,
      "screen": 0.04
     },
     {
@@ -277,7 +265,7 @@
      "file": "lod/lma-hn-bacbophu-l3.glb.gz",
      "tris": 327,
      "verts": 595,
-     "bytes": 10068,
+     "bytes": 7038,
      "screen": 0
     }
    ]

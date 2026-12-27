@@ -46,7 +46,7 @@ export function contactHtml() {
     ${f("message", esc(t("Message")), `<textarea id="cf-message" name="message" rows="4" maxlength="${LIMITS.messageMax}" required aria-required="true" aria-describedby="cf-message-err cf-count"></textarea>`)}
     <div class="cf-count" id="cf-count" aria-hidden="true"></div>
     <div class="cf-hp" aria-hidden="true"><label for="cf-website">Website</label><input id="cf-website" name="website" tabindex="-1" autocomplete="off"></div>
-    <p class="cf-consent">${esc(t("Your email is only used by CyberSkill to reply to this enquiry."))} ${esc(t("The atlas sets no cookies; it sends only anonymous error reports and usage counts, and nothing when your browser asks not to be tracked."))}</p>
+    <p class="cf-consent">${esc(t("CyberSkill uses what you send only to answer you. It is kept, with your browser's type and a one-way hash of your IP address, for 12 months; the copy in our mailbox, until you ask us to delete it (About this map, Privacy)."))} ${esc(t("The atlas sets no cookies; it sends only anonymous error reports and usage counts, and nothing when your browser asks not to be tracked."))}</p>
     <button type="submit" class="cf-send">${esc(t("Send"))}</button>
     <div class="cf-status" role="status" aria-live="polite"></div>
   </form>`;

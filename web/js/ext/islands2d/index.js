@@ -5,9 +5,9 @@
 // the OpenStreetMap coastline of every small island (web/data/islands2d.json, pipeline/build/ext_islands2d.py) whose
 // middle is on such a group or at sea: land in the cell's terrain colour, a sand rim and a pale waterline. Islands on
 // the mainland's or a big island's hexes are left to the grid. Drawing only: the province of a place stays the grid's.
-import { seaField, blitField, baseField, drawGrain } from "../../render/art/base.js";
+import { seaField, blitSea, blitField, baseField, drawGrain } from "../../render/art/base.js";
 import { drawOceanTexture, shoreRegions } from "../../render/art/water.js";
-import { drawTerrainGlyphs } from "../../render/art/terrain.js";
+import { drawTerrainGlyphs, landCovers } from "../../render/art/terrain.js";
 import { installCoast } from "./coast.js";
 import { installBorder } from "./border.js";
 
@@ -184,7 +184,7 @@ export function install(app) {
         const F = seaField(w);
         ctx.save();
         ctx.clip(sea);
-        if (F) blitField(ctx, F, vp);
+        if (F) blitSea(ctx, F, vp);
         drawOceanTexture(ctx, vp, { Rpx: o.Rpx });
         ctx.restore();
         o.world();
@@ -203,7 +203,7 @@ export function install(app) {
         const SR = shoreRegions(w);
         ctx.save();
         ctx.clip(hexes); ctx.clip(out, "evenodd"); // (these hexes' lobes and their shore lines, outside the real coast)
-        if (F) blitField(ctx, F, vp);
+        if (F) blitSea(ctx, F, vp);
         drawOceanTexture(ctx, vp, { Rpx: o.Rpx });
         ctx.restore();
         o.world();
@@ -222,6 +222,7 @@ export function install(app) {
         ctx.strokeStyle = css(g.mean); ctx.lineWidth = 7 / vp.s; ctx.lineJoin = "round"; ctx.stroke(fill);
         ctx.clip(fill, "evenodd");
         if (LF) { blitField(ctx, LF, vp); drawGrain(ctx, vp, vp.x0, vp.y0, vp.x1, vp.y1); }
+        w.landCover?.(ctx, vp, o, 1);
         ctx.restore(); o.world();
       }
       // 2. the islands: land, a sand rim, a pale waterline
@@ -257,10 +258,15 @@ export function install(app) {
         for (const [g, P] of ground) {
           ctx.save(); ctx.clip(P, "evenodd");
           if (LF) { blitField(ctx, LF, vp); drawGrain(ctx, vp, vp.x0, vp.y0, vp.x1, vp.y1); }
-          drawTerrainGlyphs(ctx, g.cells, w, { Rpx: o.Rpx, s, bridges: false });
+          if (!landCovers({ x0: Math.max(vp.x0, g.box[0]), y0: Math.max(vp.y0, g.box[1]), x1: Math.min(vp.x1, g.box[2]), y1: Math.min(vp.y1, g.box[3]) }, o.Rpx)) drawTerrainGlyphs(ctx, g.cells, w, { Rpx: o.Rpx, s, bridges: false });
           ctx.restore(); o.world();
         }
         ctx.lineJoin = "round";
+      }
+      if (w.landCover && land.size) { // (their true land cover, relief, houses and roads: ext/world)
+        const all = new Path2D();
+        for (const P of land.values()) all.addPath(P);
+        ctx.save(); ctx.clip(all, "evenodd"); w.landCover(ctx, vp, o, 2); ctx.restore(); o.world();
       }
       ctx.fillStyle = "#e6d8a8"; ctx.fill(dots);
     },

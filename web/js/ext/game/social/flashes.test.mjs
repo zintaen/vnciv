@@ -1,0 +1,41 @@
+// Nothing the game makes flashes more than three times a second (WCAG 2.3.1), as far as its own numbers say it. What the
+// picture itself shows is measured on a graphics chip before a release (tools/regress/checks/299_safety.py).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Group } from "../../../vendor/three/three.module.js";
+import { createLivingFx3d } from "./fx3d.js";
+
+globalThis.document ??= { createElement: () => ({ getContext: () => null }) };
+const src = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+/** Steps f(i) sixty times a second for secs; → the most rises of lit() in any one second. */
+function flashes(secs, f, lit) {
+  const at = []; let was = lit();
+  for (let i = 0; i < secs * 60; i++) { f(i); const l = lit(); if (l > was) at.push(i); was = l; }
+  return Math.max(0, ...at.map((a) => at.filter((b) => b >= a && b < a + 60).length));
+}
+
+test("blasts within 0.8 s give one flare", () => {
+  const scene = new Group(), fx = createLivingFx3d(scene), root = scene.children[0]; let flares = 0;
+  const add = root.add.bind(root); root.add = (...o) => { if (o.length > 1 && o[1].isMesh && o[1].visible) flares++; return add(...o); }; // (a blast's ring shows with its flare, else neither)
+  const run = (secs) => flashes(secs, (i) => { if (i % 9 === 0) fx.spawnExplosion(0, 0, 0); fx.update(1 / 60, i * 1000 / 60); }, () => flares);
+  run(0.75); assert.equal(flares, 1, "five blasts in 0.6 s");
+  const most = run(3); assert.ok(flares > 2 && most <= 3, `${most} flares in one second`);
+});
+
+test("the police lamps change there and back less than three times a second", () => {
+  const scene = new Group(), fx = createLivingFx3d(scene); fx.setOfficerBeacon("a", 0, 0, 0, true);
+  const lamps = []; scene.traverse((o) => { if (o.children.length > 1 && o !== scene.children[0] && o !== scene) lamps.push(o); });
+  assert.equal(lamps.length, 1);
+  const most = flashes(3, (i) => fx.update(1 / 60, i * 1000 / 60), () => +lamps[0].children[0].visible);
+  assert.ok(most > 0 && most <= 3, `an officer's lamp: ${most}`);
+  const rate = /Math\.sin\(beaconTime \* ([\d.]+)\)/.exec(src("../chars.js")); assert.ok(rate, "chars.js: how fast a vehicle's beacon turns");
+  assert.ok(+rate[1] / (2 * Math.PI) < 3, `a vehicle's beacon: ${rate[1]} rad/s`);
+});
+
+test("blow upon blow jolts the picture once a second", () => {
+  const m = /^ {2}shake\(mag[\s\S]*?\n {2}\}/m.exec(src("../mode.js")); assert.ok(m, "mode.js: shake()");
+  let now = 5000; const G = new Function("reducedMotion", "performance", `return ({${m[0]}})`)({ matches: false }, { now: () => now });
+  const most = flashes(3, (i) => { now += 1000 / 60; G.shakeT = Math.max(0, (G.shakeT || 0) - 1 / 60); if (i % 6 === 0) G.shake(0.45, 200); }, () => G.shakeAt || 0);
+  assert.ok(most > 0 && most <= 3, `${most} jolts in one second`);
+});

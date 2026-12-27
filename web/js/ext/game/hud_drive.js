@@ -62,7 +62,7 @@ function hash32(str) {
  */
 export function formatVnPlate({ plate = null, kind = "", variant = "", cityId = "", stateAbbr = "", id = "" } = {}) {
   const vLow = String(variant || "").toLowerCase();
-  const isPolice = vLow === "police" || vLow === "police_moto" || vLow === "ambulance" || /^police/i.test(vLow);
+  const isPolice = vLow === "police" || vLow === "police_moto" || vLow === "ambulance" || vLow === "procuracy" || vLow === "rescue" || vLow === "fire" || /^police/i.test(vLow);
   const isComm = kind === "bus" || kind === "bagac" || vLow === "taxi" || vLow === "ridehail" || vLow === "delivery" || vLow === "coach";
   const tone = isPolice ? "blue" : isComm ? "yellow" : "white";
 

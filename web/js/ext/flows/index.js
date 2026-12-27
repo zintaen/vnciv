@@ -11,13 +11,13 @@
 // view, from preallocated arrays and sprites painted once; nothing with Effects off (the static layers already show
 // the roads, ports, rivers and rail). Geometry: flows.json (pipeline/build/ext_flows.py, rules in the file).
 // On the map as drawn (onroad.test.mjs checks it): the lights ride the road layer's own curves (street/geom.js
-// chainRoads), barges the drawn river line itself, ships keep to the sea (the lane's side offsets shrink off a headland:
+// roadLines), barges the drawn river line itself, ships keep to the sea (the lane's side offsets shrink off a headland:
 // model.js laneRoom), fishing boats from a harbour up a river fade out on leaving the quay and back in at the sea.
 // Nothing pops: craft fade in and out at their route's ends and as the zoom crosses their threshold; by night every
 // craft carries a lamp and the road lights turn into head- and tail-lights.
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
-import { chainRoads, polyline, atLen, P, hash2, ramp, mouthPx } from "../street/geom.js";
+import { loadRoads, roadLines, polyline, atLen, P, hash2, ramp, mouthPx } from "../street/geom.js";
 import { CARRIER } from "../twofive/hook.js";
 import { waterDrawnAt } from "../../render/art/water.js";
 import { roadGround } from "../../render/art/improvements.js";
@@ -158,7 +158,7 @@ export function install(app) {
   const remember = (x, y, r, o) => { if (nHit < MAX) { hx[nHit] = x; hy[nHit] = y; hr[nHit] = r; who[nHit] = o; nHit++; } };
 
   // --- roads ---------------------------------------------------------------------------------------------------------
-  let infraRoads = null, infraBridges = null, nlVals = null, ground = null;
+  let nlVals = null, ground = null;
   // a chain into path p, lifted off where the road layer cuts its line (improvements.js roadGround: open water off a bridge)
   function trace(p, pl) {
     let pen = false;
@@ -168,11 +168,10 @@ export function install(app) {
       if (pen) p.lineTo(x, y); else { p.moveTo(x, y); pen = true; }
     }
   }
-  function buildRoads() {
-    const links = infraRoads;
+  function buildRoads(infra) {
     const chains = [];
     for (const cls of [0, 1]) {
-      for (const pl of chainRoads(grid, links, cls, infraBridges)) {
+      for (const pl of roadLines(infra, cls)) {
         if (pl.n < 2) continue;
         let sum = 0, k = 0;
         for (let i = 0; i < pl.n; i++) {
@@ -187,8 +186,8 @@ export function install(app) {
     // the North–South corridor for the far views: every expressway and national road 1 (QL.1, OpenStreetMap ref)
     const corridor = new Path2D();
     for (const c of chains) if (c.cls === 0) corridor.addPath(c.path);
-    for (const pl of chainRoads(grid, links.filter((l) => l[3] === "QL.1"), 1)) {
-      if (pl.n < 2) continue;
+    for (const pl of roadLines(infra, 1)) {
+      if (!pl.ql1) continue;
       trace(corridor, pl);
     }
     // buckets (class × tier): one combined path each for the wide views, the chain list for culling up close
@@ -204,12 +203,11 @@ export function install(app) {
   }
 
   function build(flows, infra, nl) {
-    infraRoads = infra?.roads || []; infraBridges = infra?.bridges || null;
     ground = roadGround(app.w, infra?.bridges);
     nlVals = nl?.values || null;
     makeSprites();
     kinds();
-    const m = { roads: buildRoads() };
+    const m = { roads: buildRoads(infra) };
     const wt = app.w.water, sea = (x, y) => { const c = grid.cellAt(x, y); return c >= 0 && (wt[c] === 1 || wt[c] === 2); };
     // coastal ships: spread along the lane, half each way
     const lane = flows.coastal?.pts?.length > 1 ? polyline(chaikin(flows.coastal.pts.flat(), 2)) : null;
@@ -256,7 +254,7 @@ export function install(app) {
   function ensure() {
     if (model || loading) return;
     loading = true;
-    Promise.all(["flows", "infrastructure", "night_lights"].map((n) => app.loadData(n).catch(() => null)))
+    Promise.all([app.loadData("flows"), loadRoads(app), app.loadData("night_lights")].map((p) => p.catch(() => null)))
       .then(([f, i, nl]) => {
         if (f && i) build(f, i, nl);
         else { console.warn("flows: flows.json or infrastructure.json missing"); loading = false; }

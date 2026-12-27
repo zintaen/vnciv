@@ -165,6 +165,8 @@ export function walkerAt(o, t, out = [0, 0, 0, 0]) {
 /** How each animal strolls (animalAt): [cycle P s, walking W s of it, pace m/s]: a buffalo grazes 12 s then ambles 4 s;
  *  a dog pads about; hens peck, then a few steps; ducks paddle on; an egret mostly stands. */
 export const STROLL = { buffalo: [16, 4, 0.5], dog: [8, 3, 0.7], chicken: [5, 1.5, 0.4], duck: [1, 1, 0.3], egret: [14, 2, 0.3] };
+/** The stroll of animal o ({slot, kind}): one modelled lying down stays where it lies (a sleeping cat slid along the wall). */
+export const strollOf = (o) => (lies(o) ? [1, 0, 0] : STROLL[o.slot] || STROLL.dog), lies = (o) => /_lying$/.test(o.kind || "");
 export function animalAt(o, t, P, W, v, out = [0, 0, 0, 0]) {
   const R = Math.max(1, o.rad), dir = o.w < 0 ? -1 : 1, u = t + o.ph * P, a = o.a + (dir * v * stroll(u, P, W)) / R;
   out[0] = o.x + Math.cos(a) * R; out[1] = o.y + Math.sin(a) * R; out[2] = a + (dir * Math.PI) / 2;
@@ -213,6 +215,26 @@ export function fitArm(clear, pitch, need, cur = null) {
   }
   return best;
 }
+/** The camera's arm from o [x, y, z] (z over the ground there) by e [x, y, z] to share f of it, kept m clear of what stands or
+ *  comes (bodies {x, y, r | h, L, W, z0, z1}: trunks, posts, vehicles, trains) → its share. A tall wide one (a train, a bus)
+ *  cuts it off as a wall does; past a thin or a low one it may see: only its end must not stand in it, and goes to its near
+ *  side, or on to its far side when that is closer (as far as `far`). One the arm starts in is left out. */
+export function armShare(o, e, f, bodies, m, far = 1) {
+  const len = Math.hypot(e[0], e[1], e[2]) || 1, cut = (p, d, lo, hi, I) => { if (Math.abs(d) < 1e-9) return p > lo && p < hi; const a = (lo - p) / d, b = (hi - p) / d; I[0] = Math.max(I[0], Math.min(a, b)); I[1] = Math.min(I[1], Math.max(a, b)); return I[0] < I[1]; };
+  /** From where to where the arm is in b, m wider all round; null: it passes. */
+  const within = (b, m) => {
+    const x = o[0] - b.x, y = o[1] - b.y, I = [-Infinity, Infinity]; if (!cut(o[2], e[2], (b.z0 ?? 0) - m, (b.z1 ?? 8) + m, I)) return null;
+    if (b.r != null) { const R = b.r + m, A = e[0] * e[0] + e[1] * e[1], B = x * e[0] + y * e[1], D = B * B - A * (x * x + y * y - R * R); if (A < 1e-9 || D <= 0) return null; const q = Math.sqrt(D); I[0] = Math.max(I[0], (-B - q) / A); I[1] = Math.min(I[1], (-B + q) / A); return I[0] < I[1] ? I : null; }
+    const c = Math.cos(b.h), s = Math.sin(b.h); return cut(x * c + y * s, e[0] * c + e[1] * s, -b.L / 2 - m, b.L / 2 + m, I) && cut(-x * s + y * c, -e[0] * s + e[1] * c, -b.W / 2 - m, b.W / 2 + m, I) ? I : null;
+  };
+  for (let again = 0, was = -1; again < 6 && f !== was; again++) { was = f; for (const b of bodies) {
+    let I = within(b, m); if (I && I[0] <= 0 && b.wall) I = within(b, 0.02); if (!I) continue; // (he stands right beside what lies there: by its own faces then)
+    for (let i = 0; i < 4 && I && b.wall && I[0] > 0; i++) { const k = 0.02 + 0.15 * I[0] * len; if (k >= m) break; I = within(b, k); } if (!I) continue; // (a cone: what he rides past, a step beside him, is beside the arm and not across it)
+    if (I[0] <= 0 || I[0] >= f) continue; const wall = b.wall || b.r == null && (b.z1 ?? 8) > 2.2; if (!wall && I[1] <= f) continue;
+    f = !wall && again < 1 && (I[1] - f) * len < (f - I[0]) * len && I[1] <= far ? I[1] : I[0]; // (out of one and into the next, two posts side by side: from then on only nearer)
+  } }
+  return f;
+}
 /** The feet's height as the ground under them drops from one frame to the next (off a quay, a kerb): down as a body falls,
  *  not at once; a slope (up to 35°) and any step up are followed as they are. p: the last frame's return (null: none;
  *  a jump of the player, over 1.5 m, starts anew); z: the ground's height now → {x, y, z, v (m/s down)}. */
@@ -240,7 +262,7 @@ export function footPace(r, pace, run, got, dt) {
  * 0.47 / 0.67 s walking, 0.93 / 1.08 s at 12 m/s; ours 0.48 / 0.65 and 0.97 / 1.0, regress 258), our heading being
  * quicker than its (glide's TAU): no frame turns more than rate / 60 Hz (5°). pose.js's foot lock keeps the stance foot
  * planted meanwhile (a walking 180°: 13–16 cm of slide, the reference's 53; snapping, 68; eased with the foot free, 77).
- * tau (s) and the rate cap (°/s) from the walk's pace (FACE.v[0], m/s) to fun mode's run (FACE.v[1]); pace: the key's. */
+ * tau (s) and the rate cap (°/s) from the walk's pace (FACE.v[0], m/s) to 12 m/s (FACE.v[1]); pace: the key's. */
 export const FACE = { v: [4.7, 12], tau: [0.17, 0.34], rate: [310, 230] };
 export function turnFace(face, to, pace, dt) {
   const u = Math.max(0, Math.min(1, (pace - FACE.v[0]) / (FACE.v[1] - FACE.v[0]))), mix = (a) => a[0] + (a[1] - a[0]) * u;
@@ -253,7 +275,7 @@ export function turnFace(face, to, pace, dt) {
 export const CAM = { back: 5, up: 2.3, aim: 1.4, fov: 55 };
 CAM.dist = Math.hypot(CAM.back, CAM.up - CAM.aim); CAM.pitch = Math.atan2(CAM.up - CAM.aim, CAM.back);
 /** Trailing follow: the camera's pivot lags the player with this time constant (s): the reference's, measured on its own
- * camera (acceptance 2026-12-08: ~0.9 m behind its rest at 12 m/s, 3.2 m at the web's 40 m/s; 0.35 s trailed 14 m there). */
+ * camera (acceptance 2026-12-08: ~0.9 m behind its rest at 12 m/s, 3.2 m at 40 m/s; 0.35 s trailed 14 m there). */
 export const CAM_LAG = 0.075;
 /** The nearest of items [{x, y}] within maxD of (x, y), or null. */
 export function nearest(items, x, y, maxD) {
@@ -278,7 +300,33 @@ export function heightAt(ter, half, x, y) {
   const a = z[j * n + i], b = z[j * n + i + 1], c = z[(j + 1) * n + i], d = z[(j + 1) * n + i + 1];
   return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
 }
-export { frameOf, toMap, toLocal } from "./logic/frame.js";
+/** How much of a camera's arm (ex, ey, ez from (x, y), z m over the ground there) is clear of the rising ground by up to m metres (a cone, 0.1 m at the head: a bank right behind him is beside the arm until it is in it), 0 … 1: hills only, level ground never counts. */
+export function hillRay(ground, x, y, z, ex, ey, ez, m = 0.6, n = 6) {
+  const g0 = ground(x, y), len = Math.hypot(ex, ey, ez); let was = Math.max(0, z - 0.1);
+  for (let i = 1; i <= n; i++) { const t = i / n, rise = ground(x + ex * t, y + ey * t) - g0, c = z + ez * t - rise - Math.min(m, 0.1 + 0.15 * t * len); if (rise > 0.3 && c < 0) return (i - 1 + was / (was - c)) / n; was = Math.max(c, 0); }
+  return 1;
+}
+/** Which height grid a scene stands on: Copernicus' (data/game/relief.json) only when the bare-earth C.terrain confirms > 15 m of relief, its own is
+ *  >= 50 m (karst, coast), it is sampled every <= 50 m (no coarse canopy spikes) or there is no C.terrain; flat deltas stay truly flat. */
+export function terrainOf(C, fine = null) {
+  const span = (t) => { if (!t?.z?.length) return [0, 0]; let lo = Infinity, hi = -Infinity; for (const z of t.z) { if (z < lo) lo = z; if (z > hi) hi = z; } return [lo, hi - lo]; };
+  if (C.base === "sea" && fine?.z) for (let i = 0; i < fine.z.length; i++) if (!(fine.z[i] > 0)) fine.z[i] = 0; // (an island's grid has patches of the sea bed, 20 to 280 m down: the whole scene stood on the lowest)
+  const opt = fine?.z?.length ? fine : null, [cMin, cRelief] = span(C.terrain), [oMin, oRelief] = span(opt);
+  const useFine = !!opt && (cRelief > 15 || oRelief >= 50 || (opt.step_m ?? 1800) <= 50 || !C.terrain?.z?.length);
+  const ter = useFine ? opt : C.terrain, relief = useFine ? oRelief : cRelief, fineDem = useFine && (ter?.step_m ?? 1800) <= 100;
+  // fine DEM (step_m <= 100 m) when relief > 2 m, or a coarse one only where relief > 15 m; flat otherwise
+  return { ter, relief, base: ter?.z?.length ? (useFine ? oMin : cMin) : 0, hasRelief: relief > (fineDem ? 2 : 15) };
+}
+/** The scene's ground, m over base: its own grid inside the square, past the edge the country's heights (country.js rimHeights),
+ *  which take over across one 100 m cell of the coarser of the two. No rim (offline, no tile): level from the edge, as heightAt gives it. */
+export function groundWithRim(own, half, rim, base = 0) {
+  return (x, y) => {
+    const h = own(x, y), o = rim ? Math.max(Math.abs(x), Math.abs(y)) - half : 0, r = o > 0 ? rim(x, y) : null;
+    if (r == null) return h - base;
+    const k = Math.min(1, o / 100); return h + (r - h) * k * k * (3 - 2 * k) - base;
+  };
+}
+export { frameOf, toMap, toLocal, savedSpot } from "./logic/frame.js";
 
 // --- travel between the three cities ------------------------------------------------------------------------------
 // Airports of the prototype cities (web/data/infrastructure.json airports ids)
@@ -326,9 +374,9 @@ export const gcKm = (a, b) => haversineKm(a.lon, a.lat, b.lon, b.lat);
 export const DEFAULT_H = 7; // m: a building with no height from any source (drawn lighter, stated in the legend)
 /** Height in metres of a building row [h_dm, src, x0, y0, …] (src 0 = none → DEFAULT_H). A GHSL height (src 3) is the
  *  mean of its 100 m cell, which says nothing of a footprint under SMALL_M2 (a statue's plinth, a kiosk, a gate pier):
- *  those keep at most DEFAULT_H (Saigon's Hồ Chí Minh statue and Đức Bà's Virgin were 23 m pillars). */
+ *  those keep at most DEFAULT_H, as does one from Google's 4 m raster (src 5) (Saigon's Hồ Chí Minh statue and Đức Bà's Virgin were 23 m pillars). */
 export const SMALL_M2 = 30;
-export const heightOf = (row) => (row[0] > 0 ? (row[1] === 3 && row[0] > DEFAULT_H * 10 && row.length > 7 && Math.abs(ringArea(row, 2)) < SMALL_M2 ? DEFAULT_H : row[0] / 10) : DEFAULT_H);
+export const heightOf = (row) => (row[0] > 0 ? ((row[1] === 3 || row[1] === 5) && row[0] > DEFAULT_H * 10 && row.length > 7 && Math.abs(ringArea(row, 2)) < SMALL_M2 ? DEFAULT_H : row[0] / 10) : DEFAULT_H);
 /** Signed area of a flat ring (positive = counter-clockwise in x-east / y-north). */
 export function ringArea(flat, from = 0) {
   let a = 0;
@@ -349,7 +397,7 @@ export function homeCity(cities, abbr) {
  * Which scene to open (cities = manifest.cities): a link's game=<id> first, then the last scene played, then the
  * character's home province centre; null = ask (a picker). A first visit (no character yet) never guesses from the map.
  */
-export function startCity({ save, cities }) { // (no teleport: a game= link never moves the player, Anh 2026-11-29)
+export function startCity({ save, cities }) { // (a game= link never moves the player, Anh 2026-11-29; the city view picks a spot in this scene, flight.js)
   const ok = (id) => !!id && (cities || []).some((c) => c.id === id);
   if (!save?.char) return null;
   if (ok(save.city)) return save.city;

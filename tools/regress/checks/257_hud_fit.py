@@ -2,10 +2,8 @@
 (3D is desktop-only, owner 2026-12-08: phones do not enter it; the check runs at the desktop sizes.)"""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
-# (fun mode on, its web toy with it: the aim frame, a whole-view overlay, is up; the floating boxes must still lay out
-# on the screen, owner 2026-12-08: it once pushed the clock and the street below the screen)
 _SAVE = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}));"
-         " localStorage.setItem('vnciv-lang', 'vi'); localStorage.setItem('vnciv-game-fun', JSON.stringify({on: true, toys: {}}))")
+         " localStorage.setItem('vnciv-lang', 'vi')")
 _LOADED = ("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && document.querySelector('.gm-hud')", 180000)
 # Every visible box of the mode (its children, and the top bar's and the HUD's: holders, not boxes; the canvas, the
 # overlays and the landmark's passing title aside), each pair that overlaps by more than 1 px both ways, and any box
@@ -30,7 +28,7 @@ _BARE = "document.querySelector('.gm-toast').replaceChildren()"
 CHECKS = [
     dict(name=f"hud3d: no HUD box on another on a {w}x{h} screen (toasts; none)",
          url="#game=hn", vp=(w, h), ready="!!window.__app", init=_SAVE,
-         steps=[_LOADED, ("until", "!!document.querySelector('.gm-aim:not([hidden])')", 90000), ("wait", 1500, "the first view after the load"),
+         steps=[_LOADED, ("wait", 1500, "the first view after the load"),
                 ("js", _FULL), ("wait", 600, "laid out (hud.js settle, next frame)"), ("save", "full", _FIT),
                 ("js", _BARE), ("wait", 600, "laid out"), ("save", "bare", _FIT),
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
@@ -39,16 +37,17 @@ CHECKS = [
                 " && !S.bare.n.includes('gm-toast') || (console.log(JSON.stringify(S)), false)")
     for w, h in [(1024, 640), (1440, 900), (1920, 1080)]
 ]
-# the settings' tabs in Vietnamese (longer than the reference's English): all five on one line, none cut, on a desktop
+# the settings' tabs in Vietnamese (longer than the reference's English): all four on one line, none cut, on a desktop
 # (the shots once showed "TRỰC TUYẾN" cut to "TRỤ"; 3D is desktop-only, owner 2026-12-08)
 _TABS = ("(() => { const t = document.querySelector('.gm-set .gm-tabs'), r = t.getBoundingClientRect();"
          " return { lang: document.documentElement.lang, n: t.children.length, over: t.scrollWidth - t.clientWidth,"
          "  cut: [...t.children].filter((c) => c.getBoundingClientRect().right > r.right + 1).map((c) => c.textContent) }; })()")
 CHECKS += [
-    dict(name=f"hud3d: the settings' five tabs fit one line in Vietnamese on a {w}x{h} desktop",
-         url="#game=hn", vp=(w, h), ready="!!window.__app", init=_SAVE,
+    # (the fourth tab is playing together, switched off as shipped: web/js/ext/game/online.js; the narrower page has it on)
+    dict(name=f"hud3d: the settings' {'four' if n == 4 else 'three'} tabs fit one line in Vietnamese on a {w}x{h} desktop",
+         url=f"{'?online=1' if n == 4 else ''}#game=hn", vp=(w, h), ready="!!window.__app", init=_SAVE,
          steps=[_LOADED, ("js", "document.querySelector('.gm-gear').click()"), ("wait", 600, "the panel laid out"), ("save", "tabs", _TABS),
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-         expect="S.tabs.lang === 'vi' && S.tabs.n === 5 && S.tabs.over <= 1 && !S.tabs.cut.length || (console.log(JSON.stringify(S)), false)")
-    for w, h in [(1440, 900), (1280, 720)]
+         expect="S.tabs.lang === 'vi' && S.tabs.n === " + str(n) + " && S.tabs.over <= 1 && !S.tabs.cut.length || (console.log(JSON.stringify(S)), false)")
+    for w, h, n in [(1440, 900, 3), (1280, 720, 4)]
 ]

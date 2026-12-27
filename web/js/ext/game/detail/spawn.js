@@ -4,3 +4,6 @@ let make = null;
 /** f() → a new module Worker on detail/worker.js (the first caller's wins). */
 export const setDetailWorker = (f) => { make ??= f; };
 export function detailWorker() { try { return make?.() || null; } catch { return null; } }
+/** The far city's area likewise (../farworker.js); null: none. */
+export let startArea = null;
+export const setAreaWorker = (f) => { startArea ??= f; };

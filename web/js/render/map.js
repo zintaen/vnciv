@@ -13,7 +13,7 @@ import { css, smoothstep } from "../color.js";
 import { OCEAN_DEEP_CSS } from "../terrain.js";
 import { LABEL_FONT, LABEL_SPACING, stateIndex, stateOutline } from "../world.js";
 import { drawIcon, hasIcon } from "../icons.js";
-import { drawTerrainGlyphs, GLYPHS_MIN_RPX, GROW_RPX, snowKey, builtKey, isBuilt, builtFade } from "./art/terrain.js";
+import { drawTerrainGlyphs, GLYPHS_MIN_RPX, GROW_RPX, snowKey, builtKey, cityIsBuilt, landCovers, builtFade } from "./art/terrain.js";
 import { SYM } from "./art/sprites.js";
 import { drawCityTile, latticeSlots, cityHexes, hexLay, LATTICE_RPX, CITY_SUB } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
@@ -82,7 +82,7 @@ function layerOpts(ctx, vp, w, opts, extra) {
       }
     } catch (err) { console.warn("banner boxes", err); }
   }
-  const Rpx = w.grid.R * s, lift = !opts.snapshot && opts.app?.lift;
+  const Rpx = w.grid.R * s;
   return {
     Rpx, s, dpr, lod: lodFor(Rpx),
     lens: opts.lens || null, selectedCity: opts.selectedCity || null, showResources: !!opts.showResources,
@@ -90,7 +90,7 @@ function layerOpts(ctx, vp, w, opts, extra) {
     // ctx back to world units (km, the default when draw() is called) or to screen css px of this canvas
     world: () => ctx.setTransform(dpr * s, 0, 0, dpr * s, -vp.x0 * dpr * s, -vp.y0 * dpr * s),
     screen: () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0),
-    toScreen: (x, y) => [(x - vp.x0) * s, (y - (lift ? lift(x, y) : 0) - vp.y0) * s],
+    toScreen: (x, y) => [(x - vp.x0) * s, (y - vp.y0) * s],
     // a drawn label's box in screen css px of this canvas → opts.labelBoxes in km (main.js keeps sprites out of it)
     label: opts.labelBoxes ? (x0, y0, x1, y1, poly = null) => {
       const b = [x0 / s + vp.x0, y0 / s + vp.y0, x1 / s + vp.x0, y1 / s + vp.y0];
@@ -113,6 +113,11 @@ function layerOpts(ctx, vp, w, opts, extra) {
       const a = x0 / s + vp.x0, b = y0 / s + vp.y0, c = x1 / s + vp.x0, d = y1 / s + vp.y0;
       for (const B of [opts.labelBoxes || [], banners]) for (const p of B) if (a < p[2] && p[0] < c && b < p[3] && p[1] < d) return true;
       return false;
+    },
+    // does it overlap an icon a layer drew (its claimed box)?
+    onIcon: (x0, y0, x1, y1) => {
+      const a = x0 / s + vp.x0, b = y0 / s + vp.y0, c = x1 / s + vp.x0, d = y1 / s + vp.y0;
+      return (opts.iconBoxes || []).some((p) => a < p[2] && p[0] < c && b < p[3] && p[1] < d);
     },
     ...extra,
   };
@@ -250,7 +255,7 @@ function* staticSteps(ctx, vp, w, opts) {
   // 4. Biome + relief glyphs (terrain view only, readable sizes only).
   lap("grid"); yield;
   yield* upTo(Z.GLYPHS);
-  if (!opts.lens && Rpx > GLYPHS_MIN_RPX) { yield* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }); worldT(); }
+  if (!opts.lens && Rpx > GLYPHS_MIN_RPX && !landCovers(vp, Rpx)) { yield* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }); worldT(); }
   lap("glyphs"); yield;
 
   // 5. Rivers and borders, clipped to the world rectangle.
@@ -261,9 +266,9 @@ function* staticSteps(ctx, vp, w, opts) {
   ctx.clip();
   // (the provinces' colour bands go under the rivers: a band runs along a border, and a river is often one, so at the
   // close zooms each half of it took its province's tint and one river read as two; loop 2D, the Hậu at Cần Thơ)
-  drawBorders(ctx, w, s, Rpx, !!opts.lens, "bands");
+  if (!landCovers(vp, Rpx)) drawBorders(ctx, w, s, Rpx, !!opts.lens, "bands"); // (closer in the border's line alone: over true water a band read as a purple river)
   // (not across a lake: the lake is the water there, and its river's ribbon ran through Trị An's reservoir; ext/water2d)
-  ctx.save(); clipOutLakes(ctx, w); drawRivers(ctx, w, { s, Rpx, lod, lens: !!opts.lens }); ctx.restore();
+  ctx.save(); clipOutLakes(ctx, w); drawRivers(ctx, w, { s, Rpx, lod, lens: !!opts.lens, clip: () => w.offRivers?.(ctx, vp, Rpx) }); ctx.restore();
   drawBorders(ctx, w, s, Rpx, !!opts.lens, "lines");
   ctx.restore();
 
@@ -384,10 +389,17 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
   for (const [cell, city] of H.all) if (near(grid.cx(cell), grid.cy(cell))) hexes.push([cell, city]);
   hexes.sort((a, b) => grid.cy(a[0]) - grid.cy(b[0])); // back to front: a skyline rises over the hex behind it
   const opts = (cell, city) => ({ Rpx, s, lod, stateColor: w.stateColor[w.raw.owner[cell]] || [200, 200, 200], seed: cell, selected: city === selectedCity });
+  // (ext/world: from the city view a tile gives way whole where the country's real houses are in, fading out over s 6–7;
+  // past it one outside the view, whose houses are not asked for, is not drawn for its towers' sake either)
+  const gone = (x, y, r) => (cityIsBuilt(x, y, Rpx) || (builtFade(Rpx) >= 1 && vp && (x < vp.x0 - r || x > vp.x1 + r || y < vp.y0 - r || y > vp.y1 + r)) ? builtFade(Rpx) : 0);
   if (Rpx <= LATTICE_RPX) {
     for (const [cell, city] of hexes) {
       if (D) D.layer = "step:60";
-      drawCityTile(ctx, city, grid.cx(cell), grid.cy(cell), R, { ...opts(cell, city), lay: hexLay(w, cell, city, s) });
+      const x = grid.cx(cell), y = grid.cy(cell), out = gone(x, y, R);
+      if (out >= 1) continue;
+      ctx.globalAlpha = 1 - out;
+      drawCityTile(ctx, city, x, y, R, { ...opts(cell, city), lay: hexLay(w, cell, city, s) });
+      ctx.globalAlpha = 1;
     }
     return;
   }
@@ -404,10 +416,7 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
     for (let n = 0; n < slots.length; n++) {
       if (D) D.layer = "step:60";
       const [q, sub] = slots[n];
-      // (owner 2026-12-05: from ext/world's footprints zoom, a tile whose street tile holds the real buildings gives way
-      // whole, its schematic ground and streets too, fading out from s 25: the land, the map's roads and the real
-      // buildings, extruded to their height, over it)
-      const out = isBuilt(q.x, q.y, Rpx) ? builtFade(Rpx) : 0; // (fading out from s 25, gone at s 30)
+      const out = gone(q.x, q.y, r);
       if (out >= 1) continue;
       if (out > 0) ctx.globalAlpha = 1 - out;
       drawCityTile(ctx, q.city, q.x, q.y, r, { ...sub, seed: q.seed, lay: q.lay, part });
@@ -432,7 +441,7 @@ export function warmSprites(ctx, vp, w, opts = {}) {
   const Rpx = grid.R * s;
   const lod = lodFor(Rpx);
   ctx.setTransform(dpr * s, 0, 0, dpr * s, -vp.x0 * dpr * s, -vp.y0 * dpr * s);
-  if (!opts.lens && Rpx > GLYPHS_MIN_RPX) {
+  if (!opts.lens && Rpx > GLYPHS_MIN_RPX && !landCovers(vp, Rpx)) {
     const { r0, r1, c0, c1 } = grid.range(vp.x0, vp.y0, vp.x1, vp.y1);
     const cells = [];
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * grid.cols + c);
@@ -531,7 +540,7 @@ function drawAdminBorders(ctx, w, A, s, Rpx, lens, part) {
   clipLand(ctx, w);
   const bandColor = w.bandColor || w.stateColor;
   const bandAlpha = lens ? 0.4 : 0.42 - 0.14 * smoothstep(12, 40, Rpx);
-  const band = Math.max(1.4 / s, w.grid.R * 0.15) * 2; // stroked on the outline, clipped inside: half shows
+  const band = Math.max(1.4 / s, Math.min(w.grid.R * 0.15, 9 / s)) * 2; // (at most 9 css px: it grew to a purple river at the city view) stroked on the outline, clipped inside: half shows
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.lineWidth = band;

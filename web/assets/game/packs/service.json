@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "service.glb.gz",
-  "bytes": 1122661,
-  "glb_bytes": 5077232,
+  "bytes": 1049272,
+  "glb_bytes": 4803212,
   "assets": [
    "svc_clinic",
    "svc_police",
@@ -28,7 +28,7 @@
    "verts": 20173,
    "tris": 13264,
    "tint": [],
-   "note": "trạm y tế phường: a two-storey health station 12.4 x 8 m, mint-green walls, two hipped wings of red tile either side of a glazed upper gallery, a round pediment with the red cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a blank name board, a bay for the ambulance; origin at the front door, the street toward +z",
+   "note": "trạm y tế phường: a two-storey health station 12.4 x 8 m, mint-green walls, two hipped wings of red tile either side of a glazed upper gallery, a round pediment with a green cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a blank name board, a bay for the ambulance; origin at the front door, the street toward +z",
    "pbr": true,
    "service": {
     "flag": [
@@ -1207,7 +1207,7 @@
      "file": "service.glb.gz",
      "tris": 13264,
      "verts": 20173,
-     "bytes": 1122661,
+     "bytes": 1049272,
      "screen": 0.25
     },
     {
@@ -1215,7 +1215,7 @@
      "file": "lod/service-l1.glb.gz",
      "tris": 7212,
      "verts": 14124,
-     "bytes": 854666,
+     "bytes": 758363,
      "screen": 0.1
     },
     {
@@ -1223,7 +1223,7 @@
      "file": "lod/service-l2.glb.gz",
      "tris": 4104,
      "verts": 8273,
-     "bytes": 432786,
+     "bytes": 392558,
      "screen": 0.04
     },
     {
@@ -1231,7 +1231,7 @@
      "file": "lod/service-l3.glb.gz",
      "tris": 900,
      "verts": 1957,
-     "bytes": 137165,
+     "bytes": 129423,
      "screen": 0
     }
    ]
@@ -1247,7 +1247,7 @@
      "file": "service.glb.gz",
      "tris": 1492,
      "verts": 2008,
-     "bytes": 1122661,
+     "bytes": 1049272,
      "screen": 0.25
     },
     {
@@ -1255,7 +1255,7 @@
      "file": "lod/service-l1.glb.gz",
      "tris": 746,
      "verts": 1291,
-     "bytes": 854666,
+     "bytes": 758363,
      "screen": 0.1
     },
     {
@@ -1263,7 +1263,7 @@
      "file": "lod/service-l2.glb.gz",
      "tris": 408,
      "verts": 823,
-     "bytes": 432786,
+     "bytes": 392558,
      "screen": 0.04
     },
     {
@@ -1271,7 +1271,7 @@
      "file": "lod/service-l3.glb.gz",
      "tris": 252,
      "verts": 534,
-     "bytes": 137165,
+     "bytes": 129423,
      "screen": 0
     }
    ]
@@ -1287,7 +1287,7 @@
      "file": "service.glb.gz",
      "tris": 14306,
      "verts": 18221,
-     "bytes": 1122661,
+     "bytes": 1049272,
      "screen": 0.25
     },
     {
@@ -1295,7 +1295,7 @@
      "file": "lod/service-l1.glb.gz",
      "tris": 6992,
      "verts": 11000,
-     "bytes": 854666,
+     "bytes": 758363,
      "screen": 0.1
     },
     {
@@ -1303,7 +1303,7 @@
      "file": "lod/service-l2.glb.gz",
      "tris": 2860,
      "verts": 4825,
-     "bytes": 432786,
+     "bytes": 392558,
      "screen": 0.04
     },
     {
@@ -1311,7 +1311,7 @@
      "file": "lod/service-l3.glb.gz",
      "tris": 858,
      "verts": 1557,
-     "bytes": 137165,
+     "bytes": 129423,
      "screen": 0
     }
    ]
@@ -1327,7 +1327,7 @@
      "file": "service.glb.gz",
      "tris": 11436,
      "verts": 19377,
-     "bytes": 1122661,
+     "bytes": 1049272,
      "screen": 0.25
     },
     {
@@ -1335,7 +1335,7 @@
      "file": "lod/service-l1.glb.gz",
      "tris": 5718,
      "verts": 10970,
-     "bytes": 854666,
+     "bytes": 758363,
      "screen": 0.1
     },
     {
@@ -1343,7 +1343,7 @@
      "file": "lod/service-l2.glb.gz",
      "tris": 3624,
      "verts": 6844,
-     "bytes": 432786,
+     "bytes": 392558,
      "screen": 0.04
     },
     {
@@ -1351,7 +1351,7 @@
      "file": "lod/service-l3.glb.gz",
      "tris": 1068,
      "verts": 2149,
-     "bytes": 137165,
+     "bytes": 129423,
      "screen": 0
     }
    ]
@@ -1367,7 +1367,7 @@
      "file": "service.glb.gz",
      "tris": 11142,
      "verts": 13354,
-     "bytes": 1122661,
+     "bytes": 1049272,
      "screen": 0.25
     },
     {
@@ -1375,7 +1375,7 @@
      "file": "lod/service-l1.glb.gz",
      "tris": 5570,
      "verts": 7503,
-     "bytes": 854666,
+     "bytes": 758363,
      "screen": 0.1
     },
     {
@@ -1383,7 +1383,7 @@
      "file": "lod/service-l2.glb.gz",
      "tris": 2228,
      "verts": 3377,
-     "bytes": 432786,
+     "bytes": 392558,
      "screen": 0.04
     },
     {
@@ -1391,7 +1391,7 @@
      "file": "lod/service-l3.glb.gz",
      "tris": 668,
      "verts": 1231,
-     "bytes": 137165,
+     "bytes": 129423,
      "screen": 0
     }
    ]
@@ -1407,23 +1407,23 @@
      "file": "service.glb.gz",
      "tris": 23054,
      "verts": 23020,
-     "bytes": 1122661,
+     "bytes": 1049272,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/service-l1.glb.gz",
      "tris": 11526,
-     "verts": 16003,
-     "bytes": 854666,
+     "verts": 15997,
+     "bytes": 758363,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/service-l2.glb.gz",
      "tris": 4609,
-     "verts": 6740,
-     "bytes": 432786,
+     "verts": 6739,
+     "bytes": 392558,
      "screen": 0.04
     },
     {
@@ -1431,7 +1431,7 @@
      "file": "lod/service-l3.glb.gz",
      "tris": 1382,
      "verts": 2606,
-     "bytes": 137165,
+     "bytes": 129423,
      "screen": 0
     }
    ]

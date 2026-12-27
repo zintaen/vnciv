@@ -26,7 +26,7 @@ assert.ok(ST.needSelect(last, 5, 0, 1, "walk")); assert.ok(ST.needSelect(last, 0
   const byId = new Map((Array.isArray(P) ? P : P.archetypes).map((a) => [a.id, a]));
   assert.ok(sl.prefixes.length >= 20 && sl.prefixes.every((id) => /^walker_/.test(byId.get(id)?.visual?.lod_far ?? byId.get(id)?.visual?.model ?? "")), "walker slot: catalog walkers only"); }
 // the stream's tile systems (systems/tile-*.js, loaded by stream.js through the generated systems/index.js), by order
-assert.deepEqual(registered("tile").map((e) => [e.id, e.order]), [["ground", 10], ["lines", 20], ["life", 30], ["trees", 40], ["houses", 50]]);
+assert.deepEqual(registered("tile").map((e) => [e.id, e.order]), [["ground", 10], ["lines", 20], ["life", 30], ["trees", 40], ["hills", 45], ["houses", 50]]);
 assert.ok(registered("tile").every((e) => typeof e.build === "function"));
 assert.equal(ST.ringFor("walk"), ST.RINGS.desk); assert.equal(ST.ringFor("fast"), ST.RINGS.fast); assert.equal(ST.ringFor("air"), ST.RINGS.air);
 const sg = ST.stripGeo([[[[0, 0, 0], [10, 0, 0], [20, 0, 5]], 4, 0]]).attributes.normal.array;
@@ -93,6 +93,10 @@ assert.deepEqual(paceOf("elder"), [1.1, 1.6]); assert.deepEqual(paceOf("man"), [
 { const PL = await import("./world/place.js"), cat = (d) => new Map(JSON.parse(readFileSync(new URL(`../../../data/catalog/${d}.json`, import.meta.url))).archetypes.map((a) => [a.visual?.model, a.visual?.scale?.true_m]));
   const C = new Map([...cat("prop"), ...cat("vehicle")]), alias = { moto_park_scooter: "veh_scooter", moto_park_underbone: "veh_underbone" };
   for (const [name, [W, L]] of Object.entries(PL.FRONT_BODY)) { const t = C.get(alias[name] || name); assert.ok(t && Math.abs(t[0] - W) < 0.01 && Math.abs(t[2] - L) < 0.01, `${name}: FRONT_BODY ${W} x ${L} vs catalog ${t}`); }
+  { // who comes down or gets up in something stands free of ALL of it: in a row of parked motorbikes (0.65 m apart), in someone who sits on a stool between others, against a wall
+    const row = Array.from({ length: 9 }, (_, i) => PL.bodyDiscs(i * 0.65, 0, Math.PI / 2, 0.7, 2)).flat(), sit = [[0, 0, 0.35], [0.6, 0.1, 0.35], [-0.5, 0.4, 0.35], [0, 0, 0.25]], clear = (D, x, y, r) => D.every(([X, Y, R]) => Math.hypot(x - X, y - Y) >= R + r - 0.011);
+    for (const D of [row, sit]) for (let x = -1; x < 6; x += 0.17) for (let y = -1.6; y < 1.7; y += 0.19) for (const wall of [() => true, (X, Y) => Y < 1.4]) { if (!wall(x, y)) continue; const q = PL.outOf(x, y, 0.25, D, wall); if (!q) { assert.ok(clear(D, x, y, 0.25)); continue; } assert.ok(clear(D, x + q[0], y + q[1], 0.25) && wall(x + q[0], y + q[1]), `from ${x.toFixed(2)}, ${y.toFixed(2)}: ${q}`); assert.ok(Math.hypot(...q) < 1.8); }
+  }
   const b = PL.bodyDiscs(0, 0, 0, 1.9, 4.6); assert.ok(b.length === 3 && Math.abs(b[2][0] + b[2][2] - 2.3) < 1e-9 && b.every((d) => d[1] === 0), "a car's discs run along its heading, end to end");
   const o = PL.occupancy(); o.set("street", [[0, 0, 0.35]]); o.set("parked", PL.bodyDiscs(1.5, 0, Math.PI / 2, 0.7, 2));
   assert.equal(o.hit(0.5, 0, 0.3), "street"); assert.equal(o.hit(1.5, 0.9, 0.3), "parked"); assert.equal(o.hit(3, 3, 0.3), null);
@@ -133,17 +137,11 @@ assert.deepEqual(paceOf("elder"), [1.1, 1.6]); assert.deepEqual(paceOf("man"), [
 }
 // QCVN 41:2019 sign coverage/kerb clearance (world/spots.js), road markings + painted kerbs (geom.js), and valid GLSL smoothstep (lmdraw.js)
 {
-  const { signModel, signFace, signSpots } = await import("./world/spots.js");
+  const { codeOf, onPost, signSpots } = await import("./world/spots.js");
   const { createSpace, lanesOn, PAVE } = await import("../../core/space.js");
-  const { markings, zebras } = await import("./geom.js");
-  assert.equal(signModel({ code: "P.102", group: "prohibition" }), "sign_noentry");
-  assert.equal(signModel({ code: "R.122", group: "mandatory" }), "sign_prohibit");
-  assert.equal(signModel({ code: "DP.135", group: "end of prohibition" }), "sign_prohibit");
-  assert.equal(signFace({ code: "P.127", value: "50" }), "#v50");
-  assert.equal(signFace({ code: "R.122" }), "#stop");
-  assert.equal(signFace({ code: "P.130" }), "#P.130");
-  assert.equal(signFace({ code: "DP.135" }), "#DP.135");
-  assert.equal(signFace({ code: "W.208" }), null, "baked GLB warning/mandatory models keep face slots free");
+  const { laneArrow, markings, zebras } = await import("./geom.js");
+  assert.deepEqual(onPost([["I.407a"], ["W.224"], ["P.102"]]).map(([c]) => c), ["P.102", "W.224", "I.407a"], "one post: the order of Article 18");
+  assert.equal(codeOf("I.423"), "I.423b", "a crossing without its letter: the walker heads for the carriageway");
 
   const sp = createSpace({ buildings: [], water: [], rivers: [], land: [] }, { roads: [[1, -80, 0, 80, 0], [2, 0, -80, 0, 80]] });
   const spots = signSpots({
@@ -152,24 +150,24 @@ assert.deepEqual(paceOf("elder"), [1.1, 1.6]); assert.deepEqual(paceOf("man"), [
     plates: [],
     signs: [
       { code: "P.127", value: "50", group: "prohibition", x: 30, y: -3.5, h: 0, src: 1 },
-      { code: "P.130", value: null, group: "prohibition", x: 30.2, y: -3.5, h: 0, src: 1 }, // overlaps P.127 -> deduplicated/shifted
+      { code: "P.130", value: null, group: "prohibition", x: 30.2, y: -3.5, h: 0, src: 1 }, // at the same place as P.127
       { code: "P.102", value: null, group: "prohibition", x: -30, y: 0, h: 0, src: 0 },
     ],
   }, sp);
   assert.ok(spots.length >= 2 && spots.every((s) => sp.clear(s.x, s.y) >= 0.50 && !sp.hit(s.x, s.y, 0.42)), "no signs in carriageway");
-  assert.ok(Math.hypot(spots[0].x - spots[1].x, spots[0].y - spots[1].y) >= 1.4, "overlapping signs separated cleanly");
+assert.ok(spots.some((q) => q.codes.length === 2 && q.codes[0][1] === "50"), "two signs at one place share a post");
 
   const roads = [[1, -60, 0, 0, 0], [1, 0, 0, 60, 0], [2, 0, -60, 0, 60]];
+  const { useMarks } = await import("../../core/markings.js"); useMarks(JSON.parse(readFileSync(new URL("../../../data/signs/markings.json", import.meta.url), "utf8")));
   const mk = markings(roads, (r) => lanesOn(null, r[0], 16));
+  { const z = { x: 50, y: 0, ux: 1, uy: 0, w: 16, stops: [1] }, at = markings([[1, -100, 0, 0, 0], [1, 0, 0, 100, 0], [2, 0, 0, 0, 90]], (r) => lanesOn(null, r[0], 16), () => 0, null, [z]).position; // (no line through a crossing, past its stop line or out in the junction)
+    let n = 0; for (let i = 0; i < at.length; i += 3) if (Math.abs(at[i + 2]) < 7) { assert.ok(at[i] <= 46.6 || at[i] >= 51.8, `a line on the crossing at ${at[i]}`); if (at[i] > 0 && at[i] < 46.6) n++; } assert.ok(n > 8); }
   const zb = zebras(roads, () => 12);
   assert.ok(mk.index.length > 0 && zb.index.length > 0 && zb.index.length % 6 === 0);
-  // Confirm painted kerbs appear near PAVE.kerb + 0.004 and lane markings near PAVE.mark
-  let hasKerbPaint = false, hasMark = false;
-  for (let i = 1; i < mk.position.length; i += 3) {
-    if (Math.abs(mk.position[i] - (PAVE.kerb + 0.004)) < 1e-4) hasKerbPaint = true;
-    if (Math.abs(mk.position[i] - PAVE.mark) < 1e-4) hasMark = true;
-  }
-  assert.ok(hasKerbPaint && hasMark, "geom.js markings emits both QCVN road markings and painted kerbs");
+  for (let i = 1; i < mk.position.length; i += 3) assert.ok(Math.abs(mk.position[i] - PAVE.mark) < 1e-4, "paint lies on the carriageway: no invented kerb paint");
+  const four = markings([[1, -100, 0, 0, 0], [1, 0, 0, 100, 0], [2, 0, 0, 0, 90]], (r) => lanesOn(null, r[0], 16)); // (a T junction: left or straight on, never right from the west)
+  assert.ok(four.index.length > 0);
+  assert.equal(laneArrow([[1, 0], [0, 1], [-1, 0]], 1, 0, 0, 2), "straight_left"); assert.equal(laneArrow([[1, 0], [0, 1]], 1, 0, 1, 2), "straight"); assert.equal(laneArrow([[0, -1]], 1, 0, 1, 2), "right"); assert.equal(laneArrow(null, 1, 0, 0, 2), null);
 
   const lmSrc = readFileSync(new URL("./lmdraw.js", import.meta.url), "utf8");
   for (const m of lmSrc.matchAll(/smoothstep\(\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)\s*,/g)) {
@@ -223,6 +221,7 @@ assert.deepEqual(paceOf("elder"), [1.1, 1.6]); assert.deepEqual(paceOf("man"), [
   // Re-test slot reuse at dCam > 120: swapping agent id at slot updates height immediately without stale cache
   tOut[1].m.decompose(pos, quat, sc);
   assert.ok(Math.abs(pos.y - surfFn(160, 0)) < 1e-4);
+  { const P = [40, 0.2]; wMock.setTraffic([{ id: 7, kind: 0, x: 40, y: 0, h: 0, alpha: 1 }], 250); tHooks.update(1.05); wMock.clearOfCars(P, 0.3); assert.ok(Math.hypot(P[0] - 40, P[1]) > 0.4, "an animal in a vehicle's way is set beside it, with no rule of its own given"); }
   wMock.setTraffic([{ id: 999, kind: 0, x: 195, y: 10, h: 0, alpha: 0.8 }], 250);
   tHooks.update(1.1);
   tOut[0].m.decompose(pos, quat, sc);

@@ -2,6 +2,7 @@
 import { register } from "../registry.js";
 import { pathOf, CAM } from "../logic.js";
 import { ROAD } from "../world/materials.js";
+import { joined } from "../../../core/space.js";
 
 register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: its crowns query)
   const { C, half, roadD, block, wet, treeAt, poles, lamps, bgeo, ground, crowns: crownsAt } = w;
@@ -9,7 +10,7 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
   // view, with a landmark in sight when one is near (scored over 16 headings; never in water or inside a building)
   function pickStart(strict = true) {
     const cands = [];
-    for (const row of C.roads || []) {
+    for (const row of joined(C.roads || [])) {
       if (row[0] > 3) continue;
       const len = pathOf(row, 1).len;
       for (let i = 1, run = 0; i + 3 < row.length; run += Math.hypot(row[i + 2] - row[i], row[i + 3] - row[i + 1]), i += 2) {
@@ -89,6 +90,7 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
           if (strict && looming > 0.08) continue; // (regress 210 allows 10 %)
           const bk = (o) => block.ray(x + vy * o, y - vx * o, 4, x - vx * (CAM.back + 3) + vy * o, y - vy * (CAM.back + 3) - vx * o, CAM.up + 1); // (a camera-wide corridor: kit balconies stand out of the footprints)
           let back = bk(0); if (back < 0.95 || (back = Math.min(back, bk(-2.2))) < 0.95 || (back = Math.min(back, bk(2.2))) < 0.95) continue; // (the camera would sit in a building, or in the shop fronts' balconies, behind the player; the first ray that fails ends it)
+          if (strict) { let m = 1; while (m <= 41 && !block.hit(x + vx * m, y + vy * m, 0)) m++; if (m <= 41) continue; } // (40 m clear ahead wherever the player starts, by the houses' outlines: a landmark whose model is still on its way has no height yet, and the ray below went over Bến Thành market, 34 m off)
           const open = block.ray(x, y, 3, x + vx * 140, y + vy * 140, 3, 2); // (2 m steps: a score, not a wall test)
           let see = 0;
           for (const l of lms) {

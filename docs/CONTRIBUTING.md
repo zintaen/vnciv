@@ -19,6 +19,20 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and the relevant parts of [DATA_CONTRACT
 - No personal data in data files, logs or the repo (no names, emails, account or project ids, secrets).
 - Live feeds needing a key: write the fetch script and report the steps; the owner registers keys.
 
+## Your sign-off
+
+No contract to sign: end every commit with `Signed-off-by: Name <e-mail>` (`git commit -s` writes it). An agent adds it only
+after the person it works for has read this and said yes. The name may be the one you use on GitHub, the address its private
+one; both stay public in the history. With it you confirm the [Developer Certificate of Origin](../DCO), and that:
+
+1. it is your own work, or comes only from sources this page and [STREET_RULES.md](STREET_RULES.md) part 7 allow; a tool or an AI
+   model that helped has terms that let its output be given under the licence below, everywhere in the world;
+2. it goes out under the licence of what it joins: code, models, textures, sounds and texts MIT ([LICENSE](../LICENSE)); data
+   the licence `web/data/data-licences.json` names for the file ([LICENSE-DATA.md](../LICENSE-DATA.md)): measured streets and
+   everything else derived from OpenStreetMap ODbL 1.0, and what is yours in them also under CC BY-SA 4.0;
+3. no photo or cut of one, nothing from Google Maps, Street View or Earth, not even looked at to fill a gap;
+4. no private person can be recognised in it: no face, number plate, name, phone number or address of one.
+
 ## Isolation
 
 - New code goes in new files: `pipeline/sources_<s>.py`, `pipeline/build/ext_<s>*.py` (with `build()`),

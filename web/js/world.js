@@ -2,7 +2,7 @@
 // Works with world.json v2 (water / relief / cover / pct / tables) and falls back to v1 (`terrain` codes).
 import { makeGrid, hash01 } from "./hex.js";
 import { V1_TERRAIN, resolveTables, elevColor, OCEAN_DEEP } from "./terrain.js";
-import { css, mix, shade, desaturate, rampColor, parseHex, STATE_PALETTE } from "./color.js";
+import { css, mix, shade, desaturate, rampColor, parseHex, smoothstep, STATE_PALETTE } from "./color.js";
 
 export const WATER = -1;
 export const FOREIGN = -2;
@@ -173,10 +173,10 @@ function terrainRGB(w, i) {
   const { elev, owner } = w.raw;
   const wt = w.water[i];
   if (wt) {
-    const base = w.waterRGB[wt] || w.waterRGB[1];
-    if (wt === 1) return mix(base, OCEAN_DEEP, Math.min(1, Math.max(0, -elev[i] / 4000)));
-    if (wt === 2) return shade(base, Math.max(-0.08, Math.min(0.06, (elev[i] + 100) / 1500)));
-    return base;
+    if (wt > 2 || !w.waterRGB[2]) return w.waterRGB[wt] || w.waterRGB[1];
+    // the sea by its depth alone, in one run from the shallows down: no edge where the classes meet (200 m)
+    const d = Math.max(1, -elev[i]);
+    return mix(mix(w.waterRGB[2], w.waterRGB[1], smoothstep(Math.log(40), Math.log(2500), Math.log(d))), OCEAN_DEEP, Math.min(1, d / 4000));
   }
   let c = landRGB(w, i);
   c = shade(c, (hash01(i, 7) - 0.5) * 0.08 + w.shadeK[i]);

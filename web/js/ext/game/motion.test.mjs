@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { angDiff } from "../../core/util.js";
-import { pathOf, planCrowd, walkerAt, animalAt, STROLL, vehicleAt } from "./logic.js";
-import { walkAt, stepWalker, sidewalkWalkers, crossingWalkers, buffaloCrossings, stepCrosser, boatPlan, scheduledAt, BUFFALO_V } from "./world/place.js";
+import { pathOf, planCrowd, walkerAt, animalAt, STROLL, strollOf, vehicleAt } from "./logic.js";
+import { walkAt, stepWalker, sidewalkWalkers, crossingWalkers, boatPlan, scheduledAt } from "./world/place.js";
 import { gaitOf, GAIT_MAX, IDLE_LO, IDLE_HI, WALK_MAX, GAIT_BLEND } from "./chars.js";
 import { playerLayer, LOCK } from "./pose.js";
 import { Group } from "../../vendor/three/three.module.js";
@@ -56,13 +56,8 @@ for (const o of crossingWalkers(spots, sp, 0, 0, 5, 4)) {
   const out = [0, 0, 0, 0], go = () => n++ % 3000 > 2000; // (the light: walk a while, wait a while)
   check("zebra walker stepped", (t) => { stepWalker(o, t - (o.lt ?? t), go, out); o.lt = t; return out; }, 0, 200, DT);
 }
-// buffalo crossing a village street: rests at the ends, turns standing, never walks back
-for (const o of buffaloCrossings(rows, sp, 0, 20, 9, 2)) {
-  let flip = 0;
-  check("buffalo crosser", (t) => { stepCrosser(o, t - (o.lt ?? t), () => flip++ % 400 < 100); o.lt = t; return [o.x, o.y, o.h, o.v]; }, 0, 400, DT);
-  assert.ok(o.v <= BUFFALO_V + 1e-9);
-}
 // the animals: stand (graze, peck), then stroll on; the heading is the way they walk
+{ const o = { x: 0, y: 0, a: 1, rad: 1.2, w: 0.25, ph: 2, slot: "dog", kind: "cat_lying" }, at = (t) => animalAt(o, t, ...strollOf(o)).join(); for (let t = 0; t < 40; t += 0.5) assert.equal(at(t), at(0), "a lying cat lies still"); assert.equal(strollOf({ slot: "dog", kind: "cat" }), STROLL.dog); }
 for (const [kind, [P, W, v]] of Object.entries(STROLL)) for (const w of [0.2, -0.1, 0]) {
   const o = { x: 3, y: 4, a: 1, rad: kind === "egret" ? 0.1 : 2, w, ph: 0.3 };
   check(`animal ${kind}`, (t) => animalAt(o, t, P, W, v, [0, 0, 0, 0]), 0, 3 * P, 0.1);

@@ -3,7 +3,7 @@
 // IndexedDB "vnciv-notebook" (store "photos") holds the reader's own photos (a re-encoded copy, EXIF dropped; position
 // and time kept as fields). The game's journal (game/journal.js, "vnciv-game-journal") is the journey trail's source.
 // Export = one JSON file of all three; import checks every field (the file is untrusted); delete all clears all three
-// (the character and passport stamps stay: they are the game save, 🎮 › Account deletes them).
+// (the character and passport stamps stay: they are the game save).
 import { STORE as JOURNAL, loadJ, saveJ, photoOk, MAX_PHOTOS as J_PHOTOS, KINDS as JKINDS } from "../game/journal.js";
 
 export const KEY = "vnciv-notebook", DB = "vnciv-notebook", MAX_PLACES = 200, MAX_PHOTOS = 100, NOTE_MAX = 140;

@@ -7,8 +7,8 @@ import { addDict } from "../i18n.js";
 const D = {
   "Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender.":
     "Thế hệ, quê cũ và mọi lựa chọn khác chỉ nằm trong trình duyệt này và không bao giờ được gửi đi. Chúng tôi không hỏi và không lưu tuổi hay giới tính.",
-  "Why: to let you keep your character across devices. Legal basis: your consent (Decree 13/2023/NĐ-CP on personal data protection), which you can withdraw at any time.":
-    "Mục đích: để bạn giữ nhân vật trên mọi thiết bị. Cơ sở pháp lý: sự đồng ý của bạn (Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân), bạn có thể rút lại bất cứ lúc nào.",
+  "Why: to let you keep your character across devices. Legal basis: your consent (Law on Personal Data Protection, 91/2025/QH15), which you can withdraw at any time.":
+    "Mục đích: để bạn giữ nhân vật trên mọi thiết bị. Cơ sở pháp lý: sự đồng ý của bạn (Luật Bảo vệ dữ liệu cá nhân, 91/2025/QH15), bạn có thể rút lại bất cứ lúc nào.",
   "To delete everything: Account → Delete my account. Your row is removed at once. Without an account nothing about you is stored on the server.":
     "Để xoá tất cả: Tài khoản → Xoá tài khoản của tôi. Dữ liệu của bạn bị xoá ngay. Không có tài khoản thì máy chủ không lưu gì về bạn.",
   "Role-play needs WebGL, which this browser does not offer.": "Chế độ Nhập vai cần WebGL, trình duyệt này không hỗ trợ.",
@@ -27,6 +27,9 @@ const D = {
   "Account (optional)": "Tài khoản (không bắt buộc)",
   "Account": "Tài khoản",
   "Building the city…": "Đang dựng thành phố…",
+  "The picture was lost. Bringing it back…": "Mất hình ảnh 3D. Đang dựng lại…",
+  "The picture was lost again. Your place is kept.": "Hình ảnh 3D lại bị mất. Chỗ bạn đứng vẫn được giữ.",
+  "The graphics chip does not answer. Your place is saved: open the page again.": "Bộ xử lý đồ hoạ không phản hồi. Chỗ bạn đứng đã được lưu, hãy tải lại trang.",
   "Stamped: {place}": "Đã đóng dấu: {place}",
   "Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.":
     "Nhà: đường viền từ OpenStreetMap, chiều cao từ OSM hoặc mức trung bình ô 100 m của GHSL (màu nhạt = không rõ chiều cao). Người, xe, thuyền và tàu chuyển động để minh họa, không phải giao thông thực.",
@@ -58,6 +61,7 @@ const D = {
   "Walk with WASD or the arrow keys (Shift runs), drag or {l} / {r} to look around, {v} to look ahead again, {e} to interact, Esc to go back to the atlas.":
     "Đi bằng WASD hoặc phím mũi tên (giữ Shift để chạy), kéo chuột hoặc {l} / {r} để xoay nhìn quanh, {v} để nhìn lại phía trước, {e} để tương tác, Esc để về bản đồ.",
   "Create your character": "Tạo nhân vật",
+  "Kept in this browser.": "Lưu trong trình duyệt này.",
   "Kept in this browser. Online, others see only the name, home province and look.": "Lưu trong trình duyệt này. Khi trực tuyến, người khác chỉ thấy tên, tỉnh quê và ngoại hình.",
   "Display name": "Tên hiển thị",
   "2–20 letters or digits": "2–20 chữ cái hoặc chữ số",
@@ -144,6 +148,8 @@ const D = {
   "Choose a city": "Chọn thành phố",
   "your home province": "tỉnh quê của bạn",
   "you are here": "bạn đang ở đây",
+  "Things in the street cannot be moved: that part did not load.": "Đồ vật trên phố chưa xô đẩy được: phần này chưa tải về.",
+  "Try again": "Thử lại",
   "This city could not load. Check the connection and try again.": "Không tải được thành phố này. Hãy kiểm tra kết nối rồi thử lại.",
   "Province centres": "Trung tâm tỉnh, thành",
   "Former provincial seats": "Tỉnh lỵ cũ",
@@ -191,12 +197,26 @@ const D = {
   "Resume": "Tiếp tục",
   "Chat bubble": "Lời nói trên đầu",
   "Challenge to tag": "Thách đuổi bắt",
+  "Superhero": "Siêu anh hùng",
+  "Superhero on / off": "Bật / tắt siêu anh hùng",
+  "Superhero: fly lower": "Siêu anh hùng: bay thấp xuống",
+  "Hold to take off, then to climb": "Giữ để cất cánh, rồi để bay lên",
+  "Glide; the mouse steers": "Bay lượn; chuột để lái",
+  "Boost where you look": "Tăng tốc theo hướng nhìn",
+  "Go lower": "Bay thấp xuống",
+  "Touch down": "Đáp xuống",
+  "Left mouse": "Chuột trái",
+  "Right mouse": "Chuột phải",
+  "Punch; hold for more power": "Đấm; giữ để dồn lực",
+  "Kick; hold for more power. In the air: dive and stamp": "Đá; giữ để dồn lực. Trên không: lao xuống giậm đất",
+  "Leave superhero mode": "Thoát chế độ siêu anh hùng",
+  "Heritage and state buildings are never damaged": "Di tích và công trình nhà nước không bao giờ bị phá",
   "Challenge {name} to tag": "Thách {name} đuổi bắt",
   "Say something": "Nói gì đó",
   "Sign in to chat": "Đăng nhập để trò chuyện",
   "/ talk nearby · {k} challenge someone to tag": "/ nói với người gần · {k} thách ai đó đuổi bắt",
   "© {osm} contributors": "© những người đóng góp {osm}",
-  "Traffic sign data: Mapillary": "Dữ liệu biển báo: Mapillary",
+  "Traffic signs and road surface: Mapillary": "Biển báo và mặt đường: Mapillary",
   "Download ODbL layer": "Tải lớp dữ liệu ODbL",
   "North is up. The map shows where you are.": "Phía trên là hướng bắc. Bản đồ cho thấy bạn đang ở đâu.",
 };

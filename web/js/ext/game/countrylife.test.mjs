@@ -34,6 +34,11 @@ const doms = new Set(a.items.map((i) => i.id.split(".")[0]));
 for (const d of ["building", "flora", "animal", "person"]) assert.ok(doms.has(d), `has ${d}`);
 assert.ok(a.items.some((i) => i.house != null && /ba_gian|cap4|tube_new/.test(i.id)), "delta houses");
 assert.ok(!a.items.some((i) => /rice_paddy/.test(i.id)) && a.items.some((i) => /fish_pond|lotus/.test(i.id)), "paddies painted on the ground (ground.js), ponds and lotus as stands");
+{ // a wood with one field in it: its farmers stand within a cell of the field or a house
+  const wood = new Uint8Array(G * G).fill(4); for (let j = 24; j < 28; j++) for (let i = 24; i < 28; i++) wood[j * G + i] = 3;
+  const w = S / G, few = { ...env, rules: { ...env.rules, life: env.rules.life.map((L) => (L.id === "farm" ? { ...L, per_km2: 100 } : L)) } }, ps = planTile({ ...t, cls: wood, lines: [], houses: { x: [], y: [], size: [], angle: [] } }, few, { ms, near }).items.filter((i) => i.id.startsWith("person."));
+  assert.ok(ps.length > 5 && ps.every((p) => p.x > 23 * w - 15 && p.x < 29 * w + 15 && p.y > 23 * w - 15 && p.y < 29 * w + 15), `farmers in the woods: ${ps.length}`);
+}
 const cellCls = (x, y) => cls[Math.floor(y / (S / G)) * G + Math.floor(x / (S / G))];
 for (const it of a.items) {
   const road = Math.max(0, (it.cat === "road" ? 0.8 : it.r) + 5 - Math.abs(it.y - 2050)), wet = cellCls(it.x, it.y) === 1;

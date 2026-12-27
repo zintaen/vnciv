@@ -13,6 +13,7 @@ import { decodePath, bbox, riverLoader, lightCycle, lightOn, lightColour, beamUn
 import { sheetReady, drawN } from "../nature/sheet.js";
 import { atlasReady, drawSprite } from "../street/atlas.js";
 import { glowSprite } from "../flows/pulse.js";
+import { builtKey, landCovers } from "../../render/art/terrain.js";
 import { waterDrawnAt } from "../../render/art/water.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -158,11 +159,13 @@ export function mount(app, on) {
   app.registerStaticLayer({
     id: "sacred-waterways", z: 50, minRpx: WW.canal[0][0], snapshot: true,
     visible: () => !!on.waterways,
+    sig: () => builtKey(),
     draw(ctx, vp) {
       const s = vp.s, Rpx = R * s, v = { x0: vp.x0, y0: vp.y0, x1: vp.x1, y1: vp.y1 };
       if (!RV) { rvLoad ??= app.loadData("sacred_rivers").then((d) => { RV = d; app.invalidate?.(); }, () => { rvLoad = null; }); return; }
       get ||= riverLoader({ rpx: RV.rpx, lines: { river: RV.lines.river }, parts: RV.parts },
         (f) => app.loadData(f.replace(/\.json$/, "")).then((d) => d || Promise.reject(new Error(f))), () => app.invalidate?.());
+      if (landCovers(v, Rpx)) return; // (these lines lie on a 200 m grid: closer in the country tiles' own, ext/world land-cover)
       const L = get(Rpx);
       ctx.lineJoin = ctx.lineCap = "round";
       for (const cls of ["river", "canal", "stream"]) {

@@ -1,13 +1,13 @@
 {
  "version": 1,
- "built": "2026-11-30",
+ "built": "2026-12-27",
  "build_s": 90,
  "archive": {
-  "file": "vnciv_game_61c973559c.pmtiles",
-  "url": "https://tiles.atlasvn.online/vnciv_game_61c973559c.pmtiles",
-  "dev_url": "dev/game/vnciv_game_61c973559c.pmtiles",
-  "bytes": 9600160,
-  "sha256": "61c973559c997abc2fccbd962b6d869a9fb5c777a4c0d18f0bd7ce947943200f",
+  "file": "vnciv_game_79dbdd9c93.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_game_79dbdd9c93.pmtiles",
+  "dev_url": "dev/game/vnciv_game_79dbdd9c93.pmtiles",
+  "bytes": 9440556,
+  "sha256": "79dbdd9c939493fa80746702ca1376bf6613d71f8258be4812d170c77a135bfd",
   "tile_compression": "gzip",
   "internal_compression": "gzip"
  },
@@ -19,13 +19,15 @@
  },
  "rules": {
   "cities": "The 63 former provincial seats (cities.json) and the 2 archipelago scenes. kind centre = the seat that is one of the 34 provinces' administrative centres (official merger map sapnhap.bando.com.vn, province table field trungtamhc); seat = the other former seats; island = Đảo Hoàng Sa and Đảo Trường Sa Lớn for the archipelagos Hoàng Sa (Đà Nẵng) and Trường Sa (Khánh Hòa).",
-  "sizes": "centre 3000 m square, ≤ 350 kB gzipped (Đà Nẵng 5000 m, set in G0); seat 2000 m, ≤ 150 kB; island 3000 m, ≤ 120 kB.",
+  "sizes": "centre 3000 m square, ≤ 450 kB gzipped (Đà Nẵng 5000 m, set in G0); seat 2000 m, ≤ 250 kB; island 3000 m, ≤ 120 kB. Of their own: quang-ngai 550 kB and 35000 buildings, dn 800 kB and 70000 buildings.",
   "bounds": "[west, south, east, north] degrees of the scene square (equirectangular about the origin).",
   "fallback": "hcm, hn and dn are also served as web/data/game/<id>.json with the site (the same content)."
  },
  "sources": [
-  "etopo",
+  "game_cop_dem_30",
   "game_ghsl_height_100m",
+  "game_google_buildings",
+  "game_google_heights",
   "game_osm_islands",
   "geonames",
   "h3_ms_buildings",
@@ -40,8 +42,8 @@
    "island": 2,
    "seat": 29
   },
-  "bytes": 27220016,
-  "gz": 9599409
+  "bytes": 31439231,
+  "gz": 9439802
  },
  "cities": [
   {
@@ -56,10 +58,10 @@
    "lon": 105.0809782,
    "half_m": 1500,
    "bounds": [
-    105.06728,
-    9.99896,
-    105.09468,
-    10.02594
+    105.0673,
+    9.99889,
+    105.09466,
+    10.02602
    ],
    "map": {
     "x": 3702.5,
@@ -70,22 +72,24 @@
     925,
     1912
    ],
-   "bytes": 645718,
-   "gz": 237589,
+   "bytes": 524851,
+   "gz": 158303,
    "fallback": null,
    "counts": {
-    "buildings": 276,
-    "buildings_ms": 11090,
-    "roads": 560,
+    "buildings": 277,
+    "buildings_ms": 12495,
+    "roads": 561,
     "stations": 0,
     "markets": 6,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -100,10 +104,10 @@
    "lon": 106.1945119,
    "half_m": 1500,
    "bounds": [
-    106.18004,
-    21.25966,
-    106.20899,
-    21.28664
+    106.18006,
+    21.2596,
+    106.20897,
+    21.28669
    ],
    "map": {
     "x": 4307.3,
@@ -114,12 +118,12 @@
     1076,
     343
    ],
-   "bytes": 555720,
-   "gz": 201502,
+   "bytes": 482279,
+   "gz": 147190,
    "fallback": null,
    "counts": {
-    "buildings": 92,
-    "buildings_ms": 9221,
+    "buildings": 93,
+    "buildings_ms": 11124,
     "roads": 687,
     "stations": 1,
     "markets": 1,
@@ -127,9 +131,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -144,10 +150,10 @@
    "lon": 106.2578999,
    "half_m": 1500,
    "bounds": [
-    106.24328,
-    22.65213,
-    106.27252,
-    22.67911
+    106.2433,
+    22.65208,
+    106.2725,
+    22.67917
    ],
    "map": {
     "x": 4339.2,
@@ -158,22 +164,24 @@
     1084,
     150
    ],
-   "bytes": 96444,
-   "gz": 36798,
+   "bytes": 522156,
+   "gz": 143455,
    "fallback": null,
    "counts": {
-    "buildings": 390,
-    "buildings_ms": 836,
-    "roads": 454,
+    "buildings": 395,
+    "buildings_ms": 12977,
+    "roads": 452,
     "stations": 0,
     "markets": 4,
     "landmarks": 4
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -188,10 +196,10 @@
    "lon": 105.1524288,
    "half_m": 1500,
    "bounds": [
-    105.13876,
-    9.16342,
-    105.16609,
-    9.1904
+    105.13878,
+    9.16335,
+    105.16608,
+    9.19047
    ],
    "map": {
     "x": 3739.8,
@@ -202,22 +210,24 @@
     934,
     2028
    ],
-   "bytes": 822823,
-   "gz": 291769,
+   "bytes": 644196,
+   "gz": 188507,
    "fallback": null,
    "counts": {
-    "buildings": 95,
-    "buildings_ms": 15119,
-    "roads": 521,
+    "buildings": 100,
+    "buildings_ms": 17125,
+    "roads": 523,
     "stations": 0,
     "markets": 1,
     "landmarks": 0
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -232,10 +242,10 @@
    "lon": 105.7882994,
    "half_m": 1500,
    "bounds": [
-    105.7746,
-    10.02356,
-    105.802,
-    10.05054
+    105.77462,
+    10.02348,
+    105.80198,
+    10.05061
    ],
    "map": {
     "x": 4090.4,
@@ -246,12 +256,12 @@
     1022,
     1908
    ],
-   "bytes": 897225,
-   "gz": 302987,
+   "bytes": 702814,
+   "gz": 210865,
    "fallback": null,
    "counts": {
-    "buildings": 2277,
-    "buildings_ms": 14068,
+    "buildings": 2295,
+    "buildings_ms": 16318,
     "roads": 578,
     "stations": 0,
     "markets": 11,
@@ -259,9 +269,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -276,10 +288,10 @@
    "lon": 109.2237174,
    "half_m": 1500,
    "bounds": [
-    109.20983,
-    13.76299,
-    109.23761,
-    13.78997
+    109.20985,
+    13.76293,
+    109.23759,
+    13.79004
    ],
    "map": {
     "x": 5941.9,
@@ -290,22 +302,24 @@
     1485,
     1385
    ],
-   "bytes": 685688,
-   "gz": 240043,
+   "bytes": 511670,
+   "gz": 155546,
    "fallback": null,
    "counts": {
     "buildings": 152,
-    "buildings_ms": 11237,
-    "roads": 583,
+    "buildings_ms": 12061,
+    "roads": 584,
     "stations": 1,
     "markets": 5,
     "landmarks": 6
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -320,10 +334,10 @@
    "lon": 107.5954007,
    "half_m": 1500,
    "bounds": [
-    107.58133,
-    16.44837,
-    107.60947,
-    16.47535
+    107.58135,
+    16.4483,
+    107.60945,
+    16.47541
    ],
    "map": {
     "x": 5053.9,
@@ -334,22 +348,24 @@
     1263,
     1013
    ],
-   "bytes": 1007176,
-   "gz": 347567,
+   "bytes": 835563,
+   "gz": 252723,
    "fallback": null,
    "counts": {
-    "buildings": 2807,
-    "buildings_ms": 15686,
-    "roads": 683,
+    "buildings": 2896,
+    "buildings_ms": 18320,
+    "roads": 688,
     "stations": 0,
     "markets": 6,
     "landmarks": 17
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -364,10 +380,10 @@
    "lon": 105.8524622,
    "half_m": 1500,
    "bounds": [
-    105.83801,
-    21.01563,
-    105.86691,
-    21.04261
+    105.83803,
+    21.01557,
+    105.86689,
+    21.04267
    ],
    "map": {
     "x": 4129.91,
@@ -378,23 +394,25 @@
     1032,
     377
    ],
-   "bytes": 1050333,
-   "gz": 348736,
+   "bytes": 1263178,
+   "gz": 414427,
    "fallback": "data/game/hn.json",
    "counts": {
-    "buildings": 15833,
-    "buildings_ms": 3340,
-    "roads": 1668,
+    "buildings": 17145,
+    "buildings_ms": 7561,
+    "roads": 1666,
     "stations": 2,
     "markets": 7,
     "landmarks": 25
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "wikidata",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -409,10 +427,10 @@
    "lon": 105.9057654,
    "half_m": 1500,
    "bounds": [
-    105.89155,
-    18.32933,
-    105.91998,
-    18.35631
+    105.89157,
+    18.32927,
+    105.91996,
+    18.35637
    ],
    "map": {
     "x": 4156.9,
@@ -423,21 +441,24 @@
     1039,
     751
    ],
-   "bytes": 455846,
-   "gz": 163701,
+   "bytes": 720744,
+   "gz": 238166,
    "fallback": null,
    "counts": {
-    "buildings": 9063,
-    "buildings_ms": 0,
-    "roads": 642,
+    "buildings": 9075,
+    "buildings_ms": 6695,
+    "roads": 643,
     "stations": 0,
     "markets": 1,
     "landmarks": 0
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
-    "game_ghsl_height_100m"
+    "game_cop_dem_30",
+    "h3_ms_buildings",
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -452,10 +473,10 @@
    "lon": 106.0511922,
    "half_m": 1500,
    "bounds": [
-    106.03678,
-    20.63295,
-    106.06561,
-    20.65993
+    106.0368,
+    20.63289,
+    106.06559,
+    20.65998
    ],
    "map": {
     "x": 4233.1,
@@ -466,22 +487,24 @@
     1058,
     430
    ],
-   "bytes": 263525,
-   "gz": 94602,
+   "bytes": 404629,
+   "gz": 114656,
    "fallback": null,
    "counts": {
-    "buildings": 137,
-    "buildings_ms": 4728,
-    "roads": 320,
+    "buildings": 145,
+    "buildings_ms": 10585,
+    "roads": 323,
     "stations": 0,
     "markets": 0,
     "landmarks": 3
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -496,10 +519,10 @@
    "lon": 106.6835088,
    "half_m": 1500,
    "bounds": [
-    106.66907,
-    20.85126,
-    106.69795,
-    20.87824
+    106.66909,
+    20.8512,
+    106.69792,
+    20.8783
    ],
    "map": {
     "x": 4561.5,
@@ -510,12 +533,12 @@
     1140,
     400
    ],
-   "bytes": 730956,
-   "gz": 240799,
+   "bytes": 561568,
+   "gz": 164998,
    "fallback": null,
    "counts": {
-    "buildings": 664,
-    "buildings_ms": 11744,
+    "buildings": 663,
+    "buildings_ms": 13843,
     "roads": 348,
     "stations": 1,
     "markets": 4,
@@ -523,9 +546,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -540,10 +565,10 @@
    "lon": 109.1942452,
    "half_m": 1500,
    "bounds": [
-    109.18044,
-    12.23159,
-    109.20805,
-    12.25857
+    109.18046,
+    12.23152,
+    109.20803,
+    12.25864
    ],
    "map": {
     "x": 5939.1,
@@ -554,22 +579,24 @@
     1484,
     1598
    ],
-   "bytes": 611193,
-   "gz": 208098,
+   "bytes": 532903,
+   "gz": 162276,
    "fallback": null,
    "counts": {
-    "buildings": 1058,
-    "buildings_ms": 8584,
-    "roads": 629,
+    "buildings": 1066,
+    "buildings_ms": 11559,
+    "roads": 630,
     "stations": 1,
     "markets": 4,
-    "landmarks": 5
+    "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -584,10 +611,10 @@
    "lon": 103.4583084,
    "half_m": 1500,
    "bounds": [
-    103.44372,
-    22.38303,
-    103.4729,
-    22.41001
+    103.44374,
+    22.38298,
+    103.47288,
+    22.41007
    ],
    "map": {
     "x": 2896.7,
@@ -598,22 +625,24 @@
     724,
     185
    ],
-   "bytes": 168175,
-   "gz": 64340,
+   "bytes": 194349,
+   "gz": 59871,
    "fallback": null,
    "counts": {
     "buildings": 93,
-    "buildings_ms": 2927,
-    "roads": 280,
+    "buildings_ms": 3970,
+    "roads": 279,
     "stations": 0,
     "markets": 3,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -628,10 +657,10 @@
    "lon": 104.9113159,
    "half_m": 1500,
    "bounds": [
-    104.89679,
-    21.70947,
-    104.92584,
-    21.73645
+    104.89682,
+    21.70941,
+    104.92581,
+    21.73651
    ],
    "map": {
     "x": 3643.5,
@@ -642,21 +671,24 @@
     910,
     280
    ],
-   "bytes": 114242,
-   "gz": 44763,
+   "bytes": 492025,
+   "gz": 144696,
    "fallback": null,
    "counts": {
-    "buildings": 1790,
-    "buildings_ms": 0,
-    "roads": 310,
+    "buildings": 1791,
+    "buildings_ms": 10329,
+    "roads": 312,
     "stations": 0,
     "markets": 0,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
-    "game_ghsl_height_100m"
+    "game_cop_dem_30",
+    "h3_ms_buildings",
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -671,10 +703,10 @@
    "lon": 108.4419345,
    "half_m": 1500,
    "bounds": [
-    108.42815,
-    11.93291,
-    108.45572,
-    11.95989
+    108.42816,
+    11.93284,
+    108.45571,
+    11.95996
    ],
    "map": {
     "x": 5533.0,
@@ -685,22 +717,24 @@
     1383,
     1641
    ],
-   "bytes": 438445,
-   "gz": 157317,
+   "bytes": 497300,
+   "gz": 156722,
    "fallback": null,
    "counts": {
-    "buildings": 1034,
-    "buildings_ms": 5020,
-    "roads": 479,
+    "buildings": 1041,
+    "buildings_ms": 9423,
+    "roads": 476,
     "stations": 0,
     "markets": 2,
     "landmarks": 8
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -715,10 +749,10 @@
    "lon": 106.7611021,
    "half_m": 1500,
    "bounds": [
-    106.74657,
-    21.83924,
-    106.77564,
-    21.86622
+    106.74659,
+    21.83918,
+    106.77561,
+    21.86627
    ],
    "map": {
     "x": 4599.8,
@@ -729,22 +763,24 @@
     1149,
     263
    ],
-   "bytes": 443803,
-   "gz": 158011,
+   "bytes": 585147,
+   "gz": 171376,
    "fallback": null,
    "counts": {
-    "buildings": 343,
-    "buildings_ms": 7419,
-    "roads": 652,
+    "buildings": 347,
+    "buildings_ms": 14089,
+    "roads": 650,
     "stations": 1,
     "markets": 1,
     "landmarks": 1
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -759,10 +795,10 @@
    "lon": 105.6923777,
    "half_m": 1500,
    "bounds": [
-    105.67814,
-    18.65985,
-    105.70662,
-    18.68683
+    105.67816,
+    18.65979,
+    105.7066,
+    18.68689
    ],
    "map": {
     "x": 4044.9,
@@ -773,21 +809,24 @@
     1011,
     705
    ],
-   "bytes": 58481,
-   "gz": 23106,
+   "bytes": 1090421,
+   "gz": 282813,
    "fallback": null,
    "counts": {
-    "buildings": 219,
-    "buildings_ms": 0,
-    "roads": 1156,
+    "buildings": 220,
+    "buildings_ms": 28829,
+    "roads": 1167,
     "stations": 0,
     "markets": 0,
     "landmarks": 0
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
-    "game_ghsl_height_100m"
+    "game_cop_dem_30",
+    "h3_ms_buildings",
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -802,10 +841,10 @@
    "lon": 105.9796928,
    "half_m": 1500,
    "bounds": [
-    105.96531,
-    20.24458,
-    105.99407,
-    20.27156
+    105.96534,
+    20.24452,
+    105.99405,
+    20.27162
    ],
    "map": {
     "x": 4195.9,
@@ -816,12 +855,12 @@
     1048,
     484
    ],
-   "bytes": 736353,
-   "gz": 249908,
+   "bytes": 600702,
+   "gz": 170892,
    "fallback": null,
    "counts": {
-    "buildings": 126,
-    "buildings_ms": 12819,
+    "buildings": 129,
+    "buildings_ms": 15957,
     "roads": 743,
     "stations": 0,
     "markets": 2,
@@ -829,9 +868,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -846,10 +887,10 @@
    "lon": 105.401991,
    "half_m": 1500,
    "bounds": [
-    105.38751,
-    21.30933,
-    105.41647,
-    21.33631
+    105.38753,
+    21.30927,
+    105.41645,
+    21.33637
    ],
    "map": {
     "x": 3896.6,
@@ -860,21 +901,24 @@
     974,
     336
    ],
-   "bytes": 64374,
-   "gz": 25987,
+   "bytes": 767719,
+   "gz": 207222,
    "fallback": null,
    "counts": {
-    "buildings": 190,
-    "buildings_ms": 0,
-    "roads": 947,
+    "buildings": 192,
+    "buildings_ms": 19257,
+    "roads": 931,
     "stations": 0,
     "markets": 1,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
-    "game_ghsl_height_100m"
+    "game_cop_dem_30",
+    "h3_ms_buildings",
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -889,10 +933,10 @@
    "lon": 108.7922311,
    "half_m": 1500,
    "bounds": [
-    108.77826,
-    15.10707,
-    108.8062,
-    15.13405
+    108.77828,
+    15.107,
+    108.80619,
+    15.13412
    ],
    "map": {
     "x": 5699.6,
@@ -903,12 +947,12 @@
     1424,
     1198
    ],
-   "bytes": 1020577,
-   "gz": 348267,
+   "bytes": 1532028,
+   "gz": 513344,
    "fallback": null,
    "counts": {
-    "buildings": 19098,
-    "buildings_ms": 2199,
+    "buildings": 25776,
+    "buildings_ms": 7238,
     "roads": 883,
     "stations": 1,
     "markets": 2,
@@ -916,9 +960,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -933,10 +979,10 @@
    "lon": 107.0732734,
    "half_m": 1500,
    "bounds": [
-    107.05883,
-    20.93695,
-    107.08772,
-    20.96393
+    107.05885,
+    20.93689,
+    107.0877,
+    20.96399
    ],
    "map": {
     "x": 4763.7,
@@ -947,22 +993,24 @@
     1190,
     388
    ],
-   "bytes": 304912,
-   "gz": 109134,
+   "bytes": 305445,
+   "gz": 94424,
    "fallback": null,
    "counts": {
-    "buildings": 190,
-    "buildings_ms": 5416,
-    "roads": 488,
+    "buildings": 191,
+    "buildings_ms": 7215,
+    "roads": 490,
     "stations": 0,
     "markets": 0,
     "landmarks": 1
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -977,10 +1025,10 @@
    "lon": 106.622204,
    "half_m": 1500,
    "bounds": [
-    106.60806,
-    17.4554,
-    106.63635,
-    17.48238
+    106.60808,
+    17.45534,
+    106.63633,
+    17.48245
    ],
    "map": {
     "x": 4535.3,
@@ -991,22 +1039,24 @@
     1133,
     873
    ],
-   "bytes": 422140,
-   "gz": 149298,
+   "bytes": 417998,
+   "gz": 126081,
    "fallback": null,
    "counts": {
     "buildings": 188,
-    "buildings_ms": 7194,
-    "roads": 699,
+    "buildings_ms": 9621,
+    "roads": 700,
     "stations": 0,
     "markets": 4,
     "landmarks": 10
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1021,10 +1071,10 @@
    "lon": 103.9188741,
    "half_m": 1500,
    "bounds": [
-    103.90439,
-    21.31215,
-    103.93336,
-    21.33913
+    103.90442,
+    21.31209,
+    103.93333,
+    21.33919
    ],
    "map": {
     "x": 3128.1,
@@ -1035,21 +1085,24 @@
     782,
     335
    ],
-   "bytes": 30838,
-   "gz": 12735,
+   "bytes": 476072,
+   "gz": 126400,
    "fallback": null,
    "counts": {
-    "buildings": 42,
-    "buildings_ms": 0,
-    "roads": 408,
+    "buildings": 44,
+    "buildings_ms": 12485,
+    "roads": 409,
     "stations": 0,
     "markets": 0,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
-    "game_ghsl_height_100m"
+    "game_cop_dem_30",
+    "h3_ms_buildings",
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1064,10 +1117,10 @@
    "lon": 106.6979748,
    "half_m": 1500,
    "bounds": [
-    106.68424,
-    10.75905,
-    106.71171,
-    10.78603
+    106.68426,
+    10.75898,
+    106.71169,
+    10.7861
    ],
    "map": {
     "x": 4587.83,
@@ -1078,23 +1131,25 @@
     1146,
     1806
    ],
-   "bytes": 525651,
-   "gz": 191084,
+   "bytes": 828032,
+   "gz": 253134,
    "fallback": "data/game/hcm.json",
    "counts": {
-    "buildings": 4021,
-    "buildings_ms": 3528,
-    "roads": 1402,
+    "buildings": 4047,
+    "buildings_ms": 14055,
+    "roads": 1372,
     "stations": 3,
     "markets": 10,
     "landmarks": 25
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "wikidata",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1109,10 +1164,10 @@
    "lon": 105.7666232,
    "half_m": 1500,
    "bounds": [
-    105.75229,
-    19.78643,
-    105.78096,
-    19.81341
+    105.75231,
+    19.78637,
+    105.78094,
+    19.81347
    ],
    "map": {
     "x": 4084.6,
@@ -1123,22 +1178,24 @@
     1021,
     548
    ],
-   "bytes": 674976,
-   "gz": 230019,
+   "bytes": 603992,
+   "gz": 174533,
    "fallback": null,
    "counts": {
-    "buildings": 97,
-    "buildings_ms": 11524,
-    "roads": 851,
+    "buildings": 96,
+    "buildings_ms": 15171,
+    "roads": 847,
     "stations": 1,
     "markets": 0,
     "landmarks": 1
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1153,10 +1210,10 @@
    "lon": 105.8481432,
    "half_m": 1500,
    "bounds": [
-    105.83364,
-    21.5808,
-    105.86265,
-    21.60778
+    105.83366,
+    21.58074,
+    105.86263,
+    21.60783
    ],
    "map": {
     "x": 4127.9,
@@ -1167,21 +1224,24 @@
     1031,
     299
    ],
-   "bytes": 40754,
-   "gz": 17288,
+   "bytes": 582885,
+   "gz": 160406,
    "fallback": null,
    "counts": {
     "buildings": 98,
-    "buildings_ms": 0,
-    "roads": 609,
+    "buildings_ms": 14287,
+    "roads": 610,
     "stations": 0,
     "markets": 2,
     "landmarks": 1
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
-    "game_ghsl_height_100m"
+    "game_cop_dem_30",
+    "h3_ms_buildings",
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1196,10 +1256,10 @@
    "lon": 105.2143216,
    "half_m": 1500,
    "bounds": [
-    105.19979,
-    21.81015,
-    105.22885,
-    21.83713
+    105.19981,
+    21.8101,
+    105.22883,
+    21.83719
    ],
    "map": {
     "x": 3800.4,
@@ -1210,22 +1270,24 @@
     950,
     267
    ],
-   "bytes": 464583,
-   "gz": 164407,
+   "bytes": 430649,
+   "gz": 128971,
    "fallback": null,
    "counts": {
     "buildings": 70,
-    "buildings_ms": 8230,
-    "roads": 422,
+    "buildings_ms": 10931,
+    "roads": 423,
     "stations": 0,
     "markets": 1,
     "landmarks": 5
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1240,10 +1302,10 @@
    "lon": 106.4137494,
    "half_m": 1500,
    "bounds": [
-    106.40003,
-    10.52241,
-    106.42747,
-    10.54939
+    106.40005,
+    10.52234,
+    106.42745,
+    10.54946
    ],
    "map": {
     "x": 4432.8,
@@ -1254,12 +1316,12 @@
     1108,
     1839
    ],
-   "bytes": 831164,
-   "gz": 296789,
+   "bytes": 670367,
+   "gz": 193422,
    "fallback": null,
    "counts": {
-    "buildings": 72,
-    "buildings_ms": 15544,
+    "buildings": 75,
+    "buildings_ms": 18540,
     "roads": 524,
     "stations": 0,
     "markets": 4,
@@ -1267,9 +1329,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1284,10 +1348,10 @@
    "lon": 105.9722855,
    "half_m": 1500,
    "bounds": [
-    105.95858,
-    10.24016,
-    105.98599,
-    10.26713
+    105.95859,
+    10.24008,
+    105.98598,
+    10.26721
    ],
    "map": {
     "x": 4191.3,
@@ -1298,22 +1362,24 @@
     1047,
     1878
    ],
-   "bytes": 637115,
-   "gz": 224769,
+   "bytes": 522835,
+   "gz": 156193,
    "fallback": null,
    "counts": {
     "buildings": 237,
-    "buildings_ms": 11023,
-    "roads": 511,
+    "buildings_ms": 13034,
+    "roads": 514,
     "stations": 0,
     "markets": 4,
     "landmarks": 4
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1328,10 +1394,10 @@
    "lon": 103.023021,
    "half_m": 1500,
    "bounds": [
-    103.00853,
-    21.37258,
-    103.03751,
-    21.39956
+    103.00856,
+    21.37252,
+    103.03749,
+    21.39961
    ],
    "map": {
     "x": 2664.4,
@@ -1342,22 +1408,24 @@
     666,
     325
    ],
-   "bytes": 417813,
-   "gz": 150188,
+   "bytes": 441296,
+   "gz": 133577,
    "fallback": null,
    "counts": {
-    "buildings": 165,
-    "buildings_ms": 7057,
-    "roads": 540,
+    "buildings": 167,
+    "buildings_ms": 10348,
+    "roads": 537,
     "stations": 0,
     "markets": 1,
-    "landmarks": 8
+    "landmarks": 7
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1372,10 +1440,10 @@
    "lon": 108.2272151,
    "half_m": 2500,
    "bounds": [
-    108.20382,
-    16.03867,
-    108.25061,
-    16.08364
+    108.20385,
+    16.03856,
+    108.25058,
+    16.08375
    ],
    "map": {
     "x": 5391.87,
@@ -1386,12 +1454,12 @@
     1347,
     1068
    ],
-   "bytes": 1039363,
-   "gz": 346758,
+   "bytes": 2383536,
+   "gz": 688490,
    "fallback": "data/game/dn.json",
    "counts": {
-    "buildings": 3338,
-    "buildings_ms": 15033,
+    "buildings": 7608,
+    "buildings_ms": 55209,
     "roads": 2704,
     "stations": 1,
     "markets": 22,
@@ -1399,10 +1467,12 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "wikidata",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1417,10 +1487,10 @@
    "lon": 108.0377076,
    "half_m": 1500,
    "bounds": [
-    108.02388,
-    12.65398,
-    108.05153,
-    12.68096
+    108.0239,
+    12.65391,
+    108.05152,
+    12.68103
    ],
    "map": {
     "x": 5309.5,
@@ -1431,22 +1501,24 @@
     1327,
     1541
    ],
-   "bytes": 884727,
-   "gz": 297502,
+   "bytes": 652009,
+   "gz": 187895,
    "fallback": null,
    "counts": {
-    "buildings": 264,
-    "buildings_ms": 15666,
-    "roads": 706,
+    "buildings": 269,
+    "buildings_ms": 17101,
+    "roads": 711,
     "stations": 0,
     "markets": 3,
     "landmarks": 5
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1461,10 +1533,10 @@
    "lon": 106.8243529,
    "half_m": 1500,
    "bounds": [
-    106.81061,
-    10.93129,
-    106.83809,
-    10.95827
+    106.81063,
+    10.93122,
+    106.83808,
+    10.95834
    ],
    "map": {
     "x": 4656.5,
@@ -1475,22 +1547,24 @@
     1164,
     1782
    ],
-   "bytes": 865978,
-   "gz": 304842,
+   "bytes": 723304,
+   "gz": 219943,
    "fallback": null,
    "counts": {
-    "buildings": 688,
-    "buildings_ms": 14179,
-    "roads": 1002,
+    "buildings": 693,
+    "buildings_ms": 16188,
+    "roads": 1012,
     "stations": 1,
     "markets": 2,
     "landmarks": 1
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1505,10 +1579,10 @@
    "lon": 106.3598762,
    "half_m": 1500,
    "bounds": [
-    106.34616,
-    10.34663,
-    106.37359,
-    10.37361
+    106.34618,
+    10.34656,
+    106.37357,
+    10.37368
    ],
    "map": {
     "x": 4403.5,
@@ -1519,12 +1593,12 @@
     1100,
     1864
    ],
-   "bytes": 1027820,
-   "gz": 347314,
+   "bytes": 785023,
+   "gz": 222618,
    "fallback": null,
    "counts": {
-    "buildings": 234,
-    "buildings_ms": 19692,
+    "buildings": 238,
+    "buildings_ms": 21800,
     "roads": 663,
     "stations": 0,
     "markets": 4,
@@ -1532,9 +1606,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1549,10 +1625,10 @@
    "lon": 111.9199593,
    "half_m": 1500,
    "bounds": [
-    111.90631,
-    8.63118,
-    111.9336,
-    8.65816
+    111.90633,
+    8.63111,
+    111.93359,
+    8.65824
    ],
    "map": {
     "x": 7474.0,
@@ -1563,20 +1639,20 @@
     1868,
     2090
    ],
-   "bytes": 14032,
-   "gz": 6256,
+   "bytes": 16822,
+   "gz": 6722,
    "fallback": null,
    "counts": {
     "buildings": 110,
     "buildings_ms": 0,
-    "roads": 2,
+    "roads": 0,
     "stations": 0,
     "markets": 0,
     "landmarks": 4
    },
    "sources": [
     "game_osm_islands",
-    "etopo",
+    "game_cop_dem_30",
     "wikidata",
     "game_ghsl_height_100m"
    ]
@@ -1593,10 +1669,10 @@
    "lon": 111.6068905,
    "half_m": 1500,
    "bounds": [
-    111.59282,
-    16.5237,
-    111.62096,
-    16.55068
+    111.59284,
+    16.52364,
+    111.62094,
+    16.55075
    ],
    "map": {
     "x": 7183.2,
@@ -1607,8 +1683,8 @@
     1795,
     993
    ],
-   "bytes": 10351,
-   "gz": 4659,
+   "bytes": 14350,
+   "gz": 5631,
    "fallback": null,
    "counts": {
     "buildings": 47,
@@ -1620,7 +1696,7 @@
    },
    "sources": [
     "game_osm_islands",
-    "etopo",
+    "game_cop_dem_30",
     "wikidata",
     "game_ghsl_height_100m"
    ]
@@ -1637,10 +1713,10 @@
    "lon": 105.4351775,
    "half_m": 1000,
    "bounds": [
-    105.42603,
-    10.37732,
-    105.44432,
-    10.39531
+    105.42605,
+    10.37728,
+    105.44431,
+    10.39536
    ],
    "map": {
     "x": 3897.3,
@@ -1651,22 +1727,24 @@
     974,
     1860
    ],
-   "bytes": 292872,
-   "gz": 105624,
+   "bytes": 258684,
+   "gz": 88134,
    "fallback": null,
    "counts": {
     "buildings": 1862,
-    "buildings_ms": 3210,
-    "roads": 247,
+    "buildings_ms": 3520,
+    "roads": 248,
     "stations": 0,
     "markets": 1,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1681,10 +1759,10 @@
    "lon": 106.076404,
    "half_m": 1000,
    "bounds": [
-    106.06676,
-    21.17714,
-    106.08605,
-    21.19513
+    106.06677,
+    21.1771,
+    106.08603,
+    21.19516
    ],
    "map": {
     "x": 4246.1,
@@ -1695,21 +1773,24 @@
     1061,
     355
    ],
-   "bytes": 209722,
-   "gz": 72068,
+   "bytes": 359002,
+   "gz": 117351,
    "fallback": null,
    "counts": {
-    "buildings": 3885,
-    "buildings_ms": 0,
-    "roads": 397,
+    "buildings": 3894,
+    "buildings_ms": 3446,
+    "roads": 384,
     "stations": 1,
     "markets": 3,
     "landmarks": 3
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
-    "game_ghsl_height_100m"
+    "game_cop_dem_30",
+    "h3_ms_buildings",
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1724,10 +1805,10 @@
    "lon": 105.7278198,
    "half_m": 1000,
    "bounds": [
-    105.71871,
-    9.2851,
-    105.73693,
-    9.30308
+    105.71872,
+    9.28505,
+    105.73692,
+    9.30313
    ],
    "map": {
     "x": 4056.7,
@@ -1738,22 +1819,24 @@
     1014,
     2011
    ],
-   "bytes": 321366,
-   "gz": 118795,
+   "bytes": 280370,
+   "gz": 86405,
    "fallback": null,
    "counts": {
-    "buildings": 154,
-    "buildings_ms": 5354,
-    "roads": 338,
+    "buildings": 157,
+    "buildings_ms": 6394,
+    "roads": 340,
     "stations": 0,
     "markets": 3,
     "landmarks": 0
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1768,10 +1851,10 @@
    "lon": 105.9720092,
    "half_m": 1000,
    "bounds": [
-    105.96289,
-    9.59095,
-    105.98113,
-    9.60894
+    105.9629,
+    9.5909,
+    105.98112,
+    9.60899
    ],
    "map": {
     "x": 4191.1,
@@ -1782,22 +1865,24 @@
     1047,
     1969
    ],
-   "bytes": 341876,
-   "gz": 126292,
+   "bytes": 285815,
+   "gz": 86617,
    "fallback": null,
    "counts": {
-    "buildings": 114,
-    "buildings_ms": 6003,
-    "roads": 256,
+    "buildings": 115,
+    "buildings_ms": 7032,
+    "roads": 255,
     "stations": 0,
     "markets": 2,
     "landmarks": 0
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1812,10 +1897,10 @@
    "lon": 105.4701588,
    "half_m": 1000,
    "bounds": [
-    105.46103,
-    9.77541,
-    105.47928,
-    9.7934
+    105.46104,
+    9.77536,
+    105.47927,
+    9.79345
    ],
    "map": {
     "x": 3915.6,
@@ -1826,22 +1911,24 @@
     978,
     1943
    ],
-   "bytes": 207436,
-   "gz": 76473,
+   "bytes": 176271,
+   "gz": 54720,
    "fallback": null,
    "counts": {
-    "buildings": 1,
-    "buildings_ms": 3855,
-    "roads": 142,
+    "buildings": 2,
+    "buildings_ms": 4493,
+    "roads": 143,
     "stations": 0,
     "markets": 0,
     "landmarks": 0
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1856,10 +1943,10 @@
    "lon": 108.000077,
    "half_m": 1000,
    "bounds": [
-    107.99081,
-    13.97432,
-    108.00934,
-    13.99231
+    107.99082,
+    13.97428,
+    108.00933,
+    13.99236
    ],
    "map": {
     "x": 5282.1,
@@ -1870,12 +1957,12 @@
     1320,
     1358
    ],
-   "bytes": 358791,
-   "gz": 128256,
+   "bytes": 290870,
+   "gz": 89466,
    "fallback": null,
    "counts": {
-    "buildings": 41,
-    "buildings_ms": 5946,
+    "buildings": 42,
+    "buildings_ms": 6630,
     "roads": 387,
     "stations": 0,
     "markets": 1,
@@ -1883,9 +1970,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1900,10 +1989,10 @@
    "lon": 106.3400862,
    "half_m": 1000,
    "bounds": [
-    106.33049,
-    20.44109,
-    106.34968,
-    20.45908
+    106.3305,
+    20.44105,
+    106.34967,
+    20.45912
    ],
    "map": {
     "x": 4383.5,
@@ -1914,22 +2003,24 @@
     1095,
     458
    ],
-   "bytes": 223237,
-   "gz": 84363,
+   "bytes": 282808,
+   "gz": 84812,
    "fallback": null,
    "counts": {
-    "buildings": 57,
-    "buildings_ms": 3110,
-    "roads": 339,
+    "buildings": 58,
+    "buildings_ms": 6383,
+    "roads": 341,
     "stations": 0,
     "markets": 1,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1944,10 +2035,10 @@
    "lon": 106.3330468,
    "half_m": 1000,
    "bounds": [
-    106.32342,
-    20.93208,
-    106.34268,
-    20.95007
+    106.32343,
+    20.93205,
+    106.34266,
+    20.95011
    ],
    "map": {
     "x": 4379.4,
@@ -1958,22 +2049,24 @@
     1094,
     389
    ],
-   "bytes": 349804,
-   "gz": 123384,
+   "bytes": 369336,
+   "gz": 109897,
    "fallback": null,
    "counts": {
-    "buildings": 809,
-    "buildings_ms": 4998,
-    "roads": 330,
+    "buildings": 815,
+    "buildings_ms": 8001,
+    "roads": 332,
     "stations": 1,
     "markets": 2,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -1988,10 +2081,10 @@
    "lon": 108.9886185,
    "half_m": 1000,
    "bounds": [
-    108.97944,
-    11.55526,
-    108.9978,
-    11.57325
+    108.97945,
+    11.55522,
+    108.99779,
+    11.5733
    ],
    "map": {
     "x": 5833.0,
@@ -2002,12 +2095,12 @@
     1458,
     1693
    ],
-   "bytes": 372466,
-   "gz": 134709,
+   "bytes": 338473,
+   "gz": 101050,
    "fallback": null,
    "counts": {
-    "buildings": 265,
-    "buildings_ms": 7026,
+    "buildings": 266,
+    "buildings_ms": 8760,
     "roads": 347,
     "stations": 0,
     "markets": 2,
@@ -2015,9 +2108,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2032,10 +2127,10 @@
    "lon": 103.9706692,
    "half_m": 1000,
    "bounds": [
-    103.96094,
-    22.4766,
-    103.9804,
-    22.49459
+    103.96095,
+    22.47657,
+    103.98039,
+    22.49463
    ],
    "map": {
     "x": 3161.2,
@@ -2046,22 +2141,24 @@
     790,
     174
    ],
-   "bytes": 218587,
-   "gz": 82079,
+   "bytes": 217980,
+   "gz": 71555,
    "fallback": null,
    "counts": {
-    "buildings": 904,
-    "buildings_ms": 3171,
-    "roads": 214,
+    "buildings": 906,
+    "buildings_ms": 4069,
+    "roads": 215,
     "stations": 1,
     "markets": 1,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2076,10 +2173,10 @@
    "lon": 107.6907728,
    "half_m": 1000,
    "bounds": [
-    107.68158,
-    11.99533,
-    107.69997,
-    12.01331
+    107.68159,
+    11.99528,
+    107.69996,
+    12.01336
    ],
    "map": {
     "x": 5124.7,
@@ -2090,12 +2187,12 @@
     1281,
     1634
    ],
-   "bytes": 154833,
-   "gz": 58441,
+   "bytes": 148688,
+   "gz": 49514,
    "fallback": null,
    "counts": {
-    "buildings": 122,
-    "buildings_ms": 2587,
+    "buildings": 123,
+    "buildings_ms": 3077,
     "roads": 158,
     "stations": 0,
     "markets": 1,
@@ -2103,9 +2200,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2120,10 +2219,10 @@
    "lon": 108.1020957,
    "half_m": 1000,
    "bounds": [
-    108.09294,
-    10.91997,
-    108.11126,
-    10.93796
+    108.09295,
+    10.91992,
+    108.11124,
+    10.938
    ],
    "map": {
     "x": 5354.1,
@@ -2134,22 +2233,24 @@
     1338,
     1783
    ],
-   "bytes": 419771,
-   "gz": 151357,
+   "bytes": 401026,
+   "gz": 120744,
    "fallback": null,
    "counts": {
-    "buildings": 320,
-    "buildings_ms": 7014,
-    "roads": 360,
+    "buildings": 345,
+    "buildings_ms": 9529,
+    "roads": 363,
     "stations": 0,
     "markets": 3,
     "landmarks": 13
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2164,10 +2265,10 @@
    "lon": 106.1773475,
    "half_m": 1000,
    "bounds": [
-    106.16775,
-    20.42492,
-    106.18694,
-    20.44291
+    106.16777,
+    20.42488,
+    106.18693,
+    20.44295
    ],
    "map": {
     "x": 4298.8,
@@ -2178,22 +2279,24 @@
     1074,
     460
    ],
-   "bytes": 393209,
-   "gz": 143711,
+   "bytes": 360924,
+   "gz": 109465,
    "fallback": null,
    "counts": {
     "buildings": 146,
-    "buildings_ms": 5980,
+    "buildings_ms": 8336,
     "roads": 274,
     "stations": 0,
     "markets": 3,
-    "landmarks": 1
+    "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2208,10 +2311,10 @@
    "lon": 105.9121966,
    "half_m": 1000,
    "bounds": [
-    105.90259,
-    20.53623,
-    105.9218,
-    20.55422
+    105.90261,
+    20.53619,
+    105.92179,
+    20.55425
    ],
    "map": {
     "x": 4160.8,
@@ -2222,22 +2325,24 @@
     1040,
     444
    ],
-   "bytes": 333537,
-   "gz": 118426,
+   "bytes": 259062,
+   "gz": 79260,
    "fallback": null,
    "counts": {
-    "buildings": 147,
-    "buildings_ms": 6183,
-    "roads": 349,
+    "buildings": 151,
+    "buildings_ms": 6258,
+    "roads": 347,
     "stations": 1,
     "markets": 2,
     "landmarks": 1
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2252,10 +2357,10 @@
    "lon": 105.3375207,
    "half_m": 1000,
    "bounds": [
-    105.3279,
-    20.80817,
-    105.34714,
-    20.82615
+    105.32791,
+    20.80813,
+    105.34713,
+    20.82619
    ],
    "map": {
     "x": 3862.3,
@@ -2266,22 +2371,24 @@
     965,
     407
    ],
-   "bytes": 85757,
-   "gz": 35108,
+   "bytes": 152444,
+   "gz": 49322,
    "fallback": null,
    "counts": {
-    "buildings": 197,
-    "buildings_ms": 1178,
-    "roads": 157,
+    "buildings": 198,
+    "buildings_ms": 3189,
+    "roads": 155,
     "stations": 0,
     "markets": 1,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2296,10 +2403,10 @@
    "lon": 105.6048421,
    "half_m": 1000,
    "bounds": [
-    105.59519,
-    21.29988,
-    105.6145,
-    21.31787
+    105.5952,
+    21.29984,
+    105.61448,
+    21.3179
    ],
    "map": {
     "x": 4001.7,
@@ -2310,12 +2417,12 @@
     1000,
     338
    ],
-   "bytes": 229364,
-   "gz": 85702,
+   "bytes": 222655,
+   "gz": 71130,
    "fallback": null,
    "counts": {
-    "buildings": 50,
-    "buildings_ms": 3845,
+    "buildings": 49,
+    "buildings_ms": 4703,
     "roads": 328,
     "stations": 1,
     "markets": 1,
@@ -2323,9 +2430,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2340,10 +2449,10 @@
    "lon": 108.0075005,
    "half_m": 1000,
    "bounds": [
-    107.99822,
-    14.34555,
-    108.01678,
-    14.36354
+    107.99823,
+    14.34551,
+    108.01677,
+    14.36359
    ],
    "map": {
     "x": 5284.1,
@@ -2354,22 +2463,24 @@
     1321,
     1306
    ],
-   "bytes": 431220,
-   "gz": 145019,
+   "bytes": 378328,
+   "gz": 112074,
    "fallback": null,
    "counts": {
-    "buildings": 1452,
-    "buildings_ms": 6708,
-    "roads": 294,
+    "buildings": 1465,
+    "buildings_ms": 8150,
+    "roads": 297,
     "stations": 0,
     "markets": 2,
     "landmarks": 3
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2384,10 +2495,10 @@
    "lon": 107.1003372,
    "half_m": 1000,
    "bounds": [
-    107.09094,
-    16.8073,
-    107.10973,
-    16.82529
+    107.09096,
+    16.80726,
+    107.10972,
+    16.82533
    ],
    "map": {
     "x": 4789.9,
@@ -2398,22 +2509,24 @@
     1197,
     964
    ],
-   "bytes": 417212,
-   "gz": 151342,
+   "bytes": 402794,
+   "gz": 118998,
    "fallback": null,
    "counts": {
-    "buildings": 40,
-    "buildings_ms": 7865,
-    "roads": 400,
+    "buildings": 53,
+    "buildings_ms": 10525,
+    "roads": 398,
     "stations": 0,
     "markets": 1,
     "landmarks": 3
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2428,10 +2541,10 @@
    "lon": 107.1685613,
    "half_m": 1000,
    "bounds": [
-    107.15942,
-    10.48719,
-    107.17771,
-    10.50517
+    107.15943,
+    10.48714,
+    107.1777,
+    10.50522
    ],
    "map": {
     "x": 4845.8,
@@ -2442,22 +2555,24 @@
     1211,
     1844
    ],
-   "bytes": 285483,
-   "gz": 108285,
+   "bytes": 298091,
+   "gz": 91895,
    "fallback": null,
    "counts": {
-    "buildings": 265,
-    "buildings_ms": 5049,
-    "roads": 336,
+    "buildings": 273,
+    "buildings_ms": 6635,
+    "roads": 337,
     "stations": 0,
     "markets": 3,
-    "landmarks": 4
+    "landmarks": 3
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2472,10 +2587,10 @@
    "lon": 106.6519087,
    "half_m": 1000,
    "bounds": [
-    106.64275,
-    10.97146,
-    106.66107,
-    10.98944
+    106.64276,
+    10.97141,
+    106.66106,
+    10.98949
    ],
    "map": {
     "x": 4562.3,
@@ -2486,22 +2601,24 @@
     1140,
     1777
    ],
-   "bytes": 428049,
-   "gz": 151778,
+   "bytes": 376992,
+   "gz": 111886,
    "fallback": null,
    "counts": {
-    "buildings": 45,
-    "buildings_ms": 8591,
-    "roads": 409,
+    "buildings": 47,
+    "buildings_ms": 9429,
+    "roads": 411,
     "stations": 0,
     "markets": 2,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2516,10 +2633,10 @@
    "lon": 105.8347258,
    "half_m": 1000,
    "bounds": [
-    105.82502,
-    22.13793,
-    105.84444,
-    22.15592
+    105.82503,
+    22.13789,
+    105.84442,
+    22.15596
    ],
    "map": {
     "x": 4121.2,
@@ -2530,12 +2647,12 @@
     1030,
     222
    ],
-   "bytes": 176986,
-   "gz": 65950,
+   "bytes": 182611,
+   "gz": 57210,
    "fallback": null,
    "counts": {
-    "buildings": 46,
-    "buildings_ms": 3160,
+    "buildings": 48,
+    "buildings_ms": 4234,
     "roads": 219,
     "stations": 0,
     "markets": 2,
@@ -2543,9 +2660,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2560,10 +2679,10 @@
    "lon": 104.9834978,
    "half_m": 1000,
    "bounds": [
-    104.97374,
-    22.81436,
-    104.99325,
-    22.83234
+    104.97376,
+    22.81432,
+    104.99324,
+    22.83238
    ],
    "map": {
     "x": 3683.8,
@@ -2574,21 +2693,24 @@
     920,
     128
    ],
-   "bytes": 24757,
-   "gz": 10926,
+   "bytes": 324940,
+   "gz": 89589,
    "fallback": null,
    "counts": {
-    "buildings": 133,
-    "buildings_ms": 0,
-    "roads": 220,
+    "buildings": 134,
+    "buildings_ms": 8318,
+    "roads": 221,
     "stations": 0,
     "markets": 3,
     "landmarks": 5
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
-    "game_ghsl_height_100m"
+    "game_cop_dem_30",
+    "h3_ms_buildings",
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2603,10 +2725,10 @@
    "lon": 106.0982126,
    "half_m": 1000,
    "bounds": [
-    106.08904,
-    11.30098,
-    106.10738,
-    11.31896
+    106.08905,
+    11.30093,
+    106.10737,
+    11.31901
    ],
    "map": {
     "x": 4260.0,
@@ -2617,22 +2739,24 @@
     1065,
     1732
    ],
-   "bytes": 278582,
-   "gz": 105001,
+   "bytes": 252354,
+   "gz": 79594,
    "fallback": null,
    "counts": {
-    "buildings": 156,
-    "buildings_ms": 4775,
-    "roads": 251,
+    "buildings": 159,
+    "buildings_ms": 5761,
+    "roads": 252,
     "stations": 0,
     "markets": 0,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2647,10 +2771,10 @@
    "lon": 106.3759161,
    "half_m": 1000,
    "bounds": [
-    106.36678,
-    10.23243,
-    106.38505,
-    10.25042
+    106.36679,
+    10.23239,
+    106.38504,
+    10.25047
    ],
    "map": {
     "x": 4412.4,
@@ -2661,22 +2785,24 @@
     1103,
     1880
    ],
-   "bytes": 398478,
-   "gz": 139559,
+   "bytes": 330728,
+   "gz": 96911,
    "fallback": null,
    "counts": {
     "buildings": 58,
-    "buildings_ms": 7498,
-    "roads": 396,
+    "buildings_ms": 8544,
+    "roads": 399,
     "stations": 0,
     "markets": 4,
     "landmarks": 5
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2691,10 +2817,10 @@
    "lon": 106.3422019,
    "half_m": 1000,
    "bounds": [
-    106.33307,
-    9.93816,
-    106.35133,
-    9.95615
+    106.33308,
+    9.93811,
+    106.35132,
+    9.9562
    ],
    "map": {
     "x": 4394.2,
@@ -2705,22 +2831,24 @@
     1098,
     1921
    ],
-   "bytes": 285239,
-   "gz": 99914,
+   "bytes": 226580,
+   "gz": 66775,
    "fallback": null,
    "counts": {
     "buildings": 1,
-    "buildings_ms": 5394,
-    "roads": 170,
+    "buildings_ms": 6055,
+    "roads": 172,
     "stations": 0,
     "markets": 0,
     "landmarks": 0
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2735,10 +2863,10 @@
    "lon": 108.4741137,
    "half_m": 1000,
    "bounds": [
-    108.46478,
-    15.56468,
-    108.48345,
-    15.58267
+    108.46479,
+    15.56464,
+    108.48344,
+    15.58271
    ],
    "map": {
     "x": 5526.5,
@@ -2749,21 +2877,24 @@
     1381,
     1136
    ],
-   "bytes": 290096,
-   "gz": 104033,
+   "bytes": 393585,
+   "gz": 136423,
    "fallback": null,
    "counts": {
-    "buildings": 5998,
-    "buildings_ms": 0,
-    "roads": 235,
+    "buildings": 6026,
+    "buildings_ms": 2661,
+    "roads": 236,
     "stations": 0,
     "markets": 0,
     "landmarks": 2
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
-    "game_ghsl_height_100m"
+    "game_cop_dem_30",
+    "h3_ms_buildings",
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2778,10 +2909,10 @@
    "lon": 109.320985,
    "half_m": 1000,
    "bounds": [
-    109.31175,
-    13.08649,
-    109.33022,
-    13.10448
+    109.31176,
+    13.08644,
+    109.33021,
+    13.10452
    ],
    "map": {
     "x": 6000.3,
@@ -2792,12 +2923,12 @@
     1500,
     1480
    ],
-   "bytes": 163537,
-   "gz": 58133,
+   "bytes": 137039,
+   "gz": 45242,
    "fallback": null,
    "counts": {
     "buildings": 99,
-    "buildings_ms": 2279,
+    "buildings_ms": 2688,
     "roads": 127,
     "stations": 0,
     "markets": 1,
@@ -2805,9 +2936,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2822,10 +2955,10 @@
    "lon": 106.8833188,
    "half_m": 1000,
    "bounds": [
-    106.87414,
-    11.52602,
-    106.8925,
-    11.54401
+    106.87415,
+    11.52598,
+    106.89249,
+    11.54406
    ],
    "map": {
     "x": 4687.3,
@@ -2836,12 +2969,12 @@
     1171,
     1700
    ],
-   "bytes": 187759,
-   "gz": 71117,
+   "bytes": 168457,
+   "gz": 52981,
    "fallback": null,
    "counts": {
     "buildings": 28,
-    "buildings_ms": 3406,
+    "buildings_ms": 4023,
     "roads": 186,
     "stations": 0,
     "markets": 0,
@@ -2849,9 +2982,11 @@
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   },
   {
@@ -2866,10 +3001,10 @@
    "lon": 105.6328923,
    "half_m": 1000,
    "bounds": [
-    105.62375,
-    10.45121,
-    105.64204,
-    10.4692
+    105.62376,
+    10.45116,
+    105.64203,
+    10.46924
    ],
    "map": {
     "x": 4005.6,
@@ -2880,22 +3015,24 @@
     1001,
     1850
    ],
-   "bytes": 280676,
-   "gz": 104632,
+   "bytes": 241467,
+   "gz": 74294,
    "fallback": null,
    "counts": {
     "buildings": 44,
-    "buildings_ms": 5105,
-    "roads": 247,
+    "buildings_ms": 5849,
+    "roads": 249,
     "stations": 0,
     "markets": 4,
     "landmarks": 1
    },
    "sources": [
     "h3_osm_vietnam",
-    "etopo",
+    "game_cop_dem_30",
     "h3_ms_buildings",
-    "game_ghsl_height_100m"
+    "game_google_buildings",
+    "game_ghsl_height_100m",
+    "game_google_heights"
    ]
   }
  ]

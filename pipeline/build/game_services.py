@@ -16,7 +16,7 @@ import sqlite3
 import unicodedata
 
 from ..fetch import ROOT
-from ..geo import R_EARTH_KM
+from ..geo import scene_scale
 
 DB = ROOT / "data" / "interim" / "osmfull" / "osm.sqlite"
 MANIFEST = ROOT / "web" / "data" / "game" / "manifest.json"
@@ -43,10 +43,9 @@ def build() -> dict:
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     want = sorted({a for rows in KINDS.values() for am, _ in rows for a in am})
     rows = con.execute(f"select lon, lat, tags from feat where json_extract(tags, '$.amenity') in ({','.join('?' * len(want))})", want).fetchall()
-    ky = R_EARTH_KM * 1000 * math.pi / 180
     scenes = {}
     for c in json.loads(MANIFEST.read_text())["cities"]:
-        kx, lim, found = ky * math.cos(math.radians(c["lat"])), c["half_m"] - 60, {}
+        (kx, ky), lim, found = scene_scale(c["id"], c["lat"]), c["half_m"] - 60, {}
         for lon, lat, raw in rows:
             x, y = (lon - c["lon"]) * kx, (lat - c["lat"]) * ky
             if abs(x) > lim or abs(y) > lim:

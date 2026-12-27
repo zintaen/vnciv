@@ -71,7 +71,7 @@ async function api(action, body) {
 /** Attach Daily/Weekly Quests & Passport controller to Session `S` (no top-bar buttons, strictly `.gm-dialog`). */
 export function attach(S) {
   const p = new Play(S);
-  p.init();
+  p.ready = p.init();
   return p;
 }
 
@@ -308,7 +308,15 @@ class Play {
   /** Open the Quests, Passport Stamps & Achievements `.gm-dialog` modal. */
   dialog(tab = "today") {
     const s = this.s;
-    if (!this.Q) { s.toast?.(t("Quests could not load. Check the connection and try again.")); return; }
+    if (!this.Q) { // (pressed before the quests are in: it opens as soon as they are; failed before: asked for again)
+      const first = !this.waiting; this.waiting = tab;
+      if (first) this.ready.then(() => this.Q || (this.ready = this.init())).then(() => {
+        const at = this.waiting; this.waiting = null;
+        if (this.dead) return;
+        if (this.Q) this.dialog(at); else s.toast?.(t("Quests could not load. Check the connection and try again."));
+      });
+      return;
+    }
     const now = Date.now();
     const ctx = this.currentCtx(now);
     const stamps = s.save?.stamps || {};

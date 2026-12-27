@@ -8,6 +8,7 @@ import { createModel } from "./model.js";
 import { makeLayers } from "./layers.js";
 import { tips } from "./tips.js";
 import { placesLayer } from "./places.js";
+import { loadRoads } from "../street/geom.js";
 import { t as tr } from "../../i18n.js";
 
 const TOGGLES = [
@@ -21,9 +22,12 @@ const TOGGLES = [
 ];
 
 export function install(app) {
-  const model = createModel(app.w);
+  const model = createModel(app.w, app);
   const on = Object.fromEntries(TOGGLES.map((t) => [t.id, t.def]));
-  const layers = makeLayers(model, on, { tips, app });
+  // the roads' and rails' mapped lines (150 kB): fetched when the zoom first shows a road
+  let lines = null;
+  const wantLines = () => { lines ??= loadRoads(app).then((d) => { if (!d?.lines) { lines = null; return; } model.setData("infrastructure", d); app.requestDraw(); }, () => { lines = null; }); };
+  const layers = makeLayers(model, on, { tips, app, wantLines });
   for (const l of layers) app.registerStaticLayer(l);
   // Place names; the archipelago names and the slogan stay on even when the switch is off.
   let places;

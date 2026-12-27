@@ -2,7 +2,8 @@
 // geometry (concrete deck slab, parapets/guardrails, piers). Pure JS (no three.js / WebGL), Node-testable.
 // Algorithmic structure for network grouping, bank abutment elevation resolution, and deck slab/parapet
 // emission adapted from OpenGeoWorld (MIT License, https://github.com/perezjoan/opengeoworld).
-import { ROAD_W, SIDEWALK, segGrid, widthOf } from "../../../core/space.js";
+import { reflectance as hex3 } from "../../../core/util.js";
+import { inRing, polyGrid, ROAD_W, SIDEWALK, segGrid, widthOf } from "../../../core/space.js";
 
 const CELL = 40; // m: spatial hash cell size for O(1) lift(x, y)
 const SNAP_EXACT = 0.6; // m: shared OSM node snapping within a layer
@@ -13,6 +14,7 @@ const MIN_WET_LEN = 12; // m: minimum continuous wet crossing length for fallbac
 const SUB_STEP = 8; // m: max segment length along bridge decks & long wet-fallback lines
 const RISE_CAP = 65; // m: S-curve climb length from dry abutment to full viaduct clearance
 const SLAB_THICK = 0.65; // m: concrete deck slab depth
+const RAIL_CLEAR = 4.8, RAIL_RUN = 60; // m: a street's deck over a railway (a train's roof is 3.85 m up, systems/vessels.js, and the slab), where the bridge has this much to climb in
 const PARAPET_H = 0.95; // m: total parapet + guardrail height above deck
 const PIER_STEP = 28; // m: pier spacing on spans > 24 m
 const MIN_PIER_SPAN = 24; // m
@@ -20,11 +22,44 @@ const MIN_PIER_SPAN = 24; // m
 /** Compact walkway allowance (m total width, 1.2 m per side) added to bridge carriageway widths. */
 export const BRIDGE_SIDEWALK = (cls) => (cls <= 4 ? 2.4 : 0);
 
-const hex3 = (h) => [
-  parseInt(h.slice(1, 3), 16) / 255,
-  parseInt(h.slice(3, 5), 16) / 255,
-  parseInt(h.slice(5, 7), 16) / 255,
-];
+// A path over water is a footbridge: as narrow as one, a thin deck on slim piers, a light railing, level with its banks.
+const FOOT_W = 2.4, FOOT_ARCH = 0.5, FOOT_SLAB = 0.28, FOOT_PIER = 9, BANK_REACH = 30; // m
+const isFoot = (cls) => cls === 5 || cls === 7;
+
+/** The buildings of C without those that are a footbridge's own outline: over the water, with a path running through (no house: it stood on the bridge like a wall).
+ *  ponytail: the path is then drawn FOOT_W wide and the pavilions on it are left out; draw the outline itself as the deck if more than a handful turn up. */
+export function noDecks(C) {
+  const paths = (C.roads || []).filter((r) => isFoot(r[0])); if (!paths.length || !C.buildings?.length || !(C.water?.length || C.rivers?.length)) return C.buildings;
+  const W = polyGrid(C.water || []), R = segGrid((C.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2), land = C.land?.length ? polyGrid(C.land) : null;
+  const wet = (x, y) => (W.inside(x, y) >= 0 && !(land && land.inside(x, y) >= 0)) || R.clear(x, y, 1) < 0, over = [];
+  for (const r of paths) for (let i = 1; i + 3 < r.length; i += 2) { const dx = r[i + 2] - r[i], dy = r[i + 3] - r[i + 1], L = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(L / 4)); for (let k = 0.5; k < n; k++) { const x = r[i] + (dx * k) / n, y = r[i + 1] + (dy * k) / n; if (wet(x, y)) over.push([x, y, L / n]); } }
+  if (!over.length) return C.buildings;
+  return C.buildings.filter((b) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 2; i + 1 < b.length; i += 2) { x0 = Math.min(x0, b[i]); x1 = Math.max(x1, b[i]); y0 = Math.min(y0, b[i + 1]); y1 = Math.max(y1, b[i + 1]); }
+    let m = 0; for (const [x, y, L] of over) if (x > x0 && x < x1 && y > y0 && y < y1 && inRing(b, x, y, 2)) m += L; if (m < 8) return true;
+    let n = 0, q = 0; for (let i = 2; i + 1 < b.length; i += 2) { q++; if (wet(b[i], b[i + 1])) n++; } return n < 0.6 * q;
+  });
+}
+
+/** Rows of paths that end in the water go on to the nearest bank (mostly straight ahead), and a path over water takes a footbridge's width. */
+function footRows(roads, wet) {
+  if (!wet) return;
+  let deg = null; const key = (x, y) => `${Math.round(x)},${Math.round(y)}`;
+  for (let k = 0; k < roads.length; k++) {
+    let row = roads[k]; if (!isFoot(row[0]) || row.length < 5) continue;
+    let over = false; for (let i = 1; i + 1 < row.length && !over; i += 2) over = wet(row[i], row[i + 1]) || (i + 3 < row.length && wet((row[i] + row[i + 2]) / 2, (row[i + 1] + row[i + 3]) / 2));
+    if (!over) continue;
+    { const r = row.slice(); for (const q of Object.keys(row)) if (!(q >= 0)) r[q] = row[q]; r.src = row.src ?? row; r.w = Math.min(row.w ?? FOOT_W, 3); row = roads[k] = r; } // (the scene's own row stays as its file has it: heights.js counts its points)
+    if (!deg) { deg = new Map(); for (const r of roads) for (let i = 1; i + 1 < r.length; i += 2) { const k = key(r[i], r[i + 1]); deg.set(k, (deg.get(k) || 0) + (i === 1 || i + 3 > r.length ? 1 : 2)); } }
+    for (const end of [1, 0]) {
+      const i = end ? row.length - 2 : 1, j = end ? i - 2 : 3, x = row[i], y = row[i + 1]; if (!wet(x, y) || deg.get(key(x, y)) !== 1) continue;
+      const L = Math.hypot(x - row[j], y - row[j + 1]) || 1, tx = (x - row[j]) / L, ty = (y - row[j + 1]) / L; let best = null, bd = Infinity;
+      for (let a = 0; a < 24; a++) { const ux = Math.cos((a * Math.PI) / 12), uy = Math.sin((a * Math.PI) / 12), turn = 1.5 - 0.5 * (ux * tx + uy * ty); if (turn > 1.6) continue; /* (the bank only behind: a jetty, it ends there) */ for (let r = 1; r <= BANK_REACH && r * turn < bd; r++) if (!wet(x + ux * r, y + uy * r)) { bd = r * turn; best = [x + ux * (r + 1.5), y + uy * (r + 1.5)]; } }
+      if (best) row.splice(end ? row.length : 1, 0, ...best);
+    }
+  }
+}
+
 
 const COL_SLAB = hex3("#b0a898");
 const COL_SLAB_UNDERSIDE = COL_SLAB.map((v) => v * 0.82);
@@ -213,9 +248,10 @@ function dryStreetElevation(px, py, outX, outY, dryNeighborsAt, ground0, sp0, ma
  * excluding Tier-A landmark decks (`tierALift(mx, my) > 0.5`) and tunnels (`edge.flags & 16`).
  * Groups bridge segments independently from underpass ground roads, attaches aligned-only Hermite approach
  * ramps at shoreline/elevated abutments, tapers dry-approach ends flush to 0 m, and returns both global `lift(x, y)`
- * and per-row `liftFor(row)` / `isBridgeRow(row)` / `hasRowLift(row)` evaluators.
+ * own(x, y): a street's true height there or null, own.bridges: the scene rows on bridges (heights.js): then a deck goes from the one to the other, arched only as far as it must to clear what is under it.
+ * And per-row `liftFor(row)` / `isBridgeRow(row)` / `hasRowLift(row)` evaluators.
  */
-export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = null) {
+export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = null, own = null) {
   const roads = C?.roads || [];
   if (!roads.length) {
     const emptyLift = () => 0;
@@ -223,6 +259,13 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
     return { lift: emptyLift, liftFor: () => null, isBridgeRow: () => false, hasRowLift: () => false, bridges: [], hasBridges: false };
   }
 
+  footRows(roads, sp0?.wet);
+  const rails = (C.rail || []).filter((r) => r[0] === 0);
+  /** Where the segment s crosses a railway. */
+  const overRail = (s) => { const out = []; for (const r of rails) for (let i = 1; i + 3 < r.length; i += 2) {
+    const ux = s.bx - s.ax, uy = s.by - s.ay, vx = r[i + 2] - r[i], vy = r[i + 3] - r[i + 1], k = ux * vy - uy * vx; if (Math.abs(k) < 1e-6) continue;
+    const wx = r[i] - s.ax, wy = r[i + 1] - s.ay, t = (wx * vy - wy * vx) / k, q = (wx * uy - wy * ux) / k; if (t >= 0 && t <= 1 && q >= 0 && q <= 1) out.push([s.ax + ux * t, s.ay + uy * t]);
+  } return out; };
   const edgesMap = C?.edges || null;
   const tunnelGrid = buildTunnelGrid(C);
 
@@ -240,11 +283,11 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
     const edge = edgesMap?.get?.(rowKey) || edgesMap?.get?.(row) || null;
     const isTunnel = !!(edge && (edge.flags & 16));
     if (isTunnel) continue;
-    const isOsmBridge = !!(edge && (edge.flags & 8));
+    const isOsmBridge = !!(edge && (edge.flags & 8)) || !!own?.bridges?.has(rowKey);
 
     const pts = maybeSubdivideRow(row, SUB_STEP, (ax, ay, bx, by, len) => {
       if (isOsmBridge) return true;
-      if (cls > 4 || !sp0?.wet) return false;
+      if ((cls > 4 && !isFoot(cls)) || !sp0?.wet) return false;
       const samples = Math.max(2, Math.ceil(len / 10));
       for (let k = 0; k <= samples; k++) {
         const u = k / samples;
@@ -270,7 +313,7 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
 
       if (isOsmBridge) {
         rawOsmSegs.push(seg);
-      } else if (cls <= 4 && isWet && !isTierA && !nearTunnel && !hasWetBuildingNear(sp0, mx, my)) {
+      } else if ((cls <= 4 || isFoot(cls)) && isWet && !isTierA && !nearTunnel && (isFoot(cls) || !hasWetBuildingNear(sp0, mx, my))) {
         wetSegs.push(seg);
       } else if (cls <= 6) {
         drySegs.push(seg);
@@ -495,8 +538,8 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
     const hasWetInComp = wetEndIds.size > 0;
     const dToWet = hasWetInComp ? dijkstraFrom([...wetEndIds], bridgeSegs, compNodes) : null;
     const spanLen = Math.max(1, 2 * maxMidDist);
-    const riseLen = Math.min(spanLen * 0.5, RISE_CAP);
-    const peakArch = Math.min(4.2, Math.max(2.4, spanLen * 0.04));
+    let riseLen = Math.min(spanLen * 0.5, RISE_CAP);
+    const foot = compSegs.every((s) => isFoot(s.cls)), tall = foot ? FOOT_ARCH : Math.min(4.2, Math.max(2.4, spanLen * 0.04));
     const rampLen = clamp(spanLen * 0.25, 20, 30);
 
     // Resolve per-abutment elevation and aligned approach-ramp eligibility.
@@ -508,16 +551,17 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
       const atA = bs.na === eid;
       const outX = atA ? -bs.tx : bs.tx;
       const outY = atA ? -bs.ty : bs.ty;
+      const at = own?.(node.x, node.y) ?? null; if (at != null) return { eid, node, outX, outY, alignedStarts: [], hasDryRamp: false, zAbut: at, clearance: 0, zDeck: at };
       const { zAbut, alignedStarts } = dryStreetElevation(node.x, node.y, outX, outY, dryNeighborsAt, ground0, sp0, 25);
       const hasAlignedDryRamp = alignedStarts.length > 0;
       const isWetEnd = !!sp0?.wet?.(node.x, node.y);
       const distWet = dToWet ? (dToWet.get(eid) ?? Infinity) : Infinity;
       const isDryApproachEnd = !isWetEnd && (!hasWetInComp || distWet >= 15);
-      const clearance = isDryApproachEnd ? 0 : (hasAlignedDryRamp || isWetEnd ? peakArch * 0.45 : 0);
+      const clearance = isDryApproachEnd || foot ? 0 : (hasAlignedDryRamp || isWetEnd ? tall * 0.45 : 0);
       return { eid, node, outX, outY, alignedStarts, hasDryRamp: hasAlignedDryRamp, zAbut, clearance, zDeck: zAbut + clearance };
     });
 
-    const nodeVals = new Map();
+    const nodeVals = new Map(); let peakArch = tall;
     for (const [nid] of compNodes) {
       let wSum = 0, zSum = 0, cSum = 0, exact = null;
       for (let k = 0; k < endIds.length; k++) {
@@ -532,6 +576,19 @@ export function detectOsmBridges(C, ground0 = () => 0, tierALift = null, sp0 = n
       const zBase = exact ? exact.zAbut : wSum > 0 ? zSum / wSum : ground0(compNodes.get(nid).x, compNodes.get(nid).y);
       const cBase = exact ? exact.clearance : wSum > 0 ? cSum / wSum : 0;
       nodeVals.set(nid, { zBase, cBase, dEnd: dToEnd.get(nid) ?? 0 });
+    }
+
+    if (own && abutInfo.every((a) => own(a.node.x, a.node.y) != null)) { // (both ends at their true height: straight over, but 2.2 m clear of what lies under its middle)
+      let low = Infinity; for (const s of compSegs) { const a = nodeVals.get(s.na), b = nodeVals.get(s.nb), d = (a.dEnd + b.dEnd + s.len) / 2; if (d > spanLen * 0.2) low = Math.min(low, (a.zBase + b.zBase) / 2 - ground0(s.mx, s.my)); }
+      peakArch = foot ? FOOT_ARCH : clamp(2.2 - low, 0.3, tall);
+    }
+    // (over a railway: clear of the trains, all the way up by the track; Đông Hà's old Highway 9 lay 2 m over it and the
+    // trains drove through the cars. ponytail: a bridge that meets the track within RAIL_RUN of its end stays as it is:
+    // its street would have to climb before it)
+    for (const s of foot ? [] : compSegs) for (const [x, y] of overRail(s)) {
+      const a = nodeVals.get(s.na), b = nodeVals.get(s.nb), t = Math.hypot(x - s.ax, y - s.ay) / (s.len || 1), d = Math.min(a.dEnd + t * s.len, b.dEnd + (1 - t) * s.len); if (d < RAIL_RUN) continue;
+      const g0 = ground0(x, y), up = RAIL_CLEAR + g0 - Math.max(g0, a.zBase + (b.zBase - a.zBase) * t);
+      if (up > peakArch || d < riseLen) { peakArch = Math.max(peakArch, up); riseLen = Math.min(d, Math.max(riseLen, 100)); }
     }
 
     const evalSegAt = (s, t) => {
@@ -790,7 +847,7 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
         selfId: allSegs.length,
         brIdx, segIdx, ax, ay, bx, by, len,
         tx: (bx - ax) / len, ty: (by - ay) / len,
-        fullHw, za, zb,
+        fullHw, za, zb, foot: isFoot(seg.cls),
       };
       allSegs.push(flatSeg);
       const pad = fullHw + 1.5;
@@ -920,8 +977,8 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
     const totalLen = segs.reduce((acc, s) => acc + (s.len ?? Math.hypot(s.bx - s.ax, s.by - s.ay)), 0);
     const spanLen = br.spanLen ?? totalLen;
     const pierTargets = [];
-    if (spanLen > MIN_PIER_SPAN && totalLen > MIN_PIER_SPAN) {
-      const nPiers = Math.max(1, Math.round(totalLen / PIER_STEP) - 1);
+    const foot = segs.every((s) => isFoot(s.cls)); if (foot ? totalLen > FOOT_PIER : spanLen > MIN_PIER_SPAN && totalLen > MIN_PIER_SPAN) {
+      const nPiers = Math.max(1, Math.round(totalLen / (foot ? FOOT_PIER : PIER_STEP)) - 1);
       for (let k = 1; k <= nPiers; k++) pierTargets.push((k * totalLen) / (nPiers + 1));
     }
     let nextPierIdx = 0;
@@ -933,7 +990,7 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
       if (len < 0.1) continue;
       const selfSeg = allSegs[segCursor++];
       const fullHw = selfSeg.fullHw;
-      const slabHw = fullHw + 0.36;
+      const slab = selfSeg.foot ? FOOT_SLAB : SLAB_THICK, slabHw = fullHw + (selfSeg.foot ? 0.12 : 0.36);
       const za = selfSeg.za, zb = selfSeg.zb;
       const tx = selfSeg.tx, ty = selfSeg.ty;
       const nx = -ty, ny = tx;
@@ -963,8 +1020,8 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
 
       // 1. 0.65 m concrete deck slab recessed 2 cm beneath za/zb so ribbons (>= +14 cm) sit cleanly above
       if (Math.max(elevA, elevB) >= 0.35) {
-        const slabTopA = za - 0.02, slabBotA = slabTopA - SLAB_THICK;
-        const slabTopB = zb - 0.02, slabBotB = slabTopB - SLAB_THICK;
+        const slabTopA = za - 0.02, slabBotA = slabTopA - slab;
+        const slabTopB = zb - 0.02, slabBotB = slabTopB - slab;
         pushBoxPrism(ax, ay, bx, by, oNeg, oPos, slabBotA, slabTopA, slabBotB, slabTopB, COL_SLAB, COL_SLAB, COL_SLAB_UNDERSIDE);
       }
 
@@ -997,11 +1054,17 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
             if (ok && runStart < 0) runStart = k;
             if (!ok && runStart >= 0) {
               const ts = runStart / nSteps, te = k / nSteps;
-              if (!((ts > 0 || te < 1) && (te - ts) * len < 3.5)) {
+              if (!((ts > 0 || te < 1) && (te - ts) * len < (selfSeg.foot ? 1 : 3.5))) {
                 const rax = ax + (bx - ax) * ts, ray = ay + (by - ay) * ts;
                 const rbx = ax + (bx - ax) * te, rby = ay + (by - ay) * te;
                 const rza = deckTopA + (deckTopB - deckTopA) * ts;
                 const rzb = deckTopA + (deckTopB - deckTopA) * te;
+                if (selfSeg.foot) { // (a hand rail, one under it, a post every 2 m)
+                  const m = sd * (fullHw + 0.05), at = (u, h) => [rax + (rbx - rax) * u, ray + (rby - ray) * u, rza + (rzb - rza) * u + h], n = Math.max(1, Math.round(((te - ts) * len) / 2));
+                  for (const [h, d] of [[1.05, 0.03], [0.55, 0.02]]) pushBoxPrism(rax, ray, rbx, rby, m - d, m + d, rza + h - 2 * d, rza + h, rzb + h - 2 * d, rzb + h, COL_RAIL, COL_RAIL);
+                  for (let q = 0; q < n; q++) { const p = at(q / n, 0); pushBoxPrism(p[0], p[1], p[0] + tx * 0.06, p[1] + ty * 0.06, m - 0.03, m + 0.03, p[2] - 0.3, p[2] + 1.03, p[2] - 0.3, p[2] + 1.03, COL_RAIL, COL_RAIL); }
+                  runStart = -1; continue;
+                }
                 pushBoxPrism(rax, ray, rbx, rby, o0, o1, rza - 0.06, rza + midParaH, rzb - 0.06, rzb + midParaH, COL_PARAPET, COL_PARAPET);
                 pushBoxPrism(rax, ray, rbx, rby, o0 - 0.02, o1 + 0.02, rza + midParaH, rza + PARAPET_H, rzb + midParaH, rzb + PARAPET_H, COL_RAIL, COL_RAIL);
               }
@@ -1019,6 +1082,10 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
         const px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
         const deckZ = za + (zb - za) * t;
         const g0 = ground0(px, py);
+        if (selfSeg.foot) { // (a pair of slim posts)
+          const top = deckZ - FOOT_SLAB; if (deckZ - g0 > 0.7) for (const sd of [-1, 1]) { const lat = sd * (fullHw - 0.25); pushPierColumn(px + nx * lat, py + ny * lat, tx, ty, 0.26, 0.26, g0 - 1.5, top); }
+          continue;
+        }
         if (deckZ - g0 < 1.8) continue;
         const yBot = g0 - 2.0;
         const yTop = deckZ - 0.02 - SLAB_THICK + 0.1;

@@ -1,0 +1,123 @@
+{
+"duong-so-25": {
+"sha": "bd992caf7d95",
+"kinds": {
+"trees": [
+10,
+7
+],
+"lamps": [
+3,
+3
+],
+"signs": [
+6,
+6
+],
+"lights": [
+1,
+1
+],
+"furniture": [
+14,
+14
+],
+"floodlight": [
+5,
+5
+],
+"board": [
+2,
+2
+],
+"sign": [
+26,
+26
+],
+"rail": [
+21,
+17
+],
+"plants": [
+14,
+14
+],
+"awning": [
+17,
+15
+],
+"band": [
+4,
+4
+],
+"laundry": [
+2,
+2
+],
+"blade of a shop": [
+2,
+1
+],
+"sheetwall": [
+1,
+1
+],
+"balcony": [
+1,
+0
+],
+"frame": [
+1,
+0
+],
+"grille": [
+1,
+1
+],
+"panel": [
+1,
+1
+],
+"led": [
+1,
+1
+],
+"tiles": [
+1,
+1
+],
+"banner": [
+1,
+1
+],
+"blade": [
+2,
+1
+],
+"signbox": [
+1,
+1
+]
+},
+"missing": {
+"trees ficus at 17.1, -6.4": "",
+"trees unknown at 43.7, -6.1": "",
+"trees barringtonia at 78.2, -5.4": "",
+"rail  left 42.9, 15.4 m up: nothing there": "",
+"awning  left 47.0, 2.4 m up: what is there stands 0.3 m out, not 1.6": "",
+"blade of a shop  left 58.6, 3.6 m up: something stands 1.1 m before it": "",
+"balcony  left 73.5, 5.9 m up: what is there stands 0.1 m out, not 0.9": "",
+"frame  left 74.2, 12.0 m up: what is there stands -0.0 m out, not 0.9": "",
+"front left 76-80 stands 0.4 m too low against the ground before it (4 of 4 parts fit there, 2 at the right height)": "",
+"front left 80-84 stands 0.4 m too low against the ground before it (5 of 5 parts fit there, 2 at the right height)": "",
+"rail  left 87.0, 7.6 m up: what is there stands -0.8 m out, not 1.0": "",
+"rail  left 87.0, 11.0 m up: what is there stands -0.7 m out, not 1.0": "",
+"awning  left 94.9, 2.4 m up: what is there stands 0.7 m out, not 2.0": "",
+"rail  right 59.1, 8.1 m up: what is there stands -2.2 m out, not 0.9": "",
+"blade BIA VIỆT / ĐẠI LÝ ĐƯỢC DIỆP right 61.2, 1.9 m up: what is there stands -0.0 m out, not 0.7": ""
+},
+"extra": {
+"23.1, 6.4: 1.1 x 0.95 m": ""
+}
+}
+}

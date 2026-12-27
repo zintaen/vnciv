@@ -4,23 +4,25 @@
 // kitBlock.
 import { BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
-import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid, createBuildScratch, freeBuildScratch, createFarAccum, finishFarAccum, freeFarAccum } from "../geom.js";
+import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid, createBuildScratch, freeBuildScratch, createFarAccum, finishFarAccum, freeFarAccum, roofLevel } from "../geom.js";
 import { hidden } from "../landmarks.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { getAsset, kitPlaces, kitInfo } from "../assets.js";
-import { lookTags, blocker } from "../logic.js";
+import { heightOf, lookTags, blocker } from "../logic.js";
+import { corners, redLamps, TALL } from "../world/redlamps.js";
 import { debiasGhslRows } from "../heights.js";
 import { wear } from "../look/shade.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, geo, freeGeoScratch, M, merge, instanced, cachedFacade, prewarmPbr, COLONIAL_WIKI, holed } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, geo, freeGeoScratch, M, merge, instanced, cachedFacade, prewarmPbr, COLONIAL_WIKI, holed, farWindows, NIGHT } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { frontProps } from "../world/place.js";
+import { isFront } from "../measured/frame.js";
 import { free } from "../../../core/util.js";
 /** m a kit model is lifted so its lowest point (kit.json min y: tyres squashed a few cm under 0) stands on the surface. */
 export const kitDy = (name) => Math.max(0, -(kitInfo(name)?.min?.[1] ?? 0));
 
 // a lit window's glow at full night (was 1.15: through the bloom whole blocks turned into white blobs)
 const WINDOW_GLOW = 0.6;
-register("scene", { id: "houses", order: 200, pause: true, build(w) {
+register("scene", { id: "houses", order: 200, pause: true, *build(w) {
   const { C, half, occ, allB, ground, baseGround, scene, camera, keep, aniso, texUse } = w;
   const gnd = baseGround || ground;
   // buildings: one mesh, a material per group (facade atlases lit at night, roofs)
@@ -34,7 +36,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   // pier, a tower's base), on a 2 m grid; for places OSM gives as a line or a point (no outline to drop by)
   const under = new Set();
   for (const r of lmRows) {
-    const a = r.asset && getAsset(r.asset), g = a?.geometry; if (!g || r.ring) continue;
+    const a = r.asset && (getAsset(r.asset) || getAsset(`${r.asset}@1`)), g = a?.geometry; if (!g || r.ring) continue;
     const P = g.attributes.position.array, I = g.index ? g.index.array : [...Array(P.length / 3).keys()];
     for (let t = 0; t + 2 < I.length; t += 3) {
       const q = [I[t], I[t + 1], I[t + 2]].map((i) => [P[i * 3] + r.x, P[i * 3 + 1], r.y - P[i * 3 + 2]]);
@@ -45,6 +47,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     }
   }
   const hideR = lmRows.flatMap((r) => (r.asset && kitInfo(r.asset)?.landmark?.hide || []).map((f) => { const q = []; for (let i = 0; i + 1 < f.length; i += 2) q.push([r.x + f[i], r.y + f[i + 1]]); return q; }));
+  const red = lmRows.flatMap((r) => { const P = r.asset && (getAsset(r.asset) || getAsset(`${r.asset}@1`))?.geometry?.attributes.position; if (!P) return []; let m = 0; for (let i = 1; i < P.count; i++) if (P.getY(i) > P.getY(m)) m = i; return P.getY(m) < TALL ? [] : [[r.x + P.getX(m), gnd(r.x, r.y) + P.getY(m) + 0.5, P.getZ(m) - r.y]]; }); // (a tall model's: on its highest point)
   const inR = (q, x, y) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > y) !== (q[j][1] > y) && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
   const hideAt = (b) => { if (!hideR.length) return false; let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return hideR.some((q) => inR(q, x / n, y / n)); }; // (a model's own "hide" outlines: the blocks it replaces)
   const midXY = (b) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return [x / n, y / n]; };
@@ -54,13 +57,14 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   const alreadyDebiased = !!C.ghslDebiased || (C.rules || []).some((r) => typeof r === "string" && r.includes("unmappedShare"));
   const debiasedB = alreadyDebiased ? allB : debiasGhslRows(allB, tags, 100, 3.2, true);
   if (!alreadyDebiased) { w.allB = debiasedB; C.ghslDebiased = true; }
-  for (const row of debiasedB) { if (lmHide(row) || (under.size && under.has(mid(row))) || hideAt(row) || cleared(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
+  for (const row of debiasedB) { if (isFront(row) /* (systems/street_measured.js) */ || lmHide(row) || (under.size && under.has(mid(row))) || hideAt(row) || cleared(row)) continue; if (heightOf(row) >= TALL) for (const [x, y] of corners(row)) red.push([x, gnd(...midXY(row)) + heightOf(row) + 0.8, -y]); const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
+  { const p = redLamps(red); if (p) { keep(p.geometry); scene.add(p); } }
   const ta0 = performance.now(), grid = heightGrid(debiasedB, half);
   // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):
   // TP.HCM Notre-Dame cathedral, Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc
   // Bộ Phủ, St Joseph's Cathedral, National Museum of Vietnamese History. A styling rule, not a heritage map.
   const coAt = (C.landmarks || []).filter((l) => COLONIAL_WIKI.has(l.wiki));
-  const bopt = { tags, roadD, old: oldFabric(debiasedB, C.zones), detail: !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null, slopedGround: !!w.slopedGround };
+  const bopt = { tags, roadD, old: oldFabric(debiasedB, C.zones), detail: !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null, slopedGround: !!w.slopedGround, land: w.plane };
   const isClean = w.lodTier === "clean" || occ;
   const pxFor = (k) => (isClean ? 64 : (k === "shop" || k === "house" ? 256 : 128));
   const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => cachedFacade(w.renderer, k, pxFor(k), s, aniso));
@@ -71,6 +75,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   const facadeMats = bmats.map((f, k) => holed(k === MAT.GLASS ? new MeshStandardMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, roughness: 0.22, metalness: 0.45 })
     : new MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 }), "box"));
   for (const k of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT]) surfaced(facadeMats[k], SURF.plaster, "wall"); // (the surface atlas, lmdraw.js)
+  farWindows(facadeMats[MAT.PLAIN], NIGHT.uWindows); facadeMats[MAT.PLAIN].userData.wall = true; // (physics/breach.js)
   texUse.push([facadeMats[MAT.GLASS], "glass", 3]);
   facadeMats[MAT.ROOF] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box"), SURF.plaster); // (a cement roof)
   facadeMats[MAT.PITCH] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box"), SURF.rooftile, "roof"); // (ngói, tôn: 1024^2 PBR in real, roof_ngoi_albedo in clean)
@@ -91,7 +96,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     const m = new InstancedMesh(g, matFor, 1);
     m.setMatrixAt(0, tmpM.makeTranslation(c.x, 0, c.z)); m.computeBoundingSphere();
     g.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(4), 4));
-    m.userData.cast0 = true; m.castShadow = w.lodTier !== "clean"; m.receiveShadow = true;
+    m.userData.cast0 = true; m.castShadow = w.casts; m.receiveShadow = true;
     scene.add(m);
     return m;
   };
@@ -100,6 +105,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   let farM = null;
   try {
     for (const rows of tileRows) {
+      yield;
       const b = buildings(rows, gnd, { ...bopt, farInto: farAccum, metaOnly: true }); // (the far boxes + tile metadata; near geometry built lazily on demand)
       bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v);
       for (const o of b.kit) bgeo.kit.push(o);
@@ -112,7 +118,6 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     }
     tiles.clear();
     tileRows.length = 0;
-    under.clear();
     if (farAccum && farAccum.b.n) {
       const fb = finishFarAccum(farAccum);
       farAccum = null;
@@ -167,7 +172,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   let tileKey = "";
   /** Each draw: which of a tile's meshes are in, and (on a tier change) their fades. */
   function tilesLod() {
-    const [D, Dd] = TILE_D(), key = `${D}|${Dd}`, cp = camera.position;
+    const [D, Dd] = TILE_D(), air = !!scene.userData.flying, key = `${D}|${Dd}|${air}`, cp = camera.position;
     let lazyScratch = null;
     try {
       for (const t of tileLod) {
@@ -188,12 +193,12 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     } finally {
       if (lazyScratch) { freeBuildScratch(lazyScratch); freeGeoScratch(); }
     }
-    if (farM && key !== tileKey) { farM.geometry.attributes.lodF.array.set([-D * 0.9, -D * 1.1, 0, 0]); farM.geometry.attributes.lodF.needsUpdate = true; }
+    if (farM && key !== tileKey) { farM.geometry.attributes.lodF.array.set(air ? [-D * 0.8, -D * 0.9, 0, 0] : [-D * 0.86, -D * 1.06, 0, 0]); /* (a little before the house goes: their walls lie some metres apart, and between them one saw the sky; in a flight the box stands before the house goes: a tower swept through the fade showed the ground through it) */ farM.geometry.attributes.lodF.needsUpdate = true; }
     tileKey = key;
   }
   if (occ) { bgeo.kit.length = 0; bgeo.blocks.length = 0; bgeo.tanks.length = 0; }
   w.aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
-  const block = blocker(debiasedB, half);
+  const block = blocker(debiasedB, half, 10, tags, { level: (r) => roofLevel(r, gnd, tags, bopt.slopedGround), base: gnd, shape: (x, y) => w.shapes.at(x, y), shaped: (r) => isFront(r) || lmHide(r) || (under.size && under.has(mid(r))) || hideAt(r) });
   // rooftop water tanks (stainless, on a small stand)
   const nt = bgeo.tanks.length / 5, TK = bgeo.tanks;
   let tankM = null;

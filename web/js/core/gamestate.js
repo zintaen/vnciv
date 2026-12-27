@@ -53,7 +53,7 @@ const questProgressOk = (p) => Object.fromEntries(
     .map(([k, v]) => [k, Math.max(0, Math.trunc(v))]),
 );
 /** The position, kept only when it belongs to `city`. */
-export const posOk = (p, city) => (p && city && p.city === city && [p.x, p.y, p.yaw].every(Number.isFinite) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5 ? { city, x: p.x, y: p.y, yaw: p.yaw } : null);
+export const posOk = (p, city) => (p && city && p.city === city && [p.x, p.y, p.yaw].every(Number.isFinite) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5 ? { city, x: p.x, y: p.y, yaw: p.yaw, ...(p.m ? { m: 1 } : null) } : null); // (m: in true metres, ext/game/logic/frame.js savedSpot)
 const charOk = (c) => (c && typeof c === "object" ? { name: str(c.name, 40), home: str(c.home, 8), former: str(c.former, 80), look: str(c.look, 6) } : null);
 const tripOk = (x) => (x && Number.isFinite(x.at) ? { at: x.at, mode: str(x.mode, 12), to: str(x.to, 40), state: typeof x.state === "string" ? x.state.slice(0, 8) : null } : null);
 const recOk = (r) => ({ met: r?.met | 0, days: r?.days | 0, day: typeof r?.day === "string" ? r.day.slice(0, 10) : null, last: Number.isFinite(r?.last) ? r.last : 0, topics: (Array.isArray(r?.topics) ? r.topics : []).filter((x) => typeof x === "string").slice(-TOPICS) });

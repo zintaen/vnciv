@@ -2,12 +2,13 @@
 // fold behind it), its tabs and the mode's own key bindings. Mixed into the Session class by mode.js (Object.assign).
 //
 // Tabs are entries of the "tab" registry (registry.js): register("tab", {id, order, label, render(S, el)}) from any module
-// (features/*.js: the Fun mode tab); label a function → text, or a string; render fills the tab's element each time it
-// is shown. Built in: Controls 10 (every "key" entry, keys.js), Display 30, Online 40 (a Fun mode tab fits at 20).
+// (features/*.js); label a function → text, or a string; render fills the tab's element each time it
+// is shown. Built in: Controls 10 (every "key" entry, keys.js), Display 30, Online 40.
 // The foot's pills (mode.js: Character, Sign in, Main menu, Reset keys on the key tabs, Resume) are the reference's.
 import { t } from "../../../i18n.js";
 import { esc, int } from "../../../format.js";
 import { register, registered } from "../registry.js";
+import * as levels from "../features/build_level.js";
 import { addKey, keyOf, keyName, rebind, resetKeys } from "../keys.js";
 
 const txt = (v) => (typeof v === "function" ? v() : v);
@@ -65,12 +66,16 @@ register("tab", { id: "display", order: 30, label: () => t("Display"), render(S,
     <label class="gm-srow"><span>${esc(t("Frame cap"))}</span><select name="fps">${opt("auto", String(S.fps || "auto"), t("Automatic: 60 fps while you move, 30 when idle"))}${opt("30", String(S.fps), "30 fps")}${opt("60", String(S.fps), t("60 fps (smoother, uses more power)"))}</select></label>
     <label class="gm-check"><input type="checkbox" name="showfps"${S.fpsT ? " checked" : ""}><span>${esc(t("Show FPS"))}</span></label>
     ${S.minimap ? `<label class="gm-check"><input type="checkbox" name="northup"${S.minimap.north ? " checked" : ""}><span>${esc(t("Minimap north-up"))}</span></label>` : ""}
+    <label class="gm-check"><input type="checkbox" name="law"${get("vnciv-game-law", "on") !== "off" ? " checked" : ""}><span>${esc(t("Remind me of the traffic law"))}</span></label>
+    <label class="gm-check"><input type="checkbox" name="levels"${levels.shown() ? " checked" : ""}><span>${esc(t("Show how far each place is built"))}</span></label>
 `;
   el.querySelector("[name=view]").onchange = (e) => { set("vnciv-game-view", e.target.value); S.applyView(e.target.value); };
   el.querySelector("[name=gfx]").onchange = (e) => { S.setGfx(e.target.value); el.querySelector(".gm-look").textContent = lookNote(S.look?.state()); };
   const f = el.querySelector("[name=fps]");
   if (f) f.onchange = (e) => { const v = e.target.value === "auto" ? 0 : +e.target.value; S.frameMs = v && 1000 / v; if (v) set("vnciv-game-fps", v); else try { localStorage.removeItem("vnciv-game-fps"); } catch { /* private mode */ } };
   el.querySelector("[name=showfps]").onchange = (e) => S.showFps(e.target.checked);
+  el.querySelector("[name=law]").onchange = (e) => { set("vnciv-game-law", e.target.checked ? "on" : "off"); if (S.livingData) S.livingData.world.reminders.on = e.target.checked; };
+  el.querySelector("[name=levels]").onchange = (e) => levels.show(S, e.target.checked);
   const nu = el.querySelector("[name=northup]");
   if (nu) nu.onchange = (e) => S.minimap?.northUp(e.target.checked);
 } });
@@ -96,7 +101,7 @@ register("tab", { id: "audio", order: 35, label: () => t("Audio"), render(S, el)
   };
 } });
 
-register("tab", { id: "online", order: 40, label: () => t("Online"), render(S, el) {
+register("tab", { id: "online", order: 40, online: true, label: () => t("Online"), render(S, el) {
   const n = S.netState === "on" ? t("{n} players nearby", { n: int(S.inRoom) }) : ""; // (as the reference: the count under the switch, nothing more)
   el.innerHTML = `<label class="gm-check"><input type="checkbox" name="peers"${S.hidePeers ? "" : " checked"}><span>${esc(t("Show other players"))}</span></label>${n ? `<p class="gm-muted">${esc(n)}</p>` : ""}`;
   el.querySelector("[name=peers]").onchange = (e) => { S.hidePeers = !e.target.checked; set("vnciv-game-peers", S.hidePeers ? "off" : "on"); };
@@ -123,7 +128,7 @@ export const settings = {
     body.onclick = body.oninput = body.onchange = null;
     tabs.find((x) => x.id === id)?.render(this, body);
     const rk = this.$(".gm-resetkeys"); // (the reference's RESET KEYS pill: on the tabs that list keys)
-    if (rk) { rk.hidden = id !== "controls" && id !== "fun"; rk.onclick = () => { resetKeys(); this.renderTab(); }; }
+    if (rk) { rk.hidden = id !== "controls"; rk.onclick = () => { resetKeys(); this.renderTab(); }; }
   },
   /** A view preset (VIEWS): the field of view and the camera's distance. */
   applyView(id) {

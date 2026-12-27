@@ -316,7 +316,7 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
         return Math.max(Number.isFinite(g) ? g : fallback, Number.isFinite(wl) ? wl : -Infinity);
       };
       const anchorZ = groundAt(ax, ay, 0);
-      const startZ = anchorZ + (S.funZ || 0) + 2.2;
+      const startZ = anchorZ + (S.feetZ || 0) + 2.2;
       droneState = createDroneState({
         anchorX: ax,
         anchorY: ay,
@@ -526,7 +526,7 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
 }
 
 export const CSS = `
-.gm.gm-photomode :is(.gm-top, .gm-hud, .gm-chatbtn, .gm-prompt, .gm-note, .gm-aim, .gm-jobpill, .gm-drivehud, .gm-set) { display: none !important; }
+.gm.gm-photomode :is(.gm-top, .gm-hud, .gm-chatbtn, .gm-prompt, .gm-note, .gm-jobpill, .gm-drivehud, .gm-set) { display: none !important; }
 .gm-photobar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 8; width: min(640px, calc(100% - 24px)); padding: 12px 16px; border-radius: 16px; background: var(--glass, rgba(8,12,22,.62)); border: 1px solid var(--glass-line, rgba(246,238,242,.22)); color: var(--hud-ink, #f6eef2); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); display: flex; flex-direction: column; gap: 10px; }
 .gm-photobar[hidden], .gm-photobar [hidden] { display: none; }
 .gm-phctrl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

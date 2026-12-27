@@ -1,6 +1,7 @@
 """The game's asset kit, one file per pack: web/assets/game/packs/<pack>.json is the edited source.
 
   packs/<pack>.json   {"pack": kit.packs entry, "assets": {name: kit asset}, "lod": {name: lod.json asset}}
+  edits.json          "kit": the values set by hand (pipeline/edits.py); they are laid over the packs' in kit.json only
   packs/_index.json   the rest of kit.json / lod.json (version, scenes, rules, budgets ...) and their key order
 A stream that adds a pack adds one file; nobody edits kit.json, lod.json or ASSETS.md by hand: they are generated.
 After a merge run `python tools/kitpacks.py` (regenerates all three). After a tool that writes kit.json / lod.json
@@ -9,6 +10,9 @@ tests/test_kitpacks.py fails when the generated files drift from packs/."""
 import json
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from pipeline import edits as E  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "web/assets/game"
 KIT_OWN = ("packs", "assets", "total_bytes")  # kit.json keys made from the pack files (placeholders in _index.json)
@@ -32,7 +36,7 @@ def explode(kit: dict, lod: dict, out: Path = OUT):
     for pack, p in kit["packs"].items():
         (d / f"{pack}.json").write_text(dumps({
             "pack": p,
-            "assets": {n: a for n, a in sorted(kit["assets"].items()) if a["pack"] == pack},
+            "assets": {n: E.strip({**a, "life": dict(a["life"])} if a.get("life") else dict(a)) for n, a in sorted(kit["assets"].items()) if a["pack"] == pack},
             "lod": {n: a for n, a in sorted(lod["assets"].items()) if a["pack"] == pack}}))
     for f in d.glob("*.json"):
         if f.stem != "_index" and f.stem not in kit["packs"]:
@@ -45,7 +49,8 @@ def gather(out: Path = OUT) -> tuple:
     index = json.loads((d / "_index.json").read_text())
     files = {f.stem: json.loads(f.read_text()) for f in sorted(d.glob("*.json")) if f.stem != "_index"}
     packs = {n: f["pack"] for n, f in files.items()}
-    assets = dict(sorted(a for f in files.values() for a in f["assets"].items()))
+    assets = E.overlay_all(dict(sorted(a for f in files.values() for a in f["assets"].items())),
+                           E.check_all(E.load(out / "edits.json"), "kit").get("kit", {}))
     lods = dict(sorted(a for f in files.values() for a in f["lod"].items()))
     made = {"packs": packs, "assets": assets, "total_bytes": sum(p["bytes"] for p in packs.values())}
     return ({k: made.get(k, v) if k in KIT_OWN else v for k, v in index["kit"].items()},

@@ -1,11 +1,10 @@
-// Lightweight Vietnamese street economy (VNĐ wallet, food stalls, vehicle repair & repaint, tailor wardrobe, ward police fine).
+// Lightweight Vietnamese street economy (VNĐ wallet, food stalls, vehicle repair & repaint, tailor wardrobe).
 // Pure pricing & atomic transaction helpers run in Node; `.gm-dialog` modal helpers render on demand in 3D hubs/features.
 import { t } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { DEFAULT_VND } from "../../core/gamestate.js";
 import { DMG_STAGE } from "./drive/damage.js";
 
-export const FINE_PER_STAR = 15000;
 export const REPAIR_TARIFF = Object.freeze({
   repair: 30000,
   repaint: 20000,
@@ -118,16 +117,12 @@ export function repairVehicle(gs, target, now = Date.now()) {
   if (!pay.ok) return pay;
   vh.hp = vh.maxHp || 100;
   vh.stage = DMG_STAGE.OK;
-  vh.brokenLightL = false;
-  vh.brokenLightR = false;
-  vh.steerBias = 0;
   vh.dents = null; // (its body, glass, lamps and lost parts: drive/dents.js)
   vh.burnTimer = 0;
   vh.exploded = false;
   vh.explodedAt = null;
   vh.wreckCleanupAt = null;
   if (st?.dyn) {
-    st.dyn.steerBias = 0;
     st.dyn.stalledUntil = 0;
   }
   return { ok: true, spent: pay.spent, vnd: pay.vnd, health: vh };
@@ -161,48 +156,6 @@ export function buyWardrobeItem(gs, itemId, now = Date.now()) {
   if (!pay.ok) return { ...pay, item };
   gs.dispatch({ t: "wardrobe", item: item.id }, now);
   return { ok: true, alreadyOwned: false, item, spent: pay.spent, vnd: walletOf(gs.get()) };
-}
-
-/** Compute administrative fine for wanted stars (1–4). Star 1 supports one free warning if unused. */
-export function computePoliceFine(stars, { freeWarningUsed = false } = {}) {
-  const s = Math.max(0, Math.min(4, stars | 0));
-  const fineAmount = s * FINE_PER_STAR;
-  const canWarn = s === 1 && !freeWarningUsed;
-  return {
-    stars: s,
-    fineAmount,
-    amount: canWarn ? 0 : fineAmount,
-    canWarn,
-  };
-}
-
-/** Clear wanted stars at Công An Phường via warning (1st star once) or administrative fine (15,000 VNĐ/star). */
-export function payPoliceFine(gs, wanted, { useWarning = false, freeWarningUsed = false } = {}, now = Date.now()) {
-  if (!wanted || (wanted.stars | 0) <= 0) return { ok: false, reason: "not_wanted" };
-  const stars = Math.max(1, Math.min(4, wanted.stars | 0));
-  const info = computePoliceFine(stars, { freeWarningUsed });
-  let paid = 0;
-  let warned = false;
-  if (useWarning && info.canWarn) {
-    warned = true;
-  } else {
-    const pay = spendVnd(gs, info.fineAmount, `police_fine:${stars}`, now);
-    if (!pay.ok) return { ...pay, stars, fineAmount: info.fineAmount };
-    paid = pay.spent;
-  }
-  wanted.stars = 0;
-  wanted.heat = 0;
-  wanted.evadeMsLeft = 0;
-  wanted.arrestHoldS = 0;
-  wanted.evading = false;
-  return {
-    ok: true,
-    cleared: true,
-    starsCleared: stars,
-    paid,
-    warned,
-    vnd: walletOf(gs?.get?.()),
-  };
 }
 
 // --- .gm-dialog UI helpers (invoked by hubs3d / living / M6 interactions) -------------------------------------------
@@ -310,36 +263,4 @@ export function openTailorShopDialog(S, { onEquip } = {}) {
     });
   };
   render();
-}
-
-/** Open Công An Phường administrative fine / warning `.gm-dialog`. */
-export function openPoliceFineDialog(S, { wanted, freeWarningUsed = false, onCleared } = {}) {
-  if (!S?.dialog) return null;
-  const stars = Math.max(0, wanted?.stars | 0);
-  const info = computePoliceFine(stars, { freeWarningUsed });
-  const save = S.save;
-  const affordFine = canAfford(save, info.fineAmount);
-  const d = S.dialog(`<h2>⭐ ${esc(t("Ward Police Station"))}</h2>${moneyHeader(save)}
-    ${stars > 0
-      ? `<p>${esc(t("Current wanted level: {stars} star(s)", { stars }))}</p>
-         <div class="gm-row">
-           ${info.canWarn ? `<button type="button" class="gm-btn gm-primary" data-warn="1">${esc(t("Accept 1st-star warning (Free)"))}</button>` : ""}
-           <button type="button" class="gm-btn${info.canWarn ? "" : " gm-primary"}" data-fine="1"${affordFine ? "" : " disabled"}>${esc(t("Pay administrative fine"))} (${esc(formatVnd(info.fineAmount))})</button>
-         </div>`
-      : `<p class="gm-muted">${esc(t("No active wanted level. Enjoy a cup of iced tea!"))}</p>`}
-    <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
-  d.querySelector("[data-warn]")?.addEventListener("click", () => {
-    const res = payPoliceFine(S.gs, wanted, { useWarning: true, freeWarningUsed });
-    if (!res.ok) return;
-    onCleared?.(res);
-    S.toast?.(t("Warning accepted — wanted level cleared!"));
-    S.closeDialog?.();
-  });
-  d.querySelector("[data-fine]")?.addEventListener("click", () => {
-    const res = payPoliceFine(S.gs, wanted, { useWarning: false, freeWarningUsed });
-    if (!res.ok) return S.toast?.(t("Not enough VNĐ!"));
-    onCleared?.(res);
-    S.toast?.(t("Paid {amount} fine — wanted level cleared!", { amount: formatVnd(res.paid) }));
-    S.closeDialog?.();
-  });
 }

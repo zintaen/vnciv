@@ -1,0 +1,67 @@
+{
+ "license": "Values chosen for this repository (MIT, original to this repository).",
+ "read me": "How hard a blow each part stands, in metres a second of the vehicle's own speed (3 = 11 km/h, 8 = 29, 14 = 50). dent: it is pushed in, cracked or bent. loose: it hangs, swings open or shakes. off: it falls away. null: that never happens to it. on: what it is fixed to. then: what the driver feels: pull (to one side), shake, stuck (cannot be steered), slow, opens. A name also stands for its left, right, front and rear ones (door: door_fl). A model writes `hurt` on a part only where it differs.",
+ "classes": {
+  "read me": "Every class of thing in the game: what it is made of (material: a name of physics.json; asphalt, soil and water come there with the physics work), how it gives way step by step, whether it may be broken, and what its model or data must carry (needs). when: now = the game uses it; later = only the fields are fixed, so that data made today need not be gone through again. by: what decides the step. thickness in m is what is taken where nobody measured (data never carry it as if measured): a wall of one brick laid lengthwise 0.11, of two 0.22; asphalt of a city street 0.07.",
+  "person": {"when": "now", "material": null, "gives": ["sways", "staggers", "falls and gets up", "thrown, limps a while"], "broken": false, "needs": ["skeleton", "height", "kg"], "by": "change of their own speed"},
+  "animal": {"when": "now", "material": null, "gives": ["staggers", "falls and gets up", "runs off"], "broken": false, "needs": ["skeleton", "height", "kg"], "by": "change of their own speed"},
+  "vehicle": {"when": "now", "material": "steel", "gives": ["dented", "hangs loose", "comes off", "smokes and burns"], "broken": true, "needs": ["pieces: part, kg", "even panels (dent)", "pivots", "rim, bend, crumple, burn"], "by": "own speed of the blow"},
+  "plant": {"when": "now", "material": "wood", "gives": ["sways", "leans", "loses a bough", "breaks"], "broken": true, "needs": ["trunk and crown apart", "d", "kg", "pieces: bough, trunk"], "by": "force, from size and material"},
+  "thing": {"when": "now", "material": "by its kind in physics.json", "gives": ["pushed", "dented or cracked", "breaks"], "broken": true, "needs": ["kg", "collide", "pieces: part, kg", "a post: d, wall, material"], "by": "own speed of the thing; a post: force, from size and material"},
+  "house": {"when": "later", "material": "brick", "thickness": 0.11, "gives": ["scratched render", "cracked", "a hole", "a storey gives way", "down"], "broken": true, "never": "heritage, temples and buildings of the state", "needs": ["storeys", "kept", "each wall: material, thickness, bears, cut"], "by": "energy"},
+  "wall": {"when": "later", "material": "brick", "thickness": 0.11, "gives": ["scratched", "cracked", "a hole as large as the blow", "falls"], "broken": true, "needs": ["material", "thickness", "bears", "cut"], "by": "energy"},
+  "road": {"when": "later", "material": "asphalt", "thickness": 0.07, "gives": ["scratched", "cracked", "a crater"], "broken": true, "needs": ["material", "thickness"], "by": "energy"},
+  "paving": {"when": "later", "material": null, "thickness": null, "gives": ["a slab lifts", "breaks"], "broken": true, "needs": ["material", "slab", "thickness"], "by": "energy"},
+  "ground": {"when": "later", "material": "soil", "thickness": null, "gives": ["footprint or rut", "churned up", "a crater"], "broken": true, "needs": ["material"], "by": "energy"},
+  "water": {"when": "later", "material": "water", "thickness": null, "gives": ["rings", "a splash", "a wave, then calm"], "broken": false, "needs": ["material", "depth where measured"], "by": "energy"},
+  "effect": {"when": "never", "material": null, "gives": [], "broken": false, "needs": []}
+ },
+ "car": {
+  "bumper":     {"dent": 2,   "loose": 5,    "off": 8,    "on": "block", "then": null},
+  "bonnet":     {"dent": 4,   "loose": 8,    "off": 16,   "on": "block", "then": "opens"},
+  "trunk":      {"dent": 4,   "loose": 8,    "off": 16,   "on": "block", "then": "opens"},
+  "wing":       {"dent": 3,   "loose": 9,    "off": 14,   "on": "block", "then": null},
+  "door":       {"dent": 3,   "loose": 10,   "off": 17,   "on": "block", "then": "opens"},
+  "lamp":       {"dent": 3,   "loose": 5,    "off": 7,    "on": "block", "then": null},
+  "mirror":     {"dent": 2,   "loose": 2.5,  "off": 3,    "on": "door",  "then": null},
+  "windscreen": {"dent": 4.5, "loose": null, "off": 13,   "on": "block", "then": null},
+  "back_glass": {"dent": 3.5, "loose": null, "off": 5.5,  "on": "block", "then": null},
+  "wheel":      {"dent": 6,   "loose": 12,   "off": 18,   "on": "block", "then": "pull"},
+  "block":      {"dent": 8,   "loose": null, "off": null, "on": null,    "then": "slow"}
+ },
+ "moto": {
+  "mirror":       {"dent": 2, "loose": 2.5,  "off": 3,    "on": "handlebar", "then": null},
+  "headlamp":     {"dent": 3, "loose": 5,    "off": 8,    "on": "handlebar", "then": null},
+  "tail_lamp":    {"dent": 3, "loose": 5,    "off": 8,    "on": "block",     "then": null},
+  "plate_holder": {"dent": 3, "loose": 5,    "off": 8,    "on": "block",     "then": null},
+  "panel":        {"dent": 3, "loose": 5,    "off": 8,    "on": "block",     "then": null},
+  "apron":        {"dent": 3, "loose": 6,    "off": 9,    "on": "inner",     "then": null},
+  "inner":        {"dent": 4, "loose": 7,    "off": 11,   "on": "block",     "then": null},
+  "fender":       {"dent": 3, "loose": 6,    "off": 9,    "on": "fork",      "then": null},
+  "muffler":      {"dent": 3, "loose": 6,    "off": 10,   "on": "block",     "then": null},
+  "rail":         {"dent": 4, "loose": 8,    "off": 12,   "on": "block",     "then": null},
+  "seat":         {"dent": 5, "loose": 8,    "off": 12,   "on": "block",     "then": "opens"},
+  "stand":        {"dent": 4, "loose": 7,    "off": 12,   "on": "block",     "then": null},
+  "centre_stand": {"dent": 5, "loose": 8,    "off": 13,   "on": "block",     "then": null},
+  "handlebar":    {"dent": 4, "loose": null, "off": null, "on": "fork",      "then": "pull"},
+  "fork":         {"dent": 6, "loose": 11,   "off": null, "on": "block",     "then": "stuck"},
+  "wheel":        {"dent": 5, "loose": 10,   "off": 16,   "on": "fork",      "then": "shake"},
+  "wheel_r":      {"dent": 5, "loose": 10,   "off": 16,   "on": "block",     "then": "shake"},
+  "block":        {"dent": 8, "loose": null, "off": null, "on": null,        "then": "slow"}
+ },
+ "fire": {
+  "read me": "smoke, fire, blast: own speed of ONE blow from which it can start at the named points (burn), whatever the vehicle's health says before; softer blows add up in its health as they do today.",
+  "car":  {"smoke": 11, "fire": 17, "blast": 22},
+  "moto": {"smoke": 10, "fire": 15, "blast": 20}
+ },
+ "tree": {
+  "read me": "No speeds: what a tree holds is a force, from its thickness (d, m) and its wood. Steps: leans, loose = a bough hangs, off = a bough down or the trunk broken.",
+  "bough": {"steps": ["leans", "hangs", "down"], "on": "trunk"},
+  "trunk": {"steps": ["leans", "breaks"], "on": null}
+ },
+ "street": {
+  "small":   {"dent": 1.5, "loose": 3, "off": 5,  "on": null,   "then": "stools, bins, signs on feet: dented, thrown, broken"},
+  "post":    {"steps": ["bent", "leaning", "broken off"], "needs": ["d", "wall", "material"], "on": null},
+  "shutter": {"dent": 2,   "loose": 6, "off": 10, "on": "house", "then": "dented, hangs from one rail, falls in"}
+ }
+}

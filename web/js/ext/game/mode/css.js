@@ -15,7 +15,7 @@ export function injectCss() {
 // - .gm-form > .gm-row:last-child: the form's buttons stay in view when the dialog scrolls
 const CSS = `
 .gm { position: fixed; inset: 0; z-index: 2000; background: #10161d; color: var(--ink, #efe4c6); font: 13px var(--sans, system-ui); overflow: hidden; touch-action: none; }
-.gm-c { transition: opacity .35s; } .gm.gm-xfade .gm-c { opacity: 0; transition: opacity .15s; } html.no-motion .gm-c { transition: none; }
+.gm.gm-under { visibility: hidden; pointer-events: none; } .gm.gm-clear { background: none; } .gm-c { transition: opacity .35s; } .gm.gm-lift .gm-c { transition: opacity .8s ease-in-out; } .gm.gm-over .gm-c { opacity: 0; transition: none; } .gm.gm-xfade .gm-c { opacity: 0; transition: opacity .15s; } html.no-motion .gm-c { transition: none; }
 .gm-c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 .gm-btn { font: inherit; color: inherit; background: rgba(16,25,35,.86); border: 1px solid var(--line, #c9a45c88); border-radius: 8px; padding: 7px 10px; cursor: pointer; min-height: 36px; }
 .gm-btn:hover, .gm-btn:focus-visible { border-color: var(--gold-bright, #ecd08e); outline: none; box-shadow: 0 0 0 2px #ecd08e55; }
@@ -55,7 +55,7 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-tabs { border-bottom-color: rgba(246,238,242,.14); } .gm-tab { font-size: 11px; letter-spacing: .2em; color: var(--hud-ink); opacity: .55; padding: 6px 10px 6px 0; margin-right: 6px; }
 .gm-set .gm-tabs .gm-tab[aria-selected="true"] { color: var(--hud-ink); opacity: 1; background: none; border-color: transparent; border-bottom-color: var(--hud-ink); }
 .gm-tabbody h4 { color: var(--hud-ink); opacity: .62; font-weight: 400; letter-spacing: .26em; font-size: 10px; }
-.gm-set :is(.gm-kcap, .gm-fun-key) { background: rgba(246,238,242,.06); border-color: rgba(246,238,242,.18); border-radius: 8px; letter-spacing: .06em; font-size: 12px; min-width: 92px; }
+.gm-set .gm-kcap { background: rgba(246,238,242,.06); border-color: rgba(246,238,242,.18); border-radius: 8px; letter-spacing: .06em; font-size: 12px; min-width: 92px; }
 .gm-tabbody h4 { margin: 10px 0 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim, #b9ab88); }
 .gm-krow, .gm-srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0; }
 .gm-kcap { min-width: 84px; min-height: 30px; padding: 3px 8px; text-align: center; }
@@ -64,14 +64,16 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-fps { position: absolute; left: 8px; bottom: 40px; font: 12px ui-monospace, monospace; color: #9f9; background: #000a; padding: 2px 6px; border-radius: 4px; pointer-events: none; }
 .gm:has(.gm-set:not([hidden])) .gm-chatbtn { visibility: hidden; }
 .gm-toast { position: absolute; top: max(56px, var(--gm-top, 56px)); left: 50%; max-width: calc(100% - 32px); text-align: center; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
+.gm-act { pointer-events: auto; margin-left: 6px; min-height: 28px; padding: 2px 12px; font: inherit; color: inherit; background: none; border: 1px solid currentColor; border-radius: 14px; cursor: pointer; }
 .gm-toast > div { background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); border-radius: 14px; padding: 7px 14px; font-size: 13px; letter-spacing: .03em; }
 .gm-setfoot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(246,238,242,.14); }
 .gm-setfoot .gm-btn[hidden] { display: none; }
 .gm-note { position: absolute; right: 8px; bottom: calc(2px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 16px); margin: 0; font: 400 10px var(--sans, system-ui); color: var(--hud-ink); opacity: .55; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
 .gm-note a { color: inherit; }
 .mly-credit { display: inline-flex; align-items: center; gap: 3px; vertical-align: bottom; }
-.mly-logo { width: 11px; height: 11px; flex: none; display: inline-block; }
-@media (max-width: 440px) { .gm-note:has(.mly-credit) { font-size: 9px; } .gm-note:has(.mly-credit) .mly-logo { width: 10px; height: 10px; } }
+.mly-logo { width: 52px; height: 14px; flex: none; display: inline-block; background: #212b36; border-radius: 3px; }
+.gm-note:has(.mly-credit) { opacity: .85; }
+@media (max-width: 440px) { .gm-note:has(.mly-credit) { font-size: 9px; } }
 .gm-notesrc { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .gm-srclist { position: absolute; right: 8px; bottom: 22px; z-index: 5; width: min(340px, calc(100% - 16px)); max-height: 50%; overflow: auto; padding: 12px 14px; border-radius: 12px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); font: 300 12px var(--sans, system-ui); }
 .gm-srclist[hidden] { display: none; }
@@ -103,13 +105,9 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-tabs { display: flex; gap: 4px; margin: 6px 0 10px; } .gm-tabs [aria-selected=true] { border-color: #ecd08e; background: #3a2c10; }
 .gm-danger { margin-top: 14px; border-top: 1px solid #c9a45c55; padding-top: 8px; } .gm-danger h3 { margin: 0; font-size: 14px; }
 .gm-privacy { margin-top: 12px; font-size: 12px; color: var(--ink-dim, #b9ab88); } .gm-privacy summary { cursor: pointer; color: var(--ink, #efe4c6); }
-.gm-loading i { position: absolute; left: 0; bottom: 0; width: 0; height: 3px; background: currentColor; transition: width .3s; }
-.gm-loading { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; font: 600 16px var(--serif, Georgia); background: #10161d; }
-.gm-aim { position: absolute; inset: 0; pointer-events: none; } .gm-aim[hidden] { display: none; }
-.gm-aimzone { position: absolute; left: 33%; top: 35%; width: 34%; height: 30%; }
-.gm-aimzone::before, .gm-aimzone::after { content: ""; position: absolute; top: 0; bottom: 0; width: 16px; border: 1.5px solid rgba(246,238,242,.55); }
-.gm-aimzone::before { left: 0; border-right: 0; } .gm-aimzone::after { right: 0; border-left: 0; }
-.gm-aimring { position: absolute; width: 14px; height: 14px; margin: -8.5px 0 0 -8.5px; border: 1.5px solid rgba(246,238,242,.85); border-radius: 50%; box-shadow: 0 0 2px rgba(0,0,0,.35); }
+.gm-loadbar { width: min(280px, 60vw); height: 4px; border-radius: 2px; background: #ffffff24; overflow: hidden; } .gm-loadbar i { display: block; width: 0; height: 100%; background: #ecd08e; transition: width .3s; }
+.gm-loading p { margin: 0; text-align: center; max-width: 80vw; } .gm-loading b { font: 500 13px var(--sans, system-ui); font-variant-numeric: tabular-nums; opacity: .75; } .gm-loading:not(.gm-stuck) [data-act=retry] { visibility: hidden; display: block; }
+.gm-loading { position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 14px; font: 600 16px var(--serif, Georgia); background: #10161d; }
 /* --- the reference's HUD (owner 2026-12-08): its places, sizes and type; our glass ---------------------------------------- */
 .gm-set { z-index: 3; top: 66px; right: 12px; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 78px); padding: 22px 20px 16px; font-weight: 300;
   background: rgba(12,17,26,.48); border-color: rgba(246,238,242,.22); box-shadow: 0 12px 36px rgba(0,0,0,.42);
@@ -134,16 +132,7 @@ html:lang(vi) .gm-set .gm-tabs { justify-content: space-between; gap: 4px; } htm
 .gm-set .gm-check > span { flex: 1; line-height: 1.35; }
 .gm-set .gm-check input[type=checkbox] { order: 2; margin: 0; }
 .gm-set .gm-look { font-size: 12px; line-height: 1.45; margin: 2px 0 10px; }
-.gm-set :is(.gm-kcap, .gm-fun-key) { min-width: 92px; min-height: 30px; padding: 3px 8px; font-size: 12px; font-weight: 400; letter-spacing: .04em; text-transform: none; }
-.gm-fun-master { border: 1px solid rgba(246,238,242,.22); border-radius: 12px; padding: 14px 16px; margin-bottom: 6px; }
-.gm-fun-master .gm-check { padding: 0; border-top: 0; }
-.gm-fun-master .gm-check > span { font-size: 15px; letter-spacing: .3em; text-transform: uppercase; font-weight: 400; }
-.gm-fun-master .gm-check small { letter-spacing: 0; text-transform: none; font-style: italic; }
-.gm-set .gm-fun-row .gm-check { display: flex; align-items: center; justify-content: flex-start; gap: 14px !important; padding: 0; border-top: 0; } .gm-set .gm-fun-row .gm-check input { order: 0; margin: 0; } /* (the reference's: the switch, then the name over its hint) */
-.gm-fun-master .gm-check input { order: 2; margin-left: auto; } /* (its master switch on the right) */
-.gm-fun-toys .gm-fun-row { padding: 8px 0; border-top: 1px solid rgba(246,238,242,.1); }
-.gm-fun-toys small { font-style: italic; }
-.gm-fun-toys.gm-off { opacity: .45; transition: opacity .2s; }
+.gm-set .gm-kcap { min-width: 92px; min-height: 30px; padding: 3px 8px; font-size: 12px; font-weight: 400; letter-spacing: .04em; text-transform: none; }
 .gm-setfoot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; padding-top: 14px; }
 .gm-setfoot .gm-btn { min-height: 38px; padding: 8px 10px; border-radius: 999px; font-size: 11px; font-weight: 400; letter-spacing: .26em; text-transform: uppercase; background: none; }
 .gm-setfoot .gm-resume { grid-column: 1 / -1; background: rgba(246,238,242,.08); }
@@ -151,6 +140,12 @@ html:lang(vi) .gm-set .gm-tabs { justify-content: space-between; gap: 4px; } htm
 .gm-chatbtn kbd { font: 400 10px var(--sans, system-ui); letter-spacing: 0; text-transform: none; padding: 1px 5px; border: 1px solid rgba(246,238,242,.45); border-radius: 4px; }
 .gm:has(.gm-chat:not([hidden])) .gm-chatbtn { visibility: hidden; }
 .gm:has(.gm-set:not([hidden])):not(:has(.gm-chat:not([hidden]))) .gm-chatbtn { visibility: visible; } /* (the pill stays beside the open settings, as the reference's) */
+.gm-heropill { position: absolute; left: 204px; bottom: 18px; min-height: 0; height: 32px; padding: 0 8px 0 12px; border-radius: 999px; display: flex; gap: 10px; align-items: center; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); }
+.gm-heropill[aria-pressed=true] { border-color: #e8c46a; color: #ffe6a6; }
+.gm-heropill kbd { font: 400 10px var(--sans, system-ui); letter-spacing: 0; text-transform: none; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; opacity: .8; }
+.gm-herohelp { position: absolute; left: 18px; bottom: 122px; padding: 12px 16px; border-radius: 12px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); font-size: 13px; pointer-events: none; animation: gm-tin .25s ease-out both; }
+.gm-herohelp b { font-weight: 500; } .gm-herohelp dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 8px 0 0; align-items: center; } .gm-herohelp dt { text-align: right; } .gm-herohelp dd { margin: 0; }
+.gm-herohelp kbd { font: 500 11px var(--sans, system-ui); padding: 2px 7px; border: 1px solid currentColor; border-radius: 5px; opacity: .9; white-space: nowrap; }
 .gm-prompt { bottom: 62px; }
 .gm-prompt kbd { border: 0; min-width: 0; height: auto; padding: 0; margin-right: 14px; font-size: 13px; letter-spacing: .24em; }
 .gm-toast > div { animation: gm-tin .25s ease-out both; } .gm-toast > div.gm-out { animation: gm-tout .3s ease-in both; }

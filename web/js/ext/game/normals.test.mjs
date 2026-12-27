@@ -7,6 +7,8 @@ import { Matrix3, Vector3 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { parsePack } from "./assets.js";
 import { trueNormals } from "./vehicles_catalog.js";
+import { ribbons } from "./geom.js";
+import { geo } from "./world/materials.js";
 
 const raw = gunzipSync(readFileSync(new URL("../../../assets/game/animals.glb.gz", import.meta.url)));
 const buf = () => raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
@@ -38,4 +40,7 @@ for (const o of src) {
   n++;
 }
 assert.ok(n > 0, "kit assets compared");
+// a kerb: its top looks up, its upright faces away from the road (all looked up: a kerb turned from the sun was lit like the road)
+const road = geo(ribbons([[2, 0, 0, 50, 0]], () => ({ w: 8.7, c: "#888888", lift: 0.1, sides: { w: 14, lift: 0.2, d: 0.5, c: "#999999" } }))), rn = road.attributes.normal, rp = road.attributes.position;
+for (let i = 0; i < rn.count; i++) assert.deepEqual([rn.getX(i), rn.getY(i), rn.getZ(i)].map((v) => Math.round(v) + 0), i < 4 ? [0, 1, 0] : [0, 0, Math.sign(rp.getZ(i))], `kerb corner ${i}`);
 console.log(`normals ok: ${src.length} meshes, ${n} kit assets`);

@@ -67,7 +67,8 @@
     ],
     "share": 0.15
    },
-   "standalone_file": "entities/buffalo_calf.glb.gz"
+   "standalone_file": "entities/buffalo_calf.glb.gz",
+   "linear": true
   },
   "buffalo_graze": {
    "pack": "animals2",
@@ -117,7 +118,8 @@
      0
     ]
    },
-   "standalone_file": "entities/buffalo_graze.glb.gz"
+   "standalone_file": "entities/buffalo_graze.glb.gz",
+   "linear": true
   },
   "buffalo_rider": {
    "pack": "animals2",
@@ -168,7 +170,8 @@
     ],
     "share": 0.15
    },
-   "standalone_file": "entities/buffalo_rider.glb.gz"
+   "standalone_file": "entities/buffalo_rider.glb.gz",
+   "linear": true
   },
   "cat": {
    "pack": "animals2",
@@ -203,7 +206,8 @@
     ],
     "share": 0.4
    },
-   "standalone_file": "entities/cat.glb.gz"
+   "standalone_file": "entities/cat.glb.gz",
+   "linear": true
   },
   "cat_lying": {
    "pack": "animals2",
@@ -244,7 +248,8 @@
     ],
     "share": 0.3
    },
-   "standalone_file": "entities/cat_lying.glb.gz"
+   "standalone_file": "entities/cat_lying.glb.gz",
+   "linear": true
   },
   "chicken_flock": {
    "pack": "animals2",
@@ -284,7 +289,8 @@
     ],
     "share": 0.5
    },
-   "standalone_file": "entities/chicken_flock.glb.gz"
+   "standalone_file": "entities/chicken_flock.glb.gz",
+   "linear": true
   },
   "cow_calf": {
    "pack": "animals2",
@@ -329,7 +335,8 @@
     ],
     "share": 0.15
    },
-   "standalone_file": "entities/cow_calf.glb.gz"
+   "standalone_file": "entities/cow_calf.glb.gz",
+   "linear": true
   },
   "cow_yellow": {
    "pack": "animals2",
@@ -375,7 +382,8 @@
     ],
     "share": 0.4
    },
-   "standalone_file": "entities/cow_yellow.glb.gz"
+   "standalone_file": "entities/cow_yellow.glb.gz",
+   "linear": true
   },
   "dog_black": {
    "pack": "animals2",
@@ -410,7 +418,8 @@
     ],
     "share": 0.3
    },
-   "standalone_file": "entities/dog_black.glb.gz"
+   "standalone_file": "entities/dog_black.glb.gz",
+   "linear": true
   },
   "dog_yellow": {
    "pack": "animals2",
@@ -445,7 +454,8 @@
     ],
     "share": 0.5
    },
-   "standalone_file": "entities/dog_yellow.glb.gz"
+   "standalone_file": "entities/dog_yellow.glb.gz",
+   "linear": true
   },
   "duck_flock": {
    "pack": "animals2",
@@ -493,7 +503,8 @@
      0
     ]
    },
-   "standalone_file": "entities/duck_flock.glb.gz"
+   "standalone_file": "entities/duck_flock.glb.gz",
+   "linear": true
   },
   "duck_herder": {
    "pack": "animals2",
@@ -583,7 +594,8 @@
     ],
     "share": 0.3
    },
-   "standalone_file": "entities/goat.glb.gz"
+   "standalone_file": "entities/goat.glb.gz",
+   "linear": true
   },
   "goat_herd": {
    "pack": "animals2",
@@ -625,7 +637,8 @@
     ],
     "share": 0.35
    },
-   "standalone_file": "entities/goat_herd.glb.gz"
+   "standalone_file": "entities/goat_herd.glb.gz",
+   "linear": true
   },
   "horse": {
    "pack": "animals2",
@@ -765,7 +778,8 @@
     ],
     "share": 0.4
    },
-   "standalone_file": "entities/pig.glb.gz"
+   "standalone_file": "entities/pig.glb.gz",
+   "linear": true
   },
   "pig_black": {
    "pack": "animals2",
@@ -808,7 +822,8 @@
     ],
     "share": 0.4
    },
-   "standalone_file": "entities/pig_black.glb.gz"
+   "standalone_file": "entities/pig_black.glb.gz",
+   "linear": true
   },
   "piglets": {
    "pack": "animals2",

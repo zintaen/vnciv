@@ -1,26 +1,36 @@
 // core/space: the surface agents stand on (surfaceOf) and the drawn street width rule (edgeWidth, rowWidths).
 import assert from "node:assert/strict";
-import { surfaceOf, edgeWidth, rowEdges, lanesOn, PAVE, SIDEWALK, LANE_W, ROAD_W } from "./space.js";
+import { surfaceOf, edgeWidth, rowEdges, lanesOn, PAVE, SIDEWALK, LANE_W, ROAD_W, KERB_M, createSpace } from "./space.js";
+import { polyGrid as grid, inRing as within } from "./space.js";
+{ // a long outline, asked by bands of its edges: the same answer as the walk round all of it, on its corners' heights too
+  const r = []; for (let i = 0; i < 900; i++) { const a = (i / 900) * 6.283185, q = 300 * (0.6 + 0.4 * Math.sin(i * 1.7) * Math.cos(i * 0.31)); r.push(Math.round(Math.cos(a) * q * 10) / 10, Math.round(Math.sin(a) * q * 10) / 10); }
+  const g = grid([r]); let inn = 0; for (let i = 0; i < 6000; i++) { const x = ((i * 37) % 641) - 320.5, y = i % 3 ? ((i * 91) % 653) - 326.5 : r[((i * 2) % 1800) + 1], w = within(r, x, y); inn += w; if ((g.inside(x, y) === 0) !== w) throw new Error(`band ${x} ${y}`); }
+  if (inn < 500 || inn > 5500) throw new Error("no fair sample");
+}
 
 // a tertiary street 8 m wide along x, a residential one (5.5 m) crossing it at x = 50, the ground 0.2 m up
 const rows = [[3, 0, 0, 100, 0], [4, 50, -40, 50, 40]], g = () => 0.2;
 const S = surfaceOf(rows, g, { off: () => -0.3 }), near = (a, b) => Math.abs(a - b) < 1e-9;
 assert.ok(near(S(20, 0), 0.2 + PAVE.road(3)), "carriageway: its lift over the ground under it");
 assert.ok(near(S(20, 3.9), 0.2 + PAVE.road(3)));
-assert.ok(near(S(20, 4.2), 0.2 + PAVE.kerb), "kerb line: 0.35 m past the carriageway");
+assert.ok(near(S(20, 4 + KERB_M / 2), 0.2 + (PAVE.walk + PAVE.road(3)) / 2), "the kerb rises to the pavement");
+for (let c = 0; c < 5; c++) assert.ok(PAVE.walk - PAVE.road(c) >= 0.125 && PAVE.walk - PAVE.road(c) <= 0.15, "TCXDVN 104:2007, 8.8.3");
 assert.ok(near(S(20, 5.5), 0.2 + PAVE.walk), "sidewalk band");
 assert.ok(near(S(20, 4 + SIDEWALK(3) / 2 + 0.1), 0.2 - 0.3), "off every ribbon: the base under the paving");
 assert.ok(near(S(50, 0), 0.2 + Math.max(PAVE.road(3), PAVE.road(4))), "a junction: the higher layer on top, as drawn");
-assert.ok(S(50, 2) >= 0.2 + PAVE.road(4) - 1e-9, "a crossing street's carriageway over the other's sidewalk");
 assert.ok(near(S(102, 0), 0.2 + PAVE.road(3)), "the ribbon's end overlap (0.6 half-width) still stands");
 // on a slope: follows the ground slope smoothly (no flat downhill overhang bars or floating sidewalk edges), matching geom.js ribbons()
+{ // a street under a bridge: on top one stands on the deck, with a cap on what lies under it
+  const deck = [3, 0, 0, 100, 0], low = [4, 50, -40, 50, 40], T = surfaceOf([deck, low], g, { groundFor: (r) => (r === deck ? () => 5.2 : g) });
+  assert.ok(near(T(50, 0), 5.2 + PAVE.road(3)) && near(T(50, 0, 1.4), 0.2 + PAVE.road(4)));
+}
 const slope = surfaceOf([[3, 0, 0, 100, 0]], (x) => x / 100);
 assert.ok(near(slope(20, 0), 20 / 100 + PAVE.road(3)) && near(slope(20, 5), 20 / 100 + PAVE.walk));
 // segmented 8 % longitudinal slope + cross-slope: carriageway stays above sidewalk on flat cross-section, and follows cross-slope without floating
 const longSlope = surfaceOf([[3, 0, 0, 10, 0, 20, 0, 30, 0]], (x) => 0.08 * x);
 const segSlope = surfaceOf([[3, 0, 0, 10, 0, 20, 0, 30, 0]], (x, y) => 0.08 * x + 0.04 * y);
 for (let x = 2; x <= 28; x += 2) {
-  assert.ok(longSlope(x, 0) > longSlope(x, 4.5), `long x=${x}: carriageway stays above sidewalk on 8% slope`);
+  assert.ok(near(longSlope(x, 4.5) - longSlope(x, 0), PAVE.walk - PAVE.road(3)), `long x=${x}: the pavement above the carriageway on an 8% slope`);
   assert.ok(near(segSlope(x, 0), 0.08 * x + PAVE.road(3)), `cross x=${x}: carriageway height`);
   assert.ok(near(segSlope(x, 5.5), 0.08 * x + 0.04 * 5.5 + PAVE.walk), `cross x=${x}: sidewalk follows cross-slope`);
 }
@@ -38,4 +48,7 @@ const e3 = { cls: 3, pts: [0, 0, 100, 0], width: 0, oneway: 1, lanesF: 3, lanesB
 assert.equal(E.get(rows[0]), e3); assert.equal(E.has(rows[1]), false);
 assert.deepEqual(lanesOn(e3, 3, 9.75), [3, 0, 1]); assert.deepEqual(lanesOn(e3, 3, 6), [2, 0, 1], "trimmed to ≥ 2.5 m lanes");
 assert.deepEqual(lanesOn(null, 1, 16), [2, 2, 0]); assert.equal(lanesOn(null, 3, 4).slice(0, 2).reduce((a, b) => a + b), 1, "a narrow two-way street: one lane, no line");
+// a bank under a street dries a river's strip as it does a water polygon (street tiles: holes)
+const ground = createSpace({ rivers: [[20, 0, 0, 100, 0]], land: [[40, -8, 60, -8, 60, 8, 40, 8]], holes: true }, { roads: [] });
+assert.equal(ground.wet(10, 5), true); assert.equal(ground.wet(50, 5), false);
 console.log("core/space ok");

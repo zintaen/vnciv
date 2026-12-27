@@ -70,8 +70,10 @@ export const PAL = [
   "#2c8c96", // 39 mint teal e-scooter
   "#9a2e22", // 40 maroon underbone
   "#d4691c", // 41 courier amber-orange
+  "#26282d", "#77797c", "#a9aaa6", "#2a3650", "#5d7391", "#a3b7c9", "#b9a688", "#6b5140", "#c49298", "#3f5746", "#7d2b33", "#9db3a4", "#d8cfc0", // 42-54 the street's clothes: black, greys, navy, denim, pale blue, khaki, brown, dusty pink, bottle green, wine, sage, ecru
 ];
-const SHIRTS = [9, 10, 11, 12, 13];
+// (a colour as often as it is seen, judged by eye: white, black, grey and navy most, strong ones seldom; not a multiple of three long, agentPaint)
+const SHIRTS = [13, 42, 45, 43, 54, 46, 42, 50, 13, 44, 45, 47, 9, 42, 48, 43, 13, 53, 10, 45, 54, 51, 42, 46, 49, 13, 44, 52, 11, 43, 12, 47];
 
 export const VEHICLE_PALETTES = Object.freeze({
   car: [32, 31, 33, 36, 35, 34, 1, 38],

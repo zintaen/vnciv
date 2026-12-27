@@ -10,17 +10,21 @@
 // 1 the instance's paintA, 2 its paintB); metres, facing +z, origin on the ground. kitMaterial() multiplies tinted
 // parts by the paints (so the baked AO stays), and instanceColor (setColorAt) multiplies everything as usual. Assets
 // authored with materials (culture3d) also carry "rm" = (roughness, metalness) per vertex (GLB attribute _RM).
+import { readAll } from "./progress.js";
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
-  LinearSRGBColorSpace, Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter,
-  NearestMipmapLinearFilter, NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector2,
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, CustomBlending, DataArrayTexture, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
+  InstancedBufferAttribute, InstancedMesh, LinearSRGBColorSpace, Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter,
+  NearestMipmapLinearFilter, NearestMipmapNearestFilter, OneFactor, OneMinusSrcAlphaFactor, ZeroFactor, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector2,
 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
-import { free } from "../../core/util.js";
+import { free, reflectance } from "../../core/util.js";
+import { CLEAR } from "../../core/space.js";
 import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
-import { cloneGm, preserveGm } from "./detail/mask.js";
+import { cloneGm, DET, inDet, preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
+import { lift } from "./world/cascades.js";
+import { FORM_V, shapeAt } from "./world/treeform.js";
 
 let env = null; // {fetch, base}: the browser's by default; tests pass their own with configure()
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -159,8 +163,11 @@ export async function packsFor(sceneId) {
  * `first` before the first frame (the core packs less LATE, and the tier-A landmarks the world build reads: `early`
  * asset names, landmarks.js buildModels), `late` right after it, `landmarks` (every other tier-A model of the scene)
  * streamed nearest first after it (world.js lmStream). */
-export async function scenePlan(sceneId, early = []) {
-  const all = await packsFor(sceneId), keep = new Set(early.map(packOf).filter(Boolean)), lm = (p) => p.startsWith("lma-");
+export async function scenePlan(sceneId, early = [], coarse = []) {
+  const all = await packsFor(sceneId); if (coarse.length) await lodTable();
+  const next = coarse.filter((n) => levelsOf(n).includes(1) && !ready.has(n));
+  await Promise.all(next.map((n) => (needLevel(n, 1), levelDone(n, 1))));
+  const keep = new Set(early.filter((n) => !next.includes(n)).map(packOf).filter(Boolean)), lm = (p) => p.startsWith("lma-");
   return { first: all.filter((p) => !LATE.includes(p) && (!lm(p) || keep.has(p))), late: all.filter((p) => LATE.includes(p)), landmarks: all.filter((p) => lm(p) && !keep.has(p)) };
 }
 /** kit.json's entry of an asset, loaded or not (size, min, foot, landmark: deck, rail, hide …), else null. */
@@ -216,7 +223,12 @@ function copyQ8(src, dst, off, count, size, scale, def = null) {
   }
 }
 
-export const KIT_NIGHT = { uLamps: { value: 0 } };
+export const KIT_NIGHT = { uLamps: { value: 0 }, uDrive: { value: 0 } }; // (uDrive: as materials.js NIGHT)
+// The kit's own models (tools/blender/vnkit*.py) hold their colours as a screen shows them, the scanned animals (integrate_entities.py; kit.json: "linear") the light they
+// throw back. Here all become light (core/util.js reflectance); a painted vertex is white in its own shade, a share of light already.
+const isLinear = (name) => !!kitNow?.assets?.[name.split("@")[0]]?.linear;
+const LIGHT8 = Uint8Array.from({ length: 256 }, (_, i) => Math.round(255 * reflectance(`#${i.toString(16).padStart(2, "0").repeat(3)}`)[0]));
+function toLight(col, tint) { for (let i = 0; i < tint.length; i++) if (!tint[i]) for (let k = 3 * i; k < 3 * i + 3; k++) col[k] = LIGHT8[col[k]]; }
 function kitGltfMat(m) {
   if (!m) return kitMaterial();
   let out = gltfMats.get(m);
@@ -239,11 +251,12 @@ vKl = step(0.5, fract(sin(dot(batchingMatrix[3].xz + floor(position.y / 3.0) * 7
 vKl = step(0.5, fract(sin(dot(instanceMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));
 #else
 vKl = 0.0;
-#endif`);
+#endif
+vKl *= step(tint, 0.5); // (glass only: a dark blue car or a black scooter is no lit window)`);
     const hasVKlF = s.fragmentShader.includes("varying float vKl;");
     const hasULamps = s.fragmentShader.includes("uniform float uLamps;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>${hasVKlF ? "" : "\nvarying float vKl;"}${hasULamps ? "" : "\nuniform float uLamps;"}`)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }\n#endif");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n{ vec3 kc = pow(max(vColor.rgb, 0.0), vec3(0.4545)); float kl = dot(kc, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(kc.r + 0.04, kc.b); }\n#endif");
   };
   pbr.customProgramCacheKey = () => `kit${pbr.alphaTest ? "|a" : ""}|pbr${paintMap ? "|paint" : ""}`;
   rmBind(pbr);
@@ -253,8 +266,34 @@ vKl = 0.0;
   return pbr;
 }
 
+const BARE = { color: [255, 255, 255], tangent: [127, 0, 0, 127], rm: [204, 0] }; // what a part without the attribute gets, as in parsePack
+/** The parts of model o ([[name, geometry]], in the model's frame) as one geometry, drawn once a material; userData.parts:
+ *  {name: [[first vertex, one past the last], …]}, to take a copy apart again. */
+export function joinParts(o, L) {
+  const mats = L.some(([, g]) => g.userData._mats); if (mats && !L.every(([, g]) => g.userData._mats)) throw new Error(`${o.name}: some parts have a material and some have none`);
+  const out = new BufferGeometry(), parts = {}, nv = L.reduce((s, [, g]) => s + g.attributes.position.count, 0), kinds = new Map(), runs = new Map();
+  for (const [, g] of L) for (const [k, a] of Object.entries(g.attributes)) if (!kinds.has(k)) kinds.set(k, a);
+  for (const [k, a] of kinds) {
+    const n = a.itemSize, to = new a.array.constructor(nv * n), bare = BARE[k]; let v = 0;
+    for (const [, g] of L) { const b = g.attributes[k], c = g.attributes.position.count; if (b) to.set(b.array, v * n); else if (bare) for (let i = 0; i < c * n; i++) to[v * n + i] = bare[i % n]; v += c; }
+    out.setAttribute(k, new BufferAttribute(to, n, a.normalized));
+  }
+  let v = 0;
+  for (const [name, g] of L) {
+    for (const { start, count, materialIndex } of mats ? g.groups : [{ start: 0, count: g.index.count }]) { const m = mats ? g.userData._mats[materialIndex] : null; (runs.get(m) || runs.set(m, []).get(m)).push([g.index.array, start, count, v]); }
+    const end = v + g.attributes.position.count; (parts[name] ||= []).push([v, end]); v = end;
+  }
+  const ix = new (nv > 65535 ? Uint32Array : Uint16Array)(L.reduce((s, [, g]) => s + g.index.count, 0)), _mats = [...runs.keys()]; let i = 0;
+  _mats.forEach((m, k) => { const from = i; for (const [a, start, count, base] of runs.get(m)) for (let j = 0; j < count; j++) ix[i++] = a[start + j] + base; if (mats) out.addGroup(from, i - from, k); });
+  out.setIndex(new BufferAttribute(ix, 1)); out.computeBoundingBox(); out.computeBoundingSphere();
+  out.name = o.name; out.userData = { ...o.userData, parts, ...(mats ? { _mats } : {}) };
+  for (const [, g] of L) g.dispose();
+  return out;
+}
+
 /** GLB bytes → Map(name → geometry in merge() layout, node transform applied; multi-primitive / PBR textures supported). */
 export async function parsePack(buf, surf = false) {
+  if (!kitNow && (env || globalThis.document)) await manifest(); // (which models hold light already)
   const loader = new GLTFLoader();
   const skippedTex = new Map();
   loader.register((parser) => ({
@@ -321,14 +360,22 @@ export async function parsePack(buf, surf = false) {
       deferredPbr.push(entry);
     }
   };
-  const visit = (o) => {
-    const assoc = gltf.parser?.associations?.get(o);
-    const isMultiMesh = o.isGroup && assoc?.meshes !== undefined;
+  const linked = (o) => gltf.parser?.associations?.get(o), many = (o) => o.isGroup && linked(o)?.meshes !== undefined;
+  const isPrim = (c) => c.isMesh && linked(c)?.nodes === undefined; // (a mesh node's own primitive, not another node hung on it)
+  const visit = (o, whole = "", put = (g) => out.set(g.name, g)) => {
+    const assoc = linked(o), name = whole || o.name; // (whole: the model that this node is a part of)
+    const isMultiMesh = many(o);
     if (!o.isMesh && !isMultiMesh) {
+      const parts = [];
+      if (o !== gltf.scene) o.traverse((n) => { if ((n.isMesh && !(many(n.parent) && isPrim(n))) || many(n)) parts.push(n); });
+      if (parts.some((n) => n.userData.part)) { // named parts (docs/MODEL_STANDARD.md): one model under this node's name
+        const L = []; for (const n of parts) visit(n, o.name, (g) => L.push([n.userData.part || n.name, g]));
+        put(joinParts(o, L)); return;
+      }
       for (const ch of o.children) visit(ch);
       return;
     }
-    const prims = isMultiMesh ? o.children.filter((c) => c.isMesh) : [o];
+    const prims = isMultiMesh ? o.children.filter(whole ? isPrim : (c) => c.isMesh) : [o];
     if (!prims.length) return;
     const meshDef = assoc?.meshes !== undefined ? json.meshes?.[assoc.meshes] : null;
     const hasExplicitMats = isMultiMesh || (meshDef?.primitives?.some((p) => p.material !== undefined) ?? false);
@@ -378,10 +425,11 @@ export async function parsePack(buf, surf = false) {
       if (!keepNrm) { const a = g.attributes.normal.array; g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); free(a); }
       if (g.attributes.tangent && !keepTan) { const a = g.attributes.tangent.array; g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127)); free(a); }
       if (!(g.attributes.color.array instanceof Uint8Array)) { const a = g.attributes.color.array; g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255)); free(a); }
+      if (!isLinear(name)) toLight(g.attributes.color.array, tint);
       if (g.attributes.rm && !keepRm) { const a = g.attributes.rm.array; g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255)); free(a); }
       g.computeBoundingBox(); g.computeBoundingSphere();
-      g.name = o.name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
-      out.set(o.name, g);
+      g.name = name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
+      put(g);
       collectTmpBufs(s);
       s.dispose();
       return;
@@ -416,10 +464,12 @@ export async function parsePack(buf, surf = false) {
         copyQ8(a.normal, nrm, vo, cnt, 3, 127, [0, 1, 0]);
         if (c) {
           copyQ8(c, col, vo, cnt, 3, 255, [1, 1, 1]);
+          const code = !pm.material?.map && !isLinear(name);
           for (let i = 0; i < cnt; i++) {
             if (surf) { sc[vo + i] = Math.round(c.getComponent(i, 3) * 15); tint[vo + i] = 0; }
             else tint[vo + i] = Math.round(c.getComponent(i, 3) * 2);
           }
+          if (code) toLight(col.subarray(3 * vo, 3 * (vo + cnt)), tint.subarray(vo, vo + cnt)); // (under a picture the vertex colour is its shade alone)
         } else {
           col.fill(255, vo * 3, (vo + cnt) * 3);
         }
@@ -461,8 +511,8 @@ export async function parsePack(buf, surf = false) {
     if (lamp) g.setAttribute("lamp", new BufferAttribute(lamp, 1));
     g.setIndex(new BufferAttribute(idx, 1));
     g.computeBoundingBox(); g.computeBoundingSphere();
-    g.name = o.name; g.userData = { ...o.userData, _mats: wrappedMats };
-    out.set(o.name, g);
+    g.name = name; g.userData = { ...o.userData, _mats: wrappedMats };
+    put(g);
   };
   visit(gltf.scene);
   const binBody = gltf.parser?.extensions?.KHR_binary_glTF?.body;
@@ -488,6 +538,12 @@ export async function parsePack(buf, surf = false) {
  * @param {string} pack
  * @param {{priority?: number}} [opts]
  */
+/** What is not in the first view waits for this: the country beyond a city's streets, its animals, the finer vehicles (mode.js: until
+ *  the player who comes down out of the map stands on the street; owner's limit of 80 MB until then). */
+let first = null;
+export const holdLate = (p) => { const q = (first = p.then(() => { if (first === q) first = null; })); };
+export const waiting = () => first;
+export const later = (pack) => (first ? first.then(() => loadPack(pack)) : loadPack(pack));
 export function loadPack(pack, opts = undefined) {
   if (!packs.has(pack)) {
     const isLm = pack.startsWith("lma-");
@@ -502,18 +558,52 @@ export function loadPack(pack, opts = undefined) {
       return withPackSlot(async () => {
         const r = await E().fetch(url(p.file));
         if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
-        const raw = await r.arrayBuffer();
+        const raw = opts?.onBytes ? await readAll(r, opts.onBytes) : await r.arrayBuffer();
         const buf = await gunzip(raw);
         free(raw);
         if (!buf) throw new Error("no DecompressionStream");
         const m = await parsePack(buf, isLm);
         free(buf);
-        for (const [n, g] of m) ready.set(n, g);
+        for (const [n, g] of m) ready.set(n, clearStem(n, byHand(n, g)));
         return m;
       }, prio, epoch);
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
   }
   return packs.get(pack);
+}
+
+const GLOW = { flood: 5, windows: 6, none: 7 }; // (codes of the vertex attribute `lamp`, kitPatch: 1 to 4 are a vehicle's lamps)
+/** The night light of a model that is no landmark (those: lmdraw.js): lit from below, its dark glass, or none at all. */
+export function nightLit(g, night) {
+  const n = g.attributes.position.count, was = g.attributes.lamp?.array, a = new Float32Array(n);
+  for (let i = 0; i < n; i++) a[i] = was?.[i] > 0 && was[i] < 4.5 ? was[i] : GLOW[night] || 0;
+  g.setAttribute("lamp", new BufferAttribute(a, 1));
+}
+/** The colour [r, g, b] over one copy of a model whose copies differ (kit.json vary, %, set by hand), by the copy's own seed; null when they do not. */
+export function varied(name, seed, v = kitNow?.assets?.[name.split("@")[0]]?.vary) {
+  if (!v) return null;
+  const h = (k) => { const x = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return (2 * (x - Math.floor(x)) - 1) * v / 100; };
+  const l = 1 + h(1), w = 0.4 * h(2); // (lighter or darker, and a little warmer or cooler)
+  return [l * (1 + w), l, l * (1 - w)];
+}
+/** A copy's seed from where it stands (m): the same however often the scene is laid again. */
+export const seedAt = (x, z) => (Math.round(x * 20) + Math.round(z * 20) * 7919) % 1e6;
+/** Each instance of a still kit mesh in its own colour, once its matrices are set (nothing when the model's copies are alike). */
+export function varyCopies(im, name) {
+  if (!varied(name, 0)) return;
+  const at = im.instanceMatrix.array, c = new Color();
+  for (let i = 0; i < im.count; i++) im.setColorAt(i, c.setRGB(...varied(name, seedAt(at[i * 16 + 12], at[i * 16 + 14]))));
+}
+/** The same colour in one number, for the batches' texture (kitPatch). */
+export const packed = (c) => c.reduce((s, x, i) => s + Math.min(255, Math.round(x * 128)) * 256 ** i, 0);
+
+/** A model as set by hand in the asset manager (kit.json k: its size, tone: a colour over its own; pipeline/edits.py). */
+function byHand(name, g) {
+  const { k, tone, night, landmark } = kitNow?.assets?.[name] || {}, c = g.attributes.color;
+  if (night && !landmark && !name.startsWith("lma_")) nightLit(g, night);
+  if (k) { g.scale(k, k, k); if (g.boundingSphere) g.computeBoundingSphere(); }
+  if (tone && c) { const q = reflectance(tone); for (let i = 0; i < c.count; i++) for (let j = 0; j < 3; j++) c.setComponent(i, j, c.getComponent(i, j) * q[j]); }
+  return g;
 }
 
 const full = new Map(); // name → its whole lod.json entry (every level; kit assets), once lod.json is in
@@ -531,22 +621,101 @@ const onLevel = new Set();
 export function onLevels(fn) { onLevel.add(fn); return () => onLevel.delete(fn); }
 /** Whether `name`'s level lv is in; if not, starts fetching the one file that holds it (that pack's level lv, every
  * asset of the pack at once) and returns false. Levels the asset does not have count as in. */
-export function needLevel(name, lv) {
-  if (!lv) { if (ready.has(name)) return true; const p = packOf(name); if (p) loadPack(p).then(() => { for (const f of onLevel) f(); }); return !p; } // (LOD0: the pack itself)
+export function needLevel(name, lv, prio = 0) {
+  if (!lv) { if (ready.has(name)) return true; const p = packOf(name); if (p) loadPack(p, prio ? { priority: prio } : undefined).then(() => { for (const f of onLevel) f(); }); return !p; } // (LOD0: the pack itself)
   if (ready.has(`${name}@${lv}`)) return true;
   const e = full.get(name), l = e?.lods.find((x) => x.level === lv);
   if (!l) return true;
-  if (!levelP.has(l.file)) levelP.set(l.file, loadLevel(e.pack, l.file, lv).then(() => { for (const f of onLevel) f(); }).catch((x) => console.warn("game assets: LOD", l.file, x.message)));
+  if (!levelP.has(l.file)) levelP.set(l.file, loadLevel(e.pack, l.file, lv, prio).then(() => { for (const f of onLevel) f(); }).catch((x) => console.warn("game assets: LOD", l.file, x.message)));
   return false;
 }
 /** Settles when `name`'s level lv has been fetched (or failed); needLevel starts it. */
 export const levelDone = (name, lv) => levelP.get(full.get(name)?.lods.find((x) => x.level === lv)?.file) || Promise.resolve();
 /** Every level fetch started so far, settled (tests, the payload count). */
 export const levelsIdle = async () => { let n; do { n = levelP.size; await Promise.all(levelP.values()); } while (levelP.size !== n); };
+/** How high the connected piece of a vertex reaches (corners at one place count as one; key: what else must agree). */
+function pieces(g, key = () => "") {
+  const p = g.attributes.position, ix = g.index.array, n = p.count, par = new Int32Array(n), at = new Map();
+  const of = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+  for (let i = 0; i < n; i++) { const k = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)},${key(i)}`; par[i] = at.get(k) ?? i; if (par[i] === i) at.set(k, i); }
+  for (let i = 0; i + 2 < ix.length; i += 3) { par[of(ix[i + 1])] = of(ix[i]); par[of(ix[i + 2])] = of(ix[i]); }
+  const hi = new Float32Array(n);
+  for (let i = 0; i < n; i++) hi[of(i)] = Math.max(hi[of(i)], p.getY(i));
+  return (i) => hi[of(i)];
+}
+/** A stand's flat dark plates, one at each trunk's foot, go: on a slope they stood out of the grass, and the ground paints its own floor. */
+function noPlates(g) {
+  const ix = g.index.array, hi = pieces(g), out = [];
+  if (g.groups.length > 1) return g;
+  for (let i = 0; i + 2 < ix.length; i += 3) if (hi(ix[i]) > 0.05) out.push(ix[i], ix[i + 1], ix[i + 2]);
+  g.setIndex(new BufferAttribute(new ix.constructor(out), 1)); if (g.groups.length) { const m = g.groups[0].materialIndex; g.clearGroups(); g.addGroup(0, out.length, m); }
+  return g;
+}
+const STAND = /^(forest_|plantation_|bamboo_grove|rubber_tree_row)/, PLANTED = /^(tree_|palm_|bamboo_|forest_|plantation_|rubber_tree)/;
+const raised = new Map(); // tree → the two heights of raise(), the same for all its levels
+/** The wood of a tree that carries its crown (a limb that begins under c and ends over it), per vertex; and, where such a limb
+ *  stands out from the stem under c, the stem drawn longer and the crown closer by as much: the tree's height stays. */
+function raise(name, g, c) {
+  const p = g.attributes.position, w = g.attributes.wind, n = p.count, bears = new Uint8Array(n), wood = (i) => !w || w.getY(i) < 0.01, hi = pieces(g, wood);
+  for (let i = 0; i < n; i++) bears[i] = wood(i) && hi(i) > c ? 1 : 0;
+  if (!raised.has(name)) {
+    const top = g.boundingBox.max.y; let reach = c;
+    for (let i = 0; i < n; i++) { const y = p.getY(i); if (bears[i] && y > 1.5 && y < reach && Math.hypot(p.getX(i), p.getZ(i)) > 1.2) reach = y; }
+    const from = 0.6 * reach; raised.set(name, reach < c ? [from, from + ((c - reach) * (top - from)) / (top - reach), top] : null);
+  }
+  const r = raised.get(name);
+  if (r) for (let i = 0; i < n; i++) { const y = p.getY(i), [a, b, t] = r; if (y > 0 && y < t) p.setY(i, y < a ? (y * b) / a : b + ((y - a) * (t - b)) / (t - a)); }
+  return bears;
+}
+/** What a street's tree keeps clear: the boughs of a tree that hang lower than CLEAR m (at its smallest scale, 0.85; of a small
+ *  tree the lower 55 %) and stand out from its stem are cut, but for the limbs that carry the crown, as the parks service does: people, a truck and the camera pass. */
+export function clearStem(name, g) {
+  if (STAND.test(name) && g.index && !g.userData?.impostor) noPlates(g);
+  if (PLANTED.test(name) && g.index && !g.userData?.impostor) { // the foot goes on into the earth: on a slope it hung over its lower side
+    if (!g.boundingBox) g.computeBoundingBox(); // (its size stays the tree's own)
+    const p = g.attributes.position, w = g.attributes.wind, deep = STAND.test(name) ? 1.5 : 0.5;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.03 && (!w || w.getY(i) < 0.01)) p.setY(i, -deep);
+  }
+  if (!/^tree_/.test(name) || g.userData?.impostor || !g.index) return g;
+  if (!g.boundingBox) g.computeBoundingBox();
+  const p = g.attributes.position, ix = g.index.array, out = [], c = Math.min(CLEAR / 0.85, 0.55 * g.boundingBox.max.y), groups = g.groups.length ? g.groups : [{ start: 0, count: ix.length }], to = [];
+  const bears = raise(name, g, c); // (cut too, a phượng's six limbs left its stem a stump under a crown in the air)
+  let foot = 0.6; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.3) foot = Math.max(foot, 1.05 * Math.hypot(p.getX(i), p.getZ(i))); // (an old tree's stem is thicker than 0.6 m at the foot: cut there, it stood on a leg)
+  foot = Math.min(foot, 1.6);
+  for (const q of groups) {
+    const start = out.length;
+    for (let i = q.start; i + 2 < q.start + q.count; i += 3) {
+      const [a, b, d] = [ix[i], ix[i + 1], ix[i + 2]], low = Math.min(p.getY(a), p.getY(b), p.getY(d)), far = Math.max(...[a, b, d].map((k) => Math.hypot(p.getX(k), p.getZ(k))));
+      if (low >= c || bears[a] || far < 0.6 + 0.2 * low || (low < 0.3 && far < foot)) out.push(a, b, d);
+    }
+    to.push([start, out.length - start, q.materialIndex]);
+  }
+  if (g.groups.length) { g.clearGroups(); for (const [s, n, m] of to) g.addGroup(s, n, m); }
+  g.setIndex(new BufferAttribute(new ix.constructor(out), 1));
+  return g;
+}
+/** A far tree is two pictures that stand crossed: from high above, two thin lines. A third lies in its crown, cut from the crown's
+ *  part of the same picture; from the ground it is seen edge-on, that is not at all. */
+export function topCard(name, g) {
+  if (!/^tree_/.test(name) || !g.userData?.impostor || g.index?.count !== 12) return g;
+  const P = g.attributes.position, U = g.attributes.uv, V = [0, 1, 2, 3].map((i) => ({ i, y: P.getY(i), h: Math.hypot(P.getX(i), P.getZ(i)), u: U.getX(i), v: U.getY(i) }));
+  const hi = Math.max(...V.map((q) => q.y)), lo = Math.min(...V.map((q) => q.y)), top = V.filter((q) => q.y > (hi + lo) / 2), low = V.find((q) => q.y < (hi + lo) / 2);
+  if (top.length !== 2 || !low) return g;
+  const R = Math.max(top[0].h, top[1].h), deep = Math.min(2 * R, 0.75 * (hi - lo)), v1 = top[0].v, v0 = v1 + ((low.v - v1) * deep) / (hi - lo), y = hi - deep / 2;
+  const at = { position: [[-R, y, -R], [R, y, -R], [R, y, R], [-R, y, R]], normal: Array(4).fill([0, 1, 0]), uv: [[top[0].u, v1], [top[1].u, v1], [top[1].u, v0], [top[0].u, v0]] };
+  for (const k in g.attributes) {
+    const a = g.attributes[k], n = a.itemSize, b = new BufferAttribute(new a.array.constructor(12 * n), n, a.normalized);
+    for (let i = 0; i < 12; i++) for (let c = 0; c < n; c++) b.setComponent(i, c, i < 8 ? a.getComponent(i, c) : at[k] ? at[k][i - 8][c] : a.getComponent(top[0].i, c));
+    g.setAttribute(k, b);
+  }
+  g.setIndex([...g.index.array, 8, 10, 9, 8, 11, 10]);
+  if (g.groups.length) { const m = g.groups[0].materialIndex; g.clearGroups(); g.addGroup(0, 18, m); }
+  return g;
+}
 /** The levels an asset has (lod.json), loaded or not: [0, 1, 2, 3] or fewer. */
 export const levelsOf = (name) => full.get(name)?.lods.map((l) => l.level) || [0];
 
-async function loadLevel(pack, f, lv) {
+async function loadLevel(pack, f, lv, prio = 0) {
   const isLm = pack.startsWith("lma-"), epoch = isLm ? currentPackEpoch() : 0;
   return withPackSlot(async () => {
     const r = await E().fetch(url(f));
@@ -558,11 +727,11 @@ async function loadLevel(pack, f, lv) {
     const m = await parsePack(buf, isLm);
     free(buf);
     for (const [n, g] of m) {
-      ready.set(`${n}@${lv}`, g);
+      ready.set(`${n}@${lv}`, topCard(n, clearStem(n, byHand(n, g))));
       const e = full.get(n);
       if (e) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
     }
-  }, isLm ? 2 : 3, epoch);
+  }, prio || (isLm ? 2 : 3), epoch);
 }
 
 /** An asset's LOD entry ({radius, lods: [{level, screen, tris, …}]}, look/lod.js reads it) cut to the levels loaded so
@@ -572,10 +741,15 @@ export const lodEntry = (name) => { const e = lods.get(name); return e && e.lods
 export const lodFull = (name) => { const e = full.get(name); return e && e.lods.length > 1 ? e : null; };
 
 /** Load several packs at once (never rejects); resolves to the number of assets available. */
-export async function loadKit(list) {
-  let i = 0;
+export async function loadKit(list, onPart = null) {
+  let i = 0, got = 0;
+  const k = onPart && await manifest(), all = list.reduce((n, p) => n + (k?.packs?.[p]?.bytes || 0), 0) || 1;
   await Promise.all(Array.from({ length: Math.min(2, list.length) }, async () => {
-    while (i < list.length) await loadPack(list[i++]);
+    while (i < list.length) {
+      const p = list[i++], size = k?.packs?.[p]?.bytes || 0; let had = 0; // (the bytes as they come; a pack that was in already, or a compressed answer that counts otherwise: its size once it is in)
+      await loadPack(p, onPart && { onBytes(n) { n = Math.min(n, size - had); had += n; got += n; onPart(got / all); } });
+      got += size - had; onPart?.(got / all);
+    }
   }));
   return assetNames().length;
 }
@@ -584,7 +758,7 @@ export async function loadKit(list) {
  * instanced() adds them), plus per-vertex PBR roughness/metalness (attribute rm, defaulting to 0.8/0.0 when absent).
  * Chain it into another onBeforeCompile (e.g. world.js holed()) when needed. */
 export const RMU = { uHasRm: { value: 0 } };
-export const LAMPU = { uHasLamp: { value: 0 }, uLamps: KIT_NIGHT.uLamps, uPoliceBeacon: { value: 0 } };
+export const LAMPU = { uHasLamp: { value: 0 }, uLamps: KIT_NIGHT.uDrive, uPoliceBeacon: { value: 0 } };
 const emptyBatch = new DataTexture(new Float32Array(16), 4, 1, RGBAFormat, FloatType);
 emptyBatch.magFilter = emptyBatch.minFilter = NearestFilter; emptyBatch.generateMipmaps = false; emptyBatch.needsUpdate = true;
 export const BATCHU = { uBatchData: { value: emptyBatch } };
@@ -630,14 +804,15 @@ export function kitPatch(s) {
   s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${vDecl ? vDecl + "\n" : ""}` + LOD_V)
     .replace("#include <color_vertex>", `#include <color_vertex>
 vRm = uHasRm > 0.5 ? rm : vec2(0.8, 0.0);
-vLamp = uHasLamp > 0.5 ? lamp : 0.0;
-vLampSide = position.x;
+vLamp = uHasLamp > 0.5 || lamp > 4.5 ? lamp : 0.0;
+vLampSide = lamp > 4.5 ? position.y : position.x;
 #ifdef USE_BATCHING
 { int bIdx = int(getIndirectIndex(gl_DrawID));
   ivec2 bUv = ivec2((bIdx & 1023) * 4, bIdx >> 10);
   vec3 bPA = texelFetch(uBatchData, bUv, 0).rgb;
-  vec3 bPB = texelFetch(uBatchData, bUv + ivec2(1, 0), 0).rgb;
-  vColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? bPA : bPB; }
+  vec4 bPB = texelFetch(uBatchData, bUv + ivec2(1, 0), 0);
+  vColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? bPA : bPB.rgb;
+  if (bPB.a > 1.5) vColor.rgb *= vec3(mod(bPB.a, 256.0), mod(floor(bPB.a / 256.0), 256.0), floor(bPB.a / 65536.0)) / 128.0; }
 #elif defined(USE_INSTANCING)
 vColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : paintB;
 #endif`)
@@ -660,7 +835,13 @@ metalnessFactor = clamp(vRm.y, 0.0, 1.0);
 #endif
 #endif`)
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-if (vLamp > 0.5) {
+if (vLamp > 6.5) totalEmissiveRadiance = vec3(0.0);
+else if (vLamp > 5.5) {
+#ifdef USE_COLOR
+  totalEmissiveRadiance = vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * step(dot(vColor.rgb, vec3(0.3, 0.59, 0.11)), 0.16) * step(vColor.r + 0.04, vColor.b); // (every pane; else a seeded half: kitGltfMat)
+#endif
+} else if (vLamp > 4.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.80, 0.55) * 0.35 * uLamps * exp(-0.12 * max(0.0, vLampSide));
+else if (vLamp > 0.5) {
   vec3 kLc = vLamp < 1.5 ? vec3(3.0, 2.6, 1.8) * uLamps
     : vLamp < 2.5 ? vec3(2.2, 0.15, 0.10) * uLamps
     : vLamp < 3.5 ? vec3(2.4, 1.30, 0.12) * uLamps
@@ -672,8 +853,19 @@ if (vLamp > 0.5) {
   lodFrag(s);
 }
 /** The LOD crossfade alone (for a material without the kit's paints, e.g. world.js's building tiles). */
-export function lodPatch(s) {
+export function lodPatch(s, perPixel = false) {
   Object.assign(s.uniforms, LODU);
+  if (perPixel) { // (building tiles: a wall's corners lie far apart, and the near house and its far box have different ones: a fade worked out at the corners left holes one saw the sky through)
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 lodF;\nflat varying vec4 vLodB;\nvarying vec3 vLodP;").replace("#include <project_vertex>", `#include <project_vertex>
+vLodB = abs(lodF);
+#ifdef USE_INSTANCING
+vLodP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+#else
+vLodP = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nflat varying vec4 vLodB;\nvarying vec3 vLodP;\nuniform float uLodRest;").replace("void main() {", "void main() {\nfloat vLodT; { vec4 lf = vLodB; float d = distance(cameraPosition, vLodP);\n" + LOD_T + "}\n" + LOD_F);
+    return;
+  }
   s.uniforms.uBatchData ??= BATCHU.uBatchData;
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + LOD_V).replace("#include <project_vertex>", "#include <project_vertex>\n" + LOD_V2);
   lodFrag(s);
@@ -703,6 +895,10 @@ export function lodRest(cam, now = performance.now()) {
   camAt.set(v); restAt = now;
   LODU.uLodRest.value = Math.max(0, Math.min(1, LODU.uLodRest.value + (moved ? -dt : dt) / 0.4));
 }
+const LOD_T = `float fi = lf.y > 1.5 ? clamp((d - lf.x) / (lf.y - lf.x), 0.0, 1.0) : 1.0;
+  float fo = lf.w > 1.5 ? clamp((d - lf.z) / (lf.w - lf.z), 0.0, 1.0) : 0.0;
+  fi = mix(fi, step(0.5, fi), uLodRest); fo = mix(fo, step(0.5, fo), uLodRest);
+  vLodT = fo > 0.0 ? -fo : fi; `;
 const LOD_V2 = `{
 #ifdef USE_BATCHING
   int bIdx = int(getIndirectIndex(gl_DrawID));
@@ -718,10 +914,7 @@ const LOD_V2 = `{
 #endif
 #endif
   float d = distance(cameraPosition, lo);
-  float fi = lf.y > 1.5 ? clamp((d - lf.x) / (lf.y - lf.x), 0.0, 1.0) : 1.0;
-  float fo = lf.w > 1.5 ? clamp((d - lf.z) / (lf.w - lf.z), 0.0, 1.0) : 0.0;
-  fi = mix(fi, step(0.5, fi), uLodRest); fo = mix(fo, step(0.5, fo), uLodRest);
-  vLodT = fo > 0.0 ? -fo : fi; }`;
+${LOD_T}}`;
 const LOD_F = `{ vec2 lp = mod(floor(gl_FragCoord.xy), 4.0);
   float g = ((mod(lp.x + lp.y * 2.0, 4.0) * 4.0 + mod(lp.y, 2.0) * 2.0 + mod(lp.x, 2.0)) + 0.5) / 16.0;
   if (vLodT < 0.0 ? -vLodT >= 1.0 - g : vLodT < 1.0 - g) discard; }`;
@@ -772,6 +965,23 @@ export const FOL_PBR = {
 };
 // per vertex `wind` (GLB _WIND, tools/blender/vnkit_lib.py): x = bend (follows the sway, ×0.6 m at strength 1; 0 at the
 // ground), y = flutter (leaf-card tips); the phase from the instance's position, so no two trees move as one
+/** The plants that differ from copy to copy (world/treeform.js): one tree a model, never a stand of several. */
+const TREE = /^(tree|palm)_/;
+// ponytail: WebGL only, as LIME: the WebGPU trial (gpu.js) draws every copy alike
+const TREE_V = `#ifdef KIT_TREE
+vec2 treeQ = vec2(0.0); // (its own place in its tile or scene; at the very origin, a felled tree's own mesh: as it is)
+#ifdef USE_BATCHING
+treeQ = batchingMatrix[3].xz;
+#elif defined(USE_INSTANCING)
+treeQ = instanceMatrix[3].xz;
+#endif
+if (treeQ != vec2(0.0)) { transformed = treeShape(transformed, treeQ);
+#ifdef USE_COLOR
+if (wind.y > 0.01) vColor.rgb *= treeLeaf(treeQ);
+#endif
+}
+#endif
+`;
 const WIND_V = `{ mat4 wm = modelMatrix;
 #ifdef USE_BATCHING
   wm = wm * batchingMatrix;
@@ -782,13 +992,42 @@ const WIND_V = `{ mat4 wm = modelMatrix;
   vec3 wd = normalize((vec4(uWindDir.x, 0.0, uWindDir.y, 0.0) * wm).xyz + 1e-5);
   transformed += wd * wind.x * 0.6 * ws * (0.55 + 0.35 * sin(wt * 0.9 + ph) + 0.15 * sin(wt * 2.1 + ph * 1.7));
   transformed += vec3(0.4, 1.0, 0.3) * wind.y * 0.07 * ws * sin(wt * 5.3 + ph * 3.0 + dot(position, vec3(2.1, 1.3, 1.7))); }`;
+// A street tree's whitewash ("quét vôi gốc cây"): paint in its own bark up to 0.8-1.2 m, each tree its own, never a mesh round it. An instance
+// carries it as a negative lodF.x (the crossfade reads |lodF|; a tinted tree has no vertex attribute left for a flag):
+// systems/flora.js, by tree_numbers.js. ponytail: WebGL only; the WebGPU trial (gpu.js) shows bare bark, port it there if it ships
+const LIME_V = `#if defined(USE_INSTANCING) && !defined(USE_BATCHING)
+vLime = vec4(position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)), lodF.x < 0.0 && wind.y < 0.01 ? 1.0 : 0.0);
+vLimeN = fract(dot(instanceMatrix[3].xz, vec2(0.731, 0.417))) * 6.28;
+#ifdef KIT_TREE
+vLime.y *= tf_tall(instanceMatrix[3].xz);
+#endif
+#else
+vLime = vec4(0.0); vLimeN = 0.0;
+#endif
+#if defined(USE_INSTANCING_COLOR) && defined(USE_COLOR) && !defined(KIT_IMP)
+if (wind.y < 0.01) vColor.rgb = color.rgb; // (an instance's colour is its leaves', the red ones of the cool months too: the wood keeps its own; dividing it out turned a trunk blue where materials.js had already done so)
+#endif`;
+const LIME_F = `if (vLime.w > 0.5 && vLime.y < 1.3) {
+  float la = atan(vLime.z, vLime.x), lh = vLime.y;
+  float lr = 0.86 + 0.24 * fract(vLimeN * 1.7) + 0.05 * sin(la * 2.0 + vLimeN * 3.1) + 0.016 * sin(la * 4.0 + vLimeN) + 0.011 * sin(la * 11.0 + vLimeN * 2.3) + 0.007 * sin(la * 31.0 + 6.0 * sin(la * 3.0 + vLimeN)) * sin(la * 5.0); // (the brush's edge)
+  float lk = 1.0 - smoothstep(lr - 0.05, lr + 0.03 + fwidth(lh), lh + 0.035 * sin(la * 13.0 + vLimeN) * sin(la * 7.3 + vLimeN * 2.0) + 0.012 * sin(la * 37.0 + 4.0 * sin(la * 5.0)));
+  float ll = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float lw = sin(lh * 23.0 + 3.0 * sin(la * 5.0 + vLimeN)) * sin(la * 17.0 + lh * 9.0 + vLimeN); // (thin where rain ran and the bark is deepest)
+  lk *= 0.93 - 0.18 * smoothstep(0.35, 1.0, lw) - 0.35 * (1.0 - smoothstep(0.0, 0.03, ll));
+  vec3 lc = vec3(0.80, 0.78, 0.71) * (0.80 + 0.28 * smoothstep(0.02, 0.30, ll)); // (the bark's relief stays under it)
+  lc = mix(vec3(0.36, 0.30, 0.22), lc, 0.35 + 0.65 * smoothstep(0.02, 0.24 + 0.05 * sin(la * 7.0 + vLimeN), lh)); // (earth splashed up from the ground)
+  diffuseColor.rgb = mix(diffuseColor.rgb, lc, lk);
+}
+#include <alphatest_fragment>`;
 /** The wind patch (chain it into any onBeforeCompile of a plant's material; a geometry without `wind` must not use it). */
+/** 1: leaves as dull as the city view's own crowns (flight.js), 0: as they are. */
+export const FAR_LEAF = { uFarLeaf: { value: 0 } };
 export function windPatch(s) {
-  Object.assign(s.uniforms, { uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength, uWindDir: WIND.uWindDir });
+  Object.assign(s.uniforms, FAR_LEAF, { uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength, uWindDir: WIND.uWindDir });
   const folPbr = s.defines?.KIT_FOL_PBR !== undefined && s.fragmentShader.includes("#include <map_fragment>") && !s.fragmentShader.includes("KIT_IMP");
   if (folPbr) Object.assign(s.uniforms, FOL_PBR);
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;\nuniform vec2 uWindDir;" + (folPbr ? "\nvarying vec4 vFolInfo;" : ""))
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (folPbr ? "vFolInfo = vec4(position, step(0.02, wind.y));\n" : "") + WIND_V + (s.vertexShader.includes("varying float vLeaf;") ? "\nvLeaf = max(vLeaf, step(0.01, wind.y));\nvPlant = 1.0;" : ""));
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;\nuniform vec2 uWindDir;\n#ifdef KIT_TREE\n" + FORM_V + "\n#endif" + (folPbr ? "\nvarying vec4 vFolInfo;" : ""))
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (folPbr ? "vFolInfo = vec4(position, step(0.02, wind.y));\n" : "") + TREE_V + WIND_V + (s.vertexShader.includes("varying float vLeaf;") ? "\nvLeaf = max(vLeaf, step(0.01, wind.y));\nvPlant = 1.0;" : ""));
   if (s.vertexShader.includes("varying float vLeaf;")) { // a plant's limbs and trunk too fade with its leaves round the eye and on the sightline to the player
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vPlant;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPlant;").replace("if (vLeaf > 0.5) { // leaves dissolve", "if (vLeaf > 0.5 || vPlant > 0.5) { // leaves dissolve");
@@ -796,9 +1035,15 @@ export function windPatch(s) {
   // (a leaf is what flutters, wind.y, whatever its colour: a phượng's or a sấu's winter crown is not green, and the
   // crown fade round the camera, world/materials.js holed, missed it: the camera sat inside a beige canopy)
   // leaf cards are two-sided and carry normals out of the crown: the back face keeps the front's normal
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uFarLeaf;")
+    .replace("#include <opaque_fragment>", "outgoingLight = mix(outgoingLight, mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, 0.6) * vec3(0.62, 0.55, 0.5), uFarLeaf);\n#include <opaque_fragment>");
   s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif");
   // impostors (KIT_IMP, tools/blender/impostor.py): the render is tint-neutral and its alpha the tint code per texel
   // (0.6 keep, 0.8 paint A, 1.0 paint B; below 0.45 cut), so a far tree keeps its instance paints (bloom, cherries)
+  if (s.vertexShader.includes("attribute vec4 lodF;")) {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec4 vLime;\nvarying float vLimeN;").replace("#include <begin_vertex>", "#include <begin_vertex>\n" + LIME_V);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vLime;\nvarying float vLimeN;").replace("#include <alphatest_fragment>", LIME_F);
+  }
   const paints = s.vertexShader.includes("attribute vec3 paintA") || s.vertexShader.includes("uBatchData");
   if (paints) s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPA;\nvarying vec3 vPB;")
     .replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -826,11 +1071,12 @@ uniform float uBarkOn;
 ` : ""))
     .replace("#include <map_fragment>", `#include <map_fragment>
 #if defined(KIT_IMP) && defined(USE_MAP)
-{ float ta = texture2D(map, vMapUv).a; diffuseColor.a = step(0.45, ta);${paints ? "\n  diffuseColor.rgb *= ta > 0.9 ? vPB : ta > 0.7 ? vPA : vec3(1.0);" : ""} }
+{ float ta = texture2D(map, vMapUv).a; diffuseColor.a = step(0.45, ta); diffuseColor.rgb *= mix(vec3(0.5, 0.48, 0.43), vec3(0.58), smoothstep(0.0, 0.05, diffuseColor.g - diffuseColor.r)); /* the bark's and the leaves' own shade, which a flat card lacks */${paints ? "\n  diffuseColor.rgb *= ta > 0.9 ? vPB : ta > 0.7 ? vPA : vec3(1.0);" : ""} }
 #endif${folPbr ? `
 #ifdef USE_MAP
 float _folLeaf = step(0.5, vFolInfo.w);
 float _folBark = (1.0 - _folLeaf) * step(0.040, vMapUv.x) * (1.0 - step(0.063, vMapUv.x)) * (1.0 - step(0.188, vMapUv.y));
+if (_folBark > 0.5 && !gl_FrontFacing) discard; // (wood is closed: its inside is seen only where a bough dissolves before the camera, and there it read as a sawn stump)
 float _barkK = step(0.060, vMapUv.y) + step(0.103, vMapUv.y) + step(0.145, vMapUv.y);
 vec3 _bp = vFolInfo.xyz / 1.15;
 vec3 _bn = normalize(cross(dFdx(vFolInfo.xyz), dFdy(vFolInfo.xyz)) + 1e-6);
@@ -955,7 +1201,7 @@ function texOf(key) {
     if (key === "fol" && xn && xo) {
       FOL_PBR.uFolNrm.value = xn; FOL_PBR.uFolOrm.value = xo; FOL_PBR.uFolPbrOn.value = 1;
     }
-    for (const m of t.users) { m.map = x; m.needsUpdate = true; }
+    for (const m of t.users) { m.map = x; m.needsUpdate = true; const d = depths.get(m); if (d) d.needsUpdate = true; } // (the shadow was solid until its picture came)
     if (key === "fol" && wantPbr) await loadBarkArrays();
   })().catch((e) => console.warn("game assets: foliage", key, e.message));
   return t;
@@ -1012,25 +1258,27 @@ export function setAssetTier(tier) {
     }).catch(() => {});
   }
 }
-let depthM = null;
-/** The shadow material of every plant: the wind, and the card's map and alphaTest (three copies them from the mesh's). */
-export function plantDepth() {
-  if (!depthM) { depthM = new MeshDepthMaterial(); depthM.onBeforeCompile = windPatch; depthM.customProgramCacheKey = () => "kitwind"; }
-  return depthM;
+const depths = new WeakMap(); // a plant's material → its shadow's
+/** The shadow material of a plant drawn with material m: the wind, and the card's map and alphaTest (three copies them from
+ *  the mesh's). One for each m: three keeps a shared one's first program and picture, so leaves after a plain plant cast solid cards. */
+export function plantDepth(m) {
+  let d = depths.get(m);
+  if (!d) { depths.set(m, (d = new MeshDepthMaterial())); d.onBeforeCompile = windPatch; if (m.defines?.KIT_TREE !== undefined) d.defines = { KIT_TREE: "" }; d.customProgramCacheKey = () => "kitwind"; m.addEventListener?.("dispose", () => d.dispose()); }
+  return d;
 }
 /** A plant's material made from `base` (kitMaterial, or a caller's own: world.js, countrydraw.js): base + the wind,
  * and for leaf cards (uv) the atlas map (the impostor render for a last level), alphaTest, two-sided. Missing map =
  * the vertex colours. Other geometry: base itself. */
 export function plantMat(g, base) {
   const key = g.attributes.uv ? g.userData?.impostor || "fol" : "";
-  const isFolAtlas = key === "fol";
+  const isFolAtlas = key === "fol", tree = TREE.test(g.name), kind = tree ? key + "|tree" : key;
   if (!g?.attributes.wind || isFol.has(base) || (base.userData?.gm?.wind === WIND
       && (isFolAtlas ? !!base.userData.gm.folPbr : key ? !!base.userData.gm.imp : !base.userData.gm.folPbr && !base.userData.gm.imp))) {
     return base;
   }
   const by = fol.get(base) || new Map();
   fol.set(base, by);
-  let m = by.get(key);
+  let m = by.get(kind);
   if (m) return m;
   // Strip non-JSON refs (gm, Texture values e.g. from shade.js twin() / world.js texUse) so Material.copy never warns on Texture serialization
   const ud = base.userData, stashed = [];
@@ -1042,7 +1290,11 @@ export function plantMat(g, base) {
   try { m = base.clone(); }
   finally { if (ud) for (const [k, v] of stashed) ud[k] = v; }
   const ob = base.onBeforeCompile, ck = base.customProgramCacheKey;
-  m.onBeforeCompile = (s, r) => { ob.call(base, s, r); windPatch(s); };
+  m.onBeforeCompile = (s, r) => {
+    ob.call(base, s, r); windPatch(s);
+    if (key) s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.2;")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize(mix(normal, viewMatrix[1].xyz, 0.6 * smoothstep(8.0, 45.0, length(vViewPosition))));"); // (a leaf's wax glints, it is no mirror: as world/materials.js LEAFS; a crown against the sun went white; farther off the cards take the crown's light, not each its own: they flickered)
+  };
   m.customProgramCacheKey = () => ck.call(base) + (isFolAtlas ? "|wind|folpbr" : "|wind");
   if (base.onBeforeRender) m.onBeforeRender = base.onBeforeRender;
   const baseGm = cloneGm(base.userData?.gm) || {};
@@ -1055,12 +1307,13 @@ export function plantMat(g, base) {
   }
   track(m);
   base.addEventListener("dispose", () => { m.dispose(); texs.get(key)?.users.delete(m); });
-  isFol.add(m); by.set(key, m);
+  if (tree) m.defines = { ...m.defines, KIT_TREE: "" };
+  isFol.add(m); by.set(kind, m);
   return m;
 }
 /** A mesh of a kit plant on any material: its plant material and shadow (no-op for other geometry). → the material. */
 export function dress(o) {
-  if (o.geometry?.attributes.wind) { o.material = plantMat(o.geometry, o.material); o.customDepthMaterial = plantDepth(); }
+  if (o.geometry?.attributes.wind) { o.userData.plain ??= o.material; o.material = plantMat(o.geometry, o.material); o.customDepthMaterial = plantDepth(o.material); }
   return o.material;
 }
 
@@ -1076,12 +1329,21 @@ export function getAsset(name, fallback = null, matOpts) {
     for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
     for (const gr of src.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
     g.setIndex(src.index); g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere; g.name = name; g.userData = src.userData;
+    if (g.attributes.wind && TREE.test(name)) { if (!g.boundingSphere) g.computeBoundingSphere(); g.boundingSphere = g.boundingSphere.clone(); g.boundingSphere.radius *= 1.25; } // (the tallest, widest copy)
     const ms = src.userData?._mats;
     const mat = ms?.length ? (ms.length === 1 ? plantMat(g, ms[0]) : g.attributes.wind ? ms.map((m) => plantMat(g, m)) : ms) : plantMat(g, kitMaterial(matOpts));
-    return { geometry: g, material: mat, depth: g.attributes.wind ? plantDepth() : undefined, kit: true };
+    return { geometry: g, material: mat, depth: g.attributes.wind ? plantDepth(mat) : undefined, kit: true };
   }
   return fallback ? { geometry: fallback(), material: kitMaterial(matOpts), kit: false } : null;
 }
+
+/** The shape of its species that stands at (x, z): `model`, or its `_s2`, `_s3` where the kit has them (tools/blender/vnkit_c_foliage.py F_dau). */
+export function shapeName(model, x, z) {
+  if (shapes.kit !== kitNow) { shapes.kit = kitNow; shapes.n.clear(); }
+  let n = shapes.n.get(model); if (n === undefined) { n = 1; while (kitNow?.assets?.[`${model}_s${n + 1}`]) n++; shapes.n.set(model, n); }
+  const i = n > 1 ? shapeAt(x, z, n) : 0; return i ? `${model}_s${i + 1}` : model;
+}
+const shapes = { kit: null, n: new Map() };
 
 /** Map units from the camera to a tile → its kit models' level (the street tiles' and the country layer's life). */
 export const KIT_LV = [[0.75, 0], [2.5, 1], [Infinity, 2]];
@@ -1092,12 +1354,15 @@ export const KIT_LV = [[0.75, 0], [2.5, 1], [Infinity, 2]];
 export const HIDE = 9;
 let hideAt = Infinity;
 export const setKitHide = (u) => { hideAt = u; };
-export function relevel(e, d) {
-  const lv = d >= hideAt ? HIDE : KIT_LV.find(([r]) => d < r)[1];
+export function relevel(e, d, least = 0) {
+  const lv = d >= hideAt ? HIDE : Math.max(least, KIT_LV.find(([r]) => d < r)[1]);
   if (e.lv === lv || !e.kit) return;
-  for (const im of e.kit) im.visible = lv !== HIDE;
+  const here = (im) => !im.userData.band || !!im.userData.base || (im.userData.band === "far") === lv > 0; // (farShapes)
+  for (const im of e.kit) im.visible = lv !== HIDE && here(im);
   if (lv === HIDE) { e.lv = lv; return; } // (the level they had stays: shown again as it was, then relevelled)
   for (const im of e.kit) {
+    if (!here(im)) continue;
+    if (im.userData.base) continue; // (spread: each instance by its own distance)
     const name = im.userData.model, l = Math.max(0, ...(lodFull(name)?.lods.map((x) => x.level).filter((x) => x <= lv) || [])), want = l ? `${name}@${l}` : name; // (the coarsest level it has up to lv)
     if (l && !needLevel(name, l)) return; // (not in yet)
     const a = getAsset(want);
@@ -1106,8 +1371,135 @@ export function relevel(e, d) {
     a.geometry.userData = { ...a.geometry.userData, own: true, painted: true }; // (own: detail/draw.js drop disposes it; painted: stream.js drop disposes it without freeing the kit level's shared arrays)
     im.geometry = a.geometry; // (no dispose: the paints' buffers live on the GPU only; the bounds stay LOD0's)
   }
-  for (const im of e.kit) im.castShadow = lv === 0;
+  for (const im of e.kit) im.castShadow = lv === 0 && !im.userData.base; // (of those only the near ones do: the sun's shadow ends at 170 m)
   e.lv = lv;
+}
+
+/** A tile's trees of one species in several shapes, each an instanced mesh of its own near by; past SHAPED radii (about 110 m; a tile without levels: the first
+ *  KIT_LV ring) one mesh draws them all, the first shape at each copy's own height and width, and throws their shadows (a third of the draw calls). list: the shapes' meshes; → that mesh, or null when there is one shape. */
+export function farShapes(list) {
+  const base = list[0].userData.model.replace(/_s\d$/, ""), a = list.length > 1 && getAsset(base), size = (n) => kitNow?.assets?.[n]?.size; if (!a || !size(base)) return null;
+  const at = (m) => m.userData.base || m.instanceMatrix.array, n = list.reduce((s, m) => s + at(m).length / 16, 0), g = a.geometry, far = new InstancedMesh(g, list[0].userData.plain || list[0].material, n), M = far.instanceMatrix.array, size0 = new Float32Array(n); let i = 0;
+  const paints = ["paintA", "paintB"].filter((k) => list[0].geometry.attributes[k]).map((k) => [k, new Float32Array(3 * n)]);
+  for (const m of list) {
+    const [w, h, d] = size(m.userData.model).map((v, k) => v / size(base)[k]), k = [w * d > 0 ? Math.sqrt(w * d) : 1, h, 0]; k[2] = k[0]; const A = at(m), q = A.length / 16;
+    for (const [p, to] of paints) to.set(m.geometry.attributes[p].array.subarray(0, 3 * q), 3 * i);
+    m.userData.twin = [far, i, k]; const r = lodFull(m.userData.model)?.radius || 0;
+    for (let j = 0; j < q; j++, i++) { size0[i] = r * Math.hypot(A[16 * j], A[16 * j + 1], A[16 * j + 2]); for (let c = 0; c < 16; c++) M[16 * i + c] = A[16 * j + c] * (c < 12 ? k[c >> 2] : 1); }
+    m.userData.band = "near";
+  }
+  for (const [p, v] of paints) g.setAttribute(p, new InstancedBufferAttribute(v, 3));
+  g.userData = { ...g.userData, painted: true, own: true }; far.userData.band = "far"; far.userData.size = size0; far.visible = false; return far;
+}
+/** Every instance at the level its own distance asks for: a cell is about a kilometre wide, so one level for all of it drew a forest's
+ *  900 clumps of 6,282 triangles whole, in the picture and again in each shadow. A tree is a picture on two cards past CARD radii.
+ *  spread(im), once its matrices and paints are set → is it such a model? (then its arrays are kept here and it draws nothing itself:
+ *  its children do, one per level, and one that only the shadow pass sees, coarse: castCoarse). */
+const SPREAD = new Set(), CARD = [4, 8, 32], SHAPED = [4, 14, 32], SCREEN = [8.6, 21, 53, 160, 900], SHADE_R = 120, eye0 = new Vector3(1e9, 0, 0), eyeL = new Vector3(), invM = new Matrix4();
+const CAP = { real: 2.5e6, clean: 1e6 }; let kNear = 1, det0 = 0, todo = []; // triangles of all of them together: past it every level begins nearer
+export function spread(im) {
+  const e = lodFull(im.userData.model); if (!(e?.lods.length > 1)) return false;
+  const P = im.geometry.attributes, u = im.userData, last = e.lods[e.lods.length - 1];
+  u.base = im.instanceMatrix.array.slice(); u.paint = ["paintA", "paintB"].filter((k) => P[k]).map((k) => [k, P[k].array.slice(), P[k].itemSize, P[k].normalized]);
+  u.tint = im.instanceColor?.array.slice(); // (varyCopies)
+  u.lods = e.lods; u.r = e.radius; u.cut = u.band ? SHAPED : last.tris <= 8 ? CARD : SCREEN; im.visible = true; u.lv = null; u.per = {}; if (!im.boundingSphere) im.computeBoundingSphere();
+  im.count = 0; im.castShadow = false; im.instanceMatrix = new InstancedBufferAttribute(new Float32Array(16), 16); SPREAD.add(im); todo.push(im);
+  return true;
+}
+/** Instance i of a kit mesh, spread or not: its matrix into m; or put in place of it. */
+export const instanceAt = (im, i, m) => m.fromArray(im.userData.base || im.instanceMatrix.array, 16 * i);
+export function putInstance(im, i, m) {
+  if (im.userData.twin) { const [far, at, k] = im.userData.twin, e = m.elements; putInstance(far, at + i, new Matrix4().fromArray(e.map((v, c) => v * (c < 12 ? k[c >> 2] : 1)))); } // (farShapes: the same tree)
+  if (im.userData.base) { m.toArray(im.userData.base, 16 * i); im.userData.far = false; if (SPREAD.has(im)) todo.push(im); } else { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } }
+/** Each instance's (matrices, 16 numbers each) place in the list of levels, seen from (x, y, z): r the model's radius, cut the distances in radii, size: each one's own radius instead. Pure. */
+export function levelsAt(m, x, y, z, r, cut, k = 1, size = null) {
+  const out = new Uint8Array(m.length / 16);
+  for (let i = 0, o = 0; o < m.length; i++, o += 16) {
+    const s = (size ? size[i] : Math.hypot(m[o], m[o + 1], m[o + 2]) * r) * k, d = Math.hypot(m[o + 12] - x, m[o + 13] - y, m[o + 14] - z);
+    out[i] = d < cut[0] * s ? 0 : d < cut[1] * s ? 1 : d < cut[2] * s ? 2 : d < (cut[3] ?? Infinity) * s ? 3 : d < cut[4] * s ? 4 : 5; // (4: only its large triangles; 5: two pixels high, not drawn)
+  }
+  return out;
+}
+/** The few large triangles that make 96 % of a model's surface (a far house is its walls and its roof): a new index and its groups, once a model. */
+export function large(g) {
+  const p = g.attributes.position, ix = g.index.array, n = ix.length / 3, area = new Float32Array(n), keep = new Uint8Array(n); let all = 0, sum = 0;
+  for (let i = 0; i < n; i++) {
+    const [a, b, c] = [ix[3 * i], ix[3 * i + 1], ix[3 * i + 2]], ux = p.getX(b) - p.getX(a), uy = p.getY(b) - p.getY(a), uz = p.getZ(b) - p.getZ(a), vx = p.getX(c) - p.getX(a), vy = p.getY(c) - p.getY(a), vz = p.getZ(c) - p.getZ(a);
+    all += area[i] = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+  }
+  for (const i of [...area.keys()].sort((a, b) => area[b] - area[a])) { if (sum > 0.96 * all) break; sum += area[i]; keep[i] = 1; }
+  const out = [], groups = (g.groups.length ? g.groups : [{ start: 0, count: ix.length, materialIndex: 0 }]).map(({ start, count, materialIndex }) => {
+    const at = out.length; for (let i = start / 3; i < (start + count) / 3; i++) if (keep[i]) out.push(ix[3 * i], ix[3 * i + 1], ix[3 * i + 2]);
+    return [at, out.length - at, materialIndex];
+  });
+  return { index: new BufferAttribute(new ix.constructor(out), 1), groups };
+}
+const LARGE = new Map();
+function child(im, key, lv, ids) {
+  const u = im.userData, name = lv ? `${u.model}@${lv}` : u.model, shade = key === "shade"; let n = u.per[key];
+  if (n && (n.userData.name !== name || n.instanceMatrix.count < ids.length)) { im.remove(n); dropPainted(n.geometry); n.dispose(); n = u.per[key] = null; }
+  if (!ids.length) { if (n) n.count = 0; return; }
+  if (!n) {
+    const a = getAsset(name), cap = Math.min(u.base.length / 16, Math.ceil(ids.length * 1.4) + 4); if (!a) return;
+    if (key === "far") {
+      if (!LARGE.has(name)) LARGE.set(name, large(a.geometry));
+      const L = LARGE.get(name), had = a.geometry.groups.length; a.geometry.setIndex(L.index); a.geometry.clearGroups(); if (had) for (const g of L.groups) a.geometry.addGroup(...g);
+      u.farTris = L.index.count / 3;
+    }
+    if (!shade) for (const [k, , z, norm] of u.paint) a.geometry.setAttribute(k, new InstancedBufferAttribute(new Float32Array(cap * z), z, norm));
+    a.geometry.userData = { ...a.geometry.userData, own: true, painted: true };
+    const card = a.geometry.userData.impostor && a.geometry.attributes.wind, src = im.material, mat = card ? plantMat(a.geometry, u.plain || src) : src;
+    n = u.per[key] = new InstancedMesh(a.geometry, mat, cap); n.userData.name = name; n.castShadow = shade; n.visible = !shade; n.receiveShadow = im.receiveShadow && !card;
+    if (a.depth) n.customDepthMaterial = a.depth;
+    if (card && mat !== src) { const old = n.onBeforeRender; n.onBeforeRender = (...q) => { old.apply(n, q); mat.opacity = src.opacity; }; } // (it fades in and out with its tile)
+    im.add(n);
+  }
+  const M = n.instanceMatrix.array;
+  ids.forEach((i, k) => M.set(u.base.subarray(16 * i, 16 * i + 16), 16 * k));
+  if (!shade) for (const [k, src, z] of u.paint) { const a = n.geometry.attributes[k]; ids.forEach((i, q) => a.array.set(src.subarray(z * i, z * i + z), z * q)); a.needsUpdate = true; }
+  if (!shade && u.tint) { const a = (n.instanceColor ||= new InstancedBufferAttribute(new Float32Array(3 * n.instanceMatrix.count), 3)); ids.forEach((i, q) => a.array.set(u.tint.subarray(3 * i, 3 * i + 3), 3 * q)); a.needsUpdate = true; }
+  n.count = ids.length; n.instanceMatrix.needsUpdate = true;
+  if (ids.length < 400) n.computeBoundingSphere(); else n.boundingSphere = im.boundingSphere.clone();
+}
+/** Its tile is let go of (stream.js letGo, detail/draw.js drop): its arrays are gone, so it is laid no more. Its group may still hang under the old layer. */
+export const unspread = (im) => SPREAD.delete(im);
+function lay(im, eye) {
+  if (!SPREAD.has(im)) return true;
+  const u = im.userData; if (!im.parent?.parent) { if (u.seen) SPREAD.delete(im); return !!u.seen; } // (its tile is not in yet, or went)
+  u.seen = true; im.updateWorldMatrix(true, false); eyeL.copy(eye).applyMatrix4(invM.copy(im.matrixWorld).invert());
+  const cut = im.material.userData?.gm?.masked?.how === "inst", S = im.boundingSphere; if (u.far && S.center.distanceTo(eyeL) - S.radius > u.cut[2] * u.r * 1.5 && !(S.center.distanceTo(eyeL) + S.radius > (u.cut[3] ?? Infinity) * u.r * 0.4) && u.det === (cut ? DET.v : 0)) return true; // (all of it still far)
+  u.det = cut ? DET.v : 0;
+  const W = im.matrixWorld.elements, m0 = DET.uDetM0.value, m1 = DET.uDetM1.value;
+  const at = levelsAt(u.base, eyeL.x, eyeL.y, eyeL.z, u.r, u.cut, kNear, u.band === "far" ? u.size : null), by = [[], [], [], [], [], []], shade = [], b = u.base; let in_ = true;
+  for (let i = 0; i < at.length; i++) {
+    if (cut) { const x = b[16 * i + 12], y = b[16 * i + 13], z = b[16 * i + 14], X = W[0] * x + W[4] * y + W[8] * z + W[12], Z = W[2] * x + W[6] * y + W[10] * z + W[14]; if (inDet(m0.x * X + m0.y * Z + m0.z, m1.x * X + m1.y * Z + m1.z)) continue; } // (a street's square has its own)
+    if (!u.band || (u.band === "far") === at[i] > 1) by[at[i]].push(i); if (u.band !== "near" && Math.hypot(b[16 * i + 12] - eyeL.x, b[16 * i + 14] - eyeL.z) < SHADE_R) shade.push(i); }
+  const need = u.lods.map((l) => l.level), pick = (q) => { let l = Math.max(...need.filter((x) => x <= q)); if (needLevel(u.model, l)) return l; in_ = false; return Math.max(0, ...need.filter((x) => x && getAsset(`${u.model}@${x}`))); };
+  const got = {}; by.forEach((ids, q) => { if (ids.length && q < 4) { const l = pick(q); got[l] = (got[l] || []).concat(ids); } });
+  u.tris = 0; for (const l of need) { child(im, l, l, got[l] || []); u.tris += (got[l]?.length || 0) * u.lods.find((x) => x.level === l).tris; }
+  child(im, "far", by[4].length ? pick(3) : 0, by[4]); u.tris += by[4].length * (u.farTris || 0);
+  const off = (i) => Math.hypot(b[16 * i + 12] - eyeL.x, b[16 * i + 14] - eyeL.z); shade.sort((p, q) => off(p) - off(q)); // (nearest first: world/cascades.js trim)
+  child(im, "shade", shade.length ? pick(2) : 0, shade);
+  u.far = !by[0].length && !by[1].length && !by[2].length && !by[4].length && in_; return in_;
+}
+export function nearest(eye, tier = "real") {
+  const t0 = performance.now();
+  if (eye0.distanceToSquared(eye) > 25 || det0 !== DET.v) {
+    if (!todo.length) { // (counted when all of them were laid)
+      const cap = CAP[tier] || CAP.real; let sum = 0; for (const im of SPREAD) sum += im.userData.tris || 0;
+      if (sum > cap) kNear = Math.max(0.5, kNear * 0.8); else if (sum < cap * 0.4 && kNear < 1) kNear = Math.min(1, kNear / 0.8);
+    }
+    eye0.copy(eye); det0 = DET.v; todo = [...SPREAD];
+  }
+  const again = [];
+  while (todo.length && performance.now() - t0 < 2) { const im = todo.pop(); if (!lay(im, eye)) again.push(im); } // (2 ms a frame; a level still on its way: asked again)
+  todo.unshift(...again);
+}
+/** Lets the renderer draw the coarse casters in its shadow passes only. */
+export function castCoarse(renderer) {
+  const sm = renderer.shadowMap, draw = sm?.render; if (!draw || sm.coarse) return; sm.coarse = true;
+  const show = (v) => { for (const im of SPREAD) { const n = im.userData.per.shade; if (n) n.visible = v; } };
+  sm.render = function (...a) { show(true); try { return draw.apply(this, a); } finally { show(false); lift(); } };
 }
 
 /** A painted kit geometry off the GPU: only its own paints (paintA / paintB). Its other attributes and index are the kit
@@ -1119,9 +1511,19 @@ export function dropPainted(g) {
   g.setIndex(null);
   g.dispose();
 }
+/** A geometry of a scene that is left: off the GPU, and its own arrays let go at once. Of a painted one (a level of a kit model, spread) only the paints are
+ *  the scene's; its shape is every scene's: emptied here, the next town's street lamps were drawn from empty buffers. */
+export function dropGeometry(g) {
+  if (g.userData.painted) return dropPainted(g);
+  if (g.userData.own) { free(g.index?.array); for (const k in g.attributes) free(g.attributes[k].array); }
+  g.dispose();
+}
 
 /** The kit.json entry of a loaded asset (size, min, landmark, night…), else null. */
 export const assetInfo = (name) => (ready.has(name) ? kitNow?.assets?.[name.split("@")[0]] || {} : null);
+
+/** A geometry made in code (world/sign_plate.js), drawn, batched and knocked over like a kit model from now on. */
+export const putAsset = (name, g) => { ready.set(name, g); };
 
 /** Names loaded so far. */
 export const assetNames = () => [...ready.keys()].filter((n) => !n.includes("@")); // (not the LOD levels)

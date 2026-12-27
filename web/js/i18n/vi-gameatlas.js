@@ -1,11 +1,14 @@
 // Vietnamese translations (role-play: the strings the atlas shows without the mode: the menu item and the explorers chip
 // (ext/game/index.js), the journal in the notebook (journal.js), the look names (logic.js), and words other atlas
-// modules share). Loaded at startup; the rest of the role-play's dictionaries load with the mode (vi-game*.js, vi-fun,
+// modules share). Loaded at startup; the rest of the role-play's dictionaries load with the mode (vi-game*.js,
 // vi-chat: mode.js imports them). Keys are the exact English strings passed to t().
 export default {
   "Role-play (game)": "Nhập vai (trò chơi)",
+  "Nhập vai: walk a 3D city built from open data (Esc leaves)": "Nhập vai: dạo một thành phố 3D dựng từ dữ liệu mở (Esc để thoát)",
   "Nhập vai: walk a 3D city built from open data, meet other explorers (Esc leaves)": "Nhập vai: dạo một thành phố 3D dựng từ dữ liệu mở, gặp những người khám phá khác (Esc để thoát)",
   "Players in the role-play mode right now (no names: a count per home province)": "Người đang chơi chế độ Nhập vai lúc này (không có tên: chỉ đếm theo tỉnh quê)",
+  "For ages {n} and over": "Dành cho người từ {n} tuổi trở lên",
+  "Playing more than 180 minutes a day will harm your health": "Chơi quá 180 phút một ngày sẽ ảnh hưởng xấu đến sức khỏe",
   "exploring": "người đang khám phá",
   "Home provinces of the explorers online": "Quê của những người đang khám phá",
   "Short": "Tóc ngắn",
@@ -56,5 +59,7 @@ export default {
   "{n} cities reached": "Đã đến {n} thành phố",
   "{n} dishes tried": "Đã thử {n} món ăn",
   "{n} people met": "Đã gặp {n} người",
-  "planting": "mùa cấy"
+  "planting": "mùa cấy",
+  "Many of its vehicles and animals, and the people's faces, were made with the help of AI models.": "Nhiều xe, con vật và khuôn mặt nhân vật được làm với sự trợ giúp của mô hình AI.",
+  "Which ones": "Xem danh sách",
 };

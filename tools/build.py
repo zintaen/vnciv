@@ -330,7 +330,8 @@ def bundle(out, js_out="js"):
         dest = (out / js_out).resolve()
         entries = ["main.js", "travel.js", "i18n/vi-core.js", "i18n/vi-more.js", *exts]
         esbuild(src, *entries, "--bundle", "--splitting", "--format=esm", f"--outdir={dest}", "--outbase=.",
-                "--entry-names=[dir]/[name]", "--chunk-names=chunks/[name]-[hash]", f"--metafile={tmp}/meta.json")
+                "--entry-names=[dir]/[name]", "--chunk-names=chunks/[name]-[hash]", f"--metafile={tmp}/meta.json",
+                "--external:node:module")  # (jolt-physics.js asks for it under node only)
         meta = json.loads(Path(tmp, "meta.json").read_text())
         esbuild(src, "boot.entry.js", "--bundle", "--format=esm", f"--outfile={dest}/app/boot.js")
         # module workers: their own standalone entries at their source paths
@@ -344,7 +345,7 @@ def bundle(out, js_out="js"):
         for wf in workers:
             esbuild(src, wf, "--bundle", "--format=esm", f"--outfile={dest}/{wf}")
         rel = lambda p: (src / p).resolve().relative_to(out.resolve()).as_posix()  # noqa: E731 (metafile paths are relative to src)
-        meta["outputs"] = {rel(k): {**v, "imports": [{**i, "path": rel(i["path"])} for i in v["imports"]]} for k, v in meta["outputs"].items()}
+        meta["outputs"] = {rel(k): {**v, "imports": [{**i, "path": rel(i["path"])} for i in v["imports"] if not i.get("external")]} for k, v in meta["outputs"].items()}
     # embed.js swaps localStorage before i18n.js reads the saved language (test_embed.py checks the same in the source)
     code = "".join((out / f).read_text() for f in eval_order(meta, f"{js_out}/main.js"))
     a, b = code.find('"embed-search"'), code.find('"vnciv-lang"')

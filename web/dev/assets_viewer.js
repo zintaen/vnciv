@@ -6,6 +6,8 @@ import { GLTFLoader } from "../js/vendor/three/addons/loaders/GLTFLoader.js";
 import * as K from "../js/ext/game/assets.js";
 import * as C from "../js/ext/game/chars.js";
 import { obliqueMatrix } from "../js/ext/twofive/proj.js";
+import { THINGS, throwThing } from "../js/ext/game/world/knock.js";
+import { createDebris } from "../js/ext/game/world/debris.js";
 
 const base = new URL("../", location.href).href;
 const noStoreFetch = (u, o) => fetch(u, { cache: "no-store", ...o });
@@ -133,6 +135,7 @@ export function createViewer() {
 
   let obj = null;
   let objB = null;
+  const shownBox = new THREE.Box3(); // the model's own, whatever else is in the picture
   let abMode = false;
   let fig = null;
   let renderTick = null;
@@ -200,8 +203,10 @@ export function createViewer() {
   }
   scene.environment = getStudioEnv();
 
+  const seen = new Set(); // the eighths of a turn this model was looked at from
   function place() {
     const { yaw, pitch, dist, target } = orbit;
+    seen.add(((Math.floor((yaw / Math.PI) * 4) % 8) + 8) % 8);
     cam.position.set(
       target.x + dist * Math.cos(pitch) * Math.sin(yaw),
       target.y + dist * Math.sin(pitch),
@@ -351,6 +356,8 @@ export function createViewer() {
   }
 
   function clearCurrentObject() {
+    whole(); person = null; showPins([]);
+    if (street) showStreet(false);
     for (const m of activeMaterials) {
       if (m && "wireframe" in m) m.wireframe = false;
     }
@@ -460,8 +467,148 @@ export function createViewer() {
     boxHelper.visible = state.showBounds;
     scene.add(boxHelper);
 
+    shownBox.copy(b);
+    if (!preserveOrbit) seen.clear();
     frameBounds(b, turn, preserveOrbit);
     return b;
+  }
+
+  // --- the plain view: the model large in its picture, from its front corner, on a ground without an edge ---------------------
+  const softEdge = (() => {
+    const c = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }), g = c.getContext("2d"), r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    r.addColorStop(0, "#fff"); r.addColorStop(0.3, "#ddd"); r.addColorStop(1, "#000"); g.fillStyle = r; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c);
+  })();
+  function plainGround(on) { groundMat.alphaMap = on ? softEdge : null; groundMat.transparent = on; groundMat.needsUpdate = true; }
+  /** Puts box b into the picture so that it takes `fill` of it, seen from yaw (its front corner; a flat thing from above). */
+  function fit(b = shownBox, fill = 0.98, aspect = cv3.clientWidth / cv3.clientHeight || 1.5, yaw = 0.62) {
+    if (b.isEmpty()) return;
+    const s = b.getSize(new THREE.Vector3()), flat = s.y < 0.12 * Math.max(s.x, s.z);
+    orbit.yaw = yaw; orbit.pitch = flat ? 0.85 : 0.2; b.getCenter(orbit.target);
+    const z = new THREE.Vector3(Math.cos(orbit.pitch) * Math.sin(yaw), Math.sin(orbit.pitch), Math.cos(orbit.pitch) * Math.cos(yaw)), x = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), y = z.clone().cross(x);
+    const half = Math.tan((cam.fov * Math.PI) / 360), ty = Math.min(fill, 0.94) * half, tx = fill * half * aspect, // (a box is wider than what is in it, seldom taller)
+      p = new THREE.Vector3(); let d = 0.1;
+    for (let i = 0; i < 8; i++) { p.set(i & 1 ? s.x : -s.x, i & 2 ? s.y : -s.y, i & 4 ? s.z : -s.z).multiplyScalar(0.5); d = Math.max(d, p.dot(z) + Math.abs(p.dot(x)) / tx, p.dot(z) + Math.abs(p.dot(y)) / ty); }
+    orbit.dist = d; ground.scale.setScalar(Math.max(s.x, s.y, s.z) * 7); place();
+  }
+  /** The model's picture for the library: 480 x 360, light ground, whatever the page looks like → a WebP blob. */
+  async function portrait() {
+    if (!obj) return null;
+    const was = [{ ...orbit, target: orbit.target.clone() }, R.toneMappingExposure, cam.aspect, ground.visible, grid.visible, rulerGroup.visible, pins.visible, state.light], size = R.getSize(new THREE.Vector2()), pr = R.getPixelRatio(), scale = ground.scale.x;
+    state.light = "day"; applyEnvironment(); scene.background = new THREE.Color("#e9ecef"); R.toneMappingExposure = 1.35; ground.visible = grid.visible = rulerGroup.visible = pins.visible = false; if (boxHelper) boxHelper.visible = false;
+    fit(shownBox, 1.06, 4 / 3); cam.aspect = 4 / 3; cam.updateProjectionMatrix(); R.setPixelRatio(1); R.setSize(960, 720, false); R.render(scene, cam);
+    const c = Object.assign(document.createElement("canvas"), { width: 480, height: 360 }), g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(cv3, 0, 0, 480, 360); // (at once, while the drawing buffer still holds it)
+    R.setPixelRatio(pr); R.setSize(size.x, size.y, false); const { target, ...o } = was[0]; Object.assign(orbit, o); orbit.target.copy(target); ground.scale.setScalar(scale);
+    [, R.toneMappingExposure, cam.aspect, ground.visible, grid.visible, rulerGroup.visible, pins.visible, state.light] = was; applyEnvironment(); cam.updateProjectionMatrix(); place();
+    return new Promise((ok) => c.toBlob(ok, "image/webp", 0.86));
+  }
+
+  // --- a stretch of street with a person on it, for the size; the ground of the picture gives way to it ---------------------
+  let street = null, walker = null, streetOn = false;
+  async function showStreet(on, along = false) {
+    streetOn = on;
+    if (street) { scene.remove(street); street.traverse((n) => { if (n.isMesh && n.userData.own) { n.geometry.dispose(); n.material.dispose(); } }); street = null; }
+    ground.visible = !on;
+    if (!on) { walker = null; if (obj) { frameBounds(shownBox, flatHeadingTurn); fit(); } return; }
+    await C.loadChars(); await C.loadChar("man");
+    if (!streetOn) return;
+    const b = shownBox, g = new THREE.Group(), curb = 0.15, far = Math.max(90, (b.max.x - b.min.x) * 8, (b.max.z - b.min.z) * 8);
+    const slab = (w, h, d, x, y, z, color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.95 })); m.position.set(x, y - h / 2, z); m.receiveShadow = true; m.userData.own = true; g.add(m); };
+    // along: a vehicle stands on the road, which runs with it; anything else stands on the footpath and the road runs past its front
+    const edge = along ? b.max.x + 0.35 : b.max.z + 1.3, foot = along ? 0 + curb : 0, road = along ? 0 : -curb, wide = 7, deep = along ? 3 : b.max.z - b.min.z + 5;
+    const put = (a0, a1, y, color, len = far * 2) => (along ? slab(a1 - a0, 0.3, len, (a0 + a1) / 2, y, 0, color) : slab(len, 0.3, a1 - a0, 0, y, (a0 + a1) / 2, color));
+    if (along) { put(edge - wide, edge, road - 0.001, "#55575b"); put(edge, edge + 0.18, foot, "#b9b6ae"); put(edge + 0.18, edge + deep, foot - 0.004, "#a39c90"); }
+    else { put(edge, edge + wide, road, "#55575b"); put(edge - 0.18, edge, foot - 0.001, "#b9b6ae"); put(edge - 0.18 - deep, edge - 0.18, foot - 0.002, "#a39c90"); }
+    put(edge + (along ? -wide - far : wide), edge + (along ? -wide : wide + far), foot, "#9b958a"); put(edge + (along ? deep : -0.18 - deep - far), edge + (along ? deep + far : -0.18 - deep), foot - 0.006, "#9b958a"); // (the ground on both sides goes on)
+    for (let k = -Math.floor(far / 6); k <= far / 6; k++) { const m = along ? [edge - wide / 2, k * 6] : [k * 6, edge + wide / 2]; slab(along ? 0.12 : 2, 0.01, along ? 2 : 0.12, m[0], road + 0.006, m[1], "#d9d7cf"); }
+    walker = C.character("man", {}); walker.play("idle", 0);
+    walker.object.position.set(along ? b.max.x + 0.95 : b.min.x - 0.6, foot, along ? 0 : b.max.z - Math.min(0.5, (b.max.z - b.min.z) / 2)); // (beside it, where he hides nothing from the front corner)
+    walker.object.traverse((n) => { if (n.isMesh) n.castShadow = true; });
+    g.add(walker.object); street = g; scene.add(g);
+    const p = walker.object.position, all = b.clone().union(new THREE.Box3(new THREE.Vector3(p.x - 0.35, foot, p.z - 0.3), new THREE.Vector3(p.x + 0.35, foot + 1.72, p.z + 0.3)));
+    frameBounds(all, flatHeadingTurn); fit(all);
+  }
+
+  // --- struck as in the game: the same pieces, thrown the same way (world/knock.js) -------------------------------------------
+  let debris = null, mend = 0;
+  function whole() { debris?.dispose(); debris = null; mend = 0; if (obj) obj.visible = true; }
+  function strike(name) {
+    if (!THINGS[name] || !obj?.isInstancedMesh) return;
+    whole();
+    const o = obj;
+    debris = createDebris(scene, { ground: () => 0 });
+    throwThing(debris, { name, x: 0, y: 0, z: 0, yaw: 0, g: o.geometry, mesh: (g) => {
+      const m = new THREE.InstancedMesh(g, o.material, 1); m.setMatrixAt(0, new THREE.Matrix4());
+      for (const k of ["paintA", "paintB"]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1]), 3));
+      K.dress(m); m.frustumCulled = false; return m;
+    } }, 5, 1.5);
+    o.visible = false; mend = 6;
+  }
+  /** The same for a model whose pieces are in a file of their own (root: that file's scene, its meshes dressed): each flies by its weight. */
+  function strikeInto(root) {
+    if (!obj) return;
+    whole();
+    debris = createDebris(scene, { ground: () => 0 }); root.updateMatrixWorld(true);
+    const home = new THREE.Vector3(0, 0.4, 0), V = (...a) => new THREE.Vector3(...a);
+    root.traverse((n) => {
+      if (!n.isMesh) return;
+      const m = new THREE.Mesh(n.geometry, n.material), i = n.parent.userData.piece || 0, light = Math.min(1, 6 / ((n.parent.userData.kg || 5) + 1)), at = n.getWorldPosition(V());
+      n.matrixWorld.decompose(m.position, m.quaternion, m.scale); m.receiveShadow = true;
+      debris.add({ mesh: m, own: false, home, of: home, mu: 0.6, v: V(0.7 + 1.4 * light + at.x * 3, 0.5 + 1.6 * light, at.z * (0.8 + 1.2 * light)), w: V(Math.sin(i * 5.7) * 3, Math.sin(i * 3.1) * 2, -1 - 4 * light) });
+    });
+    obj.visible = false; mend = 6;
+  }
+
+  // --- a spot on the model ------------------------------------------------------------------------------------------------------
+  const pins = new THREE.Group(); pins.layers.set(1); scene.add(pins);
+  const ray = new THREE.Raycaster();
+  const rootOf = () => fig?.object || person?.object || obj?.children?.[0] || obj;
+  let person = null, restHeads = null, notes = [];
+  C.manifest().then((m) => { restHeads = m?.bones_rest || null; }).catch(() => {});
+  /** The bone whose end moves with the spot, and what turns its frame into the model's own (metres, at rest). */
+  const boneFrame = (bone) => { const q = new THREE.Matrix4().copy(rootOf().matrixWorld).invert().multiply(bone.matrixWorld), h = restHeads?.[bone.name] || [0, 0, 0]; return { q, h: new THREE.Vector3(...h) }; };
+  /** What lies under the pixel (or the middle of the picture): {at: [x, y, z], part} in the model's own metres at rest, or null. */
+  function pick(cx, cy) {
+    if (!obj) return null;
+    const r = cv3.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(cx === undefined ? 0 : ((cx - r.left) / r.width) * 2 - 1, cy === undefined ? 0 : 1 - ((cy - r.top) / r.height) * 2), cam);
+    ray.layers.enableAll();
+    obj.updateMatrixWorld(true);
+    obj.traverse((n) => { if (n.isSkinnedMesh) { n.computeBoundingSphere(); n.boundingBox = null; } });
+    const hit = ray.intersectObject(obj, true).find((h) => h.object.isMesh);
+    if (!hit) return null;
+    const p = hit.point.clone(), n = hit.object;
+    if (n.isSkinnedMesh) {
+      const si = n.geometry.attributes.skinIndex, sw = n.geometry.attributes.skinWeight; let best = 0, w = -1;
+      for (let k = 0; k < 4; k++) if (sw.getComponent(hit.face.a, k) > w) { w = sw.getComponent(hit.face.a, k); best = si.getComponent(hit.face.a, k); }
+      const bone = n.skeleton.bones[best], f = boneFrame(bone);
+      p.applyMatrix4(new THREE.Matrix4().copy(bone.matrixWorld).invert()).add(f.h);
+      return { at: p.toArray(), part: bone.name };
+    }
+    if (n.isInstancedMesh) { const m = new THREE.Matrix4(); n.getMatrixAt(hit.instanceId || 0, m); p.applyMatrix4(m.premultiply(n.matrixWorld).invert()); return { at: p.toArray(), part: "" }; }
+    rootOf().worldToLocal(p);
+    let part = ""; for (let q = n; q && q !== obj && !part; q = q.parent) part = q.userData.part || q.userData.joint || "";
+    return { at: p.toArray(), part };
+  }
+  /** Numbered marks at the spots of notes [{at, part}]. */
+  function showPins(list) {
+    notes = list;
+    while (pins.children.length) { const c = pins.children.pop(); c.material.map.dispose(); c.material.dispose(); }
+    list.forEach((_, i) => { const m = makeTextSprite(String(i + 1), { color: "#ffffff", bg: "#b3261e", border: "#ffffff", worldHeight: 1 }); m.renderOrder = 20; pins.add(m); });
+  }
+  function movePins() {
+    if (!pins.children.length || !obj) return;
+    let bones = null; const root = rootOf(), k = new THREE.Matrix4();
+    root.updateWorldMatrix(true, true);
+    if (obj.isInstancedMesh) obj.getMatrixAt(0, k);
+    pins.visible = obj.visible;
+    pins.children.forEach((m, i) => {
+      const { at, part } = notes[i], p = new THREE.Vector3(...at);
+      if (!bones) { bones = new Map(); root.traverse((n) => { if (n.isBone) bones.set(n.name, n); }); }
+      const bone = bones.get(part);
+      if (bone) p.sub(boneFrame(bone).h).applyMatrix4(bone.matrixWorld); else p.applyMatrix4(k).applyMatrix4(root.matrixWorld);
+      m.position.copy(p);
+      const h = 0.035 * orbit.dist; m.scale.set(h * (m.material.map.image.width / m.material.map.image.height), h, 1);
+    });
   }
 
   function updateFlatCam() {
@@ -489,6 +636,9 @@ export function createViewer() {
     const animDt = state.animPaused ? 0 : dt * state.animSpeed;
     if (fig) fig.update(animDt);
     if (renderTick) renderTick(dt, animDt);
+    if (walker) walker.update(dt);
+    if (debris) { debris.update(dt, 0, 0, () => true); if ((mend -= dt) <= 0) whole(); }
+    movePins();
     if (state.autoRotate && !drag) {
       orbit.yaw += dt * 0.6;
       place();
@@ -548,7 +698,7 @@ export function createViewer() {
       R.render(scene, cam);
     }
 
-    if (cvF.isConnected) {
+    if (cvF.offsetParent) {
       const prevBg = scene.background;
       const prevA = obj?.visible;
       const prevB = objB?.visible;
@@ -600,11 +750,20 @@ export function createViewer() {
     }
     const as = K.getAsset(key);
     if (!as) throw new Error(`Không tải được mẫu ${key} trong gói ${a.visual.pack}`);
-    const m = new THREE.InstancedMesh(as.geometry, as.material, 1);
-    m.setMatrixAt(0, new THREE.Matrix4());
+    const copies = rec.vary ? 5 : 1, m = new THREE.InstancedMesh(as.geometry, as.material, copies); // (copies set to differ in colour: a row of them)
+    const had = K.kitInfo(a.visual.model) || {}, k = (rec.k || 1) / (had.k || 1); // (assets.js laid the saved ones on as it loaded)
+    if (rec.night !== had.night && !had.landmark && !a.visual.model.startsWith("lma_")) K.nightLit(as.geometry, rec.night);
+    as.geometry.computeBoundingBox();
+    const gap = (as.geometry.boundingBox.max.x - as.geometry.boundingBox.min.x) * 1.1 * k;
+    const c = rgb(rec.tone || "#ffffff"), c0 = rgb(had.tone || "#ffffff");
+    for (let q = 0; q < copies; q++) {
+      m.setMatrixAt(q, new THREE.Matrix4().makeTranslation((q - (copies - 1) / 2) * gap, 0, 0).scale(new THREE.Vector3(k, k, k)));
+      const own = K.varied(a.visual.model, q * 37 + 11, rec.vary) || [1, 1, 1];
+      if (rec.vary || c.some((x, i) => x !== c0[i])) m.setColorAt(q, new THREE.Color(...c.map((x, i) => (x / Math.max(c0[i], 0.004)) * own[i])));
+    }
     const p = (rec.life?.paints || [])[pair];
-    const pa = new THREE.InstancedBufferAttribute(new Float32Array(p ? rgb(p[0]) : [1, 1, 1]), 3);
-    const pb = new THREE.InstancedBufferAttribute(new Float32Array(p?.[1] ? rgb(p[1]) : [1, 1, 1]), 3);
+    const pa = new THREE.InstancedBufferAttribute(new Float32Array(Array(copies).fill(p ? rgb(p[0]) : [1, 1, 1]).flat()), 3);
+    const pb = new THREE.InstancedBufferAttribute(new Float32Array(Array(copies).fill(p?.[1] ? rgb(p[1]) : [1, 1, 1]).flat()), 3);
     as.geometry.setAttribute("paintA", pa);
     as.geometry.setAttribute("paintB", pb);
     K.dress(m);
@@ -819,10 +978,26 @@ export function createViewer() {
     return { size: stagedBuilt.size, min: stagedBuilt.min };
   }
 
-  return {
+  cv3.tabIndex = 0;
+  cv3.setAttribute("role", "img");
+  cv3.onkeydown = (e) => {
+    const d = { ArrowLeft: [0.2, 0], ArrowRight: [-0.2, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key];
+    if (d) { orbit.yaw += d[0]; orbit.pitch = Math.max(-1.15, Math.min(1.5, orbit.pitch + d[1])); }
+    else if (e.key === "+" || e.key === "=" || e.key === "-") orbit.dist *= e.key === "-" ? 1.15 : 1 / 1.15;
+    else return;
+    e.preventDefault(); place();
+  };
+
+  const api = {
     cv3,
     cvF,
     state,
+    stage: null, // where the plain view keeps the picture; without it, where the workspace asks for it
+    mount: (host) => (api.stage || host)?.append(cv3),
+    fit, portrait, plainGround, showStreet, strike, strikeInto, pick, showPins,
+    strikes: (name) => !!THINGS[name] && !THINGS[name].bike,
+    turned: () => seen.size,
+    setPerson: (f) => { person = f; },
     resetAssetCaches: () => {
       K.configure({ base, fetch: noStoreFetch });
       C.configure({ base, fetch: noStoreFetch });
@@ -887,4 +1062,5 @@ export function createViewer() {
     showStagedUpload,
     showSideBySideForCatalog,
   };
+  return api;
 }

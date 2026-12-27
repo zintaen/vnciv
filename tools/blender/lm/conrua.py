@@ -5,7 +5,7 @@
 # Commons photo "Cong truong con rua.jpg" (visual reference only), estimated: the four slender concrete shafts (to 19 m)
 # carrying the open crown of 16 curved petals (4.6 m radius), the central island (7 m) with its steps, the basin's rim
 # just inside the water ring, the walkway over the water.
-@landmark("lma_conrua", "hcm", "Hồ Con Rùa", ao_r=3.0, night="flood", at=(-223.0, 1120.0),
+@landmark("lma_conrua", "hcm", "Hồ Con Rùa", ao_r=3.0, night="flood", at=(-223.3, 1114.1),
           note="Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake")
 def lma_conrua(A, L):
     A.front = 0.0
@@ -34,4 +34,4 @@ def lma_conrua(A, L):
                         (r * sin(a) - w * cos(a), y + 0.18, r * cos(a) + w * sin(a)), (r * sin(a) + w * cos(a), y + 0.18, r * cos(a) - w * sin(a))])
         A.add_trim(loft(sec), conc, "plaster")
     A.add_trim(cone(0.4, 2.2, 16), conc, "stone", M(0, 19.3, 0))
-    A.add_trim(lathe([(0.42, 20.4), (0.28, 20.9), (0.12, 21.4), (0.0, 21.7)], 16), conc, "stone")
+    A.add_trim(lathe([(0.05, 20.1), (0.4, 20.55), (0.28, 20.95), (0.12, 21.4), (0.0, 21.7)], 16), conc, "stone")

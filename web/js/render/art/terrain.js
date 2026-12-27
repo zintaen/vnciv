@@ -1,5 +1,5 @@
 // Land-tile art: a painterly texture over the flat tile colours, then per-cell "stamps" for land cover (forests,
-// rice paddies, pasture, grass, scrub, marsh, suburbs, barren rock, ice) and relief (rolling hills, mountain ranges,
+// rice paddies, pasture, grass, scrub, marsh, barren rock, ice) and relief (rolling hills, mountain ranges,
 // peaks), combined sensibly (forested hills, terraced slopes...), with Vietnamese countryside motifs on farmed land.
 //
 // Interface (used by render/map.js, ext/living and web/dev/gallery.js):
@@ -39,7 +39,7 @@
 //   (elev_max).
 //   Sprites are never mirrored: the light always comes from the upper left, so variety comes from variants,
 //   jitter, scale and composition instead.
-//   LOD: far = texture, fields, mountains, hills and one clump per forest; mid = + marsh, suburbs, sparse scrub,
+//   LOD: far = texture, fields, mountains, hills and one clump per forest; mid = + marsh, sparse scrub,
 //   ponds, terraces; near = full composition, meadows, villages, palms; close = denser clusters, flowers. Sprite
 //   detail (rice hills, roof tiles, windows, cattails) also scales with the sprite's pixel size.
 //   Everything is deterministic per cell (hash01(cell, salt)), so tiles never shimmer between renders.
@@ -54,7 +54,7 @@ import { mapToLonLat, PROJ } from "../../core/util.js";
 import { COVER } from "../../terrain.js";
 import { FOREIGN } from "../../world.js";
 import { css, mix, shade, parseHex } from "../../color.js";
-import { cityIsDot, metroSpill, SUBURB_ART, INDUSTRIAL_CELLS } from "./city.js";
+import { cityIsDot, metroSpill, INDUSTRIAL_CELLS } from "./city.js";
 import { lodFor, atLeast, hexAt } from "./lod.js";
 import { bucketPx, deviceScale, getSprite, drawSprite, symbolSprite, makePattern, wrapDraw, rng, spriteStats } from "./sprites.js";
 import { smoothRegions, patchOf } from "./base.js";
@@ -82,12 +82,16 @@ export const snowKey = () => `${snowSeason(clockNow()) ? 1 : 0}${freezeV}`;
 export const snowAt = (i, ms = null) => (ms == null ? season : snowSeason(ms)) || (freeze !== null && freeze.has(i));
 
 // The real buildings (owner 2026-12-05): where ext/world draws a street tile's own footprints (builtAt(x, y, Rpx)
-// true), a home symbol (village, stilt, suburb blocks) steps aside; builtKey moves with each tile it loads.
-let builtAt = null, builtV = 0, builtU = null;
-const HOMES = new Set(["village", "stilt", "suburbBuild"]);
-export function setBuilt(fn, fade = null) { builtAt = fn; builtU = fade; builtV++; }
-/** How far the real buildings have replaced the art at hex radius Rpx (0 none, 1 whole: ext/world's crossfade). */
+// true), a home symbol (village, stilt) steps aside; builtKey moves with each tile it loads.
+let builtAt = null, builtV = 0, builtU = null, cityAt = null, landIn = null;
+const HOMES = new Set(["village", "stilt"]);
+export function setBuilt(fn, fade = null, city = null, land = null) { builtAt = fn; builtU = fade; cityAt = city; landIn = land; builtV++; }
+/** Is the country's real built-up land in at (x, y), so that the illustrative city tiles give way to it? */
+export const cityIsBuilt = (x, y, Rpx) => !!cityAt?.(x, y, Rpx);
+/** How far the real city has replaced the city tiles at hex radius Rpx (0 none, 1 whole: ext/world's crossfade). */
 export const builtFade = (Rpx) => (builtU ? builtU(Rpx) : 1);
+/** Does the true land cover hide all this art over view vp (ext/world land-cover)? */
+export const landCovers = (vp, Rpx) => !!landIn?.(vp, Rpx);
 export const builtKey = () => builtV;
 /** Does ext/world draw the real buildings at (x, y) at hex radius Rpx (a loaded street tile with footprints)? */
 export const isBuilt = (x, y, Rpx) => !!builtAt?.(x, y, Rpx);
@@ -98,12 +102,6 @@ export const GLYPHS_MIN_RPX = 7;
 export const GROW_RPX = 90;
 const PLANT_SUB = 0.25; // street zoom: the size of a cell copy in the planting lattice (≈ 16 copies a cell)
 const PLANT_KEEP = 0.4; // the share of a cell's stamps each copy keeps (a different share per copy)
-const AREA_ART = new Set(["suburbBuild"]);
-// The urban fringe (ground patch with its streets, and the blocks drawn to fit it) is schematic at the cell's scale:
-// past GROW_RPX it crossfades into the planting lattice too (whole patches at PLANT_SUB, SUBURB_KEEP of the copies),
-// instead of a ground sprite upscaled past its 256 px bucket into 250 m wide blurred streets cut off at the patch's
-// edge (owner 2D-4: "at close zoom the map breaks into segments").
-const SUBURB = new Set(["suburbGround", "suburbBuild"]), SUBURB_KEEP = 0.7;
 
 /** Sprite cache counters, for profiling ({count, pixels, hits, misses, painted ms}). */
 export const terrainArtStats = spriteStats;
@@ -164,25 +162,13 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges, donor =
       pl = { g: env.ground.length ? env.ground : NONE, u: env.upright.length ? env.upright : NONE };
       plans.set(i, pl);
     }
-    for (const st of pl.g) {
-      if (lattice && SUBURB.has(STAMP_KIND.get(st.spr.canvas))) { if (fade < 1) ground.push({ ...st, a: st.a * (1 - fade) }); }
-      else ground.push(st);
-    }
+    for (const st of pl.g) ground.push(st);
     if (lattice) { // street zoom: the cell's upright art again on a finer lattice, each copy scaled about the cell
       const cx = w.grid.cx(i), cy = w.grid.cy(i);
       for (const st of pl.u) if (fade < 1) upright.push({ ...st, a: st.a * (1 - fade) });
-      let cs = 0;
-      for (const [ox, oy] of lattice) {
-        if (hash01(i * 64 + cs++, 961) > SUBURB_KEEP) continue; // (one decision per copy: its ground and its blocks)
-        for (const [list, src] of [[ground, pl.g], [upright, pl.u]]) for (const st of src) {
-          if (!SUBURB.has(STAMP_KIND.get(st.spr.canvas))) continue;
-          list.push({ spr: st.spr, x: cx + ox + (st.x - cx) * gl, y: cy + oy + (st.y - cy) * gl, k: st.k * gl, a: st.a * fade, z: cy + oy + (st.z - cy) * gl });
-        }
-      }
       let c = 0;
       for (const [ox, oy] of lattice) for (let m = 0, c0 = c++; m < pl.u.length; m++) {
         const st = pl.u[m];
-        if (AREA_ART.has(STAMP_KIND.get(st.spr.canvas))) continue;
         if (hash01(i * 64 + c0, 953 + m) > PLANT_KEEP) continue; // each copy keeps a different few: no two alike
         const x = cx + ox + (st.x - cx) * gl, y = cy + oy + (st.y - cy) * gl;
         upright.push({ spr: st.spr, x, y, k: st.k, a: st.a * fade, z: y });
@@ -193,14 +179,14 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges, donor =
   // Stamps wholly outside the canvas are skipped (the visible range includes a margin of cells).
   const vis = visibleBounds(ctx);
   // Upright art (trees, hills, mountains, houses) stops growing past GROW_RPX: closer in it keeps its size on screen,
-  // shrunk about its base point, so a tree never becomes a 500 px blot at street zoom. Ground art and the suburb
-  // blocks (drawn to fit their ground patch) keep scaling with the land.
+  // shrunk about its base point, so a tree never becomes a 500 px blot at street zoom. Ground art keeps
+  // scaling with the land.
   const grow = Math.min(1, GROW_RPX / Rpx);
   let alpha = -1;
   for (const list of [ground, upright]) {
     const shrink = list === upright && grow < 1;
     for (const st of list) {
-      const spr = st.spr, k = shrink && !AREA_ART.has(STAMP_KIND.get(spr.canvas)) ? st.k * grow : st.k;
+      const spr = st.spr, k = shrink ? st.k * grow : st.k;
       const x0 = st.x + spr.x0 * k, y0 = st.y + spr.y0 * k;
       if (vis && (x0 > vis.x1 || y0 > vis.y1 || x0 + spr.w * k < vis.x0 || y0 + spr.h * k < vis.y0)) continue;
       if (builtAt && HOMES.has(STAMP_KIND.get(spr.canvas)) && builtAt(st.x, st.y, Rpx)) continue; // (its real houses are drawn)
@@ -898,7 +884,10 @@ function planCell(env, i) {
   const city = w.cityByCell.get(i);
   const spill = metroSpill(w).get(i);
   const tiled = (city && !cityIsDot(city, env.Rpx)) || (spill && !cityIsDot(spill, env.Rpx) && !cityIsDot(spill.of, env.Rpx));
-  const x = w.grid.cx(i), y = w.grid.cy(i);
+  let x = w.grid.cx(i), y = w.grid.cy(i);
+  // (hills and mountains stand off the lattice, with all they carry, up to half a cell each way: no rows across a province;
+  // the shore's and a city's stay, or they would stand in the sea or on the houses)
+  if (w.relief[src] >= 1 && !w.cityByCell.has(i) && ![0, 1, 2, 3, 4, 5].some((k) => w.water[w.grid.neighbour(i, k)])) { x += (hash01(i, 905) - 0.5) * 1.1 * R; y += (hash01(i, 906) - 0.5) * 1.1 * R; }
   const a = w.raw.owner[src] === FOREIGN ? FOREIGN_ALPHA : 1;
   const rel = w.relief[src], cv = w.cover[src];
   const elev = w.raw.elev[src];
@@ -916,18 +905,9 @@ function planCell(env, i) {
   };
   const up = (name, arg, v, px, py, f, z) => put(env.upright, name, arg, v, px, py, f, z);
   const flat = (name, arg, v, px = 0, py = 0, f = 1) => put(env.ground, name, arg, v, px, py, f);
-  if (tiled) {
-    // A full city tile covers the middle of the cell; its feathered edge fades into the urban-fringe ground and streets.
-    if (cv === COVER.URBAN && atLeast(lod, "mid")) flat("suburbGround", "", vary(130, 8));
-    return;
-  }
-  // An industrial park (render/art/city.js INDUSTRIAL_CELLS, from geo.json parks): a factory estate on flat land in
-  // place of the cell's own art, from the region view in.
-  if (rel === 0 && atLeast(lod, "mid") && INDUSTRIAL_CELLS.has(i)) {
-    flat("suburbGround", "factory", vary(130, 8));
-    up("suburbBuild", "factory", vary(130, 8), 0, 0, 1, 0);
-    return;
-  }
+  // A full city tile covers the cell; an industrial park's (render/art/city.js INDUSTRIAL_CELLS) carries no art, as the
+  // built-up land below: their true shape and real houses are ext/world/built.js.
+  if (tiled || (rel === 0 && INDUSTRIAL_CELLS.has(i))) return;
 
   const isForest = cv === COVER.DECIDUOUS || cv === COVER.EVERGREEN || cv === COVER.MIXED;
   const forestPct = w.pct?.forest ? w.pct.forest[src] || 0 : isForest ? 70 : 0;
@@ -1023,13 +1003,6 @@ function planCell(env, i) {
       break;
     case COVER.WETLAND:
       if (!onHill) flat("marsh", "", vary(120, 8));
-      break;
-    case COVER.URBAN:
-      // Urban fringe (render/art/city.js SUBURB_ART): townhouse rows, khu đô thị slabs or factory sheds on straight streets.
-      if (!onHill) {
-        flat("suburbGround", "", vary(130, 8));
-        up("suburbBuild", "", vary(130, 8), 0, 0, 1, 0);
-      } else if (near) onTops(1, 132, (px, py, z) => up("suburbBuild", "small", vary(130, 8), px, py + 0.1, 0.7, z));
       break;
     case COVER.ICE:
       if (!onHill) flat("ice", "", vary(140, 6));
@@ -1305,8 +1278,6 @@ const SPRITES = {
   pasture: { box: HEX_BOX, paint: paintPasture },
   meadow: { box: HEX_BOX, paint: paintMeadow },
   marsh: { box: HEX_BOX, paint: paintMarsh },
-  suburbGround: SUBURB_ART.ground,
-  suburbBuild: SUBURB_ART.build,
   ice: { box: HEX_BOX, paint: paintIce },
   cracks: { box: HEX_BOX, paint: paintCracks },
 };
@@ -1322,6 +1293,10 @@ function sprite(env, name, arg, v) {
   }
   return spr;
 }
+
+/** A tree stamp of the terrain art ("clump" | "tree" | "palm") for art units of upx device px: the true land cover sets the
+ *  same trees on the real woods (ext/world built.js groves). */
+export const treeStamp = (name, arg, v, upx) => sprite({ upx: bucketPx(upx, { min: 6, max: 256 }), memo: new Map() }, name, arg, v);
 
 // --- painting helpers (all in R units; px = one device pixel) -------------------------------------------------------
 

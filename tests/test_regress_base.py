@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from regress.common import WEB, serves_this_tree  # noqa: E402
-from regress.runner import own_base  # noqa: E402
+from regress.runner import missing_assets, own_base  # noqa: E402
 
 
 def serve(directory):
@@ -69,6 +69,15 @@ class RegressBase(unittest.TestCase):
         srv.server_close()
         self.assertFalse(serves_this_tree(base))
         self.assertFalse(list(WEB.glob(".serves-*")), "the probe file is removed")
+
+
+class Assets(unittest.TestCase):
+    def test_a_listed_file_that_is_absent_or_empty_is_named(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "there").write_text("x")
+            (root / "empty").touch()
+            self.assertEqual(missing_assets({"there": {}, "empty": {}, "absent": {}}, root), ["absent", "empty"])
 
 
 if __name__ == "__main__":

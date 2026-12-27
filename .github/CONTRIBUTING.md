@@ -12,5 +12,7 @@ In short:
 - Before a pull request: `uv run python -m unittest discover -s tests`, `python3 tools/i18n/gen.py` (untranslated 0),
   `node tools/i18n/check_dups.mjs`, and screenshots in Vietnamese and English on desktop.
 
+Every commit carries your sign-off (`git commit -s`); what it confirms: [Your sign-off](../docs/CONTRIBUTING.md#your-sign-off).
+
 Wrong data? Open a **Data error** issue with a link to the source. Security problem? See [SECURITY.md](SECURITY.md).
 By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).

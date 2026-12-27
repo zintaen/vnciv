@@ -200,6 +200,7 @@ export function install(app) {
   // Surf: a foam band on the shore breathing with the waves, and crests rolling in from the sea (reach and period by
   // the wave height), in css px at least, so the coast reads from national zoom.
   function drawSurf(ctx, v, s, tm) {
+    const near = Math.min(1, (13 - s) / 5); // (as ext/motion's)
     if (!waves) return;
     ctx.lineCap = "round";
     ctx.strokeStyle = "#ffffff";
@@ -222,13 +223,13 @@ export function install(app) {
     for (let b = 0; b < 4; b++) {
       const F = BINS[b];
       ctx.lineWidth = (F.w + 0.8) / s;
-      ctx.globalAlpha = F.a * (0.55 + 0.25 * Math.sin((tm * TAU) / F.T));
+      ctx.globalAlpha = near * F.a * (0.55 + 0.25 * Math.sin((tm * TAU) / F.T));
       path(b, -1, 0.6 / s);
       ctx.lineWidth = (F.w + 0.4) / s;
       for (let g = 0; g < 4; g++) {
         const p = frac(tm / F.T + g / 4); // 0: far out → 1: on the shore
-        const d = Math.max(R * (0.08 + 0.1 * F.reach), (4 + 14 * F.reach) / s) * (1 - p); // (crests within the surf zone, ~0.4-1 km: 1.5-3 km out ran over open water at close zoom)
-        ctx.globalAlpha = F.a * Math.sin(p * Math.PI) * 0.9;
+        const d = Math.max(0.4 + 0.5 * F.reach, (4 + 14 * F.reach) / s) * (1 - p); // (crests within the surf zone, ~80-180 m, and at least a few css px: at 0.4-1 km they were lines out in the bay at the city zoom)
+        ctx.globalAlpha = near * F.a * Math.sin(p * Math.PI) * 0.9;
         path(b, g, d);
       }
     }
@@ -462,7 +463,7 @@ export function install(app) {
     sky(cam);
     if (!f.moving) rebuild(cam, f.lowPower);
     const v = cam.view(), s = cam.scale, Rpx = R * s;
-    if (on.water) { drawSurf(ctx, v, s, tm); drawFlood(ctx, v, s, tm); }
+    if (on.water) { if (s < 13) drawSurf(ctx, v, s, tm); drawFlood(ctx, v, s, tm); }
     if (D && on.farms) {
       patches(ctx, v, s, D.ponds, "#3f8796", 0.5, 400);
       patches(ctx, v, s, D.salt, "#f1f5f6", 0.65, 600);

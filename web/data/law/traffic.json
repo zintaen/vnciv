@@ -1,0 +1,704 @@
+{
+ "version": 2,
+ "about": {
+  "basis": {
+   "text": "Đã đọc toàn văn điều được dẫn trên trang của cơ quan nhà nước.",
+   "part": "Mới đọc một phần văn bản, hoặc bản gốc chưa gồm lần sửa đổi sau (xem ghi chú của nguồn).",
+   "summary": "Mới đọc bản giới thiệu, tóm tắt của cơ quan nhà nước; số điều chưa kiểm chứng."
+  },
+  "ours": "Con số hoặc cách xét do game đặt ra, không có trong văn bản.",
+  "check": "Cách đếm vi phạm."
+ },
+ "license": "public legal document",
+ "source": "Văn bản pháp luật của Nhà nước Việt Nam",
+ "checked": "2026-12-25",
+ "sources": [
+  {
+   "id": "road",
+   "title": "Luật Trật tự, an toàn giao thông đường bộ số 36/2024/QH15, đã sửa bởi Luật số 118/2025/QH15 (văn bản hợp nhất 55/VBHN-VPQH)",
+   "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/3/55-vbhn-vpqh.pdf",
+   "since": "2025-01-01; phần sửa đổi 2026-07-01",
+   "read": "full"
+  },
+  {
+   "id": "speed",
+   "title": "Thông tư số 38/2024/TT-BGTVT về tốc độ và khoảng cách an toàn",
+   "url": "https://moc.gov.vn/Images/FileVanBan/BGTVT_38-2024-TT-BGTVT_15112024.pdf",
+   "since": "2025-01-01",
+   "read": "full"
+  },
+  {
+   "id": "signs",
+   "title": "QCVN 41:2024/BGTVT, Báo hiệu đường bộ",
+   "url": "data/signs/qcvn41.json",
+   "since": "2025-01-01",
+   "read": "full"
+  },
+  {
+   "id": "rail",
+   "title": "Luật Đường sắt số 95/2025/QH15 (văn bản hợp nhất 75/VBHN-VPQH)",
+   "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/3/75-vbhn-vpqh.pdf",
+   "since": "2026-01-01",
+   "read": "full"
+  },
+  {
+   "id": "crossing",
+   "title": "Thông tư số 34/2025/TT-BXD về quản lý, khai thác kết cấu hạ tầng đường sắt (văn bản hợp nhất 72/2026)",
+   "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/9/72-vbhn-bxd.signed.pdf",
+   "since": "2026-01-01",
+   "read": "full"
+  },
+  {
+   "id": "water",
+   "title": "Luật Giao thông đường thủy nội địa số 23/2004/QH11, đã sửa bởi Luật số 48/2014/QH13",
+   "url": "https://storage-vnportal.vnpt.vn/gov-tnn/1/ConvertFiles/documents/20181/223831/LUAT%20DUONG%20THUY.doc",
+   "since": "2005-01-01",
+   "read": "part",
+   "note": "Đọc bản gốc năm 2004 trên cổng thông tin tỉnh Thái Nguyên. Nghị định 123/2026/NĐ-CP (hiệu lực 30/6/2026) vẫn hướng dẫn luật này. Bộ luật Hàng hải và Đường thủy thay thế đang được xây dựng, chưa xác nhận được là đã ban hành. Chưa đối chiếu từng điều với bản sửa năm 2014."
+  },
+  {
+   "id": "air",
+   "title": "Luật Hàng không dân dụng Việt Nam số 130/2025/QH15",
+   "url": "https://moc.gov.vn/vn/tin-tuc/1176/91016/tai-lieu-gioi-thieu-luat-hang-khong-dan-dung-viet-nam-so-1302025qh15.aspx",
+   "since": "2026-07-01",
+   "read": "summary",
+   "note": "Mới đọc tài liệu giới thiệu của Bộ Xây dựng và đề cương của Sở Tư pháp Tuyên Quang, chưa đọc được toàn văn trên trang nhà nước. Chưa có số điều về độ cao tối thiểu trên khu đông dân."
+  },
+  {
+   "id": "drone",
+   "title": "Luật Phòng không nhân dân số 49/2024/QH15 (văn bản hợp nhất 129/2026)",
+   "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/10/129-vbhn-vpqh.signed.pdf",
+   "since": "2025-07-01",
+   "read": "part"
+  }
+ ],
+ "numbers": {
+  "speed": {
+   "urban": {
+    "dual": 60,
+    "single": 50
+   },
+   "rural": {
+    "car": [
+     90,
+     80
+    ],
+    "heavy": [
+     80,
+     70
+    ],
+    "bus": [
+     70,
+     60
+    ],
+    "bike": [
+     70,
+     60
+    ],
+    "tow": [
+     60,
+     50
+    ]
+   },
+   "moped": 40,
+   "expressway": {
+    "max": 120,
+    "min": 60
+   }
+  },
+  "gap": [
+   [
+    60,
+    35
+   ],
+   [
+    80,
+    55
+   ],
+   [
+    100,
+    70
+   ],
+   [
+    120,
+    100
+   ]
+  ],
+  "lights": {
+   "on": 18,
+   "off": 6
+  },
+  "park": {
+   "junction_m": 5,
+   "kerb_m": 0.25,
+   "opposite_m": [
+    20,
+    40
+   ]
+  },
+  "gate": {
+   "before_s": 60,
+   "max_s": 180
+  },
+  "riders": {
+   "motorbike": 2,
+   "with_child": 3,
+   "bicycle": 2
+  },
+  "priority": [
+   "fire",
+   "state",
+   "ambulance",
+   "rescue",
+   "funeral"
+  ]
+ },
+ "rules": [
+  {
+   "id": "keep_right",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Đi bên phải theo chiều đi của mình.",
+   "src": [
+    "road:10.1"
+   ],
+   "check": "Xe đang chạy nằm bên trái tim đường hai chiều.",
+   "basis": "text",
+   "ours": "Nhắc người chơi sau 4 giây ở bên trái."
+  },
+  {
+   "id": "one_way",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Không đi ngược chiều đường một chiều.",
+   "src": [
+    "road:11.5",
+    "signs:P.102",
+    "signs:I.407a"
+   ],
+   "check": "Xe chạy ngược chiều cho phép của đoạn đường.",
+   "basis": "text"
+  },
+  {
+   "id": "no_entry",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Không vào đường có biển cấm loại xe của mình, trong giờ cấm.",
+   "src": [
+    "road:11.5",
+    "signs:P.101–P.115"
+   ],
+   "check": "Xe vào đoạn đường sau biển cấm loại xe đó.",
+   "basis": "text"
+  },
+  {
+   "id": "turn_ban",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Không rẽ, không quay đầu nơi có biển cấm; đi đúng hướng biển hiệu lệnh.",
+   "src": [
+    "road:11.5",
+    "road:15.4",
+    "signs:P.123",
+    "signs:P.124",
+    "signs:R.301"
+   ],
+   "check": "Hướng rẽ thực tế trái với biển trước nút giao.",
+   "basis": "text"
+  },
+  {
+   "id": "signal",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Đèn đỏ không đi; đèn vàng dừng trước vạch, trừ khi đã đi qua hoặc đang đi trên vạch.",
+   "src": [
+    "road:11.4"
+   ],
+   "check": "Đầu xe vượt vạch dừng trong lúc đèn đỏ.",
+   "basis": "text"
+  },
+  {
+   "id": "stop_line",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Dừng trước vạch dừng xe, không đè lên vạch người đi bộ.",
+   "src": [
+    "road:11.4",
+    "signs:7.1"
+   ],
+   "check": "Xe đứng chờ với đầu xe quá vạch dừng ở nút có đèn hoặc biển dừng.",
+   "basis": "text"
+  },
+  {
+   "id": "stop_sign",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Gặp biển dừng lại thì dừng hẳn rồi mới đi.",
+   "src": [
+    "road:11.5",
+    "signs:R.122"
+   ],
+   "check": "Xe qua nút có biển dừng lại mà không dừng hẳn.",
+   "basis": "text"
+  },
+  {
+   "id": "speed",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Không chạy quá tốc độ tối đa của biển báo hoặc của Thông tư 38.",
+   "src": [
+    "road:12.1",
+    "speed:6–9",
+    "signs:P.127"
+   ],
+   "check": "Tốc độ lớn hơn mức cho phép quá 1 km/h.",
+   "basis": "text",
+   "ours": "Dung sai 1 km/h khi đếm. Nhắc người chơi từ quá 5 km/h."
+  },
+  {
+   "id": "narrow",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Giảm tốc độ trên đường hẹp.",
+   "src": [
+    "road:12.3d"
+   ],
+   "check": "Xe chạy quá 20 km/h (dung sai 1 km/h) trên đường chỉ đủ một dải cho cả hai chiều.",
+   "basis": "text",
+   "ours": "Luật không cho con số; 20 km/h là của game."
+  },
+  {
+   "id": "min_speed",
+   "domain": "road",
+   "who": "ô tô",
+   "says": "Trên cao tốc không chạy dưới tốc độ tối thiểu khi đường thoáng.",
+   "src": [
+    "speed:9.3"
+   ],
+   "check": "Xe trên cao tốc chạy dưới 60 km/h khi phía trước trống 100 m và không gần điểm dừng.",
+   "basis": "text",
+   "ours": "Điều kiện \"phía trước trống 100 m\"."
+  },
+  {
+   "id": "gap",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Giữ khoảng cách an toàn với xe trước cùng làn: từ 60 km/h trở lên theo bảng, dưới 60 km/h đủ để dừng.",
+   "src": [
+    "road:12.1",
+    "speed:11"
+   ],
+   "check": "Khoảng hở nhỏ hơn quãng đường dừng khi xe trước phanh; từ 60 km/h nhỏ hơn bảng 3.",
+   "basis": "text",
+   "ours": "Dưới 60 km/h luật chỉ yêu cầu giữ khoảng cách đủ an toàn; công thức quãng đường phanh là của game."
+  },
+  {
+   "id": "lane",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Đi trong một làn, không vào làn dành riêng cho loại xe khác, chuyển từng làn một.",
+   "src": [
+    "road:13.2",
+    "road:13.4",
+    "signs:R.412",
+    "signs:R.415"
+   ],
+   "check": "Xe ở làn không dành cho loại của mình, hoặc đổi hơn một làn một lần.",
+   "basis": "text"
+  },
+  {
+   "id": "slow_right",
+   "domain": "road",
+   "who": "xe thô sơ",
+   "says": "Xe thô sơ đi làn bên phải trong cùng.",
+   "src": [
+    "road:13.3"
+   ],
+   "check": "Xe đạp, xích lô chạy ngoài làn sát lề.",
+   "basis": "text"
+  },
+  {
+   "id": "turn_lane",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Trước khi rẽ, chuyển dần sang làn gần nhất với hướng rẽ và bật đèn báo rẽ.",
+   "src": [
+    "road:15.2"
+   ],
+   "check": "Xe rẽ từ làn không dành cho hướng đó, trong khi làn của nó có hướng đi được. Đếm chặt: mọi lần rẽ không từ làn sát hướng rẽ.",
+   "basis": "text",
+   "ours": "Ngoại lệ khi làn đang đi có hướng đi được."
+  },
+  {
+   "id": "give_way",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Ở nơi giao nhau không đèn: đường nhánh nhường đường chính; không phân biệt thì nhường bên phải; vòng xuyến nhường bên trái.",
+   "src": [
+    "road:22"
+   ],
+   "check": "Xe vào nút buộc xe có quyền đi trước đang chạy trên 5 m/s phải phanh gấp quá 3 m/s². Đếm chặt: kể cả khi xe kia đang chạy chậm hơn 5 m/s.",
+   "basis": "text",
+   "ours": "Ngưỡng 5 m/s và 3 m/s² để coi là buộc xe khác phanh."
+  },
+  {
+   "id": "left_yield",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Khi rẽ trái, nhường xe đi ngược chiều.",
+   "src": [
+    "road:15.3"
+   ],
+   "check": "Xe rẽ trái cắt trước xe đi thẳng ngược chiều trong 2 giây.",
+   "basis": "text",
+   "ours": "Ngưỡng 5 m/s và 3 m/s²."
+  },
+  {
+   "id": "ped_yield",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Nhường người đi bộ đang qua đường ở vạch.",
+   "src": [
+    "road:12.3a",
+    "road:11.4a",
+    "road:15.3"
+   ],
+   "check": "Xe qua vạch trong khi có người đi bộ trong phần đường của xe.",
+   "basis": "text"
+  },
+  {
+   "id": "block_box",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Không dừng trong nơi đường giao nhau: phía sau nút không còn chỗ thì chờ trước vạch.",
+   "src": [
+    "road:18.4h"
+   ],
+   "check": "Xe vượt vạch vào nút khi mọi làn đường ra đều có xe đứng sát, không còn chỗ cho nó. Đếm chặt: mọi xe đứng yên quá 5 giây trong lòng nút.",
+   "basis": "text",
+   "ours": "Cách xét còn chỗ hay không."
+  },
+  {
+   "id": "rail_gate",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Dừng trước vạch khi có đèn đỏ, chuông, rào đang đóng, hoặc tàu đang tới.",
+   "src": [
+    "road:24",
+    "crossing:45.1"
+   ],
+   "check": "Xe ở trên đường ngang khi tàu cách dưới 60 giây. Đường ngang không người gác, không rào, không đèn: xe nào cũng dừng hẳn trước vạch, quan sát rồi mới qua.",
+   "basis": "text",
+   "ours": "Mốc 60 giây lấy theo thời gian rào phải đóng xong. Đèn nháy từ 75 giây, rào bắt đầu hạ ở 68 giây trước khi tàu tới."
+  },
+  {
+   "id": "prio_order",
+   "domain": "road",
+   "who": "xe ưu tiên đang làm nhiệm vụ",
+   "says": "Qua nơi giao nhau trước mọi xe khác, theo thứ tự: xe chữa cháy; xe quân sự, công an, kiểm sát và đoàn xe có cảnh sát giao thông dẫn đường; xe cứu thương; xe hộ đê, cứu nạn, cứu hộ, khắc phục thiên tai, dịch bệnh; đoàn xe tang.",
+   "src": [
+    "road:27.1",
+    "road:27.2"
+   ],
+   "check": "Hai xe ưu tiên cùng tới một nút: xe có thứ tự sau vào trước.",
+   "basis": "text"
+  },
+  {
+   "id": "prio_lamps",
+   "domain": "road",
+   "who": "xe ưu tiên đang làm nhiệm vụ",
+   "says": "Bật đèn ưu tiên: đỏ với xe chữa cháy, xe cứu thương; xanh và đỏ với xe công an, quân sự, kiểm sát, cảnh sát giao thông dẫn đường; xanh với xe hộ đê, cứu nạn, cứu hộ. Đoàn xe tang không thuộc nhóm phải có đèn.",
+   "src": [
+    "road:27.3"
+   ],
+   "check": "Xe đang làm nhiệm vụ không bật đèn, đèn sai màu, hoặc xe không làm nhiệm vụ mà bật đèn.",
+   "basis": "text"
+  },
+  {
+   "id": "prio_free",
+   "domain": "road",
+   "who": "xe ưu tiên đang làm nhiệm vụ",
+   "says": "Không bị hạn chế tốc độ, không phụ thuộc đèn giao thông, được đi vào đường ngược chiều; trên cao tốc chỉ đi ngược chiều ở làn dừng khẩn cấp; phải theo người điều khiển giao thông và biển tạm thời. Vẫn không được đâm vào ai. Không làm nhiệm vụ thì theo mọi quy tắc như xe khác.",
+   "src": [
+    "road:27.4"
+   ],
+   "check": "Các lần đi quá tốc độ, qua đèn đỏ khi làm nhiệm vụ không tính là vi phạm.",
+   "count": false,
+   "basis": "text",
+   "ours": "Game cho chạy nhanh hơn tốc độ cho phép nhiều nhất 30 %."
+  },
+  {
+   "id": "prio_yield",
+   "domain": "road",
+   "who": "mọi xe, người đi bộ",
+   "says": "Thấy tín hiệu của xe ưu tiên thì giảm tốc độ, đi sát lề phải hoặc dừng lại nhường đường, không gây cản trở; không vượt khi gặp xe ưu tiên.",
+   "src": [
+    "road:27.5",
+    "road:14.6g",
+    "road:12.3l"
+   ],
+   "check": "Xe ưu tiên phải đứng quá 10 giây vì một xe đứng chắn trước mặt trong khi xe đó còn chỗ để sang phải. Đếm chặt: mọi lần xe ưu tiên phải đứng quá 10 giây.",
+   "basis": "text",
+   "ours": "Ngưỡng 10 giây; các xe bắt đầu nhường từ 70 m. Tỷ lệ xe công vụ 0,4 % và tần suất đi làm nhiệm vụ là ước lượng, chưa có số liệu."
+  },
+  {
+   "id": "expressway",
+   "domain": "road",
+   "who": "xe máy, xe thô sơ, người đi bộ",
+   "says": "Không đi vào đường cao tốc.",
+   "src": [
+    "road:25.3"
+   ],
+   "check": "Xe máy, xe đạp, xích lô có mặt trên cao tốc.",
+   "basis": "text"
+  },
+  {
+   "id": "pavement",
+   "domain": "road",
+   "who": "xe máy",
+   "says": "Không chạy vào phần đường của người đi bộ.",
+   "src": [
+    "road:33.3b"
+   ],
+   "check": "Xe đang chạy nằm ngoài mặt đường.",
+   "basis": "text"
+  },
+  {
+   "id": "helmet",
+   "domain": "road",
+   "who": "người đi xe máy",
+   "says": "Người lái và người ngồi sau đều đội mũ bảo hiểm.",
+   "src": [
+    "road:33.2",
+    "road:31.3"
+   ],
+   "check": "Người trên xe máy, xe điện không có mũ bảo hiểm.",
+   "basis": "text"
+  },
+  {
+   "id": "riders",
+   "domain": "road",
+   "who": "xe máy, xe đạp",
+   "says": "Chở nhiều nhất một người; hai người khi có trẻ em dưới 12 tuổi (xe máy).",
+   "src": [
+    "road:33.1",
+    "road:31.1"
+   ],
+   "check": "Số người trên xe nhiều hơn mức cho phép.",
+   "basis": "text"
+  },
+  {
+   "id": "phone",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Không cầm điện thoại khi lái xe.",
+   "src": [
+    "road:9.6"
+   ],
+   "check": "Người lái có động tác cầm điện thoại.",
+   "basis": "text"
+  },
+  {
+   "id": "belt",
+   "domain": "road",
+   "who": "ô tô",
+   "says": "Người lái và người ngồi trên ô tô thắt dây an toàn.",
+   "src": [
+    "road:10.2"
+   ],
+   "check": "Trong game không vẽ dây an toàn của xe khác; người chơi có dây an toàn mặc định.",
+   "count": false,
+   "basis": "text"
+  },
+  {
+   "id": "lights",
+   "domain": "road",
+   "who": "mọi xe",
+   "says": "Bật đèn từ 18 giờ đến 6 giờ và khi trời mưa, sương mù.",
+   "src": [
+    "road:20.1",
+    "road:31.4"
+   ],
+   "check": "Xe đang chạy không bật đèn trong giờ này hoặc khi mưa.",
+   "basis": "text"
+  },
+  {
+   "id": "park_where",
+   "domain": "road",
+   "who": "xe đỗ",
+   "says": "Không đỗ trên vạch qua đường, trong nơi giao nhau và 5 m quanh đó, trên cầu, bên trái đường một chiều, trong phạm vi đường sắt.",
+   "src": [
+    "road:18.4"
+   ],
+   "check": "Vị trí xe đỗ so với vạch, nút giao, cầu, đường ray.",
+   "basis": "text"
+  },
+  {
+   "id": "park_sign",
+   "domain": "road",
+   "who": "xe đỗ",
+   "says": "Không dừng, đỗ nơi có biển cấm.",
+   "src": [
+    "road:11.5",
+    "signs:P.130",
+    "signs:P.131"
+   ],
+   "check": "Xe đỗ trong đoạn có hiệu lực của biển cấm đỗ, cùng bên đường.",
+   "basis": "text"
+  },
+  {
+   "id": "park_kerb",
+   "domain": "road",
+   "who": "xe đỗ",
+   "says": "Đỗ sát lề bên phải theo chiều đi, bánh xe cách lề không quá 0,25 m; không đỗ dưới lòng đường, trên vỉa hè trái quy định.",
+   "src": [
+    "road:18.4o",
+    "road:18.6"
+   ],
+   "check": "Xe đỗ ngược chiều, xa lề quá 0,25 m, hoặc trên vỉa hè không có chỗ kẻ vạch hay biển cho phép.",
+   "basis": "text"
+  },
+  {
+   "id": "ped_side",
+   "domain": "road",
+   "who": "người đi bộ",
+   "says": "Đi trên vỉa hè, lề đường; không có vỉa hè thì đi sát mép phải.",
+   "src": [
+    "road:30.1a"
+   ],
+   "check": "Người đi bộ ở trong lòng đường mà không phải đang qua đường.",
+   "basis": "text",
+   "ours": "Nhắc người chơi sau 15 giây dưới lòng đường."
+  },
+  {
+   "id": "ped_cross",
+   "domain": "road",
+   "who": "người đi bộ",
+   "says": "Qua đường ở vạch, ở nơi có đèn; nơi không có thì chỉ qua khi an toàn.",
+   "src": [
+    "road:30.1b"
+   ],
+   "check": "Người qua đường ngoài vạch khi có vạch trong vòng 50 m, hoặc qua khi xe đang tới.",
+   "basis": "text",
+   "ours": "Khoảng 50 m."
+  },
+  {
+   "id": "ped_signal",
+   "domain": "road",
+   "who": "người đi bộ",
+   "says": "Theo đèn dành cho người đi bộ.",
+   "src": [
+    "road:30.1b",
+    "road:11.4"
+   ],
+   "check": "Người bước xuống vạch khi xe đang có đèn xanh.",
+   "basis": "text"
+  },
+  {
+   "id": "animal",
+   "domain": "road",
+   "who": "vật nuôi",
+   "says": "Không thả vật nuôi trên đường; người dắt đi sát mép phải.",
+   "src": [
+    "road:32"
+   ],
+   "check": "Trâu bò đứng trên mặt đường mà không có người dắt.",
+   "basis": "text"
+  },
+  {
+   "id": "gate_time",
+   "domain": "rail",
+   "who": "đường ngang",
+   "says": "Rào đóng xong trước khi tàu tới ít nhất 60 giây, không sớm hơn 3 phút (cấp I, II) hoặc 5 phút (cấp III).",
+   "src": [
+    "crossing:27.4"
+   ],
+   "check": "Thời điểm rào đóng so với lúc tàu tới.",
+   "basis": "text",
+   "ours": "Dữ liệu chưa có cấp của từng đường ngang; game dùng mức của cấp I, II. Rào, đèn, chuông lấy theo OpenStreetMap (6.270 đường ngang, 683 nơi có ghi loại rào); nơi chưa ghi thì suy theo loại đường và đánh dấu là suy đoán."
+  },
+  {
+   "id": "train_first",
+   "domain": "rail",
+   "who": "tàu hỏa",
+   "says": "Tàu có quyền đi trước ở đường ngang; lái tàu kéo còi trước đường ngang.",
+   "src": [
+    "crossing:45.1a",
+    "crossing:49.1"
+   ],
+   "check": "Tàu không dừng nhường đường bộ.",
+   "basis": "text"
+  },
+  {
+   "id": "water_right",
+   "domain": "water",
+   "who": "tàu thuyền",
+   "says": "Đối hướng: đi ngược nước nhường xuôi nước, thô sơ nhường có động cơ, máy nhỏ nhường máy lớn.",
+   "src": [
+    "water:39"
+   ],
+   "check": "Hai tàu ngược chiều đi gần nhau hơn bề ngang cộng 2 m.",
+   "basis": "part",
+   "ours": "Khoảng 2 m."
+  },
+  {
+   "id": "water_cross",
+   "domain": "water",
+   "who": "tàu thuyền",
+   "says": "Cắt hướng: thô sơ nhường có động cơ; nhường tàu ở mạn phải của mình.",
+   "src": [
+    "water:40"
+   ],
+   "check": "Tàu phải nhường cắt mũi tàu kia trong 60 m.",
+   "basis": "part",
+   "ours": "Khoảng 60 m."
+  },
+  {
+   "id": "water_lights",
+   "domain": "water",
+   "who": "tàu thuyền",
+   "says": "Từ lúc mặt trời lặn đến lúc mọc: đèn đỏ mạn trái, đèn xanh mạn phải, đèn trắng theo loại phương tiện.",
+   "src": [
+    "water:45.1b",
+    "water:50"
+   ],
+   "check": "Tàu thuyền đang đi ban đêm không có đèn.",
+   "basis": "part"
+  },
+  {
+   "id": "water_anchor",
+   "domain": "water",
+   "who": "tàu thuyền",
+   "says": "Không neo đậu giữa luồng, nơi luồng giao nhau, dưới cầu.",
+   "src": [
+    "water:44.4"
+   ],
+   "check": "Thuyền neo trong khoang thông thuyền của cầu.",
+   "basis": "part"
+  },
+  {
+   "id": "air_low",
+   "domain": "air",
+   "who": "máy bay",
+   "says": "Không bay thấp trên khu đông dân, trừ khi cất cánh, hạ cánh.",
+   "src": [
+    "air:?"
+   ],
+   "check": "Máy bay dưới 300 m trên thành phố mà không ở đường cất, hạ cánh.",
+   "basis": "summary",
+   "ours": "Mức 300 m là của game, chưa đọc được con số trong văn bản."
+  },
+  {
+   "id": "drone_zone",
+   "domain": "air",
+   "who": "thiết bị bay không người lái",
+   "says": "Không bay ở khu vực cấm, hạn chế bay; phải có phép bay.",
+   "src": [
+    "drone:30"
+   ],
+   "check": "Game không có thiết bị bay không người lái tự chạy.",
+   "count": false,
+   "basis": "part"
+  }
+ ]
+}

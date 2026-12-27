@@ -1,4 +1,4 @@
-// Regression tests for R1: camera-orbit stability (kit, flora, signs), drawSignFace hook, and Gaussian vehicle headlights.
+// Regression tests for R1: camera-orbit stability (kit, flora, signs), the signs' bodies and faces, and Gaussian vehicle headlights.
 // Run: node web/js/ext/game/world/signs_stability.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -70,11 +70,13 @@ const ctx2d = () => ({
   textAlign: "", textBaseline: "",
   fillRect: noop, strokeRect: noop, beginPath: noop, moveTo: noop, lineTo: noop,
   closePath: noop, stroke: noop, fill: noop, arc: noop, roundRect: noop, fillText: noop,
-  measureText: () => ({ width: 10 }),
+  measureText: () => ({ width: 10 }), createLinearGradient: () => ({ addColorStop: noop }), quadraticCurveTo: noop,
+  save: noop, restore: noop, scale: noop, translate: noop, rotate: noop, clip: noop,
   createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
   putImageData: (img) => { capturedImages.push(img); },
   getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
 });
+globalThis.Path2D ??= class {};
 globalThis.document = {
   baseURI: WEB.href,
   createElement: () => ({ width: 256, height: 256, getContext: ctx2d, addEventListener: noop }),
@@ -109,42 +111,44 @@ assert.ok(A.getAsset("sign_street"), "sign_street geometry loaded");
 assert.ok(A.getAsset("non_la"), "culture-street real pack loaded");
 
 // ---------------------------------------------------------------------------
-// 1. world/signs.js: stable spot-keyed quad identity, hysteresis, drawSignFace
+// 1. world/signs.js: stable spot-keyed quad identity, hysteresis, a sign's body and figure
 // ---------------------------------------------------------------------------
 {
-  const { createSigns, setDrawSignFace, SIGN_R, TEXT } = await import("./signs.js");
+  const { loadSigns, loadFaces, plateOf } = await import("../../../core/signs.js"), { plates } = await import("./sign_plate.js");
+  await loadSigns(); await loadFaces(["P.127", "S.501", "W.224"]);
+  { const { signKit } = await import("./sign_plate.js"), K = signKit([["KM.1a"]]), G = signKit([["KM.2b"]]), size = (m) => { const g = A.getAsset(m.name).geometry || A.getAsset(m.name); g.computeBoundingBox(); return g.boundingBox; };
+    assert.ok(K.name !== signKit([["KM.1b"]]).name && Math.abs(size(K).max.y - 0.78) < 1e-3 && Math.abs(size(K).max.z - size(K).min.z - 0.2) < 1e-3 && size(K).min.y > -1e-3, "a low kilometre post stands on the ground, 0.78 m high and 0.20 m thick");
+    assert.ok(Math.abs(size(G).max.y - 2.15) < 1e-3 && size(G).min.y < 0, "a tall kilometre post: 1.20 m of pipe under 0.95 m"); }
+  { const L = plates([["P.127", "40"], ["W.224"]], 3); assert.ok(Math.abs(L[0].w - 0.7) < 1e-6 && Math.abs(L[1].y - L[1].h / 2 - 2) < 1e-6 && Math.abs(L[0].y - L[0].h / 2 - L[1].y - L[1].h / 2 - 0.05) < 1e-6, "0.70 m in a town, 2 m above the road, 5 cm apart"); assert.ok(Math.abs(plateOf("P.127", 0).w - 1.4) < 1e-6); }
+  const { createSigns, SIGN_R, TEXT } = await import("./signs.js");
   assert.equal(SIGN_R, 140);
-  assert.equal(TEXT.r, 70);
+  assert.equal(TEXT.r, 100);
   assert.ok(TEXT.n >= 24, "sign text pool >= 24");
 
   const scene = new Scene();
   const dynamicSpots = [
     { model: "sign_street", x: 15, y: 0, yaw: 0, face: "Lê Lợi", lift: 0 },
     { model: "sign_street", x: -15, y: 0, yaw: Math.PI, face: "Nguyễn Huệ", lift: 0 },
-    { model: "sign_prohibit", x: 0, y: 69, yaw: 0, face: "#v40", hasPost: true },
+    { kind: "sign", codes: [["P.127", "40"]], road: 3, x: 0, y: 99, yaw: 0, hasPost: true },
+    { kind: "sign", codes: [["W.999"]], road: 3, x: 5, y: 5, yaw: 0, hasPost: true }, // (no such code)
   ];
-  const customCalls = [];
-  const customCanvas = () => ({ width: 128, height: 128, getContext: ctx2d });
   const mgr = createSigns(null, null, () => 0, scene, noop, {
     more: () => dynamicSpots,
-    drawSignFace: (face, w, h) => {
-      customCalls.push({ face, w, h });
-      return face === "Lê Lợi" ? customCanvas() : null;
-    },
   });
 
   const puts = [];
   const kput = (...args) => puts.push(args);
 
-  // Equal distance for A and B at player (0, 0), C enters inside T.r = 70
+  // Equal distance for A and B at player (0, 0), C enters inside T.r = 100
   mgr.relay(0, 0, kput);
   assert.equal(mgr.stats.faces, 3);
-  assert.ok(customCalls.some((c) => c.face === "Lê Lợi"), "drawSignFace delegate invoked");
+  assert.ok(puts.some(([n]) => n.startsWith("sign|disc70x70@235")) && A.getAsset(puts.find(([n]) => n.startsWith("sign|"))[0]), "the sign's body is a kit asset");
+  assert.ok(mgr.lost.has("W.999") && puts.length === 3, "a code the table does not hold is not drawn");
 
   const grpOf = (needle) => scene.children.find((g) => g.userData?.spotKey?.includes(needle));
   const grpA0 = grpOf("Lê Lợi");
   const grpB0 = grpOf("Nguyễn Huệ");
-  const grpC0 = grpOf("#v40");
+  const grpC0 = grpOf("P.127");
   assert.ok(grpA0 && grpB0 && grpC0, "all three sign face Groups mounted with spotKey");
   const texA0 = grpA0.children[1].material.map;
   const texB0 = grpB0.children[1].material.map;
@@ -159,20 +163,14 @@ assert.ok(A.getAsset("non_la"), "culture-street real pack loaded");
   assert.strictEqual(grpA0.children[1].material.map, texA0, "spot A retains identical CanvasTexture");
   assert.strictEqual(grpB0.children[1].material.map, texB0, "spot B retains identical CanvasTexture");
 
-  // Hysteresis: spot C entered at 69m (< 70m); moving player to (0, -4) places C at 73m (< 70 + 6), so it stays!
-  // Moving player to (0, -9) places C at 78m (> 76m), so C detaches cleanly without disturbing A or B.
+  // Hysteresis: spot C entered at 99 m (< 100 m); moving player to (0, -4) places C at 103 m (< 100 + 6), so it stays!
+  // Moving player to (0, -9) places C at 108 m (> 106 m), so C detaches cleanly without disturbing A or B.
   mgr.relay(0, -4, kput);
-  assert.ok(grpOf("#v40"), "spot C remains visible inside exit hysteresis band (73m <= 76m)");
+  assert.ok(grpOf("P.127"), "spot C remains visible inside exit hysteresis band (103 m <= 106 m)");
   mgr.relay(0, -9, kput);
-  assert.ok(!grpOf("#v40"), "spot C detaches cleanly past exit radius (78m > 76m)");
+  assert.ok(!grpOf("P.127"), "spot C detaches cleanly past exit radius (108 m > 106 m)");
   assert.strictEqual(grpOf("Lê Lợi"), grpA0, "spot A still unaffected after C detaches");
 
-  // Instance + module-level setDrawSignFace override produces fresh texture without throwing
-  mgr.setDrawSignFace((face) => (face === "Nguyễn Huệ" ? customCanvas() : null));
-  mgr.relay(0, 0, kput);
-  assert.notStrictEqual(grpOf("Nguyễn Huệ").children[1].material.map, texB0, "setDrawSignFace updates face texture");
-
-  setDrawSignFace(null);
   mgr.dispose();
   assert.equal(scene.children.length, 0, "signs dispose removes all face Groups");
 }
@@ -277,7 +275,7 @@ assert.ok(A.getAsset("non_la"), "culture-street real pack loaded");
   const scene = new Scene();
   const camera = new PerspectiveCamera(55, 16 / 9, 0.5, 1000);
   const fwd = new Vector3();
-  const wedge = { fx: 0, fz: -1, cos: Math.cos(Math.PI * 0.45) };
+  const wedge = { fx: 0, fz: -1, cos: Math.cos(Math.PI * 0.45), half: Math.PI * 0.45 };
   const wedgeNow = () => {
     camera.getWorldDirection(fwd);
     const L = Math.hypot(fwd.x, fwd.z) || 1;
@@ -311,7 +309,7 @@ assert.ok(A.getAsset("non_la"), "culture-street real pack loaded");
     lodTier: "real",
     levelsOn: false,
     pl: [0, 0],
-    wedgeNow,
+    wedge, wedgeNow,
     turned,
     inWedge,
     inShadow: () => false,

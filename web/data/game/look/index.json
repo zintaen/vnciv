@@ -7,366 +7,366 @@
  ],
  "scenes": {
   "ba-ria": {
-   "n": 48,
-   "osm": 265,
-   "bytes": 3583,
-   "gz": 1599
+   "n": 49,
+   "osm": 266,
+   "bytes": 3855,
+   "gz": 1637
   },
   "bac-giang": {
    "n": 19,
    "osm": 92,
-   "bytes": 2839,
-   "gz": 1401
+   "bytes": 2965,
+   "gz": 1425
   },
   "bac-kan": {
    "n": 1,
    "osm": 46,
-   "bytes": 2404,
-   "gz": 1269
+   "bytes": 2458,
+   "gz": 1291
   },
   "bac-lieu": {
    "n": 4,
    "osm": 154,
-   "bytes": 2474,
-   "gz": 1295
+   "bytes": 2540,
+   "gz": 1320
   },
   "bac-ninh": {
-   "n": 90,
+   "n": 91,
    "osm": 3885,
-   "bytes": 4608,
-   "gz": 1810
+   "bytes": 5047,
+   "gz": 1850
   },
   "ben-tre": {
    "n": 32,
    "osm": 58,
-   "bytes": 3177,
-   "gz": 1448
+   "bytes": 3355,
+   "gz": 1463
   },
   "bien-hoa": {
    "n": 116,
-   "osm": 688,
-   "bytes": 5263,
-   "gz": 1966
+   "osm": 689,
+   "bytes": 5777,
+   "gz": 2003
   },
   "buon-ma-thuot": {
    "n": 15,
-   "osm": 264,
-   "bytes": 2757,
-   "gz": 1393
+   "osm": 265,
+   "bytes": 2867,
+   "gz": 1418
   },
   "ca-mau": {
    "n": 2,
    "osm": 95,
-   "bytes": 2429,
-   "gz": 1282
+   "bytes": 2487,
+   "gz": 1305
   },
   "can-tho": {
-   "n": 50,
-   "osm": 2277,
-   "bytes": 3673,
-   "gz": 1620
+   "n": 51,
+   "osm": 2288,
+   "bytes": 3952,
+   "gz": 1650
   },
   "cao-bang": {
    "n": 61,
    "osm": 390,
-   "bytes": 3915,
-   "gz": 1661
+   "bytes": 4209,
+   "gz": 1679
   },
   "cao-lanh": {
    "n": 4,
    "osm": 44,
-   "bytes": 2477,
-   "gz": 1303
+   "bytes": 2543,
+   "gz": 1325
   },
   "da-lat": {
-   "n": 489,
-   "osm": 1034,
-   "bytes": 15052,
-   "gz": 4089
+   "n": 487,
+   "osm": 1031,
+   "bytes": 16997,
+   "gz": 4158
   },
   "dien-bien-phu": {
    "n": 26,
    "osm": 165,
-   "bytes": 3046,
-   "gz": 1452
+   "bytes": 3200,
+   "gz": 1477
   },
   "dn": {
-   "n": 2197,
-   "osm": 3338,
-   "bytes": 58750,
-   "gz": 10358
+   "n": 2796,
+   "osm": 7585,
+   "bytes": 85657,
+   "gz": 13411
   },
   "dong-ha": {
-   "n": 4,
-   "osm": 40,
-   "bytes": 2481,
-   "gz": 1304
+   "n": 15,
+   "osm": 52,
+   "bytes": 2877,
+   "gz": 1397
   },
   "dong-hoi": {
    "n": 9,
    "osm": 188,
-   "bytes": 2612,
-   "gz": 1351
+   "bytes": 2698,
+   "gz": 1371
   },
   "gia-nghia": {
    "n": 8,
    "osm": 122,
-   "bytes": 2579,
-   "gz": 1337
+   "bytes": 2661,
+   "gz": 1360
   },
   "ha-giang": {
    "n": 2,
    "osm": 133,
-   "bytes": 2431,
-   "gz": 1286
+   "bytes": 2489,
+   "gz": 1308
   },
   "ha-long": {
    "n": 16,
    "osm": 190,
-   "bytes": 2772,
-   "gz": 1391
+   "bytes": 2886,
+   "gz": 1415
   },
   "ha-tinh": {
-   "n": 2910,
-   "osm": 9063,
-   "bytes": 76778,
-   "gz": 13783
+   "n": 2914,
+   "osm": 9071,
+   "bytes": 88586,
+   "gz": 13807
   },
   "hai-duong": {
    "n": 9,
-   "osm": 809,
-   "bytes": 2607,
-   "gz": 1350
+   "osm": 814,
+   "bytes": 2693,
+   "gz": 1372
   },
   "hai-phong": {
-   "n": 463,
-   "osm": 664,
-   "bytes": 13919,
-   "gz": 3230
+   "n": 464,
+   "osm": 663,
+   "bytes": 15870,
+   "gz": 3285
   },
   "hcm": {
-   "n": 424,
-   "osm": 4021,
-   "bytes": 13233,
-   "gz": 3897
+   "n": 429,
+   "osm": 4024,
+   "bytes": 15273,
+   "gz": 4068
   },
   "hn": {
-   "n": 666,
-   "osm": 15833,
-   "bytes": 19199,
-   "gz": 4967
+   "n": 795,
+   "osm": 17120,
+   "bytes": 26115,
+   "gz": 5932
   },
   "hoa-binh": {
    "n": 25,
    "osm": 197,
-   "bytes": 2984,
-   "gz": 1441
+   "bytes": 3134,
+   "gz": 1471
   },
   "hue": {
-   "n": 145,
-   "osm": 2807,
-   "bytes": 6138,
-   "gz": 2194
+   "n": 147,
+   "osm": 2887,
+   "bytes": 6832,
+   "gz": 2246
   },
   "hung-yen": {
    "n": 34,
    "osm": 137,
-   "bytes": 3208,
-   "gz": 1493
+   "bytes": 3394,
+   "gz": 1521
   },
   "kon-tum": {
    "n": 35,
-   "osm": 1452,
-   "bytes": 3257,
-   "gz": 1515
+   "osm": 1462,
+   "bytes": 3448,
+   "gz": 1537
   },
   "lang-son": {
    "n": 15,
-   "osm": 343,
-   "bytes": 2760,
-   "gz": 1393
+   "osm": 345,
+   "bytes": 2870,
+   "gz": 1416
   },
   "lao-cai": {
-   "n": 235,
-   "osm": 904,
-   "bytes": 8158,
-   "gz": 2384
+   "n": 236,
+   "osm": 905,
+   "bytes": 9177,
+   "gz": 2402
   },
   "long-xuyen": {
    "n": 19,
-   "osm": 1862,
-   "bytes": 2841,
-   "gz": 1394
+   "osm": 1859,
+   "bytes": 2967,
+   "gz": 1422
   },
   "my-tho": {
-   "n": 103,
-   "osm": 234,
-   "bytes": 4945,
-   "gz": 1862
+   "n": 104,
+   "osm": 235,
+   "bytes": 5438,
+   "gz": 1903
   },
   "nam-dinh": {
    "n": 3,
    "osm": 146,
-   "bytes": 2455,
-   "gz": 1294
+   "bytes": 2517,
+   "gz": 1316
   },
   "nha-trang": {
    "n": 78,
-   "osm": 1058,
-   "bytes": 4330,
-   "gz": 1783
+   "osm": 1059,
+   "bytes": 4692,
+   "gz": 1804
   },
   "ninh-binh": {
    "n": 8,
-   "osm": 126,
-   "bytes": 2591,
-   "gz": 1337
+   "osm": 128,
+   "bytes": 2673,
+   "gz": 1361
   },
   "phan-rang-thap-cham": {
-   "n": 243,
-   "osm": 265,
-   "bytes": 8197,
-   "gz": 2483
+   "n": 244,
+   "osm": 266,
+   "bytes": 9247,
+   "gz": 2539
   },
   "phan-thiet": {
-   "n": 3,
-   "osm": 320,
-   "bytes": 2455,
-   "gz": 1294
+   "n": 5,
+   "osm": 345,
+   "bytes": 2573,
+   "gz": 1336
   },
   "phu-ly": {
-   "n": 22,
+   "n": 23,
    "osm": 147,
-   "bytes": 2934,
-   "gz": 1424
+   "bytes": 3102,
+   "gz": 1466
   },
   "pleiku": {
    "n": 7,
    "osm": 41,
-   "bytes": 2556,
-   "gz": 1325
+   "bytes": 2634,
+   "gz": 1351
   },
   "quang-ngai": {
-   "n": 38,
-   "osm": 19098,
-   "bytes": 3381,
-   "gz": 1510
+   "n": 43,
+   "osm": 25770,
+   "bytes": 3734,
+   "gz": 1574
   },
   "quy-nhon": {
    "n": 40,
    "osm": 152,
-   "bytes": 3382,
-   "gz": 1539
+   "bytes": 3592,
+   "gz": 1568
   },
   "rach-gia": {
    "n": 44,
-   "osm": 276,
-   "bytes": 3481,
-   "gz": 1545
+   "osm": 275,
+   "bytes": 3707,
+   "gz": 1573
   },
   "soc-trang": {
    "n": 16,
-   "osm": 114,
-   "bytes": 2775,
-   "gz": 1395
+   "osm": 115,
+   "bytes": 2889,
+   "gz": 1417
   },
   "son-la": {
    "n": 9,
-   "osm": 42,
-   "bytes": 2607,
-   "gz": 1343
+   "osm": 43,
+   "bytes": 2693,
+   "gz": 1367
   },
   "tam-ky": {
-   "n": 356,
-   "osm": 5998,
-   "bytes": 11290,
-   "gz": 3103
+   "n": 358,
+   "osm": 6023,
+   "bytes": 12822,
+   "gz": 3155
   },
   "tan-an": {
    "n": 17,
    "osm": 72,
-   "bytes": 2807,
-   "gz": 1398
+   "bytes": 2925,
+   "gz": 1422
   },
   "tay-ninh": {
    "n": 47,
    "osm": 156,
-   "bytes": 3538,
-   "gz": 1583
+   "bytes": 3776,
+   "gz": 1617
   },
   "thai-binh": {
    "n": 15,
    "osm": 57,
-   "bytes": 2751,
-   "gz": 1379
+   "bytes": 2861,
+   "gz": 1404
   },
   "thai-nguyen": {
    "n": 9,
    "osm": 98,
-   "bytes": 2598,
-   "gz": 1341
+   "bytes": 2684,
+   "gz": 1361
   },
   "thanh-hoa": {
-   "n": 10,
-   "osm": 97,
-   "bytes": 2634,
-   "gz": 1351
+   "n": 9,
+   "osm": 96,
+   "bytes": 2694,
+   "gz": 1365
   },
   "thu-dau-mot": {
    "n": 8,
-   "osm": 45,
-   "bytes": 2577,
-   "gz": 1334
+   "osm": 46,
+   "bytes": 2659,
+   "gz": 1357
   },
   "tuy-hoa": {
    "n": 14,
    "osm": 99,
-   "bytes": 2732,
-   "gz": 1375
+   "bytes": 2838,
+   "gz": 1395
   },
   "tuyen-quang": {
    "n": 7,
    "osm": 70,
-   "bytes": 2558,
-   "gz": 1328
+   "bytes": 2636,
+   "gz": 1351
   },
   "viet-tri": {
    "n": 67,
    "osm": 190,
-   "bytes": 4062,
-   "gz": 1676
+   "bytes": 4380,
+   "gz": 1694
   },
   "vinh": {
    "n": 50,
    "osm": 219,
-   "bytes": 3658,
-   "gz": 1611
+   "bytes": 3909,
+   "gz": 1633
   },
   "vinh-long": {
    "n": 126,
    "osm": 237,
-   "bytes": 5573,
-   "gz": 1975
+   "bytes": 6127,
+   "gz": 2001
   },
   "vinh-yen": {
    "n": 1,
-   "osm": 50,
-   "bytes": 2404,
-   "gz": 1270
+   "osm": 49,
+   "bytes": 2458,
+   "gz": 1293
   },
   "yen-bai": {
    "n": 54,
-   "osm": 1790,
-   "bytes": 3739,
-   "gz": 1591
+   "osm": 1791,
+   "bytes": 4005,
+   "gz": 1612
   }
  },
  "totals": {
   "scenes": 59,
-  "rows": 9568,
-  "osm_buildings": 82880,
-  "bytes": 383414,
-  "gz": 122105
+  "rows": 10332,
+  "osm_buildings": 82883,
+  "bytes": 448144,
+  "gz": 127977
  },
  "coverage": {
   "type": 0.1113,

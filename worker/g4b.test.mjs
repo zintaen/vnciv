@@ -9,7 +9,8 @@ import * as P from "./presence.js";
 import * as PT from "./party.js";
 import * as ASK from "./ask.js";
 import { LIMITS } from "./auth.js";
-import worker from "./index.js";
+import W from "./index.js";
+const worker = { fetch: (req, env, ctx) => W.fetch(req, { ONLINE: "1", ...env }, ctx) }; // (with playing together on: web/js/ext/game/online.js)
 
 function d1() {
   const db = new DatabaseSync(":memory:");

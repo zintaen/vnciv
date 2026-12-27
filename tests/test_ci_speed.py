@@ -98,6 +98,7 @@ class Memory(unittest.TestCase):
             self.assertEqual(ci_memory.compare(head + main), 1)  # against the one low measurement: 286.7 > 275.6
             self.assertEqual(ci_memory.compare(head + main, hist=hist, main_sha="z"), 0)  # median 288.5: 286.7 ok
             self.assertEqual(ci_memory.compare([part(d, "head", 0, 330.0)] + main, hist=hist, main_sha="z"), 1)  # a real rise still fails
+            self.assertEqual(ci_memory.compare([part(d, "head", 0, 330.0)] + main, main_sha=ci_memory.ACCEPTED + "0"), 0)  # release 1 against that one commit: told, not failed
 
     def test_memory_key_separates_os(self):
         prev = os.environ.get("CI_RUNNER_OS")

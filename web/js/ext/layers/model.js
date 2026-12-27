@@ -10,7 +10,7 @@
 // Every site stands at its true point (an accurate atlas: Chùa Một Cột in Ba Đình, not a hex away across Sông Hồng); the
 // city art clears its blocks under the site's base (w.siteAt, read by render/art/city.js), and overlapping sites and
 // name plates give way by priority (visibleSites, the plates' layout), never by moving.
-import { prepareNetwork, prepareRoutes, portTier, airportTier } from "../../render/art/improvements.js";
+import { networkSteps, prepareRoutes, portTier, airportTier } from "../../render/art/improvements.js";
 import { prepareCellSet, fortKind, isAirfieldName } from "../../render/art/sites.js";
 import { hashStr } from "../../core/util.js";
 import { coastLive } from "../../render/art/water.js";
@@ -74,20 +74,27 @@ export const SITE_RULES = {
   },
 };
 
-export function createModel(w) {
+export function createModel(w, app = null) {
+  function work(n) { // (6 ms at a time)
+    if (!n.steps) return; // (the zoom left this net and came back: two timers, the other one finished it)
+    if (n !== m._net) { n.steps = null; if (m._nets[n.k] === n) delete m._nets[n.k]; return; } // (no longer wanted)
+    for (const t = performance.now(); performance.now() - t < 6;) { const r = n.steps.next(); if (r.done) { m._last = n.net = r.value; n.steps = null; m.version++; app?.requestDraw?.(); return; } }
+    setTimeout(work, 0, n);
+  }
   const m = {
     w, version: 0, data: {},
     get net() {
       const d = m.data.infrastructure;
-      if (!d) return null;
+      if (!d?.lines) return null; // (the mapped lines come lazily: index.js wantLines)
       // (built per land mask: the OSM coast's version and whether this zoom draws it, render/art/water.js coastLive;
       //  and again on the rivers' measured widths: riverBankAt)
       const k = `${w.coastV || 0}${coastLive(w) ? "c" : "g"}`;
       if (!m._net || m._net.k !== k || m._net.rw !== w.riverWidths) {
         if (m._net?.v !== w.coastV || m._net?.rw !== w.riverWidths) m._nets = {};
-        m._net = m._nets[k] ??= { k, v: w.coastV, rw: w.riverWidths, net: prepareNetwork(w, d) };
+        m._net = m._nets[k] ??= { k, v: w.coastV, rw: w.riverWidths, net: null, steps: networkSteps(w, d) };
+        if (m._net.steps) work(m._net);
       }
-      return m._net.net;
+      return m._net.net || m._last; // (the last one until the new one is cut)
     }, _nets: {}, ports: [], airports: [], installations: [], ranges: [], parks: [], wonders: [], routes: [], intl: [],
     rangeById: new Map(),
     _vis: new Map(),

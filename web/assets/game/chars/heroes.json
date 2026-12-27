@@ -1,0 +1,23 @@
+{
+ "figures": {
+  "M": {"name": "Đông Sơn", "file": "hero_m", "hair": "hero_m_hair", "rig": "man", "skin": "#c89d7c", "lids": 0.13, "smile": 0.42},
+  "F": {"name": "Áo dài", "file": "hero_f", "hair": "hero_f_hair", "rig": "woman", "skin": "#e6c3a8", "lids": 0.20, "smile": 0.42}
+ },
+ "light": {"line": [5.0, 2.6, 0.6], "pestle": [4.2, 2.3, 0.6], "ground": "#ffd08a", "ground_reach": 1.7, "ground_power": 1.0},
+ "flight_height": 3.2,
+ "moves": {
+  "transform": {"keys": [[0.26, "gia", "io"], [0.42, "nen", "in", "strike"], [0.56, "nen", "lin"], [0.92, "mo", "io"], [1.22, "vanh-non", "io", "dressed"], [1.62, "vanh-non", "lin"]], "then": "idle", "light": [0.42, 1.18]},
+  "crouch": {"keys": [[0.34, "nhun", "io", "low"]]},
+  "leap": {"keys": [[0.28, "nhun", "io"], [0.46, "bat", "in", "takeoff"], [1.08, "bay", "io", "air"]], "then": "fly", "rise": [0.46, 0.98]},
+  "fly": {"loop": 1, "keys": [[0.4, "bay", "io"]]},
+  "land": {"keys": [[0.34, "roi", "io"], [0.56, "dap", "in", "impact"], [0.66, "lun", "out"], [0.98, "dap", "io"], [1.42, "ngang", "io", "settled"]], "fall": 0.56},
+  "rise": {"keys": [[0.40, "len", "in"], [0.88, "idle0", "out", "up"]], "then": "idle"},
+  "idle": {"loop": 1, "keys": [[0.35, "idle0", "io"]]}
+ },
+ "shot": {
+  "length": 9.0, "leaves": 2.0, "arrives": 4.9, "banks": 0.42,
+  "moves": [[1.3, "crouch"], [1.66, "leap"], [4.34, "land"], [5.95, "rise"]],
+  "looks_at_camera": [[0.95, 1.6], [5.0, 6.2]],
+  "camera": [[0, 0.35, 0.02, 3.1, 0.1, 32], [0.45, 0.55, 0.05, 3.4, -0.1, 34], [1.25, 0.15, 0.0, 2.5, 0.42, 30], [1.75, 0.55, -0.02, 3.5, 0.05, 36], [2.25, 1.0, -0.06, 4.2, 0.1, 40], [3.0, 2.2, 0.16, 5.0, 0.15, 40], [4.0, 2.75, 0.30, 4.9, 0.05, 40], [4.75, 1.45, 0.16, 5.0, 0.0, 40], [5.3, 0.75, 0.04, 4.0, 0.0, 38], [6.0, 0.80, 0.03, 3.5, 0.05, 34], [7.0, 1.70, 0.05, 3.7, 0.05, 34], [8.0, 2.65, 0.07, 3.9, 0.05, 34], [9.0, 2.90, 0.08, 4.0, 0.05, 34]]
+ }
+}

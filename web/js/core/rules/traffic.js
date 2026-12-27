@@ -18,7 +18,13 @@ export const onLane = (arch, lane) => !!arch?.motion?.lanes?.includes(lane);
  *  road [{xy: [x0, y0, x1, y1, …], hw}] (core/space.js segGrid: the 3D placement's own segment grid). → [{…mover, d}] */
 export function offRoad(movers, roads, tol) {
   const hw = roads.reduce((m, r) => Math.max(m, r.hw || 0), 0);
-  const G = segGrid(roads.map((r) => [r.hw || 1e-9, ...r.xy]), (row) => row[0], Math.max(tol * 4, hw * 4, 1e-6));
+  // (only the stretches about the movers: the whole country's roads in cells of a close view's size overran the grid)
+  const B = [Infinity, Infinity, -Infinity, -Infinity], m0 = tol + hw, rows = [];
+  for (const m of movers) { B[0] = Math.min(B[0], m.x - m0); B[1] = Math.min(B[1], m.y - m0); B[2] = Math.max(B[2], m.x + m0); B[3] = Math.max(B[3], m.y + m0); }
+  for (const { xy, hw: h } of roads) for (let i = 0; i + 3 < xy.length; i += 2) {
+    if (Math.max(xy[i], xy[i + 2]) >= B[0] && Math.min(xy[i], xy[i + 2]) <= B[2] && Math.max(xy[i + 1], xy[i + 3]) >= B[1] && Math.min(xy[i + 1], xy[i + 3]) <= B[3]) rows.push([h || 1e-9, xy[i], xy[i + 1], xy[i + 2], xy[i + 3]]);
+  }
+  const G = segGrid(rows, (row) => row[0], Math.max(tol * 4, hw * 4, 1e-6));
   const out = [];
   for (const m of movers) { const d = G.clear(m.x, m.y, tol + hw); if (d > tol) out.push({ ...m, d }); }
   return out;

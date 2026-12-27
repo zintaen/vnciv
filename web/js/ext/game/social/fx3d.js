@@ -6,6 +6,7 @@ import {
   Mesh, MeshBasicMaterial, MeshLambertMaterial, NormalBlending, RingGeometry, SphereGeometry, Sprite,
   SpriteMaterial, SRGBColorSpace,
 } from "../../../vendor/three/three.module.js";
+import { reducedMotion } from "../../../app/motion.js";
 
 const MAX_CHATTERS = 4;
 const CHATTER_MIN_GAP_M = 4.5;
@@ -165,7 +166,7 @@ export function createLivingFx3d(scene) {
   const vehicleTimers = new Map();
   const exhaustTimers = new Map();
   const flings = [];
-  const blasts = [];
+  const blasts = []; let flare = 0; // (s until another blast may flare up: five in a second flashed five times over half the picture; the next ones burst in smoke and dust)
   const particles = [];
 
   // Shared lightweight geometries & reusable procedural Sprite textures
@@ -363,7 +364,7 @@ export function createLivingFx3d(scene) {
     flings.push({ mesh, groundY: y + 0.04, vx, vy, vz, age: 0, maxAge: 2.5 });
   }
 
-  function updateVehicleFx(vid, x, y, z, stage, dt) {
+  function updateVehicleFx(vid, x, y, z, stage, dt, flames = 2) {
     if (!stage || stage <= 0 || stage >= 4) {
       vehicleTimers.delete(vid);
       return;
@@ -380,14 +381,14 @@ export function createLivingFx3d(scene) {
     const jz = (Math.random() - 0.5) * 0.45;
     if (stage === 1) {
       spawnParticle({ x: x + jx, y: y + 0.75, z: z + jz, vx: jx * 0.4, vy: 1.4, vz: jz * 0.4, color: 0xe6e8eb, maxAge: 1.15, s0: 0.35, s1: 1.65, op: 0.50 });
-    } else if (stage === 2) {
+    } else if (stage === 2 || !flames) {
       spawnParticle({ x: x + jx, y: y + 0.75, z: z + jz, vx: jx * 0.5, vy: 2.0, vz: jz * 0.5, color: 0x3b3f45, maxAge: 1.30, s0: 0.45, s1: 2.25, op: 0.72 });
       if (Math.random() < 0.38) {
         spawnParticle({ x: x + jx, y: y + 0.65, z: z + jz, vx: (Math.random() - 0.5) * 2.6, vy: 2.2, vz: (Math.random() - 0.5) * 2.6, color: 0xffa726, maxAge: 0.35, s0: 0.24, s1: 0.08, op: 0.92, fire: true });
       }
     } else if (stage === 3) {
-      const flameCol = Math.random() < 0.55 ? 0xff6d00 : 0xffd54f;
-      spawnParticle({ x: x + jx, y: y + 0.8, z: z + jz, vx: jx * 0.8, vy: 2.9, vz: jz * 0.8, color: flameCol, maxAge: 0.52, s0: 0.65, s1: 1.35, op: 0.92, fire: true });
+      const flameCol = Math.random() < 0.55 ? 0xff6d00 : 0xffd54f, k = flames > 1 ? 1.35 : 0.6; // (they grow: damage.js flamesOf)
+      spawnParticle({ x: x + jx, y: y + 0.8, z: z + jz, vx: jx * 0.8, vy: 2.9, vz: jz * 0.8, color: flameCol, maxAge: 0.52, s0: 0.65 * k, s1: 1.35 * k, op: 0.92, fire: true });
       spawnParticle({ x: x + jx, y: y + 1.25, z: z + jz, vx: jx * 0.5, vy: 2.5, vz: jz * 0.5, color: 0x262626, maxAge: 1.35, s0: 0.62, s1: 2.55, op: 0.70 });
     }
   }
@@ -421,6 +422,7 @@ export function createLivingFx3d(scene) {
   }
 
   function spawnExplosion(x, y, z) {
+    const dull = flare > 0; if (!dull) flare = 0.8;
     if (blasts.length >= MAX_BLASTS) {
       const old = blasts.shift();
       root.remove(old.ball, old.ring);
@@ -435,13 +437,13 @@ export function createLivingFx3d(scene) {
     ring.position.set(x, y + 0.12, z);
     ball.scale.setScalar(1.2);
     ring.scale.setScalar(0.8);
-    root.add(ball, ring);
+    ball.visible = ring.visible = !dull; root.add(ball, ring);
     blasts.push({ ball, ring, ballMat, ringMat, age: 0, maxAge: 0.72 });
 
     for (let i = 0; i < 16; i++) {
       const a = (i * Math.PI * 2) / 16 + Math.random() * 0.25;
       const sp = 2.8 + Math.random() * 4.2;
-      const isFire = i % 2 === 0;
+      const isFire = i % 2 === 0; if (dull && isFire) continue;
       spawnParticle({
         x, y: y + 0.75, z,
         vx: Math.cos(a) * sp, vy: (isFire ? 2.8 : 3.6) + Math.random() * 3.5, vz: Math.sin(a) * sp,
@@ -472,6 +474,7 @@ export function createLivingFx3d(scene) {
   }
 
   function update(dt = 0.016, now = performance.now()) {
+    flare -= dt;
     // Chatter float & fade
     for (let i = chatters.length - 1; i >= 0; i--) {
       const c = chatters[i];
@@ -494,7 +497,8 @@ export function createLivingFx3d(scene) {
     }
 
     // Police alternating strobe
-    const flash = Math.floor(now / 180) % 2 === 0;
+    // (2.8 a second, under the three of WCAG 2.3.1; half that where effects are off)
+    const flash = Math.floor(now / (reducedMotion.matches ? 360 : 180)) % 2 === 0;
     for (const g of beaconsByActor.values()) {
       if (g.children[0]) g.children[0].visible = flash;
       if (g.children[1]) g.children[1].visible = !flash;

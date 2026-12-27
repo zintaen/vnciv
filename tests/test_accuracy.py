@@ -45,6 +45,48 @@ class Measures(unittest.TestCase):
         big = rect(70, 50, deg=30)
         self.assertEqual(A.lm_fails(A.compare(big, fp, big)), [])
 
+    def test_joints(self):
+        """A cross of two ways: whole; one arm's node dropped = not connected; both = missing; a joint OSM lacks = extra."""
+        o = lambda q: np.array(q, float) * 1e-5  # noqa: E731
+        ways = [[(-90, 0), (0, 0), (90, 0)], [(0, -90), (0, 0), (0, 90)]]
+        ll, ref = [o(w) for w in ways], [np.array(w, float) for w in ways]
+        row = lambda *q: [4, *(v for p in q for v in p)]  # noqa: E731
+        A1, B1 = row(*ways[0]), row(*ways[1])
+        f = lambda rows: [A.joint_stats(rows, ll, ref, 100)[k] for k in ("n", "missing", "loose", "extra")]  # noqa: E731
+        self.assertEqual(f([A1, B1]), [1, 0, 0, 0])
+        self.assertEqual(f([A1, row((0, -90), (0, 90))]), [1, 0, 1, 0])
+        self.assertEqual(f([row((-90, 0), (90, 0)), row((0, -90), (0, 90))]), [1, 1, 0, 0])
+        self.assertEqual(f([A1, B1, row((90, 0), (50, 50))]), [1, 0, 0, 1])
+
+    def test_tunnels(self):
+        deep, over = np.array([[0.0, 0.0], [400.0, 0.0]]), np.array([[0.0, 50.0], [400.0, 50.0]])
+        self.assertEqual(A.tunnels_drawn([[2, 0, 50, 400, 50]], [deep], [over], 500), [])  # (left out, as it should be)
+        self.assertEqual(len(A.tunnels_drawn([[2, 0, 0, 400, 0]], [deep], [over], 500)), 1)
+        self.assertEqual(A.tunnels_drawn([[2, 0, 0, 400, 0]], [deep], [deep + 1], 500), [])  # (a street of the surface above it)
+
+    def test_listed_move(self):
+        """A far sample is named only on a listed line and within MOVED_MAX_M: the same shift unlisted, or a larger one, stays in max."""
+        osm = [np.array([[-100.0, 0.0], [100.0, 0.0]])]
+        line = lambda y: [[6, -100.0, y, 100.0, y]]  # noqa: E731
+        listed = [np.array([[-100.0, 2.0], [100.0, 2.0]])]
+        self.assertEqual(A.road_stats(line(2.0), osm, 100)["max"], 2.0)
+        s = A.road_stats(line(2.0), osm, 100, listed)
+        self.assertEqual((s["max"], s["moved"]), (0.0, 2.0))
+        self.assertEqual(A.road_stats(line(-2.0), osm, 100, listed)["max"], 2.0)  # (moved, but not where the list says)
+        far = [np.array([[-100.0, 4.5], [100.0, 4.5]])]
+        self.assertEqual(A.road_stats(line(4.5), osm, 100, far)["max"], 4.5)
+
+    def test_seam_named_for_one_archive(self):
+        self.assertEqual(A.seam_named("vnciv_streets_c3088b016d.pmtiles")["dong-xoai east"], 2.08)
+        self.assertNotIn("dong-xoai east", A.seam_named("vnciv_streets_0123456789.pmtiles"))
+        self.assertEqual(A.seam_named("vnciv_streets_0123456789.pmtiles"), A.SEAMS_LIVE)
+
+    def test_geodesic(self):
+        """Vincenty's inverse against the length of one degree on WGS84 (110,574.4 m from the equator north; 111,319.5 m along it)."""
+        self.assertAlmostEqual(A.geodesic(106, 0, 106, 1)[0], 110574.39, delta=0.02)
+        self.assertAlmostEqual(A.geodesic(106, 0, 107, 0)[0], 111319.49, delta=0.02)
+        self.assertAlmostEqual(A.geodesic(106, 10, 106.001, 10)[1], 90, delta=0.001)
+
     def test_round_plan(self):
         """An octagon mapped around a round basin: its corners overshoot the circle (reported), the strip it leaves
         outside is thin (gated), and its orientation is not read."""

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
+import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Raycaster, SphereGeometry, TorusKnotGeometry, Vector3 } from "../../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../../vendor/three/addons/loaders/GLTFLoader.js";
 import {
   BADGE_CACHE_CAP,
@@ -231,5 +231,16 @@ clearBadgeCache();
   assert.ok(p.getZ(0) > p.getZ(10) && r.attributes.position.getZ(0) < r.attributes.position.getZ(10) && g.attributes.normal.getX(5) > 0.9 && r.attributes.normal.getX(5) < -0.9, "text left to right from outside, facing out");
   const b = body([[-0.5, 0.8, 1.4], [0, 0.8, 0.5], [0.5, 0.8, 1.4]]); assert.equal(fitBoard(b, "t_b", lay(b), 1, at), null, "no board over an opening");
   assert.ok(Math.abs(frontAt(a, lay(a), 0, 0.7) - 0.75) < 1e-6 && frontAt(a, lay(a), 0, 3) === null);
+}
+// its own ray along an axis finds what three's Raycaster finds, on turned, scaled and mirrored parts
+{
+  const g = new Group(), m1 = new Mesh(new SphereGeometry(0.8, 60, 40), new MeshStandardMaterial()), m2 = new Mesh(new TorusKnotGeometry(0.6, 0.2, 200, 20), new MeshStandardMaterial()), meshes = [m1, m2];
+  m1.position.set(0.2, 1, 0.4); m1.scale.set(-1, 1, 1.4); m2.position.set(0, 1, -0.3); m2.rotation.set(0.3, 1, 0); g.add(m1, m2); g.position.set(40, 3, -90); g.rotation.set(0.05, 2, 0.02); g.updateMatrixWorld(true);
+  const lay = { meshes, max: new Vector3(0, 0, 3) }, inv = new Matrix4().copy(g.matrixWorld).invert(), rc = new Raycaster(); let hits = 0;
+  for (let i = 0; i < 200; i++) {
+    const x = ((i * 0.618) % 1) * 2.4 - 1.2, y = ((i * 0.377) % 1) * 2.4, a = frontAt(g, lay, x, y); rc.set(new Vector3(x, y, 3.5).applyMatrix4(g.matrixWorld), new Vector3(0, 0, -1).transformDirection(g.matrixWorld));
+    const h = rc.intersectObjects(meshes, false)[0], b = h ? h.point.applyMatrix4(inv).z : null; if (b != null) hits++; assert.ok(a === b || Math.abs(a - b) < 1e-3, `ray ${i}: ${a} ${b}`);
+  }
+  assert.ok(hits > 60);
 }
 console.log("veh_badges.test.mjs PASS");

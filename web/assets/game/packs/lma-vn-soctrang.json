@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-soctrang.glb.gz",
-  "bytes": 52002,
-  "glb_bytes": 213816,
+  "bytes": 39383,
+  "glb_bytes": 161668,
   "assets": [
    "lma_chuakhmer"
   ]
@@ -154,7 +154,7 @@
      "file": "lma-vn-soctrang.glb.gz",
      "tris": 2836,
      "verts": 4347,
-     "bytes": 52002,
+     "bytes": 39383,
      "screen": 0.25
     },
     {
@@ -162,7 +162,7 @@
      "file": "lod/lma-vn-soctrang-l1.glb.gz",
      "tris": 1524,
      "verts": 3119,
-     "bytes": 50519,
+     "bytes": 32326,
      "screen": 0.1
     },
     {
@@ -170,7 +170,7 @@
      "file": "lod/lma-vn-soctrang-l2.glb.gz",
      "tris": 972,
      "verts": 2022,
-     "bytes": 34551,
+     "bytes": 21838,
      "screen": 0.04
     },
     {
@@ -178,7 +178,7 @@
      "file": "lod/lma-vn-soctrang-l3.glb.gz",
      "tris": 132,
      "verts": 264,
-     "bytes": 5674,
+     "bytes": 4370,
      "screen": 0
     }
    ]

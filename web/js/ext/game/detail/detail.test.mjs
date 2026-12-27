@@ -23,6 +23,11 @@ assert.equal(st.n, 1); assert.ok(st.max < 2);
 const end = [c2[0].at(-2), c2[0].at(-1)], back = [k * end[0] - q * end[1] - 200 * k, q * end[0] + k * end[1] - 200 * q];
 assert.ok(Math.hypot(back[0] + 100, back[1] + 0.5) < 1e-6, "the street's end is the scene road's end");
 assert.equal(clipRows([[4, -900, 0, -500, 0]], [-400, -400, 400, 400]).length, 0);
+// a piece of 0.3 m left at the square's edge goes on straight at the square's width for 6 m, out of the narrower ones behind it (its round end lay across the square's road); not past a junction; from either end
+{ const w = (r, v) => Object.assign(r, { w: v }), H = { h: 100, m: [1, 0, 0, 1, 0, 0], ends: [[100, 0, 4, 6]] }, box = [-400, -400, 400, 400];
+  const go = (...more) => clipRows([w([4, 90, 0, 100.3, 0], 2), w([4, 102, 0.1, 100.3, 0], 2), w([4, 102, 0.1, 140, 0], 1.5), ...more], box, H).map((r) => [r.w, ...r.map((v) => +v.toFixed(1))].join(" "));
+  assert.deepEqual(go(), ["6 4 100 0 106 0.1", "1.5 4 106 0.1 140 0"]); assert.deepEqual(go([5, 102, 0.1, 102, 30]).slice(0, 2), ["6 4 100 0 102 0.1", "1.5 4 102 0.1 140 0"]);
+  assert.deepEqual(clipRows([w([4, 160, 0, 104, 1, 90, 0], 2)], box, H).map((r) => [r.w, ...r.map((v) => +v.toFixed(1))].join(" ")), ["6 4 160 0 105.9 1 100 0"]); }
 
 // plan: own buildings drawn, the context one only fitted; the one in the hole and the ML one on the road dropped
 const box = (x0, y0, x1, y1, h = 90) => [h, 1, x0, y0, x1, y0, x1, y1, x0, y1];
@@ -36,6 +41,7 @@ const T = {
 };
 const p = plan(T, { hole: { h: 75, m: [1, 0, 0, 1, -225, -50] }, clsAt: () => 4 });
 assert.equal(p.buildings.length, 2, "own OSM, outside the hole; the neighbour's (ctx) not drawn");
+assert.equal(plan(T, { hole: { h: 75, r: 20, m: [1, 0, 0, 1, -225, -50] }, clsAt: () => 4 }).buildings.length, 3, "past the scene's last houses the tile's own stand");
 assert.deepEqual(p.ms.map((r) => r[2]), [-30], "the ML footprint on the street dropped, the context one not drawn");
 for (const r of p.roads) for (let i = 1; i < r.length; i += 2) {
   assert.ok(Math.abs(r[i]) <= 400 + 1e-9 && Math.abs(r[i + 1]) <= 400 + 1e-9, "drawn roads stay in the tile");
@@ -166,6 +172,20 @@ assert.equal((await getTile(1, 2)).x, 1); assert.equal(await getTile(5, 5), null
   }
   det.dispose();
 
+  // the ground of the next country tile is not there yet (a slow computer): this tile lies level to its very edge, not down to 0 there and its streets heaved up; and who asks for the
+  // surface while it is being made does not leave his own for good (on 2026-12-27 TP.HCM had streets 9 m up in the air at (-2400, -590))
+  {
+    const lies = async (seam, ask) => {
+      const d2 = createDetail({ root: new Scene(), ground: (X, Y) => (X >= 600 || Y <= -400 ? seam : [10, 10]), clsAt: async () => 4, frame: () => ({ x: 1, y: 2 }), frameF: () => ({ toL: (x, y) => [x, y], toM: (x, y) => [x, y], angle: 0 }), half: () => 0, ends: () => [] });
+      const f0 = performance.now, n0 = f0.bind(performance); let k = 0; if (ask) performance.now = () => n0() + (k += 30); // (one step a slice)
+      const pts = []; for (let x = 401; x < 600; x += 7) for (let y = -399; y < 0; y += 13) pts.push([x, y]);
+      try { for (let i = 0; i < 400 && !(d2.stats.drawn >= 1); i++) { d2.update(1.5, 2.5, "walk"); if (ask) d2.surface(...pts[0]); await new Promise((r) => setTimeout(r, 5)); if (ask) for (const p of pts) d2.surface(...p); } } finally { performance.now = f0; }
+      assert.ok(d2.stats.drawn >= 1, "drawn"); const h = pts.map(([x, y]) => d2.surface(x, y)); d2.dispose(); return h;
+    };
+    const right = await lies([10, 10], false); assert.ok(right.every((h) => h > 9.5 && h < 11));
+    assert.deepEqual(await lies(null, false), right, "the next country tile is not there"); assert.deepEqual(await lies([10, 10], true), right, "asked in the middle of the steps");
+  }
+
   // releaseTexCpu dispose guard zeroes version on CPU-released compressed textures
   const ct = new CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }], 4, 4);
   ct.needsUpdate = true;
@@ -195,3 +215,16 @@ assert.equal((await getTile(1, 2)).x, 1); assert.equal(await getTile(5, 5), null
   dt.dispose();
 }
 console.log("detail tests passed");
+
+// a tile read once is not asked of the archive again when it has left the parsed ones
+{
+  const src = await import("node:fs").then((f) => f.readFileSync(new URL("./archive.js", import.meta.url), "utf8"));
+  const body = src.slice(src.indexOf("const KEEP"), src.indexOf("/** The tile x, y"));
+  let asked = 0; const E = () => ({ fetch: async (u, o) => { asked++; const [a, b] = o.headers.Range.slice(6).split("-").map(Number); return { status: 206, arrayBuffer: async () => new ArrayBuffer(b - a + 1) }; } });
+  const read = new Function("E", "arcUrl", `${body}; return read;`)(E, "u");
+  await read(0, 1000); await read(0, 1000); assert.equal(asked, 1);
+  await read(5e6, 5e6); await read(1e7, 5e6); await read(0, 1000); assert.equal(asked, 4); // (over KEEP: the oldest went)
+}
+{ // a slow machine's rare slots are longer: a street tile of 400 steps stands within a minute though a slot comes only every 600 ms
+  const { sliceOf, SLICE_MS } = await import("./draw.js"); assert.equal(sliceOf(16), SLICE_MS); assert.equal(sliceOf(600), 60); assert.equal(sliceOf(5000), 60); assert.ok(sliceOf(100, true) > 30); assert.equal(sliceOf(5, true), SLICE_MS);
+}

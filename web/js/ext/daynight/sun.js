@@ -43,3 +43,17 @@ export function nightness(elev) {
   const u = Math.max(0, Math.min(1, (3 - elev) / 13));
   return u * u * (3 - 2 * u);
 }
+
+const DAWN_RGB = [255, 196, 92], DUSK_RGB = [255, 124, 48], WARM_A = 0.2; // (its strongest alpha)
+/** The low sun's tint over the map → [rgb, alpha]: 0 below −6° and above +14°, most at +1°; dawn before local solar noon, dusk after. */
+export function warmth(e, lon, st) {
+  const up = Math.min(1, Math.max(0, (e + 6) / 7)), down = Math.min(1, Math.max(0, (14 - e) / 13));
+  return [((((st.utcMin + st.eqt + 4 * lon) % 1440) + 1440) % 1440) < 720 ? DAWN_RGB : DUSK_RGB, WARM_A * up * up * (3 - 2 * up) * down * down * (3 - 2 * down)];
+}
+
+/** The share of a town's windows lit at hour h (0..24): most in the evening, a few through the night. Illustrative. */
+export const litShare = (h) => {
+  const K = [[0, 0.22], [2, 0.12], [4.5, 0.12], [5.5, 0.35], [6.5, 0.3], [17, 0.35], [18.5, 0.8], [21, 0.85], [23, 0.4], [24, 0.22]];
+  const i = K.findIndex(([t]) => t > h), a = K[i - 1] || K[K.length - 2], b = K[i] || K[K.length - 1];
+  return a[1] + ((b[1] - a[1]) * (h - a[0])) / (b[0] - a[0]);
+};

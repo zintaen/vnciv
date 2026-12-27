@@ -1,6 +1,7 @@
 """tools/regress checks: tag between two signed-in players (owner 2026-12-06; web/js/ext/game/features/tag.js). The suite's
 server has no Worker: the page's room is a stub that records what it sends, and the server's answers are handed to the
 mode's hook as net.js would. The server's side is worker/chat.test.mjs (tag)."""
+# (playing together ships switched off: ?online=1; web/js/ext/game/online.js, check 296)
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
 API = "{ const f = window.fetch; window.fetch = (u, o) => /\\/api\\//.test(String(u)) ? Promise.resolve(new Response('{}', {headers: {'Content-Type': 'application/json'}})) : f(u, o); }"
@@ -21,14 +22,13 @@ def steps(challenge):
             # a challenge arrives: the card, Y accepts
             ("js", "__game.hooks('tag', {t: 'tag', a: 'ask', from: 'zz000001', name: 'Bình'}); __game.canvas.focus()"),
             ("save", "card", f"[!{Q}('.gm-chaseask').hidden, {Q}('.gm-chaseask').querySelectorAll('button').length]"),
-            ("key", "y"), ("until", "__sent.some((m) => m.a === 'yes')", 10000),
+            ("key", "y"), ("until", "__sent.some((m) => m.a === 'yes')", 15000),
             ("save", "yes", f"[{SENT}, {Q}('.gm-chaseask').hidden]"),
             # the game: this player is "it"; after the 3 s grace the touch (2 m) is sent (3 s grace + SwiftShader's ~7-8 s post-kitLife shader compile flush takes ~11-12 s on main and head alike)
-            ("js", "__game.hooks('tag', {t: 'tag', a: 'go', w: 'zz000001', name: 'Bình', it: true, left: 90000})"),
-            ("save", "go", f"[!{Q}('.gm-chase').hidden, /1:30|1:29/.test({Q}('.gm-chase').textContent), {SENT}]"),
-            ("until", "__sent.some((m) => m.a === 'hit')", 30000),
-            ("js", "__game.hooks('tag', {t: 'tag', a: 'it', it: false, left: 60000})"),
-            ("save", "it", f"[__game.tag.it, /1:00|0:59/.test({Q}('.gm-chase').textContent)]"),
+            # (the clock is read in the same breath: a second and more passes between two steps on a slow machine)
+            ("save", "go", f"(__game.hooks('tag', {{t: 'tag', a: 'go', w: 'zz000001', name: 'Bình', it: true, left: 90000}}), [!{Q}('.gm-chase').hidden, /1:30|1:29/.test({Q}('.gm-chase').textContent), {SENT}])"),
+            ("until", "__sent.some((m) => m.a === 'hit')", 60000),
+            ("save", "it", f"(__game.hooks('tag', {{t: 'tag', a: 'it', it: false, left: 60000}}), [__game.tag.it, /1:00|0:59/.test({Q}('.gm-chase').textContent)])"),
             ("js", "__game.hooks('tag', {t: 'tag', a: 'end', s: 'left', name: 'Bình'})"),
             ("save", "end", f"[__game.tag, {Q}('.gm-chase').hidden]"),
             ("js", "__game.exit()"), ("wait", 800, TEARDOWN)]
@@ -39,13 +39,13 @@ EXPECT = ("S.asked === 'ask:zz000001' && S.card.join() === 'true,2' && S.yes[0] 
           " || (console.log(JSON.stringify(S)), false)")
 CHECKS = [
     dict(name="tag: T (the prompt \"Challenge Bình to tag\") challenges the player 2 m away; a challenge's card, Y accepts; the chaser's clock; a touch is sent after the grace; \"it\" passes; a leave ends it",
-         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("until", f"!{Q}('.gm-prompt').hidden && /Bình/.test({Q}('.gm-prompt').textContent)", 20000), ("key", "t"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]), expect=EXPECT),
+         url="?online=1#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("until", f"!{Q}('.gm-prompt').hidden && /Bình/.test({Q}('.gm-prompt').textContent)", 60000), ("key", "t"), ("until", "__sent.some((m) => m.a === 'ask')", 60000)]), expect=EXPECT),
 ]
 # another player is drawn as the locals are (mode.js addPeer: live.js figure, the characters' own model and rig, painted
 # by their look), not the translucent procedural avatar; the name plate stays. The peer here has the player's own look,
 # so the two figures are the same character.
 CHECKS.append(dict(name="peers: another player is the rigged character of their look (as the player and the locals), with the name plate",
-                   url="#game=hn", init=SAVE, ready="!!window.__app",
+                   url="?online=1#game=hn", init=SAVE, ready="!!window.__app",
                    steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
                           ("js", ROOM), ("until", "__game.peers.get('zz000001')?.g.userData.char && __game.peers.get('zz000001').g.visible", 60000),
                           ("save", "p", "(() => { const p = __game.peers.get('zz000001'); let ghost = false; p.g.traverse((o) => { if (o.material?.transparent && o.material.opacity < 1) ghost = true; });"

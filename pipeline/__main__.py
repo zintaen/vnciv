@@ -1,4 +1,4 @@
-"""python -m pipeline fetch | build [builder ...] | all | serve [port] | package | refresh <source> | refresh --check"""
+"""python -m pipeline fetch | build [builder ...] | all | serve [port] | package | refresh <source> | refresh --check | street <command>"""
 import sys
 
 from . import fetch, sources
@@ -22,6 +22,12 @@ def cmd_build(*_):
 def cmd_refresh(*args):
     """One periodic source update: download, diff, rebuild, test (pipeline/refresh.py, docs/DATA_REFRESH.md)."""
     from .refresh import main
+    sys.exit(main(list(args)))
+
+
+def cmd_street(*args):
+    """Measure one street from open photos (pipeline/street, docs/agents/BUILD.md)."""
+    from .street import main
     sys.exit(main(list(args)))
 
 
@@ -114,12 +120,36 @@ def _range_handler():
     return RangeHandler
 
 
+def _with_picker(handler):
+    """The game's pages with web/dev/inspect.js added (I, then a click on a thing: its page in the asset manager). Only
+    what `pipeline serve` sends: web/*.html, the build and the checks' own server have none of it."""
+    import io
+    import os
+
+    class PickerHandler(handler):
+        def send_head(self):
+            rel = self.path.split("?", 1)[0]
+            page = {"/": "index.html", "/index.html": "index.html", "/travel": "travel.html", "/travel/": "travel.html", "/travel.html": "travel.html"}.get(rel)
+            path = os.path.join(self.directory, page or "")
+            if not page or not os.path.isfile(path):
+                return super().send_head()
+            with open(path, "rb") as f:
+                body = f.read().replace(b"</head>", b'<script type="module" src="/dev/inspect.js"></script>\n</head>', 1)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return io.BytesIO(body)
+
+    return PickerHandler
+
+
 def cmd_serve(port="8765"):
     import functools, http.server
     from .build import pack
     RangeHandler = _range_handler()
     pack.ensure()  # the page loads lenses_index.json + lens/<id>.json and world.bin (gitignored, made by pack.py)
-    h = functools.partial(RangeHandler, directory=str(fetch.ROOT / "web"))
+    h = functools.partial(_with_picker(RangeHandler), directory=str(fetch.ROOT / "web"))
     print(f"http://127.0.0.1:{port}  (assets: http://127.0.0.1:{port}/dev/assets.html)")
     class Server(http.server.ThreadingHTTPServer):
         request_queue_size = 128  # the page loads ~100 ES modules at once; the default backlog (5) drops some

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { LinearSRGBColorSpace, SRGBColorSpace } from "../../vendor/three/three.module.js";
+import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3, LinearSRGBColorSpace, SRGBColorSpace } from "../../vendor/three/three.module.js";
 import * as A from "./assets.js";
 import { disposeTexCpu } from "./world/ktx2.js";
 import { registered } from "./registry.js";
@@ -119,6 +119,21 @@ assert.ok(tPoolsCalls[1].g.attributes.position.count > 0 && tPoolsCalls[1].cap =
   const { VSIZE } = await import("./world/meshes.js");
   for (const v of VEH) assert.deepEqual(VSIZE[v.id], [v.lenM, v.wM], `VSIZE[${v.id}] matches VEH catalog`);
 }
+// every colour becomes light once: each model without a picture against the codes in its own file (kit.json "linear": light already, the scanned animals)
+const { reflectance } = await import("../../core/util.js");
+const light = Array.from({ length: 256 }, (_, i) => Math.round(255 * reflectance("#" + i.toString(16).padStart(2, "0").repeat(3))[0]));
+let turned = 0, kept = 0;
+for (const p of Object.values(kit.packs)) {
+  const b = gunzipSync(readFileSync(new URL("assets/game/" + p.file, WEB))), n = b.readUInt32LE(12), g = JSON.parse(b.subarray(20, 20 + n));
+  for (const node of g.nodes) {
+    const prims = g.meshes[node.mesh]?.primitives || [], c = prims.length === 1 && prims[0].material === undefined ? g.accessors[prims[0].attributes.COLOR_0] : null;
+    if (c?.componentType !== 5121 || c.type !== "VEC4") continue;
+    const v = g.bufferViews[c.bufferView], at = 28 + n + (v.byteOffset || 0) + (c.byteOffset || 0), step = v.byteStride || 4, col = A.getAsset(node.name).geometry.attributes.color.array, linear = !!kit.assets[node.name].linear;
+    for (let i = 0; i < c.count; i++) if (!b[at + i * step + 3]) for (let k = 0; k < 3; k++) { const code = b[at + i * step + k]; if (col[3 * i + k] !== (linear ? code : light[code])) assert.fail(`${node.name}: colour ${code} came out ${col[3 * i + k]}, not ${linear ? code : light[code]} (converted ${linear ? "though it is light already" : "never or twice"})`); }
+    if (linear) kept++; else turned++;
+  }
+}
+assert.ok(turned > 150 && kept >= 25, `${turned} models turned into light, ${kept} light already`); console.log(`colours: ${turned} models turned into light once, ${kept} light already`);
 for (const [name, m] of Object.entries(kit.assets)) {
   const a = A.getAsset(name);
   assert.ok(a?.kit, `${name} loaded`);
@@ -126,7 +141,15 @@ for (const [name, m] of Object.entries(kit.assets)) {
   const groups = g.groups?.length || 0;
   if (groups > 1) assert.ok(pos.count === m.verts || pos.count === m.verts * groups, `${name} verts (${pos.count} vs ${m.verts} × ${groups})`);
   else assert.equal(pos.count, m.verts, `${name} verts`);
-  assert.equal(g.index.count / 3, m.tris, `${name} tris`);
+  if (/^tree_/.test(name)) { // (its boughs over the street are cut: clearStem)
+    const W = g.attributes.wind, wood = (k) => !W || W.getY(k) < 0.01;
+    const P = g.attributes.position, X = g.index.array, c = Math.min(4.5 / 0.85, 0.55 * g.boundingBox.max.y); assert.ok(X.length / 3 > 0.5 * m.tris && X.length / 3 <= m.tris, `${name} keeps its crown`);
+    for (let i = 0; i < X.length; i += 3) { const v = [X[i], X[i + 1], X[i + 2]], low = Math.min(...v.map((k) => P.getY(k))); assert.ok(low >= c || wood(v[0]) && v.every((k) => P.getY(k) >= c - 0.7 || Math.hypot(P.getX(k), P.getZ(k)) < 1.4) || v.every((k) => Math.hypot(P.getX(k), P.getZ(k)) < (low < 0.3 ? 1.6 : 0.6 + 0.2 * low)), `${name}: a bough hangs into the street`); }
+    // and its crown is carried: at every height from the foot into the crown some wood is drawn
+    const spans = []; for (let i = 0; i < X.length; i += 3) if (wood(X[i])) { const y = [0, 1, 2].map((k) => P.getY(X[i + k])); spans.push([Math.min(...y), Math.max(...y)]); }
+    for (let y = 0.2; y < c + 0.5; y += 0.1) assert.ok(spans.some(([a, b]) => a <= y && b >= y), `${name}: a stem that ends at ${y.toFixed(1)} m under a crown in the air`);
+  } else if (/^(forest_|plantation_|bamboo_grove|rubber_tree_row)/.test(name)) assert.ok(g.index.count / 3 <= m.tris && g.index.count / 3 > 0.85 * m.tris, `${name} loses only its plates (${g.index.count / 3} of ${m.tris})`);
+  else assert.equal(g.index.count / 3, m.tris, `${name} tris`);
   assert.equal(g.attributes.normal.count, pos.count);
   assert.equal(col.itemSize, 3);
   if (g.attributes.uv) { assert.equal(g.attributes.uv.itemSize, 2); assert.equal(g.attributes.uv.count, pos.count, `${name} uv`); }
@@ -192,10 +215,11 @@ assert.ok(Array.isArray(A.getAsset("veh_brt").material) && A.getAsset("veh_brt")
     if (!flora.test(name)) { assert.equal(g.attributes.wind, undefined, `${name}: no wind`); continue; }
     assert.ok(g.attributes.wind?.itemSize === 2, `${name}: wind`);
     for (const v of g.attributes.wind.array) assert.ok(v >= 0 && v <= 1, `${name} wind`);
-    assert.equal(a.depth, A.plantDepth(), `${name} depth`);
+    assert.equal(a.depth, A.plantDepth(a.material), `${name} depth`);
     if (g.attributes.uv) { assert.equal(a.material.alphaTest, 0.45); assert.equal(a.material.side, 2, `${name} two-sided`); }
   }
   assert.equal(A.getAsset("tree_bang").material, A.getAsset("palm_coconut").material, "one foliage material");
+  assert.notEqual(A.plantDepth(A.getAsset("tree_bang").material), A.plantDepth(A.kitMaterial()), "leaf cards share no shadow material with plants without a picture: their shadows turned solid");
   assert.ok(A.getAsset("tree_bang").geometry.attributes.uv, "tree_bang on leaf cards");
   const fj = JSON.parse(file(new URL("assets/game/tex/foliage.json", WEB)));
   assert.ok(fj.albedo.every((t) => file(new URL(`assets/game/tex/${t.file}`, WEB)).length > 0));
@@ -323,4 +347,49 @@ assert.equal(typeof A.setAssetTier, "function", "setAssetTier exported");
   assert.ok(t1.image == null || t1.image.data == null);
   assert.ok(disposeCount >= 2);
 }
+{ // set by hand (kit.json): copies that differ in colour, by a seed that stays; the night light by the lamp codes 5 to 7
+  assert.equal(A.varied("tree", 3, 0), null);
+  const c = A.varied("tree", 3, 20);
+  assert.deepEqual(c, A.varied("tree@2", 3, 20));
+  assert.notDeepEqual(c, A.varied("tree", 4, 20));
+  for (let i = 0; i < 500; i++) for (const x of A.varied("tree", A.seedAt(i * 3.1, -i), 50)) assert.ok(x > 0.3 && x < 1.9, x);
+  const p = A.packed(c); // (as kitPatch reads it back from one float)
+  assert.equal(Math.fround(p), p);
+  [p % 256, Math.floor(p / 256) % 256, Math.floor(p / 65536)].forEach((x, i) => assert.ok(Math.abs(x / 128 - c[i]) < 0.005));
+  assert.ok(A.packed([0.3, 0.3, 0.3]) > 1.5); // (1: no colour of its own)
+  const g = { attributes: { position: { count: 3 }, lamp: { array: [0, 1, 5] } }, setAttribute(n, a) { this.attributes[n] = a; } };
+  A.nightLit(g, "windows"); assert.deepEqual([...g.attributes.lamp.array], [6, 1, 6]);
+  A.nightLit(g, undefined); assert.deepEqual([...g.attributes.lamp.array], [0, 1, 0]);
+}
+{ // a species' three shapes past the first ring: one mesh, every tree at its own place, height and width; near by the shapes themselves
+  const { InstancedMesh, Matrix4, Vector3 } = await import("../../vendor/three/three.module.js"); await A.loadPack("trees5");
+  const shapes = ["tree_phuong", "tree_phuong_s2", "tree_phuong_s3"].map((n, k) => { const a = A.getAsset(n), m = new InstancedMesh(a.geometry, a.material, 2); m.userData.model = n; for (let i = 0; i < 2; i++) m.setMatrixAt(i, new Matrix4().makeScale(1, 1.1, 1).setPosition(10 * k + i, 0, k)); return m; });
+  const far = A.farShapes(shapes), v = new Vector3(), M = new Matrix4(); assert.equal(far.count, 6); assert.equal(A.farShapes(shapes.slice(0, 1)), null);
+  for (let i = 0; i < 6; i++) { far.getMatrixAt(i, M); const k = i >> 1, tall = v.setFromMatrixColumn(M, 1).length() * kit.assets.tree_phuong.size[1]; assert.deepEqual([M.elements[12], M.elements[14]], [10 * k + (i % 2), k]); assert.ok(Math.abs(tall - 1.1 * kit.assets[shapes[k].userData.model].size[1]) < 0.01, `tree ${i}: ${tall} m`); }
+  far.userData.model = "tree_phuong"; const e = { kit: [...shapes, far], lv: -1 };
+  A.relevel(e, 0); assert.deepEqual(e.kit.map((m) => m.visible), [true, true, true, false]); A.relevel(e, 5); assert.deepEqual(e.kit.map((m) => m.visible), [false, false, false, true]);
+  A.putInstance(shapes[1], 0, M.makeScale(0, 0, 0)); far.getMatrixAt(2, M); assert.equal(M.elements[5], 0); // (felled: its far copy too)
+}
 console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, ${total} B`);
+{ // every instance at the level its own distance asks for, the bigger ones farther
+  const at = (x, y, z, s = 1) => [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, x, y, z, 1];
+  assert.deepEqual([...A.levelsAt([...at(30, 0, 0), ...at(0, 0, 50), ...at(0, 0, 50, 2), ...at(0, 150, 0), ...at(-900, 0, 0)], 0, 0, 0, 10, [4, 9, 20])], [0, 1, 0, 2, 3]);
+  assert.deepEqual([...A.levelsAt([...at(500, 0, 0), ...at(3000, 0, 0), ...at(9500, 0, 0)], 0, 0, 0, 10, [8, 21, 53, 160, 900])], [2, 4, 5]);
+  const g = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 0.1, 0.1, 0, 0]), 3)).setIndex([0, 1, 2, 0, 3, 4]); g.addGroup(0, 6, 0); // (a wall and a crumb: the wall stays)
+  assert.deepEqual([[...A.large(g).index.array], A.large(g).groups], [[0, 1, 2], [[0, 3, 0]]]);
+}
+{ // the game is left and entered again: the old layer's plants are let go of while their tile still hangs under its root, and the new layer's are laid
+  const { letGo } = await import("./stream.js"), lods = await A.lodTable(), eye = new Vector3(0, 2, 0);
+  const [model, { pack }] = Object.entries(lods.assets).find(([, e]) => e.kind === "kit" && e.lods.length > 1); A.configure(A_ENV); await A.loadPack(pack);
+  const layer = () => { // root > tile > plants, as stream.js
+    const a = A.getAsset(model), im = new InstancedMesh(a.geometry, a.material, 3), root = new Group(), tile = new Group(); im.userData.model = model;
+    for (let i = 0; i < 3; i++) im.setMatrixAt(i, new Matrix4().makeTranslation(i * 9, 0, -20)); a.geometry.setAttribute("paintA", new InstancedBufferAttribute(new Float32Array(9), 3)); a.geometry.userData = { ...a.geometry.userData, own: true, painted: true };
+    assert.ok(A.spread(im)); root.add(tile); tile.add(im); return { root, tile, im, drawn: () => im.children.reduce((s, c) => s + c.count, 0) };
+  };
+  const settle = async (x) => { for (let i = 0; i < 9; i++) { eye.x = x + i * 6; A.nearest(eye); await A.levelsIdle(); } };
+  const old = layer(); await settle(0); assert.ok(old.drawn() >= 3, "the first layer is laid");
+  letGo(old.tile, new Set()); assert.equal(old.im.parent.parent, old.root);
+  const now = layer(); await settle(100); assert.ok(now.drawn() >= 3, "the second one too, and nothing throws over the first");
+  const kit = A.getAsset(model).geometry, all = kit.attributes.position.array.length; now.root.traverse((o) => { if (o.geometry) A.dropGeometry(o.geometry); }); // (world.js dispose: the scene is left)
+  assert.ok(all > 0 && kit.attributes.position.array.length === all && kit.index.array.length > 0, "the next scene draws the same kit model: its shape is still there");
+}

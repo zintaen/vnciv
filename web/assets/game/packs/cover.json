@@ -1,17 +1,17 @@
 {
  "pack": {
   "file": "cover.glb.gz",
-  "bytes": 43237,
-  "glb_bytes": 140552,
+  "bytes": 50841,
+  "glb_bytes": 154892,
   "assets": [
    "cover_rice_flooded",
    "cover_rice_young",
    "cover_rice_green",
    "cover_rice_ripe",
-   "cover_rice_stubble",
    "cover_grass_tuft",
    "cover_weed_clump",
-   "cover_reed_clump"
+   "cover_reed_clump",
+   "cover_rice_stubble"
   ]
  },
  "assets": {
@@ -209,17 +209,17 @@
   "cover_rice_stubble": {
    "pack": "cover",
    "size": [
-    1.99,
-    0.16,
-    1.99
+    1.96,
+    0.2,
+    2.16
    ],
    "min": [
-    -0.998,
+    -0.982,
     0,
-    -0.987
+    -0.983
    ],
-   "verts": 800,
-   "tris": 400,
+   "verts": 1264,
+   "tris": 632,
    "tint": [],
    "note": "lúa (stubble): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.15 m tall; rows along x, tiles edge to edge",
    "pbr": true,
@@ -334,7 +334,7 @@
      "file": "cover.glb.gz",
      "tris": 12,
      "verts": 24,
-     "bytes": 43237,
+     "bytes": 50841,
      "screen": 0.25
     },
     {
@@ -342,7 +342,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 10,
      "verts": 20,
-     "bytes": 24607,
+     "bytes": 28084,
      "screen": 0.1
     },
     {
@@ -350,7 +350,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 8,
      "verts": 16,
-     "bytes": 13135,
+     "bytes": 14546,
      "screen": 0.04
     },
     {
@@ -358,7 +358,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 7137,
+     "bytes": 7207,
      "screen": 0
     }
    ]
@@ -374,7 +374,7 @@
      "file": "cover.glb.gz",
      "tris": 18,
      "verts": 36,
-     "bytes": 43237,
+     "bytes": 50841,
      "screen": 0.25
     },
     {
@@ -382,7 +382,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 8,
      "verts": 16,
-     "bytes": 24607,
+     "bytes": 28084,
      "screen": 0.1
     },
     {
@@ -390,7 +390,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 13135,
+     "bytes": 14546,
      "screen": 0.04
     },
     {
@@ -398,7 +398,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 2,
      "verts": 4,
-     "bytes": 7137,
+     "bytes": 7207,
      "screen": 0
     }
    ]
@@ -414,7 +414,7 @@
      "file": "cover.glb.gz",
      "tris": 400,
      "verts": 800,
-     "bytes": 43237,
+     "bytes": 50841,
      "screen": 0.25
     },
     {
@@ -422,7 +422,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 200,
      "verts": 400,
-     "bytes": 24607,
+     "bytes": 28084,
      "screen": 0.1
     },
     {
@@ -430,7 +430,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 88,
      "verts": 176,
-     "bytes": 13135,
+     "bytes": 14546,
      "screen": 0.04
     },
     {
@@ -438,7 +438,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 38,
      "verts": 76,
-     "bytes": 7137,
+     "bytes": 7207,
      "screen": 0
     }
    ]
@@ -454,7 +454,7 @@
      "file": "cover.glb.gz",
      "tris": 400,
      "verts": 800,
-     "bytes": 43237,
+     "bytes": 50841,
      "screen": 0.25
     },
     {
@@ -462,7 +462,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 200,
      "verts": 400,
-     "bytes": 24607,
+     "bytes": 28084,
      "screen": 0.1
     },
     {
@@ -470,7 +470,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 88,
      "verts": 176,
-     "bytes": 13135,
+     "bytes": 14546,
      "screen": 0.04
     },
     {
@@ -478,7 +478,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 38,
      "verts": 76,
-     "bytes": 7137,
+     "bytes": 7207,
      "screen": 0
     }
    ]
@@ -494,7 +494,7 @@
      "file": "cover.glb.gz",
      "tris": 400,
      "verts": 800,
-     "bytes": 43237,
+     "bytes": 50841,
      "screen": 0.25
     },
     {
@@ -502,7 +502,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 200,
      "verts": 400,
-     "bytes": 24607,
+     "bytes": 28084,
      "screen": 0.1
     },
     {
@@ -510,7 +510,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 88,
      "verts": 176,
-     "bytes": 13135,
+     "bytes": 14546,
      "screen": 0.04
     },
     {
@@ -518,7 +518,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 38,
      "verts": 76,
-     "bytes": 7137,
+     "bytes": 7207,
      "screen": 0
     }
    ]
@@ -527,38 +527,38 @@
    "pack": "cover",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.365,
+   "radius": 1.403,
    "lods": [
     {
      "level": 0,
      "file": "cover.glb.gz",
-     "tris": 400,
-     "verts": 800,
-     "bytes": 43237,
+     "tris": 632,
+     "verts": 1264,
+     "bytes": 50841,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/cover-l1.glb.gz",
-     "tris": 200,
-     "verts": 400,
-     "bytes": 24607,
+     "tris": 326,
+     "verts": 652,
+     "bytes": 28084,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/cover-l2.glb.gz",
-     "tris": 88,
-     "verts": 176,
-     "bytes": 13135,
+     "tris": 138,
+     "verts": 276,
+     "bytes": 14546,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/cover-l3.glb.gz",
-     "tris": 38,
-     "verts": 76,
-     "bytes": 7137,
+     "tris": 36,
+     "verts": 72,
+     "bytes": 7207,
      "screen": 0
     }
    ]
@@ -574,7 +574,7 @@
      "file": "cover.glb.gz",
      "tris": 400,
      "verts": 800,
-     "bytes": 43237,
+     "bytes": 50841,
      "screen": 0.25
     },
     {
@@ -582,7 +582,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 200,
      "verts": 400,
-     "bytes": 24607,
+     "bytes": 28084,
      "screen": 0.1
     },
     {
@@ -590,7 +590,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 88,
      "verts": 176,
-     "bytes": 13135,
+     "bytes": 14546,
      "screen": 0.04
     },
     {
@@ -598,7 +598,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 38,
      "verts": 76,
-     "bytes": 7137,
+     "bytes": 7207,
      "screen": 0
     }
    ]
@@ -614,7 +614,7 @@
      "file": "cover.glb.gz",
      "tris": 16,
      "verts": 32,
-     "bytes": 43237,
+     "bytes": 50841,
      "screen": 0.25
     },
     {
@@ -622,7 +622,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 8,
      "verts": 16,
-     "bytes": 24607,
+     "bytes": 28084,
      "screen": 0.1
     },
     {
@@ -630,7 +630,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 2,
      "verts": 4,
-     "bytes": 13135,
+     "bytes": 14546,
      "screen": 0.04
     }
    ]

@@ -1,0 +1,69 @@
+// Bodies cut from the models' own points, so a new model needs no shape of its own. Pure.
+
+/** The points of P that lie outermost in n directions spread over the sphere (a hull needs no others). */
+export function outer(P, n = 40) {
+  const out = new Set();
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996, d = [Math.cos(a) * r, y, Math.sin(a) * r]; let b = null, m = -Infinity;
+    for (const p of P) { const k = p[0] * d[0] + p[1] * d[1] + p[2] * d[2]; if (k > m) { m = k; b = p; } }
+    if (b) out.add(b);
+  }
+  return [...out];
+}
+/** The box round points P: {min, max}. */
+export const boxed = (P) => ({ min: [0, 1, 2].map((c) => P.reduce((m, p) => Math.min(m, p[c]), Infinity)), max: [0, 1, 2].map((c) => P.reduce((m, p) => Math.max(m, p[c]), -Infinity)) });
+/** A thing of points P as one body: the hull of its outermost points; a sheet or a rod, which has none: its box. */
+export function hullParts(P) {
+  const { min, max } = boxed(P), half = min.map((v, i) => (max[i] - v) / 2);
+  return Math.min(...half) < 0.03 ? [{ box: half.map((v) => Math.max(0.015, v)), at: min.map((v, i) => v + half[i]) }] : [{ hull: outer(P) }];
+}
+/** A parked two-wheeler of points P ([x across, y up, z to the front], metres): its wheels, body, handlebar and the
+ *  foot of its side stand, on the left (+x), `foot` m out, which carries it at `lean` (rad). bar: half the handlebar (m).
+ *  → {parts, up: how far its own zero stands over the ground then}. */
+export function bikeParts(P, { foot, lean, bar }) {
+  const cut = (f) => P.filter(f), z0 = Math.min(...P.map((p) => p[2])), z1 = Math.max(...P.map((p) => p[2])), top = Math.min(1.02, Math.max(...P.map((p) => p[1]))); // (the grips are about a metre up; the mirrors over them turn in at a touch and carry nothing)
+  const low = P.filter((p) => p[1] < 0.03 && Math.abs(p[0]) < 0.1), mid = (z0 + z1) / 2, axle = (s) => { const w = low.filter((p) => (p[2] - mid) * s > 0.2).map((p) => p[2]); return w.length ? (Math.min(...w) + Math.max(...w)) / 2 : mid + s * 0.6; };
+  const parts = [1, -1].map((s) => ({ hull: outer(cut((p) => Math.abs(p[0]) < 0.07 && Math.abs(p[2] - axle(s)) < 0.32 && p[1] < 0.6 && Math.hypot(p[1] - 0.29, p[2] - axle(s)) < 0.32), 28) }));
+  parts.push({ hull: outer(cut((p) => p[1] > 0.12 && p[1] < 0.88 && Math.abs(p[0]) < 0.3 && p[2] < axle(1) - 0.1)) });
+  parts.push({ hull: outer(cut((p) => p[1] > top - 0.32 && p[1] <= top && p[2] > 0).map(([x, y, z]) => [Math.max(-bar, Math.min(bar, x)), y, z]), 28) });
+  const c = Math.cos(lean), s = Math.sin(lean), low0 = Math.min(...parts.slice(0, 2).flatMap((p) => p.hull.map(([x, y]) => y * c - x * s))); // (the tyres' lowest point as it leans)
+  parts.push({ ball: 0.025, at: [foot, (low0 + 0.025 + foot * s) / c, 0.05] });
+  return { parts: parts.filter((p) => !p.hull || p.hull.length > 3), up: -low0 };
+}
+/** The turn of a model about its own axis to the front that leans it `lean` rad to the left (+x), as a quaternion. */
+export const leaned = (lean) => [0, 0, Math.sin(-lean / 2), Math.cos(lean / 2)];
+/** A small thing of the street w × h × d m (measured/loose.js), its foot at 0: {parts, com}. */
+/** What a thing covers of the ground, seen from above in its own frame: [centre x, z, half x, half z] of all its parts. */
+export function footOf(parts) {
+  const b = [1e9, 1e9, -1e9, -1e9]; for (const { box, hull, at: [x, , z] = [0, 0, 0] } of parts) for (const [u, , v] of hull || [[-box[0], 0, -box[2]], [box[0], 0, box[2]]]) { b[0] = Math.min(b[0], x + u); b[1] = Math.min(b[1], z + v); b[2] = Math.max(b[2], x + u); b[3] = Math.max(b[3], z + v); }
+  return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) / 2, (b[3] - b[1]) / 2];
+}
+export function thingParts({ kind, w, h, d, z0 = 0.4 }) {
+  if (kind === "parasol") { // (a foot, a pole, the cloth: a low cone)
+    const R = w / 2, y = h - 0.42, ring = (r, q) => Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4) * r, q, Math.sin((i * Math.PI) / 4) * r]);
+    return { parts: [{ box: [0.22, 0.05, 0.22], at: [0, 0.05, 0] }, { box: [0.03, h / 2 - 0.05, 0.03], at: [0, h / 2, 0] }, { hull: [...ring(R * 0.95, y - 0.05), ...ring(R * 0.5, y + 0.18), [0, h, 0]] }], com: [0, 0.35, 0] };
+  }
+  if (kind === "board") { // (a plate on two legs with feet)
+    const l = w / 2 - 0.06; return { parts: [{ box: [w / 2, (h - z0) / 2, 0.02], at: [0, (h + z0) / 2, 0] }, ...[-l, l].flatMap((x) => [{ box: [0.02, z0 / 2, 0.02], at: [x, z0 / 2, 0] }, { box: [0.02, 0.02, d / 2], at: [x, 0.02, 0] }])], com: [0, h * 0.45, 0] };
+  }
+  if (kind === "aboard") return { parts: [{ hull: [-w / 2, w / 2].flatMap((x) => [[x, 0, d / 2], [x, 0, -d / 2], [x, h, 0.02], [x, h, -0.02]]) }], com: [0, h * 0.4, 0] };
+  if (kind === "cone") return { parts: [{ box: [w / 2, 0.015, d / 2], at: [0, 0.015, 0] }, { hull: [...Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4) * 0.16, 0.03, Math.sin((i * Math.PI) / 4) * 0.16]), [0.03, h, 0], [-0.03, h, 0.02], [0, h, -0.03]] }], com: [0, h * 0.25, 0] };
+  if (kind === "planter") return { parts: [{ box: [w * 0.45, h * 0.18, d * 0.45], at: [0, h * 0.18, 0] }, { box: [w * 0.2, h * 0.25, d * 0.2], at: [0, h * 0.6, 0] }], com: [0, h * 0.2, 0] }; // (the pot, what grows in it)
+  if (kind === "bin") return { parts: [{ box: [w * 0.42, h / 2, d * 0.42], at: [0, h / 2, 0] }], com: [0, h * 0.45, 0] };
+  if (kind === "crate") return { parts: [{ box: [w / 2, h / 2, d / 2], at: [0, h / 2, 0] }], com: [0, h * 0.45, 0] };
+  const e = 0.025, l = w * 0.4 - e / 2; // (a stool, a low table: a top on four legs)
+  return { parts: [{ box: [w / 2, 0.025, d / 2], at: [0, h - 0.025, 0] }, ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ box: [e, h / 2 - 0.03, e], at: [a * l, h / 2 - 0.025, b * l] }))], com: [0, h * 0.7, 0] };
+}
+/** Boxes [x0, z0, x1, z1] (in cells) that cover the set cells of an n × n raster, those of one value together: runs, then equal runs of the rows below. */
+export function cover(n, on) {
+  const used = new Uint8Array(n * n), out = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    if (!on[j * n + i] || used[j * n + i]) continue;
+    const v = on[j * n + i]; let w = 1, h = 1; while (i + w < n && on[j * n + i + w] === v && !used[j * n + i + w]) w++;
+    const row = (k) => { for (let a = i; a < i + w; a++) if (on[k * n + a] !== v || used[k * n + a]) return false; return true; };
+    while (j + h < n && row(j + h)) h++;
+    for (let k = j; k < j + h; k++) used.fill(1, k * n + i, k * n + i + w);
+    out.push([i, j, i + w, j + h]);
+  }
+  return out;
+}

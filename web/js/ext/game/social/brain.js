@@ -1,4 +1,4 @@
-// NPC Utility AI brain, universal GTA-style vehicle hijacking, and NPC-NPC traffic/peer interactions.
+// NPC Utility AI brain and NPC-NPC traffic/peer interactions.
 // Pure JS (no DOM / three.js).
 import { STIMULI } from "./stimulus.js";
 import { desiredSchedule } from "./traits.js";
@@ -46,11 +46,8 @@ export function evaluateNpcDecision(npc, ctx = {}) {
     push("routine", 0.35, null, null, null, false);
   }
 
-  // Active police / patrol responders pursue wanted players even before nearby combat stimuli refresh
-  if (npc.profile?.isOfficer && (ctx.wantedStars || 0) > 0 && (ctx.wantedPos || ctx.player)) {
-    const tgt = ctx.wantedPos || { x: ctx.player.x, y: ctx.player.y };
-    push("fight_back", 2.15, ctx.player?.id || null, { x: tgt.x, y: tgt.y }, "police_shout", true);
-  }
+  // The traffic police go to the player they were called for, and stand by them
+  if (npc.dispatchedOfficer && ctx.calling && ctx.player) push("remind", 2.6, ctx.player.id || null, { x: ctx.player.x, y: ctx.player.y }, null, true);
 
   // Analyze perceived world stimuli
   for (const s of stimuli) {
@@ -72,15 +69,15 @@ export function evaluateNpcDecision(npc, ctx = {}) {
         } else {
           push("flee", 1.65 + (1 - traits.bravery) * 0.6, s.actorId, awayPos(npc, s.x, s.y), "flee_scared", true);
         }
-      } else if (npc.profile?.isOfficer || npc.profile?.isSecurity) {
-        push("fight_back", 1.85, s.actorId, { x: s.x, y: s.y }, "police_shout", true);
+      } else if (npc.profile?.isSecurity) {
+        push("fight_back", 1.85, s.actorId, { x: s.x, y: s.y }, "hit_angry", true);
       } else {
         // Bystander reaction: flee if timid, call police if lawful, gawk & film if curious (classic VN street scene!)
         if (traits.bravery < 0.4 && s.dist < 10) {
           push("flee", 1.25 + (0.45 - traits.bravery), s.actorId, awayPos(npc, s.x, s.y), "flee_scared", true);
         }
         if (traits.lawfulness >= 0.6 && s.severity >= 0.55) {
-          push("call_police", 1.05 + traits.lawfulness * 0.45, s.actorId, { x: s.x, y: s.y }, "police_shout", false);
+          push("call_police", 1.05 + traits.lawfulness * 0.45, s.actorId, { x: s.x, y: s.y }, "call_police", false);
         }
         if (traits.curiosity >= 0.52 && traits.bravery >= 0.32 && s.dist >= 3.5 && s.dist <= 16) {
           // Stand 6-7m away facing the commotion and gawk
@@ -94,27 +91,11 @@ export function evaluateNpcDecision(npc, ctx = {}) {
       }
     }
 
-    if (s.type === STIMULI.CARJACK) {
-      if (isVictim) {
-        if (traits.bravery >= 0.45 && traits.temper >= 0.55) {
-          push("chase_carjacker", 1.9, s.actorId, { x: s.x, y: s.y }, "carjack_angry", true);
-        } else {
-          push("flee", 1.75, s.actorId, awayPos(npc, s.x, s.y), "carjack_scared", true);
-        }
-      } else if (npc.profile?.isOfficer) {
-        push("fight_back", 1.95, s.actorId, { x: s.x, y: s.y }, "police_shout", true);
-      } else if (traits.lawfulness >= 0.6) {
-        push("call_police", 1.15, s.actorId, { x: s.x, y: s.y }, "carjack_scared", false);
-      } else if (traits.curiosity >= 0.5) {
-        push("gawk_crowd", 1.0, s.actorId, { x: s.x, y: s.y, lookAt: { x: s.x, y: s.y } }, "gawk_curious", false);
-      }
-    }
-
     if (s.type === STIMULI.TRAFFIC_JAM) {
       push("argue_traffic", 0.85, s.actorId, { x: s.x, y: s.y }, "traffic_jam_honk", false);
     }
 
-    if (s.type === STIMULI.HORN && s.dist <= 10.5 && !npc.profile?.isOfficer) {
+    if (s.type === STIMULI.HORN && s.dist <= 10.5 && (!s.targetId || s.targetId === npc.id) && !npc.profile?.isOfficer) {
       push("dodge_horn", 1.35, s.actorId, awayPos(npc, s.x, s.y, 4.5), "horn_startle", true);
     }
   }
@@ -155,97 +136,6 @@ export function evaluateNpcDecision(npc, ctx = {}) {
     npc.pendingChatter = pickChatter(best.chatterKind, npc.profile, Math.floor(now) + (npc.seed || 0));
   }
   return npc.intent;
-}
-
-/**
- * Universal GTA-style enter / hijack attempt on any active vehicle in the bubble.
- * - empty unlocked/locked vehicles: instant enter (locked cars sound brief alarm horn)
- * - AI-driven vehicles: rejects if too fast; driver may panic & floor the gas if already spooked;
- *   otherwise ejects driver onto the curb and returns driver reaction ("chase_carjacker" or "flee").
- */
-export function attemptVehicleHijack(player, vehicle, driverNpc, bus, now = 0) {
-  if (!player || !vehicle) return { ok: false, reason: "missing" };
-  if (vehicle.health?.stage === 4 || vehicle.health?.exploded) {
-    return { ok: false, reason: "wrecked" };
-  }
-
-  const speed = Math.abs(vehicle.drive?.v ?? vehicle.v ?? 0);
-  if (vehicle.controller === "empty" || !driverNpc) {
-    vehicle.controller = "player";
-    vehicle.driverId = player.id;
-    const locked = !!vehicle.locked;
-    vehicle.locked = false;
-    if (locked && bus) {
-      bus.emit({ type: STIMULI.HORN, x: vehicle.x, y: vehicle.y, actorId: player.id, severity: 0.6 }, now);
-    }
-    return {
-      ok: true,
-      hijacked: false,
-      unlockMs: locked ? 800 : 0,
-      driverEjected: false,
-      alarm: locked,
-    };
-  }
-
-  if (speed > 4.5) {
-    return { ok: false, reason: "too_fast", speed };
-  }
-
-  const traits = driverNpc.profile?.traits || { bravery: 0.5, temper: 0.5 };
-  const recentDanger = bus ? bus.queryNear(vehicle.x, vehicle.y, 18, now).some(
-    (s) => s.type === STIMULI.EXPLOSION || s.type === STIMULI.FIRE_WARNING || s.type === STIMULI.PUNCH,
-  ) : false;
-
-  // Already terrified timid driver hits the gas and speeds away before you open the door!
-  if (recentDanger && traits.bravery < 0.4) {
-    driverNpc.intent = { action: "flee_drive", targetId: player.id, score: 2.5, urgent: true };
-    if (vehicle.drive) vehicle.drive.v = Math.max(vehicle.drive.v, 6.5);
-    return { ok: false, reason: "fled_gas", npcReaction: "flee_drive" };
-  }
-
-  // Successful carjack: pull driver out beside the vehicle
-  const h = vehicle.drive?.h ?? vehicle.h ?? 0;
-  const ejectX = vehicle.x + Math.sin(h) * 1.4;
-  const ejectY = vehicle.y - Math.cos(h) * 1.4;
-  driverNpc.x = ejectX;
-  driverNpc.y = ejectY;
-  driverNpc.inVehicleId = null;
-
-  vehicle.controller = "player";
-  vehicle.driverId = player.id;
-
-  const angryChaser = traits.temper >= 0.55 && traits.bravery >= 0.45;
-  const npcReaction = angryChaser ? "chase_carjacker" : "flee";
-  const chatter = pickChatter(angryChaser ? "carjack_angry" : "carjack_scared", driverNpc.profile, Math.floor(now));
-  driverNpc.pendingChatter = chatter;
-  driverNpc.intent = {
-    action: npcReaction,
-    targetId: player.id,
-    targetPos: { x: vehicle.x, y: vehicle.y },
-    score: 2.0,
-    urgent: true,
-  };
-  driverNpc.commitUntil = now + 4000;
-
-  if (bus) {
-    bus.emit({
-      type: STIMULI.CARJACK,
-      x: vehicle.x,
-      y: vehicle.y,
-      actorId: player.id,
-      targetId: driverNpc.id,
-      severity: 0.85,
-    }, now);
-  }
-
-  return {
-    ok: true,
-    hijacked: true,
-    driverEjected: true,
-    ejectPos: { x: ejectX, y: ejectY },
-    npcReaction,
-    chatter,
-  };
 }
 
 /**

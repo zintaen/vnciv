@@ -12,7 +12,7 @@ export const E = () => env || { fetch: (...a) => fetch(...a), base: document.bas
 export const url = (p) => new URL(p, E().base).href;
 
 /** Tests (or node tools) set {fetch, base, search, host} or {load(x, y) → tile json | null}. */
-export function configure(o) { env = o; man = null; arc = null; arcUrl = null; cache.clear(); }
+export function configure(o) { env = o; man = null; arc = null; arcUrl = null; cache.clear(); kept.clear(); keptN = 0; }
 /** Let the parsed tiles go (A1 opening over the 2.5D atlas: atlas25d/run.js); the next use fetches them again. */
 export function forget() { cache.clear(); }
 
@@ -33,10 +33,19 @@ export function archiveUrl(m) {
 // cache: "no-store": the browser's HTTP cache takes a lock per URL, so range reads of one archive through it run one
 // at a time (a view's ~100 street tiles one after another); every reader of a tile archive by range skips it (the tiles
 // are kept in memory here; tests/test_range_nostore.py holds the class)
+// The bytes as they came stay, KEEP of them: a view at the flat map's end is 100 tiles, more than are kept parsed, and the map asks each
+// again whenever a shore it is cut by comes in (377 reads and 17.7 MB for 5.5 MB over the middle of TP.HCM).
+const KEEP = 8e6, kept = new Map(); // "url offset" → ArrayBuffer, least recently used first
+let keptN = 0;
 async function read(offset, length, signal) {
+  const key = `${arcUrl} ${offset}`, had = kept.get(key);
+  if (had?.byteLength === length) { kept.delete(key); kept.set(key, had); return had; }
   const r = await E().fetch(arcUrl, { headers: { Range: `bytes=${offset}-${offset + length - 1}` }, cache: "no-store", signal });
   if (r.status !== 206) { r.body?.cancel?.(); throw new Error(`range request: HTTP ${r.status}`); }
-  return r.arrayBuffer();
+  const b = await r.arrayBuffer();
+  if (b.byteLength === length && !kept.has(key)) { kept.set(key, b); keptN += length; }
+  for (const [k, v] of kept) { if (keptN <= KEEP) break; kept.delete(k); keptN -= v.byteLength; }
+  return b;
 }
 
 /** The tile x, y (z = the manifest's) as its JSON, or null (no streets or buildings there). Cached. signal: aborting it

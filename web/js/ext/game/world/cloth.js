@@ -53,7 +53,7 @@ export function swayAttr(g, joints, names) {
       o = [x - c.a[0] - (c.b[0] - c.a[0]) * t, y - c.a[1] - (c.b[1] - c.a[1]) * t, z - c.a[2] - (c.b[2] - c.a[2]) * t];
     } else {
       const flap = /^flap/.test(b), low = !flap && tint?.getX(i) === 2, h = flap ? hemY[b[5]] : low ? hemY.low : hemY.top;
-      w = low ? 0 : flap ? AMP.skirt * ss(hip[1] + 0.02, Math.min(h, hip[1] - 0.3), y) : AMP.hem * ss(h + 0.34, h, y) * (h < hip[1] + 0.12 ? 1 : 0.3) + (y > hip[1] + 0.3 ? AMP.chest : 0);
+      w = low ? 0 : flap ? AMP.skirt * ss(hip[1] - 0.14, Math.min(h, hip[1] - 0.34), y) /* (lifts from the hem: still on belly and hips) */ : AMP.hem * ss(h + 0.34, h, y) * (h < hip[1] + 0.12 ? 1 : 0.3) + (y > hip[1] + 0.3 ? AMP.chest : 0);
       o = [x - hip[0], 0, z - hip[2]];
     }
     const l = Math.hypot(...o); if (l < 1e-4 || w < 5e-4) continue;

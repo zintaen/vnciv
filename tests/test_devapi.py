@@ -36,6 +36,9 @@ class DevApi(unittest.TestCase):
         shutil.copytree(D.ROOT / D.PACKS, self.root / D.PACKS)
         (g / "chars").mkdir()
         shutil.copy2(D.ROOT / D.CHARS, self.root / D.CHARS)
+        (g / "vehicles").mkdir()
+        for rel in (D.E.EDITS, D.E.VEHICLES):
+            shutil.copy2(D.ROOT / rel, self.root / rel)
         (g / "animals.glb.gz").write_bytes(gzip.compress(glb(["buffalo"])))
         (g / "tex" / "ground").mkdir(parents=True)
         (g / "tex" / "a.webp").write_bytes(b"RIFF\0\0\0\0WEBPVP8 ")
@@ -101,6 +104,83 @@ class DevApi(unittest.TestCase):
         D.save_entity("char", "man", {"scale": 1.1, "skin": "#c89a74"}, self.root)
         self.assertEqual(D.source("char", "man", self.root)["scale"], 1.1)
         self.assertTrue((self.root / D.CHARS).read_text().endswith("}\n"))
+
+    def test_hand_edits_stay_beside_the_generated(self):
+        """A hand edit never goes into the pack, can be taken back, and its range is refused on the server."""
+        pack = (self.root / D.PACKS / "animals.json").read_text()
+        gen = D.source("kit", "buffalo", self.root)
+        D.save_edit({"section": "kit", "id": "buffalo", "set": {"text": {"label_vi": "Con trâu"}, "life": {"share": 0.5}}}, self.root, self.root)
+        self.assertEqual((self.root / D.PACKS / "animals.json").read_text(), pack)
+        rec = D.source("kit", "buffalo", self.root)
+        self.assertEqual((rec["life"]["share"], rec["base"]["life.share"]), (0.5, [gen["life"]["share"]]))
+        for bad in ({"life": {"share": 1.5}}, {"life": {"share": "1"}}, {"text": {"label_vi": ""}}, {"text": {"nope": 1}}, {"life": {"group": "x"}}):
+            with self.assertRaises(D.Bad, msg=bad):
+                D.save_edit({"section": "kit", "id": "buffalo", "set": bad}, self.root, self.root)
+        rows = D.E.history(self.root, "kit/buffalo")
+        self.assertEqual([(r["part"], r["field"], r["to"], "from" in r) for r in rows], [("life", "share", 0.5, False), ("text", "label_vi", "Con trâu", False)])
+        self.assertEqual(set(rows[0]), {"t", "id", "part", "field", "to"})  # (when and what, never who)
+        D.save_edit({"section": "kit", "id": "buffalo", "drop": [["life", "share"], ["text"]]}, self.root, self.root)
+        self.assertEqual(D.source("kit", "buffalo", self.root), gen)
+        D.save_edit({"section": "kit", "id": "buffalo", "set": {"look": {"vary": 20, "night": "windows"}}}, self.root, self.root)
+        self.assertEqual([D.source("kit", "buffalo", self.root)[f] for f in ("vary", "night")], [20, "windows"])
+        D.save_edit({"section": "kit", "id": "buffalo", "drop": [["look"]]}, self.root, self.root)
+        self.assertEqual(D.source("kit", "buffalo", self.root), gen)
+        for sec, i, bad in [("kit", "lma_caurong", {"k": 1.2}), ("kit", "buffalo", {"vary": 51}), ("kit", "buffalo", {"night": "red"}), ("char", "man", {"hat": "crown"}), ("char", "man", {"paints": ["#123456"]})]:
+            with self.assertRaises(D.Bad, msg=bad):  # (a real place keeps its measured size)
+                D.save_edit({"section": sec, "id": i, "set": {"look": bad}}, self.root, self.root)
+        man = json.loads((self.root / D.CHARS).read_text())["characters"]["man"]
+        D.save_edit({"section": "char", "id": "man", "set": {"look": {"scale": 1.2}}}, self.root, self.root)
+        self.assertFalse(D.E.apply_chars(self.root))  # (laid over once: running it again changes nothing)
+        self.assertEqual(json.loads((self.root / D.CHARS).read_text())["characters"]["man"]["scale"], 1.2)
+        D.save_edit({"section": "char", "id": "man", "drop": [["look"]]}, self.root, self.root)
+        self.assertEqual(json.loads((self.root / D.CHARS).read_text())["characters"]["man"], man)
+
+    def test_vehicle_edit(self):
+        vid, kind = "bike_thong_nhat_tho", "bicycle"
+        man = json.loads((D.ROOT / D.VEHICLES_MANIFEST).read_text())
+        man["vehicles"] = {vid: man["vehicles"][vid]}
+        v0 = man["vehicles"][vid]
+        if not (D.ROOT / D.GAME / "vehicles" / v0["file"]).exists() or not (shutil.which("uv") or Image):
+            self.skipTest("the vehicle models are not here (pipeline/cdn.py)")
+        (self.root / D.VEHICLES_MANIFEST).write_text(json.dumps(man))
+        doc = D.E.load(self.root / D.E.VEHICLES)
+        doc["vehicles"] = {k: v for k, v in doc["vehicles"].items() if k == vid}
+        (self.root / D.E.VEHICLES).write_text(D.E.dumps(doc))
+        now = lambda: json.loads((self.root / D.VEHICLES_MANIFEST).read_text())["vehicles"][vid]
+        save = lambda sec, i, **k: D.save_edit({"section": sec, "id": i, **k}, D.ROOT, self.root)
+        y = v0["anchors"]["seat"][1]
+        save("vehicles", vid, set={"seat": {"y": round(y + 0.05, 3)}, "paint_1": {"hex": "#123456"}, "box": {"up": 0.1}})
+        v = now()
+        self.assertEqual((v["anchors"]["seat"][1], v["colors"][0], v["box"]), (round(y + 0.05, 3), "#123456", {"up": 0.1}))
+        self.assertEqual((v["base"]["seat"]["y"], v["base"]["paint_1"]["hex"]), (y, v0["colors"][0]))
+        save("kinds", v0["chassis"], set={"seat": {"dy": 0.02}, "grip_l": {"dy": 0.01}})
+        self.assertEqual(now()["anchors"]["seat"][1], round(y + 0.05, 3))  # (the vehicle's own place wins over its kind's shift)
+        self.assertAlmostEqual(now()["anchors"]["grip_l"][1], v0["anchors"]["grip_l"][1] + 0.01, 3)
+        before = (self.root / D.E.VEHICLES).read_bytes()
+        for sec, i, bad in [("vehicles", vid, {"seat": {"y": 99}}), ("vehicles", vid, {"seat": {"dy": 0.1}}), ("kinds", kind, {"seat": {"y": 1}}),
+                            ("vehicles", "nope", {"seat": {"y": 1}}), ("vehicles", vid, {f"paint_{k}": {"off": True} for k in range(1, 7)})]:
+            with self.assertRaises(D.Bad, msg=bad):
+                save(sec, i, set=bad)
+        self.assertEqual((self.root / D.E.VEHICLES).read_bytes(), before)
+        save("vehicles", vid, drop=[["seat"], ["paint_1"], ["box"]])
+        save("kinds", v0["chassis"], drop=[["seat"], ["grip_l"]])
+        self.assertEqual(now(), v0)
+
+    def test_review(self):
+        for k in ("index.json", *(d["file"] for d in json.loads((D.ROOT / "web/data/catalog/index.json").read_text())["domains"].values())):
+            (self.root / "web/data/catalog").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(D.ROOT / "web/data/catalog" / k, self.root / "web/data/catalog" / k)
+        shutil.copy2(D.ROOT / D.VEHICLES_MANIFEST, self.root / D.VEHICLES_MANIFEST)
+        save = lambda **j: D.save_review(j, self.root, self.root)["marks"]
+        m = save(marks={"veh=honda_vision": {"mark": "fix", "fault": "thân nhòe"}, "animal.land.buffalo": {"mark": "ok"}})
+        self.assertEqual((m["veh=honda_vision"]["fault"], m["animal.land.buffalo"]["mark"]), ("thân nhòe", "ok"))
+        m = save(keep=True, marks={"veh=honda_vision": {"mark": "ok"}, "char=man": {"mark": "ok"}, "veh=gone": {"mark": "ok"}})
+        self.assertEqual((m["veh=honda_vision"]["mark"], m["char=man"]["mark"], "veh=gone" in m), ("fix", "ok", False))  # (a browser's old marks never win)
+        self.assertNotIn("char=man", save(marks={"char=man": None}))
+        for bad in ({"veh=gone": {"mark": "ok"}}, {"char=man": {"mark": "great"}}, {"char=man": {"mark": "fix", "fault": "x" * 2001}}):
+            with self.assertRaises(D.Bad, msg=bad):
+                save(marks=bad)
+        self.assertLessEqual(set(json.loads((D.ROOT / D.REVIEW).read_text())["marks"]), D.review_ids(D.ROOT, D.ROOT))
 
     def test_replace_export_restore_and_overview(self):
         pack_raw = _make_glb([
@@ -452,6 +532,57 @@ class DevApi(unittest.TestCase):
                 os.environ.pop("VNCIV_NPC_REFS_DIR", None)
             else:
                 os.environ["VNCIV_NPC_REFS_DIR"] = old_n
+
+    def test_approve_street_over_http(self):
+        """The owner's click writes in the sandbox only, and only from this server's own page."""
+        import http.server
+        import threading
+        import urllib.error
+        import urllib.request
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                D.handle(self)
+
+            do_POST = do_GET
+
+            def log_message(self, *args):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        real = [D.ROOT / D.L.APPROVED, D.ROOT / D.L.FILE]
+        was = [f.read_bytes() for f in real]
+        levels = lambda: {r["id"]: r for r in json.loads(urllib.request.urlopen(f"{base}/dev-api/doc?name=levels&sandbox=1").read())["streets"]}
+
+        def post(body, origin=base):
+            r = urllib.request.Request(f"{base}/dev-api/approve-street?sandbox=1", json.dumps(body).encode(), {"Content-Type": "application/json", **({"Origin": origin} if origin else {})})
+            return json.loads(urllib.request.urlopen(r).read())
+        d = D.sandbox()  # (a street with nothing open, in the temporary copy alone)
+        keep = {f: (d / f).read_bytes() for f in (D.L.OPEN, D.L.FILE, D.L.APPROVED, f"{D.L.DATA}{D.L.SAMPLE}.json")}
+        self.addCleanup(lambda: [(d / f).write_bytes(b) for f, b in keep.items()])
+        s = D.L.streets((), d)
+        s = next(r for r in s if r["id"] == D.L.SAMPLE)
+        if s["l"] == 2:
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                post({"id": s["id"], "sha": s["sha"], "yes": True})
+            self.assertEqual(e.exception.code, 400, "open points: no approval")
+        f = d / D.L.DATA / f"{D.L.SAMPLE}.json"
+        f.write_text(json.dumps({**json.loads(f.read_text()), "complete": {"fronts": {"state": "counted"}}}))
+        (d / D.L.OPEN).write_text("")
+        D.L.write(root=d)
+        r = levels()[D.L.SAMPLE]
+        want = {"id": r["id"], "sha": r["sha"], "yes": True}
+        for body, origin, code in [(want, "http://evil.example", 403), (want, None, 403), ({**want, "sha": "0" * 12}, base, 400), ({**want, "yes": "x"}, base, 400), ({}, base, 400), ([], base, 400)]:
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                post(body, origin)
+            self.assertEqual(e.exception.code, code, body)
+        self.assertEqual(post(want)["row"]["l"], 4)
+        self.assertEqual(levels()[r["id"]]["l"], 4)
+        self.assertEqual([f.read_bytes() for f in real], was, "the project's own files stay as they are")
 
 
 if __name__ == "__main__":

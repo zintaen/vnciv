@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { Group, Vector3 } from "../../../vendor/three/three.module.js";
 import { buildGraph } from "../../../core/graph.js";
 import { decodeRoads, DRIVEN } from "../../../core/roads.js";
-import { desiredResponderPlan, pursuitVehicleCounts, addOffense, createWantedState } from "./wanted.js";
 import {
   PURSUIT_SPECS,
   INTERCEPT_MIN_M,
@@ -17,6 +16,9 @@ import {
   stepPursuit,
   getPursuitRenderList,
 } from "./pursuit.js";
+import { breach } from "./reminders.js";
+import { graphFor } from "../../../core/simworker.js";
+import { readFileSync } from "node:fs";
 import { createSocialWorld, syncBubble, stepSocialWorld, registerEjectedDriver, getPursuitVehicles, getPursuitSirenState } from "./bubble.js";
 import { createVitals } from "./combat.js";
 import { playerLayer, npcLayer } from "../pose.js";
@@ -70,22 +72,6 @@ function makeRigCharacter() {
   return { root, ch, layer, npcLay, undo };
 }
 
-test("wanted.js pursuitVehicleCounts matches desiredResponderPlan at 3-4 stars", () => {
-  assert.deepEqual(pursuitVehicleCounts(0), { police_moto: 0, police_truck: 0, total: 0 });
-  assert.deepEqual(pursuitVehicleCounts(1), { police_moto: 0, police_truck: 0, total: 0 });
-  assert.deepEqual(pursuitVehicleCounts(2), { police_moto: 0, police_truck: 0, total: 0 });
-
-  const p3 = desiredResponderPlan(3);
-  assert.equal(p3.moto, 2);
-  assert.equal(p3.patrol_car, 2);
-  assert.deepEqual(pursuitVehicleCounts(3), { police_moto: 2, police_truck: 2, total: 4 });
-
-  const p4 = desiredResponderPlan(4);
-  assert.equal(p4.moto, 3);
-  assert.equal(p4.patrol_car, 3);
-  assert.deepEqual(pursuitVehicleCounts(4), { police_moto: 3, police_truck: 3, total: 6 });
-});
-
 test("pursuit.js road-graph pathfinding respects DRIVEN topology, oneway edges, and turn restrictions", () => {
   // Core roads document with one-way edge 0->1->2 and alternate two-way edge 0->3->2
   const doc = {
@@ -127,30 +113,22 @@ test("pursuit.js road-graph pathfinding respects DRIVEN topology, oneway edges, 
   assert.ok(np && np.e.id <= 1 && np.d <= 5);
 });
 
-test("pursuit.js spawns 3-star (2+2) and 4-star (3+3) vehicles with correct variants, intercepts in 8-12m, and dismounts police", () => {
+test("pursuit.js: one called motorbike comes along the roads, stops 8-12 m off and its officer gets off; called off, it goes", () => {
   const g = makeGridRoadGraph();
   const ps = createPursuitState();
   const player = { x: 0, y: 0 };
 
-  // 3 stars -> 2 police_moto (underbone/police_moto) + 2 police_truck (suv/police)
-  const ev3 = stepPursuit(ps, { graph: g, stars: 3, playerPos: player, dt: 0.05, now: 1000 });
-  assert.equal(ps.units.size, 4);
-  const list3 = getPursuitRenderList(ps, 1000);
-  assert.equal(list3.filter((u) => u.kind === "underbone" && u.variant === "police_moto").length, 2);
-  assert.equal(list3.filter((u) => u.kind === "suv" && u.variant === "police").length, 2);
-  assert.equal(ev3.filter((e) => e.type === "pursuit_spawn").length, 4);
-
-  // Escalate to 4 stars -> 3 police_moto + 3 police_truck
-  stepPursuit(ps, { graph: g, stars: 4, playerPos: player, dt: 0.05, now: 1200 });
-  assert.equal(ps.units.size, 6);
-  const list4 = getPursuitRenderList(ps, 1200);
-  assert.equal(list4.filter((u) => u.role === "police_moto").length, 3);
-  assert.equal(list4.filter((u) => u.role === "police_truck").length, 3);
+  // called: one traffic police motorbike, and no second one
+  const ev1 = stepPursuit(ps, { graph: g, calling: true, playerPos: player, dt: 0.05, now: 1000 });
+  stepPursuit(ps, { graph: g, calling: true, playerPos: player, dt: 0.05, now: 1200 });
+  assert.equal(ps.units.size, 1);
+  assert.equal(getPursuitRenderList(ps, 1000).filter((u) => u.kind === "underbone" && u.variant === "police_moto").length, 1);
+  assert.equal(ev1.filter((e) => e.type === "pursuit_spawn").length, 1);
 
   // Simulate pursuit until at least one unit enters intercept radius (8-12m), stops at kerb, and dismounts officers
   let dismountedEv = null;
   for (let i = 1; i <= 400; i++) {
-    const ev = stepPursuit(ps, { graph: g, stars: 4, playerPos: player, dt: 0.05, now: 1200 + i * 50 });
+    const ev = stepPursuit(ps, { graph: g, calling: true, playerPos: player, dt: 0.05, now: 1200 + i * 50 });
     const dEv = ev.find((e) => e.type === "pursuit_dismount");
     if (dEv) {
       dismountedEv = dEv;
@@ -167,13 +145,12 @@ test("pursuit.js spawns 3-star (2+2) and 4-star (3+3) vehicles with correct vari
     `intercepted at safe kerb distance ${distToPlayer.toFixed(2)}m (intercept range ${INTERCEPT_MIN_M}-${INTERCEPT_MAX_M}m)`,
   );
   assert.equal(dismountedEv.officers.length, PURSUIT_SPECS[uIntercepted.role].crewCount);
-  assert.equal(dismountedEv.officers[0].char, "police");
-  assert.equal(dismountedEv.officers[0].hat, "hat_police");
+  assert.equal(dismountedEv.officers[0].char, "csgt");
 
-  // De-escalate to 2 stars -> pursuit vehicles despawn cleanly
-  const evClear = stepPursuit(ps, { graph: g, stars: 2, playerPos: player, dt: 0.05, now: 30000 });
+  // Called off
+  const evClear = stepPursuit(ps, { graph: g, calling: false, playerPos: player, dt: 0.05, now: 30000 });
   assert.equal(ps.units.size, 0);
-  assert.equal(evClear.filter((e) => e.type === "pursuit_despawn").length, 6);
+  assert.equal(evClear.filter((e) => e.type === "pursuit_despawn").length, 1);
   assert.equal(ps.siren.active, false);
 });
 
@@ -189,21 +166,19 @@ test("pursuit.js beacon alternates red/blue and spatial siren obeys active && cl
   assert.equal(computeBeaconState(0, false).active, false);
 
   const unitsNear = [{ id: "u1", role: "police_moto", kind: "underbone", x: 30, y: 40, v: 12 }];
-  const sNear = computeSirenState(unitsNear, { x: 0, y: 0 }, 3);
+  const sNear = computeSirenState(unitsNear, { x: 0, y: 0 });
   assert.equal(sNear.active, true);
   assert.equal(sNear.closestDist, 50);
   assert.equal(sNear.audible, true);
   assert.ok(sNear.gain > 0 && sNear.emitters.length === 1);
 
   const unitsFar = [{ id: "u2", role: "police_truck", kind: "suv", x: SIREN_RANGE_M + 10, y: 0, v: 14 }];
-  const sFar = computeSirenState(unitsFar, { x: 0, y: 0 }, 4);
+  const sFar = computeSirenState(unitsFar, { x: 0, y: 0 });
   assert.equal(sFar.active, true);
   assert.equal(sFar.audible, false);
   assert.equal(sFar.gain, 0);
 
-  const sLowStar = computeSirenState(unitsNear, { x: 0, y: 0 }, 2);
-  assert.equal(sLowStar.active, false);
-  assert.equal(sLowStar.audible, false);
+  assert.equal(computeSirenState([], { x: 0, y: 0 }).active, false);
 });
 
 test("bubble.js integrates pursuit.js vehicles, dismounted uniformed officers, and ambient sit_stool / npc_chat / hail_ride", () => {
@@ -230,12 +205,9 @@ test("bubble.js integrates pursuit.js vehicles, dismounted uniformed officers, a
   assert.equal(world.npcs.get("hailer").npcAction, "hail_ride");
   assert.ok(evAmbient.some((e) => e.type === "chatter" && e.npcId === "chat_a"), "standing cluster emits contextual Vietnamese bubble");
 
-  // Raise wanted to 3 stars -> pursuit vehicles spawn and dismount officers into world.npcs
-  const w3 = createWantedState();
-  addOffense(w3, "VEHICLE_EXPLOSION", 1200, player);
-  addOffense(w3, "HIT_OFFICER", 1200, player);
-  world.wanted = w3;
-  assert.ok(world.wanted.stars >= 3);
+  // Three breaches: the motorbike comes, its officer gets off, walks up and reminds the halted player; then they go
+  for (const r of ["speed", "signal", "one_way"]) breach(world.reminders, r, 1200);
+  assert.equal(world.reminders.calling, true);
 
   let gotDismount = false;
   for (let i = 1; i <= 350; i++) {
@@ -246,11 +218,22 @@ test("bubble.js integrates pursuit.js vehicles, dismounted uniformed officers, a
     }
   }
   assert.equal(gotDismount, true, "bubble.js stepSocialWorld dismounted pursuit officers at intercept");
-  assert.ok(getPursuitVehicles(world, 5000).length >= 4);
+  assert.ok(getPursuitVehicles(world, 5000).length === 1);
   assert.equal(getPursuitSirenState(world).active, true);
   assert.equal(getPursuitSirenState(world).audible, true);
-  const dismountedCops = [...world.npcs.values()].filter((n) => n.pursuitUnitId && n.char === "police" && n.profile?.isOfficer);
+  const dismountedCops = [...world.npcs.values()].filter((n) => n.pursuitUnitId && n.char === "csgt" && n.profile?.isOfficer);
   assert.ok(dismountedCops.length >= 1, "dismounted officers added to world.npcs as uniformed police");
+  let told = null, off = null, struck = false;
+  for (let i = 0, now = 20000; i < 1200 && !told; i++, now += 50) {
+    const ev = stepSocialWorld(world, player, 0.05, now, { graph: g });
+    off = [...world.npcs.values()].find((n) => n.dispatchedOfficer) || off;
+    struck ||= ev.some((e) => e.type === "npc_strike_player" || e.type === "npc_attack_start");
+    told = ev.find((e) => e.type === "reminded") && { d: Math.hypot(off.x - player.x, off.y - player.y) };
+  }
+  assert.ok(told && told.d < 4 && told.d > 0.6, `reminded by an officer standing there (${told?.d})`);
+  assert.equal(struck, false, "nobody is hit"); assert.equal(player.vitals.hp, 100); assert.deepEqual([player.x, player.y], [0, 0], "nor moved");
+  stepSocialWorld(world, player, 0.05, 90000, { graph: g });
+  assert.equal(world.pursuit.units.size, 0); assert.ok(![...world.npcs.values()].some((n) => n.dispatchedOfficer), "and they are gone");
 });
 
 test("pose.js differentiates 2-wheeler vs 4-wheeler entry/exit and supports sit_stool, hail_ride, and npc_chat", () => {
@@ -384,5 +367,18 @@ test("bubble.js enforces >=1.25m player separation, pushes <0.85m standing NPCs 
   const nHuddle = world.npcs.get("huddle_a");
   if (nHuddle.npcAction === "npc_chat") {
     assert.ok(Math.hypot(nHuddle.x - player.x, nHuddle.y - player.y) >= 1.24, "huddled npc_chat maintains >=1.25m separation from player");
+  }
+});
+
+test("pursuit.js: on real streets, one-way ones too, the motorbike reaches a stopped player from wherever they stand", () => {
+  for (const id of ["hcm", "hn"]) {
+    const g = graphFor({ doc: JSON.parse(readFileSync(new URL(`../../../../data/core/roads/${id}.json`, import.meta.url))) }), E = g.edges.filter((e) => e.len > 20 && !e.expressway), T = [], lost = [];
+    for (let k = 0; k < 24; k++) {
+      const e = E[Math.floor((k + 0.5) * E.length / 24)], m = (e.pts.length >> 2) * 2, player = { x: e.pts[m] + (k % 3) * 9, y: e.pts[m + 1] }, ps = createPursuitState();
+      let t = 0, there = false; for (; t < 180 && !there; t += 0.1) there = stepPursuit(ps, { graph: g, calling: true, playerPos: player, dt: 0.1, now: t * 1000 }).some((v) => v.type === "pursuit_dismount");
+      if (there) T.push(t); else lost.push([e.id, e.name, Math.round(player.x), Math.round(player.y)]);
+    }
+    T.sort((a, b) => a - b); console.log(id, "there after s: median", T[T.length >> 1]?.toFixed(0), "longest", T.at(-1)?.toFixed(0), "not", JSON.stringify(lost));
+    assert.ok(lost.length <= 1, JSON.stringify(lost)); assert.ok(T[T.length >> 1] < 40);
   }
 });

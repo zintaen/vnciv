@@ -2,18 +2,20 @@
 // Loads web/assets/game/vehicles/manifest.json + cached .glb.gz packs, applies PBR/glass/tint/lamp/finish shaders,
 // classifies by Vietnam Road Traffic Law 2024 (Luật 36/2024/QH15), displays OEM paint codes + finishes,
 // auto-discovers articulated pivots (doors, trunks, kickstands, cranks, steering, truck equipment),
-// mounts rigged characters from chars.js into seat anchors, and persists QA review notes in localStorage.
+// mounts rigged characters from chars.js into seat anchors, and edits what is fitted on each body (assets_edit.js).
 import * as THREE from "../js/vendor/three/three.module.js";
 import { GLTFLoader } from "../js/vendor/three/addons/loaders/GLTFLoader.js";
 import * as C from "../js/ext/game/chars.js";
 import { npcLayer } from "../js/ext/game/pose.js";
+import { attachVehiclePlates, makePlateSpec } from "../js/ext/game/world/plates.js";
+import { resolveCatalogClass } from "../js/ext/game/vehicles_catalog.js";
+import { getDoc, editPanel, reviewCard, markPill, markBadge, markMatches, markOptions, markSummary } from "./assets_edit.js";
 import {
   ICONS,
   badge,
   esc,
   fmtBytes,
   fmtInt,
-  showToast,
   tierBadgeHtml,
   refSheetsStore,
   renderRefToggleHtml,
@@ -22,8 +24,6 @@ import {
   wireRefCompareControls,
 } from "./assets_ui.js";
 
-const MANIFEST_URL = "../assets/game/vehicles/manifest.json";
-const REVIEW_STORAGE_KEY = "vnciv-pdf-vehicles-review-v1";
 const CHAR_ROSTER = ["man", "woman", "office", "student_aodai", "xeom_driver", "shipper", "taxi_driver", "csgt"];
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
@@ -202,28 +202,13 @@ function jointAxisVec(axis) {
 
 function jointLabel(key, ud) {
   if (ud?.label) return ud.label;
+  if (key === "seat_lid") return "Mở yên";
   if (ud?.doorKind === "slide") return key === "door_rl" ? "Cửa trượt trái" : key === "door_rr" ? "Cửa trượt phải" : `Cửa trượt (${key})`;
   if (ud?.doorKind === "coach") return key === "door_rl" ? "Cửa mở ngược trái" : key === "door_rr" ? "Cửa mở ngược phải" : `Cửa mở ngược (${key})`;
   if (ud?.doorKind === "scissor") return key === "door_fl" ? "Cửa cắt kéo trái" : key === "door_fr" ? "Cửa cắt kéo phải" : `Cửa cắt kéo (${key})`;
   if (ud?.trunkKind === "tailgate") return "Bửng sau";
   if (ud?.trunkKind === "side_swing") return "Cửa hậu mở ngang";
   return JOINT_LABELS[key] || key;
-}
-
-function loadReviews() {
-  try {
-    const raw = localStorage.getItem(REVIEW_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveReviews(map) {
-  try {
-    localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(map));
-  } catch {}
 }
 
 function prepVehGeo(geom) {
@@ -323,24 +308,11 @@ function makeTextTag(text, color = "#f8fafc", bg = "rgba(15, 23, 42, 0.86)", bor
   return sp;
 }
 
-function downloadText(filename, content, mime) {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 const MAX_GLB_LRU = 24;
 
-export function initVehiclesStudio({ viewer, getOverview, refreshOverview, sandbox = false }) {
+export function initVehiclesStudio({ viewer, getOverview, refreshOverview, }) {
   const host = () => document.getElementById("view-vehicles");
   const glbCache = new Map(); // LRU cache (max 24 GLBs: standalone veh-<id>.glb.gz or fallback pack .glb.gz)
-  const reviews = loadReviews();
 
   const S = {
     active: false,
@@ -373,6 +345,9 @@ export function initVehiclesStudio({ viewer, getOverview, refreshOverview, sandb
     vehBox: null,
     beaconTime: 0,
     selectSeq: 0,
+    edits: null,
+    editOpen: new Set(),
+    bodyMeshes: [],
   };
 
   const vehUniforms = {
@@ -675,15 +650,8 @@ if (vLamp > 0.5 && uLamps > 0.01) {
         updateBadge(0);
         return null;
       }
-      const res = await fetch(MANIFEST_URL, { cache: "no-store" });
-      if (!res.ok) {
-        S.manifest = null;
-        S.vehicles = [];
-        S.filtered = [];
-        updateBadge(0);
-        return null;
-      }
-      const man = await res.json();
+      const [man, edits] = await Promise.all([getDoc("vehicles"), getDoc("vehicle-edits")]);
+      S.edits = edits;
       S.manifest = man;
       await refSheetsStore.load({ ov, vehiclesManifest: man });
       const orderIdx = new Map((man.pack_order || []).map((p, i) => [p, i]));
@@ -960,18 +928,20 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     const s2l = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     const paints = paintsOf(v);
     const idx = Math.max(0, Math.min(paints.length - 1, S.activeColorIdx));
-    const paintA = paints[idx];
+    const at = [1, 2, 3, 4, 5, 6].filter((i) => { const p = paintRow(v, i); return p && !p.off; })[idx];
+    const paintA = { ...paints[idx], ...S.paintDraft?.[`paint_${at}`] };
     const hexA = paintA.hex;
     const hexB = S.activePaintB || paints[(idx + 1) % paints.length]?.hex || hexA;
     const [ar, ag, ab] = rgbFloats(hexA);
     const [br, bg, bb] = rgbFloats(hexB);
-    const [r0, g0, b0] = rgbFloats(paints[0]?.hex || hexA);
+    const own = v.base?.paint_1?.hex || paints[0]?.hex || hexA; // (the colour in the body's own texture)
+    const [r0, g0, b0] = rgbFloats(own);
     const fm = finishMeta(paintA.finish);
     vehUniforms.uPaintA.value.set(s2l(ar), s2l(ag), s2l(ab));
     vehUniforms.uPaintB.value.set(s2l(br), s2l(bg), s2l(bb));
     vehUniforms.uFinishRough.value = fm.rough;
     vehUniforms.uFinishMetal.value = fm.metal;
-    vehUniforms.uEmbedPaintShift.value = idx > 0 ? 1.0 : 0.0;
+    vehUniforms.uEmbedPaintShift.value = hexA.toLowerCase() !== own.toLowerCase() ? 1.0 : 0.0;
     vehUniforms.uEmbedBaseColor.value.set(s2l(r0), s2l(g0), s2l(b0));
     vehUniforms.uEmbedTargetColor.value.set(s2l(ar), s2l(ag), s2l(ab));
   }
@@ -1227,8 +1197,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
       if (sec && v.pdf_section !== sec) return false;
       if (br && v.brand !== br) return false;
       if (rev) {
-        const st = reviews[v.id]?.status || "pending";
-        if (st !== rev) return false;
+        if (!markMatches(`veh=${v.id}`, rev)) return false;
       }
       if (q) {
         const hay = `${v.name || ""} ${v.brand || ""} ${v.id || ""} ${v._lawSub || ""} ${v.pdf_section || ""} ${v.pack || ""}`.toLowerCase();
@@ -1254,22 +1223,6 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     return tags.join("");
   }
 
-  function reviewBadgeHtml(status, compact = false) {
-    if (status === "ok") {
-      return compact
-        ? '<span class="studio-row-pill" data-veh-status="ok">Đạt</span>'
-        : badge("Đạt chuẩn", { tone: "success", icon: ICONS.check });
-    }
-    if (status === "fix") {
-      return compact
-        ? '<span class="studio-row-pill" data-veh-status="fix">Cần sửa</span>'
-        : badge("Cần sửa", { tone: "danger", icon: ICONS.warn });
-    }
-    return compact
-      ? '<span class="studio-row-pill" data-veh-status="pending">Chưa duyệt</span>'
-      : badge("Chưa duyệt", { tone: "primary" });
-  }
-
   function renderRailList() {
     const rows = applyFilters();
     const listEl = document.getElementById("veh-list");
@@ -1283,20 +1236,12 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     if (countEl) countEl.textContent = `${rows.length} / ${S.vehicles.length} xe`;
 
     if (statsEl) {
-      let okN = 0;
-      let fixN = 0;
-      for (const v of S.vehicles) {
-        const st = reviews[v.id]?.status;
-        if (st === "ok") okN++;
-        else if (st === "fix") fixN++;
-      }
-      statsEl.textContent = `Đạt ${okN} · Cần sửa ${fixN}`;
+      statsEl.textContent = markSummary(S.vehicles.map((v) => `veh=${v.id}`));
     }
 
     listEl.innerHTML = rows.length
       ? rows.map((v) => {
           const on = v.id === S.selectedId ? " on" : "";
-          const st = reviews[v.id]?.status || "pending";
           const dims = v.dims_m || [0, 0, 0];
           return `<div class="row studio-veh-row${on}" role="option" aria-selected="${on ? "true" : "false"}" data-vid="${esc(v.id)}">
             <div class="t">
@@ -1307,7 +1252,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
                 <span class="studio-veh-jtags">${jointChipsHtml(v)}</span>
               </div>
             </div>
-            ${reviewBadgeHtml(st, true)}
+            ${markPill(`veh=${v.id}`)}
           </div>`;
         }).join("")
       : `<div class="cs-empty-state" data-size="sm" style="margin:var(--space-4)"><h3 class="cs-empty-state-title">Không có phương tiện khớp bộ lọc</h3></div>`;
@@ -1330,7 +1275,6 @@ if (vLamp > 0.5 && uLamps > 0.01) {
       return;
     }
 
-    const rev = reviews[v.id] || { status: "pending", note: "" };
     const rig = S.rig;
     const dimsSpec = v.dims_m || [0, 0, 0];
     const actSize = v.actual_size || [0, 0, 0]; // [sx, sy, sz]
@@ -1370,7 +1314,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
               ${badge(`${fmtInt(v.tris || 0)} tris · ${fmtInt(v.verts || 0)} verts`, { tone: "primary" })}
               ${badge(v.file ? `${v.file}` : `Gói: ${v.pack || "-"}`, { tone: "primary" })}
               ${v.glass ? badge("Kính trong suốt", { tone: "info" }) : ""}
-              <span id="veh-status-badge">${reviewBadgeHtml(rev.status, false)}</span>
+              <span id="veh-status-badge">${markBadge(`veh=${v.id}`)}</span>
             </div>
           </div>
           <div class="studio-inline-row">
@@ -1507,6 +1451,8 @@ if (vLamp > 0.5 && uLamps > 0.01) {
               ` : ""}
             </div>
 
+            <div class="cs-card studio-2d-card" id="veh-edit"></div>
+
             <div class="cs-card studio-2d-card studio-side-ref-card" id="veh-side-ref-card">
               <div class="cs-card-header">
                 <h3 class="cs-card-title">Ảnh 6 góc tham chiếu</h3>
@@ -1523,22 +1469,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
               ` : `<p class="cs-caption">Mẫu này dùng chung khung hình hoặc chưa gán ảnh tham chiếu riêng.</p>`}
             </div>
 
-            <div class="cs-card studio-2d-card">
-              <div class="cs-card-header"><h3 class="cs-card-title">Kiểm duyệt &amp; Ghi chú</h3></div>
-              <div class="studio-inline-row">
-                <button type="button" class="cs-button" data-variant="${rev.status === "ok" ? "primary" : "secondary"}" data-size="sm" data-set-review="ok">✓ Đạt</button>
-                <button type="button" class="cs-button" data-variant="${rev.status === "fix" ? "danger" : "secondary"}" data-size="sm" data-set-review="fix">⚠ Cần sửa</button>
-                <button type="button" class="cs-button" data-variant="ghost" data-size="sm" data-set-review="pending">Đặt lại</button>
-              </div>
-              <div class="cs-field" style="margin-top:var(--space-2)">
-                <label class="cs-field-label cs-caption" for="veh-review-note">Ghi chú kiểm tra (lưu tự động)</label>
-                <textarea id="veh-review-note" class="cs-input cs-textarea" rows="4" placeholder="Ví dụ: nâng gầm 2cm, tay lái hơi thấp, khe cửa sau...">${esc(rev.note || "")}</textarea>
-              </div>
-              <div class="studio-inline-row" style="margin-top:var(--space-2)">
-                <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="veh-export-json">Xuất JSON cần sửa</button>
-                <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="veh-export-md">Xuất Markdown</button>
-              </div>
-            </div>
+            <div class="cs-card studio-2d-card" id="veh-review"></div>
           </div>
         </div>
 
@@ -1563,7 +1494,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     `;
 
     const v3Host = document.getElementById("veh-v3-host");
-    if (v3Host) v3Host.append(viewer.cv3);
+    if (v3Host) viewer.mount(v3Host);
 
     wireWorkspaceEvents(v, refInfo);
     renderSeatSummary();
@@ -1827,91 +1758,145 @@ if (vLamp > 0.5 && uLamps > 0.01) {
       };
     }
 
-    // Review controls
-    const updateReview = (patch) => {
-      const prev = reviews[v.id] || { status: "pending", note: "" };
-      reviews[v.id] = { ...prev, ...patch, updatedAt: new Date().toISOString() };
-      saveReviews(reviews);
-      const badgeHost = document.getElementById("veh-status-badge");
-      if (badgeHost) badgeHost.innerHTML = reviewBadgeHtml(reviews[v.id].status, false);
-      ws.querySelectorAll("[data-set-review]").forEach((b) => {
-        const st = b.dataset.setReview;
-        const cur = reviews[v.id].status;
-        b.dataset.variant = st === "pending" ? "ghost" : cur === st ? (st === "fix" ? "danger" : "primary") : "secondary";
-      });
+    reviewCard(document.getElementById("veh-review"), `veh=${v.id}`, () => {
+      const el = document.getElementById("veh-status-badge");
+      if (el) el.innerHTML = markBadge(`veh=${v.id}`);
       renderRailList();
-    };
-
-    ws.querySelectorAll("[data-set-review]").forEach((b) => {
-      b.onclick = () => updateReview({ status: b.dataset.setReview });
     });
-    const noteEl = document.getElementById("veh-review-note");
-    if (noteEl) {
-      noteEl.oninput = () => updateReview({ note: noteEl.value });
-    }
-
-    const exportJsonBtn = document.getElementById("veh-export-json");
-    if (exportJsonBtn) exportJsonBtn.onclick = () => exportReport("json");
-    const exportMdBtn = document.getElementById("veh-export-md");
-    if (exportMdBtn) exportMdBtn.onclick = () => exportReport("md");
+    mountEditPanel(v);
   }
 
-  function exportReport(fmt) {
-    const issues = S.vehicles
-      .filter((v) => reviews[v.id]?.status === "fix")
-      .map((v) => ({
-        id: v.id,
-        name: v.name,
-        brand: v.brand,
-        pack: v.pack,
-        category: v._cat,
-        dims_m: v.dims_m,
-        actual_size: v.actual_size,
-        note: reviews[v.id]?.note || "",
-        updated_at: reviews[v.id]?.updatedAt || "",
-      }));
-    const okCount = S.vehicles.filter((v) => reviews[v.id]?.status === "ok").length;
-    const pendingCount = S.vehicles.length - okCount - issues.length;
-
-    if (fmt === "json") {
-      const payload = JSON.stringify({
-        generated_at: new Date().toISOString(),
-        summary: { total: S.vehicles.length, ok: okCount, fix: issues.length, pending: pendingCount },
-        issues,
-      }, null, 2);
-      downloadText("vehicles-review-issues.json", payload, "application/json;charset=utf-8");
-      showToast({ title: "Đã xuất JSON báo cáo", description: `${issues.length} xe cần sửa.`, tone: "success" });
-      return;
+  // --- hand edits (web/assets/game/vehicles/edits.json) ----------------------------------------------------------------
+  const SIZES = { long: [0.52, 0.11], short: [0.33, 0.165], moto: [0.19, 0.14] };
+  const FIT_WHERE = "Hiện khi vào nhập vai 3D. Bản đồ 2D và 2.5D vẽ xe bằng hình chung của từng loại nên không đổi.";
+  /** A part's value as the manifest has it (fit.py `measured`). */
+  function current(v, part, f) {
+    const paint = /^paint_(\d)$/.exec(part);
+    if (paint) return paintRow(v, +paint[1])?.[f];
+    if (/^plate_/.test(part)) {
+      const p = v.plates?.[part];
+      return p && { x: p.pos[0], y: p.pos[1], tilt: Math.round(-p.rot[0] * 1800 / Math.PI) / 10, size: Object.keys(SIZES).find((k) => Math.abs(SIZES[k][0] - p.size[0]) < 0.01) }[f];
     }
-
-    const lines = [
-      "# Báo cáo kiểm duyệt Phương tiện giao thông",
-      "",
-      `- Tổng số xe: **${S.vehicles.length}** | Đạt: **${okCount}** | Cần sửa: **${issues.length}** | Chưa duyệt: **${pendingCount}**`,
-      "",
-    ];
-    if (!issues.length) {
-      lines.push("Hiện chưa có phương tiện nào đánh dấu **Cần sửa**.");
-    } else {
-      lines.push("| ID | Tên xe | Gói | Kích thước spec | Ghi chú cần sửa |");
-      lines.push("|---|---|---|---|---|");
-      for (const it of issues) {
-        const noteSafe = String(it.note || "-").replace(/\|/g, "\\|").replace(/\n+/g, " ");
-        lines.push(`| \`${it.id}\` | ${it.name} | \`${it.pack}\` | ${(it.dims_m || []).join("×")} | ${noteSafe} |`);
-      }
+    const i = (part === "head" || part === "tail" ? ["x", "y", "", "w", "h"] : ["x", "y", "z"]).indexOf(f);
+    return i < 0 ? v[part]?.[f] : (part === "head" || part === "tail" ? v.lamps?.[part] : v.anchors?.[part])?.[i];
+  }
+  /** Paint choice i (1..6) of a vehicle as it is now: the list in the manifest leaves out the ones taken away. */
+  function paintRow(v, i) {
+    let k = 0;
+    const edit = v.edit || {}, base = v.base || {}, off = (j) => edit[`paint_${j}`]?.off;
+    const offs = [1, 2, 3, 4, 5, 6].filter(off).length, added = [1, 2, 3, 4, 5, 6].filter((j) => edit[`paint_${j}`] && !base[`paint_${j}`] && !off(j)).length;
+    const own = v.paints.length + offs - added; // (how many catalog.py gives)
+    for (let j = 1; j <= 6; j++) {
+      const is = off(j) ? base[`paint_${j}`] : j <= own || edit[`paint_${j}`] ? v.paints[k++] : null;
+      if (j === i) return is && { ...is, off: off(j) };
     }
-    const md = lines.join("\n") + "\n";
-    downloadText("vehicles-review-issues.md", md, "text/markdown;charset=utf-8");
-    navigator.clipboard?.writeText?.(md).catch(() => {});
-    showToast({ title: "Đã xuất Markdown báo cáo", description: `${issues.length} xe cần sửa (đã chép vào clipboard nếu trình duyệt cho phép).`, tone: "success" });
+    return null;
+  }
+  /** The value of a part with the edits `own` over those of its kind, over what fit.py measured. */
+  function effective(v, part, f, own, kind) {
+    const mine = own[part]?.[f] ?? kind[part]?.[f], d = kind[part]?.[`d${f}`];
+    if (mine !== undefined) return mine;
+    const was = v.base?.[part]?.[f] ?? (v.edit?.[part]?.[f] !== undefined ? undefined : current(v, part, f));
+    return d === undefined || was === undefined ? was : was + d;
+  }
+  const kindEdit = (v) => S.edits.kinds?.[v.chassis] || {};
+  const ownEdit = (v) => S.edits.vehicles?.[v.id] || {};
+
+  function mountEditPanel(v) {
+    const el = document.getElementById("veh-edit");
+    if (!el || !S.rig || !S.edits) return;
+    const cls = resolveCatalogClass(v.id, v), kin = S.vehicles.filter((x) => x.chassis === v.chassis);
+    const on = [...Object.keys(v.plates || {}), ...(Object.keys(v.plates || {}).length ? ["number", "head", "tail"] : []),
+      ...["seat", "seat2", "seat3", "seat4", "grip_l", "grip_r", "foot_l", "foot_r"].filter((k) => v.anchors?.[k]),
+      ...(cls === "sedan" || cls === "suv" ? ["taxi", "bar"] : cls === "underbone" || cls === "scooter" ? ["box", "bar"] : [])];
+    const paints = [1, 2, 3, 4, 5, 6].map((i) => `paint_${i}`).filter((p) => paintRow(v, +p.slice(6)));
+    const PAINT = "Màu xem ở đây là phỏng chừng. Danh sách màu để chọn khi xem mẫu này. Trong trò chơi thân xe vẫn mang màu có sẵn trên ảnh vỏ xe.";
+    S.panel = editPanel(el, {
+      doc: S.edits, title: v.name, open: [...S.editOpen],
+      where: { ...Object.fromEntries(on.map((k) => [k, FIT_WHERE])), ...Object.fromEntries(["paint_1", "paint_2", "paint_3", "paint_4", "paint_5", "paint_6"].map((k) => [k, PAINT])),
+        taxi: `${FIT_WHERE} Chỉ có khi xe chạy taxi.`, box: `${FIT_WHERE} Chỉ có khi xe đi giao hàng.`, bar: `${FIT_WHERE} Chỉ có khi công an dùng xe.` },
+      scopes: [
+        { section: "vehicles", id: v.id, label: "Chỉ xe này", parts: [...on, ...paints], slow: "Đang lưu và đặt lại lên thân xe…",
+          add: paints.length < 6 && { label: "Thêm màu sơn", at: (l) => l.length, make: (draft) => {
+            const p = [1, 2, 3, 4, 5, 6].map((i) => `paint_${i}`).find((k) => !paintRow(v, +k.slice(6)) && !draft[k]);
+            if (p) draft[p] = { hex: "#888888", name: "Màu mới", finish: "solid" };
+            return p;
+          } } },
+        { section: "kinds", id: v.chassis, label: `Mọi xe cùng loại (${kin.length})`, parts: on, slow: `Đang đặt lại trên ${kin.length} xe, ${kin.length > 20 ? "có thể mất đến 1 phút" : "vài giây"}, đừng đóng trang…`,
+          note: `Chỉnh chung cho ${kin.length} xe cùng khung với xe này. Vị trí chung là độ dịch so với chỗ máy đo trên từng xe; xe nào có giá trị riêng thì giữ giá trị riêng.` },
+      ],
+      value: (part, f, sc) => (sc.section === "kinds" ? undefined : effective(v, part, f, ownEdit(v), kindEdit(v))),
+      base: (part, f, sc) => (sc.section === "kinds" ? (/^d[xyz]$/.test(f) ? 0 : undefined) : effective(v, part, f, {}, kindEdit(v))),
+      onDraft: (draft, sc) => previewEdit(v, sc.section === "kinds" ? ownEdit(v) : draft, sc.section === "kinds" ? draft : kindEdit(v)),
+      onOpen: (l) => { S.editOpen = new Set(l); previewEdit(v, S.shown?.own || ownEdit(v), S.shown?.kind || kindEdit(v)); },
+      onSaved: async (res) => {
+        const bad = res.faults?.[v.id] || [];
+        await loadManifest();
+        renderRailList();
+        await selectVehicle(v.id, { updateHash: false, keepView: true });
+        const others = Object.keys(res.faults || {}).filter((k) => k !== v.id), say = document.querySelector("#veh-edit .studio-status");
+        const words = [...bad.map((x) => x.replace(/^(\w+):/, (m, k) => `${S.edits.names[k] || k}:`)), ...(others.length ? [`${others.length} xe khác cùng loại cần xem lại: ${others.slice(0, 6).join(", ")}`] : [])];
+        if (say) { say.textContent = words.length ? `Đã lưu. Máy đo thấy: ${words.join("; ")}` : "Đã lưu, máy đo không thấy lỗi."; say.className = `studio-status ${words.length ? "err" : "ok"}`; }
+      },
+    });
   }
 
-  async function selectVehicle(vid, { updateHash = true } = {}) {
+  const _ray = new THREE.Raycaster();
+  /** The body's outermost point at (x, y), seen from the front (side 1) or the rear (-1), in the vehicle's frame. */
+  function bodyAt(x, y, side) {
+    S.vehRoot.updateMatrixWorld(true);
+    const at = S.vehRoot.localToWorld(new THREE.Vector3(x, y, side * 12)), to = S.vehRoot.localToWorld(new THREE.Vector3(x, y, 0)).sub(at).normalize();
+    _ray.set(at, to);
+    const hit = _ray.intersectObjects(S.bodyMeshes, false)[0];
+    return hit ? S.vehRoot.worldToLocal(hit.point).z : null;
+  }
+  /** What the edits look like on the model before they are saved (fit.py finds the exact depth when they are). */
+  function previewEdit(v, own, kind) {
+    if (!S.vehRoot || !S.rig) return;
+    S.shown = { own, kind };
+    const val = (part, f) => effective(v, part, f, own, kind), cls = resolveCatalogClass(v.id, v), plates = {};
+    for (const [part, p] of Object.entries(v.plates || {})) {
+      const side = part === "plate_F" ? 1 : -1, x = val(part, "x"), y = val(part, "y"), tilt = val(part, "tilt"), size = SIZES[val(part, "size")] || p.size;
+      const moved = Math.abs(x - p.pos[0]) > 1e-4 || Math.abs(y - p.pos[1]) > 1e-4;
+      const z = moved ? bodyAt(x, y, side) : null;
+      plates[part] = { ...p, size, rot: [Math.abs(tilt - current(v, part, "tilt")) < 0.06 ? p.rot[0] : (-tilt * Math.PI) / 180, p.rot[1], p.rot[2]], pos: [x, y, z === null ? p.pos[2] : z + side * 0.012], ...(moved ? { arm: undefined, back: 0 } : {}) };
+    }
+    const spec = makePlateSpec({ stateAbbr: "HCM", kind: cls, id: v.id, seed: 7 });
+    if (spec && Object.keys(plates).length) attachVehiclePlates(S.vehRoot, cls, spec, { fit: plates, scheme: val("number", "scheme") });
+
+    for (const [sk, node] of Object.entries(S.rig.seats)) {
+      if (!v.anchors?.[sk]) continue;
+      S.vehRoot.updateMatrixWorld(true);
+      node.position.copy(node.parent.worldToLocal(S.vehRoot.localToWorld(new THREE.Vector3(...["x", "y", "z"].map((f) => val(sk, f))))));
+    }
+    const extra = ["taxi", "bar", "box"].find((k) => S.editOpen.has(k)), extras = Object.fromEntries(["taxi", "bar", "box"].map((k) => [k, { ...kind[k], ...own[k] }]));
+    C.attachVehicleVariant(S.vehRoot, v.id, extra ? { taxi: "taxi", box: "delivery", bar: cls === "sedan" || cls === "suv" ? "police" : "police_moto" }[extra] : null, { baseClass: cls === "bus" ? "" : cls, catalog: true, extras });
+
+    S.editGroup?.removeFromParent();
+    S.editGroup = new THREE.Group();
+    const mark = (geo, x, y, z) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#f4ba17", transparent: true, opacity: 0.75, depthTest: false }));
+      m.position.set(x, y, z); m.renderOrder = 11; m.layers.set(1); S.editGroup.add(m);
+    };
+    for (const part of S.editOpen) {
+      if (part === "head" || part === "tail") {
+        const [x, y, w, h] = ["x", "y", "w", "h"].map((f) => val(part, f)), side = part === "head" ? 1 : -1;
+        if ([x, y].some((n) => n === undefined)) continue;
+        for (const sx of x > 0.01 ? [1, -1] : [1]) mark(new THREE.PlaneGeometry(w || 0.1, h || 0.08), sx * x, y, (bodyAt(sx * x, y, side) ?? side) + side * 0.01);
+      } else if (v.anchors?.[part]) mark(new THREE.SphereGeometry(0.025, 12, 8), ...["x", "y", "z"].map((f) => val(part, f)));
+    }
+    S.vehRoot.add(S.editGroup);
+    S.paintDraft = own;
+    applyPaintColors(v);
+  }
+
+  async function selectVehicle(vid, { updateHash = true, keepView = false } = {}) {
     const v = S.vehicles.find((x) => x.id === vid);
     if (!v) return;
     const seq = ++S.selectSeq;
     S.selectedId = vid;
-    S.activeColorIdx = 0;
+    S.shown = S.paintDraft = null;
+    if (!keepView) S.activeColorIdx = 0;
     const paints = paintsOf(v);
     S.activePaintB = paints.length > 1 ? paints[1].hex : (paints[0]?.hex || "#263242");
     S.loadingVehicle = true;
@@ -1923,6 +1908,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
       if (location.hash !== wantHash) history.replaceState(null, "", `${location.pathname}${location.search}${wantHash}`);
     }
 
+    const scroll = keepView && document.getElementById("veh-workspace")?.scrollTop;
     renderRailList();
     const selRow = document.querySelector(`#veh-list [data-vid="${CSS.escape(vid)}"]`);
     selRow?.scrollIntoView?.({ block: "nearest" });
@@ -1971,14 +1957,17 @@ if (vLamp > 0.5 && uLamps > 0.01) {
       S.markerGroup = markerGroup;
       S.markerBindings = [];
       S.rig = extractRig(vehRoot, v);
-      applyPaintColors(v);
+      S.bodyMeshes = [];
+      vehRoot.traverse((n) => { if (n.isMesh) S.bodyMeshes.push(n); });
+      previewEdit(v, ownEdit(v), kindEdit(v)); // (plates, seats and paints as the game puts them)
       syncHeadlampUniform();
 
       S.loadingVehicle = false;
       renderWorkspace();
+      if (scroll) document.getElementById("veh-workspace").scrollTop = scroll;
 
-      S.vehBox = viewer.showExternalObject(stageGroup, { preserveOrbit: false, boundsTarget: vehRoot });
-      setCameraPreset("3/4");
+      S.vehBox = viewer.showExternalObject(stageGroup, { preserveOrbit: keepView, boundsTarget: vehRoot });
+      if (!keepView) setCameraPreset("3/4");
       viewer.setRenderTick(onRenderTick);
 
       if (S.showMarkers) buildMarkers();
@@ -2051,10 +2040,7 @@ if (vLamp > 0.5 && uLamps > 0.01) {
               ${CAT_OPTIONS.map(([k, lb]) => `<option value="${esc(k)}" ${S.filters.category === k ? "selected" : ""}>${esc(lb)}</option>`).join("")}
             </select>
             <select id="veh-rev" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo trạng thái duyệt">
-              <option value="" ${S.filters.review === "" ? "selected" : ""}>Mọi trạng thái</option>
-              <option value="pending" ${S.filters.review === "pending" ? "selected" : ""}>Chưa duyệt</option>
-              <option value="ok" ${S.filters.review === "ok" ? "selected" : ""}>Đạt</option>
-              <option value="fix" ${S.filters.review === "fix" ? "selected" : ""}>Cần sửa</option>
+              ${markOptions(S.filters.review)}
             </select>
           </div>
           <select id="veh-sec" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo phân mục">
@@ -2158,6 +2144,28 @@ if (vLamp > 0.5 && uLamps > 0.01) {
     },
     reloadManifest: () => reloadAll(),
     getManifest: () => S.manifest,
+    filterMark: (m) => { S.filters.review = m; if (S.active && S.manifest) renderShell(); },
+    /** What can be tried on the vehicle that is shown: [{id, label, on, set(on)}]. */
+    tryouts: () => {
+      const r = S.rig, out = [];
+      if (!r) return out;
+      const flip = (id, label, list) => list.length && out.push({ id, label, on: list.every((j) => j.target > 0.5), set: (v) => { for (const j of list) j.target = v ? 1 : 0; } });
+      flip("door", "Mở cửa", r.doors);
+      flip("trunk", "Mở cốp", r.trunks);
+      for (const j of r.specials) flip(j.key, j.label, [j]);
+      if (r.kickstand) out.push({ id: "stand", label: "Dựng chân chống", on: r.kickTarget > 0.5, set: (v) => { r.kickTarget = v ? 1 : 0; } });
+      if (r.wheels.length) out.push({ id: "spin", label: "Quay bánh", on: r.wheelsSpinning, set: (v) => { r.wheelsSpinning = v; } });
+      if (r.steer || r.steering) out.push({ id: "steer", label: "Bẻ lái", on: !!r.steerTarget, set: (v) => { r.steerTarget = v ? 0.5 : 0; } });
+      if (Object.keys(r.seats).length) out.push({ id: "seat", label: "Có người ngồi", on: S.seatMode !== "none", set: (v) => { S.seatMode = v ? "driver" : "none"; return applySeatedCharacters(); } });
+      if (S.vehRoot?.userData.pieces) out.push({ id: "strike", label: "Đâm cho vỡ", once: true, set: async (v) => {
+        if (!v) return;
+        const seq = S.selectSeq, { scene } = await loadVehicleGlbEntry({ id: S.selectedId, file: `../${S.vehRoot.userData.pieces}` });
+        if (seq !== S.selectSeq) return;
+        scene.traverse((n) => { if (n.isMesh) n.material = vehBodyMat; });
+        viewer.strikeInto(scene);
+      } });
+      return out;
+    },
     getState: () => ({ selectedId: S.selectedId, count: S.vehicles.length, filtered: S.filtered.length }),
   };
 }

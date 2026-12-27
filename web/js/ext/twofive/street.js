@@ -53,12 +53,12 @@ export async function openStreet(app, { layer, sc, x, y, onState, pitch0 = START
   const ro = new ResizeObserver(fit); ro.observe(el);
   // --- the clock and the weather of the map (its time, incl. a fixed hour for screenshots) -----------------------------
   const now = () => app.daynight?.now?.() ?? Date.now();
-  const setDay = () => { world.setDay(vnHour(now())); world.renderer.setClearColor(world.scene.background); };
+  const setDay = () => { world.setDay(vnHour(now()), now()); world.renderer.setClearColor(world.scene.background); };
   setDay();
   loadClockDocs({ base: new URL("data/", document.baseURI).href }).then((docs) => {
     if (closed || !C.origin) return;
     const wx = freshWeather(worldAt(now(), C.origin, docs).weather);
-    world.setWeather({ rain: wx ? rainLevel(wx.mm) : 0, cloud: wx?.cloud ?? 0 });
+    world.setWeather({ rain: wx ? rainLevel(wx.mm) : 0, cloud: wx?.cloud });
   }).catch(() => {});
   const dayT = setInterval(setDay, 60e3);
   // the same traffic the map showed (app.streets' shared sim for this square)

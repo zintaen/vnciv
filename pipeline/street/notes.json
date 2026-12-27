@@ -1,0 +1,18 @@
+{
+ "about": "What earlier work on an area left for whoever goes on with it. Photos, reconstructions and work folders are not here: `measure` makes them again. a = metres along the way as measured, o = metres to its left. Only what the street itself shows: no reason why an area is chosen, no house singled out, nobody named.",
+ "areas": {
+  "hcm-68-78": [
+   {"street": "duong-so-25", "date": "2026-12-25",
+    "done": "all kinds measured, two readings merged, second reader agrees in 31 of 33 questions (reread.json); the file is web/data/game/measured/hcm-68-78/duong-so-25.json",
+    "next": "colours: 15 photos still need their road by eye (known_eye.json, BUILD.md step 5d), and the walls were written by eye, so already freed of shade: read them again from the pixels (the median of the wall, as auto_fronts.py does), then a new second reading, because the fronts change; claim; compare the built street with the data (BUILD.md step 6b); slope at both ends against the neighbouring streets once those are measured; a lane on the left at 61 to 64 m is in the photos and not in OpenStreetMap"}
+  ],
+  "hcm-68-77": [
+   {"street": "duong-2a-2 (way in from Đường số 2) and duong-2a (the crossbar of the T at its end)", "date": "2026-12-25",
+    "done": "from 32 round photos of 2023-11-26 (the only day; nobody drove into the arms): the way in is 25 m from the edge of Đường số 2, or 28 m from its middle, carriageway 6.2 m wide, slab joint in the middle; crossbar of the T 6.8 m wide; right-hand arm ends 28.5 m from the middle of the way in, left-hand arm about 45 m (3 m doubt). Houses of OpenStreetMap fit the photos. OpenStreetMap draws the T 4 to 5 m too far out and Đường số 2 about 3 m to one side here. The machine steps up to `side` ran without a stop; its kerb finder is wrong on the right-hand side here (8.4 m instead of 5.3), read kerbs from `street look ... ground`",
+    "next": "measure duong-2a-2; `measure` stops at duong-2a (no camera stood in it), so the crossbar is read from the pictures of duong-2a-2: `street look ... ground` also reaches past the end of the axis. Measure Đường số 2 as well, then write axis and width of both into `lines` of pipeline/osm_fixes.json; then fronts of the way in (both sides are seen well), trees, second reader. In both arms small boards and numbers beyond about 15 m cannot be read, one side of each is hidden by plants or a parked car: `not visible` with this reason, the rest inferred from the map"},
+   {"street": "duong-so-4", "date": "2026-12-25",
+    "done": "machine steps up to `bays` ran without a stop (reconstruction from round photos holds)",
+    "next": "everything by eye"}
+  ]
+ }
+}

@@ -123,7 +123,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 32456 kB)
+## Assets (mirrors kit.json; total 30049 kB)
 
 
 ### `animals` — animals.glb.gz, 401.1 kB (5 assets)
@@ -184,7 +184,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `boat_do_ngang` | 2.7×2.4×11.1 | 2380 | A | đò ngang: a 9 m wooden river-crossing ferry boat with a plank deck, three motorbikes and their riders standing by them, a long-tail engine at the stern; paint A = hull |
 | `boat_xuong` | 1.2×0.8×4.5 | 18000 | — | xuồng ba lá at the floating market: a 4.5 m rowboat, a woman in a nón lá standing at the stern rowing with crossed oars, fruit in the bottom; paint A = her shirt |
 
-### `cover` — cover.glb.gz, 42.2 kB (8 assets)
+### `cover` — cover.glb.gz, 49.6 kB (8 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -192,12 +192,12 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `cover_rice_young` | 2.0×0.4×2.0 | 400 | — | lúa (young): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.36 m tall; rows along x, tiles edge to edge |
 | `cover_rice_green` | 2.2×0.9×2.2 | 400 | — | lúa (green): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.85 m tall; rows along x, tiles edge to edge |
 | `cover_rice_ripe` | 2.2×1.0×2.3 | 400 | — | lúa (ripe): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.95 m tall; rows along x, tiles edge to edge |
-| `cover_rice_stubble` | 2.0×0.2×2.0 | 400 | — | lúa (stubble): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.15 m tall; rows along x, tiles edge to edge |
 | `cover_grass_tuft` | 0.5×0.4×0.5 | 12 | — | cỏ: a tuft of fine grass blades ~0.35 m tall, ~0.5 m across |
 | `cover_weed_clump` | 0.5×0.3×0.5 | 16 | — | cỏ dại lá rộng: a low F_broadleaf weed F_clump ~0.3 m tall, ~0.5 m across |
 | `cover_reed_clump` | 0.9×1.4×1.0 | 18 | — | lau sậy / cói: a reed and sedge F_clump at a wet edge ~1.3 m tall with plumes, ~0.8 m across |
+| `cover_rice_stubble` | 2.0×0.2×2.2 | 632 | — | lúa (stubble): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.15 m tall; rows along x, tiles edge to edge |
 
-### `culture-home` — culture-home.glb.gz, 528.0 kB (7 assets)
+### `culture-home` — culture-home.glb.gz, 200.6 kB (7 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -207,7 +207,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `cau_doi` | 1.2×1.6×0.0 | 184 | — | câu đối: a pair of vertical lacquered red boards with gilt borders, 1.6 x 0.26 m, hung 0.9 m apart either side of an altar or a door (blank: the kit carries no characters); origin on the floor between them, boards facing +z, against a wall at z = 0 |
 | `ban_tho` | 2.1×2.6×0.7 | 2302 | — | bàn thờ gia tiên: a carved dark wood altar 1.53 x 0.61 m (a Lỗ Ban size), its top at 1.27 m on a stepped base, with a bronze incense bowl (bát hương), two candlesticks, a five-fruit tray (mâm ngũ quả), vases of flowers, cups and a framed board behind (blank), a blank câu đối pair either side; faces +z, back at z = -0.31 |
 | `co` | 1.3×4.0×0.1 | 220 | — | cờ đỏ sao vàng on a 4 m pole (household / street flag): a 1.2 x 0.8 m red field (width 2/3 of the length) with a centred yellow five-pointed star whose points lie 1/5 of the length from its centre, slightly waved; origin at the pole foot, the flag flying toward +x |
-| `cay_quat` | 1.0×1.4×1.0 | 18000 | — | cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit and a few red envelopes (blank) on the branches |
+| `cay_quat` | 1.0×1.5×1.1 | 11052 | — | cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit and a few red envelopes (blank) on the branches |
 
 ### `culture-rail` — culture-rail.glb.gz, 63.5 kB (2 assets)
 
@@ -251,11 +251,11 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_caurong` | 695.9×57.3×61.7 | 33102 | — | Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea |
 
-### `lma-dn-causonghan` — lma-dn-causonghan.glb.gz, 205.5 kB (1 assets)
+### `lma-dn-causonghan` — lma-dn-causonghan.glb.gz, 143.0 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_causonghan` | 483.8×45.3×79.5 | 12134 | — | Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans |
+| `lma_causonghan` | 482.9×45.3×79.5 | 11990 | — | Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans |
 
 ### `lma-hcm-baotang_mythuat` — lma-hcm-baotang_mythuat.glb.gz, 623.3 kB (1 assets)
 
@@ -263,79 +263,79 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_baotang_mythuat` | 100.4×16.4×114.0 | 35080 | — | Fine Arts Museum: yellow colonial mansions with white trim and red tiled roofs, from the OSM parts |
 
-### `lma-hcm-baotang_tp` — lma-hcm-baotang_tp.glb.gz, 538.0 kB (1 assets)
+### `lma-hcm-baotang_tp` — lma-hcm-baotang_tp.glb.gz, 385.4 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_baotang_tp` | 77.4×26.2×79.5 | 30940 | — | Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre |
+| `lma_baotang_tp` | 77.4×26.2×79.5 | 30910 | — | Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre |
 
-### `lma-hcm-benthanh` — lma-hcm-benthanh.glb.gz, 544.6 kB (1 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_benthanh` | 158.7×31.6×174.3 | 30864 | — | Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs |
-
-### `lma-hcm-bitexco` — lma-hcm-bitexco.glb.gz, 60.8 kB (1 assets)
+### `lma-hcm-benthanh` — lma-hcm-benthanh.glb.gz, 367.8 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_bitexco` | 77.0×269.0×86.0 | 6464 | — | Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad |
+| `lma_benthanh` | 158.7×31.6×174.3 | 30842 | — | Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs |
 
-### `lma-hcm-buudien` — lma-hcm-buudien.glb.gz, 396.0 kB (1 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_buudien` | 92.6×18.5×91.5 | 24096 | — | Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall |
-
-### `lma-hcm-conrua` — lma-hcm-conrua.glb.gz, 42.9 kB (1 assets)
+### `lma-hcm-bitexco` — lma-hcm-bitexco.glb.gz, 66.2 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_conrua` | 53.2×21.7×53.2 | 2110 | — | Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake |
+| `lma_bitexco` | 77.2×269.0×82.7 | 8788 | — | Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad |
 
-### `lma-hcm-dinhdoclap` — lma-hcm-dinhdoclap.glb.gz, 115.6 kB (1 assets)
+### `lma-hcm-buudien` — lma-hcm-buudien.glb.gz, 271.5 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_buudien` | 92.6×18.5×91.5 | 24076 | — | Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall |
+
+### `lma-hcm-conrua` — lma-hcm-conrua.glb.gz, 33.4 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_conrua` | 53.2×21.7×53.2 | 2142 | — | Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake |
+
+### `lma-hcm-dinhdoclap` — lma-hcm-dinhdoclap.glb.gz, 101.9 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_dinhdoclap` | 100.6×34.0×101.7 | 10348 | — | Independence Palace: stone bamboo-node screens, slab floors, roof terrace |
 
-### `lma-hcm-ducba` — lma-hcm-ducba.glb.gz, 674.4 kB (1 assets)
+### `lma-hcm-ducba` — lma-hcm-ducba.glb.gz, 436.0 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_ducba` | 85.8×60.5×82.6 | 35580 | — | Notre-Dame Saigon: twin brick towers with grey spires and crosses, rose window, gable clock, nave, transept, apse |
+| `lma_ducba` | 85.8×60.5×82.6 | 35555 | — | Notre-Dame Saigon: twin brick towers with grey spires and crosses, rose window, gable clock, nave, transept, apse |
 
-### `lma-hcm-nhahat` — lma-hcm-nhahat.glb.gz, 356.6 kB (1 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_nhahat` | 76.9×24.1×78.9 | 22244 | — | Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house |
-
-### `lma-hcm-ubnd` — lma-hcm-ubnd.glb.gz, 374.8 kB (1 assets)
+### `lma-hcm-nhahat` — lma-hcm-nhahat.glb.gz, 250.8 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_ubnd` | 149.8×36.0×172.3 | 23774 | — | Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions |
+| `lma_nhahat` | 76.9×24.1×78.9 | 22297 | — | Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house |
 
-### `lma-hn-bacbophu` — lma-hn-bacbophu.glb.gz, 293.8 kB (1 assets)
+### `lma-hcm-ubnd` — lma-hcm-ubnd.glb.gz, 269.1 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_ubnd` | 149.8×36.0×172.3 | 23695 | — | Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions |
+
+### `lma-hn-bacbophu` — lma-hn-bacbophu.glb.gz, 205.0 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_bacbophu` | 40.3×20.8×53.7 | 16479 | — | Tonkin Palace: long yellow facade on Ngô Quyền, green windows, pediment, mansard, balustraded parapet, glazed marquise |
 
-### `lma-hn-baotangcachmang` — lma-hn-baotangcachmang.glb.gz, 677.3 kB (1 assets)
+### `lma-hn-baotangcachmang` — lma-hn-baotangcachmang.glb.gz, 399.4 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_baotangcachmang` | 96.7×21.4×107.1 | 39300 | — | Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance |
 
-### `lma-hn-baotanglichsu` — lma-hn-baotanglichsu.glb.gz, 211.1 kB (1 assets)
+### `lma-hn-baotanglichsu` — lma-hn-baotanglichsu.glb.gz, 177.9 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_baotanglichsu` | 81.2×29.0×136.3 | 15548 | — | National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets |
 
-### `lma-hn-baotangphunu` — lma-hn-baotangphunu.glb.gz, 53.9 kB (1 assets)
+### `lma-hn-baotangphunu` — lma-hn-baotangphunu.glb.gz, 48.3 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -347,37 +347,37 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_cotco_hn` | 47.4×41.8×47.4 | 17956 | — | Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag |
 
-### `lma-hn-dongxuan` — lma-hn-dongxuan.glb.gz, 68.7 kB (1 assets)
+### `lma-hn-dongxuan` — lma-hn-dongxuan.glb.gz, 54.1 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_dongxuan` | 179.7×18.1×141.0 | 4720 | — | Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign |
 
-### `lma-hn-hoalo` — lma-hn-hoalo.glb.gz, 70.0 kB (1 assets)
+### `lma-hn-hoalo` — lma-hn-hoalo.glb.gz, 56.1 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_hoalo` | 61.3×8.7×115.3 | 4430 | — | Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind |
+| `lma_hoalo` | 61.4×8.7×115.3 | 4430 | — | Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind |
 
-### `lma-hn-longbien` — lma-hn-longbien.glb.gz, 131.0 kB (1 assets)
+### `lma-hn-longbien` — lma-hn-longbien.glb.gz, 97.5 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_longbien` | 662.0×22.7×290.1 | 8794 | — | Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene) |
 
-### `lma-hn-ngocson` — lma-hn-ngocson.glb.gz, 396.2 kB (1 assets)
+### `lma-hn-ngocson` — lma-hn-ngocson.glb.gz, 281.1 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_ngocson` | 44.0×13.8×57.5 | 28560 | — | Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet |
 
-### `lma-hn-nhahatlon` — lma-hn-nhahatlon.glb.gz, 511.3 kB (1 assets)
+### `lma-hn-nhahatlon` — lma-hn-nhahatlon.glb.gz, 352.3 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_nhahatlon` | 94.1×34.4×61.4 | 28853 | — | Hanoi Opera House: domed front pavilions, giant Ionic columns, balustrades, pediment, slate mansards, stage-house gable |
 
-### `lma-hn-nhathocuabac` — lma-hn-nhathocuabac.glb.gz, 388.1 kB (1 assets)
+### `lma-hn-nhathocuabac` — lma-hn-nhathocuabac.glb.gz, 320.9 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -389,19 +389,19 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_nhathohamlong` | 37.1×19.1×53.3 | 8572 | — | Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary |
 
-### `lma-hn-nhatholon` — lma-hn-nhatholon.glb.gz, 706.7 kB (1 assets)
+### `lma-hn-nhatholon` — lma-hn-nhatholon.glb.gz, 461.7 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_nhatholon` | 70.8×32.9×51.2 | 37840 | — | St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross |
 
-### `lma-hn-oquanchuong` — lma-hn-oquanchuong.glb.gz, 85.4 kB (1 assets)
+### `lma-hn-oquanchuong` — lma-hn-oquanchuong.glb.gz, 65.6 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_oquanchuong` | 12.0×11.6×19.6 | 4596 | — | Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch |
 
-### `lma-hn-quansu` — lma-hn-quansu.glb.gz, 207.2 kB (1 assets)
+### `lma-hn-quansu` — lma-hn-quansu.glb.gz, 158.4 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -413,7 +413,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_thapbut` | 45.1×12.3×25.1 | 4156 | — | Pen Tower: five-tier stone tower with a brush tip on its rock mound |
 
-### `lma-hn-thaprua` — lma-hn-thaprua.glb.gz, 129.4 kB (1 assets)
+### `lma-hn-thaprua` — lma-hn-thaprua.glb.gz, 104.6 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -431,25 +431,25 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_cauvang` | 97.4×25.1×79.0 | 37616 | — | Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands |
 
-### `lma-vn-cairang` — lma-vn-cairang.glb.gz, 134.7 kB (1 assets)
+### `lma-vn-cairang` — lma-vn-cairang.glb.gz, 94.5 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_chocairang` | 24.7×7.2×28.2 | 9834 | — | Cái Răng Floating Market: Mekong wooden merchant ghe fleet with bamboo sào bẹo produce poles & floating pier |
+| `lma_chocairang` | 24.7×6.8×28.2 | 9834 | — | Cái Răng Floating Market: Mekong wooden merchant ghe fleet with bamboo sào bẹo produce poles & floating pier |
 
-### `lma-vn-cantho` — lma-vn-cantho.glb.gz, 179.1 kB (1 assets)
+### `lma-vn-cantho` — lma-vn-cantho.glb.gz, 124.0 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_caucantho` | 788.6×181.8×649.4 | 9708 | — | Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 144 fan stays |
 
-### `lma-vn-dalat` — lma-vn-dalat.glb.gz, 24.8 kB (1 assets)
+### `lma-vn-dalat` — lma-vn-dalat.glb.gz, 20.5 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_gadalat` | 32.1×16.1×39.9 | 1196 | — | Ga Đà Lạt: 3-peaked Langbiang Art-Deco station hall, giant gable clock, arched stained glass & moss tiles |
 
-### `lma-vn-denhung` — lma-vn-denhung.glb.gz, 27.3 kB (1 assets)
+### `lma-vn-denhung` — lma-vn-denhung.glb.gz, 21.9 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -473,17 +473,17 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_nhahathp` | 28.7×21.2×48.7 | 1316 | — | Haiphong Opera House: Beaux-Arts neoclassical portico, 4-column pediment, balcony grilles & mansard roofs |
 
-### `lma-vn-hanoi-lang_hcm` — lma-vn-hanoi-lang_hcm.glb.gz, 25.9 kB (1 assets)
+### `lma-vn-hanoi-lang_hcm` — lma-vn-hanoi-lang_hcm.glb.gz, 19.6 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_lang_hcm` | 58.1×21.6×187.3 | 1904 | — | Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands |
+| `lma_lang_hcm` | 58.1×21.6×187.4 | 1904 | — | Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands |
 
-### `lma-vn-hanoi-motcot` — lma-vn-hanoi-motcot.glb.gz, 76.1 kB (1 assets)
+### `lma-vn-hanoi-motcot` — lma-vn-hanoi-motcot.glb.gz, 62.6 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_motcot` | 22.7×10.3×22.7 | 5592 | — | One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond |
+| `lma_motcot` | 22.8×10.3×22.8 | 5592 | — | One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond |
 
 ### `lma-vn-hoian` — lma-vn-hoian.glb.gz, 135.1 kB (1 assets)
 
@@ -497,13 +497,13 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_kydai` | 85.8×55.2×75.0 | 7264 | — | Kỳ Đài, Huế: three stepped brick terraces, watch huts, 37 m flagpole and flag |
 
-### `lma-vn-hue-ngomon` — lma-vn-hue-ngomon.glb.gz, 365.9 kB (1 assets)
+### `lma-vn-hue-ngomon` — lma-vn-hue-ngomon.glb.gz, 266.0 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_ngomon` | 77.8×16.9×73.3 | 26792 | — | Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs |
 
-### `lma-vn-hue-thienmu` — lma-vn-hue-thienmu.glb.gz, 553.4 kB (1 assets)
+### `lma-vn-hue-thienmu` — lma-vn-hue-thienmu.glb.gz, 372.0 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -527,25 +527,25 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_lungcu` | 17.0×35.6×18.0 | 1664 | — | Lũng Cú Flag Tower: 20.25 m octagonal stone tower with 8 bronze drum reliefs + 12.9 m flagstaff & 54 m² flag |
 
-### `lma-vn-myson` — lma-vn-myson.glb.gz, 98.8 kB (1 assets)
+### `lma-vn-myson` — lma-vn-myson.glb.gz, 82.8 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_myson` | 192.4×12.2×131.4 | 7078 | — | My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound |
 
-### `lma-vn-nhatrang` — lma-vn-nhatrang.glb.gz, 164.2 kB (1 assets)
+### `lma-vn-nhatrang` — lma-vn-nhatrang.glb.gz, 131.1 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_ponagar` | 86.5×26.0×51.5 | 13064 | — | Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below |
 
-### `lma-vn-sapa` — lma-vn-sapa.glb.gz, 21.3 kB (1 assets)
+### `lma-vn-sapa` — lma-vn-sapa.glb.gz, 17.3 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_nhathosapa` | 36.3×22.1×33.7 | 916 | — | Sa Pa Stone Church (1926): dressed ashlar stone Gothic nave, 20 m bell tower, pointed lancets & moss roof |
 
-### `lma-vn-soctrang` — lma-vn-soctrang.glb.gz, 50.8 kB (1 assets)
+### `lma-vn-soctrang` — lma-vn-soctrang.glb.gz, 38.5 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -563,11 +563,11 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_trangan` | 79.5×15.7×80.2 | 2406 | — | Tràng An Boat Wharf Terminal: OSM way/474685617 winged hall, Tam Quan gatehouse, sampan lagoon & karst crags |
 
-### `lma-vn-vanmieu` — lma-vn-vanmieu.glb.gz, 629.7 kB (1 assets)
+### `lma-vn-vanmieu` — lma-vn-vanmieu.glb.gz, 442.7 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_vanmieu` | 180.4×15.5×330.6 | 38732 | — | Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls |
+| `lma_vanmieu` | 180.4×15.5×330.6 | 38792 | — | Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls |
 
 ### `midrise` — midrise.glb.gz, 56.2 kB (12 assets)
 
@@ -586,23 +586,20 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `co_floor` | 4.0×4.2×0.8 | 456 | A | colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade |
 | `co_cornice` | 4.0×1.3×0.6 | 796 | A | colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade |
 
-### `nature` — nature.glb.gz, 1956.4 kB (55 assets)
+### `nature` — nature.glb.gz, 1987.9 kB (55 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `mangrove_clump` | 4.8×4.8×4.6 | 682 | — | đước/mắm clump: glossy dark evergreen crowns on arching stilt prop roots over tidal mud, ~4.5 m |
 | `tea_bush_row` | 1.7×1.2×6.6 | 780 | — | hàng chè (Camellia sinensis): a 6.4 m row of tea pruned to a flat plucking table ~0.85 m high and 1 m wide, on a low earth ridge |
 | `coffee_shrub` | 2.7×2.6×2.8 | 572 | A | cà phê vối (Coffea canephora): a multi-stem glossy dark-green shrub pruned to ~2.4 m, cherry clusters along the branches; paint A = the cherries (red ripe, white blossom) |
-| `rubber_tree_row` | 14.3×15.6×5.3 | 2648 | — | cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m |
 | `rice_paddy_patch_flooded` | 4.4×0.4×4.4 | 324 | — | ruộng lúa, stage flooded: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (flooded) |
 | `rice_paddy_patch_young` | 4.4×0.6×4.4 | 280 | — | ruộng lúa, stage young: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (young) |
 | `rice_paddy_patch_green` | 4.4×1.1×4.4 | 280 | — | ruộng lúa, stage green: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (green) |
 | `rice_paddy_patch_ripe` | 4.4×1.2×4.4 | 280 | — | ruộng lúa, stage ripe: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (ripe) |
-| `rice_paddy_patch_stubble` | 4.4×0.4×4.4 | 280 | — | ruộng lúa, stage stubble: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (stubble) |
 | `banyan_landmark` | 12.3×12.4×12.0 | 2360 | — | cây đa: a huge banyan (Ficus benghalensis) with a buttressed trunk, a skirt of aerial roots and a wide dark crown, ~12 m tall, 11 m across |
 | `blossom_tree` | 5.3×6.6×5.4 | 1088 | A | hoa: spreading flowering tree (đào, mai, phượng, bằng lăng…) with gnarled branches & dense blossom; ~6 m; paint A = blossom |
 | `banana_plant` | 5.7×3.7×5.3 | 478 | — | chuối (Musa): a F_clump of a fruiting pseudostem ~3 m with 7 broad torn leaves to 2.5 m and a hanging bunch, plus a sucker; ~4.5 m |
-| `sugarcane_clump` | 2.7×3.9×3.0 | 996 | — | mía (Saccharum): dense clump of jointed green-gold canes with arching leaf blades & silvery plumes, ~3.6 m |
 | `pagoda_gate_hall` | 11.6×7.4×9.7 | 8492 | — | chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m |
 | `pagoda_small` | 6.1×5.0×5.0 | 3456 | — | a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m |
 | `khmer_vihara` | 9.4×9.1×7.0 | 6488 | — | chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m |
@@ -645,6 +642,9 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `sign_street` | 0.9×2.8×0.3 | 196 | — | biển tên đường: QCVN 41 I.4xx 0.90 x 0.30 m blue street-name plate on sleek corner post |
 | `sign_ql` | 0.7×2.9×0.3 | 532 | — | biển số hiệu quốc lộ (QL): blue shield with white rim on striped post, ~2.9 m |
 | `sign_post_plate` | 1.1×2.7×0.2 | 172 | — | a long urban street-name board 1.0 x 0.34 m on double post, plates.face = text slot |
+| `rice_paddy_patch_stubble` | 4.4×0.4×4.4 | 2120 | — | ruộng lúa, stage stubble: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (stubble) |
+| `sugarcane_clump` | 2.7×3.9×3.0 | 970 | — | mía (Saccharum): dense clump of jointed green-gold canes with arching leaf blades & silvery plumes, ~3.6 m |
+| `rubber_tree_row` | 14.3×15.6×5.3 | 2544 | — | cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m |
 
 ### `nhaong` — nhaong.glb.gz, 90.6 kB (8 assets)
 
@@ -659,20 +659,20 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `no_roof_ngoi` | 4.5×1.8×4.7 | 140 | A | clay-tile gable roof, ridge along x (4 × 4 m); paint A = gable walls |
 | `no_roof_terrace` | 4.0×2.7×4.0 | 1338 | A | roof terrace 4 × 4 m: parapet, pergola and potted plants; paint A = walls |
 
-### `people` — people.glb.gz, 271.9 kB (8 assets)
+### `people` — people.glb.gz, 271.8 kB (8 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `walker_base` | 0.6×1.7×0.9 | 2299 | A | paint A = top, paint B = trousers |
 | `walker_nonla` | 0.6×1.7×0.9 | 2298 | A | nón lá; paint A = top, paint B = trousers |
-| `walker_aodai` | 0.5×1.6×1.0 | 2297 | A | áo dài with front/back panels; paint A = the dress; white trousers |
+| `walker_aodai` | 0.5×1.6×0.9 | 2298 | A | áo dài with front/back panels; paint A = the dress; white trousers |
 | `walker_aobaba` | 0.5×1.6×0.8 | 2297 | A | áo bà ba and a khăn rằn scarf; paint A = top, paint B = trousers |
 | `walker_school` | 0.4×1.2×0.6 | 1800 | — | school uniform: white shirt, navy trousers, red scarf, a backpack (paint A) |
 | `walker_office` | 0.6×1.7×0.9 | 2299 | A | office: paint A = shirt, paint B = trousers; a tie and a briefcase |
 | `walker_hivis` | 0.6×1.6×0.9 | 2300 | A | worker: hi-vis vest, hard hat; paint A = shirt, paint B = trousers |
 | `walker_elderly` | 0.5×1.5×0.7 | 1850 | A | elderly, stooped with a cane; paint A = top, paint B = trousers |
 
-### `people2` — people2.glb.gz, 1299.6 kB (38 assets)
+### `people2` — people2.glb.gz, 1300.6 kB (38 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -683,10 +683,10 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `walker_heavy` | 0.7×1.7×1.1 | 2299 | A | người to béo: stocky man in a polo shirt; paint A = polo, paint B = trousers |
 | `walker_mother_baby` | 0.5×1.6×0.5 | 3797 | A | mẹ bế con: woman carrying a baby on her hip; paint A = her top, paint B = trousers |
 | `walker_pyjama` | 0.5×1.6×0.8 | 2298 | A | bộ đồ bộ: woman in a matching flowered pyjama-style set, flip-flops; paint A = the set, paint B = the flower print |
-| `walker_sunjacket` | 0.6×1.6×0.6 | 2299 | A | áo chống nắng: long hooded sun jacket to the knees, face mask, bucket hat; paint A = jacket, paint B = trousers |
+| `walker_sunjacket` | 0.6×1.6×0.5 | 2298 | A | áo chống nắng: long hooded sun jacket to the knees, face mask, bucket hat; paint A = jacket, paint B = trousers |
 | `walker_shorts` | 0.6×1.7×0.9 | 2298 | A | đàn ông quần đùi: man in a T-shirt, shorts and flip-flops; paint A = T-shirt, paint B = shorts |
 | `walker_sporty` | 0.5×1.6×0.7 | 2298 | A | tập thể dục: morning exerciser in a tracksuit, white stripes and sneakers, arms swinging; paint A = jacket, paint B = trousers |
-| `walker_student_aodai` | 0.5×1.6×1.0 | 2298 | — | nữ sinh áo dài: schoolgirl in a white áo dài and nón lá holding books (Huế / central); paint A = the books |
+| `walker_student_aodai` | 0.5×1.6×0.9 | 2298 | — | nữ sinh áo dài: schoolgirl in a white áo dài and nón lá holding books (Huế / central); paint A = the books |
 | `walker_raincoat` | 0.6×1.6×0.9 | 2300 | A | áo mưa cánh dơi: bright 'bat-wing' plastic rain poncho with hood; paint A = the poncho, paint B = trousers |
 | `walker_umbrella` | 1.1×2.2×1.1 | 2515 | A+B | che ô: walker under an umbrella (≈1 m canopy); paint A = umbrella, paint B = clothes |
 | `walker_winter` | 0.6×1.7×0.9 | 2299 | A | áo phao mùa đông: northern-winter padded jacket, scarf and beanie; paint A = jacket, paint B = scarf and beanie |
@@ -698,22 +698,22 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `walker_vendor_basket` | 0.8×1.6×0.8 | 4838 | A | bán rong: woman vendor, nón lá, a flat mẹt basket of fruit on her hip; paint A = top, paint B = trousers |
 | `walker_porter` | 0.6×1.6×0.9 | 1799 | A | cửu vạn: market porter with a big sack on the shoulder, cap; paint A = top, paint B = trousers |
 | `walker_guard` | 0.6×1.7×0.9 | 2300 | A | bảo vệ: security guard, plain uniform shirt, belt and peaked cap, no insignia; paint A = shirt, paint B = trousers and cap |
-| `walker_monk` | 0.7×1.7×0.7 | 1800 | — | nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag |
-| `walker_monk_khmer` | 0.6×1.7×0.6 | 1800 | — | sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl |
+| `walker_monk` | 0.7×1.7×0.5 | 1800 | — | nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag |
+| `walker_monk_khmer` | 0.6×1.7×0.4 | 1799 | — | sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl |
 | `walker_construction` | 0.7×1.7×0.9 | 2557 | A | thợ hồ: construction worker, nón lá over a face scarf, gloves, a mortar bucket; paint A = top, paint B = trousers |
 | `walker_tourist` | 0.6×1.7×0.9 | 2611 | A+B | khách du lịch ba lô: backpacker, big trekking pack, sun hat, shorts; paint A = T-shirt, paint B = backpack |
-| `walker_school_ao_trang` | 0.6×1.6×1.0 | 2390 | A | nữ sinh áo trắng: high-school girl in a white áo dài and white trousers, school bag on the shoulder; paint A = the bag |
+| `walker_school_ao_trang` | 0.6×1.6×0.9 | 2390 | A | nữ sinh áo trắng: high-school girl in a white áo dài and white trousers, school bag on the shoulder; paint A = the bag |
 | `walker_school_boy` | 0.5×1.4×0.7 | 2300 | — | học sinh tiểu học: primary schoolboy, white shirt, blue trousers, red scarf, backpack; paint A = backpack |
 | `walker_buffalo_herder` | 0.5×1.4×1.4 | 2325 | A | trẻ chăn trâu: boy with a switch and nón lá who walks beside a buffalo; paint A = top, paint B = shorts |
-| `walker_hmong_f` | 0.6×1.6×0.7 | 1781 | — | H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring |
+| `walker_hmong_f` | 0.6×1.6×0.6 | 1789 | — | H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring |
 | `walker_hmong_m` | 0.6×1.6×0.9 | 1800 | — | H'Mông Đen man (Sa Pa): near-black indigo hemp jacket with an embroidered collar and silver buttons, loose trousers |
-| `walker_dao_f` | 0.6×1.6×0.5 | 1785 | — | Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin |
+| `walker_dao_f` | 0.6×1.5×0.5 | 1788 | — | Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin |
 | `walker_dao_m` | 0.6×1.6×0.9 | 1799 | — | Dao Đỏ man: wound black-indigo head cloth, short indigo jacket with a red strip on the left and silver buttons, dark trousers |
-| `walker_thai_f` | 0.6×1.6×0.7 | 1790 | — | Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends |
-| `walker_tay_f` | 0.6×1.6×0.5 | 1800 | — | Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace |
-| `walker_ede_f` | 0.6×1.6×0.7 | 2287 | — | Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel |
+| `walker_thai_f` | 0.6×1.6×0.5 | 1794 | — | Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends |
+| `walker_tay_f` | 0.6×1.6×0.4 | 1799 | — | Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace |
+| `walker_ede_f` | 0.6×1.6×0.5 | 2294 | — | Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel |
 | `walker_giarai_f` | 0.5×1.7×0.4 | 772 | — | Gia Rai woman: indigo wrapped skirt with a patterned hem border and tasselled waistband, fitted blouse with one embroidered sleeve |
-| `walker_cham_f` | 0.6×1.6×0.6 | 1783 | A | Chăm woman: long closed áo dài (paint A) over a dark skirt, headscarf; paint A = the dress |
+| `walker_cham_f` | 0.6×1.6×0.5 | 1776 | A | Chăm woman: long closed áo dài (paint A) over a dark skirt, headscarf; paint A = the dress |
 
 ### `props` — props.glb.gz, 259.8 kB (17 assets)
 
@@ -737,7 +737,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `antenna_tv` | 1.1×3.0×1.4 | 204 | — | a galvanized TV Yagi antenna on a clamped mast |
 | `antenna_dish` | 0.8×1.3×0.7 | 232 | — | a small parabolic satellite dish on a galvanized bracket with LNB horn |
 
-### `regional` — regional.glb.gz, 1401.3 kB (31 assets)
+### `regional` — regional.glb.gz, 1400.2 kB (31 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -768,16 +768,16 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `crop_dragonfruit` | 4.0×2.4×4.0 | 1500 | — | thanh long: 4 concrete posts 1.8 m with timber cap frames, ribbed cactus stems & pink fruit |
 | `crop_vegetables` | 4.2×0.6×3.8 | 180 | — | rau: three raised soil beds ~4.2 x 1 m with rows of leafy greens (3 shades) |
 | `crop_fields_gold` | 6.0×2.8×5.5 | 408 | — | lúa chín: four stepped terraces of ripe golden rice, ~6 x 5 m, with golden grain panicle cards |
-| `crop_pepper` | 4.8×3.9×1.6 | 776 | — | hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of glossy heart-shaped leaves, Tây Nguyên / Gia Lai |
 | `fx_fire_a` | 1.9×1.3×2.0 | 556 | — | lửa A: burning field, 5 curling flame tongues over glowing embers and a burnt patch, ~1.5 m |
 | `fx_fire_b` | 1.7×1.7×1.8 | 516 | — | lửa B: forest fire, one tall column of flame ~2 m with a bent tip and 4 small tongues around, embers and char |
 | `fx_fire_c` | 3.2×0.8×1.2 | 572 | — | lửa C: stubble/grass fire, a low line of 7 small flickering flames ~0.9 m over a long burnt strip with embers |
+| `crop_pepper` | 4.8×3.9×1.6 | 672 | — | hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of glossy heart-shaped leaves, Tây Nguyên / Gia Lai |
 
-### `service` — service.glb.gz, 1096.3 kB (6 assets)
+### `service` — service.glb.gz, 1024.7 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `svc_clinic` | 14.6×9.3×15.2 | 13264 | — | trạm y tế phường: a two-storey health station 12.4 x 8 m, mint-green walls, two hipped wings of red tile either side of a glazed upper gallery, a round pediment with the red cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a blank name board, a bay for the ambulance; origin at the front door, the street toward +z |
+| `svc_clinic` | 14.6×9.3×15.2 | 13264 | — | trạm y tế phường: a two-storey health station 12.4 x 8 m, mint-green walls, two hipped wings of red tile either side of a glazed upper gallery, a round pediment with a green cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a blank name board, a bay for the ambulance; origin at the front door, the street toward +z |
 | `svc_police` | 10.7×9.4×11.7 | 11436 | — | trụ sở công an phường: a two-storey cream-ochre ward police post 9 x 6.6 m, green louvred shutters, an iron balcony, a curved pediment with a round red badge, a walkable duty hall behind a wide door, a brick forecourt, gate pillars under a blank red board, a flagpole; origin at the front door, the street toward +z |
 | `svc_pho` | 7.3×13.1×10.2 | 14306 | — | quán phở: a 6 x 7 m tube-house phở shop, three storeys, the ground floor open to the street under a white panel fascia and a rolled-up green shutter, a white-tiled counter with stock pots and a glass case at the front, wooden tables and benches, two low tables with plastic stools on the pavement; origin in the middle of the open front, the street toward +z |
 | `svc_repair` | 5.9×4.8×8.2 | 11142 | — | tiệm sửa xe: a one-storey motorbike repair shop 5.6 x 5.8 m, stained cream walls with block quoins, a wide open front under a long sign board, pale green room with an oil rack, tool board, compressor with its yellow hose, tyres, a steel work stand, a washing bay with a pump; origin in the middle of the open front, the street toward +z |
@@ -833,34 +833,20 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `stall_tet_flowers` | 2.6×1.9×1.8 | 9450 | A+B | chợ hoa Tết: a stall of potted yellow chrysanthemums, kumquat trees hung with fruit, a peach-blossom branch in a tall pot, the seller beside them, ~2.4 m; paint A = pots, B = seller |
 | `stall_coffee` | 1.4×1.1×1.3 | 5838 | A+B | cà phê vỉa hè: a low table with glasses under dripping phin filters, condensed milk can, red tea jug, sidewalk chalkboard, three stools and a seated customer, ~1.4 m; paint A = table and stools, B = customer's shirt |
 
-### `trees` — trees.glb.gz, 158.1 kB (6 assets)
+### `trees` — trees.glb.gz, 165.0 kB (5 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `tree_bang` | 10.3×10.7×10.2 | 2692 | — | cây bàng (Terminalia catappa): buttressed trunk, whorled pagoda boughs with multi-order curved limbs and upturned twigs carrying layered large leaves; ~10 m street tree (the species reaches 10-25 m) |
-| `tree_sao` | 9.0×16.3×8.9 | 1308 | — | cây sao đen (Hopea odorata): tall straight dark trunk, a full rounded crown of medium glossy leaves; ~16 m street tree (the species reaches 30-45 m; Ashton 1982) |
-| `tree_dau` | 10.5×24.8×10.3 | 1414 | — | cây dầu rái (Dipterocarpus alatus): very tall straight pale bole, buttressed foot, small high crown of large leaves; ~25 m (Saigon street rows; emergents reach 30-50 m) |
-| `palm_coconut` | 9.6×10.1×9.5 | 1492 | — | dừa (Cocos nucifera): curved ringed trunk ~0.3 m across, 24 pinnate fronds 4-5 m long, two dead brown ones hanging, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m) |
 | `palm_royal` | 7.2×13.5×7.4 | 370 | — | cau vua (Roystonea regia): straight bulged grey trunk, smooth green crownshaft, 13 pinnate fronds, ~12 m |
-| `bamboo_clump` | 9.7×10.5×9.4 | 1402 | — | bụi tre (Bambusa blumeana, tre gai): a dense F_clump of 14 culms ~8-12 cm across arching outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m) |
+| `tree_bang` | 10.6×11.9×11.2 | 2792 | — | cây bàng (Terminalia catappa), a street's grown tree: storeys of level boughs from ~5.4 m, 1-2 m apart, with layered large leaves; ~11 m (the species reaches 15-25 m) |
+| `tree_bang_s3` | 7.5×9.8×7.6 | 1510 | — | cây bàng, third shape: young, three clear storeys; ~8 m |
+| `tree_bang_s2` | 12.5×15.4×12.2 | 2994 | — | cây bàng, second shape: old, wide storeys; ~14 m |
+| `bamboo_clump` | 9.7×10.4×9.4 | 1372 | — | bụi tre (Bambusa blumeana, tre gai): a dense F_clump of 14 culms ~8-12 cm across arching outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m) |
 
-### `trees2` — trees2.glb.gz, 510.6 kB (23 assets)
+### `trees2` — trees2.glb.gz, 434.3 kB (15 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `tree_phuong` | 15.5×10.0×17.0 | 1950 | A | phượng vĩ (Delonix regia): short trunk, spreading multi-order limbs, a flat umbrella crown of fine bipinnate leaves ~13 m across, ~9 m tall; paint A = crown (green most of the year, flame red May-Jul) |
-| `tree_sau` | 10.0×15.8×10.2 | 1388 | — | sấu (Dracontomelon duperreanum, Hà Nội street tree): straight dark trunk, a dense dark-green oval crown of pinnate leaves; ~15 m (to 25 m, Flora of China 11) |
-| `tree_me` | 14.4×13.4×14.9 | 1424 | — | me (Tamarindus indica): short crooked trunk, a broad dense dome of fine feathery light-green foliage; ~13 m (12-18 m, Orwa et al. 2009) |
-| `palm_areca` | 3.6×13.5×3.7 | 468 | — | cau (Areca catechu): very slender straight ringed grey trunk (~0.12 m across), smooth green crownshaft ~1 m, 9 arching fronds 1.6-2 m, an orange nut bunch below the shaft; ~12 m |
-| `tree_thong` | 8.2×25.2×8.8 | 1036 | — | thông ba lá (Pinus kesiya, Đà Lạt): tall reddish fissured bole, whorls of upturned branches with tufts of needles in threes; ~25 m (the species reaches 30-45 m) |
-| `tree_keo` | 5.1×16.2×5.8 | 796 | — | keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest) |
-| `tree_bach_dan` | 12.8×21.8×12.5 | 936 | — | bạch đàn (Eucalyptus camaldulensis): tall pale peeling trunk, multi-order limbs, sparse open grey-green drooping crown, ~22 m |
-| `tree_gao` | 13.2×19.6×13.6 | 2024 | A | gạo (Bombax ceiba, hoa gạo): tall buttressed grey trunk, whorls of horizontal branches, flower/leaf clusters along twigs, ~20 m; paint A = clusters (red Feb-Apr, green rest of year) |
-| `tree_su` | 7.0×5.8×6.7 | 658 | A | sứ / đại (Plumeria rubra): thick forked grey candelabra branches, glossy leaf rosettes at the tips with blossom clusters, ~5 m; paint A = flowers (white default; pink, red) |
-| `tree_bang_lang` | 8.4×11.3×8.8 | 1268 | A | bằng lăng (Lagerstroemia speciosa): mottled trunk, rounded green crown with upright flower panicles, ~11 m; paint A = panicles (purple May-Jul, green otherwise) |
-| `tree_ban` | 7.5×8.2×7.9 | 1236 | A | hoa ban (Bauhinia variegata, Tây Bắc): low spreading tree, sparse leaves, crown covered in blossom, ~8 m; paint A = blossom (white default Feb-Mar, pink-purple variety) |
-| `tree_tram` | 4.0×14.0×4.8 | 636 | — | tràm (Melaleuca cajuputi, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m |
-| `tree_dipterocarp` | 12.5×14.7×12.7 | 896 | A | cây dầu/ cẩm liên rừng khộp (Đắk Lắk dry dipterocarp): crooked dark trunk, sparse clusters of big leaves, ~14 m; paint A = leaves (green May-Nov, rust-brown in the dry season) |
 | `tree_evergreen_tall` | 19.6×37.1×19.8 | 1484 | — | rainforest emergent (dầu rái/ sao, Cát Tiên): buttress roots, clean pale bole, broad cauliflower crown ~16 m wide above the canopy, ~38 m |
 | `karst_tower` | 28.3×57.1×31.2 | 856 | — | núi đá vôi (Hạ Long / Tràng An / Hà Giang): a steep fluted grey limestone tower with a dark notch at its foot and scrub on ledges and top, ~55 m tall, ~28 m across |
 | `karst_cluster` | 48.6×72.1×49.2 | 1768 | — | cụm núi đá vôi: three limestone towers 70, 48 and 35 m, ~70 m across (Hạ Long bay islets / Tràng An) |
@@ -871,17 +857,80 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `lotus_pond` | 10.2×1.5×8.2 | 6470 | — | đầm sen: a 10 x 8 m lotus pond, cupped hydrophobic pads on slender stalks, layered pink lotus blossoms with golden seed receptacles & buds (May-Aug) |
 | `water_hyacinth` | 3.9×0.7×2.8 | 1092 | — | lục bình (Eichhornia crassipes): floating raft of glossy rosettes with bulbous petioles & lavender flower spikes |
 | `lagoon_stakes` | 11.6×5.0×27.7 | 452 | — | đầm phá Tam Giang: rows of bamboo stakes (~2.5 m above water) holding fish-weir nets in a V (nò sáo), with a small stilt watch hut; origin at the water surface |
+| `tree_keo` | 5.1×16.2×5.8 | 796 | — | keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest) |
+| `tree_bach_dan` | 12.8×21.8×12.5 | 936 | — | bạch đàn (Eucalyptus camaldulensis): tall pale peeling trunk, multi-order limbs, sparse open grey-green drooping crown, ~22 m |
+| `tree_gao` | 13.6×19.8×13.1 | 4096 | A | gạo (Bombax ceiba, hoa gạo): tall grey trunk swelling into its roots, whorls of ascending boughs forking to the crown's edge, open clusters along the twigs, ~20 m; paint A = clusters (red Feb-Apr on bare boughs, green rest of year) |
+| `tree_su` | 5.1×4.9×4.9 | 6612 | A | sứ / đại (Plumeria rubra): short round grey trunk, thick blunt boughs forking in threes, a rosette of long leaves at every tip and open five-petalled flowers over it, ~5 m; paint A = flowers (white default; pink, red) |
+| `tree_ban` | 7.5×8.2×7.9 | 1236 | A | hoa ban (Bauhinia variegata, Tây Bắc): low spreading tree, sparse leaves, crown covered in blossom, ~8 m; paint A = blossom (white default Feb-Mar, pink-purple variety) |
 
-### `trees3` — trees3.glb.gz, 406.1 kB (6 assets)
+### `trees3` — trees3.glb.gz, 390.4 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `forest_evergreen` | 16.1×30.3×16.4 | 6282 | — | rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, sub-canopy & understorey shrubs |
-| `forest_pine` | 14.0×22.2×11.4 | 2970 | — | đồi thông Đà Lạt: a ~15 m stand of 6 Pinus kesiya 14-22 m (the knoll is the terrain's) |
-| `forest_tram` | 13.4×14.8×13.7 | 2970 | — | rừng tràm U Minh: ~13 m patch of 11 slender pale melaleuca trees |
-| `forest_dipterocarp` | 18.7×15.8×19.1 | 1708 | A | rừng khộp (Đắk Lắk dry dipterocarp forest): ~14 m patch, 5 sparse crooked trees on dry grass; paint A = leaves (green May-Nov, rust-brown Dec-Apr) |
-| `plantation_acacia` | 13.5×14.8×13.9 | 6168 | — | rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground shader paints the soil; only a dark patch at each foot) |
-| `bamboo_grove` | 19.1×9.6×10.8 | 2720 | — | lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of arching culms ~8-10 m with leaf sprays |
+| `forest_pine` | 14.0×22.2×11.4 | 2922 | — | đồi thông Đà Lạt: a ~15 m stand of 6 Pinus kesiya 14-22 m (the knoll is the terrain's) |
+| `forest_tram` | 13.4×14.8×13.7 | 2684 | — | rừng tràm U Minh: ~13 m patch of 11 slender pale melaleuca trees |
+| `forest_dipterocarp` | 18.7×15.8×19.1 | 1578 | A | rừng khộp (Đắk Lắk dry dipterocarp forest): ~14 m patch, 5 sparse crooked trees on dry grass; paint A = leaves (green May-Nov, rust-brown Dec-Apr) |
+| `plantation_acacia` | 13.5×14.8×13.9 | 5856 | — | rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground shader paints the soil; only a dark patch at each foot) |
+| `forest_evergreen` | 19.5×30.5×19.0 | 5980 | — | rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, sub-canopy & understorey shrubs |
+| `bamboo_grove` | 19.1×9.6×10.8 | 2590 | — | lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of arching culms ~8-10 m with leaf sprays |
+
+### `trees4` — trees4.glb.gz, 192.3 kB (6 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `tree_sao` | 10.8×20.4×10.4 | 1712 | — | cây sao đen (Hopea odorata), a street's grown tree: tall straight dark furrowed stem, a long crown of medium glossy leaves; ~20 m (the species reaches 45 m) |
+| `tree_dau` | 11.8×24.1×11.8 | 1508 | — | cây dầu rái (Dipterocarpus alatus), a street's grown tree: straight pale bole ~0.8 m through, a small swelling at the foot, high crown of large leaves; ~24 m (emergents reach 30-50 m) |
+| `tree_sao_s3` | 8.0×16.5×8.9 | 1448 | — | cây sao đen, third shape: young, a narrow crown; ~16 m |
+| `tree_sao_s2` | 11.6×24.6×12.7 | 1884 | — | cây sao đen, second shape: old, a wide crown; ~24 m |
+| `tree_dau_s3` | 8.5×19.2×9.8 | 1428 | — | cây dầu rái, third shape: young, a slim bole and a narrow pointed crown; ~20 m |
+| `tree_dau_s2` | 15.3×24.0×13.9 | 1712 | — | cây dầu rái, second shape: older, a wider crown on heavy boughs from ~12 m; ~25 m |
+
+### `trees5` — trees5.glb.gz, 171.5 kB (6 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `tree_phuong` | 12.8×10.7×12.7 | 1346 | A | phượng vĩ (Delonix regia), a street's grown tree: a stem that parts at ~5 m into long level boughs, a flat umbrella crown of fine bipinnate leaves ~12 m across; ~10 m; paint A = crown (green most of the year, flame red May-Jul) |
+| `tree_bang_lang` | 9.6×12.1×9.0 | 1400 | A | bằng lăng (Lagerstroemia speciosa), a street's grown tree: slim pale flaking stem, rounded crown with upright flower panicles; ~11 m; paint A = panicles (purple May-Jul, green otherwise) |
+| `tree_bang_lang_s3` | 7.1×9.3×7.4 | 1120 | A | bằng lăng, third shape: young, a narrow crown; ~8 m; paint A = panicles |
+| `tree_bang_lang_s2` | 10.8×13.5×11.0 | 1736 | A | bằng lăng, second shape: old, a wide crown; ~13 m; paint A = panicles |
+| `tree_phuong_s3` | 9.1×9.0×10.5 | 1000 | A | phượng vĩ, third shape: young; ~8 m; paint A = crown |
+| `tree_phuong_s2` | 16.6×12.6×17.0 | 1592 | A | phượng vĩ, second shape: old, an umbrella ~15 m across; ~12 m; paint A = crown |
+
+### `trees6` — trees6.glb.gz, 195.0 kB (6 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `tree_sau` | 12.2×17.0×12.2 | 1760 | — | sấu (Dracontomelon duperreanum, Hà Nội's street tree), grown: straight pale stem, its foot swelling a little, a dense dark-green rounded crown of pinnate leaves; ~16 m (to 25 m) |
+| `tree_me` | 9.1×11.3×9.1 | 1404 | — | me (Tamarindus indica), a street's grown tree: a stem that parts at ~5 m, a rounded crown of fine feathery light-green leaves ~7 m across; ~11 m, the middle one of 33 measured in Tôn Thất Thiệp (the species reaches 30 m) |
+| `tree_me_s3` | 7.6×9.6×7.6 | 1060 | — | me, third shape: young; ~8.5 m |
+| `tree_me_s2` | 13.1×14.1×12.7 | 1940 | — | me, second shape: old, a broad dome ~10 m across; ~13.5 m |
+| `tree_sau_s3` | 9.2×13.0×10.1 | 1344 | — | sấu, third shape: young; ~12 m |
+| `tree_sau_s2` | 14.2×20.3×15.1 | 2064 | — | sấu, second shape: old, a wide crown; ~19 m |
+
+### `trees7` — trees7.glb.gz, 101.9 kB (6 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `palm_areca` | 3.7×13.6×4.1 | 1246 | — | cau (Areca catechu): very slender straight ringed grey trunk (~0.14 m across), smooth green crownshaft ~1 m, 9 arching fronds 1.6-2 m, an orange nut bunch below the shaft; ~12 m |
+| `palm_coconut` | 9.6×11.6×9.6 | 2192 | — | dừa (Cocos nucifera): curved ringed trunk ~0.35 m across, 24 pinnate fronds 4-5 m long from upright to hanging, two dead brown ones, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m) |
+| `palm_areca_s3` | 3.9×9.9×4.1 | 978 | — | cau, third shape: young, a full crown; ~8 m |
+| `palm_areca_s2` | 3.4×15.7×3.6 | 1370 | — | cau, second shape: old, tall; ~14 m |
+| `palm_coconut_s3` | 8.7×7.8×8.8 | 1672 | — | dừa, third shape: young, a straight thick stem; ~7 m |
+| `palm_coconut_s2` | 9.8×15.1×8.6 | 2624 | — | dừa, second shape: old, tall and leaning; ~14 m |
+
+### `trees8` — trees8.glb.gz, 166.8 kB (9 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `tree_thong` | 8.2×25.2×8.8 | 1084 | — | thông ba lá (Pinus kesiya, Đà Lạt): tall reddish fissured bole ~0.5 m through, whorls of upturned branches with tufts of needles in threes; ~25 m (the species reaches 30-45 m) |
+| `tree_tram` | 4.0×14.0×4.8 | 660 | — | tràm (Melaleuca cajuputi, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m |
+| `tree_dipterocarp` | 12.5×14.6×12.7 | 914 | A | cây dầu/ cẩm liên rừng khộp (Đắk Lắk dry dipterocarp): crooked dark trunk, sparse clusters of big leaves, ~14 m; paint A = leaves (green May-Nov, rust-brown in the dry season) |
+| `tree_dipterocarp_s3` | 8.0×10.3×8.2 | 914 | A | cẩm liên, third shape: young, slim; ~10 m; paint A = leaves |
+| `tree_dipterocarp_s2` | 16.8×16.9×13.9 | 914 | A | cẩm liên, second shape: old, a wide head on a bent bole; ~16 m; paint A = leaves |
+| `tree_tram_s3` | 4.0×11.2×4.2 | 660 | — | tràm, third shape: young, slim; ~10 m |
+| `tree_tram_s2` | 5.8×17.0×5.7 | 660 | — | tràm, second shape: old, a fuller crown; ~16 m |
+| `tree_thong_s3` | 6.6×16.3×6.3 | 724 | — | thông ba lá, third shape: young, branches from lower down; ~16 m |
+| `tree_thong_s2` | 10.2×27.1×10.9 | 1174 | — | thông ba lá, second shape: old, a bare bole and a wide flat head; ~27 m |
 
 ### `vehicles` — vehicles.glb.gz, 1075.2 kB (18 assets)
 
@@ -1005,22 +1054,22 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `wild_delacour_langur` | 0.3×0.6×0.8 | 7000 | — | Voọc mông trắng: black langur with white 'shorts', grey cheeks, pointed crest, sitting |
 | `wild_hatinh_langur` | 0.3×0.6×0.8 | 7000 | — | Voọc Hà Tĩnh: black langur with a white band across the cheek, sitting |
 
-### `work2` — work2.glb.gz, 807.4 kB (15 assets)
+### `work2` — work2.glb.gz, 808.2 kB (15 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `artisan_artisan` | 2.4×1.1×1.5 | 2896 | A+B | đan lát: a basket weaver on a low stool shaping a half-made basket, a stack of finished baskets and split bamboo strips, ~2.4 m; paint A = stool, B = weaver |
-| `artisan_carpenter` | 1.6×1.7×1.5 | 2983 | B | thợ mộc: a carpenter in a straw hat planing a board on his bench, planks stacked in front, ~1.8 m; paint B = shirt (no paint A) |
+| `artisan_artisan` | 2.4×1.3×1.5 | 2895 | A+B | đan lát: a basket weaver on a low stool shaping a half-made basket, a stack of finished baskets and split bamboo strips, ~2.4 m; paint A = stool, B = weaver |
+| `artisan_carpenter` | 1.6×1.7×1.5 | 2986 | B | thợ mộc: a carpenter in a straw hat planing a board on his bench, planks stacked in front, ~1.8 m; paint B = shirt (no paint A) |
 | `artisan_cook` | 1.8×1.5×1.3 | 1965 | B | nấu: a cook stirring a huge wok on a brick firewood stove, steam rising, firewood stacked, ~1.8 m (a village kitchen, a noodle or candy maker); paint B = shirt (no paint A) |
 | `artisan_incense` | 2.5×1.2×1.9 | 2994 | B | làng hương: a woman in a nón lá squatting by a fan of drying red-and-yellow incense sticks, a bundle in her hands, ~2 m; paint B = shirt (no paint A) |
 | `artisan_kiln` | 2.5×2.5×2.2 | 3154 | B | lò gạch / lò gốm: a small domed brick kiln with a chimney and a glowing mouth, a worker carrying a stack of bricks, ~2.6 m; paint B = shirt (no paint A) |
 | `artisan_loom` | 1.6×1.5×2.1 | 3076 | B | dệt: a weaver on a bench at a wooden loom with a half-woven red cloth, seen from behind over the cloth beam, ~2 m; paint B = shirt (no paint A) |
-| `artisan_potter` | 2.3×1.1×1.6 | 2312 | B | làng gốm: a potter on a low stool throwing a pot on a kick wheel, finished pots and a lump of clay around, ~2 m; paint B = shirt (no paint A) |
+| `artisan_potter` | 2.3×1.3×1.6 | 2312 | B | làng gốm: a potter on a low stool throwing a pot on a kick wheel, finished pots and a lump of clay around, ~2 m; paint B = shirt (no paint A) |
 | `artisan_smith` | 2.7×1.7×1.6 | 2698 | B | lò rèn: a smith swinging a hammer over a hot bar on the anvil, the glowing forge beside, ~2.4 m; paint B = shirt (no paint A) |
 | `picker_coffee` | 1.6×1.6×1.1 | 5880 | A+B | hái cà phê: a picker in a nón lá with a basket at her hip, reaching into a coffee bush with red cherries, ~1.6 m; paint A = the cherries (red ripe / green), B = her shirt |
 | `picker_tea` | 2.9×1.6×2.5 | 7737 | B | hái chè: a picker in a nón lá with a basket on her back between two rows of pruned flat-topped tea bushes (~0.8 m), ~2.4 m; paint B = her shirt (no paint A) |
 | `worker_salt` | 3.2×1.8×2.2 | 2442 | B | làm muối: a salt worker in a nón lá raking white salt into rows in a shallow pan with clay bunds, a heap of salt, ~3 x 2 m; paint B = shirt (no paint A) |
-| `beekeeper` | 2.1×1.7×1.6 | 2989 | A+B | nuôi ong: a beekeeper in a veiled hat lifting a honeycomb frame beside three hive boxes on bricks, a smoker at his feet, ~2 m; paint A = hive boxes, B = shirt |
+| `beekeeper` | 2.1×1.7×1.6 | 2994 | A+B | nuôi ong: a beekeeper in a veiled hat lifting a honeycomb frame beside three hive boxes on bricks, a smoker at his feet, ~2 m; paint A = hive boxes, B = shirt |
 | `kite_flyers` | 1.7×6.7×5.3 | 3661 | A+B | thả diều: a boy and a man flying a diamond kite with a long tail high on its line over a field, the kite ~6 m up; paint A = kite, B = shirts |
 | `fish_traps` | 2.7×1.9×1.7 | 2646 | B | lờ / đó: bamboo fish traps stacked by the water and a fisherman on a low stool mending a net hung on a bamboo pole, ~2.2 m; paint B = shirt (no paint A) |
 | `fisher_chai` | 2.3×2.4×4.1 | 2668 | B | quăng chài: a fisherman on a riverbank throwing a round cast net, the net open in mid-air ~2.6 m across with its lead sinkers, ~3.5 m; paint B = shirt (no paint A) |

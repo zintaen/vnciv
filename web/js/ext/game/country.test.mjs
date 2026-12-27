@@ -63,7 +63,7 @@ assert.ok(b.mesh.indices.every((i) => i < nv));
 assert.deepEqual([...b.mesh.positions.slice(0, 3)], [0, 0, 0]); // top-left vertex at the origin, h 0
 const last = 3 * (P * P - 1); // bottom-right: 512 units east and south → +102.4 km X, −102.4 km Y
 assert.deepEqual([...b.mesh.positions.slice(last, last + 3)].map(Math.round), [102400, -102400, (10 * (4 + 40)) / 10]);
-assert.ok(Math.abs(b.mesh.colors[0] - (64 / 255)) < 1e-6); // vertex 0 touches one forest (4) cell: #400000
+assert.ok(Math.abs(b.mesh.colors[0] - 0.0512694583) < 1e-6); // vertex 0 touches one forest (4) cell: #400000
 for (let k = 0; k < nv; k++) assert.ok(Math.abs(Math.hypot(...b.mesh.normals.slice(3 * k, 3 * k + 3)) - 1) < 1e-5);
 // counter-clockwise from above (+Z): the first triangle's normal points up
 {
@@ -201,4 +201,14 @@ if (ARC && existsSync(ARC)) {
   console.log(`country.test: archive ok — 34 centres (around() ${(ms / n).toFixed(0)} ms each, ${(bytes / 1e6).toFixed(1)} MB read), ${legs} legs draped`);
 } else {
   console.log("country.test: synthetic tiles ok (no local archive: build it with `uv run --group h3 python -m pipeline.build.game_country`)");
+}
+{ // no water up a hillside: a water cell of 100 m that takes in the hill's foot is water only near its level once the fine heights are in
+  const { vertexCls } = await import("./country.js"), G = 4, F = 16, h = new Int16Array(25), hf = new Int16Array(17 * 17), cls = new Uint8Array(16).fill(1);
+  for (let j = 0; j <= F; j++) for (let i = 0; i <= F; i++) hf[j * 17 + i] = 20 + Math.max(0, i - 10) * 60; // (dm: a lake at 2 m, a slope of 6 m a cell from the tenth on)
+  const v = vertexCls({ G, F, h, hf, cls });
+  assert.equal(v[0], 1); assert.equal(v[9], 1); assert.equal(v[15], 5);
+}
+{ // the land's colours: greener than red in the wet months, and every region has them
+  const { landPalette } = await import("./ground.js"), { readFileSync } = await import("node:fs"), doc = JSON.parse(readFileSync(new URL("../../../data/game/ground.json", import.meta.url)));
+  for (const r of ["red_river", "mekong", "highlands", "north_mountains", "central_coast", "south_east"]) { const p = landPalette(doc, r, 8), c = parseInt(p[4].slice(1), 16); assert.ok((c >> 8 & 255) > c >> 16, `${r}: ${p[4]}`); }
 }

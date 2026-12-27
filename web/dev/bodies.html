@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Người (dev)</title><meta name="robots" content="noindex"><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#20242a}canvas{display:block}</style></head><body><canvas id="c"></canvas>
+<script type="module">
+// The bodies of js/ext/game/people in the game's renderer and daylight (the same light as hero.html). window.__make([spec…], gap),
+// __go(seconds, speed), __draw(camera), __old(id, clip, x) sets a figure of today beside them. ?hour=9
+import * as THREE from "../js/vendor/three/three.module.js";
+import * as C from "../js/ext/game/chars.js";
+import { MODES } from "../js/ext/game/look/shade.js";
+import { postChain } from "../js/ext/game/post.js";
+import { skyDome } from "../js/ext/game/world/materials.js";
+import { createRain } from "../js/ext/game/rain.js";
+import { BODY, loadBody } from "../js/ext/game/people/body.js";
+import { loadMoves } from "../js/ext/game/people/move.js";
+import { figure } from "../js/ext/game/people/figure.js";
+import { FACES, SCANNED } from "../js/ext/game/people/faces.js";
+const P = new URLSearchParams(location.search), base = new URL("../", location.href).href, M = MODES.real, mode = P.get("light") || "";
+const R = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, preserveDrawingBuffer: true });
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = M.tone; R.setPixelRatio(+(P.get("pr") || Math.min(devicePixelRatio, 1.75)));
+const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 2000);
+// the hour's light as systems/sky.js setDay has it (its constants), the sun kept on the camera's side
+const clamp = (x) => Math.max(0, Math.min(1, x)), rainy = mode === "mua" ? 0.8 : 0, hour = +(P.get("hour") || { trua: 12, dem: 19.5, mua: 10 }[mode] || 9), a = ((hour - 6) / 12) * Math.PI, el = Math.sin(a), day = clamp(el * 2.2 + 0.25), night = 1 - Math.min(1, day * 2.5), lo = el < 0 ? 0 : 1 - clamp((el - 0.05) / 0.3), C3 = (h) => new THREE.Color(h);
+const dir = el < 0 ? new THREE.Vector3(-0.35, 0.8, 0.45).normalize() : new THREE.Vector3(Math.cos(a) * 0.75, +(P.get("el") || Math.max(0.18, el)), mode === "trua" ? 0.45 : 0.62).normalize();
+const sun = new THREE.DirectionalLight(el < 0 ? C3("#aab0e8") : C3("#fff0d0").lerp(C3("#ffb070"), lo), (el < 0 ? 0.28 : (0.45 + 1.55 * day) * (1 + 0.45 * day) * (1 + 0.35 * day)) * (1 - 0.55 * rainy) * M.sun);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 2.5; sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.006; Object.assign(sun.shadow.camera, { left: -1.9, right: 1.9, top: 1.9, bottom: -1.9, near: 1, far: 12 });
+const hemi = new THREE.HemisphereLight(el < 0 ? "#987cb4" : "#c8e2ff", el < 0 ? "#4a3a34" : "#96a374", (0.75 + 0.25 * day) * (1 - 0.15 * day) * (1 + 0.2 * day) * M.hemi); S.add(sun, sun.target, hemi); R.toneMappingExposure = 1 + night * 0.2;
+const studio = mode === "chan-dung"; // a portrait: a large soft key from the left, a fill, a warm rim from behind, a plain ground
+if (studio) { dir.set(-0.62, 0.62, 0.78).normalize(); sun.color.set("#fff1e2"); sun.intensity = 2.5 * M.sun; sun.shadow.radius = 9; hemi.color.set("#dfe6f2"); hemi.groundColor.set("#b39a86"); hemi.intensity = 0.85 * M.hemi; for (const [c, k, x, y, z] of [["#dce8ff", 0.55, 3, 0.6, 3], ["#ffe8d0", 1.7, 2.2, 1.6, -3], ["#cfe0ff", 1.2, -2.6, 1.2, -3]]) { const l = new THREE.DirectionalLight(c, k * M.sun); l.position.set(x, y, z); S.add(l); } }
+const dome = skyDome(), du = dome.material.uniforms; du.sun.value.copy(dir); S.add(dome);
+if (el < 0) { du.top.value.set("#0b1428"); du.mid.value.set("#18223c"); du.hor.value.set("#2a3350"); du.sunC.value.copy(sun.color); du.night.value = night; }
+if (rainy) { const G = C3("#8e98a3"); du.top.value.lerp(G, rainy * 0.7); du.mid.value.lerp(G, rainy * 0.65); du.hor.value.lerp(G, rainy * 0.6); du.cov.value = 0.98; }
+if (el < 0) for (const [x, z, k] of [[1.6, 1.9, 1], [-9, -6, 0], [10, -14, 0]]) { // systems/lamps.js: lamps at 7 m, the nearest with shadows, and the glow of an open shop front
+  const s = new THREE.SpotLight("#ffc983", 220, 36, 1.1, 0.8, 2); s.position.set(x, 6.85, z); s.target.position.set(x, 0, z); S.add(s, s.target); if (k) { s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.camera.near = 0.5; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; const p = new THREE.PointLight("#ffb36b", 22, 13, 2); p.position.set(-1.5, 2.4, 4.2); S.add(p); }
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 7, 10), new THREE.MeshStandardMaterial({ color: "#3a3d40", roughness: 0.6 })), head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 10), new THREE.MeshBasicMaterial({ color: C3("#ffd9a0").multiplyScalar(4) })); post.position.set(x + 0.5, 3.5, z); head.position.set(x, 6.95, z); if (!k) S.add(post, head); }
+const rain = rainy ? createRain(S, cam) : null; rain?.set(rainy); rain?.tick(12.3);
+const es = new THREE.Scene(), gnd = new THREE.Mesh(new THREE.SphereGeometry(850, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshBasicMaterial({ color: C3("#8a765c").multiplyScalar(1 - 0.9 * night), side: THREE.BackSide })); es.add(new THREE.Mesh(dome.geometry, dome.material), gnd);
+S.environment = new THREE.PMREMGenerator(R).fromScene(es, 0, 1, 1200).texture; S.environmentIntensity = M.envI;
+const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshStandardMaterial({ color: rainy ? "#6f675b" : "#a89c88", roughness: rainy ? 0.35 : 0.95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor); S.fog = new THREE.Fog(du.hor.value, 30, 90);
+if (studio) { dome.visible = floor.visible = false; S.background = C3("#565b63"); S.fog = null; }
+const chain = postChain(R); chain.setFx(M.fx); chain.setSun(dir, el > 0 ? 1 : 0, 0); chain.setNight(night, 0);
+const size = () => { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); chain.setSize(innerWidth, innerHeight); }; addEventListener("resize", size); size();
+const lines = new THREE.GridHelper(120, 120, "#8d8272", "#8d8272"); lines.position.y = 0.002; lines.material.transparent = true; lines.material.opacity = 0.35; S.add(lines); // (a metre each: sliding feet show)
+C.configure({ base }); await C.loadChars();
+const A = base + "assets/game/", [D, W] = await Promise.all([Promise.all(BODY.map((n) => fetch(A + "people/" + n))).then(loadBody), fetch(A + "people/moves.bin.gz").then(loadMoves)]);
+let F = [], old = [];
+Object.assign(window, { THREE, FACES, SCANNED, S, D, W, cam,
+  __make(specs, gap = 0.95) { for (const f of F) S.remove(f.object); F = specs.map((s, i) => { const f = figure(D, W, s, { i, look: s.look, hair: s.bald ? null : undefined, colors: s.colors, move: { phase: s.phase ?? i * 0.13, clips: s.clips } }); f.mover.pos.x = s.x ?? (i - (specs.length - 1) / 2) * gap; f.mover.yaw = s.yaw || 0; f.mover.update(0, 0); f.place(); S.add(f.object); return f; }); return F.map((f) => f.tris); },
+  __crowd(list) { const c = new C.Crowd(S, { near: 36, nearR: 48, lod2R: 70, impostors: false }); for (const h of list) c.add(h); return (window.__c = c); }, // (with ?people=new the new ones)
+  /** The player: today's figure of a look code, or the new one on it (hero: in the hero's costume). */
+  async __player(code, neu, x = 0, z = 0, hero = false) { const { lookChar } = await import("../js/ext/game/live.js"), { newPlayer, fetchLook } = await import("../js/ext/game/people/player.js"), { id, ...o } = lookChar(code, neu); if (neu) await fetchLook(code, C.peopleFile, hero); await C.loadChar(id); await C.loadPart("people-air"); const c = C.character(id, o); c.face(true); c.object.position.set(x, 0, z); S.add(c.object); old.push(c); if (neu) newPlayer(c, code, hero); return c; },
+  __figs: () => F,
+  __go(t, v = 0, o = {}) { for (; t > 1e-6; t -= 1 / 60) for (const f of F) { f.mover.update(1 / 60, v === "natural" ? f.mover.natural(o.gait || "walk") * (o.k || 1) : v, o.turn || 0); f.place(); } for (const c of old) { c.update(1 / 60); } },
+  async __old(id, clip, x, z = 0, yaw = 0) { await C.loadChar(id); const c = C.character(id); c.object.position.set(x, 0, z); c.object.rotation.y = yaw; c.play(clip, 0); c.update(0.4); S.add(c.object); old.push(c); return true; }, __clear() { for (const c of old) { S.remove(c.object); c.dispose(); } old = []; },
+  __draw(x, y, z, tx, ty, tz, fov = 24, span = 2.2) { cam.position.set(x, y, z); cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(tx, ty, tz); const t = sun.target.position.set(tx, 0.9, tz), k = z < tz ? -1 : 1; sun.position.set(t.x + dir.x * 14, t.y + dir.y * 14, t.z + dir.z * 14 * k); Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 30 }); sun.shadow.camera.updateProjectionMatrix(); floor.position.set(tx, 0, tz); lines.position.set(Math.round(tx), 0.002, Math.round(tz)); R.shadowMap.needsUpdate = true; chain.render(S, cam, 6); chain.render(S, cam, 6); return R.info.render.calls; } });
+window.__ready = true;
+</script></body></html>

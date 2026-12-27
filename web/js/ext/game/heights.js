@@ -300,7 +300,7 @@ export function debiasGhslRows(rows, tags = null, cellM = DEFAULT_CELL_M, floorM
         const area = areaArr[i];
         if (area <= 0) continue;
         const hDm = out[i][0], src = out[i][1];
-        if ((src === 1 || src === 2 || src === 4) && hDm > 0) {
+        if ((src === 1 || src === 2 || src >= 4) && hDm > 0) {
           const hm = hDm / 10;
           mappedArea += area;
           mappedVol += area * hm;

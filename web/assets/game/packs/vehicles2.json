@@ -351,7 +351,8 @@
      0
     ]
    },
-   "standalone_file": "entities/horse_pack.glb.gz"
+   "standalone_file": "entities/horse_pack.glb.gz",
+   "linear": true
   },
   "veh_bagac": {
    "pack": "vehicles2",

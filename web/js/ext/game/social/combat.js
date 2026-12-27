@@ -1,6 +1,7 @@
 // Player & NPC vitals, lighthearted 3-hit melee combat, helmet fall mitigation, spinning stars,
 // comedic ragdoll ground slide, street stall healing, and "115" hospital revival. Pure JS.
 
+import { downMs, LIMP_MS, stepOf } from "./weight.js";
 import { flightFacing } from "../drive/crash.js";
 
 export const MELEE_MOVES = Object.freeze([
@@ -66,6 +67,9 @@ export function startMelee(vitals, now = 0) {
   return { ...move };
 }
 
+/** on: the superhero is about, so nobody loses health, whatever hits them: him, what he threw, a blast, a fall (features/superhero.js). */
+export const peace = { on: false };
+
 /**
  * Apply lighthearted cartoon-realistic damage with 5s revival shield, block mitigation,
  * 50% helmet bonus against bike falls, spinning stars, and hat/sandal fly-off flags.
@@ -74,8 +78,8 @@ export function applyDamage(vitals, hit = {}, now = 0) {
   if (!vitals || vitals.state === "ko") return { applied: false, reason: "already_ko" };
   if (now < (vitals.safeUntil || 0)) return { applied: false, reason: "safe_shield" };
 
-  const dmgIn = Math.max(0, hit.dmg || 0);
-  const knockback = Math.max(0, hit.knockback || 0);
+  const dmgIn = peace.on ? 0 : Math.max(0, hit.dmg || 0);
+  const knockback = Math.max(0, hit.knockback || 0), step = hit.dv != null ? stepOf(hit.dv, hit.height, hit.old) : 0; // (dv: how much the blow changed their own speed: weight.js)
   const fromFall = !!hit.fromFall;
   const isBlast = !!hit.fromBlast;
 
@@ -91,7 +95,7 @@ export function applyDamage(vitals, hit = {}, now = 0) {
   }
 
   if (hit.sootMs > 0) vitals.sootMs = Math.max(vitals.sootMs, hit.sootMs);
-  if (hit.hatOff || knockback >= 6.0 || hit.forceKnockdown) {
+  if (hit.hatOff || step > 3 || knockback >= 6.0 || hit.forceKnockdown) {
     vitals.hatOff = true;
     vitals.hatOffMs = Math.max(vitals.hatOffMs || 0, 2800);
   }
@@ -103,15 +107,16 @@ export function applyDamage(vitals, hit = {}, now = 0) {
     vitals.stateMs = HOSPITAL_DELAY_MS;
     vitals.hospitalMs = HOSPITAL_DELAY_MS;
     vitals.dizzyMs = HOSPITAL_DELAY_MS;
-  } else if ((hit.forceKnockdown || knockback >= 5.0) && !(vitals.blockActive && !fromFall && !isBlast)) {
+  } else if ((step > 2 || hit.dv == null && (hit.forceKnockdown || knockback >= 5.0)) && !(vitals.blockActive && !fromFall && !isBlast)) {
     vitals.state = "knockdown";
-    vitals.stateMs = 1300;
+    vitals.stateMs = step > 2 ? downMs(step, hit.dv) : 1300;
+    if (step > 3) { vitals.limpMs = LIMP_MS; dizzyMs = Math.max(dizzyMs, vitals.stateMs); }
     dizzyMs = Math.max(dizzyMs, 2200);
     vitals.dizzyMs = Math.max(vitals.dizzyMs, dizzyMs);
-  } else if (finalDmg > 0 || knockback >= 2.0) {
+  } else if (step > 0 || hit.dv == null && (finalDmg > 0 || knockback >= 2.0)) {
     if (vitals.state !== "knockdown") {
       vitals.state = "stagger";
-      vitals.stateMs = 450;
+      vitals.stateMs = step === 1 ? 200 : 450;
     }
     if (dizzyMs > 0) vitals.dizzyMs = Math.max(vitals.dizzyMs, dizzyMs);
   }
@@ -169,6 +174,7 @@ export function stepVitals(vitals, dt = 0.016, opts = {}) {
   const ms = dt * 1000;
   vitals.dizzyMs = Math.max(0, vitals.dizzyMs - ms);
   vitals.sootMs = Math.max(0, vitals.sootMs - ms);
+  if (vitals.state === "ok" && vitals.limpMs > 0) vitals.limpMs -= ms; // (once up again)
   if ((vitals.hatOffMs || 0) > 0) vitals.hatOffMs = Math.max(0, vitals.hatOffMs - ms);
 
   if (vitals.state === "stagger" || vitals.state === "getup") {

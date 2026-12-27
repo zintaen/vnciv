@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "regional.glb.gz",
-  "bytes": 1434887,
-  "glb_bytes": 5541836,
+  "bytes": 1433810,
+  "glb_bytes": 5538468,
   "assets": [
    "house_stilt",
    "house_stilt_long",
@@ -31,10 +31,10 @@
    "crop_dragonfruit",
    "crop_vegetables",
    "crop_fields_gold",
-   "crop_pepper",
    "fx_fire_a",
    "fx_fire_b",
-   "fx_fire_c"
+   "fx_fire_c",
+   "crop_pepper"
   ]
  },
  "assets": {
@@ -458,8 +458,8 @@
     -0.053,
     -0.798
    ],
-   "verts": 1432,
-   "tris": 776,
+   "verts": 1344,
+   "tris": 672,
    "tint": [],
    "note": "hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of glossy heart-shaped leaves, Tây Nguyên / Gia Lai",
    "pbr": true,
@@ -1514,7 +1514,7 @@
   "choi_vit": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 2.438,
    "lods": [
     {
@@ -1522,7 +1522,7 @@
      "file": "regional.glb.gz",
      "tris": 2156,
      "verts": 1995,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1530,7 +1530,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 1078,
      "verts": 1927,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -1538,7 +1538,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 756,
      "verts": 1527,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -1554,7 +1554,7 @@
   "crop_cassava": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 3.035,
    "lods": [
     {
@@ -1562,7 +1562,7 @@
      "file": "regional.glb.gz",
      "tris": 300,
      "verts": 492,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1570,7 +1570,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 140,
      "verts": 277,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -1578,7 +1578,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 134,
      "verts": 263,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -1594,7 +1594,7 @@
   "crop_dragonfruit": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 3.076,
    "lods": [
     {
@@ -1602,7 +1602,7 @@
      "file": "regional.glb.gz",
      "tris": 1500,
      "verts": 1864,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1610,7 +1610,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 788,
      "verts": 1518,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -1618,7 +1618,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 782,
      "verts": 1506,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -1634,7 +1634,7 @@
   "crop_fields_gold": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 4.296,
    "lods": [
     {
@@ -1642,7 +1642,7 @@
      "file": "regional.glb.gz",
      "tris": 408,
      "verts": 816,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1650,7 +1650,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 264,
      "verts": 528,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -1658,7 +1658,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 162,
      "verts": 324,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -1674,7 +1674,7 @@
   "crop_fruit_orchard": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 3.921,
    "lods": [
     {
@@ -1682,7 +1682,7 @@
      "file": "regional.glb.gz",
      "tris": 4692,
      "verts": 6240,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1690,7 +1690,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 2472,
      "verts": 4405,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -1698,7 +1698,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 926,
      "verts": 1546,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -1713,13 +1713,13 @@
    "impostor": {
     "level": 3,
     "file": "lod/regional-imp.webp",
-    "bytes": 32584
+    "bytes": 32558
    }
   },
   "crop_fruit_orchard_red": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 4.031,
    "lods": [
     {
@@ -1727,7 +1727,7 @@
      "file": "regional.glb.gz",
      "tris": 4692,
      "verts": 6234,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1735,7 +1735,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 2472,
      "verts": 4475,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -1743,7 +1743,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 926,
      "verts": 1497,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -1758,13 +1758,13 @@
    "impostor": {
     "level": 3,
     "file": "lod/regional-imp.webp",
-    "bytes": 32584
+    "bytes": 32558
    }
   },
   "crop_fruit_orchard_yellow": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 3.789,
    "lods": [
     {
@@ -1772,7 +1772,7 @@
      "file": "regional.glb.gz",
      "tris": 4692,
      "verts": 6234,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1780,7 +1780,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 2472,
      "verts": 4468,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -1788,7 +1788,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 926,
      "verts": 1544,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -1803,13 +1803,13 @@
    "impostor": {
     "level": 3,
     "file": "lod/regional-imp.webp",
-    "bytes": 32584
+    "bytes": 32558
    }
   },
   "crop_maize": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 2.869,
    "lods": [
     {
@@ -1817,7 +1817,7 @@
      "file": "regional.glb.gz",
      "tris": 696,
      "verts": 1014,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1825,7 +1825,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 348,
      "verts": 562,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -1833,7 +1833,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 240,
      "verts": 418,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     }
    ]
@@ -1841,7 +1841,7 @@
   "crop_maize_ripe": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 3.095,
    "lods": [
     {
@@ -1849,7 +1849,7 @@
      "file": "regional.glb.gz",
      "tris": 930,
      "verts": 1374,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1857,7 +1857,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 514,
      "verts": 821,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -1865,7 +1865,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 434,
      "verts": 709,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -1881,31 +1881,31 @@
   "crop_pepper": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 2.781,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 776,
-     "verts": 1432,
-     "bytes": 1434887,
+     "tris": 672,
+     "verts": 1344,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 306,
-     "verts": 572,
-     "bytes": 1173766,
+     "tris": 258,
+     "verts": 516,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/regional-l2.glb.gz",
-     "tris": 208,
-     "verts": 376,
-     "bytes": 639696,
+     "tris": 172,
+     "verts": 344,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -1920,13 +1920,13 @@
    "impostor": {
     "level": 3,
     "file": "lod/regional-imp.webp",
-    "bytes": 32584
+    "bytes": 32558
    }
   },
   "crop_vegetables": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 2.844,
    "lods": [
     {
@@ -1934,7 +1934,7 @@
      "file": "regional.glb.gz",
      "tris": 180,
      "verts": 360,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1942,7 +1942,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 84,
      "verts": 168,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -1950,7 +1950,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 64,
      "verts": 128,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -1966,7 +1966,7 @@
   "fx_fire_a": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 1.178,
    "lods": [
     {
@@ -1974,7 +1974,7 @@
      "file": "regional.glb.gz",
      "tris": 556,
      "verts": 841,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -1982,7 +1982,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 286,
      "verts": 507,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     }
    ]
@@ -1990,7 +1990,7 @@
   "fx_fire_b": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 1.234,
    "lods": [
     {
@@ -1998,7 +1998,7 @@
      "file": "regional.glb.gz",
      "tris": 516,
      "verts": 765,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2006,7 +2006,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 264,
      "verts": 510,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     }
    ]
@@ -2014,7 +2014,7 @@
   "fx_fire_c": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 1.778,
    "lods": [
     {
@@ -2022,7 +2022,7 @@
      "file": "regional.glb.gz",
      "tris": 572,
      "verts": 965,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2030,7 +2030,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 348,
      "verts": 805,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     }
    ]
@@ -2038,7 +2038,7 @@
   "house_ba_gian": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 7.672,
    "lods": [
     {
@@ -2046,7 +2046,7 @@
      "file": "regional.glb.gz",
      "tris": 3112,
      "verts": 4332,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2054,7 +2054,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 1554,
      "verts": 2796,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2062,7 +2062,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 924,
      "verts": 1825,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2078,7 +2078,7 @@
   "house_cap4": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 6.023,
    "lods": [
     {
@@ -2086,7 +2086,7 @@
      "file": "regional.glb.gz",
      "tris": 3436,
      "verts": 5530,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2094,7 +2094,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 1718,
      "verts": 3119,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2102,7 +2102,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 1236,
      "verts": 2496,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2118,7 +2118,7 @@
   "house_floating": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 6.084,
    "lods": [
     {
@@ -2126,7 +2126,7 @@
      "file": "regional.glb.gz",
      "tris": 3712,
      "verts": 4049,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2134,7 +2134,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 1856,
      "verts": 3044,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2142,7 +2142,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 1176,
      "verts": 2227,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2158,7 +2158,7 @@
   "house_hmong": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 7.959,
    "lods": [
     {
@@ -2166,7 +2166,7 @@
      "file": "regional.glb.gz",
      "tris": 3316,
      "verts": 5240,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2174,7 +2174,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 1658,
      "verts": 3346,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2182,7 +2182,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 984,
      "verts": 1983,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2198,7 +2198,7 @@
   "house_mekong": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 6.559,
    "lods": [
     {
@@ -2206,7 +2206,7 @@
      "file": "regional.glb.gz",
      "tris": 4052,
      "verts": 4161,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2214,7 +2214,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 2026,
      "verts": 3513,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2222,7 +2222,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 1512,
      "verts": 3048,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2238,7 +2238,7 @@
   "house_phoco": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 8.81,
    "lods": [
     {
@@ -2246,7 +2246,7 @@
      "file": "regional.glb.gz",
      "tris": 6252,
      "verts": 8170,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2254,7 +2254,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 3124,
      "verts": 5422,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2262,7 +2262,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 1356,
      "verts": 2826,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2278,7 +2278,7 @@
   "house_phoco_hn": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 8.376,
    "lods": [
     {
@@ -2286,7 +2286,7 @@
      "file": "regional.glb.gz",
      "tris": 3260,
      "verts": 5128,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2294,7 +2294,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 1628,
      "verts": 2996,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2302,7 +2302,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 948,
      "verts": 1946,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2318,7 +2318,7 @@
   "house_rong": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 11.677,
    "lods": [
     {
@@ -2326,7 +2326,7 @@
      "file": "regional.glb.gz",
      "tris": 4012,
      "verts": 3942,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2334,7 +2334,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 2006,
      "verts": 3346,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2342,7 +2342,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 840,
      "verts": 1670,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2358,7 +2358,7 @@
   "house_ruong": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 9.433,
    "lods": [
     {
@@ -2366,7 +2366,7 @@
      "file": "regional.glb.gz",
      "tris": 4508,
      "verts": 6524,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2374,7 +2374,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 2254,
      "verts": 3764,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2382,7 +2382,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 1140,
      "verts": 2108,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2398,7 +2398,7 @@
   "house_stilt": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 6.939,
    "lods": [
     {
@@ -2406,7 +2406,7 @@
      "file": "regional.glb.gz",
      "tris": 5164,
      "verts": 5300,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2414,7 +2414,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 2582,
      "verts": 4656,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2422,7 +2422,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 1512,
      "verts": 3014,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2438,7 +2438,7 @@
   "house_stilt_long": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 13.205,
    "lods": [
     {
@@ -2446,7 +2446,7 @@
      "file": "regional.glb.gz",
      "tris": 9960,
      "verts": 12025,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2454,7 +2454,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 4980,
      "verts": 8420,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2462,7 +2462,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 2292,
      "verts": 4626,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2478,7 +2478,7 @@
   "house_stilt_muong": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 6.149,
    "lods": [
     {
@@ -2486,7 +2486,7 @@
      "file": "regional.glb.gz",
      "tris": 4144,
      "verts": 4376,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2494,7 +2494,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 2072,
      "verts": 3774,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2502,7 +2502,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 1344,
      "verts": 2702,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2518,7 +2518,7 @@
   "house_trinh_tuong": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 6.535,
    "lods": [
     {
@@ -2526,7 +2526,7 @@
      "file": "regional.glb.gz",
      "tris": 2368,
      "verts": 4155,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2534,7 +2534,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 1184,
      "verts": 2128,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2542,7 +2542,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 472,
      "verts": 905,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2558,7 +2558,7 @@
   "house_tube_new": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 10.043,
    "lods": [
     {
@@ -2566,7 +2566,7 @@
      "file": "regional.glb.gz",
      "tris": 3296,
      "verts": 4618,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2574,7 +2574,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 1648,
      "verts": 2988,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2582,7 +2582,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 948,
      "verts": 1853,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2598,7 +2598,7 @@
   "house_vuon_nambo": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 8.928,
    "lods": [
     {
@@ -2606,7 +2606,7 @@
      "file": "regional.glb.gz",
      "tris": 7312,
      "verts": 11195,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2614,7 +2614,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 6204,
      "verts": 10078,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2622,7 +2622,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 1462,
      "verts": 2488,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2638,7 +2638,7 @@
   "rap_cuoi": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 8.069,
    "lods": [
     {
@@ -2646,7 +2646,7 @@
      "file": "regional.glb.gz",
      "tris": 5540,
      "verts": 4216,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2654,7 +2654,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 2770,
      "verts": 4326,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2662,7 +2662,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 1108,
      "verts": 1702,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {
@@ -2678,7 +2678,7 @@
   "san_phoi_lua": {
    "pack": "regional",
    "kind": "kit",
-   "class": "building",
+   "class": "prop",
    "radius": 5.865,
    "lods": [
     {
@@ -2686,7 +2686,7 @@
      "file": "regional.glb.gz",
      "tris": 668,
      "verts": 812,
-     "bytes": 1434887,
+     "bytes": 1433810,
      "screen": 0.25
     },
     {
@@ -2694,7 +2694,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 334,
      "verts": 459,
-     "bytes": 1173766,
+     "bytes": 1173758,
      "screen": 0.1
     },
     {
@@ -2702,7 +2702,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 216,
      "verts": 359,
-     "bytes": 639696,
+     "bytes": 639364,
      "screen": 0.04
     },
     {

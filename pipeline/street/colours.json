@@ -1,0 +1,15 @@
+{
+ "note": "Surface colours are what the material sends back in white light, never what a photo shows. L is CIE lightness (0 black, 100 the whitest), C is strength of colour (0 grey). asphalt, concrete and marking follow published reflectances (aged asphalt 0.06-0.20, aged concrete 0.15-0.50, worn road marking 0.30-0.60); the others are chosen by eye and widened to hold what the first two streets really have.",
+ "known": {"asphalt": 0.12, "marking": 0.45, "concrete": 0.3},
+ "upright": 2.2, "white": 0.83,
+ "upright_note": "a road lies under the whole sky, a wall stands before half of it: under a closed sky it gets 0.40 of the road's light, 0.45 with what the ground sends back (CIE overcast sky); from that model, not measured",
+ "cast_max": 1.7, "gain": [0.25, 5],
+ "seam": {"asphalt": [10, 8], "wall": [14, 14]},
+ "lamp_k": [1900, 6500],
+ "ranges": {
+  "asphalt": [28, 53, 8], "setts": [28, 68, 14], "blocks": [30, 75, 40], "marking": [60, 92, 75], "concrete": [42, 78, 16],
+  "render": [15, 93, 58], "tile": [18, 94, 62], "granite": [12, 82, 22], "brick": [22, 64, 48], "washed": [35, 84, 20],
+  "corrugated": [25, 90, 58], "shutter": [15, 93, 48], "alu": [12, 94, 75], "wood": [10, 74, 48], "glass": [4, 85, 34], "canvas": [10, 94, 82], "plastic": [5, 95, 95],
+  "leaf": [18, 70, 60], "print": [4, 97, 100]
+ }
+}

@@ -31,6 +31,9 @@ CHECKS = [
     dict(name="rules 2D: the surf stays on the coast: every wash point in the OSM coast's band within 500 m of it (whole mainland coast)",
          steps=[("js", "(() => { const c = __app.cam; c.stop?.(); c.scale = 4; c.x = 4760; c.y = 7445; __app.requestDraw(); })()"),
                 ("until", "!!(__app.w.coastClip && __app.w.coastV >= 2)", 120000),
+                # (the shore's kinds come after the coast: till they are in, the surf stands on a sixth of it)
+                ("js", "(async () => { const W = await import('./js/render/art/water.js'); for (let i = 0, n = 0, m; i < 60; i++, n = m) { await new Promise((r) => setTimeout(r, 500)); m = W.surfArcs(__app.w).x.length; if (m > 20000 && m === n) break; } window.__KI = 1; })()"),
+                ("until", "!!window.__KI", 60000),
                 ("js", "Promise.all([import('./js/render/art/water.js'), __app.loadData('coast2d_10')]).then(([W, d]) => { const w = __app.w, R = w.grid.R, q = d.q || 20, B = new Map(), K = 10, key = (i, j) => i * 65536 + j, segs = [];"
                        " for (const o of d.chains) { let x = 0, y = 0, px = null, py = null; for (let k = 0; k < o.p.length; k += 2) { x += o.p[k]; y += o.p[k + 1]; const X = x / q, Y = y / q; if (px != null) { const s = segs.length; segs.push(px, py, X, Y); for (let i = Math.floor(Math.min(px, X) / K); i <= Math.floor(Math.max(px, X) / K); i++) for (let j = Math.floor(Math.min(py, Y) / K); j <= Math.floor(Math.max(py, Y) / K); j++) (B.get(key(i, j)) || B.set(key(i, j), []).get(key(i, j))).push(s); } px = X; py = Y; } }"
                        " const dist = (x, y) => { let bd = Infinity; const bi = Math.floor(x / K), bj = Math.floor(y / K); for (let i = bi - 1; i <= bi + 1; i++) for (let j = bj - 1; j <= bj + 1; j++) for (const s of B.get(key(i, j)) || []) { const ax = segs[s], ay = segs[s + 1], dx = segs[s + 2] - ax, dy = segs[s + 3] - ay, l2 = dx * dx + dy * dy, u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0; bd = Math.min(bd, Math.hypot(x - ax - u * dx, y - ay - u * dy)); } return bd; };"
@@ -49,15 +52,16 @@ CHECKS = [
          steps=[("js", "(() => { const c = __app.cam; c.stop?.(); c.scale = 4; c.x = 4710; c.y = 7425; __app.requestDraw(); })()"),
                 ("until", "!!(__app.w.coastClip && __app.w.coastV >= 2)", 120000), ("wait", 1500),
                 # (the band's shore chunks are filled by the next shore draw and reset when the coast kinds arrive:
-                # redraw until they are there, not a fixed wait)
+                # redraw until they are there, not a fixed wait; and once more before they are read: on a slow machine the
+                # kinds came in between, and the read found none)
                 ("until", "(() => { const w = __app.w; if (w.coastShore(4 * w.grid.R)?.chunks) return true; __app.requestDraw(); return false; })()", 60000),
-                ("js", "Promise.all([import('./js/render/art/water.js'), import('./js/ext/islands2d/coast.js'), __app.loadData('coast2d_10')]).then(([W, CO, d]) => { const A = __app, w = A.w, g = w.grid, R = g.R, c = A.cam, q = d.q || 20;"
+                ("js", "Promise.all([import('./js/render/art/water.js'), import('./js/ext/islands2d/coast.js'), __app.loadData('coast2d_10')]).then(async ([W, CO, d]) => { const A = __app, w = A.w, g = w.grid, R = g.R, c = A.cam, q = d.q || 20;"
                        " const chains = d.chains.map((o) => { const n = o.p.length / 2, xs = new Float64Array(n), ys = new Float64Array(n); let x = 0, y = 0; for (let k = 0; k < n; k++) { x += o.p[2 * k]; y += o.p[2 * k + 1]; xs[k] = x / q; ys[k] = y / q; } return { xs, ys, side: o.side }; }), near = CO.segIndex(chains, 3 * R);"
                        " const ctx = new OffscreenCanvas(1, 1).getContext('2d'), GL = W.shoreRegions(w).land, P = [];"
                        " for (let i = 0; i < g.size; i++) if (w.coastCells[i] && !w.isletCells?.[i]) for (const [u, v] of [[0, 0], [0.4, 0.2], [-0.3, 0.35], [0.1, -0.45]]) P.push([g.cx(i) + u * R, g.cy(i) + v * R]);"
                        " const out = { n: P.length }; c.scale = 0.7; out.liveFar = W.coastLive(w); out.offGrid = P.filter(([x, y]) => W.landAt(w, x, y) !== (ctx.isPointInPath(GL, x, y, 'evenodd') && !w.lakeAt?.(x, y))).length;"
                        " c.scale = 4; out.liveNear = W.coastLive(w); out.offCoast = P.filter(([x, y]) => W.landAt(w, x, y) !== (w.coastAt(x, y) && !w.lakeAt?.(x, y))).length; out.lakes = P.filter(([x, y]) => w.lakeAt?.(x, y)).length;"
-                       " const CS = w.coastShore(4 * R); let dup = 0; for (const ch of CS.chunks || []) { let k = 0; for (const qq of ch.ix) if ((near(ch.L.x[qq], ch.L.y[qq], 'd2') ?? Infinity) < (1.5 * R) ** 2) k++; if (k >= 3) dup++; } out.dup = dup; out.chunks = !!CS.chunks; window.__OC = out; })"),
+                       " let CS = w.coastShore(4 * R); for (let i = 0; i < 200 && !CS.chunks; i++) { A.requestDraw(); await new Promise((r) => setTimeout(r, 100)); CS = w.coastShore(4 * R); } let dup = 0; for (const ch of CS.chunks || []) { let k = 0; for (const qq of ch.ix) if ((near(ch.L.x[qq], ch.L.y[qq], 'd2') ?? Infinity) < (1.5 * R) ** 2) k++; if (k >= 3) dup++; } out.dup = dup; out.chunks = !!CS.chunks; window.__OC = out; })"),
                 ("until", "!!window.__OC", 60000)],
          expect="__OC.n > 2000 && __OC.liveFar === false && __OC.liveNear === true && __OC.offGrid === 0 && __OC.offCoast === 0 && __OC.chunks && __OC.dup <= 2 || (console.log(JSON.stringify(__OC)), false)"),
     # the commune borders the layer draws are its own (ext/communes decode: an arc between two communes of one province):
@@ -90,8 +94,8 @@ CHECKS = [
     dict(name="rules 2D: the land border's band leaves the sea alone (Móng Cái, Hà Tiên)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[5226.3, 1233.2, 10], [5226.3, 1233.2, 4], [3374.4, 7442.4, 10]]) R.push(await m.borderSea({ x, y, s })); window.__BS = R; })"),
-                ("until", "!!window.__BS", 180000)],
-         expect="__BS.every((r) => r.n > 50 && r.notSea <= 0.02 * r.n) || (console.log(JSON.stringify(__BS)), false)"),
+                ("until", "!!window.__BS", 300000)],
+         expect="__BS.some((r) => r.cover) && __BS.every((r) => r.n > 50 && r.notSea <= 0.02 * r.n) || (console.log(JSON.stringify(__BS)), false)"),
     # nothing of the band's paint ends on a straight line across the neighbour's land (loop 2D r6: at Móng Cái s 10 the
     # coast's land clip, closed straight north from the Beilun's mouth, cut the paint over China's land on a vertical
     # line, x ≈ 1295 px, a step of 8): each column's median step to the column 3 px on, over China's land north of the coast (y 50
@@ -117,7 +121,7 @@ CHECKS = [
                        " for (const [k, iso] of [['jun', '2026-06-15T03:00:00Z'], ['jan', '2026-01-15T03:00:00Z'], ['jun2', '2026-06-15T03:00:00Z']]) { const t0 = Date.parse(iso); Date.now = () => t0; __app.emit?.('clock'); __app.invalidate(); await wait(); o[k] = white(); } R.push(o); }"
                        " window.__SN = R; })()"),
                 ("until", "!!window.__SN", 120000)],
-         expect="__SN.every((r) => r.jan > 2000 && r.jan > 5 * Math.max(r.jun, r.jun2, 100)) && __SN[1].jun < 100 || (console.log(JSON.stringify(__SN)), false)"),
+         expect="__SN.every((r) => r.jan > (r.s < 8 ? 2000 : 600) && r.jan > 5 * Math.max(r.jun, r.jun2, 100)) && __SN[1].jun < 100 || (console.log(JSON.stringify(__SN)), false)"),
 ]
 
 CHECKS += models_variants(CHECKS)

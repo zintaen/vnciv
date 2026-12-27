@@ -7,21 +7,21 @@ import { rng, angDiff, turnTo } from "../../../core/util.js";
 import { scatter, inside } from "../geom.js";
 import { parkCrowdCount } from "../density.js";
 import { ringMetrics } from "../heights.js";
-import { widthOf } from "../../../core/space.js";
+import { joined, widthOf } from "../../../core/space.js";
 
 /** Kerb-side spots every `every` m along the rows of classes `cls`, on sides `side` (+1 right), `gap` m off the
  *  carriageway edge, the first `cap`; each must keep `r` m clear of every carriageway. fn(x, y, heading, side). */
-export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.3, dry = true, half }, fn) {
+export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.3, dry = true, half, town = false }, fn) { // (town: only along a paved footway, 2 m of it)
   let n = 0;
   const out = [0, 0, 0];
   for (const row of rows) {
-    if (!cls.includes(row[0])) continue;
+    if (!cls.includes(row[0]) || (town && (row.soft || row.room < 2))) continue;
     const p = pathOf(row, 1), w = widthOf(row) / 2;
     for (let s = every / 2; s < p.len && n < cap; s += every) {
       along(p, s, out);
       for (const sd of side) {
         const x = out[0] + Math.sin(out[2]) * (w + gap) * sd, y = out[1] - Math.cos(out[2]) * (w + gap) * sd;
-        if (Math.abs(x) > half - 4 || Math.abs(y) > half - 4 || sp.hit(x, y, 1.2) || sp.clear(x, y) < r || (dry && !(sp.dry ? sp.dry(x, y, 1.5) : !sp.wet(x, y)))) continue;
+        if (Math.abs(x) > half - 4 || Math.abs(y) > half - 4 || sp.hit(x, y, 1.2) || (sp.posts || sp.clear)(x, y) < r || (dry && !(sp.dry ? sp.dry(x, y, 1.5) : !sp.wet(x, y)))) continue;
         fn(x, y, out[2], sd); n++;
       }
     }
@@ -34,19 +34,21 @@ export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.
 /** Illustrative street furniture: spacing rules (catalog/infer.json furniture: classes, every_m, sides, r); these are
  *  its values, the scenes' defaults. */
 export const FURNITURE = { trees: { classes: [1, 2, 3, 4, 5], every_m: 16, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2, 3, 4], every_m: 38, sides: [-1], r: 0.2 } }; // (lamps: every street to residential, owner 2026-12-08)
+/** m from the edge of a railway's bed no trunk or post stands (its trains are 3 m wide and lean out in a curve). */
+const RAIL_FREE = 0.8;
 export function furniture(C, rows, sp, r, F = FURNITURE) {
   const half = C.half_m, trees = [], poles = [], lamps = [], T = F.trees, P = F.poles, L = F.lamps;
   // nearest the scene's centre first: the caps cut the outskirts, not whichever streets the data listed first (by class:
   // the centre's tertiary streets, Saigon's Nguyễn Huệ among them, came after the cap)
   const d0 = (row) => { let m = Infinity; for (let i = 1; i + 1 < row.length; i += 2) m = Math.min(m, Math.hypot(row[i], row[i + 1])); return m; };
-  rows = rows.map((row) => [d0(row), row]).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
+  rows = joined(rows).map((row) => [d0(row), row]).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
   // (the trunks and posts are the first things on the ground, one apart from another: everything else stands round them)
-  const occ = (sp.occ ||= occupancy()), at = (list, x, y, rr, row, pad = -0.2) => { if (occ.hit(x, y, rr, null, pad)) return; occ.add("street", [[x, y, rr]]); list.push(row); };
+  const occ = (sp.occ ||= occupancy()), at = (list, x, y, rr, row, pad = -0.2) => { if (C.measured?.inside(x, y) || sp.rail?.(x, y) < RAIL_FREE || occ.hit(x, y, rr, null, pad)) return; occ.add("street", [[x, y, rr]]); list.push(row); };
   occ.set("street", []);
-  for (const [x, y] of scatter(C.parks || [], 180, 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
-  streetSpots(rows, sp, { cls: T.classes, every: T.every_m, side: T.sides, cap: 2400, r: T.r, half }, (x, y) => { const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2; at(trees, x, y, TRUNK_R, [x, y, k]); }); // (5: pedestrian streets too)
+  for (const [x, y] of scatter(C.parks || [], 180, 1400, r)) if ((sp.posts || sp.clear)(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
+  streetSpots(rows, sp, { cls: T.classes, every: T.every_m, side: T.sides, cap: 2400, r: T.r, half, town: true }, (x, y) => { const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2; at(trees, x, y, TRUNK_R, [x, y, k]); }); // (5: pedestrian streets too)
   streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: 1600, r: P.r, half }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h], -2.0));
-  streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: 2400, r: L.r, dry: false, half }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
+  streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: 2400, r: L.r, dry: false, half, town: true }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
   return { trees, poles, lamps };
 }
 
@@ -101,11 +103,20 @@ export function surfaceRail(rows, hitBuilding) {
 
 // --- one occupancy of the ground -------------------------------------------------------------------------------------
 /** Footprint radii (m) of a street tree's trunk at its foot and of a power pole or lamp post. */
+/** occupancy keys: what is rooted (trunks, posts), the squares', the tiles' and the measured streets' that came with them. */
+export const rootedKey = (k) => k === "street" || k === "rooted" || k.startsWith("street-solids@");
 export const TRUNK_R = 0.35, POST_R = 0.2;
+/** The posts a sign can hang on: list [[x, y, r (m from its axis to where a sign's own post would stand, its plate against this one)]] → (x, y, R) → those within R m. */
+export function hangers(list, cell = 24) {
+  const g = new Map(), k = (i, j) => i * 100003 + j; for (const p of list) { const q = k(Math.floor(p[0] / cell), Math.floor(p[1] / cell)); (g.get(q) || g.set(q, []).get(q)).push(p); }
+  return (x, y, R) => { const out = []; for (let i = Math.floor((x - R) / cell); i <= Math.floor((x + R) / cell); i++) for (let j = Math.floor((y - R) / cell); j <= Math.floor((y + R) / cell); j++) for (const p of g.get(k(i, j)) || []) if (Math.hypot(p[0] - x, p[1] - y) < R) out.push(p); return out; };
+}
+/** The square's: its power poles and its lamps (furniture()). */
+export const hangersOf = (F) => hangers([...F.poles.map(([x, y]) => [x, y, 0.15]), ...F.lamps.map(([x, y]) => [x, y, 0.08])]);
 /** A body W m wide and L m long (along heading h, radians from east) at (x, y) as discs [x, y, r] down its long axis;
- *  corners: with a small one in each corner too, which stand 0.2 W out of the others. */
+ *  corners: true to the body within 0.07 W, at its sides (discs closer to one another) and with a small one in each corner. */
 export function bodyDiscs(x, y, h, W, L, corners = false) {
-  const long = L >= W, r = (long ? W : L) / 2, n = Math.max(1, Math.ceil((long ? L : W) / (2 * r))), sp = n > 1 ? ((long ? L : W) - 2 * r) / (n - 1) : 0;
+  const long = L >= W, r = (long ? W : L) / 2, n = corners ? Math.ceil(((long ? L : W) - 2 * r) / r - 1e-6) + 1 : Math.max(1, Math.ceil((long ? L : W) / (2 * r))), sp = n > 1 ? ((long ? L : W) - 2 * r) / (n - 1) : 0;
   const ux = long ? Math.cos(h) : -Math.sin(h), uy = long ? Math.sin(h) : Math.cos(h), out = [];
   for (let i = 0; i < n; i++) { const t = (i - (n - 1) / 2) * sp; out.push([x + ux * t, y + uy * t, r]); }
   if (corners) for (const a of [-1, 1]) for (const b of [-1, 1]) {
@@ -113,6 +124,14 @@ export function bodyDiscs(x, y, h, W, L, corners = false) {
     out.push([x + c * f - s * l, y + s * f + c * l, q]);
   }
   return out;
+}
+/** The shortest way out for one of radius r at (x, y) who stands in one of `discs` [x, y, r] (come down there, got up there): [dx, dy]
+ *  to the nearest spot clear of ALL of them (between two of a row of motorbikes: out of the row, not into the next one) and
+ *  `ok`; null: they stand free. With no such spot within 2.5 m: out of the deepest one. */
+export function outOf(x, y, r, discs, ok = () => true) {
+  let best = null, deep = 0.01; for (const [X, Y, R] of discs) { const d = Math.hypot(x - X, y - Y), n = R + r - d; if (n > deep) { deep = n; best = d > 1e-3 ? [((x - X) / d) * n, ((y - Y) / d) * n] : [n, 0]; } } if (!best) return null;
+  const free = (u, v) => discs.every(([X, Y, R]) => Math.hypot(x + u - X, y + v - Y) > R + r - 0.01) && ok(x + u, y + v); if (free(...best)) return best;
+  for (let d = 0.1; d <= 2.5; d += 0.1) for (let k = 0; k < 24; k++) { const u = Math.cos(k * 0.2618) * d, v = Math.sin(k * 0.2618) * d; if (free(u, v)) return [u, v]; } return best;
 }
 /**
  * The ground a scene's things stand on, one for all of them: discs [x, y, r] by owner (set(key, discs) replaces the
@@ -137,17 +156,19 @@ export function occupancy(cell = 6) {
     take(x, y, R, only) {
       const out = [];
       for (let i = Math.floor((x - R) / cell); i <= Math.floor((x + R) / cell); i++) for (let j = Math.floor((y - R) / cell); j <= Math.floor((y + R) / cell); j++) {
-        const a = g.get(K(i, j)); if (a) g.set(K(i, j), a.filter((d) => { const t = only(d[3]) && Math.hypot(d[0] - x, d[1] - y) < R; if (t) out.push(d); return !t; }));
+        const a = g.get(K(i, j)); if (a) g.set(K(i, j), a.filter((d) => { const t = only(d[3], d) && Math.hypot(d[0] - x, d[1] - y) < R; if (t) out.push(d); return !t; }));
       }
       return out;
     },
+    /** The discs [x, y, r, owner] centred within R of (x, y) (owners `only` accepts). */
+    near(x, y, R, only = () => true) { const out = []; for (let i = Math.floor((x - R) / cell); i <= Math.floor((x + R) / cell); i++) for (let j = Math.floor((y - R) / cell); j <= Math.floor((y + R) / cell); j++) for (const d of g.get(K(i, j)) || []) if (only(d[3], d) && Math.hypot(d[0] - x, d[1] - y) < R) out.push(d); return out; },
     /** The owner of the first disc (of an owner `only(key)` accepts) that a disc [x, y, r] reaches into by more than
      *  tol, or null. */
     hit(x, y, r, only = null, tol = 0.05, quiet = false) {
       if (!Number.isFinite(x + y + r)) return null;
       if (o.need && !busy && !quiet) { busy = true; try { o.need(x, y, r + 2); } finally { busy = false; } } // (the fills ask too: not again)
       const i0 = Math.floor((x - r - 1.2) / cell), i1 = Math.floor((x + r + 1.2) / cell), j0 = Math.floor((y - r - 1.2) / cell), j1 = Math.floor((y + r + 1.2) / cell);
-      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const d of g.get(K(i, j)) || []) if ((!only || only(d[3])) && Math.hypot(d[0] - x, d[1] - y) < d[2] + r - tol) return d[3];
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const d of g.get(K(i, j)) || []) if (Math.hypot(d[0] - x, d[1] - y) < d[2] + r - tol && (!only || only(d[3], d))) return d[3];
       return null;
     },
     /** Any of the discs hits: → its owner or null. */
@@ -182,7 +203,7 @@ export function frontProps(o, sp, hk, P) {
   const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2, ux = (o.bx - o.ax) / Lf, uy = (o.by - o.ay) / Lf, nx = fx, ny = -fz;
   // round the trunks and posts and the things of the shops before it (the lower house index: one order, however they are
   // asked for; the 3D fills a house's earlier neighbours first, systems/kit.js); the shop's own things are laid out together
-  const occ = sp.occ, me = frontKey(o), street = (k) => k === "street" || (k.startsWith("front:") && frontBefore(k, me));
+  const occ = sp.occ, me = frontKey(o), street = (k) => rootedKey(k) || (k.startsWith("front:") && frontBefore(k, me));
   // each thing whole within its own shop's frontage (the next shop's things are the next shop's), off the trunks and posts
   const own = (ds) => ds.every(([x, y, r]) => Math.abs((x - mx) * ux + (y - my) * uy) + r <= Lf / 2 + 0.05);
   const put = (name, a, out, yaw, pa, pb) => { const x = mx + ux * a + nx * out, y = my + uy * a + ny * out, rr = FRONT_R[name] || 0.3, ds = frontDiscs([name, x, y, yaw]); if (sp.clear(x, y) >= rr && !sp.hit(x, y, rr * 0.8) && !sp.wet(x, y) && own(ds) && !occ?.hits(ds, street)) res.push([name, x, y, yaw, pa, pb]); };
@@ -329,7 +350,7 @@ export const NPC_STATE = {
  *  buildings and water, checked every metre. Seeded. */
 export function sidewalkWalkers(rows, sp, x, y, seed, n, R = 260) {
   const rr = rng(seed), out = [], q = [0, 0, 0];
-  const near = rows.filter((row) => row[0] <= 4 && (row.room ?? 2) >= 1.2 && row.some((v, i) => i % 2 === 1 && Math.abs(v - x) < R && Math.abs(row[i + 1] - y) < R));
+  const near = joined(rows).filter((row) => row[0] <= 4 && (row.room ?? 2) >= 1.2 && row.some((v, i) => i % 2 === 1 && Math.abs(v - x) < R && Math.abs(row[i + 1] - y) < R));
   if (!near.length) return out;
   for (let k = 0; k < n * 3 && out.length < n; k++) {
     const row = near[Math.floor(rr() * near.length)], p = pathOf(row, 1), rawRoom = row.room ?? 2, room = Math.min(rawRoom, 2.4);
@@ -349,7 +370,7 @@ export function sidewalkWalkers(rows, sp, x, y, seed, n, R = 260) {
     if (!walked) continue;
     const off = rr() * sp2.len, u = ph / 6.283, age = u < 0.15 ? "elder" : u < 0.3 ? "child" : "adult";
     const baseV = age === "elder" ? 0.7 + ((u * 7.3) % 1) * 0.3 : age === "child" ? 1.1 + ((u * 11.7) % 1) * 0.4 : 0.9 + ((u * 13.1) % 1) * 0.5;
-    out.push({ p: sp2, off, v, baseV, lane, side, ph, room: rawRoom, age, seed: ((Math.floor(ph * 1e6) ^ Math.floor(off * 1e4)) >>> 0), state: NPC_STATE.WALK });
+    out.push({ way: row, p: sp2, off, v, baseV, lane, side, ph, room: rawRoom, age, seed: ((Math.floor(ph * 1e6) ^ Math.floor(off * 1e4)) >>> 0), state: NPC_STATE.WALK });
   }
   return out;
 }
@@ -426,7 +447,7 @@ function separate1(P, ok, V) {
       if (okA && !okB) { P[2 * k] -= dx * e; P[2 * k + 1] -= dy * e; if (!ok(P[2 * k], P[2 * k + 1])) { P[2 * k] += dx * e; P[2 * k + 1] += dy * e; } }
       if (okB && !okA) { P[2 * m] += dx * e; P[2 * m + 1] += dy * e; if (!ok(P[2 * m], P[2 * m + 1])) { P[2 * m] -= dx * e; P[2 * m + 1] -= dy * e; } }
       if (!okA && !okB) { // (both against an edge, e.g. two on a zebra: one steps aside, across the line between them)
-        for (const sg of [1, -1]) { const cx = P[2 * m] - dy * sg * 2 * e, cy = P[2 * m + 1] + dx * sg * 2 * e; if (ok(cx, cy)) { P[2 * m] = cx; P[2 * m + 1] = cy; break; } }
+        for (const [j, sg] of [[m, 1], [m, -1], [k, 1], [k, -1]]) { const cx = P[2 * j] - dy * sg * 2 * e, cy = P[2 * j + 1] + dx * sg * 2 * e; if (ok(cx, cy)) { P[2 * j] = cx; P[2 * j + 1] = cy; break; } }
       }
       moved++;
     }
@@ -439,22 +460,26 @@ function separate1(P, ok, V) {
  *  for two water lanes (LANES: the widest offset wet at ±(lane + 1.6) all along, checked every 5 m) carries up to 6
  *  boats keeping to the right of their way (logic.js vehicleAt), all at one speed so none catches another; a narrow
  *  run one boat on the centre line. */
-export const LANES = [12, 8, 5, 3], BOAT_V = 2.4;
+export const LANES = [12, 8, 5], /* (3 left two wide hulls 2 m between them) */ BOAT_V = 2.4;
 export function boatPlan(C, sp) {
   const out = [], q = [0, 0, 0];
-  const wetAt = (o) => sp.wet(q[0] + Math.sin(q[2]) * o, q[1] - Math.cos(q[2]) * o);
+  const wetAt = (o) => { const x = q[0] + Math.sin(q[2]) * o, y = q[1] - Math.cos(q[2]) * o; return sp.wet(x, y) && !sp.hit(x, y, 0.3); }; // (nor through a house on stilts)
   const H = (C.half_m ?? Infinity) - LANES[0] - 2; // (a lane's hull stays inside the scene square: no water beyond it)
   const ok = () => Math.abs(q[0]) < H && Math.abs(q[1]) < H && wetAt(0) && wetAt(1.6) && wetAt(-1.6);
+  // no two of them by one another's way: a run ends APART m from the runs of the rivers before it (where they meet)
+  const APART = 2 * LANES[0] + 8, taken = new Set(), cell = (x, y) => Math.floor(x / APART) * 65599 + Math.floor(y / APART);
+  const free = () => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (taken.has(cell(q[0] + i * APART, q[1] + j * APART))) return false; return true; };
   const runs = [];
   for (const row of C.rivers || []) {
-    const p = pathOf(row, 1);
+    const p = pathOf(row, 1), first = runs.length;
     let run = null;
     for (let s = 0; s <= p.len; s += 2) { // (2 m: the boat drives the chords between the samples)
       along(p, s, q);
-      if (ok()) (run ||= [0]).push(q[0], q[1]);
+      if (ok() && free()) (run ||= [0]).push(q[0], q[1]);
       else { if (run) runs.push(run); run = null; }
     }
     if (run) runs.push(run);
+    for (const r of runs.slice(first)) for (let i = 1; i < r.length; i += 2) taken.add(cell(r[i], r[i + 1]));
   }
   runs.map((r) => pathOf(r, 1)).filter((p) => p.len > 200).forEach((p, k) => {
     const lane = LANES.find((L) => { for (let s = 0; s <= p.len; s += 2) { along(p, s, q); for (const o of [L - 1.6, L + 1.6, -L + 1.6, -L - 1.6]) if (!wetAt(o)) return false; } return true; }) || 0; // (2 m: the run's own samples; heading-true lanes (motion: right of the way it goes) left a bend's far side unchecked at 5 m)
@@ -582,6 +607,12 @@ export function scheduled(C, transit, travel, sp = null) {
 /** A scheduled mover's car c at Vietnam minute m → out [x, y, heading] or null when not in the scene. Cars trail
  *  CAR_LEN m behind the head; heading along the way of travel. */
 export const CAR_LEN = 19;
+/** Does the scheduled o run at some time from minute m to s seconds later. Looked at every 4 s: a short line may be entered and left within them. */
+export function runsWithin(o, m, s) {
+  for (let k = 0; k < s; k += 4) if (o.at(m + k / 60) != null) return true;
+  return o.at(m + s / 60) != null;
+}
+
 export function scheduledAt(o, m, c = 0, out = [0, 0, 0]) {
   const s0 = o.at(m);
   if (s0 == null) return null;
@@ -594,55 +625,13 @@ export function scheduledAt(o, m, c = 0, out = [0, 0, 0]) {
   return out;
 }
 
-// --- a buffalo crossing a village road (yields to traffic) --------------------------------------------------------
-/** Up to n buffalo walks within R m of (x, y) across a residential street (class 4 pieces): from open ground on one
- *  side (no building within 15 m, dry, ≥ 8 m off any carriageway) straight across to open ground on the other, and
- *  back, at a buffalo's 0.6 m/s. Seeded. State: {pts [ax, ay, k1x, k1y, k2x, k2y, bx, by], s, dir, x, y, h}. */
-export function buffaloCrossings(rows, sp, x, y, seed, n, R = 220) {
-  const rr = rng(seed), out = [], q = [0, 0, 0];
-  const open = (px, py) => !sp.wet(px, py) && !sp.hit(px, py, 15) && sp.clear(px, py) >= 8;
-  const near = rows.filter((r) => r[0] === 4 && r.some((v, i) => i % 2 === 1 && Math.abs(v - x) < R && Math.abs(r[i + 1] - y) < R));
-  for (let k = 0; k < n * 20 && out.length < n && near.length; k++) {
-    const row = near[Math.floor(rr() * near.length)], p = pathOf(row, 1);
-    along(p, rr() * p.len, q);
-    const nx = Math.sin(q[2]), ny = -Math.cos(q[2]), hw = (row.w ?? 5.5) / 2, far = hw + 12;
-    const A = [q[0] + nx * far, q[1] + ny * far], B = [q[0] - nx * far, q[1] - ny * far];
-    if (!open(...A) || !open(...B)) continue;
-    const k1 = [q[0] + nx * (hw + 1.5), q[1] + ny * (hw + 1.5)], k2 = [q[0] - nx * (hw + 1.5), q[1] - ny * (hw + 1.5)];
-    out.push({ pts: [...A, ...k1, ...k2, ...B], s: rr() * 2 * far, dir: 1, x: A[0], y: A[1], h: 0, mid: [q[0], q[1]], len: 2 * far, cross: true });
-  }
-  return out;
-}
-export const BUFFALO_V = 0.6, BUFFALO_REST = 8;
-/** One step of a crossing buffalo: walks its line back and forth, grazing BUFFALO_REST s at each end (it turns round
- *  standing, never walks back); it does not step off the kerb (k1 / k2) onto the carriageway while blocked(mid) — a
- *  vehicle near the crossing — and once on it keeps going. o.v: its speed now (m/s). */
-export function stepCrosser(o, dt, blocked) {
-  const P = o.pts, seg = (i) => Math.hypot(P[i + 2] - P[i], P[i + 3] - P[i + 1]);
-  const kIn = seg(0), kOut = kIn + seg(2); // (arc lengths of the two kerbs along the line)
-  let s = o.rest > 0 ? o.s : o.s + o.dir * BUFFALO_V * dt;
-  if (o.rest > 0) o.rest -= dt;
-  const entering = o.dir > 0 ? o.s <= kIn && s > kIn : o.s >= kOut && s < kOut;
-  if (entering && blocked(o.mid[0], o.mid[1])) s = o.s; // (waits at the kerb)
-  if (s >= o.len) { s = o.len; o.dir = -1; o.rest = BUFFALO_REST; } else if (s <= 0) { s = 0; o.dir = 1; o.rest = BUFFALO_REST; }
-  if (dt > 0) o.v = Math.abs(s - o.s) / dt;
-  const md = s > o.s ? 1 : s < o.s ? -1 : o.dir; // (faces the way it moved; at rest, the way it will go)
-  o.s = s;
-  let u = s, i = 0;
-  while (i < 4 && u > seg(i)) { u -= seg(i); i += 2; }
-  const L = seg(i) || 1;
-  o.x = P[i] + ((P[i + 2] - P[i]) * u) / L; o.y = P[i + 1] + ((P[i + 3] - P[i + 1]) * u) / L;
-  o.h = Math.atan2(P[i + 3] - P[i + 1], P[i + 2] - P[i]) + (md < 0 ? Math.PI : 0);
-  return o;
-}
-
 // --- zebra crossers that read the road: the signal phase and the traffic -----------------------------------------
 /** One step of a zebra crosser (crossingWalkers): walks its legs; at a kerb wait it leaves only once the leg's
  *  minimum wait is over and canGo(o.zebra) says so (the pedestrian phase of a signal, no vehicle too close to stop).
  *  State: o.k (leg), o.u (s into it); first call starts at o.off into the cycle. → out [x, y, heading]. */
 export function stepWalker(o, dt, canGo, out = [0, 0, 0], opts = null) {
   const L = o.legs;
-  if (o.k == null) { let u = ((o.off % o.T) + o.T) % o.T, k = 0; while (u > L[k].d) { u -= L[k].d; k = (k + 1) % L.length; } o.k = k; o.u = u; }
+  if (o.k == null) { let u = ((o.off % o.T) + o.T) % o.T, k = 0; while (u > L[k].d) { u -= L[k].d; k = (k + 1) % L.length; } o.k = k; o.u = u; if ((k === 2 || k === 6) && !canGo(o.zebra)) { o.k = k - 1; o.u = 0; } } // (one that comes into being on a crossing at the wrong moment waits at the kerb)
   const wasCrossing = !L[o.k].wait && (o.k === 2 || o.k === 6);
   const rain = opts?.rain || 0;
   let mul = 1;
@@ -758,6 +747,9 @@ export function stepNpcCrowd(crowd, dt, ctx, WP, WH, WV) {
       WP[2 * i] = 1e5; WP[2 * i + 1] = 1e5; WH[i] = 0; WV[i] = 0;
       continue;
     }
+    // before a track that a train is announced on they stand till it has passed (ctx.hold(x, y): the track then)
+    const hx = WP[2 * i], hy = WP[2 * i + 1], waits = ctx.hold && dt > 0 && hx < 9e4 && ctx.hold(hx + Math.cos(WH[i]) * 0.7, hy + Math.sin(WH[i]) * 0.7) && !ctx.hold(hx, hy);
+    if (waits && (o.legs || o.p) && o.yaw != null) { WV[i] = 0; o.clip = "idle"; continue; }
     if (o.legs) {
       stepWalker(o, dt, canGo, _npcOut, { rain });
       o.yaw = o.yaw == null ? _npcOut[2] : turnTo(o.yaw, _npcOut[2], yawRate * dt);

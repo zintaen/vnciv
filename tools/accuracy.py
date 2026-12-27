@@ -4,15 +4,22 @@
     uv run --group h3 python tools/accuracy.py --gate          # also exit 1 when a tolerance below is broken
     uv run --group h3 python tools/accuracy.py --json out.json # the full report (every row measured)
     uv run --group h3 python tools/accuracy.py --catalog       # rebuild the signature landmarks (Wikidata, cached)
-    options: --tiles-every N (street tiles sampled, default 100: ~630 of ~63k), --scenes id,id, --only roads|landmarks
+    options: --tiles-every N (street tiles sampled, default 100: ~630 of ~63k), --scenes id,id, --only roads|frames|landmarks
 
 Roads (what the 3D draws: world/streets.js fitScene keeps every row's centre line and only fits its width): the drawn
 rows of the 65 scenes (the manifest's archive) and of a sample of street tiles, sampled every 2 m inside their square,
 against the OSM highway ways of the drawn classes from the full-tag store (data/interim/osmfull/osm.sqlite, the same
 2026-11-27 extract), projected into the same frame (scenes: equirectangular metres about the origin, game_city.py;
 tiles: the atlas map's Albers metres about the tile centre, game_streets.py). Offset = distance from a drawn sample to
-the nearest OSM centre line of a drawn class; mean per scene / tile is gated. Coverage = the share of OSM length
+the nearest OSM centre line of a drawn class; mean per scene / tile is gated (ROAD_MEAN_M), and in the measured and
+priority areas (the scenes in true metres, geo.TRUE_FRAME; PRIORITY's street tiles) the farthest sample (ROAD_MAX_M) and
+every junction: missing, not connected, extra (joint_stats). Coverage = the share of OSM length
 inside the square with a drawn line within 3 m (reported).
+
+The frames themselves (measure_frames): distances and directions between far points of a scene, and of the street tiles as
+drawn round it, against the WGS84 ellipsoid's (Vincenty); and the seams of a priority scene with its tiles, on all four
+sides. Its machine-detected houses (measure_houses): where they fit Google's height raster best against where OSM's do, and
+how many stand on a street. Its places (landmarks.json rows drawn from their OSM outlines too): each against its OSM element (measure_places).
 
 Landmarks (kit.json assets with `landmark` or `place`, each unturned at its anchor as world.js and stream.js place
 it) against their OSM footprint in that frame (a scene's metres; outside the scenes the atlas map's metres about the
@@ -46,6 +53,7 @@ import argparse
 import gzip
 import json
 import math
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -81,10 +89,12 @@ if __name__ == "__main__" and sys.argv[1:] == ["--fetch"]:  # (before numpy and 
     sys.exit(0)
 
 import numpy as np  # noqa: E402
+from pipeline import osm_fixes  # noqa: E402
 from pipeline.build import game_city as GC  # noqa: E402
 from pipeline.build import game_landmarks as GL  # noqa: E402
 from pipeline.build import game_streets as GS  # noqa: E402
 from pipeline.build.h3grid import to_map  # noqa: E402
+from pipeline.geo import TRUE_FRAME, scene_scale  # noqa: E402
 
 FULL = ROOT / "data/interim/osmfull/osm.sqlite"
 EXTRACT_EVERY = 100  # the street tiles the extract covers: the gate's default sample
@@ -111,6 +121,27 @@ def covered(what, items):
         print(f"OSM: the extract lacks {len(miss)} of the {what}: reading {FULL.name}")
         STORE = FULL
 ROAD_MEAN_M, LM_POS_M, LM_DEG = 3.0, 2.0, 5.0
+# the measured and priority areas (owner 2026-12-24: every road and notable building at its true place): the scenes in true
+# metres (geo.TRUE_FRAME) and the street tiles of their provinces. The farthest sample counts there, not the mean
+ROAD_MAX_M, SEAM_M, PLACE_M, FRAME_PPM = 0.5, 0.3, 0.5, 200
+PRIORITY = {"HCM"}
+# The named exceptions to the two road rules above (release 1, 2026-12-27; nothing else is loosened):
+# - a small road the builder laid in the free lane beside its OSM line, where Google's newer picture shows a house standing on
+#   that line (pipeline/build/road_room.py): a street tile's sample may leave OSM by up to MOVED_MAX_M, only on a line listed here
+MOVED, MOVED_MAX_M = ROOT / "data/road-moves.json", 4.0
+# - eight scene edges whose roads meet the tiles' over SEAM_M, each at what the live archive (e4f1b582b7) already showed: the
+#   scenes' frames, not a road. Never higher, and no other edge
+SEAMS_LIVE = {"ca-mau west": 0.31, "nha-trang west": 0.31, "dn east": 0.32, "dn west": 0.32, "dn north": 0.48, "dn south": 0.40,
+              "bien-hoa north": 0.36, "bac-ninh west": 0.32}
+# - one edge that counts for this archive only, until release 2's rebuilt square (ca5c5584): the street square's road was laid
+#   in a lane beside a house and ends beside the scene's. With any other archive in the manifest the row counts for nothing
+SEAMS_ARCHIVE = {"c3088b016d": {"dong-xoai east": 2.08}}
+
+
+def seam_named(archive):
+    """The seam exceptions that count while the streets manifest names the file `archive`."""
+    return SEAMS_LIVE | SEAMS_ARCHIVE.get(Path(archive).stem.rsplit("_", 1)[-1], {})
+HOUSES_M, HOUSES_ON = 2.0, 0.05  # machine-detected houses: m off OSM's by the height raster, share standing on a street's middle
 STEP = 2.0    # m between road samples
 REACH = 10.0  # m: farther than this from any OSM line counts as 10 (no source near)
 
@@ -182,8 +213,9 @@ def road_rows(db, regions, classes):
     """{rowid: [region index…]} of the store's highway ways of `classes` that may come within a region's radius. One
     pass over the road rows: a way's point (lon, lat) lies within its length of every vertex, so a way farther than
     radius + length from a region's centre cannot reach it."""
-    rows = db.execute("SELECT rowid, lon, lat, len_m, json_extract(tags, '$.highway') FROM feat WHERE fam = 'road' OR "
-                      "(otype = 'w' AND instr(tags, '\"highway\"'))").fetchall()  # (a highway with another family's tag first)
+    rows = db.execute("SELECT rowid, lon, lat, len_m, CASE WHEN otype = 'r' OR json_extract(tags, '$.area') = 'yes' THEN '' ELSE json_extract(tags, '$.highway') END "
+                      "FROM feat WHERE fam = 'road' OR "
+                      "(otype = 'w' AND instr(tags, '\"highway\"'))").fetchall()  # (a highway with another family's tag first; area=yes: a square's outline, no axis)
     rid = np.array([r[0] for r in rows])
     lon, lat, ln = (np.array([r[i] for r in rows], float) for i in (1, 2, 3))
     cls = np.array([classes.get(r[4], -1) for r in rows])
@@ -196,9 +228,13 @@ def road_rows(db, regions, classes):
     return want
 
 
-def osm_roads(regions, classes):
+DEEP = 99  # osm_roads: a road tunnel of 300 m and more
+
+
+def osm_roads(regions, classes, surface=0):
     """regions [(lon, lat, radius m)] → per region [(cls, n×2 lon/lat)] of the store's highway ways of `classes`
-    (highway → cls) that come within the radius (road_rows)."""
+    (highway → cls) that come within the radius (road_rows). In the first `surface` regions the deep tunnels
+    (game_city.deep: nothing of them is on the ground) have class DEEP; the tiles of the provinces not built since still draw them."""
     covered("regions", [list(r) for r in regions])
     db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
     want = road_rows(db, regions, classes)
@@ -206,20 +242,27 @@ def osm_roads(regions, classes):
     ids = list(want)
     for s in range(0, len(ids), 5000):
         q = ids[s:s + 5000]
-        for r, g, t, L in db.execute(f"SELECT rowid, geom, json_extract(tags, '$.highway'), len_m FROM feat WHERE rowid IN ({','.join('?' * len(q))})", q):
+        for r, g, t, tun, L, ot, oid in db.execute(f"SELECT rowid, geom, json_extract(tags, '$.highway'), json_extract(tags, '$.tunnel'), len_m, otype, oid FROM feat WHERE rowid IN ({','.join('?' * len(q))})", q):
+            deep = GC.deep({"tunnel": tun}, L)
             for ring in dec(g):
                 if closed(ring, L):
                     ring = np.vstack([ring, ring[:1]])
+                if ot == "w":  # (a measured street: what is wanted is our line, not OpenStreetMap's)
+                    ring = osm_fixes.line(oid, [tuple(p) for p in ring.tolist()])
                 for k in want[r]:
-                    out[k].append((classes[t], np.asarray(ring, float)))
+                    out[k].append((DEEP if deep and k < surface else classes[t], np.asarray(ring, float)))
+    for k, (lo, la, rad) in enumerate(regions):  # (our own corrections: ways OpenStreetMap lacks are wanted too)
+        dy = rad / 110_574
+        dx = dy / math.cos(math.radians(la))
+        out[k] += [(classes[t["highway"]], np.array(ll)) for _, t, ll in osm_fixes.ways((lo - dx, la - dy, lo + dx, la + dy)) if t["highway"] in classes]
     return out
 
 
 def closed(ring, len_m):
     """Was this store way closed? (osm_full keeps a closed way without its repeated vertex; its len_m counts the
     closing segment.)"""
-    k = math.cos(math.radians(ring[0, 1]))
-    seg = lambda a, b: math.hypot((b[0] - a[0]) * k, b[1] - a[1]) * 111_195  # noqa: E731
+    kx, ky = 111_320 * math.cos(math.radians(ring[0, 1])), 110_574  # (as osm_full.metres: other metres hide a short closing piece)
+    seg = lambda a, b: math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky)  # noqa: E731
     open_m = sum(seg(a, b) for a, b in zip(ring[:-1], ring[1:]))
     return len(ring) >= 3 and abs(len_m - open_m - seg(ring[-1], ring[0])) < abs(len_m - open_m)
 
@@ -251,10 +294,28 @@ def dec(b):
     return out
 
 
-def road_stats(drawn, ref, H):
-    """drawn rows [cls, x0, y0…], ref [n×2 frame metres] → offsets and coverage inside |x|, |y| ≤ H."""
+def tunnels_drawn(rows, deep, surface, H):
+    """The deep tunnels that a scene draws all the same → [(length m, share of it with a drawn line within ROAD_MAX_M)] of
+    those over a tenth; not counted: where a street of the surface runs within 5 m, and the 30 m at the mouths."""
+    drawn, out = segs_of([r[1:] for r in rows]), []
+    for q in deep:
+        P, _ = samples([[0] + q.ravel().tolist()], H - 1)
+        P = P[(nearest(P, segs_of(surface)) > 5) & (np.hypot(*(P - q[0]).T) > 30) & (np.hypot(*(P - q[-1]).T) > 30)]
+        share = float((nearest(P, drawn) <= ROAD_MAX_M).mean()) if len(P) else 0.0
+        if share > 0.1:
+            out.append((round(len(P) * STEP), round(share, 2)))
+    return out
+
+
+def road_stats(drawn, ref, H, moved=()):
+    """drawn rows [cls, x0, y0…], ref [n×2 frame metres] → offsets and coverage inside |x|, |y| ≤ H. moved: the listed new
+    lines (MOVED) in the same frame: a far sample on one of them, up to MOVED_MAX_M, counts in "moved", not in "max"."""
     P, O = samples(drawn, H)
     d = nearest(P, segs_of(ref))
+    named = np.zeros(len(d), bool)
+    far = np.flatnonzero(d > ROAD_MAX_M)
+    if len(moved) and len(far):
+        named[far] = (d[far] <= MOVED_MAX_M) & (nearest(P[far], segs_of(moved)) <= ROAD_MAX_M)
     R, _ = samples([[0] + q.ravel().tolist() for q in ref], H - 1)
     cov = nearest(R, segs_of([r[1:] for r in drawn]), 3.5) if len(R) else np.zeros(0)
     per = {}
@@ -262,8 +323,8 @@ def road_stats(drawn, ref, H):
         m = d[O == i]
         per[int(i)] = (float(m.mean()), float(m.max()), len(m) * STEP)
     return dict(d=d, per=per, n=len(d), mean=float(d.mean()) if len(d) else 0.0, p95=float(np.percentile(d, 95)) if len(d) else 0.0,
-                max=float(d.max()) if len(d) else 0.0, far=float((d >= REACH).mean()) if len(d) else 0.0,
-                coverage=float((cov <= 3).mean()) if len(cov) else 1.0)
+                max=float(d[~named].max()) if (~named).any() else 0.0, moved=float(d[named].max()) if named.any() else 0.0, far=float((d >= REACH).mean()) if len(d) else 0.0,
+                coverage=float((cov <= 3).mean()) if len(cov) else 1.0, osm_m=len(cov) * STEP)
 
 
 def scenes(only=None):
@@ -300,28 +361,284 @@ def road_regions(sc, ts):
     return regions
 
 
+def scale_of(o):
+    """The metres per degree (east, north) a scene is drawn in, from its file's origin (web/js/core/util.js mPerDeg)."""
+    return tuple(o["m_deg"]) if "m_deg" in o else scene_scale("", o["lat"])
+
+
+def joint_stats(rows, lonlat, ref, H):
+    """Junction by junction: the OSM nodes two or more drawn ways share (the same coordinates), against the points two or
+    more drawn rows share → {n, missing: no drawn vertex within ROAD_MAX_M, loose: one, but of a single row (not
+    connected), extra: drawn junctions where OSM has none, max: the farthest junction, at: the first few faults}."""
+    def shared(lines, key):
+        n = {}
+        for i, q in enumerate(lines):
+            for p in {key(v) for v in q}:
+                n[p] = n.get(p, 0) + 1
+        return n
+    use = shared(lonlat, lambda v: (round(v[0] * 1e7), round(v[1] * 1e7)))
+    every = {(round(v[0] * 1e7), round(v[1] * 1e7)): (float(x), float(y)) for q, m in zip(lonlat, ref) for v, (x, y) in zip(q, m)}
+    want = [xy for k, xy in every.items() if use[k] > 1 and max(abs(xy[0]), abs(xy[1])) < H - 1]
+    pts = shared([np.asarray(r[1:], float).reshape(-1, 2) for r in rows], lambda v: (round(float(v[0]), 1), round(float(v[1]), 1)))
+    have = [p for p, c in pts.items() if c > 1]
+    closing = []  # (a loop's closing point, a way crossing itself: cut by the edge it meets itself, two rows of one way)
+    for q, m in zip(lonlat, ref):
+        u, k = np.unique(np.round(np.asarray(q) * 1e7), axis=0, return_index=True)
+        closing += [tuple(map(float, m[a])) for a in set(range(len(q))) - set(k.tolist())]
+    inner = np.array([p for p in have if max(abs(p[0]), abs(p[1])) < H - 1], float).reshape(-1, 2)
+    every = [xy for k, xy in every.items() if use[k] > 1]
+    seg = lambda P: np.array([[x, y, x, y] for x, y in P], float).reshape(-1, 4)  # noqa: E731
+    W = np.array(want, float).reshape(-1, 2)
+    d_any, d_have = nearest(W, seg(pts), 3.0), nearest(W, seg(have), 3.0)
+    extra = nearest(inner, seg(every + closing), 3.0) > ROAD_MAX_M
+    missing, loose = d_any > ROAD_MAX_M, (d_any <= ROAD_MAX_M) & (d_have > ROAD_MAX_M)
+    return dict(n=len(want), missing=int(missing.sum()), loose=int(loose.sum()), extra=int(extra.sum()),
+                max=float(d_have[~missing & ~loose].max()) if (~missing & ~loose).any() else 0.0,
+                at=[[k, round(float(x), 1), round(float(y), 1)] for k, m, Q in (("missing", missing, W), ("loose", loose, W), ("extra", extra, inner)) for x, y in Q[m][:4]])
+
+
+# --- the frames themselves ------------------------------------------------------------------------------------------------
+def geodesic(lo1, la1, lo2, la2):
+    """Vincenty's inverse on WGS84 → (metres, bearing in degrees)."""
+    a, f = 6378137.0, 1 / 298.257223563
+    b = a * (1 - f)
+    u1, u2, L = math.atan((1 - f) * math.tan(math.radians(la1))), math.atan((1 - f) * math.tan(math.radians(la2))), math.radians(lo2 - lo1)
+    lam = L
+    for _ in range(100):
+        sl, cl = math.sin(lam), math.cos(lam)
+        y, x = math.cos(u2) * sl, math.cos(u1) * math.sin(u2) - math.sin(u1) * math.cos(u2) * cl
+        ss, cs = math.hypot(y, x), math.sin(u1) * math.sin(u2) + math.cos(u1) * math.cos(u2) * cl
+        if not ss:
+            return 0.0, 0.0
+        sg, sa = math.atan2(ss, cs), math.cos(u1) * math.cos(u2) * sl / ss
+        c2 = 1 - sa * sa
+        cm = cs - 2 * math.sin(u1) * math.sin(u2) / c2 if c2 else 0.0
+        C, old = f / 16 * c2 * (4 + f * (4 - 3 * c2)), lam
+        lam = L + (1 - C) * f * sa * (sg + C * ss * (cm + C * cs * (2 * cm * cm - 1)))
+        if abs(lam - old) < 1e-13:
+            break
+    q = c2 * (a * a - b * b) / (b * b)
+    A, B = 1 + q / 16384 * (4096 + q * (q * (320 - 175 * q) - 768)), q / 1024 * (256 + q * (q * (74 - 47 * q) - 128))
+    ds = B * ss * (cm + B / 4 * (cs * (2 * cm * cm - 1) - B / 6 * cm * (4 * ss * ss - 3) * (4 * cm * cm - 3)))
+    return b * A * (sg - ds), math.degrees(math.atan2(y, x)) % 360
+
+
+def affine_of(C):
+    """web/js/ext/game/logic/frame.js frameOf: the scene's metres → map metres about its map point, and back."""
+    o, h, (kx, ky) = C["origin"], C["half_m"], scale_of(C["origin"])
+
+    def P(x, y):
+        mx, my = to_map(np.array([o["lon"] + x / kx]), np.array([o["lat"] + y / ky]))
+        return np.array([(mx[0] - C["map"]["x"]) * GS.M, (C["map"]["y"] - my[0]) * GS.M])
+    t = P(0, 0)
+    A = np.column_stack([(P(h, 0) - P(-h, 0)) / (2 * h), (P(0, h) - P(0, -h)) / (2 * h)])
+    return P, lambda q: (np.asarray(q, float).reshape(-1, 2) - t) @ np.linalg.inv(A).T
+
+
+def measure_frames(only=None):
+    """Per scene: the drawn distance and direction between far points of its square against the ellipsoid's, in parts per
+    million and degrees; and, for a priority scene, the street tiles as the 3D draws them round it (their map metres
+    through the scene's affine fit): the same over an 800 m tile up to 10 km away, and what is left at the seam: the frame
+    (a point of the square's edge reached both ways) and the roads (an axis cut at the edge against the tiles' axes)."""
+    from pmtiles.reader import MmapSource, Reader
+    man = json.loads((ROOT / "web/data/game/streets.json").read_text())
+    arc = ROOT / "web/dev/streets" / man["archive"]["file"]
+    inv = GC.MapProjection(GC.FRAME["min_x"], GC.FRAME["max_y"], GC.MARGIN).inverse
+    out = {}
+    for sid, C in scenes(only):
+        o, H, (kx, ky) = C["origin"], C["half_m"], scale_of(C["origin"])
+        ll = lambda p: (o["lon"] + p[0] / kx, o["lat"] + p[1] / ky)  # noqa: E731,B023
+
+        def err(p, q, a, b):  # drawn p → q against a → b (lon, lat) on the ellipsoid
+            d, az = geodesic(*a, *b)
+            turn = math.degrees(math.atan2(q[0] - p[0], q[1] - p[1])) - az
+            return abs(math.dist(p, q) / d - 1) * 1e6, abs((turn + 180) % 360 - 180)
+        e = [err(p, q, ll(p), ll(q)) for p, q in (((-H, 0), (H, 0)), ((0, -H), (0, H)), ((-H, -H), (H, H)), ((-H, H), (H, -H)), ((0, 0), (H, H)))]
+        r = dict(ppm=max(x for x, _ in e), deg=max(x for _, x in e), priority="m_deg" in o)
+        if r["priority"] and arc.exists():
+            rd = Reader(MmapSource(open(arc, "rb")))
+            P, back = affine_of(C)
+            far = []
+            for x, y in ((2000, 2000), (0, 3500), (-4000, 1000), (3500, 9000), (-6000, -8000)):
+                tx, ty = (math.floor(v) for v in ((C["map"]["x"] + x / GS.M) / GS.SIDE, (C["map"]["y"] - y / GS.M) / GS.SIDE))
+                for u, v in (((0, 0), (1, 1)), ((0, 1), (1, 0)), ((0, .5), (1, .5)), ((.5, 1), (.5, 0))):
+                    m = [((tx + a) * GS.SIDE, (ty + b) * GS.SIDE) for a, b in (u, v)]
+                    p, q = back([((a - C["map"]["x"]) * GS.M, (C["map"]["y"] - b) * GS.M) for a, b in m])
+                    far.append(err(tuple(p), tuple(q), inv(*m[0]), inv(*m[1])))
+            r.update(tile_ppm=max(x for x, _ in far), tile_deg=max(x for _, x in far), seams={})
+            S = [np.asarray(q[1:], float).reshape(-1, 2) for q in C["roads"]]
+            for side, ax, sg in (("east", 0, 1), ("west", 0, -1), ("north", 1, 1), ("south", 1, -1)):
+                E = np.array([[sg * H, t] if ax == 0 else [t, sg * H] for t in range(-H, H + 1, 50)], float)
+                fr = np.hypot(*(back([P(*p) for p in E]) - E).T).max()
+                cut = np.array([p for q in S for p in (q[0], q[-1]) if abs(p[ax] - sg * H) < 0.11], float).reshape(-1, 2)
+                rows = []
+                for tx, ty in {(math.floor((C["map"]["x"] + m[0] / GS.M) / GS.SIDE), math.floor((C["map"]["y"] - m[1] / GS.M) / GS.SIDE)) for m in (P(*p) for p in E)}:
+                    raw = rd.get(GS.Z, tx, ty)
+                    if raw:
+                        T = json.loads(gzip.decompress(raw))
+                        off = np.array([(T["map"]["x"] - C["map"]["x"]) * GS.M, (C["map"]["y"] - T["map"]["y"]) * GS.M])
+                        rows += [back(np.asarray(q[1:], float).reshape(-1, 2) + off) for q in T["roads"] if q[0] <= 5]
+                d = nearest(cut, segs_of(rows), REACH) if len(cut) else np.zeros(0)
+                r["seams"][side] = dict(frame=float(fr), roads=len(d), worst=float(d.max()) if len(d) else 0.0)
+        out[sid] = r
+    return out
+
+
+def quads(roads, hw):
+    """Road rows as strips hw m to each side of the axis, segment by segment (GeoJSON polygons)."""
+    out = []
+    for r in roads:
+        p = np.reshape(r[1:], (-1, 2)).astype(float)
+        for a, b in zip(p, p[1:]):
+            d = b - a
+            if d.any():
+                n = np.array([-d[1], d[0]]) * hw / math.hypot(*d)
+                out.append({"type": "Polygon", "coordinates": [[tuple(q) for q in (a + n, b + n, b - n, a - n, a + n)]]})
+    return out
+
+
+def on_roads(D):
+    """A scene's or tile's machine-detected houses (buildings_ms) → (how many, how many with over 15 % of themselves on the
+    middle 3 m of a street): a surveyed street with a house on it means that the outlines stand off their place."""
+    from rasterio.features import rasterize
+    from rasterio.transform import Affine
+    rows = GC.unpack_rows(D["buildings_ms"]) if isinstance(D["buildings_ms"], dict) else D["buildings_ms"][:D["ctx"][1]]
+    q = quads([r for r in D["roads"] if r[0] <= 4], 1.5)
+    if not rows or not q:
+        return len(rows), 0
+    H = D["half_m"]
+    grid = dict(out_shape=(int(2 * H), int(2 * H)), transform=Affine(1, 0, -H, 0, -1, H))
+    lab = rasterize([({"type": "Polygon", "coordinates": [[*zip(r[2::2], r[3::2]), (r[2], r[3])]]}, i + 1) for i, r in enumerate(rows)], dtype="int32", **grid).ravel()
+    road = rasterize(q, dtype="uint8", **grid).ravel()
+    n = np.bincount(lab, minlength=len(rows) + 1)[1:]
+    return len(rows), int((np.bincount(lab, weights=road, minlength=len(rows) + 1)[1:] > .15 * np.maximum(n, 1)).sum())
+
+
+def raster_offset(sid, C):
+    """Where the scene's houses would have to stand to fit Google's height raster best, as (east, north) m for OpenStreetMap's
+    and for the machine-detected ones: the two must agree, whatever the raster's own offset. None: no raster here."""
+    import rasterio
+    from rasterio.features import rasterize
+    from rasterio.warp import transform
+    from pipeline.build.game_heights import DIR
+    if not (DIR / f"{sid}.tif").exists():
+        return None
+    o, (kx, ky) = C["origin"], scale_of(C["origin"])
+    out = []
+    with rasterio.open(DIR / f"{sid}.tif") as t:
+        a, px = np.minimum(t.read(1).astype(float), 200), abs(t.transform[0])  # (dm; a tower must not outvote a street of houses)
+        for rows in (C["buildings"], GC.unpack_rows(C["buildings_ms"])):
+            polys = []
+            for r in rows:
+                xs, ys = transform("EPSG:4326", t.crs, [o["lon"] + x / kx for x in r[2::2]], [o["lat"] + y / ky for y in r[3::2]])
+                polys.append({"type": "Polygon", "coordinates": [[*zip(xs, ys), (xs[0], ys[0])]]})
+            m = rasterize(polys, out_shape=a.shape, transform=t.transform, dtype="uint8").astype(bool)
+            k, near = round(4 / px), m.copy()
+            for ax in (0, 1):
+                near = np.logical_or.reduce([np.roll(near, d, ax) for d in range(-k, k + 1, 2)])
+            e = round(20 / px)
+            pts = []
+            for q in (m, near & ~m):
+                w, c = np.nonzero(q[e:-e, e:-e])
+                pick = np.random.default_rng(1).permutation(len(w))[:150_000]
+                pts.append((w[pick] + e, c[pick] + e))
+            D = np.arange(-16, 17, 2)
+            S = np.array([[a[pts[0][0] - round(dy / px), pts[0][1] + round(dx / px)].mean() - a[pts[1][0] - round(dy / px), pts[1][1] + round(dx / px)].mean() for dx in D] for dy in D])
+            i, j = np.unravel_index(S[1:-1, 1:-1].argmax(), (15, 15))
+            i, j = i + 1, j + 1
+            top = lambda u, v, w: (u - w) / 2 / (u - 2 * v + w)  # noqa: E731  (the parabola through three)
+            out.append((float(D[j] + 2 * top(*S[i, j - 1:j + 2])), float(D[i] + 2 * top(*S[i - 1:i + 2, j]))))
+    return out
+
+
+def measure_houses(only=None, every=25):
+    """The machine-detected houses of the priority scenes and tiles (pipeline/outline_shift.py moves them where they truly stand)."""
+    out = {}
+    for sid, C in scenes(only):
+        if "m_deg" in C["origin"]:
+            n, on = on_roads(C)
+            f = raster_offset(sid, C)
+            out[sid] = dict(n=n, on=on, offset=f and [round(b - a, 1) for a, b in zip(*f)])
+    k = [on_roads(T) for _, T in street_tiles(every) if T.get("province") in PRIORITY] if every else []
+    out["tiles"] = dict(n=sum(a for a, _ in k), on=sum(b for _, b in k), offset=None)
+    return out
+
+
+def measure_places(only=None):
+    """The registry's places of the priority scenes (landmarks.json, drawn from their OSM outlines or as models): is each
+    one's OSM element still there, and how far does it stand from it → [{id, name, off_m or None (no reference here)}]."""
+    ref, out = places_osm(), []
+    org = {sid: C["origin"] for sid, C in scenes(only) if "m_deg" in C["origin"]}
+    for r in json.loads((ROOT / "web/data/game/landmarks.json").read_text())["landmarks"]:
+        if r.get("scene") not in org or "x" not in r:
+            continue
+        o, (kx, ky) = org[r["scene"]], scale_of(org[r["scene"]])
+        f = next((f for f in ref.get(r["scene"], {}).get("features", []) if f["osm"] == r.get("osm")), None)
+        off = None
+        if f:
+            q = [((lo - o["lon"]) * kx, (la - o["lat"]) * ky) for lo, la in (f.get("ring") or f.get("line") or [f["pt"]])]
+            if f.get("line"):
+                off = round(float(nearest(np.array([[r["x"], r["y"]]], float), segs_of([q]), 1e4)[0]), 2)
+            else:
+                off = round(math.dist(GL.centroid(q) if len(q) > 2 else q[0], (r["x"], r["y"])), 2)
+        out.append(dict(id=r["id"], name=r["name"], status=r["status"], osm=r.get("osm"), off_m=off))
+    return out
+
+
 def measure_roads(only=None, every=100):
     sc = [(sid, C) for sid, C in scenes(only) if C.get("roads")]
     ts = list(street_tiles(every)) if every else []
-    ref = osm_roads(road_regions(sc, ts), ROAD_CLASSES)
+    ref = osm_roads(road_regions(sc, ts), ROAD_CLASSES, surface=len(sc))
     for k, (sid, C) in enumerate(sc):  # (the two archipelago scenes come from their own extract, not the store's)
         if "game_osm_islands" in C.get("sources", []):
             ref[k] = island_roads(sid, ROAD_CLASSES)
     out = dict(scenes={}, tiles={})
     for k, (sid, C) in enumerate(sc):
         lo, la = C["origin"]["lon"], C["origin"]["lat"]
-        ky = GC.R_M * math.pi / 180
-        kx = ky * math.cos(math.radians(la))
-        lines = [np.column_stack([(q[:, 0] - lo) * kx, (q[:, 1] - la) * ky]) for c, q in ref[k] if c <= 5]
-        out["scenes"][sid] = dict(road_stats(C["roads"], lines, C["half_m"]), rows=C["roads"])
-    for k, (tid, T) in enumerate(ts, len(sc)):
+        kx, ky = scale_of(C["origin"])
+        local = lambda want: [np.column_stack([(q[:, 0] - lo) * kx, (q[:, 1] - la) * ky]) for c, q in ref[k] if want(c)]  # noqa: B023, E731
+        lines, deep = local(lambda c: c <= 5), local(lambda c: c == DEEP)
+        ref[k] = [q for c, q in ref[k] if c <= 5]
+        out["scenes"][sid] = dict(road_stats(C["roads"], lines, C["half_m"]), rows=C["roads"], priority="m_deg" in C["origin"],
+                                  joints=joint_stats(C["roads"], ref[k], lines, C["half_m"]),
+                                  tunnels=tunnels_drawn(C["roads"], deep, lines, C["half_m"]), n_deep=len(deep))
+    out["tiles"] = tile_stats(ts, ref[len(sc):])
+    return out
+
+
+def tile_stats(ts, ref):
+    """Street tiles [(id, tile)] against their OSM ways (osm_roads of their regions) → {id: road_stats + joints}."""
+    out = {}
+    moved = [np.column_stack(to_map(*np.array(r["new"], float).T)) for r in json.loads(MOVED.read_text())["rows"]] if MOVED.exists() else []
+    for k, (tid, T) in enumerate(ts):
         cx, cy = T["map"]["x"], T["map"]["y"]
+        here = [np.column_stack([(q[:, 0] - cx) * GS.M, (cy - q[:, 1]) * GS.M]) for q in moved if abs(q[0, 0] - cx) < 20 and abs(q[0, 1] - cy) < 20]
         lines = []
         for _, q in ref[k]:
             mx, my = to_map(q[:, 0], q[:, 1])
             lines.append(np.column_stack([(mx - cx) * GS.M, (cy - my) * GS.M]))
-        out["tiles"][tid] = dict(road_stats(T["roads"], lines, T["half_m"]), rows=T["roads"])
+        out[tid] = dict(road_stats(T["roads"], lines, T["half_m"], here), rows=T["roads"], priority=T.get("province") in PRIORITY,
+                                 joints=joint_stats(T["roads"], [q for _, q in ref[k]], lines, T["half_m"]))
     return out
+
+
+def _country(job):
+    f, items = job
+    from pmtiles.reader import MmapSource, Reader
+    rd = Reader(MmapSource(open(f, "rb")))
+    ts = [(f"{x}/{y}", json.loads(gzip.decompress(rd.get(z, x, y)))) for z, x, y in items]
+    return [(t, r["n"], r["max"], r["mean"], round((1 - r["coverage"]) * r["osm_m"]), r["joints"])
+            for t, r in tile_stats(ts, osm_roads(road_regions([], ts), ROAD_CLASSES)).items()]
+
+
+def country_roads(f):
+    """Every tile of a street archive against the full-tag store (STORE = FULL): the metres of OSM road with no drawn line
+    within 3 m, and the junctions, tile by tile → [(tile, samples, farthest m, mean m, missing m, joints)]."""
+    from multiprocessing import get_context
+    from pmtiles.reader import MmapSource, all_tiles
+    keys = sorted(k for k, _ in all_tiles(MmapSource(open(f, "rb"))))
+    with get_context("fork").Pool(int(os.environ.get("ACCURACY_WORKERS", "4"))) as pool:
+        return [r for part in pool.imap_unordered(_country, [(f, keys[i:i + 1000]) for i in range(0, len(keys), 1000)]) for r in part]
 
 
 # --- landmarks ----------------------------------------------------------------------------------------------------------
@@ -566,8 +883,7 @@ def measure_landmarks():
         if pl:  # a place with no registry row (Hồ Con Rùa): its x, y against the OSM outline of that name (the extract)
             res = dict(asset=name, id=f"{pl['scene']}:{pl['key']}", name=pl["key"], scene=pl["scene"], ref="missing")
             c = origin[pl["scene"]]
-            ky = GC.R_M * math.pi / 180
-            kx = ky * math.cos(math.radians(c["lat"]))
+            kx, ky = scene_scale(c["id"], c["lat"])
             for f in places_osm().get(pl["scene"], {}).get("features", []):
                 if f["tags"].get("name") == pl["key"] and f.get("ring"):
                     ring = [((lo - c["lon"]) * kx, (la - c["lat"]) * ky) for lo, la in f["ring"]]
@@ -589,8 +905,7 @@ def measure_landmarks():
         lines = [P(ln) for ln in row.get("lines") or []]
         if row["scene"]:
             c = origin[row["scene"]]
-            ky = GC.R_M * math.pi / 180
-            kx = ky * math.cos(math.radians(c["lat"]))
+            kx, ky = scene_scale(c["id"], c["lat"])
             fr = lambda ring: [((lo - c["lon"]) * kx, (la - c["lat"]) * ky) for lo, la in ring]  # noqa: E731
             ax, ay, osm = row["x"], row["y"], row.get("osm")
             own = ring + parts if tags.get("building") else (parts or ring)
@@ -857,7 +1172,7 @@ def build_extract():
                        src.execute(f"SELECT rowid, {cols} FROM feat WHERE rowid IN ({','.join('?' * len(q))}) ORDER BY rowid", q))
     db.execute("CREATE TEMP TABLE road(r INTEGER PRIMARY KEY)")
     db.executemany("INSERT INTO road VALUES (?)", [(r,) for r in roads])
-    db.execute("UPDATE feat SET tags = json_object('highway', json_extract(tags, '$.highway')) WHERE rowid IN (SELECT r FROM road)")  # (the gate reads only a road row's highway tag)
+    db.execute("UPDATE feat SET tags = json_patch(json_object('highway', json_extract(tags, '$.highway')), json_object('area', json_extract(tags, '$.area'), 'tunnel', json_extract(tags, '$.tunnel'))) WHERE rowid IN (SELECT r FROM road)")  # (the gate reads only a road row's highway and area tags)
     db.executemany("INSERT INTO meta VALUES (?, ?)", src.execute("SELECT k, v FROM meta"))
     for sid, C in sc:
         if "game_osm_islands" in C.get("sources", []):
@@ -869,6 +1184,10 @@ def build_extract():
         if pl:
             fs = [f for f in allp.get(pl["scene"], {}).get("features", []) if f["tags"].get("name") == pl["key"]]
             places.setdefault(pl["scene"], {"features": []})["features"] += fs
+    for r in json.loads((ROOT / "web/data/game/landmarks.json").read_text())["landmarks"]:  # (measure_places)
+        if r.get("scene") in TRUE_FRAME:
+            have = places.setdefault(r["scene"], {"features": []})["features"]
+            have += [f for f in allp.get(r["scene"], {}).get("features", []) if f["osm"] == r.get("osm") and f not in have]
     db.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", [("places", json.dumps(places)), ("regions", json.dumps(regions)),
                                                             ("ways", json.dumps(ways)), ("elements", json.dumps(refs))])
     db.commit()
@@ -950,7 +1269,8 @@ def main(argv=None):
     ap.add_argument("--json")
     ap.add_argument("--tiles-every", type=int, default=100)
     ap.add_argument("--scenes")
-    ap.add_argument("--only", choices=("roads", "landmarks"))
+    ap.add_argument("--only", choices=("roads", "frames", "landmarks"))
+    ap.add_argument("--country", metavar="ARCHIVE", help="every tile of this street archive: missing roads and junctions (needs the full-tag store)")
     ap.add_argument("--catalog", action="store_true", help="rebuild web/data/catalog/signature_landmarks.json (Wikidata over the network, cached)")
     ap.add_argument("--refresh", action="store_true", help="with --catalog: fetch Wikidata again")
     ap.add_argument("--extract", action="store_true", help="build data/interim/osmfull/accuracy.sqlite from the full-tag store")
@@ -970,7 +1290,15 @@ def main(argv=None):
     if a.catalog:
         st = build_catalog(a.refresh)["stats"]
         print("catalog:", ", ".join(f"{k} {v}" for k, v in st.items()))
-    if a.only != "landmarks":
+    if a.country:
+        STORE = FULL
+        rows = report["country"] = country_roads(a.country)
+        gone = sorted(((r[4], r[0]) for r in rows if r[4] > 10), reverse=True)
+        t = {x: sum(r[5][x] for r in rows) for x in ("n", "missing", "loose", "extra")}
+        print(f"country: {len(rows)} street tiles; {sum(r[4] for r in rows) / 1000:.1f} km of OSM road not drawn, {len(gone)} tiles lack over 10 m: {gone[:12]}")
+        print(f"  farthest sample {max(r[2] for r in rows):.2f} m; {sum(r[2] > ROAD_MAX_M for r in rows)} tiles over {ROAD_MAX_M} m; junctions {t}")
+        fails += [f"tile {k}: {m} m of road missing" for m, k in gone[:50]]
+    if a.only in (None, "roads") and not a.country:
         R = measure_roads(set(a.scenes.split(",")) if a.scenes else None, a.tiles_every)
         for kind in ("scenes", "tiles"):
             S = R[kind]
@@ -984,14 +1312,63 @@ def main(argv=None):
             rows = sorted(((s["per"][i][1], s["per"][i][0], s["per"][i][2], k, i, s["rows"][i][0]) for k, s in S.items() for i in s["per"]), reverse=True)[:20]
             print(f"  worst 20 rows (max offset m, mean m, length m, {kind[:-1]}, row, class):")
             for mx, mn, L, k, i, c in rows:
-                why = "simplification (Douglas–Peucker 3 m + integer metres)" if mx <= 3.75 else "no OSM line of a drawn class within reach (source changed / other class)" if mn >= REACH * 0.8 else "partly away from its OSM line"
+                why = "simplification" if mx <= 3.75 else "no OSM line of a drawn class within reach (source changed / other class)" if mn >= REACH * 0.8 else "partly away from its OSM line"
                 print(f"    {mx:6.2f} {mn:6.2f} {L:7.0f}  {k:>14} #{i:<5} cls {c}  {why}")
             bad = sorted((s["mean"], k) for k, s in S.items() if s["mean"] > ROAD_MEAN_M)
             if bad:
                 fails.append(f"roads ({kind}): {len(bad)} over {ROAD_MEAN_M} m mean: {bad[-5:]}")
-            report[kind] = {k: {x: s[x] for x in ("n", "mean", "p95", "max", "far", "coverage")} for k, s in S.items()}
-    if a.only != "roads":
+            pri = {k: s for k, s in S.items() if s["priority"]}
+            if kind == "scenes":
+                print(f"  road tunnels of 300 m and more: {sum(s['n_deep'] for s in S.values())}, none may be drawn on the ground")
+            bad = [(k, s["tunnels"]) for k, s in pri.items() if s.get("tunnels")]
+            if bad:
+                fails.append(f"roads ({kind}): deep tunnels drawn on the ground: {bad[:5]}")
+            if pri:
+                print(f"  priority areas ({len(pri)}): farthest sample {max(s['max'] for s in pri.values()):.2f} m (≤ {ROAD_MAX_M}), least coverage {min(s['coverage'] for s in pri.values()):.4f}")
+            if named := sorted((round(s["moved"], 2), k) for k, s in pri.items() if s.get("moved")):
+                print(f"  moved, evidence named ({MOVED.relative_to(ROOT)}, ≤ {MOVED_MAX_M} m): {len(named)} priority areas: {named[-5:]}")
+            bad = sorted((round(s["max"], 2), k) for k, s in pri.items() if s["max"] > ROAD_MAX_M)
+            if bad:
+                fails.append(f"roads ({kind}): {len(bad)} priority areas with a sample over {ROAD_MAX_M} m: {bad[-5:]}")
+            for name, J in (("all", S), ("priority", pri)):
+                t = {x: sum(s["joints"][x] for s in J.values()) for x in ("n", "missing", "loose", "extra")}
+                print(f"  junctions, {name}: {t['n']} in OSM; missing {t['missing']}, not connected {t['loose']}, extra {t['extra']}")
+            bad = [(k, s["joints"]["at"]) for k, s in pri.items() if s["joints"]["missing"] + s["joints"]["loose"] + s["joints"]["extra"]]
+            if bad:
+                fails.append(f"junctions ({kind}): {len(bad)} priority areas with faults: {bad[:5]}")
+            report[kind] = {k: {x: s[x] for x in ("n", "mean", "p95", "max", "moved", "far", "coverage", "priority", "joints")} for k, s in S.items()}
+    if a.only in (None, "frames") and not a.country:
+        F = report["frames"] = measure_frames(set(a.scenes.split(",")) if a.scenes else None)
+        named = seam_named(json.loads((ROOT / "web/data/game/streets.json").read_text())["archive"]["file"])
+        for name, J in (("sphere", {k: r for k, r in F.items() if not r["priority"]}), ("true", {k: r for k, r in F.items() if r["priority"]})):
+            if J:
+                print(f"frames ({name} metres, {len(J)} scenes): distances off by up to {max(r['ppm'] for r in J.values()) / 1e4:.4f} %, directions by up to {max(r['deg'] for r in J.values()):.3f}°")
+        for k, r in F.items():
+            if r["priority"]:
+                print(f"  {k}: street tiles as drawn round it, to 10 km: distances {r.get('tile_ppm', 0) / 1e4:.4f} %, directions {r.get('tile_deg', 0):.3f}°")
+                for side, q in r.get("seams", {}).items():
+                    print(f"    seam {side}: frame {q['frame']:.2f} m; {q['roads']} roads cross, farthest from the tiles' axis {q['worst']:.2f} m")
+                    if (v := max(q["frame"], q["worst"])) > SEAM_M:
+                        if round(v, 2) <= named.get(f"{k} {side}", 0):
+                            print(f"      named exception: {named[f'{k} {side}']} m")
+                        else:
+                            fails.append(f"seam {k} {side}: {q}")
+                if r["ppm"] > FRAME_PPM:
+                    fails.append(f"frame {k}: distances {r['ppm']:.0f} ppm off the ellipsoid's")
+        for k, h in (report.setdefault("houses", measure_houses(set(a.scenes.split(",")) if a.scenes else None))).items():
+            print(f"machine-detected houses, {k}: {h['n']}, {h['on']} with over 15 % of themselves on a street's middle ({h['on'] / max(h['n'], 1):.1%}); "
+                  f"off OpenStreetMap's houses by Google's height raster: {h['offset'] or 'no raster here'}")
+            if h["on"] > HOUSES_ON * max(h["n"], 1):
+                fails.append(f"houses {k}: {h['on']} of {h['n']} stand on a street")
+            if h["offset"] and math.hypot(*h["offset"]) > HOUSES_M:
+                fails.append(f"houses {k}: {h['offset']} m off OpenStreetMap's (pipeline/outline_shift.py)")
+        P = report["places"] = measure_places(set(a.scenes.split(",")) if a.scenes else None)
+        got = [r for r in P if r["off_m"] is not None]
+        print(f"places of the priority scenes: {len(P)}, {len(got)} against their OSM element: {dist([r['off_m'] for r in got])}; without a reference here {sum(r['off_m'] is None for r in P)}")
+        fails += [f"place {r['name']} ({r['osm']}): {r['off_m']} m off its OSM element" for r in got if r["off_m"] > PLACE_M]
+    if a.only in (None, "landmarks") and not a.country:
         L = measure_landmarks()
+        print("  no reference: " + ", ".join(f"{r['asset']} ({r['name']})" for r in L if r["ref"] == "missing"))
         print(f"landmarks: {len(L)} kit models; reference: " + ", ".join(f"{k} {sum(r['ref'] == k for r in L)}" for k in sorted({r['ref'] for r in L})))
         for k, label in (("outside_m", "footprint outside the model, mean m"), ("outside_max_m", "footprint outside the model, farthest vertex m"), ("across_m", "bridge deck across m"),
                          ("anchor_m", "anchor drift m (outside the scenes)"), ("centroid_m", "body centre offset m (same extent)"),

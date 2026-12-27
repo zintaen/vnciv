@@ -18,6 +18,7 @@ import numpy as np
 from ..fetch import RAW, ROOT
 from ..geo import R_EARTH_KM
 from .game_country import bilinear, cop_name
+from .game_ground import ground_of
 
 COP_30_DIR = RAW / "big" / "game_cop_dem_30"
 COP_90_DIR = RAW / "big" / "game_cop_dem_90"
@@ -87,7 +88,7 @@ class DemSampler:
             return None
         import rasterio
 
-        with rasterio.open(path) as r:
+        with rasterio.open(ground_of(path) if res == "30" else path) as r:
             arr = r.read(1).astype(np.float32)
             tr = r.transform
         arr[~np.isfinite(arr)] = np.nan

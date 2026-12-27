@@ -1,0 +1,434 @@
+{
+ "pack": {
+  "file": "trees6.glb.gz",
+  "bytes": 199674,
+  "glb_bytes": 514428,
+  "assets": [
+   "tree_sau",
+   "tree_me",
+   "tree_me_s3",
+   "tree_me_s2",
+   "tree_sau_s3",
+   "tree_sau_s2"
+  ]
+ },
+ "assets": {
+  "tree_me": {
+   "pack": "trees6",
+   "size": [
+    9.06,
+    11.32,
+    9.09
+   ],
+   "min": [
+    -4.736,
+    0.0,
+    -4.304
+   ],
+   "verts": 2306,
+   "tris": 1404,
+   "tint": [],
+   "note": "me (Tamarindus indica), a street's grown tree: a stem that parts at ~5 m, a rounded crown of fine feathery light-green leaves ~7 m across; ~11 m, the middle one of 33 measured in Tôn Thất Thiệp (the species reaches 30 m)",
+   "pbr": true,
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "central_coast",
+     "south_east",
+     "mekong"
+    ],
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.15,
+    "sticker": null
+   },
+   "standalone_file": "entities/tree_me.glb.gz"
+  },
+  "tree_me_s2": {
+   "pack": "trees6",
+   "size": [
+    13.1,
+    14.06,
+    12.68
+   ],
+   "min": [
+    -6.666,
+    0.0,
+    -6.447
+   ],
+   "verts": 3318,
+   "tris": 1940,
+   "tint": [],
+   "note": "me, second shape: old, a broad dome ~10 m across; ~13.5 m",
+   "pbr": true
+  },
+  "tree_me_s3": {
+   "pack": "trees6",
+   "size": [
+    7.61,
+    9.56,
+    7.61
+   ],
+   "min": [
+    -4.099,
+    0.0,
+    -4.115
+   ],
+   "verts": 1658,
+   "tris": 1060,
+   "tint": [],
+   "note": "me, third shape: young; ~8.5 m",
+   "pbr": true
+  },
+  "tree_sau": {
+   "pack": "trees6",
+   "size": [
+    12.22,
+    17.03,
+    12.23
+   ],
+   "min": [
+    -6.158,
+    0.0,
+    -5.717
+   ],
+   "verts": 2958,
+   "tris": 1760,
+   "tint": [],
+   "note": "sấu (Dracontomelon duperreanum, Hà Nội's street tree), grown: straight pale stem, its foot swelling a little, a dense dark-green rounded crown of pinnate leaves; ~16 m (to 25 m)",
+   "pbr": true,
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null
+   },
+   "standalone_file": "entities/tree_sau.glb.gz"
+  },
+  "tree_sau_s2": {
+   "pack": "trees6",
+   "size": [
+    14.16,
+    20.34,
+    15.05
+   ],
+   "min": [
+    -7.405,
+    0.0,
+    -7.086
+   ],
+   "verts": 3526,
+   "tris": 2064,
+   "tint": [],
+   "note": "sấu, second shape: old, a wide crown; ~19 m",
+   "pbr": true
+  },
+  "tree_sau_s3": {
+   "pack": "trees6",
+   "size": [
+    9.25,
+    12.96,
+    10.1
+   ],
+   "min": [
+    -4.416,
+    0.0,
+    -4.973
+   ],
+   "verts": 2187,
+   "tris": 1344,
+   "tint": [],
+   "note": "sấu, third shape: young; ~12 m",
+   "pbr": true
+  }
+ },
+ "lod": {
+  "tree_me": {
+   "pack": "trees6",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.73,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees6.glb.gz",
+     "tris": 1404,
+     "verts": 2306,
+     "bytes": 199674,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees6-l1.glb.gz",
+     "tris": 816,
+     "verts": 1357,
+     "bytes": 124241,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees6-l2.glb.gz",
+     "tris": 658,
+     "verts": 1041,
+     "bytes": 81314,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees6-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2176,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees6-imp.webp",
+    "bytes": 40536
+   }
+  },
+  "tree_me_s2": {
+   "pack": "trees6",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 8.354,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees6.glb.gz",
+     "tris": 1940,
+     "verts": 3318,
+     "bytes": 199674,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees6-l1.glb.gz",
+     "tris": 1150,
+     "verts": 1934,
+     "bytes": 124241,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees6-l2.glb.gz",
+     "tris": 888,
+     "verts": 1410,
+     "bytes": 81314,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees6-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2176,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees6-imp.webp",
+    "bytes": 40536
+   }
+  },
+  "tree_me_s3": {
+   "pack": "trees6",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.633,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees6.glb.gz",
+     "tris": 1060,
+     "verts": 1658,
+     "bytes": 199674,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees6-l1.glb.gz",
+     "tris": 592,
+     "verts": 964,
+     "bytes": 124241,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees6-l2.glb.gz",
+     "tris": 496,
+     "verts": 772,
+     "bytes": 81314,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees6-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2176,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees6-imp.webp",
+    "bytes": 40536
+   }
+  },
+  "tree_sau": {
+   "pack": "trees6",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 8.665,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees6.glb.gz",
+     "tris": 1760,
+     "verts": 2958,
+     "bytes": 199674,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees6-l1.glb.gz",
+     "tris": 1062,
+     "verts": 1741,
+     "bytes": 124241,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees6-l2.glb.gz",
+     "tris": 576,
+     "verts": 934,
+     "bytes": 81314,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees6-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2176,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees6-imp.webp",
+    "bytes": 40536
+   }
+  },
+  "tree_sau_s2": {
+   "pack": "trees6",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 10.227,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees6.glb.gz",
+     "tris": 2064,
+     "verts": 3526,
+     "bytes": 199674,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees6-l1.glb.gz",
+     "tris": 1262,
+     "verts": 2106,
+     "bytes": 124241,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees6-l2.glb.gz",
+     "tris": 684,
+     "verts": 1143,
+     "bytes": 81314,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees6-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2176,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees6-imp.webp",
+    "bytes": 40536
+   }
+  },
+  "tree_sau_s3": {
+   "pack": "trees6",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.984,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees6.glb.gz",
+     "tris": 1344,
+     "verts": 2187,
+     "bytes": 199674,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees6-l1.glb.gz",
+     "tris": 784,
+     "verts": 1286,
+     "bytes": 124241,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees6-l2.glb.gz",
+     "tris": 644,
+     "verts": 1014,
+     "bytes": 81314,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees6-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2176,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees6-imp.webp",
+    "bytes": 40536
+   }
+  }
+ }
+}

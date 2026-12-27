@@ -142,9 +142,12 @@ export function install(app) {
     // (the view's day/night in quarters: the haze dims at night; it changes at most once a minute)
     sig: () => `${doc?.generated}|${M?.enabled ? 1 : 0}|${app.daynight?.on ? Math.round(dayAt(app.cam.view()) * 4) : 4}|${on ? 1 : 0}${figOn ? 1 : 0}${windOn ? 1 : 0}${boltOn ? 1 : 0}`,
     draw(ctx, vp, _w, o) {
+      // (from the city view in the map looks from under the clouds: the veil goes over s 6 to 15, where all of a view lay in
+      // one sheet of it and a village read as faded beside a town in the sun)
+      const veil = Math.max(0, Math.min(1, (375 - o.Rpx) / 225));
       if (on) {
         cloudMask ||= makeCloudMask();
-        ctx.globalAlpha = CLOUD_A_NIGHT + (CLOUD_A - CLOUD_A_NIGHT) * dayAt(vp);
+        ctx.globalAlpha = veil * (CLOUD_A_NIGHT + (CLOUD_A - CLOUD_A_NIGHT) * dayAt(vp));
         ctx.imageSmoothingEnabled = true;
         ctx.drawImage(cloudMask, 0, 0, cloudMask.width * CPX, cloudMask.height * CPX);
         ctx.globalAlpha = 1;
@@ -309,7 +312,7 @@ export function install(app) {
   });
 
   // --- lightning: brief flashes where the model rains at least LIGHTNING_MM mm/h (illustrative timing and place) -----
-  // Each such point flashes on its own deterministic cycle (6–16 s, a third of the cycles skipped), a double flicker
+  // Each such point flashes on its own deterministic cycle (6–16 s, a third of the cycles skipped), one flash with a slight flicker
   // of ~0.3 s: a soft glow, plus a small forked bolt once zoomed in. Drawn above the night shade (z 92) on the frames
   // the rain streaks already ask for (those points always rain); nothing with Effects off (the still layer marks
   // the points with a small bolt instead).
@@ -328,7 +331,7 @@ export function install(app) {
   function flash(q, tm) {
     const P = 6 + 10 * ihash(q, 1), c = Math.floor((tm + P * ihash(q, 2)) / P), u = tm + P * ihash(q, 2) - c * P;
     if (u > 0.32 || ihash(q, c + 7) < 0.34) return 0;
-    return u < 0.06 ? 1 : u < 0.11 ? 0.2 : u < 0.18 ? 0.75 : 0.75 * (1 - (u - 0.18) / 0.14);
+    return u < 0.06 ? 1 : u < 0.11 ? 0.7 : u < 0.18 ? 0.75 : 0.75 * (1 - (u - 0.18) / 0.14);
   }
   M?.register?.({
     id: "atmos-lightning", z: 92, active: () => false,

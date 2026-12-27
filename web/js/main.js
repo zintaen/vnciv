@@ -175,7 +175,7 @@ async function main() {
   const sources = [];
   let sourcesP = null;
   const loadSources = () => (sourcesP ??= loadJSON("sources", true, () => { sourcesP = null; }).then((s) => { if (Array.isArray(s)) sources.push(...s); }));
-  if (deep) loadSources();
+  if (deep && !/[#&]game=[a-z0-9]/.test(location.hash)) loadSources(); // (straight into the role-play: with the map's own data, below)
   const [world, cities, nation, resources, statesData] = await Promise.all([
     loadWorld(), loadJSON("cities"), loadJSON("nation"),
     loadJSON("resources", true), loadJSON("states", true),
@@ -466,7 +466,7 @@ async function main() {
   function renderStaticSoon(lead) {
     if (motion.paused()) return; // (covered: a draw then would size the back buffer the cover freed; started once the map shows)
     const key = cacheKey();
-    if (soon.gen && soon.key === key && soon.cam === soonCam()) return; // already on it
+    if (soon.gen && soon.key === key && soon.cam === soonCam() && (soon.vp.s === cam.scale || cam.moving || gestureZoom)) return; // already on it
     soonCancel();
     soon.cv ??= document.createElement("canvas");
     soon.ctx ??= soon.cv.getContext("2d");
@@ -488,26 +488,34 @@ async function main() {
     soon.timer = 0;
     soon.gen = null;
   }
+  // Through a pan the steps come one a frame, 4 ms each, so the pan keeps its frame rate (two steps of 8 ms fitted between
+  // frames and halved it, z 0.8); at full pace again once the old picture's edge is near.
+  let movedAt = 0, movedKey = "";
+  const panning = () => {
+    const c = cache.vp, v = cam.view();
+    return !!c && performance.now() - movedAt < 50 && Math.min(v.x0 - c.x0, v.y0 - c.y0, c.x1 - v.x1, c.y1 - v.y1) * cam.scale > 30;
+  };
+  const soonNext = () => { const g = soon.gen, go = () => { if (soon.gen === g) soon.timer = setTimeout(soonStep, 0); }; if (panning()) requestAnimationFrame(go); else go(); };
   function soonStep() {
     soon.timer = 0;
     if (!soon.gen) return;
     if (motion.paused()) { soonCancel(); return; } // (covered: started over once the map shows again)
     if (soon.key !== cacheKey() || soon.cam !== soonCam() || soon.fonts !== fontsIn) { soonCancel(); requestDraw(); return; } // something changed: draw() starts over
-    const t0 = performance.now();
+    const t0 = performance.now(), most = panning() ? 4 : 8;
     let done = false;
     try {
-      while (!(done = soon.gen.next().done) && performance.now() - t0 < 8);
+      while (!(done = soon.gen.next().done) && performance.now() - t0 < most);
     } catch (err) {
       console.warn("static render failed", err);
       soonCancel();
       return;
     }
     soon.ms += performance.now() - t0;
-    if (!done) { soon.timer = setTimeout(soonStep, 0); return; }
+    if (!done) { soonNext(); return; }
     soon.gen = null;
     if (soon.key !== cacheKey()) { requestDraw(); return; }
-    // new data in the same view (a street tile set landing, a toggle): the old picture cross-fades out over the new one
-    const xf = fadeOk() && !fade.vp && cache.vp && cache.key !== soon.key && bootAt && performance.now() - bootAt > BOOT_MS ? cache.vp : null;
+    // new data in the same view (a street tile set landing, a toggle), or another stage of the zoom: the old picture cross-fades out over the new one
+    const xf = fadeOk() && !fade.vp && cache.vp && (cache.key !== soon.key || stageOf(cache.vp.s) !== stageOf(soon.vp.s)) && bootAt && performance.now() - bootAt > BOOT_MS ? cache.vp : null;
     [cache.cv, soon.cv] = [soon.cv, cache.cv];
     [cctx, soon.ctx] = [soon.ctx, cctx];
     if (xf) {
@@ -595,7 +603,8 @@ async function main() {
     return `${tierOf(s)}|${Rpx > LATTICE_RPX ? 1 : 0}|${staticLayers.filter((l) => !(Rpx < l.minRpx) && !(Rpx >= l.maxRpx)).map((l) => l.id).join()}`;
   };
   function draw(moving) {
-    const t0 = performance.now();
+    const t0 = performance.now(), at = `${cam.x},${cam.y}`;
+    if (at !== movedKey) { movedKey = at; movedAt = t0; }
     const v = cam.view();
     const c = cache.vp;
     const sameKey = c && cache.key === cacheKey();
@@ -623,11 +632,12 @@ async function main() {
     } else if ((!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) && !holdStatic(c, v, ratio)) {
       // the zoom settled in another stage (a tier of core/tiers.js, the city art's lattice, a layer's zoom gate): the new
       // picture cross-fades in over the old one
-      if (c && !settling && cache.cv.width && stageOf(cam.scale) !== stageOf(c.s)) lensFade(false);
+      const later = (!settling || ratio > 2) && deferStatic(c, v, ratio); // (painted in steps, the old picture standing in, scaled: at once it held a frame for 130-220 ms)
+      if (c && !settling && !later && cache.cv.width && stageOf(cam.scale) !== stageOf(c.s)) lensFade(false);
       // A pure pan (same layer, same zoom) that ran off an edge: lead the new cache in that direction.
       const pan = sameKey && cam.scale === c.s && !gestureZoom
         ? [v.x0 < c.x0 ? -1 : v.x1 > c.x1 ? 1 : 0, v.y0 < c.y0 ? -1 : v.y1 > c.y1 ? 1 : 0] : null;
-      if (!settling && deferStatic(c, v, ratio)) renderStaticSoon(pan);
+      if (later) renderStaticSoon(pan);
       else {
         renderStatic(pan);
         if (!bootAt) { bootAt = performance.now(); leanFirst = false; } // the next render (the startup batch, a pan) adds the margin
@@ -730,7 +740,7 @@ async function main() {
   // closer one (a toggle, data landing, a pan that has not run off, a zoom-in settling), the new render is spread over
   // tasks of ~8 ms (renderStaticSoon) while the old picture stays on screen, so input is never blocked by it.
   const deferStatic = (c, v, ratio) => !document.hidden && (c ? !!(bootAt && cache.cv.width && !fade.vp &&
-    v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1 && ratio >= 1 - 1e-3 && ratio <= 2) : !bootAt && !!document.getElementById("loading"));
+    v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1 && ratio >= 1 - 1e-3) : !bootAt && !!document.getElementById("loading"));
   function holdStatic(c, v, ratio) {
     const now = performance.now();
     const inside = c && cache.cv.width && v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1;
@@ -913,7 +923,7 @@ async function main() {
   // the +/− keys and the zoom buttons (ext/zoombar): one tier in or out (core/tiers.js), eased round the view's centre
   function zoomStep(dir) {
     const to = stepScale(cam, dir);
-    if (to == null) return false;
+    if (to == null) return dir > 0 && !!app.seam?.go(cam.w / 2, cam.h / 2); // (one step past the last level: down to the street, for a keyboard as for a wheel)
     cam.zoomBy(cam.w / 2, cam.h / 2, to / (cam.zoomTarget?.scale ?? cam.scale));
     moved();
     requestDraw();
@@ -1642,7 +1652,7 @@ async function main() {
     for (let k = staticLayers.length - 1; k >= 0; k--) {
       const l = staticLayers[k];
       if (typeof l.hit !== "function" || !layerActive(l, Rpx)) continue;
-      xy ??= app.lift?.ground(...cam.toWorld(mx, my)) ?? cam.toWorld(mx, my);
+      xy ??= cam.toWorld(mx, my);
       let item = null;
       try {
         item = l.hit(xy[0], xy[1], Rpx);
@@ -1830,29 +1840,28 @@ async function main() {
     requestDraw();
     if (events.has("hover")) emitHover(-1, null, null);
   });
-  // The wheel: a trackpad's two-finger scroll pans, a pinch (the browser's ctrlKey wheel) and a mouse wheel zoom (owner
-  // 2026-12-06, the Google Maps way). A scroll is told from a mouse wheel by its stream's first event: sideways motion, or
-  // small pixel deltas (a wheel's notch is lines, or tens of px); the stream keeps that reading until it pauses (momentum
-  // events of a fling run small and would read as a wheel's).
-  let wheelKind = null, wheelAt = 0;
-  const wheelIsScroll = (e) => {
-    if (e.ctrlKey) return false;
-    const t = e.timeStamp;
-    if (!wheelKind || t - wheelAt > 250) wheelKind = e.deltaMode === 0 && (e.deltaX !== 0 || Math.abs(e.deltaY) < 50) ? "scroll" : "wheel";
-    wheelAt = t;
-    return wheelKind === "scroll";
-  };
+  // The wheel zooms, whatever sends it: a mouse wheel, a trackpad's two fingers up and down, or a pinch (the browser's
+  // ctrlKey wheel, whose deltas are far smaller). Panning is a drag or the keys (owner 2026-12-25, instead of 2026-12-06).
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    if (wheelIsScroll(e)) cam.panBy(-e.deltaX, -e.deltaY);
-    else {
-      const delta = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
-      cam.zoomBy(e.clientX, e.clientY, Math.exp(-Math.max(-300, Math.min(300, delta)) * 0.0022));
-    }
+    const delta = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY * (e.ctrlKey && Math.abs(e.deltaY) < 50 ? 4 : 1);
+    if (!delta) return; // sideways only
+    cam.zoomBy(e.clientX, e.clientY, Math.exp(-Math.max(-300, Math.min(300, delta)) * 0.0022));
     moved();
     requestDraw();
   }, { passive: false });
   canvas.addEventListener("dblclick", (e) => e.preventDefault()); // handled in pointerup
+  // Safari on a Mac tells a trackpad's pinch by its own gesture events, not by the ctrlKey wheel, and zooms the page: every
+  // place that takes the wheel (this map, the 2.5D street, the game) gets the wheel the other browsers send.
+  if ("GestureEvent" in window && !navigator.maxTouchPoints) {
+    let was = 1;
+    addEventListener("gesturestart", (e) => { e.preventDefault(); was = 1; }, { passive: false });
+    addEventListener("gesturechange", (e) => {
+      e.preventDefault();
+      const deltaY = -Math.log(e.scale / was) / 0.0088; was = e.scale; // (0.0088: the map's wheel then zooms by just the fingers' ratio)
+      if (deltaY) e.target.dispatchEvent(new WheelEvent("wheel", { deltaY, ctrlKey: true, clientX: e.clientX, clientY: e.clientY, bubbles: true, cancelable: true }));
+    }, { passive: false });
+  }
 
   // Keyboard: held arrows / WASD pan smoothly; +/- zoom with easing.
   const PAN_SPEED = 750; // px per second
@@ -2004,6 +2013,7 @@ async function main() {
     // (and no cross-fade under way: a new picture landing in the same view fades in over ~0.4 s, so a read then mixes
     // the old and new pictures; CI's squares2d read footprints half-faded, cover 0.47)
     mapCurrent: () => !!cache.vp && cache.key === cacheKey() && !soon.gen && !holdTimer && !fade.vp,
+    mapLabels: () => cache.seeds?.[0]?.length || 0, // (how many names stand on the settled map: tools/atlas2d.py)
     registerOverlay(o) {
       if (!o || typeof o.draw !== "function") throw new Error("registerOverlay({id, z, space, draw})");
       const k = overlays.findIndex((x) => x.id === o.id && o.id != null);

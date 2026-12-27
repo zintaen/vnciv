@@ -361,8 +361,8 @@ const PAINT = {
       ctx.strokeStyle = "#3a4250";
       ctx.lineWidth = 0.05;
       ctx.stroke();
-      // red cross
-      ctx.fillStyle = "#d0342c";
+      // a green cross (the red one is a protected emblem)
+      ctx.fillStyle = "#1f8a4c";
       ctx.fillRect(p.cx + 0.12, p.sh + 0.22, 0.3, 0.1);
       ctx.fillRect(p.cx + 0.22, p.sh + 0.12, 0.1, 0.3);
     },

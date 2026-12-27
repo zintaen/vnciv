@@ -1,0 +1,486 @@
+{
+ "pack": {
+  "file": "trees5.glb.gz",
+  "bytes": 175611,
+  "glb_bytes": 440316,
+  "assets": [
+   "tree_phuong",
+   "tree_bang_lang",
+   "tree_bang_lang_s3",
+   "tree_bang_lang_s2",
+   "tree_phuong_s3",
+   "tree_phuong_s2"
+  ]
+ },
+ "assets": {
+  "tree_bang_lang": {
+   "pack": "trees5",
+   "size": [
+    9.62,
+    12.09,
+    8.99
+   ],
+   "min": [
+    -4.615,
+    0.0,
+    -4.126
+   ],
+   "verts": 2318,
+   "tris": 1400,
+   "tint": [
+    1
+   ],
+   "note": "bằng lăng (Lagerstroemia speciosa), a street's grown tree: slim pale flaking stem, rounded crown with upright flower panicles; ~11 m; paint A = panicles (purple May-Jul, green otherwise)",
+   "pbr": true,
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "red_river",
+     "central_coast",
+     "south_east"
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.2,
+    "sticker": [
+     "n",
+     "blossom_purple",
+     0
+    ],
+    "paints": [
+     [
+      "#9a6ac4",
+      "#ffffff"
+     ],
+     [
+      "#4f8a3c",
+      "#ffffff"
+     ]
+    ],
+    "bloom": [
+     5,
+     6,
+     7
+    ]
+   },
+   "standalone_file": "entities/tree_bang_lang.glb.gz"
+  },
+  "tree_bang_lang_s2": {
+   "pack": "trees5",
+   "size": [
+    10.75,
+    13.53,
+    11.03
+   ],
+   "min": [
+    -5.28,
+    0.0,
+    -5.432
+   ],
+   "verts": 2949,
+   "tris": 1736,
+   "tint": [
+    1
+   ],
+   "note": "bằng lăng, second shape: old, a wide crown; ~13 m; paint A = panicles",
+   "pbr": true
+  },
+  "tree_bang_lang_s3": {
+   "pack": "trees5",
+   "size": [
+    7.06,
+    9.28,
+    7.43
+   ],
+   "min": [
+    -3.813,
+    0.0,
+    -3.579
+   ],
+   "verts": 1778,
+   "tris": 1120,
+   "tint": [
+    1
+   ],
+   "note": "bằng lăng, third shape: young, a narrow crown; ~8 m; paint A = panicles",
+   "pbr": true
+  },
+  "tree_phuong": {
+   "pack": "trees5",
+   "size": [
+    12.82,
+    10.71,
+    12.74
+   ],
+   "min": [
+    -6.737,
+    0.0,
+    -5.765
+   ],
+   "verts": 2250,
+   "tris": 1346,
+   "tint": [
+    1
+   ],
+   "note": "phượng vĩ (Delonix regia), a street's grown tree: a stem that parts at ~5 m into long level boughs, a flat umbrella crown of fine bipinnate leaves ~12 m across; ~10 m; paint A = crown (green most of the year, flame red May-Jul)",
+   "pbr": true,
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.25,
+    "sticker": [
+     "n",
+     "blossom_red",
+     0
+    ],
+    "paints": [
+     [
+      "#c8322a",
+      "#ffffff"
+     ],
+     [
+      "#4f8a3c",
+      "#ffffff"
+     ],
+     [
+      "#e0502a",
+      "#ffffff"
+     ]
+    ],
+    "bloom": [
+     5,
+     6,
+     7
+    ]
+   },
+   "standalone_file": "entities/tree_phuong.glb.gz"
+  },
+  "tree_phuong_s2": {
+   "pack": "trees5",
+   "size": [
+    16.59,
+    12.6,
+    17.02
+   ],
+   "min": [
+    -8.42,
+    0.0,
+    -8.335
+   ],
+   "verts": 2717,
+   "tris": 1592,
+   "tint": [
+    1
+   ],
+   "note": "phượng vĩ, second shape: old, an umbrella ~15 m across; ~12 m; paint A = crown",
+   "pbr": true
+  },
+  "tree_phuong_s3": {
+   "pack": "trees5",
+   "size": [
+    9.1,
+    8.99,
+    10.49
+   ],
+   "min": [
+    -5.247,
+    0.0,
+    -4.925
+   ],
+   "verts": 1582,
+   "tris": 1000,
+   "tint": [
+    1
+   ],
+   "note": "phượng vĩ, third shape: young; ~8 m; paint A = crown",
+   "pbr": true
+  }
+ },
+ "lod": {
+  "tree_bang_lang": {
+   "pack": "trees5",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.187,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees5.glb.gz",
+     "tris": 1400,
+     "verts": 2318,
+     "bytes": 175611,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees5-l1.glb.gz",
+     "tris": 786,
+     "verts": 1315,
+     "bytes": 104578,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees5-l2.glb.gz",
+     "tris": 594,
+     "verts": 931,
+     "bytes": 66473,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees5-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2196,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees5-imp.webp",
+    "bytes": 50002
+   }
+  },
+  "tree_bang_lang_s2": {
+   "pack": "trees5",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.796,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees5.glb.gz",
+     "tris": 1736,
+     "verts": 2949,
+     "bytes": 175611,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees5-l1.glb.gz",
+     "tris": 1002,
+     "verts": 1695,
+     "bytes": 104578,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees5-l2.glb.gz",
+     "tris": 752,
+     "verts": 1195,
+     "bytes": 66473,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees5-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2196,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees5-imp.webp",
+    "bytes": 50002
+   }
+  },
+  "tree_bang_lang_s3": {
+   "pack": "trees5",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.251,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees5.glb.gz",
+     "tris": 1120,
+     "verts": 1778,
+     "bytes": 175611,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees5-l1.glb.gz",
+     "tris": 622,
+     "verts": 1014,
+     "bytes": 104578,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees5-l2.glb.gz",
+     "tris": 510,
+     "verts": 790,
+     "bytes": 66473,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees5-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2196,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees5-imp.webp",
+    "bytes": 50002
+   }
+  },
+  "tree_phuong": {
+   "pack": "trees5",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 8.053,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees5.glb.gz",
+     "tris": 1346,
+     "verts": 2250,
+     "bytes": 175611,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees5-l1.glb.gz",
+     "tris": 712,
+     "verts": 1218,
+     "bytes": 104578,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees5-l2.glb.gz",
+     "tris": 502,
+     "verts": 798,
+     "bytes": 66473,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees5-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2196,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees5-imp.webp",
+    "bytes": 50002
+   }
+  },
+  "tree_phuong_s2": {
+   "pack": "trees5",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 9.811,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees5.glb.gz",
+     "tris": 1592,
+     "verts": 2717,
+     "bytes": 175611,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees5-l1.glb.gz",
+     "tris": 860,
+     "verts": 1481,
+     "bytes": 104578,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees5-l2.glb.gz",
+     "tris": 484,
+     "verts": 822,
+     "bytes": 66473,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees5-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2196,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees5-imp.webp",
+    "bytes": 50002
+   }
+  },
+  "tree_phuong_s3": {
+   "pack": "trees5",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.704,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees5.glb.gz",
+     "tris": 1000,
+     "verts": 1582,
+     "bytes": 175611,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees5-l1.glb.gz",
+     "tris": 510,
+     "verts": 853,
+     "bytes": 104578,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees5-l2.glb.gz",
+     "tris": 386,
+     "verts": 605,
+     "bytes": 66473,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees5-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2196,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees5-imp.webp",
+    "bytes": 50002
+   }
+  }
+ }
+}

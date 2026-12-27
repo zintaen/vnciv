@@ -22,16 +22,6 @@ export const CHATTER = Object.freeze({
     central: ["Chuyện chi mà ồn ào rứa?", "Lại coi thử có ai sao không!", "Chộ ôi đông vui dữ ta!"],
     south: ["Ủa vụ gì mà xôm tụ vậy bà con?", "Đứng né ra coi trực tiếp mới đã!", "Tới công chuyện nữa rồi kìa!"],
   },
-  carjack_scared: {
-    north: ["Cướp xe kìa bà con ơi!", "Trả xe cho tôi còn chạy grab!", "Ối giời ơi xe mới trả góp!"],
-    central: ["Cướp xe rồi bà con ơi!", "Giữ hắn lại giùm tui với!", "Trả chiếc xe lại cho tui đi làm ăn!"],
-    south: ["Cướp xe kìa bà con cô bác ơi!", "Xe còn trả góp mà lấy luôn hả trời!", "Gọi công an giùm tui đi!"],
-  },
-  carjack_angry: {
-    north: ["Xuống xe ngay thằng kia!", "Dám cướp xe của ông à?!", "Đứng lại lôi cổ xuống giờ!"],
-    central: ["Xuống xe mau lên!", "Mi dám lấy xe của tui hả?!", "Đứng lại đó không yên với tui mô!"],
-    south: ["Bước xuống xe liền cho tui!", "Gan to thiệt, dám giật xe luôn hả!", "Đuổi theo kéo xuống liền!"],
-  },
   traffic_jam_honk: {
     north: ["Bim bim! Gọn vào cho bà con đi với!", "Sao lại dừng giữa đường thế kia?!", "Kẹt cứng cả ngã tư rồi các bác ơi!"],
     central: ["Né sang bên giùm đi mô!", "Đứng giữa đường chi mà kẹt rứa!", "Cho qua chút coi anh ơi!"],
@@ -40,22 +30,27 @@ export const CHATTER = Object.freeze({
   fire_panic: {
     north: ["Cháy xe rồi, chạy mau nổ bây giờ!!", "Tránh xa ra, bình xăng sắp nổ!!", "Gọi cứu hỏa mau lên!!"],
     central: ["Xe cháy rồi chạy xa ra mau!!", "Nổ bây giờ đó bà con ơi!!", "Tránh ra lẹ lẹ lên!!"],
-    south: ["Xe bốc lửa rồi chạy lẹ bà con ơi!!", "Né xa ra không nổ banh xác bây giờ!!", "Cháy lớn rồi chạy mau!!"],
+    south: ["Xe bốc lửa rồi chạy lẹ bà con ơi!!", "Né xa ra kẻo nổ bây giờ!!", "Cháy lớn rồi chạy mau!!"],
   },
   explosion_shock: {
     north: ["Uỳnh! Rụng rời chân tay!", "Mặt mũi đen thui như bao công rồi!", "Nổ to như pháo Giao thừa!"],
     central: ["Trời đất ơi nổ rung cả xóm!", "Khét lẹt cả tóc tai rồi nè!", "Hết hồn chim én!"],
     south: ["Trời ơi muốn rớt tim ra ngoài!", "Đen thui hết trơn rồi nè trời!", "Ủa phim hành động đang quay hả?!"],
   },
-  police_shout: {
-    north: ["Đứng yên! Yêu cầu chấp hành ngay!", "Gọi tăng cường hỗ trợ khu vực!", "Đừng hòng chạy thoát vào hẻm!"],
-    central: ["Đứng lại kiểm tra hành chính ngay!", "Yêu cầu hợp tác, không được bỏ chạy!", "Gọi tổ tuần tra chặn ngã tư!"],
-    south: ["Đứng yên! Lực lượng chức năng đây!", "Tấp vô lề ngay lập tức!", "Tổ tuần tra đang tới rồi đó!"],
+  police_stop: {
+    north: ["Mời anh chị dừng xe sát lề giúp tôi!", "Chào anh chị, mời tấp vào lề một chút!"],
+    central: ["Mời anh chị dừng xe sát lề giúp tui hỉ!", "Chào anh chị, ghé vô lề một chút nghe!"],
+    south: ["Mời anh chị tấp xe vô lề giúp tôi nha!", "Chào anh chị, ghé vô lề một chút nghen!"],
   },
-  busted_joke: {
-    north: ["Mời về phường uống nước chè!", "Lên phường giải trình nhẹ nhàng nha!"],
-    central: ["Mời về trụ sở uống trà tâm sự!", "Lần sau đi đứng đàng hoàng nghe!"],
-    south: ["Mời về phường uống trà đá giải nhiệt!", "Nghỉ mệt chút trên phường rồi về nha!"],
+  police_remind: {
+    north: ["Anh chị đi đúng luật giúp nhé. Chúc thượng lộ bình an!", "Lần sau chú ý biển báo nhé. Mời anh chị đi tiếp!"],
+    central: ["Đi đúng luật cho an toàn nghe. Mời anh chị đi tiếp!", "Bữa sau để ý biển báo hỉ. Chúc đi đường bình an!"],
+    south: ["Đi đúng luật cho an toàn nha. Mời anh chị đi tiếp!", "Bữa sau để ý bảng báo nghen. Chúc đi đường bình an!"],
+  },
+  call_police: {
+    north: ["Để tôi gọi công an phường đến giúp!", "Alo, ở đây có va chạm ạ!"],
+    central: ["Để tui gọi công an tới giúp!", "Alo, ở đây có va chạm nghe!"],
+    south: ["Để tui gọi công an tới giúp nha!", "Alo, ở đây có đụng xe nè!"],
   },
   horn_startle: {
     north: ["Bấm còi giật hết cả mình!", "Từ từ thôi bác ơi, để em tránh!"],
@@ -106,11 +101,6 @@ export const CHATTER = Object.freeze({
     north: ["Nghỉ chút uống cốc nước đường là khỏe liền nha!", "Bác sĩ đo huyết áp ổn rồi, đi đứng cẩn thận nhé!"],
     central: ["Nằm nghỉ một lát cho lại sức rồi đi tiếp nghe!", "Trạm y tế luôn mở cửa đón bà con nghỉ chân!"],
     south: ["Nghỉ xíu uống ly nước đường là hồi máu đầy bình nha!", "Bác sĩ dặn nhớ đội nón bảo hiểm cho an toàn nghe!"],
-  },
-  station_apology: {
-    north: ["Biết lỗi thế là tốt, làm chén trà đá rồi về nha!", "Lần sau chấp hành tốt nhé công dân gương mẫu!"],
-    central: ["Nhận lỗi đàng hoàng là đáng khen, uống trà rồi về đi!", "Rút kinh nghiệm lần sau đi đứng nhẹ nhàng nghe bạn!"],
-    south: ["Biết sửa sai là ngon lành, uống ly trà đá rồi về nha!", "Giải hòa vui vẻ, chúc bạn dạo phố an toàn!"],
   },
   morning_exercise: {
     north: ["Một hai ba bốn! Tập thể dục sáng cho dẻo dai nào!", "Không khí buổi sớm trong lành quá bà con ơi!"],

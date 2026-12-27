@@ -40,8 +40,8 @@ LAND_LIFE = {"people", "regions", "wildlife", "hexlife", "land"}
 NOT_ENTITY = {"sky", "now-marks", "motion-traffic-lights", "street-lights"}
 # thresholds a frame is flagged at
 SPRITE_MAX = {"glyph": 220, "marker": 96}  # css px: the longest side a sprite of this kind may reach
-# terrain stamps that are ground (they scale with the land at every zoom), and the suburb blocks drawn to fit them
-GROUND_STAMPS = {"coffee", "cracks", "ice", "marsh", "meadow", "pasture", "pond", "suburbGround", "suburbBuild"}
+# terrain stamps that are ground (they scale with the land at every zoom)
+GROUND_STAMPS = {"coffee", "cracks", "ice", "marsh", "meadow", "pasture", "pond"}
 
 
 def serve(base, explicit=False):

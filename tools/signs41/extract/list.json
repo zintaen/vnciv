@@ -1,0 +1,4097 @@
+[
+[
+"P.101",
+"Biển báo cấm",
+"Đường cấm",
+23,
+88,
+234,
+""
+],
+[
+"P.102",
+"Biển báo cấm",
+"Cấm đi ngược chiều",
+23,
+88,
+234,
+""
+],
+[
+"P.103a",
+"Biển báo cấm",
+"Cấm xe ô tô",
+23,
+89,
+234,
+""
+],
+[
+"P.103b",
+"Biển báo cấm",
+"Cấm xe ô tô rẽ trái",
+23,
+89,
+235,
+""
+],
+[
+"P.103c",
+"Biển báo cấm",
+"Cấm xe ô tô rẽ phải",
+23,
+89,
+235,
+""
+],
+[
+"P.104",
+"Biển báo cấm",
+"Cấm xe máy",
+23,
+89,
+235,
+""
+],
+[
+"P.105",
+"Biển báo cấm",
+"Cấm xe ô tô và xe máy",
+23,
+89,
+236,
+""
+],
+[
+"P.106a",
+"Biển báo cấm",
+"Cấm xe ô tô tải",
+23,
+90,
+236,
+""
+],
+[
+"P.106b",
+"Biển báo cấm",
+"Cấm xe ô tô tải",
+23,
+90,
+236,
+""
+],
+[
+"P.106c",
+"Biển báo cấm",
+"Cấm các xe chở hàng nguy hiểm",
+23,
+90,
+237,
+""
+],
+[
+"P.107",
+"Biển báo cấm",
+"Cấm xe ô tô khách và xe ô tô tải",
+23,
+90,
+237,
+""
+],
+[
+"P.107a",
+"Biển báo cấm",
+"Cấm xe ô tô khách",
+23,
+91,
+237,
+""
+],
+[
+"P.107b",
+"Biển báo cấm",
+"Cấm xe ô tô taxi",
+23,
+91,
+238,
+""
+],
+[
+"P.108",
+"Biển báo cấm",
+"Cấm xe kéo rơ-moóc",
+23,
+91,
+238,
+""
+],
+[
+"P.108a",
+"Biển báo cấm",
+"Cấm xe sơ-mi rơ-moóc",
+23,
+91,
+239,
+""
+],
+[
+"P.109",
+"Biển báo cấm",
+"Cấm máy kéo",
+23,
+92,
+239,
+""
+],
+[
+"P.110a",
+"Biển báo cấm",
+"Cấm xe đạp",
+23,
+92,
+239,
+""
+],
+[
+"P.110b",
+"Biển báo cấm",
+"Cấm xe đạp thồ",
+23,
+92,
+240,
+""
+],
+[
+"P.111a",
+"Biển báo cấm",
+"Cấm xe gắn máy",
+23,
+92,
+240,
+""
+],
+[
+"P.111b",
+"Biển báo cấm",
+"Cấm xe ba bánh loại có động cơ (xe lam, xích lô máy)",
+23,
+92,
+240,
+""
+],
+[
+"P.111c",
+"Biển báo cấm",
+"Cấm xe ba bánh loại có động cơ (xe lam, xích lô máy)",
+23,
+92,
+241,
+""
+],
+[
+"P.111d",
+"Biển báo cấm",
+"Cấm xe ba bánh loại không có động cơ (xích lô)",
+23,
+92,
+241,
+""
+],
+[
+"P.112",
+"Biển báo cấm",
+"Cấm người đi bộ",
+23,
+93,
+241,
+""
+],
+[
+"P.113",
+"Biển báo cấm",
+"Cấm xe người kéo, đẩy",
+23,
+93,
+242,
+""
+],
+[
+"P.114",
+"Biển báo cấm",
+"Cấm xe vật nuôi kéo",
+23,
+93,
+242,
+""
+],
+[
+"P.115",
+"Biển báo cấm",
+"Hạn chế trọng tải toàn bộ xe",
+23,
+93,
+242,
+""
+],
+[
+"P.116",
+"Biển báo cấm",
+"Hạn chế tải trọng trên trục xe",
+24,
+94,
+243,
+""
+],
+[
+"P.117",
+"Biển báo cấm",
+"Hạn chế chiều cao",
+24,
+94,
+243,
+""
+],
+[
+"P.118",
+"Biển báo cấm",
+"Hạn chế chiều ngang xe",
+24,
+96,
+243,
+""
+],
+[
+"P.119",
+"Biển báo cấm",
+"Hạn chế chiều dài xe",
+24,
+97,
+244,
+""
+],
+[
+"P.120",
+"Biển báo cấm",
+"Hạn chế chiều dài xe cơ giới kéo theo rơ-moóc hoặc sơ-mi rơ moóc",
+24,
+97,
+244,
+""
+],
+[
+"P.121",
+"Biển báo cấm",
+"Cự ly tối thiểu giữa hai xe",
+24,
+97,
+244,
+""
+],
+[
+"P.123a",
+"Biển báo cấm",
+"Cấm rẽ trái",
+24,
+98,
+245,
+""
+],
+[
+"P.123b",
+"Biển báo cấm",
+"Cấm rẽ phải",
+24,
+98,
+245,
+""
+],
+[
+"P.124a",
+"Biển báo cấm",
+"Cấm quay đầu xe",
+24,
+99,
+245,
+"có hai hình (rẽ từ trái và từ phải), hình thứ hai lưu là P.124a2"
+],
+[
+"P.124b",
+"Biển báo cấm",
+"Cấm ô tô quay đầu xe",
+24,
+99,
+246,
+"có hai hình, hình thứ hai lưu là P.124b2"
+],
+[
+"P.124c",
+"Biển báo cấm",
+"Cấm rẽ trái và quay đầu xe",
+24,
+99,
+246,
+""
+],
+[
+"P.124d",
+"Biển báo cấm",
+"Cấm rẽ phải và quay đầu xe",
+24,
+99,
+246,
+""
+],
+[
+"P.124e",
+"Biển báo cấm",
+"Cấm ô tô rẽ trái và quay đầu xe",
+24,
+99,
+247,
+""
+],
+[
+"P.124f",
+"Biển báo cấm",
+"Cấm ô tô rẽ phải và quay đầu xe",
+24,
+99,
+247,
+""
+],
+[
+"P.125",
+"Biển báo cấm",
+"Cấm vượt",
+24,
+99,
+248,
+""
+],
+[
+"P.126",
+"Biển báo cấm",
+"Cấm xe ô tô tải vượt",
+24,
+100,
+248,
+""
+],
+[
+"P.127",
+"Biển báo cấm",
+"Tốc độ tối đa cho phép",
+24,
+102,
+248,
+""
+],
+[
+"P.127a",
+"Biển báo cấm",
+"Tốc độ tối đa cho phép về ban đêm",
+24,
+102,
+249,
+""
+],
+[
+"P.127b",
+"Biển báo cấm",
+"Biển ghép tốc độ tối đa cho phép trên từng làn đường",
+24,
+103,
+249,
+""
+],
+[
+"P.127c",
+"Biển báo cấm",
+"Biển ghép tốc độ tối đa cho phép theo phương tiện, trên từng làn đường",
+24,
+103,
+250,
+""
+],
+[
+"P.128",
+"Biển báo cấm",
+"Cấm sử dụng còi",
+24,
+104,
+252,
+""
+],
+[
+"P.129",
+"Biển báo cấm",
+"Kiểm tra",
+24,
+105,
+252,
+""
+],
+[
+"P.130",
+"Biển báo cấm",
+"Cấm dừng xe và đỗ xe",
+24,
+105,
+252,
+""
+],
+[
+"P.131a",
+"Biển báo cấm",
+"Cấm đỗ xe",
+24,
+106,
+253,
+""
+],
+[
+"P.131b",
+"Biển báo cấm",
+"Cấm đỗ xe",
+24,
+106,
+253,
+""
+],
+[
+"P.131c",
+"Biển báo cấm",
+"Cấm đỗ xe",
+24,
+106,
+253,
+""
+],
+[
+"P.132",
+"Biển báo cấm",
+"Nhường đường cho xe cơ giới đi ngược chiều qua đường hẹp",
+24,
+106,
+254,
+""
+],
+[
+"P.136",
+"Biển báo cấm",
+"Cấm đi thẳng",
+24,
+107,
+255,
+""
+],
+[
+"P.137",
+"Biển báo cấm",
+"Cấm rẽ trái, rẽ phải",
+24,
+108,
+255,
+""
+],
+[
+"P.138",
+"Biển báo cấm",
+"Cấm đi thẳng, rẽ trái",
+24,
+108,
+256,
+""
+],
+[
+"P.139",
+"Biển báo cấm",
+"Cấm đi thẳng, rẽ phải",
+24,
+108,
+256,
+""
+],
+[
+"P.140",
+"Biển báo cấm",
+"Cấm xe công nông và các loại xe tương tự",
+24,
+108,
+256,
+""
+],
+[
+"DP.127",
+"Biển báo cấm",
+"Biển hết tốc độ tối đa cho phép theo biển ghép",
+24,
+"",
+250,
+"gồm ba hình DP.127a, b, c"
+],
+[
+"DP.127a",
+"Biển báo cấm",
+"Biển hết tốc độ tối đa cho phép theo biển ghép",
+24,
+104,
+250,
+""
+],
+[
+"DP.127b",
+"Biển báo cấm",
+"Biển hết tốc độ tối đa cho phép theo biển ghép",
+24,
+104,
+251,
+""
+],
+[
+"DP.127c",
+"Biển báo cấm",
+"Biển hết tốc độ tối đa cho phép theo biển ghép",
+24,
+104,
+251,
+""
+],
+[
+"DP.133",
+"Biển báo cấm",
+"Hết cấm vượt",
+24,
+106,
+254,
+""
+],
+[
+"DP.134",
+"Biển báo cấm",
+"Hết tốc độ tối đa cho phép",
+24,
+107,
+254,
+""
+],
+[
+"DP.135",
+"Biển báo cấm",
+"Hết tất cả các lệnh cấm",
+24,
+107,
+255,
+""
+],
+[
+"W.201a",
+"Biển báo nguy hiểm và cảnh báo",
+"Chỗ ngoặt nguy hiểm",
+26,
+109,
+257,
+""
+],
+[
+"W.201b",
+"Biển báo nguy hiểm và cảnh báo",
+"Chỗ ngoặt nguy hiểm",
+26,
+109,
+257,
+""
+],
+[
+"W.201c",
+"Biển báo nguy hiểm và cảnh báo",
+"Chỗ ngoặt nguy hiểm có nguy cơ lật xe",
+26,
+109,
+257,
+""
+],
+[
+"W.201d",
+"Biển báo nguy hiểm và cảnh báo",
+"Chỗ ngoặt nguy hiểm có nguy cơ lật xe",
+26,
+109,
+257,
+"Phụ lục M in nhầm mã hình này là W.201c lần hai"
+],
+[
+"W.202a",
+"Biển báo nguy hiểm và cảnh báo",
+"Nhiều chỗ ngoặt nguy hiểm liên tiếp",
+26,
+110,
+258,
+""
+],
+[
+"W.202b",
+"Biển báo nguy hiểm và cảnh báo",
+"Nhiều chỗ ngoặt nguy hiểm liên tiếp",
+26,
+110,
+258,
+""
+],
+[
+"W.203a",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường bị thu hẹp",
+26,
+110,
+259,
+""
+],
+[
+"W.203b",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường bị thu hẹp",
+26,
+110,
+259,
+""
+],
+[
+"W.203c",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường bị thu hẹp",
+26,
+110,
+259,
+""
+],
+[
+"W.204",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường hai chiều",
+26,
+111,
+260,
+""
+],
+[
+"W.205a",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường giao nhau",
+26,
+111,
+260,
+""
+],
+[
+"W.205b",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường giao nhau",
+26,
+111,
+260,
+""
+],
+[
+"W.205c",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường giao nhau",
+26,
+111,
+261,
+""
+],
+[
+"W.205d",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường giao nhau",
+26,
+111,
+261,
+""
+],
+[
+"W.205e",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường giao nhau",
+26,
+111,
+261,
+""
+],
+[
+"W.206",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau chạy theo vòng xuyến",
+26,
+111,
+262,
+""
+],
+[
+"W.207a",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+112,
+262,
+""
+],
+[
+"W.207b",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+112,
+262,
+""
+],
+[
+"W.207c",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+112,
+263,
+""
+],
+[
+"W.207d",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+112,
+263,
+""
+],
+[
+"W.207e",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+112,
+263,
+""
+],
+[
+"W.207f",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+112,
+264,
+""
+],
+[
+"W.207g",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+112,
+264,
+""
+],
+[
+"W.207h",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+112,
+264,
+""
+],
+[
+"W.207i",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+113,
+265,
+""
+],
+[
+"W.207k",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+113,
+265,
+""
+],
+[
+"W.207l",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường không ưu tiên (đường nhánh)",
+26,
+113,
+265,
+""
+],
+[
+"W.208",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường ưu tiên (đường chính)",
+26,
+113,
+266,
+""
+],
+[
+"W.209",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau có tín hiệu đèn",
+26,
+113,
+266,
+""
+],
+[
+"W.210",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường sắt có rào chắn",
+26,
+114,
+266,
+""
+],
+[
+"W.211",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường sắt không có rào chắn",
+26,
+114,
+267,
+""
+],
+[
+"W.212",
+"Biển báo nguy hiểm và cảnh báo",
+"Cầu hẹp",
+27,
+114,
+267,
+""
+],
+[
+"W.213",
+"Biển báo nguy hiểm và cảnh báo",
+"Cầu tạm",
+27,
+115,
+268,
+""
+],
+[
+"W.214",
+"Biển báo nguy hiểm và cảnh báo",
+"Cầu quay - cầu cất",
+27,
+115,
+268,
+""
+],
+[
+"W.215a",
+"Biển báo nguy hiểm và cảnh báo",
+"Kè, vực sâu phía trước",
+27,
+115,
+268,
+""
+],
+[
+"W.215b",
+"Biển báo nguy hiểm và cảnh báo",
+"Kè, vực sâu bên đường phía bên phải",
+27,
+115,
+269,
+""
+],
+[
+"W.215c",
+"Biển báo nguy hiểm và cảnh báo",
+"Kè, vực sâu bên đường phía bên trái",
+27,
+115,
+269,
+""
+],
+[
+"W.216a",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường ngầm",
+27,
+116,
+269,
+""
+],
+[
+"W.216b",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường ngầm có nguy cơ lũ quét",
+27,
+116,
+270,
+""
+],
+[
+"W.217",
+"Biển báo nguy hiểm và cảnh báo",
+"Bến phà",
+27,
+116,
+270,
+""
+],
+[
+"W.218",
+"Biển báo nguy hiểm và cảnh báo",
+"Cửa chui",
+27,
+116,
+270,
+""
+],
+[
+"W.219",
+"Biển báo nguy hiểm và cảnh báo",
+"Dốc xuống nguy hiểm",
+27,
+117,
+271,
+""
+],
+[
+"W.220",
+"Biển báo nguy hiểm và cảnh báo",
+"Dốc lên nguy hiểm",
+27,
+117,
+271,
+""
+],
+[
+"W.221a",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường lồi lõm",
+27,
+118,
+271,
+""
+],
+[
+"W.221b",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường có gồ giảm tốc",
+27,
+118,
+272,
+""
+],
+[
+"W.222a",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường trơn",
+27,
+118,
+272,
+""
+],
+[
+"W.222b",
+"Biển báo nguy hiểm và cảnh báo",
+"Lề đường nguy hiểm",
+27,
+118,
+272,
+""
+],
+[
+"W.223a",
+"Biển báo nguy hiểm và cảnh báo",
+"Vách núi nguy hiểm",
+27,
+118,
+273,
+""
+],
+[
+"W.223b",
+"Biển báo nguy hiểm và cảnh báo",
+"Vách núi nguy hiểm",
+27,
+118,
+273,
+""
+],
+[
+"W.224",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường người đi bộ cắt ngang",
+27,
+119,
+273,
+""
+],
+[
+"W.225",
+"Biển báo nguy hiểm và cảnh báo",
+"Trẻ em",
+27,
+119,
+274,
+""
+],
+[
+"W.226",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường người đi xe đạp cắt ngang",
+27,
+119,
+274,
+""
+],
+[
+"W.227",
+"Biển báo nguy hiểm và cảnh báo",
+"Công trường",
+27,
+120,
+274,
+""
+],
+[
+"W.228a",
+"Biển báo nguy hiểm và cảnh báo",
+"Đá lở",
+27,
+120,
+275,
+""
+],
+[
+"W.228b",
+"Biển báo nguy hiểm và cảnh báo",
+"Đá lở",
+27,
+120,
+275,
+""
+],
+[
+"W.228c",
+"Biển báo nguy hiểm và cảnh báo",
+"Sỏi đá bắn lên",
+27,
+120,
+275,
+""
+],
+[
+"W.228d",
+"Biển báo nguy hiểm và cảnh báo",
+"Nền đường yếu",
+27,
+120,
+276,
+""
+],
+[
+"W.229",
+"Biển báo nguy hiểm và cảnh báo",
+"Dải máy bay lên xuống",
+27,
+121,
+276,
+""
+],
+[
+"W.230",
+"Biển báo nguy hiểm và cảnh báo",
+"Gia súc",
+27,
+121,
+277,
+""
+],
+[
+"W.231",
+"Biển báo nguy hiểm và cảnh báo",
+"Thú rừng vượt qua đường",
+27,
+121,
+277,
+""
+],
+[
+"W.232",
+"Biển báo nguy hiểm và cảnh báo",
+"Gió ngang",
+27,
+122,
+278,
+""
+],
+[
+"W.233",
+"Biển báo nguy hiểm và cảnh báo",
+"Nguy hiểm khác",
+27,
+122,
+278,
+""
+],
+[
+"W.234",
+"Biển báo nguy hiểm và cảnh báo",
+"Giao nhau với đường hai chiều",
+27,
+122,
+278,
+""
+],
+[
+"W.235",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường đôi",
+27,
+122,
+279,
+""
+],
+[
+"W.236",
+"Biển báo nguy hiểm và cảnh báo",
+"Kết thúc đường đôi",
+28,
+123,
+279,
+""
+],
+[
+"W.237",
+"Biển báo nguy hiểm và cảnh báo",
+"Cầu vồng",
+28,
+123,
+279,
+""
+],
+[
+"W.238",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường cao tốc phía trước",
+28,
+123,
+280,
+""
+],
+[
+"W.239a",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường cáp điện ở phía trên",
+28,
+124,
+280,
+""
+],
+[
+"W.239b",
+"Biển báo nguy hiểm và cảnh báo",
+"Chiều cao tĩnh không thực tế",
+28,
+124,
+280,
+""
+],
+[
+"W.240",
+"Biển báo nguy hiểm và cảnh báo",
+"Đường hầm",
+28,
+124,
+280,
+""
+],
+[
+"W.241",
+"Biển báo nguy hiểm và cảnh báo",
+"Ùn tắc giao thông",
+28,
+124,
+281,
+""
+],
+[
+"W.242a",
+"Biển báo nguy hiểm và cảnh báo",
+"Nơi đường sắt giao vuông góc với đường bộ",
+28,
+125,
+281,
+""
+],
+[
+"W.242b",
+"Biển báo nguy hiểm và cảnh báo",
+"Nơi đường sắt giao vuông góc với đường bộ",
+28,
+125,
+281,
+""
+],
+[
+"W.243a",
+"Biển báo nguy hiểm và cảnh báo",
+"Nơi đường sắt giao không vuông góc với đường bộ",
+28,
+125,
+282,
+""
+],
+[
+"W.243b",
+"Biển báo nguy hiểm và cảnh báo",
+"Nơi đường sắt giao không vuông góc với đường bộ",
+28,
+125,
+282,
+""
+],
+[
+"W.243c",
+"Biển báo nguy hiểm và cảnh báo",
+"Nơi đường sắt giao không vuông góc với đường bộ",
+28,
+125,
+282,
+""
+],
+[
+"W.244",
+"Biển báo nguy hiểm và cảnh báo",
+"Đoạn đường hay xảy ra tai nạn",
+28,
+125,
+283,
+""
+],
+[
+"W.245a",
+"Biển báo nguy hiểm và cảnh báo",
+"Đi chậm (a), Đi chậm có chỉ dẫn tiếng Anh (b)",
+28,
+126,
+283,
+""
+],
+[
+"W.245b",
+"Biển báo nguy hiểm và cảnh báo",
+"Đi chậm (a), Đi chậm có chỉ dẫn tiếng Anh (b)",
+28,
+126,
+283,
+""
+],
+[
+"W.246a",
+"Biển báo nguy hiểm và cảnh báo",
+"Chú ý chướng ngại vật",
+28,
+126,
+284,
+""
+],
+[
+"W.246b",
+"Biển báo nguy hiểm và cảnh báo",
+"Chú ý chướng ngại vật",
+28,
+126,
+284,
+""
+],
+[
+"W.246c",
+"Biển báo nguy hiểm và cảnh báo",
+"Chú ý chướng ngại vật",
+28,
+126,
+284,
+""
+],
+[
+"W.247",
+"Biển báo nguy hiểm và cảnh báo",
+"Chú ý xe đỗ",
+28,
+126,
+286,
+""
+],
+[
+"R.122",
+"Biển hiệu lệnh",
+"Dừng lại",
+29,
+127,
+287,
+""
+],
+[
+"R.301a",
+"Biển hiệu lệnh",
+"Hướng đi phải theo",
+29,
+129,
+287,
+""
+],
+[
+"R.301b",
+"Biển hiệu lệnh",
+"Hướng đi phải theo",
+29,
+129,
+287,
+""
+],
+[
+"R.301c",
+"Biển hiệu lệnh",
+"Hướng đi phải theo",
+29,
+129,
+288,
+""
+],
+[
+"R.301d",
+"Biển hiệu lệnh",
+"Hướng đi phải theo",
+29,
+129,
+288,
+""
+],
+[
+"R.301e",
+"Biển hiệu lệnh",
+"Hướng đi phải theo",
+29,
+129,
+288,
+""
+],
+[
+"R.301f",
+"Biển hiệu lệnh",
+"Hướng đi phải theo",
+29,
+129,
+289,
+""
+],
+[
+"R.301g",
+"Biển hiệu lệnh",
+"Hướng đi phải theo",
+29,
+129,
+289,
+"Phụ lục M in nhầm mã hình này là R.301h"
+],
+[
+"R.301h",
+"Biển hiệu lệnh",
+"Hướng đi phải theo",
+29,
+129,
+289,
+"Phụ lục M in nhầm mã hình này là R.301i"
+],
+[
+"R.302a",
+"Biển hiệu lệnh",
+"Hướng phải đi vòng chướng ngại vật",
+29,
+129,
+290,
+""
+],
+[
+"R.302b",
+"Biển hiệu lệnh",
+"Hướng phải đi vòng chướng ngại vật",
+29,
+129,
+290,
+""
+],
+[
+"R.302c",
+"Biển hiệu lệnh",
+"Hướng phải đi vòng chướng ngại vật",
+29,
+130,
+290,
+""
+],
+[
+"R.303",
+"Biển hiệu lệnh",
+"Nơi giao nhau chạy theo vòng xuyến",
+30,
+130,
+291,
+""
+],
+[
+"R.304",
+"Biển hiệu lệnh",
+"Đường dành cho xe thô sơ",
+30,
+130,
+291,
+""
+],
+[
+"R.305",
+"Biển hiệu lệnh",
+"Đường dành cho người đi bộ",
+30,
+131,
+292,
+""
+],
+[
+"R.306",
+"Biển hiệu lệnh",
+"Tốc độ tối thiểu cho phép",
+30,
+131,
+292,
+""
+],
+[
+"R.307",
+"Biển hiệu lệnh",
+"Hết tốc độ tối thiểu",
+30,
+131,
+292,
+""
+],
+[
+"R.308a",
+"Biển hiệu lệnh",
+"Tuyến đường cầu vượt cắt qua",
+30,
+132,
+293,
+""
+],
+[
+"R.308b",
+"Biển hiệu lệnh",
+"Tuyến đường cầu vượt cắt qua",
+30,
+132,
+293,
+""
+],
+[
+"R.309",
+"Biển hiệu lệnh",
+"Ấn còi",
+30,
+132,
+293,
+""
+],
+[
+"R.310a",
+"Biển hiệu lệnh",
+"Hướng đi phải theo cho các xe chở hàng nguy hiểm",
+30,
+132,
+294,
+""
+],
+[
+"R.310b",
+"Biển hiệu lệnh",
+"Hướng đi phải theo cho các xe chở hàng nguy hiểm",
+30,
+132,
+294,
+""
+],
+[
+"R.310c",
+"Biển hiệu lệnh",
+"Hướng đi phải theo cho các xe chở hàng nguy hiểm",
+30,
+132,
+294,
+""
+],
+[
+"R.403a",
+"Biển hiệu lệnh",
+"Đường dành cho xe ô tô",
+30,
+133,
+295,
+""
+],
+[
+"R.403b",
+"Biển hiệu lệnh",
+"Đường dành cho xe ô tô, xe máy",
+30,
+133,
+295,
+""
+],
+[
+"R.403c",
+"Biển hiệu lệnh",
+"Đường dành cho xe buýt",
+30,
+134,
+295,
+""
+],
+[
+"R.403d",
+"Biển hiệu lệnh",
+"Đường dành cho xe ô tô con",
+30,
+134,
+296,
+""
+],
+[
+"R.403e",
+"Biển hiệu lệnh",
+"Đường dành cho xe máy",
+30,
+134,
+296,
+""
+],
+[
+"R.403f",
+"Biển hiệu lệnh",
+"Đường dành cho xe máy và xe đạp",
+30,
+134,
+296,
+""
+],
+[
+"R.403g",
+"Biển hiệu lệnh",
+"Đường dành cho xe chở hàng bốn bánh gắn động cơ",
+30,
+134,
+297,
+""
+],
+[
+"R.403h",
+"Biển hiệu lệnh",
+"Đường dành cho xe chở người bốn bánh gắn động cơ",
+30,
+134,
+297,
+""
+],
+[
+"R.403k",
+"Biển hiệu lệnh",
+"Đường dành cho xe chở hàng, xe chở người bốn bánh gắn động cơ",
+30,
+134,
+297,
+""
+],
+[
+"R.404a",
+"Biển hiệu lệnh",
+"Hết đoạn đường dành cho xe ô tô",
+30,
+135,
+298,
+""
+],
+[
+"R.404b",
+"Biển hiệu lệnh",
+"Hết đoạn đường dành cho xe ô tô, xe máy",
+30,
+135,
+298,
+""
+],
+[
+"R.404c",
+"Biển hiệu lệnh",
+"Hết đoạn đường dành cho xe buýt",
+30,
+135,
+298,
+""
+],
+[
+"R.404d",
+"Biển hiệu lệnh",
+"Hết đoạn đường dành cho xe ô tô con",
+30,
+135,
+299,
+""
+],
+[
+"R.404e",
+"Biển hiệu lệnh",
+"Hết đoạn đường dành cho xe máy",
+30,
+135,
+299,
+""
+],
+[
+"R.404f",
+"Biển hiệu lệnh",
+"Hết đoạn đường dành cho xe máy và xe đạp",
+30,
+135,
+299,
+""
+],
+[
+"R.404g",
+"Biển hiệu lệnh",
+"Hết đoạn đường dành cho xe chở hàng bốn bánh gắn động cơ",
+30,
+136,
+300,
+""
+],
+[
+"R.404h",
+"Biển hiệu lệnh",
+"Hết đoạn đường dành cho xe chở người bốn bánh gắn động cơ",
+30,
+136,
+300,
+""
+],
+[
+"R.404k",
+"Biển hiệu lệnh",
+"Hết đoạn đường dành cho xe chở hàng, xe chở người bốn bánh gắn động cơ",
+30,
+136,
+300,
+""
+],
+[
+"R.411",
+"Biển hiệu lệnh",
+"Hướng đi trên mỗi làn đường phải theo",
+30,
+136,
+307,
+""
+],
+[
+"R.412a",
+"Biển hiệu lệnh",
+"Làn đường dành cho xe ô tô khách",
+30,
+137,
+301,
+""
+],
+[
+"R.412b",
+"Biển hiệu lệnh",
+"Làn đường dành cho xe ô tô con",
+30,
+137,
+301,
+""
+],
+[
+"R.412c",
+"Biển hiệu lệnh",
+"Làn đường dành cho xe ô tô tải",
+30,
+137,
+301,
+""
+],
+[
+"R.412d",
+"Biển hiệu lệnh",
+"Làn đường dành cho xe máy",
+31,
+137,
+302,
+""
+],
+[
+"R.412e",
+"Biển hiệu lệnh",
+"Làn đường dành cho xe buýt",
+31,
+138,
+302,
+""
+],
+[
+"R.412f",
+"Biển hiệu lệnh",
+"Làn đường dành cho xe ô tô",
+31,
+138,
+302,
+""
+],
+[
+"R.412g",
+"Biển hiệu lệnh",
+"Làn đường dành cho xe máy và xe đạp",
+31,
+138,
+303,
+""
+],
+[
+"R.412h",
+"Biển hiệu lệnh",
+"Làn đường dành cho xe đạp",
+31,
+138,
+303,
+""
+],
+[
+"R.412i",
+"Biển hiệu lệnh",
+"Kết thúc làn đường dành cho xe ô tô khách",
+31,
+139,
+304,
+"chương 1 và Phụ lục D có chỗ in mã này là R.413i"
+],
+[
+"R.412j",
+"Biển hiệu lệnh",
+"Kết thúc làn đường dành cho xe ô tô con",
+31,
+139,
+304,
+"chương 1 và Phụ lục D có chỗ in mã này là R.413j"
+],
+[
+"R.412k",
+"Biển hiệu lệnh",
+"Kết thúc làn đường dành cho xe ô tô tải",
+31,
+139,
+305,
+"chương 1 và Phụ lục D có chỗ in mã này là R.413k"
+],
+[
+"R.412l",
+"Biển hiệu lệnh",
+"Kết thúc làn đường dành cho xe máy",
+31,
+139,
+305,
+"chương 1 và Phụ lục D có chỗ in mã này là R.413l"
+],
+[
+"R.412m",
+"Biển hiệu lệnh",
+"Kết thúc làn đường dành cho xe buýt",
+31,
+139,
+305,
+"chương 1 và Phụ lục D có chỗ in mã này là R.413m"
+],
+[
+"R.412n",
+"Biển hiệu lệnh",
+"Kết thúc làn đường dành cho xe ô tô",
+31,
+139,
+306,
+"chương 1 và Phụ lục D có chỗ in mã này là R.413n"
+],
+[
+"R.412o",
+"Biển hiệu lệnh",
+"Kết thúc làn đường dành cho xe máy và xe đạp",
+31,
+139,
+306,
+"chương 1 và Phụ lục D có chỗ in mã này là R.413o"
+],
+[
+"R.412p",
+"Biển hiệu lệnh",
+"Kết thúc làn đường dành cho xe đạp",
+31,
+139,
+306,
+"chương 1 và Phụ lục D có chỗ in mã này là R.413p"
+],
+[
+"R.415",
+"Biển hiệu lệnh",
+"Biển gộp làn đường theo phương tiện",
+31,
+"",
+"",
+"gồm R.415a (bắt đầu) và R.415b (kết thúc)"
+],
+[
+"R.415a",
+"Biển hiệu lệnh",
+"Biển gộp làn đường theo phương tiện",
+31,
+140,
+307,
+""
+],
+[
+"R.415b",
+"Biển hiệu lệnh",
+"Kết thúc làn đường theo phương tiện",
+31,
+140,
+308,
+""
+],
+[
+"R.420",
+"Biển hiệu lệnh",
+"Bắt đầu khu đông dân cư",
+31,
+141,
+309,
+""
+],
+[
+"R.421",
+"Biển hiệu lệnh",
+"Hết khu đông dân cư",
+31,
+142,
+309,
+""
+],
+[
+"R.E,9a",
+"Biển hiệu lệnh",
+"Cấm đỗ xe trong khu vực",
+31,
+142,
+310,
+""
+],
+[
+"R.E,9b",
+"Biển hiệu lệnh",
+"Cấm đỗ xe theo giờ trong khu vực",
+31,
+142,
+310,
+""
+],
+[
+"R.E,9c",
+"Biển hiệu lệnh",
+"Khu vực đỗ xe",
+31,
+142,
+311,
+""
+],
+[
+"R.E,9d",
+"Biển hiệu lệnh",
+"Tốc độ tối đa trong khu vực",
+31,
+142,
+311,
+""
+],
+[
+"R.E,10a",
+"Biển hiệu lệnh",
+"Hết cấm đỗ xe trong khu vực",
+31,
+143,
+312,
+""
+],
+[
+"R.E,10b",
+"Biển hiệu lệnh",
+"Hết cấm đỗ xe theo giờ trong khu vực",
+31,
+143,
+312,
+""
+],
+[
+"R.E,10c",
+"Biển hiệu lệnh",
+"Hết khu vực đỗ xe",
+31,
+143,
+312,
+""
+],
+[
+"R.E,10d",
+"Biển hiệu lệnh",
+"Hết tốc độ tối đa trong khu vực",
+31,
+143,
+313,
+""
+],
+[
+"R.E,11a",
+"Biển hiệu lệnh",
+"Đường hầm",
+31,
+143,
+313,
+""
+],
+[
+"R.E,11b",
+"Biển hiệu lệnh",
+"Kết thúc đường hầm",
+31,
+143,
+313,
+""
+],
+[
+"I.401",
+"Biển chỉ dẫn",
+"Bắt đầu đường ưu tiên",
+32,
+144,
+314,
+""
+],
+[
+"I.402",
+"Biển chỉ dẫn",
+"Hết đoạn đường ưu tiên",
+32,
+144,
+314,
+""
+],
+[
+"I.405a",
+"Biển chỉ dẫn",
+"Đường cụt",
+32,
+145,
+314,
+""
+],
+[
+"I.405b",
+"Biển chỉ dẫn",
+"Đường cụt",
+32,
+145,
+315,
+""
+],
+[
+"I.405c",
+"Biển chỉ dẫn",
+"Đường cụt",
+32,
+145,
+315,
+""
+],
+[
+"I.406",
+"Biển chỉ dẫn",
+"Được ưu tiên qua đường hẹp",
+32,
+145,
+315,
+""
+],
+[
+"I.407a",
+"Biển chỉ dẫn",
+"Đường một chiều",
+32,
+146,
+316,
+""
+],
+[
+"I.407b",
+"Biển chỉ dẫn",
+"Đường một chiều",
+32,
+146,
+316,
+""
+],
+[
+"I.407c",
+"Biển chỉ dẫn",
+"Đường một chiều",
+32,
+146,
+316,
+""
+],
+[
+"I.408",
+"Biển chỉ dẫn",
+"Nơi đỗ xe",
+32,
+146,
+317,
+""
+],
+[
+"I.408a",
+"Biển chỉ dẫn",
+"Nơi đỗ xe một phần trên hè phố",
+33,
+147,
+317,
+""
+],
+[
+"I.409",
+"Biển chỉ dẫn",
+"Chỗ quay xe",
+33,
+147,
+317,
+""
+],
+[
+"I.410",
+"Biển chỉ dẫn",
+"Khu vực quay xe",
+33,
+147,
+318,
+""
+],
+[
+"I.413a",
+"Biển chỉ dẫn",
+"Đường phía trước có làn đường dành cho ô tô khách",
+33,
+148,
+318,
+""
+],
+[
+"I.413b",
+"Biển chỉ dẫn",
+"Rẽ ra đường có làn đường dành cho ô tô khách",
+33,
+148,
+318,
+""
+],
+[
+"I.413c",
+"Biển chỉ dẫn",
+"Rẽ ra đường có làn đường dành cho ô tô khách",
+33,
+148,
+319,
+""
+],
+[
+"I.414a",
+"Biển chỉ dẫn",
+"Chỉ hướng đường",
+33,
+148,
+319,
+""
+],
+[
+"I.414b",
+"Biển chỉ dẫn",
+"Chỉ hướng đường",
+33,
+148,
+319,
+""
+],
+[
+"I.414c",
+"Biển chỉ dẫn",
+"Chỉ hướng đường",
+33,
+149,
+320,
+""
+],
+[
+"I.414d",
+"Biển chỉ dẫn",
+"Chỉ hướng đường",
+33,
+149,
+320,
+""
+],
+[
+"I.415",
+"Biển chỉ dẫn",
+"Mũi tên chỉ hướng đi",
+33,
+149,
+320,
+""
+],
+[
+"I.416",
+"Biển chỉ dẫn",
+"Đường tránh",
+33,
+149,
+321,
+""
+],
+[
+"I.417a",
+"Biển chỉ dẫn",
+"Chỉ hướng đường phải đi cho từng loại xe",
+33,
+150,
+322,
+""
+],
+[
+"I.417b",
+"Biển chỉ dẫn",
+"Chỉ hướng đường phải đi cho từng loại xe",
+33,
+150,
+322,
+""
+],
+[
+"I.417c",
+"Biển chỉ dẫn",
+"Chỉ hướng đường phải đi cho từng loại xe",
+33,
+150,
+322,
+""
+],
+[
+"I.418",
+"Biển chỉ dẫn",
+"Lối đi ở những vị trí cấm rẽ",
+33,
+150,
+323,
+""
+],
+[
+"I.419a",
+"Biển chỉ dẫn",
+"Chỉ dẫn địa giới",
+33,
+151,
+323,
+""
+],
+[
+"I.419b",
+"Biển chỉ dẫn",
+"Chỉ dẫn địa giới trên tuyến đường đối ngoại",
+33,
+151,
+"",
+""
+],
+[
+"I.422a",
+"Biển chỉ dẫn",
+"Di tích lịch sử",
+33,
+151,
+324,
+""
+],
+[
+"I.422b",
+"Biển chỉ dẫn",
+"Di tích lịch sử trên tuyến đường đối ngoại",
+33,
+151,
+324,
+""
+],
+[
+"I.423a",
+"Biển chỉ dẫn",
+"Vị trí người đi bộ sang ngang",
+33,
+152,
+325,
+""
+],
+[
+"I.423b",
+"Biển chỉ dẫn",
+"Vị trí người đi bộ sang ngang",
+33,
+152,
+325,
+""
+],
+[
+"I.423c",
+"Biển chỉ dẫn",
+"Điểm bắt đầu đường đi bộ",
+33,
+152,
+325,
+""
+],
+[
+"I.424a",
+"Biển chỉ dẫn",
+"Cầu vượt qua đường cho người đi bộ",
+33,
+153,
+326,
+""
+],
+[
+"I.424b",
+"Biển chỉ dẫn",
+"Cầu vượt qua đường cho người đi bộ",
+33,
+153,
+326,
+""
+],
+[
+"I.424c",
+"Biển chỉ dẫn",
+"Hầm chui qua đường cho người đi bộ",
+33,
+153,
+326,
+""
+],
+[
+"I.424d",
+"Biển chỉ dẫn",
+"Hầm chui qua đường cho người đi bộ",
+33,
+153,
+327,
+""
+],
+[
+"I.425",
+"Biển chỉ dẫn",
+"Bệnh viện",
+33,
+153,
+327,
+""
+],
+[
+"I.426",
+"Biển chỉ dẫn",
+"Trạm cấp cứu",
+33,
+153,
+327,
+""
+],
+[
+"I.427a",
+"Biển chỉ dẫn",
+"Trạm sửa chữa",
+33,
+154,
+328,
+""
+],
+[
+"I.427b",
+"Biển chỉ dẫn",
+"Công trình kiểm soát tải trọng xe",
+33,
+154,
+328,
+""
+],
+[
+"I.428",
+"Biển chỉ dẫn",
+"Cửa hàng xăng dầu",
+33,
+"",
+328,
+"gồm ba hình I.428a, b, c"
+],
+[
+"I.428a",
+"Biển chỉ dẫn",
+"Cửa hàng xăng dầu",
+33,
+154,
+328,
+""
+],
+[
+"I.428b",
+"Biển chỉ dẫn",
+"Cửa hàng xăng dầu",
+33,
+154,
+328,
+""
+],
+[
+"I.428c",
+"Biển chỉ dẫn",
+"Cửa hàng xăng dầu",
+33,
+154,
+328,
+""
+],
+[
+"I.429",
+"Biển chỉ dẫn",
+"Nơi rửa xe",
+33,
+155,
+329,
+""
+],
+[
+"I.430",
+"Biển chỉ dẫn",
+"Điện thoại",
+33,
+155,
+329,
+""
+],
+[
+"I.431",
+"Biển chỉ dẫn",
+"Trạm dừng nghỉ",
+33,
+155,
+330,
+""
+],
+[
+"I.432",
+"Biển chỉ dẫn",
+"Khách sạn",
+33,
+156,
+330,
+""
+],
+[
+"I.433a",
+"Biển chỉ dẫn",
+"Nơi nghỉ mát",
+33,
+156,
+"",
+""
+],
+[
+"I.433b",
+"Biển chỉ dẫn",
+"Báo hiệu nơi cắm trại, nhà nghỉ lưu động",
+33,
+156,
+331,
+""
+],
+[
+"I.433c",
+"Biển chỉ dẫn",
+"Báo hiệu nơi cắm trại, nhà nghỉ lưu động",
+33,
+156,
+332,
+""
+],
+[
+"I.433d",
+"Biển chỉ dẫn",
+"Báo hiệu nơi cắm trại, nhà nghỉ lưu động",
+33,
+156,
+332,
+""
+],
+[
+"I.433e",
+"Biển chỉ dẫn",
+"Báo hiệu nhà trọ",
+33,
+157,
+332,
+""
+],
+[
+"I.434a",
+"Biển chỉ dẫn",
+"Bến xe buýt",
+34,
+157,
+333,
+""
+],
+[
+"I.434b",
+"Biển chỉ dẫn",
+"Bến xe tải",
+34,
+158,
+333,
+""
+],
+[
+"I.435",
+"Biển chỉ dẫn",
+"Bến xe điện",
+34,
+158,
+334,
+""
+],
+[
+"I.436",
+"Biển chỉ dẫn",
+"Trạm cảnh sát giao thông",
+34,
+158,
+334,
+""
+],
+[
+"I.437",
+"Biển chỉ dẫn",
+"Đường cao tốc",
+"",
+159,
+335,
+""
+],
+[
+"I.439",
+"Biển chỉ dẫn",
+"Tên cầu",
+34,
+159,
+335,
+""
+],
+[
+"I.440",
+"Biển chỉ dẫn",
+"Đoạn đường thi công",
+34,
+160,
+335,
+""
+],
+[
+"I.441a",
+"Biển chỉ dẫn",
+"Báo hiệu phía trước có công trường thi công",
+34,
+160,
+336,
+""
+],
+[
+"I.441b",
+"Biển chỉ dẫn",
+"Báo hiệu phía trước có công trường thi công",
+34,
+160,
+336,
+""
+],
+[
+"I.441c",
+"Biển chỉ dẫn",
+"Báo hiệu phía trước có công trường thi công",
+34,
+160,
+337,
+""
+],
+[
+"I.442",
+"Biển chỉ dẫn",
+"Chợ",
+34,
+160,
+337,
+""
+],
+[
+"I.443",
+"Biển chỉ dẫn",
+"Xe kéo rơ-moóc",
+34,
+161,
+337,
+""
+],
+[
+"I.444a",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+338,
+""
+],
+[
+"I.444b",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+338,
+""
+],
+[
+"I.444c",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+338,
+""
+],
+[
+"I.444d",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+339,
+""
+],
+[
+"I.444e",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+339,
+""
+],
+[
+"I.444f",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+339,
+""
+],
+[
+"I.444g",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+340,
+""
+],
+[
+"I.444h",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+340,
+""
+],
+[
+"I.444i",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+"",
+""
+],
+[
+"I.444j",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+341,
+""
+],
+[
+"I.444k",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+341,
+""
+],
+[
+"I.444l",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+340,
+""
+],
+[
+"I.444m",
+"Biển chỉ dẫn",
+"Biển báo chỉ dẫn địa điểm",
+34,
+162,
+342,
+""
+],
+[
+"I.445a",
+"Biển chỉ dẫn",
+"Biển báo kiểu mô tả tình trạng đường",
+34,
+163,
+342,
+""
+],
+[
+"I.445b",
+"Biển chỉ dẫn",
+"Biển báo kiểu mô tả tình trạng đường",
+34,
+163,
+342,
+""
+],
+[
+"I.445c",
+"Biển chỉ dẫn",
+"Biển báo kiểu mô tả tình trạng đường",
+34,
+163,
+343,
+""
+],
+[
+"I.445d",
+"Biển chỉ dẫn",
+"Biển báo kiểu mô tả tình trạng đường",
+34,
+163,
+343,
+""
+],
+[
+"I.445e",
+"Biển chỉ dẫn",
+"Biển báo kiểu mô tả tình trạng đường",
+34,
+163,
+343,
+""
+],
+[
+"I.445f",
+"Biển chỉ dẫn",
+"Biển báo kiểu mô tả tình trạng đường",
+34,
+163,
+344,
+""
+],
+[
+"I.445g",
+"Biển chỉ dẫn",
+"Biển báo kiểu mô tả tình trạng đường",
+34,
+163,
+344,
+""
+],
+[
+"I.445h",
+"Biển chỉ dẫn",
+"Biển báo kiểu mô tả tình trạng đường",
+34,
+163,
+344,
+""
+],
+[
+"I.446",
+"Biển chỉ dẫn",
+"Nơi đỗ xe dành cho người khuyết tật",
+34,
+164,
+345,
+""
+],
+[
+"I.447a",
+"Biển chỉ dẫn",
+"Cầu vượt liên thông",
+34,
+164,
+345,
+""
+],
+[
+"I.447b",
+"Biển chỉ dẫn",
+"Cầu vượt liên thông",
+34,
+164,
+345,
+""
+],
+[
+"I.447c",
+"Biển chỉ dẫn",
+"Cầu vượt liên thông",
+34,
+164,
+346,
+""
+],
+[
+"I.447d",
+"Biển chỉ dẫn",
+"Cầu vượt liên thông",
+34,
+164,
+346,
+""
+],
+[
+"I.448",
+"Biển chỉ dẫn",
+"Làn đường cứu nạn hay làn dừng xe khẩn cấp",
+34,
+"",
+346,
+"gồm bốn hình I.448a-d (chữ a-d do bản này đặt)"
+],
+[
+"I.448a",
+"Biển chỉ dẫn",
+"Làn đường cứu nạn hay làn dừng xe khẩn cấp",
+34,
+165,
+346,
+""
+],
+[
+"I.448b",
+"Biển chỉ dẫn",
+"Làn đường cứu nạn hay làn dừng xe khẩn cấp",
+34,
+165,
+346,
+""
+],
+[
+"I.448c",
+"Biển chỉ dẫn",
+"Làn đường cứu nạn hay làn dừng xe khẩn cấp",
+34,
+165,
+346,
+""
+],
+[
+"I.448d",
+"Biển chỉ dẫn",
+"Làn đường cứu nạn hay làn dừng xe khẩn cấp",
+34,
+165,
+346,
+""
+],
+[
+"I.449",
+"Biển chỉ dẫn",
+"Biển tên đường",
+34,
+165,
+347,
+""
+],
+[
+"S.501",
+"Biển phụ, biển viết bằng chữ",
+"Phạm vi tác dụng của biển",
+36,
+166,
+348,
+""
+],
+[
+"S.502",
+"Biển phụ, biển viết bằng chữ",
+"Khoảng cách đến đối tượng báo hiệu",
+36,
+166,
+348,
+""
+],
+[
+"S.503a",
+"Biển phụ, biển viết bằng chữ",
+"Hướng tác dụng của biển",
+36,
+166,
+348,
+""
+],
+[
+"S.503b",
+"Biển phụ, biển viết bằng chữ",
+"Hướng tác dụng của biển",
+36,
+166,
+349,
+""
+],
+[
+"S.503c",
+"Biển phụ, biển viết bằng chữ",
+"Hướng tác dụng của biển",
+36,
+166,
+349,
+""
+],
+[
+"S.503d",
+"Biển phụ, biển viết bằng chữ",
+"Hướng tác dụng của biển",
+36,
+167,
+349,
+""
+],
+[
+"S.503e",
+"Biển phụ, biển viết bằng chữ",
+"Hướng tác dụng của biển",
+36,
+167,
+350,
+""
+],
+[
+"S.503f",
+"Biển phụ, biển viết bằng chữ",
+"Hướng tác dụng của biển",
+36,
+167,
+350,
+""
+],
+[
+"S.504",
+"Biển phụ, biển viết bằng chữ",
+"Làn đường",
+36,
+167,
+351,
+""
+],
+[
+"S.505a",
+"Biển phụ, biển viết bằng chữ",
+"Loại xe",
+36,
+167,
+352,
+""
+],
+[
+"S.505b",
+"Biển phụ, biển viết bằng chữ",
+"Loại xe hạn chế qua cầu",
+36,
+168,
+352,
+""
+],
+[
+"S.505c",
+"Biển phụ, biển viết bằng chữ",
+"Tải trọng trục hạn chế qua cầu",
+36,
+168,
+352,
+""
+],
+[
+"S.506a",
+"Biển phụ, biển viết bằng chữ",
+"Hướng đường ưu tiên",
+37,
+169,
+353,
+""
+],
+[
+"S.506b",
+"Biển phụ, biển viết bằng chữ",
+"Hướng đường ưu tiên",
+37,
+169,
+353,
+""
+],
+[
+"S.507",
+"Biển phụ, biển viết bằng chữ",
+"Hướng rẽ",
+37,
+169,
+353,
+""
+],
+[
+"S.508a",
+"Biển phụ, biển viết bằng chữ",
+"Biểu thị thời gian",
+37,
+170,
+354,
+""
+],
+[
+"S.508b",
+"Biển phụ, biển viết bằng chữ",
+"Biểu thị thời gian",
+37,
+170,
+354,
+""
+],
+[
+"S.509a",
+"Biển phụ, biển viết bằng chữ",
+"Thuyết minh biển chính",
+37,
+170,
+355,
+""
+],
+[
+"S.509b",
+"Biển phụ, biển viết bằng chữ",
+"Thuyết minh biển chính",
+37,
+170,
+355,
+""
+],
+[
+"S.510a",
+"Biển phụ, biển viết bằng chữ",
+"Chú ý đường trơn có băng tuyết",
+37,
+171,
+356,
+""
+],
+[
+"S.510b",
+"Biển phụ, biển viết bằng chữ",
+"Chú ý đường sắt",
+37,
+171,
+356,
+""
+],
+[
+"S.G,7",
+"Biển phụ, biển viết bằng chữ",
+"Địa điểm cắm trại",
+37,
+171,
+357,
+""
+],
+[
+"S.G,8",
+"Biển phụ, biển viết bằng chữ",
+"Địa điểm nhà trọ",
+37,
+171,
+357,
+""
+],
+[
+"S.G,9b",
+"Biển phụ, biển viết bằng chữ",
+"Chỉ dẫn tới điểm đỗ xe dành cho lái xe muốn sử dụng phương tiện công cộng",
+37,
+171,
+358,
+""
+],
+[
+"S.G,11a",
+"Biển phụ, biển viết bằng chữ",
+"Chỉ dẫn số lượng làn và hướng đi cho từng làn",
+37,
+172,
+358,
+""
+],
+[
+"S.G,11c",
+"Biển phụ, biển viết bằng chữ",
+"Chỉ dẫn số lượng làn và hướng đi cho từng làn",
+37,
+172,
+358,
+""
+],
+[
+"S.G,12a",
+"Biển phụ, biển viết bằng chữ",
+"Chỉ dẫn làn đường không lưu thông",
+37,
+172,
+359,
+""
+],
+[
+"S.G,12b",
+"Biển phụ, biển viết bằng chữ",
+"Chỉ dẫn làn đường không lưu thông",
+37,
+172,
+359,
+""
+],
+[
+"S.H,3a",
+"Biển phụ, biển viết bằng chữ",
+"Hướng tác dụng của biển",
+36,
+167,
+350,
+""
+],
+[
+"S.H,3b",
+"Biển phụ, biển viết bằng chữ",
+"Hướng tác dụng của biển",
+36,
+167,
+351,
+""
+],
+[
+"S.H,3c",
+"Biển phụ, biển viết bằng chữ",
+"Hướng tác dụng của biển",
+36,
+167,
+351,
+""
+],
+[
+"S.H,6",
+"Biển phụ, biển viết bằng chữ",
+"Ngoại lệ",
+37,
+172,
+359,
+""
+],
+[
+"IE.450a",
+"Biển trên đường cao tốc",
+"Khoảng cách đến nút giao với đường dẫn vào đường cao tốc",
+51,
+51,
+"366-425",
+""
+],
+[
+"IE.450b",
+"Biển trên đường cao tốc",
+"Sơ đồ đến đường dẫn vào đường cao tốc",
+51,
+51,
+"366-425",
+""
+],
+[
+"IE.451a",
+"Biển trên đường cao tốc",
+"Khoảng cách đến lối vào đường cao tốc",
+52,
+52,
+"366-425",
+""
+],
+[
+"IE.451b",
+"Biển trên đường cao tốc",
+"Lối vào đường cao tốc",
+52,
+52,
+"366-425",
+""
+],
+[
+"IE.452",
+"Biển trên đường cao tốc",
+"Bắt đầu đường cao tốc",
+52,
+52,
+"366-425",
+""
+],
+[
+"IE.453a",
+"Biển trên đường cao tốc",
+"Khoảng cách đến điểm kết thúc đường cao tốc",
+53,
+53,
+"366-425",
+""
+],
+[
+"IE.453b",
+"Biển trên đường cao tốc",
+"Điểm kết thúc đường cao tốc",
+53,
+53,
+"366-425",
+""
+],
+[
+"IE.453c",
+"Biển trên đường cao tốc",
+"Hết đường cao tốc",
+53,
+53,
+"366-425",
+""
+],
+[
+"IE.454",
+"Biển trên đường cao tốc",
+"Khoảng cách đến lối ra phía trước",
+54,
+54,
+"366-425",
+""
+],
+[
+"IE.455a",
+"Biển trên đường cao tốc",
+"Khoảng cách đến các lối ra tiếp theo",
+54,
+54,
+"366-425",
+""
+],
+[
+"IE.455b",
+"Biển trên đường cao tốc",
+"Khoảng cách đến các lối ra tiếp theo",
+54,
+54,
+"366-425",
+""
+],
+[
+"IE.456a",
+"Biển trên đường cao tốc",
+"Khoảng cách đến trạm dừng nghỉ",
+55,
+55,
+"366-425",
+""
+],
+[
+"IE.456b",
+"Biển trên đường cao tốc",
+"Hướng rẽ vào trạm dừng nghỉ",
+55,
+55,
+"366-425",
+""
+],
+[
+"IE.456c",
+"Biển trên đường cao tốc",
+"Lối vào trạm dừng nghỉ",
+55,
+55,
+"366-425",
+""
+],
+[
+"IE.457a",
+"Biển trên đường cao tốc",
+"Khoảng cách đến nơi đỗ xe trong trạm dừng nghỉ",
+55,
+55,
+"366-425",
+""
+],
+[
+"IE.457b",
+"Biển trên đường cao tốc",
+"Hướng rẽ đến bãi đỗ xe trong trạm dừng nghỉ",
+55,
+55,
+"366-425",
+""
+],
+[
+"IE.458",
+"Biển trên đường cao tốc",
+"Khoảng cách đến các trạm dừng nghỉ tiếp theo",
+56,
+56,
+"366-425",
+""
+],
+[
+"IE.459a",
+"Biển trên đường cao tốc",
+"Khoảng cách đến khu tham quan, du lịch",
+57,
+57,
+"366-425",
+""
+],
+[
+"IE.459b",
+"Biển trên đường cao tốc",
+"Hướng rẽ vào khu tham quan, du lịch",
+57,
+57,
+"366-425",
+""
+],
+[
+"IE.460a",
+"Biển trên đường cao tốc",
+"Cột lý trình kilômét",
+58,
+58,
+"366-425",
+""
+],
+[
+"IE.460b",
+"Biển trên đường cao tốc",
+"Cột lý trình kilômét",
+58,
+58,
+"366-425",
+""
+],
+[
+"IE.460c",
+"Biển trên đường cao tốc",
+"Cột lý trình kilômét",
+58,
+58,
+"366-425",
+""
+],
+[
+"IE.461a",
+"Biển trên đường cao tốc",
+"Khoảng cách đến khu dịch vụ công cộng, giải trí",
+59,
+59,
+"366-425",
+""
+],
+[
+"IE.461b",
+"Biển trên đường cao tốc",
+"Hướng rẽ đến khu dịch vụ công cộng",
+59,
+59,
+"366-425",
+""
+],
+[
+"IE.461c",
+"Biển trên đường cao tốc",
+"Hướng rẽ vào khu dịch vụ công cộng",
+59,
+59,
+"366-425",
+""
+],
+[
+"IE.461d",
+"Biển trên đường cao tốc",
+"Hướng rẽ vào khu giải trí",
+59,
+59,
+"366-425",
+""
+],
+[
+"IE.462",
+"Biển trên đường cao tốc",
+"Tần số trên sóng radio",
+60,
+60,
+"366-425",
+""
+],
+[
+"IE.463a",
+"Biển trên đường cao tốc",
+"Khoảng cách đến Công trình kiểm soát tải trọng xe",
+60,
+60,
+"366-425",
+""
+],
+[
+"IE.463b",
+"Biển trên đường cao tốc",
+"Hướng rẽ vào Công trình kiểm soát tải trọng xe",
+60,
+60,
+"366-425",
+""
+],
+[
+"IE.463c",
+"Biển trên đường cao tốc",
+"Lối vào Công trình kiểm soát tải trọng xe",
+60,
+60,
+"366-425",
+""
+],
+[
+"IE.464a",
+"Biển trên đường cao tốc",
+"Địa điểm và phương hướng: lối ra một chiều",
+61,
+61,
+"366-425",
+""
+],
+[
+"IE.464b",
+"Biển trên đường cao tốc",
+"Hướng ra",
+54,
+54,
+"366-425",
+""
+],
+[
+"IE.465a",
+"Biển trên đường cao tốc",
+"Địa điểm và khoảng cách",
+62,
+62,
+"366-425",
+""
+],
+[
+"IE.465b",
+"Biển trên đường cao tốc",
+"Địa điểm và khoảng cách",
+62,
+62,
+"366-425",
+""
+],
+[
+"IE.466",
+"Biển trên đường cao tốc",
+"Sơ đồ lối ra một chiều",
+62,
+62,
+"366-425",
+""
+],
+[
+"IE.467a",
+"Biển trên đường cao tốc",
+"Vị trí nhập làn",
+63,
+63,
+"366-425",
+""
+],
+[
+"IE.467b",
+"Biển trên đường cao tốc",
+"Khoảng cách đến vị trí nhập làn",
+63,
+63,
+"366-425",
+""
+],
+[
+"IE.468a",
+"Biển trên đường cao tốc",
+"Chướng ngại vật phía trước, đi bên trái",
+63,
+63,
+"366-425",
+""
+],
+[
+"IE.468b",
+"Biển trên đường cao tốc",
+"Chướng ngại vật phía trước, đi cả hai bên",
+64,
+64,
+"366-425",
+""
+],
+[
+"IE.468c",
+"Biển trên đường cao tốc",
+"Chướng ngại vật phía trước, đi bên phải",
+64,
+64,
+"366-425",
+""
+],
+[
+"IE.469",
+"Biển trên đường cao tốc",
+"Hướng rẽ",
+64,
+64,
+"366-425",
+""
+],
+[
+"IE.470",
+"Biển trên đường cao tốc",
+"Số điện thoại khẩn cấp",
+65,
+65,
+"366-425",
+""
+],
+[
+"IE.471",
+"Biển trên đường cao tốc",
+"Giữ khoảng cách lái xe an toàn",
+65,
+65,
+"366-425",
+""
+],
+[
+"IE.472a",
+"Biển trên đường cao tốc",
+"Trạm thu phí",
+66,
+66,
+"366-425",
+""
+],
+[
+"IE.472b",
+"Biển trên đường cao tốc",
+"Trạm thu phí",
+66,
+66,
+"366-425",
+""
+],
+[
+"IE.472c",
+"Biển trên đường cao tốc",
+"Trạm thu phí",
+66,
+66,
+"366-425",
+""
+],
+[
+"IE.472d",
+"Biển trên đường cao tốc",
+"Trạm thu phí",
+66,
+66,
+"366-425",
+""
+],
+[
+"IE.472e",
+"Biển trên đường cao tốc",
+"Trạm thu phí",
+66,
+66,
+"366-425",
+""
+],
+[
+"IE.473",
+"Biển trên đường cao tốc",
+"Giảm tốc độ",
+67,
+67,
+"366-425",
+""
+],
+[
+"IE.474",
+"Biển trên đường cao tốc",
+"Lối ra đường cao tốc",
+67,
+67,
+"366-425",
+""
+],
+[
+"Vạch 1.1",
+"Vạch kẻ đường",
+"Tim đường, nét đứt",
+173,
+173,
+"",
+""
+],
+[
+"Vạch 1.2",
+"Vạch kẻ đường",
+"Tim đường, nét liền",
+173,
+173,
+"",
+""
+],
+[
+"Vạch 1.3",
+"Vạch kẻ đường",
+"Tim đường, hai nét liền",
+174,
+174,
+"",
+""
+],
+[
+"Vạch 1.4",
+"Vạch kẻ đường",
+"Tim đường, một nét liền một nét đứt",
+175,
+175,
+"",
+""
+],
+[
+"Vạch 1.5",
+"Vạch kẻ đường",
+"Làn đổi hướng, hai nét đứt",
+176,
+176,
+"",
+""
+],
+[
+"Vạch 2.1",
+"Vạch kẻ đường",
+"Chia làn cùng chiều, nét đứt",
+180,
+180,
+"",
+""
+],
+[
+"Vạch 2.2",
+"Vạch kẻ đường",
+"Chia làn cùng chiều, nét liền",
+180,
+180,
+"",
+""
+],
+[
+"Vạch 2.3",
+"Vạch kẻ đường",
+"Giới hạn làn dành riêng hoặc ưu tiên",
+181,
+181,
+"",
+""
+],
+[
+"Vạch 2.4",
+"Vạch kẻ đường",
+"Chia làn cùng chiều, một liền một đứt",
+182,
+182,
+"",
+""
+],
+[
+"Vạch 3.1a",
+"Vạch kẻ đường",
+"Mép ngoài phần xe chạy, nét liền",
+184,
+184,
+"",
+""
+],
+[
+"Vạch 3.1b",
+"Vạch kẻ đường",
+"Mép ngoài phần xe chạy, nét đứt",
+184,
+184,
+"",
+""
+],
+[
+"Vạch 3.2",
+"Vạch kẻ đường",
+"Tách làn, nét liền rộng",
+184,
+184,
+"",
+""
+],
+[
+"Vạch 3.3",
+"Vạch kẻ đường",
+"Tách làn, nét đứt rộng",
+184,
+184,
+"",
+""
+],
+[
+"Vạch 3.4",
+"Vạch kẻ đường",
+"Báo sắp đến vạch liền",
+184,
+184,
+"",
+""
+],
+[
+"Vạch 4.1",
+"Vạch kẻ đường",
+"Kênh hóa dòng xe, gạch chéo",
+191,
+191,
+"",
+""
+],
+[
+"Vạch 4.2",
+"Vạch kẻ đường",
+"Kênh hóa dòng xe, chữ V",
+192,
+192,
+"",
+""
+],
+[
+"Vạch 4.3",
+"Vạch kẻ đường",
+"Kênh hóa dòng xe, vành khuyên",
+195,
+195,
+"",
+""
+],
+[
+"Vạch 4.4",
+"Vạch kẻ đường",
+"Mắt võng",
+196,
+196,
+"",
+""
+],
+[
+"Vạch 5.1",
+"Vạch kẻ đường",
+"Dẫn hướng rẽ trái qua nút giao",
+197,
+197,
+"",
+""
+],
+[
+"Vạch 5.2",
+"Vạch kẻ đường",
+"Phân làn kéo dài qua nút giao",
+198,
+198,
+"",
+""
+],
+[
+"Vạch 5.3",
+"Vạch kẻ đường",
+"Làn chờ rẽ trái trong nút giao",
+199,
+199,
+"",
+""
+],
+[
+"Vạch 6.1",
+"Vạch kẻ đường",
+"Cấm đỗ xe, trên bó vỉa",
+201,
+201,
+"",
+""
+],
+[
+"Vạch 6.2",
+"Vạch kẻ đường",
+"Cấm dừng và đỗ xe, trên bó vỉa",
+202,
+202,
+"",
+""
+],
+[
+"Vạch 7.1",
+"Vạch kẻ đường",
+"Vạch dừng xe",
+203,
+203,
+"",
+""
+],
+[
+"Vạch 7.2",
+"Vạch kẻ đường",
+"Vạch nhường đường",
+204,
+204,
+"",
+""
+],
+[
+"Vạch 7.3",
+"Vạch kẻ đường",
+"Vạch đi bộ qua đường",
+205,
+205,
+"",
+""
+],
+[
+"Vạch 7.4",
+"Vạch kẻ đường",
+"Vạch xe đạp qua đường",
+207,
+207,
+"",
+""
+],
+[
+"Vạch 7.5",
+"Vạch kẻ đường",
+"Khu vực cấm xe thô sơ trong nút giao",
+208,
+208,
+"",
+""
+],
+[
+"Vạch 7.6",
+"Vạch kẻ đường",
+"Báo sắp đến vạch đi bộ qua đường",
+208,
+208,
+"",
+""
+],
+[
+"Vạch 7.7",
+"Vạch kẻ đường",
+"Báo gần chỗ giao đường sắt",
+209,
+209,
+"",
+""
+],
+[
+"Vạch 7.8",
+"Vạch kẻ đường",
+"Xác định khoảng cách xe",
+210,
+210,
+"",
+""
+],
+[
+"Vạch 8.1",
+"Vạch kẻ đường",
+"Vạch đứng trên mốc cố định",
+211,
+211,
+"",
+""
+],
+[
+"Vạch 8.2",
+"Vạch kẻ đường",
+"Mép dưới thấp nhất của cầu vượt",
+213,
+213,
+"",
+""
+],
+[
+"Vạch 8.3",
+"Vạch kẻ đường",
+"Cột tròn trên đảo an toàn",
+214,
+214,
+"",
+""
+],
+[
+"Vạch 8.4",
+"Vạch kẻ đường",
+"Cột tín hiệu, cột rào chắn, cột tiêu",
+214,
+214,
+"",
+""
+],
+[
+"Vạch 8.5",
+"Vạch kẻ đường",
+"Thanh ngang rào chắn chỗ đường sắt",
+215,
+215,
+"",
+""
+],
+[
+"Vạch 8.6",
+"Vạch kẻ đường",
+"Rào chắn nơi đặc biệt nguy hiểm",
+215,
+215,
+"",
+""
+],
+[
+"Vạch 8.7",
+"Vạch kẻ đường",
+"Hàng vỉa nơi nguy hiểm",
+215,
+215,
+"",
+""
+],
+[
+"Vạch 9.1",
+"Vạch kẻ đường",
+"Cấm quay đầu",
+215,
+215,
+"",
+""
+],
+[
+"Vạch 9.2",
+"Vạch kẻ đường",
+"Vị trí dừng đỗ",
+216,
+216,
+"",
+""
+],
+[
+"Vạch 9.3",
+"Vạch kẻ đường",
+"Mũi tên chỉ hướng",
+216,
+216,
+"",
+""
+],
+[
+"Vạch 9.4",
+"Vạch kẻ đường",
+"Mũi tên báo bớt làn",
+218,
+218,
+"",
+""
+],
+[
+"Vạch 9.5a",
+"Vạch kẻ đường",
+"Chữ STOP",
+219,
+219,
+"",
+""
+],
+[
+"Vạch 9.5b",
+"Vạch kẻ đường",
+"Chữ Ô TÔ",
+219,
+219,
+"",
+""
+],
+[
+"Vạch 9.5c",
+"Vạch kẻ đường",
+"Chữ XE MÁY",
+220,
+220,
+"",
+""
+],
+[
+"Vạch 9.5d",
+"Vạch kẻ đường",
+"Chữ XE BUÝT",
+220,
+220,
+"",
+""
+],
+[
+"Vạch 9.5e",
+"Vạch kẻ đường",
+"Chữ XE ĐẠP",
+220,
+220,
+"",
+""
+],
+[
+"Vạch 9.6",
+"Vạch kẻ đường",
+"Ký hiệu xe đạp",
+220,
+220,
+"",
+""
+],
+[
+"G2.9",
+"Vạch kẻ đường",
+"Vạch giảm tốc độ",
+211,
+211,
+"",
+"văn bản không cho số vạch"
+],
+[
+"I.1",
+"Cột, cọc",
+"Cột kilômét dạng cột thấp",
+223,
+223,
+"",
+""
+],
+[
+"I.2",
+"Cột, cọc",
+"Cột kilômét dạng cột cao",
+223,
+223,
+"",
+""
+],
+[
+"I.3",
+"Cột, cọc",
+"Cột kilômét dạng tấm chữ nhật",
+224,
+224,
+"",
+""
+],
+[
+"I.4",
+"Cột, cọc",
+"Cọc mốc lộ giới",
+225,
+225,
+"",
+""
+],
+[
+"I.6",
+"Cột, cọc",
+"Cọc H",
+226,
+226,
+"",
+""
+]
+]

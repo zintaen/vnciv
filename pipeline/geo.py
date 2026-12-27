@@ -17,6 +17,35 @@ from typing import IO, Iterable, Iterator
 R_EARTH_KM = 6371.0088
 
 
+def m_per_deg(lat):
+    """True metres per degree of longitude and of latitude at `lat` (the WGS84 ellipsoid): (east, north). The sphere of
+    R_EARTH_KM, which the atlas map and the scenes outside TRUE_FRAME use, is 0.5 % long from south to north here."""
+    a, e2 = 6378137.0, 0.00669437999014
+    s = math.sin(math.radians(lat))
+    w = 1 - e2 * s * s
+    return (math.radians(a / math.sqrt(w)) * math.cos(math.radians(lat)), math.radians(a * (1 - e2) / w ** 1.5))
+
+
+# the role-play scenes laid out in true metres (owner 2026-12-24: every road at its true place); the others keep the
+# sphere's until they are rebuilt. A scene file says its own scale (origin.m_deg), so both kinds read the same way.
+# Every square, Đà Nẵng last (2026-12-26).
+TRUE_FRAME = {
+    "ba-ria", "bac-giang", "bac-kan", "bac-lieu", "bac-ninh", "ben-tre", "bien-hoa", "buon-ma-thuot", "ca-mau", "can-tho", "cao-bang", "cao-lanh",
+    "da-lat", "dn", "dien-bien-phu", "dong-ha", "dong-hoi", "dong-xoai", "gia-nghia", "ha-giang", "ha-long", "ha-tinh", "hai-duong", "hai-phong", "hcm",
+    "hn", "hoa-binh", "hoang-sa", "hue", "hung-yen", "kon-tum", "lai-chau", "lang-son", "lao-cai", "long-xuyen", "my-tho", "nam-dinh", "nha-trang",
+    "ninh-binh", "phan-rang-thap-cham", "phan-thiet", "phu-ly", "pleiku", "quang-ngai", "quy-nhon", "rach-gia", "soc-trang", "son-la", "tam-ky",
+    "tan-an", "tay-ninh", "thai-binh", "thai-nguyen", "thanh-hoa", "thu-dau-mot", "tra-vinh", "truong-sa", "tuy-hoa", "tuyen-quang", "vi-thanh",
+    "viet-tri", "vinh", "vinh-long", "vinh-yen", "yen-bai"}
+
+
+def scene_scale(sid, lat):
+    """A scene's metres per degree (kx, ky) at its origin."""
+    if sid in TRUE_FRAME:
+        return m_per_deg(lat)
+    ky = math.radians(R_EARTH_KM * 1000)
+    return ky * math.cos(math.radians(lat)), ky
+
+
 class Albers:
     """Albers equal-area conic, standard USGS parameters for the lower 48."""
 

@@ -36,6 +36,7 @@ from pathlib import Path
 
 from regress.common import BASE, GAME_READY, READY, SETTLED, WEATHER, WEATHER_FIXTURE, WEB, serves_this_tree  # noqa: F401
 
+SAVE_S = 1200  # (a "save" step's longest time, s)
 CHECKS_DIR = Path(__file__).resolve().parent / "checks"
 KNOWN = Path(__file__).resolve().parent / "known_failures.txt"
 
@@ -248,7 +249,8 @@ def run(browser, c):
     # (and its hourly series.json, asked for when the fixture's hour is old: the same fixture, no series → its own hour)
     ctx.route(WEATHER.replace("now.json", "series.json"), lambda r: r.fulfill(path=str(WEATHER_FIXTURE), headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
     # live feeds a check fixes (name → doc: the bucket's quakes.json, storms.json …), served instead of the bucket
-    for name, doc in (c.get("feeds") or {}).items():
+    # (storms.json, asked for by the 3D world: none, unless the check says so; from the live bucket a network fault failed a check)
+    for name, doc in {"storms.json": {"storms": []}, **(c.get("feeds") or {})}.items():
         body = json.dumps(doc(time.time()) if callable(doc) else doc)
         ctx.route(WEATHER.replace("now.json", name), (lambda b: lambda r: r.fulfill(body=b, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))(body))
     saved = {}
@@ -261,9 +263,9 @@ def run(browser, c):
         pg.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
         # (Chromium's software GL prints "GL Driver Message … GPU stall due to ReadPixels" for any WebGL page it
         # composites headless: a driver performance note, not a page error)
-        pg.on("console", lambda m: errs.append(f"console {m.type}: {m.text}") if m.type in ("error", "warning") and "GL Driver Message" not in m.text else None)
+        pg.on("console", lambda m: errs.append(f"console {m.type}: {m.text}" + (f" {m.location.get('url', '')}" if "Failed to load resource" in m.text else "")) if m.type in ("error", "warning") and "GL Driver Message" not in m.text else None)
         logs = []  # (an expect's `|| (console.log(…), false)`: the failing values, printed with the failure)
-        pg.on("console", lambda m: logs.append(m.text[:2000]) if m.type == "log" else None)
+        pg.on("console", lambda m: logs.append(m.text[:6000 if os.environ.get("STUTTER") else 2000]) if m.type == "log" else None)
         base = BASE
         if c.get("slow"):
             SlowHandler.SLOW = {k: c.get("delay", 1.5) for k in c["slow"]}
@@ -295,7 +297,11 @@ def run(browser, c):
             elif kind == "focus":
                 pg.focus(arg)
             elif kind == "until":  # ("until", expr[, ms])
-                pg.wait_for_function(arg, timeout=step[2] if len(step) > 2 else 15000)
+                ms = step[2] if len(step) > 2 else 15000
+                try:
+                    pg.wait_for_function(arg, timeout=ms)
+                except Exception as e:  # (which of its waits, or the red says nothing)
+                    raise type(e)(f"{str(e).splitlines()[0][:80]} waiting for {arg[:110]}") from e
             elif kind == "settle":
                 pg.wait_for_function(SETTLED, timeout=15000)
                 pg.wait_for_timeout(900)
@@ -303,7 +309,8 @@ def run(browser, c):
                 pg.goto("about:blank")
                 goto(arg)
             elif kind == "save":  # ("save", name, expr): keep a value across reloads; expect sees it as S.name
-                saved[arg] = pg.evaluate(step[2])
+                # (never an endless wait: a page that stands still, waiting for what does not come, is a red with that reason)
+                saved[arg] = pg.evaluate(f"(() => Promise.race([({step[2].strip().rstrip(';')}\n), new Promise((_, no) => setTimeout(() => no(new Error('no end of \"{arg}\" after {SAVE_S} s: the page stands still or is far too slow' + (window.__at ? '; it was at: ' + window.__at.slice(-6).join(', ') : ''))), {SAVE_S * 1000}))]))()")
             elif kind == "fast":  # stop slowing the extension files (for a reference load)
                 SlowHandler.SLOW = {}
             elif kind == "reload":
@@ -323,8 +330,12 @@ def run(browser, c):
             else:
                 raise ValueError(f"unknown step {kind}")
         ok = pg.evaluate(f"(S) => ({c['expect']})", saved)
+        if isinstance(ok, str) and ok.startswith("NOT RUN"):  # (it says itself that it met too little to judge)
+            return ok
         if not ok:
             return f"expect false: {c['expect'][:160]}" + (f"\n     saved: {saved}" if saved else "") + "".join(f"\n     log: {x}" for x in logs[-3:])
+        if os.environ.get("STUTTER"):  # (a measurement: its values are wanted when it passes too)
+            print(*(x for x in logs if x.startswith("STUTTER")), sep="\n", flush=True)
         if errs:
             return "console: " + " | ".join(errs[:3])
         return None
@@ -344,8 +355,23 @@ def run_cmd(c):
     return None if r.returncode == 0 else ((r.stdout + r.stderr).strip().splitlines() or [f"exit {r.returncode}"])[-1][:300]
 
 
+def missing_assets(files: dict, root: Path = WEB.parent) -> list[str]:
+    """The files of data/web-assets.json that are not on this disk, or empty (a page without one of them waits, or
+    goes on without a part of the game, and its check then measures something else)."""
+    def size(rel):
+        try:
+            return (root / rel).stat().st_size
+        except OSError:
+            return -1
+    return sorted(rel for rel in files if size(rel) <= 0)
+
+
 def main():
     sys.path.insert(0, str(WEB.parent))
+    import store
+    if gone := missing_assets(store.load_web()["files"]):
+        sys.exit(f"nothing was checked: {len(gone)} files of data/web-assets.json are missing here. "
+                 "Fetch them: uv run python tools/store.py pull --web\n  " + "\n  ".join(gone))
     from pipeline.build import pack
     pack.ensure()  # the page loads lenses_index.json + lens/<id>.json, made from lenses.json
     serve_if_needed()
@@ -358,7 +384,21 @@ def main():
         # REGRESS_SW_GL=1: software GL (SwiftShader, as tools/perf_heap.py) on a machine with a GPU, to see whether a
         # failure is the GPU's. (Forced on CI's runners it made every shard 3x slower: they keep Chromium's default.)
         sw = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if os.environ.get("REGRESS_SW_GL") else []
-        browser = p.chromium.launch(args=sw)
+        # STUTTER=1 measures frame times (291): the machine's own graphics chip, which only the full browser reaches headless
+        gpu = dict(channel="chromium", args=["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"]) if os.environ.get("STUTTER") else dict(args=sw)
+        browser = p.chromium.launch(**gpu)
+
+        # gpu=True: the check looks at what is only there with a graphics chip (the city from above, the way down); gpu=False: at what stands in for it.
+        # Run on the other kind of machine it has seen nothing: "NOT RUN", counted apart, never as passed
+        unseen = []
+        if any("gpu" in c for c in todo):
+            pg = browser.new_page()
+            chip = not re.search("swiftshader|llvmpipe|software|basic render|^$", pg.evaluate("(() => { const g = document.createElement('canvas').getContext('webgl2'), e = g?.getExtension('WEBGL_debug_renderer_info'); return g ? String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : ''; })()"), re.I)
+            pg.close()
+            unseen = [c for c in todo if c.get("gpu", chip) != chip]
+            todo = [c for c in todo if c not in unseen]
+            for c in unseen:
+                print(f"NOT RUN {c['name']} ({'no graphics chip here; STUTTER=1 takes the real one' if c['gpu'] else 'only without a graphics chip'})", flush=True)
 
         def one(c):
             t = time.time()
@@ -366,13 +406,17 @@ def main():
                 err = run_cmd(c) if c.get("cmd") else run(browser, c)
             except Exception as e:  # a timeout or a selector that no longer exists
                 err = f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
-            print(f"{'FAIL' if err else 'PASS'} {c['name']} ({time.time() - t:.1f}s)" + (f"\n     {err}" if err else ""), flush=True)
+            print(f"{'NOT RUN' if err and err.startswith('NOT RUN') else 'FAIL' if err else 'PASS'} {c['name']} ({time.time() - t:.1f}s)" + (f"\n     {err}" if err else "") + (f"\n     {c['note']}" if c.get("note") else ""), flush=True)
             return err
         first = {}  # every first-try failure: name → its error (the values the expect logged)
         for c in todo:
             if err := one(c):
+                if err.startswith("NOT RUN"):
+                    unseen.append(c)
+                    continue
                 fails.append(c)
                 first[c["name"]] = err
+        todo = [c for c in todo if c not in unseen]  # (never counted as passed)
         if fails and os.environ.get("REGRESS_RETRY"):  # CI: a failed check runs once more; it fails the run only if it
             print("\nretrying the failed checks once")  # fails twice (passing then: FLAKY, reported, not blocking)
             flaky = [c["name"] for c in fails if not one(c)]
@@ -386,7 +430,7 @@ def main():
     # run and are reported, but fail no gate; the fix takes the line off (a listed check that passes is printed as such)
     known = known_failures()
     fails, excused, stale = verdict({c["name"] for c in todo}, fails, known)
-    print(f"\n{len(todo) - len(fails) - len(excused)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; failed: {', '.join(fails)}" if fails else "")
+    print(f"\n{len(todo) - len(fails) - len(excused)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; NOT RUN here: {len(unseen)}" if unseen else "") + (f"; failed: {', '.join(fails)}" if fails else "")
           + (f"; FLAKY (failed, then passed on retry): {', '.join(flaky)}" if flaky else "")
           + (f"; KNOWN failures (tools/regress/known_failures.txt): {', '.join(excused)}" if excused else "")
           + (f"; PASSING but listed as known failures (take them off once fixed): {', '.join(stale)}" if stale else ""))
@@ -397,6 +441,7 @@ def main():
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write(f"### Regress {os.environ.get('REGRESS_SHARD', '')}: {len(todo) - len(fails) - len(excused)}/{len(todo)} passed\n\n"
+                    + "".join(f"- NOT RUN {c['name']}\n" for c in unseen)
                     + "".join(f"- FAIL {x}\n" for x in fails)
                     + "".join(f"- FLAKY (failed, then passed on retry; harden it) {x}: `{first[x][:300]}`\n" for x in flaky)
                     + "".join(f"- {'RED, REAL BUG' if known[x].startswith('REAL BUG') else 'KNOWN'} (non-blocking) {x}: {known[x]}\n" for x in excused)

@@ -5,12 +5,14 @@ import { BatchedMesh, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeo
 import { register } from "../registry.js";
 import { lodBands, lodFade, lodLevel } from "../look/lod.js";
 import { wear } from "../look/shade.js";
-import { footprint, LM_PREFETCH } from "../landmarks.js";
+import { deckLift, footprint, LM_PREFETCH } from "../landmarks.js";
 import { nightSpec } from "../landmarks.js";
 import { LM_NIGHT, NIGHT_LM, lmMaterial, lmTrimMaterial, modelMesh, modelExtras, shapeMesh, lightTick } from "../lmdraw.js";
-import { getAsset, assetInfo, kitPlaces, lodEntry, lodFull, packOf, loadPack, needLevel, levelDone, kitInfo, dress } from "../assets.js";
+import { getAsset, assetInfo, kitPlaces, lodEntry, lodFull, packOf, loadPack, needLevel, levelDone, levelsOf, kitInfo, dress, waiting } from "../assets.js";
 import { M, merge } from "../world/materials.js";
 import { box } from "../world/meshes.js";
+import { topOf } from "../geom.js";
+import { piece } from "../world/shaped.js";
 import { free } from "../../../core/util.js";
 
 const lmGeos = new WeakMap();
@@ -94,6 +96,18 @@ function lmBatchParts(src) {
   lmGeos.set(key, parts);
   return parts;
 }
+/** What of a model at {x, y, g} one can step on to from the ground: its faces that look up, no smaller than half a sheet of a pavement and at most STEP_UP over its foot, or over
+ *  its deck's height where it is a bridge (lift: landmarks.js deckLift): the paving round a market, the first steps, the walk along the middle of Cầu Rồng. → geom.js topOf's {position, index}. */
+const STEP_UP = 0.6;
+export function lowTops(g, { x, y, g: z }, lift = null) {
+  const p = g.attributes.position, I = g.index, n = I ? I.count : p.count, position = [], at = (i, k) => (k === 0 ? p.getX(i) : k === 1 ? p.getY(i) : p.getZ(i));
+  for (let t = 0; t + 2 < n; t += 3) {
+    const q = [0, 1, 2].map((k) => { const i = I ? I.getX(t + k) : t + k; return [at(i, 0), at(i, 1), at(i, 2)]; }), [a, b, c] = q;
+    const h = lift ? lift((a[0] + b[0] + c[0]) / 3 + x, y - (a[2] + b[2] + c[2]) / 3) : 0; if (h ? Math.abs((a[1] + b[1] + c[1]) / 3 - h - 0.15) > 0.45 : q.some((v) => v[1] > STEP_UP || v[1] < -0.3)) continue; const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]); // (twice its area seen from above)
+    if (up > 0.25 && up > 0.8 * Math.hypot(up, (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))) for (const v of q) position.push(v[0] + x, v[1] + z, v[2] - y);
+  }
+  return { position, index: position.length ? Array.from({ length: position.length / 3 }, (_, i) => i) : [] };
+}
 function freeBatch(mesh, bd) {
   if (mesh) {
     const g = mesh.geometry;
@@ -103,13 +117,16 @@ function freeBatch(mesh, bd) {
   if (bd?.data) free(bd.data);
 }
 
+/** Of [place, radius, east, north] from the eye, looking along (vx, vy): the three at most that stand largest in view, and what is in already (here(s, d)), at least about 3 degrees across. */
+export const largest = (list, vx, vy, here = () => false, n = 0) => list.map(([s, r, x, y]) => [s, r, Math.hypot(x, y), x * vx + y * vy]).filter(([, r, d, on]) => r > 0.03 * d && on > 0.6 * d * Math.hypot(vx, vy) - r)
+  .sort((a, b) => a[2] / a[1] - b[2] / b[1]).filter(([s, , d]) => here(s, d) || n++ < 3); // (six took 2 s more to open Hà Nội)
 register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
   const { C, ground, baseGround, ground0, scene, camera, renderer } = w;
   const gnd = baseGround || ground;
   const lmRows = C.lmRows || [];
   const lodObjs = []; // (kit models with LOD levels: none placed here since the tier-A landmarks, lmdraw.js)
   const lms = []; // tier-A models (lmLod): {name, x, y, g, r (row | null), grp, parts: Map(level → part), key, want, seen}
-  const lmFades = [], LM_FADE = 0.6;
+  const lmFades = [], LM_FADE = 0.6, LM_WAIT = 3;
   let lmBusy = 0;
   const lmGeo = landmarkModels(C, gnd);
   w.statueDiscs = (C.statues || []).map((r) => [r.x, r.y, 2.6]); // (systems/placement.js: the plinths hold their ground)
@@ -130,10 +147,11 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
       mesh.sortObjects = false; mesh.perObjectFrustumCulled = true; mesh.frustumCulled = false;
       mesh.castShadow = mesh.receiveShadow = true; mesh.name = "lmBatch";
       mesh.userData.lmBatch = lmBd.tex;
-      mesh.userData.uLmBatch = lmBd.tex;
+      mesh.userData.uLmBatch = lmBd.tex; mesh.userData.soon = 1;
       w.markRefl?.(mesh);
       scene.add(mesh);
       lmBatch = { mesh, mat0, lmBd, cap: maxInst, n: 0, geoIds: new Map() };
+      mesh.userData.geoIds = lmBatch.geoIds;
       return lmBatch;
     }
     if (lmBatch.mesh.unusedVertexCount < vCnt || lmBatch.mesh.unusedIndexCount < iCnt) {
@@ -171,10 +189,11 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
       mesh.sortObjects = false; mesh.perObjectFrustumCulled = true; mesh.frustumCulled = false;
       mesh.castShadow = mesh.receiveShadow = true; mesh.name = "lmTrimBatch";
       mesh.userData.lmBatch = lmBd.tex;
-      mesh.userData.uLmBatch = lmBd.tex;
+      mesh.userData.uLmBatch = lmBd.tex; mesh.userData.soon = 1;
       w.markRefl?.(mesh);
       scene.add(mesh);
       tb = { mesh, mat0, lmBd, cap: maxInst, n: 0, geoIds: new Map(), dirty: false };
+      mesh.userData.geoIds = tb.geoIds;
       trimBatches.set(sig, tb);
       return tb;
     }
@@ -199,6 +218,7 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
     }
     return tb;
   }
+  w.nearModels = () => { let n = 0; for (const s of lms) if (s.d < 600 && !s.parts.size && !s.shape) n++; return n; }; // (for the loading sign)
   if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned, on the lowest
     // ground under their footprint, lit at night by their kit.json `night` (lmdraw.js); the others shaped from their
     // OSM parts with a type template (flat-shaded, both sides)
@@ -212,13 +232,29 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
     }
     for (const [n, a] of kitPlaces(C.id)) lmAt(n, a.place.x, a.place.y, ground0(a.place.x, a.place.y), null); // tier-A models of places with no registry row (kit.json "place": Hồ Con Rùa)
     const lm = shapeMesh(lmRows, gnd, modelled);
-    if (lm) { w.markRefl?.(lm); scene.add(lm); }
+    if (lm) { w.markRefl?.(lm); scene.add(lm); w.shapes.add(piece(lm.geometry)); }
   }
   // tier-A models with their LOD levels (lod.json, the look/lod.js bands and dithered crossfade, as the kit): a level is
   // fetched when the place falls in its band, or while the camera closes in, within LM_PREFETCH of it (nearest place
   // first, two files at a time; the scene's first frame has only those the build read, assets.js scenePlan); until it
   // lands the nearest loaded level draws that band (finer first); a place's first level fades in over LM_FADE s
   const lmV = new Vector3();
+  /** Fetches level l of the place s; settles when it stands (or could not come). */
+  function lmGet(s, l, prio = 0) {
+    s.want.add(l);
+    if (needLevel(s.name, l, prio)) return lmPart(s, l);
+    lmBusy++;
+    const done = () => {
+      lmBusy--;
+      if (w.disposed) return;
+      lmPart(s, l);
+      if (!l && !getAsset(s.name) && !s.parts.size && s.r && !s.shape) { s.shape = shapeMesh([s.r], gnd); if (s.shape) { w.markRefl?.(s.shape); scene.add(s.shape); w.shapes.add(piece(s.shape.geometry)); } } // (no model after all: its parametric form)
+    };
+    return (l ? levelDone(s.name, l) : loadPack(packOf(s.name), prio ? { priority: prio } : undefined)).then(done, done);
+  }
+  /** Behind the loading screen: the few that stand largest in view come before the first picture (Tháp Rùa came seconds after the plain houses round its lake). */
+  const firstLevel = (s, d) => { const l = lodLevel(lodFull(s.name), { ...cfgNow(), dist: d }).level; return d > 120 && waiting() && levelsOf(s.name).includes(1) ? l || 1 : l; };
+  w.nearFirst = () => Promise.all(largest(lms.filter((s) => !s.parts.size && !s.want.size).map((s) => [s, lodFull(s.name)?.radius || 0, s.x - camera.position.x, s.y + camera.position.z]), camera.getWorldDirection(lmV).x, -lmV.z, (s, d) => { const l = firstLevel(s, d); return !!getAsset(l ? `${s.name}@${l}` : s.name); }).map(([s, , d]) => lmGet(s, firstLevel(s, d), 4))); // (before every other file that waits)
   function lmLod(cfg) {
     const cp = camera.position;
     const now = performance.now();
@@ -229,29 +265,24 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
     if (w.levelsOn) for (const s of [...lms].sort((a, b) => a.d - b.d)) {
       if (lmBusy >= 2) break;
       const F = lodFull(s.name) || { radius: 1, lods: [{ level: 0 }] }, lv = (d) => lodLevel(F, { ...cfg, dist: d }).level;
-      for (const l of new Set([lv(s.d), lv(s.near ? s.d / LM_PREFETCH : s.d)])) {
+      // (on the way down out of the map the finest level only for what stands by the landing: the next one meanwhile)
+      const lazy = s.d > 120 && waiting() && levelsOf(s.name).includes(1);
+      for (const l of new Set([lv(s.d), lv(s.near ? s.d / LM_PREFETCH : s.d)].map((q) => (lazy ? q || 1 : q)))) {
         if (s.parts.has(l) || s.want.has(l) || lmBusy >= 2) continue;
-        s.want.add(l);
-        if (needLevel(s.name, l)) { lmPart(s, l); continue; }
-        lmBusy++;
-        const done = () => {
-          lmBusy--;
-          if (w.disposed) return;
-          lmPart(s, l);
-          if (!l && !getAsset(s.name) && !s.parts.size && s.r && !s.shape) { s.shape = shapeMesh([s.r], gnd); if (s.shape) { w.markRefl?.(s.shape); scene.add(s.shape); } } // (no model after all: its parametric form)
-        };
-        (l ? levelDone(s.name, l) : loadPack(packOf(s.name))).then(done, done);
+        lmGet(s, l);
       }
     }
     let lmDirty = false;
     for (const s of lms) {
       if (!s.parts.size) continue;
-      const key = `${cfg.key}|${[...s.parts.keys()]}`;
+      // (a level whose pieces sit in a batch the GPU has not let in yet, admit.js, takes no band: the level drawn till then went, and a street wall was gone for 73 frames)
+      const known = [...s.parts.values()].filter((p) => (!p.instIds?.length || w.known(lmBatch.mesh)) && (p.trims || []).every(([tb]) => w.known(tb.mesh))).map((p) => p.level), have = known.length ? known : [...s.parts.keys()];
+      const key = `${cfg.key}|${have}`;
       if (s.key !== key) { // which loaded level draws each band, and its crossfade
         s.key = key;
-        const F = lodFull(s.name), have = [...s.parts.keys()].sort((a, b) => a - b), bands = F ? lodBands(F, cfg) : [{ level: 0, from: 0, to: Infinity }], use = new Map();
+        have.sort((a, b) => a - b); const F = lodFull(s.name), bands = F ? lodBands(F, cfg) : [{ level: 0, from: 0, to: Infinity }], use = new Map();
         for (const b of bands) {
-          const l = s.parts.has(b.level) ? b.level : have.filter((x) => x < b.level).pop() ?? have[0], u = use.get(l);
+          const l = have.includes(b.level) ? b.level : have.filter((x) => x < b.level).pop() ?? have[0], u = use.get(l);
           if (u) u.to = b.to; else use.set(l, { level: l, from: b.from, to: b.to });
         }
         for (const [, p] of s.parts) {
@@ -296,7 +327,10 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
       }
     }
     for (let i = lmFades.length - 1; i >= 0; i--) {
-      const it = lmFades[i], f = Math.min(1, (performance.now() / 1000 - it.t0) / LM_FADE);
+      const it = lmFades[i];
+      it.born ??= it.t0;
+      if (it.part && performance.now() / 1000 - it.born < LM_WAIT && !((!it.part.instIds?.length || w.known(lmBatch.mesh)) && (it.part.trims || []).every(([tb]) => w.known(tb.mesh)))) it.t0 = performance.now() / 1000; // (its shader is not in yet, admit.js: it fades in once it is drawn, else it popped; not for ever: on a busy computer Tháp Rùa was not to be seen for 35 s)
+      const f = Math.min(1, (performance.now() / 1000 - it.t0) / LM_FADE);
       if (it.part) {
         it.part.fade = f;
         if (lmBatch && it.part.instIds) { for (const instId of it.part.instIds) lmBatch.lmBd.data[instId * 32 + 16] = f; lmDirty = true; }
@@ -317,6 +351,10 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
     const a = getAsset(assetName);
     if (s.parts.has(l) || !a) return;
     const first = !s.seen;
+    if (!(s.fine <= l)) { s.fine = l; w.shapes.drop(s.roof); s.roof = w.shapes.add(piece(a.geometry, s)); } // (what stands on its roofs: the finest level that is in)
+    if (!s.low) { // (its own paving, steps and deck: feet stand on them, world.js surface; a deck also where a street runs over it)
+      const lift = deckLift([{ asset: s.name, x: s.x, y: s.y }], kitInfo), low = (s.low = topOf([lowTops(a.geometry, s, lift)], 4)), key = lift ? "deck" : "lawn", was = w[key]; w[key] = (x, y) => Math.max(low(x, y), was ? was(x, y) : -Infinity);
+    }
     if (!w.gpu && a.geometry.attributes.surf) {
       const parts = lmBatchParts(a.geometry), info = assetInfo(assetName) || {}, spec = nightSpec(info.night);
       const fl = spec.flood || [0, 0, 0], top = Math.max(1, info.size?.[1] || 20), fade = first && w.levelsOn ? 0 : 1;
@@ -335,7 +373,7 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
           const o = instId * 32, d = B.lmBd.data;
           d[o] = fl[0] * NIGHT_LM.flood; d[o + 1] = fl[1] * NIGHT_LM.flood; d[o + 2] = fl[2] * NIGHT_LM.flood; d[o + 3] = 0;
           d[o + 4] = top; d[o + 5] = 0; d[o + 6] = 0; d[o + 7] = 0;
-          d[o + 8] = spec.windows ? 1 : 0; d[o + 9] = 0; d[o + 10] = 0; d[o + 11] = 0;
+          d[o + 8] = +spec.windows; d[o + 9] = 0; d[o + 10] = 0; d[o + 11] = 0;
           d[o + 12] = 0; d[o + 13] = 0; d[o + 14] = 0; d[o + 15] = 0;
           d[o + 16] = fade; d[o + 17] = 0; d[o + 18] = 0; d[o + 19] = 0;
           B.lmBd.tex.needsUpdate = true;
@@ -351,7 +389,7 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
           const o = instId * 32, td = tb.lmBd.data;
           td[o] = fl[0] * NIGHT_LM.flood; td[o + 1] = fl[1] * NIGHT_LM.flood; td[o + 2] = fl[2] * NIGHT_LM.flood; td[o + 3] = 0;
           td[o + 4] = top; td[o + 5] = 0; td[o + 6] = 0; td[o + 7] = 0;
-          td[o + 8] = spec.windows ? 1 : 0; td[o + 9] = 0; td[o + 10] = 0; td[o + 11] = 0;
+          td[o + 8] = +spec.windows; td[o + 9] = 0; td[o + 10] = 0; td[o + 11] = 0;
           td[o + 12] = 0; td[o + 13] = 0; td[o + 14] = 0; td[o + 15] = 0;
           td[o + 16] = fade; td[o + 17] = 0; td[o + 18] = 0; td[o + 19] = 0;
           tb.lmBd.tex.needsUpdate = true;
@@ -378,12 +416,16 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
     if (first) { if (w.levelsOn) lmFades.push({ mats, t0: performance.now() / 1000 }); else for (const mt of mats) { mt.opacity = 1; mt.transparent = false; } }
   }
   const lodCfg = { fovY: 0, viewH: 0, tier: "", key: "" };
+  function cfgNow() {
+    const fovY = (camera.fov * Math.PI) / 180, viewH = w.viewH || renderer.domElement.clientHeight || 900;
+    if (lodCfg.fovY !== fovY || lodCfg.viewH !== viewH || lodCfg.tier !== w.lodTier) Object.assign(lodCfg, { fovY, viewH, tier: w.lodTier, minD: 30, key: `${fovY}|${viewH}|${w.lodTier}` });
+    return lodCfg;
+  }
   return {
     update() { lightTick(scene, camera.position, !!w.chain); }, // landmark accent lights at night (none in the clean look)
     draw() {
       if (lodObjs.length || lms.length) {
-        const fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || 900;
-        if (lodCfg.fovY !== fovY || lodCfg.viewH !== viewH || lodCfg.tier !== w.lodTier) Object.assign(lodCfg, { fovY, viewH, tier: w.lodTier, minD: 30, key: `${fovY}|${viewH}|${w.lodTier}` });
+        cfgNow();
         for (const o of lodObjs) lodUpdate(o, camera, lodCfg);
         if (lms.length) lmLod(lodCfg);
       }

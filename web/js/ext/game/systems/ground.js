@@ -1,107 +1,75 @@
 // The ground: a warm paved base with a faint grain (and the ground bake), the parks, the water, islands and reefs, the
 // rivers, the streets (sidewalk band, kerb line, carriageway, zebras and markings) and the rail; the water's shader.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, HalfFloatType, LinearFilter, MeshLambertMaterial, Mesh, PerspectiveCamera, Plane, PlaneGeometry, Vector2, Vector3, WebGLRenderTarget } from "../../../vendor/three/three.module.js";
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, FloatType, RedFormat, HalfFloatType, LinearFilter, MeshLambertMaterial, Mesh, PerspectiveCamera, Plane, PlaneGeometry, Vector2, Vector3, WebGLRenderTarget } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
-import { polygons, polygonBorders, ribbons, zebras, markings, offsetRow, topOf } from "../geom.js";
-import { setSky as groundSky } from "../ground.js";
+import { FILL } from "../detail/groundpaint.js";
+import { draped, polygons, polygonBorders, softPieces, softSlopes, ribbons, planMesh, cutBanks, zebraBands, markings, offsetRow, topOf } from "../geom.js";
 import { kitInfo } from "../assets.js";
-import { rng } from "../logic.js";
-import { ROAD, GROUND, WATER, PARK, WALK, KERB, geo, noiseTex, groundBake, GB, grounded, waterMat, RAINU } from "../world/materials.js";
-import { PAVE, SIDEWALK, ROAD_W, lanesOn, polyGrid, segGrid } from "../../../core/space.js";
-import { free } from "../../../core/util.js";
+import { ROAD, GROUND, WATER, PARK, WALK, KERB, KERB_TOP, geo, noiseTex, groundBake, GB, grounded, CUT, byteTexture, cutAway, waterMat, RAINU } from "../world/materials.js";
+import { joined, KERB_M, PAVE, SIDEWALK, ROAD_W, lanesOn, polyGrid, segGrid } from "../../../core/space.js";
+import { free, reflectance as hex3 } from "../../../core/util.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { wear, track } from "../look/shade.js";
 import { isSoftwareGpu, rendererName } from "../look/tier.js";
-import { buildTerrainMesh } from "../world/terrain_mesh.js";
+import { besideStreets, carvedOf, drop, UNDER } from "../world/carved.js";
+import { apron, apronGeo, bareEdges, edgesOf, strip } from "../world/apron.js";
+import { bars, medians } from "../world/medians.js";
+import { paved, planLift, streetAt, streetTop } from "../../../core/streetplan.js";
 import { bridgeStructures, BRIDGE_SIDEWALK } from "../world/bridges.js";
+import { trimRoads } from "../measured/frame.js";
 
-function drop() { free(this.array); this.array = null; }
 
-/** Build carved terrain + quay wall geometries in an isolated scope so spatial water/ramp grids do not outlive build(). */
-function buildCarvedGround(C, half, size, relief, ground0, hasWater, hasRelief) {
-  let waterAt = null;
-  if (hasWater) {
-    const wPoly = polyGrid(C.water || []);
-    const lPoly = C.land?.length ? polyGrid(C.land) : null;
-    const rSegs = (C.rivers || []).some((r) => r[0] > 0)
-      ? segGrid((C.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)
-      : null;
-    waterAt = (e, n) => {
-      if (lPoly && lPoly.inside(e, n) >= 0) return null;
-      const inPoly = wPoly.inside(e, n) >= 0;
-      const inRiver = rSegs ? rSegs.clear(e, n, 1) < 0 : false;
-      if (!inPoly && !inRiver) return null;
-      return { level: ground0(e, n) + (inPoly ? 0.12 : 0.11), atSea: false };
-    };
-  }
-  const res = hasWater ? 96 : 48;
-  let onRamp = null;
-  if (hasRelief && relief > 4 && C.roads?.length) {
-    const rampLines = [];
-    for (const r of C.roads) {
-      if (r[0] > 4 || r.length < 5 || (C.edges?.get(r.src)?.flags & 8)) continue;
-      for (let i = 1; i + 3 < r.length; i += 2) {
-        const ax = r[i], ay = r[i + 1], bx = r[i + 2], by = r[i + 3], L = Math.hypot(bx - ax, by - ay);
-        if (L > 1 && Math.abs(ground0(bx, by) - ground0(ax, ay)) > Math.max(1.2, L * 0.075)) {
-          rampLines.push([r[0], ax, ay, bx, by]);
-        }
-      }
-    }
-    if (rampLines.length) {
-      const rg = segGrid(rampLines, (r) => (r.w ?? ROAD_W[r[0]] ?? 4) * 0.5 + 2 + (2 * size) / res);
-      onRamp = (e, n) => rg.clear(e, n, 1) < 0;
-    }
-  }
-  const tm = buildTerrainMesh({
-    half,
-    size,
-    res,
-    ground0: (e, n) => ground0(e, n) - 0.3,
-    waterAt,
-    sea: false,
-    onRamp,
-    hasRelief,
-    needHeightAt: false,
-  });
-  const gg = new BufferGeometry();
-  gg.setAttribute("position", new BufferAttribute(tm.terrain.position, 3));
-  gg.setAttribute("uv", new BufferAttribute(tm.terrain.uv, 2));
-  gg.setIndex(new BufferAttribute(tm.terrain.index, 1));
-  gg.computeVertexNormals();
-  gg.userData.own = true;
-  for (const k in gg.attributes) gg.attributes[k].onUpload(drop);
-  gg.index?.onUpload(drop);
-  let wallGeo = null;
-  if (tm.walls?.index?.length) wallGeo = geo(tm.walls, false);
-  else if (tm.walls) free(tm.walls.position, tm.walls.color, tm.walls.uv, tm.walls.index);
-  return { gg, wallGeo };
+
+const ROAD_SKY = { value: 1 }, shared = new WeakSet();
+/** The road takes less of the sky's light than the rest (envMapIntensity in update below); a Lambert material has only the scene's, so its shader takes the share. */
+function skyShare(m) {
+  if (shared.has(m)) return; shared.add(m);
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey.call(m);
+  m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.uniforms.uRoadSky = ROAD_SKY; s.fragmentShader = `uniform float uRoadSky;\n${s.fragmentShader.replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\niblIrradiance *= uRoadSky;\n#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )\n{ float gz = pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 5.0); reflectedLight.indirectDiffuse += getIBLRadiance(geometryViewDir, geometryNormal, 0.45) * 0.2 * gz * uRoadSky; } // (as lmdraw.js surfaced)\n#endif")}`; };
+  m.customProgramCacheKey = () => `${key}|roadsky`; m.needsUpdate = true;
 }
-
-register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, build(w) {
-  const { C, half, relief, ground0, ground, sea, allB, scene, camera, renderer, keep, aniso, zebraW } = w;
+register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *build(w) {
+  const { C, half, relief, ground0, ground, sea, allB, scene, camera, renderer, keep, aniso } = w;
   // ground: a warm paved base with a faint grain (marching-squares carved riverbanks + fine relief where present)
   const size = half * 2 + 1200;
   const hasWater = !sea && !!(C.water?.length || C.rivers?.length);
   const hasRelief = w.hasRelief ?? (relief > 15);
+  // the water past the square's edge, out to the ground's (water_out): level as the body it leaves is at the edge
+  const past = (!sea && C.water_out) || [], clamp = (v) => Math.max(0.5 - half, Math.min(half - 0.5, v));
+  const level = w.lakes && { at: (x, y) => w.lakes.at(clamp(x), clamp(y)) };
   let gg, wallGeo = null;
   if (!sea && hasRelief) {
-    ({ gg, wallGeo } = buildCarvedGround(C, half, size, relief, ground0, hasWater, hasRelief));
+    ({ gg, wallGeo, step: w.step, heightAt: w.plane, bankAt: w.bankAt } = w.carved || carvedOf({ C, half, relief, ground0: w.uncut || ground0, lakes: w.lakes, sp: w.sp0 })); w.carved = null;
+    if (w.cut) { const plane = w.plane, { at } = w.cut; w.uncutPlane = plane; w.plane = (x, y) => Math.min(plane(x, y), at(x, y)); }
   } else {
-    gg = new PlaneGeometry(size, size, 1, 1);
+    gg = new PlaneGeometry(size, size, 3, 3); // (the square, and a rim 0.3 m down under the street tiles round it)
     gg.rotateX(-Math.PI / 2);
-    gg.translate(0, -0.3, 0);
+    const p = gg.attributes.position, u0 = gg.attributes.uv, y = sea ? -0.3 : -UNDER, k = (v) => (Math.abs(v) < size / 2 - 1 ? Math.sign(v) * half : v);
+    for (let i = 0; i < p.count; i++) { const x = k(p.getX(i)), z = k(p.getZ(i)); p.setXYZ(i, x, Math.max(Math.abs(x), Math.abs(z)) > half ? -0.3 : y, z); u0.setXY(i, x / size + 0.5, 0.5 - z / size); }
+    if (!sea) w.plane = (x, y0) => { const o = Math.max(Math.abs(x), Math.abs(y0)) - half; return o <= 0 ? -UNDER : -UNDER - (0.3 - UNDER) * Math.min(1, o / (size / 2 - half)); };
     const uv = gg.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * size) / 40, (uv.getY(i) * size) / 40);
   }
   const gtex = keep(noiseTex(3, 236, 12)); gtex.anisotropy = aniso;
+  yield;
   const tb0 = performance.now();
-  GB.uGB.value = keep(groundBake(C, allB, half, 1024)); GB.uGHalf.value = half;
+  GB.uGB.value = keep(yield* groundBake(C, allB, half, 1024)); GB.uGHalf.value = half;
   w.bakeMs = performance.now() - tb0;
-  const groundM = new Mesh(gg, surfaced(grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true), SURF.slab)); // (stone slabs, grass and bare soil: lmdraw.js)
+  yield;
+  if (w.cut) {
+    const { n, z, banks } = w.cut, t = keep(new DataTexture(z, n, n, RedFormat, FloatType)); t.magFilter = t.minFilter = LinearFilter; t.needsUpdate = true; CUT.uCut.value = t; CUT.uCutQ.value.set(w.cut.half, n, 0);
+    const inside = (x, y) => { const s = w.plan?.shared(x, y); return !!s && paved(s, x, y); }; besideStreets(banks, inside); yield;
+    const { under, N } = yield* w.cut.lay(inside), u = keep(byteTexture(under)); CUT.uUnder.value = u; CUT.uCutQ.value.z = N / 8;
+    const parks = polyGrid(C.parks || []), town = (x, y) => w.sp0.buildings.touch(x, y, 25) && parks.inside(x, y) < 0; // (a house within 25 m and no park: a street in a town has no bank of grass behind its pavement)
+    const g = cutBanks(banks, w.uncutPlane, GROUND, undefined, town); if (g.index.length) { const m = new Mesh(geo(g), surfaced(grounded(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 0.45), SURF.slab)); m.name = "banks"; m.receiveShadow = true; scene.add(m); }
+    w.cut.banks = w.cut.lay = null; yield;
+  }
+  const groundM = new Mesh(gg, surfaced(grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true), SURF.slab)); if (w.cut) cutAway(groundM.material); // (stone slabs, grass and bare soil: lmdraw.js)
   groundM.receiveShadow = true; scene.add(groundM);
   if (wallGeo) {
     const qMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
     qMat.userData.pbr = { roughness: 0.88 };
+    if (w.cut) cutAway(qMat); // (no wall over a street that lies lower than the bank)
     const qMesh = new Mesh(wallGeo, track(surfaced(grounded(qMat, 0.45), SURF.slab)));
     qMesh.name = "quays";
     qMesh.receiveShadow = true;
@@ -125,44 +93,86 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
     }
     w.osmBridges.bridges = null;
   }
-  const wmat = Object.assign(waterMat(), { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  const wmat = Object.assign(waterMat(), { side: DoubleSide, polygonOffset: !sea, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }); // (a pool lies on its ground; the sea lies under its islands: pulled forward it drew over their land from 500 m on)
   wmat.uniforms.uGB.value = GB.uGB.value; wmat.uniforms.uGHalf.value = half; wmat.uniforms.uOpaque.value = sea ? 1 : 0;
   const waterMeshes = [];
   if (sea) { groundM.material.dispose(); groundM.material = wmat; groundM.receiveShadow = false; waterMeshes.push(groundM); }
 
   const flat = (c, o = {}, ao = 0, rough = 0.88) => { const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: c, ...o }); m.userData.pbr = { roughness: rough }; return ao ? grounded(m, ao) : m; };
   const texUse = w.texUse = []; // [material, texture name, mode] — filled in when the KTX2 files arrive (houses.js: the glass; clean tier: the small albedos)
-  const wetMats = w.wetMats = [];
+  const wetMats = w.wetMats = [], kerbs = []; // (kerbs: [mesh, x, y of its part's middle, its height])
   const add = (g, m, recv = true) => { const x = new Mesh(g, m); x.receiveShadow = recv; scene.add(x); return x; };
   if (C.parks?.length) {
-    const pb = polygons(C.parks, PARK, 0.05, ground0); w.lawn = w.park = topOf([pb]); // (park: the parks alone, cover.js grass)
-    const pg = geo(pb), col = pg.attributes.color, r0 = rng(5);
-    for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
-    texUse.push([add(pg, surfaced(flat(-1, {}, 0.45, 0.90), SURF.grass)).material, "grass", 1]);
-    add(geo(polygonBorders(C.parks, "#c8c0b0", "#989083", 0.06, -0.32, 0.28, ground0, 0.10), false), surfaced(flat(-1, {}, 0.45, 0.86), SURF.slab));
+    const pb = w.step ? yield* draped(C.parks, PARK, 0.05, w.uncut || ground0, { step: w.step, half: size / 2, wet: w.lakes && ((x, y) => w.lakes.at(x, y) != null), near: w.lakes?.shore }) : polygons(C.parks, PARK, 0.05, ground0), up = topOf([pb]), cut = w.cut?.at; w.lawn = w.park = cut ? (x, y) => { const z = up(x, y); return z > cut(x, y) + 0.02 ? -Infinity : z; } : up; // (park: the parks alone, cover.js grass)
+    const pg = geo(pb), col = pg.attributes.color, xy = pg.attributes.uv;
+    for (let i = 0; i < col.count; i++) { const k = 0.99 + 0.07 * Math.sin(xy.getX(i) / 23) * Math.cos(xy.getY(i) / 31); // (a slow wave: by chance per point, the small triangles showed as facets)
+      col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
+    const gm = surfaced(flat(-1, {}, 0.45, 0.90), SURF.grass); if (w.cut) cutAway(gm); texUse.push([add(pg, gm).material, "grass", 1]);
+    add(geo(polygonBorders(C.parks, "#c8c0b0", "#989083", 0.06, -0.32, 0.28, w.uncut || ground0, 0.10, false, Infinity, w.step ? 8 : Infinity), false), surfaced(flat(-1, {}, 0.45, 0.86), SURF.slab));
   }
+  if (past.length) { // (level with the square's own; the street tiles', laid on the ground, begins past it: detail/draw.js SQUARE. At the square's edge it hung metres over this one, and under its rim one saw a bar of sand across the river)
+    w.pastWater = 600; // (as far as the ground here: `size`)
+    const wetG = polyGrid(past), dryG = C.land_out?.length ? polyGrid(C.land_out) : null;
+    w.pastAt = (x, y) => (wetG.inside(x, y) >= 0 && !(dryG && dryG.inside(x, y) >= 0) ? (level?.at(x, y) ?? ground0(x, y)) + 0.12 : null);
+    const pm = add(geo(polygons(past, WATER, 0.12, ground0, (k, x, y) => level?.at(x, y) ?? ground0(x, y))), wmat, false); pm.renderOrder = 2; pm.userData.pools = true; waterMeshes.push(pm);
+  }
+  if (C.land_out?.length) add(geo(polygons(C.land_out, GROUND, 0.13, (x, y) => Math.max(ground0(x, y), (level?.at(x, y) ?? -Infinity) + 0.3))), flat(-3));
   if (C.water?.length) {
-    const wm = add(geo(polygons(C.water, WATER, 0.12, ground0)), wmat, false); wm.renderOrder = 2; waterMeshes.push(wm);
-    if (!sea) add(geo(polygonBorders(C.water, "#b9b1a2", "#75726a", 0.135, -0.34, 0.55, ground0, 0, true), false), surfaced(flat(-1, {}, 0.48, 0.88), SURF.slab));
+    const wm = add(geo(polygons(C.water, WATER, 0.12, ground0, w.lakes?.of)), wmat, false); wm.renderOrder = 2; wm.userData.pools = true; waterMeshes.push(wm);
+    if (!sea) {
+      // (its top a hand over the land as drawn beside it, and feet stand on it)
+      const G0 = w.uncut || ground0, bed0 = w.uncutPlane || w.plane, edge = w.step ? (x, y) => Math.min(G0(x, y), Math.max(...[[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].map(([a, b]) => bed0(x + a, y + b))) + UNDER) : G0;
+      const pb = polygonBorders(C.water, "#b9b1a2", "#75726a", 0.135, -0.34, 0.55, edge, 0, true, half - 1, w.step ? 4 : Infinity), pos = pb.position.slice(), idx = pb.index.slice(), all = polyGrid(C.water), isle = C.land?.length ? polyGrid(C.land) : null; for (const k of softPieces(pos, idx, (x, y) => all.inside(x, y) >= 0 && !(isle && isle.inside(x, y) >= 0), 0.3)) { idx.fill(0, k, k + 12); pb.index.fill(0, k, k + 12); } // (two outlines of one water meet: no stone edge through it)
+      const kerb = add(geo(pb, false), surfaced(flat(-1, {}, 0.48, 0.88), SURF.slab)), was0 = w.lawn; let stone = topOf([{ position: pos, index: idx }]); w.lawn = (x, y) => Math.max(stone(x, y), was0 ? was0(x, y) : -Infinity);
+      w.softShore = (soft) => { const off = softPieces(pos, idx, soft); if (!off.length) return; const slopes = softSlopes(pos, idx, off, 6, hasRelief ? 0.33 : 0.4, FILL.sand, "#a3936f"), up = topOf([slopes]), was = w.lawn; w.lawn = (x, y) => Math.max(up(x, y), was ? was(x, y) : -Infinity); /* (feet stand on it) */ for (const k of off) idx.fill(0, k, k + 12); stone = topOf([{ position: pos, index: idx }]); kerb.geometry.setIndex(new BufferAttribute(idx.slice(), 1)); add(geo(slopes, false), surfaced(flat(-1), SURF.soil)); }; // (a beach has no kerb: the street tiles know where sand lies, detail/draw.js floor)
+    }
   }
-  if (C.land?.length) { const lb = polygons(C.land, GROUND, 0.16, ground0), lt = topOf([lb]), pt = w.lawn; w.lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
+  if (C.land?.length) { const lb = sea && hasRelief ? yield* draped(C.land, GROUND, 0.13, ground0, { step: 30, half: size / 2 }) : polygons(C.land, GROUND, 0.13, ground0), lt = topOf([lb]), pt = w.lawn; w.lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
   if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground0)), flat(-3, { transparent: true, opacity: 0.6 }), false);
   const riverRows = (C.rivers || []).filter((r) => r[0] > 0);
-  if (riverRows.length) { const rm = add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground0)), wmat, false); rm.renderOrder = 2; waterMeshes.push(rm); }
+  // a river's ribbon is level across: the body's own surface where one is mapped, else the lower of its middle and banks
+  const low = (r) => (x, y) => w.lakes?.at(x, y) ?? Math.min(ground0(x, y), ground0(x - r, y), ground0(x + r, y), ground0(x, y - r), ground0(x, y + r));
+  if (riverRows.length) { const rm = add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11, ground: low(w / 2) }), ground0)), wmat, false); rm.renderOrder = 2; waterMeshes.push(rm); }
   // streets: sidewalk band, kerb line, carriageway, markings (per-row ground isolates bridges from underpass streets)
   const bg = w.baseGround || ground0;
   const rg = w.rowGround || (() => ground);
   const brLift = (row) => w.osmBridges?.liftFor?.(row) || null;
   const isBr = (row) => !!w.osmBridges?.isBridgeRow?.(row);
   if (C.roads?.length) {
+    const roads = trimRoads(C.roads, C.measured); // (a measured street draws its own: systems/street_measured.js)
+    const toned = (hex, to, k) => (k ? `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + parseInt(to.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}` : hex); // (a side street leaves a measured one in the measured slabs' and asphalt's tone: frame.js joinRoads)
     const st = (c, row, f) => (ROAD[c] ? f({ ...ROAD[c], w: row.w ?? ROAD[c].w }, c) : null); // (row.w: the fitted width)
-    const pm = add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + (isBr(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)), wBase: s.w, c: WALK, lift: PAVE.walk, ground: rg(row), bridgeLift: brLift(row) })), bg)), surfaced(flat(-2, {}, 0.6, 0.85), SURF.paving)).material;
+    const pm = add(geo(ribbons(roads, (c, row) => st(c, row, (s) => (c === 5 ? { w: s.w, wBase: s.w, c: WALK, lift: PAVE.road(c), ground: rg(row), bridgeLift: brLift(row) } /* (a street for walkers alone, a promenade: paved from edge to edge) */ : c > 5 ? null : { w: s.w + (isBr(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)), wBase: s.w, in: s.w + 2 * KERB_M, c: toned(WALK, "#948f86", row.lead), lift: PAVE.walk, ground: rg(row), bridgeLift: brLift(row), sunk: w.sunk })), bg, w.plan)), surfaced(flat(-2, {}, 0.6, 0.85), SURF.paving)).material;
     texUse.push([pm, "paving", 1]); wetMats.push(pm);
-    add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, wBase: s.w, c: KERB, lift: PAVE.kerb, sides: { w: s.w + SIDEWALK(c), lift: PAVE.walk, d: 0.5, c: "#b9b1a2" }, ground: rg(row), bridgeLift: brLift(row) })), bg)), surfaced(flat(-3, {}, 0.45, 0.82), SURF.slab));
-    const am = add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, wBase: s.w, lift: PAVE.road(c), ground: rg(row), bridgeLift: brLift(row) })), bg)), surfaced(flat(-4, {}, 0.45, 0.84), SURF.asphalt)).material;
+    const kb = ribbons(roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 2 * KERB_M, wBase: s.w, in: s.w, liftIn: PAVE.road(c), c: KERB, lift: PAVE.walk, sides: { w: s.w + SIDEWALK(c), lift: PAVE.walk, d: 0.5, c: KERB_TOP, ground: bg }, ground: rg(row), bridgeLift: brLift(row), sunk: w.sunk })), bg, w.plan), parts = w.plan ? yield* planMesh(w.plan, { chunk: 384, ahead: w.planAhead, road: (row) => toned(ROAD[row[0]].c, "#5e5f61", row.lead), walk: WALK, kerb: KERB, sides: { lift: PAVE.walk, d: 0.5, c: KERB_TOP, ground: bg } }) : []; w.planAhead = null;
+    // the plots behind the pavements begin at their height (world/apron.js), in the open ground's own look
+    if (!sea) {
+      const drawn = roads.filter((r) => ROAD[r[0]]), wide = (r) => (r.w ?? ROAD[r[0]].w) / 2, side = (r) => wide(r) + (isBr(r) || r[0] > 4 ? 0 : SIDEWALK(r[0]) / 2), street = streetAt(w.plan, segGrid(drawn, side), segGrid(drawn.filter(isBr), side));
+      const lawn = w.lawn, plane = w.plane, floor = (x, y) => Math.max(plane(x, y), lawn ? lawn(x, y) : -Infinity), onBr = (row, ...c) => { const l = brLift(row); return !!l && (l(c[0], c[1]) > 0.05 || l(c[2], c[3]) > 0.05 || l((c[0] + c[2]) / 2, (c[1] + c[3]) / 2) > 0.05); };
+      const bufs = [kb, ...parts.map((q) => q.side)], L = bufs.map(edgesOf); yield;
+      const A = yield* apron([...L.flat(), ...bareEdges(drawn, wide, PAVE.road, rg, (x, y, row, ...c) => !!w.plan?.shared(x, y) || onBr(row, ...c))], floor, street, (x, y) => w.lakes?.at(x, y) != null, streetTop(w.plan, segGrid(drawn, side), rg)); bufs.forEach((b, i) => strip(b, L[i])); yield;
+      if (A.index.length) {
+        w.aprons = A; const g = apronGeo(A, size, 40);
+        const top = topOf([A], 4); w.apron = top; w.lawn = (x, y) => Math.max(top(x, y), lawn ? lawn(x, y) : -Infinity); // (feet: world.js surface; apron(x, y): its height, -Infinity beside it)
+        add(g, groundM.material).name = "aprons";
+      }
+      yield;
+    }
+    const km = add(geo(kb), surfaced(flat(-3, {}, 0.45, 0.82), SURF.slab)).material;
+    const am = add(geo(ribbons(roads, (c, row) => st(c, row, (s) => (c === 5 ? null : { ...s, c: toned(s.c, "#5e5f61", row.lead), wBase: s.w, lift: PAVE.road(c), ground: rg(row), bridgeLift: brLift(row) })), bg, w.plan)), surfaced(flat(-4, {}, 0.45, 0.84), SURF.asphalt)).material;
     texUse.push([am, "asphalt", 1]); wetMats.push(am);
-    add(geo(zebras(C.lines.filter((r) => r[0] < 6), zebraW, bg, (z) => isBr(z.row) || (brLift(z.row)?.(z.x, z.y) > 0.4))), flat(-6));
-    add(geo(markings(C.roads.filter((r) => r[0] < 6), (row) => lanesOn(C.edges?.get(row.src), row[0], row.w ?? ROAD_W[row[0]]), bg, rg)), flat(-6));
+    { // the strips between two carriageways, at a median's own height (world/medians.js)
+      const one = (r) => C.edges?.get(r.src || r)?.oneway || 0, M = yield* medians(roads, { one, road: w.sp0.road, ground: rg, kerb: hex3(KERB), top: hex3(KERB_TOP), bar: bars(roads, { touch: w.sp0.hit, green: C.parks, wet: w.sp0.wet, rail: w.sp0.rail, zebras: w.zebras, skip: (x, y) => w.osmBridges?.lift?.(x, y) > 0.05 || !!C.measured?.inside(x, y, 1) }) });
+      if (M.index.length) { w.median = topOf([M], 4); add(geo(M), km).name = "medians"; } w.medianM = M.metres; yield; // (feet and wheels: world.js surface)
+    }
+    for (const q of parts) { // (the kerb and the upright outer edge wear one stone: one mesh, one call)
+      const n = q.kerb.position.length / 3, k = q.kerb; for (const f of ["position", "color", "uv"]) if (k[f]) { const v = new k[f].constructor(k[f].length + q.side[f].length); v.set(k[f]); v.set(q.side[f], k[f].length); k[f] = v; }
+      const i = new Uint32Array(k.index.length + q.side.index.length); i.set(k.index); q.side.index.forEach((v, j) => { i[k.index.length + j] = v + n; }); k.index = i; k.sides = true;
+    }
+    for (const q of parts) for (const [k, m] of [["walk", pm], ["kerb", km], ["road", am]]) if (q[k].index.length) { const x = add(geo(q[k]), m); if (k === "kerb") { x.geometry.computeBoundingSphere(); kerbs.push([x, q.x, q.y, x.geometry.boundingSphere.center.y]); } } // (in parts: what is behind the camera is not drawn, and a kerb only near by)
+    const low = (z) => !(w.osmBridges?.lift?.(z.x, z.y) > 0.4), across = (w.zebras || []).concat(w.laneMarks?.stops || []).filter(low);
+    add(geo(zebraBands(across, w.streetGround || bg)), flat(-6));
+    add(geo(markings(joined(trimRoads(C.roads, C.measured, true)).filter((r) => r[0] < 6), (row) => lanesOn(C.edges?.get(row.src), row[0], row.w ?? ROAD_W[row[0]]), bg, rg, across, (w.laneMarks?.arrows || []).filter(low), w.plan)), flat(-6));
   }
   // a tier-A rail bridge model's deck (GLB extras "rail": [h, x0, y0, x1, y1…] from the row's x, y): rails and trains ride
   // on it, easing down to the ground over 40 m past its ends (Long Biên: the track leaves the deck at the station)
@@ -177,8 +187,8 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
     return bg(x, y) + lift;
   };
   if (C.rail?.length) {
-    add(geo(ribbons(C.rail, (k) => ({ w: k ? 7 : 5, c: k ? "#9a8f84" : "#7d6e62", lift: 0.3 }), railG)), flat(-5));
-    add(geo(ribbons(C.rail.flatMap((row) => [-0.75, 0.75].map((o) => offsetRow(row, o))), () => ({ w: 0.14, c: "#cfd3d6", lift: 0.36 }), railG)), flat(-7));
+    add(geo(ribbons(C.rail, (k) => ({ w: k ? 7 : 5, c: k ? "#9a8f84" : "#7d6e62", lift: 0.24 }), railG)), flat(-5));
+    add(geo(ribbons(C.rail.flatMap((row) => [-0.75, 0.75].map((o) => offsetRow(row, o))), () => ({ w: 0.14, c: "#cfd3d6", lift: 0.3 }), railG)), flat(-7));
   }
   const water = wmat.uniforms;
   let dusk3 = 0;
@@ -190,8 +200,15 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
   const softGpu = isSoftwareGpu(rendererName(renderer));
   const canPlanar = waterMeshes.length > 0 && !softGpu && ((renderer?.isWebGLRenderer && typeof WebGLRenderTarget === "function") || (!!w.gpu && !!renderer?.isWebGPURenderer));
   let wMinX = Infinity, wMaxX = -Infinity, wMinZ = Infinity, wMaxZ = -Infinity;
+  const levels = []; // (per corner of a mapped body: its surface's height, where water is level: w.lakes)
+  const shores = []; // (their corners x, z and how far off they count: the meshes' own arrays leave the memory once they are on the card)
   if (canPlanar && !sea) {
+    for (const [k, r] of (C.water || []).entries()) { // (seen from eight times its width: a fountain's basin two streets away mirrors nothing one could see)
+      const xs = r.filter((_, i) => !(i & 1)), ys = r.filter((_, i) => i & 1), reach = Math.min(220, Math.max(40, 8 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))));
+      xs.forEach((x, i) => { if (w.lakes) levels[shores.length / 3] = w.lakes.of(k, x, ys[i]); shores.push(x, -ys[i], reach); });
+    }
     for (const wm of waterMeshes) {
+      const a = wm.userData.pools ? null : wm.geometry?.attributes.position?.array; if (a) for (let i = 0; i < a.length; i += 3) shores.push(a[i], a[i + 2], 220);
       wm.geometry?.computeBoundingBox?.();
       const bb = wm.geometry?.boundingBox;
       if (!bb) continue;
@@ -201,10 +218,27 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
       if (bb.max.z > wMaxZ) wMaxZ = bb.max.z;
     }
   }
-  const REFL_LAYER = w.REFL_LAYER ?? 2, REFL_FAR = 900, REFL_MIN_DT = 1 / 30;
+  // is any water near enough to see things in it? (asked again every 10 m: the whole scene was drawn a second time for a mirror that stood behind three streets)
+  const shoreAt = { x: Infinity, z: 0, on: false, near: [] };
+  const waterNear = (x, z) => { // (and before the camera, within 65° of its middle, or beside it)
+    if (sea) return true;
+    if (Math.hypot(x - shoreAt.x, z - shoreAt.z) > 10) {
+      Object.assign(shoreAt, { x, z, on: w.water?.(x, -z) != null, near: [], level: undefined });
+      let best = Infinity;
+      for (let i = 0; i < shores.length; i += 3) {
+        const d = Math.hypot(shores[i] - x, shores[i + 1] - z);
+        if (d >= shores[i + 2]) continue;
+        shoreAt.near.push(shores[i], shores[i + 1]);
+        if (d < best && levels[i / 3] !== undefined) [best, shoreAt.level] = [d, levels[i / 3]]; // (the mirror lies on the nearest body)
+      }
+    }
+    const n = shoreAt.near, l = Math.hypot(_dir.x, _dir.z) || 1;
+    return shoreAt.on || n.some((v, i) => { if (i & 1) return false; const u = v - x, q = n[i + 1] - z, d = Math.hypot(u, q); return d < 25 || (u * _dir.x + q * _dir.z) / l > 0.42 * d; });
+  };
+  const REFL_LAYER = w.REFL_LAYER ?? 2, MIRROR = 90, REFL_FAR = 900, REFL_MIN_DT = 1 / 30;
   const reflStats = w.reflStats = { mask: REFL_LAYER, far: REFL_FAR, renders: 0, skipped: 0, lastMs: 0 };
   const updatePlanarReflection = () => {
-    if (!canPlanar || inRefl || (w.gpu && !w.gpuInited) || w.lodTier === "clean" || !w.levelsOn) {
+    if (!canPlanar || inRefl || (w.gpu && !w.gpuInited) || w.lodTier === "clean" || !w.levelsOn || camera.position.y > MIRROR) { // (from high up one looks into the water, not along it; what the mirror's camera still held then stood on the river as light and dark patches)
       water.uReflOn.value = 0;
       return;
     }
@@ -212,9 +246,11 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
       water.uReflOn.value = 0;
       return;
     }
+    camera.getWorldDirection(_dir);
+    if (!waterNear(camera.position.x, camera.position.z)) { water.uReflOn.value = 0; return; }
     const wy = sea
       ? ground0(camera.position.x, -camera.position.z) - 0.3
-      : ground0(camera.position.x, -camera.position.z) + 0.115;
+      : (shoreAt.level ?? ground0(camera.position.x, -camera.position.z)) + 0.115;
     if (camera.position.y <= wy + 0.08) { water.uReflOn.value = 0; return; }
     renderer.getSize(_sz);
     if (_sz.x < 16 || _sz.y < 16) return;
@@ -275,7 +311,7 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
     const vis = waterMeshes.map((m) => { const v = m.visible; m.visible = false; return v; });
     if (w.dome) {
       _domeOrig.copy(w.dome.position);
-      w.dome.position.copy(reflCam.position);
+      w.dome.position.copy(reflCam.position); w.dome.updateMatrixWorld();
     }
     renderer.shadowMap.autoUpdate = false;
     const rt0 = performance.now();
@@ -289,7 +325,7 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
       water.uReflMat.value.multiplyMatrices(reflCam.projectionMatrix, reflCam.matrixWorldInverse);
       water.uReflOn.value = 1;
     } finally {
-      if (w.dome) w.dome.position.copy(_domeOrig);
+      if (w.dome) { w.dome.position.copy(_domeOrig); w.dome.updateMatrixWorld(); }
       for (let i = 0; i < waterMeshes.length; i++) waterMeshes[i].visible = vis[i];
       renderer.shadowMap.autoUpdate = prevSm;
       renderer.setRenderTarget(prevRT);
@@ -338,14 +374,16 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
   };
 
   return {
-    draw() { updatePlanarReflection(); drawSwimmer(); },
+    mirror() { updatePlanarReflection(); drawSwimmer(); }, // (once everything has its place: world.js drawAll)
     update(t) {
-      curT = t;
+      curT = t; const eye = w.camera.position; for (const [m, x, y, z] of kerbs) m.visible = Math.max(Math.abs(eye.x - x), Math.abs(eye.z + y)) < 192 + 300 && eye.y - z < 300;
       water.t.value = t % 3600;
       const envT = w.env?.(), wet = RAINU.uWet.value, dryEnv = 0.38 * (1 - 0.9 * dusk3);
       const wetRamp = Math.min(1, Math.max(0, (wet - 0.005) / 0.25));
       const wetIntensity = wet > 0.005 ? dryEnv + (Math.max(dryEnv, 1.1 * wet) - dryEnv) * wetRamp : dryEnv;
+      ROAD_SKY.value = wetIntensity / (scene.environmentIntensity || 1);
       for (const m of wetMats) {
+        skyShare(wear(m, false));
         const wm = wear(m);
         if (!wm.isMeshStandardMaterial) continue;
         if (envT && wm.envMap !== envT) { wm.envMap = envT; wm.needsUpdate = true; }
@@ -358,7 +396,6 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, bui
       _lastPos.set(Infinity, 0, 0);
       water.sky.value.copy(hor); water.skyMid.value.copy(mid || hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#366045"); water.sun.value.copy(sunDir); water.sunC.value.copy(w.sun.color).multiplyScalar((el < 0 ? 0.04 : 1) * (1 - 0.9 * Math.max(w.rainLevel || 0, w.cloudLevel || 0))); // (cloud before the sun: hardly any glitter)
       water.glow.value = night;
-      groundSky(top, hor, sunDir, water.sunC.value, night); // (real3: the country's paddies and ponds mirror this sky)
       water.deep.value.set(el < 0 ? "#06131e" : "#196e84"); water.shallow.value.set(el < 0 ? "#0b222a" : "#49c8bd");
     },
     dispose() {

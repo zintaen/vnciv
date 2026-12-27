@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-nhatrang.glb.gz",
-  "bytes": 168141,
-  "glb_bytes": 903804,
+  "bytes": 134226,
+  "glb_bytes": 679804,
   "assets": [
    "lma_ponagar"
   ]
@@ -188,15 +188,15 @@
      "file": "lma-vn-nhatrang.glb.gz",
      "tris": 13064,
      "verts": 18668,
-     "bytes": 168141,
+     "bytes": 134226,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-nhatrang-l1.glb.gz",
      "tris": 6532,
-     "verts": 9900,
-     "bytes": 132121,
+     "verts": 9901,
+     "bytes": 88641,
      "screen": 0.1
     },
     {
@@ -204,7 +204,7 @@
      "file": "lod/lma-vn-nhatrang-l2.glb.gz",
      "tris": 2064,
      "verts": 2360,
-     "bytes": 26534,
+     "bytes": 21320,
      "screen": 0.04
     },
     {
@@ -212,7 +212,7 @@
      "file": "lod/lma-vn-nhatrang-l3.glb.gz",
      "tris": 520,
      "verts": 593,
-     "bytes": 8935,
+     "bytes": 7339,
      "screen": 0
     }
    ]

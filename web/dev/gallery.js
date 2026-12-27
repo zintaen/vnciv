@@ -486,8 +486,10 @@ function sceneLayerData(w) {
     ...links(walk(at(8, 14), [1, 1, 0, 1, 1]), 1),
   ];
   const site = (cell, o) => ({ cell, x: grid.cx(cell), y: grid.cy(cell), state: "AL", county: null, cbsa: null, ...o });
+  // (the lines the layers draw: here from hex centre to hex centre)
+  const lines = (L) => L.map(([a, b, cls]) => ({ xy: [grid.cx(a), grid.cy(a), grid.cx(b), grid.cy(b)], n: 2, cls }));
   const infrastructure = {
-    roads, rail,
+    roads, rail, lines: { roads: lines(roads), rail: lines(rail) },
     ports: [
       site(at(11, 5), { id: "p1", name: "Harbor City Port", type: "coastal", rank: 1, tons: 1.6e8, year: 2023 }),
       site(at(8, 10), { id: "p2", name: "Lake Port", type: "great_lakes", rank: 30, tons: 9e6, year: 2023 }),

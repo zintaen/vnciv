@@ -7,14 +7,18 @@
 import { t } from "../../i18n.js";
 import { int, esc } from "../../format.js";
 import { setSimWorker } from "../../core/simclient.js";
-import { setDetailWorker } from "./detail/spawn.js";
+import { setAreaWorker, setDetailWorker } from "./detail/spawn.js";
+import { setPlanWorker } from "./planworker.js";
 import { setCountryWorker } from "./stream.js";
+import { ONLINE, apiHost } from "./online.js";
 
 // the shared traffic sim runs in a module worker (an entry module starts it: tools/build.py gives entries worker URLs)
 setSimWorker(() => new Worker(new URL("../../core/simworker.js", import.meta.url), { type: "module" }));
 // C14: the street tiles' planner (detail/worker.js), started the same way
 setDetailWorker(() => new Worker(new URL("./detail/worker.js", import.meta.url), { type: "module" }));
+setPlanWorker(() => new Worker(new URL("./planworker.js", import.meta.url), { type: "module" }));
 setCountryWorker(() => new Worker(new URL("./countryworker.js", import.meta.url), { type: "module" }));
+setAreaWorker(() => new Worker(new URL("./farworker.js", import.meta.url), { type: "module" }));
 
 const CSS = `
 .gm-chip .cond-btn b { color: var(--gold-bright, #f0c040); }
@@ -29,7 +33,7 @@ export function install(app) {
     return loadingMode.then((m) => m.open(app, { counts, ...opts })).catch((err) => { loadingMode = null; console.error("game: the mode did not load", err); });
   }
   app.ui?.addTopButton?.({ id: "btn-game", menu: true, section: "map", icon: "🎮", label: t("Role-play (game)"),
-    title: t("Nhập vai: walk a 3D city built from open data, meet other explorers (Esc leaves)"), onClick: () => {
+    title: ONLINE ? t("Nhập vai: walk a 3D city built from open data, meet other explorers (Esc leaves)") : t("Nhập vai: walk a 3D city built from open data (Esc leaves)"), onClick: () => {
       const c = app.twofive?.street?.id;
       app.twofive?.closeStreet?.(false);
       if (typeof location !== "undefined" && !/[?&](?:embed|overlay)=1\b/.test(location.search)) {
@@ -44,9 +48,8 @@ export function install(app) {
   if (typeof location !== "undefined") { fromLink(); addEventListener("popstate", fromLink); addEventListener("hashchange", fromLink); }
 
   // --- the presence chip and province dots ----------------------------------------------------------------------------
-  // only where the Worker runs (as net.js apiHost: atlasvn.online, workers.dev, `wrangler dev` :8787, ?api=1); never in an embed
-  if (typeof location === "undefined" || !(/(^|\.)atlasvn\.online$|\.workers\.dev$/.test(location.hostname) || location.port === "8787" || /[?&]api=1/.test(location.search))
-    || new URLSearchParams(location.search).has("embed")) return;
+  // only where the Worker runs and the switch is on (online.js); never in an embed
+  if (!apiHost() || new URLSearchParams(location.search).has("embed")) return;
   let chip = null, timer = 0, dead = false;
   async function poll() {
     if (dead || document.hidden) return;

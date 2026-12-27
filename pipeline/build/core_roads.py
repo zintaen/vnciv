@@ -10,25 +10,28 @@ nodes, and turn restrictions (type=restriction relations with a via node). Both 
 
 Scenes and their origins are those of web/data/game/manifest.json (pipeline/build/game_city.py), local metres x east,
 y north, the same frame as the scene's own roads. The first pass over the extract is cached in
-data/interim/core_roads/raw.pkl (delete it after a new extract).
+data/interim/core_roads/raw_<digests of osm_fixes.json and of the tags read>.pkl (delete it after a new extract). Its last
+step runs `node tools/lane_room.mjs`, which adds each file's `room` (how much room the houses of the scene in the local
+archive leave the lanes): build the scenes first.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import pickle
 import re
+import subprocess
 import sys
 import time
 from collections import Counter
 
+from .. import osm_fixes
 from ..fetch import ROOT
-from ..geo import R_EARTH_KM
-from .game_city import GRID, OSM_DATE, PBF, box_index, rdp
+from ..geo import TRUE_FRAME, scene_scale
+from .game_city import GRID, OSM_DATE, PBF, ROAD_EPS, box_index, clip_line, dm, rdp
 
 OUT = ROOT / "web" / "data" / "core" / "roads"
-CACHE = ROOT / "data" / "interim" / "core_roads" / "raw.pkl"
-R_M = R_EARTH_KM * 1000
 PAD_M = 150  # ways are kept this far beyond the scene square, so junctions just outside still connect
 
 # highway=* → class (0 motorway/trunk … 4 residential, as game_city ROAD_CLS; 5 pedestrian street, 6 service/alley,
@@ -39,8 +42,11 @@ CLS = {"motorway": 0, "trunk": 0, "motorway_link": 0, "trunk_link": 0, "primary"
        "cycleway": 7}
 WAY_KEYS = ("highway", "oneway", "junction", "lanes", "lanes:forward", "lanes:backward", "turn:lanes",
             "turn:lanes:forward", "turn:lanes:backward", "maxspeed", "maxspeed:forward", "maxspeed:backward", "width",
-            "layer", "bridge", "tunnel", "surface", "name", "name:en", "ref", "destination", "destination:ref",
-            "service", "access", "motor_vehicle", "motorcycle", "motorcar", "footway")
+            "layer", "bridge", "tunnel", "covered", "surface", "name", "name:en", "ref", "destination", "destination:ref",
+            "service", "access", "motor_vehicle", "motorcycle", "motorcar", "footway",
+            "sidewalk", "sidewalk:both", "sidewalk:left", "sidewalk:right")
+# (the tags read are part of the cache's name: a read made without one of them is not read again)
+CACHE = ROOT / "data" / "interim" / "core_roads" / f"raw_{osm_fixes.DIGEST}_{hashlib.sha256(repr(WAY_KEYS).encode()).hexdigest()[:8]}.pkl"
 CTRL = ("traffic_signals", "stop", "give_way", "crossing", "mini_roundabout")
 NODE_KEYS = ("highway", "traffic_sign", "traffic_signals:direction", "direction", "crossing", "stop", "name")
 # the coverage report's tag groups (a way counts when any key of the group is tagged)
@@ -55,9 +61,8 @@ def scenes():
     m = json.loads((ROOT / "web/data/game/manifest.json").read_text())
     out = []
     for c in m["cities"]:
-        ky = R_M * math.pi / 180
-        out.append(dict(id=c["id"], name=c["name"], kind=c["kind"], lon=c["lon"], lat=c["lat"], half_m=c["half_m"],
-                        ky=ky, kx=ky * math.cos(math.radians(c["lat"]))))
+        kx, ky = scene_scale(c["id"], c["lat"])
+        out.append(dict(id=c["id"], name=c["name"], kind=c["kind"], lon=c["lon"], lat=c["lat"], half_m=c["half_m"], ky=ky, kx=kx))
     return out
 
 
@@ -68,6 +73,16 @@ def boxes(sc, pad_m=PAD_M + 50):
         dlon = (c["half_m"] + pad_m) / c["kx"]
         out.append((c["lon"] - dlon, c["lat"] - dlat, c["lon"] + dlon, c["lat"] + dlat))
     return out
+
+
+JOINS = {j for w in osm_fixes.FIX["ways"].values() for j in w.get("joins", [])}  # the ways our own added ones start from
+
+
+def fix_refs(wid, ll, at):
+    """Node ids for one of our own added ways (osm_fixes.json): OSM's where it stands on a point {(lon, lat): id} of the
+    way it joins, so that the two are one junction; else ids of our own, below 0."""
+    near = lambda p: next((r for q, r in at.items() if abs(q[0] - p[0]) < 2e-7 and abs(q[1] - p[1]) < 2e-7), None)  # noqa: E731
+    return [near(p) or wid * 1000 - i for i, p in enumerate(ll)]
 
 
 def read(sc, path=PBF):
@@ -86,7 +101,7 @@ def read(sc, path=PBF):
                 return True
         return False
 
-    ways, nodes, rels = {}, {}, []
+    ways, nodes, rels, at = {}, {}, [], {}
     fp = (osmium.FileProcessor(str(path)).with_locations()
           .with_filter(osmium.filter.KeyFilter("highway", "traffic_sign", "type")))
     t0 = time.time()
@@ -101,11 +116,18 @@ def read(sc, path=PBF):
             ll = [(n.lon, n.lat) if n.location.valid() else None for n in o.nodes]
             if not any(p and hit(*p) for p in ll):
                 continue
-            ways[o.id] = ({k: t[k] for k in WAY_KEYS if k in t}, [n.ref for n in o.nodes], ll)
+            t = osm_fixes.tags(o.id, dict(t))
+            refs = [n.ref for n in o.nodes]
+            ll, refs = osm_fixes.line(o.id, ll, refs) if None not in ll else (ll, refs)
+            ways[o.id] = ({k: t[k] for k in WAY_KEYS if k in t}, refs, ll)
+            at.update(zip(ll, ways[o.id][1]) if o.id in JOINS else ())
         elif o.is_relation() and t.get("type") == "restriction":
             r = {k: v for k, v in t if k.startswith("restriction") or k == "except"}
             mem = [(m.type, m.ref, m.role) for m in o.members]
             rels.append((o.id, r, mem))
+    for wid, t, ll in osm_fixes.ways():
+        if any(hit(*p) for p in ll):
+            ways[wid] = ({k: t[k] for k in WAY_KEYS if k in t}, fix_refs(wid, ll, at), ll)
     rels = [r for r in rels if any(m[0] == "w" and m[1] in ways for m in r[2])]
     print(f"    read the extract in {time.time() - t0:.0f} s: {len(ways)} ways, {len(nodes)} tagged nodes, "
           f"{len(rels)} restrictions")
@@ -189,8 +211,8 @@ def main(argv):
 # --- the graph -------------------------------------------------------------------------------------------------------
 YES = ("yes", "true", "1")
 UNPAVED = {"unpaved", "dirt", "gravel", "ground", "sand", "grass", "earth", "mud", "compacted", "fine_gravel"}
-F_ONEWAY, F_REVERSE, F_ROUNDABOUT, F_BRIDGE, F_TUNNEL, F_UNPAVED, F_NO_MOTO, F_NO_CAR, F_ALLEY, F_LAW_NO_MOTO = (
-    1, 2, 4, 8, 16, 32, 64, 128, 256, 512)
+F_ONEWAY, F_REVERSE, F_ROUNDABOUT, F_BRIDGE, F_TUNNEL, F_UNPAVED, F_NO_MOTO, F_NO_CAR, F_ALLEY, F_LAW_NO_MOTO, F_WALK, F_NO_WALK, F_CONCRETE, F_COVERED = (
+    1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192)
 NUMRE = re.compile(r"^\s*(\d+(?:\.\d+)?)")
 SIGN = {"no_left_turn": "P.123a", "no_right_turn": "P.123b", "no_u_turn": "P.124a"}  # QCVN 41:2024 Art. 22
 # the sign a control node stands for (QCVN 41:2024: R.122 Dừng lại, W.208 Giao nhau với đường ưu tiên), also for the bare
@@ -215,10 +237,10 @@ RULES = [
     "Topology: graph nodes are OSM nodes shared by two or more ways (true junctions; ways crossing without a shared node, "
     "e.g. a bridge over a street, do not connect), way ends, and nodes carrying a control or sign tag. Edges run between "
     "consecutive graph nodes along a way, in the way's direction; their inner vertices are simplified by Douglas–Peucker "
-    "at 1 m and rounded to the metre.",
+    f"at {ROAD_EPS} m and rounded to the decimetre (the files whose origin says m_deg; those not rebuilt since: 1 m, whole metres).",
     "Tags kept as mapped: oneway (yes/true/1 forward, -1 reverse), junction=roundabout/circular (one-way), lanes, "
     "lanes:forward/backward, turn:lanes (+ :forward/:backward), maxspeed (+ :forward/:backward, km/h; non-numeric values "
-    "dropped), width (m), layer, bridge, tunnel, surface (unpaved set: " + ", ".join(sorted(UNPAVED)) + "), name, name:en, "
+    "dropped), width (m), layer, bridge, tunnel, covered, surface (unpaved set: " + ", ".join(sorted(UNPAVED)) + "; concrete*), sidewalk (:both, :left, :right; there is one or there is none), name, name:en, "
     "ref, destination, service=alley, access / motor_vehicle / motorcycle / motorcar = no. highway=motorway and "
     "motorway_link are one-way as OSM's convention implies.",
     "Law-derived: motorbikes may not use expressways (highway=motorway and motorway_link): Law 36/2024/QH15 on Road Traffic "
@@ -262,6 +284,8 @@ def way_row(wid, t, strs):
         f |= F_BRIDGE
     if t.get("tunnel") not in (None, "no"):
         f |= F_TUNNEL
+    if t.get("covered") not in (None, "no"):
+        f |= F_COVERED
     if t.get("surface") in UNPAVED:
         f |= F_UNPAVED
     if "no" in (t.get("access"), t.get("motor_vehicle"), t.get("motorcycle")):
@@ -272,11 +296,18 @@ def way_row(wid, t, strs):
         f |= F_NO_MOTO | F_LAW_NO_MOTO
     if t.get("service") == "alley":
         f |= F_ALLEY
+    walk = {t.get(k) for k in ("sidewalk", "sidewalk:both", "sidewalk:left", "sidewalk:right")} - {None}
+    if walk & {"yes", "both", "left", "right", "separate"}:
+        f |= F_WALK
+    elif walk & {"no", "none"}:
+        f |= F_NO_WALK
+    if str(t.get("surface", "")).startswith("concrete"):
+        f |= F_CONCRETE
     w = NUMRE.match(t.get("width") or "")
     return [wid, cls, f, parse_int(t.get("lanes")), parse_int(t.get("lanes:forward")),
             parse_int(t.get("lanes:backward")), parse_int(t.get("maxspeed")),
             parse_int(t.get("maxspeed:forward")), parse_int(t.get("maxspeed:backward")),
-            round(float(w[1]) * 10) if w else 0, parse_int(t.get("layer")) if re.match(r"^-?\d+$", t.get("layer", "")) else 0,
+            round(float(w[1]) * 10) if w else 0, int(t["layer"]) if re.match(r"^-?\d+$", t.get("layer", "")) else 0,
             strs(t.get("name")), strs(t.get("name:en")), strs(t.get("ref")),
             strs(t.get("destination") or t.get("destination:ref")), strs(t.get("turn:lanes")),
             strs(t.get("turn:lanes:forward")), strs(t.get("turn:lanes:backward"))]
@@ -381,10 +412,11 @@ def build_scene(c, raw):
     tagged = raw["nodes"]
     runs = []  # (way id, [(ref, (x, y))])
     for wid, (t, refs, ll) in raw["ways"].items():
-        cur = []
-        for r, p in zip(refs, ll):
-            q = local(c, *p) if p else None
-            if q and abs(q[0]) <= K and abs(q[1]) <= K:
+        cur, Q = [], [local(c, *p) if p else None for p in ll]
+        # (a stretch that crosses the square keeps both its ends, however far: the scene draws it to the edge)
+        over = [bool(a and b and clip_line([a, b], H)) for a, b in zip(Q, Q[1:])]
+        for i, (r, q) in enumerate(zip(refs, Q)):
+            if q and (abs(q[0]) <= K and abs(q[1]) <= K or any(over[max(i - 1, 0):i + 1])):
                 cur.append((r, q))
                 continue
             if len(cur) > 1:
@@ -392,7 +424,7 @@ def build_scene(c, raw):
             cur = []
         if len(cur) > 1:
             runs.append((wid, cur))
-    runs = [(w, r) for w, r in runs if any(abs(q[0]) <= H and abs(q[1]) <= H for _, q in r)]
+    runs = [(w, r) for w, r in runs if clip_line([q for _, q in r], H)]
     uses = Counter(ref for _, r in runs for ref, _ in r)
     gnode = set(uses[r] > 1 and r for r in uses) - {False}
     for _, r in runs:
@@ -404,7 +436,7 @@ def build_scene(c, raw):
     def node(ref, q):
         if ref not in nid:
             nid[ref] = len(nodes)
-            nodes.append((round(q[0]), round(q[1])))
+            nodes.append((dm(q[0]), dm(q[1])))
         return nid[ref]
 
     ways, wix, edges, epts, run_end = [], {}, [], [], set()  # run_end: (edge, 0 = its a end / 1 = b end)
@@ -418,9 +450,9 @@ def build_scene(c, raw):
             if ref in gnode:
                 a, b = node(*seg[0]), node(ref, q)
                 pts = [p for _, p in seg]
-                inner = rdp(pts, 1.0)[1:-1]
+                inner = rdp(pts, ROAD_EPS)[1:-1]
                 if a != b or len(pts) > 2:
-                    edges.append([a, b, wix[wid]] + [round(v) for p in inner for v in p])
+                    edges.append([a, b, wix[wid]] + [dm(v) for p in inner for v in p])
                     epts.append(pts)
                 seg = [(ref, q)]
         if len(edges) > first:
@@ -516,11 +548,11 @@ def build_scene(c, raw):
                 break
     signs = [s for s in signs if abs(s[1]) <= K and abs(s[2]) <= K]
     return dict(
-        schema=1, id=c["id"], name=c["name"], origin=dict(lon=c["lon"], lat=c["lat"]), half_m=H, pad_m=PAD_M,
+        schema=1, id=c["id"], name=c["name"], origin=dict(lon=c["lon"], lat=c["lat"], **({"m_deg": [round(c["kx"], 4), round(c["ky"], 4)]} if c["id"] in TRUE_FRAME else {})), half_m=H, pad_m=PAD_M,
         osm_date=OSM_DATE, frame="local metres, x east, y north of the origin (as web/data/game/<scene>.json)",
         way_fields=WAY_FIELDS, flags=dict(oneway=F_ONEWAY, reverse=F_REVERSE, roundabout=F_ROUNDABOUT, bridge=F_BRIDGE,
                                          tunnel=F_TUNNEL, unpaved=F_UNPAVED, no_moto=F_NO_MOTO, no_car=F_NO_CAR,
-                                         alley=F_ALLEY, law_no_moto=F_LAW_NO_MOTO),
+                                         alley=F_ALLEY, law_no_moto=F_LAW_NO_MOTO, walk=F_WALK, no_walk=F_NO_WALK, concrete=F_CONCRETE, covered=F_COVERED),
         ctrl_kinds=list(CTRL), sign_src=["osm", "osm data, illustrative position", "law", "osm control node, on its approach's right"],
         strings=strs_l, nodes=[v for p in nodes for v in p], ways=ways, edges=edges, ctrl=ctrl, restrictions=restr,
         signs=signs, plates=plates, coverage=coverage(c, raw))
@@ -532,16 +564,21 @@ def build(only=()):
     OUT.mkdir(parents=True, exist_ok=True)
     index = dict(schema=1, osm_date=OSM_DATE, sources=["h3_osm_vietnam", "law36_2024", "core_qcvn41_2024"],
                  rules=RULES, scenes={})
+    measured = json.loads((ROOT / "web/data/game/measured/index.json").read_text())  # (streets measured from photos)
+    index["sources"] += [x for x in measured["sources"] if x not in index["sources"]]
     old = OUT / "index.json"
     if only and old.exists():
         index["scenes"] = json.loads(old.read_text())["scenes"]
     for c in sc:
         out = build_scene(c, raw)
         txt = json.dumps(out, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        names = [n for n, (lon, lat, _) in measured["streets"].items() if max(abs(lon - c["lon"]) * c["kx"], abs(lat - c["lat"]) * c["ky"]) < c["half_m"]]
+        if names:
+            txt = subprocess.run(["node", str(ROOT / "tools" / "measured_roads.mjs"), *names], input=txt, capture_output=True, text=True, check=True).stdout
         (OUT / f"{c['id']}.json").write_text(txt)
         cv = out["coverage"]
         index["scenes"][c["id"]] = dict(
-            name=c["name"], lon=c["lon"], lat=c["lat"], half_m=c["half_m"], nodes=len(out["nodes"]) // 2, edges=len(out["edges"]), signals=sum(1 for k in out["ctrl"] if k[1] == 0),
+            name=c["name"], **out["origin"], half_m=c["half_m"], nodes=len(out["nodes"]) // 2, edges=len(out["edges"]), signals=sum(1 for k in out["ctrl"] if k[1] == 0),
             restrictions=len(out["restrictions"]), signs=len(out["signs"]), plates=len(out["plates"]), bytes=len(txt),
             coverage=dict(ways=cv["ways"], km=cv["km"], pct_km=cv["pct_km"], traffic_signs=cv["traffic_signs"]))
     summary, _ = coverage_report(scenes(), raw)
@@ -551,6 +588,7 @@ def build(only=()):
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     tot = sum(s["bytes"] for s in index["scenes"].values())
     print(f"    wrote {len(sc)} scenes, {tot // 1024} kB in all")
+    subprocess.run(["node", str(ROOT / "tools" / "lane_room.mjs"), *(c["id"] for c in sc)], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

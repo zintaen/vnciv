@@ -1,5 +1,0 @@
-# Regress checks that fail on CI's runners (GitHub ubuntu-latest: 4 vCPU, no GPU, software GL) but pass on main locally:
-# runner-environment differences, not bugs. CI runs them and reports them (job summary: KNOWN), but they block no merge.
-# Format: <exact check name> | <cause>. tests/test_regress_known.py holds the list to its maximum, which only goes down:
-# the change that makes a check pass on CI takes its line off and lowers MAX. Never list a failure your change causes;
-# a real bug goes to BACKLOG.md, not here. Cleared to 0 by condition-based waits + midpoint heading comparison.

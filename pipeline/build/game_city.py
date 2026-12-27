@@ -13,18 +13,54 @@ import json
 import math
 import re
 import time
+from collections import Counter
+from functools import lru_cache
 
 from ..fetch import RAW, ROOT
-from ..geo import UNIT, MapProjection, R_EARTH_KM
+from ..geo import UNIT, MapProjection, R_EARTH_KM, TRUE_FRAME, scene_scale
+from .. import osm_fixes
 from .world import FRAME, MARGIN
 
 PBF = RAW / "big" / "h3_osm_vietnam" / "vietnam-261127.osm.pbf"
 GHSL_H = RAW / "big" / "game_ghsl_height_100m"
 OSM_DATE = "2026-11-27"
 OUT = ROOT / "web" / "data" / "game"
-MAX_GZ = 350_000
-MAX_BUILDINGS = 25_000
+# A scene's budget: every house is kept, and a scene over it stops the build with its figure (nothing is cut).
+# 2026-12-26, so that every house of a square is kept: MAX_GZ 350,000 -> 450,000 and MAX_BUILDINGS 25,000 -> 30,000
+# (measured, Hà Nội: 409,820 B gzipped, 25,015 rows).
+MAX_GZ = 450_000
+MAX_BUILDINGS = 30_000
+# Squares with figures of their own (gzipped bytes, buildings): for the square named, never a raised limit for all.
+OWN = {
+    # 2026-12-26: the best mapped of all (25,776 houses drawn by hand in OpenStreetMap); 33,864 rows, 523,001 B
+    "quang-ngai": (550_000, 35_000),
+    # 2026-12-26, until measured in the browser (GPU under 1.6 GB, memory under 3 GB): a 5 km square, 2.8 times the area of
+    # the others, at the same density; 66,238 rows, 729,852 B
+    "dn": (800_000, 70_000),
+}
+
+
+def budget(c):
+    """→ (gzipped bytes, buildings) a city's scene may take."""
+    return OWN.get(c["id"], (c.get("max_gz", MAX_GZ), MAX_BUILDINGS))
+
+
+def over_budget(c, size, n):
+    """→ why a scene of `size` gzipped bytes and `n` buildings is over its city's figures, or None."""
+    max_gz, max_n = budget(c)
+    if size > max_gz or n > max_n:
+        return f"{c['id']}: {n:,} houses (cap {max_n:,}) take {size:,} B gzipped (cap {max_gz:,})"
+
+
+def stop_if_over(cities):
+    """The build ends here, with a non-zero code and nothing written, when a square is over its figures."""
+    over = [c["over"] for c in cities if c.get("over")]
+    if over:
+        raise SystemExit("game_city: over the budget, nothing written (no house is cut to fit):\n    " + "\n    ".join(over))
+
+
 LEVEL_M = 3.2
+FLAT_M = 3.6  # blocks of flats: the middle of 156 OSM blocks with a height and storeys (3.6 on either half; 3.2 was 10 m off, this 8.3)
 R_M = R_EARTH_KM * 1000
 
 # id → names, the province (states.json), the half-size and the OSM way whose outline gives the centre
@@ -44,8 +80,9 @@ CITIES = [
 
 # G2: every province. The 63 former provincial seats (cities.json) and the 2 archipelago scenes; the three above keep
 # their OSM origins and ids. A seat that is one of the 34 provincial centres (the official merger map's trungtamhc)
-# gets the bigger square and budget.
-SIZE = {"centre": dict(half_m=1500, max_gz=350_000), "seat": dict(half_m=1000, max_gz=150_000),
+# gets the bigger square and budget. 2026-12-26, so that no house of a small province's square is dropped:
+# seat max_gz 150,000 -> 250,000 (the capped ones estimated at 155,000 to 180,000 B with every house).
+SIZE = {"centre": dict(half_m=1500, max_gz=MAX_GZ), "seat": dict(half_m=1000, max_gz=250_000),
         "island": dict(half_m=1500, max_gz=120_000)}
 KEEP_ID = {"SG": "hcm", "HN": "hn", "DN": "dn"}
 # the archipelago scenes: the island whose name the archipelago bears in Vietnamese (places.json, Wikidata position)
@@ -127,7 +164,7 @@ def city_list():
 
 ROAD_CLS = {"motorway": 0, "trunk": 0, "motorway_link": 0, "trunk_link": 0, "primary": 1, "primary_link": 1,
             "secondary": 2, "secondary_link": 2, "tertiary": 3, "tertiary_link": 3, "residential": 4,
-            "unclassified": 4, "living_street": 4, "pedestrian": 5}
+            "unclassified": 4, "living_street": 4, "road": 4, "pedestrian": 5}
 AREA_TAGS = [("natural", "water"), ("waterway", "riverbank"), ("water", "river"), ("water", "lake"),
              ("leisure", "park"), ("leisure", "garden"), ("landuse", "grass"), ("landuse", "recreation_ground"),
              ("natural", "reef")]
@@ -135,6 +172,7 @@ LM_TAGS = [("tourism", "museum"), ("tourism", "attraction"), ("historic", "monum
            ("amenity", "place_of_worship")]
 MAX_LANDMARKS = 25
 METRO_NEAR_M = 150
+EDGE_M = 600  # the ground drawn past a square's edge (web/js/ext/game/systems/ground.js: size = 2 H + 1200)
 ISLANDS_DATE = "2026-11-29"
 NUM = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(?:m)?\s*$")
 
@@ -144,6 +182,17 @@ def num(v):
     """'12', '12 m', '12.5m' → float; anything else (feet, ranges, text) → None."""
     m = NUM.match(v or "")
     return float(m.group(1)) if m else None
+
+
+def long_m(ll):
+    k = math.cos(math.radians(ll[0][1])) * 111320
+    return sum(math.hypot((b[0] - a[0]) * k, (b[1] - a[1]) * 110574) for a, b in zip(ll, ll[1:]))
+
+
+def deep(t, m):
+    """A road's tunnel, m metres of it, 300 and more (under a river, through a hill): nothing of it is on the ground. A short underpass
+    stays drawn at the surface: the scenes have no cutting for it."""
+    return t.get("tunnel") not in (None, "no", "building_passage", "covered") and m >= 300
 
 
 def rail_kind(t):
@@ -162,13 +211,13 @@ def rail_kind(t):
 
 
 def height_dm(tags):
-    """→ (decimetres, src): OSM height (m) first (src 1), else building:levels × LEVEL_M (src 2), else (0, 0)."""
+    """→ (decimetres, src): OSM height (m) first (src 1), else building:levels × LEVEL_M or FLAT_M (src 2), else (0, 0)."""
     h = num(tags.get("height"))
     if h is not None and h > 0:
         return round(h * 10), 1
     lv = num(tags.get("building:levels"))
     if lv is not None and lv > 0:
-        return round(lv * LEVEL_M * 10), 2
+        return round(lv * (FLAT_M if tags.get("building") in ("apartments", "dormitory") else LEVEL_M) * 10), 2
     return 0, 0
 
 
@@ -226,9 +275,11 @@ def simplify_ring(ring, eps):
     """Closed ring without the repeated vertex → simplified, rounded, without repeats; None if degenerate."""
     if len(ring) < 3:
         return None
-    # split at the vertex farthest from the first so both halves keep their shape
+    # split at the vertex farthest from the first so both halves keep their shape, and at the ends of a cut to a courtyard (keyhole)
     far = max(range(len(ring)), key=lambda i: (ring[i][0] - ring[0][0]) ** 2 + (ring[i][1] - ring[0][1]) ** 2)
-    pts = rdp(ring[:far + 1], eps)[:-1] + rdp(ring[far:] + [ring[0]], eps)[:-1]
+    seen = Counter(ring)
+    at = sorted({0, far, *(i for i, q in enumerate(ring) if seen[q] > 1)}) + [len(ring)]
+    pts = [q for i, j in zip(at, at[1:]) for q in rdp([*ring, ring[0]][i:j + 1], eps)[:-1]]
     out = []
     for x, y in pts:
         p = (round(x), round(y))
@@ -241,6 +292,113 @@ def simplify_ring(ring, eps):
     return out
 
 
+def keyhole(outer, holes):
+    """A ring and the holes in it as one ring: each hole joined by a cut of no width (there and back) between two vertices that see
+    each other. Its area, a point's being inside and its triangles come out as with the holes."""
+    ring, left = list(outer), [h if (area(h) < 0) != (area(outer) < 0) else h[::-1] for h in holes]
+    while left:
+        i, k, j = _cut(ring, left)
+        h = left.pop(k)
+        ring = ring[:i + 1] + h[j:] + h[:j + 1] + ring[i:]
+    return ring
+
+
+def _cut(ring, left):
+    """(i, k, j): the shortest cut from ring[i] to left[k][j] that crosses no wall, else the shortest one. A vertex bears one cut
+    (more of them confuse the roof's triangles). Looked for in growing circles: every pair of a bank with a thousand holes, sorted
+    for each of them, took hours."""
+    import numpy as np
+    R = np.array(ring, float)
+    H = np.array([q for h in left for q in h], float)
+    of = [(k, j) for k, h in enumerate(left) for j in range(len(h))]
+    A, B = (np.array([p for r in (ring, *left) for p in (r if n == 0 else r[1:] + r[:1])], float) for n in (0, 1))
+    once = Counter(ring)
+    free = np.array([n for n, p in enumerate(ring) if once[p] < 2], np.int64)
+    free = free[np.argsort(R[free, 0], kind="stable")]
+    xs = R[free, 0]
+    span = float(np.ptp(np.concatenate([R, H]), axis=0).max()) or 1.0
+    turn = lambda a, b, c: (b[..., 0] - a[..., 0]) * (c[..., 1] - a[..., 1]) - (b[..., 1] - a[..., 1]) * (c[..., 0] - a[..., 0])  # noqa: E731
+    r, shortest = span / 1024, None
+    while True:
+        wide = r * (1 + 1e-9)
+        lo, hi = np.searchsorted(xs, H[:, 0] - wide, "left"), np.searchsorted(xs, H[:, 0] + wide, "right")
+        n = hi - lo
+        at = np.repeat(np.arange(len(H)), n)
+        i = free[np.arange(n.sum()) - np.repeat(np.cumsum(n) - n - lo, n)]
+        near = np.hypot(*(R[i] - H[at]).T) <= wide
+        got = sorted((math.dist(ring[a], left[of[b][0]][of[b][1]]), a, *of[b]) for a, b in zip(i[near].tolist(), at[near].tolist()))
+        for d, a, k, j in got:
+            if d > r:
+                break
+            shortest = shortest or (a, k, j)
+            p, q = R[a], np.array(left[k][j], float)
+            if not np.any((turn(p, q, A) * turn(p, q, B) < 0) & (turn(A, B, p) * turn(A, B, q) < 0)):
+                return a, k, j
+        if r > 2 * span:
+            return shortest
+        r *= 4
+
+
+@lru_cache(1)
+def building_relations():
+    """OSM's buildings drawn as relations, their courtyards as holes → ([(-relation id, tags, keyhole ring), …], the vertex sets of
+    their outer rings: a way that is one of these and tagged as a building too is the same house a second time)."""
+    import osmium
+    out, same, F = [], set(), osmium.filter.KeyFilter("building")
+    ll = lambda r: [(n.lon, n.lat) for n in r if n.location.valid()][:-1]  # noqa: E731
+    for o in osmium.FileProcessor(str(PBF)).with_locations().with_areas(F).with_filter(F):
+        if not o.is_area() or o.from_way() or o.tags.get("building") == "no":
+            continue
+        for r in o.outer_rings():
+            ring = ll(r)
+            if len(ring) < 3:
+                continue
+            k = 110600.0 ** 2 * math.cos(math.radians(ring[0][1]))
+            same.add(frozenset(ring))
+            out.append((-o.orig_id(), {**dict(o.tags), "@d": f"{o.timestamp:%Y-%m}"}, keyhole(ring, [h for h in map(ll, o.inner_rings(r)) if len(h) > 2 and abs(area(h)) * k > COURT_M2])))
+    return out, same
+
+
+COURT_M2 = 12  # a smaller hole (a light well) is roofed over
+
+
+def share_in(a, b, n=8):
+    """The share of ring a that lies in ring b (n x n points over a's box; even-odd, so a courtyard is outside)."""
+    import numpy as np
+    A = np.array(a, float)
+    (x0, y0), (x1, y1) = A.min(0), A.max(0)
+    k = (np.arange(n) + .5) / n
+    x, y = (v.ravel() for v in np.meshgrid(x0 + k * (x1 - x0), y0 + k * (y1 - y0)))
+
+    def inside(R):
+        P, Q = R[:, :, None], np.roll(R, 1, 0)[:, :, None]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return (((P[:, 1] > y) != (Q[:, 1] > y)) & (x < (Q[:, 0] - P[:, 0]) * (y - P[:, 1]) / (Q[:, 1] - P[:, 1]) + P[:, 0])).sum(0) % 2 == 1
+    m = inside(A)
+    return float(inside(np.array(b, float))[m].mean()) if m.any() else 0.
+
+
+def bbox_iou_new(have, cand, cut=0.3):
+    """Indices of cand rings that stand on no ring of `have` (local metres): no bounding boxes with an IoU over cut, and neither ring
+    with over half of itself in the other."""
+    if not have:
+        return list(range(len(cand)))
+    import numpy as np
+    B = np.array([(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r)) for r in have])
+    size = (B[:, 2] - B[:, 0]) * (B[:, 3] - B[:, 1])
+    out = []
+    for k, r in enumerate(cand):
+        x0, y0, x1, y1 = min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r)
+        ix = np.clip(np.minimum(B[:, 2], x1) - np.maximum(B[:, 0], x0), 0, None)
+        iy = np.clip(np.minimum(B[:, 3], y1) - np.maximum(B[:, 1], y0), 0, None)
+        inter, own = ix * iy, (x1 - x0) * (y1 - y0)
+        if (inter / np.maximum(size + own - inter, 1e-9) > cut).any():
+            continue
+        if not any(share_in(r, have[j]) > .5 or share_in(have[j], r) > .5 for j in np.flatnonzero(inter > .3 * np.minimum(size, own))):
+            out.append(k)
+    return out
+
+
 def simplify_line(line, eps):
     out = []
     for x, y in rdp(line, eps):
@@ -250,19 +408,46 @@ def simplify_line(line, eps):
     return out if len(out) >= 2 else None
 
 
+ROAD_EPS = 0.3  # m: Douglas-Peucker of the road axes; with the decimetre below an axis stays within 0.4 m of OSM's
+
+
+def dm(v):
+    """Metres to the decimetre, a whole number without its ".0"."""
+    v = round(v, 1)
+    return int(v) if v == int(v) else v
+
+
+def road_line(line, joints=(), eps=ROAD_EPS):
+    """A road axis simplified to eps with its points in `joints` (the nodes it shares with other ways) kept where they
+    are → [(x, y)] to the decimetre, or None."""
+    cuts = [0] + [i for i in range(1, len(line) - 1) if line[i] in joints] + [len(line) - 1]
+    out = []
+    for a, b in zip(cuts, cuts[1:]):
+        for x, y in rdp(line[a:b + 1], eps):
+            p = (dm(x), dm(y))
+            if not out or out[-1] != p:
+                out.append(p)
+    return out if len(out) >= 2 else None
+
+
 def area(ring):
     return sum(ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1] for i in range(len(ring))) / 2
 
 
 def clip_ring(ring, H):
     """Sutherland-Hodgman against the square [-H, H]²."""
-    for axis, sign in ((0, 1), (0, -1), (1, 1), (1, -1)):
-        inside = lambda p: sign * p[axis] <= H
+    return clip_box(ring, -H, -H, H, H)
+
+
+def clip_box(ring, x0, y0, x1, y1):
+    """Sutherland-Hodgman against the box [x0, x1] × [y0, y1]."""
+    for axis, sign, edge in ((0, 1, x1), (0, -1, x0), (1, 1, y1), (1, -1, y0)):
+        inside = lambda p: sign * p[axis] <= sign * edge
         out = []
         for i, cur in enumerate(ring):
             prev = ring[i - 1]
             if inside(cur) != inside(prev):
-                t = (sign * H - prev[axis]) / (cur[axis] - prev[axis])
+                t = (edge - prev[axis]) / (cur[axis] - prev[axis])
                 out.append((prev[0] + t * (cur[0] - prev[0]), prev[1] + t * (cur[1] - prev[1])))
             if inside(cur):
                 out.append(cur)
@@ -347,6 +532,97 @@ def sea_rings(pieces, H):
     return rings
 
 
+def sea_and_isles(pieces, H, at_sea=False):
+    """The coast's clipped pieces in a square → (its sea polygons, the islands wholly inside it, land again). at_sea: a square no
+    coast runs through that lies seaward of the coast (seaward()); with islets alone in it, it is sea as well."""
+    pieces = [list(map(tuple, p)) for p in pieces]
+    for p in pieces[:]:  # an island whose ring begins inside the square comes in two pieces: the one that ends there runs on in the other
+        q = next((q for q in pieces if q is not p and q[0] == p[-1]), None) if p[0] != p[-1] else None
+        if q:
+            q[:0] = p[:-1]
+            pieces = [r for r in pieces if r is not p]
+    full, sea = [(-H, -H), (H, -H), (H, H), (-H, H)], sea_rings(pieces, H)
+    turn = lambda p: sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, p[1:]))
+    isles = [p[:-1] for p in pieces if len(p) > 3 and p[0] == p[-1] and turn(p) > 0]
+    return ([full] if not sea and (at_sea or isles) else sea), isles
+
+
+def seaward(L, X, Y, squares, size, reach=40_000, step=50):
+    """Which of the squares (i, j), size metres wide and without a coast in them, lie on the sea's side of it, the right of its lines
+    (L: Lines, X, Y in metres, y up): each by the nearest point of the coast, at a corner by both its sides. Farther than reach: land."""
+    import numpy as np
+    a = np.ones(len(X), bool)
+    a[L.off[1:] - 1] = False
+    a = np.flatnonzero(a)
+    if not len(a) or not len(squares):
+        return set()
+    dx, dy = X[a + 1] - X[a], Y[a + 1] - Y[a]
+    w = np.maximum(np.hypot(dx, dy), 1e-9)
+    tx, ty = np.zeros((2, len(X)))  # the way along the coast at every vertex: that of both its sides (a ring's ends are one corner)
+    for at in (a, a + 1):
+        np.add.at(tx, at, dx / w)
+        np.add.at(ty, at, dy / w)
+    first, last = L.off[:-1], L.off[1:] - 1
+    ring = (X[first] == X[last]) & (Y[first] == Y[last])
+    for t in (tx, ty):
+        t[first[ring]] = t[last[ring]] = t[first[ring]] + t[last[ring]]
+    n = np.maximum(1, np.ceil(w / step)).astype(int) - 1  # points between two vertices
+    i = np.repeat(np.arange(len(a)), n)
+    k = (np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n) + 1) / (n[i] + 1)
+    P = np.r_[np.c_[X, Y], np.c_[X[a][i] + dx[i] * k, Y[a][i] + dy[i] * k]]
+    D = np.r_[np.c_[tx, ty], np.c_[dx[i], dy[i]]]
+    q = (np.array(squares, float) + .5) * size
+    bins, out = {}, set()  # the coast by cells of its reach: a square's nearest point within it lies in its own cell or one beside it
+    for c, k in zip(np.floor(P / reach).astype(int).tolist(), range(len(P))):
+        bins.setdefault(tuple(c), []).append(k)
+    mine = {}
+    for c, k in zip(np.floor(q / reach).astype(int).tolist(), range(len(q))):
+        mine.setdefault(tuple(c), []).append(k)
+    for (u, v), own in mine.items():
+        near = np.array([k for e in (-1, 0, 1) for f in (-1, 0, 1) for k in bins.get((u + e, v + f), ())], int)
+        for k in own if len(near) else ():
+            d = q[k] - P[near]
+            m = np.hypot(*d.T).argmin()
+            t = D[near[m]]
+            if math.hypot(*d[m]) < reach and t[0] * d[m][1] - t[1] * d[m][0] < 0:
+                out.add(tuple(squares[k]))
+    return out
+
+
+SAME = .7  # of the ground two outlines cover together
+
+
+def mapped_twice(L, X, Y):
+    """OpenStreetMap's houses (L: Lines of rings, attr their tags; X, Y in metres) drawn twice over the same ground → the ones that go:
+    of two that cover SAME of it, unless both carry a height of their own (a base and its tower), the one without, else the older."""
+    import numpy as np
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+    n, by, out = len(L.off) - 1, {}, set()
+    if not n:
+        return out
+    at = L.off[:-1]
+    B = np.stack([np.minimum.reduceat(X, at), np.minimum.reduceat(Y, at), np.maximum.reduceat(X, at), np.maximum.reduceat(Y, at)], 1).tolist()
+    for f, (x0, y0, x1, y1) in enumerate(B):
+        by.setdefault((int((x0 + x1) // 400), int((y0 + y1) // 400)), []).append(f)  # (cells of 200 m by the box's middle)
+    tall = lambda t: bool(t.get("height") or t.get("building:levels"))  # noqa: E731
+    for f, (x0, y0, x1, y1) in enumerate(B):
+        c, S = (int((x0 + x1) // 400), int((y0 + y1) // 400)), (x1 - x0) * (y1 - y0)
+        for h in (h for u in (-1, 0, 1) for v in (-1, 0, 1) for h in by.get((c[0] + u, c[1] + v), ()) if h > f):
+            a0, b0, a1, b1 = B[h]
+            w, t = min(x1, a1) - max(x0, a0), min(y1, b1) - max(y0, b0)
+            if w <= 0 or t <= 0 or w * t < (SAME - .15) * (S + (a1 - a0) * (b1 - b0) - w * t) or f in out or h in out:
+                continue
+            e = max(max(x1, a1) - min(x0, a0), max(y1, b1) - min(y0, b0)) / 150
+            g = [rasterize([({"type": "Polygon", "coordinates": [[*zip(X[i:j].tolist(), Y[i:j].tolist()), (X[i], Y[i])]]}, 1)], out_shape=(151, 151),
+                           transform=from_origin(min(x0, a0), max(y1, b1), e, e), dtype="uint8") for i, j in ((L.off[q], L.off[q + 1]) for q in (f, h))]
+            p, q = L.attr[f] or {}, L.attr[h] or {}
+            if (g[0] & g[1]).sum() < SAME * (g[0] | g[1]).sum() or (tall(p) and tall(q)):
+                continue
+            out.add(min((f, h), key=lambda k: (tall(L.attr[k] or {}), (L.attr[k] or {}).get("@d", ""), k)))
+    return out
+
+
 def flat(rows):
     return [v for p in rows for v in p]
 
@@ -376,6 +652,17 @@ def tagget(tags, *keys):
 GRID = 0.05  # degrees: the box index cell (a box is at most ~0.03° across)
 
 
+def water_past(areas, coast, H):
+    """The real water of the strip of ground past a square's edge (EDGE_M wide): the mapped water areas, and the sea (its
+    coastline closed along the strip's outer edge) → (their pieces on the four sides, the islands' pieces, land over them)."""
+    B = H + EDGE_M
+    sea, isles = sea_and_isles([p for line in coast for p in clip_line(line, B)], B)
+    sides = ((-B, H, B, B), (-B, -B, B, -H), (H, -H, B, H), (-B, -H, -H, H))
+    cut = lambda rings: [flat(r) for ring in rings for box in sides for p in [clip_box(ring, *box)] if len(p) >= 3
+                         for r in [simplify_ring(p, 1.0)] if r]
+    return cut(areas + sea), cut(isles)
+
+
 def boxes_of(cities, pad_m=300):
     out = []
     for c in cities:
@@ -398,10 +685,10 @@ def box_index(boxes):
 def read(cities, path=PBF):
     """One pass over an OSM file → per city the raw features (lon/lat) of the loose box around it."""
     import osmium
-    boxes = boxes_of(cities)
+    boxes = boxes_of(cities, pad_m=EDGE_M + 100)  # (the water past the edge too: water_past)
     idx = box_index(boxes)
     for c in cities:
-        c["raw"] = {k: [] for k in ("buildings", "roads", "areas", "rivers", "rail", "coast", "points")}
+        c["raw"] = {k: [] for k in ("buildings", "roads", "ground", "areas", "rivers", "rail", "metro", "coast", "points")}
 
     def hits(ll):
         out = set()
@@ -435,6 +722,8 @@ def read(cities, path=PBF):
             continue
         if not o.is_way():
             continue
+        if str(o.id) in osm_fixes.FIX["tags"]:
+            t = osm_fixes.tags(o.id, dict(t))
         b, hw, ww, rw = t.get("building"), t.get("highway"), t.get("waterway"), t.get("railway")
         coast = t.get("natural") == "coastline"
         point = is_point(t)
@@ -444,24 +733,40 @@ def read(cities, path=PBF):
         ll = [(n.lon, n.lat) for n in o.nodes if n.location.valid()]
         if len(ll) < 2:
             continue
+        if hw in ROAD_CLS:
+            ll = osm_fixes.line(o.id, ll)
         hs = hits(ll)
         if not hs:
             continue
         for i in hs:
             raw = cities[i]["raw"]
             if b not in (None, "no") and ll[0] == ll[-1]:
-                raw["buildings"].append((tagget(t, "height", "building:levels"), ll[:-1]))
-            if hw in ROAD_CLS:
+                raw["buildings"].append((osm_fixes.tower(o.id, {"@": o.id, "@d": f"{o.timestamp:%Y-%m}", **tagget(t, "building", "height", "building:levels")}), ll[:-1]))
+            if hw in ROAD_CLS and t.get("area") != "yes" and not deep(t, long_m(ll)):  # (a square's outline is no street: as core_roads and the tiles)
                 raw["roads"].append((ROAD_CLS[hw], ll))
+                if ROAD_CLS[hw] <= 4 and t.get("bridge") in (None, "no") and t.get("tunnel") in (None, "no"):  # (a street on the ground, in water: land under it)
+                    raw["ground"].append((ROAD_CLS[hw], ll))
             if ww in ("river", "canal"):
                 raw["rivers"].append((num(t.get("width")) or 0, ll))
             rk = rail_kind(t)
             if rk is not None:
                 raw["rail"].append((rk, ll))
+            if rw in ("subway", "light_rail", "monorail") and not t.get("service"):
+                raw["metro"].append(ll)  # (tunnels too: not drawn, but their stations are open)
             if coast:
                 raw["coast"].append((o.nodes[0].ref, o.nodes[-1].ref, ll))
             if point:
                 raw["points"].append((dict(t), ll[:-1] if ll[0] == ll[-1] and len(ll) > 1 else ll))
+    rel, same = building_relations()
+    for q in cities:
+        c = q["raw"]
+        c["buildings"] = [b for b in c["buildings"] if frozenset(b[1]) not in same]
+    for rid, t, ll in rel:
+        for i in hits(ll):
+            cities[i]["raw"]["buildings"].append(({"@": rid, **tagget(t, "@d", "building", "height", "building:levels")}, ll))
+    for _, t, ll in osm_fixes.ways():
+        for i in hits(ll):
+            cities[i]["raw"]["roads"].append((ROAD_CLS[t["highway"]], ll))
 
 
 def is_point(t):
@@ -481,6 +786,35 @@ def quadkey(lon, lat, z=9):
     return "".join(str(((x >> i) & 1) + 2 * ((y >> i) & 1)) for i in range(z - 1, -1, -1))
 
 
+SHIFT = ROOT / "data" / "interim" / "streets" / "ms" / "points3" / "outline_shift_checked.json.gz"
+_SHIFT = None
+
+
+def shifts():
+    """The table of the outlines' shifts, read once."""
+    global _SHIFT
+    if _SHIFT is None:
+        from ..outline_shift import Shift
+        if not SHIFT.exists():
+            raise SystemExit(f"{SHIFT} is missing: python -m pipeline.outline_shift points, then fit (its head says how)")
+        _SHIFT = Shift(SHIFT)
+    return _SHIFT
+
+
+def true_place(ring, source):
+    """A Microsoft ("ms") or Google ("google") outline [(lon, lat)…] where it truly stands, or None where the other source is to be
+    used alone: whole areas of both releases were drawn from images that lay metres off (pipeline/outline_shift.py measures them;
+    the outline's middle picks the square). Every reader of the releases goes through here (game_streets, game_country; the far
+    city reads their rows): the two sources are moved first and compared afterwards."""
+    x, y = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
+    me, mn, ge, gn, how = shifts().at(x, y)[:5]
+    if how in ("ms", "google") and how != source:
+        return None
+    e, n = (me, mn) if source == "ms" else (ge, gn)
+    kx, ky = scene_scale("hcm", y)  # (WGS84 metres per degree)
+    return [(a + e / kx, b + n / ky) for a, b in ring] if e or n else ring
+
+
 def _ms_file(job):
     """One partition file → [(box index, height, ring)] of the footprints whose first vertex lies in one of the boxes."""
     path, boxes = job
@@ -496,7 +830,9 @@ def _ms_file(job):
             if not hit:
                 continue
             g = json.loads(line)
-            ring = [tuple(p) for p in g["geometry"]["coordinates"][0]]
+            ring = true_place([tuple(p) for p in g["geometry"]["coordinates"][0]], "ms")
+            if ring is None:
+                continue
             h = g["properties"].get("height", -1)
             for i in hit:
                 out.append((i, h, ring))
@@ -611,18 +947,63 @@ def terrain(cities):
         c["terrain_sources"] = srcs
 
 
+def present_scenes():
+    """{id: the scene as the site has it now}: the manifest's archive, and web/data's own file where there is one."""
+    from pmtiles.reader import MmapSource, all_tiles
+    out = {}
+    if MANIFEST.exists():
+        arc = ARCHIVE_DIR / json.loads(MANIFEST.read_text())["archive"]["file"]
+        if arc.exists():
+            with arc.open("rb") as f:
+                for _, gz in all_tiles(MmapSource(f)):
+                    d = json.loads(gzip.decompress(gz))
+                    out[d["id"]] = d
+    for sid in FALLBACK:
+        p = OUT / f"{sid}.json"
+        if p.exists():
+            out[sid] = json.loads(p.read_text())
+    return out
+
+
 def build_city(c, wonders, proj, islands=()):
     import numpy as np
     from .h3grid import to_map
     H = c["half_m"]
-    max_gz = c.get("max_gz", MAX_GZ)
+    max_gz, max_n = budget(c)
     P = lambda ll: [((lon - c["lon"]) * c["kx"], (lat - c["lat"]) * c["ky"]) for lon, lat in ll]
     inside = lambda p: abs(p[0]) <= H and abs(p[1]) <= H
     raw = c["raw"]
     occ = OCCUPIED.get(c["id"])
 
+    roads = []
+    uses = Counter(p for _, ll in raw["roads"] for p in {tuple(q) for q in ll})
+    joints = set(P([p for p, n in uses.items() if n > 1]))  # (the same node: the same coordinates)
+    for cls, ll in raw["roads"]:
+        for piece in clip_line(P(ll), H):
+            s = road_line(piece, joints)
+            if s:
+                roads.append([cls] + flat(s))
+    roads.sort(key=lambda r: r[0])
+    # (the machine outlines are placed by the streets: house_places.py)
+    streets = [r for r in roads if r[0] <= 4]
+    from .game_heights import mosaic
+    from .house_places import STEP, banks, mid_of, never_there, off_streets, outline_error, reclaimed, sheet_shifts, slabs, step_aside, street_faults
+    R, covered = mosaic((c["lon"], c["lat"], c["kx"], c["ky"]), H, STEP, covered=True)
+    placed = dict(shifted=0, cut=0, stepped_aside=0, doubles=0, why=dict(street=0, other_house=0, too_small=0), left_out=[], street_faults=[])
+
+    def shifted(rings, mapped=()):
+        out = []
+        for r, (a, b) in zip(rings, sheet_shifts(R, H, rings, streets, mapped)):
+            to = [(x + a, y + b) for x, y in r]
+            if (a or b) and not (all(inside(p) for p in r) and not all(inside(p) for p in to)):  # (never out of the square by the move)
+                placed["shifted"] += 1
+                out.append(to)
+            else:
+                out.append(r)
+        return out
+
     # buildings: every vertex inside the square; nearest first under the caps. bl rows: [dist, src, row, lonlat, ms]
-    bl, n_osm, osm_rings = [], 0, []
+    bl, n_osm, osm_rings, n_inside, n_sliver = [], 0, [], 0, 0
     for tags, ll in raw["buildings"]:
         pts = P(ll)
         if not any(inside(p) for p in pts):
@@ -631,17 +1012,24 @@ def build_city(c, wonders, proj, islands=()):
         osm_rings.append(pts)
         if not all(inside(p) for p in pts):
             continue
+        n_inside += 1
         r = simplify_ring(pts, 1.0)
         if not r:
+            n_sliver += 1  # (an outline that is no shape at 1 m)
             continue
         h, src = height_dm(tags)
         cx, cy = sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r)
         bl.append([math.hypot(cx, cy), src, [h, src] + flat(r), (c["lon"] + cx / c["kx"], c["lat"] + cy / c["ky"]), 0, tags])
     # Microsoft footprints where OSM has no building (vertex-mean test both ways)
-    ms_all = [(hh, P(ring[:-1] if ring[0] == ring[-1] else ring)) for hh, ring in c.get("ms", [])]
+    left = left_out()  # (never there: the street build's list)
+    ms_all = [(hh, P(ring[:-1] if ring[0] == ring[-1] else ring)) for hh, ring in c.get("ms", []) if tuple(round((min(v) + max(v)) / 2, 6) for v in zip(*ring)) not in left]
     ms_in = [(hh, pts) for hh, pts in ms_all if any(inside(p) for p in pts)]
     n_ms, n_ms_dup = len(ms_in), 0
+    ms_in = [(hh, pts) for (hh, _), pts in zip(ms_in, shifted([pts for _, pts in ms_in], [mid_of(r) for r in osm_rings]))]
+    placed["outline_error"] = outline_error([pts for _, pts in ms_in], osm_rings)
     fresh = set(ms_new(osm_rings, [pts for _, pts in ms_in]))
+    mk = sorted(fresh)
+    fresh = {mk[j] for j in bbox_iou_new(osm_rings, [ms_in[k][1] for k in mk])}  # (nor one mostly in an OSM house's box, as the tiles)
     n_ms_dup = n_ms - len(fresh)
     for k, (hh, pts) in enumerate(ms_in):
         if k not in fresh or not all(inside(p) for p in pts):
@@ -652,6 +1040,66 @@ def build_city(c, wonders, proj, islands=()):
         h, src = (round(hh * 10), 4) if hh and hh > 0 else (0, 0)
         cx, cy = sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r)
         bl.append([math.hypot(cx, cy), src, [h, src] + flat(r), (c["lon"] + cx / c["kx"], c["lat"] + cy / c["ky"]), 1, None])
+    from .h3grid import to_map
+    n_g = 0
+    if not occ:
+        gx, gy = to_map(np.array(c["lon"]), np.array(c["lat"]))
+        rows_g = google_rows(float(gx), float(gy), H)
+        moved = shifted([list(zip(r[2::2], r[3::2])) for r in rows_g])
+        rows_g = [r if ring[0] == (r[2], r[3]) else r[:2] + [round(v) for q in ring for v in q] for r, ring in zip(rows_g, moved)]
+        # (found new beside OSM's and Microsoft's where they were drawn: asked again where they stand)
+        theirs = osm_rings + [list(zip(b[2][2::2], b[2][3::2])) for b in bl if b[4]]
+        new = sorted(bbox_iou_new(theirs, [list(zip(r[2::2], r[3::2])) for r in rows_g]))
+        placed["doubles"] = len(rows_g) - len(new)
+        rows_g = [rows_g[i] for i in new]
+        for r in rows_g:
+            if max(map(abs, r[2:])) > H:
+                continue
+            x, y = sum(r[2::2]) / (len(r) // 2 - 1), sum(r[3::2]) / (len(r) // 2 - 1)
+            bl.append([math.hypot(x, y), r[1], r, (c["lon"] + x / c["kx"], c["lat"] + y / c["ky"]), 2, None])
+            n_g += 1
+    # what still stands on a street: cut back to its edge, or mostly on it left out; a street through a row of houses that two
+    # sources see is the one at fault (the houses stay)
+    machine = [b for b in bl if b[4]]
+    rings = [list(zip(b[2][2::2], b[2][3::2])) for b in machine]
+    ms_only = [i for i, b in enumerate(machine) if b[4] == 1]  # (no second witness: on the carriageway and unseen, it is not there)
+    ghost, doubt = never_there(R, covered, H, [rings[i] for i in ms_only], rings, streets)
+    lonlat = lambda q: [v for x, y in q for v in (round(c["lon"] + x / c["kx"], 6), round(c["lat"] + y / c["ky"], 6))]
+    placed["not_there"] = [lonlat(rings[ms_only[i]]) for i in ghost]  # (the outlines, so that a newer source can bring one back)
+    placed["street_or_house_wrong"] = [lonlat([mid_of(rings[ms_only[i]])]) for i in doubt]
+    gone = {id(machine[ms_only[i]]) for i in ghost}
+    bl = [b for b in bl if id(b) not in gone]
+    machine = [b for b in machine if id(b) not in gone]
+    rings = [list(zip(b[2][2::2], b[2][3::2])) for b in machine]
+    res = off_streets(H, rings, streets)
+    stays, faults = street_faults(R, H, rings, [i for i, x in enumerate(res) if x == [] and machine[i][4] == 1], streets)
+    placed["street_faults"] = [[round(c["lon"] + x / c["kx"], 6), round(c["lat"] + y / c["ky"], 6)] for x, y in faults]
+    gone_rows, rest = set(), []
+
+    def put_at(b, ring):
+        r = simplify_ring(ring, 1.0)
+        if r and max(abs(v) for q in r for v in q) <= H:
+            b[2][2:] = flat(r)
+            return True
+        return False
+
+    for i, (b, x) in enumerate(zip(machine, res)):
+        if x is None or i in stays:
+            continue
+        if x and put_at(b, x):
+            placed["cut"] += 1
+        else:
+            rest.append(i)
+    standing = [list(zip(b[2][2::2], b[2][3::2])) for b in bl if b[4] == 0] + [list(zip(b[2][2::2], b[2][3::2])) for i, b in enumerate(machine) if i not in set(rest)]
+    for i, to in zip(rest, step_aside(R, H, [rings[i] for i in rest], standing, streets)):
+        if isinstance(to, list) and put_at(machine[i], to):
+            placed["stepped_aside"] += 1
+        else:
+            placed["why"]["too_small" if isinstance(to, list) else to] += 1
+            gone_rows.add(id(machine[i]))
+            x, y = mid_of(rings[i])
+            placed["left_out"].append([round(c["lon"] + x / c["kx"], 6), round(c["lat"] + y / c["ky"], 6)])
+    bl = [b for b in bl if id(b) not in gone_rows]
     bl.sort(key=lambda b: b[0])
     none = [b for b in bl if b[1] == 0]
     for b, v in zip(none, ghsl_heights([b[3] for b in none])):
@@ -661,13 +1109,18 @@ def build_city(c, wonders, proj, islands=()):
     from .game_ghsl import debias_ghsl_buildings
     for b, deb in zip(bl, debias_ghsl_buildings([b[2] for b in bl], tags=[b[5] for b in bl])):
         b[2][0] = deb[0]
-    roads = []
-    for cls, ll in raw["roads"]:
-        for piece in clip_line(P(ll), H):
-            s = simplify_line(piece, 3.0)
-            if s:
-                roads.append([cls] + flat(s))
-    roads.sort(key=lambda r: r[0])
+    from .game_heights import set_heights
+    measured = set_heights(c["id"], dict(lat=c["lat"], lon=c["lon"]), [b[2] for b in bl])
+    for b in bl:
+        b[1] = b[2][1]
+    # a narrow strip on a pavement that only one source shows (no height of its own, none in the raster) is no house
+    thin = [b for b in bl if b[4] and b[1] in (0, 3)]
+    off = {id(thin[i]) for i in slabs(H, [list(zip(b[2][2::2], b[2][3::2])) for b in thin], streets)}
+    placed["slabs"] = [[round(b[3][0], 6), round(b[3][1], 6)] for b in thin if id(b) in off]
+    bl = [b for b in bl if id(b) not in off]
+    gone = unseen(c, [b[2] for b in bl])
+    for b, g in zip(bl, gone):
+        b.append(bool(g and (b[4] or b[5]["@d"] < "2023-07")))
     water, parks, reefs = [], [], []
     for tags, ll in raw["areas"]:
         r = clip_ring(P(ll), H)
@@ -692,11 +1145,45 @@ def build_city(c, wonders, proj, islands=()):
                 land.append(flat(r))
     edge = any(max(abs(p[0][0]), abs(p[0][1])) >= H * (1 - 1e-6) for p in coast_pieces)
     base = "sea" if land and not edge else "land"
+    # water or sea where a mapped quarter stands (rivers too: Quy Nhơn's lagoon is mapped as one): the outline is older than the reclaimed ground, laid over it as land
+    pairs = lambda f: list(zip(f[0::2], f[1::2]))  # noqa: E731
+    houses = [pairs(b[2][2:]) for b in bl]
+    on_ground = [(k, p) for k, ll in raw["ground"] for p in clip_line(P(ll), H)]
+    reclaimed_list = []
+    for outer, holes, street_m, k in reclaimed(H, [pairs(f) for f in water], [pairs(f) for f in land], [p for _, p in on_ground], houses):
+        ring = simplify_ring(outer, 2.0)
+        if not ring:
+            continue
+        land.append(flat(keyhole(ring, [h for h in (simplify_ring(h, 2.0) for h in holes) if h])))
+        x, y = mid_of(ring)
+        reclaimed_list.append(dict(at=[round(c["lon"] + x / c["kx"], 6), round(c["lat"] + y / c["ky"], 6)], m2=round(area(ring)), street_m=street_m, houses=k, why="reclaimed, outline older"))
+    banked = []  # a causeway, or a shore road the outline overlaps: the carriageway stands on a bank
+    for outer, holes, street_m in banks(H, [pairs(f) for f in water], [pairs(f) for f in land], [[k] + flat(p) for k, p in on_ground]):
+        ring = simplify_ring(outer, 1.0)
+        if not ring:
+            continue
+        land.append(flat(keyhole(ring, [h for h in (simplify_ring(h, 1.0) for h in holes) if h])))
+        x, y = mid_of(ring)
+        banked.append(dict(at=[round(c["lon"] + x / c["kx"], 6), round(c["lat"] + y / c["ky"], 6)], street_m=street_m))
+    c["faults"] = dict(placed, reclaimed=reclaimed_list, banks=banked)
+    c["placed"], c["reclaimed"], c["banked"] = placed["shifted"] or placed["cut"] or placed["left_out"], len(reclaimed_list), len(banked)
+    # (a sea square's ground is sea as far as it goes: nothing to say past its edge)
+    wet_out, isles_out = ([], []) if base == "sea" else water_past(
+        [P(ll) for t, ll in raw["areas"] if not (t.get("natural") == "reef" or t.get("leisure") or t.get("landuse"))],
+        [P(ll) for ll in lines], H)
+    c["past"] = bool(wet_out or isles_out)
     rivers = [[w] + flat(s) for w, ll in raw["rivers"] for piece in clip_line(P(ll), H)
               for s in [simplify_line(piece, 3.0)] if s]
+    # (where the water itself is mapped, it says how wide: the line's width drawn round it would spill over the streets beside)
+    rings = [pairs(f) for f in water]
+    for r in rivers:
+        pts = pairs(r[1:])
+        pts += [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(pts, pts[1:])]
+        if r[0] and sum(any(inside_ring(x, y, w) for w in rings) for x, y in pts) >= 0.8 * len(pts):
+            r[0] = 0
     rail = [[k] + flat(s) for k, ll in raw["rail"] for piece in clip_line(P(ll), H)
             for s in [simplify_line(piece, 3.0)] if s]
-    metro_tracks = [P(ll) for k, ll in raw["rail"] if k == 1]
+    metro_tracks = [P(ll) for ll in raw["metro"]]
 
     def near_metro(x, y, d=METRO_NEAR_M):
         for pts in metro_tracks:
@@ -759,6 +1246,10 @@ def build_city(c, wonders, proj, islands=()):
                 d["x"] - l["x"], d["y"] - l["y"]) < 100) for d in dedup):
             dedup.append(l)
     landmarks += dedup[:max(0, MAX_LANDMARKS - len(landmarks))]
+    from ..name_rule import label  # (nothing a player reads is an import's leftover, a number, a private home …)
+    names = lambda L: [{**q, "name": label(q["name"])[0]} for q in L if label(q["name"])[0]]  # noqa: E731
+    if not occ:
+        landmarks, markets, stations = names(landmarks), names(markets), names(stations)
     for l in landmarks:
         l["from"] = l.pop("from_")
         if not l["wiki"]:
@@ -769,7 +1260,7 @@ def build_city(c, wonders, proj, islands=()):
     srcs = (["game_osm_islands"] if island else ["h3_osm_vietnam"]) + list(c.get("terrain_sources") or ["etopo"])
     out = dict(
         id=c["id"], name=c["name"], name_en=c["name_en"], province=c["province"], state_abbr=c["state_abbr"],
-        origin=dict(lat=round(c["lat"], 7), lon=round(c["lon"], 7), **{"from": c["centre_from"]}), half_m=H,
+        origin=dict(lat=round(c["lat"], 7), lon=round(c["lon"], 7), **{"from": c["centre_from"]}, **({"m_deg": [round(c["kx"], 4), round(c["ky"], 4)]} if c["id"] in TRUE_FRAME else {})), half_m=H,
         map=dict(x=round(float(mx), 2), y=round(float(my), 2), m_per_unit=round(1000 / UNIT, 3)),
         osm_date=ISLANDS_DATE if island else OSM_DATE, sources=srcs, rules=[], buildings=[], roads=roads, water=water,
         rivers=rivers, parks=parks, rail=rail,
@@ -784,42 +1275,161 @@ def build_city(c, wonders, proj, islands=()):
     if any(l["from"] == "places" for l in landmarks):
         out["sources"].append("wikidata")
 
-    # cap the buildings (nearest the centre kept) until the file fits the budget
-    def put(k):
-        out["buildings"] = [b[2] for b in bl[:k] if not b[4]]
-        out["buildings_ms"] = [b[2] for b in bl[:k] if b[4]]
+    # every house, nearest the centre first
+    wet, open_ = ({id(bl[i]) for i in s} for s in over_water_rows([b[2] for b in bl], water, land, H, rivers))  # (those stand on posts)
 
-    def size(k):
-        put(k)
-        return len(gzip.compress(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode(), 6, mtime=0))
-    k = min(len(bl), MAX_BUILDINGS)
-    if size(k) > max_gz:
-        lo, hi = 0, k
-        while lo < hi:
-            mid = (lo + hi + 1) // 2
-            lo, hi = (mid, hi) if size(mid) <= max_gz else (lo, mid - 1)
-        k = lo
-    kept = bl[:k]
-    put(k)
-    capped = k < len(bl)
+    def put():
+        own, ms = [b for b in bl if not b[4]], sorted((b for b in bl if b[4]), key=lambda b: strip(b[2]))
+        out["buildings"] = [b[2] for b in own]
+        out["buildings_ms"] = pack_rows([b[2] for b in ms])
+        step = lambda ids: [b - a for a, b in zip([0, *ids], ids)]  # noqa: E731
+        lv = [num(b[5].get("building:levels")) for b in own]
+        c["ids"] = dict(osm_id=step([b[5]["@"] for b in own]), osm_year=[int(b[5]["@d"][:4]) - 2000 for b in own])  # (beside the scene: ids_path)
+        out.update(storeys=[v for i, (b, n) in enumerate(zip(own, lv)) if n and b[1] in (1, 2) and round(b[2][0] / 32) != round(n) for v in (i, round(n))],
+                   google=step([i for i, b in enumerate(ms) if b[4] == 2]), unseen=[i for i, b in enumerate(own) if b[6]], unseen_ms=step([i for i, b in enumerate(ms) if b[6]]))
+        out.update(posts=step([i for i, b in enumerate(own) if id(b) in wet and not (id(b) in open_ and monument(b[5]))]), posts_ms=step([i for i, b in enumerate(ms) if id(b) in wet]))
+        out.update({k: v for k, v in (("water_out", wet_out), ("land_out", isles_out)) if v})
+
+    put()
+    size = len(gzip.compress(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode(), 6, mtime=0))
+    c["over"] = over_budget(c, size, len(bl))
+    kept = bl
     osm_kept = [b for b in kept if not b[4]]
     ms_kept = [b for b in kept if b[4]]
-    out["stats"] = dict(buildings_osm=n_osm, buildings_kept=len(osm_kept),
-                        with_height=sum(b[1] == 1 for b in osm_kept), with_levels=sum(b[1] == 2 for b in osm_kept),
-                        with_ghsl=sum(b[1] == 3 for b in osm_kept), no_height=sum(b[1] == 0 for b in osm_kept),
-                        ms_in_square=n_ms, ms_overlap_osm=n_ms_dup, ms_kept=len(ms_kept),
-                        ms_with_height=sum(b[1] == 4 for b in ms_kept), ms_with_ghsl=sum(b[1] == 3 for b in ms_kept),
-                        ms_no_height=sum(b[1] == 0 for b in ms_kept), metro_stations_without_track=sorted(set(no_track)))
+    out["stats"] = dict(buildings_osm=n_osm, buildings_inside=n_inside, buildings_slivers=n_sliver, buildings_kept=len(osm_kept), others_inside=sum(bool(b[4]) for b in bl),
+                        ms_in_square=n_ms, ms_overlap_osm=n_ms_dup, ms_kept=len(ms_kept), google_in_square=n_g,
+                        **height_stats([b[2] for b in osm_kept], [b[2] for b in ms_kept]), metro_stations_without_track=sorted(set(no_track)))
     if ms_kept:
         out["sources"].append("h3_ms_buildings")
+    if any(b[4] == 2 for b in ms_kept):  # (the manifest's list, and so the credits, are the union of the scenes')
+        out["sources"].append("game_google_buildings")
     if any(b[1] == 3 for b in kept):
         out["sources"].append("game_ghsl_height_100m")
     out["sources"] = list(dict.fromkeys(out["sources"]))
-    out["rules"] = rules(c, capped, k, len(bl), bl[k - 1][0] if capped and k else None, max_gz)
+    out["rules"] = rules(c, len(bl), max_gz)
+    if measured:
+        out["sources"].append("game_google_heights")
+        out["rules"] = rules_heights(out["rules"], c["id"])
     return out
 
 
-def rules(c, capped, k, n, cap_r, max_gz=MAX_GZ):
+def height_stats(osm, ms):
+    """stats: how many rows have their height from each source."""
+    n = lambda rows, k: sum(r[1] == k for r in rows)
+    out = dict(with_height=n(osm, 1), with_levels=n(osm, 2), with_ghsl=n(osm, 3), no_height=n(osm, 0),
+               ms_with_height=n(ms, 4), ms_with_ghsl=n(ms, 3), ms_no_height=n(ms, 0))
+    return out | dict(with_raster=n(osm, 5), ms_with_raster=n(ms, 5)) if n(osm, 5) or n(ms, 5) else out
+
+
+HEIGHT_RULE = ("Building rows with src 5: no height of their own in OpenStreetMap or Microsoft, so the median of Google Open Buildings 2.5D "
+               "Temporal (2023, CC BY 4.0) over the footprint, where it shows a building (presence above 0.3); at most about 100 m by its "
+               "nature, and no more than 3.5 times the side of a square of the footprint's size (or 12 m): a small outline reads its "
+               "neighbours. A row still src 3 there is one the raster shows no building on: the 100 m average, no higher than the median of "
+               "the 12 nearest src 5 rows (pipeline/build/game_heights.py).")
+
+
+def rules_heights(r, scene):
+    from .game_heights import SEEN_RULE
+    return [x for x in r if not x.startswith("Building rows with src 5")] + [HEIGHT_RULE + SEEN_RULE.get(scene, "")]
+
+
+def strip(r):
+    return r[3] // 60, r[2] if r[3] // 60 % 2 else -r[2]
+
+
+def unseen(c, rows):
+    """Which of a scene's rows Google's raster of 2023 shows no building for (game_heights.area_heights; no files there: none)."""
+    from .game_heights import area_heights
+    from .game_streets import Lines
+    L = Lines()
+    for r in rows:
+        L.add([(c["lon"] + x / c["kx"], c["lat"] + y / c["ky"]) for x, y in zip(r[2::2], r[3::2])], 0)
+    return area_heights(L.freeze())[1].tolist()
+
+
+@lru_cache(maxsize=None)
+def left_out():
+    """(lon, lat) of the middles of the Microsoft outlines the street build left out as never there (shore_houses.py: one source,
+    wholly in water, the raster read and empty), from its parts' lists; none before a part is built."""
+    from .game_streets import PARTS
+    return frozenset((r[1], r[2]) for f in PARTS.glob("*.water.json") for r in json.loads(f.read_text())["rows"] if r[3].startswith("left out"))
+
+
+def over_water_rows(rows, water, land, H, rivers=()):
+    """Which rows ([h, src, x0, y0, …], metres, y up) stand over the scene's water rings (flat lists) or river lines
+    ([width, x0, y0, …]) → (their numbers, to be
+    drawn on posts; those of them with no dry ground: mapped water only)."""
+    import numpy as np
+    from .shore_houses import LEAST, over_water, river_rings
+    ring = lambda r: np.array(r, float).reshape(-1, 2)  # noqa: E731
+    wide = [q for r in rivers for q in river_rings(ring(r[1:]), r[0])]
+    if not rows or not (water or wide):
+        return set(), set()
+    q, dry = over_water([ring(r[2:]) for r in rows], [ring(w) for w in water], [ring(w) for w in land], -H, -H, 2 * H, wide)
+    on = set(np.flatnonzero(np.bincount(q[:, 0].astype(int), minlength=len(rows)) >= LEAST).tolist())
+    return on, on - dry
+
+
+def pack_rows(rows):
+    """Footprint rows [h, src, x0, y0, …] (whole metres) → columns {h, s, n (vertices), x, y}: x and y each the step from the
+    vertex before, across rows too, the rows in strips of 60 m so that neighbours follow each other (a third of the bytes
+    gzipped). web/js/ext/game/cities.js unpackRows reads it, and unpack_rows here."""
+    rows = sorted(rows, key=strip)
+    out, px, py = dict(h=[], s=[], n=[], x=[], y=[]), 0, 0
+    for r in rows:
+        out["h"].append(r[0])
+        out["s"].append(r[1])
+        out["n"].append(len(r) // 2 - 1)
+        for x, y in zip(r[2::2], r[3::2]):
+            out["x"].append(x - px)
+            out["y"].append(y - py)
+            px, py = x, y
+    return out
+
+
+def unpack_rows(d):
+    """The rows of pack_rows' columns (or the rows themselves: a scene file written before them)."""
+    if not isinstance(d, dict):
+        return d
+    out, i, x, y = [], 0, 0, 0
+    for h, s, n in zip(d["h"], d["s"], d["n"]):
+        r = [h, s]
+        for _ in range(n):
+            x, y, i = x + d["x"][i], y + d["y"][i], i + 1
+            r += [x, y]
+        out.append(r)
+    return out
+
+
+def google_rows(cx, cy, H):
+    """The Google footprints of the street tiles (game_streets.py: only where neither OpenStreetMap nor Microsoft has one)
+    wholly inside the scene square of half-size H m round the map point → rows; [] before the first street build."""
+    man = json.loads((OUT / "streets.json").read_text()) if (OUT / "streets.json").exists() else None
+    arc = man and ROOT / "web" / man["archive"]["dev_url"]
+    if not arc or not arc.exists():
+        print("    no street archive: no Google footprints in this scene")
+        return []
+    from pmtiles.reader import MmapSource, Reader
+
+    from .game_streets import M, SIDE, Z
+    out, k = [], H / M
+    with open(arc, "rb") as f:
+        rd = Reader(MmapSource(f))
+        for ty in range(math.floor((cy - k) / SIDE), math.floor((cy + k) / SIDE) + 1):
+            for tx in range(math.floor((cx - k) / SIDE), math.floor((cx + k) / SIDE) + 1):
+                raw = rd.get(Z, tx, ty)
+                if not raw:
+                    continue
+                d = json.loads(gzip.decompress(raw))
+                ox, oy, own = ((tx + .5) * SIDE - cx) * M, (cy - (ty + .5) * SIDE) * M, d["buildings_ms"][:d["ctx"][1]]
+                for b in own[len(own) - d.get("gob", [0, 0])[0]:]:
+                    r = [round(v + (oy if i % 2 else ox)) for i, v in enumerate(b[2:])]
+                    if all(abs(v) <= H for v in r):
+                        out.append((b[:2] if b[1] in (3, 5) else [0, 0]) + r)
+    return out
+
+
+def rules(c, n, max_gz=MAX_GZ):
     H = c["half_m"]
     r = [
         ("Map data © OpenStreetMap contributors, ODbL 1.0 (Overpass API, live database, read 2026-11-29: the "
@@ -834,25 +1444,26 @@ def rules(c, capped, k, n, cap_r, max_gz=MAX_GZ):
                  f"the province's administrative centre, so a smaller square and budget.",
          "island": f"Scene kind island: {c.get('island')}, the island the archipelago {c['name']} is named after, "
                    f"part of {c['province']}."}[c["kind"]],
-        f"Origin: {c['centre_from']}. Coordinates are integer metres from it, x east and y north, equirectangular "
-        f"about the origin's latitude (Earth radius {R_M:.1f} m); the square is {2 * H} m × {2 * H} m (half_m {H}"
+        f"Origin: {c['centre_from']}. Coordinates are metres from it (whole ones; the roads' to the decimetre), x east and y north, equirectangular "
+        f"about the origin's latitude ({'true metres: origin.m_deg = metres per degree of longitude and latitude on the WGS84 ellipsoid' if c['id'] in TRUE_FRAME else f'Earth radius {R_M:.1f} m'}); the square is {2 * H} m × {2 * H} m (half_m {H}"
         f"{'; ' + c['half_note'] if c.get('half_note') else ''}).",
         f"map: the origin in the atlas's map units (h3grid.to_map: Albers equal-area, standard parallels 11° and "
         f"21° N, centre 16° N 106° E), x growing east and y growing SOUTH (screen order, origin top-left), "
         f"{1000 / UNIT:g} m per unit (m_per_unit). Atlas grid north differs from true north (this file's +y) by "
         f"{c['conv']:.2f}° here (map up is turned {'clockwise' if c['conv'] > 0 else 'anticlockwise'} from true north).",
-        "Buildings: closed OSM ways tagged building=* (not building=no), outer outline only, first vertex not "
-        "repeated; multipolygon-relation buildings are left out. A building is kept only if every vertex lies in the "
+        "Buildings: closed OSM ways and relations tagged building=* (not building=no), first vertex not repeated (a "
+        "relation's courtyard is joined to the outline by a cut of no width, there and back). A building is kept only if every vertex lies in the "
         "square (stats.buildings_osm counts those with at least one vertex in it). Simplified with Douglas-Peucker at "
         "1 m; outlines left with under 3 vertices or under 1 m² are dropped.",
         f"Building rows are [h_dm, src, x0, y0, x1, y1, ...]: h_dm = height in decimetres, src = where it comes "
-        f"from: 1 = the OSM height tag in metres (a plain number); 2 = OSM building:levels × {LEVEL_M} m; 3 = no OSM "
+        f"from: 1 = the OSM height tag in metres (a plain number); 2 = OSM building:levels × {LEVEL_M} m ({FLAT_M} m in blocks of flats); 3 = no OSM "
         f"height or levels, so the GHS-BUILT-H R2023A average net building height of 2018 (JRC, CC BY 4.0) of the "
         f"100 m cell holding the outline's vertex mean, de-biased per 100 m cell via unmappedShare and footprint attachment; "
         f"0 = none of these (h_dm 0: draw at a uniform, labelled default; no height is guessed). stats counts each.",
         "Roads: highway=motorway|trunk (and their _link) → 0, primary(_link) → 1, secondary(_link) → 2, "
-        "tertiary(_link) → 3, residential|unclassified|living_street → 4, pedestrian → 5; service, track, footway, "
-        "path and cycleway are left out. Clipped to the square, simplified at 3 m.",
+        "tertiary(_link) → 3, residential|unclassified|living_street|road → 4, pedestrian → 5; service, track, footway, "
+        "path, cycleway and area=yes (a square's outline) are left out. Clipped to the square, simplified at "
+        f"{ROAD_EPS} m to the decimetre; the nodes ways share stay where they are.",
         "Water: areas tagged natural=water, waterway=riverbank, water=river or water=lake (closed ways and "
         "multipolygon relations, outer rings only, so islands inside a lake are not cut out), clipped to the square "
         "and simplified at 1 m; plus the sea, closed from OSM natural=coastline (sea on its right) along the square's "
@@ -883,20 +1494,32 @@ def rules(c, capped, k, n, cap_r, max_gz=MAX_GZ):
          f"{c['terrain']['n']} × {c['terrain']['n']} grid over the square (step {c['terrain']['step_m']} m), row by row "
          f"from the south-west, rounded to metres; below 0 (sea) → 0. Coarser than the city: a flat base, not relief."),
     ]
-    if capped:
-        r.append(f"Cap: {k} of {n} buildings (OSM and Microsoft together) kept, the nearest the origin (outline vertex "
-                 f"mean within {cap_r:.0f} m), so the file stays under {max_gz // 1000} kB gzipped and {MAX_BUILDINGS} "
-                 f"buildings.")
-    else:
-        r.append(f"No cap: all {n} buildings fit the budget ({max_gz // 1000} kB gzipped, {MAX_BUILDINGS} buildings).")
+    r.append(f"No cap: all {n} buildings fit the budget ({max_gz // 1000} kB gzipped, {budget(c)[1]} buildings).")
     r.append("buildings_ms: Microsoft Global ML Building Footprints (release 2026-02-03, CDLA Permissive 2.0; machine-detected from "
              "Bing imagery, so misses and false detections exist) that overlap no OSM building: neither the footprint's "
              "vertex mean lies inside an OSM outline nor an OSM outline's vertex mean inside the footprint. This fills "
              "places where OSM is thin. Same row format and simplification; src 4 = the footprint's own height "
-             "property in metres (when above 0), else 3 (GHSL cell) or 0 as for OSM buildings.")
+             "property in metres (when above 0), else 3 (GHSL cell) or 0 as for OSM buildings. Then, where neither has one, "
+             "Google Open Buildings v3 (CC BY 4.0, used here under its ODbL option) as the street tiles carry them "
+             "(data/game/streets.json). Stored as columns {h, s, n, x, y} (pipeline/build/game_city.py pack_rows).")
     r.append("land: closed natural=coastline rings wholly inside the square (islands), drawn as land over the water; "
              "base = 'sea' when the square has such rings and no coastline crosses its edge (an island scene: the "
              "ground is sea), else 'land'. reefs: natural=reef areas, outer rings, clipped, simplified at 1 m.")
+    if c.get("past"):
+        r.append(f"water_out: the same water and sea over the {EDGE_M} m of ground past the square's edge (in pieces, a side "
+                 "each, the sea closed along the outer edge); land_out: the islands there, drawn as land over them.")
+    if c.get("placed"):
+        r.append("Machine-detected outlines (Microsoft, Google) stand where Google's height raster and the streets place them: a "
+                 "500 m or 250 m block of one source that both show lying 5 m off or more is moved as a whole, unless OpenStreetMap's own houses there say otherwise; an outline still over a "
+                 "street's middle is cut back to the street's edge; one mostly on it steps aside to the free ground next to it, and is "
+                 "left out only where there is none. An outline of Microsoft's alone whose middle is on a carriageway, with nothing under it "
+                 "in the height raster, is left out too (100 m² at most, alone on the carriageway, where the raster sees the houses round it). A strip under 3 m wide on a pavement that only one source shows is left out. "
+                 "OpenStreetMap's are not touched.")
+    if c.get("reclaimed"):
+        r.append("land also holds reclaimed ground: where mapped streets and houses stand in water or sea in numbers, the "
+                 "water outline is older than the ground, and land is laid over it round them.")
+    if c.get("banked"):
+        r.append("land also holds a bank under each street that would lie in water (a causeway, a shore road).")
     if OCCUPIED.get(c["id"]):
         r.append(f"{c['island']}: Vietnam's sovereignty, under foreign occupation since {OCCUPIED[c['id']]} "
                  f"(occupied_since). occupier_built: the buildings and roads of this scene are {OCCUPIER_RULE}; the "
@@ -950,9 +1573,6 @@ def write_archive(scenes, world):
     data = tmp.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
     name = f"vnciv_game_{sha[:10]}.pmtiles"
-    for old in ARCHIVE_DIR.glob("vnciv_game_*.pmtiles"):
-        if old.name != name:
-            old.unlink()
     tmp.replace(ARCHIVE_DIR / name)
     return name, len(data), sha, where
 
@@ -964,15 +1584,15 @@ def manifest(scenes, arc, world, build_s):
     for m, txt in scenes:
         z, x, y, gz = where[m["id"]]
         lat, lon, H = m["origin"]["lat"], m["origin"]["lon"], m["half_m"]
-        dlat = H / R_M * 180 / math.pi
-        dlon = dlat / math.cos(math.radians(lat))
+        kx, ky = scene_scale(m["id"], lat)
+        dlon, dlat = H / kx, H / ky
         cities.append(dict(
             id=m["id"], name=m["name"], name_en=m["name_en"], kind=m["kind"], province=m["province"],
             state_abbr=m["state_abbr"], former=m["former"], lat=lat, lon=lon, half_m=H,
             bounds=[round(lon - dlon, 5), round(lat - dlat, 5), round(lon + dlon, 5), round(lat + dlat, 5)],
             map=dict(x=m["map"]["x"], y=m["map"]["y"]), tile=[z, x, y], bytes=len(txt.encode()), gz=gz,
             fallback=f"data/game/{m['id']}.json" if m["id"] in FALLBACK else None,
-            counts={k: len(m[k]) for k in ("buildings", "buildings_ms", "roads", "stations", "markets", "landmarks")},
+            counts={k: len(unpack_rows(m[k])) for k in ("buildings", "buildings_ms", "roads", "stations", "markets", "landmarks")},
             sources=m["sources"]))
     order = {"centre": 0, "island": 1, "seat": 2}
     cities.sort(key=lambda c: (order[c["kind"]], c["province"], c["name"]))
@@ -992,7 +1612,8 @@ def manifest(scenes, arc, world, build_s):
             "sizes": f"centre {SIZE['centre']['half_m'] * 2} m square, ≤ {SIZE['centre']['max_gz'] // 1000} kB gzipped "
                      f"(Đà Nẵng 5000 m, set in G0); seat {SIZE['seat']['half_m'] * 2} m, ≤ "
                      f"{SIZE['seat']['max_gz'] // 1000} kB; island {SIZE['island']['half_m'] * 2} m, ≤ "
-                     f"{SIZE['island']['max_gz'] // 1000} kB.",
+                     f"{SIZE['island']['max_gz'] // 1000} kB. Of their own: "
+                     + ", ".join(f"{k} {g // 1000} kB and {n} buildings" for k, (g, n) in OWN.items()) + ".",
             "bounds": "[west, south, east, north] degrees of the scene square (equirectangular about the origin).",
             "fallback": "hcm, hn and dn are also served as web/data/game/<id>.json with the site (the same content)."},
         "sources": sorted({s for c in cities for s in c["sources"]} | {"sapnhap_bando_official", "geonames"}),
@@ -1000,6 +1621,34 @@ def manifest(scenes, arc, world, build_s):
                    "bytes": sum(c["bytes"] for c in cities), "gz": sum(c["gz"] for c in cities)},
         "cities": cities,
     }
+
+
+def ids_path(sid, root=None):
+    """The OpenStreetMap ids and last-edit years of a scene's own houses, in their order (ids each as the step from the one before):
+    beside the scene and not in it, so that they cost the scene no house under its cap."""
+    return (root or OUT) / "ids" / f"{sid}.json"
+
+
+FAULTS = ROOT / "data" / "game-faults"
+
+
+def write_faults(sid, faults):
+    """What the build moved, cut and left out of a square's machine outlines, the streets its houses contradict and the water it
+    laid ground over (at: lon, lat): a list to look through, not served to anyone."""
+    FAULTS.mkdir(parents=True, exist_ok=True)
+    (FAULTS / f"{sid}.json").write_text(json.dumps(faults, separators=(",", ":")) + "\n")
+
+
+def write_ids(sid, ids, root=None):
+    p = ids_path(sid, root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(dict(sources=["h3_osm_vietnam"], **ids), separators=(",", ":")))
+
+
+def monument(tags):
+    """A historic outline: with no dry ground at all it stands on the ground all the same (shore_houses.py)."""
+    from .shore_houses import monument as m
+    return m(tags)
 
 
 def build(only=None):
@@ -1019,8 +1668,7 @@ def build(only=None):
     centres(cl)
     for c in cl:
         c["province"] = states[c["state_abbr"]]
-        c["ky"] = R_M * math.pi / 180
-        c["kx"] = c["ky"] * math.cos(math.radians(c["lat"]))
+        c["kx"], c["ky"] = scene_scale(c["id"], c["lat"])
         (x0, x1), (y0, y1) = to_map(np.array([c["lon"]] * 2), np.array([c["lat"], c["lat"] + 0.01]))
         c["conv"] = -math.degrees(math.atan2(x1 - x0, y0 - y1))  # > 0: map up is clockwise from true north
     terrain(cl)
@@ -1033,10 +1681,12 @@ def build(only=None):
     t1 = time.time()
     ms_footprints(land)
     print(f"    read the Microsoft footprints in {time.time() - t1:.0f} s")
-    scenes = []
+    scenes, ids = [], {}
     for c in cl:
         t1 = time.time()
         out = build_city(c, wonders, proj, islands if c["kind"] == "island" else ())
+        ids[out["id"]] = c.pop("ids")
+        write_faults(out["id"], c.pop("faults"))
         c.pop("raw", None); c.pop("ms", None)
         txt = json.dumps(out, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         scenes.append((out, txt))
@@ -1046,15 +1696,22 @@ def build(only=None):
               f"{st['ms_in_square'] - st['ms_overlap_osm']} new of {st['ms_in_square']}, roads {len(out['roads'])}, "
               f"stations {len(out['stations'])}, landmarks {len(out['landmarks'])}; {gz // 1024} kB gz; "
               f"{time.time() - t1:.1f} s")
+    stop_if_over(cl)
+    from .game_kept import add as keep  # (what may never be broken: last, it counts the finished rows)
+    for sid, n in keep([o for o, _ in scenes]).items():
+        print(f"    kept in {sid}: {n}")
+    scenes = [(o, json.dumps(o, ensure_ascii=False, separators=(",", ":"), allow_nan=False)) for o, _ in scenes]
     if only:
         d = ROOT / "data" / "interim" / "game"
         d.mkdir(parents=True, exist_ok=True)
         for out, txt in scenes:
             (d / f"{out['id']}.json").write_text(txt)
+            write_ids(out["id"], ids[out["id"]], d)
         print(f"    partial run: wrote {len(scenes)} scenes to {d.relative_to(ROOT)} (archive untouched)")
         return
     OUT.mkdir(parents=True, exist_ok=True)
     for out, txt in scenes:
+        write_ids(out["id"], ids[out["id"]])
         if out["id"] in FALLBACK:
             (OUT / f"{out['id']}.json").write_text(txt)
     arc = write_archive(scenes, WORLD)

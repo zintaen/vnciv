@@ -11,6 +11,7 @@
 // WebGL 2, a software renderer or one too slow for it (and with ?twofive=0), the figures are drawn from sprites baked
 // from the same models (tools/twofive_bake.py), else their old stickers.
 import { createStep } from "./step.js";
+import { touchOnly } from "../../core/touch.js";
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
 import { azimuthAt, unitsPerM, localOf, OBLIQUE } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
@@ -53,7 +54,8 @@ export function start(app) {
     loading = import("./layer.js").then((m) => {
       try { L = m.createLayer({ shadows: true, strong: !!step }); // (strong: the street is built in it too)
       } catch (e) { why = "WebGL failed"; console.info("twofive: sprites,", e.message); }
-      L?.canvas.addEventListener("webglcontextlost", () => { L = null; loading = null; ready = null; }); // (asked again next frame)
+      const mine = L;
+      L?.canvas.addEventListener("webglcontextlost", () => { if (L !== mine) return; /* (a released layer's own loss comes late: the next one stays) */ L = null; loading = null; ready = null; street?.close(false); app.requestDraw?.(); }); // (asked again next frame; the 3D street in it was a black picture: back to the map)
       L?.ready.then(() => app.requestDraw?.());
       app.requestDraw?.();
     }).catch((e) => { loading = null; console.warn("twofive: layer did not load", e); });
@@ -415,7 +417,7 @@ export function start(app) {
   let street = null, opening = false, over = 0, overT = 0, turnT = -1e9, turnAtEnd = false;
   const cam0 = app.cam;
   // ?seamless=1 (off by default until it is complete, docs/DECISIONS.md): one step past the last level instead (./step.js)
-  const step = new URLSearchParams(location.search).get("seamless") === "1" ? createStep() : null;
+  const step = new URLSearchParams(location.search).get("seamless") === "1" && !touchOnly() ? createStep() : null;
   const FAR = 600; // map units: 120 km
   // the nearest scene lends its session, wherever in the country the place is (game/farcity.js lays the city view round it)
   const inFar = () => { let id, min = FAR; for (const sc of S?.scenes.values() ?? []) { const d = Math.hypot((sc.box[0] + sc.box[2]) / 2 - cam0.x, (sc.box[1] + sc.box[3]) / 2 - cam0.y); if (d < min) { min = d; id = sc.id; } } return id; };
@@ -436,7 +438,7 @@ export function start(app) {
     if (step) { if (step.feed(at, f, end)) { stats.step = { x: sx, y: sy, n: (stats.step?.n || 0) + 1 }; app.seam?.go(sx, sy); } return; }
     if (at - turnT > 300) turnAtEnd = end;
     turnT = at;
-    if (street || opening || why || !L || !ready || !S || f <= 1.0001 || !end || !turnAtEnd) return;
+    if (street || opening || why || touchOnly() || !L || !ready || !S || f <= 1.0001 || !end || !turnAtEnd) return;
     const tn = performance.now();
     if (tn - overT > OVER_MS) over = 0;
     overT = tn; over += Math.log(f);
@@ -453,7 +455,7 @@ export function start(app) {
       stats.a1 = t === -1 ? "" : t;
       if (t !== -1) return;
       street = null; M.pause(false, "twofive-street"); release(); app.requestDraw?.(); // (the renderer carried the street scene's state: a fresh one next time)
-    } })).then((v) => { street = v; if (!v) { stats.a1 = "failed"; M.pause(false, "twofive-street"); } }).catch((e) => { console.warn("twofive: street view did not open", e); stats.a1 = "failed"; M.pause(false, "twofive-street"); })
+    } })).then((v) => { street = v; if (v && layer.renderer.getContext().isContextLost()) v.close(false); if (!v) { stats.a1 = "failed"; M.pause(false, "twofive-street"); } }).catch((e) => { console.warn("twofive: street view did not open", e); stats.a1 = "failed"; M.pause(false, "twofive-street"); })
       .finally(() => { opening = false; document.body.style.cursor = ""; });
   }
   for (const k of ["zoomBy", "zoomAt"]) {

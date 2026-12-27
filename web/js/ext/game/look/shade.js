@@ -177,7 +177,7 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
   try { saved = JSON.parse(store?.getItem(PROBE_KEY) || "null"); } catch { /* none */ }
   const guess = classify({ gpu, memory: nav.deviceMemory, cores: nav.hardwareConcurrency, phone });
   const st = { pref: readPref(pref), why: guess.why, probe: prev?.state().probe ?? (saved?.sig === sig ? saved.ms : null), auto: guess.sure ? guess.tier : prev?.state().auto ?? (saved?.sig === sig ? saved.tier : guess.tier) };
-  let mode = null, adapt = null, scale = 1, ao = true, n = 0, base = null, probing = null, last = 0, dead = false, due = null;
+  let mode = null, adapt = null, scale = 1, ao = true, n = 0, base = null, probing = null, last = 0, dead = false, due = null, dpr = globalThis.devicePixelRatio || 1;
   const tierOf = () => (st.pref === "auto" ? st.auto : (!explicitPref && st.pref === "real" && isSoftwareGpu(gpu) ? "clean" : st.pref));
   const P = phone ? 1 : 0, soft = isSoftwareGpu(gpu), modeOf = (t) => MODES[t === "clean" && soft ? "soft" : t];
   const gl = (() => { try { return R.getContext?.() || null; } catch { return null; } })();
@@ -232,6 +232,7 @@ export function attachLook(world, { phone = false, pref = "auto", explicit = tru
   // it put one black frame on the screen (tools/regress/checks/279_resize3d.py)
   world.draw = (focus) => {
     if (world.warming) { sync(); draw(focus); return; } // (behind the loading screen: no frame to judge)
+    if (dpr !== (globalThis.devicePixelRatio || 1)) { dpr = globalThis.devicePixelRatio || 1; due ??= resolution; } // (the window went to a screen of another density, or the page was zoomed)
     if (!scene.userData.flying) { const next = due; due = null; next?.(); } // (a new size is a pause of 80 ms: not in the middle of a flight)
     const t0 = performance.now();
     ++n;

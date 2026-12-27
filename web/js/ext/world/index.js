@@ -281,6 +281,10 @@ export async function install(app) {
   const frameOff = () => new Promise((ok) => (document.hidden ? setTimeout(ok) : requestAnimationFrame(() => setTimeout(ok))));
   const paced = (work) => { const p = turn.then(async () => { if (performance.now() - turnT0 > 8) { await frameOff(); turnT0 = performance.now(); } return work(); }); turn = p.catch(() => {}); return p; };
   let shoreN = 0; // the shore files and coasts read so far: a tile of footprints knows how many it was derived with
+  // a tile the network did not give: not asked for again at once (each asking hides the view's streets and houses, gate below:
+  // offline they stayed away, and the map was drawn anew without end), but when the connection is back
+  const failed = new Map(); // "x/y" → when
+  globalThis.addEventListener?.("online", () => { if (!failed.size) return; failed.clear(); ver++; app.requestDraw?.(); });
   let bldDrawn = 0; // (regress 250_zoom2d)
   function bldOf(b) {
     if (had) return [];
@@ -289,7 +293,9 @@ export async function install(app) {
     const U = FP.TILE_UNITS, out = [];
     for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) {
       const k = `${x}/${y}`;
-      const had0 = bldTiles.get(k), known = bldTiles.has(k); bldTiles.delete(k); bldTiles.set(k, had0 ?? null); // (most recent last)
+      const had0 = bldTiles.get(k), known = bldTiles.has(k);
+      if (!known && performance.now() - failed.get(k) < 10000) continue; // (what is there shows without it)
+      bldTiles.delete(k); bldTiles.set(k, had0 ?? null); // (most recent last)
       if (had0) out.push(had0);
       if (known && (!had0 || had0.v === shoreN)) continue;
       if (had0) had0.v = shoreN; // (new shores since: derived once more, this one drawn till then)
@@ -301,7 +307,7 @@ export async function install(app) {
         if (e && app.cam.scale > 18) await paced(() => { bandMs = 0; if (!gone()) bandsOf(e, upNow); });
         if (e && !gone()) { e.v = v; bldTiles.set(k, e); ver++; app.requestDraw?.(); }
       },
-        () => { bldTiles.delete(k); app.requestDraw?.(); });
+        () => { if (!ac.signal.aborted) failed.set(k, performance.now()); bldTiles.delete(k); app.requestDraw?.(); });
     }
     return out;
   }

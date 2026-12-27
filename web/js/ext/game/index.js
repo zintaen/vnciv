@@ -11,6 +11,7 @@ import { setAreaWorker, setDetailWorker } from "./detail/spawn.js";
 import { setPlanWorker } from "./planworker.js";
 import { setCountryWorker } from "./stream.js";
 import { ONLINE, apiHost } from "./online.js";
+import { touchOnly } from "../../core/touch.js";
 
 // the shared traffic sim runs in a module worker (an entry module starts it: tools/build.py gives entries worker URLs)
 setSimWorker(() => new Worker(new URL("../../core/simworker.js", import.meta.url), { type: "module" }));
@@ -28,12 +29,15 @@ const CSS = `
 
 export function install(app) {
   let mode = null, counts = null, dots = [], loadingMode = null;
+  const no = () => touchOnly() && (app.ui?.toast?.(t("The 3D mode is for computers: it needs a keyboard and a mouse. The map works here as before.")), true);
   function open(opts) {
+    if (no()) return Promise.resolve();
     loadingMode ||= import("./mode.js").then((m) => (mode = m));
     return loadingMode.then((m) => m.open(app, { counts, ...opts })).catch((err) => { loadingMode = null; console.error("game: the mode did not load", err); });
   }
   app.ui?.addTopButton?.({ id: "btn-game", menu: true, section: "map", icon: "🎮", label: t("Role-play (game)"),
     title: ONLINE ? t("Nhập vai: walk a 3D city built from open data, meet other explorers (Esc leaves)") : t("Nhập vai: walk a 3D city built from open data (Esc leaves)"), onClick: () => {
+      if (no()) return;
       const c = app.twofive?.street?.id;
       app.twofive?.closeStreet?.(false);
       if (typeof location !== "undefined" && !/[?&](?:embed|overlay)=1\b/.test(location.search)) {

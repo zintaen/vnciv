@@ -25,8 +25,8 @@ export function install(app) {
   const model = createModel(app.w, app);
   const on = Object.fromEntries(TOGGLES.map((t) => [t.id, t.def]));
   // the roads' and rails' mapped lines (150 kB): fetched when the zoom first shows a road
-  let lines = null;
-  const wantLines = () => { lines ??= loadRoads(app).then((d) => { if (!d?.lines) { lines = null; return; } model.setData("infrastructure", d); app.requestDraw(); }, () => { lines = null; }); };
+  let lines = null; const again = () => setTimeout(() => { lines = null; }, 30000); // (offline: asked again in a while, not in every frame)
+  const wantLines = () => { lines ??= loadRoads(app).then((d) => { if (!d?.lines) { again(); return; } model.setData("infrastructure", d); app.requestDraw(); }, again); };
   const layers = makeLayers(model, on, { tips, app, wantLines });
   for (const l of layers) app.registerStaticLayer(l);
   // Place names; the archipelago names and the slogan stay on even when the switch is off.

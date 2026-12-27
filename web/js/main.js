@@ -603,7 +603,8 @@ async function main() {
     return `${tierOf(s)}|${Rpx > LATTICE_RPX ? 1 : 0}|${staticLayers.filter((l) => !(Rpx < l.minRpx) && !(Rpx >= l.maxRpx)).map((l) => l.id).join()}`;
   };
   function draw(moving) {
-    const t0 = performance.now(), at = `${cam.x},${cam.y}`;
+    const t0 = performance.now(), at = `${cam.x},${cam.y}`, cw = Math.round(cam.w * dpr), ch = Math.round(cam.h * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     if (at !== movedKey) { movedKey = at; movedAt = t0; }
     const v = cam.view();
     const c = cache.vp;
@@ -898,9 +899,7 @@ async function main() {
     // city or province under the bottom sheet or the panel: if it was on screen before, bring it back into view.
     const sel = cw !== cam.w && userMoved && cam.scale > 0 ? selectionPoint() : null;
     const selShown = sel && (([sx, sy]) => sx >= 0 && sx <= cam.w && sy >= 0 && sy <= cam.h)(cam.toScreen(sel[0], sel[1]));
-    canvas.width = Math.round(cw * dpr);
-    canvas.height = Math.round(ch * dpr);
-    cam.resize(cw, ch);
+    cam.resize(cw, ch); // (the canvas takes its size in draw(): a new size empties it, and under the 3D street nothing is drawn, so the way back up faded over a black map)
     // Keep refitting until the user has moved the map (the first layout may be tiny or hidden).
     if (!userMoved || !(cam.scale > 0)) home();
     else {

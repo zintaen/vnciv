@@ -45,7 +45,7 @@ import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
 import { setWind } from "./world/cloth.js";
 import { registered } from "./registry.js";
-import { isSoftwareGpu, rendererName } from "./look/tier.js";
+import { due, isSoftwareGpu, rendererName } from "./look/tier.js";
 import { mapillaryCreditHtml } from "./world/mapillary.js";
 import { createDrs } from "./drs.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
@@ -806,7 +806,7 @@ class Session {
     this.raf = 0;
     if (S !== this || !(this.world || this.pv)) return;
     let workMs = 0;
-    if (ts - this.last >= this.frameMs - 2) {
+    if (ts - this.last >= due(this.frameMs)) {
       const gap = this._rafPrevTs ? ts - this._rafPrevTs : 0;
       const dt = Math.min(0.1, (ts - (this.last || ts)) / 1000);
       this.last = ts;

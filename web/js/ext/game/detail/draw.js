@@ -872,7 +872,7 @@ export function createDetail(o) {
   /** Those within R of scene point (x, y): [[x, y, r]] in scene metres (rooted: only what nothing but a hard blow moves; or a filter of owners). */
   function posts(x, y, R, rooted = false) {
     const f = F(), [X, Y] = f.toM(x, y), out = [];
-    for (const e of at(X, Y, R)) for (const [u, v, r] of held(e).near(X - e.ox, Y - e.oy, R, typeof rooted === "function" ? rooted : rooted ? (k) => k === "rooted" || k === "heads" /* (traffic lights' posts: physics had none there, a ball flew through) */ : undefined)) out.push([...f.toL(u + e.ox, v + e.oy), r]);
+    for (const e of at(X, Y, R)) for (const [u, v, r] of held(e).near(X - e.ox, Y - e.oy, R, typeof rooted === "function" ? rooted : rooted ? (k) => k === "rooted" || k === "heads" || k === "signs" /* (the posts of traffic lights and signs: physics had none there, a ball flew through) */ : undefined)) out.push([...f.toL(u + e.ox, v + e.oy), r]);
     return out;
   }
   /** What a push moves or a hard blow fells within R of scene point (x, y), as physics/around.js takes it: [{key, cls, x, y, r, name}]. */

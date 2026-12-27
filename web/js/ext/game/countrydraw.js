@@ -189,7 +189,7 @@ export function createLifeDraw(o) {
   function feetOf(model, id) {
     if (feet.has(model)) return feet.get(model); const c = classOf(id), g = ready.has(model) && getAsset(model)?.geometry; if (!g) return []; let out = [];
     if (c === "trunk") {
-      const w = g.attributes.wind; out = trunksOf(g.attributes.position, g.index, (i) => !w || w.getY(i) < 0.01).map(([x, z, r]) => [x, z, Math.max(0.08, r)]); if (!out.length && id.startsWith("flora.tree.")) out = [[0, 0, 0.25]]; // (wood: assets.js raise)
+      const w = g.attributes.wind; out = trunksOf(g.attributes.position, g.index, (i) => !w || w.getY(i) < 0.01).map(([x, z, r]) => [x, z, Math.max(0.08, r)]).reduce((L, d) => (L.some((q) => Math.hypot(q[0] - d[0], q[1] - d[1]) < q[2] + d[2]) || L.push(d), L), []); /* (culms of one clump of bamboo that grow into one another are one: two posts in each other, at Đồng Xoài) */ if (!out.length && id.startsWith("flora.tree.")) out = [[0, 0, 0.25]]; // (wood: assets.js raise)
     } else if (["animal", "thing", "landmark", "vehicle", "vessel", "building"].includes(c)) { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; out = bodyDiscs((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, 0, b.max.z - b.min.z, b.max.x - b.min.x); }
     feet.set(model, out); return out;
   }

@@ -50,7 +50,7 @@ export async function openStreet(app, { layer, sc, x, y, onState, pitch0 = START
   const W0 = () => [el.clientWidth || innerWidth, el.clientHeight || innerHeight];
   const fit = () => { const [w, h] = W0(); world.resize(w, h); };
   fit();
-  const ro = new ResizeObserver(fit); ro.observe(el);
+  const ro = new ResizeObserver(() => { if (closed) return; fit(); pose(); world.draw(S.dist); }); ro.observe(el); // (a new size empties the canvas, and this comes after the frame's own draw: drawn again at once, or pulling at the window's edge flashes)
   // --- the clock and the weather of the map (its time, incl. a fixed hour for screenshots) -----------------------------
   const now = () => app.daynight?.now?.() ?? Date.now();
   const setDay = () => { world.setDay(vnHour(now()), now()); world.renderer.setClearColor(world.scene.background); };

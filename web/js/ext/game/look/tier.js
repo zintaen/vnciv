@@ -66,6 +66,11 @@ export function median(a) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+/** A frame may be drawn this long (ms) after the last. At 30 a second up to 7 ms early: a 75 or 100 Hz screen has no picture nearer 33 ms than
+ *  27 and 30, and waiting for the next made it 40, which the picture's quality (Adapt below) took for a slow computer: standing still, it
+ *  fell a level every 5 s and climbed back on the move. */
+export const due = (frameMs) => frameMs - (frameMs > 30 ? 7 : 2);
+
 // the quality ladder, best first: resolution goes first, then the ambient occlusion, then the tier
 const LADDER = {
   real: [{ scale: 1, ao: true }, { scale: 0.85, ao: true }, { scale: 0.72, ao: true }, { scale: 0.72, ao: false }],

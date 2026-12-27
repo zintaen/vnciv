@@ -301,7 +301,7 @@ export function createBuilt({ changed, sea = null }) {
         p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
         g.fillStyle = p; g.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(cv, 0, 0);
+        ctx.drawImage(cv, 0, 0); cv.width = 0; // (a view's size: given back now, a phone's browser counts them till it cleans up)
       } else ctx.drawImage(m.cv, x0 * S, y0 * S, nx * S, ny * S);
       ctx.restore();
     },
@@ -329,6 +329,7 @@ export function createBuilt({ changed, sea = null }) {
           if (name === "town" && real) { g.globalCompositeOperation = "destination-out"; real(g); }
           ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= tex; ctx.drawImage(cv, 0, 0); ctx.restore();
         }
+        cv.width = 0;
       }
       for (const pic of snowSeason(clockNow()) ? ["shade", "snow"] : ["shade"]) for (const [e, x0, y0, S, r] of P) if (e[pic]) { const w = e[pic].width; if (r) ctx.drawImage(e[pic], r[0] * w, r[1] * w, r[2] * w, r[2] * w, x0, y0, S, S); else ctx.drawImage(e[pic], x0, y0, S, S); }
       ctx.restore();

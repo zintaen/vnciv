@@ -8,7 +8,7 @@
 // the map). A calm hex is one where nothing else is drawn over the trees in the cache: forest on flat or hilly
 // ground (no mountains next to it), away from province borders, rivers, roads, rail, city tiles, resource icons
 // and other map layers. Zoom-gated (hexes ≥ 22 css px), capped in count, culled to the view.
-// Houses (villages, stilt houses and suburbs) are found the same way: smoke rises from them at cooking time (05:00–07:00 and
+// Houses (villages and stilt houses) are found the same way: smoke rises from them at cooking time (05:00–07:00 and
 // 16:30–19:00 Vietnam time) and their windows glow while the sun is down (with the Day–night shading on). Both are
 // illustrative: no data on real smoke or lights.
 import { hash01 } from "../../hex.js";
@@ -21,7 +21,7 @@ import { mapToLonLat, sunState, elevationAt } from "../daynight/sun.js";
 export const SWAY_MIN_RPX = 22;
 const MAX_STAMPS = 1400;
 const MAX_HOUSES = 220;
-const KIND = { tree: 1, clump: 1, palm: 1, hill: 2, village: 3, stilt: 3, suburbBuild: 4 };
+const KIND = { tree: 1, clump: 1, palm: 1, hill: 2, village: 3, stilt: 3 };
 
 export function createSway(app) {
   const w = app.w, grid = w.grid, R = grid.R, raw = w.raw, n = grid.size;
@@ -48,17 +48,12 @@ export function createSway(app) {
       sb[ns] = y + dh * 0.82; // the base line (tree / clump boxes put the anchor ~82–86% down)
       sp[ns] = hash01(Math.round(x * 7 + y * 13), 9) * 6.283;
       ns++;
-    } else if (recording === "houses" && (kind === 3 || kind === 4) && nh < MAX_HOUSES * 3) {
-      // a village or a stilt house: one kitchen fire near the roof ridge; a suburb hex: three houses picked inside the sprite
-      const spots = kind === 3 ? 1 : 3;
-      for (let j = 0; j < spots && nh < MAX_HOUSES * 3; j++) {
-        const u = kind === 3 ? 0.6 : 0.2 + hash01(Math.round(x * 3) + j, 31) * 0.6;
-        const v = kind === 3 ? 0.42 : 0.3 + hash01(Math.round(y * 3) + j, 32) * 0.5;
-        hx[nh] = x + dw * u; hy[nh] = y + dh * v; hk[nh] = kind === 3 ? dh : dh * 0.25;
-        hp[nh] = hash01(Math.round(x + y) + j, 33);
-        hs[nh] = kind === 3 || j === 0 ? 1 : 0;
-        nh++;
-      }
+    } else if (recording === "houses" && kind === 3 && nh < MAX_HOUSES * 3) {
+      // a village or a stilt house: one kitchen fire near the roof ridge
+      hx[nh] = x + dw * 0.6; hy[nh] = y + dh * 0.42; hk[nh] = dh;
+      hp[nh] = hash01(Math.round(x + y), 33);
+      hs[nh] = 1;
+      nh++;
     }
   };
 
@@ -209,7 +204,7 @@ export function createSway(app) {
     const px = 1 / cam.scale;
     ctx.globalCompositeOperation = "lighter";
     for (let k = 0; k < nh; k++) {
-      const r = Math.min(24 * px, Math.max(3 * px, hk[k] * 0.16)); // (a window's glow, not a blot over a suburb block)
+      const r = Math.min(24 * px, Math.max(3 * px, hk[k] * 0.16)); // (a window's glow, not a blot)
       ctx.globalAlpha = amount * (0.55 + 0.45 * hp[k]);
       ctx.drawImage(glow, hx[k] - r, hy[k] + hk[k] * 0.25 - r, 2 * r, 2 * r);
     }
@@ -227,6 +222,6 @@ export function createSway(app) {
     collect, setMonth, sunAt,
     get stamps() { return ns; }, get houses() { return nh; },
     drawTrees, drawSmoke, drawLights,
-    reset() { key = ""; },
+    reset() { key = ""; }, clear() { key = ""; ns = nh = 0; },
   };
 }

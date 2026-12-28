@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { configure, listCities, loadCity, archiveUrl, nearestCity, loadTravel } from "./cities.js";
+import { configure, listCities, loadCity, archiveUrl, nearestCity, loadTravel, unpackRows } from "./cities.js";
 
 const WEB = fileURLToPath(new URL("../../../", import.meta.url));
 const BASE = "http://127.0.0.1:8765/";
@@ -21,6 +21,10 @@ function fakeFetch({ ranges = true, missing = new Set() } = {}) {
   };
 }
 const setup = (o = {}, host = "127.0.0.1", search = "") => { log.length = 0; configure({ fetch: fakeFetch(o), base: BASE, host, search }); };
+
+// a scene file's footprints as columns (game_city.py pack_rows) and as rows
+assert.deepEqual(unpackRows({ h: [30, 90], s: [3, 0], n: [3, 3], x: [1, 5, -5, 10, 4, 0], y: [2, 0, 6, 10, 0, -4] }), [[30, 3, 1, 2, 6, 2, 1, 8], [90, 0, 11, 18, 15, 18, 15, 14]]);
+assert.deepEqual(unpackRows([[1, 2]]), [[1, 2]]);
 
 setup();
 const man = await listCities();
@@ -78,11 +82,13 @@ if (existsSync(WEB + man.archive.dev_url)) {
     sizes.push(c.gz);
   }
   // the archive copy of a fallback city equals the JSON file served with the site
-  const a = await loadCity("dn"), j = JSON.parse(readFileSync(WEB + "data/game/dn.json", "utf8"));
-  const { services, ...rest } = a;
-  assert.deepEqual(rest, j);
-  assert.match(services.police[0][2], /Công an/); // (data/game/services.json: the real sites, social/hubs3d.js)
+  // (the file goes through the loader too: it unpacks the columns and marks the rows, so the raw file is not what it gives.
+  // Compared as text first: assert's own diff of two scenes of 60,000 rows ran node out of memory)
+  const a = await loadCity("dn");
+  assert.match(a.services.police[0][2], /Công an/); // (data/game/services.json: the real sites, social/hubs3d.js)
   assert.ok(!log.some((l) => l.startsWith("data/game/") && l.endsWith(".json") && !/manifest|services/.test(l)), "all from the archive");
+  const j = await loadCity("dn", { prefer: "json" }), marks = (d) => JSON.stringify([d, [...d.buildings, ...d.buildings_ms].map((r) => [!!r.posts, !!r.gone])]);
+  assert.ok(marks(a) === marks(j), "data/game/dn.json and the archive's dn differ");
   console.log(`cities.test: ${man.cities.length} scenes read from ${man.archive.file}, ${sizes.reduce((s, v) => s + v, 0)} bytes`);
 } else console.log("cities.test: no local archive (web/dev/game); archive reads skipped");
 console.log("cities.test: ok");

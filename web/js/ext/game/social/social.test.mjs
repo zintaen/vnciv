@@ -8,9 +8,9 @@ import {
   MELEE_MOVES, BATON_MOVE, GETUP_MS, createVitals, canMelee, startMelee, applyDamage, reviveAtHospital, healAtStall,
   stepVitals, createRagdollBody, stepRagdollSlide,
 } from "./combat.js";
-import { createWantedState, addOffense, stepWanted, desiredResponderPlan } from "./wanted.js";
+import { breach } from "./reminders.js";
 import { createReputationState, recordSocialAction, reputationTier } from "./reputation.js";
-import { evaluateNpcDecision, attemptVehicleHijack, detectAiTrafficFenderBenders } from "./brain.js";
+import { evaluateNpcDecision, detectAiTrafficFenderBenders } from "./brain.js";
 import {
   PROMOTE_R, DEMOTE_R, MAX_ACTIVE_NPCS, createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, registerEjectedDriver,
 } from "./bubble.js";
@@ -107,36 +107,10 @@ test("NPC Utility AI splits reactions by personality: timid flees, curious gawks
   assert.equal(evaluateNpcDecision(curiousBystander, { stimuli: bus.queryNear(10, 0, 55, 1200), now: 1200 }).action, "flee");
 });
 
-test("universal vehicle hijacking covers empty, too-fast, terrified-flee, angry-chaser, and AI traffic fender-benders", () => {
+test("two of the traffic's vehicles that touch stop and argue", () => {
   const bus = createStimulusBus();
-  const player = { id: "p1", x: 0, y: 0 };
-
-  const parkedCar = { id: "v0", x: 1, y: 0, controller: "empty", locked: true, drive: { v: 0, h: 0 }, health: { stage: 0 } };
-  const rEmpty = attemptVehicleHijack(player, parkedCar, null, bus, 100);
-  assert.equal(rEmpty.ok, true);
-  assert.equal(rEmpty.alarm, true);
-  assert.equal(parkedCar.controller, "player");
-
-  const fastBike = { id: "v1", x: 2, y: 0, controller: "ai", drive: { v: 9.0, h: 0 }, health: { stage: 0 } };
   const driver1 = { id: "d1", x: 2, y: 0, profile: { region: "north", traits: { bravery: 0.2, temper: 0.2 } } };
-  assert.equal(attemptVehicleHijack(player, fastBike, driver1, bus, 200).reason, "too_fast");
-
-  const slowBike = { id: "v2", x: 2, y: 0, controller: "ai", drive: { v: 1.5, h: 0 }, health: { stage: 0 } };
   const angryDriver = { id: "d2", x: 2, y: 0, profile: { region: "south", traits: { bravery: 0.85, temper: 0.9 } } };
-  const rJack = attemptVehicleHijack(player, slowBike, angryDriver, bus, 300);
-  assert.equal(rJack.ok, true);
-  assert.equal(rJack.hijacked, true);
-  assert.equal(rJack.npcReaction, "chase_carjacker");
-  assert.ok(rJack.chatter.length > 0);
-
-  // Spooked timid driver floors gas before hijack succeeds
-  const spookedCar = { id: "v3", x: 4, y: 0, controller: "ai", drive: { v: 1.0, h: 0 }, health: { stage: 0 } };
-  const timidDriver = { id: "d3", x: 4, y: 0, profile: { region: "central", traits: { bravery: 0.15, temper: 0.2 } } };
-  bus.emit({ type: STIMULI.FIRE_WARNING, x: 6, y: 0, actorId: "p1", severity: 1 }, 350);
-  const rFlee = attemptVehicleHijack(player, spookedCar, timidDriver, bus, 360);
-  assert.equal(rFlee.reason, "fled_gas");
-  assert.ok(spookedCar.drive.v >= 6.5);
-
   // AI-AI fender bender
   const va = { id: "a", x: 10, y: 0, r: 1.5, controller: "ai", driverId: "d1", drive: { v: 6 }, arguingUntil: 0 };
   const vb = { id: "b", x: 11, y: 0, r: 1.5, controller: "ai", driverId: "d2", drive: { v: 0 }, arguingUntil: 0 };
@@ -144,39 +118,6 @@ test("universal vehicle hijacking covers empty, too-fast, terrified-flee, angry-
   const benders = detectAiTrafficFenderBenders([va, vb], nmap, bus, 500);
   assert.equal(benders.length, 1);
   assert.equal(va.drive.v, 0);
-});
-
-test("wanted 1-4 star progression, alley evasion, and comedic 'uống nước chè' bust", () => {
-  const w = createWantedState();
-  addOffense(w, "ASSAULT_PED", 1000, { x: 0, y: 0 });
-  assert.equal(w.stars, 1);
-  assert.equal(desiredResponderPlan(w.stars).foot, 2);
-
-  addOffense(w, "CARJACK", 2000, { x: 0, y: 0 });
-  assert.equal(w.stars, 2);
-  addOffense(w, "VEHICLE_EXPLOSION", 3000, { x: 0, y: 0 });
-  assert.ok(w.stars >= 3);
-
-  // Cornered near officer -> busted with humorous message
-  const officer = { id: "off1", x: 1.0, y: 0, state: "ok" };
-  let busted = null;
-  for (let i = 0; i < 25; i++) {
-    const ev = stepWanted(w, { playerPos: { x: 0, y: 0 }, playerSpeed: 0, officers: [officer], stationPos: { x: 50, y: 50 }, dt: 0.1, now: 3100 + i * 100 });
-    if (ev.find((e) => e.type === "busted")) busted = ev[0];
-  }
-  assert.equal(busted?.type, "busted");
-  assert.match(busted.text, /nước chè/);
-  assert.equal(w.stars, 0);
-
-  // Escaping in alley fades 1-star heat cleanly
-  addOffense(w, "ASSAULT_PED", 10000, { x: 0, y: 0 });
-  let escaped = false;
-  for (let i = 0; i < 40; i++) {
-    const ev = stepWanted(w, { playerPos: { x: 0, y: 0 }, inAlley: true, officers: [], dt: 0.5, now: 10500 + i * 500 });
-    if (ev.some((e) => e.type === "escaped")) escaped = true;
-  }
-  assert.equal(escaped, true);
-  assert.equal(w.stars, 0);
 });
 
 test("40m living bubble promotes capped NPCs, protects fighters from demotion, and runs end-to-end simulation step", () => {
@@ -206,7 +147,7 @@ test("40m living bubble promotes capped NPCs, protects fighters from demotion, a
   const meleeRes = triggerPlayerMelee(world, player, 1500);
   assert.equal(meleeRes.struck, true);
   assert.ok(meleeRes.hits.length >= 1);
-  assert.ok(world.wanted.stars >= 1);
+  assert.equal(world.reminders.calling, false, "a quarrel is no matter of the traffic law");
 
   // Verify hurt NPC is protected from demotion even past DEMOTE_R
   player.x = DEMOTE_R + 20;
@@ -220,7 +161,7 @@ test("40m living bubble promotes capped NPCs, protects fighters from demotion, a
   assert.ok(Array.isArray(ev));
 });
 
-test("audit fixes: empty-air whiff triggers 0 stars, witness cooldown caps heat, vehicle bumps peds, wall collision & police dispatch work", () => {
+test("audit fixes: an empty-air whiff is no crime, a vehicle bumps people once and is reminded, walls stop runners", () => {
   const world = createSocialWorld({ region: "south" });
   const player = { id: "me", x: 0, y: 0, yaw: 0, speed: 0, vitals: createVitals() };
   const rail = Array.from({ length: 10 }, (_, i) => ({
@@ -232,38 +173,27 @@ test("audit fixes: empty-air whiff triggers 0 stars, witness cooldown caps heat,
     n.profile.traits.lawfulness = 0.95;
   }
 
-  // 1. Whiffed punch in empty air -> 0 crime stimuli, 0 wanted stars
+  // 1. A whiffed punch in empty air: no crime stimulus
   const whiff = triggerPlayerMelee(world, player, 1200);
   assert.equal(whiff.struck, true);
   assert.equal(whiff.hits.length, 0);
   assert.equal(world.bus.queryNear(0, 0, 50, 1200).length, 0, "empty-air punch emits no crime stimulus");
   stepSocialWorld(world, player, 0.05, 1250);
-  assert.equal(world.wanted.stars, 0, "empty-air punch causes 0 wanted stars");
 
-  // 2. Real hit witnessed by 10 lawful NPCs -> only 1 witness heat bump (+15) -> stays 1 star (40 heat < 60)
+  // 2. A real hit
   const victim = world.npcs.get("w_0");
   victim.x = 0.1;
   victim.y = 1.2;
   const hit = triggerPlayerMelee(world, player, 2000);
   assert.equal(hit.hits.length, 1);
   stepSocialWorld(world, player, 0.05, 2050);
-  assert.equal(world.wanted.stars, 1, "witness report cooldown prevents multi-star escalation from one hit");
-
-  // 3. Dispatched officers replace missing cops & knocked-down officer cannot bust player
-  const officerCount = [...world.npcs.values()].filter((n) => n.profile.isOfficer).length;
-  assert.ok(officerCount >= 2, `dynamic responder dispatch assigned ${officerCount} officers`);
-  const off = [...world.npcs.values()].find((n) => n.profile.isOfficer);
-  off.x = 0.5;
-  off.y = 0.5;
-  off.vitals.state = "knockdown";
-  const evKoOff = stepWanted(world.wanted, { playerPos: player, playerSpeed: 0, officers: [off], dt: 3.0, now: 2500 });
-  assert.equal(evKoOff.some((e) => e.type === "busted"), false, "knocked-down officer cannot bust player");
 
   // 4. Calm routine NPC & AI vehicle positions continuously sync in syncBubble
   const w9 = world.npcs.get("w_9");
   w9.vitals.state = "ok";
   w9.intent = { action: "routine", score: 0.35 };
   w9.dispatchedOfficer = false;
+  w9.x = 12.2; w9.y = 14.5;
   syncBubble(world, player, [{ id: "w_9", x: 12.5, y: 14.5, yaw: 1.1 }], [{ id: "ai_1", kind: "underbone", x: 3, y: 4, h: 0.5, v: 5, controller: "ai" }], 2600);
   assert.equal(w9.x, 12.5);
   assert.equal(world.vehicles.get("ai_1").kind, "underbone");
@@ -283,6 +213,7 @@ test("audit fixes: empty-air whiff triggers 0 stars, witness cooldown caps heat,
   const evCar2 = stepSocialWorld(world, player, 0.05, 3100);
   assert.equal(evCar1.filter((e) => e.type === "ped_struck" && e.npcId === "w_1").length, 1);
   assert.equal(evCar2.filter((e) => e.type === "ped_struck" && e.npcId === "w_1").length, 0, "900ms vehicle impact cooldown");
+  assert.equal(evCar1.filter((e) => e.type === "breach" && e.rule === "ped_yield").length, 1, "the driver is reminded");
 
   // 6. NPC fleeing / chasing obeys wall hit(x,y) and sets Three.js m.yaw orientation (atan2(dy,dx)+PI/2)
   const w6 = createSocialWorld({ region: "north" });
@@ -357,16 +288,12 @@ test("PR 0 behavior & combat upgrades: getup phase, windup telegraph/cancel, uni
   const civ = wCop.npcs.get("civ_0");
   civ.char = "worker";
   civ.profile.isOfficer = false;
-  addOffense(wCop.wanted, "ASSAULT_PED", 1100, { x: 0, y: 0 });
+  for (let i = 0; i < 3; i++) breach(wCop.reminders, ["speed", "signal", "one_way"][i], 1100 + i);
   stepSocialWorld(wCop, p2, 0.05, 1150);
   assert.equal(civ.char, "worker", "civilian worker char is never mutated into a cop");
   assert.equal(civ.profile.isOfficer, false);
   const cops = [...wCop.npcs.values()].filter((n) => n.dispatchedOfficer);
-  assert.ok(cops.length >= 2, "dispatches dedicated dynamic officers");
-  for (const c of cops) {
-    assert.equal(c.dynamic, true);
-    assert.ok(c.char === "police" || c.char === "guard" || c.char === "csgt", `expected uniformed char, got ${c.char}`);
-  }
+  assert.equal(cops.length, 0, "no officer appears out of nothing: they come on their motorbike (pursuit.test.mjs)");
 
   // 4. registerEjectedDriver spawns dynamic knocked-down NPC
   const ej = registerEjectedDriver(wCop, { id: "ej_1", x: 4, y: 5, yaw: 0.3, char: "rider", hat: "hat_helmet", now: 1200 });
@@ -382,14 +309,6 @@ test("PR 0 behavior & combat upgrades: getup phase, windup telegraph/cancel, uni
   }, { stimuli: bus.queryNear(10, 0, 20, 5000), now: 5000 });
   assert.equal(civDec.action, "dodge_horn");
 
-  // 6. stepWanted with playerAttacking pauses arrestHoldS and emits arrest_warning at 0.6s
-  const ws = createWantedState();
-  addOffense(ws, "ASSAULT_PED", 100, { x: 0, y: 0 });
-  const nearOff = [{ x: 1.0, y: 0, vitals: { state: "ok" } }];
-  stepWanted(ws, { playerPos: { x: 0, y: 0 }, playerSpeed: 0, playerAttacking: true, officers: nearOff, dt: 1.0, now: 200 });
-  assert.equal(ws.arrestHoldS, 0, "arrest hold does not advance while actively punching");
-  const evWarn = stepWanted(ws, { playerPos: { x: 0, y: 0 }, playerSpeed: 0, playerAttacking: false, officers: nearOff, dt: 0.7, now: 900 });
-  assert.ok(evWarn.some((e) => e.type === "arrest_warning"), "emits arrest_warning at 0.6s hold");
 });
 
 test("Wave 2: reputation tiers, morning exercise, rain shelter steering, and friendly chatter", () => {
@@ -398,7 +317,7 @@ test("Wave 2: reputation tiers, morning exercise, rain shelter steering, and fri
   for (let i = 0; i < 4; i++) recordSocialAction(rep, "eat_stall", 100 + i);
   assert.equal(reputationTier(rep.score), "friendly");
   assert.equal(rep.goodActions, 4);
-  for (let i = 0; i < 3; i++) recordSocialAction(rep, "carjack", 200 + i);
+  for (let i = 0; i < 5; i++) recordSocialAction(rep, "assault", 200 + i);
   assert.equal(reputationTier(rep.score), "troublemaker");
 
   // Morning exercise at 6:30 for calm seniors/friendly NPCs
@@ -422,20 +341,17 @@ test("Wave 2: reputation tiers, morning exercise, rain shelter steering, and fri
   stepSocialWorld(wRain, player, 0.25, 2000, { hour: 14, weather: { rain: 0.9 }, shelters: [{ x: 10, y: 0, r: 2.5 }] });
   assert.equal(np.intent.action, "shelter_rain");
   assert.ok(np.x > 2.2, "pedestrian moves toward shelter awning in heavy rain");
-  for (const k of ["eat_stall", "rain_shelter", "friendly_ride", "clinic_heal", "station_apology", "morning_exercise"]) {
+  for (const k of ["eat_stall", "rain_shelter", "friendly_ride", "clinic_heal", "police_stop", "police_remind", "morning_exercise"]) {
     assert.ok(pickChatter(k, { region: "central" }, 2).length > 5, `chatter key ${k} present`);
   }
 });
 
-test("B5 hospital revival clears wanted stars & pursuit; enclosed car blocks direct punches and triggers door-yank first", () => {
-  // 1. B5: HP -> 0 hospital revival clears wanted stars, heat, pursuit units, and dispatched officers
+test("B5 hospital revival clears the reminders and their officers; enclosed car blocks direct punches and triggers door-yank first", () => {
+  // 1. HP -> 0: revived at the hospital, the police called off
   const w = createSocialWorld({ region: "south", hospitalPos: { x: 120, y: -40 } });
   const player = { id: "me", x: 0, y: 0, yaw: 0, speed: 0, vitals: createVitals({ maxHp: 100 }) };
-  addOffense(w.wanted, "VEHICLE_EXPLOSION", 1000, { x: 0, y: 0 });
-  assert.ok(w.wanted.stars >= 2);
-  stepSocialWorld(w, player, 0.05, 1100);
-  assert.ok([...w.npcs.values()].some((n) => n.dispatchedOfficer), "officers dispatched while wanted");
-  w.pursuit.units.set("unit_1", { id: "unit_1", x: 5, y: 5 });
+  w.reminders.calling = true; w.reminders.since = 1000;
+  registerEjectedDriver(w, { id: "off_1", x: 4, y: 5, now: 1000 }); Object.assign(w.npcs.get("off_1"), { dispatchedOfficer: true });
 
   applyDamage(player.vitals, { dmg: 200, forceKnockdown: true }, 1200);
   assert.equal(player.vitals.state, "ko");
@@ -444,11 +360,10 @@ test("B5 hospital revival clears wanted stars & pursuit; enclosed car blocks dir
   for (let i = 0; i < 40; i++) {
     ts += 100;
     const ev = stepSocialWorld(w, player, 0.1, ts);
-    if (ev.some((e) => e.type === "revive" && e.wantedCleared)) revived = true;
+    if (ev.some((e) => e.type === "revive")) revived = true;
   }
   assert.equal(revived, true, "player revived at hospital");
-  assert.equal(w.wanted.stars, 0, "wanted stars cleared upon hospital revival");
-  assert.equal(w.wanted.heat, 0, "wanted heat cleared upon hospital revival");
+  assert.equal(w.reminders.calling, false, "called off");
   assert.equal(w.pursuit.units.size, 0, "pursuit vehicles cleared upon hospital revival");
   assert.equal([...w.npcs.values()].some((n) => n.dispatchedOfficer), false, "dispatched officers removed on revival");
 
@@ -482,6 +397,13 @@ test("B5 hospital revival clears wanted stars & pursuit; enclosed car blocks dir
   assert.ok(evRetry.some((e) => e.type === "npc_pull_car_start"));
   const evYank = stepSocialWorld(wCar, pCar, 0.1, 3800);
   assert.ok(evYank.some((e) => e.type === "player_yanked_from_car" && e.npcId === "f_car"), "completes door yank after 720ms");
+
+  // Whoever has no quarrel with the driver goes on living: warned of the car, they step aside
+  const wBy = createSocialWorld({ region: "south" }), pBy = { ...pCar, speed: 6, vitals: createVitals({ maxHp: 100 }) };
+  syncBubble(wBy, pBy, [{ id: "f_by", seed: 7, x: 5, y: 1, yaw: 0 }], [], 2000);
+  const by = wBy.npcs.get("f_by"), at = by.y; wBy.bus.emit({ type: STIMULI.HORN, x: 5, y: 0, targetId: "f_by", severity: 0.5 }, 2010);
+  for (let i = 0; i < 10; i++) stepSocialWorld(wBy, pBy, 0.05, 2050 + i * 50);
+  assert.ok(by.y - at > 1, `steps out of the car's path (${by.y - at} m)`);
 });
 
 test("Round 3-v2: expanded Vietnamese societal ROLES, JOB_ROLE_MAP, schedules, and 3-region profession chatter", () => {
@@ -515,4 +437,11 @@ test("Round 3-v2: expanded Vietnamese societal ROLES, JOB_ROLE_MAP, schedules, a
       assert.ok(line.length > 8, `${role}/${region} chatter non-empty`);
     }
   }
+});
+
+test("a passer-by thrown off the route walks back to it, no jump", () => {
+  const world = createSocialWorld({ region: "south" }), player = { id: "me", x: 0, y: 30, yaw: 0, speed: 0, vitals: createVitals() }, rail = [{ id: "w_1", seed: 3, x: 12, y: 14, yaw: 1 }];
+  syncBubble(world, player, rail, [], 1000); const n = world.npcs.get("w_1"); n.x = 6; let x = 6, i = 0;
+  do { n.intent = { action: "routine", score: 1 }; n.commitUntil = 1e9; stepSocialWorld(world, player, 0.05, 1000 + i * 50); n.intent = { action: "routine", score: 1 }; syncBubble(world, player, rail, [], 1000 + i * 50); assert.ok(Math.abs(n.x - x) < 0.31, `a jump of ${(n.x - x).toFixed(2)} m`); x = n.x; } while (n.homing && ++i < 400);
+  assert.ok(i > 20 && Math.abs(n.x - 12) < 0.01, `home after ${i} steps`);
 });

@@ -245,6 +245,32 @@ def skeleton():
     return _SK
 
 
+def fall(P, ys, th, z0, clear, relax=0.05):
+    """How silk hangs round what it covers (P: its vertices): r (rows ys, going down, × angles th) from the axis (0, z0).
+    At every height the cloth spans the hollows (the hull of the section: nothing between or under it shows), and it falls
+    plumb from the widest point above, coming in by `relax` m a metre at most; `clear` m (a number or one a row) off it all."""
+    c, s = np.cos(th), np.sin(th)
+    clear = np.broadcast_to(clear, len(ys))
+    H = np.full((len(ys), len(th)), np.nan)
+    for k, y in enumerate(ys):
+        Q = P[np.abs(P[:, 1] - y) < 0.016][:, [0, 2]] - [0.0, z0]
+        if len(Q) < 8:
+            continue
+        a = np.arange(180) / 180 * 2 * np.pi  # the hull by its supports: r(t) = min over a of h(a) / cos(t - a)
+        h = (Q @ np.stack([np.sin(a), np.cos(a)])).max(0)
+        d = np.cos(np.asarray(th)[:, None] - a[None])
+        H[k] = np.where(d > 0.05, h[None] / np.maximum(d, 0.05), 9.0).min(1)
+    for k in range(len(ys)):  # (a height with nothing inside: as above it)
+        if np.isnan(H[k]).any():
+            H[k] = H[k - 1] if k else np.nanmin(H, 0)
+    R = H + clear[:, None]
+    for k in range(1, len(ys)):
+        R[k] = np.maximum(R[k], R[k - 1] - relax * (ys[k - 1] - ys[k]))
+    for _ in range(4):  # (no crease where it leaves the body)
+        R[1:-1] = np.maximum((R[:-2] + 2 * R[1:-1] + R[2:]) / 4, H[1:-1] + 0.7 * clear[1:-1, None])
+    return R
+
+
 LIP_CLOSURE = {
     "expression/units/asian/mouth-open": -0.05,
     "mouth/mouth-scale-vert-decr": 0.10,
@@ -283,6 +309,34 @@ def vnormals(V, F):
     for k in range(3):
         np.add.at(N, T[:, k], n)
     return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+
+
+def clothed_chest(V, wide=0.045, F=None, src=None):
+    """The chest as cloth shows it: one soft form spanned from side to side, with none of the body's detail (a mean over
+    `wide` metres of its distance from the trunk's axis, by area: the body's mesh is densest where the detail is).
+    Every garment, and what is pinned on it, is laid on this, never on the bare chest. F, src: a garment of its own (its
+    faces, the body vertex of each point): its points crowd where the body's do, and the body's detail comes back in them."""
+    B = base()
+    F = B.body_faces if F is None else F
+    arm = B.W18[:, [BI[b] for b in BONES if b.startswith(("upperarm", "forearm", "hand")) or b.split("_")[0] in FINGERS]].sum(1)
+    arm = arm if src is None else arm[src]
+    _, ys, z0 = skeleton()["rest"]["upperarm_L"]
+    area = np.zeros(len(V))
+    for f in F:
+        P = V[list(f)]
+        area[list(f)] += np.linalg.norm(np.cross(P[2] - P[0], P[-1] - P[1])) / 8
+    x, y, z = V[:, 0], V[:, 1], V[:, 2] - z0
+    r, th = np.hypot(x, z), np.arctan2(x, z)
+    j = np.nonzero((area > 0) & (arm < 0.3) & (y > ys - 0.50) & (y < ys + 0.09))[0]
+    k = smooth01((ys + 0.03 - y) / 0.09) * smooth01((y - ys + 0.36) / 0.12) * smooth01((1.9 - np.abs(th)) / 0.8) * smooth01((0.4 - arm) / 0.3) * (area > 0)
+    i = np.nonzero(k)[0]
+    d2 = (y[i, None] - y[j]) ** 2 + (0.13 * (th[i, None] - th[j])) ** 2
+    w = np.exp(-d2 / (2 * wide * wide)) * area[j]
+    q = 1 + k[i] * ((w @ r[j]) / w.sum(1) / r[i] - 1)
+    V = np.array(V, float)
+    V[i, 0] *= q
+    V[i, 2] = z0 + z[i] * q
+    return V
 
 
 class Piece:
@@ -891,6 +945,8 @@ class Dresser:
                     bad &= ~(is_arm0[a0:a0 + 512] | is_arm1[a0:a0 + 512])
                 if bad.any():
                     P[a0:a0 + 512][bad] += Nb[j[bad]] * (mc[bad] - dist[bad])[:, None]
+        if src is not None and name in ("top", "inner_top", "vest"):
+            P = clothed_chest(P, F=F, src=src)
         if clamp_cov:
             # Keep covered inner trousers cleanly inside enclosing outer tunics/skirts/panels (horizontal radial clamp)
             V_out = np.vstack([op.V for op in clamp_cov])

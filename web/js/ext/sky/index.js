@@ -32,6 +32,7 @@ function sprite(r, stops) {
   return c;
 }
 
+const SKY_S = [0.6, 1.4]; // css px per map unit: whole below, none above
 export function install(app) {
   const M = app.motion, w = app.w, grid = w.grid;
   if (!M?.register) return;
@@ -107,11 +108,14 @@ export function install(app) {
     if (!on || !app.daynight?.on) return;
     const v = cam.view(), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2;
     const night = 1 - (app.daynight.daylight?.(cx, cy) ?? 1);
-    if (night < 0.05) return;
+    // the sky belongs to the country and region views: closer in, the map looks straight down at a town, and a moon that
+    // stays at one place on the screen over it reads as a fault (gone by the province view, s 1.5)
+    const high = Math.max(0, Math.min(1, (SKY_S[1] - cam.scale) / (SKY_S[1] - SKY_S[0])));
+    if (night < 0.05 || !(high > 0)) return;
     const t0 = performance.now();
     update(skyNow(), cx, cy);
     const s = cam.scale, Rpx = grid.R * s, W = f.cssW, H = f.cssH, hw = W / 2, hh = H / 2;
-    const nf = Math.min(1, (night - 0.05) / 0.6);
+    const nf = Math.min(1, (night - 0.05) / 0.6) * high;
     const ram = day === 15;
     ctx.save();
     ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);

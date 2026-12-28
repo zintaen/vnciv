@@ -4,13 +4,13 @@
 // clipNames, setCharQuality, setHatVisible, setFace), and displays /dev-api/npc-ref reference sheets.
 import * as THREE from "../js/vendor/three/three.module.js";
 import * as C from "../js/ext/game/chars.js";
+import { getDoc, editPanel, reviewCard, markPill, markBadge, markMatches, markOptions, markSummary } from "./assets_edit.js";
 import {
   ICONS,
   badge,
   esc,
   fmtBytes,
   fmtInt,
-  showToast,
   refSheetsStore,
   renderRefToggleHtml,
   renderRefComparePaneHtml,
@@ -18,8 +18,6 @@ import {
   wireRefCompareControls,
 } from "./assets_ui.js";
 
-const CHARS_URL = "../assets/game/chars/chars.json";
-const REVIEW_STORAGE_KEY = "vnciv-people-review-v1";
 
 export const SECTORS = [
   { key: "safety", label: "An ninh – Công vụ – Cứu hộ", tone: "blue" },
@@ -201,34 +199,6 @@ function faceCompatibleFor(faceId, body, charId) {
   return true;
 }
 
-function loadReviews() {
-  try {
-    const raw = localStorage.getItem(REVIEW_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveReviews(map) {
-  try {
-    localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(map));
-  } catch {}
-}
-
-function downloadText(filename, content, mime) {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function extractLabelVi(id, spec) {
   if (spec?.label_vi) return spec.label_vi;
   if (FALLBACK_LABEL_VI[id]) return FALLBACK_LABEL_VI[id];
@@ -245,25 +215,8 @@ function resolveSector(id, spec) {
   return FALLBACK_SECTOR[id] || "agri_culture_life";
 }
 
-function reviewBadgeHtml(status, compact = false) {
-  if (status === "ok") {
-    return compact
-      ? '<span class="studio-row-pill" data-veh-status="ok">Đạt</span>'
-      : badge("Đạt chuẩn", { tone: "success", icon: ICONS.check });
-  }
-  if (status === "fix") {
-    return compact
-      ? '<span class="studio-row-pill" data-veh-status="fix">Cần sửa</span>'
-      : badge("Cần sửa", { tone: "danger", icon: ICONS.warn });
-  }
-  return compact
-    ? '<span class="studio-row-pill" data-veh-status="pending">Chưa duyệt</span>'
-    : badge("Chưa duyệt", { tone: "primary" });
-}
-
-export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
+export function initPeopleStudio({ viewer, rebake }) {
   const host = () => document.getElementById("view-people");
-  const reviews = loadReviews();
 
   const S = {
     active: false,
@@ -332,16 +285,12 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
     return list;
   }
 
-  async function loadManifest(force = false) {
+  async function loadManifest() {
     S.loadingManifest = true;
     S.manifestError = "";
     try {
-      let man = !force ? getChars?.() : null;
-      if (!man) {
-        const res = await fetch(CHARS_URL, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        man = await res.json();
-      }
+      const [man, edits] = await Promise.all([getDoc("chars"), getDoc("edits")]);
+      S.edits = edits;
       S.manifest = man;
       S.items = buildItemList(man);
       updateBadge(S.items.length);
@@ -380,8 +329,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
       if (sec && it.sector !== sec) return false;
       if (body && it.body !== body) return false;
       if (rev) {
-        const st = reviews[it.id]?.status || "pending";
-        if (st !== rev) return false;
+        if (!markMatches(`char=${it.id}`, rev)) return false;
       }
       if (q) {
         const hay = `${it.id} ${it.labelVi} ${it.sectorLabel} ${it.body} ${it.face} ${it.hat || ""} ${it.spec?.note || ""}`.toLowerCase();
@@ -461,20 +409,12 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
     if (countEl) countEl.textContent = `${rows.length} / ${S.items.length} nhân vật`;
 
     if (statsEl) {
-      let okN = 0;
-      let fixN = 0;
-      for (const it of S.items) {
-        const st = reviews[it.id]?.status;
-        if (st === "ok") okN++;
-        else if (st === "fix") fixN++;
-      }
-      statsEl.textContent = `Đạt ${okN} · Cần sửa ${fixN}`;
+      statsEl.textContent = markSummary(S.items.map((it) => `char=${it.id}`));
     }
 
     listEl.innerHTML = rows.length
       ? rows.map((it) => {
           const on = it.id === S.selectedId ? " on" : "";
-          const st = reviews[it.id]?.status || "pending";
           return `<div class="row studio-veh-row${on}" role="option" aria-selected="${on ? "true" : "false"}" data-cid="${esc(it.id)}">
             <div class="t">
               <b>${esc(it.labelVi)}</b>
@@ -487,7 +427,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
                 </span>
               </div>
             </div>
-            ${reviewBadgeHtml(st, true)}
+            ${markPill(`char=${it.id}`)}
           </div>`;
         }).join("")
       : `<div class="cs-empty-state" data-size="sm"><h3 class="cs-empty-state-title">Không có nhân vật khớp bộ lọc</h3></div>`;
@@ -510,7 +450,6 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
       return;
     }
 
-    const rev = reviews[it.id] || { status: "pending", note: "" };
     const man = S.manifest || {};
     const boneCount = Array.isArray(man.bones) ? man.bones.length : 41;
     const allClips = [...new Set([...(C.clipNames() || []), ...Object.keys(man.clips || {})])];
@@ -544,7 +483,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
               ${badge(it.sectorLabel, { tone: it.sectorTone })}
               ${it.hat ? badge(`Mũ: ${it.hat}`, { tone: "amber" }) : ""}
               ${badge(`${fmtInt(it.tris)} tris`, { tone: "primary" })}
-              <span id="people-status-badge">${reviewBadgeHtml(rev.status, false)}</span>
+              <span id="people-status-badge">${markBadge(`char=${it.id}`)}</span>
             </div>
           </div>
           <div class="studio-inline-row">
@@ -635,6 +574,8 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
               </div>
             </div>
 
+            <div class="cs-card studio-2d-card" id="people-edit"></div>
+
             <div class="cs-card studio-2d-card studio-side-ref-card" id="people-side-ref-card">
               <div class="cs-card-header"><h3 class="cs-card-title">Ảnh tham chiếu ngành nghề</h3></div>
               <button type="button" class="studio-people-ref-thumb" data-open-npc-ref="${esc(refSectorUrl)}" data-ref-title="Tham chiếu nhóm: ${esc(it.sectorLabel)}">
@@ -646,22 +587,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
               </div>
             </div>
 
-            <div class="cs-card studio-2d-card">
-              <div class="cs-card-header"><h3 class="cs-card-title">Kiểm duyệt &amp; Ghi chú</h3></div>
-              <div class="studio-inline-row">
-                <button type="button" class="cs-button" data-variant="${rev.status === "ok" ? "primary" : "secondary"}" data-size="sm" data-people-review="ok">✓ Đạt</button>
-                <button type="button" class="cs-button" data-variant="${rev.status === "fix" ? "danger" : "secondary"}" data-size="sm" data-people-review="fix">⚠ Cần sửa</button>
-                <button type="button" class="cs-button" data-variant="ghost" data-size="sm" data-people-review="pending">Đặt lại</button>
-              </div>
-              <div class="cs-field">
-                <label class="cs-field-label cs-caption" for="people-review-note">Ghi chú kiểm tra (lưu tự động)</label>
-                <textarea id="people-review-note" class="cs-input cs-textarea" rows="3" placeholder="Ví dụ: chỉnh mũ, độ nét khuôn mặt, chi tiết túi áo…">${esc(rev.note || "")}</textarea>
-              </div>
-              <div class="studio-inline-row">
-                <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="people-export-json">Xuất JSON</button>
-                <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="people-export-md">Xuất Markdown</button>
-              </div>
-            </div>
+            <div class="cs-card studio-2d-card" id="people-review"></div>
           </div>
         </div>
 
@@ -682,7 +608,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
     `;
 
     const v3Host = document.getElementById("people-v3-host");
-    if (v3Host) v3Host.append(viewer.cv3);
+    if (v3Host) viewer.mount(v3Host);
 
     wireWorkspaceEvents(it);
   }
@@ -869,85 +795,49 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
       };
     }
 
-    const updateReview = (patch) => {
-      const prev = reviews[it.id] || { status: "pending", note: "" };
-      reviews[it.id] = { ...prev, ...patch, updatedAt: new Date().toISOString() };
-      saveReviews(reviews);
-      const badgeHost = document.getElementById("people-status-badge");
-      if (badgeHost) badgeHost.innerHTML = reviewBadgeHtml(reviews[it.id].status, false);
-      ws.querySelectorAll("[data-people-review]").forEach((b) => {
-        const st = b.dataset.peopleReview;
-        const cur = reviews[it.id].status;
-        b.dataset.variant = st === "pending" ? "ghost" : cur === st ? (st === "fix" ? "danger" : "primary") : "secondary";
-      });
+    reviewCard(document.getElementById("people-review"), `char=${it.id}`, () => {
+      const el = document.getElementById("people-status-badge");
+      if (el) el.innerHTML = markBadge(`char=${it.id}`);
       renderRailList();
-    };
-
-    ws.querySelectorAll("[data-people-review]").forEach((b) => {
-      b.onclick = () => updateReview({ status: b.dataset.peopleReview });
     });
-    const noteEl = document.getElementById("people-review-note");
-    if (noteEl) {
-      noteEl.oninput = () => updateReview({ note: noteEl.value });
-    }
-
-    const exportJsonBtn = document.getElementById("people-export-json");
-    if (exportJsonBtn) exportJsonBtn.onclick = () => exportReport("json");
-    const exportMdBtn = document.getElementById("people-export-md");
-    if (exportMdBtn) exportMdBtn.onclick = () => exportReport("md");
+    mountEditPanel(it);
   }
 
-  function exportReport(fmt) {
-    const issues = S.items
-      .filter((it) => reviews[it.id]?.status === "fix")
-      .map((it) => ({
-        id: it.id,
-        label_vi: it.labelVi,
-        sector: it.sector,
-        body: it.body,
-        face: it.face,
-        hat: it.hat,
-        note: reviews[it.id]?.note || "",
-        updated_at: reviews[it.id]?.updatedAt || "",
-      }));
-    const okCount = S.items.filter((it) => reviews[it.id]?.status === "ok").length;
-    const pendingCount = S.items.length - okCount - issues.length;
-
-    if (fmt === "json") {
-      const payload = JSON.stringify({
-        generated_at: new Date().toISOString(),
-        sandbox,
-        summary: { total: S.items.length, ok: okCount, fix: issues.length, pending: pendingCount },
-        issues,
-      }, null, 2);
-      downloadText("people-review-issues.json", payload, "application/json;charset=utf-8");
-      showToast({ title: "Đã xuất JSON nhân vật", description: `${issues.length} nhân vật cần sửa.`, tone: "success" });
-      return;
-    }
-
-    const lines = [
-      "# Báo cáo kiểm duyệt Con người & Nghề nghiệp",
-      "",
-      `- Tổng nhân vật: **${S.items.length}** | Đạt: **${okCount}** | Cần sửa: **${issues.length}** | Chưa duyệt: **${pendingCount}**`,
-      "",
-    ];
-    if (!issues.length) {
-      lines.push("Hiện chưa có nhân vật nào đánh dấu **Cần sửa**.");
-    } else {
-      lines.push("| ID | Tên nghề | Nhóm | Dáng / Mặt | Ghi chú |");
-      lines.push("|---|---|---|---|---|");
-      for (const it of issues) {
-        const noteSafe = String(it.note || "-").replace(/\|/g, "\\|").replace(/\n+/g, " ");
-        lines.push(`| \`${it.id}\` | ${it.label_vi} | ${it.sector} | ${it.body} / ${it.face} | ${noteSafe} |`);
-      }
-    }
-    const md = lines.join("\n") + "\n";
-    downloadText("people-review-issues.md", md, "text/markdown;charset=utf-8");
-    navigator.clipboard?.writeText?.(md).catch(() => {});
-    showToast({ title: "Đã xuất Markdown nhân vật", description: `${issues.length} nhân vật cần sửa.`, tone: "success" });
+  // --- hand edits (web/assets/game/edits.json "char") --------------------------------------------------------------------
+  /** The figure as its record says, with a draft over it (what chars.js loads is the saved file). */
+  function applyLook(it, draft = {}) {
+    if (!S.fig) return;
+    const v = { ...it.spec, ...Object.fromEntries(Object.entries(it.spec.base || {}).filter(([k]) => k.startsWith("look.")).map(([k, [x]]) => [k.slice(5), x])), ...draft.look };
+    S.activePaints = [...v.paints];
+    S.fig.paints(v.paints[0], v.paints[1], v.skin);
+    if (v.hair !== undefined) S.fig.setHair(v.hair);
+    S.fig.setHat(v.hat);
+    S.fig.object.scale.setScalar(v.scale);
+  }
+  function mountEditPanel(it) {
+    if (!S.fig || !S.edits) return;
+    const now = (part, f) => (part === "life" ? it.spec.life : it.spec)?.[f], base = it.spec.base || {};
+    editPanel(document.getElementById("people-edit"), {
+      doc: S.edits, title: it.labelVi, open: ["look"],
+      where: {
+        text: "Tên và ghi chú: hiện ở trang này và trong danh mục thực thể.",
+        look: "Nhập vai 3D: đổi ngay khi mở lại. Bản đồ 2D và 2.5D dùng ảnh nướng sẵn: cần nướng lại ảnh thì mới đổi. Vóc dáng không đổi trên ảnh 2D.",
+        life: "Tỉ lệ gặp: đổi ở nhập vai 3D và ở người đi lại trên bản đồ 2D, 2.5D, không cần nướng lại.",
+      },
+      scopes: [{ section: "char", id: it.id, label: "Người này", parts: ["text", "look", "life"], slow: "Đang lưu và dựng lại danh mục…" }],
+      value: now,
+      base: (part, f) => (`${part}.${f}` in base ? base[`${part}.${f}`][0] : now(part, f)),
+      onDraft: (draft) => applyLook(it, draft),
+      onSaved: async (res, touched) => {
+        await loadManifest();
+        renderRailList();
+        await selectChar(it.id, { updateHash: false, keepView: true });
+        if (["paints", "skin", "hair", "hat"].some(touched)) rebake(`char_${it.id}`);
+      },
+    });
   }
 
-  async function selectChar(cid, { updateHash = true } = {}) {
+  async function selectChar(cid, { updateHash = true, keepView = false } = {}) {
     const it = S.items.find((x) => x.id === cid);
     if (!it) return;
     const seq = ++S.selectSeq;
@@ -997,12 +887,14 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
       stageGroup.add(fig.object);
 
       S.fig = fig;
+      applyLook(it, S.edits.char?.[it.id]);
       S.stageGroup = stageGroup;
       S.loadingChar = false;
       renderWorkspace();
 
-      viewer.showExternalObject(stageGroup, { preserveOrbit: false });
-      setCameraPreset(S.camPreset || "full");
+      viewer.showExternalObject(stageGroup, { preserveOrbit: keepView });
+      if (!keepView) setCameraPreset(S.camPreset || "full");
+      viewer.setPerson(fig);
       viewer.setRenderTick(onRenderTick);
       viewer.refreshMaterials?.();
     } catch (e) {
@@ -1073,10 +965,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
               ${bodies.map((b) => `<option value="${esc(b)}" ${S.filters.body === b ? "selected" : ""}>${esc(b)} (${bodyCounts[b]})</option>`).join("")}
             </select>
             <select id="people-rev" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo trạng thái duyệt">
-              <option value="" ${S.filters.review === "" ? "selected" : ""}>Mọi trạng thái</option>
-              <option value="pending" ${S.filters.review === "pending" ? "selected" : ""}>Chưa duyệt</option>
-              <option value="ok" ${S.filters.review === "ok" ? "selected" : ""}>Đạt</option>
-              <option value="fix" ${S.filters.review === "fix" ? "selected" : ""}>Cần sửa</option>
+              ${markOptions(S.filters.review)}
             </select>
           </div>
           <div class="studio-rail-meta">
@@ -1115,7 +1004,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
   }
 
   async function reloadAll(desiredId = null) {
-    await loadManifest(true);
+    await loadManifest();
     if (!S.active) return;
     renderShell();
     const targetId = (desiredId && S.items.some((x) => x.id === desiredId))
@@ -1130,7 +1019,7 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
     S.active = true;
     const h = host();
     if (h && !h.innerHTML.trim()) renderShell();
-    if (!S.manifest) await loadManifest(false);
+    if (!S.manifest) await loadManifest();
     if (!S.active) return;
     renderShell();
     const targetId = (desiredId && S.items.some((x) => x.id === desiredId))
@@ -1159,6 +1048,8 @@ export function initPeopleStudio({ viewer, getChars, sandbox = false }) {
     },
     reloadManifest: () => reloadAll(),
     getManifest: () => S.manifest,
+    filterMark: (m) => { S.filters.review = m; if (S.active && S.manifest) renderShell(); },
+    play: (clip) => playSelectedClip(clip),
     getState: () => ({ selectedId: S.selectedId, count: S.items.length, filtered: S.filtered.length }),
   };
 }

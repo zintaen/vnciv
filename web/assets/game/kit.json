@@ -68,23 +68,23 @@
   },
   "cover": {
    "file": "cover.glb.gz",
-   "bytes": 43237,
-   "glb_bytes": 140552,
+   "bytes": 50841,
+   "glb_bytes": 154892,
    "assets": [
     "cover_rice_flooded",
     "cover_rice_young",
     "cover_rice_green",
     "cover_rice_ripe",
-    "cover_rice_stubble",
     "cover_grass_tuft",
     "cover_weed_clump",
-    "cover_reed_clump"
+    "cover_reed_clump",
+    "cover_rice_stubble"
    ]
   },
   "culture-home": {
    "file": "culture-home.glb.gz",
-   "bytes": 540657,
-   "glb_bytes": 1044292,
+   "bytes": 205415,
+   "glb_bytes": 572564,
    "assets": [
     "quat",
     "long_den",
@@ -149,8 +149,8 @@
   },
   "lma-dn-causonghan": {
    "file": "lma-dn-causonghan.glb.gz",
-   "bytes": 210426,
-   "glb_bytes": 953788,
+   "bytes": 146447,
+   "glb_bytes": 706096,
    "assets": [
     "lma_causonghan"
    ]
@@ -165,104 +165,104 @@
   },
   "lma-hcm-baotang_tp": {
    "file": "lma-hcm-baotang_tp.glb.gz",
-   "bytes": 550886,
-   "glb_bytes": 2680172,
+   "bytes": 394614,
+   "glb_bytes": 1997704,
    "assets": [
     "lma_baotang_tp"
    ]
   },
   "lma-hcm-benthanh": {
    "file": "lma-hcm-benthanh.glb.gz",
-   "bytes": 557625,
-   "glb_bytes": 2535560,
+   "bytes": 376593,
+   "glb_bytes": 1893672,
    "assets": [
     "lma_benthanh"
    ]
   },
   "lma-hcm-bitexco": {
    "file": "lma-hcm-bitexco.glb.gz",
-   "bytes": 62251,
-   "glb_bytes": 368904,
+   "bytes": 67809,
+   "glb_bytes": 380692,
    "assets": [
     "lma_bitexco"
    ]
   },
   "lma-hcm-buudien": {
    "file": "lma-hcm-buudien.glb.gz",
-   "bytes": 405483,
-   "glb_bytes": 1943168,
+   "bytes": 278046,
+   "glb_bytes": 1451896,
    "assets": [
     "lma_buudien"
    ]
   },
   "lma-hcm-conrua": {
    "file": "lma-hcm-conrua.glb.gz",
-   "bytes": 43948,
-   "glb_bytes": 180840,
+   "bytes": 34230,
+   "glb_bytes": 138048,
    "assets": [
     "lma_conrua"
    ]
   },
   "lma-hcm-dinhdoclap": {
    "file": "lma-hcm-dinhdoclap.glb.gz",
-   "bytes": 118409,
-   "glb_bytes": 919168,
+   "bytes": 104370,
+   "glb_bytes": 686264,
    "assets": [
     "lma_dinhdoclap"
    ]
   },
   "lma-hcm-ducba": {
    "file": "lma-hcm-ducba.glb.gz",
-   "bytes": 690587,
-   "glb_bytes": 2834720,
+   "bytes": 446487,
+   "glb_bytes": 2119196,
    "assets": [
     "lma_ducba"
    ]
   },
   "lma-hcm-nhahat": {
    "file": "lma-hcm-nhahat.glb.gz",
-   "bytes": 365208,
-   "glb_bytes": 1672400,
+   "bytes": 256840,
+   "glb_bytes": 1256904,
    "assets": [
     "lma_nhahat"
    ]
   },
   "lma-hcm-ubnd": {
    "file": "lma-hcm-ubnd.glb.gz",
-   "bytes": 383841,
-   "glb_bytes": 1843280,
+   "bytes": 275551,
+   "glb_bytes": 1375584,
    "assets": [
     "lma_ubnd"
    ]
   },
   "lma-hn-bacbophu": {
    "file": "lma-hn-bacbophu.glb.gz",
-   "bytes": 300843,
-   "glb_bytes": 1395584,
+   "bytes": 209904,
+   "glb_bytes": 1042924,
    "assets": [
     "lma_bacbophu"
    ]
   },
   "lma-hn-baotangcachmang": {
    "file": "lma-hn-baotangcachmang.glb.gz",
-   "bytes": 693532,
-   "glb_bytes": 3445316,
+   "bytes": 409029,
+   "glb_bytes": 2634972,
    "assets": [
     "lma_baotangcachmang"
    ]
   },
   "lma-hn-baotanglichsu": {
    "file": "lma-hn-baotanglichsu.glb.gz",
-   "bytes": 216183,
-   "glb_bytes": 1440740,
+   "bytes": 182146,
+   "glb_bytes": 1074428,
    "assets": [
     "lma_baotanglichsu"
    ]
   },
   "lma-hn-baotangphunu": {
    "file": "lma-hn-baotangphunu.glb.gz",
-   "bytes": 55210,
-   "glb_bytes": 411392,
+   "bytes": 49503,
+   "glb_bytes": 307152,
    "assets": [
     "lma_baotangphunu"
    ]
@@ -277,48 +277,48 @@
   },
   "lma-hn-dongxuan": {
    "file": "lma-hn-dongxuan.glb.gz",
-   "bytes": 70395,
-   "glb_bytes": 395556,
+   "bytes": 55356,
+   "glb_bytes": 295812,
    "assets": [
     "lma_dongxuan"
    ]
   },
   "lma-hn-hoalo": {
    "file": "lma-hn-hoalo.glb.gz",
-   "bytes": 71675,
-   "glb_bytes": 421164,
+   "bytes": 57408,
+   "glb_bytes": 313952,
    "assets": [
     "lma_hoalo"
    ]
   },
   "lma-hn-longbien": {
    "file": "lma-hn-longbien.glb.gz",
-   "bytes": 134143,
-   "glb_bytes": 738436,
+   "bytes": 99847,
+   "glb_bytes": 560112,
    "assets": [
     "lma_longbien"
    ]
   },
   "lma-hn-ngocson": {
    "file": "lma-hn-ngocson.glb.gz",
-   "bytes": 405714,
-   "glb_bytes": 1189376,
+   "bytes": 287883,
+   "glb_bytes": 912596,
    "assets": [
     "lma_ngocson"
    ]
   },
   "lma-hn-nhahatlon": {
    "file": "lma-hn-nhahatlon.glb.gz",
-   "bytes": 523578,
-   "glb_bytes": 2252628,
+   "bytes": 360759,
+   "glb_bytes": 1686596,
    "assets": [
     "lma_nhahatlon"
    ]
   },
   "lma-hn-nhathocuabac": {
    "file": "lma-hn-nhathocuabac.glb.gz",
-   "bytes": 397404,
-   "glb_bytes": 2466016,
+   "bytes": 328603,
+   "glb_bytes": 1848124,
    "assets": [
     "lma_nhathocuabac"
    ]
@@ -333,24 +333,24 @@
   },
   "lma-hn-nhatholon": {
    "file": "lma-hn-nhatholon.glb.gz",
-   "bytes": 723648,
-   "glb_bytes": 3071444,
+   "bytes": 472751,
+   "glb_bytes": 2292900,
    "assets": [
     "lma_nhatholon"
    ]
   },
   "lma-hn-oquanchuong": {
    "file": "lma-hn-oquanchuong.glb.gz",
-   "bytes": 87423,
-   "glb_bytes": 394592,
+   "bytes": 67148,
+   "glb_bytes": 295344,
    "assets": [
     "lma_oquanchuong"
    ]
   },
   "lma-hn-quansu": {
    "file": "lma-hn-quansu.glb.gz",
-   "bytes": 212203,
-   "glb_bytes": 1030784,
+   "bytes": 162175,
+   "glb_bytes": 773360,
    "assets": [
     "lma_quansu"
    ]
@@ -365,8 +365,8 @@
   },
   "lma-hn-thaprua": {
    "file": "lma-hn-thaprua.glb.gz",
-   "bytes": 132480,
-   "glb_bytes": 712696,
+   "bytes": 107105,
+   "glb_bytes": 540532,
    "assets": [
     "lma_thaprua"
    ]
@@ -389,32 +389,32 @@
   },
   "lma-vn-cairang": {
    "file": "lma-vn-cairang.glb.gz",
-   "bytes": 137953,
-   "glb_bytes": 402344,
+   "bytes": 96790,
+   "glb_bytes": 309832,
    "assets": [
     "lma_chocairang"
    ]
   },
   "lma-vn-cantho": {
    "file": "lma-vn-cantho.glb.gz",
-   "bytes": 183443,
-   "glb_bytes": 828284,
+   "bytes": 126945,
+   "glb_bytes": 617636,
    "assets": [
     "lma_caucantho"
    ]
   },
   "lma-vn-dalat": {
    "file": "lma-vn-dalat.glb.gz",
-   "bytes": 25437,
-   "glb_bytes": 109884,
+   "bytes": 20945,
+   "glb_bytes": 83124,
    "assets": [
     "lma_gadalat"
    ]
   },
   "lma-vn-denhung": {
    "file": "lma-vn-denhung.glb.gz",
-   "bytes": 27991,
-   "glb_bytes": 99004,
+   "bytes": 22449,
+   "glb_bytes": 74996,
    "assets": [
     "lma_denhung"
    ]
@@ -445,16 +445,16 @@
   },
   "lma-vn-hanoi-lang_hcm": {
    "file": "lma-vn-hanoi-lang_hcm.glb.gz",
-   "bytes": 26516,
-   "glb_bytes": 103148,
+   "bytes": 20061,
+   "glb_bytes": 78968,
    "assets": [
     "lma_lang_hcm"
    ]
   },
   "lma-vn-hanoi-motcot": {
    "file": "lma-vn-hanoi-motcot.glb.gz",
-   "bytes": 77891,
-   "glb_bytes": 321616,
+   "bytes": 64113,
+   "glb_bytes": 248756,
    "assets": [
     "lma_motcot"
    ]
@@ -477,16 +477,16 @@
   },
   "lma-vn-hue-ngomon": {
    "file": "lma-vn-hue-ngomon.glb.gz",
-   "bytes": 374681,
-   "glb_bytes": 1468168,
+   "bytes": 272357,
+   "glb_bytes": 1112104,
    "assets": [
     "lma_ngomon"
    ]
   },
   "lma-vn-hue-thienmu": {
    "file": "lma-vn-hue-thienmu.glb.gz",
-   "bytes": 566721,
-   "glb_bytes": 2114604,
+   "bytes": 380939,
+   "glb_bytes": 1596676,
    "assets": [
     "lma_thienmu"
    ]
@@ -517,32 +517,32 @@
   },
   "lma-vn-myson": {
    "file": "lma-vn-myson.glb.gz",
-   "bytes": 101121,
-   "glb_bytes": 552708,
+   "bytes": 84809,
+   "glb_bytes": 415552,
    "assets": [
     "lma_myson"
    ]
   },
   "lma-vn-nhatrang": {
    "file": "lma-vn-nhatrang.glb.gz",
-   "bytes": 168141,
-   "glb_bytes": 903804,
+   "bytes": 134226,
+   "glb_bytes": 679804,
    "assets": [
     "lma_ponagar"
    ]
   },
   "lma-vn-sapa": {
    "file": "lma-vn-sapa.glb.gz",
-   "bytes": 21765,
-   "glb_bytes": 89824,
+   "bytes": 17669,
+   "glb_bytes": 68336,
    "assets": [
     "lma_nhathosapa"
    ]
   },
   "lma-vn-soctrang": {
    "file": "lma-vn-soctrang.glb.gz",
-   "bytes": 52002,
-   "glb_bytes": 213816,
+   "bytes": 39383,
+   "glb_bytes": 161668,
    "assets": [
     "lma_chuakhmer"
    ]
@@ -565,8 +565,8 @@
   },
   "lma-vn-vanmieu": {
    "file": "lma-vn-vanmieu.glb.gz",
-   "bytes": 644862,
-   "glb_bytes": 2407912,
+   "bytes": 453304,
+   "glb_bytes": 1815896,
    "assets": [
     "lma_vanmieu"
    ]
@@ -592,22 +592,19 @@
   },
   "nature": {
    "file": "nature.glb.gz",
-   "bytes": 2003303,
-   "glb_bytes": 7644392,
+   "bytes": 2035632,
+   "glb_bytes": 7738560,
    "assets": [
     "mangrove_clump",
     "tea_bush_row",
     "coffee_shrub",
-    "rubber_tree_row",
     "rice_paddy_patch_flooded",
     "rice_paddy_patch_young",
     "rice_paddy_patch_green",
     "rice_paddy_patch_ripe",
-    "rice_paddy_patch_stubble",
     "banyan_landmark",
     "blossom_tree",
     "banana_plant",
-    "sugarcane_clump",
     "pagoda_gate_hall",
     "pagoda_small",
     "khmer_vihara",
@@ -649,7 +646,10 @@
     "sign_indicate",
     "sign_street",
     "sign_ql",
-    "sign_post_plate"
+    "sign_post_plate",
+    "rice_paddy_patch_stubble",
+    "sugarcane_clump",
+    "rubber_tree_row"
    ]
   },
   "nhaong": {
@@ -669,8 +669,8 @@
   },
   "people": {
    "file": "people.glb.gz",
-   "bytes": 278442,
-   "glb_bytes": 489380,
+   "bytes": 278282,
+   "glb_bytes": 488972,
    "assets": [
     "walker_base",
     "walker_nonla",
@@ -684,8 +684,8 @@
   },
   "people2": {
    "file": "people2.glb.gz",
-   "bytes": 1330840,
-   "glb_bytes": 2358892,
+   "bytes": 1331863,
+   "glb_bytes": 2362544,
    "assets": [
     "walker_child",
     "walker_child_girl",
@@ -753,8 +753,8 @@
   },
   "regional": {
    "file": "regional.glb.gz",
-   "bytes": 1434887,
-   "glb_bytes": 5541836,
+   "bytes": 1433810,
+   "glb_bytes": 5538468,
    "assets": [
     "house_stilt",
     "house_stilt_long",
@@ -783,16 +783,16 @@
     "crop_dragonfruit",
     "crop_vegetables",
     "crop_fields_gold",
-    "crop_pepper",
     "fx_fire_a",
     "fx_fire_b",
-    "fx_fire_c"
+    "fx_fire_c",
+    "crop_pepper"
    ]
   },
   "service": {
    "file": "service.glb.gz",
-   "bytes": 1122661,
-   "glb_bytes": 5077232,
+   "bytes": 1049272,
+   "glb_bytes": 4803212,
    "assets": [
     "svc_clinic",
     "svc_police",
@@ -859,35 +859,21 @@
   },
   "trees": {
    "file": "trees.glb.gz",
-   "bytes": 161898,
-   "glb_bytes": 447148,
+   "bytes": 168991,
+   "glb_bytes": 492584,
    "assets": [
-    "tree_bang",
-    "tree_sao",
-    "tree_dau",
-    "palm_coconut",
     "palm_royal",
+    "tree_bang",
+    "tree_bang_s3",
+    "tree_bang_s2",
     "bamboo_clump"
    ]
   },
   "trees2": {
    "file": "trees2.glb.gz",
-   "bytes": 522870,
-   "glb_bytes": 1403832,
+   "bytes": 444748,
+   "glb_bytes": 1247372,
    "assets": [
-    "tree_phuong",
-    "tree_sau",
-    "tree_me",
-    "palm_areca",
-    "tree_thong",
-    "tree_keo",
-    "tree_bach_dan",
-    "tree_gao",
-    "tree_su",
-    "tree_bang_lang",
-    "tree_ban",
-    "tree_tram",
-    "tree_dipterocarp",
     "tree_evergreen_tall",
     "karst_tower",
     "karst_cluster",
@@ -897,20 +883,93 @@
     "salt_field",
     "lotus_pond",
     "water_hyacinth",
-    "lagoon_stakes"
+    "lagoon_stakes",
+    "tree_keo",
+    "tree_bach_dan",
+    "tree_gao",
+    "tree_su",
+    "tree_ban"
    ]
   },
   "trees3": {
    "file": "trees3.glb.gz",
-   "bytes": 415801,
-   "glb_bytes": 1203216,
+   "bytes": 399815,
+   "glb_bytes": 1159720,
    "assets": [
-    "forest_evergreen",
     "forest_pine",
     "forest_tram",
     "forest_dipterocarp",
     "plantation_acacia",
+    "forest_evergreen",
     "bamboo_grove"
+   ]
+  },
+  "trees4": {
+   "file": "trees4.glb.gz",
+   "bytes": 196868,
+   "glb_bytes": 516272,
+   "assets": [
+    "tree_sao",
+    "tree_dau",
+    "tree_sao_s3",
+    "tree_sao_s2",
+    "tree_dau_s3",
+    "tree_dau_s2"
+   ]
+  },
+  "trees5": {
+   "file": "trees5.glb.gz",
+   "bytes": 175611,
+   "glb_bytes": 440316,
+   "assets": [
+    "tree_phuong",
+    "tree_bang_lang",
+    "tree_bang_lang_s3",
+    "tree_bang_lang_s2",
+    "tree_phuong_s3",
+    "tree_phuong_s2"
+   ]
+  },
+  "trees6": {
+   "file": "trees6.glb.gz",
+   "bytes": 199674,
+   "glb_bytes": 514428,
+   "assets": [
+    "tree_sau",
+    "tree_me",
+    "tree_me_s3",
+    "tree_me_s2",
+    "tree_sau_s3",
+    "tree_sau_s2"
+   ]
+  },
+  "trees7": {
+   "file": "trees7.glb.gz",
+   "bytes": 104325,
+   "glb_bytes": 313160,
+   "assets": [
+    "palm_areca",
+    "palm_coconut",
+    "palm_areca_s3",
+    "palm_areca_s2",
+    "palm_coconut_s3",
+    "palm_coconut_s2"
+   ]
+  },
+  "trees8": {
+   "file": "trees8.glb.gz",
+   "bytes": 170840,
+   "glb_bytes": 458348,
+   "assets": [
+    "tree_thong",
+    "tree_tram",
+    "tree_dipterocarp",
+    "tree_dipterocarp_s3",
+    "tree_dipterocarp_s2",
+    "tree_tram_s3",
+    "tree_tram_s2",
+    "tree_thong_s3",
+    "tree_thong_s2"
    ]
   },
   "vehicles": {
@@ -1047,8 +1106,8 @@
   },
   "work2": {
    "file": "work2.glb.gz",
-   "bytes": 826802,
-   "glb_bytes": 1570196,
+   "bytes": 827588,
+   "glb_bytes": 1572752,
    "assets": [
     "artisan_artisan",
     "artisan_carpenter",
@@ -1086,7 +1145,11 @@
    "tint": [],
    "note": "a small parabolic satellite dish on a galvanized bracket with LNB horn",
    "pbr": true,
-   "standalone_file": "entities/antenna_dish.glb.gz"
+   "standalone_file": "entities/antenna_dish.glb.gz",
+   "label_vi": "ăng ten chảo",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "antenna_tv": {
    "pack": "props",
@@ -1105,7 +1168,11 @@
    "tint": [],
    "note": "a galvanized TV Yagi antenna on a clamped mast",
    "pbr": true,
-   "standalone_file": "entities/antenna_tv.glb.gz"
+   "standalone_file": "entities/antenna_tv.glb.gz",
+   "label_vi": "ăng ten ti vi",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "anvil": {
    "pack": "nature",
@@ -1130,16 +1197,16 @@
    "pack": "work2",
    "size": [
     2.42,
-    1.09,
+    1.34,
     1.54
    ],
    "min": [
     -0.868,
-    0.0,
+    -0.253,
     -0.745
    ],
-   "verts": 3116,
-   "tris": 2896,
+   "verts": 3139,
+   "tris": 2895,
    "tint": [
     1,
     2
@@ -1203,10 +1270,10 @@
    "min": [
     -0.7,
     0.0,
-    -0.663
+    -0.665
    ],
-   "verts": 2921,
-   "tris": 2983,
+   "verts": 2970,
+   "tris": 2986,
    "tint": [
     2
    ],
@@ -1539,15 +1606,15 @@
    "pack": "work2",
    "size": [
     2.27,
-    1.14,
-    1.58
+    1.34,
+    1.59
    ],
    "min": [
     -1.31,
-    -0.021,
-    -0.606
+    -0.223,
+    -0.616
    ],
-   "verts": 2400,
+   "verts": 2426,
    "tris": 2312,
    "tint": [
     2
@@ -1691,22 +1758,26 @@
    "tint": [],
    "note": "hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m",
    "pbr": true,
-   "standalone_file": "entities/assembly_hall.glb.gz"
+   "standalone_file": "entities/assembly_hall.glb.gz",
+   "label_vi": "hội quán người Hoa",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "bamboo_clump": {
    "pack": "trees",
    "size": [
     9.66,
-    10.48,
+    10.38,
     9.44
    ],
    "min": [
     -4.333,
-    0,
+    -0.007,
     -5.437
    ],
-   "verts": 2181,
-   "tris": 1402,
+   "verts": 2156,
+   "tris": 1372,
    "tint": [],
    "note": "bụi tre (Bambusa blumeana, tre gai): a dense F_clump of 14 culms ~8-12 cm across arching outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m)",
    "pbr": true,
@@ -1726,7 +1797,11 @@
     "share": 0.4,
     "sticker": null
    },
-   "standalone_file": "entities/bamboo_clump.glb.gz"
+   "standalone_file": "entities/bamboo_clump.glb.gz",
+   "label_vi": "bụi tre gai",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "bamboo_grove": {
    "pack": "trees3",
@@ -1740,8 +1815,8 @@
     -0.008,
     -5.325
    ],
-   "verts": 3820,
-   "tris": 2720,
+   "verts": 3710,
+   "tris": 2590,
    "tint": [],
    "note": "lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of arching culms ~8-10 m with leaf sprays",
    "pbr": true,
@@ -1860,7 +1935,11 @@
     "share": 0.2,
     "sticker": null
    },
-   "standalone_file": "entities/banana_plant.glb.gz"
+   "standalone_file": "entities/banana_plant.glb.gz",
+   "label_vi": "cây chuối",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "banyan_landmark": {
    "pack": "nature",
@@ -1974,8 +2053,8 @@
     0.0,
     -0.675
    ],
-   "verts": 3527,
-   "tris": 2989,
+   "verts": 3554,
+   "tris": 2994,
    "tint": [
     1,
     2
@@ -2065,7 +2144,11 @@
    ],
    "note": "hoa: spreading flowering tree (đào, mai, phượng, bằng lăng…) with gnarled branches & dense blossom; ~6 m; paint A = blossom",
    "pbr": true,
-   "standalone_file": "entities/blossom_tree.glb.gz"
+   "standalone_file": "entities/blossom_tree.glb.gz",
+   "label_vi": "cây hoa",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "boat_barge": {
    "pack": "boats",
@@ -2631,7 +2714,11 @@
      0
     ]
    },
-   "standalone_file": "entities/boat_ghe.glb.gz"
+   "standalone_file": "entities/boat_ghe.glb.gz",
+   "label_vi": "ghe chợ nổi",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "boat_ghebau": {
    "pack": "vehicles2",
@@ -2794,7 +2881,11 @@
      ]
     ]
    },
-   "standalone_file": "entities/boat_kayak.glb.gz"
+   "standalone_file": "entities/boat_kayak.glb.gz",
+   "label_vi": "thuyền kayak Hạ Long",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "boat_motor": {
    "pack": "boats2",
@@ -3647,7 +3738,11 @@
      ]
     ]
    },
-   "standalone_file": "entities/boat_xuong.glb.gz"
+   "standalone_file": "entities/boat_xuong.glb.gz",
+   "label_vi": "xuồng ba lá chợ nổi",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "buffalo": {
    "pack": "animals",
@@ -3699,7 +3794,8 @@
      0
     ]
    },
-   "standalone_file": "entities/buffalo.glb.gz"
+   "standalone_file": "entities/buffalo.glb.gz",
+   "linear": true
   },
   "buffalo_calf": {
    "pack": "animals2",
@@ -3742,7 +3838,8 @@
     ],
     "share": 0.15
    },
-   "standalone_file": "entities/buffalo_calf.glb.gz"
+   "standalone_file": "entities/buffalo_calf.glb.gz",
+   "linear": true
   },
   "buffalo_graze": {
    "pack": "animals2",
@@ -3792,7 +3889,8 @@
      0
     ]
    },
-   "standalone_file": "entities/buffalo_graze.glb.gz"
+   "standalone_file": "entities/buffalo_graze.glb.gz",
+   "linear": true
   },
   "buffalo_rider": {
    "pack": "animals2",
@@ -3843,7 +3941,8 @@
     ],
     "share": 0.15
    },
-   "standalone_file": "entities/buffalo_rider.glb.gz"
+   "standalone_file": "entities/buffalo_rider.glb.gz",
+   "linear": true
   },
   "cable_gondola": {
    "pack": "vehicles2",
@@ -3875,7 +3974,11 @@
     "left": [],
     "right": []
    },
-   "pbr": true
+   "pbr": true,
+   "label_vi": "cabin cáp treo",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "cable_tram": {
    "pack": "vehicles2",
@@ -3907,7 +4010,11 @@
     "left": [],
     "right": []
    },
-   "pbr": true
+   "pbr": true,
+   "label_vi": "cabin cáp treo lớn",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "caodai_temple": {
    "pack": "nature",
@@ -3926,7 +4033,11 @@
    "tint": [],
    "note": "Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m",
    "pbr": true,
-   "standalone_file": "entities/caodai_temple.glb.gz"
+   "standalone_file": "entities/caodai_temple.glb.gz",
+   "label_vi": "thánh thất Cao Đài",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "cart_flowers": {
    "pack": "street2",
@@ -4025,7 +4136,8 @@
     ],
     "share": 0.4
    },
-   "standalone_file": "entities/cat.glb.gz"
+   "standalone_file": "entities/cat.glb.gz",
+   "linear": true
   },
   "cat_lying": {
    "pack": "animals2",
@@ -4066,7 +4178,8 @@
     ],
     "share": 0.3
    },
-   "standalone_file": "entities/cat_lying.glb.gz"
+   "standalone_file": "entities/cat_lying.glb.gz",
+   "linear": true
   },
   "cau_doi": {
    "pack": "culture-home",
@@ -4147,16 +4260,16 @@
    "pack": "culture-home",
    "size": [
     1.04,
-    1.41,
-    1.03
+    1.5,
+    1.1
    ],
    "min": [
-    -0.517,
-    -0.006,
-    -0.509
+    -0.509,
+    0.0,
+    -0.554
    ],
-   "verts": 26876,
-   "tris": 18000,
+   "verts": 7672,
+   "tris": 11052,
    "tint": [],
    "note": "cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit and a few red envelopes (blank) on the branches",
    "pbr": true,
@@ -4221,7 +4334,8 @@
     "share": null,
     "sticker": null
    },
-   "standalone_file": "entities/chicken.glb.gz"
+   "standalone_file": "entities/chicken.glb.gz",
+   "linear": true
   },
   "chicken_flock": {
    "pack": "animals2",
@@ -4261,7 +4375,8 @@
     ],
     "share": 0.5
    },
-   "standalone_file": "entities/chicken_flock.glb.gz"
+   "standalone_file": "entities/chicken_flock.glb.gz",
+   "linear": true
   },
   "choi_vit": {
    "pack": "regional",
@@ -4361,7 +4476,11 @@
    "tint": [],
    "note": "a small parish chapel: one nave, a bell tower with a short spire, ~8 m",
    "pbr": true,
-   "standalone_file": "entities/church_small.glb.gz"
+   "standalone_file": "entities/church_small.glb.gz",
+   "label_vi": "nhà nguyện nhỏ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "co": {
    "pack": "culture-home",
@@ -4380,7 +4499,11 @@
    "tint": [],
    "note": "cờ đỏ sao vàng on a 4 m pole (household / street flag): a 1.2 x 0.8 m red field (width 2/3 of the length) with a centred yellow five-pointed star whose points lie 1/5 of the length from its centre, slightly waved; origin at the pole foot, the flag flying toward +x",
    "pbr": true,
-   "standalone_file": "entities/co.glb.gz"
+   "standalone_file": "entities/co.glb.gz",
+   "label_vi": "cờ đỏ sao vàng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "co_cornice": {
    "pack": "midrise",
@@ -4485,7 +4608,11 @@
      1600
     ]
    },
-   "standalone_file": "entities/coffee_shrub.glb.gz"
+   "standalone_file": "entities/coffee_shrub.glb.gz",
+   "label_vi": "cà phê vối",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "cong_lang": {
    "pack": "culture-village",
@@ -4504,7 +4631,11 @@
    "tint": [],
    "note": "cổng làng (Northern delta): a 5.6 m wide brick-and-lime gate, an arched 2.4 m x 2.9 m passage under a tiled double-eaved roof with curled corners, two side pillars topped by lotus finials, a blank name plaque over the arch (no characters); faces +z, origin at the threshold centre",
    "pbr": true,
-   "standalone_file": "entities/cong_lang.glb.gz"
+   "standalone_file": "entities/cong_lang.glb.gz",
+   "label_vi": "cổng làng Bắc Bộ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "cover_grass_tuft": {
    "pack": "cover",
@@ -4618,7 +4749,11 @@
      "plant"
     ]
    },
-   "standalone_file": "entities/cover_rice_flooded.glb.gz"
+   "standalone_file": "entities/cover_rice_flooded.glb.gz",
+   "label_vi": "lúa, lúc ngập nước",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "cover_rice_green": {
    "pack": "cover",
@@ -4656,7 +4791,11 @@
      "grow"
     ]
    },
-   "standalone_file": "entities/cover_rice_green.glb.gz"
+   "standalone_file": "entities/cover_rice_green.glb.gz",
+   "label_vi": "lúa xanh",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "cover_rice_ripe": {
    "pack": "cover",
@@ -4695,22 +4834,26 @@
      "harvest"
     ]
    },
-   "standalone_file": "entities/cover_rice_ripe.glb.gz"
+   "standalone_file": "entities/cover_rice_ripe.glb.gz",
+   "label_vi": "lúa chín",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "cover_rice_stubble": {
    "pack": "cover",
    "size": [
-    1.99,
-    0.16,
-    1.99
+    1.96,
+    0.2,
+    2.16
    ],
    "min": [
-    -0.998,
+    -0.982,
     0,
-    -0.987
+    -0.983
    ],
-   "verts": 800,
-   "tris": 400,
+   "verts": 1264,
+   "tris": 632,
    "tint": [],
    "note": "lúa (stubble): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.15 m tall; rows along x, tiles edge to edge",
    "pbr": true,
@@ -4734,7 +4877,11 @@
      "fallow"
     ]
    },
-   "standalone_file": "entities/cover_rice_stubble.glb.gz"
+   "standalone_file": "entities/cover_rice_stubble.glb.gz",
+   "label_vi": "gốc rạ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "cover_rice_young": {
    "pack": "cover",
@@ -4773,7 +4920,11 @@
      "grow"
     ]
    },
-   "standalone_file": "entities/cover_rice_young.glb.gz"
+   "standalone_file": "entities/cover_rice_young.glb.gz",
+   "label_vi": "lúa non",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "cover_weed_clump": {
    "pack": "cover",
@@ -4855,7 +5006,8 @@
     ],
     "share": 0.15
    },
-   "standalone_file": "entities/cow_calf.glb.gz"
+   "standalone_file": "entities/cow_calf.glb.gz",
+   "linear": true
   },
   "cow_yellow": {
    "pack": "animals2",
@@ -4901,7 +5053,8 @@
     ],
     "share": 0.4
    },
-   "standalone_file": "entities/cow_yellow.glb.gz"
+   "standalone_file": "entities/cow_yellow.glb.gz",
+   "linear": true
   },
   "crop_cassava": {
    "pack": "regional",
@@ -4951,7 +5104,11 @@
      0
     ]
    },
-   "standalone_file": "entities/crop_cassava.glb.gz"
+   "standalone_file": "entities/crop_cassava.glb.gz",
+   "label_vi": "cây sắn",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "crop_dragonfruit": {
    "pack": "regional",
@@ -4993,7 +5150,11 @@
     "share": 0.3,
     "sticker": null
    },
-   "standalone_file": "entities/crop_dragonfruit.glb.gz"
+   "standalone_file": "entities/crop_dragonfruit.glb.gz",
+   "label_vi": "vườn thanh long",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "crop_fields_gold": {
    "pack": "regional",
@@ -5038,7 +5199,11 @@
      0
     ]
    },
-   "standalone_file": "entities/crop_fields_gold.glb.gz"
+   "standalone_file": "entities/crop_fields_gold.glb.gz",
+   "label_vi": "cánh đồng lúa chín",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "crop_fruit_orchard": {
    "pack": "regional",
@@ -5084,7 +5249,11 @@
      0
     ]
    },
-   "standalone_file": "entities/crop_fruit_orchard.glb.gz"
+   "standalone_file": "entities/crop_fruit_orchard.glb.gz",
+   "label_vi": "vườn cam",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "crop_fruit_orchard_red": {
    "pack": "regional",
@@ -5129,7 +5298,11 @@
      1
     ]
    },
-   "standalone_file": "entities/crop_fruit_orchard_red.glb.gz"
+   "standalone_file": "entities/crop_fruit_orchard_red.glb.gz",
+   "label_vi": "vườn cây trái đỏ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "crop_fruit_orchard_yellow": {
    "pack": "regional",
@@ -5174,7 +5347,11 @@
      2
     ]
    },
-   "standalone_file": "entities/crop_fruit_orchard_yellow.glb.gz"
+   "standalone_file": "entities/crop_fruit_orchard_yellow.glb.gz",
+   "label_vi": "vườn cây trái vàng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "crop_maize": {
    "pack": "regional",
@@ -5280,8 +5457,8 @@
     -0.053,
     -0.798
    ],
-   "verts": 1432,
-   "tris": 776,
+   "verts": 1344,
+   "tris": 672,
    "tint": [],
    "note": "hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of glossy heart-shaped leaves, Tây Nguyên / Gia Lai",
    "pbr": true,
@@ -5303,7 +5480,11 @@
     "share": 0.3,
     "sticker": null
    },
-   "standalone_file": "entities/crop_pepper.glb.gz"
+   "standalone_file": "entities/crop_pepper.glb.gz",
+   "label_vi": "hồ tiêu",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "crop_vegetables": {
    "pack": "regional",
@@ -5341,7 +5522,11 @@
      0
     ]
    },
-   "standalone_file": "entities/crop_vegetables.glb.gz"
+   "standalone_file": "entities/crop_vegetables.glb.gz",
+   "label_vi": "luống rau",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "dinh_hall": {
    "pack": "nature",
@@ -5398,7 +5583,8 @@
     "share": null,
     "sticker": null
    },
-   "standalone_file": "entities/dog.glb.gz"
+   "standalone_file": "entities/dog.glb.gz",
+   "linear": true
   },
   "dog_black": {
    "pack": "animals2",
@@ -5433,7 +5619,8 @@
     ],
     "share": 0.3
    },
-   "standalone_file": "entities/dog_black.glb.gz"
+   "standalone_file": "entities/dog_black.glb.gz",
+   "linear": true
   },
   "dog_yellow": {
    "pack": "animals2",
@@ -5468,7 +5655,8 @@
     ],
     "share": 0.5
    },
-   "standalone_file": "entities/dog_yellow.glb.gz"
+   "standalone_file": "entities/dog_yellow.glb.gz",
+   "linear": true
   },
   "drying_rack": {
    "pack": "nature",
@@ -5534,7 +5722,8 @@
     "share": null,
     "sticker": null
    },
-   "standalone_file": "entities/duck.glb.gz"
+   "standalone_file": "entities/duck.glb.gz",
+   "linear": true
   },
   "duck_flock": {
    "pack": "animals2",
@@ -5582,7 +5771,8 @@
      0
     ]
    },
-   "standalone_file": "entities/duck_flock.glb.gz"
+   "standalone_file": "entities/duck_flock.glb.gz",
+   "linear": true
   },
   "duck_herder": {
    "pack": "animals2",
@@ -5933,16 +6123,16 @@
    "pack": "trees3",
    "size": [
     18.69,
-    15.76,
+    15.75,
     19.1
    ],
    "min": [
     -8.813,
-    -0.024,
+    -0.015,
     -11.215
    ],
-   "verts": 3006,
-   "tris": 1708,
+   "verts": 2896,
+   "tris": 1578,
    "tint": [
     1
    ],
@@ -5978,22 +6168,26 @@
      ]
     ]
    },
-   "standalone_file": "entities/forest_dipterocarp.glb.gz"
+   "standalone_file": "entities/forest_dipterocarp.glb.gz",
+   "label_vi": "rừng khộp",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "forest_evergreen": {
    "pack": "trees3",
    "size": [
-    16.07,
-    30.32,
-    16.45
+    19.53,
+    30.53,
+    18.96
    ],
    "min": [
-    -7.878,
-    -0.025,
-    -7.797
+    -10.059,
+    -0.233,
+    -8.751
    ],
-   "verts": 10740,
-   "tris": 6282,
+   "verts": 10210,
+   "tris": 5980,
    "tint": [],
    "note": "rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, sub-canopy & understorey shrubs",
    "pbr": true,
@@ -6029,8 +6223,8 @@
     0.0,
     -6.358
    ],
-   "verts": 5616,
-   "tris": 2970,
+   "verts": 5580,
+   "tris": 2922,
    "tint": [],
    "note": "đồi thông Đà Lạt: a ~15 m stand of 6 Pinus kesiya 14-22 m (the knoll is the terrain's)",
    "pbr": true,
@@ -6064,8 +6258,8 @@
     -0.007,
     -6.933
    ],
-   "verts": 4752,
-   "tris": 2970,
+   "verts": 4510,
+   "tris": 2684,
    "tint": [],
    "note": "rừng tràm U Minh: ~13 m patch of 11 slender pale melaleuca trees",
    "pbr": true,
@@ -6242,7 +6436,11 @@
    "tint": [],
    "note": "a tall grey smoke column of stacked swirling puffs widening and lightening upward, ~30 m",
    "pbr": true,
-   "standalone_file": "entities/fx_smoke_column.glb.gz"
+   "standalone_file": "entities/fx_smoke_column.glb.gz",
+   "label_vi": "cột khói",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "ganh_hang_rong": {
    "pack": "culture-street",
@@ -6324,7 +6522,8 @@
     ],
     "share": 0.3
    },
-   "standalone_file": "entities/goat.glb.gz"
+   "standalone_file": "entities/goat.glb.gz",
+   "linear": true
   },
   "goat_herd": {
    "pack": "animals2",
@@ -6366,7 +6565,8 @@
     ],
     "share": 0.35
    },
-   "standalone_file": "entities/goat_herd.glb.gz"
+   "standalone_file": "entities/goat_herd.glb.gz",
+   "linear": true
   },
   "hang_rao_tre": {
    "pack": "culture-village",
@@ -6404,7 +6604,11 @@
    "tint": [],
    "note": "a Hindu gopuram-style temple: a five-tier stepped tower on a platform with a gold finial, ~8 m",
    "pbr": true,
-   "standalone_file": "entities/hindu_gopuram.glb.gz"
+   "standalone_file": "entities/hindu_gopuram.glb.gz",
+   "label_vi": "đền Hindu có tháp cổng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "horse": {
    "pack": "animals2",
@@ -6507,7 +6711,8 @@
      0
     ]
    },
-   "standalone_file": "entities/horse_pack.glb.gz"
+   "standalone_file": "entities/horse_pack.glb.gz",
+   "linear": true
   },
   "horse_rider": {
    "pack": "animals2",
@@ -6710,7 +6915,11 @@
      ]
     ]
    },
-   "standalone_file": "entities/house_floating.glb.gz"
+   "standalone_file": "entities/house_floating.glb.gz",
+   "label_vi": "nhà nổi, nhà bè",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "house_hmong": {
    "pack": "regional",
@@ -7690,7 +7899,7 @@
      12.7
     ]
    ],
-   "verts": 29399,
+   "verts": 29403,
    "tris": 16479,
    "tint": [],
    "note": "Tonkin Palace: long yellow facade on Ngô Quyền, green windows, pediment, mansard, balustraded parapet, glazed marquise",
@@ -7700,19 +7909,7 @@
     "scene": "hn",
     "key": "Q10743330",
     "id": "hn:q10743330",
-    "front": 1.8675,
-    "hide": [
-     [
-      15.0,
-      -33.0,
-      42.0,
-      -33.0,
-      42.0,
-      27.0,
-      15.0,
-      27.0
-     ]
-    ]
+    "front": 1.8675
    },
    "materials": {
     "bbp_base_wall": [
@@ -7818,7 +8015,11 @@
      "slate"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Bắc Bộ Phủ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_baotang_mythuat": {
    "pack": "lma-hcm-baotang_mythuat",
@@ -7924,7 +8125,11 @@
      "tiles"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Bảo tàng Mỹ thuật",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_baotang_tp": {
    "pack": "lma-hcm-baotang_tp",
@@ -8004,8 +8209,8 @@
      6.6
     ]
    ],
-   "verts": 56624,
-   "tris": 30940,
+   "verts": 56536,
+   "tris": 30910,
    "tint": [],
    "note": "Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre",
    "lod": 0,
@@ -8066,7 +8271,11 @@
      "stone"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Bảo tàng Thành phố (dinh Gia Long)",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_baotangcachmang": {
    "pack": "lma-hn-baotangcachmang",
@@ -8106,8 +8315,8 @@
      -51.3
     ],
     [
-     29.6,
-     -37.5
+     30.4,
+     -37.3
     ],
     [
      42.8,
@@ -8126,7 +8335,7 @@
      32.4
     ]
    ],
-   "verts": 67514,
+   "verts": 67508,
    "tris": 39300,
    "tint": [],
    "note": "Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance",
@@ -8194,7 +8403,11 @@
      "plain"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Bảo tàng Cách mạng (Sở Thương chính cũ)",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_baotanglichsu": {
    "pack": "lma-hn-baotanglichsu",
@@ -8250,7 +8463,7 @@
      29.5
     ]
    ],
-   "verts": 30554,
+   "verts": 30564,
    "tris": 15548,
    "tint": [],
    "note": "National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets",
@@ -8330,12 +8543,16 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Bảo tàng Lịch sử Quốc gia",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_baotangphunu": {
    "pack": "lma-hn-baotangphunu",
    "size": [
-    52.2,
+    52.21,
     22.0,
     55.85
    ],
@@ -8434,7 +8651,11 @@
      "metal"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Bảo tàng Phụ nữ Việt Nam",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_benthanh": {
    "pack": "lma-hcm-benthanh",
@@ -8558,8 +8779,8 @@
      33.0
     ]
    ],
-   "verts": 53348,
-   "tris": 30864,
+   "verts": 53298,
+   "tris": 30842,
    "tint": [],
    "note": "Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs",
    "lod": 0,
@@ -8662,100 +8883,108 @@
      "yinyang"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Chợ Bến Thành",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_bitexco": {
    "pack": "lma-hcm-bitexco",
    "size": [
-    77.0,
+    77.25,
     269.0,
-    85.96
+    82.67
    ],
    "min": [
-    -35.5,
+    -35.75,
     0.0,
-    -40.316
+    -40.116
    ],
    "foot": [
     [
-     -35.5,
+     -35.8,
      3.6
     ],
     [
-     -35.4,
+     -35.5,
      -1.3
     ],
     [
-     -35.0,
+     -35.4,
+     -1.7
+    ],
+    [
+     -35.1,
      -3.8
     ],
     [
-     -33.5,
-     -10.4
+     -33.6,
+     -10.3
     ],
     [
-     -31.6,
-     -15.6
+     -31.7,
+     -15.5
     ],
     [
-     -28.0,
-     -23.1
+     -28.1,
+     -23.0
     ],
     [
-     -27.8,
-     -23.4
+     -27.9,
+     -23.3
     ],
     [
-     -25.3,
-     -27.1
+     -25.4,
+     -27.0
     ],
     [
-     -21.9,
-     -30.6
+     -22.0,
+     -30.4
     ],
     [
-     -19.0,
-     -33.1
+     -19.1,
+     -32.9
     ],
     [
-     -6.8,
-     -43.1
+     -16.7,
+     -34.5
     ],
     [
-     -5.3,
-     -44.2
+     -14.0,
+     -36.1
     ],
     [
-     -3.5,
-     -45.0
+     0.1,
+     -41.9
     ],
     [
-     -1.7,
-     -45.5
+     1.9,
+     -42.4
     ],
     [
-     0.2,
-     -45.6
-    ],
-    [
-     2.2,
-     -45.5
-    ],
-    [
-     4.0,
-     -45.0
+     3.8,
+     -42.6
     ],
     [
      5.7,
-     -44.2
+     -42.4
     ],
     [
-     7.3,
-     -43.1
+     7.6,
+     -41.9
     ],
     [
-     8.7,
-     -41.7
+     9.3,
+     -41.1
+    ],
+    [
+     10.9,
+     -40.0
+    ],
+    [
+     12.2,
+     -38.6
     ],
     [
      39.6,
@@ -8783,35 +9012,35 @@
     ],
     [
      3.9,
-     40.3
+     40.1
     ],
     [
      -1.2,
-     38.2
+     38.0
     ],
     [
      -9.5,
-     34.5
+     34.3
     ],
     [
-     -32.1,
+     -32.3,
      14.1
     ],
     [
-     -33.7,
+     -33.9,
      12.4
     ],
     [
-     -34.8,
+     -35.0,
      10.8
     ],
     [
-     -35.3,
+     -35.5,
      8.2
     ]
    ],
-   "verts": 7434,
-   "tris": 6464,
+   "verts": 10153,
+   "tris": 8788,
    "tint": [],
    "note": "Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad",
    "lod": 0,
@@ -8848,7 +9077,14 @@
      "plain"
     ]
    },
-   "night": "flood"
+   "night": {
+    "flood": "#161c28",
+    "windows": "grid"
+   },
+   "label_vi": "Tòa tháp Bitexco",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_buudien": {
    "pack": "lma-hcm-buudien",
@@ -8881,7 +9117,7 @@
     ],
     [
      7.5,
-     -42.1
+     -42.2
     ],
     [
      7.8,
@@ -8944,8 +9180,8 @@
      7.0
     ]
    ],
-   "verts": 40807,
-   "tris": 24096,
+   "verts": 40761,
+   "tris": 24076,
    "tint": [],
    "note": "Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall",
    "lod": 0,
@@ -9042,7 +9278,11 @@
      "stone"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Bưu điện Trung tâm Sài Gòn",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_caucantho": {
    "pack": "lma-vn-cantho",
@@ -9114,7 +9354,7 @@
      -303.9
     ]
    ],
-   "verts": 17366,
+   "verts": 17295,
    "tris": 9708,
    "tint": [],
    "note": "Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 144 fan stays",
@@ -9191,7 +9431,11 @@
      "paving"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Cầu Cần Thơ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_caurong": {
    "pack": "lma-dn-caurong",
@@ -9377,12 +9621,16 @@
      "plain"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Cầu Rồng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_causonghan": {
    "pack": "lma-dn-causonghan",
    "size": [
-    483.79,
+    482.86,
     45.28,
     79.53
    ],
@@ -9417,16 +9665,16 @@
      28.2
     ],
     [
-     291.4,
-     34.2
+     275.0,
+     32.0
     ],
     [
-     291.2,
-     35.4
+     274.9,
+     33.1
     ],
     [
-     289.7,
-     46.4
+     273.4,
+     44.1
     ],
     [
      248.6,
@@ -9441,8 +9689,8 @@
      -16.8
     ]
    ],
-   "verts": 19929,
-   "tris": 12134,
+   "verts": 19689,
+   "tris": 11990,
    "tint": [],
    "note": "Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans",
    "lod": 0,
@@ -9521,7 +9769,11 @@
      "metal"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Cầu quay sông Hàn",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_cauvang": {
    "pack": "lma-vn-bana",
@@ -9734,13 +9986,17 @@
      "plain"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Cầu Vàng, Bà Nà",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_chocairang": {
    "pack": "lma-vn-cairang",
    "size": [
     24.68,
-    7.18,
+    6.83,
     28.23
    ],
    "min": [
@@ -9927,7 +10183,11 @@
      "tiles"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Chợ nổi Cái Răng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_chuacau": {
    "pack": "lma-vn-hoian",
@@ -10116,7 +10376,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Chùa Cầu Hội An",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_chuakhmer": {
    "pack": "lma-vn-soctrang",
@@ -10249,7 +10513,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Chùa Dơi (Mahatup)",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_conrua": {
    "pack": "lma-hcm-conrua",
@@ -10393,8 +10661,8 @@
      0.5
     ]
    ],
-   "verts": 3753,
-   "tris": 2110,
+   "verts": 3817,
+   "tris": 2142,
    "tint": [],
    "note": "Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake",
    "lod": 0,
@@ -10402,8 +10670,8 @@
    "place": {
     "scene": "hcm",
     "key": "Hồ Con Rùa",
-    "x": -223.0,
-    "y": 1120.0,
+    "x": -223.3,
+    "y": 1114.1,
     "front": 0.0
    },
    "materials": {
@@ -10558,7 +10826,11 @@
      "plain"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Cột cờ Hà Nội",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_denhung": {
    "pack": "lma-vn-denhung",
@@ -10803,7 +11075,11 @@
      "plain"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Dinh Độc Lập",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_dongxuan": {
    "pack": "lma-hn-dongxuan",
@@ -10867,7 +11143,7 @@
      71.4
     ]
    ],
-   "verts": 8276,
+   "verts": 8262,
    "tris": 4720,
    "tint": [],
    "note": "Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign",
@@ -10947,7 +11223,11 @@
      "tiles"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Chợ Đồng Xuân",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_ducba": {
    "pack": "lma-hcm-ducba",
@@ -11071,8 +11351,8 @@
      29.1
     ]
    ],
-   "verts": 59504,
-   "tris": 35580,
+   "verts": 59462,
+   "tris": 35555,
    "tint": [],
    "note": "Notre-Dame Saigon: twin brick towers with grey spires and crosses, rose window, gable clock, nave, transept, apse",
    "lod": 0,
@@ -11169,7 +11449,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Nhà thờ Đức Bà Sài Gòn",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_gadalat": {
    "pack": "lma-vn-dalat",
@@ -11197,8 +11481,12 @@
      -0.5
     ],
     [
+     -3.3,
+     -5.5
+    ],
+    [
      -1.8,
-     -7.6
+     -7.7
     ],
     [
      -0.4,
@@ -11217,12 +11505,12 @@
      -3.6
     ],
     [
-     6.5,
-     0.5
+     6.3,
+     0.8
     ],
     [
-     1.8,
-     7.6
+     3.1,
+     5.7
     ],
     [
      0.4,
@@ -11437,17 +11725,21 @@
      "plaster"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Hải đăng Kê Gà",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_hoalo": {
    "pack": "lma-hn-hoalo",
    "size": [
-    61.32,
+    61.35,
     8.65,
     115.34
    ],
    "min": [
-    -35.0,
+    -35.027,
     0.0,
     -61.87
    ],
@@ -11505,7 +11797,7 @@
      61.9
     ]
    ],
-   "verts": 8898,
+   "verts": 8884,
    "tris": 4430,
    "tint": [],
    "note": "Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind",
@@ -11591,7 +11883,11 @@
      "stone"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Nhà tù Hỏa Lò",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_konklor": {
    "pack": "lma-vn-kontum-konklor",
@@ -11906,9 +12202,9 @@
   "lma_lang_hcm": {
    "pack": "lma-vn-hanoi-lang_hcm",
    "size": [
-    58.13,
+    58.15,
     21.62,
-    187.29
+    187.41
    ],
    "min": [
     -22.004,
@@ -12006,7 +12302,11 @@
      "stone"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Lăng Chủ tịch Hồ Chí Minh",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_longbien": {
    "pack": "lma-hn-longbien",
@@ -12090,7 +12390,7 @@
      13.1
     ]
    ],
-   "verts": 15512,
+   "verts": 15756,
    "tris": 8794,
    "tint": [],
    "note": "Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene)",
@@ -12104,13 +12404,6 @@
     "site": [
      "OSM way/874082896 (deck outline), way/28366870 (track)",
      711.0
-    ],
-    "rail": [
-     8.0,
-     -1.34,
-     3.18,
-     654.19,
-     278.51
     ]
    },
    "materials": {
@@ -12163,7 +12456,11 @@
      "plain"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Cầu Long Biên",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_lungcu": {
    "pack": "lma-vn-lungcu",
@@ -12318,19 +12615,23 @@
      "stone"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Cột cờ Lũng Cú",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_motcot": {
    "pack": "lma-vn-hanoi-motcot",
    "size": [
-    22.67,
+    22.76,
     10.33,
-    22.67
+    22.75
    ],
    "min": [
-    -11.299,
+    -11.331,
     -0.6,
-    -11.297
+    -11.346
    ],
    "foot": [
     [
@@ -12422,7 +12723,7 @@
      -1.8
     ]
    ],
-   "verts": 6478,
+   "verts": 6630,
    "tris": 5592,
    "tint": [],
    "note": "One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond",
@@ -12529,7 +12830,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Chùa Một Cột",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_myson": {
    "pack": "lma-vn-myson",
@@ -12633,7 +12938,7 @@
      -32.7
     ]
    ],
-   "verts": 11527,
+   "verts": 11563,
    "tris": 7078,
    "tint": [],
    "note": "My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound",
@@ -12893,6 +13198,10 @@
      0.0,
      "stone"
     ]
+   },
+   "label_vi": "Thánh địa Mỹ Sơn (nhóm A, B, C, D)",
+   "base": {
+    "text.label_vi": []
    }
   },
   "lma_ngocson": {
@@ -13055,18 +13364,6 @@
     "site": [
      "OSM way/39168425",
      55.0
-    ],
-    "hide": [
-     [
-      0.46,
-      -22.0,
-      8.91,
-      -20.68,
-      10.42,
-      -30.39,
-      1.97,
-      -31.71
-     ]
     ]
    },
    "materials": {
@@ -13209,7 +13506,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Đền Ngọc Sơn",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_ngomon": {
    "pack": "lma-vn-hue-ngomon",
@@ -13289,7 +13590,7 @@
      -10.8
     ]
    ],
-   "verts": 29644,
+   "verts": 29633,
    "tris": 26792,
    "tint": [],
    "note": "Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs",
@@ -13607,7 +13908,7 @@
      -11.1
     ],
     [
-     -28.9,
+     -29.1,
      -19.2
     ],
     [
@@ -13620,7 +13921,7 @@
     ],
     [
      -16.4,
-     -30.6
+     -30.8
     ],
     [
      -8.0,
@@ -13659,8 +13960,8 @@
      2.6
     ]
    ],
-   "verts": 34906,
-   "tris": 22244,
+   "verts": 35001,
+   "tris": 22297,
    "tint": [],
    "note": "Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house",
    "lod": 0,
@@ -13745,7 +14046,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Nhà hát Thành phố Hồ Chí Minh",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_nhahathp": {
    "pack": "lma-vn-haiphong",
@@ -13866,7 +14171,11 @@
      "plaster"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Nhà hát lớn Hải Phòng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_nhahatlon": {
    "pack": "lma-hn-nhahatlon",
@@ -13990,7 +14299,7 @@
      -3.0
     ]
    ],
-   "verts": 47191,
+   "verts": 47199,
    "tris": 28853,
    "tint": [],
    "note": "Hanoi Opera House: domed front pavilions, giant Ionic columns, balustrades, pediment, slate mansards, stage-house gable",
@@ -14088,7 +14397,11 @@
      "slate"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Nhà hát Lớn Hà Nội",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_nhathocuabac": {
    "pack": "lma-hn-nhathocuabac",
@@ -14125,7 +14438,7 @@
     ],
     [
      14.9,
-     -16.1
+     -15.8
     ],
     [
      19.6,
@@ -14252,7 +14565,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Nhà thờ Cửa Bắc",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_nhathogokontum": {
    "pack": "lma-vn-kontum-nhathogokontum",
@@ -14397,7 +14714,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Nhà thờ gỗ Kon Tum",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_nhathohamlong": {
    "pack": "lma-hn-nhathohamlong",
@@ -14603,19 +14924,23 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Nhà thờ Hàm Long",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_nhatholon": {
    "pack": "lma-hn-nhatholon",
    "size": [
-    70.78,
+    70.79,
     32.9,
-    51.22
+    51.23
    ],
    "min": [
     -31.878,
     0.0,
-    -29.385
+    -29.402
    ],
    "foot": [
     [
@@ -14707,7 +15032,7 @@
      -8.7
     ]
    ],
-   "verts": 64575,
+   "verts": 64461,
    "tris": 37840,
    "tint": [],
    "note": "St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross",
@@ -14841,7 +15166,11 @@
      "plain"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Nhà thờ Lớn Hà Nội",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_nhathosapa": {
    "pack": "lma-vn-sapa",
@@ -14994,7 +15323,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Nhà thờ đá Sa Pa",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_oquanchuong": {
    "pack": "lma-hn-oquanchuong",
@@ -15146,7 +15479,11 @@
      "stone"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Ô Quan Chưởng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_ponagar": {
    "pack": "lma-vn-nhatrang",
@@ -15313,7 +15650,11 @@
      "stone"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Tháp Bà Po Nagar",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_quansu": {
    "pack": "lma-hn-quansu",
@@ -15381,7 +15722,7 @@
      2.3
     ]
    ],
-   "verts": 21535,
+   "verts": 21566,
    "tris": 13348,
    "tint": [],
    "note": "Quán Sứ pagoda: tam quan gate with the bell storey's round window, paved yard with bronze urns, square main hall on a stepped platform with a yellow-pillared gallery and two-tier curved roof",
@@ -15527,7 +15868,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Chùa Quán Sứ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_thapbut": {
    "pack": "lma-hn-thapbut",
@@ -15687,7 +16032,11 @@
      "plain"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Tháp Bút",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_thaprua": {
    "pack": "lma-hn-thaprua",
@@ -15708,7 +16057,7 @@
     ],
     [
      -2.5,
-     -3.3
+     -3.4
     ],
     [
      -1.3,
@@ -15720,7 +16069,7 @@
     ],
     [
      2.5,
-     -3.3
+     -3.4
     ],
     [
      2.5,
@@ -15736,7 +16085,7 @@
     ],
     [
      2.5,
-     3.3
+     3.4
     ],
     [
      1.3,
@@ -15748,14 +16097,14 @@
     ],
     [
      -2.5,
-     3.3
+     3.4
     ],
     [
      -2.5,
      2.2
     ]
    ],
-   "verts": 14859,
+   "verts": 15051,
    "tris": 9310,
    "tint": [],
    "note": "Turtle Tower: four-level tower with pointed arches on its islet",
@@ -15827,7 +16176,11 @@
      "plaster"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Tháp Rùa",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_thehuc": {
    "pack": "lma-hn-thehuc",
@@ -15987,14 +16340,18 @@
      "lacquer"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Cầu Thê Húc",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_thienmu": {
    "pack": "lma-vn-hue-thienmu",
    "size": [
     55.67,
     27.97,
-    73.78
+    73.8
    ],
    "min": [
     -27.522,
@@ -16568,7 +16925,11 @@
      "glass"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Bến thuyền Tràng An",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_ubnd": {
    "pack": "lma-hcm-ubnd",
@@ -16600,10 +16961,6 @@
      -82.1
     ],
     [
-     -53.7,
-     -82.0
-    ],
-    [
      -53.1,
      -81.8
     ],
@@ -16614,10 +16971,6 @@
     [
      16.0,
      -6.7
-    ],
-    [
-     69.1,
-     59.3
     ],
     [
      70.6,
@@ -16640,8 +16993,8 @@
      15.1
     ]
    ],
-   "verts": 38581,
-   "tris": 23774,
+   "verts": 38448,
+   "tris": 23695,
    "tint": [],
    "note": "Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions",
    "lod": 0,
@@ -16756,7 +17109,11 @@
      "slate"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Trụ sở Ủy ban nhân dân TP.HCM",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "lma_vanmieu": {
    "pack": "lma-vn-vanmieu",
@@ -16864,8 +17221,8 @@
      41.2
     ]
    ],
-   "verts": 49374,
-   "tris": 38732,
+   "verts": 49377,
+   "tris": 38792,
    "tint": [],
    "note": "Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls",
    "lod": 0,
@@ -17103,7 +17460,11 @@
      "wood"
     ]
    },
-   "night": "flood"
+   "night": "flood",
+   "label_vi": "Văn Miếu",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "long_den": {
    "pack": "culture-home",
@@ -17246,7 +17607,11 @@
     "share": 1,
     "sticker": null
    },
-   "standalone_file": "entities/mangrove_clump.glb.gz"
+   "standalone_file": "entities/mangrove_clump.glb.gz",
+   "label_vi": "rừng ngập mặn (đước, mắm)",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "market_stall": {
    "pack": "culture-street",
@@ -17308,7 +17673,11 @@
    ],
    "note": "metro cab car after HCMC Line 1 (3-car sets, standard gauge 1435 mm, 1500 V DC overhead): ~20.5 m long, ~3.0 m wide (estimated), four double doors a side, a raked nose with a big windscreen, single-arm pantograph; paint A = body, paint B = livery stripe; no logo; origin on the rail top",
    "pbr": true,
-   "standalone_file": "entities/metro_car.glb.gz"
+   "standalone_file": "entities/metro_car.glb.gz",
+   "label_vi": "toa metro",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "mosque_small": {
    "pack": "nature",
@@ -17327,7 +17696,11 @@
    "tint": [],
    "note": "a small mosque: white block with a green dome and a minaret, ~9 m",
    "pbr": true,
-   "standalone_file": "entities/mosque_small.glb.gz"
+   "standalone_file": "entities/mosque_small.glb.gz",
+   "label_vi": "thánh đường Hồi giáo nhỏ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "moto_park_scooter": {
    "pack": "props",
@@ -17832,24 +18205,28 @@
    "tint": [],
    "note": "a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m",
    "pbr": true,
-   "standalone_file": "entities/pagoda_small.glb.gz"
+   "standalone_file": "entities/pagoda_small.glb.gz",
+   "label_vi": "chùa làng nhỏ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "palm_areca": {
-   "pack": "trees2",
+   "pack": "trees7",
    "size": [
-    3.56,
-    13.49,
-    3.71
+    3.7,
+    13.6,
+    4.13
    ],
    "min": [
-    -1.489,
+    -1.621,
     -0.0,
-    -1.736
+    -2.058
    ],
-   "verts": 622,
-   "tris": 468,
+   "verts": 1398,
+   "tris": 1246,
    "tint": [],
-   "note": "cau (Areca catechu): very slender straight ringed grey trunk (~0.12 m across), smooth green crownshaft ~1 m, 9 arching fronds 1.6-2 m, an orange nut bunch below the shaft; ~12 m",
+   "note": "cau (Areca catechu): very slender straight ringed grey trunk (~0.14 m across), smooth green crownshaft ~1 m, 9 arching fronds 1.6-2 m, an orange nut bunch below the shaft; ~12 m",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -17864,24 +18241,64 @@
     "share": 0.2,
     "sticker": null
    },
-   "standalone_file": "entities/palm_areca.glb.gz"
+   "standalone_file": "entities/palm_areca.glb.gz",
+   "label_vi": "cây cau",
+   "base": {
+    "text.label_vi": []
+   }
   },
-  "palm_coconut": {
-   "pack": "trees",
+  "palm_areca_s2": {
+   "pack": "trees7",
    "size": [
-    9.58,
-    10.09,
-    9.49
+    3.36,
+    15.65,
+    3.56
    ],
    "min": [
-    -3.727,
-    -0.007,
-    -4.79
+    -2.191,
+    -0.001,
+    -1.768
    ],
-   "verts": 1231,
-   "tris": 1492,
+   "verts": 1518,
+   "tris": 1370,
    "tint": [],
-   "note": "dừa (Cocos nucifera): curved ringed trunk ~0.3 m across, 24 pinnate fronds 4-5 m long, two dead brown ones hanging, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m)",
+   "note": "cau, second shape: old, tall; ~14 m",
+   "pbr": true
+  },
+  "palm_areca_s3": {
+   "pack": "trees7",
+   "size": [
+    3.88,
+    9.94,
+    4.06
+   ],
+   "min": [
+    -1.953,
+    -0.0,
+    -2.058
+   ],
+   "verts": 1134,
+   "tris": 978,
+   "tint": [],
+   "note": "cau, third shape: young, a full crown; ~8 m",
+   "pbr": true
+  },
+  "palm_coconut": {
+   "pack": "trees7",
+   "size": [
+    9.57,
+    11.56,
+    9.61
+   ],
+   "min": [
+    -3.357,
+    -0.007,
+    -4.257
+   ],
+   "verts": 1581,
+   "tris": 2192,
+   "tint": [],
+   "note": "dừa (Cocos nucifera): curved ringed trunk ~0.35 m across, 24 pinnate fronds 4-5 m long from upright to hanging, two dead brown ones, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -17904,7 +18321,47 @@
     "share": 0.4,
     "sticker": null
    },
-   "standalone_file": "entities/palm_coconut.glb.gz"
+   "standalone_file": "entities/palm_coconut.glb.gz",
+   "label_vi": "cây dừa",
+   "base": {
+    "text.label_vi": []
+   }
+  },
+  "palm_coconut_s2": {
+   "pack": "trees7",
+   "size": [
+    9.79,
+    15.1,
+    8.63
+   ],
+   "min": [
+    -2.737,
+    -0.008,
+    -3.931
+   ],
+   "verts": 1785,
+   "tris": 2624,
+   "tint": [],
+   "note": "dừa, second shape: old, tall and leaning; ~14 m",
+   "pbr": true
+  },
+  "palm_coconut_s3": {
+   "pack": "trees7",
+   "size": [
+    8.65,
+    7.83,
+    8.82
+   ],
+   "min": [
+    -3.65,
+    -0.003,
+    -4.447
+   ],
+   "verts": 1237,
+   "tris": 1672,
+   "tint": [],
+   "note": "dừa, third shape: young, a straight thick stem; ~7 m",
+   "pbr": true
   },
   "palm_royal": {
    "pack": "trees",
@@ -17940,7 +18397,11 @@
     "share": 0.05,
     "sticker": null
    },
-   "standalone_file": "entities/palm_royal.glb.gz"
+   "standalone_file": "entities/palm_royal.glb.gz",
+   "label_vi": "cây cau vua",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "pho_stall": {
    "pack": "culture-street",
@@ -18150,7 +18611,8 @@
     ],
     "share": 0.4
    },
-   "standalone_file": "entities/pig.glb.gz"
+   "standalone_file": "entities/pig.glb.gz",
+   "linear": true
   },
   "pig_black": {
    "pack": "animals2",
@@ -18193,7 +18655,12 @@
     ],
     "share": 0.4
    },
-   "standalone_file": "entities/pig_black.glb.gz"
+   "standalone_file": "entities/pig_black.glb.gz",
+   "linear": true,
+   "label_vi": "lợn đen",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "piglets": {
    "pack": "animals2",
@@ -18250,8 +18717,8 @@
     -0.002,
     -6.835
    ],
-   "verts": 9768,
-   "tris": 6168,
+   "verts": 9504,
+   "tris": 5856,
    "tint": [],
    "note": "rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground shader paints the soil; only a dark patch at each foot)",
    "pbr": true,
@@ -18293,7 +18760,11 @@
    "tint": [],
    "note": "a brick planter box with coping rim, soil and flowering shrubs",
    "pbr": true,
-   "standalone_file": "entities/planter_box.glb.gz"
+   "standalone_file": "entities/planter_box.glb.gz",
+   "label_vi": "bồn cây",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "pole_transformer": {
    "pack": "props",
@@ -18312,7 +18783,11 @@
    "tint": [],
    "note": "concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, cable coils & meter box",
    "pbr": true,
-   "standalone_file": "entities/pole_transformer.glb.gz"
+   "standalone_file": "entities/pole_transformer.glb.gz",
+   "label_vi": "cột điện có máy biến áp",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "pot_plant": {
    "pack": "props",
@@ -18333,7 +18808,11 @@
    ],
    "note": "a glazed pot (paint A) with potting soil, upright canes and a leafy plant",
    "pbr": true,
-   "standalone_file": "entities/pot_plant.glb.gz"
+   "standalone_file": "entities/pot_plant.glb.gz",
+   "label_vi": "chậu cây",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "pot_tall": {
    "pack": "props",
@@ -18354,7 +18833,11 @@
    ],
    "note": "a tall fluted planter with a clipped ornamental bonsai tree (cây cảnh); paint A = pot",
    "pbr": true,
-   "standalone_file": "entities/pot_tall.glb.gz"
+   "standalone_file": "entities/pot_tall.glb.gz",
+   "label_vi": "chậu cây cao",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "quat": {
    "pack": "culture-home",
@@ -18555,7 +19038,11 @@
      "plant"
     ]
    },
-   "standalone_file": "entities/rice_paddy_patch_flooded.glb.gz"
+   "standalone_file": "entities/rice_paddy_patch_flooded.glb.gz",
+   "label_vi": "ruộng lúa ngập nước",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "rice_paddy_patch_green": {
    "pack": "nature",
@@ -18593,7 +19080,11 @@
      "grow"
     ]
    },
-   "standalone_file": "entities/rice_paddy_patch_green.glb.gz"
+   "standalone_file": "entities/rice_paddy_patch_green.glb.gz",
+   "label_vi": "ruộng lúa xanh",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "rice_paddy_patch_ripe": {
    "pack": "nature",
@@ -18632,22 +19123,26 @@
      "harvest"
     ]
    },
-   "standalone_file": "entities/rice_paddy_patch_ripe.glb.gz"
+   "standalone_file": "entities/rice_paddy_patch_ripe.glb.gz",
+   "label_vi": "ruộng lúa chín",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "rice_paddy_patch_stubble": {
    "pack": "nature",
    "size": [
-    4.4,
-    0.42,
-    4.4
+    4.41,
+    0.43,
+    4.41
    ],
    "min": [
-    -2.2,
-    -0.08,
-    -2.2
+    -2.203,
+    -0.1,
+    -2.203
    ],
-   "verts": 560,
-   "tris": 280,
+   "verts": 3672,
+   "tris": 2120,
    "tint": [],
    "note": "ruộng lúa, stage stubble: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (stubble)",
    "pbr": true,
@@ -18671,7 +19166,11 @@
      "fallow"
     ]
    },
-   "standalone_file": "entities/rice_paddy_patch_stubble.glb.gz"
+   "standalone_file": "entities/rice_paddy_patch_stubble.glb.gz",
+   "label_vi": "ruộng gốc rạ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "rice_paddy_patch_young": {
    "pack": "nature",
@@ -18710,7 +19209,11 @@
      "grow"
     ]
    },
-   "standalone_file": "entities/rice_paddy_patch_young.glb.gz"
+   "standalone_file": "entities/rice_paddy_patch_young.glb.gz",
+   "label_vi": "ruộng lúa non",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "rom_ra": {
    "pack": "culture-village",
@@ -18762,8 +19265,8 @@
     -0.003,
     -2.689
    ],
-   "verts": 4424,
-   "tris": 2648,
+   "verts": 4336,
+   "tris": 2544,
    "tint": [],
    "note": "cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m",
    "pbr": true,
@@ -18791,7 +19294,11 @@
      800
     ]
    },
-   "standalone_file": "entities/rubber_tree_row.glb.gz"
+   "standalone_file": "entities/rubber_tree_row.glb.gz",
+   "label_vi": "hàng cây cao su",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "salt_field": {
    "pack": "trees2",
@@ -19094,7 +19601,11 @@
      ]
     ]
    },
-   "standalone_file": "entities/ship_container.glb.gz"
+   "standalone_file": "entities/ship_container.glb.gz",
+   "label_vi": "tàu container",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "ship_tanker": {
    "pack": "ships",
@@ -19302,7 +19813,11 @@
    ],
    "note": "a horizontal shop fascia sign (paint A) in a framed box (paint B) with gooseneck lamps; no text",
    "pbr": true,
-   "standalone_file": "entities/sign_frame_h.glb.gz"
+   "standalone_file": "entities/sign_frame_h.glb.gz",
+   "label_vi": "khung biển ngang",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "sign_frame_v": {
    "pack": "props",
@@ -19412,7 +19927,11 @@
      ]
     }
    },
-   "standalone_file": "entities/sign_post_plate.glb.gz"
+   "standalone_file": "entities/sign_post_plate.glb.gz",
+   "label_vi": "cột và tấm biển",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "sign_prohibit": {
    "pack": "nature",
@@ -20483,7 +21002,11 @@
    ],
    "note": "a low plastic table (paint A) with four low stools (paint B), two glasses of trà đá, a chopstick tube and a sauce bottle",
    "pbr": true,
-   "standalone_file": "entities/stools_set.glb.gz"
+   "standalone_file": "entities/stools_set.glb.gz",
+   "label_vi": "bộ bàn ghế nhựa",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "street_lamp": {
    "pack": "props",
@@ -20502,7 +21025,11 @@
    "tint": [],
    "note": "street lamp: bolted galvanized fluted column + sweeping arm + finned luminaire housing + diffuser glass (head at z≈1.9, y≈7.3)",
    "pbr": true,
-   "standalone_file": "entities/street_lamp.glb.gz"
+   "standalone_file": "entities/street_lamp.glb.gz",
+   "label_vi": "đèn đường",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "sugarcane_clump": {
    "pack": "nature",
@@ -20516,8 +21043,8 @@
     -0.002,
     -1.499
    ],
-   "verts": 1390,
-   "tris": 996,
+   "verts": 1368,
+   "tris": 970,
    "tint": [],
    "note": "mía (Saccharum): dense clump of jointed green-gold canes with arching leaf blades & silvery plumes, ~3.6 m",
    "pbr": true,
@@ -20542,7 +21069,11 @@
     "share": 0.15,
     "sticker": null
    },
-   "standalone_file": "entities/sugarcane_clump.glb.gz"
+   "standalone_file": "entities/sugarcane_clump.glb.gz",
+   "label_vi": "bụi mía",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "svc_clinic": {
    "pack": "service",
@@ -20559,7 +21090,7 @@
    "verts": 20173,
    "tris": 13264,
    "tint": [],
-   "note": "trạm y tế phường: a two-storey health station 12.4 x 8 m, mint-green walls, two hipped wings of red tile either side of a glazed upper gallery, a round pediment with the red cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a blank name board, a bay for the ambulance; origin at the front door, the street toward +z",
+   "note": "trạm y tế phường: a two-storey health station 12.4 x 8 m, mint-green walls, two hipped wings of red tile either side of a glazed upper gallery, a round pediment with a green cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a blank name board, a bay for the ambulance; origin at the front door, the street toward +z",
    "pbr": true,
    "service": {
     "flag": [
@@ -21788,7 +22319,11 @@
      1800
     ]
    },
-   "standalone_file": "entities/tea_bush_row.glb.gz"
+   "standalone_file": "entities/tea_bush_row.glb.gz",
+   "label_vi": "hàng chè",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "temple_hall": {
    "pack": "nature",
@@ -21807,7 +22342,11 @@
    "tint": [],
    "note": "đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m",
    "pbr": true,
-   "standalone_file": "entities/temple_hall.glb.gz"
+   "standalone_file": "entities/temple_hall.glb.gz",
+   "label_vi": "đền, phủ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "terrace_slope": {
    "pack": "trees2",
@@ -21947,7 +22486,11 @@
    ],
    "note": "tàu Thống Nhất (SE) passenger coach on metre gauge (1000 mm): ~19.8 m over the couplers, ~2.8 m wide (body size estimated, no published VNR coach drawing), side windows, end doors, gangway, two 2-axle bogies, roof A/C; paint A = livery band and skirt; origin on the rail top",
    "pbr": true,
-   "standalone_file": "entities/train_se.glb.gz"
+   "standalone_file": "entities/train_se.glb.gz",
+   "label_vi": "toa tàu Thống Nhất (SE)",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "tree_bach_dan": {
    "pack": "trees2",
@@ -21986,7 +22529,11 @@
     "share": 0.15,
     "sticker": null
    },
-   "standalone_file": "entities/tree_bach_dan.glb.gz"
+   "standalone_file": "entities/tree_bach_dan.glb.gz",
+   "label_vi": "cây bạch đàn",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "tree_ban": {
    "pack": "trees2",
@@ -22045,24 +22592,28 @@
      3
     ]
    },
-   "standalone_file": "entities/tree_ban.glb.gz"
+   "standalone_file": "entities/tree_ban.glb.gz",
+   "label_vi": "cây hoa ban",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "tree_bang": {
    "pack": "trees",
    "size": [
-    10.29,
-    10.74,
-    10.25
+    10.59,
+    11.92,
+    11.21
    ],
    "min": [
-    -5.212,
-    -0.009,
-    -5.083
+    -5.863,
+    0.0,
+    -5.496
    ],
-   "verts": 5003,
-   "tris": 2692,
+   "verts": 4969,
+   "tris": 2792,
    "tint": [],
-   "note": "cây bàng (Terminalia catappa): buttressed trunk, whorled pagoda boughs with multi-order curved limbs and upturned twigs carrying layered large leaves; ~10 m street tree (the species reaches 10-25 m)",
+   "note": "cây bàng (Terminalia catappa), a street's grown tree: storeys of level boughs from ~5.4 m, 1-2 m apart, with layered large leaves; ~11 m (the species reaches 15-25 m)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -22083,26 +22634,30 @@
     "share": 0.15,
     "sticker": null
    },
-   "standalone_file": "entities/tree_bang.glb.gz"
+   "standalone_file": "entities/tree_bang.glb.gz",
+   "label_vi": "cây bàng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "tree_bang_lang": {
-   "pack": "trees2",
+   "pack": "trees5",
    "size": [
-    8.43,
-    11.32,
-    8.77
+    9.62,
+    12.09,
+    8.99
    ],
    "min": [
-    -4.029,
-    -0.01,
-    -4.2
+    -4.615,
+    0.0,
+    -4.126
    ],
-   "verts": 2358,
-   "tris": 1268,
+   "verts": 2318,
+   "tris": 1400,
    "tint": [
     1
    ],
-   "note": "bằng lăng (Lagerstroemia speciosa): mottled trunk, rounded green crown with upright flower panicles, ~11 m; paint A = panicles (purple May-Jul, green otherwise)",
+   "note": "bằng lăng (Lagerstroemia speciosa), a street's grown tree: slim pale flaking stem, rounded crown with upright flower panicles; ~11 m; paint A = panicles (purple May-Jul, green otherwise)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -22141,24 +22696,104 @@
      7
     ]
    },
-   "standalone_file": "entities/tree_bang_lang.glb.gz"
+   "standalone_file": "entities/tree_bang_lang.glb.gz",
+   "label_vi": "cây bằng lăng",
+   "base": {
+    "text.label_vi": []
+   }
   },
-  "tree_dau": {
-   "pack": "trees",
+  "tree_bang_lang_s2": {
+   "pack": "trees5",
    "size": [
-    10.48,
-    24.79,
-    10.29
+    10.75,
+    13.53,
+    11.03
    ],
    "min": [
-    -5.029,
-    -0.025,
-    -5.026
+    -5.28,
+    0.0,
+    -5.432
    ],
-   "verts": 2510,
-   "tris": 1414,
+   "verts": 2949,
+   "tris": 1736,
+   "tint": [
+    1
+   ],
+   "note": "bằng lăng, second shape: old, a wide crown; ~13 m; paint A = panicles",
+   "pbr": true
+  },
+  "tree_bang_lang_s3": {
+   "pack": "trees5",
+   "size": [
+    7.06,
+    9.28,
+    7.43
+   ],
+   "min": [
+    -3.813,
+    0.0,
+    -3.579
+   ],
+   "verts": 1778,
+   "tris": 1120,
+   "tint": [
+    1
+   ],
+   "note": "bằng lăng, third shape: young, a narrow crown; ~8 m; paint A = panicles",
+   "pbr": true
+  },
+  "tree_bang_s2": {
+   "pack": "trees",
+   "size": [
+    12.52,
+    15.37,
+    12.15
+   ],
+   "min": [
+    -6.596,
+    0.0,
+    -6.203
+   ],
+   "verts": 5343,
+   "tris": 2994,
    "tint": [],
-   "note": "cây dầu rái (Dipterocarpus alatus): very tall straight pale bole, buttressed foot, small high crown of large leaves; ~25 m (Saigon street rows; emergents reach 30-50 m)",
+   "note": "cây bàng, second shape: old, wide storeys; ~14 m",
+   "pbr": true
+  },
+  "tree_bang_s3": {
+   "pack": "trees",
+   "size": [
+    7.55,
+    9.75,
+    7.59
+   ],
+   "min": [
+    -3.676,
+    0.0,
+    -3.67
+   ],
+   "verts": 2485,
+   "tris": 1510,
+   "tint": [],
+   "note": "cây bàng, third shape: young, three clear storeys; ~8 m",
+   "pbr": true
+  },
+  "tree_dau": {
+   "pack": "trees4",
+   "size": [
+    11.78,
+    24.09,
+    11.78
+   ],
+   "min": [
+    -6.943,
+    0.0,
+    -5.76
+   ],
+   "verts": 2474,
+   "tris": 1508,
+   "tint": [],
+   "note": "cây dầu rái (Dipterocarpus alatus), a street's grown tree: straight pale bole ~0.8 m through, a small swelling at the foot, high crown of large leaves; ~24 m (emergents reach 30-50 m)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -22182,22 +22817,62 @@
     "share": 0.1,
     "sticker": null
    },
-   "standalone_file": "entities/tree_dau.glb.gz"
+   "standalone_file": "entities/tree_dau.glb.gz",
+   "label_vi": "cây dầu rái",
+   "base": {
+    "text.label_vi": []
+   }
+  },
+  "tree_dau_s2": {
+   "pack": "trees4",
+   "size": [
+    15.28,
+    24.03,
+    13.88
+   ],
+   "min": [
+    -6.822,
+    0.0,
+    -7.768
+   ],
+   "verts": 2842,
+   "tris": 1712,
+   "tint": [],
+   "note": "cây dầu rái, second shape: older, a wider crown on heavy boughs from ~12 m; ~25 m",
+   "pbr": true
+  },
+  "tree_dau_s3": {
+   "pack": "trees4",
+   "size": [
+    8.54,
+    19.19,
+    9.76
+   ],
+   "min": [
+    -4.423,
+    0.0,
+    -4.81
+   ],
+   "verts": 2314,
+   "tris": 1428,
+   "tint": [],
+   "note": "cây dầu rái, third shape: young, a slim bole and a narrow pointed crown; ~20 m",
+   "pbr": true
   },
   "tree_dipterocarp": {
-   "pack": "trees2",
+   "pack": "trees8",
    "size": [
     12.51,
-    14.65,
+    14.64,
     12.67
    ],
    "min": [
     -6.222,
-    -0.024,
+    -0.015,
     -6.605
    ],
-   "verts": 1704,
-   "tris": 896,
+   "verts": 1701,
+   "tris": 914,
    "tint": [
     1
    ],
@@ -22233,7 +22908,51 @@
      ]
     ]
    },
-   "standalone_file": "entities/tree_dipterocarp.glb.gz"
+   "standalone_file": "entities/tree_dipterocarp.glb.gz",
+   "label_vi": "cây dầu rừng khộp",
+   "base": {
+    "text.label_vi": []
+   }
+  },
+  "tree_dipterocarp_s2": {
+   "pack": "trees8",
+   "size": [
+    16.8,
+    16.94,
+    13.94
+   ],
+   "min": [
+    -8.235,
+    -0.03,
+    -6.929
+   ],
+   "verts": 1701,
+   "tris": 914,
+   "tint": [
+    1
+   ],
+   "note": "cẩm liên, second shape: old, a wide head on a bent bole; ~16 m; paint A = leaves",
+   "pbr": true
+  },
+  "tree_dipterocarp_s3": {
+   "pack": "trees8",
+   "size": [
+    7.97,
+    10.32,
+    8.16
+   ],
+   "min": [
+    -3.887,
+    -0.006,
+    -4.15
+   ],
+   "verts": 1701,
+   "tris": 914,
+   "tint": [
+    1
+   ],
+   "note": "cẩm liên, third shape: young, slim; ~10 m; paint A = leaves",
+   "pbr": true
   },
   "tree_evergreen_tall": {
    "pack": "trees2",
@@ -22270,26 +22989,30 @@
     "share": 0.1,
     "sticker": null
    },
-   "standalone_file": "entities/tree_evergreen_tall.glb.gz"
+   "standalone_file": "entities/tree_evergreen_tall.glb.gz",
+   "label_vi": "cây rừng cao vượt tán",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "tree_gao": {
    "pack": "trees2",
    "size": [
-    13.15,
-    19.55,
-    13.62
+    13.64,
+    19.82,
+    13.12
    ],
    "min": [
-    -6.614,
-    -0.024,
-    -6.653
+    -6.389,
+    0.0,
+    -6.356
    ],
-   "verts": 3744,
-   "tris": 2024,
+   "verts": 7305,
+   "tris": 4096,
    "tint": [
     1
    ],
-   "note": "gạo (Bombax ceiba, hoa gạo): tall buttressed grey trunk, whorls of horizontal branches, flower/leaf clusters along twigs, ~20 m; paint A = clusters (red Feb-Apr, green rest of year)",
+   "note": "gạo (Bombax ceiba, hoa gạo): tall grey trunk swelling into its roots, whorls of ascending boughs forking to the crown's edge, open clusters along the twigs, ~20 m; paint A = clusters (red Feb-Apr on bare boughs, green rest of year)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -22323,7 +23046,11 @@
      4
     ]
    },
-   "standalone_file": "entities/tree_gao.glb.gz"
+   "standalone_file": "entities/tree_gao.glb.gz",
+   "label_vi": "cây gạo",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "tree_keo": {
    "pack": "trees2",
@@ -22362,24 +23089,28 @@
     "share": 0.3,
     "sticker": null
    },
-   "standalone_file": "entities/tree_keo.glb.gz"
+   "standalone_file": "entities/tree_keo.glb.gz",
+   "label_vi": "cây keo",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "tree_me": {
-   "pack": "trees2",
+   "pack": "trees6",
    "size": [
-    14.39,
-    13.37,
-    14.93
+    9.06,
+    11.32,
+    9.09
    ],
    "min": [
-    -7.236,
-    -0.079,
-    -7.193
+    -4.736,
+    0.0,
+    -4.304
    ],
-   "verts": 2670,
-   "tris": 1424,
+   "verts": 2306,
+   "tris": 1404,
    "tint": [],
-   "note": "me (Tamarindus indica): short crooked trunk, a broad dense dome of fine feathery light-green foliage; ~13 m (12-18 m, Orwa et al. 2009)",
+   "note": "me (Tamarindus indica), a street's grown tree: a stem that parts at ~5 m, a rounded crown of fine feathery light-green leaves ~7 m across; ~11 m, the middle one of 33 measured in Tôn Thất Thiệp (the species reaches 30 m)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -22400,26 +23131,66 @@
     "share": 0.15,
     "sticker": null
    },
-   "standalone_file": "entities/tree_me.glb.gz"
+   "standalone_file": "entities/tree_me.glb.gz",
+   "label_vi": "cây me",
+   "base": {
+    "text.label_vi": []
+   }
   },
-  "tree_phuong": {
-   "pack": "trees2",
+  "tree_me_s2": {
+   "pack": "trees6",
    "size": [
-    15.53,
-    9.98,
-    17.02
+    13.1,
+    14.06,
+    12.68
    ],
    "min": [
-    -7.724,
-    0,
-    -8.729
+    -6.666,
+    0.0,
+    -6.447
    ],
-   "verts": 3672,
-   "tris": 1950,
+   "verts": 3318,
+   "tris": 1940,
+   "tint": [],
+   "note": "me, second shape: old, a broad dome ~10 m across; ~13.5 m",
+   "pbr": true
+  },
+  "tree_me_s3": {
+   "pack": "trees6",
+   "size": [
+    7.61,
+    9.56,
+    7.61
+   ],
+   "min": [
+    -4.099,
+    0.0,
+    -4.115
+   ],
+   "verts": 1658,
+   "tris": 1060,
+   "tint": [],
+   "note": "me, third shape: young; ~8.5 m",
+   "pbr": true
+  },
+  "tree_phuong": {
+   "pack": "trees5",
+   "size": [
+    12.82,
+    10.71,
+    12.74
+   ],
+   "min": [
+    -6.737,
+    0.0,
+    -5.765
+   ],
+   "verts": 2250,
+   "tris": 1346,
    "tint": [
     1
    ],
-   "note": "phượng vĩ (Delonix regia): short trunk, spreading multi-order limbs, a flat umbrella crown of fine bipinnate leaves ~13 m across, ~9 m tall; paint A = crown (green most of the year, flame red May-Jul)",
+   "note": "phượng vĩ (Delonix regia), a street's grown tree: a stem that parts at ~5 m into long level boughs, a flat umbrella crown of fine bipinnate leaves ~12 m across; ~10 m; paint A = crown (green most of the year, flame red May-Jul)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -22459,24 +23230,68 @@
      7
     ]
    },
-   "standalone_file": "entities/tree_phuong.glb.gz"
+   "standalone_file": "entities/tree_phuong.glb.gz",
+   "label_vi": "cây phượng vĩ",
+   "base": {
+    "text.label_vi": []
+   }
   },
-  "tree_sao": {
-   "pack": "trees",
+  "tree_phuong_s2": {
+   "pack": "trees5",
    "size": [
-    8.98,
-    16.34,
-    8.93
+    16.59,
+    12.6,
+    17.02
    ],
    "min": [
-    -4.57,
-    -0.007,
-    -4.664
+    -8.42,
+    0.0,
+    -8.335
    ],
-   "verts": 2412,
-   "tris": 1308,
+   "verts": 2717,
+   "tris": 1592,
+   "tint": [
+    1
+   ],
+   "note": "phượng vĩ, second shape: old, an umbrella ~15 m across; ~12 m; paint A = crown",
+   "pbr": true
+  },
+  "tree_phuong_s3": {
+   "pack": "trees5",
+   "size": [
+    9.1,
+    8.99,
+    10.49
+   ],
+   "min": [
+    -5.247,
+    0.0,
+    -4.925
+   ],
+   "verts": 1582,
+   "tris": 1000,
+   "tint": [
+    1
+   ],
+   "note": "phượng vĩ, third shape: young; ~8 m; paint A = crown",
+   "pbr": true
+  },
+  "tree_sao": {
+   "pack": "trees4",
+   "size": [
+    10.79,
+    20.39,
+    10.38
+   ],
+   "min": [
+    -5.369,
+    0.0,
+    -5.381
+   ],
+   "verts": 2842,
+   "tris": 1712,
    "tint": [],
-   "note": "cây sao đen (Hopea odorata): tall straight dark trunk, a full rounded crown of medium glossy leaves; ~16 m street tree (the species reaches 30-45 m; Ashton 1982)",
+   "note": "cây sao đen (Hopea odorata), a street's grown tree: tall straight dark furrowed stem, a long crown of medium glossy leaves; ~20 m (the species reaches 45 m)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -22500,24 +23315,64 @@
     "share": 0.1,
     "sticker": null
    },
-   "standalone_file": "entities/tree_sao.glb.gz"
+   "standalone_file": "entities/tree_sao.glb.gz",
+   "label_vi": "cây sao đen",
+   "base": {
+    "text.label_vi": []
+   }
   },
-  "tree_sau": {
-   "pack": "trees2",
+  "tree_sao_s2": {
+   "pack": "trees4",
    "size": [
-    9.97,
-    15.83,
-    10.2
+    11.56,
+    24.61,
+    12.69
    ],
    "min": [
-    -4.853,
-    -0.005,
-    -5.291
+    -5.502,
+    0.0,
+    -6.151
    ],
-   "verts": 2572,
-   "tris": 1388,
+   "verts": 3166,
+   "tris": 1884,
    "tint": [],
-   "note": "sấu (Dracontomelon duperreanum, Hà Nội street tree): straight dark trunk, a dense dark-green oval crown of pinnate leaves; ~15 m (to 25 m, Flora of China 11)",
+   "note": "cây sao đen, second shape: old, a wide crown; ~24 m",
+   "pbr": true
+  },
+  "tree_sao_s3": {
+   "pack": "trees4",
+   "size": [
+    7.99,
+    16.46,
+    8.91
+   ],
+   "min": [
+    -4.218,
+    0.0,
+    -4.679
+   ],
+   "verts": 2353,
+   "tris": 1448,
+   "tint": [],
+   "note": "cây sao đen, third shape: young, a narrow crown; ~16 m",
+   "pbr": true
+  },
+  "tree_sau": {
+   "pack": "trees6",
+   "size": [
+    12.22,
+    17.03,
+    12.23
+   ],
+   "min": [
+    -6.158,
+    0.0,
+    -5.717
+   ],
+   "verts": 2958,
+   "tris": 1760,
+   "tint": [],
+   "note": "sấu (Dracontomelon duperreanum, Hà Nội's street tree), grown: straight pale stem, its foot swelling a little, a dense dark-green rounded crown of pinnate leaves; ~16 m (to 25 m)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -22535,26 +23390,66 @@
     "share": 0.3,
     "sticker": null
    },
-   "standalone_file": "entities/tree_sau.glb.gz"
+   "standalone_file": "entities/tree_sau.glb.gz",
+   "label_vi": "cây sấu",
+   "base": {
+    "text.label_vi": []
+   }
+  },
+  "tree_sau_s2": {
+   "pack": "trees6",
+   "size": [
+    14.16,
+    20.34,
+    15.05
+   ],
+   "min": [
+    -7.405,
+    0.0,
+    -7.086
+   ],
+   "verts": 3526,
+   "tris": 2064,
+   "tint": [],
+   "note": "sấu, second shape: old, a wide crown; ~19 m",
+   "pbr": true
+  },
+  "tree_sau_s3": {
+   "pack": "trees6",
+   "size": [
+    9.25,
+    12.96,
+    10.1
+   ],
+   "min": [
+    -4.416,
+    0.0,
+    -4.973
+   ],
+   "verts": 2187,
+   "tris": 1344,
+   "tint": [],
+   "note": "sấu, third shape: young; ~12 m",
+   "pbr": true
   },
   "tree_su": {
    "pack": "trees2",
    "size": [
-    6.99,
-    5.76,
-    6.65
+    5.08,
+    4.9,
+    4.88
    ],
    "min": [
-    -3.61,
-    -0.019,
-    -3.432
+    -2.435,
+    0.0,
+    -2.42
    ],
-   "verts": 1126,
-   "tris": 658,
+   "verts": 9512,
+   "tris": 6612,
    "tint": [
     1
    ],
-   "note": "sứ / đại (Plumeria rubra): thick forked grey candelabra branches, glossy leaf rosettes at the tips with blossom clusters, ~5 m; paint A = flowers (white default; pink, red)",
+   "note": "sứ / đại (Plumeria rubra): short round grey trunk, thick blunt boughs forking in threes, a rosette of long leaves at every tip and open five-petalled flowers over it, ~5 m; paint A = flowers (white default; pink, red)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -22585,10 +23480,14 @@
      ]
     ]
    },
-   "standalone_file": "entities/tree_su.glb.gz"
+   "standalone_file": "entities/tree_su.glb.gz",
+   "label_vi": "cây sứ (đại)",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "tree_thong": {
-   "pack": "trees2",
+   "pack": "trees8",
    "size": [
     8.25,
     25.19,
@@ -22599,10 +23498,10 @@
     0.0,
     -4.44
    ],
-   "verts": 2048,
-   "tris": 1036,
+   "verts": 2047,
+   "tris": 1084,
    "tint": [],
-   "note": "thông ba lá (Pinus kesiya, Đà Lạt): tall reddish fissured bole, whorls of upturned branches with tufts of needles in threes; ~25 m (the species reaches 30-45 m)",
+   "note": "thông ba lá (Pinus kesiya, Đà Lạt): tall reddish fissured bole ~0.5 m through, whorls of upturned branches with tufts of needles in threes; ~25 m (the species reaches 30-45 m)",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -22621,10 +23520,50 @@
     "share": 0.4,
     "sticker": null
    },
-   "standalone_file": "entities/tree_thong.glb.gz"
+   "standalone_file": "entities/tree_thong.glb.gz",
+   "label_vi": "cây thông ba lá",
+   "base": {
+    "text.label_vi": []
+   }
+  },
+  "tree_thong_s2": {
+   "pack": "trees8",
+   "size": [
+    10.17,
+    27.06,
+    10.89
+   ],
+   "min": [
+    -5.228,
+    0.0,
+    -5.647
+   ],
+   "verts": 2227,
+   "tris": 1174,
+   "tint": [],
+   "note": "thông ba lá, second shape: old, a bare bole and a wide flat head; ~27 m",
+   "pbr": true
+  },
+  "tree_thong_s3": {
+   "pack": "trees8",
+   "size": [
+    6.63,
+    16.31,
+    6.29
+   ],
+   "min": [
+    -3.363,
+    0.0,
+    -3.106
+   ],
+   "verts": 1327,
+   "tris": 724,
+   "tint": [],
+   "note": "thông ba lá, third shape: young, branches from lower down; ~16 m",
+   "pbr": true
   },
   "tree_tram": {
-   "pack": "trees2",
+   "pack": "trees8",
    "size": [
     3.99,
     13.99,
@@ -22635,8 +23574,8 @@
     -0.002,
     -2.409
    ],
-   "verts": 1160,
-   "tris": 636,
+   "verts": 1154,
+   "tris": 660,
    "tint": [],
    "note": "tràm (Melaleuca cajuputi, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m",
    "pbr": true,
@@ -22656,7 +23595,47 @@
     "share": 0.4,
     "sticker": null
    },
-   "standalone_file": "entities/tree_tram.glb.gz"
+   "standalone_file": "entities/tree_tram.glb.gz",
+   "label_vi": "cây tràm",
+   "base": {
+    "text.label_vi": []
+   }
+  },
+  "tree_tram_s2": {
+   "pack": "trees8",
+   "size": [
+    5.82,
+    16.98,
+    5.7
+   ],
+   "min": [
+    -3.133,
+    -0.001,
+    -2.873
+   ],
+   "verts": 1154,
+   "tris": 660,
+   "tint": [],
+   "note": "tràm, second shape: old, a fuller crown; ~16 m",
+   "pbr": true
+  },
+  "tree_tram_s3": {
+   "pack": "trees8",
+   "size": [
+    4.04,
+    11.19,
+    4.24
+   ],
+   "min": [
+    -2.132,
+    -0.002,
+    -2.026
+   ],
+   "verts": 1154,
+   "tris": 660,
+   "tint": [],
+   "note": "tràm, third shape: young, slim; ~10 m",
+   "pbr": true
   },
   "tw_crown": {
    "pack": "midrise",
@@ -22941,7 +23920,11 @@
    "ref": [
     "trike_ba_gac",
     "rider"
-   ]
+   ],
+   "label_vi": "ba gác chở đồ dọn nhà",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_bagac_sand": {
    "pack": "vehicles4",
@@ -23315,7 +24298,11 @@
    },
    "ref": [
     "truck_thaco_ollin"
-   ]
+   ],
+   "label_vi": "xe tải thùng kín",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_brt": {
    "pack": "vehicles2",
@@ -23413,6 +24400,10 @@
      "brt",
      0
     ]
+   },
+   "label_vi": "buýt nhanh BRT",
+   "base": {
+    "text.label_vi": []
    }
   },
   "veh_bus": {
@@ -23462,7 +24453,11 @@
    },
    "ref": [
     "bus_thaco_city"
-   ]
+   ],
+   "label_vi": "xe buýt",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_cargo": {
    "pack": "vehicles",
@@ -23516,7 +24511,11 @@
    "ref": [
     "honda_dream_ii",
     "rider"
-   ]
+   ],
+   "label_vi": "xe máy chở hàng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_cargo_trike": {
    "pack": "vehicles4",
@@ -23665,7 +24664,11 @@
    },
    "ref": [
     "bus_thaco_mobihome"
-   ]
+   ],
+   "label_vi": "xe giường nằm",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_coach_seats": {
    "pack": "vehicles4",
@@ -23773,7 +24776,11 @@
    },
    "ref": [
     "bus_hyundai_universe"
-   ]
+   ],
+   "label_vi": "xe khách 45 chỗ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_congnong": {
    "pack": "vehicles2",
@@ -23909,7 +24916,11 @@
    },
    "ref": [
     "truck_howo_container40"
-   ]
+   ],
+   "label_vi": "xe container",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_container_20": {
    "pack": "vehicles4",
@@ -24015,6 +25026,10 @@
       "#c9c2b0"
      ]
     ]
+   },
+   "label_vi": "đầu kéo và rơ moóc 20 feet",
+   "base": {
+    "text.label_vi": []
    }
   },
   "veh_container_40": {
@@ -24122,7 +25137,11 @@
    },
    "ref": [
     "truck_howo_container40"
-   ]
+   ],
+   "label_vi": "đầu kéo và rơ moóc 40 feet",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_courier": {
    "pack": "vehicles2",
@@ -24212,7 +25231,11 @@
    "ref": [
     "honda_vision",
     "shipper"
-   ]
+   ],
+   "label_vi": "xe máy giao bưu kiện",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_delivery": {
    "pack": "vehicles",
@@ -24263,7 +25286,11 @@
    "ref": [
     "yamaha_sirius",
     "shipper"
-   ]
+   ],
+   "label_vi": "xe máy giao hàng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_escooter": {
    "pack": "vehicles",
@@ -24523,7 +25550,11 @@
    },
    "ref": [
     "car_hyundai_i10"
-   ]
+   ],
+   "label_vi": "ô tô con đuôi ngắn",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_minibus": {
    "pack": "vehicles4",
@@ -24630,7 +25661,11 @@
    },
    "ref": [
     "car_ford_transit"
-   ]
+   ],
+   "label_vi": "xe 16 chỗ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_moto_boxes": {
    "pack": "vehicles3",
@@ -24832,7 +25867,11 @@
    "ref": [
     "honda_dream_ii",
     "man"
-   ]
+   ],
+   "label_vi": "xe máy chở lồng gà",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_moto_family": {
    "pack": "vehicles3",
@@ -25098,7 +26137,11 @@
    "ref": [
     "yamaha_sirius",
     "rider"
-   ]
+   ],
+   "label_vi": "xe máy chở thùng xốp",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_moto_highland": {
    "pack": "vehicles3",
@@ -25296,7 +26339,11 @@
    "ref": [
     "honda_wave_alpha",
     "man"
-   ]
+   ],
+   "label_vi": "xe máy chở quất Tết",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_moto_peach": {
    "pack": "vehicles2",
@@ -25387,7 +26434,11 @@
    "ref": [
     "honda_dream_ii",
     "office"
-   ]
+   ],
+   "label_vi": "xe máy chở đào Tết",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_moto_water": {
    "pack": "vehicles3",
@@ -25535,7 +26586,11 @@
    },
    "ref": [
     "car_mitsu_xpander"
-   ]
+   ],
+   "label_vi": "ô tô gia đình 7 chỗ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_pickup": {
    "pack": "vehicles",
@@ -25579,7 +26634,11 @@
    },
    "ref": [
     "car_ford_ranger"
-   ]
+   ],
+   "label_vi": "xe bán tải",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_rain_scooter": {
    "pack": "vehicles2",
@@ -25666,7 +26725,11 @@
    "ref": [
     "honda_vision",
     "rider"
-   ]
+   ],
+   "label_vi": "xe tay ga đi mưa",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_ridehail": {
    "pack": "vehicles2",
@@ -25751,7 +26814,11 @@
     "honda_vision",
     "xeom_driver",
     "office_f"
-   ]
+   ],
+   "label_vi": "xe ôm công nghệ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_schoolbus": {
    "pack": "vehicles2",
@@ -25865,7 +26932,11 @@
    },
    "ref": [
     "bus_isuzu_samco"
-   ]
+   ],
+   "label_vi": "xe đưa đón học sinh",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_scooter": {
    "pack": "vehicles",
@@ -25911,7 +26982,11 @@
    "ref": [
     "honda_vision",
     "woman"
-   ]
+   ],
+   "label_vi": "xe tay ga",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_scooter_big": {
    "pack": "vehicles3",
@@ -26014,7 +27089,11 @@
    "ref": [
     "honda_airblade",
     "tech_dev"
-   ]
+   ],
+   "label_vi": "xe tay ga thể thao",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_scooter_lead": {
    "pack": "vehicles3",
@@ -26119,7 +27198,11 @@
    "ref": [
     "honda_lead",
     "sunjacket_f"
-   ]
+   ],
+   "label_vi": "xe tay ga cốp rộng",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_sedan": {
    "pack": "vehicles",
@@ -26163,7 +27246,11 @@
    },
    "ref": [
     "car_mazda_3"
-   ]
+   ],
+   "label_vi": "ô tô con sedan",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_sport": {
    "pack": "vehicles",
@@ -26209,7 +27296,11 @@
    "ref": [
     "yamaha_exciter",
     "univ_student"
-   ]
+   ],
+   "label_vi": "xe côn tay",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_suv": {
    "pack": "vehicles",
@@ -26253,7 +27344,11 @@
    },
    "ref": [
     "car_mazda_cx5"
-   ]
+   ],
+   "label_vi": "ô tô gầm cao",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_taxi": {
    "pack": "vehicles",
@@ -26296,7 +27391,11 @@
    },
    "ref": [
     "car_toyota_vios"
-   ]
+   ],
+   "label_vi": "taxi",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_tractor": {
    "pack": "vehicles4",
@@ -26365,6 +27464,10 @@
       "#e8e4da"
      ]
     ]
+   },
+   "label_vi": "máy cày kéo rơ moóc",
+   "base": {
+    "text.label_vi": []
    }
   },
   "veh_tractor_field": {
@@ -26546,7 +27649,11 @@
    },
    "ref": [
     "truck_howo_dump"
-   ]
+   ],
+   "label_vi": "xe ben",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_truck_flatbed": {
    "pack": "vehicles4",
@@ -26758,7 +27865,11 @@
    },
    "ref": [
     "truck_kia_frontier"
-   ]
+   ],
+   "label_vi": "xe tải nhẹ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_truck_tanker": {
    "pack": "vehicles4",
@@ -26909,7 +28020,11 @@
    "ref": [
     "yamaha_sirius",
     "man"
-   ]
+   ],
+   "label_vi": "xe số",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_underbone_old": {
    "pack": "vehicles3",
@@ -27004,7 +28119,11 @@
    "ref": [
     "moto_cub_81",
     "elder_m"
-   ]
+   ],
+   "label_vi": "xe số đời cũ",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "veh_xebo": {
    "pack": "vehicles2",
@@ -27166,6 +28285,10 @@
       "#c8b88a"
      ]
     ]
+   },
+   "label_vi": "xe lôi miền Tây",
+   "base": {
+    "text.label_vi": []
    }
   },
   "veh_xeom": {
@@ -27492,15 +28615,15 @@
    "size": [
     0.53,
     1.56,
-    0.96
+    0.9
    ],
    "min": [
-    -0.26,
+    -0.259,
     -0.0,
-    -0.57
+    -0.515
    ],
-   "verts": 2248,
-   "tris": 2297,
+   "verts": 2228,
+   "tris": 2298,
    "tint": [
     1
    ],
@@ -27644,16 +28767,16 @@
    "pack": "people2",
    "size": [
     0.59,
-    1.56,
-    0.56
+    1.57,
+    0.46
    ],
    "min": [
     -0.267,
     0.0,
-    -0.226
+    -0.174
    ],
-   "verts": 2035,
-   "tris": 1783,
+   "verts": 2107,
+   "tris": 1776,
    "tint": [
     1
    ],
@@ -27949,16 +29072,16 @@
    "pack": "people2",
    "size": [
     0.57,
-    1.55,
-    0.54
+    1.54,
+    0.46
    ],
    "min": [
-    -0.259,
+    -0.261,
     0.0,
-    -0.228
+    -0.17
    ],
-   "verts": 1982,
-   "tris": 1785,
+   "verts": 2048,
+   "tris": 1788,
    "tint": [],
    "note": "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin",
    "life": {
@@ -28050,17 +29173,17 @@
   "walker_ede_f": {
    "pack": "people2",
    "size": [
-    0.6,
+    0.58,
     1.59,
-    0.68
+    0.51
    ],
    "min": [
-    -0.29,
+    -0.265,
     0.0,
-    -0.28
+    -0.173
    ],
-   "verts": 2208,
-   "tris": 2287,
+   "verts": 2189,
+   "tris": 2294,
    "tint": [],
    "note": "Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel",
    "life": {
@@ -28312,6 +29435,10 @@
     "source": [
      "https://special.nhandan.vn/jarai-ethnic-minority-group/index.html"
     ]
+   },
+   "label_vi": "phụ nữ Gia Rai",
+   "base": {
+    "text.label_vi": []
    }
   },
   "walker_guard": {
@@ -28473,17 +29600,17 @@
   "walker_hmong_f": {
    "pack": "people2",
    "size": [
-    0.62,
+    0.6,
     1.57,
-    0.7
+    0.59
    ],
    "min": [
-    -0.308,
+    -0.287,
     0.0,
-    -0.29
+    -0.225
    ],
-   "verts": 1880,
-   "tris": 1781,
+   "verts": 1882,
+   "tris": 1789,
    "tint": [],
    "note": "H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring",
    "life": {
@@ -28641,14 +29768,14 @@
    "size": [
     0.68,
     1.67,
-    0.67
+    0.51
    ],
    "min": [
-    -0.314,
+    -0.313,
     0.0,
-    -0.269
+    -0.159
    ],
-   "verts": 2145,
+   "verts": 2222,
    "tris": 1800,
    "tint": [],
    "note": "nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag",
@@ -28689,16 +29816,16 @@
    "pack": "people2",
    "size": [
     0.62,
-    1.67,
-    0.61
+    1.68,
+    0.44
    ],
    "min": [
     -0.285,
     0.0,
-    -0.236
+    -0.126
    ],
-   "verts": 1999,
-   "tris": 1800,
+   "verts": 1964,
+   "tris": 1799,
    "tint": [],
    "note": "sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl",
    "life": {
@@ -29203,14 +30330,14 @@
    "size": [
     0.59,
     1.56,
-    0.96
+    0.9
    ],
    "min": [
     -0.316,
     -0.0,
-    -0.57
+    -0.515
    ],
-   "verts": 2306,
+   "verts": 2292,
    "tris": 2390,
    "tint": [
     1
@@ -29472,14 +30599,14 @@
    "size": [
     0.53,
     1.56,
-    0.96
+    0.9
    ],
    "min": [
-    -0.26,
+    -0.259,
     -0.0,
-    -0.57
+    -0.515
    ],
-   "verts": 2202,
+   "verts": 2188,
    "tris": 2298,
    "tint": [],
    "note": "nữ sinh áo dài: schoolgirl in a white áo dài and nón lá holding books (Huế / central); paint A = the books",
@@ -29534,17 +30661,17 @@
   "walker_sunjacket": {
    "pack": "people2",
    "size": [
-    0.58,
-    1.61,
-    0.56
+    0.59,
+    1.6,
+    0.46
    ],
    "min": [
-    -0.265,
+    -0.268,
     0.0,
-    -0.224
+    -0.164
    ],
-   "verts": 2342,
-   "tris": 2299,
+   "verts": 2360,
+   "tris": 2298,
    "tint": [
     1
    ],
@@ -29612,16 +30739,16 @@
    "pack": "people2",
    "size": [
     0.59,
-    1.58,
-    0.49
+    1.57,
+    0.41
    ],
    "min": [
     -0.268,
     0.0,
-    -0.203
+    -0.138
    ],
-   "verts": 2138,
-   "tris": 1800,
+   "verts": 2160,
+   "tris": 1799,
    "tint": [],
    "note": "Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace",
    "life": {
@@ -29725,17 +30852,17 @@
   "walker_thai_f": {
    "pack": "people2",
    "size": [
-    0.6,
+    0.58,
     1.58,
-    0.65
+    0.5
    ],
    "min": [
-    -0.288,
+    -0.267,
     0.0,
-    -0.272
+    -0.172
    ],
-   "verts": 1971,
-   "tris": 1790,
+   "verts": 1978,
+   "tris": 1794,
    "tint": [],
    "note": "Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends",
    "life": {
@@ -30109,7 +31236,11 @@
     "share": 0.4,
     "sticker": null
    },
-   "standalone_file": "entities/water_hyacinth.glb.gz"
+   "standalone_file": "entities/water_hyacinth.glb.gz",
+   "label_vi": "lục bình (bèo tây)",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "water_tank_h": {
    "pack": "props",
@@ -30266,7 +31397,8 @@
      0
     ]
    },
-   "standalone_file": "entities/wild_bs_douc.glb.gz"
+   "standalone_file": "entities/wild_bs_douc.glb.gz",
+   "linear": true
   },
   "wild_ca_linh": {
    "pack": "wild",
@@ -30365,7 +31497,8 @@
      2
     ]
    },
-   "standalone_file": "entities/wild_catba_langur.glb.gz"
+   "standalone_file": "entities/wild_catba_langur.glb.gz",
+   "linear": true
   },
   "wild_crane_fly": {
    "pack": "wild",
@@ -30463,7 +31596,8 @@
      1
     ]
    },
-   "standalone_file": "entities/wild_delacour_langur.glb.gz"
+   "standalone_file": "entities/wild_delacour_langur.glb.gz",
+   "linear": true
   },
   "wild_dugong": {
    "pack": "wild",
@@ -30588,7 +31722,8 @@
      0
     ]
    },
-   "standalone_file": "entities/wild_elephant.glb.gz"
+   "standalone_file": "entities/wild_elephant.glb.gz",
+   "linear": true
   },
   "wild_fish_river": {
    "pack": "wild",
@@ -30822,7 +31957,8 @@
      3
     ]
    },
-   "standalone_file": "entities/wild_gibbon.glb.gz"
+   "standalone_file": "entities/wild_gibbon.glb.gz",
+   "linear": true
   },
   "wild_green_turtle": {
    "pack": "wild",
@@ -30928,7 +32064,8 @@
      6
     ]
    },
-   "standalone_file": "entities/wild_hatinh_langur.glb.gz"
+   "standalone_file": "entities/wild_hatinh_langur.glb.gz",
+   "linear": true
   },
   "wild_hawksbill": {
    "pack": "wild",
@@ -31105,7 +32242,11 @@
     "share": null,
     "sticker": null
    },
-   "standalone_file": "entities/wild_kite.glb.gz"
+   "standalone_file": "entities/wild_kite.glb.gz",
+   "label_vi": "diều hâu",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "wild_macaque": {
    "pack": "wild",
@@ -31154,7 +32295,8 @@
      4
     ]
    },
-   "standalone_file": "entities/wild_macaque.glb.gz"
+   "standalone_file": "entities/wild_macaque.glb.gz",
+   "linear": true
   },
   "wild_nordmann": {
    "pack": "wild",
@@ -31396,7 +32538,8 @@
      0
     ]
    },
-   "standalone_file": "entities/wild_rs_douc.glb.gz"
+   "standalone_file": "entities/wild_rs_douc.glb.gz",
+   "linear": true
   },
   "wild_saola": {
    "pack": "wild",
@@ -31438,7 +32581,11 @@
      0
     ]
    },
-   "standalone_file": "entities/wild_saola.glb.gz"
+   "standalone_file": "entities/wild_saola.glb.gz",
+   "label_vi": "sao la",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "wild_sarus_crane": {
    "pack": "wild",
@@ -31630,7 +32777,8 @@
      5
     ]
    },
-   "standalone_file": "entities/wild_snub_monkey.glb.gz"
+   "standalone_file": "entities/wild_snub_monkey.glb.gz",
+   "linear": true
   },
   "wild_stork": {
    "pack": "wild",
@@ -31670,7 +32818,11 @@
     "share": null,
     "sticker": null
    },
-   "standalone_file": "entities/wild_stork.glb.gz"
+   "standalone_file": "entities/wild_stork.glb.gz",
+   "label_vi": "cò nhạn (cò ốc)",
+   "base": {
+    "text.label_vi": []
+   }
   },
   "wild_swallow_flock": {
    "pack": "wild",
@@ -31935,8 +33087,13 @@
  },
  "version": 1,
  "format": "gzip of a GLB (KHR_mesh_quantization), one node per asset; COLOR_0 rgb = colour × baked AO, alpha = tint code / 2",
- "source": "tools/blender/vnkit.py (original models made in code; no third-party meshes)",
+ "source": "tools/blender/vnkit.py (models made in code; 29 animals, 2 boats and a stall with the help of AI models: THIRD_PARTY_NOTICES.md)",
  "scenes": {
+  "dn": [
+   "lma-dn-caurong",
+   "lma-dn-causonghan",
+   "midrise"
+  ],
   "hcm": [
    "lma-hcm-dinhdoclap",
    "lma-hcm-baotang_mythuat",
@@ -31970,11 +33127,6 @@
    "lma-hn-thaprua",
    "lma-hn-thehuc",
    "midrise"
-  ],
-  "dn": [
-   "lma-dn-caurong",
-   "lma-dn-causonghan",
-   "midrise"
   ]
  },
  "core": [
@@ -31986,6 +33138,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 33235035,
+ "total_bytes": 30770187,
  "lod": "lod.json"
 }

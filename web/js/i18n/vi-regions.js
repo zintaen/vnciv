@@ -13,8 +13,6 @@ export default {
   "Meal": "Bữa",
   "Not market time now: see the card for its day": "Giờ này chợ không họp: xem thẻ để biết ngày phiên",
   "Season": "Mùa",
-  "Starts where you are (no teleport)": "Bắt đầu từ chỗ bạn đang đứng (không dịch chuyển tức thời)",
-  "Starts where you are; a trip to {place} is suggested (no teleport)": "Bắt đầu từ chỗ bạn đang đứng; gợi ý một chuyến đi tới {place} (không dịch chuyển tức thời)",
   "Steaming at meal time (illustrative)": "Bốc khói giờ ăn (minh họa)",
   "The role-play mode is not available right now.": "Chế độ Nhập vai lúc này chưa mở được.",
   "breakfast": "bữa sáng",

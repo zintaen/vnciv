@@ -199,7 +199,7 @@ test("M4 regional & UTC+7 audio: vendor_cry, tin_rain, horn_jam, pho_clink, chur
   assert.equal(regionOf({ origin: { lat: 16.06 } }), "central");
   assert.equal(regionOf({ origin: { lat: 10.77 } }), "south");
 
-  // readTelemetry derives jam (>=4 stopped), nearPho (<18m), pursuitSiren (stars>=3 && dist<85), shelter, region
+  // readTelemetry derives jam (>=4 stopped), nearPho (<18m), shelter, region
   const tel = readTelemetry({
     C: { state_abbr: "HCM", roads: [] },
     px: 10, py: 10, yaw: 0, pitch: 0, hour: 7.5,
@@ -215,17 +215,14 @@ test("M4 regional & UTC+7 audio: vendor_cry, tin_rain, horn_jam, pho_clink, chur
     livingData: {
       hubs: { phoShop: { x: 15, y: 12 } },
       shelters: [{ x: 10.5, y: 10, r: 2.5 }],
-      pursuit: { units: [{ x: 40, y: 10 }] },
-      world: { wanted: { stars: 3 } },
     },
   });
   assert.equal(tel.region, "south");
   assert.equal(tel.jam, true);
   assert.equal(tel.nearPho, true);
-  assert.equal(tel.pursuitSiren, true);
   assert.ok(tel.shelter > 0.15);
 
-  // Watercraft maps to "ferry" and pursuitVehs (array or Map) drives pursuitSiren even when pursuit.units is empty
+  // Watercraft maps to "ferry"
   const boatTel = readTelemetry({
     C: { state_abbr: "CTH", roads: [] },
     px: 0, py: 0, yaw: 0, pitch: 0, hour: 10,
@@ -234,11 +231,9 @@ test("M4 regional & UTC+7 audio: vendor_cry, tin_rain, horn_jam, pho_clink, chur
     livingData: {
       pursuit: { units: [] },
       pursuitVehs: [{ x: 30, y: 40 }],
-      world: { wanted: { stars: 3 } },
     },
   });
   assert.equal(boatTel.vehicle, "ferry");
-  assert.equal(boatTel.pursuitSiren, true);
 
   const motorBoatTel = readTelemetry({
     C: { state_abbr: "DNA", roads: [] },
@@ -247,10 +242,8 @@ test("M4 regional & UTC+7 audio: vendor_cry, tin_rain, horn_jam, pho_clink, chur
     live: { car: { st: { kind: "boat_motor", v: 10 } } },
     livingData: {
       pursuitVehs: new Map([["p1", { x: 200, y: 0 }]]),
-      world: { wanted: { stars: 4 } },
     },
   });
   assert.equal(motorBoatTel.region, "central");
   assert.equal(motorBoatTel.vehicle, "ferry");
-  assert.equal(motorBoatTel.pursuitSiren, false);
 });

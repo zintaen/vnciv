@@ -9,8 +9,7 @@ export const THINGS = {
   stool_plastic: { kg: 1.2, v: 1.2 }, stools_set: { kg: 9, v: 1.6 }, table_plastic: { kg: 5, v: 1.4 }, tra_da: { kg: 14, v: 2 }, sign_frame_v: { kg: 9, v: 1.8 },
   ban_tho_ong_dia: { kg: 7, v: 1.8 }, o_du_via_he: { kg: 22, v: 2.5 }, pot_plant: { kg: 14, v: 2.2, clay: true }, pot_tall: { kg: 28, v: 3, clay: true }, planter_box: { kg: 60, v: 3.5, clay: true },
   stall_cart: { kg: 85, v: 2.5 }, stall_banhmi: { kg: 75, v: 2.5 }, stall_coffee: { kg: 65, v: 2.5 }, stall_nuocmia: { kg: 95, v: 2.5 },
-  sign_street: { kg: 30, v: 4, post: true }, sign_prohibit: { kg: 30, v: 4, post: true }, sign_noentry: { kg: 30, v: 4, post: true }, sign_warn: { kg: 30, v: 4, post: true },
-  sign_mandatory: { kg: 30, v: 4, post: true }, sign_indicate: { kg: 32, v: 4, post: true },
+  sign_street: { kg: 30, v: 4, post: true },
   moto_park_scooter: { kg: 115, v: 1, bike: "scooter" }, moto_park_underbone: { kg: 105, v: 1, bike: "underbone" },
 };
 /** Half extents (m) of a sign's post on the ground (the other things: world/place.js FRONT_BODY). */
@@ -91,7 +90,7 @@ export function throwThing(debris, t, vx, vy) {
   parts.forEach((q, i) => {
     if (q.clay && smash) {
       const hex = `#${new Color(...(t.pa || [0.45, 0.2, 0.12])).getHexString()}`;
-      debris.burst(t.x, t.y + 0.25, t.z, vx * 0.6, -vy * 0.6, 26, hex, 0.45, 3.2); debris.burst(t.x, t.y + 0.2, t.z, vx * 0.4, -vy * 0.4, 22, "#3b2a1c", 0.4, 2);
+      debris.burst(t.x, t.y + 0.25, t.z, vx * 0.6, -vy * 0.6, 26, hex, 0.45, 3.2, home); debris.burst(t.x, t.y + 0.2, t.z, vx * 0.4, -vy * 0.4, 22, "#3b2a1c", 0.4, 2, home);
       return;
     }
     const mesh = t.mesh(q.geometry); mesh.name = `_loose_${t.name}`;
@@ -102,7 +101,7 @@ export function throwThing(debris, t, vx, vy) {
     const go = spec.post ? 0.35 : 0.45 + 0.45 * light;
     left.n++;
     debris.add({
-      mesh, own: false, kind: t.name, home, back: gone, mu: 0.6, release: i ? null : () => { for (const f of t.faces || []) f.traverse((n) => n.material?.map && n.material.dispose()); },
+      mesh, own: false, kind: t.name, home, of: home, back: gone, mu: 0.6, release: i ? null : () => { for (const f of t.faces || []) f.traverse((n) => n.material?.map && n.material.dispose()); },
       v: new Vector3(vx * go * k + (ox / near) * 0.5, Math.min(4, 0.6 + v * (cy > 0.5 && !spec.post ? 0.22 : 0.1)), -vy * go * k + (oz / near) * 0.5),
       // (struck low: the top comes back over the bumper; a post sheared off at its foot most of all)
       w: new Vector3(vy, 0, vx).multiplyScalar((spec.post ? 0.42 : 0.5) / Math.max(0.35, tall)).add(new Vector3(0, Math.sin(i * 3.1) * 2, 0)),

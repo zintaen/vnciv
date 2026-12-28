@@ -288,6 +288,7 @@ export function install(app) {
    *  grazeState); a farmer bent to the transplanting; a boat up and down its stretch of river; a duck flock paddling round. */
   function lifeFig(ctx, it, tt, u) {
     const p = it.ph, x = it.x, y = it.y;
+    if ((it.kind === "buffalo" || it.kind === "farmer") && w.lived?.(x, y) === false) return true; // (not in mapped water or deep woods, as people/index.js)
     if (it.kind === "buffalo") {
       const tj = tt + p * 2.6, st = grazeState(tj), s = grazeWalk(tj) * 0.5 * u; // (0.5 m/s while it walks)
       pingPong(s, 0.1 * R, PP);

@@ -4,22 +4,20 @@
 // - the drive graph the 2D map's sim builds (core/simworker.js graphFor: the core roads doc) and the one the role-play
 //   builds (ext/game/live.js: the doc decoded once with DRIVEN, into the same graphFor with the scene's own rows, which a core doc
 //   overrides) give the very same agents;
-// - a view joining at t and one that has run frame by frame since earlier in the window agree at t;
+// - the two views on one page have one run between them, which goes on while either is open;
 // - every kind the sim can spawn names a vehicle model (veh_<VEH id>, what both views draw) that exactly one catalog
 //   archetype owns: the same archetype on the map and in the role-play.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decodeRoads, DRIVEN } from "./roads.js";
-import { graphFor } from "./simworker.js";
-import { createWorldSim, WINDOW, FADE } from "./sim.js";
+import { graphFor, join, leave, look } from "./simworker.js";
+import { createWorldSim } from "./sim.js";
 import { VEH } from "../ext/street/mix.js";
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const key = (ws) => ws.agents.map((a) => `${a.id}:${a.kind}:${a.x.toFixed(4)},${a.y.toFixed(4)}`).join("|");
-// 2026-06-15 07:30 and 17:45 Vietnam time (UTC+7), Unix seconds; neither inside a window's first FADE seconds (where a
-// joining view shows only the new population: core/sim.js's stated rule)
+// 2026-06-15 07:30 and 17:45 Vietnam time (UTC+7), Unix seconds
 const TIMES = [Date.parse("2026-06-15T00:30:20Z") / 1000, Date.parse("2026-06-15T10:45:50Z") / 1000];
-for (const t of TIMES) assert.ok(t % WINDOW > FADE + 1);
 
 for (const scene of ["hn", "hcm", "can-tho"]) {
   const doc = json(`../../data/core/roads/${scene}.json`), tourist = scene === "hn";
@@ -27,13 +25,14 @@ for (const scene of ["hn", "hcm", "can-tho"]) {
   const g3 = graphFor({ core: decodeRoads(structuredClone(doc), DRIVEN), roads: [[3, -50, 0, 50, 0]], half: doc.half_m }); // (live.js: decoded once, the scene rows overridden)
   for (const t of TIMES) {
     const A = createWorldSim(g2, { scene, tourist }), B = createWorldSim(g3, { scene, tourist });
-    A.advance(t); B.advance(t);
+    A.advance(t - 4); B.advance(t - 4); A.advance(t); B.advance(t);
     assert.ok(A.agents.length > 50, `${scene}: a city's traffic (${A.agents.length})`);
     assert.equal(key(A), key(B), `${scene} @ ${t}: the 2D and the 3D graph give the same agents`);
-    const C = createWorldSim(g3, { scene, tourist }); // (joined 20 s earlier, 30 frames a second)
-    for (let s = t - 20; s < t; s += 1 / 30) C.advance(s);
-    C.advance(t);
-    assert.equal(key(A), key(C), `${scene} @ ${t}: joining now or 20 s ago, the same agents`);
+    const C = join({ scene, tourist, graph: g3 }, "3D"), D = join({ scene, tourist, graph: g2 }, "2D"); assert.equal(C, D, "one run for the page"); // (30 frames a second, both looking)
+    for (let s = t - 4; s < t; s += 1 / 30) { look(C, "3D", s, Infinity, [], null); look(D, "2D", s, Infinity, [], null); }
+    look(C, "3D", t, Infinity, [], null);
+    assert.equal(key(A), key(C), `${scene} @ ${t}: both views, the same agents`);
+    leave(C, "3D"); assert.equal(join({ scene, tourist, graph: g3 }, "3D"), D, "it runs on while one of them has it open"); leave(D, "2D"); leave(D, "3D"); assert.notEqual(join({ scene, tourist, graph: g3 }, "x"), D); leave(join({ scene, tourist, graph: g3 }, "x"), "x");
   }
 }
 

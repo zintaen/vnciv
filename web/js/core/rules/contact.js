@@ -26,14 +26,14 @@ export const RULES = [[10, offCarriageway], [20, offBuildings], [70, groundConta
 /** Pairs of points [{x, y, g (a group: "building" …)}] of one group closer than minD (same units): two things on one
  *  spot, which a drawn set must never hold (the atlas drew a house in two sizes there, one each frame). → [{a, b, d}] */
 export function noStacked(points, minD) {
-  const cell = new Map(), out = [], k = (x, y) => `${Math.floor(x / minD)},${Math.floor(y / minD)}`;
+  const cell = new Map(), out = [], at = (cx, cy) => cx * 2 ** 26 + cy; // (a number a cell: a tile's ten thousand things, nine cells each)
   points.forEach((p, i) => {
     const cx = Math.floor(p.x / minD), cy = Math.floor(p.y / minD);
-    for (let j = cy - 1; j <= cy + 1; j++) for (let ii = cx - 1; ii <= cx + 1; ii++) for (const q of cell.get(`${ii},${j}`) || []) {
+    for (let j = cy - 1; j <= cy + 1; j++) for (let ii = cx - 1; ii <= cx + 1; ii++) for (const q of cell.get(at(ii, j)) || []) {
       const o = points[q], d = Math.hypot(o.x - p.x, o.y - p.y);
       if (o.g === p.g && d < minD) out.push({ a: q, b: i, d });
     }
-    const key = k(p.x, p.y); (cell.get(key) || cell.set(key, []).get(key)).push(i);
+    const key = at(cx, cy); (cell.get(key) || cell.set(key, []).get(key)).push(i);
   });
   return out;
 }
@@ -67,6 +67,9 @@ const WALL = new Set(["shopfront", "shrine", "kiosk"]);
  *  on the carriageway counts); a lamp may light a bridge (not wet). */
 /** A street tile thing's footprint radius on the ground (m): a trunk 0.35, a post 0.2, the rest 0.3; null for a thing on
  *  a wall (it hangs above the sidewalk). */
+/** What a street tile's thing is to a body (core/rules/solid.js): "trunk", "post" (both rooted: they stand until they break), "thing"
+ *  (a push moves it), or null (it hangs on a wall). */
+export const thingClass = (shape) => (WALL.has(shape) ? null : TREES.has(shape) ? "trunk" : POSTS.has(shape) && shape !== "bin" && shape !== "bench" ? "post" : "thing");
 export const thingRadius = (shape) => (WALL.has(shape) ? null : TREES.has(shape) ? 0.35 : POSTS.has(shape) ? 0.2 : 0.3);
 export function thingProbe([shape, x, y, , nature, id], sp) {
   const e = { id: id || "prop.standin." + shape, nature, post: POSTS.has(shape), kerb: sp.clear(x, y), x, y };

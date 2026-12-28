@@ -1,0 +1,250 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 882 658"><line x1="116.0" y1="135.3" x2="212.0" y2="135.3" stroke="#333" stroke-width="2"/>
+<line x1="116.0" y1="225.7" x2="212.0" y2="225.7" stroke="#333" stroke-width="2"/>
+<line x1="212.0" y1="135.3" x2="308.0" y2="135.3" stroke="#333" stroke-width="2"/>
+<line x1="212.0" y1="225.7" x2="308.0" y2="225.7" stroke="#333" stroke-width="2"/>
+<line x1="308.0" y1="134.5" x2="404.0" y2="134.5" stroke="#333" stroke-width="2"/>
+<line x1="308.0" y1="224.1" x2="404.0" y2="224.1" stroke="#333" stroke-width="2"/>
+<line x1="404.0" y1="134.6" x2="500.0" y2="134.6" stroke="#333" stroke-width="2"/>
+<line x1="404.0" y1="225.0" x2="500.0" y2="225.0" stroke="#333" stroke-width="2"/>
+<line x1="500.0" y1="134.5" x2="596.0" y2="134.5" stroke="#333" stroke-width="2"/>
+<line x1="500.0" y1="224.9" x2="596.0" y2="224.9" stroke="#333" stroke-width="2"/>
+<line x1="596.0" y1="134.5" x2="692.0" y2="134.5" stroke="#333" stroke-width="2"/>
+<line x1="596.0" y1="224.9" x2="692.0" y2="224.9" stroke="#333" stroke-width="2"/>
+<line x1="692.0" y1="134.5" x2="788.0" y2="134.5" stroke="#333" stroke-width="2"/>
+<line x1="692.0" y1="224.9" x2="788.0" y2="224.9" stroke="#333" stroke-width="2"/>
+<line x1="788.0" y1="134.5" x2="862.0" y2="134.5" stroke="#333" stroke-width="2"/>
+<line x1="788.0" y1="224.9" x2="862.0" y2="224.9" stroke="#333" stroke-width="2"/>
+<rect x="208.0" y="71.2" width="56.8" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="210.0" y="83.2" font-size="9" font-family="sans-serif">11 m</text>
+<rect x="279.2" y="70.4" width="32.8" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="281.2" y="82.4" font-size="9" font-family="sans-serif">16 m</text>
+<rect x="314.4" y="68.0" width="32.0" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="316.4" y="80.0" font-size="9" font-family="sans-serif">6 m</text>
+<rect x="347.2" y="68.0" width="31.6" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="349.2" y="80.0" font-size="9" font-family="sans-serif">16 m</text>
+<rect x="379.6" y="68.0" width="33.2" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="381.6" y="80.0" font-size="9" font-family="sans-serif">10 m</text>
+<rect x="413.6" y="64.8" width="32.0" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="415.6" y="76.8" font-size="9" font-family="sans-serif">10 m</text>
+<rect x="446.4" y="66.4" width="42.4" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="448.4" y="78.4" font-size="9" font-family="sans-serif">10 m</text>
+<rect x="489.6" y="64.8" width="20.0" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="491.6" y="76.8" font-size="9" font-family="sans-serif">5 m</text>
+<rect x="529.6" y="64.8" width="31.2" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="531.6" y="76.8" font-size="9" font-family="sans-serif">6 m</text>
+<rect x="561.6" y="61.6" width="32.0" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="563.6" y="73.6" font-size="9" font-family="sans-serif">6 m</text>
+<rect x="594.4" y="61.6" width="36.8" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="596.4" y="73.6" font-size="9" font-family="sans-serif">14 m</text>
+<rect x="631.2" y="64.0" width="63.2" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="633.2" y="76.0" font-size="9" font-family="sans-serif">15 m</text>
+<rect x="696.0" y="63.2" width="39.2" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="698.0" y="75.2" font-size="9" font-family="sans-serif">14 m</text>
+<rect x="738.4" y="62.4" width="84.8" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="740.4" y="74.4" font-size="9" font-family="sans-serif">5 m</text>
+<rect x="117.6" y="256.8" width="106.4" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="119.6" y="268.8" font-size="9" font-family="sans-serif">4 m</text>
+<rect x="236.0" y="249.6" width="27.2" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="238.0" y="261.6" font-size="9" font-family="sans-serif">9 m</text>
+<rect x="264.0" y="256.0" width="29.6" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="266.0" y="268.0" font-size="9" font-family="sans-serif">7 m</text>
+<rect x="293.6" y="254.4" width="35.2" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="295.6" y="266.4" font-size="9" font-family="sans-serif">8 m</text>
+<rect x="328.8" y="256.0" width="21.2" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="330.8" y="268.0" font-size="9" font-family="sans-serif">4 m</text>
+<rect x="350.0" y="256.0" width="26.0" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="352.0" y="268.0" font-size="9" font-family="sans-serif">5 m</text>
+<rect x="376.8" y="256.8" width="32.8" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="378.8" y="268.8" font-size="9" font-family="sans-serif">9 m</text>
+<rect x="411.2" y="250.4" width="24.8" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="413.2" y="262.4" font-size="9" font-family="sans-serif">5 m</text>
+<rect x="436.0" y="250.4" width="27.2" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="438.0" y="262.4" font-size="9" font-family="sans-serif">5 m</text>
+<rect x="464.0" y="252.8" width="36.0" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="466.0" y="264.8" font-size="9" font-family="sans-serif">12 m</text>
+<rect x="500.0" y="255.2" width="11.2" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="502.0" y="267.2" font-size="9" font-family="sans-serif">4 m</text>
+<rect x="533.6" y="259.2" width="109.6" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="535.6" y="271.2" font-size="9" font-family="sans-serif">15 m</text>
+<rect x="644.0" y="262.4" width="38.4" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="646.0" y="274.4" font-size="9" font-family="sans-serif">7 m</text>
+<rect x="683.2" y="260.8" width="45.6" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="685.2" y="272.8" font-size="9" font-family="sans-serif">5 m</text>
+<rect x="729.6" y="256.0" width="34.4" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="731.6" y="268.0" font-size="9" font-family="sans-serif">16 m</text>
+<rect x="764.8" y="256.0" width="52.8" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="766.8" y="268.0" font-size="9" font-family="sans-serif">7 m</text>
+<rect x="817.6" y="256.0" width="26.4" height="40" fill="#e9e2d3" stroke="#333"/>
+<text x="819.6" y="268.0" font-size="9" font-family="sans-serif">4 m</text>
+<circle cx="160.0" cy="113.6" r="4" fill="#3f7a4f" stroke="#3f7a4f"/>
+<circle cx="216.8" cy="128.8" r="4" fill="#3f7a4f" stroke="#3f7a4f"/>
+<circle cx="408.8" cy="124.0" r="4" fill="#3f7a4f" stroke="#3f7a4f"/>
+<circle cx="589.6" cy="123.2" r="4" fill="#3f7a4f" stroke="#3f7a4f"/>
+<circle cx="156.8" cy="235.2" r="4" fill="#3f7a4f" stroke="#3f7a4f"/>
+<circle cx="369.6" cy="232.8" r="4" fill="#3f7a4f" stroke="#3f7a4f"/>
+<circle cx="582.4" cy="230.4" r="4" fill="#3f7a4f" stroke="#3f7a4f"/>
+<circle cx="645.9" cy="227.5" r="4" fill="#3f7a4f" stroke="#3f7a4f"/>
+<circle cx="681.6" cy="231.2" r="4" fill="#3f7a4f" stroke="#3f7a4f"/>
+<circle cx="573.6" cy="231.2" r="4" fill="#3f7a4f" stroke="#3f7a4f"/>
+<circle cx="120.2" cy="240.0" r="3" fill="#d9a030" stroke="#d9a030"/>
+<circle cx="313.0" cy="125.9" r="3" fill="#d9a030" stroke="#d9a030"/>
+<circle cx="774.1" cy="127.2" r="3" fill="#d9a030" stroke="#d9a030"/>
+<circle cx="879.6" cy="231.8" r="3" fill="#d9a030" stroke="#d9a030"/>
+<circle cx="136.8" cy="119.2" r="3" fill="#b0282c" stroke="#b0282c"/>
+<circle cx="134.2" cy="111.8" r="3" fill="#b0282c" stroke="#b0282c"/>
+<circle cx="110.7" cy="247.6" r="3" fill="#b0282c" stroke="#b0282c"/>
+<circle cx="110.7" cy="247.6" r="3" fill="#b0282c" stroke="#b0282c"/>
+<circle cx="316.2" cy="125.9" r="3" fill="#b0282c" stroke="#b0282c"/>
+<circle cx="316.2" cy="125.9" r="3" fill="#b0282c" stroke="#b0282c"/>
+<circle cx="106.1" cy="135.4" r="3" fill="#555" stroke="#555"/>
+<circle cx="283.2" cy="138.6" r="3" fill="#555" stroke="#555"/>
+<circle cx="417.8" cy="135.8" r="3" fill="#555" stroke="#555"/>
+<circle cx="631.5" cy="137.9" r="3" fill="#555" stroke="#555"/>
+<circle cx="836.6" cy="135.7" r="3" fill="#555" stroke="#555"/>
+<circle cx="227.8" cy="211.2" r="3" fill="#555" stroke="#555"/>
+<circle cx="737.0" cy="139.8" r="3" fill="#555" stroke="#555"/>
+<circle cx="602.8" cy="235.3" r="3" fill="#555" stroke="#555"/>
+<circle cx="857.4" cy="219.7" r="3" fill="#555" stroke="#555"/>
+<circle cx="733.2" cy="217.2" r="3" fill="#555" stroke="#555"/>
+<circle cx="861.4" cy="247.1" r="3" fill="#555" stroke="#555"/>
+<circle cx="520.2" cy="136.0" r="3" fill="#555" stroke="#555"/>
+<circle cx="441.4" cy="219.5" r="3" fill="#555" stroke="#555"/>
+<circle cx="737.8" cy="133.5" r="3" fill="#555" stroke="#555"/>
+<circle cx="105.7" cy="216.7" r="3" fill="#555" stroke="#555"/>
+<circle cx="865.0" cy="257.5" r="3" fill="#555" stroke="#555"/>
+<circle cx="602.2" cy="130.6" r="3" fill="#555" stroke="#555"/>
+<circle cx="227.2" cy="248.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="230.4" cy="248.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="447.4" cy="117.3" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="521.8" cy="101.8" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="464.7" cy="225.9" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="766.3" cy="236.3" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="848.6" cy="264.9" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="146.4" cy="119.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="244.0" cy="116.8" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="235.2" cy="236.8" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="317.6" cy="231.4" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="314.4" cy="241.6" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="315.1" cy="237.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="296.8" cy="243.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="488.6" cy="115.7" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="505.0" cy="121.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="467.4" cy="222.9" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="584.8" cy="235.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="658.9" cy="121.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="736.8" cy="115.8" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="752.0" cy="112" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="112.0" cy="97.6" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="115.2" cy="244.8" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="359.2" cy="96.8" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="312.4" cy="121.9" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="694.4" cy="107.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="527.2" cy="248.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="341.6" cy="124.8" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="400.0" cy="120.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="562.4" cy="115.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="557.6" cy="110.4" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="417.2" cy="118.4" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="718.4" cy="115.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="743.2" cy="113.6" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="692.0" cy="112.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="632.8" cy="115.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="631.2" cy="110.4" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="256.0" cy="239.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="232.8" cy="236.8" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="371.5" cy="257.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="408.0" cy="237.3" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="409.8" cy="245.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="431.0" cy="249.9" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="469.1" cy="233.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="498.4" cy="243.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="505.6" cy="241.6" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="511.8" cy="241.4" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="471.8" cy="227.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="530.4" cy="244.8" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="608.5" cy="237.6" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="636.0" cy="251.2" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="680.0" cy="233.8" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="762.4" cy="240.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="824.0" cy="248.0" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<circle cx="106.1" cy="263.3" r="3" fill="#6a4c93" stroke="#6a4c93"/>
+<line x1="20" y1="498" x2="862.0" y2="498" stroke="#333" stroke-width="2"/>
+<text x="20" y="512" font-size="10" font-family="sans-serif">left side, heights in metres</text>
+<rect x="208.0" y="465.6" width="56.8" height="32.4" fill="#f4f1ea" stroke="#333"/>
+<text x="210.0" y="476.6" font-size="8" font-family="sans-serif">APE / TRUNG TÂM ANH NGỮ / CHÂU Á - THÁI BÌNH DƯƠNG / ASIA-PA</text>
+<rect x="279.2" y="451.5" width="32.8" height="46.5" fill="#f4f1ea" stroke="#333"/>
+<rect x="314.4" y="478.5" width="32.0" height="19.5" fill="#f4f1ea" stroke="#333"/>
+<text x="316.4" y="489.5" font-size="8" font-family="sans-serif"></text>
+<rect x="347.2" y="450.9" width="31.6" height="47.1" fill="#f4f1ea" stroke="#333"/>
+<text x="349.2" y="461.9" font-size="8" font-family="sans-serif">TƯƠNG LAI VIỆT</text>
+<rect x="379.6" y="466.8" width="33.2" height="31.2" fill="#f4f1ea" stroke="#333"/>
+<text x="381.6" y="477.8" font-size="8" font-family="sans-serif">CẮT TÓC</text>
+<rect x="413.6" y="468.0" width="32.0" height="30.0" fill="#f4f1ea" stroke="#333"/>
+<text x="415.6" y="479.0" font-size="8" font-family="sans-serif"></text>
+<rect x="446.4" y="468.9" width="42.4" height="29.1" fill="#f4f1ea" stroke="#333"/>
+<text x="448.4" y="479.9" font-size="8" font-family="sans-serif">NHÀ THUỐC SÔNG LAM / DƯỢC PHẨM - MỸ PHẨM - DỤNG CỤ Y TẾ - TH</text>
+<rect x="489.6" y="483.9" width="20.0" height="14.1" fill="#f4f1ea" stroke="#333"/>
+<text x="491.6" y="494.9" font-size="8" font-family="sans-serif"></text>
+<rect x="529.6" y="480.3" width="31.2" height="17.7" fill="#f4f1ea" stroke="#333"/>
+<text x="531.6" y="491.3" font-size="8" font-family="sans-serif">CỬA HÀNG TUYẾN ĐIỆN CƠ / CHUYÊN MUA BÁN &amp; BẢO TRÌ / BOSCH - </text>
+<rect x="561.6" y="478.5" width="32.0" height="19.5" fill="#f4f1ea" stroke="#333"/>
+<text x="563.6" y="489.5" font-size="8" font-family="sans-serif">QUÁN CÂY SỘP / HỦ TIẾU - BÚN BÒ / SỐ 19, ĐƯỜNG 25</text>
+<rect x="594.4" y="456.3" width="36.8" height="41.7" fill="#f4f1ea" stroke="#333"/>
+<text x="596.4" y="467.3" font-size="8" font-family="sans-serif">PHÒNG KHÁM CHUYÊN KHOA DA LIỄU</text>
+<rect x="631.2" y="452.1" width="63.2" height="45.9" fill="#f4f1ea" stroke="#333"/>
+<text x="633.2" y="463.1" font-size="8" font-family="sans-serif">PHÒNG KHÁM CHUYÊN KHOA RĂNG - HÀM - MẶT / NHA KHOA DR. VINCA</text>
+<rect x="696.0" y="455.1" width="39.2" height="42.9" fill="#f4f1ea" stroke="#333"/>
+<text x="698.0" y="466.1" font-size="8" font-family="sans-serif">PHỞ DUNG NAM ĐỊNH</text>
+<rect x="738.4" y="483.9" width="84.8" height="14.1" fill="#f4f1ea" stroke="#333"/>
+<text x="740.4" y="494.9" font-size="8" font-family="sans-serif">BIA VIỆT / LẨU BÒ THIÊN TÂN / 21 ĐƯỜNG 25</text>
+<line x1="20" y1="628" x2="862.0" y2="628" stroke="#333" stroke-width="2"/>
+<text x="20" y="642" font-size="10" font-family="sans-serif">right side, heights in metres</text>
+<rect x="117.6" y="615.1" width="106.4" height="12.9" fill="#f4f1ea" stroke="#333"/>
+<text x="119.6" y="626.1" font-size="8" font-family="sans-serif"></text>
+<text x="119.6" y="636.1" font-size="8" font-family="sans-serif"></text>
+<text x="119.6" y="646.1" font-size="8" font-family="sans-serif"></text>
+<rect x="236.0" y="600.1" width="27.2" height="27.9" fill="#f4f1ea" stroke="#333"/>
+<text x="238.0" y="611.1" font-size="8" font-family="sans-serif">Huyền Beauty / CẮT, UỐN, DUỖI, NHUỘM, MAKE UP / NAIL, NỐI MI</text>
+<rect x="264.0" y="607.3" width="29.6" height="20.7" fill="#f4f1ea" stroke="#333"/>
+<text x="266.0" y="618.3" font-size="8" font-family="sans-serif">Lâm Tứ / HỚT TÓC / Chuyên: CẮT TÓC - CẠO MẶT - RÁY TAI / GỘI</text>
+<rect x="293.6" y="604.9" width="35.2" height="23.1" fill="#f4f1ea" stroke="#333"/>
+<text x="295.6" y="615.9" font-size="8" font-family="sans-serif">TIỆM TRÀ May Coffee</text>
+<rect x="328.8" y="614.5" width="21.2" height="13.5" fill="#f4f1ea" stroke="#333"/>
+<text x="330.8" y="625.5" font-size="8" font-family="sans-serif">May&#x27;s Nails</text>
+<rect x="350.0" y="614.2" width="26.0" height="13.8" fill="#f4f1ea" stroke="#333"/>
+<text x="352.0" y="625.2" font-size="8" font-family="sans-serif">Cach…</text>
+<rect x="376.8" y="602.2" width="32.8" height="25.8" fill="#f4f1ea" stroke="#333"/>
+<text x="378.8" y="613.2" font-size="8" font-family="sans-serif"></text>
+<rect x="411.2" y="613.0" width="24.8" height="15.0" fill="#f4f1ea" stroke="#333"/>
+<text x="413.2" y="624.0" font-size="8" font-family="sans-serif">Dulux let&#x27;s colour / Trung Tâm Pha Màu / KHÁNH HÒA</text>
+<rect x="436.0" y="612.4" width="27.2" height="15.6" fill="#f4f1ea" stroke="#333"/>
+<text x="438.0" y="623.4" font-size="8" font-family="sans-serif">TUẤN ANH MOBILE / MUA BÁN - TRAO ĐỔI, SỬA CHỮA LẤY LIỀN / ÉP</text>
+<rect x="464.0" y="592.0" width="36.0" height="36.0" fill="#f4f1ea" stroke="#333"/>
+<text x="466.0" y="603.0" font-size="8" font-family="sans-serif">Nidohi BEAUTY &amp; ACADEMY</text>
+<rect x="500.0" y="614.8" width="11.2" height="13.2" fill="#f4f1ea" stroke="#333"/>
+<text x="502.0" y="625.8" font-size="8" font-family="sans-serif"></text>
+<rect x="533.6" y="582.1" width="109.6" height="45.9" fill="#f4f1ea" stroke="#333"/>
+<text x="535.6" y="593.1" font-size="8" font-family="sans-serif"></text>
+<text x="535.6" y="603.1" font-size="8" font-family="sans-serif">NHA KHOA TÍN PHÁT</text>
+<text x="535.6" y="613.1" font-size="8" font-family="sans-serif">Shop Cu Két</text>
+<rect x="644.0" y="607.9" width="38.4" height="20.1" fill="#f4f1ea" stroke="#333"/>
+<text x="646.0" y="618.9" font-size="8" font-family="sans-serif">PHÒNG KHÁM NHI / BV NHI ĐỒNG 2 / 22A ĐƯỜNG SỐ 25</text>
+<rect x="683.2" y="612.1" width="45.6" height="15.9" fill="#f4f1ea" stroke="#333"/>
+<text x="685.2" y="623.1" font-size="8" font-family="sans-serif">MOTUL / BIKE SERVICE PHƯƠNG ĐẠT / CHUYÊN: TAY GA - XE SỐ CÁC</text>
+<rect x="729.6" y="579.4" width="34.4" height="48.6" fill="#f4f1ea" stroke="#333"/>
+<text x="731.6" y="590.4" font-size="8" font-family="sans-serif">… ĐỒ THỂ THAO CAO CẤP</text>
+<rect x="764.8" y="608.2" width="52.8" height="19.8" fill="#f4f1ea" stroke="#333"/>
+<text x="766.8" y="619.2" font-size="8" font-family="sans-serif">BIA VIỆT / LẨU BÒ THIÊN TÂN / 21 ĐƯỜNG 25</text>
+<rect x="817.6" y="615.4" width="26.4" height="12.6" fill="#f4f1ea" stroke="#333"/>
+<text x="819.6" y="626.4" font-size="8" font-family="sans-serif">HÀNH TRÌNH TỪ TRÁI TIM / ZING COFFEE</text>
+<circle cx="30" cy="14" r="4" fill="#3f7a4f"/>
+<text x="38" y="18" font-size="10" font-family="sans-serif">trees</text>
+<circle cx="120" cy="14" r="4" fill="#d9a030"/>
+<text x="128" y="18" font-size="10" font-family="sans-serif">lamps</text>
+<circle cx="210" cy="14" r="4" fill="#b0282c"/>
+<text x="218" y="18" font-size="10" font-family="sans-serif">signs</text>
+<circle cx="300" cy="14" r="4" fill="#555"/>
+<text x="308" y="18" font-size="10" font-family="sans-serif">covers</text>
+<circle cx="390" cy="14" r="4" fill="#6a4c93"/>
+<text x="398" y="18" font-size="10" font-family="sans-serif">furniture</text>
+<text x="480" y="18" font-size="10" font-family="sans-serif">Đường Số 25, 105 m, guessed share 0%</text></svg>

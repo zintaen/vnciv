@@ -2,11 +2,12 @@
 // marching-squares riverbank carving, fine DEM relief, world/ground/detail integration.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { detectOsmBridges, bridgeStructures } from "./bridges.js";
+import { detectOsmBridges, bridgeStructures, noDecks } from "./bridges.js";
 import { buildTerrainMesh } from "./terrain_mesh.js";
 import { densify, deckLift, sceneRows } from "../landmarks.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { fitScene } from "./streets.js";
+import { unpackRows } from "../cities.js";
 import { polygons, ribbons } from "../geom.js";
 import { createSpace, surfaceOf, SIDEWALK, PAVE } from "../../../core/space.js";
 import { geo } from "./materials.js";
@@ -14,6 +15,8 @@ import { PerspectiveCamera, Scene } from "../../../vendor/three/three.module.js"
 
 const WEB = new URL("../../../../", import.meta.url);
 const readJSON = (p) => JSON.parse(readFileSync(new URL(p, WEB)));
+const whole = (g) => { let r; do r = g.next(); while (!r.done); return r.value; }; // (a build in slices, world.js)
+const scene = (id) => { const d = readJSON(`data/game/${id}.json`); return { ...d, buildings_ms: unpackRows(d.buildings_ms) }; };
 const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ ${b}`);
 
 // 1. OSM flag bridge detection, arch clearance formula, and 20-30 m Hermite approach ramps
@@ -91,14 +94,14 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   );
   assert.equal(puddleRes.hasBridges, false, "short < 12 m crossing does not become a bridge");
 
-  // Footway (cls 5) without flags & 8 does NOT trigger wet fallback
+  // (a railway over water is not this file's; a path over water is a footbridge: at the end)
   const pathRes = detectOsmBridges(
-    { roads: [[5, -40, 0, 40, 0]] },
+    { roads: [[6, -40, 0, 40, 0]] },
     () => 0,
     null,
     { wet: (x) => Math.abs(x) < 20 },
   );
-  assert.equal(pathRes.hasBridges, false, "cls > 4 excluded from wet fallback");
+  assert.equal(pathRes.hasBridges, false, "cls 6 excluded from wet fallback");
 
   // Tier-A exclusion & tunnel exclusion
   const tierRow = [1, -50, 0, 50, 0];
@@ -129,9 +132,9 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   assert.ok(sb.color.every((c) => c >= 0 && c <= 1));
   const ys = [];
   for (let i = 1; i < sb.position.length; i += 3) ys.push(sb.position[i]);
-  // Piers reach down to ground0(x, y) - 2.0 (= -1.0 m); parapets rise >= 0.95 m above deck
+  // Piers reach down to ground0(x, y) - 2.0 (= -1.0 m); parapets rise >= 1.07 m above deck (QCVN 07-4:2023/BXD, 2.9.10)
   near(Math.min(...ys), -1.0, 1e-4);
-  assert.ok(Math.max(...ys) > 1 + resLong.bridges[0].arch + 0.95);
+  assert.ok(Math.max(...ys) > 1 + resLong.bridges[0].arch + 1.069);
   // Compatible with materials.js geo(b, false)
   const geom = geo(sb, false);
   assert.ok(geom.attributes.normal && geom.attributes.position && geom.index);
@@ -152,7 +155,7 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   const kitJ = readJSON("assets/game/kit.json");
   const meta = (n) => kitJ.assets[n];
   for (const id of ["dn", "hcm", "hn"]) {
-    const C0 = readJSON(`data/game/${id}.json`);
+    const C0 = scene(id);
     const core = decodeRoads(readJSON(`data/core/roads/${id}.json`));
     const C = { ...C0, coreRoads: core, ...fitScene({ ...C0, coreRoads: core }) };
     const sp0 = createSpace(C, { roads: C.roads, reuse: C.space });
@@ -178,7 +181,7 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   }
 }
 
-// 6. buildTerrainMesh: grid resolution selection, 8-step bisection riverbed carving, quay walls, onRamp/atSea, C.land islands, UVs
+// 6. buildTerrainMesh: grid resolution selection, 8-step bisection riverbed carving, quay walls, atSea, C.land islands, UVs
 {
   const tmFlat = buildTerrainMesh({ half: 100, size: 400, ground0: () => 0 });
   assert.equal(tmFlat.res, 1);
@@ -230,14 +233,7 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   }
   assert.ok(outwardCount > 10);
 
-  // onRamp omits quay walls; sea omits terrain carving & quay walls
-  const tmRamp = buildTerrainMesh({
-    half: 100, size: 400, res: 16,
-    ground0: () => 2.0,
-    waterAt: (e) => (Math.abs(e) < 25 ? { level: 2.12 } : null),
-    onRamp: () => true,
-  });
-  assert.equal(tmRamp.walls.index.length, 0, "onRamp omits quay walls");
+  // sea omits terrain carving & quay walls
   const tmSea = buildTerrainMesh({
     half: 100, size: 400,
     ground0: () => 0,
@@ -299,16 +295,16 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   const w = {
     C, half: 200, relief: 6, ground0, ground, sea: false, allB: [], scene: sc, camera: cam,
     renderer: { capabilities: { getMaxAnisotropy: () => 4 }, getPixelRatio: () => 1, getSize: (v) => v.set(800, 600), isWebGLRenderer: false },
-    keep: (x) => x, aniso: 4, zebraW: () => 10, hasRelief: true, slopedGround: true, osmBridges,
+    sp0: createSpace(C), keep: (x) => x, aniso: 4, zebraW: () => 10, hasRelief: true, slopedGround: true, osmBridges,
     REFL_LAYER: 2,
     markRefl: (o) => { o?.traverse?.((c) => c.layers?.enable?.(2)); return o; },
   };
-  const gHooks = groundSys.build(w);
+  const gHooks = whole(groundSys.build(w));
   const qMesh = sc.children.find((o) => o.name === "quays");
   const bMesh = sc.children.find((o) => o.name === "osm-bridges");
   assert.ok(qMesh && qMesh.layers.isEnabled(2), "quays mesh added and marked for planar reflection");
   assert.ok(bMesh && bMesh.castShadow && bMesh.receiveShadow && bMesh.layers.isEnabled(2), "osm-bridges mesh added with shadows + reflection");
-  assert.ok(w.reflStats && typeof gHooks.draw === "function", "planar reflection hook intact");
+  assert.ok(w.reflStats && typeof gHooks.mirror === "function", "planar reflection hook intact");
   gHooks.dispose?.();
 
   // Test fine Copernicus DEM detection & world.js exports (via buildWorld + scene probe)
@@ -595,15 +591,15 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   for (let i = 0; i < walkRib.position.length; i += 12) {
     // At every segment quad, WALK vertices at end A/B stay strictly below ROAD vertices by >= 0.05 m
     for (const k of [0, 1]) {
-      assert.ok(walkRib.position[i + k * 3 + 1] <= roadRib.position[i + k * 3 + 1] - 0.05);
+      assert.ok(walkRib.position[i + k * 3 + 1] >= roadRib.position[i + k * 3 + 1] + 0.12);
     }
     for (const k of [2, 3]) {
-      assert.ok(walkRib.position[i + k * 3 + 1] <= roadRib.position[i + k * 3 + 1] - 0.05);
+      assert.ok(walkRib.position[i + k * 3 + 1] >= roadRib.position[i + k * 3 + 1] + 0.12);
     }
   }
 
   // Real hcm Cầu Calmette & flat-city quay gate
-  const hcm0 = readJSON("data/game/hcm.json");
+  const hcm0 = scene("hcm");
   const core = decodeRoads(readJSON("data/core/roads/hcm.json"));
   const hcm = { ...hcm0, coreRoads: core, ...fitScene({ ...hcm0, coreRoads: core }) };
   const spH = createSpace(hcm, { roads: hcm.roads, reuse: hcm.space });
@@ -615,14 +611,43 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   await import("../systems/ground.js");
   const groundSys = registered("scene").find((s) => s.id === "ground");
   const scFlat = new Scene();
-  const hFl = groundSys.build({
+  const hFl = whole(groundSys.build({
     C: { id: "hcm", half_m: 120, base: "land", roads: [], lines: [], water: [[-30, -100, 30, -100, 30, 100, -30, 100]], rivers: [], parks: [], rail: [], land: [], reefs: [], buildings: [] },
     half: 120, relief: 0, ground0: () => 0, ground: () => 0, sea: false, allB: [], scene: scFlat, camera: new PerspectiveCamera(),
     renderer: { capabilities: { getMaxAnisotropy: () => 4 }, getPixelRatio: () => 1, getSize: (v) => v.set(800, 600), isWebGLRenderer: false },
     keep: (x) => x, aniso: 4, zebraW: () => 10, hasRelief: false, slopedGround: false, osmBridges: { hasBridges: false },
-  });
+  }));
   assert.equal(scFlat.children.find((o) => o.name === "quays"), undefined, "flat cities skip coarse terrain carving / quays mesh");
   hFl.dispose?.();
 }
 
 console.log("bridges_terrain.test.mjs ok");
+
+// a path that ends in the water: it goes on to the bank, as narrow as a footbridge, level with its banks, on slim posts
+{
+  const roads = [[5, 0, -40, 0, 0, 0, 16]], res = detectOsmBridges({ roads }, (x, y) => (Math.abs(y) < 20 ? -3 : 0), null, { wet: (x, y) => Math.abs(y) < 20 }), foot = roads[0];
+  assert.ok(foot.at(-1) > 20, `reaches the bank: ${foot}`); assert.equal(foot.w, 2.4); assert.ok(res.isBridgeRow(foot));
+  const z = (y) => (Math.abs(y) < 20 ? -3 : 0) + res.lift(0, y); assert.ok(z(0) > 0 && z(0) < 0.6, `deck ${z(0)}`);
+  const m = bridgeStructures(res.bridges, (x, y) => (Math.abs(y) < 20 ? -3 : 0)), xs = [...m.position].filter((_, i) => i % 3 === 0); assert.ok(Math.max(...xs.map(Math.abs)) < 1.5);
+}
+{ // a street from an island over an 8 m channel: under 12 m of water no bridge as a rule, but between islands one (leastWet), or it lay in the water
+  const over = (leastWet) => detectOsmBridges({ roads: [[3, 0, 0, 56, 0, 64, 0, 120, 0]] }, () => 0, null, { wet: (x) => x > 56 && x < 64, leastWet }).hasBridges;
+  assert.equal(over(), false); assert.equal(over(6), true);
+}
+{ // the bridge's own outline is no house; a house on the bank is one
+  const C = { roads: [[5, 0, -40, 0, 0, 0, 40]], water: [[-90, -20, 90, -20, 90, 20, -90, 20]], buildings: [[32, 3, -4, -18, 4, -18, 4, 18, -4, 18], [32, 3, 10, 25, 20, 25, 20, 35, 10, 35]] };
+  assert.equal(noDecks(C).length, 1);
+}
+{ // a street over water that begins at the scene square (own there alone) begins at the square's height and climbs from it, no 1.9 m wall
+  const road = [4, 0, 0, 200, 0], pin = (x) => (x < 1 ? 0.2 : null), z = (own) => { const b = detectOsmBridges({ roads: [road] }, () => 0, null, { wet: () => true }, own); return (x) => b.lift(x, 0); };
+  assert.ok(z(null)(0) > 1, "without it: a wall"); assert.ok(Math.abs(z(pin)(0) - 0.2) < 0.01 && z(pin)(100) > 2, `${z(pin)(0)} ${z(pin)(100)}`); for (let x = 0; x < 200; x++) assert.ok(Math.abs(z(pin)(x + 1) - z(pin)(x)) < 0.3);
+}
+{ // a street's bridge over a railway stands clear of the trains (3.85 m) under its slab, with true heights at both ends and without; one that meets the track at its end keeps its arch
+  const road = [1, -125, 0, 125, 0], src = road, C = (x) => ({ roads: [road], rail: [[0, x, -200, x, 200]], edges: new Map([[src, { flags: 8, cls: 1, pts: road.slice(1), layer: 1 }]]) });
+  for (const own of [null, () => 0]) {
+    const z = (x, X) => detectOsmBridges(C(X), () => 0, null, null, own).lift(x, 0);
+    assert.ok(z(14, 14) >= 4.5, `over the track ${z(14, 14)}`); assert.ok(Math.abs(z(-125, 14)) < 0.1 && Math.abs(z(125, 14)) < 0.1, "its ends lie on the ground");
+    assert.ok(z(0, 100) < 4.5, "a track near its end changes nothing");
+    let worst = 0; for (let x = -125; x < 125; x += 5) worst = Math.max(worst, Math.abs(z(x + 5, 14) - z(x, 14)) / 5); assert.ok(worst < 0.11, `slope ${worst}`);
+  }
+}

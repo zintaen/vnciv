@@ -3,7 +3,10 @@
 import assert from "node:assert/strict";
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { convexHull, orientedBox, clipHalf, makeRoof, polygonArea } from "./roofs.js";
-import { buildings, MAT, kitq, NO_KIT, inside, heightGrid, createBuildScratch, freeBuildScratch, createFarAccum, finishFarAccum } from "./geom.js";
+import { buildings as buildings0, MAT, kitq, NO_KIT, inside, heightGrid, createBuildScratch, freeBuildScratch, createFarAccum, finishFarAccum, roofLevel } from "./geom.js";
+const buildings = (rows, ground, o = {}) => buildings0(rows, ground, { massing: false, ...o }); // (the guessed fronts and roofs)
+import { blocker } from "./logic/collide.js";
+import { shapedRoofs, piece } from "./world/shaped.js";
 import { buildBuildings } from "./detail/worker.js";
 
 const near = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -237,7 +240,7 @@ const vertsOfMat = (mesh, matId) => {
   const mSlope = buildings([row], slope, { roads: [[4, -20, -3, 20, -3]], slopedGround: true, detail: false });
   const ys = [];
   for (let i = 1; i < mSlope.position.length; i += 3) ys.push(mSlope.position[i]);
-  near(Math.min(...ys), -1.0, 1e-6); // wallBot = gMin - 1.0 = -1.0
+  near(Math.min(...ys), -0.35, 1e-6); // the lowest corner: DIP under its ground
   near(Math.max(...ys), 7.5, 1e-6);  // eavesH = max(4, 5 + 2.5) = 7.5 -> top0 = 0 + 7.5 = 7.5 > gMax (5)
   assert.equal(mSlope.kit.length, 1);
   near(mSlope.kit[0].g, 0, 1e-6);     // kh.g anchored at gMin
@@ -284,12 +287,16 @@ const vertsOfMat = (mesh, matId) => {
       const x = geom.position[i], y = geom.position[i + 1];
       if (x >= x0 - 0.1 && x <= x1 + 0.1 && y < mn) mn = y;
     }
-    return mn;
+    return mn + 0.35; // (the foot under the open land: geom.js massing)
   };
   near(minYInX(gA, 0, 8), 10);
   near(minYInX(gA, 20, 28), 20);
   near(minYInX(gA, 40, 48), 30);
 
+  { // each corner's own ground: the walls reach below the lowest, the roof stays level
+    const g = buildBuildings({ rows: [r0, r1], rowGround: [10, 20], cornerGround: Float32Array.from([8, 8, 12, 12, 20, 20, 20, 20]), roads: [] }), ys = []; for (let i = 1; i < g.position.length; i += 3) ys.push(g.position[i]);
+    assert.ok(Math.min(...ys) < 8 && Math.min(...ys) > 6, `lowest wall ${Math.min(...ys)}`);
+  }
   // Case B: rowGround.length === rows.length with invalid row filtered out
   const gB = buildBuildings({ rows: [r0, bad, r1, r2], rowGround: [12, 999, 22, 32], roads: [] });
   near(minYInX(gB, 0, 8), 12);
@@ -395,6 +402,22 @@ const vertsOfMat = (mesh, matId) => {
   const emptyMeta = buildings([[50, 1, 0, 0, 1, 1]], () => 0, { metaOnly: true });
   assert.equal(emptyMeta.n, 0);
   assert.equal(emptyMeta.bounds, null);
+}
+
+// A roof is asked where it is drawn: a house stands level on a slope, and a tiled roof carries at every point (what stands, lands and flies there asks blocker())
+{
+  const box = (x, y, h) => [h * 10, 1, x, y, x + 12, y, x + 12, y + 8, x, y + 8], slope = (x) => 0.1 * x;
+  const flat = box(0, 0, 9), tiled = box(40, 0, 6);
+  const drawnTop = (row, slopedGround) => { const P = buildings0([row], slope, { slopedGround }).position; let t = -Infinity; for (let i = 1; i < P.length; i += 3) t = Math.max(t, P[i]); return t; };
+  for (const s of [false, true]) for (const r of [flat, box(200, 0, 4), box(90, 5, 30)]) near(roofLevel(r, slope, null, s), drawnTop(r, s), 1e-4);
+  // the tiled one: a ridge 3 m over the eaves, standing at (46, 4) on 4.6 m
+  const shapes = shapedRoofs(), Z = -4, g = { attributes: { position: { array: Float32Array.of(-6, 6, 4, 6, 6, 4, 0, 9, 0, 6, 6, -4, -6, 6, -4, 0, 9, 0, 6, 6, 4, 6, 6, -4, 0, 9, 0, -6, 6, -4, -6, 6, 4, 0, 9, 0) } }, index: null, boundingBox: { min: { x: -6, y: 6, z: -4 }, max: { x: 6, y: 9, z: 4 } } };
+  const key = shapes.add(piece(g, { x: 46, y: -Z, g: 4.6 })), block = blocker([flat, tiled], 100, 10, null, { level: (r) => roofLevel(r, slope, null, true), base: slope, shape: shapes.at, shaped: (r) => r === tiled });
+  for (const x of [1, 6, 11]) { near(block.roof(x, 4, 0), drawnTop(flat, true)); near(slope(x) + block.top(x, 4, 0), drawnTop(flat, true)); }
+  near(block.roof(46, 4, 0), 13.6); near(block.roof(43, 4, 0), 12.1); assert.equal(block.roof(70, 4, 0), -Infinity); assert.equal(block.top(70, 4, 0), 0);
+  assert.equal(block.rayAt(46, -20, 13.4, 46, 4, 13.4, 0.2) < 1, true, "a throw at the ridge meets the tiles"); assert.equal(block.rayAt(43, -20, 13.4, 43, 4, 13.4, 0.2), 1, "over the slope it is free");
+  const court = shapes.add({ box: [40, 0, 52, 8], tris: () => [] }); shapes.drop(key); assert.equal(block.top(46, 4, 0), 0, "a court: nothing drawn over it, so its ground");
+  shapes.drop(court); near(block.roof(46, 4, 0), roofLevel(tiled, slope, null, true)); // (its model is not there yet)
 }
 
 console.log("roofs tests passed");

@@ -19,6 +19,20 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and the relevant parts of [DATA_CONTRACT
 - No personal data in data files, logs or the repo (no names, emails, account or project ids, secrets).
 - Live feeds needing a key: write the fetch script and report the steps; the owner registers keys.
 
+## Your sign-off
+
+No contract to sign: end every commit with `Signed-off-by: Name <e-mail>` (`git commit -s` writes it). An agent adds it only
+after the person it works for has read this and said yes. The name may be the one you use on GitHub, the address its private
+one; both stay public in the history. With it you confirm the [Developer Certificate of Origin](../DCO), and that:
+
+1. it is your own work, or comes only from sources this page and [STREET_RULES.md](STREET_RULES.md) part 7 allow; a tool or an AI
+   model that helped has terms that let its output be given under the licence below, everywhere in the world;
+2. it goes out under the licence of what it joins: code, models, textures, sounds and texts MIT ([LICENSE](../LICENSE)); data
+   the licence `web/data/data-licences.json` names for the file ([LICENSE-DATA.md](../LICENSE-DATA.md)): measured streets and
+   everything else derived from OpenStreetMap ODbL 1.0, and what is yours in them also under CC BY-SA 4.0;
+3. no photo or cut of one, nothing from Google Maps, Street View or Earth, not even looked at to fill a gap;
+4. no private person can be recognised in it: no face, number plate, name, phone number or address of one.
+
 ## Isolation
 
 - New code goes in new files: `pipeline/sources_<s>.py`, `pipeline/build/ext_<s>*.py` (with `build()`),
@@ -51,6 +65,33 @@ restore them with `python3 tools/store.py pull --web`; only the owner uploads (`
 never resets. Set it in `RELEASE` (`web/js/app/version.js`) and `version` (`pyproject.toml`), run `uv lock`, and tag the
 merge commit `v<number>`. The site shows it in the credits line, in Help and in the 3D settings. N started at 5, after
 v0.2.0, v0.3.0, v0.3.1 and v0.3.2.
+
+## Release day, and the way back
+
+Files first, code last: a merge to main deploys by itself (`pages.yml`: test → build → Cloudflare, then GitHub Pages; about 10 minutes).
+1. Release number set (above); every R row of [agents/DEEP_CHECKS.md](agents/DEEP_CHECKS.md) done on this commit.
+2. The public store holds every file the commit names. Owner: `uv run python tools/store.py web-push --dry-run` says "0 to upload" (else `web-push`),
+   then `web-verify`. Archives: `uv run python tools/tiles_upload.py <kind> --check` ends in OK for `--game`, `--country`, `--streets`, `--far`
+   and none (h3). Just after an upload the store may answer a range with the whole file: wait a minute, check again.
+   An archive over 512 MB is never kept at the edge (measured 2026-12-28 on streets, 591 MB: `cf-cache-status: BYPASS`), so there it can come back at any time.
+3. Note what is live, for the way back: `npx wrangler@4.169.0 deployments list` (the newest version id) and the last release's tag.
+4. Mark the PR ready, let the job `gates` go green, merge. `gh run watch` the run "Deploy to GitHub Pages" to its end.
+5. `curl -s https://atlasvn.online/sw.js | grep "const BUILD"` shows the merge commit's first 7 characters.
+6. Look as a new visitor (private window) at `/` and `/travel`, then as an old one (a browser that had the last release open): `/travel`
+   loads itself once more and runs; the map offers "Bản mới — tải lại".
+7. Tag the merge commit `v<number>` and push the tag.
+
+Something players meet is broken: go back first, look for the cause after.
+- Fastest (a minute, owner): `npx wrangler@4.169.0 rollback <version id of step 3>`. It brings back the page and the Worker together. It
+  does not undo a D1 migration, and Cloudflare refuses it across a Durable Object migration (`wrangler.jsonc` "migrations"): such a
+  release can only be mended forward. GitHub Pages, the spare host, keeps the new build.
+- Or build the last release anew (about 10 minutes): `gh workflow run pages.yml --ref v<last number>`. Cloudflare gets it; the spare host's job
+  refuses a tag (its environment takes main only), so the run ends red there.
+- Then `git revert -m 1 <merge>` through a PR, or the next merge to main puts the broken build back.
+- Check step 5 again: the old commit. Its worker file differs, so browsers take it as an update.
+
+Until a week after a release: no `tools/store.py cdn-gc --apply` or `cdn-delete` without `--keep-ref v<last number>`: the way back, tabs still open and
+old workers' copies read the last release's files.
 
 ## Streams, worktrees and merges
 

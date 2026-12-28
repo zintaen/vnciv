@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-denhung.glb.gz",
-  "bytes": 27991,
-  "glb_bytes": 99004,
+  "bytes": 22449,
+  "glb_bytes": 74996,
   "assets": [
    "lma_denhung"
   ]
@@ -138,7 +138,7 @@
      "file": "lma-vn-denhung.glb.gz",
      "tris": 1208,
      "verts": 2002,
-     "bytes": 27991,
+     "bytes": 22449,
      "screen": 0.25
     },
     {
@@ -146,15 +146,15 @@
      "file": "lod/lma-vn-denhung-l1.glb.gz",
      "tris": 604,
      "verts": 1230,
-     "bytes": 24220,
+     "bytes": 17016,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-denhung-l2.glb.gz",
      "tris": 504,
-     "verts": 1052,
-     "bytes": 20963,
+     "verts": 1061,
+     "bytes": 15100,
      "screen": 0.04
     },
     {
@@ -162,7 +162,7 @@
      "file": "lod/lma-vn-denhung-l3.glb.gz",
      "tris": 442,
      "verts": 985,
-     "bytes": 19083,
+     "bytes": 13508,
      "screen": 0
     }
    ]

@@ -56,14 +56,17 @@ class Look(unittest.TestCase):
                 self.assertEqual(len({(r[0], r[1]) for r in d["b"]}), len(d["b"]))
                 T = d["tables"]
                 for r in d["b"]:
-                    cx, cy, ty, roof, yr, mat, rmat, col, arch = r
+                    cx, cy, ty, roof, yr, mat, rmat, col, arch, *more = r
+                    roof_col, low = more or (0, 0)  # (rows built before roof:colour and min_height have nine values)
+                    self.assertTrue(roof_col == 0 or (isinstance(roof_col, str) and L.HEX.match(roof_col) and len(roof_col) == 7))
+                    self.assertTrue(isinstance(low, int) and low >= 0)
                     self.assertLessEqual(max(abs(cx), abs(cy)), 2500)
                     self.assertTrue(0 <= ty < len(T["type"]) and 0 <= roof < len(T["roof"]))
                     self.assertTrue(0 <= mat < len(T["material"]) and 0 <= rmat < len(T["roof_material"]))
                     self.assertTrue(0 <= arch < len(T["architecture"]))
                     self.assertTrue(yr == 0 or 1600 <= yr <= 2026)
                     self.assertTrue(col == 0 or (isinstance(col, str) and L.HEX.match(col) and len(col) == 7))
-                    self.assertTrue(any([ty, roof, yr, mat, rmat, col, arch]))
+                    self.assertTrue(any([ty, roof, yr, mat, rmat, col, arch, roof_col, low]))
 
     def test_join(self):
         for sid in ("hcm", "hn", "dn"):

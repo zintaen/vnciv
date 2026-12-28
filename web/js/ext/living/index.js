@@ -13,6 +13,7 @@ import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { vnParts, tetEve, nextTet, tetEveMs } from "./calendar.js";
 import { createSway, SWAY_MIN_RPX } from "./sway.js";
+import { landCovers } from "../../render/art/terrain.js";
 import { createNight } from "./night.js";
 import { createSeasons, STAGE_COLOR } from "./seasons.js";
 import { nightness } from "../daynight/sun.js";
@@ -148,11 +149,11 @@ export function install(app) {
       if (running) { clock += clockAt ? Math.min(t1 - clockAt, 250) : 0; clockAt = t1; } else clockAt = 0;
       const tt = clock / 1000;
       if (running) cap.drew();
-      const terrain = !lensOn() && Rpx(cam) >= SWAY_MIN_RPX;
+      const terrain = !lensOn() && Rpx(cam) >= SWAY_MIN_RPX && !landCovers(cam.view(), Rpx(cam)); // (no symbol tree or village stands on the true land cover)
       if (terrain && (on.trees || on.homes)) {
         if (!f.moving) sway.collect(cam, f.dpr);
         else sway.reset();
-      }
+      } else if (sway.stamps || sway.houses) sway.clear(); // (nothing of it left to animate)
       if (terrain && !f.moving) {
         if (on.trees && !still) sway.drawTrees(ctx, cam, f, tt);
         if (on.homes && sky.smoke > 0) sway.drawSmoke(ctx, cam, still ? 0.4 : tt, sky.smoke);

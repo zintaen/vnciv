@@ -27,9 +27,13 @@ CHECKS = [
             ("click", "#btn-game"),
             ("until", "location.pathname === '/travel' && " + _TRAVEL_READY, 180000),
             ("save", "dest", "[location.pathname === '/travel', !document.getElementById('map'), __game.cityId === 'hcm']"),
-            ("js", "__game.exit()"),
+            ("key", "Escape"), # (first out of the city view, where there is one: down to the street)
+            ("until", "!__game.flight", 60000),
+            ("js", "__game.panel(false)"), ("key", "Escape"), # (nothing took it: there is no atlas under /travel. It opens the menu and never leaves by itself)
+            ("save", "menu", "[location.pathname === '/travel', __game.panelOpen()]"),
+            ("js", "document.querySelector('.gm-set [data-act=exit]').click()"),
             ("until", READY, 60000),
         ],
-        expect="S.dest.join() === 'true,true,true' || (console.log(JSON.stringify(S), location.href), false)",
+        expect="S.dest.join() === 'true,true,true' && S.menu.join() === 'true,true' || (console.log(JSON.stringify(S), location.href), false)",
     ),
 ]

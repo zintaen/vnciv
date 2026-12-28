@@ -12,10 +12,6 @@ export function lerpT(tab, x) {
 export const LEAN = [[0.5, 0], [2, 0.03], [4.7, 0.06], [9.3, 0.15], [12, 0.13]];
 /** How much of the gap to the standing hips height is lifted, by speed (m/s): none standing, all once running. */
 export const LIFT = [[0.5, 0], [3, 1]];
-/** Crouch at a full charge: the hips down (m, reference size), the trunk forward (rad). */
-export const CROUCH = { drop: 0.26, lean: 0.45 };
-/** Wall run: the body's roll (rad) with the feet toward the wall. */
-export const WALL_ROLL = 0.5;
 /** The foot lock: released past `reach` (m, reference size) from the clip's ankle or when coming to rest; after, the offset fades in tau (s). */
 export const LOCK = { reach: 0.3, tau: 0.08 };
 /** s: how fast each part of the layer follows its target. */
@@ -223,6 +219,8 @@ function slerpMulYXZ(b, rx, ry, rz, w) {
 }
 
 /** Curl fingers + thumb into a clenched fist (matches chars.py Pose.curl axes). */
+/** What a hand holds, from its wrist: m to the palm's side, m along the fingers. */
+export const HOLD = [0.045, 0.085];
 function curlFist(bone, side, weight = 1) {
   const w = Math.max(0, Math.min(1, weight));
   if (w <= 1e-3) return;
@@ -345,7 +343,9 @@ function updateLivingState(s, liv, st, stepDt) {
   const targetSteer = isSteerSeat ? Math.max(-0.65, Math.min(0.65, liv?.vehSteer || 0)) : 0;
   s.steerA += (targetSteer - s.steerA) * (1 - Math.exp(-stepDt / 0.055));
 
+  s.pushW += ((liv?.push && !falling && !getup && !st.pose ? 1 : 0) - s.pushW) * (1 - Math.exp(-stepDt / 0.12));
   s.dizzyW += ((liv?.dizzy ? 1 : 0) - s.dizzyW) * (1 - Math.exp(-stepDt / 0.12));
+  s.limpW = (s.limpW || 0) + ((liv?.limp && !falling && !getup && !st.pose ? 1 : 0) - (s.limpW || 0)) * (1 - Math.exp(-stepDt / 0.3));
   const wantUmb = !!(liv?.umbrella && !falling && !getup && st.pose !== "seat");
   s.umbrellaW = (s.umbrellaW || 0) + ((wantUmb ? 1 : 0) - (s.umbrellaW || 0)) * (1 - Math.exp(-stepDt / 0.14));
 
@@ -354,8 +354,8 @@ function updateLivingState(s, liv, st, stepDt) {
     punching || blocking || falling || getup || hitting || hijacking || pedaling || footDown || motoSeated ||
     hasSteer || rowing || act || liv?.dizzy || wantUmb ||
     s.stance > 1e-3 || s.blockW > 1e-3 || s.fallW > 1e-3 || s.getupW > 1e-3 || s.pedalW > 1e-3 ||
-    s.standW > 1e-3 || s.footDownW > 1e-3 || s.rowW > 1e-3 || s.actW > 1e-3 || s.dizzyW > 1e-3 ||
-    s.umbrellaW > 1e-3 || s.hijackTailW > 1e-3 || s.kickTailW > 1e-3
+    s.standW > 1e-3 || s.footDownW > 1e-3 || s.rowW > 1e-3 || s.actW > 1e-3 || s.dizzyW > 1e-3 || liv?.limp || s.limpW > 1e-3 ||
+    s.umbrellaW > 1e-3 || s.pushW > 1e-3 || s.hijackTailW > 1e-3 || s.kickTailW > 1e-3
   );
   const needsFingers = !!(
     punching || blocking || wantUmb || s.umbrellaW > 0.05 ||
@@ -699,6 +699,28 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
     }
   }
 
+  // The clip's hands were posed for one bar: they take the grips of the bike under them (straight ahead; steering turns them below)
+  const grips = st.pose === "seat" && !punching && !hitting && !hijacking ? vehObj?.userData?.anchors : null;
+  if (grips?.grip_l && grips.grip_r && uaL && faL && handL && uaR && faR && handR) {
+    const wrist = (g, hd, out) => vehObj.localToWorld(out.set(g[0], g[1] + 0.012, g[2])).sub(_w.set(0, -(rig.grip ?? 0.075) * scale, 0).applyQuaternion(hd.getWorldQuaternion(_qFtLevel)));
+    // a low or far bar: the back leans until the arms reach it
+    for (let i = 0; i < 3; i++) {
+      o.updateMatrixWorld(true);
+      const reach = 0.97 * (faL.getWorldPosition(_pL).distanceTo(uaL.getWorldPosition(_pR)) + handL.getWorldPosition(_v).distanceTo(_pL));
+      const over = wrist(grips.grip_l, handL, _tgt).distanceTo(_pR) - reach;
+      if (over <= 0.002) break;
+      slerpMulYXZ(spine, Math.min(0.4, over / (0.42 * scale)), 0, 0, 1);
+      if (head) slerpMulYXZ(head, -0.7 * Math.min(0.4, over / (0.42 * scale)), 0, 0, 1);
+    }
+    o.updateMatrixWorld(true);
+    o.getWorldQuaternion(_qCharW);
+    for (const [g, ua, fa, hd, sx] of [[grips.grip_l, uaL, faL, handL, 1], [grips.grip_r, uaR, faR, handR, -1]]) {
+      wrist(g, hd, _tgt);
+      _vPole.set(sx * 0.42, -0.52, -0.74).applyQuaternion(_qCharW).normalize();
+      solveArmIKWithPole(o, ua, fa, hd, _tgt, _vPole, _qFtLevel, 1);
+    }
+  }
+
   if (hasSteer) {
     const sa = s.steerA;
     const ctrl = vehObj?.userData?.controls;
@@ -789,6 +811,15 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
     slerpMulYXZ(faL, -0.55 - pull * 0.35, 0, 0, rw);
     slerpMulYXZ(uaR, -0.75 + pull * 0.45, 0, -0.08, rw);
     slerpMulYXZ(faR, -0.55 - pull * 0.35, 0, 0, rw);
+  }
+
+  // Both hands against a thing that is pushed (physics/street.js), the back behind them
+  if (s.pushW > 1e-3) {
+    const w = s.pushW;
+    slerpMulYXZ(spine, 0.3, 0, 0, w);
+    if (head) slerpMulYXZ(head, -0.2, 0, 0, w);
+    slerpYXZ(uaL, -1.15, -0.1, 0.08, w); slerpYXZ(faL, -0.35, 0, 0, w);
+    slerpYXZ(uaR, -1.15, 0.1, -0.08, w); slerpYXZ(faR, -0.35, 0, 0, w);
   }
 
   // Carjacking pull-out & distinct 2-wheeler vs 4-wheeler/bus vehicle entry/exit sequences
@@ -1109,6 +1140,11 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         slerpYXZ(faL, -1.38, 0, 0, 0.8 * aw);
         slerpYXZ(uaR, -0.82, -0.16, -0.22, 0.8 * aw);
         slerpYXZ(faR, -1.38, 0, 0, 0.8 * aw);
+      } else if (act === "traffic_go") { // (QCVN 41:2024 art. 7: both arms out to the sides)
+        slerpYXZ(uaL, 0, 0, 1.5, aw); slerpYXZ(faL, 0, 0, 0, aw);
+        slerpYXZ(uaR, 0, 0, -1.5, aw); slerpYXZ(faR, 0, 0, 0, aw);
+      } else if (act === "traffic_stop") { // (one arm straight up)
+        slerpYXZ(uaR, -3.0, 0, -0.1, aw); slerpYXZ(faR, 0, 0, 0, aw);
       } else if (act === "police_halt") {
         slerpYXZ(uaL, -1.30, 0.06, 0.16, 0.82 * aw);
         slerpYXZ(faL, -0.18, 0, 0, 0.82 * aw);
@@ -1168,12 +1204,20 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
           if (head) slerpMulYXZ(head, -0.08 * sip, 0, 0, 0.8 * aw);
           slerpYXZ(uaL, -0.48, 0.10, 0.12, 0.78 * aw);
           slerpYXZ(faL, -0.84, 0, 0, 0.78 * aw);
+        } else if (sub === "rest") { // (hands on the knees, waiting)
+          for (const [u, f, k] of [[uaR, faR, -1], [uaL, faL, 1]]) { slerpYXZ(u, -0.62, 0, 0.1 * k, 0.86 * aw); slerpYXZ(f, -0.72, 0, 0, 0.86 * aw); }
         } else {
           const bite = Math.max(0, Math.sin(livClock * 3.1));
           slerpYXZ(uaR, -0.78 - 0.34 * bite, -0.12, -0.18, 0.86 * aw);
           slerpYXZ(faR, -1.50 - 0.34 * bite, 0, 0, 0.86 * aw);
           slerpYXZ(uaL, -0.68, 0.14, 0.16, 0.80 * aw);
           slerpYXZ(faL, -1.25, 0, 0, 0.80 * aw);
+        }
+        const H = liv?.hold; // the right hand round something upright (a glass): {p: [x, y, z] its middle (scene), tilt: rad towards the mouth, w: 0..1} (features/cafe.js)
+        if (H && H.w > 0.01 && uaR && faR && handR) {
+          o.getWorldQuaternion(_qCharW); _qFtLevel.copy(_qCharW).multiply(_q3.setFromAxisAngle(_w.set(1, 0, 0), -Math.PI / 2 - (H.tilt || 0))); // (the palm to the left, the fingers forward, the thumb's side up)
+          _tgt.set(-HOLD[0], HOLD[1], 0).applyQuaternion(_qFtLevel).add(_w.fromArray(H.p)); _vPole.set(-0.95, -0.55, 0.25).applyQuaternion(_qCharW).normalize();
+          solveArmIKWithPole(o, uaR, faR, handR, _tgt, _vPole, _qFtLevel, H.w * aw); curlFist(bone, "R", 0.5 * H.w * aw);
         }
       } else if (act === "hail_ride") {
         // Raised right arm wave (~1.9 m reach) facing nearest carriageway
@@ -1185,6 +1229,8 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         slerpYXZ(faR, -0.34 + 0.18 * waveCos, 0, 0, 0.92 * aw);
         slerpYXZ(uaL, -0.16, 0.06, 0.14, 0.72 * aw);
         slerpYXZ(faL, -0.24, 0, 0, 0.72 * aw);
+      } else if (act === "carry") { // something held before the body in both hands (features/cafe.js)
+        for (const [u, f, k] of [[uaR, faR, -1], [uaL, faL, 1]]) { slerpYXZ(u, -0.42, 0, 0.06 * k, 0.92 * aw); slerpYXZ(f, -1.12, 0, 0, 0.92 * aw); }
       } else if (act === "npc_chat") {
         // Natural conversational upper-body yaw + alternating hand gestures for standing groups
         const tChat = livClock + (liv?.chatPhase || 0);
@@ -1218,6 +1264,10 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
     slerpYXZ(uaR, -0.96, -0.10, -0.14, 0.9 * uw);
     slerpYXZ(faR, -1.24, 0, 0, 0.9 * uw);
     curlFist(bone, "R", 0.72 * uw);
+  }
+  if (s.limpW > 1e-3 && thR && thL) { // a sore right leg: it hardly bends and is spared, the body dips over it at every step (standing: nothing)
+    const a = 2 * Math.atan2(thR.quaternion.x, thR.quaternion.w) - 2 * Math.atan2(thL.quaternion.x, thL.quaternion.w), k = Math.max(-1, Math.min(1, Math.atan2(Math.sin(a), Math.cos(a)) / 0.5)) * s.limpW;
+    thR.quaternion.multiply(_q.setFromAxisAngle(AX, -k * 0.24)); spine.quaternion.multiply(_q.setFromAxisAngle(AZ, 0.08 * s.limpW + k * 0.2)); spine.quaternion.multiply(_q.setFromAxisAngle(AX, 0.1 * s.limpW));
   }
   if (s.dizzyW > 1e-3) {
     const wob = Math.sin(livClock * 6.0) * 0.14 * s.dizzyW;
@@ -1298,7 +1348,7 @@ function applyHeadLookAt(head, spine, target, o, bodyYaw, stepDt, s) {
 function applyLocomotionFluidity(c, bone, s, st, stepDt, rawTurnVel, livClock) {
   const speedMag = Math.abs(st.v || 0);
   const gait = !st.pose;
-  const activeLoco = gait && !st.wall && !s.fallW && !s.getupW && s.stance < 0.05 && s.blockW < 0.05 && s.actW < 0.05;
+  const activeLoco = gait && !s.fallW && !s.getupW && s.stance < 0.05 && s.blockW < 0.05 && s.actW < 0.05;
   const targetLoco = activeLoco ? Math.min(1, Math.max(0, (speedMag - 0.12) / 0.55)) : 0;
   s.locoW += (targetLoco - s.locoW) * (1 - Math.exp(-stepDt / 0.10));
 
@@ -1317,7 +1367,7 @@ function applyLocomotionFluidity(c, bone, s, st, stepDt, rawTurnVel, livClock) {
     for (const a of c.mix) {
       if (!a.isRunning() || a.weight <= bestW) continue;
       const clip = a.getClip();
-      if (clip?.duration > 0 && /walk|run|sprint|dash/i.test(clip.name)) {
+      if (clip?.duration > 0 && /walk|run|sprint/i.test(clip.name)) {
         ph = ((a.time / clip.duration) % 1 + 1) % 1;
         bestW = a.weight;
         foundMix = true;
@@ -1358,7 +1408,7 @@ function applyLocomotionFluidity(c, bone, s, st, stepDt, rawTurnVel, livClock) {
       slerpMulYXZ(uaR, 0, 0, (0.03 * sway + 0.06 * s.turnBank) * armBand, 1);
       slerpMulYXZ(faR, -0.22 * fwdR * armBand, 0, 0.04 * armBand, 1);
     }
-  } else if (gait && !st.wall && speedMag < 0.05 && !s.fallW && !s.getupW && s.stance < 0.05 && s.blockW < 0.05 && s.actW < 0.05) {
+  } else if (gait && speedMag < 0.05 && !s.fallW && !s.getupW && s.stance < 0.05 && s.blockW < 0.05 && s.actW < 0.05) {
     const idleW = Math.min(1, Math.max(0, ((s.idleTime || 0) - 0.25) / 0.4));
     if (idleW > 1e-3 && spine) {
       const br = Math.sin(livClock * 1.8);
@@ -1369,11 +1419,11 @@ function applyLocomotionFluidity(c, bone, s, st, stepDt, rawTurnVel, livClock) {
   }
 }
 
-/** A layer for the player's Character c: returns c.layer's function. st: {v (m/s), pose (clip or null), crouch, wall, living}. */
+/** A layer for the player's Character c: returns c.layer's function. st: {v (m/s), pose (clip or null), living}. */
 export function playerLayer(c, rig) {
   const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
-  const s = { lean: 0, lift: 0, crouch: 0, roll: 0, stance: 0, blockW: 0, fallW: 0, fallPitchDir: -1, fallRoll: 0, getupW: 0, getupU: 0, fallAnchorW: 1, hijackTailW: 0, hijackTailPhase: null, kickTailW: 0, pedalW: 0, standW: 0, footDownW: 0, rowW: 0, steerA: 0, actW: 0, lastAct: null, lastRowPhase: 0, dizzyW: 0, combatHold: 0, umbrellaW: 0, ikDrop: 0, lookYaw: 0, lookPitch: 0, locoW: 0, turnBank: 0, stopAbsorb: 0, prevSpeed: 0, gaitPh: 0, idleTime: 0 };
-  const st = { v: 0, pose: null, crouch: 0, wall: 0, dt: 0, living: null, footGround: null, lookTarget: null };
+  const s = { lean: 0, lift: 0, stance: 0, blockW: 0, fallW: 0, fallPitchDir: -1, fallRoll: 0, getupW: 0, getupU: 0, fallAnchorW: 1, hijackTailW: 0, hijackTailPhase: null, kickTailW: 0, pedalW: 0, standW: 0, footDownW: 0, rowW: 0, steerA: 0, actW: 0, lastAct: null, lastRowPhase: 0, dizzyW: 0, limpW: 0, combatHold: 0, umbrellaW: 0, ikDrop: 0, pushW: 0, lookYaw: 0, lookPitch: 0, locoW: 0, turnBank: 0, stopAbsorb: 0, prevSpeed: 0, gaitPh: 0, idleTime: 0 };
+  const st = { v: 0, pose: null, dt: 0, living: null, footGround: null, lookTarget: null };
   const idleHip = (rig.hip - 0.008);
   const lock = { L: { p: null, off: new Vector3(), release: false }, R: { p: null, off: new Vector3(), release: false } };
   const lastRoot = new Vector3(NaN, NaN, NaN);
@@ -1394,10 +1444,10 @@ export function playerLayer(c, rig) {
     s.idleTime = idleT;
     const rawTurnVel = stepDt > 1e-4 && Number.isFinite(lastYaw) ? Math.max(-6, Math.min(6, _wrapA(o.rotation.y - lastYaw) / stepDt)) : 0;
     const kSlow = 1 - Math.exp(-stepDt / LAYER_TAU);
-    s.lean += ((gait ? lerpT(LEAN, st.v) : 0) - s.lean) * kSlow;
-    s.lift += ((gait && !st.wall ? lerpT(LIFT, st.v) : 0) - s.lift) * kSlow;
-    s.crouch += ((gait ? st.crouch : 0) - s.crouch) * kSlow;
-    s.roll += (st.wall * WALL_ROLL - s.roll) * kSlow;
+    // (into the hill, back on the way down: the rise over the next step, a kerb or a stair counts too)
+    const yaw = o.rotation.y, hill = gait && fg && Math.abs(st.v) > 0.05 ? Math.max(-0.5, Math.min(0.5, (fg(o.position.x + Math.sin(yaw) * 0.5, o.position.z + Math.cos(yaw) * 0.5) - fg(o.position.x, o.position.z)) / 0.5)) : 0;
+    s.lean += ((gait ? lerpT(LEAN, st.v) + hill * 0.35 : 0) - s.lean) * kSlow;
+    s.lift += ((gait ? lerpT(LIFT, st.v) : 0) - s.lift) * kSlow;
     const kickActive = punching && ((liv.punchStep | 0) === 2);
     const stoolActive = s.actW > 0.05 && s.lastAct === "sit_stool";
     const hijackLegs = flags.hijacking && (
@@ -1408,8 +1458,8 @@ export function playerLayer(c, rig) {
     const skipLegIk = pedaling || punching || kickActive || stoolActive || s.fallW > 0.05 || s.pedalW > 0.05 || s.footDownW > 0.05 || flags.getup || hijackLegs;
     const wantSlopeIk = !!(gait && fg && !skipLegIk && !flags.falling && Math.abs(st.v) < 0.35);
     const wantLook = !!(lt || liv?.lookTarget || Math.abs(s.lookYaw) > 1e-4 || Math.abs(s.lookPitch) > 1e-4);
-    const wantLoco = !!(gait && !st.wall && !flags.falling && !flags.getup && (Math.abs(st.v) > 0.05 || s.locoW > 1e-3 || Math.abs(s.turnBank) > 1e-3 || (idleT > 0.25 && !hasLiv)));
-    const runBase = !!(hasLiv || wantLoco || Math.abs(s.lean) + s.lift + s.crouch + Math.abs(s.roll) >= 1e-3 || (gait && !st.wall && st.v > 0.05) || held());
+    const wantLoco = !!(gait && !flags.falling && !flags.getup && (Math.abs(st.v) > 0.05 || s.locoW > 1e-3 || Math.abs(s.turnBank) > 1e-3 || (idleT > 0.25 && !hasLiv)));
+    const runBase = !!(hasLiv || wantLoco || Math.abs(s.lean) + s.lift >= 1e-3 || (gait && st.v > 0.05) || held());
     if (!runBase && !wantSlopeIk && !wantLook) {
       s.ikDrop = 0;
       o.updateMatrixWorld(true);
@@ -1455,7 +1505,7 @@ export function playerLayer(c, rig) {
       const turnedHard = Number.isFinite(lastYaw) && Math.abs(_wrapA(o.rotation.y - lastYaw)) > 1.1;
       lastRoot.set(rootX, rootY, rootZ);
       lastYaw = o.rotation.y;
-      const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall && !flags.falling && !flags.getup;
+      const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !flags.falling && !flags.getup;
       const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2, idleStop = st.v < 0.05 && idleT > 0.45;
       for (const l of legs) {
         l.A = l.f.getWorldPosition(new Vector3()); l.Q = l.f.getWorldQuaternion(new Quaternion());
@@ -1496,10 +1546,8 @@ export function playerLayer(c, rig) {
           dy = Math.min(dy, Math.max(0, Math.sqrt(Math.max(0, R * R - dxz * dxz)) - (P.y - l.T.y)));
         }
       }
-      dy -= s.crouch * CROUCH.drop * scale;
       if (dy && !flags.falling && !flags.getup) { hips.position.y += dy / hipsParentY; o.updateMatrixWorld(true); }
-      if (s.roll) { hips.quaternion.premultiply(_q.setFromAxisAngle(AZ, s.roll)); o.updateMatrixWorld(true); }
-      const lean = s.lean + s.crouch * CROUCH.lean;
+      const lean = s.lean;
       if (lean && s.fallW < 0.2 && !flags.getup) { spine.quaternion.multiply(_q.setFromAxisAngle(AX, lean)); head?.quaternion.multiply(_q.setFromAxisAngle(AX, -lean * 0.5)); }
       if (!skipLegIk && !st.pose) {
         const charQ = o.getWorldQuaternion(_q3);
@@ -1549,7 +1597,7 @@ export function playerLayer(c, rig) {
 /** Lightweight skeletal living overlay for Crowd NPCs and near-traffic 2-wheeler riders (reuses full GTA melee/hit/knockdown/foot-down). */
 export function npcLayer(c, rig) {
   const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
-  const s = { stance: 0, blockW: 0, fallW: 0, fallPitchDir: -1, fallRoll: 0, getupW: 0, getupU: 0, fallAnchorW: 1, hijackTailW: 0, hijackTailPhase: null, kickTailW: 0, pedalW: 0, standW: 0, footDownW: 0, rowW: 0, steerA: 0, actW: 0, lastAct: null, lastRowPhase: 0, dizzyW: 0, combatHold: 0, umbrellaW: 0, ikDrop: 0, lookYaw: 0, lookPitch: 0 };
+  const s = { stance: 0, blockW: 0, fallW: 0, fallPitchDir: -1, fallRoll: 0, getupW: 0, getupU: 0, fallAnchorW: 1, hijackTailW: 0, hijackTailPhase: null, kickTailW: 0, pedalW: 0, standW: 0, footDownW: 0, rowW: 0, steerA: 0, actW: 0, lastAct: null, lastRowPhase: 0, dizzyW: 0, limpW: 0, combatHold: 0, umbrellaW: 0, ikDrop: 0, pushW: 0, lookYaw: 0, lookPitch: 0 };
   const st = { pose: null, dt: 0, living: null, lookTarget: null };
   let livClock = 0;
   const fn = (ch, dt = st.dt) => {

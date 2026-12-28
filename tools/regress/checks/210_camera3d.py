@@ -33,9 +33,12 @@ CHECKS = [
          init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, FIRST_VIEW),
                 ("js", "window.__k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true })); window.__y0 = __game.yaw; __k('keydown', 'z')"), ("wait", 600, "Z held: it must not turn the view now"),
-                ("js", "__k('keyup', 'z'); window.__yz = __game.yaw; __game.yaw += 0.8; __game.orbitT = performance.now() / 1000; window.__y1 = __game.yaw; window.__p0 = [__game.px, __game.py]; __k('keydown', 'w'); __k('keydown', 'a')"), ("wait", 1500, "the walk: w and a held 1.5 s"),
-                ("until", "Math.hypot(__game.px - __p0[0], __game.py - __p0[1]) > 0.15", 30000),  # the walk builds up from 0 to 1.4 m/s: a slow runner has drawn 3 frames by now
-                ("js", "__k('keyup', 'w'); __k('keyup', 'a'); window.__y2 = __game.yaw; window.__moved = Math.hypot(__game.px - __p0[0], __game.py - __p0[1])"),
+                # (in game time, as the views below: a software-drawn runner draws a picture in seconds, and the view may come round
+                # behind the walker 4 s after the last look-around: three pictures later it did)
+                ("js", "__k('keyup', 'z'); window.__yz = __game.yaw; dispatchEvent(new Event('blur')); let ts = performance.now() / 1000;"
+                       " __game.yaw += 0.8; __game.orbitT = ts; window.__y1 = __game.yaw; window.__p0 = [__game.px, __game.py]; __k('keydown', 'w'); __k('keydown', 'a');"
+                       " for (let i = 0; i < 60; i++) __game.update(1 / 30, (ts += 1 / 30));"
+                       " __k('keyup', 'w'); __k('keyup', 'a'); window.__y2 = __game.yaw; window.__moved = Math.hypot(__game.px - __p0[0], __game.py - __p0[1])"),
                 ("save", "r", "[__y0, __y1, __y2, __moved, __yz]"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="Math.abs(S.r[4] - S.r[0]) < 0.01 && Math.abs(S.r[2] - S.r[1]) < 0.2 && S.r[3] > 0.1 || (console.log(JSON.stringify(S.r)), false)"),
     # the camera views (owner 2026-12-06; the reference's keys since 2026-12-08): Q puts the rig over the right shoulder,
@@ -83,7 +86,7 @@ _INTO = ("(async () => { const G = __game, W = G.world, T = (ms) => new Promise(
          " const findOff = () => { for (let dx = -300; dx <= 300; dx += 2) for (let dy = -300; dy <= 300; dy += 2) { const x = hs + 160 + dx, y = dy; if (!W.solid(x, y, 0.3) || W.block.hit(x, y, 0.6)) continue; let cc = null; for (let a = -0.4; a <= 0.4 && !cc; a += 0.1) for (let b = -0.4; b <= 0.4 && !cc; b += 0.1) if (W.solid(x + a, y + b, 0.02)) cc = [x + a, y + b]; if (cc && !W.solid(cc[0], cc[1] - 3, 0.6) && !W.block.hit(cc[0], cc[1] - 1.5, 0.6)) return cc; } return null; };"
          " let off = null; for (let i = 0, t0 = Date.now(); !(off = findOff()) && Date.now() - t0 < 60000; i++) { G.update(1 / 30, (ts += 1 / 30)); if (i % 3 === 2) await T(25); }"
          " const tile = off ? walkInto(off[0], off[1]) : null;"
-         " G.px = 0; G.py = 0; step(10); const L = W.walkers(Date.now() / 1000)[5], wk = [W.solid(L.x, L.y - 0.5, 0.4, null, null, L.x, L.y - 2), W.solid(L.x, L.y - 0.6, 0.4, null, null, L.x, L.y - 0.5)];"
+         " G.px = 0; G.py = 0; step(10); let L; W.stage.crowdBodies((b) => { if (b.id === 'walker5') L = b; }); const wk = [W.solid(L.x, L.y - 0.5, 0.4, null, null, L.x, L.y - 2), W.solid(L.x, L.y - 0.6, 0.4, null, null, L.x, L.y - 0.5)];"
          " G.setHour(19); G.px = -757; G.py = -1385;"
          " let st = null; for (let i = 0, t0 = Date.now(); !(st = (G.live.life?.strollers?.() || [])[0]) && Date.now() - t0 < 20000; i++) { G.update(1 / 30, (ts += 1 / 30)); await T(25); }"
          " const sw = st ? [W.solid(st[0], st[1] - 0.5, 0.4, null, null, st[0], st[1] - 2), W.solid(st[0], st[1] - 0.6, 0.4, null, null, st[0], st[1] - 0.5)] : null;"
@@ -100,7 +103,7 @@ CHECKS.append(dict(name="camera3d: the player stops at a street tree on the squa
 _WALLS = ("(() => { const G = __game, W = G.world, x0 = G.px, y0 = G.py; dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const step = (n) => { for (let i = 0; i < n; i++) G.update(1 / 30, (ts += 1 / 30)); };"
           " const at = []; for (let r = 5; r < 260 && at.length < 12; r += 5) for (let i = 0; i < 24 && at.length < 12; i++) { const x = x0 + Math.cos(i / 3.82 + r) * r, y = y0 + Math.sin(i / 3.82 + r) * r; if (W.block.hit(x, y, 0.4)) continue; const e = W.block.wall(x, y, 1.2); if (e && e.d < 1.1 && e.h > 3) at.push([x, y]); }"
           " let inside = 0, cut = 0, steep = 0; for (const [x, y] of at) for (let j = 0; j < 8; j++) { G.px = x; G.py = y; G.yaw = j * Math.PI / 4; G.pitch = 0.18; G.camT = null; G.camF = G.camArm = undefined; step(2); const c = W.camera.position, up = c.y - W.ground(c.x, -c.z);"
-          " if (W.block.built(c.x, -c.z, 0.05) && up < W.block.top(c.x, -c.z, 0.05) - 0.1) inside++; if (W.block.ray(G.px, G.py, 1.5 + W.surface(G.px, G.py) - W.ground(G.px, G.py), c.x, -c.z, c.y - W.ground(G.px, G.py), 0.1) < 0.98) cut++; const f = c.clone(); W.camera.getWorldDirection(f); steep = Math.max(steep, Math.asin(-f.y)); }"
+          " if (W.block.built(c.x, -c.z, 0.05) && c.y < W.block.roof(c.x, -c.z, 0.05) - 0.1) inside++; if (W.block.ray(G.px, G.py, 1.5 + W.surface(G.px, G.py) - W.ground(G.px, G.py), c.x, -c.z, c.y - W.ground(G.px, G.py), 0.1) < 0.98) cut++; const f = c.clone(); W.camera.getWorldDirection(f); steep = Math.max(steep, Math.asin(-f.y)); }"
           " G.px = x0; G.py = y0; dispatchEvent(new Event('focus')); return [at.length, inside, cut, steep]; })()")
 CHECKS.append(dict(name="camera3d: beside a wall, all round, the camera is in no building, sees the player and looks down at most 1 rad",
                    url="#game=hn", ready="!!window.__app",

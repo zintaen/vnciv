@@ -1,4 +1,4 @@
-// Explore (phase D, Anh 2026-11-28): three tools in one extension.
+// Explore (phase D, owner 2026-11-28): three tools in one extension.
 //   photos.js   real photos (Wikimedia Commons, free licences only) in ext/hexlife's place card, also after a search
 //               pick or a click on a site (everyday places, geography, wonders)
 //   fly.js      "Bay dọc tuyến / Fly along the route" on real lines: the North–South railway, down the Mekong, down the
@@ -6,7 +6,7 @@
 //   seasons     the old "Lịch mùa / Season calendar" panel is folded into 📊 Số liệu › Mùa nào đi đâu (ext/analysis/when.js,
 //               owner 2026-11-30: one season calendar, one opener); app.explore.seasons stays as a small shim for callers
 //               (journeys set the Rice seasons month) and an old layers=…seasoncal link opens that tab
-// Phase J (Anh 2026-11-29): "Đo & phạm vi" (path, radius, travel time) is gone. What was useful in it is one section
+// Phase J (owner 2026-11-29): "Đo & phạm vi" (path, radius, travel time) is gone. What was useful in it is one section
 // of the province panel, "Đi từ đây / Getting there": the network distance to Hà Nội and TP. Hồ Chí Minh by rail,
 // direct flight and road over the role-play travel network (data/game/travel.json, fetched the first time a province
 // panel opens), and a driving time at the legal national-road maximum (data/travel.json, Circular 38/2024): estimates,

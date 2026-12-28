@@ -1,0 +1,39 @@
+name: Street data
+
+# The gate for measured street data (docs/agents/BUILD.md), for pull requests from forks as well. It runs as
+# pull_request_target, so the workflow and the checker are always those of main, never those of the pull request: the
+# PR's files are fetched as git objects and read as data (git show); nothing out of them is checked out, imported or
+# run. No secrets are used, the token can only read, and it always runs on GitHub's machines, never on our own.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: street-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  street:
+    name: street data
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (main, not the PR)
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: check the PR's data with main's checker
+        env:
+          N: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          TITLE: ${{ github.event.pull_request.title }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          REPO: ${{ github.repository }}
+        run: |
+          git fetch -q --no-tags "https://github.com/$REPO" "refs/pull/$N/head:refs/street/pr"
+          python3 -m pipeline.street.check --ci HEAD refs/street/pr --labels "none,$LABELS" --title "$TITLE" $([ "$DRAFT" = true ] && echo --draft)

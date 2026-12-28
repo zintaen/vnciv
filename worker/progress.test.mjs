@@ -23,7 +23,7 @@ function d1() {
 }
 const ORIGIN = "https://atlasvn.online";
 let clock = Date.parse("2026-11-29T03:00:00Z"); // 10:00 in Vietnam
-const env = { DB: d1(), PIN_PEPPER: "pepper-for-tests-0123456789abcdef" };
+const env = { ONLINE: "1", DB: d1(), PIN_PEPPER: "pepper-for-tests-0123456789abcdef" };
 globalThis.fetch = async () => { throw new Error("no network in tests"); };
 
 async function auth(action, body, cookie = "", ip = "1.1.1.1") {

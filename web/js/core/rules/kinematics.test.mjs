@@ -9,7 +9,7 @@ import { registerArchetypes } from "../entities.js";
 import { VEH } from "../../ext/street/mix.js";
 import { decodeRoads } from "../roads.js";
 import { buildGraph } from "../graph.js";
-import { createWorldSim, WINDOW, DT } from "../sim.js";
+import { createWorldSim, DT } from "../sim.js";
 
 // speedOk: the archetype's top speed, 1% slack; a row without speeds is never checked
 registerArchetypes([{ id: "vehicle.pedal.fixture_bike", domain: "vehicle", motion: { speed_mps: [2, 5] } }, { id: "prop.fixture.pot", domain: "prop", motion: {} }]);
@@ -33,10 +33,10 @@ for (const k of VEH) assert.equal(k.vmax, ofKind[k.id]?.motion?.speed_mps?.[1], 
 for (const k of VEH) { const m = ofKind[k.id].visual.scale.true_m; assert.deepEqual([k.lenM, k.wM], [m[2], m[0]], `VEH ${k.id} body = catalog ${ofKind[k.id].id} true_m`); }
 for (const k of VEH) { const h = ofKind[k.id].habitat; assert.equal(!!k.major, !h.landcover?.length && !!h.near?.includes("highway"), `VEH ${k.id} major = catalog ${ofKind[k.id].id} habitat (highway only)`); }
 
-// the shared sim over Huế for a window: sampled each step as a probe would
+// the shared sim over Huế for 100 s: sampled each step as a probe would
 const D = JSON.parse(readFileSync(new URL("../../../data/core/roads/hue.json", import.meta.url)));
 const g = buildGraph([], { core: decodeRoads(D, (c) => c <= 4), half: D.half_m });
-const ws = createWorldSim(g, { scene: "hue" }), T0 = 1764000000 - (1764000000 % WINDOW), prev = new Map();
+const ws = createWorldSim(g, { scene: "hue" }), T0 = 1764000000, prev = new Map();
 let n = 0, fast = 0, brake = 0, jump = 0, worst = null;
 for (let t = T0 + DT; t < T0 + 100; t += DT) {
   ws.advance(t);

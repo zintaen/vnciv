@@ -1,5 +1,5 @@
 // "Hành trình / Journeys" (phase J): the one library of present-day films over the map (the atlas shows the present,
-// Anh 2026-11-30). This file is pure (no DOM; reel.test.mjs runs it in node): it turns the content into journeys and
+// owner 2026-11-30). This file is pure (no DOM; reel.test.mjs runs it in node): it turns the content into journeys and
 // times them.
 //   * every story chapter (chapters.js, more.js, occasions.js) → one journey, a shot per step (its facts and citations),
 //   * the tour stops (ext/tour/stops.js) → "Bay qua Việt Nam".

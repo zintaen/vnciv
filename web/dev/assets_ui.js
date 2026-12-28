@@ -79,6 +79,7 @@ export function groupForDomain(domain) {
 
 export const TIER_LABELS = {
   ai_mv: ["AI 4-View", "violet"],
+  scan: ["Quét, chia bộ phận", "green"],
   trellis: ["TRELLIS", "accent"],
   hard_surface: ["Hard-Surface", "info"],
   cc0: ["CC0", "teal"],
@@ -153,7 +154,7 @@ export const refSheetsStore = {
       : (!this.loaded ? (fallback.studioUrl || "") : "");
     const targetUrl = hit?.target
       ? (hit.target_url || `/dev-api/vehicle-ref?id=${encodeURIComponent(primaryId)}`)
-      : (fallback.targetUrl || "");
+      : hit?.target === false ? "" /* (the server has looked: the pictures are on one computer only, a clone has none) */ : (fallback.targetUrl || "");
     const realUrl = hit?.real
       ? (hit.real_url || `/dev-api/ref-sheet?domain=${encodeURIComponent(hitDomain)}&id=${encodeURIComponent(primaryId)}&source=real`)
       : (!this.loaded ? (fallback.realUrl || "") : "");
@@ -183,6 +184,7 @@ export const refSheetsStore = {
       targetUrl,
       realUrl,
       realKind,
+      covered: !!hit?.covered, // its number plates and faces are covered (tools/cover_photos.swift)
     };
   },
 };
@@ -488,7 +490,8 @@ export function renderOverviewHtml({
   vehiclesManifest = null,
   charsDoc = null,
   refSheets = null,
-  queueTab = "non_pbr",
+  queueTab = "review",
+  review, // {rows: [{key, name, group, mark, fault, date}] (every entity), general: [text], mark, group (the filter), pill}
   spriteOf,
 }) {
   const nonPv = entities.length ? entities : all.filter((a) => a.domain !== "person" && a.domain !== "vehicle");
@@ -532,8 +535,6 @@ export function renderOverviewHtml({
   }
 
   const grandTotal = vehTotal + peopleTotal + entTotal;
-  const totalPbr = vehPbrCount + peopleTotal + entPbr;
-  const pbrPct = Math.round((totalPbr / Math.max(1, grandTotal)) * 100);
   const people6v = refCounts.person
     ? Math.max(Number(refCounts.person.studio || 0), Number(refCounts.person.real || 0), peopleTotal)
     : peopleTotal;
@@ -566,8 +567,33 @@ export function renderOverviewHtml({
   const heavyPacks = [...(ov?.packs || [])].sort((a, b) => b.bytes - a.bytes).slice(0, 20);
   const dirtyFiles = ov?.cdn?.dirty || [];
 
+  const countOf = (rows) => rows.reduce((n, x) => { n[x.mark || "none"]++; return n; }, { ok: 0, fix: 0, recheck: 0, none: 0 });
+  const seen = countOf(review.rows), okPct = Math.round((seen.ok / Math.max(1, review.rows.length)) * 100);
+  const markCell = (k, label, tone) => `<button type="button" class="studio-mark-count" data-tone="${tone}" data-review-mark="${k}"><b>${fmtInt(seen[k])}</b><span>${label}</span></button>`;
+
   let queueRowsHtml = "";
-  if (queueTab === "non_pbr") {
+  if (queueTab === "review") {
+    const rows = review.rows.filter((x) => (!review.group || x.group === review.group) && (x.mark || "none") === review.mark);
+    queueRowsHtml = `
+      <div class="studio-inline-row studio-review-bar">
+        <select class="cs-input studio-select" data-size="sm" data-review-filter="mark" aria-label="Dấu duyệt">${[["fix", "Cần sửa"], ["recheck", "Cần xem lại"], ["none", "Chưa xem"], ["ok", "Đạt"]].map(([k, l]) => `<option value="${k}" ${review.mark === k ? "selected" : ""}>${l} (${fmtInt(countOf(review.rows.filter((x) => !review.group || x.group === review.group))[k])})</option>`).join("")}</select>
+        <select class="cs-input studio-select" data-size="sm" data-review-filter="group" aria-label="Nhóm"><option value="">Mọi nhóm</option>${RESOURCE_GROUPS.map((g) => `<option value="${esc(g.id)}" ${review.group === g.id ? "selected" : ""}>${esc(g.label)}</option>`).join("")}</select>
+        <span class="cs-caption">${fmtInt(rows.length)} mục${rows.length > 200 ? ", hiện 200 mục đầu" : ""}</span>
+      </div>
+      ${review.general.length && review.mark === "fix" ? `<p class="cs-caption">Lỗi chung chưa gắn vào từng mẫu: ${review.general.map(esc).join("; ")}.</p>` : ""}
+      ${rows.length ? `<table class="cs-table">
+        <thead class="cs-table-header"><tr class="cs-table-row"><th class="cs-table-head">Thực thể</th><th class="cs-table-head">Nhóm</th><th class="cs-table-head">Lỗi thấy được</th>
+          <th class="cs-table-head">Ngày</th><th class="cs-table-head" data-align="end">Thao tác</th></tr></thead>
+        <tbody class="cs-table-body">${rows.slice(0, 200).map((x) => `
+          <tr class="cs-table-row">
+            <td class="cs-table-cell"><b>${esc(x.name)}</b><br><span class="cs-caption studio-mono">${esc(x.key)}</span></td>
+            <td class="cs-table-cell">${esc(groupById(x.group)?.label || "-")}</td>
+            <td class="cs-table-cell studio-fault">${esc(x.fault || "-")}</td>
+            <td class="cs-table-cell">${esc(x.date ? x.date.split("-").reverse().join("/") : "-")}</td>
+            <td class="cs-table-cell" data-align="end"><button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-open-id="${esc(x.key)}">Mở</button></td>
+          </tr>`).join("")}</tbody></table>`
+      : '<div class="cs-empty-state" data-size="sm"><h3 class="cs-empty-state-title">Không có mục nào</h3></div>'}`;
+  } else if (queueTab === "non_pbr") {
     queueRowsHtml = nonPbr.length
       ? `<table class="cs-table">
           <thead class="cs-table-header"><tr class="cs-table-row">
@@ -647,7 +673,7 @@ export function renderOverviewHtml({
         <h2 class="cs-h2">Trung tâm quản lý &amp; nâng cấp tài sản 3D</h2>
         <p class="cs-body">8 nhóm tài nguyên thống nhất không trùng lặp (${fmtInt(vehTotal)} Phương tiện · ${fmtInt(peopleTotal)} Con người · ${fmtInt(entTotal)} Môi trường, Văn hóa &amp; Động vật). Đối chiếu trực tiếp 3D ↔ 6 góc, kiểm tra chuẩn PBR và đồng bộ CDN trên máy cục bộ.</p>
         <div class="studio-hero-actions">
-          <button type="button" class="cs-button" data-variant="accent" data-size="sm" id="btn-hero-upgrade">${ICONS.spark}<span>Duyệt ${nonPbr.length} chưa PBR</span></button>
+          <button type="button" class="cs-button" data-variant="accent" data-size="sm" data-review-mark="fix">${ICONS.spark}<span>Xem ${fmtInt(seen.fix)} mẫu cần sửa</span></button>
           <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-jump-view="vehicles">Phương tiện (${fmtInt(vehTotal)})</button>
           <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-jump-view="people">Con người (${fmtInt(peopleTotal)})</button>
           <button type="button" class="cs-button" data-variant="ghost" data-size="sm" data-run-job="regen">Chạy Regen</button>
@@ -655,11 +681,14 @@ export function renderOverviewHtml({
       </div>
       <div class="studio-hero-meter">
         <div class="cs-meter">
-          <span class="cs-meter-label">Độ phủ PBR toàn kho (${fmtInt(grandTotal)} mẫu)</span>
-          <span class="cs-meter-value">${fmtInt(totalPbr)} / ${fmtInt(grandTotal)} (${pbrPct}%)</span>
-          <div class="cs-meter-track" role="progressbar" aria-valuenow="${pbrPct}" aria-valuemin="0" aria-valuemax="100">
-            <div class="cs-meter-indicator" style="width:${pbrPct}%"></div>
+          <span class="cs-meter-label">Đã duyệt đạt bằng mắt (gồm ${fmtInt(review.rows.length - grandTotal)} mẫu chung của bản đồ)</span>
+          <span class="cs-meter-value">${fmtInt(seen.ok)} / ${fmtInt(review.rows.length)} (${okPct}%)</span>
+          <div class="cs-meter-track" role="progressbar" aria-label="Đã duyệt đạt" aria-valuenow="${okPct}" aria-valuemin="0" aria-valuemax="100">
+            <div class="cs-meter-indicator" style="width:${okPct}%"></div>
           </div>
+        </div>
+        <div class="studio-mark-counts" role="group" aria-label="Đếm theo dấu duyệt">
+          ${markCell("fix", "Cần sửa", "danger")}${markCell("recheck", "Cần xem lại", "warning")}${markCell("none", "Chưa xem", "primary")}${markCell("ok", "Đạt", "success")}
         </div>
         <div class="cs-meter">
           <span class="cs-meter-label">Độ phủ đối chiếu 6 góc</span>
@@ -686,7 +715,7 @@ export function renderOverviewHtml({
         <span class="cs-stat-label">Phương tiện (Luật GT 2024)</span>
         <span class="cs-stat-value">${fmtInt(vehTotal)}</span>
         <span class="cs-icon-tile" data-tone="amber" aria-hidden="true">${ICONS.spark}</span>
-        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(vehPbrCount)} PBR · ${fmtInt(vehRefCount)}/${fmtInt(vehTotal)} có 6 góc</span></div>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(vehPbrCount)} có lớp vật liệu · ${fmtInt(vehRefCount)}/${fmtInt(vehTotal)} có 6 góc</span></div>
       </article>
       <article class="cs-stat">
         <span class="cs-stat-label">Con người (41-bone Rig)</span>
@@ -698,7 +727,7 @@ export function renderOverviewHtml({
         <span class="cs-stat-label">Môi trường · Văn hóa · Động vật</span>
         <span class="cs-stat-value">${fmtInt(entTotal)}</span>
         <span class="cs-icon-tile" data-tone="teal" aria-hidden="true">${ICONS.image}</span>
-        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(entPbr)}/${fmtInt(entTotal)} PBR · ${fmtInt(spriteCount)} Sprite 2D</span></div>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(entPbr)}/${fmtInt(entTotal)} có lớp vật liệu · ${fmtInt(spriteCount)} Sprite 2D</span></div>
       </article>
       <article class="cs-stat">
         <span class="cs-stat-label">6-View &amp; Đồng bộ CDN</span>
@@ -716,27 +745,22 @@ export function renderOverviewHtml({
       <div class="studio-domain-grid">
         ${RESOURCE_GROUPS.map((g) => {
           let total = 0;
-          let done = 0;
+          const done = review.rows.filter((x) => x.group === g.id && x.mark === "ok").length, bad = review.rows.filter((x) => x.group === g.id && x.mark === "fix").length;
           let sixV = 0;
           let actionAttr = "";
-          let metricLabel = "PBR";
           if (g.id === "vehicles") {
             total = vehTotal;
-            done = vehPbrCount;
             sixV = vehRefCount;
             actionAttr = `data-jump-view="vehicles"`;
           } else if (g.id === "people") {
             total = peopleTotal;
-            done = peopleTotal;
             sixV = people6v;
-            metricLabel = "Rig + PBR";
             actionAttr = `data-jump-view="people"`;
           } else {
             for (const d of g.domains) {
               const s = domMap.get(d);
               if (s) {
                 total += s.total;
-                done += s.pbr;
                 sixV += s.sixView;
               }
             }
@@ -752,7 +776,7 @@ export function renderOverviewHtml({
             }
             actionAttr = `data-jump-group="${esc(g.id)}"`;
           }
-          const pct = Math.round((done / Math.max(1, total)) * 100);
+          const all = review.rows.filter((x) => x.group === g.id).length, pct = Math.round((done / Math.max(1, all)) * 100);
           return `<button type="button" class="cs-card studio-domain-card" data-interactive="" ${actionAttr}>
             <div class="studio-domain-top">
               <div class="studio-domain-title">
@@ -763,8 +787,8 @@ export function renderOverviewHtml({
             </div>
             <p class="cs-caption">${esc(g.subtitle)}${sixV ? ` · ${fmtInt(sixV)} 6 góc` : ""}</p>
             <div class="cs-meter" data-tone="primary">
-              <span class="cs-caption">${metricLabel}</span>
-              <span class="cs-meter-value">${fmtInt(done)}/${fmtInt(total)} (${pct}%)</span>
+              <span class="cs-caption">Đạt${bad ? ` · ${fmtInt(bad)} cần sửa` : ""}</span>
+              <span class="cs-meter-value">${fmtInt(done)}/${fmtInt(all)} (${pct}%)</span>
               <div class="cs-meter-track"><div class="cs-meter-indicator" style="width:${pct}%"></div></div>
             </div>
           </button>`;
@@ -775,13 +799,14 @@ export function renderOverviewHtml({
     <section class="cs-card">
       <div class="studio-section-head">
         <div class="cs-card-header">
-          <h3 class="cs-card-title">Hàng đợi kiểm tra &amp; nâng cấp nhanh</h3>
-          <p class="cs-card-description">Ưu tiên các mẫu thực thể nhiều tam giác chưa chuyển PBR, thiếu sprite 2D hoặc tệp đang chờ đẩy CDN.</p>
+          <h3 class="cs-card-title">Việc cần làm</h3>
+          <p class="cs-card-description">Danh sách duyệt bằng mắt nằm trong dự án (data/entity-review.json). Các tab sau là số đo kỹ thuật: có lớp vật liệu PBR không có nghĩa là mẫu đẹp.</p>
         </div>
         ${dirtyCount ? `<button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-job="web-scan">Chạy web-scan</button>` : ""}
       </div>
       <div class="cs-tabs">
         <div class="cs-tabs-list" role="tablist" aria-label="Hàng đợi kiểm tra">
+          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="review" aria-selected="${queueTab === "review" ? "true" : "false"}" tabindex="${queueTab === "review" ? "0" : "-1"}" ${queueTab === "review" ? "data-active" : ""}>Duyệt bằng mắt</button>
           <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="non_pbr" aria-selected="${queueTab === "non_pbr" ? "true" : "false"}" tabindex="${queueTab === "non_pbr" ? "0" : "-1"}" ${queueTab === "non_pbr" ? "data-active" : ""}>Chưa lên PBR (${nonPbr.length})</button>
           <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="no_sprite" aria-selected="${queueTab === "no_sprite" ? "true" : "false"}" tabindex="${queueTab === "no_sprite" ? "0" : "-1"}" ${queueTab === "no_sprite" ? "data-active" : ""}>Thiếu Sprite 2D (${noSprite.length})</button>
           <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="heavy_packs" aria-selected="${queueTab === "heavy_packs" ? "true" : "false"}" tabindex="${queueTab === "heavy_packs" ? "0" : "-1"}" ${queueTab === "heavy_packs" ? "data-active" : ""}>Gói 3D nặng nhất (${heavyPacks.length})</button>
@@ -1310,6 +1335,8 @@ export function renderDetailHtml({
         </div>
 
         <div class="studio-2d-col">
+          <div class="cs-card studio-2d-card" id="ent-review"></div>
+          ${kind ? '<div class="cs-card studio-2d-card" id="kit-edit"></div>' : ""}
           <div class="cs-card studio-2d-card">
             <div class="cs-card-header"><h3 class="cs-card-title">2D: Sprite bản đồ vẽ</h3></div>
             <canvas id="sprite" class="studio-checker-canvas" width="400" height="400"></canvas>
@@ -1348,13 +1375,15 @@ export function renderDetailHtml({
           </div>
         </div>
 
+        <div class="studio-form-stack">
         <div class="cs-card">
           <div class="cs-card-header">
-            <h3 class="cs-card-title">Chỉnh sửa: ${esc(kind === "char" ? "chars.json" : kind ? `packs/${a.visual.pack}.json` : "(chỉ đọc)")} › ${esc(name || a.id)}</h3>
-            <p class="cs-card-description">Lưu sẽ ghi thẳng vào nguồn và tự chạy <code class="studio-code-inline">tools/regen.py</code>.</p>
+            <h3 class="cs-card-title">Màu, nơi gặp và đời sống: ${esc(name || a.id)}</h3>
+            <p class="cs-card-description">${kind ? "Lưu vào tệp chỉnh tay, không đụng tới bản gốc; danh mục được dựng lại ngay." : "Chỉ đọc."}</p>
           </div>
           <div id="form">${kind ? formHtml({ kind, rec, hairs, props, pair }) : '<p class="cs-caption">Thực thể này chưa có nguồn kit hoặc chars chỉnh sửa được.</p>'}</div>
-          ${kind ? `<div class="studio-save-row"><button type="button" class="cs-button" id="save">Lưu &amp; Regen</button><span id="status" class="studio-status"></span></div>` : ""}
+          ${kind ? `<div class="studio-save-row"><button type="button" class="cs-button" id="save">Lưu</button><span id="status" class="studio-status"></span></div>` : ""}
+        </div>
         </div>
       </div>
 

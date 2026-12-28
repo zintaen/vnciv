@@ -53,6 +53,16 @@ class Helpers(unittest.TestCase):
         a = np.array([[1, 1, 2, 3], [1, 2, 2, 3], [0, 0, 5, 5], [7, 7, 5, 6]], np.uint8)
         self.assertEqual(gc.block_mode(a, 2).tolist(), [[1, 2], [0, 5]])  # a 2–2 tie goes to the lower id (0)
 
+    def test_shore_cells(self):  # the coast runs down the tile's middle, land to its west: the hexagons' cells follow it
+        cls = np.full((64, 64), 6, np.uint8)
+        cls[:, 40:] = 0  # (800 m of grass out at sea)
+        cls[:8, 28:] = 0  # (and a bite out of the land)
+        d = dict(cls=cls, kind=np.array([5]), end=np.array([2]), xy=np.array([[32768, 0], [32768, 65535]]))
+        for xy in (d["xy"], d["xy"][::-1]):
+            c = gc.shore_cells({**d, "xy": xy})
+            west = xy[0][1] > xy[1][1]  # (land on the left of the way: up the tile, it is the west)
+            self.assertTrue((c[:, :32] == 0).all() != west and (c[:, 32:] == 0).all() == west)
+
     def test_cell_rule(self):
         maj = np.array([3, 3, 3, 1, 4, 9, 4], np.uint8)
         built = np.array([0, 0, 0.3, 0.9, 0.3, 0.5, 0.1])

@@ -37,7 +37,7 @@ CHECKS = [
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.g.frames > 2400 && S.g.slip < 900 && S.g.worst < 45 && (console.log('gait', JSON.stringify(S.g)), true) || (console.log(JSON.stringify(S.g)), false)"),
     # --- gait cadence (p3d-gait): the player's walk (1.4 m/s) steps about twice a second, the run (5 m/s), the sprint
-    # (7 m/s) and fun mode's walk (4.7) 3 to 4 times, with a stride that grows with the speed, as people's do, not a clip
+    # (7 m/s) and a slow run (4.7) 3 to 4 times, with a stride that grows with the speed, as people's do, not a clip
     # sped up (9.3 m/s was 6.5 steps/s of 1.4 m before the sprint clip, chars.py k_sprint). 3 s at each speed after 1 s to settle, 60 fps of
     # game time; a step = the support foot changing (the lower foot ≤ 2 cm over the idle foot height) ---
     dict(name="motion3d: the player steps ~2 times a second walking, 3 to 4 running; the stride grows with the speed",
@@ -56,25 +56,3 @@ CHECKS = [
          expect="S.c[1.4].sps > 1.6 && S.c[1.4].sps < 2.3 && [4.7, 5, 7].every((v) => S.c[v].sps > 2.9 && S.c[v].sps < 4) && S.c[1.4].step < S.c[5].step && S.c[7].step > S.c[5].step + 0.3"
                 " && (console.log('cadence', JSON.stringify(S.c)), true) || (console.log(JSON.stringify(S.c)), false)"),
 ]
-
-# --- fun mode's run key, 12 m/s (the reference's: 3.5 steps a second of 3.4 m, measured on its own feet): with people-fun
-# loaded (chars.js loadPart: the dash) the sprint lengthens into the dash, feet planted. 9.3 → 12 → 9.3 m/s and a stop,
-# stepped at 60 fps of game time as above: the support-foot slip, and the cadence over 3 s at 12 ---
-CHECKS.append(dict(name="motion3d: at fun mode's 12 m/s the player's dash steps ~3.5 times a second, the support foot planted",
-     url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
-     steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.me && __game.me.userData.char", 60000),
-            ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 300),
-            ("save", "d", "(async () => { const G = __game, o = G.me, c = o.userData.char, dt = 1 / 60, TAU = 0.083, S = [];"
-                          " o.userData.anim(0, 0, false, { v: 12 }); for (let i = 0; i < 300; i++) { try { c.action('dash'); break; } catch { await new Promise((ok) => setTimeout(ok, 100)); } }"
-                          " const foot = (n) => { const b = o.getObjectByName(n); b.updateWorldMatrix(true, false); const e = b.matrixWorld.elements; return [e[12], e[13], e[14]]; };"
-                          " o.rotation.set(0, 0, 0); c.play('idle', 0); c.update(dt); const y0 = o.position.y; let z = o.position.z, v = 0, n = 0, last = -1, t0 = null, t1 = 0, i = 0;"
-                          " const rest = Math.min(foot('foot_L')[1], foot('foot_R')[1]) - y0;"
-                          " for (const [want, secs] of [[9.3, 1.5], [12, 4], [9.3, 1.5], [0, 1]]) for (let j = 0; j < Math.round(secs / dt); j++, i++) {"
-                          "  v += (want - v) * (1 - Math.exp(-dt / TAU)); if (v < 0.05 && want === 0) v = 0; z += v * dt; o.position.z = z; c.move(v); c.update(dt); const f = [foot('foot_L'), foot('foot_R')]; S.push(f);"
-                          "  if (want === 12 && j >= 60) { const l = f[0][1] - y0, r = f[1][1] - y0, s = l <= r ? 0 : 1; if (Math.min(l, r) < rest + 0.02 && s !== last) { if (last >= 0) { n++; t0 ??= i * dt; t1 = i * dt; } else t0 = i * dt; last = s; } } }"
-                          " let tot = 0, worst = 0, run = 0, lf = -1;"
-                          " for (let q = 1; q < S.length; q++) { const a = S[q - 1], b = S[q], f = b[0][1] <= b[1][1] ? 0 : 1, fa = a[0][1] <= a[1][1] ? 0 : 1;"
-                          "  if (f === fa && a[f][1] - y0 < rest + 0.02 && b[f][1] - y0 < rest + 0.02) { const d = Math.hypot(b[f][0] - a[f][0], b[f][2] - a[f][2]); tot += d; run = lf === f ? run + d : d; worst = Math.max(worst, run); lf = f; } else lf = -1; }"
-                          " const sps = n / (t1 - t0); return { dash: [...c.mix].some((a) => a.getClip().name === 'dash'), sps: +sps.toFixed(2), step: +(12 / sps).toFixed(2), slip: +(100 * tot).toFixed(1), worst: +(100 * worst).toFixed(1) }; })()"),
-            ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-     expect="S.d.sps > 3.2 && S.d.sps < 3.9 && S.d.slip < 200 && S.d.worst < 45 && (console.log('dash', JSON.stringify(S.d)), true) || (console.log(JSON.stringify(S.d)), false)"))

@@ -1,0 +1,70 @@
+// The head of a shaped body: a finer mesh (one round of Catmull and Clark over the body's own), lids that close over a round
+// eyeball, lashes' and brows' places, and what the skin's shader needs to know of every point. Made once per figure; what moves
+// (blinking, a smile, the brows) are corrective shapes like the joints' (figure.js), driven by a third place in the bones' texture.
+import { BufferAttribute } from "../../../vendor/three/three.module.js";
+import { bent, geo, HEAD, normals } from "./body.js";
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), line = (P, x) => { let i = 0; while (i < P.length - 2 && x > P[i + 1][0]) i++; const [a, b] = [P[i], P[i + 1]], t = clamp((x - a[0]) / (b[0] - a[0] || 1), 0, 1); return a.map((v, k) => v + (b[k] - v) * t); };
+
+/** The eyes of points X (scaled by k): each eyeball's centre and radius, the lids let down by `droop` of their way, off the eyeball everywhere, and how they close from there. Changes X. */
+export function lids(D, X, k, droop) {
+  const nf = D.faceat.length, at = (D.facei ||= new Map([...D.faceat].map((v, i) => [v, i]))), e = (v, j) => { const i = at.get(v); return i === undefined ? 0 : D.expr[i * 3 + j] * 1e-4 * k; }, move = new Map(), balls = [];
+  for (let s = 0; s < 2; s++) {
+    const rim = [...D.rim.subarray(s * 28, s * 28 + 28)], inner = [...D.rim.subarray(56 + s * 28, 84 + s * 28)], up = rim.slice(0, 14), low = [...rim.slice(13), rim[0]], sg = s ? -1 : 1, P = (v) => [X[v * 3] * sg, X[v * 3 + 1], X[v * 3 + 2]], by = (a) => a.map(P).sort((p, q) => p[0] - q[0]);
+    let lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = D.nb; i < D.nb + D.ne; i++) if (X[i * 3] * sg > 0) for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], X[i * 3 + j]); hi[j] = Math.max(hi[j], X[i * 3 + j]); }
+    const c = lo.map((v, j) => (v + hi[j]) / 2); c[0] = (X[inner[0] * 3] + X[inner[13] * 3]) / 2 - 0.0004 * k * sg; /* (one looks out of the middle of one's lids) */ const R = inner.map((v) => Math.hypot(X[v * 3] - c[0], X[v * 3 + 1] - c[1], X[v * 3 + 2] - c[2])).sort((p, q) => p - q)[4] - 0.0005 * k, // (as large as the lids leave room for)
+      U = by(up), L = by(low), dn = low.map((v) => [X[v * 3] * sg, e(v, 1)]).sort((p, q) => p[0] - q[0]);
+    const full = up.map((v) => { const p = P(v), g = p[1] - line(L, p[0])[1], w = line(dn, p[0])[1] - e(v, 1); return [p[0], clamp((g - 0.0003) / Math.max(w, 1e-4), 0, 1.5)]; }).sort((p, q) => p[0] - q[0]);
+    // the white goes on behind the corners of the lids: drawn as a ball that is wider towards the temple and the nose
+    const wide = [[inner[0], 1], [inner[13], 1]].map(([v]) => { const dx = Math.abs(X[v * 3] - c[0]), z = clamp((X[v * 3 + 2] - 0.0003 * k - c[2]) / R, 0, 0.9); return Math.max(R, dx / Math.sqrt(1 - z * z)); }), sx = (x) => R / wide[(x - c[0]) * sg < 0 ? 0 : 1];
+    const off = (p, m) => { const f = sx(p[0]), l = Math.hypot((p[0] - c[0]) * f, p[1] - c[1], p[2] - c[2]); return Math.max(0, R + m - l) / l; };
+    for (const [v, i] of at) { if (v >= D.nb || X[v * 3] * sg <= 0) continue; const j = i * 3, d = [D.expr[j], D.expr[j + 1], D.expr[j + 2]]; if (!d[0] && !d[1] && !d[2] && !rim.includes(v) && !inner.includes(v)) continue;
+      const p = [X[v * 3], X[v * 3 + 1], X[v * 3 + 2]], r0 = Math.hypot((p[0] - c[0]) * sx(p[0]), p[1] - c[1], p[2] - c[2]), f = line(full, p[0] * sg)[1] * k * 1e-4, m = inner.includes(v) ? 0.0002 * k : rim.includes(v) ? 0.0012 * k : r0 > R * 0.96 && p[2] > c[2] ? 0.0011 * k : 0, w = (q) => { if (m) { const o = off(q, m); for (let h = 0; h < 3; h++) q[h] += (q[h] - c[h]) * o; } return q; };
+      const rest = w(p.map((x, h) => x + d[h] * f * droop)), shut = w(p.map((x, h) => x + d[h] * f)), half = rest.map((x, h) => (x + shut[h]) / 2), out = w(half.slice()).map((x, h) => x - half[h]); for (let h = 0; h < 3; h++) X[v * 3 + h] = rest[h]; move.set(v, [shut.map((x, h) => x - rest[h]), out]); }
+    balls.push({ c, R, wide, up, low, U: by(up), L: by(low) });
+  }
+  return { balls, move };
+}
+
+/** The head's quads, one round finer: every new point as a sum of old ones. */
+function finer(D) {
+  const F = [], key = (a, b) => (a < b ? a * 65536 + b : b * 65536 + a), E = new Map(), V = new Map(), rows = [], add = (r) => rows.push(r) - 1;
+  for (let t = 0; t < D.index.length; t += 6) { const q = [D.index[t], D.index[t + 1], D.index[t + 2], D.index[t + 5]].map((i) => D.src[i]); if (q.every((v) => D.headw[v] > HEAD)) F.push(q); }
+  F.forEach((q, f) => q.forEach((a, i) => { const b = q[(i + 1) % 4], k = key(a, b); if (!E.has(k)) E.set(k, { a, b, f: [] }); E.get(k).f.push(f); if (!V.has(a)) V.set(a, { f: [], e: [] }); V.get(a).f.push(f); })); for (const e of E.values()) { V.get(e.a).e.push(e); V.get(e.b).e.push(e); }
+  const sum = (r, o, w) => { for (const [v, x] of o) r.set(v, (r.get(v) || 0) + x * w); return r; }, one = (v) => new Map([[v, 1]]), mid = F.map((q) => new Map(q.map((v) => [v, 0.25])));
+  const at = new Map(); for (const [v, { f, e }] of V) { const rim = e.filter((x) => x.f.length < 2), n = f.length, r = new Map(); if (rim.length || n < 3) r.set(v, 1); else { r.set(v, (n - 3) / n); for (const x of f) sum(r, mid[x], 1 / n / n); for (const x of e) sum(r, new Map([[x.a, 0.5], [x.b, 0.5]]), 2 / n / n); } at.set(v, add({ r, v, edge: rim.length > 0 })); }
+  const fi = F.map((q, i) => add({ r: mid[i], v: q[0] })); for (const e of E.values()) { const r = new Map(); sum(r, one(e.a), e.f.length > 1 ? 0.25 : 0.5); sum(r, one(e.b), e.f.length > 1 ? 0.25 : 0.5); if (e.f.length > 1) for (const f of e.f) sum(r, mid[f], 0.25); e.i = add({ r, v: e.a, edge: e.f.length < 2 }); }
+  const I = []; F.forEach((q, f) => q.forEach((v, i) => { const w = q[(i + 1) % 4], e = E.get(key(v, w)), p = E.get(key(v, q[(i + 3) % 4])), a = at.get(v), m = fi[f]; /* (an outer edge stays one piece, as the body has it: a point in its middle would turn its own way and leave a slit) */ I.push(a, e.f.length < 2 ? at.get(w) : e.i, m); if (p.f.length > 1) I.push(a, m, p.i); }));
+  const n = rows.length, o = new Uint32Array(n + 1), ix = [], w = []; rows.forEach(({ r }, i) => { for (const [v, x] of r) { ix.push(v); w.push(x); } o[i + 1] = ix.length; });
+  const S = { n, o, ix: new Uint16Array(ix), w: new Float32Array(w), I: new Uint16Array(I), of: rows.map((r) => r.v), edge: rows.map((r) => !!r.edge), at }; S.mul = (A, c, scale = 1) => { const Y = new Float32Array(n * c); for (let i = 0; i < n; i++) for (let j = o[i]; j < o[i + 1]; j++) { const v = S.ix[j] * c, x = S.w[j] * scale; for (let h = 0; h < c; h++) Y[i * c + h] += x * A[v + h]; } return Y; };
+  // what does not change with the figure: the bones each point turns with, its place in the round of the head, what grows there
+  const nb = D.bones.length; S.ji = new Uint8Array(n * 4); S.jw = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const z = new Map(); for (let j = o[i]; j < o[i + 1]; j++) for (let h = 0; h < 4; h++) { const q = S.ix[j] * 4 + h; if (D.jw[q]) z.set(D.ji[q], (z.get(D.ji[q]) || 0) + D.jw[q] * S.w[j]); } const by = [...z].filter(([, x]) => x > 0).sort((a, b) => b[1] - a[1]).slice(0, 4), all = by.reduce((q, x) => q + x[1], 0); let left = 255; by.forEach((x, h) => { S.ji[i * 4 + h] = x[0]; left -= S.jw[i * 4 + h] = Math.round((x[1] / all) * 255); }); S.jw[i * 4] += left; }
+  S.uvh = S.mul(D.uvh, 2); for (let i = 0; i < n; i++) { const x0 = D.uvh[ix[o[i]] * 2]; let x = 0; for (let j = o[i]; j < o[i + 1]; j++) { const u = D.uvh[ix[j] * 2]; x += w[j] * (u - Math.round(u - x0)); } S.uvh[i * 2] = x - Math.floor(x); } /* (round the head 1 is 0 again: halfway between 0.98 and 0.02 is the back of it, not the nose) */ const u8 = (a, m) => { const Y = S.mul(a, 1), Z = new Uint8Array(n); for (let i = 0; i < n; i++) Z[i] = clamp(Math.round(Y[i] * m), 0, 255); return Z; }; { const L = D["on.lips"], X = D.mean, o = 520 * 3; for (let i = 0; i < D.nb; i++) if (Math.abs(X[i * 3]) < 0.013 && Math.abs(X[i * 3 + 1] - X[o + 1]) < 0.007 && Math.abs(X[i * 3 + 2] - X[o + 2] + 0.035) < 0.03 && D.headw[i] > 200) L[i] = 255; } /* (and red behind the lips) */ S.lips = u8(D["on.lips"], 1); S.red = u8(D["on.red"], 1); S.thin = u8(D["on.thin"], 1); S.jaw = u8(D["on.jaw"], 1); S.scalp = S.mul(D.scalp, 1); S.head = u8(D.headw, 1); return S;
+}
+
+/** The head's skin as a geometry, with what its shader reads: `uvh` (round the head, up, mm inside the hairline), `on` (lips, redness, thin, beard), `ao`. */
+export function head(D, B, V = B.V) {
+  const S = (D.fine ||= finer(D)), n = S.n, P = S.mul(V, 3), N = normals(P, S.I); for (let i = 0; i < n; i++) if (S.edge[i]) { const a = [0, 0, 0]; for (let j = S.o[i]; j < S.o[i + 1]; j++) for (let k = 0; k < 3; k++) a[k] += S.w[j] * B.N[S.ix[j] * 3 + k]; const l = Math.hypot(...a); for (let k = 0; k < 3; k++) N[i * 3 + k] = a[k] / l; }
+  const unit = (B.H / 1.6) * 2e-5, base = new Int16Array(D.nb * 12), fx = new Int16Array(n * 12), fj = new Uint8Array(n), fb = new Uint8Array(n), at = D.facei, nf = D.faceat.length, k = (B.H / 1.6) * 1e-4;
+  // blinking, its way round the eyeball, a smile, raised brows; below the head's own part the body's shapes stay as they are
+  for (const [v, [a, b]] of B.eyes.move) for (let h = 0; h < 3; h++) { base[v * 12 + h] = a[h] / unit; base[v * 12 + 3 + h] = b[h] / unit; } for (const [v, i] of at) if (v < D.nb) for (const e of [1, 2]) for (let h = 0; h < 3; h++) base[v * 12 + 3 + e * 3 + h] = (D.expr[(e * nf + i) * 3 + h] * k) / unit;
+  const Y = S.mul(base, 12), body = S.mul(D.fix, 12); for (let i = 0; i < n; i++) { const own = S.head[i] > 200; fj[i] = own ? 8 : D.fixj[S.of[i]]; fb[i] = own ? D.bone.head : D.fixb[S.of[i]]; for (let h = 0; h < 12; h++) fx[i * 12 + h] = own ? Y[i * 12 + h] : body[i * 12 + h]; }
+  // how deep a point lies among its neighbours, near and wider round it: folds and hollows hold their shadow
+  const deep = new Float32Array(n), e = (S.e ||= (() => { const r = Array.from({ length: n }, () => new Set()); for (let t = 0; t < S.I.length; t += 3) for (let h = 0; h < 3; h++) { r[S.I[t + h]].add(S.I[t + ((h + 1) % 3)]); r[S.I[t + ((h + 1) % 3)]].add(S.I[t + h]); } return r.map((x) => [...x]); })()), ring = (Q) => { const Z = new Float32Array(Q.length), c = Q.length / n; for (let i = 0; i < n; i++) for (const j of e[i]) for (let h = 0; h < c; h++) Z[i * c + h] += Q[j * c + h] / e[i].length; return Z; };
+  let Q = P; for (const w of [0.9, 0.7, 0, 0.55, 0, 0.4]) { Q = ring(Q); if (w) for (let i = 0; i < n; i++) { let d = 0; for (let h = 0; h < 3; h++) d += (Q[i * 3 + h] - P[i * 3 + h]) * N[i * 3 + h]; deep[i] += (w * d) / (0.0012 * B.H / 1.6); } } const soft = ring(ring(deep)), ao = new Uint8Array(n); for (let i = 0; i < n; i++) ao[i] = 255 * clamp(1 - 0.42 * Math.max(0, 0.5 * deep[i] + 0.5 * soft[i] - 0.12) * clamp((S.head[i] - 150) / 90, 0, 1), 0.25, 1);
+  for (const v of B.eyes.balls.flatMap((b) => b.up)) ao[S.at.get(v)] = 60; // (the lashes' roots draw a dark line)
+  const g = bent(geo(P, N, S.I, S.ji, S.jw), fx, fj, fb), uvh = new Float32Array(n * 3), on = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { uvh[i * 3] = S.uvh[i * 2]; uvh[i * 3 + 1] = S.uvh[i * 2 + 1]; uvh[i * 3 + 2] = S.scalp[i]; on[i * 4] = S.lips[i]; on[i * 4 + 1] = S.red[i]; on[i * 4 + 2] = S.thin[i]; on[i * 4 + 3] = S.jaw[i]; }
+  g.setAttribute("uvh", new BufferAttribute(uvh, 3)); g.setAttribute("on", new BufferAttribute(on, 4, true)); g.setAttribute("ao", new BufferAttribute(ao, 1, true)); return g;
+}
+
+/** Both eyeballs' fronts, and the wet edge between eyeball and lower lid. `eo`: the direction from the eye's middle; `lid`: where the lids' edges stand over it (upper, lower, how far shut follows), and 1 on the wet edge. */
+export function eyeballs(D, B) {
+  const P = [], N = [], eo = [], lid = [], I = [], nx = 22, ny = 18;
+  for (const [s, { c, R, U, L, wide }] of B.eyes.balls.entries()) { const sg = s ? -1 : 1, o = P.length / 3, Q = 0.0153 * B.H / 1.6, y = (T, x) => (line(T, (x + c[0]) * sg)[1] - c[1]) / Q; // (Q: so that the iris, 0.385 of it, is 11.8 mm wide in every eye)
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const a = (i / nx - 0.5) * 2.5, b = (j / ny - 0.5) * 2.1, d = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)], w = wide[d[0] * sg < 0 ? 0 : 1] / R, l = Math.hypot(d[0] / w, d[1], d[2]), x = d[0] * w; P.push(c[0] + x * R, c[1] + d[1] * R, c[2] + d[2] * R); N.push(d[0] / w / l, d[1] / l, d[2] / l); { const e = [(x * R) / Q, (d[1] * R) / Q]; eo.push(...e, Math.sqrt(Math.max(0, 1 - e[0] ** 2 - e[1] ** 2))); } lid.push(y(U, x * R), y(L, x * R), 0); }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = o + j * (nx + 1) + i, b = a + nx + 1; I.push(a, a + 1, b + 1, a, b + 1, b); }
+    // the tear line: a small round fillet along the lower lid, thicker at the inner corner (the caruncle)
+    const m = 24, q = P.length / 3; for (let i = 0; i <= m; i++) { const t = i / m, x = L[0][0] + (L[L.length - 1][0] - L[0][0]) * t, p = line(L, x), u0 = line(U, x)[1], thick = 0.0009 + 0.0016 * Math.exp(-((t / 0.09) ** 2)); for (let h = 0; h < 4; h++) { const y1 = Math.min(p[1] + thick * (h / 3) - 0.0002, Math.max(p[1], u0)), d = [p[0] * sg - c[0], y1 - c[1], 0], z = Math.sqrt(Math.max(R * R - (d[0] * R / wide[d[0] * sg < 0 ? 0 : 1]) ** 2 - d[1] ** 2, 0)) + 0.0008 * Math.cos((h / 3) * 1.57) ; P.push(p[0] * sg, y1, c[2] + z); const nn = [d[0] / R * 0.6, 0.75 - 0.5 * (h / 3), 0.7], l = Math.hypot(...nn); N.push(...nn.map((v) => v / l)); eo.push(d[0] / Q, d[1] / Q, z / Q); lid.push(1, p[1] - c[1], 1 + Math.exp(-((t / 0.1) ** 2))); } if (i < m) for (let h = 0; h < 3; h++) { const a = q + i * 4 + h; if (s) I.push(a, a + 1, a + 5, a, a + 5, a + 4); else I.push(a, a + 5, a + 1, a, a + 4, a + 5); } }
+  }
+  const n = P.length / 3, g = geo(new Float32Array(P), new Float32Array(N), new Uint16Array(I), new Uint8Array(n * 4).map((_, i) => (i % 4 ? 0 : D.bone.head)), new Uint8Array(n * 4).map((_, i) => (i % 4 ? 0 : 255))); g.setAttribute("eo", new BufferAttribute(new Float32Array(eo), 3)); g.setAttribute("lid", new BufferAttribute(new Float32Array(lid), 3)); return g;
+}

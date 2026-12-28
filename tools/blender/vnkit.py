@@ -20,7 +20,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vnkit_lib import Asset, M, lathe, cyl, cone, sphere, capsule, box, loft, sweep, prism, gable, gable_end, bush, bloom, hip, ico, trim_glb_resources  # noqa: E402
 from glb import write_glb  # noqa: E402
-from vnkit_mh import mh_figure, mh_rider, mh_pillion  # noqa: E402
+from vnkit_mh import dress_panels, mh_figure, mh_rider, mh_pillion  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "web", "assets", "game")
@@ -61,7 +61,7 @@ def tree_bang(A):
         crown(A, rnd, 0, y + 0.2, 0, R, 0.75, R, 6 if R > 2 else 4, LEAF[:5], 0.42, 0.62, 0.7)
 
 
-@asset("tree_sao", "trees", note="cây sao / sấu: tall straight trunk, a full rounded crown, ~14 m")
+@asset("tree_sao", "trees4", note="cây sao / sấu: tall straight trunk, a full rounded crown, ~14 m")
 def tree_sao(A):
     rnd = random.Random(2)
     A.add(lathe([(0.32, 0), (0.24, 4), (0.17, 9), (0, 9.4)], 7), "#6e5a48")
@@ -70,7 +70,7 @@ def tree_sao(A):
     crown(A, rnd, 0, 10.8, 0, 3.2, 3.0, 3.2, 14, ["#4f8a3c", "#5c9845", "#47803a", "#558f3e", "#3f7434"], 0.45, 0.65, 0.85)
 
 
-@asset("tree_dau", "trees", note="cây dầu: very tall pale trunk, small high crown, ~16 m")
+@asset("tree_dau", "trees4", note="cây dầu: very tall pale trunk, small high crown, ~16 m")
 def tree_dau(A):
     rnd = random.Random(3)
     A.add(lathe([(0.45, 0), (0.3, 0.8), (0.24, 6), (0.16, 12.5), (0, 12.8)], 8), "#9a9184")
@@ -89,7 +89,7 @@ def frond(A, top, a, L, droop, w, col, up=0.6):
     A.add(sweep(pts, rad, 4, 0.12), col)
 
 
-@asset("palm_coconut", "trees", note="dừa: leaning curved trunk, drooping fronds, coconuts, ~8 m")
+@asset("palm_coconut", "trees7", note="dừa: leaning curved trunk, drooping fronds, coconuts, ~8 m")
 def palm_coconut(A):
     pts = [(0.9 * (k / 7) ** 1.8, 8 * k / 7, 0) for k in range(8)]
     A.add(sweep(pts, [0.24, 0.21, 0.19, 0.18, 0.17, 0.16, 0.15, 0.15], 7), "#8a7660")
@@ -157,8 +157,7 @@ def walker_aodai(A):
     anc = mh_figure(A, bottom="#f7f3ea", t_bot=0, hair="long", gender=0.0, height=1.69, target_tris=460)
     t, y = anc["torso"], anc["y"]
     A.add(cyl(0.058, 0.065, 0.055, 10), W, t @ M(0, 0.14, 0.0), tint=1)
-    for z, w, rx in ((0.068, 0.22, 0.06), (-0.072, 0.23, -0.07)):
-        A.add(box(w, 0.58, 0.022), W, M(0, y["hip"] - 0.19, z, rx, 0, 0), tint=1, bev=0.008)
+    dress_panels(A, y, W, tint=1)
     A.add(box(0.032, 0.09, 0.016), "#d9cfc0", t @ M(0.055, 0.06, 0.088, 0, 0, -0.4))
 
 
@@ -2353,7 +2352,7 @@ def main():
         print(f"pack {pack}: {len(recs)} assets, glb {len(raw)} B, gz {len(gz)} B")
     kit["version"] = 1
     kit["format"] = "gzip of a GLB (KHR_mesh_quantization), one node per asset; COLOR_0 rgb = colour × baked AO, alpha = tint code / 2"
-    kit["source"] = "tools/blender/vnkit.py (original models made in code; no third-party meshes)"
+    kit["source"] = "tools/blender/vnkit.py (models made in code; 29 animals, 2 boats and a stall with the help of AI models: THIRD_PARTY_NOTICES.md)"
     kit["scenes"] = {s: [p for p in kit.get("scenes", {}).get(s, []) if p.startswith("lma-")] + v  # (vnkit_lm.py's packs first)
                      for s, v in LANDMARK_PACKS.items()}
     kit["core"] = ["trees", "vehicles", "people", "props", "nhaong", "boats", "animals"]

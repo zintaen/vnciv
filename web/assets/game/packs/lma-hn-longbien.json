@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-longbien.glb.gz",
-  "bytes": 134143,
-  "glb_bytes": 738436,
+  "bytes": 99847,
+  "glb_bytes": 560112,
   "assets": [
    "lma_longbien"
   ]
@@ -90,7 +90,7 @@
      13.1
     ]
    ],
-   "verts": 15512,
+   "verts": 15756,
    "tris": 8794,
    "tint": [],
    "note": "Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene)",
@@ -104,13 +104,6 @@
     "site": [
      "OSM way/874082896 (deck outline), way/28366870 (track)",
      711.0
-    ],
-    "rail": [
-     8.0,
-     -1.34,
-     3.18,
-     654.19,
-     278.51
     ]
    },
    "materials": {
@@ -177,32 +170,32 @@
      "level": 0,
      "file": "lma-hn-longbien.glb.gz",
      "tris": 8794,
-     "verts": 15512,
-     "bytes": 134143,
+     "verts": 15756,
+     "bytes": 99847,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-longbien-l1.glb.gz",
      "tris": 3088,
-     "verts": 4302,
-     "bytes": 60330,
+     "verts": 4299,
+     "bytes": 33135,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-longbien-l2.glb.gz",
      "tris": 1744,
-     "verts": 1902,
-     "bytes": 27383,
+     "verts": 1899,
+     "bytes": 16033,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-longbien-l3.glb.gz",
      "tris": 526,
-     "verts": 963,
-     "bytes": 14870,
+     "verts": 956,
+     "bytes": 9410,
      "screen": 0
     }
    ]

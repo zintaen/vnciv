@@ -19,6 +19,7 @@ import { chaikin } from "../flows/model.js";
 const KIND_EN = ["Commune", "Ward", "Special zone"];
 const BORDER_MIN_RPX = 12; // hex radius in css px from which borders are drawn (communes are ~2 hexes across)
 const NAME_MIN_RPX = 34;   // ... and names
+const CITY_RPX = 150;      // the names alone, without the switch, from here (s 6, the city tier: a city's wards were nameless)
 const STYLE = { under: "#fff8e666", line: "#2b2116c0", name: "#3a2e20", halo: "#fff8e6e0" };
 const SANS = '"Be Vietnam Pro", -apple-system, "Segoe UI", system-ui, sans-serif';
 // The two archipelago special zones: their official outlines take in reefs, shoals and lagoons, so the area is not land.
@@ -138,8 +139,8 @@ export function communePath(m, c) {
 // Names: biggest communes first, only where the name fits inside the commune's box, never overlapping.
 function drawNames(ctx, vp, o, m) {
   o.screen();
-  const px = Math.max(10, Math.min(13, o.Rpx / 5));
-  ctx.font = `500 ${px}px ${SANS}`;
+  const px = Math.max(10, Math.min(o.Rpx >= CITY_RPX ? 15 : 13, o.Rpx / 5));
+  ctx.font = `${o.Rpx >= CITY_RPX ? 700 : 500} ${px}px ${SANS}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
@@ -148,9 +149,15 @@ function drawNames(ctx, vp, o, m) {
   for (const c of vis) {
     const wd = ctx.measureText(c.n).width;
     if ((c.x1 - c.x0) * o.s < wd * 0.8) continue;
-    const [x, y] = o.toScreen(c.x, c.y);
-    const b = [x - wd / 2 - 2, y - px * 0.6, x + wd / 2 + 2, y + px * 0.6];
-    if (placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) || o.taken?.(...b)) continue; // (o.taken: a city plate's place)
+    const [x, y0] = o.toScreen(c.x, c.y), room = ((c.y1 - c.y0) * o.s) / 4; // (it may stand a little up or down in its commune)
+    let b = null, y = y0;
+    for (const dy of [0, 20, -20, 40, -40]) {
+      if (Math.abs(dy) > room) continue;
+      const k = [x - wd / 2 - 6, y0 + dy - px * 0.8, x + wd / 2 + 6, y0 + dy + px * 0.8];
+      if (placed.some((p) => k[0] < p[2] && p[0] < k[2] && k[1] < p[3] && p[1] < k[3]) || o.taken?.(...k) || o.onIcon?.(...k)) continue; // (a city plate, a site and its plate, a river's name)
+      b = k; y = y0 + dy; break;
+    }
+    if (!b) continue;
     placed.push(b);
     o.label?.(...b);
     ctx.strokeStyle = STYLE.halo;
@@ -331,8 +338,9 @@ export function install(app) {
   // Names above roads and city tiles, under the province names.
   app.registerStaticLayer({
     id: "communes-names", z: 89, minRpx: NAME_MIN_RPX,
-    visible: () => state.on && !!state.model,
+    visible: () => (state.on || (app.w?.grid?.R ?? 25) * app.cam.scale >= CITY_RPX) && (state.on || app.cam.scale < 40) && !!state.model, // (closer in: the streets' names, ext/world/names.js)
     draw(ctx, vp, w, o) {
+      if (!state.on && o.Rpx < CITY_RPX) return;
       const t0 = performance.now();
       drawNames(ctx, vp, o, state.model);
       state.msNames = performance.now() - t0;
@@ -504,7 +512,7 @@ export function install(app) {
   app.on("mode", hideCard);
 
   // Close zoom: fetch the file ahead (so switching on, or searching, is instant).
-  app.on("camera", (c) => { if (c.Rpx >= BORDER_MIN_RPX && !c.moving) load(); });
+  app.on("camera", (c) => { if (!c.moving && (c.Rpx >= CITY_RPX || (state.on && c.Rpx >= BORDER_MIN_RPX))) load(); });
 
   // --- search ---------------------------------------------------------------------------------------------------
   function flyToBox(x0, y0, x1, y1, maxScale = 3) {

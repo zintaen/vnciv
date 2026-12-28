@@ -12,7 +12,7 @@ import { d1 } from "./local.mjs";
 const ORIGIN = "https://atlasvn.online";
 let clock = Date.UTC(2026, 11, 6, 9);
 Date.now = () => clock;
-const env = { DB: d1(), PIN_PEPPER: "pepper-for-tests-0123456789abcdef" };
+const env = { ONLINE: "1", DB: d1(), PIN_PEPPER: "pepper-for-tests-0123456789abcdef" };
 const db = env.DB.db;
 
 // --- the text checks ---------------------------------------------------------------------------------------------------

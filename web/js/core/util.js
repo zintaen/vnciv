@@ -49,6 +49,13 @@ export const rngStr = (key) => rng(hashStr(key));
 // pipeline/geo.py MapProjection (Albers equal-area, lat1 11°, lat2 21°, lat0 16°, lon0 106°, R 6371.0088 km) with
 // pipeline/build/world.py FRAME min_x / max_y and MARGIN, 5 map units per km. Keep in sync with those two files.
 export const EARTH_KM = 6371.0088;
+/** Metres per degree [longitude, latitude] of a scene's local frame about its origin {lon, lat, m_deg?}: the file's own
+ *  (true metres, pipeline/geo.py m_per_deg), else the sphere's the atlas map uses. */
+export function mPerDeg(o) {
+  if (o.m_deg) return o.m_deg;
+  const ky = (EARTH_KM * 1000 * Math.PI) / 180;
+  return [ky * Math.cos((o.lat * Math.PI) / 180), ky];
+}
 export const PROJ = { R: EARTH_KM, unit: 5, margin: 200, min_x: -801.2961167935589, max_y: 822.7997851038526, lon0: 106 };
 const RAD = Math.PI / 180, { R, unit: UNIT, margin: MARGIN, min_x: MIN_X, max_y: MAX_Y } = PROJ;
 const P1 = 11 * RAD, P2 = 21 * RAD, P0 = 16 * RAD, LON0 = 106 * RAD;
@@ -108,3 +115,10 @@ export function stroll(t, P = 16, W = 4) {
 }
 /** Is the stroll walking at t? */
 export const strolling = (t, P = 16, W = 4) => t - Math.floor(t / P) * P > P - W;
+
+const LIN = Float64Array.from({ length: 256 }, (_, i) => { const v = i / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+/** "#rrggbb", a colour as a screen shows it → [r, g, b], the share of the light such a surface throws back: what a shader multiplies the light by. The one
+ *  way from a colour code to a vertex colour or a uniform in 3D (docs/STREET_COLOURS.md; three's own Color does the same). */
+export const reflectance = (h) => [LIN[parseInt(h.slice(1, 3), 16)], LIN[parseInt(h.slice(3, 5), 16)], LIN[parseInt(h.slice(5, 7), 16)]];
+/** Its way back: a measured reflectance [r, g, b] → the code of the colour a screen shows. */
+export const screenCode = (c) => "#" + c.map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * Math.max(0, v) : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055)).toString(16).padStart(2, "0")).join("");

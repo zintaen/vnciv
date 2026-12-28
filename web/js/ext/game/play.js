@@ -1,5 +1,6 @@
 // Role-play Quests, Passport Stamps & Achievements modal (`play.js`), connected back to 3D via `.gm-dialog`.
 // Opened by `"j"` keybind (`features/play.js` in M6). Zero top-bar buttons (`.gm-ev` / `.gm-qbtn`) and zero Settings tabs.
+import { keyName, keyOf } from "./keys.js";
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import * as QS from "./quests.js";
@@ -71,7 +72,7 @@ async function api(action, body) {
 /** Attach Daily/Weekly Quests & Passport controller to Session `S` (no top-bar buttons, strictly `.gm-dialog`). */
 export function attach(S) {
   const p = new Play(S);
-  p.init();
+  p.ready = p.init();
   return p;
 }
 
@@ -156,6 +157,14 @@ class Play {
     };
   }
 
+  /** What can be done here in this build (quests.js TRAVEL). */
+  sets(now) { return QS.questsFor(this.Q, now, this.s.cityId, this.s.save?.char?.home); }
+  quests(now) { const s = this.sets(now); return [...s.daily, ...s.weekly]; }
+  achs() {
+    const s = this.s, lm = new Set([...(s.world?.items || []).filter((i) => i?.kind === "landmark").map((i) => i.data), ...(s.C?.landmarks || []), ...(s.C?.lmRows || [])].map((x) => x?.name).filter(Boolean));
+    return QS.possible(QS.achievements(this.Q, s.save, this.play, this.pass || s.pass), this.Q, s.cityId, lm.size);
+  }
+
   tick() {
     const s = this.s, Q = this.Q;
     if (this.dead || !Q || !s.world) return;
@@ -164,7 +173,7 @@ class Play {
     const now = Date.now();
     const ctx = this.currentCtx(now);
     const before = this.achDone();
-    for (const q of QS.questsAt(Q, now)) {
+    for (const q of this.quests(now)) {
       if (!this.play.done[q.id] && QS.questMet(Q, q, ctx)) this.complete(q);
     }
     for (const k of Object.keys(s.save?.stamps || {})) {
@@ -221,7 +230,7 @@ class Play {
       this.here = { city: this.s.cityId, at: Date.now() };
       this.send("arrive", this.s.cityId, "");
     }
-    for (const q of QS.questsAt(this.Q, Date.now())) if (this.play.done[q.id]) this.send("quest", q.id);
+    for (const q of this.quests(Date.now())) if (this.play.done[q.id]) this.send("quest", q.id);
   }
 
   send(kind, arg, via = "") {
@@ -308,7 +317,15 @@ class Play {
   /** Open the Quests, Passport Stamps & Achievements `.gm-dialog` modal. */
   dialog(tab = "today") {
     const s = this.s;
-    if (!this.Q) { s.toast?.(t("Quests could not load. Check the connection and try again.")); return; }
+    if (!this.Q) { // (pressed before the quests are in: it opens as soon as they are; failed before: asked for again)
+      const first = !this.waiting; this.waiting = tab;
+      if (first) this.ready.then(() => this.Q || (this.ready = this.init())).then(() => {
+        const at = this.waiting; this.waiting = null;
+        if (this.dead) return;
+        if (this.Q) this.dialog(at); else s.toast?.(t("Quests could not load. Check the connection and try again."));
+      });
+      return;
+    }
     const now = Date.now();
     const ctx = this.currentCtx(now);
     const stamps = s.save?.stamps || {};
@@ -326,11 +343,11 @@ class Play {
     ];
     if (s.online) tabs.push(["board", t("Leaderboard")]);
 
-    const summary = `<p class="gm-muted">${esc(t("Wallet"))}: <b>${esc(formatVnd(walletOf(s.save)))}</b> · ${esc(t("Passport stamps"))}: <b>${int(totalLm)}</b> (${esc(t("{n} cities", { n: int(cityCount) }))})</p>`;
+    const summary = `<p class="gm-muted">${esc(t("Wallet"))}: <b>${esc(formatVnd(walletOf(s.save)))}</b> · ${esc(t("Passport stamps"))}: <b>${int(totalLm)}</b>${cityCount ? ` (${esc(t("{n} cities", { n: int(cityCount) }))})` : ""}</p>`;
     const head = `<h2>🎯 ${esc(t("Quests & Passport"))}</h2>${summary}<div class="gm-tabs" role="tablist">${tabs.map(([v, l]) => `<button type="button" role="tab" class="gm-btn" aria-selected="${v === tab}" data-qtab="${v}">${esc(l)}</button>`).join("")}</div>`;
 
     let body = "";
-    const list = (qs) => `<ul class="gm-qs">${qs.map((q) => {
+    const list = (qs) => !qs.length ? `<p class="gm-muted">${esc(t("Nothing to do here in this list right now. Street jobs are open every day: press {k}.", { k: keyName(keyOf("minijob")) }))}</p>` : `<ul class="gm-qs">${qs.map((q) => {
       const x = this.text(q);
       const done = !!this.play.done[q.id];
       const open = now >= q.from && now < q.to;
@@ -368,20 +385,20 @@ class Play {
     }).join("")}</ul>`;
 
     if (tab === "today") {
-      body = `<p class="gm-muted">${esc(t("Three quests a day, the same for everyone, made from the atlas's data and today's date. Times are Vietnam time."))}</p>${list(QS.daily(this.Q, now))}`;
+      body = `<p class="gm-muted">${esc(t("Up to three quests a day where you are, made from the atlas's data and today's date. Times are Vietnam time."))}</p>${list(this.sets(now).daily)}`;
     } else if (tab === "week") {
-      body = `<p class="gm-muted">${esc(t("This week's quests ({from} to {to}).", { from: dmy(QS.weekStart(now)), to: dmy(QS.weekStart(now) + QS.WEEK - 1) }))}</p>${list(QS.weekly(this.Q, now))}`;
+      body = `<p class="gm-muted">${esc(t("This week's quests ({from} to {to}).", { from: dmy(QS.weekStart(now)), to: dmy(QS.weekStart(now) + QS.WEEK - 1) }))}</p>${list(this.sets(now).weekly)}`;
     } else if (tab === "stamps") {
       const j = loadJ(globalThis.localStorage);
-      body = `<p class="gm-muted">${esc(t("Landmark passport stamps collected via Photo Mode (P) and city visits."))}</p>
-        <p>${esc(t("{lm} photo landmark stamps · {ps} heritage stamps · {cities} cities · {photos} album photos", {
+      body = `<p class="gm-muted">${esc(t("Landmark passport stamps, collected in Photo Mode ({k}).", { k: keyName(keyOf("photomode")) }))}</p>
+        ${psCount + cityCount === 0 ? "" : `<p>${esc(t("{lm} photo landmark stamps · {ps} heritage stamps · {cities} cities · {photos} album photos", {
           lm: int(lmStamps.length), ps: int(psCount), cities: int(cityCount), photos: int(j.photos.length),
-        }))}</p>
+        }))}</p>`}
         ${lmStamps.length
           ? `<ul class="gm-ach">${lmStamps.map((st) => `<li class="gm-got">🔖 <b>${esc(st.name)}</b> <span class="gm-muted">(${esc(s.cityName(st.city) || st.city)} · ${esc(dmy(st.at))})</span></li>`).join("")}</ul>`
-          : `<p class="gm-muted">${esc(t("Press P near a landmark in Photo Mode to snap a picture and earn its passport stamp."))}</p>`}`;
+          : `<p class="gm-muted">${esc(t("Near a landmark, press {k} for Photo Mode and take a picture to earn its passport stamp.", { k: keyName(keyOf("photomode")) }))}</p>`}`;
     } else if (tab === "ach") {
-      const A = ACH(), a = QS.achievements(this.Q, s.save, this.play, this.pass || s.pass);
+      const A = ACH(), a = this.achs();
       body = `<p class="gm-muted">${esc(t("{n} of {m} achievements. Kept in this browser.", { n: int(a.filter((x) => x.done).length), m: int(a.length) }))}</p>
         <ul class="gm-ach">${a.map((x) => `<li class="${x.done ? "gm-got" : ""}"><span class="gm-stamp" aria-hidden="true">${x.done ? "🏅" : "·"}</span><b>${esc(A[x.id]?.[0] || x.id)}</b> <span class="gm-muted">${esc(A[x.id]?.[1] || "")} (${int(x.n)}/${int(x.of)})</span></li>`).join("")}</ul>`;
     } else if (tab === "events") {
@@ -394,7 +411,7 @@ class Play {
               : e.kind === "trungthu"
                 ? t("Tết Trung thu is day 15 of lunar month 8: {date} this year.", { date: dmy(e.at) })
                 : t("The Japan Meteorological Agency is tracking {name} at {lat}°N {lon}°E ({time} UTC). The atlas shows it for awareness; follow the official warnings.", { name: e.name || e.number, lat: e.lat, lon: e.lon, time: (e.time || "").slice(0, 16).replace("T", " ") });
-            return `<li><div class="gm-qh">${ic} <b>${esc(e.kind.toUpperCase())}</b></div><div>${esc(msg)}</div>${e.kind === "storm" ? `<div class="gm-muted"><a href="${esc(JMA.url)}" target="_blank" rel="noopener">${esc(JMA.label)}</a></div>` : ""}</li>`;
+            return `<li><div class="gm-qh">${ic} <b>${esc({ tet: "Tết", trungthu: t("Mid-Autumn Festival"), storm: t("Storm warning") }[e.kind] || e.kind)}</b></div><div>${esc(msg)}</div>${e.kind === "storm" ? `<div class="gm-muted"><a href="${esc(JMA.url)}" target="_blank" rel="noopener">${esc(JMA.label)}</a></div>` : ""}</li>`;
           }).join("")}</ul>`
         : `<p class="gm-muted">${esc(t("No special seasonal events right now."))}</p>`;
     } else {
@@ -408,7 +425,7 @@ class Play {
       this.dialog(tab);
     }));
     d.querySelectorAll("[data-qclaim]").forEach((b) => b.addEventListener("click", () => {
-      const q = QS.questsAt(this.Q, Date.now()).find((x) => x.id === b.dataset.qclaim);
+      const q = this.quests(Date.now()).find((x) => x.id === b.dataset.qclaim);
       if (q) this.claim(q);
       this.dialog(tab);
     }));

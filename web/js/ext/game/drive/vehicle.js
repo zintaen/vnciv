@@ -3,9 +3,12 @@
 // clockwise), as roads.js. Handling numbers are game tuning (illustrative), not vehicle data; fuel-free; a collision
 // is a bump (the vehicle bounces and slows, nothing breaks, nobody is hurt).
 import { pointAt, laneOffset, limitOf, LANE_W } from "./roads.js";
+import { WHO, parkBan } from "../../../core/law.js";
+import { now as clockNow, vnHour } from "../../../core/clock.js";
 import { bodyDiscs as bodyAt } from "../world/place.js";
 import { VEHICLE_SPECS, createDriveState, stepDriveDynamics, syncDriveVelocity, resolveWallImpact, integrateVelocityAndYaw } from "./specs.js";
 import { createVehicleHealth, speedScaleOf, resolveVehicleImpact, stepVehicleHealth, MAX_HP_BY_KIND } from "./damage.js";
+import { handling, lostEnergy, shareBlow } from "./blow.js";
 import { BODY, TWO_WHEELS, RIDER_KG, boxContact, collide, offBumper, riderThrow } from "./crash.js";
 
 /** Drivable kinds (G5a draws scooter, underbone, sedan, SUV, bus with wheels as separate nodes + 4 extended VN classes). */
@@ -115,6 +118,7 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
       m: oMass, L: o.L || (o.r || 1) * 2, W: o.W || (o.r || 1) * 2,
     };
     const ox = it.vx, oy = it.vy, closing = light ? collide(me, it, c, 0.05, 0.1) : collide(me, it, c); // (it crumples, its paint slides on the bumper)
+    const [own, its] = closing > 0 ? shareBlow(lostEnergy(c.mu, closing), { kind: st.kind, m }, { kind: o.kind, m: oMass }) : [0, 0]; // (one energy: each one's share of it)
     if (closing > 0) {
       st.vx = me.vx; st.vy = me.vy;
       const spin = clamp(me.w, -2.5, 2.5);
@@ -122,17 +126,17 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
       st.yawRate = (st.yawRate || 0) + spin;
       applyCrashJolt(joltTarget, Math.hypot(me.vx - v0x, me.vy - v0y), Math.sign(spin));
       o.vx = it.vx; o.vy = it.vy; o.w = it.w;
-      if (movable) ev.push({ type: "struck", with: o.id, other: o, vx: it.vx, vy: it.vy, w: it.w, dv: Math.hypot(it.vx - ox, it.vy - oy), speed: closing, at: c, m, mo: oMass });
+      if (movable) ev.push({ type: "struck", with: o.id, other: o, vx: it.vx, vy: it.vy, w: it.w, dv: Math.hypot(it.vx - ox, it.vy - oy), speed: closing, at: c, its, m, mo: oMass });
     }
     if (closing > 0.5 || (!o.down && speed > 0.5)) { // (pushing a fallen bike along is no new blow each frame)
       ev.push({ type: "bump", with: o.id, speed: Math.max(speed, closing) });
       if (isLiving && closing >= 2.5) {
         const imp = resolveVehicleImpact({
           selfKind: st.kind, selfHealth: vh, selfSpeed: closing, selfHeading: st.h,
-          otherMass: oMass, otherSpeed: 0, riderHelmet: !!input?.helmet, riderSeated: input?.riderSeated !== false, now,
+          otherMass: oMass, own, otherSpeed: 0, riderHelmet: !!input?.helmet, riderSeated: input?.riderSeated !== false, now,
           thrown: riderThrow(v0x, v0y, st.vx - v0x, st.vy - v0y),
         });
-        ev.push({ type: "impact", with: o.id, speed: closing, other: o, at: c, m, mo: oMass, ...imp });
+        ev.push({ type: "impact", with: o.id, speed: closing, other: o, at: c, own, m, mo: oMass, ...imp });
         for (const he of imp.healthEvents) ev.push(he);
       }
     }
@@ -141,6 +145,10 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
     st.mh = Math.hypot(st.vx, st.vy) > 0.15 ? Math.atan2(st.vy, st.vx) : st.h;
     st._syncV = st.v;
     st._syncMh = st.mh;
+  }
+  for (let k = 0; k < 3; k++) { // (a round bumper turns the push, one pushed out may stand in the next: until all are apart)
+    let on = false; for (const o of others) { const c = o.L && boxContact({ x: st.x, y: st.y, h: st.h, L, W }, { x: o.x, y: o.y, h: o.h || 0, L: o.L, W: o.W }); if (!(c?.depth > 0.02)) continue; on = true; if (o.movable && !o.a) { /* (one of the traffic is where its sim has it) */ o.x -= c.nx * c.depth; o.y -= c.ny * c.depth; } else { st.x += c.nx * c.depth; st.y += c.ny * c.depth; } }
+    if (!on) break;
   }
 }
 
@@ -165,7 +173,7 @@ export function stepVehicle(st, input, dt, env = {}) {
   const prevV = st.v, prevH = st.h;
   const thr = clamp(input.throttle || 0, 0, 1), brk = clamp(input.brake || 0, 0, 1);
   const nr = K.watercraft ? null : (env.graph?.near(st.x, st.y, ROAD_D) || null);
-  st.onRoad = !!nr; st.limit = nr ? limitOf(nr.e, K.group) : null; st.hint = nr ? laneHint(nr, st) : null;
+  st.onRoad = !!nr; roadOf(st, nr);
   const vmax = K.vmax * (K.watercraft || nr || !env.graph || K.free ? 1 : OFFROAD);
   const cap = cruiseCap(st, input.boost, vmax);
 
@@ -220,6 +228,11 @@ export function stepVehicle(st, input, dt, env = {}) {
   return ev;
 }
 
+/** The limit where st drives (the sign standing there first, as the traffic reads it: core/law.js) and the lane-keeping hint. */
+function roadOf(st, nr) {
+  st.road = nr; st.hint = nr ? laneHint(nr, st) : null;
+  st.limit = nr ? limitOf(nr.e, KINDS[st.kind].group, st.hint.dir, st.hint.dir > 0 ? nr.s : nr.e.len - nr.s, WHO[st.kind] ? st.kind : KINDS[st.kind].group, vnHour(clockNow())) : null;
+}
 /** Lane keeping: the centre of the outer lane for the direction the vehicle faces, and the heading error. */
 function laneHint(nr, st) {
   const e = nr.e, out = [0, 0, 0], fw = pointAt(e, nr.s, 1, 0, out)[2];
@@ -254,8 +267,8 @@ export function touchInput({ stickX = 0, gas = 0, brake = 0, handbrake = false, 
  * Parked vehicles along secondary, tertiary and residential scene roads (an illustrative rule): one every `every` m on
  * the right of each direction, not within 15 m of a junction nor in any road's lanes. Kinds: motorbikes 3 in 4, else
  * sedan / SUV. Deterministic for a seed. → [{id, kind, x, y, h}]
- * With `space` (core/space.js createSpace + world/place.js occupancy as space.occ) each stands just off the drawn
- * carriageway (0.3 m behind the kerb, its whole body: `size(kind)` → [width, length], the catalog's true_m), and only
+ * With `space` (core/space.js createSpace + world/place.js occupancy as space.occ) each motorbike stands just off the drawn
+ * carriageway, each car on it along the kerb (0.3 m behind the kerb, its whole body: `size(kind)` → [width, length], the catalog's true_m), and only
  * where its body takes no ground another thing holds (a trunk, a post, a shop's bikes, a stall, another parked one):
  * the ones placed take theirs ("parked"). Without it: 0.9 lane outside the outer lane (the 2D's and the tests' plan).
  */
@@ -265,29 +278,32 @@ export function planParked(g, seed = 1, { every = 45, cap = 400, near = null, ra
   const out = [], tmp = [0, 0, 0], occ = space?.occ, taken = [];
   for (const e of g.edges) {
     if (!e.urban || e.cls < 2 || e.len < 40) continue;
-    for (const dir of [1, -1]) {
+    for (const dir of e.oneway ? [e.oneway] : [1, -1]) { // (right of its travel, never left of a one-way street)
       for (let s = 15 + r() * every; s < e.len - 15 && out.length < cap; s += every * (0.6 + 0.8 * r())) {
         const u = r(), kind = u < 0.4 ? "scooter" : u < 0.75 ? "underbone" : u < 0.9 ? "sedan" : "suv";
         const off0 = laneOffset(e.lanes - 1);
         pointAt(e, s, dir, off0 + LANE_W * 0.9, tmp);
         if (near && Math.hypot(tmp[0] - near.x, tmp[1] - near.y) > radius) continue;
-        let discs = null;
+        let discs = null, body = null;
         if (space) { // the body's inner side 0.3 m behind the drawn kerb (the graph's lanes and the drawn width may differ)
-          const [W, L] = size?.(kind) || [KINDS[kind].bike ? 0.7 : 1.9, KINDS[kind].bike ? 2 : 4.6];
+          const [W, L] = body = size?.(kind) || [KINDS[kind].bike ? 0.7 : 1.9, KINDS[kind].bike ? 2 : 4.6];
           pointAt(e, s, dir, off0, tmp);
           const c0 = space.clear(tmp[0], tmp[1], 12);
           if (!(c0 > -12 && c0 < 12)) continue; // (no drawn carriageway there: the graph's road is not drawn)
-          pointAt(e, s, dir, off0 - c0 + W / 2 + 0.3, tmp);
-          if (space.clear(tmp[0], tmp[1]) < W / 2 + 0.2) continue; // (another carriageway close by)
+          // (a car stands on the road against the kerb, never on the pavement, and only where a lane's traffic still passes it)
+          const car = !KINDS[kind].bike; if (car && -c0 < W + 1.3) continue;
+          pointAt(e, s, dir, off0 - c0 + (car ? -W / 2 - 0.2 : W / 2 + 0.3), tmp);
+          if (car ? space.clear(tmp[0], tmp[1]) > -W / 2 : space.clear(tmp[0], tmp[1]) < W / 2 + 0.2) continue; // (another carriageway close by)
           discs = bodyAt(tmp[0], tmp[1], tmp[2], W, L);
-          if (discs.some(([x, y, rr]) => space.hit(x, y, rr) || space.wet(x, y)) || occ?.hits(discs, (k) => k !== "parked") || taken.some((d) => discs.some((q) => Math.hypot(d[0] - q[0], d[1] - q[1]) < d[2] + q[2]))) continue;
+          if (discs.some(([x, y, rr]) => space.hit(x, y, rr) || space.wet(x, y) || space.rail?.(x, y) < 0.8) || occ?.hits(discs, (k) => k !== "parked") || taken.some((d) => discs.some((q) => Math.hypot(d[0] - q[0], d[1] - q[1]) < d[2] + q[2]))) continue;
         } else {
           const nr = g.near(tmp[0], tmp[1], 10);
           if (nr && nr.d < laneOffset(nr.e.lanes - 1) + LANE_W * 0.6) continue; // in some road's lanes (another road close by)
         }
+        const on = g.near(tmp[0], tmp[1], 16); if (on?.e !== e || on.side * dir < 0 || parkBan(g, tmp[0], tmp[1], kind, { bay: true })) continue; // (they stand in painted bays off the carriageway: core/law.js)
         if (ok && !ok(tmp[0], tmp[1])) continue; // (ok(x, y): the caller's ground check — not in a building)
         if (discs) taken.push(...discs);
-        out.push({ id: `p${out.length}`, kind, x: tmp[0], y: tmp[1], h: tmp[2] });
+        out.push({ id: `p${out.length}`, kind, x: tmp[0], y: tmp[1], h: tmp[2], body });
       }
     }
   }
@@ -328,12 +344,13 @@ let exits = 0;
 /** Heading h (atan2, from east) → the walking code's yaw (logic.step: from north, clockwise). */
 export const toYaw = (h) => Math.PI / 2 - h;
 /** E in a vehicle (only when |v| < 1 m/s): it stays parked where it is; → the player's spot beside it (left side, else
- * right, else behind, the first not in a building) or null when still moving. */
-export function exit(list, st, hit = null) {
+ * right, else behind, the first not in a building; hits: asked one after another, a boat's first for dry land, then for free water
+ * beside the hull) or null when still moving. */
+export function exit(list, st, ...hits) {
   if (Math.abs(st.v) >= 1) return null;
   list.push({ id: `x${++exits}`, kind: st.kind, x: st.x, y: st.y, h: st.h, ...(st.health ? { health: st.health } : {}) });
   const w = KINDS[st.kind].r * 0.6 + 0.8;
-  for (const [ox, oy] of [[0, w], [0, -w], [-(BODY[st.kind]?.[0] || 4) / 2 - 0.6, 0]]) { // in the vehicle frame: +y left; behind it, past its tail
+  for (const hit of hits.length ? hits : [null]) for (const [ox, oy] of [[0, w], [0, -w], [-(BODY[st.kind]?.[0] || 4) / 2 - 0.6, 0]]) { // in the vehicle frame: +y left; behind it, past its tail
     const x = st.x + Math.cos(st.h) * ox - Math.sin(st.h) * oy, y = st.y + Math.sin(st.h) * ox + Math.cos(st.h) * oy;
     if (!hit || !hit(x, y, 0.4)) return { x, y, yaw: toYaw(st.h) };
   }
@@ -360,29 +377,34 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
 
   dyn.x = st.x; dyn.y = st.y; dyn.h = st.h; dyn.mh = st.mh; dyn.v = st.v;
   dyn.vx = st.vx; dyn.vy = st.vy; dyn.yawRate = st.yawRate || 0; dyn._syncV = st._syncV; dyn._syncMh = st._syncMh;
-  dyn.steerBias = vh.steerBias || 0;
 
   const nr = K.watercraft ? null : (env.graph?.near(st.x, st.y, ROAD_D) || null);
   st.onRoad = !!nr;
-  st.limit = nr ? limitOf(nr.e, K.group) : null;
-  st.hint = nr ? laneHint(nr, st) : null;
+  roadOf(st, nr);
 
   syncDriveVelocity(st);
   const v0x = st.vx, v0y = st.vy; // (a rider thrown by a wall flies on with it)
   const dynEv = stepDriveDynamics(dyn, {
     ...input,
     offroad: !nr && !!env.graph && !K.free,
-    speedScale: speedScaleOf(vh),
+    speedScale: speedScaleOf(vh), hurt: handling(vh, st.kind),
   }, clamp(dt, 0.001, 0.1), { now, water: env.water, hit: env.hit });
   for (const de of dynEv) {
     ev.push(de);
     if (de.type === "bump" && de.with === "building") {
-      const impSpd = de.normalSpeed ?? de.speed ?? 0;
+      const impSpd = de.normalSpeed ?? de.speed ?? 0, post = env.give?.(dyn, de) || null; // (a post, a trunk: {own, keeps}: the force ends at what it holds, blow.js meetRooted)
+      if (post) {
+        de.own = post.own; de.narrow = true;
+        if (post.keeps) { // (it gave way: on it goes with what is left)
+          const g = impSpd * (post.keeps + 0.25);
+          dyn.vx -= de.wnx * g; dyn.vy -= de.wny * g; dyn.v = dyn.vx * Math.cos(dyn.h) + dyn.vy * Math.sin(dyn.h); dyn.mh = Math.atan2(dyn.vy, dyn.vx); dyn._syncV = dyn.v; dyn._syncMh = dyn.mh;
+        }
+      }
       if (impSpd >= 2.5) {
         const imp = resolveVehicleImpact({
-          selfKind: st.kind, selfHealth: vh, selfSpeed: impSpd, selfHeading: dyn.h,
+          selfKind: st.kind, selfHealth: vh, selfSpeed: impSpd * (1 - (post?.keeps || 0)), selfHeading: dyn.h, own: post?.own,
           otherMass: Infinity, isWall: true, riderHelmet: !!input.helmet, riderSeated: input.riderSeated !== false, now,
-          thrown: riderThrow(v0x, v0y, 0, 0),
+          thrown: post?.keeps ? null : riderThrow(v0x, v0y, 0, 0),
         });
         ev.push({ type: "impact", with: "building", speed: impSpd, ...imp });
         for (const he of imp.healthEvents) ev.push(he);
@@ -405,7 +427,7 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
     isLiving: true, vh, input, now, joltTarget: st,
   });
 
-  // Advance health timers (black-smoke stall, 4s burn countdown, explosion)
+  // Advance health timers (black-smoke stall, burn countdown, explosion)
   for (const he of stepVehicleHealth(vh, dt, now)) {
     if (he.type === "stall") dyn.stalledUntil = now + (he.durationS || 0.6) * 1000;
     ev.push(he);

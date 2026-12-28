@@ -98,7 +98,10 @@ const rect = (hDm, src, x0, y0, w, h) => [hDm, src, x0, y0, x0 + w, y0, x0 + w, 
       assert.equal(hnOut[i], hn.buildings[i], "unchanged row shares reference cleanly");
     }
   }
-  assert.ok(changed > 1000 && unchangedShared > 100, `copy-on-write split (changed=${changed}, shared=${unchangedShared})`);
+  // (only GHSL cell heights, src 3, are de-biased: since hn has Google's measured heights (src 5, 16,047 of 17,145 rows)
+  // some 560 rows still carry GHSL's, where it was 15,356)
+  const ghsl = hn.buildings.filter((r) => r[1] === 3).length;
+  assert.ok(ghsl > 100 && changed > 0.8 * ghsl && changed <= ghsl && unchangedShared >= hnOut.length - ghsl, `copy-on-write split (changed=${changed} of ${ghsl} GHSL rows, shared=${unchangedShared})`);
   // Repeated deterministic run produces exact same heights across all 15,833 rows
   const hnOut2 = debiasGhslRows(hn.buildings, hnTags);
   for (let i = 0; i < hnOut.length; i++) assert.equal(hnOut2[i][0], hnOut[i][0], `deterministic height at row ${i}`);

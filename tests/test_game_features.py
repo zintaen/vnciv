@@ -18,7 +18,8 @@ FEATURES = "web/js/ext/game/features"
 def called_hooks():
     """The hook names mode.js (and its split-out parts) call."""
     src = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js"))])
-    return set(re.findall(r'this\.(?:hooks|answer)\("(\w+)"', src)) | set(re.findall(r'registered\("feature"\)[^;]*?\bf\.(\w+)', src))
+    blows = "\n".join(p.read_text() for p in sorted((GAME / "physics").glob("*.js")))  # (they call mode.js hooks as S.hooks)
+    return set(re.findall(r'S\.hooks\?\.\("(\w+)"', blows)) | set(re.findall(r'this\.(?:hooks|answer)\("(\w+)"', src)) | set(re.findall(r'registered\("feature"\)[^;]*?\bf\.(\w+)', src))
 
 
 class Features(unittest.TestCase):
@@ -33,12 +34,12 @@ class Features(unittest.TestCase):
             body = re.search(r'register\("feature", \{(.*)\n\}\);', src, re.S)
             self.assertTrue(body, f.name)
             keys = set(re.findall(r"^\s+(\w+): ", body.group(1), re.M)) | set(re.findall(r'\{\s*(id): "', body.group(1)))
-            self.assertLessEqual(keys - {"id", "order"}, hooks, f.name)
+            self.assertLessEqual(keys - {"id", "order", "online"}, hooks, f.name)
 
     def test_mode_imports_no_feature_module(self):
         """The features' own modules are fetched by their features/*.js wrappers only (lazy: literal dynamic imports)."""
         mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js")), GAME / "live.js", GAME / "index.js"])
-        for m in ("chat.js", "hud.js", "fun.js", "sound.js"):
+        for m in ("chat.js", "hud.js", "sound.js"):
             self.assertNotIn(f'"./{m}"', mode, m)
             self.assertIn(f'import("../{m}")', "\n".join(p.read_text() for p in (ROOT / FEATURES).glob("*.js")), m)
 

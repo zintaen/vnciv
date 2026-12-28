@@ -19,7 +19,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mh  # noqa: E402
-from vnkit_lib import MAT, RM0, box, cone, cyl, hexc, lathe, sphere, sweep, xf  # noqa: E402
+from vnkit_lib import MAT, RM0, box, cone, cyl, hexc, lathe, loft, sphere, sweep, xf  # noqa: E402
 
 # Simplified 16-bone skeleton folded from MakeHuman's 163 bones
 BONES = [
@@ -476,6 +476,18 @@ def _add_hat(A, hat, hm, s=1.0, hair_c="#1d1a18", hat_col=None):
         A.add(cyl(0.12 * s, 0.13 * s, 0.055 * s, 10), c, hm @ Matrix.Translation((0.01 * s, 0.195 * s, -0.01 * s)) @ Matrix.Rotation(-0.15, 4, 'X') @ Matrix.Rotation(-0.12, 4, 'Z'))
         return 0.04 * s
     return 0.0
+
+
+def dress_panels(A, y, col, tint=0, w=0.23, hem=0.12):
+    """An áo dài's front and back panels on a small figure: flat on belly and seat, then plumb to `hem` above the ankle."""
+    at = [v for v in A.V if abs(v[0]) < 0.12]
+    for s in (1, -1):
+        rows, z = [], 0.0
+        for q in (y["waist"], y["hip"], y["hip"] - 0.14, y["knee"], y["ankle"] + hem):
+            z = max([z] + [s * v[2] + 0.008 for v in at if abs(v[1] - q) < 0.06 and s * v[2] < 0.16])
+            k = w * (0.5 + 0.06 * (y["waist"] - q))
+            rows.append([(-k, q, s * (z - 0.012)), (0.0, q, s * z), (k, q, s * (z - 0.012)), (k, q, s * (z - 0.018)), (0.0, q, s * (z - 0.006)), (-k, q, s * (z - 0.018))])
+        A.add(loft(rows), col, tint=tint)
 
 
 def mh_figure(

@@ -6,7 +6,7 @@
 // enough past every such thing up to where it is back in its lane, nobody standing or coming there; it goes round at
 // PASS_V m/s at most and turns back in. The oncoming ones wait short of the stretch it uses. Otherwise it waits a few
 // metres back, so it has room to steer out.
-import { laneOff, lanesOf, LANE_W, pointAt } from "./graph.js";
+import { laneOff, laneW, lanesOf, openLane, pointAt } from "./graph.js";
 
 const SIDE = 0.35; // m kept beside the thing
 const SLOPE = 0.45; // m sideways per m driven, at most
@@ -14,6 +14,7 @@ const CREEP = 0.3; // m/s sideways, at least (a vehicle that stopped too close s
 const PASS_V = 5; // m/s
 const ROOM = 4; // m farther back than behind a vehicle: the room to steer out
 const PATIENCE = 8; // s: after that it goes when the oncoming ones can brake comfortably, not only when none is near
+const SOLID = 9; // m before a junction where a middle line is solid (ext/game/geom.js markings)
 const NEAR = 12; // m from the centre line: farther off it is not on this road
 
 /** The nearest place on edge e (from a) to (x, y): {s, off (m right of a → b)}, or null (past an end, or far off). */
@@ -39,7 +40,7 @@ function project(e, x, y, r) {
 /** createPass({agents, LAT (m/s sideways by group), CURVE (m of a turn's curve before a node)}) → the step's helper:
  *  begin(obstacles) → any such thing here?; steer(a, dt) → the speed it may go (m/s); lead(a, lead); hit(b, was). */
 export function createPass({ agents, LAT, CURVE }) {
-  let all = [], out = [];
+  let all = [], out = [], walls = [], caught = new Set(); // (caught: those a wall was found round (o.wall: the houses come after the traffic): no wall holds them until they are out of it)
   const onEdge = new Map(), views = [];
   const slot = (dir) => (dir > 0 ? 0 : 1);
   /** The things on edge e as a vehicle going dir meets them, by s. */
@@ -47,17 +48,20 @@ export function createPass({ agents, LAT, CURVE }) {
     let v = onEdge.get(e);
     if (!v) {
       const f = [];
-      for (const o of all) { const p = project(e, o.x, o.y, o.r); if (p) { p.pass = o.pass; f.push(p); } }
+      for (const o of all) { const p = project(e, o.x, o.y, o.r); if (p) { p.pass = o.pass; p.wall = o.wall; f.push(p); } }
       const b = f.map((p) => ({ ...p, s: e.len - p.s, off: -p.off })), by = (p, q) => p.s - q.s;
       onEdge.set(e, (v = [f.sort(by), b.sort(by)]));
     }
     return v[slot(dir)];
   }
+  // Never over a solid middle line (QCVN 41:2024 appendix G, 1.2 and 1.3): two of them where there are two lanes each way.
+  // ponytail: by the class and lanes the drawn lines are derived from; a measured street's own painted line is not read here
+  const solid = (e, dir) => lanesOf(e, dir) + lanesOf(e, -dir) >= 4;
   const beside = (a, o, x) => Math.abs(o.off - x) < o.r + a.w / 2 + SIDE;
   /** The way round what stands before a: {off, end (the last thing's far side), to (back in the lane)}, or null. */
   function plan(a, D, first) {
     const e = a.e, home = laneOff(e, a.dir, a.lane), from = Math.min(a.s, first.s - first.r) - a.len / 2;
-    const one = e.oneway ? (lanesOf(e, a.dir) * LANE_W) / 2 : 0, lo = one ? -one : -lanesOf(e, -a.dir) * LANE_W, hi = one || lanesOf(e, a.dir) * LANE_W;
+    const one = e.oneway ? (lanesOf(e, a.dir) * laneW(e)) / 2 : 0, lo = one ? -one : solid(e, a.dir) ? 0 : -lanesOf(e, -a.dir) * laneW(e), hi = one || lanesOf(e, a.dir) * laneW(e);
     const ways = [];
     for (const side of [-1, 1]) {
       let x = home, end = first.s + first.r, ok = true;
@@ -70,7 +74,7 @@ export function createPass({ agents, LAT, CURVE }) {
         if (i === 23) ok = false;
       }
       const to = end + Math.abs(x - home) / SLOPE + a.len;
-      if (ok && x - a.w / 2 >= lo && x + a.w / 2 <= hi && to < e.len - CURVE) ways.push({ off: x, end, to });
+      if (ok && x - a.w / 2 >= lo && x + a.w / 2 <= hi && to < e.len - CURVE && (one || x - a.w / 2 >= 0 || !(e.cls <= 2 && e.len > 40) || (a.s > SOLID && to < e.len - SOLID))) ways.push({ off: x, end, to });
     }
     return ways.sort((p, q) => Math.abs(p.off - home) - Math.abs(q.off - home)).find((w) => free(a, w, home, first)) || null;
   }
@@ -91,7 +95,7 @@ export function createPass({ agents, LAT, CURVE }) {
         continue;
       }
       let s, x; // (an oncoming one, or one about to turn in toward a: in a's frame)
-      if (q.e === a.e) { s = a.e.len - q.s; x = -q.off; } else if (q.next?.e === a.e && q.next.dir === -a.dir) { s = a.e.len + q.e.len - q.s; x = -laneOff(a.e, -a.dir, Math.min(q.lane, lanesOf(a.e, -a.dir) - 1)); } else continue;
+      if (q.e === a.e) { s = a.e.len - q.s; x = -q.off; } else if (q.next?.e === a.e && q.next.dir === -a.dir) { s = a.e.len + q.e.len - q.s; x = -laneOff(a.e, -a.dir, openLane(a.e, -a.dir, q.lane)); } else continue;
       const y = q.dodge && q.e === a.e ? -q.dodge.off : x;
       if (Math.max(x, y) <= lo - m || Math.min(x, y) >= hi + m || s + q.len / 2 < a.s - a.len / 2) continue;
       if (s - q.len / 2 < w.to + 3 + (tired ? q.v * 1.5 + (q.v * q.v) / 4 : q.v * T)) return false;
@@ -101,12 +105,13 @@ export function createPass({ agents, LAT, CURVE }) {
   function begin(obstacles) {
     all = obstacles.filter((o) => o.pass !== undefined);
     onEdge.clear();
+    walls = all.filter((o) => o.wall); caught.clear(); if (walls.length) for (const a of agents) if (inWall(a)) caught.add(a);
     out = agents.filter((a) => a.dodge);
     return all.length > 0 || out.length > 0;
   }
   /** Decide and follow the way round (a.dodge {off, end, to, back}); → the speed a may go meanwhile. */
   function steer(a, dt) {
-    const D = things(a.e, a.dir), home = laneOff(a.e, a.dir, a.lane);
+    const D = before(a), home = laneOff(a.e, a.dir, a.lane);
     if (a.dodge) {
       const w = a.dodge;
       if (a.s - a.len / 2 > w.end + 0.3) { w.off = home; w.back = true; }
@@ -131,16 +136,16 @@ export function createPass({ agents, LAT, CURVE }) {
    *  one uses to go round, the oncoming ones while it is on their side, and the node until it is back in its lane. */
   function lead(a, to) {
     const rem = a.e.len - a.s, w = a.dodge, half = a.len / 2;
-    for (const o of things(a.e, a.dir)) {
+    for (const o of before(a)) {
       if (o.s <= a.s || o.s - a.s > 40 || !(w ? beside(a, o, w.off) && !w.back : beside(a, o, a.off) || beside(a, o, laneOff(a.e, a.dir, a.lane)))) continue;
-      const gp = o.s - o.r - a.s - half, back = gp - ROOM;
-      to(w ? gp : back > (a.v * a.v) / 6 ? back : a.v < 1 ? 0 : gp, 0);
+      const gp = o.s - o.r - a.s - half;
+      to(w ? gp : a.v < 1 && gp < ROOM ? 0 : Math.max(gp - ROOM, Math.min(o.pass ? gp : Math.max(gp, (a.v * a.v) / 16), (a.v * a.v) / 6)), 0); // (ROOM back; nearer only as its brakes need it. One that slides here: hard on the brakes, never stopped dead)
       break;
     }
     const nx = a.next;
     if (nx?.e && rem < 40) {
-      const x = laneOff(nx.e, nx.dir, Math.min(a.lane, lanesOf(nx.e, nx.dir) - 1));
-      for (const o of things(nx.e, nx.dir)) if (beside(a, o, x)) { to(rem + o.s - o.r - half, 0); break; }
+      const x = laneOff(nx.e, nx.dir, openLane(nx.e, nx.dir, a.lane));
+      if (!caught.has(a)) for (const o of things(nx.e, nx.dir)) if (beside(a, o, x)) { to(rem + o.s - o.r - half, 0); break; }
     }
     if (w?.v < 0.05) to(0, 0);
     if (w && Math.abs(a.off - laneOff(a.e, a.dir, a.lane)) > 0.05) to(rem - CURVE, 0);
@@ -148,7 +153,7 @@ export function createPass({ agents, LAT, CURVE }) {
       if (q === a || !q.dodge) continue;
       const here = q.e === a.e && q.dir === -a.dir, m = (q.w + a.w) / 2 + SIDE;
       if (!here && !(nx?.e === q.e && nx.dir === -q.dir && rem < 40)) continue;
-      const x = here ? a.off : laneOff(q.e, -q.dir, Math.min(a.lane, lanesOf(q.e, -q.dir) - 1)), s0 = here ? a.s : -rem;
+      const x = here ? a.off : laneOff(q.e, -q.dir, openLane(q.e, -q.dir, a.lane)), s0 = here ? a.s : -rem;
       const lo = Math.min(-q.off, -q.dodge.off), hi = Math.max(-q.off, -q.dodge.off);
       if (x <= lo - m || x >= hi + m || s0 - half > q.e.len - q.s + q.len / 2) continue;
       const far = q.e.len - q.dodge.to - s0 - half; // (short of the stretch; inside it already: short of the vehicle)
@@ -159,9 +164,11 @@ export function createPass({ agents, LAT, CURVE }) {
       if (gp > -1 && gp < 40 && Math.abs(-q.off - a.off) < (q.w + a.w) / 2 + 0.1) to(gp, 0);
     }
   }
+  const inWall = (b) => walls.some((o) => Math.abs(o.x - b.x) < 12 && Math.abs(o.y - b.y) < 12 && touch(b, o)), before = (a) => { const D = things(a.e, a.dir); return caught.has(a) ? D.filter((o) => !o.wall) : D; };
   /** Would body b touch one of the things (that it did not touch at `at`)? */
   function hit(b, at) {
-    for (const o of all) if (touch(b, o) && !(at && touch(at, o))) return true;
+    const free = at && walls.length && inWall(at);
+    for (const o of all) if (!(free && o.wall) && touch(b, o) && !(at && touch(at, o))) return true;
     return false;
   }
   function touch(b, o) {

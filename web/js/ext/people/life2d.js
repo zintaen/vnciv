@@ -10,6 +10,7 @@ import { mapToLonLat } from "../daynight/sun.js";
 import { hash, workFrame, smooth, fadeCount, pingPong } from "./plan.js";
 import { gaitT } from "../../core/util.js";
 import { exaggeration, figureRep } from "../../core/scale.js";
+import { WILD, houseCells } from "../world/built.js";
 import { LOOK_IDS, lookFor } from "../street/mix.js";
 export { dayOf };
 
@@ -186,16 +187,21 @@ export function createLife2D(H) {
   // per-region household size when the census table is in the plan's env), C_OUT of them outdoors at once
   const C_HOME = 3.5, C_OUT = 0.15, LIVING = /^(person|animal)$/;
   const C_CAP = 700, C_TILES = 6, PLANS_KEPT = 12, C_FOOT = 4, F_PX = 14, TRUE_SIZE = new Set(["building", "structure"]), C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
+  let planning = false; // (one tile's plan at a time: a pan over the region view ran several in one go and dropped frames)
   function planOf(tx, ty, bucket) {
     const key = `${tx}/${ty}/${bucket}`;
     if (plans.has(key)) return plans.get(key);
+    if (planning) return null;
+    planning = true;
     plans.set(key, null);
     while (plans.size > PLANS_KEPT) plans.delete(plans.keys().next().value);
-    CC.K.getTile(9, tx, ty).then((t) => {
+    CC.K.getTile(9, tx, ty).then(async (t) => {
       if (had) { plans.delete(key); return; } // (covered meanwhile)
       if (!t) { plans.set(key, []); return; }
       const s9 = CC.K.side(9), x0 = tx * s9, y0 = ty * s9, M = CC.K.M_PER_UNIT, ms = bucket * 6e5, items = [];
       const P = CC.CL.planTile(t, CC.env, { ms, near: [x0 + s9 / 2, y0 + s9 / 2], radius: s9 * M });
+      await new Promise((ok) => setTimeout(ok)); // (the plan, then its sorting: two tasks)
+      if (had) { plans.delete(key); return; }
       for (const it of P.items) {
         const mx = x0 + it.x / M, my = y0 + it.y / M; // (on a hex the map draws as a city: only kinds that live in a city, core/rules.js habitatOk)
         if (!C_DRAW.test(it.id) || (cityArtAt(w, mx, my) && habitatOk({ id: it.id, cover: CITY_COVER }))) continue;
@@ -205,18 +211,30 @@ export function createLife2D(H) {
       }
       const cell = s9 / t.G, waterAt = (mx, my) => { const i = Math.floor((mx - x0) / cell), j = Math.floor((my - y0) / cell); return i >= 0 && j >= 0 && i < t.G && j < t.G && (t.cls[j * t.G + i] === 0 || t.cls[j * t.G + i] === 1); };
       for (const b of CC.CL.planSea(CC.env, x0 + s9 / 2, y0 + s9 / 2, ms, { waterAt, range: s9 / 2 })) if (waterAt(b.mx, b.my)) items.push([b.model, b.mx, b.my, Math.sin(b.yaw), Math.cos(b.yaw), 1, "vessel"]);
+      // nobody in the woods or on the water but by a house (as w.lived), before the shares below are counted: the plan has
+      // most of a hill town's farmers in the forest (nine in ten at Quy Nhơn), so they go to its tile's fields and house
+      // cells; the herds there are left out
+      const G = t.G, near = houseCells(t.houses, G), at = (v) => Math.min(G - 1, Math.max(0, Math.floor(v / cell))), open = [], living = items.filter((q) => LIVING.test(q[6])).length;
+      t.cls.forEach((c, k) => { if (c === 2 || c === 3 || near[k]) open.push(k); });
+      for (let k = items.length; k--;) {
+        const q = items[k], c = at(q[2] - y0) * G + at(q[1] - x0);
+        if (!LIVING.test(q[6]) || !WILD.has(t.cls[c]) || near[c]) continue;
+        if (q[6] !== "person" || !open.length) { items.splice(k, 1); continue; }
+        const o = open.splice(Math.floor(hash(k, tx * 31 + ty) * open.length), 1)[0]; // (one a cell: a scene, not a swarm)
+        q[1] = x0 + ((o % G) + hash(k, 501)) * cell; q[2] = y0 + (Math.floor(o / G) + hash(k, 502)) * cell;
+      }
       // one thing a spot (2 m): the later of two in one group goes
       const drop = new Set(noStacked(items.map((q) => ({ x: q[1] * M, y: q[2] * M, g: q[6] })), 2).map((v) => v.b));
       const kept = items.filter((_, k) => !drop.has(k)).map((q) => (q.push(CC.CL.hash(Math.round(q[1] * M), Math.round(q[2] * M), 13, 0)), q));
       kept.sort((a, b) => a[7] - b[7]);
       kept.dens = kept.length / Math.min(s9 * s9, Math.PI * ((CC.CL.LIFE_R?.desk ?? CC.CL.LIFE_R) / M) ** 2); // (figures per map unit² over the life disc)
-      // the tile's people and animals outdoors by its residents: its mapped houses × C_HOME, C_OUT of them out (null: a
-      // tile with no house mapped keeps only the footprint rule)
+      // the tile's people and animals outdoors by its residents: its mapped houses × C_HOME, C_OUT of them out (no
+      // house mapped: a hamlet's 100, not a crowd: Hải Hậu had 200 in the fields)
       const nh = t.houses?.x?.length || 0;
-      kept.out = nh ? nh * C_HOME * C_OUT : null;
-      kept.living = kept.filter((q) => LIVING.test(q[6])).length;
+      kept.out = (nh || 100) * C_HOME * C_OUT;
+      kept.living = living; // (the plan's, with those left out: fewer places to stand, fewer people, not the same crowd closer)
       plans.set(key, kept);
-    }).catch(() => plans.set(key, [])); // (asked again at the next bucket, not every frame)
+    }).catch(() => plans.set(key, [])).finally(() => { planning = false; app.requestDraw?.(); }); // (asked again at the next bucket, not every frame)
     return null;
   }
   const loadCC = () => (ccP ||= Promise.all([import("../game/countrylife.js"), import("../game/country.js"), fetch(new URL("assets/game/kit.json", document.baseURI)).then((r) => r.json())])
@@ -245,7 +263,7 @@ export function createLife2D(H) {
     // true the size law draws a figure, to the 0.75 power (core/scale.js figureRep: 1 at true size), so a sparse island's
     // few thousand people read as a few dozen figures, not a crowd on every footprint (loop 2D: Côn Đảo, ~10k residents,
     // 300+ figures in view), while a city stays at one a footprint; a closer zoom only adds (rep falls)
-    const rep = figureRep(k1 * CC.K.M_PER_UNIT), keepL = vis.map((p) => (p.out == null ? 1 : Math.min(1, p.out / rep / Math.max(1, p.living))));
+    const rep = figureRep(k1 * CC.K.M_PER_UNIT), keepL = vis.map((p) => Math.min(1, p.out / rep / Math.max(1, p.living)));
     for (let n = 0; n < C_CAP;) {
       let best = -1;
       for (let i = 0; i < vis.length; i++) { while (at[i] < vis[i].length && !inV(vis[i][at[i]][1], vis[i][at[i]][2])) at[i]++; if (at[i] < vis[i].length && vis[i][at[i]][7] < keep[i] && (best < 0 || vis[i][at[i]][7] < vis[best][at[best]][7])) best = i; }
@@ -395,5 +413,5 @@ export function createLife2D(H) {
   });
   const waitPlan = (key) => new Promise((r) => { const t0 = performance.now(), f = () => (plans.get(key) != null || performance.now() - t0 > 2000 ? r() : setTimeout(f, 30)); f(); });
 
-  return { ensureLife, life, country, street, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs], walkers: walkN }) };
+  return { ensureLife, life, country, street, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs], walkers: walkN, planning }) };
 }

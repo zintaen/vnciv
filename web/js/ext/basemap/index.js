@@ -1,4 +1,4 @@
-// Seamless base map, real boundaries (phase K; Anh, 2026-11-29: no hex look on the 2D map). The land is one blended
+// Seamless base map, real boundaries (phase K; owner, 2026-11-29: no hex look on the 2D map). The land is one blended
 // surface (render/art/base.js, drawn by render/map.js); this module loads the real province outlines (admin_geo.json,
 // pipeline/build/ext_basemap.py) right after the first frame and hands them to the renderer:
 //   w.admin             render/art/admin.js prepareAdmin: borders, colour bands and lens fills on the 34 / 63 outlines

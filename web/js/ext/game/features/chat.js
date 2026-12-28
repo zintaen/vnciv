@@ -12,11 +12,11 @@ const open = (S, pre) => { if (S.chat) S.chat.open(pre); else load(S).then(() =>
 // a new account on the socket (signed in or out): the room again, so the server learns it from the cookie
 const relink = (S) => { if (S.room) { S.room.close(); S.room = null; S.connect(); } };
 const online = () => t("Online");
-addKey({ action: "bubble", default: "/", order: 60, group: online, label: () => t("Chat bubble"), run: (S) => open(S, NEAR_PREFIX) });
-addKey({ action: "chat", default: "enter", order: 62, group: online, label: () => t("Chat"), run: (S) => { if (!document.activeElement?.closest?.("button, a, summary")) open(S); } });
+addKey({ online: true, action: "bubble", default: "/", order: 60, group: online, label: () => t("Chat bubble"), run: (S) => open(S, NEAR_PREFIX) });
+addKey({ online: true, action: "chat", default: "enter", order: 62, group: online, label: () => t("Chat"), run: (S) => { if (!document.activeElement?.closest?.("button, a, summary")) open(S); } });
 
 register("feature", {
-  id: "chat", order: 75,
+  id: "chat", order: 75, online: true,
   open: (S) => { load(S); },
   act: (S, a) => (a === "chat" ? open(S) : undefined),
   back: (S) => (S.chat?.close() ? true : undefined),

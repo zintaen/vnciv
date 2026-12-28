@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hanoi-lang_hcm.glb.gz",
-  "bytes": 26516,
-  "glb_bytes": 103148,
+  "bytes": 20061,
+  "glb_bytes": 78968,
   "assets": [
    "lma_lang_hcm"
   ]
@@ -11,9 +11,9 @@
   "lma_lang_hcm": {
    "pack": "lma-vn-hanoi-lang_hcm",
    "size": [
-    58.13,
+    58.15,
     21.62,
-    187.29
+    187.41
    ],
    "min": [
     -22.004,
@@ -119,14 +119,14 @@
    "pack": "lma-vn-hanoi-lang_hcm",
    "kind": "kit",
    "class": "landmark",
-   "radius": 96.943,
+   "radius": 97.113,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-hanoi-lang_hcm.glb.gz",
      "tris": 1904,
      "verts": 2016,
-     "bytes": 26516,
+     "bytes": 20061,
      "screen": 0.25
     },
     {
@@ -134,7 +134,7 @@
      "file": "lod/lma-vn-hanoi-lang_hcm-l1.glb.gz",
      "tris": 960,
      "verts": 1952,
-     "bytes": 26318,
+     "bytes": 15709,
      "screen": 0.1
     },
     {
@@ -142,7 +142,7 @@
      "file": "lod/lma-vn-hanoi-lang_hcm-l2.glb.gz",
      "tris": 660,
      "verts": 1316,
-     "bytes": 16711,
+     "bytes": 10165,
      "screen": 0.04
     },
     {
@@ -150,7 +150,7 @@
      "file": "lod/lma-vn-hanoi-lang_hcm-l3.glb.gz",
      "tris": 648,
      "verts": 1292,
-     "bytes": 16274,
+     "bytes": 9866,
      "screen": 0
     }
    ]

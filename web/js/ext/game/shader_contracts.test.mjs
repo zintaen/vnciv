@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { BufferAttribute, BufferGeometry, Color, PerspectiveCamera, Scene } from "../../vendor/three/three.module.js";
+import { shapedRoofs } from "./world/shaped.js";
 
 const WEB = new URL("../../../", import.meta.url);
 const readF = (u) => readFileSync(fileURLToPath(u));
@@ -13,7 +14,7 @@ const noop = () => {};
 const ctx2d = () => ({
   fillStyle: "", strokeStyle: "", lineCap: "", lineJoin: "", lineWidth: 1, font: "", textBaseline: "",
   fillRect: noop, beginPath: noop, moveTo: noop, lineTo: noop, closePath: noop, stroke: noop, fill: noop,
-  arc: noop, roundRect: noop, fillText: noop, measureText: () => ({ width: 10 }),
+  arc: noop, roundRect: noop, fillText: noop, createRadialGradient: () => ({ addColorStop: noop }), measureText: () => ({ width: 10 }),
   createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
   putImageData: noop, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
 });
@@ -44,7 +45,7 @@ globalThis.fetch = async (u) => {
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(55, 16 / 9, 0.5, 1000);
-  const w = {
+  const w = { shapes: shapedRoofs(),
     C: {
       id: "hn",
       lmRows: [{ id: 1, name: "Cầu Long Biên", asset: "lma_longbien", x: 0, y: 0 }],
@@ -104,10 +105,9 @@ globalThis.fetch = async (u) => {
     frameF: () => ({ toL: (x, y) => [x, y], toM: (x, y) => [x, y], angle: 0 }),
     half: () => 0,
     ends: () => [],
-    kitHouses: () => () => ({
-      rest: [],
+    kitLife: () => () => ({
       mat: { dispose: noop },
-      groups: [{ geo: plainGeo, list: [[0, 0, 0, 0, 1]] }],
+      groups: [{ geo: plainGeo, list: [[0, 0, 0, 1]], feet: [], cls: "trunk", seat: noop }],
     }),
   });
   det2.update(2, 2, "walk");
@@ -661,12 +661,11 @@ globalThis.fetch = async (u) => {
     assert.equal(asyncCompiled.length, 1, "compileSliced uses renderer.compileAsync when KHR_parallel_shader_compile is present");
   }
 
-  // 8. Night sky pinpoint stars & un-inverted clouds, night water scaling, and distance-faded wireMat
+  // 8. Night sky pinpoint stars, night water scaling, and distance-faded wireMat
   {
     const { skyDome, waterMat, wireMat } = await import("./world/materials.js");
     const sd = skyDome(), sf = sd.material.fragmentShader;
     assert.ok(sf.includes("smoothstep(0.28, 0.04, length(f))"), "skyDome draws soft radial pinpoint stars");
-    assert.ok(sf.includes("deepNight = smoothstep(0.55, 1.0, night)"), "skyDome blends un-inverted deep-night clouds");
     const wm = waterMat(), wf = wm.fragmentShader;
     assert.ok(wf.includes("ng = smoothstep(0.45, 1.0, glow)"), "waterMat damps foam, reflection & glow in deep night");
     const wr = wireMat({ color: "#2a2622" });
@@ -674,11 +673,11 @@ globalThis.fetch = async (u) => {
     assert.equal(wr.depthWrite, false);
     assert.equal(wr.customProgramCacheKey(), "wireFade");
     const sh = {
-      vertexShader: "#include <common>\n#include <project_vertex>",
+      uniforms: {}, vertexShader: "#include <common>\n#include <project_vertex>",
       fragmentShader: "#include <common>\n#include <fog_fragment>",
     };
     wr.onBeforeCompile(sh);
-    assert.ok(sh.vertexShader.includes("varying float vWireD;") && sh.vertexShader.includes("varying float vWireEl;"));
+    assert.ok(sh.vertexShader.includes("vWirePx = 0.022 * abs(projectionMatrix[0][0]) * uWireW") && sh.vertexShader.includes("varying float vWireD;") && sh.vertexShader.includes("varying float vWireEl;"));
     assert.ok(sh.fragmentShader.includes("smoothstep(55.0, 145.0, vWireD)") && sh.fragmentShader.includes("smoothstep(0.24, 0.38, vWireEl)") && !sh.fragmentShader.includes("discard"));
     sd.geometry.dispose(); sd.material.dispose(); wm.dispose(); wr.dispose();
   }
@@ -878,7 +877,7 @@ globalThis.fetch = async (u) => {
     globalThis.document = docMock;
     const lmSys = registered("scene").find((s) => s.id === "landmarks");
     const scLm = new Scene(), camLm = new PerspectiveCamera(55, 16 / 9, 0.5, 1000);
-    const hooks = lmSys.build({
+    const hooks = lmSys.build({ shapes: shapedRoofs(),
       C: { id: "hn", lmRows: [{ id: 2, name: "Cột cờ Hà Nội", asset: "lma_cotco_hn", x: 0, y: 0 }], landmarks: [], statues: [] },
       ground: () => 0, ground0: () => 0, scene: scLm, camera: camLm,
       renderer: { domElement: { clientHeight: 900 }, extensions: { has: () => false } },
@@ -966,7 +965,7 @@ globalThis.fetch = async (u) => {
     assert.ok(shStd.vertexShader.includes("vFolInfo") && shStd.fragmentShader.includes("uBarkAlb") && shStd.fragmentShader.includes("uFolNrm"),
       "windPatch injects foliage normal/ORM + 4-layer bark PBR on Standard twin");
     const shDepth = { uniforms: {}, defines: {}, vertexShader: ShaderLib.depth.vertexShader, fragmentShader: ShaderLib.depth.fragmentShader };
-    plantDepth().onBeforeCompile(shDepth, {});
+    plantDepth(kitMaterial()).onBeforeCompile(shDepth, {});
     assert.ok(!shDepth.fragmentShader.includes("uBarkAlb"), "plantDepth does not bind bark/foliage PBR samplers");
 
     // WebGPU TSL build check with WGSLNodeBuilder (<= 14 fragment inputs, <= 16 vertex inputs)
@@ -1052,7 +1051,7 @@ globalThis.fetch = async (u) => {
         const sh = { shaderID: sid, uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
         roadStd.onBeforeCompile(sh, {});
         assert.ok(sh.uniforms.uWet === RAINU.uWet && sh.uniforms.uRain === RAINU.uRain, `${label} (${sid}): surfaced binds RAINU uniforms`);
-        assert.ok(sh.fragmentShader.includes("sfPud") && sh.fragmentShader.includes("0.68"), `${label} (${sid}): wet road puddle darkening & roughness drop`);
+        assert.ok(sh.fragmentShader.includes("sfPud") && sh.fragmentShader.includes("max(sfDamp * 0.85, sfPud)"), `${label} (${sid}): wet road puddle darkening & roughness drop`);
       }
       checkWgsl(new THREE.Mesh(gBase, nodeOf(roadStd)), `M4B-wet-${label}`);
       roadBase.dispose();
@@ -1277,14 +1276,14 @@ globalThis.fetch = async (u) => {
     await new Promise((r) => setTimeout(r, 40));
     const vfxLant = dnScene.getObjectByName("vfxLanterns");
     assert.ok(vfxLant && vfxLant.count <= 360, `dn vfxLanterns created with capped count (${vfxLant?.count})`);
-    const ccX = 10568.12, ccY = -20458.43;
+    const ccX = 10582.66, ccY = -20359.86; // (Chùa Cầu in Đà Nẵng's frame, true metres)
     const m4 = new THREE.Matrix4(), p3 = new THREE.Vector3();
     let nearChuaCau = 0;
     for (let i = 0; i < vfxLant.count; i++) {
       vfxLant.getMatrixAt(i, m4); p3.setFromMatrixPosition(m4);
       if (Math.hypot(p3.x - ccX, -p3.z - ccY) < 20) nearChuaCau++;
     }
-    assert.ok(nearChuaCau >= 20, `async Chùa Cầu must place >= 20 lanterns within 20 m of frame-projected [10568.1, -20458.4] (got ${nearChuaCau})`);
+    assert.ok(nearChuaCau >= 20, `async Chùa Cầu must place >= 20 lanterns within 20 m of frame-projected [10582.7, -20359.9] (got ${nearChuaCau})`);
     // Simulate player moving off-square to Chùa Cầu before stream terrain pumps, then terrain rising to 5.02 m
     dnHooks.follow?.(ccX, ccY);
     surfH = 5.02;
@@ -1402,4 +1401,28 @@ globalThis.fetch = async (u) => {
   }
 }
 
+// a screen's colour code reaches the 3D light in one way only (core/util.js reflectance; docs/STREET_COLOURS.md): a grey card is 0.2159 on every path, and no file parses codes for itself
+{
+  const { reflectance, screenCode } = await import("../../core/util.js"), { ribbons, polygons, hex3 } = await import("./geom.js"), { col } = await import("./measured/mesh.js"), { readdirSync } = await import("node:fs");
+  const grey = (c) => assert.ok([0, 1, 2].every((i) => Math.abs(c[i] - 0.21586) < 1e-3), `a grey card reads ${[...c].slice(0, 3)}`), road = ribbons([[0, 0, 0, 10, 0]], () => ({ w: 4, c: "#808080", lift: 0 })), park = polygons([[0, 0, 5, 0, 5, 5, 0, 5]], "#808080", 0);
+  for (const c of [reflectance("#808080"), hex3("#808080"), col("#808080"), road.color, park.color, new Color("#808080").toArray()]) grey(c);
+  assert.equal(screenCode(reflectance("#c8407f")), "#c8407f");
+  const own = readdirSync(new URL("./js/ext/", WEB), { recursive: true }).filter((n) => /^(game|twofive|atlas25d)\/.*\.js$/.test(n) && !/test|twofive\/bake\.js/.test(n)).filter((n) => /parseInt\([^;]{0,60}16\)\s*\/\s*255/.test(readFileSync(new URL(`./js/ext/${n}`, WEB), "utf8")));
+  assert.deepEqual(own, [], "these files turn colour codes into light by themselves: use reflectance()"); // (bake.js tints 2D pictures: screen colours in, screen colours out)
+}
+
+// A copy's colour is its leaves': the wood is set back to its own colour once, never divided by the tint (materials.js had taken the red of a
+// winter bàng off its trunk already: divided again by 0.16 of blue, the trunk went light blue).
+{
+  const { ShaderLib } = await import("../../vendor/three/three.module.js"), { windPatch } = await import("./assets.js");
+  const s = { uniforms: {}, defines: {}, vertexShader: "attribute vec4 lodF;\n" + ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader }; windPatch(s);
+  assert.ok(s.vertexShader.includes("if (wind.y < 0.01) vColor.rgb = color.rgb;"), "the wood of a tinted tree keeps its own colour");
+  assert.ok(!/vColor\.rgb\s*\/=/.test(s.vertexShader), "a tint is divided out of a colour that may not carry it");
+}
+
 console.log("shader_contracts ok");
+{ // a list of bytes that grows with the square fits every card (WebGL 2 may end at 2048 a line; 4096 rows hold a square of 8 km), and byteAt's way finds each byte again
+  const { byteTexture } = await import("./world/materials.js"), a = Uint8Array.from({ length: 1250 * 10000 }, (_, i) => (i * 2654435761) >>> 24), { data, width, height } = byteTexture(a).image;
+  assert.ok(width <= 2048 && height <= 4096 && data.length === width * height * 4);
+  for (let i = 0; i < a.length; i += 997) assert.equal(data[(((i >> 2) & 2047) + (i >> 13) * width) * 4 + (i & 3)], a[i]);
+}

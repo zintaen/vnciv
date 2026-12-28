@@ -58,6 +58,7 @@ export const RACE_CP_MAX = 64, RACE_MS_MAX = 3600e3;
 export const SNAP_M = 30, SNAP_GAP_MS = 1500;
 const PVP_MOVE_DMG = [12, 16, 22];
 const VEH_MASS = { bicycle: 85, xichlo: 180, underbone: 170, scooter: 190, bagac: 550, sedan: 1450, suv: 2200, bus: 12000, xuong: 140, boat_motor: 420 };
+const PUSH_MAX = 4000, PUSH_GAP_MS = 40; // a push on a street thing: N·s at most per axis (a car at town speed on a scooter), and how often
 const WORLD_M = 16000; // |x|, |y| bound (metres from a scene's centre, or G5d a region cell's: 12.8 km + a scene's half)
 
 // A display name: 2–20 letters, digits, spaces and . - _ ' (any script); no links, no control characters.
@@ -161,6 +162,11 @@ export function parseClient(raw) {
     case "snap": {
       const x = num(m.x, WORLD_M), y = num(m.y, WORLD_M);
       return x != null && y != null ? { t: "snap", x, y } : null;
+    }
+    case "push": { // a blow that set a thing of the street moving (web/js/ext/game/physics/street.js): where it was hit and how hard
+      const v3 = (a, l) => (Array.isArray(a) && a.length === 3 && (a = a.map((v) => num(v, l))).every((v) => v != null) ? a : null);
+      const kind = typeof m.kind === "string" && /^[a-z_]{1,16}$/.test(m.kind) ? m.kind : null, id = typeof m.id === "string" && /^[\w|@,:.-]{1,40}$/.test(m.id) ? m.id : null, p = v3(m.p, WORLD_M), j = v3(m.j, PUSH_MAX);
+      return kind && id && p && j ? { t: "push", kind, id, p, j } : null;
     }
     case "chat": return typeof m.text === "string" ? { t: "chat", text: m.text, near: m.near === true } : null; // (its text: chat.js cleanChat, with an answer)
     case "age": return m.ok === true ? { t: "age" } : null; // ("I am 13 or older", once per account: chat.js confirmAge)
@@ -301,6 +307,7 @@ export class Room {
     if (m.t === "revive") return this.reviveSync(ws, a, m, now);
     if (m.t === "race") return this.raceSync(ws, a, m, now);
     if (m.t === "snap") return this.snapSync(ws, a, m, now);
+    if (m.t === "push") return this.pushSync(ws, a, m, now);
     let out;
     if (m.t === "pos") {
       const alive = (a.hp ?? 100) > 0;
@@ -554,6 +561,15 @@ export class Room {
       if (!b?.home || a.blocks?.includes(b.ck) || b.blocks?.includes(a.ck)) continue;
       if (near(a, b)) send(s, msg);
     }
+  }
+
+  /** Whoever pushed decides: those near hear of it and do the same to theirs. A few a second, only near the sender. */
+  pushSync(ws, a, m, now) {
+    const far = Math.hypot(m.p[0] - (a.x || 0), m.p[1] - (a.y || 0)) > SNAP_M, soon = now - (a.lastPushAt || 0) < PUSH_GAP_MS;
+    if (!far && !soon) a.lastPushAt = now;
+    ws.serializeAttachment(a); if (far || soon) return;
+    const msg = JSON.stringify({ t: "push", id: a.id, kind: m.kind, thing: m.id, p: m.p, j: m.j });
+    for (const s of this.others(ws)) { const b = s.deserializeAttachment(); if (b?.home && !a.blocks?.includes(b.ck) && !b.blocks?.includes(a.ck) && near(a, b)) send(s, msg); }
   }
 
   snapSync(ws, a, m, now) {

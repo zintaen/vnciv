@@ -20,6 +20,14 @@ export const RUN_MS = 14; // m/s: a city scooter (faster than anyone on foot, li
 export const REACH_M = 300; // slack for the start point (the nearest road to the centre) and the stamp's reach
 export const MARKET_H = [5, 10]; // the morning market (people/plan.js marketLevel ≥ 0.5 from about 5:00 to 9:45)
 export const TRIPS_N = 5, PROVINCES_N = 3;
+/** Can the player get to another scene in this build? The travel window went with the 3D cut; true once there is a way
+ *  again: then every goal is listed again, with whatever progress the save kept. (The Worker still scores the full sets.) */
+export const TRAVEL = false;
+/** The part of Q a player in scene `city` can reach in this build: quests built from it are all possible. */
+export function reach(Q, city, travel = TRAVEL) {
+  if (travel || !Q.scenes[city]) return Q;
+  return { ...Q, legs: [], scenes: { [city]: { ...Q.scenes[city], kind: "centre" } }, festivals: Q.festivals.filter((f) => f.scene === city), stamps: Q.stamps.filter((x) => x[1] === city) };
+}
 
 export const vnDay = (ms) => new Date(ms + VN).toISOString().slice(0, 10);
 export const dayStart = (ms) => Math.floor((ms + VN) / DAY) * DAY - VN;
@@ -82,7 +90,7 @@ export function weekly(Q, ms) {
   const w0 = weekStart(ms), wk = weekKey(ms), r = rng(`w${wk}`), w1 = w0 + WEEK;
   const ids = Object.keys(Q.scenes).sort(), centres = ids.filter((id) => Q.scenes[id].kind === "centre");
   const mk = (kind, extra) => ({ id: `w:${wk}:${kind}${extra.scene ? `:${extra.scene}` : ""}`, set: "weekly", kind, from: w0, to: w1, pts: PTS.weekly, ...extra });
-  const out = [mk("trips", { n: TRIPS_N, src: ["h3_osm_vietnam", "wikipedia_air_routes"] }), mk("provinces", { n: PROVINCES_N, src: ["sapnhap_bando_official"] })];
+  const out = !Q.legs || Q.legs.length ? [mk("trips", { n: TRIPS_N, src: ["h3_osm_vietnam", "wikipedia_air_routes"] }), mk("provinces", { n: PROVINCES_N, src: ["sapnhap_bando_official"] })] : [];
   const days = Array.from({ length: 7 }, (_, i) => vnDay(w0 + i * DAY + 12 * 36e5));
   const fest = Q.festivals.filter((f) => Object.values(solarOf(f, null, null, ms0(days[0]))).some((d) => days.includes(d)));
   if (fest.length) {
@@ -100,6 +108,18 @@ export function weekly(Q, ms) {
 
 /** Both sets for ms. */
 export const questsAt = (Q, ms) => [...daily(Q, ms), ...weekly(Q, ms)];
+/** The page's sets: only what a player in `city` with home province `home` can do in this build. */
+export function questsFor(Q, ms, city, home, travel = TRAVEL) {
+  const R = reach(Q, city, travel), near = travel || !Q.scenes[city] || Q.scenes[city].state === home;
+  return { daily: daily(R, ms), weekly: weekly(R, ms).filter((q) => q.kind !== "home" || near) };
+}
+/** achievements() without what this build has no way to: an achievement already done stays. `landmarks`: how many stand in the scene. */
+export function possible(list, Q, city, landmarks = 0, travel = TRAVEL) {
+  if (travel || !Q.scenes[city]) return list;
+  const R = reach(Q, city, travel), s = R.scenes[city];
+  const can = { landmarks_3: landmarks >= 3, quests_10: true, quests_50: true, streak_7: s.markets > 0 || !!s.harbour || R.stamps.length > 0, festival: R.festivals.length > 0, dusk: !!s.harbour };
+  return list.filter((a) => a.done || can[a.id]);
+}
 
 /** Metres from a scene's centre to a stamp (atlas map units × 200 m). */
 export function stampDist(Q, stamp) {

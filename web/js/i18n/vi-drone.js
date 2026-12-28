@@ -9,7 +9,7 @@ const D = {
   "View: FPV": "Góc nhìn: Thứ nhất (FPV)",
   "Switch drone camera view": "Chuyển góc nhìn drone (FPV / Theo sau)",
   "ALT": "Độ cao",
-  "WASD fly · Space/Shift altitude · Drag look": "WASD bay · Space/Shift độ cao · Kéo chuột xoay góc",
+  "WASD to fly · Space up, Shift down · Drag to look": "WASD để bay · Phím cách lên cao, Shift xuống thấp · Kéo chuột để xoay góc nhìn",
 };
 
 addDict("vi-drone", D);

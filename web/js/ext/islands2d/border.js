@@ -7,7 +7,7 @@
 // line, where the grid gave a hex to the neighbour, the ground of the nearest Vietnamese hex (its colour, grain,
 // texture and trees: terrain.js donor cells). One geometry: the line drawn is the edge of the fill.
 import { blitField, drawGrain, fieldPixels } from "../../render/art/base.js";
-import { drawTerrainGlyphs } from "../../render/art/terrain.js";
+import { drawTerrainGlyphs, builtKey, landCovers } from "../../render/art/terrain.js";
 import { clipLand, linePieces } from "../../render/art/water.js";
 import { FOREIGN } from "../../world.js";
 import { COAST_RPX, FINE_RPX, segIndex } from "./coast.js";
@@ -38,10 +38,11 @@ export function installBorder(app) {
       const x0 = L.ring[2 * k], y0 = L.ring[2 * k + 1], x1 = L.ring[2 * k + 2], y1 = L.ring[2 * k + 3], m = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (R / 2)));
       for (let t = 0; t <= m; t++) { const c = grid.cellAt(x0 + ((x1 - x0) * t) / m, y0 + ((y1 - y0) * t) / m); if (c >= 0) near[c] = band[c] = 1; }
     }
-    const grow = (A, steps) => { for (let r = 0; r < steps; r++) { const add = []; for (let c = 0; c < n; c++) if (A[c]) for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0 && !A[j]) add.push(j); } for (const j of add) A[j] = 1; } };
+    const grow = (A, steps, ok = () => true) => { for (let r = 0; r < steps; r++) { const add = []; for (let c = 0; c < n; c++) if (A[c]) for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0 && !A[j] && ok(j)) add.push(j); } for (const j of add) A[j] = 1; } };
     // (the grid's Natural Earth border can lie hexes off the line: every hex within REACH of it whose middle is on the
-    // other side of the line than its owner says joins the band too)
-    grow(near, REACH);
+    // other side of the line than its owner says joins the band too; by land only: over the sea it took in the north of
+    // Phú Quốc, an island beyond the ring, and a grey sheet of the neighbour's ground lay on its woods)
+    grow(near, REACH, (c) => !water[c]);
     for (let c = 0; c < n; c++) { if (!near[c] || band[c]) continue; const sd = side(grid.cx(c), grid.cy(c)); if (sd != null && sd !== (owner[c] !== FOREIGN)) band[c] = 1; }
     grow(band, BAND_HEXES - 1);
     for (let c = 0; c < n; c++) if (band[c] && (water[c] || w.coastCells?.[c])) band[c] = 0;
@@ -168,7 +169,7 @@ export function installBorder(app) {
     id: "border2d", z: 47, // (over the season's flood tint, living-flood z 46, and the plants of z 45: the land beyond the line is the neighbour's)
     minRpx: COAST_RPX,
     visible: () => { want(COAST_RPX); return !!F; },
-    sig: () => `b${w.borderV || 0}`,
+    sig: () => `b${w.borderV || 0}|${builtKey()}`,
     draw(ctx, vp, _w, o) {
       want(o.Rpx);
       if (!F || o.lens) return;
@@ -200,12 +201,14 @@ export function installBorder(app) {
       }
       if (!cells.length) return;
       // 2. inside the line, the neighbour's hexes: the nearest Vietnamese hex's ground, grain, texture and trees
-      ctx.save(); ctx.clip(S.bandPath); ctx.clip(F.vn);
+      // (on land only, as 1.: the true land cover has the tidal flats and mangrove too, and lay green over Móng Cái's bay)
+      ctx.save(); ctx.clip(S.bandPath); ctx.clip(F.vn); clipLand(ctx, w);
       for (const [col, P] of inn) { ctx.fillStyle = col; ctx.fill(P); }
       drawGrain(ctx, vp, vp.x0, vp.y0, vp.x1, vp.y1);
       ctx.restore(); o.world();
-      ctx.save(); ctx.clip(S.bandPath); ctx.clip(F.vn);
-      drawTerrainGlyphs(ctx, cells, w, { Rpx: o.Rpx, s: vp.s, bridges: true, donor: S.vnDonor });
+      ctx.save(); ctx.clip(S.bandPath); ctx.clip(F.vn); clipLand(ctx, w);
+      if (landCovers(vp, o.Rpx)) w.landCover(ctx, vp, o); // (the true land cover up to the line, as elsewhere)
+      else drawTerrainGlyphs(ctx, cells, w, { Rpx: o.Rpx, s: vp.s, bridges: true, donor: S.vnDonor });
       ctx.restore(); o.world();
     },
   });

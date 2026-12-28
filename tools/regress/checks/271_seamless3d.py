@@ -40,7 +40,7 @@ _ZEBRAS = ("(async () => { " + _H +
            " return out; })()")
 
 # The seam: up to 12 scene road ends (classes 0–4) on the square's edge, 4 m in and out along the road: the square's
-# carriageway half width (its space) and the tile's (detail piece), and the surface 1.5 m either side.
+# carriageway half width (its space) and the tile's (detail piece), and the step of the surface at the edge.
 _SEAM = ("(async () => { " + _H +
          " const ends = []; for (const r of G.C.roads) for (const i of [1, r.length - 2]) if (r[0] <= 4 && Math.max(Math.abs(r[i]), Math.abs(r[i + 1])) >= h - 0.5) {"
          "  const j = i === 1 ? 3 : r.length - 4, dx = r[i] - r[j], dy = r[i + 1] - r[j + 1], L = Math.hypot(dx, dy); if (L > 1) ends.push({ x: r[i], y: r[i + 1], ux: dx / L, uy: dy / L }); }"
@@ -49,7 +49,7 @@ _SEAM = ("(async () => { " + _H +
          "  put(e.x + 30 * e.ux, e.y + 30 * e.uy, 0);"
          "  if (!(await until(() => S.detail && S.detail.piece(e.x + 4 * e.ux, e.y + 4 * e.uy), 45000))) continue;"
          "  const a = W.space.road.nearest(e.x - 4 * e.ux, e.y - 4 * e.uy, 8), b = S.detail.piece(e.x + 4 * e.ux, e.y + 4 * e.uy); if (!a || a.d > a.hw) continue;"
-         "  out.ends++; const dw = Math.abs(a.hw - b.hw), dz = Math.abs(W.surface(e.x + 1.5 * e.ux, e.y + 1.5 * e.uy) - W.surface(e.x - 1.5 * e.ux, e.y - 1.5 * e.uy));"
+         "  out.ends++; const dw = Math.abs(a.hw - b.hw), at = (t) => W.surface(e.x + t * e.ux, e.y + t * e.uy), g = (t) => (at(t * 6) - at(t)) / 1.25, dz = Math.max(Math.abs(at(0.25) - g(0.25) * 0.25 - at(-0.25) + g(-0.25) * 0.25), Math.abs(g(0.25)) > 0.21 ? Math.abs(at(1.5) - at(-1.5)) : 0); /* (the step at the edge: each side carried on to it at its own gradient, for a street that climbs 7 % is no step; steeper than the builder's 1 in 5 it is a wall) */"
          "  if (dw > 0.3) out.width.push([Math.round(e.x), Math.round(e.y), +a.hw.toFixed(2), +b.hw.toFixed(2)]); if (dz > 0.1) out.height.push([Math.round(e.x), Math.round(e.y), +dz.toFixed(2)]); }"
          " await until(() => S.detail.stats.drawn > 0 && S.detail.stats.tex === S.detail.stats.drawn, 20000); /* (drawn > 0: a tile born in a yield is counted at the next update) */ out.tiles = S.detail.stats.drawn; out.tex = S.detail.stats.tex; return out; })()")
 

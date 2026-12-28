@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  GETUP_MS, createVitals, applyDamage, stepVitals, reviveAtHospital, createRagdollBody, stepRagdollSlide,
+  GETUP_MS, createVitals, applyDamage, stepVitals, reviveAtHospital, createRagdollBody, stepRagdollSlide, peace,
 } from "./combat.js";
 
 test("GETUP_MS is ~1150ms and knockdown holds while ragdoll slides plus >= 900ms dizzy rest", () => {
@@ -73,4 +73,15 @@ test("vitals.hatOff initializes hatOffMs, clears cleanly after getup -> ok, on t
   assert.equal(v.state, "ok");
   assert.equal(v.hatOff, false);
   assert.equal(v.hatOffMs, 0);
+});
+
+test("while the superhero is about nobody loses health: a blast, a fall, a blow; they go down all the same", () => {
+  peace.on = true;
+  for (const hit of [{ dmg: 200, fromBlast: true, forceKnockdown: true }, { dmg: 70, fromFall: true, forceKnockdown: true }, { dmg: 85, dv: 8 }]) {
+    const v = createVitals(); applyDamage(v, hit, 0); assert.deepEqual([v.hp, v.state], [100, "knockdown"]);
+  }
+  peace.on = false;
+  for (const [hit, left] of [[{ dmg: 40, fromBlast: true }, 60], [{ dmg: 14, fromFall: true }, 86], [{ dmg: 20, dv: 8 }, 80]]) { // (without him all of it hurts as before)
+    const v = createVitals(); applyDamage(v, hit, 0); assert.equal(v.hp, left);
+  }
 });

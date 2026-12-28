@@ -33,3 +33,4 @@ docs/agents/BACKLOG.md merge=union
 # Regress check files: PRs append whole check dicts at the end of a CHECKS list, so concurrent additions merge as a
 # union (a broken union fails the syntax/name checks in CI)
 tools/regress/checks/*.py merge=union
+data/entity-history.jsonl merge=union

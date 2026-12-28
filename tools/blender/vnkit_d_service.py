@@ -102,8 +102,8 @@ def _sv_leaf(A, x, z, w, h, ry, cross=False, bar="#d3d8da"):
     for k in range(1, int(w / 0.12)):
         A.add(box(0.016, h * 0.62, 0.016), bar, m @ M(k * 0.12, h * 0.69, 0))
     if cross:
-        A.add(box(0.40, 0.13, 0.03), "#d42a2a", m @ M(w / 2, h * 0.66, 0.02))
-        A.add(box(0.13, 0.40, 0.034), "#d42a2a", m @ M(w / 2, h * 0.66, 0.02))
+        A.add(box(0.40, 0.13, 0.03), "#1f8a4c", m @ M(w / 2, h * 0.66, 0.02))
+        A.add(box(0.13, 0.40, 0.034), "#1f8a4c", m @ M(w / 2, h * 0.66, 0.02))
 
 
 def _sv_tube(A, x, y, z, w=1.2, ry=0.0):
@@ -171,7 +171,7 @@ def _sv_bowl(A, x, y, z, full=True):
 
 # --- Trạm y tế --------------------------------------------------------------------------------------------------------
 @asset("svc_clinic", SV, wear=0.10, note="trạm y tế phường: a two-storey health station 12.4 x 8 m, mint-green walls, two hipped wings of red tile either side of a "
-       "glazed upper gallery, a round pediment with the red cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a "
+       "glazed upper gallery, a round pediment with a green cross, a walkable reception with an examination bay, a brick yard, a railing and a gate under a "
        "blank name board, a bay for the ambulance; origin at the front door, the street toward +z")
 def svc_clinic(A):
     F1, F2, Z0, ZF = 3.45, 3.35, -6.6, 1.4  # storeys, back wall, the wings' front
@@ -227,8 +227,8 @@ def svc_clinic(A):
     arc = [(-1.05, 0.0)] + [(-1.05 * cos(pi * k / n), 0.35 + 1.05 * sin(pi * k / n)) for k in range(n + 1)] + [(1.05, 0.0)]
     A.add(loft([[(x, top + 0.30 + y, 0.95) for x, y in arc], [(x, top + 0.30 + y, 1.15) for x, y in arc]]), TRIMW, rough=0.8)
     A.add(loft([[(x * 0.86, top + 0.36 + y * 0.9, 1.15) for x, y in arc], [(x * 0.86, top + 0.36 + y * 0.9, 1.17) for x, y in arc]]), MINT, rough=0.8)
-    A.add(box(0.72, 0.22, 0.06), "#c9222a", M(0, top + 1.00, 1.20), rough=0.35)
-    A.add(box(0.22, 0.72, 0.062), "#c9222a", M(0, top + 1.00, 1.20), rough=0.35)
+    A.add(box(0.72, 0.22, 0.06), "#1f8a4c", M(0, top + 1.00, 1.20), rough=0.35)
+    A.add(box(0.22, 0.72, 0.062), "#1f8a4c", M(0, top + 1.00, 1.20), rough=0.35)
     # rainwater pipes, outdoor units
     for x in (-3.12, 3.12):
         A.add(cyl(0.045, 0.045, top, 8), "#d9dedb", M(x, top / 2 + 0.03, ZF + 0.14))
@@ -754,11 +754,11 @@ def _sv_dummy(A, x, z, col, kind="jacket", ry=0.0, trim=None, base=0.05):
     else:
         for sz in (-1, 1):  # the front and back panels, a little apart at the sides
             A.add(loft([[(-0.17, 0.88, sz * 0.06), (0.17, 0.88, sz * 0.06), (0.17, 0.88, sz * 0.064), (-0.17, 0.88, sz * 0.064)], [(-0.17, 0.80, sz * 0.112), (0.17, 0.80, sz * 0.112), (0.17, 0.80, sz * 0.12), (-0.17, 0.80, sz * 0.12)],
-                        [(-0.185, 0.45, sz * 0.15), (0.185, 0.45, sz * 0.145), (0.185, 0.45, sz * 0.152), (-0.185, 0.45, sz * 0.157)], [(-0.20, 0.13, sz * 0.19), (0.20, 0.13, sz * 0.18), (0.20, 0.13, sz * 0.186), (-0.20, 0.13, sz * 0.196)]]), col, m, rough=0.55)
+                        [(-0.18, 0.45, sz * 0.118), (0.18, 0.45, sz * 0.114), (0.18, 0.45, sz * 0.122), (-0.18, 0.45, sz * 0.126)], [(-0.19, 0.13, sz * 0.124), (0.19, 0.13, sz * 0.118), (0.19, 0.13, sz * 0.124), (-0.19, 0.13, sz * 0.130)]]), col, m, rough=0.55)
         for sx in (-1, 1):
             A.add(loft([_sv_ring(0.10, 0.095, 0.82), _sv_ring(0.10, 0.085, 0.45), _sv_ring(0.125, 0.10, 0.05)]), "#f2efe6", m @ M(sx * 0.085, 0, 0), rough=0.7)
         for k in range(5):  # blossom embroidered down the front panel
-            A.add(cyl(0.012 - 0.002 * (k % 2), 0.012, 0.004, 6), trim or "#f2d27a", m @ M(0.05 * sin(k * 1.9), 0.74 - k * 0.115, 0.128 + 0.012 * k, pi / 2 - 0.1, 0, 0))
+            A.add(cyl(0.012 - 0.002 * (k % 2), 0.012, 0.004, 6), trim or "#f2d27a", m @ M(0.05 * sin(k * 1.9), 0.74 - k * 0.115, 0.1225 + k * 0.0013, pi / 2, 0, 0))
 
 
 def _sv_hung(A, x, y, z, col, L=0.75, w=0.42, turn=0.0):

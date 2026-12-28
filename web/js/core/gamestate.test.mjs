@@ -115,4 +115,22 @@ assert.deepEqual(GS.migrate(JSON.parse(JSON.stringify(GS.load(seeded())))), GS.l
   const full = GS.store({ getItem: () => null, setItem() { throw new Error("full"); } });
   assert.ok(full.dispatch({ t: "quest", id: "x" }, now)); assert.ok(full.get().done.x, "kept in memory");
 }
+// two tabs: a change goes onto what the other wrote, never over it; a spot is only kept in the scene it was measured in
+{
+  const st = mem(), a = GS.store(st), b = GS.store(st);
+  a.dispatch({ t: "city", id: "hcm" }, now); a.dispatch({ t: "stamp", k: "ps:x" }, now); a.dispatch({ t: "vnd", delta: 7000 }, now);
+  b.dispatch({ t: "quest", id: "q" }, now + 1);
+  const s = GS.store(st).get(); assert.ok(s.stamps["ps:x"] && s.done.q); assert.equal(s.vnd, GS.DEFAULT_VND + 7000);
+  b.dispatch({ t: "city", id: "hn" }, now); assert.ok(!a.dispatch({ t: "pos", city: "hcm", x: 1, y: 2, yaw: 0 }, now), "another scene's metres");
+  assert.ok(b.dispatch({ t: "pos", city: "hn", x: 4e5, y: -1.1e6, yaw: 0 }, now)); assert.equal(GS.store(st).get().pos.x, 4e5, "a place far across the country");
+  const old = { ...GS.empty(), vnd: 1 }; st.setItem(GS.KEY, JSON.stringify(old)); // (an older page writes the state it read long ago)
+  a.dispatch({ t: "stamp", k: "ps:y" }, now); assert.deepEqual(Object.keys(GS.store(st).get().stamps).sort(), ["ps:x", "ps:y"]);
+}
+// the storage fills up while playing: what comes after is kept in memory, and written once there is room again
+{
+  const st = mem(), set = st.setItem, gs = GS.store(st); gs.dispatch({ t: "stamp", k: "a" }, now);
+  st.setItem = () => { throw new Error("full"); }; gs.dispatch({ t: "stamp", k: "b" }, now); gs.dispatch({ t: "vnd", delta: 5 }, now);
+  st.setItem = set; gs.dispatch({ t: "stamp", k: "c" }, now);
+  const s = GS.store(st).get(); assert.deepEqual(Object.keys(s.stamps), ["a", "b", "c"]); assert.equal(s.vnd, GS.DEFAULT_VND + 5);
+}
 console.log("gamestate ok");

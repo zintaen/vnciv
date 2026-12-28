@@ -2,7 +2,8 @@
 // calibrate.js) on the drawn expressways and national roads (geom.js roadDrawn, improvements.js roadGround), in
 // platoons, by the hour (flows/model.js roadLevel); boats on the bigger rivers. Drawn by the 2.5D layer (atlas.js).
 import { t, lang } from "../../i18n.js";
-import { chainRoads, polyline, P, hash2, moverAt, mouthPx, riverFrac, ramp, roadDrawn } from "./geom.js";
+import { esc } from "../../format.js";
+import { loadRoads, roadLines, polyline, P, hash2, moverAt, mouthPx, riverFrac, ramp, roadDrawn } from "./geom.js";
 import { vnHour, roadLevel } from "../flows/model.js";
 import { eraOf } from "../people/plan.js";
 import { setMix } from "./mix.js";
@@ -16,7 +17,7 @@ import { symbolPxPerM } from "../../core/scale.js";
 const MAX = 600; // sprites drawn at most per frame
 const BIKE_RPX = 20, BOAT_RPX = 24; // hex radius (css px) from which they show; density rises up to FULL_RPX
 const FULL_RPX = 60;
-const ROAD_GAP = 2, BOAT_GAP = 2.5; // hex radii of road loop between platoons (mean) / of river per boat at full density
+const ROAD_GAP = 1.5, BOAT_GAP = 2.5; // hex radii of road loop between platoons (mean) / of river per boat at full density
 const BIKE_SPEED = 0.45, BOAT_SPEED = 0.1; // hex radii per second (illustrative); expressways ×EXP_SPEED
 const EXP_SPEED = 1.6;
 const BOAT_RANK = 6; // rivers of rank ≤ this (1 = biggest) carry boats
@@ -94,7 +95,7 @@ export function install(app) {
   function build(infra, vm) {
     ground = roadGround(w, infra?.bridges);
     const seats = (app.data.cities || []).filter((c) => c.x != null), ports = infra?.ports || [];
-    const roads = [0, 1].map((cls) => chainRoads(grid, infra?.roads || [], cls, infra?.bridges).filter((pl) => pl.len > 0));
+    const roads = [0, 1].map((cls) => roadLines(infra, cls));
     const elev = w.raw.elev, water = w.water;
     const height = (x, y) => { const c = grid.cellAt(x, y); return c < 0 || !elev ? null : water?.[c] ? -1e4 : elev[c]; };
     const rivers = (w.raw.rivers || []).filter((r) => r.rank <= BOAT_RANK && r.pts?.length >= 4).map((r) => {
@@ -109,7 +110,7 @@ export function install(app) {
     if (model || loading) return;
     loading = true;
     const opt = (nm) => app.loadData(nm).catch(() => null);
-    Promise.all([app.loadData("infrastructure"), opt("diversity"), opt("vehmix"), import("../../core/entities.js"), import("../../core/life.js"), import("./calibrate.js")]).then(async ([infra, div, vm, ent, lf, cal]) => {
+    Promise.all([loadRoads(app), opt("diversity"), opt("vehmix"), import("../../core/entities.js"), import("../../core/life.js"), import("./calibrate.js")]).then(async ([infra, div, vm, ent, lf, cal]) => {
       setMix(div?.mix); E = ent; life = lf; calibrate = cal.calibrate;
       await ent.loadDomain("vehicle", { base: new URL("data/catalog/", document.baseURI).href });
       build(infra, vm);
@@ -324,7 +325,7 @@ export function install(app) {
       }
       return best < 0 ? null : { boat: boat[best], a: arch[best] };
     },
-    tooltip: (o) => `<b>${labelOf(o)}</b><br><span class="muted">${t(NOTE)}</span>`,
+    tooltip: (o) => `<b>${esc(labelOf(o))}</b><br><span class="muted">${esc(t(NOTE))}</span>`,
   });
 
   app.street = {

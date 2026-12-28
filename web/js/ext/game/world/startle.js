@@ -10,6 +10,8 @@ export const SHY = {
   dog: { near: 1.3, clear: 1.3, v: 5.5, a: 14, far: 3.5, back: 1.1 },
   chicken: { near: 1.8, clear: 1.5, v: 3.6, a: 14, far: 3, back: 0.6, flap: true },
   duck: { near: 3, clear: 2, v: 1.6, a: 3, far: 5, back: 0.4, swim: true },
+  person: { near: 0, clear: 1.1, v: 3.4, a: 12, far: 2.2, back: 1.2 }, // (who stands or walks where a vehicle or a falling motorbike comes: physics/street.js)
+  buffalo: { near: 0, clear: -99, v: 4.5, a: 5, far: 12, back: 1.1 }, // (nothing scares it; a blow makes it run: world/beast.js)
   egret: { near: 7, clear: 6, v: 8, a: 6, far: 15, back: 8, fly: true },
 };
 const AHEAD = 1.4; // s: a vehicle that will be on it within this is seen coming
@@ -26,9 +28,9 @@ export function threatOf(S, x, y, T) {
   }
   return null;
 }
-/** One step of animal o (o.st kept on it) whose stroll has it at base [x, y, heading, speed]; T the threats; free(x, y): it may
- *  stand there; wet(x, y). → base itself while calm, else its own [x, y, heading, speed, height above ground, flap 0..1]. */
-export function react(o, slot, base, T, dt, free, wet = () => false) {
+/** One step of animal o (o.st kept on it; o.stay: its place is upset, it keeps off for now) whose stroll has it at base [x, y, heading, speed]; T the threats; free(x, y): it may
+ *  stand there; wall(x, y, z): a building is there at height z (a bird rises before it); wet(x, y). → base itself while calm, else its own [x, y, heading, speed, height above ground, flap 0..1]. */
+export function react(o, slot, base, T, dt, free, wet = () => false, wall = () => false) {
   const S = SHY[slot]; if (!S) return base;
   let q = o.st; const x = base[0] + (q ? q.x : 0), y = base[1] + (q ? q.y : 0), t = q && q.z > 1.5 ? null : threatOf(S, x, y, T);
   if (!q && !t) return base;
@@ -54,7 +56,8 @@ export function react(o, slot, base, T, dt, free, wet = () => false) {
     const top = q.mode === "home" ? Math.min(9, home * 0.45 - 0.3) : 9; up = Math.max(-2.2, Math.min(2.8, (top - q.z) * 1.2));
   } else {
     if (q.mode === "go" && home > 0 && q.t > 0.3 + S.far / S.v) { q.mode = "wait"; q.t = 0; }
-    if (q.mode === "wait") { v = 0; if (q.t > 2.5 + (o.ph || 0) * 0.4) { q.mode = "home"; q.t = 0; } }
+    if (q.mode === "home" && o.stay && home > 0.6) { q.mode = "wait"; q.t = 0; }
+    if (q.mode === "wait") { v = 0; if (q.t > 2.5 + (o.ph || 0) * 0.4 && !(o.stay && q.t < 30)) { q.mode = "home"; q.t = 0; } }
     if (q.mode === "home") {
       want = Math.atan2(-q.y, -q.x); v = Math.min(S.back, home * 2 + 0.05);
       if (!ok(want, Math.min(0.5, home))) { v = 0; if (q.t > 6) { o.x += q.x; o.y += q.y; q.x = q.y = 0; if (o.off !== undefined) o.st = null; } } // (its way back is shut: it settles where it is)
@@ -65,7 +68,7 @@ export function react(o, slot, base, T, dt, free, wet = () => false) {
   q.v += Math.max(-S.a * dt, Math.min(S.a * dt, v - q.v));
   const step = q.v * dt, dir = S.fly ? q.h : want; // (on the ground it goes the way it means to, its body turning after)
   if (q.mode === "home" && home <= step + (S.fly ? 0.35 : 0.12) && q.z < 0.1) { o.st = null; o.hs = q.h; return base; }
-  if (S.fly || v || q.v > 0.05) { const nx = q.x + Math.cos(dir) * step, ny = q.y + Math.sin(dir) * step; if (S.fly || q.mode === "home" || S.swim === wet(base[0] + nx, base[1] + ny) || (!S.swim && !wet(base[0] + nx, base[1] + ny))) { q.x = nx; q.y = ny; } }
+  if (S.fly || v || q.v > 0.05) { const nx = q.x + Math.cos(dir) * step, ny = q.y + Math.sin(dir) * step; if (S.fly ? !wall(base[0] + nx + Math.cos(dir) * 1.5, base[1] + ny + Math.sin(dir) * 1.5, q.z) || !(up = 2.8) : q.mode === "home" || (!S.swim && !free(base[0] + nx, base[1] + ny) && free(x, y)) ? q.mode === "home" : S.swim === wet(base[0] + nx, base[1] + ny) || (!S.swim && !wet(base[0] + nx, base[1] + ny))) { q.x = nx; q.y = ny; } }
   q.z = Math.max(0, q.z + up * dt);
   const run = q.mode === "go", hop = S.fly ? q.z : run ? Math.abs(Math.sin(q.t * 13)) * (S.flap ? 0.16 : S.swim ? 0 : 0.07) : 0;
   return [base[0] + q.x, base[1] + q.y, q.h, q.v, hop, S.fly ? (q.z > 0.02 || run ? (up < -0.5 ? 0.45 : 1) : 0) : S.flap && run ? 1 : 0];
@@ -76,4 +79,8 @@ export function wingGeo() {
   const g = new BufferGeometry(), P = [0, 0, 0.42, 0.45, 0.03, 0.5, 1, 0, 0.1, 0, 0, -0.45, 0.5, 0.03, -0.38, 0.95, 0, -0.12], I = [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4];
   g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); g.computeVertexNormals();
   g.setIndex([...I, ...I.toReversed()]); return g; // (both faces with the upper one's normal: thin feathers let the sky's light through, the underside is no brown of the ground)
+}
+/** A long body at `was` [x, y, heading] wants to be at `to`: as much of it as takes it no deeper into anybody (deep(x, y, h), m): all, the step without the turn, the turn without the step, or nothing. */
+export function keepClear(was, to, deep) {
+  const d = deep(...was.slice(0, 3)) + 1e-3; return [to, [to[0], to[1], was[2]], [was[0], was[1], to[2]]].find((q) => deep(...q) <= d) || was.slice(0, 3);
 }

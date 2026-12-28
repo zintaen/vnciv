@@ -55,20 +55,17 @@ const now = 1_764_558_000_000;
   const vh = createVehicleHealth("scooter", 100);
   vh.hp = 12;
   vh.stage = DMG_STAGE.FIRE;
-  vh.brokenLightL = true;
-  vh.steerBias = 0.15;
+  vh.dents = { parts: { wheel_f: 2 }, flat: { f: true } };
   vh.burnTimer = 2.1;
-  const car = { paint: "#111111", st: { health: vh, dyn: { steerBias: 0.15, stalledUntil: 9999 } } };
+  const car = { paint: "#111111", st: { health: vh, dyn: { stalledUntil: 9999 } } };
 
   const rep = E.repairVehicle(gs, car, now);
   assert.equal(rep.ok, true);
   assert.equal(rep.spent, 30000);
   assert.equal(vh.hp, 100);
   assert.equal(vh.stage, DMG_STAGE.OK);
-  assert.equal(vh.brokenLightL, false);
-  assert.equal(vh.steerBias, 0);
+  assert.equal(vh.dents, null);
   assert.equal(vh.burnTimer, 0);
-  assert.equal(car.st.dyn.steerBias, 0);
   assert.equal(car.st.dyn.stalledUntil, 0);
 
   const paint = E.repaintVehicle(gs, car, "#c0392b", now);
@@ -95,27 +92,10 @@ const now = 1_764_558_000_000;
   assert.equal(E.walletOf(gs.get()), 90000);
 }
 
-// 5. Police fine (1st-star warning vs 15,000 VNĐ/star fine)
-{
-  const gs = GS.store(mem());
-  const w1 = { stars: 1, heat: 30, evadeMsLeft: 18000, arrestHoldS: 0.5, evading: false };
-  const warnRes = E.payPoliceFine(gs, w1, { useWarning: true, freeWarningUsed: false }, now);
-  assert.equal(warnRes.ok, true);
-  assert.equal(warnRes.warned, true);
-  assert.equal(warnRes.paid, 0);
-  assert.equal(w1.stars, 0);
-  assert.equal(w1.heat, 0);
-
-  const w3 = { stars: 3, heat: 150, evadeMsLeft: 42000, arrestHoldS: 0, evading: false };
-  const fineInfo = E.computePoliceFine(3, { freeWarningUsed: true });
-  assert.equal(fineInfo.amount, 45000);
-  assert.equal(fineInfo.canWarn, false);
-  const fineRes = E.payPoliceFine(gs, w3, { useWarning: true, freeWarningUsed: true }, now);
-  assert.equal(fineRes.ok, true);
-  assert.equal(fineRes.warned, false);
-  assert.equal(fineRes.paid, 45000);
-  assert.equal(w3.stars, 0);
-  assert.equal(E.walletOf(gs.get()), 5000);
+{ // the three shops open and show the wallet
+  const gs = GS.store(mem()), html = [], S = { gs, save: gs.get(), dialog: (h) => { html.push(h); return { querySelectorAll: () => [], querySelector: () => null }; } };
+  E.openFoodShopDialog(S, { vitals: { hp: 100 } }); E.openRepairShopDialog(S, { car: { health: createVehicleHealth() } }); E.openTailorShopDialog(S);
+  assert.equal(html.length, 3); for (const h of html) assert.match(h, /gm-muted.*<b>/);
 }
 
 console.log("economy ok");

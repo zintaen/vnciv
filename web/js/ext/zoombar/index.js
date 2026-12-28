@@ -26,8 +26,8 @@ export function install(app) {
   let sig = "";
   function show() {
     const s = cam.scale, i = tierOf(s), b = scaleBar(s, 72);
-    const canOut = stepScale(cam, -1) != null, canIn = stepScale(cam, 1) != null;
-    const k = `${i}|${b.label}|${Math.round(b.px)}|${canOut}|${canIn}`;
+    const canOut = stepScale(cam, -1) != null, last = stepScale(cam, 1) == null, canIn = !last || !!app.seam;
+    const k = `${i}|${b.label}|${Math.round(b.px)}|${canOut}|${canIn}|${last}`;
     if (k === sig) return;
     sig = k;
     tierEl.textContent = name(i);
@@ -36,7 +36,7 @@ export function install(app) {
     lenEl.textContent = b.label;
     out.disabled = !canOut; inn.disabled = !canIn;
     const tip = (d, j) => (j < 0 || j >= TIERS.length ? "" : `${vi ? (d < 0 ? "Thu nhỏ về" : "Phóng to tới") : d < 0 ? "Zoom out to" : "Zoom in to"} ${name(j)} (${d < 0 ? "−" : "+"})`);
-    out.title = tip(-1, i - 1) || (vi ? "Thu nhỏ" : "Zoom out"); inn.title = tip(1, i + 1) || (vi ? "Phóng to" : "Zoom in");
+    out.title = tip(-1, i - 1) || (vi ? "Thu nhỏ" : "Zoom out"); inn.title = (last && canIn ? (vi ? "Xuống phố (+)" : "Down to the street (+)") : tip(1, i + 1)) || (vi ? "Phóng to" : "Zoom in");
     out.setAttribute("aria-label", out.title); inn.setAttribute("aria-label", inn.title);
   }
   // over the minimap or the bottom row; while a floating box (layout.js FLOATING, docks, sheets) covers it, the first free

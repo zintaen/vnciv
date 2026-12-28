@@ -16,7 +16,7 @@ export default {
   "(optional)": "(không bắt buộc)",
   "Email": "Email",
   "Message": "Lời nhắn",
-  "Your email is only used by CyberSkill to reply to this enquiry.": "Email của bạn chỉ dùng để CyberSkill phản hồi yêu cầu này.",
+  "CyberSkill uses what you send only to answer you. It is kept, with your browser's type and a one-way hash of your IP address, for 12 months; the copy in our mailbox, until you ask us to delete it (About this map, Privacy).": "CyberSkill chỉ dùng những gì bạn gửi để trả lời bạn. Lời nhắn được lưu kèm loại trình duyệt và mã băm một chiều của địa chỉ IP trong 12 tháng rồi tự xoá; bản sao trong hộp thư của chúng tôi được giữ cho tới khi bạn yêu cầu xoá (xem Về bản đồ này, mục Quyền riêng tư).",
   "Send": "Gửi",
   "Sending…": "Đang gửi…",
   "Please enter your email.": "Vui lòng nhập email của bạn.",

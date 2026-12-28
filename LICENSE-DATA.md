@@ -19,6 +19,7 @@ source's licence into one of these classes:
 | `odbl` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): anything derived from OpenStreetMap | "© OpenStreetMap contributors"; a derived database stays ODbL (share-alike) |
 | `by-sa` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): anything containing Wikipedia text | Credit; adaptations stay CC BY-SA (share-alike) |
 | `nc` | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (e.g. Global Fishing Watch) | Credit; **non-commercial use only** |
+| `nc-sa` | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): FABDEM (the true heights inside the towns, `web/data/game/heights/`) | Credit; **non-commercial use only**; adaptations stay CC BY-NC-SA. Kept in files of its own, never inside the OpenStreetMap-derived ones |
 
 The rule: **the strongest obligation wins.** A file carries every share-alike or non-commercial licence among its
 sources; if it has none, the strongest of the rest (attribution over public domain).
@@ -42,6 +43,11 @@ in 📊 Số liệu → Tải về) under Mapillary's OpenStreetMap compatibilit
 Attribution: `"Traffic sign data: Mapillary"` with the visible Mapillary logo linked to
 [mapillary.com](https://www.mapillary.com) (Section 11 of Mapillary Terms of Use), kept separate from
 `"© OpenStreetMap contributors"`. The ODbL guidance covers derived sign data only, not Mapillary photos or tiles.
+
+The covers, kerb inlets, crossings, stop lines and lane arrows of the role-play streets (`web/data/game/road-surface/`) are positions
+read off Mapillary's map feature tiles in the same way, with the same logo and link: Section 11 of the Terms of Use allows data
+Mapillary extracts from street-level images in an application when the Mapillary logo is shown and linked to its homepage. They are
+published as open files under ODbL 1.0.
 
 ## Attribution
 

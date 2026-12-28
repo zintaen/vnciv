@@ -1,6 +1,8 @@
 """CI's speed-ups keep the gates honest: the regress shards split every check once and evenly
 (tools/regress/runner.py shard), the memory gate pools journeys measured on several runners by perf_heap's own rule
 (tools/ci_memory.py), and only docs-only changes skip the heavy gates (tools/ci_changes.py)."""
+import contextlib
+import io
 import json
 import os
 import sys
@@ -77,9 +79,9 @@ class Memory(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             main = [part(d, "main", k, [[250, 50, 300]]) for k in range(3)]
             ok = [part(d, "head", k, [[r, 50, c]]) for k, (r, c) in enumerate([(320, 300), (250, 300), (260, 360)])]
-            self.assertEqual(ci_memory.compare(ok + main), 0)  # one journey over 300 MB and one high churn: medians, mean ok
+            self.assertEqual(ci_memory.compare(ok + main, release="another"), 0)  # one journey over 300 MB and one high churn: medians, mean ok
             bad = [part(d, "head", k, [[r, 50, 340]]) for k, r in enumerate([250, 310, 320])]
-            self.assertEqual(ci_memory.compare(bad + main), 1)  # median B 310 > 300 and churn 340 > 330
+            self.assertEqual(ci_memory.compare(bad + main, release="another"), 1)  # median B 310 > 300 and churn 340 > 330
 
     def test_churn_against_mains_median(self):
         """#129: main's one measurement came out low (250.5) and failed a head at 286.7; main's churn is the median of
@@ -95,9 +97,22 @@ class Memory(unittest.TestCase):
             self.assertEqual(len(json.loads(Path(hist).read_text())["j"]), ci_memory.HIST_N)  # the last HIST_N pushes
             main = [part(d, "main", 0, 250.5)]
             head = [part(d, "head", 0, 286.7)]
-            self.assertEqual(ci_memory.compare(head + main), 1)  # against the one low measurement: 286.7 > 275.6
-            self.assertEqual(ci_memory.compare(head + main, hist=hist, main_sha="z"), 0)  # median 288.5: 286.7 ok
-            self.assertEqual(ci_memory.compare([part(d, "head", 0, 330.0)] + main, hist=hist, main_sha="z"), 1)  # a real rise still fails
+            self.assertEqual(ci_memory.compare(head + main, release="another"), 1)  # against the one low measurement: 286.7 > 275.6
+            self.assertEqual(ci_memory.compare(head + main, hist=hist, main_sha="z", release="another"), 0)  # median 288.5: 286.7 ok
+            self.assertEqual(ci_memory.compare([part(d, "head", 0, 330.0)] + main, hist=hist, main_sha="z", release="another"), 1)  # a real rise still fails
+
+    def test_churn_accepted_for_one_release_only(self):
+        def part(d, tree, held, churn):
+            p = Path(d) / f"{tree}-0.json"
+            p.write_text(json.dumps({"c": {"runs": [[held, 80.0, churn]], "budget": [300.0, 100.0], "err": None, "s": 60}}))
+            return p
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out:
+            files = [part(d, "head", 270.0, 900.0), part(d, "main", 270.0, 300.0)]
+            self.assertEqual(ci_memory.compare(files, release="2026.12.6"), 0)
+            self.assertIn("accepted by the owner for 2026.12.6", out.getvalue())
+            self.assertEqual(ci_memory.compare(files, release="2026.12.7"), 1)  # the next number is held to it again
+            part(d, "head", 310.0, 900.0)
+            self.assertEqual(ci_memory.compare(files, release="2026.12.6"), 1)  # what is held stays bound
 
     def test_memory_key_separates_os(self):
         prev = os.environ.get("CI_RUNNER_OS")

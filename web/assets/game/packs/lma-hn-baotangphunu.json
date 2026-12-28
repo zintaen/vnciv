@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-baotangphunu.glb.gz",
-  "bytes": 55210,
-  "glb_bytes": 411392,
+  "bytes": 49503,
+  "glb_bytes": 307152,
   "assets": [
    "lma_baotangphunu"
   ]
@@ -11,7 +11,7 @@
   "lma_baotangphunu": {
    "pack": "lma-hn-baotangphunu",
    "size": [
-    52.2,
+    52.21,
     22.0,
     55.85
    ],
@@ -118,38 +118,38 @@
    "pack": "lma-hn-baotangphunu",
    "kind": "kit",
    "class": "landmark",
-   "radius": 36.034,
+   "radius": 36.036,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-baotangphunu.glb.gz",
      "tris": 4344,
      "verts": 8688,
-     "bytes": 55210,
+     "bytes": 49503,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-baotangphunu-l1.glb.gz",
-     "tris": 4032,
-     "verts": 8364,
-     "bytes": 73965,
+     "tris": 4080,
+     "verts": 8412,
+     "bytes": 48059,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-baotangphunu-l2.glb.gz",
      "tris": 1128,
-     "verts": 2370,
-     "bytes": 28753,
+     "verts": 2358,
+     "bytes": 18576,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-baotangphunu-l3.glb.gz",
      "tris": 1056,
-     "verts": 2260,
-     "bytes": 28534,
+     "verts": 2226,
+     "bytes": 17603,
      "screen": 0
     }
    ]

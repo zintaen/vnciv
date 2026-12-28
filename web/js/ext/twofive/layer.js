@@ -9,6 +9,8 @@ import {
   Quaternion, Vector3, Euler, Mesh, PlaneGeometry, ShadowMaterial, PCFShadowMap, Color, MeshLambertMaterial,
 } from "../../vendor/three/three.module.js";
 import { manifest, lodTable, needLevel, getAsset, onLevels, kitPlaces, lodFull, kitInfo, levelsOf, kitPatch } from "../game/assets.js";
+import { setKtxRenderer } from "../game/world/ktx2.js";
+import { reflectance } from "../../core/util.js";
 import { obliqueMatrix, groundView, sunDir } from "./proj.js";
 import { NIGHT_A } from "../daynight/sun.js";
 
@@ -17,14 +19,15 @@ const UP = new Vector3(0, 1, 0), tmpE = new Euler(0, 0, 0, "YXZ"), tmpM = new Ma
 const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffd9a0, DAY_LIGHT = 1.8 + 0.95, // (a high sun's key + sky light, below)
   HEMI_LUMA = 0.798, UP_LIGHT = 2.36; // (the sky light's own colour, 0xdfe8f2; what a matte surface facing up gets of both at 10:00)
 const hexCache = new Map();
-const rgb = (h) => { let c = hexCache.get(h); if (!c) hexCache.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255])); return c; };
+const rgb = (h) => { let c = hexCache.get(h); if (!c) hexCache.set(h, (c = reflectance(h))); return c; };
 
 /** → {canvas, renderer, level(name), need(name, level), info(name), begin(cam, o), put(…), end(), dispose()}.
  *  Throws when the browser gives no WebGL (the caller then keeps the stickers). */
-export function createLayer({ shadows = true } = {}) {
+export function createLayer({ shadows = true, strong = false } = {}) {
   const canvas = document.createElement("canvas");
   canvas.dataset.composite = "1"; // (web/dev/sweep.js: not a sprite sheet)
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "low-power" });
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: strong ? "high-performance" : "low-power" }); // (strong: the role-play is built in it too, lend())
+  if (strong) setKtxRenderer(renderer); // (its pictures are the street's own: one copy, in the format the street asks for)
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = PCFShadowMap;
@@ -36,9 +39,32 @@ export function createLayer({ shadows = true } = {}) {
   const catcher = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new ShadowMaterial({ color: 0x1d2433, opacity: 0.3, depthWrite: false }));
   catcher.receiveShadow = true; catcher.frustumCulled = false; catcher.renderOrder = -1;
   scene.add(catcher);
+  // The map's shade takes the same share of every colour as the screen shows it; light dimmed by a power takes more of a dark one (the
+  // screen's curve is straight near black): a dark model keeps its share too. uKeep: what the map keeps of its brightness at this hour.
+  const uKeep = { value: 1 };
+  const keepShare = (sh) => {
+    sh.uniforms.uKeep = uKeep;
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", "uniform float uKeep;\nvoid main() {").replace("#include <opaque_fragment>", `if (uKeep < 0.999) {
+  vec3 c = max(outgoingLight - totalEmissiveRadiance, 0.0) / pow(uKeep, 2.2); c = uKeep * mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  outgoingLight = max(outgoingLight, totalEmissiveRadiance + mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)));
+}
+#include <opaque_fragment>`);
+  };
   // lit landmarks at night (kit.json "night": flood / windows): the same model, its material glowing warm
   const litMat = new MeshLambertMaterial({ vertexColors: true, emissive: FLOOD, emissiveIntensity: 0 });
-  litMat.onBeforeCompile = (sh) => { kitPatch(sh); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb * 2.2;"); }; // (the facade lit in its own colours) litMat.customProgramCacheKey = () => "kit-lit";
+  // floodlights stand on the ground: a wall is lit in its own colours, less the higher up, a roof hardly; and some of its
+  // windows are lit (illustrative: by the wall's own metres, no window in the data)
+  const flood = (sh, col) => {
+    kitPatch(sh); keepShare(sh);
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vFl;\nvoid main() {\nvFl = vec3(position.y, normal.y, dot(position.xz, vec2(-normal.z, normal.x)));");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", "varying vec3 vFl;\nvoid main() {").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+{ float wall = 1.0 - smoothstep(0.25, 0.7, abs(vFl.y)), e = totalEmissiveRadiance.r; vec2 c = vec2(vFl.z / 2.6, vFl.x / 3.5), f = fract(c); float r = fract(sin(dot(floor(c), vec2(12.99, 78.23))) * 43758.5);
+  float win = wall * step(0.28, f.x) * step(f.x, 0.72) * step(0.3, f.y) * step(f.y, 0.78) * step(r, 0.36) * step(1.0, vFl.x);
+  totalEmissiveRadiance *= ${col} * 2.2 * (0.06 + wall * (0.14 + 0.8 * exp(-max(vFl.x, 0.0) / 9.0)));
+  totalEmissiveRadiance += win * e * 1.5 * (r < 0.18 ? vec3(1.0, 0.76, 0.46) : r < 0.28 ? vec3(1.0, 0.93, 0.8) : vec3(0.76, 0.88, 1.0)); }`);
+  };
+  litMat.onBeforeCompile = (sh) => flood(sh, "vColor.rgb");
+  litMat.customProgramCacheKey = () => "kit-lit";
   const litCache = new WeakMap(), litMats = [];
   function litOf(mat) {
     if (Array.isArray(mat)) return mat.map(litOf);
@@ -51,7 +77,7 @@ export function createLayer({ shadows = true } = {}) {
     });
     if (mat.color) out.color.copy(mat.color);
     if (mat.normalScale) out.normalScale.copy(mat.normalScale);
-    out.onBeforeCompile = (sh) => { kitPatch(sh); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= diffuseColor.rgb * 2.2;"); };
+    out.onBeforeCompile = (sh) => flood(sh, "diffuseColor.rgb");
     out.customProgramCacheKey = () => `kit-lit${mat.alphaTest ? "|a" : ""}${mat.map ? "|m" : ""}`;
     litCache.set(mat, out); litMats.push(out);
     return out;
@@ -62,11 +88,11 @@ export function createLayer({ shadows = true } = {}) {
   const matteCache = new WeakMap();
   function matteOf(mat) {
     if (Array.isArray(mat)) return mat.map(matteOf);
-    if (!mat?.isMeshStandardMaterial || !mat.map) return mat;
+    if (!mat) return mat;
     let out = matteCache.get(mat);
     if (out) return out;
-    out = new MeshLambertMaterial({ vertexColors: mat.vertexColors, color: mat.color, map: mat.map, alphaTest: mat.alphaTest, side: mat.side });
-    out.onBeforeCompile = mat.onBeforeCompile;
+    out = new MeshLambertMaterial({ vertexColors: mat.vertexColors, color: mat.color, map: mat.map, alphaTest: mat.alphaTest, side: mat.side, transparent: mat.transparent, opacity: mat.opacity });
+    out.onBeforeCompile = (sh, gl) => { mat.onBeforeCompile(sh, gl); keepShare(sh); };
     out.customProgramCacheKey = () => `${mat.customProgramCacheKey()}|matte`;
     matteCache.set(mat, out);
     return out;
@@ -101,15 +127,34 @@ export function createLayer({ shadows = true } = {}) {
     scene.add(p.mesh);
     p.cap = cap;
   }
+  // lend(): the role-play's session built in this context while the map still draws (seam.js). The renderer's settings (tone,
+  // shadows, clear colour) are the session's between the map's frames and this layer's within one (own(): back when the
+  // frame's task ends); the canvas keeps the map's size until the session surfaces.
+  const settings = () => { const r = renderer, s = r.shadowMap; return [r.toneMapping, r.toneMappingExposure, r.outputColorSpace, r.autoClear, s.enabled, s.type, s.autoUpdate, s.needsUpdate, r.getClearColor(new Color()), r.getClearAlpha(), r.getRenderTarget()]; };
+  const set = (v) => { const r = renderer, s = r.shadowMap; [r.toneMapping, r.toneMappingExposure, r.outputColorSpace, r.autoClear, s.enabled, s.type, s.autoUpdate, s.needsUpdate] = v; r.setClearColor(v[8], v[9]); r.setRenderTarget(v[10]); }; // (its picture under way stays bound between frames: the map drew into it, and the canvas showed the street)
+  const setSize = renderer.setSize.bind(renderer), setPixelRatio = renderer.setPixelRatio.bind(renderer);
+  let mine = null, lent = null, swapped = false;
+  function own() {
+    if (!mine || swapped) return;
+    const theirs = settings(); swapped = true; set(mine);
+    queueMicrotask(() => { swapped = false; if (mine) set(theirs); });
+  }
   const W = { w: 0, h: 0, dpr: 0 }, M = new Array(16);
-  let drawn = 0, ground = null, keep = 0;
+  let drawn = 0, keep = 0;
   const tops = new Set(); // (assets drawn over the world's depth: the landmarks stand where the world has their footprint too)
   return {
-    canvas, renderer, ready,
+    canvas, renderer, ready, own,
+    /** → {surface(), sink()}: the canvas and the renderer are the session's alone from then on, until it sinks or this layer is disposed. */
+    lend() {
+      mine = settings();
+      renderer.setSize = renderer.setPixelRatio = () => {};
+      return {
+        surface() { lent = mine; mine = null; renderer.setSize = setSize; renderer.setPixelRatio = setPixelRatio; },
+        sink() { mine = lent; W.w = 0; renderer.setSize = renderer.setPixelRatio = () => {}; }, // (under the map again: its next frame takes its own size)
+      };
+    },
     get landed() { return landed; },
     get tableIn() { return tableIn; },
-    /** ext/atlas25d: fn(x, y) → the drawn ground's height (map units) under map point (x, y), or null: figures stand on it. */
-    setGround(fn) { ground = fn; },
     kitPlaces,
     /** kit.json's entry of an asset (size, night…), loaded or not. */
     info: kitInfo,
@@ -122,7 +167,8 @@ export function createLayer({ shadows = true } = {}) {
     /** A new frame: camera from the 2D view, light by the hour. o: {w, h, dpr, sun: [elev°, az°], night 0..1, tall (map
      *  units: what may rise into view from below the screen), noShadow}. */
     begin(cam, o) {
-      if (W.w !== o.w || W.h !== o.h || W.dpr !== o.dpr) { renderer.setPixelRatio(o.dpr); renderer.setSize(o.w, o.h, false); W.w = o.w; W.h = o.h; W.dpr = o.dpr; }
+      own();
+      if (W.w !== o.w || W.h !== o.h || W.dpr !== o.dpr) { setPixelRatio(o.dpr); setSize(o.w, o.h, false); W.w = o.w; W.h = o.h; W.dpr = o.dpr; }
       const c = { x: cam.x, y: cam.y, scale: cam.scale, w: o.w, h: o.h };
       obliqueMatrix(c, A_MAP, M);
       camera.projectionMatrix.fromArray(M); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
@@ -136,7 +182,7 @@ export function createLayer({ shadows = true } = {}) {
       const dark = 1 - 0.72 * (o.night || 0);
       sun.intensity = (0.45 + 1.35 * day) * dark;
       const sunLuma = 0.2126 * sun.color.r + 0.7152 * sun.color.g + 0.0722 * sun.color.b;
-      const shade = (1 - NIGHT_A * (o.night || 0)) ** 2.2, up = (UP_LIGHT * shade - sun.intensity * sunLuma * Math.max(0, d[1])) / HEMI_LUMA;
+      const shade = (uKeep.value = 1 - NIGHT_A * (o.night || 0)) ** 2.2, up = (UP_LIGHT * shade - sun.intensity * sunLuma * Math.max(0, d[1])) / HEMI_LUMA;
       hemi.intensity = Math.max((0.7 + 0.25 * day) * dark, DAY_LIGHT * shade - sun.intensity * sunLuma * (0.65 + 0.35 * d[1]));
       // (what faces up, roofs, hats and bonnets, gets next to nothing of a sun at the horizon: the sky light makes up for it too, eased in with the dusk)
       hemi.intensity += Math.max(0, up - hemi.intensity) * Math.min(1, (o.night || 0) / 0.2);
@@ -162,7 +208,7 @@ export function createLayer({ shadows = true } = {}) {
       if (!p) return false;
       if (p.n >= p.cap) grow(p, p.cap * 2);
       if (pitch || roll) tmpQ.setFromEuler(tmpE.set(pitch, yaw, roll)); else tmpQ.setFromAxisAngle(UP, yaw);
-      tmpM.compose(tmpP.set(x, lift * scale + (ground !== null ? ground(x, y) : 0), y), tmpQ, tmpS.set(scale, scale, scale));
+      tmpM.compose(tmpP.set(x, lift * scale, y), tmpQ, tmpS.set(scale, scale, scale));
       p.mesh.setMatrixAt(p.n, tmpM);
       if (paints) { const a = rgb(paints[0]), b = rgb(paints[1]); p.A.setXYZ(p.n, a[0], a[1], a[2]); p.B.setXYZ(p.n, b[0], b[1], b[2]); }
       else { p.A.setXYZ(p.n, 1, 1, 1); p.B.setXYZ(p.n, 1, 1, 1); }
@@ -178,7 +224,17 @@ export function createLayer({ shadows = true } = {}) {
     /** Render the frame into the canvas. → {drawn, ms, calls, tris}. */
     end() {
       const t0 = performance.now();
+      let sent = 0, wait = false; // (one new picture a frame: six of 2048² at once held the map up for 280 ms; what waits is drawn in the next frames)
       for (const p of pools.values()) {
+        if (p.n && !p.made) { // (its shader is made beside the frame and waited for: asked for in the draw it held the map up for 60 ms)
+          if (p.made === undefined && !renderer.extensions?.has("KHR_parallel_shader_compile")) p.made = true; // (nothing builds beside the page there)
+          if (p.made === undefined) { p.made = false; const ok = () => { p.made = true; }; renderer.compileAsync(p.mesh, camera, scene).then(ok, ok); }
+          p.n = 0; wait = true;
+        }
+        for (const k of ["map", "normalMap", "emissiveMap"]) {
+          const x = p.n && p.mat[k]; if (!x?.image || !x.version || renderer.properties.get(x).__version === x.version) continue;
+          if (sent++) { p.n = 0; wait = true; } else renderer.initTexture(x);
+        }
         p.mesh.count = p.n; p.mesh.visible = p.n > 0;
         if (p.n) { p.mesh.instanceMatrix.needsUpdate = true; p.A.needsUpdate = p.B.needsUpdate = true; }
       }
@@ -199,7 +255,7 @@ export function createLayer({ shadows = true } = {}) {
         }
         renderer.autoClear = true; catcher.material.depthTest = true; keep = 0;
       } else renderer.render(scene, camera);
-      return { drawn, ms: performance.now() - t0, calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+      return { wait, drawn, ms: performance.now() - t0, calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
     },
     dispose() {
       offLevels();

@@ -13,7 +13,7 @@ import { readExif } from "./exif.js";
 import { memIndex, roadsSince } from "./mem.js";
 import { plan as planRoute } from "./plan.js";
 import { loadJ, counts, drawJournal, KINDS as JKINDS } from "../game/journal.js";
-import { load as loadSave } from "../../core/gamestate.js"; // (the game save: stamps, character)
+import { load as loadSave, opensIn } from "../../core/gamestate.js"; // (the game save: stamps, character)
 
 const MODE = "notebook";
 const TABS = [["places", "📍", "My places"], ["trail", "🧭", "Trail"], ["cards", "💌", "Postcards"], ["photos", "🖼️", "My photos"], ["plan", "🗓️", "Itinerary"], ["food", "🍜", "Dishes"]];
@@ -33,6 +33,9 @@ const nameOf = (c) => (lang === "en" && c?.name_en) || c?.name || "";
 let A = null, nb = S.load(), V = null; // the app, the notebook state, the open view {root, game, tab, link}
 const pins = { places: [], photos: [], trail: [], plan: [], link: null };
 let registered = false, overlayOn = false;
+
+// another tab changed the notebook: this one goes on from there (it would write its own old copy over it)
+globalThis.addEventListener?.("storage", (e) => { if (e.key === S.KEY || e.key === null) { nb = S.load(); if (A) refreshPins(); } });
 
 // --- the map marks ---------------------------------------------------------------------------------------------------
 function overlay(app) {
@@ -261,8 +264,8 @@ async function trail(body) {
   const days = [];
   for (const e of ev) { const k = date(e.at); if (days.at(-1)?.k !== k) days.push({ k, list: [] }); days.at(-1).list.push(e); }
   body.innerHTML = `<p><b>${esc(t("{c} cities, {s} stamps, {d} dishes, {p} people met, {f} photos", { c: int(n.cities), s: int(n.stamps), d: int(n.dishes), p: int(n.people), f: int(n.photos) }))}</b></p>
-    <p class="nb-muted">${esc(t("Your trip in the role-play: cities reached, passport stamps, what locals told you about and you noted, the people you met (fictional locals) and your photos. The line on the map joins the cities in the order you reached them."))}</p>
-    ${days.length ? days.map((g) => `<h3 class="nb-day">${esc(g.k)}</h3><ul class="nb-list nb-trail">${g.list.map((e) => `<li>${e.html}</li>`).join("")}</ul>`).join("") : `<p class="nb-empty">${esc(t("Nothing yet: start a trip in 🎮 Role-play. Talk to locals, take photos with 📸 and collect stamps; they show up here."))}</p>`}
+    <p class="nb-muted">${esc(t("Your time in the role-play, day by day: passport stamps and photos, and whatever earlier visits left here."))}</p>
+    ${days.length ? days.map((g) => `<h3 class="nb-day">${esc(g.k)}</h3><ul class="nb-list nb-trail">${g.list.map((e) => `<li>${e.html}</li>`).join("")}</ul>`).join("") : `<p class="nb-empty">${esc(t("Nothing yet: open 🎮 Role-play, then press P near a landmark to take photos and collect stamps; they show here."))}</p>`}
     ${ev.length ? `<h3>📤 ${esc(t("Share"))}</h3><canvas class="nb-card" role="img" aria-label="${esc(t("Preview of the card"))}"></canvas>
     <div class="nb-row"><button type="button" class="nb-btn nb-primary" data-a="sharecard">📤 ${esc(t("Share"))}</button><button type="button" class="nb-btn" data-a="savecard">💾 ${esc(t("Save PNG"))}</button></div><p class="nb-err" role="status"></p>` : ""}`;
   pins.trail = d.cities.map((c) => [c.map.x, c.map.y]); redraw();
@@ -341,7 +344,7 @@ async function cards(body) {
   const j = loadJ(globalThis.localStorage);
   body.innerHTML = `<p class="nb-muted">${esc(t("Turn a photo you took in the role-play into a postcard: stamp, solar and lunar postmark, the weather then, and a note in your hand. Its link opens a read-only card at that spot for whoever you send it to; it never moves their own player."))}</p>
     ${j.photos.length ? `<div class="nb-grid">${j.photos.slice().reverse().map((p) => `<button type="button" class="nb-ph" data-a="card" data-at="${p.at}"><img src="${esc(p.src)}" alt="${esc(p.place)}" loading="lazy"><span>${esc(p.place)} · ${esc(date(p.at))}${nb.cards[p.at] ? " · 💌" : ""}</span></button>`).join("")}</div>`
-    : `<p class="nb-empty">${esc(t("No photos yet: in 🎮 Role-play press 📸 (or C) to frame a view."))}</p>`}
+    : `<p class="nb-empty">${esc(t("No photos yet: in 🎮 Role-play press P for Photo Mode."))}</p>`}
     <div class="nb-ed"></div>`;
 }
 function cardEditor(at) {
@@ -431,7 +434,7 @@ async function plan(body) {
   const homeCity = save.city || D.pass?.provinces.find((p) => p.abbr === save.char?.home)?.centre || "hn";
   const P = nb.plan || { start: homeCity, days: 4, month: now.m, interests: ["food", "views", "heritage"] };
   const cities = D.man.cities.filter((c) => c.kind !== "island").sort((a, b) => nameOf(a).localeCompare(nameOf(b), "vi"));
-  body.innerHTML = `<p class="nb-muted">${esc(t("Pick what you like, how many days and the month: the notebook suggests a route over the real travel legs the role-play rides (rail, coach, ferry, domestic flights), one city a day, with what is in season."))}</p>
+  body.innerHTML = `<p class="nb-muted">${esc(t("Pick what you like, how many days and the month: the notebook suggests a route over real travel legs (rail, coach, ferry, domestic flights), one city a day, with what is in season."))}</p>
     <form class="nb-plan"><div class="nb-row"><label>${esc(t("Start"))} <select name="start">${cities.map((c) => `<option value="${esc(c.id)}"${c.id === P.start ? " selected" : ""}>${esc(nameOf(c))}</option>`).join("")}</select></label>
       <label>${esc(t("Days"))} <input name="days" type="number" min="1" max="14" value="${P.days}"></label>
       <label>${esc(t("Month"))} <select name="month">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${i + 1 === P.month ? " selected" : ""}>${esc(t("Month {m}", { m: i + 1 }))}</option>`).join("")}</select></label></div>
@@ -463,13 +466,13 @@ function runPlan(form, D) {
   nb.plan = P; S.save(nb);
   const cities = D.man.cities.filter((c) => c.kind !== "island"), byId = new Map(D.man.cities.map((c) => [c.id, c]));
   const stops = planRoute({ cities, legs: D.tr.legs, start: P.start, days: P.days, score: scorer(D, P) });
-  const out = form.parentNode.querySelector(".nb-out");
+  const out = form.parentNode.querySelector(".nb-out"), at = stops.find((s) => opensIn(s.city))?.city; // (a kept place outside the plan: no button, nobody is moved)
   out.innerHTML = `<ol class="nb-list nb-stops">${stops.map((s) => `<li><b>${esc(t("Day {d}", { d: s.day }))}: ${esc(nameOf(byId.get(s.city)))}</b>
       ${s.legs.length ? `<div class="nb-muted">${s.legs.map((l) => `${MODE_ICON[l.leg.mode] || "•"} ${esc(nameOf(byId.get(l.from)))} → ${esc(nameOf(byId.get(l.to)))} · ${int(l.leg.km)} km${l.leg.estimated ? "*" : ""}`).join("<br>")}</div>` : ""}
       ${s.why.length ? `<ul class="nb-why">${s.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ol>
     ${stops.length < P.days ? `<p class="nb-muted">${esc(t("Fewer stops than days: no further city with your interests within reach of the travel legs."))}</p>` : ""}
     <p class="nb-muted">* ${esc(t("Distances along OpenStreetMap track and roads, estimated; air routes from Wikipedia's airport articles. Festivals: dates computed from the lunar calendar; seasons: quoted from Vietnamese Wikipedia."))}</p>
-    ${stops.length > 1 ? `<button type="button" class="nb-btn nb-primary" data-a="playit" data-city="${esc(stops[1].city)}">🎮 ${esc(t("Play it in Role-play"))}</button> <span class="nb-muted">${esc(t("The trip starts where your player is now: walk to the station and ride the legs (no teleport)."))}</span>` : ""}`;
+    ${at && !V.game ? `<button type="button" class="nb-btn nb-primary" data-a="playit" data-city="${esc(at)}">🎮 ${esc(t("Play it in Role-play"))}</button> <span class="nb-muted">${esc(t("Role-play opens in {place}.", { place: nameOf(byId.get(at)) }))}</span>` : ""}`;
   pins.plan = [stops[0].city, ...stops.flatMap((s) => s.legs.map((l) => l.to))].map((id) => [byId.get(id).map.x, byId.get(id).map.y]); redraw();
   if (pins.plan.length && !V.game) { const xs = pins.plan.map((p) => p[0]), ys = pins.plan.map((p) => p[1]); A.fitBounds?.(Math.min(...xs) - 60, Math.min(...ys) - 60, Math.max(...xs) + 60, Math.max(...ys) + 60); }
 }
@@ -519,12 +522,12 @@ async function onClick(e) {
     else if (a === "sharepc") share(V.pc.cv, t("Postcard from {place}", { place: V.pc.c.place }), "atlasvn-postcard.png", link, err);
     else if (link) { try { await navigator.clipboard.writeText(link); if (err) err.textContent = t("Link copied."); } catch { if (err) err.textContent = link; } }
   } else if (a === "plan") runPlan(b.closest("form"), await planData());
-  else if (a === "playit") { if (V.game) { const g = V.game; g.closeDialog(); g.travelDialog?.(); } else { const city = b.dataset.city; close(); A.game?.open({ city }); } }
+  else if (a === "playit") { const city = b.dataset.city; close(); A.game?.open({ city, start: city }); }
   else if (a === "export") {
     const blob = new Blob([JSON.stringify(await S.exportAll())], { type: "application/json" }), u = document.createElement("a");
     u.href = URL.createObjectURL(blob); u.download = `atlasvn-notebook-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(u); u.click(); u.remove(); setTimeout(() => URL.revokeObjectURL(u.href), 4000);
   } else if (a === "wipe") {
-    if (!confirm(t("Delete everything in your notebook on this device: places, food ticks, postcard notes, your own photos and the role-play journal? Your character and passport stamps stay (🎮 › Account). This cannot be undone."))) return;
+    if (!confirm(t("Delete everything in your notebook on this device: places, food ticks, postcard notes, your own photos and the role-play journal? Your character and passport stamps stay. This cannot be undone."))) return;
     await S.deleteAll(); nb = S.load(); V.pc = null;
     refreshPins(); show(V.tab);
   }

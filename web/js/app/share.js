@@ -1,6 +1,6 @@
 // "Chia sẻ & tải về / Share & download" popover: copy a link to the current view, download a 1600×900 PNG of it with a
 // caption strip, embed it; ext/video adds the 15-second video (after the image). (The data's CSV / JSON downloads are
-// 📊 Số liệu › Tải về only: one place opens each feature, Anh 2026-11-30.)
+// 📊 Số liệu › Tải về only: one place opens each feature, owner 2026-11-30.)
 import { drawIcon, hasIcon } from "../icons.js";
 import { icon } from "../ui/icon.js";
 import { t, lang } from "../i18n.js";
@@ -371,7 +371,7 @@ export function initShare(opts) {
     if (restoreFocus && restore && document.contains(restore)) restore.focus();
   }
   btn.addEventListener("click", () => (pop.hidden ? open() : close()));
-  // (Share has one opener, the ⋯ menu's item: the panels' 🔗 buttons went, Anh 2026-11-30.)
+  // (Share has one opener, the ⋯ menu's item: the panels' 🔗 buttons went, owner 2026-11-30.)
   document.addEventListener("pointerdown", (e) => {
     if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target) && !anchor?.contains(e.target)) close(false);
   });

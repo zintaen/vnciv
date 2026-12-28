@@ -357,6 +357,12 @@ def _pack_npc_uvs(
     obj = bpy.data.objects.new("npc_uv_tmp", me)
     bpy.context.scene.collection.objects.link(obj)
     bl_verts = [tuple(ip.C_T2B @ Vector(v.tolist())) for v in verts]
+    # Vertices split by the fabric tile's own UVs are joined again (that UV is not kept): a half of a shirt split at every face became hundreds
+    # of one-triangle islands of a pixel or two (no weave, no shade), and tools/compose tore it when it thinned the figure out.
+    piece_v = np.zeros(len(verts), dtype=np.int64)
+    piece_v[tris.ravel()] = np.repeat(poly_piece, 3)
+    _, first, back = np.unique(np.column_stack([piece_v, np.round(np.asarray(verts, float) * 1e5).astype(np.int64)]), axis=0, return_index=True, return_inverse=True)
+    tris = first[back.ravel()][tris]
     me.from_pydata(bl_verts, [], tris.tolist())
     me.update()
 
@@ -2098,6 +2104,8 @@ def build_npc_photoreal(
     sub = bpy.data.collections.new(f"npc_{cid}_hi")
     col.children.link(sub)
 
+    from mathutils.bvhtree import BVHTree
+
     strap_pieces = {"lanyard", "stethoscope", "scarf_red", "backpack_strap", "whistle_cord", "sash_cross"}
     parts = []
     piece_tags: list[np.ndarray] = []
@@ -2108,6 +2116,25 @@ def build_npc_photoreal(
     dec_names: list[str] = []
     for p_idx, p in enumerate(D.pieces):
         pname = p.name
+        if pname in ("top", "skirt") and len(p.F):  # (single points thrown out of the cloth by the passes above: thorns at the monk's hips)
+            Vp, e = np.array(p.V, float), np.array([(a, b) for f in p.F for a, b in zip(f, list(f[1:]) + [f[0]])])
+            r_p = np.hypot(Vp[:, 0], Vp[:, 2] - D.neck_z)
+            hi, tot, cnt = np.zeros(len(Vp)), np.zeros((len(Vp), 3)), np.zeros(len(Vp))
+            for a, b in (e.T, e.T[::-1]):
+                np.maximum.at(hi, a, r_p[b]); np.add.at(tot, a, Vp[b]); np.add.at(cnt, a, 1)
+            out = (r_p > hi + 0.022) & (cnt > 0) & ((D.arm[p.src] < 0.35) if p.src is not None else True)
+            Vp[out] = tot[out] / cnt[out, None]
+            p.V = Vp
+        if pname in ("sash", "sash_trim") and p.src is None and any(q.name == "top" for q in D.pieces):  # (a sash laid over the shirt never sinks into it: each face of it at its own height)
+            q = next(q for q in D.pieces if q.name == "top")
+            b_t, Vp, N_p = BVHTree.FromPolygons([Vector(v) for v in q.V], [tuple(map(int, f)) for f in q.F]), np.array(p.V, float), HU.vnormals(p.V, p.F)
+            need, way = np.zeros(len(Vp)), np.zeros((len(Vp), 3))
+            for i, v in enumerate(Vp):
+                loc, nor, _, _ = b_t.find_nearest(Vector(v), 0.05)
+                if loc is not None:
+                    way[i] = nor
+                    need[i] = max(0.0, (0.0045 if N_p[i] @ way[i] > 0 else 0.0008) + (0.002 if pname == "sash_trim" and cid != "cham_f" else 0.0) - float((v - np.array(loc)) @ way[i]))
+            p.V = Vp + CH._spread_push(p.F, need, way)
         hi_ratio = _piece_hi_ratio(pname, p.ratio)
         dec = HU.decimate(p, min(1.0, hi_ratio), sub, keep=True, uv=True)
         if edge_smooth_fn is not None and len(dec["V"]) and len(dec["T"]) and pname in ("top", "vest", "coat_skirt"):
@@ -2239,6 +2266,9 @@ def build_npc_photoreal(
     ])[src]
     if np.any(strap_mask_s):
         vert_ao[strap_mask_s] = np.maximum(vert_ao[strap_mask_s], 0.74)
+    # A dress lies close on the body: rays from it that meet the body under it would draw that body on the silk
+    sleek_s = np.concatenate([np.full(len(parts[i]["V"]), getattr(p, "sleek", False) or p.name in ("panel_f", "panel_b"), dtype=bool) for i, p in enumerate(D.pieces)])[src]
+    vert_ao[sleek_s] = np.maximum(vert_ao[sleek_s], 0.9)
 
     face_key = NPC_PORTRAIT_MAP.get(cid) or FACE_PORTRAIT_MAP.get(meta.get("face", "face_m1"), "young_m")
     face_lm = landmarks_db.get(face_key)

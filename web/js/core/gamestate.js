@@ -52,8 +52,9 @@ const questProgressOk = (p) => Object.fromEntries(
     .slice(0, QUEST_PROG_MAX)
     .map(([k, v]) => [k, Math.max(0, Math.trunc(v))]),
 );
+const FAR = 3e6; // m from the scene's middle: all of Vietnam from any of its scenes (the country is one world: a hero flies 100 km in 20 minutes)
 /** The position, kept only when it belongs to `city`. */
-export const posOk = (p, city) => (p && city && p.city === city && [p.x, p.y, p.yaw].every(Number.isFinite) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5 ? { city, x: p.x, y: p.y, yaw: p.yaw } : null);
+export const posOk = (p, city) => (p && city && p.city === city && [p.x, p.y, p.yaw].every(Number.isFinite) && Math.abs(p.x) < FAR && Math.abs(p.y) < FAR ? { city, x: p.x, y: p.y, yaw: p.yaw, ...(p.m ? { m: 1 } : null) } : null); // (m: in true metres, ext/game/logic/frame.js savedSpot)
 const charOk = (c) => (c && typeof c === "object" ? { name: str(c.name, 40), home: str(c.home, 8), former: str(c.former, 80), look: str(c.look, 6) } : null);
 const tripOk = (x) => (x && Number.isFinite(x.at) ? { at: x.at, mode: str(x.mode, 12), to: str(x.to, 40), state: typeof x.state === "string" ? x.state.slice(0, 8) : null } : null);
 const recOk = (r) => ({ met: r?.met | 0, days: r?.days | 0, day: typeof r?.day === "string" ? r.day.slice(0, 10) : null, last: Number.isFinite(r?.last) ? r.last : 0, topics: (Array.isArray(r?.topics) ? r.topics : []).filter((x) => typeof x === "string").slice(-TOPICS) });
@@ -115,7 +116,7 @@ export const migrate = (o) => (o?.v === V ? clean(o) : null);
 const vnDay = (ms) => new Date(ms + 7 * 36e5).toISOString().slice(0, 10);
 /**
  * → a new state, or `s` itself when the event changes nothing ("a new stamp" vs "had it"). Events: char {char}, city
- * {id} (drops the spot), pos {x, y, yaw}, stamp {k}, quest {id}, trip {mode, to, state}, meet {id}, heard {id, topic},
+ * {id} (drops the spot), pos {x, y, yaw, city?}, stamp {k}, quest {id}, trip {mode, to, state}, meet {id}, heard {id, topic},
  * vnd {delta, reason}, wardrobe {item}, questProgress {id, delta?, set?}.
  * @param {GameState} s
  * @returns {GameState}
@@ -125,7 +126,7 @@ export function reduce(s, e, now) {
   switch (e.t) {
     case "char": return { ...s, ...at, char: charOk(e.char) };
     case "city": return cityId(e.id) ? { ...s, ...at, city: e.id, pos: null } : s;
-    case "pos": { const pos = posOk({ ...e, city: s.city }, s.city); return pos ? { ...s, ...at, pos } : s; }
+    case "pos": { const pos = posOk({ ...e, city: e.city ?? s.city }, s.city); /* (e.city: the scene it is measured in; another tab may have moved on to another one) */ return pos ? { ...s, ...at, pos } : s; }
     case "stamp": return s.stamps[e.k] ? s : { ...s, ...at, stamps: { ...s.stamps, [e.k]: now } };
     case "quest": return s.done[e.id] ? s : { ...s, ...at, done: { ...s.done, [e.id]: now } };
     case "trip": return { ...s, ...at, trips: [...s.trips, tripOk({ ...e, at: now })].slice(-TRIPS) };
@@ -192,16 +193,30 @@ export function load(storage) {
   }
   return s || empty();
 }
+/** Does the role-play open in scene `id` when a button asks for it? Only where the save keeps no place yet, or this very one:
+ *  a link never moves a player. */
+export function opensIn(id, storage) {
+  try { const c = load(storage ?? globalThis.localStorage).city; return !c || c === id; } catch { return true; }
+}
 /** → true when written. */
 export function write(storage, s) {
   try { storage?.setItem(KEY, JSON.stringify(s)); return !!storage; } catch { return false; }
 }
-/** {get, dispatch(event, now) → true when it changed something, replace(state)}: every change is written at once. */
+/** {get, dispatch(event, now) → true when it changed something, replace(state)}: every change is written at once, onto what
+ *  storage holds by then: a second tab, or this page come back from the browser's history, may have played on since this one
+ *  read it. Of the page's own state what only grows is kept too (a tab still on an older release writes its whole old state). */
 export function store(storage) {
-  let s = load(storage);
+  const read = () => { try { return storage?.getItem(KEY) ?? null; } catch { return null; } };
+  let s = load(storage), seen = read(); // (seen: the text this page last read or wrote)
+  const put = () => { if (write(storage, s)) seen = read(); };
+  function fresh() {
+    const raw = read(); if (raw == null || raw === seen) return; // (also after a refused write: this page's own state goes on)
+    seen = raw; let o = null; try { o = clean(JSON.parse(raw)); } catch { /* broken: ours */ }
+    if (o) s = { ...o, char: o.char || s.char, stamps: { ...s.stamps, ...o.stamps }, done: { ...s.done, ...o.done }, npcs: capNpcs({ ...s.npcs, ...o.npcs }), wardrobe: wardrobeOk([...o.wardrobe, ...s.wardrobe]) };
+  }
   return {
     get: () => s,
-    dispatch(e, now = Date.now()) { const n = reduce(s, e, now); if (n === s) return false; s = n; write(storage, s); return true; },
-    replace(next) { const n = clean(next); if (n) { s = n; write(storage, s); } return !!n; },
+    dispatch(e, now = Date.now()) { fresh(); const n = reduce(s, e, now); if (n === s) return false; s = n; put(); return true; },
+    replace(next) { const n = clean(next); if (n) { s = n; put(); } return !!n; },
   };
 }

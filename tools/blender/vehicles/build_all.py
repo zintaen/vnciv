@@ -322,6 +322,11 @@ def _inspect_glb_meta(sp: dict, gz_path: str, existing: dict | None = None) -> d
                 "size": [round(float(s), 4) for s in (ex.get("size") or [0.0, 0.0])],
             }
 
+    # (plates, lamps and seats are fitted on the body that ships, by fit.py: the file's nodes are the builder's own, older places)
+    fitted = {k: existing[k] for k in ("plates", "lamps", "fit", "edit", "base") if k in existing} if (existing or {}).get("fit") == gz_bytes else {}
+    if fitted:
+        anchors = existing["anchors"]
+
     if crank_pos is not None:
         crank = {"pos": crank_pos, "r": crank_r}
 
@@ -391,6 +396,7 @@ def _inspect_glb_meta(sp: dict, gz_path: str, existing: dict | None = None) -> d
         "glass": has_glass,
         "verts": verts,
         "tris": tris,
+        **fitted,
     }
 
 
@@ -457,6 +463,8 @@ def _update_manifest(out_dir, pack_results, full_reset=False):
             f"manifest.json updated (v2 per_vehicle): {man['total_vehicles']} vehicles "
             f"across {len(packs)} packs ({man['total_bytes'] / (1024 * 1024):.2f} MiB)"
         )
+        # plates, lamps and seats of what was rebuilt go to their places on the new body
+        subprocess.run(["uv", "run", "--no-project", "--with", "numpy", "--with", "pillow", "python", os.path.join(_HERE, "fit.py"), "--dir", out_dir], check=True)
     finally:
         try:
             os.unlink(lock_path)

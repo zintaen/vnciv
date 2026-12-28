@@ -15,7 +15,7 @@
 import { windField, sampleField } from "./geo.js";
 
 const CELL = 100; // map units (20 km) between wind-field nodes; the GFS points are ~55 km apart
-// sparse, long, faint lines: dense short white dashes read as drizzle over the whole country (Anh, 2026-11-29)
+// sparse, long, faint lines: dense short white dashes read as drizzle over the whole country (owner, 2026-11-29)
 const DENSITY = 1 / 2600; // particles per css px² of the view
 const P_MAX = 3200;
 const SPEED = 2.6; // css px per second per m/s: illustrative pace

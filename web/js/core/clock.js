@@ -48,6 +48,9 @@ export function vnTimeText(ms, lang = "vi") {
 export const vnHour = (ms) => (((ms / 3.6e6 + 7) % 24) + 24) % 24;
 /** "YYYY-MM-DD" of vnParts. */
 export const isoDate = (c) => `${c.y}-${String(c.m).padStart(2, "0")}-${String(c.d).padStart(2, "0")}`;
+// ?hour=22 or ?hour=6:30: the whole world (the map, the 2.5D view and the role-play, a link straight into it too) starts at that hour of today in Vietnam
+const AT = /^([01]?\d|2[0-3])(?::([0-5]\d))?$/.exec((globalThis.document && new URLSearchParams(globalThis.location?.search).get("hour")) || "");
+if (AT) setNow(Date.parse(`${isoDate(vnParts(Date.now()))}T${AT[1].padStart(2, "0")}:${AT[2] || "00"}:00+07:00`));
 
 const inMonths = (m, list) => list.includes(m);
 

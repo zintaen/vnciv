@@ -77,43 +77,10 @@ _LIVING_CHECK = r"""(async () => {
     footRelMoving = footRelMoving + (dismountFootRel >= -0.05 ? 0 : -10);
   }
 
-  // 4. Staged traffic carjack preserves exact kind & paint and spawns ejected driver
-  let hijackOk = false, hijackDetail = null;
-  const ag = G.live.nearAgents.find((a) => ((a.id * 37) % 100) >= 35 && G.live.mapTrafficVehicle(a).heroOk) || G.live.nearAgents[0];
-  if (ag) {
-    ag.v = 0.5;
-    const mapped = G.live.mapTrafficVehicle(ag);
-    G.px = ag.x - 1.4;
-    G.py = ag.y;
-    G.ph = G.yaw = Math.PI / 2;
-    G.checkNear(0);
-    const staged = (!G.near || G.near.kind !== 'hijack') ? G.live.beginHijackTraffic(ag) : null;
-    if (G.near?.kind === 'hijack') {
-      await G.use();
-    } else if (staged) {
-      const sd = staged.isBike ? 0.62 : 0.95;
-      d.hijackSeq = { staged, hRes: { chatter: 'Trả xe lại!' }, agent: ag, driverProfile: { region: d.region, traits: { bravery: 0.7, temper: 0.7, curiosity: 0.3, lawfulness: 0.3, friendliness: 0.3 } }, x0: G.px, y0: G.py, sx: staged.x - Math.sin(staged.h) * sd, sy: staged.y + Math.cos(staged.h) * sd, startedAt: Date.now(), durMs: 420, ejected: false };
-    }
-    const hijackStarted = !!d.hijackSeq;
-    const completed = await until(() => !!G.live.car && !d.hijackSeq, 3500);
-    const ejectedNpc = [...d.world.npcs.values()].some((n) => n.dynamic && String(n.id).startsWith('drv_'));
-    hijackOk = Boolean(
-      hijackStarted && completed && G.live.car &&
-      G.live.car.st.kind === mapped.kind &&
-      G.live.car.paint === mapped.paint &&
-      ejectedNpc
-    );
-    hijackDetail = {
-      hijackStarted, completed, ejectedNpc,
-      expected: [mapped.kind, mapped.paint],
-      actual: G.live.car ? [G.live.car.st.kind, G.live.car.paint] : null,
-    };
-    if (G.live.car) {
-      G.live.car.st.v = 0;
-      const off2 = G.live.getOff(G.me);
-      if (off2) { G.px = off2.x; G.py = off2.y; }
-    }
-  }
+  // 4. A vehicle with somebody in it is never offered (borrowing is for parked, free ones)
+  const ag = G.live.nearAgents.find((a) => Math.abs(a.v || 0) < 9) || G.live.nearAgents[0];
+  let occupiedKept = false;
+  if (ag) { ag.v = 0.5; G.px = ag.x - 1.4; G.py = ag.y; G.ph = G.yaw = Math.PI / 2; G.checkNear(0); occupiedKept = G.near?.p?.id !== ag.id && G.live.nearAnyVehicle(G.px, G.py, 4.5, G.ph)?.kind !== 'traffic'; }
 
   // 5. Wave 1 game feel: hit-stop + damped shake decay to zero, and continuous knockdown -> getup transition
   G.hitStop(45);
@@ -135,7 +102,7 @@ _LIVING_CHECK = r"""(async () => {
   d.vitals.state = 'ok';
   d.vitals.stateMs = 0;
 
-  // 6. Wanted escalation dispatches uniformed dynamic officers without mutating civilian workers
+  // 6. Three breaches of the traffic law bring one traffic police motorbike; nobody standing there becomes an officer
   G.px = 0; G.py = 0; G.ph = G.face = 0;
   G.livingData.world.npcs.set('civ_worker_test', {
     id: 'civ_worker_test', seed: 1, char: 'worker', paints: ['#3b5a7a', '#3a3d46'],
@@ -144,22 +111,16 @@ _LIVING_CHECK = r"""(async () => {
     vitals: { hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, state: 'ok', dizzyMs: 0, stateMs: 0, safeUntil: 0, sootMs: 0, lastHitAt: -Infinity, hitDir: 'front', comboStep: 0, lastAttackAt: -Infinity, attackReadyAt: 0, blockActive: false, hospitalMs: 0 },
     commitUntil: 0, actualSpeed: 0,
   });
-  d.world.wanted.heat = 120;
-  d.world.wanted.stars = 3;
-  d.world.wanted.evadeMsLeft = 20000;
-  for (let i = 0; i < 8; i++) {
-    await T(40);
-    G.update(1 / 30, (ts += 1 / 30));
-  }
-  const cops = [...d.world.npcs.values()].filter((n) => n.dispatchedOfficer);
-  const copsOk = cops.length >= 2 && cops.every((c) => c.dynamic === true && (c.char === 'police' || c.char === 'guard' || c.char === 'csgt')) && cops.some((c) => c.char === 'police' || c.char === 'csgt');
+  d.world.reminders.calling = true; d.world.reminders.since = Date.now();
+  for (let i = 0; i < 200 && !d.world.pursuit.units.size; i++) { await T(40); G.update(1 / 30, (ts += 1 / 30)); }
+  const units = [...d.world.pursuit.units.values()], copsOk = units.length === 1 && units[0].role === 'police_moto';
   const civIntact = d.world.npcs.get('civ_worker_test')?.char === 'worker';
-  d.world.wanted.stars = 0; d.world.wanted.heat = 0;
+  d.world.reminders.calling = false;
 
-  // 7. Milestone 1 additions: setLiveTrafficIds, "real" default, dark frosted Display <select>, walkable phoShop heal + reputation, upright idle feet
+  // 7. Milestone 1 additions: setLiveTrafficIds, "auto" default, dark frosted Display <select>, walkable phoShop heal + reputation, upright idle feet
   const hasLiveTrafficHook = typeof W.setLiveTrafficIds === 'function';
   const lookSt = G.look?.state?.();
-  const defaultTierReal = G.gfxPref?.() === 'real' && lookSt?.pref === 'real' && (lookSt?.why === 'software renderer' ? lookSt?.tier === 'clean' : lookSt?.tier === 'real');
+  const defaultTierReal = G.gfxPref?.() === 'auto' && lookSt?.pref === 'auto' && (lookSt?.why === 'software renderer' ? lookSt?.tier === 'clean' : lookSt?.tier === 'real');
   G.panel(true);
   G.renderTab('display');
   const gfxSel = document.querySelector('.gm-set select[name="gfx"]');
@@ -202,27 +163,27 @@ _LIVING_CHECK = r"""(async () => {
     punch0, punch1Step,
     gotOn, footDownStopped, footDownMoving,
     footDelta: (footRelStopped != null && footRelMoving != null) ? Math.round((footRelMoving - footRelStopped) * 1000) / 1000 : null,
-    hijackOk, hijackDetail,
+    occupiedKept,
     shakeStarted, shakeSettled, getupSmooth,
-    copsCount: cops.length, copsOk, civIntact,
+    copsOk, civIntact,
     hasLiveTrafficHook, defaultTierReal, darkDisplaySelect, phoMeshes, phoHealOk,
     idleOffset: Math.round(idleOffset * 1000) / 1000, idleUpright,
   };
 })()"""
 
-# Every vehicle shown near the player can be entered (owner 2026-12-23: the ambulance could not): one parked one of each
-# kind, the clinic's ambulance, the one that answers a call (its patient still gets up) and the police's, all by the use key.
+# Every parked vehicle near the player can be borrowed by the use key: one of each kind and the clinic's ambulance (owner
+# 2026-12-23: it could not). One with somebody in it cannot be taken (owner 2026-12-25).
 _ENTER_ALL = r"""(async () => {
   const G = __game, d = G.livingData, W = G.world, L = G.live, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), out = { taken: {}, failed: [] };
   let ts = performance.now() / 1000;
   dispatchEvent(new Event('blur'));
   const calm = () => { Object.assign(d.vitals, { hp: 100, state: 'ok', stateMs: 0 }); d.playerRagdoll = null; };
-  const until = async (fn, ms) => { for (const t0 = Date.now(); !fn() && Date.now() - t0 < ms;) { calm(); G.update(1 / 30, (ts += 1 / 30)); await T(25); } return !!fn(); };
+  const until = async (fn, ms) => { let n = 0; for (const t0 = Date.now(); !fn() && (Date.now() - t0 < ms || n < ms * 0.03);) { n++; calm(); G.update(1 / 30, (ts += 1 / 30)); await T(25); } return !!fn(); }; // (ms of the game's own time at least: at 3 frames a second 4 s are 12 frames, and a car is at 1.3 m/s)
   const go = (x, y) => { G.px = x; G.py = y; G.vel = [0, 0]; G.camT = null; };
   // beside vehicle v (its state read by at()), the prompt names it, E gets the player into that very one
   const enter = async (name, id, at) => {
     if (L.car) { L.eject(G.me); await until(() => !d.playerRagdoll, 200); }
-    d.hijackSeq = d.mountSeq = null; calm();
+    d.mountSeq = null; calm();
     const v = at(); if (!v) { out.failed.push([name, 'gone']); return false; }
     go(v.x - Math.sin(v.h) * 1.5, v.y + Math.cos(v.h) * 1.5); G.ph = G.yaw = Math.atan2(v.x - G.px, v.y - G.py); G.near = null; G.checkNear(0);
     if (G.near?.p?.id !== id) { out.failed.push([name, 'prompt', G.near?.kind || null, String(G.near?.p?.id)]); return false; }
@@ -261,26 +222,8 @@ _ENTER_ALL = r"""(async () => {
   const near = (k) => L.parked.filter((p) => p.kind === k && p.id !== 'hub_ambulance' && !p.loose).sort((a, b) => Math.hypot(a.x - G.px, a.y - G.py) - Math.hypot(b.x - G.px, b.y - G.py))[0];
   for (const k of new Set(L.parked.filter((p) => p.id !== 'hub_ambulance').map((p) => p.kind))) {
     if (L.car) L.eject(G.me); go(x0, y0); await until(() => false, 300);
-    const q = near(k); if (q) { go(q.x, q.y); await until(() => false, 300); }
+    const q = near(k); if (q) { go(q.x - Math.sin(q.h) * 1.5, q.y + Math.cos(q.h) * 1.5); /* (beside it: set down inside it the player pushes it over) */ await until(() => false, 300); }
     const p = near(k); if (p) await enter('parked ' + k, p.id, () => p);
-  }
-  // the ambulance that answers a call: taken while the crew treats somebody, who still gets up
-  if (L.car) L.eject(G.me); go(x0, y0); await until(() => d.world.npcs.size > 0, 8000);
-  const n = [...d.world.npcs.values()].find((q) => !q.profile?.isOfficer);
-  if (n) {
-    d.world.ems.cooldownUntil = 0; const lie = () => { if (d.world.ems.unit?.phase !== 'treating') Object.assign(n.vitals, { hp: 0, state: 'ko', stateMs: 60000 }); };
-    await until(() => { lie(); return d.world.ems.unit?.phase === 'treating'; }, 30000);
-    const u = d.world.ems.unit; d.world.ems.unit && (u.treatMsLeft = 9000); await until(() => false, 200);
-    await enter('called ambulance', u?.id, () => d.world.ems.unit); out.sirenRuns = !!L.car?.siren;
-    out.patientUp = await until(() => n.vitals.state === 'ok', 45000);
-  } else out.failed.push(['called ambulance', 'nobody near']);
-  // the police's, at 4 stars
-  for (const role of ['police_moto', 'police_truck']) {
-    if (L.car) L.eject(G.me); go(x0, y0); const w = d.world.wanted, hot = () => { w.stars = 4; w.heat = 300; w.evadeMsLeft = 60000; w.arrestHoldS = 0; };
-    const unit = () => [...d.world.pursuit.units.values()].find((q) => q.role === role);
-    await until(() => { hot(); return !!unit(); }, 20000); const u = unit(); if (u) u.v = 0; G.update(1 / 60, (ts += 1 / 60)); if (u) u.v = 0;
-    await enter(role, u?.id, () => u && d.world.pursuit.units.get(u.id));
-    w.stars = 0; w.heat = 0;
   }
   if (L.car) L.eject(G.me);
   dispatchEvent(new Event('focus'));
@@ -289,7 +232,7 @@ _ENTER_ALL = r"""(async () => {
 
 CHECKS = [
     dict(
-        name="living3d: hubs3d, melee combo, motorbike footDown IK, carjacking kind/paint parity, and uniformed police dispatch",
+        name="living3d: hubs3d, melee combo, motorbike footDown IK, an occupied vehicle is never offered, and one called traffic police motorbike",
         url="#game=hcm",
         ready="!!window.__app",
         init=_INIT,
@@ -298,21 +241,21 @@ CHECKS = [
             "S.r && !S.r.err && S.r.hubsInScene && S.r.hubAssets === 6"
             " && S.r.punch0?.active && S.r.punch0?.step === 0 && S.r.punch0?.t > 0 && S.r.punch1Step === 1"
             " && S.r.gotOn && S.r.footDownStopped && !S.r.footDownMoving && S.r.footDelta > 0.10"
-            " && S.r.hijackOk && S.r.shakeStarted && S.r.shakeSettled && S.r.getupSmooth && S.r.copsOk && S.r.civIntact"
+            " && S.r.occupiedKept && S.r.shakeStarted && S.r.shakeSettled && S.r.getupSmooth && S.r.copsOk && S.r.civIntact"
             " && S.r.hasLiveTrafficHook && S.r.defaultTierReal && S.r.darkDisplaySelect && S.r.phoHealOk && S.r.idleUpright"
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),
     dict(
-        name="living3d: every vehicle near the player can be entered: a parked one of each kind, the clinic's and the called ambulance (siren key, patient still treated), the police's",
+        name="living3d: every parked vehicle near the player can be borrowed: one of each kind and the clinic's ambulance (siren key)",
         url="#game=hcm",
         ready="!!window.__app",
         init=_INIT,
         steps=_LOAD + [("save", "r", _ENTER_ALL)] + _END,
         expect=(
-            "S.r && !S.r.err && !S.r.failed.length && Object.keys(S.r.taken).length >= 7"
-            " && S.r.taken['clinic ambulance']?.[0] === 'ambulance' && S.r.taken['called ambulance']?.[0] === 'ambulance' && !!S.r.taken.police_moto && !!S.r.taken.police_truck"
-            " && S.r.sirenOff && S.r.lamps && S.r.sirenOn && S.r.sirenOffAgain && S.r.drove && S.r.sirenRuns && S.r.patientUp && S.r.bayFree && S.r.back.every(Boolean)"
+            "S.r && !S.r.err && !S.r.failed.length && Object.keys(S.r.taken).length >= 4"
+            " && S.r.taken['clinic ambulance']?.[0] === 'ambulance'"
+            " && S.r.sirenOff && S.r.lamps && S.r.sirenOn && S.r.sirenOffAgain && S.r.drove && S.r.bayFree && S.r.back.every(Boolean)"
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),

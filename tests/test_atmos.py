@@ -50,7 +50,7 @@ class AtmosStatic(unittest.TestCase):
         hosts = set(re.findall(r"https?://([a-z0-9.-]+)", re.sub(r"(?m)^\s*//.*$", "", src)))
         self.assertEqual(hosts, {"lvnzcwjxreamelewdwql.supabase.co"})
         self.assertIn("/storage/v1/object/public/vnciv-weather/now.json", src)
-        self.assertNotIn("open-meteo", src.lower())  # non-commercial free tier: not used (Anh, 2026-11-28)
+        self.assertNotIn("open-meteo", src.lower())  # non-commercial free tier: not used (owner, 2026-11-28)
         self.assertIn("NOAA, public domain", src)  # attribution shown
         self.assertNotIn("LIVE", src)  # model data, never called live / observed
         self.assertIn('credentials: "omit"', src)

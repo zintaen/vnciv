@@ -13,6 +13,7 @@ from collections import Counter, defaultdict
 from ..admin import fold
 from ..fetch import RAW, manifest
 from ..geo import UNIT
+from ..name_rule import label
 from ..store import load_web, write_web
 from .common import OUTSIDE_MAX_M, World, into_outline, rings, stitch
 
@@ -564,6 +565,8 @@ def build():
     W = World()
     P = Placer(W)
     hosp, unis, mk, wor, bch = hospitals(P), universities(P), markets(P), worship(P), beaches(P)
+    for r in hosp + unis + mk + wor:  # (the place stays, a name that is none goes: "hospital_X stories 4", "Lô A", a phone number)
+        r[2] = label(r[2])[0]
     prot, skipped = protected(P)
     br = bridges(P)
     rel, unplaced = relics(P, W)

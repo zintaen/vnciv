@@ -718,6 +718,23 @@ and `faa_airports` (both in `pipeline/sources/transport_hubs.py`). About 200 kB.
   port's may be on water). `county`/`cbsa` come from that cell's centre county (OMB delineation, cities.json ids only).
   Tons and pounds are as published (short tons, landed lbs).
 
+### road_lines.json (lazy, with the first road drawn)
+
+The roads and rails of infrastructure.json as their mapped lines (`pipeline/build/ext_road_lines.py`, the same
+OpenStreetMap downloads): what the 2D map draws and what moves along it follows (`ext/street/geom.js` loadRoads,
+`render/art/improvements.js` prepareNetwork). An end that stopped within 480 m of another line, with a mapped way
+between, is joined to it. infrastructure.json's hex links stay for what counts by hex. About 120 kB
+gzip.
+
+```jsonc
+{ "version": 1, "vintage": "2026-11", "sources": ["osm_roads", "osm_rail"], "rules": {…},
+  "q": 10,                              // steps per map unit (20 m)
+  "roads": [[0, 0, x, y, dx, dy, …]],   // class (0 expressway, 1 national road), 1 on QL.1, then the points: each a step from the one before
+  "bridges": [[x, y, dx, dy, …]],       // bridges and tunnels of 300 m and longer, 200 m more at each end: drawn over the water
+  "rail": [[0, x, y, dx, dy, …]],       // tier (0 main line, 1 branch), points
+  "trains": {"north_south": [x, y, dx, dy, …]} }  // motion_routes.json's rail routes along the rails
+```
+
 ### trade.json (eager)
 
 Freight "trade routes" between FAF5 zones (`faf5`), domestic flows only (`trade_type` 1), newest FAF year. Built by
@@ -1089,7 +1106,7 @@ themselves. Legacy `app.on("escape")` handlers still run, but only when nothing 
 `<div class="panel cond-chip"><button class="cond-btn" aria-expanded>…</button><div class="cond-more" hidden>…</div>`;
 main.js opens one chip's details at a time (a click elsewhere or Esc closes them). The row is the `tl` slot's first item of the layout manager (see Layout): register a floating panel there instead of placing it by hand.
 
-**One feature, one opener (Anh, 2026-11-30).** Every feature has exactly one visible control that opens it; the
+**One feature, one opener (owner, 2026-11-30).** Every feature has exactly one visible control that opens it; the
 phone layout's twins of a hidden top-bar control (`#btn-*-b`, `#btn-data-m`) count as that control. Openers carry
 `data-opens="<feature>"` (`app.ui.addTopButton({…, opens})`); tools/regress.py "one opener" fails when one value is on
 two visible elements (desktop, phone, role-play) or when a removed second opener comes back (`GONE`). Keyboard
@@ -1256,7 +1273,7 @@ registered item's `active()` is true, and only while motion is enabled.
   ext/atlas25d: its world.)
 * `app.motion.enabled` (getter): the Effects switch is on AND the tab is visible. `app.motion.userEnabled`: the switch
   alone. The switch's default is the system setting: off under `prefers-reduced-motion: reduce`, on otherwise, and it
-  follows that setting until the reader picks; a reader who turns Effects on gets them (Anh, 2026-11-29). Code reads
+  follows that setting until the reader picks; a reader who turns Effects on gets them (owner, 2026-11-29). Code reads
   `reducedMotion.matches` (app/motion.js export: the switch is off) and CSS `html.no-motion`, never the media query.
 * `app.motion.setEnabled(bool)`: the user switch, persisted in localStorage `vnciv-motion` ("0" / "1"; none = the system default;
   storage errors ignored). The switch is "Hiệu ứng / Effects" (✨) at the top of "Show on map" in the Map panel (group `display`); it is a preference, not a map
@@ -1297,8 +1314,8 @@ slide / fade in with CSS (off under `.no-motion` and reduced motion); flights ke
 instantly under reduced motion.
 
 - `app.motion.pause(bool)`: stop the loop's frame requests while another view covers the 2D map (the role-play mode uses it); `pause(false)` resumes.
-- `app.motion.idle`: true while the window is not focused (another app or tab in front); ambient items hold still then, and focus or any input asks for a frame. There is no pause after a period without input (Anh, 2026-11-29); a hidden tab stops everything through `enabled`.
-- `app.motion.frameCap(gapMs)` → `{due(), drew()}`: the shared frame cap (30 fps everywhere; Anh: no battery saving) the ambient items use; `due()` is true when a frame may be drawn, else it arms a timer that re-checks when it fires.
+- `app.motion.idle`: true while the window is not focused (another app or tab in front); ambient items hold still then, and focus or any input asks for a frame. There is no pause after a period without input (owner, 2026-11-29); a hidden tab stops everything through `enabled`.
+- `app.motion.frameCap(gapMs)` → `{due(), drew()}`: the shared frame cap (30 fps everywhere; owner: no battery saving) the ambient items use; `due()` is true when a frame may be drawn, else it arms a timer that re-checks when it fires.
 
 ## Layout (app.layout; web/js/app/layout.js, wired in main.js)
 
@@ -1383,9 +1400,9 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   click or tap, or "Bỏ qua / Skip", ends it. The welcome card opened meanwhile by main.js stays hidden under it
   (`body.intro-on`) and gets its focus at the end; `app.emit("intro:done")`, `app.intro.active`. `?intro=1`
   plays it anyway (not in an embed).
-- **view3d**: removed in phase J (Anh 2026-11-29: the 2D map and the role-play mode are the focus). An old
+- **view3d**: removed in phase J (owner 2026-11-29: the 2D map and the role-play mode are the focus). An old
   `view3d=1` link is read and dropped (ext/explore registers it as a dead key with `measure` and `travel`).
-- **story → journeys** (phase J, Anh 2026-11-29; present-day only since 2026-11-30: the history chapters, the storm and
+- **story → journeys** (phase J, owner 2026-11-29; present-day only since 2026-11-30: the history chapters, the storm and
   merger replays and the boundaries journey went with the year bar). "🎬 Hành trình / Journeys": `ext/story/reel.js`
   (pure, `reel.test.mjs`) + `journeys.js`. One journey per chapter (mekong, sea, highlands, rice, tet: a shot per step)
   and `fly` (the tour stops of `ext/tour/stops.js`). Categories (a rule in reel.js: seasons and festivals, else a
@@ -1578,7 +1595,7 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   Tết dates (lunar day 1) and seasons.json's festival dates.
 - **street** (`ext/street/`, switch `street`, group transport, ON): illustrative motorbikes on the national roads
   (infrastructure.json road class 1; never on class-0 expressways), following the road layer's geometry
-  (`geom.js chainRoads`, chained across hexes, keeping right, only while Roads is on), and small boats on world.json
+  (`geom.js roadLines`, the mapped lines, keeping right, only while Roads is on), and small boats on world.json
   rivers of rank ≤ 6. From hex radius 20 px (bikes) / 24 px (boats), denser up to 60 px, at most 600; count, speed,
   direction and colour hashed per chain / river. Motion item z 87 (30 fps cap, still while idle, nothing with Effects
   off) + a hover-only static layer z 94. `app.street`.
@@ -1653,7 +1670,7 @@ Every level adds up to the same totals (tests/test_h3grid.py; the JS reader read
   `?h3=dev` override. CSP `connect-src` lists `https://tiles.atlasvn.online`. Debug handle `app.h3`.
 
 ## Phase K, the seamless 2D map (no hex look; real boundaries)
-Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex grid stays for computation, data
+Owner, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex grid stays for computation, data
 (world.json, lenses' values per cell) and hit-testing; nothing on screen outlines a hex.
 - Base: render/art/base.js `baseField(w, cols)` blends the terrain colours (w.terrainColors: cover, elevation tint,
   per-hex hill shading) into one continuous raster (3 px per hex, water filled from the nearest land, box blur ≈ half a
@@ -1706,6 +1723,15 @@ Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex g
   with overlapping runs of 14–28 points in alternating phase groups, `ph` per point making the reach irregular;
   drawRivers scales the class width by (measured / 250 m)^0.4 (0.6–2×) and never draws a river narrower than its
   measured width. Lagoons: static layer `lagoons` (z 45) in brackish water with a reed rim. Drawing only.
+- True shorelines and streams (map2d-fix): web/data/shores/<x>_<y>.json (pipeline/build/ext_shores.py; source h3_osm_vietnam,
+  ODbL; 210 files, 8.4 MB, 2.8 MB gzipped, 9 kB gzipped at the median, 151 kB at most; read one square (256 map units, 51 km) at a time from
+  hex radius 200 px, never at start) and index.json (`{version, side, q, sources, osm_file, rule, tiles}`): `{q, water:
+  [[ring, …], …], streams: [line, …]}`, integers of 1/q map unit from the square's corner, delta-encoded; natural=water and
+  riverbank areas of 0.4 ha or more cut to the square (even-odd: islands are the other rings), waterway=stream lines, both
+  simplified at 7 m; `afloat`: the middles of the buildings OpenStreetMap maps on those areas (490). ext/world/built.js draws
+  them and no other house more than 8 m off a shore over water (Microsoft's footprints there are boats and rafts); the country tiles' 100 m water cells then show only farther than 160 m
+  from a mapped shore, and render/art/water.js drawRivers leaves out the ribbon where the river's area is mapped
+  (`w.shoresIn`). Stream widths are not mapped: drawn 4 m. Drawing only.
 - City plates and labels: main.js staticOpts.bannerBoxes places the plates exactly as the frame does (render/banners.js
   drawBanners(…, rectsOnly)) for the camera at render time; their boxes seed the static declutter and `o.taken`, so the
   place, commune, geo-point, river and weather labels keep off real plates and stand where no plate does.
@@ -1786,27 +1812,62 @@ command; `--game --check` range-reads the public URL and compares it with the lo
   `occupied_since` and `occupier_built` in their JSON; the client draws their houses plain grey and shows the same note
   while over them (stream.js `occupiedAt`, mode.js `occupiedHere`).
   `kind`: `centre` = the seat that is one of the 34 provinces' administrative centres (official merger map
-  sapnhap.bando.com.vn, field `trungtamhc`; exactly one per province), 3 km square, ≤ 350 kB gzipped (Đà Nẵng 5 km);
-  `seat` = the other 29 former seats, 2 km, ≤ 150 kB; `island`, 3 km, ≤ 120 kB. Origins: G0's OSM features for hcm/hn/dn,
+  sapnhap.bando.com.vn, field `trungtamhc`; exactly one per province), 3 km square, ≤ 450 kB gzipped and 30,000 buildings (Đà Nẵng 5 km);
+  every building is kept and a scene over its budget stops the build (quang-ngai, the best mapped, has figures of its own: 550 kB
+  and 35,000; Đà Nẵng 800 kB and 70,000, to hold once measured in the browser: `game_city.OWN`);
+  `seat` = the other 29 former seats, 2 km, ≤ 250 kB; `island`, 3 km, ≤ 120 kB. Origins: G0's OSM features for hcm/hn/dn,
   the GeoNames seat of cities.json for the other seats, the Wikidata position of places.json for the islands.
-* **Scene JSON** (one per scene; the G0 shape plus six keys at the end; integer metres from `origin`, x east, y north):
+* **True metres** (owner 2026-12-24, every road and notable building at its true place): a scene of `geo.TRUE_FRAME` (hcm) is
+  cut in the WGS84 ellipsoid's metres about its origin, and its file says so: `origin.m_deg` = [metres per degree of
+  longitude, of latitude]. The others are still on a sphere (north–south 0.43–0.48 % too long, 7 m at 1.5 km). Always
+  convert through `geo.scene_scale` (Python) or `core/util.js mPerDeg(origin)` (JS), never by an own radius. Roads of a
+  scene, its core graph and the street tiles: Douglas–Peucker 0.3 m, decimetres, every node two ways share kept, so
+  an axis lies within 0.35 m of OSM's (not rebuilt yet: 3 m and whole metres). area=yes ways (squares) are no roads. A
+  saved position without `m` in such a scene is an old one: `logic/frame.js savedSpot` moves it.
+* **Scene JSON** (one per scene; the G0 shape plus six keys at the end; metres from `origin`, x east, y north; buildings whole metres, roads decimetres):
   `{id, name, name_en, province, state_abbr, origin: {lat, lon, from}, half_m, map: {x, y, m_per_unit}, osm_date,
   sources, rules: [text], buildings: [[h_dm, src, x0, y0, …]], roads: [[cls, x0, y0, …]], water: [[x0, y0, …]],
   rivers: [[w_m, …]], parks, rail: [[0 rail | 1 metro, …]], stations: [{name, kind: rail|metro, x, y}],
   markets: [{name, x, y}], landmarks: [{name, name_en, kind, x, y, from: wonders|osm|places, wiki}],
   terrain: {n, step_m, z[n²]}, stats, kind, former, base: land|sea, land: [[x0, y0, …]], reefs: [[…]],
-  buildings_ms: [[h_dm, src, x0, y0, …]]}`.
+  buildings_ms: {h, s, n, x, y}, water_out?, land_out?, kept?: {b, ms, ground}}` (columns: height, src and vertex count a row, then every vertex as the step from the
+  one before, rows in 60 m strips; `cities.js unpackRows` gives the rows `[h_dm, src, x0, y0, …]`, which files built before
+  2026-12-24 hold as they are).
   - `buildings` are OSM (src 1 height tag, 2 levels × 3.2 m, 3 GHSL 2018 cell height, 0 none → draw at a labelled
-    default). `buildings_ms` are Microsoft footprints that overlap no OSM building (they fill the places where OSM is
+    default). `buildings_ms` are Microsoft footprints that overlap no OSM building, and Google's (from the street tiles) where neither has one (they fill the places where OSM is
     thin; in many provincial towns they are most of the buildings): src 4 = the footprint's own height, 3 GHSL, 0 none.
     Both share one nearest-first cap, so a client should draw both. The client (logic.js heightOf) draws a GHSL height
     (src 3, a 100 m cell's mean) on a footprint under 30 m² (a statue's plinth, a kiosk) at no more than the default 7 m.
-  - `land` = islands (closed coastlines inside the square) drawn over `water`; `base: "sea"` = the ground is sea
+    They are placed by `pipeline/build/house_places.py`: a block of one source that Google's height raster and the streets
+    both show lying 5 m off or more is moved whole (where OpenStreetMap has the same houses, only if it brings them
+    nearer); one still on a street's middle is cut back to its edge, one mostly on it
+    steps aside (up to 12 m) to free ground, and is left out only where there is none; a strip up to 3 m wide on a
+    pavement with no second source is left out. OSM's are never moved, cut or
+    left out.
+  - `kept` (`pipeline/build/game_kept.py`): what may never be broken. `b` / `ms` = delta lists (as `google`) of rows of
+    `buildings` / `buildings_ms`; `ground` = outlines of sites with grounds, not closed (and a 10 m square for a site known by
+    a point with no building): whatever stands inside is kept. No names or kinds; no key = older data.
+  - **Street tiles' kept list** (key `kept` in every z12 tile, `pipeline/build/game_kept_country.py --write`, run after any
+    build of the archive): `{"b": [...], "ms": [...], "ground": [[x0, y0, …]]}`. `b`, `ms`: plain row numbers of the tile's
+    own `buildings`, `buildings_ms`; `ground`: outlines of kept sites (whole metres, the tile's frame), inside which all is
+    kept. Nothing kept: three empty lists. No key: not known, and no house breaks there.
+  - `land` = islands (closed coastlines inside the square) and reclaimed ground (mapped streets and houses in water in
+    numbers: the outline is older) and the banks under streets that would lie in water, drawn over `water`; `base: "sea"` = the ground is sea
     (island scenes); `reefs` = natural=reef areas.
+  - `water_out` / `land_out` (only where there is some): the water, sea included, and the islands in the 600 m of ground
+    past the square's edge, in pieces, one side each. The client draws them there (the street tiles' own water wins
+    where one is drawn).
   - Metro stations are kept only next to an operating metro track (Ga Hà Nội of metro line 3 is mapped in OSM ahead of
     its underground section: dropped, listed in `stats.metro_stations_without_track`).
   - `stats`: `buildings_osm, buildings_kept, with_height, with_levels, with_ghsl, no_height, ms_in_square,
     ms_overlap_osm, ms_kept, ms_with_height, ms_with_ghsl, ms_no_height, metro_stations_without_track`.
+* **`data/game-faults/<id>.json`** (committed, not served): `{outline_error: {against, pairs, median_m, p95_m} (the Microsoft outlines against the same houses in OpenStreetMap,
+  after placing; null under 20 pairs), shifted, cut, stepped_aside, doubles, why: {street, other_house, too_small}, left_out: [[lon, lat]], slabs: [[lon, lat]]
+  (narrow strips on a pavement, one source only), not_there: [[lon, lat, lon, lat, …]] (the outlines
+  dropped: Microsoft only, at most 100 m², middle on a carriageway, no other outline on it within 10 m, nothing in
+  the height raster which sees the houses round them), street_or_house_wrong: [[lon, lat]] (as not_there but bigger or unsure: kept, to look at), banks: [{at, street_m}], street_faults:
+  [[lon, lat]] (houses that stay on a street two sources say runs through them), reclaimed: [{at, m2, street_m, houses,
+  why}]}`: what the build changed of a square's open data, to look through.
 * **Archive** `web/dev/game/vnciv_game_<sha256[:10]>.pmtiles` (gitignored; served locally under `/dev/game/`), for the R2
   bucket `vnciv-tiles` at `https://tiles.atlasvn.online/<file>` (immutable name). PMTiles v3, gzip directory and tiles,
   tile type unknown. **One tile per scene**: the scene JSON, gzip-compressed, at z = 12, x/y = its origin in atlas map
@@ -1938,6 +1999,140 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   square + 560 m, else the finest built tile, raised again when a finer one arrives), fading in/out over `FADE`; the
   layer's houses and trees inside it are left out (tiles built before the registry arrived keep theirs).
 
+### Level of building (web/data/game/level.json, web/js/core/build_level.js)
+
+How far every place is built: 0 no houses in the game (told apart where outlines are at hand but their square is not built yet: state 5, `WAIT`), 1 plain blocks in the game (true place, estimated height), 2 being measured or built, 3 built with
+every check passed and no open point, waiting for the owner, 4 approved by the owner. Names, colours and patterns stand once, in core/build_level.js `LEVELS`; the asset
+manager's "Phố" section (web/dev/assets_streets.js) and the role-play (ext/game/features/build_level.js, look/level_line.js: a line at the foot of the walls) ask the
+same `levelAtMap(x, y)`. Written by `python -m pipeline street level` alone (`--base`: houses and roads counted anew; by itself when streets.json names another archive that is on this computer):
+
+* `base` {country, streets, osm}: the two tile archives and the OpenStreetMap day the counts come from. `grid` [z, w, h] and `cells`:
+  gzip in base64 of a bitmap, a row of w bits after the other, 1 = the square of 800 m (the street tiles' z12) stands in the street archive with houses: the game draws them.
+  `data`: the same, 1 = there are house outlines (the country layer's, OpenStreetMap and Microsoft, or the square's own).
+* `wards` {id of communes.json: [m of street, m of it in squares with house data, m of it in squares in the game]}. `claimed`: areas somebody works on, never who.
+* `streets`: every street above level 1: `id`, `name`, `l` level, `m` length, `r` [m to the left, to the right] it stands for, `miss`
+  what is missing (Vietnamese), `seen` newest photo, `changed` the day its data last changed in the repository, `src`, `sha` of its data, `drawn` it stands in the game (whatever its level), `day` of the approval, `line` [[lon, lat]]. Houses beside
+  a street inherit its level; anywhere else the square decides.
+* measured/approved.json [{street, sha, date}]: the owner's clicks (POST /dev-api/approve-street, this computer only). An approval holds
+  for that very data: when the data changes the street is back at 3, when a point is open again at 2.
+
+### Measured streets (web/data/game/measured/, web/js/ext/game/measured/, systems/street_measured.js)
+
+* `index.json`: `{streets: {<street id>: [lon, lat of its middle, m from there to its farther end]}}`: a street is found by its place.
+  In a scene square it is cut into the scene (measured/frame.js cutScene), outside into the street tiles it reaches into
+  (detail/tiles.js cutStreets) and is drawn when they are; never in the map's 2.5D view. `<street id>.json` and
+  `<street id>.fronts.json` (`photos`, `fronts`, `side_fronts`; one object once read): one street measured from open street photos
+  (Mapillary and KartaView, CC BY-SA 4.0: positions, shapes and colours were read off them; no photo is shipped or shown). The file
+  replaces the generic ground, fronts and furniture along its axis; the code knows no street by name.
+* Frame: `axis` = lon/lat points; `a` = metres along it, `o` = metres to its left (right: negative). Lengths in m,
+  colours `#rrggbb` as seen in even daylight, heights over the footpath at the front. **Every field is optional**: what
+  is missing comes from the front's `kind` and a fixed seed. `src` (read | inferred; left out: measured), `err` (m), `seen` (date)
+  and `guess` ([field names]) on an item say how sure it is; the drawing does not read them.
+* Ground: `kerbs [{a0, a1, left, right}]` or finer `kerb_line {left, right: [[a, o], …]}`; `side_streets [{side, a0, a1,
+  r}]` (the mouth at the kerb line, r its corner radius); `section {crown, kerb_h, kerb_w, foot_fall, foot_slab [l, b],
+  road_col, foot_col, kerb_col}`; `ramps [{side, a0, a1}]` (kerbs also drop at `zebra` and side streets); `centre {colour, dash,
+  gap, width, o: [[a, o], …]}`; `zebra [{a0, a1, o0, o1}]`; `marks [{a0, a1, o0, o1, w, col}]`; `footpath_line {colour,
+  width, left, right, gaps}`; `drains [{side, o, a0, a1, width}]`; `manholes [[a, o, size, "round"?]]`; `patches`;
+  `tree_pits [[a, o, size]]`; `verges [{side, a0, a1, width, h}]`. Finer, taken first where given: `centre.dashes [[a, o]]`
+  (the middle of every dash), `zebra[].n | bars` (the stripes' four corners), `over` (a zebra over a side street), `covers
+  [{a, o, l, w, t: cover | round | inlet | valve | grate | slab, foot}]`, `pits [{a, o, l, w, t: earth | planted | moss |
+  grate, fence}]`, `tactile [{side, w, line, hidden}]` (ribbed strips for the blind), `kerb_form [{side, a0, a1, t: bevel |
+  upright}]`, `earth [{a0, a1, o0, o1, col}]`, `paving [{a0, a1, o0, o1, col}]` (a carriageway of setts).
+* `side_streets [{side, a0, a1, o1, road: [a, a]}]`: a side street leaves its mouth between the measured kerbs `road` and turns into the map's
+  own middle and width over 18 m: carriageway, kerb, footpath, markings and the ground underfoot together (frame.js `joinRoads`).
+* `place [m along, m to the left]` (optional): moves the whole survey against its axis as one: houses, kerbs, trees, signs and the
+  road graph's middle follow it. The one place to correct a survey that lies off; run `pipeline.build.core_roads <city>` after it.
+* `fronts [{side, a0, a1, kind, o, set, storeys, h0, h, top, depth, …}]`: `kind` house | block | villa | tower | wall |
+  fence | hoarding; `o` the facade plane, `set` the forecourt before it (`steps` up to it, `over` the depth of a canopy, `fore` a parapet along the footpath), `h0`/`h`/`top` ground storey, upper storey and total
+  height; `col {wall, trim, base, frame, rail, roof}`, `mat`, `bay`, `win [w, h, sill]`, `arch`; `up [{t: window | glass |
+  loggia | balcony | arcade | blank | slats | panel, rail: bars | lattice | solid | glass | balusters, out, deep, n, sill, band, scallop, parasols, louvre, canopy, shut, awn}]` from the first
+  floor up (the last one repeats; `at [[a0, a1, y0, y1]]` each window where it was measured, `panes` the pitch of its glazing bars in m, `mould` and `pillar` the colours of an arch's moulding and columns; `n` windows a bay, `band` boards under a window row, `louvre` 0–1 closed cells of a tower); `shops [{a0, a1, t: glass | open | shutter | gate | door | wall | arcade, trade, sign
+  {y0, y1, col, ink, out}, awn {y, out, col}}]` (`sign`, `blade` {a, y0, y1, w}, `roofsign` and `boards
+  [[a0, a1, y0, y1, bg, ink, says?]]` carry what the board says as it is in the street (owner 2026-12-24: real names and brands on
+  measured streets): `lines [{t, x, y from the bottom, size, col, font, bold, italic, caps}]` over `art` (its logo redrawn: `{disc | rect |
+  poly, col, line}`, y from the top), else `text`, `sub`; `read: false` = a board without words; none of them = a name invented by
+  trade, art.js `NAMES`. Number plates and faces are never real); `roof` parapet | flat |
+  balustrade (`balustrade.col`: its posts) | hip | gable | terrace | pergola; `gate [{a0, a1, h, t: bars | sheet | gopuram, y, w}]`, `pillars`, `ac`, `tank`. Finer: `ys` (every
+  storey line), `line [[a, o]]` (a wall not parallel to the axis), `jut` (m a storey stands out), `pier0`, `up[].head | at | wide | a0, a1`,
+  `sign.out` over 0.8 = on the edge of a canopy, `canopy`, `band`, `panel`, `stair`, `pergola`, `low {glass, visor}` and `screen` of a tower,
+  `wall_top`, `pilasters`, `windows`, `cap`, `skirt`, `panels`, `panel_text`, `truss` of a wall, fence or hoarding; `crown {y0, y1, set,
+  storeys, col}` (a tower's top floors standing back), `corner.sign`, `roundsign {a, y, d, col}`. A line's `font`: sans | serif | slab | script |
+  hand | round | blackletter | cjk, `w` = its width as a share of the board, `rot` degrees.
+* `fronts[].parts [{t, a0, a1, y0, y1, out, col, text, ink, read}]`: what was read one by one off a front (m; `out`: before
+  the wall). measured/parts.js draws them by kind; an unknown kind is a plain box, `read: false` a board without words. A
+  front with outdoor units among its parts gets no invented ones; one with more than 8 parts no invented pots or washing.
+  The kinds it knows are `KINDS` there: frame.test.mjs fails on another one. `hangs: true` = out from the wall, lettered on
+  both sides; `shape: round`, `ring` (a coloured border or tube), `upright` (letters one under the other). The same words on
+  the same spot as the shop's own sign are one sign read twice: drawn once.
+* `no` on a front or a shop: the plate with its house number ("not readable" and "see shops" are left out of the shipped file).
+  `light` on a sign, blade or part: box | front | halo | neon | spot | none (`light_src` photo; left out: inferred); without it
+  fronts.js `lightOf` goes by look and trade. Lit in the dark while the shop is open, semi.js `signLight`. A logo in `art` may be
+  `{path: svg, box [x, y, w, h], col}`. Within 12 m of a measured street the scene's own trees are not planted (frame.js `wild`).
+  Once `ramps` is there, a zebra crossing without one keeps its kerb.
+* How new it is (docs/STREET_RULES.md, "Several sources of one street, and a place that changed"): `looked {photos, osm}`: up to which day newer photos and the map
+  were looked at. `changes [{a0, a1, side?, kinds?, day, what, work | osm | photo, waiting?}]`: a stretch that is another one since `day`; nothing inside it
+  leans on an older photo. **The game reads two things**: `changes[].waiting: true` (nobody has photographed the stretch since: what is not in the file is not known, draw no
+  generic house in its first 10 m, label "đã đổi, chờ ảnh" under the build level's; measured/frame.js `waitsAt`) and `fronts[].waiting {since, osm | work | photo}` (a plain block of true place, width and height, `src: inferred`, the
+  same label). `gone [{kind, a | a0, a1, o, side?, t?, code?, text?, since, work | osm | photo}]` and `looked` stay in the area's file. On a thing: `date`, `photo` (newest that shows
+  it), `sized {photo, date}` (older and sharper: measures and colour), `newest`, `older {why, to}`. `sha` of level.json and approved.json is taken of what can
+  be seen, so days alone keep an approval. pipeline/street/works.json: the list of large works; its fields stand in works.py. web/dev/street_news.json (not
+  committed): `{day, base {source: day}, skipped {source: why}, streets [{id, name, since, rows [{what, a0, a1, side?, text, why, photo | osm | work}]}]}`.
+* What things are made of: `mat` (render | concrete | tile | granite | stone | brick | washed | corrugated | shutter | alu | punched | wood | glass
+  | canvas | film | acrylic | metal), `age` (new | stained | worn | flaking | peeling), `tile [w, h]` (m) on a front, a part or a sign; on a front also `reveal` (m a
+  window stands back), `sill [out, h]`, `cornice [out, h]`, `ledges [{y0, y1, out, col, edge: its weathered upper half}]`, `flank {mat, age, col}`.
+  How a sign is built: `make` lightbox | letters | alu | film | neon | led | painted | canvas | wood; `body` (what separate letters stand on; letters
+  without it and without `col` stand on the wall), `depth`, `raise` (m the letters stand off), `edge`, `rim`, `side` (the letters' sides), `joints`, `shine` (its light beside its kind's, 1 = the same),
+  `spots` (lamps on arms), `plate {rect [x, y, w, h], depth, col}` (a second sheet on the first). The ids and their values, with units and ranges,
+  stand in `classes.json` (`materials`, `ages`, `signs`, `glow`), never in the code. `photo`: where it was read, a row of
+  `photos [[picture id, day]]`; without one `seen` inferred | unknown. In the merged meshes each thing keeps its own index runs (`geometry.userData.ids`, mesh.js `runsOf`): `<side>@<a0>` a front, `<front>/<kind>@<a0>` its part or `sign`, `lamp@`, `signpost@`, `<furniture>@`, `across@`, `side…@`, `cars@<a>|<street>` and `bikes@<a>|<street>` a parked vehicle (measured/parked.js); a tree, `tree@<a>`, is one instance (street_measured.js `crowns`).
+  **A sign is assessed before it is built**: `make`, `depth`, `raise`, `light`, `age` come from its
+  photo; where none shows it, the plainest build that kind of shop has (a flat painted or printed board, no light), `seen: inferred`.
+* Stable ids: a front, a shop and a board may carry `id`; else it is `<street>/<side>-<a0 in cm>`, a shop's `<front>/<a0 in cm>`, its sign's `<shop>/sign`,
+  a part's `<front>/<t>-<a0 in cm>-<y0 in cm>`. An edit by hand lies over the file by these ids, so a row that is measured again keeps its old `id`.
+* `past [{until, seen, shops, parts}]` on a front: how it stood before `until`; not drawn. `up[].t: gallery` = an open passage behind a parapet (`sill` high)
+  with thin posts (`post`), `tints` the colours of its flats' walls; `up[].bare [a0, a1]` = its windows are out (a building site); `up[].mould`, `pillar` = arches
+  with a moulding, on round pillars; `shops[].columns [a, …]`, `doors [[a, w, top], …]` = a porch and the arched doors behind it,
+  `piers [[a, w], …]` = square piers between them; a front's `way [a, a]` (or several `[[a, a], …]`) = the gaps in its `fore`, `posts [[a, height, w], …]` = gate posts in that line;
+  a part `hexwindow` with `points [[a, y], …]` = a pane of that outline, `strips [[a, a], …]` in `strip_col` over it. A tree's `no`: the number painted on its trunk.
+* `side_fronts [{side: west | east | north | south, line, parts [{t0, t1, top, storeys, col, windows, items, back, podium,
+  pillars}]}]`: the houses round the corners; t: m along `line`; `items` as `parts` above. They replace the generic houses there.
+* `yards [{side, face, floor, roofs, posts, frame, lamps, boards, gate, booth, wall, vehicles, things}]`: open lots; no
+  building stands on a `floor`.
+* `across [{line: [[a, o], [a, o]], top, roof, base, bay, joint, strip, unit, col {wall, fin, base, pier, glass}, parts [{o0, o1, y0, y1, t: glass |
+  band | board | void, out, col, lit, …a board's words}]}]`: buildings over the street's ends, which close the view down it: the front between two
+  points, standing open under `base` m, fins every `bay` m or strips of windows every `strip` m; the map's building behind it takes the height `roof` or `top`.
+* `busy` (default 1; 40 gives about ten vehicles on 235 m while few streets have it): how much likelier the shared traffic drives here than on a like street (way field 18, core/roads.js `edge.busy`; 1 elsewhere).
+* Things: `trees [{a, o, h, r: the crown, base: its foot, sp: tamarind | dipterocarp | khaya | terminalia | bush, staked, pot}]`,
+  `lamps [{a, o, h, arm, along, kind: street | post | mast | disc}]` (their light on the ground is summed from here), `lights` (traffic
+  lights), `signs [{a, o, code, face, y, deg, d | w, h, on, text}]` (QCVN 41), `cables [{line: [[a, o, height]], n, d, sag}]`, `furniture [{t: box |
+  cabinet | transformer | lattice | board | bin | bollard | bench | stand (a plain cupboard or counter, dp deep) | planter | bush | chairs | parasol | hydrant | pole | motorbikes | cars | billboard {y0, y1, dp, pillar}, a, o, a1,
+  o1, w, h, col}]`. Rows of motorbikes and cars: `assets/game/parked/<id>.glb.gz` (tools/blender/parked.py, two levels of nine of
+  the catalog's own models), merged by 24 m of street in mixed paints (measured/parked.js); a motorbike within 6 m takes `<id>-close.glb.gz`.
+* A front's `parts` with `t: menu` show dishes and prices; `t: poster` does so only on a shop whose `trade` serves food, else a plain advert in `col`.
+  A shop's `trade` also decides what stands in its room and its evening light (fronts.js ROOM, shopRoom).
+* `frame.js` (no three.js): `frame` (a, o ↔ x, y), `street` (kerbs, edges, `height(a, o)`), `cutScene(C, docs)` (mode.js, before
+  the build: the street's road rows and graph edges move to the middle between the kerbs and take their width, buildings in
+  the way go or are pushed back, a guessed height behind the fronts is capped, the fronts become building rows with source 9 for
+  collisions and the map), `trimRoads`. world.js `surface` asks `C.measured.height` first, so feet, wheels and props stand on
+  the drawn relief. `node web/js/ext/game/measured/frame.test.mjs` runs all of it on every listed street.
+* For editors and progress maps, not read by the scene (a part without them: fixed, of no known date): a row's `cls` (fixed | semi | moving: stands as measured, changes state with the hour, comes and
+  goes) and `fresh` (the year of the latest photo that shows it; left out where no dated photo does).
+* A file written by the street scripts (docs/STREET_RULES.md, `web/data/game/measured/<area>/<street>.json`) is turned into this form when it is loaded:
+  measured/form.js `form(doc)`. It reads floors from rails, doors and windows (`out` below 0: the storey is an open floor that lies back, with what was
+  seen in its back wall and nothing else: `up[]` `{t: "loggia", deep, at, span, front}`), a shop's `open [{t: glass | door | shutter | grillgate, a0, a1, y1,
+  out, col}]` as its front, its roller shutter and how far it lies back (`deep`), `frame` on a roof as `terrace` (kind sheet | slats | mesh | frame | hip) or
+  `gablet`, words with " / " as lines, `lit` as the light of a sign, `openings` as `side_streets`, `kerb_line` with its bends (`kerb_ends`), a `zebra` with
+  `quad` bar by bar. What has no drawing of its own is counted in `doc.unread {what: n}`; `node web/js/ext/game/measured/form.test.mjs` draws every street of
+  index.json that is in this form, fails at a kind without a drawing and lists the keys nobody reads. measured/stream.js `mouths()`: asphalt and footpath
+  between its ends and the map's crossing streets.
+* What moves (measured/life.js, semi.js): rows of `motorbikes`, `cars` (and a yard's `vehicles`), or `life [{id, kind:
+  "parked", line [[a, o], …], cap, mix, n [{d: wd | we (left out: every day), h: [from, to], rain, mean, weak}], peak, ways [[a0, a1], …], deg}]` when
+  given, are parking zones, not vehicles: which places are taken, by which model, paint and angle follows from the zone,
+  the day and the hour, never on a crossing, a ramp, in a side street's mouth or before a door. A shop's or a table's
+  `states [{s: open | closed | out | in, d, h: [from, to]}]` (h may run past 24) says when it is open; without it the
+  shop's `trade` does (INVENTED hours, as is every density without `n`; a `weak` row, too few
+  photos, counts as none; for cars the invented curve is scaled by `peak` / `cap`). A shop with `gone` is closed for good. `node web/js/ext/game/measured/life.test.mjs`.
+
 ### cities.js (client loader, ES module, no side effects until called)
 
 * `listCities() → Promise<manifest>` (cached; a failure is not).
@@ -1952,13 +2147,20 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 
 ### The mode (G1: web/js/ext/game/mode.js, world.js, geom.js, logic.js)
 
-* **Start (no teleport, Anh 2026-11-29)**: a returning player resumes their saved scene and spot (the GameState below:
+* **Start (no teleport, owner 2026-11-29)**: a returning player resumes their saved scene and spot (the GameState below:
   `city`, `pos: {city, x, y, yaw}`, kept on exit, when the tab is hidden and on arrival); a new player creates the
   character first (live rotating preview) and starts in the home province's centre (manifest `kind: "centre"`, any of
   the 34). A `game=<scene id>` link never moves the player: the mode opens on their own scene (the id written on the
   mode's history entry is always the scene they are in, for Back and sharing), and a link to another scene shows "Bạn
   đang ở X — đi tới Y bằng Đi tiếp" with the direct leg's mode when travel.json has one. The only ways to move are
   walking and the travel legs ("Đi tiếp", T); there is no city picker.
+* **The city view (owner 2026-12-24, `ext/game/flight.js`, `features/flight.js`)**: `/travel` without `game=`, on a desktop
+  with a hardware GPU: the player picks the start from above. The city view is laid round any place of the country from
+  blocks of 3.2 km: `data/game/far.json` {archive (PMTiles, on the CDN), streets (the street archive it was built from), osm_date,
+  attribution, rules, z: 10, n: 4 street tiles a side, side, m, px, w_max, h_max, count}; a block's layout is in the head of
+  `pipeline/build/game_fartiles.py`, its parts' in `game_far.py`. The client reads the 6 × 6 blocks round the place
+  (`ext/game/farcity.js`), the names in them when the search box is used. No block: open sea. Missing archive: the mode starts
+  as without a city view.
 * **Drawing** (`styleOf`, a stated rule from footprint and height only): nhà ống (≤ 24 m, narrow), house, hall (large
   low), mid (15–40 m), tower (≥ 40 m), plain (no height). Roofs: flat with parapet and water tanks, ngói gable/hip,
   tôn sheets; tiled roofs likelier in "old fabric" (60 m cells mostly of small low footprints) or inside an optional
@@ -2029,7 +2231,8 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   a scene road row is cut into ≤ 10 m pieces, each drawn at `w` = its world-core edge's width (core/space.js
   `edgeWidth`, when `data/core/roads/<scene>.json` is there: the OSM `width` tag 2–40 m, else its lanes — both
   directions, a one-way's own — × 3.25 m, else the class width, a one-way edge 0.6 of it; illustrative lane width) or
-  else the class width (core/space.js ROAD_W) narrowed to
+  else the class width (core/space.js ROAD_W; in the street tiles a main road outside a town by
+  its own tags, else two lanes: core/roadwidth.js, 9 m for a trunk, illustrative) narrowed to
   what the mapped buildings leave (half-width ≤ distance to the nearest OSM building − 0.4 m, 0.25 m steps); a piece
   where not even 1 m fits (the line runs under or against a building: a passage, or the data's error) is not drawn;
   `room` = metres between the kerb and the nearest house. Outlines overlapping by 0.3–1.5 m (the 1 m simplification;
@@ -2072,17 +2275,39 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   `sign_street` (names ≤ 24 characters) or `sign_post_plate` (two lines) with the OSM name in upper case on its
   `plates.face` (a CanvasTexture, white on QCVN 41 guide blue), two boards back to back across the street, just past
   its kerb (1 m out from the fitted carriageway; moved 0.6 m further or 0.5 m nearer, else left out, when that spot is
-  on a carriageway, in a building or water). Signs: P.102 `sign_noentry`, other P `sign_prohibit` (P.127 with its
-  value, P.123a/b and P.124a with their arrow drawn on the face), W `sign_warn`, R `sign_mandatory`, I
-  `sign_indicate`; S, DP and IE not drawn. A sign at a road end faces whoever enters there on their right; a turn ban
-  stands on the approaching driver's right; an OSM sign node goes to the kerb on the right of its road's direction.
-  Within 140 m (phone 70 m) the models go through the kit's instancing (LOD, view wedge); the faces of the nearest 16
-  (phone 6) within 70 m (40 m) are drawn, textures cached (48). The nature pack (136 kB) is fetched on the first
-  approach to one. `world.stats.signs` = {spots, near, faces, tiles}. Since 2026-12-09 the same placement
-  (world/spots.js `signSpots`, pure) runs on the street tiles too, in the plan worker on each tile's own core doc and
-  space (detail/tiles.js plan `signs`, its own square, outside the scene's), and the kit relay draws them with the
-  square's own (detail/draw.js `signs`, scene metres; the relay also runs off the square: world.follow). R.122 is
-  `sign_prohibit` with a red STOP octagon on its face.
+  on a carriageway, in a building or water). Within 140 m the models go through the kit's instancing (LOD, view wedge);
+  the nearest 64 faces within 100 m are drawn, textures cached. `world.stats.signs` = {spots, near, faces, tiles, lost
+  (codes the table does not hold: never drawn)}.
+  Road signs have one definition, `web/data/signs/qcvn41.json` (QCVN 41:2024/BGTVT: `signs[code]` = {g group, name, page
+  [name, meaning, drawing for manufacture], shape, w, h (in z), z (its row of `zmm`: mm per z by road type fast, open,
+  narrow, town), colour (how each is known), fields (the variable texts), rule (what it orders, for the traffic rules),
+  note}) with the figures in `faces-<group>.json.gz` ({layers [[colour, path]], over, text, tip}, 0.01 z) and the letters
+  of appendix K (web/fonts/qcvn41-*.woff2). core/signs.js reads and paints them for the map, 2.5D, the game and the asset
+  manager; world/sign_plate.js makes the post, clamps and plates (one body per shape and size, no model per code), up to
+  three signs on a post in the order of Article 18. tools/signs41 builds the table and compares every face with the
+  gazette (check.py -> checked.json, exceptions.json; tests/test_signs.py). Group K holds appendix I's kilometre posts,
+  H posts, boundary markers and guide posts: `ring` (the front's outline), `d` (cm deep), `head` (the coloured top), `up`
+  and `legs`; they are bodies of their own, and none is placed until something measured says where one stands. `counts.json`: how many of each code stand in
+  the country, and the ones seen without a known code by ward: those are not drawn.
+  A spot faces the drivers it is for, on their right, a turn ban on the approaching driver's right; `derived` names the
+  code it was noted under when the variant follows from the rules (I.423 without its letter). A post holds its ground
+  (occupancy owner "signs") and stands clear of trunks, posts and parked vehicles. The same placement (world/spots.js
+  `signSpots`, pure) runs on the street tiles (detail/draw.js `tileSigns`). The sheeting shines back only in the
+  headlights of the vehicle the viewer rides (world/signs.js RETRO; WebGL).
+* **Traffic law** (`web/data/law/traffic.json`): `sources` (state texts, since when, how much of each was read), `numbers`
+  (speeds, gaps, lamp hours, parking distances, level-crossing times, riders) and `rules` (`id`, `domain` road | rail | water |
+  air, `who`, `says` in Vietnamese, `src` "source:article", `check`: how a breach is counted; `basis` text | part | summary: how far the article itself was read; `ours`: the numbers and
+  tests the game set itself, not in any text). `prio_*`: priority vehicles (core/priority.js: which there are, their order and
+  lamps; the sim's `svc`, `urgent`). The player's reminders: ext/game/social/reminders.js (no money, no stars). `core/law.js` is the one place
+  that applies it: `lawRows` (standing signs → rules, by qcvn41.json), `soundRows` (binds them to the road graph; a sign seen
+  only in photos whose facing is unknown is turned to the way that fits the streets, OSM's one-way data and its neighbours, `turned`; one that
+  fits no way is `doubt`: not obeyed, not drawn, named under "Còn thiếu"), `limitOf` / `signSpeed`,
+  `mayEnter`, `mayTurn`, `mayStand`, `parkBan`. The traffic (core/traffic.js, in the worker by message "signs"), the player's
+  dashboard and the parked vehicles read the same binding. `node tools/law_count.mjs hcm hn … --min N [--signs DIR]` counts
+  the breaches per rule with place and time, by the law's own words and strictly, side by side; the goal is 0.
+* **Road markings** (`web/data/signs/markings.json`: code, colour, widths, dash and gap by speed; core/markings.js paints
+  them, geom.js `markings` and `zebraBands` lay them): what a road's class and lanes demand, marked as derived; where a
+  photo tells the kind, the measured street's own.
 * **Traffic lights** (systems/signals.js, catalog `prop.street.traffic_light`, kit pack `signals`): one head per
   approach of every signalled node (core/graph.js lights) at its stop line (core/traffic.js stopLine), 0.9 m past the
   drawn kerb on the drivers' right, facing them (world/heads.js `signalHeads`), within 220 m of the camera (≤ 400);
@@ -2094,7 +2319,8 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 * **Zebras on the street tiles** (world/heads.js `crossingSpots`, detail/tiles.js plan `zebras`, drawn with geom.js
   `zebraBands`): OSM crossing nodes (ctrl third field not 2) and mid-block signals, on a drawn carriageway (none where
   the fit dropped it), src "osm"; inferred (infer.json `zebra`, rule z.signal_approach) on each approach of a signalled
-  junction with no mapped crossing on that arm within 20 m, between the stop line and the cross street. The squares
+  junction with no mapped crossing on that arm within 20 m, 3.4 m before the junction's edge, behind it the stop line 7.1
+  where vehicles wait (core/traffic.js). The squares
   keep geom.js `zebraSpots` for now.
 * **Movers** (world/place.js): sidewalk walkers turn back on the same sidewalk; a quarter of the local walkers cross
   at a zebra (geom.js `zebraSpots`, drawn on the scene rows at their narrowest fitted width): along one sidewalk, a
@@ -2123,6 +2349,7 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   wardrobe: string[] (≤ 64), questProgress: {id: int} (≤ 200)}`. Changed only by `reduce(state, event, now)`
   (events `char`, `city`, `pos`, `stamp`, `quest`, `trip`, `meet`, `heard`, `vnd`, `wardrobe`, `questProgress`; an event
   that changes nothing returns the same object); the Session reads it as `s.save` and writes through `s.gs.dispatch`.
+  Each dispatch goes onto what storage holds by then (a second tab may have played on); `pos` names the scene it is measured in.
 * **v1 → v2**: the three v1 keys `vnciv-game` `{v: 1, char, stamps, city, pos}`, `vnciv-game-play` `{v: 1, done,
   trips}`, `vnciv-game-npc` `{v: 1, npcs}`: a key found on load replaces its part of the v2 state, then is removed
   (`fromV1`); `toV1` gives them back. `migrate(o)`: the current version is shaped field by field, a newer one is refused.
@@ -2437,6 +2664,8 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
 * **Archive** `web/dev/streets/vnciv_streets_<sha256[:10]>.pmtiles` (gitignored, served at `/dev/streets/`), for R2 at
   `https://tiles.atlasvn.online/<file>` (immutable); the loader takes the local copy on localhost
   (`?country_tiles=r2|dev` forces one).
+* **Roads alone**: `python -m pipeline.build.game_streets relay HCM|all [out.pmtiles]` lays only the roads and road graph of the
+  live archive's tiles again (one province, or all: 5–15 min in place of 80) and leaves the live file.
 * **Client** `detail/tiles.js` (pure, node-tested): `select`, `getTile` (range reads, LRU 40), `plan(T, {hole, clsAt,
   phone})` = the scenes' ground plan (`world/streets.js fitScene`: roads fitted between the mapped buildings, class 6
   too; ML footprints that clash dropped, in one global order so two tiles never keep both sides of a clash), the
@@ -2573,6 +2802,10 @@ The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and 
   real quality, near figures only, `Character.face(on)`), smooth skinning (≤ 4 bones), LOD0 (near, skinned) + LOD1 / LOD2 (far crowds, baked
   poses), people `COLOR_0` alpha = (tint + 4 × material) / 16 (tint 1 paint A, 2 paint B, 3 skin tone; material 0 hard,
   1 skin, 2 cloth, 3 hair).
+* Áo dài panels, long tunics and skirts lie on what is under them and fall plumb from the widest point (`humans.py fall()`: never a hollow
+  or an outline between the legs), take the leg's own turn as gradually as the leg does (`chars.py skirt_w()`), and hang by
+  `chars.js hang()`, near and far alike. `web/js/ext/game/panels.test.mjs` measures it in eleven clips: standing, the front panel of
+  an áo dài is at most 3 cm off belly and thighs; nothing of the body comes through.
 * `character(id, {paints, skin, hair, hat, build})`; `setCharQuality("real" | "clean")` (auto "clean" on small devices);
   `Crowd` members may carry `skin`; `Crowd` options `lod2R`, `shadows` (live.js: off for far figures on phones), `renderer` (impostors beyond lod2R). Seated clips draw the figure at scale 1 (the seats are real size).
 * Streaming (tools/chars_split.py): the people ship as parts, each ≤ 200 kB gz: `loadChars()` fetches `BASE_FILES`
@@ -2584,6 +2817,65 @@ The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and 
 * Budgets (test): each eagerly fetched part ≤ 200 kB gz; the whole set of meshes ≤ 3.0 MB (every character's LOD0 and
   all hair: what a long visit may pull, never at once); with the "m" textures ≤ 3.2 MB, with "s" ≤ 3.05 MB; LOD0 ≤ 10k
   triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 3.6 MB (21 characters; owner 2026-11-30: totals may rise, loading stays lazy).
+
+## The two heroes (tools/blender/hero, web/dev/hero.js, hero_moves.js; test page web/dev/hero.html, not wired yet)
+
+Two invented Vietnamese superheroes in nón lá and a flag cape: M "Đông Sơn" (face C) and F "Áo dài" (face A). They wear the game's
+41-bone skeleton and play its clips. The travel mode takes them in like this:
+
+```js
+import * as C from "../js/ext/game/chars.js";      // configure() done, as in the game
+import { hero } from "./hero.js"; import { moves, shot } from "./hero_moves.js";
+const h = await hero(C, "F", { base, lod: 0 });    // base: the site's root; lod 1: the far figure (no whole hair, no change of clothes)
+scene.add(h.root); h.cloth(scene, chain, renderer); // the cloth's own meshes; chain: the post chain (velocities), or nothing
+const m = moves(h, scene); m.place(x, y, z, yaw); m.reset();
+const off = h.on((move, stage) => …);              // returns the way to stop listening
+h.play("transform");                               // see below; a move may break off any other
+h.update(dt, wind);                                // each frame: bones, eyes, then cloth; wind: Vector3 (m/s, the air's own)
+h.dispose();                                       // takes the figure, cloth, light, dust and materials away (geometry stays cached)
+```
+
+* `h.play(name)`: transform (change of clothes, 1.6 s), crouch, leap, fly (loops; steer with `m.bank` rad, `m.brake` 0..1,
+  `m.fly` height in m, `m.place` each frame), land, rise, idle, or any shared clip (walk, run). Asked for a ground move in the air, it lands
+  first; asked to fly on the ground, it leaps first.
+* Events `(move, stage)`: every move tells `start`, and those that lead on by themselves (transform, leap, rise) `done`; between them transform `strike`, `dressed`; crouch
+  `low`; leap `takeoff`, `air`; land `impact`, `settled`; rise `up`. Sound, dust and camera shake hang on these.
+* `m.dress(false | true)`: everyday clothes or costume at once. `h.lookAt`: a world place the eyes seek (null: ahead).
+  `h.puff({at, v, r, T})`: a push of air (a passing bus). `h.wet` 0..1: rain on the cape. `h.gust` 0..1.
+* `shot(h, camera, A, B, walls, over)` → `{update(dt), camera(dt), skip(), done, t, T}`: the unbroken journey. Per frame: `s.update(dt)`,
+  `h.update(dt, wind)`, `s.camera(dt)`. It ends behind the hero, where the game's camera stands. `over(skipped)` is called once.
+
+| File (web/assets/game/chars) | What | Size |
+|---|---|---|
+| `hero_m.glb.gz` | him, near (41,875 triangles) and far (11,337 with the near cape, which is cloth at any distance) | 2.93 MB |
+| `hero_f.glb.gz` | her, near (42,033 triangles) and far (11,487, the same) | 2.16 MB |
+| `hero_m_hair.glb.gz`, `hero_f_hair.glb.gz` | the whole hair before the hat (shape only: 17,901 and 13,855 triangles) | 0.26, 0.21 MB |
+| `heroes.json` | the values below | 2 kB, in git |
+
+All GLBs are over 200 kB: not in git, on the CDN at release (`tools/store.py web-scan`). Load them only when the travel mode is chosen.
+Build: `HEAD= blender -b --factory-startup -P tools/blender/hero/geo.py -- F F.npz`, then `bake.py F F.npz OUT`; the whole hair with
+`HEAD=1` and `bake.py F hair.npz OUT hair`. The faces not chosen stay as sources (`FACES` in geo.py; `FACE=b` builds one).
+Check: `tools/blender/hero/check_moves.py`.
+
+What an asset manager can edit in `heroes.json`, no build needed:
+
+| Key | Meaning |
+|---|---|
+| `figures.M/F.name, file, hair, rig` | shown name; GLB names without `.glb.gz`; the shared character under the costume |
+| `figures.*.skin` | skin tone of the everyday figure's arms and neck (must match the face's map) |
+| `figures.*.lids, smile` | upper lid at rest (0 wide open … 1 shut), smile in the moves |
+| `light.line, pestle` | colour of the climbing line and of the pestle (linear RGB, over 1 = glows) |
+| `light.ground, ground_power, ground_reach` | light of the drum's face on the figure: colour, strength, reach (m); strong and wide, it colours her tunic like skin |
+| `flight_height` | height at the top of a leap (m) |
+| `moves.<name>.keys` | `[time s, pose, ease io/in/out/lin, stage told]`; poses are `K` in hero_moves.js |
+| `moves.<name>.then, loop, light, rise, fall` | what follows; loops; seconds between which the line climbs; when it leaves or reaches the ground |
+| `shot.length, leaves, arrives, banks` | seconds of the whole, of take-off and of touch-down; roll in the turn (rad) |
+| `shot.moves` | `[time, move]` |
+| `shot.looks_at_camera` | `[from, to]` seconds in which the eyes seek the camera |
+| `shot.camera` | `[time, round from the front rad, up rad, distance m, looks at m over the hips, lens °]` |
+
+Needs a build (geo.py, geo_const.py, paint.py): face and figure (`BODY`, `FACES`), brows, lids, lips (`BROW`, `LID`, `LIPS`), skin and
+cloth colours, embroidery, hair cut (`comb`), cape size. The flag's colours, star and proportions are not for editing; `bake.py` checks them.
 
 ## Role-play locals (G5b: pipeline/build/game_npc.py, web/js/ext/game/npc/)
 
@@ -2765,6 +3057,17 @@ Contextual only (no button, no menu): everything is reached through the E prompt
 * **services.json** (`web/data/game/services.json`, ~15 kB, `uv run python -m pipeline.build.game_services`):
   `{version, osm_date, sources, rules, scenes: {scene id: {clinic | police | pho: [[x, y, name] … ≤ 6]}}}`, scene metres.
   The game stands its clinic, police post and phở shop on the nearest free roadside plot to a site (social/hubs3d.js).
+* **mapillary-signs/*.geojson.gz**, property `h`: the way the sign's face looks (compass degrees, Mapillary's
+  `aligned_direction`; `python -m pipeline.build.mapillary_signs facing`). Checked on 77 signs against the photos they were found in:
+  within 45° of the way to the camera in 74, never opposite. A sign without it: whom it faces is worked out (`world/mapillary.js`).
+* **left_out.json** (`web/data/signs/left_out.json`, `tools/signs41/left_out.py`): `{sources, scenes, codes: {code: {kept, turned,
+  out, measured}}, outside, wards: {ward id: [[code, against_map | no_sense | beside, n] …]}}`, the photographed signs traffic
+  has to obey in the scene squares; those left out are listed in the asset manager under "Còn thiếu". `against: [[code, lon, lat, last
+  photographed | null, OSM way, scene] …]`: each `against_map` one, evidence that the road's rule may be newer than the map.
+* **crossings.json** (`web/data/game/crossings.json`, ~190 kB, `uv run python -m pipeline.build.game_crossings`):
+  `{version, osm_date, source, rules, totals, rows: [[lon, lat, barrier, lamps, bell] …]}`, every level crossing of OSM.
+  barrier: 0 not mapped, 1 none, 2 half, 3 two halves, 4 full; lamps, bell: 0 not mapped, 1 none, 2 there. Planned per scene by
+  `world/crossings.js`, drawn and moved by the trains' timetable in `systems/crossings.js`.
 * **C10 interiors** (`life/index.js`, `life/interior.js`): a door prompt at every scene landmark whose template has an
   interior (reach = the outline's farthest vertex + 6 m, 20 without one, ≤ 60) and at the listed places; inside, a room
   of its own (one style per type, kit culture packs + procedural textures, illustrative) drawn by the world's renderer
@@ -2780,25 +3083,29 @@ Contextual only (no button, no menu): everything is reached through the E prompt
 
 ## Role-play look (web/js/ext/game/look/, tools/lod.py, pipeline/build/game_look.py)
 
-One asset set, two looks. **real** ("Chân thực", the default): MeshStandardMaterial twins (roughness/metalness from
+One asset set, two looks. **real** ("Chân thực"): MeshStandardMaterial twins (roughness/metalness from
 `material.userData.pbr`, default 0.88 / 0), the hour's sky as image-based light (PMREM of the sky dome, desktop;
 `scene.environmentIntensity` 0.3), 2048 px soft shadow map (1024 on phones), the post chain (depth AO, gentle depth of
 field, bloom, grading), ACES tone mapping, pixel ratio ≤ 1.75 (phone 1.25). **clean** ("Nhẹ"): the same meshes,
-textures and vertex colours (baked AO) on Lambert materials, sun + hemisphere light, 1024 / 512 px shadow map, no
-post, neutral tone mapping, pixel ratio ≤ 1.25 (phone 1). A material opts out with `userData.look = false`.
+textures and vertex colours on Lambert materials under the same light, tone curve and grading (one light for the whole
+game), 1024 px shadow map, no AO and no mirrored water, 2 edge samples instead of 4, coarser levels nearer, pixel ratio
+≤ 1.5; a software renderer draws it without the post chain, the sky's light and the small things' shadows. A material opts out with `userData.look = false`.
 
 - `look/shade.js` `attachLook(world, {phone, pref, store, prev})` wraps `world.draw` / `world.setDay` (world.js
   exposes `world.look = {sun, hemi, env(), chain(), facadeMats}`); `look.set(pref)`, `look.state()` →
   `{pref, tier, why, probe, auto, scale, ao, level, probing, twins}`, `look.force(tier, scale)` (measuring),
   `look.dispose()` before the world's. The WebGPU path is left as it is.
 - `look/tier.js` (pure, `node web/js/ext/game/look/tier.test.mjs`): `classify({gpu, memory, cores, phone})` first
-  guess (software renderer, ≤ 2 GB, entry-level GPU string, phone < 6 GB or < 6 cores, ≤ 2 cores → clean); a capable
+  guess (software renderer, ≤ 2 GB, entry-level GPU string, graphics inside the processor (Intel HD/UHD/Iris/Xe, Radeon
+  Graphics), ≤ 2 cores → clean, with no probe; Apple M chips and GeForce, Quadro, Radeon RX/Pro, Arc cards → real for
+  good, `sure`: no probe, no fall to clean); any other
   device is confirmed by a probe of ~45 frames of the real look (draw + GPU sync median ≤ 12 ms desktop / 20 ms phone
   keeps real). Verdict stored per GPU string + devicePixelRatio: `localStorage["vnciv-game-tier"] = {sig, tier, ms}`.
   `Adapt` ladder while playing (30 fps loop): resolution 1 → 0.85 → 0.72, then AO off, then the clean tier (clean:
-  down to 0.6); down after 2 s over 1.25× the frame, up after 6 s within 1.06× with work < 40 % of the frame; each drop
+  down to 0.6); judged in windows of 2 s: down when one is over 1.12× the frame, up after 6 s within 1.06× with work < 40 % of the
+  frame, never from clean back to real while playing; each drop
   doubles the hold before the next step up (≤ 120 s); 3 s settle after a change; gaps > 250 ms skipped.
-- ⚙️ Settings (the existing dialog): `localStorage["vnciv-game-gfx"]` = `"real"` (default, "Chân thực") | `"auto"` | `"clean"` ("Nhẹ"); the old values `fx` → auto, `plain` → clean. Optional `?gpu=webgpu` opts into WebGPURenderer + TSL/WGSL post chain (`post_webgpu.js`). A locked choice stays on its tier while DRS adjusts dynamic resolution scale (`drs.js`).
+- ⚙️ Settings (the existing dialog): `localStorage["vnciv-game-gfx"]` = `"auto"` (default) | `"real"` ("Chân thực") | `"clean"` ("Nhẹ"); the old values `fx` → real, `plain` → clean. Optional `?gpu=webgpu` opts into WebGPURenderer + TSL/WGSL post chain (`post_webgpu.js`). A locked choice stays on its tier while DRS adjusts dynamic resolution scale (`drs.js`).
 - Measured 2026-11-30 (Apple M5, headless Chromium + ANGLE Metal; throughput = 30 draws then one GPU sync, since a
   lone sync costs ~2–5 ms there; triangles include the shadow pass): desktop 1440×900 real 2.9–3.8 ms/frame,
   1.38–1.48 M triangles, 392–591 calls; desktop clean 1.9–2.5 ms, 0.82–1.09 M, 306–445 calls; phone 390×844 @3× with
@@ -2859,7 +3166,7 @@ first level fades in; never by a coarser one). Per scene visit, in order:
 | people | a crowd member's LOD0 + hair when it comes within `nearR` (LOD1 batches meanwhile); the face tier (`faces.glb.gz` + `f` textures) on the first close face, real tier only | on approach |
 | lazy | culture packs, `vehicles2`, `nature`, the country layer's `lma-vn-*`, sounds (after a gesture, with sound on) | on need or never |
 
-Runtime gates (`tests/test_repo_budget.py`, `tests/test_payload_budget.py`, `tools/perf_heap.py`) enforce Cloudflare's 25 MiB per-file limit, ordered lazy streaming phases (`first` before `late`), and desktop runtime budgets (`B <= 3072 MB`, `GPU <= 2048 MB`); legacy static byte/triangle budgets were retired in `DECISIONS.md` 2026-12-10.
+Runtime gates (`tests/test_repo_budget.py`, `tests/test_payload_budget.py`, `tools/perf_heap.py`) enforce Cloudflare's 25 MiB per-file limit, ordered lazy streaming phases (`first` before `late`), and desktop runtime budgets (`B <= 3072 MB`, `GPU <= 2048 MB`); `tools/perf_entry.py` holds a first visit's downloads (80 MB until the first view is ready, 120 MB in all); legacy static byte/triangle budgets were retired in `DECISIONS.md` 2026-12-10.
 
 ### City LOD and culling (world.js; tiers set by look/shade.js `world.setLodTier`)
 
@@ -2914,12 +3221,15 @@ Source `h3_osm_vietnam`, © OpenStreetMap contributors, ODbL 1.0 (the files are 
 * `web/data/game/ground.json`: `layers` (8, in texture-array order: key, tile_m, optional linear `tint`, `source` {site,
   id, url, licence}; `mean` linear albedo and `rough` written by the tool), `sizes` {desk 512} (legacy `s`/phone tier retired in `DECISIONS.md` 2026-12-10; `near_m` {desk}: [full, gone] metres of the textured ring), `classes` (country
   class id → layer weights; `soil` = the region's soil), `water_classes`, `soils` {vehmix region → layer key, default}.
+  `land` {rule, source, regions {vehmix region → classes {class id → linear RGB reflectance}, red (12 months, 1 = the
+  year's mean), seats}}: the role-play's land colours (`python -m pipeline.build.game_country colours`: ESA WorldCover's
+  Sentinel-2 composite of 2021, CC BY 4.0, and MODIS NDVI); ground.js `landPalette` reads them. The 2.5D map keeps its own.
 * `web/assets/game/tex/ground/albedo_<N>_{a,b}.webp` (N × 4N each, layers 0–3 and 4–7: sRGB albedo, alpha = roughness
   ≥ 0.5) and `normal_<N>_{a,b}.webp` (OpenGL tangent normals): layer strips top to bottom (two files: each under the
   450 KiB lazy-file cap), stacked into one bitmap and uploaded as a WebGL2 texture array (texImage3D slices it).
 * Terrain vertices carry `lu` (rice, field, forest, water shares) and `gw0`/`gw1` (the 8 layer weights), Uint8
   normalised. The real look reads albedo, normals and roughness; the clean look the albedo only. Water (water classes,
-  flooded paddies, canals) mirrors the hour's sky (`setSky` from world.js setDay) with animated ripples (emissive).
+  flooded paddies, canals) mirrors the one sky (look/sky.js SKYU) with animated ripples (emissive).
 * `spawn.json` `country.cover`: `radius_m` {desk, phone}, `lod1_m`, `kinds` [{id, layout grid | scatter, classes,
   grid_m | cell_m + density (+ radius_m), by_stage {riceStage → [[catalog id, w]…]} | pick, slope_min?, regions?}].
   cover.js plans the instances by hash of the world cell (deterministic), never inside the scene square nor on a street
@@ -3170,9 +3480,22 @@ metres around the scene origin (x east, y north; the scene files' frame), kept 1
 
 * `strings`: names, refs, destinations, turn-lane strings (indices below; −1 = none).
 * `nodes`: flat [x, y, …] (m): graph nodes = OSM nodes shared by two or more ways, way ends, control / sign nodes.
+* `near`: `{node index: decimetres}` to the nearest house, only under 10 m: a turn there is driven so tight that no body reaches into the corner house, and long vehicles pick another way
+  where they cannot. The street tiles outside the squares get `room` and `near` when they are planned (`ext/game/detail/tiles.js`); `tools/tile_walls.mjs` counts what still reaches in.
+* `straight`: `[edge index]`, streets whose lanes are not laid slanting where a street forks: a house stands where they would go.
+* `lines`: `{edge index: [decimetres before its last point, decimetres before its first]}`, where the painted stop line stands (0: none painted; bends have none). Vehicles wait at it,
+  or at the junction's own line (`stopLine`) where that is farther back (`world/heads.js` `linesBy`; written by `tools/lane_room.mjs`, worked out as the tile is planned in the street tiles).
+* `only`: `{edge index: [[lanes, bits] towards its last point, the same towards its first]}`, the lanes (bit 0 = by the road's middle) whose painted arrow leads only off to a side: nobody goes straight on from them
+  (`world/heads.js` `onlyBy`, from the arrows in photos; 0: none).
+* `room`: `{edge index: decimetres}`, how wide the houses leave a street where that is less than its own width (`node tools/lane_room.mjs`, run
+  again after this file is built anew or the scene's buildings change). `core/graph.js fitLanes` cuts the traffic's lanes from it: narrower (2.3 m
+  at least), fewer, one strip for both ways where vehicles that cannot pass wait at its ends. No kind of vehicle takes a street its body + 0.1 m does
+  not fit in. 1 = closed to all: nothing is left between the houses (`--closed` lists them with the reason: `no room`, or `underpass not drawn`,
+  which opens again once its OSM way is in the scene's `underpasses` and the tool has run). Nothing is moved, a closed street stays drawn; a
+  street whose axis lies in a house with room beside it (`--faults`) keeps its width.
 * `ways`: one row per OSM way, fields `way_fields` = osm id, cls (0 motorway/trunk, 1 primary, 2 secondary, 3 tertiary,
   4 residential/unclassified/living street/road, 5 pedestrian, 6 service, 7 footway/path/steps/cycleway), flags (bits
-  `flags`: oneway 1, reverse 2, roundabout 4, bridge 8, tunnel 16, unpaved 32, no_moto 64, no_car 128, alley 256,
+  `flags`: oneway 1, reverse 2, roundabout 4, bridge 8, tunnel 16, unpaved 32, no_moto 64, no_car 128, alley 256, covered 8192 (tagged covered=*: under a house),
   law_no_moto 512), lanes, lanes_f, lanes_b, maxspeed, maxspeed_f, maxspeed_b (km/h; 0 = not mapped), width_dm, layer,
   name, name_en, ref, dest, turn, turn_f, turn_b (string indices).
 * `edges`: [a, b, way, inner x, y, …] between consecutive graph nodes in the way's direction (inner vertices
@@ -3190,6 +3513,11 @@ metres around the scene origin (x east, y north; the scene files' frame), kept 1
   975, I.407a 749, P.123a 153, P.123b 111, P.124a 27, P.104 5; crossings 4,079 marked, 82 unmarked, 570 signalled,
   1,026 untagged; no stop or give-way node inside the squares.
 * `plates`: [name string, x, y, heading°]: blue street-name plates at junctions of 3+ ways.
+* `measured`: {street id: [m of its axis at each end that belong to the streets across]}, only where the scene has streets
+  measured from photos (web/data/game/measured/): their nodes and edges already lie on the middle between the measured
+  kerbs, each edge with a way row of its own (width_dm = kerb to kerb; field 18 = `busy`), written by the build
+  (tools/measured_roads.mjs, measured/frame.js measureRoads). Nothing moves them at run time, so the 2D map's traffic and
+  the role-play's are the same. After a change to such a street's axis, kerbs or `busy`: build its scene's file again.
 * `coverage`: the scene's tag coverage (below). `index.json`: per scene name, origin, half_m, counts, bytes and
   coverage; the `rules` (the selection and placement rules as text) and the all-scene coverage summary.
 
@@ -3215,10 +3543,10 @@ oneway ±1/0, lanesF/B, maxF/B, layer, name, ref, osm), `allowed(e, dir)`, `forb
 buildGraph(rows, {core})`: true junctions instead of 3 m snapping, OSM one-way and lane counts, maxspeed over the
 Circular 38 class limits, lights at the mapped traffic_signals and the junctions within 35 m of one; the scene's own
 rows when the file is missing); traffic keeps one-way streets and OSM turn restrictions. The 2D atlas draws every
-street of the squares from hex radius 110 px (ext/world, switch `streets`, group transport, on by default) with
-one-way arrows and mapped lights from 250 px. Inside the squares the illustrative city tile art fades under a land-coloured veil (owner
-decision 2026-11-30): alpha 0 at hex radius 110 px rising smoothly (smoothstep, 0.05 steps, following the settled
-zoom) to 0.94 at 170 px; the streets draw above the city tiles (z 61) and come in with it. Under the streets, at the veil's alpha, the real buildings (owner 2026-12-04): every own footprint of the C14 street tiles over the square (OSM outlines, then the Microsoft and Google footprints where OSM has none: the rows the role-play and the 2.5D atlas build from, read through `game/detail/archive.js`, the tiles' one LRU shared with people/life2d.js; no second source and no new file), each ring simplified at 2.5 m as the streets, filled flat in the city art's roof colours over a 1 px shadow; in models mode they step aside by the 2.5D world's alpha past zoom 40 (`app.atlas25d.alphaOf`). Regress "squares 2D" (web/dev/squares2d.js): every square with footprints in its core has ≥ 90 % of its built 100 m cells covered at s 40. Veil and streets are drawn
+street of the squares from hex radius 150 px (ext/world, switch `streets`, group transport, on by default) with
+one-way arrows and mapped lights from 250 px. Inside the squares the country tiles' houses and streets fade under a land-coloured veil (owner
+decision 2026-11-30): alpha 0 at hex radius 500 px rising smoothly (smoothstep, 0.05 steps, following the settled
+zoom) to 0.94 at 625 px. Illustration gives way to the real land from 150 to 200 px, all over the country, islands and coast too: the z9 country tiles' land cover, relief, water, rivers and main roads replace the hexagon art (`ext/world/land.js`, `render/art/terrain.js` landCovers, `w.landCover`) (two readings of the class data, stated here because they are ours: a water cell with two or more mapped houses is drawn as land, and in Cà Mau, Bạc Liêu and the coast of An Biên and An Minh, z9 tiles x ≤ 127, y ≥ 249, and x ≤ 115, y 240 to 248, a water cell over 300 m from a mapped river is drawn as class 9, ponds, whose dikes are illustrative), and their built-up land and houses (`ext/world/built.js`: z7 land classes 7/8 as a tint in their true shape from 36 px, z9 at 100 m with its mapped houses from 150 px, their windows and the main roads' lamps at night) replace the city tiles all over the country (`setBuilt`), and hand over to the street tiles' footprints, streets, lamps and names (`names.js`) at 625–750 px; the streets draw above the city tiles (z 61) and come in with it. Under the streets, at the veil's alpha, the real buildings (owner 2026-12-04): every own footprint of the C14 street tiles over the square (OSM outlines, then the Microsoft and Google footprints where OSM has none: the rows the role-play and the 2.5D atlas build from, read through `game/detail/archive.js`, the tiles' one LRU shared with people/life2d.js; no second source and no new file), each ring simplified at 2.5 m as the streets, filled flat in the city art's roof colours over a 1 px shadow; in models mode they step aside by the 2.5D world's alpha past zoom 40 (`app.atlas25d.alphaOf`). Regress "squares 2D" (web/dev/squares2d.js): every square with footprints in its core has ≥ 90 % of its built 100 m cells covered at s 40. Veil and streets are drawn
 on a scratch canvas and faded out together towards the square's edge (full from 650 m inside it, gone 150 m inside it,
 smoothstep; the shared traffic fades the same way, `edgeFade`), so the square never reads as a box. Within the 5 ms cache budget: alleys and service roads from 220 px, footways from 450 px, casings where a street is
 2 px wide; per tile and class the edges are chained end to end into single sub-paths and simplified to 2.5 m (under a
@@ -3261,25 +3589,28 @@ and cloud (a greyer sky, a weaker sun) and the month's rice stage on the country
 
 `core/graph.js` (was ext/game/drive/roads.js) and `core/traffic.js` (was drive/traffic.js; the drive/ files re-export
 them). `createWorldSim(graph, {scene, year, tourist})` → `{advance(t Unix s, budgetMs, obstacles) → caught up?,
-agents [{id, kind, group, x, y, h, alpha, e, dir, lane, len, v}], window, max, steps}`: one seeded sim per scene, the
-same in both views. Rules: absolute time cut into WINDOW = 120 s windows; each starts from a population seeded by
-`hashStr("<scene>:<window>")`, N = 6 vehicles per lane-km of the drivable graph (classes 0–4), capped at 1,800, on
-every device; fixed steps DT = 0.5 s (IDM following, mapped lights, yielding, one-way streets, OSM turn restrictions;
-a vehicle with nothing legal ahead leaves the map and a new one is placed); positions interpolated between steps; at a
-window change the new population fades in over 3 s while the old fades out. A view that joins at time t computes the
-state the others have (sim.test.mjs). Consumers: the role-play (game/live.js: drawn within 450 m, 260 m on phones; the
-player's vehicle brakes the agents behind it, so near the player the state can differ from the 2D map until the next
-window) and the 2D map (ext/world: from hex radius 160 px, a sample growing to every vehicle at 400 px). **Owner decision
+agents [{id, kind, group, x, y, h, alpha, e, dir, lane, len, v}], max (settable), steps}`: one run per scene and page, the
+same in both views. Rules: populated once, by `hashStr("<scene>:<seed>")`, N = 6 vehicles per lane-km of the drivable
+graph (classes 0–4), capped at 1,800, on every device; then it runs on in fixed steps DT = 0.5 s (IDM following, mapped
+lights, yielding, one-way streets, OSM turn restrictions) for as long as a view has it open. A vehicle leaves only over
+the map's edge; a new one comes in over the edge or out of a yard, both farther than `view.r` from who looks (`advance(…, view {x, y, r})`:
+the role-play's drawing range); with no `view` everything may be in sight and all come over the edge. `max` may be
+set while it runs (by the hour of the day): the number rises and falls as they come and go. The sim has a clock of its own;
+the lights follow the time of day (`light()` in core/traffic.js, the one place that says who may go), so after a sleep of the tab
+over PAUSE = 5 s the vehicles go on from where they stood. Positions are interpolated between steps. Two pages have two
+runs (online play would need one run for all). `tools/law_count.mjs` counts one such run over 30 minutes. Consumers: the
+role-play (game/live.js: drawn within 450 m; the player's vehicle brakes the agents behind it, on the map too) and the 2D
+map (ext/world: from hex radius 160 px, a sample growing to every vehicle at 400 px). **Owner decision
 (2026-11-30): one shared sim stays, and the role-play's traffic near the player is thinner than the old focus-only sim
 (about 56 vehicles within 250 m in Hà Nội instead of 150); the density goes up later with a Web Worker sim (the
-catch-up then leaves the main thread), not with 3D-only filler vehicles.** Cost
-(node, M-series): 0.4–0.9 ms per step for 1,800 agents (2 steps a second), catching up a full window 150–400 ms, in
-4 ms (2D) / 3–6 ms (3D) slices per frame plus 30 ms idle slices at scene entry.
+catch-up then leaves the main thread), not with 3D-only filler vehicles.** Cost of the run, in node over an hour on
+an M-series Mac under load (2026-12-26): hcm, 1,800 vehicles, 14 to 33 ms of CPU per step of 0.5 s (in the worker, not the
+drawing thread) and 26 MB held at the first five minutes and at the last; neither grew. The cost in the game is not measured yet.
 **Off the main thread** (core/simworker.js, core/simclient.js): both views open the sim through
 `createSharedSim({scene, tourist, doc (core roads doc) | roads, half, graph})`, the same `advance` / `agents` contract
 (agents carry id, kind, group, x, y, h, alpha, v). With a module Web Worker (started by the entry modules ext/game and
 ext/world: `setSimWorker`; CSP `worker-src 'self'`), the worker builds the drive graph from the same data (classes 0–4)
-and advances to the very t the view asked (so the same scene + time ⇒ the same agents in 2D and 3D); the reply is a
+and advances to the very t the view asked (core/simworker.js `join`: whoever opens a scene that runs already joins its run, so 2D and 3D show the same agents); the reply is a
 transferred Float64Array of 8 fields per agent, moved on along each heading by v × the frames since (≤ 0.25 s). Without
 a worker (node, old browsers) the sim runs in-thread as before (simworker.test.mjs: identical agents both ways).
 Main-thread cost per frame (role-play, `sim.advance`, swiftshader on a loaded M-series, 2026-11-30): Hà Nội 8.9 ms
@@ -3408,7 +3739,15 @@ with}`, `share`, `species`, `people`, `sound`, `interact`, `provenance {nature, 
 builder's `TAXONOMY` rules (asset name → domain, class, kind); a new kind = a model with `life` (or a chars.json
 character with `life`) and, if its name fits no rule, one rule. activities.json and spawn.json (divlife) refer to
 these ids; core/entities.js (divlife) queries them. To view and edit an entity: web/dev/assets.html under `pipeline serve`
-(it writes the kit pack or chars.json entry, then runs tools/regen.py; pipeline/devapi.py).
+(pipeline/devapi.py). Values set by hand are in web/assets/game/edits.json (`kit`, `char`) and web/assets/game/vehicles/edits.json
+(`vehicles`, `kinds`: every vehicle of a chassis), as {id: {part: {field: value}}} beside the `fields` that give each value's unit and
+range; pipeline/edits.py lays them over the generated ones (`edit` is what was set, `base` what it covers) and refuses what is out of
+range. Two kit fields exist only by hand: `vary` (%, how far the copies of one model differ in colour, by where each stands) and, on
+a model that is no landmark, `night` (flood | windows | none); both show in the role-play only. data/entity-history.jsonl: {t, id, part, field, from?, to?}, one line a change. data/entity-review.json: marks by eye,
+{key: {mark: ok|fix|recheck, fault, date}}; no mark = not looked at. A mark also has, where known: `notes` [{text, at: [x, y, z],
+part}] (spots in the model's own metres at rest; `part` = the nearest bone or named part), `sha` (the model's file when it was looked at: another file now =
+to be looked at again), `turned` (eighths of a turn seen, 0-8), `by: "builder"` (not the owner's: a builder's ok is kept as recheck), `sent` (waits for
+the owner). `doing` {key: {since}} beside `marks`: models somebody took. Steps and whose yes counts: docs/MODEL_STANDARD.md.
 
 <!-- schema: web/data/catalog/schema.json#/$defs/archetype -->
 Generated by tools/docs.py from `web/data/catalog/schema.json#/$defs/archetype`; edit the schema, not this table.

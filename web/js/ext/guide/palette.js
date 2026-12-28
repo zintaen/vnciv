@@ -1,7 +1,7 @@
 // The index behind the one search box's non-place groups (app/search.js setGroups): every theme, layer and preset and
 // the whole-country view, with the search box's
 // tone-insensitive matching (app/search.js norm). Places are the search box's own first group. (Until round 16 this was
-// a separate Ctrl K dialog; Anh asked for one search: Ctrl K / ⌘K and "/" now both focus the top-bar box.)
+// a separate Ctrl K dialog; the owner asked for one search: Ctrl K / ⌘K and "/" now both focus the top-bar box.)
 import { t } from "../../i18n.js";
 import { norm } from "../../app/search.js";
 import { PRESETS } from "../../app/api.js";
@@ -38,7 +38,7 @@ export function installSearchGroups(app) {
     };
     // No rows that open a feature (Role-play, Journeys and their stories, Data and its tabs, Help, Share, Language, the
     // Map panel, the season calendar, advisors…): each has one visible opener and search does not repeat it
-    // (Anh, 2026-11-30). Search finds places and data: themes, layers, presets.
+    // (owner, 2026-11-30). Search finds places and data: themes, layers, presets.
     add("Action", "home", t("Whole country view"), () => app.home?.(), { kw: "home zoom out toan quoc", icon: "⌂" });
     // themes (the lens picker's), the terrain base map first
     add("Theme", "terrain", t("Terrain"), () => app.setLens(null), { icon: "⛰" });

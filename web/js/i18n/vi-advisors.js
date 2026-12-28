@@ -478,6 +478,8 @@ export default {
   "Last": "Gần nhất",
   "Date": "Ngày",
   "Storm": "Cơn bão",
+  "Quality of life": "Chất lượng sống",
+  "NSO": "Cục Thống kê",
   "Unnamed": "Không tên",
   "Peak": "Đỉnh",
   "Peak sustained wind near Vietnam (knots)": "Sức gió duy trì mạnh nhất khi gần Việt Nam (hải lý/giờ)",

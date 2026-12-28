@@ -27,10 +27,12 @@ def lma_nhahat(A, L):
     add(box(2 * W - 0.6, 3.6, 12.0 - zb + 0.4), base, M(0, 1.8, (12.0 + zb) / 2))
     add(box(2 * W + 0.8, 0.7, zw - 12.0 + 0.8), white, M(0, 13.75, (zw + 12.0) / 2))  # cornice
     add(box(2 * W - 0.4, 0.6, 12.0 - zb + 0.4), white, M(0, 17.3, (12.0 + zb) / 2))
+    add(box(2 * W - 1.6, 1.0, zw - 12.0 - 1.6), wall, M(0, 14.45, (zw + 12.0) / 2 - 0.3))  # the attic the roof stands on, behind the balustrade
     add(mansard(2 * W - 1.6, zw - 12.0 - 1.6, 4.6, 5.2, 14.9, curve=0.6), roof, M(0, 0, (zw + 12.0) / 2 - 0.3))
     add(hip(2 * W - 1.6, 12.0 - zb - 1.0, 6.5, 17.6), roof, M(0, 0, (12.0 + zb) / 2))
     # the wing pavilions' own roofs at the front corners
     for s in (1, -1):
+        add(box(6.6, 1.0, 6.6), wall, M(s * 12.8, 14.45, zw - 3.6))
         add(mansard(6.6, 6.6, 3.6, 2.4, 14.9, curve=0.5), roof, M(s * 12.8, 0, zw - 3.6))
 
     # --- the sides and back: two rows of arched windows ---------------------------------------------------------------
@@ -65,7 +67,6 @@ def lma_nhahat(A, L):
         balustrade(A, Fl, -1.65, 1.65, 14.1, white, 0.8, 0.3)
     # the central bay and its great arch
     zc = zf
-    A.add_trim(box(12.4, 18.6, zc - zw), wall, "plaster", B @ M(0, 9.3, (zc + zw) / 2))
     add(xy_slab(arch(12.4, 18.6, 16), zw, zc), wall)
     A.add_trim(box(12.8, 3.6, zc - zw + 0.4), base, "stone_plinth", B @ M(0, 1.8, (zc + zw) / 2))
     F = face(B, 0, zc)
@@ -73,7 +74,9 @@ def lma_nhahat(A, L):
     A.add(sweep(ring_, 0.45, 16), white, F)  # the arch's moulding
     for s in (1, -1):
         A.add_trim(box(0.9, 8.8, 0.7), white, "stone", F @ M(s * 6.0, 8.0, 0.2))  # its jambs
-        for x in (6.9, 8.0):  # the paired columns
+        A.add_trim(box(2.3, 3.6, 2.0), base, "stone_plinth", F @ M(s * 7.45, 1.8, 0.1))  # the paired columns, on their pedestal
+        A.add_trim(box(2.3, 0.7, 2.0), white, "stone_cornice", F @ M(s * 7.45, 13.95, 0.1))  # and what they carry
+        for x in (6.9, 8.0):
             A.add_trim(cyl(0.32, 0.36, 9.6, 16), white, "stone", F @ M(s * x, 3.6 + 4.8, 0.5 if x < 7 else 0.6))
             A.add_trim(box(0.9, 0.6, 0.9), white, "stone_cornice", F @ M(s * x, 13.5, 0.5))
     A.add_trim(_arch_surround_mesh(9.4, 4.7, 0.28, -0.02, 0.22, 16), white, "stone", F @ M(0, 12.2, 0))
@@ -99,7 +102,7 @@ def lma_nhahat(A, L):
     A.add(capsule(0.4, 0.9, 16, 8), white, F @ M(0, 20.6, 0.0))
     A.add(sphere(0.28, 16, 10), white, F @ M(0, 21.75, 0.0))
     for s in (1, -1):
-        wing = [(0.5, 20.1), (1.6, 20.0), (2.9, 20.5), (3.6, 21.3), (3.3, 22.0), (2.2, 22.3), (1.1, 21.8), (0.5, 21.0)]
+        wing = [(0.3, 20.1), (1.6, 20.0), (2.9, 20.5), (3.6, 21.3), (3.3, 22.0), (2.2, 22.3), (1.1, 21.8), (0.3, 21.0)]
         A.add(xy_slab([(s * x, y) for x, y in wing], -0.12, 0.12), white, F)
     # the steps up to the doors
     for k in range(6):

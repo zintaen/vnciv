@@ -5,6 +5,7 @@ merge=ours, then this runs; docs/CONTRIBUTING.md "Generated files").
     uv run python tools/regen.py --check    # CI: rewrite, then fail if any differs from the commit
 
 What it writes, from what (edit the sources, never the outputs):
+  web/assets/game/chars/chars.json     the people's hand edits laid over it (web/assets/game/edits.json, pipeline/edits.py)
   web/js/ext/list.js                   web/js/ext/<name>/manifest.json (order, late): the extensions ext/index.js loads
   web/js/i18n/vi-more.js, vi.js,       tools/i18n/gen.py: every web/js/i18n/vi-<area>.js, tools/i18n/vi-data*.json and
     vi-data.js, vi-data-more.js          the data files' strings
@@ -22,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXT = ROOT / "web/js/ext"
 OUTPUTS = ["web/js/ext/list.js", "web/js/i18n", "web/data/sources.json", "web/data/data-licences.json", "web/data/catalog",
-           "docs/DATA_CONTRACTS.md", "web/assets/game/kit.json", "web/assets/game/lod.json", "web/assets/game/ASSETS.md",
+           "docs/DATA_CONTRACTS.md", "web/assets/game/kit.json", "web/assets/game/lod.json", "web/assets/game/ASSETS.md", "web/assets/game/chars/chars.json",
            "web/js/ext/game/systems/index.js", "web/js/ext/game/features/index.js"]
 
 
@@ -54,6 +55,8 @@ def run(*cmd):
 
 def main(argv):
     ext_list()
+    if run("-m", "pipeline.edits"):
+        raise SystemExit("regen: pipeline.edits failed")
     for gen in ("tools/registry.py", "tools/kitpacks.py"):  # (stream S1's generators, game/**: run first, the catalog reads kit.json)
         if (ROOT / gen).exists() and run(gen):
             raise SystemExit(f"regen: {gen} failed")

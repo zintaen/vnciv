@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-quansu.glb.gz",
-  "bytes": 212203,
-  "glb_bytes": 1030784,
+  "bytes": 162175,
+  "glb_bytes": 773360,
   "assets": [
    "lma_quansu"
   ]
@@ -74,7 +74,7 @@
      2.3
     ]
    ],
-   "verts": 21535,
+   "verts": 21566,
    "tris": 13348,
    "tint": [],
    "note": "Quán Sứ pagoda: tam quan gate with the bell storey's round window, paved yard with bronze urns, square main hall on a stepped platform with a yellow-pillared gallery and two-tier curved roof",
@@ -234,32 +234,32 @@
      "level": 0,
      "file": "lma-hn-quansu.glb.gz",
      "tris": 13348,
-     "verts": 21535,
-     "bytes": 212203,
+     "verts": 21566,
+     "bytes": 162175,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-quansu-l1.glb.gz",
      "tris": 6674,
-     "verts": 11565,
-     "bytes": 155834,
+     "verts": 11597,
+     "bytes": 101367,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-quansu-l2.glb.gz",
      "tris": 2302,
-     "verts": 3151,
-     "bytes": 51791,
+     "verts": 3183,
+     "bytes": 33593,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-quansu-l3.glb.gz",
      "tris": 800,
-     "verts": 1321,
-     "bytes": 22132,
+     "verts": 1348,
+     "bytes": 14884,
      "screen": 0
     }
    ]

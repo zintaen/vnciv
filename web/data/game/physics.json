@@ -1,0 +1,290 @@
+{
+  "license": "Values chosen for this repository (MIT, original to this repository); material values are rounded handbook figures.",
+  "about": "How the things of the street answer a push: true masses, friction, how they stand and how long until they are back in place. A kind has a material and may override its values (friction, restitution); strength, energy (to part 1 m² of it) and breaks_at are read by nothing yet. Every value: v, its unit, the range an editor may set (min, max), src where it comes from. Read by web/js/ext/game/physics/street.js.",
+  "levels": {
+    "full": {"radius": {"v": 40, "unit": "m", "min": 10, "max": 60, "src": "owner's order: only near the player"}, "bodies": {"v": 160, "unit": "", "min": 20, "max": 400, "src": "measured: under 2 ms a frame"}},
+    "light": {"radius": {"v": 16, "unit": "m", "min": 10, "max": 60, "src": "for a laptop with shared graphics"}, "bodies": {"v": 45, "unit": "", "min": 20, "max": 400, "src": "a third of full"}}
+  },
+  "ground": {"friction": {"v": 0.7, "unit": "", "min": 0.1, "max": 1.2, "src": "rubber on dry paving 0.6-0.85"}, "wet": {"v": 0.45, "unit": "", "min": 0.1, "max": 1.2, "src": "rubber on wet paving 0.4-0.6"}},
+  "water": {
+    "depth": {"v": 1.2, "unit": "m", "min": 0.2, "max": 10, "src": "chosen: how far under its surface what sinks comes to rest (the depths are not measured)"},
+    "drag": {"v": 2.5, "unit": "1/s", "min": 0.1, "max": 20, "src": "chosen: a thrown stool stops within a metre"}
+  },
+  "fell": {
+    "least": {"v": 0.5, "unit": "rad/s", "min": 0.1, "max": 5, "src": "chosen: what is felled does not stand balanced on its foot"},
+    "most": {"v": 1.5, "unit": "rad/s", "min": 0.2, "max": 10, "src": "chosen: the top of a 9 m tree starts at 13 m/s at most; gravity does the rest"},
+    "flat": {"v": 1.45, "unit": "rad", "min": 0.2, "max": 1.57, "src": "chosen: leaning this far it lies, and the last wood at its foot is through"},
+    "drag": {"v": 7, "unit": "m/s²", "min": 0, "max": 50, "src": "chosen: a trunk pushed along by a bumper drags on asphalt (friction 0.7 × g)"}
+  },
+  "breach": {
+    "about": "a blow breaks a wall (physics/breach.js). Nobody measured a wall of these houses: the class is guessed from the house's height and footprint, inferred",
+    "low": {"v": 14, "unit": "m", "min": 3, "max": 60, "src": "inferred: up to four storeys the infill is one brick on edge"},
+    "small": {"v": 250, "unit": "m²", "min": 20, "max": 2000, "src": "inferred: a town house's footprint; larger ones have the thick wall"},
+    "thin": {"v": 0.11, "unit": "m", "min": 0.05, "max": 0.5, "src": "a wall of single bricks (tường 110)"},
+    "thick": {"v": 0.22, "unit": "m", "min": 0.05, "max": 0.6, "src": "a wall of double bricks (tường 220)"},
+    "thin_e": {"v": 20000, "unit": "J/m²", "min": 500, "max": 100000, "src": "docs/DAMAGE.md, section 3: ours, to be tuned"},
+    "thick_e": {"v": 60000, "unit": "J/m²", "min": 500, "max": 300000, "src": "docs/DAMAGE.md, section 3: ours, to be tuned"},
+    "fly": {"v": 0.2, "unit": "", "min": 0.01, "max": 1, "src": "estimated: the share of the energy that sends the pieces off (about 5 m/s), the joints take the rest"},
+    "least": {"v": 0.25, "unit": "m²", "min": 0.05, "max": 5, "src": "chosen: a smaller hole is a crack"},
+    "wide": {"v": 7, "unit": "m", "min": 1, "max": 20, "src": "chosen: the largest hole of this first step; the house stands"},
+    "high": {"v": 6, "unit": "m", "min": 1, "max": 20, "src": "chosen: two storeys"},
+    "deep": {"v": 4, "unit": "m", "min": 1, "max": 12, "src": "chosen: the room one looks into"},
+    "piece": {"v": 0.32, "unit": "m", "min": 0.1, "max": 2, "src": "chosen: about a brick and a half"},
+    "each": {"v": 40, "unit": "", "min": 6, "max": 300, "src": "chosen: pieces a blow; a larger hole has larger ones"},
+    "most": {"v": 200, "unit": "", "min": 10, "max": 600, "src": "at most about 300 were allowed at once; 200, because eight walls at one moment cost too much with more, and small bits without bodies fill the picture"},
+    "fast": {"v": 11, "unit": "m/s", "min": 1, "max": 40, "src": "chosen: no piece goes through the far wall"},
+    "car": {"v": 0.15, "unit": "", "min": 0, "max": 1, "src": "estimated: the share of a vehicle's energy the wall takes, its own front takes the rest"}
+  },
+  "rewind": {
+    "after": {"v": 6, "unit": "s", "min": 1, "max": 600, "src": "chosen: a hat, a stool or a parked vehicle lies still this long; a kind may name its own (kinds.*.back)"},
+    "speed": {"v": 3, "unit": "×", "min": 1, "max": 10, "src": "owner's choice, 2026-12-26, after the film with 2x, 3x and 4x: everything runs back on average this many times as fast as it happened"},
+    "small_longest": {"v": 1, "unit": "s", "min": 0.5, "max": 20, "src": "owner's order: stools, glasses, signs, a hat; a longer event runs faster in its middle"},
+    "vehicle_longest": {"v": 2, "unit": "s", "min": 0.5, "max": 20, "src": "owner's order: vehicles and trees: 60 kg and more; a longer event runs faster in its middle"},
+    "building_longest": {"v": 3.5, "unit": "s", "min": 0.5, "max": 20, "src": "owner's order: buildings, once they can break; a longer event runs faster in its middle"},
+    "freeze": {"v": 0.2, "unit": "s", "min": 0, "max": 1, "src": "owner's order: time stands still first"},
+    "first": {"v": 0.5, "unit": "×", "min": 0.1, "max": 2, "src": "owner's order: it starts slowly"},
+    "last": {"v": 1, "unit": "×", "min": 0.2, "max": 2, "src": "owner's order: the last piece is seen to fit"},
+    "tail": {"v": 0.3, "unit": "s", "min": 0.1, "max": 1, "src": "owner's order: how long at that speed"},
+    "shortest": {"v": 0.7, "unit": "s", "min": 0.4, "max": 5, "src": "chosen: a single stool can still be followed; the stop before it not counted"},
+    "hero": {"v": 10, "unit": "s", "min": 2, "max": 60, "src": "owner's rule, 2026-12-27: so long after the superhero's last blow everything goes back at once, before the player's eyes"},
+    "leave": {"v": 4, "unit": "m", "min": 1, "max": 30, "src": "chosen: the player's own vehicle goes back once they have stepped this far away from it"},
+    "ride": {"v": 25, "unit": "m", "min": 0, "max": 200, "src": "chosen: ridden no farther than this it goes back all the way it came; farther, it stands up where it fell and is back at its place once nobody looks"},
+    "latest": {"v": 30, "unit": "s", "min": 5, "max": 600, "src": "chosen: so long after the last touch it goes back even if one of its things never quite comes to rest"},
+    "wait": {"v": 4, "unit": "s", "min": 1, "max": 60, "src": "chosen: the player's own vehicle, upright again, stays where it is when others stand in its way for this long; it is at its place once nobody looks"},
+    "rate": {"v": 15, "unit": "1/s", "min": 5, "max": 60, "src": "owner's order: 10-15 samples a second"},
+    "samples": {"v": 180, "unit": "", "min": 30, "max": 600, "src": "32 B each, 6 kB a thing at most; beyond it every other one goes"}
+  },
+  "rewindfx": {
+    "things": {"v": 14, "unit": "", "min": 1, "max": 60, "src": "chosen: the nearest so many show how they go back, so that a whole street stays calm"},
+    "far": {"v": 45, "unit": "m", "min": 5, "max": 200, "src": "chosen: farther away nothing is shown"},
+    "faint": {"v": 0.14, "unit": "", "min": 0, "max": 1, "src": "owner's order: in normal play a very faint trail and nothing else"},
+    "trail": {"v": 0.6, "unit": "", "min": 0, "max": 1, "src": "chosen: the trail in the superhero mode"},
+    "tail": {"v": 0.5, "unit": "s", "min": 0.1, "max": 3, "src": "chosen: how long the trail stays behind the piece"},
+    "wide": {"v": 0.035, "unit": "m", "min": 0.005, "max": 0.3, "src": "chosen: half the trail's width at the piece; twice that for large things"},
+    "dust": {"v": 0.5, "unit": "", "min": 0, "max": 1, "src": "chosen"},
+    "edge": {"v": 0.85, "unit": "", "min": 0, "max": 1, "src": "chosen: the light that runs round a dent as it closes"},
+    "drums": {"v": 3, "unit": "", "min": 0, "max": 20, "src": "chosen: so many drum faces at once"},
+    "drum": {"v": 0.4, "unit": "", "min": 0, "max": 1, "src": "owner's order: faint"},
+    "ring": {"v": 1.6, "unit": "s", "min": 0.3, "max": 6, "src": "chosen: comes quickly, goes slowly"},
+    "wideRing": {"v": 3.4, "unit": "m", "min": 0.5, "max": 20, "src": "chosen: across, a car's length less"}
+  },
+  "never": {
+    "about": "Two rules of the owner for whatever comes later (read by nothing yet): people are thrown softly, get up and run, they are not rewound and there is no blood; heritage, temples and buildings of the state are not broken, a blow bounces off.",
+    "rewound": ["person"],
+    "broken": ["heritage", "temple", "pagoda", "church", "communal_house", "state_building"]
+  },
+  "player": {
+    "mass": {"v": 65, "unit": "kg", "min": 30, "max": 120, "src": "drive/crash.js RIDER_KG"},
+    "radius": {"v": 0.25, "unit": "m", "min": 0.15, "max": 0.4, "src": "half the width of the shoulders, turned a little"},
+    "sideways": {"v": 0.16, "unit": "m", "min": 0.1, "max": 0.3, "src": "half the depth of a chest: turned sideways between two things, stepping over what is lower than the hips"},
+    "lean": {"v": 120, "unit": "N", "min": 20, "max": 400, "src": "a walker who meets something: a hand's push"},
+    "push": {"v": 330, "unit": "N", "min": 50, "max": 600, "src": "an adult pushing with the whole weight: about half of it"},
+    "hands": {"v": 1.0, "unit": "m", "min": 0.6, "max": 1.5, "src": "a pushing adult's hands over the ground"},
+    "reach": {"v": 0.75, "unit": "m", "min": 0.3, "max": 1.2, "src": "arms stretched, from the body's middle"},
+    "stuck_after": {"v": 2.5, "unit": "s", "min": 1, "max": 20, "src": "tries to get out for this long, then is set on the nearest free ground"},
+    "bump": {"v": 0.7, "unit": "m/s", "min": 0.2, "max": 5, "src": "chosen: a shove of this speed makes one take a step"},
+    "push_after": {"v": 0.5, "unit": "s", "min": 0, "max": 3, "src": "walking on against it for this long is meant"}
+  },
+  "ride": {
+    "slip_after": {"v": 0.35, "unit": "s", "min": 0.1, "max": 2, "src": "past the tyres' grip for this long, the two-wheeler goes from under its rider"},
+    "slip_speed": {"v": 4, "unit": "m/s", "min": 1, "max": 15, "src": "slower, a foot on the ground holds it"},
+    "kerb_step": {"v": 0.07, "unit": "m", "min": 0.03, "max": 0.3, "src": "a wheel climbs less than this at any angle"},
+    "kerb_angle": {"v": 25, "unit": "°", "min": 0, "max": 60, "src": "a kerb taken flatter than this turns the front wheel away"},
+    "kerb_speed": {"v": 3, "unit": "m/s", "min": 1, "max": 15, "src": "slower, it is walked over"},
+    "damage": {"v": 6, "unit": "", "min": 0, "max": 40, "src": "of the player's 100 health: a slide is no crash (drive/damage.js 6-65)"}
+  },
+  "materials": {
+    "painted_plastic": {
+      "name": "Nhựa sơn (vỏ xe)",
+      "density": {"v": 1050, "unit": "kg/m³", "min": 900, "max": 1400, "src": "ABS and PP panels"},
+      "friction": {"v": 0.35, "unit": "", "min": 0.1, "max": 1.2, "src": "painted plastic on painted plastic 0.3-0.4; with the ground's it makes 0.5, a bike scraping on asphalt (0.4-0.7, drive/crash.js DOWN_MU)"},
+      "restitution": {"v": 0.08, "unit": "", "min": 0, "max": 0.6, "src": "the panels give"},
+      "strength": {"v": 40, "unit": "MPa", "min": 20, "max": 60, "src": "handbook range, rounded"},
+      "energy": {"v": 5000, "unit": "J/m²", "min": 1000, "max": 20000, "src": "handbook range, rounded"}
+    },
+    "plastic": {
+      "name": "Nhựa (ghế, bàn, thùng)",
+      "density": {"v": 920, "unit": "kg/m³", "min": 900, "max": 1400, "src": "polypropylene"},
+      "friction": {"v": 0.35, "unit": "", "min": 0.1, "max": 1.2, "src": "0.3-0.4"},
+      "restitution": {"v": 0.4, "unit": "", "min": 0, "max": 0.8, "src": "a plastic stool bounces"},
+      "strength": {"v": 30, "unit": "MPa", "min": 20, "max": 40, "src": "handbook range, rounded"},
+      "energy": {"v": 8000, "unit": "J/m²", "min": 1000, "max": 20000, "src": "handbook range, rounded"}
+    },
+    "wood": {
+      "name": "Gỗ",
+      "density": {"v": 600, "unit": "kg/m³", "min": 300, "max": 900, "src": "handbook range, rounded"},
+      "friction": {"v": 0.45, "unit": "", "min": 0.1, "max": 1.2, "src": "0.4-0.6"},
+      "restitution": {"v": 0.3, "unit": "", "min": 0, "max": 0.6, "src": "handbook range, rounded"},
+      "strength": {"v": 40, "unit": "MPa", "min": 2, "max": 120, "src": "along the grain; across it a tenth"},
+      "energy": {"v": 500, "unit": "J/m²", "min": 100, "max": 10000, "src": "split along the grain"}
+    },
+    "steel": {
+      "name": "Thép",
+      "density": {"v": 7850, "unit": "kg/m³", "min": 7700, "max": 8000, "src": "handbook range, rounded"},
+      "friction": {"v": 0.4, "unit": "", "min": 0.1, "max": 1.2, "src": "on paving 0.3-0.5"},
+      "restitution": {"v": 0.3, "unit": "", "min": 0, "max": 0.7, "src": "handbook range, rounded"},
+      "strength": {"v": 400, "unit": "MPa", "min": 250, "max": 1000, "src": "mild steel: it bends first"},
+      "energy": {"v": 100000, "unit": "J/m²", "min": 20000, "max": 200000, "src": "handbook range, rounded"}
+    },
+    "glass": {
+      "name": "Kính",
+      "density": {"v": 2500, "unit": "kg/m³", "min": 2400, "max": 2600, "src": "handbook range, rounded"},
+      "friction": {"v": 0.4, "unit": "", "min": 0.1, "max": 1.2, "src": "handbook range, rounded"},
+      "restitution": {"v": 0.4, "unit": "", "min": 0, "max": 0.7, "src": "handbook range, rounded"},
+      "strength": {"v": 40, "unit": "MPa", "min": 20, "max": 150, "src": "annealed; tempered 120"},
+      "energy": {"v": 8, "unit": "J/m²", "min": 4, "max": 20, "src": "handbook range, rounded"}
+    },
+    "ceramic": {
+      "name": "Gốm, sành",
+      "density": {"v": 2300, "unit": "kg/m³", "min": 1800, "max": 2800, "src": "handbook range, rounded"},
+      "friction": {"v": 0.5, "unit": "", "min": 0.1, "max": 1.2, "src": "handbook range, rounded"},
+      "restitution": {"v": 0.2, "unit": "", "min": 0, "max": 0.6, "src": "handbook range, rounded"},
+      "strength": {"v": 30, "unit": "MPa", "min": 10, "max": 80, "src": "handbook range, rounded"},
+      "energy": {"v": 30, "unit": "J/m²", "min": 10, "max": 100, "src": "handbook range, rounded"}
+    },
+    "brick": {
+      "name": "Tường gạch",
+      "density": {"v": 1800, "unit": "kg/m³", "min": 1400, "max": 2100, "src": "with its mortar"},
+      "friction": {"v": 0.65, "unit": "", "min": 0.1, "max": 1.2, "src": "0.6-0.7"},
+      "restitution": {"v": 0.1, "unit": "", "min": 0, "max": 0.4, "src": "handbook range, rounded"},
+      "strength": {"v": 0.3, "unit": "MPa", "min": 0.1, "max": 1, "src": "in tension across the joints"},
+      "energy": {"v": 20, "unit": "J/m²", "min": 5, "max": 60, "src": "of the joints"}
+    },
+    "concrete": {
+      "name": "Bê tông cốt thép",
+      "density": {"v": 2400, "unit": "kg/m³", "min": 2200, "max": 2600, "src": "handbook range, rounded"},
+      "friction": {"v": 0.65, "unit": "", "min": 0.1, "max": 1.2, "src": "0.6-0.7"},
+      "restitution": {"v": 0.1, "unit": "", "min": 0, "max": 0.4, "src": "handbook range, rounded"},
+      "strength": {"v": 3, "unit": "MPa", "min": 1.5, "max": 5, "src": "in tension, before the steel takes it"},
+      "energy": {"v": 120, "unit": "J/m²", "min": 60, "max": 200, "src": "plain concrete"}
+    }
+  },
+  "kinds": {
+    "motorbike": {
+      "name": "Xe máy dựng", "material": "painted_plastic", "hands": true,
+      "mass": {"v": 100, "unit": "kg", "min": 60, "max": 250, "src": "drive/specs.js curbKg"},
+      "masses": {"honda_vision": 97, "honda_sh": 133, "honda_wave_rs": 99, "yamaha_sirius": 100},
+      "com_height": {"v": 0.5, "unit": "m", "min": 0.3, "max": 0.7, "src": "a small motorbike without its rider: 0.45-0.55"},
+      "lean": {"v": 8, "unit": "°", "min": 0, "max": 20, "src": "a small motorbike on its side stand: 8-12"},
+      "stand_foot": {"v": 0.2, "unit": "m", "min": 0.1, "max": 0.35, "src": "from its middle to the foot of the side stand, on its left"},
+      "bar_half": {"v": 0.22, "unit": "m", "min": 0.15, "max": 0.4, "src": "half of what the handlebar takes across: it is locked to the left on the stand, so in a row the ends pass one another (drawn straight: 0.35)"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never, it only falls"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: everything in its heap lies still this long, then it goes back (rewind)"},
+      "back_far": {"v": 30, "unit": "m", "min": 10, "max": 200, "src": "farther off and out of the picture it is back at once"},
+      "keeps_place": true
+    },
+    "rubble": {
+      "name": "Mảng tường vỡ", "material": "brick",
+      "mass": {"v": 20, "unit": "kg", "min": 1, "max": 500, "src": "each by its size: 1800 kg/m³"},
+      "reach": {"v": 0.2, "unit": "m", "min": 0.05, "max": 1, "src": "each by its size"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"}
+    },
+    "stool": {
+      "name": "Ghế nhựa thấp", "material": "plastic",
+      "mass": {"v": 0.8, "unit": "kg", "min": 0.3, "max": 80, "src": "a low plastic stool: 0.6-1.0"},
+      "reach": {"v": 0.2, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    },
+    "table": {
+      "name": "Bàn thấp", "material": "steel",
+      "mass": {"v": 5, "unit": "kg", "min": 0.3, "max": 80, "src": "a small folding steel table: 4-7"},
+      "reach": {"v": 0.35, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    },
+    "crate": {
+      "name": "Thùng nhựa", "material": "plastic",
+      "mass": {"v": 6, "unit": "kg", "min": 0.3, "max": 80, "src": "a plastic crate half full: 2 empty, 12 full of bottles"},
+      "reach": {"v": 0.3, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    },
+    "parasol": {
+      "name": "Dù che nắng", "material": "steel", "hands": true,
+      "mass": {"v": 22, "unit": "kg", "min": 0.3, "max": 80, "src": "a shop's parasol with its concrete foot: 15-30"},
+      "reach": {"v": 0.3, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    },
+    "bin": {
+      "name": "Thùng rác", "material": "plastic", "hands": true,
+      "mass": {"v": 9, "unit": "kg", "min": 0.3, "max": 80, "src": "a street bin of 0.95 m, half full"},
+      "reach": {"v": 0.3, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    },
+    "board": {
+      "name": "Biển trên chân", "material": "steel", "hands": true,
+      "mass": {"v": 14, "unit": "kg", "min": 0.3, "max": 80, "src": "a sheet of 1.1 x 1.3 m on two steel legs with feet: 12-18"},
+      "reach": {"v": 0.4, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    },
+    "aboard": {
+      "name": "Biển chữ A", "material": "wood", "hands": true,
+      "mass": {"v": 7, "unit": "kg", "min": 0.3, "max": 80, "src": "a folding price board: 5-9"},
+      "reach": {"v": 0.35, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    },
+    "cone": {
+      "name": "Cọc tiêu", "material": "plastic",
+      "mass": {"v": 2.5, "unit": "kg", "min": 0.3, "max": 80, "src": "a rubber-footed cone of 0.7 m: 2-4"},
+      "reach": {"v": 0.2, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    },
+    "planter": {
+      "name": "Chậu cây", "material": "ceramic",
+      "mass": {"v": 22, "unit": "kg", "min": 0.3, "max": 80, "src": "a pot of 0.4-0.55 m with soil: 14-35; a vehicle at 16 km/h or more breaks it (world/knock.js)"},
+      "reach": {"v": 0.35, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    },
+    "stall": {
+      "name": "Xe hàng, quầy hàng", "material": "wood", "hands": true,
+      "mass": {"v": 75, "unit": "kg", "min": 5, "max": 300, "src": "each by its own: world/knock.js THINGS, 14-95"},
+      "bulk": {"v": 60, "unit": "kg/m³", "min": 5, "max": 600, "src": "chosen: a stall of the tiles by the box round it, mostly air"},
+      "reach": {"v": 0.8, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    },
+    "tree": {
+      "name": "Cây", "material": "wood", "hands": false,
+      "slim": {"v": 0.018, "unit": "", "min": 0.005, "max": 0.05, "src": "a street tree's half girth to its height: 8 m, 0.29 m across"},
+      "reach": {"v": 0.35, "unit": "m", "min": 0.1, "max": 1.5, "src": "core/rules/contact.js: a trunk"},
+      "back": {"v": 6, "unit": "s", "min": 2, "max": 600, "src": "chosen: as everything's"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: its stem breaks by the material's strength"},
+      "keeps_place": true
+    },
+    "post": {
+      "name": "Cột đèn, cột biển", "material": "steel", "hands": false,
+      "per_m": {"v": 12, "unit": "kg/m", "min": 3, "max": 200, "src": "a steel lamp post of 8 m: 90-120 kg"},
+      "reach": {"v": 0.2, "unit": "m", "min": 0.1, "max": 1.5, "src": "core/rules/contact.js: a post"},
+      "back": {"v": 6, "unit": "s", "min": 2, "max": 600, "src": "chosen: as everything's"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: it falls whole"},
+      "keeps_place": true
+    },
+    "vehicle": {
+      "name": "Ô tô, xích lô, ba gác đỗ", "material": "steel", "hands": true,
+      "mass": {"v": 1200, "unit": "kg", "min": 60, "max": 20000, "src": "each by its own: drive/specs.js mass; the measured streets' parked cars by masses: empty weights from general knowledge, rounded to 50 kg, no source opened yet"},
+      "masses": {"car_toyota_vios": 1100, "car_honda_crv": 1650, "car_mazda_cx5": 1550, "car_hyundai_accent": 1150, "car_toyota_innova": 1700},
+      "friction": {"v": 0.7, "unit": "", "min": 0.1, "max": 1.2, "src": "rubber on paving with the handbrake on: a person cannot push it"},
+      "reach": {"v": 1, "unit": "m", "min": 0.1, "max": 1.5, "src": "the ground it holds, from its middle"},
+      "back": {"v": 8, "unit": "s", "min": 2, "max": 600, "src": "chosen: as the motorbikes'"},
+      "breaks_at": {"v": 0, "unit": "J", "min": 0, "max": 100000, "src": "0: never"},
+      "keeps_place": true
+    }
+  }
+}

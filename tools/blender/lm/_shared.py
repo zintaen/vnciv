@@ -284,7 +284,16 @@ def vn_flag(A, m, fw=3.0):
 
 def apron(A, B, poly, d, col="paving"):
     """Ground context: a paved apron d metres round an outline [(x, z)…] (6 cm proud of the ground)."""
-    A.add(prism(offset(poly, d), 0.06, 0.0), col, B)
+    from mathutils import Vector
+    from mathutils.geometry import delaunay_2d_cdt
+    ring = offset(poly, d)
+    V, F = prism(ring, 0.06, 0.0)
+    top = max(v[1] for v in V)
+    F = [f for f in F if len({round(V[i][1], 3) for i in f}) > 1]  # the sides; the top anew: in a notch the outline crosses itself
+    n = len(ring)
+    at, _, tris, *_ = delaunay_2d_cdt([Vector((x, z)) for x, z in ring], [(i, (i + 1) % n) for i in range(n)], [], 1, 1e-4)
+    flip = lambda t: (at[t[1]] - at[t[0]]).cross(at[t[2]] - at[t[0]]) > 0  # noqa: E731  (up is +y: clockwise in x, z)
+    A.add(([*V, *((p.x, top, p.y) for p in at)], [*F, *([len(V) + i for i in (t[::-1] if flip(t) else t)] for t in tris)]), col, B)
 
 
 def fence(A, B, pts, h=1.6, step=2.4, post="stone_light", rail="iron_dark"):
@@ -315,7 +324,7 @@ def lamp(A, B, x, z, h=4.2, heads=1):
         dx, dz = (0.0, 0.0) if heads == 1 else (0.6 * sin(a), 0.6 * cos(a))
         if heads > 1:
             A.add(box(0.06, 0.06, 0.6), "iron_dark", B @ M(x + dx / 2, h - 0.1, z + dz / 2, 0, a, 0))
-        A.add(sphere(0.25, 16, 8), "lamp_globe", B @ M(x + dx, h + 0.25, z + dz))
+        A.add(sphere(0.25, 16, 8), "lamp_globe", B @ M(x + dx, h + (0.25 if heads == 1 else 0.14), z + dz))  # (on its arm)
 
 
 def kit_tree(A, m, x, z, h, kind="tree_bang"):

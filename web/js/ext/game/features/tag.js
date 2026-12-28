@@ -86,10 +86,10 @@ function onTag(S, m) {
   } else if (m.a === "end") end(S, m.s === "left" ? SAY.left() : t("Tag stopped."));
 }
 
-addKey({ action: "tag", default: "t", order: 64, group: () => t("Online"), label: () => t("Challenge to tag"), run: ask });
+addKey({ online: true, action: "tag", default: "t", order: 64, group: () => t("Online"), label: () => t("Challenge to tag"), run: ask });
 
 register("feature", {
-  id: "tag", order: 76,
+  id: "tag", order: 76, online: true,
   key: (S, k) => {
     if (S.tagAsk && (k === "y" || k === "n")) { answer(S, k === "y"); return true; }
   },

@@ -7,7 +7,7 @@ import {
   MeshStandardMaterial, Object3D, PlaneGeometry, Sprite, SpriteMaterial, SRGBColorSpace,
 } from "../../../vendor/three/three.module.js";
 import { SIDEWALK, widthOf } from "../../../core/space.js";
-import { KIT_NIGHT, getAsset, kitInfo, levelDone, levelsOf, loadPack, needLevel } from "../assets.js";
+import { KIT_NIGHT, getAsset, kitInfo, levelDone, levelsOf, loadPack, needLevel, waiting } from "../assets.js";
 import { loadCatalogVehicle, loadChars, vehicle } from "../chars.js";
 import { track } from "../look/shade.js";
 import { hubFronts } from "../systems/lamps.js";
@@ -60,7 +60,7 @@ function isHubSpotClear(x, y, hit, wet, occHit = null) {
 
 /** Whether a plot is free, level ground: no building, water, carriageway, rail, park (unless `parks`) or placed thing,
  *  and no street tree on it or in front of its door (unless `trees`). */
-function plotFree(S, h, [x0, z0, x1, z1], { parks, trees }) {
+function plotFree(S, h, [x0, z0, x1, z1], { parks, trees, bay }) {
   const W = S.world, sp = W?.space, pts = [], c = Math.cos(h.yaw), s = Math.sin(h.yaw);
   if (!trees && W?.crowns?.(h.x, h.y, 24).some(([tx, , ty]) => {
     const lx = (tx - h.x) * c + (ty - h.y) * s, lz = (tx - h.x) * s - (ty - h.y) * c;
@@ -69,16 +69,21 @@ function plotFree(S, h, [x0, z0, x1, z1], { parks, trees }) {
   const nx = Math.ceil((x1 - x0) / 1.6), nz = Math.ceil((z1 - z0) / 1.6);
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
     const p = toScene(h, x0 + ((x1 - x0) * i) / nx, z0 + ((z1 - z0) * j) / nz);
-    if (W?.block?.hit?.(p.x, p.y, 0.5) || sp?.wet?.(p.x, p.y) || sp?.clear?.(p.x, p.y) < 0.5 || sp?.rail?.(p.x, p.y) < 1) return false;
+    if (W?.block?.hit?.(p.x, p.y, 0.5) || S.C?.measured?.inside(p.x, p.y) || sp?.wet?.(p.x, p.y) || sp?.clear?.(p.x, p.y) < 0.5 || sp?.rail?.(p.x, p.y) < 1) return false;
     if (!parks && W?.park?.(p.x, p.y) > -Infinity) return false;
     pts.push(p);
   }
   if (W?.surface) { const g = pts.map((p) => W.surface(p.x, p.y)); if (Math.max(...g) - Math.min(...g) > 0.6) return false; }
+  // (the ambulance's way out of its bay to the carriageway: no trunk, post or sign in it)
+  if (bay && sp?.occ?.hit) for (let z = bay[1]; z < z1 + 12; z += 1) { const p = toScene(h, bay[0], z); if (sp.occ.hit(p.x, p.y, 1.2)) return false; if (sp.clear?.(p.x, p.y) < -1) break; }
   return !sp?.occ?.hit || !pts.some((p) => sp.occ.hit(p.x, p.y, 0.5));
 }
 
+/** Would a place at (x, y) stand in the first view of whoever enters (world.start {x, y, yaw}): within 60 m, 45 degrees to either side? Seen from behind there, it stood on the open square before Bến Thành market. */
+export const inFirstView = (at, x, y) => { if (!at) return false; const dx = x - at.x, dy = y - at.y, d = Math.hypot(dx, dy); return d < 60 && dx * Math.sin(at.yaw || 0) + dy * Math.cos(at.yaw || 0) > 0.7 * d; };
+
 /** The free plot nearest (sx, sy) within `reach` m that fronts a street squarely, or null. */
-function pickPlot(S, sx, sy, plot, { reach = 150, avoid = [], minSep = 40, parks = false, trees = false } = {}) {
+function pickPlot(S, sx, sy, plot, { reach = 150, avoid = [], minSep = 40, parks = false, trees = false, bay = null } = {}) {
   const half = (S.C?.half_m || 220) - 12, cands = [];
   for (const row of S.C?.roads || []) {
     if (row[0] === 5 || row[0] === 7) continue; // (a street an ambulance can use)
@@ -89,11 +94,11 @@ function pickPlot(S, sx, sy, plot, { reach = 150, avoid = [], minSep = 40, parks
       if (!(L > 1) || Math.hypot(ax + (dx * Math.max(0, Math.min(L, t))) / L - sx, ay + (dy * Math.max(0, Math.min(L, t))) / L - sy) > reach + off) continue;
       for (let u = 2; u < L; u += 4) for (const s of [1, -1]) {
         const nx = (-dy / L) * s, ny = (dx / L) * s, x = ax + (dx / L) * u + nx * off, y = ay + (dy / L) * u + ny * off, d = Math.hypot(x - sx, y - sy);
-        if (d <= reach && Math.abs(x) < half && Math.abs(y) < half && !avoid.some((a) => Math.hypot(x - a.x, y - a.y) < minSep)) cands.push({ x, y, yaw: Math.atan2(-nx, ny), d });
+        if (d <= reach && Math.abs(x) < half && Math.abs(y) < half && !inFirstView(S.world?.start, x, y) && !avoid.some((a) => Math.hypot(x - a.x, y - a.y) < minSep)) cands.push({ x, y, yaw: Math.atan2(-nx, ny), d });
       }
     }
   }
-  return cands.sort((a, b) => a.d - b.d).find((h) => plotFree(S, h, plot, { parks, trees })) || null;
+  return cands.sort((a, b) => a.d - b.d).find((h) => plotFree(S, h, plot, { parks, trees, bay })) || null;
 }
 
 /** A service place's plot: beside a real one the map has (C.services, pipeline/build/game_services.py), else the nearest
@@ -101,10 +106,10 @@ function pickPlot(S, sx, sy, plot, { reach = 150, avoid = [], minSep = 40, parks
 function siteOf(S, id, sx, sy, avoid, minSep) {
   const P = PLACES[id], real = S.C?.services?.[P.kind] || [];
   for (const trees of [false, true]) for (const [x, y, name] of real) {
-    const h = pickPlot(S, x, y, P.plot, { avoid, minSep, trees });
+    const h = pickPlot(S, x, y, P.plot, { avoid, minSep, trees, bay: P.bay });
     if (h) return { x: h.x, y: h.y, yaw: h.yaw, near: name };
   }
-  const h = pickPlot(S, sx, sy, P.plot, { reach: 600, avoid, minSep }) || pickPlot(S, sx, sy, P.plot, { reach: 600, avoid, minSep, parks: true, trees: true });
+  const h = pickPlot(S, sx, sy, P.plot, { reach: 600, avoid, minSep, bay: P.bay }) || pickPlot(S, sx, sy, P.plot, { reach: 600, avoid, minSep, parks: true, trees: true, bay: P.bay });
   return h ? { x: h.x, y: h.y, yaw: h.yaw } : pickRoadsideSpot(S, sx, sy, avoid, minSep);
 }
 
@@ -119,7 +124,7 @@ function pickRoadsideSpot(S, seedX, seedY, avoid = null, minSep = 55) {
   const evalSpot = (x, y) => {
     if (Math.abs(x) > half || Math.abs(y) > half) return null;
     if (avoids.some((a) => Math.hypot(x - a.x, y - a.y) < minSep)) return null;
-    if (!isHubSpotClear(x, y, hit, wet, occHit)) return null;
+    if (S.C?.measured?.inside(x, y, 1) || !isHubSpotClear(x, y, hit, wet, occHit)) return null;
     const rd = nearestRoadDir(roads, x, y);
     if (roads.length && (rd.roadDist < 3.2 || rd.roadDist > 22)) return null;
     return { x, y, yaw: rd.yaw, score: Math.abs(rd.roadDist - 6.5) };
@@ -185,7 +190,7 @@ function boardTexture({ size: [w, h], bg, frame, mark, lines }) {
   const side = mark && mark !== "top" ? H * 0.82 : 0, r = mark === "top" ? H * 0.2 : H * 0.3, mx = mark === "top" ? W / 2 : H * 0.5, my = mark === "top" ? H * 0.32 : H / 2;
   if (mark === "cross") {
     g.fillStyle = "#ffffff"; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fill();
-    g.fillStyle = "#d3202a"; g.fillRect(mx - r * 0.2, my - r * 0.66, r * 0.4, r * 1.32); g.fillRect(mx - r * 0.66, my - r * 0.2, r * 1.32, r * 0.4);
+    g.fillStyle = "#1f8a4c"; g.fillRect(mx - r * 0.2, my - r * 0.66, r * 0.4, r * 1.32); g.fillRect(mx - r * 0.66, my - r * 0.2, r * 1.32, r * 0.4);
   } else if (mark) {
     g.fillStyle = "#ffd83a"; g.beginPath();
     for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.382 : r; g.lineTo(mx + Math.cos(a) * q, my + Math.sin(a) * q); }
@@ -236,13 +241,15 @@ export function wallDiscs(h, lines, r = 0.14) {
 
 /** Stand the places of resolveCityHubs() in the scene. The kit models come with their pack (`ready` settles then); their
  *  walls take the ground (occupancy), their boards and rooms are lit at night. */
-export function createCityHubs3d(scene, world, hubs) {
+export function createCityHubs3d(scene, world, hubs, from = () => null) {
   const root = new Group();
   root.name = "city_hubs_3d";
   const disposables = [];
   const geo = (g) => { disposables.push(g); return g; };
   const mat = (m) => { disposables.push(m); track(m); return m; };
   const tex = (t) => { disposables.push(t); return t; };
+  // (the way down out of the map: only a place in sight of the landing loads its vehicles for it, the rest once the player stands)
+  const rideTurn = (h) => { const p = from(); return Promise.resolve(p && Math.hypot(h.x - p[0], h.y - p[1]) > 100 ? waiting() : null); };
 
   const boards = [], puffs = [], lights = [], rides = [];
   let panes = null;
@@ -289,7 +296,7 @@ export function createCityHubs3d(scene, world, hubs) {
         const s = new Sprite(m); g.add(s); puffs.push({ s, at: info.steam, phase: i / 5 });
       }
     }
-    for (const [id, x, z, yaw, up] of info?.ride || []) loadChars().then(() => loadCatalogVehicle(id)).then((ok) => {
+    for (const [id, x, z, yaw, up] of info?.ride || []) rideTurn(h).then(loadChars).then(() => loadCatalogVehicle(id)).then((ok) => {
       if (gone || !ok) return;
       const v = vehicle(id, { forceBadge: false }), far = new LOD();
       v.setKickstand?.(true, true); v.update?.(0, 0, 0);

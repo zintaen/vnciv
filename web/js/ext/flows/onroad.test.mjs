@@ -11,9 +11,9 @@
 // Prints the counts; exits 1 on any violation.
 import { readFileSync } from "node:fs";
 import { makeGrid } from "../../hex.js";
-import { chainRoads, polyline, atLen, P, moverAt, mouthPx, riverFrac } from "../street/geom.js";
+import { withLines, roadLines, polyline, atLen, P, moverAt, mouthPx, riverFrac } from "../street/geom.js";
 import { chaikin, laneRoom, coastalShips, shipAt, bargeAt, fishPath, fishAt } from "./model.js";
-import { railNet, railLine, seaLane, seaShips, shipAt as seaShipAt } from "../traffic/routes.js";
+import { seaLane, seaShips, shipAt as seaShipAt } from "../traffic/routes.js";
 
 const t0 = Date.now();
 const rec = [];
@@ -24,7 +24,7 @@ const { riverBank } = await import("../../render/art/water.js");
 
 const root = new URL("../../../data/", import.meta.url);
 const load = (n) => JSON.parse(readFileSync(new URL(`${n}.json`, root)));
-const world = load("world"), infra = load("infrastructure"), flows = load("flows"), motion = load("motion_routes");
+const world = load("world"), infra = withLines(load("infrastructure"), load("road_lines")), flows = load("flows"), motion = load("motion_routes");
 const grid = makeGrid(world.grid), R = grid.R, water = world.water;
 const cellOf = (x, y) => grid.cellAt(x, y);
 const sea = (x, y) => { const c = cellOf(x, y); return c >= 0 && (water[c] === 1 || water[c] === 2); };
@@ -108,7 +108,7 @@ const near = (x, y, hx, hy, r = R) => Math.hypot(x - hx, y - hy) <= r;
 // 2D: 46 road runs, 33 km, the longest 4.3 km, and 7 rail runs, 6.4 km, lay along the ribbon, in the valleys and on the
 // delta's wide branches; owner: roads and rails drawn on the river) -----------------------------------------------------
 {
-  const ALONG = 0.5, STEP = 0.1; // map units: 100 m, 20 m
+  const ALONG = 0.7, STEP = 0.1; // map units: 140 m (the mapped lines are simplified at 30 m), 20 m
   const reach = BRIDGE_REACH * R;
   const bridge = (x, y) => infra.bridges.some((b) => { const dx = b[2] - b[0], dy = b[3] - b[1], l2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - b[0]) * dx + (y - b[1]) * dy) / l2)); return Math.hypot(x - b[0] - u * dx, y - b[1] - u * dy) <= reach; });
   for (const s of [8, 20]) {
@@ -132,7 +132,7 @@ const near = (x, y, hx, hy, r = R) => Math.hypot(x - hx, y - hy) <= r;
 
 // --- flows: road lights (dashes slide along every chain: every point of it is a light at some moment) --------------
 for (const cls of [0, 1]) {
-  for (const pl of chainRoads(grid, infra.roads, cls, infra.bridges)) {
+  for (const pl of roadLines(infra, cls)) {
     for (let s = 0; s <= pl.len; s += R / 8) {
       atLen(pl, s);
       if (!ground(P.x, P.y)) continue;
@@ -183,9 +183,8 @@ for (const b of flows.barges) {
       check("traffic port ships", sea(P.x, P.y) || near(P.x, P.y, s.pts[0][0], s.pts[0][1]), P.x, P.y);
     }
   }
-  const rn = railNet(grid, infra, 0);
   for (const r of motion.rail) {
-    const pl = polyline(railLine(grid, r.cells, rn));
+    const pl = infra.lines.trains[r.id];
     for (let s = 0; s <= pl.len; s += R / 8) {
       atLen(pl, s);
       if (!ground(P.x, P.y)) continue; // (off the land, where the rail layer is cut: ext/traffic draws no car there)
@@ -196,7 +195,7 @@ for (const b of flows.barges) {
 }
 // --- street: motorbikes and cars (keep right by up to the national road's drawn half-width), river boats ------------
 {
-  for (const cls of [0, 1]) for (const pl of chainRoads(grid, infra.roads, cls, infra.bridges)) {
+  for (const cls of [0, 1]) for (const pl of roadLines(infra, cls)) {
     for (const Rpx of [20, 60]) {
       const s = Rpx / R, rw = roadWidths(Rpx), half = (cls ? rw.major : rw.inter) / s / 2, side = half * 0.5;
       for (let c0 = 0; c0 < 2; c0 += (R / 6) / pl.len) {

@@ -3,14 +3,15 @@
 // nobody walking on a carriageway outside a crossing.
 import { buildGraph, lightAt } from "../web/js/core/graph.js";
 import { allowed } from "../web/js/core/roads.js";
-import { createWorldSim, WINDOW, DT } from "../web/js/core/sim.js";
+import { createWorldSim, DT } from "../web/js/core/sim.js";
 import { walkerAt, vehicleAt, planVehicles, roadEnds } from "../web/js/ext/game/logic.js";
 import { crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, stepWalker, crossing, pedSignals } from "../web/js/ext/game/world/place.js";
-import { zebraSpots, ribbons, polygons, topOf } from "../web/js/ext/game/geom.js";
+import { zebraSpots, ribbons, planMesh, polygons, topOf } from "../web/js/ext/game/geom.js";
 import { readFileSync } from "node:fs";
 import { createSpace } from "../web/js/core/space.js";
 const TRANSIT = JSON.parse(readFileSync(new URL("../web/data/transit.json", import.meta.url))), TRAVEL = JSON.parse(readFileSync(new URL("../web/data/game/travel.json", import.meta.url)));
-import { widthOf, ROAD_W, surfaceOf, polyGrid, PAVE, SIDEWALK } from "../web/js/core/space.js";
+import { widthOf, ROAD_W, surfaceOf, polyGrid, sideOf, KERB_M, PAVE, SIDEWALK } from "../web/js/core/space.js";
+import { byMetre, planLift, streetPlan } from "../web/js/core/streetplan.js";
 import { rng } from "../web/js/core/util.js";
 import { planParked, KINDS } from "../web/js/ext/game/drive/vehicle.js";
 const VCAT = new Map(JSON.parse(readFileSync(new URL("../web/data/catalog/vehicle.json", import.meta.url))).archetypes.map((a) => [a.id, a.visual?.scale?.true_m]));
@@ -20,7 +21,7 @@ export const parkedPlan = (g, sp) => planParked(g, 5, { cap: 400, ok: (x, y) => 
 export const SIZE = (k) => { const t = VCAT.get(`vehicle.${KINDS[k].bike ? "motorbike" : "car"}.${k}`); return t ? [t[0], t[2]] : null; };
 import { boxesOverlap, stopLine, layersMeet } from "../web/js/core/traffic.js";
 
-export const T0 = 1764000000 - (1764000000 % WINDOW); // a window start (the tests' fixed time)
+export const T0 = 1764000000; // (the tests' fixed time)
 const WID = { bike: 0.7, car: 1.8, big: 2.5 };
 export const graphOf = (C, core) => (core ? buildGraph([], { core: { ...core, edges: core.edges.filter((e) => e.cls <= 4) }, half: C.half_m }) : buildGraph(C.roads || [], { half: C.half_m }));
 
@@ -49,7 +50,7 @@ export async function spawnChecks(C, core, rows, sp, kit, feet = () => {}) {
   ws.advance(T0);
   for (const a of ws.agents) {
     counts.vehicles++; feet("vehicle", a.x, a.y);
-    const e = ws.sim.agents.find((q) => q.id === a.id % 1e5)?.e;
+    const e = ws.sim.agents.find((q) => q.id === a.id)?.e;
     if (sp.hit(a.x, a.y, a.w / 2)) { counts.vInBuilding++; worst.push({ what: "vehicle", why: "building", x: Math.round(a.x), y: Math.round(a.y) }); }
     if (!e?.layer && !over.has(e?.osm) && sp.wet(a.x, a.y)) { counts.vInWater++; worst.push({ what: "vehicle", why: "water", x: Math.round(a.x), y: Math.round(a.y) }); }
   }
@@ -124,12 +125,11 @@ export function simChecks(C, core, rows, sp, args) {
   const counts = { samples: 0, overlap: 0, wrongWay: 0, redRun: 0, removed: 0, stuck: 0 }, worst = [];
   const prev = new Map(), still = new Map(), B = { bike: 3, car: 3, big: 2.5 }; // (comfortable braking, m/s²: traffic.js IDM b)
   const meets = (e, f, x, y) => layersMeet(g, e, f, x, y); // (core/traffic.js: one rule for the sim and the validator)
-  let last = new Map(), win = null;
+  let last = new Map();
   const t1 = performance.now();
-  for (let t = T0 + DT; t < T0 + mins * 60 - 1e-6; t += DT) { // (ends before the next window's population)
+  for (let t = T0 + DT; t < T0 + mins * 60 - 1e-6; t += DT) {
     ws.advance(t);
     const sim = ws.sim, items = [], now = new Map();
-    if (win !== ws.window) { win = ws.window; last = new Map(); still.clear(); }
     for (const a of sim.agents) now.set(a.id, a);
     for (const [id, a] of last) if (!now.has(id) && a.leaving !== "map") { counts.removed++; worst.push({ what: "removed", x: Math.round(a.x), y: Math.round(a.y) }); }
     last = now;
@@ -158,24 +158,29 @@ export function simChecks(C, core, rows, sp, args) {
 
 /** Feet and wheels against the drawn ground (target 0): the height the 3D stands a point on (core/space.js
  *  surfaceOf, what world.js surface() and detail/draw.js surface() ask; kit models are lifted by their own min y) vs
- *  the top of the triangles drawn there (geom.js ribbons(): sidewalk band, kerb, carriageway as the 3D draws them,
+ *  the top of the triangles drawn there (geom.js ribbons() and planMesh(): pavement, kerb, carriageway as the 3D draws them,
  *  and the polygons given: parks, island land) or the base when higher (`base` m under the ground: the scenes' plane −0.3, the
  *  street tiles' terrain −LIFT), inside ±half. → {add(what, x, y), result() → {n, low (> 3 cm under), high (> 10 cm over), worst}}. */
 export function feetChecker(rows, { ground = () => 0, width = (r) => r.w ?? ROAD_W[r[0]], drawn = () => true, polys = [], base = -0.3, half = Infinity } = {}) {
-  const st = (f) => (c, row) => (drawn(c) ? f(c, width(row)) : null);
-  const bufs = [ribbons(rows, st((c, w) => (c >= 5 ? null : { w: w + SIDEWALK(c), c: "#000000", lift: PAVE.walk })), ground),
-    ribbons(rows, st((c, w) => (c >= 5 ? null : { w: w + 0.7, c: "#000000", lift: PAVE.kerb })), ground),
-    ribbons(rows, st((c, w) => ({ w, c: "#000000", lift: PAVE.road(c) })), ground),
-    ...polys.filter(([p]) => p?.length).map(([p, lift]) => polygons(p, "#000000", lift, ground))];
+  // the three bands the game draws: the pavement (a country road's verge) a strip each side, the sloping kerb, the carriageway; where streets meet, one surface (core/streetplan.js)
+  const on = rows.filter((r) => drawn(r[0])), run = (g) => { for (;;) { const q = g.next(); if (q.done) return q.value; } }, c = "#000000";
+  const plan = run(streetPlan(on, { walk: sideOf, soft: (r) => r.soft, bend: 30, ground })); plan.ground = byMetre(ground);
+  const st = (f) => (k, r) => f(k, width(r), r), M = run(planMesh(plan, { road: () => c, walk: c, kerb: c, sides: { lift: PAVE.walk, d: 0.5, c, ground }, verge: { lift: PAVE.verge, d: 0.5, c, ground } }));
+  const streets = [M.road, M.walk, M.kerb,
+    ribbons(on, st((k, w, r) => (k >= 5 ? null : r.soft ? { w: w + sideOf(r), c, lift: PAVE.verge } : { w: w + SIDEWALK(k), in: w + 2 * KERB_M, c, lift: PAVE.walk })), ground, plan),
+    ribbons(on, st((k, w, r) => (k >= 5 || r.soft ? null : { w: w + 2 * KERB_M, in: w, liftIn: PAVE.road(k), c, lift: PAVE.walk })), ground, plan),
+    ribbons(on, st((k, w) => ({ w, c, lift: PAVE.road(k) })), ground, plan)].filter((m) => m?.index?.length);
+  const lawns = polys.filter(([p]) => p?.length).map(([p, lift]) => polygons(p, c, lift, ground)), bufs = [...streets, ...lawns];
   const tri = topOf(bufs), top = (x, y) => Math.max(tri(x, y), ground(x, y) + base); // (the base plane is drawn everywhere)
-  const lawn = topOf(bufs.slice(3)); // (as world.js: off the streets, the drawn lawn / island polygon, else the base)
-  const surf = surfaceOf(rows, ground, { width, drawn, off: (x, y) => { const h = lawn(x, y); return h > -Infinity ? h - ground(x, y) : base; } });
+  const lawn = topOf(lawns); // (as world.js: off the streets, the drawn lawn / island polygon, else the base)
+  const surf = surfaceOf(on, ground, { width, plan, planLift, off: (x, y) => Math.max(base, lawn(x, y) - ground(x, y)) });
   const r = { n: 0, low: 0, high: 0, worst: [] };
   return {
     add(what, x, y) {
       if (Math.abs(x) > half || Math.abs(y) > half) return; // (off the square: the street tiles' ground, checked there)
-      const d = surf(x, y) - top(x, y);
+      let d = surf(x, y) - top(x, y);
       r.n++;
+      if (d < -0.03 || d > 0.1) for (const [i, j] of [[0.02, 0], [-0.02, 0], [0, 0.02], [0, -0.02]]) { const q = surf(x + i, y + j) - top(x + i, y + j); if (q >= -0.03 && q <= 0.1) { d = q; break; } } // (a hairline between two triangles, where the two ways to ask differ, is no foot in the ground: it is one 2 cm on as well)
       if (d < -0.03) r.low++; else if (d > 0.1) r.high++; else return;
       if (r.worst.length < 8) r.worst.push({ what, x: Math.round(x), y: Math.round(y), d: +d.toFixed(3) });
     },

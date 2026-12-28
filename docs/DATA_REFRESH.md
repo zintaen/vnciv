@@ -11,6 +11,19 @@ The weekly workflow (`.github/workflows/freshness.yml`, `tools/freshness_check.p
 and opens or updates one issue, "Data freshness: N sources have newer releases". The issue names the exact
 `pipeline refresh <id>` command for every newer source. Nothing is ever committed automatically.
 
+**What is new on the built streets is NOT part of the weekly run yet: it is off until the owner turns it on.** `python3 -m pipeline street news` lists
+what came since each built street was last looked at (KartaView photos, changes of the map, large works); it only reports. New Mapillary photos need the
+key of a person, so they are seen only when the command runs on a computer that has one. To turn it on, paste this step into
+`.github/workflows/freshness.yml` before "Check the links":
+
+```yaml
+      - name: What is new on the built streets
+        # Reports only. Mapillary needs a key and is left out here (the list says so); KartaView, OpenStreetMap and the list of works need none.
+        if: always()
+        continue-on-error: true
+        run: python3 -m pipeline street news >> "$GITHUB_STEP_SUMMARY"
+```
+
 ## What a run does
 
 1. **Check.** It runs the source's weekly check. If nothing is newer it stops (`--force` downloads and diffs anyway).
@@ -327,3 +340,9 @@ PMTiles archives (`web/data/h3.json`, `web/data/game/*.json`), and the OSM accur
   `--min-age-days` / `--no-keep-ref`) removes orphaned blobs while keeping every manifest entry and `origin/main` ref.
 - **Targeted delete**: `uv run python tools/store.py cdn-delete <key ...> [--apply] [--force]` deletes explicit keys
   (refusing live/kept keys unless `--force`).
+
+## Road signs and markings (QCVN 41)
+
+The table changes only with a new edition: `tools/signs41/extract/README.txt` (from the gazette's pages to faces.json),
+then `tools/signs41/table.py`, `tools/signs41/check.py PAGES URL` and `tests/test_signs.py`. After a refresh of the
+Mapillary signs run `uv run python tools/signs41/counts.py`.

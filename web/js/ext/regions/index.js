@@ -1,4 +1,4 @@
-// Regional life (phase R, Anh 2026-11-29: "the 2D mode is an all-round atlas … the diversity of every region's
+// Regional life (phase R, owner 2026-11-29: "the 2D mode is an all-round atlas … the diversity of every region's
 // entities at every zoom, not only on hover"). Each region's own landscapes, architecture, people at work, weather and
 // food, at real places from regions.json (pipeline/build/ext_regions.py: every item quoted from a source, placed from
 // Wikipedia / Wikidata coordinates), always animated with Effects on:

@@ -88,7 +88,7 @@ What is sent, and what is not:
   rate-limit rows older than 2 days; the function calls it on about 1 request in 200, so no pg_cron job is needed. Run it by hand any time with
   `select public.vnciv_telemetry_purge();`.
 
-## Deploy (Anh)
+## Deploy (owner)
 
 From the repo root, with the Supabase CLI logged in and linked as for the contact form (steps 1–2 above):
 
@@ -177,7 +177,7 @@ fails writes nothing, so its last good file stays; the run then shows red in Act
 Local run (no upload): `uv run --locked --script pipeline/live/gfs.py out && python3 pipeline/live/now.py out && python3 tools/live_nature.py out`.
 Function test (no network): `node --experimental-strip-types tests/weather_upload.mjs`.
 
-## Setup (Anh, once)
+## Setup (owner, once)
 
 1. **Create the bucket.** Supabase dashboard → project `lvnzcwjxreamelewdwql` → **Storage** (left sidebar) →
    **New bucket** → Name `vnciv-weather` → switch **Public bucket** ON → open **Additional configuration** → **Restrict

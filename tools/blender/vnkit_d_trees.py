@@ -41,7 +41,7 @@ def _trunk(A, x, z, h, r, col, seg=7):
 
 
 # ======================================================== single trees ==================================================
-@asset("tree_phuong", PK, note="phượng vĩ (flame tree): short trunk, spreading limbs, wide flat umbrella crown ~13 m across, ~9 m "
+@asset("tree_phuong", "trees5", note="phượng vĩ (flame tree): short trunk, spreading limbs, wide flat umbrella crown ~13 m across, ~9 m "
        "tall; paint A = crown (green most of the year, flame red May-Jul)")
 def tree_phuong(A):
     rnd = random.Random(21)
@@ -55,7 +55,7 @@ def tree_phuong(A):
         A.add(blob(rnd.uniform(1.5, 2.1)), W, M(sin(a) * r, 7.0 + rnd.uniform(-0.3, 0.4) - (r - 2.4) * 0.2, cos(a) * r, 0, a, 0, 1, 0.42, 1), tint=1)
 
 
-@asset("tree_sau", PK, note="sấu (Hà Nội street tree): straight dark trunk, dense dark-green oval crown, ~15 m")
+@asset("tree_sau", "trees6", note="sấu (Hà Nội street tree): straight dark trunk, dense dark-green oval crown, ~15 m")
 def tree_sau(A):
     rnd = random.Random(22)
     A.add(lathe([(0.5, 0), (0.38, 0.7), (0.32, 5), (0.2, 9), (0, 9.3)], 7), "#6a5a4a")
@@ -64,7 +64,7 @@ def tree_sau(A):
     _cr(A, rnd, 0, 11.2, 0, 4.2, 3.6, 4.2, 14, DKG, 0.42, 0.62, 0.85)
 
 
-@asset("tree_me", PK, note="me (tamarind): short crooked trunk, broad dense dome of fine feathery light-green foliage, ~13 m")
+@asset("tree_me", "trees6", note="me (tamarind): short crooked trunk, broad dense dome of fine feathery light-green foliage, ~13 m")
 def tree_me(A):
     rnd = random.Random(23)
     A.add(lathe([(0.6, 0), (0.48, 0.6), (0.42, 2.6), (0, 3.2)], 7), "#5e4e40")
@@ -74,7 +74,7 @@ def tree_me(A):
     _cr(A, rnd, 0, 8.8, 0, 6.0, 3.4, 6.0, 26, ["#6a9444", "#5f8a3e", "#78a04e", "#668f40"], 0.24, 0.36, 0.7)
 
 
-@asset("palm_areca", PK, note="cau: very slender straight grey-ringed trunk (~0.1 m), green crownshaft, small arching fronds, nut bunch, ~12 m")
+@asset("palm_areca", "trees7", note="cau: very slender straight grey-ringed trunk (~0.1 m), green crownshaft, small arching fronds, nut bunch, ~12 m")
 def palm_areca(A):
     pts = [(0.35 * (k / 5) ** 2, 10.6 * k / 5, 0) for k in range(6)]
     A.add(sweep(pts, [0.11, 0.1, 0.095, 0.09, 0.085, 0.085], 6), "#a8a596")
@@ -104,7 +104,7 @@ def _pine(A, rnd, x, z, h, tiers, cheap=False, y0=0.0):
                   M(px, y, pz, 0, a, 0, 1.2, 0.45, 1))
 
 
-@asset("tree_thong", PK, note="thông ba lá (Pinus kesiya, Đà Lạt): tall reddish trunk, irregular tiers of dark blue-green "
+@asset("tree_thong", "trees8", note="thông ba lá (Pinus kesiya, Đà Lạt): tall reddish trunk, irregular tiers of dark blue-green "
        "needle clumps, ~22 m")
 def tree_thong(A):
     _pine(A, random.Random(24), 0, 0, 22, 8)
@@ -167,7 +167,7 @@ def tree_su(A):
             A.add(blob(0.28, 5, 3), W, M(t[0], t[1] + 0.42, t[2]), tint=1)
 
 
-@asset("tree_bang_lang", PK, note="bằng lăng (Lagerstroemia): mottled trunk, rounded green crown with upright flower panicles, "
+@asset("tree_bang_lang", "trees5", note="bằng lăng (Lagerstroemia): mottled trunk, rounded green crown with upright flower panicles, "
        "~11 m; paint A = panicles (purple May-Jul, green otherwise)")
 def tree_bang_lang(A):
     rnd = random.Random(28)
@@ -192,7 +192,7 @@ def tree_ban(A):
     _cr(A, rnd, 0, 6.0, 0, 3.6, 1.8, 3.6, 16, [], 0.2, 0.3, 0.8, tint=1, seg=(5, 3))
 
 
-@asset("tree_tram", PK, note="tràm (Melaleuca, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m")
+@asset("tree_tram", "trees8", note="tràm (Melaleuca, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m")
 def tree_tram(A):
     rnd = random.Random(30)
     A.add(sweep([(0, 0, 0), (0.15, 5, 0), (0.1, 10, 0.1), (0, 12.8, 0)], [0.17, 0.13, 0.09, 0.05], 6), "#d8ccb4")
@@ -215,7 +215,7 @@ def _dipt(A, rnd, x, z, h, cheap=False):
             A.add(box(0.7, 0.03, 1.0), W, M(c[0] + sin(b) * h * 0.08, c[1] + 0.2, c[2] + cos(b) * h * 0.08, 0.3, b, 0), tint=1)
 
 
-@asset("tree_dipterocarp", PK, note="cây dầu/ cẩm liên rừng khộp (Đắk Lắk dry dipterocarp): crooked dark trunk, sparse clusters of "
+@asset("tree_dipterocarp", "trees8", note="cây dầu/ cẩm liên rừng khộp (Đắk Lắk dry dipterocarp): crooked dark trunk, sparse clusters of "
        "big leaves, ~14 m; paint A = leaves (green May-Nov, rust-brown in the dry season)")
 def tree_dipterocarp(A):
     _dipt(A, random.Random(31), 0, 0, 14)

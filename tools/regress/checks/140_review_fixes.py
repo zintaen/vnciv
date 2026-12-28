@@ -41,6 +41,6 @@ CHECKS = [
                               " console.warn = (...a) => (/^game chars/.test(String(a[0])) ? 0 : w(...a)); })()",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
                 ("save", "first", "!!__game.me.userData.char"), ("js", "__game.live.init().then((ok) => { window.__ok = ok; }); window.__allow = true"),
-                ("until", "window.__ok !== undefined", 60000), ("save", "ok", "window.__ok")],
+                ("until", "window.__ok !== undefined", 240000), ("save", "ok", "window.__ok")],  # (the whole crowd library is read a second time: over 60 s on a slow machine; one that never tries again never ends)
          expect="S.first === false && S.ok === true || (console.log(JSON.stringify(S)), false)"),
 ]

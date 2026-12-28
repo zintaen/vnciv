@@ -4,6 +4,9 @@
 // (The first version waited for frames under 13 ms to restore the scale: at 60 Hz it could only go down, to 0.72 of
 // each side, half the pixels, stretched over the monitor.)
 
+/** From this share of a late frame on it was the script's. */
+const SCRIPT = 0.85;
+
 /**
  * @param {object} [opts]
  * @param {number} [opts.initial=1] first scale, in [min, max]
@@ -72,11 +75,12 @@ export function createDrs({
       clear();
       return apply(v);
     },
-    /** Feed one real rAF frame duration in milliseconds; returns the current scale multiplier. */
-    sample(frameMs) {
+    /** Feed one real rAF frame duration in milliseconds, and how much of it the game's own script took; returns the current scale
+     *  multiplier. A frame the script alone filled waited for the processor: a smaller picture would not have been faster. */
+    sample(frameMs, workMs = 0) {
       if (off || !Number.isFinite(frameMs) || frameMs <= 0 || frameMs > maxOutlierMs) return scale;
       n++; sum += frameMs;
-      if (frameMs > targetMs) late++;
+      if (frameMs > targetMs && workMs < frameMs * SCRIPT) late++;
       if (n >= window) {
         const share = late / n, mean = sum / n;
         n = late = sum = 0;

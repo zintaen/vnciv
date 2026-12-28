@@ -4,6 +4,11 @@
 // So before a draw, a mesh whose program or pipeline is new is left out (its layers off for that draw) while its program
 // builds, and only a few new pipelines are let in per frame: behind the loading screen (world.js warm), then in play.
 
+import { original } from "./look/shade.js";
+
+/** The same material (or list of them) on another level of the look. */
+const same = (a, b) => (Array.isArray(a) ? Array.isArray(b) && a.length === b.length && a.every((m, i) => original(m) === original(b[i])) : !Array.isArray(b) && original(a) === original(b));
+
 const LIMIT_MS = 8000; // in play, the longest a mesh is left out: a slow device, or a program that never links, lets it in all the same
 
 /** What a pipeline depends on besides the program: how it blends, and the shape's kind and vertex layout. */
@@ -12,7 +17,8 @@ const state = (o, m) => `${m.blending}${m.transparent ? 1 : 0}${m.colorWrite ? 1
 /**
  * @param {import("three").WebGLRenderer} renderer
  * @param {import("three").Scene} scene
- * @returns {{hold(camera, target, many?: number): number, release(): void}} hold: before a draw into target; how many
+ * @returns {{known(o): boolean, hold(camera, target, many?: number): number, release(): void}} known: whether the mesh o was let in once (a level
+ *   of detail in another mesh takes over only then). hold: before a draw into target; how many
  *   meshes it leaves out for now. release: after the draw.
  */
 export function createAdmit(renderer, scene, now = () => performance.now()) {
@@ -22,7 +28,7 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
   const programs = new Map(); // material, mesh kind and vertex layout → its program (null: it could not be asked for)
   const drawn = new Set(); // the pipelines drawn once
   const bad = new Map(); // program → whether it failed to link: it draws nothing but warnings, so its mesh stays out
-  const held = [], bare = [], list = []; // this draw's: [mesh, layer mask] left out; the let-in ones, drawn wherever they are; the new ones
+  const held = [], swapped = [], bare = [], list = [], worn = []; // this draw's: [mesh, layer mask] left out; the let-in ones, drawn wherever they are; the new ones
   let fence = null, fenceT = 0, letIn = false; // the GPU's mark after the last draw that let something in: the next waits until it is past it
   const find = (o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material && !(o.isInstancedMesh && !o.count) && seen.get(o) !== o.material) list.push(o); };
   /** The program of m on o, asked for once; undefined while this frame's share of the work is used up. */
@@ -40,6 +46,7 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
   };
   const failed = (p) => {
     let b = bad.get(p);
+    if (b === undefined && gl.isContextLost()) return false; // (it answers null to everything: not the shader's fault)
     if (b === undefined) {
       bad.set(p, b = !gl.getProgramParameter(p.program, gl.LINK_STATUS));
       if (b && renderer.debug.onShaderError) renderer.debug.onShaderError(gl, p.program, p.vertexShader, p.fragmentShader);
@@ -48,6 +55,7 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
     return b;
   };
   return {
+    known: (o) => seen.has(o),
     hold(camera, target, many = 1) {
       list.length = 0;
       scene.traverseVisible(find);
@@ -56,6 +64,7 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
       if (fence && play) {
         if (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED || t0 - fenceT > 2000) { gl.deleteSync(fence); fence = null; } else many = 0;
       }
+      if (play) list.sort((p, q) => (q.userData?.soon || 0) - (p.userData?.soon || 0)); // (the landmarks first: one new program a frame, and there may be a hundred waiting)
       let left = 0;
       renderer.setRenderTarget(target);
       for (const o of list) {
@@ -75,9 +84,13 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
         if (!ok || out) {
           if (play && !since.has(o)) since.set(o, t0);
           if (!ok) left++;
+          const was = !out && o.userData?.was; // (only its look changed, a dent: as it was until the new one can be drawn)
+          if (was) { swapped.push([o, o.geometry, o.material]); o.geometry = was[0]; o.material = was[1]; continue; }
+          const wore = seen.get(o); // (the look's tier changed in play: it goes on in what it wore till the other is ready, else the whole street was gone for seconds)
+          if (!ok && wore && (same(wore, o.material) || (!Array.isArray(wore) && o.material.userData?.stead))) { worn.push([o, o.material]); o.material = wore; continue; }
           held.push([o, o.layers.mask]); o.layers.mask = 0; continue;
         }
-        seen.set(o, o.material); since.delete(o);
+        seen.set(o, o.material); since.delete(o); if (o.userData?.was) o.userData.was = null;
         if (!news.length) continue;
         many--; letIn = true;
         for (const [d] of news) drawn.add(d);
@@ -87,14 +100,17 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
           o.frustumCulled = false; bare.push(o);
         }
       }
+      for (const [o] of held.slice()) if (o.isSkinnedMesh) o.parent?.traverse((q) => { if (q.isMesh && q.layers.mask) { held.push([q, q.layers.mask]); q.layers.mask = 0; } }); // (a figure comes in whole: no hair or hat over the road without its body)
       list.length = 0;
       renderer.setRenderTarget(rt);
       return left;
     },
     release() {
       for (const [o, mask] of held) o.layers.mask |= mask;
+      for (const [o, g, m] of swapped) { o.geometry = g; o.material = m; }
       for (const o of bare) o.frustumCulled = true;
-      held.length = bare.length = 0;
+      for (const [o, m] of worn) o.material = m;
+      held.length = swapped.length = bare.length = worn.length = 0;
       if (!letIn) return;
       letIn = false;
       if (fence) gl.deleteSync(fence);

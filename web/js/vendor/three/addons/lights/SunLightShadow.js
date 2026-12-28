@@ -275,6 +275,7 @@ class SunLightShadow extends LightShadow {
 			}
 
 			let radius = Math.sqrt( radiusSq );
+			if ( i === _cascadeCount - 1 ) radius *= 1.07; // (vnciv: the last one is not drawn anew for every step and glance of the camera, so it reaches past what is seen now: world/cascades.js)
 
 			// snap to the texel grid to avoid shimmering when the view camera moves
 

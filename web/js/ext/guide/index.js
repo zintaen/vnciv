@@ -1,4 +1,4 @@
-// Guide (phase F, Anh 2026-11-28): help a newcomer do the 5 core tasks (find a place, switch theme, watch a story,
+// Guide (phase F, owner 2026-11-28): help a newcomer do the 5 core tasks (find a place, switch theme, watch a story,
 // compare, change the year) without being told.
 //   * "3 things to try": a small checklist card after the welcome card (app/welcome.js emits "welcome:done"; it waits
 //     while an intro (app.intro.active, ext/intro) or the camera tour runs). Each line has "Try it" and ticks when done; ✕ hides it
@@ -107,7 +107,7 @@ export function install(app) {
   // --- "3 things to try" ----------------------------------------------------------------------------------------------
   const TRY = [
     { id: "hex", text: "Click a tile on the map", go: tryHex },
-    // (no "Try it" here: 🎬 Hành trình is the journeys' one opener, Anh 2026-11-30; the line names it)
+    // (no "Try it" here: 🎬 Hành trình is the journeys' one opener, owner 2026-11-30; the line names it)
     { id: "yagi", text: "Watch a journey: 🎬 Journeys, Typhoon Yagi", go: null },
     { id: "everything", text: "Try the Everything view", go: tryEverything },
   ];

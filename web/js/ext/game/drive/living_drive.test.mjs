@@ -103,10 +103,10 @@ test("mass-ratio impact, helmet 50% fall reduction, hard-brake ejection, and 4-s
   assert.equal(noHelmet.bailOut?.cause, "hard_brake");
   assert.equal(withHelmet.bailOut?.riderDamage, Math.round(noHelmet.bailOut.riderDamage * 0.5));
 
-  // 4-stage vehicle durability: OK -> WHITE_SMOKE -> BLACK_SMOKE -> FIRE (4s countdown) -> WRECK + Blast
+  // 4-stage vehicle durability: OK -> WHITE_SMOKE -> BLACK_SMOKE -> FIRE (40 s) -> WRECK + Blast
   const sedanH = createVehicleHealth("sedan", 100);
   assert.equal(stageOf(sedanH), DMG_STAGE.OK);
-  applyVehicleDamage(sedanH, 50, 1000, { frontHit: true, rng: () => 0.1 });
+  applyVehicleDamage(sedanH, 50, 1000);
   assert.equal(stageOf(sedanH), DMG_STAGE.WHITE_SMOKE);
   assert.equal(speedScaleOf(sedanH), 0.8);
 

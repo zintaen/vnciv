@@ -13,7 +13,7 @@ import { box } from "./meshes.js";
 
 // --- people: chibi figures drawn in code (original) ----------------------------------------------------------------
 const HAIR = "#1d1a18";
-const shade = (h, k) => { const c = hex3(h); return `#${c.map((v) => Math.round(Math.max(0, Math.min(1, v * k)) * 255).toString(16).padStart(2, "0")).join("")}`; };
+const shade = (h, k) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v * k))).toString(16).padStart(2, "0")).join("")}`; };
 /**
  * A person from a look code; ghost = translucent (another player). About 1.55 m tall with a big round head (chibi);
  * faces +z of its group. group.userData.anim(dt, move 0..1, run) swings the legs and arms, bobs and breathes.
@@ -46,8 +46,8 @@ function avatar(look, ghost = false) {
   // áo dài flaps: front and back panels from the waist to the ankles (sway with the stride)
   let flapF = null, flapB = null;
   if (o === 0) {
-    flapF = mesh([[box(0.3 * w, 0.62, 0.025), col, M(0, -0.31, 0)]], 0, 0.7, 0.13);
-    flapB = mesh([[box(0.32 * w, 0.62, 0.025), col, M(0, -0.31, 0)]], 0, 0.7, -0.13);
+    flapF = mesh([[box(0.3 * w, 0.62, 0.012), col, M(0, -0.31, 0)]], 0, 0.7, 0.125);
+    flapB = mesh([[box(0.32 * w, 0.62, 0.012), col, M(0, -0.31, 0)]], 0, 0.7, -0.125);
   }
   // arms: pivots at the shoulders
   const sleeve = o === 2 ? skin : col;
@@ -91,7 +91,7 @@ function avatar(look, ghost = false) {
     torso.position.y = bob; torso.scale.y = 1 + breathe; torso.rotation.x = run ? 0.16 * move : 0.04 * move;
     head.position.y = 1.36 + bob + breathe * 0.9; head.rotation.y = (1 - move) * Math.sin(idle * 0.45) * 0.22; head.rotation.x = torso.rotation.x * 0.5;
     armL.position.y = armR.position.y = 0.98 + bob;
-    if (flapF) { flapF.rotation.x = -Math.abs(s) * amp * 0.5 - (run ? 0.25 : 0) * move; flapB.rotation.x = Math.abs(s) * amp * 0.4 + 0.1 * move; flapF.position.y = flapB.position.y = 0.7 + bob; }
+    if (flapF) { flapF.rotation.x = -Math.abs(s) * amp * 0.5; flapB.rotation.x = Math.abs(s) * amp * 0.4 + 0.1 * move; flapF.position.y = flapB.position.y = 0.7 + bob; }
   };
   g.userData.anim(0, 0);
   g.userData.dispose = () => { g.traverse((m) => m.geometry?.dispose?.()); mat.dispose(); };
@@ -119,7 +119,7 @@ function preview(canvas, make = avatar) {
   const stripTex = () => { av?.traverse((o) => { if (o.isMesh && o.material?.userData?.gm?.char && o.material !== prevMat) o.material = prevMat; }); };
   let av = null;
   return {
-    set(look) { if (av) { scene.remove(av); av.userData.dispose(); } av = make(look) || avatar(look); stripTex(); scene.add(av); },
+    set(look) { const next = make(look) || avatar(look); if (av && next.userData.char?.wait) return next.userData.dispose(); /* (its pieces are being read: set() comes again) */ if (av) { scene.remove(av); av.userData.dispose(); } av = next; stripTex(); scene.add(av); },
     render(t, dt = 1 / 30) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (w && h && (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio()))) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }

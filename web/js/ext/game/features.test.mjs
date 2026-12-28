@@ -4,13 +4,21 @@
 import assert from "node:assert/strict";
 import "./mode.js"; // (registers features/*.js, as the mode does)
 import { registered } from "./registry.js";
-import { WALK, RUN, SPRINT, PACE_FUN } from "./live.js";
-import { footPace, stepDown, fitArm, ARM, glide, CAM } from "./logic.js";
+import { WALK, RUN, SPRINT } from "./live.js";
+import { footPace, stepDown, fitArm, armShare, ARM, glide, CAM } from "./logic.js";
 
 // owner 2026-12-08 + R4 spatial audio + living world + Release 5 Pillars: registered role-play features
-assert.deepEqual(registered("feature").map((f) => f.id).sort(), ["bike", "chat", "coop", "fun", "hud", "jobs", "living", "photo", "play", "sound", "tag"]);
-// the pace on foot (owner 2026-12-23: true to life); fun mode keeps the reference's
-assert.deepEqual([WALK, RUN, SPRINT, PACE_FUN], [1.4, 5, 7, [4.7, 12]]);
+assert.deepEqual(registered("feature").map((f) => f.id).sort(), ["bike", "build_level", "cafe", "cafe-near", "flight", "hud", "jobs", "jump", "living", "photo", "physics", "play", "sound", "superhero"]);
+// playing together is off (online.js): no key, tab or hook of it; on with ?online=1 on this machine only
+assert.deepEqual(registered("key").filter((e) => ["chat", "bubble", "tag", "emote"].includes(e.action) || ["enter", "/", "t", "o"].includes(e.default)), []);
+assert.ok(!registered("tab").some((x) => x.id === "online"));
+for (const [hostname, search, on] of [["127.0.0.1", "?api=1&online=1", true], ["127.0.0.1", "?api=1", false], ["atlasvn.online", "?online=1", false], ["x.workers.dev", "", false]]) {
+  const had = globalThis.location; globalThis.location = { hostname, search, port: "" };
+  const o = await import(`./online.js?${hostname}${search}`); globalThis.location = had;
+  assert.deepEqual([o.ONLINE, o.apiHost({ hostname, search, port: "" })], [on, on], hostname + search);
+}
+// the pace on foot (owner 2026-12-23: true to life)
+assert.deepEqual([WALK, RUN, SPRINT], [1.4, 5, 7]);
 // the camera's arm with a wall b m behind (the player looks away from it): never steep, clear or short, on one side
 for (const b of [0.6, 1.5, 3]) for (const skew of [0, 0.4, -0.4]) {
   const clear = (p, w) => { const c = Math.cos(p) * Math.cos(w + skew); return c > 0 ? Math.min(b / c, 9) : 9; };
@@ -19,6 +27,10 @@ for (const b of [0.6, 1.5, 3]) for (const skew of [0, 0.4, -0.4]) {
   assert.ok(clear(0.18 + up, sw) >= clear(0.18, 0) && (again[1] - sw) ** 2 < 0.3, "clearer than straight behind; a hair's change does not flip it");
 }
 assert.deepEqual(fitArm(() => 9, 0.18, 5), [0, 0], "nothing behind: the player's own view");
+// the arm against a trunk, a low car and a train
+{ const o = [0, 0, 1.4], e = [5, 0, 1.5], T = { x: 5, y: 0.1, r: 0.2, z1: 8 }, car = { x: 2.5, y: 0, h: 0, L: 4, W: 1.8, z1: 1.5 }, train = { x: 3, y: 0, h: Math.PI / 2, L: 18, W: 3, z0: 0, z1: 3.5 };
+  assert(armShare(o, e, 1, [T], 0.1) < 0.96, "the end is not in a trunk"); assert.equal(armShare(o, e, 1, [{ ...T, x: 2.5 }], 0.1), 1, "past a trunk it sees"); { const two = [{ ...T, x: 3.9, y: 0.1, r: 0.3 }, { ...T, x: 3.45, y: -0.1, r: 0.12 }], f = armShare([0, 0, 1.4], [4, 0, 1], 1, two, 0.12); for (const b of two) assert(Math.hypot(4 * f - b.x, b.y) > b.r + 0.1, `in neither of two posts side by side ${f}`); } assert.equal(armShare(o, e, 1, [car], 0.1), 1, "over a car it sees");
+  assert(Math.abs(armShare(o, e, 1, [train], 0.1) - 0.28) < 0.01, "a train is a wall"); assert.equal(armShare(o, e, 1, [{ ...T, x: 0.1, y: 0 }], 0.1), 1, "one it starts in is left out"); assert(armShare(o, e, 0.98, [{ ...T, x: 4.7 }], 0.1, 1) >= 0.99, "to the far side when that is nearer"); }
 // off a quay the feet fall (g), never 0.35 m or the swim's 1.2 m at once; a slope is walked exactly; a teleport is at once
 {
   for (const [drop, most] of [[0.35, 0.3], [1.2, 0.55]]) {
@@ -66,12 +78,6 @@ for (const fps of [10, 30, 60]) {
     assert.ok(w90[0] > 0.4 && w90[0] < 0.55 && w180[0] > 0.55 && w180[0] < 0.75 && r90[0] > 0.75 && r90[0] < 1.05 && r180[0] > 0.9 && r180[0] < 1.2, JSON.stringify([fps, w90, w180, r90, r180]));
     assert.ok([w90, w180, r90, r180].every((x) => x[1] <= 310 / fps + 0.1), `fps ${fps}: a frame turned over 310°/s`);
   }
-}
-// the air clip (fun.js poseOf): falling, it rises again only on a launch (vz > V_RISE), never flips at the glider's sink
-{
-  const F = await import("./fun.js"), b = { air: true, vz: -1 };
-  assert.equal(F.poseOf(b), "jump"); assert.equal(F.poseOf(b, "fall"), "fall"); assert.equal(F.poseOf(b, "glide"), "fall");
-  assert.equal(F.poseOf({ air: true, vz: 6 }, "fall"), "jump"); assert.equal(F.poseOf({ air: true, vz: -3 }, "jump"), "fall");
 }
 // the player's runtime layer (pose.js): the lean by speed, a table read between its points
 {

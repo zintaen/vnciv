@@ -52,3 +52,11 @@ test("stepLivingVehicle enforces modelSpec performance caps and keeps plate/mode
   assert.equal(vf.plate, "29B1-583.42");
   assert.ok(vf.v <= vf.modelSpec.vmax + 0.05, `escooter caps at trim speed (${vf.v.toFixed(2)} <= ${vf.modelSpec.vmax})`);
 });
+
+test("nothing jumps over a wall 5 cm thick, whatever the speed and the frame (core/rules/solid.js)", () => {
+  for (const kind of ["bicycle", "scooter", "sedan", "bus"]) for (const v of [10, 25, 45]) for (const dt of [1 / 60, 1 / 30, 0.1]) {
+    const st = createVehicle(kind, 0, 0, 0); let far = 0; Object.assign(st, { v, vx: v, vy: 0 });
+    for (let t = 0; t < 2; t += dt) { stepVehicle(st, { throttle: 1 }, dt, { hit: (x, y, r) => x + r > 10 && x - r < 10.05, others: [] }); far = Math.max(far, st.x); }
+    assert.ok(far < 10, `${kind} at ${v} m/s, ${dt.toFixed(3)} s a frame, went through a thin wall (${far.toFixed(1)})`);
+  }
+});

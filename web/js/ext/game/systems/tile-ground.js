@@ -12,11 +12,14 @@ register("tile", {
     // terrain (inside the scene square pushed under the diorama's own ground)
     // (in place: the tile's own arrays become three's, no copies)
     const pos = b.mesh.positions, n = pos.length / 3, nor = b.mesh.normals;
+    let H = null; // (the land's own heights, where the square pushed some of its corners under: stream.js heightM)
     for (let i = 0; i < n; i++) {
       const X = pos[3 * i], Y = pos[3 * i + 1], Z = pos[3 * i + 2], inSq = edge && sq(X + ox, Y + oy);
-      pos[3 * i + 1] = inSq ? Math.min(Z, base - 4) : Z; pos[3 * i + 2] = -Y;
+      if (inSq && !H) { H = new Float32Array(n); for (let k = 0; k < i; k++) H[k] = pos[3 * k + 1]; } if (H) H[i] = Z;
+      pos[3 * i + 1] = inSq ? Math.min(Z - 9, base - 4) : Z; pos[3 * i + 2] = -Y;
       const ny = nor[3 * i + 1]; nor[3 * i + 1] = nor[3 * i + 2]; nor[3 * i + 2] = -ny;
     }
+    tile.own = H;
     const geo = new BufferGeometry();
     geo.setAttribute("position", new BufferAttribute(pos, 3)); geo.setAttribute("normal", new BufferAttribute(nor, 3)); geo.setAttribute("color", new BufferAttribute(b.mesh.colors, 3));
     geo.setIndex(new BufferAttribute(b.mesh.indices, 1));
@@ -26,7 +29,7 @@ register("tile", {
       geo.setAttribute("lu", new BufferAttribute(a.lu, 4, true)); geo.setAttribute("gw0", new BufferAttribute(a.w0, 4, true)); geo.setAttribute("gw1", new BufferAttribute(a.w1, 4, true));
       if (t.z === 9 && !st.gtex) st.gtex = loadGroundTextures(gdoc).then(st.kick); // (the PBR layers: once a near tile is in)
     }
-    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows);
+    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows, false, tile.wild);
     const terr = new Mesh(geo, mat); terr.receiveShadow = true; terr.layers.enable(2); g.add(terr); st.uploadOnce(geo, pos);
     mats.push(mat);
   },

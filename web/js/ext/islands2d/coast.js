@@ -6,9 +6,9 @@
 // shore) paints the sea over the hexes' land outside the coast, and inside it, where the grid drew water, the land of
 // the nearest land hex (its colour, field, texture and trees: terrain.js donor cells). Islands near the coast (all of
 // islands2d's rings) are land in the band too. Lake hexes and their neighbours keep the grid's lakes and lagoons.
-import { seaField, blitField, baseField, drawGrain } from "../../render/art/base.js";
+import { seaField, blitSea, blitField, baseField, drawGrain } from "../../render/art/base.js";
 import { drawOceanTexture, linePieces, shoreRegions, shoreLoops, WATER_LAKE } from "../../render/art/water.js";
-import { drawTerrainGlyphs } from "../../render/art/terrain.js";
+import { drawTerrainGlyphs, landCovers } from "../../render/art/terrain.js";
 import { FOREIGN } from "../../world.js";
 
 export const COAST_RPX = 20, FINE_RPX = 60;
@@ -29,7 +29,8 @@ export function segIndex(chains, BK) {
   return (x, y, mode) => {
     const bi = Math.floor(x / BK), bj = Math.floor(y / BK);
     let bd = Infinity, bc = -1, bk = 0, bu = 0;
-    for (let i = bi - 2; i <= bi + 2; i++) for (let j = bj - 2; j <= bj + 2; j++) {
+    const m = mode === "d2" ? 1 : 2; // (d2: only asked whether it is within SURF_DEV R)
+    for (let i = bi - m; i <= bi + m; i++) for (let j = bj - m; j <= bj + m; j++) {
       const a = B.get(key(i, j));
       if (a) for (let q = 0; q < a.length; q += 2) {
         const ch = chains[a[q]], k = a[q + 1], ax = ch.xs[k], ay = ch.ys[k], dx = ch.xs[k + 1] - ax, dy = ch.ys[k + 1] - ay, l2 = dx * dx + dy * dy;
@@ -74,8 +75,7 @@ export function installCoast(app, islandRings) {
     for (let k = 0, j = xs.length - 1; k < xs.length; j = k++) a += (xs[j] - xs[k]) * (ys[j] + ys[k]);
     const rev = Math.sign(a) !== sign, n = xs.length, at = (k) => (rev ? n - 1 - k : k);
     P.moveTo(xs[at(0)], ys[at(0)]);
-    for (let k = 1; k < n; k++) P.lineTo(xs[at(k)], ys[at(k)]);
-    P.closePath();
+    for (let k = 1; k <= n; k++) P.lineTo(xs[at(k % n)], ys[at(k % n)]); // (back to the first: closePath takes longer with every one in a path, 650 ms for the band's hexes)
   }
 
   // the mainland's land polygon (the chain closed over the top of the map, as level() draws it), nonzero: the same
@@ -196,8 +196,14 @@ export function installCoast(app, islandRings) {
 
   // per level: the side test, the mainland's land polygon (the chain closed round its land side, off the grid), the
   // sea and land clips, and the shore loops with their coast kinds (from the grid shore hex just inland)
-  function level(chains, S) {
+  function kindsOf(L) { // (into L.kinds: the surf's copy shares it)
+    const K = w.coastKind;
+    if (K) for (let k = 0; k < L.x.length; k++) for (const f of [0.35, 0.8, 0.05, 1.3]) { const c = grid.cellAt(L.x[k] - L.nx[k] * R * f, L.y[k] - L.ny[k] * R * f); if (c >= 0 && K[c] !== 255) { L.kinds[k] = K[c]; break; } }
+    return L;
+  }
+  async function level(chains, S) {
     const sideAt = winding(chains, S.fr[1]);
+    await task();
     const land = new Path2D(), sea = new Path2D(), f = S.fr, fy = f[1];
     addWound(sea, [f[0], f[0] + f[2], f[0] + f[2], f[0]], [f[1], f[1], f[1] + f[3], f[1] + f[3]], -1); // (the frame the other way: sea = frame − land)
     for (const ch of chains) {
@@ -206,7 +212,8 @@ export function installCoast(app, islandRings) {
       const xs = Array.from(ch.xs).concat([ch.xs[ch.xs.length - 1], ch.xs[0]]), ys = Array.from(ch.ys).concat([fy, fy]);
       addWound(land, xs, ys); addWound(sea, xs, ys);
     }
-    const K = w.coastKind, loops = chains.map((ch) => {
+    await task();
+    const loops = chains.map((ch) => {
       // resampled every ~0.6 km (the grid's smoothed shore spacing): the surf's runs and the kinds' rims
       const X = [], Y = [];
       for (let k = 0; k + 1 < ch.xs.length; k++) {
@@ -217,14 +224,15 @@ export function installCoast(app, islandRings) {
       for (let k = 0; k < m; k++) {
         const a = Math.max(0, k - 1), b = Math.min(m - 1, k + 1), tx = L.x[b] - L.x[a], ty = L.y[b] - L.y[a], tl = Math.hypot(tx, ty) || 1;
         [L.nx[k], L.ny[k]] = ch.side < 0 ? [-ty / tl, tx / tl] : [ty / tl, -tx / tl];
-        if (K) for (const f of [0.35, 0.8, 0.05, 1.3]) { const c = grid.cellAt(L.x[k] - L.nx[k] * R * f, L.y[k] - L.ny[k] * R * f); if (c >= 0 && K[c] !== 255) { L.kinds[k] = K[c]; break; } }
       }
-      return L;
+      return kindsOf(L);
     });
     // the surf's copy: smoothed at the wash's own reach (up to ~R: ext/motion, ext/land), a moving average over ±8
     // points ×3, and none where that runs onto the land, so the wash's offset lines neither loop round a jagged headland
     // nor start on the land; the waterline and the rims keep the exact coast
+    await task();
     const near = index(chains); // (the nearest stretch of the exact coast)
+    await task();
     const surf = loops.map((L) => {
       const m = L.x.length, W = 8;
       let x = Array.from(L.x), y = Array.from(L.y);
@@ -243,7 +251,7 @@ export function installCoast(app, islandRings) {
       }
       return o;
     });
-    return { chains, sideAt, land, sea, loops, surf, kindsFor: K };
+    return { chains, sideAt, land, sea, loops, surf, kindsFor: w.coastKind };
   }
 
   let S = null;
@@ -256,7 +264,7 @@ export function installCoast(app, islandRings) {
     let a = 0;
     for (let k = 0, j = big.x.length - 1; k < big.x.length; j = k++) a += (big.x[j] - big.x[k]) * (big.y[j] + big.y[k]);
     const sL = Math.sign(a) || 1, K = grid.corners, hx = new Array(6), hy = new Array(6);
-    const grid_ = (P) => { for (const L of GL) { P.moveTo(L.x[0], L.y[0]); for (let k = 1; k < L.x.length; k++) P.lineTo(L.x[k], L.y[k]); P.closePath(); } };
+    const grid_ = (P) => { for (const L of GL) { P.moveTo(L.x[0], L.y[0]); for (let k = 1; k < L.x.length; k++) P.lineTo(L.x[k], L.y[k]); P.lineTo(L.x[0], L.y[0]); } };
     const hexes = (P, sign) => { for (let c = 0; c < grid.size; c++) if (S.band[c]) { const x = grid.cx(c), y = grid.cy(c); for (let k = 0; k < 6; k++) { hx[k] = x + K[k][0]; hy[k] = y + K[k][1]; } addWound(P, hx, hy, sign); } };
     const coast = (P, sign) => {
       for (const ch of C.chains) addWound(P, Array.from(ch.xs).concat([ch.xs[ch.xs.length - 1], ch.xs[0]]), Array.from(ch.ys).concat([f[1], f[1]]), sign);
@@ -271,17 +279,22 @@ export function installCoast(app, islandRings) {
     return { x, y, xw, yw, pieces, band: S.bandPath, notBand: S.notBand };
   }
 
-  function set(lvl, d) {
+  const task = () => new Promise((ok) => setTimeout(ok));
+  async function set(lvl, d) { // (in tasks: it lands in the middle of a zoom)
     const chains = decode(d);
-    if (!S) S = setup(chains);
-    levels[lvl] = level(chains, S);
-    C = levels["10"] || levels["100"];
+    if (!S) { S = setup(chains); await task(); }
+    const made = await level(chains, S), best = lvl === "10" || !levels["10"];
+    await task();
+    const clip = best && clips(made);
+    levels[lvl] = made;
+    if (!best || (lvl !== "10" && levels["10"])) return; // (the finer came meanwhile)
+    C = made;
     w.coastCells = S.band;
     w.coastMinRpx = COAST_RPX; // (water.js coastLive: below it the map draws the grid's shore, and so does every layer)
     w.camRpx ??= () => app.cam.scale * R;
     w.coastAt = (x, y) => S.isleAt(x, y) || C.sideAt(x, y);
     w.coastLoops = C.surf; // (water.js surfArcs: rebuilt once per level)
-    w.coastClip = clips(C);
+    w.coastClip = clip;
     w.coastV = (w.coastV || 0) + 1; // (render/map.js glyph tiles, ext/layers roads: rebuilt on the new land mask)
     app.requestDraw?.();
   }
@@ -294,7 +307,7 @@ export function installCoast(app, islandRings) {
   }
   w.coastShore = (Rpx) => {
     if (!C || Rpx < COAST_RPX) return null;
-    if (C.kindsFor !== w.coastKind) { Object.assign(C, level(C.chains, S), { chunks: null }); w.coastLoops = C.surf; } // (coast kinds arrived after: ext/water2d)
+    if (C.kindsFor !== w.coastKind) { C.loops.forEach(kindsOf); C.kindsFor = w.coastKind; C.chunks = null; w.coastLoops = C.surf = C.surf.map((L) => ({ ...L })); } // (coast kinds arrived after: ext/water2d)
     return { band: S.band, loops: C.loops, bandPath: S.bandPath, notBand: S.notBand, notIsl: S.notIsl, sea: C.sea, land: C.land, get chunks() { return C.chunks; }, set chunks(v) { C.chunks = v; } };
   };
 
@@ -320,7 +333,7 @@ export function installCoast(app, islandRings) {
         hex(seaCol.get(col) || seaCol.set(col, new Path2D()).get(col), i);
       }
       for (const [col, P] of seaCol) { ctx.fillStyle = col; ctx.fill(P); }
-      if (F) blitField(ctx, F, vp);
+      if (F) blitSea(ctx, F, vp);
       drawOceanTexture(ctx, vp, { Rpx: o.Rpx });
       ctx.restore(); o.world();
       // 2. inside the coast where the grid drew water: the donor hex's ground (colour, the land field, grain), then its
@@ -341,7 +354,8 @@ export function installCoast(app, islandRings) {
         if (LF) { blitField(ctx, LF, vp); drawGrain(ctx, vp, vp.x0, vp.y0, vp.x1, vp.y1); }
         ctx.restore(); o.world();
         ctx.save(); ctx.clip(CO.bandPath); landClip(ctx);
-        drawTerrainGlyphs(ctx, cells, w, { Rpx: o.Rpx, s: vp.s, bridges: true, donor: S.donor });
+        if (!landCovers(vp, o.Rpx)) drawTerrainGlyphs(ctx, cells, w, { Rpx: o.Rpx, s: vp.s, bridges: true, donor: S.donor });
+        w.landCover?.(ctx, vp, o);
         ctx.restore(); o.world();
       }
     },

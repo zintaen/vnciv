@@ -1,6 +1,6 @@
 // Seamless base map (phase K): the terrain view's land colours (w.terrainColors: land cover, elevation tint and the
 // per-hex hill shading of world.js) painted as one continuous, softly blended surface instead of one flat colour per
-// hex, cut to the smoothed shoreline (water.js shoreRegions). No hex grid is drawn (Anh, 2026-11-29: the 2D map has no
+// hex, cut to the smoothed shoreline (water.js shoreRegions). No hex grid is drawn (owner, 2026-11-29: the 2D map has no
 // hex look; the grid stays for computation and hit-testing). Under a lens the same field is made from the lens colours
 // (w.rgb), and render/map.js lays the province / former-province fills (render/art/admin.js) over it.
 //
@@ -53,6 +53,19 @@ export function blitField(ctx, F, vp) {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(canvas, sx, sy, ex - sx, ey - sy, sx / k, sy / k, (ex - sx) / k, (ey - sy) / k);
   return true;
+}
+
+/** The sea's field, from the zoom of the true land cover (s 6–8) mostly the inland water's own blue (built.js ponds): a bay or a river mouth, mapped
+ *  as water inside the coast's line, met the sea in two blues along a straight line. */
+export function blitSea(ctx, F, vp) {
+  if (!blitField(ctx, F, vp)) return;
+  const a = 0.8 * smooth(6, 8, vp.s);
+  if (a <= 0) return;
+  if (!F.pale) {
+    F.pale = Object.assign(document.createElement("canvas"), { width: F.canvas.width, height: F.canvas.height });
+    const g = F.pale.getContext("2d"); g.drawImage(F.canvas, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#4692c8"; g.fillRect(0, 0, F.pale.width, F.pale.height);
+  }
+  ctx.save(); ctx.globalAlpha *= a; blitField(ctx, { canvas: F.pale, k: F.k }, vp); ctx.restore();
 }
 
 const GRAIN_S = [5, 16]; // css px per km over which the ground grain fades in (close zoom; the camera stops at 40)

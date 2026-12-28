@@ -1,0 +1,16 @@
+# Working rules: only the owner changes them (docs/agents/RULES.md). GitHub reads this file from main and asks for the owner's approval.
+/AGENTS.md @zintaen
+/CLAUDE.md @zintaen
+/docs/agents/ @zintaen
+/docs/STREET_RULES.md @zintaen
+/docs/STREET_COLOURS.md @zintaen
+/docs/MODEL_STANDARD.md @zintaen
+/docs/CONTRIBUTING.md @zintaen
+/.github/ @zintaen
+/tools/heavy.sh @zintaen
+/pipeline/street/rules.py @zintaen
+/pipeline/street/check.py @zintaen
+/pipeline/street/limits.json @zintaen
+# Lists that every role writes to
+/docs/agents/BACKLOG.md
+/docs/agents/DEEP_CHECKS.md

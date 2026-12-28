@@ -1,0 +1,443 @@
+{
+ "pack": {
+  "file": "trees4.glb.gz",
+  "bytes": 196868,
+  "glb_bytes": 516272,
+  "assets": [
+   "tree_sao",
+   "tree_dau",
+   "tree_sao_s3",
+   "tree_sao_s2",
+   "tree_dau_s3",
+   "tree_dau_s2"
+  ]
+ },
+ "assets": {
+  "tree_dau": {
+   "pack": "trees4",
+   "size": [
+    11.78,
+    24.09,
+    11.78
+   ],
+   "min": [
+    -6.943,
+    0.0,
+    -5.76
+   ],
+   "verts": 2474,
+   "tris": 1508,
+   "tint": [],
+   "note": "cây dầu rái (Dipterocarpus alatus), a street's grown tree: straight pale bole ~0.8 m through, a small swelling at the foot, high crown of large leaves; ~24 m (emergents reach 30-50 m)",
+   "pbr": true,
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "south_east",
+     "mekong",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "sticker": null
+   },
+   "standalone_file": "entities/tree_dau.glb.gz"
+  },
+  "tree_dau_s2": {
+   "pack": "trees4",
+   "size": [
+    15.28,
+    24.03,
+    13.88
+   ],
+   "min": [
+    -6.822,
+    0.0,
+    -7.768
+   ],
+   "verts": 2842,
+   "tris": 1712,
+   "tint": [],
+   "note": "cây dầu rái, second shape: older, a wider crown on heavy boughs from ~12 m; ~25 m",
+   "pbr": true
+  },
+  "tree_dau_s3": {
+   "pack": "trees4",
+   "size": [
+    8.54,
+    19.19,
+    9.76
+   ],
+   "min": [
+    -4.423,
+    0.0,
+    -4.81
+   ],
+   "verts": 2314,
+   "tris": 1428,
+   "tint": [],
+   "note": "cây dầu rái, third shape: young, a slim bole and a narrow pointed crown; ~20 m",
+   "pbr": true
+  },
+  "tree_sao": {
+   "pack": "trees4",
+   "size": [
+    10.79,
+    20.39,
+    10.38
+   ],
+   "min": [
+    -5.369,
+    0.0,
+    -5.381
+   ],
+   "verts": 2842,
+   "tris": 1712,
+   "tint": [],
+   "note": "cây sao đen (Hopea odorata), a street's grown tree: tall straight dark furrowed stem, a long crown of medium glossy leaves; ~20 m (the species reaches 45 m)",
+   "pbr": true,
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "south_east",
+     "mekong",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "sticker": null
+   },
+   "standalone_file": "entities/tree_sao.glb.gz"
+  },
+  "tree_sao_s2": {
+   "pack": "trees4",
+   "size": [
+    11.56,
+    24.61,
+    12.69
+   ],
+   "min": [
+    -5.502,
+    0.0,
+    -6.151
+   ],
+   "verts": 3166,
+   "tris": 1884,
+   "tint": [],
+   "note": "cây sao đen, second shape: old, a wide crown; ~24 m",
+   "pbr": true
+  },
+  "tree_sao_s3": {
+   "pack": "trees4",
+   "size": [
+    7.99,
+    16.46,
+    8.91
+   ],
+   "min": [
+    -4.218,
+    0.0,
+    -4.679
+   ],
+   "verts": 2353,
+   "tris": 1448,
+   "tint": [],
+   "note": "cây sao đen, third shape: young, a narrow crown; ~16 m",
+   "pbr": true
+  }
+ },
+ "lod": {
+  "tree_dau": {
+   "pack": "trees4",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 12.14,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees4.glb.gz",
+     "tris": 1508,
+     "verts": 2474,
+     "bytes": 196868,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees4-l1.glb.gz",
+     "tris": 912,
+     "verts": 1472,
+     "bytes": 127347,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees4-l2.glb.gz",
+     "tris": 490,
+     "verts": 794,
+     "bytes": 69853,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees4-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2149,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees4-imp.webp",
+    "bytes": 36582
+   }
+  },
+  "tree_dau_s2": {
+   "pack": "trees4",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 12.516,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees4.glb.gz",
+     "tris": 1712,
+     "verts": 2842,
+     "bytes": 196868,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees4-l1.glb.gz",
+     "tris": 1062,
+     "verts": 1714,
+     "bytes": 127347,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees4-l2.glb.gz",
+     "tris": 586,
+     "verts": 955,
+     "bytes": 69853,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees4-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2149,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees4-imp.webp",
+    "bytes": 36582
+   }
+  },
+  "tree_dau_s3": {
+   "pack": "trees4",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 10.162,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees4.glb.gz",
+     "tris": 1428,
+     "verts": 2314,
+     "bytes": 196868,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees4-l1.glb.gz",
+     "tris": 866,
+     "verts": 1394,
+     "bytes": 127347,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees4-l2.glb.gz",
+     "tris": 468,
+     "verts": 746,
+     "bytes": 69853,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees4-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2149,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees4-imp.webp",
+    "bytes": 36582
+   }
+  },
+  "tree_sao": {
+   "pack": "trees4",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 10.476,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees4.glb.gz",
+     "tris": 1712,
+     "verts": 2842,
+     "bytes": 196868,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees4-l1.glb.gz",
+     "tris": 1062,
+     "verts": 1733,
+     "bytes": 127347,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees4-l2.glb.gz",
+     "tris": 560,
+     "verts": 918,
+     "bytes": 69853,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees4-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2149,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees4-imp.webp",
+    "bytes": 36582
+   }
+  },
+  "tree_sao_s2": {
+   "pack": "trees4",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 12.717,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees4.glb.gz",
+     "tris": 1884,
+     "verts": 3166,
+     "bytes": 196868,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees4-l1.glb.gz",
+     "tris": 1174,
+     "verts": 1922,
+     "bytes": 127347,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees4-l2.glb.gz",
+     "tris": 622,
+     "verts": 1018,
+     "bytes": 69853,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees4-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2149,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees4-imp.webp",
+    "bytes": 36582
+   }
+  },
+  "tree_sao_s3": {
+   "pack": "trees4",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 8.472,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees4.glb.gz",
+     "tris": 1448,
+     "verts": 2353,
+     "bytes": 196868,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees4-l1.glb.gz",
+     "tris": 884,
+     "verts": 1435,
+     "bytes": 127347,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees4-l2.glb.gz",
+     "tris": 622,
+     "verts": 973,
+     "bytes": 69853,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees4-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2149,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees4-imp.webp",
+    "bytes": 36582
+   }
+  }
+ }
+}

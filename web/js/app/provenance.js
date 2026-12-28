@@ -52,7 +52,7 @@ export function conflictHtml(conflict, sources = []) {
 /** The licence classes a set of sources carries (pipeline/licences.py combine): every share-alike / non-commercial
  *  one, else the single strongest. classes: iterable of class ids; L: data-licences.json. */
 export function licenceOf(classes, L) {
-  const rank = { pd: 0, own: 0.5, by: 1, "per-item": 1, odbl: 2, "by-sa": 2, nc: 3 };
+  const rank = { pd: 0, own: 0.5, by: 1, "per-item": 1, odbl: 2, "by-sa": 2, nc: 3, "nc-sa": 3 };
   const cs = [...new Set(classes)].filter((c) => c in rank);
   const strong = cs.filter((c) => rank[c] >= 2).sort((a, b) => rank[b] - rank[a] || (a < b ? -1 : 1));
   return strong.length ? strong : cs.length ? [cs.reduce((a, b) => (rank[b] > rank[a] ? b : a))] : [];
@@ -66,7 +66,7 @@ const CONFLICT_TEXT = {
 export function conflictsOf(lic) {
   const s = new Set(lic), out = [];
   if (s.has("odbl") && s.has("by-sa")) out.push("odbl+by-sa");
-  if (s.has("nc") && (s.has("odbl") || s.has("by-sa"))) out.push("nc+share-alike");
+  if ((s.has("nc") || s.has("nc-sa")) && (s.has("odbl") || s.has("by-sa"))) out.push("nc+share-alike");
   return out;
 }
 

@@ -1,4 +1,4 @@
-// Wildlife & migration (phase W, Anh 2026-11-29: "thể hiện tất cả các loại động vật sinh sống và hoạt động ở từng vùng,
+// Wildlife & migration (phase W, owner 2026-11-29: "thể hiện tất cả các loại động vật sinh sống và hoạt động ở từng vùng,
 // kể cả khi chúng di cư"). Switch "Động vật hoang dã / Wildlife" (Map panel, group nature, off by default):
 //   species    flagship and regional species at the protected areas their sources name (wildlife.json: quoted
 //              sentences, GBIF CC0 / CC BY records, IUCN category via GBIF), drawn as Blender sprites far larger than

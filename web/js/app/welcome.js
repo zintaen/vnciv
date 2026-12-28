@@ -1,12 +1,13 @@
 // First-visit welcome card: what the map is, today in the reader's home province (ext/home, P1), four pointers and one
 // button that closes it. (Its "▶ Fly over Vietnam"
-// went, Anh 2026-11-30: the flight is a card in 🎬 Hành trình, each feature's one opener; the card names it instead.) Shown once per browser (localStorage, any storage error = treat as seen
+// went, owner 2026-11-30: the flight is a card in 🎬 Hành trình, each feature's one opener; the card names it instead.) Shown once per browser (localStorage, any storage error = treat as seen
 // so a locked-down browser is never nagged), never over a link that carries a view (main.js checks the hash) and
 // never in automated runs (navigator.webdriver), so tests and the QA tours see the plain map. When it closes it emits
 // app "welcome:done" {tour: false} (window.__app; ext/guide follows it).
 import { esc } from "../format.js";
 import { t } from "../i18n.js";
 import { cyberskillUrl } from "./brand.js";
+import { touchOnly } from "../core/touch.js";
 
 const KEY = "vnciv-welcome";
 
@@ -33,6 +34,7 @@ export function maybeWelcome() {
         <li><span aria-hidden="true">🔍</span>${esc(t("Search any province, commune, island or airport (press /)."))}</li>
         <li><span aria-hidden="true">🗺</span>${esc(t("The Map button colours the country by a theme and turns layers on."))}</li>
         <li><span aria-hidden="true">🎬</span>${esc(t("Journeys: one-minute films over the map, from a flight over Vietnam to Tết and the rice year."))}</li>
+        ${touchOnly() ? "" : `<li><span aria-hidden="true">🎮</span><span>${esc(t("Role-play: go down into a city's streets and walk, ride or fly."))} <button type="button" class="btn wc-game">${esc(t("Try it"))}</button></span></li>`}
       </ul>
       <div class="wc-actions">
         <button type="button" class="btn wc-explore">${esc(t("Start exploring"))}</button>
@@ -54,6 +56,7 @@ export function maybeWelcome() {
     window.__app?.emit?.("welcome:done", { tour: false });
   };
   modal.addEventListener("click", (e) => {
+    if (e.target.closest(".wc-game")) { close(); document.getElementById("btn-game")?.click(); return; } // (the top bar's button, not a second way in)
     if (e.target === modal || e.target.closest(".wc-explore")) close();
   });
   modal.addEventListener("keydown", (e) => {

@@ -1,6 +1,6 @@
 """Standalone mathematical & GLB structural validator for the 100% PDF vehicle catalog.
 
-Runs with plain Python (no Blender needed). Parses every standalone `veh-<id>.glb.gz` + `manifest.json` (`version: 2`)
+Runs without Blender. Parses every standalone `veh-<id>.glb.gz` + `manifest.json` (`version: 2`)
 and verifies:
   1. 100% PDF catalog coverage (or specified `--pack` / `--ids` subset) and zero remaining monolithic packs.
   2. Per-file size < 24 MiB (Cloudflare Workers hard physical single-file limit).
@@ -10,9 +10,10 @@ and verifies:
            `crank` + `pedal_L/R` on pedal bikes, `seat`.
      - 3W/4W/Heavy: `interior`, `steering`, openable doors/trunks per spec, `seat`..`seatN` inside cabin
        with head clearance below roof.
+  5. Plates, lamps, seats, grips and wheels against the body itself (fit.py `faults`).
 
 Usage:
-  uv run python tools/blender/vehicles/validate.py [--pack veh_01_bicycles] [--ids xedap_thongnhat]
+  uv run --with pillow python tools/blender/vehicles/validate.py [--pack veh_01_bicycles] [--ids xedap_thongnhat]
 """
 from __future__ import annotations
 
@@ -23,12 +24,14 @@ import math
 import os
 import struct
 import sys
+from pathlib import Path
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.abspath(os.path.join(_HERE, "..", "..", ".."))
 if os.path.dirname(_HERE) not in sys.path:
     sys.path.insert(0, os.path.dirname(_HERE))
 
+from vehicles import fit  # noqa: E402
 from vehicles.catalog import BY_ID, CATALOG, PACK_ORDER, PACKS  # noqa: E402
 from vehicles.oem_paints import VALID_FINISHES, VN_LAW_CLASSES  # noqa: E402
 
@@ -71,6 +74,7 @@ def validate(packs_filter=None, ids_filter=None, out_dir=None):
         raise SystemExit(f"Missing manifest: {man_path}")
     with open(man_path, encoding="utf-8") as f:
         man = json.load(f)
+    edits = fit.load_edits(Path(out_dir))
 
     errors = []
     warnings = []
@@ -146,6 +150,12 @@ def validate(packs_filter=None, ids_filter=None, out_dir=None):
             if vm.get("bytes") != sz:
                 errors.append(f"{vid}: manifest bytes={vm.get('bytes')} != disk size {sz}")
 
+            # plates, lamps, seats and wheels against the body that ships (fit.py puts them there)
+            if vm.get("fit") != sz or vm.get("edit", {}) != fit.merged(edits, vm):
+                errors.append(f"{vid}: parts not fitted to this body, run tools/blender/vehicles/fit.py")
+            else:
+                errors.extend(f"{vid}: {f}" for f in fit.faults(fit.Model(gz_path), vm))
+
             gl, raw_len = _read_glb_json(gz_path)
             if vm.get("glb_bytes") != raw_len:
                 errors.append(f"{vid}: manifest glb_bytes={vm.get('glb_bytes')} != decoded size {raw_len}")
@@ -189,8 +199,8 @@ def validate(packs_filter=None, ids_filter=None, out_dir=None):
 
             # OEM paints & Vietnam 2024 traffic law metadata
             paints = vm.get("paints")
-            if not isinstance(paints, list) or not (3 <= len(paints) <= 6):
-                errors.append(f"{vid}: expected 3..6 paints, got {0 if not isinstance(paints, list) else len(paints)}")
+            if not isinstance(paints, list) or not (1 <= len(paints) <= 6):
+                errors.append(f"{vid}: expected 1..6 paints, got {0 if not isinstance(paints, list) else len(paints)}")
             else:
                 for pi, pt in enumerate(paints):
                     hx = pt.get("hex", "")

@@ -1,17 +1,18 @@
+import { COURIERS } from "../drive/riders.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Group, Vector3 } from "../../../vendor/three/three.module.js";
 import { playerLayer, npcLayer, meleeCurve } from "../pose.js";
 import { readFileSync } from "node:fs";
 import { createSpace } from "../../../core/space.js";
-import { resolveCityHubs, wallDiscs } from "./hubs3d.js";
+import { inFirstView, resolveCityHubs, wallDiscs } from "./hubs3d.js";
 import { createLive, charFor, lookOptsFor, paintsFor } from "../live.js";
 import { FACE_SETS } from "../chars.js";
 import { JOBS } from "../npc/persona.js";
 import { VEH } from "../../street/mix.js";
 import { createSound } from "../sound.js";
 import { KINDS, createVehicle, exit as exitParked, stepLivingVehicle } from "../drive/vehicle.js";
-import { canPlayerMountVehicle, doHijackOrBail } from "../features/living.js";
+import { canPlayerMountVehicle, doBorrowOrBail } from "../features/living.js";
 import { registered } from "../registry.js";
 import { createSocialWorld } from "./bubble.js";
 import { createVitals, createRagdollBody } from "./combat.js";
@@ -242,7 +243,7 @@ test("sound.js supports all 14 living-world procedural cues without allocating o
   const cues = [
     "punch", "kick", "block", "horn", "screech", "freewheel",
     "gear_shift", "paddle", "whistle", "siren", "fire", "explode", "ambulance", "eat",
-    "whiff", "bonk", "dizzy", "crash", "carjack_pull",
+    "whiff", "bonk", "dizzy", "crash", 
   ];
   for (const c of cues) {
     assert.equal(s.cue(c), true, `cue('${c}') returned true`);
@@ -358,6 +359,9 @@ test("PR 0 3D rigs & hubs: npcLayer baton/hit/getup/footDown IK/hijack/actions, 
     undo();
   }
 
+  // none stands in the first view of whoever enters, though the street runs through it
+  { const C = { half_m: 500, roads: [[3, -400, 0, 400, 0]] }, start = { x: 0, y: -5, yaw: Math.PI / 2 }, no = () => false, H = Object.values(resolveCityHubs({ C: { ...C, start }, world: { start, block: { hit: no }, space: {} } }));
+    assert.ok(H.length === 6 && !H.some((h) => inFirstView(start, h.x, h.y))); assert.ok(inFirstView(start, 40, 0) && !inFirstView(start, -40, 0) && !inFirstView(start, 80, 0) && !inFirstView(null, 1, 1)); }
   // 2. resolveCityHubs returns roadside hospital + station separated cleanly
   const hubs = resolveCityHubs({
     px: 0, py: 0,
@@ -395,7 +399,8 @@ test("PR 0 3D rigs & hubs: npcLayer baton/hit/getup/footDown IK/hijack/actions, 
   const mappedDeliv = liveApi.mapTrafficVehicle({ kind: delivIdx, id: 9 });
   assert.equal(mappedDeliv.kind, "underbone");
   assert.equal(mappedDeliv.variant, "delivery");
-  assert.equal(mappedDeliv.riderChar, "xeom_driver");
+  assert.ok(COURIERS.includes(mappedDeliv.riderChar), mappedDeliv.riderChar); // (one of several people, all in the firm's colour: drive/riders.js)
+  assert.match(mappedDeliv.riderHat, /^hat_helmet/);
   const stCar = createVehicle(mappedTaxi.kind, 12, -8, 0.4);
   stCar.v = 0;
   const outList = [];
@@ -420,7 +425,6 @@ test("living feature blocks vehicle mounting/prompts during knockdown/ko/getup/r
       crowd: null,
       nearAnyVehicle: () => cand,
       getOn: () => { getOnCalled++; return true; },
-      cancelHijack: () => {},
     },
     checkNear: () => {},
     toast: () => {},
@@ -430,7 +434,6 @@ test("living feature blocks vehicle mounting/prompts during knockdown/ko/getup/r
       vitals: createVitals({ maxHp: 100, maxStamina: 100 }),
       playerRagdoll: null,
       settledRagdollRoll: 0,
-      hijackSeq: null,
       mountSeq: null,
       activeHijack: null,
       ridingPeerId: null,
@@ -446,7 +449,7 @@ test("living feature blocks vehicle mounting/prompts during knockdown/ko/getup/r
 
   const S = mkS();
   assert.equal(canPlayerMountVehicle(S.livingData), true);
-  assert.equal(livingFeat.near(S, null)?.kind, "hijack", "near returns vehicle prompt when ok");
+  assert.equal(livingFeat.near(S, null)?.kind, "borrow", "near returns vehicle prompt when ok");
 
   for (const state of ["knockdown", "ko", "getup"]) {
     S.livingData.vitals.state = state;
@@ -454,9 +457,8 @@ test("living feature blocks vehicle mounting/prompts during knockdown/ko/getup/r
     S.livingData.playerRagdoll = null;
     assert.equal(canPlayerMountVehicle(S.livingData), false, `${state} blocks mount`);
     assert.equal(livingFeat.near(S, null), null, `onNear hides vehicle prompt in ${state}`);
-    doHijackOrBail(S, cand);
-    assert.equal(S.livingData.mountSeq, null, `doHijackOrBail ignores mount in ${state}`);
-    assert.equal(S.livingData.hijackSeq, null, `doHijackOrBail ignores hijack in ${state}`);
+    doBorrowOrBail(S, cand);
+    assert.equal(S.livingData.mountSeq, null, `doBorrowOrBail ignores mount in ${state}`);
     assert.equal(getOnCalled, 0);
   }
 
@@ -494,7 +496,6 @@ test("living feature syncs player setHatVisible(!vitals.hatOff) on knockdown, ge
       crowd: null,
       nearAnyVehicle: () => cand,
       getOn: () => true,
-      cancelHijack: () => {},
     },
     checkNear: () => {},
     toast: () => {},
@@ -504,7 +505,6 @@ test("living feature syncs player setHatVisible(!vitals.hatOff) on knockdown, ge
       vitals: createVitals({ maxHp: 100, maxStamina: 100 }),
       playerRagdoll: null,
       settledRagdollRoll: 0,
-      hijackSeq: null,
       mountSeq: null,
       activeHijack: null,
       ridingPeerId: null,
@@ -533,7 +533,7 @@ test("living feature syncs player setHatVisible(!vitals.hatOff) on knockdown, ge
   assert.equal(charHatVisible, true, "player worn hat restores once hatOff clears");
 
   // Scooter mountSeq walks cleanly beside saddle first (no mid-air leg swing) then enters mount_bike & aligns to targetYaw
-  doHijackOrBail(S, cand);
+  doBorrowOrBail(S, cand);
   assert.ok(S.livingData.mountSeq, "scooter candidate enters smooth mountSeq");
   assert.equal(S.livingData.mountSeq.isBike, true);
   assert.ok(Number.isFinite(S.livingData.mountSeq.targetYaw), "mountSeq captures targetYaw for aligned seat slide");

@@ -24,12 +24,18 @@ def lma_ubnd(A, L):
 
     # --- the later blocks: the rest of the outline as a plain two-storey range with windows ------------------------------
     out = local(L, b)
-    add(prism(offset(out, -0.6), 9.6), wall)
+    late = offset(out, -0.6)
+    add(prism(late, 9.6), wall)
     add(prism(offset(out, -0.3), 0.6, 9.4), white)
-    for xa, xb in ((-99.0, cx - 31.0), (cx + 31.0, 92.0)):
-        F = face(B, (xa + xb) / 2, 13.0)
-        bays(A, F, -(xb - xa) / 2 + 1, (xb - xa) / 2 - 1, 3.6,
-             [(1.2, 1.4, 2.4, "glass_dark", white, 0), (5.6, 1.4, 2.4, "glass_dark", white, 0)])
+    turn = 1 if sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(late, late[1:] + late[:1])) > 0 else -1
+    for p, q in zip(late, late[1:] + late[:1]):  # the windows, on every stretch of that wall which looks to the street
+        w, ry = hypot(q[0] - p[0], q[1] - p[1]), atan2(turn * (q[1] - p[1]), -turn * (q[0] - p[0]))
+        if w < 5 or cos(ry) < 0.5:
+            continue
+        mx = (p[0] + q[0]) / 2
+        bays(A, face(B, mx, (p[1] + q[1]) / 2, ry), -w / 2 + 1, w / 2 - 1, 3.6,
+             [(1.2, 1.4, 2.4, "glass_dark", white, 0), (5.6, 1.4, 2.4, "glass_dark", white, 0)],
+             skip=[((cx - 31 - mx) / cos(ry), (cx + 31 - mx) / cos(ry))])  # (the old building stands before it there)
 
     # --- the old building -----------------------------------------------------------------------------------------------
     parts_ = [  # (x0, x1 from the axis, z front, cornice) for one half; mirrored
@@ -92,8 +98,7 @@ def lma_ubnd(A, L):
         for ln, a in ((0.7, 2.1), (0.5, -1.0)):
             A.add(box(0.07, ln, 0.04), "black", Ft @ M(0, 18.5, 0.05, 0, 0, a) @ M(0, ln / 2, 0))
         opening(A, Ft, 0, 14.4, 1.1, 2.4, "dark_opening", white, seg=16, d=0.16, fw=0.18, sill=True)
-        for x in (-2.25, 2.25):
-            add(box(0.5, 9.2, 0.5), white, R @ M(x, 17.8, 2.25))
+        add(box(0.5, 9.2, 0.5), white, R @ M(2.25, 17.8, 2.25))  # (one per turn: four corners)
     A.add_trim(box(5.4, 0.7, 5.4), white, "stone_cornice", B @ M(cx, 22.6, tz))
     add(box(2.5, 3.0, 2.5), "dark_opening", M(cx, 24.4, tz))  # recessed core inside open lantern colonnade
     for px in (-1.6, 1.6):

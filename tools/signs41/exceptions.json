@@ -1,0 +1,111 @@
+{
+ "doc": "Những chỗ phép kiểm tự động không kết luận được, hoặc Công báo tự mâu thuẫn: mã và lý do. tests/test_signs.py chỉ cho qua các mã có ở đây. Các chỗ Công báo ghi tên mâu thuẫn nằm ở cột note của bảng (table.py NAMES, NOTES).",
+ "heading": {
+  "R.E,9a": "Phụ lục M đặt tên ngược với phần chữ (trang 31, 142 là biển không ghi giờ; trang 310 ghi là R.E,9b): theo phần chữ",
+  "R.E,9b": "Phụ lục M đặt tên ngược với phần chữ (trang 31, 142 là biển có giờ; trang 310 ghi là R.E,9a): theo phần chữ",
+  "R.301g": "Phụ lục M trang 289 ghi R.301h; phần chữ và Phụ lục D là R.301g",
+  "R.301h": "Phụ lục M trang 289 ghi R.301i, mã không có trong phần chữ",
+  "P.124a2": "Phụ lục M vẽ hai hình dưới một tên P.124a",
+  "P.124b2": "Phụ lục M vẽ hai hình dưới một tên P.124b",
+  "W.201d": "Phụ lục M vẽ chung hàng với W.201c",
+  "I.428a": "Một tên chung cho I.428 (a,b,c)",
+  "I.428b": "Một tên chung cho I.428 (a,b,c); hình trong bản vẽ chỉ có cây xăng, ký hiệu điện theo Phụ lục E",
+  "I.428c": "Một tên chung cho I.428 (a,b,c); ký hiệu theo Phụ lục E",
+  "I.448a": "Một tên chung I.448 cho bốn hình",
+  "I.448b": "Một tên chung I.448 cho bốn hình",
+  "I.448c": "Một tên chung I.448 cho bốn hình",
+  "I.448d": "Một tên chung I.448 cho bốn hình",
+  "DP.133": "Phụ lục M không ghi tên riêng, hình nằm dưới P.132",
+  "DP.134": "Phụ lục M không ghi tên riêng, hình nằm dưới P.132",
+  "DP.135": "Phụ lục M không ghi tên riêng",
+  "S.H,3a": "Phụ lục M ghi tên của S.503f",
+  "S.H,3b": "Phụ lục M không ghi tên riêng",
+  "S.H,3c": "Phụ lục M không ghi tên riêng",
+  "I.419b": "Phụ lục M ghi trùng I.419a cho cả hai hình",
+  "I.433a": "Máy không đọc được dòng tên; đã đọc bằng mắt",
+  "I.433e": "Máy đọc nhầm chữ e; đã đọc bằng mắt",
+  "I.444i": "Máy đọc nhầm chữ i; đã đọc bằng mắt"
+ },
+ "alike": {
+  "I.428b": "Phụ lục M chỉ in cây xăng cho cả ba",
+  "I.428c": "Phụ lục M chỉ in cây xăng cho cả ba",
+  "I.447d": "Chỉ khác hướng nhánh nhỏ; đã xem bằng mắt với Phụ lục E",
+  "I.448d": "Phụ lục M in 300 m cho cả ba hình b, c, d",
+  "P.130": "Ảnh xám in đỏ và xanh cùng một sắc, hai vạch chéo không hiện: theo chữ (hai vạch chéo)",
+  "P.131a": "Ảnh xám in đỏ và xanh cùng một sắc, vạch chéo không hiện: theo chữ (một vạch chéo)",
+  "R.403a": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.403b": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.403c": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.403d": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.403e": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.403f": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.403g": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.403h": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.403k": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.404a": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.404b": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.404c": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.404d": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.404e": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.404f": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.404g": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.404h": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.404k": "R.403 và R.404 chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412a": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412b": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412c": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412d": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412e": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412f": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412g": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412h": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412i": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412j": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412k": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412l": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412m": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412n": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412o": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.412p": "R.412a-h và R.412i-p chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.415a": "R.415a và b chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc",
+  "R.415b": "R.415a và b chỉ khác vạch chéo đỏ, mà ảnh xám in đỏ và xanh gần một sắc"
+ },
+ "off": {
+  "S.508b": [
+   14,
+   "Bản vẽ giãn dấu hai chấm của giờ; mặt biển xếp chữ theo bảng khoảng cách của Phụ lục K"
+  ],
+  "S.508a": [
+   4,
+   "Như S.508b"
+  ],
+  "I.434a": [
+   11,
+   "Ô trắng theo số in (10 z, cách mép trên 1 z); hình in lệch với số của chính nó"
+  ],
+  "I.434b": [
+   11,
+   "Như I.434a"
+  ],
+  "I.436": [
+   5,
+   "Lưới ô in đậm đè lên hình trong bản vẽ"
+  ],
+  "I.445g": [
+   5,
+   "Khoảng cách chữ dòng đầu; bản vẽ in lệch"
+  ],
+  "I.449": [
+   4,
+   "Khoảng cách chữ AH112 theo bảng Phụ lục K, bản vẽ giãn hơn"
+  ],
+  "S.510b": [
+   4,
+   "Khoảng cách chữ; lưới ô in đè lên hình"
+  ],
+  "I.447d": [
+   4,
+   "Thân mũi tên trong bản vẽ lệch vài điểm ảnh"
+  ]
+ }
+}

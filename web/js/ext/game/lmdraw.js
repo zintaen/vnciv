@@ -7,13 +7,18 @@ import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Me
 import { shapes, nightSpec } from "./landmarks.js";
 import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { NIGHT, RAINU, WORLD_PBR } from "./world/materials.js";
-import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU, RMU, rmBind } from "./assets.js";
+import { SKYU } from "./look/sky.js";
+import { packOf, getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU, RMU, rmBind } from "./assets.js";
 import { preserveGm } from "./detail/mask.js";
-import { track } from "./look/shade.js";
+import { SHADE, track } from "./look/shade.js";
+import { isSoftwareGpu, rendererName } from "./look/tier.js";
 
 /** Night 0..1, set by world.setDay from the day–night clock: every landmark material and the accent lights read it. */
 export const LM_NIGHT = { value: 0 };
 /** Calibration: floodlight strength (× the surface colour), accent pool size, candela, reach (m), eye range (m). */
+// floodlit from the ground: brightest low, fading up the walls, next to nothing on what faces up (seen from the air a roof
+// lit as its walls read as a model without light)
+const FLOOD = "float lmFl(float h, float up) { return (0.12 + exp(-3.2 * h)) * (1.0 - 0.9 * smoothstep(0.2, 0.7, up)); }\n";
 export const NIGHT_LM = { flood: 0.8, lights: 3, cd: 40, reach: 45, range: 400 };
 
 // --- surface detail: one code table (tools/blender/vnkit_lm.py SURF; the lma packs' vertex alpha, assets.js "surf") --
@@ -107,7 +112,7 @@ export function lmMaterial(spec = nightSpec(null), top = 20, o = {}, surf = fals
   const night = !!(spec.flood || spec.windows);
   const m = surf ? new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, ...o }) : new MeshLambertMaterial({ vertexColors: true, ...o });
   if (!night && !surf) return m;
-  const f = spec.flood || [0, 0, 0], u = { uLmN: LM_NIGHT, uLmF: { value: new Vector3(f[0], f[1], f[2]).multiplyScalar(NIGHT_LM.flood) }, uLmTop: { value: Math.max(1, top) }, uLmW: { value: spec.windows ? 1 : 0 }, uLmBatch: { value: m.userData?.uLmBatch || m.userData?.lmBatch || null }, uLodRest: LODU.uLodRest };
+  const f = spec.flood || [0, 0, 0], u = { uLmN: LM_NIGHT, uLmF: { value: new Vector3(f[0], f[1], f[2]).multiplyScalar(NIGHT_LM.flood) }, uLmTop: { value: Math.max(1, top) }, uLmW: { value: +(spec.windows || 0) }, uLmBatch: { value: m.userData?.uLmBatch || m.userData?.lmBatch || null }, uLodRest: LODU.uLodRest };
   const prevRender = m.onBeforeRender;
   m.onBeforeRender = function (...a) {
     const bt = this.userData?.uLmBatch ?? this.userData?.lmBatch;
@@ -115,6 +120,7 @@ export function lmMaterial(spec = nightSpec(null), top = 20, o = {}, surf = fals
     prevRender?.apply(this, a);
   };
   m.onBeforeCompile = (s) => {
+    if (s.batching) s.fragmentShader = `#define USE_BATCHING\n${s.fragmentShader}`; // (three defines it for the vertex shader only: every landmark of the batch took the material's white light instead of its own)
     const bt = m.userData?.uLmBatch ?? m.userData?.lmBatch;
     if (bt) u.uLmBatch.value = bt;
     Object.assign(s.uniforms, u);
@@ -169,7 +175,7 @@ varying float vLmTop;
 varying float vLmW;
 varying float vLmFade;
 varying float vLmLodT;
-#endif`).replace("void main() {", `void main() {
+#endif`).replace("void main() {", `${FLOOD}void main() {
 #ifdef USE_BATCHING
 {
   vec2 lp = mod(floor(gl_FragCoord.xy), 4.0);
@@ -182,17 +188,29 @@ varying float vLmLodT;
 {
 #ifdef USE_BATCHING
   float lh = clamp(vLmH / vLmTop, 0.0, 1.0);
-  totalEmissiveRadiance += vLmF * diffuseColor.rgb * uLmN * (1.1 - 0.75 * lh);
-  float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
-  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * vLmW * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b);
+  totalEmissiveRadiance += vLmF * diffuseColor.rgb * uLmN * lmFl(lh, dot(normal, viewMatrix[1].xyz));
+  vec3 kc = pow(max(vColor.rgb, 0.0), vec3(0.4545)); float kl = dot(kc, vec3(0.3, 0.59, 0.11));
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * min(vLmW, 1.0) * step(kl, 0.16) * step(kc.r + 0.04, kc.b);
 #else
-  float lh = clamp(vLmH / uLmTop, 0.0, 1.0); // floodlit from the ground: brightest low, fading up the walls
-  totalEmissiveRadiance += uLmF * diffuseColor.rgb * uLmN * (1.1 - 0.75 * lh);
-  float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
-  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * uLmW * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b);
+  float lh = clamp(vLmH / uLmTop, 0.0, 1.0); 
+  totalEmissiveRadiance += uLmF * diffuseColor.rgb * uLmN * lmFl(lh, dot(normal, viewMatrix[1].xyz));
+  vec3 kc = pow(max(vColor.rgb, 0.0), vec3(0.4545)); float kl = dot(kc, vec3(0.3, 0.59, 0.11));
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * min(uLmW, 1.0) * step(kl, 0.16) * step(kc.r + 0.04, kc.b);
 #endif
 }`);
     if (!surf) return;
+    // a glass tower (windows: "grid", as 2): lit rooms by floor and bay, seeded, on what stands upright
+    s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_begin>", `
+#ifdef USE_BATCHING
+if (vLmW > 1.5) {
+#else
+if (uLmW > 1.5) {
+#endif
+  vec3 gn = normalize(vLmN); vec2 gc = vec2((abs(gn.x) > abs(gn.z) ? vLmP.z : vLmP.x) / 3.0, vLmH / 3.9), gi = floor(gc), gf = fract(gc);
+  float gw = max(fwidth(gc.x), fwidth(gc.y)), on = step(0.62, lmH(gi)) * step(0.3, lmH(vec2(gi.y, 7.0))) * step(0.08, gf.x) * step(gf.x, 0.92) * step(0.25, gf.y) * step(gf.y, 0.85);
+  totalEmissiveRadiance += mix(vec3(1.0, 0.76, 0.48), vec3(0.8, 0.9, 1.0), step(0.75, lmH(gi + 3.0))) * uLmN * (1.0 - smoothstep(0.3, 0.6, abs(gn.y))) * mix(on, 0.1, smoothstep(0.45, 1.1, gw)) * (0.4 + 0.7 * lmH(gi + 11.0));
+}
+#include <lights_fragment_begin>`);
     Object.assign(s.uniforms, TEX, { lmTile: { value: LM_TILE }, lmRough: { value: LM_ROUGH }, lmMetal: { value: LM_METAL } });
     s.vertexShader = s.vertexShader.replace("#include <common>", DETAIL_V[0]).replace("#include <project_vertex>", DETAIL_V[1]);
     s.fragmentShader = s.fragmentShader.replace("uniform vec3 uLmF;", "uniform vec3 uLmF;\n" + DETAIL_F)
@@ -232,7 +250,7 @@ export function lmTrimMaterial(src, spec = nightSpec(null), top = 20, o = {}) {
   });
   if (src?.color) m.color.copy(src.color);
   if (src?.normalScale) m.normalScale.copy(src.normalScale);
-  const f = spec.flood || [0, 0, 0], u = { uLmN: LM_NIGHT, uLmF: { value: new Vector3(f[0], f[1], f[2]).multiplyScalar(NIGHT_LM.flood) }, uLmTop: { value: Math.max(1, top) }, uLmW: { value: spec.windows ? 1 : 0 }, uLmBatch: { value: m.userData?.uLmBatch || m.userData?.lmBatch || null }, uLodRest: LODU.uLodRest };
+  const f = spec.flood || [0, 0, 0], u = { uLmN: LM_NIGHT, uLmF: { value: new Vector3(f[0], f[1], f[2]).multiplyScalar(NIGHT_LM.flood) }, uLmTop: { value: Math.max(1, top) }, uLmW: { value: +(spec.windows || 0) }, uLmBatch: { value: m.userData?.uLmBatch || m.userData?.lmBatch || null }, uLodRest: LODU.uLodRest };
   const prevRender = m.onBeforeRender;
   m.onBeforeRender = function (r, sc, c, g, obj, grp) {
     RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0;
@@ -241,6 +259,7 @@ export function lmTrimMaterial(src, spec = nightSpec(null), top = 20, o = {}) {
     prevRender?.call(this, r, sc, c, g, obj, grp);
   };
   m.onBeforeCompile = (s) => {
+    if (s.batching) s.fragmentShader = `#define USE_BATCHING\n${s.fragmentShader}`; // (three defines it for the vertex shader only: every landmark of the batch took the material's white light instead of its own)
     const bt = m.userData?.uLmBatch ?? m.userData?.lmBatch;
     if (bt) u.uLmBatch.value = bt;
     Object.assign(s.uniforms, u, RMU);
@@ -300,7 +319,7 @@ varying float vLmTop;
 varying float vLmW;
 varying float vLmFade;
 varying float vLmLodT;
-#endif`).replace("void main() {", `void main() {
+#endif`).replace("void main() {", `${FLOOD}void main() {
 #ifdef USE_BATCHING
 {
   vec2 lp = mod(floor(gl_FragCoord.xy), 4.0);
@@ -321,14 +340,14 @@ metalnessFactor = clamp(vRm.y, 0.0, 1.0);
 {
 #ifdef USE_BATCHING
   float lh = clamp(vLmH / vLmTop, 0.0, 1.0);
-  totalEmissiveRadiance += vLmF * diffuseColor.rgb * uLmN * (1.1 - 0.75 * lh);
-  float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
-  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * vLmW * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b);
+  totalEmissiveRadiance += vLmF * diffuseColor.rgb * uLmN * lmFl(lh, dot(normal, viewMatrix[1].xyz));
+  vec3 kc = pow(max(vColor.rgb, 0.0), vec3(0.4545)); float kl = dot(kc, vec3(0.3, 0.59, 0.11));
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * min(vLmW, 1.0) * step(kl, 0.16) * step(kc.r + 0.04, kc.b);
 #else
   float lh = clamp(vLmH / uLmTop, 0.0, 1.0);
-  totalEmissiveRadiance += uLmF * diffuseColor.rgb * uLmN * (1.1 - 0.75 * lh);
-  float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
-  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * uLmW * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b);
+  totalEmissiveRadiance += uLmF * diffuseColor.rgb * uLmN * lmFl(lh, dot(normal, viewMatrix[1].xyz));
+  vec3 kc = pow(max(vColor.rgb, 0.0), vec3(0.4545)); float kl = dot(kc, vec3(0.3, 0.59, 0.11));
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * min(uLmW, 1.0) * step(kl, 0.16) * step(kc.r + 0.04, kc.b);
 #endif
 }`);
   };
@@ -368,7 +387,7 @@ const SF_FN = (cls, kind) => {
   vec2 sfQ = sfTon ? vec2(vSfU.y, vSfU.x - 1000.0) / ${T(SURF.ton)} : vSfU / ${T(cls)};`
     : kind === "wall" ? `float sfK = ${K(cls)}; vec3 sfF = normalize(cross(dFdx(vSfP), dFdy(vSfP))); vec2 sfH = sfF.xz; float sfL = length(sfH); // (the face's own normal: a vertex normal shared with a roof leans up)
   vec2 sfQ = (sfL > 0.5 ? vec2(dot(vSfP.xz, vec2(-sfH.y, sfH.x) / sfL), vSfP.y) : vSfP.xz) / ${T(cls)};`
-      : `float sfK = ${K(cls)}; vec2 sfQ = (vec2(vSfP.x, -vSfP.z)${cls === SURF.slab ? " + vSfP.y" : ""}) / ${T(cls)};`; // (+ y: no smear down a pavement's side faces)
+      : `float sfK = ${K(cls)}; vec2 sfQ = (vec2(vSfP.x, -vSfP.z)${cls === SURF.slab ? " + vSfP.y" : " + (abs(vSfN.y) < 0.5 ? vSfP.y : 0.0)"}) / ${T(cls)};`; // (+ y: no smear down a pavement's side faces, or a road's down a hillside)
   const mask = kind === "wall" ? "smoothstep(0.45, 0.7, dot(texture2D(map, vMapUv).rgb, vec3(0.3, 0.59, 0.11)))" : "1.0";
   const flatBreak = kind === "flat"
     ? `float sfMac = lmFbm(vSfP.xz * 0.075) * 0.65 + lmFbm(vSfP.xz * 0.23 + 4.1) * 0.35;
@@ -398,10 +417,10 @@ if (lmOn > 0.5) {
   { vec2 sfG = vec2(vSfP.x, -vSfP.z); // (grounded: sfGr, the grass patch's weight)
     vec3 sfS = sfTex(lmAlb, sfG / ${T(SURF.soil)}, ${K(SURF.soil)}, sfGb) / 0.925, sfC = sfTex(lmAlb, sfG / ${T(SURF.grass)}, ${K(SURF.grass)}, sfGb) / 0.925;
     float soil = smoothstep(0.0, 0.35, sfGr) * (1.0 - smoothstep(0.35, 0.8, sfGr)) * 0.75;
-    sfA = mix(sfA, sfC, smoothstep(0.2, 0.6, sfGr));
+    sfA = mix(mix(sfA, sfC, smoothstep(0.2, 0.6, sfGr)), sfS, sfSea); // (the floor of a sea or a lake is sand: paved, its joints showed through the shallows as a net)
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.33, 0.24) * sfS, soil);
-    sfB = mix(sfB, vec3(0.5, 0.5, 0.5), sfGr);
-    sfNotGrass = 1.0 - sfGr; }
+    sfB = mix(sfB, vec3(0.5, 0.5, 0.5), max(sfGr, sfSea));
+    sfNotGrass = 1.0 - max(sfGr, sfSea); }
 #endif
   ${flatBreak}
   diffuseColor.rgb *= mix(vec3(1.0), sfA, sfM * sfStr * sfAlbStr); // (real MSAA 4x: 0.85 bias / 0.88 strength; non-MSAA clean: 2.0 / 0.6)
@@ -488,7 +507,7 @@ if (uSfOn > 0.5) {
   return `#include <normal_fragment_maps>
 ${isRoad ? "float sfPud = 0.0; vec2 sfPudRip = vec2(0.0);\n" : ""}if (uSfOn > 0.5) {
   vec3 sfN = normalize(vSfN) * faceDirection;
-  vec2 sfQ = vec2(vSfP.x, -vSfP.z) / ${t0};
+  vec2 sfQ = (vec2(vSfP.x, -vSfP.z) + (abs(vSfN.y) < 0.5 ? vSfP.y : 0.0)) / ${t0};
   vec3 sfB = texture2D(uSfNrm, sfQ).rgb;
   vec3 sfOrm = texture2D(uSfOrm, sfQ).rgb;
 #ifdef USE_MAP
@@ -508,9 +527,9 @@ ${isRoad ? "float sfPud = 0.0; vec2 sfPudRip = vec2(0.0);\n" : ""}if (uSfOn > 0.
   float sfR = ${isRoad ? "mix(0.86, 0.96, clamp((sfOrm.g - 0.55) / 0.40, 0.0, 1.0))" : isGrass ? "sfOrm.g * mix(1.08, 0.90, sfMac)" : "sfOrm.g"};
   ${isRoad ? `if (uWet > 0.005) {
     float sfPn = lmFbm(vSfP.xz * 0.16) * 0.65 + lmFbm(vSfP.xz * 0.47 + 5.3) * 0.35;
-    float sfDamp = smoothstep(0.0, 0.35, uWet);
-    sfPud = smoothstep(0.60 - 0.34 * uWet, 0.80 - 0.26 * uWet, sfPn + (1.0 - sfOrm.r) * 0.20) * smoothstep(0.02, 0.18, uWet);
-    diffuseColor.rgb *= mix(1.0, 0.68, max(sfDamp * 0.45, sfPud));
+    float sfDamp = smoothstep(0.0, 0.35, uWet); // (a wet road wears a dull dark film; water stands in its hollows, about a fifth of it after long rain, and on a measured street along the kerb and in its true low spots: measured/surfaces.js)
+    sfPud = smoothstep(0.65 - 0.06 * uWet, 0.73 - 0.06 * uWet, sfPn + (1.0 - sfOrm.r) * 0.20) * smoothstep(0.02, 0.18, uWet);
+    diffuseColor.rgb *= mix(1.0, 0.55, max(sfDamp * 0.85, sfPud));
     sfW = normalize(mix(sfW, sfN, sfPud * 0.88));
     if (uRain > 0.02 && sfPud > 0.05) {
       float ripFade = 1.0 - smoothstep(18.0, 65.0, length(cameraPosition - vSfP));
@@ -548,7 +567,7 @@ export function surfaced(m, cls, kind = "flat") {
   const isGrass = !alt && !isWall && cls === SURF.grass;
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
-    if (s.shaderID !== "standard" && s.shaderID !== "physical") return; // (the clean look's Lambert twin, look/shade.js: small pre-atlas maps; on a software renderer the atlas's samples slowed every frame)
+    if (s.shaderID !== "standard" && s.shaderID !== "physical" && isSoftwareGpu(rendererName(r))) return; // (the light level on a software renderer: small pre-atlas maps, the atlas's samples slowed every frame; on a chip its Lambert twin wears the same surface)
     if (slot) {
       Object.assign(s.uniforms, { uSfOn: WORLD_PBR.on, uSfAlb: slot.albedo, uSfNrm: slot.normal, uSfOrm: slot.orm });
       if (alt) Object.assign(s.uniforms, { uSfAltAlb: alt.albedo, uSfAltNrm: alt.normal, uSfAltOrm: alt.orm });
@@ -556,13 +575,14 @@ export function surfaced(m, cls, kind = "flat") {
         s.uniforms.uWet ??= RAINU.uWet;
         s.uniforms.uRain ??= RAINU.uRain;
         s.uniforms.uRainTime ??= RAINU.uTime;
-        s.uniforms.uLamps ??= NIGHT.uLamps;
+        s.uniforms.uLamps ??= NIGHT.uLamps; s.uniforms.skMask = SKYU.skMask;
       }
       s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
       const pbrDecls = [
         isRoad && !s.fragmentShader.includes("uniform float uWet;") && "uniform float uWet;",
         isRoad && !s.fragmentShader.includes("uniform float uRain;") && "uniform float uRain;",
         isRoad && !s.fragmentShader.includes("uniform float uRainTime;") && "uniform float uRainTime;",
+        isRoad && !s.fragmentShader.includes("uniform float skMask;") && "uniform float skMask;",
         isRoad && !s.fragmentShader.includes("uniform float uLamps;") && "uniform float uLamps;",
         !alt && !isWall && lmNoiseDecls(s),
       ].filter(Boolean).join("\n");
@@ -572,21 +592,15 @@ uniform float uSfOn; uniform sampler2D uSfAlb; uniform sampler2D uSfNrm; uniform
 ${pbrDecls}
 ${alt ? "uniform sampler2D uSfAltAlb; uniform sampler2D uSfAltNrm; uniform sampler2D uSfAltOrm;" : ""}`)
         .replace("#include <normal_fragment_maps>", SF_PBR_FN(slot, alt, isRoad, isGrass, isWall));
+      if (isGrass) { s.uniforms.uLawn = SHADE.uLawn; s.fragmentShader = "uniform float uLawn;\n" + s.fragmentShader.replace("#include <aomap_fragment>", "#include <aomap_fragment>\n#ifdef SHEEN\nreflectedLight.directDiffuse *= uLawn; reflectedLight.indirectDiffuse *= uLawn;\n#endif"); }
       if (isRoad) {
-        s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-#ifdef STANDARD
-if (uWet > 0.05 && uLamps > 0.05 && sfPud > 0.15) {
-  vec3 sfV = normalize(vViewPosition);
-  float sfFr = pow(1.0 - max(dot(normal, sfV), 0.0), 3.0);
-  vec2 sfRp = vSfP.xz * 0.18 + sfPudRip * 2.5;
-  float sfNLamp = lmFbm(sfRp);
-  float sfNNeon = lmFbm(sfRp * 1.9 + 11.7);
-  vec3 sfAmber = vec3(1.0, 0.749, 0.40);
-  vec3 sfNeon = mix(vec3(0.22, 0.88, 0.96), vec3(1.0, 0.42, 0.38), smoothstep(0.42, 0.68, sfNNeon));
-  vec3 sfPudCol = mix(sfAmber, sfNeon, smoothstep(0.54, 0.78, sfNLamp) * 0.42);
-  float sfPudAmt = smoothstep(0.15, 0.65, sfPud) * smoothstep(0.05, 0.45, uWet) * smoothstep(0.05, 0.45, uLamps);
-  totalEmissiveRadiance += sfPudCol * (0.12 + 0.52 * sfFr) * (0.55 + 0.45 * sfNLamp) * sfPudAmt;
-}
+        s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
+#if defined( USE_ENVMAP ) && defined( STANDARD )
+if (uWet > 0.005) { vec3 wR = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix); radiance *= mix(1.0, mix(1.0, 0.12, smoothstep(0.03, 0.35, wR.y)), smoothstep(0.0, 0.35, uWet)); } // (over a street the open sky stands in the wet ground at flat angles only; houses and trees come from the frame, post.js SSR)
+{ float gz = pow(1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0), 5.0); reflectedLight.indirectSpecular += getIBLRadiance(geometryViewDir, geometryNormal, 0.45) * 0.2 * gz * (1.0 - smoothstep(0.0, 0.35, uWet)); } // (rough stone at a flat angle throws back the low sky: without it a dry road was half as bright as in the photos of 17:00, and blue)
+#endif`).replace("#include <opaque_fragment>", `#include <opaque_fragment>
+#ifdef OPAQUE
+if (uWet > 0.02) { float wF = 0.03 + 0.97 * pow(1.0 - max(dot(normalize(normalize(vSfN) * faceDirection), normalize(cameraPosition - vSfP)), 0.0), 4.0); gl_FragColor.a *= 1.0 - skMask * min(1.0, wF * 1.4) * max(sfPud, mix(0.08, 0.45, uLamps) * smoothstep(0.0, 0.35, uWet)); } // (by night the whole wet film stands full of lamps, signs and lit fronts; by day it is only dull)
 #endif`);
       }
       return;
@@ -659,7 +673,7 @@ export function modelExtras(obj, name) {
   const info = kitInfo(name.split("@")[0]) || {}, spec = nightSpec(info.night);
   if (spec.accent.length) addAccents(obj, spec.accent);
   const T = info.landmark?.trees;
-  if (T?.length) loadPack("trees").then(() => { // kit trees standing in the model (kit.json landmark.trees: [x, y, z, asset, height m])
+  if (T?.length) Promise.all([...new Set(T.map((t) => packOf(t[3]) || "trees"))].map((p) => loadPack(p))).then(() => { // kit trees standing in the model (kit.json landmark.trees: [x, y, z, asset, height m])
     if (obj.userData.dropped) return;
     for (const k of new Set(T.map((t) => t[3]))) {
       const t = getAsset(k), list = T.filter((q) => q[3] === k);

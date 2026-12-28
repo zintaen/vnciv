@@ -6,6 +6,7 @@ import { postChain } from "../post.js";
 import { MAT } from "../geom.js";
 import { wear } from "../look/shade.js";
 import { RAINU } from "../world/materials.js";
+import { SKYU } from "../look/sky.js";
 import { glassMaterial, setVehicleEnv } from "../chars.js";
 
 register("scene", { id: "post", order: 995, build(w) {
@@ -13,6 +14,7 @@ register("scene", { id: "post", order: 995, build(w) {
   let sky3 = 0, dusk3 = 0, envKey = "", lastDay = null, postWant = w.opts.post !== false;
   let pmrem = gpu ? null : new PMREMGenerator(renderer), envScene = new Scene();
   const DAY_GND = new Color("#8a765c"), DUSK_GND = new Color("#7a5238"), NIGHT_GND = new Color("#231a18");
+  const ENV_CLOUD = new Color("#e9eef2"), ENV_COVER = 0.8; // (the light on the surfaces: a plain sky with this much cloud in it, matched to photos in the measured streets; the drawn sky's deeper blue would tint them)
   let envRT = null, groundG = null, groundM = null;
   const setupEnvScene = () => {
     if (groundG) return;
@@ -26,11 +28,13 @@ register("scene", { id: "post", order: 995, build(w) {
   const bakeEnv = (d = lastDay) => {
     if (!pmrem || !d || w.disposed) return;
     const { night, dusk = 0 } = d;
-    const key = `${Math.round(night * 1000)}|${Math.round(dusk * 1000)}|${Math.round((d.el ?? 1) * 50)}`;
+    const key = `${Math.round(night * 1000)}|${Math.round(dusk * 1000)}|${Math.round((d.el ?? 1) * 50)}|${d.sunDir?.x > 0}|${Math.round((d.grey || 0) * 10)}`; // (the sun east or west: the same height, another sky)
     if (envRT && key === envKey) return;
     envKey = key;
     groundM.color.copy(DAY_GND).lerp(DUSK_GND, dusk).lerp(NIGHT_GND, night);
-    envRT?.dispose(); envRT = pmrem.fromScene(envScene, 0, 1, 1200);
+    const cloud = ENV_CLOUD.clone().multiplyScalar(d.fill ?? 1), held = Object.entries(SKYU).map(([k, u]) => [k, u.value]), [top, mid, hor] = (d.lit3 || []).map((c) => c.clone().lerp(cloud, ENV_COVER * (d.day ?? 1)));
+    if (top) { SKYU.skTop.value = top; SKYU.skMid.value = mid; SKYU.skHor.value = hor; SKYU.skOn.value = 0; }
+    envRT?.dispose(); envRT = pmrem.fromScene(envScene, 0, 1, 1200); for (const [k, v] of held) SKYU[k].value = v;
     w.facadeMats[MAT.GLASS].envMap = envRT.texture; w.facadeMats[MAT.GLASS].envMapIntensity = 0.9 - night * 0.6;
     setVehicleEnv(envRT.texture);
     const curGlass = glassMaterial();
@@ -55,6 +59,7 @@ register("scene", { id: "post", order: 995, build(w) {
   function setPost(on) {
     postWant = !!on;
     if (!on && w.chain) { w.chain.dispose(); w.chain = null; }
+    SKYU.skMask.value = on && !gpu ? 1 : 0;
     if (on && !w.chain) {
       if (!gpu) { w.chain = postChain(renderer); const v = renderer.getSize(new Vector2()); w.chain.setSize(v.x, v.y); w.chain.setNight(sky3, dusk3); }
       else if (w.gpuInited) { w.chain = gpu.createGpuPostChain(renderer, w.scene, w.camera); const v = renderer.getSize(new Vector2()); w.chain.setSize(v.x, v.y); w.chain.setNight(sky3, dusk3); }
@@ -78,7 +83,7 @@ register("scene", { id: "post", order: 995, build(w) {
     setDay(d) {
       lastDay = d;
       const { night, dusk = 0 } = d;
-      w.chain?.setNight(night, dusk);
+      w.chain?.setNight(night, dusk); SKYU.skMask.value = w.chain && !gpu ? 1 : 0;
       sky3 = night; dusk3 = dusk;
       bakeEnv(d);
     },

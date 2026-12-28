@@ -1,4 +1,4 @@
-// "Hỏi thêm" AI NPC of the role-play mode (phase G4b), built behind a feature flag that is OFF: until Anh picks a
+// "Hỏi thêm" AI NPC of the role-play mode (phase G4b), built behind a feature flag that is OFF: until the owner picks a
 // provider and a budget, every /api/ask answers 503 {ok: false, error: "chưa bật", enabled: false}. Nothing here holds
 // or reads a provider key; PROVIDERS is empty on purpose.
 // When it is turned on (var ASK_ENABLED = "1", var ASK_PROVIDER = a key of PROVIDERS, the provider's secret set with
@@ -14,7 +14,7 @@ import manifest from "../web/data/game/manifest.json" with { type: "json" };
 import { hit, readCapped } from "./auth.js";
 
 export const TOPICS = ["population", "income", "history"];
-export const PROVIDERS = {}; // name → async (prompt, env) => answer text. Empty until Anh chooses (GAME_ROADMAP.md G4).
+export const PROVIDERS = {}; // name → async (prompt, env) => answer text. Empty until the owner chooses (GAME_ROADMAP.md G4).
 const SCENES = new Map(manifest.cities.map((c) => [c.id, c]));
 const OFF = { ok: false, error: "chưa bật", enabled: false };
 const json = (obj, status = 200, headers = {}) => new Response(JSON.stringify(obj), {

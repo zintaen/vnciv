@@ -280,7 +280,7 @@ const VALID_JPEG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP///
   const droneSrc = readFileSync(new URL("./drone.js", import.meta.url), "utf8");
   assert.ok(!/data-opens/.test(photoSrc + featSrc + droneSrc), "one-opener rule: zero data-opens in drone/photo UI");
   assert.equal(DRONE_MAX_RADIUS, 180);
-  for (const attr of ['data-ph="drone"', 'aria-pressed', 'data-ph="drone-view"', "${DRONE_MAX_RADIUS}m", "WASD fly · Space/Shift altitude · Drag look"]) {
+  for (const attr of ['data-ph="drone"', 'aria-pressed', 'data-ph="drone-view"', "${DRONE_MAX_RADIUS}m", "WASD to fly · Space up, Shift down · Drag to look"]) {
     assert.ok(photoSrc.includes(attr), `photo.js missing ${attr}`);
   }
 

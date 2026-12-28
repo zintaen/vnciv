@@ -353,7 +353,7 @@ export function drawRestricted(ctx, sets, vp, o) {
   const pad = 2 * (o.Rpx / s);
   const vis = sets.filter((st) => inView(st.bbox, vp, pad));
   if (!vis.length) return;
-  // Phase K: softer than before (Anh: the red outlined hexes read as an alarm): a faint wash, light hatching and a
+  // Phase K: softer than before (owner: the red outlined hexes read as an alarm): a faint wash, light hatching and a
   // thin dashed rose line; the tooltip and the Military switch explain it.
   ctx.fillStyle = "rgba(150,60,40,.06)";
   for (const st of vis) ctx.fill(st.path);

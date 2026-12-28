@@ -43,6 +43,7 @@ import bpy  # noqa: E402
 import bx_audit  # noqa: E402
 import bx_review  # noqa: E402
 import bx_rig  # noqa: E402
+import surface_audit  # noqa: E402
 
 PLANT_RE = re.compile(
     r"^(tree_|palm_|bamboo_|banyan_|blossom_tree|mangrove_|cay_|forest_|plantation_|"
@@ -126,7 +127,8 @@ def _collect_kit_specs(want_packs, want_assets):
         scan(fname, tail)
 
     missing_assets = set(want_assets) - seen
-    missing_packs = {p for p in want_packs if not any(x[3] == p for x in found)}
+    packs = json.loads((ROOT / "web/assets/game/kit.json").read_text(encoding="utf-8"))["packs"]
+    missing_packs = {p for p in want_packs if not any(x[3] == p for x in found) or set(packs.get(p, {}).get("assets", ())) - seen}  # (a pack two builders fill)
     if missing_assets or missing_packs:
         for fname, tail in (("vnkit_v.py", "build()"), ("vnkit_n.py", "build()"), ("vnkit_d.py", "build()")):
             if (HERE / fname).exists():
@@ -231,6 +233,18 @@ def _non_planar_ngons(ob, tol=0.005):
     return bad
 
 
+def _surface(rec):
+    """(m2 of faces seen that lie over another one in the same plane: they flicker; parts 25 cm or more from everything
+    that stands on the ground: they float). The mesh checks above cannot see either: every part is sound by itself."""
+    import numpy as np
+
+    pos = np.array([p for p, _, _ in rec["loops"]], float)
+    tris = np.array([t for pr in rec["primitives"] for t in pr["tris"]] if rec.get("primitives") else rec["tris"])
+    look = [tuple(round(c * 12) for c in rec["loops"][t[0]][2][:3]) for t in tris]
+    P = pos[tris]
+    return round(sum(f[2] for f in surface_audit.fights(P, look)[0]), 2), [q for q in surface_audit.loose(P) if q[3] >= 0.25]
+
+
 def audit_kit(want_packs, want_assets, review_dir=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     specs = _collect_kit_specs(want_packs, want_assets)
@@ -314,6 +328,11 @@ def audit_kit(want_packs, want_assets, review_dir=None):
             errors.append(f"min_y={mn[1]}_not_grounded")
         if is_plant and not has_wind:
             errors.append("plant_missing_WIND")
+        flicker, floating = _surface(rec) if name.startswith("lma_") else (0.0, [])
+        if flicker > 0.5:
+            errors.append(f"faces_in_one_plane={flicker}m2")
+        if floating:
+            errors.append(f"floating_parts={len(floating)}")
 
         entry = {
             "kind": "kit",
@@ -331,6 +350,8 @@ def audit_kit(want_packs, want_assets, review_dir=None):
             "has_wind": has_wind,
             "has_uv": has_uv,
             "grounded": grounded,
+            "flicker_m2": flicker,
+            "floating_parts": floating,
             "raw_ngons": mesh_rep["ngons"],
             "non_planar_ngons": non_planar_ngons,
             "zero_area_faces": mesh_rep["zero_area_faces"],

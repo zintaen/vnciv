@@ -139,7 +139,8 @@
      0
     ]
    },
-   "standalone_file": "entities/wild_bs_douc.glb.gz"
+   "standalone_file": "entities/wild_bs_douc.glb.gz",
+   "linear": true
   },
   "wild_ca_linh": {
    "pack": "wild",
@@ -238,7 +239,8 @@
      2
     ]
    },
-   "standalone_file": "entities/wild_catba_langur.glb.gz"
+   "standalone_file": "entities/wild_catba_langur.glb.gz",
+   "linear": true
   },
   "wild_crane_fly": {
    "pack": "wild",
@@ -336,7 +338,8 @@
      1
     ]
    },
-   "standalone_file": "entities/wild_delacour_langur.glb.gz"
+   "standalone_file": "entities/wild_delacour_langur.glb.gz",
+   "linear": true
   },
   "wild_dugong": {
    "pack": "wild",
@@ -461,7 +464,8 @@
      0
     ]
    },
-   "standalone_file": "entities/wild_elephant.glb.gz"
+   "standalone_file": "entities/wild_elephant.glb.gz",
+   "linear": true
   },
   "wild_fish_river": {
    "pack": "wild",
@@ -695,7 +699,8 @@
      3
     ]
    },
-   "standalone_file": "entities/wild_gibbon.glb.gz"
+   "standalone_file": "entities/wild_gibbon.glb.gz",
+   "linear": true
   },
   "wild_green_turtle": {
    "pack": "wild",
@@ -801,7 +806,8 @@
      6
     ]
    },
-   "standalone_file": "entities/wild_hatinh_langur.glb.gz"
+   "standalone_file": "entities/wild_hatinh_langur.glb.gz",
+   "linear": true
   },
   "wild_hawksbill": {
    "pack": "wild",
@@ -1027,7 +1033,8 @@
      4
     ]
    },
-   "standalone_file": "entities/wild_macaque.glb.gz"
+   "standalone_file": "entities/wild_macaque.glb.gz",
+   "linear": true
   },
   "wild_nordmann": {
    "pack": "wild",
@@ -1269,7 +1276,8 @@
      0
     ]
    },
-   "standalone_file": "entities/wild_rs_douc.glb.gz"
+   "standalone_file": "entities/wild_rs_douc.glb.gz",
+   "linear": true
   },
   "wild_saola": {
    "pack": "wild",
@@ -1503,7 +1511,8 @@
      5
     ]
    },
-   "standalone_file": "entities/wild_snub_monkey.glb.gz"
+   "standalone_file": "entities/wild_snub_monkey.glb.gz",
+   "linear": true
   },
   "wild_stork": {
    "pack": "wild",

@@ -1,26 +1,14 @@
 // Street-life geometry, pure (no DOM; geom.test.mjs checks it in node against the real infrastructure.json).
 //
-// chainRoads(grid, links, cls) turns infrastructure.json road links of one class into continuous polylines that follow
-// the road layer's own drawing (render/art/improvements.js buildPieces): inside a hex with exactly two links of that
-// class the road is a quadratic curve from one edge midpoint through the centre to the other; anywhere else (a
-// junction, a dead end) straight spokes from the centre to the edge midpoints. A chain runs from a junction or end
-// cell through two-link cells to the next junction or end (closed loops become one chain too), so a bike rides across
-// many hexes without popping at every hex edge.
+// loadRoads(app) → infrastructure.json with its mapped lines (road_lines.json), the one geometry of the roads and rails:
+// the road and rail layers draw it (render/art/improvements.js prepareNetwork) and everything that moves along a road
+// or a rail follows it (roadLines, infra.lines.trains).
 import { hash2 } from "../../core/util.js";
-import { ROAD_MIN_RPX, MAJOR_MIN_RPX, bridgeSnap } from "../../render/art/improvements.js";
+import { ROAD_MIN_RPX, MAJOR_MIN_RPX } from "../../render/art/improvements.js";
 export { hash2 };
 
 /** Is the road of class cls drawn at hex radius Rpx (the Roads switch `on`)? No vehicle where its road is not. */
 export const roadDrawn = (on, cls, Rpx) => on !== false && Rpx >= (cls ? MAJOR_MIN_RPX : ROAD_MIN_RPX);
-const H = Math.sqrt(3) / 2; // edge-midpoint distance in hex radii
-const DC = [0, 1, 2, 3, 4, 5].map((d) => Math.cos((d * Math.PI) / 3));
-const DS = [0, 1, 2, 3, 4, 5].map((d) => Math.sin((d * Math.PI) / 3));
-
-function dirTo(grid, a, b) {
-  for (let d = 0; d < 6; d++) if (grid.neighbour(a, d) === b) return d;
-  return -1;
-}
-
 /** Polyline from flat [x, y, ...]: {xy, cum, len, n, x0, y0, x1, y1}. */
 export function polyline(flat) {
   const n = flat.length >> 1, xy = Float32Array.from(flat), cum = new Float32Array(n);
@@ -33,70 +21,30 @@ export function polyline(flat) {
   return { xy, cum, len: cum[n - 1] || 0, n, x0, y0, x1, y1 };
 }
 
-const chainMemo = new WeakMap();
-export function chainRoads(grid, links, cls, bridges = null) {
-  let m = chainMemo.get(links);
-  if (!m) chainMemo.set(links, (m = new Map()));
-  const k = `${cls}${bridges ? "b" : ""}`;
-  if (!m.has(k)) m.set(k, chainRoads1(grid, links, cls, bridgeSnap(grid.R, bridges)));
-  return m.get(k);
+/** infra (infrastructure.json) with doc's (road_lines.json) lines decoded once: infra.lines = {roads: [polyline with cls
+ *  0 expressway | 1 national road, ql1], rail: [polyline with cls 0 main | 1 branch], trains: {route id: polyline}}. */
+export function withLines(infra, doc) {
+  if (!infra || infra.lines || !doc) return infra;
+  const line = (a, from) => { // (steps of 1/q map unit from the point before)
+    const f = new Float32Array(a.length - from);
+    for (let k = from, x = 0, y = 0; k < a.length; k += 2) { x += a[k]; y += a[k + 1]; f[k - from] = x / doc.q; f[k - from + 1] = y / doc.q; }
+    return polyline(f);
+  };
+  infra.lines = {
+    roads: doc.roads.map((a) => Object.assign(line(a, 2), { cls: a[0], ql1: a[1] === 1 })),
+    rail: doc.rail.map((a) => Object.assign(line(a, 1), { cls: a[0] })),
+    trains: Object.fromEntries(Object.entries(doc.trains).map(([id, a]) => [id, line(a, 0)])),
+  };
+  // the mapped bridges and tunnels of those lines: with infrastructure.json's, where a road or a rail runs over water
+  infra.bridges = (infra.bridges || []).concat((doc.bridges || []).flatMap((a) => {
+    const { xy, n } = line(a, 0);
+    return Array.from({ length: n - 1 }, (_, k) => [...xy.subarray(2 * k, 2 * k + 4)]);
+  }));
+  return infra;
 }
-// (bridges: infrastructure.json's; a chain is moved onto a mapped bridge it runs along as the road layer draws it,
-// render/art/improvements.js bridgeSnap: each piece of the hex road snapped along its own chord, finely sampled there)
-function chainRoads1(grid, links, cls, snap) {
-  const R = grid.R;
-  const dirs = new Map(); // cell → [directions of its links of this class]
-  for (const [a, b, c] of links) {
-    if (c !== cls) continue;
-    const d = dirTo(grid, a, b);
-    if (d < 0) continue;
-    (dirs.get(a) || dirs.set(a, []).get(a)).push(d);
-    (dirs.get(b) || dirs.set(b, []).get(b)).push((d + 3) % 6);
-  }
-  const used = new Set(); // "cell,d" for both ends of a walked link
-  const mark = (i, d) => { used.add(`${i},${d}`); used.add(`${grid.neighbour(i, d)},${(d + 3) % 6}`); };
-  const out = [];
-  // Walk from cell i out along direction d until a non-through cell (or back to the start of a loop).
-  function walk(i, d, startCentre) {
-    const pts = [];
-    const put = (x, y, dx, dy) => { const q = snap?.(x, y, dx, dy); if (q) pts.push(q[0], q[1]); else pts.push(x, y); };
-    const fine = (c) => !!snap?.near(grid.cx(c), grid.cy(c));
-    // a spoke between a centre and an edge midpoint (from → to), its own end excluded
-    const spoke = (c, dd, outward) => {
-      const cx = grid.cx(c), cy = grid.cy(c), ex = cx + R * H * DC[dd], ey = cy + R * H * DS[dd], dx = outward ? ex - cx : cx - ex, dy = outward ? ey - cy : cy - ey;
-      const [x0, y0] = outward ? [cx, cy] : [ex, ey], m = fine(c) ? 12 : 1;
-      for (let k = 0; k < m; k++) put(x0 + (dx * k) / m, y0 + (dy * k) / m, dx, dy);
-    };
-    if (startCentre) spoke(i, d, true);
-    const first = `${i},${d}`;
-    for (;;) {
-      mark(i, d);
-      const j = grid.neighbour(i, d), din = (d + 3) % 6, list = dirs.get(j);
-      if (!list || list.length !== 2) { spoke(j, din, false); const cx = grid.cx(j), cy = grid.cy(j); put(cx, cy, -R * H * DC[din], -R * H * DS[din]); break; } // a junction or an end: its centre
-      const dout = list[0] === din ? list[1] : list[0];
-      // the through curve: e_in → (control: centre) → e_out, sampled at u = .25 .5 .75 (finely near a mapped bridge)
-      const ax = grid.cx(j) + R * H * DC[din], ay = grid.cy(j) + R * H * DS[din];
-      const bx = grid.cx(j) + R * H * DC[dout], by = grid.cy(j) + R * H * DS[dout], cx = grid.cx(j), cy = grid.cy(j);
-      if (used.has(`${j},${dout}`) && `${j},${dout}` !== first) { put(ax, ay, bx - ax, by - ay); put(bx, by, bx - ax, by - ay); break; }
-      const us = fine(j) ? Array.from({ length: 12 }, (_, k) => k / 12) : [0, 0.25, 0.5, 0.75];
-      for (const u of us) {
-        const a = 1 - u;
-        put(a * a * ax + 2 * a * u * cx + u * u * bx, a * a * ay + 2 * a * u * cy + u * u * by, bx - ax, by - ay);
-      }
-      i = j; d = dout;
-      if (`${i},${d}` === first || used.has(`${i},${d}`)) { put(bx, by, bx - ax, by - ay); break; }
-    }
-    return pts;
-  }
-  for (const [i, list] of dirs) {
-    if (list.length === 2) continue;
-    for (const d of list) if (!used.has(`${i},${d}`)) out.push(polyline(walk(i, d, true)));
-  }
-  for (const [i, list] of dirs) { // loops made only of through cells
-    for (const d of list) if (!used.has(`${i},${d}`)) out.push(polyline(walk(i, d, false)));
-  }
-  return out;
-}
+export const loadRoads = (app) => Promise.all(["infrastructure", "road_lines"].map((n) => app.loadData(n))).then(([i, d]) => withLines(i, d));
+/** The road lines of one class (none before the lines are in). */
+export const roadLines = (infra, cls) => (infra?.lines?.roads || []).filter((l) => l.cls === cls);
 
 // Scratch output of atLen (no arrays per call): position and unit heading.
 export const P = { x: 0, y: 0, dx: 1, dy: 0, i: 0, f: 0 };

@@ -12,6 +12,7 @@
 #    ~15 m: sized from photos of common examples, approx.
 # Everything else is sized from common objects and marked "approx." in ASSETS.md.
 import random as _rnd
+from math import asin
 
 CP, CPV, CPW, CPH = CPACK + "-street", CPACK + "-village", CPACK + "-water", CPACK + "-home"  # noqa: F821 (packs by need: city streets, villages, waterside, homes and festivals)
 
@@ -462,17 +463,28 @@ def s_pot(A, m, r=0.24, h=0.36, col="ceramic_glaze"):
 @asset("cay_quat", CPH, note="cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit "
        "and a few red envelopes (blank) on the branches", wear=0.15)
 def cay_quat(A):
+    # Leaves: cards on the foliage atlas (F_clump, vnkit_c_foliage.py: loaded by the time a model is built).
     rnd = _rnd.Random(21)
     s_pot(A, M(), 0.26, 0.4, "ceramic_glaze")
-    for a in (0.3, 2.4, 4.4):
-        A.add(sweep([(0, 0.38, 0), (0.08 * sin(a), 0.65, 0.08 * cos(a)), (0.22 * sin(a), 0.95, 0.22 * cos(a))], [0.03, 0.02, 0.012], 5), "wood_dark")
-    crown(A, rnd, 0, 0.98, 0, 0.42, 0.33, 0.42, 16, ["leaf_glossy", "#3a7a32", "#285e28"], 0.4, 0.6)  # noqa: F821 (vnkit.py)
-    for _ in range(52):  # waxy ripe kumquat fruit on the crown's surface
-        th, ph = rnd.uniform(0, 6.28), rnd.uniform(-0.9, 1.2)
-        A.add(sphere(0.023, 6, 4), "#f08a1a", M(0.46 * cos(ph) * sin(th), 0.98 + 0.36 * sin(ph), 0.46 * cos(ph) * cos(th)), rough=0.28)
-    for k in range(3):
-        th = 0.8 + k * 2.1
-        A.add(box(0.07, 0.12, 0.004), "sign_red", M(0.47 * sin(th), 0.9, 0.47 * cos(th), 0, th, 0))
+    c, R = (0.0, 0.94, 0.0), (0.44, 0.46, 0.44)
+    at = lambda th, ph, k=1.0: (R[0] * k * cos(ph) * sin(th) * (1 - 0.32 * max(0.0, sin(ph))), c[1] + R[1] * k * sin(ph),  # noqa: E731
+                                R[2] * k * cos(ph) * cos(th) * (1 - 0.32 * max(0.0, sin(ph))))  # (rounder below, narrow at the top: trained to a cone)
+    F_limb(A, [(0, 0.36, 0), (0.01, 0.6, 0), (0, 0.95, 0.01), (0, 1.25, 0)], 0.028, 0.008, col="#5b4632", seg=7)  # noqa: F821
+    for i in range(12):
+        a, y = 2.39996 * i, 0.52 + 0.05 * i
+        F_limb(A, [(0, y, 0), F_v(at(a, (y + 0.05 - c[1]) / R[1] * 1.1, 0.8), (0, 0.05, 0))], 0.012, 0.004, col="#5b4632", seg=4)  # noqa: F821
+    for i in range(230):
+        th, ph = 2.39996 * i, asin(max(-0.96, min(1.0, -0.96 + 1.96 * (i + 0.5) / 230)))
+        F_clump(A, rnd, at(th, ph, rnd.uniform(0.62, 0.98)), rnd.uniform(0.17, 0.24), "broad_glossy",  # noqa: F821
+                rnd.choice(["#3f7f33", "#4a8c3a", "#356f2c", "#5a9a45"]), c, out=0.7, n=2, tilt=0.5)
+    for i in range(150):  # ripe kumquats, 3.4 to 4 cm, round and a little long, hanging at the crown's face
+        th, ph = 2.39996 * i + 0.7, asin(max(-0.93, min(0.97, -0.93 + 1.9 * (i + 0.5) / 150)))
+        r = rnd.uniform(0.017, 0.02)
+        A.add(sphere(r, 8, 5), rnd.choice(["#f08a1a", "#ee7f12", "#f59a26"]), M(*at(th, ph, rnd.uniform(1.0, 1.12)), 0, 0, 0, 1, 1.15, 1), rough=0.3)
+    for k in range(5):  # red envelopes
+        th = 0.8 + k * 1.257
+        p = at(th, 0.1 + 0.25 * (k % 2), 1.07)
+        A.add(box(0.05, 0.09, 0.004), "sign_red", M(*p, 0, th, 0))
 
 
 @asset("cay_dao", CPH, note="cây đào Tết: a peach-blossom branch tree ~1.8 m in a glazed pot, bare dark branches with pink "

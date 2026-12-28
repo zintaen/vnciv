@@ -2,6 +2,7 @@
 // (mass, momentum, spin), a struck vehicle sliding and falling over until it rests, and the way a thrown person flies.
 // Frame: local metres, x east, y north; headings from east, counter-clockwise (as vehicle.js).
 import { resolveWallImpact } from "./specs.js";
+import { kgOf } from "../social/weight.js";
 
 /** [length, width, height a flying body clears] (m) by drivable kind: the catalog's true sizes (mix.js VEH), mirrors off. */
 export const BODY = {
@@ -9,7 +10,7 @@ export const BODY = {
   sedan: [4.5, 1.8, 1.4], suv: [4.69, 1.92, 1.7], ambulance: [5.98, 2.06, 2.49], bus: [10.86, 2.55, 3.1], xuong: [4.2, 1.1, 0.5], boat_motor: [5.6, 1.7, 0.9],
 };
 export const TWO_WHEELS = new Set(["bicycle", "scooter", "underbone"]);
-export const RIDER_KG = 65, PED_KG = 70;
+export const RIDER_KG = Math.round(kgOf(1.72)), PED_KG = Math.round(kgOf());
 /** m/s: a vehicle slower than this pushes up against a person and stops; faster it knocks them down. */
 export const PUSH_V = 2.2;
 /** kg of the traffic kinds the drivable specs do not have (loaded, typical). */
@@ -60,7 +61,8 @@ export function collide(a, b, c, e = RESTITUTION, mu = SCRUB) {
   let v = rel();
   const closing = -(v[0] * nx + v[1] * ny);
   if (closing <= 0) return closing;
-  const j = (1 + e) * closing * eff(nx, ny);
+  c.mu = eff(nx, ny); // (the mass that meets there: blow.js lostEnergy)
+  const j = (1 + e) * closing * c.mu;
   push(j * nx, j * ny);
   v = rel();
   const jt = clamp(-(v[0] * tx + v[1] * ty) * eff(tx, ty), -mu * j, mu * j);
@@ -85,7 +87,7 @@ export const DOWN_MU = 0.55;
 export function setLoose(w, vx, vy, spin = 0, dv = Math.hypot(vx, vy)) {
   w.vx = vx; w.vy = vy; w.w = clamp(spin, -7, 7); w.loose = true;
   if (TWO_WHEELS.has(w.kind) && !w.fallTo && dv > 1) {
-    const left = -vx * Math.sin(w.h) + vy * Math.cos(w.h);
+    const left = Math.abs(w.fall || 0) > 0.1 ? -w.fall : -vx * Math.sin(w.h) + vy * Math.cos(w.h); // (one that leans goes down that way)
     w.fallTo = (left > 0 ? -1 : 1) * 1.4; // (+ leans right, as st.lean)
     w.fall ||= 0;
   }
@@ -120,10 +122,10 @@ export function riderThrow(v0x, v0y, dvx, dvy) {
   return [v0x * 0.9 + dvx * 0.6, v0y * 0.9 + dvy * 0.6];
 }
 /** A pedestrian struck by a body of M kg moving at (vx, vy), n (unit) from it to them: carried along with it, pushed off
- *  its side at the contact, lifted by its nose. → {vx, vy, vz}. */
-export function pedThrow(vx, vy, M, nx, ny) {
-  const v = Math.hypot(vx, vy), k = (1.15 * M) / (M + PED_KG), side = Math.min(2.5, v * 0.2);
-  return { vx: vx * k + nx * side, vy: vy * k + ny * side, vz: clamp(v * 0.3, 0.8, 4.2) };
+ *  its side at the contact, lifted a little by its nose (0.4 m at 50 km/h: along and over the bonnet, not up). → {vx, vy, vz}. */
+export function pedThrow(vx, vy, M, nx, ny, kg = PED_KG) {
+  const v = Math.hypot(vx, vy), k = (1.15 * M) / (M + kg), side = Math.min(2.5, v * 0.2);
+  return { vx: vx * k + nx * side, vy: vy * k + ny * side, vz: clamp(v * 0.2, 0.6, 2.8) * clamp(1.5 - kg / M, 0, 1) };
 }
 /** A flying body turns to lie along its flight: → {h: the heading it faces, dir: "back" (thrown forwards, face down) |
  *  "front" (backwards, on its back)} from the heading it had. */

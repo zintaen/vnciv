@@ -8,7 +8,10 @@ import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { vnHour, freshWeather, now as clockNow } from "../../core/clock.js";
 import * as L from "./logic.js";
+import { decodeAdmin, ringPoints } from "../../render/art/admin.js";
+import { levelAtMap } from "../../core/build_level.js";
 import { createDriveHud } from "./hud_drive.js";
+import { AGE_CLASS, ageText, healthText, warnDue } from "./age.js";
 
 const CELL = 100; // m: the index's cells
 const COL = {
@@ -30,17 +33,6 @@ const NORTH = "vnciv-game-northup";
 const SVG_HEART = `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 14s-5.5-3.4-5.5-7.4A3.3 3.3 0 0 1 8 4.3a3.3 3.3 0 0 1 5.5 2.3C13.5 10.6 8 14 8 14z"/></svg>`;
 const SVG_BOLT = `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M9.3 1.3 3.4 8.8h4.1l-.8 5.9 5.9-7.5H8.5l.8-5.9z"/></svg>`;
 const SVG_SHIELD = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.7 13 3.8v3.7c0 3.2-2.1 5.6-5 6.8-2.9-1.2-5-3.6-5-6.8V3.8L8 1.7z"/><path d="M8 4.4v6.7" stroke-width="1.2" opacity=".75"/></svg>`;
-const STAR_D = "M8 1.4l1.95 4 4.4.64-3.18 3.1.75 4.38L8 11.45 4.08 13.52l.75-4.38L1.65 6.04l4.4-.64z";
-
-function renderStarsSvg(stars) {
-  let out = "";
-  for (let i = 0; i < 4; i++) {
-    const on = i < stars;
-    out += `<svg class="gm-star${on ? " is-on" : ""}" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="${STAR_D}"/></svg>`;
-  }
-  return out;
-}
-
 function compassTicksSvg() {
   const ticks = [];
   for (let i = 0; i < 24; i++) {
@@ -71,13 +63,14 @@ function index(C) {
   };
   for (const r of C.parks || []) add("park", r, 0);
   for (const r of C.water || []) add("water", r, 0);
+  for (const r of C.land || []) add("ground", r, 0); // (the islands in it)
   for (const r of C.rivers || []) add("river", r, 1);
   for (const r of C.buildings || []) add("bld", r, 2);
   for (const r of C.buildings_ms || []) add("bld", r, 2);
   for (const r of C.roads || []) add("road", r, 1);
   return g;
 }
-const ORDER = { park: 0, water: 1, river: 2, bld: 3, road: 4 };
+const ORDER = { park: 0, water: 1, ground: 2, river: 3, bld: 4, road: 5 };
 
 /** Draw the shapes within radius R (m) of (x, y) on ctx (already centred, scaled to m, y up = north). */
 function drawShapes(ctx, g, x, y, R, extra) {
@@ -148,6 +141,24 @@ function drawShapes(ctx, g, x, y, R, extra) {
     ctx.stroke();
   }
 }
+/** The two archipelagos by their own area of the map [name, province, x0, y0, x1, y1]: Hoàng Sa and Trường Sa are named by where one is, whichever scene lends the world and whatever has loaded.
+ *  (All their mapped islands lie in these: hud_province.test.mjs. The communes' outlines have not every island, the provinces' next to none.) */
+export const ARCHIPELAGOS = [["Đặc khu Hoàng Sa", "DNA", 6600, 3300, 8300, 4800], ["Đặc khu Trường Sa", "KHO", 7000, 6300, 11300, 9700]];
+/** What the name plate says of map point (x, y) → [commune or "", province's abbreviation or "" (not known yet)]. hud: the lending scene's names. (Not the street square's province: a square on the border has one for all of it.) */
+export function placeOf(lands, hud, x, y) {
+  const a = ARCHIPELAGOS.find(([, , x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1); if (a) return [a[0], a[1]];
+  const q = hud?.q || 1, c = hud?.wards?.find(([, , rings]) => { let n = 0; for (const r of rings) if (inRing(r, x * q, y * q)) n++; return n % 2 === 1; });
+  return c ? [c[0], c[1]] : ["", provinceIn(lands, x, y)];
+}
+/** The provinces' outlines the 2D map draws (web/data/admin_geo.json) → [[abbreviation, rings]…]. states: app.data.states. */
+export const landsOf = (doc, states) => { const A = decodeAdmin(doc)["34"]; return A.units.map((u) => [states[u.i].abbr, u.rings.map((r) => ringPoints(A, r))]); };
+/** The abbreviation of the province map point (x, y) lies in, or, off them all (an islet, a pier), of the nearest one within 20 km; "": none, or lands is not in yet. */
+export function provinceIn(lands, x, y, reach = 100) {
+  let best = "", bd = reach;
+  for (const [a, rings] of lands || []) { let n = 0; for (const r of rings) if (inRing(r, x, y)) n++; if (n % 2) return a; }
+  for (const [a, rings] of lands || []) for (const r of rings) for (let k = 0; k + 3 < r.length; k += 2) { const d = segD(x, y, r[k], r[k + 1], r[k + 2], r[k + 3]); if (d < bd) { bd = d; best = a; } }
+  return best;
+}
 const segD = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, u = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0; return Math.hypot(ax + u * dx - px, ay + u * dy - py); };
 function inRing(r, x, y) {
   let inside = false;
@@ -172,7 +183,7 @@ export function settle(root) {
     if (cs.display === "none" || cs.visibility === "hidden") return;
     if (GROUP.test(e.className)) { for (const c of e.children) take(c); return; }
     const r = e.getBoundingClientRect();
-    if (r.width >= W - 1 && r.height >= H - 1) return; // (a whole-view overlay, as fun mode's aim frame: not a box; once it pushed the clock and the street off the screen)
+    if (r.width >= W - 1 && r.height >= H - 1) return; // (a whole-view overlay: not a box)
     if (r.width > 1 && r.height > 1) boxes.set(e, [r.left, r.top, r.right, r.bottom]);
   };
   for (const c of root.children) take(c);
@@ -198,14 +209,13 @@ export function settle(root) {
 export function attach(S) {
   const el = document.createElement("div");
   el.className = "gm-hud";
-  el.innerHTML = `<div class="gm-mini"><canvas width="160" height="160" aria-hidden="true"></canvas>${compassTicksSvg()}<span class="gm-nbadge" aria-hidden="true">N</span></div>
+  el.innerHTML = `<div class="gm-mini"><canvas width="160" height="160" aria-hidden="true"></canvas>${compassTicksSvg()}<span class="gm-nbadge" aria-hidden="true">${esc(t("N"))}</span></div>
     <div class="gm-place" aria-live="polite"><b class="gm-street"></b><i class="gm-ward"></i></div>
-    <div class="gm-clock" aria-live="off"><b></b><small></small></div>
+    <div class="gm-clock" aria-live="off"><b></b><span class="gm-age" role="img" aria-label="${esc(ageText())}">${AGE_CLASS}</span><small></small></div>
     <div class="gm-lmtitle" aria-live="polite" hidden></div>
     <div class="gm-living" aria-live="off" data-hp="ok">
-      <div class="gm-lrow"><span class="gm-llab gm-lheart" aria-label="HP">${SVG_HEART}</span><div class="gm-lbar"><i class="gm-hpfill"></i></div><b class="gm-hpval">100</b><span class="gm-shield" hidden aria-label="Shield">${SVG_SHIELD}</span></div>
-      <div class="gm-lrow"><span class="gm-llab gm-lbolt" aria-label="ST">${SVG_BOLT}</span><div class="gm-lbar"><i class="gm-stfill"></i></div><b class="gm-stval">100</b></div>
-      <div class="gm-stars" hidden></div>
+      <div class="gm-lrow"><span class="gm-llab gm-lheart" role="img" aria-label="${esc(t("Health"))}">${SVG_HEART}</span><div class="gm-lbar"><i class="gm-hpfill"></i></div><b class="gm-hpval">100</b><span class="gm-shield" hidden role="img" aria-label="${esc(t("Shield"))}">${SVG_SHIELD}</span></div>
+      <div class="gm-lrow"><span class="gm-llab gm-lbolt" role="img" aria-label="${esc(t("Stamina"))}">${SVG_BOLT}</span><div class="gm-lbar"><i class="gm-stfill"></i></div><b class="gm-stval">100</b></div>
       <div class="gm-vehinfo" hidden></div>
     </div>
     <div class="gm-lbanner" aria-live="assertive" hidden></div>`;
@@ -238,14 +248,13 @@ export function attach(S) {
   const badge = el.querySelector(".gm-nbadge"), compass = el.querySelector(".gm-mini-compass");
   const px = 160, dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = cv.height = Math.round(px * dpr); cv.style.width = cv.style.height = `${px}px`;
-  let grid = null, hud = null, C = null, drawT = 0, placeT = 0, at = null, lastLm = null, lmT = 0, banT = 0, loaded = Promise.resolve();
+  let grid = null, hud = null, C = null, drawT = 0, playT = 0, placeT = 0, at = null, lastLm = null, lmT = 0, banT = 0, loaded = Promise.resolve();
   const livingEl = el.querySelector(".gm-living");
   const hpFill = el.querySelector(".gm-hpfill"), hpVal = el.querySelector(".gm-hpval"), shEl = el.querySelector(".gm-shield");
   const stFill = el.querySelector(".gm-stfill"), stVal = el.querySelector(".gm-stval");
-  const starsEl = el.querySelector(".gm-stars"), vehEl = el.querySelector(".gm-vehinfo"), banEl = el.querySelector(".gm-lbanner");
+  const vehEl = el.querySelector(".gm-vehinfo"), banEl = el.querySelector(".gm-lbanner");
   const driveHud = createDriveHud(S.el);
-  let lastVehSnap = null;
-  let prevStars = -1;
+  let lastVehSnap = null; let lands = null, asked = null;
   let north = (() => { try { return localStorage.getItem(NORTH) === "1"; } catch { return false; } })();
   const R = 130; // m from the centre to the minimap's rim
   function entered() {
@@ -259,7 +268,13 @@ export function attach(S) {
     ctx.fillStyle = COL.ground; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.setTransform(k, 0, 0, -k, cv.width / 2, cv.height / 2); // (metres, y up)
     ctx.rotate(rot); // heading-up: the view's yaw (0 = north) turned to the top
-    drawShapes(ctx, grid, x, y, R * 1.42, hud && !(Math.abs(x) < C.half_m && Math.abs(y) < C.half_m) ? hud.streets : null);
+    const off = Math.max(Math.abs(x), Math.abs(y)) > C.half_m - R * 1.42, tiles = off ? S.world?.stage?.far?.mini?.(x, y, R * 1.42) || [] : []; // (off the square: the street tiles' own shapes)
+    for (const { X, Y, turn, C: T } of tiles) {
+      ctx.save(); ctx.rotate(-turn); ctx.fillStyle = COL.water; for (const [u, v, n] of T.sea) ctx.fillRect(u - X - 0.5, v - Y - 0.5, n + 1, n + 1);
+      ctx.fillStyle = COL.ground; for (const r of T.coast) { ctx.beginPath(); for (let i = 0; i < r.length; i += 2) ctx.lineTo(r[i] - X, r[i + 1] - Y); ctx.fill(); }
+      drawShapes(ctx, T.grid ||= index(T), X, Y, R * 1.42, null); ctx.restore();
+    }
+    drawShapes(ctx, grid, x, y, R * 1.42, hud && !tiles.length && !(Math.abs(x) < C.half_m && Math.abs(y) < C.half_m) ? hud.streets : null);
     const bike = S.myBike?.(); // (the player's own vehicle: PR5's B)
     if (bike) { ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(bike.x - x, bike.y - y, 6, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke(); }
 
@@ -333,14 +348,11 @@ export function attach(S) {
       if (Math.abs(w[0] - x) > 3000) continue;
       for (let i = 0; i + 3 < w.length; i += 2) { const d = segD(x, y, w[i], w[i + 1], w[i + 2], w[i + 3]); if (d < bd) { bd = d; street = n; } }
     }
-    let ward = "";
-    if (hud?.wards) {
-      const [mx, my] = L.toMap(C, x, y), q = hud.q || 1;
-      const w = hud.wards.find(([, , rings]) => { let n = 0; for (const r of rings) if (inRing(r, mx * q, my * q)) n++; return n % 2 === 1; });
-      if (w) ward = `${w[0]}, ${S.provinceName(w[1])}`;
-    }
+    if (!street) street = levelAtMap(...L.toMap(C, x, y))?.street?.name || ""; // (outside the squares' own names: a street of level.json)
+    const [mx, my] = L.toMap(C, x, y), [ward, prov] = placeOf(lands, hud, mx, my);
+    if (!ward && !lands) { at = null; asked ||= S.app.loadData("admin_geo").then((d) => { if (d) lands = landsOf(d, S.app.data.states); }).catch(() => { asked = null; }); } // (asked again; till then none: never the lending scene's, Côn Đảo was Cần Thơ by it)
     el.querySelector(".gm-street").textContent = street.toLocaleUpperCase("vi");
-    el.querySelector(".gm-ward").textContent = ward || S.provinceName(C.state_abbr) || "";
+    el.querySelector(".gm-ward").textContent = [ward, prov && S.provinceName(prov)].filter(Boolean).join(", ");
   }
   function clock() {
     const h = S.fixedHour() ?? vnHour(clockNow()), hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
@@ -354,6 +366,8 @@ export function attach(S) {
     frame() { // (on the wall clock, not the game's frame time: a slow page (CI) still updates twice a second)
       const now = performance.now();
       if (fitDirty) { fitDirty = false; settle(S.el); }
+      if (warnDue(playT && now - playT)) S.toast(healthText(), { label: t("Close"), run() {} }); // (with its button a line stays 15 s)
+      playT = now;
       if (now - drawT >= 66) { drawT = now; draw(); } // (≤ 15 a second)
       if (now - placeT >= 500) { placeT = now; place(); clock(); }
       if (lmT && performance.now() > lmT) { lmT = 0; el.querySelector(".gm-lmtitle").hidden = true; }
@@ -372,7 +386,7 @@ export function attach(S) {
         });
       }
     },
-    /** Update desktop HUD bars: hp, stamina, shield, stars (0..4), vehicle readout { label, kmh, mode, hpPct, fire, plate }. */
+    /** Update desktop HUD bars: hp, stamina, shield, vehicle readout { label, kmh, mode, hpPct, fire, plate }. */
     living(snap = {}) {
       const hp = Math.max(0, Math.min(100, Math.round(snap.hp ?? 100)));
       const st = Math.max(0, Math.min(100, Math.round(snap.stamina ?? 100)));
@@ -380,15 +394,6 @@ export function attach(S) {
       livingEl.dataset.hp = hp <= 25 ? "crit" : hp <= 50 ? "low" : "ok";
       stFill.style.width = `${st}%`; stVal.textContent = String(st);
       shEl.hidden = !snap.shield;
-      const stars = Math.max(0, Math.min(4, snap.stars | 0));
-      starsEl.hidden = stars <= 0;
-      if (stars > 0 && stars !== prevStars) {
-        prevStars = stars;
-        starsEl.innerHTML = renderStarsSvg(stars);
-        starsEl.setAttribute("aria-label", `${stars}/4`);
-      } else if (stars <= 0) {
-        prevStars = 0;
-      }
       lastVehSnap = snap.veh || null;
       const car = S.live?.car || null;
       const plate = snap.veh?.plate ?? car?.st?.plate ?? null;
@@ -468,9 +473,10 @@ export const CSS = `
 .gm-place { position: absolute; left: 4px; top: 186px; width: 188px; box-sizing: border-box; padding: 5px 10px 6px; border-radius: 12px; background: rgba(12, 18, 28, 0.34); border: 1px solid rgba(255, 250, 240, 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); text-wrap: balance; text-align: center; color: #fffaf2; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); pointer-events: none; display: flex; flex-direction: column; gap: 1px; }
 .gm-street { font: 600 10.5px/15px var(--sans, system-ui); letter-spacing: .12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gm-ward { font-style: normal; font-size: 10.5px; line-height: 14px; color: rgba(246, 238, 242, 0.84); }
-.gm-clock { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 5px 16px 6px; border-radius: 999px; background: rgba(12, 18, 28, 0.34); border: 1px solid rgba(255, 250, 240, 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); text-align: center; color: #fffaf2; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); pointer-events: none; display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
-.gm-clock b { font: 500 17px/1.15 var(--sans, system-ui); letter-spacing: .1em; font-variant-numeric: tabular-nums; }
-.gm-clock small { font-size: 10.5px; line-height: 1.25; letter-spacing: .14em; text-transform: uppercase; color: rgba(246, 238, 242, 0.8); }
+.gm-clock { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 5px 16px 6px; border-radius: 999px; background: rgba(12, 18, 28, 0.34); border: 1px solid rgba(255, 250, 240, 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); text-align: center; color: #fffaf2; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); pointer-events: none; white-space: nowrap; }
+.gm-clock b { display: inline-block; font: 500 17px/1.15 var(--sans, system-ui); letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+.gm-age { display: inline-block; margin-left: 9px; padding: 0 6px; border-radius: 5px; background: #c62828; color: #fff; font: 700 12.5px/18px var(--sans, system-ui); letter-spacing: 0; text-shadow: none; vertical-align: 2px; }
+.gm-clock small { display: block; font-size: 10.5px; line-height: 1.25; letter-spacing: .14em; text-transform: uppercase; color: rgba(246, 238, 242, 0.8); }
 .gm-clock small:empty { display: none; }
 .gm-lmtitle { position: absolute; left: 50%; top: 13%; transform: translate(-50%, 0); font: 400 34px var(--sans, system-ui); text-transform: uppercase; color: #fff; text-shadow: 0 2px 12px #000a; letter-spacing: .2em; pointer-events: none; text-align: center; max-width: 80%; animation: gm-lm 4s ease both; }
 .gm-lmtitle[hidden] { display: none; }
@@ -494,14 +500,10 @@ export const CSS = `
 .gm-hpval, .gm-stval { width: 24px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11px; color: #fffaf2; }
 .gm-shield { display: inline-grid; place-items: center; color: #72c8ff; filter: drop-shadow(0 0 4px rgba(114, 200, 255, 0.5)); }
 .gm-shield[hidden] { display: none; }
-.gm-stars { display: flex; align-items: center; gap: 4px; padding-top: 2px; animation: gm-siren .65s infinite alternate; }
-.gm-star { fill: rgba(255, 255, 255, 0.18); stroke: rgba(255, 255, 255, 0.22); stroke-width: .6; }
-.gm-star.is-on { fill: #ffd447; stroke: #fff4c2; }
-.gm-stars[hidden], .gm-vehinfo[hidden], .gm-lbanner[hidden] { display: none; }
-@keyframes gm-siren { from { filter: drop-shadow(0 0 3px #2589ff); } to { filter: drop-shadow(0 0 5px #ff3b30); } }
+.gm-vehinfo[hidden], .gm-lbanner[hidden] { display: none; }
 .gm-vehinfo { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; opacity: .95; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gm-vplate { padding: 1px 5px; border-radius: 3px; background: #f8f6ee; color: #151820; border: 1px solid #2f3540; font: 700 9.5px/1.2 ui-monospace, monospace; letter-spacing: .04em; }
 .gm-lbanner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 6; padding: 10px 20px; border-radius: 12px; font: 700 22px var(--sans, system-ui); letter-spacing: .04em; color: #fff; background: rgba(18, 25, 34, 0.88); border: 2px solid #ffd447; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); pointer-events: none; text-align: center; }
 .gm-lbanner[data-tone="police"] { border-color: #4aa3ff; }
-html.no-motion :is(.gm-living[data-hp="crit"] .gm-hpfill, .gm-stars) { animation: none; }
+html.no-motion .gm-living[data-hp="crit"] .gm-hpfill { animation: none; }
 `;

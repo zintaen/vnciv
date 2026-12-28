@@ -2,6 +2,7 @@
 // the main thread. Every range read goes through the Cache API ("atlas-h3", keyed by archive URL + range; the archive
 // name carries its content hash, so an entry never goes stale): a place looked at once works offline.
 // Messages in: {url} (once), then {id, z, x, y}; out: {id, tile | null, error?} (typed arrays transferred).
+import { refetch } from "../../app/refetch.js";
 import { openArchive } from "./pmtiles.js";
 import { decodeTile } from "./decode.js";
 
@@ -12,7 +13,7 @@ async function read(offset, length) {
   const key = `${url}?bytes=${offset}-${offset + length - 1}`;
   let c = null;
   try { c = await caches.open(CACHE); const hit = await c.match(key); if (hit) return hit.arrayBuffer(); } catch { c = null; }
-  const r = await fetch(url, { headers: { Range: `bytes=${offset}-${offset + length - 1}` }, cache: "no-store" });
+  const r = await refetch(url, { headers: { Range: `bytes=${offset}-${offset + length - 1}` }, cache: "no-store" });
   if (r.status !== 206) { r.body?.cancel(); throw new Error(`range request: HTTP ${r.status}`); } // never the whole archive
   const buf = await r.arrayBuffer();
   if (c) {

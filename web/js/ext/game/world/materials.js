@@ -2,19 +2,21 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, Vector4, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
-import { KITC_M, buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
+import { KITC_M, buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, BARE, BLOCK_UV } from "../geom.js";
+import { OPEN_WATER, SKYU, SKY_GLSL, skClock } from "../look/sky.js";
 import { postChain } from "../post.js";
 import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./ktx2.js";
 import { free } from "../../../core/util.js";
 import { createRain } from "../rain.js";
 import { getAsset, kitMaterial, kitPatch, lodPatch, q8, rmBind, RMU, LODU, BATCHU } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
-import { track } from "../look/shade.js";
+import { track, wear } from "../look/shade.js";
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 
-const ROAD = [{ w: 16, c: "#303338" }, { w: 12, c: "#33363b" }, { w: 10, c: "#383a3e" }, { w: 8, c: "#3c3e42" }, { w: 5.5, c: "#45474a" }, { w: 4, c: "#a89a80" }, { w: 3.8, c: "#484a4f" }, { w: 2, c: "#b5ac98" }];
+// (asphalt throws back about 0.12 of the light, the published value for old roads, slabs 0.3, kerbs 0.4, as on the measured streets: docs/STREET_COLOURS.md)
+const ROAD = [[16, "#5b5d61"], [12, "#5c5e62"], [10, "#5e6064"], [8, "#606266"], [5.5, "#64666a"], [4, "#a89a80"], [3.8, "#66686c"], [2, "#a59c88"]].map(([w, c]) => ({ w, c }));
 const WATER_REFL_DUMMY = (() => { const tx = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); tx.needsUpdate = true; return tx; })();
-const GROUND = "#c9c1af", WATER = "#2d8ca8", PARK = "#5a9938", WALK = "#bcb19e", KERB = "#cdc7ba"; // (worn tiles and a grey concrete kerb, sunlit park greens)
+const GROUND = "#c9c1af", WATER = "#2d8ca8", PARK = "#5a9938", WALK = "#a0978a", KERB = "#b3aea3", KERB_TOP = "#a8a195"; // (worn tiles and a grey concrete kerb, sunlit park greens)
 const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1), tmpP = new Vector3(), UP = new Vector3(0, 1, 0), tmpE = new Euler(), aE = new Euler(0, 0, 0, "YXZ");
 const out3 = [0, 0, 0];
 
@@ -64,8 +66,9 @@ function freeGeoScratch() {
   if (normScratch) { free(normScratch); normScratch = null; }
 }
 
-/** Geometry from geom.js arrays; flat = a ground layer (normals straight up), else normals from the faces. */
-function geo({ position, color, index, uv, kitc, normal, colorScratch }, flat = true) { // (normal: given, C14's sliced builds)
+/** Geometry from geom.js arrays; flat = a ground layer (normals straight up; but `sides`, upright faces among them, look where they
+ *  face: a kerb turned from the sun was lit like the road), else normals from the faces. */
+function geo({ position, color, index, uv, kitc, normal, colorScratch, sides }, flat = true) { // (normal: given, C14's sliced builds)
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
   const colAttr = packColor(color, !!colorScratch);
@@ -83,7 +86,7 @@ function geo({ position, color, index, uv, kitc, normal, colorScratch }, flat = 
       if (g.attributes.normal.array !== normal) free(normal);
     }
   }
-  else if (flat) { const n = new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 127; g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
+  else if (flat) { const n = sides ? computeNormalsQ8(position, index).array : new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) if (!sides || Math.abs(n[i]) > 64) { n[i - 1] = n[i + 1] = 0; n[i] = 127; } g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
   else { g.setAttribute("normal", computeNormalsQ8(position, index)); }
   // the scene's own: its arrays go once on the GPU (drawn, never read again: bounds are computed before, three culls
   // before it uploads; attributes added later, lodF, keep theirs), or when the scene is disposed (world.js); a lost
@@ -135,7 +138,33 @@ function merge(parts) {
  * A Lambert material whose vertex colours can take per-instance paints (instance attributes paintA, paintB); tint 3 =
  * a head lamp, 4 = a tail lamp: lit at night (G1.5, the bloom makes them glow).
  */
-const NIGHT = { uLamps: { value: 0 } };
+const NIGHT = { uLamps: { value: 0 }, uWindows: { value: 0 }, uDrive: { value: 0 } }; // (uWindows: the share of a town's windows lit at the hour, systems/sky.js; uDrive: the vehicles' own lamps: on from 18:00 to 6:00 and in rain, Law 36/2024 Article 20)
+/** The windows of the plain blocks (geom.js massing) by night, seen from afar or from high up only: none within 60 m, all from
+ *  150 m (always: the 2.5D map). Illustrative: nobody has measured which. Which one is lit, and how warmly, hangs on its place on
+ *  the wall and on the block alone, so none flickers or changes. The uv's BARE + up to BLOCK_UV carries the block (u) and the storey (v / 64). */
+export function farWindows(m, share, always = false) {
+  const f = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (s, r) => {
+    f?.call(m, s, r); s.uniforms.uBwShare = share;
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vBwP; varying vec3 vBwN;").replace("#include <project_vertex>", `#include <project_vertex>
+{ mat4 bwM = modelMatrix;
+#ifdef USE_INSTANCING
+bwM = modelMatrix * instanceMatrix;
+#endif
+vBwP = (bwM * vec4(transformed, 1.0)).xyz; vBwN = mat3(bwM) * objectNormal; }`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vBwP; varying vec3 vBwN; uniform float uBwShare;\nfloat bwH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }").replace("#include <lights_fragment_begin>", `{ vec2 be = (vMapUv - vec2(${BARE[0]}, ${BARE[1]})) / ${BLOCK_UV}, bn = normalize(vBwN.xz + 1e-6);
+  vec2 bc = vec2(dot(vBwP.xz, vec2(-bn.y, bn.x)) / 3.2, be.y * 64.0), bf = fract(bc), bw = fwidth(bc), bi = floor(bc) + floor(be.x * 200.0 + 0.5) * vec2(17.0, 5.0);
+  if (emissive.r > 0.0 && abs(vBwN.y) < 0.5 && be.x > -0.01 && be.x < 1.01 && be.y > 0.0 && be.y < 1.0) {
+    float br = bwH(bi), bh = bwH(bi.yx + 71.0), bs = uBwShare * (0.12 + 0.36 * bwH(vec2(floor(be.x * 200.0 + 0.5), 3.0))), bk = max(bw.x, bw.y);
+    vec2 bb = smoothstep(vec2(0.26, 0.28) - bw, vec2(0.26, 0.28) + bw, bf) * smoothstep(vec2(0.74, 0.74) + bw, vec2(0.74, 0.74) - bw, bf);
+    vec3 bt = bh < 0.55 ? vec3(1.0, 0.72, 0.42) : bh < 0.85 ? vec3(1.0, 0.86, 0.66) : vec3(0.74, 0.87, 1.0);
+    totalEmissiveRadiance += emissive.r * mix(bt * step(br, bs) * bb.x * bb.y * (0.25 + 0.45 * fract(br * 57.3)) /* (warm, not bleached: with the houses' measured heights three times the panes stand over Hoàn Kiếm lake, check 260) */, vec3(1.0, 0.8, 0.56) * bs * 0.15, smoothstep(0.3, 0.8, bk)) * ${always ? "1.0" : "smoothstep(60.0, 150.0, length(vViewPosition))"};
+  } }
+#include <lights_fragment_begin>`);
+  };
+  m.customProgramCacheKey = () => `${key.call(m)}|far-windows-${always}`;
+  return m;
+}
 function cloneGm(gm) {
   if (!gm || typeof gm !== "object") return gm;
   const out = {};
@@ -255,6 +284,12 @@ function facade(kind, px, seed) {
   };
   for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
     const X = col * pxDraw, Y = (7 - row) * pxDraw; // canvas y down; texture v up
+    if (kind === "plain" && row === 7) { // the band at the foot of a house nobody has built yet (geom.js massing): bare plaster, quiet diagonal strokes
+      const w = pxDraw * 0.2, put = (f, a, b, c, d) => { x.fillStyle = f; x.fillRect(X + a, Y + b, c, d); };
+      put("#f1ead9", 0, 0, pxDraw, pxDraw);
+      for (let v = 0; v < pxDraw; v++) for (const k of [0, 0.5]) { const a = (v + k * pxDraw) % pxDraw, b = pxDraw - 1 - v, c = Math.min(w, pxDraw - a); put("rgba(70,62,50,0.3)", a, b, c, 1); if (c < w) put("rgba(70,62,50,0.3)", 0, b, w - c, 1); }
+      continue;
+    }
     const XL = col * pxLit, YL = (7 - row) * pxLit;
     const R = (a, b, w, h, f) => { x.fillStyle = f; x.fillRect(X + a * q, Y + b * q, w * q, h * q); };
     const C = (cx, cy, rad, f) => {
@@ -654,7 +689,7 @@ const COLONIAL_WIKI = new Set(["Q428129", "Q2227270", "Q1949129", "Q2227195", "Q
 const FACADE_KIT = /^(no|mr|tw|co)_/; // facade and roof modules: the building's box casts their shadow
 
 // --- building materials: a see-through hole between the camera and the player (dithered) ----------------------------
-const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() }, uHole: { value: 0 } }; // (uHole 0: off, the camera arm stops short of buildings instead: mode.js)
+const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() }, uHole: { value: 0 }, uClear: { value: 0 } }; // (uClear: 0 … 1, a flight comes down through the crowns: they open wider round the eye, flight.js; uHole 0: off, the camera arm stops short of buildings instead: mode.js)
 const SUNU = { uSunDir: { value: new Vector3(0.4, 0.8, 0.3) }, uSunColor: { value: new Color("#fff1d6") }, uSunUp: { value: 1 } };
 // G1.6: the box version of a kit house (vertices with kitc, geom.js) is dropped within uKit.z m of uKit.xy, where the
 // kit's modules draw it (the shadow pass keeps the boxes: the house's volume casts the shadow)
@@ -688,11 +723,11 @@ if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 2.6 
   // the player (a tight 1.8 m tube growing slightly toward the player, using non-inverted smoothstep + max(tp, 0) so
   // edge0 <= edge1 always holds in GLSL, keeping nearby sidewalk trees intact during 360 camera orbits)
   vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d); float tp0 = max(tp, 0.0);
-  float line = tp > 0.0 && tp < L - 1.0 ? 1.0 - smoothstep(1.8 + 0.06 * tp0, 2.8 + 0.08 * tp0, length(vWp - uEye - d * tp)) : 0.0;
+  float line = tp > 0.0 && tp < L - 1.0 ? (1.0 - smoothstep(1.8 + 0.06 * tp0, 2.8 + 0.08 * tp0, length(vWp - uEye - d * tp))) * (1.0 - smoothstep(L - 2.2, L - 1.0, tp)) : 0.0; // (a soft end: a bough across it is not cut through)
   // and a canopy directly over the camera eye (tight 3.2..4.8 m column above eye.y + 0.25..1.4 so nearby street canopies
   // never shimmer or dissolve horizontally while orbiting)
   float over = vWp.y > uEye.y + 0.25 ? (1.0 - smoothstep(3.2, 4.8, length(vWp.xz - uEye.xz))) * smoothstep(uEye.y + 0.25, uEye.y + 1.4, vWp.y) : 0.0;
-  float gone = max(max(1.0 - smoothstep(2.6, 4.0, distance(vWp, uEye)), line), over);
+  float gone = max(max(1.0 - smoothstep(2.6 + 6.4 * uClear, 4.0 + 10.0 * uClear, distance(vWp, uEye)), line), over);
   // (interleaved gradient noise, Jimenez 2014: a fine grain instead of the 4 × 4 ordered pattern's coarse stipple; no
   // texture, no GPU memory)
   if (gone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
@@ -714,11 +749,11 @@ if (vLeaf > 0.5 && uSunUp > 0.01) {
   vec3 sssNw = normalize(vec3(dot(viewMatrix[0].xyz, normal), dot(viewMatrix[1].xyz, normal), dot(viewMatrix[2].xyz, normal)));
   vec3 sssH = normalize(uSunDir + sssNw * 0.35);
   float sssBack = pow(clamp(dot(sssV, -sssH), 0.0, 1.0), 3.0);
-  float sssRim = pow(1.0 - abs(dot(sssNw, sssV)), 1.5);
+  float sssRim = pow(max(0.0, 1.0 - abs(dot(sssNw, sssV))), 1.5);
   float sssUp = 0.5 + 0.5 * clamp(-dot(sssNw, uSunDir) * 0.5 + 0.5, 0.0, 1.0);
   float sssCanopy = smoothstep(0.0, 0.65, -sssV.y);
   vec3 sssCol = diffuseColor.rgb * vec3(1.10, 1.32, 0.48);
-  reflectedLight.directDiffuse += sssCol * uSunColor * (0.28 * sssBack + 0.10 * sssRim * sssUp + 0.18 * sssCanopy) * uSunUp;
+  reflectedLight.directDiffuse += sssCol * uSunColor * (0.62 * sssBack + 0.16 * sssRim * sssUp + 0.24 * sssCanopy) * uSunUp;
   reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.42, 0.56, 0.22) * (0.08 + 0.22 * sssCanopy) * uSunUp;
   reflectedLight.directSpecular *= 0.2; // (a leaf's wax glints, it is no mirror: at full strength a crown against the sun went white)
 }`;
@@ -732,22 +767,33 @@ const SEE = `float seeGone(vec3 o, vec4 r) { // (r: whole within r.x + r.y t m o
   return (1.0 - smoothstep(r.x + r.y * t, r.z + r.w * t, length(p - ab / max(L, 0.001) * t))) * (1.0 - smoothstep(L - 0.9, L - 0.3, tp))
     * smoothstep(-4.0, -2.5, y) * (1.0 - smoothstep(7.0, 10.0, y)) * smoothstep(1.0, 2.0, L);
 }`;
-const SEE_R = [1.3, 0, 2.1, 0], SEE_TREE = [1.8, 0.06, 2.8, 0.08]; // (a tree as far as its leaves do, LEAFY: its trunk is thick)
+/** The same for whoever draws something that goes with such a prop (systems/blobs.js): 0 there … 1 gone, for a foot at x, y, z; r: seeOf. */
+const seeGone = (x, y, z, r, eye = HOLE.uEye.value, to = HOLE.uFocus.value) => {
+  const ss = (a, b, q) => { const t = Math.max(0, Math.min(1, (q - a) / (b - a))); return t * t * (3 - 2 * t); }, bx = to.x - eye.x, bz = to.z - eye.z, L = Math.hypot(bx, bz), k = Math.max(L, 0.001), px = x - eye.x, pz = z - eye.z, tp = (px * bx + pz * bz) / k, t = Math.max(0, Math.min(L, tp)), h = eye.y + ((to.y - eye.y) * t) / k - y;
+  const g = (1 - ss(r[0] + r[1] * t, r[2] + r[3] * t, Math.hypot(px - (bx / k) * t, pz - (bz / k) * t))) * (1 - ss(L - 0.9, L - 0.3, tp)) * ss(-4, -2.5, h) * (1 - ss(7, 10, h)) * ss(1, 2, L);
+  return Math.max(0, Math.min(1, (g - 0.12) / 0.76));
+};
+/** How near to the look things of material m fade, or null: they do not. */
+const seeOf = (m) => { const g = (Array.isArray(m) ? m[0] : m)?.userData?.gm; return g?.see ? (g.wind || g.leafy ? SEE_TREE : g.slim ? SEE_SLIM : SEE_R) : null; };
+const SEE_R = [1.3, 0, 2.1, 0], SEE_SLIM = [0.7, 0, 1.1, 0] /* a sign on its post: half a plate and half a person; at SEE_R it stood half dissolved beside the view */, SEE_TREE = [1.8, 0.06, 2.8, 0.08]; // (a tree as far as its leaves do, LEAFY: its trunk is thick)
 /** Patch a shader so; flag: a batch's instances say in their first texel's w whether they are such props (systems/kit.js). */
 function seePatch(s, flag = false, r = SEE_R) {
+  const glsl = (q) => q.map((x) => x.toFixed(2)).join(", ");
   if (s.vertexShader.includes("seeGone(")) return;
   Object.assign(s.uniforms, HOLE);
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec3 uEye;\nuniform vec3 uFocus;\nvarying float vGone;\n" + SEE)
     .replace("#include <project_vertex>", `#include <project_vertex>
-{ vec4 so = vec4(0.0, 0.0, 0.0, 1.0);
+{ vec4 so = vec4(0.0, 0.0, 0.0, 1.0), sr = vec4(${glsl(r)});
 #ifdef USE_BATCHING
-so = batchingMatrix * so;
+so = batchingMatrix * so;${flag ? `
+int si = int(getIndirectIndex(gl_DrawID)); float sw = texelFetch(uBatchData, ivec2((si & 1023) * 4, si >> 10), 0).w; // (0 no such prop, 1 one, 2 a slim one: systems/kit.js)
+if (sw > 1.5) sr = vec4(${glsl(SEE_SLIM)});` : ""}
 #elif defined(USE_INSTANCING)
 so = instanceMatrix * so;
 #endif
-vGone = seeGone((modelMatrix * so).xyz, vec4(${r.map((x) => x.toFixed(2)).join(", ")}));${flag ? `
+vGone = clamp((seeGone((modelMatrix * so).xyz, sr) - 0.12) / 0.76, 0.0, 1.0); /* (nearly gone is gone: a pole that stood still at 95 % was a column of specks) */${flag ? `
 #ifdef USE_BATCHING
-{ int si = int(getIndirectIndex(gl_DrawID)); vGone *= texelFetch(uBatchData, ivec2((si & 1023) * 4, si >> 10), 0).w; }
+vGone *= min(sw, 1.0);
 #endif` : ""}
 }`);
   s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vGone;")
@@ -759,18 +805,18 @@ function tallProp(g) {
   const { min, max } = g.boundingBox;
   return max.y > 1.7 && Math.max(max.x - min.x, max.z - min.z) < (g.attributes.wind ? 16 : 4);
 }
-const seen = new WeakMap();
+const seen = [new WeakMap(), new WeakMap()]; // (wide, slim)
 /** The material (or list of them) of a tall prop: a copy of m that fades between the camera and the player. */
-function seeThrough(m) {
-  if (Array.isArray(m)) return m.map(seeThrough);
-  if (seen.has(m)) return seen.get(m);
+function seeThrough(m, slim = false) {
+  if (Array.isArray(m)) return m.map((q) => seeThrough(q, slim));
+  const had = seen[+slim]; if (had.has(m)) return had.get(m);
   const t = preserveGm(m).clone();
-  t.onBeforeCompile = (s, r) => { m.onBeforeCompile(s, r); seePatch(s, false, m.userData.gm?.wind ? SEE_TREE : SEE_R); };
-  t.customProgramCacheKey = () => `${m.customProgramCacheKey()}|see`;
+  t.onBeforeCompile = (s, r) => { m.onBeforeCompile(s, r); seePatch(s, false, m.userData.gm?.wind ? SEE_TREE : slim ? SEE_SLIM : SEE_R); };
+  t.customProgramCacheKey = () => `${m.customProgramCacheKey()}|see${slim ? 1 : ""}`;
   t.onBeforeRender = m.onBeforeRender;
-  t.userData.gm = { ...t.userData.gm, see: HOLE };
+  t.userData.gm = { ...t.userData.gm, see: HOLE, slim };
   m.addEventListener("dispose", () => t.dispose());
-  seen.set(m, t);
+  had.set(m, t);
   return track(preserveGm(t));
 }
 /** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints; facade PBR + Interior Mapping). */
@@ -803,14 +849,15 @@ vKl = step(0.5, fract(sin(dot(batchingMatrix[3].xz + floor(position.y / 3.0) * 7
 vKl = step(0.5, fract(sin(dot(instanceMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));
 #else
 vKl = 0.0;
-#endif`);
+#endif
+vKl *= step(tint, 0.5); // (glass only: a dark blue car or a black scooter is no lit window)`);
       const hasVKlF = s.fragmentShader.includes("varying float vKl;");
       const hasULamps = s.fragmentShader.includes("uniform float uLamps;");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>${hasVKlF ? "" : "\nvarying float vKl;"}${hasULamps ? "" : "\nuniform float uLamps;"}`)
-        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec3 kc = pow(max(vColor.rgb, 0.0), vec3(0.4545)); float kl = dot(kc, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(kc.r + 0.04, kc.b); }");
     }
     if (useHole || leafy) Object.assign(s.uniforms, HOLE);
-    if (tag !== "kit" && useLod) lodPatch(s); // (only when LOD crossfading is active; avoids discarding on plain tiles so Early-Z holds)
+    if (tag !== "kit" && useLod) lodPatch(s, tag === "box"); // (only when LOD crossfading is active; avoids discarding on plain tiles so Early-Z holds)
     if (tag === "kit" || useLod) {
       if (m.userData?.uBatchData) batchU.value = m.userData.uBatchData;
       s.uniforms.uBatchData ??= batchU;
@@ -862,7 +909,7 @@ vKl = 0.0;
       // (flora.js redBang) turns its leaves rust red at their own shade instead of multiplying the green into olive brown)
       Object.assign(s.uniforms, SUNU);
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vLeaf;")
-        .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_COLOR\nvLeaf = float(color.g > color.r * 1.1 && color.g > color.b * 1.1);\n#ifdef USE_INSTANCING_COLOR\nif (vLeaf > 0.5 && instanceColor.r > instanceColor.g * 1.3) vColor.rgb = vec3(0.62, 0.2, 0.07) * (0.6 + 2.2 * dot(color.rgb, vec3(0.3, 0.59, 0.11)));\n#endif\n#else\nvLeaf = 0.0;\n#endif");
+        .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_COLOR\nvLeaf = float(color.g > color.r * 1.23 && color.g > color.b * 1.23);\n#ifdef USE_INSTANCING_COLOR\nif (vLeaf > 0.5 && instanceColor.r > instanceColor.g * 1.3) vColor.rgb = vec3(0.34, 0.033, 0.006) * (0.6 + 7.0 * dot(color.rgb, vec3(0.3, 0.59, 0.11)));\nelse if (instanceColor.r > instanceColor.g * 1.3) vColor.rgb = color.rgb; // (its bark keeps its own colour)\n#endif\n#else\nvLeaf = 0.0;\n#endif");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLeaf;\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nuniform float uSunUp;")
         .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>" + LEAFN)
         .replace("#include <lights_fragment_end>", LEAFS);
@@ -878,7 +925,7 @@ vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #endif`);
     const isStdPbr = hasFacPbr && (s.shaderID === "standard" || s.shaderID === "physical");
     const isGlassPbr = hasGlassPbr && isStdPbr;
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\n" + (useHole || leafy ? "uniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;\n" : "") + (isStdPbr ? "uniform sampler2D uFacPbr;\nuniform sampler2D uFacNrm;\n" : "") + (isGlassPbr ? "uniform float uGlOn;\nuniform sampler2D uGlAlb;\nuniform sampler2D uGlNrm;\nuniform sampler2D uGlOrm;\n" : "") + GRIME)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\n" + (useHole || leafy ? "uniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;\nuniform float uClear;\n" : "") + (isStdPbr ? "uniform sampler2D uFacPbr;\nuniform sampler2D uFacNrm;\n" : "") + (isGlassPbr ? "uniform float uGlOn;\nuniform sampler2D uGlAlb;\nuniform sampler2D uGlNrm;\nuniform sampler2D uGlOrm;\n" : "") + GRIME)
       .replace("#include <color_fragment>", "#include <color_fragment>\n" + (leafy ? "if (vLeaf < 0.5) diffuseColor.rgb = grime(diffuseColor.rgb, vWp);" + LEAFY : "diffuseColor.rgb = grime(diffuseColor.rgb, vWp);"));
     if (isStdPbr) {
       const built = facInit ? facInit() : { normal: facNrm, pbr: facPbr };
@@ -1022,7 +1069,8 @@ function blur(a, N, r) {
     }
   }
 }
-function groundBake(C, rows, half, N) {
+/** In slices (world.js sliced): a generator that returns the texture. */
+function* groundBake(C, rows, half, N) {
   const m = (2 * half) / N, cv = document.createElement("canvas");
   cv.width = cv.height = N;
   const x = cv.getContext("2d", { willReadFrequently: true });
@@ -1046,7 +1094,10 @@ function groundBake(C, rows, half, N) {
   x.fillStyle = x.strokeStyle = "#00ff00"; x.lineCap = x.lineJoin = "round";
   for (const row of rows) { path(row, 2, true); x.fill(); }
   for (const r of C.roads || []) { x.lineWidth = ((ROAD[r[0]]?.w || 4) + 8) / m; path(r, 1, false); x.stroke(); }
+  for (const st of C.measured?.streets || []) { x.lineWidth = 110 / m; path([st.a0 - 25, st.a1 + 25].flatMap((a) => st.f.at(a, 0)), 0, false); x.stroke(); } // (no lawns round a measured street of a city centre)
+  yield;
   const d = x.getImageData(0, 0, N, N).data;
+  yield;
   const o = new Uint16Array(N * N);
   const data = new Uint8Array(N * N * 4);
   const blurLayer = (ch, rad, invert, skip = false) => {
@@ -1058,8 +1109,8 @@ function groundBake(C, rows, half, N) {
       for (let i = 0; i < N; i++) data[dstRow + i * 4 + ch] = (o[srcRow + i] + 128) >> 8;
     }
   };
-  blurLayer(0, Math.max(1, Math.round(2.5 / m)), true);
-  blurLayer(1, Math.max(1, Math.round(9 / m)), true);
+  blurLayer(0, Math.max(1, Math.round(2.5 / m)), true); yield;
+  blurLayer(1, Math.max(1, Math.round(9 / m)), true); yield;
   blurLayer(2, Math.max(1, Math.round(14 / m)), false, skipWater);
   free(d);
   for (let i = 3; i < data.length; i += 4) data[i] = 255;
@@ -1070,6 +1121,21 @@ function groundBake(C, rows, half, N) {
   return releaseTexCpu(tex);
 }
 const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#559234") } };
+const CUT = { uCut: { value: null }, uUnder: { value: null }, uCutQ: { value: new Vector3(1, 1, 0) } }; // (the raster of core/space.js cutOf; [half its side in m, its points a side, uUnder's bytes a row])
+/** A long list of bytes as a texture any card takes: four to a texel, line after line of 2048 (as rows of its own it grew with the square: 1250 x 10000 at Đà Nẵng, and many cards end at 8192, some at 4096: none of it was there). In GLSL: byteAt(tex, i), BYTE_AT. */
+const byteTexture = (a) => { const h = Math.ceil(a.length / 8192), d = new Uint8Array(h * 8192); d.set(a); const t = new DataTexture(d, 2048, h); t.needsUpdate = true; return t; };
+const BYTE_AT = "int byteAt(sampler2D t, int i) { return int(texelFetch(t, ivec2((i >> 2) & 2047, i >> 13), 0)[i & 3] * 255.0 + 0.5); }";
+/** A ground's material that leaves out what lies above the raster: the hill over a street and its bank. The raster has a point every 2 m, so hill stood out through a bank's face in pale streaks: under a bank (uUnder: a bit for each half metre it covers whole) what lies up to 0.95 m below the raster goes too; past a bank's top the raster is 1 m over the hill. (raised: 1 on what is laid over the cut, apron.js; a mesh without it reads 0) */
+function cutAway(m) {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey.call(m), patch = (s, r) => {
+    was.call(m, s, r); Object.assign(s.uniforms, CUT);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float raised; varying vec3 vCutW;").replace("#include <project_vertex>", "#include <project_vertex>\nvCutW = (modelMatrix * vec4(transformed, 1.0)).xyz; vCutW.y -= raised * 1e4;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vCutW; uniform highp sampler2D uCut; uniform sampler2D uUnder; uniform vec3 uCutQ; ${BYTE_AT}`)
+      .replace("#include <color_fragment>", "float cutH = vCutW.y - texture2D(uCut, ((vec2(vCutW.x, -vCutW.z) / uCutQ.x * 0.5 + 0.5) * (uCutQ.y - 1.0) + 0.5) / uCutQ.y).r; ivec2 cutU = ivec2(floor((vec2(vCutW.x, -vCutW.z) + uCutQ.x) * 2.0)); int cutB = int(uCutQ.z); if (cutH > 0.02 || (cutH > -0.95 && min(cutU.x, cutU.y) >= 0 && max(cutU.x, cutU.y) < cutB * 8 && ((byteAt(uUnder, cutU.y * cutB + (cutU.x >> 3)) >> (cutU.x & 7)) & 1) == 1)) discard;\n#include <color_fragment>");
+  };
+  for (const x of new Set([m, wear(m)])) { x.onBeforeCompile = patch; x.customProgramCacheKey = () => `${key}|cut`; x.needsUpdate = true; }
+  return m;
+}
 /**
  * A flat layer that reads the ground bake: its colour darkened by the contact shadow (ao 0..1); grass = bare ground
  * grows grass patches far from buildings and roads (a noise pattern in world space).
@@ -1086,11 +1152,11 @@ varying vec2 vGw; uniform sampler2D uGB; uniform float uGHalf; uniform vec3 uGra
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-float sfGr = 0.0; // (the grass patch's weight: lmdraw.js surfaced lays the grass and soil tiles by it, SF_GRASS)
+float sfGr = 0.0, sfSea = 0.0; // (the grass patch's weight and the water's over it: lmdraw.js surfaced lays the grass and soil tiles by them, SF_GRASS)
 { vec4 gb = texture2D(uGB, vec2(vGw.x + uGHalf, uGHalf - vGw.y) / (2.0 * uGHalf));
   diffuseColor.rgb *= 1.0 - ${ao.toFixed(2)} * (1.0 - gb.r);
   ${grass ? `float nz = gn(vGw * 0.045) * 0.65 + gn(vGw * 0.19) * 0.35, gr = smoothstep(0.35, 0.8, gb.g) * smoothstep(0.42, 0.6, nz) * gb.b;
-  diffuseColor.rgb = mix(diffuseColor.rgb, uGrass * (0.82 + 0.36 * gn(vGw * 1.3)) * (1.0 - 0.55 * (1.0 - gb.r)), gr); sfGr = gr;` : ""} }`);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uGrass * (0.82 + 0.36 * gn(vGw * 1.3)) * (1.0 - 0.55 * (1.0 - gb.r)), gr); sfGr = gr; sfSea = 1.0 - smoothstep(0.42, 0.5, gb.b);` : ""} }`);
     if (grass) s.fragmentShader = "#define SF_GRASS\n" + s.fragmentShader;
   };
   m.customProgramCacheKey = () => `grounded${ao}${grass}${prev ? "h" : ""}`;
@@ -1177,64 +1243,16 @@ async function loadTextures(renderer, clean = false) {
 }
 
 // --- sky, water ----------------------------------------------------------------------------------------------------
-/** The sky dome: a three-stop gradient (horizon, a middle band, the top: systems/sky.js sets them by the hour), the sun's
- * disc and glow, stars at night, and three layers of procedural cloud (value-noise fbm on planes over the city, no
- * texture): a low bank near the horizon, a middle layer and high wisps, drifting with t; cov = the weather's cover
- * (0 clear .. 1 overcast); their sunward side takes the sun's colour (pink and orange at dusk). */
+/** The sky dome: look/sky.js's sky in every direction (systems/sky.js sets it by the hour and the weather). t = seconds, for
+ *  the WebGPU sky (gpu.js), which draws its own noise clouds in the same colours. */
 function skyDome() {
   const m = new ShaderMaterial({
-    side: BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new Color("#4b8bd4") }, mid: { value: new Color("#83bce8") }, hor: { value: new Color("#dcecf0") }, sun: { value: new Vector3(0, 1, 0) }, sunC: { value: new Color("#fff0d0") }, night: { value: 0 }, t: { value: 0 }, cov: { value: 0.35 } },
-    vertexShader: "varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 hor; uniform vec3 sun; uniform vec3 sunC; uniform float night; uniform float t; uniform float cov; varying vec3 vD;
-      float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + 1.0), f.x), f.y); }
-      float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 1.7; a *= 0.5; } return s; }
-      float billow(vec2 p) { float a = vn(p), b = vn(p * 2.1 + 4.3), c = vn(p * 4.4 - 1.9); return a * 0.58 + b * 0.28 + c * 0.14; }
+    side: BackSide, depthWrite: false, fog: false, uniforms: { ...SKYU, top: SKYU.skTop, mid: SKYU.skMid, hor: SKYU.skHor, sun: SKYU.skSun, sunC: SKYU.skSunC, night: SKYU.skNight, cov: SKYU.skCov, t: { value: 0 } },
+    vertexShader: "varying vec3 vD; void main() { vD = normalize(position); gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }", // (at the far plane: the ball is 900 m wide, and what is drawn before it, the sea and the tiles' ground, ended there),
+    fragmentShader: `varying vec3 vD;
+      ${SKY_GLSL}
       void main() {
-        vec3 d = normalize(vD);
-        float h = clamp(d.y, -0.2, 1.0);
-        vec3 c = h < 0.20 ? mix(hor, mid, smoothstep(0.0, 0.20, h)) : mix(mid, top, smoothstep(0.20, 0.72, h));
-        float s = max(dot(d, normalize(sun)), 0.0), low = 1.0 - smoothstep(0.05, 0.45, sun.y);
-        c += sunC * (pow(s, 600.0) * 2.2 + pow(s, 11.0) * (0.28 + 0.36 * low)) * (1.0 - night * 0.8);
-        vec3 gs = d * 260.0, q = floor(gs), f = fract(gs) - 0.5;
-        float st = fract(sin(dot(q, vec3(12.99, 78.23, 37.71))) * 43758.5);
-        float star = step(0.9965, st) * smoothstep(0.28, 0.04, length(f)) * (0.45 + 0.55 * fract(st * 91.7));
-        c += vec3(0.92, 0.95, 1.0) * star * night * smoothstep(0.05, 0.4, h) * (1.0 - cov);
-        // Sculptural Ghibli cumulus cloud banks + high airy wisps
-        vec2 sd = normalize(sun.xz + 1e-4);
-        float deepNight = smoothstep(0.55, 1.0, night);
-        vec3 litDay = mix(vec3(1.0, 0.99, 0.97), sunC * 1.2 + vec3(0.10, 0.03, 0.06), low) * (1.0 - night * 0.82);
-        vec3 shadeDay = mix(mix(hor, top, 0.55) * vec3(0.70, 0.78, 0.92), vec3(0.42, 0.40, 0.54), low * 0.5) * (1.0 - night * 0.62);
-        vec3 lit = mix(litDay, mix(hor, top, 0.35) * 1.15, deepNight);
-        vec3 shade = mix(shadeDay, top * 0.65, deepNight);
-        float fade = smoothstep(0.015, 0.11, h);
-        // 2-layer towering cumulus domes in the upper-mid sky + drifting cirrus wisps
-        for (int k = 0; k < 3; k++) {
-          float fk = float(k), hgt = 0.14 + fk * 0.16, sc = k == 0 ? 0.55 : k == 1 ? 0.95 : 1.75, sp = 0.0035 + fk * 0.0025;
-          vec2 uv = d.xz / (max(h, 0.0) + hgt) * sc * vec2(1.0, 1.15) + vec2(t * sp, t * sp * 0.35) + fk * 17.3;
-          float n = k < 2 ? billow(uv + vec2(fbm(uv * 0.65) * 0.45)) : fbm(uv);
-          float th = (k == 0 ? 0.60 : k == 1 ? 0.64 : 0.72) - cov * 0.28 + fk * 0.03;
-          float sharpEdge = k < 2 ? 0.055 : 0.14;
-          float a = smoothstep(th, th + sharpEdge, n) * fade * (k == 0 ? (1.0 - smoothstep(0.18, 0.42, h)) * 0.92 : k == 1 ? 0.88 : 0.42);
-          float nSun = k < 2 ? billow(uv + sd * 0.16 + vec2(fbm((uv + sd * 0.16) * 0.65) * 0.45)) : fbm(uv + sd * 0.12);
-          float dome = smoothstep(th, th + 0.24, n);
-          float sunEdge = clamp(0.45 + (n - nSun) * 6.5 + dome * 0.38 + pow(s, 3.0) * 0.32, 0.0, 1.0);
-          vec3 cc = mix(shade, lit, sunEdge);
-          cc += sunC * (pow(s, 14.0) * 0.22 * (1.0 - dome * 0.6)) * (1.0 - night * 0.8);
-          c = mix(c, cc, a);
-        }
-        // Subtle atmospheric distant mountain horizon silhouette (2 soft layered ridges near y = 0..0.055)
-        float az = atan(d.z, d.x);
-        float mFar = 0.012 + 0.024 * (0.5 + 0.5 * sin(az * 4.0 + 0.7) * 0.6 + 0.4 * sin(az * 11.0 - 1.3)) + 0.008 * sin(az * 23.0 + 2.1);
-        float mNear = 0.004 + 0.016 * (0.5 + 0.5 * sin(az * 6.0 + 2.4) * 0.65 + 0.35 * cos(az * 15.0 + 0.4));
-        float mA1 = smoothstep(mFar + 0.004, mFar - 0.002, h) * step(-0.04, h);
-        float mA2 = smoothstep(mNear + 0.003, mNear - 0.001, h) * step(-0.04, h);
-        vec3 ridge1 = mix(mix(hor, top, 0.36) * vec3(0.84, 0.91, 1.02), vec3(0.55, 0.45, 0.62), low * 0.45) * (1.0 - deepNight * 0.75);
-        vec3 ridge2 = mix(mix(hor, top, 0.48) * vec3(0.75, 0.85, 0.96), vec3(0.42, 0.35, 0.50), low * 0.45) * (1.0 - deepNight * 0.78);
-        c = mix(c, ridge1, mA1 * 0.62);
-        c = mix(c, ridge2, mA2 * 0.78);
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(lookSky(normalize(vD)), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -1254,6 +1272,8 @@ function skyDome() {
  *  lies within m metres; a body smaller than that (a plaza pool, a pond) gets neither. Regress 250 reads these. */
 export const SHORE = { m: 8, open: [0.42, 0.2] };
 export const RAINU = { uRain: { value: 0 }, uWet: { value: 0 }, uTime: { value: 0 } };
+/** m inside a square's edge over which its water goes over into the open water outside. */
+export const WATER_EDGE = 450;
 function waterMat() {
   const m = preserveGm(new ShaderMaterial({
     userData: { gm: { kind: "water" } },
@@ -1274,7 +1294,10 @@ function waterMat() {
       }`,
     fragmentShader: `#define SHORE_M ${SHORE.m.toFixed(1)}
       #define SHORE_OPEN vec2(${SHORE.open[0].toFixed(2)}, ${SHORE.open[1].toFixed(2)})
-      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyMid; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform float uRain; uniform float uOpaque; uniform sampler2D uGB; uniform float uGHalf; uniform sampler2D uReflTex; uniform float uReflOn; uniform mat4 uReflMat; uniform sampler2D uBody; uniform float uBodyOn; uniform mat4 uBodyMat; uniform vec4 uRipples[8]; varying vec3 vW;
+      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform float uRain; uniform float uOpaque; uniform sampler2D uGB; uniform float uGHalf; uniform sampler2D uReflTex; uniform float uReflOn; uniform mat4 uReflMat; uniform sampler2D uBody; uniform float uBodyOn; uniform mat4 uBodyMat; uniform vec4 uRipples[8]; varying vec3 vW;
+      ${SKY_GLSL}
+      ${OPEN_WATER}
+      #define EDGE_M ${WATER_EDGE.toFixed(1)}
       #include <common>
       #include <fog_pars_fragment>
       vec2 wRainRing(vec2 q, float tm) {
@@ -1290,8 +1313,13 @@ function waterMat() {
       void main() {
         vec2 p = vW.xz;
         float w1 = sin(p.x * 0.21 + t * 1.1) + sin(p.y * 0.17 - t * 0.9) * 0.8 + sin((p.x + p.y) * 0.53 + t * 1.7) * 0.35 + sin((p.x - p.y) * 1.3 - t * 2.3) * 0.15 + sin(p.x * 3.1 - p.y * 2.7 + t * 2.9) * 0.08;
-        float dx = cos(p.x * 0.21 + t * 1.1) * 0.21 + cos((p.x + p.y) * 0.53 + t * 1.7) * 0.18 + cos((p.x - p.y) * 1.3 - t * 2.3) * 0.20 + cos(p.x * 3.1 - p.y * 2.7 + t * 2.9) * 0.24;
-        float dz = cos(p.y * 0.17 - t * 0.9) * 0.14 + cos((p.x + p.y) * 0.53 + t * 1.7) * 0.18 - cos((p.x - p.y) * 1.3 - t * 2.3) * 0.20 - cos(p.x * 3.1 - p.y * 2.7 + t * 2.9) * 0.21;
+        // the ripples' slope: noise of three lengths, turned against each other (sums of sines crossed in a grid, and a cloud's mirror broke into dots), each gone before a pixel spans it
+        vec2 g = vec2(0.0); float px = max(length(dFdx(p)), length(dFdy(p))), rl = 1.3; vec2 rq = p;
+        for (int i = 0; i < 3; i++) {
+          rq = mat2(0.8, 0.6, -0.6, 0.8) * rq; vec2 q = rq / (rl * vec2(1.0, 1.9)) + t * vec2(0.55, 0.12) / sqrt(rl), a = vec2(skN(q) - skN(q + vec2(0.4, 0.0)), skN(q) - skN(q + vec2(0.0, 0.4)));
+          g += (i == 0 ? a : i == 1 ? a * mat2(0.8, 0.6, -0.6, 0.8) : a.yx) * (1.0 - smoothstep(0.12, 0.45, px / rl)); rl *= 2.7;
+        }
+        float dx = g.x * 1.6, dz = g.y * 1.6;
         float fade = clamp(1.0 - length(cameraPosition - vW) / 260.0, 0.0, 1.0); // small ripples only near the eye
         float rFade = clamp(1.0 - length(cameraPosition - vW) / 75.0, 0.0, 1.0) * uRain;
         vec2 rr = (wRainRing(p * 0.85, t * 1.15) + wRainRing(p * 1.42 + 11.3, t * 1.35)) * rFade * 0.32;
@@ -1325,10 +1353,9 @@ function waterMat() {
         vec3 c = mix(shallow, deep, depth) * (1.0 + 0.06 * w1 * fade);
         vec3 r = reflect(-v, n);
         float ry = max(r.y, 0.0);
-        vec3 sk = ry < 0.18 ? mix(sky, skyMid, smoothstep(0.0, 0.18, ry)) : mix(skyMid, skyTop, smoothstep(0.18, 0.58, ry));
-        float wisp = sin(r.x * 5.0 + t * 0.08) * cos(r.z * 4.0 + t * 0.05) * 0.5 + 0.5;
-        sk = mix(sk, mix(sky, sunC * 0.6 + skyMid * 0.4, 0.35), wisp * 0.14 * (1.0 - glow * 0.7));
+        vec3 sk = lookSky(normalize(vec3(r.x, ry, r.z)));
         float band = smoothstep(0.08, 0.42, dry) * (1.0 - smoothstep(0.5, 0.62, dry)) * open; // where the shore reflects
+        sk = mix(sk, mix(skHor, skMid, smoothstep(0.0, 0.5, ry + 0.15)), 0.8 * (1.0 - fade) * depth * open); // (from afar the waves mix the sky, as in openWater: no cloud and no sun stands in the sea)
         float ng = smoothstep(0.45, 1.0, glow);
         if (uReflOn > 0.5) {
           vec4 rc = uReflMat * vec4(vW, 1.0);
@@ -1364,7 +1391,11 @@ function waterMat() {
         c += sunC * (pow(max(dot(rg, sd), 0.0), 700.0) * 1.9 + pow(max(dot(r, sd), 0.0), 14.0) * 0.08 * (1.0 - body));
         c += vec3(1.0, 0.72, 0.4) * glow * (mix(0.05, 0.01, ng) * fr + band * mix(0.18, 0.032, ng) * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
         float alpha = uOpaque > 0.5 ? 1.0 : clamp(0.46 + depth * 0.30 + fr * 0.28 + totFoam * 0.30, 0.44, 0.94);
-        alpha = max(alpha, body);
+        alpha = max(mix(alpha, 1.0, smoothstep(0.35, 0.1, dry) * open), body); // (deep open water hides its bed: seen through, a street tile's pale ground under it stood in the sea as a square)
+        c *= mix(1.0, swell(vW.xz), depth * open * (1.0 - body));
+        // towards the square's edge it goes over, softly, into the water that runs on outside it (the street tiles', the sea under everything): one sea, no line in it
+        float rim = 1.0 - smoothstep(0.0, EDGE_M, uGHalf - max(abs(vW.x), abs(vW.z)));
+        if (rim > 0.0) { float mir; c = mix(c, openWater(vW, -v, length(cameraPosition - vW), mir), rim * (1.0 - body)); alpha = mix(alpha, 1.0, rim); }
         gl_FragColor = vec4(c, alpha);
         #include <fog_fragment>
         #include <tonemapping_fragment>
@@ -1372,23 +1403,29 @@ function waterMat() {
       }`,
   }));
   m.uniforms.uRain = RAINU.uRain;
+  Object.assign(m.uniforms, SKYU, { skClock });
   return m;
 }
 
-/** Shared overhead-wire LineBasicMaterial fading shallow-angle far wires (55 -> 145 m) to stop horizon smudges
- *  while keeping steep aerial top-down street spans crisp out to 520 -> 820 m (no discard: Early-Z clean). */
+/** Overhead wires: a line is drawn one pixel wide at any distance, a wire is not. Its strength is the share of that pixel it
+ *  truly fills (WIRE_M thick; uWireW: the picture's width, px), so a dozen strands from 200 m up are a hair, not a black band.
+ *  Seen flat along a street they go from 55 to 145 m (a smudge on the horizon). uWireOn 1: full strength (regress 292). */
+const WIRE_M = 0.022, WIREU = { uWireW: { value: 1440 }, uWireOn: { value: 0 } };
 function wireMat(opts = {}) {
-  const m = new LineBasicMaterial({ transparent: true, depthWrite: false, ...opts });
+  const m = new LineBasicMaterial({ transparent: true, depthWrite: false, ...opts }), size = new Vector2();
+  m.userData.wire = WIREU;
+  m.onBeforeRender = (r) => { WIREU.uWireW.value = r.getRenderTarget()?.width || r.getDrawingBufferSize(size).x; };
   m.customProgramCacheKey = () => "wireFade";
   m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, WIREU);
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying float vWireD;\nvarying float vWireEl;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvec4 wWire = modelMatrix * vec4(transformed, 1.0);\nvWireD = -mvPosition.z;\nvWireEl = abs(wWire.y - cameraPosition.y) / max(length(wWire.xyz - cameraPosition), 1.0);");
+      .replace("#include <common>", "#include <common>\nuniform float uWireW;\nvarying float vWireD;\nvarying float vWireEl;\nvarying float vWirePx;")
+      .replace("#include <project_vertex>", `#include <project_vertex>\nvec4 wWire = modelMatrix * vec4(transformed, 1.0);\nvWireD = -mvPosition.z;\nvWireEl = abs(wWire.y - cameraPosition.y) / max(length(wWire.xyz - cameraPosition), 1.0);\nvWirePx = ${WIRE_M} * abs(projectionMatrix[0][0]) * uWireW * 0.5 / max(gl_Position.w, 0.01);`);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vWireD;\nvarying float vWireEl;")
-      .replace("#include <fog_fragment>", "float wireNear = 1.0 - smoothstep(55.0, 145.0, vWireD);\nfloat wireHigh = smoothstep(0.24, 0.38, vWireEl) * (1.0 - smoothstep(520.0, 820.0, vWireD));\ngl_FragColor.a *= clamp(max(wireNear, wireHigh), 0.0, 1.0);\n#include <fog_fragment>");
+      .replace("#include <common>", "#include <common>\nuniform float uWireOn;\nvarying float vWireD;\nvarying float vWireEl;\nvarying float vWirePx;")
+      .replace("#include <fog_fragment>", "gl_FragColor.a *= max(uWireOn, min(vWirePx, 1.0) * max(1.0 - smoothstep(55.0, 145.0, vWireD), smoothstep(0.24, 0.38, vWireEl)));\n#include <fog_fragment>");
   };
   return m;
 }
 
-export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, freeGeoScratch, M, merge, NIGHT, tinted, instanced, seeThrough, tallProp, SEE_R, SEE_TREE, paint, label, facade, cachedFacade, disposeFacadeCache, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, WORLD_PBR, loadTextures, skyDome, waterMat, wireMat };
+export { ROAD, GROUND, WATER, PARK, WALK, KERB, KERB_TOP, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, freeGeoScratch, M, merge, NIGHT, tinted, instanced, seeThrough, tallProp, SEE_R, SEE_SLIM, SEE_TREE, seeGone, seeOf, paint, label, facade, cachedFacade, disposeFacadeCache, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, CUT, byteTexture, cutAway, TEX, WORLD_PBR, loadTextures, skyDome, waterMat, wireMat };

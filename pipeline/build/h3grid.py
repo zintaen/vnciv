@@ -539,9 +539,6 @@ def build():
     data = tmp.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
     name = f"vnciv_h3_{sha[:10]}.pmtiles"
-    for old in OUT_DIR.glob("vnciv_h3_*.pmtiles"):
-        if old.name != name:
-            old.unlink()
     tmp.replace(OUT_DIR / name)
     man = {
         "version": 1, "built": dt.date.today().isoformat(),

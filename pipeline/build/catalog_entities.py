@@ -30,6 +30,7 @@ SCHEMA = OUT / "schema.json"
 TAXONOMY = [
     (r"^lma_(.+)$", "structure", "landmark", "{0}"),
     (r"^(no|mr|tw|co)_", None, None, None),  # facade modules: parts of buildings
+    (r"^(?:tree|palm)_.+_s\d$", None, None, None),  # another shape of a species (assets.js shapeName): the same archetype
     (r"^moto_park_", None, None, None),  # art's parked bikes at shop fronts (world/clutter.js places them): parts, not spawned kinds
     (r"^artisan_(.+)$", "person", "artisan", "{0}"),
     (r"^picker_(.+)$", "person", "farm_work", "picker_{0}"),
@@ -177,8 +178,8 @@ def _hours(h):
     return [[float(w[0]), float(w[1]), float(w[2]) if len(w) > 2 else 1.0] for w in h]
 
 
-def _name(note, kind):
-    vi = (note or "").split(":")[0].split(";")[0].strip()
+def _name(note, kind, label=None):  # (label: label_vi of the record, a name written for people)
+    vi = label or (note or "").split(":")[0].split(";")[0].strip()
     return {"vi": vi if 0 < len(vi) < 60 else kind.replace("_", " "), "en": kind.replace("_", " ")}
 
 
@@ -220,7 +221,7 @@ def archetype(name, a, lod, stickers, wild):
         srcs.append({"title": f"wildlife.json species {sp['id']} ({sp['sci']})", "id": "wildlife"})
     rec = {
         "id": f"{dom}.{cls}.{_slug(kind)}",
-        "name": ({"vi": sp["vi"], "en": sp["en"]} if sp else _name(a.get("note"), kind)),
+        "name": ({"vi": a.get("label_vi") or sp["vi"], "en": sp["en"]} if sp else _name(a.get("note"), kind, a.get("label_vi"))),
         "domain": dom, "class": cls, "kind": _slug(kind),
         "visual": {"model": name, "pack": a["pack"], "lods": [l["level"] for l in lod.get(name, {}).get("lods", [])] or [0],
                    "chars": None, "sprite": name, "stickers": stickers.get(name, []),
@@ -262,7 +263,7 @@ def char_archetype(cid, c, models):
     cls = "ethnic" if life.get("people") else "young" if c.get("role") == "child" else "elder" if "elder" in cid else "everyday"
     return {
         "id": f"person.{cls}.{_slug(cid)}" if not model else None,
-        "name": _name(c.get("note"), cid), "domain": "person", "class": cls, "kind": _slug(cid),
+        "name": _name(c.get("note"), cid, c.get("label_vi")), "domain": "person", "class": cls, "kind": _slug(cid),
         "visual": {"model": model if model in models else None, "pack": None, "lods": [0, 1, 2], "chars": cid, "sprite": f"char_{cid}",
                    "stickers": [], "scale": {"true_m": [0.5, round(1.66 * c.get("scale", 1), 2), 0.3], "unit": "m"},
                    "paints": [list(c["paints"])] if c.get("paints") else [], "tint": [1, 2], "tris": c.get("tris", 0)},
@@ -305,6 +306,7 @@ def build():
         if model in by_model:  # one source: the rigged figure; the kit model is its far LOD (the 3D crowd past the rigged
             # ring, the 2D sprite), drawn at the figure's height (one height per archetype)
             v = by_model[model]["visual"]
+            by_model[model]["name"]["vi"] = c.get("label_vi") or by_model[model]["name"]["vi"]
             v["chars"], v["lod_far"], v["model"], v["sprite"] = cid, v["model"], None, f"char_{cid}"
             h0, v["scale"]["true_m"][1] = v["scale"]["true_m"][1], round(1.66 * c.get("scale", 1), 2)
             v["scale"]["lod_k"] = (round(1 / kit["assets"][model].get("ref_scale", 1), 3) if v.get("made_of")  # (made from the figure itself, in mid-step)

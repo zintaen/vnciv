@@ -1,10 +1,9 @@
-// Social stimulus event bus: propagates world actions (punches, car crashes, carjacks, horns, fire, explosions,
+// Social stimulus event bus: propagates world actions (punches, car crashes, horns, fire, explosions,
 // sirens, street greetings) cleanly to nearby NPCs without tight coupling. Pure JS.
 
 export const STIMULI = Object.freeze({
   PUNCH: "PUNCH",
   VEHICLE_IMPACT: "VEHICLE_IMPACT",
-  CARJACK: "CARJACK",
   HORN: "HORN",
   FIRE_WARNING: "FIRE_WARNING",
   EXPLOSION: "EXPLOSION",
@@ -17,7 +16,6 @@ export const STIMULI = Object.freeze({
 export const DEFAULT_RADIUS = Object.freeze({
   PUNCH: 18,
   VEHICLE_IMPACT: 28,
-  CARJACK: 22,
   HORN: 16,
   FIRE_WARNING: 22,
   EXPLOSION: 55,
@@ -30,7 +28,6 @@ export const DEFAULT_RADIUS = Object.freeze({
 export const DEFAULT_TTL_MS = Object.freeze({
   PUNCH: 4500,
   VEHICLE_IMPACT: 6500,
-  CARJACK: 7000,
   HORN: 2200,
   FIRE_WARNING: 4200,
   EXPLOSION: 9000,

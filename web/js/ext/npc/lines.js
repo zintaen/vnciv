@@ -169,7 +169,7 @@ function season(D, idx, month, year) {
 
 
 // "history": what the province's special national relics are (relics.json: present-day place data, the category the
-// listing gives), never dated events (the History list went with the year bar, Anh 2026-11-30)
+// listing gives), never dated events (the History list went with the year bar, owner 2026-11-30)
 const RELIC_KIND = { "lịch sử": "historic", "kiến trúc nghệ thuật": "architecture and art", "khảo cổ": "archaeological", "danh lam thắng cảnh": "scenic" };
 const relicKind = (s) => (lang === "vi" ? s.replace(/^Di tích /, "").toLowerCase() : s.toLowerCase().replace(/^di tích /, "").split(/,\s*/).map((p) => RELIC_KIND[p] || p).join(", "));
 function history(D, idx) {

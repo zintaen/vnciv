@@ -1,5 +1,5 @@
-// "🎬 Hành trình / Journeys" (phase J, Anh 2026-11-29): Fly over Vietnam and the present-day stories in one place
-// (the history films went with the year bar, Anh 2026-11-30). A library (a dialog: cards with a preview drawn once from the map at the journey's key frame, title,
+// "🎬 Hành trình / Journeys" (phase J, owner 2026-11-29): Fly over Vietnam and the present-day stories in one place
+// (the history films went with the year bar, owner 2026-11-30). A library (a dialog: cards with a preview drawn once from the map at the journey's key frame, title,
 // length, category; search and category filter) and a cinematic player: each shot flies the camera low and eased to
 // its place (camera.js zoomPath), sets the step's theme and layers on the living map (people, traffic,
 // weather stay on; the day–night shading is set to an illustrative hour, said on the card), and shows a floating fact
@@ -16,6 +16,7 @@
 // link, and borders=…, open the map at now and drop the key).
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
+import { opensIn } from "../../core/gamestate.js";
 import { stateIndex } from "../../world.js";
 import { zoomPath } from "../../camera.js";
 import { renderToCanvas } from "../../render/snapshot.js";
@@ -550,7 +551,7 @@ export function installJourneys(app, S) {
     (bodyEl.querySelector(".jr-game") || bodyEl.querySelector(".jr-end button"))?.focus({ preventScroll: true });
     if (app.game) scene(j).then((sc) => {
       const sub = P?.j === j && bodyEl.querySelector(".jr-game .jr-sub");
-      if (sub) sub.textContent = sc ? t("from where you are, a trip to {place} suggested", { place: sc.name }) : t("from where you are");
+      if (sub) sub.textContent = sc && opensIn(sc.id) ? t("in {place}", { place: sc.name }) : t("from where you last stood");
     });
     app.hash.update?.(true);
   }
@@ -567,7 +568,7 @@ export function installJourneys(app, S) {
       el.disabled = true;
       const sc = await scene(j);
       close();
-      app.game?.open(sc ? { city: sc.id } : {});
+      app.game?.open(sc ? { city: sc.id, start: sc.id } : {});
     } else if (a === "again") { if (P.slides) goShot(0); else { P.ended = false; P.t = 0; P.k = -1; play(); } }
     else if (a === "library") { close(); openLibrary(); }
     else if (a === "fly") { close(); app.explore?.fly(FLY[j.id]); }

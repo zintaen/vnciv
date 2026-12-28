@@ -96,6 +96,8 @@ def jobs(tmp: Path):
         yield f"{name}_albedo.ktx2", [rgba(f"{name}_albedo.webp")[::-1]], ALBEDO
         yield f"{name}_normal.ktx2", [rgba(f"{name}_normal.webp")[::-1]], NORMAL
         yield f"{name}_orm.ktx2", [rgba(f"{name}_orm.webp")[::-1]], ORM
+    for name in ("street_asphalt", "street_wear"):  # tools/street_textures.py (bottom row first)
+        yield f"{name}.ktx2", [rgba(f"{name}.webp")[::-1]], {**(LINEAR if name == "street_wear" else ALBEDO), "qualityLevel": 150}
     import lm_textures as LT
     u8 = lambda a: np.dstack([np.round(a * 255).astype(np.uint8), np.full(a.shape[:2], 255, np.uint8)])  # noqa: E731
     alb, nrm = LT.atlas()

@@ -5,9 +5,20 @@ Licence texts of third-party assets used in this folder (one file per source).
   released as CC0 1.0 in 2020 by Data Collection AB, Joel Palmius and Jonas Hauquier. Used by
   tools/blender/humans.py for the bodies in chars/people.glb.gz (see ../chars/CHARS.md).
 
+* people-motion.md: recordings of real people behind the movements in people/moves.bin.gz: 100STYLE (CC BY 4.0) and ACCAD's
+  Open Motion Project (CC BY 3.0), adapted. The body in people/body.0-3.gz is made of MakeHuman's CC0 data (above); how it
+  grows with weight follows ANSUR II, a U.S. Government survey approved for public release (same file).
+
+* tencent-hunyuan3d-2.0.txt, tencent-hunyuan3d-2.1.txt: the community licences of the AI models behind 462 vehicles and 23
+  animals, copied on 2026-12-28 from Tencent's repositories github.com/Tencent-Hunyuan/Hunyuan3D-2 and Hunyuan3D-2.1.
+  Notice: "Tencent Hunyuan 3D 2.0 is licensed under the Tencent Hunyuan 3D 2.0 Community License Agreement, Copyright © 2025
+  Tencent. All Rights Reserved. The trademark rights of "Tencent Hunyuan" are owned by Tencent or its affiliate." The same
+  for 2.1 under its own agreement. The files made with them were changed by this project; Tencent does not endorse it.
+  Which files: ../../../../THIRD_PARTY_NOTICES.md.
+
 * CC0 1.0 photo-scanned materials (Poly Haven, ambientCG): the country ground's layers (tex/ground/) and eight tiles of
   the street and landmark surface atlas (tex/lm_detail_*). CC0 needs no licence text; each is listed with its link in
-  ../../../../THIRD_PARTY_NOTICES.md. No other third-party asset.
+  ../../../../THIRD_PARTY_NOTICES.md. No other third-party asset than those named here.
 
   Only MakeHuman's DATA (CC0) is used. MakeHuman's code (AGPL) is not shipped, run or copied: tools/blender/mh.py
   parses the data files (OBJ, .target, .mhskel, .mhw, .mhclo) itself and blends the targets with its own code. The

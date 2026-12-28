@@ -1,6 +1,5 @@
 // Seed parity, the browser half (dev only; the deploy drops web/dev/; the pure half: web/js/core/parity.test.mjs).
-// Same place + same time ⇒ same entities: core's shared traffic sim (core/sim.js on the scene's core roads, rebuilt
-// here from the data alone) is the reference, and each view may draw only a subset of it, by its own zoom / range rule:
+// One run of core's shared traffic sim per scene and page: a second viewer who opens the scene here is the reference, and each view may draw only a subset of it, by its own zoom / range rule:
 //   const P = await import("./dev/parity.js");
 //   await P.map2d({scene, t})   the atlas at street zoom over the scene square, Date.now held at t (Unix s): the map's
 //                               sim handle (worker) against the reference (same ids, kinds, places), and what the 2.5D
@@ -14,11 +13,11 @@ const imp = (p) => import(new URL(`js/${p}`, document.baseURI));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const raf = () => new Promise((r) => requestAnimationFrame(r));
 
+const refs = new Map(); // scene → a second viewer of its run
 export async function ref(scene, t) {
-  const [SW, SM] = await Promise.all([imp("core/simworker.js"), imp("core/sim.js")]);
-  const doc = await fetch(new URL(`data/core/roads/${scene}.json`, document.baseURI)).then((r) => r.json());
-  const sim = SM.createWorldSim(SW.graphFor({ doc, half: doc.half_m }), { scene, tourist: scene === "hn" });
-  sim.advance(t);
+  const SC = await imp("core/simclient.js"), doc = await fetch(new URL(`data/core/roads/${scene}.json`, document.baseURI)).then((r) => r.json());
+  const sim = refs.get(scene) || refs.set(scene, SC.createSharedSim({ scene, doc, half: doc.half_m, tourist: scene === "hn" })).get(scene);
+  while (!(sim.advance(t) && [null, t].includes(sim.at()))) await sleep(50);
   return sim.agents.map((a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y, alpha: a.alpha }));
 }
 
@@ -48,8 +47,7 @@ export async function map2d({ scene, t, rpx = 420 }) {
   const sc = S.scenes.get(scene), b = sc.box;
   cam.stop?.(); cam.scale = rpx / A.w.grid.R; cam.x = (b[0] + b[2]) / 2; cam.y = (b[1] + b[3]) / 2; cam.clamp?.(); A.requestDraw();
   const t0 = performance.now();
-  // (the reply for t itself: a jump of hours makes the worker run the new window from its start, seconds on a slow CI
-  // runner, and until then the handle holds the last reply, for the time before)
+  // (the reply for t itself: until then the handle holds the last one, for the time before)
   while (performance.now() - t0 < 120000 && !(sc.state === 2 && sc.art && sc.sim?.advance(t, 50) && [null, t].includes(sc.sim.at?.() ?? null))) { A.requestDraw(); await sleep(100); }
   await sleep(300); // (every reply since asks for t)
   if (!sc.sim) return { error: `no sim for ${scene}`, state: sc.state };
@@ -100,14 +98,9 @@ export async function map2d({ scene, t, rpx = 420 }) {
 }
 
 export async function game3d({ t, settle = 400 }) {
-  const G = globalThis.__game, live = G.live, sim = live.sim, adv = sim?.advance;
-  // the role-play's sim brakes for the player and the zebra crossers (core/sim.js: obstacles, stated: the state then
-  // differs from the map's until the next window), and a catch-up from the window's start carries that through queues and
-  // spawns well past 60 m of the player (hcm and can-tho, on a 4x-throttled SwiftShader run: up to 134 m, one kind). The
-  // check is about the rest, the same scene + time ⇒ the same agents, so the steps it measures go without obstacles
-  if (sim) sim.advance = (tt, b) => adv(tt, b, []);
+  const G = globalThis.__game, live = G.live;
   window.dispatchEvent(new Event("blur")); // (no 3D SwiftShader draws competing with the worker sim step)
-  try { return await game3dAt(G, live, t, settle); } finally { window.dispatchEvent(new Event("focus")); if (sim) sim.advance = adv; }
+  try { return await game3dAt(G, live, t, settle); } finally { window.dispatchEvent(new Event("focus")); }
 }
 async function game3dAt(G, live, t, settle) {
   Date.now = () => t * 1000;
@@ -118,8 +111,7 @@ async function game3dAt(G, live, t, settle) {
   if (!live.sim) return { error: "no sim" };
   const R = await ref(G.cityId, t), px = G.px, py = G.py, DRAW_R = G.phone ? 260 : 450;
   const V = live.sim.agents.map((a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y }));
-  // the player is an obstacle the map never has (core/sim.js: near the player the state may differ until the next
-  // window): a different place within 60 m of the player is counted apart
+  // (a different place within 60 m of the player is counted apart)
   const near = (a) => Math.hypot(a.x - px, a.y - py) < 60;
   const drawn = V.filter((a) => Math.abs(a.x - px) < DRAW_R && Math.abs(a.y - py) < DRAW_R);
   return { all: compare(V, R, 0.05, near), drawn: compare(drawn, R, 0.05, near), player: [Math.round(px), Math.round(py)] };

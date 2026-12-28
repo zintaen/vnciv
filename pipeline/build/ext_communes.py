@@ -27,6 +27,7 @@ from ..geo import UNIT, ring_contains
 from ..store import load_web, write_web
 from . import communestats, communestats2
 from .common import World
+from .ext_commune_seats import RULE as SEAT_RULE, seat
 from .world import LAT1, LON0, RES
 
 KINDS = ["Xã", "Phường", "Đặc khu"]  # index stored per commune (k)
@@ -74,7 +75,7 @@ RULES = {
     "label": "Centroid of the commune's largest part; if that falls outside it, the middle of the widest span "
              "through the part at the centroid's latitude. If that point lies outside the map's frame (the map less "
              "its margin), the label goes to the same point of the largest part whose point is inside the frame "
-             "(only Đặc khu Trường Sa, whose largest reef outline lies beyond the map's southern edge).",
+             "(only Đặc khu Trường Sa, whose largest reef outline lies beyond the map's southern edge). " + SEAT_RULE,
 }
 
 
@@ -455,11 +456,12 @@ def build():
                       "osm_hospitals": "hospitals mapped in OpenStreetMap within the outline"}}
     print(f"    stats: {stats['count']}")
 
+    print(f"    {seat(communes, enc, Q)} labels moved to the settlement")
     total = len(communes)
     write_web("communes.json", {
         "version": 1, "year": 2025, "as_of": NSO_DATE,
         "sources": ["vn_wards_gis", "nso_dvhc", "nq_wards_2026", "vtc_communes_2025", "hdx_cod_ab_vnm",
-                    "sapnhap_bando_official", "worldpop", "bdttg_dtts_2026", "osm_poi"],
+                    "sapnhap_bando_official", "worldpop", "bdttg_dtts_2026", "osm_poi", "h3_ms_buildings"],
         "vintage": f"Units of 1 July 2025 with the types of the NSO register of {NSO_DATE} (after Resolutions "
                    "237/NQ-UBTVQH16 and 388/NQ-UBTVQH16)",
         "rules": RULES, "kinds": KINDS, "q": Q, "unit_km": 1 / UNIT,

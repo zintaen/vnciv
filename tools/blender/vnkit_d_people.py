@@ -113,8 +113,7 @@ def walker_student_aodai(A):
     t, hm, h, anc = pe_person(A, top="#f8f6f0", bottom="#f8f6f0", t_top=0, t_bot=0, hair="long", arms=((-0.8, -0.35), (0, 0)),
                               gender=0.0, age=0.35, height=1.77, hat="nonla", target_tris=360)
     y = anc["y"]
-    for z, w in ((0.115, 0.23), (-0.115, 0.25)):
-        A.add(box(w, y["waist"] - y["ankle"] - 0.12, 0.02), "#f8f6f0", M(0, (y["waist"] + y["ankle"] + 0.12) * 0.5, z, 0.05 if z > 0 else -0.05))
+    dress_panels(A, y, "#f8f6f0")  # noqa: F821
     A.add(box(0.20, 0.045, 0.25), W, h[0] @ M(-0.08, 0.04, 0.10, 0, 0, -0.3), tint=1)
 
 
@@ -284,8 +283,7 @@ def walker_school_ao_trang(A):
     t, hm, h, anc = pe_person(A, top="#f8f6f0", bottom="#f8f6f0", t_top=0, t_bot=0, hair="long", arms=((0, 0), (-0.3, 0.08)),
                               gender=0.0, age=0.35, height=1.57, feet="#2a2622", target_tris=380)
     y = anc["y"]
-    for z, w in ((0.11, 0.22), (-0.11, 0.24)):
-        A.add(box(w, y["waist"] - y["ankle"] - 0.1, 0.02), "#f8f6f0", M(0, (y["waist"] + y["ankle"] + 0.1) * 0.5, z, 0.05 if z > 0 else -0.05))
+    dress_panels(A, y, "#f8f6f0", hem=0.10)  # noqa: F821
     A.add(box(0.08, 0.26, 0.30), W, M(-0.22, y["waist"] - 0.06, 0.02), tint=1, bev=0.02)
     A.add(box(0.025, 0.38, 0.015), "#3a3430", t @ M(0.02, 0.0, 0.11, 0, 0, 0.7))
 

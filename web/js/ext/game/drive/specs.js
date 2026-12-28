@@ -253,7 +253,7 @@ export function createDriveState(kind = "scooter", { x = 0, y = 0, h = 0, stamin
     gear: 1, rpm: 0.15,
     pedalPhase: 0, rowPhase: 0, cadence: 0, standPedal: false, coasting: false, exhausted: false,
     stamina: clamp(stamina, 0, 100), pedalBurst: 0,
-    bob: 0, roll: 0, wake: 0, steerBias: 0, speedScale: 1, stalledUntil: 0,
+    bob: 0, roll: 0, wake: 0, speedScale: 1, stalledUntil: 0,
     modelSpec: modelSpec || null,
     _syncV: 0, _syncMh: h,
   };
@@ -278,9 +278,12 @@ export function syncDriveVelocity(st) {
 export function resolveWallImpact(st, hitFn, r, dt, { restitution = 0.25, scrub = 0.20, isWater = false } = {}) {
   syncDriveVelocity(st);
   const vx0 = st.vx, vy0 = st.vy;
+  const blocked = isWater ? (x, y) => !hitFn(x, y) : (x, y) => !!hitFn(x, y, r);
+  // (fast: in steps no longer than its own radius, so nothing thin is jumped over; what is met ends the way there)
+  const sub = Math.min(24, Math.ceil((Math.hypot(vx0, vy0) * dt) / Math.max(0.2, r)));
+  if (sub > 1) { dt /= sub; for (let i = 1; i < sub && !blocked(st.x + vx0 * dt, st.y + vy0 * dt); i++) { st.x += vx0 * dt; st.y += vy0 * dt; } }
   const nxPos = st.x + vx0 * dt;
   const nyPos = st.y + vy0 * dt;
-  const blocked = isWater ? (x, y) => !hitFn(x, y) : (x, y) => !!hitFn(x, y, r);
   if (!blocked(nxPos, nyPos)) {
     st.x = nxPos;
     st.y = nyPos;
@@ -345,7 +348,7 @@ export function resolveWallImpact(st, hitFn, r, dt, { restitution = 0.25, scrub 
  * Step 2D vehicle velocity vector, yaw inertia, lateral grip/drift, and rolling drag for one step.
  * Shared by both `stepDriveDynamics` and `stepVehicle`.
  */
-export function integrateVelocityAndYaw(st, K, { steerCmd = 0, handbrake = false, waterSteerBoost = false, accelDelta = 0, noThrottleCoast = false, cap = Infinity, slope = 0, dt = 0.016 } = {}) {
+export function integrateVelocityAndYaw(st, K, { steerCmd = 0, handbrake = false, waterSteerBoost = false, accelDelta = 0, noThrottleCoast = false, cap = Infinity, slope = 0, grip = 1, dt = 0.016 } = {}) {
   syncDriveVelocity(st);
   const ch0 = Math.cos(st.h), sh0 = Math.sin(st.h);
   let vFwd = st.vx * ch0 + st.vy * sh0;
@@ -356,8 +359,9 @@ export function integrateVelocityAndYaw(st, K, { steerCmd = 0, handbrake = false
     const rollDrag = K.watercraft
       ? K.drag * 1.45
       : clamp((K.drag || 0.4) * (0.38 - Math.min(0.14, Math.log10(Math.max(100, K.mass || 200)) * 0.03)), 0.10, 0.28);
+    const held = K.watercraft ? 0 : (vFwd < 0 && K.group !== "bike" ? 1.5 : 0) + (1 - Math.min(1, grip)) * 1.5; // (thrown back against its gears; rolling on burst tyres)
     const aeroDrag = (K.watercraft ? 0.005 : 0.52 / Math.max(85, K.mass || 200)) * vFwd * vFwd;
-    vFwd -= Math.sign(vFwd) * Math.min(Math.abs(vFwd), (rollDrag + aeroDrag) * dt);
+    vFwd -= Math.sign(vFwd) * Math.min(Math.abs(vFwd), (rollDrag + held + aeroDrag) * dt);
   }
   if (vFwd > cap && slope >= -0.02) {
     vFwd = Math.max(cap, vFwd - K.brake * 0.45 * dt);
@@ -385,7 +389,7 @@ export function integrateVelocityAndYaw(st, K, { steerCmd = 0, handbrake = false
 
   const speedGripScale = 1 / (1 + Math.abs(vFwdRot) * 0.018);
   const massGripScale = clamp(Math.pow(200 / Math.max(85, K.mass || 200), 0.14), 0.65, 1.15);
-  const latGrip = K.grip * speedGripScale * massGripScale * (handbrake ? 0.20 : 1);
+  const latGrip = K.grip * grip * speedGripScale * massGripScale * (handbrake ? 0.20 : 1);
   vLat = vLatRot * Math.exp(-latGrip * dt);
   const totalSpd = Math.hypot(vFwdRot, vLatRot);
   const slipFrac = totalSpd > 0.3 ? Math.abs(vLatRot) / totalSpd : 0;
@@ -402,6 +406,7 @@ export function integrateVelocityAndYaw(st, K, { steerCmd = 0, handbrake = false
   return { yaw: st.yawRate, latAccel: Math.abs(vFwd * st.yawRate) + Math.abs(vLat * latGrip * 0.35) };
 }
 
+const SOUND = { steer: 0, wobble: 0, cap: Infinity, power: 1, grip: 1, brake: 1 };
 /** Effective gear index (1..4) and torque multiplier for geared bikes (underbone). */
 function gearCurve(spec, v) {
   const av = Math.abs(v);
@@ -418,7 +423,7 @@ function gearCurve(spec, v) {
 
 /**
  * Advance vehicle dynamics by dt (seconds).
- * input: { throttle, brake, steer, handbrake, boost, pedalTap, slope, offroad, speedScale }
+ * input: { throttle, brake, steer, handbrake, boost, pedalTap, slope, offroad, speedScale, hurt (blow.js handling) }
  * env: { hit(x,y,r), water(x,y), now }
  * Returns events: [{ type: "wheel_lift"|"bump"|"stall"|"gear_shift", ... }]
  */
@@ -442,7 +447,8 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
 
   const terrainMult = K.watercraft || K.free || !input.offroad ? 1 : 0.45;
   const baseCap = K.pace && !boost ? Math.min(K.vmax, K.pace) : K.vmax;
-  let cap = baseCap * terrainMult * scale;
+  const hurt = input.hurt || SOUND; // (blow.js handling: what its broken parts leave)
+  let cap = hurt.power > 0 ? Math.min(baseCap * terrainMult * scale * hurt.power, hurt.cap) : 0;
 
   // Human-powered fatigue and recovery (bicycle, xichlo, xuong)
   if (isHumanPowered(st.kind)) {
@@ -514,13 +520,14 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
 
   // Braking & reversing
   if (brk > 0) {
-    if (vCur > 0.3) accelDelta -= Math.min(vCur, K.brake * brk * dt);
-    else accelDelta += Math.max(-K.rev - vCur, -K.accel * 0.65 * brk * dt);
+    if (vCur > 0.3) accelDelta -= Math.min(vCur, K.brake * hurt.brake * brk * dt);
+    else if (cap > 0) accelDelta += Math.max(-K.rev - vCur, -K.accel * 0.65 * brk * dt);
   }
   if (thr > 0 && vCur < -0.2) accelDelta += Math.min(-vCur, K.brake * thr * dt);
 
   const { yaw, latAccel } = integrateVelocityAndYaw(st, K, {
-    steerCmd: (input.steer || 0) + (st.steerBias || 0),
+    steerCmd: (input.steer || 0) + hurt.steer + hurt.wobble * Math.min(1.5, Math.abs(vCur) / 10) * Math.sin(st.spin),
+    grip: hurt.grip,
     handbrake: !!input.handbrake,
     waterSteerBoost: K.watercraft && (thr > 0 || brk > 0),
     accelDelta,

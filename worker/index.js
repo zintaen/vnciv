@@ -11,6 +11,9 @@
 //   GET|PUT|DELETE /api/save           the end-to-end encrypted cloud save (signed in): worker/save.js
 //   POST /api/perf (one beacon of coarse performance buckets), GET /api/perf (owner, PERF_KEY)   worker/perf.js
 //   scheduled (cron, wrangler.jsonc triggers)   auth.js purge: expired sessions / reset codes, spent rate windows; chat.js mailReportCount: the day's chat report count to the owner
+// Playing together is off until the legal side is clear (the one switch: web/js/ext/game/online.js): every route answers a
+// plain 503 (the page then plays alone) but /api/perf, /api/ask (its own switch) and what deleting an old account needs (sign in, sign out, delete); the purge goes on, the
+// report mail does not.
 // Every /api request needs an allowed Origin (the site itself, atlasvn.online, www) except the public count.
 import { Room, Counter, isRoom, originOk, roomKey, capOf, MAX_SHARDS, PID_HEADER } from "./presence.js";
 import { Party, cleanCode, newCode } from "./party.js";
@@ -20,6 +23,7 @@ import { handleGame } from "./progress.js";
 import { handlePerf } from "./perf.js";
 import { handleSave } from "./save.js";
 import { mailReportCount } from "./chat.js";
+import { onlineIn } from "../web/js/ext/game/online.js";
 
 export { Room, Counter, Party };
 
@@ -29,11 +33,12 @@ const withSec = (res) => { const r = new Response(res.body, res); for (const [k,
 export default {
   async scheduled(_ev, env, ctx) {
     ctx.waitUntil(purge(env).catch((err) => console.error("purge failed", err?.name || "error")));
-    ctx.waitUntil(mailReportCount(env, Date.now()).catch((err) => console.error("report mail failed", err?.name || "error")));
+    if (onlineIn(env)) ctx.waitUntil(mailReportCount(env, Date.now()).catch((err) => console.error("report mail failed", err?.name || "error")));
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
+    if (!onlineIn(env) && !/^\/api\/(perf|ask|auth\/(login|logout|delete))$/.test(url.pathname)) return new Response("off", { status: 503, headers: SEC });
     try {
       if (url.pathname === "/api/presence/count") {
         if (req.method !== "GET" || !env.COUNTER) return new Response(null, { status: env.COUNTER ? 405 : 404 });

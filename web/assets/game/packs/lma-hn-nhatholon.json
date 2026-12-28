@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-nhatholon.glb.gz",
-  "bytes": 723648,
-  "glb_bytes": 3071444,
+  "bytes": 472751,
+  "glb_bytes": 2292900,
   "assets": [
    "lma_nhatholon"
   ]
@@ -11,14 +11,14 @@
   "lma_nhatholon": {
    "pack": "lma-hn-nhatholon",
    "size": [
-    70.78,
+    70.79,
     32.9,
-    51.22
+    51.23
    ],
    "min": [
     -31.878,
     0.0,
-    -29.385
+    -29.402
    ],
    "foot": [
     [
@@ -110,7 +110,7 @@
      -8.7
     ]
    ],
-   "verts": 64575,
+   "verts": 64461,
    "tris": 37840,
    "tint": [],
    "note": "St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross",
@@ -252,38 +252,38 @@
    "pack": "lma-hn-nhatholon",
    "kind": "kit",
    "class": "landmark",
-   "radius": 43.14,
+   "radius": 43.149,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-nhatholon.glb.gz",
      "tris": 37840,
-     "verts": 64575,
-     "bytes": 723648,
+     "verts": 64461,
+     "bytes": 472751,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-nhatholon-l1.glb.gz",
      "tris": 18920,
-     "verts": 34925,
-     "bytes": 518088,
+     "verts": 34816,
+     "bytes": 311657,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-nhatholon-l2.glb.gz",
      "tris": 7568,
-     "verts": 14047,
-     "bytes": 203723,
+     "verts": 13892,
+     "bytes": 126345,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-nhatholon-l3.glb.gz",
      "tris": 1348,
-     "verts": 2464,
-     "bytes": 30985,
+     "verts": 2318,
+     "bytes": 20367,
      "screen": 0
     }
    ]

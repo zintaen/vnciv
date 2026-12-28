@@ -15,8 +15,8 @@ from playwright.sync_api import sync_playwright
 VIEWS = {  # name: (city, x, y, yaw, pitch, dist, hour)
     "hn-hangdao": ("hn", -140, 445, -0.4, 0.16, 7, 9.5),  # Hàng Đào looking north-north-west to Hàng Ngang
     "hn-hoguom": ("hn", 133, -77, -1.95, 0.14, 7, 9.5),  # Đinh Tiên Hoàng, the lake and Tháp Rùa to the west
-    "hcm-nguyenhue": ("hcm", 474, 326, -0.91, 0.16, 7, 9.5),  # Nguyễn Huệ walking street towards the City Hall
-    "hcm-ducba": ("hcm", 180, 690, -0.55, 0.16, 7, 9.5),  # Đồng Khởi towards Đức Bà and the post office
+    "hcm-nguyenhue": ("hcm", 474.6, 324.3, -0.91, 0.16, 7, 9.5),  # Nguyễn Huệ walking street towards the City Hall
+    "hcm-ducba": ("hcm", 180.2, 686.4, -0.55, 0.16, 7, 9.5),  # Đồng Khởi towards Đức Bà and the post office
     "mekong-road": ("vinh-long", -1078, -530, 1.96, 0.16, 7, 9.5),  # a two-lane road on Vĩnh Long's west edge
     "mekong-out": ("vinh-long", -1650, -400, -1.17, 0.16, 7, 9.5),  # past the scene's square: the country layer
 }

@@ -4,8 +4,9 @@
 import {
   AdditiveBlending, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group,
   Mesh, MeshBasicMaterial, MeshLambertMaterial, NormalBlending, RingGeometry, SphereGeometry, Sprite,
-  SpriteMaterial, SRGBColorSpace,
+  SpriteMaterial, SRGBColorSpace, Vector3,
 } from "../../../vendor/three/three.module.js";
+import { reducedMotion } from "../../../app/motion.js";
 
 const MAX_CHATTERS = 4;
 const CHATTER_MIN_GAP_M = 4.5;
@@ -24,6 +25,11 @@ const wrapLines = (ctx, text, maxW) => {
   if (lines.length > 2) lines.splice(1, lines.length, `${lines.slice(1).join(" ").slice(0, 32)}…`);
   return lines.length ? lines : ["!"];
 };
+
+const NEAR_PX = 20; // the largest a bubble's letters get, in a picture 720 high
+const NEAR_M = 6, FAST = 0.28; // nearer than this a bubble that goes faster than FAST (1: half the picture's height in a second) fades
+/** How much smaller a bubble d metres before the camera is drawn; focal: the projection's [5]. */
+export const nearScale = (d, focal) => Math.min(1, Math.max(0.01, (2 * d * NEAR_PX) / (14 * focal * 0.0062 * 720)));
 
 function makeChatterSprite(text) {
   const c = document.createElement("canvas");
@@ -66,7 +72,25 @@ function makeChatterSprite(text) {
   const spr = new Sprite(mat);
   spr.scale.set((w / dpr) * 0.0062, (h / dpr) * 0.0062, 1);
   spr.renderOrder = 10;
-  return { spr, tex, mat };
+  spr.center.y = 0; // (its tail stays where it is, over the head, whatever its size)
+  // Near the camera its letters grow no further than NEAR_PX, and it fades while it crosses the picture too fast to be read: dark letters
+  // on light, large and drifting by, turned a large part of the picture dark and light more than three times a second (WCAG 2.3.1,
+  // tools/regress/checks/299_safety.py)
+  const sx = spr.scale.x, sy = spr.scale.y, at = new Vector3(), was = new Vector3(); let t0 = 0, calm = 1, since = 1, shown = true, vis = 1;
+  spr.onBeforeRender = (_r, _s, cam) => {
+    const focal = cam.projectionMatrix.elements[5], now = performance.now(), dt = (now - t0) / 1000;
+    at.setFromMatrixPosition(spr.matrixWorld).applyMatrix4(cam.matrixWorldInverse); const d = -at.z, k = nearScale(d, focal);
+    at.applyMatrix4(cam.projectionMatrix); at.x *= focal / cam.projectionMatrix.elements[0]; at.z = 0;
+    if (dt > 0.004) {
+      calm = t0 && dt < 0.5 && d < NEAR_M && at.distanceTo(was) / dt > FAST ? 0 : calm + dt; since += dt; // (seconds since it last went fast; since it last changed)
+      if (since >= 1 && shown === calm < 1) { shown = !shown; since = 0; } // (one change a second at most: at just that speed it must not flicker itself)
+      vis = Math.min(1, Math.max(0, vis + (shown ? dt : -dt) * 6)); was.copy(at); t0 = now;
+    }
+    mat.opacity = spr.userData.op * vis;
+    spr.scale.set(sx * k, sy * k, 1); spr.updateMatrixWorld();
+  };
+  spr.userData.op = 1;
+  return { spr, tex, mat, foot: 2.05 - sy / 2 };
 }
 
 let _starTex = null;
@@ -165,7 +189,7 @@ export function createLivingFx3d(scene) {
   const vehicleTimers = new Map();
   const exhaustTimers = new Map();
   const flings = [];
-  const blasts = [];
+  const blasts = []; let flare = 0; // (s until another blast may flare up: five in a second flashed five times over half the picture; the next ones burst in smoke and dust)
   const particles = [];
 
   // Shared lightweight geometries & reusable procedural Sprite textures
@@ -242,10 +266,10 @@ export function createLivingFx3d(scene) {
       drop.tex.dispose();
       drop.mat.dispose();
     }
-    const { spr, tex, mat } = makeChatterSprite(text);
-    spr.position.set(x, y + 2.05, z);
+    const { spr, tex, mat, foot } = makeChatterSprite(text);
+    spr.position.set(x, y + foot, z);
     root.add(spr);
-    chatters.push({ actorId, spr, tex, mat, age: 0, ttl, x, y, z });
+    chatters.push({ actorId, spr, tex, mat, foot, age: 0, ttl, x, y, z });
   }
 
   function trackActor(actorId, x, y, z) {
@@ -363,7 +387,7 @@ export function createLivingFx3d(scene) {
     flings.push({ mesh, groundY: y + 0.04, vx, vy, vz, age: 0, maxAge: 2.5 });
   }
 
-  function updateVehicleFx(vid, x, y, z, stage, dt) {
+  function updateVehicleFx(vid, x, y, z, stage, dt, flames = 2) {
     if (!stage || stage <= 0 || stage >= 4) {
       vehicleTimers.delete(vid);
       return;
@@ -380,14 +404,14 @@ export function createLivingFx3d(scene) {
     const jz = (Math.random() - 0.5) * 0.45;
     if (stage === 1) {
       spawnParticle({ x: x + jx, y: y + 0.75, z: z + jz, vx: jx * 0.4, vy: 1.4, vz: jz * 0.4, color: 0xe6e8eb, maxAge: 1.15, s0: 0.35, s1: 1.65, op: 0.50 });
-    } else if (stage === 2) {
+    } else if (stage === 2 || !flames) {
       spawnParticle({ x: x + jx, y: y + 0.75, z: z + jz, vx: jx * 0.5, vy: 2.0, vz: jz * 0.5, color: 0x3b3f45, maxAge: 1.30, s0: 0.45, s1: 2.25, op: 0.72 });
       if (Math.random() < 0.38) {
         spawnParticle({ x: x + jx, y: y + 0.65, z: z + jz, vx: (Math.random() - 0.5) * 2.6, vy: 2.2, vz: (Math.random() - 0.5) * 2.6, color: 0xffa726, maxAge: 0.35, s0: 0.24, s1: 0.08, op: 0.92, fire: true });
       }
     } else if (stage === 3) {
-      const flameCol = Math.random() < 0.55 ? 0xff6d00 : 0xffd54f;
-      spawnParticle({ x: x + jx, y: y + 0.8, z: z + jz, vx: jx * 0.8, vy: 2.9, vz: jz * 0.8, color: flameCol, maxAge: 0.52, s0: 0.65, s1: 1.35, op: 0.92, fire: true });
+      const flameCol = Math.random() < 0.55 ? 0xff6d00 : 0xffd54f, k = flames > 1 ? 1.35 : 0.6; // (they grow: damage.js flamesOf)
+      spawnParticle({ x: x + jx, y: y + 0.8, z: z + jz, vx: jx * 0.8, vy: 2.9, vz: jz * 0.8, color: flameCol, maxAge: 0.52, s0: 0.65 * k, s1: 1.35 * k, op: 0.92, fire: true });
       spawnParticle({ x: x + jx, y: y + 1.25, z: z + jz, vx: jx * 0.5, vy: 2.5, vz: jz * 0.5, color: 0x262626, maxAge: 1.35, s0: 0.62, s1: 2.55, op: 0.70 });
     }
   }
@@ -421,6 +445,7 @@ export function createLivingFx3d(scene) {
   }
 
   function spawnExplosion(x, y, z) {
+    const dull = flare > 0; if (!dull) flare = 0.8;
     if (blasts.length >= MAX_BLASTS) {
       const old = blasts.shift();
       root.remove(old.ball, old.ring);
@@ -435,13 +460,13 @@ export function createLivingFx3d(scene) {
     ring.position.set(x, y + 0.12, z);
     ball.scale.setScalar(1.2);
     ring.scale.setScalar(0.8);
-    root.add(ball, ring);
+    ball.visible = ring.visible = !dull; root.add(ball, ring);
     blasts.push({ ball, ring, ballMat, ringMat, age: 0, maxAge: 0.72 });
 
     for (let i = 0; i < 16; i++) {
       const a = (i * Math.PI * 2) / 16 + Math.random() * 0.25;
       const sp = 2.8 + Math.random() * 4.2;
-      const isFire = i % 2 === 0;
+      const isFire = i % 2 === 0; if (dull && isFire) continue;
       spawnParticle({
         x, y: y + 0.75, z,
         vx: Math.cos(a) * sp, vy: (isFire ? 2.8 : 3.6) + Math.random() * 3.5, vz: Math.sin(a) * sp,
@@ -472,6 +497,7 @@ export function createLivingFx3d(scene) {
   }
 
   function update(dt = 0.016, now = performance.now()) {
+    flare -= dt;
     // Chatter float & fade
     for (let i = chatters.length - 1; i >= 0; i--) {
       const c = chatters[i];
@@ -483,8 +509,8 @@ export function createLivingFx3d(scene) {
         chatters.splice(i, 1);
       } else {
         const left = c.ttl - c.age;
-        c.mat.opacity = left < 0.4 ? Math.max(0, left / 0.4) : 1;
-        c.spr.position.set(c.x, c.y + 2.05 + Math.sin(c.age * 3) * 0.04, c.z);
+        c.spr.userData.op = left < 0.4 ? Math.max(0, left / 0.4) : 1;
+        c.spr.position.set(c.x, c.y + c.foot + Math.sin(c.age * 3) * 0.04, c.z);
       }
     }
 
@@ -494,7 +520,8 @@ export function createLivingFx3d(scene) {
     }
 
     // Police alternating strobe
-    const flash = Math.floor(now / 180) % 2 === 0;
+    // (2.8 a second, under the three of WCAG 2.3.1; half that where effects are off)
+    const flash = Math.floor(now / (reducedMotion.matches ? 360 : 180)) % 2 === 0;
     for (const g of beaconsByActor.values()) {
       if (g.children[0]) g.children[0].visible = flash;
       if (g.children[1]) g.children[1].visible = !flash;

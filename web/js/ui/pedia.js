@@ -7,6 +7,8 @@ import { icon, glyph } from "./icon.js";
 import { formatLensValue } from "./lenses.js";
 import { fmtYear, yearNum } from "./infoPanel.js";
 import { t } from "../i18n.js";
+import { AGE_CLASS, ageText, healthText } from "../ext/game/age.js";
+import { ONLINE } from "../ext/game/online.js";
 import { cyberskillUrl, REPO_URL, GITHUB_SVG } from "../app/brand.js";
 
 const COVER_ICON = { forest_deciduous: "l-forest", forest_evergreen: "l-forest", forest_mixed: "l-forest", cropland: "l-farmland", pasture: "l-farmland", urban: "l-developed" };
@@ -28,6 +30,9 @@ export function pediaPages(data) {
   const YIELD_FIELD = { food: "paddy", production: "employed", gold: "gdp", science: "students", culture: "tourism" };
   const h2 = (ic, fb, text) => `<h2>${icon(ic, fb, { size: 24 })}<span>${esc(text)}</span></h2>`;
 
+  // (an account made while playing together was on: nothing of it is loaded or asked before the press)
+  document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-old-account]"); if (b) import("../ext/game/oldaccount.js").then((m) => m.open(b)).catch((x) => console.warn("old account", x)); });
+
   // Page keys stay English (pedia.open("Yields")); titles and text go through t().
   const pages = {
     "About this map": () => {
@@ -47,9 +52,15 @@ export function pediaPages(data) {
       <h4>${t("Controls")}</h4>
       <p>${t("Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click a city or a province to open it · / or ⌘K to search places, communes and provinces · L to cycle lenses · <i>Layers</i> for roads, rail, communes and more · R to show or hide power plants · ? for all shortcuts · Esc to close.")}</p>
       <p>${t("The address bar always holds a link to what you're looking at (lens, selection and view); use <i>Share</i> to copy it or to download a picture.")}</p>
+      <h4>${esc(t("Role-play (game)"))}</h4>
+      <p><b>${AGE_CLASS}</b> ${esc(ageText())}. ${esc(healthText())}. ${esc(t("Many of its vehicles and animals, and the people's faces, were made with the help of AI models."))} <a href="${REPO_URL}/blob/main/THIRD_PARTY_NOTICES.md#models-made-with-the-help-of-ai-models" target="_blank" rel="noopener">${esc(t("Which ones"))}</a></p>
       <h4>${esc(t("Privacy"))}</h4>
-      <p>${esc(t("The atlas sets no cookies and keeps no ID in your browser. To find and fix problems it sends anonymous error reports, and it counts a few actions (page views, themes, layers, stories, searches by the kind of result, never what you typed) with no identifier, IP address or user agent. Once per visit it also sends coarse performance classes (device memory and processor class, screen size class, frame rate, number of slow tasks, memory use, role-play loading time), which are only added to daily counts, with no identifier, IP address or user agent. Nothing is sent when your browser has Do Not Track or Global Privacy Control on. The records hold nothing that identifies you and are kept to see how the atlas is used over time."))}</p>
+      <p>${esc(t("The atlas sets no cookies and keeps no ID in your browser. To find and fix problems it sends anonymous error reports, and it counts a few actions (page views, themes, layers, stories, searches by the kind of result, never what you typed) with no identifier, IP address or user agent. Nothing is sent when your browser has Do Not Track or Global Privacy Control on. The records hold nothing that identifies you and are kept to see how the atlas is used over time."))}${ONLINE ? ` ${esc(t("Once per visit it also sends coarse performance classes (device memory and processor class, screen size class, frame rate, number of slow tasks, memory use, role-play loading time), which are only added to daily counts, with no identifier, IP address or user agent."))}` : ""}</p>
+      <p>${esc(t("The contact form keeps your name, email, message, language, the page you wrote from, your browser's type and version and a one-way hash of your IP address, and mails the message to CyberSkill through Resend; all of it only to answer you and to stop abuse. It is kept for 12 months; the copy in our mailbox, until you ask us to delete it."))}</p>
+      <p>${esc(t("The atlas's files, counts and photos come from and go to services of companies abroad (Cloudflare, Supabase, Wikimedia), which see your IP address, as every website does."))}</p>
       <p>${esc(t("Your notebook (⋯ › My notebook: your places, own photos, postcards, plans and dishes) stays in this browser and is never sent; the position of your own photos is read on your device. It has its own Export, Import and Delete all."))}</p>
+      <p>${esc(t("CyberSkill is responsible for this data. Under Vietnam's Law on Personal Data Protection (91/2025/QH15) you may ask what we hold about you, have it corrected, copied or deleted, withdraw your consent, object to its use, and complain or sue. Write to us through the contact form."))} <a href="${REPO_URL}/blob/main/PRIVACY.md" target="_blank" rel="noopener">${esc(t("Everything in detail"))}</a></p>
+      <p><button type="button" class="btn" data-old-account>${esc(t("Delete an old account"))}</button></p>
       <h4>${esc(t("Who made this map"))}</h4>
       <p class="pd-maker"><img src="img/brand/cyberskill-logo-primary.svg" width="44" height="44" alt="CyberSkill">${esc(t("This atlas is made by CyberSkill, a software studio in Ho Chi Minh City founded in 2020. It builds web apps, mobile apps and internal systems, and offers AI services."))}</p>
       <p><a href="${esc(cyberskillUrl("almanac"))}" target="_blank" rel="noopener">cyberskill.world</a> ·

@@ -1,14 +1,13 @@
-// Numbered Vietnamese urban street trees: weathered whitewashed lime collars ("quét vôi trắng gốc cây",
-// ~0.02..0.90 m above ground) and stamped numeric ID plates (`001`..`256`) at ~1.45 m facing the street/sidewalk.
-// Uses two GPU InstancedMeshes (collars + plaques with CanvasTexture 16x16 grid atlas via sgR/aFace) throttled
-// to trees within ~72 m of the player (independent of camera yaw so camera rotation never pops trees).
+// Vietnamese urban street trees: which of them have the foot of the trunk whitewashed ("quét vôi trắng gốc cây": paint in
+// the tree's own bark, assets.js windPatch LIME, flagged per tree in tile.lime) and their stamped numeric ID plates
+// (`001`..`256`) at ~1.45 m facing the street/sidewalk: one GPU InstancedMesh (CanvasTexture 16x16 grid atlas via
+// sgR/aFace) throttled to trees within ~72 m of the player (independent of camera yaw so rotation never pops them).
 import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   Color,
   DataTexture,
-  DoubleSide,
   DynamicDrawUsage,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -19,7 +18,8 @@ import {
   SRGBColorSpace,
   Vector3,
 } from "../../../vendor/three/three.module.js";
-import { getAsset, windPatch, WIND } from "../assets.js";
+import { getAsset, shapeName, windPatch, WIND } from "../assets.js";
+import { stemAt, treeForm } from "./treeform.js";
 import { holed } from "./materials.js";
 import { preserveGm } from "../detail/mask.js";
 import { free } from "../../../core/util.js";
@@ -29,31 +29,34 @@ export const TREE_NUM_CAP = 320;
 const ATLAS_COLS = 16, ATLAS_ROWS = 16, ATLAS_COUNT = ATLAS_COLS * ATLAS_ROWS;
 const CELL_M = 32;
 
-// [collarBaseR, collarTopR, tagTrunkR] in metres at scale 1 (measured against KHR_mesh_quantization GLB slices & 20-gon chord clearance)
+// the trunk's radius (m at scale 1) where the plate hangs
 const KIT_TRUNK = {
-  tree_bang: [0.54, 0.35, 0.34],
-  tree_sao: [0.62, 0.40, 0.39],
-  tree_dau: [1.59, 1.02, 0.68],
-  tree_phuong: [0.61, 0.39, 0.37],
-  tree_sau: [0.71, 0.45, 0.44],
-  tree_me: [1.12, 0.71, 0.73],
-  tree_bang_lang: [0.57, 0.37, 0.36],
-  tree_ban: [0.53, 0.34, 0.32],
-  tree_dipterocarp: [0.74, 0.47, 0.49],
-  tree_gao: [2.50, 1.58, 1.19],
-  tree_su: [0.44, 0.28, 0.25],
-  tree_keo: [0.30, 0.19, 0.20],
-  tree_bach_dan: [0.56, 0.36, 0.36],
-  tree_thong: [0.92, 0.59, 0.57],
-  tree_tram: [0.30, 0.19, 0.20],
-  palm_coconut: [0.41, 0.26, 0.27],
-  palm_royal: [0.55, 0.35, 0.36],
-  palm_areca: [0.16, 0.10, 0.11],
+  tree_bang: 0.22, tree_bang_s2: 0.33, tree_bang_s3: 0.11,
+  tree_sao: 0.32, tree_sao_s2: 0.43, tree_sao_s3: 0.22,
+  tree_dau: 0.41,
+  tree_dau_s2: 0.48,
+  tree_dau_s3: 0.30,
+  tree_phuong: 0.25, tree_phuong_s2: 0.30, tree_phuong_s3: 0.16,
+  tree_sau: 0.29, tree_sau_s2: 0.41, tree_sau_s3: 0.19,
+  tree_me: 0.15, tree_me_s2: 0.25, tree_me_s3: 0.10,
+  tree_bang_lang: 0.17, tree_bang_lang_s2: 0.23, tree_bang_lang_s3: 0.10,
+  tree_ban: 0.32,
+  tree_evergreen_tall: 0.91,
+  tree_dipterocarp: 0.22, tree_dipterocarp_s2: 0.30, tree_dipterocarp_s3: 0.13,
+  tree_gao: 1.19,
+  tree_su: 0.19,
+  tree_keo: 0.20,
+  tree_bach_dan: 0.36,
+  tree_thong: 0.24, tree_thong_s2: 0.32, tree_thong_s3: 0.15,
+  tree_tram: 0.15, tree_tram_s2: 0.21, tree_tram_s3: 0.10,
+  palm_coconut: 0.18, palm_coconut_s2: 0.18, palm_coconut_s3: 0.18,
+  palm_royal: 0.36,
+  palm_areca: 0.07, palm_areca_s2: 0.07, palm_areca_s3: 0.07,
 };
 const PROC_TRUNK = [
-  [0.28, 0.23, 0.21], // k=0 bàng
-  [0.32, 0.28, 0.26], // k=1 sao
-  [0.30, 0.25, 0.23], // k=2 round/dầu
+  0.21, // k=0 bàng
+  0.26, // k=1 sao
+  0.23, // k=2 round/dầu
 ];
 
 /** Deterministic 0..255 tree tag index from scene coordinates (x, y). */
@@ -65,8 +68,8 @@ export function treePlateId(x, y) {
   return (h >>> 0) % ATLAS_COUNT;
 }
 
-/** Resolve collar & tag trunk radii for a tree record based on whether its kit asset is loaded. */
-export function trunkMetrics(model, k = 0, kitReady = false) {
+/** The trunk's radius at the plate, by whether the tree's kit asset is loaded. */
+export function trunkRadius(model, k = 0, kitReady = false) {
   if (kitReady && model && KIT_TRUNK[model]) return KIT_TRUNK[model];
   if (kitReady && !model) {
     const def = k === 1 ? "tree_sao" : k === 2 ? "tree_dau" : "tree_bang";
@@ -75,12 +78,11 @@ export function trunkMetrics(model, k = 0, kitReady = false) {
   return PROC_TRUNK[k % 3] || PROC_TRUNK[0];
 }
 
-/** Extract street-side tree positions from flora `treeTiles` (`k === 0` or road-adjacent via `w.sp.road`). */
+/** Street-side trees of flora `treeTiles` (`k === 0` or road-adjacent via `w.sp.road`), each marked in its tile's `lime`. */
 export function extractStreetTrees(w, treeTiles) {
   const out = [];
   const road = w?.sp?.road;
   const hasRoads = !!(road && (road.segs?.length ?? 1) > 0);
-  const surf = w?.surface;
   for (let tIdx = 0; tIdx < (treeTiles?.length || 0); tIdx++) {
     const tt = treeTiles[tIdx];
     const far = tt?.far;
@@ -109,15 +111,12 @@ export function extractStreetTrees(w, treeTiles) {
         }
       }
       if (!roadAdj && k !== 0) continue;
-      // Keep collar anchored on ground/sidewalk height without floating
-      const gSurf = surf ? surf(x, y) : gTree;
-      const g = Number.isFinite(gSurf) && gSurf > gTree ? Math.min(gSurf - 0.02, gTree + 0.18) : gTree;
+      (tt.lime ||= new Uint8Array(far.count))[i] = 1;
       const idIdx = treePlateId(x, y);
       out.push({
         x,
         y,
         z: -y,
-        g,
         gTree,
         s,
         sy,
@@ -125,6 +124,7 @@ export function extractStreetTrees(w, treeTiles) {
         tile: tt,
         yawFace,
         idIdx,
+        turn: [X[o], X[o + 2], X[o + 8], X[o + 10]],
         leanR: !tt.model && k === 0 ? 0.05 : 0,
       });
     }
@@ -136,42 +136,6 @@ function makeFallbackTex() {
   const t = new DataTexture(new Uint8Array([240, 240, 234, 255]), 1, 1, RGBAFormat);
   t.needsUpdate = true;
   return t;
-}
-
-function makeLimeCollarTex() {
-  if (!globalThis.document?.createElement) return makeFallbackTex();
-  const c = document.createElement("canvas");
-  c.width = 128; c.height = 128;
-  const ctx = c?.getContext?.("2d");
-  if (!ctx || typeof ctx.createLinearGradient !== "function") return makeFallbackTex();
-  // Chalky Vietnamese whitewash ("vôi trắng") with weathered earth splash at base and hand-brushed upper rim
-  const grad = ctx.createLinearGradient(0, 0, 0, 128);
-  grad.addColorStop(0.0, "#f5f3ea");
-  grad.addColorStop(0.75, "#eceae0");
-  grad.addColorStop(0.92, "#cfc9b8");
-  grad.addColorStop(1.0, "#a9a18e");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 128);
-
-  // Subtle vertical bark texture & brush streaks
-  for (let i = 0; i < 64; i++) {
-    const x = (i * 2) % 128;
-    const h = Math.sin(i * 1.73) * 0.5 + 0.5;
-    ctx.fillStyle = h > 0.5 ? "rgba(255,255,252,0.18)" : "rgba(120,110,95,0.12)";
-    ctx.fillRect(x, 12, 2, 108);
-  }
-  // Organic hand-brushed alpha fade across top 16% (transparent above brush strokes -> alphaTest: 0.45)
-  ctx.globalCompositeOperation = "destination-out";
-  for (let x = 0; x < 128; x += 2) {
-    const wave = 8 + Math.sin(x * 0.24) * 4 + Math.cos(x * 0.57) * 3;
-    ctx.fillStyle = "rgba(0,0,0,1)";
-    ctx.fillRect(x, 0, 2, Math.max(2, wave));
-  }
-  ctx.globalCompositeOperation = "source-over";
-  const tex = new CanvasTexture(c);
-  tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
 }
 
 function makePlateAtlasTex() {
@@ -206,49 +170,6 @@ function makePlateAtlasTex() {
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
-}
-
-function makeCollarGeo() {
-  // 20-segment multi-ring flared sleeve spanning y = -0.04..0.88m (under the ground's line it draws in, so it does not break
-  // through a pavement's side face; concave root flare hugs GLB buttresses cleanly; zero z-fighting)
-  const seg = 20;
-  const rings = [
-    [-0.04, 0.95, 0.0],
-    [0.05, 1.38, 0.18],
-    [0.16, 1.32, 0.27],
-    [0.46, 1.10, 0.57],
-    [0.88, 1.00, 1.0],
-  ];
-  const pos = [], nrm = [], col = [], uvs = [], wind = [], idx = [];
-  for (let r = 0; r < rings.length; r++) {
-    const [y, rad, v] = rings[r];
-    for (let s = 0; s <= seg; s++) {
-      const a = (s / seg) * Math.PI * 2;
-      const cx = Math.cos(a), sz = Math.sin(a);
-      pos.push(cx * rad, y, sz * rad);
-      nrm.push(cx, 0.15, sz);
-      col.push(1, 1, 1);
-      uvs.push(s / seg, v);
-      wind.push(0, 0);
-    }
-  }
-  const stride = seg + 1;
-  for (let r = 0; r < rings.length - 1; r++) {
-    for (let s = 0; s < seg; s++) {
-      const a = r * stride + s, b = a + 1, c = a + stride, d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute("normal", new BufferAttribute(new Float32Array(nrm), 3));
-  g.setAttribute("color", new BufferAttribute(new Float32Array(col), 3));
-  g.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
-  g.setAttribute("wind", new BufferAttribute(new Float32Array(wind), 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  g.computeBoundingSphere();
-  return g;
 }
 
 function makePlaqueGeo() {
@@ -314,8 +235,8 @@ function makePlaqueMat(atlasTex) {
 }
 
 /**
- * Create GPU-instanced whitewashed base collars and numeric trunk ID plates for street-side trees.
- * @param {object} w - world context (`{ scene, ground, disposables, sp?, surface? }`)
+ * Mark the street-side trees (their whitewash) and create their GPU-instanced numeric trunk ID plates.
+ * @param {object} w - world context (`{ scene, disposables, sp? }`)
  * @param {Array<{ far: InstancedMesh, k: number, model?: string }>} treeTiles
  */
 export function createTreeNumbers(w, treeTiles) {
@@ -337,34 +258,6 @@ export function createTreeNumbers(w, treeTiles) {
   }
 
   const cap = Math.min(w.lodTier === "clean" ? 96 : TREE_NUM_CAP, entries.length);
-  const collarTex = makeLimeCollarTex();
-  const collarGeo = makeCollarGeo();
-  collarGeo.userData.own = true;
-  const collarMat0 = holed(new MeshLambertMaterial({
-    map: collarTex,
-    alphaTest: 0.45,
-    side: DoubleSide,
-    vertexColors: true,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -2,
-  }), "", true, { hole: true, lod: false });
-  const holeCompile = collarMat0.onBeforeCompile;
-  const holeKey = collarMat0.customProgramCacheKey;
-  collarMat0.onBeforeCompile = (s, r) => {
-    holeCompile?.call(collarMat0, s, r);
-    windPatch(s);
-  };
-  collarMat0.customProgramCacheKey = () => `${holeKey?.call(collarMat0) || "holed"}|tree_collar|wind`;
-  collarMat0.userData.gm = { ...collarMat0.userData.gm, wind: WIND };
-  const collarMat = preserveGm(collarMat0);
-  const collarMesh = new InstancedMesh(collarGeo, collarMat, cap);
-  collarMesh.name = "tree_lime_collars";
-  collarMesh.castShadow = false;
-  collarMesh.receiveShadow = true;
-  collarMesh.count = 0;
-  collarMesh.visible = false;
-
   const atlasTex = makePlateAtlasTex();
   const plaqueGeo = makePlaqueGeo();
   plaqueGeo.userData.own = true;
@@ -379,10 +272,9 @@ export function createTreeNumbers(w, treeTiles) {
   plaqueMesh.count = 0;
   plaqueMesh.visible = false;
 
-  w.scene?.add?.(collarMesh);
   w.scene?.add?.(plaqueMesh);
   if (Array.isArray(w.disposables)) {
-    w.disposables.push(collarTex, collarGeo, collarMat, collarMesh, atlasTex, plaqueGeo, plaqueMat, plaqueMesh);
+    w.disposables.push(atlasTex, plaqueGeo, plaqueMat, plaqueMesh);
   }
 
   const m4 = new Matrix4();
@@ -445,25 +337,14 @@ export function createTreeNumbers(w, treeTiles) {
       const e = entries[nearIdx[j][1]];
       const model = e.tile?.model || null;
       const kitLoaded = !!(e.tile?.has0 || (model ? getAsset(model) : getAsset(e.k === 1 ? "tree_sao" : e.k === 2 ? "tree_dau" : "tree_bang")));
-      const [, rTop, rTag] = trunkMetrics(model, e.k, kitLoaded);
-      const rCollar = rTop * e.s;
-      const hScale = Math.min(1.12, Math.max(0.84, e.sy));
-
-      // Whitewashed base collar (`g - 0.04 .. g + 0.88 m`)
-      const collarY = Math.abs(e.g - e.gTree) < 0.25 ? Math.min(e.g, e.gTree) : e.g;
-      m4.compose(
-        p3.set(e.x, collarY, e.z),
-        q4.setFromAxisAngle(UP, (e.idIdx % 16) * 0.39),
-        s3.set(rCollar, hScale, rCollar),
-      );
-      collarMesh.setMatrixAt(j, m4);
-
+      const own = kitLoaded && model ? shapeName(model, e.x, -e.y) : model, form = kitLoaded ? treeForm(e.x, -e.y) : null, tagY0 = 1.45 / (form?.tall ?? 1);
+      const rTag = trunkRadius(own, e.k, kitLoaded) * (form?.girth ?? 1), [ax, az] = form ? stemAt(form, tagY0) : [0, 0], [c0, c1, c2, c3] = e.turn; // (the plate on this copy's own stem: thicker, leaning)
       // Numeric ID plate at ~1.45 m facing the street/sidewalk, offset by `r + 0.02` (zero z-fighting)
       const rOff = rTag * e.s + 0.02 + (kitLoaded ? 0 : e.leanR);
       const nx = Math.sin(e.yawFace), nz = Math.cos(e.yawFace);
       const tagY = e.gTree + 1.45 * Math.min(1.08, Math.max(0.88, e.sy));
       m4.compose(
-        p3.set(e.x + nx * rOff, tagY, e.z + nz * rOff),
+        p3.set(e.x + c0 * ax + c2 * az + nx * rOff, tagY, e.z + c1 * ax + c3 * az + nz * rOff),
         q4.setFromAxisAngle(UP, e.yawFace),
         s3.set(1, 1, 1),
       );
@@ -477,11 +358,6 @@ export function createTreeNumbers(w, treeTiles) {
       sgArr[o4 + 3] = dv;
     }
 
-    collarMesh.count = n;
-    collarMesh.visible = n > 0;
-    collarMesh.instanceMatrix.needsUpdate = true;
-    if (n > 0) collarMesh.computeBoundingSphere();
-
     plaqueMesh.count = n;
     plaqueMesh.visible = n > 0;
     plaqueMesh.instanceMatrix.needsUpdate = true;
@@ -491,16 +367,11 @@ export function createTreeNumbers(w, treeTiles) {
   }
 
   function dispose() {
-    collarMesh.removeFromParent();
     plaqueMesh.removeFromParent();
-    free(sgR.array, collarMesh.instanceMatrix?.array, plaqueMesh.instanceMatrix?.array);
-    for (const g of [collarGeo, plaqueGeo]) {
-      free(g.index?.array);
-      for (const k in g.attributes) free(g.attributes[k].array);
-      g.dispose();
-    }
-    collarMat.dispose();
-    collarTex.dispose();
+    free(sgR.array, plaqueMesh.instanceMatrix?.array);
+    free(plaqueGeo.index?.array);
+    for (const k in plaqueGeo.attributes) free(plaqueGeo.attributes[k].array);
+    plaqueGeo.dispose();
     plaqueMat.dispose();
     atlasTex.dispose();
   }

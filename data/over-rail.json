@@ -1,0 +1,41 @@
+{
+ "what": "Buildings the world check finds on a railway where the rail belongs there (tools/validate_world.mjs counts them apart, with the reason). block: the middle square of the 3 x 3 the check looks at; x, y: metres from its middle (east, north). Every other building on rail counts against the cap. release_2: plain houses on a running line, not excused.",
+ "licence": "ODbL 1.0 (OpenStreetMap contributors)",
+ "rows": [
+  {"block": "1033/376", "x": 36.0, "y": 725.0, "why": "a pier of Long Bien bridge (OpenStreetMap: building=yes), under the railway's bridge"},
+  {"block": "1033/376", "x": 13.0, "y": 715.0, "why": "a pier of Long Bien bridge (OpenStreetMap: building=yes), under the railway's bridge"},
+  {"block": "1033/376", "x": -60.0, "y": 685.0, "why": "a pier of Long Bien bridge (OpenStreetMap: building=yes), under the railway's bridge"},
+  {"block": "1033/376", "x": -131.0, "y": 655.0, "why": "a pier of Long Bien bridge (OpenStreetMap: building=yes), under the railway's bridge"},
+  {"block": "1033/376", "x": -154.0, "y": 645.0, "why": "a pier of Long Bien bridge (OpenStreetMap: building=yes), under the railway's bridge"},
+  {"block": "1033/376", "x": 273.0, "y": 825.0, "why": "a pier of Long Bien bridge (OpenStreetMap: building=yes), under the railway's bridge"},
+  {"block": "1033/376", "x": 346.0, "y": 855.0, "why": "a pier of Long Bien bridge (OpenStreetMap: building=yes), under the railway's bridge"},
+  {"block": "1033/376", "x": 175.0, "y": 779.0, "why": "a pier of Long Bien bridge (OpenStreetMap: building=yes), under the railway's bridge"},
+  {"block": "1033/376", "x": 209.0, "y": 794.0, "why": "a pier of Long Bien bridge (OpenStreetMap: building=yes), under the railway's bridge"},
+  {"block": "1033/376", "x": 112.0, "y": 747.0, "why": "a pier of Long Bien bridge (OpenStreetMap: building=yes), under the railway's bridge"},
+  {"block": "1186/388", "x": 1161.0, "y": 565.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 1023.0, "y": 407.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 1031.0, "y": 404.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 1041.0, "y": 420.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 764.0, "y": 524.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 783.0, "y": 556.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 993.0, "y": 681.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 998.0, "y": 683.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 567.0, "y": 187.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 658.0, "y": 296.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 820.0, "y": 146.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 714.0, "y": 170.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 552.0, "y": 298.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 683.0, "y": 315.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 695.0, "y": 319.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1186/388", "x": 711.0, "y": 333.0, "why": "under an elevated monorail (OpenStreetMap: railway=monorail on a bridge, part of it covered)"},
+  {"block": "1384/1642", "x": 796.0, "y": 413.0, "why": "at Da Lat station's workshop (OpenStreetMap: railway=workshop): the track runs into the building"},
+  {"block": "1384/1642", "x": 803.0, "y": 419.0, "why": "at Da Lat station's workshop (OpenStreetMap: railway=workshop): the track runs into the building"},
+  {"block": "1384/1642", "x": 816.0, "y": 425.0, "why": "at Da Lat station's workshop (OpenStreetMap: railway=workshop): the track runs into the building"}
+ ],
+ "release_2": [
+  {"block": "1168/382", "x": 400.0, "y": -779.0, "depth_m": 0.5},
+  {"block": "1168/382", "x": 397.0, "y": -777.0, "depth_m": 0.44},
+  {"block": "1168/382", "x": 395.0, "y": -770.0, "depth_m": 0.36},
+  {"block": "1468/1435", "x": 790.0, "y": -369.0, "depth_m": 0.74}
+ ]
+}

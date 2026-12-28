@@ -12,8 +12,10 @@ import json
 import math
 import time
 
+from .. import osm_fixes
 from ..fetch import ROOT
-from .game_city import MANIFEST, PBF, R_M, ROAD_CLS, boxes_of, box_index, GRID
+from ..geo import scene_scale
+from .game_city import MANIFEST, PBF, ROAD_CLS, boxes_of, box_index, GRID
 
 OUT = ROOT / "web" / "data" / "game" / "hud"
 PAD_M = 400  # m around the square: the street names a player just past its edge still sees
@@ -39,13 +41,13 @@ def streets(cities):
     fp = (osmium.FileProcessor(str(PBF)).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
           .with_filter(osmium.filter.KeyFilter("highway")))
     for o in fp:
-        name = o.tags.get("name")
+        name = osm_fixes.tags(o.id, {"name": o.tags.get("name")})["name"]
         if not name or o.tags.get("highway") not in ROAD_CLS:
             continue
         ll = [(n.lon, n.lat) for n in o.nodes if n.location.valid()]
         if len(ll) < 2:
             continue
-        hit = set()
+        ll, hit = osm_fixes.line(o.id, ll), set()
         for lon, lat in ll:
             for k in idx.get((math.floor(lon / GRID), math.floor(lat / GRID)), ()):
                 a, b, c, d = boxes[k]
@@ -94,8 +96,7 @@ def build():
     man = json.loads(MANIFEST.read_text())
     cities = man["cities"]
     for c in cities:
-        c["ky"] = R_M * math.pi / 180
-        c["kx"] = c["ky"] * math.cos(math.radians(c["lat"]))
+        c["kx"], c["ky"] = scene_scale(c["id"], c["lat"])
     W, q = wards(cities)
     SOURCES = ["h3_osm_vietnam"] + json.load(open(ROOT / "web/data/communes.json")).get("sources", [])  # streets: OSM; wards: communes.json's
     S = streets(cities)

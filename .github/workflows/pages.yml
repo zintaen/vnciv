@@ -86,6 +86,11 @@ jobs:
         run: |
           uv run --no-project --with playwright==1.65.2 playwright install --with-deps chromium
           uv run --no-project --with playwright==1.65.2 python tools/smoke_built.py dist
+      # The build that is live now: its hashed chunks go along (one build back), so tabs opened before the deploy go on working.
+      # Not reachable: the deploy goes on, those tabs then need a reload, as before.
+      - name: Keep the live build's chunks
+        continue-on-error: true
+        run: python3 tools/keep_chunks.py https://atlasvn.online/ dist
       # Cloudflare (wrangler.jsonc): the same dist/ as Workers static assets. Skipped until the CLOUDFLARE_API_TOKEN
       # secret exists (a token from the "Edit Cloudflare Workers" template), and on pull requests.
       - name: Deploy to Cloudflare

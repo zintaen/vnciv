@@ -1,4 +1,4 @@
-// Authentic 34-province Vietnamese license plates (Thông tư 24/2023/TT-BCA, 79/2024/TT-BCA, 51/2025/TT-BCA)
+// Vietnamese number plates: every kind of Thông tư 79/2024/TT-BCA and the army's 69/2024/TT-BQP (list and sources: data/law/plates.json)
 // Pure spec generators + LRU CanvasTexture plate renderer + 3D GLB anchor / Box3 mount builder.
 import {
   Box3, BoxGeometry, CanvasTexture, DataTexture, Euler, Group,
@@ -188,10 +188,18 @@ const CAR_BLUE_SERIES = ["A", "B", "C", "D", "E", "F", "G", "H", "K", "L", "M"];
 
 const MOTO_PRIVATE_SERIES = [
   "B1", "C1", "D1", "E1", "F1", "G1", "H1", "K1", "L1", "M1", "N1", "P1", "S1", "T1", "V1", "X1", "Y1", "Z1",
-  "B2", "C2", "D2", "E2", "F2", "G2", "H2", "K2", "P2", "S2", "T2", "AA", "AB", "MD",
+  "B2", "C2", "D2", "E2", "F2", "G2", "H2", "K2", "P2", "S2", "T2", "AA", "AB", "AC", "AD", "AE", "AF", "AH", "AK", "AL", "AM", "AN", "BA", "BB", "CA", // (two letters: given since 2025)
 ];
-const MOTO_COMMERCIAL_SERIES = ["H1", "K1", "L1", "M1", "N1", "P1", "T1", "E1", "F1"];
 const MOTO_BLUE_SERIES = ["A1", "B1", "C1", "D1", "E1", "F1", "G1", "H1", "M1"];
+
+/** The kinds that are asked for by name, or drawn for a few cars in a thousand (RARE). */
+const SPECIAL = { army: "red", kt: "white", ng: "white", qt: "white", cv: "white", nn: "white", rm: "white", cd: "white", hc: "white", temp: "paper", event: "blue" };
+/** How many of 10,000 private cars wear each; embassies and organisations sit in Hà Nội first, consulates in TP.HCM.
+ *  ponytail: our own estimate, the state publishes no such shares; change the numbers here when it does. */
+const RARE = { "": { gov: 120, army: 40, kt: 20, temp: 20, nn: 5 }, HN: { ng: 30, qt: 15, cv: 10, nn: 40 }, HCM: { ng: 10, qt: 5, cv: 5, nn: 40 } };
+const AUCTION = 50; // of 10,000 private cars: also our estimate
+/** Catalog vehicles without an engine that burns: they carry the round green sticker. */
+const CLEAN = /vinfast_(vf|ec_van|limo_green|minio_green|klara|feliz|evo|theon|eb\d)|ioniq|kia_ev|taycan|etron|bmw_i\d|bmw_ix|byd_|tuktuk_ev/;
 
 export const NO_PLATE_KINDS = new Set(["bicycle", "xuong", "boat_motor"]);
 export const PLATE_CACHE_CAP = 96;
@@ -236,11 +244,11 @@ export function provincePlateCodes(abbr) {
 function classifyScheme(kind, variant) {
   const v = String(variant || "").toLowerCase();
   const k = String(kind || "").toLowerCase();
-  if (v === "police" || v === "police_moto" || v === "ambulance" || v === "gov" || v === "blue") return "blue";
+  if (v === "police" || v === "police_moto" || v === "ambulance" || v === "procuracy" || v === "rescue" || v === "fire" || v === "gov" || v === "blue") return "blue";
   if (
-    v === "taxi" || v === "bus" || v === "coach" || v === "delivery" ||
-    v === "ridehail" || v === "commercial" || v === "truck" || v === "container" ||
-    k === "bus" || k === "bagac"
+    classifyFormat(k, v) === "car" && // (yellow is for cars alone; 79/2024/TT-BCA, 37.5đ: "Biển số xe ô tô
+    // nền màu vàng, chữ và số màu đen cấp cho xe hoạt động kinh doanh vận tải bằng ô tô". A motorbike for hire falls under 37.5d, white)
+    (v === "taxi" || v === "bus" || v === "coach" || v === "commercial" || v === "truck" || v === "container" || k === "bus")
   ) return "yellow";
   return "white";
 }
@@ -267,18 +275,26 @@ export function makePlateSpec({
   seed = 0,
   id = "",
   localOnly = false,
+  plate = "",
+  catalogId = "",
 } = {}) {
   const k = String(kind || "sedan").toLowerCase();
   const v = String(variant || "").toLowerCase();
   if (NO_PLATE_KINDS.has(k) && v !== "police" && v !== "ambulance") return null;
 
   const localAbbr = resolveStateAbbr(stateAbbr, cityId);
-  const scheme = classifyScheme(k, v);
+  let scheme = classifyScheme(k, v);
   const format = classifyFormat(k, v);
   const cid = String(cityId || "").trim().toLowerCase();
   const key = `${localAbbr}|${cid}|${k}|${v}|${seed ?? ""}|${id ?? ""}`;
 
-  let h = fnv1a(key);
+  let h = fnv1a(key), special = plate in SPECIAL ? plate : v === "army" ? "army" : "";
+  if (!plate && scheme === "white" && format === "car" && !localOnly) {
+    let r = stepPrng(h ^ 0x51ed27) % 10000;
+    for (const [q, n] of Object.entries({ ...RARE[""], ...RARE[localAbbr] })) if ((r -= n) < 0) { special = q; break; }
+    if (special === "gov") { special = ""; scheme = "blue"; }
+  }
+  if (special) scheme = SPECIAL[special];
   const visitorRoll = h % 100;
   h = stepPrng(h);
 
@@ -310,7 +326,7 @@ export function makePlateSpec({
 
   h = stepPrng(h);
   const seriesTable = format === "moto"
-    ? (scheme === "blue" ? MOTO_BLUE_SERIES : scheme === "yellow" ? MOTO_COMMERCIAL_SERIES : MOTO_PRIVATE_SERIES)
+    ? (scheme === "blue" ? MOTO_BLUE_SERIES : MOTO_PRIVATE_SERIES)
     : (scheme === "blue" ? CAR_BLUE_SERIES : scheme === "yellow" ? CAR_COMMERCIAL_SERIES : CAR_PRIVATE_SERIES);
   let series = seriesTable[h % seriesTable.length];
   if (k === "xichlo" && scheme === "white") series = "XL";
@@ -323,10 +339,21 @@ export function makePlateSpec({
   if (v === "police" || v === "police_moto") n3 = Math.max(1, n3 % 400);
 
   const numStr = `${String(n3).padStart(3, "0")}.${String(n2).padStart(2, "0")}`;
-  const head = `${provinceCode}${series}`;
-  const text = `${head}-${numStr}`;
-  const linesShort = [head, numStr];
+  let head = `${provinceCode}${series}`, text = `${head}-${numStr}`, linesShort = [head, numStr], bar = false;
+  const red = special === "ng" || special === "qt" ? special.toUpperCase() : "";
+  if (special === "army") { // a unit's letters: AB is the circular's own sample, no unit has it
+    const a = String(1 + (n3 % 99)).padStart(2, "0"), b = String(n2).padStart(2, "0"), m = String(n3).padStart(3, "0");
+    provinceCode = ""; text = format === "moto" ? `AB-${m}` : `AB-${a}-${b}`; linesShort = format === "moto" ? ["AB", m] : ["AB", `${a}-${b}`];
+  } else if (["ng", "qt", "cv", "nn"].includes(special)) { // the country's three digits: 950 to 979 belong to nobody in appendix 03
+    if (special !== "nn") provinceCode = "80";
+    const c = 950 + (n3 % 30), s = special.toUpperCase(), q = format === "moto" ? String(n3).padStart(3, "0") : String(n2).padStart(2, "0");
+    linesShort = [`${provinceCode}-${c}`, `${s}-${q}`]; text = linesShort.join("-"); bar = !!red && n2 === 1;
+  } else if (special) {
+    head = special === "temp" ? `T${provinceCode}` : special === "event" ? provinceCode : `${provinceCode}${special.toUpperCase()}`;
+    linesShort = [head, numStr]; text = `${head}-${numStr}`;
+  }
   const lines = format === "moto" ? linesShort : [text];
+  const sticker = CLEAN.test(catalogId) ? "green" : !special && scheme === "white" && format === "car" && !localOnly && h % 10000 < AUCTION ? "auction" : "";
 
   return {
     text,
@@ -338,6 +365,9 @@ export function makePlateSpec({
     stateAbbr: plateAbbr,
     localStateAbbr: localAbbr,
     isVisitor,
+    ...(special && { special }), ...(red && { red }), ...(bar && { bar }), ...(sticker && { sticker }),
+    // (the tractor's own plate is in front; the one behind belongs to the trailer)
+    ...(/container/.test(`${v} ${catalogId}`) && !plate && { rear: makePlateSpec({ stateAbbr, cityId, kind, seed, id, localOnly: true, plate: "rm" }) }),
   };
 }
 
@@ -376,7 +406,19 @@ const SCHEME_STYLE = {
     bolt: "#c8d2de",
     shadow: "rgba(0,0,0,0.35)",
   },
+  red: { top: "#c4161c", bot: "#a00f15", border: "#f6f1ee", rim: "#a58b8b", ink: "#ffffff", bolt: "#d8c6c6", shadow: "rgba(0,0,0,0.35)" },
+  paper: { top: "#fdfdfb", bot: "#f7f6f1", border: "#2a2d33", rim: "#efeee9", ink: "#101216", bolt: "", shadow: "rgba(0,0,0,0)" },
 };
+const RED = "#c4161c";
+/** One line of a plate, squeezed into `max`; the red letters of a diplomat's plate over the black ones, the head's bar through them. */
+function drawLine(ctx, spec, line, x, y, max) {
+  ctx.fillText(line, x, y, max);
+  const at = spec.red ? line.indexOf(spec.red) : -1; if (at < 0 && !spec.bar) return;
+  const W = ctx.measureText(line).width, k = Math.min(1, max / W), px = parseInt(ctx.font.replace(/^\d+ /, ""), 10); ctx.save(); ctx.translate(x, y); ctx.scale(k, 1); ctx.fillStyle = RED;
+  if (at >= 0) { ctx.textAlign = "left"; ctx.fillText(spec.red, ctx.measureText(line.slice(0, at)).width - W / 2, 0); }
+  if (spec.bar) ctx.fillRect(-W / 2, -px * 0.05, W, px * 0.1);
+  ctx.restore();
+}
 
 function getFallbackTexture() {
   if (fallbackTex) return fallbackTex;
@@ -429,7 +471,7 @@ function drawBolt(ctx, cx, cy, r, fill) {
   ctx.restore();
 }
 
-function drawPlateToCanvas(canvas, spec, layout) {
+export function drawPlateToCanvas(canvas, spec, layout) {
   const w = canvas.width, h = canvas.height;
   const ctx = canvas.getContext?.("2d");
   if (!ctx || typeof ctx.fillRect !== "function") return false;
@@ -461,15 +503,15 @@ function drawPlateToCanvas(canvas, spec, layout) {
   const br = Math.max(3, Math.round(h * 0.026));
   const bx = padIn + br * 2.2;
   const by = padIn + br * 2.1;
-  drawBolt(ctx, bx, by, br, st.bolt);
-  drawBolt(ctx, w - bx, by, br, st.bolt);
-  if (layout !== "long") {
+  if (st.bolt) { drawBolt(ctx, bx, by, br, st.bolt); if (!spec.sticker) drawBolt(ctx, w - bx, by, br, st.bolt); }
+  if (layout !== "long" && st.bolt) {
     drawBolt(ctx, bx, h - by, br, st.bolt);
     drawBolt(ctx, w - bx, h - by, br, st.bolt);
   }
 
   // VN Stencil Typography
   const lines = layout === "long" ? [spec.text] : (spec.linesShort || spec.lines);
+  const logo = spec.special === "event" ? w * (layout === "long" ? 0.2 : 0.34) : 0;
   ctx.fillStyle = st.ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -481,14 +523,20 @@ function drawPlateToCanvas(canvas, spec, layout) {
   if (lines.length === 1) {
     const px = Math.round(h * 0.56);
     ctx.font = `800 ${px}px ${fontStack}`;
-    ctx.fillText(lines[0], w * 0.5, h * 0.525, w - padIn * 3.4);
+    drawLine(ctx, spec, lines[0], w * 0.5 + logo / 2, h * 0.525, w - padIn * 3.4 - logo);
   } else {
     const pxTop = Math.round(h * 0.34);
     const pxBot = Math.round(h * 0.36);
     ctx.font = `800 ${pxTop}px ${fontStack}`;
-    ctx.fillText(lines[0], w * 0.5, h * 0.325, w - padIn * 3.0);
+    drawLine(ctx, spec, lines[0], w * 0.5 + logo / 2, h * 0.325, w - padIn * 3.0 - logo);
     ctx.font = `800 ${pxBot}px ${fontStack}`;
-    ctx.fillText(lines[1], w * 0.5, h * 0.695, w - padIn * 2.6);
+    drawLine(ctx, spec, lines[1], w * 0.5, h * 0.695, w - padIn * 2.6);
+  }
+  ctx.shadowColor = "rgba(0,0,0,0)";
+  if (logo) { ctx.strokeStyle = st.ink; ctx.lineWidth = 2; ctx.strokeRect(padIn * 1.8, h * (layout === "long" ? 0.27 : 0.17), logo, h * (layout === "long" ? 0.5 : 0.3)); } // (the event's own emblem: none is drawn)
+  if (spec.sticker) { // 30 mm across, at the upper right
+    const r = (15 / (layout === "long" ? 110 : layout === "short" ? 165 : 140)) * h, x = w - padIn - r * 1.15, y = padIn + r * 1.15;
+    for (const [q, c] of spec.sticker === "green" ? [[1, "#1f9a45"], [0.55, "#d9f2dc"]] : [[1, RED], [0.72, "#ffd21f"], [0.34, "#1152b8"]]) { ctx.beginPath(); ctx.arc(x, y, r * q, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); }
   }
   return true;
 }
@@ -496,7 +544,7 @@ function drawPlateToCanvas(canvas, spec, layout) {
 /** Return (or render + LRU cache up to PLATE_CACHE_CAP) a shared { texture, material } for a plate spec + layout. */
 export function getPlateAssets(spec, layout = "long") {
   const lines = layout === "long" ? [spec.text] : (spec.linesShort || spec.lines);
-  const cacheKey = `${spec.scheme}|${layout}|${lines.join("/")}`;
+  const cacheKey = `${spec.scheme}|${layout}|${lines.join("/")}|${spec.sticker || ""}`;
 
   const hit = plateCache.get(cacheKey);
   if (hit) {
@@ -661,9 +709,11 @@ function getPlateGeos() {
   return { plane: platePlaneGeo, rim: plateRimGeo };
 }
 
-function buildPlateMeshPair(name, spec, w, h, layout) {
+/** `back` (m): how far the dark holder behind the plate reaches, to the body it stands off from. */
+function buildPlateMeshPair(name, spec, w, h, layout, back = 0) {
   const { plane, rim } = getPlateGeos();
   const { material } = getPlateAssets(spec, layout);
+  if (spec.scheme === "red" && layout !== "moto") w = Math.min(w, h * (layout === "long" ? 400 / 110 : 280 / 200)); // (the army's boards are shorter)
 
   const holder = new Group();
   holder.name = `${name}_wrap`;
@@ -678,18 +728,31 @@ function buildPlateMeshPair(name, spec, w, h, layout) {
 
   const backing = new Mesh(rim, wear(getPlateRimMaterial()));
   backing.name = `${name}_rim`;
-  backing.scale.set(w + 0.012, h + 0.012, 0.006);
-  backing.position.set(0, 0, 0.0005);
+  backing.scale.set(w + 0.012, h + 0.012, 0.006 + back);
+  backing.position.set(0, 0, 0.0005 - back / 2);
   backing.castShadow = false;
   holder.add(backing);
 
   return { holder, face };
 }
 
+/** The strut from the plate to the tail: a to b are [y, outward z] in the vehicle's frame. */
+function plateArm(name, side, [a, b]) {
+  const arm = new Mesh(getPlateGeos().rim, wear(getPlateRimMaterial())), s = side === "F" ? 1 : -1;
+  const dy = b[0] - a[0], dz = (b[1] - a[1]) * s;
+  arm.name = `${name}_arm`;
+  arm.position.set(0, (a[0] + b[0]) / 2, ((a[1] + b[1]) / 2) * s);
+  arm.rotation.x = Math.atan2(dz, dy);
+  arm.scale.set(0.07, Math.hypot(dy, dz), 0.012);
+  arm.castShadow = false;
+  return arm;
+}
+
 /**
  * Mount crisp 3D front & rear VN license plate meshes (`_veh_plate_F`, `_veh_plate_R`)
  * onto `<id>_plate_F` / `<id>_plate_R` GLB anchors when available, or accurate Box3 +
- * body-surface probed fallback coordinates by vehicle class.
+ * body-surface probed fallback coordinates by vehicle class. `opts.fit` (a catalog vehicle's `plates` in the manifest, found on
+ * the body that ships by tools/blender/vehicles/fit.py) goes before both: the anchors in the files are the older body's.
  * Re-entrant safe: calling again replaces any prior `_veh_plates` group.
  */
 export function attachVehiclePlates(object, id, spec, opts = {}) {
@@ -697,8 +760,9 @@ export function attachVehiclePlates(object, id, spec, opts = {}) {
   const prev = object.getObjectByName("_veh_plates");
   if (prev) prev.removeFromParent();
 
-  const k = String(id || "sedan").toLowerCase();
-  if (!spec || !spec.text || NO_PLATE_KINDS.has(k)) return null;
+  const k = String(id || "sedan").toLowerCase(), of = (side) => (side === "R" && spec.rear) || spec;
+  if (!spec || !spec.text || NO_PLATE_KINDS.has(k) || opts.scheme === "none") return null;
+  if (opts.scheme) spec = { ...spec, scheme: opts.scheme }; // (this model's own colour, set by hand: vehicles/edits.json)
 
   object.updateMatrixWorld(true);
   _invWorld.copy(object.matrixWorld).invert();
@@ -708,6 +772,24 @@ export function attachVehiclePlates(object, id, spec, opts = {}) {
   const group = new Group();
   group.name = "_veh_plates";
   const mounts = [];
+
+  if (opts.fit) {
+    for (const side of ["F", "R"]) {
+      const f = opts.fit[`plate_${side}`];
+      if (!f) continue;
+      const meshName = `_veh_plate_${side}`, [w, h] = f.size;
+      const layout = spec.format === "moto" ? "moto" : (w / h < 2.8 ? "short" : "long");
+      const { holder, face } = buildPlateMeshPair(meshName, of(side), w, h, layout, f.back || 0);
+      holder.rotation.set(f.rot[0], f.rot[1], 0, "YXZ");
+      holder.position.set(...f.pos).add(_fwdCheck.set(0, 0, 0.004).applyQuaternion(holder.quaternion));
+      group.add(holder);
+      if (f.arm) group.add(plateArm(meshName, side, f.arm));
+      mounts.push({ side, name: meshName, mesh: face, layout, fromAnchor: true });
+    }
+    if (!mounts.length) return null;
+    object.add(group);
+    return { group, mounts, spec };
+  }
 
   const { anchorF, anchorR } = findGlbPlateAnchors(object, k);
   const useAnchors = !!(anchorF || anchorR);
@@ -739,7 +821,7 @@ export function attachVehiclePlates(object, id, spec, opts = {}) {
       }
       posLocal.addScaledVector(_fwdCheck, 0.005);
 
-      const { holder, face } = buildPlateMeshPair(meshName, spec, pw, ph, layout);
+      const { holder, face } = buildPlateMeshPair(meshName, of(side), pw, ph, layout);
       holder.position.copy(posLocal);
       holder.quaternion.copy(qLocal);
       group.add(holder);

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-ngocson.glb.gz",
-  "bytes": 405714,
-  "glb_bytes": 1189376,
+  "bytes": 287883,
+  "glb_bytes": 912596,
   "assets": [
    "lma_ngocson"
   ]
@@ -168,18 +168,6 @@
     "site": [
      "OSM way/39168425",
      55.0
-    ],
-    "hide": [
-     [
-      0.46,
-      -22.0,
-      8.91,
-      -20.68,
-      10.42,
-      -30.39,
-      1.97,
-      -31.71
-     ]
     ]
    },
    "materials": {
@@ -337,31 +325,31 @@
      "file": "lma-hn-ngocson.glb.gz",
      "tris": 28560,
      "verts": 23066,
-     "bytes": 405714,
+     "bytes": 287883,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-ngocson-l1.glb.gz",
      "tris": 14278,
-     "verts": 12256,
-     "bytes": 255560,
+     "verts": 12257,
+     "bytes": 172145,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-ngocson-l2.glb.gz",
      "tris": 5712,
-     "verts": 4859,
-     "bytes": 109021,
+     "verts": 4860,
+     "bytes": 77092,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-ngocson-l3.glb.gz",
      "tris": 1712,
-     "verts": 1936,
-     "bytes": 42515,
+     "verts": 1935,
+     "bytes": 30169,
      "screen": 0
     }
    ]

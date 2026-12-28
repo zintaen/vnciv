@@ -1,10 +1,10 @@
-// node web/js/core/sim.test.mjs — the shared sim: same scene + time ⇒ same agents however a view got there; on the
+// node web/js/core/sim.test.mjs — the shared sim: same scene + same start ⇒ same agents at any frame rate; it runs on, its number may change; on the
 // road, no overlaps in a lane, one-way streets kept.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decodeRoads, allowed } from "./roads.js";
 import { buildGraph } from "./graph.js";
-import { createWorldSim, populationOf, WINDOW, DT, MAX_AGENTS } from "./sim.js";
+import { createWorldSim, numberAt, populationOf, DT, MAX_AGENTS } from "./sim.js";
 import { boxesOverlap, stopLine, createTraffic, layersMeet } from "./traffic.js";
 import { VEH } from "../ext/street/mix.js";
 import { lightAt } from "./graph.js";
@@ -12,38 +12,57 @@ import { lightAt } from "./graph.js";
 const D = JSON.parse(readFileSync(new URL("../../data/core/roads/hcm.json", import.meta.url)));
 const g = buildGraph([], { core: decodeRoads(D, (c) => c <= 4), half: D.half_m });
 assert.ok(populationOf(g) > 50 && populationOf(g) <= MAX_AGENTS);
-const T0 = 1764000000 - (1764000000 % WINDOW); // a window start
+assert.ok(D.people > 1e5); // (tools/lane_room.mjs wrote it)
+for (const [people, per] of [[0, 6], [1, 2], [4e3, 4], [1e9, 6]]) assert.equal(populationOf({ people, edges: [{ len: 5000, lanesF: 1, lanesB: 1 }] }), Math.max(10, per * 10)); // a small town has fewer vehicles than a city with as many streets
+const T0 = 1764000000;
 const key = (ws) => ws.agents.map((a) => `${a.id}:${a.x.toFixed(3)},${a.y.toFixed(3)},${a.alpha.toFixed(2)}`).join("|");
 
-// a view that joins at t and one that has run since the window start (at 60 fps, in slices) agree at t
-const t = T0 + 47.3;
-const A = createWorldSim(g, { scene: "hcm" }); A.advance(t);
-const B = createWorldSim(g, { scene: "hcm" });
-for (let s = T0 + 0.01; s < t; s += 1 / 60) while (!B.advance(s, 0.5));
+// two runs from the same start, one asked at 60 fps in slices, agree at t
+const t = T0 + 4.3;
+const A = createWorldSim(g, { byHour: false, scene: "hcm" }); A.advance(T0); A.advance(t);
+const B = createWorldSim(g, { byHour: false, scene: "hcm" });
+for (let s = T0; s < t; s += 1 / 60) while (!B.advance(s, 0.5));
 B.advance(t);
-assert.equal(key(A), key(B), "same scene + time ⇒ same agents");
-const full = (ws) => ws.agents.length <= ws.max && ws.agents.length >= ws.max * 0.97; // (one leaving the map is replaced next step)
+assert.equal(key(A), key(B), "the frame rate changes nothing");
+const full = (ws) => ws.agents.length <= ws.max && ws.agents.length >= ws.max * 0.97; // (one leaving the map is replaced soon)
 assert.ok(full(A));
 // another scene, another population
-const C = createWorldSim(g, { scene: "other" }); C.advance(t);
+const C = createWorldSim(g, { byHour: false, scene: "other" }); C.advance(T0); C.advance(t);
 assert.notEqual(key(A), key(C));
 // interpolation stays between steps: a small time step moves agents a little, never jumps
 const p0 = new Map(A.agents.map((a) => [a.id, [a.x, a.y]]));
 A.advance(t + DT / 3);
 for (const a of A.agents) { const p = p0.get(a.id); assert.ok(Math.hypot(a.x - p[0], a.y - p[1]) < 25 * DT, "no jump"); }
 // rules on the road: right direction on one-way streets, no two agents of a lane overlapping
-A.advance(t + 30);
+for (let s = t; s <= t + 30; s += DT) A.advance(s);
 for (const a of A.agents) assert.ok(allowed(a.e, a.dir), "one-way kept");
 const lanes = new Map();
 for (const a of A.agents) { const k = `${a.e.id}:${a.dir}:${a.lane}`; (lanes.get(k) || lanes.set(k, []).get(k)).push(a); }
 let close = 0;
-for (const l of lanes.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (boxesOverlap(l[i], l[j], 0.15)) close++; // (bodies: a filtering motorbike rides beside a car)
+for (const l of lanes.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (boxesOverlap(l[i], l[j], 0.05)) close++; // (bodies: a filtering motorbike rides beside a car)
 assert.equal(close, 0, "no overlaps in a lane");
-// a window change: the new population fades in while the old fades out, then only the new
-A.advance(T0 + WINDOW + 1);
-assert.ok(A.agents.some((a) => a.alpha < 1) && A.agents.length > A.max * 1.5);
-A.advance(T0 + WINDOW + 10);
-assert.ok(full(A)); assert.ok(A.agents.filter((a) => a.alpha < 1).length < A.max * 0.03);
+{ // the tab slept for an hour: the vehicles go on from where they stood, by the lights of the new hour
+  const p = new Map(A.agents.map((a) => [a.id, a])), before = A.agents.map((a) => [a.id, a.x, a.y]), n = A.steps; assert.ok(p.size);
+  A.advance(t + 3630); const now = new Map(A.agents.map((a) => [a.id, a])); assert.ok(A.steps - n < 5);
+  assert.ok(before.filter(([id, x, y]) => now.has(id) && Math.hypot(now.get(id).x - x, now.get(id).y - y) < 25).length > before.length * 0.98, "nobody jumped");
+}
+{ // by the hour: more at the rush, few at night, never over the cap; the clock set from 17:15 to 3:00 by hand: those in sight stay till they have driven on, the others go, nobody is taken away in sight
+  assert.ok(numberAt(400, 17.25) > numberAt(400, 10) && numberAt(400, 3) < 60 && numberAt(MAX_AGENTS, 17.25) === MAX_AGENTS && numberAt(200, 7.5) < 200 * 1.6 && numberAt(400, 24) > 0);
+  const W = createWorldSim(g, { scene: "hcm" }), eye = (hour) => ({ x: 0, y: 0, r: 450, hour }); let t = T0, gone = 0, born = 0, last = new Map(); W.max = 400;
+  const run = (s, hour) => { for (const e = t + s; t < e; t += DT) { W.advance(t, Infinity, [], eye(hour)); const now = new Map(W.sim.agents.map((a) => [a.id, a])), near = (a) => Math.hypot(a.x, a.y) < 440 && Math.max(Math.abs(a.x), Math.abs(a.y)) < g.half - 60; if (last.size) { for (const [id, a] of last) if (!now.has(id) && near(a)) gone++; for (const [id, a] of now) if (!last.has(id) && near(a)) born++; } last = new Map([...now].map(([id, a]) => [id, { x: a.x, y: a.y }])); } return W.agents.length; };
+  const rush = run(20, 17.25), night = run(180, 3); assert.ok(rush > 500 && night < rush / 2, `${rush} → ${night}`); assert.equal(gone, 0, "nobody taken away in sight"); run(120, 17.25); assert.equal(born, 0, "nobody new in sight");
+}
+{ // the rush where many live: up to FULL to a lane-km, those above the usual number motorbikes
+  const at = (hour) => { const W = createWorldSim(g, { scene: "hcm" }); W.advance(T0, Infinity, [], { x: 0, y: 0, r: 450, hour }); const L = W.sim.agents; return [L.length, L.filter((a) => a.group !== "bike").length]; };
+  const [n0, c0] = at(10), [n1, c1] = at(17.25); assert.ok(n1 > 2 * n0 && c1 / n1 < 0.8 * c0 / n0, `${n0} (${c0} no motorbikes) → ${n1} (${c1})`);
+}
+{ // the number falls and rises while it runs: nobody new in sight, nobody gone but over the map's edge
+  const W = createWorldSim(g, { byHour: false, scene: "hcm" }), N = W.max, HALF = Math.round(N / 2); let t = T0, last = new Map(), seen = 0, lost = 0; const eye = { x: 0, y: 0, r: 450 };
+  const run = (min, view) => { for (const e = t + min * 60; t < e; t += DT) { W.advance(t, Infinity, [], view); const now = new Map(W.sim.agents.map((a) => [a.id, a])); if (last.size) for (const [id, a] of now) if (!last.has(id) && Math.max(Math.abs(a.x), Math.abs(a.y)) < g.half - 60 && (!view || Math.hypot(a.x, a.y) < 440)) seen++; for (const [id, a] of last) if (!now.has(id) && a.leaving !== "map") lost++; last = now; } return W.agents.length; };
+  assert.ok(run(0.1, null) > N * 0.97); W.max = HALF; const low = run(4, null); W.max = N; const back = run(4, eye);
+  if (process.env.SHOW) console.log(`number: ${N} → ${low} (asked ${HALF}) → ${back}, seen to appear ${seen}, lost ${lost}`);
+  assert.ok(low < N * 0.9 && back > low * 1.05, `${N} → ${low} → ${back}`); assert.equal(seen, 0); assert.equal(lost, 0);
+}
 
 // invariants over simulated minutes (tools/validate_sim.mjs checks all 65 scenes the same way): no two bodies
 // overlapping (> 0.15 m; other layers meet only by a shared node), nobody the wrong way, nobody over a stop line on
@@ -51,7 +70,7 @@ assert.ok(full(A)); assert.ok(A.agents.filter((a) => a.alpha < 1).length < A.max
 // removed from the traffic (only off the map)
 for (const id of ["hcm", "hn", "dn", "can-tho"]) { // (can-tho: a move onto the next way is guarded on that way's layer, a car turning off Hùng Vương onto the Nhị Kiều bridge ended inside a motorbike on it, loop 2D)
   const R = JSON.parse(readFileSync(new URL(`../../data/core/roads/${id}.json`, import.meta.url)));
-  const gg = buildGraph([], { core: decodeRoads(R, (c) => c <= 4), half: R.half_m }), ws = createWorldSim(gg, { scene: id }), prev = new Map();
+  const gg = buildGraph([], { core: decodeRoads(R, (c) => c <= 4), half: R.half_m }), ws = createWorldSim(gg, { byHour: false, scene: id }), prev = new Map();
   let overlap = 0, wrong = 0, red = 0, n = 0, removed = 0, last = new Map();
   const meets = (e, f, x, y) => layersMeet(gg, e, f, x, y);
   for (let t = T0 + DT; t < T0 + 2 * 60 - 1e-6; t += DT) {
@@ -68,7 +87,7 @@ for (const id of ["hcm", "hn", "dn", "can-tho"]) { // (can-tho: a move onto the 
         && (p.v * p.v) / (2 * (a.group === "big" ? 2.5 : 3)) <= p.rem - SL && a.go !== node && !a.rs.some((q) => q.n === node && q.chain)) red++;
       prev.set(a.id, { e: a.e, rem, v: a.v });
       const cx = Math.floor(a.x / 15), cy = Math.floor(a.y / 15);
-      for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) for (const b of cells.get(i * 65536 + j) || []) if (meets(a.e, b.e, a.x, a.y) && boxesOverlap(a, b, 0.15)) overlap++;
+      for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) for (const b of cells.get(i * 65536 + j) || []) if (meets(a.e, b.e, a.x, a.y) && boxesOverlap(a, b, 0.05)) overlap++;
       const k = cx * 65536 + cy; (cells.get(k) || cells.set(k, []).get(k)).push(a);
     }
   }
@@ -109,10 +128,10 @@ const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k)
 {
   const l = buildGraph([[1, -600, 0, 600, 0]]), e = l.edges[0];
   const sim = createTraffic(l, { seed: 4, max: 0, radius: 5000 });
-  sim.add({ e, dir: 1, s: 200, kind: xichlo, v: 3, lane: 0 });
-  const C = sim.add({ e, dir: 1, s: 150, kind: sedan, v: 12, lane: 0 });
+  sim.add({ e, dir: 1, s: 200, kind: xichlo, v: 3, lane: 1 });
+  const C = sim.add({ e, dir: 1, s: 150, kind: sedan, v: 12, lane: 1 });
   for (let k = 0; k < 400; k++) sim.step(0.05, k * 0.05, { x: 0, y: 0 });
-  assert.equal(C.lane, 1, "the car changed lane"); assert.ok(C.s > 260, "and passed the cyclo");
+  assert.equal(C.lane, 0, "the car changed lane, to pass on the left (Law 36/2024/QH15 art. 14)"); assert.ok(C.s > 260, "and passed the cyclo");
 }
 // turning left at a light (Law 36/2024/QH15 art. 15(2)–(3)): the car moves to the inner lane before the junction and
 // gives way to the oncoming car going straight on, though it reached the junction first
@@ -134,19 +153,19 @@ const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k)
   assert.ok(aT !== null && bT !== null && bT < aT, `the oncoming car first (${bT} < ${aT})`);
 }
 // bodies on two layers meet near the node they share where either stands (loop 2D: on Đà Nẵng's Lê Duẩn a motorbike
-// heading east on the ground way 8682 drove into one standing on the flyover ramp 8683, 14 m from their shared node,
+// heading east on the ground way 8720 drove into one standing on the flyover ramp 8721, 14 m from their shared node,
 // while the mover was still 16 m out: the guard judged the meeting by the mover's place only, then let it on deeper)
 {
   const R = JSON.parse(readFileSync(new URL("../../data/core/roads/dn.json", import.meta.url)));
   const gg = buildGraph([], { core: decodeRoads(R, (c) => c <= 4), half: R.half_m }), sim = createTraffic(gg, { seed: 1, max: 0 });
-  const bike = VEH.findIndex((k) => k.id === "scooter"), [E0, E1] = [8682, 8683].map((id) => gg.edges[id]);
-  assert.ok(E0.layer !== E1.layer && (E0.b === E1.a), "the fixture: a ground way and a ramp sharing node " + E0.b);
+  const bike = VEH.findIndex((k) => k.id === "scooter"), E1 = gg.edges.find((e) => e.osm === 1547093151), E0 = gg.edges.find((e) => e.osm === 1547093150 && e.b === E1.a); // (by the map's own numbers: the file's change with every build)
+  assert.ok(E0 && E0.layer !== E1.layer, "the fixture: a ground way and a ramp sharing a node");
   const still = sim.add({ e: E1, dir: 1, s: 16.09, kind: bike, v: 0, lane: 0 }), mover = sim.add({ e: E0, dir: 1, s: 7.28, kind: bike, v: 9.2, lane: 0 });
   still.drv = 0; // (it waits there: no wish to move)
   let worst = 0;
   for (let k = 0; k < 24; k++) {
     sim.step(0.5, k * 0.5, { x: still.x, y: still.y });
-    if (boxesOverlap(mover, still, 0.15)) worst++;
+    if (boxesOverlap(mover, still, 0.05)) worst++;
   }
   assert.equal(worst, 0, "the mover never drives into the body standing on the ramp");
 }
@@ -176,9 +195,11 @@ const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k)
   }
   const shut = run([...car, ...car.map((o) => ({ ...o, y: 1.6 }))], []);
   assert.ok(!shut.done && !shut.touch && shut.own.every((a) => a.s < 197 && a.v < 0.05), "the whole road blocked: they wait, clear of it");
+  assert.ok(197.7 - Math.max(...shut.own.map((a) => a.s + a.len / 2)) > 2.5, "… and leave a length free before it");
   assert.ok(!run(car.map((o) => ({ ...o, pass: false })), []).done, "one still sliding is waited for");
   const { pass, ...plain } = car[1];
   assert.ok(pass && !run([plain], []).done, "an obstacle without `pass` (the player on foot, a walker) is waited for, as ever");
+  assert.ok(run([{ ...plain, deck: true }], []).done && !run([{ ...plain, deck: false }], []).done, "the player on the bridge over the street stops nobody on it; under a bridge, on this street, he does");
   const trace = (ob) => { const s = createTraffic(g, { seed: 5, max: 60, radius: 260 }); s.populate({ x: 0, y: 0 }); for (let k = 0; k < 600; k++) s.step(0.05, k * 0.05, { x: 0, y: 0 }, ob); return JSON.stringify(s.agents.map((a) => [a.id, a.x, a.y, a.h, a.v, a.off])); };
   assert.equal(trace([{ x: 9e5, y: 9e5, v: 0, r: 1, pass: true }]), trace([]), "a wreck elsewhere changes nothing");
 }

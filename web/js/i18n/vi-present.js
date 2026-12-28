@@ -1,5 +1,5 @@
 // Vietnamese translations kept from the removed year bar, fast-forward and boundaries modules (ext/timeline,
-// ext/timelapse, ext/borders: the atlas shows the present, Anh 2026-11-30) whose keys other modules still use.
+// ext/timelapse, ext/borders: the atlas shows the present, owner 2026-11-30) whose keys other modules still use.
 export default {
   // ext/npc "What about history?": the province's special national relics (relics.json), what they are
   "What about history?": "Lịch sử?",

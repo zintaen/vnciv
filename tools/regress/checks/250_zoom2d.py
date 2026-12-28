@@ -47,16 +47,18 @@ CHECKS = [
                 " && __ZT[1][1] === 'Vùng' && __ZT[7][1] === 'Phố' && __ZT[0][2] === '20 km' && __ZT[7][2] === '200 m'"
                 " && JSON.stringify(__ZS) === JSON.stringify([3, 13, 40, true, 13])"
                 " || (console.log(JSON.stringify({ ZT: __ZT, ZS: __ZS })), false)"),
-    # the real buildings in a square at s 8 (Rpx 200: the veil whole) draw once their module and tiles land: the module's
+    # the real buildings at s 30 (Rpx 750: theirs alone; the country tiles' houses stand below it) draw once their module and tiles land: the module's
     # arrival moved no layer's sig, so a view that settled before it never drew them (main: none at s 8 over Hà Nội)
-    dict(name="zoom tiers: a square's real buildings draw at s 8 over Hà Nội within 30 s, the view left still",
+    # (the limit is patience, not a speed: the whole check took 30 to 43 s in ten 8-core sandboxes with software GL, main 87292d39 and f05e99d3 alike;
+    # the wait was 30 s until 2026-12-28 and was missed there now and then; on a Mac the buildings came in 13 s. The line TOOK says it each time)
+    dict(name="zoom tiers: a square's real buildings draw at s 30 over Hà Nội, the view left still",
          url="#at=4120,1510,4",
          steps=[("until", READY, 120000),
-                ("js", "(() => { const c = __app.cam; c.stop(); c.x = 4120; c.y = 1510; c.scale = 8; __app.requestDraw(); })()"),
+                ("js", "(() => { const c = __app.cam; c.stop(); c.x = 4120; c.y = 1510; c.scale = 30; __app.requestDraw(); })()"),
                 ("js", "window.__t0 = performance.now()"),
-                ("until", "__app.streets?.bldDrawn > 0 || performance.now() - __t0 > 30000", 40000),
+                ("until", "__app.streets?.bldDrawn > 0 || performance.now() - __t0 > 90000", 100000),
                 ("save", "r", "[__app.streets?.bldDrawn, Math.round(__app.w.grid.R * __app.cam.scale), __app.streets?.gate?.ok, __app.streets?.gate?.keys.length, Math.round(performance.now() - __t0)]")],
-         expect="S.r[0] > 0 || (console.log(JSON.stringify(S)), false)"),
+         expect="(console.log(`TOOK ${(S.r[4] / 1000).toFixed(1)} s: buildings at s 30`), S.r[0] > 0) || (console.log(JSON.stringify(S)), false)"),
     # (BACKLOG loop2d, after hotfix 2ff4dae: "an upright dark slab ~25x70 px near Dinh Độc Lập and an upright spindle"
     # mid-scroll in models mode: the street lamps, flags and TV antennas drawn on the figures' law, up to 68 px tall at s
     # 27; fixed by 2bc513f9 uprightFit and e47bb83d's poles at true size, with no check through a gesture until this one)

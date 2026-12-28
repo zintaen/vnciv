@@ -4,9 +4,10 @@
 import assert from "node:assert/strict";
 import { fitScene, fitRoads, snapBuildings, GAP } from "./streets.js";
 import { isRealJunction, signSpots } from "./spots.js";
-import { furniture, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, buffaloCrossings, stepCrosser, MIN_GAP, stepWalker, crossing, pedSignals, surfaceRail } from "./place.js";
+import { furniture, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, runsWithin, scheduledAt, MIN_GAP, stepWalker, crossing, pedSignals, surfaceRail } from "./place.js";
 import { zebraSpots } from "../geom.js";
-import { createSpace, segPoly } from "../../../core/space.js";
+import { joined, joints, ribbonCorners, surfaceOf, KERB_M, PAVE, SIDEWALK, createSpace, segPoly, inRing, ringDist } from "../../../core/space.js";
+import { ribbons, topOf } from "../geom.js";
 import { vehicleAt, walkerAt } from "../logic.js";
 import { rng } from "../../../core/util.js";
 
@@ -34,15 +35,61 @@ for (const b of C.buildings) for (const r of roads) for (let i = 1; i + 3 < r.le
   assert.ok(segPoly([r[i], r[i + 1], r[i + 2], r[i + 3]], b, 2) >= r.w / 2 + GAP - 1e-6, "no carriageway reaches a building");
 }
 
+{ // at a junction it may change its width at once: what lies beyond is no narrower for the narrow part before it
+  const X = fitRoads([[4, 0, 0, 40, 0, 100, 0], [4, 40, -50, 40, 50]], [box(11, 2, 19, 12)]).roads.filter((r) => r.src[2] === 0 && r.src[1] === 0), wide = (x) => X.find((r) => r[1] <= x && r.at(-2) >= x).w;
+  assert.ok(wide(15) <= 3.2 && wide(26) > 3.2 && wide(26) < 5.5 && wide(40.4) === 5.5, "drawn in before the junction, whole after it");
+}
+{ // who needs a length more than the kerb gets the piece it was cut from, with the width drawn at each point (core/space.js joined)
+  const J = joined(roads), len = (R) => R.reduce((n, r) => { for (let i = 1; i + 3 < r.length; i += 2) n += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return n; }, 0);
+  assert.ok(J.length < roads.length / 2 && Math.abs(len(J) - len(roads)) < 1e-6 && J.every((r) => !r.ws || (r.ws.length === (r.length - 1) / 2 && Math.max(...r.ws) <= r.w)), `${roads.length} pieces, ${J.length} joined`);
+}
+{ // drawn and walked on are the same ground, over bends and where the kerb draws in; and the pavement's outer edge has no tooth where two pieces meet
+  const R = fitRoads([[3, 0, 0, 40, 0, 62, 12, 80, 40, 80, 90]], [box(38, 5, 46, 14), box(66, 50, 74.5, 62)]).roads.filter((r) => r[0] === 3), top = topOf([ribbons(R, (c, r) => ({ w: r.w + SIDEWALK(c), in: r.w + 2 * KERB_M, c: "#888888", lift: PAVE.walk })), ribbons(R, (c, r) => ({ w: r.w + 2 * KERB_M, in: r.w, liftIn: PAVE.road(c), c: "#888888", lift: PAVE.walk })), ribbons(R, (c, r) => ({ w: r.w, c: "#888888", lift: PAVE.road(c) }))]), walk = surfaceOf(R, () => 0);
+  let n = 0, bad = 0; for (let x = 6; x < 90; x += 0.37) for (let y = -8; y < 84; y += 0.41) { const h = top(x, y); n++; if (Math.abs((h > -1 ? h : 0) - walk(x, y)) > 0.005) bad++; }
+  assert.ok(R.length > 20 && bad / n < 0.001, `${bad} of ${n} points where the drawing and the ground differ (${R.length} pieces)`);
+  // (across the pavement's edge on the outer side of the bends, a step of 10 cm along moves it by the lean and the turn alone; but for the step a car's 2.4 m keeps to a narrower passage)
+  const J = joints(R); let worst = 0, prev = null;
+  R.forEach((r, k) => { for (let i = 1; i + 3 < r.length; i += 2) { const q = ribbonCorners(r[i], r[i + 1], r[i + 2], r[i + 3], (r.w + SIDEWALK(3)) / 2, () => 0, J[k], (i - 1) / 2); if (prev && (i > 1 || Math.max(r.w, R[k - 1].w) !== 2.4)) worst = Math.max(worst, Math.hypot(q[3] - prev[0], q[4] - prev[1]), Math.hypot(q[0] - prev[2], q[1] - prev[3])); prev = [q[6], q[7], q[9], q[10]]; } });
+  assert.ok(worst < 0.06, `the edge jumps ${worst.toFixed(2)} m from one piece to the next`);
+}
+// its kerbs run in a line: from one piece to the next the width changes by 10 cm (5 a side) at most, though the houses leave 3.2 m and then the full width (but a piece keeps 2.4 m for a car beside a narrower one)
+for (const [i, r] of roads.entries()) { const p = roads[i - 1]; if (p && p.src === r.src && p.at(-2) === r[1] && p.at(-1) === r[2]) assert.ok(Math.abs(p.w - r.w) <= 0.1 + 1e-9 || Math.max(p.w, r.w) === 2.4, `a step of ${Math.abs(p.w - r.w)} m at ${r[1]}, ${r[2]}`); }
+
 // buildings: the two houses overlapping by 0.5 m (simplification) are snapped apart
 const snapped = snapBuildings(C.buildings);
 const xs = (r) => r.filter((_, i) => i >= 2 && i % 2 === 0);
 assert.ok(Math.max(...xs(snapped[2])) <= Math.min(...xs(snapped[3])) + 1e-9, "the smaller's wall moved onto the larger's");
 assert.deepEqual(snapped[0], C.buildings[0], "the others untouched");
 
-// ML footprints: the one on the street and the one inside a mapped house go, the free-standing one stays
+// ML footprints: the one inside a mapped house goes, the free-standing one stays, the one reaching into the street keeps the
+// part behind it (the street narrows to 3 m for it, no more)
 const F = fitScene(C);
-assert.deepEqual(F.buildings_ms.map((r) => r[2]), [150]);
+assert.deepEqual(F.buildings_ms.map((r) => r[2]), [80, 150]); assert.ok(Math.min(...F.buildings_ms[0].filter((_, i) => i > 2 && i % 2)) > 1.1, "clear of the narrowed street");
+// a block with an alley (a service road, 4 m) through it: a part on each side, the alley open between them; a block round
+// the end of an alley (a U) stays one ring; a footprint mostly on a street: nothing; a row of touching houses: all of
+// them; a block over a mapped house keeps the parts beside it; the footpath stays free
+{
+  const kept = (ms, roads, extra = {}) => fitScene({ id: "k", half_m: 400, base: "land", roads, buildings: [], rivers: [], ...extra, buildings_ms: ms }).buildings_ms;
+  const area = (r) => { let a = 0; for (let i = 2, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return Math.abs(a / 2); }, sum = (l) => l.reduce((a, r) => a + area(r), 0);
+  const block = box(0, 0, 60, 40), alley = kept([block], [[6, 30, -50, 30, 90]]);
+  assert.equal(alley.length, 2, "a part on each side of the alley");
+  assert.ok(alley.every((r) => r.src === block && r[0] === block[0] && xs(r).every((x) => x <= 28 + 1e-6 || x >= 32 - 1e-6)) && Math.abs(sum(alley) - 56 * 40) < 1e-6, "the alley open, the rest of the block kept");
+  assert.equal(kept([box(0, -3, 12, 3)], [[4, -100, 0, 100, 0]]).length, 0, "nothing of a footprint on the street");
+  const row = [0, 1, 2, 3, 4].map((i) => box(i * 4, 20, i * 4 + 4.4, 34)); // (each 0.4 m into the next)
+  assert.equal(kept(row, [[4, -100, 0, 100, 0]]).length, 5, "a row of touching houses stays");
+  const U = [90, 1, 0, 0, 60, 0, 60, 40, 40, 40, 40, 20, 20, 20, 20, 40, 0, 40], legs = kept([U], [[6, -50, 30, 110, 30]]); // (the alley crosses both legs of the U)
+  assert.ok(legs.length === 3 && Math.abs(sum(legs) - (area(U) - 2 * 20 * 4)) < 1e-6, "a U cut across its legs: three parts, no seam between them");
+  const over = kept([box(0, 0, 40, 20)], [], { buildings: [box(10, -5, 20, 25)] });
+  assert.ok(over.length === 2 && Math.abs(sum(over) - 600) < 1e-6, "the mapped house keeps its ground");
+  // two houses across one block, the second with no corner in it: the wall cut for the first lies in the second, cut again
+  const two = [box(10, -6, 21, 26), box(9, -5, 12, 60)], twice = kept([box(0, 0, 40, 20)], [], { buildings: two });
+  assert.ok(twice.length === 2 && twice.every((r) => xs(r).every((x) => x <= 9.31 || x >= 21 - 1e-6)), "no part's corner in a house");
+  const walk = kept([box(0, 3, 12, 20)], [[4, -100, 0, 100, 0]]); // (2.5 m of carriageway, as the house leaves it, and the footpath gives way to it)
+  assert.ok(walk.length === 1 && Math.min(...walk[0].filter((_, i) => i > 2 && i % 2)) === 3, "whole: the assumed footpath gives way");
+  const gone = Object.assign(box(0, 7.5, 8, 14), { gone: true }); // (2.5 m off a through street's kerb)
+  assert.equal(kept([gone], [[2, -100, 0, 100, 0]]).length, 0, "on the pavement and not in the raster: no house"); assert.equal(kept([gone], [[4, -100, 0, 100, 0]]).length, 1, "on a residential street it stays");
+  assert.equal(kept([block], [], { measured: { inside: (x) => x > 50 } }).length, 0, "not into a measured street");
+}
 assert.ok(!F.drive.includes(C.roads[1]) && F.drive.includes(C.roads[0]) === false, "f(t) vehicles keep to rows wide enough all along");
 
 // placement: furniture, crowds, sidewalk walkers and boats never on a carriageway / in a building / in water
@@ -62,12 +109,16 @@ const o3 = [0, 0, 0];
 const people = [...crowds(S, sp), ...sidewalkWalkers(S.roads, sp, 0, 0, 29, 40)];
 assert.ok(people.some((o) => o.p), "some sidewalk walkers");
 for (const o of people) for (let t = 0; t < 120; t += 5) {
-  if (o.p) vehicleAt(o, t, o3); else walkerAt(o, t, o3);
+  walkAt(o, t, o3); // (as the game walks them: on their own side of the street)
   assert.ok(sp.clear(o3[0], o3[1]) >= 0.25 && !sp.hit(o3[0], o3[1], 0.25) && !sp.wet(o3[0], o3[1]), `walker at ${o3}`);
 }
 const boats = boatPlan(S, sp);
 assert.ok(boats.length > 0, "boats on the 30 m river");
 for (const b of boats) for (let t = 0; t < 120; t += 5) { vehicleAt(b, t, o3); assert.ok(sp.wet(o3[0], o3[1]), "a boat on dry land"); assert.ok(o3[1] < 0, "none on the 0-width stream"); }
+{ // where two rivers meet: no two boats by each other's way
+  const T = { ...S, rivers: [[40, -400, 0, 400, 0], [40, 0, -400, 0, 400]] }, B = boatPlan(T, { wet: () => true, hit: () => false }), a = [0, 0, 0], b = [0, 0, 0]; assert.ok(B.length >= 3);
+  for (let t = 0; t < 1500; t += 1) for (let i = 0; i < B.length; i++) for (let j = 0; j < i; j++) { vehicleAt(B[i], t, a); vehicleAt(B[j], t, b); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 7.5, `two boats ${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(1)} m apart`); }
+}
 // sidewalk walkers turn back on the same sidewalk (their side of the line never changes)
 const sw = people.find((o) => o.p);
 {
@@ -88,6 +139,7 @@ assert.ok(onCarriage > 0, "they do cross");
 {
   const o = { ...cw[0], off: 0, k: null };
   for (let i = 0; i < 400; i++) { stepWalker(o, 0.5, () => false, o3); assert.ok(!crossing(o), "crossed while told to wait"); }
+  for (let off = 0; off < cw[0].T; off += 1) { const q = { ...cw[0], off, k: null }; stepWalker(q, 0.1, () => false, o3); assert.ok(!crossing(q), "comes into being on the crossing at red"); }
   let crossed = false;
   for (let i = 0; i < 400; i++) { stepWalker(o, 0.5, () => true, o3); if (crossing(o)) crossed = true; }
   assert.ok(crossed);
@@ -130,15 +182,10 @@ const trs = scheduled(T, transit, null);
 assert.equal(trs.length, 1);
 assert.deepEqual(scheduledAt(trs[0], 605, 0, o3).slice(0, 2).map(Math.round), [0, 50], "at the station during its stop");
 assert.ok(scheduledAt(trs[0], 599, 0, [0, 0, 0]) && scheduledAt(trs[0], 640, 0, [0, 0, 0]) === null, "coming in before, gone 30 min after");
-// a buffalo waits at the kerb while a vehicle is near, then crosses
-const [bf] = buffaloCrossings(S.roads, sp, 0, 0, 5, 1);
-assert.ok(bf, "a buffalo walk across the residential street"); {
-  bf.s = 0; bf.dir = 1;
-  for (let i = 0; i < 400; i++) stepCrosser(bf, 0.5, () => true);
-  assert.ok(sp.clear(bf.x, bf.y) >= 0, "blocked: it never steps on the street");
-  let crossed = false;
-  for (let i = 0; i < 400; i++) { stepCrosser(bf, 0.5, () => false); if (sp.clear(bf.x, bf.y) < 0) crossed = true; }
-  assert.ok(crossed, "free: it crosses");
+{ // a train on a line of 40 s only is announced all the time from 75 s before until it has gone (a barrier opened before it)
+  const o = { at: (m) => (m >= 600 && m <= 600 + 40 / 60 ? 1 : null) };
+  for (let s = -74; s <= 40; s++) assert.ok(runsWithin(o, 600 + s / 60, 75), `${s} s`);
+  assert.ok(!runsWithin(o, 600 - 76 / 60, 75) && !runsWithin(o, 601, 75));
 }
 // surfaceRail drops connected kind===1 underground tunnel components touching a building while keeping surface/elevated rail
 {
@@ -210,4 +257,31 @@ assert.ok(bf, "a buffalo walk across the residential street"); {
   assert.ok(fc.roads.some((r) => r[0] === 3) && fc.roads.some((r) => r[0] === 6), "fitScene keeps continuous cls 3 roads and appends surface cls 6 driveways from coreRoads");
   assert.ok(!fc.lines.some((r) => fc.edges?.get(r) === tunnel6), "fitScene excludes tunnel edges");
 }
+{ // a road across a hillside: its side faces reach into the ground on the low side
+  const { ribbons } = await import("../geom.js"), hill = (x, y) => 0.6 * y, b = ribbons([[4, 0, 0, 50, 0]], () => ({ w: 16, c: "#888888", lift: 0.1, sides: { w: 16, lift: 0.1, d: 0.5, c: "#888888" } }), hill);
+  let low = Infinity; for (let i = 0; i < b.position.length; i += 3) if (b.position[i + 2] > 7.9) low = Math.min(low, b.position[i + 1]); assert.ok(low < hill(0, -8) - 0.1, `${low}`);
+}
 console.log(`streets.test: ok (${roads.length} pieces, ${people.length} walkers, ${boats.length} boats)`);
+// a row no footway is known for wears a verge, a narrower lane; a sidewalk tag wins; no street trees or lamps along it
+{
+  const { plan } = await import("../detail/tiles.js"), T = (settlement) => ({ z: 12, x: 0, y: 0, half_m: 400, map: { x: 0, y: 0 }, settlement, roads: [[4, -300, 0, 300, 0]], buildings: [], buildings_ms: [] });
+  const rural = plan(T("rural")), city = plan(T("city"));
+  assert.ok(rural.roads.every((r) => r.soft && r.top === 1 && r.w === 3.5) && !rural.furniture.trees.length && !rural.furniture.lamps.length, "a village lane: a verge, concrete, no row of trees or lamps");
+  assert.ok(city.roads.every((r) => !r.soft) && city.furniture.trees.length > 0, "a town's street keeps its footway and trees");
+}
+// no block stands in another: two crooked houses that share 25 cm of wall, a corner in a neighbour's side, a mapped one over a mapped one
+{
+  const C2 = { id: "k", half_m: 400, base: "land", roads: [], rivers: [], buildings: [box(0, 0, 10, 10), box(9.7, 2, 16, 8)], buildings_ms: [box(-6, 0, 0.25, 10, 0), [0, 0, 5, 9.8, 12, 20, -2, 20], box(-6, 9.9, 1, 18, 0)] };
+  const F2 = fitScene(C2), all = [...F2.buildings, ...F2.buildings_ms]; let deep = 0;
+  all.forEach((a, i) => all.forEach((b, j) => { if (i !== j) for (let k = 2, l = a.length - 2; k < a.length; l = k, k += 2) for (let t = 0; t < 1; t += 0.05) { const x = a[l] + (a[k] - a[l]) * t, y = a[l + 1] + (a[k + 1] - a[l + 1]) * t; if (inRing(b, x, y, 2)) deep = Math.max(deep, ringDist(b, x, y, 2)); } }));
+  assert.ok(all.length === 5 && deep < 0.05, `blocks stand ${deep} m in each other`);
+}
+// a house over the water is neither cut nor left out, whatever height it has: the builders say which stand on posts
+{
+  const { plan } = await import("../detail/tiles.js"), pond = [0, 0, 60, 0, 60, 40, 0, 40];
+  const p = plan({ z: 12, x: 0, y: 0, half_m: 400, map: { x: 0, y: 0 }, settlement: "rural", roads: [], buildings: [], buildings_ms: [box(-9, 5, 3, 15), box(-9, 20, 3, 30), box(20, 10, 30, 20)].map((r) => [60, 4, ...r.slice(2)]), water: [pond], posts_ms: [1, 2] });
+  const east = (r) => Math.max(...r.filter((_, i) => i > 1 && !(i & 1)));
+  assert.deepEqual(p.ms.map(east).sort((a, b) => a - b), [3, 3, 30], "every house keeps its whole outline");
+  const { buildings } = await import("../geom.js"), low = buildings(p.ms.filter((r) => r.posts), () => 0, { detail: false }), ys = Array.from(low.position).filter((_, i) => i % 3 === 1);
+  assert.ok(Math.abs(Math.min(...ys) + 0.35) < 1e-6 && ys.some((y) => Math.abs(y - 1.2) < 1e-3), "its floor is up on posts, their feet under the land");
+}

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hanoi-motcot.glb.gz",
-  "bytes": 77891,
-  "glb_bytes": 321616,
+  "bytes": 64113,
+  "glb_bytes": 248756,
   "assets": [
    "lma_motcot"
   ]
@@ -11,14 +11,14 @@
   "lma_motcot": {
    "pack": "lma-vn-hanoi-motcot",
    "size": [
-    22.67,
+    22.76,
     10.33,
-    22.67
+    22.75
    ],
    "min": [
-    -11.299,
+    -11.331,
     -0.6,
-    -11.297
+    -11.346
    ],
    "foot": [
     [
@@ -110,7 +110,7 @@
      -1.8
     ]
    ],
-   "verts": 6478,
+   "verts": 6630,
    "tris": 5592,
    "tint": [],
    "note": "One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond",
@@ -225,38 +225,38 @@
    "pack": "lma-vn-hanoi-motcot",
    "kind": "kit",
    "class": "landmark",
-   "radius": 13.046,
+   "radius": 13.088,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-hanoi-motcot.glb.gz",
      "tris": 5592,
-     "verts": 6478,
-     "bytes": 77891,
+     "verts": 6630,
+     "bytes": 64113,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-hanoi-motcot-l1.glb.gz",
      "tris": 2796,
-     "verts": 4263,
-     "bytes": 60817,
+     "verts": 4365,
+     "bytes": 40871,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-hanoi-motcot-l2.glb.gz",
      "tris": 1118,
-     "verts": 1795,
-     "bytes": 29965,
+     "verts": 1845,
+     "bytes": 19959,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-hanoi-motcot-l3.glb.gz",
-     "tris": 384,
-     "verts": 647,
-     "bytes": 10935,
+     "tris": 456,
+     "verts": 778,
+     "bytes": 9768,
      "screen": 0
     }
    ]

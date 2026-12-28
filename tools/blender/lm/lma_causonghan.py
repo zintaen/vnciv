@@ -58,7 +58,7 @@ def lma_causonghan(A, L):
             A.add_trim(box(0.08, 0.92, 0.08), inox_trim, "inox", F @ M(s * (W / 2 - 0.05), D(zz) + 0.66, zz), sheet="modern")
         for k in range(int((e0 - w0) / 16.5) + 1):
             zz = w0 + 8 + k * 16.5
-            if abs(zz) < 6:
+            if abs(zz) < 6 or zz > e0:  # (the last pair stood beyond the bridge's end)
                 continue
             A.add_trim(cyl(0.08, 0.12, 8.0, 16), inox_trim, "inox", F @ M(s * (W / 2 - 0.4), D(zz) + 4.0, zz), sheet="modern")
             A.add_trim(box(1.2, 0.18, 0.35), inox_trim, "inox", F @ M(s * (W / 2 - 0.9), D(zz) + 8.0, zz), sheet="modern")

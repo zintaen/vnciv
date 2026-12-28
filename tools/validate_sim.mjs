@@ -6,7 +6,7 @@ import { allowed } from "../web/js/core/roads.js";
 import { createWorldSim, DT } from "../web/js/core/sim.js";
 import { walkerAt, vehicleAt, planVehicles, roadEnds } from "../web/js/ext/game/logic.js";
 import { crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, stepWalker, crossing, pedSignals } from "../web/js/ext/game/world/place.js";
-import { zebraSpots, ribbons, planMesh, polygons, topOf } from "../web/js/ext/game/geom.js";
+import { zebraSpots, ribbons, planMesh, polygons, topOf, footTop, footDrawn } from "../web/js/ext/game/geom.js";
 import { readFileSync } from "node:fs";
 import { createSpace } from "../web/js/core/space.js";
 const TRANSIT = JSON.parse(readFileSync(new URL("../web/data/transit.json", import.meta.url))), TRAVEL = JSON.parse(readFileSync(new URL("../web/data/game/travel.json", import.meta.url)));
@@ -173,7 +173,8 @@ export function feetChecker(rows, { ground = () => 0, width = (r) => r.w ?? ROAD
   const lawns = polys.filter(([p]) => p?.length).map(([p, lift]) => polygons(p, c, lift, ground)), bufs = [...streets, ...lawns];
   const tri = topOf(bufs), top = (x, y) => Math.max(tri(x, y), ground(x, y) + base); // (the base plane is drawn everywhere)
   const lawn = topOf(lawns); // (as world.js: off the streets, the drawn lawn / island polygon, else the base)
-  const surf = surfaceOf(on, ground, { width, plan, planLift, off: (x, y) => Math.max(base, lawn(x, y) - ground(x, y)) });
+  const off = (x, y) => Math.max(base, lawn(x, y) - ground(x, y)), old = surfaceOf(on, ground, { width, plan, planLift, off });
+  const laid = process.env.FEET !== "surface" ? footTop(streets) : null, surf = laid ? footDrawn(old, () => laid, (x, y) => ground(x, y) + off(x, y), null) : old; // (as world.js does; FEET=surface: without)
   const r = { n: 0, low: 0, high: 0, worst: [] };
   return {
     add(what, x, y) {

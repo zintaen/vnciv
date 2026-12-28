@@ -19,7 +19,7 @@ register("scene", { id: "iron", order: 975, build(w) {
   g.setAttribute("position", pos); g.setAttribute("uv", uv); g.setAttribute("normal", new BufferAttribute(nor, 3, true)); g.setIndex(new BufferAttribute(idx, 1)); g.setDrawRange(0, 0);
   const mesh = new Mesh(g, mat); mesh.name = "street iron"; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = 1; scene.add(mesh);
   let own = [], at = null, asked = 0, n = 0;
-  if (C.coreRoads) ironSoon({ edges: C.coreRoads.edges, nodes: C.coreRoads.nodes, road: sp.road, level: baseGround, real: w.seen.filter((q) => q[0] < 2), keep: (x, y) => Math.abs(x) < half && Math.abs(y) < half }).then((L) => {
+  if (C.coreRoads) ironSoon({ edges: C.coreRoads.edges, nodes: C.coreRoads.nodes, road: sp.road, level: baseGround, lift: (row, x, y) => (w.osmBridges?.liftFor(row)?.(x, y) || 0) + baseGround(x, y) - w.ground0(x, y), wet: sp.wet, real: w.seen.filter((q) => q[0] < 2), keep: (x, y) => Math.abs(x) < half && Math.abs(y) < half }).then((L) => {
     if (w.disposed) return; own = L; at = null;
     for (const q of own) stats[q.src ? "inferred" : "real"]++;
   }).catch((e) => console.warn("game: covers and inlets", e));

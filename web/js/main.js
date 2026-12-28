@@ -20,7 +20,7 @@ import { createLayout, PANEL_OVER_DOCK_W } from "./app/layout.js";
 import { parseHash } from "./app/urlstate.js";
 import { drawHighlight, drawOverlays, invalidateHighlight, highlightBounds } from "./render/overlays.js";
 import { resourceFilterSig, layerActive, layerError, Z as LAYER_Z } from "./render/map.js";
-import { installExtensions, hurryLate } from "./ext/index.js";
+import { installExtensions } from "./ext/index.js";
 import { MODULES } from "./ext/list.js";
 import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
@@ -313,7 +313,7 @@ async function main() {
     id: "map-buffers",
     release() {
       const had = !!(fade.vp || soon.cv?.width);
-      fade.stop?.(); endFade(); soonCancel();
+      fade.stop?.(); endFade(); soonCancel(); ahead = false;
       if (soon.cv) soon.cv.width = soon.cv.height = 0;
       return had;
     },
@@ -373,6 +373,12 @@ async function main() {
     const v = cam.view();
     const margin = leanFirst ? 0 : CACHE_MARGIN;
     const m = margin / s;
+    // (the street tiles of the screen are in, the margin's not yet: only as far as whole tiles are there; the margin follows)
+    const L = margin ? app.leanBox?.({ ...v, s }, [v.x0 - m, v.y0 - m, v.x1 + m, v.y1 + m]) : null;
+    if (L) {
+      const px = (d) => Math.max(0, Math.min(margin, Math.floor(d * s))), l = px(v.x0 - L[0]), t = px(v.y0 - L[1]), r = px(L[2] - v.x1), b = px(L[3] - v.y1);
+      return { x0: v.x0 - l / s, y0: v.y0 - t / s, x1: v.x1 + r / s, y1: v.y1 + b / s, s, dpr: cdpr(), cssW: cam.w + l + r, cssH: cam.h + t + b, lean: true };
+    }
     const ox = lead ? lead[0] * PAN_LEAD * m : 0, oy = lead ? lead[1] * PAN_LEAD * m : 0;
     return {
       x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr: cdpr(),
@@ -457,20 +463,33 @@ async function main() {
     cache.key = cacheKey();
     cache.fonts = fontsIn;
     record(perf.static, performance.now() - t0);
+    painted();
   }
+  // When the picture last came anew, and when the street houses first stood in it at this zoom (holdStatic)
+  function painted() {
+    const now = performance.now(), h = !!app.streets?.gate?.ok;
+    if (h && !(cache.houses && cache.houseS === cache.vp.s)) cache.houseAt = now;
+    cache.houses = h; cache.houseS = cache.vp.s; cache.at = now; cache.fixed = fixedKey(cache.key);
+  }
+  const fixedKey = (k) => k.replace(/:1:[^;]*/g, ":1"); // (what somebody chose, without the versions of the layers' data)
+  let inputAt = 0;
+  for (const e of ["pointerdown", "keydown", "input"]) addEventListener(e, () => { inputAt = performance.now(); }, { capture: true, passive: true });
   // In the startup batch (below), a re-render while the cache still covers the view at this zoom is spread over
   // several tasks: it draws into a second canvas in steps of about 8 ms (render/map.js drawStaticSteps) while the old
   // cache stays on screen, then the two swap. As one task it was most of the page's main-thread blocking on a phone.
   const soon = { cv: null, ctx: null, gen: null, key: null, vp: null, hits: null, timer: 0, ms: 0, cam: "" };
   const soonCam = () => (cache.vp ? "" : `${cam.x},${cam.y},${cam.scale},${cam.w},${cam.h}`); // the first render follows the camera
+  let ahead = false; // the street's way back up is on its way: the picture it ends over is painted under the cover (at the landing it held the first frame for 110 ms and more)
   function renderStaticSoon(lead) {
-    if (motion.paused()) return; // (covered: a draw then would size the back buffer the cover freed; started once the map shows)
+    if (motion.paused() && !ahead) return; // (covered: a draw then would size the back buffer the cover freed; started once the map shows)
     const key = cacheKey();
     if (soon.gen && soon.key === key && soon.cam === soonCam() && (soon.vp.s === cam.scale || cam.moving || gestureZoom)) return; // already on it
     soonCancel();
+    const vp = staticVp(lead);
+    if (lead && vp.lean) return; // (a pan nears the edge: its tiles are asked for, the picture that covers the screen stays till they are in)
     soon.cv ??= document.createElement("canvas");
     soon.ctx ??= soon.cv.getContext("2d");
-    soon.vp = staticVp(lead);
+    soon.vp = vp;
     sizeFor(soon.cv, soon.vp);
     soon.hits = {};
     soon.boxes = [];
@@ -495,13 +514,13 @@ async function main() {
     const c = cache.vp, v = cam.view();
     return !!c && performance.now() - movedAt < 50 && Math.min(v.x0 - c.x0, v.y0 - c.y0, c.x1 - v.x1, c.y1 - v.y1) * cam.scale > 30;
   };
-  const soonNext = () => { const g = soon.gen, go = () => { if (soon.gen === g) soon.timer = setTimeout(soonStep, 0); }; if (panning()) requestAnimationFrame(go); else go(); };
+  const soonNext = () => { const g = soon.gen, go = () => { if (soon.gen === g) soon.timer = setTimeout(soonStep, 0); }; if (panning() || motion.paused()) requestAnimationFrame(go); else go(); };
   function soonStep() {
     soon.timer = 0;
     if (!soon.gen) return;
-    if (motion.paused()) { soonCancel(); return; } // (covered: started over once the map shows again)
+    if (motion.paused() && !ahead) { soonCancel(); return; } // (covered: started over once the map shows again)
     if (soon.key !== cacheKey() || soon.cam !== soonCam() || soon.fonts !== fontsIn) { soonCancel(); requestDraw(); return; } // something changed: draw() starts over
-    const t0 = performance.now(), most = panning() ? 4 : 8;
+    const t0 = performance.now(), most = panning() || motion.paused() ? 4 : 8;
     let done = false;
     try {
       while (!(done = soon.gen.next().done) && performance.now() - t0 < most);
@@ -515,7 +534,7 @@ async function main() {
     soon.gen = null;
     if (soon.key !== cacheKey()) { requestDraw(); return; }
     // new data in the same view (a street tile set landing, a toggle), or another stage of the zoom: the old picture cross-fades out over the new one
-    const xf = fadeOk() && !fade.vp && cache.vp && (cache.key !== soon.key || stageOf(cache.vp.s) !== stageOf(soon.vp.s)) && bootAt && performance.now() - bootAt > BOOT_MS ? cache.vp : null;
+    const xf = !motion.paused() && fadeOk() && !fade.vp && !cache.vp?.lean && cache.vp && (cache.key !== soon.key || stageOf(cache.vp.s) !== stageOf(soon.vp.s)) && bootAt && performance.now() - bootAt > BOOT_MS ? cache.vp : null;
     [cache.cv, soon.cv] = [soon.cv, cache.cv];
     [cctx, soon.ctx] = [soon.ctx, cctx];
     if (xf) {
@@ -533,6 +552,7 @@ async function main() {
     cache.fonts = soon.fonts;
     soon.cv.width = soon.cv.height = 0; // free the old picture (the next one sizes it again)
     record(perf.static, soon.ms);
+    painted();
     if (!bootAt) { bootAt = performance.now(); leanFirst = false; } // (that was the first render)
     requestDraw();
     scheduleWarm();
@@ -615,7 +635,7 @@ async function main() {
     // A pinch counts as moving: the scale changes every pointer event, and re-rendering each one would stall.
     const settling = moving || gestureZoom;
     // A pan nearing the cache's edge: the next cache (led that way) is painted in the background before it runs off.
-    if (covers && bootAt && !soon.gen && !gestureZoom && !fade.vp && Math.abs(ratio - 1) <= 1e-3) {
+    if (covers && !c.lean && bootAt && !soon.gen && !gestureZoom && !fade.vp && Math.abs(ratio - 1) <= 1e-3) {
       const mx = PREFETCH_PX / cam.scale;
       const lead = [v.x0 - c.x0 < mx ? -1 : c.x1 - v.x1 < mx ? 1 : 0, v.y0 - c.y0 < mx ? -1 : c.y1 - v.y1 < mx ? 1 : 0];
       if ((lead[0] || lead[1]) && c.cssW > cam.w) renderStaticSoon(lead);
@@ -623,9 +643,12 @@ async function main() {
     // An eased zoom (the wheel, + and −): the cache, scaled, stands in for every frame of it, with no full render at the
     // zooms it passes (zoom brief, owner 2026-12-06: a fast scroll re-rendered several times on its way); one that runs
     // off the cache (zooming out) renders once, at the view it lands on, cross-faded in over the old picture.
-    const zt = moving && !gestureZoom && sameKey && cache.cv.width ? cam.zoomTarget : null;
+    // (data landing on the way changes nothing of that while the old picture still fills the view: nine full renders of 10 to
+    // 55 ms in the first two seconds of a wheel zoom from s 30; another lens is painted at once)
+    const fills = c && v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1 && !fade.vp && cache.key?.split("|", 1)[0] === (state.lens?.id ?? "terrain");
+    const zt = moving && !gestureZoom && (sameKey || fills) && cache.cv.width ? cam.zoomTarget : null;
     if (zt) {
-      if (!covers && c.zt !== zt) {
+      if (!covers && !fills && c.zt !== zt) {
         lensFade(false);
         atTarget(zt, () => renderStatic());
         cache.vp.zt = zt;
@@ -633,7 +656,8 @@ async function main() {
     } else if ((!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) && !holdStatic(c, v, ratio)) {
       // the zoom settled in another stage (a tier of core/tiers.js, the city art's lattice, a layer's zoom gate): the new
       // picture cross-fades in over the old one
-      const later = (!settling || ratio > 2) && deferStatic(c, v, ratio); // (painted in steps, the old picture standing in, scaled: at once it held a frame for 130-220 ms)
+      const later = (!settling || ratio > 2 || Math.abs(ratio - 1) <= 1e-3) && deferStatic(c, v, ratio); // (at the scale it has: a zoom all but landed, 159.9999998 of 160, painted whole what landed then)
+      // (painted in steps, the old picture standing in, scaled: at once it held a frame for 130-220 ms)
       if (c && !settling && !later && cache.cv.width && stageOf(cam.scale) !== stageOf(c.s)) lensFade(false);
       // A pure pan (same layer, same zoom) that ran off an edge: lead the new cache in that direction.
       const pan = sameKey && cam.scale === c.s && !gestureZoom
@@ -733,14 +757,15 @@ async function main() {
   // another; each change would re-render the whole static map (~0.5-1 s on a slow phone). While the cache still
   // covers the view at the same zoom, a change waits up to HOLD_MS so the ones that follow it share one render.
   // Panning off the cache or zooming renders at once.
-  const BOOT_MS = 6000, HOLD_MS = 250;
+  const BOOT_MS = 6000, HOLD_MS = 250, DATA_MS = 1000;
   let bootAt = 0, holdUntil = 0, holdTimer = 0;
   // the startup batch's render, spread over several tasks (renderStaticSoon): the cache still covers the view
   // (and the first render, while the loading screen still covers the map)
   // Progressive paint (round 3 of the 2D stream): whenever the old cache still covers the view at this zoom or a
   // closer one (a toggle, data landing, a pan that has not run off, a zoom-in settling), the new render is spread over
   // tasks of ~8 ms (renderStaticSoon) while the old picture stays on screen, so input is never blocked by it.
-  const deferStatic = (c, v, ratio) => !document.hidden && (c ? !!(bootAt && cache.cv.width && !fade.vp &&
+  // (under a cross-fade too, once the new picture is painted: only between lensFade's swap and that painting is the cache not its own)
+  const deferStatic = (c, v, ratio) => !document.hidden && (c ? !!(bootAt && cache.cv.width && fade.vp !== c &&
     v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1 && ratio >= 1 - 1e-3) : !bootAt && !!document.getElementById("loading"));
   function holdStatic(c, v, ratio) {
     const now = performance.now();
@@ -749,6 +774,11 @@ async function main() {
     // layer change waits for the landing (the scaled cache stands in), instead of a full render per change (~0.6 s
     // each on a slow phone). Not during a lens fade (the cache canvas was swapped out for it).
     if (inside && !fade.vp && cam.moving && ratio <= 2 && ((bootAt && now - bootAt <= BOOT_MS) || app.intro?.active)) return true;
+    // for ten seconds after the houses stand, the country's data that still lands (names, borders, shores) shares a new picture a DATA_MS
+    if (inside && !fade.vp && cache.houses && !c.lean && Math.abs(ratio - 1) <= 1e-3 && now - cache.houseAt < 10000 && now - cache.at < DATA_MS && now - inputAt > 500 && fixedKey(cacheKey()) === cache.fixed) {
+      if (!holdTimer) holdTimer = setTimeout(() => { holdTimer = 0; requestDraw(); }, DATA_MS - (now - cache.at) + 1);
+      return true;
+    }
     if (!bootAt || now - bootAt > BOOT_MS || !inside || Math.abs(ratio - 1) > 1e-3) return false;
     if (!holdUntil) holdUntil = now + HOLD_MS;
     if (now >= holdUntil) { holdUntil = 0; return false; }
@@ -922,6 +952,7 @@ async function main() {
   // the +/− keys and the zoom buttons (ext/zoombar): one tier in or out (core/tiers.js), eased round the view's centre
   function zoomStep(dir) {
     const to = stepScale(cam, dir);
+    if (to == null && dir > 0 && !app.seam && app.seamLater) return app.seamLater(cam.w / 2, cam.h / 2, cam.link); // (not loaded yet: kept, as the wheel's)
     if (to == null) return dir > 0 && !!app.seam?.go(cam.w / 2, cam.h / 2); // (one step past the last level: down to the street, for a keyboard as for a wheel)
     cam.zoomBy(cam.w / 2, cam.h / 2, to / (cam.zoomTarget?.scale ?? cam.scale));
     moved();
@@ -1386,14 +1417,16 @@ async function main() {
     toastEl.textContent = msg;
     toastEl.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toastEl.hidden = true), 1800);
+    // (as long as it takes to read, counted from when the loading cover is gone: under it nobody sees it)
+    const ms = Math.max(1800, toastEl.textContent.length * 70);
+    const start = () => { toastTimer = document.getElementById("loading") ? setTimeout(start, 200) : setTimeout(() => (toastEl.hidden = true), ms); };
+    start();
   };
   onNetFail = () => toast(t("Could not load this part of the map: check the connection and try again."));
   ui = createUi(app, {
     toast,
     // A dock opened, closed or changed width: the usable map area changed.
     onLayout: () => { onDocksChanged(); requestDraw(); events.emit("resize", { w: cam.w, h: cam.h, dpr, docks: true }); },
-    onSlotWait: (id) => { if (id === "btn-game") hurryLate(); }, // the role-play module loads late (ext/index.js LATE): now
   });
   const byId = (id) => document.getElementById(id);
   layout.add({ id: "status", el: byId("conditions"), slot: "tl", order: 0, minW: 180, kind: "ambient", priority: 1,
@@ -1568,21 +1601,6 @@ async function main() {
     const setH = () => row && document.body.style.setProperty("--bottom-ui", `${Math.max(0, Math.round(innerHeight - row.getBoundingClientRect().top))}px`);
     if (row && typeof ResizeObserver === "function") new ResizeObserver(setH).observe(row);
     addEventListener("resize", setH);
-  }
-  // 🎮's badge: the explorers online right now, while there are any (ext/game polls /api/presence/count where the Worker
-  // runs and re-renders its status chip in #conditions each time; app.game.counts holds the last answer).
-  {
-    const cond = document.getElementById("conditions"), game = document.getElementById("btn-game");
-    let last = 0;
-    const sync = () => {
-      const n = app.game?.counts?.total | 0;
-      if (n === last) return;
-      last = n;
-      for (const el of document.querySelectorAll("#btn-game .tb-badge")) { el.hidden = n <= 0; el.textContent = n > 0 ? int(n) : ""; }
-      const extra = n > 0 ? `, ${t("{n} online now", { n: int(n) })}` : "";
-      game?.setAttribute("aria-label", (game.dataset.name || "") + extra);
-    };
-    if (cond && game && typeof MutationObserver === "function") new MutationObserver(sync).observe(cond, { childList: true, subtree: true });
   }
   if (donate) ui.addTopButton({ id: "btn-coffee", icon: "☕", label: t("Support the author"), title: t("About the author, and a coffee"), opens: "donate", onClick: () => donate.toggle() })?.setAttribute("aria-haspopup", "dialog");
 
@@ -2012,6 +2030,12 @@ async function main() {
     // (and no cross-fade under way: a new picture landing in the same view fades in over ~0.4 s, so a read then mixes
     // the old and new pictures; CI's squares2d read footprints half-faded, cover 0.47)
     mapCurrent: () => !!cache.vp && cache.key === cacheKey() && !soon.gen && !holdTimer && !fade.vp,
+    /** The covered map is about to show at the camera's place: its picture is painted now, in steps; asked again it goes on, and does nothing once it stands. */
+    paintAhead() {
+      if (!motion.paused()) return;
+      if (!ahead) { ahead = true; motion.soon(); } // (what the map let go under the cover first: without it a river's edge was bare ground for 0.7 s after the landing)
+      if (!app.mapCurrent()) renderStaticSoon();
+    },
     mapLabels: () => cache.seeds?.[0]?.length || 0, // (how many names stand on the settled map: tools/atlas2d.py)
     registerOverlay(o) {
       if (!o || typeof o.draw !== "function") throw new Error("registerOverlay({id, z, space, draw})");

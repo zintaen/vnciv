@@ -3,11 +3,11 @@
  "built": "2026-11-30",
  "build_s": 75,
  "archive": {
-  "file": "vnciv_country_101ecca671.pmtiles",
-  "url": "https://tiles.atlasvn.online/vnciv_country_101ecca671.pmtiles",
-  "dev_url": "dev/country/vnciv_country_101ecca671.pmtiles",
-  "bytes": 165427621,
-  "sha256": "101ecca671b5f85b19cb203c7b062eef0560dd787b50b8c3c6cb408e27ca3679",
+  "file": "vnciv_country_0550302da3.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_country_0550302da3.pmtiles",
+  "dev_url": "dev/country/vnciv_country_0550302da3.pmtiles",
+  "bytes": 165391385,
+  "sha256": "0550302da31f54f870dfdff61b323e1c95b0e260fe0d7e932e2b9c29be6ca05c",
   "tile_compression": "gzip",
   "internal_compression": "gzip"
  },
@@ -278,7 +278,7 @@
  "attribution": "free for the general public, attribution required): produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
  "totals": {
   "tiles": 10422,
-  "bytes": 165427621,
+  "bytes": 165391385,
   "cells": 2843403,
   "cells_by_class": {
    "water": 124461,

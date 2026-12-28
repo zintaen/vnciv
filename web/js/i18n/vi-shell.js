@@ -297,7 +297,7 @@ export default {
   "Search any province, commune, island or airport (press /).": "Tìm bất kỳ tỉnh, xã phường, hòn đảo hay sân bay nào (phím /).",
   "The Map button colours the country by a theme and turns layers on.": "Nút Bản đồ tô màu cả nước theo một chủ đề và bật các lớp.",
   "Journeys: one-minute films over the map, from a flight over Vietnam to Tết and the rice year.": "Hành trình: những thước phim một phút trên bản đồ, từ chuyến bay qua Việt Nam đến Tết và mùa lúa.",
-  "Role-play: go down into a city's streets and walk, ride or fly.": "Nhập vai: xuống phố một thành phố để đi bộ, chạy xe hoặc bay.",
+  "Role-play: zoom in on a city until you stand in its street, then walk, ride or fly.": "Nhập vai: phóng to vào một thành phố đến khi bạn đứng giữa phố, rồi đi bộ, chạy xe hoặc bay.",
   "Try it": "Thử ngay",
   "Start exploring": "Bắt đầu khám phá",
   "Colour the map by a theme, turn on roads, rail, communes and other layers": "Tô màu bản đồ theo chủ đề, bật đường bộ, đường sắt, xã phường và các lớp khác",

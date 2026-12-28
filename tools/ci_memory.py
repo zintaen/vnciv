@@ -36,6 +36,9 @@ from pathlib import Path
 
 CHURN_NOISE = 1.10  # head's churn may be up to 10 % over main's (the spread of means between runners)
 CHURN_ACCEPTED = "2026.12.6"  # the one release whose churn the owner accepted over that (2026-12-28); the next number is held to it again
+# Held against release 2026.12.6 since it is main (merge 9f6938bb7, 2026-12-28): its streets, people and physics ask for more than the main before it,
+# and the owner accepted that once. On a runner: direct entry 1592 MB, from the map 987 MB, so 1751 and 1086 MB are the most a later release may ask for.
+# The factor and the median rule are as they were. The median starts anew from that main: histkey hashes this file, so the figures of the mains before it are left behind.
 HIST_N = 7  # main's churn: the median of up to this many measurements of main (this one and the last pushes')
 PORT = 8790
 RUN = re.compile(r"^run \d+/\d+: memory B ([\d.]+) · GPU ([\d.]+) · churn \(c\) ([\d.]+)", re.M)

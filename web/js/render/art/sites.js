@@ -10,6 +10,7 @@
 //   drawProtected(ctx, set, vp, o)                               protected land: soft green wash + dotted boundary
 //   WONDER_KINDS, WONDER_MOTIFS, MOTIF_LABELS, drawWonder(ctx, kind, x, y, size, {rank, motif, variant})
 //   drawPlaque(ctx, text, x, y, {kind, sub, scale})              screen-space name plate (css px)
+import { RATIO, RED, YELLOW, paintStar } from "../../core/flag.js";
 import { regionLoops } from "./base.js";
 import { bucketPx, deviceScale, getSprite, drawSprite, symbolSprite, makePattern } from "./sprites.js";
 
@@ -266,7 +267,7 @@ function paintAirBase(g, upx, pal, tier, emblem = "star") {
   ink(g, upx, 0.9);
   g.beginPath();
   g.arc(0.42, -0.24, 0.24, 0, TAU);
-  g.fillStyle = emblem === "anchor" ? "#f2ead6" : "#da251d";
+  g.fillStyle = emblem === "anchor" ? "#f2ead6" : RED;
   g.fill();
   ink(g, upx, 0.9);
   if (emblem === "anchor") {
@@ -283,7 +284,7 @@ function paintAirBase(g, upx, pal, tier, emblem = "star") {
   } else {
     g.beginPath();
     star(g, 0.42, -0.24, 0.17, 5, 0.42);
-    g.fillStyle = "#ffcd00";
+    g.fillStyle = YELLOW;
     g.fill();
   }
   if (tier === "major") {
@@ -690,18 +691,17 @@ function curvedRoof(g, upx, cx, y, w, h, col) {
   }
 }
 
-/** The national flag on a pole: red with a gold star; foot of the pole at (x, y), pole height h, flag width fw. */
+/** The national flag on a pole: core/flag.js; foot of the pole at (x, y), pole height h, flag width fw. */
 function flagVN(g, upx, x, y, h, fw = 0.36) {
   g.strokeStyle = "#3a2c1c";
   g.lineWidth = Math.max(1 / upx, 0.035);
   g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - h); g.stroke();
-  const fh = fw * 0.66, y0 = y - h;
+  const fh = fw / RATIO, y0 = y - h;
   g.beginPath();
   g.moveTo(x, y0); g.quadraticCurveTo(x + fw * 0.5, y0 - 0.04, x + fw, y0 + 0.02);
   g.lineTo(x + fw, y0 + fh + 0.02); g.quadraticCurveTo(x + fw * 0.5, y0 + fh - 0.04, x, y0 + fh); g.closePath();
-  fillInk(g, upx, "#da251d", 0.7);
-  g.beginPath(); star(g, x + fw * 0.5, y0 + fh * 0.5, fh * 0.32, 5, 0.42);
-  g.fillStyle = "#ffcd00"; g.fill();
+  fillInk(g, upx, RED, 0.7);
+  paintStar(g, fw, x + fw * 0.5, y0 + fh * 0.5 - 0.015); // (the cloth waves up there)
 }
 
 function windowGrid(g, x0, y0, cols, rows, dx, dy, w, h, col, skip = null) {

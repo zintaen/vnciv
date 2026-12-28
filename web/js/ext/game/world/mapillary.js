@@ -15,6 +15,7 @@ export const MAPILLARY_LOGO_SVG = '<svg class="mly-logo" viewBox="20 20 287 77" 
 const WORLD = 16384;
 const TILE_UNITS = WORLD / 2 ** 12; // z12 = 4 map units (800 m)
 const M_PER_UNIT = 200;
+const PASS_M = 1; // m of pavement kept free beside a sign's post, on one side of it at least
 const CELL = 16; // m: spatial hash bucket for O(N) sign dedupe
 let env = null;
 let cache = null;
@@ -296,10 +297,10 @@ export function placeSigns(candidates, sp, existingSpots = [], {
     const has = (p) => p.codes.some(([q, v]) => q === code && (v ?? null) === (info.value ?? null)), alike = (p) => Math.cos(p.yaw - yaw) > 0.94, room = (p) => alike(p) && p.codes.length < 3 && !p.codes.some(([q]) => q === code);
     // the same sign seen from two rides (its places differ by some metres, its facing by some degrees): one face, facing alike within 15 m, or within 25 m on the same side of the street with no
     // junction between (it holds that far: a second one would say nothing), or within 8 m turned by up to 75 degrees
-    const twice = (x, y) => gridAny(spotGrid, x, y, 25, (p) => { const c1 = Math.cos(p.yaw - yaw); if (c1 < 0.25 || !has(p)) return false; const D = Math.hypot(p.x - x, p.y - y); if (/^H/.test(info.code)) return D <= 5; /* (the arrows round a bend stand in a row) */ if (D <= 8 || (D <= selfDedupeM && c1 > 0.7)) return true;
+    const twice = (x, y, face = yaw) => gridAny(spotGrid, x, y, 25, (p) => { const c1 = Math.cos(p.yaw - face); if (c1 < 0.25 || !has(p)) return false; const D = Math.hypot(p.x - x, p.y - y); if (/^H/.test(info.code)) return D <= 5; /* (the arrows round a bend stand in a row) */ if (D <= 8 || (D <= selfDedupeM && c1 > 0.7)) return true;
       const t = (X, Y) => (X - fx) * dx + (Y - fy) * dy, l = (X, Y) => (X - fx) * dy - (Y - fy) * dx; return c1 > 0.7 && Math.abs(l(p.x, p.y) - l(x, y)) < 4 && !junctions?.(fx, fy, dx, dy, t(x, y), t(p.x, p.y)); });
     const up = Math.sign(dx * Math.sin(yaw) - dy * Math.cos(yaw)), on = (t) => !junctions?.(fx, fy, dx, dy, t0, t, (t - t0) * up > 0), told = (k, spot) => report?.(k, c, spot, [fx, fy, dx, dy]);
-    const join = (p) => { if (twice(p.x, p.y)) return told("seen twice"); p.codes = onPost([...p.codes, ...codes]); p.code = p.codes[0][0]; told("on a sign's post", p); };
+    const join = (p) => { if (twice(p.x, p.y, p.yaw)) return told("seen twice"); p.codes = onPost([...p.codes, ...codes]); p.code = p.codes[0][0]; told("on a sign's post", p); };
     const kerb = (backs, ks, ok1, sd = s) => { for (const back of backs) if (on(back)) for (const k of ks) { const o = sd * (n.hw + k), tx = fx + dx * back + dy * o, ty = fy + dy * back - dx * o; if (ok1(tx, ty)) return [tx, ty]; } return null; };
     const out = Array.from({ length: 8 }, (_, k) => half + 0.5 + k / 2).filter((k) => k < half + 4), NEAR = [0, -2.5, 2.5, -5, 5, -7.5, 7.5], drawn = (x, y) => off(x, y) <= half + 1.7 && ok(x, y, half); // (a street drawn wider there than its own line says, a rounded corner or a measured mouth: out to that kerb, no farther from it than Article 18 has it, and a few metres along the street at most)
     const own = (q) => { const m = q && sp.road.nearest(c.x, c.y, 8)?.row; return m && (m === q || (m.src && m.src === q.src)); };
@@ -313,15 +314,23 @@ export function placeSigns(candidates, sp, existingSpots = [], {
       if (post && room(post) && on((post.x - fx) * dx + (post.y - fy) * dy)) { join(post); continue; }
       if (any) at = null; // (a full post, or one that faces others: beside it)
     }
+    let loose = null; const pass = (x, y) => { if (off(x, y) - POST_R >= PASS_M) return true; const l = (x - fx) * dy - (y - fy) * dx >= 0 ? 1 : -1, d = POST_R + PASS_M / 2, X = x + dy * l * d, Y = y - dx * l * d; return !sp.hit(X, Y, PASS_M / 2) && !sp.wet(X, Y) && off(X, Y) >= PASS_M / 2; }; // (a metre to walk by, between post and kerb or behind it)
+    if (at && !pass(...at)) { loose = at; at = null; } // (it stays there only when no place, post or pole near leaves that metre)
     if (!at) { // no room at its place: beside the posts there; on the post, the lamp or the power pole that stands nearest on its side; else along its side, never past a junction
       const alone = (x, y) => !gridAny(spotGrid, x, y, 2 * half + 0.1), side = (x, y, R) => { const t = (x - fx) * dx + (y - fy) * dy, l = ((x - fx) * dy - (y - fy) * dx) * s; return Math.abs(t) <= R && l > 0 && l < n.hw + 6 && on(t) ? Math.abs(t - t0) : Infinity; };
-      at = kerb(NEAR, [...offsets(half), ...out], (x, y) => drawn(x, y) && alone(x, y));
+      const walk = (x, y) => drawn(x, y) && alone(x, y) && (pass(x, y) || (loose ||= [x, y], false));
+      at = kerb(NEAR, [...offsets(half), ...out], walk);
       if (!at) { let p = null, D = 12; gridAny(spotGrid, fx, fy, 24, (q) => { const d = room(q) ? side(q.x, q.y, 12) : D; if (d < D) { D = d; p = q; } return false; }); if (p) { join(p); continue; } }
       if (!at && half < 0.8) { let D = 12; for (const [x, y, R] of sp.hang?.(fx, fy, 24) || []) { const d = side(x, y, 12), X = x + Math.sin(yaw) * R, Y = y - Math.cos(yaw) * R; if (d < D && alone(X, Y) && !sp.occ?.near(X, Y, 1.2).some((q) => Math.hypot(q[0] - x, q[1] - y) > 0.05) /* (no trunk's limbs before its face) */ && off(X, Y) >= Math.min(0.3, half)) { D = d; at = [X, Y]; hung = true; } } }
       const LONG = [10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30].flatMap((b) => [-b, b]), ks = [...offsets(half), ...out], beside = (x, y) => drawn(x, y) && alone(x, y);
-      if (!at) at = kerb(LONG, ks, beside);
+      if (!at && loose) at = kerb(LONG.filter((b) => Math.abs(b) <= 12.5), ks, walk) || loose;
+      if (!at) at = kerb(LONG, ks, walk) || loose;
       if (!at) at = kerb([...NEAR, ...LONG], ks, beside, -s); // (no pavement at all on its side, between two carriageways: across, for the same drivers)
       const WIDE = Array.from({ length: 32 }, (_, k) => half + 4 + k / 2); if (!at) at = kerb([...NEAR, ...LONG], WIDE, beside) || kerb([...NEAR, ...LONG], WIDE, beside, -s); // (over the middle of a wide street: at its kerb)
+      if (!at) { // (at last a tight place: the post off the carriageway and free of all that stands there, its plate over the pavement or a yard: a wide plate needed a metre and more on each side; by a street tile's seam most had none)
+        const tight = (x, y) => off(x, y) >= 0.35 && !sp.hit(x, y, POST_R) && !sp.wet(x, y) && !sp.occ?.hit(x, y, POST_R, (k) => rootedKey(k) || k === "heads" || k === "things" || k === "statue" || k === "parked", 0.05, true) && !gridAny(spotGrid, x, y, 2 * POST_R + 0.05), T = Array.from({ length: 51 }, (_, k) => (k % 2 ? 1 : -1) * Math.ceil(k / 2)), K = Array.from({ length: 40 }, (_, k) => 0.4 + k / 4);
+        for (const sd of [s, -s]) if ((at = kerb(T, K, tight, sd))) break;
+      }
       if (!at) { told("no kerb with room before the next junction"); continue; }
       if (gridAny(osmGrid, ...at, dedupeOsmM)) { told("mapped already"); continue; }
       if (twice(...at)) { told("seen twice"); continue; }

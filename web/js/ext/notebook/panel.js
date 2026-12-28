@@ -4,6 +4,7 @@
 // In the atlas it is a left dock (mode "notebook"); in the role-play the game's 📔 shows the same panel in its dialog.
 // Its marks on the map show only while it is open, or everywhere once "Show my places" is ticked inside it.
 // A postcard link (#pc=…) opens a read-only card at that spot; it never touches the reader's own game or notebook.
+import { RED, paintStar } from "../../core/flag.js";
 import { t, lang } from "../../i18n.js";
 import { esc, int, fixed } from "../../format.js";
 import { lonLatToMap } from "../../core/util.js";
@@ -317,8 +318,8 @@ export function drawCard(cv, c, im) {
   const sx = 990, sy = 60, sw = 150, sh = 180;
   g.fillStyle = "#fff"; g.fillRect(sx, sy, sw, sh);
   g.fillStyle = "#f6ecd4"; for (let k = 0; k <= sw; k += 15) { g.beginPath(); g.arc(sx + k, sy, 5, 0, 6.3); g.arc(sx + k, sy + sh, 5, 0, 6.3); g.fill(); } for (let k = 0; k <= sh; k += 15) { g.beginPath(); g.arc(sx, sy + k, 5, 0, 6.3); g.arc(sx + sw, sy + k, 5, 0, 6.3); g.fill(); }
-  g.fillStyle = "#da251d"; g.fillRect(sx + 12, sy + 12, sw - 24, sh - 24);
-  g.fillStyle = "#ffff00"; g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, r = k % 2 ? 12 : 30; g.lineTo(sx + sw / 2 + r * Math.cos(a), sy + 70 + r * Math.sin(a)); } g.fill();
+  g.fillStyle = RED; g.fillRect(sx + 12, sy + 12, sw - 24, sh - 24);
+  paintStar(g, 150, sx + sw / 2, sy + 70);
   g.fillStyle = "#fff8e6"; g.textAlign = "center"; g.font = "600 17px system-ui, sans-serif"; g.fillText("VIỆT NAM", sx + sw / 2, sy + 130, sw - 30); g.font = "15px system-ui, sans-serif"; g.fillText((c.place || "").slice(0, 22), sx + sw / 2, sy + 152, sw - 30);
   // the postmark: solar date round the rim, lunar date in the middle
   const p = vnParts(c.at), l = lunarDate(c.at), mx = 850, my = 200;

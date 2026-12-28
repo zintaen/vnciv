@@ -4,6 +4,9 @@ Thank you for helping. The rules live in one place: **[docs/CONTRIBUTING.md](../
 (sourcing, isolation, i18n, the verification checklist). Start with [docs/README.md](../docs/README.md) for the
 architecture and the data contracts.
 
+Want to build a street, an area or a model with an AI agent, without knowing how to program? [docs/BUILD_GUIDE.md](../docs/BUILD_GUIDE.md)
+(Tiếng Việt, English).
+
 In short:
 
 - Every number and place comes from a downloaded source registered in `pipeline/sources_<name>.py`; nothing typed from memory.

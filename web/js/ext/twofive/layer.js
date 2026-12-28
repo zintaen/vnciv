@@ -135,9 +135,9 @@ export function createLayer({ shadows = true, strong = false } = {}) {
   const setSize = renderer.setSize.bind(renderer), setPixelRatio = renderer.setPixelRatio.bind(renderer);
   let mine = null, lent = null, swapped = false;
   function own() {
-    if (!mine || swapped) return;
-    const theirs = settings(); swapped = true; set(mine);
-    queueMicrotask(() => { swapped = false; if (mine) set(theirs); });
+    const ours = mine || lent; if (!ours || swapped) return; // (lent: the session has the canvas, and the map's shaders are made meanwhile: atlas25d come)
+    const theirs = settings(); swapped = true; set(ours);
+    queueMicrotask(() => { swapped = false; if (mine || lent) set(theirs); });
   }
   const W = { w: 0, h: 0, dpr: 0 }, M = new Array(16);
   let drawn = 0, keep = 0;

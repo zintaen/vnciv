@@ -47,7 +47,7 @@ _SEAM = ("(async () => { " + _H +
          " const out = { ends: 0, width: [], height: [], tiles: 0, tex: 0 };"
          " for (const e of ends.filter((_, k) => k % Math.max(1, Math.floor(ends.length / 12)) === 0).slice(0, 12)) {"
          "  put(e.x + 30 * e.ux, e.y + 30 * e.uy, 0);"
-         "  if (!(await until(() => S.detail && S.detail.piece(e.x + 4 * e.ux, e.y + 4 * e.uy), 45000))) continue;"
+         "  if (!(await until(() => S.detail && S.detail.piece(e.x + 4 * e.ux, e.y + 4 * e.uy) && S.detail.surface(e.x + 1.5 * e.ux, e.y + 1.5 * e.uy) != null, 45000))) continue;"
          "  const a = W.space.road.nearest(e.x - 4 * e.ux, e.y - 4 * e.uy, 8), b = S.detail.piece(e.x + 4 * e.ux, e.y + 4 * e.uy); if (!a || a.d > a.hw) continue;"
          "  out.ends++; const dw = Math.abs(a.hw - b.hw), at = (t) => W.surface(e.x + t * e.ux, e.y + t * e.uy), g = (t) => (at(t * 6) - at(t)) / 1.25, dz = Math.max(Math.abs(at(0.25) - g(0.25) * 0.25 - at(-0.25) + g(-0.25) * 0.25), Math.abs(g(0.25)) > 0.21 ? Math.abs(at(1.5) - at(-1.5)) : 0); /* (the step at the edge: each side carried on to it at its own gradient, for a street that climbs 7 % is no step; steeper than the builder's 1 in 5 it is a wall) */"
          "  if (dw > 0.3) out.width.push([Math.round(e.x), Math.round(e.y), +a.hw.toFixed(2), +b.hw.toFixed(2)]); if (dz > 0.1) out.height.push([Math.round(e.x), Math.round(e.y), +dz.toFixed(2)]); }"

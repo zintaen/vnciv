@@ -113,6 +113,9 @@ class ValidateWorld(unittest.TestCase):
         self.assertEqual((st["bRoad"], st["pRoad"], st["pWater"]), (0, 0, 0))  # (pWater: each tile's own square's water, detail/tiles.js ownRings)
         self.assertGreater(st.get("feet", 0), 10_000)  # street furniture and the centre tiles' sim agents on the drawn street layer
         self.assertEqual((st["feetLow"], st["feetHigh"]), (0, 0))
+        for k, cap in {"dryOnWater": 230, "wetOnLand": 20}.items():  # (of 1.5 million points of the ground, by the game's own rule against the map's water: 176 and 0 on 28 December; what is left are banks of a metre or two)
+            with self.subTest(k):
+                self.assertLessEqual(st["drawn"][k], cap, st["drawn"]["worst"][:3])
         print(f"\n    houses over water: {st['bWater']}, and {st.get('bWaterUnder', 0)} with under 2 m2 over it (not counted)")
         for k, cap in {"bRail": 30, "bWater": 120, "bB": 400, "pBuilding": 10, "vInBuilding": 40, "vInWater": 50}.items():
             with self.subTest(k):
@@ -133,8 +136,7 @@ class ValidateWorld(unittest.TestCase):
         self.assertGreater(sm["kerbs"]["n"], 150)  # (the scenes in true metres: kerb to kerb)
         print(f"    road ends without a width: {sm['kerbs']['noWidth']}; buildings on rail named apart: {st.get('bRailNamed')}")
         self.assertEqual([e for e in sm["kerbs"]["noWidth"] if e[-1] != "both"], [])
-        print(f"    kerb steps over 0.3 m at scene edges: {len(sm['kerbs']['over'])}, listed {sm['kerbs']['listed']} (data/kerb-steps.json): "
-              f"{sm['kerbs']['over']}")
+        print(f"    kerb steps over 0.3 m at scene edges: {len(sm['kerbs']['over'])}: {sm['kerbs']['over']}")
         self.assertLessEqual(sm["kerbs"]["max"], 0.3)
 
 

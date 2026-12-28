@@ -55,13 +55,13 @@ Into a rigid post (S2) the same sedan is pushed in 0.22 m at 20 km/h, 0.40 at 30
 | Engine, radiator | speed scale by health (0.8 / 0.55 / 0.4), random stalls | only blows at the engine's end count | from 8: power x 0.8; from 11: smoke, x 0.55, stalls; from 17: stands | O |
 | Steering | random pull, up to 0.18, either side | pull toward the wheel that was hit | bent rim: 0.05; burst tyre: 0.12 front, 0.05 rear, always to its own side; top speed 40 km/h; that wheel's grip x 0.4 | O |
 | Tyre, rim | nothing | burst, bent | by a blow: hurt.json wheel 6 / 12 / 18. By a kerb: see kerbs | O |
-| Two-wheeler's fork | nothing | stuck, not rideable | 6: pulls 0.08 to the side of the blow; from 11: not rideable, only pushed until the rewind; B (call the bicycle) and other vehicles stay open to the player. Rim 5: wobble, grows with speed; 10: at most 15 km/h | O |
+| Two-wheeler's fork | nothing | stuck, not rideable | 6: pulls 0.08 to the side of the blow; from 11: not rideable, only pushed, and it stays so (time does not repair what somebody rode); B (call the bicycle) and other vehicles stay open to the player. Rim 5: wobble, grows with speed; 10: at most 15 km/h | O |
 | Brakes | nothing | weaker | a wheel that hangs loose does not brake: its share of the braking is gone | D |
 | Overturned | health to 8 %, always burns, explodes after 4 s | scrape, glass, mirrors on the side it lies on | no fire from overturning alone. Energy of the fall and the slide goes through the same rule | order |
 | Fire | from health only, 4 s to the explosion | point of the blow | smoke / fire / explosion from ONE blow at engine or tank: car 11 / 17 / 22, two-wheeler 10 / 15 / 20 (hurt.json); fire from health burns 40 s before the explosion: 10 s smoke, 15 s small flames, 15 s large ones; bystanders leave at the smoke | order for 40 s, O |
 | Rider thrown | sum of speeds against bailSpeed, or braking | the vehicle's change of speed | same bailSpeed values, compared with the change of speed from `collide` | O |
-| Other traffic | becomes a loose body, stays until the rewind | drives on damaged or stops by itself | under 5: drives on; 5 to 11: pulls over at the kerb, hazard lights; above, or tyre or fork gone: stands with hazard lights, traffic goes round as the law allows (traffic agent's pass.js) | O |
-| Rewind | position and dents | part states, tyre, steering, fire timer | equal to the first state field by field | order |
+| Other traffic | becomes a loose body, stays until the rewind | drives on damaged or stops by itself; knocked over, its own people lift it and ride on as damaged as it is (see "Who repairs") | under 5: drives on; 5 to 11: pulls over at the kerb, hazard lights; above, or tyre or fork gone: stands with hazard lights, traffic goes round as the law allows (traffic agent's pass.js) | O |
+| Rewind | position and dents, always back to whole | part states, tyre, steering, fire timer; back to the state before the blow | equal to the state before the blow field by field, never better (see "Who repairs") | order |
 
 Real rarity of fire [S5]: 2.42 % of the cars in FATAL crashes in the USA burned (1979-1992: 6,854 of 283,598). No share by speed is published there. The game's 17 m/s (61 km/h into a wall) is generous on purpose.
 
@@ -185,6 +185,21 @@ physics.json needs three new materials: asphalt, soil (with sand), water. I add 
 2. `person` and `animal`: measure = change of speed (table above), fields `height` and `kg`.
 3. Vehicles: numbers fit, no change before the first drives.
 
+### Who repairs: people first, time after (owner 2026-12-28)
+
+One ladder, the same whoever struck (the player, the superhero, another vehicle, a tank that blows up). It asks who is there and what they can do, never who did it.
+
+| Whose | What happens | Damage |
+|---|---|---|
+| Its own people are there and it still runs (below fire) | They get up, walk back, lift it by hand (`people/mount.js`) and ride on. Time does not touch it. At most 4 people lift at once, the others stand by theirs and wait | kept; whole again only when it comes by the next time |
+| Its people are afraid (a bang, a fire) | They back off at most 15 m from it (`social/bubble.js` `RIDER_FEAR_M`), look on, and come back when the stimulus has passed | kept |
+| The player rode it (borrowed or their own) | It lies where it fell until the player lifts it. Time never moves it and never makes it better. Left alone, a borrowed one is back at its owner's place once nobody looks | kept, there too |
+| Nobody's, or its people cannot use it any more (burning, burnt out), and everything that is no vehicle (trees, walls, stalls, the kerb's row) | Time runs back for it once the street is calm: 6 s after a blow, 10 s after the last bang (`rewind.hero`: the hero's blow and a tank alike) | as before the blow, with whatever it had from before; a wreck is whole again |
+| It only stands there with a dent | Nothing: no healing in place. What came off it lies in the street until nobody looks | kept |
+| The net (a stopgap until passers-by help) | One that lies longer than 30 s in a lane (`rewind.latest`), 90 s beside it (`rewind.kerb`), is stood up where it is | kept |
+
+The player's own bicycle (B): it keeps its damage from call to call as long as it can be ridden. Past riding (fork from 11, wheel off, burnt) nobody repairs it and there is no charge: the wreck lies as the physics left it and is taken away, its pieces with it, once the player does not look at it or is 25 m off, after 30 s at the latest (it fades out within a second, by the dither of the posts and trunks between camera and player: `world/materials.js` `fading`), never while it slides or they are being thrown off it; B takes it away at once and brings a whole one. There is never a second one. The save holds no vehicle (`core/gamestate.js`), so a wreck cannot come back from it. Rule: `drive/blow.js` `spent`, `wreckStays`; `live.js` `callBike`, `mineSpent`.
+
 ## 5. Checks
 
 1. Energy before = energy after + taken in by both + friction, within 10 %, for: car-car, car-bus, bike-car, car-post (holds / bends / breaks), car-tree 20 and 40 cm, square and at 20 degrees.
@@ -192,7 +207,7 @@ physics.json needs three new materials: asphalt, soil (with sand), water. I add 
 3. Glancing blow at 60 km/h and 10 degrees: scratches and a mirror, no crush, no fire.
 4. Burst left front tyre pulls left, right one right, 20 seeds each; no random number left in the rule.
 5. Fork over 11: throttle does nothing, pushing works.
-6. Rewind: state after = state before, field by field, fire timer included.
+6. Rewind: state after = state before the blow, field by field, fire timer included; a vehicle with an older dent comes home with that dent (`physics/others.test.mjs`).
 7. Each check is red with today's rule, or it does not count.
 8. A kept post, a kept tree and a stool inside a temple's yard: same blow, no change; the same things outside give way.
 9. After a fork blow over 11 the player gets away with B and with a parked vehicle.

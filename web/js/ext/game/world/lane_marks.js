@@ -20,7 +20,7 @@ export function seenMarks(seen, grid, lanes, crossings = []) {
     if (k === 3) {
       if (one ? Math.abs(o) > n.hw * 0.8 : W < 5) continue;
       if (crossings.concat(stops).some((z) => Math.abs((z.x - px) * ux + (z.y - py) * uy) < 9 && Math.abs((z.x - px) * uy - (z.y - py) * ux) < n.hw && Math.abs(z.ux * ux + z.uy * uy) > 0.8 && (z.line ? z.ux * ux * way + z.uy * uy * way > 0 : true))) continue;
-      stops.push({ x: px, y: py, ux: ux * way, uy: uy * way, w: W, stops: [1], full: !!one, line: true, src: "seen" }); continue;
+      stops.push({ x: px, y: py, ux: ux * way, uy: uy * way, w: W, stops: [1], full: !!one, cls: r[0], line: true, src: "seen" }); continue;
     }
     // lanes from the row's left edge: those against it (b), then those along it (f); on a one-way street all of them
     const j = Math.max(0, Math.min(f + b - 1, Math.floor((n.hw - o) / (W / (f + b))))), lane = one ? (way > 0 ? j : of - 1 - j) : Math.max(0, Math.min(of - 1, way > 0 ? j - b : b - 1 - j));

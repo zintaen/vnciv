@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { FIELDS, makePersona } from "../npc/persona.js";
 import { ROLES, JOB_ROLE_MAP, deriveSocialProfile, desiredSchedule } from "./traits.js";
 import { createStimulusBus, STIMULI } from "./stimulus.js";
-import { CHATTER, pickChatter, roleChatterKey } from "./chatter.js";
+import { createBlow } from "../physics/blow.js";
+import { CHATTER, fitting, pickChatter, roleChatterKey } from "./chatter.js";
 import {
   MELEE_MOVES, BATON_MOVE, GETUP_MS, createVitals, canMelee, startMelee, applyDamage, reviveAtHospital, healAtStall,
   stepVitals, createRagdollBody, stepRagdollSlide,
@@ -12,8 +13,7 @@ import { breach } from "./reminders.js";
 import { createReputationState, recordSocialAction, reputationTier } from "./reputation.js";
 import { evaluateNpcDecision, detectAiTrafficFenderBenders } from "./brain.js";
 import {
-  PROMOTE_R, DEMOTE_R, MAX_ACTIVE_NPCS, createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, registerEjectedDriver,
-} from "./bubble.js";
+  PROMOTE_R, DEMOTE_R, MAX_ACTIVE_NPCS, createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, registerEjectedDriver, DIALOGUE_POOLS, pickDialogue } from "./bubble.js";
 
 test("persona.js FIELDS remain untouched while traits derive deterministic profiles and schedules", () => {
   assert.deepEqual(FIELDS, ["id", "key", "province", "name", "short", "age", "group", "job", "hometown", "temperament", "speech", "look"]);
@@ -49,7 +49,7 @@ test("3-hit comedic melee, 115 hospital revival + 5s shield, ragdoll slide, and 
   // Heavy hit drops to KO and schedules 3s hospital revival
   const ko = applyDamage(v, { dmg: 120, knockback: 7, forceKnockdown: true }, 2000);
   assert.equal(ko.state, "ko");
-  assert.equal(ko.hatOff, true);
+  assert.equal(ko.hatOff, false, "a strapped helmet stays on");
   assert.equal(ko.sandalOff, true);
 
   let revSignal = false;
@@ -374,7 +374,7 @@ test("B5 hospital revival clears the reminders and their officers; enclosed car 
     vehicleId: "veh_1", vehicleKind: "sedan", vehicleEnclosed: true,
     vitals: createVitals({ maxHp: 100 }),
   };
-  syncBubble(wCar, pCar, [{ id: "f_car", seed: 7, x: 0.3, y: 1.5, yaw: 0 }], [], 2000);
+  syncBubble(wCar, pCar, [{ id: "f_car", role: "thanh_nien", seed: 7, x: 0.3, y: 1.5, yaw: 0 }], [], 2000);
   const npc = wCar.npcs.get("f_car");
   npc.profile.traits = { bravery: 0.99, temper: 0.99, curiosity: 0.1, lawfulness: 0.1, friendliness: 0.1 };
   wCar.bus.emit({ type: STIMULI.PUNCH, x: 0, y: 0, actorId: "me", targetId: "f_car", severity: 1 }, 2010);
@@ -439,9 +439,118 @@ test("Round 3-v2: expanded Vietnamese societal ROLES, JOB_ROLE_MAP, schedules, a
   }
 });
 
+test("whoever was knocked off their motorbike steps onto the road to it, a stroller does not", () => {
+  for (const rides of [null, "ai_1"]) {
+    const world = createSocialWorld({ region: "south" }), player = { id: "me", x: 0, y: 30, yaw: 0, speed: 0, vitals: createVitals() };
+    syncBubble(world, player, [{ id: "w_1", seed: 3, x: 6, y: 14, yaw: 1 }], [], 1000); const n = world.npcs.get("w_1"); n.rides = rides;
+    for (let i = 0; i < 100; i++) { n.homing = { x: 12, y: 14 }; n.intent = { action: "routine", score: 1 }; n.commitUntil = 1e9; stepSocialWorld(world, player, 0.05, 1000 + i * 50, { hit: () => false, road: (x) => x > 8 }); }
+    assert.ok(rides ? Math.abs(n.x - 12) < 0.1 : n.x < 8.01, `${rides}: at ${n.x}`);
+  }
+});
+test("a parked vehicle that time made whole warns nobody of its fire any more", () => {
+  const world = createSocialWorld({ region: "south" }), player = { id: "me", x: 0, y: 0, yaw: 0, speed: 0, vitals: createVitals() }, v = { id: "p_1", kind: "scooter", x: 8, y: 0, h: 0, controller: "empty", moved: true, health: null };
+  syncBubble(world, player, [], [v], 1000); const fire = { ...world.vehicles.get("p_1").health, stage: 3, burnTimer: 20 };
+  syncBubble(world, player, [], [{ ...v, health: fire }], 1100); stepSocialWorld(world, player, 0.05, 1150, {}); assert.ok(world.bus.queryNear(8, 0, 20, 1150).some((e) => e.type === "FIRE_WARNING"), "it burns: a warning");
+  syncBubble(world, player, [], [v], 1200); assert.equal(world.vehicles.get("p_1").health.stage, 0, "whole again"); stepSocialWorld(world, player, 0.05, 9000, {}); assert.equal(world.bus.queryNear(8, 0, 20, 9000).length, 0, "and no warning");
+});
+test("knocked off their motorbike, they back off from a bang 15 m from it at most, look on, and walk back when it is over", () => {
+  const world = createSocialWorld({ region: "south" }), player = { id: "me", x: 0, y: 30, yaw: 0, speed: 0, vitals: createVitals() }, bike = { x: 12, y: 14 };
+  syncBubble(world, player, [{ id: "w_1", seed: 3, x: 9, y: 14, yaw: 1 }], [], 1000); const n = world.npcs.get("w_1"); n.rides = "ai_1"; world.bus.emit({ type: "EXPLOSION", x: 13, y: 14, severity: 1 }, 1000);
+  let far = 0; const run = (from, s) => { for (let i = 0; i < s * 20; i++) { n.homing = { ...bike }; stepSocialWorld(world, player, 0.05, from + i * 50, { hit: () => false }); far = Math.max(far, Math.hypot(n.x - bike.x, n.y - bike.y)); } };
+  run(1000, 8); const d = Math.hypot(n.x - bike.x, n.y - bike.y); assert.ok(d > 12 && far <= 15.01 && n.intent.action === "flee", `they stand off: ${d}, at most ${far}`);
+  run(9000, 12); assert.ok(Math.hypot(n.x - bike.x, n.y - bike.y) < 0.2 && far <= 15.01 && n.intent.action === "routine", `and are back: ${n.x} ${n.y}`);
+});
 test("a passer-by thrown off the route walks back to it, no jump", () => {
   const world = createSocialWorld({ region: "south" }), player = { id: "me", x: 0, y: 30, yaw: 0, speed: 0, vitals: createVitals() }, rail = [{ id: "w_1", seed: 3, x: 12, y: 14, yaw: 1 }];
   syncBubble(world, player, rail, [], 1000); const n = world.npcs.get("w_1"); n.x = 6; let x = 6, i = 0;
   do { n.intent = { action: "routine", score: 1 }; n.commitUntil = 1e9; stepSocialWorld(world, player, 0.05, 1000 + i * 50); n.intent = { action: "routine", score: 1 }; syncBubble(world, player, rail, [], 1000 + i * 50); assert.ok(Math.abs(n.x - x) < 0.31, `a jump of ${(n.x - x).toFixed(2)} m`); x = n.x; } while (n.homing && ++i < 400);
   assert.ok(i > 20 && Math.abs(n.x - 12) < 0.01, `home after ${i} steps`);
+});
+test("knocked off behind a house, they walk round it to their motorbike; shut in, they let it go", () => {
+  const box = (x, y, r, [x0, y0, x1, y1]) => x > x0 - r && x < x1 + r && y > y0 - r && y < y1 + r;
+  for (const [name, walls] of [["court", [[0, 9, 20, 10], [0, 0, 1, 10], [19, 2, 20, 10]]], ["shut", [[8, 9, 16, 10], [8, 1, 16, 2], [8, 1, 9, 10], [15, 1, 16, 10]]]]) {
+    const world = createSocialWorld({ region: "south" }), player = { id: "me", x: 0, y: 30, yaw: 0, speed: 0, vitals: createVitals() }, bike = { x: 12, y: 14 }, hit = (x, y, r) => walls.some((w) => box(x, y, r, w));
+    syncBubble(world, player, [{ id: "w_1", seed: 3, x: 12, y: 6, yaw: 1 }], [], 1000); const n = world.npcs.get("w_1"); n.rides = "ai_1"; let t = 0, worst = 0;
+    for (; t < 60 && n.rides && Math.hypot(n.x - bike.x, n.y - bike.y) > 0.4; t += 0.05) { n.homing = { ...bike }; const a = performance.now(); stepSocialWorld(world, player, 0.05, 1000 + t * 1000, { hit }); worst = Math.max(worst, performance.now() - a); assert.ok(!hit(n.x, n.y, 0.3), "never in the wall"); }
+    if (process.env.WHY) console.log(name, "s", t.toFixed(1), "worst step ms", worst.toFixed(1)); assert.ok(name === "court" ? n.rides && t < 25 : !n.rides && t < 15, `${name}: ${t} s, rides ${n.rides}, at ${n.x} ${n.y}`);
+  }
+});
+test("200 yards of walls and posts at random: every knocked-off rider comes home or lets it go, nobody walks on the spot", () => {
+  let seed = 5; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, r = (a, b) => a + R() * (b - a), out = { home: 0, gave: 0, stuck: 0, longest: 0 };
+  for (let k = 0; k < 200; k++) {
+    const from = { x: 12, y: 3 }, bike = { x: 12, y: 18 }, posts = Array.from({ length: 12 }, () => [r(4, 20), r(4, 17), r(0.05, 0.3)]), walls = Array.from({ length: 4 }, () => { const x = r(2, 18), y = r(4, 16); return R() < 0.5 ? [x, y, x + r(2, 9), y + 0.2] : [x, y, x + 0.2, y + r(2, 9)]; });
+    const hit = (x, y, q) => posts.some(([a, b, c]) => Math.hypot(x - a, y - b) < c + q) || walls.some(([a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - d)) < q); if (hit(from.x, from.y, 0.36) || hit(bike.x, bike.y, 0.6)) continue;
+    const world = createSocialWorld({ region: "south" }), player = { id: "me", x: 0, y: 30, yaw: 0, speed: 0, vitals: createVitals() }; syncBubble(world, player, [{ id: "w_1", seed: 3, ...from, yaw: 1 }], [], 1000); const n = world.npcs.get("w_1"); n.rides = "ai_1"; let t = 0;
+    for (; t < 90 && n.rides && Math.hypot(n.x - bike.x, n.y - bike.y) > 0.4; t += 1 / 30) { n.homing = { ...bike }; stepSocialWorld(world, player, 1 / 30, 1000 + t * 1000, { hit }); }
+    out[!n.rides ? "gave" : t < 90 ? "home" : "stuck"]++; if (n.rides) out.longest = Math.max(out.longest, t); }
+  if (process.env.WHY) console.log("worst", out); assert.ok(!out.stuck && out.home > 20 * out.gave, JSON.stringify(out));
+});
+
+// a talk ends, and nobody starts one at a crossing (groups at the kerb only grew, and nobody crossed)
+{
+  const near = [{ id: "b", x: 1, y: 0 }], who = (o = {}) => ({ id: "a", seed: 3, x: 0, y: 0, vitals: { state: "ok", hp: 100, maxHp: 100 }, profile: { traits: { bravery: 0.5, temper: 0.2, curiosity: 0.2, lawfulness: 0.8, friendliness: 0.9 } }, ...o });
+  const run = (n, ms) => { let talked = 0; for (let t = 1000; t < ms; t += 200) if (evaluateNpcDecision(n, { now: t, nearbyNpcs: near }).action === "chat_peer") talked += 200; return talked; };
+  const t = run(who(), 60000); if (!(t > 5000 && t < 22000)) throw new Error(`a talk of ${t} ms`);
+  if (run(who({ crossing: true }), 60000)) throw new Error("talks at a crossing");
+}
+
+test("only lines that fit are said while somebody lies there, something burns, or the police have stopped somebody", () => {
+  const quiet = ["greet_friendly", "vendor_invite", "tech_engineer", "traffic_police", "tra_da_chat", "market_bargain", "hail_ride", "a_new_kind"], at = (kind, d = 5, id = "v") => [{ kind, x: d, y: 0, id }];
+  for (const k of quiet) {
+    assert.equal(fitting(k, [], 0, 0), k);
+    assert.equal(fitting(k, at("hurt"), 0, 0), "care"); assert.equal(fitting(k, at("hurt", 15), 0, 0), null); assert.equal(fitting(k, at("hurt", 25), 0, 0), k);
+    assert.equal(fitting(k, at("hurt", 0, "me"), 0, 0, "me"), null, "who is hurt asks nobody how they are");
+    for (const q of ["fire", "damage", "police"]) assert.equal(fitting(k, at(q), 0, 0), null, q);
+  }
+  assert.equal(fitting("traffic_jam_honk", at("hurt"), 0, 0), "warn"); assert.equal(fitting("hit_angry", at("hurt"), 0, 0, "x"), "care"); assert.equal(fitting("fire_panic", [...at("hurt"), ...at("fire")], 0, 0), "fire_panic"); assert.equal(fitting("rain_shelter", at("police"), 0, 0), "rain_shelter");
+  for (const pool of [CHATTER, DIALOGUE_POOLS]) for (const [k, b] of Object.entries(pool)) for (const region of Object.keys(b)) for (let i = 0; i < 6; i++) assert.doesNotMatch((pool === CHATTER ? pickChatter : pickDialogue)(k, { region }, i, true), /nắng|trời đẹp/i);
+
+  // two who stand together talk; once one near them has fallen they ask after them, and talk again when all is well
+  const w = createSocialWorld({ region: "south" }), mk = (id, x) => w.npcs.set(id, { id, seed: 3, x, y: 0, yaw: 0, vx: 0, vy: 0, profile: { region: "south", role: "ky_su", traits: { bravery: 0.5, temper: 0.5, curiosity: 0.5, lawfulness: 0.5, friendliness: 0.9 } }, vitals: createVitals({ maxHp: 100 }), intent: null, commitUntil: 0, lastAttackAt: -Infinity });
+  mk("a", 0); mk("b", 1.6); mk("c", 5); w.npcs.get("c").vitals.dustMs = 1e9; const me = { id: "me", x: 60, y: 0, vitals: createVitals({ maxHp: 100 }) }, hear = (t0, t1) => { const out = []; for (let t = t0; t < t1; t += 100) for (const e of stepSocialWorld(w, me, 0.1, t, {})) if (e.type === "chatter" && e.npcId !== "c") out.push(e.text); return out; };
+  const asks = new Set(Object.values(CHATTER.care).flat()), bad = hear(1e6, 1e6 + 40000); assert.ok(bad.length > 1 && bad.every((l) => asks.has(l)), bad.join(" | "));
+  w.npcs.get("c").vitals.dustMs = 0; const good = hear(1e6 + 40000, 1e6 + 90000); assert.ok(good.length > 1 && good.every((l) => !asks.has(l)), good.join(" | "));
+});
+
+test("who is on the way back to their vehicle goes round what stands there, or stands and waits: no treading on the spot", () => {
+  const run = (hit, seconds = 12) => {
+    const world = createSocialWorld({ region: "south" }), player = { id: "me", x: 0, y: 40, yaw: 0, speed: 0, vitals: createVitals() }; syncBubble(world, player, [{ id: "w_1", seed: 3, x: 6, y: 14, yaw: 1 }], [], 1000);
+    const n = world.npcs.get("w_1"); n.rides = "ai_1"; let went = 0, trod = 0, turned = 0; const P = [];
+    for (let i = 0; i < seconds * 20; i++) { n.homing = { x: 12, y: 14 }; const { x, y, yaw } = n; stepSocialWorld(world, player, 0.05, 1000 + i * 50, { hit: (u, v, r = 0) => hit(u, v, i / 20, r) }); assert.ok(!hit(n.x, n.y, i / 20) || Math.hypot(n.x - x, n.y - y) < 1e-9, "walks into it"); went += Math.hypot(n.x - x, n.y - y); turned += Math.abs(Math.atan2(Math.sin(n.yaw - yaw), Math.cos(n.yaw - yaw))); P.push([n.x, n.y]); const o = P[P.length - 21]; if (o) trod = Math.max(trod, went - (o.w || 0) - Math.hypot(n.x - o[0], n.y - o[1])); P[P.length - 1].w = went; }
+    return { n, went, trod, turned };
+  }, bike = (x, y, t, r = 0) => Math.hypot(Math.max(0, Math.abs(x - 9) - 0.3), Math.max(0, Math.abs(y - 14) - 0.95)) < 0.05 + r, ring = (x, y, t, r = 0) => Math.abs(Math.hypot(x - 12, y - 14) - 1.6) < 0.2 + r;
+  const round = run(bike), shut = run(ring), opens = run((x, y, t, r) => t < 6 && ring(x, y, t, r));
+  assert.ok(Math.hypot(round.n.x - 12, round.n.y - 14) < 0.1 && round.went < 9, `round a bike: at ${round.n.x} ${round.n.y} after ${round.went} m`);
+  assert.ok(shut.trod < 0.3 && shut.turned < 4 && shut.went < 9, `no way: they stand, ${shut.trod} m in a second for nothing, turned ${shut.turned}, ${shut.went} m`);
+  assert.ok(Math.hypot(opens.n.x - 12, opens.n.y - 14) < 0.1, "the way is free again: on they go");
+});
+
+test("no child fights, watches from close by or takes a blow, and nobody's temper comes from their trade (owner's rule)", () => {
+  const JOBS = Object.keys(JOB_ROLE_MAP), at = (type, targetId, dist = 0) => [{ type, targetId, actorId: "me", x: dist, y: 0, dist, severity: 0.9, strength: 0.9 }];
+  const does = (profile, char, stimuli) => evaluateNpcDecision({ id: "n", char, seed: 1, x: 0, y: 0, profile, vitals: createVitals() }, { stimuli, now: 1000 }).action;
+  const fights = {}, mean = {};
+  for (const job of JOBS) for (let i = 0; i < 1000; i++) {
+    const age = job === "pupil" ? 6 + (i % 9) : 18 + (i % 47), group = /^(pupil|school_boy|student_aodai)$/.test(job) ? "child" : /^(retired|elder.*)$/.test(job) ? "elderly" : "working", key = `${job}:${i}`;
+    // a child is known by its age, its group, going to school, or its body alone, whatever trade the seed drew
+    for (const kid of [deriveSocialProfile({ id: key, job, age: 6 + (i % 12) }), deriveSocialProfile({ id: key, job, group: "child" }), ...["child", "school_boy", "student_aodai"].map((char) => deriveSocialProfile(key, { char }))]) {
+      assert.ok(kid.child && kid.role === "hoc_sinh" && !kid.isSecurity, key);
+      for (const type of [STIMULI.PUNCH, STIMULI.VEHICLE_IMPACT]) { assert.equal(does(kid, null, at(type, "n")), "flee", key); assert.equal(does(kid, null, at(type, "x", 9)), "flee", key); }
+    }
+    const p = deriveSocialProfile({ id: key, job, age, group }), act = does(p, null, at(STIMULI.PUNCH, "n"));
+    if (p.isSecurity) { assert.equal(act, "part"); assert.equal(does(p, null, at(STIMULI.PUNCH, "x", 5)), "part", "a guard parts them"); }
+    if (group === "working") { mean[job] = (mean[job] || 0) + p.traits.temper / 1000; if (!p.isSecurity) (fights[job] ||= []).push(act === "fight_back" ? 1 : 0); }
+  }
+  for (let i = 0; i < 200; i++) assert.ok(!deriveSocialProfile(`npc_${i}`, { char: "man" }).child, "a man's body is a man, whatever the seed drew");
+  const M = Object.values(mean), F = Object.values(fights).map((a) => a.reduce((s, x) => s + x, 0) / a.length), wide = (a) => Math.max(...a) - Math.min(...a);
+  assert.ok(M.length > 30 && wide(M) < 0.05, `temper by job: ${JSON.stringify(mean)}`); assert.ok(Math.min(...F) > 0.2, "grown-ups still do"); assert.ok(wide(F) < 0.12, `who fights back, by job: ${F}`);
+
+  // the player's blow: the man goes down, the child beside him does not feel it
+  const w = createSocialWorld({ region: "south" }), me = { id: "me", x: 0, y: 0, yaw: 0, speed: 0, vitals: createVitals() };
+  syncBubble(w, me, [{ id: "npc_1", seed: 1, char: "child", x: 0.4, y: 1.3 }, { id: "npc_2", seed: 2, char: "man", x: -0.4, y: 1.3 }], [], 0);
+  for (let t = 1000; t < 4000; t += 600) triggerPlayerMelee(w, me, t);
+  const [kid, man] = ["npc_1", "npc_2"].map((id) => w.npcs.get(id)); assert.ok(man.vitals.hp < 100); assert.equal(kid.vitals.hp, 100); assert.equal(kid.vitals.state, "ok"); assert.ok(!w.ragdolls.has("npc_1"));
+  // the superhero's blow, and what is no blow of his: a tank's
+  const struck = (by) => { const S = { myId: "me", livingData: { world: w }, live: {} }, W = { surface: () => 0 }; w.ragdolls.clear(); for (const n of [kid, man]) n.vitals = createVitals();
+    return createBlow(S, W, {}, { bikes: new Map(), near: () => [], meetPost() {}, touch() {}, now: () => 9000 })({ p: [0, 0, 1], J: 4000, r: 3, by }).map((o) => o.id); };
+  assert.deepEqual(struck("hero"), ["npc_2"]); assert.deepEqual(struck("tank"), ["npc_1", "npc_2"]);
 });

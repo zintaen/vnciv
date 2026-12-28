@@ -2,6 +2,7 @@
 import { TIERS, tierOf, scaleBar, stepScale } from "../../core/tiers.js";
 import { lang } from "../../i18n.js";
 import { FLOATING } from "../../app/layout.js";
+import { touchOnly } from "../../core/touch.js";
 
 const vi = lang === "vi";
 const name = (i) => (vi ? TIERS[i].vi : TIERS[i].en);
@@ -21,12 +22,14 @@ export function install(app) {
   const [out, inn] = [el.querySelector(".zb-out"), el.querySelector(".zb-in")];
   const tierEl = el.querySelector(".zb-tier"), barEl = el.querySelector(".zb-bar i"), lenEl = el.querySelector(".zb-bar b");
   out.addEventListener("click", () => app.zoomStep(-1));
-  inn.addEventListener("click", () => app.zoomStep(1));
+  // (at the last level it is the one visible way down to the street; a phone does not go there and is told so: ext/game)
+  const phone = touchOnly(), told = () => phone && !!app.game && stepScale(cam, 1) == null;
+  inn.addEventListener("click", () => (told() ? app.game.open() : app.zoomStep(1)));
 
   let sig = "";
   function show() {
     const s = cam.scale, i = tierOf(s), b = scaleBar(s, 72);
-    const canOut = stepScale(cam, -1) != null, last = stepScale(cam, 1) == null, canIn = !last || !!app.seam;
+    const canOut = stepScale(cam, -1) != null, last = stepScale(cam, 1) == null, canIn = !last || !!(app.seam || app.seamLater) || told();
     const k = `${i}|${b.label}|${Math.round(b.px)}|${canOut}|${canIn}|${last}`;
     if (k === sig) return;
     sig = k;
@@ -77,6 +80,7 @@ export function install(app) {
   const soon = () => { if (!app.motion?.paused?.()) queued ||= setTimeout(() => { queued = 0; place(); }, 50); };
   app.motion?.releasable?.({ id: "zoombar", release: () => { clearTimeout(queued); queued = 0; return false; }, restore: () => { const t = () => (app.motion.paused() ? setTimeout(t, 100) : soon()); t(); } });
   app.on("camera", show);
+  app.on("extensions", show); // (the way down comes with a later one: a page opened at the closest zoom kept a dead + until the map moved)
   addEventListener("resize", soon);
   // (a dock sliding in moves no class: its transition or animation end)
   const moved = (e) => { if (!el.contains(e.target)) soon(); };

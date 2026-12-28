@@ -10,6 +10,9 @@ export const BODY = {
   sedan: [4.5, 1.8, 1.4], suv: [4.69, 1.92, 1.7], ambulance: [5.98, 2.06, 2.49], bus: [10.86, 2.55, 3.1], xuong: [4.2, 1.1, 0.5], boat_motor: [5.6, 1.7, 0.9],
 };
 export const TWO_WHEELS = new Set(["bicycle", "scooter", "underbone"]);
+/** The ground a two-wheeler {x, y, h, kind, fall} covers on its side, [[x, y, r], …]: wheels and frame, and across from them the bars and what is behind the saddle (rack, box); between those two is a free pocket. */
+const ON_SIDE = [[0.33, 0.3, 0.3], [0, 0.34, 0.34], [-0.32, 0.32, 0.32], [-0.33, 0.84, 0.28], [0.22, 0.88, 0.16]]; // of its length, of its height, m
+export const lyingBike = (p) => { const [L, , H] = BODY[p.kind], c = Math.cos(p.h), s = Math.sin(p.h), g = -Math.sign(p.fall) * H; return ON_SIDE.map(([f, l, r]) => [p.x + c * f * L - s * l * g, p.y + s * f * L + c * l * g, r]); };
 export const RIDER_KG = Math.round(kgOf(1.72)), PED_KG = Math.round(kgOf());
 /** m/s: a vehicle slower than this pushes up against a person and stops; faster it knocks them down. */
 export const PUSH_V = 2.2;
@@ -112,6 +115,45 @@ export function stepLoose(w, dt, hit = null) {
   if (w.fallTo) { w.fallV = (w.fallV || 0) + Math.sign(w.fallTo) * 9 * dt; w.fall = (w.fall || 0) + w.fallV * dt; if (Math.abs(w.fall) >= Math.abs(w.fallTo)) { w.fall = w.fallTo; w.fallV = 0; } }
   if (Math.hypot(w.vx, w.vy) < 0.06 && Math.abs(w.w) < 0.05 && (!w.fallTo || w.fall === w.fallTo)) { w.vx = w.vy = w.w = w.v = 0; w.loose = false; }
   return w.loose;
+}
+
+/** How far a two-wheeler that leans `fall` rad is lifted off its wheels' line: it lies on its bars and engine, not in the ground (m). */
+export const lieUp = (kind, fall) => Math.max(0, 0.49 * Math.abs(Math.sin(fall)) - 0.57 * Math.cos(fall)) * (BODY[kind]?.[1] || 0.7);
+/** The ground a vehicle {kind, x, y, h, fall} takes as it is now: a two-wheeler that falls covers it to the side it goes down on (its wheels stay at x, y). → a box {x, y, h, L, W} */
+export function groundOf(w) {
+  const [L, W, H] = BODY[w.kind] || BODY.sedan, k = Math.abs(w.fall || 0); if (!TWO_WHEELS.has(w.kind) || k < 0.05) return { x: w.x, y: w.y, h: w.h, L, W };
+  const in_ = (W / 2) * Math.cos(k), out = (H + 0.05) * Math.sin(k) + in_; return beside(w, 0, (out - in_) / 2, L, out + in_);
+}
+/** A box of L x W on the side w fell to, its middle `far` m off the wheels' line and f m forward. */
+const beside = (w, f, far, L, W) => { const c = Math.cos(w.h), s = Math.sin(w.h), l = -Math.sign(w.fall) * far; return { x: w.x + f * c - l * s, y: w.y + f * s + l * c, h: w.h, L, W }; };
+/** Where those stand who lift it (people/mount.js: the rider, and one behind). */
+export const liftersOf = (w) => beside(w, -0.35, 1.4, 1.2, 0.55);
+const APART_V = 2.5 /* m/s */, APART_S = 3, SHOVE = 0.9;
+/** A two-wheeler that goes down slides clear of what is there while it still moves: never in another, and with room for whoever lifts it. others: the vehicles near it ({kind, x, y, h, fall} or boxes with L, W); a loose one
+ *  gives way as much itself. solid(x, y, r): what stands fast. It counts as moving until it is clear (APART_S s at most). → how deep it still is in another (m). */
+export function apart(w, others, dt, solid = null) {
+  if (!TWO_WHEELS.has(w.kind) || Math.abs(w.fall || 0) < 0.05) return 0; const G0 = groundOf(w), down = Math.abs(w.fall) > 0.7, P = down && liftersOf(w); let deep = 0, need = 0, mx = 0, my = 0;
+  const add = (c, k, g = 1) => { if (!c) return; need = Math.max(need, c.depth); mx += g * c.nx * c.depth * k; my += g * c.ny * c.depth * k; };
+  for (const o of others) {
+    if (o === w || Math.hypot(o.x - w.x, o.y - w.y) > 9) continue; const B = o.L ? o : groundOf(o), k = o.loose && Math.abs(o.fall || 0) > 0.05 ? 0.55 : 1, c = boxContact(G0, B); if (c) { deep = Math.max(deep, c.depth); add(c, k); continue; }
+    if (P) add(boxContact(P, B), k); if (Math.abs(o.fall || 0) > 0.7 && !o.hand) add(boxContact(G0, liftersOf(o)), k);
+  }
+  if (P && solid && (w.shoved || 0) < SHOVE) { const c = Math.cos(P.h), s = Math.sin(P.h); if ([0.25, -0.31].some((f) => solid(P.x + f * c, P.y + f * s, 0.36))) { const l = Math.sign(w.fall) * 0.2; add({ depth: 0.2, nx: -s * Math.sign(l), ny: c * Math.sign(l) }, 1); w.shoved = (w.shoved || 0) + Math.min(0.2, APART_V * dt); } }
+  const m = Math.hypot(mx, my); if (need < 0.005 || (w.apart || 0) > APART_S) { if (!w.loose) w.apart = w.shoved = 0; return deep; }
+  if (m > 1e-6) { const d = Math.min(m, APART_V * dt), x = (mx / m) * d, y = (my / m) * d, free = (X, Y) => !solid || ![-0.6, 0, 0.6].some((f) => solid(G0.x + X + f * Math.cos(w.h), G0.y + Y + f * Math.sin(w.h), 0.4) && !solid(G0.x + f * Math.cos(w.h), G0.y + f * Math.sin(w.h), 0.4)); const go = [[x, y], [x, 0], [0, y]].find(([X, Y]) => free(X, Y)); if (go) { w.x += go[0]; w.y += go[1]; }
+    const v = (w.vx * mx + w.vy * my) / m; if (v < 0) { w.vx -= (v * mx) / m; w.vy -= (v * my) / m; } }
+  w.apart = (w.apart || 0) + dt; w.loose = true; return deep;
+}
+
+/** Whoever cannot get to their place by a lying two-wheeler (something stands there) pulls it towards them: (dx, dy) m, SHOVE m in all, not into anything. → true: it moved */
+export function pull(w, dx, dy, others, solid = null) {
+  const d = Math.hypot(dx, dy); if (!d || (w.pulled || 0) + d > SHOVE) return false; const to = { ...w, x: w.x + dx, y: w.y + dy }, G0 = groundOf(w), G1 = groundOf(to), c = Math.cos(w.h), s = Math.sin(w.h);
+  if (others.some((o) => { const B = o.L ? o : groundOf(o); return (boxContact(G1, B)?.depth || 0) > (boxContact(G0, B)?.depth || 0) + 1e-6; }) || solid && [-0.6, 0, 0.6].some((f) => solid(G1.x + f * c, G1.y + f * s, 0.4) && !solid(G0.x + f * c, G0.y + f * s, 0.4))) return false;
+  w.x = to.x; w.y = to.y; w.pulled = (w.pulled || 0) + d; return true;
+}
+/** How long (s) n stands short of their place `at` and comes no nearer, within 2 m of it. */
+export function stuckFor(n, at, now) {
+  const d = Math.hypot(at.x - n.x, at.y - n.y), k = n.short; if (d > 2 || d < 0.5) { n.short = null; return 0; } if (!k || d < k.d - 0.05) { n.short = { d, at: now }; return 0; } return (now - k.at) / 1000;
 }
 
 /** A person hit by (or thrown off) something: the velocity they leave with. v0 = theirs before; dv = the change of what

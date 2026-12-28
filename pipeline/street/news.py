@@ -257,5 +257,5 @@ def text(doc):
         L += ["", f"## {s['name']} ({s['id']})", f"Lần xem trước: ảnh {day(s['since']['photos'])}, bản đồ {day(s['since']['osm'])}" + (" (phố cũ chưa ghi ngày xem, lấy ngày ảnh mới nhất)" if s["guessed"] else "") + "."]
         L += [f"- {r['a0']} đến {r['a1']} m{', bên ' + ('trái' if r['side'] == 'left' else 'phải') if r.get('side') else ''}: {r['text']}. Nguồn: {r['why']}" + (f", {r.get('photo') or r.get('osm')}" if r.get("photo") or r.get("osm") else "") for r in s["rows"]] or ["- Không có gì mới."]
         if any(r["what"] != "planned" for r in s["rows"]):
-            L.append(f"  Cập nhật: python -m pipeline street update {s['id'].replace('/', ' ')}")
+            L.append(f"  Cập nhật: python3 -m pipeline street update {s['id'].replace('/', ' ')}")
     return "\n".join(L)

@@ -51,4 +51,9 @@ assert.ok(!/Math\.random|rng/.test(["blow.js", "dents.js", "damage.js"].map((n) 
   const k = kerbBetween((x) => (x > 1 ? 0.12 : 0), 0.8, 0, 1.2, 0.3); assert.ok(Math.abs(k.h - 0.12) < 1e-9 && k.nx > 0.98); assert.equal(kerbBetween((x) => x * 0.2, 0, 0, 0.5, 0), null, "a slope"); assert.equal(kerbBetween((x) => (x > 1 ? 0 : 0.12), 0.8, 0, 1.2, 0), null, "down it");
   assert.deepEqual(wheelsAt({ kind: "sedan", x: 0, y: 0, h: Math.PI / 2 }, [4, 2]).map(([n, x, y]) => [n, Math.sign(Math.round(x * 9)), Math.sign(Math.round(y * 9))]), [["fl", -1, 1], ["fr", 1, 1], ["rl", -1, -1], ["rr", 1, -1]]);
 }
+{ // the player's own bicycle past riding: it goes when they do not look, are far, or after 30 s (small within a second), never while it moves; one that still rides stays theirs
+  const { spent, wreckStays } = await import("./blow.js"), lies = { moving: false, seen: true, far: 3, s: 5 };
+  assert.ok(!spent(null, "bicycle") && !spent({ dents: { parts: { fork: 1 } } }, "bicycle") && spent({ dents: { parts: { fork: 2 } } }, "bicycle") && spent({ exploded: true }, "bicycle") && spent({ stage: 3 }, "bicycle"));
+  assert.equal(wreckStays(lies), 1); assert.equal(wreckStays({ ...lies, seen: false }), 0); assert.equal(wreckStays({ ...lies, far: 26 }), 0); assert.equal(wreckStays({ ...lies, s: 30 }), 1); assert.ok(Math.abs(wreckStays({ ...lies, s: 30.5 }) - 0.5) < 1e-9); assert.equal(wreckStays({ ...lies, s: 31 }), 0);
+  for (const o of [{ seen: false }, { far: 99 }, { s: 99 }]) assert.equal(wreckStays({ ...lies, ...o, moving: true }), 1, "not while it slides or they are thrown off it"); }
 console.log("blow ok");

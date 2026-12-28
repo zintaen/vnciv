@@ -54,16 +54,16 @@ export function woodsFromAbove(k) { const was = DET.uDetHigh.value; DET.uDetHigh
 export const COVERED = new Set();
 export function hideCovered() { DET.v++; for (const o of COVERED) { const h = o.userData.half, end = o.userData.end; if (end) end.distance = DET.uDetHigh.value > 0 ? Infinity : end.near; /* (the map's eye stands past where a walker's woods end: they broke off in a straight line there) */ let x = 0, z = 0, p = o; for (; p.parent && !p.userData.tileRoot; p = p.parent) { x += p.position.x; z += p.position.z; } if (p.userData.tileRoot) { x += p.position.x; z += p.position.z; o.visible = DET.uDetHigh.value > 0 || ![-1, 0, 1].every((i) => [-1, 0, 1].every((j) => inDet(x + i * h * 0.999, z + j * h * 0.999))); } } }
 /** A material that draws nothing inside the square |x|, |z| < half.value of the world (0: everywhere): a street tile's
- *  water. The scene draws its own there, level and below the ground, and the tile's, laid on the ground, would hang over it. */
-export function outsideSquare(m, half) {
+ *  water. The scene draws its own there, level and below the ground, and the tile's, laid on the ground, would hang over it. inside: nothing outside it. */
+export function outsideSquare(m, half, inside = false) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
     s.uniforms.uSquare = half;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vSq;").replace("#include <project_vertex>", "#include <project_vertex>\nvSq = (modelMatrix * vec4(transformed, 1.0)).xz;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vSq;\nuniform float uSquare;").replace("void main() {", "void main() {\nif (max(abs(vSq.x), abs(vSq.y)) < uSquare) discard;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vSq;\nuniform float uSquare;").replace("void main() {", `void main() {\nif (max(abs(vSq.x), abs(vSq.y)) ${inside ? ">" : "<"} uSquare) discard;`);
   };
-  m.customProgramCacheKey = () => `${key}-square`;
+  m.customProgramCacheKey = () => `${key}-square${inside ? "in" : ""}`;
   return m;
 }
 /** Patch a country material: "inst" drops a whole instance whose origin is in a drawn tile (houses, trees), "frag"

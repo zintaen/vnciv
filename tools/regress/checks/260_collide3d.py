@@ -27,6 +27,9 @@ _H = ("const G = __game, W = G.world, LV = G.live, T = (ms) => new Promise((ok) 
       # sim's own copy of it, hidden, goes on in the sums and counted 52 frames of nothing)
       " const cars = () => { const hit = new Map(LV.parked.filter((p) => p.id.startsWith('ai_')).map((p) => [p.id.slice(3), p])); return LV.sim.agents.filter((a) => a.alpha > 0.99).map((a) => { const p = hit.get(String(a.id)); return p ? { ...a, x: p.x, y: p.y, h: p.h, struck: true } : a; }).filter((a) => nearP(a.x, a.y)); };"
       " const people = () => [...W.walkers((now / 1000) % 86400).filter((p) => p.x < 9e4 && nearP(p.x, p.y)).map((p) => [p.x, p.y, W.life().crowd[p.i].legs ? 'vpZ' : 'vpW']), ...(LV.life?.strollers() || []).filter((p) => nearP(p[0], p[1])).map((p) => [p[0], p[1], 'vpL'])];"
+      # (on a bridge's deck and in the street under it they are not in one another: the height each is drawn at, not the game's own answer, W.stage.here.
+      # The bicycle set down beside Chương Dương bridge's approach rode under four scooters waiting 4.2 m over it: 27 frames of nothing)
+      " const same = (v) => (v.struck ? [undefined, 'low'] : [v.way]).some((way) => Math.abs(W.surfaceOn(v.x, v.y, way) - W.stage.me[2]) < 2);"
       # the player's body: on foot a disc; on the bicycle its box (the catalog's bicycle, 1.7 × 0.6 m)
       " const me = () => LV.car ? { x: LV.car.st.x, y: LV.car.st.y, h: LV.car.st.h, len: 1.7, w: 0.6 } : null;"
       " const n = { vv: 0, vpZ: 0, vpW: 0, vpL: 0, pp: 0, meV: 0, meP: 0 };"
@@ -34,7 +37,7 @@ _H = ("const G = __game, W = G.world, LV = G.live, T = (ms) => new Promise((ok) 
       " const count = (who) => { const V = cars(), P = people(), B = me(); seen.cars = Math.max(seen.cars, V.length); seen.people = Math.max(seen.people, P.length);"
       "  if (who.npc) { for (let i = 0; i < V.length; i++) { for (let j = i + 1; j < V.length; j++) if (boxes(V[i], V[j])) n.vv++; for (const p of P) if (inBox(V[i], p[0], p[1], PR)) n[p[2]]++; }"
       "   for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) if (Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]) < 0.3) n.pp++; }"
-      "  if (who.me) { for (const v of V) if (B ? boxes(v, B) : inBox(v, G.px, G.py, PR)) n.meV++; for (const p of P) if (B ? inBox(B, p[0], p[1], PR) : Math.hypot(p[0] - G.px, p[1] - G.py) < 2 * PR - 0.05) n.meP++; } };"
+      "  if (who.me) { for (const v of V) if ((B ? boxes(v, B) : inBox(v, G.px, G.py, PR)) && (same(v) || (seen.over = (seen.over || 0) + 1, false))) n.meV++; for (const p of P) if (B ? inBox(B, p[0], p[1], PR) : Math.hypot(p[0] - G.px, p[1] - G.py) < 2 * PR - 0.05) n.meP++; } };"
       " const run = (s, who) => { for (let i = 0; i < Math.round(s * 30); i++) { tick(); count(who); } };"
       " const put = (x, y, yaw) => { G.px = x; G.py = y; G.ph = G.yaw = yaw; G.orbitT = -1e9; G.vel = [0, 0]; };"
       " const yawTo = (dx, dy) => Math.atan2(dx, dy);"
@@ -55,8 +58,10 @@ _RUN = ("(async () => { " + _H +
         " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h); put(a.x + c * 25, a.y + s * 25, yawTo(-c, -s)); if (taken()) { seen.trials--; continue; } run(6, { me: 1 }); } out.stand = n.meV; n.meV = n.meP = 0;"
         " put(x0, y0, 0); run(1, {});"
         " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), d = a.v * 0.6; put(a.x + c * d - s * 3, a.y + s * d + c * 3, yawTo(s, -c)); if (taken()) { seen.trials--; continue; } k('keydown', 'w'); run(2, { me: 1 }); k('keyup', 'w'); run(0.3, {}); } out.walk = n.meV; n.meV = n.meP = 0;"
+        # (a car that catches him in the side can throw him off: he is up again after some seconds, calls his bicycle and rides the next)
+        " const remount = () => { run(8, {}); put(x0, y0, 0); run(1, {}); const b = LV.callBike(G.px, G.py, G.yaw); return !!b && LV.getOn(b, G.me) && !!LV.car; };"
         " put(x0, y0, 0); run(1, {}); const bike = LV.callBike(G.px, G.py, G.yaw); if (!bike || !LV.getOn(bike, G.me)) return { ...out, bike: 'no bike' };"
-        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), st = LV.car.st; const d = a.v * 1.2; st.x = a.x + c * d - s * 8; st.y = a.y + s * d + c * 8; st.h = st.mh = a.h - Math.PI / 2; st.v = 6; G.yaw = yawTo(s, -c); if (taken()) { seen.trials--; continue; } k('keydown', 'w'); run(3, { me: 1 }); k('keyup', 'w'); run(0.5, {}); }"
+        " for (const a of movers(8)) { if (!LV.car && !remount()) { seen.off = (seen.off || 0) + 1; continue; } seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), st = LV.car.st; const d = a.v * 1.2; st.x = a.x + c * d - s * 8; st.y = a.y + s * d + c * 8; st.h = st.mh = a.h - Math.PI / 2; st.v = 6; G.yaw = yawTo(s, -c); if (taken()) { seen.trials--; continue; } k('keydown', 'w'); run(3, { me: 1 }); k('keyup', 'w'); run(0.5, {}); }"
         " out.bike = [n.meV, n.meP];"
         " return { ...out, seen, ms: Math.round(busy / ticks * 100) / 100, all: LV.sim.agents.length, at: [Math.round(G.px), Math.round(G.py)] }; })()")
 

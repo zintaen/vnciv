@@ -1,9 +1,9 @@
-// Decoupled 3D visual effects for living-world social events, dizzy stars, hat/sandal fly-offs,
+// Decoupled 3D visual effects for living-world social events, sandal fly-offs,
 // 4-stage vehicle smoke/fire/explosion blasts, and police pursuit beacons.
 // Pure Three.js + Canvas sprites; cleanly disposed on scene exit.
 import {
-  AdditiveBlending, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group,
-  Mesh, MeshBasicMaterial, MeshLambertMaterial, NormalBlending, RingGeometry, SphereGeometry, Sprite,
+  AdditiveBlending, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group,
+  Mesh, MeshBasicMaterial, MeshLambertMaterial, NormalBlending, Object3D, Quaternion, RingGeometry, SphereGeometry, Sprite,
   SpriteMaterial, SRGBColorSpace, Vector3,
 } from "../../../vendor/three/three.module.js";
 import { reducedMotion } from "../../../app/motion.js";
@@ -93,39 +93,7 @@ function makeChatterSprite(text) {
   return { spr, tex, mat, foot: 2.05 - sy / 2 };
 }
 
-let _starTex = null;
 const _glowTex = new Map();
-
-function makeStarTexture() {
-  if (_starTex) return _starTex;
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const ctx = c.getContext("2d");
-  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-  g.addColorStop(0, "rgba(255, 224, 92, 0.55)");
-  g.addColorStop(0.6, "rgba(255, 210, 64, 0.18)");
-  g.addColorStop(1, "rgba(255, 210, 64, 0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-
-  ctx.fillStyle = "#ffe45e";
-  ctx.strokeStyle = "#b86b08";
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? 19 : 8.2;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const x = 32 + Math.cos(a) * r, y = 32 + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  const tex = new CanvasTexture(c);
-  tex.colorSpace = SRGBColorSpace;
-  return (_starTex = tex);
-}
 
 function makeGlowDotTexture(innerRgb, midRgba) {
   const key = `${innerRgb}|${midRgba}`;
@@ -182,7 +150,6 @@ export function createLivingFx3d(scene) {
   scene.add(root);
 
   const chatters = [];
-  const starsByActor = new Map();
   const beaconsByActor = new Map();
   const umbrellasByActor = new Map();
   const umbrellaMats = new Map();
@@ -193,7 +160,6 @@ export function createLivingFx3d(scene) {
   const particles = [];
 
   // Shared lightweight geometries & reusable procedural Sprite textures
-  const hatGeo = new ConeGeometry(0.24, 0.14, 10);
   const sandalGeo = new BoxGeometry(0.11, 0.04, 0.24);
   const ringGeo = new RingGeometry(0.78, 1.0, 28);
   ringGeo.rotateX(-Math.PI / 2);
@@ -205,10 +171,8 @@ export function createLivingFx3d(scene) {
   const umbShaftGeo = new CylinderGeometry(0.011, 0.011, 0.96, 6);
   umbShaftGeo.translate(0, -0.24, 0);
 
-  let starTex = null, starSprMat = null;
   let beaconTexR = null, beaconTexB = null, beaconSprMatR = null, beaconSprMatB = null;
   const umbShaftMat = new MeshLambertMaterial({ color: 0x26262a });
-  const hatMat = new MeshBasicMaterial({ color: 0xd9c27a });
   const sandalMat = new MeshBasicMaterial({ color: 0x2e86c1 });
 
   const particlePool = [];
@@ -221,12 +185,8 @@ export function createLivingFx3d(scene) {
   }
 
   function spawnParticle({ x, y, z, vx, vy, vz, color, maxAge = 0.9, s0 = 0.4, s1 = 1.8, op = 0.7, fire = false }) {
-    let slot = particlePool.find((p) => !p.active);
-    if (!slot) {
-      slot = particles.shift() || particlePool[0];
-    } else {
-      particles.push(slot);
-    }
+    const slot = particlePool.find((p) => !p.active) || particles.shift(); // (the oldest, when all are in use)
+    particles.push(slot);
     slot.active = true;
     slot.age = 0;
     slot.maxAge = maxAge;
@@ -280,40 +240,10 @@ export function createLivingFx3d(scene) {
         c.z = z;
       }
     }
-    const st = starsByActor.get(actorId);
-    if (st) st.position.set(x, y + 1.88, z);
     const bc = beaconsByActor.get(actorId);
     if (bc) bc.position.set(x, y + 2.12, z);
     const um = umbrellasByActor.get(actorId);
     if (um) um.position.set(x, y + 1.98, z);
-  }
-
-  function setStars(actorId, x, y, z, active) {
-    let g = starsByActor.get(actorId);
-    if (!active) {
-      if (g) {
-        root.remove(g);
-        starsByActor.delete(actorId);
-      }
-      return;
-    }
-    if (!g) {
-      if (!starTex) {
-        starTex = makeStarTexture();
-        starSprMat = new SpriteMaterial({ map: starTex, transparent: true, depthWrite: false });
-      }
-      g = new Group();
-      for (let i = 0; i < 3; i++) {
-        const s = new Sprite(starSprMat);
-        s.scale.set(0.14, 0.14, 1);
-        const a = (i * Math.PI * 2) / 3;
-        s.position.set(Math.cos(a) * 0.26, 0, Math.sin(a) * 0.26);
-        g.add(s);
-      }
-      root.add(g);
-      starsByActor.set(actorId, g);
-    }
-    g.position.set(x, y + 1.88, z);
   }
 
   function setOfficerBeacon(actorId, x, y, z, active) {
@@ -376,13 +306,26 @@ export function createLivingFx3d(scene) {
     g.rotation.y = yaw;
   }
 
+  /** The umbrella over actorId as a thing of its own (social/load.js), or null: it lies on its rim and its handle. */
+  let umbDown = null;
+  function umbrellaOf(actorId) {
+    const g = umbrellasByActor.get(actorId); if (!g) return null; const holder = g.children[0], turn = Math.atan2(0.72, 0.53);
+    if (!umbDown) { umbDown = [umbCanopyGeo, umbShaftGeo].map((x) => x.clone().rotateZ(turn)); umbDown[0].computeBoundingBox(); umbDown[1].computeBoundingBox(); umbDown[0].boundingBox.union(umbDown[1].boundingBox); }
+    const mid = umbDown[0].boundingBox.getCenter(new Vector3()), back = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -turn), mat = holder.children[0].material;
+    holder.userData.piece = () => { holder.updateWorldMatrix(true, false); const mesh = new Mesh(umbDown[0], mat); mesh.add(new Mesh(umbDown[1], umbShaftMat)); mesh.name = "_loose_load"; holder.getWorldPosition(mesh.position); holder.getWorldQuaternion(mesh.quaternion).multiply(back); return { mesh, own: false, on: 1}; };
+    holder.userData.mid = mid; return holder;
+  }
+  /** Where such an umbrella is while they hold it up at (x, y, z), as an object in its place. */
+  const umbUp = new Object3D(); { const h = new Object3D(), m = new Object3D(); h.position.set(-0.16, 0, 0.10); h.rotation.set(0.10, 0, 0.14); m.rotation.z = -Math.atan2(0.72, 0.53); umbUp.add(h); h.add(m); }
+  function umbrellaAt(x, y, z, yaw) { umbUp.position.set(x, y + 1.98, z); umbUp.rotation.y = yaw; umbUp.updateMatrixWorld(true); return umbUp.children[0].children[0]; }
+
   function spawnFling(kind, x, y, z, vx = 1.5, vy = 4.2, vz = -1.2) {
     if (flings.length >= MAX_FLINGS) {
       const old = flings.shift();
       root.remove(old.mesh);
     }
-    const mesh = new Mesh(kind === "sandal" ? sandalGeo : hatGeo, kind === "sandal" ? sandalMat : hatMat);
-    mesh.position.set(x, y + (kind === "hat" ? 1.65 : 0.2), z);
+    const mesh = new Mesh(sandalGeo, sandalMat);
+    mesh.position.set(x, y + 0.2, z);
     root.add(mesh);
     flings.push({ mesh, groundY: y + 0.04, vx, vy, vz, age: 0, maxAge: 2.5 });
   }
@@ -514,11 +457,6 @@ export function createLivingFx3d(scene) {
       }
     }
 
-    // Dizzy stars rotation
-    for (const g of starsByActor.values()) {
-      g.rotation.y += dt * 5.2;
-    }
-
     // Police alternating strobe
     // (2.8 a second, under the three of WCAG 2.3.1; half that where effects are off)
     const flash = Math.floor(now / (reducedMotion.matches ? 360 : 180)) % 2 === 0;
@@ -527,7 +465,7 @@ export function createLivingFx3d(scene) {
       if (g.children[1]) g.children[1].visible = !flash;
     }
 
-    // Flung hats & sandals ballistic tumble
+    // Flung sandals ballistic tumble
     for (let i = flings.length - 1; i >= 0; i--) {
       const f = flings[i];
       f.age += dt;
@@ -602,16 +540,13 @@ export function createLivingFx3d(scene) {
     exhaustTimers.clear();
     for (const m of umbrellaMats.values()) m.dispose();
     umbrellaMats.clear();
-    hatGeo.dispose();
     sandalGeo.dispose();
     ringGeo.dispose();
     umbCanopyGeo.dispose();
     umbShaftGeo.dispose();
     umbShaftMat.dispose();
-    starSprMat?.dispose();
     beaconSprMatR?.dispose();
     beaconSprMatB?.dispose();
-    hatMat.dispose();
     sandalMat.dispose();
     root.removeFromParent();
   }
@@ -619,9 +554,8 @@ export function createLivingFx3d(scene) {
   return {
     spawnChatter,
     trackActor,
-    setStars,
     setOfficerBeacon,
-    setUmbrella,
+    setUmbrella, umbrellaOf, umbrellaAt,
     spawnFling,
     updateVehicleFx,
     emitExhaust,

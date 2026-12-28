@@ -16,9 +16,9 @@
 ## Ownership (to avoid two sessions editing the same file)
 | Area | Owner |
 |---|---|
-| core/traffic.js, core/graph.js, core/rules/{kinematics,traffic,scale,distribution}.js, web/dev/probe2d.js, tools/sweep2d.py, 2D renderers' bug fixes | loop2d |
-| core/rules/{contact,conservation,time,domain}.js, tools/validate_world.mjs, tools/perf_heap.py, 3D systems' bug fixes | loop3d |
-| New features, ext manifests, catalog growth, art/diversity waves, ext/atlas25d | feature |
+| core/traffic.js, core/graph.js, core/rules/{kinematics,traffic,scale,distribution}.js, web/dev/probe2d.js, tools/sweep2d.py, 2D renderers' bug fixes | FIX, 2D |
+| core/rules/{contact,conservation,time,domain}.js, tools/validate_world.mjs, tools/perf_heap.py, 3D systems' bug fixes | FIX, 3D |
+| New features, ext manifests, catalog growth, art/diversity waves, ext/atlas25d | FEAT |
 
 Editing another role's file needs a stated reason in the commit message, and the change must be small.
 Findings outside your scope go into [BACKLOG.md](BACKLOG.md) under the owning role. It merges as a union, so appends
@@ -45,12 +45,12 @@ The heavy gates run on CI (`.github/workflows/gates.yml`) on every pull request 
 1. `git clone https://github.com/zintaen/vnciv && cd vnciv && git config merge.ours.driver true`
 2. `uv sync --all-groups` (Python deps; the h3 group has the pmtiles reader the archive tests use), Node 22,
    `uv run --with playwright playwright install chromium`.
-3. `python3 tools/store.py pull --web` (the large web binaries, ~800 MB). That is enough for the app and the regress
+3. `python3 tools/store.py pull --web` (the large web binaries, about 860 MB). That is enough for the app and the regress
    suite (which checks nothing while one of them is missing): `python -m pipeline serve` and the regress server relay a tile archive missing from web/dev/ from the tiles
    CDN, by range, as the live site reads it.
 4. Optional, for offline work and for the tests that read the archive files themselves (validate_world, the
    game_city/country/streets archive tests, which skip without them): `python3 tools/store.py pull --dev` puts the
-   archives in web/dev/{h3,game,country,streets} (~700 MB from the tiles CDN, hash-checked). A local copy is always
+   archives in web/dev/{h3,game,country,streets} (about 1.2 GB from the tiles CDN, hash-checked). A local copy is always
    preferred.
 5. Only to rebuild data (pipeline builders, the game archives): put the R2 keys in `~/.config/vnciv/r2.env` (the
    owner's) and run `uv run python tools/store.py pull` (data/raw, data/interim and the Blender sources from the
@@ -66,7 +66,7 @@ Iterate on local regress checks with the GPU (the default); use `REGRESS_SW_GL=1
 (software GL is 5–10x slower).
 `STUTTER=1` makes regress draw with the real graphics chip, also headless (superhero3d 50 s, 282 6 min). It may be used for checks of
 places, bodies and rules (282_physics3d, 285, superhero3d, 290, 291, 298), not where the picture is compared; the freeze still runs them without it.
-Ports: feature 8780–8784, loop2d 8785–8789, loop3d 8790–8794, temporary checks 8795–8799. Stop your servers when done.
+Ports: feature 8780–8784, FIX 2D 8785–8789, FIX 3D 8790–8794, temporary checks 8795–8799. Stop your servers when done.
 
 ## Runtime & platform limits (never relax without asking the owner)
 - 3D role-play & desktop performance: memory B ≤ 3 GB (3072 MB) and GPU ≤ 2 GB (2048 MB) on the desktop profile
@@ -101,3 +101,5 @@ Ports: feature 8780–8784, loop2d 8785–8789, loop3d 8790–8794, temporary ch
   `~/.config/vnciv/*` or the environment, and never printed.
 - An upload to R2, a revert of someone else's work, or anything outward-facing that the permission system refuses
   goes to the owner as step-by-step commands. Never route it through another agent.
+
+How to report, ask, order work and keep the progress page: [RULES.md](RULES.md).

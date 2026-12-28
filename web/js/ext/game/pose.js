@@ -1,6 +1,7 @@
 // The player's & active NPCs' skeletal runtime layer over animation clips (acceptance 2026-12-08, the reference's posture,
 // plus living-world GTA melee, hit-react, knockdown/getup, motorbike/bicycle stopped foot-down, handlebar steer, and carjacking).
 import { Euler, Matrix4, Quaternion, Vector3 } from "../../vendor/three/three.module.js";
+import { endRise, poseRise, riseReady, stance } from "./rise.js";
 
 /** Pure: piecewise-linear table [[x, y], …] at x (clamped at its ends). */
 export function lerpT(tab, x) {
@@ -44,7 +45,7 @@ export function meleeCurve(t) {
 
 const FINGERS = ["index", "middle", "ring", "pinky"];
 const BASE_BONES = ["hips", "spine", "head", "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R", "upperarm_L", "forearm_L", "hand_L", "upperarm_R", "forearm_R", "hand_R"];
-const HAND_BONES = [];
+export const HAND_BONES = [];
 for (const sd of ["L", "R"]) {
   for (const f of FINGERS) HAND_BONES.push(`${f}_1_${sd}`, `${f}_2_${sd}`);
   HAND_BONES.push(`thumb_1_${sd}`, `thumb_2_${sd}`);
@@ -165,11 +166,11 @@ function solveLimbIKWithPole(o, upBone, loBone, endBone, targetWorld, poleWorld,
   return true;
 }
 
-function solveLegIKWithPole(o, thBone, shBone, ftBone, targetWorld, poleWorld, footWorldQ = null, weight = 1) {
+export function solveLegIKWithPole(o, thBone, shBone, ftBone, targetWorld, poleWorld, footWorldQ = null, weight = 1) {
   return solveLimbIKWithPole(o, thBone, shBone, ftBone, targetWorld, poleWorld, footWorldQ, weight, false);
 }
 
-function solveArmIKWithPole(o, uaBone, faBone, handBone, wristTargetW, poleWorld, handWorldQ = null, weight = 1) {
+export function solveArmIKWithPole(o, uaBone, faBone, handBone, wristTargetW, poleWorld, handWorldQ = null, weight = 1) {
   return solveLimbIKWithPole(o, uaBone, faBone, handBone, wristTargetW, poleWorld, handWorldQ, weight, true);
 }
 
@@ -203,7 +204,7 @@ function smooth01(t) {
 /** Turn bone b by the world-space rotation q (its parent's world matrix current). */
 function turnW(b, q) {
   b.parent.getWorldQuaternion(_q2);
-  b.quaternion.premultiply(_q2.clone().invert().multiply(q).multiply(_q2));
+  b.quaternion.premultiply(_q2.clone().invert().multiply(q).multiply(_q2)).normalize();
 }
 
 function slerpYXZ(b, rx, ry, rz, w) {
@@ -221,7 +222,7 @@ function slerpMulYXZ(b, rx, ry, rz, w) {
 /** Curl fingers + thumb into a clenched fist (matches chars.py Pose.curl axes). */
 /** What a hand holds, from its wrist: m to the palm's side, m along the fingers. */
 export const HOLD = [0.045, 0.085];
-function curlFist(bone, side, weight = 1) {
+export function curlFist(bone, side, weight = 1) {
   const w = Math.max(0, Math.min(1, weight));
   if (w <= 1e-3) return;
   const sx = side === "L" ? 1 : -1;
@@ -286,19 +287,20 @@ function updateLivingState(s, liv, st, stepDt) {
       const rNorm = _wrapA(liv.ragdollRoll);
       s.fallRoll = _wrapA(s.fallRoll + _wrapA(rNorm - s.fallRoll) * (1 - Math.exp(-stepDt / 0.065)));
     }
+    if (s.getupW > 0) { s.fallW = Math.max(s.fallW, 1 - s.getupU); s.doll = null; } // (struck again on the way up: down from there, not from standing)
     s.getupW = 0;
     s.getupU = 0;
   } else if (getup) {
     if (s.getupW <= 1e-3) {
       s.fallAnchorW = s.fallW > 0.1 ? s.fallW : 1;
       s.fallRoll = _wrapA(s.fallW <= 0.01 && Number.isFinite(liv?.ragdollRoll) ? liv.ragdollRoll : (s.fallRoll || 0));
-      s.getupU = 0;
+      s.getupU = 0; s.plan = (riseReady() && liv.rise) || null; s.feet = null; if (!(s.fallW > 0.01)) s.lay = null;
     }
     s.getupW = 1;
     s.getupU = Math.max(s.getupU, Math.max(0, Math.min(1, liv.getupT)));
     s.fallW = 0;
   } else {
-    const interrupted = !!(act || punching || blocking || hijacking || footDown || pedaling || hitting);
+    s.doll = null; const interrupted = !!((!s.plan && (act || punching || blocking || hitting)) || hijacking || footDown || pedaling); // (out of a plan they go over into whatever comes next)
     if (s.getupW > 1e-3 && s.getupU >= 0.75 && !interrupted) {
       s.getupW *= Math.exp(-stepDt / 0.11);
       if (s.getupW <= 1e-3) {
@@ -418,8 +420,10 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
   const thL = bone("thigh_L"), shL = bone("shin_L"), ftL = bone("foot_L");
   const thR = bone("thigh_R"), shR = bone("shin_R"), ftR = bone("foot_R");
 
-  if (s.fallW > 0.01) {
-    const fw = s.fallW;
+  const rising = s.getupW > 1e-3 && !!s.plan, up = rising && !flags.getupActive; if (s.fallW > 0.01) { const w = o.getWorldPosition(_w); s.lay = { x: w.x, y: w.y, z: w.z, yaw: o.rotation.y }; }
+  if (up) endRise(o, bone, s.plan, scale, s.getupW); else if (rising) s.feet ||= stance(o, bone, scale);
+  if (s.fallW > 0.01 || (rising && !up)) {
+    const fw = rising ? 1 : s.fallW;
     const pDir = s.fallPitchDir || -1;
     const recoil = Math.sin(Math.min(1, fw) * Math.PI) * 0.22;
     const effRoll = (s.fallRoll || 0) * fw;
@@ -444,10 +448,16 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
       slerpYXZ(sh, rp.shX, 0, 0, fw);
     }
     o.updateMatrixWorld(true);
+    for (const sd of ["L", "R"]) for (const [i, e, h] of [["upperarm", "hand", 0.045], ["thigh", "foot", 0.05]]) { // (no hand or foot in the ground: the limb is lifted about its joint)
+      const b = bone(`${i}_${sd}`), at = bone(`${e}_${sd}`).getWorldPosition(_tgt).sub(b.getWorldPosition(_p)), low = o.position.y + h * scale - _p.y, L = at.length(); if (at.y >= low) continue;
+      turnW(b, _q.setFromAxisAngle(_vPole.set(-at.z, 0, at.x).normalize(), Math.asin(Math.min(1, low / L)) - Math.asin(at.y / L))); o.updateMatrixWorld(true);
+    }
+    if (rising && s.doll && poseRise.open(s.plan, s.getupU)) { s.doll(); const w = o.getWorldPosition(_w); s.lay = { x: w.x, y: w.y, z: w.z, yaw: o.rotation.y }; o.updateMatrixWorld(true); } // (from how the fall left every limb (physics/doll.js), where it lies in the world: the fading doll and the turning rise pulled the head up and down again)
+    if (rising) poseRise(o, bone, s.plan, s.getupU, s.lay, scale, s.feet);
     return;
   }
 
-  if (s.getupW > 1e-3) {
+  if (s.getupW > 1e-3 && !up) { // (while the clips are not here)
     const gw = s.getupW;
     const u = Math.max(0, Math.min(1, s.getupU));
     const anchor = s.fallAnchorW || 1;
@@ -756,6 +766,22 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
       o.getWorldQuaternion(_qCharW);
       const blendW = Math.min(1, Math.abs(sa) / 0.05);
       const gripWorld = gripLocal * scale;
+      if (!isWheel) { // the far grip goes forward out of the arm's reach: the shoulders turn with the bar and the back leans to it
+        const [ua, fa, hd, p0, hq0] = sa > 0 ? [uaR, faR, handR, _qR0, _qHandR0] : [uaL, faL, handL, _qL0, _qHandL0];
+        for (let i = 0; i < 8; i++) {
+          const reach = 0.97 * (fa.getWorldPosition(_pL).distanceTo(ua.getWorldPosition(_pR)) + hd.getWorldPosition(_v).distanceTo(_pL));
+          _tgt.copy(p0).sub(_pivW).applyQuaternion(_qSteerW).add(_pivW).sub(_w.set(0, -gripWorld, 0).applyQuaternion(_qFtLevel.copy(_qSteerW).multiply(hq0)));
+          const over = _tgt.distanceTo(_pR) - reach;
+          if (over <= 0.002) break;
+          if (i === 7) { ua.position.add(ua.parent.worldToLocal(_v.copy(_pR).addScaledVector(_w.copy(_tgt).sub(_pR).normalize(), Math.min(0.08 * scale, over))).sub(ua.parent.worldToLocal(_pR))); o.updateMatrixWorld(true); break; } // (what is left the shoulder itself gives)
+          _pR.sub(spine.getWorldPosition(_v)); _tgt.sub(_v).sub(_pR); // (the shortest way round the hips that brings the shoulder to the grip: turning and leaning in one)
+          _w.crossVectors(_pR, _tgt); const k = _w.length() / (_pR.length() * _tgt.length() || 1); const far = Math.atan2(k, _pR.dot(_tgt) / (_pR.length() * _tgt.length() || 1)); if (k < 0.02) { i = 6; continue; }
+          spine.parent.getWorldQuaternion(_q2); _q3.setFromAxisAngle(_w.normalize(), Math.min(0.25, 0.7 * far, over / (_pR.length() * k)));
+          spine.quaternion.premultiply(_q3.premultiply(_q.copy(_q2).invert()).multiply(_q2));
+          if (head) slerpMulYXZ(head, -0.5 * Math.min(0.25, over / _pR.length()), 0, 0, 1);
+          o.updateMatrixWorld(true);
+        }
+      }
       for (const [sd, ua, fa, hd, p0, hq0, sx] of [
         ["L", uaL, faL, handL, _qL0, _qHandL0, 1],
         ["R", uaR, faR, handR, _qR0, _qHandR0, -1],
@@ -1134,6 +1160,16 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         if (head) slerpMulYXZ(head, -0.05, -0.12, -0.10, 0.85 * aw);
         slerpYXZ(uaL, -0.28 + 0.08 * Math.sin(livClock * 4.5), 0.08, 0.18, 0.75 * aw);
         slerpYXZ(faL, -0.55, 0, 0, 0.75 * aw);
+      } else if (act === "dust") { // brushes the dust off the thighs and the seat, one side after the other, bent over a little
+        const T = liv.dustT ?? 0.4, w = Math.max(0, Math.min(1, (0.72 - T) / 0.14)), p = livClock * 7.5, L = 0.5 + 0.5 * Math.sin(livClock * 1.9), R = 1 - L; if (head && w < 1) slerpMulYXZ(head, 0, 0.75 * Math.sin(((T - 0.62) / 0.38) * Math.PI * 2), 0, aw * (1 - w)); const in_ = Math.max(0, Math.min(1, T / 0.2)), ak = aw * w * in_ * in_ * (3 - 2 * in_); /* (the hands go to the thighs in half a second) */ // (then they look round to both sides, upright)
+        slerpMulYXZ(spine, 0.34, 0.16 * (L - R), 0, ak); if (head) slerpMulYXZ(head, 0.22, 0.14 * (L - R), 0, ak);
+        for (const [ua, fa, sx, on] of [[uaL, faL, 1, L], [uaR, faR, -1, R]]) { const k = Math.sin(p + sx) * on; slerpYXZ(ua, -0.42 + 0.2 * k, 0, sx * 0.1, ak); slerpYXZ(fa, -0.52 - 0.3 * k, sx * -0.3, 0, ak); }
+      } else if (act === "pick") { // squats down on both feet, takes the hat off the ground, straightens up and puts it on (social/hats.js: at what part of the way the hand has it)
+        const T = liv.pickT ?? 1, as = { pole: 0.7, hand: 0 }[liv.pickAs] ?? 1 /* (a pole: the hand goes with it to the shoulder; a stick: it stays in the hand) */, dn = smooth01(T / 0.36) * (1 - smooth01((T - 0.44) / 0.32)), over = as === 1 ? smooth01((T - 0.56) / 0.13) * (1 - smooth01((T - 0.74) / 0.07)) : 0 /* (with the hat up over the head, then down on it) */, hd = as * smooth01((T - 0.46) / (as === 1 ? 0.24 : 0.32)) * (1 - smooth01((T - 0.82) / 0.18)), a = 1.3 * dn;
+        hips.position.y -= ((rig.leg[0] + rig.leg[1]) * (1 - Math.cos(a)) * scale * aw) / hipsParentY;
+        for (const [th, sh, ft, sx] of [[thL, shL, ftL, 1], [thR, shR, ftR, -1]]) { slerpYXZ(th, -a - 0.08 * dn, 0, sx * 0.1 * dn, aw); slerpYXZ(sh, 2 * a, 0, 0, aw); slerpYXZ(ft, -a + 0.08 * dn, 0, 0, aw); }
+        slerpMulYXZ(spine, (liv.pickAs === "pole" ? 1.35 : 1.2) * dn, -0.12 * dn, 0, aw); if (head) slerpMulYXZ(head, -0.4 * dn - 0.1 * hd, 0, 0, aw);
+        const lo = dn * (1 - hd); slerpYXZ(uaR, (liv.pickAs === "pole" ? -1.2 : -1.45) * lo - 1.2 * hd - 0.9 * over, -0.1 * hd, (liv.pickAs === "pole" ? -0.2 : 0.12) * lo - 0.1 * hd, aw); /* (a pole lies by their right foot) */ slerpYXZ(faR, -0.12 * lo - 2.3 * hd + 0.8 * over, 0, 0, aw); /* (at the rim in front, not over the crown) */ slerpYXZ(uaL, -0.75 * lo, 0, 0.1 * lo, aw); slerpYXZ(faL, -0.95 * lo, 0, 0, aw); // (the other forearm on the knee)
       } else if (act === "gawk_crowd") {
         slerpMulYXZ(spine, 0.08, 0, 0, 0.7 * aw);
         slerpYXZ(uaL, -0.82, 0.16, 0.22, 0.8 * aw);
@@ -1436,6 +1472,7 @@ export function playerLayer(c, rig) {
     const stepDt = Math.max(0, dt || 0);
     livClock += stepDt;
     const liv = st.living;
+    if (poseMount(ch, bone, s, liv?.mount, stepDt, rig)) { for (const l of [lock.L, lock.R]) { l.p = null; l.off.set(0, 0, 0); } lastRoot.set(NaN, NaN, NaN); return; }
     const flags = updateLivingState(s, liv, st, stepDt);
     const { hasLiv, needsFingers, punching, pedaling } = flags;
 
@@ -1449,7 +1486,7 @@ export function playerLayer(c, rig) {
     s.lean += ((gait ? lerpT(LEAN, st.v) + hill * 0.35 : 0) - s.lean) * kSlow;
     s.lift += ((gait ? lerpT(LIFT, st.v) : 0) - s.lift) * kSlow;
     const kickActive = punching && ((liv.punchStep | 0) === 2);
-    const stoolActive = s.actW > 0.05 && s.lastAct === "sit_stool";
+    const stoolActive = s.actW > 0.05 && (s.lastAct === "sit_stool" || s.lastAct === "pick"); // (these place their feet themselves)
     const hijackLegs = flags.hijacking && (
       liv.hijackPhase === "mount_bike" || liv.hijackPhase === "dismount_bike" ||
       liv.hijackPhase === "enter_car" || liv.hijackPhase === "exit_car" ||
@@ -1494,7 +1531,7 @@ export function playerLayer(c, rig) {
       lock.L.release = lock.R.release = false;
       return;
     }
-    const undo = (ch.undo = []), keep = (b) => undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null]);
+    const undo = (ch.undo = []), keep = (b) => undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null, (b === hips && s.plan) || b.name.startsWith("upperarm") ? b.position.clone() : null]);
     const boneList = (hasLiv || wantLoco) ? BASE_BONES : BASE_BONES.slice(0, 9);
     for (const n of boneList) if (bone(n)) keep(bone(n));
     if (needsFingers) for (const n of HAND_BONES) if (bone(n)) keep(bone(n));
@@ -1594,6 +1631,24 @@ export function playerLayer(c, rig) {
   return fn;
 }
 
+const _mq = [0, 1, 2, 3].map(() => new Quaternion()), _mv = [0, 1, 2].map(() => new Vector3());
+/** Whoever lifts a bike or gets on it (people/mount.js Mount m): hips, back, hands and feet are where it says, whatever clip plays; from the clip's pose into it and out of it again in a fifth of a second. → true: they are posed. */
+function poseMount(c, bone, s, m, dt, rig) {
+  s.mountW = Math.max(0, Math.min(1, (s.mountW || 0) + (m ? dt : -dt) / 0.2)); if (m) s.mount = m; if (!s.mountW || !(m = s.mount)) return false;
+  const o = c.object, P = m.P, w = smooth01(s.mountW), hips = bone("hips"), undo = (c.undo = []), th = m.th, sg = m.side, turn = (yaw, pitch, roll, out) => out.setFromEuler(_e.set(pitch, th + yaw * sg, roll, "YXZ"));
+  for (const n of [...BASE_BONES, ...HAND_BONES]) { const b = bone(n); if (b) undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null, b === hips ? b.position.clone() : null]); }
+  const set = (b, q) => { b.parent.getWorldQuaternion(_q2); b.quaternion.copy(_q2.invert().multiply(q)); b.updateMatrixWorld(true); }; o.updateMatrixWorld(true); const scale = o.getWorldScale(_v).y;
+  hips.position.copy(hips.parent.worldToLocal(m.at(P.hips, _mv[0]))); set(hips, turn(P.yaw, P.lean * 0.55, 0, _mq[0])); set(bone("spine"), turn(P.yaw + P.twist, P.lean * 1.2, 0, _mq[0])); set(bone("head"), turn(P.yaw + P.twist * 0.6 + P.look, P.nod, 0, _mq[0]));
+  for (const sd of ["L", "R"]) {
+    const l = (sd === "L") === sg > 0, sx = sd === "L" ? 1 : -1, f = l ? P.fl : P.fr, h = l ? P.hl : P.hr, g = l ? P.gl : P.gr, hd = bone(`hand_${sd}`);
+    turn(f[3], Math.min(0.75, Math.max(0, (f[1] - m.road(f[0], f[2]) - rig.ankle * scale) * 3.4)), 0, _mq[1]); _vPole.set(sx * 0.2, 0, 1).applyQuaternion(turn((P.yaw + f[3]) / 2, 0, 0, _mq[2])); solveLegIKWithPole(o, bone(`thigh_${sd}`), bone(`shin_${sd}`), bone(`foot_${sd}`), m.at(f, _mv[1]), _vPole, _mq[1], 1);
+    hd.quaternion.identity(); for (let i = 0; i < 4; i++) { hd.getWorldQuaternion(_mq[3]); m.at(h, _mv[2]).sub(_w.set(0, -rig.grip * scale, 0).applyQuaternion(_mq[3])); _vPole.set(sx * 0.5, -0.5, -0.7).applyQuaternion(turn(P.yaw + P.twist, 0, 0, _mq[2])); solveArmIKWithPole(o, bone(`upperarm_${sd}`), bone(`forearm_${sd}`), hd, _mv[2], _vPole, null, 1); }
+    curlFist(bone, sd, g);
+  }
+  if (w < 1) { for (const [b, q0, , p0] of undo) { b.quaternion.copy(_qt.copy(q0).slerp(b.quaternion, w)); if (p0) b.position.lerpVectors(p0, b.position.clone(), w); } o.updateMatrixWorld(true); }
+  return true;
+}
+
 /** Lightweight skeletal living overlay for Crowd NPCs and near-traffic 2-wheeler riders (reuses full GTA melee/hit/knockdown/foot-down). */
 export function npcLayer(c, rig) {
   const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
@@ -1606,12 +1661,13 @@ export function npcLayer(c, rig) {
     const stepDt = Math.max(0, dt || 0);
     livClock += stepDt;
     const liv = st.living;
+    if (poseMount(ch, bone, s, liv?.mount, stepDt, rig)) return;
     const flags = updateLivingState(s, liv, st, stepDt);
     const wantLook = !!(lt || liv?.lookTarget || Math.abs(s.lookYaw) > 1e-4 || Math.abs(s.lookPitch) > 1e-4);
     if (!flags.hasLiv && !wantLook) return;
     const hips = bone("hips"), spine = bone("spine"), head = bone("head");
     if (!hips || !spine) return;
-    const undo = (ch.undo = []), keep = (b) => undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null]);
+    const undo = (ch.undo = []), keep = (b) => undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null, (b === hips && s.plan) || b.name.startsWith("upperarm") ? b.position.clone() : null]);
     for (const n of BASE_BONES) if (bone(n)) keep(bone(n));
     if (flags.needsFingers) for (const n of HAND_BONES) if (bone(n)) keep(bone(n));
     o.updateMatrixWorld(true);

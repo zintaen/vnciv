@@ -172,7 +172,7 @@ def seal(text):
 
 
 def check(D):
-    E = looked(D, f"python -m pipeline street update AREA {D.get('id', 'STREET')}")
+    E = looked(D, f"python3 -m pipeline street update AREA {D.get('id', 'STREET')}")
     for k, V in things(D).items():
         V = [t for t, _ in V]
 

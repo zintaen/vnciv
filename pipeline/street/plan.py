@@ -70,7 +70,10 @@ def show(a, first=False):
         N = [n for n in (json.loads(f.read_text()) if f.exists() else []) if not n.get("done")]
         for n in N:
             print(f"  {n['id']:24} {n['kind']:12} {n['size_m']} m  wanted by {n['wanted_by']}: {n['why']}")
-        print("Models follow the pack rules in docs/ARCHITECTURE.md (a kit pack) and tools/blender/README.md." if N else "The needs list is empty: no part or model is missing at the moment.")
+        print("Models follow the pack rules in docs/ARCHITECTURE.md (a kit pack) and tools/blender/README.md." if N else "No measured street waits for a part or model at the moment.")
+        print("Models that exist but do not meet the standard yet: uv run python -m pipeline.model_standard --class thing (or vehicle, plant, house, animal, person).\n"
+              "They are read from the game's own files; on a new computer these are fetched first: python3 tools/store.py pull --web (it says how large before it begins).\n"
+              "A small worked example without any download: python3 tools/blender/example_post.py")
         return 0
     C = open_claims()
     if C is None:

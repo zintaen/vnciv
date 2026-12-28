@@ -32,7 +32,7 @@ register("feature", {
     const level = want(), world = S.world; stop(S); if (!level || !world) return;
     fetchEngine(S, level, world);
   },
-  drive(S, ev, dt) { if (S.phys?.ready) S.phys.drive(ev, dt); }, // (before living, which acts on it)
+  drive(S, ev, dt) { if (S.phys?.on) S.phys.drive(ev, dt); }, // (before living, which acts on it)
   frame(S, dt) { S.phys?.step?.(dt); },
   push(S, m) { const [ox, oy] = S.cellOff || [0, 0]; S.phys?.struck?.({ kind: m.kind, id: m.thing, p: [m.p[0] - ox, m.p[1] - oy, m.p[2]], j: m.j, far: true }); },
   lost: stop, exit: stop, // (lost: the graphics context; the scene goes, and it must not outlive it)

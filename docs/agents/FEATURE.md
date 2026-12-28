@@ -1,6 +1,6 @@
-# Role: feature development (`feature`)
+# Role: feature development (`FEAT`)
 
-Builds new features and the diversity and quality waves, while the two loop sessions keep the world consistent.
+Builds new features and the diversity and quality waves, while `FIX` keeps the world consistent.
 
 - Add code through the seams (docs/ARCHITECTURE.md "Seams"):
   - `ext/<name>/manifest.json` with its budget;
@@ -11,7 +11,7 @@ Builds new features and the diversity and quality waves, while the two loop sess
   Then run `tools/regen.py`.
 - One definition per entity: a new kind is a catalog entry plus its asset, and optionally an activity. Renderer code
   is not part of it. Prove it with a test in which a fixture kind shows in 2D and 3D.
-- A new invariant goes into the loops' rule families through BACKLOG.md. Don't change their gates.
+- A new invariant goes into the loops' rule families through BACKLOG.md. Don't change `FIX`'s gates.
 - Before landing, look at screenshots of every view you touched, in models mode and the default, on desktop and
   phone, at the zooms where your entities appear. Look for anything drawn larger than its true size, overlapping,
   floating, or changing set between frames.

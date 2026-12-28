@@ -17,7 +17,7 @@ import { Adapt, classify, fromProbe, isSoftwareGpu, median, PROBE_KEY, readPref,
 
 // the properties both kinds share; DYN = those the world changes while playing (copied to the twin every draw)
 const SHARED = ["name", "color", "map", "vertexColors", "emissive", "emissiveMap", "emissiveIntensity", "normalMap", "normalScale", "side", "shadowSide", "transparent",
-  "opacity", "depthWrite", "depthTest", "polygonOffset", "polygonOffsetFactor", "polygonOffsetUnits", "flatShading", "alphaTest", "fog", "visible", "blending", "alphaMap", "aoMap", "aoMapIntensity", "lightMap", "roughnessMap", "metalnessMap"];
+  "alphaHash", "opacity", "depthWrite", "depthTest", "polygonOffset", "polygonOffsetFactor", "polygonOffsetUnits", "flatShading", "alphaTest", "fog", "visible", "blending", "alphaMap", "aoMap", "aoMapIntensity", "lightMap", "roughnessMap", "metalnessMap"];
 const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C = ["color", "emissive"], DYN_T = ["map", "normalMap", "emissiveMap", "alphaMap", "roughnessMap", "metalnessMap", "aoMap", "transparent", "alphaTest", "side"];
 
 /** Per mode: renderer, light and post settings (multipliers over what world.setDay sets for the hour). */
@@ -38,7 +38,17 @@ ShaderChunk.lights_fragment_end += `
   #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
   reflectedLight.indirectDiffuse += iblIrradiance * RECIPROCAL_PI * 0.045 * ( 1.0 - diffuseColor.rgb );
   #endif
+#endif
+#if defined( STANDARD ) && defined( MATTE )
+  { float dull = MATTE;
+  #ifdef MATTE_DRY
+  dull = mix( 1.0, dull, smoothstep( 0.45, 0.75, material.roughness ) );
+  #endif
+  reflectedLight.directSpecular *= dull; reflectedLight.indirectSpecular *= dull; }
 #endif`;
+/** For the materials of leaves, grass and the open land (`defines`): leaves lie every way and shade one another, so a crown or a meadow mirrors next to
+ * nothing of the sky; without it they are pale and grey in the realistic level. Ground (MATTE_DRY) that is wet or smooth keeps its shine. (checks/282_dressed, the picture pairs) */
+export const MATTE = { MATTE: "0.1" }, MATTE_DRY = { ...MATTE, MATTE_DRY: "" };
 /** What the AO pass takes from grass and flowers, which shade one another and the lawn they stand on: the light level has no such pass, so its plants
  * near the ground (cover.js) and the lawns (lmdraw.js) take it as a share of their light. (tools/regress/checks/298, the picture pairs) */
 export const SHADE = { uBlades: { value: 0.5 }, uLawn: { value: 0.76 }, tuft: 0.5 };

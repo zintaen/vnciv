@@ -45,10 +45,6 @@ const bbox = (r, from) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1
 
 // buildings on a railway that belong there (a bridge's piers, a shed the track runs into): counted apart, each with its reason
 const OVER_RAIL = JSON.parse(readFileSync(new URL("../data/over-rail.json", import.meta.url))).rows;
-// road ends at scene edges whose kerbs are known to step over the limit, each at its value, for one streets archive only
-const KERB_STEPS = JSON.parse(readFileSync(new URL("../data/kerb-steps.json", import.meta.url)));
-// vehicles known to sit under the drawn street, each at its place and depth
-const FEET_LOW = JSON.parse(readFileSync(new URL("../data/feet-low.json", import.meta.url))).rows;
 /** Polygons (rings from `from`) reaching more than TOL into a buffered segment grid → {n, worst: [{depth, x, y}]}. */
 function polysInto(rings, from, grid, most = 5) {
   let n = 0;
@@ -180,8 +176,7 @@ async function scene(C0, core, measured = null) {
   if (!args.includes("--legacy")) for (const p of parkedPlan(graphOf(C, core), sp)) for (const d of bodyDiscs(p.x, p.y, p.h, ...(SIZE(p.kind) || [0.7, 2]))) bodies.push([...d, p.id, `parked ${p.kind}`]);
   out.occupied = noOverlap(bodies);
   if (!args.includes("--no-sim")) { Object.assign(out, await spawnChecks(C, core, rows, sp, kit, fk.add), simChecks(C, core, rows, sp, args));
-    const fr = fk.result(), named = fr.worst.filter((w) => w.d < 0 && FEET_LOW.some(([s, x, y, d]) => s === C.id && Math.hypot(x - w.x, y - w.y) <= 2 && w.d >= d - 0.005));
-    out.feet = { ...fr, low: fr.low - named.length, named: named.length, worst: fr.worst.filter((w) => !named.includes(w)) };
+    out.feet = fk.result();
   }
   return out;
 }
@@ -337,6 +332,20 @@ async function countryLife(list, linesOf, legs, squares) {
   return o;
 }
 
+/** → (x, y, side) → the country's 8 × 8 land classes under a street square, rows from the north (null: no country archive here). */
+async function countryCells() {
+  const arc = WEB + JSON.parse(readFileSync(WEB + "data/game/country.json")).archive.dev_url;
+  if (!existsSync(arc)) return null;
+  const body = readFileSync(arc);
+  K.configure({ base: BASE, host: "127.0.0.1", search: "", fetch: async (u, o = {}) => {
+    const p = new URL(u).pathname.slice(1), m = /bytes=(\d+)-(\d+)/.exec(o.headers?.Range || "");
+    return p.endsWith(".json") ? new Response(readFileSync(WEB + p)) : new Response(body.subarray(+m[1], +m[2] + 1), { status: 206 });
+  } });
+  await K.loadManifest();
+  const s = K.side(9), at = async (mx, my) => { const t = await K.getTile(9, Math.floor(mx / s), Math.floor(my / s)); if (!t) return null; const c = t.G / s; return t.cls[Math.min(t.G - 1, Math.floor((my - t.y * s) * c)) * t.G + Math.min(t.G - 1, Math.floor((mx - t.x * s) * c))]; };
+  return (x, y, S) => Promise.all(Array.from({ length: 64 }, (_, i) => at((x + ((i % 8) + 0.5) / 8) * S, (y + (Math.floor(i / 8) + 0.5) / 8) * S)));
+}
+
 /** C14 street tiles (detail/tiles.js plans, what the 3D draws): blocks of 3 × 3 neighbouring tiles put together in one
  *  frame, so a clash across a tile edge counts: drawn buildings into drawn carriageways / track beds / water, building
  *  pairs overlapping, street furniture and land-use trees on a carriageway / in a building / in water, and each centre
@@ -359,7 +368,7 @@ async function streets(man) {
   let centres = [...have].map((k) => k.split("/").map(Number)).filter(([x, y]) => x % 3 === 1 && y % 3 === 1);
   const fixed = man.cities.map((c) => [3 * Math.floor((c.map.x + (c.half_m + H) / 200) / S / 3) + 1, 3 * Math.floor(c.map.y / S / 3) + 1]).filter(([x, y]) => have.has(`${x}/${y}`));
   if (!args.includes("--all-streets")) centres = [...fixed, ...centres.sort((a, b) => hashStr(`${a}`) - hashStr(`${b}`)).slice(0, +(opt("--streets-blocks") || 120))];
-  const rules = await D.loadRules();
+  const rules = await D.loadRules(), { drawnFeet } = await import("./drawn_feet.mjs"), land = await countryCells(), drawn = land ? { tiles: 0, n: 0, dryOnWater: 0, wetOnLand: 0, worst: [] } : null;
   const o = { rules: {}, ruleWorst: {}, nature: {}, things: 0, blocks: 0, tiles: 0, buildings: 0, km: 0, props: 0, agents: 0, bRoad: 0, bRail: 0, bRailNamed: 0, bWater: 0, bWaterUnder: 0, bPosts: 0, bB: 0, pRoad: 0, pBuilding: 0, pWater: 0, vInBuilding: 0, vInWater: 0, ms: 0, worst: [] };
   const seen = new Set();
   for (const [cx, cy] of centres) {
@@ -372,6 +381,11 @@ async function streets(man) {
       const T = await D.getTile(cx + i, cy + j);
       if (!T) continue;
       const p = D.plan(T, { clsAt: () => 4, rules }), dx = i * 2 * H, dy = -j * 2 * H;
+      if (land) { // (what is drawn against what the feet feel, with the country's true cells and the sea islands' outlines, as the 3D opens the square)
+        const cls = await D.shoreCells(await land(cx + i, cy + j, S), cx + i, cy + j, H, 0), f = drawnFeet({ ...p, T, half: H, rivers: T.rivers || [], all: p.all || p.buildings.concat(p.ms), coast: cls.some((c) => !(c > 0)) ? await D.coastIn(cx + i, cy + j, H) : [] }, cls, H);
+        drawn.tiles++; for (const k of ["n", "dryOnWater", "wetOnLand"]) drawn[k] += f[k];
+        if (f.at.length) drawn.worst.push({ tile: `${cx + i}/${cy + j}`, dryOnWater: f.dryOnWater, wetOnLand: f.wetOnLand, at: f.at[0] });
+      }
       for (const t of p.things?.pts || []) things.push([t[0], t[1] + dx, t[2] + dy, t[3], t[4], t[5]]);
       for (const k in p.stats.nature || {}) o.nature[k] = (o.nature[k] || 0) + p.stats.nature[k];
       o.tiles++; o.buildings += p.buildings.length + p.ms.length; o.ms += p.ms.length; o.km += p.stats.km;
@@ -425,6 +439,7 @@ async function streets(man) {
     for (const w of fr.worst.slice(0, 2)) o.worst.push({ why: "feet", tile: `${cx}/${cy}`, ...w });
     if (o.worst.length > n0 + 20) o.worst.length = n0 + 20;
   }
+  if (drawn) { drawn.worst = drawn.worst.sort((a, b) => b.dryOnWater + b.wetOnLand - a.dryOnWater - a.wetOnLand).slice(0, 6); o.drawn = drawn; }
   o.km = Math.round(o.km);
   o.seams = await seams(man, D, sm);
   const by = {};
@@ -440,13 +455,14 @@ async function streets(man) {
  *  p95} (before stitching: the frames alone), worst}. */
 async function seams(man, D, sm) {
   const { frameOf, edgeEnds } = await import("../web/js/ext/game/logic.js");
-  const H = sm.tiling.half_m, S = sm.tiling.side, o = { scenes: 0, ends: 0, matched: 0, paired: 0, unmatched: 0, max: 0, raw: { max: 0, p95: 0 }, worst: [], kerbs: { n: 0, max: 0, unmatched: [], noWidth: [], over: [], listed: 0 } }, raws = [];
+  const H = sm.tiling.half_m, S = sm.tiling.side, o = { scenes: 0, ends: 0, matched: 0, paired: 0, unmatched: 0, max: 0, raw: { max: 0, p95: 0 }, worst: [], kerbs: { n: 0, max: 0, unmatched: [], noWidth: [], over: [] } }, raws = [];
   for (const c of man.cities) {
     const C = await loadCity(c.id, { prefer: "archive" }), f = frameOf(C), h = C.half_m;
     if (C.occupier_built) continue;
     const ends = [], rp = WEB + `data/core/roads/${c.id}.json`; // (in true metres each end with its drawn width: the kerbs meet too)
     const drawn = C.origin.m_deg && existsSync(rp) ? fitScene({ ...C, coreRoads: decodeRoads(JSON.parse(readFileSync(rp))) }).roads : C.roads || [];
     for (const [r, i] of edgeEnds(drawn, h)) ends.push([r[i], r[i + 1], r[0], r.w]);
+    for (const e of ends) for (const o of ends) if (o[2] === e[2] && o[3] > e[3] && Math.hypot(o[0] - e[0], o[1] - e[1]) < 0.01) e[3] = o[3]; // (roads that part at the edge itself: the widest one's kerbs are seen there)
     if (!ends.length) continue;
     o.scenes++;
     const got = { st: [], raw: [] }, m0 = h / 200 + S; // (map units)
@@ -473,9 +489,7 @@ async function seams(man, D, sm) {
       // an end without a width on either side is named, not left to make the figure empty: with none on both, the two are drawn alike
       if (w == null || at.some((v) => v == null)) o.kerbs.noWidth.push([c.id, Math.round(x), Math.round(y), cls, w == null && at.every((v) => v == null) ? "both" : "one side"]);
       const kerb = d + (w == null ? 0 : Math.min(...at.map((v) => (v == null ? 0 : Math.abs(v - w) / 2))));
-      const step = +kerb.toFixed(2), known = kerb > 0.3 && sm.archive.file.includes(KERB_STEPS.archive)
-        && KERB_STEPS.rows.some(([s, x0, y0, c2, v]) => s === c.id && c2 === cls && Math.hypot(x0 - x, y0 - y) <= 2 && step <= v + 0.01);
-      o.kerbs.n++; if (known) o.kerbs.listed++; else o.kerbs.max = Math.max(o.kerbs.max, step);
+      o.kerbs.n++; o.kerbs.max = Math.max(o.kerbs.max, +kerb.toFixed(2));
       if (kerb > 0.3) o.kerbs.over.push([c.id, Math.round(x), Math.round(y), cls, +kerb.toFixed(2)]);
     }
   }

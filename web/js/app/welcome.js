@@ -34,7 +34,7 @@ export function maybeWelcome() {
         <li><span aria-hidden="true">🔍</span>${esc(t("Search any province, commune, island or airport (press /)."))}</li>
         <li><span aria-hidden="true">🗺</span>${esc(t("The Map button colours the country by a theme and turns layers on."))}</li>
         <li><span aria-hidden="true">🎬</span>${esc(t("Journeys: one-minute films over the map, from a flight over Vietnam to Tết and the rice year."))}</li>
-        ${touchOnly() ? "" : `<li><span aria-hidden="true">🎮</span><span>${esc(t("Role-play: go down into a city's streets and walk, ride or fly."))} <button type="button" class="btn wc-game">${esc(t("Try it"))}</button></span></li>`}
+        ${touchOnly() ? "" : `<li><span aria-hidden="true">🎮</span>${esc(t("Role-play: zoom in on a city until you stand in its street, then walk, ride or fly."))}</li>`}
       </ul>
       <div class="wc-actions">
         <button type="button" class="btn wc-explore">${esc(t("Start exploring"))}</button>
@@ -56,7 +56,6 @@ export function maybeWelcome() {
     window.__app?.emit?.("welcome:done", { tour: false });
   };
   modal.addEventListener("click", (e) => {
-    if (e.target.closest(".wc-game")) { close(); document.getElementById("btn-game")?.click(); return; } // (the top bar's button, not a second way in)
     if (e.target === modal || e.target.closest(".wc-explore")) close();
   });
   modal.addEventListener("keydown", (e) => {

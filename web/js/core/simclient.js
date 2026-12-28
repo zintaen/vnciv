@@ -7,7 +7,7 @@
 // The entry modules start the worker (setSimWorker): the build gives a worker URL only to entries (tools/build.py).
 import { bindLaw } from "./law.js";
 import { AHEAD } from "./sim.js";
-import { FIELDS, back, join, leave, look, postsOf } from "./simworker.js";
+import { FIELDS, back, call, callsOf, home, join, leave, look, postsOf } from "./simworker.js";
 import { free } from "./util.js";
 
 let spawn = null, worker = null, seq = 0, crashes = 0;
@@ -34,12 +34,12 @@ function getWorker() {
   return worker || null;
 }
 
-const inThread = (o, rows = null) => { const k = {}, R = join(o, k), signs = (r) => { if (R.g !== o.graph) bindLaw(R.g, r); }; if (rows) signs(rows); return { agents: R.agents, signs, advance: (t, budget, obstacles = [], view = null) => look(R, k, t, budget, obstacles, view), posts: () => postsOf(R), back: (b, x, y, h) => back(R, b, x, y, h), close: () => leave(R, k) }; }; // (a graph of the caller's is bound by the caller)
+const inThread = (o, rows = null) => { const k = {}, R = join(o, k), signs = (r) => { if (R.g !== o.graph) bindLaw(R.g, r); }; if (rows) signs(rows); return { agents: R.agents, signs, advance: (t, budget, obstacles = [], view = null) => look(R, k, t, budget, obstacles, view), posts: () => postsOf(R), back: (b, x, y, h) => back(R, b, x, y, h), call: (c) => call(R, c), home: (id, to) => home(R, id, to), calls: () => callsOf(R), close: () => leave(R, k) }; }; // (a graph of the caller's is bound by the caller)
 /** {scene, tourist, doc (core roads doc) | roads (scene rows), half, at (core/graph.js buildGraph's), frame, tile, id0 (its neighbours: core/simworker.js), graph (in-thread: reuse a built one)}. */
 export function createSharedSim(o) {
   if (o.frame) { const { a, b, c, d, tx, ty } = o.frame; o = { ...o, frame: { a, b, c, d, tx, ty } }; } // (its numbers only: a function does not go to a worker)
   const w = getWorker();
-  if (!w) { const sim = inThread(o); return { advance: sim.advance, agents: sim.agents, at: () => null, signs: sim.signs, posts: sim.posts, back: sim.back, close: sim.close, worker: false }; }
+  if (!w) { const sim = inThread(o); return { advance: sim.advance, agents: sim.agents, at: () => null, signs: sim.signs, posts: sim.posts, back: sim.back, call: sim.call, home: sim.home, calls: sim.calls, close: sim.close, worker: false }; }
   const key = ++seq, agents = [], pool = [];
   let local = null; // (the worker gave up: in-thread from here)
   let snap = null, pending = false;
@@ -75,5 +75,7 @@ export function createSharedSim(o) {
   const posts = () => (local ? local.posts() : snap?.posts || []);
   /** b {id, kind}, knocked off the road, drives on from (x, y), heading h, if there is room (it shows by its place): core/simworker.js back. */
   const ask = (b, x, y, h) => { if (local) local.back(b, x, y, h); else worker?.postMessage({ type: "back", key, b, x, y, h }); };
-  return { signs, posts, back: ask, advance, agents, at: () => (local ? null : snap ? snap.t : null), close() { local?.close(); replies.delete(key); opens.delete(key); if (worker) worker.postMessage({ type: "close", key }); }, worker: true };
+  /** c {id, svc, x, y, from}: a vehicle of that service is sent there (core/simworker.js call); calls(): [{id, at, a, x, y, h, v}]; home(id, to): it is done there. */
+  const send = (c) => { if (local) local.call(c); else worker?.postMessage({ type: "call", key, c }); }, done = (id, to = null) => { if (local) local.home(id, to); else worker?.postMessage({ type: "home", key, id, to }); };
+  return { signs, posts, call: send, home: done, calls: () => (local ? local.calls() : snap?.calls || []), back: ask, advance, agents, at: () => (local ? null : snap ? snap.t : null), close() { local?.close(); replies.delete(key); opens.delete(key); if (worker) worker.postMessage({ type: "close", key }); }, worker: true };
 }

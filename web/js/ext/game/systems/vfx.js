@@ -15,6 +15,8 @@ import { NIGHT, seeThrough } from "../world/materials.js";
 import { activeEvents } from "../events.js";
 import { loadLandmarks } from "../cities.js";
 import { toLocal } from "../logic.js";
+import { RATIO, RED, YELLOW } from "../../../core/flag.js";
+import { reflectance } from "../../../core/util.js";
 import { now as clockNow } from "../../../core/clock.js";
 
 const TEMPLE_RE = /^(pagoda_|dinh_hall|temple_hall|shrine_small|caodai_temple|family_hall|assembly_hall|khmer_vihara|lma_.*(chua|pagoda|temple|dinh|den|mieu|onepillar|thienmu|thapbut|ponagar|tay|vihara))/i;
@@ -192,6 +194,7 @@ void main() {
   #include <fog_vertex>
 }`;
 
+const glsl = (hex) => reflectance(hex).map((v) => v.toFixed(4)).join(", ");
 const FLAG_FRAG = `varying vec2 vUv;
 varying float vKind;
 #include <common>
@@ -211,9 +214,9 @@ float star5(vec2 p, float r) {
 void main() {
   vec3 c;
   if (vKind < 0.5) {
-    vec2 sp = (vUv - vec2(0.5, 0.5)) * vec2(1.5, 1.0);
-    float s = smoothstep(0.02, -0.015, star5(sp, 0.3));
-    c = mix(vec3(0.84, 0.11, 0.09), vec3(1.0, 0.82, 0.08), s);
+    vec2 sp = (vUv - vec2(0.5, 0.5)) * vec2(${RATIO}, 1.0);
+    float s = smoothstep(0.02, -0.015, star5(sp, ${(RATIO / 5).toFixed(3)}));
+    c = mix(vec3(${glsl(RED)}), vec3(${glsl(YELLOW)}), s);
   } else {
     float band = floor(clamp(vUv.y, 0.0, 0.999) * 5.0);
     c = band < 0.5 ? vec3(0.86, 0.13, 0.11)
@@ -234,8 +237,8 @@ void main() {
 /** Flags on poles: rows {x, y, kind (0 the national flag, 1 the five-colour festival flag), h (pole, m), yaw}, surf(x, y) the
  *  ground → {im (the cloth, waving with WIND), poles, geos, mats}. The caller adds and disposes them. */
 export function flagCloth(flagList, surf) {
-  const geo = new PlaneGeometry(1.05, 0.66, 8, 2);
-  geo.translate(0.525, 0, 0);
+  const H = 0.66, geo = new PlaneGeometry(H * RATIO, H, 8, 2);
+  geo.translate((H * RATIO) / 2, 0, 0);
   const aFlag = new Float32Array(flagList.length * 4), M4 = new Matrix4(), P3 = new Vector3(), Q4 = new Quaternion(), S3 = new Vector3();
   const mat = preserveGm(new ShaderMaterial({
     userData: { gm: { kind: "vfx_flag", uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength } },

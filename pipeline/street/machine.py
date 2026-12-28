@@ -87,7 +87,7 @@ def look():
     miss = [f for f in M["files"] if not have(f)]
     R += [("models", not miss, "finding and reading things", "INSTALL", round(sum(f["bytes"] for f in miss) / 1e6)),
           ("Python packages", (WORK / "packages.ok").exists() and (WORK / "packages.ok").read_text() == " ".join(M["packages"]), "measuring", "INSTALL", M["packages_mb"]),
-          ("Mapillary key", key_state() == "ok", "photos", {"missing": "the person: mapillary.com/dashboard/developers, register an application (free, only 'read'), then in their own terminal: python -m pipeline street setup --key", "open to others": f"chmod 600 {KEY}"}.get(key_state(), ""), 0)]
+          ("Mapillary key", key_state() == "ok", "photos", {"missing": "the person: mapillary.com/dashboard/developers, register an application (free, only 'read'), then in their own terminal: python3 -m pipeline street setup --key", "open to others": f"chmod 600 {KEY}"}.get(key_state(), ""), 0)]
     return R
 
 
@@ -157,7 +157,7 @@ def install():
 def main(a):
     if "--key" in a:
         if not sys.stdin.isatty():
-            print("The key is typed by the person, in a terminal of their own: python -m pipeline street setup --key")
+            print("The key is typed by the person, in a terminal of their own: python3 -m pipeline street setup --key")
             return 2
         t = getpass.getpass("Mapillary access token (not shown): ").strip()
         if not t.startswith("MLY|"):
@@ -175,7 +175,7 @@ def main(a):
     todo = [r for r in R if not r[1] and r[3] == "INSTALL"]
     if "--install" not in a:
         if todo:
-            print(f"Next: show this to the person; when they agree: python -m pipeline street setup --install (about {sum(r[4] for r in todo) / 1000:.1f} GB into {WORK} and uv's own cache)")
+            print(f"Next: show this to the person; when they agree: python3 -m pipeline street setup --install (about {sum(r[4] for r in todo) / 1000:.1f} GB into {WORK} and uv's own cache)")
         return 1 if bad else 0
     if todo:
         if "--person-agreed" not in a:

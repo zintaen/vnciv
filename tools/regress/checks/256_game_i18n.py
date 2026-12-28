@@ -8,7 +8,7 @@ _SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: '
 _T = "(await import('./js/i18n.js')).t"
 CHECKS = [
     dict(name="game i18n: at startup the menu item is in Vietnamese and the mode's own strings are not loaded yet",
-         url="", steps=[("until", READY), ("until", "document.querySelector('#btn-game')?.textContent.includes('Nhập vai')", 30000),
+         url="", steps=[("until", READY), ("until", "document.querySelector('#btn-journeys')?.textContent.includes('Hành trình')", 30000),
                         ("save", "t", f"(async () => {{ const t = {_T}; return [t('Role-play (game)'), t('Jump'), t('Chat (Enter)'), t('My travel journal')]; }})()")],
          expect="S.t[0] === 'Nhập vai (trò chơi)' && S.t[1] === 'Jump' && S.t[2] === 'Chat (Enter)' && S.t[3] === 'Nhật ký du lịch của tôi'"
                 " || (console.log(JSON.stringify(S)), false)"),

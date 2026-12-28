@@ -7,6 +7,7 @@
 import { paving } from "../../render/art/improvements.js";
 import { getTile, side, M_PER_UNIT } from "../game/country.js";
 import { hash01 } from "../../core/util.js";
+import { turn } from "../../app/motion.js";
 import { litShare } from "../daynight/sun.js";
 import { now as clockNow } from "../../core/clock.js";
 import { snowSeason } from "../../render/art/terrain.js";
@@ -109,7 +110,7 @@ export function createBuilt({ changed, sea = null }) {
   const queue = (e, k) => {
     if (k === "land" ? e.land && !e.lone : !e.houses?.x.length || e[k]?.width === size || jobs.some((j) => j[0] === e && j[1] === k)) return;
     jobs.push([e, k]);
-    pump ||= setTimeout(work);
+    pump ||= turn().then(work);
   };
   /** f(pictures, x0, y0, side, null | [u, v, w] of them) for the land in view: whole tiles, or close up their fine parts (what is not painted yet: that part of the tile's own). */
   function parts(z, v, f) {
@@ -122,7 +123,7 @@ export function createBuilt({ changed, sea = null }) {
         const x0 = x * S + i * s, y0 = y * S + j * s, id = `${key}#${FINE},${i},${j}`;
         if (x0 > v.x1 || y0 > v.y1 || x0 + s < v.x0 || y0 + s < v.y0) continue;
         const p = fine.get(id);
-        if (p === undefined) { fine.set(id, null); jobs.push([{ id, part: { K: FINE, i, j, key } }, "part"]); pump ||= setTimeout(work); } else { fine.delete(id); fine.set(id, p); }
+        if (p === undefined) { fine.set(id, null); jobs.push([{ id, part: { K: FINE, i, j, key } }, "part"]); pump ||= turn().then(work); } else { fine.delete(id); fine.set(id, p); }
         if (p) f(p, x0, y0, s, null); else f(e, x0, y0, s, [i / FINE, j / FINE, 1 / FINE]);
       }
     });
@@ -137,7 +138,7 @@ export function createBuilt({ changed, sea = null }) {
       const p = e.part, o = T.get(p.key);
       if (fine.has(e.id)) { if (o?.cls) { fine.set(e.id, paintLand(o, near(o), p)); better = true; } else fine.delete(e.id); }
     } else if (k === "land") { for (const id of fine.keys()) if (id.startsWith(`${e.z}/${e.x}/${e.y}#`)) fine.delete(id); e.lone = SIDES.some(([dx, dy]) => !T.get(`${e.z}/${e.x + dx}/${e.y + dy}`)?.cls); Object.assign(e, paintLand(e, near(e))); siftPonds(e); better ||= e.shown; e.houses?.x.length ? 0 : (e.state = 1); } else if (e && e[k]?.width !== size) { dropArt(e, k); e[k] = (k === "lit" ? paintLit : paintHouses)(e, size); artPx += size * size; better ||= e.shown; e.state = 1; }
-    if (jobs.length) pump = setTimeout(work); else settle();
+    if (jobs.length) pump = turn().then(work); else settle();
   }
   // OpenStreetMap's true shorelines and streams, a file a square of z6 (web/data/shores), read when in view close up
   // (over water no house, but the ones OpenStreetMap maps there (afloat: floating villages); the Microsoft footprints on it are
@@ -189,12 +190,12 @@ export function createBuilt({ changed, sea = null }) {
     if (e.seatsOf === e.houses && e.seats) return e.seats;
     e.seatsOf = e.houses;
     const S = side(9) / G, near = (e.near ??= houseCells(e.houses, G));
-    return (e.seats = e.points.map((p) => { const i = Math.floor(p[2] / S) - e.x * G, j = Math.floor(p[3] / S) - e.y * G, q = i >= 0 && j >= 0 && i < G && j < G && seatOf(e.cls, near, G, i, j); return q ? [p[0], p[1], (e.x * G + q[0] + 0.5) * S, (e.y * G + q[1] + 0.5) * S] : p; }));
+    return (e.seats = (e.points || []).map((p) => { const i = Math.floor(p[2] / S) - e.x * G, j = Math.floor(p[3] / S) - e.y * G, q = i >= 0 && j >= 0 && i < G && j < G && seatOf(e.cls, near, G, i, j); return q ? [p[0], p[1], (e.x * G + q[0] + 0.5) * S, (e.y * G + q[1] + 0.5) * S] : p; }));
   };
   /** Water at (u, v) (0..1) of a z9 tile, by its mask (sift). */
   const wetIn = (e, u, v) => { if (!e.wetMap) return false; const k = Math.floor(v * WET) * WET + Math.floor(u * WET); return !!((e.wetMap[k >> 3] >> (k & 7)) & 1); };
   const shores = new Map(); // "x/y" → {water, streams}, or null while asked for; {} where nothing is mapped
-  let shoreSet = null, wetCv = null, probe = null, over = null, deck = null, version = 0; // over: {key, cv: where water is in view}
+  let shoreSet = null, wetCv = null, probe = null, over = null, deck = null, deckOf = null, version = 0; // over: {key, cv: where water is in view}
   const inSquares = (v, f) => { const S = side(6); for (let y = Math.floor(v.y0 / S); y * S <= v.y1; y++) for (let x = Math.floor(v.x0 / S); x * S <= v.x1; x++) f(shores.get(`${x}/${y}`), x, y, S); };
   function wantShores(v) {
     shoreSet ??= getShores("index").then((m) => new Set(m.tiles)).catch(() => { shoreSet = null; return new Set(); });
@@ -204,7 +205,7 @@ export function createBuilt({ changed, sea = null }) {
       shores.set(k, null);
       shoreSet?.then((s) => (s.has(`${x}_${y}`) ? getShores(`${x}_${y}`).then((d) => decodeShores(d, x, y, S)) : { water: [], streams: null })).then(async (d) => {
         shores.set(k, d); // (a tile a task: 30 ms each)
-        for (const t of [...T.values()]) if (t.z === 9 && t.x >> 3 === x && t.y >> 3 === y && t.cls) { await new Promise((ok) => setTimeout(ok)); const was = sift(t); siftPonds(t); if (was && t.houses?.x.length) queue(t, "art"); }
+        for (const t of [...T.values()]) if (t.z === 9 && t.x >> 3 === x && t.y >> 3 === y && t.cls) { await turn(); const was = sift(t); siftPonds(t); if (was && t.houses?.x.length) queue(t, "art"); }
         changed("shores");
       }, () => shores.delete(k));
     });
@@ -370,7 +371,7 @@ export function createBuilt({ changed, sea = null }) {
     wetAt(x, y) { const S = side(9), t = T.get(`9/${Math.floor(x / S)}/${Math.floor(y / S)}`); if (t?.pondAt?.(x / S - t.x, y / S - t.y)) return true; if (t?.wetMap) return wetIn(t, x / S - t.x, y / S - t.y); const e = shores.get(`${Math.floor(x / side(6))}/${Math.floor(y / side(6))}`); if (!e?.water?.length) return false; probe ||= canvas(1).getContext("2d"); probe.lineWidth = (2 * STILTS_M) / M_PER_UNIT; return e.water.some((w) => x > w.box[0] && x < w.box[2] && y > w.box[1] && y < w.box[3] && probe.isPointInPath(w.P, x, y, "evenodd") && !probe.isPointInStroke(w.P, x, y)); },
     /** Bridges over view v: under the roads stroke(g, add) draws (each at its own width + add map units) a deck with kerbs, where they are over
      *  water (the areas, and the tiles' rivers and canals); the caller draws the roads over it. */
-    decks(ctx, v, stroke) {
+    decks(ctx, v, stroke, roads = null) { // (roads: what stroke draws, a list; the same roads over the same view keep their sheet: painted anew for every name that landed, 25 ms each)
       if (v.s < 13) return;
       const W = ctx.canvas.width, H = ctx.canvas.height, M = ctx.getTransform(), key = [W, H, M.a, M.e, M.f, shores.size, T.size, version].join();
       const fit = (c) => { c ||= canvas(W, H); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.setTransform(M); return g; };
@@ -382,6 +383,8 @@ export function createBuilt({ changed, sea = null }) {
         over = { key, cv: g.canvas, any };
       }
       if (!over.any) return;
+      const show = () => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(deck, 0, 0); ctx.restore(); };
+      if (deckOf && roads && deckOf.key === key && deckOf.roads.length === roads.length && roads.every((e, i) => e === deckOf.roads[i])) return show();
       const g = fit(deck), px = 1 / v.s, r = Math.max(1.5 * px, 1.6 / M_PER_UNIT);
       deck = g.canvas;
       g.lineCap = "butt"; g.lineJoin = "round";
@@ -389,7 +392,8 @@ export function createBuilt({ changed, sea = null }) {
       g.strokeStyle = "#6f6a60"; stroke(g, 2 * r + px);
       g.strokeStyle = "#ddd6c4"; stroke(g, 2 * r - px);
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "destination-in"; g.drawImage(over.cv, 0, 0);
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(deck, 0, 0); ctx.restore();
+      deckOf = roads && { key, roads: [...roads] };
+      show();
     },
     shoresIn(v) { let all = true; inSquares(v, (e) => { all &&= !!e; }); return all; },
     /** The water over view v: OpenStreetMap's areas by their true shoreline where they are in, the z9 tiles' 100 m cells
@@ -491,7 +495,7 @@ export function createBuilt({ changed, sea = null }) {
       ctx.strokeStyle = "rgba(255,244,224,0.45)"; ctx.lineWidth = 0.7 / M_PER_UNIT; ctx.stroke(ridge);
       ctx.restore();
     },
-    clear() { T.clear(); jobs.length = 0; want = []; mosaics = {}; artPx = 0; shores.clear(); wetCv = over = deck = null; },
+    clear() { T.clear(); jobs.length = 0; want = []; mosaics = {}; artPx = 0; shores.clear(); wetCv = over = deck = deckOf = null; },
   };
 }
 

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decodeRoads, allowed, DRIVEN, forbidden, signInfo } from "./roads.js";
-import { buildGraph, roomsBy, laneOff, laneW, lanesOf, lightAt, narrowPairs, pointAt } from "./graph.js";
+import { buildGraph, cutNarrow, roomsBy, laneOff, laneW, lanesOf, lightAt, narrowPairs, pointAt } from "./graph.js";
 import { legalOuts, createTraffic, boxesOverlap, stopLine } from "./traffic.js";
 import { VEH } from "../ext/street/mix.js";
 
@@ -127,6 +127,15 @@ assert.equal(run(7), run(7), "same seed ⇒ same traffic");
   const { room: r, near } = roomsBy(E, [box(20, 101.5, 30, 110), box(20, 199, 30, 201), box(40, 2.4, 57.6, 20)]);
   assert.equal(r[1], 25); assert.equal(r[2], 1); assert.ok(r[0] < 40 && r[0] > 8, `the corner cut round: ${r[0]}`); // (1.5 m and 1 m off the line; nearer where the corner is cut)
   assert.deepEqual(near, {});
+}
+{ // one house at a long road: one vehicle at a time beside the house only, not for the whole edge; bans and signs go with their piece
+  const way = [1, 1, 0, 2, 0, 0, 80, 0, 0, 0, 0, -1, -1, -1], doc = { strings: [], nodes: [0, 0, 600, 100, 600, 200], ways: [way], edges: [[0, 1, 0, 600, 0], [1, 2, 0]], ctrl: [], restrictions: [[0, 1, 1, "no_right_turn"]], plates: [], signs: [["P.102", 640, 60, 0, 0, 1], ["P.102", 20, 4, 0, 0, 1]] };
+  const H = [[0, 0, 300, 2.4, 310, 2.4, 310, 12, 300, 12]], E = decodeRoads(doc), r = roomsBy(E, H), d = cutNarrow(doc, E, H, r.room), P = decodeRoads(d), g = buildGraph([], { core: decodeRoads({ ...d, ...roomsBy(P, H) }) });
+  assert.ok(buildGraph([], { core: decodeRoads({ ...doc, ...r }) }).edges[0].shared, "(uncut: all 700 m)");
+  assert.deepEqual(g.edges.map((e) => !!e.shared), [false, false, true, false]); assert.ok(g.edges[2].len < 30, `the strip: ${g.edges[2].len} m`);
+  assert.ok(Math.abs(P.edges.reduce((s, e) => s + e.len, 0) - E.edges.reduce((s, e) => s + e.len, 0)) < 0.05); assert.equal(P.nodes.length, 5);
+  assert.equal(d.edges[d.restrictions[0][0]][1], 1); assert.equal(d.restrictions[0][2], 1); assert.deepEqual(d.signs.map((q) => q[4]), [3, 0]);
+  assert.equal(cutNarrow(doc, E, [], roomsBy(E, []).room), doc);
 }
 console.log("core/roads ok");
 { // two streets of one level side by side, too near for their lanes: narrower, then fewer; a path drawn on a big road is driven by nobody

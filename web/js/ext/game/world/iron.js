@@ -7,8 +7,9 @@
 //   along a street (the same standard, 6.3.5 note 2).
 // - inlets: at most 30 m apart on a street under 30 m wide (TCVN 13592:2022, 16.5.3; the measured middle value is 26 m). At low
 //   points, before a junction on the side the water comes from, and between those.
-// Nothing is random: a street gives the same places on every visit. None on earth, on bridges, in tunnels, or where there is no kerb.
+// Nothing is random: a street gives the same places on every visit. None on earth, on bridges and the ramps to them (deckOf), in tunnels, or where there is no kerb.
 import { FLAGS } from "../../../core/roads.js";
+import { segGrid } from "../../../core/space.js";
 import { hashStr } from "../../../core/util.js";
 
 const SEWER = [60, 60, 40, 40, 30], INLET = 30, IN = 1.4, APART = 12; // m by road class; m; m in from the kerb; no guess this near a real one of its kind
@@ -29,28 +30,36 @@ export function corners(q, surface, lift = 0) {
 }
 const OFF = FLAGS.bridge | FLAGS.tunnel | FLAGS.unpaved | FLAGS.covered, isInlet = (k) => k === "inlet";
 
+/** deck(row, x, y): does the street `row` go over something at (x, y), so that no drain can lie under it? By OSM's own mark on the piece of street there (the drawn row carries
+ *  no such mark, and a photo's or a side street's cover is brought to whatever carriageway is nearest), or by the height the game lifts it: lift(row, x, y), m, or by the water under it: wet(x, y), where no bridge is mapped. */
+export function deckOf(edges, lift = () => 0, wet = () => false) {
+  const G = segGrid(edges.filter((e) => e.flags & FLAGS.bridge).map((e) => [0, ...e.pts]), () => 0.6);
+  return (row, x, y) => lift(row, x, y) > 0.05 || wet(x, y) || G.clear(x, y, 1) < 0;
+}
 /** The covers and inlets of some streets. edges, nodes: core/roads.js decodeRoads; road: segGrid of the drawn carriageways (rows as
- *  fitted: w, soft); level(x, y): the ground's height; real: [[0 cover | 1 inlet, x, y]]; keep(x, y): is it this square's to draw?
+ *  fitted: w, soft); level(x, y): the ground's height; real: [[0 cover | 1 inlet, x, y]]; keep(x, y): is it this square's to draw?;
+ *  lift(row, x, y): how high the game lifts that street over the ground there, m (bridges and what climbs to them: none there); wet(x, y).
  *  → [{k: SIZE's, x, y, h: the street's heading, src: 0 seen in photos | 1 worked out}]. */
 export function ironSpots(o) { const g = ironSteps(o); for (;;) { const q = g.next(); if (q.done) return q.value; } }
 /** The same a few ms at a time, between two frames. */
 export async function ironSoon(o) { const g = ironSteps(o); for (;;) { const t = performance.now(); let q; do q = g.next(); while (!q.done && performance.now() - t < 4); if (q.done) return q.value; await new Promise((r) => setTimeout(r, 8)); } }
-function* ironSteps({ edges, nodes, road, level = () => 0, real = [], keep = () => true }) {
-  const out = [], cells = new Map(), cell = (v) => Math.floor(v / APART);
+function* ironSteps({ edges, nodes, road, level = () => 0, real = [], keep = () => true, lift, wet }) {
+  const deck = deckOf(edges, lift, wet), out = [], cells = new Map(), cell = (v) => Math.floor(v / APART);
   const free = (k, x, y, r, src = null) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of cells.get(`${cell(x) + i},${cell(y) + j}`) || []) { const d = Math.hypot(q.x - x, q.y - y); if (d < 1.1 || ((src == null || q.src === src) && isInlet(q.k) === isInlet(k) && d < r)) return false; } return true; }; // (nor does a cover lie on a grating)
   const put = (k, x, y, h, src, s) => { const q = { k, x, y, h, src, ...(s && { s }) }, c = `${cell(x)},${cell(y)}`; out.push(q); (cells.get(c) || cells.set(c, []).get(c)).push(q); };
+  const over = (m, x, y) => deck(m.row, m.x, m.y) || deck(road.nearest(x, y, 1)?.row ?? m.row, x, y); // (where two streets part, the one it lies on may be the other)
   const paved = (row) => row[0] <= 4 && !row.soft && row.top !== 2;
   /** The drawn carriageway at (x, y): its middle there, direction, half width. */
-  const lane = (x, y, look = 1.5) => { const n = road.nearest(x, y, look); if (!n || !paved(n.row)) return null; const r = n.row, i = n.i, L = Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]) || 1, ux = (r[i + 2] - r[i]) / L, uy = (r[i + 3] - r[i + 1]) / L; return { x: r[i] + ux * L * n.t, y: r[i + 1] + uy * L * n.t, ux, uy, hw: n.hw, d: n.d, c: r[0] }; };
+  const lane = (x, y, look = 1.5) => { const n = road.nearest(x, y, look); if (!n || !paved(n.row)) return null; const r = n.row, i = n.i, L = Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]) || 1, ux = (r[i + 2] - r[i]) / L, uy = (r[i + 3] - r[i + 1]) / L; return { x: r[i] + ux * L * n.t, y: r[i + 1] + uy * L * n.t, ux, uy, hw: n.hw, d: n.d, c: r[0], row: r }; };
   /** A grating against the kerb on side s (1: left) of the middle point m, or nothing where another street opens there. */
   const inlet = (m, s, src) => {
     const nx = -m.uy * s, ny = m.ux * s, o = m.hw - SIZE.inlet[1] / 2 - 0.03, x = m.x + nx * o, y = m.y + ny * o;
-    if (m.hw < 2 || !keep(x, y)) return;
+    if (m.hw < 2 || !keep(x, y) || over(m, x, y)) return;
     for (const t of [-1.2, 0, 1.2]) if (road.clear(m.x + nx * (m.hw + 0.5) + m.ux * t, m.y + ny * (m.hw + 0.5) + m.uy * t, 4) < 0.2) return;
     if (free("inlet", x, y, src ? APART : 2, src ? 0 : null) && free("inlet", x, y, 4)) put("inlet", x, y, Math.atan2(m.uy, m.ux), src, s);
   };
   const kind = (e, c) => { const v = hashStr(e?.name || `w${e?.osm}`) % 10; return c >= 4 ? "slab" : v < (c <= 2 ? 6 : 3) ? "round" : "cover"; };
-  const cover = (k, x, y, h, src) => { const m = keep(x, y) && lane(x, y, 9); if (m && m.hw - m.d > 0.5 && free(k, x, y, src ? APART : 1.5, src ? 0 : null) && free(k, x, y, src ? 8 : 1.5)) put(k, x, y, h, src); };
+  const cover = (k, x, y, h, src) => { const m = keep(x, y) && lane(x, y, 9); if (m && m.hw - m.d > 0.5 && !over(m, x, y) && free(k, x, y, src ? APART : 1.5, src ? 0 : null) && free(k, x, y, src ? 8 : 1.5)) put(k, x, y, h, src); };
 
   for (const [t, x, y] of real) { yield; // (a photo's place is a metre or two out: brought to the carriageway or the kerb it lies by, left out farther off)
     const m = lane(x, y, 12); if (!m || m.d > m.hw + 1.5) continue;

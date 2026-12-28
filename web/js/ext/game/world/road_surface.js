@@ -31,11 +31,11 @@ export async function seenInTile(T) {
   return (await surfaceSeen(Math.min(...lon), Math.min(...lat), Math.max(...lon), Math.max(...lat))).map(([k, a, b]) => { const [x, y] = lonLatToMap(a, b); return [k, (x - T.map.x) * M_PER_UNIT, (T.map.y - y) * M_PER_UNIT]; });
 }
 
-/** Works out once a drawn street tile's covers and inlets: e.plan.iron, in tile metres, a little later. outside(x, y): off the scene's square and the measured streets. */
-export function tileIron(e, outside) {
+/** Works out once a drawn street tile's covers and inlets: e.plan.iron, in tile metres, a little later. outside(x, y): off the scene's square and the measured streets; wet(x, y): its water. */
+export function tileIron(e, outside, wet) {
   const p = e.plan; if (p.iron) return;
   p.iron = []; if (!p.core?.ways) return;
   const { edges, nodes } = decodeRoads(p.core), road = segGrid(p.roads, (r) => (r[0] <= 4 || r[0] === 6 ? widthOf(r) / 2 : 0));
-  ironSoon({ edges, nodes, road, real: (p.seen || []).filter((q) => q[0] < 2), level: e.lift, keep: (x, y) => Math.abs(x) <= e.H && Math.abs(y) <= e.H && outside(x, y) })
+  ironSoon({ edges, nodes, road, real: (p.seen || []).filter((q) => q[0] < 2), level: e.lift, lift: (row, x, y) => e.liftFor?.(row)?.(x, y) || 0, wet, keep: (x, y) => Math.abs(x) <= e.H && Math.abs(y) <= e.H && outside(x, y) })
     .then((L) => { if (e.died != null) return; p.iron = L; if (e.L) delete e.L.iron; }).catch((q) => console.warn("game: covers of a street tile", e.key, q));
 }

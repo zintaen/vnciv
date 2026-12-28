@@ -862,7 +862,10 @@
     "cover": 1,
     "cap": 60,
     "landcover": "forest",
-    "note": "real3: up to 60 per 100 m cell (the tile's kit budget, countrylife.js BUDGET, caps it); forest_* clusters stand for several trees each"
+    "wild": [
+     "mekong"
+    ],
+    "note": "wild: in these regions only where next to nobody lives (the delta's trees round its houses are gardens and orchards, its cajuput stands in U Minh and Tràm Chim). real3: up to 60 per 100 m cell (the tile's kit budget, countrylife.js BUDGET, caps it); forest_* clusters stand for several trees each"
    },
    {
     "id": "plantation",

@@ -72,6 +72,9 @@ CAMS = {
     "street": "(C) => { const G = __game, g = G.world.surface(G.px, G.py), s = Math.sin(G.yaw), c = Math.cos(G.yaw); C.fov = 55; C.position.set(G.px - s * 5, g + 2.3, -(G.py - c * 5)); C.lookAt(G.px, g + 1.4, -G.py); }",
     "air": "(C) => { const G = __game, g = G.world.surface(G.px, G.py), s = Math.sin(G.yaw), c = Math.cos(G.yaw), d = Math.tan(8 * Math.PI / 180); C.fov = 55; C.position.set(G.px, g + 200, -G.py); C.lookAt(G.px + s * 1000, g + 200 - d * 1000, -(G.py + c * 1000)); }",
 }
+# the sky of a street shot is asked 60 m over that shot's camera, the same way and tilt, in the upper half above the horizon: no crown and no house reaches in. It watches the light;
+# the whole sky band of the street's own picture (skyView, printed only) followed the trees that stand before it (2026-12-28)
+SKY = "(C) => { (" + CAMS["street"] + ")(C); C.position.y += 60; }"
 # the tones of the light the shimmer's limits were set in: 33 quantiles (dark to bright) of main 988c99b6's three pictures, dusk
 # at its own hour, 18:00 (this check, software GL, 2026-12-26). They stay with the shimmer baseline: a new light moves neither.
 TONE = {
@@ -83,9 +86,10 @@ TONE = {
 # of its three steps (frames 0-1-2, 2-3-4, 4-5-6). The LOD crossfade's dither is held at its moving state through the
 # pan (assets.js lodRest: at rest it snaps, and over the 0.4 s after the camera starts moving it eases to the dither;
 # a pan that began at rest measured that easing, and its wall-clock steps: the same scene ±0.3 from run to run)
-SHOT = ("(set, tone) => { const G = __game, C = G.world.camera, up = new C.up.constructor(0, 1, 0), pan = (a) => { C.rotateOnWorldAxis(up, a); C.updateMatrixWorld(); };"
+SHOT = ("(set, tone, up60) => { const G = __game, C = G.world.camera, up = new C.up.constructor(0, 1, 0), pan = (a) => { C.rotateOnWorldAxis(up, a); C.updateMatrixWorld(); };"
         " __lodu.uLodRest.value = 0;"
         " set(C); C.updateMatrixWorld(); C.updateProjectionMatrix(); G.render(); const a = __pm.grab(G.canvas), m = __pm.one(a, __pm.horizonOf(C) * a.height), f = [a];"
+        " if (up60) { up60(C); C.updateMatrixWorld(); G.render(); const s = __pm.grab(G.canvas), h = __pm.horizonOf(C) * s.height; m.skyView = m.sky; m.sky = __pm.one(s, h / 2).sky; set(C); C.updateMatrixWorld(); }"
         " for (let i = 0; i < 6; i++) { pan(0.1 * Math.PI / 180); G.render(); f.push(__pm.grab(G.canvas)); }"
         " const tones = __pm.tones(a), mid = (t) => [0, 2, 4].map((i) => __pm.shimmer(f[i], f[i + 1], f[i + 2], t)).sort((x, y) => x - y)[1];"
         " return { ...m, dots: __pm.dots(a), raw: mid(), shimmer: mid(tone && __pm.curve(tones, tone)), tones, diag: __diag(C) }; }")
@@ -100,7 +104,7 @@ _RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByTy
         "   const i = setInterval(() => { if (n() !== k) { k = n(); t = Date.now(); } if ((Date.now() - t > 4000 && !G.stream?.stats.queued && G.stream?.stats.tiles > 0) || Date.now() > e) { clearInterval(i); window.__late = Date.now() > e; ok(); } }, 100); });"
         " for (const [tod, h, kinds] of [['noon', 12, ['street', 'air']], ['dusk', 17.2, ['street']]]) {"
         "   G.setHour(h); window.__resume(); await T(4000); await built(); window.__resume(); await quiet(); window.__hold = true; await T(150);"
-        "   for (const k of kinds) out[k + '-' + tod] = shot(" + "{" + ", ".join(f"{k}: {v}" for k, v in CAMS.items()) + "}" + "[k], " + json.dumps(TONE) + "[k + '-' + tod]); }"
+        "   for (const k of kinds) out[k + '-' + tod] = shot(" + "{" + ", ".join(f"{k}: {v}" for k, v in CAMS.items()) + "}" + "[k], " + json.dumps(TONE) + "[k + '-' + tod], k === 'street' && (" + SKY + ")); }"
         " window.__resume(); return out; })()")
 # dusk is 17:12: the sun stands where it truly does (systems/sky.js), and on the pinned day (15 January) it sets at 17:36 in
 # Hà Nội; at 18:00, the hour of the old made-up arc, it is night.
@@ -166,10 +170,15 @@ _RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByTy
 # dome now stands at the eye in every picture (5e2fa061); this check lifts its camera with the frames held, and the dome had stayed at the walker's.
 # The dots at dusk are the asphalt's own grain in the low sun and leaves, no noise; over them the noise this looks for adds little (the rays' random start: 5.57 → 6.6), so dusk has a margin of its own
 # (dotsUp; 5.2 to 5.63 in eight runs): red with that start, green without.
+# Moved 2026-12-28 (wt/rev-standards3 on wt/joint-2 4ef27cbc3, median of 8 runs in 4 machines, software GL; decided by the coordinator): dusk's shimmer 4.298 → 6.28 (6.26 to 6.30) and the
+# street shots' sky, which is another patch now (SKY): noon 126.8 → 181.7, dusk 148.6 → 206.2 (206 or 215, by how the clouds lie). Every margin and every other value stay. The light is the same: the patch reads
+# alike on release 1 (2 runs: 181.8, 215.5), on wt/joint-2 and here. The shimmer comes from the crowns of the bằng lăng by the lake: ten of them hidden take 1.75 off it. Not from the leaves' colour: grey
+# leaves as before 4d6c5594 read 6.57 (1 run). What put release 1's 5.45 (2 runs) up to 5.90 before that branch was not looked for. A step of this pan is about 1.8 pixels, so each edge of a dark crown before a bright sky counts, smoothed or not (edges smoothed by coverage, the leaves' light evened out: 0.03 at most).
+# Before that branch 5.90, with it 6.28; its dots fell from 3.8 to 1.9 at noon and from 9.2 to 5.9 at dusk.
 BASE = {
-    "street-noon": {"sharp": 410.8, "ground": 64.0, "shimmer": 4.494, "dots": 2.2, "fill": 0.899, "haze": 0.001, "sky": [126.8, 45.8], "far": [141.8, 40.9], "near": [125.2, 55.2]},
+    "street-noon": {"sharp": 410.8, "ground": 64.0, "shimmer": 4.494, "dots": 2.2, "fill": 0.899, "haze": 0.001, "sky": [181.7, 18.9], "far": [141.8, 40.9], "near": [125.2, 55.2]},
     "air-noon": {"sharp": 301.0, "ground": 791.7, "shimmer": 2.208, "dots": 1.06, "fill": None, "haze": 0.059, "sky": [186.0, 16.5], "far": [192.0, 11.5], "near": [150.2, 36.6]},
-    "street-dusk": {"sharp": 393.6, "ground": 85.8, "shimmer": 4.298, "dots": 5.45, "dotsUp": 1.15, "fill": 0.906, "haze": 0.003, "sky": [148.6, 48.9], "far": [145.5, 39.8], "near": [122.8, 40.7]},
+    "street-dusk": {"sharp": 393.6, "ground": 85.8, "shimmer": 6.28, "dots": 5.45, "dotsUp": 1.15, "fill": 0.906, "haze": 0.003, "sky": [206.2, 10.5], "far": [145.5, 39.8], "near": [122.8, 40.7]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)

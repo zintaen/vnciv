@@ -9,6 +9,7 @@
 import { refetch } from "../../app/refetch.js";
 import { openArchive, gunzip } from "../h3/pmtiles.js";
 import { reliefOf } from "./world/heights.js";
+import { mapToLonLat } from "../../core/util.js";
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 let env = null; // {fetch, base, search, host}: the browser's by default; tests pass their own with configure()
@@ -44,6 +45,23 @@ export function archiveUrl(m) {
   const q = new URLSearchParams(E().search || "").get("game_tiles");
   const local = LOCAL.test(E().host || "");
   return q === "r2" || (!local && q !== "dev") ? m.archive.url : url(m.archive.dev_url);
+}
+
+/** An empty scene in the open country, "open-x-y" (whole map units): whoever comes down far from every town's square needs none of them built, all he
+ *  sees is the street tiles' and the country layer's (stream.js). Only what every scene carries is here: a bare 80 m, put where nobody goes (openId).
+ *  → its manifest row, or null for another id. */
+const OPEN = /^open-(\d{1,5})-(\d{1,5})$/;
+export function openRow(m, id) {
+  const q = OPEN.exec(id || ""); if (!q) return null;
+  const x = +q[1], y = +q[2], [lon, lat] = mapToLonLat(x, y), c = nearestCity(m, x, y)?.city; if (!c || !Number.isFinite(lon + lat)) return null;
+  return { id, name: c.province, name_en: null, kind: "open", province: c.province, state_abbr: c.state_abbr, former: c.former, lat, lon, half_m: 40, map: { x, y }, open: true };
+}
+export const openDoc = (r) => ({ ...r, map: { ...r.map, m_per_unit: 200 }, origin: { lat: r.lat, lon: r.lon }, base: "land", rules: [], sources: [], stats: {}, terrain: null,
+  ...Object.fromEntries(["buildings", "roads", "water", "rivers", "parks", "rail", "stations", "markets", "landmarks", "land", "reefs"].map((k) => [k, []])) });
+/** The empty scene for a landing at (x, y): 20 km off, in a direction where no house stands (empty(x, y)), so its bare ground is never walked on. */
+export function openId(x, y, empty = () => true) {
+  const at = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [x + 100 * Math.cos((k * Math.PI) / 4), y + 100 * Math.sin((k * Math.PI) / 4)]).map((p) => p.map(Math.round));
+  return `open-${(at.find((p) => p[0] >= 0 && p[1] >= 0 && empty(...p)) || at[0].map((v) => Math.max(0, v))).join("-")}`;
 }
 
 async function read(offset, length) {
@@ -95,6 +113,7 @@ export function loadCity(id, { prefer = "archive" } = {}) {
   const sites = json("services").catch(() => null);
   const p = (async () => {
     const m = await listCities();
+    const o = openRow(m, id); if (o) return openDoc(o);
     const c = m.cities.find((x) => x.id === id);
     if (!c) throw new Error(`unknown city ${id}`);
     if (c.fallback && prefer === "json") return fromJson(c);
@@ -144,6 +163,7 @@ export async function loadLook(id) {
 /** Per-city relief → Promise<record | null>; never rejects. The true heights where the scene has them (data/game/heights/<id>.json: world/heights.js; index.json lists
  *  them), else the Copernicus 30m/90m grid (data/game/relief.json). */
 export async function loadRelief(id) {
+  if (OPEN.test(id)) return null;
   try {
     if ((await json("heights/index")).scenes?.[id]) { const r = await E().fetch(url(`data/game/heights/${id}.json`)), h = r.ok ? reliefOf(await r.json()) : null; if (h) return h; }
   } catch { /* none built: the older grid */ }

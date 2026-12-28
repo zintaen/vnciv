@@ -5,14 +5,14 @@
 import { register } from "../registry.js";
 import { zebraSpots, hex3 } from "../geom.js";
 import { getAsset, needLevel } from "../assets.js";
-import { LOOK } from "../logic.js";
+import { along, KEEP, LOOK } from "../logic.js";
 import { effectiveDensity, buildingShareDensity, crowdTargets, roadLengthM } from "../density.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, out3 } from "../world/materials.js";
-import { sidewalkWalkers, crossingWalkers, separate, onZebra, crossing, stepRound, stepNpcCrowd, syncWalkerPools, hasWalkerLevels } from "../world/place.js";
+import { sidewalkWalkers, crossingWalkers, separate, onZebra, crossing, blocksZebra, stepRound, stepNpcCrowd, syncWalkerPools, hasWalkerLevels } from "../world/place.js";
 import { WALK_V } from "../../../core/util.js";
 
 register("scene", { id: "walkers", order: 950, build(w) {
-  const { C, occ, sp, start, crowd, pl, pool, carNear, surface, surfaceOn = surface, zebraW } = w;
+  const { C, occ, sp, start, crowd, pl, pool, carNear, plannedNear, surface, surfaceOn = surface, zebraW } = w;
   const sidewalkM = 2 * roadLengthM(C.roads || [], 5);
   const popD = w.popRec
     ? effectiveDensity(w.popRec.busiest, w.popRec.around)
@@ -68,9 +68,9 @@ register("scene", { id: "walkers", order: 950, build(w) {
   let pedSig = null, lastWT = null, simT = null, obstacles = [];
   const canGo = (z) => {
     if ((z.sig ? z.sig(Date.now() / 1000) : pedSig?.(z, Date.now() / 1000)) === false) return false;
-    if (w.ext?.agents.some((a) => Math.abs(a.x - z.x) < 15 && Math.abs(a.y - z.y) < 15)) return false;
+    if (!z.free && w.ext?.agents.some((a) => blocksZebra(z, a))) return false; // (those that stand at their red, or can still stop, give way: live.js obstacles)
     if (z.free) { const T = z.w / 1.2 + 2; if (w.ext?.agents.some((a) => { const dx = z.x - a.x, dy = z.y - a.y, f = dx * Math.cos(a.h) + dy * Math.sin(a.h); return f > -3 && f < 15 + a.v * T && Math.abs(dy * Math.cos(a.h) - dx * Math.sin(a.h)) < z.w; })) return false; } // (nothing painted: those on foot let by whatever would be there before they are across)
-    return !carNear(z.x, z.y, 25);
+    return !(z.free ? carNear : plannedNear)(z.x, z.y, 25);
   };
   const stepCtx = { t: 0, canGo, onFoot, rain: 0, shopAt, clear: (x, y) => fsp.clear(x, y), hold: (x, y) => !!w.railSoon?.(x, y) };
 
@@ -92,13 +92,14 @@ register("scene", { id: "walkers", order: 950, build(w) {
    *  spot on foot, one side kept while passing. */
   const things = (k) => !k.startsWith("life:") && !k.startsWith("front:");
   const LP = new Float64Array(crowd.length * 2).fill(1e9), cellsP = new Map();
-  const roundThings = (dt) => around(WP, WH, LP, 0.42, null, dt);
+  const TWO = 0.5; // m between two people: twice their body (r 0.25 below); at 0.40 they stood 10 cm in each other
+  const roundThings = (dt) => around(WP, WH, LP, TWO, null, dt);
   function around(WP, WH, LP, gap, skip = null, dt = 0) {
     cellsP.clear(); const ck = (x, y) => Math.floor(x / 2) * 65599 + Math.floor(y / 2);
     const near = (X, Y, i) => { for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (const m of cellsP.get(ck(X + u * 2, Y + v * 2)) || []) if (m !== i && Math.hypot(WP[m] - X, WP[m + 1] - Y) < gap) return true; return false; };
     const set = (i) => { LP[i] = WP[i]; LP[i + 1] = WP[i + 1]; const k = ck(WP[i], WP[i + 1]); (cellsP.get(k) || cellsP.set(k, []).get(k)).push(i); }, held = new Set();
     for (let i = 0; i < WP.length; i += 2) if (!skip?.[i >> 1] && WP[i] < 9e4 && Math.hypot(WP[i] - pl[0], WP[i + 1] - pl[1]) <= 150 && w.railSoon?.(WP[i], WP[i + 1]) && Math.hypot(LP[i] - WP[i], LP[i + 1] - WP[i + 1]) < 9 && !w.railSoon(LP[i], LP[i + 1]) && !near(LP[i], LP[i + 1], i)) { WP[i] = LP[i]; WP[i + 1] = LP[i + 1]; set(i); held.add(i); } // (never onto a track a train is announced on: they stand where they are, not round it; first, so that nobody else takes their place)
-    const free = (X, Y, i) => { if (near(X, Y, i)) return false; if ((!w.ride && Math.hypot(X - pl[0], Y - pl[1]) < 0.55) || w.railSoon?.(X, Y)) return false; if (w.ride) { const b = w.ride, c = Math.cos(b.h), s = Math.sin(b.h), dx = X - b.x, dy = Y - b.y; if (Math.abs(dx * c + dy * s) < b.len / 2 + 0.25 && Math.abs(-dx * s + dy * c) < b.w / 2 + 0.25) return false; } return !w.sp?.occ?.hit(X, Y, 0.28, things, 0, true) && !((Math.abs(X) > w.half || Math.abs(Y) > w.half) && w.far?.solid?.(X, Y, 0.28)) && !w.moverAt?.(X, Y, 0.25) && !w.carAt?.(X, Y, 0.25, 1e6, 1e6) && !w.peopleAt?.(X, Y, 0.25, 1e6, 1e6); };
+    const free = (X, Y, i) => { if (near(X, Y, i) || w.lying?.some(([x, y, r]) => Math.hypot(x - X, y - Y) < r + 0.25)) return false; /* (nor over somebody who lies there) */ if ((!w.ride && Math.hypot(X - pl[0], Y - pl[1]) < 0.55) || w.railSoon?.(X, Y)) return false; if (w.ride) { const b = w.ride, c = Math.cos(b.h), s = Math.sin(b.h), dx = X - b.x, dy = Y - b.y; if (Math.abs(dx * c + dy * s) < b.len / 2 + 0.25 && Math.abs(-dx * s + dy * c) < b.w / 2 + 0.25) return false; } return !w.sp?.occ?.hit(X, Y, 0.28, things, 0, true) && !((Math.abs(X) > w.half || Math.abs(Y) > w.half) && w.far?.solid?.(X, Y, 0.28)) && !w.moverAt?.(X, Y, 0.25) && !w.animalAt?.(X, Y, 0.25) && !w.carAt?.(X, Y, 0.25, 1e6, 1e6) && !w.peopleAt?.(X, Y, 0.25, 1e6, 1e6); };
     for (let i = 0; i < WP.length; i += 2) {
       const x = WP[i], y = WP[i + 1]; if (held.has(i) || skip?.[i >> 1] || !(x < 9e4)) continue; if (Math.hypot(x - pl[0], y - pl[1]) > 150) continue;
       if (dt && w.railSoon?.(LP[i], LP[i + 1]) && Math.hypot(LP[i] - x, LP[i + 1] - y) < 9) { // on the track when a train is announced: off it at once, the shortest way, at a brisk walk
@@ -108,7 +109,8 @@ register("scene", { id: "walkers", order: 950, build(w) {
         else { WP[i] = a; WP[i + 1] = b; }
       } else if (!free(x, y, i)) {
         const h = WH[i >> 1] + Math.PI / 2; let done = false; const put = (X, Y) => { WP[i] = X; WP[i + 1] = Y; done = true; };
-        for (let r = 0.2; r < 2.3 && !done; r += 0.2) for (const s of [1, -1]) { const X = x + Math.cos(h) * r * s, Y = y + Math.sin(h) * r * s; if (onFoot(X, Y) && free(X, Y, i)) { put(X, Y); break; } }
+        const was = (LP[i] - x) * Math.cos(h) + (LP[i + 1] - y) * Math.sin(h), side = was < 0 ? -1 : 1, keep = Math.abs(was) > 0.1 && Math.abs(was) < 4 ? 1 : 0; // (the side they are on already: the other one only where it is a metre shorter, or they went to and fro through what they go round)
+        for (let q = 0.2; q < 2.3 + keep && !done; q += 0.2) for (const s of [side, -side]) { const r = s === side ? q : q - keep; if (r < 0.1 || r > 2.3) continue; const X = x + Math.cos(h) * r * s, Y = y + Math.sin(h) * r * s; if (onFoot(X, Y) && free(X, Y, i)) { put(X, Y); break; } }
         if (!done && Math.hypot(LP[i] - x, LP[i + 1] - y) < 4 && free(LP[i], LP[i + 1], i)) put(LP[i], LP[i + 1]); // (no way round: they wait where they stood)
         for (const road of [false, true]) for (let r = 0.4; r < 7 && !done; r += 0.4) for (let k = 0; k < 8 && !done; k++) { // (the carriageway last: people walk on the footway)
           const X = x + Math.cos(k * 0.785) * r, Y = y + Math.sin(k * 0.785) * r; if ((road ? !w.sp?.hit?.(X, Y, 0.25) && !fsp.wet(X, Y) : onFoot(X, Y)) && free(X, Y, i)) put(X, Y); }
@@ -122,7 +124,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
   const DP = new Float64Array(crowd.length * 2), DH = new Float64Array(crowd.length), DL = new Float64Array(crowd.length * 2).fill(1e9), off = new Uint8Array(crowd.length);
   w.settle = (L, down) => {
     const D = (w.drawn ||= new Map()); D.clear(); DP.fill(1e5); off.fill(0); for (const [i, m] of L) if (i < crowd.length) { DP[2 * i] = m.x; DP[2 * i + 1] = -m.z; DH[i] = m.yaw - Math.PI / 2; off[i] = down(m) ? 1 : 0; }
-    around(DP, DH, DL, 0.4, off); for (const [i, m] of L) if (i < crowd.length) { const x = DP[2 * i], y = DP[2 * i + 1]; if (!off[i] && (x !== m.x || y !== -m.z)) { m.x = x; m.z = -y; m.y = surfaceOn(x, y, crowd[i].way || "low"); } D.set(i, [x, y, !!off[i]]); }
+    around(DP, DH, DL, TWO, off); for (const [i, m] of L) if (i < crowd.length) { const x = DP[2 * i], y = DP[2 * i + 1]; if (!off[i] && (x !== m.x || y !== -m.z)) { m.x = x; m.z = -y; m.y = surfaceOn(x, y, crowd[i].way || "low"); } D.set(i, [x, y, !!off[i]]); }
   };
 
   /** The ground under walker i at (x, y), for live.js and update() alike: asked again once they have moved (15 cm where the player is over 60 m away), or after a second (a street tile may have come in). */
@@ -132,7 +134,8 @@ register("scene", { id: "walkers", order: 950, build(w) {
     if (Math.abs(x - f.x) > m || Math.abs(y - f.y) > m || f.way !== way || !(Math.abs(w.nowT - f.t) < 1)) { f.x = x; f.y = y; f.way = way; f.t = w.nowT; f.z = surfaceOn(x, y, way); }
     return f.z;
   };
-  const crossers = () => { const r = []; crowd.forEach((o, i) => { if (crossing(o)) r.push({ x: WP[2 * i], y: WP[2 * i + 1], v: 0, r: 0.5 }); }); return r; };
+  /** Who is on a crossing, for the drivers (live.js obstacles): where they are and the 3 m they are about to walk (a driver sees who comes into his way: seen only once in it, he braked at 8 m/s² or went past within a metre). */
+  const crossers = () => { const r = []; crowd.forEach((o, i) => { if (!crossing(o)) return; const p = (o.held && w.drawn?.get(i)) || [WP[2 * i], WP[2 * i + 1]]; /* (one knocked down there or on the way back to it: where they really are) */ for (let d = 0; d <= (o.held ? 0 : 3); d += 1.5) r.push({ x: p[0] + Math.cos(WH[i]) * d, y: p[1] + Math.sin(WH[i]) * d, v: 0, r: 0.5, zebra: true /* (waited for, never gone round: core/priority.js) */ }); }); return r; };
 
   // W2 catalog-backed walker archetypes (minimal 1-entry fallback only before setLifeKinds arrives)
   let WK = ["walker_base"];
@@ -161,6 +164,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
   w.crowdBodies = ((put) => { for (let i = 0; i < crowd.length; i++) if (WP[2 * i] < 9e4) { const d = w.drawn?.get(i); put({ cls: "person", id: `walker${i}`, way: crowd[i].way, get alt() { return surfaceOn(this.x, this.y, crowd[i].way || "low"); }, x: d ? d[0] : WP[2 * i], y: d ? d[1] : WP[2 * i + 1], r: 0.25, z0: 0, z1: d?.[2] ? 0.5 : 1.7, down: !!d?.[2] }); } }); // (as drawn: live.js; down: thrown, a jointed body of the physics)
   const walkerOut = crowd.map((_, i) => ({ kind: "local", i, x: 0, y: 0, h: 0, v: 0, state: "WALK", clip: null }));
   w.walkers = (t) => {
+    for (let i = 0; i < crowd.length; i++) if (crowd[i]) crowd[i].held = walkerOut[i].held; // (live.js: whose person is busy elsewhere)
     if (!walkPos(t)) w.clearOfCars?.(WP, 0.3, onFoot);
     for (let i = 0; i < crowd.length; i++) {
       const slot = walkerOut[i], o = crowd[i];
@@ -191,7 +195,10 @@ register("scene", { id: "walkers", order: 950, build(w) {
     },
     relife(x, y) {
       const nw = localW(x, y, 29 + w.lifeN * 7); w.lifeDry = !nw.length && LOCAL_W > 0 && Math.max(Math.abs(x), Math.abs(y)) > C.half_m;
-      for (let k = 0; k < LOCAL_W; k++) crowd[sideAt + k] = nw.length ? { ...nw[k % nw.length], off: nw[k % nw.length].off + 13 * k } : { x: 1e5, y: 1e5, rad: 0, w: 0, a: 0, ph: 0 };
+      const far = (px, py) => !(Math.hypot(px - x, py - y) < KEEP), q = [0, 0, 0], at = (o) => (o.zebra ? [o.zebra.x, o.zebra.y] : along(o.p, o.off, q)), free = [], here = (k) => !w.lifeNew && !far(WP[(sideAt + k) * 2], WP[(sideAt + k) * 2 + 1]);
+      for (let k = 0; k < LOCAL_W; k++) if (!here(k)) free.push(k); const news = free.length < LOCAL_W ? nw.filter((o) => far(...at(o))) : nw; // (nobody near him, or set down here: all are new)
+      if (free.length < LOCAL_W) free.forEach((k, i) => { if (i < news.length) crowd[sideAt + k] = news[i]; }); // (more places than newcomers: the others stay where they walk)
+      else for (let k = 0; k < LOCAL_W; k++) crowd[sideAt + k] = nw.length ? { ...nw[k % nw.length], off: nw[k % nw.length].off + 13 * k } : { x: 1e5, y: 1e5, rad: 0, w: 0, a: 0, ph: 0 };
       simT = null;
     },
     kitLife() {

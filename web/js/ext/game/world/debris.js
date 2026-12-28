@@ -10,9 +10,10 @@ const G = 9.81, REST_S = 75, FAR_M = 45;
 const U = new Vector3(), A = new Vector3(), Q = new Quaternion(), M = new Matrix4(), S1 = new Vector3(), UP = new Vector3(0, 1, 0);
 
 const Q0 = new Quaternion();
-/** How far piece b is in a wall: its middle near it, its middle in it, and each end of a long one. */
+/** How far piece b is in a wall, a trunk or a post: its middle near it, its middle in it, a broad one's round (a basket stood half in a tree), and each end of a long one. */
 function walled(b, solid) {
   const i = b.h[0] > b.h[1] && b.h[0] > b.h[2] ? 0 : b.h[1] > b.h[2] ? 1 : 2; let n = (solid(b.p.x, b.p.z, 0.12) ? 1 : 0) + (solid(b.p.x, b.p.z, 0.02) ? 1 : 0);
+  const r = Math.min(0.3, b.h[0] + b.h[1] + b.h[2] - Math.max(...b.h) - Math.min(...b.h)); if (r > 0.12) for (const k of [1, 0.8, 0.6]) if (solid(b.p.x, b.p.z, r * k)) n++;
   if (b.h[i] > 0.3) { U.set(+(i === 0), +(i === 1), +(i === 2)).applyQuaternion(b.q).multiplyScalar(b.h[i] * 0.95); for (const s of [-1, 1]) if (solid(b.p.x + U.x * s, b.p.z + U.z * s, 0.02)) n++; }
   return n;
 }
@@ -34,6 +35,7 @@ export function stepPiece(b, dt, ground, solid = null) {
     low += Math.abs(y) * b.h[i];
     const s = b.h[i] > 2.4 * (b.h[0] + b.h[1] + b.h[2] - b.h[i] - Math.min(...b.h)) ? 0 : Math.abs(y) / (b.h[i] + 0.02); if (s > best) { best = s; ax = i; up = Math.sign(y) || 1; }
   }
+  if (b.on != null) { ax = b.on; up = 1; } // (what always comes to stand on its bottom: a basket)
   const gy = ground(b.p.x, b.p.z) + low;
   if (b.p.y > gy + 0.004) return true;
   b.p.y = gy;
@@ -47,7 +49,7 @@ export function stepPiece(b, dt, ground, solid = null) {
   return !b.still;
 }
 
-/** @param ground(x, z) scene → height; solid(x, z, r) → truthy at a wall. */
+/** @param ground(x, z) scene → height; solid(x, z, r) → truthy at a wall, a trunk, a post. */
 export function createDebris(scene, { ground, solid = null }) {
   const list = [], wait = []; // (wait: props whose pieces are gone, {home, back, t}: back where they stood once nobody looks)
   let shards = null, sn = 0, born = 0;

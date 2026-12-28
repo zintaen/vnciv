@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildGraph, limitOf, LIMITS } from "./graph.js";
-import { bindLaw, endLaw, hoursOf, lawRows, mayEnter, mayStand, mayTurn, safeGap, soundRows, vnHour } from "./law.js";
+import { bindLaw, easyGap, endLaw, hoursOf, lawRows, mayEnter, mayStand, mayTurn, safeGap, soundRows, vnHour } from "./law.js";
 
 const read = (p) => JSON.parse(readFileSync(new URL(`../../data/${p}`, import.meta.url), "utf8")), table = read("signs/qcvn41.json"), law = read("law/traffic.json");
 // a street going east with a side street at x = 0; the driver going east sees a plate that looks west: yaw −90°
@@ -56,5 +56,8 @@ const N = law.numbers;
 assert.deepEqual([LIMITS.urban, LIMITS.expressway], [N.speed.urban, N.speed.expressway.max]);
 for (const k of ["car", "bus", "bike"]) assert.deepEqual([LIMITS.rural[k].dual, LIMITS.rural[k].single], N.speed.rural[k]);
 for (const [k, m] of N.gap) assert.equal(safeGap(k / KMH), m);
+for (let k = 65; k <= 120; k += 5) for (let ahead = 30; ahead < k; ahead += 10) for (const c of [100, 80, 60]) if (c < k && c > ahead) { // from the gap it asks for, a driver who eases off at 1.2 m/s² is down at each lesser speed before that one's distance
+  let v = k / KMH, gap = easyGap(v, ahead / KMH) + 0.5; while (v > c / KMH) { gap -= (v - ahead / KMH) * 0.1; v -= 0.12; } assert.ok(gap >= safeGap(v) - 1, `${k} behind ${ahead}: ${gap.toFixed(1)} m at ${(v * KMH).toFixed(0)}`);
+}
 const ids = new Set(law.sources.map((s) => s.id)); for (const r of law.rules) for (const s of r.src || []) assert.ok(ids.has(s.split(":")[0]), `${r.id}: ${JSON.stringify(s)}`);
 console.log("core/law ok");

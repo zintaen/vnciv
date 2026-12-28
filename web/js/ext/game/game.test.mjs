@@ -208,8 +208,15 @@ assert.ok(B.ray(10.3, 5, 1.5, 9.5, 5, 11.5) < 1, "a steep arm (0.8 m across, 10 
 assert.equal(B.ray(10.2, -3, 2, 10.2, 13, 2), 1, "past the wall, 0.2 m off");
 assert.ok(B.ray(10.2, -3, 2, 10.2, 13, 2, 0.25, 0.3) < 1, "…not for one 0.3 m round");
 assert.deepEqual(L.slide(12, 5, 9, 5, B.hit), [12, 5]); // straight into the wall: stays
-assert.deepEqual(L.slide(10.27, 5, 10.35, 5, B.hit), [10.35, 5]); assert.deepEqual(L.slide(10.27, 5, 10.27, 5.1, B.hit), [10.27, 5.1]); assert.deepEqual(L.slide(10.27, 5, 10.1, 5, B.hit), [10.27, 5]); // shoved nearer to the wall than one walks: away from it and along it, never closer
+assert.deepEqual(L.slide(10.27, 5, 10.35, 5, B.hit), [10.35, 5]); assert.deepEqual(L.slide(10.27, 5, 10.27, 5.1, B.hit), [10.27, 5.1]); { const q = L.slide(10.27, 5, 10.1, 5, B.hit); assert(q[0] >= 10.2 && Math.abs(q[1] - 5) < 0.1, `${q}`); } // shoved nearer to the wall than one walks: away from it and along it, never closer
 assert.deepEqual(L.slide(12, 5, 10.2, 7, B.hit, 0.4), [12, 7]); // slides along it (y only)
+// (round a post, whatever the heading and wherever it is met; straight at a wall, square or askew, one stays, no trembling)
+for (let h = 0; h < 6.28; h += 0.3927 / 4) for (const off of [-0.37, -0.2, 0, 0.2, 0.37]) {
+  const c = Math.cos(h), s = Math.sin(h), post = (x, y, r) => Math.hypot(x, y) < 0.12 + r, wall = (x, y, r) => x * c + y * s > -r;
+  let p = [-2 * c - off * s, -2 * s + off * c], n = 0; while (p[0] * c + p[1] * s < 2 && n++ < 60) p = L.slide(...p, p[0] + 0.1 * c, p[1] + 0.1 * s, post);
+  assert(n < 60, `a post at heading ${h.toFixed(2)}, ${off} m off`);
+  let q = [-2 * c, -2 * s]; for (let i = 0; i < 60; i++) q = L.slide(...q, q[0] + 0.1 * c, q[1] + 0.1 * s, wall); assert(Math.abs(q[1] * c - q[0] * s) < 0.35, `a wall straight ahead at ${h.toFixed(2)}: ${Math.abs(q[1] * c - q[0] * s)}`);
+}
 const fs = L.freeSpot(5, 5, B.hit);
 assert.ok(!B.hit(fs[0], fs[1], 0.5));
 // G1: where a session starts, and the link key
@@ -218,6 +225,7 @@ const cities = MAN.cities;
 assert.equal(L.startCity({ link: "dn", save: { char: null }, cities }), null, "a link never moves the player (no teleport)");
 assert.equal(L.startCity({ link: "dn", save: { char: { home: "HCM" }, city: "hn" }, cities }), "hn", "a link: the player's own scene");
 assert.equal(L.startCity({ link: null, save: { char: null, city: "hn" }, cities }), null, "a first visit never guesses a city");
+assert.equal(L.startCity({ save: { char: null, city: "hn", pos: { city: "hn", x: 1, y: 2, yaw: 0 } }, cities }), "hn", "no character, but they came down by the zoom and stood there: back to it");
 assert.equal(L.startCity({ link: null, save: { char: { home: "HCM" }, city: null }, cities }), "hcm", "the home city");
 { // the place kept every 30 s: only where one can come back to
   const at = (o = {}) => L.worthKeeping({ save: { pos: { city: "hn", x: 0, y: 0 } }, cityId: "hn", world: { water: () => null }, px: 9, py: 0, livingData: { vitals: { state: "ok" } }, ...o });
@@ -290,6 +298,14 @@ assert.ok(shut > 0.5 && open === 0 && top < 0.1, `${shut} ${open} ${top}`);
 const zb = zebras([[2, -100, 0, 0, 0], [2, 0, 0, 100, 0], [4, 0, 0, 0, 80]], () => 10);
 assert.ok(zb.index.length > 0 && zb.index.length % 6 === 0, "crossings at the junction");
 assert.equal(zebras([[2, -100, 0, 0, 0]], () => 10).index.length, 0, "no junction, no crossing");
+{ // on a road that bends (a crest of 8 cm over 3 m) no part of a stripe lies under it, halfway along each piece too; on a flat one a stripe is one piece
+  const { zebraBands } = await import("./geom.js"), z = [{ x: 0, y: 0, ux: 1, uy: 0, w: 9.75, cls: 3, d: 4, stops: [] }], crest = (x) => 0.08 * Math.max(0, 1 - Math.abs(x) / 1.5), flat = zebraBands(z), b = zebraBands(z, crest), P = b.position, I = b.index;
+  assert.ok(I.length > flat.index.length * 5, "laid in pieces"); let low = 1;
+  for (let i = 0; i < I.length; i += 3) { const [q, r, s] = [I[i], I[i + 1], I[i + 2]].map((k) => k * 3); for (const [u, v] of [[q, r], [r, s], [s, q]]) low = Math.min(low, (P[u + 1] + P[v + 1]) / 2 - crest((P[u] + P[v]) / 2)); }
+  assert.ok(low > 0, `a stripe lies ${(-low * 100).toFixed(1)} cm under the road`);
+  const dip = (x) => -crest(x), over = (q, g) => { const P = q.position; let m = 1; for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i]) < 1) m = Math.min(m, P[i + 1] - g(P[i])); return m; }, up = over(zebraBands(z, dip), dip) - over(b, crest);
+  assert.ok(up > 0.019 && up < 0.021, `in a dip the pieces lie 2 cm higher, not ${(up * 100).toFixed(1)}`);
+}
 const dbl = buildings([tubeRow], () => 0, { roads: [[4, -20, -3, 20, -3]], detail: true, grid: HG });
 assert.equal(dbl.index.length % 3, 0);
 
@@ -353,5 +369,14 @@ for (const id of L.CITIES) {
 { // a drawn road in two pieces that join 0.49 m inside the square's edge has one end there, not two
   const a = [4, 0, 900, 0, 999.51], b = [4, 0, 999.51, 0, 1000], c = [4, -400, 5, -999.6, 5]; // (c stops short of the edge: still its road's end)
   assert.deepEqual(L.edgeEnds([a, b, c], 1000).map(([r, i]) => [r[i], r[i + 1]]), [[0, 1000], [-999.6, 5]]);
+  assert.equal(L.edgeEnds([[4, 0, 500, 0, 999.7, 1, 1000], [4, 0, 999.7, 90, 500]], 1000).length, 1); // (it branches off the other one there: Hai Duong)
+}
+{ // the foot on the drawn layers: the same height as topOf's copy of them, the old answer beside them, under a deck, under a cap and till they are made
+  const bufs = [G.ribbons([[4, -50, -20, 0, 0, 40, 30], [4, -30, 40, 30, -40]], () => ({ w: 8, c: "#000000", lift: 0.14 }), (x, y) => x * 0.05 + y * 0.02)];
+  const a = G.topOf(bufs), b = G.footTop(bufs);
+  let on = 0; for (let x = -55; x <= 45; x += 0.7) for (let y = -45; y <= 45; y += 0.7) { assert.equal(b(x, y) > -Infinity, a(x, y) > -Infinity); if (b(x, y) > -Infinity) { near(b(x, y), a(x, y), 1e-4); on++; } }
+  assert.ok(on > 1000);
+  let made = null; const f = G.footDrawn(() => -7, () => made, () => -9, (x) => (x > 10 ? 3 : 0));
+  assert.equal(f(0, 0), -7); made = b; near(f(0, 0), b(0, 0)); assert.equal(f(0, 0, 5), -7); assert.equal(f(9.5, 6), -7); assert.equal(f(-55, 45), -7);
 }
 console.log("game tests ok");

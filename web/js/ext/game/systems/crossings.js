@@ -5,7 +5,8 @@
 import { BoxGeometry, CylinderGeometry, InstancedMesh, MeshBasicMaterial, Color } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { tmpM, tmpQ, tmpS, tmpP, tmpE, M, merge, tinted, instanced, paint } from "../world/materials.js";
-import { ARM_S, LAMP_S, leaves, planCrossings } from "../world/crossings.js";
+import { ARM_S, LAMP_S, leaves, planCrossings, railMarks } from "../world/crossings.js";
+import { markPaint } from "../geom.js";
 import { VEH } from "../../street/mix.js";
 import { loadSigns, plateOf, signOf } from "../../../core/signs.js";
 
@@ -24,7 +25,7 @@ register("scene", { id: "crossings", order: 860, build(w) {
     L = planCrossings(d.rows, C.origin, C.half_m ?? 1500, sp.road, rails).filter((c) => Math.abs(w.railG(c.x, c.y) - surface(c.x, c.y)) < 1.5); // (the track above or below: a bridge, no crossing)
     if (!L.length) return;
     for (const c of L) for (const s of c.sides) s.posts.forEach(([x, y, len, h, left]) => { const a = { c, s, x, y, len, h, left, a: UP, z: surface(x, y) }; arms.push(a); (s.low ||= []).push(a); });
-    w.crossings = L; build();
+    w.crossings = L; build(); { const P = railMarks(L, sp.road, w.plan, (r) => C.edges?.get(r.src)?.oneway || 0, rails); if (P.length) w.roadPaint?.(markPaint(P, w.streetGround || w.baseGround)); }
     sp?.occ?.set("crossings", [...arms.map((a) => [a.x, a.y, POST_R]), ...L.filter((c) => c.lamps).flatMap((c) => c.sides.filter((s) => s.mast).map((s) => [...s.mast, 0.1]))]);
     w.bodies.push((put) => { for (const a of arms) if (a.a < 0.5) put({ cls: "barrier", id: `arm${arms.indexOf(a)}`, x: a.x + (Math.cos(a.h) * a.len) / 2, y: a.y + (Math.sin(a.h) * a.len) / 2, h: a.h, L: a.len, W: 0.12, z0: PIVOT - 0.12, z1: PIVOT + 0.12 }); });
     signs();

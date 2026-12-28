@@ -38,7 +38,7 @@ register("tile", {
         };
         m.customProgramCacheKey = () => `${prevKey ? prevKey.call(m) : ""}|roadfade`;
       }
-      mats.push(m); const mesh = new Mesh(st.uploadOnce(st.stripGeo(list)), m); mesh.userData.part = `line${k}`; g.add(mesh); // (part: ext/atlas25d shows it by the map's toggles)
+      mats.push(m); const mesh = new Mesh(st.uploadOnce(st.stripGeo(list)), m); mesh.userData.part = `line${k}`; mesh.receiveShadow = +k === 2; /* (a rail under a bridge lies in its shade: lit, it seemed to climb to the deck) */ g.add(mesh); // (part: ext/atlas25d shows it by the map's toggles)
     }
   },
 });

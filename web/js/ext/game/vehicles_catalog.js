@@ -6,7 +6,7 @@ import { BufferAttribute, MeshStandardMaterial, Vector3 } from "../../vendor/thr
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
 import { free } from "../../core/util.js";
-import { disposeTexCpu, onKtxRendererChange, releaseTexCpu, uploadInBands } from "./world/ktx2.js";
+import { disposeTexCpu, onKtxRendererChange, releaseTexCpu, twinned, uploadInBands } from "./world/ktx2.js";
 import { shown } from "./shown.js";
 import { wear } from "./look/shade.js";
 import { loadPaint } from "./veh_paint.js";
@@ -21,7 +21,7 @@ const TEX_SLOTS = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", 
 
 let env = null;
 const E = () => (env ??= { fetch: (...a) => refetch(...a), base: globalThis.document?.baseURI || "http://localhost/" });
-const assetUrl = (p) => new URL(`assets/game/vehicles/${p}`, E().base).href;
+const assetUrl = (p) => new URL(p, new URL("assets/game/vehicles/", E().base)).href; // (p: a name, or on the spare host the store's whole address: tools/spare_host.py)
 
 let bridge = null;
 let bridgeP = null;
@@ -390,14 +390,12 @@ async function runCatalogDownload(id, rawSpec, myGen) {
 
     const quality = br?.getLib?.()?.quality || br?.getWantQ?.() || "real";
     const skipTex = !globalThis.document || quality === "clean";
-    const file = rawSpec.file || `veh-${id}.glb.gz`;
-    const res = await E().fetch(assetUrl(file));
-    if (!res || !res.ok || myGen !== gen) return null;
-    let raw = await res.arrayBuffer();
-    if (myGen !== gen) { free(raw); raw = null; return null; }
-
-    const gltf = await parseCatalogGlbRaw(raw, br, skipTex);
-    raw = null;
+    const gltf = await twinned(rawSpec.ktx, skipTex, async (light) => {
+      const res = await E().fetch(assetUrl(light ? `tex/${id}.glb.gz` : rawSpec.file || `veh-${id}.glb.gz`));
+      if (!res?.ok) { if (light) throw new Error(`HTTP ${res?.status}`); return null; }
+      return parseCatalogGlbRaw(await res.arrayBuffer(), br, skipTex);
+    }, (n) => assetUrl(`tex/${id}_${n}.ktx2`));
+    if (!gltf || myGen !== gen) return null;
     // its pictures to the GPU one a turn (prepareCatalogTree uploads what is left at once: 90–150 ms for a car's set)
     const pics = new Set();
     if (!skipTex) gltf.scene.traverse((n) => { if (n.isMesh && !/_glass$/i.test(n.name) && n.userData?.part !== "glass" && br?.hasEmbeddedPbr?.(n.material)) for (const m of [n.material].flat()) for (const k of TEX_SLOTS) if (m[k]?.isTexture) pics.add(m[k]); });

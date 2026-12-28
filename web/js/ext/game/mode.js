@@ -23,6 +23,7 @@ import * as L from "./logic.js";
 import { lying } from "./physics/lying.js";
 import { crownRay } from "./logic/flightpath.js";
 import { cutScene, loadMeasured } from "./measured/frame.js";
+import { withMemorials } from "./world/memorials.js";
 import * as GS from "../../core/gamestate.js";
 import * as net from "./net.js";
 import { errText } from "./net.js";
@@ -40,6 +41,7 @@ import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
 import { CLEAR } from "../../core/space.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, now as clockNow, VN_MS } from "../../core/clock.js";
+import { mapToLonLat } from "../../core/util.js";
 import { settings, MOVE } from "./mode/settings.js";
 import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
@@ -88,9 +90,11 @@ const TOP = 1.55, GAP_M = 0.2; // the procedural avatar's head top (m; a rigged 
  *  stage's garbage. */
 // The shader programs outlive a scene: the next scene's materials ask for the same few dozen (three compiles a program
 // again once its last material is disposed: ~20 MB of shader strings per switch)
+// (not those of raw shaders: their key starts with a number that three gives anew to the same text once its last material is gone,
+// so a kept one is never asked for again: 14 dead ones a city)
 // ponytail: kept for the session (the keys are shared by every scene); a cap if scenes start bringing many keys of their own
 const keptPrograms = new WeakSet();
-export const keepPrograms = (r) => { for (const p of r?.info?.programs || []) if (!keptPrograms.has(p)) { keptPrograms.add(p); p.usedTimes++; } };
+export const keepPrograms = (r) => { for (const p of r?.info?.programs || []) if (!keptPrograms.has(p) && !/^\d/.test(p.cacheKey)) { keptPrograms.add(p); p.usedTimes++; } };
 // under the map (Session below): the build gives way to the map's next frame once a slice has taken SLICE ms
 const SLICE = 8;
 let sliceT = 0, mapBusy = null, mapStill = null; // (mapStill(): nobody moves the map: slices follow each other, a frame comes in between; else one a frame)
@@ -135,7 +139,8 @@ export const isOpen = () => !!S;
 /** Is this session still the open one? (for the split-out method groups, mode/*.js) */
 export const current = (s) => S === s;
 export async function open(app, opts = {}) {
-  if (S) return S.focus();
+  if (S && (!S.below || opts.under)) return S.focus();
+  S?.exit(); // (built unseen under the map for the zoom: it makes way for whoever opens the game some other way)
   const probe = document.createElement("canvas");
   const gl = probe.getContext("webgl2"); // (three.js takes no less)
   gl?.getExtension("WEBGL_lose_context")?.loseContext();
@@ -263,7 +268,7 @@ class Session {
       if (!this.below || S !== this) return;
       this.below = false; under.surface(); el.inert = false; el.classList.remove("gm-under"); el.classList.add("gm-over", "gm-lift", "gm-clear"); // (unseen till lift(): it fades in over the map's last picture)
       shut(); if (!this.onKey) this.bind(); cover();
-      this.setDay(); this.resize(); this.kick();
+      this.setDay(); this.resize(); this.kick(); if (!this.flight) this.stands(); // (no way down could be made: he is there)
     };
     this.lift = () => { el.classList.remove("gm-over"); setTimeout(() => el.classList.remove("gm-clear", "gm-lift"), 900); };
     /** Back under the map, built as it is (ext/twofive/seam.js up): the next way down starts from here at once. */
@@ -341,6 +346,13 @@ class Session {
     // (local metres of the saved scene, also off the square: enter() resumes exactly there, logic.js posOk)
     if (this.save.city === this.cityId) this.gs.dispatch({ t: "pos", city: this.cityId, x: Math.round(this.px * 10) / 10, y: Math.round(this.py * 10) / 10, yaw: Math.round(this.yaw * 100) / 100, m: this.C.origin?.m_deg ? 1 : undefined });
   }
+  /** He stands in the scene the map's way down led to: his city and his place from now on (a view so far: looking). */
+  stands() {
+    if (!this.looking || this.below) return;
+    this.looking = false;
+    if (this.save.city !== this.cityId) this.gs.dispatch({ t: "city", id: this.cityId });
+    this.connect();
+  }
   /** The place is also kept every 30 s while he goes about (a tab that dies has no last word); in an idle moment: a save as
    *  full as it gets, 260 kB, is 1 to 4 ms of work. */
   keepOften(now) {
@@ -351,7 +363,7 @@ class Session {
   /** This page's URL with game=<id> in the hash (or without it). */
   url(id) { return location.pathname + location.search + L.withGame(location.hash, id); }
   /** The manifest's entry for a scene id. */
-  entry(id) { return this.man?.cities.find((c) => c.id === id) || null; }
+  entry(id) { return this.man?.cities.find((c) => c.id === id) || (this.man && K.openRow(this.man, id)); }
   /** Open scene id (G2's archive or the JSON served with the site, cities.js). → true when it is shown. */
   enter(id) { return (this.enterP = this.build(id)); }
   // --- a lost WebGL context (a driver reset, the graphics process gone, the computer woken) -----------------------------------
@@ -361,22 +373,22 @@ class Session {
     if (S !== this) return;
     if (this.below) return this.exit(); // (unseen under the map, which takes a new layer itself: ext/twofive/run.js)
     const now = performance.now();
-    this.broken = now - (this.lostAt ?? -Infinity) < LOST_AGAIN ? "ask" : "auto"; this.lostAt = now;
+    this.soon = now - (this.lostAt ?? -Infinity) < LOST_AGAIN; this.broken = this.soon ? "ask" : "auto"; this.lostAt = now;
     this.stop(); this.keys.clear(); this.keepPos();
     this.loadNote(t("The picture was lost. Bringing it back…"), false); this.$(".gm-loading").hidden = false;
     clearTimeout(this.lostT); this.lostT = setTimeout(() => { this.broken = "gone"; this.loadNote(t("The graphics chip does not answer. Your place is saved: open the page again."), true); }, 10000);
   }
   found() {
     if (S !== this || !this.broken) return;
-    clearTimeout(this.lostT);
-    if (this.broken === "auto") this.rebuild(); else { this.broken = "ask"; this.loadNote(t("The picture was lost again. Your place is kept."), true); }
+    clearTimeout(this.lostT); onlyNew(this.renderer?.getContext()); // (at once: while the player is asked, what was still loading lets go of its things too)
+    if (this.broken === "auto" || (this.broken === "gone" && !this.soon)) this.rebuild(); /* (back late, but lost only once) */ else { this.broken = "ask"; this.loadNote(t("The picture was lost again. Your place is kept."), true); }
   }
   /** All that was on the graphics chip goes with its renderer (most of it has no copy in memory: world/materials.js geo) and the
    *  scene is built anew in place: the player, the view, the vehicle he sits on and his strength as they were. */
   async rebuild() {
     this.broken = "building"; const n = (this.lostN = (this.lostN || 0) + 1);
     this.loadNote(t("Building the city…"), false);
-    const rr = this.renderer; onlyNew(rr?.getContext());
+    const rr = this.renderer;
     this.photo?.close?.();
     this.hooks("lost"); // (features/flight.js, cafe.js)
     const { yaw, pitch, ph, fp } = this, ride = this.live?.ridden(), was = this.livingData?.vitals && { hp: this.livingData.vitals.hp, stamina: this.livingData.vitals.stamina };
@@ -387,6 +399,7 @@ class Session {
     clear();
     this.stream?.dispose(); this.stream = null;
     this.W.disposeFacadeCache?.(rr); this.W.clearKtxRenderer?.(rr); rr?.dispose(); this.renderer = null;
+    { const gl = rr?.getContext(); if (gl) for (const k of [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL]) gl.pixelStorei(k, false); } // (the next renderer takes the same context and counts on it fresh: with the last picture's flip left on, its first 3D textures are refused)
     if (this.opts.under) { this.opts.under.done(); this.opts = { ...this.opts, under: null }; this.backUnder = null; } // (the map's layer went with it: from here on as if opened on its own)
     const ok = await this.enter(this.cityId || L.startCity({ save: this.save, cities: this.man.cities })).catch((e) => { console.warn("game: not rebuilt", e); return false; });
     if (S !== this || n !== this.lostN || this.broken !== "building") return; // (lost once more meanwhile)
@@ -455,7 +468,7 @@ class Session {
     let look = null, sched = [null, null], relief = null, pop = null; // (sched: the timetables: trains and ferries on them; offline = none)
     const measured = loadMeasured(this.entry(id), new URL("data/game/measured/", document.baseURI).href); // (streets measured from photos: cut into the scene below)
     let coreRoads = null; // (the world core's OSM roads: lanes and widths for the drawn streets, plates and signs; none = class widths)
-    try { [C, , look, sched, coreRoads, relief, pop] = await Promise.all(P.each("data", [K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)]), loadRoads(id, { base: new URL("data/core/roads/", document.baseURI).href }), K.loadRelief?.(id) ?? null, K.loadPop?.(id) ?? null])); C = cutScene({ ...C, coreRoads }, await measured); C = { ...C, look, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [], statues: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier === "C" && /^Tượng/i.test(r.name) && !/Bồ Câu|Bông lúa/i.test(r.name) && Number.isFinite(r.x)) /* (a figure: not the dove, not the rice ear) */ || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
+    try { [C, , look, sched, coreRoads, relief, pop] = await Promise.all(P.each("data", [K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)]), this.entry(id)?.open ? null : loadRoads(id, { base: new URL("data/core/roads/", document.baseURI).href }), K.loadRelief?.(id) ?? null, K.loadPop?.(id) ?? null])); C = cutScene({ ...C, coreRoads }, await measured); C = { ...C, ...withMemorials(C, id), look, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [], statues: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier === "C" && /^Tượng/i.test(r.name) && !/Bồ Câu|Bông lúa/i.test(r.name) && Number.isFinite(r.x)) /* (a figure: not the dove, not the rice ear) */ || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
@@ -475,7 +488,7 @@ class Session {
     this.C = C; this.cityId = id;
     this._mlyCredit = false; this._streamAttr = null;
     let lifeMod = null, lifeVm = null;
-    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { onStep: (u) => P.set("build", u), lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], relief, rim: () => import("./country.js").then((m) => m.rimHeights((x, y) => L.toMap(C, x, y), C.half_m)), pop, pause: this.below ? underTurn : screenTurn, lodTier: initTier, onMapillary: this.onMapillary.bind(this) });
+    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { onStep: (u) => P.set("build", u), lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], relief, rim: () => import("./country.js").then((m) => m.rimHeights((x, y) => L.toMap(C, x, y), C.half_m)), land: () => import("./country.js").then((m) => m.landRound((x, y) => L.toMap(C, x, y), C.half_m)), pop, pause: this.below ? underTurn : screenTurn, lodTier: initTier, onMapillary: this.onMapillary.bind(this) });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     Promise.all([lmReg, import("./landmarks.js")]).then(([reg, LM]) => { built.kept = LM.keeper(reg, id, C.map, C, built.keptFar); });
@@ -517,7 +530,7 @@ class Session {
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
     if (!this.looking) { this.gs.dispatch({ t: "city", id }); this.keepPos(); }
     this.hooks("entered", id); // (features/hud.js)
-    this.$(".gm-city").textContent = this.cityName();
+    this.$(".gm-city").textContent = this.cityName(id);
     this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
     this._mlyCredit ||= !!(this.world?.stats?.signs?.mapillary);
     this.$(".gm-srclist").hidden = true;
@@ -666,6 +679,8 @@ class Session {
     const d = this.stream.detail, squares = (d?.waiting ?? 0) + this.stream.stats.queued, models = this.world.nearModels?.() || 0;
     report("street", squares || models ? { squares, models, place: this.$(".gm-ward")?.textContent || this.cityName() } : null);
   }
+  /** Is one so far outside the scene's square that the scene only lends the world (Côn Đảo stands on Cần Thơ's)? Its quests, its arrival and its name are not of where one is then. */
+  get away() { return !!this.C && !this.C.open && Math.max(Math.abs(this.px), Math.abs(this.py)) > this.C.half_m + 300; }
   cityName(id = this.cityId) {
     const c = id === this.cityId && this.C ? this.C : this.entry(id);
     return (lang === "en" && c?.name_en) || c?.name || id;
@@ -981,6 +996,7 @@ class Session {
         const r = this.fresh ? 1.5 : 0.3;
         const hit = this.fresh ? this.world.block.hit : this.world.block.built; // (a spawn clear of the water too; later the water is swum, never a wall to be pushed out of)
         if (hit(this.px, this.py, r)) [this.px, this.py] = L.freeSpot(this.px, this.py, hit, r);
+        else if (!this.feetZ && this.world.shutIn?.(this.px, this.py)) [this.px, this.py] = L.freeSpot(this.px, this.py, (x, y, q) => this.world.solid(x, y, q) || this.world.shutIn(x, y), 0.4); // (set down inside a landmark's podium or behind its wall, whose model came later: out of it)
       }
       if (!this.feetZ) { const to = this.world.shove?.({ x: this.px, y: this.py, r: 0.3, z0: 0, z1: 1.7 }, (x, y) => !this.world.solidStill(x, y, 0.3, null, 0, true)); if (to) { this.px += to[0]; this.py += to[1]; } } // (a train, a boat or an animal comes upon the player: aside, never through)
       if (!this.feetZ && !this.swim && !this.cafe) { const q = this.world.beside?.(this.px, this.py, 0.22, true); if (q && !this.world.block.built(this.px + q[0], this.py + q[1], 0.25)) { this.px += q[0]; this.py += q[1]; } } // (thrown off, let down or got off with a shoulder in a post or a low wall: out to its skin)
@@ -1140,7 +1156,7 @@ class Session {
         this.camF = F[1] ?? Math.min(share(0.1), Math.max(this.camF - dt * 2.5, soft(this.camF, F[0], 1 - Math.exp(-dt * (F[0] < this.camF ? 25 : 5))))); // (seen 0.4 s ahead: the whole arm comes in over those 0.4 s, not two metres of it in the first frame; a wall that is there, at once)
         // and out of what stands or comes (logic.js armShare): eased within 0.6 m of it, never nearer than 0.12 m
         const B2 = [...(this.world.aloft?.(tx, py, Math.hypot(ex, ey) + 2) || []), ...about.filter((b) => !b.moves)]; // (as far as the arm reaches: it trails)
-        { const o = [tx, py, L.CAM.aim + hz - sg], e = [ex, ey, ez], far = share(0.1), at = L.armShare(o, e, this.camF, B2, 0.6, far) - this.camF; const b0 = this.camB || 0; this.camB = snap ? at : Math.max(b0 - (dt * 15) / len, soft(b0, at, 1 - Math.exp(-dt * 14))); /* (what comes to rest beside the arm, or into its way, is drawn in from at 15 m/s, not over two metres in a frame) */ this.camS = L.armShare(o, e, Math.min(far, this.camF + this.camB), B2, 0.12, far); }
+        { const o = [tx, py, L.CAM.aim + hz - sg], e = [ex, ey, ez], far = share(0.1), at = L.armShare(o, e, this.camF, B2, 0.6, far) - this.camF; const b0 = this.camB || 0, k = (dt * 15) / len; this.camB = snap ? at : Math.max(b0 - k, Math.min(b0 + k, soft(b0, at, 1 - Math.exp(-dt * 14)))); /* (what comes to rest beside the arm, or into its way or out of it, moves it at 15 m/s at most, not over two metres in a frame) */ const to = L.armShare(o, e, Math.min(far, this.camF + this.camB), B2, 0.12, far); this.camS = snap || this.camS === undefined ? to : L.armGlide(this.camS, to, k, o, e, B2, far); }
         this.me.visible = len * this.camS > 0.65; // (closer, the figure would fill the view)
         this.camD = len * this.camS;
         const vx = tx + ex * this.camS, vy = py + ey * this.camS, vz = Math.max(ty + ez * this.camS, this.world.land(vx, vy) + 0.3);
@@ -1252,7 +1268,7 @@ class Session {
   async applyClock(now) {
     const docs = await loadClockDocs({ base: new URL("data/", document.baseURI).href }), C = this.C;
     if (S !== this || !this.world || !C?.origin) return;
-    const w = worldAt(now, C.origin, docs);
+    const [lon, lat] = mapToLonLat(...L.toMap(C, this.px, this.py)), w = worldAt(now, { lon, lat }, docs); // (the weather and the rice where one is: Phú Lâm had Hà Nội's 12 °C)
     this.clock = w;
     const wx = freshWeather(w.weather); // missing or stale (core/clock.js): the neutral sky, no rain
     setWind(wx);
@@ -1667,7 +1683,7 @@ class Session {
     removeEventListener("keydown", this.onKey, true); removeEventListener("keyup", this.onKey, true);
     removeEventListener("blur", this.onBlur); removeEventListener("focus", this.onFocus);
     document.removeEventListener("visibilitychange", this.onVis); removeEventListener("resize", this.onResize);
-    if (this.save.char) this.keepPos();
+    this.keepPos(); // (also who has no character yet: the zoom down asks for none)
     const app = this.app, under = this.opts.under;
     const standaloneDest = this.opts.standalone
       ? (this.C ? (() => { const [x, y] = L.toMap(this.C, this.px, this.py); return `/#at=${Math.round(x * 10) / 10},${Math.round(y * 10) / 10},6`; })() : "/")
@@ -1690,7 +1706,7 @@ class Session {
     const rr = this.world?.renderer || this.renderer;
     this.look?.dispose(); this.world?.dispose(true); this.W?.disposeFacadeCache?.(rr); this.W?.clearKtxRenderer?.(rr); if (under) under.done(); else rr?.dispose(); this.renderer = null; // (the renderer is the session's, G5d; or the map's)
     } catch (e) { fault("exit", e); } // (whatever failed: the layer goes and the atlas is within reach again)
-    this.gone.abort(); registerPoolPruner(null); if (under) this.canvas.remove();
+    this.gone.abort(); registerPoolPruner(null); this.canvas.remove(); this.el.querySelector(".load-sign")?.remove(); // (out of the layer, both outlive it: shared materials keep the gone renderer and its canvas, the page keeps its loading ring; through either the layer, this session and its city stayed)
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
     this.hooks("exited");
@@ -1699,7 +1715,7 @@ class Session {
     app.requestDraw?.();
     if (window.__game === this) window.__game = null;
     if (standaloneDest) { location.assign(standaloneDest); return; }
-    if (!this.stay) document.getElementById("btn-game")?.focus?.();
+    if (!this.stay) document.getElementById("map")?.focus?.();
   }
 }
 

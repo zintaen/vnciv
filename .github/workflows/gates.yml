@@ -180,6 +180,8 @@ jobs:
         run: |
           sh tools/ci_browser.sh
           uv run --no-project --with $PW python tools/smoke_built.py dist
+      - name: The spare host's copy fits (GitHub Pages; red over 950 MB)
+        run: python3 tools/spare_host.py dist
 
   data:
     name: unit + node tests with web/dev data

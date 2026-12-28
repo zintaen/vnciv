@@ -123,7 +123,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 30049 kB)
+## Assets (mirrors kit.json; total 30040 kB)
 
 
 ### `animals` — animals.glb.gz, 401.1 kB (5 assets)
@@ -263,11 +263,11 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_baotang_mythuat` | 100.4×16.4×114.0 | 35080 | — | Fine Arts Museum: yellow colonial mansions with white trim and red tiled roofs, from the OSM parts |
 
-### `lma-hcm-baotang_tp` — lma-hcm-baotang_tp.glb.gz, 385.4 kB (1 assets)
+### `lma-hcm-baotang_tp` — lma-hcm-baotang_tp.glb.gz, 373.2 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_baotang_tp` | 77.4×26.2×79.5 | 30910 | — | Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre |
+| `lma_baotang_tp` | 77.5×26.2×79.1 | 29514 | — | Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre |
 
 ### `lma-hcm-benthanh` — lma-hcm-benthanh.glb.gz, 367.8 kB (1 assets)
 
@@ -311,11 +311,11 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_nhahat` | 76.9×24.1×78.9 | 22297 | — | Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house |
 
-### `lma-hcm-ubnd` — lma-hcm-ubnd.glb.gz, 269.1 kB (1 assets)
+### `lma-hcm-ubnd` — lma-hcm-ubnd.glb.gz, 273.4 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_ubnd` | 149.8×36.0×172.3 | 23695 | — | Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions |
+| `lma_ubnd` | 149.9×36.0×171.4 | 23887 | — | Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions |
 
 ### `lma-hn-bacbophu` — lma-hn-bacbophu.glb.gz, 205.0 kB (1 assets)
 
@@ -329,11 +329,11 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_baotangcachmang` | 96.7×21.4×107.1 | 39300 | — | Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance |
 
-### `lma-hn-baotanglichsu` — lma-hn-baotanglichsu.glb.gz, 177.9 kB (1 assets)
+### `lma-hn-baotanglichsu` — lma-hn-baotanglichsu.glb.gz, 179.8 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_baotanglichsu` | 81.2×29.0×136.3 | 15548 | — | National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets |
+| `lma_baotanglichsu` | 81.2×29.0×136.3 | 15692 | — | National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets |
 
 ### `lma-hn-baotangphunu` — lma-hn-baotangphunu.glb.gz, 48.3 kB (1 assets)
 
@@ -347,11 +347,11 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_cotco_hn` | 47.4×41.8×47.4 | 17956 | — | Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag |
 
-### `lma-hn-dongxuan` — lma-hn-dongxuan.glb.gz, 54.1 kB (1 assets)
+### `lma-hn-dongxuan` — lma-hn-dongxuan.glb.gz, 51.5 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_dongxuan` | 179.7×18.1×141.0 | 4720 | — | Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign |
+| `lma_dongxuan` | 180.0×18.1×137.8 | 4572 | — | Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign |
 
 ### `lma-hn-hoalo` — lma-hn-hoalo.glb.gz, 56.1 kB (1 assets)
 
@@ -359,11 +359,11 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_hoalo` | 61.4×8.7×115.3 | 4430 | — | Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind |
 
-### `lma-hn-longbien` — lma-hn-longbien.glb.gz, 97.5 kB (1 assets)
+### `lma-hn-longbien` — lma-hn-longbien.glb.gz, 97.7 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_longbien` | 662.0×22.7×290.1 | 8794 | — | Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene) |
+| `lma_longbien` | 660.3×22.7×286.4 | 8794 | — | Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene) |
 
 ### `lma-hn-ngocson` — lma-hn-ngocson.glb.gz, 281.1 kB (1 assets)
 
@@ -503,11 +503,11 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_ngomon` | 77.8×16.9×73.3 | 26792 | — | Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs |
 
-### `lma-vn-hue-thienmu` — lma-vn-hue-thienmu.glb.gz, 372.0 kB (1 assets)
+### `lma-vn-hue-thienmu` — lma-vn-hue-thienmu.glb.gz, 371.7 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_thienmu` | 55.7×28.0×73.8 | 35396 | — | Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps |
+| `lma_thienmu` | 52.5×28.0×73.8 | 35280 | — | Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps |
 
 ### `lma-vn-kontum-konklor` — lma-vn-kontum-konklor.glb.gz, 26.6 kB (1 assets)
 

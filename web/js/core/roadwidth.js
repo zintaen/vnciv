@@ -18,10 +18,11 @@ export function outWidth(e) {
 export function trueWidths(T) {
   if (!T || T.wide || !T.way || !T.core?.ways) return T;
   T.wide = true; const E = decodeRoads(T.core).edges.filter((e) => e.cls <= 2), rows = T.roads.map((r, i) => /** @type {any} */ ([r, i])).filter(([r, i]) => r[0] <= 2 && T.way[i] >= 0 && T.way[i] & 1), at = rowEdges(rows.map(([r]) => r), E);
-  if (!rows.length) return T; T.way = T.way.slice(); const ways = T.core.ways.slice();
+  if (!rows.length) return T; T.way = T.way.slice(); T.arm = []; const ways = T.core.ways.slice();
   for (const [r, i] of rows) {
     let e = at.get(r); // (its middle may lie past what the graph holds: then by any of its pieces; a road wholly in the tile's margin is not in the graph: two lanes, as most)
     if (!e) for (let k = 1; k + 3 < r.length && !e; k += 2) { const p = [r[0], r[k], r[k + 1], r[k + 2], r[k + 3]]; e = rowEdges([p], E).get(p); }
+    if (e?.oneway) T.arm[i] = e.lanesF + e.lanesB || 2; // (its lanes: the other arm may take its shoulder, not them; world/streets.js)
     const w = outWidth(e || { cls: r[0], flags: 0, width: 0, oneway: 0, lanesF: 0, lanesB: 0 }); if (!w) continue; T.way[i] = (T.way[i] & 7) | (Math.round(w * 10) << 3);
     if (!e) continue; const n = T.core.edges[e.row][2], q = ways[n] = ways[n].slice(); q[9] = Math.round(w * 10); if (!e.oneway && !e.lanesF && !e.lanesB) q[3] = 2;
   }

@@ -3,9 +3,12 @@
 import assert from "node:assert/strict";
 import { addRamps, cutAtRamps, dropped } from "./kerbs.js";
 import { PAVE } from "./space.js";
-import { planLift, streetPlan, T } from "./streetplan.js";
+import { LAP, planLift, streetPlan, T } from "./streetplan.js";
 
 const rows = [Object.assign([3, 0, 8, 160, 8], { w: 8 })], g = streetPlan(rows, { walk: () => 6 }); let q; do q = g.next(); while (!q.done); const plan = q.value; plan.ground = () => 0;
+{ // (a carriageway without a pavement: a foot stands on the asphalt as far as it is drawn, LAP m past its edge, and no farther)
+  const h = streetPlan(rows, { walk: () => 0 }); let r; do r = h.next(); while (!r.done); const p = r.value, up = (d) => { for (const t of p.tiles.values()) if (t.i === 5) return planLift(p, t, 85, 12 + d); }; assert.equal(up(-0.01), PAVE.road(3)); assert.equal(up(LAP - 0.01), PAVE.road(3)); assert.equal(up(LAP + 0.01), null);
+}
 const z = { x: 80, y: 8, ux: 1, uy: 0, w: 8 }; assert.equal(addRamps(plan, [z]), 2); assert.equal(addRamps(plan, [{ ...z, uy: 1, ux: 0 }]), 0, "along the street there is no kerb to drop");
 const at = (x, y) => planLift(plan, plan.shared(x, y), x, y), road = PAVE.road(3), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`);
 near(at(80, 11.9), road); assert.ok(at(80, 12.26) - road < 0.045, `a wheel rolls up: ${at(80, 12.26) - road}`); near(at(80, 13.6), PAVE.walk); near(at(83, 12.3), PAVE.walk); assert.ok(at(81.6, 12.3) < PAVE.walk && at(81.6, 12.3) > at(81, 12.3));

@@ -129,7 +129,7 @@ class PopAndReliefTests(unittest.TestCase):
         man = json.loads((ROOT / "web/data/game/manifest.json").read_text())
         self.assertLessEqual(set(d["scenes"]), {c["id"] for c in man["cities"]})
         for rec in d["scenes"].values():
-            self.assertLessEqual(set(rec), {"clinic", "police", "pho"})
+            self.assertLessEqual(set(rec), {"clinic", "police", "pho", "repair", "tailor"})
             for rows in rec.values():
                 self.assertTrue(0 < len(rows) <= 6)
                 self.assertTrue(all(isinstance(x, int) and isinstance(y, int) and n for x, y, n in rows))

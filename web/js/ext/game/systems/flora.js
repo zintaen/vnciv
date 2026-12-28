@@ -9,7 +9,7 @@ import { lodBands } from "../look/lod.js";
 import { wear } from "../look/shade.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, holed } from "../world/materials.js";
 import { hex3 } from "../geom.js";
-import { lowTrees } from "../world/meshes.js";
+import { farCrown, lowTrees } from "../world/meshes.js";
 import { createTreeNumbers, trunkRadius } from "../world/tree_numbers.js";
 import { TRUNK_R } from "../world/place.js";
 import { ownShape, treeForm } from "../world/treeform.js";
@@ -102,6 +102,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     }
     return out;
   };
+  const woods = new Map(), canopies = []; // (400 m cell → its woods' trees)
   treeAt.forEach((all, k) => {
     const byTile = new Map();
     for (const p of all) { const key = `${Math.floor(p[0] / tile)},${Math.floor(p[1] / tile)}`; (byTile.get(key) || byTile.set(key, []).get(key)).push(p); }
@@ -112,15 +113,24 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
         const s = 0.84 + r() * 0.30, ry = r() * 6.28, sy = s * (0.92 + r() * 0.18), c = new Color(k === 0 && redBang && r() < 0.35 ? "#f0a070" : leaf[(i * 7 + k) % leaf.length]);
         tmpM.compose(tmpP.set(x, gnd(x, y), -y), tmpQ.setFromAxisAngle(UP, ry), tmpS.set(s, sy, s)); // (both drawn at real sizes)
         for (const m of ms) { m.setMatrixAt(i, tmpM); m.setColorAt(i, c); }
+        if (list[i][2]) { const q = `${Math.floor(x / 400)},${Math.floor(y / 400)}`; (woods.get(q) || woods.set(q, []).get(q)).push([tmpM.clone(), new Color(c).multiplyScalar(0.8 + 0.4 * r())]); }
       });
       for (const m of ms) { m.computeBoundingSphere(); disposables.push(m); } // (data only, not in the scene: treePools draw them)
       const [i0, j0] = key.split(",").map(Number);
-      treeTiles.push({ x: (i0 + 0.5) * tile, y: (j0 + 0.5) * tile, far: ms[0], k, has0: false, has1: false });
+      treeTiles.push({ x: (i0 + 0.5) * tile, y: (j0 + 0.5) * tile, far: ms[0], k, wood: list.map((p) => p[2]), has0: false, has1: false });
       tileOf.set(`${key}|${k}`, treeTiles[treeTiles.length - 1]);
       treeTiles[treeTiles.length - 1].model = w.lifeKinds?.tree?.(k, (i0 + 0.5) * tile, (j0 + 0.5) * tile) || null; // (the catalog's street tree, when entry had it: drawn so from the first frame)
     }
   });
   w.treeTiles = treeTiles;
+  // the woods beyond TREE_D, to the horizon: laid once, each tree fading in by its own distance. The other far trees end at the haze's edge, and a wooded hill stood bare from there on
+  if (woods.size) {
+    const g0 = farCrown(); disposables.push(g0);
+    for (const list of woods.values()) {
+      const g = g0.clone(), m = new InstancedMesh(g, tmat, list.length); g.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(list.length * 4), 4)); m.name = "woods";
+      list.forEach(([M4, c], i) => { m.setMatrixAt(i, M4); m.setColorAt(i, c); }); m.computeBoundingSphere(); w.markRefl?.(m); disposables.push(m, g); canopies.push(m); scene.add(m);
+    }
+  }
   /** The square's trees within R of (x, y) as what a hard blow fells (physics/around.js, as detail/draw.js fixtures). */
   w.fixtures = (x, y, R) => {
     const out = []; for (const tt of treeTiles) { if (Math.abs(tt.x - x) > R + tile / 2 + 1 || Math.abs(tt.y - y) > R + tile / 2 + 1) continue; const X = tt.far.instanceMatrix.array; for (let i = 0; i < tt.far.count; i++) { const a = X[i * 16 + 12], b = -X[i * 16 + 14]; if (Math.abs(a - x) < R && Math.abs(b - y) < R) out.push({ key: `tree|${Math.round(a * 10)}|${Math.round(b * 10)}`, cls: "trunk", name: modelOf(tt) || "tree", x: a, y: b, r: tt.has0 ? trunkOf(tt, i) : TRUNK_R, tt, i, make: treeFixture }); } } return out;
@@ -182,6 +192,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
       w.treeNumbers?.update?.(ax, -az);
       return;
     }
+    if (canopies.length && canopies.td !== TREE_D()) { const t = (canopies.td = TREE_D()); for (const m of canopies) { const L = m.geometry.attributes.lodF; for (let i = 0; i < L.array.length; i += 4) L.array.set([t * 0.9, t * 1.1, 0, 0], i); L.needsUpdate = true; } }
     tbAt[0] = ax; tbAt[1] = az; tbAt[2] = wedgeNow(); tbTier = w.lodTier;
     w.treeNumbers?.update?.(ax, -az);
     const TD = TREE_D(), FT = FAR_R * 1.6, fm = [0, 0, TD * 0.9, TD * 1.1], fl = [TD * 0.9, TD * 1.1, 0, 0];
@@ -220,7 +231,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
           if (use0 && d < (use1 ? D0 : TD) * 1.1 + orbitPad) putKit(own, use1 ? 0 : 1, f0, ttIdx, i, seen);
           if (use1 && (!use0 || sh || d > Math.max(0, D0 * 0.9 - orbitPad)) && d < TD * 1.1 + orbitPad) putKit(getAsset(`${own}@1`) ? `${own}@1` : `${tn}@1`, 1, f1, ttIdx, i, seen);
         }
-        if (d > Math.max(0, TD * 0.9 - orbitPad) && d < FT) { const j = c[1]++; P.low.instanceMatrix.array.set(X.subarray(i * 16, i * 16 + 16), j * 16); P.low.instanceColor.array.set(Cc.subarray(i * 3, i * 3 + 3), j * 3); P.low.geometry.attributes.lodF.array.set(fl, j * 4); }
+        if (!tt.wood[i] && d > Math.max(0, TD * 0.9 - orbitPad) && d < FT) { const j = c[1]++; P.low.instanceMatrix.array.set(X.subarray(i * 16, i * 16 + 16), j * 16); P.low.instanceColor.array.set(Cc.subarray(i * 3, i * 3 + 3), j * 3); P.low.geometry.attributes.lodF.array.set(fl, j * 4); }
       }
     }
     treePools.forEach((P, k) => { for (const [m, n] of [[P.mid, cnt[k][0]], [P.low, cnt[k][1]], [P.mids, cnt[k][2]]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.lodF.needsUpdate = true; if (n) m.computeBoundingSphere(); } });
@@ -284,7 +295,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
       if (tt.kind !== tn) { tt.kind = tn; const C = tt.far.instanceColor.array; if (tn !== "tree_bang") for (let i = 0; i < C.length; i += 3) if (C[i + 2] < 0.4) { C.fill(1, i, i + 3); changed = true; } } // (the red of the cool months, given before the kind was known, is a bàng's)
       if (!tt.has0) {
         if (getAsset(tn)) { tt.has0 = true; changed = true; footing(tt); }
-        else if (!req0.has(tn)) { req0.add(tn); if (needLevel(tn, 0) && getAsset(tn)) { tt.has0 = true; changed = true; footing(tt); } }
+        else if (!req0.has(tn)) { req0.add(tn); if (needLevel(tn, 0, 4) && getAsset(tn)) { tt.has0 = true; changed = true; footing(tt); } } // (4: the trees round him before the vehicles and people still in the queue; behind them they came minutes later on a slow machine)
       }
       if (w.levelsOn && !tt.has1) {
         if (getAsset(`${tn}@1`)) { tt.has1 = true; changed = true; }

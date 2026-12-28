@@ -6,10 +6,13 @@
 import { edgeWidth, KERB_M, PAVE, segDist, segGrid, widthOf } from "./space.js";
 import { dropped } from "./kerbs.js";
 
-export const T = 16, NARROW = 1.2; // m (NARROW: a strip between two carriageways no wider than this is carriageway: no kerb stands there)
+export const T = 16, NARROW = 1.2, LAP = 0.06; // m (LAP: so far past its edge a carriageway is drawn, under the kerb; NARROW: a strip between two carriageways no wider than this is carriageway: no kerb stands there)
 const FAR = 99, turn = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))) * 57.29578; // (degrees between two directions)
 const key = (x, y) => `${Math.round(x * 10)},${Math.round(y * 10)}`, tileKey = (i, j) => i * 100003 + j;
-const round = (a, b) => 1.2 * Math.max(1.2, Math.min(a.wk - a.hw, b.wk - b.hw)); // (m: a kerb corner's radius, no rounder than half the pavement's corner allows)
+const least = (a, b) => 1.2 * Math.max(1.2, Math.min(a.wk - a.hw, b.wk - b.hw)); // (m: a kerb corner's radius where houses leave no more)
+/** The radius of a right-angled kerb corner, m. TCVN 13592:2022, 13.7.4: 12 m where two main streets meet (15 at squares), 8 m on streets of a quarter, 5 where a street is rebuilt
+ *  among houses, 3 m between homes; and never so round that less than 1 m of pavement (the same, table 15, rebuilt) stays at the corner: so 9.5 m, 5.3 m and 3 m on our pavements. */
+const round = (a, b) => { const c = Math.max(a.c, b.c), p = Math.min(a.wk - a.hw, b.wk - b.hw); return Math.max(least(a, b), Math.min(c <= 1 ? 12 : c <= 3 ? 8 : 3, (Math.SQRT2 * p - 1) / (Math.SQRT2 - 1))); };
 /** The ground under the shared squares: g at every metre, straight between. It is drawn by triangles of a metre and more (geom.js planMesh) and stood on (space.js surfaceOf) from this one
  *  height, so a foot is where the drawing is also where two streets of different heights run together within a metre. */
 export const byMetre = (g) => (x, y) => {
@@ -19,12 +22,13 @@ export const byMetre = (g) => (x, y) => {
 /** From (x, y) to piece s: [beyond an end, sideways from its middle]. */
 const off = (s, x, y) => { const px = x - s.x, py = y - s.y, u = px * s.tx + py * s.ty; return [u < 0 ? -u : u > s.L ? u - s.L : 0, Math.abs(py * s.tx - px * s.ty)]; };
 
-/** @param rows [cls, x0, y0, …] with .w; soft(row): its pavement is a verge of earth; edge: m, half a street tile's side: rows cut there go on a little; walk(row): m of pavement, both sides together; skip(row, x0, y0, x1, y1): a piece on a bridge, which stays a ribbon; bend: degrees
+/** @param rows [cls, x0, y0, …] with .w; soft(row): its pavement is a verge of earth; edge: m, half a street tile's side (or (x, y) → is a row cut there): rows cut there go on a little; walk(row): m of pavement, both sides together; skip(row, x0, y0, x1, y1): a piece on a bridge, which stays a ribbon; bend: degrees
  *  from which a street's own bend is drawn here too (on a hill its ribbon's bands twist there, one through the other).
  *  ground(x, y): the streets' height; where it is no plane across a street (another one beside it lies higher), a ribbon's four corners miss it: that place is drawn here too.
+ *  built(x, y): does a house stand there? A corner is only as round as leaves a metre of pavement before it.
  *  A generator, → {ground, shared(x, y): the square or null, tiles: Map, rows, junctions: [{x, y, r, legs: [{row: its number, at: m along the row where the
  *  junction begins, x, y: that place, dir: [ux, uy] away from the junction, hw: half the carriageway}]}], near(x, y): the junctions within 64 m of it, and some more}. */
-export function* streetPlan(rows, { walk = /** @type {Function} */ (() => 0), skip = /** @type {Function} */ (() => false), soft = /** @type {Function} */ (() => false), bend = 60, edge = 0, ground = null } = {}) {
+export function* streetPlan(rows, { walk = /** @type {Function} */ (() => 0), skip = /** @type {Function} */ (() => false), soft = /** @type {Function} */ (() => false), bend = 60, edge = /** @type {any} */ (0), ground = null, built = /** @type {Function | null} */ (null) } = {}) {
   // the pieces, and the points where they meet
   const S = [], nodes = new Map(), tiles = new Map(); let did = 0;
   const tile = (i, j) => { const k = tileKey(i, j); let t = tiles.get(k); if (!t) tiles.set(k, (t = { i, j, segs: [], discs: [], pairs: [], rough: [], shared: false })); return t; };
@@ -34,14 +38,16 @@ export function* streetPlan(rows, { walk = /** @type {Function} */ (() => 0), sk
       const x = row[i], y = row[i + 1], dx = row[i + 2] - x, dy = row[i + 3] - y, L = Math.hypot(dx, dy); if (L < 0.01) continue;
       const s = { x, y, tx: dx / L, ty: dy / L, L, hw, wk, sf, c: row[0], r, at: D, open0: true, open1: true }; D += L; if (skip(row, x, y, row[i + 2], row[i + 3])) continue;
       S.push(s);
-      for (const [end, X, Y, d] of [[0, x, y, [s.tx, s.ty]], [1, row[i + 2], row[i + 3], [-s.tx, -s.ty]]]) { const k = key(X, Y); let n = nodes.get(k); if (!n) nodes.set(k, (n = { x: X, y: Y, legs: [] })); n.legs.push({ s, end, d }); }
+      for (const [end, X, Y, d] of [[0, x, y, [s.tx, s.ty]], [1, row[i + 2], row[i + 3], [-s.tx, -s.ty]]]) { const k = key(X, Y); let n = nodes.get(k); if (!n) nodes.set(k, (n = { x: X, y: Y, legs: [] })); n.legs.push({ s, end, d }); s[end ? "k1" : "k0"] = k; }
     }
     if (r % 60 === 59) yield;
   }
-  if (edge) { const cut = (x, y) => Math.max(Math.abs(x), Math.abs(y)) > edge - 0.05; for (const s of S) { if (cut(s.x + s.tx * s.L, s.y + s.ty * s.L)) s.L += s.wk; if (cut(s.x, s.y)) { s.x -= s.tx * s.wk; s.y -= s.ty * s.wk; s.L += s.wk; s.at -= s.wk; } } }
+  if (edge) { const cut = typeof edge === "function" ? edge : (x, y) => Math.max(Math.abs(x), Math.abs(y)) > edge - 0.05; for (const s of S) { if (cut(s.x + s.tx * s.L, s.y + s.ty * s.L)) s.L += s.wk; if (cut(s.x, s.y)) { s.x -= s.tx * s.wk; s.y -= s.ty * s.wk; s.L += s.wk; s.at -= s.wk; } } }
   yield;
   // a rounded kerb where two legs meet at an angle; a round join where a street bends: discs [x, y, half width, the same with pavement or 0, that is a verge]
-  const meets = [], box = (what, kind, x, y, m) => { for (let i = Math.floor((x - m) / T); i <= Math.floor((x + m) / T); i++) for (let j = Math.floor((y - m) / T); j <= Math.floor((y + m) / T); j++) tile(i, j)[kind].push(what); };
+  const meets = [], wide = [], box = (what, kind, x, y, m) => { for (let i = Math.floor((x - m) / T); i <= Math.floor((x + m) / T); i++) for (let j = Math.floor((y - m) / T); j <= Math.floor((y + m) / T); j++) tile(i, j)[kind].push(what); };
+  // (m along leg q from its node to the next junction: between two near ones the corners leave room for a crossing, 5 m, its stop line and some room)
+  const onward = (q) => { let m = 0, { s, end } = q; for (let k = 0; k < 20 && m < 70; k++) { m += s.L; const N = nodes.get(end ? s.k0 : s.k1), o = N?.legs.filter((p) => p.s !== s && (p.s.c < 5 || p.s.c === 6)); if (!o?.length) return Infinity; if (o.length > 1) return m; ({ s, end } = o[0]); } return Infinity; };
   for (const n of nodes.values()) {
     const l = n.legs; if (l.length < 2) continue; for (const q of l) q.s[q.end ? "open1" : "open0"] = false;
     const road = l.filter((q) => q.s.c < 5 || q.s.c === 6);
@@ -52,8 +58,14 @@ export function* streetPlan(rows, { walk = /** @type {Function} */ (() => 0), sk
     const hw = second((s) => s.hw), wk = second((s) => (s.wk > s.hw ? s.wk : 0)), sf = road.every((q) => q.s.sf); box([n.x, n.y, hw, wk, sf], "discs", n.x, n.y, Math.max(hw, wk) + 1);
     { const w = road.map((q) => q.s.hw), d = Math.max(...w) - Math.min(...w); if (d > 0.4) box(true, "rough", n.x, n.y, 4); }
     for (let a = 0; a < road.length; a++) for (let b = a + 1; b < road.length; b++) {
-      const A = road[a].s, B = road[b].s, phi = turn(road[a].d, road[b].d), r = phi > 150 || phi < 15 ? 0 : (0.2929 * round(A, B)) / (1 - Math.sin(phi / 114.59156)); // (as deep into the pavement at every angle: a wider corner has the wider arc)
-      if (r > 0.3) { const da = road[a].d, db = road[b].d; box([A, B, r, -Math.cos(phi / 57.29578), Math.sign(A.tx * db[1] - A.ty * db[0]), Math.sign(B.tx * da[1] - B.ty * da[0])] /* (and on which side of each the other lies: the corner is there) */, "pairs", n.x, n.y, A.wk + B.wk + 2 * r); }
+      const A = road[a].s, B = road[b].s, phi = turn(road[a].d, road[b].d), da = road[a].d, db = road[b].d, m = phi / 114.59156;
+      const at = (R) => (0.2929 * R) / (1 - Math.sin(m)), r0 = at(least(A, B)), sin = Math.sin(2 * m); let r = phi > 150 || phi < 15 ? 0 : Math.max(r0, Math.min(20, at(round(A, B)))); // (as deep into the pavement at every angle: a wider corner has the wider arc)
+      const kept = (r) => { // (a metre behind the arc, about its middle: is it free of houses?)
+        const u = (A.hw + r) / sin, v = (B.hw + r) / sin, cx = n.x + da[0] * v + db[0] * u, cy = n.y + da[1] * v + db[1] * u, l = Math.hypot(da[0] + db[0], da[1] + db[1]), h = Math.atan2(-(da[1] + db[1]) / l, -(da[0] + db[0]) / l);
+        for (let k = -2; k <= 2; k++) { const w = h + ((Math.PI / 2 - m) * k) / 2.5; if (built(cx + Math.cos(w) * (r - 1), cy + Math.sin(w) * (r - 1))) return false; } return true; };
+      if (r > r0) for (const [q, o] of [[road[a], B], [road[b], A]]) r = Math.max(r0, Math.min(r, ((q.on ??= onward(q)) / 2 - o.hw / sin - 5) / (2 * Math.cos(m) ** 2)));
+      if (built) while (r > r0 && !kept(r)) r = Math.max(r0, r - 0.5 - r / 8);
+      if (r > 0.3) { const reach = 2 * r * Math.cos(m) ** 2; (road[a].arcs ||= new Map()).set(B, reach); (road[b].arcs ||= new Map()).set(A, reach); if (r > r0) wide.push([A, B, n.x, n.y, (A.wk + B.wk) / sin + r / Math.tan(m)]); box([A, B, r, -Math.cos(phi / 57.29578), Math.sign(A.tx * db[1] - A.ty * db[0]), Math.sign(B.tx * da[1] - B.ty * da[0])] /* (and on which side of each the other lies: the corner is there) */, "pairs", n.x, n.y, A.wk + B.wk + 2 * r); }
     }
     if (road.length > 2 || turn(road[0].d, road[1].d) < 120) meets.push({ x: n.x, y: n.y, legs: road });
     if (++did > 40) { did = 0; yield; }
@@ -66,6 +78,8 @@ export function* streetPlan(rows, { walk = /** @type {Function} */ (() => 0), sk
     }
     if (++did > 80) { did = 0; yield; }
   }
+  // (a wide arc reaches past the squares its two streets touch: these know both all the same)
+  for (const [A, B, x, y, m] of wide) for (let i = Math.floor((x - m) / T); i <= Math.floor((x + m) / T); i++) for (let j = Math.floor((y - m) / T); j <= Math.floor((y + m) / T); j++) { const l = tiles.get(tileKey(i, j))?.segs, a = l?.includes(A), b = l?.includes(B); if (a && !b) l.push(B); if (b && !a) l.push(A); }
   if (ground) for (const s of S) {
     const n = Math.max(1, Math.ceil(s.L / 4)), h = (u, v) => ground(s.x + s.tx * u - s.ty * v, s.y + s.ty * u + s.tx * v);
     for (let k = 0; k <= n; k++) { const u = (k / n) * s.L, m = h(u, 0), a = h(u, -s.hw), b = h(u, s.hw), c = h(u, -s.wk), d = h(u, s.wk); if (Math.abs(a + b - 2 * m) > 0.06 || Math.abs(c + d - 2 * m) > 0.06 || Math.abs((d - c) * s.hw - (b - a) * s.wk) > 0.06 * s.wk) for (const v of [-s.wk, -s.wk / 2, 0, s.wk / 2, s.wk]) tile(Math.floor((s.x + s.tx * u - s.ty * v) / T), Math.floor((s.y + s.ty * u + s.tx * v) / T)).shared = true; }
@@ -92,8 +106,8 @@ export function* streetPlan(rows, { walk = /** @type {Function} */ (() => 0), sk
   // the junctions, for whoever paints lines: each leg from where it is clear of the others and of the round kerbs
   const grid = new Map(), junctions = [];
   for (const n of meets) {
-    const legs = n.legs.map(({ s, end, d }) => {
-      let at = 0; for (; at < 30; at += 0.5) if ([-1, 0, 1].every((w) => { const x = n.x + d[0] * at - d[1] * s.hw * w, y = n.y + d[1] * at + d[0] * s.hw * w; return n.legs.every((q) => { if (q.s === s) return true; const [o, v] = off(q.s, x, y); return Math.hypot(o, Math.max(0, v - q.s.hw)) > (turn(d, q.d) > 150 ? 0 : round(s, q.s)); }); })) break;
+    const legs = n.legs.map(({ s, end, d, arcs }) => {
+      let at = 0; for (; at < 30; at += 0.5) if ([-1, 0, 1].every((w) => { const x = n.x + d[0] * at - d[1] * s.hw * w, y = n.y + d[1] * at + d[0] * s.hw * w; return n.legs.every((q) => { if (q.s === s) return true; const [o, v] = off(q.s, x, y); return Math.hypot(o, Math.max(0, v - q.s.hw)) > (turn(d, q.d) > 150 ? 0 : arcs?.get(q.s) ?? least(s, q.s)) - 1e-6; }); })) break;
       return { row: s.r, at: end ? s.at + s.L - at : s.at + at, x: n.x + d[0] * at, y: n.y + d[1] * at, dir: d, hw: s.hw };
     });
     const J = { x: n.x, y: n.y, r: Math.max(...legs.map((q) => Math.hypot(q.x - n.x, q.y - n.y) + q.hw)), legs }, k = tileKey(Math.floor(n.x / 64), Math.floor(n.y / 64)); (grid.get(k) || grid.set(k, []).get(k)).push(J); junctions.push(J); if (junctions.length % 20 === 0) yield;
@@ -167,6 +181,7 @@ export function planLift(plan, t, x, y) {
   readPlan(t, x, y, O); const C = O[0], W = O[1], F = O[2], K = O[3], r = O[4], V = O[5];
   if (C <= 0) return PAVE.road(plan.rows[r]?.[0] ?? 4);
   if (W <= 0) { const road = PAVE.road(plan.rows[r]?.[0] ?? 4), h = kerbLift(C, road); return t.ramps ? dropped(t.ramps, x, y, h, road) : h; }
+  if (C <= LAP) return PAVE.road(plan.rows[r]?.[0] ?? 4); // (no kerb there: the asphalt itself. A foot fell 0.2 m to the ground under it, all along its edge)
   return F <= 0 ? PAVE.road(5) : K <= 0 ? PAVE.road(7) : V <= 0 ? PAVE.verge : null;
 }
 

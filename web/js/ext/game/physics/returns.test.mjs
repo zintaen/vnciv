@@ -1,7 +1,7 @@
 // node web/js/ext/game/physics/returns.test.mjs: the hero's event has one clock, from his last blow; who stands in the way holds nobody and is not passed through
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { createReturns } from "./returns.js";
+import { createReturns, meetsCar } from "./returns.js";
 import { track } from "./rewind.js";
 const D = JSON.parse(fs.readFileSync(new URL("../../../../data/game/physics.json", import.meta.url))), R = Object.fromEntries(Object.entries(D.rewind).filter(([, v]) => v.v != null).map(([k, v]) => [k, v.v])), dt = 1 / 30;
 const street = (n, { hero = true, fire = false } = {}) => { // n stools in a row, thrown 6 m along x at 0 s; one man, 1.8 m tall
@@ -24,4 +24,6 @@ const street = (n, { hero = true, fire = false } = {}) => { // n stools in a row
   const s = street(3); s.run(8); s.T.hero(); s.run(6); assert(s.L.every((b) => !b.done)); s.run(8); assert(s.L.every((b) => b.done)); }
 { // without the hero as before: who is not ready, or stands there, is waited for
   const s = street(3, { hero: false, fire: true }); s.run(20); assert(s.L.every((b) => !b.done)); assert.equal(s.T.count().waiting.filter(([, w]) => w === "fire").length, 1); }
+// a car stands over the corner of where a motorbike belongs, and it was knocked from there to beside the door, nearer to the car's middle: it is in the way all the same; a car well off is not
+{ const st = { x: 0, y: 0, h: 0 }, B = [4.4, 1.8]; assert(meetsCar(st, B, 0, -2, 0.8, 0.35, 0, 1.6), "through its corner"); assert(!meetsCar(st, B, 0, 0, 1.7, 0.35, -2, 0.8), "out of it is free"); assert(!meetsCar(st, B, 0, -4, 0, 0.35, -9, 0)); assert(meetsCar(st, B, 10, 4, 0, 0.35, 9, 0), "it comes on"); }
 console.log("returns ok");

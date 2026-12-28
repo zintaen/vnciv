@@ -611,8 +611,8 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
         c.update(0.016);
         assert.ok(Number.isFinite(fF.rotation.x) && fF.rotation.x <= 0.1 && fF.rotation.x >= -2.30, `${id}/${clip}@${i} flap_F bounded (${fF.rotation.x})`);
         assert.ok(Number.isFinite(fF2.rotation.x) && fF2.rotation.x >= -0.25 && fF2.rotation.x <= 2.15, `${id}/${clip}@${i} flap_F2 bounded (${fF2.rotation.x})`);
-        assert.ok(Number.isFinite(fB.rotation.x) && fB.rotation.x >= (/aodai|teacher_f/.test(id) ? -0.05 : -1.75) /* (it is sat on: with the thighs) */ && fB.rotation.x <= (clip === "ride" || clip === "pillion" ? 1.5 : 1.05), `${id}/${clip}@${i} flap_B bounded (${fB.rotation.x})`);
-        assert.ok(Number.isFinite(fB2.rotation.x) && fB2.rotation.x >= -0.60 && fB2.rotation.x <= (/aodai|teacher_f/.test(id) ? 0.70 : 1.75) /* (a skirt goes with the trailing shin: panels.test.mjs) */, `${id}/${clip}@${i} flap_B2 bounded (${fB2.rotation.x})`);
+        assert.ok(Number.isFinite(fB.rotation.x) && fB.rotation.x >= (/aodai|teacher_f/.test(id) && !/sit|ride|pillion|drive|passenger/.test(clip) ? -0.05 : -1.75) /* (it is sat on: with the thighs) */ && fB.rotation.x <= (clip === "ride" || clip === "pillion" ? 1.5 : 1.05), `${id}/${clip}@${i} flap_B bounded (${fB.rotation.x})`);
+        assert.ok(Number.isFinite(fB2.rotation.x) && (fB2.rotation.x >= -0.60 || /sit|ride|pillion|drive|passenger/.test(clip)) /* (doubled back under her) */ && fB2.rotation.x <= (/sit|ride|pillion|drive|passenger/.test(clip) ? 3.1 : /aodai|teacher_f/.test(id) ? 0.70 : 1.75) /* (a skirt goes with the trailing shin: panels.test.mjs) */, `${id}/${clip}@${i} flap_B2 bounded (${fB2.rotation.x})`);
         assert.ok(Math.abs(fF2.rotation.z) <= 0.12 && Math.abs(fB2.rotation.z) <= 0.12, `${id}/${clip}@${i} roll bounded`);
       }
       if (id === "chef" || id === "hmong_f" || id === "ede_f" || id === "monk") {

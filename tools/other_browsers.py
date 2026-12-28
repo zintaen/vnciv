@@ -43,7 +43,7 @@ def until(pg, js, timeout):
 
 
 def path(pg, base, say):
-    pg.goto(base + "?twofive=1&seamless=1&hour=10#at=4590.25,7226.15,10.79")
+    pg.goto(base + "?twofive=1&hour=10#at=4590.25,7226.15,10.79")
     until(pg, "window.__app?.cam?.maxScale >= 160 && __app.seam?.state === 'ready'", timeout=180000)
     pg.evaluate("__app.cam.zoomBy(innerWidth / 2, innerHeight / 2 + 20, 4)")  # (the link's zoom goes by the window's size)
     until(pg, "__app.cam.scale >= 158", timeout=20000)

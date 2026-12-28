@@ -18,18 +18,21 @@ import {
   BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, PlaneGeometry, Group,
 } from "../../vendor/three/three.module.js";
 import * as K from "./country.js";
+import * as SH from "./shore.js";
 import { askAgain, refused } from "../../app/refetch.js";
 import { free } from "../../core/util.js";
-import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
-import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
+import { sites as lmSites, siteXY, footprint, standIn, cutter } from "./landmarks.js";
+import { modelMesh, shapeGeometry, shapeMesh, dropMesh, fadeBlock } from "./lmdraw.js";
 import { loadPack, manifest as kitManifest, relevel, nearest, setKitHide, dropPainted, unspread } from "./assets.js";
 import { VN_MS } from "../../core/clock.js";
 import { setStage as groundStage, loadGroundDoc, weightsAt, regionOf as regionOfG, GROUND, landPalette } from "./ground.js";
 import { COVERED, DET, hideCovered, setMaskFrame } from "./detail/mask.js";
+import { cutAt } from "./detail/tilecut.js";
 import { MAKE } from "./detail/spawn.js";
 import { frameOf, edgeEnds as roadEnds } from "./logic.js";
 import { fault, registered } from "./registry.js";
 import { mirror } from "./look/sky.js";
+import { track } from "./look/shade.js";
 import "./systems/index.js";
 
 export const FADE = 0.7; // s
@@ -145,7 +148,7 @@ export function createStream(world, o) {
   const placeRoot = () => {
     const { a, b, c, d, tx, ty } = F, det = a * d - b * c, ia = d / det, ib = -b / det, ic = -c / det, id = a / det;
     root.matrix.set(ia, 0, -ib, -(ia * tx + ib * ty), 0, 1, 0, 0, -ic, 0, id, ic * tx + id * ty, 0, 0, 0, 1);
-    root.matrixWorldNeedsUpdate = true; setMaskFrame(F);
+    root.matrixWorldNeedsUpdate = true; // (the mask's frame: with the street tiles', detail/draw.js)
   };
   placeRoot();
   const tiles = new Map(); // key → {key, z, x0, y0, side, mesh (Group), born, died, pos (Float32Array grid), G, trees, houses}
@@ -168,7 +171,7 @@ export function createStream(world, o) {
   // houses, stands of the land use's crops and forests, herds, farmers, birds, yard animals, stalls, traffic on the
   // country roads, wildlife at its places, river boats; and the vessels on the sea
   const nowMs = () => { const now = Date.now(), h = o.hour?.(); return h == null ? now : now - ((now + VN_MS) % 864e5) + h * 3.6e6; };
-  let LD = null, clP = null, walks = false;
+  let LD = null, clP = null, lifeMisses = 0, walks = false;
   const eye = () => (o.flat || !walks ? null : W?.camera || null), low = () => W?.scene?.userData.sun?.dir.y ?? 1; // (world/behind.js)
   const loadLife = () => (clP ??= Promise.all([import("./countrylife.js"), import("./countrydraw.js"), kitManifest()]).then(async ([CL, CD, kit]) => {
     const env = await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit });
@@ -176,7 +179,8 @@ export function createStream(world, o) {
     LD = CD.createLifeDraw({ eye, low, root, env, nowMs, frame: () => frame, base: () => base, M, stats, waterAt,
       elevAt: (mx, my) => { const h = heightM((mx - frame.x) * M, (frame.y - my) * M); return h == null ? 0 : h + base; },
       onPack: (key) => { for (const v of tiles.values()) if (v.key === key) v.stale = true; again(); } });
-  }).catch((e) => { clP = null; console.warn("game: country life", e); }));
+    again(); // (the tiles near are built again with their life)
+  }).catch((e) => { console.warn("game: country life", e); if (!refused(e)) askAgain(() => { clP = null; again(); }, ++lifeMisses); })); // (at once, it was asked for as fast as it failed)
   const lifeR = () => (LD ? LD.lifeR : 0);
   let redo = false, misses = 0, stopAsk = null;
   const again = () => { if (dead || !last) return; if (busy) redo = true; else select(last.x, last.y, last.how); }; // (now, not on the next frame: an idle game draws none)
@@ -191,7 +195,7 @@ export function createStream(world, o) {
   };
   // C14: the street tiles around the player outside the scene square (detail/draw.js, a lazy chunk: loaded once the
   // player comes within its range of the square's edge), on the ground of this layer
-  const clsAt = async (mx, my) => { const s9 = K.side(9), t = await K.getTile(9, Math.floor(mx / s9), Math.floor(my / s9)).catch(() => null); if (!t) return null; const c = t.G / s9; return t.cls[Math.min(t.G - 1, Math.floor((my - t.y * s9) * c)) * t.G + Math.min(t.G - 1, Math.floor((mx - t.x * s9) * c))]; };
+  const clsAt = async (mx, my) => { /* no tile in the archive: open sea; no answer: not known */ const s9 = K.side(9), t = await K.getTile(9, Math.floor(mx / s9), Math.floor(my / s9)).catch(() => undefined); if (!t) return t === null ? 0 : null; const c = t.G / s9; return t.cls[Math.min(t.G - 1, Math.floor((my - t.y * s9) * c)) * t.G + Math.min(t.G - 1, Math.floor((mx - t.x * s9) * c))]; };
   let detail = null, detailP = null, ends = [];
   /** The land nearest to a point of the map in the sea (rivers too: water) within 3 km; null: it lies on land, or none is near. */
   async function ashore(mx, my, water = false) {
@@ -206,12 +210,12 @@ export function createStream(world, o) {
   const loadDetail = () => {
     detailP ??= import("./detail/draw.js").then((Dm) => {
       if (dead) return;
-      detail = Dm.createDetail({ eye, low, root, renderer: W?.renderer, roadK: o.roadK, paint: o.paint, level: () => (half && W?.floorAt) || null, reach: o.reach, water: o.water, windows: o.windows, streets: !o.flat && !o.paint, world: () => W, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, built: () => built, ends: () => endsW(), look: () => W?.look?.facadeMats, lodTier: () => W?.lodTier, streetTex: () => W?.streetTex?.(), kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, onMapillary: o.onMapillary, hurry: o.hurry });
+      detail = Dm.createDetail({ seaAt, shore: o.paint ? null : shoreOfSquare, eye, low, root, renderer: W?.renderer, roadK: o.roadK, paint: o.paint, level: () => (half && W?.floorAt) || null, reach: o.reach, water: o.water, windows: o.windows, streets: !o.flat && !o.paint, world: () => W, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, built: () => built, ends: () => endsW(), look: () => W?.look?.facadeMats, lodTier: () => W?.lodTier, streetTex: () => W?.streetTex?.(), kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, onMapillary: o.onMapillary, hurry: o.hurry });
       farHooks();
     }).catch((e) => console.warn("game: street detail", e));
   };
   const DETAIL_R = 1200; // m (detail/draw.js RANGE)
-  const farHooks = () => W?.setFar?.({ ground: (X, Y) => heightAt(X, Y), hit: detail ? detail.hit : null, solid: detail ? detail.solid : null, rail: detail ? detail.rail : null, posts: detail ? detail.posts : null, fixtures: detail ? detail.fixtures : null, house: detail ? detail.house : null, kept: detail ? detail.kept : null, wet: detail ? detail.wet : null, mini: detail ? detail.mini : null, ray: detail ? detail.ray : null, roof: detail ? detail.roof : null, wall: detail ? detail.wall : null, surface: detail ? detail.surface : null, land: detail ? detail.land : null, heads: detail ? detail.heads : null, lights: detail ? detail.lights : null, signs: detail ? detail.signs : null, iron: detail ? detail.iron : null, foot: detail ? detail.foot : null, vessels: () => (LD?.afloat || []).map((v) => { const [x, y] = F.toL(v.X, v.Y); return { ...v, x, y }; }) }); // (the world's ground and collision off its square)
+  const farHooks = () => W?.setFar?.({ ground: (X, Y) => heightAt(X, Y), hit: detail ? detail.hit : null, solid: detail ? detail.solid : null, rail: detail ? detail.rail : null, posts: detail ? detail.posts : null, fences: detail ? detail.fences : null, fixtures: detail ? detail.fixtures : null, house: detail ? detail.house : null, kept: detail ? detail.kept : null, wet: detail ? detail.wet : null, mini: detail ? detail.mini : null, ray: detail ? detail.ray : null, roof: detail ? detail.roof : null, wall: detail ? detail.wall : null, surface: detail ? detail.surface : null, land: detail ? detail.land : null, heads: detail ? detail.heads : null, lights: detail ? detail.lights : null, signs: detail ? detail.signs : null, iron: detail ? detail.iron : null, foot: detail ? detail.foot : null, vessels: () => (LD?.afloat || []).map((v) => { const [x, y] = F.toL(v.X, v.Y); return { ...v, x, y }; }) }); // (the world's ground and collision off its square)
   /** The ends with their drawn width (the world's fitted carriageway there, once it is built): the tiles' pieces take it. */
   const endsW = () => { const sp = W?.space; if (sp) for (const e of ends) if (e[3] == null) { const n = sp.road.nearest(e[0], e[1], 2); e[3] = n && n.d < 1 ? 2 * n.hw : 0; } return ends; };
   /** The scene's road ends on its square's edge (scene metres + class): the street tiles' roads meet them exactly. */
@@ -228,7 +232,7 @@ export function createStream(world, o) {
     const list = lmSites(reg);
     S = list.map((r) => {
       const asset = r.asset || byId.get(r.id) || null, info = asset ? kit.assets[asset] : null;
-      return { r, asset, pack: info?.pack, foot: footprint(r, info), obj: null, z: 0, born: 0, died: null };
+      return { r, asset, pack: info?.pack, foot: footprint(r, info), obj: null, stand: null, z: 0, born: 0, died: null };
     });
     cut = cutter(list, M, (n) => kit?.assets?.[n]);
   }).catch((e) => console.warn("game: landmark sites", e));
@@ -284,20 +288,21 @@ export function createStream(world, o) {
     // the tile's parts (systems/tile-*.js by order: ground, lines, life, trees, houses), each adding its meshes to g
     // and their materials to mats (faded with the tile)
     const wild = o.cover !== false && t.z >= 7 ? palAt(x0 + s / 2, y0 + s / 2)?.[4] : null; // (the role-play's wooded slopes: their colour)
-    const tile = { key, t, opts, wild, b, g, x0, y0, side: s, ox, oy, base, edge, sq, out, open, mats: [], life: null };
+    const dry = (X, Y) => { if (!t.shore) return true; const q = SH.shoreAt(t.shore, X / (s * M), -Y / (s * M)); return !q.river && q.d > (q.sand > 0.5 ? 22 : 4); }; // (no tree stands in the sea, nor on the open sand before it)
+    const tile = { key, t, opts, wild, b, g, x0, y0, side: s, ox, oy, base, edge, sq, out, open, dry, mats: [], life: null };
     let slice = performance.now();
     for (const sys of registered("tile")) try { for (const it = sys.build(tile, st), more = it?.next ? () => !it.next().done : () => false; ;) { // (one part's error is its own: the ground stays)
       const on = more();
       if (stale && performance.now() - slice > 5) {
         await new Promise((ok) => setTimeout(ok)); slice = performance.now();
-        if (stale()) { drop(g); tile.mats.forEach((m) => m.dispose()); return false; }
+        if (stale()) { drop({ g, cells: tile.life?.cells }); tile.mats.forEach((m) => m.dispose()); return false; }
       }
       if (!on) break;
     } } catch (e) { fault(`tile ${sys.id}`, e); }
     const { mats, life } = tile, movers = life?.movers || [], pos = b.mesh.positions;
     free(b.trees, b.houses); for (const l of b.lines) free(l.pts); // (read: the instances and strips hold what is drawn)
-    root.add(g);
-    tiles.set(twinKey(tiles, key, now(), stats.builds), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, own: tile.own || null, G: K.hgrid(t)[1], fine: !!opts.fine, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers, cells: life?.cells?.length ? life.cells : null }); // (divworld: the decoded tile only where traffic reads its lines)
+    root.add(track(g)); // (dressed for the look's level on arrival: a tile that came after the last sweep of the whole scene stayed plain, and the same place was a sixth darker on one page load than on the next)
+    tiles.set(twinKey(tiles, key, now(), stats.builds), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, own: tile.own || null, G: K.hgrid(t)[1], fine: !!opts.fine, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), shore: t.shore || null, t: movers.length ? t : null, near: opts.near || null, movers, cells: life?.cells?.length ? life.cells : null }); // (divworld: the decoded tile only where traffic reads its lines)
     if (t.z === 9) hideCovered();
     stats.tiles = tiles.size;
     stats.builds++;
@@ -357,7 +362,7 @@ export function createStream(world, o) {
     try {
       await attribution; if (!palette) await readDoc(); /* (lost at the start: asked again, or the land had no colours for the whole visit) */ gdoc ??= await loadGroundDoc();
       const [plx, ply] = F.toL((mx - frame.x) * M, (frame.y - my) * M), deep = half && Math.max(Math.abs(plx), Math.abs(ply)) < half + 560 - (LD ? LD.lifeR : 3000); // (divworld: the life zone wholly under the diorama: none planned)
-      if (how === "walk" && o.life !== false && !clP && !deep) loadLife().then(again); // (the tiles near are built again with their life once it is in)
+      if (how === "walk" && o.life !== false && !clP && !deep) loadLife();
       const R = o.rings || ringFor(how), sel = K.select(mx, my, R), want = new Set(sel.map(({ z, x, y }) => `${z}/${x}/${y}`));
       // queued tiles no longer selected (the player moved on, a scene switch) are not built: their decoded data goes
       for (let i = queue.length - 1; i >= 0; i--) if (!want.has(queue[i].key)) queue.splice(i, 1);
@@ -375,6 +380,8 @@ export function createStream(world, o) {
         if (!t || dead) return;
         let rough = false; const f = fine && await K.fineHeights(x, y).catch((e) => { if (!refused(e)) { missed = e; rough = true; } return null; });
         if (f) t = K.withFine(t, f, Math.min(f.F, R.fineCells));
+        await SH.load(t); if (dead) return;
+        if (fine && t.shore && !t.hf) { t = K.withFine(t, { F: R.fineCells }); await SH.load(t); } // (from the sea's line the ground went up over a whole cell of 100 m: plates of sand stood out in the water)
         queue.push({ key, t, opts: { trees, houses, fine: fine && !rough /* (built again once its fine heights come) */, near: life ? [mx, my] : null }, d });
       }));
       queue.sort((a, b) => a.d - b.d);
@@ -403,7 +410,7 @@ export function createStream(world, o) {
       const f = fadeAt(v.born, v.died, tn);
       for (const m of v.mats) fadeMaterials(m, f);
       v.g.visible = f > 0;
-      if (v.died != null && tn - v.died > FADE) { root.remove(v.g); v.cells?.forEach((c) => c.behind?.drop()); drop(v.g); v.mats.forEach((m) => m.dispose()); tiles.delete(k); }
+      if (v.died != null && tn - v.died > FADE) { root.remove(v.g); drop(v); v.mats.forEach((m) => m.dispose()); tiles.delete(k); }
     }
     const [sx, sy] = [(mx - frame.x) * M, (frame.y - my) * M];
     sea.position.set(sx, -base - 0.6, -sy);
@@ -418,7 +425,7 @@ export function createStream(world, o) {
       if (!s.obj) continue;
       const f = fadeAt(s.born, s.died, tn);
       fadeMaterials(s.obj.material, f);
-      s.obj.visible = f > 0;
+      s.obj.visible = f > 0; if (s.stand) { fadeBlock(s.stand, 1 - f); if (f >= 1) unstand(s); }
       if (s.died != null && tn - s.died > FADE) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; }
     }
   }
@@ -466,19 +473,20 @@ export function createStream(world, o) {
    * (the layer is pushed under it there), else the finest built tile; null = none yet. */
   function groundAt(X, Y) {
     if (o.flat) return [0, 9];
-    if (half && W) { const [x, y] = F.toL(X, Y); if (Math.abs(x) < half + 560 && Math.abs(y) < half + 560) return [W.ground(x, y), 9]; }
+    if (half && W) { const [x, y] = F.toL(X, Y); if (Math.abs(x) < half + 560 && Math.abs(y) < half + 560) return [(W.groundAll ?? W.ground)(x, y), 9]; } // (not as the player stands: a tile laid while he was under a bridge took the bed for the deck, and its own lay 3.4 m too high)
     let z = 0, fine = false;
     for (const v of tiles.values()) if (v.died == null && v.z > z) { const lx = X - v.ox, ly = v.oy - Y, S2 = v.side * M; if (lx >= 0 && ly >= 0 && lx < S2 && ly < S2) { z = v.z; fine = v.fine; } }
     const h = z ? heightM(X, Y) : null;
     return h == null ? null : [h, z === 9 && !fine ? 8 : z]; // (coarse heights that the finer ones will replace: not yet a ground to build a street on)
   }
+  function unstand(s) { if (s.stand) { dropMesh(s.stand); s.stand = null; } }
   /** Place, refine or drop the landmark sites around (mx, my). */
   function sitesTick(mx, my, tn) {
     const R = SITE_RANGE;
     let n = 0;
     for (const s of S) {
       const d = Math.hypot(s.r.map[0] - mx, s.r.map[1] - my);
-      if (d > R) { if (s.obj && s.died == null && d > R * 1.2) s.died = tn; continue; }
+      if (d > R) { if (!s.obj && d > R * 1.2) unstand(s); if (s.obj && s.died == null && d > R * 1.2) s.died = tn; continue; }
       if (s.died != null) continue; // (fading out: placed again once gone)
       n++;
       if (s.obj && s.z >= 9) continue; // (on the finest ground there is)
@@ -495,9 +503,12 @@ export function createStream(world, o) {
         continue;
       }
       const obj = s.asset ? modelMesh(s.asset, { transparent: true, opacity: 0 }) : shapeMesh([s.r], rel, undefined, { transparent: true, opacity: 0 });
-      if (!obj) continue; // (the model's pack is still loading)
+      if (!obj) { // the model's pack is still loading: a plain block at its place meanwhile, on the finest ground so far
+        const row = s.asset && !(s.stand?.z >= z) && standIn(s.r, s.info); if (row) { unstand(s); s.stand = shapeMesh([row], rel, undefined, { alphaHash: true }); if (s.stand) { s.stand.z = z; s.stand.position.set(X, g, -Y); s.stand.name = `${s.r.id} block`; root.add(s.stand); } }
+        continue;
+      }
       obj.position.set(X, g, -Y); obj.name = s.r.id;
-      root.add(obj);
+      root.add(track(obj));
       Object.assign(s, { obj, z, born: tn, died: null });
     }
     stats.sites = n;
@@ -505,7 +516,7 @@ export function createStream(world, o) {
   /** Ground height (m, less base) at scene metres (x east, y north) from the finest built tile there; null = none. */
   function heightAt(x, y) { const h = heightRaw(x, y); return h == null || !cover?.dz ? h : h + cover.dz(x, y); } // (real3: + the terraces' steps near the player, cover.js)
   /** The tiles' ground alone (no terrace steps). */
-  function heightRaw(x, y) { if (o.flat) return 0; const f = F; return heightM(f.a * x + f.b * y + f.tx, f.c * x + f.d * y + f.ty); } // (F.toM inlined: cover.js asks it per plant)
+  function heightRaw(x, y) { if (o.flat) return 0; const f = F, X = f.a * x + f.b * y + f.tx, Y = f.c * x + f.d * y + f.ty, h = heightM(X, Y); return h == null ? h : Math.min(h, cutAt(X, Y)); } // (F.toM inlined: cover.js asks it per plant)
   /** real3: the ground paint of map point (mx, my): {W (ground.js classWeights of its region), water (class ids), color(c) → [r, g, b]}; null before ground.json. */
   /** The classes' colours at a map point: in the role-play the region's own this month (ground.js landPalette), on the 2.5D map (cover: false) the 2D map's. */
   const pals = new Map();
@@ -544,6 +555,18 @@ export function createStream(world, o) {
     }
     return best;
   }
+  /** Street square x, y (z12): → (u, v: m from its middle, east and north) → is it the sea, by the country's own shore line and as its ground draws it (what stands 0.8 m out of it is a rock or a bluff's foot); null: none near, or a river's (any: that counts too). null: no sea there. */
+  async function shoreOfSquare(x, y, side) {
+    const t = await K.getTile(9, x >> 3, y >> 3).catch(() => null); if (!t?.cls) return null; await SH.load(t); if (!t.shore) return null;
+    const [h, G] = K.hgrid(t), P = G + 1;
+    return (u, v, any = false) => { const fx = ((x & 7) + 0.5 + u / side) / 8, fy = ((y & 7) + 0.5 - v / side) / 8, s = SH.shoreAt(t.shore, fx, fy); if (s.river) return any || null; if (s.d > 64) return null; if (s.d > 0) return false;
+      if (s.d > -SH.CLIFF) return true; const i = Math.min(G - 1, Math.max(0, Math.floor(fx * G))), j = Math.min(G - 1, Math.max(0, Math.floor(fy * G))), a = fx * G - i, b = fy * G - j, k = j * P + i; return ((h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + P] * (1 - a) + h[k + P + 1] * a) * b) < 8; };
+  }
+  /** The shore of the sea at map units mx, my (shore.js shoreAt: d m from its line, < 0 in the sea; sand; up m over the sea, if asked), from the near tile there; null: none within 127 m, or not known. */
+  function seaAt(mx, my, up = false) {
+    for (const v of tiles.values()) if (v.died == null && v.shore && mx >= v.x0 && mx < v.x0 + v.side && my >= v.y0 && my < v.y0 + v.side) { const s = SH.shoreAt(v.shore, (mx - v.x0) / v.side, (my - v.y0) / v.side); if (up) s.up = (heightM((mx - frame.x) * M, (frame.y - my) * M) ?? -base) + base; return s.river ? null : s; }
+    return null;
+  }
   /** A new frame (the scene changed): every tile moves by the difference; nothing is rebuilt. */
   function setFrame(f, b2 = base, h2 = half, C2 = null) {
     epoch++;
@@ -556,16 +579,16 @@ export function createStream(world, o) {
     }
     frame = f; base = b2; half = h2; built = builtTo(C2); F = frameOf(C2 || { map: f }); ends = edgeEnds(C2); placeRoot();
     for (const v of tiles.values()) { [v.ox, v.oy] = offset(v.x0, v.y0); v.g.position.set(v.ox, -base, -v.oy); }
-    for (const s of S) if (s.obj) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; } // (placed again on the new ground)
+    for (const s of S) unstand(s); for (const s of S) if (s.obj) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; } // (placed again on the new ground)
     last = null;
   }
-  const drop = (g) => letGo(g, st.keep);
+  const drop = (v) => { v.cells?.forEach((c) => c.behind?.drop()); letGo(v.g, st.keep); }; // (behind.js holds a cell, and through it this world, until it is told)
   function dispose() {
     dead = true; epoch++; queue.length = 0; cInflightKeys.clear();
     cPending.clear();
     if (cWorker) { cWorker.terminate?.(); cWorker = null; }
-    for (const v of tiles.values()) drop(v.g);
-    for (const s of S) if (s.obj) dropMesh(s.obj);
+    for (const v of tiles.values()) drop(v);
+    for (const s of S) { unstand(s); if (s.obj) dropMesh(s.obj); }
     S = [];
     detail?.dispose(); cover?.dispose();
     root.traverse((n) => {
@@ -580,7 +603,7 @@ export function createStream(world, o) {
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
   function attach(w) { if (!w) detail?.clearStreetTex?.(); W = w; airW = null; w?.scene.add(root); // (airW: air()'s last world, let go with it)
-    if (cover) { cover.root.removeFromParent(); w?.scene.add(cover.root); cover.reset(); } farHooks(); } // (null: let the released scene go, mode.release; the cover leaves it too, or the old world's dispose frees its instance buffers while the cover keeps them)
+    if (cover) { cover.root.removeFromParent(); w?.scene.add(cover.root); cover.reset(w); } farHooks(); } // (null: let the released scene go, mode.release; the cover leaves it too, or the old world's dispose frees its instance buffers while the cover keeps them)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
   const setStage = (st) => { stageNow = st; groundStage(st); cover?.setStage(st); };
@@ -589,6 +612,6 @@ export function createStream(world, o) {
   const inPark = (x, y) => { const h = W?.park?.(x, y) ?? -Infinity; return h > -Infinity && (W.space?.clear?.(x, y) ?? 9) > 1 && !W.block.hit(x, y, 0.8) && !W.space?.occ?.hit(x, y, 0.4) ? h : null; };
   /** Do the ground and, where there are any, the streets and houses within r map units of map point (x, y) stand? */
   const stands = (x, y, r) => [...tiles.values()].some((e) => e.z === 9 && e.died == null && x >= e.x0 && x < e.x0 + e.side && y >= e.y0 && y < e.y0 + e.side) && (!detail || detail.whole(x - r, y - r, x + r, y + r));
-  const api = { ashore, clsAt, stands, inPark, setStage, update, heightAt, heightRaw, groundPaint: groundAt2, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; }, get built() { return built; }, regionAt, get cover() { return cover; } };
+  const api = { ashore, clsAt, stands, inPark, setStage, update, heightAt, heightRaw, groundPaint: groundAt2, occupiedAt, classAt, seaAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; }, get built() { return built; }, regionAt, get cover() { return cover; } };
   return api;
 }

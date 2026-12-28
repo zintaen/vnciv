@@ -386,7 +386,7 @@ export function createEscStack() {
  *   dockWidth(side) → px    its current width (0 when hidden)
  *   addTopButton({id, icon, label, onClick, title, menu, section, opens}) → HTMLButtonElement (opens: the feature id
  *     it opens, as data-opens; each feature has one visible opener, tools/regress.py "one opener")
- *     The top bar has four buttons (phase J): the slots #btn-game, #btn-journeys, #btn-data (SLOTS below) and the ⋯
+ *     The top bar has three buttons: the slots #btn-journeys, #btn-data (SLOTS below) and the ⋯
  *     menu. An id that names a slot claims it: the slot keeps its own icon and label, takes `onClick` and `title`, and
  *     a click made before the claim is replayed now (`menu` / `section` are ignored). Any other id becomes an item of
  *     the ⋯ menu (role=menuitem) at the end of its `section`: "share", "data", "map" (the default) or "app"
@@ -445,7 +445,7 @@ export function createUi(app, { toast, onLayout, onSlotWait = null }) {
     layout();
   }
 
-  // The three primary slots (index.html .tb-primary): their icon and label here, their handler from the extension that
+  // The primary slots (index.html .tb-primary): their icon and label here, their handler from the extension that
   // claims them; a click before that is held (aria-busy) and replayed by the claim.
   const slots = new Map();
   for (const [id, [ic, label]] of Object.entries(SLOTS)) {
@@ -602,7 +602,7 @@ function wireTopMenu() {
 }
 
 // The top bar's primary slots (phase J, docs/DATA_CONTRACTS.md "Top bar"): id → [emoji, English label].
-export const SLOTS = { "btn-game": ["🎮", "Role-play"], "btn-journeys": ["🎬", "Journeys"], "btn-data": ["📊", "Data"] };
+export const SLOTS = { "btn-journeys": ["🎬", "Journeys"], "btn-data": ["📊", "Data"] };
 // The ⋯ menu's sections, in order (id → English label), and where an item without a `section` goes.
 const MENU_SECTIONS = [["share", "Share"], ["data", "Data"], ["map", "On the map"], ["app", "Other"]];
 const MENU_DEFAULT = { "btn-video": "share", "btn-coffee": "app" };

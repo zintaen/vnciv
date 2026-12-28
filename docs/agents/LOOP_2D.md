@@ -1,4 +1,6 @@
-# Role: continuous 2D audit loop (`loop2d`)
+# `FIX`: the 2D loop
+
+When it starts: [FIX.md](FIX.md).
 
 Goal (owner): the entities living on the 2D/2.5D map are consistent and plausible. Randomness follows basic physics
 and maths. The system stays easy to extend, and no entity is designed twice. The loop runs continuously and
@@ -45,4 +47,4 @@ Kinematics ratchets in core/rules/kinematics.test.mjs: hard stops < 1.0 and jump
 Sim: overlap, wrongWay and redRun stay 0 in `validate_world`; stuck within noise of main.
 
 ## Historical notes & resolved items
-Items 1–8 from the 2026-12-01 backlog (scroll size law, anchorDrift / setChurn, density by data, waterways styling & 8% gate, active crowds in `core/life`, Sông Hậu veil, L3 road clip, 2.5D atlas `ext/atlas25d`, `motion2d` clock pinning, and `known_failures.txt` cleared to 0) have been landed on `main`; see [BACKLOG.md](BACKLOG.md) `"loop2d"` for the few remaining low/medium map observations and [DECISIONS.md](../DECISIONS.md) (paused unless explicitly started by owner).
+Items 1–8 from the 2026-12-01 backlog (scroll size law, anchorDrift / setChurn, density by data, waterways styling & 8% gate, active crowds in `core/life`, Sông Hậu veil, L3 road clip, 2.5D atlas `ext/atlas25d`, `motion2d` clock pinning, and `known_failures.txt` cleared to 0) have been landed on `main`; see [BACKLOG.md](BACKLOG.md) `"loop2d"` for the few remaining low/medium map observations and [DECISIONS.md](../DECISIONS.md).

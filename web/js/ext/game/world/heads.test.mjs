@@ -74,8 +74,8 @@ console.log("heads.test: seen zebras ok");
   const core = decodeRoads(D, DRIVEN), q = buildGraph([], { core }), F = freeSpots(q, []);
   assert.equal(F.length, 1); assert.ok(F[0].free && !F[0].stops.length && Math.hypot(F[0].x, F[0].y) > 5);
   assert.equal(freeSpots(q, [{ x: 30, y: 0 }]).length, 0, "a painted one is near: there");
-  const z = { x: -12, y: 0, ux: 1, uy: 0, w: 6, stops: [1], e: 0, s: 88 };
-  assert.deepEqual(linesBy(q, core, [z]), { 0: [153, 0] }); assert.deepEqual(linesBy(q, core, [{ ...z, stops: [-1] }]), {}, "the other way leads to no junction");
+  const z = { x: -12, y: 0, ux: 1, uy: 0, w: 6, cls: 3, stops: [1], e: 0, s: 88 };
+  assert.deepEqual(linesBy(q, core, [z]), { 0: [158, 0] }); assert.deepEqual(linesBy(q, core, [{ ...z, stops: [-1] }]), {}, "the other way leads to no junction");
 }
 { // an arrow that leads only to the left: nobody goes straight on from that lane; not where no street goes left
   const w = [1, 1, 1, 0, 3, 0, 40, 0, 0, 0, 0, -1, -1, -1], D = (y) => ({ strings: [], nodes: [0, 0, -100, 0, 100, 0, 0, y], ways: [w, [2, 3, 0, 0, 1, 1, 30, 0, 0, 0, 0, -1, -1, -1]], edges: [[1, 0, 0], [0, 2, 0], [0, 3, 1]], ctrl: [], restrictions: [], plates: [], signs: [] });

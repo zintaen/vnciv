@@ -138,7 +138,7 @@ globalThis.fetch = async (u) => {
     crowd: [],
     pl: [0, 0],
     pool: () => ({ m: {}, ok: () => false, reset() {}, put() {}, done() {} }),
-    carNear: () => false,
+    carNear: () => false, plannedNear: () => false,
     surface: () => 0,
     zebraW: 3,
     lifeN: 1,
@@ -156,6 +156,12 @@ globalThis.fetch = async (u) => {
   inst.relife(500, 400);
   const w3 = w.walkers(10.0);
   assert.ok(w3.some((p, i) => Math.hypot(p.x - snap2[i][0], p.y - snap2[i][1]) > 50), "walkPos cache must invalidate on relife() at same t");
+  // planned anew 100 m on: who is within KEEP m stays the very one, the others give place
+  inst.relife(0, 0); w.walkers(11); const b4 = w.crowd.map((o, i) => [o, w.walkers(11)[i]]); w.lifeN = 3; inst.relife(60, 0);
+  const near = b4.map(([, p], i) => [i, Math.hypot(p.x - 60, p.y)]), stay = near.filter(([, d]) => d < 150); assert.ok(stay.length && stay.every(([i]) => w.crowd[i] === b4[i][0]), "who is near him is not exchanged");
+  { const { setDown, REPLAN } = await import("./logic.js"), { LEVELS } = await import("./hero/fly.js"), step = 0.1 * Math.max(...LEVELS.flat()); assert.ok(step === 8 && !setDown(REPLAN + step, step), "a hitch in the fastest flight is no set-down"); assert.ok(setDown(120, 120) && setDown(400, 8), "120 m at once is one; so is a way no plan covered"); }
+  // set down there from afar (a saved place, a journey): all are new, near him too (what was planned for the other place left the street round him empty: 1 person within 50 m, 10 before)
+  const old = new Set(w.crowd); w.lifeN = 4; w.lifeNew = true; inst.relife(120, 0); assert.ok(w.crowd.every((o) => !old.has(o)), "all are planned anew where he is set down"); assert.ok(w.walkers(12).some((p) => Math.hypot(p.x - 120, p.y) < 150), "some near him");
 }
 
 // 4. cover.js rapid back-and-forth jumps drain dirty cleanly with bounded chunks

@@ -5,7 +5,7 @@ import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs
 import { fileURLToPath } from "node:url";
 import * as CT from "../cities.js";
 import { planMesh, ribbons, topOf } from "../geom.js";
-import { apron, bareEdges, edgesOf } from "./apron.js";
+import { apron, bareEdges, edgesOf, goesOn, underfoot } from "./apron.js";
 import { heightAt, terrainOf } from "../logic.js";
 import { BRIDGE_SIDEWALK, detectOsmBridges } from "./bridges.js";
 import { fitStreets, streetHeights } from "./heights.js";
@@ -15,6 +15,22 @@ import { decodeRoads } from "../../../core/roads.js";
 import { addRamps } from "../../../core/kerbs.js";
 import * as SP from "../../../core/streetplan.js";
 import { byMetre, planLift, readPlan, ringsOf, streetAt, streetPlan } from "../../../core/streetplan.js";
+{ // (a walkers' lane has its whole outline as an edge, but for what lies in a junction's square; and a drop over 0.6 m is a slope, not a wall)
+  const len = (skip) => bareEdges([[5, 0, 5, 100, 5]], () => 1, () => 0.14, () => () => 0, skip).reduce((s, e) => s + Math.hypot(e[3] - e[0], e[4] - e[1]), 0), all = len(() => false);
+  assert.ok(all > 200, `a lane's outline: ${all}`); assert.ok(Math.abs(all - len((x) => x > 48 && x < 64) - 32) < 0.01); assert.equal(len(() => true), 0);
+  const slope = (drop, shore = 99) => { const it = apron([[100, 0, drop, 0, 0, drop]], () => 0, () => null, (x, y) => Math.abs(y) > shore); let r = it.next(); while (!r.done) r = it.next(); return r.value.index.length; };
+  assert.ok(slope(1, 5) > 0, "a slope down to the water's edge"); assert.equal(slope(1, 0.4), 0, "a quay right at the water stands");
+  assert.ok(slope(0.3, 3) > 0, "a small drop beside water too");
+  { const it = apron([[100, 0, 0.3, 0, 0, 0.3]], () => 0, () => null); let r = it.next(); while (!r.done) r = it.next(); const at = topOf(underfoot(r.value), 4); assert.ok(Math.abs(at(50.3, -0.05) - 0.3) < 1e-6 && Math.abs(at(50.3, 2) - 0.135) < 1e-3 && at(50.3, -0.2) < 0, "a foot finds the slope a little under the street"); }
+  { // (water beside half of the edge: slope there, wall here, and between them the slope's side closed from its top to the ground)
+    const it = apron([[24, 0, 1, 0, 0, 1]], () => 0, () => null, (x, y) => x < 11 && Math.abs(y) > 0.4); let r = it.next(); while (!r.done) r = it.next(); const { position: p, index: I } = r.value; let up = 0;
+    for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => I[t + k] * 3), area = (p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[c] - p[a]) * (p[b + 2] - p[a + 2]); if (Math.abs(area) < 1e-6 && Math.max(p[a + 1], p[b + 1], p[c + 1]) > 0.99 && Math.min(p[a + 1], p[b + 1], p[c + 1]) < 0 && new Set([p[a + 2], p[b + 2], p[c + 2]]).size > 1) up++; }
+    assert.equal(up, 2, "the slope's side is closed");
+  }
+  { const rows = [[5, 0, 5, 100, 5]], all = bareEdges(rows, () => 1, () => 0.14, () => () => 0, () => false), on = goesOn(rows, () => 1, (x) => x > 99.9), gone = all.filter(on), l = (e) => Math.hypot(e[3] - e[0], e[4] - e[1]);
+    assert.ok(gone.length && gone.every((e) => e[0] > 99.9 && e[3] > 99.9) && Math.abs(gone.reduce((s, e) => s + l(e), 0) - 2) < 0.01, "only the front at the square's edge, where the street goes on, is no edge"); }
+  for (const drop of [0.3, 1, 1.9]) assert.ok(slope(drop) > 0, `a drop of ${drop} m has no slope`);
+}
 
 let slice = 0; const run = (g) => { for (;;) { const t = performance.now(), q = g.next(); slice = Math.max(slice, performance.now() - t); if (q.done) return q.value; } };
 const WEB = fileURLToPath(new URL("../../../../", import.meta.url)), gm = JSON.parse(readFileSync(`${WEB}data/game/manifest.json`)), built = existsSync(WEB + gm.archive.dev_url), ONLY = process.env.ONLY?.split(",") || (process.env.ALL ? null : ["kon-tum"]);

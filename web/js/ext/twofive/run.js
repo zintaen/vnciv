@@ -16,7 +16,7 @@ import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.j
 import { azimuthAt, unitsPerM, localOf, OBLIQUE } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf, figScale, syncPersonScales } from "./models.js";
-import { setModelDraw, setAside, setOut, setFit, CARRIER } from "./hook.js";
+import { goesDown, setModelDraw, setAside, setOut, setFit, CARRIER } from "./hook.js";
 import { archetypesOf, buildingHeight, loadDomain } from "../../core/entities.js";
 import { symbolPxPerM, worldLaw, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M, TRUE_MIN_PX, buildingPx } from "../../core/scale.js";
 
@@ -416,15 +416,28 @@ export function start(app) {
   const OVER = Math.log(1.8), OVER_MS = 1200, EDGE_M = 250;
   let street = null, opening = false, over = 0, overT = 0, turnT = -1e9, turnAtEnd = false;
   const cam0 = app.cam;
-  // ?seamless=1 (off by default until it is complete, docs/DECISIONS.md): one step past the last level instead (./step.js)
-  const step = new URLSearchParams(location.search).get("seamless") === "1" && !touchOnly() ? createStep() : null;
+  // on a computer (hook.js goesDown): one step past the last level instead (./step.js), and the A1 view is not opened
+  const step = goesDown() ? createStep() : null;
   const FAR = 600; // map units: 120 km
   // the nearest scene lends its session, wherever in the country the place is (game/farcity.js lays the city view round it)
   const inFar = () => { let id, min = FAR; for (const sc of S?.scenes.values() ?? []) { const d = Math.hypot((sc.box[0] + sc.box[2]) / 2 - cam0.x, (sc.box[1] + sc.box[3]) / 2 - cam0.y); if (d < min) { min = d; id = sc.id; } } return id; };
-  const seam = step && !why ? import("./seam.js").then((m) => m.createSeam(app, { layer: () => L, hold: (on) => hold("seam", on), release, toward: () => inFar() ? [0, inFar()] : [...(S?.scenes.values() ?? [])].map((sc) => [Math.max(sc.box[0] - cam0.x, cam0.x - sc.box[2], sc.box[1] - cam0.y, cam0.y - sc.box[3]) * cam0.scale, sc.id]).sort((a, b) => a[0] - b[0])[0], at() {
+  // far from every town's square an empty scene lends it (game/cities.js openRow): a town 50 km away was built first for nobody, 15 s
+  const OFF = 30; let openAt = null; // (map units past a square's edge: 6 km)
+  const bare = (x, y) => [-1, 0, 1].every((i) => [-1, 0, 1].every((j) => B.squareState(Math.floor(x / 4) + i, Math.floor(y / 4) + j) === 0));
+  const lender = () => {
+    if ([...(S?.scenes.values() ?? [])].some(({ box: b }) => Math.max(b[0] - cam0.x, cam0.x - b[2], b[1] - cam0.y, cam0.y - b[3]) < OFF)) return inFar();
+    if (openAt && Math.hypot(openAt.x - cam0.x, openAt.y - cam0.y) < 60) return openAt.id;
+    if (openId === false) return S?.scenes.size ? inFar() || null : undefined; // (it did not load: the nearest town after all, nobody waits for ever)
+    if (!openId || !S?.scenes.size) return undefined;
+    if (!inFar() && bare(cam0.x, cam0.y)) return null; // (the open sea, abroad: nothing to go down to, and the zoom says so; a far island with houses is somewhere)
+    openAt = { x: cam0.x, y: cam0.y, id: openId(cam0.x, cam0.y, bare) }; return openAt.id;
+  };
+  let openId = null, B = null; if (step) Promise.all([import("../game/cities.js"), import("../../core/build_level.js").then((m) => (B = m).loadLevels())]).then(([m]) => { openId = m.openId; }).catch((e) => { openId = false; console.warn("seamless zoom: no open country", e); });
+  const seam = step ? import("./seam.js").then((m) => m.createSeam(app, { layer: () => L, weak: (now) => { if (now) ensure(); return why; }, // (now: someone waits for it: load the layer, no model has to be drawn first)
+     hold: (on) => hold("seam", on), release, toward: () => lender() ? [0, lender()] : [...(S?.scenes.values() ?? [])].map((sc) => [Math.max(sc.box[0] - cam0.x, cam0.x - sc.box[2], sc.box[1] - cam0.y, cam0.y - sc.box[3]) * cam0.scale, sc.id]).sort((a, b) => a[0] - b[0])[0], at() {
     const { x: mx, y: my } = cam0, sc = [...(S?.scenes.values() ?? [])].find(({ box: b }) => mx > b[0] && mx < b[2] && my > b[1] && my < b[3]);
     if (!S?.scenes.size) return undefined; // (the list of cities is on its way)
-    if (!sc) return inFar() ? { id: inFar() } : null;
+    if (!sc) { const id = lender(); return id ? { id } : id; }
     if (sc.state !== 2 || !sc.art) return undefined;
     const [x, y] = localOf(sc.art.aff, mx, my), half = sc.doc?.half_m ?? 1500;
     return Math.max(Math.abs(x), Math.abs(y)) > half - EDGE_M && !inFar() ? null : { id: sc.id, x, y };

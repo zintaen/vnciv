@@ -26,7 +26,7 @@ _LIVING_CHECK = r"""(async () => {
 
   // 1. Hubs placed in scene: the clinic, the police post and the phở shop from the kit pack "service", the rest from parts
   await d.hubs3d.ready;
-  const hubAssets = ['svc_clinic', 'svc_police', 'svc_pho', 'svc_repair', 'svc_tailor', 'svc_cyclo'].filter((k) => d.hubs3d.root.getObjectByName(k)?.children[0]?.children.length).length;
+  const hubAssets = ['svc_clinic', 'svc_police', 'svc_pho', 'svc_repair', 'svc_tailor', 'svc_cyclo'].filter((k) => d.hubs3d.root.getObjectByName(k)?.children.some((o) => o.isLOD && o.children.length)).length;
   let hubMeshes = 0;
   d.hubs3d.root.traverse((o) => { if (o.isMesh) hubMeshes++; });
   const hubsInScene = W.scene.children.includes(d.hubs3d.root);
@@ -89,16 +89,17 @@ _LIVING_CHECK = r"""(async () => {
   for (let i = 0; i < 8; i++) G.update(1 / 30, (ts += 1 / 30));
   const shakeSettled = G.shakeMag === 0 && G.hitStopMs === 0;
 
-  d.vitals.state = 'knockdown';
-  for (let i = 0; i < 6; i++) G.update(1 / 30, (ts += 1 / 30));
-  G.me.updateMatrixWorld(true);
-  const kdHipY = G.me.getObjectByName('hips').position.y;
-  d.vitals.state = 'getup';
-  d.vitals.stateMs = 800;
-  G.update(1 / 30, (ts += 1 / 30));
-  G.me.updateMatrixWorld(true);
-  const guHipY = G.me.getObjectByName('hips').position.y;
-  const getupSmooth = kdHipY < 0.55 && guHipY >= kdHipY - 1e-4;
+  // (he falls, lies and gets up in the game's own time; the state set by hand with no time left skipped the fall)
+  Object.assign(d.vitals, { state: 'knockdown', stateMs: 600 });
+  const rise = { down: 9, jump: 0, end: 9, steps: 0 };
+  for (; rise.steps < 260 && d.vitals.state !== 'ok'; rise.steps++) {
+    G.update(1 / 30, (ts += 1 / 30));
+    const y = G.me.getObjectByName('hips').position.y;
+    if (d.vitals.state === 'getup') rise.jump = Math.max(rise.jump, Math.abs(y - rise.end));
+    rise.down = Math.min(rise.down, y); rise.end = y;
+  }
+  const getupSmooth = d.vitals.state === 'ok' && rise.down < 0.35 && rise.jump < 0.06 && rise.end > 0.7;
+  Object.assign(d.vitals, { rise: null, dustMs: 0 });
   d.vitals.state = 'ok';
   d.vitals.stateMs = 0;
 
@@ -164,7 +165,7 @@ _LIVING_CHECK = r"""(async () => {
     gotOn, footDownStopped, footDownMoving,
     footDelta: (footRelStopped != null && footRelMoving != null) ? Math.round((footRelMoving - footRelStopped) * 1000) / 1000 : null,
     occupiedKept,
-    shakeStarted, shakeSettled, getupSmooth,
+    shakeStarted, shakeSettled, getupSmooth, rise,
     copsOk, civIntact,
     hasLiveTrafficHook, defaultTierReal, darkDisplaySelect, phoMeshes, phoHealOk,
     idleOffset: Math.round(idleOffset * 1000) / 1000, idleUpright,
@@ -230,7 +231,26 @@ _ENTER_ALL = r"""(async () => {
   return out;
 })()"""
 
+_LIFT = r"""(async () => {
+  const G = __game, L = G.live, W = G.world; let ts = performance.now() / 1000; dispatchEvent(new Event('blur')); G.applyClock = async () => {};
+  const run = async (n, stop = () => false) => { for (let i = 0; i < n && !stop(); i++) { G.update(1 / 30, (ts += 1 / 30)); if (i % 5 === 0) G.render(); await new Promise((ok) => setTimeout(ok, 10)); } return stop(); };
+  let at = null; for (let r = 0; r < 60 && !at; r += 1.5) for (let a = 0; a < 6.28 && !at; a += 0.5) { const x = G.px + r * Math.cos(a), y = G.py + r * Math.sin(a), z = W.surface(x, y); let ok = true; for (let i = -5; i <= 5 && ok; i++) for (let j = -5; j <= 5 && ok; j++) ok = !W.solid(x + i * 0.6, y + j * 0.6, 0.35) && Math.abs(W.surface(x + i * 0.6, y + j * 0.6) - z) < 0.12; if (ok) at = [x, y]; }
+  if (!at) return { err: 'no room' }; const [x, y] = at, p = { id: 'lies', kind: 'scooter', x, y, h: 0.4, rideable: true, fall: -1.4, asRidden: true /* (the player's: time does not right it for them) */ }; L.parked.push(p); G.px = x - Math.sin(0.4) * 2 ; G.py = y + Math.cos(0.4) * 2; G.vel[0] = G.vel[1] = 0; G.yaw = G.ph = G.face = Math.atan2(x - G.px, y - G.py); await run(90);
+  if (!L.parked.includes(p)) { L.parked.push(p); await run(30); } // (a slow machine: the street's parked vehicles were laid out anew meanwhile, when its roads came in, without this one)
+  const key = (t) => dispatchEvent(new KeyboardEvent(t, { key: 'e', code: 'KeyE', bubbles: true })), out = { phases: [], lay: p.fall }; key('keydown'); key('keyup');
+  await run(600, () => { const h = G.livingData.mountSeq?.hand; if (h) out.kick = !!h.kick; if (h && out.phases.at(-1) !== h.phase) out.phases.push(h.phase); return !!L.car; });
+  await run(5); out.on = L.car?.item?.id ?? L.car?.st?.kind ?? null; out.fall = p.fall; out.hat = G.me.userData.char.hat; return out;
+})()"""
+
 CHECKS = [
+    dict(
+        name="living3d: a scooter lying on its side is lifted and ridden: down to it, up, on its stand, on, off, with a helmet",
+        url="#game=hcm",
+        ready="!!window.__app",
+        init=_INIT,
+        steps=_LOAD + [("save", "r", _LIFT)] + _END,
+        expect="S.r && !S.r.err && ['reach', 'lift', ...(S.r.kick ? ['hold'] : []), 'board', 'off'].every((k) => S.r.phases.includes(k)) && S.r.on && S.r.hat === 'hat_helmet' || (console.log(JSON.stringify(S.r)), false)",
+    ),
     dict(
         name="living3d: hubs3d, melee combo, motorbike footDown IK, an occupied vehicle is never offered, and one called traffic police motorbike",
         url="#game=hcm",

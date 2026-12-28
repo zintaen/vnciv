@@ -8,40 +8,48 @@
 // country layer's house boxes, trees and road strips step aside there (mask.js). Tiles live in the country layer's
 // frame (map metres from the scene's map point) under its root, which turns them into the scene's frame (logic.js
 // frameOf); the player's coordinates (hit, nearRoad, agents) are scene metres. Ranges are map units (×200 m).
-import {
+import { NoBlending,
   AdditiveBlending, CanvasTexture, MeshBasicMaterial, SRGBColorSpace, ClampToEdgeWrapping, PlaneGeometry,
   Box3, BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Color, DoubleSide, BoxGeometry, ConeGeometry,
   InstancedBufferAttribute, LineSegments, Matrix4, Quaternion, Vector3,
 } from "../../../vendor/three/three.module.js";
 import { behind } from "../world/behind.js";
+import { deckMat, decksGeo, decksOf } from "../world/decks.js";
+import { farCrown } from "../world/meshes.js";
 import { geo, NIGHT, freeGeoScratch, ROAD, WALK, KERB, KERB_TOP, WATER, cachedFacade, holed, farWindows, seeThrough, merge, M, tmpM, tmpQ, tmpS, tmpP, UP, wireMat } from "../world/materials.js";
 import { mirror } from "../look/sky.js";
-import { topOf, roofLevel, buildings as geomBuildings, ribbons, planMesh, markings, zebraBands, polygons, MAT, roadIndex } from "../geom.js";
+import { guidePosts } from "../world/guide_posts.js";
+import { topOf, roofLevel, buildings as geomBuildings, giveWays, markPaint, ribbons, ribbonSteps, planMesh, cutBanks, cutFloor, fillBanks, markings, zebraBands, polygons, canopies, offsetRow, MAT, roadIndex } from "../geom.js";
 import { heightOf, pathOf, along, lookTags, blocker } from "../logic.js";
 import { corners, redLamps, TALL } from "../world/redlamps.js";
 import * as D from "./tiles.js";
 import { hideCovered, DET, MAXR, setMaskFrame, outsideSquare } from "./mask.js";
-import { KINDS, YARD_M, cellWet, kindAt, paintGround, parkTrees } from "./groundpaint.js";
+import { cutTiles, dropCut, putCut } from "./tilecut.js";
+import { bankFace } from "./bankface.js";
+import { FLOAT_M, KINDS, LONE_M, OPEN_M, afloat, apart as housesApart, cellWet, kindAt, openWater, paintSquare, parkTrees, bare, yardOf } from "./groundpaint.js";
 import { dress, farShapes, kitPatch, relevel, spread, unspread, dropPainted, rmBind, varyCopies, instanceAt, putInstance, RMU, LODU, BATCHU } from "../assets.js";
 import { track } from "../look/shade.js";
 import { SURF, surfaced } from "../lmdraw.js";
-import { hangers, occupancy, POST_R, SIG_R } from "../world/place.js";
+import { hangers, occupancy, offDecks, onDeck, POST_R, SIG_R } from "../world/place.js";
 import { headState, linesBy, onlyBy, zebraHead } from "../world/heads.js";
 import { signSpots } from "../world/spots.js";
 import { signDoc } from "../../../core/signs.js";
 import { bindLaw, lawRows, settleSigns, soundRows } from "../../../core/law.js";
 import { offJunctions } from "../world/mouths.js";
 import { addRamps } from "../../../core/kerbs.js";
-import { apron, apronGeo, apronIn, bareEdges, edgesOf, REACH, strip } from "../world/apron.js";
+import { apron, apronGeo, apronIn, bareEdges, edgesOf, goesOn, REACH, strip, underfoot } from "../world/apron.js";
 import { bars, medians } from "../world/medians.js";
+import { duck, middles } from "../world/middles.js";
 import { tileIron } from "../world/road_surface.js";
 import { ensureMapillaryForTile, junctionsOf, loadMapillarySigns, mapillaryTileSpots } from "../world/mapillary.js";
+import { fenceGrid, HALF } from "./fences.js";
 import { thingClass, thingRadius } from "../../../core/rules/contact.js";
 import { detailWorker } from "./spawn.js";
 import { buildBuildings, gridHeight } from "./worker.js";
 import { decodeRoads, DRIVEN } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
-import { inRing, polyGrid, riverGrid, segGrid, wetOf, sunkSides, surfaceOf, levelRoads, rowEdges, KERB_M, PAVE, PAVE_FLAT, SIDEWALK, sideOf } from "../../../core/space.js";
+import { decks as deckTops, isLevel, LEVEL_UP, profileSteps, pinned } from "../../../core/profile.js";
+import { inRing, ringArea, polyGrid, riverGrid, segGrid, wetOf, sunkSides, surfaceOf, levelRoads, cutOf, rowEdges, tileRowEdges, KERB_M, PAVE, PAVE_FLAT, SIDEWALK, sideOf } from "../../../core/space.js";
 import { aside, byMetre, drawnClear, planLift, postClear, streetAt, streetPlan, streetTop } from "../../../core/streetplan.js";
 import { createSharedSim } from "../../../core/simclient.js";
 import { free, hashStr, reflectance as hex3 } from "../../../core/util.js";
@@ -51,7 +59,7 @@ import { trunkRadius } from "../world/tree_numbers.js";
 import { ownShape, treeForm } from "../world/treeform.js";
 import { createStreets, mouths } from "../measured/stream.js";
 import { levelled } from "../measured/frame.js";
-import { detectOsmBridges, bridgeStructures, BRIDGE_SIDEWALK, railWall } from "../world/bridges.js";
+import { deckRim, detectOsmBridges, bridgeStructures, BRIDGE_SIDEWALK, railWall } from "../world/bridges.js";
 
 /** Draw / simulate ranges (map units): tiles within `r` are drawn (dropped past 1.3 × r), sims within `sim`. */
 export const RANGE = { r: 6, sim: 2.5 };
@@ -62,6 +70,7 @@ export const FADE = 0.7, SLICE_MS = 8, STEP_MS = 2; // (s; ms of main-thread wor
 /** … and how long a slot may be that came only after `waited` ms: a tenth of that. A slow machine has a slot at every 600 ms and did one step of a street tile's hundreds in it: two minutes on, not one tile stood. */
 export const sliceOf = (waited, near = false) => Math.max(SLICE_MS, Math.min(60, waited / (near ? 3 : 10))); // (near: a third, for the square the player stands on)
 function gone() { free(this.array); this.array = null; } // (an array once uploaded: core/util.js free)
+const AFAR = { geo: null }; // (shared: a wood's tree from afar)
 const POOL = { geo: null, mat: null, head: null, lit: null }; // (shared: the tiles' lamp light, a disc on the ground and the lit head)
 /** The small lamps of a town's streets where no lamp post found room (on the walls and the power poles there): one every 34 m, over the
  *  street's edge, none within 25 m of a post → [[x, y]…]. Illustrative: no source has them. */
@@ -94,15 +103,34 @@ const SMALL_R = 1.2; // map units (240 m): benches, bins, hydrants, signs, shop 
 const ROWS_PER_SLICE = 100; // buildings in the first geom.js call (a step; then ~STEP_MS of rows)
 
 /** Is (x, y) of a street tile (its own metres) in its mapped water, its islands dry? */
-const wetBy = (e) => (e.wet ??= wetOf(polyGrid(e.plan.water || []), polyGrid(e.plan.land || []), riverGrid(e.plan.rivers), false, true));
+const wetBy = (e) => (e.wet ??= drawnWater(e.plan));
+/** Is there water of the tile's own at (x, y), as it is drawn: its waterways, over an island too, and its water areas but for the islands left out of them (islesOf; by all of the plan's own rings 200 of 1.5 million points of drawn water were dry). */
+function drawnWater(p) { const W = p.inland || p.water || [], f = islesOf(p), G = polyGrid(W), dry = W.map((w) => polyGrid(f(w))), R = riverGrid(p.rivers); return (x, y) => { let on = R.clear(x, y, 1) < 0; if (!on) G.each(x, y, x, y, (k) => { on ||= inRing(W[k], x, y) && dry[k].inside(x, y) < 0; }); return on; }; }
 /** The ground that the country's 100 m cells may take for water: the islands in the tile's own water, and those in the sea (their ponds stay water: wetBy). */
 const islesAt = (e) => (e.isles ??= polyGrid([...(e.plan.land || []), ...(e.plan.coast || [])]));
+/** What the ground of the tile e is painted from (groundpaint.js). */
+export const paintOf = ({ plan: p, cls, cells, sea }, hollow = false) => ({ cover: p.T.cover || [], hollow, sea, sandy: D.offshore(p.T.x), at: [p.T.x, p.T.y], cells: cells || cls, rim: cells ? 2 : 0, near: p.seam ? p.all.concat(p.seam.near) : p.all, vil: p.seam?.vil, paths: p.T.paths, water: p.inland || p.water, land: p.land, isles: islesOf(p), rivers: p.rivers });
+/** A plan by the sea: the sea is none of its water, and what the 100 m cells placed keeps off it: trees, the regional life's slots, what is put up by rule. In place. */
+export function ashore(p, sea) {
+  if (p.water) p.inland = p.water.filter((w) => { let n = 0, wet = 0; for (let v = 20 - p.half; v < p.half; v += 40) for (let u = 20 - p.half; u < p.half; u += 40) if (inRing(w, u, v)) { n++; if (sea(u, v) === true) wet++; } return !(wet > n / 2); }); // (the sea mapped as an area: the country's ground draws it; laid over the shore's slope in a few triangles the sand stood through it. The bridges still ask p.water)
+  p.trees = p.trees.filter(([x, y]) => sea(x, y, true) !== true); if (p.things) p.things.pts = p.things.pts.filter((t) => t[4] !== "illustrative" || sea(t[1], t[2], true) !== true);
+  if (p.life) { const L = []; for (let i = 0; i < p.life.length; i += 5) if (sea(p.life[i], p.life[i + 1], true) !== true) L.push(...p.life.slice(i, i + 5)); p.life = Float32Array.from(L); }
+}
+const placeOf = (e) => (e.plan?.T ? [e.plan.T.x, e.plan.T.y] : null);
+/** Do the feet at (u, v) of the tile e {plan, cls, H} find water: 2 the tile's own (its OSM water areas and waterways as drawn), 1 the country's 100 m cells that are drawn as water,
+ *  -1 a street over it or the ground painted round a house, dry; 0 no water. (tools/drawn_feet.mjs counts it against what is drawn) */
+export function swims(e, u, v) {
+  const mapped = wetBy(e)(u, v), sea = mapped ? null : e.sea?.(u, v) ?? null; // (sea: the country's shore line knows the place, stream.js shoreOfSquare)
+  if (sea === false || (!mapped && sea == null && (islesAt(e).inside(u, v) >= 0 || !cellWet(e.cells || e.cls, e.H, u, v, e.cells ? 2 : 0, placeOf(e)) || kindAt(e.plan.T.cover || [], u, v)))) return 0; // (an island in the water, a park or a wood on its shore: the country's cells do not know them, their ground is painted)
+  e.dryBy ??= segGrid(e.plan.roads, (r) => D.widthOf(r) / 2 + 2); if (!e.yards) { const c = e.cells || e.cls, on = (r) => afloat(c, e.H, r, e.cells ? 2 : 0); [e.yards, e.lone] = housesApart(e.plan.all.filter((r) => !on(r))).map((L) => polyGrid(L, 2)); e.piers = polyGrid(e.plan.all.filter(on), 2); }
+  return e.dryBy.clear(u, v, 1) < 0 || (!mapped && !sea && (e.yards.touch(u, v, bare(e.cells || e.cls, e.H, u, v, e.cells ? 2 : 0, placeOf(e)) ? yardOf(e.plan.all) : OPEN_M) || e.lone.touch(u, v, LONE_M) || e.piers.touch(u, v, FLOAT_M))) ? -1 : mapped ? 2 : 1;
+}
 const turned = (r) => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; if (a >= 0) return r; const o = []; for (let i = r.length - 2; i >= 0; i -= 2) o.push(r[i], r[i + 1]); return o; };
 /** plan p → (water ring) → the islands in it, for geom.js polygons. Not the banks under roads: there the road lies over the water. */
 export function islesOf(p) {
   const near = segGrid(p.roads, (r) => D.widthOf(r) / 2), bank = (r) => { for (let i = 0; i < r.length; i += 2) if (near.clear(r[i], r[i + 1], 12) > 6) return false; return true; };
-  const k = p.half - 0.002, inn = (v) => Math.max(-k, Math.min(k, v)), L = (p.land || []).filter((r) => !bank(r)).map((r) => r.map(inn)); // (2 mm off the square's edge, where water and island are cut alike)
-  return Object.assign((w) => L.filter((r) => { let n = 0; for (let i = 0; i < r.length; i += 2) if (inRing(w, r[i], r[i + 1])) n++; return n > r.length / 4; }), { rings: L, dry: [...L, ...(p.coast || [])].map(turned) }); // (dry: all that stands out of the country's water, wound alike, for one clip)
+  const k = p.half - 0.002, inn = (v) => Math.max(-k, Math.min(k, v)), L = (p.land || []).filter((r) => !bank(r)).filter((r, i, all) => all.findIndex((q) => q.length === r.length && q[0] === r[0] && q[1] === r[1]) === i).map((r) => r.map(inn)); // (a lake mapped twice has its islands twice: cut out of it twice they were water again; 2 mm off the square's edge, where water and island are cut alike)
+  return Object.assign((w) => L.filter((r) => { if (ringArea(r) > 0.999 * ringArea(w)) return false; let n = 0; /* (another water fills this hole: it is no island in itself) */ for (let i = 0; i < r.length; i += 2) if (inRing(w, r[i], r[i + 1])) n++; return n > r.length / 4; }), { rings: L, dry: [...L, ...(p.coast || [])].map(turned) }); // (dry: all that stands out of the country's water, wound alike, for one clip)
 }
 /**
  * createDetail({root (the country layer's Group), ground(X, Y) → [height m less base, level] | null (stream.js
@@ -151,6 +179,8 @@ export function createDetail(o) {
     return m;
   };
   const TONE = { value: 0 };
+  const HALF = { value: 0 }; // (the scene square's half, m: a tile's painted ground ends there, the square's own begins)
+  const LAP = { value: 0 }; // (the tiles' streets go on so far under the square's: 0.6 m)
   const SQUARE = { value: 0 }; // (the scene square's half and the water it has round it, m: the tiles' is not drawn inside it)
   const mats = (() => {
     const fac = [];
@@ -165,21 +195,23 @@ export function createDetail(o) {
     });
     fac[MAT.ROOF] = prep(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), (m) => surfaced(m, SURF.plaster)); // (the scene's surfaces: houses.js, systems/ground.js)
     fac[MAT.PITCH] = prep(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), (m) => surfaced(m, SURF.rooftile, "roof"));
-    fac[MAT.DETAIL] = fac[MAT.ROOF];
+    fac[MAT.DETAIL] = prep(new MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.6, side: DoubleSide, forceSinglePass: true, depthWrite: false, roughness: 0.38, metalness: 0 })); // (a greenhouse's film, geom.js film(): the plain blocks draw nothing else with it; no depth of its own: the ribs, the beds and the far film show through)
     for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) fac[k].userData.pbr = { roughness: p };
     const flat = (u, f = -1) => { const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: u }); m.userData.look = false; return m; };
-    const layer = { water: outsideSquare(tileFade(mirror(flat(2, 0))), SQUARE), walk: tileFade(surfaced(flat(-2), SURF.paving)), kerb: tileFade(surfaced(flat(-3), SURF.slab)), verge: tileFade(surfaced(flat(-2), SURF.soil)), road: tileFade(surfaced(flat(-4), SURF.asphalt)), mark: tileFade(flat(-6)) };
+    const layer = { water: outsideSquare(tileFade(mirror(flat(2, 0))), SQUARE), walk: tileFade(surfaced(flat(-2), SURF.paving)), kerb: tileFade(surfaced(flat(-3), SURF.slab)), verge: bankFace(tileFade(surfaced(flat(-2), SURF.soil))), floor: Object.assign(bankFace(tileFade(surfaced(flat(-2), SURF.soil))), { side: 0 }) /* (a cut's banks and the earth under it: from above alone, the end of a bank stood up beside a path as a dark board from behind) */, road: tileFade(surfaced(flat(-4), SURF.asphalt)), mark: tileFade(flat(-6)) };
+    // (the painted ground writes no depth and comes after all that is not see-through: over a street that starts from the square's edge in its cut it lay as slivers of grass. The streets come after it, and end a little inside the square, under its own: along the edge the two are up to 0.2 m apart where a street crosses it aslant on a slope)
+    if (!o.paint) for (const k of ["walk", "verge", "floor", "kerb", "road", "mark"]) { outsideSquare(layer[k], LAP); layer[k].transparent = true; layer[k].blending = NoBlending; }
     const thing = tileFade(seeThrough(new MeshLambertMaterial({ vertexColors: true })));
     const bridgeMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
     bridgeMat.userData.look = false; bridgeMat.userData.pbr = { roughness: 0.86 };
     const bridge = tileFade(surfaced(bridgeMat, SURF.slab));
     const wire = tileFade(wireMat({ vertexColors: true })), fence = tileFade(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
     const kit = rmBind(new MeshLambertMaterial({ vertexColors: true })); kit.onBeforeCompile = kitPatch; kit.customProgramCacheKey = () => "kit"; kit.userData.gm = { ...kit.userData.gm, kit: {}, rm: RMU, lod: LODU, batch: BATCHU }; tileFade(kit);
-    const kitTree = seeThrough(kit);
-    const all = [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, bridge, wire, fence, kit, kitTree];
+    const kitTree = seeThrough(kit), wood = tileFade(holed(new MeshLambertMaterial({ vertexColors: true }), "", true));
+    const all = [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, bridge, wire, fence, kit, kitTree, wood];
     for (const m of all) { delete m.userData.look; if (o.paint) { mapCodes(m); if (fac.includes(m)) mapTone(m); } track(m); }
     if (o.paint) for (const k in layer) layer[k].transparent = true; // (the map's 2.5D view: the flat map shows through the ground, veil() below)
-    return { fac, layer, thing, bridge, wire, fence, kit, kitTree, all };
+    return { fac, layer, thing, bridge, wire, fence, kit, kitTree, wood, all };
   })();
   const clearStreetTex = () => {
     lastTex = null;
@@ -250,27 +282,33 @@ export function createDetail(o) {
   /** A tile that failed (the line dropped, the worker stopped) is asked for again (app/refetch.js askAgain): kept so, its streets were missing until one had walked far away and back. */
   function lost(e, why) {
     console.warn("game: street tile", e.key, why); e.none = e.failed = true; e.plan = null; if (refused(why)) return;
-    askAgain(() => { if (dead || tiles.get(e.key) !== e) return; e.none = e.failed = false; e.gen = null; e.bldgWait = false; drop(e); measured?.left(e.streets, e.key); e.streets = null; plan(e).catch((x) => lost(e, x)); }, (e.tries = (e.tries || 0) + 1));
+    askAgain(() => { if (dead || tiles.get(e.key) !== e) return; e.none = e.failed = false; e.gen = null; e.bldgWait = false; drop(e); measured?.left(e.streets, e); e.streets = null; plan(e).catch((x) => lost(e, x)); }, (e.tries = (e.tries || 0) + 1));
+  }
+  /** The country's classes of a square's 100 m cells and of two more on every side, rows from the north. */
+  async function cellsOf({ x, y, H }) {
+    const s = (H * 2) / M_, cx = (x + 0.5) * s, cy = (y + 0.5) * s, N = (2 * H) / 100, cells = [];
+    for (let j = -2; j < N + 2; j++) for (let i = -2; i < N + 2; i++) cells.push(await o.clsAt(cx + (-H + i * 100 + 50) / M_, cy - (H - j * 100 - 50) / M_));
+    return cells;
   }
   let misses = 0; // (selections in a row without the tiles' manifest)
   async function plan(e) {
-    const H = e.H, s = (H * 2) / M_, cx = (e.x + 0.5) * s, cy = (e.y + 0.5) * s, N = (2 * H) / 100, cls = [];
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) cls.push(await o.clsAt(cx + (-H + i * 100 + 50) / M_, cy - (H - j * 100 - 50) / M_));
+    const H = e.H, N = (2 * H) / 100, cells = await cellsOf(e);
+    cells.splice(0, cells.length, ...(await D.shoreCells(cells, e.x, e.y, H)));
     if (dead || tiles.get(e.key) !== e) return;
-    e.cls = cls;
-    const [r, near] = await Promise.all([requestPlan({ x: e.x, y: e.y, hole: holeMsg(e.ox, e.oy, H), cls, streets: !!measured }), measured?.near(e.ox, e.oy, H, e.key, Group)]);
-    if (near && (dead || tiles.get(e.key) !== e)) measured.left(near, e.key);
-    if (dead || tiles.get(e.key) !== e) return;
+    const cls = cells.filter((_, k) => { const i = k % (N + 4) - 2, j = Math.floor(k / (N + 4)) - 2; return i >= 0 && j >= 0 && i < N && j < N; }); e.cls = cls; e.cells = cells; // (cells: and two more on every side, for its seams: the next square's edge cells, and what they lie beside)
+    const [r, near, sea] = await Promise.all([requestPlan({ x: e.x, y: e.y, hole: holeMsg(e.ox, e.oy, H), cls, streets: !!measured }), measured?.near(e.ox, e.oy, H, e, Group), o.shore?.(e.x, e.y, 2 * H)]);
+    if (dead || tiles.get(e.key) !== e) { if (near) measured.left(near, e); return; } // (the tile itself is the mark: one laid anew in its place holds the streets on its own)
+    if (near?.length) e.streets = near; // (at once: a tile without a plan lets them go too)
     if (r.error) return lost(e, r.error);
     if (!r.plan) { e.none = true; return; }
-    e.plan = D.unpackPlan(r.plan); if (near?.length) { e.streets = near; measured.planned(near, r.plan); }
+    e.plan = D.unpackPlan(r.plan); e.sea = sea ? (u, v, any) => (islesAt(e).inside(u, v) >= 0 ? false : sea(u, v, any)) : null; if (sea) ashore(e.plan, e.sea); { const w = { water: e.plan.inland || e.plan.water, rivers: e.plan.rivers }; e.cells = openWater(e.cells, H, 2, w); e.cls = openWater(e.cls, H, 0, w); } if (near?.length) measured.planned(near, r.plan); // (an island's own outline is finer than the 25 m the line is kept in: a breakwater was cut through)
     stats.stitched += e.plan.stitch.n; stats.stitchMax = Math.max(stats.stitchMax, e.plan.stitch.max);
     pump();
   }
 
   // The 2.5D view's ground (water, footways, roads, marks, the painted floor) at one opacity over the flat map it lies exactly on
   // (ext/atlas25d/run.js groundOf): the colours cross over once, by the zoom alone. Being see-through, laid in the layers' own order.
-  const laid = o.paint ? new Map(Object.values(mats.layer).map((m, i) => [m, i - 9])) : new Map();
+  const laid = o.paint ? new Map(Object.values(mats.layer).map((m, i) => [m, i - 9])) : new Map(["walk", "verge", "kerb", "road", "mark"].map((k, i) => [mats.layer[k], -1.9 + i / 10]));
   let gk = 1;
   const tone = (k) => { TONE.value = k; };
   function veil(k) { if (k === gk) return; gk = k; for (const n in mats.layer) { mats.layer[n].opacity = k; mats.layer[n].visible = k > 0 && (n !== "water" || waterOn); } for (const e of [...tiles.values(), ...floors.values()]) if (e.paint) { e.paint.mt.opacity = k; e.paint.mt.visible = k > 0; } }
@@ -292,14 +330,11 @@ export function createDetail(o) {
   }
   /** A tile's ground as painted (groundpaint.js) → its mesh, e.paint its picture and material. hs: half the scene's square: cut out of it, or (only) all but it. */
   function floorMesh(e, src, hs, at, only = false) {
-    const { H, ox, oy } = e, N = 512, N1 = (2 * H) / (only && !o.world?.()?.level ? 20 : e.hilly ? 25 : 100), c = document.createElement("canvas"), ctx = c.getContext("2d"), f = F(), k = N / (2 * H); c.width = c.height = N;
-    paintGround(ctx, N, H, src);
-    if (hs) {
-      ctx.globalCompositeOperation = only ? "destination-in" : "destination-out"; ctx.beginPath();
-      for (const [u, v] of [[-hs, -hs], [hs, -hs], [hs, hs], [-hs, hs]]) { const [X, Y] = f.toM(u, v); ctx.lineTo((X - ox + H) * k, (H - (Y - oy)) * k); } ctx.fill();
-    }
+    const { H, ox, oy } = e, N = 512, N1 = (2 * H) / (only && !o.world?.()?.level ? 20 : e.hilly ? 25 : 100), c = document.createElement("canvas"), ctx = c.getContext("2d"); c.width = c.height = N;
+    paintSquare(ctx, N, H, src, src.vil, (n) => Object.assign(document.createElement("canvas"), { width: n, height: n }));
     const x = new CanvasTexture(c); x.colorSpace = SRGBColorSpace; x.anisotropy = 4; x.wrapS = x.wrapT = ClampToEdgeWrapping;
     const mt = surfaced(new MeshLambertMaterial({ map: x, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), SURF.soil), pg = new PlaneGeometry(2 * H, 2 * H, N1, N1).rotateX(-Math.PI / 2), m = new Mesh(pg, mt), q = pg.attributes.position;
+    if (hs) outsideSquare(mt, HALF, only); // (cut by the pixel: cut out of the picture, 1.6 m a dot, the ground lay as a veil 2 m wide over the streets that cross the square's edge)
     if (only) o.world?.()?.cutAway?.(mt); for (let i = 0; i < q.count; i++) q.setY(i, at(q.getX(i), -q.getZ(i))); pg.computeVertexNormals(); pg.computeBoundingSphere(); // (the terrain's own triangles; a scene's with relief is finer)
     m.renderOrder = o.paint ? -10 : -2; mt.opacity = gk; mt.visible = gk > 0; m.receiveShadow = true; pg.userData.own = true; e.paint = { x, mt };
     return m;
@@ -311,10 +346,10 @@ export function createDetail(o) {
   async function floor(x, y, H) {
     const key = `${x}/${y}`, [ox, oy] = centre(x, y, H), e = { key, x, y, ox, oy, H }, was = frameKey;
     floors.set(key, e);
-    const r = await requestPlan({ x, y, raw: true });
+    const [r, woods] = await Promise.all([requestPlan({ x, y, raw: true }), cellsOf(e)]);
     if (dead || floors.get(key) !== e || was !== frameKey || !r.plan) return;
     e.g = new Group(); e.g.position.set(ox, 0, -oy); e.g.name = "floor"; const at = o.level(), f = F(); if (!at) return;
-    e.g.add(floorMesh(e, { ...r.plan, hollow: true }, o.half(), (u, v) => at(...f.toL(ox + u, oy + v)), true)); // (and over what of it rises to the streets' edges)
+    e.g.add(floorMesh(e, { ...r.plan, hollow: true, woods, at: [x, y] }, o.half(), (u, v) => at(...f.toL(ox + u, oy + v)), true)); // (and over what of it rises to the streets' edges)
     const A = o.world?.()?.aprons?.(), B = A && apronIn(A, H, (x, y) => { const [X, Y] = f.toM(x, y); return [X - ox, Y - oy]; }); if (B?.index.length) { const q = apronGeo(B, 2 * H), m = new Mesh(q, e.paint.mt); q.userData.own = true; writesDepth(m); m.renderOrder = o.paint ? -9 : -1; m.receiveShadow = true; e.g.add(m); }
     track(e.g); root.add(e.g);
     const sand = (r.plan.cover || []).filter((c) => KINDS[c[0]] === "sand"); if (sand.length) o.world?.()?.softShore?.((x, y) => { const [X, Y] = f.toM(x, y); return kindAt(sand, X - ox, Y - oy) === "sand"; });
@@ -338,48 +373,60 @@ export function createDetail(o) {
     while (e.streets?.some((st) => st.level == null && [0, 0.5, 1].some((t) => !(o.ground(...f.toM(...st.f.at(st.f.length * t, 0)))?.[1] >= 9)))) yield "wait";
     const lev = e.streets && levelled(e.streets, (u, v) => { const [X, Y] = f.toM(u, v); return o.ground(X, Y)?.[0] ?? 0; }), gr = !lev ? gr0 : (x, y) => { const g0 = gr0(x, y); return lev(...f.toL(x + ox, y + oy), g0); };
     e.gr = gr; const hl = o.half(), ramp = !hl ? () => LIFT : (x, y) => { const [lx, ly] = f.toL(x + ox, y + oy); return LIFT * Math.max(0, Math.min(1, (Math.max(Math.abs(lx), Math.abs(ly)) - hl) / LIFT_RAMP)); };
-    const baseLift = (x, y) => gr(x, y) + ramp(x, y), yard = (x, y) => gr(x, y) + (1 - DOWN) * ramp(x, y), g = new Group();
+    let cut = null, dug = null; const hill = (x, y) => gr(x, y) + ramp(x, y), land0 = (x, y) => gr(x, y) + (1 - DOWN) * ramp(x, y), under = (f) => (x, y) => (cut ? Math.min(f(x, y), cut.at(x, y)) : f(x, y)), baseLift = under(hill), yard = under(land0), g = new Group(); // (hill, land0: before the roads are dug into it)
     e.crowns = []; const crown = (x, y, z, r) => e.crowns.push([x, y, z, r]); // (where the trees' crowns are: the flight's camera goes between them)
     let bridgeLift = null, tileBridges = null, br = null;
-    const inWet = (x, y) => wetBy(e)(x, y);
     // (a street or a bridge that ends at the scene square goes on from the square's own, its deck there too: a causeway stood 1.9 m over it at Quy Nhơn)
-    const pin = (x, y) => { const h = o.half(), w = o.world?.()?.stage; if (!h || !w?.streetGround) return null; const [lx, ly] = f.toL(x + ox, y + oy), c = (v) => Math.max(0.05 - h, Math.min(h - 0.05, v)); return Math.abs(Math.max(Math.abs(lx), Math.abs(ly)) - h) < 0.6 ? w.streetGround(c(lx), c(ly)) + (w.osmBridges?.hasBridges ? w.osmBridges.lift(c(lx), c(ly)) : 0) : null; };
-    const flagged = p.core?.ways?.some((w) => (w[2] & 8) !== 0), foot = !flagged && (p.water?.length || p.rivers?.length) && p.roads.some((r) => { if (r[0] !== 5 && r[0] !== 7) return false; for (let i = 1; i + 1 < r.length; i += 2) if (inWet(r[i], r[i + 1])) return true; return false; }); // (a path over water: a footbridge)
+    // (c: the street's class: two that end within a metre of one another, one on a bridge, one under it, each go on at their own height)
+    let ends = null; const liftAt = (w, x, y, c) => { const br = w.osmBridges; if (!br?.hasBridges) return 0; const h = o.half(); ends ??= (w.C?.roads || []).flatMap((r) => [1, r.length - 2].filter((i) => Math.abs(Math.max(Math.abs(r[i]), Math.abs(r[i + 1])) - h) < 0.6).map((i) => [r[i], r[i + 1], r])); const own = ends.filter((q) => q[2][0] === c && Math.hypot(q[0] - x, q[1] - y) < 1.5); return own.length ? Math.max(...own.map((q) => br.liftFor(q[2])?.(x, y) || 0)) : br.lift(x, y); };
+    const pin = (x, y, c, bare = 1) => { const h = o.half(), w = o.world?.()?.stage; if (!h || !w?.streetGround) return null; const [lx, ly] = f.toL(x + ox, y + oy), k = (v) => Math.max(0.05 - h, Math.min(h - 0.05, v)); return Math.abs(Math.max(Math.abs(lx), Math.abs(ly)) - h) < 0.6 ? bare * w.streetGround(k(lx), k(ly)) + liftAt(w, k(lx), k(ly), c) : null; };
+    const inWet = (x, y) => wetBy(e)(x, y);
+    const wide = (x, y) => { const g0 = Math.max(Math.abs(x), Math.abs(y)) > H ? o.ground(x + ox, y + oy) : null; return g0 ? g0[0] + ramp(x, y) : hill(x, y); } /* (the grid ends with the tile: past it a street was levelled over the height at the side) */, /** @type {any[]} */ abut = [];
+    // where streets are dug into the hill (core/profile.js): their own heights, before the bridges, which begin at them
+    const half = (r) => (D.widthOf(r) + sideOf(r)) / 2, level = o.paint || !e.hilly || isLevel(p.roads, hill, half), graded = level ? null : yield* profileSteps(p.past?.length ? p.roads.concat(p.past) : p.roads, wide, H, p.core?.ways?.some((w) => w[2] & 16) ? rowEdges(p.roads, decodeRoads(p.core).edges.filter((q) => q.flags & 16)) : null); if (graded) yield "profile";
+    const flagged = !!p.T.decks?.length || !!p.seam?.over?.length || p.core?.ways?.some((w) => (w[2] & 8) !== 0), foot = !flagged && (p.water?.length || p.rivers?.length) && p.roads.some((r) => { if (r[0] !== 5 && r[0] !== 7) return false; for (let i = 1; i + 1 < r.length; i += 2) if (inWet(r[i], r[i + 1])) return true; return false; }); // (a path over water: a footbridge)
     if (flagged || foot) {
       try {
         const tileCore = p.core ? decodeRoads(p.core) : null;
-        const tileEdges = tileCore ? rowEdges(p.roads, tileCore.edges) : null;
+        const tileEdges = tileCore ? tileRowEdges(p.roads, tileCore.edges, p.seam?.over) : null;
         const isles = islesOf(p).rings, tileSp = { wet: wetOf(polyGrid(p.water || []), polyGrid(isles), riverGrid(p.rivers), false, true), leastWet: isles.length ? 6 : undefined /* (the channels between the islands are what one long bridge went over before: none under 12 m left without) */ }; // (a street on a bank of its own still goes over the water, as one on an island does not)
-        br = detectOsmBridges({ roads: p.roads, edges: tileEdges, coreRoads: tileCore }, baseLift, null, tileSp, pin);
+        // (on a hill a street is raised to its uphill side, levelRoads: a bridge begins and ends at that height. It lay on the ground under its middle: 3 to 5 m of wall at both ends of one on the way down from Đà Lạt)
+        const near = e.hilly && segGrid(p.roads.filter((r) => r[0] <= 6), () => 0.01), brow = (x, y, c) => { const at = pin(x, y, c); if (at != null || !near || c === 7) return at; const q = near.nearest(x, y, 1)?.row; if (!q) return null; let b = null, m = 1; for (let i = 1; i + 3 < q.length; i += 2) { const dx = q[i + 2] - q[i], dy = q[i + 3] - q[i + 1], L = Math.hypot(dx, dy); if (L < 0.1) continue; const t = Math.max(0, Math.min(1, ((x - q[i]) * dx + (y - q[i + 1]) * dy) / (L * L))), d = Math.hypot(x - q[i] - t * dx, y - q[i + 1] - t * dy); if (d < m) { m = d; b = [dx / L, dy / L]; } }
+          if (!b) return null; const h = (D.widthOf(q) + sideOf(q)) / 2, g = [-1, -0.5, 0, 0.5, 1].map((v) => wide(x - b[1] * h * v, y + b[0] * h * v)), hi = Math.max(...g), z = graded ? graded(x, y) : hi - Math.min(...g) > 0.3 ? hi : wide(x, y); if (!abut.some((o) => Math.hypot(o[0] - x, o[1] - y) < 0.3)) abut.push([x, y, z]); return abut.find((o) => Math.hypot(o[0] - x, o[1] - y) < 0.3)[2]; };
+        br = detectOsmBridges({ roads: p.roads, edges: tileEdges, coreRoads: tileCore, half_m: H, square: true, decks: p.T?.decks, deckWays: [...new Map((p.seam?.over || []).concat(tileCore?.edges || []).filter((q) => q.flags & 8).map((q) => [[...q.pts.slice(0, 2), ...q.pts.slice(-2)].map(Math.round).join(), Array.from(q.pts)])).values()] }, baseLift, null, tileSp, Object.assign(brow, { edge: pin }));
         if (br.hasBridges) {
           bridgeLift = br.lift;
-          tileBridges = br.bridges;
+          tileBridges = br.bridges; e.wayLifts = new Map(); for (const [r, q] of tileEdges || []) (e.wayLifts.get(q.osm) || e.wayLifts.set(q.osm, new Set()).get(q.osm)).add(br.liftFor(r));
           const was = p.roads; p.roads = densify(was, bridgeLift, 8, (r) => br.liftFor(r)); for (const k of ["drawn", "marked"]) p[k] = p[k] === was ? p.roads : densify(p[k], bridgeLift, 8, (r) => br.liftFor(r));
           e.rg = null; e.FR = null; e.surf = null;
         }
       } catch { /* older or malformed tile core */ }
     }
     let streetG = baseLift; const rgCache = new Map();
-    if (e.hilly) { const was = p.roads, half = (r) => (D.widthOf(r) + sideOf(r)) / 2, off = (r, x, y) => !!br?.hasBridges && br.liftFor(r)?.(x, y) > 0.05,
-      V = yield* levelRoads(was, baseLift, half, off, null, pin); streetG = V.ground; p.roads = V.rows; for (const k of ["drawn", "marked"]) p[k] = p[k] === was ? V.rows : (yield* levelRoads(p[k], baseLift, half, off, null, pin)).rows; e.rg = null; e.FR = null; e.surf = null; }
+    // (a deck that comes out of the scene square and is no bridge here any more: its road comes down from it, as on a hill, and does not begin with a wall. Đông Hà: 2.9 m)
+    if (!e.hilly && p.roads.some((r) => r[0] <= 6 && [1, r.length - 2].some((i) => pin(r[i], r[i + 1], r[0], 0) > 1 && !(br?.hasBridges && br.liftFor(r)?.(r[i], r[i + 1]) > 0.5)))) e.hilly = true;
+    const pins = Object.assign((x, y, c, bare) => pin(x, y, c, bare), { decks: abut }), off = (r, x, y) => { const h = (br?.hasBridges && br.liftFor(r)?.(x, y)) || 0; return h > 0.05 ? h : 0; }; let decked = null;
+    if (e.hilly) { const was = p.roads, own = graded && pinned(graded, was, pin, br?.hasBridges ? off : null, hill); // (dug in, a street comes to the bare ground at the tile's sides, core/profile.js)
+      const V = yield* levelRoads(was, wide, half, off, own, pins, H, p.past); streetG = !own && !o.paint && V.segs && level ? (x, y) => Math.min(V.ground(x, y), hill(x, y) + LEVEL_UP) : V.ground; p.roads = V.rows; for (const k of ["drawn", "marked"]) p[k] = p[k] === was ? V.rows : (yield* levelRoads(p[k], wide, half, off, own, pins, H, p.past)).rows; e.rg = null; e.FR = null; e.surf = null;
+      if (own && V.segs) { const B = polyGrid(p.all, 2), room = (x, y) => [0.5, 1, 2, 4, 8].find((r) => B.touch(x, y, r)) ?? 99; dug = V; if (br?.hasBridges) decked = deckTops(was, off); cut = yield* cutOf(V.segs, wide, H, (x, y) => room(x, y) / 2, inWet, null, 2, 0.5); const mine = (x, y) => Math.abs(x) <= H && Math.abs(y) <= H; dug = { ...V, segs: V.segs.filter(({ a, b }) => mine((a.x + b.x) / 2, (a.y + b.y) / 2)) }; cut.banks.forEach((q, i, l) => { if (q && !mine(q[0], q[1])) l[i] = null; }); /* (what lies past the side is the next tile's to draw) */ } }
     const rowGround = (row) => {
       const rl = br?.hasBridges ? br.liftFor(row) : null;
       if (!rl) return streetG;
       let fn = rgCache.get(rl);
-      if (!fn) { fn = (x, y) => streetG(x, y) + rl(x, y); rgCache.set(rl, fn); }
+      if (!fn) { const deck = br.isBridgeRow(row); fn = !e.hilly ? (x, y) => streetG(x, y) + rl(x, y) : (x, y) => { const l = rl(x, y); return l > 0.05 ? (deck ? hill(x, y) + l : Math.max(hill(x, y) + l, streetG(x, y))) : streetG(x, y); }; rgCache.set(rl, fn); } /* (a deck's height is told from the ground, not from the street raised at its end) */
       return fn;
     };
-    e.rowGround = rowGround;
+    e.rowGround = rowGround; if (e.hilly) e.streetG = streetG;
     const lift = bridgeLift ? (x, y) => baseLift(x, y) + bridgeLift(x, y) : baseLift;
     g.visible = false;
     e.ramp = ramp;
-    e.brLift = bridgeLift;
+    e.brLift = bridgeLift; e.liftFor = br?.hasBridges ? br.liftFor : null; // (a street's own lift: world/iron.js)
     g.position.set(ox, 0, -oy);
     e.g = g; e.fa = 0; e.lift = lift; e.land = baseLift;
     const bank = e.bank = (x, y) => ((e.grid ??= polyGrid(e.plan.all, 2)).touch(x, y, 0.5) ? -Infinity : baseLift(x, y)); // (no earth against a house below the road: a wall stays there)
     // where streets meet or touch: one surface, drawn and stood on (core/streetplan.js)
     const over = (row, ...c) => { const l = br?.hasBridges && br.liftFor(row); return !!l && (l(c[0], c[1]) > 0.05 || l(c[2], c[3]) > 0.05 || l((c[0] + c[2]) / 2, (c[1] + c[3]) / 2) > 0.05); };
-    const plan = e.sp = (o.roadK || 1) !== 1 ? null /* (the atlas's wider streets) */ : yield* streetPlan(p.drawn, { walk: sideOf, soft: (r) => r.soft, skip: over, bend: e.hilly ? 30 : 60, edge: H, ground: e.hilly ? streetG : null }); if (plan) plan.ground = e.hilly ? byMetre(streetG) : streetG;
+    const plan = e.sp = (o.roadK || 1) !== 1 ? null /* (the atlas's wider streets) */ : yield* streetPlan(p.drawn, { walk: sideOf, soft: (r) => r.soft, skip: over, bend: e.hilly ? 30 : 60, edge: (x, y) => { if (Math.max(Math.abs(x), Math.abs(y)) > H - 0.05) return true; const [lx, ly] = o.half() ? f.toL(x + ox, y + oy) : [0, 0]; return Math.abs(Math.max(Math.abs(lx), Math.abs(ly)) - o.half()) < 0.05 && o.half() > 0; } /* (and at the scene's square: cut square across, a street that crosses its edge aslant left a wedge of ground open) */, ground: e.hilly ? streetG : null, built: (x, y) => (e.grid ??= polyGrid(p.all, 2)).touch(x, y, 0) }); if (plan) plan.ground = e.hilly ? byMetre(streetG) : streetG;
     if (plan) { Object.assign(p, offJunctions(plan, p.zebras, p.laneMarks)); addRamps(plan, (p.zebras || []).filter((z) => !(bridgeLift?.(z.x, z.y) > 0.4))); } // (the crossings, and the kerbs dropped at them)
     if (plan) { // (what the tile's plan set beside the streets' own lines and now stands on the drawn carriageway, at a rounded corner or a measured mouth, or in the lanes, steps aside)
       let lanes = null; if (p.core?.ways) try { lanes = decodeRoads(p.core).edges; } catch { /* an older tile */ }
@@ -391,6 +438,7 @@ export function createDetail(o) {
         const q = aside(clear, t[1], t[2], 0.3, free, 3, (x, y) => r > 0 && !!stood.hit(x, y, r)); if (q) { [t[1], t[2]] = q; if (r) stood.add(t[0], [[...q, r]]); } return q; });
       for (const h of p.heads || []) { h.x = inner(h.x); h.y = inner(h.y); const q = aside(clear, h.x, h.y, 0.3, free, 6, (x, y) => !!stood.hit(x, y, POST_R)); if (q) { [h.x, h.y] = q; stood.add("heads", [[...q, POST_R]]); } }
     }
+    if (bridgeLift) { const { trees } = rulesCache?.groups || D.standInGroups(rulesCache?.map); if (p.things) p.things.pts = offDecks(p.things.pts, bridgeLift, (s) => trees.has(s)); p.trees = p.trees?.filter(([x, y]) => !onDeck(bridgeLift, x, y)); } // (after they have stepped aside, up to 3 m)
     e.sunk = br?.hasBridges && plan ? sunkSides(p.drawn, (row) => br.liftFor(row), { width: D.widthOf, walkOf: (c, row) => (br.isBridgeRow?.(row) ? BRIDGE_SIDEWALK(c) : sideOf(row)) }) : null;
     e.occ = null; // (the posts have stepped aside above: who asked before that has their old places)
     e.surf = surfaceOf(p.roads, baseLift, { plan, planLift,
@@ -409,7 +457,7 @@ export function createDetail(o) {
     const add = (b, m) => { if (b.index.length) { const x = new Mesh(geo(b), m); x.receiveShadow = true; x.renderOrder = laid.get(m) ?? 0; g.add(x); } else free(b.position, b.color, b.uv, b.index); };
     // the ground itself: neither the 2D map under the 2.5D view nor the country's 100 m cells know a park from a yard
     if (globalThis.document) {
-      const cover = p.T.cover || [], m = floorMesh(e, { cover, hollow: !!o.paint, cells: e.cls, near: p.all, paths: p.T.paths, water: p.water, land: p.land, isles: islesOf(p), rivers: p.rivers }, hb && o.half(), (u, v) => yard(u, v) + 0.03);
+      const paint = paintOf(e, !!o.paint), { cover } = paint, m = floorMesh(e, paint, hb && o.half(), (u, v) => land0(u, v) + 0.03); if (cut) cutTiles(e.paint.mt);
       yield "paint";
       g.add(m); o.renderer?.initTexture?.(e.paint.x); yield "paint";
       if (!o.paint) yield "paint"; else { // (the role-play plants its own trees, near ones with leaves)
@@ -430,12 +478,15 @@ export function createDetail(o) {
     }
     // the water: the tile's OSM water areas and its waterways at their real width (the country layer's 100 m cells and
     // river strokes step aside under the tile: mask.js)
-    if (p.water?.length && o.water !== false) add(polygons(p.water, WATER, 0.08, yard, null, islesOf(p)), mats.layer.water);
+    if (p.water?.length && o.water !== false) add(polygons(p.inland || p.water, WATER, 0.08, yard, null, islesOf(p)), mats.layer.water);
     const rv = (p.rivers || []).filter((r) => r[0] > 0);
     if (rv.length && o.water !== false) add(ribbons(rv.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.07 }), yard), mats.layer.water);
+    const rl = o.paint ? (p.rail || []).filter((r) => !r[0]) : []; // (on the map, which has no country layer to draw them: the bed as dark as the flat map's sleepers and, wide enough to be seen from there, the rails)
+    if (rl.length) { add(ribbons(rl, () => ({ w: 6, c: "#3a2a20", lift: 0.09 }), yard), mats.layer.road); add(ribbons(rl.flatMap((r) => [-1, 1].map((d) => offsetRow(r, d))), () => ({ w: 0.8, c: "#e4e7ea", lift: 0.1 }), yard), mats.layer.road); }
+    if (p.tolls?.length) { const m = new Mesh(geo(canopies(p.tolls, baseLift)), mats.bridge); m.castShadow = m.receiveShadow = true; g.add(m); }
     yield "water";
     if (tileBridges?.length) {
-      const sb = bridgeStructures(tileBridges, baseLift, p.roads); e.rail = sb.rails.length ? railWall(sb.rails) : null;
+      const sb = bridgeStructures(tileBridges, baseLift, p.roads, p.T?.rail, hill); e.rail = sb.rails.length ? railWall(sb.rails) : null;
       if (sb.index.length) {
         const bm = new Mesh(geo(sb, false), mats.bridge);
         bm.castShadow = true;
@@ -448,31 +499,32 @@ export function createDetail(o) {
     }
     const brRowLift = (row) => br?.liftFor?.(row) || null;
     const isBrRow = (row) => !!br?.isBridgeRow?.(row);
-    const edges = [], RS = 400, PV = plan ? PAVE : PAVE_FLAT; // (road rows a slice)
+    const lanes = cut && segGrid(p.drawn.filter((r) => !isBrRow(r)), (r) => (r[0] <= 4 || r[0] === 6 ? wOf(r) / 2 : 0)), between = lanes && plan ? yield* middles(p.drawn, { one: (r) => (isBrRow(r) ? 0 : r.ln?.[2] || 0), road: segGrid(p.drawn, (r) => (r[0] <= 4 || r[0] === 6 ? wOf(r) / 2 : 0)), ground: streetG, c: hex3(ROAD[2].c) }) : null /* (in the hills: earth lay between the four carriageways of a crossing) */, lowered = (q) => (lanes ? duck(q, lanes, between?.filled) : q), edges = [], RS = 400, PV = plan ? PAVE : PAVE_FLAT; // (road rows a slice)
     if (plan) { const kerbs = { lift: PAVE.walk, d: 0.5, c: KERB_TOP, ground: baseLift }, q = yield* planMesh(plan, { road: (row) => st(row[0], row).c, walk: WALK, kerb: KERB, sides: kerbs, verge: { lift: PAVE.verge, d: 0.5, c: VERGE_C, low: BANK_C, at: bank, ground: baseLift } });
-      for (const k of ["walk", "verge", "kerb", "road"]) add(q[k], mats.layer[k]); edges.push(q.side); yield "junctions"; }
+      for (const k of ["walk", "verge", "kerb", "road"]) add(k === "verge" && q[k] ? lowered(q[k]) : q[k], mats.layer[k]); e.between = between?.filled; edges.push(q.side); yield "junctions"; }
     for (let i = 0; i < p.drawn.length; i += RS) { // (drawn: up to the measured streets, which draw themselves)
       const rs = p.drawn.slice(i, i + RS);
-      add(ribbons(rs, (c, row) => { const w = wOf(row); return c === 5 ? { w, wBase: w, c: WALK, lift: PAVE.road(c), ground: rowGround(row), bridgeLift: brRowLift(row) } /* (for walkers alone, a promenade: paved from edge to edge) */ : c > 5 || (row.soft && !isBrRow(row)) ? null : { w: w + (isBrRow(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)), wBase: w, c: WALK, in: plan ? w + 2 * KERB_M : null, lift: PV.walk, ground: rowGround(row), bridgeLift: brRowLift(row), sunk: e.sunk }; }, baseLift, plan), mats.layer.walk); yield "walk";
-      add(ribbons(rs, (c, row) => { const w = wOf(row); return c >= 5 || !row.soft || isBrRow(row) ? null : { w: w + sideOf(row), wBase: w, c: VERGE_C, lift: PAVE.verge, sides: { w: w + sideOf(row), lift: PAVE.verge, d: 0.5, c: VERGE_C, low: BANK_C, at: bank, ground: baseLift }, ground: rowGround(row), bridgeLift: brRowLift(row), sunk: e.sunk }; }, baseLift, plan), mats.layer.verge); yield "verge";
-      edges.push(ribbons(rs, (c, row) => { const w = wOf(row); return c >= 5 || (row.soft && !isBrRow(row)) ? null : { ...(plan ? { w: w + 2 * KERB_M, in: w, liftIn: PAVE.road(c), lift: PAVE.walk } : { w: w + 0.7, lift: PV.kerb }), wBase: w, c: KERB, sides: { w: w + SIDEWALK(c), lift: PV.walk, d: 0.5, c: KERB_TOP, ground: baseLift }, ground: rowGround(row), bridgeLift: brRowLift(row), sunk: e.sunk }; }, baseLift, plan)); yield "kerb";
-      add(ribbons(rs, (c, row) => { const s = st(c, row); return c === 5 ? null : { ...s, wBase: s.w, lift: PAVE.road(c), ground: rowGround(row), bridgeLift: brRowLift(row) }; }, baseLift, plan), mats.layer.road); yield "road";
+      add(yield* ribbonSteps(rs, (c, row) => { const w = wOf(row); return c === 5 ? { w, wBase: w, c: WALK, lift: PAVE.road(c), ground: rowGround(row), bridgeLift: brRowLift(row) } /* (for walkers alone, a promenade: paved from edge to edge) */ : c > 5 || (row.soft && !isBrRow(row)) ? null : { w: w + (isBrRow(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)), wBase: w, c: WALK, in: plan ? w + 2 * KERB_M : null, lift: PV.walk, ground: rowGround(row), bridgeLift: brRowLift(row), sunk: e.sunk }; }, baseLift, plan), mats.layer.walk); yield "walk";
+      add(lowered(yield* ribbonSteps(rs, (c, row) => { const w = wOf(row); return c >= 5 || !row.soft || isBrRow(row) ? null : { w: w + sideOf(row), wBase: w, c: VERGE_C, lift: PAVE.verge, sides: { w: w + sideOf(row), lift: PAVE.verge, d: 0.5, c: VERGE_C, low: BANK_C, at: bank, ground: baseLift }, ground: rowGround(row), bridgeLift: brRowLift(row), sunk: e.sunk, flush: decked }; }, baseLift, plan)), mats.layer.verge); yield "verge";
+      edges.push(yield* ribbonSteps(rs, (c, row) => { const w = wOf(row); return c >= 5 || (row.soft && !isBrRow(row)) ? null : { ...(plan ? { w: w + 2 * KERB_M, in: w, liftIn: PAVE.road(c), lift: PAVE.walk } : { w: w + 0.7, lift: PV.kerb }), wBase: w, c: KERB, sides: { w: w + SIDEWALK(c), lift: PV.walk, d: 0.5, c: KERB_TOP, ground: baseLift }, ground: rowGround(row), bridgeLift: brRowLift(row), sunk: e.sunk }; }, baseLift, plan)); yield "kerb";
+      add(yield* ribbonSteps(rs, (c, row) => { const s = st(c, row); return c === 5 ? null : { ...s, wBase: s.w, lift: PAVE.road(c), ground: rowGround(row), bridgeLift: brRowLift(row), flush: isBrRow(row) ? null : decked }; } /* (square before a deck, as its verge: reaching on down the deck its last piece sloped under the verge, a strip of sand across the road) */, baseLift, plan), mats.layer.road); yield "road";
     }
     // the plots behind the pavements begin at their height, as in a scene's square (world/apron.js), in the painted ground's own look
     if (plan && e.paint) {
-      const wide = (r) => wOf(r) / 2, side = (r) => wide(r) + (r[0] < 5 ? sideOf(r) / 2 : 0), street = streetAt(plan, segGrid(p.drawn, side), segGrid(p.drawn.filter(isBrRow), side));
-      const L = edges.map(edgesOf), A = yield* apron([...L.flat(), ...bareEdges(p.drawn, wide, PAVE.road, rowGround, (x, y, row, ...c) => !!plan.shared(x, y) || over(row, ...c))], (x, y) => yard(x, y) + 0.03, street, inWet, streetTop(plan, segGrid(p.drawn, side), rowGround)); edges.forEach((b, i) => strip(b, L[i])); yield "apron";
+      const wide = (r) => wOf(r) / 2, side = (r) => wide(r) + (r[0] < 5 ? sideOf(r) / 2 : 0), all = p.past?.length ? segGrid(p.drawn.concat(p.past), side) : segGrid(p.drawn, side) /* (nor over the next tile's streets: a bank lay 2 m high across one that crosses the side) */, street = streetAt(plan, all, segGrid(p.drawn.filter(isBrRow), side));
+      const L = edges.map(edgesOf), h = o.half(), on = goesOn(p.drawn, side, (x, y) => { if (Math.max(Math.abs(x), Math.abs(y)) > H - 0.05) return true; const [X, Y] = h ? F().toL(x + ox, y + oy) : [0, 0]; return !!h && Math.abs(Math.max(Math.abs(X), Math.abs(Y)) - h) < 0.5; }), A = yield* apron([...L.flat(), ...bareEdges(p.drawn, wide, PAVE.road, rowGround, (x, y, row, ...c) => !!plan.shared(x, y) || over(row, ...c))].filter((e) => !on(e)), (x, y) => yard(x, y) + 0.03, street, inWet, streetTop(plan, segGrid(p.drawn, side), rowGround)); edges.forEach((b, i) => strip(b, L[i])); yield "apron";
       if (A.index.length) {
         const q = apronGeo(A, 2 * H); q.userData.own = true;
-        const m = new Mesh(q, e.paint.mt); m.name = "aprons"; writesDepth(m); m.renderOrder = -1; m.receiveShadow = true; g.add(m); e.apron = topOf([A], 4);
+        const m = new Mesh(q, e.paint.mt); m.name = "aprons"; writesDepth(m); m.renderOrder = -1; m.receiveShadow = true; g.add(m); e.apron = topOf(underfoot(A), 4);
       }
       yield "apron";
     }
     if (plan) { // the strips between two carriageways, as in a scene's square (world/medians.js)
       const road = segGrid(p.drawn, (r) => (r[0] <= 4 || r[0] === 6 ? wOf(r) / 2 : 0)), G = (e.grid ??= polyGrid(p.all, 2)), M = yield* medians(p.drawn, { one: (r) => r.ln?.[2] || 0, road, ground: rowGround, kerb: hex3(KERB), top: hex3(KERB_TOP), bar: bars(p.drawn, { touch: (x, y, q) => G.touch(x, y, q), wet: inWet, zebras: p.zebras, green: (p.T.cover || []).filter((c) => ["park", "grass", "wood"].includes(KINDS[c[0]])).map((c) => c[1]), skip: (x, y) => bridgeLift?.(x, y) > 0.05 || !!e.streets?.some((st) => st.contains(...st.f.inv(...f.toL(x + ox, y + oy)), 1)) }) });
-      if (M.index.length) e.median = topOf([M], 4); add(M, mats.layer.kerb); yield "medians";
+      const T = [M, between].filter((q) => q?.index.length); if (T.length) e.median = topOf(T, 4); add(M, mats.layer.kerb); if (between) add(between, mats.layer.road); yield "medians";
     }
     for (const b of edges) add(b, mats.layer.kerb);
+    if (cut) { cut.banks.fill = []; /* (an Array's own fill else: cutOf's lay is not asked here) */ const F = yield* cutFloor(cut, hill, "#7d6c4a"); add(between ? duck(F, { clear: (x, y) => lanes.clear(x, y, 3) + 2 } /* (well inside a carriageway too: at its edge the floor stays) */, between.filled) : F, mats.layer.floor); /* (threads of it lay on the asphalt of a crossing) */ yield "cut floor"; const b = cutBanks(cut.banks, (x, y) => { const g = hill(x, y), c = cut.at(x, y) + 0.5; return cut.street(x, y) ? Math.min(g, c) - 0.8 : g - c > 0.75 ? c : g; } /* (where another street's cut took the hill behind a bank its hem ends down there: up at the old hill it stood as a spike between two streets; where it ends in another street it goes under that one: brown squares lay on the asphalt of a crossing) */, "#7d6c4a", undefined, null, cut.street); if (b.index.length) e.dug = topOf([b]); add(lowered(b), mats.layer.floor); yield "cut banks"; add(lowered(fillBanks(dug.segs, (r) => dug.rows[r]?.soft, bank, hill, { c: VERGE_C, foot: BANK_C })), mats.layer.verge); yield "fill banks"; putCut(o.renderer, e, cut); cut.banks = null; yield "banks"; }
     // before a measured street's ends: footpath and asphalt from its own edge out to the map's crossing street
     for (const st of e.streets || []) { const T = (P) => P.flatMap(([a, q]) => { const [X, Y] = f.toM(...st.f.at(a, q)); return [X - ox, Y - oy]; });
       for (const m of mouths(st, p.roads, (u, v) => st.f.inv(...f.toL(u + ox, v + oy)), D.widthOf)) { if (T([[m.at, 0]]).some((v) => Math.abs(v) > H)) continue; // (the tile this end lies in lays it)
@@ -480,7 +532,7 @@ export function createDetail(o) {
     yield "dashes";
     if (e.sp && p.core?.lines) { const core = decodeRoads(p.core, DRIVEN), g = buildGraph([], { core }); p.core = { ...p.core, lines: linesBy(g, core, p.zebras, p.laneMarks?.stops), only: onlyBy(g, core, p.laneMarks?.arrows) }; yield "lines"; } // (its traffic waits at the lines as they are drawn)
     const low = (z) => !(bridgeLift?.(z.x, z.y) > 0.4), across = (p.zebras || []).concat(p.laneMarks?.stops || []).filter(low), arrowsAt = (p.laneMarks?.arrows || []).filter(low); // (tiles.js plan: crossings mapped, in photos, inferred at signals; stop lines and arrows in photos)
-    add(markings(p.marked, (row) => row.ln || [1, 1], baseLift, rowGround, across, arrowsAt, e.sp), mats.layer.mark); yield "marks";
+    add(markings(p.marked, (row) => row.ln || [1, 1], baseLift, rowGround, across, arrowsAt, e.sp, (p.things?.pts || []).filter((t) => /bus_(stop|shelter)$/.test(t[5] || "")).map((t) => [t[1], t[2]])), mats.layer.mark); yield "marks";
     if (across.length) add(zebraBands(across, streetG), mats.layer.mark);
     yield "zebras";
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
@@ -491,6 +543,13 @@ export function createDetail(o) {
     // style's guess), built off-thread in worker.js (with synchronous sliced main-thread fallback when Worker is absent)
     if (rows.length) {
       if (o.lodTier?.() !== "clean") while (pbrIdx < kinds.length) { kinds[pbrIdx++].map.userData.facadePbrInit?.(); yield "pbr"; }
+      // (two cells more on each side: a house over the seam goes down to the next tile's ground, not to the height at the edge carried on; Cao Bằng, up to 4.2 m in the air)
+      const W1 = N + 5, hw = new Float64Array(W1 * W1);
+      for (let j = 0; j < W1; j++) for (let i = 0; i < W1; i++) {
+        const a = Math.min(Math.max(i - 2, 0), N), b = Math.min(Math.max(j - 2, 0), N), q = a === i - 2 && b === j - 2 ? null : o.ground(ox - H + (i - 2) * GS, oy + H - (j - 2) * GS);
+        hw[j * W1 + i] = q?.[1] >= 9 ? q[0] : hv[b * P1 + a]; // (the next country tile not there yet: as at the edge)
+      }
+      const wide = gridHeight(hw, H + 2 * GS, N + 4), foot = (x, y) => { if (Math.max(Math.abs(x), Math.abs(y)) <= H) return gr(x, y); const [lx, ly] = hb ? f.toL(x + ox, y + oy) : [0, 0]; return hb && Math.abs(lx) < hb && Math.abs(ly) < hb ? gr(x, y) : wide(x, y); };
       const w = worker();
       let useSync = !w;
       if (w) {
@@ -505,11 +564,11 @@ export function createDetail(o) {
             for (let j = 2; j + 1 < row.length; j += 2) { cx += row[j]; cy += row[j + 1]; }
             rg[ri] = gr(cx / m, cy / m);
           }
-          const cg = Float32Array.from(validRows.flatMap((r) => { const z = []; for (let j = 2; j + 1 < r.length; j += 2) z.push(gr(r[j], r[j + 1])); return z; }));
+          const cg = Float32Array.from(validRows.flatMap((r) => { const z = []; for (let j = 2; j + 1 < r.length; j += 2) z.push(foot(r[j], r[j + 1])); return z; }));
           msg.rowGround = rg; msg.cornerGround = cg;
           xfer.push(rg.buffer, cg.buffer);
         } else {
-          msg.hv = hv; msg.H = H; msg.N = N;
+          msg.hv = hw; msg.H = H + 2 * GS; msg.N = N + 4;
         }
         e.bldgWait = true; e.bldgGeom = null; e.bldgErr = false;
         requestBuildings(msg, xfer).then((res) => {
@@ -540,7 +599,7 @@ export function createDetail(o) {
         let step = ROWS_PER_SLICE;
         for (let i = 0; i < rows.length; i += step) {
           const t0 = performance.now(), n = step;
-          const b = geomBuildings(rows.slice(i, i + n), gr, bopt), t = new BufferGeometry(); // (normals here, a slice each)
+          const b = geomBuildings(rows.slice(i, i + n), foot, bopt), t = new BufferGeometry(); // (normals here, a slice each)
           t.setAttribute("position", new BufferAttribute(b.position, 3)); t.setIndex(new BufferAttribute(b.index, 1)); t.computeVertexNormals();
           b.normal = t.attributes.normal.array; parts.push(b);
           step = Math.max(20, Math.min(n * 2, Math.round((n * STEP_MS) / Math.max(0.1, performance.now() - t0)))); // (the next slice's rows: ~STEP_MS of work, dense old quarters take fewer)
@@ -593,9 +652,9 @@ export function createDetail(o) {
     }
     const kl = o.kitLife?.(); // (divworld: crops, forest stands, ponds, herds and farmers of the region on the tile's clear spots)
     if (kl && p.life?.length) {
-      const sl = kl(p.life, o.frame()), O = occupancy(); // (a stand none of whose trunks is in a tree or a post that stands there, or in another stand's)
-      for (const [x, y, r] of (e.occ = null, held(e)).near(0, 0, 2 * H, (k) => k === "rooted" || k === "heads")) O.add("", [[x, y, r]]);
-      for (const q of sl.groups) if (q.cls !== "thing") q.list = q.list.filter(([x, y, yaw, s]) => { const c = Math.cos(yaw) * s, n = Math.sin(yaw) * s, F = q.feet.map(([u, v, r]) => [x + u * c + v * n, y + u * n - v * c, r * s]); if (F.some((f) => O.hit(...f) || Math.max(Math.abs(f[0]), Math.abs(f[1])) > H - f[2])) return false; /* (nor over the seam, where the next tile has its own) */ O.add("", F); return true; });
+      const sl = kl(p.life, o.frame(), p.all.length > 60), O = occupancy(); // (named: hit() answers with the owner, and "" read as nobody: a stand's stem stood in a street tree at Đồng Xoài; a stand none of whose trunks is in a tree or a post that stands there, or in another stand's)
+      for (const [x, y, r] of (e.occ = null, held(e)).near(0, 0, 2 * H, (k) => k === "rooted" || k === "heads")) O.add("stood", [[x, y, r]]);
+      for (const q of sl.groups) if (q.cls !== "thing") q.list = q.list.filter(([x, y, yaw, s]) => { const c = Math.cos(yaw) * s, n = Math.sin(yaw) * s, F = q.feet.map(([u, v, r]) => [x + u * c + v * n, y + u * n - v * c, r * s]); if (F.some((f) => O.hit(...f) || Math.max(Math.abs(f[0]), Math.abs(f[1])) > H - f[2])) return false; /* (nor over the seam, where the next tile has its own) */ O.add("stood", F); return true; });
       sl.groups = sl.groups.filter((q) => q.list.length);
       e.trunks = sl.groups.flatMap((q) => q.list.flatMap(([x, y, yaw, s]) => { const c = Math.cos(yaw) * s, n = Math.sin(yaw) * s; return q.cls === "thing" ? [] : q.feet.map(([u, v, r]) => [x + u * c + v * n, y + u * n - v * c, r * s]); })); e.goods = sl.groups.flatMap((q) => (q.cls === "thing" ? q.list.map(([x, y, , s]) => [x, y, Math.max(0.3, ...q.feet.map((d) => Math.hypot(d[0], d[1]) * 0.6 + d[2])) * s]) : [])); e.occ = null; // (every trunk of a stand, a beast's body, a hut: countrydraw.js feetOf)
       if (sl.mat) { sl.mat.dispose(); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, mats.kit, q.list.length); q.list.forEach(([x, y, yaw, s], i) => { tmpM.compose(tmpP.set(x, 0, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)); q.seat(tmpM.elements, sf, x, y, s); im.setMatrixAt(i, tmpM); if (q.cls === "trunk") crownsOf(q, x, y, yaw, s); }); kitIm(e, im, q.geo); g.add(im); if (q.cls === "thing" || (q.cls === "trunk" && q.feet.length === 1)) fix.push({ im, list: q.list, k: 0, cls: q.cls, r: q.feet[0]?.[2] || 0.3 }); } }
@@ -611,6 +670,14 @@ export function createDetail(o) {
       const im = new InstancedMesh(POOL.geo ??= new PlaneGeometry(16, 16).rotateX(-Math.PI / 2), POOL.mat ??= poolMat(), e.lights.length), hd = new InstancedMesh(POOL.head ??= new BoxGeometry(0.34, 0.06, 0.54), POOL.lit ??= new MeshBasicMaterial({ color: "#ffe2a8" }), e.lights.length);
       e.lights.forEach(([u, z, v, h], i) => { const k = h / 6.8; im.setMatrixAt(i, tmpM.compose(tmpP.set(u, z + 0.2, -v), tmpQ.identity(), tmpS.setScalar(k))); hd.setMatrixAt(i, tmpM.compose(tmpP.set(u, z + h + 0.02, -v), tmpQ, tmpS)); });
       im.computeBoundingSphere(); hd.computeBoundingSphere(); g.add(im, hd);
+    }
+    { const c = e.cells || e.cls, sea = (r) => afloat(c, H, r, e.cells ? 2 : 0), D = decksOf(p.all.filter((r) => !sea(r)), inWet, yard).concat(decksOf(p.all.filter(sea), () => true, yard)); if (D.length) { const q = decksGeo(D), m = new Mesh(q, deckMat()); q.userData.own = true; m.name = "decks"; m.castShadow = m.receiveShadow = true; g.add(m); yield "decks"; } }
+    // a wood from afar: its trees stand 20 m apart and end small and pale, a bald slope between them; each bears a wide low crown from 120 m on (systems/flora.js has the square's)
+    const wood = o.paint ? [] : p.trees.filter((t) => t[2] === 2);
+    if (wood.length) {
+      const q = (AFAR.geo ??= farCrown()).clone(), im = new InstancedMesh(q, mats.wood, wood.length), L = new Float32Array(wood.length * 4), tone = new Color();
+      wood.forEach(([x, y], i) => { const a = ((x * 13 + y * 7) % 1 + 1) % 1, s = 1.15 + 0.4 * a; im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, x * 7.1 + y), tmpS.set(s, 0.85 + 0.3 * a, s))); im.setColorAt(i, tone.setScalar(0.85 + 0.35 * ((a * 7) % 1))); L.set([110, 140, 0, 0], i * 4); });
+      q.userData.own = true; q.setAttribute("lodF", new InstancedBufferAttribute(L, 4)); im.name = "woods"; im.computeBoundingSphere(); g.add(im); yield "woods";
     }
     const by = new Map(), small = new Group();
     small.name = "small props"; g.add(small); e.small = small;
@@ -727,26 +794,31 @@ export function createDetail(o) {
       e.paint?.x.dispose(); e.paint?.mt.dispose(); e.paint = null;
       e.g.removeFromParent(); e.g = null; e.behind?.drop(); e.behind = null;
     }
-    e.brLift = null;
+    e.brLift = null; e.liftFor = null; e.dug = null; dropCut(e);
   }
   /** Out of range or a new scene: off the mask at once, faded out (dropped at once when not drawn yet). */
   function retire(e, at = now()) {
-    e.sim?.close(); e.sim = null; e.drive = null; e.L = e.rg = e.FR = null; e.grid = null; e.block = null; e.shown = false;
+    e.sim?.close(); e.sim = null; e.drive = null; e.L = e.rg = e.FR = null; e.grid = e.yards = e.lone = e.piers = null; e.block = null; e.shown = false;
     if (e.born && e.g) e.died = at; else { drop(e); tiles.delete(e.key); }
-    measured?.left(e.streets, e.key); e.streets = null;
+    measured?.left(e.streets, e); e.streets = null;
     rects();
   }
+  // One mask for two worlds, the 2.5D map's and the role-play's: whichever is being drawn has its own squares in it. The other one, built unseen meanwhile,
+  // writes nothing there (on the way back up the map's world took it at its first tile, and the country's houses stood inside the street tiles' own).
+  const mine = () => !DET.by || DET.by === tiles || now() - DET.at > 0.3;
+  /** This world is drawn now: the mask is its own at once. */
+  function mask() { if (DET.by === tiles) return; DET.by = null; setMaskFrame(F()); rects(); }
   /** The tiles fully faded in: the mask's boxes (the country layer's frame: x east, z south). */
   function rects() {
-    let n = 0;
-    for (const e of tiles.values()) if (e.shown && n < MAXR) DET.uDet.value[n++].set(e.ox - e.H, -e.oy - e.H, e.ox + e.H, -e.oy + e.H);
-    DET.uDetN.value = n; DET.by = tiles; DET.at = now(); hideCovered();
+    let n = 0; const m = mine();
+    for (const e of tiles.values()) if (e.shown && n < MAXR) { if (m) DET.uDet.value[n].set(e.ox - e.H, -e.oy - e.H, e.ox + e.H, -e.oy + e.H); n++; }
+    if (m) { DET.uDetN.value = n; DET.by = tiles; DET.at = now(); hideCovered(); }
     stats.tiles = n; stats.floors = [...floors.values()].filter((e) => e.g).length; stats.buildings = 0; stats.km = 0;
     for (const e of tiles.values()) if (e.plan && e.died == null) { stats.buildings += e.plan.stats.buildings + e.plan.stats.ms; stats.km += e.plan.stats.km; }
   }
   const clearFrame = () => {
     clearStreetTex();
-    for (const e of [...tiles.values()]) { measured?.left(e.streets, e.key); e.streets = null; drop(e); e.sim?.close(); tiles.delete(e.key); }
+    for (const e of [...tiles.values()]) { measured?.left(e.streets, e); e.streets = null; drop(e); e.sim?.close(); tiles.delete(e.key); }
     for (const e of floors.values()) drop(e); floors.clear();
     pending.clear();
     last = null;
@@ -792,12 +864,12 @@ export function createDetail(o) {
   /** Each frame (stream.update): fades; a new selection after moving 1 map unit (walking / driving, not at speed). */
   function update(mx, my, how) {
     if (dead) return;
-    if (POOL.mat) { const n = NIGHT.uLamps.value; POOL.mat.visible = POOL.lit.visible = n > 0.05; POOL.mat.opacity = n * 0.6; }
+    if (POOL.mat) { const n = NIGHT.uLamps.value; POOL.mat.visible = POOL.lit.visible = n > 0.05; POOL.mat.opacity = n * 0.37; }
+    HALF.value = o.half() || 0; LAP.value = Math.max(0, HALF.value - 0.6);
     SQUARE.value = (o.level?.() && o.half() + (o.world?.()?.pastWater || 0)) || 0;
     const fr = o.frame(), k = `${fr.x},${fr.y},${o.half()},${!!o.level?.()}`, tn = now();
-    if (k !== frameKey) { clearFrame(); frameKey = k; setMaskFrame(F()); } // (a new scene: its square and frame)
-    // (one mask for two worlds, the 2.5D map's and the role-play's: whichever is being drawn has its own squares in it)
-    if (DET.by === tiles) DET.at = now(); else if (now() - DET.at > 0.3) { setMaskFrame(F()); rects(); }
+    if (k !== frameKey) { clearFrame(); frameKey = k; if (mine()) setMaskFrame(F()); } // (a new scene: its square and frame)
+    if (DET.by === tiles) DET.at = now(); else if (mine()) mask();
     let moved = false;
     for (const e of [...tiles.values()]) {
       if (!e.born) continue;
@@ -833,13 +905,17 @@ export function createDetail(o) {
   const OVER = 20 + REACH; // m a tile's raised ground lies past its seam at most: half the widest street (8 lanes) with its pavement, then REACH
   const at = (X, Y, r = 0) => { const out = []; for (const e of tiles.values()) if (e.plan && e.died == null && Math.abs(X - e.ox) <= e.H + r && Math.abs(Y - e.oy) <= e.H + r) out.push(e); return out; };
   /** The height a foot or a wheel stands on at scene point (x, y) on a drawn street tile (core/space.js surfaceOf over
-   *  its ribbons, as steps() draws them: LIFT over the terrain, none at the square's edge; off them the terrain), else null (no tile drawn there). */
-  function surface(x, y) {
+   *  its ribbons, as steps() draws them: LIFT over the terrain, none at the square's edge; off them the terrain), else null (no tile drawn there).
+   *  way: under a bridge the height of the street one is on (its OSM number, or "low": what lies under every bridge), not the deck's, as world.js surfaceOn has it in the square. */
+  const footing = (e, u, v) => e.streetG?.(u, v) ?? e.land(u, v); // (what lies under a deck: the land, or on a hill the street, raised over it or cut into it: he fell 4.8 m through one before the deck began)
+  function surface(x, y, way) {
     const [X, Y] = F().toM(x, y);
     for (const e of at(X, Y)) {
       if (!e.surf) continue; // (steps() is not that far yet: the country's ground)
-      let z = Math.max(e.surf(X - e.ox, Y - e.oy), e.median?.(X - e.ox, Y - e.oy) ?? -Infinity);
-      for (const q of at(X, Y, OVER)) if (q.apron) z = Math.max(z, q.apron(X - q.ox, Y - q.oy)); // (the raised ground beside a street at the seam lies partly on the next tile)
+      const u = X - e.ox, v = Y - e.oy, up = way && e.brLift ? e.brLift(u, v) : 0; let cap = Infinity;
+      if (up >= 2) { const own = way === "low" ? [] : e.wayLifts.get(way); if (own) { let h = 0; for (const f of own) if (f) h = Math.max(h, f(u, v)); if (h <= up - 1.2) cap = footing(e, u, v) + h + 1.2; } }
+      const m = e.median?.(u, v) ?? -Infinity; let z = Math.max(e.surf(u, v, cap), m > cap ? -Infinity : m, e.dug?.(u, v) ?? -Infinity); if (way === "low" && up < 2 && e.brLift && z > footing(e, u, v) + 2 && deckRim(e.brLift, u, v)) z = e.surf(u, v, (cap = footing(e, u, v) + 1.2)); /* (under the rim of a deck he was lifted onto it: Hai Phong) */
+      for (const q of at(X, Y, OVER)) { if (q.apron) z = Math.max(z, q.apron(X - q.ox, Y - q.oy)); const k = q !== e && q.surf && q.brLift && !(cap < Infinity) ? q.brLift(X - q.ox, Y - q.oy) : 0; if (k > 0.5 && !(way === "low" && k >= 2)) z = Math.max(z, q.surf(X - q.ox, Y - q.oy)); } // (a deck is cut across its road, not along the seam: by a slanting one a part of it is the neighbour's; and the raised ground beside a street at the seam lies partly on the next tile)
       return z;
     }
     return null;
@@ -852,21 +928,21 @@ export function createDetail(o) {
     for (const e of at(X, Y, r)) { e.grid ??= polyGrid(e.plan.all, 2); if (e.grid.touch(X - e.ox, Y - e.oy, r)) return true; }
     return false;
   }
-  /** Is the map point (mx, my) on an island in the water (the country's 100 m cells do not know it: no boat there)? */
-  function isle(mx, my) { const f = o.frame(), X = (mx - f.x) * M_, Y = (f.y - my) * M_; return at(X, Y).some((e) => islesAt(e).inside(X - e.ox, Y - e.oy) >= 0); }
-  /** The height of a street tile's water surface at scene point (x, y) (its OSM water areas and waterways as drawn
-   *  above: 0.12 m over the tile's ground; else the country's 100 m cells that are drawn as water), or null on dry ground: the player swims there (world.js water). */
+  /** Is the map point (mx, my) on what a street tile draws as land (an island, a park on the shore: the country's 100 m cells do not know them: no boat there)? */
+  function isle(mx, my) { const f = o.frame(), X = (mx - f.x) * M_, Y = (f.y - my) * M_; return at(X, Y).some((e) => swims(e, X - e.ox, Y - e.oy) === 0); }
+  /** The height of a street tile's water surface at scene point (x, y) (swims; its own 0.12 m over the tile's ground), or null on dry ground: the player swims there (world.js water). */
   function wet(x, y) {
     const [X, Y] = F().toM(x, y);
     for (const e of at(X, Y)) {
-      if (!e.lift) continue;
-      const u = X - e.ox, v = Y - e.oy, mapped = wetBy(e)(u, v);
-      if (!mapped && islesAt(e).inside(u, v) >= 0) continue; // (an island in the water: the country's 100 m cells do not know it)
-      if (!mapped && !cellWet(e.cls, e.H, u, v)) continue;
-      const h = e.lift(u, v) - DOWN * e.ramp(u, v) + (mapped ? 0.12 : 0.02); e.dryBy ??= segGrid(e.plan.roads, (r) => D.widthOf(r) / 2 + 2); e.grid ??= polyGrid(e.plan.all, 2);
-      if (e.dryBy.clear(u, v, 1) < 0 || surface(x, y) > h + 0.6 || (!mapped && e.grid.touch(u, v, YARD_M))) return null; // (a street over it, and a house's yard, are dry)
+      if (!e.land) continue;
+      const u = X - e.ox, v = Y - e.oy, s = swims(e, u, v); if (!s) continue;
+      const h = e.land(u, v) - DOWN * e.ramp(u, v) + (s === 2 ? 0.12 : 0.02); if (s < 0 || surface(x, y, "low") > h + 0.6) return null; /* (the water lies under a bridge, not on its deck: who swam there was lifted onto it, the islands' bridges) */
       return h;
     }
+    for (const e of tiles.values()) if (e.none && !e.failed && Math.abs(X - e.ox) <= e.H && Math.abs(Y - e.oy) <= e.H) {
+      const f = o.frame(), s = o.seaAt?.(f.x + X / M_, f.y - Y / M_, true), g = o.ground(X, Y)?.[0] ?? 0; // (the sea's line as it is drawn: shore.js)
+      if (s && s.d < 64 ? s.d < 0 && s.up < 0.8 : cellWet(e.cls, e.H, X - e.ox, Y - e.oy, 0, placeOf(e))) return g + 0.02;
+    } // (the open sea has no street tile: he stood on it off Hoang Sa)
     return null;
   }
   /** The tiles' crowns within R of scene point (x, y) as systems/flora.js gives the square's ([[x, z, y, r]]), and their wires ([x, z, −y …] by pairs). */
@@ -880,23 +956,30 @@ export function createDetail(o) {
     for (const e of at(X, Y, R)) if (e.wires) { const dx = e.ox - X + x, dy = e.oy - Y + y; out.push(e.wires.map((q, i) => (i % 3 === 0 ? q + dx : i % 3 === 2 ? q - dy : q))); }
     return out;
   }
+  const fenced = (e) => (e.fenced ||= fenceGrid((e.plan.things?.lines || []).filter((l) => l[0] !== "wire")));
+  /** The walls, fences and hedges of the street tiles within R of scene point (x, y), straight pieces as drawn: [[ax, ay, bx, by, height]] in scene metres. */
+  function fences(x, y, R) {
+    const f = F(), [X, Y] = f.toM(x, y), out = []; for (const e of at(X, Y, R)) for (const s of fenced(e).near(X - e.ox, Y - e.oy, R)) out.push([...f.toL(s[0] + e.ox, s[1] + e.oy), ...f.toL(s[2] + e.ox, s[3] + e.oy), s[4]]); return out;
+  }
   /** A street tile's thing (a trunk, a post, a stall: its plan's things, world/place.js occupancy discs) within r of scene
    *  point (x, y): the player's way off the square (world.js solid); keep(owner): those that count. */
-  function solid(x, y, r = 0.4, keep = null) {
+  function solid(x, y, r = 0.4, keep = null, z = 0) { // (z: the feet over the ground: who jumps or flies passes over a fence)
     const [X, Y] = F().toM(x, y);
     for (const e of at(X, Y, r)) {
-      if (held(e).hit(X - e.ox, Y - e.oy, r, keep)) return true;
+      if (held(e).hit(X - e.ox, Y - e.oy, r, keep) || fenced(e).hit(X - e.ox, Y - e.oy, r, z)) return true;
     }
     return false;
   }
   /** The ground tile e's things hold: its plan's, and the trunks of the region's stands (steps "life"); "kit-bodies": those that are bodies now. */
-  const held = (e) => { if (!e.occ) { e.occ = occupancy(); const L = e.plan.things?.pts || [], disc = ([shape, tx, ty]) => [tx, ty, e.stems?.get(`${tx},${ty}`) ?? thingRadius(shape)]; e.occ.set("rooted", L.filter((t) => /trunk|post/.test(thingClass(t[0]))).map(disc).concat(e.trunks || [])); e.occ.set("heads", (e.plan.heads || []).map((h) => [h.x, h.y, POST_R])); e.occ.set("things", L.filter((t) => thingClass(t[0]) === "thing").map(disc).concat(e.goods || [])); } return e.occ; };
+  const signDiscs = (e) => (e.plan.signs || []).filter((q) => q.hasPost !== false).map((q) => [q.x, q.y, POST_R]); // (in held() too: what a tile holds is read anew whenever its trees or its goods come, and its sign posts were lost with it: one drove through them)
+  const held = (e) => { if (!e.occ) { e.occ = occupancy(); const L = e.plan.things?.pts || [], disc = ([shape, tx, ty]) => [tx, ty, e.stems?.get(`${tx},${ty}`) ?? thingRadius(shape)]; e.occ.set("rooted", L.filter((t) => /trunk|post/.test(thingClass(t[0]))).map(disc).concat(e.trunks || [])); e.occ.set("heads", (e.plan.heads || []).map((h) => [h.x, h.y, POST_R])); e.occ.set("things", L.filter((t) => thingClass(t[0]) === "thing").map(disc).concat(e.goods || [])); e.occ.set("tolls", (e.plan.tolls || []).flatMap((t) => t.posts.map(([x, y]) => [x, y, 0.3]))); e.occ.set("signs", signDiscs(e)); } return e.occ; };
   /** A bridge's parapet within r of scene point (x, y), for one who stands at me (world/bridges.js railWall). */
   const rail = (x, y, r, me) => { const f = F(), [X, Y] = f.toM(x, y); for (const e of at(X, Y, 2)) if (e.rail) { const [u, v] = f.toM(me[0], me[1]); if (e.rail(X - e.ox, Y - e.oy, r, [u - e.ox, v - e.oy, me[2]])) return true; } return false; };
   /** Those within R of scene point (x, y): [[x, y, r]] in scene metres (rooted: only what nothing but a hard blow moves; or a filter of owners). */
   function posts(x, y, R, rooted = false) {
     const f = F(), [X, Y] = f.toM(x, y), out = [];
-    for (const e of at(X, Y, R)) for (const [u, v, r] of held(e).near(X - e.ox, Y - e.oy, R, typeof rooted === "function" ? rooted : rooted ? (k) => k === "rooted" || k === "heads" || k === "signs" /* (the posts of traffic lights and signs: physics had none there, a ball flew through) */ : undefined)) out.push([...f.toL(u + e.ox, v + e.oy), r]);
+    for (const e of at(X, Y, R)) for (const [u, v, r] of held(e).near(X - e.ox, Y - e.oy, R, typeof rooted === "function" ? rooted : rooted ? (k) => k === "rooted" || k === "heads" || k === "signs" || k === "tolls" /* (the posts of traffic lights and signs: physics had none there, a ball flew through) */ : undefined)) out.push([...f.toL(u + e.ox, v + e.oy), r]);
+    if (rooted !== true) for (const e of at(X, Y, R)) for (const s of fenced(e).near(X - e.ox, Y - e.oy, R)) { const p = f.toL(s[5] + e.ox, s[6] + e.oy); if (typeof rooted !== "function" || rooted("fence", p)) out.push([...p, HALF, s[4]]); } // (a fence: its nearest point, and its height)
     return out;
   }
   /** What a push moves or a hard blow fells within R of scene point (x, y), as physics/around.js takes it: [{key, cls, x, y, r, name}]. */
@@ -1002,12 +1085,25 @@ export function createDetail(o) {
     if (q.ux != null) { const c = Math.cos(f.angle), sn = Math.sin(f.angle); o.ux = q.ux * c + q.uy * sn; o.uy = -q.ux * sn + q.uy * c; }
     return o;
   });
+  /** The guide posts of a drawn tile's roads outside towns (world/guide_posts.js), outside the scene's square. */
+  function tileGuides(e, f, signs = []) {
+    if (!e.surf || !e.sp) return []; const road = segGrid(e.plan.roads, (r) => (r[0] <= 4 || r[0] === 6 ? D.widthOf(r) / 2 : 0)), hl = o.half() || 0; e.grid ??= polyGrid(e.plan.all, 2);
+    const wet = wetBy(e);
+    let edges = []; if (e.plan.core?.ways) try { edges = decodeRoads(e.plan.core).edges; } catch { /* an older tile */ }
+    return guidePosts(e.plan.marked, { edges, top: (x, y) => e.surf(x, y), wet, bridge: (x, y) => e.brLift?.(x, y) || 0, free: (x, y) => { if (Math.abs(x) > e.H || Math.abs(y) > e.H || road.clear(x, y, 3) < 0.4 || e.between?.(x, y) || wet(x, y) || e.grid.touch(x, y, 0.3) || held(e).hit(x, y, 0.2) || signs.some((q) => q.hasPost !== false && Math.hypot(q.x - x, q.y - y) < 0.5)) return false; const [sx, sy] = f.toL(x + e.ox, y + e.oy); return Math.max(Math.abs(sx), Math.abs(sy)) > hl; } });
+  }
+  /** The give-way and stop lines of a drawn tile, by its signs (geom.js giveWays); again when more signs came. */
+  function giveLines(e) {
+    if (e.yields) { e.yields.removeFromParent(); e.yields.geometry.dispose(); e.yields = null; } if (!e.g || !e.sp) return;
+    const p = e.plan, L = giveWays(p.signs, p.marked, e.sp, (p.zebras || []).concat(p.laneMarks?.stops || []), (r) => r.ln || [1, 1]).filter((q) => Math.abs(q.axis[0][0]) < e.H && Math.abs(q.axis[0][1]) < e.H && !(e.brLift?.(...q.axis[0]) > 0.4)); if (!L.length) return;
+    const m = (e.yields = new Mesh(geo(markPaint(L, e.land)), mats.layer.mark)); m.geometry.userData.own = true; m.receiveShadow = true; e.g.add(m);
+  }
   /** A drawn tile's plan list k (heads, signs, zebras) within r of scene point (x, y), in scene metres (cached per tile). */
   function near(k, x, y, r) {
     const f = F(), [X, Y] = f.toM(x, y), out = [];
     for (const e of at(X, Y, r)) {
-      if (k === "signs" && e.born && signDoc() && !e.plan.signs) { e.plan.signs = tileSigns(e, f); e.drive = null; soundSigns(e); held(e).set("signs", e.plan.signs.filter((q) => q.hasPost !== false).map((q) => [q.x, q.y, POST_R])); }
-      if (k === "iron" && e.born) tileIron(e, (u, v) => { const [sx, sy] = f.toL(u + e.ox, v + e.oy); return Math.max(Math.abs(sx), Math.abs(sy)) > o.half() && !e.streets?.some((st) => st.contains(...st.f.inv(sx, sy), 1)); });
+      if (k === "signs" && e.born && signDoc() && !e.plan.signs) { { const S = tileSigns(e, f); e.plan.signs = S.concat(tileGuides(e, f, S)); } e.drive = null; soundSigns(e); held(e).set("signs", signDiscs(e)); giveLines(e); }
+      if (k === "iron" && e.born) tileIron(e, (u, v) => { const [sx, sy] = f.toL(u + e.ox, v + e.oy); return Math.max(Math.abs(sx), Math.abs(sy)) > o.half() && !e.streets?.some((st) => st.contains(...st.f.inv(sx, sy), 1)); }, wetBy(e));
       if (!e.born || !e.plan[k]?.length) continue;
       const L = (e.L ??= {})[k] ??= toScene(e, e.plan[k], f);
       if (k === "signs" && o.onMapillary && L.some((q) => q.mapillary)) o.onMapillary(mlyLayer);
@@ -1084,7 +1180,7 @@ export function createDetail(o) {
   function mini(x, y, r) {
     const [X, Y] = F().toM(x, y), [a, b] = F().toM(x + 100, y);
     return at(X, Y, r).filter((e) => e.born).map((e) => {
-      e.mini ??= { roads: e.plan.roads, water: e.plan.water, land: islesOf(e.plan).rings, coast: e.plan.coast || [], rivers: e.plan.rivers, buildings: e.plan.all, sea: (e.cls || []).flatMap((_, i) => { const n = Math.round(Math.sqrt(e.cls.length)), s = (2 * e.H) / n, x0 = -e.H + (i % n) * s, y0 = e.H - (Math.floor(i / n) + 1) * s; return cellWet(e.cls, e.H, x0 + s / 2, y0 + s / 2) ? [[x0, y0, s]] : []; }) };
+      e.mini ??= { roads: e.plan.roads, water: e.plan.water, land: islesOf(e.plan).rings, coast: e.plan.coast || [], rivers: e.plan.rivers, buildings: e.plan.all, sea: (e.cls || []).flatMap((_, i) => { const n = Math.round(Math.sqrt(e.cls.length)), s = (2 * e.H) / n, x0 = -e.H + (i % n) * s, y0 = e.H - (Math.floor(i / n) + 1) * s, w = (x, y) => !!swims(e, x, y), all = w(x0 + s / 2, y0 + s / 2); if (!e.sea || [0.01, 0.99].every((a) => [0.01, 0.99].every((b) => w(x0 + a * s, y0 + b * s) === all))) return all ? [[x0, y0, s]] : []; return Array.from({ length: 16 }, (_, k) => [x0 + ((k % 4) * s) / 4, y0 + (Math.floor(k / 4) * s) / 4, s / 4]).filter(([a, b, q]) => w(a + q / 2, b + q / 2)); }) };
       return { X: X - e.ox, Y: Y - e.oy, turn: Math.atan2(b - Y, a - X), C: e.mini };
     });
   }
@@ -1145,7 +1241,7 @@ export function createDetail(o) {
     for (const e of at(X, Y, r)) for (const [u, z, v, h] of e.lights || []) if (Math.hypot(u + e.ox - X, v + e.oy - Y) < r) { const [a, b] = F().toL(u + e.ox, v + e.oy); out.push([a, z, b, h]); }
     return out;
   }
-  return { update, rail, mini, isle, lights, iron, veil, tone, province(mx, my) { const e0 = tiles.values().next().value, u = e0 && (2 * e0.H) / M_; return u && tiles.get(`${Math.floor(mx / u)}/${Math.floor(my / u)}`)?.prov; }, water: (on) => { waterOn = on; mats.layer.water.visible = on && gk > 0; }, shown: (x, y) => !!tiles.get(`${x}/${y}`)?.shown, /** Is it known that no street tile is there (the open sea)? */ bare: (x, y) => { const e = tiles.get(`${x}/${y}`); return !!e?.none && !e.failed; }, whole, fading: () => [...tiles.values()].filter((e) => e.g && e.fa < 1).map((e) => { const s = (2 * e.H) / M_; return [e.x * s, e.y * s, s, e.fa]; }), hit, solid, ground, posts, fixtures, crowns, wires, wet, ray, roof, wall, house, kept, nearRoad, agents, heads, signs, zebras, piece, foot, surface, land, clearStreetTex, clearFrame, dispose, stats, root, get waiting() { let n = busy || !last ? 1 : 0; for (const e of tiles.values()) if (!e.born && !e.none && e.died == null) n++; return n; }, /** The squares there are to draw (not those of the open sea, which have none: a picture that waited for as many drawn as there are here never cleared at Ha Long). */ get count() { let n = 0; for (const e of tiles.values()) if (!e.none) n++; return n; } };
+  return { update, mask, rail, mini, isle, lights, iron, veil, tone, province(mx, my) { const e0 = tiles.values().next().value, u = e0 && (2 * e0.H) / M_; return u && tiles.get(`${Math.floor(mx / u)}/${Math.floor(my / u)}`)?.prov; }, water: (on) => { waterOn = on; mats.layer.water.visible = on && gk > 0; }, shown: (x, y) => !!tiles.get(`${x}/${y}`)?.shown, /** Is it known that no street tile is there (the open sea)? */ bare: (x, y) => { const e = tiles.get(`${x}/${y}`); return !!e?.none && !e.failed; }, whole, fading: () => [...tiles.values()].filter((e) => e.g && e.fa < 1).map((e) => { const s = (2 * e.H) / M_; return [e.x * s, e.y * s, s, e.fa]; }), hit, solid, ground, posts, fences, fixtures, crowns, wires, wet, ray, roof, wall, house, kept, nearRoad, agents, heads, signs, zebras, piece, foot, surface, land, clearStreetTex, clearFrame, dispose, stats, root, get waiting() { let n = busy || !last ? 1 : 0; for (const e of tiles.values()) if (!e.born && !e.none && e.died == null) n++; return n; }, /** The squares there are to draw (not those of the open sea, which have none: a picture that waited for as many drawn as there are here never cleared at Ha Long). */ get count() { let n = 0; for (const e of tiles.values()) if (!e.none) n++; return n; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

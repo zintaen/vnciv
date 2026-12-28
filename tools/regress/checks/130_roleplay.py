@@ -39,7 +39,7 @@ CHECKS = [
          cmd=["tools/perf_heap.py", "--desktop", "--budget", "3072", "--gpu-budget", "2048", "--runs", "5", "--from-map", "4588,7227,6", "--switches", "0", "--no-streets", "--churn", "570"]),
     dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
          url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("until", f"({FEET}).n >= 3", 60000), ("save", "f", FEET)],  # (the rigged locals have loaded)
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("until", f"({FEET}).n >= 3", 240000), ("save", "f", FEET)],  # (the rigged locals have loaded: on two cores without a graphics chip the third stood there after 106 to 159 s in 2026.12.6 too; whether there are people at all: check 305)
          expect="S.f.n >= 3 && S.f.bad === 0 || (console.log(JSON.stringify(S)), false)"),
     dict(name="2D: a click opens the province the tooltip names, also where the real outline and the hex disagree (border cells)",
          steps=[("until", "__app.w.admin"), ("js", "__app.ui.setMapItem('crops', false)"),  # (a crop's own tooltip is not the province's)
@@ -67,9 +67,11 @@ CHECKS = [
                               "(() => { const f = window.fetch; window.fetch = (u, ...a) => (/basis_transcoder\\.wasm/.test(String(u?.url || u)) ? new Promise((ok) => setTimeout(ok, 25000)).then(() => f(u, ...a)) : f(u, ...a)); })()",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
                 ("js", "import('./js/ext/game/ground.js').then((m) => { window.__G = m.GROUND; }); import('./js/ext/game/world/ktx2.js').then((m) => { window.__K = m; })"),
-                # (300 s: CI's 4-vCPU software-GL runner took 150-160 s here after the 25 s hold, locally 4x-throttled ~35 s;
-                # the check is about the format, not the speed)
-                ("until", "window.__G && __G.uGA.value", 300000), ("save", "g", "[!!__G.uGA.value.isCompressedArrayTexture, !!__G.uGN.value.isCompressedArrayTexture, __K.ktxOK()]"),
+                # (450 s since 2026-12-28: the check is about the format, not the speed, and release 2 missed the former 300 s twice on
+                # busy sandboxes. The figure to watch: four passing runs of release 2 in a sandbox took 358, 362, 363 and 369 s for the whole
+                # check (the runner's PASS line), some 270 s of them this wait; a run far over that on a quiet machine has a cause to be found.
+                # CI's 4-vCPU software-GL runner took 150-160 s here after the 25 s hold in its day, locally 4x-throttled ~35 s)
+                ("until", "window.__G && __G.uGA.value", 450000), ("save", "g", "[!!__G.uGA.value.isCompressedArrayTexture, !!__G.uGN.value.isCompressedArrayTexture, __K.ktxOK()]"),
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.g.join() === 'true,true,true' || (console.log(JSON.stringify(S)), false)"),
 ]

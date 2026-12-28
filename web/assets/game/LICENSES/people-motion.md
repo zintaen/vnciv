@@ -7,6 +7,7 @@ adapted: turned into this game's own skeleton, looped, levelled, and stored as j
 |---|---|---|---|
 | standing | [100STYLE](https://www.ianxmason.com/100style/) ([Zenodo 8127870](https://zenodo.org/record/8127870)), Neutral | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "The 100STYLE Dataset - Ian Mason"; Ian Mason, Sebastian Starke, Taku Komura, "Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases", 2022, doi 10.1145/3522618 |
 | walking, running | [Open Motion Project](https://accad.osu.edu/research/motion-lab/mocap-system-and-data), Female1, Male1, Male2 | [CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/) | "Open Motion Project by ACCAD/The Ohio State University" |
+| getting up from the ground (rise.bin.gz, tools/people/rise.py; the roll from the back onto all fours is ours) | the same: Male1 A7 and A10, Male2 A7 (backwards) and A10 | CC BY 3.0 Unported | the same |
 
 Not used: AIST++ (its annotations are CC BY 4.0, the dance videos they were taken from are for research only).
 

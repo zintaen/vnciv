@@ -208,7 +208,8 @@ function* staticSteps(ctx, vp, w, opts) {
       ctx.save();
       lo.world();
       try {
-        l.draw(ctx, vp, w, lo);
+        const part = l.draw(ctx, vp, w, lo); // (a long one is a generator: it stops between its tiles, as the steps do between the layers)
+        if (part?.next) while (!part.next().done) { yield; if (D) D.layer = l.id; }
       } catch (err) {
         layerError(l, "draw", err);
       }

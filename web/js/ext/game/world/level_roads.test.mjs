@@ -51,6 +51,17 @@ for (const gap of [100, 40, 12]) {
   const V = run(levelRoads([[4, 0, 0, 60, 0]], (x, y) => 0.25 * y, () => 5, () => false, null, (x) => (x < 1 ? 0.2 : null))); let step = 0;
   assert.ok(Math.abs(V.ground(0, 0) - 0.2) < 0.01); for (let x = 0; x < 60; x += 0.25) step = Math.max(step, Math.abs(V.ground(x + 0.25, 0) - V.ground(x, 0))); assert.ok(step < 0.06 && V.ground(40, 0) > 1.2, `${step}`);
 }
+{ // two tiles of 104 m half side by side on a hill of 30 %: a street aslant over their common side, one along it, and side streets that raise them in the one tile alone. The same height on the side from both
+  const E = 104, hill = (x, y) => 0.3 * y + 0.1 * x + 2 * Math.sin((x + y) / 25), over = [3, 85, -20, 130, 30], along = [4, 103, 45, 96, 95], worst = (edge) => {
+    const at = (dx) => (x, y) => hill(x + dx, y), to = (r, dx) => r.map((v, i) => (i % 2 ? v - dx : v));
+    const A = [over, along, [5, 85, -20, 30, -20], [5, 85, -20, 85, 60]], B = [over, along, [4, 130, 30, 130, 90], [4, 130, 30, 190, 30]].map((r) => to(r, 2 * E));
+    const a = run(levelRoads(A, at(0), () => 6, () => false, null, null, edge)), b = run(levelRoads(B, at(2 * E), () => 6, () => false, null, null, edge)); let m = 0, wall = 0;
+    for (let y = -E; y <= E; y += 0.5) m = Math.max(m, Math.abs(a.ground(E, y) - b.ground(-E, y)));
+    for (let t = 0; t < 0.33; t += 0.004) wall = Math.max(wall, Math.abs(a.ground(85 + 45 * (t + 0.004), -20 + 50 * (t + 0.004)) - a.ground(85 + 45 * t, -20 + 50 * t))); return [m, wall];
+  };
+  const was = worst(0), is = worst(E); console.log("on the side of two tiles: step before", was[0].toFixed(2), "m, now", is[0].toFixed(2), "; along the street in 27 cm", was[1].toFixed(2), is[1].toFixed(2));
+  assert.ok(is[0] < 0.05 && is[1] < 0.3, `${is}`);
+}
 const WEB = fileURLToPath(new URL("../../../../", import.meta.url)), gm = JSON.parse(readFileSync(`${WEB}data/game/manifest.json`));
 if (!existsSync(WEB + gm.archive.dev_url)) console.log("skipped on real data: the archive is not built here");
 else {

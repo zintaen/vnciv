@@ -23,7 +23,7 @@ import { free, reflectance } from "../../core/util.js";
 import { CLEAR } from "../../core/space.js";
 import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { cloneGm, DET, inDet, preserveGm } from "./detail/mask.js";
-import { track } from "./look/shade.js";
+import { MATTE, track, wear } from "./look/shade.js";
 import { lift } from "./world/cascades.js";
 import { FORM_V, shapeAt } from "./world/treeform.js";
 
@@ -144,7 +144,7 @@ export function configure(o) { env = { fetch: (...a) => refetch(...a), base: glo
 const get = async (f) => { const r = await E().fetch(url(f)); if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r; };
 const tries = new Map();
 /** What failed is let go after a while (askAgain), so that whoever needs it asks again: kept, a model missed once was missing until the page was loaded anew. */
-const forget = (map, key, e) => { if (refused(e)) return; const n = (tries.get(key) || 0) + 1, p = map.get(key); tries.set(key, n); askAgain(() => { if (map.get(key) === p) map.delete(key); }, n); };
+const forget = (map, key, e, redo = () => told(key)) => { if (refused(e)) return; const n = (tries.get(key) || 0) + 1, p = map.get(key); tries.set(key, n); askAgain(() => { if (map.get(key) === p) { map.delete(key); redo(); } }, n); };
 /** The manifest (web/assets/game/kit.json); null when it cannot be read (the next call asks again). */
 export function manifest() {
   return (kit ??= get("kit.json").then((r) => r.json()).catch(() => null).then((k) => { if (!k) kit = null; return (kitNow = k); }));
@@ -572,7 +572,7 @@ export function loadPack(pack, opts = undefined) {
         for (const [n, g] of m) ready.set(n, clearStem(n, byHand(n, g)));
         tries.delete(pack); return m;
       }, prio, epoch);
-    })().catch((e) => { console.warn("game assets:", e.message); if (!none) forget(packs, pack, e); return new Map(); }));
+    })().catch((e) => { console.warn("game assets:", e.message); if (!none) forget(packs, pack, e, () => loadPack(pack).then((m) => { if (m.size) told(pack); })); return new Map(); }));
   }
   return packs.get(pack);
 }
@@ -623,58 +623,56 @@ export async function lodTable() {
 }
 const levelP = new Map(); // level file → promise (fetched once)
 const onLevel = new Set();
-/** fn() after each level file lands (world.js re-buckets its instances); returns the unsubscribe. */
+const told = (again) => { for (const f of onLevel) f(again); };
+/** fn() after each level file lands, and fn(what) when a pack that failed is in after all or a level file that failed may be asked for again (world.js re-buckets its instances); returns the unsubscribe. */
 export function onLevels(fn) { onLevel.add(fn); return () => onLevel.delete(fn); }
 /** Whether `name`'s level lv is in; if not, starts fetching the one file that holds it (that pack's level lv, every
  * asset of the pack at once) and returns false. Levels the asset does not have count as in. */
 export function needLevel(name, lv, prio = 0) {
-  if (!lv) { if (ready.has(name)) return true; const p = packOf(name); if (p) loadPack(p, prio ? { priority: prio } : undefined).then(() => { for (const f of onLevel) f(); }); return !p; } // (LOD0: the pack itself)
+  if (!lv) { if (ready.has(name)) return true; const p = packOf(name); if (p) loadPack(p, prio ? { priority: prio } : undefined).then(() => { if (ready.has(name)) told(); }); return !p; } // (LOD0: the pack itself; one that failed is not told: who hears it asks at once again, and without a pause between the page stood still for good)
   if (ready.has(`${name}@${lv}`)) return true;
   const e = full.get(name), l = e?.lods.find((x) => x.level === lv);
   if (!l) return true;
-  if (!levelP.has(l.file)) levelP.set(l.file, loadLevel(e.pack, l.file, lv, prio).then(() => { tries.delete(l.file); for (const f of onLevel) f(); }).catch((x) => { console.warn("game assets: LOD", l.file, x.message); forget(levelP, l.file, x); }));
+  if (!levelP.has(l.file)) levelP.set(l.file, loadLevel(e.pack, l.file, lv, prio).then(() => { tries.delete(l.file); told(); }).catch((x) => { console.warn("game assets: LOD", l.file, x.message); forget(levelP, l.file, x); }));
   return false;
 }
 /** Settles when `name`'s level lv has been fetched (or failed); needLevel starts it. */
 export const levelDone = (name, lv) => levelP.get(full.get(name)?.lods.find((x) => x.level === lv)?.file) || Promise.resolve();
 /** Every level fetch started so far, settled (tests, the payload count). */
 export const levelsIdle = async () => { let n; do { n = levelP.size; await Promise.all(levelP.values()); } while (levelP.size !== n); };
-/** How high the connected piece of a vertex reaches (corners at one place count as one; key: what else must agree). */
+/** The connected piece a vertex belongs to, as one of its vertices (corners at one place count as one; key: what else must agree). */
 function pieces(g, key = () => "") {
   const p = g.attributes.position, ix = g.index.array, n = p.count, par = new Int32Array(n), at = new Map();
   const of = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
   for (let i = 0; i < n; i++) { const k = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)},${key(i)}`; par[i] = at.get(k) ?? i; if (par[i] === i) at.set(k, i); }
   for (let i = 0; i + 2 < ix.length; i += 3) { par[of(ix[i + 1])] = of(ix[i]); par[of(ix[i + 2])] = of(ix[i]); }
-  const hi = new Float32Array(n);
-  for (let i = 0; i < n; i++) hi[of(i)] = Math.max(hi[of(i)], p.getY(i));
-  return (i) => hi[of(i)];
+  return of;
 }
 /** A stand's flat dark plates, one at each trunk's foot, go: on a slope they stood out of the grass, and the ground paints its own floor. */
 function noPlates(g) {
-  const ix = g.index.array, hi = pieces(g), out = [];
+  const p = g.attributes.position, ix = g.index.array, of = pieces(g), hi = new Float32Array(p.count), out = [];
   if (g.groups.length > 1) return g;
-  for (let i = 0; i + 2 < ix.length; i += 3) if (hi(ix[i]) > 0.05) out.push(ix[i], ix[i + 1], ix[i + 2]);
+  for (let i = 0; i < p.count; i++) hi[of(i)] = Math.max(hi[of(i)], p.getY(i));
+  for (let i = 0; i + 2 < ix.length; i += 3) if (hi[of(ix[i])] > 0.05) out.push(ix[i], ix[i + 1], ix[i + 2]);
   g.setIndex(new BufferAttribute(new ix.constructor(out), 1)); if (g.groups.length) { const m = g.groups[0].materialIndex; g.clearGroups(); g.addGroup(0, out.length, m); }
   return g;
 }
 const STAND = /^(forest_|plantation_|bamboo_grove|rubber_tree_row)/, PLANTED = /^(tree_|palm_|bamboo_|forest_|plantation_|rubber_tree)/;
 const raised = new Map(); // tree → the two heights of raise(), the same for all its levels
-/** The wood of a tree that carries its crown (a limb that begins under c and ends over it), per vertex; and, where such a limb
- *  stands out from the stem under c, the stem drawn longer and the crown closer by as much: the tree's height stays. */
-function raise(name, g, c) {
-  const p = g.attributes.position, w = g.attributes.wind, n = p.count, bears = new Uint8Array(n), wood = (i) => !w || w.getY(i) < 0.01, hi = pieces(g, wood);
-  for (let i = 0; i < n; i++) bears[i] = wood(i) && hi(i) > c ? 1 : 0;
+/** Where a limb stands out from the stem under c, the stem is drawn longer and the crown closer by as much: the tree's height stays. */
+function raise(name, g, c, wood) {
+  const p = g.attributes.position, n = p.count;
   if (!raised.has(name)) {
     const top = g.boundingBox.max.y; let reach = c;
-    for (let i = 0; i < n; i++) { const y = p.getY(i); if (bears[i] && y > 1.5 && y < reach && Math.hypot(p.getX(i), p.getZ(i)) > 1.2) reach = y; }
+    for (let i = 0; i < n; i++) { const y = p.getY(i); if (wood(i) && y > 1.5 && y < reach && Math.hypot(p.getX(i), p.getZ(i)) > 1.2) reach = y; }
     const from = 0.6 * reach; raised.set(name, reach < c ? [from, from + ((c - reach) * (top - from)) / (top - reach), top] : null);
   }
   const r = raised.get(name);
   if (r) for (let i = 0; i < n; i++) { const y = p.getY(i), [a, b, t] = r; if (y > 0 && y < t) p.setY(i, y < a ? (y * b) / a : b + ((y - a) * (t - b)) / (t - a)); }
-  return bears;
 }
-/** What a street's tree keeps clear: the boughs of a tree that hang lower than CLEAR m (at its smallest scale, 0.85; of a small
- *  tree the lower 55 %) and stand out from its stem are cut, but for the limbs that carry the crown, as the parks service does: people, a truck and the camera pass. */
+/** What a street's tree keeps clear, CLEAR m (at its smallest scale, 0.85; of a small tree the lower 55 %): no limb hangs lower beside
+ *  its stem (raise), and the leaves that do are cut, and a buttress wider than one walks round: people, a truck and the camera pass. A piece goes
+ *  whole or not at all, and no limb goes: cut in part, or cut though it carried others, it left stumps, spikes and boughs in the air. */
 export function clearStem(name, g) {
   if (STAND.test(name) && g.index && !g.userData?.impostor) noPlates(g);
   if (PLANTED.test(name) && g.index && !g.userData?.impostor) { // the foot goes on into the earth: on a slope it hung over its lower side
@@ -685,15 +683,17 @@ export function clearStem(name, g) {
   if (!/^tree_/.test(name) || g.userData?.impostor || !g.index) return g;
   if (!g.boundingBox) g.computeBoundingBox();
   const p = g.attributes.position, ix = g.index.array, out = [], c = Math.min(CLEAR / 0.85, 0.55 * g.boundingBox.max.y), groups = g.groups.length ? g.groups : [{ start: 0, count: ix.length }], to = [];
-  const bears = raise(name, g, c); // (cut too, a phượng's six limbs left its stem a stump under a crown in the air)
-  let foot = 0.6; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.3) foot = Math.max(foot, 1.05 * Math.hypot(p.getX(i), p.getZ(i))); // (an old tree's stem is thicker than 0.6 m at the foot: cut there, it stood on a leg)
-  foot = Math.min(foot, 1.6);
+  const w = g.attributes.wind, wood = (i) => !w || w.getY(i) < 0.01, of = pieces(g, wood), hangs = new Uint8Array(p.count), high = new Uint8Array(p.count), foot = new Uint8Array(p.count);
+  raise(name, g, c, wood);
+  for (let i = 0; i < p.count; i++) if (wood(i)) { const y = p.getY(i); if (y > c) high[of(i)] = 1; if (y < 0.3 && Math.hypot(p.getX(i), p.getZ(i)) > 1.6) foot[of(i)] = 1; }
+  for (let i = 0; i < p.count; i++) if (foot[i] && !high[i]) hangs[i] = 1;
+  for (let i = 0; i + 2 < ix.length; i += 3) {
+    const v = [ix[i], ix[i + 1], ix[i + 2]], low = Math.min(...v.map((k) => p.getY(k)));
+    if (!wood(v[0]) && low < c && Math.max(...v.map((k) => Math.hypot(p.getX(k), p.getZ(k)))) >= 0.6 + 0.2 * low) hangs[of(v[0])] = 1;
+  }
   for (const q of groups) {
     const start = out.length;
-    for (let i = q.start; i + 2 < q.start + q.count; i += 3) {
-      const [a, b, d] = [ix[i], ix[i + 1], ix[i + 2]], low = Math.min(p.getY(a), p.getY(b), p.getY(d)), far = Math.max(...[a, b, d].map((k) => Math.hypot(p.getX(k), p.getZ(k))));
-      if (low >= c || bears[a] || far < 0.6 + 0.2 * low || (low < 0.3 && far < foot)) out.push(a, b, d);
-    }
+    for (let i = q.start; i + 2 < q.start + q.count; i += 3) if (!hangs[of(ix[i])]) out.push(ix[i], ix[i + 1], ix[i + 2]);
     to.push([start, out.length - start, q.materialIndex]);
   }
   if (g.groups.length) { g.clearGroups(); for (const [s, n, m] of to) g.addGroup(s, n, m); }
@@ -1310,6 +1310,7 @@ export function plantMat(g, base) {
     if (!isFolAtlas) m.defines = { ...m.defines, KIT_IMP: "" };
     else m.defines = { ...m.defines, KIT_FOL_PBR: "" };
   }
+  m.defines = { ...m.defines, ...MATTE };
   track(m);
   base.addEventListener("dispose", () => { m.dispose(); texs.get(key)?.users.delete(m); });
   if (tree) m.defines = { ...m.defines, KIT_TREE: "" };
@@ -1454,7 +1455,7 @@ function child(im, key, lv, ids) {
     if (!shade) for (const [k, , z, norm] of u.paint) a.geometry.setAttribute(k, new InstancedBufferAttribute(new Float32Array(cap * z), z, norm));
     a.geometry.userData = { ...a.geometry.userData, own: true, painted: true };
     const card = a.geometry.userData.impostor && a.geometry.attributes.wind, src = im.material, mat = card ? plantMat(a.geometry, u.plain || src) : src;
-    n = u.per[key] = new InstancedMesh(a.geometry, mat, cap); n.userData.name = name; n.castShadow = shade; n.visible = !shade; n.receiveShadow = im.receiveShadow && !card;
+    n = u.per[key] = new InstancedMesh(a.geometry, wear(mat), cap); n.userData.name = name; n.castShadow = shade; n.visible = !shade; n.receiveShadow = im.receiveShadow && !card;
     if (a.depth) n.customDepthMaterial = a.depth;
     if (card && mat !== src) { const old = n.onBeforeRender; n.onBeforeRender = (...q) => { old.apply(n, q); mat.opacity = src.opacity; }; } // (it fades in and out with its tile)
     im.add(n);
@@ -1466,8 +1467,9 @@ function child(im, key, lv, ids) {
   n.count = ids.length; n.instanceMatrix.needsUpdate = true;
   if (ids.length < 400) n.computeBoundingSphere(); else n.boundingSphere = im.boundingSphere.clone();
 }
-/** Its tile is let go of (stream.js letGo, detail/draw.js drop): its arrays are gone, so it is laid no more. Its group may still hang under the old layer. */
-export const unspread = (im) => SPREAD.delete(im);
+/** Its tile is let go of (stream.js letGo, detail/draw.js drop): its arrays are gone, so it is laid no more. Its group may still hang under the old layer.
+ *  Nor does it wait to be laid: no frame comes after the game is left, and the list held the whole city. */
+export const unspread = (im) => { if (SPREAD.delete(im)) todo = todo.filter((o) => o !== im); };
 function lay(im, eye) {
   if (!SPREAD.has(im)) return true;
   const u = im.userData; if (!im.parent?.parent) { if (u.seen) SPREAD.delete(im); return !!u.seen; } // (its tile is not in yet, or went)

@@ -1,6 +1,7 @@
 // Trailer overlays, drawn in output pixels (1920×1080) on top of the rendered map: title and end cards, captions,
 // chips, the lens legend, the City View panel and the moving caravans on trade routes. Canvas 2D only, using the
 // app's own icon and citizen painters.
+import { RED, paintStar } from "../../js/core/flag.js";
 import { drawIcon, hasIcon } from "../../js/icons.js";
 import { drawCitizen } from "../../js/render/art/people.js";
 
@@ -50,18 +51,6 @@ function bottomShade(ctx, W, H, h, a) {
   ctx.fillRect(0, H - h, W, h);
 }
 
-// A small gold star emblem, as on the app's share images.
-function star(ctx, cx, cy, R, r, fill) {
-  ctx.beginPath();
-  for (let k = 0; k < 10; k++) {
-    const a = -Math.PI / 2 + (k * Math.PI) / 5;
-    const rr = k % 2 ? r : R;
-    ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
-  }
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
 
 function emblem(ctx, x, y, r) {
   // the Vietnamese flag (3:2, red with a centred yellow star whose diameter is 3/5 of the height) in a gold frame
@@ -72,9 +61,9 @@ function emblem(ctx, x, y, r) {
   g.addColorStop(0, "#f1d690"); g.addColorStop(1, "#9c7633");
   ctx.fillStyle = g;
   ctx.fillRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4);
-  ctx.fillStyle = "#da251d";
+  ctx.fillStyle = RED;
   ctx.fillRect(x - w / 2, y - h / 2, w, h);
-  star(ctx, x, y + h * 0.03, h * 0.3, h * 0.3 * 0.382, "#ffff00");
+  paintStar(ctx, w, x, y);
 }
 
 // An ornamental rule: line – diamond – line.

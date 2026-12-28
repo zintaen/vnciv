@@ -13,6 +13,8 @@
                                                        # in web/data/game/country.json (pipeline/build/game_country.py)
     uv run --with boto3 python tools/tiles_upload.py --streets ...  # C14 street detail: web/dev/streets/<archive>, named in
                                                        # web/data/game/streets.json (pipeline/build/game_streets.py)
+    … --slice     # an archive over 500 MB (the CDN keeps none over 512 MB at its edge): writes "slice" into its manifest;
+                  # the upload and --check then take it in slices of 256 MiB (pipeline/slices.py). Only --streets has a reader for it
     … --far ...   # the far city's blocks: web/dev/far/<archive>, named in web/data/game/far.json (game_fartiles.py)
 
 An archive over wrangler's single-put limit (300 MiB; the streets archive is ~420 MB) goes up by R2's S3-compatible
@@ -38,6 +40,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from pipeline.slices import SLICE, WHOLE_MAX, slices  # noqa: E402
 BUCKET = "vnciv-tiles"
 WRANGLER = ["npx", "--yes", "wrangler@4.169.0"]
 ORIGINS = ["https://atlasvn.online", "https://www.atlasvn.online", "https://zintaen.github.io",
@@ -136,24 +140,38 @@ def promote(man_path, pend, web=ROOT / "web" / "data"):
 
 
 def range_ok(arc, path):
-    """Range-read the first 16 kB of the archive's public URL: 206, a PMTiles header, the local file's bytes, its size."""
-    head = path.read_bytes()[:16384] if path.exists() else None
-    req = urllib.request.Request(arc["url"], headers={"Range": "bytes=0-16383", "Origin": ORIGINS[0],
+    """Every file the archive is on the store answers a range read (slices: each of them)."""
+    return all([part_ok(arc["url"].replace(arc["file"], f), path, at, n) for f, at, n in slices(arc)])
+
+
+def part_ok(url, path, at, size):
+    """Range-read the first 16 kB of one public file, bytes at..at+size of the archive: 206, a PMTiles header at its start, the local file's bytes, its size."""
+    head = None
+    if path.exists():
+        with open(path, "rb") as f:
+            f.seek(at)
+            head = f.read(min(16384, size))
+    req = urllib.request.Request(url, headers={"Range": "bytes=0-16383", "Origin": ORIGINS[0],
                                                       "User-Agent": "vnciv-tiles-check"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             body, cr = r.read(), r.headers.get("Content-Range") or ""
-            print(r.status, cr, "CORS:", r.headers.get("Access-Control-Allow-Origin"))
+            print(r.status, cr, "CORS:", r.headers.get("Access-Control-Allow-Origin"), "edge:", r.headers.get("CF-Cache-Status"))
     except Exception as e:
-        print(arc["url"], type(e).__name__, getattr(e, "code", ""))
+        print(url, type(e).__name__, getattr(e, "code", ""))
         return False
-    return r.status == 206 and body[:7] == b"PMTiles" and (head is None or body == head) and cr.endswith(f"/{arc['bytes']}")
+    return r.status == 206 and (at > 0 or body[:7] == b"PMTiles") and (head is None or body == head) and cr.endswith(f"/{size}")
 
 
 def run(cmd, dry):
     print("$", " ".join(cmd))
     if not dry:
         subprocess.run(cmd, check=True)
+
+
+def put(name, file, dry):
+    run(WRANGLER + ["r2", "object", "put", f"{BUCKET}/{name}", "--file", file, "--remote", "--content-type", "application/vnd.pmtiles",
+                    "--cache-control", "public, max-age=31536000, immutable"], dry)
 
 
 def main(args):
@@ -170,6 +188,13 @@ def main(args):
         print(json.dumps(CORS, indent=1))
         run(WRANGLER + ["r2", "bucket", "cors", "set", BUCKET, "--file", f.name, "--force"], dry)
         os.unlink(f.name)
+        return
+    if "--slice" in args:
+        if kind != "streets":
+            sys.exit("only the street reader (web/js/ext/game/detail/archive.js) takes slices")
+        arc["slice"] = SLICE
+        (ROOT / manifest).write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
+        print(f"{manifest}: {arc['file']} goes up as {len(slices(arc))} files; now the upload, --check, then commit")
         return
     if "--promote" in args:  # the pending archive is up and readable by range: it becomes the live one
         if not pend:
@@ -189,17 +214,24 @@ def main(args):
         sys.exit(0 if ok else 1)
     if not path.exists():
         sys.exit(f"{path} is missing: build it with {build}")
+    if arc["bytes"] > WHOLE_MAX and not arc.get("slice"):
+        sys.exit(f"{arc['file']} is {arc['bytes'] / 1e6:.0f} MB: the CDN keeps nothing over 512 MB at its edge; run --slice first")
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != arc["sha256"] or len(data) != arc["bytes"]:
         sys.exit(f"the archive does not match its manifest: rebuild it with {build}")
     print(f"{arc['file']}: {len(data) / 1e6:.1f} MB → r2://{BUCKET}/{arc['file']} ({arc['url']})")
+    if arc.get("slice"):
+        for f, at, n in slices(arc):
+            with tempfile.NamedTemporaryFile(suffix=".pmtiles") as t:
+                t.write(data[at:at + n])
+                t.flush()
+                put(f, t.name, dry)
+        return
     if len(data) > PUT_MAX or "--multipart" in args:
         del data
         multipart(path, arc["file"], path.stat().st_size, dry)
         return
-    run(WRANGLER + ["r2", "object", "put", f"{BUCKET}/{arc['file']}", "--file", str(path), "--remote",
-                    "--content-type", "application/vnd.pmtiles",
-                    "--cache-control", "public, max-age=31536000, immutable"], dry)
+    put(arc["file"], str(path), dry)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ import { M_PER_UNIT } from "../game/detail/archive.js";
 import { simplify, SIMPLIFY_M } from "./index.js";
 import { streetNames } from "./names.js";
 import { along } from "./built.js";
-export { getTile, TILE_UNITS } from "../game/detail/archive.js";
+export { getTile, TILE_UNITS, warm } from "../game/detail/archive.js";
 
 // muted and coherent (owner review 2026-12-05: saturated random roofs read as confetti; then "chỉnh màu": blue sheet roofs
 // read as speckle over TP.HCM): terracotta and brown-grey, one share in twelve warm grey, one a dull blue-grey sheet roof
@@ -74,6 +74,8 @@ export function footprints(T, tx, ty, U = 4, dry = () => true) {
     for (let i = 0; i + 1 < q.length; i += 2) if (i) P.lineTo(q[i], q[i + 1]); else P.moveTo(q[0], q[1]);
     if (cls <= 4) along(q, (cls <= 2 ? 32 : 40) / M_PER_UNIT, (x, y) => { if (Math.abs(x - cx) <= U / 2 && Math.abs(y - cy) <= U / 2) lamps.push(x, y, cls); });
   }
-  return { water, ponds, sea, roads, lamps, names: streetNames(T, cx, cy),
+  let rail = null; // (its railways, as improvements.js drawRail takes them; the metro has a layer of its own, ext/poi)
+  for (const [metro, ...r] of T?.rail || []) if (!metro) { const P = ((rail ??= { x0: cx - U / 2, y0: cy - U / 2, x1: cx + U / 2, y1: cy + U / 2, paths: [new Path2D()] }).paths[0]); for (let i = 0; i + 1 < r.length; i += 2) P[i ? "lineTo" : "moveTo"](cx + r[i] / M_PER_UNIT, cy - r[i + 1] / M_PER_UNIT); }
+  return { water, ponds, sea, roads, rail, lamps, names: streetNames(T, cx, cy),
     box: [cx - U / 2 - 0.25, cy - U / 2 - 0.25, cx + U / 2 + 0.25, cy + U / 2 + 0.25], paths, n, B, c: Float32Array.from(c) }; // (c: each footprint's vertex mean, for web/dev/squares2d.js)
 }

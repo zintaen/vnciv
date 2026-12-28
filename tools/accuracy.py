@@ -2,6 +2,7 @@
 
     uv run --group h3 python tools/accuracy.py                 # measure, print the distributions and the worst 20
     uv run --group h3 python tools/accuracy.py --gate          # also exit 1 when a tolerance below is broken
+                                                               # (with a new streets archive: tools/house_check.py first)
     uv run --group h3 python tools/accuracy.py --json out.json # the full report (every row measured)
     uv run --group h3 python tools/accuracy.py --catalog       # rebuild the signature landmarks (Wikidata, cached)
     options: --tiles-every N (street tiles sampled, default 100: ~630 of ~63k), --scenes id,id, --only roads|frames|landmarks
@@ -1387,6 +1388,12 @@ def main(argv=None):
         print(f"catalog: {len(json.loads(CATALOG.read_text())['landmarks'])} signature landmarks, {len(cat)} drifted or gone")
         fails += cat
         report["landmarks"] = L
+    if a.only is None and not a.country:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import house_check
+        bad = house_check.verdict(json.loads(house_check.OUT.read_text()) if house_check.OUT.exists() else {}, json.loads((ROOT / "web/data/game/streets.json").read_text())["archive"]["file"])
+        print("houses against the archives before: " + ("; ".join(bad) or "none gone without a reason, no more on streets or in each other"))
+        fails += bad
     if a.json:
         Path(a.json).write_text(json.dumps(report, ensure_ascii=False, indent=1))
     if fails:

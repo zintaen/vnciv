@@ -109,11 +109,17 @@ def _area_file(job):
 
 def fetch_area(codes, workers=3):
     """Google's files under the street squares of these provinces ("VN56", …; "all"). A file that is there is kept."""
+    from .game_streets import squares
+    by = squares()
+    fetch_squares(set().union(*(by[c] for c in (by if codes == ["all"] else codes))), workers)
+
+
+def fetch_squares(want, workers=3):
+    """Google's files under these street squares {(x, y)}."""
     from concurrent.futures import ProcessPoolExecutor
     from .game_country import to_lonlat
-    from .game_streets import SIDE, squares
-    by = squares()
-    t = np.array(sorted(set().union(*(by[c] for c in (by if codes == ["all"] else codes)))), float)
+    from .game_streets import SIDE
+    t = np.array(sorted(want), float)
     lo, la = to_lonlat((t[:, 0] + .5) * SIDE, (t[:, 1] + .5) * SIDE)
     (DIR / "area").mkdir(parents=True, exist_ok=True)
     jobs, toks = [], np.array([s2_token(a, b) for a, b in zip(lo.tolist(), la.tolist())])

@@ -2,11 +2,11 @@
 # Executed by vnkit_lm.py (frame and materials in its docstring).
 #
 # Measured: OpenStreetMap way/1212230635 (the market's outline) and its 12 building:part ways (landmarks.json parts:
-# outlines only, no heights): the front of five gables stands on the outline's west edge, 88 m long at bearing 336°
+# outlines only, no heights): the front of five gables stands on the west edge of the main part, at bearing 336°
 # along Phố Đồng Xuân, so it faces 246°; the 1994 halls are the big parts behind it.
-# Drawn, not measured (proportions read off the Commons photos below; no published dimensions found): five 14 m
-# gable bays between 2 m piers (82 m in all, centred on the edge), the ground colonnade 4.6 m, the lattice arches
-# (spring 6 m, radius 5.6 m), the gables' apex 15 m, the pier pavilions to 13.6 m, the tiled roofs behind each gable
+# Drawn, not measured (proportions read off the Commons photos below; no published dimensions found): five
+# 10.1 m gable bays between 1.5 m piers (59.7 m in all, the length of the building's own west edge), the ground colonnade 4.6 m, the lattice arches
+# (spring 7.2 m, radius 4.1 m), the gables' apex 15 m, the pier pavilions to 13.6 m, the tiled roofs behind each gable
 # 9 m deep (to the 1994 hall), the 1994 halls 16 m (main) and 12 m (east part) with the red roof sign "CHỢ ĐỒNG XUÂN".
 # Reference (visual only): commons.wikimedia.org/wiki/File:Dong_Xuan_market.jpg, File:Chợ_Đồng_Xuân_-_NKS.jpg
 @landmark("lma_dongxuan", "hn", "Q1094375", note="Đồng Xuân market: the five-gable front with lattice arches and pier "
@@ -22,16 +22,20 @@ def lma_dongxuan(A, L):
     R = ring(L)
     (ax, ay), (bx, by) = R[6], R[0]  # the west edge: (-52.4, -72.0) → (-88.3, 8.7)
     face = atan2(bx - ax, by - ay) - pi / 2  # outward (west)
-    F = frame(face, (ax + bx) / 2, (ay + by) / 2)
+    # the front stands on the building's own west edge (parts[0], 59.7 m long), 3.8 m behind the outline of the market's
+    # ground: between them runs the paved footway, and OSM's parking lane enters beside its north end
+    (px0, py0), (px1, py1) = parts(L)[0][6][0], parts(L)[0][6][4]
+    F = frame(face, (px0 + px1) / 2, (py0 + py1) / 2)
     A.front = face % (2 * pi)
     # the 1994 halls (OSM parts), behind the front
     P = parts(L)
-    extrude(A, P[0][6], 0, 16.0, hall)
+    back = [(x - 8.8 * sin(face), y - 8.8 * cos(face)) for x, y in P[0][6][:5]]  # (behind the old front's own roofs)
+    extrude(A, [back[0], back[4]] + P[0][6][7:20], 0, 16.0, hall)
     extrude(A, P[5][6], 0, 12.0, hall)
     for k in (3, 7, 8, 9, 10, 11):
         extrude(A, P[k][6], 0, 8.0, hall)
     # the old front: five gable bays between six piers
-    BAY, PW = 14.0, 2.0
+    BAY, PW, AR, SP = 10.14, 1.5, 4.1, 7.2  # AR, SP: the arches' radius and spring
     xs = [-(2.5 * (BAY + PW)) + i * (BAY + PW) for i in range(6)]  # pier centres
     for i in range(5):
         cx = (xs[i] + xs[i + 1]) / 2
@@ -42,14 +46,14 @@ def lma_dongxuan(A, L):
         A.add(box(BAY, 4.6, 0.2), "dark_opening", F @ M(cx, 2.3, -4.0))  # the shade of the hall behind
         # the upper wall: a gable with the arch cut out
         n = 16
-        arc = [(-5.6 * cos(pi * k / n), 6.0 + 5.6 * sin(pi * k / n)) for k in range(n + 1)]
-        poly = [(-h, 5.2), (-5.6, 5.2)] + arc + [(5.6, 5.2), (h, 5.2), (h, 10.5), (0, 15.0), (-h, 10.5)]
+        arc = [(-AR * cos(pi * k / n), SP + AR * sin(pi * k / n)) for k in range(n + 1)]
+        poly = [(-h, 5.2), (-AR, 5.2)] + arc + [(AR, 5.2), (h, 5.2), (h, 10.5), (0, 15.0), (-h, 10.5)]
         A.add(loft([[(cx + x, y, -0.6) for x, y in poly], [(cx + x, y, 0.0) for x, y in poly]]), cream, F, flat=True)
-        half = [(-5.6, 5.2)] + arc + [(5.6, 5.2)]
+        half = [(-AR, 5.2)] + arc + [(AR, 5.2)]
         A.add(loft([[(cx + x, y, -0.5) for x, y in half], [(cx + x, y, -0.3) for x, y in half]]), lattice, F, flat=True)
-        for m in range(-5, 6):  # the trellis's white slats
+        for m in range(-4, 5):  # the trellis's white slats
             x = m * 1.0
-            top = 6.0 + (5.6 ** 2 - x * x) ** 0.5 - 0.1
+            top = SP + (AR ** 2 - x * x) ** 0.5 - 0.1
             A.add(box(0.14, top - 5.2, 0.12), trim, F @ M(cx + x, (top + 5.2) / 2, -0.25))
         for s in (-1, 1):  # the raking cornices and the arch's moulding
             ln = hypot(h, 4.5)
@@ -71,7 +75,7 @@ def lma_dongxuan(A, L):
         A.add(cone(1.0, 0.9, 4, pi / 4), trim, F @ M(x, 13.25, -0.6))
     # the 1994 hall's street face: big pink diamonds on its upper wall and a dark window band under them (the
     # pattern simplified from the photo: one row of 9 m diamonds)
-    (px0, py0), (px1, py1) = P[0][6][0], P[0][6][4]  # its west edge, (-76.7, -7.6) → (-52.7, -62.5)
+    (px0, py0), (px1, py1) = back[0], back[4]  # its west edge
     el = hypot(px1 - px0, py1 - py0)
     ex, ey = (px1 - px0) / el, (py1 - py0) / el
     nx, ny = sin(face), cos(face)  # outward

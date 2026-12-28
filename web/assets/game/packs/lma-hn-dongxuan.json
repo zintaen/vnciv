@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-dongxuan.glb.gz",
-  "bytes": 55356,
-  "glb_bytes": 295812,
+  "bytes": 52786,
+  "glb_bytes": 286156,
   "assets": [
    "lma_dongxuan"
   ]
@@ -11,67 +11,51 @@
   "lma_dongxuan": {
    "pack": "lma-hn-dongxuan",
    "size": [
-    179.7,
+    180.0,
     18.05,
-    141.02
+    137.8
    ],
    "min": [
-    -88.3,
+    -88.5,
     0,
-    -71.4
+    -71.2
    ],
    "foot": [
     [
-     -88.3,
+     -88.5,
      8.7
     ],
     [
-     -87.8,
-     5.7
+     -86.5,
+     4.3
     ],
     [
-     -86.9,
-     3.5
+     -53.1,
+     -62.5
     ],
     [
-     -61.8,
-     -52.8
+     -40.9,
+     -66.6
     ],
     [
-     -60.8,
-     -55.0
+     91.5,
+     -9.1
     ],
     [
-     -54.3,
-     -69.6
+     89.4,
+     -1.7
     ],
     [
-     -40.8,
-     -67.0
-    ],
-    [
-     91.4,
-     -9.2
-    ],
-    [
-     89.3,
-     -1.8
-    ],
-    [
-     73.2,
-     27.5
-    ],
-    [
-     49.3,
-     60.4
+     73.3,
+     27.4
     ],
     [
      41.3,
-     71.4
+     71.2
     ]
    ],
-   "verts": 8262,
-   "tris": 4720,
+   "verts": 7988,
+   "tris": 4572,
    "tint": [],
    "note": "Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign",
    "lod": 0,
@@ -80,7 +64,7 @@
     "scene": "hn",
     "key": "Q1094375",
     "id": "hn:q1094375",
-    "front": 4.2938
+    "front": 4.2909
    },
    "materials": {
     "dark_opening": [
@@ -158,38 +142,38 @@
    "pack": "lma-hn-dongxuan",
    "kind": "kit",
    "class": "landmark",
-   "radius": 90.864,
+   "radius": 91.167,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-dongxuan.glb.gz",
-     "tris": 4720,
-     "verts": 8262,
-     "bytes": 55356,
+     "tris": 4572,
+     "verts": 7988,
+     "bytes": 52786,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-dongxuan-l1.glb.gz",
-     "tris": 2360,
-     "verts": 3888,
-     "bytes": 28479,
+     "tris": 2140,
+     "verts": 3464,
+     "bytes": 25661,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-dongxuan-l2.glb.gz",
-     "tris": 944,
-     "verts": 1500,
-     "bytes": 14975,
+     "tris": 844,
+     "verts": 1202,
+     "bytes": 11125,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-dongxuan-l3.glb.gz",
-     "tris": 282,
-     "verts": 434,
-     "bytes": 4948,
+     "tris": 272,
+     "verts": 418,
+     "bytes": 4714,
      "screen": 0
     }
    ]

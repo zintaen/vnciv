@@ -8,7 +8,7 @@ import { t } from "../../i18n.js";
 import { int, esc } from "../../format.js";
 import { setSimWorker } from "../../core/simclient.js";
 import { setAreaWorker, setCountryWorker, setDetailWorker, setPlanWorker } from "./detail/spawn.js";
-import { ONLINE, apiHost } from "./online.js";
+import { apiHost } from "./online.js";
 import { touchOnly } from "../../core/touch.js";
 
 // the shared traffic sim runs in a module worker (an entry module starts it: tools/build.py gives entries worker URLs)
@@ -33,18 +33,13 @@ export function install(app) {
     loadingMode ||= import("./mode.js").then((m) => (mode = m));
     return loadingMode.then((m) => m.open(app, { counts, ...opts })).catch((err) => { loadingMode = null; console.error("game: the mode did not load", err); if (!opts?.under) app.ui?.toast?.(t("The role-play mode could not load. Check the connection and try again.")); }); // (under: built unseen, nobody asked yet)
   }
-  app.ui?.addTopButton?.({ id: "btn-game", menu: true, section: "map", icon: "🎮", label: t("Role-play (game)"),
-    title: ONLINE ? t("Nhập vai: walk a 3D city built from open data, meet other explorers (Esc leaves)") : t("Nhập vai: walk a 3D city built from open data (Esc leaves)"), onClick: () => {
-      if (no()) return;
-      const c = app.twofive?.street?.id;
-      app.twofive?.closeStreet?.(false);
-      if (typeof location !== "undefined" && !/[?&](?:embed|overlay)=1\b/.test(location.search)) {
-        location.assign(c ? `/travel#game=${encodeURIComponent(c)}` : "/travel");
-        return;
-      }
-      open(c ? { city: c } : undefined);
-    } }); // (from the 3D street view, A1: the mode opens on `/travel` where the player last was; in-page overlay stays available for embed/open())
   app.game = { open, get mode() { return mode; }, get counts() { return counts; } };
+  // "Go on playing" in the ⋯ menu, only for who has a game to go on with: looked up each time the menu opens (before it does)
+  if (!touchOnly() && !new URLSearchParams(location.search).has("embed")) {
+    const item = app.ui?.addTopButton?.({ id: "btn-resume", label: t("Go on playing"), title: t("Go on playing: back to where you last were in the street"), section: "map", opens: "game", onClick: () => open() });
+    const look = () => { item.hidden = !["vnciv-save", "vnciv-game"].some((k) => { try { const s = JSON.parse(localStorage.getItem(k)); return s?.char || s?.pos; } catch { return false; } }); };
+    if (item) { look(); for (const k of ["click", "keydown"]) document.getElementById("btn-more")?.addEventListener(k, look, true); }
+  }
   // a link with game=<scene id> (#…&game=hn) opens the mode in that scene (an unknown id: the picker); so does Forward onto a game entry
   const fromLink = () => { const m = /[#&]game=([a-z0-9][a-z0-9-]{1,39})(?:&|$)/.exec(location.hash); if (m && !mode?.isOpen?.()) app.game.opened = open({ city: m[1] }); }; // (opened: main.js waits for it before the map's data)
   if (typeof location !== "undefined") { fromLink(); addEventListener("popstate", fromLink); addEventListener("hashchange", fromLink); }

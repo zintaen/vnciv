@@ -4,6 +4,8 @@
         → web/data/game/mapillary-signs.json
     uv run --group h3 python -m pipeline.build.mapillary_signs facing [lon,lat,lon,lat]
         → data/raw/big/mapillary_facing/*.json, and `h` (whom the sign faces, compass degrees) in the shards
+    uv run --group h3 python -m pipeline.build.mapillary_signs codes
+        → in the shards the codes of classes that mapillary_classes.json has learnt since
 
 Reads the cached Map Features API tile files in data/raw/big/mapillary_points/*.json (populated by
 `pipeline.build.osm_full fetch_mapillary --cities hn,dn,hcm`), keeps traffic signs only, drops detections within 10 m
@@ -451,12 +453,25 @@ def with_facing(features, facing) -> int:
     return n
 
 
+def with_codes(features) -> int:
+    """Gives each feature without a code the one its class has now (mapillary_classes.json) -> how many got one."""
+    n = 0
+    for x in features:
+        p = x["properties"]
+        code, arch = mapillary_to_qcvn(p["v"]) or (None, None)
+        if "qcvn" not in p and code:
+            x["properties"] = {"qcvn": code, **p, "arch": arch}
+            n += 1
+    return n
+
+
 def apply_facing() -> None:
     rows = [r for f in FACING.glob("*_*.json") for r in json.loads(f.read_text())]
-    index, n, tot = json.loads(OUT.read_text(encoding="utf-8")), 0, 0
+    index, n, tot, coded = json.loads(OUT.read_text(encoding="utf-8")), 0, 0, 0
     size = {s["id"]: s for s in index["shards"]}
     for f in _shard_files():
         doc = json.loads(gzip.decompress(f.read_bytes()))
+        coded += with_codes(doc["features"])
         n += with_facing(doc["features"], rows)
         tot += len(doc["features"])
         gz = gzip.compress((json.dumps(doc, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8"),
@@ -464,13 +479,15 @@ def apply_facing() -> None:
         _atomic_write_bytes(f, gz)
         size[doc["shard"]]["bytes"] = len(gz)
     _atomic_write_bytes(OUT, (json.dumps(index, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8"))
-    print(f"    facing: {n:,} of {tot:,} signs", flush=True)
+    print(f"    facing: {n:,} of {tot:,} signs; {coded:,} got a code", flush=True)
 
 
 if __name__ == "__main__":
     import sys
     if sys.argv[1:2] == ["facing"]:
         fetch_facing([float(v) for v in sys.argv[2].split(",")] if len(sys.argv) > 2 else None)
+        apply_facing()
+    elif sys.argv[1:2] == ["codes"]:
         apply_facing()
     else:
         build()

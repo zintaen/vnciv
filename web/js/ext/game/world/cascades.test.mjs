@@ -38,4 +38,5 @@ const at = (i, r) => sh.getFrustum(i).intersectsSphere(new Sphere(new Vector3(0,
   m.setMatrixAt(0, new Matrix4().makeScale(0, 0, 0)); assert.ok(!m.intersectsFrustum(f) && !trim(m, f)); lift(); m.count = 0; assert.ok(!m.intersectsFrustum(f) && !trim(m, f)); lift(); assert.equal(m.count, 0);
   const g = new BoxGeometry(), M = [0, 1, 2, 3, 4, 5].map((i) => new MeshBasicMaterial({ visible: i !== 2 })), o = new Mesh(g, M); joinParts(o); assert.deepEqual(g.groups.map((q) => [q.start, q.count]), [[0, 12], [18, 18]]); M[2].visible = true; lift(); joinParts(o); assert.deepEqual(g.groups.map((q) => [q.start, q.count]), [[0, 36]], "shown again, it is back"); lift();
 }
+sh.map = null; sh.dispose(); assert(!sh._frustums.some((f) => Object.hasOwn(f, "intersectsObject") || Object.hasOwn(f, "intersectsSphere")), "a sun that is gone leaves nothing of its world in them");
 console.log("ok cascades");

@@ -12,10 +12,21 @@ const get = async (u) => { if (down) throw new Error("offline"); const p = new U
 const until = async (f, ms = 3000) => { for (const t = Date.now(); !(await f());) { if (Date.now() - t > ms) return false; await new Promise((ok) => wait(ok, 10)); } return true; };
 
 A.configure({ base: WEB.href, fetch: get });
-const kit = JSON.parse(readFileSync(new URL("assets/game/kit.json", WEB))), pack = Object.entries(kit.packs).filter(([, p]) => existsSync(new URL(`assets/game/${p.file}`, WEB))).sort((a, b) => a[1].bytes - b[1].bytes)[0][0];
+const kit = JSON.parse(readFileSync(new URL("assets/game/kit.json", WEB))), [pack, late] = Object.entries(kit.packs).filter(([, p]) => existsSync(new URL(`assets/game/${p.file}`, WEB))).sort((a, b) => a[1].bytes - b[1].bytes).map(([n]) => n);
 assert.equal(await A.manifest(), null); assert.equal((await A.loadPack(pack)).size, 0, "nothing comes while the line is down");
 down = false;
 assert.ok(await until(async () => (await A.loadPack(pack)).size > 0), `${pack}: asked for again once the line is back`);
+
+// a model whose pack failed, asked for by one who asks again as soon as he hears of any (world.js flushLevels: the boats, the animals):
+// told of the failure at once he asked without a pause between, and the page stood still for good
+const model = Object.entries(kit.assets).find(([, v]) => v.pack === late)[0]; let heard = 0; down = true;
+A.onLevels(() => queueMicrotask(() => { if (++heard > 100) { console.error("asks without end"); process.exit(1); } A.needLevel(model, 0); }));
+A.needLevel(model, 0); await A.loadPack(late); await new Promise((ok) => wait(ok, 5)); down = false;
+assert.ok(await until(() => A.getAsset(model)), `${model}: comes by itself once the line is back (heard ${heard})`);
+// one that was asked for once, by nobody who asks again (mode.js: the animals, vehicles, trees, people, boats): it comes too, and is told
+{ const third = Object.entries(kit.packs).filter(([n, p]) => n !== pack && n !== late && existsSync(new URL(`assets/game/${p.file}`, WEB))).sort((a, b) => a[1].bytes - b[1].bytes)[0][0]; let came = ""; down = true;
+  const off = A.onLevels((what) => { came ||= what || ""; }); assert.equal((await A.loadPack(third)).size, 0); down = false;
+  assert.ok(await until(() => came === third), `${third}: told once it is in after all`); assert.ok((await A.loadPack(third)).size > 0); off(); }
 
 // a street tile: its data fails twice, then comes (none there: known, no hole left open)
 const ctx = new Proxy({}, { get: (o, k) => o[k] ?? ((...a) => (/ImageData$/.test(k) ? { data: new Uint8ClampedArray(4 * 512 * 512) } : { addColorStop() {} })), set: (o, k, v) => ((o[k] = v), true) });

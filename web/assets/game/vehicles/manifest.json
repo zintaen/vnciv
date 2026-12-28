@@ -8150,8 +8150,8 @@
   "moto_vespa_acma": {
    "id": "moto_vespa_acma",
    "file": "veh-moto_vespa_acma.glb.gz",
-   "bytes": 958739,
-   "glb_bytes": 1419536,
+   "bytes": 904344,
+   "glb_bytes": 1362120,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -8345,7 +8345,7 @@
    "glass": false,
    "verts": 31786,
    "tris": 35064,
-   "fit": 958739,
+   "fit": 904344,
    "lamps": {
     "tail": [
      0.0,
@@ -8378,8 +8378,8 @@
   "moto_vespa_standard150": {
    "id": "moto_vespa_standard150",
    "file": "veh-moto_vespa_standard150.glb.gz",
-   "bytes": 888300,
-   "glb_bytes": 1336628,
+   "bytes": 852161,
+   "glb_bytes": 1300940,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -8573,7 +8573,7 @@
    "glass": false,
    "verts": 31029,
    "tris": 35531,
-   "fit": 888300,
+   "fit": 852161,
    "lamps": {
     "tail": [
      0.0,
@@ -8606,8 +8606,8 @@
   "moto_vespa_super150": {
    "id": "moto_vespa_super150",
    "file": "veh-moto_vespa_super150.glb.gz",
-   "bytes": 902273,
-   "glb_bytes": 1355464,
+   "bytes": 878342,
+   "glb_bytes": 1332472,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -8801,7 +8801,7 @@
    "glass": false,
    "verts": 31731,
    "tris": 35530,
-   "fit": 902273,
+   "fit": 878342,
    "lamps": {
     "tail": [
      0.0,
@@ -8834,8 +8834,8 @@
   "moto_vespa_sprint_co": {
    "id": "moto_vespa_sprint_co",
    "file": "veh-moto_vespa_sprint_co.glb.gz",
-   "bytes": 885887,
-   "glb_bytes": 1330368,
+   "bytes": 837300,
+   "glb_bytes": 1281700,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -9029,7 +9029,7 @@
    "glass": false,
    "verts": 30948,
    "tris": 35454,
-   "fit": 885887,
+   "fit": 837300,
    "lamps": {
     "tail": [
      0.0,
@@ -9264,8 +9264,8 @@
   "moto_lambretta_li1": {
    "id": "moto_lambretta_li1",
    "file": "veh-moto_lambretta_li1.glb.gz",
-   "bytes": 846187,
-   "glb_bytes": 1289288,
+   "bytes": 818224,
+   "glb_bytes": 1259928,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -9452,7 +9452,7 @@
    "glass": false,
    "verts": 30815,
    "tris": 35274,
-   "fit": 846187,
+   "fit": 818224,
    "lamps": {
     "tail": [
      0.0,
@@ -9485,8 +9485,8 @@
   "moto_lambretta_li2": {
    "id": "moto_lambretta_li2",
    "file": "veh-moto_lambretta_li2.glb.gz",
-   "bytes": 904444,
-   "glb_bytes": 1347700,
+   "bytes": 861186,
+   "glb_bytes": 1305324,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -9673,7 +9673,7 @@
    "glass": false,
    "verts": 30956,
    "tris": 35417,
-   "fit": 904444,
+   "fit": 861186,
    "lamps": {
     "tail": [
      0.0,
@@ -9706,8 +9706,8 @@
   "moto_lambretta_li3": {
    "id": "moto_lambretta_li3",
    "file": "veh-moto_lambretta_li3.glb.gz",
-   "bytes": 784312,
-   "glb_bytes": 1201812,
+   "bytes": 746433,
+   "glb_bytes": 1165176,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -9894,7 +9894,7 @@
    "glass": false,
    "verts": 28520,
    "tris": 35397,
-   "fit": 784312,
+   "fit": 746433,
    "lamps": {
     "tail": [
      0.0,
@@ -10141,8 +10141,8 @@
   "moto_lambretta_sport": {
    "id": "moto_lambretta_sport",
    "file": "veh-moto_lambretta_sport.glb.gz",
-   "bytes": 752831,
-   "glb_bytes": 1175288,
+   "bytes": 755374,
+   "glb_bytes": 1177448,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -10322,7 +10322,7 @@
    "glass": false,
    "verts": 29007,
    "tris": 35426,
-   "fit": 752831,
+   "fit": 755374,
    "lamps": {
     "tail": [
      0.0,
@@ -17396,8 +17396,8 @@
   "moto_sym_attila": {
    "id": "moto_sym_attila",
    "file": "veh-moto_sym_attila.glb.gz",
-   "bytes": 830574,
-   "glb_bytes": 1153300,
+   "bytes": 776499,
+   "glb_bytes": 1098112,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -17584,7 +17584,7 @@
    "glass": false,
    "verts": 23743,
    "tris": 27000,
-   "fit": 830574,
+   "fit": 776499,
    "lamps": {
     "tail": [
      0.0,
@@ -18021,8 +18021,8 @@
   "moto_sym_priti": {
    "id": "moto_sym_priti",
    "file": "veh-moto_sym_priti.glb.gz",
-   "bytes": 870302,
-   "glb_bytes": 1237876,
+   "bytes": 797247,
+   "glb_bytes": 1164140,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -18202,7 +18202,7 @@
    "glass": false,
    "verts": 27431,
    "tris": 26633,
-   "fit": 870302,
+   "fit": 797247,
    "lamps": {
     "tail": [
      0.0,
@@ -18235,8 +18235,8 @@
   "moto_sym_tuscany": {
    "id": "moto_sym_tuscany",
    "file": "veh-moto_sym_tuscany.glb.gz",
-   "bytes": 870833,
-   "glb_bytes": 1211168,
+   "bytes": 800592,
+   "glb_bytes": 1140876,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -18416,7 +18416,7 @@
    "glass": false,
    "verts": 25036,
    "tris": 26915,
-   "fit": 870833,
+   "fit": 800592,
    "lamps": {
     "tail": [
      0.0,
@@ -18663,8 +18663,8 @@
   "moto_vespa_heritage": {
    "id": "moto_vespa_heritage",
    "file": "veh-moto_vespa_heritage.glb.gz",
-   "bytes": 810294,
-   "glb_bytes": 1262604,
+   "bytes": 797771,
+   "glb_bytes": 1249044,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -18858,7 +18858,7 @@
    "glass": false,
    "verts": 31120,
    "tris": 35535,
-   "fit": 810294,
+   "fit": 797771,
    "lamps": {
     "tail": [
      0.0,
@@ -19297,8 +19297,8 @@
   "moto_piaggio_liberty": {
    "id": "moto_piaggio_liberty",
    "file": "veh-moto_piaggio_liberty.glb.gz",
-   "bytes": 834889,
-   "glb_bytes": 1160600,
+   "bytes": 790435,
+   "glb_bytes": 1115632,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -19485,7 +19485,7 @@
    "glass": false,
    "verts": 23758,
    "tris": 27046,
-   "fit": 834889,
+   "fit": 790435,
    "lamps": {
     "tail": [
      0.0,
@@ -19518,8 +19518,8 @@
   "moto_piaggio_fly": {
    "id": "moto_piaggio_fly",
    "file": "veh-moto_piaggio_fly.glb.gz",
-   "bytes": 840287,
-   "glb_bytes": 1160912,
+   "bytes": 744753,
+   "glb_bytes": 1065332,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -19699,7 +19699,7 @@
    "glass": false,
    "verts": 23074,
    "tris": 27020,
-   "fit": 840287,
+   "fit": 744753,
    "lamps": {
     "tail": [
      0.0,
@@ -21568,8 +21568,8 @@
   "moto_daelim_scooter": {
    "id": "moto_daelim_scooter",
    "file": "veh-moto_daelim_scooter.glb.gz",
-   "bytes": 1002976,
-   "glb_bytes": 1349540,
+   "bytes": 922837,
+   "glb_bytes": 1270072,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -21749,7 +21749,7 @@
    "glass": false,
    "verts": 25220,
    "tris": 26983,
-   "fit": 1002976,
+   "fit": 922837,
    "lamps": {
     "tail": [
      0.0,
@@ -21782,8 +21782,8 @@
   "moto_vinfast_klara_s": {
    "id": "moto_vinfast_klara_s",
    "file": "veh-moto_vinfast_klara_s.glb.gz",
-   "bytes": 811490,
-   "glb_bytes": 1111992,
+   "bytes": 737561,
+   "glb_bytes": 1038208,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -21977,7 +21977,7 @@
    "glass": false,
    "verts": 21362,
    "tris": 27039,
-   "fit": 811490,
+   "fit": 737561,
    "lamps": {
     "tail": [
      0.0,
@@ -22010,8 +22010,8 @@
   "moto_vinfast_feliz_s": {
    "id": "moto_vinfast_feliz_s",
    "file": "veh-moto_vinfast_feliz_s.glb.gz",
-   "bytes": 787848,
-   "glb_bytes": 1104304,
+   "bytes": 728364,
+   "glb_bytes": 1043652,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -22198,7 +22198,7 @@
    "glass": false,
    "verts": 22972,
    "tris": 26985,
-   "fit": 787848,
+   "fit": 728364,
    "lamps": {
     "tail": [
      0.0,
@@ -22231,8 +22231,8 @@
   "moto_vinfast_evo200": {
    "id": "moto_vinfast_evo200",
    "file": "veh-moto_vinfast_evo200.glb.gz",
-   "bytes": 751362,
-   "glb_bytes": 1068372,
+   "bytes": 712297,
+   "glb_bytes": 1028524,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -22419,7 +22419,7 @@
    "glass": false,
    "verts": 22785,
    "tris": 27333,
-   "fit": 751362,
+   "fit": 712297,
    "lamps": {
     "tail": [
      0.0,
@@ -22440,8 +22440,8 @@
   "moto_vinfast_theon_s": {
    "id": "moto_vinfast_theon_s",
    "file": "veh-moto_vinfast_theon_s.glb.gz",
-   "bytes": 857521,
-   "glb_bytes": 1184764,
+   "bytes": 802373,
+   "glb_bytes": 1130104,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -22621,7 +22621,7 @@
    "glass": true,
    "verts": 23502,
    "tris": 27449,
-   "fit": 857521,
+   "fit": 802373,
    "lamps": {
     "tail": [
      0.0,
@@ -24707,8 +24707,8 @@
   "honda_at": {
    "id": "honda_at",
    "file": "veh-honda_at.glb.gz",
-   "bytes": 887130,
-   "glb_bytes": 1220308,
+   "bytes": 854105,
+   "glb_bytes": 1187352,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -24888,7 +24888,7 @@
    "glass": false,
    "verts": 24168,
    "tris": 26996,
-   "fit": 887130,
+   "fit": 854105,
    "lamps": {
     "tail": [
      0.0,
@@ -25123,8 +25123,8 @@
   "honda_lead": {
    "id": "honda_lead",
    "file": "veh-honda_lead.glb.gz",
-   "bytes": 938238,
-   "glb_bytes": 1280216,
+   "bytes": 882237,
+   "glb_bytes": 1224280,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -25311,7 +25311,7 @@
    "glass": false,
    "verts": 25455,
    "tris": 27071,
-   "fit": 938238,
+   "fit": 882237,
    "lamps": {
     "tail": [
      0.0,
@@ -25553,8 +25553,8 @@
   "honda_vision": {
    "id": "honda_vision",
    "file": "veh-honda_vision.glb.gz",
-   "bytes": 897370,
-   "glb_bytes": 1255616,
+   "bytes": 846186,
+   "glb_bytes": 1204512,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -25748,7 +25748,7 @@
    "glass": false,
    "verts": 26513,
    "tris": 27038,
-   "fit": 897370,
+   "fit": 846186,
    "lamps": {
     "tail": [
      0.0,
@@ -25781,8 +25781,8 @@
   "honda_sh": {
    "id": "honda_sh",
    "file": "veh-honda_sh.glb.gz",
-   "bytes": 859801,
-   "glb_bytes": 1200692,
+   "bytes": 854183,
+   "glb_bytes": 1194696,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -25969,7 +25969,7 @@
    "glass": true,
    "verts": 24800,
    "tris": 27199,
-   "fit": 859801,
+   "fit": 854183,
    "lamps": {
     "tail": [
      0.0,
@@ -28060,8 +28060,8 @@
   "honda_icon_e": {
    "id": "honda_icon_e",
    "file": "veh-honda_icon_e.glb.gz",
-   "bytes": 758464,
-   "glb_bytes": 1073524,
+   "bytes": 711016,
+   "glb_bytes": 1025972,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -28241,7 +28241,7 @@
    "glass": false,
    "verts": 22747,
    "tris": 27015,
-   "fit": 758464,
+   "fit": 711016,
    "lamps": {
     "tail": [
      0.0,
@@ -28274,8 +28274,8 @@
   "honda_cuv_e": {
    "id": "honda_cuv_e",
    "file": "veh-honda_cuv_e.glb.gz",
-   "bytes": 827532,
-   "glb_bytes": 1149896,
+   "bytes": 746981,
+   "glb_bytes": 1068976,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -28455,7 +28455,7 @@
    "glass": false,
    "verts": 23701,
    "tris": 26993,
-   "fit": 827532,
+   "fit": 746981,
    "lamps": {
     "tail": [
      0.0,
@@ -28488,8 +28488,8 @@
   "honda_uc3": {
    "id": "honda_uc3",
    "file": "veh-honda_uc3.glb.gz",
-   "bytes": 784250,
-   "glb_bytes": 1123628,
+   "bytes": 737711,
+   "glb_bytes": 1077300,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -28669,7 +28669,7 @@
    "glass": false,
    "verts": 24844,
    "tris": 27049,
-   "fit": 784250,
+   "fit": 737711,
    "lamps": {
     "tail": [
      0.0,
@@ -30168,8 +30168,8 @@
   "yamaha_janus": {
    "id": "yamaha_janus",
    "file": "veh-yamaha_janus.glb.gz",
-   "bytes": 922999,
-   "glb_bytes": 1277760,
+   "bytes": 845761,
+   "glb_bytes": 1200196,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -30356,7 +30356,7 @@
    "glass": false,
    "verts": 26221,
    "tris": 27314,
-   "fit": 922999,
+   "fit": 845761,
    "lamps": {
     "tail": [
      0.0,
@@ -30389,8 +30389,8 @@
   "yamaha_grande": {
    "id": "yamaha_grande",
    "file": "veh-yamaha_grande.glb.gz",
-   "bytes": 880683,
-   "glb_bytes": 1216248,
+   "bytes": 851001,
+   "glb_bytes": 1187168,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -30577,7 +30577,7 @@
    "glass": false,
    "verts": 24808,
    "tris": 26984,
-   "fit": 880683,
+   "fit": 851001,
    "lamps": {
     "tail": [
      0.0,
@@ -31223,8 +31223,8 @@
   "yamaha_tzm": {
    "id": "yamaha_tzm",
    "file": "veh-yamaha_tzm.glb.gz",
-   "bytes": 1005879,
-   "glb_bytes": 1396356,
+   "bytes": 993095,
+   "glb_bytes": 1383568,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -31404,7 +31404,7 @@
    "glass": true,
    "verts": 29763,
    "tris": 26963,
-   "fit": 1005879,
+   "fit": 993095,
    "lamps": {
     "tail": [
      0.0,
@@ -33868,8 +33868,8 @@
   "suzuki_avenis": {
    "id": "suzuki_avenis",
    "file": "veh-suzuki_avenis.glb.gz",
-   "bytes": 887020,
-   "glb_bytes": 1227380,
+   "bytes": 832185,
+   "glb_bytes": 1170880,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -34049,7 +34049,7 @@
    "glass": false,
    "verts": 24815,
    "tris": 26976,
-   "fit": 887020,
+   "fit": 832185,
    "lamps": {
     "tail": [
      0.0,
@@ -34082,8 +34082,8 @@
   "suzuki_address": {
    "id": "suzuki_address",
    "file": "veh-suzuki_address.glb.gz",
-   "bytes": 919012,
-   "glb_bytes": 1273696,
+   "bytes": 815904,
+   "glb_bytes": 1170724,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -34263,7 +34263,7 @@
    "glass": false,
    "verts": 26358,
    "tris": 26902,
-   "fit": 919012,
+   "fit": 815904,
    "lamps": {
     "tail": [
      0.0,
@@ -34296,8 +34296,8 @@
   "suzuki_burgman": {
    "id": "suzuki_burgman",
    "file": "veh-suzuki_burgman.glb.gz",
-   "bytes": 969297,
-   "glb_bytes": 1338768,
+   "bytes": 912662,
+   "glb_bytes": 1281660,
    "tier": "ai_mv",
    "pbr": true,
    "has_6view": true,
@@ -34477,7 +34477,7 @@
    "glass": true,
    "verts": 27282,
    "tris": 27460,
-   "fit": 969297,
+   "fit": 912662,
    "lamps": {
     "tail": [
      0.0,

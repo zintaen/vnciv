@@ -58,7 +58,7 @@ assert.equal(close, 0, "no overlaps in a lane");
 }
 { // the number falls and rises while it runs: nobody new in sight, nobody gone but over the map's edge
   const W = createWorldSim(g, { byHour: false, scene: "hcm" }), N = W.max, HALF = Math.round(N / 2); let t = T0, last = new Map(), seen = 0, lost = 0; const eye = { x: 0, y: 0, r: 450 };
-  const run = (min, view) => { for (const e = t + min * 60; t < e; t += DT) { W.advance(t, Infinity, [], view); const now = new Map(W.sim.agents.map((a) => [a.id, a])); if (last.size) for (const [id, a] of now) if (!last.has(id) && Math.max(Math.abs(a.x), Math.abs(a.y)) < g.half - 60 && (!view || Math.hypot(a.x, a.y) < 440)) seen++; for (const [id, a] of last) if (!now.has(id) && a.leaving !== "map") lost++; last = now; } return W.agents.length; };
+  const run = (min, view) => { for (const e = t + min * 60; t < e; t += DT) { W.advance(t, Infinity, [], view); const now = new Map(W.sim.agents.map((a) => [a.id, a])); if (last.size) for (const [id, a] of now) if (!last.has(id) && Math.max(Math.abs(a.x), Math.abs(a.y)) < g.half - 60 && (!view || Math.hypot(a.x, a.y) < 440)) seen++; for (const [id, a] of last) if (!now.has(id) && a.leaving !== "map" && !(a.leaving === "knot" && Math.hypot(a.x, a.y) > 440 /* (out of a knot that nothing loosened, out of sight: traffic.js KNOT) */)) lost++; last = now; } return W.agents.length; };
   assert.ok(run(0.1, null) > N * 0.97); W.max = HALF; const low = run(4, null); W.max = N; const back = run(4, eye);
   if (process.env.SHOW) console.log(`number: ${N} → ${low} (asked ${HALF}) → ${back}, seen to appear ${seen}, lost ${lost}`);
   assert.ok(low < N * 0.9 && back > low * 1.05, `${N} → ${low} → ${back}`); assert.equal(seen, 0); assert.equal(lost, 0);
@@ -202,5 +202,18 @@ const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k)
   assert.ok(run([{ ...plain, deck: true }], []).done && !run([{ ...plain, deck: false }], []).done, "the player on the bridge over the street stops nobody on it; under a bridge, on this street, he does");
   const trace = (ob) => { const s = createTraffic(g, { seed: 5, max: 60, radius: 260 }); s.populate({ x: 0, y: 0 }); for (let k = 0; k < 600; k++) s.step(0.05, k * 0.05, { x: 0, y: 0 }, ob); return JSON.stringify(s.agents.map((a) => [a.id, a.x, a.y, a.h, a.v, a.off])); };
   assert.equal(trace([{ x: 9e5, y: 9e5, v: 0, r: 1, pass: true }]), trace([]), "a wreck elsewhere changes nothing");
+}
+// a motorbike lifted where it fell sets off from there (people first, owner 2026-12-28): in the nearest gap of its lane,
+// whichever way it was thrown round, close behind one that stands, never onto what else lies in the road, and not in
+// front of one that comes
+{
+  const road = buildGraph([[2, -200, 0, 200, 0]]), e = road.edges[0], bike = VEH.findIndex((k) => k.id === "scooter"), sedan = VEH.findIndex((k) => k.id === "sedan");
+  const sim = createTraffic(road, { seed: 3, max: 0, radius: Infinity }), front = sim.add({ e, dir: 1, s: 203, kind: sedan, v: 0, lane: 0 }), me = sim.add({ e, dir: 1, s: 90, kind: bike, v: 9, lane: 0 }), id = me.id;
+  const at = (ds, h = 0, ob = []) => { sim.step(1e-6, 0, { x: 0, y: 0 }, ob); return sim.rejoin({ id, kind: bike }, front.x - front.len / 2 - VEH[bike].lenM / 2 - ds, front.y, h); };
+  let a = at(0.5); assert.ok(a && a !== "wait" && a.id === id && a.v === 0 && !boxesOverlap(a, front, 0.02), "half a metre behind one that stands: it is in"); assert.equal(sim.agents.filter((q) => q.id === id).length, 1, "and once");
+  a = at(0.5, 2.6); assert.ok(a && a !== "wait" && Math.abs(a.h) < 0.01, "thrown round: it takes the lane's way");
+  a = at(-0.8); assert.ok(a && a !== "wait" && !boxesOverlap(a, front, 0.02) && front.s - a.s < 6, "where it lies is taken: the nearest gap behind");
+  const lies = [{ x: a.x - 2, y: a.y, v: 0, r: 0.5, pass: true }]; a = at(0.5, 0, lies); assert.ok(a && a !== "wait" && Math.hypot(a.x - lies[0].x, a.y - lies[0].y) > a.len / 2 + 0.5 - 0.01, "not onto another that lies there");
+  const comes = sim.add({ e, dir: 1, s: a.s - 6, kind: sedan, v: 10, lane: 0 }); comes.off = a.off; assert.equal(at(0.5), "wait", "one comes up fast behind: it waits"); assert.equal(sim.agents.filter((q) => q.id === id).length, 1, "and is still where it was");
 }
 console.log("core/sim ok");

@@ -74,6 +74,16 @@ export async function gunzip(buf) {
   return new Response(s).arrayBuffer();
 }
 
+/** Reads of a whole archive (`read(url, offset, length, signal)`) from a store that holds it cut every `slice` bytes (pipeline/slices.py):
+ *  <name>.0.pmtiles, <name>.1.pmtiles, …; without `slice`, from the one file. */
+export const sliced = (url, slice, read) => async (offset, length, signal) => {
+  if (!slice) return read(url, offset, length, signal);
+  const at = (k) => url.replace(/\.pmtiles$/, `.${k}.pmtiles`), a = Math.floor(offset / slice), b = Math.floor((offset + length - 1) / slice);
+  if (a === b) return read(at(a), offset - a * slice, length, signal);
+  const got = await Promise.all(Array.from({ length: b - a + 1 }, (_, i) => { const k = a + i, from = Math.max(offset, k * slice); return read(at(k), from - k * slice, Math.min(offset + length, (k + 1) * slice) - from, signal); }));
+  return new Blob(got).arrayBuffer();
+};
+
 export function openArchive(read, unzip = gunzip) {
   const head = read(0, 16384).then(async (b) => {
     const h = parseHeader(b);

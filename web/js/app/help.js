@@ -1,8 +1,9 @@
 // Help ("?"): "Getting started" (replay "3 things to try", turn the tips back on, what is where), then the keyboard and
-// mouse controls. Phase J: "What is where" follows the four-button top bar (Role-play, Journeys, Data, ⋯); Data's
+// mouse controls. Phase J: "What is where" follows the top bar (Journeys, Data, ⋯); Data's
 // "Sources" tab (the Almanac's pages, ui/pedia.js) is the reference for numbers and sources.
 import { icon } from "../ui/icon.js";
 import { esc } from "../format.js";
+import { touchOnly } from "../core/touch.js";
 import { t } from "../i18n.js";
 import { REPO_URL, GITHUB_SVG } from "./brand.js";
 import { RELEASE } from "./version.js";
@@ -34,7 +35,7 @@ const ROWS = [
 const FEATURES = [
   ["🔍", "Search", "places, themes, layers (/ or Ctrl K)", "#search-input"],
   ["🗺", "Map", "colour the country by a theme; switch layers and display settings", "#btn-lenses"],
-  ["🎮", "Role-play", "walk, ride and fly like a superhero in a city built from open data, collect stamps", "#btn-game"],
+  ["🎮", "Down to the street", touchOnly() ? "The 3D mode is for computers: it needs a keyboard and a mouse. The map works here as before." : "zoom in once more at the closest zoom (or press +) and walk there in 3D; Esc comes back", "#map"],
   ["🎬", "Journeys", "short films over the map: flights, places, seasons and festivals", "#btn-journeys"],
   ["📊", "Data", "national figures, province charts, compare, rankings, downloads, sources", "#btn-data"],
   ["🔗", "Share & download", "a link, an image, a 15-second video, an embed", "#btn-share"],

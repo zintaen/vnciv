@@ -58,6 +58,10 @@ export function pathOf(flat, from = 0) {
   return { pts, cum, len: cum.at(-1) };
 }
 /** Point at distance s along a path (clamped), into out = [x, y, heading (rad, 0 = +x)]. */
+/** The life round the player planned anew: who is within KEEP m of him stays, only farther off some give place to newcomers (a whole street was exchanged before his eyes, and ahead of him it was empty by then). */
+export const KEEP = 150, REPLAN = 100; // m; planned 260 m round: 100 + 150 of it are still full when he is due again
+/** Is he set down here (a saved place, a journey, back from the map) and not come by himself? went: m from the last plan; step: m since the last picture. By himself it is 8 m at most: 0.1 s a picture, however long it took (mode.js frame), at the 80 m/s of the fastest flight (hero/fly.js). */
+export const setDown = (went, step) => went >= KEEP || step > 50;
 export function along(p, s, out = [0, 0, 0]) {
   const { pts, cum, len } = p;
   s = Math.max(0, Math.min(len, s));
@@ -218,8 +222,8 @@ export function fitArm(clear, pitch, need, cur = null) {
 /** The camera's arm from o [x, y, z] (z over the ground there) by e [x, y, z] to share f of it, kept m clear of what stands or
  *  comes (bodies {x, y, r | h, L, W, z0, z1}: trunks, posts, vehicles, trains) → its share. A tall wide one (a train, a bus)
  *  cuts it off as a wall does; past a thin or a low one it may see: only its end must not stand in it, and goes to its near
- *  side, or on to its far side when that is closer (as far as `far`). One the arm starts in is left out. */
-export function armShare(o, e, f, bodies, m, far = 1) {
+ *  side, or on to its far side when that is closer (as far as `far`). One the arm starts in is left out. tip: only its end counts, whatever stands between. */
+export function armShare(o, e, f, bodies, m, far = 1, tip = false) {
   const len = Math.hypot(e[0], e[1], e[2]) || 1, cut = (p, d, lo, hi, I) => { if (Math.abs(d) < 1e-9) return p > lo && p < hi; const a = (lo - p) / d, b = (hi - p) / d; I[0] = Math.max(I[0], Math.min(a, b)); I[1] = Math.min(I[1], Math.max(a, b)); return I[0] < I[1]; };
   /** From where to where the arm is in b, m wider all round; null: it passes. */
   const within = (b, m) => {
@@ -230,11 +234,14 @@ export function armShare(o, e, f, bodies, m, far = 1) {
   for (let again = 0, was = -1; again < 6 && f !== was; again++) { was = f; for (const b of bodies) {
     let I = within(b, m); if (I && I[0] <= 0 && b.wall) I = within(b, 0.02); if (!I) continue; // (he stands right beside what lies there: by its own faces then)
     for (let i = 0; i < 4 && I && b.wall && I[0] > 0; i++) { const k = 0.02 + 0.15 * I[0] * len; if (k >= m) break; I = within(b, k); } if (!I) continue; // (a cone: what he rides past, a step beside him, is beside the arm and not across it)
-    if (I[0] <= 0 || I[0] >= f) continue; const wall = b.wall || b.r == null && (b.z1 ?? 8) > 2.2; if (!wall && I[1] <= f) continue;
+    if (I[0] <= 0 || I[0] >= f) continue; const wall = !tip && (b.wall || b.r == null && (b.z1 ?? 8) > 2.2); if (!wall && I[1] <= f) continue;
     f = !wall && again < 1 && (I[1] - f) * len < (f - I[0]) * len && I[1] <= far ? I[1] : I[0]; // (out of one and into the next, two posts side by side: from then on only nearer)
   } }
   return f;
 }
+/** The camera's share of the arm this frame: from `was` toward `to` by k at most (what crossed the view for one frame took it from 5.2 m to 0.7 m and back), its end never in a body, and never past `far`, the
+ *  nearest wall: that one takes it in at once. */
+export function armGlide(was, to, k, o, e, bodies, far) { const f = Math.min(far, Math.max(was - k, Math.min(was + k, to))); return Math.min(f, armShare(o, e, f, bodies, 0.12, f, true)); }
 /** The feet's height as the ground under them drops from one frame to the next (off a quay, a kerb): down as a body falls,
  *  not at once; a slope (up to 35°) and any step up are followed as they are. p: the last frame's return (null: none;
  *  a jump of the player, over 1.5 m, starts anew); z: the ground's height now → {x, y, z, v (m/s down)}. */
@@ -399,8 +406,8 @@ export function homeCity(cities, abbr) {
  * start: the scene a button of the atlas named (core/gamestate.js opensIn); it counts only while no place is kept.
  */
 export function startCity({ save, cities, start = null }) { // (a game= link never moves the player, owner 2026-11-29; the city view picks a spot in this scene, flight.js)
-  const ok = (id) => !!id && (cities || []).some((c) => c.id === id);
-  if (!save?.char) return null;
+  const ok = (id) => !!id && (/^open-\d+-\d+$/.test(id) || (cities || []).some((c) => c.id === id)); // (open-…: cities.js openRow)
+  if (!save?.char) return ok(save?.city) && save.pos?.city === save.city ? save.city : null; // (came down by the zoom: nobody asked who they are, but they stood somewhere)
   if (ok(save.city)) return save.city;
   if (ok(start)) return start;
   return homeCity(cities, save.char.home);
@@ -414,14 +421,11 @@ export function worthKeeping(S) {
   return S.world.water?.(S.px, S.py) == null;
 }
 /** The road ends on a square's edge (within 0.5 m of it), as [row, i]: the street tiles' roads meet them. A drawn road comes in
- *  pieces (world/streets.js eased()): where two of them join just inside the edge, the road does not end. */
+ *  pieces (world/streets.js eased()): where one ends on another just inside the edge, at its end or along it, the road does not end. */
 export function edgeEnds(roads, h) {
-  const n = new Map(), out = [], ends = roads.flatMap((r) => [[r, 1], [r, r.length - 2]]);
-  for (const [r, i] of ends) n.set(`${r[i]},${r[i + 1]}`, (n.get(`${r[i]},${r[i + 1]}`) || 0) + 1);
-  for (const [r, i] of ends) {
-    const m = Math.max(Math.abs(r[i]), Math.abs(r[i + 1]));
-    if (m >= h - 0.5 && (m >= h - 0.01 || n.get(`${r[i]},${r[i + 1]}`) === 1)) out.push([r, i]);
-  }
+  const n = new Map(), out = [], m = (r, i) => Math.max(Math.abs(r[i]), Math.abs(r[i + 1]));
+  for (const r of roads) for (let i = 1; i + 1 < r.length; i += 2) if (m(r, i) >= h - 0.5) n.set(`${r[i]},${r[i + 1]}`, (n.get(`${r[i]},${r[i + 1]}`) || 0) + 1);
+  for (const r of roads) for (const i of [1, r.length - 2]) if (m(r, i) >= h - 0.01 || (m(r, i) >= h - 0.5 && n.get(`${r[i]},${r[i + 1]}`) === 1)) out.push([r, i]);
   return out;
 }
 
@@ -449,7 +453,7 @@ export function withGame(hash, id) {
   return s ? `#${s}` : "";
 }
 
-export { blocker, slide, freeSpot, obb } from "./logic/collide.js";
+export { blocker, slide, freeSpot, shutIn, obb } from "./logic/collide.js";
 
 // --- G1: building styles (drawn from footprint and height only: OSM here has no use, roof or facade tags) ------------
 /**

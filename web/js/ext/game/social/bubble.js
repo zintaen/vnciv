@@ -4,19 +4,22 @@
 import { createDriveState, specOf } from "../drive/specs.js";
 import { createVehicleHealth, resolveVehicleImpact, computeBlastEffects, DMG_STAGE } from "../drive/damage.js";
 import { BODY, RIDER_KG, PUSH_V, boxDist, pedThrow } from "../drive/crash.js";
+import { goneAt, lying, partAt, planRise, riseAt } from "../rise.js";
 import { heightOf, kgOf, stepOf } from "./weight.js";
-import { deriveSocialProfile } from "./traits.js";
+import { deriveSocialProfile, isChild } from "./traits.js";
 import { createStimulusBus, STIMULI } from "./stimulus.js";
-import { pickChatter, roleChatterKey } from "./chatter.js";
-import { createVitals, applyDamage, startMelee, stepVitals, stepRagdollSlide, throwBody, healAtStall, reviveAtHospital, createRagdollBody, MELEE_MOVES } from "./combat.js";
+import { fitting, inWeather, pickChatter, roleChatterKey } from "./chatter.js";
+import { createVitals, applyDamage, startMelee, stepVitals, getupOf, stepRagdollSlide, throwBody, healAtStall, reviveAtHospital, createRagdollBody, MELEE_MOVES } from "./combat.js";
 import { breach, clearReminders, createReminders, stepReminders } from "./reminders.js";
 import { evaluateNpcDecision } from "./brain.js";
 import { createReputationState, recordSocialAction } from "./reputation.js";
 import {
-  createPursuitState, stepPursuit, getPursuitRenderList, nearestRoadPoint, computeSirenState, computeBeaconState,
+  createPursuitState, stepPursuit, nearestRoadPoint, computeSirenState, computeBeaconState, buildDismountPositions,
 } from "./pursuit.js";
-import { createEmsState, stepEms, getEmsVehicles, getEmsSirenState } from "./ems.js";
-export { getEmsVehicles, getEmsSirenState };
+import { createEmsState, stepEms, getEmsSirenState } from "./ems.js";
+import { footSearch, planner } from "./foot.js";
+import { fetching, missing } from "./hats.js";
+export { getEmsSirenState };
 
 export const PROMOTE_R = 40;
 export const DEMOTE_R = 55;
@@ -25,6 +28,7 @@ export const MAX_ACTIVE_NPCS = 36;
 export const MAX_ACTIVE_VEHICLES = 18;
 export const PLAYER_SPAWN_MIN_M = 1.25;
 export const PLAYER_STAND_MIN_M = 0.85;
+export const RIDER_FEAR_M = 15; // (owner's ladder, 2026-12-28: so far from their vehicle whoever was knocked off it backs away from a bang or a fire, and no farther)
 
 /** Clean contextual Vietnamese dialogue pools for sidewalk huddles, market bargaining, stool dining, and ride hailing. */
 export const DIALOGUE_POOLS = Object.freeze({
@@ -50,13 +54,23 @@ export const DIALOGUE_POOLS = Object.freeze({
   },
 });
 
-/** Pick a contextual Vietnamese dialogue string from DIALOGUE_POOLS by pool key, profile region, and seed. */
-export function pickDialogue(kind, profile = {}, seed = 0) {
+/** Pick a contextual Vietnamese dialogue string from DIALOGUE_POOLS by pool key, profile region, and seed. wet: it rains. */
+export function pickDialogue(kind, profile = {}, seed = 0, wet = false) {
   const bucket = DIALOGUE_POOLS[kind];
   if (!bucket) return "";
   const reg = profile?.region && bucket[profile.region] ? profile.region : "north";
-  const lines = bucket[reg];
-  return lines[Math.abs(seed | 0) % lines.length];
+  const lines = inWeather(bucket[reg], wet);
+  return lines[Math.abs(seed | 0) % lines.length] || "";
+}
+
+const SMOKES = 1, BURNS = 3; // (damage.js DMG_STAGE)
+/** What is wrong in the street now (chatter.js TROUBLE): who is down, hurt or getting up, what burns, smokes, lies about (more: what the caller knows of) or was just hit, and whom the police have stopped. */
+export function troublesOf(world, player, now, more = []) {
+  const out = [...more], hurt = (n) => n.vitals && (n.vitals.state !== "ok" || n.vitals.dustMs > 0 || n.vitals.dizzyMs > 0 || n.vitals.limpMs > 0), add = (kind, o, id = null) => out.push({ kind, x: o.x, y: o.y, id });
+  for (const n of [player, ...world.npcs.values()]) { if (hurt(n) || n.crewOf) add("hurt", n, n.id); else if (n.rides) add("damage", n); if (n.dispatchedOfficer) add("police", n); } // (crewOf: the ambulance's, at work; rides: on the way back to the vehicle they fell off)
+  for (const v of world.vehicles.values()) { const s = v.health?.exploded ? BURNS : v.health?.stage || 0; if (s >= SMOKES) add(s >= BURNS ? "fire" : "damage", v); }
+  for (const e of world.bus.all(now)) { const k = /EXPLOSION|FIRE_WARNING/.test(e.type) ? "fire" : /VEHICLE_IMPACT|PUNCH/.test(e.type) ? "damage" : null; if (k) add(k, e); }
+  return out;
 }
 
 /** Create the top-level living world container. */
@@ -84,11 +98,6 @@ export function createSocialWorld({ region = "north", hospitalPos = { x: 120, y:
     lastCleanupAt: 0,
     lastWitnessReportAt: -Infinity,
   };
-}
-
-/** The traffic police on their way, for 3D rendering. */
-export function getPursuitVehicles(world, nowMs = 0) {
-  return getPursuitRenderList(world?.pursuit, nowMs);
 }
 
 /** Return current spatial siren state (`active`, `audible`, `closestDist`, `gain`, `emitters`) for M4 audio. */
@@ -139,16 +148,31 @@ function findClearSpotNear(x, y, r, env = {}, player = null, minPlayerDist = PLA
   return null;
 }
 
+/** How a (who lies there, seen under yaw) gets up; the old take longer. Nobody stands up into a wall, a vehicle or somebody else (what they lie against already they may leave: solid's and body's last two). */
+/** The ground covered by the others who lie or get up near a: two who fell off one motorbike lay in each other and got up through each other. */
+const othersDown = (a, all, far = 2.5) => all.flatMap((b) => (b === a || !/knockdown|getup|ko/.test(b.vitals?.state) || Math.hypot(b.x - a.x, b.y - a.y) > far ? [] : b.vitals.rise ? [...b.vitals.rise.lain, [b.vitals.rise.x, b.vitals.rise.y, 0.25], ...wayOut(b)] : lying(b.x, b.y, (b.lies?.yaw ?? b.yaw) + (b.vitals.hitDir === "back" ? 0 : Math.PI), b.scale || 1)).map(([x, y, r]) => [x, y, r, b.vitals.rise ? 2 : 1]));
+/** The ground covered by everybody who lies or gets up, and by who stands there after a fall (the walkers on their way the world knows itself: walkerAt): who walks goes round them (stepSocialWorld env.down, systems/walkers.js). → [[x, y, r, who (what they ride)], …] */
+export const downDiscs = (world, player = null) => { const all = [...world.npcs.values()]; return [...othersDown({ x: 0, y: 0 }, player ? [...all, player] : all, Infinity), ...all.filter((n) => n.dynamic && n.vitals.state === "ok" && !n.inVehicleId && !n.board).map((n) => [n.x, n.y, 0.12, 0, n.rides])]; };
+/** Whether a step of n to (x, y) goes on to somebody there; from where they stand already they may leave; two of one vehicle stand close beside it. */
+const onto = (n, x, y, r, env) => !!env.down?.some(([X, Y, R, , rides]) => { const d = Math.hypot(X - x, Y - y); return d < R + r && !(rides && rides === n.rides) && d < Math.hypot(X - n.x, Y - n.y) - 1e-6; });
+/** Where one who pushes themselves clear lies now, and all the way to where they get up. */
+const wayOut = (b) => { const p = b.vitals.rise; if (!p.out || getupOf(b.vitals) >= p.out[2]) return []; const i0 = partAt(p, getupOf(b.vitals)), n = Math.ceil(Math.hypot(p.out[0], p.out[1], p.out[6]?.[0] || 0, p.out[6]?.[1] || 0) * (1 - i0) / 0.3) || 1; return Array.from({ length: n }, (_, k) => goneAt(p, i0 + ((1 - i0) * k) / n)).flatMap(([x, y]) => p.lain.map(([a, b, r]) => [a - p.out[0] + x, b - p.out[1] + y, r])); };
+const riseOf = (a, yaw, roll, env, all = []) => { const p = planRise({ x: a.x, y: a.y, yaw, roll, fore: a.vitals.hitDir === "back", across: a.vitals.across, id: a.id, hard: /elder/.test(a.char || "") ? 1 : a.vitals.hard, scale: a.scale || env.scaleOf?.(a.char) || 1, ground: env.ground || null, lies: [...(env.lies?.(a.x, a.y) || []), ...othersDown(a, all)], wall: (x, y) => !!(env.hit?.(x, y, 0.1) || env.parapet?.(x, y, 0.1)), free: (x, y) => !(env.hit?.(x, y, 0.25) || env.solid?.(x, y, 0.25, null, null, a.x, a.y) || env.body?.(x, y, 0.25, 0, a.x, a.y) || (env.obst && isObstHit(env.obst, x, y, 0.25))) }); if (p) { a.vitals.over = p.over || 0; if (all.some((b) => b !== a && b.vitals?.state === "knockdown" && b.vitals.over != null && b.vitals.over < p.over - 0.01 && Math.hypot(b.x - a.x, b.y - a.y) < 2.5)) p.wait += 4000; } return p; }; // (whoever has the freest way begins)
+/** One step of the state of a; while they get up their place goes gently from where they lay to where they will stand. → what stepVitals says */
+function stepRise(a, dt, down, rise, to) { let p0 = a.vitals.rise; if (p0) { const q = riseAt(p0, getupOf(a.vitals)); if (Math.hypot(a.x - q.x, a.y - q.y) > 2) { p0 = a.vitals.rise = null; a.vitals.stateMs = 0; } } /* (taken elsewhere meanwhile, by the map or the clinic: they stand there, and are not drawn back) */ const r = stepVitals(a.vitals, dt, { ragdollActive: down, rise }), p = a.vitals.rise || p0; if (p && !down && /^(getup|ok)$/.test(a.vitals.state)) to({ ...riseAt(p, a.vitals.rise ? getupOf(a.vitals) : 1), yaw: p.yaw }); return r; }
 function moveNpcAvoidingWalls(npc, dx, dy, speed, dt, hitOrEnv) {
   const dist = Math.hypot(dx, dy);
   if (dist <= 1e-4) return false;
+  // no way on: they stand a while and try again, they do not tread on the spot from one side to the other
+  const g = (npc.going ||= { x: npc.x, y: npc.y, t: 0, rest: 0 }); if (g.rest > 0) { g.rest -= dt; return false; } g.t += dt;
+  if (Math.hypot(npc.x - g.x, npc.y - g.y) > 0.25) Object.assign(g, { x: npc.x, y: npc.y, t: 0 }); else if (g.t > 0.6 && dist > 0.3) { Object.assign(g, { x: npc.x, y: npc.y, t: 0, rest: 1.2 }); return false; }
   const step = Math.min(dist, speed * dt);
   const ux = dx / dist, uy = dy / dist;
   const env = typeof hitOrEnv === "function" ? { hit: hitOrEnv } : (hitOrEnv || {});
   const room = isEnvBlocked(npc.x, npc.y, 0.35, env) ? 0.1 : 0.35; // (one who stands closer to a thing than that still gets away from it)
   // on the footway they stay on it, whatever they run from or to (Law 36/2024/QH15 art. 30); the police go where their work is
-  const kerb = env.road && !npc.dispatchedOfficer && !npc.profile?.isOfficer && !env.road(npc.x, npc.y);
-  const can = (x, y) => !isEnvBlocked(x, y, room, env) && !(kerb && env.road(x, y));
+  const kerb = env.road && !npc.rides /* (their vehicle stands on the carriageway) */ && !fetching(npc) /* (their hat lies out there: a few steps, and back) */ && !npc.dispatchedOfficer && !npc.crewOf && !npc.profile?.isOfficer && !env.road(npc.x, npc.y);
+  const can = (x, y) => !isEnvBlocked(x, y, room, env) && !onto(npc, x, y, room, env) && !(kerb && env.road(x, y));
   if (can(npc.x + ux * step, npc.y + uy * step)) {
     npc.x += ux * step;
     npc.y += uy * step;
@@ -178,10 +202,33 @@ function moveNpcAvoidingWalls(npc, dx, dy, speed, dt, hitOrEnv) {
   return false;
 }
 
+const SHUTS = 7; // (some 8 s without a way: a rider lets the vehicle go, time takes it back: physics/others.js)
+const plans = planner(); // (one allowance of questions a frame for all who look for their way: on a full street a search that asked the world at once held a picture for 0.7 s)
+/** Back to where they belong (T: their vehicle, their way, their hat): straight on where it is free, else round what stands there; where there is no way they stand and wait, and look again after a while. */
+function walkTo(npc, T, speed, dt, env, now) {
+  const W = npc.way, d = Math.hypot(T.x - npc.x, T.y - npc.y); if (d < 0.02) { npc.way = null; return; }
+  const room = isEnvBlocked(npc.x, npc.y, 0.35, env) ? 0.1 : 0.35, kerb = env.road && !npc.rides && !fetching(npc) && !npc.crewOf && !env.road(npc.x, npc.y), no = (x, y, more = 0) => isEnvBlocked(x, y, room + more, env) || onto(npc, x, y, room + more, env) || kerb && env.road(x, y), wide = isEnvBlocked(npc.x, npc.y, room + 0.12, env) || isEnvBlocked(T.x, T.y, room + 0.12, env) || onto(npc, T.x, T.y, room + 0.12, env) ? 0 : 0.12; /* (the way is planned a little wider than they are: footWay looks every 25 cm only) */ // (as moveNpcAvoidingWalls)
+  if (!W || Math.hypot(W.x - T.x, W.y - T.y) > (W.search ? 2 : 0.3) || W.shut && now - W.asked > 1200) npc.way = { x: T.x, y: T.y, asked: now, shut: false, list: [], search: footSearch(npc.x, npc.y, T.x, T.y, 900) };
+  if (!plans.ask(npc, npc.way, (x, y) => no(x, y, wide))) return; // (they stand and think)
+  const w = npc.way, L = w.list; if (w.shut) return; while (L.length && Math.hypot(L[0].x - npc.x, L[0].y - npc.y) < 0.02) L.shift();
+  const p = L[0], e = p && Math.hypot(p.x - npc.x, p.y - npc.y), k = p && Math.min(1, (speed * dt) / e), x = p && npc.x + (p.x - npc.x) * k, y = p && npc.y + (p.y - npc.y) * k;
+  if (!p || no(x, y)) { w.shut = true; w.asked = now; if (npc.rides && !env.down?.some(([X, Y, , who]) => who && Math.hypot(X - T.x, Y - T.y) < 2.5) /* (while somebody lies there or gets up they wait: that ends by itself) */ && (npc.shuts = (npc.shuts || 0) + 1) > SHUTS) { npc.left = npc.rides; npc.rides = npc.homing = null; npc.shuts = 0; } return; } // (something has come into the way since, or this is as near as they get)
+  npc.yaw = Math.atan2(p.y - npc.y, p.x - npc.x) + Math.PI / 2; npc.x = x; npc.y = y; npc.shuts = 0;
+}
+
+/** The ambulance's crew: to npc.crewTo by a way round what stands between, asked anew when the goal moves or they get no farther; there they look at whom they came for. */
+function stepCrew(npc, dt, env, now) {
+  const T = npc.crewTo, W = npc.crewWay, d = Math.hypot(T.x - npc.x, T.y - npc.y);
+  if (d < 0.35) { npc.crewWay = null; if (T.at) npc.yaw = Math.atan2(T.at.y - npc.y, T.at.x - npc.x) + Math.PI / 2; return; }
+  if (!W || Math.hypot(W.x - T.x, W.y - T.y) > (W.search ? 2 : 0.5) || !W.search && now - W.moved > 700 && now - W.asked > 1500) npc.crewWay = { x: T.x, y: T.y, asked: now, moved: now, list: [], search: footSearch(npc.x, npc.y, T.x, T.y) };
+  if (npc.crewWay.search) { if (!plans.ask(npc, npc.crewWay, (x, y) => isEnvBlocked(x, y, 0.35, env) || onto(npc, x, y, 0.35, env))) return; npc.crewWay.asked = npc.crewWay.moved = now; }
+  const L = npc.crewWay.list; while (L.length > 1 && Math.hypot(L[0].x - npc.x, L[0].y - npc.y) < 0.15) L.shift();
+  const p = L[0]; if (p && moveNpcAvoidingWalls(npc, p.x - npc.x, p.y - npc.y, 2.6, dt, env)) npc.crewWay.moved = now;
+}
 function isProtectedFromDemote(npc, now) {
   if (!npc) return false;
   if (npc.vitals?.state !== "ok" || (npc.vitals?.dizzyMs || 0) > 0 || (npc.vitals?.sootMs || 0) > 0) return true;
-  if (npc.intent?.urgent || npc.commitUntil > now) return true;
+  if (npc.intent?.urgent || npc.commitUntil > now || npc.crewOf) return true;
   if (npc.profile?.isOfficer && (npc.chasing || npc.dispatchedOfficer)) return true;
   return false;
 }
@@ -232,8 +279,8 @@ export function registerEjectedDriver(world, {
   const clear = thrown ? { x, y } : findClearSpotNear(x, y, 0.4, { hit, solid, obst }, pPos, PLAYER_SPAWN_MIN_M, seed, 3.0);
   const sx = clear ? clear.x : x;
   const sy = clear ? clear.y : y;
-  const prof = profile || deriveSocialProfile(id, { region: world.region || "south" });
-  const vitals = createVitals({ maxHp: 90, helmet: hat === "hat_helmet" });
+  const prof = profile || deriveSocialProfile(id, { region: world.region || "south", char });
+  const vitals = createVitals({ maxHp: 90, helmet: /helmet/.test(hat || "") });
   const npc = {
     id,
     seed,
@@ -297,8 +344,9 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
 
   // Continuously keep calm rail-bound NPCs synced with their visual rail positions (respecting player & trunk clearance)
   for (const n of railNpcs) {
-    const npc = world.npcs.get(n.id);
+    const npc = world.npcs.get(n.id); if (npc) npc.crossing = !!n.crossing;
     if (npc && !npc.dynamic && npc.vitals.state === "ok" && (!npc.intent || npc.intent.action === "routine") && !world.ragdolls.has(n.id) && !npc.dispatchedOfficer) {
+      if (npc.vitals.dustMs > 0 || fetching(npc)) { npc.homing = { x: npc.x, y: npc.y }; continue; } // (up again: they brush the dust off and look round before they go on)
       npc.homing = Math.hypot(n.x - npc.x, n.y - npc.y) > (npc.homing ? 0.25 : 0.8) ? { x: n.x, y: n.y } : null; // (thrown or run off its way: it walks back to it, stepSocialWorld)
       if (npc.homing) continue;
       let nx = n.x, ny = n.y;
@@ -320,7 +368,7 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
 
   for (const { n } of npcCandidates) {
     if (world.npcs.size >= MAX_ACTIVE_NPCS) break;
-    const profile = deriveSocialProfile(n.persona || n.id, { region: world.region, roleOverride: n.role });
+    const profile = deriveSocialProfile(n.persona || n.id, { region: world.region, roleOverride: n.role, char: n.char });
     let nx = n.x, ny = n.y;
     if ((env.solid || env.obst || env.avoidPlayerOverlap) && isEnvBlocked(nx, ny, 0.4, env, player, PLAYER_SPAWN_MIN_M)) {
       const clear = findClearSpotNear(nx, ny, 0.4, env, player, PLAYER_SPAWN_MIN_M, n.seed ?? 0, 2.5);
@@ -365,7 +413,7 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
         veh.kind = v.kind;
         veh.r = specOf(v.kind).r;
       }
-      if (v.health) veh.health = v.health;
+      if (v.health) { veh.health = v.health; veh.theirs = true; } else if (veh.theirs) { veh.health = createVehicleHealth(veh.kind); veh.theirs = false; } // (its own health is gone again: time made it whole; kept, its fire would warn everybody off for good)
       veh.drive.v = v.v ?? 0;
       veh.drive.h = v.h ?? veh.h;
       veh.drive.mh = v.mh ?? null; // (the way it slides, when knocked away)
@@ -433,7 +481,7 @@ export function triggerPlayerMelee(world, player, now = 0) {
   const fy = Math.cos(player.yaw || 0);
 
   for (const npc of world.npcs.values()) {
-    if (npc.vitals.state === "ko") continue;
+    if (npc.vitals.state === "ko" || isChild(npc)) continue; // (no blow lands on a child)
     const dx = npc.x - player.x;
     const dy = npc.y - player.y;
     const d = Math.hypot(dx, dy);
@@ -486,7 +534,7 @@ export function triggerPlayerMelee(world, player, now = 0) {
  * - The traffic police's reminder & "115" hospital revival
  */
 export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
-  const events = [];
+  const events = []; plans.begin(); { const down = [...downDiscs(world, player), ...(env.bikes || [])]; if (down.length) env = { ...env, down }; }
   world.lastPlayerPos = { x: player.x, y: player.y };
   const allNpcs = [...world.npcs.values()];
   const allVehs = [...world.vehicles.values()];
@@ -591,14 +639,14 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
   }
 
   // 4. Player vitals & "ĐI CẤP CỨU 115!" hospital revival + street stall healing
-  const pv = stepVitals(player.vitals, dt, { ragdollActive: !!(player.ragdollActive || world.ragdolls.has(player.id)) });
+  const pv = stepRise(player, dt, !!(player.ragdollActive || world.ragdolls.has(player.id)), player.lies && (() => riseOf(player, player.lies.yaw, player.lies.roll, env, [...world.npcs.values()])), (p) => { player.x = p.x; player.y = p.y; player.lies?.to(p); });
   if (pv.needsHospitalRevive) {
     const rev = reviveAtHospital(player.vitals, world.hospitalPos, now);
     player.x = rev.x;
     player.y = rev.y;
     clearReminders(world.reminders);
     if (world.pursuit) {
-      world.pursuit.units?.clear?.();
+      for (const u of world.pursuit.units.values()) env.service?.home(u.id); world.pursuit.units.clear();
       world.pursuit.siren = computeSirenState([], player);
       world.pursuit.beacon = computeBeaconState(now, false);
       world.pursuitSiren = world.pursuit.siren;
@@ -630,39 +678,27 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
   if (env.graph) world.roadGraph = env.graph;
   if (world.pursuit) {
     const pEv = stepPursuit(world.pursuit, {
-      graph: world.roadGraph,
+      service: env.service || null,
       calling: world.reminders.calling,
       playerPos: player,
-      vehicles: allVehs,
-      obstacles: env.obstacles || [],
-      hit: env.hit || null,
-      dt,
+      npcs: [...world.npcs.values()],
       now,
     });
     world.pursuitSiren = world.pursuit.siren;
     for (const pe of pEv) {
       events.push(pe);
-      if (pe.type === "pursuit_dismount") {
-        for (const off of pe.officers) {
-          if (world.npcs.has(off.id)) continue;
-          const clear = findClearSpotNear(off.x, off.y, 0.4, env, player, PLAYER_SPAWN_MIN_M, world.npcs.size, 3.0);
-          const ox = clear ? clear.x : off.x;
-          const oy = clear ? clear.y : off.y;
-          const isTruckSecond = pe.role === "police_truck" && pe.officers.indexOf(off) === 1;
-          const offChar = off.char && off.char !== "police"
-            ? off.char
-            : (isTruckSecond ? "csgt" : "police");
-          const isCsgt = offChar === "csgt";
-          const offPaints = off.paints && !isCsgt ? off.paints : (isCsgt ? ["#d6b868", "#d6b868"] : ["#6b7c4f", "#4f5e3a"]);
-          const offHat = off.hat && !isCsgt ? off.hat : (isCsgt ? "hat_csgt" : "hat_police");
-          const profile = deriveSocialProfile(off.id, { region: world.region, roleOverride: isCsgt ? "csgt" : "cong_an" });
+      if (pe.type === "pursuit_aboard") world.npcs.delete(pe.npcId);
+      else if (pe.type === "pursuit_dismount") {
+        for (const at of buildDismountPositions(pe, 1, (x, y, r) => isEnvBlocked(x, y, r, env, player, PLAYER_SPAWN_MIN_M))) {
+          const { x: ox, y: oy } = findClearSpotNear(at.x, at.y, 0.4, env, player, PLAYER_SPAWN_MIN_M, 7, 3) || at, off = { id: `${pe.unitId}_off`, yaw: at.yaw };
+          const offChar = "csgt", offPaints = ["#d6b868", "#d6b868"], offHat = "hat_csgt", profile = deriveSocialProfile(off.id, { region: world.region, roleOverride: "csgt" });
           profile.isOfficer = true;
           world.npcs.set(off.id, {
             id: off.id,
             seed: 950 + (world.npcs.size % 50),
             dynamic: true,
             dispatchedOfficer: true,
-            pursuitUnitId: pe.unitId,
+            pursuitUnitId: pe.unitId, door: { x: ox, y: oy }, // (door: where they get on again)
             char: offChar,
             paints: offPaints,
             hat: offHat,
@@ -704,7 +740,10 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
     }
   }
 
-  const activeNpcs = [...world.npcs.values()];
+  const activeNpcs = [...world.npcs.values()], wet = (env.weather?.rain || 0) >= 0.2;
+  world.troubles = troublesOf(world, player, now, env.troubles);
+  /** Every line of a passer-by is chosen here: of a kind that fits what goes on round them, or "" (it waits). */
+  const say = (kind, profile, seed, npc) => { const k = fitting(kind, world.troubles, npc.x, npc.y, npc.id); return !k ? "" : DIALOGUE_POOLS[k] ? pickDialogue(k, profile, seed, wet) : pickChatter(k, profile, seed, wet); };
   const ringOrder = new Map();
   let ringIdx = 0;
   for (const n of activeNpcs) {
@@ -716,7 +755,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
 
   for (const npc of activeNpcs) {
     const x0 = npc.x, y0 = npc.y;
-    stepVitals(npc.vitals, dt, { ragdollActive: world.ragdolls.has(npc.id) });
+    stepRise(npc, dt, world.ragdolls.has(npc.id), () => riseOf(npc, npc.yaw, npc.ragdollRoll || 0, env, [...world.npcs.values(), player]), (p) => Object.assign(npc, p));
     if (npc.vitals.state === "ok" && npc.ragdollRoll) npc.ragdollRoll = 0;
     if (npc.inVehicleId) { npc.actualSpeed = 0; continue; }
     const stimuli = world.bus.queryNear(npc.x, npc.y, 45, now);
@@ -728,7 +767,9 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         if (ds < bestD) { bestD = ds; nearestAwning = sh; }
       }
     }
-    const intent = (npc.rides || npc.aside) && npc.homing && npc.vitals.state === "ok" ? (npc.intent = { action: "routine", targetId: null, targetPos: null, score: 1, urgent: false }) : evaluateNpcDecision(npc, {
+    // (knocked off their vehicle they walk back to it, but not into a bang or a fire: they back off RIDER_FEAR_M from it at most, stand and look, and come back when it is over; farther and they would leave the game with their vehicle orphaned)
+    const bang = npc.rides && npc.homing && stimuli.find((s) => s.type === STIMULI.EXPLOSION || s.type === STIMULI.FIRE_WARNING), bd = bang && (Math.hypot(npc.x - bang.x, npc.y - bang.y) || 1);
+    const intent = (npc.crewOf || ((npc.rides || npc.aside || fetching(npc)) && npc.homing)) && npc.vitals.state === "ok" ? (npc.intent = bang ? { action: "flee", targetId: null, targetPos: { x: npc.homing.x + ((npc.x - bang.x) / bd) * RIDER_FEAR_M, y: npc.homing.y + ((npc.y - bang.y) / bd) * RIDER_FEAR_M, lookAt: bang }, score: 1, urgent: true } : { action: "routine", targetId: null, targetPos: null, score: 1, urgent: false }) : evaluateNpcDecision(npc, {
       player,
       stimuli,
       nearbyNpcs: activeNpcs,
@@ -738,6 +779,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       weather: env.weather || {},
       nearestAwning,
       now,
+      say,
     });
 
     if (npc.pendingChatter) {
@@ -855,8 +897,10 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         }
         if (elapsed >= npc.attack.durationMs) npc.attack = null;
       }
+    } else if (npc.crewOf) {
+      if (npc.crewTo) stepCrew(npc, dt, env, now);
     } else if (intent.action === "routine" && npc.homing) {
-      moveNpcAvoidingWalls(npc, npc.homing.x - npc.x, npc.homing.y - npc.y, npc.vitals.limpMs > 0 ? 0.8 : 2.2, dt, env); // (a little faster than they stroll, so they catch up)
+      if (!(npc.vitals.dustMs > 0)) walkTo(npc, npc.homing, npc.vitals.limpMs > 0 ? 0.8 : 2.2, dt, env, now); // (a little faster than they stroll, so they catch up)
     } else if (intent.targetPos) {
       const combatPlayer = intent.action === "fight_back" && intent.targetId === player.id;
       let targetPos = combatPlayer ? { x: player.x, y: player.y } : intent.targetPos;
@@ -876,12 +920,12 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
           ? 3.4
           : intent.action === "shelter_rain"
             ? 3.2
-            : combatPlayer
+            : combatPlayer || intent.action === "part"
               ? 3.8
               : intent.action === "remind" ? 2.2 : 1.5) * (npc.vitals.limpMs > 0 ? 0.55 : 1) * (intent.action === "routine" ? (intent.speedScale || 1) : 1);
       if ((env.weather?.rain || 0) >= 0.25 && !npc.profile?.isOfficer && now - (npc._rainChatterAt || -Infinity) > 26000) {
         npc._rainChatterAt = now;
-        const line = pickChatter("rain_react", npc.profile, Math.floor(now) + (npc.seed || 0));
+        const line = say("rain_react", npc.profile, Math.floor(now) + (npc.seed || 0), npc);
         if (line) events.push({ type: "chatter", npcId: npc.id, x: npc.x, y: npc.y, text: line });
       }
 
@@ -973,7 +1017,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
 
   // 5b. Granular ambient NPC social behaviors: sit_stool (café/phở patrons), npc_chat (trà đá/market huddles), hail_ride
   const roadLookup = env.roadNear || (world.roadGraph ? (x, y, maxD) => nearestRoadPoint(world.roadGraph, x, y, maxD) : null);
-  const calmOk = (n) => n && n.vitals.state === "ok" && !world.ragdolls.has(n.id) && !n.attack && !n.profile?.isOfficer && !n.inVehicleId;
+  const calmOk = (n) => n && n.vitals.state === "ok" && !(n.vitals.dustMs > 0) && !missing(n) /* (first what they dropped: one stood with an arm up for a taxi, her pole and her hat still in the road) */ && !n.crewOf && !world.ragdolls.has(n.id) && !n.attack && !n.profile?.isOfficer && !n.inVehicleId;
   const calmIntent = (n) => {
     const a = n.intent?.action || "routine";
     return a === "routine" || a === "chat_peer" || a === "buy_street_food";
@@ -1003,7 +1047,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       npc.actualSpeed = 0;
       if (now - (npc.lastAmbientChatterAt || -Infinity) > 16000) {
         npc.lastAmbientChatterAt = now;
-        const line = pickDialogue(nearStall.kind === "pho" ? "pho_patron" : "tra_da_chat", npc.profile, Math.floor(now / 1000) + (npc.seed || 0));
+        const line = say(nearStall.kind === "pho" ? "pho_patron" : "tra_da_chat", npc.profile, Math.floor(now / 1000) + (npc.seed || 0), npc);
         if (line) events.push({ type: "chatter", npcId: npc.id, x: npc.x, y: npc.y, text: line });
       }
       continue;
@@ -1034,17 +1078,17 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         const seed = Math.floor(now / 1000) + (npc.seed || 0);
         const roleKey = roleChatterKey(npc.profile?.role);
         const line = isMarket
-          ? pickDialogue("market_bargain", npc.profile, seed)
+          ? say("market_bargain", npc.profile, seed, npc)
           : (roleKey !== "greet_friendly" && (seed % 2 === 0))
-            ? pickChatter(roleKey, npc.profile, seed)
-            : pickDialogue("tra_da_chat", npc.profile, seed);
+            ? say(roleKey, npc.profile, seed, npc)
+            : say("tra_da_chat", npc.profile, seed, npc);
         if (line) events.push({ type: "chatter", npcId: npc.id, x: npc.x, y: npc.y, text: line });
       }
       continue;
     }
 
     // Occasional roadside NPCs hailing a taxi / xe ôm facing nearest carriageway
-    if (roadLookup && (npc.hailingRide || env.forceHail || ((Math.abs(npc.seed | 0) + Math.floor(now / 12000)) % 13 === 0))) {
+    if (roadLookup && !npc.holds && !npc.rides /* (nor with a pole on the shoulder, a stick or an umbrella in the hand, nor beside their own vehicle that lies there) */ && (npc.hailingRide || env.forceHail || ((Math.abs(npc.seed | 0) + Math.floor(now / 12000)) % 13 === 0))) {
       const rd = roadLookup(npc.x, npc.y, 10);
       if (rd && rd.d >= 1.8 && rd.d <= 8.5) {
         if (isEnvBlocked(npc.x, npc.y, 0.4, env, player, PLAYER_SPAWN_MIN_M)) {
@@ -1057,7 +1101,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         npc.npcAction = "hail_ride";
         if (now - (npc.lastAmbientChatterAt || -Infinity) > 14000) {
           npc.lastAmbientChatterAt = now;
-          const line = pickDialogue("hail_ride", npc.profile, Math.floor(now / 1000) + (npc.seed || 0));
+          const line = say("hail_ride", npc.profile, Math.floor(now / 1000) + (npc.seed || 0), npc);
           if (line) events.push({ type: "chatter", npcId: npc.id, x: npc.x, y: npc.y, text: line });
         }
       }
@@ -1068,10 +1112,10 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
   const told = stepReminders(world.reminders, { x: player.x, y: player.y, speed: player.speed || 0, officers: activeNpcs.filter((n) => n.dispatchedOfficer && n.vitals.state === "ok"), dt, now });
   if (told) events.push({ type: told });
 
-  // 7. 115 Ambulance Responder state machine for KO'd civilian NPCs
+  // 7. The 115 ambulance for whoever lies knocked out (ems.js)
   if (world.ems) {
     const eEv = stepEms(world.ems, {
-      graph: world.roadGraph,
+      service: env.service || null,
       hospitalPos: world.hospitalPos,
       npcs: activeNpcs,
       playerPos: player,
@@ -1079,7 +1123,14 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       now,
     });
     world.emsSiren = world.ems.siren;
-    for (const ee of eEv) events.push(ee);
+    for (const ee of eEv) {
+      events.push(ee);
+      if (ee.type === "ems_aboard") world.npcs.delete(ee.npcId);
+      else if (ee.type === "ems_arrived") buildDismountPositions({ role: "ambulance", x: ee.x, y: ee.y, h: ee.h }, 2, (x, y, r) => isEnvBlocked(x, y, r, env, player, PLAYER_SPAWN_MIN_M)).forEach((at, i) => {
+        const id = `${ee.id}_${i}`; if (isEnvBlocked(at.x, at.y, 0.35, env, player, PLAYER_SPAWN_MIN_M)) return; // (no room on that side: one gets off alone)
+        world.npcs.set(id, { id, seed: 970 + i, dynamic: true, crewOf: ee.id, crewTo: null, door: { x: at.x, y: at.y }, char: i ? "doctor" : "nurse", paints: i ? ["#f4f6f8", "#2d6a8e"] : ["#f6f8fa", "#7eaee0"], hat: null, x: at.x, y: at.y, yaw: at.yaw, vx: 0, vy: 0, actualSpeed: 0, npcAction: null, stoolGesture: null, chatPhase: 0, lastAmbientChatterAt: -Infinity, profile: deriveSocialProfile(id, { region: world.region }), vitals: createVitals({ maxHp: 100 }), intent: null, commitUntil: 0, inVehicleId: null, lastAttackAt: -Infinity, attack: null, attackCount: 0, pendingChatter: null });
+      });
+    }
   }
 
   return events;

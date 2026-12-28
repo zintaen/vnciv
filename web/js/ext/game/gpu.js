@@ -14,6 +14,8 @@ import {
   not, or, pass, positionGeometry, positionLocal, positionWorld, pow, referenceAttribute, reflect, renderOutput, screenCoordinate, screenUV, select, shiftRight, sin,
   smoothstep, sqrt, step, storage, texture, uniform, uniformArray, uv, varyingProperty, vec2, vec3, vec4, vertexColor,
 } from "../../vendor/three/three.tsl.js";
+import { RATIO, RED, YELLOW } from "../../core/flag.js";
+import { reflectance } from "../../core/util.js";
 import { KITC_M } from "./geom.js";
 import { SEE_R, SEE_SLIM, SEE_TREE, SHORE } from "./world/materials.js";
 
@@ -402,12 +404,12 @@ function repaintNode(m, lift) {
   return N;
 }
 
-/** materials.js seeGone: how far a tall prop with its foot at o has faded between the camera and the player. */
-const seeGone = Fn(([o, eye, focus, r]) => {
+/** materials.js seeAt: is a tall prop with its foot at o gone between the camera and the player? */
+const seeAt = Fn(([o, eye, focus, clear, r]) => {
   const ab = focus.xz.sub(eye.xz), p = o.xz.sub(eye.xz), L = max(length(ab), 0.001), d = ab.div(L), tp = dot(p, d), t = clamp(tp, 0, L);
   const y = mix(eye.y, focus.y, t.div(L)).sub(o.y);
-  return float(1).sub(smoothstep(r.x.add(r.y.mul(t)), r.z.add(r.w.mul(t)), length(p.sub(d.mul(t))))).mul(float(1).sub(smoothstep(L.sub(0.9), L.sub(0.3), tp)))
-    .mul(smoothstep(-4.0, -2.5, y)).mul(float(1).sub(smoothstep(7.0, 10.0, y))).mul(smoothstep(1.0, 2.0, L));
+  return step(0.5, float(1).sub(smoothstep(r.x.add(r.y.mul(t)), r.z.add(r.w.mul(t)), length(p.sub(d.mul(t))))).mul(float(1).sub(smoothstep(L.sub(0.4), L.sub(0.25), tp)))
+    .mul(smoothstep(-4.0, -2.5, y)).mul(float(1).sub(smoothstep(7.0, 10.0, y))).mul(smoothstep(1.0, 2.0, L)).mul(float(1).sub(clear)));
 });
 
 function build(m, one = false) {
@@ -734,7 +736,7 @@ function build(m, one = false) {
     if (vGone) {
       const on = uniform(1).onObjectUpdate(({ object: o }) => (o?.userData?.see === false ? 0 : 1));
       const im = object?.isInstancedMesh && object.instanceMatrix ? instMatrixAt(builder).mul(vec4(0, 0, 0, 1)) : vec4(0, 0, 0, 1);
-      vGone.assign(object?.isBatchedMesh ? float(0) : seeGone(modelWorldMatrix.mul(im).xyz, uniform(g.see.uEye.value), uniform(g.see.uFocus.value), vec4(...(g.leafy || g.wind ? SEE_TREE : g.slim ? SEE_SLIM : SEE_R))).mul(on));
+      vGone.assign(object?.isBatchedMesh ? float(0) : [[g.see.uEye.value, g.see.uFocus.value, () => g.see.uClear.value], ...g.see.uPast.value.map((q, k) => [q, g.see.uPastTo.value[k], () => q.w])].map(([eye, to, clear]) => seeAt(modelWorldMatrix.mul(im).xyz, uniform(eye).xyz, uniform(to), live(clear), vec4(...(g.leafy || g.wind ? SEE_TREE : g.slim ? SEE_SLIM : SEE_R)))).reduce((a, b) => a.add(b)).mul(0.25).mul(on));
     }
 
     return out;
@@ -830,7 +832,7 @@ function build(m, one = false) {
         if (H?.uEye && H?.uFocus) {
           const eye = uniform(H.uEye.value), focus = uniform(H.uFocus.value), clear = live(() => H.uClear.value);
           const ab = focus.sub(eye), L = length(ab), d = ab.div(max(L, 0.001)), tp = dot(positionWorld.sub(eye), d), tp0 = max(tp, 0.0);
-          const line = select(tp.greaterThan(0).and(tp.lessThan(L.sub(1))), float(1).sub(smoothstep(tp0.mul(0.06).add(1.8), tp0.mul(0.08).add(2.8), length(positionWorld.sub(eye).sub(d.mul(tp))))).mul(float(1).sub(smoothstep(L.sub(2.2), L.sub(1), tp))), float(0));
+          const line = select(tp.greaterThan(0).and(tp.lessThan(L.sub(1))), float(1).sub(smoothstep(tp0.mul(0.06).add(1.8), tp0.mul(0.08).add(2.8), length(positionWorld.sub(eye).sub(d.mul(tp))))).mul(float(1).sub(smoothstep(L.sub(2.2), L.sub(1), tp))).mul(float(1).sub(clear)), float(0));
           const over = select(positionWorld.y.greaterThan(eye.y.add(0.25)), float(1).sub(smoothstep(3.2, 4.8, length(positionWorld.xz.sub(eye.xz)))).mul(smoothstep(eye.y.add(0.25), eye.y.add(1.4), positionWorld.y)), float(0));
           const gone = max(max(float(1).sub(smoothstep(clear.mul(6.4).add(2.6), clear.mul(10).add(4), distance(positionWorld, eye))), line), over);
           const ign = interleavedGradientNoise(screenCoordinate.xy);
@@ -2138,9 +2140,9 @@ function vfxFlag(g) {
     return length(d).mul(sg);
   });
   m.colorNode = Fn(() => {
-    const sp = vUv.sub(0.5).mul(vec2(1.5, 1.0));
-    const star = smoothstep(0.02, -0.015, star5(sp, 0.3));
-    const vn = mix(vec3(0.84, 0.11, 0.09), vec3(1.0, 0.82, 0.08), star);
+    const sp = vUv.sub(0.5).mul(vec2(RATIO, 1.0));
+    const star = smoothstep(0.02, -0.015, star5(sp, RATIO / 5));
+    const vn = mix(vec3(...reflectance(RED)), vec3(...reflectance(YELLOW)), star);
     const band = floor(clamp(vUv.y, 0.0, 0.999).mul(5.0));
     const b1 = select(band.lessThan(0.5), vec3(0.86, 0.13, 0.11), select(band.lessThan(1.5), vec3(0.95, 0.71, 0.16), select(band.lessThan(2.5), vec3(0.14, 0.52, 0.25), select(band.lessThan(3.5), vec3(0.16, 0.36, 0.68), vec3(0.94, 0.92, 0.87)))));
     const bt = mix(b1, vec3(0.95, 0.72, 0.18), step(0.90, vUv.x).mul(0.75));

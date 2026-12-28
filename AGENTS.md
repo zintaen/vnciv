@@ -1,19 +1,28 @@
-# Agents: pick a role first
+# Agents: begin with START
 
-Several agent sessions work on this repo in parallel. Each session has exactly one role, chosen from the owner's
-first message. If the message doesn't name one, ask once.
+Whatever agent you are and whatever the first message says, your first command is
 
-| Owner says | Role | Read |
+    python3 -m pipeline start
+
+with `FIX`, `FEAT` or `BUILD` behind it when the message already says which (table below); bare for `START` or anything unclear. It opens HQ,
+this computer's page, starts the program that keeps it, says what was left half done, what other sessions are doing, what to
+read and what to ask. Do what it prints. Each session has one role at a time; for another kind of work type `start` again.
+When the person says `STOP` or wants to close: `python3 -m pipeline stop`, and do what it prints.
+
+| The person says | Role | Read |
 |---|---|---|
-| `loop2d`, "vòng lặp 2D", "sửa lỗi 2D" | Continuous 2D audit loop | [docs/agents/LOOP_2D.md](docs/agents/LOOP_2D.md) |
-| `loop3d`, "vòng lặp 3D", "sửa lỗi 3D" | Continuous 3D audit loop | [docs/agents/LOOP_3D.md](docs/agents/LOOP_3D.md) |
 | `BUILD`, "dựng" | Measure streets from open photos | [docs/agents/BUILD.md](docs/agents/BUILD.md) |
-| `FIX`, "kiểm kỹ" | Mend a named fault, or (alone) the deep checks still owed, on any machine | [docs/agents/DEEP_CHECKS.md](docs/agents/DEEP_CHECKS.md) |
-| `FEAT`, `feature`, "tính năng", or nothing specific | Feature development | [docs/agents/FEATURE.md](docs/agents/FEATURE.md) |
+| `FIX`, "sửa", "kiểm kỹ", `loop2d`, `loop3d` | Mend a named fault; alone: open faults, then deep checks, then the 2D or 3D loop | [docs/agents/FIX.md](docs/agents/FIX.md) |
+| `FEAT`, `feature`, "tính năng" | Feature development | [docs/agents/FEATURE.md](docs/agents/FEATURE.md) |
 
-`BUILD` needs only its own page. Every other role also follows [docs/agents/COMMON.md](docs/agents/COMMON.md)
+**Everybody reads [docs/agents/RULES.md](docs/agents/RULES.md) first: the owner's working rules, which only the owner changes.** Beside it `BUILD` needs only its own page. Every other role also follows [docs/agents/COMMON.md](docs/agents/COMMON.md)
 (worktrees, landing on main, heavy runs, budgets, hygiene), plus docs/ARCHITECTURE.md ("Seams") and
 docs/CONTRIBUTING.md.
 
-The owner writes in Vietnamese. Answer in Vietnamese with natural diacritics, in plain words. Reports state what was
+Every role, `BUILD` too, keeps HQ, this computer's page: `python3 -m pipeline hq` (RULES.md, "HQ"),
+and takes an entry before working on it: other sessions may be open on this computer.
+A message that names a number ("61: ...", "61 hình 2") means that entry: `python3 -m pipeline hq show 61` first.
+
+The owner writes in Vietnamese. Answer in Vietnamese with natural diacritics, in plain words (`BUILD`: in the language of the
+person you work for). Reports state what was
 verified and how.

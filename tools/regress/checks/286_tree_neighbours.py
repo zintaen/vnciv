@@ -32,8 +32,10 @@ NEIGHBOURS = r"""(async () => {
 _RUN = ("(async () => { let ts = performance.now() / 1000; const run = async (done, s) => { const t0 = performance.now(); while (!done() && performance.now() - t0 < s * 1000) {"
         " for (let i = 0; i < 6; i++) __game.update(1 / 30, (ts += 1 / 30)); await new Promise((ok) => setTimeout(ok, 40)); } return done(); };")
 _TREES = "(() => { let n = 0; __game.world.scene.traverse((o) => { if (o.isInstancedMesh && /^(tree|palm)_/.test(o.geometry.name || '')) n += o.userData.base ? 0 : o.count; }); return n; })"
-# more than a hundred of the kit's trees stand, and no more came in for three seconds
-_STOOD = _RUN + f" const n = {_TREES}; if (__game.cityId === 'hcm') {{ __game.px = -2400; __game.py = -600; }} /* (an avenue of sao) */ await run(() => n() > 100, 400); let was = -1; for (let i = 0; i < 20 && was !== n(); i++) {{ was = n(); await run(() => false, 3); }} return n(); }})()"
+# more than a hundred of the kit's trees stand (of the avenue's: within 400 m of the player; a machine under load draws the squares far off first), and no more came in for three seconds
+_NEAR = ("(() => { let n = 0; __game.world.scene.traverse((o) => { const A = o.isInstancedMesh && /^(tree|palm)_/.test(o.geometry.name || '') && o.userData.base, e = o.matrixWorld.elements; if (A)"
+         " for (let i = 0; i < A.length; i += 16) n += Math.hypot(A[i + 12] + e[12] - __game.px, A[i + 14] + e[14] + __game.py) < 400; }); return n; })")
+_STOOD = _RUN + f" const n = {_TREES}, near = {_NEAR}, far = __game.cityId === 'hcm'; if (far) {{ __game.px = -2400; __game.py = -600; }} /* (an avenue of sao) */ await run(() => (far ? near() : n()) > 100, 400); let was = -1; for (let i = 0; i < 20 && was !== n(); i++) {{ was = n(); await run(() => false, 3); }} return n(); }})()"
 
 CHECKS = [
     dict(name=f"tree neighbours ({city}): no street tree looks like the one beside it, species by species",

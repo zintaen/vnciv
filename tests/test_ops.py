@@ -67,7 +67,7 @@ class TelemetryTest(unittest.TestCase):
         self.assertRegex(sql, r"revoke all on function [^;]*from public, anon, authenticated")
         self.assertRegex(sql, r"revoke all on public\.vnciv_events_daily, public\.vnciv_errors_daily from anon, authenticated")
         self.assertNotRegex(sql, r"\n\s+(ip|ip_hash|user_agent|ua|email|session_id|visitor_id)\s")  # no personal columns
-        self.assertIn("interval '2 days'", sql)  # rate rows only; error/event rows are kept (Anh, 2026-11-28)
+        self.assertIn("interval '2 days'", sql)  # rate rows only; error/event rows are kept (owner, 2026-11-28)
         self.assertNotIn("delete from public.vnciv_events", sql)
         for name in re.findall(r"create (?:table if not exists|or replace (?:function|view)) public\.(\w+)", sql):
             self.assertTrue(name.startswith("vnciv_"), name)

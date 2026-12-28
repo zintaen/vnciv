@@ -23,6 +23,8 @@
 //       noStacked(points, minD)               pairs of things of one kind group standing on one spot (two houses, one footprint)
 //       scaleContinuity(frames, eps)          drawn sizes follow the zoom frame by frame: no step while the zoom rests (the
 //                                             settle), never more change than the zoom itself
+//       noPassThrough(bodies, tol)            bodies of any kinds deeper in one another than touching (rules/solid.js: the
+//                                             table of all kinds against all kinds, solidShape: every kind has a class)
 //       motionOk(p, q, dt)                    one mover between two samples: no jump past v·dt, no |Δv|/dt past A_MAX
 //   Each family lives in core/rules/<family>.js and exports its per-entity rules as RULES = [[order, rule], …]: a new
 //   rule is a line in its family's file; a new family is one import below.
@@ -34,6 +36,7 @@ import * as distribution from "./rules/distribution.js";
 import * as scale from "./rules/scale.js";
 import * as conservation from "./rules/conservation.js";
 import * as kinematics from "./rules/kinematics.js";
+import * as solid from "./rules/solid.js";
 export * from "./rules/contact.js";
 export * from "./rules/domain.js";
 export * from "./rules/time.js";
@@ -42,8 +45,9 @@ export * from "./rules/distribution.js";
 export * from "./rules/scale.js";
 export * from "./rules/conservation.js";
 export * from "./rules/kinematics.js";
+export * from "./rules/solid.js";
 
-export const FAMILIES = { contact, domain, time, traffic, distribution, scale, conservation, kinematics };
+export const FAMILIES = { contact, domain, time, traffic, distribution, scale, conservation, kinematics, solid };
 /** The per-entity rules of these families, by their order. */
 export const collect = (fams) => Object.values(fams).flatMap((f) => f.RULES || []).sort((a, b) => a[0] - b[0]).map((r) => r[1]);
 export const RULES = collect(FAMILIES);

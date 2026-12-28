@@ -1,4 +1,4 @@
-// Far-zoom pulses shared by flows, land and people (Anh, 2026-11-29: the country must read as alive at the national
+// Far-zoom pulses shared by flows, land and people (owner, 2026-11-29: the country must read as alive at the national
 // view, not only up close): soft glows and thin rings in css px, so they keep their size however far out the map is,
 // fading out as the close-up detail (cranes, plumes, people) takes over. Sprites are painted once per colour. By day
 // glows are tints drawn over the map (added light would bleach a city into a white blob), by night added light.

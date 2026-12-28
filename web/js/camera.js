@@ -17,7 +17,7 @@ export class Camera {
     this.w = 1;
     this.h = 1;
     this.minScale = 0.05;
-    // closest zoom: 40 css px per map unit = 5 m per css px (phase W, Anh 2026-11-29: animals at their places); flights
+    // closest zoom: 40 css px per map unit = 5 m per css px (phase W, owner 2026-11-29: animals at their places); flights
     // and framings that pick their own scale stop at fitMaxScale (the old limit, ~33 m per px) unless they ask for more
     this.maxScale = 40;
     this.fitMaxScale = 6;

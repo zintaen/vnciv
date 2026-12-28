@@ -1,12 +1,12 @@
 // The commuters' routes (ext/people, loaded once the national roads are drawn): each commuter rides a stretch of a
-// national road that passes its city's seat (the road layer's own curves, street/geom.js chainRoads), from up to ~3
+// national road that passes its city's seat (the mapped lines the road layer draws, street/geom.js roadLines), from up to ~3
 // hexes out to the seat. A city with no national road near its seat has none.
-import { chainRoads } from "../street/geom.js";
+import { roadLines } from "../street/geom.js";
 import { hash } from "./plan.js";
 
 /** → {pl [chain or null], s0, s1 (arc lengths: from, to the seat)} per commuter C (people/index.js buildCities). */
 export function commuteRoutes(grid, infra, cities, C) {
-  const R = grid.R, roads = chainRoads(grid, infra?.roads || [], 1, infra?.bridges);
+  const R = grid.R, roads = roadLines(infra, 1);
   const near = cities.map((c) => {
     const out = [];
     roads.forEach((pl) => {

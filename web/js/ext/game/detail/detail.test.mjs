@@ -2,7 +2,7 @@
 // made-up tile (what is drawn stays in the tile and out of the scene square; context is never drawn; nothing lands on
 // a carriageway, in a building or in water) and the archive read through configure().
 import assert from "node:assert/strict";
-import { select, clipRows, plan, shiftDoc, configure, getTile, standIn } from "./tiles.js";
+import { select, clipRows, plan, packPlan, shiftDoc, configure, getTile, standIn } from "./tiles.js";
 import { readFileSync } from "node:fs";
 import { segPoly } from "../../../core/space.js";
 
@@ -23,6 +23,11 @@ assert.equal(st.n, 1); assert.ok(st.max < 2);
 const end = [c2[0].at(-2), c2[0].at(-1)], back = [k * end[0] - q * end[1] - 200 * k, q * end[0] + k * end[1] - 200 * q];
 assert.ok(Math.hypot(back[0] + 100, back[1] + 0.5) < 1e-6, "the street's end is the scene road's end");
 assert.equal(clipRows([[4, -900, 0, -500, 0]], [-400, -400, 400, 400]).length, 0);
+// a piece of 0.3 m left at the square's edge goes on straight at the square's width for 6 m, out of the narrower ones behind it (its round end lay across the square's road); not past a junction; from either end
+{ const w = (r, v) => Object.assign(r, { w: v }), H = { h: 100, m: [1, 0, 0, 1, 0, 0], ends: [[100, 0, 4, 6]] }, box = [-400, -400, 400, 400];
+  const go = (...more) => clipRows([w([4, 90, 0, 100.3, 0], 2), w([4, 102, 0.1, 100.3, 0], 2), w([4, 102, 0.1, 140, 0], 1.5), ...more], box, H).map((r) => [r.w, ...r.map((v) => +v.toFixed(1))].join(" "));
+  assert.deepEqual(go(), ["6 4 100 0 106 0.1", "1.5 4 106 0.1 140 0"]); assert.deepEqual(go([5, 102, 0.1, 102, 30]).slice(0, 2), ["6 4 100 0 102 0.1", "1.5 4 102 0.1 140 0"]);
+  assert.deepEqual(clipRows([w([4, 160, 0, 104, 1, 90, 0], 2)], box, H).map((r) => [r.w, ...r.map((v) => +v.toFixed(1))].join(" ")), ["6 4 160 0 105.9 1 100 0"]); }
 
 // plan: own buildings drawn, the context one only fitted; the one in the hole and the ML one on the road dropped
 const box = (x0, y0, x1, y1, h = 90) => [h, 1, x0, y0, x1, y0, x1, y1, x0, y1];
@@ -36,10 +41,20 @@ const T = {
 };
 const p = plan(T, { hole: { h: 75, m: [1, 0, 0, 1, -225, -50] }, clsAt: () => 4 });
 assert.equal(p.buildings.length, 2, "own OSM, outside the hole; the neighbour's (ctx) not drawn");
+assert.equal(plan(T, { hole: { h: 75, r: 20, m: [1, 0, 0, 1, -225, -50] }, clsAt: () => 4 }).buildings.length, 3, "past the scene's last houses the tile's own stand");
 assert.deepEqual(p.ms.map((r) => r[2]), [-30], "the ML footprint on the street dropped, the context one not drawn");
 for (const r of p.roads) for (let i = 1; i < r.length; i += 2) {
   assert.ok(Math.abs(r[i]) <= 400 + 1e-9 && Math.abs(r[i + 1]) <= 400 + 1e-9, "drawn roads stay in the tile");
   if (i + 3 < r.length) for (const b of [...p.buildings, ...p.ms]) assert.ok(r[0] > 4 || segPoly([r[i], r[i + 1], r[i + 2], r[i + 3]], b, 2) >= r.w / 2, "no carriageway into a building");
+}
+{ // what is never to be broken comes with the plan the worker posts (draw.js kept): the outlines of the tile's own rows; a tile without a list says so
+  const g = [0, 0, 9, 0, 9, 9], q = packPlan(plan({ ...T, kept: { b: [1], ms: [0], ground: [g] } }, { clsAt: () => 4 })).T.kept; assert.deepEqual(q, [T.buildings[1].slice(2), T.buildings_ms[0].slice(2), g]);
+  assert.equal(packPlan(p).T.kept, null); assert.deepEqual(packPlan(plan({ ...T, kept: { b: [], ms: [], ground: [] } })).T.kept, []);
+}
+{ // an island is a ring in its water: it comes with the plan and is left open in the water that is drawn (whole island towns lay under it, their streets on bridges)
+  const { islesOf } = await import("./draw.js"), { polygons } = await import("../geom.js"), I = [-200, -300, 0, -300, 0, -150, -200, -150], q = packPlan(plan({ ...T, water: [[-400, -400, 400, -400, 400, -40, -400, -40]], land: [I, [-20, -44, 20, -44, 20, -36, -20, -36]] }, { clsAt: () => 4 }));
+  assert.ok(q.land.length === 2); const f = islesOf(q), area = (o) => { let a = 0; for (let i = 0; i < o.index.length; i += 3) { const [u, v, w] = [0, 1, 2].map((k) => 3 * o.index[i + k]), P = o.position; a += Math.abs((P[v] - P[u]) * (P[w + 2] - P[u + 2]) - (P[w] - P[u]) * (P[v + 2] - P[u + 2])) / 2; } return Math.round(a); };
+  assert.equal(area(polygons(q.water, "#336699", 0, () => 0, null, f)), 800 * 360 - 200 * 150); assert.equal(area(polygons([I], "#336699", 0, () => 0, null, () => [I])), 0, "all of it an island: no water");
 }
 assert.ok(p.trees.length > 10, "land-use trees planted");
 for (const [x, y] of [...p.trees, ...p.furniture.trees, ...p.furniture.poles, ...p.furniture.lamps]) {
@@ -118,7 +133,7 @@ assert.equal((await getTile(1, 2)).x, 1); assert.equal(await getTile(5, 5), null
 
   const { CompressedArrayTexture, CompressedTexture, DataTexture, Scene, Texture } = await import("../../../vendor/three/three.module.js");
   const { createDetail } = await import("./draw.js");
-  const { releaseTexCpu } = await import("../world/ktx2.js");
+  const { releaseTexCpu, setKtxRenderer } = await import("../world/ktx2.js");
 
   const streetTexObj = {
     walk: { map: new Texture(), normalMap: new Texture() },
@@ -166,6 +181,28 @@ assert.equal((await getTile(1, 2)).x, 1); assert.equal(await getTile(5, 5), null
   }
   det.dispose();
 
+  // the ground of the next country tile is not there yet (a slow computer): this tile lies level to its very edge, not down to 0 there and its streets heaved up; and who asks for the
+  // surface while it is being made does not leave his own for good (on 2026-12-27 TP.HCM had streets 9 m up in the air at (-2400, -590))
+  {
+    const lies = async (seam, ask) => {
+      const d2 = createDetail({ root: new Scene(), ground: (X, Y) => (X >= 600 || Y <= -400 ? seam : [10, 10]), clsAt: async () => 4, frame: () => ({ x: 1, y: 2 }), frameF: () => ({ toL: (x, y) => [x, y], toM: (x, y) => [x, y], angle: 0 }), half: () => 0, ends: () => [] });
+      const f0 = performance.now, n0 = f0.bind(performance); let k = 0; if (ask) performance.now = () => n0() + (k += 30); // (one step a slice)
+      const pts = []; for (let x = 401; x < 600; x += 7) for (let y = -399; y < 0; y += 13) pts.push([x, y]);
+      try { for (let i = 0; i < 400 && !(d2.stats.drawn >= 1); i++) { d2.update(1.5, 2.5, "walk"); if (ask) d2.surface(...pts[0]); await new Promise((r) => setTimeout(r, 5)); if (ask) for (const p of pts) d2.surface(...p); } } finally { performance.now = f0; }
+      assert.ok(d2.stats.drawn >= 1, "drawn"); const h = pts.map(([x, y]) => d2.surface(x, y)); d2.dispose(); return h;
+    };
+    const right = await lies([10, 10], false); assert.ok(right.every((h) => h > 9.5 && h < 11));
+    assert.deepEqual(await lies(null, false), right, "the next country tile is not there"); assert.deepEqual(await lies([10, 10], true), right, "asked in the middle of the steps");
+  }
+
+  { // the first read of a street tile, and of the tiles' manifest, is lost on the way: asked for again, no hole of 800 m for the session
+    const st0 = globalThis.setTimeout, w0 = console.warn, f0 = globalThis.fetch; let man = 1, tile = 1; globalThis.setTimeout = (f, ms, ...a) => st0(f, ms > 2000 ? ms / 200 : ms, ...a); console.warn = () => {};
+    configure({ base: WEB.href, fetch: async (u) => { if (String(u).endsWith("game/streets.json") && man-- > 0) throw new TypeError("network"); return f0(u); }, load: async (x, y) => { if (tile-- > 0) throw new TypeError("network"); return { ...T, x, y }; } });
+    const d2 = createDetail({ root: new Scene(), ground: () => [10, 10], clsAt: async () => 4, frame: () => ({ x: 1, y: 2 }), frameF: () => ({ toL: (x, y) => [x, y], toM: (x, y) => [x, y], angle: 0 }), half: () => 0, ends: () => [] });
+    for (let i = 0; i < 1200 && !d2.whole(0, 0, 8, 8); i++) { d2.update(1.5, 2.5, "walk"); await new Promise((r) => st0(r, 5)); }
+    assert.ok(d2.stats.drawn >= 1 && man < 0 && tile < 0); assert.ok(d2.whole(0, 0, 8, 8), "every tile stands"); d2.dispose(); globalThis.setTimeout = st0; console.warn = w0; configure({ base: WEB.href, fetch: f0, load: async (x, y) => ({ ...T, x, y }) });
+  }
+
   // releaseTexCpu dispose guard zeroes version on CPU-released compressed textures
   const ct = new CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }], 4, 4);
   ct.needsUpdate = true;
@@ -185,6 +222,11 @@ assert.equal((await getTile(1, 2)).x, 1); assert.equal(await getTile(5, 5), null
   cat.dispose();
   assert.equal(cat.version, 0, "dispose resets version to 0 on CompressedArrayTexture");
 
+  { // with a renderer: an emptied one is not uploaded again by the next renderer (after a lost context)
+    setKtxRenderer({ isWebGLRenderer: true }); const c = new CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }], 4, 4);
+    c.needsUpdate = true; releaseTexCpu(c); c.onUpdate(); assert.equal(c.version, 0, "nothing left to upload"); setKtxRenderer(null);
+  }
+
   const dt = new DataTexture(new Uint8Array(16), 2, 2);
   dt.needsUpdate = true;
   releaseTexCpu(dt);
@@ -195,3 +237,28 @@ assert.equal((await getTile(1, 2)).x, 1); assert.equal(await getTile(5, 5), null
   dt.dispose();
 }
 console.log("detail tests passed");
+
+// a tile read once is not asked of the archive again when it has left the parsed ones
+{
+  const src = await import("node:fs").then((f) => f.readFileSync(new URL("./archive.js", import.meta.url), "utf8"));
+  const body = src.slice(src.indexOf("const KEEP"), src.indexOf("/** The tile x, y"));
+  let asked = 0; const E = () => ({ fetch: async (u, o) => { asked++; const [a, b] = o.headers.Range.slice(6).split("-").map(Number); return { status: 206, arrayBuffer: async () => new ArrayBuffer(b - a + 1) }; } });
+  const read = new Function("E", "arcUrl", `${body}; return read;`)(E, "u");
+  await read(0, 1000); await read(0, 1000); assert.equal(asked, 1);
+  await read(5e6, 5e6); await read(1e7, 5e6); await read(0, 1000); assert.equal(asked, 4); // (over KEEP: the oldest went)
+}
+{ // a slow machine's rare slots are longer: a street tile of 400 steps stands within a minute though a slot comes only every 600 ms
+  const { sliceOf, SLICE_MS } = await import("./draw.js"); assert.equal(sliceOf(16), SLICE_MS); assert.equal(sliceOf(600), 60); assert.equal(sliceOf(5000), 60); assert.ok(sliceOf(100, true) > 30); assert.equal(sliceOf(5, true), SLICE_MS);
+}
+{ // an island that the country's cells take for water has the trees of the land beside it, inside its own shore alone
+  const T = { x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [], water: [[-400, -400, 200, -400, 200, 400, -400, 400]], land: [[-300, -100, -100, -100, -100, 100, -300, 100]] };
+  const p = plan(T, { clsAt: (x) => (x > 200 ? 4 : 1) }), on = p.trees.filter(([x]) => x < 200);
+  assert.ok(on.length > 40 && on.every(([x, y]) => x > -300 && x < -100 && Math.abs(y) < 100), on.length);
+  assert.equal(plan({ ...T, land: [] }, { clsAt: (x) => (x > 200 ? 4 : 1) }).trees.filter(([x]) => x < 200).length, 0);
+}
+{ // an island in the sea stands dry and planted by its outline (web/data/islands2d.json); a pond on it stays water
+  const { islesOf } = await import("./draw.js"), T = { x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [], coast: [[-300, -300, -300, 300, 100, 300, 100, -300]], water: [[-50, -50, 50, -50, 50, 50, -50, 50]] };
+  const p = packPlan(plan(T, { clsAt: (x) => (x < -300 ? 4 : 0) })), on = p.trees.filter(([x]) => x > -300);
+  assert.ok(on.length > 100 && on.every(([x, y]) => x < 100 && Math.abs(y) < 300 && !(Math.abs(x) < 50 && Math.abs(y) < 50)), on.length);
+  const I = islesOf(p); assert.equal(I.rings.length, 0); assert.equal(I(p.water[0]).length, 0); assert.equal(I.dry.length, 1);
+}

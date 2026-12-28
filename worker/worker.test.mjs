@@ -13,7 +13,7 @@ import { d1 } from "./local.mjs";
 
 const ORIGIN = "https://atlasvn.online";
 let clock = Date.UTC(2026, 10, 29);
-function env0() { return { DB: d1(), PIN_PEPPER: "pepper-for-tests-0123456789abcdef", RESEND_API_KEY: "k", GAME_MAIL_FROM: "a@b.c" }; }
+function env0() { return { ONLINE: "1", DB: d1(), PIN_PEPPER: "pepper-for-tests-0123456789abcdef", RESEND_API_KEY: "k", GAME_MAIL_FROM: "a@b.c" }; }
 const mails = [];
 globalThis.fetch = async (url, init) => { mails.push({ url, body: JSON.parse(init.body) }); return new Response("{}"); };
 // the page sends a derived key, never the PIN (net.js pinKey, 600,000 rounds: too slow here; the Worker sees 64 hex only)
@@ -350,6 +350,21 @@ function sock(state) {
   // before migration 0003 is applied: no vnciv_perf table, the rest of the purge still runs
   db.prepare("DROP TABLE vnciv_perf").run();
   assert.equal((await A.purge(env, Date.now())).perf, 0);
+}
+// --- playing together switched off (web/js/ext/game/online.js), as shipped: a plain 503 before anything is touched ------------
+{
+  const env = { ...env0(), ONLINE: undefined, CHAT_REPORTS_TO: "x@y.z", COUNTER: null, ROOM: null }, n0 = mails.length;
+  const ask = (path, init = {}) => worker.fetch(new Request(`${ORIGIN}/api/${path}`, { ...init, headers: { Origin: ORIGIN, "Content-Type": "application/json", ...init.headers } }), env, {});
+  for (const p of ["presence?room=hcm", "presence/count", "party?new=1", "auth/me", "auth/signup", "auth/reset-request", "game/board", "game/start", "save"]) {
+    const r = await ask(p);
+    assert.equal(r.status, 503, p); assert.doesNotMatch(r.headers.get("Content-Type") || "", /json/, `${p}: the page takes it as "no server here"`);
+  }
+  for (const p of ["auth/login", "auth/delete"]) assert.notEqual((await ask(p, { method: "POST", body: "{}" })).status, 503, `${p}: an old account can still be deleted`);
+  assert.notEqual((await ask("perf", { method: "POST", body: "{}" })).status, 503);
+  env.DB.db.prepare("INSERT INTO vnciv_chat_reports (msg, sender_id, reporter_id, room, text, sent, at) VALUES ('m', 'a', 'b', 'r', 't', ?1, ?1)").run(Date.now());
+  const mail = async (e) => { const w = []; await worker.scheduled({}, e, { waitUntil: (p) => w.push(p) }); await Promise.all(w); return mails.length - n0; };
+  assert.equal(await mail(env), 0, "no report mail");
+  assert.equal(await mail({ ...env, ONLINE: "1" }), 1, "(on: the mail goes)");
 }
 // --- G1: the scheduled purge removes only what is spent ---------------------------------------------------------------
 {

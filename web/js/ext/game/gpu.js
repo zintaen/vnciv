@@ -15,7 +15,7 @@ import {
   smoothstep, sqrt, step, storage, texture, uniform, uniformArray, uv, varyingProperty, vec2, vec3, vec4, vertexColor,
 } from "../../vendor/three/three.tsl.js";
 import { KITC_M } from "./geom.js";
-import { SEE_R, SEE_TREE, SHORE } from "./world/materials.js";
+import { SEE_R, SEE_SLIM, SEE_TREE, SHORE } from "./world/materials.js";
 
 export { WebGPURenderer, PMREMGenerator, RenderPipeline, PostProcessing, RenderTarget };
 
@@ -41,7 +41,7 @@ export async function detectWebGpu() {
 export function createGpuPostChain(renderer, scene, camera) {
   let drsScale = 1, lastW = 0, lastH = 0, vig = 0.28, nf = 0, df = 0, pipeline = null, scenePass = null, broken = false;
   const uBalance = uniform(new Color(1.03, 1.0, 0.96));
-  const uSat = uniform(1.12);
+  const uSat = uniform(1);
   const uVig = uniform(vig);
   const ensurePipeline = (sc, cam) => {
     if (pipeline || broken) return pipeline;
@@ -76,7 +76,7 @@ export function createGpuPostChain(renderer, scene, camera) {
     setNight(f, dusk = 0) {
       nf = f; df = dusk;
       uBalance.value.setRGB(1.03 - f * 0.03 + dusk * 0.1, 1 - f * 0.05 + dusk * 0.02, 0.96 + f * 0.06 - dusk * 0.12);
-      uSat.value = 1.12 - f * 0.14 + dusk * 0.10;
+      uSat.value = 1 - f * 0.02 + dusk * 0.05;
     },
     setSize(w, h) {
       if (w > 0 && h > 0) { lastW = w; lastH = h; }
@@ -463,7 +463,7 @@ function build(m, one = false) {
   const vPaint = (g.tinted || (g.kit && !one) || g.people) ? varyingProperty("vec4", "vGmPaint") : null;
   const vLm0 = (g.lm || g.surface?.kind === "lm") ? varyingProperty("vec4", "vGmLm0") : null; // xyz:F, w:W
   const vLm1 = (g.lm || g.surface?.kind === "lm") ? varyingProperty("vec4", "vGmLm1") : null; // x:Top, y:Fade, z:pos0.y
-  const vMaskDrop = g.masked?.how === "inst" ? varyingProperty("float", "vGmMaskDrop") : null;
+  const vMaskDrop = /^(inst|wood)$/.test(g.masked?.how) ? varyingProperty("float", "vGmMaskDrop") : null;
   const vChar = (g.people || g.char) ? varyingProperty("vec2", "vGmChar") : null; // x:mat, y:fab
   const vLu = g.ground ? varyingProperty("vec4", "vGmLu") : null;
   const vW0 = g.ground ? varyingProperty("vec4", "vGmW0") : null;
@@ -534,7 +534,7 @@ function build(m, one = false) {
     // 3. Leaf & red-bang rust detection before vertexColor tinting
     if (g.leafy) {
       const rawC = builder.hasGeometryAttribute("color") ? vertexColor().rgb : vec3(1);
-      const isGreen = step(rawC.r.mul(1.1), rawC.g).mul(step(rawC.b.mul(1.1), rawC.g));
+      const isGreen = step(rawC.r.mul(1.23), rawC.g).mul(step(rawC.b.mul(1.23), rawC.g));
       leafN = max(isGreen, leafWind);
       if (object?.isInstancedMesh && object.instanceColor) {
         rustN = step(instanceColor.g.mul(1.3), instanceColor.r).mul(step(0.5, leafN));
@@ -728,13 +728,13 @@ function build(m, one = false) {
     }
     if (vLamp) {
       const hasL = g.lamp.uHasLamp ? live(() => g.lamp.uHasLamp.value) : float(1);
-      const lAttr = builder.hasGeometryAttribute("lamp") ? attribute("lamp", "float").mul(hasL) : float(0);
+      const lAttr = builder.hasGeometryAttribute("lamp") ? attribute("lamp", "float").mul(step(attribute("lamp", "float"), 4.5)).mul(hasL) : float(0); // (ponytail: 5 to 7, the night light set by hand on a kit model, and the copies' own colour show on the WebGL path only; port kitPatch's lines when WebGPU is the default)
       vLamp.assign(vec2(lAttr, pos0.x));
     }
     if (vGone) {
       const on = uniform(1).onObjectUpdate(({ object: o }) => (o?.userData?.see === false ? 0 : 1));
       const im = object?.isInstancedMesh && object.instanceMatrix ? instMatrixAt(builder).mul(vec4(0, 0, 0, 1)) : vec4(0, 0, 0, 1);
-      vGone.assign(object?.isBatchedMesh ? float(0) : seeGone(modelWorldMatrix.mul(im).xyz, uniform(g.see.uEye.value), uniform(g.see.uFocus.value), vec4(...(g.leafy || g.wind ? SEE_TREE : SEE_R))).mul(on));
+      vGone.assign(object?.isBatchedMesh ? float(0) : seeGone(modelWorldMatrix.mul(im).xyz, uniform(g.see.uEye.value), uniform(g.see.uFocus.value), vec4(...(g.leafy || g.wind ? SEE_TREE : g.slim ? SEE_SLIM : SEE_R))).mul(on));
     }
 
     return out;
@@ -762,7 +762,7 @@ function build(m, one = false) {
       if (vGone) keep.assign(vGone.lessThanEqual(interleavedGradientNoise(screenCoordinate.xy)));
 
       if (g.masked?.det?.uDet && g.masked.det?.uDetN && g.masked.det?.uDetM0 && g.masked.det?.uDetM1) {
-        if (g.masked.how === "inst") {
+        if (g.masked.how !== "frag") {
           keep.assign(keep.and(vMaskDrop.lessThan(0.5)));
         } else {
           const D = g.masked.det;
@@ -828,11 +828,11 @@ function build(m, one = false) {
           keep.assign(keep.and(select(leafFlag.greaterThan(0.5), rimKeep, bool(true))));
         }
         if (H?.uEye && H?.uFocus) {
-          const eye = uniform(H.uEye.value), focus = uniform(H.uFocus.value);
+          const eye = uniform(H.uEye.value), focus = uniform(H.uFocus.value), clear = live(() => H.uClear.value);
           const ab = focus.sub(eye), L = length(ab), d = ab.div(max(L, 0.001)), tp = dot(positionWorld.sub(eye), d), tp0 = max(tp, 0.0);
-          const line = select(tp.greaterThan(0).and(tp.lessThan(L.sub(1))), float(1).sub(smoothstep(tp0.mul(0.06).add(1.8), tp0.mul(0.08).add(2.8), length(positionWorld.sub(eye).sub(d.mul(tp))))), float(0));
+          const line = select(tp.greaterThan(0).and(tp.lessThan(L.sub(1))), float(1).sub(smoothstep(tp0.mul(0.06).add(1.8), tp0.mul(0.08).add(2.8), length(positionWorld.sub(eye).sub(d.mul(tp))))).mul(float(1).sub(smoothstep(L.sub(2.2), L.sub(1), tp))), float(0));
           const over = select(positionWorld.y.greaterThan(eye.y.add(0.25)), float(1).sub(smoothstep(3.2, 4.8, length(positionWorld.xz.sub(eye.xz)))).mul(smoothstep(eye.y.add(0.25), eye.y.add(1.4), positionWorld.y)), float(0));
-          const gone = max(max(float(1).sub(smoothstep(2.6, 4.0, distance(positionWorld, eye))), line), over);
+          const gone = max(max(float(1).sub(smoothstep(clear.mul(6.4).add(2.6), clear.mul(10).add(4), distance(positionWorld, eye))), line), over);
           const ign = interleavedGradientNoise(screenCoordinate.xy);
           const isLeafOrPlant = leafFlag.greaterThan(0.5).or(plantFlag.greaterThan(0.5));
           keep.assign(keep.and(not(isLeafOrPlant.and(gone.greaterThan(ign)))));
@@ -973,7 +973,7 @@ function build(m, one = false) {
     // redBang rust leaf override (counteract post-colorNode instanceColor multiplication)
     if (g.leafy && builder.object?.isInstancedMesh && builder.object.instanceColor) {
       const rawC = builder.hasGeometryAttribute("color") ? vertexColor().rgb : vec3(1);
-      const rust = vec3(0.62, 0.2, 0.07).mul(float(0.6).add(dot(rawC, vec3(0.3, 0.59, 0.11)).mul(2.2))).div(max(instanceColor, vec3(0.01)));
+      const rust = vec3(0.34, 0.033, 0.006).mul(float(0.6).add(dot(rawC, vec3(0.3, 0.59, 0.11)).mul(7.0))).div(max(instanceColor, vec3(0.01)));
       c.assign(select(vAux.w.greaterThan(0.5), rust, c));
     }
 
@@ -1053,8 +1053,8 @@ function build(m, one = false) {
         const uWet = live(() => sf.wet.uWet.value);
         const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
         const sfDamp = smoothstep(0.0, 0.35, uWet);
-        const sfPud = smoothstep(float(0.60).sub(uWet.mul(0.34)), float(0.80).sub(uWet.mul(0.26)), sfPn.add(float(1).sub(sfOrm.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
-        c.assign(select(sfOn.greaterThan(0.5), c.mul(mix(float(1), float(0.68), max(sfDamp.mul(0.45), sfPud))), c));
+        const sfPud = smoothstep(float(0.65).sub(uWet.mul(0.06)), float(0.73).sub(uWet.mul(0.06)), sfPn.add(float(1).sub(sfOrm.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
+        c.assign(select(sfOn.greaterThan(0.5), c.mul(mix(float(1), float(0.55), max(sfDamp.mul(0.85), sfPud))), c));
       }
       const isGrassPbr = !sf.alt && sf.cls === 15;
       const isRoadPbr = !sf.alt && (sf.cls === 7 || sf.cls === 16);
@@ -1372,7 +1372,7 @@ function build(m, one = false) {
           const uWet = live(() => sf.wet.uWet.value);
           const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
           const sfDamp = smoothstep(0.0, 0.35, uWet);
-          const sfPud = smoothstep(float(0.60).sub(uWet.mul(0.34)), float(0.80).sub(uWet.mul(0.26)), sfPn.add(float(1).sub(sfOrm.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
+          const sfPud = smoothstep(float(0.65).sub(uWet.mul(0.06)), float(0.73).sub(uWet.mul(0.06)), sfPn.add(float(1).sub(sfOrm.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
           r = mix(mix(r, r.mul(0.55), sfDamp), float(0.10), sfPud);
         }
         return select(sfOn.greaterThan(0.5), clamp(r, 0.04, 1.0), float(m.roughness ?? 0.85));
@@ -1580,7 +1580,7 @@ function build(m, one = false) {
           const uWet = live(() => sf.wet.uWet.value), uRain = live(() => sf.wet.uRain.value), uTm = live(() => sf.wet.uTime.value);
           const orm0 = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
           const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
-          const sfPud = smoothstep(float(0.60).sub(uWet.mul(0.34)), float(0.80).sub(uWet.mul(0.26)), sfPn.add(float(1).sub(orm0.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
+          const sfPud = smoothstep(float(0.65).sub(uWet.mul(0.06)), float(0.73).sub(uWet.mul(0.06)), sfPn.add(float(1).sub(orm0.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
           sfW.assign(normalize(mix(sfW, sfN, sfPud.mul(0.88))));
           const ripFade = smoothstep(65.0, 18.0, length(cameraPosition.sub(positionWorld)));
           const rq = positionWorld.xz.mul(1.45), ri = floor(rq), rf = fract(rq).sub(0.5);
@@ -1799,9 +1799,9 @@ function build(m, one = false) {
         if (uLamps) {
           const lamps = live(() => uLamps.value);
           const vc = builder.hasGeometryAttribute("color") ? vertexColor().rgb : vec3(1);
-          const kl = dot(vc, vec3(0.3, 0.59, 0.11));
+          const kc = pow(max(vc, vec3(0)), vec3(0.4545)), kl = dot(kc, vec3(0.3, 0.59, 0.11));
           const cell = floor(positionWorld.xz.div(4)).add(floor(positionWorld.y.div(3)).mul(7.31));
-          const lit = step(0.5, fract(sin(dot(cell, vec2(12.9898, 78.233))).mul(43758.5))).mul(step(kl, 0.16)).mul(step(vc.r.add(0.04), vc.b));
+          const lit = step(0.5, fract(sin(dot(cell, vec2(12.9898, 78.233))).mul(43758.5))).mul(step(kl, 0.16)).mul(step(kc.r.add(0.04), kc.b));
           em.addAssign(vec3(1.0, 0.72, 0.42).mul(0.6).mul(lamps).mul(lit));
         }
       }
@@ -1811,9 +1811,9 @@ function build(m, one = false) {
         const lh = clamp(vLm1.z.div(max(vLm1.x, 1.0)), 0, 1);
         const vc = builder.hasGeometryAttribute("color") ? vertexColor().rgb : vec3(1);
         const alb = m.map && builder.hasGeometryAttribute("uv") ? vc.mul(texSample(() => m.map, uv(), "map").rgb) : vc;
-        em.addAssign(vLm0.xyz.mul(alb).mul(uLmN).mul(float(1.1).sub(lh.mul(0.75))));
-        const kl = dot(vc, vec3(0.3, 0.59, 0.11));
-        em.addAssign(vec3(1.0, 0.72, 0.42).mul(0.9).mul(uLmN).mul(vLm0.w).mul(step(kl, 0.16)).mul(step(vc.r.add(0.04), vc.b)));
+        em.addAssign(vLm0.xyz.mul(alb).mul(uLmN).mul(lh.mul(-3.2).exp().add(0.12)).mul(float(1).sub(smoothstep(0.2, 0.7, normalWorldGeometry.y).mul(0.9))));
+        const kc = pow(max(vc, vec3(0)), vec3(0.4545)), kl = dot(kc, vec3(0.3, 0.59, 0.11));
+        em.addAssign(vec3(1.0, 0.72, 0.42).mul(0.9).mul(uLmN).mul(vLm0.w.min(1)).mul(step(kl, 0.16)).mul(step(kc.r.add(0.04), kc.b)));
       }
 
       if (g.leafy && g.sun?.uSunUp && g.sun?.uSunDir && g.sun?.uSunColor) {
@@ -1826,7 +1826,7 @@ function build(m, one = false) {
         const sssRim = pow(float(1).sub(abs(dot(sssNw, sssV))), 1.5);
         const sssUp = float(0.5).add(clamp(dot(sssNw, uSunDir).negate().mul(0.5).add(0.5), 0, 1).mul(0.5));
         const rawC = builder.hasGeometryAttribute("color") ? vertexColor().rgb : vec3(0.4, 0.6, 0.25);
-        const rustC = vec3(0.62, 0.2, 0.07).mul(float(0.6).add(dot(rawC, vec3(0.3, 0.59, 0.11)).mul(2.2)));
+        const rustC = vec3(0.34, 0.033, 0.006).mul(float(0.6).add(dot(rawC, vec3(0.3, 0.59, 0.11)).mul(7.0)));
         const leafC = select(vAux.w.greaterThan(0.5), rustC, rawC);
         const sssCol = leafC.mul(select(vAux.w.greaterThan(0.5), vec3(1.25, 0.9, 0.5), vec3(1.15, 1.35, 0.45)));
         const backContrib = sssCol.mul(uSunColor).mul(sssBack.mul(0.28).add(sssRim.mul(sssUp).mul(0.10))).mul(uSunUp);
@@ -1882,31 +1882,6 @@ function build(m, one = false) {
           select(lv.lessThan(2.5), vec3(2.2, 0.15, 0.10).mul(uLamps),
             select(lv.lessThan(3.5), vec3(2.4, 1.30, 0.12).mul(uLamps), beac)));
         em.addAssign(select(lv.greaterThan(0.5), lc, vec3(0)));
-      }
-
-      if (isStd && g.surface?.pbr && g.surface?.wet && g.surface?.lamps) {
-        const sf = g.surface, P = sf.pbr;
-        const sfOn = live(() => P.on.value);
-        const uWet = live(() => sf.wet.uWet.value);
-        const uLamps = live(() => sf.lamps.uLamps.value);
-        const sfQ = vec2(positionWorld.x, positionWorld.z.negate()).div(sf.slot.tile);
-        const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
-        const sfOrm = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
-        const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
-        const sfPud = smoothstep(float(0.60).sub(uWet.mul(0.34)), float(0.80).sub(uWet.mul(0.26)), sfPn.add(float(1).sub(sfOrm.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
-        If(sfOn.greaterThan(0.5).and(uWet.greaterThan(0.05)).and(uLamps.greaterThan(0.05)).and(sfPud.greaterThan(0.15)), () => {
-          const uTime = live(() => sf.wet.uTime.value);
-          const sfV = normalize(cameraPosition.sub(positionWorld));
-          const sfN = normalize(normalWorldGeometry);
-          const sfGr = pow(float(1).sub(clamp(dot(sfN, sfV), 0.0, 1.0)), 3.0);
-          const sfRip = sin(positionWorld.x.mul(18.0).add(uTime.mul(6.5))).mul(sin(positionWorld.z.mul(18.0).sub(uTime.mul(5.8)))).mul(0.5).add(0.5);
-          const sfBand = fract(positionWorld.x.mul(0.037).add(positionWorld.z.mul(0.023)));
-          const sfNeon = mix(vec3(0.22, 0.92, 0.96), vec3(1.0, 0.36, 0.48), smoothstep(0.35, 0.72, sfBand));
-          const sfLamp = smoothstep(0.30, 0.85, lmFbm(positionWorld.xz.mul(0.09).add(2.7)));
-          const sfRefl = mix(sfNeon.mul(0.45), vec3(1.0, 0.75, 0.40).mul(1.15), sfLamp);
-          const sfStr = sfPud.mul(uLamps).mul(float(0.18).add(sfGr.mul(0.82))).mul(float(0.82).add(sfRip.mul(0.32)));
-          em.addAssign(sfRefl.mul(sfStr).mul(0.45));
-        });
       }
 
       return em;
@@ -2055,7 +2030,7 @@ function water(u) {
     c = c.add(vec3(uSunC).mul(pow(max(dot(rg, sd), 0), 700.0).mul(1.9).add(pow(max(dot(r, sd), 0), 14.0).mul(0.08).mul(float(1).sub(body)))));
     const nightShimmer = float(0.6).add(sin(p.x.mul(0.9).add(w1.mul(2))).mul(sin(p.y.mul(0.7).add(t))).mul(0.4));
     c = c.add(vec3(1.0, 0.72, 0.4).mul(glow).mul(mix(0.05, 0.01, ng).mul(fr).add(band.mul(mix(0.18, 0.032, ng)).mul(nightShimmer))));
-    const alpha = select(uOpaque.greaterThan(0.5), float(1), max(body, clamp(float(0.46).add(depth.mul(0.30)).add(fr.mul(0.28)).add(totFoam.mul(0.30)), 0.44, 0.94)));
+    const alpha = select(uOpaque.greaterThan(0.5), float(1), max(body, mix(clamp(float(0.46).add(depth.mul(0.30)).add(fr.mul(0.28)).add(totFoam.mul(0.30)), 0.44, 0.94), 1, smoothstep(0.35, 0.1, dry).mul(open)))); // ponytail: the crossing into the open water at the square's edge (materials.js rim) is WebGL's only; port openWater when WebGPU ships
     return vec4(c, alpha);
   })();
   return m;
@@ -2196,26 +2171,20 @@ function vfxLantern(g) {
 }
 
 function vfxLampCone(g) {
-  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2, fog: false });
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false });
   const uLit = live(() => g.uLit?.value ?? 0), uRain = live(() => g.uRain?.value ?? 0);
-  const vY = varyingProperty("float", "vLcY"), vIn = varyingProperty("float", "vLcIn");
+  const vP = varyingProperty("vec3", "vLcP"), vE = varyingProperty("vec3", "vLcE");
   const origSetup = m.setupPosition.bind(m);
   m.setupPosition = function (builder) {
-    vY.assign(clamp(positionGeometry.y.add(3.3).div(6.6), 0.0, 1.0));
-    const co = builder.object?.instanceMatrix ? instMatrixAt(builder).mul(vec4(0, 0, 0, 1)) : vec4(0, 0, 0, 1);
-    const ce = cameraPosition.sub(modelWorldMatrix.mul(co).xyz);
-    vIn.assign(max(smoothstep(0.0, 2.0, length(ce.xz).sub(clamp(float(3.3).sub(ce.y).div(6.6), 0.0, 1.0).mul(3.4))), smoothstep(3.3, 5.3, abs(ce.y))));
+    const M = builder.object?.instanceMatrix ? modelWorldMatrix.mul(instMatrixAt(builder)) : modelWorldMatrix;
+    const c = M.mul(vec4(0, 0, 0, 1)).xyz, s = length(M.mul(vec4(1, 0, 0, 0)).xyz).mul(4.5); // (systems/lamps.js GLOW_R)
+    vP.assign(M.mul(vec4(positionGeometry, 1)).xyz.sub(c).div(s)); vE.assign(cameraPosition.sub(c).div(s));
     return origSetup(builder);
   };
   m.colorNode = Fn(() => vec3(1.0, 0.80, 0.48))();
   m.opacityNode = Fn(() => {
-    const V = normalize(cameraPosition.sub(positionWorld));
-    const N = normalize(normalWorldGeometry);
-    const nv = abs(dot(N, V));
-    const edge = pow(clamp(nv, 0.0, 1.0), 1.65);
-    const vert = smoothstep(0.0, 0.55, vY).mul(smoothstep(1.0, 0.78, vY));
-    const distFade = float(1.0).sub(smoothstep(55.0, 95.0, length(cameraPosition.sub(positionWorld))));
-    return min(0.28, edge.mul(vert).mul(distFade).mul(vIn).mul(uLit).mul(float(0.20).add(clamp(uRain, 0.0, 1.0).mul(0.08))));
+    const r = min(1.0, length(cross(normalize(vP.sub(vE)), vE))), e = length(vE);
+    return min(0.28, pow(float(1.0).sub(r), 2.6).mul(smoothstep(1.0, 2.0, e)).mul(float(1.0).sub(smoothstep(14.0, 24.0, e))).mul(uLit).mul(float(0.10).add(clamp(uRain, 0.0, 1.0).mul(0.16))));
   })();
   return m;
 }
@@ -2223,7 +2192,7 @@ function vfxLampCone(g) {
 /** TSL node material matching veh_lights.js volumetric Fresnel headlight cone. */
 function vfxVehCone(g) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2, fog: false });
-  const uRain = live(() => g.uRain?.value ?? 0);
+  const uRain = live(() => g.uRain?.value ?? 0), uHour = live(() => g.uHour?.value ?? 0);
   const vVcZ = varyingProperty("float", "vVcZ");
   const origSetup = m.setupPosition.bind(m);
   m.setupPosition = function (builder) {
@@ -2238,7 +2207,7 @@ function vfxVehCone(g) {
     const edge = pow(clamp(nv, 0.0, 1.0), 1.85);
     const zFade = smoothstep(0.0, 0.08, vVcZ).mul(float(1.0).sub(smoothstep(0.32, 1.0, vVcZ)));
     const distFade = float(1.0).sub(smoothstep(38.0, 72.0, length(cameraPosition.sub(positionWorld))));
-    return min(0.18, edge.mul(zFade).mul(distFade).mul(float(0.11).add(clamp(uRain, 0.0, 1.0).mul(0.07))));
+    return min(0.18, edge.mul(zFade).mul(distFade).mul(float(0.015).add(clamp(uRain, 0.0, 1.0).mul(0.085))).mul(uHour));
   })();
   return m;
 }

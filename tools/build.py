@@ -328,9 +328,10 @@ def bundle(out, js_out="js"):
         shutil.copytree(WEB / "js", src, ignore=shutil.ignore_patterns("*.test.mjs", "*.test.js"))
         exts, workers = stage(src, js_out=js_out)
         dest = (out / js_out).resolve()
-        entries = ["main.js", "travel.js", "i18n/vi-core.js", "i18n/vi-more.js", *exts]
+        entries = ["main.js", "app/fresh.js", "travel.js", "i18n/vi-core.js", "i18n/vi-more.js", *exts]
         esbuild(src, *entries, "--bundle", "--splitting", "--format=esm", f"--outdir={dest}", "--outbase=.",
-                "--entry-names=[dir]/[name]", "--chunk-names=chunks/[name]-[hash]", f"--metafile={tmp}/meta.json")
+                "--entry-names=[dir]/[name]", "--chunk-names=chunks/[name]-[hash]", f"--metafile={tmp}/meta.json",
+                "--external:node:module")  # (jolt-physics.js asks for it under node only)
         meta = json.loads(Path(tmp, "meta.json").read_text())
         esbuild(src, "boot.entry.js", "--bundle", "--format=esm", f"--outfile={dest}/app/boot.js")
         # module workers: their own standalone entries at their source paths
@@ -344,7 +345,7 @@ def bundle(out, js_out="js"):
         for wf in workers:
             esbuild(src, wf, "--bundle", "--format=esm", f"--outfile={dest}/{wf}")
         rel = lambda p: (src / p).resolve().relative_to(out.resolve()).as_posix()  # noqa: E731 (metafile paths are relative to src)
-        meta["outputs"] = {rel(k): {**v, "imports": [{**i, "path": rel(i["path"])} for i in v["imports"]]} for k, v in meta["outputs"].items()}
+        meta["outputs"] = {rel(k): {**v, "imports": [{**i, "path": rel(i["path"])} for i in v["imports"] if not i.get("external")]} for k, v in meta["outputs"].items()}
     # embed.js swaps localStorage before i18n.js reads the saved language (test_embed.py checks the same in the source)
     code = "".join((out / f).read_text() for f in eval_order(meta, f"{js_out}/main.js"))
     a, b = code.find('"embed-search"'), code.find('"vnciv-lang"')
@@ -382,8 +383,9 @@ def build(out):
     # travel.html: standalone 3D shell at /travel — populate its modulepreload list too
     th = out / "travel.html"
     if th.exists():
-        thtml = th.read_text()
-        tpre = eval_order(meta, "js/travel.js")[::-1]
+        ver = re.search(r'^export const VERSION = "([^"]+)";', (WEB / "js/app/version.js").read_text(), re.M).group(1)
+        thtml = sub_once(th.read_text(), '<meta name="build" content="dev">', f'<meta name="build" content="{ver}">', "travel.html")
+        tpre = eval_order(meta, "js/app/fresh.js")[::-1] + eval_order(meta, "js/travel.js")[::-1]
         for d in re.findall(r"""import\(\s*["'](\./[^"']+)["']\s*\)""", (WEB / "js/travel.js").read_text()):
             if d[2:] in by_src:
                 tpre += [f for f in eval_order(meta, by_src[d[2:]])[::-1] if f not in tpre]

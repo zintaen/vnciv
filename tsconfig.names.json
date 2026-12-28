@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.check.json",
+  "compilerOptions": { "strict": false, "noResolve": true, "lib": ["es2023", "dom", "dom.iterable"] },
+  "include": ["web/js/**/*.js"],
+  "exclude": ["web/js/vendor/**"]
+}

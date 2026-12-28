@@ -1,7 +1,8 @@
-// Vehicle durability, 4-stage comedic breakdown (smoke -> black smoke -> fire -> explosion),
+// Vehicle durability, 4-stage breakdown (smoke -> black smoke -> fire -> explosion),
 // mass-ratio collision resolution, and inertial bail-outs (brake flips & ejections).
 // Pure JS (no DOM / three.js).
 import { specOf } from "./specs.js";
+import { RESTITUTION } from "./crash.js";
 
 export const DMG_STAGE = Object.freeze({
   OK: 0,
@@ -11,7 +12,7 @@ export const DMG_STAGE = Object.freeze({
   WRECK: 4,
 });
 
-export const FIRE_COUNTDOWN_S = 4.0;
+export const FIRE_COUNTDOWN_S = 40.0; // time to get out and away: smoke, then small flames, then large ones (flamesOf)
 export const WRECK_CLEANUP_S = 45.0;
 export const BLAST_RADIUS_M = 11.0;
 export const BLAST_SOOT_MS = 10000;
@@ -33,14 +34,6 @@ export const MAX_HP_BY_KIND = Object.freeze({
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-function detRng(seed) {
-  let s = ((seed | 0) ^ 0x9e3779b9) >>> 0;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
 /** Create initial vehicle durability state for `kind`. */
 export function createVehicleHealth(kind = "scooter", maxHp = MAX_HP_BY_KIND[kind] ?? 120) {
   specOf(kind);
@@ -49,9 +42,6 @@ export function createVehicleHealth(kind = "scooter", maxHp = MAX_HP_BY_KIND[kin
     hp: maxHp,
     maxHp,
     stage: DMG_STAGE.OK,
-    brokenLightL: false,
-    brokenLightR: false,
-    steerBias: 0,
     burnTimer: 0,
     exploded: false,
     explodedAt: null,
@@ -80,42 +70,27 @@ export function speedScaleOf(vh) {
   }
 }
 
-/**
- * Apply structural damage to a vehicle and return state transition events.
- * Triggers lights breakage, slight steering pull on heavy impacts, and starts the 4s burn countdown at FIRE.
- */
-export function applyVehicleDamage(vh, amount, now = 0, { frontHit = false, overturned = false, rng = null } = {}) {
-  const rand = rng || detRng((now | 0) ^ Math.round((vh.hp || 0) * 13));
+/** Durability a vehicle loses to a blow of its own speed u (m/s, blow.js): by energy; a car's one blow of 17 m/s (61 km/h
+ *  into a wall), a two-wheeler's of 15 sets it burning, under 2 nothing. */
+export const wearOf = (vh, u) => (u < 2 ? 0 : 0.9 * vh.maxHp * (u / (specOf(vh.kind).bike || specOf(vh.kind).openCabin ? 15 : 17)) ** 2);
+
+/** Take `amount` off a vehicle's durability → the events of what that changes. At FIRE it burns FIRE_COUNTDOWN_S. */
+export function applyVehicleDamage(vh, amount, now = 0) {
   const ev = [];
   if (vh.stage === DMG_STAGE.WRECK || vh.exploded) return ev;
-
-  const prevStage = vh.stage;
   if (amount > 0) vh.hp = clamp(vh.hp - amount, 0, vh.maxHp);
-
-  if (frontHit && amount >= 10) {
-    if (!vh.brokenLightL && rand() < 0.65) vh.brokenLightL = true;
-    else if (!vh.brokenLightR && rand() < 0.65) vh.brokenLightR = true;
-  }
-  if (amount >= 18) {
-    vh.steerBias = clamp(vh.steerBias + (rand() - 0.5) * 0.14, -0.18, 0.18);
-  }
-
-  let next = stageOf(vh);
-  if (overturned && next < DMG_STAGE.FIRE) {
-    vh.hp = Math.min(vh.hp, Math.max(1, vh.maxHp * 0.08));
-    next = DMG_STAGE.FIRE;
-  }
-
-  vh.stage = next;
-  if (next !== prevStage) {
-    ev.push({ type: "stage_changed", from: prevStage, to: next, hp: vh.hp, at: now });
-  }
-  if (next === DMG_STAGE.FIRE && prevStage < DMG_STAGE.FIRE) {
+  const from = vh.stage, to = stageOf(vh);
+  if (to === from) return ev;
+  vh.stage = to;
+  ev.push({ type: "stage_changed", from, to, hp: vh.hp, at: now });
+  if (to === DMG_STAGE.FIRE) {
     vh.burnTimer = FIRE_COUNTDOWN_S;
     ev.push({ type: "fire_start", burnTimer: vh.burnTimer, panicRadius: FIRE_PANIC_RADIUS_M, at: now });
   }
   return ev;
 }
+/** How a burning vehicle looks: 0 black smoke (10 s), 1 small flames (15 s), 2 large ones (15 s). */
+export const flamesOf = (vh) => (vh.stage !== DMG_STAGE.FIRE ? 0 : vh.burnTimer > 30 ? 0 : vh.burnTimer > 15 ? 1 : 2);
 
 /**
  * Resolve collision or extreme hard braking for a vehicle and its rider.
@@ -136,6 +111,7 @@ export function resolveVehicleImpact({
   hardBrakeDecel = 0,
   voluntaryJump = false,
   now = 0,
+  own = null, // m/s: the vehicle's own speed of this blow (blow.js); without it, worked out from the masses
   thrown = null, // [vx, vy] the rider leaves with (crash.js riderThrow), else along the heading
 } = {}) {
   const K = specOf(selfKind);
@@ -147,16 +123,16 @@ export function resolveVehicleImpact({
   let vehDmg = 0;
   let healthEvents = [];
   if (relSpeed >= 2.5 && (isWall || otherMass > 0)) {
-    const raw = (relSpeed - 1.8) * 3.1 * massFactor * (isWall ? 1.1 : 1.0);
-    vehDmg = Math.max(0, Math.round(raw * 10) / 10);
+    const u = own ?? relSpeed * Math.sqrt(isWall ? 1 : massFactor / 2);
+    vehDmg = selfHealth ? Math.round(wearOf(selfHealth, u) * 10) / 10 : 0;
     if (selfHealth && vehDmg > 0) {
-      healthEvents = applyVehicleDamage(selfHealth, vehDmg, now, { frontHit: selfSpeed >= 0 });
+      healthEvents = applyVehicleDamage(selfHealth, vehDmg, now);
     }
   }
 
   // Inertial bail-out (emergency hard braking over handlebars on bikes at speed, violent collisions, or jumping off moving rides)
   const brakeBail = riderSeated && K.openCabin && hardBrakeDecel > 12.5 && absV > 10.5;
-  const crashBail = riderSeated && relSpeed > K.bailSpeed / Math.max(0.25, massFactor) && (isWall || otherMass >= K.mass * 0.35);
+  const crashBail = riderSeated && relSpeed * massFactor * (1 + RESTITUTION) > K.bailSpeed && (isWall || otherMass >= K.mass * 0.35);
   const jumpBail = riderSeated && voluntaryJump && absV > 4.5;
 
   let bailOut = null;
@@ -205,12 +181,13 @@ export function resolveVehicleImpact({
 }
 
 /**
- * Step ongoing damage timers (sputtering stalls at black smoke, 4s burn countdown -> explosion, wreck cleanup at 45s).
+ * Step ongoing damage timers (the engine that cuts out every 7 s at black smoke, the fire's countdown -> explosion, wreck
+ * cleanup at 45s), and tell of a stage a blow on the engine brought (dents.js).
  */
-export function stepVehicleHealth(vh, dt, now = 0, rng = null) {
-  const rand = rng || detRng((now | 0) ^ Math.round((vh.hp || 0) * 31));
-  const ev = [];
-  if (vh.stage === DMG_STAGE.BLACK_SMOKE && rand() < 0.14 * dt) {
+export function stepVehicleHealth(vh, dt, now = 0) {
+  const ev = applyVehicleDamage(vh, 0, now);
+  if (vh.stage === DMG_STAGE.BLACK_SMOKE && (vh.coughs = (vh.coughs || 0) + dt) > 7) {
+    vh.coughs = 0;
     ev.push({ type: "stall", durationS: 0.6 });
   } else if (vh.stage === DMG_STAGE.FIRE && !vh.exploded) {
     vh.burnTimer = Math.max(0, vh.burnTimer - dt);

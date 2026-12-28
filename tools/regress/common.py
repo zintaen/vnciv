@@ -34,7 +34,7 @@ CAM = "[__app.cam.x|0, __app.cam.y|0, +__app.cam.scale.toFixed(4)].join()"
 
 # Counts animation frames and lets a check skip the clock ahead, so the one-minute idle pause (app/motion.js IDLE_MS)
 # is tested without waiting a minute: window.__rafN counts frames, __skip(ms) moves performance.now() forward.
-CLOCK = ("(()=>{const r=requestAnimationFrame.bind(window);window.__rafN=0;window.requestAnimationFrame=cb=>r(t=>{__rafN++;cb(t)});"
+CLOCK = ("(()=>{performance.setResourceTimingBufferSize(1e5);const r=requestAnimationFrame.bind(window);window.__rafN=0;window.requestAnimationFrame=cb=>r(t=>{__rafN++;cb(t)});"
          "const pn=performance.now.bind(performance);let off=0;performance.now=()=>pn()+off;window.__skip=ms=>{off+=ms}})()")
 FRAMES = "(ms) => new Promise((ok) => { const a = __rafN; setTimeout(() => ok(__rafN - a), ms); })"
 # frames drawn from now until n of them or ms have passed (polled by timers, not frames): drawing is shown by n frames
@@ -50,14 +50,16 @@ FEET = ("(() => { const G = __game, W = G.world, v = new G.me.position.construct
 
 # Lazy loads (landmarks, sprite atlas, coast data ...) finish after READY, and each one's done-handler asks for one
 # redraw. On a slow runner they land late, so a frame can come after the blur that no pause bug made. The check settles
-# first: LOADED waits (before anything is counted) until no resource has finished for 3 s (max 30 s); QUIET, after the
-# blur, until no frame has run and no resource has loaded for 1 s (max 20 s), which also covers a frame that was
-# already queued. A loop that never pauses never goes quiet and keeps counting, so the <= 1 limit still catches it.
+# first: LOADED waits (before anything is counted) until no resource has finished for 3 s (max 60 s); QUIET, after the
+# blur, until no frame has run and no resource has loaded for 1 s (max 60 s), which also covers a frame that was
+# already queued. (CLOCK makes room for every resource: the browser lists 250 and no more, a close view loads more than
+# that, and the later ones went unseen. The seconds are polls 50 ms apart, not the clock's: one task of 2 s on a slow machine
+# passed for quiet, with its frames still to come.) A loop that never pauses never goes quiet and keeps counting, so the <= 1 limit still catches it.
 _SEEN = "const seen = (r) => performance.getEntriesByType('resource').length + (r ? __rafN : 0);"
-QUIET = ("new Promise((ok) => { " + _SEEN + " let n = seen(1), t = Date.now(), end = t + 20000;"
-         " const k = setInterval(() => { if (seen(1) !== n) { n = seen(1); t = Date.now(); }"
-         " if (Date.now() - t >= 1000 || Date.now() > end) { clearInterval(k); ok(); } }, 50); })")
-LOADED = QUIET.replace("seen(1)", "seen(0)").replace(">= 1000", ">= 3000").replace("20000", "30000")
+QUIET = ("new Promise((ok) => { " + _SEEN + " let n = seen(1), calm = 0, end = Date.now() + 60000;"
+         " const k = setInterval(() => { if (seen(1) !== n) { n = seen(1); calm = 0; } else calm++;"
+         " if (calm >= 20 || Date.now() > end) { clearInterval(k); ok(); } }, 50); })")
+LOADED = QUIET.replace("seen(1)", "seen(0)").replace("calm >= 20", "calm >= 60")
 
 
 def idle(name, url, live=None):
@@ -85,13 +87,19 @@ DAY = ("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.(
 # 2027-01-15, running at real speed (waits and animations go on), after the weather fixture's 12 h (no live weather). The
 # 3D look (light, fog, life) follows the hour the scene was entered at: unpinned, CI's shots depended on when it ran.
 RUN_CLOCK = "{ const p0 = performance.now(); Date.now = () => Date.parse('2027-01-15T05:00:00Z') + (performance.now() - p0); }"
+# The street's physics laid and still, or an error that says what it waited for (("save", "ready", PHYS_READY)): a busy
+# machine may draw one frame a second, so the game's steps are run here.
+PHYS_READY = """(async () => { const t0 = performance.now(), warned = [], w0 = console.warn; console.warn = (...a) => { warned.push(a.join(' ').slice(0, 160)); w0(...a); };
+  const at = () => { const G = window.__game, W = G?.world, P = G?.phys; return !G ? 'the game was not opened' : !W ? 'no world: ' + (document.querySelector('.gm-loading')?.textContent || '').trim().slice(0, 120) : !document.querySelector('.gm-loading')?.hidden ? 'the loading screen: ' + document.querySelector('.gm-loading').textContent.trim().slice(0, 120) : !P ? 'the engine is not loaded (jolt)' : !P.ready ? `the ground: ${P.squares} squares laid, under the player: ${P.laid(G.px, -G.py)}` : W.measured?.parked?.waiting ? `the rows of parked vehicles: ${W.measured.parked.waiting} stretches are not drawn yet (their models)` : null; };
+  let why, frames = 0, on = true; const f = () => { frames++; if (on) requestAnimationFrame(f); }; f(); let ts = performance.now() / 1000; let was = null, f0 = 0, t1 = t0; while ((why = at()) && !(frames - f0 > 900 && performance.now() - t1 > 240000) && performance.now() - t0 < 600000) { if (why !== was) { was = why; f0 = frames; t1 = performance.now(); } /* (gives up on 900 frames without a step on, or after ten minutes in all, with the reason) */ const G = window.__game; if (G?.phys && document.querySelector('.gm-loading')?.hidden) for (let i = 0; i < 20; i++) G.update(1 / 30, (ts += 1 / 30)); /* (its steps, whatever the screen shows) */ await new Promise((ok) => setTimeout(ok, G?.phys ? 20 : 500)); } on = false; console.warn = w0; const s = (performance.now() - t0) / 1000;
+  if (why) throw new Error(`physics not ready after ${s.toFixed(0)} s, it waited for: ${why}; ${(frames / s).toFixed(1)} frames a second; warnings: ${warned.slice(-3).join(' | ') || 'none'}`); return +s.toFixed(1); })()"""
 # The reason a wait before the expect may stay a fixed wait (tests/test_regress_waits.py: a wait there is a window on
 # purpose, never a guess at how long something takes): after __game.exit(), whose teardown is synchronous, the history
 # entry it drops and any error the teardown throws land in this window and fail the check.
 TEARDOWN = "the game's teardown (its history.back, any error it throws) lands; the expect reads saved values"
 
 AT = "'#at=3119,7510,5.05'"
-# Map toggles: ON('id') → is that switch on; the default set Anh chose (the "Sinh động / Lively" preset).
+# Map toggles: ON('id') → is that switch on; the default set the owner chose (the "Sinh động / Lively" preset).
 ON = "((id) => __app.ui.mapToggles().find((x) => x.id === id)?.on)"
 # "Show on the map" is items (app/mapitems.js, owner 2026-11-30): one switch per item drives its members. The presets
 # by item (from the owner's spec, not from the code under test); military and the Display settings are never touched.
@@ -121,7 +129,7 @@ def preset_steps():
 PRESET_EXPECT = " && ".join(
     f"S.{k}[0]==={','.join(sorted(v)) + '|'!r} && S.{k}[1]==='{k}' && S.{k}[2]==='{k}' && S.{k}[3]===false && S.{k}[4]<=1" for k, v in PRESETS.items()
 ) + " && S.custom.join()===',true,0' || (console.log(JSON.stringify(S)), false)"
-# "One feature, one opener" (Anh, 2026-11-30): every visible control that opens a feature carries data-opens="<feature>";
+# "One feature, one opener" (owner, 2026-11-30): every visible control that opens a feature carries data-opens="<feature>";
 # no value may be on two visible elements at once. GONE: the second openers removed that day.
 GONE = ("#yields, [data-report], .cp-share, [data-share], .an-share, .an-open, .an-lg, .help-open, .wc-tour, .cv-hub, "
         "#city-panel [data-pedia], .tl-story, .tl-borders, .npc-story, .lv-cal, .tlx-vid, .yr-advisor, .gm-go, [data-x=acct], button.gm-pmap, button.gm-jr, "

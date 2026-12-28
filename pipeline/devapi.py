@@ -4,6 +4,7 @@ Never part of the site: tools/build.py leaves web/dev out, and nothing here is r
   GET  /dev-api/source?kind=kit|char&id=<name>[&sandbox=1]      the entity's source record (packs/<pack>.json, chars.json)
   GET  /dev-api/overview[&sandbox=1]                             dashboard overview: tools, CDN sync, packs, textures, backups
   GET  /dev-api/export-model?kind=kit|char&id=<name>[&sandbox=1] download uncompressed .glb of one asset for Blender
+  GET, POST /dev-api/thumb?id=<key>                              a model's picture on the page (WebP), made from the model itself
   GET  /dev-api/vehicle-ref?id=<vid>                             local vehicle 6-view reference sheet (read-only)
   GET  /dev-api/npc-ref?sector=<key>                             local NPC profession / faces reference sheet (read-only)
   GET  /dev-api/ref-sheets[&sandbox=1]                           index + per-domain counts of studio & real reference sheets
@@ -11,7 +12,18 @@ Never part of the site: tools/build.py leaves web/dev out, and nothing here is r
   GET  /dev-api/backups[&sandbox=1]                              list automatic local backups
   GET  /dev-api/jobs                                             list local background pipeline jobs
   GET  /dev-api/job?id=<job_id>                                  status + log tail of one background pipeline job
-  POST /dev-api/entity[?sandbox=1]                               edit entity metadata (packs/<pack>.json, chars.json) + regen
+  GET  /dev-api/doc?name=vehicles|vehicle-edits|edits|chars|review|levels[&sandbox=1]  one of the files the page edits, as it is now
+  GET  /dev-api/history?id=<section>/<id>[&sandbox=1]            what was set by hand on one entity, and when
+  GET  /dev-api/standard[?sandbox=1]                             every model's eight steps (docs/MODEL_STANDARD.md), who works on what, whose computer this is
+  POST /dev-api/entity[?sandbox=1]                               a kit model's or a person's record: what differs from the
+                                                                 generated one goes to web/assets/game/edits.json + regen
+  POST /dev-api/edit[?sandbox=1]                                 a vehicle's values, or those of all of its kind
+                                                                 (vehicles/edits.json), then fit.py puts the parts there
+  POST /dev-api/review[?sandbox=1]                               marks by eye and fault texts (data/entity-review.json)
+                                                                 with the spots pointed at; only the owner's "ok" stays one
+  POST /dev-api/take[?sandbox=1]                                 {id, do: take|drop|send}: begin a model, give it up, hand it to the owner
+  POST /dev-api/approve-street[?sandbox=1]                       {id, sha, yes}: the owner approves a built street (level 4), or takes
+                                                                 it back: measured/approved.json, then level.json anew
   POST /dev-api/file?path=<rel>[&sandbox=1]                      replace one existing asset file (GLB, texture, sprite sheet)
   POST /dev-api/replace-model?id=<name>[&...][&sandbox=1]        normalize & splice a single GLB into its kit pack + regen
   POST /dev-api/restore[?sandbox=1]                              restore a local backup snapshot by id + regen
@@ -44,7 +56,10 @@ from collections import deque
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from . import edits as E
 from . import glb_merge
+from . import model_standard as M
+from .street import level as L
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_BYTES = 32 << 20  # an upload (the biggest pack GLB is a few MB)
@@ -55,6 +70,9 @@ GAME = "web/assets/game"
 PACKS = f"{GAME}/packs"
 CHARS = f"{GAME}/chars/chars.json"
 VEHICLES_MANIFEST = f"{GAME}/vehicles/manifest.json"
+REVIEW = "data/entity-review.json"
+DOCS = {"vehicles": VEHICLES_MANIFEST, "vehicle-edits": E.VEHICLES, "edits": E.EDITS, "chars": CHARS, "review": REVIEW, "levels": L.FILE, "approved": L.APPROVED}
+MARKS = ("ok", "fix", "recheck")  # by eye: good, to be mended, look again; without a mark: not looked at
 REFS_6VIEW_REL = Path("data/interim/photoreal_3d/refs_6view")
 WIKIMEDIA_REFS_REL = Path("data/interim/photoreal_3d/wikimedia_refs")
 CANONICAL_REF_DOMAINS = (
@@ -145,6 +163,7 @@ _JOBS_STATE_LOCK = threading.Lock()
 _JOBS: dict[str, dict] = {}
 _JOB_ORDER: list[str] = []
 _sandbox = None
+OWNER_KEY = Path.home() / ".config/vnciv/r2.env"
 
 
 class Bad(ValueError):
@@ -190,7 +209,7 @@ def safe_path(rel, root: Path = ROOT) -> Path:
 def _restorable_path(rel: str, root: Path, out: Path) -> Path:
     parts = _validate_rel(rel)
     folder = "/".join(parts[:-1])
-    if rel == CHARS or (folder == PACKS and parts[-1].endswith(".json") and parts[-1] != "_index.json"):
+    if rel in (CHARS, E.EDITS, L.FILE, L.APPROVED) or (folder == PACKS and parts[-1].endswith(".json") and parts[-1] != "_index.json"):
         p = root
         for part in parts:
             p = p / part
@@ -224,8 +243,11 @@ def sandbox() -> Path:
         if _sandbox is None:
             d = Path(tempfile.mkdtemp(prefix="vnciv-assets-"))
             shutil.copytree(ROOT / PACKS, d / PACKS)
-            (d / CHARS).parent.mkdir(parents=True)
-            shutil.copy2(ROOT / CHARS, d / CHARS)
+            shutil.copytree(ROOT / L.DATA, d / L.DATA)  # (the measured streets: approving one reads its data)
+            for rel in (*DOCS.values(), E.HISTORY, L.OPEN):
+                if (ROOT / rel).exists():
+                    (d / rel).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(ROOT / rel, d / rel)
             atexit.register(shutil.rmtree, d, True)
             _sandbox = d
     return _sandbox
@@ -343,7 +365,7 @@ def pack_of(name, root: Path) -> Path:
 
 def source(kind, name, root: Path):
     if kind == "kit":
-        return json.loads(pack_of(name, root).read_text())["assets"][name]
+        return E.overlay(json.loads(pack_of(name, root).read_text())["assets"][name], E.load(root / E.EDITS).get("kit", {}).get(name))
     if kind == "char":
         c = json.loads((root / CHARS).read_text())["characters"]
         if name not in c:
@@ -385,22 +407,213 @@ def checked(kind, name, old, new):
 
 
 def save_entity(kind, name, new, root: Path):
-    if kind == "kit":
-        f = pack_of(name, root)
-        doc = json.loads(f.read_text())
-        doc["assets"][name] = checked(kind, name, doc["assets"][name], new)
-    elif kind == "char":
-        f = root / CHARS
-        doc = json.loads(f.read_text())
-        if name not in doc["characters"]:
-            raise Bad(f"no character {name!r}")
-        rec = checked(kind, name, doc["characters"][name], new)
-        if rec.get("hair") not in [*doc["hairs"], None] or rec.get("hat") not in [*doc["props"], None]:
-            raise Bad(f"hair: one of {doc['hairs']}; hat: a chars.json prop or null")
-        doc["characters"][name] = rec
+    """What of `new` differs from the generated record becomes the entity's hand edit; the rest falls back to it."""
+    cur = source(kind, name, root)
+    rec = checked(kind, name, cur, new)
+    gen = E.strip(json.loads(json.dumps(cur)))
+    if kind == "char":
+        man = json.loads((root / CHARS).read_text())
+        if rec.get("hair") not in [*man["hairs"], None] or rec.get("hat") not in [*man["props"], None]:
+            raise Bad(f"hair: one of {man['hairs']}; hat: a chars.json prop or null")
+    want: dict = {}
+    for f in KIT_EDIT if kind == "kit" else CHAR_EDIT:
+        if f == "life":
+            old, now = gen.get("life") or {}, rec.get("life") or {}
+            want["life"] = {k: now.get(k) if now.get(k) != old.get(k) else E.DROP for k in [*old, *now]}
+        else:
+            want.setdefault("text" if f == "note" else "look", {})[f] = rec.get(f) if rec.get(f) != gen.get(f) else E.DROP
+    _put_record(kind, name, want, root)
+
+
+def _put_record(kind, name, want, root: Path) -> list[dict]:
+    doc = E.load(root / E.EDITS)
+    try:
+        rows = E.put(doc, kind, name, want)
+    except ValueError as e:
+        raise Bad(str(e)) from e
+    look = want.get("look")
+    if look and look is not E.DROP and look.get("k", E.DROP) is not E.DROP and (source(kind, name, root).get("landmark") or name.startswith("lma_")):
+        raise Bad("vị trí và kích thước của nơi có thật bị khóa")
+    rec = E.overlay(source(kind, name, root), doc.get(kind, {}).get(name))
+    checked(kind, name, rec, rec)
+    atomic_write(root / E.EDITS, E.dumps(doc).encode())
+    if kind == "char":
+        E.apply_chars(root)
+    E.record(root, rows)
+    return rows
+
+
+def _fit_cmd() -> list[str]:
+    if all(importlib.util.find_spec(m) for m in ("numpy", "PIL")):
+        return [sys.executable]
+    if shutil.which("uv"):
+        return ["uv", "run", "--no-project", "--with", "numpy", "--with", "pillow", "python"]
+    raise Bad("Cần numpy + Pillow hoặc `uv` để đặt lại các chi tiết lên thân xe")
+
+
+def save_edit(j: dict, root: Path, out: Path) -> dict:
+    """{section: vehicles|kinds|kit|char, id, set: {part: {field: value}}, drop: [[part] or [part, field]]}: into the
+    section's edits.json; for vehicles fit.py then lays it on the bodies. A value out of its range, or one the body has no place for, leaves everything as it was."""
+    section, eid = j.get("section"), j.get("id")
+    want = {p: dict(v) for p, v in (j.get("set") or {}).items()}
+    for d in j.get("drop") or []:
+        if len(d) == 1:
+            want[d[0]] = E.DROP
+        elif want.get(d[0]) is not E.DROP:
+            want.setdefault(d[0], {})[d[1]] = E.DROP
+    if section in ("kit", "char"):
+        source(section, eid, out)  # (Bad when there is no such entity)
+        return {"ok": True, "saved": eid, "changed": len(_put_record(section, eid, want, out))}
+    veh = json.loads((out / VEHICLES_MANIFEST).read_text())["vehicles"]
+    known = {"vehicles": set(veh), "kinds": {v["chassis"] for v in veh.values()}}.get(section, ())
+    if eid not in known:
+        raise Bad(f"không có {section}/{eid}")
+    path = out / E.VEHICLES
+    old = path.read_bytes()
+    doc = json.loads(old)
+    try:
+        rows = E.put(doc, section, eid, want)
+    except ValueError as e:
+        raise Bad(str(e)) from e
+    atomic_write(path, E.dumps(doc).encode())
+    # ponytail: the page waits for the fit (0.1 to 0.6 s a vehicle, under a minute for the largest kind); a job if that grows
+    folder = f"{GAME}/vehicles"
+    r = subprocess.run([*_fit_cmd(), str(ROOT / "tools/blender/vehicles/fit.py"), "--dir", str(out / folder), "--models", str(root / folder),
+                        "--workers", "4", "--faults"], cwd=ROOT, capture_output=True, text=True, timeout=1200)
+    if r.returncode:
+        atomic_write(path, old)
+        raise Bad("Không đặt được lên thân xe, chưa lưu gì: " + ("; ".join(r.stdout.strip().splitlines()[:3]) or r.stderr.strip()[-300:]))
+    E.record(out, rows)
+    faults: dict = {}
+    for line in r.stdout.splitlines():
+        if m := re.match(r"fault (\S+): (.+)", line):
+            faults.setdefault(m[1], []).append(m[2])
+    return {"ok": True, "saved": eid, "changed": len(rows), "faults": faults}
+
+
+# --- marks by eye --------------------------------------------------------------------------------------------------------
+def approve_street(j: dict, root: Path, out: Path, bdir: Path) -> dict:
+    """{id, sha: of the data that was looked at, yes} -> the street's row of level.json as it is now"""
+    bid = _snapshot_backup(bdir, "approve-street", str(j.get("id")), None, [L.APPROVED, L.FILE], root, out)
+    try:
+        return {"ok": True, "row": L.approve(j.get("id"), j.get("sha"), j.get("yes"), out), "backup_id": bid}
+    except ValueError as e:
+        raise Bad(str(e)) from None
+
+
+def review_ids(root: Path, out: Path) -> set[str]:
+    """Every entity the page lists, named as its address in the page: veh=<id>, char=<id>, or the catalog's id."""
+    cat = root / "web/data/catalog"
+    ids = {a["id"] for d in json.loads((cat / "index.json").read_text())["domains"].values() for a in json.loads((cat / d["file"]).read_text())["archetypes"]
+           if not a["visual"].get("chars")}  # (a person with a figure of its own is that figure: char=<id>)
+    return ids | {f"veh={v}" for v in _vehicles_manifest_map(root, out)} | {f"char={c}" for c in json.loads(_read_out_or_root(CHARS, root, out).read_text())["characters"]}
+
+
+def role(sand: bool, q: dict) -> str:
+    """Whose computer this is: "owner" where the project's upload keys lie, else "builder" (docs/MODEL_STANDARD.md "Whose yes counts": against
+    mistakes, not against cheats). The sandbox writes nothing real: it is the owner's unless asked with as=builder."""
+    return "builder" if (q.get("as") == "builder" if sand else not OWNER_KEY.exists()) else "owner"
+
+
+def _model(key: str, root: Path) -> dict | None:
+    try:
+        return M.models(root).get(key)
+    except FileNotFoundError:  # (a checkout without the game's lists)
+        return None
+
+
+def _notes(notes, key) -> list[dict]:
+    """[{text, at: [x, y, z] in the model's own metres at rest, part: the part or bone under it}]"""
+    if not isinstance(notes, list) or len(notes) > 20:
+        raise Bad(f"{key}: notes là danh sách, không quá 20 điểm")
+    out = []
+    for n in notes:
+        text, at, part = n.get("text"), n.get("at"), n.get("part") or ""
+        if not isinstance(text, str) or not 0 < len(text.strip()) <= 500 or not text.replace("\n", "").isprintable():
+            raise Bad(f"{key}: mỗi điểm cần một câu, không quá 500 ký tự")
+        if not isinstance(at, list) or len(at) != 3 or not all(type(v) in (int, float) and math.isfinite(v) and abs(v) < 1000 for v in at):
+            raise Bad(f"{key}: chỗ của mỗi điểm là ba số (mét)")
+        if not isinstance(part, str) or len(part) > 80 or not part.isprintable():
+            raise Bad(f"{key}: tên bộ phận sai")
+        out.append({"text": text.strip(), "at": [round(v, 3) for v in at], **({"part": part} if part else {})})
+    return out
+
+
+def _write_review(doc: dict, path: Path):
+    doc["marks"] = dict(sorted(doc["marks"].items()))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(path, E.dumps(doc).encode())
+
+
+def _review_doc(root: Path, out: Path) -> dict:
+    f = _read_out_or_root(REVIEW, root, out)
+    return json.loads(f.read_text()) if f.exists() else {"marks": {}}
+
+
+def save_review(j: dict, root: Path, out: Path, who: str = "owner") -> dict:
+    """{marks: {id: {mark, fault, notes, turned: eighths of a turn looked at} or null}, keep: true = only where there is no mark yet (what a
+    browser held before)}. A builder's "ok" is saved as "recheck": only the owner's is a yes; nor does a builder take an owner's mark away."""
+    known, day = review_ids(root, out), dt.date.today().isoformat()
+    doc = _review_doc(root, out)
+    marks, n = doc["marks"], 0
+    for key, m in (j.get("marks") or {}).items():
+        if key not in known:
+            if j.get("keep"):
+                continue
+            raise Bad(f"không có thực thể {key!r}")
+        if j.get("keep") and key in marks:
+            continue
+        n += 1
+        if m is None:
+            if who != "owner" and marks.get(key, {}).get("by") != "builder" and key in marks:
+                raise Bad("chỉ chủ dự án bỏ được dấu của mình")
+            marks.pop(key, None)
+            continue
+        mark, fault, turned = m.get("mark"), m.get("fault") or "", m.get("turned")
+        if mark not in MARKS or not isinstance(fault, str) or len(fault) > 2000 or not fault.replace("\n", "").isprintable():
+            raise Bad(f"{key}: mark là một trong {MARKS}; fault là chữ, không quá 2000 ký tự")
+        notes = _notes(m.get("notes") or [], key)
+        f = (_model(key, root) or {}).get("file")
+        marks[key] = {"mark": "recheck" if who != "owner" and mark == "ok" else mark, "date": day, **({"by": who} if who != "owner" else {}),
+                      **({"sha": M.sha(f)} if f and f.exists() else {}), **({"turned": turned} if type(turned) is int and 0 < turned <= 8 else {}),
+                      **({"fault": fault.strip()} if fault.strip() else {}), **({"notes": notes} if notes else {})}
+        if mark == "ok":
+            doc.get("doing", {}).pop(key, None)
+    _write_review(doc, out / REVIEW)
+    return {"ok": True, "saved": n, "marks": doc["marks"]}
+
+
+def take(j: dict, root: Path, out: Path) -> dict:
+    """{id, do: "take" | "drop" | "send"}: somebody begins a model, gives it up, or hands it to the owner. It is handed over only when every step a
+    machine can check (1 to 7) is met."""
+    key, do, day = j.get("id"), j.get("do"), dt.date.today().isoformat()
+    m = _model(key, root) if isinstance(key, str) else None
+    if not m or do not in ("take", "drop", "send"):
+        raise Bad("id: một mẫu có trong kho; do: take, drop hoặc send")
+    doc = _review_doc(root, out)
+    doing = doc.setdefault("doing", {})
+    if do == "take":
+        doing.setdefault(key, {"since": day})
+    elif do == "drop":
+        doing.pop(key, None)
     else:
-        raise Bad("kind: kit or char")
-    atomic_write(f, dumps(doc).encode())
+        open_ = [M.STEPS[s["n"] - 1] for s in M.steps(m, None, root)[:7] if s["ok"] is False]
+        if open_:
+            raise Bad(f"chưa gửi được, còn {len(open_)} bước: {', '.join(open_)}")
+        doing.pop(key, None)
+        doc["marks"][key] = {"mark": "recheck", "date": day, "by": "builder", "sent": True, "sha": M.sha(m["file"])}
+    _write_review(doc, out / REVIEW)
+    return {"ok": True, "doing": doing, "marks": doc["marks"]}
+
+
+def standard(root: Path, out: Path, who: str) -> dict:
+    """What the page shows of docs/MODEL_STANDARD.md: the steps' names, every model's steps, who is at work on what, what nobody has made."""
+    f = root / "web/data/game/measured/needs.json"
+    pics, models = _pictured(root), M.table(root, out if (out / REVIEW).exists() else root)
+    for k, m in models.items():
+        m["pic"] = k in pics
+    return {"role": who, "steps": M.STEPS, "classes": M.CLASSES, "makers": M.makers(root)["makers"], "models": models, "doing": _review_doc(root, out).get("doing", {}),
+            "needs": [n for n in (json.loads(f.read_text()) if f.exists() else []) if not n.get("done")]}
 
 
 # --- files & single-model replacement ----------------------------------------------------------------------------------
@@ -997,6 +1210,27 @@ def _person_catalog_aliases(root: Path, out: Path) -> dict[str, str]:
         return {}
 
 
+def _covered(p: Path, wiki: Path) -> Path | None:
+    """The copy of a found photo with its number plates and faces covered (tools/cover_photos.swift)."""
+    c = wiki.parent / "wikimedia_covered" / p.parent.name / f"{p.stem}.jpg"
+    return c if c.is_file() and not c.is_symlink() else None
+
+
+THUMBS = "data/interim/model_pictures"
+
+
+def thumb_path(key, root: Path) -> Path:
+    """The picture of a model on the page, made from the model itself; older than the model's file = made again."""
+    if key not in M.models(root):
+        raise Bad(f"không có mẫu {key!r}")
+    return root / THUMBS / f"{key.replace('=', '-')}.webp"
+
+
+def _pictured(root: Path) -> set[str]:
+    have = {f.stem: f.stat().st_mtime for f in (root / THUMBS).glob("*.webp")}
+    return {k for k, m in M.models(root).items() if m["file"] and m["file"].exists() and have.get(k.replace("=", "-"), 0) >= m["file"].stat().st_mtime}
+
+
 def _ref_sheet_path(
     domain_raw: str | None,
     eid_raw: str | None,
@@ -1037,7 +1271,7 @@ def _ref_sheet_path(
         for cid in candidates:
             wiki = _find_domain_ref_file(WIKIMEDIA_REFS_REL, domain, cid, root, out)
             if wiki is not None:
-                return wiki
+                return _covered(wiki, root / WIKIMEDIA_REFS_REL) or wiki
         if domain == "vehicle":
             return _vehicle_ref_path(eid, root, out)
         if domain == "person":
@@ -1085,6 +1319,9 @@ def _ref_sheets_index(root: Path, out: Path, include_items: bool = True) -> dict
             wiki_canon = {alias_to_canon.get(s, s) for s in wiki_stems}
             ids = (set(canon_ids) | studio_canon) if canon_ids else (studio_canon | wiki_canon)
 
+        covered = {f.stem for f in (root / WIKIMEDIA_REFS_REL).parent.glob(f"wikimedia_covered/{domain}/*.jpg")}
+        if domain not in ("vehicle", "person"):
+            covered = {alias_to_canon.get(s, s) for s in covered}
         studio_n = 0
         real_n = 0
         for eid in sorted(ids):
@@ -1109,6 +1346,11 @@ def _ref_sheets_index(root: Path, out: Path, include_items: bool = True) -> dict
                     "studio_url": f"/dev-api/ref-sheet?domain={domain}&id={eid}&source=studio" if has_studio else None,
                     "real_url": f"/dev-api/ref-sheet?domain={domain}&id={eid}&source=real" if has_real else None,
                 }
+                if domain == "person" and has_real:
+                    entry_doc["real_kind"] = "sheet"
+                if eid in wiki_canon:
+                    entry_doc["real_kind"] = "wiki"
+                    entry_doc["covered"] = eid in covered
                 if domain == "vehicle":
                     entry_doc["target"] = has_target
                     entry_doc["target_url"] = f"/dev-api/vehicle-ref?id={eid}" if has_target else None
@@ -1176,7 +1418,7 @@ def _bake2d_cmd(only: str | None = None) -> list[str]:
     if importlib.util.find_spec("playwright") is not None and importlib.util.find_spec("PIL") is not None:
         return [sys.executable, "tools/twofive_bake.py", *extra]
     if shutil.which("uv"):
-        return ["uv", "run", "--with", "playwright", "--with", "pillow", "python", "tools/twofive_bake.py", *extra]
+        return ["uv", "run", "--with", "playwright==1.66.0", "--with", "pillow", "python", "tools/twofive_bake.py", *extra]
     raise Bad("Cần Playwright + Pillow hoặc `uv` để nướng sprite 2D")
 
 
@@ -1356,6 +1598,14 @@ def handle(h, root: Path = ROOT):
         if h.command == "GET":
             if u.path == "/dev-api/source":
                 return reply(h, 200, {"record": source(q.get("kind"), q.get("id"), out), "sandbox": sand})
+            if u.path == "/dev-api/doc":
+                if q.get("name") not in DOCS:
+                    raise Bad(f"name: một trong {sorted(DOCS)}")
+                return reply(h, 200, json.loads(_read_out_or_root(DOCS[q["name"]], root, out).read_text()))
+            if u.path == "/dev-api/history":
+                return reply(h, 200, {"rows": E.history(out, q.get("id", ""))})
+            if u.path == "/dev-api/standard":
+                return reply(h, 200, standard(root, out, role(sand, q)) | {"sandbox": sand})
             if u.path == "/dev-api/overview":
                 return reply(h, 200, overview(root, out, bdir) | {"sandbox": sand})
             if u.path == "/dev-api/export-model":
@@ -1377,6 +1627,9 @@ def handle(h, root: Path = ROOT):
                 if not ref_path:
                     return reply(h, 404, {"error": "npc reference not found"})
                 return reply_image(h, ref_path)
+            if u.path == "/dev-api/thumb":
+                p = thumb_path(q.get("id"), root)
+                return reply_image(h, p) if p.is_file() else reply(h, 404, {"error": "chưa có hình của mẫu này"})
             if u.path == "/dev-api/ref-sheets":
                 return reply(h, 200, _ref_sheets_index(root, out, include_items=True))
             if u.path == "/dev-api/ref-sheet":
@@ -1388,6 +1641,11 @@ def handle(h, root: Path = ROOT):
 
         if h.command != "POST" or u.path not in (
             "/dev-api/entity",
+            "/dev-api/edit",
+            "/dev-api/review",
+            "/dev-api/take",
+            "/dev-api/thumb",
+            "/dev-api/approve-street",
             "/dev-api/file",
             "/dev-api/validate-model",
             "/dev-api/replace-model",
@@ -1416,11 +1674,32 @@ def handle(h, root: Path = ROOT):
             res = glb_merge.validate_upload_glb(body, old_rec=old_rec, opts=opts)
             return reply(h, 200, res | {"sandbox": sand})
 
+        if u.path == "/dev-api/thumb":  # (a picture made from the model, kept beside the other local files; no decision, so the sandbox keeps it as well)
+            p = thumb_path(q.get("id"), root)
+            if not (len(body) < 200_000 and body[:4] == b"RIFF" and body[8:12] == b"WEBP"):
+                raise Bad("hình: tệp WebP dưới 200 kB")
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(body)
+            return reply(h, 200, {"ok": True})
+
         with LOCK:
             if u.path == "/dev-api/entity":
                 j = json.loads(body)
                 save_entity(j.get("kind"), j.get("id"), j.get("record"), out)
                 res = {"ok": True, "saved": j.get("id")}
+            elif u.path == "/dev-api/review":
+                return reply(h, 200, save_review(json.loads(body), root, out, role(sand, q)) | {"sandbox": sand})
+            elif u.path == "/dev-api/take":
+                return reply(h, 200, take(json.loads(body), root, out) | {"sandbox": sand})
+            elif u.path == "/dev-api/approve-street":
+                if role(sand, q) != "owner":
+                    return reply(h, 403, {"error": "chỉ chủ dự án duyệt được một con đường"})
+                return reply(h, 200, approve_street(json.loads(body), root, out, bdir) | {"sandbox": sand})
+            elif u.path == "/dev-api/edit":
+                j = json.loads(body)
+                res = save_edit(j, root, out)
+                if j["section"] in ("vehicles", "kinds"):  # (not a source of the generated files)
+                    return reply(h, 200, res | {"sandbox": sand})
             elif u.path == "/dev-api/file":
                 bid = save_file(q.get("path"), body, root, out, backup_dir=bdir)
                 res = {"ok": True, "saved": q.get("path"), "backup_id": bid, "note": cdn_note(q.get("path"), root, out)}

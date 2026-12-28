@@ -1,9 +1,10 @@
 // The species / migration card of ext/wildlife: a click on an animal (or a flock on its route) opens what wildlife.json
 // says: names (vi, en, scientific), the IUCN category, the months it is there, where to watch it (each place flies the
 // map there), its behaviour, the quoted sentences with their sources and licences, the GBIF records behind it, and
-// "Xem cận cảnh trong Nhập vai", which opens the role-play mode with a trip to the nearest scene suggested
+// "Xem cận cảnh trong Nhập vai", which opens the role-play mode with the nearest scene open
 // (app.game.open({city}): the game starts where the player is, never a teleport; game files are not touched).
 // One card at a time; app.layout places it (slot tl, a user card); Esc closes it.
+import { opensIn } from "../../core/gamestate.js";
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { monthRuns } from "./plan.js";
@@ -199,7 +200,7 @@ export function createCard(app, D, month) {
     go.disabled = false;
     if (!g) { card.querySelector(".wl-sub").textContent = t("The role-play mode is not available right now."); return; }
     close();
-    g.open(sc ? { city: sc.id } : {});
+    g.open(sc ? { city: sc.id, start: sc.id } : {});
   });
 
   function show(html) {
@@ -210,7 +211,9 @@ export function createCard(app, D, month) {
     const a = where(), mine = cur;
     if (a) scene(a.x, a.y).then((sc) => {
       const sub = cur === mine && card.querySelector(".wl-sub");
-      if (sub) sub.textContent = sc ? t("Starts where you are; a trip to {place} is suggested (no teleport)", { place: sc.name }) : t("Starts where you are (no teleport)");
+      if (!sub) return;
+        if (sc && opensIn(sc.id)) { sub.textContent = t("Role-play opens in {place}.", { place: sc.name }); return; }
+        const b = card.querySelector(".wl-game"), had = b === document.activeElement; b.hidden = true; if (had) card.querySelector(".wl-x")?.focus({ preventScroll: true }); // (it would open elsewhere: a kept place is never left for a link)
     });
   }
   return {

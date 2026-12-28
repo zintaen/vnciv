@@ -1,26 +1,29 @@
-// Central living-world feature plugin: connects 40m NPC social bubble, GTA-style vehicle hijacking,
-// 10-vehicle physics & fire/explosion damage, comedic melee combat, "115" hospital revival, 1-4 star patrol,
+// Central living-world feature plugin: connects 40m NPC social bubble, borrowing parked vehicles,
+// 10-vehicle physics & fire/explosion damage, comedic melee combat, "115" hospital revival, reminders of the traffic law,
 // 3D FX (speech bubbles, dizzy stars, flung hats/sandals, blast fireballs), Web Audio cues, and Multiplayer sync.
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
 import { addKey, keyOf, keyName } from "../keys.js";
-import { decodeLook, encodeLook } from "../logic.js";
+import { decodeLook, encodeLook, toLocal } from "../logic.js";
 import { vnHour, freshWeather, rainLevel, now as clockNow } from "../../../core/clock.js";
 import { VEHICLE_SPECS, isHumanPowered, resolveVehicleModel } from "../drive/specs.js";
-import { DMG_STAGE } from "../drive/damage.js";
+import { DMG_STAGE, flamesOf, stepVehicleHealth } from "../drive/damage.js";
+import { handling } from "../drive/blow.js";
+import { BODY } from "../drive/crash.js";
+import { isTwoWheeler } from "../jobs.js";
 import { BOARD_V, boardPath, modelSteer } from "../drive/vehicle.js";
-import { applyDamage, startMelee, createVitals, reviveAtHospital, throwBody, GETUP_MS } from "../social/combat.js";
+import { applyDamage, startMelee, createVitals, createRagdollBody, reviveAtHospital, throwBody, GETUP_MS } from "../social/combat.js";
 import { createLivingFx3d } from "../social/fx3d.js";
-import { createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, stepThrown, takeResponder, registerEjectedDriver } from "../social/bubble.js";
+import { createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, stepThrown, registerEjectedDriver } from "../social/bubble.js";
 import { nearestRoadPoint } from "../social/pursuit.js";
 import { resolveCityHubs, createCityHubs3d } from "../social/hubs3d.js";
-import { openFoodShopDialog, openRepairShopDialog, openTailorShopDialog, openPoliceFineDialog } from "../economy.js";
+import { openFoodShopDialog, openRepairShopDialog, openTailorShopDialog } from "../economy.js";
 import { recordSocialAction } from "../social/reputation.js";
-import { evaluateNpcDecision, attemptVehicleHijack } from "../social/brain.js";
+import { evaluateNpcDecision } from "../social/brain.js";
 import { STIMULI } from "../social/stimulus.js";
-import { addOffense } from "../social/wanted.js";
+import { breach, holdsUp, playerBreaches, walkerBreaches } from "../social/reminders.js";
 import { pickChatter } from "../social/chatter.js";
-import { computeSeat2World } from "../coop.js";
+import { computeSeat2World } from "../seat2.js";
 import * as net from "../net.js";
 
 const G_ACT = () => t("Actions");
@@ -106,8 +109,23 @@ function doEatPho(S, stallPos = null, isHub = false) {
 }
 
 function syncPlayerHat(S, d) {
-  S.me?.userData?.char?.setHatVisible?.(!d?.vitals?.hatOff);
+  const c = S.me?.userData?.char, st = S.live?.car?.st, bike = !!st && isTwoWheeler(st.kind); // (on a motorbike everyone wears a helmet: Law 36/2024 Article 33.2)
+  if (c?.setHat && bike !== !!c.helmetOver) { if (bike) { c.helmetOver = [c.hat]; c.setHat("hat_helmet"); } else { c.setHat(c.helmetOver[0]); c.helmetOver = null; } }
+  c?.setHatVisible?.(bike || (!(c.follow ? c.worn : S.superhero) && !d?.vitals?.hatOff && !S.phys?.hatOff)); // (physics: it lies in the street until it comes back)
 }
+
+/** What the traffic law says to the player (data/law/traffic.json, in a driver's words). */
+const RULES = {
+  speed: () => t("You are over the speed limit here."), one_way: () => t("This is a one-way street: you are going against it."),
+  keep_right: () => t("Keep to the right-hand side of the road."), pavement: () => t("Ride on the road, not on the footway."),
+  expressway: () => t("Motorbikes, bicycles and people on foot may not use the expressway."), no_entry: () => t("A sign bars this street to your vehicle."),
+  turn_ban: () => t("That turn is not allowed here."), signal: () => t("Red light: stop before the line."),
+  prio_yield: () => t("A priority vehicle on an urgent task is behind you: keep right and stop to let it pass."),
+  ped_yield: () => t("Give way to people on foot."), ped_side: () => t("Walk on the footway, and cross where there is a crossing."),
+};
+const ruleSays = (id) => RULES[id]?.() || "";
+/** The player broke rule id: said now, or not (social/reminders.js). */
+function brokeRule(S, id, now) { if (breach(S.livingData.world.reminders, id, now)) S.toast(ruleSays(id)); }
 
 const wrapYaw = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -129,25 +147,6 @@ function doClinicHeal(S) {
   const line = pickChatter("clinic_heal", { region: d.region }, now);
   if (h && line && d.fx) d.fx.spawnChatter("clinic_nurse", h.x, S.world.surface(h.x, h.y) + 0.4, -h.y, line, 2.8);
   S.toast(t("Clinic 115: health restored!"));
-}
-
-function doStationApology(S) {
-  const d = S.livingData;
-  if (!d || d.world.wanted.stars < 1) return;
-  openPoliceFineDialog(S, {
-    wanted: d.world.wanted,
-    freeWarningUsed: !!d.freeWarningUsed,
-    onCleared: (res) => {
-      const now = Date.now();
-      if (res.warned) d.freeWarningUsed = true;
-      d.lastApologyAt = now;
-      recordSocialAction(d.world.reputation, "station_apology", now);
-      S.sound?.cue?.("whistle");
-      const st = d.hubs?.station;
-      const line = pickChatter("station_apology", { region: d.region }, now);
-      if (st && line && d.fx) d.fx.spawnChatter("station_duty", st.x, S.world.surface(st.x, st.y) + 0.4, -st.y, line, 3.0);
-    },
-  });
 }
 
 function doRepairShop(S) {
@@ -218,7 +217,7 @@ function doHailXeOm(S, npc) {
     S.sound?.cue?.("horn");
     const line = pickChatter("friendly_ride", npc?.profile || { region: d.region }, now);
     if (line && d.fx) d.fx.spawnChatter(npc?.id || "xe_om", bx, S.world.surface(bx, by), -by, line, 2.8);
-    S.toast(t("Friendly xe ôm ride! Press E to hop off."));
+    S.toast(t("Friendly xe ôm ride! Press {k} to hop off.", { k: keyName(keyOf("use")) }));
   }
 }
 
@@ -285,7 +284,7 @@ function doHorn(S) {
 
 function doPunch(S) {
   const d = S.livingData;
-  if (!d || !S.world || S.live?.car || S.air) return;
+  if (!d || !S.world || S.live?.car || S.air || S.superhero) return; // (the hero's own blows: features/superhero.js)
   if (d.vitals.state === "knockdown" || d.vitals.state === "ko") {
     S.toast(t("You are already dizzy!"));
     return;
@@ -378,11 +377,14 @@ function doBailOut(S, bailOut, causeMsg) {
   if (ej.parkedEntry && ej.st?.health) {
     d.lingeringVehs.set(ej.parkedEntry.id, { st: ej.st, entry: ej.parkedEntry });
   }
+  { const s = S.me?.userData?.char?.layer?.s; if (s) { s.fallW = 0.6; s.fallPitchDir = -1; } } // (off the seat he is on his way down already, never upright on it)
+  if (bailOut?.lean) { const c = Math.cos(ej.st.h), s = Math.sin(ej.st.h), k = Math.sign(bailOut.lean) * 0.2; S.px = ej.st.x - s * k - c * 0.35; S.py = ej.st.y + c * k - s * 0.35; S.me?.position.set(S.px, S.world.surface(S.px, S.py), -S.py); } // (it goes from under him: he is a little behind, not beside it)
   const fly = throwPlayer(S, bailOut?.vx ?? Math.sin(S.ph) * 6, bailOut?.vy ?? Math.cos(S.ph) * 6, bailOut?.vz ?? 2.6, 0.75);
+  fly.body.lean = bailOut?.lean || 0;
   const res = applyDamage(d.vitals, {
     dir: fly.dir,
     dmg: bailOut?.riderDamage ?? 14,
-    knockback: 6.5,
+    knockback: bailOut?.lean ? 5 : 6.5, // (a slide leaves the sandals on)
     dizzyMs: 2200,
     forceKnockdown: true,
     fromFall: true,
@@ -391,7 +393,7 @@ function doBailOut(S, bailOut, causeMsg) {
   }, Date.now());
 
   const g = S.world.surface(S.px, S.py);
-  if (res.hatOff && !S.live.dropHat?.(S.me?.userData.char?.hat, S.px, S.py, 1.5, bailOut?.vx || 3, bailOut?.vy || 0)) d.fx?.spawnFling("hat", S.px, g, -S.py, (bailOut?.vx || 3) * 0.5, 4.5, -(bailOut?.vy || 0) * 0.5);
+  if (res.hatOff && !S.live.dropHat?.(S.me?.userData.char?.hat, S.px, S.py, 1.5, bailOut?.vx || 3, bailOut?.vy || 0, true)) d.fx?.spawnFling("hat", S.px, g, -S.py, (bailOut?.vx || 3) * 0.5, 4.5, -(bailOut?.vy || 0) * 0.5);
   if (res.sandalOff) d.fx?.spawnFling("sandal", S.px, g, -S.py, -(bailOut?.vy || 2) * 0.4, 3.8, (bailOut?.vx || 2) * 0.4);
   syncPlayerHat(S, d);
 
@@ -408,19 +410,15 @@ export function canPlayerMountVehicle(d) {
 }
 
 function cancelPendingSequences(S, d) {
-  if (d.hijackSeq) {
-    S.live?.cancelHijack?.(d.hijackSeq.staged);
-    d.hijackSeq = null;
-  }
   d.mountSeq = null;
   d.activeHijack = null;
 }
 
-export function doHijackOrBail(S, explicitCand = null) {
+export function doBorrowOrBail(S, explicitCand = null) {
   const d = S.livingData;
   if (!d || !S.world) return;
   if (!canPlayerMountVehicle(d)) return;
-  if (d.hijackSeq || d.mountSeq) return;
+  if (d.mountSeq) return;
   const now = Date.now();
 
   // If currently riding as online passenger, dismount cleanly
@@ -463,6 +461,7 @@ export function doHijackOrBail(S, explicitCand = null) {
       S.toast(t("This vehicle is wrecked!"));
       return;
     }
+    if (handling(cand.item.health, cand.item.kind).stuck) { S.toast(t("Too bent to drive: it can only be pushed. {k} brings your bicycle.", { k: keyName(keyOf("bike")) })); return; }
     const isBike = ["bicycle", "scooter", "underbone", "xichlo", "bagac"].includes(cand.vehKind);
     const isBoat = !!VEHICLE_SPECS[cand.vehKind]?.watercraft;
     if (isBoat) {
@@ -496,53 +495,6 @@ export function doHijackOrBail(S, explicitCand = null) {
     return;
   }
 
-  // AI traffic staged GTA pull-out + carjack; the police's and the ambulance the same way
-  const agent = cand.item, service = cand.kind === "service", num = service ? parseInt(String(agent.id).match(/\d+$/)?.[0] || "1", 10) : agent.id;
-  const info = service ? agent : S.live?.mapTrafficVehicle?.(agent) || { kind: cand.vehKind, paint: null, riderChar: "rider", riderShirt: "#3f7cc0" };
-  const simVeh = {
-    id: service ? agent.id : `ai_${agent.id}`,
-    kind: info.kind,
-    x: agent.x,
-    y: agent.y,
-    h: agent.h,
-    controller: "ai",
-    drive: { v: agent.v || 0, h: agent.h },
-    health: { stage: 0 },
-  };
-  const driverProfile = {
-    region: d.region,
-    traits: { bravery: ((num * 37) % 100) / 100, temper: ((num * 53) % 100) / 100, curiosity: 0.4, lawfulness: 0.5, friendliness: 0.4 },
-  };
-  const driverNpc = { id: `drv_${agent.id}`, x: agent.x, y: agent.y, profile: driverProfile };
-  const hRes = attemptVehicleHijack({ id: S.myId || "me", x: S.px, y: S.py }, simVeh, driverNpc, d.world.bus, now);
-  if (!hRes.ok) {
-    if (hRes.reason === "too_fast") S.toast(t("That vehicle is moving too fast!"));
-    else if (hRes.reason === "fled_gas") { S.toast(t("The driver panicked and sped away!")); S.sound?.cue?.("screech"); }
-    return;
-  }
-
-  const staged = service ? S.live.beginHijackService(agent) : S.live.beginHijackTraffic(agent);
-  if (!staged) return;
-  if (service) takeResponder(d.world, agent, now); // (before the next frame draws or drives it)
-  const sideDist = staged.isBike ? 0.62 : 0.95;
-  const sx = staged.x - Math.sin(staged.h) * sideDist;
-  const sy = staged.y + Math.cos(staged.h) * sideDist;
-  d.hijackSeq = {
-    staged,
-    hRes,
-    agent,
-    driverProfile,
-    x0: S.px,
-    y0: S.py,
-    sx,
-    sy,
-    startedAt: now,
-    ejected: false,
-  };
-  addOffense(d.world.wanted, "CARJACK", now, { x: S.px, y: S.py });
-  recordSocialAction(d.world.reputation, "carjack", now);
-  S.sound?.cue?.("carjack_pull");
-  S.sound?.cue?.("horn");
 }
 
 function doRideJoin(S) {
@@ -589,13 +541,14 @@ function onEntered(S) {
     const hospitalPos = hubs.hospital;
     const stationPos = hubs.station;
     const world = createSocialWorld({ region, hospitalPos, stationPos, graph: S.live?.graph || null });
+    try { world.reminders.on = localStorage.getItem("vnciv-game-law") !== "off"; } catch { /* private mode: on */ }
     world.stalls = findStalls(S.world);
     if (hubs.phoShop) world.stalls.unshift({ id: "hub_pho", kind: "pho", x: hubs.phoShop.x, y: hubs.phoShop.y });
 
     const look = decodeLook(S.lookCode());
     const vitals = createVitals({ maxHp: 100, maxStamina: 100, helmet: look.hat === 2 });
     const fx = S.world?.scene ? createLivingFx3d(S.world.scene) : null;
-    const hubs3d = S.world?.scene ? createCityHubs3d(S.world.scene, S.world, hubs) : null;
+    const hubs3d = S.world?.scene ? createCityHubs3d(S.world.scene, S.world, hubs, () => (S.below && S.opts.under?.at ? toLocal(S.C, ...S.opts.under.at) : [S.px, S.py])) : null;
 
     S.livingData = {
       region,
@@ -614,7 +567,6 @@ function onEntered(S) {
       eatLeftMs: 0,
       eatStool: false,
       eatGesture: "eat_meal",
-      freeWarningUsed: false,
       pursuitVehs: [],
       pursuitSiren: world.pursuit.siren,
       emsSiren: world.ems?.siren || null,
@@ -625,7 +577,6 @@ function onEntered(S) {
       punchStep: 0,
       playerRagdoll: null,
       settledRagdollRoll: 0,
-      hijackSeq: null,
       mountSeq: null,
       activeHijack: null,
       ridingPeerId: null,
@@ -639,13 +590,10 @@ function onEntered(S) {
       activeDynIds: new Set(),
       umbrellaIds: new Set(),
       lastGear: 1,
-      lastStars: 0,
-      lastSirenAt: 0,
       lastFireAt: 0,
       lastWheelAt: 0,
       lastFoodToastAt: -Infinity,
       lastClinicToastAt: -Infinity,
-      lastApologyAt: -Infinity,
       lastHailAt: -Infinity,
       lastChatterAt: new Map(),
     };
@@ -682,7 +630,7 @@ function onMouseClick(S, btn) {
 
 function onMouseBtn(S, btn, down) {
   const d = S.livingData;
-  if (!d || btn !== 2) return;
+  if (!d || btn !== 2 || S.superhero) return;
   if (down && !S.dialogOpen() && !S.panelOpen() && !S.live?.car && !S.air) {
     d.mouseBlockHeld = true;
     S.sound?.cue?.("block");
@@ -709,26 +657,59 @@ function onDriveInput(S) {
 function onKnocked(S, ev, now) {
   const d = S.livingData, v = Math.hypot(ev.vx, ev.vy), side = VEHICLE_SPECS[ev.kind]?.r ? 1.5 : 0, me = S.myId || "me";
   const at = ev.isBike ? ev : { x: ev.x - Math.sin(ev.h) * side, y: ev.y + Math.cos(ev.h) * side };
-  const bare = ev.isBike && ev.speed > 6 && S.live.dropHat?.(ev.hat, ev.x, ev.y, ev.person ? 1.6 : 1.4, ev.vx, ev.vy); // (hard enough to lose it)
-  registerEjectedDriver(d.world, {
+  const bare = ev.isBike && ev.speed > 6 && S.live.dropHat?.(ev.hat, ev.x, ev.y, ev.person ? 1.6 : 1.4, ev.vx, ev.vy, false, ev.hatCol); // (hard enough to lose it)
+  const who = registerEjectedDriver(d.world, {
     id: `drv_${ev.agentId}`, x: at.x, y: at.y, yaw: ev.h + Math.PI / 2, char: ev.char, paints: ev.paints, hat: bare ? null : ev.hat, now,
     reaction: ev.isBike ? "call_police" : "gawk_crowd",
-    thrown: ev.isBike ? { vx: ev.vx, vy: ev.vy, vz: ev.vz ?? Math.min(3.5, 0.8 + v * 0.22), z: ev.person ? 0.3 : 0.7, dmg: Math.min(70, Math.round(ev.speed * 3.5)) } : {},
+    thrown: ev.isBike ? { vx: ev.vx, vy: ev.vy, vz: ev.vz ?? Math.min(2.8, 0.6 + v * 0.2), z: ev.person ? 0.3 : 0.7, dmg: Math.min(70, Math.round(ev.speed * 3.5)) } : {},
   });
+  if (who) { who.hatCol = ev.hatCol; who.mask = ev.mask; } // (all they wore)
+  if (who && !ev.person) who.rides = ev.id; // (they go back to it once it stands whole again: ridesOn)
   d.world.bus.emit({ type: STIMULI.VEHICLE_IMPACT, x: ev.x, y: ev.y, actorId: me, targetId: `drv_${ev.agentId}`, severity: 0.9 }, now);
-  if (ev.isBike) {
-    addOffense(d.world.wanted, "BUMP_PED", now, { x: ev.x, y: ev.y });
+  if (ev.isBike && !S.superhero) {
+    brokeRule(S, "ped_yield", now);
     recordSocialAction(d.world.reputation, "assault", now);
   }
   S.sound?.cue?.("kick");
 }
 
-function onDrive(S, driveEv) {
+/** Whoever was knocked off a vehicle of the traffic walks back to it once it stands whole again, gets on and drives on. */
+function ridesOn(S, world) {
+  for (const n of world.npcs.values()) if (n.rides) {
+    const at = S.live.rideOn?.(n.rides, !!n.homing && !n.homing.wait && n.vitals.state === "ok" && Math.hypot(n.homing.x - n.x, n.homing.y - n.y) < 0.9);
+    if (at === true) world.npcs.delete(n.id); else { n.homing = at || null; if (at === false) n.rides = null; }
+  }
+  // what goes back to its place asks whoever stands in its way to step aside, off the line it comes along (physics/returns.js; the strollers: physics/street.js people)
+  const A = S.phys ? [...S.phys.returns.asked.values()].filter((a) => a.till > S.phys.now) : [];
+  for (const n of A.length ? world.npcs.values() : []) for (const a of A) {
+    if (n.vitals.state !== "ok" || n.inVehicleId || Math.hypot(n.x - a.x, n.y - a.y) > a.r + 0.8) continue;
+    const L = Math.hypot(a.x - a.fx, a.y - a.fy) || 1, ux = -(a.y - a.fy) / L, uy = (a.x - a.fx) / L, side = (n.x - a.x) * ux + (n.y - a.y) * uy >= 0 ? 1 : -1;
+    n.aside = S.phys.now + 1.5; n.homing = { x: a.x + ux * side * (a.r + 1.4), y: a.y + uy * side * (a.r + 1.4), wait: true }; break;
+  }
+  for (const n of world.npcs.values()) if (n.aside && S.phys && n.aside > S.phys.now) n.homing ||= { x: n.x, y: n.y, wait: true }; else if (n.aside) { n.aside = 0; if (!n.rides) n.homing = null; }
+}
+
+/** The smoke and the flames of a hurt vehicle, from its engine (a car's is ahead, a two-wheeler's under the seat). */
+function smoke(S, id, st, dt) {
+  const f = VEHICLE_SPECS[st.kind]?.openCabin ? 0 : (BODY[st.kind]?.[0] || 4) * 0.36;
+  S.livingData.fx?.updateVehicleFx(id, st.x + Math.cos(st.h) * f, vehSurfaceY(S, st), -(st.y + Math.sin(st.h) * f), st.health.stage, dt, flamesOf(st.health));
+}
+
+const TANK = { J: 3e5, r: 9, by: "blast" }; // (a litre or two of petrol vapour: ours, to be tuned)
+/** What a blow of the hero's (or a tank's) did beyond the things themselves: who fell off, whose vehicle smokes now (physics/blow.js). */
+function onBlown(S, evs) {
+  const d = S.livingData; if (!d) return;
+  for (const ev of evs) if (ev.type === "knocked") onKnocked(S, ev, Date.now()); else if (ev.type === "smoking") d.lingeringVehs.set(ev.entry.id, { st: ev.entry, entry: ev.entry });
+}
+
+function onDrive(S, driveEv, dt = 1 / 60) {
     const d = S.livingData, car = S.live?.car;
     if (!d || !car || !Array.isArray(driveEv)) return;
     const now = Date.now(), st = car.st, vh = st.health;
 
-    for (const ev of driveEv) if (ev.type === "knocked") onKnocked(S, ev, now);
+    for (const ev of driveEv) if (ev.type === "knocked") onKnocked(S, ev, now); else if (ev.type === "smoking") d.lingeringVehs.set(ev.entry.id, { st: ev.entry, entry: ev.entry });
+    if (!VEHICLE_SPECS[st.kind]?.watercraft) for (const id of playerBreaches(st, (d.lawMem ||= {}), { g: S.live.graph, t: now / 1000, hour: vnHour(clockNow()), dt, posts: S.live.posts?.() })) brokeRule(S, id, now);
+    if (holdsUp(st, S.live.nearAgents, d.lawMem ||= {}, dt)) brokeRule(S, "prio_yield", now);
     for (const ev of driveEv) {
       if (ev.type === "gear_shift" && ev.gear !== d.lastGear) {
         d.lastGear = ev.gear;
@@ -751,7 +732,7 @@ function onDrive(S, driveEv) {
           S.sound?.cue?.("screech");
           S.hitStop?.(48);
           S.shake?.(0.28, 300);
-          doBailOut(S, ev.bailOut, t("You got bumped off the bike!"));
+          doBailOut(S, ev.bailOut, ev.msg || t("You got bumped off the bike!"));
           return;
         } else if (ev.vehDmg > 12) {
           S.sound?.cue?.("crash");
@@ -773,6 +754,7 @@ function onDrive(S, driveEv) {
       } else if (ev.type === "explode") {
         d.fx?.spawnExplosion(st.x, vehSurfaceY(S, st), -st.y);
         S.sound?.cue?.("explode");
+        S.phys?.blow?.({ ...TANK, p: [st.x, st.y, vehSurfaceY(S, st) + 0.5], but: car.id });
         S.hitStop?.(55);
         S.shake?.(0.42, 480);
         if (S.room && !d.explodeSent.has(car.id)) {
@@ -797,6 +779,7 @@ function onLivingMove(S, dt) {
     syncPlayerHat(S, d);
     const now = Date.now();
     if (!canPlayerMountVehicle(d)) cancelPendingSequences(S, d);
+    if (d.playerRagdoll?.active && Math.hypot(d.playerRagdoll.x - S.px, d.playerRagdoll.y - S.py) > 3) d.playerRagdoll = null; // (set down elsewhere meanwhile, by the map: they do not go back to where they lay)
     if (d.playerRagdoll?.active) {
       const b = d.playerRagdoll;
       const alive = stepThrown(d.world, b, S.myId || "me", dt, S.live?.bodySolid || S.world?.block?.hit || null, now);
@@ -807,62 +790,6 @@ function onLivingMove(S, dt) {
     }
     if (d.vitals.state === "knockdown" || d.vitals.state === "ko" || d.vitals.state === "getup") {
       return { x: S.px, y: S.py, z: 0, yaw: S.ph, speed: 0 };
-    }
-    if (d.hijackSeq) {
-      const h = d.hijackSeq, el = now - h.startedAt;
-      const path = (h.path ??= boardPath(h.x0, h.y0, h.sx, h.sy, h.staged)), runMs = (path.len / BOARD_V) * 1000, pullMs = Math.max(380, runMs), durMs = pullMs + 480;
-      if (el < pullMs) {
-        const pull = 380, u = Math.max(0, Math.min(1, (el - pullMs + pull) / pull));
-        const [px, py, dx, dy] = path.at(runMs > 0 ? el / runMs : 1), there = el >= runMs; // (they run up; the last 0.38 s pull)
-        d.activeHijack = u > 0 ? { phase: h.staged.isBike ? "pull_bike" : "pull_car", t: u } : null;
-        return { x: px, y: py, yaw: there || u > 0 ? Math.atan2(h.staged.x - px, h.staged.y - py) : Math.atan2(dx, dy), speed: there ? 0 : BOARD_V };
-      }
-      if (!h.ejected) {
-        h.ejected = true;
-        const drv = S.live.ejectStagedDriver(h.staged);
-        if (drv) {
-          const pushX = Math.sin(h.staged.h) * 3.8, pushY = -Math.cos(h.staged.h) * 3.8;
-          registerEjectedDriver(d.world, {
-            id: `drv_${h.agent.id}`,
-            x: drv.x,
-            y: drv.y,
-            yaw: drv.yaw,
-            char: drv.char,
-            paints: drv.paints,
-            hat: drv.hat,
-            profile: h.driverProfile,
-            reaction: h.hRes.npcReaction,
-            pushX,
-            pushY,
-            now,
-          });
-          const g = S.world.surface(drv.x, drv.y);
-          d.fx?.spawnHitSpark?.(drv.x, g, -drv.y, true);
-          d.fx?.spawnChatter(`drv_${h.agent.id}`, drv.x, g, -drv.y, h.hRes.chatter, 2.8);
-          S.sound?.cue?.("kick");
-        }
-      }
-      if (el < durMs) {
-        const u = Math.max(0, Math.min(1, (el - pullMs) / Math.max(1, durMs - pullMs)));
-        d.activeHijack = { phase: h.staged.isBike ? "mount_bike" : "enter_car", t: u };
-        const slideT = h.staged.isBike ? Math.max(0, (u - 0.15) / 0.85) : Math.max(0, (u - 0.42) / 0.58);
-        const slideSm = slideT * slideT * (3 - 2 * slideT);
-        const px = h.sx + (h.staged.x - h.sx) * slideSm, py = h.sy + (h.staged.y - h.sy) * slideSm;
-        const sideYaw = Math.atan2(h.staged.x - h.sx, h.staged.y - h.sy);
-        const targetYaw = Math.PI / 2 - h.staged.h;
-        const yaw = sideYaw + wrapYaw(targetYaw - sideYaw) * slideSm;
-        return { x: px, y: py, yaw, speed: 0 };
-      }
-      S.live.completeHijackMount(h.staged, S.me, { living: true, mountFade: h.staged.isBike ? 0.14 : 0.16 });
-      sirenHint(S);
-      S.px = h.staged.x; S.py = h.staged.y;
-      S.ph = S.face = Math.PI / 2 - h.staged.h;
-      d.switchedVehicle = true;
-      S.near = null;
-      S.checkNear?.(0);
-      d.hijackSeq = null;
-      d.activeHijack = null;
-      return undefined;
     }
     if (d.mountSeq) {
       const m = d.mountSeq, el = now - m.startedAt;
@@ -919,7 +846,7 @@ function onFrame(S, dt) {
     if (!d || !S.world) return;
     const now = Date.now();
     d.vitals.blockActive = (d.blockHeld || d.mouseBlockHeld) && !S.live?.car && d.vitals.state !== "knockdown" && d.vitals.state !== "ko";
-    d.vitals.helmet = decodeLook(S.lookCode()).hat === 2;
+    d.vitals.helmet = S.me?.userData?.char?.hat === "hat_helmet";
 
     // 1. Gather walkers + nearby vehicles into 40m living bubble
     const list = S.live?.crowd ? S.world.walkers((now / 1000) % 86400) : [];
@@ -931,8 +858,8 @@ function onFrame(S, dt) {
     }
     const near = (l) => (l || []).filter((q) => Math.abs(q.x - S.px) < 60 && Math.abs(q.y - S.py) < 60); // (all of them: the first 40 of the list missed most of the traffic round the player)
     const railVehs = [
-      ...near(S.live?.parked).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, controller: "empty", v: p.loose ? p.v : 0, mh: p.loose ? p.mh : null, moved: true })),
-      ...near(S.live?.nearAgents).map((a) => ({
+      ...near(S.live?.parked).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, controller: "empty", v: p.loose ? p.v : 0, mh: p.loose ? p.mh : null, moved: true, health: p.health })),
+      ...near(S.live?.nearAgents).filter((a) => S.live.onLevel?.(a) ?? true).map((a) => ({
         id: `ai_${a.id}`, kind: S.live?.mapTrafficKind ? S.live.mapTrafficKind(a.kind) : "scooter",
         x: a.x, y: a.y, h: a.h, v: a.v, controller: "ai",
       })),
@@ -972,15 +899,13 @@ function onFrame(S, dt) {
     for (const [id, lv] of d.lingeringVehs) {
       const st = lv.st;
       if (st && lv.entry) { st.x = lv.entry.x; st.y = lv.entry.y; } // (it may still be sliding)
-      if (!st?.health) { d.lingeringVehs.delete(id); continue; }
-      d.fx?.updateVehicleFx(id, st.x, vehSurfaceY(S, st), -st.y, st.health.stage, dt);
-      const events = d.world.vehicles.has(id) ? [] : null;
+      if (!st?.health || lv.entry && !S.live?.parked.includes(lv.entry)) { d.lingeringVehs.delete(id); continue; } // (somebody rides it again, or it is as it was)
+      smoke(S, id, st, dt);
       if (st.health.stage === DMG_STAGE.FIRE) {
-        st.health.burnTimer = Math.max(0, st.health.burnTimer - dt);
-        if (st.health.burnTimer <= 0 && !st.health.exploded) {
-          st.health.exploded = true;
-          st.health.stage = DMG_STAGE.WRECK;
+        if (now - (lv.warned || 0) > 700) { lv.warned = now; d.world.bus.emit({ type: STIMULI.FIRE_WARNING, x: st.x, y: st.y, actorId: S.myId || "me", severity: 0.9 }, now); } // (who stands there leaves at the first smoke)
+        if (stepVehicleHealth(st.health, dt, now).some((e) => e.type === "explode")) {
           d.fx?.spawnExplosion(st.x, vehSurfaceY(S, st), -st.y);
+          S.phys?.blow?.({ ...TANK, p: [st.x, st.y, vehSurfaceY(S, st) + 0.5], but: id });
           S.sound?.cue?.("explode");
           const att = Math.max(0, 1 - Math.hypot(st.x - S.px, st.y - S.py) / 35);
           if (att > 0.05) S.shake?.(0.42 * att, 480);
@@ -995,7 +920,6 @@ function onFrame(S, dt) {
       } else if (st.health.exploded || st.health.stage === DMG_STAGE.WRECK) {
         d.lingeringVehs.delete(id);
       }
-      void events;
     }
 
     // 3. Step social bubble + handle revival / busted / healing / chatter events + clinic proximity heal
@@ -1021,6 +945,7 @@ function onFrame(S, dt) {
     }
     const playerAttacking = !!(d.punchActive || d.punchUntil > now);
     const roadNear = d.world.roadGraph ? (x, y, maxD) => nearestRoadPoint(d.world.roadGraph, x, y, maxD) : null;
+    ridesOn(S, d.world);
     const simEv = stepSocialWorld(d.world, {
       id: S.myId || "me", x: S.px, y: S.py, yaw: S.ph, speed, vitals: d.vitals,
       ragdollActive: !!(d.playerRagdoll?.active),
@@ -1028,11 +953,12 @@ function onFrame(S, dt) {
       vehicleKind: car?.st?.kind || null,
       vehicleEnclosed: !!(car && (car.st.kind === "sedan" || car.st.kind === "suv" || car.st.kind === "ambulance" || car.st.kind === "bus")),
       vehicleYaw: car?.st?.h ?? S.ph,
-    }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit, body: S.live?.bodySolid, solid: S.world?.solid, roadNear });
+    }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit, body: S.live?.bodySolid, solid: S.world?.solid, roadNear, road: (x, y) => (S.world?.space?.clear(x, y) ?? 1) < -0.1 });
     d.switchedVehicle = false;
+    if (!car && !S.air && !S.swim && !S.superhero) for (const id of walkerBreaches(S.px, S.py, (d.lawMem ||= {}), { g: S.live?.graph, dt })) brokeRule(S, id, now);
     if (!canPlayerMountVehicle(d)) {
       cancelPendingSequences(S, d);
-      if (S.near && ["hijack", "vehicle", "ridejoin", "hail_ride", "eat_pho", "repair_shop", "tailor_shop", "cyclo_stand", "clinic_heal", "station_apology"].includes(S.near.kind)) {
+      if (S.near && ["borrow", "vehicle", "ridejoin", "hail_ride", "eat_pho", "repair_shop", "tailor_shop", "cyclo_stand", "clinic_heal"].includes(S.near.kind)) {
         S.near = null;
       }
     }
@@ -1053,6 +979,7 @@ function onFrame(S, dt) {
     }
 
     for (const ev of simEv) {
+      if (ev.type === "chatter" && S.C?.measured?.inside(ev.x, ev.y, 3)) continue; // (no text floats over a measured street, as the places' labels: mode.js checkNear)
       if (ev.type === "chatter") {
         const lastT = d.lastChatterAt.get(ev.npcId) || 0;
         if (now - lastT > 4000) {
@@ -1089,8 +1016,8 @@ function onFrame(S, dt) {
         }
         S.sound?.cue?.(d.vitals.blockActive ? "block" : "punch");
       } else if (ev.type === "npc_pull_car_start") {
-        S.sound?.cue?.(ev.isOfficer ? "whistle" : "door");
-        S.toast(ev.isOfficer ? t("Police are opening your door!") : t("Someone is trying to pull you out!"));
+        S.sound?.cue?.("door");
+        S.toast(t("Someone is trying to pull you out!"));
       } else if (ev.type === "player_yanked_from_car") {
         cancelPendingSequences(S, d);
         if (S.live?.car) {
@@ -1105,15 +1032,21 @@ function onFrame(S, dt) {
         applyDamage(d.vitals, { dmg: 6, knockback: 2.2, dir: "side" }, now);
         S.shake?.(0.16, 220);
         S.sound?.cue?.("bonk");
-        S.toast(ev.isOfficer ? t("Pulled out of the car by police!") : t("Dragged out of the car!"));
-      } else if (ev.type === "arrest_warning") {
-        S.toast(t("Police are moving in — keep moving!"));
+        S.toast(t("Dragged out of the car!"));
+      } else if (ev.type === "breach") {
+        S.toast(ruleSays(ev.rule));
+      } else if (ev.type === "pursuit_spawn") {
+        S.toast(t("The traffic police are on their way: please stop at the kerb."));
+      } else if (ev.type === "reminded" || ev.type === "left") {
+        if (ev.type === "reminded") {
+          const off = [...d.world.npcs.values()].find((n) => n.dispatchedOfficer), line = off && pickChatter("police_remind", { region: d.region }, now);
+          if (line) d.fx?.spawnChatter(off.id, off.x, S.world.surface(off.x, off.y), -off.y, line, 3);
+          S.toast(t("The traffic police reminded you. Drive safely!"));
+        }
       } else if (ev.type === "revive") {
         cancelPendingSequences(S, d);
         if (S.live?.car) S.live.eject(S.me);
-        d.lastStars = 0;
         d.pursuitVehs = [];
-        d.pursuitSiren = null;
         const hyaw = d.hubs?.hospital?.yaw ?? 0;
         S.px = ev.x + Math.sin(hyaw) * 1.5;
         S.py = ev.y - Math.cos(hyaw) * 1.5;
@@ -1128,23 +1061,6 @@ function onFrame(S, dt) {
         S.sound?.cue?.("ambulance");
         syncPlayerHat(S, d);
         if (S.room) S.room.send(net.netRevive(S.px + (S.cellOff?.[0] || 0), S.py + (S.cellOff?.[1] || 0)));
-      } else if (ev.type === "busted") {
-        cancelPendingSequences(S, d);
-        if (S.live?.car) S.live.eject(S.me);
-        const syaw = d.hubs?.station?.yaw ?? 0;
-        S.px = ev.x + Math.sin(syaw) * 1.3;
-        S.py = ev.y - Math.cos(syaw) * 1.3;
-        S.ph = S.face = Math.PI - syaw;
-        S.yaw = S.ph + Math.PI * 0.95; // (seen through the gate: from further round its pillar hides them)
-        S.pitch = 0.04;
-        S.orbitT = performance.now() / 1000;
-        d.playerRagdoll = null;
-        S.near = null;
-        S.checkNear?.(0);
-        S.minimap?.banner(ev.text, "police", 3400);
-        S.sound?.cue?.("whistle");
-      } else if (ev.type === "escaped") {
-        S.toast(t("Evaded the patrol!"));
       } else if (ev.type === "food_heal") {
         S.sound?.cue?.("eat");
         if (now - d.lastFoodToastAt > 6000) {
@@ -1169,16 +1085,6 @@ function onFrame(S, dt) {
       d.world.bus.emit({ type: STIMULI.HORN, x: S.px, y: S.py, actorId: S.myId || "me", severity: 0.5 }, now);
     }
 
-    // 4. Police chase siren cadence & HUD star alert
-    if (d.world.wanted.stars > d.lastStars) {
-      S.sound?.cue?.("whistle");
-    }
-    d.lastStars = d.world.wanted.stars;
-    if (d.world.wanted.stars >= 2 && now - d.lastSirenAt > 4200) {
-      d.lastSirenAt = now;
-      S.sound?.cue?.("siren");
-    }
-
     // 5. Sync promoted & dynamic NPCs to Crowd (true actualSpeed, full skeletal combat/hit/getup overlays, police uniforms + baton)
     d.npcOverrides.clear();
     const seenDyn = new Set();
@@ -1199,7 +1105,7 @@ function onFrame(S, dt) {
       else if (act === "call_police" && spd < 0.2) npcAction = "call_police";
       else if (act === "gawk_crowd" && spd < 0.2) npcAction = "gawk_crowd";
       else if (act === "morning_exercise" && spd < 0.25) npcAction = "morning_exercise";
-      else if (npc.profile?.isOfficer && d.world.wanted.stars > 0 && !punchT && !isDown) npcAction = spd < 0.8 ? "police_halt" : "police_chase";
+      else if (npc.dispatchedOfficer && !punchT && !isDown) npcAction = spd < 0.8 ? "police_halt" : null;
       else if (npc.npcAction) npcAction = npc.npcAction;
 
       const wantUmb = !!(npc.intent?.umbrella && rain >= 0.2 && !isDown && !npc.profile?.isOfficer);
@@ -1214,7 +1120,8 @@ function onFrame(S, dt) {
         ko: npc.vitals.state === "ko",
         getupT,
         ragdollRoll: d.world.ragdolls.get(npc.id)?.roll ?? npc.ragdollRoll ?? 0,
-        dizzy: (npc.vitals.dizzyMs || 0) > 0,
+        dizzy: (npc.vitals.dizzyMs || 0) > 0, limp: npc.vitals.limpMs > 0,
+        id: npc.id,
         hatOff: !!npc.vitals.hatOff,
         umbrella: wantUmb,
         lookTarget,
@@ -1224,7 +1131,7 @@ function onFrame(S, dt) {
         speed: spd,
       };
       const clip = (isDown || isGetup) ? "idle" : (act === "chat_peer" && spd < 0.15) ? "talk" : null;
-      const baton = !!(npc.profile?.isOfficer && d.world.wanted.stars > 0);
+      const baton = !!(npc.dispatchedOfficer);
       const ragZ = d.world.ragdolls.get(npc.id)?.z || 0;
 
       if (npc.dynamic) {
@@ -1233,7 +1140,7 @@ function onFrame(S, dt) {
         S.live?.upsertDynamicNpc?.(npc.id, {
           char: npc.char || "man",
           paints: npc.paints,
-          hat: npc.hat,
+          hat: npc.hat, hatCol: npc.hatCol, mask: npc.mask,
           x: npc.x,
           y: npc.y,
           z: ragZ,
@@ -1244,7 +1151,7 @@ function onFrame(S, dt) {
           living,
         });
       } else {
-        const activeOverride = npc.vitals.state !== "ok" || !!npc.vitals.hatOff || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0 || wantUmb;
+        const activeOverride = npc.vitals.state !== "ok" || !!npc.homing || npc.vitals.limpMs > 0 || !!npc.vitals.hatOff || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0 || wantUmb;
         if (activeOverride) {
           d.npcOverrides.set(npc.id, {
             x: npc.x, y: npc.y, z: ragZ, yaw: npc.yaw, speed: spd, clip, priority: true, baton, living,
@@ -1279,7 +1186,7 @@ function onFrame(S, dt) {
     d.fx?.setStars(S.myId || "me", S.px, pg, -S.py, (d.vitals.dizzyMs || 0) > 0);
     d.fx?.trackActor(S.myId || "me", S.px, pg, -S.py);
     if (car?.st?.health) {
-      d.fx?.updateVehicleFx(car.id, car.st.x, vehSurfaceY(S, car.st), -car.st.y, car.st.health.stage, dt);
+      smoke(S, car.id, car.st, dt);
     }
     if (car?.st && !["bicycle", "xichlo", "xuong"].includes(car.st.kind)) {
       d.fx?.emitExhaust?.(car.id, car.st.x, vehSurfaceY(S, car.st), -car.st.y, car.st.h, car.st.v, dt);
@@ -1317,6 +1224,7 @@ function onFrame(S, dt) {
       ? d.playerRagdoll.roll
       : (bRag ? bRag.roll : ((d.vitals.state === "knockdown" || d.vitals.state === "ko" || d.vitals.state === "getup") ? (d.settledRagdollRoll || 0) : 0));
     S.livingPose = {
+      push: !!S.phys?.hands,
       pedalPhase: (!footDown && car && VEHICLE_SPECS[vehKind]?.propulsion === "pedal") ? (dyn?.pedalPhase ?? 0) : null,
       standPedal: !!dyn?.standPedal,
       rowPhase: car && VEHICLE_SPECS[vehKind]?.propulsion === "paddle" ? (dyn?.rowPhase ?? 0) : null,
@@ -1335,9 +1243,10 @@ function onFrame(S, dt) {
       ko: d.vitals.state === "ko",
       getupT: pGetupT,
       ragdollRoll: pRagRoll,
-      dizzy: (d.vitals.dizzyMs || 0) > 0,
+      dizzy: (d.vitals.dizzyMs || 0) > 0, limp: d.vitals.limpMs > 0,
       npcAction: (!car && (d.eatLeftMs > 0 || d.eatUntil > now)) ? (d.eatStool ? "sit_stool" : "eat_meal") : null,
       stoolGesture: (!car && (d.eatLeftMs > 0 || d.eatUntil > now)) ? (d.eatGesture || "eat_meal") : null,
+      hold: S.cafe?.hold || null,
     };
 
     // 8. Push state to HUD bars
@@ -1371,7 +1280,6 @@ function onFrame(S, dt) {
       hp: d.vitals.hp,
       stamina: stam,
       shield: now < (d.vitals.safeUntil || 0),
-      stars: d.world.wanted.stars,
       veh: vehHud,
     });
 }
@@ -1394,7 +1302,7 @@ function onNear(S, best) {
         kind: "getoff",
         key: "use",
         prompt: fast ? t("Bail out of vehicle") : t(isBoat ? "Step ashore (stop first)" : "Get off vehicle"),
-        use: () => doHijackOrBail(S),
+        use: () => doBorrowOrBail(S),
       };
     }
     if (S.room && S.peers) {
@@ -1410,53 +1318,46 @@ function onNear(S, best) {
       }
     }
     const cand = S.live?.nearAnyVehicle?.(S.px, S.py, 4.5, S.ph);
-    const hasCloseTraffic = !!(cand && cand.kind === "traffic" && Math.hypot(cand.x - S.px, cand.y - S.py) <= 2.2);
-    if (!hasCloseTraffic) {
-      const ps = d.hubs?.phoShop;
-      if (ps && Math.hypot(ps.x - S.px, ps.y - S.py) <= 4.2) {
-        return { kind: "eat_pho", key: "use", prompt: t("Phở & Iced Coffee Stall"), use: () => doEatPho(S, ps, true) };
+    const ps = d.hubs?.phoShop;
+    if (ps && Math.hypot(ps.x - S.px, ps.y - S.py) <= 4.2) {
+      return { kind: "eat_pho", key: "use", prompt: t("Phở & Iced Coffee Stall"), use: () => doEatPho(S, ps, true) };
+    }
+    const rs = d.hubs?.repairShop;
+    if (rs && Math.hypot(rs.x - S.px, rs.y - S.py) <= 4.5) {
+      return { kind: "repair_shop", key: "use", prompt: t("Sidewalk Repair & Paint Shop"), use: () => doRepairShop(S) };
+    }
+    const ts = d.hubs?.tailorShop;
+    if (ts && Math.hypot(ts.x - S.px, ts.y - S.py) <= 4.5) {
+      return { kind: "tailor_shop", key: "use", prompt: t("Tailor & Outfit Shop"), use: () => doTailorShop(S) };
+    }
+    const cs = d.hubs?.cycloStand;
+    if (cs && Math.hypot(cs.x - S.px, cs.y - S.py) <= 4.0 && S.openJobs) {
+      return { kind: "cyclo_stand", key: "use", prompt: t("Street Mini-Jobs"), use: () => S.openJobs() };
+    }
+    for (const st of d.world.stalls || []) {
+      if (Math.hypot(st.x - S.px, st.y - S.py) <= 2.6) {
+        return { kind: "eat_pho", key: "use", prompt: t("Eat phở & iced tea"), use: () => doEatPho(S, st, false) };
       }
-      const rs = d.hubs?.repairShop;
-      if (rs && Math.hypot(rs.x - S.px, rs.y - S.py) <= 4.5) {
-        return { kind: "repair_shop", key: "use", prompt: t("Sidewalk Repair & Paint Shop"), use: () => doRepairShop(S) };
-      }
-      const ts = d.hubs?.tailorShop;
-      if (ts && Math.hypot(ts.x - S.px, ts.y - S.py) <= 4.5) {
-        return { kind: "tailor_shop", key: "use", prompt: t("Tailor & Outfit Shop"), use: () => doTailorShop(S) };
-      }
-      const cs = d.hubs?.cycloStand;
-      if (cs && Math.hypot(cs.x - S.px, cs.y - S.py) <= 4.0 && S.openJobs) {
-        return { kind: "cyclo_stand", key: "use", prompt: t("Street Mini-Jobs"), use: () => S.openJobs() };
-      }
-      for (const st of d.world.stalls || []) {
-        if (Math.hypot(st.x - S.px, st.y - S.py) <= 2.6) {
-          return { kind: "eat_pho", key: "use", prompt: t("Eat phở & iced tea"), use: () => doEatPho(S, st, false) };
-        }
-      }
-      const hosp = d.hubs?.hospital;
-      if (hosp && Math.hypot(hosp.x - S.px, hosp.y - S.py) <= 4.2 && (d.vitals.hp < d.vitals.maxHp || d.vitals.stamina < d.vitals.maxStamina || d.vitals.dizzyMs > 0)) {
-        return { kind: "clinic_heal", key: "use", prompt: t("Rest at Clinic 115"), use: () => doClinicHeal(S) };
-      }
-      const stat = d.hubs?.station;
-      if (stat && Math.hypot(stat.x - S.px, stat.y - S.py) <= 4.5 && d.world.wanted.stars >= 1) {
-        return { kind: "station_apology", key: "use", prompt: t("Ward Police Station"), use: () => doStationApology(S) };
-      }
+    }
+    const hosp = d.hubs?.hospital;
+    if (hosp && Math.hypot(hosp.x - S.px, hosp.y - S.py) <= 4.2 && (d.vitals.hp < d.vitals.maxHp || d.vitals.stamina < d.vitals.maxStamina || d.vitals.dizzyMs > 0)) {
+      return { kind: "clinic_heal", key: "use", prompt: t("Rest at Clinic 115"), use: () => doClinicHeal(S) };
     }
     if (cand) {
       if (cand.item?.id === "mine") {
-        return { kind: "vehicle", p: cand.item, key: "use", prompt: t("Get on the bicycle"), use: () => doHijackOrBail(S, cand) };
+        return { kind: "vehicle", p: cand.item, key: "use", prompt: t("Get on the bicycle"), use: () => doBorrowOrBail(S, cand) };
       }
       const modelLbl = cand.item?.modelSpec?.displayName || cand.item?.modelLabel;
       const label = modelLbl || (VEH_LABELS[cand.vehKind] ? VEH_LABELS[cand.vehKind]() : cand.vehKind);
       return {
-        kind: "hijack",
+        kind: "borrow",
         p: cand.item,
         key: "use",
-        prompt: cand.kind !== "parked" ? t("Hijack {veh}", { veh: label }) : t("Get on {veh}", { veh: label }),
-        use: () => doHijackOrBail(S, cand),
+        prompt: t("Borrow {veh}", { veh: label }),
+        use: () => doBorrowOrBail(S, cand),
       };
     }
-    if (d.world.wanted.stars === 0) {
+    if (!d.world.reminders.calling) {
       let bestXe = null, bestD = 3.4;
       for (const npc of d.world.npcs.values()) {
         if (npc.vitals?.state !== "ok" || npc.inVehicleId || npc.profile?.role !== "xe_om") continue;
@@ -1480,7 +1381,6 @@ function onNetState(S) {
       act: d.vitals.state === "ko" ? 4 : d.vitals.state === "knockdown" ? 3 : d.punchActive || d.punchUntil > Date.now() ? 2 : car ? 1 : 0,
       veh: car?.st?.kind || null,
       vd: Math.min(3, vd),
-      w: d.world.wanted.stars,
     };
 }
 
@@ -1488,7 +1388,8 @@ function onHurt(S, m) {
     const d = S.livingData;
     if (!d || !S.world) return;
     if (m.to === S.myId) {
-      const res = applyDamage(d.vitals, {
+      if (S.superhero) return; // (nothing harms the hero)
+      const wore = !d.vitals.hatOff, res = applyDamage(d.vitals, {
         dmg: m.dmg, knockback: Math.hypot(m.kx || 0, m.ky || 0),
         forceKnockdown: m.state === "knockdown" || m.state === "ko",
         fromBlast: !!m.blast, sootMs: m.soot ? 10000 : 0, hatOff: !!m.hatOff,
@@ -1499,6 +1400,7 @@ function onHurt(S, m) {
         if (S.live?.car && (m.blast || m.ram)) S.live.eject(S.me);
         d.playerRagdoll = createRagdollBody({ x: S.px, y: S.py, z: 0.4, vx: m.kx || 0, vy: m.ky || 0, vz: m.blast ? 4.5 : 2.5 });
       }
+      if (wore && res.hatOff) S.live?.dropHat?.(S.me?.userData.char?.hat, S.px, S.py, 1.5, m.kx || 1, m.ky || 0, true); // (it flies off and lies in the street, as after a fall from the saddle; it was simply gone)
       if (!canPlayerMountVehicle(d)) cancelPendingSequences(S, d);
       syncPlayerHat(S, d);
       S.sound?.cue?.(m.blast ? "explode" : "kick");
@@ -1570,6 +1472,7 @@ register("feature", {
   mouseBtn: onMouseBtn,
   driveInput: onDriveInput,
   drive: onDrive,
+  blown: onBlown,
   livingMove: onLivingMove,
   frame: onFrame,
   near: onNear,

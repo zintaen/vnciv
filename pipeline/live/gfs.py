@@ -4,7 +4,7 @@
 # ///
 """Weather now for the map's atmos layer: NOAA GFS 0.25° → a 0.5° grid over Vietnam → one compact JSON.
 
-    uv run --script pipeline/live/gfs.py OUT_DIR        # writes OUT_DIR/now.json (no per-run copies: Anh, 2026-11-29)
+    uv run --script pipeline/live/gfs.py OUT_DIR        # writes OUT_DIR/now.json (no per-run copies: owner, 2026-11-29)
 
 Picks the newest GFS cycle (00/06/12/18 UTC) whose forecast for the current hour is on NOMADS, downloads only the
 box 7.5–24° N, 101.5–118° E (mainland, Hoàng Sa, Trường Sa) and six fields through the NOMADS grib filter

@@ -1,4 +1,4 @@
-// The journey stage (2D-8, Anh 2026-11-30: "journeys only zoom in and out"): what a shot SHOWS, on the map, on the
+// The journey stage (2D-8, owner 2026-11-30: "journeys only zoom in and out"): what a shot SHOWS, on the map, on the
 // journey's own clock (journeys.js frameAt → time()), in four beats (reel.js beatAt): establish (the flight), focus (the
 // subject lights up: the rest of the land dims, the subject glows, its name is written large), event (its graphic
 // plays), consequence (the end state). Every graphic is a file's own geometry, never drawn by hand:

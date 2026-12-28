@@ -1,4 +1,4 @@
-// The "Kể chuyện" chapters: present-day journeys over the map (the atlas shows the present, Anh 2026-11-30). Every
+// The "Kể chuyện" chapters: present-day journeys over the map (the atlas shows the present, owner 2026-11-30). Every
 // number on a card is read from web/data at runtime (nation.json, states.json, world.json, lenses.json, sealevel.json,
 // living.json, geo.json, places.json, ethnic.json) or quoted from a page listed in sources.js; only the choice of steps
 // and the sentence around each number are written here. A fact whose data is missing is left out. Pure (no DOM):

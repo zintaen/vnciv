@@ -82,6 +82,18 @@ assert.equal(await (await A.get(ROOT, { mode: "navigate" })).res.text(), SHELL_H
 // a page this worker does not own (e.g. /dev/x.html): not touched
 assert.equal((await A.get(`${ROOT}dev/x.html`, { mode: "navigate" })).responded, false);
 
+// /travel: the network's page, never this build's; offline.html offline
+{
+  const T = makeWorker("ttt0000", { net: { [ROOT]: "<html>", [`${ROOT}offline.html`]: "offline", [`${ROOT}travel`]: "travel v2" } });
+  await T.run("install");
+  assert.equal(await (await T.get(`${ROOT}travel?x=1`, { mode: "navigate" })).res.text(), "travel v2");
+  T.net[`${ROOT}travel`] = new Error("offline");
+  assert.equal(await (await T.get(`${ROOT}travel`, { mode: "navigate" })).res.text(), "offline");
+  let said = null;
+  await T.run("message", { data: "build", ports: [{ postMessage: (b) => { said = b; } }] });
+  assert.equal(said, "ttt0000", "tells its build (app/fresh.js)");
+}
+
 // range requests (PMTiles), other origins, non-GET and sw.js itself: not touched
 assert.equal((await A.get(`${ROOT}tiles/c.pmtiles`, { headers: { range: "bytes=0-16383" } })).responded, false);
 assert.equal((await A.get("https://tiles.atlasvn.online/vn.pmtiles")).responded, false);

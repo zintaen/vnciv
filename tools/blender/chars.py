@@ -25,6 +25,7 @@ foot would be out of reach, so a character moved at `speed` × timeScale with `t
 foot fixed on the ground. Seated clips put the feet on the floorboard / pegs / car floor and the hands on the grips /
 steering wheel of the vehicles below, which are built around the same numbers (BIKE, CAR). chars.test.mjs checks both.
 """
+import copy
 import gzip
 import json
 import os
@@ -139,12 +140,19 @@ SWAP = ("m1", "f1")
 _fits = {}
 
 
-def body(bid):
-    if bid not in _fits:
+# a slight woman's shoulders and arms, for a close-cut dress: the head, the hands and the height stay those of her body
+SLIGHT = {"torso/torso-scale-horiz-decr": 0.3, "torso/torso-vshape-decr": 0.4, "measure/measure-waist-circ-decr": 0.3,
+          **{f"armslegs/{s}-{t}-decr": k for s in "lr" for t, k in (("upperarm-fat", 0.6), ("upperarm-muscle", 0.7), ("upperarm-shoulder-muscle", 1.0),
+             ("upperarm-scale-horiz", 0.5), ("upperarm-scale-depth", 0.4), ("lowerarm-fat", 0.4), ("lowerarm-muscle", 0.5))}}
+
+
+def body(bid, figure=None):
+    key = bid if figure is None else (bid, tuple(figure.items()))
+    if key not in _fits:
         cfg = BODIES[bid]
         macro = {k: v for k, v in cfg.items() if k != "extra"}
-        _fits[bid] = HU.fit(dict(HU.REF, **macro), extra=cfg.get("extra"))
-    return _fits[bid]
+        _fits[key] = HU.fit(dict(HU.REF, **macro), extra={**(cfg.get("extra") or {}), **(figure or {})})
+    return _fits[key]
 
 
 def _toe():
@@ -1939,47 +1947,92 @@ def aodai(D):
                     top_p.C[vi] *= (1.0 - 0.085 * dart_k)
                     dn2 = float(((top_p.V[vi] - Vb[si]) * Nb[si]).sum())
                     top_p.V[vi] -= Nb[si] * min(0.0014 * dart_k, max(0.0, dn2 - 0.0052))
+        # (the sleeves lie close from the shoulder down)
+        arm = HU.smooth01((D.arm[top_p.src] - 0.2) / 0.3)
+        N = Nb[top_p.src]
+        d = ((top_p.V - Vb[top_p.src]) * N).sum(1)
+        top_p.V = top_p.V - N * (np.maximum(d - 0.0055, 0) * arm)[:, None]
     collar(D, h=0.038, off=0.008, fab="silk", style="mandarin")
     cb = _snap_on_trunk(D, [(0.0, D.y["neck"] - 0.006, D.neck_z + 0.14)], offset=0.0036, piece_names=("collar", "top"), clamp_z_front=True)[0]
     Vc, Fc = P(sphere(0.0042, 6, 4), M(*cb, 0, 0, 0, 1.0, 1.0, 0.55))
     D.add_mesh("button", Vc, Fc, "#f3efe4", "spine", mat=0)
-    y0 = y_flap + 0.014
-    top_waist = top_p.V[np.abs(top_p.V[:, 1] - y0) < 0.032]
-    for nm, bk, bone in (("panel_f", False, "flap_F"), ("panel_b", True, "flap_B")):
-        V, F = drape(D, y0, 0.30, -0.76, 0.76, 0.024 if bk else 0.032, back=bk, rows=17, cols=16,
-                     widen=0.048 if bk else 0.056, below=D.arm, drape_relax=0.985)
-        # Snap top five panel rows with C1 Hermite transition over bodice waist so zero rear shelf occurs
-        if len(top_waist):
-            ctr_w = top_waist[:, [0, 2]].mean(0)
-            for row_i in range(5):
-                sl_r = V[row_i * 16:(row_i + 1) * 16]
-                u_w0 = (4 - row_i) / 4.0
-                tw = u_w0 * u_w0 * (3.0 - 2.0 * u_w0)
-                for ci in range(16):
-                    p = sl_r[ci]
-                    ang_p = np.arctan2(p[0] - ctr_w[0], p[2] - ctr_w[1])
-                    ang_t = np.arctan2(top_waist[:, 0] - ctr_w[0], top_waist[:, 2] - ctr_w[1])
-                    hit = top_waist[np.abs((ang_t - ang_p + pi) % (2 * pi) - pi) < 0.28]
-                    if len(hit):
-                        r_bod = float(np.hypot(hit[:, 0] - ctr_w[0], hit[:, 2] - ctr_w[1]).max()) + 0.0045
-                        r_p = float(np.hypot(p[0] - ctr_w[0], p[2] - ctr_w[1]))
-                        if r_p > 1e-4:
-                            r_tgt = r_p * (1.0 - tw) + r_bod * tw
-                            sc = r_tgt / r_p
-                            sl_r[ci, 0] = ctr_w[0] + (p[0] - ctr_w[0]) * sc
-                            sl_r[ci, 2] = ctr_w[1] + (p[2] - ctr_w[1]) * sc
-        # Blend flap_F smoothly over thigh and transition to flap_F2 lower near the knee so seated knees never poke through
-        Wp = np.zeros((len(V), HU.NB))
-        u_w = np.clip((REST[bone].y + 0.028 - V[:, 1]) / 0.088, 0.0, 1.0)
-        w_hips = 1.0 - (3.0 * u_w * u_w - 2.0 * u_w * u_w * u_w)
-        u_l = np.clip((REST[bone + "2"].y + 0.12 - V[:, 1]) / 0.24, 0.0, 1.0)
-        t = 3.0 * u_l * u_l - 2.0 * u_l * u_l * u_l
-        Wp[:, HU.BI["hips"]] = w_hips
-        Wp[:, HU.BI[bone]] = (1.0 - w_hips) * (1.0 - t)
-        Wp[:, HU.BI[bone + "2"]] = (1.0 - w_hips) * t
-        pin = np.where(V[:, 1] > y0 - 0.04, 1.0, 0.1)
-        V2, F2, W2, C2, FU2 = drape_cloth(D, V, F, W, Wp, tint=1, fab="silk", solidify=0.0042, pin_mask=pin, cloth_sim=False, fold_amp=0.0002, apply_folds=False)
-        D.add_mesh(nm, V2, F2, W, W2, colors=C2, tint=1, ratio=1.0, fab="silk", FU=FU2)
+    for nm, col, args in aodai_panels(D, ("top",)):
+        D.add_mesh(nm, *args[:2], col, args[2], colors=args[3], tint=1, ratio=1.0, fab="silk", FU=args[4])
+
+
+def sleek(D, p):
+    """A bodice of good cloth: it spans what is small on the body under it and marks nothing of it. Taubin smoothing of the
+    trunk (small shapes go, the figure keeps its size), fading out to the neck, the armholes and the hem."""
+    V = np.array(p.V, float)
+    E = np.array(sorted({(min(a, b), max(a, b)) for f in p.F for a, b in zip(f, tuple(f[1:]) + (f[0],))}))
+    n = np.bincount(E.ravel(), minlength=len(V))[:, None].clip(1)
+    y, st = V[:, 1], lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+    k = st((D.y["shoulder"] - 0.015 - y) / 0.06) * st((y - y.min()) / 0.02) * st((0.45 - D.arm[p.src]) / 0.35)
+    for i in range(600):
+        S = np.zeros_like(V)
+        np.add.at(S, E[:, 0], V[E[:, 1]])
+        np.add.at(S, E[:, 1], V[E[:, 0]])
+        V += (-0.5155 if i % 2 else 0.5) * k[:, None] * (S / n - V)
+    V = HU.clothed_chest(V, F=p.F, src=p.src)
+    for q in D.pieces:  # (what lies on the bodice goes with it: a sash and the braid on it by the same way, or one sinks into the other)
+        if q.src is None and len(q.V) and q.name.split("_")[0] in ("sash", "necklace", "button", "binding", "piping", "placket", "badge"):
+            Q = np.array(q.V, float)
+            for a in np.array_split(np.arange(len(Q)), len(Q) // 400 + 1):
+                d2 = ((Q[a, None] - p.V[None]) ** 2).sum(2)
+                w = np.exp(-(d2 - d2.min(1, keepdims=True)) / 0.01 ** 2) * (d2.min(1, keepdims=True) < 0.04 ** 2)
+                Q[a] += w @ (V - p.V) / np.maximum(w.sum(1, keepdims=True), 1e-9)
+            q.V = Q
+    p.V, p.sleek = V, True  # (sleek: integrate_npc_batch.py bakes no shade of the body under it into it)
+    p.C = p.C + k[:, None] * (np.median(p.C[k > 0.9], axis=0) - p.C)  # (its shade was that of the shapes now gone)
+
+
+def aodai_panels(D, over):
+    """The dress's front and back panels: cut on from the bodice (they rise out of it over its hem, no step), smooth over belly and hips,
+    then plumb from the widest point (humans.fall), slit at the sides, a few soft long folds toward the hem. `over`: the
+    pieces they lie on beside the body. dress() calls this again once the trousers have their final shape."""
+    y0, y1, rows, cols, half = REST["flap_F"].y + 0.026, 0.30, 17, 16, 1.36  # (from side seam to side seam)
+    P_ = [D.V[D.B.body][D.arm[D.B.body] < 0.35]]
+    for p in D.pieces:
+        if p.name in over and len(p.V):
+            P_.append(np.asarray(p.V)[D.arm[p.src] < 0.35] if p.src is not None else np.asarray(p.V))
+    P_, z0, ys = np.vstack(P_), float(REST["thigh_L"].z), np.r_[y0, y0 - 0.008, np.linspace(y0 - 0.03, y1, rows - 2)]
+    out = []
+    for nm, bk in (("panel_f", False), ("panel_b", True)):
+        u = np.linspace(-1, 1, cols)
+        th = u * half + (pi if bk else 0.0)
+        R = HU.fall(P_, ys, th, z0, np.interp(y0 - ys, [0, 0.008, 0.03, 0.10], [-0.004, 0.0035, 0.0035, 0.0035]), relax=0.05 if bk else 0.24)  # (in front it comes to rest on the thighs)
+        low = np.clip((0.72 - ys) / 0.42, 0, 1)[:, None]
+        low = low * low * (3 - 2 * low)
+        R = R + 0.011 * low * (0.5 + 0.5 * np.sin(2 * pi * 1.7 * u + (0.6 if bk else 2.1) + 0.5 * low))  # (folds: never a ridge down the middle)
+        t = th[None] * 1.0
+        V = np.stack([np.sin(t) * R * (1 + 0.09 * low), np.repeat(ys[:, None], cols, 1), z0 + np.cos(t) * R], -1).reshape(-1, 3)
+        F = [(k * cols + i, k * cols + i + 1, (k + 1) * cols + i + 1, (k + 1) * cols + i) for k in range(rows - 1) for i in range(cols - 1)]
+        F = [tuple(reversed(f)) for f in F]
+        out.append((nm, W, drape_cloth(D, V, F, W, skirt_w(D, V, y0, mode=nm), tint=1, fab="silk", solidify=0.0022, pin_mask=np.ones(len(V)), cloth_sim=False, fold_amp=0.0002, apply_folds=False)))
+    return out
+
+
+def wide_legs(D, p):
+    """The trousers under an áo dài: from the thigh down straight wide tubes that fall in one line to the heel, higher over
+    the instep, swinging with the shin (not the foot). Their round is laid out by the leg's own points (no crease is kept)."""
+    V, W, B = np.array(p.V, float), np.array(p.W, float), D.V[p.src]
+    yk, y0, st = D.y["knee"], float(B[:, 1].min()), HU.smooth01
+    twin = np.ones(len(V), bool)
+    twin[np.unique(p.src, return_index=True)[1]] = False  # (the hem's turned-in edge)
+    for s, side in ((1, "L"), (-1, "R")):
+        i = np.nonzero((B[:, 0] * s > 0) & (B[:, 1] < 0.68))[0]
+        J = np.array([REST[b + side] for b in ("foot_", "shin_", "thigh_")])
+        at = lambda y, c: np.interp(y, J[:, 1], J[:, c])  # noqa: E731
+        q, t = B[i], np.clip((yk - B[i, 1]) / (yk - y0), 0, 1)
+        y, a = np.where(t > 0, yk - t * (yk - 0.030), q[:, 1]), np.arctan2(q[:, 0] - at(q[:, 1], 0), q[:, 2] - at(q[:, 1], 2))
+        R = np.interp(y, [0.03, 0.55], [0.080, 0.077]) + 0.003 * st((0.55 - y) / 0.4) * np.sin(5 * a + s) - 0.002 * twin[i]
+        T = np.stack([s * np.maximum(s * (at(y, 0) + np.sin(a) * R), 0.004), y + 0.24 * np.cos(a) * R * st((0.16 - y) / 0.13), at(y, 2) + np.cos(a) * R], 1)
+        k = st((0.68 - q[:, 1]) / 0.18)[:, None]
+        V[i] = V[i] * (1 - k) + T * k
+        b, m, t = [HU.BI[n + side] for n in ("thigh_", "shin_", "foot_")], y < 0.55, st((0.55 - y) / 0.22)
+        for n, w in zip(b, W[np.ix_(i, b)].sum(1) * np.stack([1 - t, t, 0 * t])):
+            W[i[m], n] = w[m]
+    p.V, p.W = V, W
 
 
 def ao_ba_ba(D, tint=1, col=W, fab="cotton"):
@@ -2159,24 +2212,11 @@ def skirt_w(D, V, top_y, mode=None):
     if mode in ("panel_f", "panel_b", "apron"):
         bone = "flap_B" if mode == "panel_b" else "flap_F"
         hi_p1, hi_p2 = HU.BI[bone], HU.BI[bone + "2"]
-        if mode == "panel_b":
-            y_top_w = min(top_y + 0.01, REST[bone].y + 0.015)
-            ramp_h = 0.28
-        elif mode == "apron":
-            y_top_w = min(top_y + 0.008, REST[bone].y + 0.022)
-            ramp_h = 0.105
-        elif top_y < REST[bone].y - 0.005:
-            y_top_w = min(top_y + 0.006, REST[bone].y + 0.004)
-            ramp_h = 0.105
-        else:
-            y_top_w = min(top_y + 0.006, REST[bone].y + 0.004)
-            ramp_h = 0.095
+        # the cloth takes the thigh's turn as gradually as the leg under it does (humans.py: none 6 cm above the hip joint,
+        # all of it 30 cm below): taking it all at the hip threw the panel out in front of the body at every step
         u_sp = _sstep((y - 0.86) / 0.28)
-        tp1 = np.clip((y_top_w - y) / ramp_h, 0.0, 1.0)
-        u_p1 = 0.30 * tp1 + 0.70 * _sstep(tp1)
-        y_f2_hi = (REST[bone + "2"].y + 0.110) if mode == "panel_b" else (REST[bone + "2"].y + 0.015)
-        tp2 = np.clip((y_f2_hi - y) / (0.305 if mode == "panel_b" else 0.220), 0.0, 1.0)
-        u_p2 = 0.45 * tp2 + 0.55 * _sstep(tp2)
+        u_p1 = np.clip((y_hip + 0.062 - y) / 0.36, 0.0, 1.0)
+        u_p2 = np.clip((y_knee + 0.06 - y) / 0.12, 0.0, 1.0)
         base_w = 1.0 - u_p1
         Wt[:, hi_sp] = base_w * u_sp
         Wt[:, hi_h] = base_w * (1.0 - u_sp)
@@ -2203,7 +2243,7 @@ def skirt_w(D, V, top_y, mode=None):
         return Wt
 
     u_sp = _sstep((y - 0.86) / 0.28)
-    u_h = _sstep((top_y - 0.02 - y) / 0.18)
+    u_h = np.clip((y_hip + 0.062 - y) / 0.36, 0.0, 1.0)  # (as the panels: with the leg under it)
     u_k = np.clip((y_knee + 0.09 - y) / 0.20, 0.0, 1.0)
     t_hem = np.clip((top_y - y) / max(float(top_y - y.min()), 0.15), 0.0, 1.0)
     span = 0.125 + 0.085 * t_hem
@@ -2218,6 +2258,12 @@ def skirt_w(D, V, top_y, mode=None):
     return Wt
 
 
+def tube_front(V):
+    """How far each point of a full skirt goes with its front (1) or its back (0), by its place round the legs alone."""
+    phi = np.abs(np.arctan2(V[:, 0], V[:, 2] - REST["thigh_L"].z))
+    return 1.0 - HU.smooth01((phi - 0.5) / (pi - 1.0))
+
+
 def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th=(-pi, pi), back=False, name="skirt", fab="cotton", rows=12, cols=28, ratio=None):
     """A tube (or wrapped panel / apron) hanging from y0 to y1 round the hips; flare (m) grows to the hem;
     pleats: that many folds round it; bands: [(y_lo, y_hi, colour)] woven / embroidered stripes (fixed colours)."""
@@ -2228,15 +2274,18 @@ def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th
     rows = len(ys)
 
     def _build_skirt_sheet(a0, a1, s_off, s_back, s_cols, s_mode, back_side_flare=False):
-        V, F = drape(D, y0, y1, a0, a1, s_off, back=s_back, cols=s_cols, below=D.arm, ys=ys)
+        # (it lies on what is worn under it and falls plumb from the widest point; the flare starts below the hips)
         is_full = a1 - a0 > 6
         th_grid = np.linspace(a0, a1, s_cols) + (pi if s_back else 0.0)
+        P_ = [D.V[D.B.body][D.arm[D.B.body] < 0.35]] + [np.asarray(p.V) if p.src is None else np.asarray(p.V)[D.arm[p.src] < 0.35] for p in D.pieces if p.name in ("skirt", "trousers") and len(p.V)]
+        z0 = float(REST["thigh_L"].z)
+        rr = HU.fall(np.vstack(P_), ys, th_grid, z0, s_off)
+        n = np.stack([np.sin(th_grid), np.cos(th_grid)], 1)
+        V = np.stack([np.sin(th_grid) * rr, np.repeat(np.asarray(ys)[:, None], s_cols, 1), z0 + np.cos(th_grid) * rr], -1).reshape(-1, 3)
+        F = [(k * s_cols + i, (k + 1) * s_cols + i, (k + 1) * s_cols + i + 1, k * s_cols + i + 1) for k in range(rows - 1) for i in range(s_cols - 1)]
         for k in range(rows):
             R = V[k * s_cols:(k + 1) * s_cols]
-            c = np.array([0.0, R[:, 2].mean()])
-            d = R[:, [0, 2]] - c
-            n = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
-            a = flare * (y0 - ys[k]) / max(y0 - y1, 1e-4) + (0.006 * (1 + np.cos(pleats * th_grid)) if pleats else 0)
+            a = flare * float(np.clip((y0 - 0.10 - ys[k]) / max(y0 - 0.10 - y1, 1e-4), 0, 1)) + (0.006 * (1 + np.cos(pleats * th_grid)) if pleats else 0)
             if s_mode in ("panel_f", "panel_b"):  # hang straight at the sides down to the fingertips: the hands rest there
                 low = np.clip((D.y["hip"] - 0.16 - ys[k]) / 0.25, 0.0, 1.0)
                 a = a * (1.0 - (1.0 - low) * np.sin(th_grid) ** 2)
@@ -2251,10 +2300,7 @@ def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th
             C[(V[:, 1] >= lo) & (V[:, 1] <= hi)] = HU.hexc(bc)
         Wt = skirt_w(D, V, y0, mode=s_mode)
         if s_mode in ("panel_f", "panel_b"):  # the sides follow half the front, half the back panel: the skirt moves as one tube
-            phi = np.tile(np.abs(np.linspace(a0, a1, s_cols)), rows)
-            phi = pi - phi if s_back else phi
-            t = np.clip((phi - 0.5) / (pi - 1.0), 0.0, 1.0)
-            fr = (1.0 - t * t * (3.0 - 2.0 * t))[:, None]
+            fr = tube_front(V)[:, None]
             Wt = fr * skirt_w(D, V, y0, mode="panel_f") + (1.0 - fr) * skirt_w(D, V, y0, mode="panel_b")
         pin = np.where(V[:, 1] > y0 - 0.04, 1.0, 0.05)
         return drape_cloth(D, V, F, col, Wt, tint=tint, colors=C, fab=fab, solidify=0.0038, pin_mask=pin, cloth_sim=not bands)
@@ -2262,8 +2308,8 @@ def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th
     if th[1] - th[0] > 6 and name == "skirt" and y1 < D.y["knee"] + 0.06:
         cols_f = max(16, cols // 2 + 2)
         cols_b = max(16, cols // 2 + 2)
-        V_f, F_f, W_f, C_f, FU_f = _build_skirt_sheet(-1.72, 1.72, off + 0.0095, False, cols_f, "panel_f")
-        V_b, F_b, W_b, C_b, FU_b = _build_skirt_sheet(-1.46, 1.46, off, True, cols_b, "panel_b", back_side_flare=False)
+        V_f, F_f, W_f, C_f, FU_f = _build_skirt_sheet(-1.72, 1.72, min(off, 0.012) + 0.005, False, cols_f, "panel_f")
+        V_b, F_b, W_b, C_b, FU_b = _build_skirt_sheet(-1.64, 1.64, min(off, 0.012), True, cols_b, "panel_b", back_side_flare=False)
         n_f = len(V_f)
         V2 = np.vstack([V_f, V_b])
         F2 = [list(f) for f in F_f] + [[int(vi) + n_f for vi in f] for f in F_b]
@@ -2271,7 +2317,7 @@ def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th
         C2 = np.vstack([C_f, C_b])
         FU2 = (list(FU_f) + list(FU_b)) if (FU_f is not None and FU_b is not None) else (FU_f or FU_b)
     else:
-        V2, F2, W2, C2, FU2 = _build_skirt_sheet(th[0], th[1], off, back, cols, "apron" if name == "apron" else None)
+        V2, F2, W2, C2, FU2 = _build_skirt_sheet(th[0], th[1], min(off, 0.012), back, cols, "apron" if name == "apron" else None)
     D.add_mesh(name, V2, F2, col, W2, tint=tint, colors=C2, ratio=(ratio if ratio is not None else (1.0 if (bands or name in ("apron", "skirt")) else 0.85)), fab=fab, FU=FU2)  # (stripes: not decimated, they would smear)
 
 
@@ -2919,6 +2965,7 @@ def _face_mask(D, col="#e9e6e0", fab="cotton", earloops=True):
       life=dict(where=["city", "town", "highway", "market"], hours=[7, 17], weather="dry", group=[1, 2], share=0.12), face="face_f1",
       sector="transport", label_vi="Phụ nữ mặc áo chống nắng")
 def c_sunjacket_f(D):
+    D.loose = True
     shirt(D, "long", hem=D.y["hip"] - 0.06, neck=-0.004, front_drop=0.002, off=0.016, smooth=6)
     collar(D, col=W, tint=1, h=0.042, off=0.010, fab="cotton", style="mandarin")
     pts_hd = _snap_on_trunk(D, [(-0.058, D.y["neck"] - 0.032, D.neck_z - 0.068),
@@ -2926,8 +2973,8 @@ def c_sunjacket_f(D):
                                 (0.058, D.y["neck"] - 0.032, D.neck_z - 0.068)], offset=0.014, piece_names=("top",))
     Vh, Fh = P(sweep(pts_hd.tolist(), 0.016, 7), M())
     D.add_mesh("hood_back", Vh, Fh, W, D.nearest_w(Vh), tint=1, fab="cotton", ratio=1.0)
-    trousers(D, loose=True, straight_leg=False)
-    skirt(D, D.y["waist"] - 0.01, ANKLE + 0.09, tint=2, off=0.022, flare=0.048)
+    trousers(D, straight_leg=False)
+    skirt(D, D.y["waist"] - 0.01, ANKLE + 0.09, tint=2, off=0.022, flare=0.016)
     _face_mask(D, col="#e9e6e0", fab="cotton", earloops=True)
     sandals(D)
 
@@ -3003,7 +3050,7 @@ def c_hmong_f(D):
     h = y0 - y1
     skirt(D, y0, y1, INDIGO, off=0.026, flare=0.105, pleats=24, rows=22,
           bands=((y1 - 0.01, y1 + 0.08 * h, "#c8263a"), (y1 + 0.1 * h, y1 + 0.2 * h, "#e2b623"), (y1 + 0.22 * h, y1 + 0.38 * h, "#d0558f"), (y1 + 0.4 * h, y1 + 0.46 * h, "#2f8a4a")))
-    skirt(D, y0 + 0.01, y1 + 0.04, NAVY_BLACK, off=0.064, flare=0.135, th=(-0.6, 0.6), cols=18, rows=18, name="apron", bands=((y1, y1 + 0.06, "#d0558f"),))
+    skirt(D, y0 + 0.01, y1 + 0.04, NAVY_BLACK, off=0.010, flare=0.0, th=(-0.6, 0.6), cols=18, rows=18, name="apron", bands=((y1, y1 + 0.06, "#d0558f"),))
     D.garment("belt", D.bottom(D.y["waist"] + 0.03, D.y["waist"] - 0.05), "#c8263a", off=0.03, cover=False, ratio=0.4, smooth=8)
     _woven_sash_relief(D, D.y["waist"] - 0.01, ("#e2b623", "#d0558f"), piece_names=("belt", "apron", "skirt"), tie_side=-1)
     headwrap(D, "#d0558f", off=0.0155, nape=-0.02, front=-0.016, sides=0.004, fab="brocade", band_col="#c8263a")
@@ -3030,7 +3077,7 @@ def c_thai_f(D):
         D.add_mesh("button", V, F, SILVER, "spine", mat=0)
     _embossed_silver_neckring(D, tiers=1, pendant=False)
     trousers(D, tint=0, col="#121216", cuff=ANKLE + 0.1)
-    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.07, "#121216", off=0.026, flare=0.085)
+    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.07, "#121216", off=0.026, flare=0.025)
     _woven_sash_relief(D, D.y["waist"] - 0.01, ("#2f8a4a", "#e2b623"), piece_names=("skirt", "top"), tie_side=1)
     headwrap(D, INDIGO, off=0.0155, nape=-0.015, front=-0.016, sides=0.004, fab="linen", band_col="#2f8a4a")
     zb = D.V[D.inbody & (D.headw > 0.5), 2].min()
@@ -3065,7 +3112,7 @@ def c_dao_f(D):
     trousers(D, tint=0, col="#141418")
     for k, c in enumerate(("#c8263a", "#e2b623", "#f0ede4", "#c8263a")):
         band(D, c, ANKLE + 0.06 + 0.03 * k, ANKLE + 0.085 + 0.03 * k)
-    skirt(D, D.y["waist"] - 0.02, D.y["knee"] - 0.14, NAVY_BLACK, off=0.024, flare=0.05)
+    skirt(D, D.y["waist"] - 0.02, D.y["knee"] - 0.14, NAVY_BLACK, off=0.024, flare=0.025)
     D.garment("belt", D.bottom(D.y["waist"] + 0.02, D.y["waist"] - 0.04), "#c8263a", off=0.03, cover=False, ratio=0.4, smooth=8)
     _woven_sash_relief(D, D.y["waist"] - 0.01, ("#e2b623", "#f0ede4"), piece_names=("belt", "skirt"), tie_side=1)
     headwrap(D, "#d02a2a", off=0.016, nape=-0.02, front=-0.016, sides=0.004, fab="cotton")
@@ -3094,7 +3141,7 @@ def c_ede_f(D):
     _embossed_silver_neckring(D, tiers=1, pendant=True)
     trousers(D, tint=0, col=NAVY_BLACK, cuff=ANKLE + 0.06)
     y1 = ANKLE + 0.03
-    skirt(D, D.y["waist"] - 0.01, y1, NAVY_BLACK, off=0.026, flare=0.085,
+    skirt(D, D.y["waist"] - 0.01, y1, NAVY_BLACK, off=0.026, flare=0.025,
           bands=((y1 - 0.01, y1 + 0.02, "#c8263a"), (y1 + 0.025, y1 + 0.04, "#f0ede4"), (y1 + 0.045, y1 + 0.06, "#e2b623"), (y1 + 0.3, y1 + 0.32, "#c8263a")))
     _woven_sash_relief(D, D.y["waist"] - 0.015, ("#c8263a", "#f0ede4", "#e2b623"), piece_names=("skirt", "top"), tie_side=-1)
     sandals(D)
@@ -3133,7 +3180,7 @@ def c_monk(D):
     shirt(D, "long", tint=1, col=W, hem=hem, neck=0.005, front_drop=0.03, off=0.034,
           hem_flare=(D.y["shoulder"] - 0.10, hem, 0.030), smooth=14, fab="linen", ratio=0.90)
     collar(D, col=W, tint=1, h=0.032, off=0.010, fab="linen", style="mandarin")
-    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.05, W, tint=1, off=0.022, flare=0.075, rows=18, fab="linen")
+    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.05, W, tint=1, off=0.022, flare=0.030, rows=18, fab="linen")
     trousers(D, tint=2, loose=False, off=0.0055, fab="linen", straight_leg=False)
     sandals(D, "#4a3828")
 
@@ -3161,7 +3208,7 @@ def c_monk_khmer(D):
                 if len(nbs) >= 2:
                     Vn[vi] = 0.5 * sp_k.V[vi] + 0.5 * sp_k.V[nbs].mean(0)
             sp_k.V[sb_k] = Vn[sb_k]
-    skirt(D, D.y["waist"] - 0.01, ANKLE + 0.04, W, tint=2, off=0.024, flare=0.04, fab="raw_silk")
+    skirt(D, D.y["waist"] - 0.01, ANKLE + 0.04, W, tint=2, off=0.024, flare=0.025, fab="raw_silk")
     trousers(D, tint=2, loose=True, fab="cotton", straight_leg=False)
     sandals(D, "#4a3828")
 
@@ -3172,7 +3219,7 @@ def c_monk_khmer(D):
       sector="agri_culture_life", label_vi="Phụ nữ Tày")
 def c_tay_f(D):
     shirt(D, "long", tint=1, col=W, hem=D.y["hip"] - 0.02, neck=0.015, front_drop=0.03, off=0.018, smooth=8, fab="linen")
-    skirt(D, D.y["waist"] - 0.01, D.y["knee"] - 0.14, W, tint=1, off=0.020, flare=0.040, fab="linen")  # (the tunic's tails, to mid-calf: they fall over the knees when sitting)
+    skirt(D, D.y["waist"] - 0.01, D.y["knee"] - 0.14, W, tint=1, off=0.020, flare=0.020, fab="linen")  # (the tunic's tails, to mid-calf: they fall over the knees when sitting)
     D.garment("sash", D.bottom(D.y["waist"] + 0.03, D.y["waist"] - 0.04), "#2b426b", tint=2, off=0.026, cover=False, ratio=0.4, smooth=8, fab="brocade")
     silver_ring(D)
     trousers(D, tint=2, loose=True, fab="cotton")
@@ -3209,15 +3256,17 @@ def c_cham_f(D):
     s_nrms = np.array([Nt_all[int(np.argmin(((Vt_all - pt) ** 2).sum(1)))] for pt in s_loop], dtype=float)
     s_nrms /= np.maximum(np.linalg.norm(s_nrms, axis=1, keepdims=True), 1e-6)
     s_nrms = 0.25 * np.roll(s_nrms, 1, 0) + 0.50 * s_nrms + 0.25 * np.roll(s_nrms, -1, 0)
-    Vs_sh, Fs_sh = GM._build_flat_closed_strap(s_loop, s_nrms, half_w=0.030, z_bot=-0.0004, z_top=0.0024)
-    D.add_mesh("sash", Vs_sh, Fs_sh, W, D.nearest_w(Vs_sh), tint=2, fab="cotton", ratio=1.0)
-    Vs_tr, Fs_tr = GM._build_flat_closed_strap(s_loop, s_nrms, half_w=0.0072, z_bot=0.0020, z_top=0.0034)
-    D.add_mesh("sash_trim", Vs_tr, Fs_tr, "#e2b623", D.nearest_w(Vs_tr), fab="brocade", ratio=1.0)
+    # red | gold | red side by side, never one over the other: near and far the stripes stay whole
+    side = np.cross(np.roll(s_loop, -1, 0) - np.roll(s_loop, 1, 0), s_nrms)
+    side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-6)
+    for nm, at, half, col, tint in (("sash", -0.0186, 0.0114, W, 2), ("sash_trim", 0.0, 0.0072, "#e2b623", 0), ("sash", 0.0186, 0.0114, W, 2)):
+        Vs, Fs = GM._build_flat_closed_strap(s_loop + side * at, s_nrms, half_w=half, z_bot=-0.0004, z_top=0.0046)
+        D.add_mesh(nm, Vs, Fs, col, D.nearest_w(Vs), tint=tint, fab="cotton", ratio=1.0)
     # Start inner trousers & black ankle skirt cleanly inside lower tunic hem with matched weights (zero animated idle slit)
     trousers(D, tint=0, col="#1b1c26", waist=hem_tunic - 0.030, cuff=ANKLE + 0.06, off=0.007, fab="cotton")
     y0_sk = hem_tunic + 0.025
     y1 = ANKLE + 0.03
-    skirt(D, y0_sk, y1, "#1b1c26", off=0.015, flare=0.032, rows=22, fab="brocade",
+    skirt(D, y0_sk, y1, "#1b1c26", off=0.015, flare=0.016, rows=22, fab="brocade",
           bands=((y1, y1 + 0.04, "#c8263a"), (y1 + 0.045, y1 + 0.08, "#e2b623")))
     sk_p = next((p for p in reversed(D.pieces) if p.name == "skirt"), None)
     top_ch = next((p for p in reversed(D.pieces) if p.name == "top"), None)
@@ -3400,9 +3449,6 @@ def c_doctor(D):
     bp_pt = _snap_on_trunk(D, [(0.086, by, D.neck_z + 0.16)], offset=0.0046, clamp_z_front=True)[0]
     V_b, F_b = P(GM.bevel(box(0.048, 0.025, 0.0065), 0.0018, 1), M(*bp_pt, -0.06, 0.18))
     D.add_mesh("badge_115", V_b, F_b, "#ffffff", "spine", mat=0, ratio=1.0)
-    for w_x, h_y in ((0.022, 0.007), (0.007, 0.020)):
-        V_c, F_c = P(box(w_x, h_y, 0.004), M(*(bp_pt + [0.0, 0.0, 0.003]), -0.06, 0.18))
-        D.add_mesh("badge_115_cross", V_c, F_c, "#d62828", "spine", mat=0, ratio=1.0)
     GM.hand_clipboard(D)
     GM.trousers_tailored(D, "straight", tint=2, fab="cotton", off=0.0095, ratio=0.40)
     GM.footwear(D, "dress", "#22242a")
@@ -4284,14 +4330,43 @@ def _stabilize_garment_rigging(D):
             _push_outside(sk_ps, tr_ps, 0.0110, y_lo_bound=0.08)
         if skin_ps:
             _push_outside(sk_ps, skin_ps, 0.0145, y_lo_bound=0.08)
-    if pf_ps:
-        y_pf_seam = float(REST["flap_F"].y) - 0.008
-        if top_ps:
-            _push_outside(pf_ps, top_ps, 0.0038, y_lo_bound=y_pf_seam - 0.01)
-        if tr_ps:
-            _push_outside(pf_ps, tr_ps, 0.0115, y_lo_bound=0.30, y_hi_cap=y_pf_seam)
-        if skin_ps:
-            _push_outside(pf_ps, skin_ps, 0.0145, y_lo_bound=0.30, y_hi_cap=y_pf_seam)
+    for p in D.pieces:
+        if (pf_ps or sk_ps) and p.name == "top" and p.src is not None and D.female:
+            sleek(D, p)
+    if sk_ps and min(float(p.V[:, 1].min()) for p in sk_ps) < D.y["knee"] - 0.1:  # (nobody sees the legs inside a long skirt: slim there, a bent knee or calf does not come out through the cloth)
+        lo = min(float(p.V[:, 1].min()) for p in sk_ps)
+        for p in tr_ps:
+            V = np.array(p.V, float)
+            J = np.array([REST[b] for b in ("foot_L", "shin_L", "thigh_L")])
+            k = 0.45 * HU.smooth01((V[:, 1] - lo - 0.02) / 0.06) * HU.smooth01((D.y["hip"] - 0.14 - V[:, 1]) / 0.16)
+            for a, m in ((0, np.sign(V[:, 0])), (2, 1)):
+                V[:, a] += (np.interp(V[:, 1], J[:, 1], J[:, a]) * m - V[:, a]) * k
+            p.V = V
+    if pf_ps:  # (now that everything under them has its final shape)
+        for p in tr_ps:
+            wide_legs(D, p)
+        for p in top_ps:  # (sloping shoulders and close sleeves, not a jacket's)
+            V, a = np.array(p.V, float), (HU.smooth01((D.arm[p.src] - 0.25) / 0.4) * HU.smooth01((p.V[:, 1] - D.y["wrist"] - 0.04) / 0.08))[:, None]
+            for s, side in ((1, "L"), (-1, "R")):
+                i = V[:, 0] * s > 0
+                J = [np.array(REST[b + side]) for b in ("upperarm_", "forearm_", "hand_")]
+                near = []
+                for u, v in zip(J, J[1:]):
+                    t = np.clip((V[i] - u) @ (v - u) / ((v - u) @ (v - u)), 0, 1)
+                    near.append(u + t[:, None] * (v - u))
+                q = np.where((np.linalg.norm(V[i] - near[0], axis=1) < np.linalg.norm(V[i] - near[1], axis=1))[:, None], *near)
+                V[i] += (q - V[i]) * a[i] * 0.15
+            x, y = np.abs(V[:, 0]), V[:, 1]
+            V[:, 1] -= 0.020 * HU.smooth01((x - 0.085) / 0.075) * HU.smooth01((y - D.y["shoulder"] + 0.13) / 0.10)
+            p.V = V
+        for p, (_, _, a) in zip(pf_ps, aodai_panels(D, ("top", "trousers"))):
+            assert len(p.V) == len(a[0]), "the panels' mesh changed"
+            p.V = a[0]
+        for p in tr_ps:  # (under the panels the trousers give way: a bent knee does not show through)
+            V = np.array(p.V, float)
+            J = np.array([REST[b] for b in ("foot_L", "shin_L", "thigh_L")])
+            V[:, 2] -= (V[:, 2] - np.interp(V[:, 1], J[:, 1], J[:, 2])) * 0.16 * HU.smooth01((V[:, 1] - 0.30) / 0.08) * HU.smooth01((0.68 - V[:, 1]) / 0.12)
+            p.V = V
 
     # Handle tucked-in shirts vs untucked long tops/tunics/ponchos cleanly against trousers/skirts
     tucked_tops = []
@@ -4383,7 +4458,7 @@ def _stabilize_garment_rigging(D):
                                     ch2 = True
                         if ch2:
                             trp.V = V_tr2
-                if tr_ps:
+                if not sk_ps:  # (over a skirt the skirt's own thickness counts, not the trousers' under it as well: that made a second bell)
                     clr_top_tr = 0.0255 if (tp.name == "top" and not cs_ps and not sk_ps) else 0.0235
                     _push_outside([tp], tr_ps, clr_top_tr, y_lo_bound=0.30, is_top=True, align_w=False, y_hi_cap=y_tr_hi + 0.025)
                 if sk_ps and float(tp.V[m_tr_k, 1].min()) >= y_hip - 0.05:
@@ -4538,10 +4613,9 @@ def _stabilize_garment_rigging(D):
                         th_i = float(np.arctan2(Va[i, 0], Va[i, 2] - cz_p))
                         r_i = float(np.hypot(Va[i, 0], Va[i, 2] - cz_p))
                         dth = np.abs((sk_th_a - th_i + pi) % (2 * pi) - pi)
-                        nb = (np.abs(sk_all_a[:, 1] - Va[i, 1]) < 0.055) & (dth < 0.28)
+                        nb = (np.abs(sk_all_a[:, 1] - Va[i, 1]) < 0.025) & (dth < 0.28)
                         if nb.any():
-                            t_ap = float(np.clip((y_waist + 0.02 - Va[i, 1]) / 0.06, 0.0, 1.0))
-                            r_req = float(sk_r_a[nb].max()) + 0.0150 + 0.0180 * t_ap
+                            r_req = float(sk_r_a[nb].max()) + 0.0090
                             if r_i < r_req and r_i > 1e-4:
                                 sc_a = r_req / r_i
                                 Va[i, 0] *= sc_a
@@ -4572,13 +4646,21 @@ def _stabilize_garment_rigging(D):
                     th_i = float(np.arctan2(Vt[i, 0], Vt[i, 2] - cz_p))
                     r_i = float(np.hypot(Vt[i, 0], Vt[i, 2] - cz_p))
                     dth = np.abs((sk_th - th_i + pi) % (2 * pi) - pi)
-                    nb = (np.abs(sk_all_V[:, 1] - Vt[i, 1]) < 0.065) & (dth < 0.32)
+                    nb = (np.abs(sk_all_V[:, 1] - Vt[i, 1]) < 0.036) & (dth < 0.20)
                     if nb.any():
-                        r_req = float(sk_r[nb].max()) + 0.0270
+                        r_req = float(sk_r[nb].max()) + 0.0120  # (cloth on cloth; more and the tunic stands round the hips like a second bell)
                         if r_i < r_req and r_i > 1e-4:
                             sc_ex = r_req / r_i
                             Vt[i, 0] *= sc_ex
                             Vt[i, 2] = cz_p + (Vt[i, 2] - cz_p) * sc_ex
+        if getattr(D, "loose", False):  # (a loose jacket falls from the chest to the hips and marks no waist)
+            hi, lo = D.y["shoulder"] - 0.18, y_waist - 0.12
+            r, th, y = np.hypot(Vt[:, 0], Vt[:, 2] - cz_p), np.arctan2(Vt[:, 0], Vt[:, 2] - cz_p), Vt[:, 1]
+            ring = lambda y0: np.array([r[m_tr_only & (np.abs(y - y0) < 0.025) & (np.cos(th - a) > 0.96)].max(initial=0) for a in th])
+            t = np.clip((y - lo) / (hi - lo), 0, 1)
+            q = np.where(m_tr_only & (y < hi) & (y > lo), np.maximum((ring(lo) * (1 - t) + ring(hi) * t) / r, 1), 1)
+            Vt[:, 0] *= q
+            Vt[:, 2] = cz_p + (Vt[:, 2] - cz_p) * q
         y_vent = min(y_waist - 0.01, float(REST["flap_F"].y) + 0.015)
         tp.V = Vt
         _split_panel_flaps(tp, m_tr_only, y_vent, ramp_z=0.070, z_start_off=-0.015)
@@ -5302,14 +5384,14 @@ def _stabilize_garment_rigging(D):
 
 def dress(cid, bid, fn, meta):
     """The pieces of one character (hair included unless the body's hair is swappable)."""
-    V, scale = body(bid)
+    V, scale = body(bid, SLIGHT if fn in (c_aodai, c_student_aodai, c_teacher_f) else None)
     try:
         from npc_faces_64 import apply_face_profile
         V, face_prof = apply_face_profile(V, bid, cid, scale, HEAD_TOP, head_fit(bid)[0])
     except ImportError:
         face_prof = None
-    D = HU.Dresser(V)
-    D.morphs = HU.morph_deltas(1.0 / scale)
+    D = HU.Dresser(HU.clothed_chest(V, 0.055 if fn is c_student_aodai else 0.045))  # (a pupil's dress shows the least of all)
+    D.morphs, D.female = HU.morph_deltas(1.0 / scale), BODIES[bid]["gender"] < 0.5
     if face_prof is not None:
         D.beard = float(face_prof["beard"])
         D.aged = bool(face_prof["aged"])
@@ -5330,6 +5412,11 @@ def dress(cid, bid, fn, meta):
     D.skin()
     D.eyes()
     _stabilize_garment_rigging(D)
+    for p in (p for p in D.pieces if p.name == "skirt"):  # (the front and the back sheet meet at the sides: again the same share there, or a step opens them)
+        f, b = ([HU.BI[a + n] for n in ("", "2")] for a in ("flap_F", "flap_B"))
+        if p.W[:, f].max() > 0.5 and p.W[:, b].max() > 0.5:
+            fr, both = tube_front(np.asarray(p.V))[:, None], p.W[:, f] + p.W[:, b]
+            p.W[:, f], p.W[:, b] = both * fr, both * (1.0 - fr)
     return D, scale
 
 
@@ -5349,7 +5436,7 @@ def head_fit(bid):
 
 
 # --- props: plain meshes made in the bind pose and hung on a bone (extras.bone) --------------------------------------
-FUN = "people-fun"  # the lazy part (tools/chars_split.py) with fun mode's clips, the dash and the glider: fetched at first need
+AIR = "people-air"  # the lazy part (tools/chars_split.py) with the clips off the ground (jump, fall, swim): fetched at first need
 
 
 PROPS = []
@@ -5918,55 +6005,6 @@ def p_sunglasses(A):
 
 HATS = ["hat_nonla", "hat_helmet", "hat_cap"]  # = logic.js LOOK.hat (1..3; 0 none)
 
-# the glider's bar (bind pose, character space): the hands of the glide clip hold it overhead, a little ahead
-BAR_Y, BAR_Z, BAR_W = 1.70, 0.1, 0.62
-
-
-@prop("glider", "spine", "fun mode's glider (people-fun): a kite-wing in the colours of the national flag (red, one large "
-      "yellow five-pointed star on top and under it, its point forward) on bamboo ribs, arched over the head on four "
-      "cords to a bamboo bar held in both hands", file=FUN)
-def p_glider(A):
-    span, chord, up, arch = 3.4, 1.05, 1.25, 0.32  # m: across, front to back, the bar to the wing's middle, the arch's rise
-    pitch = 0.35  # rad: the nose up, the trailing edge down (a wing's angle of attack): the chase camera behind and a
-    cv = Vector((0, -chord * sin(pitch), -chord * cos(pitch)))  # little below sees its top, the star upright
-    n = 8  # panels across
-    top = BAR_Y + up
-    def edge(t):  # the wing's leading-edge point across t ∈ [-1, 1]: an arch, the tips lower and a little back
-        return Vector((t * span / 2, top + arch * (1 - t * t) - arch, BAR_Z + 0.12 - 0.18 * t * t))
-    for k in range(n):
-        t0, t1 = -1 + 2 * k / n, -1 + 2 * (k + 1) / n
-        a, b = edge(t0), edge(t1)
-        c, d = b + cv, a + cv
-        dn = Vector((0, -0.012, 0))  # (a thin closed slab: seen from above and from below)
-        A.add(loft([[tuple(a), tuple(b), tuple(b + dn), tuple(a + dn)], [tuple(d), tuple(c), tuple(c + dn), tuple(d + dn)]]), "#da251d")
-    def surf(x, z):  # the canopy's top at (x, z): the arch across, the pitch front to back
-        e = edge(x / (span / 2))
-        return e.y + (e.z - z) * cv.y / -cv.z
-    R, z0 = 0.46, BAR_Z + 0.12 - chord * cos(pitch) / 2 - 0.02  # the star: outer radius, centre mid-chord; a point forward
-    ring = [(sin(k * pi / 5) * (R if k % 2 == 0 else R * 0.382), z0 + cos(k * pi / 5) * cos(pitch) * (R if k % 2 == 0 else R * 0.382))
-            for k in range(10)]  # (+z), so it reads upright from behind, above and below (a regular star has no handedness);
-    # its plan squeezed by cos(pitch) front to back, so on the pitched wing it is regular
-    for off in (0.008, -0.012 - 0.016):  # a thin slab on the top surface, and one under the bottom (faces wound outward)
-        dz = 0.004
-        lay = lambda h: [(x, surf(x, z) + off + h, z) for x, z in ring]  # noqa: E731
-        c0, c1 = (0.0, surf(0, z0) + off, z0), (0.0, surf(0, z0) + off + dz, z0)
-        lo, hi = lay(0), lay(dz)
-        V = [c0, *lo, c1, *hi]
-        F = [(0, 1 + (i + 1) % 10, 1 + i) for i in range(10)] + [(11, 12 + i, 12 + (i + 1) % 10) for i in range(10)]
-        F += [(1 + i, 1 + (i + 1) % 10, 12 + (i + 1) % 10, 12 + i) for i in range(10)]
-        A.add((V, F), "#ffff00")
-    for t in (-1, -0.5, 0.5, 1):  # bamboo ribs front to back (none down the middle: the star), the spar along the front
-        p = edge(t)
-        A.add(sweep([tuple(p + Vector((0, 0.012, 0.02))), tuple(p + cv * 1.02 + Vector((0, 0.012, 0)))], 0.012, 5), "#b98f4a")
-    A.add(sweep([tuple(edge(-1 + 2 * i / 16) + Vector((0, 0.015, 0.01))) for i in range(17)], 0.016, 5), "#a87d3c")
-    A.add(cyl(0.017, 0.017, BAR_W + 0.12, 6), "#c9a65a", M(0, BAR_Y, BAR_Z, 0, 0, pi / 2))  # the bar
-    for sx in (1, -1):  # the cords: each bar end to the wing, two a side (front and back of the chord)
-        e = Vector((sx * BAR_W / 2, BAR_Y, BAR_Z))
-        for t, f in ((sx * 0.75, 0.15), (sx * 0.3, 0.6)):
-            w = edge(t) + cv * f + Vector((0, -0.04, 0))
-            A.add(sweep([tuple(e), tuple(w)], 0.006, 4), "#3a2f28")
-
-
 # ================================================= poses and IK ======================================================
 class Pose:
     def __init__(self):
@@ -6242,16 +6280,6 @@ def k_sprint(u):
                 z0=-0.09, heel=0.8, strike=0.08, path=((0.3, -0.55, 0.5), (0.6, 0.11, 0.23), (0.85, 0.29, 0.17)), arm0=0.25, pump=0.8)
 
 
-@clip("dash", 6.8 / 12, n=100, speed=12.0, stride=6.8, keepProps=True, ground="feet", flight=True, file=FUN)
-def k_dash(u):
-    """Fun mode's run key (12 m/s, the reference's): its 3.5 steps a second of 3.4 m (measured on the reference's own
-    feet), so past the sprint the stride grows on and the cadence stays a runner's. As the sprint, longer: a shorter
-    stance (sigma 0.1: each foot down ~0.06 s), a longer flight, the swing leg reaching further ahead and the heel
-    kicked higher behind, a little more lean and arm drive. chars.js blends sprint → dash over 9.5–11.5 m/s."""
-    return gait(u, 6.8, 0.1, 0.0, HIP - 0.055, 0.04, (0.1 + 0.5) / 2, lean=0.14, twist=0.16, arm=0.62, elbow=1.45,
-                z0=-0.1, heel=0.85, strike=0.06, path=((0.3, -0.62, 0.56), (0.6, 0.14, 0.27), (0.85, 0.33, 0.18)), arm0=0.28, pump=0.85)
-
-
 @clip("talk", 3.0, ground="feet")
 def k_talk(u):
     s = stand(u, sway=0.005)
@@ -6515,38 +6543,10 @@ def k_walk_old(u):
     return s
 
 
-# --- fun mode's poses (owner 2026-12-08; people-fun, fetched at first need): our own, made here from the reference's
-# measured shape (its glide holds the bar 0.4 m over the head, the body hanging upright; its swim keeps the head just over
-# the water, the body ~45° on the water with the legs trailing). fun.js poseOf picks one per state; ground "air": the
-# origin at the body's height as fun.js moves it, no foot on the ground; "water": mode.js puts it SWIM_D under the surface.
-def bar_hands(s, dy=0.0):
-    """Both hands on the glider's bar (it rides the spine: the prop's bone), knuckles forward."""
-    for side, sx in (("L", 1), ("R", -1)):
-        reach(s, side, s.point("spine", (sx * (BAR_W / 2 - 0.08), BAR_Y + dy, BAR_Z)), pole=Vector((sx * 0.6, 0.0, -1)).normalized(), clamp=True)
-    s.curl(0.95)
-
-
-def dangle(s, bend=0.3, spread=0.06, ahead=0.0, w=0.0):
-    """Legs hanging from the hips (no ground): knees a little bent, feet together or apart, swinging with w."""
-    for side, sx in (("L", 1), ("R", -1)):
-        s.q["thigh_" + side] = E(-0.15 - bend * 0.5 - ahead + 0.06 * sin(w + (sx > 0) * pi), 0, sx * spread)
-        s.q["shin_" + side] = E(bend, 0, 0)
-        s.q["foot_" + side] = E(0.35, 0, 0)
-
-
-@clip("glide", 2.0, fps=8, ground="air", props=["glider"], file=FUN)
-def k_glide(u):
-    """Under the glider: arms up on the bar, the body hanging straight from it, legs together, swaying a little."""
-    s = Pose()
-    w = 2 * pi * u
-    s.q["spine"] = E(-0.04, 0.02 * sin(w), 0.03 * sin(w))
-    s.q["head"] = E(0.12, 0.1 * sin(w + 1), 0)
-    dangle(s, bend=0.25, spread=0.03, w=w)
-    bar_hands(s)
-    return s
-
-
-@clip("jump", 1.0, fps=6, ground="air", file=FUN)
+# --- off the ground (people-air, fetched at first need): our own, made here (the swim keeps the head just over the water,
+# the body ~45° on it with the legs trailing). air.js poseOf picks one per state; ground "air": the origin at the body's
+# height as air.js moves it, no foot on the ground; "water": mode.js puts it SWIM_D under the surface.
+@clip("jump", 1.0, fps=6, ground="air", file=AIR)
 def k_jump(u):
     """Rising: knees drawn up, arms thrown up and forward."""
     s = Pose()
@@ -6563,7 +6563,7 @@ def k_jump(u):
     return s
 
 
-@clip("fall", 1.2, fps=10, ground="air", file=FUN)
+@clip("fall", 1.2, fps=10, ground="air", file=AIR)
 def k_fall(u):
     """Falling: arms out and up for balance, circling a little; legs apart, one knee bent more."""
     s = Pose()
@@ -6581,76 +6581,10 @@ def k_fall(u):
     return s
 
 
-HANG_PALM = 1.78  # the hands on a ledge (bind pose): fun.js HANDS (1.9 m) at the player's scale ~1.07
-
-
-@clip("hang", 2.0, fps=8, ground="air", file=FUN)
-def k_hang(u):
-    """Hanging from a ledge: both hands on the edge overhead (the wall ahead), arms straight, the body still, feet
-    dangling a little toward the wall."""
-    s = Pose()
-    w = 2 * pi * u
-    s.q["spine"] = E(-0.05, 0, 0.02 * sin(w))
-    s.q["head"] = E(-0.25, 0, 0)
-    dangle(s, bend=0.35, spread=0.05, ahead=-0.1, w=w)
-    for side, sx in (("L", 1), ("R", -1)):
-        reach(s, side, Vector((sx * 0.24, HANG_PALM, 0.22)), pole=Vector((sx * 0.8, 0, -1)).normalized(), clamp=True)
-    s.curl(1.0)
-    return s
-
-
-CLIMB_S = 0.55  # fun.js CLIMB_S: the pull up over the edge (once)
-
-
-@clip("climb", CLIMB_S, fps=48, ground="air", loop=False, file=FUN)
-def k_climb(u):
-    """Over the edge (fun.js lifts the body HANDS in the first half, then in over the roof): a pull with bent arms, the
-    hands pressing on the roof at the chest then the hips, the right knee onto the edge, standing at the end."""
-    s = Pose()
-    up = smooth(u / 0.5)  # the body risen
-    over = smooth((u - 0.45) / 0.55)  # in over the roof
-    s.hip = Vector((0, HIP - 0.18 * sin(pi * min(1.0, u / 0.9)), 0))
-    s.q["spine"] = E(0.55 * sin(pi * min(1.0, u / 0.85)), 0, 0)
-    s.q["head"] = E(-0.3 * (1 - over), 0, 0)
-    for side, sx in (("L", 1), ("R", -1)):
-        palm = Vector((sx * 0.24, HANG_PALM - 0.95 * up, 0.22 + 0.1 * up)).lerp(Vector((sx * 0.2, 0.86, 0.1)), over)
-        reach(s, side, palm, pole=Vector((sx * 0.8, -0.3, -1)).normalized(), clamp=True, soft=0.06)
-    knee = sin(pi * min(1.0, max(0.0, (u - 0.2) / 0.7)))  # the right knee up onto the edge and back down
-    s.q["thigh_R"], s.q["shin_R"] = E(-1.5 * knee - 0.1, 0, -0.08), E(1.9 * knee + 0.1, 0, 0)
-    s.q["thigh_L"], s.q["shin_L"] = E(-0.15 * (1 - over), 0, 0.06), E(0.4 * (1 - over), 0, 0)
-    s.curl(0.9 * (1 - over) + 0.2)
-    return s
-
-
-ROLL_S = 0.6  # fun.js ROLL_S: a web flight's landing roll
-
-
-@clip("roll", ROLL_S, fps=48, ground="air", loop=False, file=FUN)
-def k_roll(u):
-    """A web flight's landing (the reference's, 0.55–0.62 s): a tucked forward roll in place (fun.js moves the body on):
-    down into a crouch, knees to the chest and the head tucked, once over (the hips turning 360° about their x, a little
-    over the right shoulder), and up again into the run. The hips' height keeps the tucked ball on the ground."""
-    s = Pose()
-    t = smooth((u - 0.02) / 0.36) * (1 - smooth((u - 0.7) / 0.3))  # tucked (≥0.36: no bone over 30° per key at 48 fps)
-    r = 2 * pi * smooth((u - 0.12) / 0.7)  # once over
-    s.hip = Vector((0, HIP - (HIP - 0.42) * t, 0))
-    s.q["hips"] = E(r, 0, 0.25 * sin(r / 2))  # (over the right shoulder)
-    s.q["spine"] = E(0.15 + 0.55 * t, 0, 0)
-    s.q["head"] = E(0.1 + 0.5 * t, 0, 0)
-    for side, sx in (("L", 1), ("R", -1)):
-        s.q["thigh_" + side] = E(-0.3 - 1.9 * t, 0, sx * 0.08)
-        s.q["shin_" + side] = E(0.5 + 1.85 * t, 0, 0)
-        s.q["foot_" + side] = E(0.2 + 0.3 * t, 0, 0)
-        s.q["upperarm_" + side] = E(-0.3 - 0.9 * t, 0, sx * 0.25)  # (arms round the shins)
-        s.q["forearm_" + side] = E(-0.5 - 1.1 * t, 0, 0)
-    s.curl(0.3 + 0.6 * t)
-    return s
-
-
 SWIM_D = 1.25  # mode.js SWIM_D: the feet under the water's surface (the reference's)
 
 
-@clip("swim", 1.3, fps=24, speed=1.5, ground="water", file=FUN)
+@clip("swim", 1.3, fps=24, speed=1.5, ground="water", file=AIR)
 def k_swim(u):
     """A crawl with the head up (the reference's: 1.5 m/s, a stroke cycle in 1.3 s): the body ~45° on the water, the
     hips 0.3 m under it, the legs trailing in a flutter kick, the arms in turn reaching ahead, pulling under the body to
@@ -8134,6 +8068,16 @@ def lod_mesh(D, lod, col, name):
         if lod == 0 and p.name in ("skirt", "apron", "panel_f", "panel_b"):
             r = 1.0
         keep_pin = (lod == 0) or (lod == 1 and p.name in ("skin", "top"))
+        if lod and p.name == "skirt":  # (its coloured hem bands are reduced on their own: their colour cannot run up the cloth)
+            hue = p.C / np.maximum(p.C.sum(1, keepdims=True), 1e-4)  # (not the brightness: folds are shaded)
+            other = np.abs(hue - np.median(hue, axis=0)).max(1) > 0.2
+            band = np.array([other[list(f)].any() for f in p.F])
+            if band.any() and band.mean() < 0.5:
+                q, p = copy.copy(p), copy.copy(p)
+                for x, m in ((q, band), (p, ~band)):
+                    x.F, x.FU = [f for f, k in zip(p.F, m) if k], None if p.FU is None else [f for f, k in zip(p.FU, m) if k]
+                parts.append(HU.decimate(q, min(1.0, r), sub, keep=False, uv=(lod <= 1)))
+                part_names.append(p.name)
         dec = HU.decimate(p, min(1.0, r), sub, keep=keep_pin, uv=(lod <= 1))
         if lod == 0 and len(dec["V"]) and len(dec["T"]) and p.name not in ("skirt", "apron", "panel_f", "panel_b") and (min(1.0, r) < 0.995 or p.name in ("coat_skirt", "top")):
             V_d, W_d = dec["V"], dec["W"]

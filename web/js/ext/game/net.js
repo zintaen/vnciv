@@ -1,9 +1,10 @@
 // Role-play mode: the Worker's API from the page (same origin; worker/index.js). On a host without it (GitHub Pages,
 // `pipeline serve`) every call reports "offline" and the mode plays solo.
 
+import { t } from "../../i18n.js";
+
 const BASE = "api/";
-/** Hosts that run the Worker (atlasvn.online, workers.dev, `wrangler dev` on :8787, or ?api=1): elsewhere nothing is asked. */
-export const apiHost = (loc = location) => /(^|\.)atlasvn\.online$|\.workers\.dev$/.test(loc.hostname) || loc.port === "8787" || /[?&]api=1/.test(loc.search);
+export { apiHost } from "./online.js";
 /** G5d: the presence room of a map point: its 25.6 km region cell (worker/presence.js cellOf, the same rule). */
 export const CELL = 128;
 export const cellOf = (mx, my) => `c${Math.floor(mx / CELL)}-${Math.floor(my / CELL)}`;
@@ -24,6 +25,12 @@ export async function api(path, { method = "GET", body } = {}) {
 }
 /** /api/auth/<action>: GET without a body, else POST. */
 export const auth = (action, body) => api(`auth/${action}`, body === undefined ? {} : { method: "POST", body });
+
+/** A failed answer in the player's words. */
+export function errText(r) {
+  if (r.status === 0 || !r.body) return t("No connection to the server. Try again.");
+  return t(r.body.error || "Something went wrong. Try again later.");
+}
 
 /** A run (123456, 987654) or one repeated digit (000000): refused at sign-up and reset. Checked here only: the Worker
  *  never sees the PIN. */
@@ -83,7 +90,7 @@ export function presence(room, hello, handlers, query = () => "") {
 // --- living-world protocol packet builders (consumed in Phase 2 wiring) -----------------------------------------
 const r1 = (n) => Math.round(n * 10) / 10;
 
-/** Compact position packet carrying optional HP, action, vehicle, damage stage, and wanted stars. */
+/** Compact position packet carrying optional HP, action, vehicle, and damage stage. */
 export function packPos(x, y, r, extra = null) {
   const out = { t: "pos", x: r1(x), y: r1(y), r: r1(r) };
   if (!extra) return out;
@@ -91,7 +98,6 @@ export function packPos(x, y, r, extra = null) {
   if (extra.act != null) out.act = Math.max(0, Math.min(15, extra.act | 0));
   if (extra.veh !== undefined) out.veh = extra.veh;
   if (extra.vd != null) out.vd = Math.max(0, Math.min(3, extra.vd | 0));
-  if (extra.w != null) out.w = Math.max(0, Math.min(4, extra.w | 0));
   return out;
 }
 
@@ -116,6 +122,7 @@ export function sendRace(a, opts = null) {
 }
 
 /** Build a group-photo shutter signal packet at world/cell metres (x, y). */
+export const netPush = (e, ox = 0, oy = 0) => ({ t: "push", kind: e.kind, id: e.id, p: [r1(e.p[0] + ox), r1(e.p[1] + oy), r1(e.p[2])], j: e.j.map(r1) });
 export const sendSnap = (x, y) => ({ t: "snap", x: r1(x), y: r1(y) });
 /** Build a quick-emote packet (index 0..7). */
 export const sendEmote = (e) => ({ t: "emote", e: Math.max(0, Math.min(7, e | 0)) });

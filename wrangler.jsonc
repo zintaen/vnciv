@@ -36,7 +36,7 @@
     "ALLOWED_ORIGINS": "",
     // the sender of PIN reset codes: an address on a domain verified in Resend (as the contact form's CONTACT_FROM)
     "GAME_MAIL_FROM": "AtlasVN <info@cyberskill.world>",
-    // G4b "Hỏi thêm" AI NPC (worker/ask.js): OFF. Stays "" until Anh picks a provider and a budget; /api/ask answers 503
+    // G4b "Hỏi thêm" AI NPC (worker/ask.js): OFF. Stays "" until the owner picks a provider and a budget; /api/ask answers 503
     // "chưa bật" meanwhile. Turning it on needs ASK_ENABLED "1", ASK_PROVIDER (a key of ask.js PROVIDERS, empty today)
     // and that provider's secret.
     "ASK_ENABLED": ""

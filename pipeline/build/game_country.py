@@ -19,14 +19,19 @@ import gzip
 import hashlib
 import json
 import math
+import os
 import pickle
 import struct
 import time
 
 import numpy as np
 
+from .. import osm_fixes
 from ..fetch import RAW, ROOT
 from ..geo import UNIT, MapProjection
+from .game_city import SHIFT, true_place
+from .game_ground import ground_of
+from ..hexgrid import HexGrid
 from .world import FRAME, MARGIN
 
 BIG = RAW / "big"
@@ -54,7 +59,8 @@ COP_URL = "https://copernicus-dem-90m.s3.amazonaws.com/{0}/{0}.tif"
 COP30_URL = "https://copernicus-dem-30m.s3.amazonaws.com/{0}/{0}.tif"
 FINE_DIR = BIG / "game_cop_dem_30"
 FINE_G = 256             # fine grid cells per z9 tile side (25 m): (FINE_G+1)² heights
-FINE_CELLS = ["N22E103", "N22E104", "N21E103", "N21E104"]  # 1° cells read by default: Sa Pa, Lào Cai, Mù Cang Chải, Yên Bái
+FINE_CELLS = ["N22E103", "N22E104", "N21E103", "N21E104",  # 1° cells read by default: Sa Pa, Lào Cai, Mù Cang Chải, Yên Bái
+              "N20E105", "N20E106", "N20E107", "N22E105", "N22E106", "N17E105", "N17E106"]  # the limestone: Ninh Bình, Hạ Long, Cao Bằng, Quảng Bình
 MAGIC = b"VCT\x01"
 
 # land-use classes: (id, key, name, colour, rule). The colours are the one ground palette of the atlas's 2.5D world and
@@ -248,7 +254,7 @@ def fine(cells=None):
         lat, lon = int(c[1:3]) * (1 if c[0] == "N" else -1), int(c[4:7]) * (1 if c[3] == "E" else -1)
         n = cop_name(lat, lon).replace("_COG_30_", "_COG_10_")
         p = F.download(f"big/{FINE_DIR.name}", COP30_URL.format(n), f"{n}.tif")
-        with rasterio.open(p) as r:
+        with rasterio.open(ground_of(p)) as r:
             a = r.read(1).astype(np.float32)
             tr = r.transform
         a[~np.isfinite(a)] = 0
@@ -283,9 +289,6 @@ def fine(cells=None):
     data = tmp.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
     name = f"vnciv_fine_{sha[:10]}.pmtiles"
-    for old in OUT_DIR.glob("vnciv_fine_*.pmtiles"):
-        if old.name != name:
-            old.unlink()
     tmp.replace(OUT_DIR / name)
     man = json.loads(MANIFEST.read_text())
     man["fine"] = {"file": name, "url": f"{TILES_ORIGIN}/{name}", "dev_url": f"dev/country/{name}", "bytes": len(data),
@@ -295,7 +298,82 @@ def fine(cells=None):
     if "game_cop_dem_30" not in man["sources"]:
         man["sources"].append("game_cop_dem_30")
     MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
+    from ..street.level import follow
+    follow()  # (level.json counts the squares of the live archives)
     print(f"    {name}: {len(data) / 1e6:.1f} MB, {len(out)} tiles over {len(cells)} cells")
+
+
+def shore_cells(d):
+    """A z9 tile's classes with the shore where OpenStreetMap's coastline has it: they come by hexagons, and off a beach fields and houses
+    grew up to 300 m out in the sea. A cell mostly at sea is sea; a sea cell on land takes the nearest land's class."""
+    from .game_fartiles import coast_sea
+    cls = d["cls"].copy()
+    q = [[coast_sea(d, i, j) for i in (0, 1)] for j in (0, 1)]
+    if q[0][0] is None:
+        return cls
+    sea = np.block(q).reshape(64, 20, 64, 20).mean((1, 3)) > 127
+    lost = ~sea & (cls == 0)
+    cls[sea] = 0
+    land = np.argwhere(cls > 0)
+    if len(land):
+        for r, c in np.argwhere(lost):
+            k = land[((land - (r, c)) ** 2).sum(1).argmin()]
+            cls[r, c] = cls[tuple(k)]
+    return cls
+
+
+def relevel():
+    """The archive's heights sampled again from today's Dem and the shore's cells by the coastline (shore_cells), all else in the tiles as it is: after a change of the ground alone
+    (game_ground.py) minutes instead of build()'s half hour → a new archive beside the old one, named in country.json."""
+    from pmtiles.reader import MmapSource, Reader, all_tiles
+    from pmtiles.tile import zxy_to_tileid
+    from pmtiles.writer import Writer
+    man, dem, at = json.loads(MANIFEST.read_text()), Dem(), 32
+    src, n, out = MmapSource(open(OUT_DIR / man["archive"]["file"], "rb")), 2 * (G + 1) ** 2, []
+    big = moved = 0
+    parts, near = {}, {}
+    for (z, x, y), b in all_tiles(src):
+        raw = gzip.decompress(b)
+        lon, lat = to_lonlat(*(v.ravel() for v in grid_points(z, x, y, G + 1, 0)))
+        h = np.clip(np.rint(dem.sample(lon, lat, DEM_POOL[z]) * 10), -32768, 32767).astype("<i2")
+        rest = raw[at + n:]
+        if z == 9:
+            c = near[(x, y)] = shore_cells(decode_tile(raw))
+            rest = c.tobytes() + rest[c.size:]
+        parts[(z, x, y)] = raw[:at] + h.tobytes(), rest
+    for (z, x, y), (head, rest) in parts.items():
+        if z == 7:  # (its classes are the modes of its children's, as build() makes them: the moved shore too)
+            c = np.frombuffer(rest[:G * G], np.uint8).reshape(G, G).copy()
+            q = G // 4
+            for j in range(4):
+                for i in range(4):
+                    if (k := near.get((x * 4 + i, y * 4 + j))) is not None:
+                        c[j * q:(j + 1) * q, i * q:(i + 1) * q] = block_mode(k, 4)
+            moved += c.tobytes() != rest[:G * G]
+            rest = c.tobytes() + rest[G * G:]
+        g = gzip.compress(head + rest, 9, mtime=0)
+        big = max(big, len(g))
+        out.append((zxy_to_tileid(z, x, y), g))
+    out.sort()
+    r = Reader(src)
+    head, tmp = r.header(), OUT_DIR / "relevel.pmtiles.part"
+    with open(tmp, "wb") as f:
+        w = Writer(f)
+        for t in out:
+            w.write_tile(*t)
+        w.finalize({k: head[k] for k in ("tile_type", "tile_compression", "min_lon_e7", "min_lat_e7", "max_lon_e7", "max_lat_e7",
+                                         "min_zoom", "max_zoom", "center_zoom", "center_lon_e7", "center_lat_e7")}, r.metadata())
+    sha = hashlib.sha256(tmp.read_bytes()).hexdigest()
+    a, name = man["archive"], f"vnciv_country_{sha[:10]}.pmtiles"
+    tmp.replace(OUT_DIR / name)
+    for k in ("url", "dev_url"):
+        a[k] = a[k].replace(a["file"], name)
+    a.update(file=name, bytes=(OUT_DIR / name).stat().st_size, sha256=sha)
+    man["totals"]["bytes"] = a["bytes"]
+    MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
+    from ..street.level import follow
+    follow()  # (level.json counts the squares of the live archives)
+    print(f"    {name}: {a['bytes'] / 1e6:.1f} MB, {len(out)} tiles, {moved} of z7 changed, largest {big} (cap {MAX_TILE})")
 
 
 class Dem:
@@ -309,6 +387,12 @@ class Dem:
                 a = r.read(1).astype(np.float32)
                 tr = r.transform
             a[~np.isfinite(a)] = 0
+            q = FINE_DIR / p.name.replace("_COG_30_", "_COG_10_")
+            if q.exists():  # (the finer surface with roofs and crowns taken off, a mean of 3 × 3 cells: this grid)
+                with rasterio.open(ground_of(q)) as r:
+                    g = r.read(1)
+                if g.shape == (3 * a.shape[0], 3 * a.shape[1]):
+                    a = g.reshape(a.shape[0], 3, a.shape[1], 3).mean((1, 3))
             lat = int(p.name[22:25].replace("N", "").replace("S", "-"))
             lon = int(p.name[29:33].replace("E", "").replace("W", "-"))
             lv = {}
@@ -559,7 +643,7 @@ def tile_occupied(z, x, y, areas):
 def read_osm():
     """One pass over the extract → {lines: [(kind, attr, flags, [(lon, lat)])], areas: {kind: [rings]}, points:
     [(kind, name, lon, lat)], buildings: array n × 4 (lon, lat, m², angle)} (cached)."""
-    cache = INTERIM / "osm.pkl"
+    cache = INTERIM / f"osm_{osm_fixes.DIGEST}.pkl"
     if cache.exists():
         return island_structures(pickle.loads(cache.read_bytes()))
     import osmium
@@ -605,7 +689,7 @@ def read_osm():
         if len(ll) < 2:
             continue
         if hw in ROAD_CLS:
-            lines.append((1, ROAD_CLS[hw], _flag(t), ll))
+            lines.append((1, ROAD_CLS[hw], _flag(t), osm_fixes.line(o.id, ll)))
         elif rw == "rail":
             lines.append((2, 0, _flag(t), ll))
         elif ww in ("river", "canal"):
@@ -657,13 +741,15 @@ def _ms_file(path):
             if len(ring) > 1 and ring[0] == ring[-1]:
                 ring = ring[:-1]
             if len(ring) >= 3:
-                out.append(footprint(ring))
+                ring = true_place(ring, "ms")
+                if ring:
+                    out.append(footprint(ring))
     return np.array(out, dtype=np.float64).reshape(-1, 4)
 
 
 def ms_buildings():
     """Every Microsoft footprint of the Vietnam partitions → array n × 4 (cached)."""
-    cache = INTERIM / "ms.npy"
+    cache = INTERIM / f"ms_{hashlib.sha256(SHIFT.read_bytes()).hexdigest()[:8]}.npy"
     if cache.exists():
         return np.load(cache)
     from concurrent.futures import ProcessPoolExecutor
@@ -1040,9 +1126,6 @@ def build():
     data = tmp.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
     name = f"vnciv_country_{sha[:10]}.pmtiles"
-    for old in OUT_DIR.glob("vnciv_country_*.pmtiles"):
-        if old.name != name:
-            old.unlink()
     tmp.replace(OUT_DIR / name)
     provinces = province_stats(ts[9], cells, cls)
     travel = travel_stats(ts[9], lines9)
@@ -1074,10 +1157,61 @@ def build():
         man["fine"] = old["fine"]
         man["sources"].append("game_cop_dem_30")
     MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
+    from ..street.level import follow
+    follow()  # (level.json counts the squares of the live archives)
     print(f"    {name}: {len(data) / 1e6:.1f} MB, {len(tiles)} tiles; total {time.time() - t0:.0f} s")
+
+
+def colours():
+    """The land's colours by region and month → web/data/game/ground.json "land": the median surface reflectance (red,
+    green, blue; linear) of ESA WorldCover's own cloud-free Sentinel-2 composite of 2021 over the pixels of each land
+    class, in a 0.2° box at every former provincial seat (vehmix.json, the median over a region's seats); and by month
+    how red the leaves turn: red = nir (1 − NDVI) / (1 + NDVI) with the same nir, from the seats' MODIS NDVI (flora.json)."""
+    import rasterio
+    from rasterio.windows import from_bounds
+    os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", AWS_NO_SIGN_REQUEST="YES")
+    S2 = "/vsicurl/https://esa-worldcover-s2.s3.amazonaws.com/rgbnir/2021/N{0:02d}/ESA_WorldCover_10m_2021_v200_N{0:02d}E{1:03d}_S2RGBNIR.tif"
+    WC = {40: 3, 10: 4, 20: 5, 30: 6, 60: 13, 90: 11, 95: 12}
+    seats = json.loads((ROOT / "web/data/vehmix.json").read_text())["former_provinces"]
+    acc = {}
+    for p in seats:
+        lon, lat = (float(v[0]) for v in to_lonlat(np.array([p["x"]]), np.array([p["y"]])))
+        a, b = int(lon), int(lat)
+        box = max(lon - .1, a), max(lat - .1, b), min(lon + .1, a + .9999), min(lat + .1, b + .9999)
+        try:
+            with rasterio.open(S2.format(b, a)) as r:
+                im = r.read((1, 2, 3), window=from_bounds(*box, r.transform), out_shape=(3, 300, 300)).astype(float) / 1e4
+            with rasterio.open("/vsicurl/" + WC_URL.format(f"N{b // 3 * 3:02d}E{a // 3 * 3:03d}")) as r:
+                cl = r.read(1, window=from_bounds(*box, r.transform), out_shape=(300, 300))
+        except rasterio.errors.RasterioError as e:
+            print("    no picture at", p["province"], e)
+            continue
+        for w, c in WC.items():
+            m = cl == w
+            if m.sum() >= 150:
+                acc.setdefault(p["region"], {}).setdefault(c, []).append(np.median(im[:, m], axis=1))
+    fl = json.loads((ROOT / "web/data/flora.json").read_text())["ndvi"]
+    grid = json.loads((ROOT / "web/data/world.json").read_text())
+    hg = HexGrid(**grid["grid"])
+    cx, cy = np.array([hg.center(*hg.col_row(i)) for i in fl["cells"]]).T
+    red = {}
+    for p in seats:
+        near = np.hypot(cx - p["x"], cy - p["y"]) < 200  # (40 km)
+        red.setdefault(p["region"], []).extend(m for m, k in zip(fl["m"], near) if k and None not in m)
+    out = {"rule": " ".join(colours.__doc__.split()), "source": ["worldcover", "gibs_modis_ndvi"], "regions": {}}
+    for reg, cs in sorted(acc.items()):
+        n = np.array(red[reg]).mean(0) / 100
+        k = (1 - n) / (1 + n)
+        out["regions"][reg] = {"classes": {str(c): [round(float(v), 4) for v in np.median(cs[c], axis=0)] for c in sorted(cs)},
+                               "red": [round(float(v), 3) for v in k / k.mean()], "seats": len(red[reg])}
+        print("   ", reg, out["regions"][reg])
+    g = ROOT / "web/data/game/ground.json"
+    doc = json.loads(g.read_text())
+    doc["land"] = out
+    g.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
 
 
 if __name__ == "__main__":
     import sys
     a = sys.argv[1:] or ["build"]
-    fine(a[1:]) if a[0] == "fine" else {"fetch": fetch, "build": build}[a[0]]()
+    fine(a[1:]) if a[0] == "fine" else {"fetch": fetch, "build": build, "relevel": relevel, "colours": colours}[a[0]]()

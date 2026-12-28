@@ -3,12 +3,14 @@
 //  * localStorage becomes an in-memory store: an embed neither reads the visitor's saved choices (language, recent
 //    themes, Effects) nor saves any (welcome seen, ...) that would carry over into a normal visit;
 //  * a link's tour=1 is dropped (an embed never starts the camera tour by itself).
+// Where the browser forbids storage (site data blocked: the very name throws) the page gets the same in-memory store.
 // The strip, the maker badge and "click to interact" are app/embedui.js; the iframe code is embedSnippet() below.
 const query = typeof location === "object" ? new URLSearchParams(location.search) : new URLSearchParams();
 export const EMBED = query.get("embed") === "1";
 export const EMBED_SEARCH = EMBED && query.get("search") === "1";
 
-if (EMBED) {
+const blocked = () => { try { return !window.localStorage; } catch { return true; } };
+if (EMBED || (typeof window === "object" && blocked())) {
   const mem = new Map();
   const store = {
     getItem: (k) => (mem.has(String(k)) ? mem.get(String(k)) : null),
@@ -19,6 +21,8 @@ if (EMBED) {
     get length() { return mem.size; },
   };
   try { Object.defineProperty(window, "localStorage", { value: store, configurable: true }); } catch { /* left as is */ }
+}
+if (EMBED) {
   document.documentElement.classList.add("embed");
   if (EMBED_SEARCH) document.documentElement.classList.add("embed-search");
   const h = location.hash.replace(/([#&])tour=[^&]*&?/, "$1").replace(/[#&]$/, "");

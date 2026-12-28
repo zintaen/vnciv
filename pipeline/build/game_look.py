@@ -16,6 +16,7 @@ import re
 import time
 
 from ..fetch import ROOT
+from ..geo import scene_scale
 from . import game_city as G
 
 OUT = G.OUT / "look"
@@ -164,13 +165,17 @@ def rules(c, capped, n, k):
          "start_date, else in building:start_date, kept when 1600–2026, else 0. material, roof_material, architecture: "
          "building:material, roof:material, building:architecture lower-cased, kept when one short token "
          "([a-z][a-z0-9_]{0,29}). colour: building:colour only when a #rgb or #rrggbb hex, as #rrggbb, else 0.",
-         "b row: [cx, cy, type, roof, year, material, roof_material, colour, architecture]; type, roof, material, "
+         "b row: [cx, cy, type, roof, year, material, roof_material, colour, architecture, roof_colour, min (decimetres the part starts at)]; type, roof, material, "
          "roof_material and architecture are indices into tables (index 0 = '' = none). Sorted by (cx, cy).",
          "OSM shows what volunteers have tagged: a building without a row is untagged, not plain."]
     if capped:
         r.append(f"Capped: the {k} of {n} rows nearest the scene origin are kept so the file stays under "
                  f"{MAX_GZ // 1000} kB gzipped.")
     return r
+
+
+# Towers whose front is seen in a photo and has no building:material in OSM: (scene, cx, cy) of the sidecar's own key → fields.
+SEEN = {("hcm", 288, 43): dict(material="glass")}  # Saigon Centre: blue glass over a white podium (Mapillary, Tôn Thất Thiệp, 8:34)
 
 
 def dump(o):
@@ -181,6 +186,7 @@ def scene_file(c, rows):
     """rows (nearest first) → (json text, rows kept, capped)."""
     seen, uniq = set(), []
     for d, x, y, lk in rows:
+        lk = {**lk, **SEEN.get((c["id"], x, y), {})}
         if any(lk.values()) and (x, y) not in seen:
             seen.add((x, y))
             uniq.append((x, y, lk))
@@ -218,8 +224,7 @@ def build():
     cl = [c for c in G.city_list() if c["kind"] != "island"]
     G.centres(cl)
     for c in cl:
-        c["ky"] = G.R_M * math.pi / 180
-        c["kx"] = c["ky"] * math.cos(math.radians(c["lat"]))
+        c["kx"], c["ky"] = scene_scale(c["id"], c["lat"])
     read_buildings(cl)
     print(f"    read OSM buildings in {time.time() - t0:.0f} s")
     OUT.mkdir(parents=True, exist_ok=True)

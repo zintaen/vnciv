@@ -1,0 +1,41 @@
+// Vietnamese for the role-play's city view (ext/game/flight.js). Keys are the exact English strings passed to t().
+import { addDict } from "../i18n.js";
+
+const D = {
+  "Search a street, a place, a house number…": "Tìm tên đường, địa điểm, số nhà…",
+  "Search results": "Kết quả tìm kiếm",
+  "Click a place on the map, or search for one, to go down there": "Bấm vào một nơi trên bản đồ, hoặc tìm kiếm, để đáp xuống đó",
+  "Continue where you were": "Tiếp tục chỗ cũ",
+  "Going down…": "Đang đáp xuống…",
+  "Back up to the map…": "Đang bay lên bản đồ…",
+  "Scroll in once more, or press +, to go down to the street": "Cuộn thêm một nấc hoặc nhấn + để xuống phố",
+  "The street view has not reached this place yet": "Nơi này chưa có khung cảnh đường phố",
+  "Nearest: {place} ({km} km)": "Gần nhất: {place} ({km} km)",
+  "To the nearest place ({km} km)": "Đến nơi gần nhất ({km} km)",
+  "This computer has no graphics chip for the street view: the map goes no closer": "Máy này không có card đồ họa đủ mạnh nên không xuống phố được. Bản đồ chỉ phóng tới đây.",
+  "On the way down to the street…": "Đang xuống phố…",
+  "Scroll on to go back up to the map": "Cuộn thêm để về bản đồ",
+  "WASD to walk · Esc or scroll out for the map": "WASD để đi · Esc hoặc cuộn ra xa để về bản đồ",
+  "WASD or the arrow keys to walk · drag to look around · {k} to get on a vehicle · {m} for the map · Esc for the menu": "WASD hoặc phím mũi tên để đi · kéo chuột để nhìn quanh · {k} để lên xe · {m} để mở bản đồ · Esc để mở bảng chọn",
+  "House number {n} is not on the map: to the street": "Bản đồ chưa có số nhà {n}: đến con đường này",
+  "Nothing by that name in this area": "Không tìm thấy tên này trong khu vực. Hãy thử tên khác hoặc bấm thẳng lên bản đồ.",
+  "The search could not load. Check the connection and try again.": "Không tải được phần tìm kiếm. Kiểm tra kết nối rồi thử lại.",
+  "Street": "Đường",
+  "House number": "Số nhà",
+  "Station": "Nhà ga",
+  "Sight": "Điểm tham quan",
+  "Park": "Công viên",
+  "School": "Trường học",
+  "Hotel": "Khách sạn",
+  "Restaurant": "Nhà hàng, quán ăn",
+  "Café": "Quán cà phê",
+  "Bus stop": "Trạm xe buýt",
+  "Shopping centre": "Trung tâm thương mại",
+  "Supermarket": "Siêu thị",
+  "Apartments": "Chung cư",
+  "Cinema": "Rạp chiếu phim",
+  "Theatre": "Nhà hát",
+  "Post office": "Bưu điện",
+};
+addDict("vi-flight", D);
+export default D;

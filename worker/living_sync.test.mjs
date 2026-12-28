@@ -112,6 +112,14 @@ assert.deepEqual(P.parseClient(JSON.stringify(N.netRevive(100, 200))), { t: "rev
   assert.equal(blastHurtB[0].soot, 1);
   assert.ok(blastHurtB[0].hp < hpBeforeBlastB);
 
+  // A pushed street thing: those near hear of it, the sender does not, nonsense does not pass
+  const push = { kind: "motorbike", id: "120,45", p: [12, 10, 0.9], j: [0, 210.04, 0] }, aN = a.sent.length;
+  await room.webSocketMessage(a, JSON.stringify(N.netPush(push)), expT + 50);
+  assert.deepEqual(b.sent.at(-1), { t: "push", id: "aaaa0001", kind: "motorbike", thing: "120,45", p: [12, 10, 0.9], j: [0, 210, 0] });
+  assert.equal(a.sent.length, aN);
+  for (const bad of [{ ...push, j: [0, 1e5, 0] }, { ...push, kind: "<b>" }, { ...push, p: [1, 2] }]) assert.equal(P.parseClient(JSON.stringify({ t: "push", ...bad })), null);
+  b.sent.push({ t: "end" }); await room.webSocketMessage(a, JSON.stringify(N.netPush({ ...push, p: [500, 10, 0.9] })), expT + 5000); assert.equal(b.sent.at(-1).t, "end");
+
   // Duplicate explode packet is strictly idempotent (ignored)
   const bLen = b.sent.length;
   await room.webSocketMessage(c, JSON.stringify(N.netVehExplode("veh_99")), expT + 100);

@@ -4,8 +4,8 @@ export default {
   "Mute sound": "Tắt / bật âm thanh",
   "Sound on": "Đã bật âm thanh",
   "Sound off": "Đã tắt âm thanh",
-  "Spatial audio": "Âm thanh không gian",
-  "Master volume": "Âm lượng chính",
+  "Spatial audio": "Bật âm thanh",
+  "Master volume": "Âm lượng",
   "Procedural spatial audio synthesised in your browser (traffic, weather, streets and landmarks). Press {k} to mute.":
-    "Âm thanh không gian tạo trực tiếp trong trình duyệt (xe cộ, thời tiết, phố xá và địa danh). Nhấn {k} để tắt/bật.",
+    "Tiếng xe cộ, thời tiết, phố xá và địa danh quanh bạn. Nhấn {k} để tắt hoặc bật.",
 };

@@ -38,7 +38,21 @@ SOURCES = [
          license="Copernicus DEM licence (GLO-30: free for the general public, attribution required): " + COP30_NOTICE,
          description="Global digital surface model at 1 arc-second (about 30 m), same surface and tiling as GLO-90. "
          "Used for the finer terrain near the player in the role-play country layer (a 25 m grid per 6.4 km tile, "
-         "web/dev/country/vnciv_fine_<sha>.pmtiles) where its 1° tiles were read; GLO-90 elsewhere.",
+         "web/dev/country/vnciv_fine_<sha>.pmtiles) where its 1° tiles were read; GLO-90 elsewhere. Roofs and crowns are taken off "
+         "first (pipeline/ground.py). Known limit: where roofs stand more than 330 m wide without an open cell, about 2 to 4 m "
+         "of them stay in the ground (Hà Nội's Old Quarter).",
          used_for=["Role-play mode: the terrain near the player (mountain slopes, ridges, valleys)"],
+         files=[]),
+    # The heights are stored per street point (computed along OpenStreetMap's lines). The way out, should that not be
+    # allowed: a plain smoothed grid (data/interim/game/heights-plain/, not served). Measured on Cao Bằng: 16 kB gzip
+    # against 26; street pieces steeper than 15 %: 188 against 124 of 7,233; no steps either way.
+    dict(id="game_fabdem_30", title="FABDEM V1-2 (Forest And Buildings removed Copernicus DEM, 30 m)",
+         publisher="University of Bristol (Hawker et al. 2022)", homepage="https://data.bris.ac.uk/data/dataset/s5hqmjcdj8yo2ibzi9b4ew3sn",
+         license="CC BY-NC-SA 4.0 (non-commercial, share-alike)",
+         description="Copernicus GLO-30 with tree and building heights removed by a model, 1° × 1° tiles at 30 m. Used for "
+         "the ground and street heights inside the role-play town squares. Under CC BY-NC-SA 4.0: the files "
+         "web/data/game/heights/*.json and no other; its values are not written into the town scenes, the street tiles or "
+         "any other OpenStreetMap-derived file. Only the 37 tiles the squares touch are fetched.",
+         used_for=["Role-play mode: ground and street heights inside the town squares"],
          files=[]),
 ]

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-cantho.glb.gz",
-  "bytes": 183443,
-  "glb_bytes": 828284,
+  "bytes": 126945,
+  "glb_bytes": 617636,
   "assets": [
    "lma_caucantho"
   ]
@@ -78,7 +78,7 @@
      -303.9
     ]
    ],
-   "verts": 17366,
+   "verts": 17295,
    "tris": 9708,
    "tint": [],
    "note": "Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 144 fan stays",
@@ -169,8 +169,8 @@
      "level": 0,
      "file": "lma-vn-cantho.glb.gz",
      "tris": 9708,
-     "verts": 17366,
-     "bytes": 183443,
+     "verts": 17295,
+     "bytes": 126945,
      "screen": 0.25
     },
     {
@@ -178,7 +178,7 @@
      "file": "lod/lma-vn-cantho-l1.glb.gz",
      "tris": 4854,
      "verts": 9384,
-     "bytes": 147505,
+     "bytes": 94578,
      "screen": 0.1
     },
     {
@@ -186,7 +186,7 @@
      "file": "lod/lma-vn-cantho-l2.glb.gz",
      "tris": 1940,
      "verts": 4456,
-     "bytes": 69726,
+     "bytes": 49359,
      "screen": 0.04
     },
     {
@@ -194,7 +194,7 @@
      "file": "lod/lma-vn-cantho-l3.glb.gz",
      "tris": 1392,
      "verts": 3354,
-     "bytes": 54108,
+     "bytes": 39538,
      "screen": 0
     }
    ]

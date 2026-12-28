@@ -462,6 +462,11 @@ PLANT = re.compile(r"^(tree_|palm_|bamboo_|banyan_|blossom_tree|mangrove_|cay_|f
                    r"coffee_|rubber_tree|sugarcane|banana_|seagrass|water_hyacinth|cover_)")
 
 
+def _barks():
+    from foliage_atlas import BARK_UV  # a vertex with one of these is wood
+    return {tuple(q) for q in BARK_UV.values()}
+
+
 def _white_uv():
     from foliage_atlas import WHITE_UV
     return WHITE_UV
@@ -594,7 +599,7 @@ class Asset:
         rm_attr = me.color_attributes.new("RM", 'FLOAT_COLOR', 'CORNER') if self.pbr else None
         uv_layer = me.uv_layers.new(name="UVMap") if self.has_uv else None
         default_uv = (0.5, 0.5) if self.has_trim else _white_uv()
-        seed = sum(map(ord, self.name))
+        seed, barks = sum(map(ord, self.name)), _barks()
         DUST = (0.52, 0.45, 0.36)
 
         for p in me.polygons:
@@ -616,7 +621,8 @@ class Asset:
                         hit = bvh.ray_cast(pos + n * 0.004 + w * 0.002, w, R)
                         if hit[0] is not None:
                             occ += 1.0 - (hit[3] / R) * 0.6
-                    ao = cache[key] = 1.0 - 0.62 * occ / len(dirs)
+                    wood = self.has_uv and self.UV[vi] is not None and tuple(self.UV[vi]) in barks  # (a crown's leaves darken the boughs to half, the bole not at all: a ring at the fork, the sun's own shade on top)
+                    ao = cache[key] = 1.0 - (0.25 if wood else 0.62) * occ / len(dirs)
                 rgb, rough, metal = list(base[:3]), base[3], base[4]
                 if self.wear:
                     x, y, z = self.V[vi]

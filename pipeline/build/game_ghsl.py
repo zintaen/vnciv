@@ -25,7 +25,7 @@ _HOUSE_RE = re.compile(
     r"^(?:castle|monument|house|detached|semidetached_house|bungalow|villa|farm|farmhouse|cabin|terrace)$",
     re.IGNORECASE,
 )
-_MAPPED_SRCS = frozenset((1, 2, 4))
+_MAPPED_SRCS = frozenset((1, 2, 4, 5))
 
 
 def jsround(v: float) -> int:

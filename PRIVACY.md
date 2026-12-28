@@ -1,34 +1,59 @@
 # Privacy
 
 What https://atlasvn.online stores about visitors and players, and where in this repository each statement is
-implemented. The site shows a short version under **Số liệu › Nguồn** (Data › Sources, the atlas) and in the role-play **Account** dialog
-("Privacy: what is kept and how to delete it"). If code and this file disagree, the code is what runs; please open an
-issue.
+implemented. The site shows a short version under **⋯ › Về bản đồ này › Quyền riêng tư** (About this map, Privacy). If
+code and this file disagree, the code is what runs; please open an issue.
+
+## Who is responsible, and your rights
+
+CyberSkill, the studio that makes the atlas, decides what is kept and answers for it (the Law on Personal Data
+Protection, 91/2025/QH15, and Decree 356/2025/NĐ-CP, both in force since 1 January 2026; they replaced Decree 13/2023).
+Under that law you may ask what is held about you, have it corrected, copied, restricted or deleted, withdraw your
+consent, object, complain, and sue. Write through the contact form (the Author dialog). The data that can be traced to
+a person at all is the contact message you send and, from the time before 26 December 2026, an account; errors and
+counts carry nothing we could find you by. The atlas asks nobody's age and is not made to collect data from children.
+
+The services behind the site are run by companies abroad: Cloudflare (pages, map files, the Worker and its database),
+Supabase (errors, counts, contact messages, live weather files) and Resend (mail). Sending the contact form sends your
+data to them.
 
 ## The atlas (no account)
 
-- **No cookies, no stored ID.** Preferences (theme groups, recent themes, display settings) and anything personal you
+- **No cookies, no stored ID.** (One exception, only while you delete an old account: the sign-in cookie below.) Preferences (theme groups, recent themes, display settings) and anything personal you
   make stay in your browser's local storage. The service worker caches the site's files for offline use.
 - **Anonymous error reports and usage counts** (`web/js/app/telemetry.js` →
   `supabase/functions/vnciv-telemetry`, tables in `supabase/migrations/20261128130000_telemetry.sql`):
   - errors: message, script path, line/column, stack (origin, query and hash removed), page path, language, viewport
     class (phone/tablet/desktop), site version, browser family; at most 5 per page view;
-  - events: an allow-list of names with fixed fields (page view, theme chosen, layer toggled, story opened, tour
+  - events: an allow-list of names with fixed fields (page view with the page path, the language and the host name of the
+    site you came from, theme chosen, layer toggled, story opened, tour
     started, search used *by kind of result, never the text*, advisor opened, share, contact sent, embed host); at most
     60 per page view;
   - no IP address and no user agent is stored (only the browser family). For rate limiting, requests are counted per
     salted hash of the IP and the day; those rows are deleted after 2 days. Error and event rows are kept.
   - nothing is sent when the browser has **Do Not Track** or **Global Privacy Control** on, or on localhost.
-- **Performance telemetry** (`web/js/app/perf.js` → `worker/perf.js`, `worker/migrations/0003_perf.sql`): anonymized coarse performance buckets (`POST /api/perf`) sent at session end; no personal identifiers.
+- **Performance classes** (`web/js/app/perf.js` → `worker/perf.js`, `worker/migrations/0003_perf.sql`): not sent while
+  online play is off. When it is on: once per visit, coarse classes only (memory, processor, screen, frame rate), added to
+  counts per day that are deleted after 180 days; no identifier.
 - **Contact form** (Author dialog; `web/js/app/contact.js` → `supabase/functions/vnciv-contact`,
   `supabase/migrations/20261128120000_contact.sql`): stores the name (optional), email and message you send, the
   language, the page URL, your browser's user agent and a salted hash of your IP (never the raw IP), and e-mails the
-  message to CyberSkill through Resend. At most 5 messages per hour per IP hash. No automatic deletion is set up.
+  message to CyberSkill through Resend. At most 5 messages per hour per IP hash. It is used only to answer you and to stop abuse. It is
+  deleted from the database after 12 months (`supabase/migrations/20261227000000_contact_retention.sql`); the copy in the
+  mailbox stays until you ask for its deletion.
 - **Other requests from your browser**: map tiles from `tiles.atlasvn.online`, live weather files and the endpoints above
   on Supabase, and photos and facts from Wikimedia Commons and Wikidata. These services receive your IP address as part
   of the request, under their own policies; the site sends them no identifier.
 
 ## Nhập vai (role-play)
+
+**Playing together, chat and accounts are switched off** (since 26 December 2026; the switch: `web/js/ext/game/online.js`).
+The page connects to no game or chat server and shows no sign-in; the character and the game stay in your browser (Game
+save, below). If you made an account before and want it deleted: **About this map → Privacy → Delete an old account**,
+with its email and PIN; it goes from the server at once. If that does not work, or the PIN is forgotten, write to us
+through the contact form (Contact, below). The Worker answers none of these routes except what that deletion needs (sign
+in, sign out, delete), and goes on purging what has expired. What follows about accounts, progress, presence, chat, parties and the cloud save says what is stored of that
+time, and what applies if they are switched on again.
 
 Guests can play without an account; then nothing about them is stored on the server.
 
@@ -46,7 +71,7 @@ Guests can play without an account; then nothing about them is stored on the ser
 
 **Never stored on the server in a readable form:** age, gender, former home province or anything else picked in the
 character dialog: those stay in your browser (and, only if you turn on the cloud save, inside its encrypted copy). (The optional "generation" field went with the generation journey on 30 November
-2026; a value saved before is deleted from your browser the next time the role-play opens.) Sign-up asks for consent (Decree 13/2023/NĐ-CP).
+2026; a value saved before is deleted from your browser the next time the role-play opens.) Sign-up asks for consent (Law 91/2025/QH15).
 
 **Progress and leaderboard** (`worker/progress.js`, `worker/migrations/0002_progress.sql`): for signed-in players, the
 scene last arrived in and its time, and one row per scored item per week with the home province at that moment. Rows
@@ -71,7 +96,7 @@ number and the time of the last write; it cannot read your save. When two device
 and the device whose copy was replaced keeps it as a local backup (`vnciv-save-backup`), which Account can put back.
 Account → Delete the cloud copy removes it at once; a PIN reset removes it (the new PIN cannot open it); deleting the
 account removes it. If you forget your PIN, the cloud copy cannot be opened by anyone. The box is off until you tick it (explicit
-consent, Decree 13/2023/NĐ-CP); the save key is a separate derivation from the sign-in value above.
+consent, Law 91/2025/QH15); the save key is a separate derivation from the sign-in value above.
 
 **Known limit of a 6-digit PIN.** A 6-digit PIN has only 10^6 values. The slow key derivations and the pepper make
 guessing expensive and stop anyone who has only a copy of the database, but someone who held both the database and the
@@ -101,7 +126,7 @@ notebook.
 
 **"Hỏi thêm" AI guide** (`worker/ask.js`): switched off; it answers "not enabled" and receives no free text.
 
-**Delete my account** (Account → Delete my account, confirmed with your email and PIN) removes your player row, sessions, reset
+**Delete my account** (About this map → Privacy → Delete an old account, confirmed with your email and PIN) removes your player row, sessions, reset
 code, progress, scores and cloud save at once (`worker/auth.js`). Expired sessions and codes are purged daily.
 
 On failures the Worker logs the request path and an error name (for a failed reset email, the mail service's error

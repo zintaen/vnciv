@@ -9,12 +9,14 @@
 import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { preserveGm } from "./detail/mask.js";
 import { Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "../../vendor/three/three.module.js";
+import { reflectance, screenCode } from "../../core/util.js";
+import { SKYU, SKY_GLSL } from "./look/sky.js";
 
 const NL = 8; // layers in the arrays (ground.json layers, in order)
 export const GROUND = {
   uMirror: { value: 0 }, uStubble: { value: 0 }, uTime: { value: 0 }, uTex: { value: 0 }, uCover: { value: 0 },
   uGA: { value: null }, uGN: { value: null }, uNear: { value: new Vector2(260, 420) }, uTile: { value: new Array(NL).fill(3) },
-  uSkyTop: { value: new Color("#86aed4") }, uSkyHor: { value: new Color("#e2e4df") }, uSun: { value: new Vector3(0.3, 0.8, 0.2) }, uSunC: { value: new Color("#fff1d6") }, uNight: { value: 0 },
+  uSkyTop: SKYU.skTop, uSkyHor: SKYU.skHor, uSun: SKYU.skSun, uSunC: SKYU.skSunC, uNight: SKYU.skNight, // (the four before: gpu.js)
 };
 const RICE = new Set([2]), FIELD = new Set([3, 6, 13, 15]), FOREST = new Set([4, 5, 12]);
 
@@ -143,18 +145,13 @@ export function loadGroundTextures(G) {
   })().catch((e) => { console.warn("game: ground textures", e); return false; }));
 }
 
-/** The hour's sky (world.js setDay): the paddies and ponds mirror it. */
-export function setSky(top, hor, sun, sunC, night) {
-  GROUND.uSkyTop.value.copy(top); GROUND.uSkyHor.value.copy(hor); GROUND.uSun.value.copy(sun); GROUND.uSunC.value.copy(sunC); GROUND.uNight.value = night;
-}
-
 const V = "attribute vec4 lu;\nattribute vec4 gw0;\nattribute vec4 gw1;\nvarying vec4 vLu;\nvarying vec4 vW0;\nvarying vec4 vW1;\nvarying vec3 vWP;\nvarying vec3 vWN;";
 const FR = `varying vec4 vLu;\nvarying vec4 vW0;\nvarying vec4 vW1;\nvarying vec3 vWP;\nvarying vec3 vWN;
 uniform float uMirror; uniform float uStubble; uniform float uTime; uniform float uTex; uniform float uCover;
 uniform highp sampler2DArray uGA; uniform highp sampler2DArray uGN; uniform vec2 uNear; uniform float uTile[${NL}];
-uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uSun; uniform vec3 uSunC; uniform float uNight;
-uniform float uRows; uniform vec3 uRowSoil; uniform float uGeo;
-vec3 gN; float gR; vec3 gE; float gWet;
+${SKY_GLSL}uniform float uNight;
+uniform float uRows; uniform vec3 uRowSoil; uniform float uGeo; uniform float uLand; uniform vec3 uWood;
+vec3 gN; float gR; vec3 gE; float gWet; float gMir = 0.0;
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(gh(i), gh(i + vec2(1.0, 0.0)), f.x), mix(gh(i + vec2(0.0, 1.0)), gh(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -169,8 +166,6 @@ void layer(int i, float w, vec2 p, vec2 gx, vec2 gy, float mixv, inout vec4 A, i
   N += w * vec3(n.x, n.z, -n.y); // (tangent x = east, y up in the image = north: world y up)
 #endif
 }
-// the sky in a direction (the dome's gradient: world.js skyDome) + the sun's glint
-vec3 skyIn(vec3 r) { return mix(uSkyHor, uSkyTop, smoothstep(0.0, 0.45, r.y)) + uSunC * pow(max(dot(r, normalize(uSun)), 0.0), 120.0) * 2.0 * (1.0 - uNight); }
 vec3 paint(vec3 base) {
   gN = normalize(vWN); gR = 0.92; gE = vec3(0.0); gWet = 0.0;
   vec2 p = vWP.xz; float far = clamp(1.0 - length(fwidth(p)) / 3.0, 0.0, 1.0);
@@ -178,6 +173,9 @@ vec3 paint(vec3 base) {
   float near = uTex * (1.0 - smoothstep(uNear.x, uNear.y, dist));
   if ((far <= 0.0 || vLu.x + vLu.y + vLu.z < 0.02) && near <= 0.0 && vLu.w < 0.02) return base;
   float slope = 1.0 - clamp(vWN.y, 0.0, 1.0);
+  // what is laid on as a picture (crowns, soil, grass) comes from the side where the ground is steeper than ~45°: from above it was drawn out into streaks down a cliff. (The change runs along a ragged line)
+  vec3 fN = abs(normalize(cross(dFdx(vWP), dFdy(vWP)))); // (the face's own: the smooth one is a slope's, not its cliff's)
+  vec2 pc = fN.y < 0.7 + 0.12 * (gn((vWP.xz + vWP.y) / 2.0) - 0.5) ? vec2(fN.x > fN.z ? vWP.z : vWP.x, vWP.y) : p;
   vec2 blk = floor(p / 190.0); float a = gh(blk) * 1.57; mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a)); vec2 q = R * p;
   // flat fields: plots in blocks (each block turned its own way), bunds between them, a canal along each block's edge
   vec2 sz = vec2(24.0 + 10.0 * gh(blk + 3.0), 15.0 + 6.0 * gh(blk + 7.0)), cell = floor(q / sz), f = fract(q / sz) * sz;
@@ -204,8 +202,8 @@ vec3 paint(vec3 base) {
   field = mix(field, field * (0.72 + 0.28 * step(0.5, fract(vWP.y / 0.9))), terr);             // rows along the contours
   field = mix(field, bundC, bund * 0.5);
   // forest: a canopy of crowns (~6 m) with darker gaps between them, lit by its own relief (the crowns' normals)
-  float cr0 = gn(p / 6.0) * 0.65 + gn(p / 2.6) * 0.35, crx = gn((p + vec2(1.2, 0.0)) / 6.0) * 0.65 + gn((p + vec2(1.2, 0.0)) / 2.6) * 0.35, crz = gn((p + vec2(0.0, 1.2)) / 6.0) * 0.65 + gn((p + vec2(0.0, 1.2)) / 2.6) * 0.35;
-  vec3 forest = base * (0.55 + 0.75 * smoothstep(0.25, 0.75, cr0)) * (0.85 + 0.3 * gn(p / 23.0));
+  float cr0 = gn(pc / 6.0) * 0.65 + gn(pc / 2.6) * 0.35, crx = gn((pc + vec2(1.2, 0.0)) / 6.0) * 0.65 + gn((pc + vec2(1.2, 0.0)) / 2.6) * 0.35, crz = gn((pc + vec2(0.0, 1.2)) / 6.0) * 0.65 + gn((pc + vec2(0.0, 1.2)) / 2.6) * 0.35;
+  vec3 forest = base * (0.55 + 0.75 * smoothstep(0.25, 0.75, cr0)) * (0.85 + 0.3 * gn(pc / 23.0));
   vec3 crownN = normalize(vec3(-(crx - cr0) * 6.0, 1.0, -(crz - cr0) * 6.0));
   float rowsW = uRows > 0.0 ? 1.0 - smoothstep(0.012, 0.035, slope) : 0.0; // (the crops on the plateaus' gentle ground; the ranges' steep forest stays a canopy)
   if (rowsW > 0.0) { // (a region's tree crops, ground.json rows: coffee in rows uRows m apart, bare soil between, along each block's axis)
@@ -227,7 +225,7 @@ vec3 paint(vec3 base) {
   // forest past the crowns' detail (a pixel over ~1 m): stands and gaps of ~30 m, then their mean, a shade darker than
   // the palette (a closed canopy, not a lawn under scattered trees)
   float px = length(fwidth(p)), farF = smoothstep(0.6, 3.0, px), aa2 = 1.0 - smoothstep(12.0, 45.0, px);
-  float st = gn(p / 30.0) * 0.7 + gn(p / 11.0) * 0.3, stx = gn((p + vec2(6.0, 0.0)) / 30.0) * 0.7 + gn((p + vec2(6.0, 0.0)) / 11.0) * 0.3, stz = gn((p + vec2(0.0, 6.0)) / 30.0) * 0.7 + gn((p + vec2(0.0, 6.0)) / 11.0) * 0.3;
+  float st = gn(pc / 30.0) * 0.7 + gn(pc / 11.0) * 0.3, stx = gn((pc + vec2(6.0, 0.0)) / 30.0) * 0.7 + gn((pc + vec2(6.0, 0.0)) / 11.0) * 0.3, stz = gn((pc + vec2(0.0, 6.0)) / 30.0) * 0.7 + gn((pc + vec2(0.0, 6.0)) / 11.0) * 0.3;
   vec3 forFar = mix(base * mix(0.66, 0.42 + 0.5 * st, aa2), mix(uRowSoil, base * 0.6, 0.6), rowsW);
   col = mix(col, forFar, vLu.z * farF);
   gN = normalize(mix(gN, normalize(gN + vec3(-(stx - st), 0.0, -(stz - st)) * 3.0), vLu.z * farF * aa2));
@@ -237,18 +235,19 @@ vec3 paint(vec3 base) {
   col *= 1.0 - 0.18 * riser * (vLu.x + vLu.y) * far; // (a riser's bare earth, a shade darker than the crop above it)
   // water: the class's (rivers, ponds) + flooded paddies + canals, near the camera (the far paint stands for it)
   float wet = clamp(vLu.w + vLu.x * max(flood, canal), 0.0, 1.0);
+  wet = smoothstep(0.35, 0.6, wet) * (1.0 - smoothstep(0.012, 0.022, slope)); // (level, with a shore: the land data's 100 m cells of water ran up the hillsides)
   if (near > 0.0) {
-    vec2 gx = dFdx(p), gy = dFdy(p); vec4 A = vec4(0.0); vec3 N = vec3(0.0); float mv = smoothstep(0.3, 0.7, gn(p / 9.0));
-    layer(0, vW0.x, p, gx, gy, mv, A, N); layer(1, vW0.y, p, gx, gy, mv, A, N); layer(2, vW0.z, p, gx, gy, mv, A, N); layer(3, vW0.w, p, gx, gy, mv, A, N);
-    layer(4, vW1.x, p, gx, gy, mv, A, N); layer(5, vW1.y, p, gx, gy, mv, A, N); layer(6, vW1.z, p, gx, gy, mv, A, N); layer(7, vW1.w, p, gx, gy, mv, A, N);
+    vec2 gx = dFdx(pc), gy = dFdy(pc); vec4 A = vec4(0.0); vec3 N = vec3(0.0); float mv = smoothstep(0.3, 0.7, gn(pc / 9.0));
+    layer(0, vW0.x, pc, gx, gy, mv, A, N); layer(1, vW0.y, pc, gx, gy, mv, A, N); layer(2, vW0.z, pc, gx, gy, mv, A, N); layer(3, vW0.w, pc, gx, gy, mv, A, N);
+    layer(4, vW1.x, pc, gx, gy, mv, A, N); layer(5, vW1.y, pc, gx, gy, mv, A, N); layer(6, vW1.z, pc, gx, gy, mv, A, N); layer(7, vW1.w, pc, gx, gy, mv, A, N);
     float sw = vW0.x + vW0.y + vW0.z + vW0.w + vW1.x + vW1.y + vW1.z + vW1.w;
     if (sw > 0.05) {
-      A /= sw; vec3 alb = A.rgb * (0.88 + 0.24 * gn(p / 13.0));            // (a slow mottle over the tiles)
+      A /= sw; vec3 alb = A.rgb * (0.88 + 0.24 * gn(pc / 13.0));            // (a slow mottle over the tiles)
       // a paddy reads as its canopy past the cover plants' ring (cover.js uCover; 0 = no plants: the canopy all along):
       // the grass layer's blades at the stage's colour; inside it mud with the plants on it, straw on cut plots; the
       // bunds grassed (flooded plots: the water below)
       vec3 riceN = alb, forN = alb, gr = alb, grM = vec3(0.1);
-      if (vLu.x + vLu.z > 0.02) { float tg = 1.0 / uTile[4]; gr = textureGrad(uGA, vec3(p * tg, 4.0), gx * tg, gy * tg).rgb; grM = textureLod(uGA, vec3(0.5, 0.5, 4.0), 20.0).rgb; }
+      if (vLu.x + vLu.z > 0.02) { float tg = 1.0 / uTile[4]; gr = textureGrad(uGA, vec3(pc * tg, 4.0), gx * tg, gy * tg).rgb; grM = textureLod(uGA, vec3(0.5, 0.5, 4.0), 20.0).rgb; }
       // a forest is its canopy seen from afar (the far paint, with the grass layer's grain); the floor only under it
       if (vLu.z > 0.02) forN = mix(alb, forest * gr / max(grM, vec3(0.005)), smoothstep(35.0, 90.0, dist));
       if (vLu.x > 0.02) {
@@ -273,29 +272,57 @@ vec3 paint(vec3 base) {
     float dx = cos(p.x * 0.9 + t * 1.3) * 0.5 + cos((p.x + p.y) * 2.3 + t * 2.1) * 0.35 + cos((p.x - p.y) * 4.1 - t * 2.9) * 0.2;
     float dz = cos(p.y * 0.8 - t * 1.1) * 0.5 + cos((p.x + p.y) * 2.3 + t * 2.1) * 0.35 - cos((p.x - p.y) * 4.1 - t * 2.9) * 0.2;
     vec3 n = normalize(vec3(-dx * 0.05 * fade, 1.0, -dz * 0.05 * fade)), v = normalize(cameraPosition - vWP);
-    float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-    vec3 r = reflect(-v, n), deep = mix(vec3(0.16, 0.2, 0.14), vec3(0.05, 0.07, 0.08), uNight);
-    vec3 under = mix(deep, col * 0.5, 0.35); // (muddy shallow water: some of the bottom shows)
+    float fr = 0.06 + 0.94 * pow(1.0 - max(dot(n, v), 0.0), 3.2); gMir = fr * wet; // (steeper than bare Fresnel: small waves turn their faces to the eye)
+    vec3 r = reflect(-v, n), deep = mix(vec3(0.035, 0.105, 0.085), vec3(0.02, 0.035, 0.04), uNight);
+    vec3 under = mix(deep, col * 0.3, 0.35); // (muddy shallow water: some of the bottom shows)
     col = mix(col, under, wet);
-    gE = skyIn(r) * fr * wet * mix(1.0, 0.35, uNight);
+    gE = lookSky(r) * fr * wet * mix(1.0, 0.35, uNight);
     gR = mix(gR, 1.0, wet); gN = mix(gN, n, wet); gWet = wet;
   }
   return col;
 }`;
 
+// the land from afar, in the role-play (its colours: landPalette): it differs from slope to slope and plot to plot, a closed canopy on wooded hills
+const LAND = `
+if (uLand > 0.5) {
+  vec2 p = vWP.xz + vWP.y * vec2(0.6, 0.35); float dist = length(cameraPosition - vWP), px = length(fwidth(p)), v = gn(p / 140.0) * 0.6 + gn(p / 47.0) * 0.4, up = 1.0 - clamp(vWN.y, 0.0, 1.0);
+  float dry = vLu.w * (1.0 - gWet), wood = clamp(vLu.z + dry * smoothstep(0.012, 0.03, up), 0.0, 1.0), k = clamp(vLu.x + vLu.y + wood, 0.0, 1.0) * smoothstep(20.0, 60.0, dist) * (1.0 - gWet);
+  vec3 land = mix(diffuseColor.rgb, uWood, dry);
+  float cr = mix(0.5, gn(p / 11.0) * 0.6 + gn(p / 4.7) * 0.4, clamp(1.7 - px * 0.35, 0.0, 1.0)), st = gn(p / 38.0); // (crowns and stands, as long as a pixel can hold them)
+  land *= mix(vec3(1.0), mix(vec3(0.76, 0.84, 0.92), vec3(1.24, 1.16, 1.08), v), k);
+  land *= mix(1.0, mix(0.5, 1.5, smoothstep(0.2, 0.8, cr * 0.7 + st * 0.3)), wood * k);
+  float turf = max((vLu.z + vLu.y) * (1.0 - smoothstep(45.0, 75.0, dist)), wood) * (1.0 - gWet); // (between the blades: turf, not bare earth)
+  diffuseColor.rgb = mix(land, uWood * (0.7 + 0.7 * gn(p * 1.7)) , 0.72 * turf * smoothstep(0.25, 0.6, gn(p / 3.1) * 0.5 + 0.35));
+}`;
+/** The land's colours in a region (vehmix's) this month (1 … 12): {class: "#rrggbb"}, linear shares as the vertex colours are, from the
+ *  satellite's (ground.json land), the red by the month's NDVI. LIFT and DEEP are chosen by eye: a sunlit slope is brighter and
+ *  clearer than the year's median seen through the air from above. Rice keeps its stage's colour. Pure. */
+const LIFT = 1.5, DEEP = 1.7;
+export function landPalette(doc, region, month) {
+  const R = doc.land?.regions, L = R?.[region] || R?.red_river; if (!L) return {};
+  const of = (c) => L.classes[c] || (c === 5 && L.classes[4] ? L.classes[4].map((v, i) => (v + (L.classes[6] || L.classes[4])[i]) / 2) : c === 15 ? L.classes[6] : null), out = {};
+  for (const c of [3, 4, 5, 6, 11, 12, 13, 15]) {
+    const e = of(c); if (!e) continue;
+    const l = 0.2126 * e[0] + 0.7152 * e[1] + 0.0722 * e[2], red = c === 13 ? 1 : 1 + (L.red[month - 1] - 1) * (c === 4 || c === 12 ? 0.2 : 0.4); // (the month's share is tempered: its NDVI has the fallow paddies in it)
+    out[c] = screenCode(e.map((v, i) => l * (v / l) ** DEEP * LIFT * (i ? 1 : red)));
+  }
+  return out;
+}
+
 /** Patch a terrain material (MeshLambertMaterial with vertexColors) to paint the ground; geometry needs lu, gw0, gw1;
  *  rows: the region's tree-crop rows ({m, soil}, classWeights W.rows) or null; geo: the terraces are geometry here
- *  (cover.js), no painted bands. */
-export function groundMaterial(m, rows = null, geo = false) {
+ *  (cover.js), no painted bands; wood: the role-play's wooded slope, "#rrggbb" (landPalette), without it the 2.5D map's plain land. */
+export function groundMaterial(m, rows = null, geo = false, wood = null) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, GROUND, { uRows: { value: rows?.m || 0 }, uRowSoil: { value: new Color(rows?.soil || "#000000") }, uGeo: { value: geo ? 1 : 0 } }); // (rows: the tile's region's, classWeights)
+    Object.assign(s.uniforms, GROUND, SKYU, { uRows: { value: rows?.m || 0 }, uRowSoil: { value: new Color(rows?.soil || "#000000") }, uGeo: { value: geo ? 1 : 0 }, uLand: { value: wood ? 1 : 0 }, uWood: { value: new Vector3(...reflectance(wood || "#5a7147")) } }); // (rows: the tile's region's, classWeights)
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + V)
       .replace("#include <project_vertex>", "#include <project_vertex>\nvLu = lu; vW0 = gw0; vW1 = gw1; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FR)
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = paint(diffuseColor.rgb);")
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = paint(diffuseColor.rgb);" + LAND)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = gR;")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += gE;");
+    s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.a *= 1.0 - gMir * skMask;"); // (post.js SSR: the water's mask)
   };
   m.customProgramCacheKey = () => "ground2";
   m.userData.gm = { ...m.userData.gm, ground: { uni: GROUND, rows: rows?.m || 0, rowSoil: rows?.soil || "#000000", geo: !!geo } };

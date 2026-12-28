@@ -27,3 +27,8 @@ for (const a of road) {
 // vehicleFitsLane: a car within 0.8 of its lane passes, one wider fails; a free figure (no carrier) is not judged
 assert.deepEqual(R.vehicleFitsLane([{ w: 3, carrier: 4 }, { w: 3.5, carrier: 4 }, { w: 9, carrier: null }]).map((m) => m.w), [3.5]);
 console.log("rules/traffic ok");
+{ // a road across the country beside a close view: the grid holds only what lies about the movers (it overran a Map)
+  const long = { xy: Array.from({ length: 2000 }, (_, i) => (i % 2 ? 100 : 5 * i)), hw: 0.01 }, near = { xy: [0, 5, 10, 5], hw: 0.1 };
+  const bad = R.offRoad([{ id: 1, x: 5, y: 5.05 }, { id: 2, x: 5, y: 6 }], [long, near], 0.0002);
+  if (bad.length !== 1 || bad[0].id !== 2) throw new Error("offRoad near a long road");
+}

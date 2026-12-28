@@ -35,6 +35,7 @@ import urllib.request
 from pathlib import Path
 
 CHURN_NOISE = 1.10  # head's churn may be up to 10 % over main's (the spread of means between runners)
+CHURN_ACCEPTED = "2026.12.6"  # the one release whose churn the owner accepted over that (2026-12-28); the next number is held to it again
 HIST_N = 7  # main's churn: the median of up to this many measurements of main (this one and the last pushes')
 PORT = 8790
 RUN = re.compile(r"^run \d+/\d+: memory B ([\d.]+) · GPU ([\d.]+) · churn \(c\) ([\d.]+)", re.M)
@@ -148,7 +149,10 @@ def measure(head, tree, out_path, runs=None, part="0/1"):
     finally:
         srv.terminate()
     Path(out_path).write_text(json.dumps(res))
-    return 0
+    for name, r in res.items():
+        if r["err"]:
+            print(f"::error::{name}: {r['err']}", flush=True)
+    return int(Path(out_path).name.startswith("head") and any(r["err"] for r in res.values()))  # (red where it broke, not in the comparison alone; main's own is no fault of the head)
 
 
 def pool(files):
@@ -164,8 +168,14 @@ def pool(files):
     return out
 
 
-def compare(files, baseline="measured in this run", hist=None, main_sha=None):
-    """head-*.json and main-*.json (by file name), matched by check name; hist: history() of the pushes to main."""
+def _release():
+    return re.search(r'RELEASE = "([^"]+)"', (Path(__file__).resolve().parent.parent / "web/js/app/version.js").read_text())[1]
+
+
+def compare(files, baseline="measured in this run", hist=None, main_sha=None, release=None):
+    """head-*.json and main-*.json (by file name), matched by check name; hist: history() of the pushes to main;
+    release: head's number (web/js/app/version.js): churn over main's fails, but in CHURN_ACCEPTED it is only said."""
+    release = release or _release()
     hist = json.loads(Path(hist).read_text()) if hist and Path(hist).exists() else {}
     head = pool(f for f in files if Path(f).name.startswith("head"))
     main = pool(f for f in files if Path(f).name.startswith("main"))
@@ -174,7 +184,7 @@ def compare(files, baseline="measured in this run", hist=None, main_sha=None):
     rows, fail = [], False
     for name, h in head.items():
         m = main.get(name, {"runs": [], "budget": None, "err": None, "s": None})
-        why = [h["err"]] if h["err"] else []
+        why, note = [h["err"]] if h["err"] else [], None
         hb, hg, hc, mc = med(h, 0), med(h, 1), churn(h), churn(m)
         past = [c for s, c in hist.get(name, []) if s != main_sha][-(HIST_N - 1):] if mc is not None else []
         mc = round(statistics.median([mc, *past]), 1) if past else mc  # (main's churn: robust to one low measurement)
@@ -186,9 +196,14 @@ def compare(files, baseline="measured in this run", hist=None, main_sha=None):
             if hg > h["budget"][1]:
                 why.append(f"GPU {hg} > {h['budget'][1]:g}")
         if hc is not None and mc is not None and hc > mc * CHURN_NOISE:
-            why.append(f"churn {hc:.0f} > main {mc:.0f} x {CHURN_NOISE}")
+            over = f"churn {hc:.0f} > main {mc:.0f} x {CHURN_NOISE}"
+            if release == CHURN_ACCEPTED:
+                note = f"{over}: accepted by the owner for {release}"
+            else:
+                why.append(over)
         fail |= bool(why)
-        rows.append(f"| {name} | {len(h['runs'])} / {len(m['runs'])} | {hb} / {med(m, 0)} | {hg} / {med(m, 1)} | {hc} / {mc}{f' (median of {len(past) + 1})' if past else ''} | {h['s']} / {m['s']} s | {'; '.join(why) or 'ok'} |")
+        said = "; ".join([*why, *([note] if note else [])]) or "ok"
+        rows.append(f"| {name} | {len(h['runs'])} / {len(m['runs'])} | {hb} / {med(m, 0)} | {hg} / {med(m, 1)} | {hc} / {mc}{f' (median of {len(past) + 1})' if past else ''} | {h['s']} / {m['s']} s | {said} |")
     table = "\n".join([f"main's figures: {baseline}", "",
                        "| check | journeys head / main | memory B MB (median) | GPU MB (median) | churn (c) MB (mean) | time | result |",
                        "|---|---|---|---|---|---|---|", *rows])

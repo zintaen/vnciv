@@ -1,0 +1,76 @@
+// node web/js/ext/game/hero/cape.test.mjs [-v]: no arm comes through the flag: both costumes, six bodies, standing, walking, running and every pose of the
+// hero from one into the next, at 60, 30 or 15 pictures a second (ALL=1: each body at all three). Counted: points of skin, sleeve and bracer with the drawn cloth between them and the bone they lie round.
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { Bone, BufferAttribute, BufferGeometry, Object3D, Scene, Skeleton, Vector3 } from "../../../vendor/three/three.module.js";
+import { configure, loadChars } from "../chars.js";
+import { dress } from "../people/figure.js";
+import { Follow } from "../people/follow.js";
+import { kept } from "../people/keep.js";
+import { loadBase } from "../people/street.js";
+import { createCape, roomOf } from "./cape.js";
+import { createPose } from "./pose.js";
+{ const H = [{ a: [0, 0], t: [1, 0], n: [0, 1], c: 5, hw: 2, wall: { t: 0.2 }, R: { t0: 2, t1: 8, z0: 0, z1: 3, depth: 3 } }], d = (...p) => roomOf(H, ...p)?.map((w) => +w.d.toFixed(2)) ?? null; // (a hole in the wall y = 0, 4 m wide, a room 6 by 3 m behind it)
+  assert.deepEqual([d(5, -2, 0), d(3, -1, 0), d(5, 0.5, 0)], [[1, 3, 3], [2, 1, 5, 0.8], [3.5, 3, 3]], "the room's sides, and beside the opening its wall"); assert.deepEqual([d(3, 0.5, 0), d(5, -1, 5), d(9, -1, 0), roomOf(undefined, 5, -1, 0)], [null, null, null, null], "no room there"); }
+
+const at = (p) => new URL(`../../../../assets/game/${p}`, import.meta.url), file = async (p) => new Response(readFileSync(at(p))), V = process.argv.includes("-v");
+if (!existsSync(at("people/pl-m0-hero.gz"))) { console.log("cape: (files not on this machine)"); process.exit(0); }
+configure({ base: new URL("../../../../", import.meta.url).href, fetch: async (u) => new Response(readFileSync(new URL(u))) }); await loadChars();
+const rest = JSON.parse(readFileSync(at("chars/chars.json"))).bones_rest, { D, M } = await loadBase((f) => file(`people/${f}`)), K = 1.084, up = { hips: "root", spine: "hips", head: "spine" }; for (const s of "LR") for (const [a, b] of [["upperarm", "spine"], ["forearm", `upperarm_${s}`], ["hand", `forearm_${s}`], ["thigh", "hips"], ["shin", `thigh_${s}`], ["foot", `shin_${s}`], ["index_1", `hand_${s}`]]) up[`${a}_${s}`] = b;
+/** The older rig with the costumed body on it, as in the game. */
+function person(made) {
+  const B = {}, object = new Object3D(); for (const n of ["root", ...Object.keys(up)]) { const b = (B[n] = new Bone()); b.name = n; b.position.fromArray(rest[n]).sub(new Vector3().fromArray(up[n] ? rest[up[n]] : [0, 0, 0])); (B[up[n]] || object).add(b); } object.scale.setScalar(K); object.updateMatrixWorld(true);
+  const skeleton = new Skeleton(Object.values(B)), g = new BufferGeometry(), P = []; skeleton.boneInverses.forEach((x) => x.scale(new Vector3(K, K, K))); for (let i = 0; i < 4000; i++) { const y = ((i % 40) / 40) * 0.236, a = i * 0.7; P.push(0.075 * Math.cos(a), 1.329 + y, 0.04 + 0.1 * Math.sin(a)); } g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3));
+  const ch = { object, mesh: { skeleton, geometry: g }, propObjs: new Map(), layer: { s: {} } }; ch.follow = new Follow(ch, dress(D, M, made, { over: {}, gold: null })); return { ch, B };
+}
+const isArm = (n) => /^(upperarm|forearm|elbow|hand|shoulder|index|middle|ring|pinky|thumb)/.test(n || ""), e1 = [0, 0, 0];
+/** Does the segment p → q cross a triangle of the drawn cloth? Boxes of 3 × 3 squares first. */
+function sheet(geo) {
+  const P = geo.attributes.position.array, I = geo.index.array, cells = []; for (let t = 0; t < I.length; t += 6) { const c = [9, 9, 9, -9, -9, -9]; for (let k = 0; k < 6; k++) for (let a = 0; a < 3; a++) { const v = P[I[t + k] * 3 + a]; c[a] = Math.min(c[a], v); c[a + 3] = Math.max(c[a + 3], v); } cells.push([c, t]); }
+  const all = cells.reduce((b, [c]) => b.map((v, a) => (a < 3 ? Math.min(v, c[a]) : Math.max(v, c[a]))), [9, 9, 9, -9, -9, -9]), miss = (c, p, q) => { for (let a = 0; a < 3; a++) if (Math.max(p[a], q[a]) < c[a] || Math.min(p[a], q[a]) > c[a + 3]) return true; return false; };
+  assert.ok(all.every(Number.isFinite) && P.every(Number.isFinite) && all[0] < all[3], "the cloth is no cloth");
+  const cross = (p, q) => {
+    if (miss(all, p, q)) return false; const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+    for (const [c, t0] of cells) { if (miss(c, p, q)) continue; for (let t = t0; t < t0 + 6; t += 3) { const [a, b, g] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[g] - P[a], vy = P[g + 1] - P[a + 1], vz = P[g + 2] - P[a + 2], hx = d[1] * vz - d[2] * vy, hy = d[2] * vx - d[0] * vz, hz = d[0] * vy - d[1] * vx, det = ux * hx + uy * hy + uz * hz; if (Math.abs(det) < 1e-12) continue; e1[0] = p[0] - P[a]; e1[1] = p[1] - P[a + 1]; e1[2] = p[2] - P[a + 2]; const u = (e1[0] * hx + e1[1] * hy + e1[2] * hz) / det; if (u < 0 || u > 1) continue; const wx = e1[1] * uz - e1[2] * uy, wy = e1[2] * ux - e1[0] * uz, wz = e1[0] * uy - e1[1] * ux, v = (d[0] * wx + d[1] * wy + d[2] * wz) / det; if (v < 0 || u + v > 1) continue; const s = (vx * wx + vy * wy + vz * wz) / det; if (s >= 0 && s <= 1) return true; } }
+    return false;
+  };
+  cross.far = (p) => p.some((v, a) => v < all[a] - 0.3 || v > all[a + 3] + 0.3); // (no arm is that thick: nothing from its middle to p can meet the cloth)
+  return cross;
+}
+// [pose, s, how fast it takes it, along his way m/s, leaning rad, what lies under it]
+const PLAY = [["stand", 1.5, 0, 0], ["walk", 2, 0, 1.4], ["run", 2.5, 0, 5], ["stand", 0.6, 0, 0], ["punchUp", 0.8, 0.14, 0], ["punch", 0.5, 0.045, 0], ["punchUp", 0.4, 0.14, 0], ["punch", 0.4, 0.045, 0], ["stand", 0.5, 0.14, 0], ["kickUp", 0.5, 0.14, 0], ["kick", 0.5, 0.045, 0], ["hover", 1.2, 0.14, 0, 0.05], ["punchUp", 0.5, 0.14, 0, 0.05, "hover"], ["punch", 0.4, 0.045, 3, 0.05, "hover"], ["glide", 2, 0.14, 14, 1.15], ["boost", 2, 0.14, 40, 1.35], ["glide", 1, 0.14, 14, 1.15], ["hover", 0.8, 0.14, 1, 0.1], ["dive", 0.7, 0.14, 30, 0.2], ["land", 0.7, 0.05, 0], ["stand", 0.8, 0.14, 0]];
+const W = { scene: new Scene(), surface: () => 0, block: { wall: () => null } }, bad = []; let ms = 0, pics = 0;
+// (all six: in two processes, a part of them each, for a machine that is busy)
+const HALF = { a: ["m0", "m1"], b: ["m2", "f0", "f1", "f2"] }, half = process.env.CAPE_HALF;
+if (!half && !process.env.ALL && process.argv.length < 3) { const { execFile } = await import("node:child_process"), out = await Promise.all(["a", "b"].map((h) => new Promise((ok) => execFile(process.execPath, [new URL(import.meta.url).pathname], { env: { ...process.env, CAPE_HALF: h } }, (e, o, err) => ok([e, o + err]))))); for (const [, t] of out) console.log(t.trim()); process.exit(out.some(([e]) => e) ? 1 : 0); }
+const only = process.argv.find((a) => /^[mf]\d$/.test(a)), pace = +process.argv.find((a) => /^\d+$/.test(a));
+for (const id of ["m0", "m1", "m2", "f0", "f1", "f2"]) for (const fps of [60, 30, 15]) {
+  if (half && !HALF[half].includes(id)) continue;
+  if (only || pace ? (only && id !== only) || (pace && fps !== pace) : !process.env.ALL && fps !== [60, 30, 15][(+id[1] + (id[0] === "f" ? 1 : 0)) % 3 | 0]) continue;
+  const { ch, B } = person(await kept(await file(`people/pl-${id}-hero.gz`))), fol = ch.follow, me = new Object3D(), pose = createPose(ch.object), cape = createCape(W), S = { me, px: 0, py: 0 }, dt = 1 / fps, most = {}, far = {}; me.add(ch.object); W.scene.add(me);
+  const parts = fol.fig.meshes.filter((m) => m.isSkinnedMesh && m.geometry.attributes.skinIndex && !/hair|head|eye/.test(m.userData.kind)).map((m) => { const g = m.geometry, J = g.attributes.skinIndex, w = g.attributes.skinWeight, P = g.attributes.position, ix = []; for (let i = 0; i < P.count; i += 2) { let a = 0; for (let j = 0; j < 4; j++) if (isArm(D.bones[J.getComponent(i, j)]?.[0])) a += w.getComponent(i, j); if (a > 0.6) ix.push(i); } return { p: P.array, ji: J.array, jw: w.array, fix: g.userData.fix || null, ix }; }).filter((x) => x.ix.length);
+  let v = 0, lean = 0, z = 0, alt = 0;
+  for (const [name, s, tau, speed, tilt = 0, under = null] of PLAY) for (let i = 0; i < Math.round(s * fps); i++) {
+    const own = name === "stand" || name === "walk" || name === "run", ease = 1 - Math.exp(-dt / 0.15); v += (speed - v) * (own ? 1 - Math.exp(-dt / 0.3) : ease); lean += (tilt - lean) * ease; alt += ((tilt ? 3 : 0) - alt) * ease; z += v * dt;
+    for (const b of Object.values(B)) b.rotation.set(0, 0, 0); B.hips.position.fromArray(rest.hips).sub(new Vector3().fromArray(rest.root)); pose.to(own ? null : name, tau || 0.14, own ? null : under); pose.step(dt); pose.apply(() => {}); me.position.set(0, alt, z); me.rotation.x = lean; S.py = -z; ch.fist = [1, 1]; fol.frame(dt, own ? v : 0, own && !pose.shown);
+    const vel = [0, -v, 0]; const t = performance.now(); cape.step(S, ch, dt, vel); ms += performance.now() - t; pics++; const hem = fol.m.panels; if (hem && !hem.still) { hem.still = true; hem.step = hem.draw = () => {}; } // (her long panels hang still once the depth of her back is taken: a quarter of a woman's time, and nothing here looks at them)
+   
+    if (i % Math.max(1, Math.round(fps / 15)) || (name === "stand" && !tau && i < fps / 2)) continue; // (15 looks a second; at the start it falls into place)
+    const cross = sheet(cape.mesh.geometry), O = me.position, J = (n) => fol.P[fol.I[n]].clone().sub(O).toArray(); let n = 0;
+    const lines = [..."LR"].map((q) => { const a = J(`upperarm_${q}`), b = J(`forearm_${q}`), c = J(`hand_${q}`), e = c.map((x, k) => x + ((x - b[k]) / Math.hypot(...c.map((y, h) => y - b[h]))) * 0.07); return [[a, b], [b, c], [c, e]]; }), near = (p) => { let d0 = 9, r = null; for (const L of lines) for (const [a, b] of L) { const d = b.map((x, k) => x - a[k]), t = Math.max(0, Math.min(1, p.reduce((h, x, k) => h + (x - a[k]) * d[k], 0) / d.reduce((h, x) => h + x * x, 0))), c = a.map((x, k) => x + d[k] * t), l = Math.hypot(...p.map((x, k) => x - c[k])); if (l < d0) { d0 = l; r = c; } } return r; };
+    for (const L of lines) for (const [a, b] of L) if (cross(a, b)) n += 1000; // (the bone itself)
+    for (const x of parts) { const X = fol.m.skin.call({ ...fol.m, W: fol.W, P: fol.P, __proto__: fol.m }, x.p, x.ji, x.jw, null, undefined, x.fix); for (const v of x.ix) { const k = v * 3; const p = [X[k] - O.x, X[k + 1] - O.y, X[k + 2] - O.z]; if (!cross.far(p) && cross(near(p), p)) { n++; if (V) far[name] = [x.p[k], x.p[k + 1], x.p[k + 2]].map((v) => v.toFixed(2)).join(); } } }
+    if (n > (most[name] || 0)) most[name] = n;
+  }
+  if (V) console.log(id, fps, JSON.stringify(most), JSON.stringify(far)); for (const k in most) bad.push(`${id} at ${fps}: ${k} ${most[k]}`); cape.dispose(); me.removeFromParent();
+}
+// The ground under the flag: a pavement 0.4 m up behind him (its near edge b m away, 0.5 m wide), a roof he stands on whose edge is there, a low flight over kerbs.
+if (!only && half !== "b") { const { ch, B } = person(await kept(await file("people/pl-m0-hero.gz"))), fol = ch.follow, me = new Object3D(), pose = createPose(ch.object); me.add(ch.object); W.scene.add(me); const dt = 1 / 30, sank = [];
+  for (const where of ["kerb", "roof", "low flight"]) for (const b of [0.2, 0.5, 0.9]) {
+    const S = { me, px: 0, py: 0 }, fly = where === "low flight"; W.surface = (x, y) => (where === "roof" ? -9.3 : fly ? ((((y % 3) + 3) % 3) < 0.6 ? 0.4 : 0) : y - S.py > b && y - S.py < b + 0.5 ? 0.4 : 0); W.block.top = (x, y) => (where === "roof" && y - S.py < b ? 9.3 : 0);
+    const cape = createCape(W); let v = 0, least = 9, z = 0, lean = 0;
+    for (let i = 0; i < 90; i++) { const to = fly ? 28 : i > 40 && i < 70 ? 5 : 0; v += (to - v) * 0.2; lean += ((fly ? 1.35 : 0) - lean) * 0.2; z += v * dt; for (const q of Object.values(B)) q.rotation.set(0, 0, 0); B.hips.position.fromArray(rest.hips).sub(new Vector3().fromArray(rest.root)); pose.to(fly ? "boost" : i > 70 ? "land" : null, 0.14, null); pose.step(dt); pose.apply(() => {}); me.position.set(0, fly ? 0.45 : 0, z); me.rotation.x = lean; S.py = -z; ch.fist = [1, 1]; me.updateMatrixWorld(true); fol.frame(dt, fly ? 0 : v, !pose.shown, () => me.position.y); cape.step(S, ch, dt, [0, -v, 0]);
+      const P = cape.mesh.geometry.attributes.position.array; for (let k = 129; k < P.length; k += 3) { const x = P[k], y = S.py - P[k + 2], g = W.surface(x, y) + W.block.top(x, y); least = Math.min(least, P[k + 1] + me.position.y - g); } }
+    if (V) console.log(where, b, least.toFixed(3)); if (least < 0.03) sank.push(`${where} ${b}: ${least.toFixed(3)}`); cape.dispose(); }
+  assert.deepEqual(sank, [], "the flag under what lies below it"); }
+console.log(`cape: ${pics} pictures, ${(ms / pics).toFixed(2)} ms each`); assert.deepEqual(bad, []); console.log("cape: ok, no point of an arm on the far side of the cloth");

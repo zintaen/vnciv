@@ -41,7 +41,7 @@ export default {
   "Close what is on top, one layer per press": "Đóng lớp trên cùng, mỗi lần bấm một lớp",
   "places, themes, layers (/ or Ctrl K)": "địa danh, chủ đề, lớp bản đồ (/ hoặc Ctrl K)",
   "colour the country by a theme; switch layers and display settings": "tô màu cả nước theo một chủ đề; bật tắt các lớp và cài đặt hiển thị",
-  "walk a city built from open data, travel by train, plane or ferry, collect stamps": "dạo một thành phố dựng từ dữ liệu mở, đi tàu, máy bay hay phà, sưu tầm con dấu",
+  "walk, ride and fly like a superhero in a city built from open data, collect stamps": "dạo phố, chạy xe, bay như siêu anh hùng trong thành phố dựng từ dữ liệu mở, sưu tầm con dấu",
   "short films over the map: flights, places, seasons and festivals": "những thước phim ngắn trên bản đồ: bay qua, địa danh, mùa vụ và lễ hội",
   "national figures, province charts, compare, rankings, downloads, sources": "số liệu toàn quốc, biểu đồ tỉnh, so sánh, xếp hạng, tải về, nguồn",
   "Share & download": "Chia sẻ & tải về",

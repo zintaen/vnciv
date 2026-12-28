@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-sapa.glb.gz",
-  "bytes": 21765,
-  "glb_bytes": 89824,
+  "bytes": 17669,
+  "glb_bytes": 68336,
   "assets": [
    "lma_nhathosapa"
   ]
@@ -174,15 +174,31 @@
      "file": "lma-vn-sapa.glb.gz",
      "tris": 916,
      "verts": 1792,
-     "bytes": 21765,
+     "bytes": 17669,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-sapa-l1.glb.gz",
+     "tris": 888,
+     "verts": 1747,
+     "bytes": 17465,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-sapa-l2.glb.gz",
+     "tris": 720,
+     "verts": 1439,
+     "bytes": 14967,
+     "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-sapa-l3.glb.gz",
      "tris": 404,
      "verts": 819,
-     "bytes": 12885,
+     "bytes": 8903,
      "screen": 0
     }
    ]

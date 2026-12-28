@@ -37,16 +37,16 @@ CHECKS = [
     sweep("no traffic icon over a city plate at the national and country zooms",
           [dict(x=5921.4, y=4500, s=0.0907), dict(x=4056.6, y=5583.8, s=0.3), dict(x=7786.3, y=5583.8, s=0.3)],
           "F.every((f) => !f.error && f.overlaps.markers.length === 0)"),
-    # pans (loop 2D r7): a mouse drag and a trackpad's two-finger scroll (300 css px) at village and street zoom keep every
+    # pans (loop 2D r7): a mouse drag (300 css px) at village and street zoom keep every
     # kind of figure the same views at rest draw along the path (probe2d.js zoomCheck, how drag / scroll: its views at rest
     # taken before the pan, under one held clock). The country's life (people/life2d.js) drew only the 6 tiles nearest the
     # view's centre and nothing for a tile still planning: a drag at s 10 hid a third of Hà Nội's figures and half of Vũng
     # Tàu's until the plans arrived. (Hà Nội at s 10 is left out: there the pan draws 13 props a frame where its views at
     # rest draw 25-35, not reproduced outside the probe's run; docs/agents/BACKLOG.md)
-    # (one place a mode, for CI's 25-min shard: Vũng Tàu at s 10, a drag and a scroll, in sprites; Hà Nội at s 40, a
-    # scroll, in models)
-    dict(name="rules 2D: figures stay drawn through a mouse drag and a trackpad scroll (Vũng Tàu s 10; Hà Nội s 40 in models)",
-         steps=[DAY, ("js", "import('./dev/probe2d.js').then(async (m) => { const R = [], M = /twofive=1/.test(location.search); for (const [x, y, s, how] of M ? [[4131, 1511, 40, 'scroll']] : [[4626, 7232, 10, 'drag'], [4626, 7232, 10, 'scroll']]) R.push({ x, s, how, ...await m.zoomCheck({ x, y, s, how }) }); window.__PAN = R; })"),
+    # (one place a mode, for CI's 25-min shard: Vũng Tàu at s 10, a drag, in sprites; Hà Nội at s 40, a
+    # drag, in models)
+    dict(name="rules 2D: figures stay drawn through a mouse drag (Vũng Tàu s 10; Hà Nội s 40 in models)",
+         steps=[DAY, ("js", "import('./dev/probe2d.js').then(async (m) => { const R = [], M = /twofive=1/.test(location.search); for (const [x, y, s, how] of M ? [[4131, 1511, 40, 'drag']] : [[4626, 7232, 10, 'drag']]) R.push({ x, s, how, ...await m.zoomCheck({ x, y, s, how }) }); window.__PAN = R; })"),
                 ("until", "!!window.__PAN", 300000)],
          expect="__PAN.every((r) => r.lostShare <= 0.1 && r.nBad === 0 && Math.abs(r.s1 - r.s0) < 1e-6) || (console.log(JSON.stringify(__PAN.map((r) => [r.x, r.s, r.how, r.lostShare, r.nBad, r.lost]))), false)"),
     # through a wheel zoom and a pinch the figures stay where they stand and who is drawn stays drawn (probe2d.js
@@ -74,13 +74,15 @@ CHECKS = [
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:30:00Z'); __app.emit?.('clock')"), ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/core/scale.js'), __app.loadData('communes')]).then(async ([m, S, C]) => { const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }), v = __app.cam.view(), P = C.communes.filter((q) => q.x > v.x0 && q.x < v.x1 && q.y > v.y0 && q.y < v.y1).reduce((a, q) => a + (q.population || 0), 0), rep = S.figureRep(S.exaggeration(__app.w.grid.R * __app.cam.scale)); R.push({ n: Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0), P, rep: +rep.toFixed(1), want: Math.round(0.4 * Math.min(700, P * 0.15 / rep)) }); } window.__PD = R; })"),
                 ("until", "!!window.__PD", 180000)],
          expect="__PD[0].n <= 200 && __PD[0].P < 2e4 && __PD.slice(1).every((r) => r.P > 1e6 && r.n >= r.want && r.n >= 3 * __PD[0].n) || (console.log(JSON.stringify(__PD)), false)"),
-    # the ambient hex-road traffic steps aside where a scene square's veil hides the hex road (ext/world veiledAt; the
-    # square's own streets carry it there): Quy Nhơn at s 6 (loop 2D: hex-road motorbikes through the veiled middle)
-    dict(name="rules 2D: no road vehicle off the drawn roads under a scene square's veil (Quy Nhơn, s 6)",
+    # the ambient national-road traffic steps aside where a scene square's veil hides the road (ext/world veiledAt; the
+    # square's own streets carry it there; loop 2D: motorbikes through the veiled middle of Quy Nhơn): the town's square at
+    # s 28, the veil whole. And the town is alive at s 8, in one frame (a sum over 900 ms falls with the frame rate; 49
+    # vehicles and 62 people measured). (Until 2026-12-25 the view was 25 km off, in Vân Canh's hills, where no square loads.)
+    dict(name="rules 2D: no road vehicle off the drawn roads under a scene square's veil, and the town is alive (Quy Nhơn, s 8, 28)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
-                ("js", "import('./dev/probe2d.js').then(async (m) => { window.__QN = await m.check({ x: 5820, y: 5600, s: 6, ms: 900, glyphs: false }); })"),
-                ("until", "!!window.__QN", 120000)],
-         expect="__QN.vehicles > 20 && __QN.offRoad === 0 || (console.log(JSON.stringify([__QN.vehicles, __QN.offRoad, __QN.offRoadAt.slice(0, 3)])), false)"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const at = (s) => m.check({ x: 5941.9, y: 5541.2, s, ms: 900, glyphs: false }), veil = () => __app.streets.veiledAt(5941.9, 5541.2, 700), R = [await at(8)]; let r = await at(28); for (let i = 0; i < 100 && !(veil() > 0.5); i++) { __app.requestDraw(); await new Promise((ok) => setTimeout(ok, 300)); } r = await at(28); r.veil = veil(); window.__QN = [...R, r]; })"),
+                ("until", "!!window.__QN", 180000)],
+         expect="__QN.every((r) => r.offRoad === 0) && __QN[0].cars >= 20 && __QN[0].people >= 40 && __QN[1].veil > 0.5 || (console.log(JSON.stringify(__QN.map((r) => [r.cars, r.people, r.veil, r.offRoad, r.offRoadAt.slice(0, 3)]))), false)"),
     # vessels only on water the map draws (render/art/water.js waterDrawnAt: the sea, a lake's cells, a river's ribbon):
     # a boat of a place's life or of the country plan on a canal the 2D does not draw is left out (loop 2D round 5:
     # xuồng and ghe 24-160 px off any drawn water round Cần Thơ)
@@ -98,7 +100,7 @@ CHECKS = [
     # (16:14 on a school day: the school run, the busiest hour; before: swarm 28-61, 35-70 people per 100k px²)
     dict(name="rules 2D: people read as a scene, not a swarm, and stand on no drawn water or building (TP.HCM, Vũng Tàu, Cần Thơ, Hà Nội)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:14:00Z'); __app.emit?.('clock')"),
-                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4626, 7232, 14], [4660, 7230, 25], [4805, 7452, 20], [4098.7, 7635.8, 12], [4098.7, 7635.8, 40], [4131, 1511, 12]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__SW = R; })"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4626, 7232, 14], [4660, 7230, 25], [4805, 7452, 20], [4098.7, 7635.8, 12], [4098.7, 7635.8, 40], [4131, 1511, 12]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false, trace: true })); window.__SW = R; })"),
                 ("until", "!!window.__SW", 240000)],
          expect="__SW.some((r) => r.people > 20) && __SW.every((r) => r.swarm <= 20 && r.peopleDens <= 25 && r.overWater === 0 && r.onBuilt === 0) || (console.log(JSON.stringify(__SW.map((r) => [r.Rpx, r.people, r.swarm, r.peopleDens, r.overWater, r.onBuilt, r.overWaterAt.slice(0, 2), r.onBuiltAt.slice(0, 2)]))), false)"),
     # hover: a figure under the pointer wins over the thin line or area under it (main.js hitLayer asks the static layers
@@ -160,11 +162,12 @@ CHECKS += models_variants(CHECKS)
 # over max(a storey, 6 px) tall, a storey being 3 m at the world's height px per metre there (zoom brief: figures on the
 # 2D size law stood as tall as the houses in TP.HCM's streets at s 160; ext/people/index.js figK). 10:00 (the walkers out).
 CHECKS += [
+    # (4626, 7232 lies where the game has no street square yet: the view stays the flat map there, atlas25d/rim.js)
     dict(name="rules 2D (models): in the 2.5D world people and animals stand smaller than the houses (TP.HCM, Hoàn Kiếm; s 60, 160)",
-         url="?twofive=1#at=4626,7232,160",
+         url="?twofive=1#at=4618,7230,160",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("until", "__app.cam.scale >= 150 && __app.atlas25d?.stats.mode === 'world' && __app.atlas25d.stats.queued === 0", 240000),
-                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4626, 7232, 160], [4626, 7232, 60], [4131, 1511, 160], [4131, 1511, 60]]) { R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); } window.__GT = R; })"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4618, 7230, 160], [4618, 7230, 60], [4131, 1511, 160], [4131, 1511, 60]]) { await m.check({ x, y, s, ms: 700, glyphs: false }); /* (the look goes over in its own time, a few pictures a second here: measured once it stands) */ for (let i = 0; i < 400 && !(__app.atlas25d.settled && __app.atlas25d.stands && __app.atlas25d.stats.q > 0); i++) { __app.requestDraw(); await new Promise((ok) => setTimeout(ok, 200)); } R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); } window.__GT = R; })"),
                 ("until", "!!window.__GT", 240000)],
          expect="__GT.some((r) => r.people > 20) && __GT.every((r) => r.tilt > 0 && r.lifeTall <= Math.max(3 * r.tilt, 6) * 1.1) || (console.log(JSON.stringify(__GT.map((r) => [r.Rpx, r.tilt, r.people, r.lifeTall, r.lifeTallAt]))), false)"),
 ]

@@ -2,7 +2,7 @@
 // module keeps the registered motion items and tweens, says whether the loop must keep running, and draws the items.
 // An idle map still draws no frames: frames are requested only while a tween runs or an item's active() is true,
 // and only while motion is enabled (the Effects switch, tab visible). The system's reduced-motion setting is the
-// switch's default until the reader picks (Anh, 2026-11-29): Effects then start off, and turning them on is honoured.
+// switch's default until the reader picks (owner, 2026-11-29): Effects then start off, and turning them on is honoured.
 
 import { createDeclutter, PRIORITY } from "./declutter.js";
 
@@ -21,7 +21,9 @@ export const EASE = {
 
 // The Effects switch is off (the reader's choice, or by default the system's reduced-motion setting). Code that used
 // to read matchMedia("(prefers-reduced-motion: reduce)") reads this, so a reader who turns Effects on gets them.
-let off = false;
+let off = (() => { // (from the first line on, also where no createMotion runs: /travel)
+  try { const saved = localStorage.getItem(KEY); return saved === "0" || (saved !== "1" && matchMedia("(prefers-reduced-motion: reduce)").matches); } catch { return false; }
+})();
 export const reducedMotion = { get matches() { return off; } };
 
 export function createMotion({ requestDraw }) {
@@ -77,7 +79,7 @@ export function createMotion({ requestDraw }) {
   document.addEventListener("visibilitychange", check);
   reduce.addEventListener?.("change", () => { if (!chosen) user = !reduce.matches; check(); }); // no pick yet: follow the system
 
-  // Ambient motion runs for as long as the page is being looked at (Anh, 2026-11-29: no battery saving, no pause after
+  // Ambient motion runs for as long as the page is being looked at (owner, 2026-11-29: no battery saving, no pause after
   // a minute): it holds still only while the window is not focused (another app or tab in front; a hidden tab already
   // stops the loop through enabled()). An embed in someone's article counts as looked at while it is visible.
   const framed = (() => { try { return window.top !== window; } catch { return true; } })();

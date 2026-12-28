@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-nhathocuabac.glb.gz",
-  "bytes": 397404,
-  "glb_bytes": 2466016,
+  "bytes": 328603,
+  "glb_bytes": 1848124,
   "assets": [
    "lma_nhathocuabac"
   ]
@@ -43,7 +43,7 @@
     ],
     [
      14.9,
-     -16.1
+     -15.8
     ],
     [
      19.6,
@@ -185,15 +185,15 @@
      "file": "lma-hn-nhathocuabac.glb.gz",
      "tris": 32874,
      "verts": 51492,
-     "bytes": 397404,
+     "bytes": 328603,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-nhathocuabac-l1.glb.gz",
      "tris": 16436,
-     "verts": 28113,
-     "bytes": 364143,
+     "verts": 28179,
+     "bytes": 240372,
      "screen": 0.1
     },
     {
@@ -201,15 +201,15 @@
      "file": "lod/lma-hn-nhathocuabac-l2.glb.gz",
      "tris": 4036,
      "verts": 5730,
-     "bytes": 63730,
+     "bytes": 44995,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-nhathocuabac-l3.glb.gz",
      "tris": 1972,
-     "verts": 3127,
-     "bytes": 39698,
+     "verts": 3128,
+     "bytes": 27531,
      "screen": 0
     }
    ]

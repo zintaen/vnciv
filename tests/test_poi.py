@@ -3,6 +3,8 @@ import json
 import unittest
 from pathlib import Path
 
+from pipeline.name_rule import label
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "web" / "data"
 
@@ -34,6 +36,7 @@ class TestPoi(unittest.TestCase):
             self.check_rows(rows, d["cols"][kind], d["states"])
             self.assertEqual(d["counts"][kind], len(rows))
         self.assertTrue(all(r[2] for r in d["points"]["beach"]), "beaches are named")
+        self.assertFalse([r[2] for k in ("hospital", "university", "market", "worship") for r in d["points"][k] if r[2] and not label(r[2])[0]])
         self.assertTrue(all(r[4] >= 10 for r in d["points"]["protected"]))
         self.assertTrue(all(r[4] >= 500 and r[2] for r in d["points"]["bridge"]))
         self.assertTrue(all(0 <= r[4] < len(d["religions"]) for r in d["points"]["worship"]))

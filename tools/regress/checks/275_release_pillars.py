@@ -35,7 +35,7 @@ _R1_JS = r"""(async () => {
 
   // Rain + golden dusk (17:36 VN -> el ~ 0.065, sunUp > 0.02, dusk > 0.05)
   G.rainFix = 0.85;
-  G.setHour(17.6);
+  G.setHour(await (async () => { const { sunAt } = await import('/js/ext/game/systems/sky.js'); let h = 19; while (sunAt(Date.now(), h, G.world.C?.origin).elev < 6) h -= 0.02; return h; })());
   await G.applyClock(Date.now());
   W.setWeather({ rain: 0.85, cloud: 90 });
   for (let i = 0; i < 65; i++) {
@@ -57,7 +57,7 @@ _R1_JS = r"""(async () => {
   }
   G.render();
 
-  const clouds = S.getObjectByName('vfxClouds');
+  const sky = S.getObjectByName('sky').material.uniforms;
   const signs = S.getObjectByName('vfxShopSigns');
   const lanterns = S.getObjectByName('vfxLanterns');
   const glass = glassMaterial();
@@ -73,13 +73,28 @@ _R1_JS = r"""(async () => {
     duskWet: Math.round(duskWet * 100) / 100,
     rainVisible,
     sunUpOk: !!(sunDusk && sunDusk.up > 0.02),
-    cloudsOk: !!(clouds && clouds.visible && clouds.count > 0),
-    signsOk: !!(signs && signs.visible && signs.count > 0 && signs.material?.emissiveIntensity > 0.1),
+    cloudsOk: sky.skOn.value === 1 && sky.skCov.value > 0.8,
+    signsOk: signs ? signs.visible && signs.count > 0 && signs.material?.emissiveIntensity > 0.1 : !W.stage.bgeo?.kit?.length, // (none on the plain blocks: an unmeasured house has no invented shop, owner 2026-12-25)
     lanternsOk: !!(lanterns && lanterns.visible && lanterns.count > 0),
     glassOk: !!(glass && glass.isMeshStandardMaterial && glass.roughness <= 0.1),
     hasBeaconU: !!VEH_RMU?.uPoliceBeacon,
     glErr: W.renderer?.getContext?.()?.getError?.() ?? 0,
   };
+})()"""
+
+# the lit boards that are drawn (measured/semi.js signLight: 4 x 2 quads a board, more for one under lamps), and what they add to the picture
+_SIGNS_JS = r"""(async () => {
+  const G = __game, W = G.world, gl = W.renderer.getContext(), out = {}; let ts = performance.now() / 1000;
+  dispatchEvent(new Event('blur')); G.look?.force('real'); G.applyClock = async () => {};
+  const sum = () => { G.render(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, p = new Uint8Array(4 * w * h); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, p); let s = 0; for (let i = 0; i < p.length; i += 4) s += p[i] + p[i + 1] + p[i + 2]; return s / (w * h); };
+  for (const [k, h] of [['noon', 12], ['night', 21]]) {
+    G.setHour(h); for (let i = 0; i < 40; i++) G.update(1 / 20, (ts += 1 / 20));
+    await new Promise((ok) => setTimeout(ok, 500)); G.update(1 / 20, (ts += 1 / 20));
+    const L = []; W.scene.traverse((o) => { if (o.name === 'street-signlight' && o.visible && o.geometry.index?.count) L.push(o); });
+    const on = sum(); for (const o of L) o.visible = false; const off = sum(); for (const o of L) o.visible = true;
+    out[k] = { boards: L.reduce((n, o) => n + Math.floor(o.geometry.index.count / 48), 0), light: Math.round((on - off) * 1000) / 1000 };
+  }
+  return out;
 })()"""
 
 _R2_JS = r"""(async () => {
@@ -217,21 +232,6 @@ _R2_JS = r"""(async () => {
     const meshAfter = parkedScooter && G.world.scene.children.find((c) => c.name === 'scooter' && c.visible && Math.hypot(c.position.x - parkedScooter.x, c.position.z + parkedScooter.y) < 0.25);
     shopSpend.parkedRepaintMeshSwapped = !!(targetPaint && parkedScooter?.paint === targetPaint && meshBefore && meshAfter && meshAfter !== meshBefore && !meshBefore.parent);
   }
-  const stHub = d.hubs?.station;
-  if (stHub) {
-    d.world.wanted.stars = 2; d.world.wanted.heat = 90;
-    G.px = stHub.x; G.py = stHub.y;
-    await until(() => { G.near = null; G.checkNear(0); return G.near?.kind === 'station_apology'; }, 5000);
-    const v0 = G.save.vnd;
-    await G.use();
-    const fineBtn = await until(() => Q('.gm-dialog:not([hidden]) [data-fine="1"]'), 5000);
-    fineBtn?.click();
-    G.closeDialog?.();
-    await until(() => Q('.gm-dialog')?.hidden, 3000);
-    shopSpend.station = v0 - G.save.vnd;
-    shopSpend.starsCleared = d.world.wanted.stars === 0;
-  }
-
   dispatchEvent(new Event('focus'));
   return {
     pillVisible, pillHiddenAfterCancel, jobActive, jobDone, jobEarned, jobErr,
@@ -262,21 +262,13 @@ _R3_R4_JS = r"""(async () => {
   const dhEl = Q('.gm-drivehud');
   const hudHiddenOnFoot = !!(dhEl && dhEl.hidden && getComputedStyle(dhEl).display === 'none');
 
-  // R3: 4-star police pursuit spawns police_moto (underbone) & police_truck (suv) + siren + beacon
-  d.world.wanted.heat = 240;
-  d.world.wanted.stars = 4;
-  d.world.wanted.evadeMsLeft = 30000;
-  await until(() => {
-    const units = [...(d.world.pursuit?.units?.values() || [])];
-    return units.some((u) => u.kind === 'underbone' && u.variant === 'police_moto') &&
-           units.some((u) => u.kind === 'suv' && u.variant === 'police');
-  }, 10000);
-  const units = [...(d.world.pursuit?.units?.values() || [])];
-  const hasMoto = units.some((u) => u.kind === 'underbone' && u.variant === 'police_moto');
-  const hasSuv = units.some((u) => u.kind === 'suv' && u.variant === 'police');
-  const sirenActive = !!d.world.pursuit?.siren?.active;
+  // R3: repeated breaches: one traffic police motorbike, its lamps on
+  d.world.reminders.calling = true; d.world.reminders.since = Date.now();
+  await until(() => d.world.pursuit.units.size > 0, 10000);
+  const units = [...d.world.pursuit.units.values()];
+  const hasMoto = units.length === 1 && units[0].kind === 'underbone' && units[0].variant === 'police_moto';
   const beaconActive = !!d.world.pursuit?.beacon?.active;
-  d.world.wanted.stars = 0; d.world.wanted.heat = 0;
+  d.world.reminders.calling = false;
   G.update(1 / 30, (ts += 1 / 30));
 
   // R3: pose.js overlays (sit_stool, hail_ride, npc_chat, enter_car vs mount_bike)
@@ -348,7 +340,7 @@ _R3_R4_JS = r"""(async () => {
   dispatchEvent(new Event('focus'));
   return {
     hudHiddenOnFoot,
-    hasMoto, hasSuv, sirenActive, beaconActive,
+    hasMoto, beaconActive,
     poseOk: pStool.ok && pHail.ok && pChat.ok && pEnterCar.ok && pMountBike.ok,
     posesDistinct: JSON.stringify(pHail.aq) !== JSON.stringify(pChat.aq) && JSON.stringify(pEnterCar.tq) !== JSON.stringify(pMountBike.tq),
     mounted, dhVisibleDriving, dhWhy, dhSpeed, dhBarW, dhHiddenAfterDismount,
@@ -405,6 +397,14 @@ CHECKS = [
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),
+    dict(  # (Hà Nội's plain blocks carry no signs, so R1 cannot show that signs shine: here they stand, measured)
+        name="release pillars R1b: the shop signs of the sample street (Tôn Thất Thiệp) shine at 21:00 and are seen to, and not at noon",
+        url="#game=hcm",
+        ready="!!window.__app",
+        init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HCM', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 477.9, y: 107.1, yaw: 0}})); localStorage.setItem('vnciv-game-gfx', 'real');" + RUN_CLOCK,
+        steps=_LOAD + [("save", "r", _SIGNS_JS)] + _END,
+        expect="(S.r.night.boards >= 10 && S.r.night.light > 0 && S.r.noon.boards === 0) || (console.log(JSON.stringify(S.r)), false)",
+    ),
     dict(
         name="release pillars R2: mini-jobs H flow, quests J modal, photo mode P + capture, hubs3d shops & VND deduction",
         url="#game=hn",
@@ -416,18 +416,18 @@ CHECKS = [
             " && S.r.qToday && S.r.dailyCount >= 1 && S.r.weekTabSelected && S.r.weeklyCount >= 1 && S.r.stampsTabSelected"
             " && S.r.photoBar && S.r.hudHiddenInPhoto && S.r.toastVisibleInPhoto && S.r.lmAchOk && Math.abs(S.r.photoFov - 39.6) < 0.6 && S.r.photoHour === 17.5 && S.r.photoSaved && S.r.photoClosed"
             " && S.r.shopSpend?.pho === 35000 && S.r.shopSpend?.tailor === 30000 && S.r.shopSpend?.repair === 30000 && S.r.shopSpend?.repairedHp === 100 && S.r.shopSpend?.parkedRepaintMeshSwapped"
-            " && S.r.shopSpend?.station === 30000 && S.r.shopSpend?.starsCleared"
+            ""
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),
     dict(
-        name="release pillars R3 & R4: 4-star police vehicles/siren/beacon, pose overlays, driving HUD, gamepad mock, regional audio plan",
-        url="#game=hcm",
+        name="release pillars R3 & R4: the called traffic police motorbike and its lamps, pose overlays, driving HUD, gamepad mock, regional audio plan",
+        url="?online=1#game=hcm",  # (the emote key belongs to playing together, switched off as shipped: online.js)
         ready="!!window.__app",
         init=_SAVE_HCM + ";" + RUN_CLOCK,
         steps=_LOAD + [("save", "r", _R3_R4_JS)] + _END,
         expect=(
-            "S.r && S.r.hudHiddenOnFoot && S.r.hasMoto && S.r.hasSuv && S.r.sirenActive && S.r.beaconActive"
+            "S.r && S.r.hudHiddenOnFoot && S.r.hasMoto && S.r.beaconActive"
             " && S.r.poseOk && S.r.posesDistinct && S.r.mounted && S.r.dhVisibleDriving && S.r.dhSpeed > 0 && S.r.dhBarW === '100%' && S.r.dhHiddenAfterDismount"
             " && S.r.gpState?.connected && S.r.gpState?.active && S.r.gpState?.moveX > 0.5 && S.r.gpState?.throttle > 0.8"
             " && S.r.reg === 'south' && S.r.emoteKey === 'o' && S.r.soundOk"

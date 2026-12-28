@@ -2,6 +2,8 @@
 
     uv run --group h3 python -m pipeline.build.mapillary_signs
         → web/data/game/mapillary-signs.json
+    uv run --group h3 python -m pipeline.build.mapillary_signs facing [lon,lat,lon,lat]
+        → data/raw/big/mapillary_facing/*.json, and `h` (whom the sign faces, compass degrees) in the shards
 
 Reads the cached Map Features API tile files in data/raw/big/mapillary_points/*.json (populated by
 `pipeline.build.osm_full fetch_mapillary --cities hn,dn,hcm`), keeps traffic signs only, drops detections within 10 m
@@ -15,7 +17,6 @@ import datetime as dt
 import gzip
 import json
 import math
-import re
 import sqlite3
 import unicodedata
 from pathlib import Path
@@ -34,7 +35,6 @@ MAX_SHARD_FEATS = 12000
 MAX_SHARD_DEPTH = 11
 VN_QUAD_BOUNDS = (102.0, 8.0, 118.0, 24.0)
 WARN_BYTES = 20 * 1024 * 1024  # warn before approaching Cloudflare Workers' 25 MiB cap
-_SPEED_RE = re.compile(r"^regulatory--maximum-speed-limit-(\d+)\b")
 _PRIMARY_CITIES = ("hn", "dn", "hcm")
 
 
@@ -42,43 +42,26 @@ def _nfc(s: str) -> str:
     return unicodedata.normalize("NFC", s)
 
 
-def mapillary_to_qcvn(value: str) -> tuple[str, str] | None:
-    """Map a Mapillary map_features object_value to (QCVN 41 code, catalog archetype) for traffic signs only."""
+CLASSES = json.loads((Path(__file__).parent / "mapillary_classes.json").read_text(encoding="utf-8"))["classes"]
+_ARCH = {"regulatory": "prop.sign.prohibit", "warning": "prop.sign.warn", "information": "prop.sign.indicate",
+         "complementary": "prop.sign.post_plate"}
+_ARCH_OF_CODE = {"P": "prop.sign.prohibit", "DP": "prop.sign.prohibit", "W": "prop.sign.warn", "R": "prop.sign.mandatory",
+                 "I": "prop.sign.indicate", "S": "prop.sign.post_plate", "H": "prop.sign.post_plate"}
+
+
+def mapillary_to_qcvn(value: str) -> tuple[str | None, str] | None:
+    """A Mapillary sign class -> (QCVN 41 code, or None where no code is certain; catalog archetype). None: not a sign."""
     if not isinstance(value, str):
         return None
     v = value.strip().lower()
-    if not v:
+    group = v.split("--")[0]
+    if group not in _ARCH:
         return None
-    if v.startswith("regulatory--no-entry"):
-        return ("P.102", "prop.sign.noentry")
-    if v.startswith("regulatory--stop"):
-        return ("R.122", "prop.sign.prohibit")
-    if v.startswith("regulatory--yield") or v.startswith("warning--yield"):
-        return ("W.208", "prop.sign.warn")
-    m = _SPEED_RE.match(v)
-    if m:
-        return (f"P.127:{m.group(1)}", "prop.sign.prohibit")
-    if v.startswith("regulatory--no-left-turn"):
-        return ("P.123a", "prop.sign.prohibit")
-    if v.startswith("regulatory--no-right-turn"):
-        return ("P.123b", "prop.sign.prohibit")
-    if v.startswith("regulatory--no-u-turn"):
-        return ("P.124a", "prop.sign.prohibit")
-    if v.startswith("regulatory--no-parking") or v.startswith("regulatory--no-stopping"):
-        return ("P.130", "prop.sign.prohibit")
-    if v.startswith("regulatory--roundabout"):
-        return ("R.303", "prop.sign.mandatory")
-    if v.startswith(("regulatory--keep", "regulatory--turn", "regulatory--go-straight")):
-        return ("R.301", "prop.sign.mandatory")
-    if v.startswith("regulatory--"):
-        return ("P.101", "prop.sign.prohibit")
-    if v.startswith("warning--"):
-        return ("W.201", "prop.sign.warn")
-    if v.startswith("information--"):
-        return ("I.401", "prop.sign.indicate")
-    if v.startswith("complementary--"):
-        return ("S.501", "prop.sign.post_plate")
-    return None
+    code = CLASSES.get(v, [None])[0]
+    if code is None:
+        return (None, _ARCH[group])
+    arch = {"P.102": "prop.sign.noentry", "R.122": "prop.sign.prohibit"}.get(code) or _ARCH_OF_CODE[code.split(".")[0]]
+    return (code, arch)
 
 
 def _dist_m(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
@@ -190,14 +173,14 @@ def build_features(raw_rows, osm_signs=(), dedupe_osm_m: float = 10.0, dedupe_se
     features = []
     for _, _, _, v, lon, lat, qcvn, arch, seen_raw in cands:
         cx, cy = _cell(lon, lat)
-        if any(ka == arch and kq == qcvn and _dist_m(lon, lat, klon, klat) <= dedupe_self_m
+        if any(ka == arch and kq == (qcvn or v) and _dist_m(lon, lat, klon, klat) <= dedupe_self_m
                for dx in (-1, 0, 1) for dy in (-1, 0, 1)
                for klon, klat, ka, kq in kept_grid.get((cx + dx, cy + dy), ())):
             continue
-        kept_grid.setdefault((cx, cy), []).append((lon, lat, arch, qcvn))
+        kept_grid.setdefault((cx, cy), []).append((lon, lat, arch, qcvn or v))
         city = _city_for(lon, lat, cities_meta)
         props = {
-            "qcvn": _nfc(qcvn),
+            **({"qcvn": _nfc(qcvn)} if qcvn else {}),  # (no code: the class has no certain one, "v" tells what was seen)
             "arch": _nfc(arch),
             "v": _nfc(v),
             "city": _nfc(city),
@@ -215,7 +198,7 @@ def build_features(raw_rows, osm_signs=(), dedupe_osm_m: float = 10.0, dedupe_se
         f["properties"]["city"],
         f["geometry"]["coordinates"][0],
         f["geometry"]["coordinates"][1],
-        f["properties"]["qcvn"],
+        f["properties"].get("qcvn", ""),
         f["properties"]["v"],
     ))
     return features
@@ -365,5 +348,129 @@ def build(raw_dir: Path = MLY, out_path: Path = OUT, store_path: Path = STORE,
     return doc
 
 
+FACING = MLY.parent / "mapillary_facing"
+FACING_BOX = 0.02  # degrees
+FULL = 1500  # a page asked for 2000 comes with 1700 to 1900 of them and says nothing of the rest
+SAME_M = 3.0  # a sign of the layer and the API's own row of it
+
+
+def _shard_files():
+    return sorted(SHARDS_DIR.glob("*.geojson.gz"))
+
+
+def fetch_facing(only=None, workers: int = 10, rps: float = 4.0) -> None:
+    """`aligned_direction` of every sign of the layer that has a code, by box, fullest first (a rerun resumes)."""
+    import collections
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+
+    from .osm_full import MLY_API, _RateLimiter, mly_token
+    token, limiter = mly_token(), _RateLimiter(rps)
+    if not token:
+        raise SystemExit("Mapillary: no token")
+    boxes, classes = collections.Counter(), collections.Counter()
+    for f in _shard_files():
+        for x in json.loads(gzip.decompress(f.read_bytes()))["features"]:
+            lon, lat = x["geometry"]["coordinates"]
+            if x["properties"].get("qcvn") and (not only or (only[0] <= lon <= only[2] and only[1] <= lat <= only[3])):
+                boxes[int(lon / FACING_BOX), int(lat / FACING_BOX)] += 1
+                classes[x["properties"]["v"]] += 1
+    values = ",".join(sorted(classes))
+    FACING.mkdir(parents=True, exist_ok=True)
+
+    def ask(b):
+        q = urllib.parse.urlencode(dict(fields="object_value,geometry,aligned_direction", limit=2000, object_values=values,
+                                        bbox=",".join(f"{v:.6f}" for v in b)), safe=",")
+        req = urllib.request.Request(f"{MLY_API}?{q}", headers={"Authorization": f"OAuth {token}"})
+        for k in range(5):
+            limiter.wait()
+            try:
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    return json.loads(r.read()).get("data", [])
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403):
+                    raise RuntimeError(f"Mapillary: HTTP {e.code}") from None
+                if e.code == 429:
+                    limiter.backoff(60.0 * (k + 1))
+                elif k >= 1:
+                    return None  # (too much asked for: split)
+            except OSError:
+                limiter.backoff(5.0 * (k + 1))
+        return None
+
+    def one(ij):
+        out = FACING / f"{ij[0]}_{ij[1]}.json"
+        if out.exists():
+            return -1
+        todo, rows = [tuple(round(v * FACING_BOX, 6) for v in (ij[0], ij[1], ij[0] + 1, ij[1] + 1))], []
+        while todo:
+            b = todo.pop()
+            d = ask(b)
+            if d is None or len(d) >= FULL:
+                if b[2] - b[0] < 1e-3:
+                    raise RuntimeError(f"Mapillary box {ij}: no answer")
+                mx, my = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+                todo += [(b[0], b[1], mx, my), (mx, b[1], b[2], my), (b[0], my, mx, b[3]), (mx, my, b[2], b[3])]
+                continue
+            rows += [[f["object_value"], *(round(c, 7) for c in f["geometry"]["coordinates"]), round(f["aligned_direction"])]
+                     for f in d if f.get("aligned_direction") is not None and f.get("geometry")]
+        _atomic_write_bytes(out, json.dumps(rows).encode())
+        return len(rows)
+
+    def safe(ij):
+        try:
+            return one(ij)
+        except RuntimeError as e:
+            print(f"    {e}", flush=True)
+            if "HTTP 40" in str(e):
+                raise
+            return -2
+
+    with ThreadPoolExecutor(workers) as pool:
+        for n, _ in enumerate(pool.map(safe, [ij for ij, _ in boxes.most_common()]), 1):
+            if n % 50 == 0 or n == len(boxes):
+                print(f"    facing: {n}/{len(boxes)} boxes", flush=True)
+
+
+def with_facing(features, facing) -> int:
+    """Puts `h` on each feature whose class stands in `facing` ([value, lon, lat, degrees]) within SAME_M; -> how many."""
+    grid: dict = {}
+    for r in facing:
+        grid.setdefault(_cell(r[1], r[2]), []).append(r)
+    n = 0
+    for x in features:
+        lon, lat = x["geometry"]["coordinates"]
+        i, j = _cell(lon, lat)
+        best = min(((_dist_m(lon, lat, r[1], r[2]), r[3]) for a in (-1, 0, 1) for b in (-1, 0, 1)
+                    for r in grid.get((i + a, j + b), ()) if r[0] == x["properties"]["v"]), default=None)
+        if best and best[0] <= SAME_M:
+            x["properties"]["h"] = best[1] % 360
+            n += 1
+    return n
+
+
+def apply_facing() -> None:
+    rows = [r for f in FACING.glob("*_*.json") for r in json.loads(f.read_text())]
+    index, n, tot = json.loads(OUT.read_text(encoding="utf-8")), 0, 0
+    size = {s["id"]: s for s in index["shards"]}
+    for f in _shard_files():
+        doc = json.loads(gzip.decompress(f.read_bytes()))
+        n += with_facing(doc["features"], rows)
+        tot += len(doc["features"])
+        gz = gzip.compress((json.dumps(doc, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8"),
+                           compresslevel=6, mtime=0)
+        _atomic_write_bytes(f, gz)
+        size[doc["shard"]]["bytes"] = len(gz)
+    _atomic_write_bytes(OUT, (json.dumps(index, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8"))
+    print(f"    facing: {n:,} of {tot:,} signs", flush=True)
+
+
 if __name__ == "__main__":
-    build()
+    import sys
+    if sys.argv[1:2] == ["facing"]:
+        fetch_facing([float(v) for v in sys.argv[2].split(",")] if len(sys.argv) > 2 else None)
+        apply_facing()
+    else:
+        build()

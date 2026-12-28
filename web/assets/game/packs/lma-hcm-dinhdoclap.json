@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-dinhdoclap.glb.gz",
-  "bytes": 118409,
-  "glb_bytes": 919168,
+  "bytes": 104370,
+  "glb_bytes": 686264,
   "assets": [
    "lma_dinhdoclap"
   ]
@@ -149,31 +149,31 @@
      "file": "lma-hcm-dinhdoclap.glb.gz",
      "tris": 10348,
      "verts": 19410,
-     "bytes": 118409,
+     "bytes": 104370,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-dinhdoclap-l1.glb.gz",
      "tris": 8795,
-     "verts": 17301,
-     "bytes": 142418,
+     "verts": 17308,
+     "bytes": 97964,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-dinhdoclap-l2.glb.gz",
      "tris": 6239,
-     "verts": 12395,
-     "bytes": 98260,
+     "verts": 12356,
+     "bytes": 70219,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-dinhdoclap-l3.glb.gz",
      "tris": 5459,
-     "verts": 10635,
-     "bytes": 84074,
+     "verts": 10642,
+     "bytes": 61412,
      "screen": 0
     }
    ]

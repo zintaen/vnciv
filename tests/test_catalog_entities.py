@@ -3,6 +3,7 @@ import json
 import unittest
 from pathlib import Path
 
+from pipeline import edits as E
 from pipeline.build.catalog_entities import validate, classify, symbol_px_by_zoom, OUT, SCHEMA
 
 WEB = Path(__file__).resolve().parents[1] / "web"
@@ -38,6 +39,20 @@ class Catalog(unittest.TestCase):
             for p in spec["parts"]:
                 self.assertIn(p.get("veh") or p.get("char"), vehicles if p.get("veh") else chars, name)
             self.assertEqual(self.kit["assets"][name].get("ref"), [p.get("veh") or p.get("char") for p in spec["parts"]], name)
+
+    def test_vehicle_parts_are_fitted_to_the_shipped_bodies(self):
+        """tools/blender/vehicles/fit.py ran after the last model change (validate.py measures the fit on the models)."""
+        edits = E.check_all(E.load(WEB / "assets/game/vehicles/edits.json"), "kinds", "vehicles")
+        fitted = json.loads((WEB / "assets/game/vehicles/manifest.json").read_text())["vehicles"]
+        self.assertLessEqual(set(edits["vehicles"]), set(fitted))
+        self.assertLessEqual(set(edits["kinds"]), {v["chassis"] for v in fitted.values()})
+        for k, v in fitted.items():
+            for part, vals in edits["vehicles"].get(k, {}).items():  # (its own value over its kind's)
+                self.assertEqual({f: v["edit"][part].get(f) for f in vals}, vals, f"{k}: run tools/blender/vehicles/fit.py")
+            self.assertEqual(v.get("fit"), v["bytes"], f"{k}: run tools/blender/vehicles/fit.py")
+            for n, p in v["plates"].items():
+                self.assertIn(tuple(p["size"]), {(0.52, 0.11), (0.33, 0.165), (0.19, 0.14)}, f"{k} {n}")
+                self.assertEqual(len(p["rot"]), 3, f"{k} {n}")
 
     def test_models_exist(self):
         chars = json.loads((WEB / "assets/game/chars/chars.json").read_text())["characters"]

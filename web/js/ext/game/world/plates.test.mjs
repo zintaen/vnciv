@@ -69,7 +69,7 @@ assert.match(pMoto.text, /^\d{2}[A-Z][A-Z0-9]-\d{3}\.\d{2}$/);
 
 for (const v of ["taxi", "bus", "delivery", "ridehail"]) {
   const ps = makePlateSpec({ stateAbbr: "DNA", kind: v === "delivery" || v === "ridehail" ? "underbone" : "sedan", variant: v, seed: 5, localOnly: true });
-  assert.equal(ps.scheme, "yellow", `${v} should be yellow scheme`);
+  assert.equal(ps.scheme, v === "taxi" || v === "bus" ? "yellow" : "white", `${v}: yellow is for cars alone (79/2024, 37.5d)`);
 }
 for (const v of ["police", "police_moto", "ambulance"]) {
   const ps = makePlateSpec({ stateAbbr: "HN", kind: v === "police_moto" ? "underbone" : "sedan", variant: v, seed: 5 });
@@ -77,13 +77,14 @@ for (const v of ["police", "police_moto", "ambulance"]) {
   assert.ok(provincePlateCodes("HN").includes(ps.provinceCode) || ps.provinceCode === "80");
 }
 assert.equal(makePlateSpec({ stateAbbr: "HUE", kind: "xichlo", seed: 7, localOnly: true }).scheme, "white");
-assert.equal(makePlateSpec({ stateAbbr: "HUE", kind: "bagac", seed: 7, localOnly: true }).scheme, "yellow");
+assert.equal(makePlateSpec({ stateAbbr: "HUE", kind: "bagac", seed: 7, localOnly: true }).scheme, "white");
 
 // ~85% local / ~15% visitor mix over 400 sampled vehicles
 let visitors = 0;
 const hcmCodes = new Set(provincePlateCodes("HCM"));
 for (let i = 0; i < 400; i++) {
   const s = makePlateSpec({ stateAbbr: "HCM", kind: i % 2 ? "sedan" : "scooter", seed: i, id: `sample_${i}` });
+  if (s.special || s.scheme === "blue") continue; // (the army, embassies: not a town's own code)
   if (s.isVisitor) {
     visitors++;
     assert.notEqual(s.stateAbbr, "HCM");
@@ -200,6 +201,43 @@ if (bikeRoot) {
   const fwdR = new Vector3(0, 0, 1).applyQuaternion(root.getObjectByName("_veh_plate_R").getWorldQuaternion(new Group().quaternion));
   assert.ok(fwdF.z > 0.9, "front anchor faces +Z");
   assert.ok(fwdR.z < -0.9, "rear anchor flipped to face -Z");
+}
+
+// The places fitted on the shipped body (manifest `plates`) go before the file's own nodes, with the strut and the bracket
+{
+  const root = new Group();
+  const a = new Object3D();
+  a.name = "bike_plate_R";
+  a.position.set(0, 0.4, -1.3);
+  a.userData = { anchor: "plate_R", size: [0.16, 0.118] };
+  root.add(a);
+  const fitted = { plate_R: { pos: [0, 0.62, -0.9], rot: [-0.24, Math.PI, 0], size: [0.19, 0.14], arm: [[0.66, 0.9], [0.7, 0.8]] } };
+  attachVehiclePlates(root, "bike", makePlateSpec({ vclass: "moto", stateAbbr: "HCM", seed: 7 }), { fit: fitted });
+  root.updateMatrixWorld(true);
+  const p = root.getObjectByName("_veh_plate_R").getWorldPosition(new Vector3());
+  assert.ok(Math.abs(p.y - 0.62) < 0.01 && Math.abs(p.z + 0.9) < 0.012, `fitted place, not the file's: ${p.toArray()}`);
+  const n = new Vector3(0, 0, 1).applyQuaternion(root.getObjectByName("_veh_plate_R").getWorldQuaternion(new Group().quaternion));
+  assert.ok(n.z < -0.9 && n.y > 0.1, "faces back and a little up");
+}
+
+// 5. Every kind the circulars list can be made, for a car and a motorbike, with a number nobody has
+{
+  const law = readJson("data/law/plates.json"), text = (plate, kind = "sedan", seed = 3) => makePlateSpec({ stateAbbr: "HN", kind, seed, plate });
+  const want = { army: /^AB-\d\d-\d\d$/, kt: /^\d\dKT-\d{3}\.\d\d$/, ng: /^80-9[567]\d-NG-\d\d$/, qt: /^80-9[567]\d-QT-\d\d$/, cv: /^80-9[567]\d-CV-\d\d$/, nn: /^(29|3\d|40)-9[567]\d-NN-\d\d$/,
+    rm: /^\d\dRM-/, cd: /^\d\dCD-/, hc: /^\d\dHC-/, temp: /^T\d\d-\d{3}\.\d\d$/, event: /^\d\d-\d{3}\.\d\d$/ };
+  for (const q of Object.keys(law.kinds)) {
+    if (["private", "business", "gov"].includes(q)) continue;
+    assert.ok(want[q], `a check for ${q}`); assert.match(text(q).text, want[q]); assert.equal(text(q).special, q);
+    assert.equal(text(q, "scooter").lines.length, 2);
+  }
+  assert.equal(text("army").scheme, "red"); assert.match(text("army", "scooter").text, /^AB-\d{3}$/);
+  for (const k of Object.values(law.kinds)) assert.ok(k.name && k.colour && law.sizes[k.size] && k.src);
+  // the few in ten thousand: seen in a big town, never most; embassies in the capital
+  const n = { HN: {}, CMA: {} };
+  for (const st of ["HN", "CMA"]) for (let i = 0; i < 20000; i++) { const s = makePlateSpec({ stateAbbr: st, kind: "sedan", seed: i }), q = s.special || s.scheme; n[st][q] = (n[st][q] || 0) + 1; }
+  assert.ok(n.HN.white > 18000 && n.HN.army > 30 && n.HN.ng > 20 && n.HN.blue > 100, JSON.stringify(n.HN)); assert.ok(!n.CMA.ng && n.CMA.army > 30, JSON.stringify(n.CMA));
+  assert.equal(makePlateSpec({ kind: "sedan", seed: 1, catalogId: "car_vinfast_vf5" }).sticker, "green"); assert.notEqual(makePlateSpec({ kind: "sedan", seed: 1, catalogId: "car_vinfast_fadil" }).sticker, "green");
+  assert.equal(makePlateSpec({ kind: "sedan", variant: "truck", seed: 1, catalogId: "truck_howo_container40" }).rear.special, "rm");
 }
 
 clearPlateTextureCache();

@@ -3,7 +3,7 @@
 // zero per-frame GC allocations, WebGL + WebGPU (gpu.js) parity, clean dispose().
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DataTexture, DoubleSide,
-  InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial,
+  InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, MeshBasicMaterial, MeshLambertMaterial,
   PlaneGeometry, Quaternion, RGBAFormat, ShaderMaterial, SphereGeometry, SRGBColorSpace, UniformsLib, UniformsUtils, Vector3,
 } from "../../../vendor/three/three.module.js";
 import { mergeGeometries } from "../../../vendor/three/addons/utils/BufferGeometryUtils.js";
@@ -108,79 +108,6 @@ function makeSignGeo() {
 
   const merged = mergeGeometries(parts, false);
   for (const p of parts) p.dispose();
-  return merged;
-}
-
-let _cloudTex = null;
-function makeCloudTexture() {
-  if (_cloudTex) return _cloudTex;
-  if (typeof document === "undefined") {
-    const tex = new DataTexture(new Uint8Array([255, 255, 255, 220, 255, 255, 255, 220, 255, 255, 255, 220, 255, 255, 255, 220]), 2, 2);
-    tex.needsUpdate = true;
-    return (_cloudTex = tex);
-  }
-  const c = document.createElement("canvas");
-  c.width = 256; c.height = 128;
-  const x = c.getContext("2d");
-  if (x && typeof x.createRadialGradient === "function") {
-    const lobes = [
-      [128, 72, 62, 0.92, "255,253,248"],
-      [76, 82, 46, 0.85, "246,249,255"],
-      [180, 80, 48, 0.85, "246,249,255"],
-      [102, 54, 42, 0.90, "255,255,252"],
-      [154, 56, 40, 0.90, "255,255,252"],
-      [48, 92, 30, 0.65, "232,240,252"],
-      [208, 90, 32, 0.65, "232,240,252"],
-    ];
-    for (const [cx, cy, r, a, rgb] of lobes) {
-      const g = x.createRadialGradient(cx, cy, r * 0.14, cx, cy, r);
-      g.addColorStop(0, `rgba(${rgb},${a})`);
-      g.addColorStop(0.55, `rgba(${rgb},${a * 0.55})`);
-      g.addColorStop(1, `rgba(${rgb},0)`);
-      x.fillStyle = g;
-      x.beginPath();
-      x.arc(cx, cy, r, 0, Math.PI * 2);
-      x.fill();
-    }
-  } else if (x) {
-    x.fillStyle = "rgba(255,255,255,0.8)";
-    x.beginPath();
-    x.arc(128, 64, 52, 0, Math.PI * 2);
-    x.fill();
-  }
-  const tex = new CanvasTexture(c);
-  tex.colorSpace = SRGBColorSpace;
-  return (_cloudTex = tex);
-}
-
-function makeCloudGeo() {
-  // Multi-card layered cumulus billboards (soft painterly volumetric silhouette from any camera angle)
-  const cards = [
-    [0, 0.18, 0, 2.75, 1.45, 0],
-    [-0.15, 0.22, 0.18, 2.55, 1.38, 0.62],
-    [0.18, 0.14, -0.16, 2.50, 1.32, -0.62],
-    [0, 0.36, 0, 2.10, 1.15, 1.25],
-    [0, -0.10, 0, 2.65, 1.85, Math.PI * 0.5, true],
-  ];
-  const parts = cards.map(([px, py, pz, w, h, ry, horiz]) => {
-    const p = new PlaneGeometry(w, h);
-    if (horiz) p.rotateX(-Math.PI / 2);
-    else p.rotateY(ry);
-    p.translate(px, py, pz);
-    const pos = p.attributes.position;
-    const col = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const t = Math.max(0, Math.min(1, (pos.getY(i) + 0.55) / 1.55));
-      col[i * 3] = 0.80 + 0.20 * t;
-      col[i * 3 + 1] = 0.85 + 0.15 * t;
-      col[i * 3 + 2] = 0.93 + 0.07 * t;
-    }
-    p.setAttribute("color", new BufferAttribute(col, 3));
-    return p;
-  });
-  const merged = mergeGeometries(parts, false);
-  for (const p of parts) p.dispose();
-  merged.computeVertexNormals();
   return merged;
 }
 
@@ -705,99 +632,12 @@ register("scene", { id: "vfx", order: 978, build(w) {
     }
   }
 
-  // 5. 3D multi-layer drifting soft painterly cumulus cloud clusters (y = 320m, 480m, 640m)
-  const CLOUD_LAYERS = [320, 480, 640];
-  const CLOUDS_PER_LAYER = 28;
-  const CLOUD_N = CLOUD_LAYERS.length * CLOUDS_PER_LAYER;
-  const CLOUD_SPAN = 4400;
-  const cloudTex = makeCloudTexture();
-  const cloudGeo = makeCloudGeo();
-  const cloudMat = new MeshLambertMaterial({
-    map: cloudTex,
-    color: 0xffffff,
-    emissive: new Color(0x000000),
-    emissiveIntensity: 1,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.78,
-    alphaTest: 0.02,
-    depthWrite: false,
-    side: DoubleSide,
-    fog: true,
-  });
-  const cloudIm = new InstancedMesh(cloudGeo, cloudMat, CLOUD_N);
-  cloudIm.name = "vfxClouds";
-  cloudIm.castShadow = false;
-  cloudIm.receiveShadow = false;
-  cloudIm.frustumCulled = false;
-  const cloudData = new Float32Array(CLOUD_N * 9); // x0, y, z0, sx, sy, sz, yaw, layer, thresh
-  const cloudWrap = (v, center) => center + (((v - center + CLOUD_SPAN * 0.5) % CLOUD_SPAN) + CLOUD_SPAN) % CLOUD_SPAN - CLOUD_SPAN * 0.5;
-  const h01 = (n) => {
-    const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
-    return x - Math.floor(x);
-  };
-  for (let i = 0; i < CLOUD_N; i++) {
-    const li = i % CLOUD_LAYERS.length;
-    const alt = CLOUD_LAYERS[li] + (h01(i * 3 + 1) - 0.5) * 28;
-    const x0 = (h01(i * 5 + 2) - 0.5) * CLOUD_SPAN;
-    const z0 = (h01(i * 7 + 3) - 0.5) * CLOUD_SPAN;
-    const sx = 28 + h01(i * 11 + 4) * 34 + li * 8;
-    const sy = 11 + h01(i * 13 + 5) * 10;
-    const sz = 22 + h01(i * 17 + 6) * 26 + li * 6;
-    const yaw = h01(i * 19 + 7) * Math.PI * 2;
-    const thresh = (i + 0.5) / CLOUD_N;
-    const off = i * 9;
-    cloudData[off] = x0; cloudData[off + 1] = alt; cloudData[off + 2] = z0;
-    cloudData[off + 3] = sx; cloudData[off + 4] = sy; cloudData[off + 5] = sz;
-    cloudData[off + 6] = yaw; cloudData[off + 7] = li; cloudData[off + 8] = thresh;
-  }
-  const UP_C = new Vector3(0, 1, 0), CLOUD_DAY = new Color(0xffffff), CLOUD_RAIN = new Color(0x5d6673), CLOUD_DUSK = new Color(0xffbe8a), CLOUD_NIGHT = new Color(0x1e2840), CLOUD_EM_DUSK = new Color(0xff8a48), CLOUD_EM_NIGHT = new Color(0x1c253d);
-  let lastCloudT = 0, lastDusk = 0, lastNight = 0;
-  const updateClouds = (t, px, py) => {
-    lastCloudT = t;
-    const cov = Math.max(0.1, Math.min(1, w.cloudLevel ?? 0.35));
-    const maxTh = 0.25 + 0.78 * cov;
-    const ws = 0.5 + 0.5 * (WIND.uWindStrength?.value ?? 1);
-    const cx = px || 0, cz = -(py || 0);
-    for (let i = 0; i < CLOUD_N; i++) {
-      const off = i * 9;
-      const li = cloudData[off + 7], th = cloudData[off + 8];
-      const vis = Math.max(0, Math.min(1, (maxTh - th + 0.12) / 0.16));
-      if (vis <= 0.005) {
-        S3.set(0, 0, 0);
-        M4.makeScale(0, 0, 0);
-        cloudIm.setMatrixAt(i, M4);
-        continue;
-      }
-      const sp = (2.0 + li * 1.15) * ws;
-      const wx = cloudWrap(cloudData[off] + t * sp * 0.85, cx);
-      const wz = cloudWrap(cloudData[off + 2] + t * sp * 0.52, cz);
-      P3.set(wx, cloudData[off + 1], wz);
-      Q4.setFromAxisAngle(UP_C, cloudData[off + 6]);
-      S3.set(cloudData[off + 3] * vis, cloudData[off + 4] * vis, cloudData[off + 5] * vis);
-      M4.compose(P3, Q4, S3);
-      cloudIm.setMatrixAt(i, M4);
-    }
-    cloudIm.instanceMatrix.needsUpdate = true;
-    const rain = Math.max(0, Math.min(1, w.rainLevel ?? 0));
-    cloudMat.color.copy(CLOUD_DAY).lerp(CLOUD_DUSK, lastDusk * 0.72).lerp(CLOUD_RAIN, rain * 0.76).lerp(CLOUD_NIGHT, lastNight * 0.85);
-    const emDusk = lastDusk * 0.36 * (1 - rain * 0.65), emNight = lastNight * 0.14;
-    cloudMat.emissive.setRGB(
-      CLOUD_EM_DUSK.r * emDusk + CLOUD_EM_NIGHT.r * emNight,
-      CLOUD_EM_DUSK.g * emDusk + CLOUD_EM_NIGHT.g * emNight,
-      CLOUD_EM_DUSK.b * emDusk + CLOUD_EM_NIGHT.b * emNight,
-    );
-    cloudMat.opacity = Math.max(0.28, Math.min(0.88, 0.52 + cov * 0.28 + rain * 0.14 - lastNight * 0.14));
-  };
-  updateClouds(0, 0, 0);
-  scene.add(w.markRefl?.(cloudIm) || cloudIm);
-  ownedGeo.push(cloudGeo); ownedMat.push(cloudMat); ownedMesh.push(cloudIm);
-
   // 5. Pooled wheel water spray & braking skid decals (zero per-frame heap allocations)
   const SPRAY_CAP = 128, SKID_CAP = 192;
   const sprayPool = Array.from({ length: SPRAY_CAP }, () => ({ active: false, life: 0, maxLife: 0.45, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 0.4 }));
   let sprayCursor = 0, lastUpdT = null;
-  const sprayMat = new MeshBasicMaterial({ color: "#e6f0f8", transparent: true, opacity: 0.44, depthWrite: false, side: DoubleSide });
+  const soft = new DataTexture(Uint8Array.from({ length: 32 * 32 * 4 }, (_, i) => { const x = ((i >> 2) % 32) / 15.5 - 1, y = (i >> 7) / 15.5 - 1; return i % 4 < 3 ? 255 : 255 * Math.max(0, 1 - Math.hypot(x, y)) ** 1.6; }), 32, 32); soft.magFilter = LinearFilter; soft.needsUpdate = true; ownedTex.push(soft); // (a drop's mist fades out to its rim: no square)
+  const sprayMat = new MeshBasicMaterial({ color: "#cdd6dc", map: soft, transparent: true, opacity: 0.3, depthWrite: false, side: DoubleSide });
   const sprayGeo = mergeGeometries([new PlaneGeometry(1, 1), new PlaneGeometry(1, 1).rotateY(Math.PI / 2)]);
   const sprayIm = new InstancedMesh(sprayGeo, sprayMat, SPRAY_CAP);
   sprayIm.name = "vfxWheelSpray";
@@ -819,7 +659,7 @@ register("scene", { id: "vfx", order: 978, build(w) {
   const vfxStats = { sprayActive: 0, skidActive: 0, spraySpawned: 0, skidSpawned: 0 };
   const spawnSpray = (x, y, z, vx = 0, vy = 1.4, vz = 0, scale = 0.42) => {
     const p = sprayPool[sprayCursor++ % SPRAY_CAP];
-    p.active = true; p.life = 0; p.maxLife = 0.38 + (sprayCursor % 5) * 0.04;
+    p.active = true; p.life = 0; p.maxLife = 0.22 + (sprayCursor % 5) * 0.03;
     p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.s0 = scale;
     vfxStats.spraySpawned++;
   };
@@ -850,7 +690,7 @@ register("scene", { id: "vfx", order: 978, build(w) {
       if (p.life >= p.maxLife) { p.active = false; continue; }
       const u = p.life / p.maxLife;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      p.vy -= 4.8 * dt;
+      p.vy -= 9.8 * dt;
       const sc = p.s0 * (0.65 + u * 1.35) * (1 - u * 0.45);
       P3.set(p.x, p.y, p.z);
       S3.set(sc, sc, sc);
@@ -910,16 +750,12 @@ register("scene", { id: "vfx", order: 978, build(w) {
     },
     update(t) {
       if (t - lastProbeT >= 0.4) { lastProbeT = t; resyncHeights(lastPx, lastPy); }
-      updateClouds(t, lastPx, lastPy);
       syncSprayAndSkids(t);
     },
     setDay(d) {
       lastLit = d?.lit ?? NIGHT.uLamps.value;
-      lastDusk = d?.dusk ?? 0;
-      lastNight = d?.night ?? 0;
       if (lanternIm) lanternIm.visible = lastLit > 0.02 || hoianAnchors.length > 0;
       if (signMat) signMat.emissiveIntensity = lastLit > 0.05 ? lastLit * 1.25 : 0;
-      updateClouds(lastCloudT, lastPx, lastPy);
     },
     dispose() {
       disposed = true;

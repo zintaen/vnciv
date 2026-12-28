@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { classWeights, groundAttrs } from "./ground.js";
-import { planCover, pickW, h2, terraceDz, createCover, MEADOW_MAX_H } from "./cover.js";
+import { planCover, pickW, h2, terraceDz, createCover, grassOn, LAWN_M, MEADOW_MAX_H } from "./cover.js";
 import { Matrix4, Scene } from "../../vendor/three/three.module.js";
 
 const doc = JSON.parse(readFileSync(new URL("../../../data/game/ground.json", import.meta.url)));
@@ -89,10 +89,15 @@ console.log("eye ok");
     const meshes = cv.root.children.filter((m) => m.isInstancedMesh);
     assert.ok(meshes.length >= 4, `meadow layers created (${meshes.map((m) => m.name).join(",")})`);
     const m4 = new Matrix4();
+    // a city's park is mown: its blades 3 to 8 cm, no wild flowers in it; and the clumps keep their whole width off what is not lawn
+    const lawn = meshes.filter((m) => /^meadow_grass/.test(m.name)), blade = [0.24, 0.54]; let n = 0;
+    for (const im of lawn) for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); const e = m4.elements; if (e[12] > 7.9) continue; n++; assert.ok(e[5] * blade[1] <= LAWN_M[1] + 1e-6, `a mown blade of ${(e[5] * blade[1]).toFixed(3)} m`); }
+    assert.ok(n > 1000, `the lawn is close (${n})`);
+    for (const im of meshes.filter((m) => /flower|stems/.test(m.name))) for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); assert.ok(m4.elements[12] > 7.9, "no wild flowers on a lawn"); }
     for (const im of meshes) {
       if (im.count === 0) continue;
       assert.ok(im.boundingSphere && im.boundingSphere.radius > 0, `${im.name}: boundingSphere computed in emitMeadow`);
-      const kIdx = ["meadow_grass", "meadow_flower", "meadow_sunflower", "shore_reed", "water_lotus", "meadow_stems"].indexOf(im.name);
+      const kIdx = ["meadow_grass", "meadow_flower", "meadow_sunflower", "shore_reed", "water_lotus", "meadow_stems", "meadow_grass_far", "meadow_grass_lawn"].indexOf(im.name);
       assert.ok(kIdx >= 0, `known meadow layer ${im.name}`);
       const pos = im.geometry.getAttribute("position").array;
       let geoMaxY = -Infinity;
@@ -121,3 +126,8 @@ console.log("eye ok");
     globalThis.fetch = prevFetch;
   }
 }
+
+// which grass where: mown on a town's greens, tall in the country and on a town's marshes, none on paving
+assert.deepEqual([["park", 7, true], ["park", 6, false], ["grass", 7, true], ["grass", 6, false], [null, 6, true], [null, 6, false], [null, 11, true], ["paved", 6, false], ["court", 7, true], ["cemetery", 6, false]].map((a) => grassOn(...a)),
+  ["lawn", "lawn", "lawn", "wild", "lawn", "wild", "wild", null, null, "lawn"]);
+console.log("lawns ok");

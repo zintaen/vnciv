@@ -40,6 +40,12 @@ test("drs: when the floor does not reach 60 fps either, full resolution unless i
   assert.equal(run(createDrs(), 600, (s) => (s > 0.8 ? 50 : 33.3)), 0.72);
 });
 
+test("drs: late frames the script alone filled cost no sharpness, and give back what was lost", () => {
+  const drs = createDrs(); for (let i = 0; i < 600; i++) drs.sample(20, 19); assert.equal(drs.scale, 1);
+  run(drs, 80, 30); assert.ok(drs.scale < 1); for (let i = 0; i < 1200; i++) drs.sample(20, 19); assert.equal(drs.scale, 1);
+  for (let i = 0; i < 40; i++) drs.sample(20, 8); assert.equal(drs.scale, 0.92);
+});
+
 test("drs stays inert when disabled (software GPU)", () => {
   const drs = createDrs({ disabled: true });
   assert.equal(run(drs, 90, 35), 1);

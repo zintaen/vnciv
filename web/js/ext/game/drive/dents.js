@@ -3,27 +3,25 @@
 // traffic to the kerb to the player, and the repair shop takes it away (economy.js repairVehicle).
 // Vehicle frame: u, w = −1..1 along its length (front +) and width (left +), so one record fits every model of a kind.
 import { BODY, TWO_WHEELS } from "./crash.js";
+import { burns, partsAt, stepOf } from "./blow.js";
 
 export const MAX_HITS = 6;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-/** Crush (m) of a body stopped from v m/s: linear in the speed above a few km/h that bumpers take (Campbell's model: a
- *  car's front gives about half a metre at 48 km/h); a bus is stiffer, a bike's frame bends little. */
-export function crushOf(kind, v) {
-  const [k, cap] = TWO_WHEELS.has(kind) || kind === "xichlo" || kind === "bagac" ? [0.009, 0.075] : kind === "bus" ? [0.028, 0.35] : [0.042, 0.45];
-  return clamp((v - 1.8) * k, 0, cap);
+/** Crush (m) of a body whose own speed is v m/s: linear above what bumpers take without a mark (barrier tests: 0.33 m at
+ *  50 km/h; into a post deeper: 0.6 m at 40); a bus is stiffer, a bike's frame bends little. */
+export function crushOf(kind, v, narrow = false) {
+  const [k, cap] = TWO_WHEELS.has(kind) || kind === "xichlo" || kind === "bagac" ? [0.009, 0.075] : kind === "bus" ? [0.028, 0.35] : narrow ? [0.066, 0.6] : [0.028, 0.45];
+  return clamp((v - 2.2) * k, 0, cap);
 }
-/** The speed whose energy this body (m kg) takes in when it meets another (mo kg; Infinity: fixed) closing at v: all of the
- *  lost energy against a wall, half of it against another vehicle. */
-export const ownSpeed = (v, m, mo) => (mo === Infinity ? v : v * Math.sqrt(mo / (2 * (m + mo))));
 
-export const createDents = () => ({ rev: 0, hits: [], lamps: { fL: false, fR: false, rL: false, rR: false }, glass: {}, lost: {} });
+export const createDents = () => ({ rev: 0, hits: [], lamps: { fL: false, fR: false, rL: false, rR: false }, glass: {}, lost: {}, parts: {} });
 
 /** m/s of own speed at which each thing cracks, breaks, comes off (laminated windscreens hold longer than side glass). */
 export const LIMITS = { lamp: 3, screen: [4.5, 13], window: [3.5, 5.5], plate: 5, mirror: 3, bumper: 8 };
 
 /** Record a blow on `health` (damage.js) of a vehicle {x, y, h, kind}: at (px, py), n (unit) from what it met toward it,
- *  v = its own speed (ownSpeed), narrow: a post (deep and local) rather than a wall or another vehicle. → true when it
+ *  v = its own speed (blow.js), narrow: a post (deep and local) rather than a wall or another vehicle. → true when it
  *  changed what is drawn. Same input, same damage. */
 export function addHit(health, veh, { px, py, nx, ny, v, narrow = false }) {
   if (!health || !(v > 0.6) || !BODY[veh.kind]) return false;
@@ -52,7 +50,24 @@ export function addHit(health, veh, { px, py, nx, ny, v, narrow = false }) {
   if (end && at > LIMITS.plate) d.lost[`plate${side}`] = true;
   if (end && at > LIMITS.bumper && !bike) d.lost[`bumper${side}`] = true;
   if (!end && at > LIMITS.mirror && h.u > -0.2) d.lost[`mirror${side}`] = true;
-  if (side === "F" && at > (bike ? 5 : 11)) d.lost[h.w >= 0 ? "mirrorL" : "mirrorR"] = true;
+  if (side === "F" && at > (bike ? 3 : 11)) d.lost[h.w >= 0 ? "mirrorL" : "mirrorR"] = true;
+  const P = (d.parts ||= {}); // (each part as hurt.json says: 1 dented, 2 loose, 3 off)
+  for (const n of partsAt(veh.kind, side, h.u, h.w, h.narrow)) { const s = stepOf(veh.kind, n, at); if (s > (P[n] || 0)) P[n] = s; }
+  if (P.fork && !d.forkTo) d.forkTo = h.w >= 0 ? -1 : 1; // (it stays turned to the side of the blow; + right)
+  const b = burns(veh.kind, side, v), engine = side === "F" || (bike && side !== "B");
+  if (engine && stepOf(veh.kind, "block", v)) P.block = 1;
+  if (b) health.hp = Math.min(health.hp, health.maxHp * (b === "smoke" ? 0.3 : 0.1)); // (health's own stages take it from there: damage.js)
+  if (b && b !== "smoke") d.dead = true;
+  if (b === "blast" && !health.exploded) { health.stage = 3; health.burnTimer = 1e-3; }
+  for (const w of Object.keys(P)) if (P[w] >= 2 && /^wheel/.test(w)) (d.flat ||= {})[w.slice(6)] = true;
+  d.rev++;
+  return true;
+}
+/** A tyre burst (2) or a rim bent (1) by a kerb: wheel "fl" "fr" "rl" "rr", a two-wheeler's "f" "r". → true when that is new. */
+export function hurtWheel(health, wheel, how) {
+  const d = (health.dents ||= createDents()), P = (d.parts ||= {}), k = `wheel_${wheel}`;
+  if (how > 1 ? d.flat?.[wheel] : P[k]) return false;
+  if (how > 1) (d.flat ||= {})[wheel] = true; else P[k] = 1;
   d.rev++;
   return true;
 }

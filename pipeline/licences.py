@@ -23,12 +23,15 @@ CLASSES = {
     "odbl": dict(name="ODbL 1.0", url="https://opendatacommons.org/licenses/odbl/1-0/", rank=2, share_alike=True),
     "by-sa": dict(name="CC BY-SA 4.0", url="https://creativecommons.org/licenses/by-sa/4.0/", rank=2, share_alike=True),
     "nc": dict(name="CC BY-NC 4.0 (non-commercial)", url="https://creativecommons.org/licenses/by-nc/4.0/", rank=3, non_commercial=True),
+    "nc-sa": dict(name="CC BY-NC-SA 4.0 (non-commercial, share-alike)", url="https://creativecommons.org/licenses/by-nc-sa/4.0/", rank=3,
+                  share_alike=True, non_commercial=True),
 }
 # First match wins; a registry licence that matches none fails tests/test_licence.py (add a rule, never a default).
 RULES = [
     ("own", r"original to this repository"),
     ("per-item", r"\bper (file|station|item|photo)\b|each file's own"),
     ("odbl", r"\bODbL\b"),
+    ("nc-sa", r"BY-NC-SA"),
     ("by-sa", r"BY-SA"),
     ("by", r"\bfacts\b|\bcited\b|\bquoted\b|cross-check"),  # only facts are taken (not copyrightable), credited
     ("nc", r"(BY-NC|non-commercial)(?!.*excluded)"),
@@ -94,7 +97,7 @@ def conflicts(lic) -> list:
     out = []
     if {"odbl", "by-sa"} <= set(lic):
         out.append("odbl+by-sa")
-    if "nc" in lic and {"odbl", "by-sa"} & set(lic):
+    if {"nc", "nc-sa"} & set(lic) and {"odbl", "by-sa"} & set(lic):
         out.append("nc+share-alike")
     return out
 
@@ -120,10 +123,16 @@ def file_licence(name: str, data, reg: dict) -> dict | None:
             **({"file_licence": classes["(file)"]} if "(file)" in classes else {})}
 
 
+# Measured streets by area (docs/agents/BUILD.md): one line for all of them, not one a file. A builder's pull request may
+# change nothing but its own area, so a line a file would leave this catalog stale after every street.
+AREAS = re.compile(r"^game/measured/([a-z]{2,5}-\d{2,3}-\d{2,3}/|(state|approved|needs)\.json$)")
+AREA_SOURCES = ("h3_osm_vietnam", "mapillary_photos", "kartaview_photos")
+
+
 def data_files(web=WEB):
     for p in sorted(web.rglob("*.json")):
         rel = p.relative_to(web).as_posix()
-        if p.name in SKIP or set(p.relative_to(web).parts[:-1]) & SKIP_DIRS:
+        if p.name in SKIP or set(p.relative_to(web).parts[:-1]) & SKIP_DIRS or AREAS.match(rel):
             continue
         yield rel, p
 
@@ -138,6 +147,8 @@ def build(web=WEB) -> dict:
             doc = doc | {"sources": json.loads(idx.read_text(encoding="utf-8")).get("sources", [])}
         e = file_licence(rel.rsplit("/", 1)[-1], doc, reg)
         files[rel] = e | {"site": False} if e and rel in NOT_SHIPPED else e
+    if any(AREAS.match(p.relative_to(web).as_posix()) for p in web.glob("game/measured/*/*.json")):
+        files["game/measured/AREA/"] = file_licence("AREA", {"sources": [x for x in AREA_SOURCES if x in reg]}, reg)
     return {
         "version": 1,
         "rule": "Each file carries every share-alike or non-commercial licence among its sources (ODbL, CC BY-SA, "

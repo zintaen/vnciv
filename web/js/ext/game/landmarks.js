@@ -8,6 +8,7 @@
 //   const g = shapes(rows, ground, modelled);     // {position, color, index} of the parametric ones (flat-shaded)
 //   const S = sites(registry);                     // rows outside the scene squares (map: atlas map units), lmdraw.js
 //   nightSpec(kitAsset.night)                      // kit.json `night` → {flood, windows, accent}
+import { reflectance as hex } from "../../core/util.js";
 
 /** Template look: wall and trim colours, roof colour, default wall height (m, when OSM has none), roof form. */
 export const TEMPLATES = {
@@ -54,8 +55,6 @@ export function colour(c, fallback) {
   return OSM_COLOUR[s] || fallback;
 }
 const FLAT_TOP = "#a9a49a"; // a flat top with no roof:colour: concrete
-const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); // (vertex colours are linear in three.js)
-const hex = (h) => [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255));
 
 /** Tier A and B rows of a scene (registry = landmarks.json). */
 export function sceneRows(reg, id) {
@@ -395,19 +394,21 @@ export function densify(roads, lift, step = 8, filter = null) {
     if (!f) return r;
     const boxes = f?.boxes || lift?.boxes;
     if (!boxes?.length) return r;
-    let out = null;
+    let out = null, ws = null;
     for (let i = 3; i + 1 < r.length; i += 2) {
       const x0 = r[i - 2], y0 = r[i - 1], x1 = r[i], y1 = r[i + 1], L = Math.hypot(x1 - x0, y1 - y0);
-      if (!out && hit(boxes, x0, y0, x1, y1) && L > step) out = r.slice(0, i);
+      if (!out && hit(boxes, x0, y0, x1, y1) && L > step) { out = r.slice(0, i); ws = r.ws?.slice(0, (i - 1) / 2); }
       if (!out) continue;
       const n = hit(boxes, x0, y0, x1, y1) ? Math.ceil(L / step) : 1;
-      for (let k = 1; k <= n; k++) out.push(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n);
+      for (let k = 1; k <= n; k++) { out.push(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n); if (ws) { const a = r.ws[(i - 3) / 2], b = r.ws[(i - 1) / 2]; ws.push(a + ((b - a) * k) / n); } }
     }
     if (out) {
       if (r.w != null) out.w = r.w;
       if (r.room != null) out.room = r.room;
       out.src = r.src ?? r;
       if (r.ln) out.ln = r.ln;
+      if (r.cut) out.cut = r.cut;
+      if (r.ws) out.ws = ws;
     }
     return out || r;
   });
@@ -442,6 +443,33 @@ export function sites(reg) {
 
 /** A site's point in frame metres (X east, Y north) of a frame at map point {x, y} (stream.js frame). */
 export const siteXY = (r, frame, M = 200) => [(r.map[0] - frame.x) * M, (frame.y - r.map[1]) * M];
+
+const KEPT = new Set("pagoda church monument dinh temple tomb caodai palace flag_tower chinese cham_tower khmer hindu citadel mosque".split(" ")), STATE = /ủy ban|uỷ ban|trụ sở|bảo tàng|dinh |bưu điện|nhà hát|tòa án|toà án|quốc hội|thư viện|công an|lăng|di tích|bệnh viện|đại học|học viện|trường (?:thpt|thcs|tiểu học|trung học|mầm non|cao đẳng)/i;
+/** Heritage, houses of worship and state buildings: no blow breaks them (physics/blow.js, features/superhero.js). */
+export const isKept = (r) => KEPT.has(r.template) || !!r.flags?.some((f) => f !== "culture") && r.template !== "market" || STATE.test(r.name || "");
+/** Is a place in one of these outlines, or within 0.5 m of one? (closer than a landmark's rough outline: a neighbour's front is not theirs) */
+export function inOutlines(rings, d = 0.5) {
+  const L = (rings || []).map((q) => { const ring = ringOf(q), X = ring.map((p) => p[0]), Y = ring.map((p) => p[1]); return { ring, b: [Math.min(...X) - d, Math.min(...Y) - d, Math.max(...X) + d, Math.max(...Y) + d] }; });
+  return (x, y) => L.some(({ b, ring }) => x > b[0] && y > b[1] && x < b[2] && y < b[3] && near(ring, x, y, d));
+}
+/** → (x, y) → bool: a place of a frame's metres within 3 m of a kept building's outline (14 m of one known as a point only).
+ *  ponytail: rows with neither scene metres nor a map point (country rows of tier C) are not known here. */
+export function keeper(reg, id, frame, C = null, far = null) {
+  const L = []; for (const r of reg?.landmarks || []) {
+    if (!isKept(r)) continue; const [ox, oy] = r.scene === id ? [0, 0] : r.map && frame ? siteXY(r, frame) : [NaN, NaN]; if (!Number.isFinite(ox) || (r.scene === id && !Number.isFinite(r.x))) continue;
+    const x = ox + (r.scene === id ? r.x : 0), y = oy + (r.scene === id ? r.y : 0), P = r.ring ? footprint(r).slice(1).concat(ringOf(r.ring)).map(([u, v]) => [u + ox, v + oy]) : []; let b = [x - 14, y - 14, x + 14, y + 14];
+    if (P.length > 2) b = P.reduce((q, [u, v]) => [Math.min(q[0], u - 3), Math.min(q[1], v - 3), Math.max(q[2], u + 3), Math.max(q[3], v + 3)], [Infinity, Infinity, -Infinity, -Infinity]);
+    L.push({ b, ring: P.length > 2 ? ringOf(r.ring).map(([u, v]) => [u + ox, v + oy]) : null, d: 3 });
+  }
+  const own = inOutlines(C?.kept?.rings), out = (x, y) => !!C?.half_m && Math.max(Math.abs(x), Math.abs(y)) > C.half_m; // (own: the scene's list)
+  // far(x, y): the street tile's word past the square (detail/draw.js kept): true, false, or null where it has no list; knows: may a house break there at all (physics/breach.js; off the squares none does yet: it waits for its proof in the browser)
+  return Object.assign((x, y) => own(x, y) || (out(x, y) && !!far?.(x, y)) || L.some(({ b, ring, d }) => x > b[0] && y > b[1] && x < b[2] && y < b[3] && (!ring || near(ring, x, y, d))), { knows: (x, y) => !out(x, y) });
+}
+function near(ring, x, y, d) {
+  let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[j], [bx, by] = ring[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < d) return true; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside; }
+  return inside;
+}
 
 /** Points (the row's frame: scene metres, or metres around a site) where its base is sampled on the terrain: its x, y,
  * the corners of its parts, a kit model's footprint (kit.json min/size, around x, y) and its lines. */
@@ -496,7 +524,7 @@ function withinF(g, x, y) {
 
 /**
  * kit.json `night` of a landmark model → {flood: [r, g, b] linear or null, windows: bool, accent: [[x, y, z, [r, g, b],
- * intensity]…]}. Forms: "flood" | "windows" (shorthands), or {flood: true | "#rrggbb", windows: true, accent: [[x, y,
+ * intensity]…]}. Forms: "flood" | "windows" (shorthands), or {flood: true | "#rrggbb", windows: true | "grid" (a glass tower: 2), accent: [[x, y,
  * z, "#rrggbb", intensity?]…]} with x, y, z in the model's frame (metres, three.js: x east, y up, z south).
  */
 export function nightSpec(n) {
@@ -505,5 +533,5 @@ export function nightSpec(n) {
   const flood = n.flood === true ? hex("#ffd9a0") : typeof n.flood === "string" && /^#[0-9a-f]{6}$/i.test(n.flood) ? hex(n.flood) : null;
   const accent = (Array.isArray(n.accent) ? n.accent : []).filter((a) => Array.isArray(a) && a.slice(0, 3).every(Number.isFinite))
     .map((a) => [a[0], a[1], a[2], hex(/^#[0-9a-f]{6}$/i.test(a[3] || "") ? a[3] : "#ffd9a0"), Number.isFinite(a[4]) ? a[4] : 1]);
-  return { flood, windows: !!n.windows, accent };
+  return { flood, windows: n.windows === "grid" ? 2 : !!n.windows, accent };
 }

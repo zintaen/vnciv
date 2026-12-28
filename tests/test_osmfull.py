@@ -65,8 +65,8 @@ class TestConflation(unittest.TestCase):
     def test_google_only_where_nothing_is(self):
         sq = lambda x, y, s: [(x, y), (x + s, y), (x + s, y + s), (x, y + s)]  # noqa: E731
         have = [sq(0, 0, 10)]
-        cand = [sq(8, 8, 6), sq(30, 0, 5), sq(1, 1, 3)]  # (overlaps a corner; free; inside)
-        self.assertEqual(GS.overlap_new(have, cand), [1])
+        cand = [sq(8, 8, 6), sq(30, 0, 5), sq(1, 1, 3), sq(5, 0, 10)]  # (a corner in it: another house; free; inside; half in it)
+        self.assertEqual(GS.overlap_new(have, cand), [0, 1])
         self.assertEqual(GS.bbox_iou_new(have, [sq(0.5, 0.5, 10), sq(20, 0, 3)]), [1])
 
     def test_mapillary_osm_wins_by_distance_and_kind(self):

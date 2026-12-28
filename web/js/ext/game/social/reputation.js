@@ -5,12 +5,9 @@ export const REP_DELTAS = Object.freeze({
   eat_stall: 6,
   friendly_ride: 5,
   clinic_heal: 4,
-  station_apology: 8,
   greet: 3,
   assault: -12,
-  carjack: -18,
   explosion: -25,
-  hit_officer: -25,
 });
 
 /** Create a fresh neutral street reputation state. */

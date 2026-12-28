@@ -62,7 +62,8 @@
      0
     ]
    },
-   "standalone_file": "entities/buffalo.glb.gz"
+   "standalone_file": "entities/buffalo.glb.gz",
+   "linear": true
   },
   "chicken": {
    "pack": "animals",
@@ -104,7 +105,8 @@
     "share": null,
     "sticker": null
    },
-   "standalone_file": "entities/chicken.glb.gz"
+   "standalone_file": "entities/chicken.glb.gz",
+   "linear": true
   },
   "dog": {
    "pack": "animals",
@@ -142,7 +144,8 @@
     "share": null,
     "sticker": null
    },
-   "standalone_file": "entities/dog.glb.gz"
+   "standalone_file": "entities/dog.glb.gz",
+   "linear": true
   },
   "duck": {
    "pack": "animals",
@@ -189,7 +192,8 @@
     "share": null,
     "sticker": null
    },
-   "standalone_file": "entities/duck.glb.gz"
+   "standalone_file": "entities/duck.glb.gz",
+   "linear": true
   },
   "egret": {
    "pack": "animals",

@@ -50,7 +50,13 @@ def lma_vanmieu(A, L):
     kx = LB("way/702185155")[0]  # the axis (Khuê Văn Các's middle)
     zs = [tolocal(F, p)[1] for p in ring_]
     zf, zb = max(zs), min(zs)
-    A.add(box(3.2, 0.06, zf - zb - 4), pave, F @ M(kx, 0.05, (zf + zb) / 2))
+    _, wz, ww, wl = LB("way/37934144")  # (the walk parts at the well and goes round it, 2.4 m wide outside the kerb)
+    for z0, z1 in ((zb + 2, wz - wl / 2 - 0.7), (wz + wl / 2 + 0.7, zf - 2)):
+        A.add(box(3.2, 0.06, z1 - z0), pave, F @ M(kx, 0.05, (z0 + z1) / 2))
+    wx = LB("way/37934144")[0]
+    for s in (-1, 1):
+        A.add(box(2.4, 0.05, wl + 6.2), pave, F @ M(wx + s * (ww / 2 + 1.9), 0.045, wz))
+        A.add(box(ww + 1.4, 0.05, 2.4), pave, F @ M(wx, 0.045, wz + s * (wl / 2 + 1.9)))
     # --- walls (gạch vồ, 2.6 m, tiled coping): every barrier=wall way inside the outline, and the long side walls
     walls = ["way/702241286", "way/702241313"]
     for w in SITES[S]["ways"]:

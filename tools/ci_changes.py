@@ -18,7 +18,7 @@ SHARED_GAME = frozenset({
 })
 ONLY_3D_RE = re.compile(
     r"^("
-    r"web/js/i18n/(?:vi|en)-(?:game(?!atlas)[^\n/]*|fun|look[^\n/]*|chat|sound|culture|osmfull)\.js"
+    r"web/js/i18n/(?:vi|en)-(?:game(?!atlas)[^\n/]*|look[^\n/]*|chat|sound|culture|osmfull)\.js"
     r"|tests/test_game[^\n/]*\.py"
     r"|tools/validate_world\.mjs"
     r"|tools/perf_heap\.py"

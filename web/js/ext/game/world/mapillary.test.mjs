@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import {
+  junctionsOf, placeSigns,
   configure,
   reset,
   loadMapillarySigns,
@@ -13,6 +14,7 @@ import {
   mapillaryCreditHtml,
   MAPILLARY_URL,
 } from "./mapillary.js";
+import { hangers } from "./place.js";
 import { createSpace, segGrid, polyGrid } from "../../../core/space.js";
 import { lonLatToMap, EARTH_KM } from "../../../core/util.js";
 
@@ -75,26 +77,26 @@ const toLonLat = (x, y) => [ORIGIN.lon + x / KX, ORIGIN.lat + y / KY];
     { lon: toLonLat(-40, -7.5)[0], lat: toLonLat(-40, -7.5)[1], qcvn: "P.102", arch: "prop.sign.noentry" },
     // > 12 m off road edge -> dropped
     { lon: toLonLat(0, -25)[0], lat: toLonLat(0, -25)[1], qcvn: "W.201", arch: "prop.sign.warn" },
-    // Inside building / water -> dropped
+    // Inside a building / water: moved along its street to the nearest kerb with room (owner: no sign seen on a photo is left out)
     { lon: toLonLat(130, 6.5)[0], lat: toLonLat(130, 6.5)[1], qcvn: "W.201", arch: "prop.sign.warn" },
     { lon: toLonLat(-90, -6.5)[0], lat: toLonLat(-90, -6.5)[1], qcvn: "W.201", arch: "prop.sign.warn" },
   ];
   const existing = [
-    { kind: "sign", model: "sign_prohibit", x: -40, y: -6, yaw: 0, face: null, code: "P.101", src: 0 }, // real OSM
-    { kind: "sign", model: "sign_prohibit", x: 53, y: -6, yaw: 0, face: "#P.123b", code: "P.123b", src: 1 }, // inferred near x=50
+    { kind: "sign", x: -40, y: -6, yaw: 0, codes: [["P.101"]], code: "P.101", src: 0 }, // real OSM
+    { kind: "sign", x: 53, y: -6, yaw: 0, codes: [["P.123b"]], code: "P.123b", src: 1 }, // inferred near x=50
     { kind: "plate", model: "sign_street", x: 50, y: -6, yaw: 0, face: "TRÀNG TIỀN", src: 0 }, // plate never blocks or gets dropped
   ];
   const { spots, dropIndices } = mapillarySceneSpots({ features }, C, sp, existing);
-  assert.equal(spots.length, 2, "only the 2 clear Mapillary signs survive");
-  assert.equal(spots[0].face, "#v50");
-  assert.equal(spots[0].model, "sign_prohibit");
-  assert.equal(spots[0].y, -6);
+  assert.equal(spots.length, 4, "every sign by a street stands, but for the one the map has already");
+  for (const q of spots.slice(2)) assert.ok(!sp.hit(q.x, q.y, 0.35) && !sp.wet(q.x, q.y) && sp.clear(q.x, q.y) >= 0.8 && Math.hypot(q.x - (q.x > 0 ? 130 : -90), Math.abs(q.y) - 6.5) < 16, `${q.x} ${q.y}`);
+  assert.deepEqual(spots[0].codes, [["P.127", "50"]]);
+  assert.equal(spots[0].y, -6.15, "the post 1.15 m off the kerb");
   assert.ok(Math.abs(spots[0].yaw - Math.atan2(-1, 0)) < 1e-6, "right side faces oncoming west (-1, 0)");
   assert.equal(spots[0].src, 4);
   assert.equal(spots[0].mapillary, true);
 
-  assert.equal(spots[1].face, "#stop");
-  assert.equal(spots[1].y, 6);
+  assert.equal(spots[1].code, "R.122");
+  assert.equal(spots[1].y, 6.15);
   assert.ok(Math.abs(spots[1].yaw - Math.atan2(1, 0)) < 1e-6, "left side faces oncoming east (+1, 0)");
 
   assert.ok(dropIndices.has(1), "nearby inferred sign (src 1) replaced");
@@ -116,9 +118,9 @@ const toLonLat = (x, y) => [ORIGIN.lon + x / KX, ORIGIN.lat + y / KY];
   const f = { toL: (gx, gy) => [gx, gy] };
   const { spots } = mapillaryTileSpots(layer, tile, sp, [], f, 1500);
   assert.equal(spots.length, 1);
-  assert.equal(spots[0].model, "sign_noentry");
+  assert.equal(spots[0].code, "P.102");
   assert.ok(Math.abs(spots[0].x - 10) < 1e-6);
-  assert.equal(spots[0].y, 5); // hw=4 + kerb=1
+  assert.equal(spots[0].y, 5.15); // hw=4 + kerb=1.15
 }
 
 // 4. Section 11 attribution helper
@@ -126,7 +128,7 @@ const toLonLat = (x, y) => [ORIGIN.lon + x / KX, ORIGIN.lat + y / KY];
   const html = mapillaryCreditHtml((s) => s, (s) => s);
   assert.ok(html.includes(MAPILLARY_URL));
   assert.ok(html.includes("<svg") && html.includes("mly-logo"));
-  assert.ok(html.includes("Traffic sign data: Mapillary"));
+  assert.ok(html.includes("Traffic signs and road surface:<svg") && html.includes("<title>Mapillary</title>"));
   assert.ok(!/OpenStreetMap/i.test(html), "Mapillary credit kept separate from OSM");
 }
 
@@ -188,7 +190,7 @@ const toLonLat = (x, y) => [ORIGIN.lon + x / KX, ORIGIN.lat + y / KY];
   reset();
 }
 
-// 6. Post spacing & QCVN specificity: specific speed-limit sign beats generic W.201/P.130 stacked on same kerb spot
+// 6. Signs seen at one place stand on one post, in the order of Article 18; one no code is known for is not drawn
 {
   const C = { origin: ORIGIN, half_m: 500, roads: [[2, -100, 0, 100, 0]], buildings: [], water: [], land: [], rivers: [] };
   const sp = createSpace(C, { roads: C.roads });
@@ -196,11 +198,19 @@ const toLonLat = (x, y) => [ORIGIN.lon + x / KX, ORIGIN.lat + y / KY];
     { lon: toLonLat(30, -7.2)[0], lat: toLonLat(30, -7.2)[1], qcvn: "W.201", arch: "prop.sign.warn" },
     { lon: toLonLat(31.5, -7.2)[0], lat: toLonLat(31.5, -7.2)[1], qcvn: "P.130", arch: "prop.sign.prohibit" },
     { lon: toLonLat(30.4, -7.2)[0], lat: toLonLat(30.4, -7.2)[1], qcvn: "P.127:60", arch: "prop.sign.prohibit" },
+    { lon: toLonLat(-30, -7.2)[0], lat: toLonLat(-30, -7.2)[1], qcvn: null, arch: "prop.sign.warn" },
   ];
   const { spots } = mapillarySceneSpots({ features }, C, sp, []);
   assert.equal(spots.length, 1);
-  assert.equal(spots[0].face, "#v60");
-  assert.equal(spots[0].code, "P.127");
+  assert.deepEqual(spots[0].codes.map(([c]) => c), ["P.127", "P.130", "W.201"]);
 }
 
+{ // no sign seen on a photo is left out: two that face apart stand beside one another; with no room at the kerb it hangs on the pole there; never moved past a junction
+  const R = [[2, -200, 0, 200, 0]], base = (b = []) => createSpace({ half_m: 1500, roads: R, buildings: b, water: [], land: [], rivers: [] }, { roads: R }), one = (x, y, h, qcvn = "P.127:50") => ({ x, y, h, qcvn });
+  const two = placeSigns([one(50, -6.2, 270), one(51, -6.2, 90, "P.130")], base()).spots; assert.equal(two.length, 2); assert.ok(Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y) > 0.7);
+  const n = (...q) => placeSigns(q, base()).spots.length; assert.equal(n(one(50, -6.2, 270), one(70, -6.2, 275)), 1, "one sign, 20 m along"); assert.equal(n(one(50, -6.2, 270), one(80, -6.2, 270)), 2, "30 m on: another"); assert.equal(n(one(50, -6.2, 270), one(55, -6.2, 210)), 1, "its facing read 60 degrees apart");
+  const wall = [[80, 1, -200, 5.4, 200, 5.4, 200, 20, -200, 20], [81, 1, -200, -20, 200, -20, 200, -5.4, -200, -5.4]], why = [], full = base(wall); full.hang = hangers([[56, -5.5, 0.15]]);
+  const hung = placeSigns([one(50, -6.2, 270)], full, [], { report: (k) => why.push(k) }).spots; assert.equal(why.join(), "on a pole"); assert.ok(hung[0].hung && hung[0].hasPost === false && Math.hypot(hung[0].x - 56, hung[0].y + 5.5) < 0.16);
+  const node = { nodes: [{ x: 54, y: 0, e: [0, 1, 2] }], edges: [{ cls: 2 }, { cls: 2 }, { cls: 3 }] }, half = base([[80, 1, 30, 5.4, 70, 5.4, 70, 20, 30, 20], [81, 1, 47, -20, 85, -20, 85, -5.4, 47, -5.4]]);
+  const at = (junctions) => placeSigns([one(64, -6.2, 270)], half, [], { junctions }).spots[0]; assert.ok(at(null).x < 47, "the nearest room"); assert.ok(!(at(junctionsOf(node))?.x < 47), "not past the junction"); }
 console.log("mapillary tests passed");

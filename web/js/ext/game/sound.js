@@ -54,27 +54,27 @@ export function createSound({
   const scratchEmitters = [];
   const rnd = () => Math.random();
 
+  // Ready while the game loads, so that the first key press costs no picture: 3 s of noise, and the browser's sound service, which it
+  // starts at the first context (0.2 to 0.8 s in which the page stands still) or, without anybody waiting, when asked for the devices.
+  const RATE = 48000, wd = new Float32Array(RATE * 3), pd = new Float32Array(RATE * 3);
+  // Paul Kellet's refined pink-noise filter
+  for (let i = 0, b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0; i < wd.length; i++) {
+    const white = Math.random() * 2 - 1;
+    wd[i] = white;
+    b0 = 0.99886 * b0 + white * 0.0555179;
+    b1 = 0.99332 * b1 + white * 0.0750759;
+    b2 = 0.96900 * b2 + white * 0.1538520;
+    b3 = 0.86650 * b3 + white * 0.3104856;
+    b4 = 0.55000 * b4 + white * 0.5329522;
+    b5 = -0.7616 * b5 - white * 0.0168980;
+    pd[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11));
+    b6 = white * 0.115926;
+  }
+  if (on) try { win?.navigator?.mediaDevices?.enumerateDevices?.().catch(() => {}); } catch { /* not allowed here: the first key starts it */ }
+
   function makeNoiseBuffers() {
-    const n = Math.max(1, Math.floor((ac.sampleRate || 44100) * 3));
-    whiteBuf = ac.createBuffer(1, n, ac.sampleRate || 44100);
-    pinkBuf = ac.createBuffer(1, n, ac.sampleRate || 44100);
-    const wd = whiteBuf.getChannelData(0);
-    const pd = pinkBuf.getChannelData(0);
-    // Paul Kellet's refined pink-noise filter
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-    for (let i = 0; i < n; i++) {
-      const white = rnd() * 2 - 1;
-      wd[i] = white;
-      b0 = 0.99886 * b0 + white * 0.0555179;
-      b1 = 0.99332 * b1 + white * 0.0750759;
-      b2 = 0.96900 * b2 + white * 0.1538520;
-      b3 = 0.86650 * b3 + white * 0.3104856;
-      b4 = 0.55000 * b4 + white * 0.5329522;
-      b5 = -0.7616 * b5 - white * 0.0168980;
-      const p = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
-      b6 = white * 0.115926;
-      pd[i] = clamp(p, -1, 1);
-    }
+    const put = (d) => { const b = ac.createBuffer(1, d.length, RATE); b.getChannelData(0).set(d); return b; };
+    whiteBuf = put(wd); pinkBuf = put(pd);
   }
 
   function track(node, persistent = true) {
@@ -549,11 +549,6 @@ export function createSound({
       tone("sawtooth", 145, 38, t0, 0.22, 0.26, 0.004);
       noiseBurst("bandpass", 1850, 1.4, t0, 0.18, 0.18, false);
       noiseBurst("lowpass", 480, 0.8, t0, 0.24, 0.22, true);
-      return true;
-    }
-    if (kind === "carjack_pull") {
-      noiseBurst("bandpass", 780, 1.3, t0, 0.15, 0.12, true);
-      tone("triangle", 160, 260, t0, 0.10, 0.08, 0.01);
       return true;
     }
     if (kind === "camera") {

@@ -36,7 +36,7 @@ illustrated base on real boundaries, and a new data pipeline feeds it Vietnam's 
 | **Now** | The latest figure of every theme, live weather, air quality, quakes and storms, day–night, the lunar calendar and the season (Mùa nào đi đâu) |
 | **Journeys** | Present-day films over the map (Hành trình: a flight over Vietnam, the Mekong, the sea, the Central Highlands, the rice year, Tết) that end in the role-play mode, a guide and search |
 | **Living map** | Sea, rivers, clouds, traffic, day–night shading (illustrative; the **Effects** switch, or the system's reduced-motion setting, stills it) |
-| **Role-play** | 65 3D scenes across all provinces & archipelagos, drivable roads & vehicles, living-world NPCs, combat/115 EMS/police pursuit, online presence & signed-in player chat |
+| **Role-play** | 65 3D scenes across all provinces & archipelagos, drivable roads & vehicles, living-world NPCs, combat/115 EMS/police pursuit; for one player (playing together and chat are switched off: `web/js/ext/game/online.js`) |
 | **Share** | Every view is a link; share pictures, short videos and an `<iframe>` embed (**Thêm → Chia sẻ → Nhúng**, or `?embed=1`) |
 | **Languages** | Vietnamese (default) and English (the language item of the ⋯ menu, or `?lang=en`) |
 
@@ -53,8 +53,9 @@ uv run python -m pipeline serve                 # open http://127.0.0.1:8765
 ```
 
 The same server runs the local Asset Studio dashboard at http://127.0.0.1:8765/dev/assets.html: every entity of the catalog with
-its 2D sprite and 3D model, previewable and editable (`pipeline/devapi.py`). Save writes the entity's definition
-(`web/assets/game/packs/<pack>.json` or `chars/chars.json`) and runs `tools/regen.py`. It is a
+its 2D sprite and 3D model, previewable and editable (`pipeline/devapi.py`). What is set by hand there
+goes into files of its own (`web/assets/game/edits.json`, `web/assets/game/vehicles/edits.json`), wins over the generated values and
+is never overwritten by a rebuild; marks by eye are in `data/entity-review.json`. Add `?sandbox=1` to try without saving. It is a
 developer tool on 127.0.0.1 only; `web/dev` is never built into the site.
 
 Checks (the same ones CI runs before a deploy; tests that need `data/raw` skip on a fresh clone):
@@ -153,5 +154,6 @@ code in the site's ⋯ › Support the author dialog; from abroad, use [Buy Me a
 - [three.js](https://threejs.org/) r187 (MIT) for the role-play mode, with ktx-parse and zstddec (MIT) and the Basis
   Universal transcoder (Apache-2.0).
 - Fonts: Be Vietnam Pro and Lora (as "AtlasVN Serif"), SIL Open Font License 1.1.
-- 3D models, characters and textures are original, made in code for this project ([web/assets/game/ASSETS.md](web/assets/game/ASSETS.md)).
+- 3D models, characters and textures are made for this project, most of them in code ([web/assets/game/ASSETS.md](web/assets/game/ASSETS.md));
+  the vehicles, 29 animals, two boats, a stall and the people's faces with the help of AI models ([which, and their terms](THIRD_PARTY_NOTICES.md#models-made-with-the-help-of-ai-models)).
 - All the open-data publishers and the OpenStreetMap, Wikipedia and Wikidata communities whose work this atlas is built on.

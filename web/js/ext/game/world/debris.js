@@ -9,17 +9,24 @@ export const MAX = 40, SHARDS = 160;
 const G = 9.81, REST_S = 75, FAR_M = 45;
 const U = new Vector3(), A = new Vector3(), Q = new Quaternion(), M = new Matrix4(), S1 = new Vector3(), UP = new Vector3(0, 1, 0);
 
+const Q0 = new Quaternion();
+/** How far piece b is in a wall: its middle near it, its middle in it, and each end of a long one. */
+function walled(b, solid) {
+  const i = b.h[0] > b.h[1] && b.h[0] > b.h[2] ? 0 : b.h[1] > b.h[2] ? 1 : 2; let n = (solid(b.p.x, b.p.z, 0.12) ? 1 : 0) + (solid(b.p.x, b.p.z, 0.02) ? 1 : 0);
+  if (b.h[i] > 0.3) { U.set(+(i === 0), +(i === 1), +(i === 2)).applyQuaternion(b.q).multiplyScalar(b.h[i] * 0.95); for (const s of [-1, 1]) if (solid(b.p.x + U.x * s, b.p.z + U.z * s, 0.02)) n++; }
+  return n;
+}
 /** One step of a piece {p, v, w (rad/s): Vector3, q: Quaternion, h: half sizes [x, y, z]} over ground(x, z) → y; solid(x, z, r): a wall
  *  there. Pure. → true while it moves. */
 export function stepPiece(b, dt, ground, solid = null) {
   if (b.still) return false;
   dt = Math.min(dt, 0.05);
   b.v.y -= G * dt;
-  const x0 = b.p.x, z0 = b.p.z;
+  const x0 = b.p.x, z0 = b.p.z, in0 = solid && walled(b, solid);
   b.p.addScaledVector(b.v, dt);
-  if (solid?.(b.p.x, b.p.z, 0.12) && !solid(x0, z0, 0.12)) { b.p.x = x0; b.p.z = z0; b.v.x *= -0.3; b.v.z *= -0.3; }
-  const a = b.w.length();
-  if (a > 1e-4) b.q.premultiply(Q.setFromAxisAngle(A.copy(b.w).divideScalar(a), a * dt)).normalize();
+  if (solid && walled(b, solid) > in0) { b.p.x = x0; b.p.z = z0; b.v.x *= -0.3; b.v.z *= -0.3; }
+  const a = b.w.length(), in1 = solid && walled(b, solid);
+  if (a > 1e-4) { Q0.copy(b.q); b.q.premultiply(Q.setFromAxisAngle(A.copy(b.w).divideScalar(a), a * dt)).normalize(); if (solid && walled(b, solid) > in1) { b.q.copy(Q0); b.w.multiplyScalar(-0.3); } } // (a sign's pole turns no further than the wall)
   // the lowest point of the turned box, and the axis it will come to rest on (short ones win: a plate lies flat; a long thin one never stands)
   let low = 0, best = -1, ax = 1, up = 1;
   for (let i = 0; i < 3; i++) {
@@ -43,7 +50,7 @@ export function stepPiece(b, dt, ground, solid = null) {
 /** @param ground(x, z) scene → height; solid(x, z, r) → truthy at a wall. */
 export function createDebris(scene, { ground, solid = null }) {
   const list = [], wait = []; // (wait: props whose pieces are gone, {home, back, t}: back where they stood once nobody looks)
-  let shards = null, sn = 0;
+  let shards = null, sn = 0, born = 0;
   const sh = Array.from({ length: SHARDS }, () => ({ t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, r: 0, s: 1 }));
   const rnd = (() => { let s = 0x2545f491; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; })(); // (seeded: the same run, the same splinters)
   function drop(b) {
@@ -51,7 +58,7 @@ export function createDebris(scene, { ground, solid = null }) {
     b.release?.(); list.splice(list.indexOf(b), 1); if (b.back) later(b.home || b.p.clone(), b.back, b.age);
   }
   const later = (home, back, t = 0) => { if (back) wait.push({ home, back, t }); };
-  /** o: {mesh, home?: where it stood, v, w: Vector3 (copied), own: dispose its geometry, release(), back() (when it is gone and its home is out of sight), kind} */
+  /** o: {mesh, home?: where it stood, v, w: Vector3 (copied), own: dispose its geometry, of: what it came from (all of one thing share it), release(), back() (when it is gone and its home is out of sight), kind} */
   function add(o) {
     while (list.length >= MAX) drop(list.find((b) => b.still) || list[0]);
     const g = o.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox();
@@ -66,11 +73,11 @@ export function createDebris(scene, { ground, solid = null }) {
       o.mesh.geometry = n; o.own = true; if (o.mesh.isInstancedMesh) o.mesh.boundingSphere = null; o.mesh.position.add(c.multiply(o.mesh.scale).applyQuaternion(o.mesh.quaternion));
     }
     const b = { ...o, p: o.mesh.position, q: o.mesh.quaternion, v: o.v.clone(), w: o.w.clone(), h: [s.x / 2, s.y / 2, s.z / 2], age: 0, still: false, mu: o.mu };
-    o.mesh.castShadow = true; scene.add(o.mesh); list.push(b);
+    o.mesh.castShadow = o.mesh.userData.body = true; scene.add(o.mesh); list.push(b);
     return b;
   }
-  /** n splinters bursting from (x, y, z), carried along by (vx, vz). color: "#…" */
-  function burst(x, y, z, vx, vz, n, color = "#cfe3e6", spread = 0.6, size = 1) {
+  /** n splinters bursting from (x, y, z), carried along by (vx, vz). color: "#…"; of: what they came from */
+  function burst(x, y, z, vx, vz, n, color = "#cfe3e6", spread = 0.6, size = 1, of = null) {
     if (!shards) {
       const g = new BoxGeometry(0.022, 0.004, 0.016);
       shards = new InstancedMesh(g, track(new MeshStandardMaterial({ roughness: 0.25, side: DoubleSide })), SHARDS); shards.frustumCulled = false; shards.count = SHARDS; shards.name = "shards";
@@ -79,7 +86,7 @@ export function createDebris(scene, { ground, solid = null }) {
     const c = new Color(color), gy = ground(x, z);
     for (let i = 0; i < n; i++) {
       const q = sh[sn], a = rnd() * 6.283, v = rnd() * 2.2;
-      Object.assign(q, { t: 26 + rnd() * 6, x: x + (rnd() - 0.5) * spread, y: y + (rnd() - 0.5) * spread * 0.6, z: z + (rnd() - 0.5) * spread, vx: vx * (0.3 + rnd() * 0.6) + Math.cos(a) * v, vy: rnd() * 2.4, vz: vz * (0.3 + rnd() * 0.6) + Math.sin(a) * v, g: gy, r: rnd() * 6, s: (0.6 + rnd() * 1.3) * size });
+      Object.assign(q, { t: 26 + rnd() * 6, x: x + (rnd() - 0.5) * spread, y: y + (rnd() - 0.5) * spread * 0.6, z: z + (rnd() - 0.5) * spread, vx: vx * (0.3 + rnd() * 0.6) + Math.cos(a) * v, vy: rnd() * 2.4, vz: vz * (0.3 + rnd() * 0.6) + Math.sin(a) * v, g: gy, r: rnd() * 6, s: (0.6 + rnd() * 1.3) * size, of, id: ++born, held: null });
       shards.setColorAt(sn, c); sn = (sn + 1) % SHARDS;
     }
     shards.instanceColor.needsUpdate = true;
@@ -106,7 +113,8 @@ export function createDebris(scene, { ground, solid = null }) {
     let on = false;
     for (let i = 0; i < SHARDS; i++) {
       const q = sh[i]; if (q.t <= 0) continue;
-      on = true; q.t -= dt;
+      if (q.held) { on = true; M.compose(U.fromArray(q.held.p), Q.fromArray(q.held.q), S1.setScalar(q.held.hide ? 0 : q.s)); shards.setMatrixAt(i, M); continue; } // (on its way back: physics/street.js)
+      on = true; if (!q.wait || q.t > 2) q.t -= dt; // (wait: it goes back, it does not fade)
       const fly = q.y > q.g + 0.004;
       if (fly) { q.vy -= G * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += 9 * dt; if (q.y <= q.g + 0.004) { if (q.vy < -1.2) { q.y = q.g + 0.005; q.vy *= -0.3; q.vx *= 0.5; q.vz *= 0.5; } else q.y = q.g + 0.003; } }
       else if (!(q.t < 1)) continue; // (lying: its matrix stands)
@@ -116,7 +124,13 @@ export function createDebris(scene, { ground, solid = null }) {
     shards.visible = on;
   }
   return {
-    add, burst, kick, later, update, list,
+    add, burst, kick, later, update, list, splinters: sh,
+    /** How splinter q lies or flies now: [[x, y, z], quaternion]. */
+    lies(q) { return [[q.x, q.y, q.z], Q.setFromAxisAngle(A.set(q.y > q.g + 0.004 ? 0.6 : 0, 0.8, 0).normalize(), q.r).toArray()]; },
+    /** Splinter q is home: gone from the picture; what broke stands there again when it left nothing but splinters. */
+    whole(q) { q.t = 0; q.held = null; M.makeScale(0, 0, 0); shards.setMatrixAt(sh.indexOf(q), M); shards.instanceMatrix.needsUpdate = true; const i = wait.findIndex((w) => w.home === q.of); if (i >= 0) wait.splice(i, 1)[0].back(); },
+    /** This piece is home again (physics/street.js): what it came from stands there at once. */
+    gone(b) { const f = b.back; b.back = null; if (list.includes(b)) drop(b); f?.(); },
     dispose() { while (list.length) { const b = list[0]; b.back = null; drop(b); } wait.length = 0; if (shards) { shards.removeFromParent(); shards.geometry.dispose(); shards.material.dispose(); shards.dispose(); } },
   };
 }

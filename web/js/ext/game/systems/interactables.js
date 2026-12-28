@@ -14,16 +14,18 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
   const items = [];
   const markerGeo = new OctahedronGeometry(1.6, 0), markerMat = new MeshLambertMaterial({ color: "#f0c040", emissive: "#7a5a10", flatShading: true });
   const markers = [];
+  // names over the city: a place with a page of its own, or one with a Vietnamese name that is not just "an attraction" to OSM
+  const known = (o) => o.wiki || (o.kind !== "attraction" && /[^\x00-\x7f]/.test(o.name));
   for (const l of C.landmarks || []) {
-    const g = ground(l.x, l.y), mk = new Mesh(markerGeo, markerMat);
-    mk.position.set(l.x, g + 22, -l.y); scene.add(mk); markers.push(mk);
-    const lab = label(l.name, null, { plain: true }); lab.position.set(l.x, g + 26, -l.y); scene.add(lab);
-    items.push({ kind: "landmark", data: l, x: l.x, y: l.y, r: 45, lab, mk });
+    const g = ground(l.x, l.y), mk = new Mesh(markerGeo, markerMat), fig = (C.statues || []).some((r) => Math.hypot(r.x - l.x, r.y - l.y) < 6), h = fig ? 11 : 22; // (fig: a statue, 9 m with its plinth: its name hangs over it, not over the roofs behind)
+    mk.position.set(l.x, g + h, -l.y); scene.add(mk); markers.push(mk);
+    const lab = known(l) ? label(l.name, null, { plain: true }) : null; if (lab) { lab.position.set(l.x, g + h + 4, -l.y); scene.add(lab); }
+    items.push({ kind: "landmark", data: l, x: l.x, y: l.y, r: 45, lab, mk, up: h + 4, own: fig ? 6 : 45 }); // (up, own: mode.js clearTop, a wall in front of the name)
   }
   const crowd = occ ? [] : crowds(C, sp, w.popRec), stalls = occ ? [] : marketStalls(C, sp); // (world/place.js: off carriageways, buildings and water; occupier_built: none)
   for (const m of C.markets || []) {
-    const lab = label(m.name, null, { plain: true }); lab.position.set(m.x, gnd(m.x, m.y) + 8, -m.y); scene.add(lab);
-    items.push({ kind: "market", data: m, x: m.x, y: m.y, r: 16, lab });
+    const lab = known(m) ? label(m.name, null, { plain: true }) : null; if (lab) { lab.position.set(m.x, gnd(m.x, m.y) + 8, -m.y); scene.add(lab); }
+    items.push({ kind: "market", data: m, x: m.x, y: m.y, r: 16, lab, up: 8, own: 25 });
   }
   const lv1 = (n) => getAsset(`${n}@1`) || getAsset(n); // (LOD1: a market is one mesh, and LOD0 would only pay off within ~10 m of these small things)
   const cart = lv1("stall_cart"), stools = lv1("stools_set");
@@ -45,13 +47,13 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
     scene.add(sm);
     farSet(sm, 0.3);
   }
-  farSet(w.lampM); // (the lamp heads and their light pools stay: the night's lights far off)
+  if (!w.lampM?.userData.base) farSet(w.lampM); /* (by levels: assets.js spread) */ farSet(w.lampShade, 0.26); // (the lamp heads and their light pools stay: the night's lights far off)
   for (const s of C.stations || []) {
     const g = gnd(s.x, s.y);
     const sign = new Mesh(merge([[new CylinderGeometry(0.1, 0.1, 3.3, 6), "#555a60", M(0, 1.65, 0)], [box(1.4, 1.4, 0.3), s.kind === "metro" ? "#c0392b" : "#2e5e8e", M(0, 4, 0)], [box(0.9, 0.2, 0.32), "#ffffff", M(0, 4, 0)]]), seeThrough(new MeshLambertMaterial({ vertexColors: true })));
     sign.position.set(s.x, g, -s.y); sign.castShadow = true; scene.add(sign);
     const lab = label(s.name, null, { plain: true }); lab.position.set(s.x, g + 7, -s.y); scene.add(lab);
-    items.push({ kind: "station", data: s, x: s.x, y: s.y, r: 18, lab });
+    items.push({ kind: "station", data: s, x: s.x, y: s.y, r: 18, lab, up: 7, own: 25 });
   }
   // near a structure built during the occupation: the note (mode.js checkNear), one item per building
   if (occ) for (const row of w.allB) items.push({ kind: "occupied", data: { since: C.occupied_since }, x: row[2], y: row[3], r: 30, lab: null });

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "people.glb.gz",
-  "bytes": 278442,
-  "glb_bytes": 489380,
+  "bytes": 278282,
+  "glb_bytes": 488972,
   "assets": [
    "walker_base",
    "walker_nonla",
@@ -69,15 +69,15 @@
    "size": [
     0.53,
     1.56,
-    0.96
+    0.9
    ],
    "min": [
-    -0.26,
+    -0.259,
     -0.0,
-    -0.57
+    -0.515
    ],
-   "verts": 2248,
-   "tris": 2297,
+   "verts": 2228,
+   "tris": 2298,
    "tint": [
     1
    ],
@@ -435,7 +435,7 @@
      "file": "people.glb.gz",
      "tris": 2297,
      "verts": 2500,
-     "bytes": 278442,
+     "bytes": 278282,
      "screen": 0.25
     },
     {
@@ -443,7 +443,7 @@
      "file": "lod/people-l1.glb.gz",
      "tris": 1143,
      "verts": 1323,
-     "bytes": 142810,
+     "bytes": 142853,
      "screen": 0.1
     },
     {
@@ -451,7 +451,7 @@
      "file": "lod/people-l2.glb.gz",
      "tris": 506,
      "verts": 522,
-     "bytes": 54940,
+     "bytes": 54915,
      "screen": 0.04
     },
     {
@@ -459,7 +459,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 171,
      "verts": 171,
-     "bytes": 22133,
+     "bytes": 22019,
      "screen": 0
     }
    ]
@@ -468,38 +468,38 @@
    "pack": "people",
    "kind": "kit",
    "class": "human",
-   "radius": 0.918,
+   "radius": 0.903,
    "lods": [
     {
      "level": 0,
      "file": "people.glb.gz",
-     "tris": 2297,
-     "verts": 2248,
-     "bytes": 278442,
+     "tris": 2298,
+     "verts": 2228,
+     "bytes": 278282,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/people-l1.glb.gz",
-     "tris": 1146,
-     "verts": 1113,
-     "bytes": 142810,
+     "tris": 1145,
+     "verts": 1123,
+     "bytes": 142853,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/people-l2.glb.gz",
      "tris": 505,
-     "verts": 486,
-     "bytes": 54940,
+     "verts": 481,
+     "bytes": 54915,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/people-l3.glb.gz",
      "tris": 183,
-     "verts": 188,
-     "bytes": 22133,
+     "verts": 176,
+     "bytes": 22019,
      "screen": 0
     }
    ]
@@ -515,7 +515,7 @@
      "file": "people.glb.gz",
      "tris": 2299,
      "verts": 2282,
-     "bytes": 278442,
+     "bytes": 278282,
      "screen": 0.25
     },
     {
@@ -523,7 +523,7 @@
      "file": "lod/people-l1.glb.gz",
      "tris": 1149,
      "verts": 1149,
-     "bytes": 142810,
+     "bytes": 142853,
      "screen": 0.1
     },
     {
@@ -531,7 +531,7 @@
      "file": "lod/people-l2.glb.gz",
      "tris": 505,
      "verts": 468,
-     "bytes": 54940,
+     "bytes": 54915,
      "screen": 0.04
     },
     {
@@ -539,7 +539,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 184,
      "verts": 172,
-     "bytes": 22133,
+     "bytes": 22019,
      "screen": 0
     }
    ]
@@ -555,7 +555,7 @@
      "file": "people.glb.gz",
      "tris": 1850,
      "verts": 2109,
-     "bytes": 278442,
+     "bytes": 278282,
      "screen": 0.25
     },
     {
@@ -563,7 +563,7 @@
      "file": "lod/people-l1.glb.gz",
      "tris": 922,
      "verts": 1089,
-     "bytes": 142810,
+     "bytes": 142853,
      "screen": 0.1
     },
     {
@@ -571,7 +571,7 @@
      "file": "lod/people-l2.glb.gz",
      "tris": 416,
      "verts": 460,
-     "bytes": 54940,
+     "bytes": 54915,
      "screen": 0.04
     },
     {
@@ -579,7 +579,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 167,
      "verts": 185,
-     "bytes": 22133,
+     "bytes": 22019,
      "screen": 0
     }
    ]
@@ -595,7 +595,7 @@
      "file": "people.glb.gz",
      "tris": 2300,
      "verts": 2611,
-     "bytes": 278442,
+     "bytes": 278282,
      "screen": 0.25
     },
     {
@@ -603,7 +603,7 @@
      "file": "lod/people-l1.glb.gz",
      "tris": 1149,
      "verts": 1305,
-     "bytes": 142810,
+     "bytes": 142853,
      "screen": 0.1
     },
     {
@@ -611,7 +611,7 @@
      "file": "lod/people-l2.glb.gz",
      "tris": 505,
      "verts": 486,
-     "bytes": 54940,
+     "bytes": 54915,
      "screen": 0.04
     },
     {
@@ -619,7 +619,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 184,
      "verts": 177,
-     "bytes": 22133,
+     "bytes": 22019,
      "screen": 0
     }
    ]
@@ -635,7 +635,7 @@
      "file": "people.glb.gz",
      "tris": 2298,
      "verts": 2525,
-     "bytes": 278442,
+     "bytes": 278282,
      "screen": 0.25
     },
     {
@@ -643,7 +643,7 @@
      "file": "lod/people-l1.glb.gz",
      "tris": 1150,
      "verts": 1316,
-     "bytes": 142810,
+     "bytes": 142853,
      "screen": 0.1
     },
     {
@@ -651,7 +651,7 @@
      "file": "lod/people-l2.glb.gz",
      "tris": 505,
      "verts": 528,
-     "bytes": 54940,
+     "bytes": 54915,
      "screen": 0.04
     },
     {
@@ -659,7 +659,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 164,
      "verts": 172,
-     "bytes": 22133,
+     "bytes": 22019,
      "screen": 0
     }
    ]
@@ -675,7 +675,7 @@
      "file": "people.glb.gz",
      "tris": 2299,
      "verts": 2327,
-     "bytes": 278442,
+     "bytes": 278282,
      "screen": 0.25
     },
     {
@@ -683,7 +683,7 @@
      "file": "lod/people-l1.glb.gz",
      "tris": 1149,
      "verts": 1176,
-     "bytes": 142810,
+     "bytes": 142853,
      "screen": 0.1
     },
     {
@@ -691,7 +691,7 @@
      "file": "lod/people-l2.glb.gz",
      "tris": 505,
      "verts": 473,
-     "bytes": 54940,
+     "bytes": 54915,
      "screen": 0.04
     },
     {
@@ -699,7 +699,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 183,
      "verts": 183,
-     "bytes": 22133,
+     "bytes": 22019,
      "screen": 0
     }
    ]
@@ -715,7 +715,7 @@
      "file": "people.glb.gz",
      "tris": 1800,
      "verts": 2080,
-     "bytes": 278442,
+     "bytes": 278282,
      "screen": 0.25
     },
     {
@@ -723,7 +723,7 @@
      "file": "lod/people-l1.glb.gz",
      "tris": 897,
      "verts": 1052,
-     "bytes": 142810,
+     "bytes": 142853,
      "screen": 0.1
     },
     {
@@ -731,7 +731,7 @@
      "file": "lod/people-l2.glb.gz",
      "tris": 393,
      "verts": 410,
-     "bytes": 54940,
+     "bytes": 54915,
      "screen": 0.04
     },
     {
@@ -739,7 +739,7 @@
      "file": "lod/people-l3.glb.gz",
      "tris": 142,
      "verts": 153,
-     "bytes": 22133,
+     "bytes": 22019,
      "screen": 0
     }
    ]

@@ -2,9 +2,13 @@
 // Preserves the regress contract (window.__ready, window.__assets, #list .row, #e-note, #save, #status)
 // while adding CyberSkill dashboard views, single-model GLB upgrade, LOD/lighting/animation inspection,
 // CDN sync tracking, local backups, and background pipeline job polling.
+import { archetypeOfModel, fromGame, showPicked } from "./assets_from_game.js";
+import { HIT } from "./inspect.js";
 import { createViewer } from "./assets_viewer.js";
 import { initVehiclesStudio } from "./assets_vehicles.js";
 import { initPeopleStudio } from "./assets_people.js";
+import { initPlain } from "./assets_plain.js";
+import { getDoc, loadReview, reviewGeneral, markOf, faultOf, dateOf, reviewCard, editPanel, markPill, markMatches, markOptions } from "./assets_edit.js";
 import {
   DOM_VI,
   DOM_TONE,
@@ -64,14 +68,15 @@ const vehiclesStudio = initVehiclesStudio({
     await refreshOverview();
     return S.ov;
   },
-  sandbox: SAND,
 });
-const peopleStudio = initPeopleStudio({
-  viewer,
-  getChars: () => S.chars,
-  getOverview: () => S.ov,
-  sandbox: SAND,
-});
+/** What an edit changes on the 2D and 2.5D maps shows once its picture is baked again: offered after a save. */
+function offerRebake(sprite) {
+  if (S.spr?.models?.[sprite]) {
+    showToast({ title: "Ảnh trên bản đồ 2D và 2.5D chưa đổi", description: SAND ? "Ở chế độ thử không nướng lại ảnh được." : `Nướng lại ảnh ${sprite} để bản đồ thấy thay đổi (vài phút).`, tone: "info", timeout: SAND ? 6500 : 0, // (stays until pressed or closed)
+      ...(SAND ? {} : { actionLabel: "Nướng lại ảnh 2D", onAction: () => runJob("bake2d-one", null, sprite) }) });
+  }
+}
+const peopleStudio = initPeopleStudio({ viewer, rebake: (sprite) => offerRebake(sprite) });
 
 const S = {
   view: "overview",
@@ -86,7 +91,9 @@ const S = {
   vehiclesManifest: null,
   ov: null,
   filteredRows: [],
-  queueTab: "non_pbr",
+  queueTab: "review",
+  reviewMark: "fix",
+  reviewGroup: "",
   browserMode: "grid",
   packFilter: "all",
   packQuery: "",
@@ -190,6 +197,7 @@ async function loadData(reloadOv = true) {
   if (reloadOv) await refreshOverview();
   S.vehiclesManifest = await loadVehiclesManifestSafe();
   await refSheetsStore.load({ ov: S.ov, vehiclesManifest: S.vehiclesManifest });
+  await loadReview();
   updateNavBadges();
 }
 
@@ -270,6 +278,7 @@ function filterEntities() {
   const rows = S.entities.filter((a) => {
     if (grp?.domains?.length && !grp.domains.includes(a.domain)) return false;
     if (pk && a.visual.pack !== pk) return false;
+    if (!markMatches(a.id, $("#rev").value)) return false;
     if (uf === "non_pbr" && !(a.visual.model && !kitAssets[a.visual.model]?.pbr)) return false;
     if (uf === "pbr" && !(a.visual.model && kitAssets[a.visual.model]?.pbr)) return false;
     if (uf === "has_6view" && !refSheetsStore.lookup(a.domain, [a.visual.model, a.id]).hasAny) return false;
@@ -296,7 +305,7 @@ function filterEntities() {
       if (lbl) lbl.textContent = `${grp.label} (${rows.length})`;
     }
   }
-  const hasFilter = !!(q || S.entityGroup || uf || pk);
+  const hasFilter = !!(q || S.entityGroup || uf || pk || $("#rev").value);
   $("#btn-reset-filters").hidden = !hasFilter;
   return rows;
 }
@@ -315,7 +324,7 @@ function renderList() {
     return `<div class="row${on}" role="option" aria-selected="${on ? "true" : "false"}" data-id="${esc(a.id)}">
       <canvas width="72" height="72"></canvas>
       <div class="t"><b>${esc(a.name.vi)}</b><small>${esc(a.id)}</small></div>
-      <div class="studio-row-pills">${sixPill}${pbrPill}</div>
+      <div class="studio-row-pills">${markOf(a.id) ? markPill(a.id) : sixPill + pbrPill}</div>
     </div>`;
   }).join("");
 
@@ -356,7 +365,7 @@ function renderCatalogBrowser() {
 }
 
 // --- View Switching & Non-Entity Views ------------------------------------------------------------------------------
-const ALL_VIEWS = ["overview", "entities", "vehicles", "people", "packs", "textures", "pipeline"];
+const ALL_VIEWS = ["overview", "entities", "vehicles", "people", "streets", "signs", "packs", "textures", "pipeline"];
 
 function updateSidebarActiveState() {
   const navItems = document.querySelectorAll("#studio-nav .cs-side-nav-item");
@@ -408,7 +417,9 @@ function setView(view, { keepDetail = false, clearHash = false } = {}) {
       $("#detail").hidden = !S.ed.a;
       updateSidebarActiveState();
     }
-  } else if (view === "vehicles") vehiclesStudio.render();
+  } else if (view === "streets") import("./assets_streets.js").then((m) => m.renderStreets($("#view-streets")));
+  else if (view === "signs") import("./assets_signs.js").then((m) => m.renderSigns($("#view-signs")));
+  else if (view === "vehicles") vehiclesStudio.render();
   else if (view === "people") peopleStudio.render();
   else if (view === "packs") renderPacks();
   else if (view === "textures") renderTextures();
@@ -440,7 +451,7 @@ function wireCommonActions(scope) {
       S.entityGroup = el.dataset.jumpGroup || "";
       $("#q").value = "";
       $("#global-q").value = "";
-      $("#uf").value = "";
+      $("#uf").value = $("#rev").value = "";
       $("#pack-filter").value = "";
       renderList();
       setView("entities", { clearHash: true });
@@ -450,7 +461,7 @@ function wireCommonActions(scope) {
     el.onclick = () => {
       const g = groupForDomain(el.dataset.jumpDomain);
       S.entityGroup = g ? g.id : "";
-      $("#uf").value = "";
+      $("#uf").value = $("#rev").value = "";
       $("#pack-filter").value = "";
       renderList();
       setView("entities", { clearHash: true });
@@ -460,7 +471,7 @@ function wireCommonActions(scope) {
     el.onclick = () => {
       $("#pack-filter").value = el.dataset.jumpPack;
       S.entityGroup = "";
-      $("#uf").value = "";
+      $("#uf").value = $("#rev").value = "";
       renderList();
       setView("entities", { clearHash: true });
     };
@@ -484,7 +495,16 @@ function wireCommonActions(scope) {
 
 function renderOverview() {
   const el = $("#view-overview");
+  const row = (key, name, group) => ({ key, name, group, mark: markOf(key), fault: faultOf(key), date: dateOf(key) });
+  const rows = [
+    ...Object.values(S.vehiclesManifest?.vehicles || {}).map((v) => row(`veh=${v.id}`, v.name, "vehicles")),
+    ...Object.entries(S.chars?.characters || {}).map(([id, c]) => row(`char=${id}`, c.label_vi || id, "people")),
+    // (people and vehicles drawn from the general kit: they have no page in the two studios, and open from here or the search)
+    ...S.all.filter((a) => (a.domain === "person" || a.domain === "vehicle") && !a.visual?.chars).map((a) => row(a.id, `${a.name.vi} (mẫu chung)`, a.domain === "person" ? "people" : "vehicles")),
+    ...S.entities.map((a) => row(a.id, a.name.vi, groupForDomain(a.domain)?.id)),
+  ];
   el.innerHTML = renderOverviewHtml({
+    review: { rows, general: reviewGeneral(), mark: S.reviewMark, group: S.reviewGroup },
     entities: S.entities,
     all: S.all,
     kitAssets: S.kit?.assets || {},
@@ -495,17 +515,12 @@ function renderOverview() {
     queueTab: S.queueTab,
     spriteOf,
   });
-  const heroBtn = $("#btn-hero-upgrade", el);
-  if (heroBtn) {
-    heroBtn.onclick = () => {
-      S.entityGroup = "";
-      $("#pack-filter").value = "";
-      $("#uf").value = "non_pbr";
-      $("#sort").value = "tris_desc";
-      renderList();
-      setView("entities", { clearHash: true });
-    };
-  }
+  el.querySelectorAll("[data-review-mark]").forEach((b) => {
+    b.onclick = () => { S.reviewMark = b.dataset.reviewMark; S.reviewGroup = ""; S.queueTab = "review"; renderOverview(); $("[data-review-filter]", el)?.scrollIntoView({ block: "start" }); $("[data-review-filter]", el)?.focus({ preventScroll: true }); };
+  });
+  el.querySelectorAll("[data-review-filter]").forEach((x) => {
+    x.onchange = () => { S[x.dataset.reviewFilter === "mark" ? "reviewMark" : "reviewGroup"] = x.value; renderOverview(); $(`[data-review-filter="${x.dataset.reviewFilter}"]`, el).focus(); };
+  });
   const qTabs = [...el.querySelectorAll("[data-queue-tab]")];
   const activateQTab = (tabEl, focusNext = false) => {
     const key = tabEl.dataset.queueTab;
@@ -1046,6 +1061,40 @@ async function runJob(action, pack = null, model = null) {
   }
 }
 
+// --- hand edits and the mark by eye of a kit model (assets_edit.js) ----------------------------------------------------
+function mountHandEdits() {
+  const { a, kind, name, rec } = S.ed;
+  reviewCard($("#ent-review"), a.visual.chars ? `char=${a.visual.chars}` : a.id, renderList);
+  if (kind !== "kit" || !S.edits) {
+    if ($("#kit-edit")) $("#kit-edit").innerHTML = `<a class="cs-button" data-variant="secondary" data-size="sm" href="#char=${encodeURIComponent(name)}">Chỉnh nhân vật này ở mục Con người</a>`;
+    return;
+  }
+  const real = !!rec.landmark || name.startsWith("lma_"), base = rec.base || {};
+  const was = structuredClone(rec), now = (part, f) => (part === "life" ? was.life : was)?.[f]; // (rec takes the draft, for the preview)
+  editPanel($("#kit-edit"), {
+    doc: S.edits, title: a.name.vi, open: S.editOpen || ["text", "look"],
+    where: {
+      text: `Tên hiện ở trang này và trong danh mục thực thể.${SAND ? " Ở chế độ thử, tên trên đầu trang chưa đổi vì danh mục không dựng lại." : ""}`,
+      look: real
+        ? "Nơi có thật: vị trí và kích thước theo số đo, bị khóa. Đèn đêm và phủ màu hiện ở nhập vai 3D; bản đồ 2D và 2.5D dùng ảnh nướng sẵn, cần nướng lại ảnh thì màu mới đổi."
+        : `Hiện ngay ở nhập vai 3D${a.domain === "building" ? " (nhà ở nông thôn luôn vừa nền nhà thật nên cỡ chỉ đổi ở nơi khác)" : ""}. Bản đồ 2D và 2.5D dùng ảnh nướng sẵn: màu cần nướng lại ảnh; cỡ không đổi vì ảnh trên bản đồ là ký hiệu. Lệch màu và chiếu sáng ban đêm chỉ có ở nhập vai 3D; muốn xem đèn thì chọn "Đêm" trên khung 3D.`,
+      life: "Đổi ở nhập vai 3D và ở cảnh sinh hoạt trên bản đồ 2D, 2.5D, không cần nướng lại. Chỉ có tác dụng nơi cảnh tự chọn mẫu, không đổi vật có vị trí thật.",
+    },
+    only: (part, f) => f !== "note" && !(f === "k" && real) && !(f === "night" && !real && !["building", "structure", "prop"].includes(a.domain)) && !(f === "vary" && (real || !["building", "structure", "prop", "flora"].includes(a.domain))) && !(part === "life" && f !== "share"),
+    scopes: [{ section: "kit", id: name, label: "Mẫu này", parts: ["text", "look", ...(real ? [] : ["life"])], slow: "Đang lưu và dựng lại danh mục…" }],
+    value: (part, f) => now(part, f) ?? (f === "tone" ? "#ffffff" : f === "k" ? 1 : f === "vary" ? 0 : undefined),
+    base: (part, f) => (`${part}.${f}` in base ? base[`${part}.${f}`][0] : now(part, f)) ?? (f === "tone" ? "#ffffff" : f === "k" ? 1 : f === "vary" ? 0 : f === "label_vi" ? "theo ghi chú" : undefined),
+    onDraft: (d) => { for (const f of ["k", "tone", "vary"]) S.ed.rec[f] = d.look?.[f]; S.ed.rec.night = d.look?.night ?? ("look.night" in base ? base["look.night"][0] : was.night); preview(true); },
+    onOpen: (l) => { S.editOpen = l; },
+    onSaved: async (res, touched) => {
+      if (!SAND) { viewer.resetAssetCaches(); await loadData(true); renderList(); }
+      S.edits = await getDoc("edits");
+      await open(a.id);
+      if (touched("tone")) offerRebake(spriteOf(a));
+    },
+  });
+}
+
 // --- Detail Mount & Wiring ------------------------------------------------------------------------------------------
 function mountDetailDom() {
   const ed = S.ed;
@@ -1109,7 +1158,7 @@ function mountDetailDom() {
   mountRefControls();
 
   $("#flat-host").append(viewer.cvF);
-  $("#v3-host").append(viewer.cv3);
+  viewer.mount($("#v3-host"));
   const sp = spriteOf(a);
   drawSprite($("#sprite"), sp, true).then((ok) => {
     const note = $("#sp-note");
@@ -1117,6 +1166,7 @@ function mountDetailDom() {
   });
 
   wireForm();
+  mountHandEdits();
   if ($("#save")) $("#save").onclick = save;
   $("#btn-back-grid").onclick = () => {
     viewer.disposeStaged(S.ed.staged);
@@ -1296,7 +1346,7 @@ async function open(id, { preserveStaged = false } = {}) {
     S.entityGroup = "";
     $("#q").value = "";
     $("#global-q").value = "";
-    $("#uf").value = "";
+    $("#uf").value = $("#rev").value = "";
     $("#pack-filter").value = "";
     renderList();
   }
@@ -1322,6 +1372,7 @@ async function open(id, { preserveStaged = false } = {}) {
   }
 
   S.ed.rec = kind ? (await getJ(`/dev-api/source?kind=${kind}&id=${encodeURIComponent(name)}${SB}`)).record : null;
+  S.edits = kind === "kit" ? await getDoc("edits") : null;
   S.ed.files = await filesOf(a);
   mountDetailDom();
   await preview(false);
@@ -1371,7 +1422,7 @@ document.querySelectorAll("#studio-nav .cs-side-nav-item").forEach((b) => {
       S.entityGroup = b.dataset.entityGroup;
       $("#q").value = "";
       $("#global-q").value = "";
-      $("#uf").value = "";
+      $("#uf").value = $("#rev").value = "";
       $("#pack-filter").value = "";
       renderList();
       setView("entities", { clearHash: true });
@@ -1393,7 +1444,8 @@ $("#global-q").oninput = (e) => {
 };
 
 $("#q").oninput = () => { $("#global-q").value = $("#q").value; renderList(); };
-$("#uf").onchange = renderList;
+$("#uf").onchange = $("#rev").onchange = renderList;
+$("#rev").innerHTML = markOptions();
 $("#pack-filter").onchange = renderList;
 $("#sort").onchange = renderList;
 if ($("#btn-all-entities")) {
@@ -1407,7 +1459,7 @@ $("#btn-reset-filters").onclick = () => {
   $("#q").value = "";
   $("#global-q").value = "";
   S.entityGroup = "";
-  $("#uf").value = "";
+  $("#uf").value = $("#rev").value = "";
   $("#pack-filter").value = "";
   renderList();
   updateSidebarActiveState();
@@ -1430,22 +1482,37 @@ addEventListener("keydown", (e) => {
   }
 });
 
-addEventListener("hashchange", () => {
-  const raw = decodeURIComponent(location.hash.slice(1));
-  if (raw.startsWith("veh=")) openVehicleHash(raw.slice(4));
-  else if (raw.startsWith("char=")) openCharHash(raw.slice(5));
-  else if (raw) open(raw);
-});
+/** The page of a hash: a vehicle, a person, what the game's picker found by its model, or a catalog id. */
+const PAGES = { home: "overview", kho: "entities", pho: "streets" }; // the plain view's pages, and their like in the technical one
+async function openHash(raw) {
+  let id = raw;
+  if (!raw || PAGES[raw]) { if (plain.on()) plain.page(raw || "home"); else if (raw) setView(PAGES[raw]); return; }
+  if (raw.startsWith("model=")) {
+    id = archetypeOfModel(raw.slice(6).split(","), S.all);
+    if (fromGame()) showPicked(!!id);
+    if (id) location.hash = id; else if (plain.on()) plain.page("home"); else setView("overview");
+    return;
+  }
+  if (plain.on() && !plain.model(raw)) return;
+  if (raw.startsWith("veh=")) await openVehicleHash(raw.slice(4));
+  else if (raw.startsWith("char=")) await openCharHash(raw.slice(5));
+  else await open(id);
+  if (fromGame()) showPicked(true);
+  if (plain.on()) plain.shown(raw);
+}
+const hashNow = () => decodeURIComponent(location.hash.slice(1));
+addEventListener("hashchange", () => { if (hashNow() || plain.on()) openHash(hashNow()); });
+addEventListener("storage", (e) => { if (e.key === HIT && fromGame()) setTimeout(() => { if (hashNow()) openHash(hashNow()); }, 250); }); // (the same thing picked again gives no new hash; a new hash has arrived by then)
 
-await loadData(true);
+const plain = initPlain({ S, viewer, vehiclesStudio, peopleStudio, spriteOf, drawSprite, refs: refSheetsStore, setTheme,
+  toTech: () => { if (hashNow()) openHash(hashNow()); else setView("overview"); }, toPlain: () => openHash(hashNow()) });
+window.__assets.plain = plain;
+await Promise.all([loadData(true), plain.load()]);
 populateFilters();
 renderList();
 
-if (location.hash.length > 1) {
-  const rawHash = decodeURIComponent(location.hash.slice(1));
-  if (rawHash.startsWith("veh=")) await openVehicleHash(rawHash.slice(4));
-  else if (rawHash.startsWith("char=")) await openCharHash(rawHash.slice(5));
-  else await open(rawHash);
+if (location.hash.length > 1 || plain.on()) {
+  await openHash(hashNow());
 } else {
   setView("overview");
 }

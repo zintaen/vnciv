@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as L from "./logic.js";
-import { buildings, polygons, ribbons, scatter, inside, roadIndex, oldFabric, MAT, heightGrid, aoAt, zebras, NO_KIT, kitq } from "./geom.js";
+import { buildings as buildings0, polygons, ribbons, scatter, inside, roadIndex, oldFabric, MAT, heightGrid, aoAt, zebras, NO_KIT, kitq, BARE, BLOCK_UV } from "./geom.js";
+const buildings = (rows, ground, o = {}) => buildings0(rows, ground, { massing: false, ...o }); // (the guessed fronts; the plain blocks: below)
 import * as G from "./geom.js";
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -196,6 +197,9 @@ assert.ok(oldFabric([], [{ kind: "old_quarter", ring: [0, 0, 10, 0, 10, 10, 0, 1
 
 // G1: collision and camera rays against the footprints
 const B = L.blocker([[100, 1, ...sq], [0, 0, 30, 0, 40, 0, 40, 10, 30, 10]], 100);
+{ // a wall that stands on an edge of the grid's cells is met from both sides (the camera stood 5 cm from one at Hoàn Kiếm)
+  const W = L.blocker([[126, 1, 20, 0, 40, 0, 40, 30, 20, 30]], 100); assert.ok(W.ray(19.3, 10, 1.4, 19.95, 14.3, 2.9, 0.05, 0.3, 0.7) < 1); assert.ok(W.ray(40.7, 10, 1.4, 40.05, 14.3, 2.9, 0.05, 0.3, 0.7) < 1); assert.equal(W.ray(18, 10, 1.4, 18, 14, 2.9, 0.05, 0.3, 0.7), 1);
+}
 assert.ok(B.hit(5, 5) && !B.hit(20, 5) && B.hit(10.3, 5, 0.4) && !B.hit(10.5, 5, 0.4));
 near(B.ray(20, 5, 2, -10, 5, 2), 10 / 30, 0.05); // enters the 10 m square at x = 10
 assert.equal(B.ray(20, 5, 12, -10, 5, 12), 1, "over the roof (10 m)");
@@ -204,6 +208,7 @@ assert.ok(B.ray(10.3, 5, 1.5, 9.5, 5, 11.5) < 1, "a steep arm (0.8 m across, 10 
 assert.equal(B.ray(10.2, -3, 2, 10.2, 13, 2), 1, "past the wall, 0.2 m off");
 assert.ok(B.ray(10.2, -3, 2, 10.2, 13, 2, 0.25, 0.3) < 1, "…not for one 0.3 m round");
 assert.deepEqual(L.slide(12, 5, 9, 5, B.hit), [12, 5]); // straight into the wall: stays
+assert.deepEqual(L.slide(10.27, 5, 10.35, 5, B.hit), [10.35, 5]); assert.deepEqual(L.slide(10.27, 5, 10.27, 5.1, B.hit), [10.27, 5.1]); assert.deepEqual(L.slide(10.27, 5, 10.1, 5, B.hit), [10.27, 5]); // shoved nearer to the wall than one walks: away from it and along it, never closer
 assert.deepEqual(L.slide(12, 5, 10.2, 7, B.hit, 0.4), [12, 7]); // slides along it (y only)
 const fs = L.freeSpot(5, 5, B.hit);
 assert.ok(!B.hit(fs[0], fs[1], 0.5));
@@ -214,8 +219,15 @@ assert.equal(L.startCity({ link: "dn", save: { char: null }, cities }), null, "a
 assert.equal(L.startCity({ link: "dn", save: { char: { home: "HCM" }, city: "hn" }, cities }), "hn", "a link: the player's own scene");
 assert.equal(L.startCity({ link: null, save: { char: null, city: "hn" }, cities }), null, "a first visit never guesses a city");
 assert.equal(L.startCity({ link: null, save: { char: { home: "HCM" }, city: null }, cities }), "hcm", "the home city");
+{ // the place kept every 30 s: only where one can come back to
+  const at = (o = {}) => L.worthKeeping({ save: { pos: { city: "hn", x: 0, y: 0 } }, cityId: "hn", world: { water: () => null }, px: 9, py: 0, livingData: { vitals: { state: "ok" } }, ...o });
+  assert.ok(at()); assert.ok(at({ save: { pos: null } })); assert.ok(at({ live: { car: {} }, air: true }), "riding");
+  for (const o of [{ px: 4 }, { air: true }, { feetZ: 6 }, { flying: true }, { flight: {} }, { world: null }, { world: { water: () => 0 } }, { livingData: { vitals: { state: "getup" } } }, { livingData: { playerRagdoll: {}, vitals: { state: "ok" } } }, { phys: { returns: { heaps: new Set([1]) } } }]) assert.ok(!at(o), JSON.stringify(o));
+}
 assert.equal(L.startCity({ link: null, save: { char: { home: "NAN" }, city: null }, cities }), "vinh", "any province: its centre");
 assert.equal(L.startCity({ link: null, save: { char: { home: "HCM" }, city: "dn" }, cities }), "dn", "the last city played");
+assert.equal(L.startCity({ start: "dn", save: { char: { home: "HCM" }, city: null }, cities }), "dn", "a button of the atlas: its scene while no place is kept");
+assert.equal(L.startCity({ start: "dn", save: { char: { home: "HCM" }, city: "hn" }, cities }), "hn", "a kept place wins");
 assert.equal(L.startCity({ link: "nowhere", save: { char: { home: "XX" }, city: "gone" }, cities }), null, "unknown everything: ask");
 // every one of the 34 provinces has exactly one centre scene
 const states = JSON.parse(readFileSync(new URL("../../../data/states.json", import.meta.url)));
@@ -248,6 +260,17 @@ assert.equal(pg.index.length, 6);
     assert.ok(Math.min(a[1], b[1], c[1]) > -0.361 && Math.max(a[1], b[1], c[1]) < 0.141);
   }
 }
+{ // a country road across a hillside: its low side goes down an earth bank to the ground, drawn as it is walked on; a cliff beside it stays a wall
+  const { surfaceOf, PAVE, widthOf, sideOf, BANK_S } = await import("../../core/space.js");
+  const row = Object.assign([3, 0, 0, 40, 0], { soft: 1 }), W = widthOf(row), hw = (W + sideOf(row)) / 2;
+  for (const [name, hill, out] of [["hill", (x, y) => 0.42 * y, 1], ["cliff", (x, y) => (y < -hw + 0.1 ? -30 : 0), 0]]) {
+    const S = { w: 2 * hw, lift: PAVE.verge, d: 0.5, c: "#998866", low: "#668844" }, p = ribbons([row], () => ({ w: 2 * hw, c: "#998866", lift: PAVE.verge, sides: S }), hill).position, walk = surfaceOf([row], hill, { bank: hill });
+    let reach = 0; for (let i = 0; i < p.length; i += 3) reach = Math.max(reach, p[i + 2] - hw);
+    assert.equal(reach > 0.4, !!out, `${name}: the drawn bank reaches ${reach.toFixed(2)} m out`);
+    for (let q = 0.1; q < reach; q += 0.2) assert.ok(Math.abs(walk(20, -hw - q) - Math.max(hill(20, -hw - q), walk(20, -hw + 1e-6) - q * BANK_S[0])) < 0.02, `${name}: walked ${q.toFixed(1)} m out`);
+    assert.ok(Math.abs(walk(20, -hw - reach - 0.3) - hill(20, -hw - reach - 0.3)) < 1e-6, `${name}: past it the ground`);
+  }
+}
 const rb = ribbons([[1, 0, 0, 100, 0], [9, 0, 0, 1, 1]], (c) => (c === 1 ? { w: 10, c: "#555555", lift: 0.2 } : null));
 assert.equal(rb.index.length, 6);
 assert.ok(inside(sq, 5, 5) && !inside(sq, 15, 5));
@@ -263,6 +286,7 @@ const HG = heightGrid([[300, 1, 0, 0, 10, 0, 10, 10, 0, 10], [300, 1, 14, 0, 24,
 near(HG.at(5, 5), 30); assert.equal(HG.at(-50, 5), 0);
 const shut = aoAt(HG, 10, 5, 0.5, 1, 0), open = aoAt(HG, 0, 5, 0.5, -1, 0), top = aoAt(HG, 10, 5, 29.5, 1, 0);
 assert.ok(shut > 0.5 && open === 0 && top < 0.1, `${shut} ${open} ${top}`);
+(await import("../../core/markings.js")).useMarks(JSON.parse((await import("node:fs")).readFileSync(new URL("../../../data/signs/markings.json", import.meta.url), "utf8")));
 const zb = zebras([[2, -100, 0, 0, 0], [2, 0, 0, 100, 0], [4, 0, 0, 0, 80]], () => 10);
 assert.ok(zb.index.length > 0 && zb.index.length % 6 === 0, "crossings at the junction");
 assert.equal(zebras([[2, -100, 0, 0, 0]], () => 10).index.length, 0, "no junction, no crossing");
@@ -296,19 +320,38 @@ for (const id of L.CITIES) {
   assert.deepEqual(both.far.groups, f2.groups);
   assert.deepEqual(both.position, buildings(rows, ground, { grid }).position, "withFar: the near mesh as without it");
 }
-// ribbons and surfaceOf agree on sloped segmented terrain and never draw sidewalk overhang above carriageway
+// ribbons and surfaceOf agree on sloped segmented terrain and the pavement stands above the carriageway, never over it
 {
-  const { surfaceOf, PAVE, SIDEWALK } = await import("../../core/space.js");
+  const { surfaceOf, KERB_M, PAVE, SIDEWALK } = await import("../../core/space.js");
   const rows = [[3, 0, 0, 10, 0, 20, 0, 30, 0]];
   const sl = (x, y) => 0.08 * x + 0.04 * y;
-  const gWalk = ribbons(rows, (c) => ({ w: 8 + SIDEWALK(c), c: "#cccccc", lift: PAVE.walk }), sl);
+  const gWalk = ribbons(rows, (c) => ({ w: 8 + SIDEWALK(c), in: 8 + 2 * KERB_M, c: "#cccccc", lift: PAVE.walk }), sl), gKerb = ribbons(rows, (c) => ({ w: 8 + 2 * KERB_M, in: 8, liftIn: PAVE.road(c), c: "#cccccc", lift: PAVE.walk }), sl);
   const gRoad = ribbons(rows, (c) => ({ w: 8, c: "#555555", lift: PAVE.road(c) }), sl);
-  const topW = G.topOf([gWalk]), topR = G.topOf([gRoad]);
+  const top = G.topOf([gWalk, gKerb, gRoad]), topW = G.topOf([gWalk]), topR = G.topOf([gRoad]);
   const surf = surfaceOf(rows, sl, { drawn: (c) => c <= 5 });
   for (let x = 2; x <= 28; x += 2) {
-    assert.ok(topR(x, 0) > topW(x, 0), `x=${x}: road geometry higher than sidewalk geometry`);
+    assert.equal(topW(x, 0), -Infinity); for (let y = -6.2; y <= 6.2; y += 0.05) near(surf(x, y), top(x, y), 1e-3); // (no pavement under or over the road; the foot on road, kerb and pavement alike)
     near(surf(x, 5.5), topW(x, 5.5), 1e-5);
     near(surf(x, 0), topR(x, 0), 1e-5);
   }
+}
+// a house nobody has measured yet: a plain block of its true outline and height, near and far alike, nothing invented on it
+{
+  const L = [100, 1, 0, 0, 12, 0, 12, 5, 5, 5, 5, 14, 0, 14], b = buildings0([L, [60, 5, 20, 0, 20, 8, 24, 8, 24, 0]], () => 2, { roads: [[4, -20, -3, 40, -3]], withFar: true }), P = b.position;
+  assert.deepEqual([b.n, b.kit.length, b.blocks.length, b.tanks.length], [2, 0, 0, 0]);
+  assert.ok([b, b.far].every((q) => q.groups.every((g) => g.mat === MAT.ROOF || g.mat === MAT.PLAIN)), "bare walls and a roof");
+  const spot = b.uv.filter((_, i) => i % 2 && b.uv[i] * 8 < 7), foot = b.uv.filter((v, i) => i % 2 && v * 8 >= 7);
+  assert.ok(spot.every((v) => v >= BARE[1] - 1e-7 && v <= BARE[1] + BLOCK_UV || !v) && b.far.uv.every((v, i) => v >= BARE[i % 2] - 1e-7 && v <= BARE[i % 2] + BLOCK_UV || !v) && foot.length === (6 + 4) * 4, "one spot of the picture, no windows; the hatched foot near by only");
+  const ys = [], up = (i) => P[i * 3 + 1]; for (let i = 0; i < P.length / 3; i++) ys.push(up(i));
+  assert.ok(Math.abs(Math.min(...ys) - 1.65) < 1e-6, "its foot goes under the open land, 0.3 m lower than the pavement"); assert.equal(Math.max(...ys), 12);
+  { const g = (x) => 2 + 0.1 * x, q = buildings0([L], g, { slopedGround: true }), lows = new Map(); // (on a slope the hatch stands on the ground at each corner)
+    for (let i = 0; i < q.uv.length / 2; i++) if (Math.abs(q.uv[i * 2 + 1] * 8 - 7.03) < 1e-4) assert.ok(Math.abs(q.position[i * 3 + 1] - g(q.position[i * 3])) < 1e-4, "hatch in the ground"), lows.set(i, 1);
+    assert.equal(lows.size, 12); }
+  let roof = 0; for (let t = 0; t < b.index.length; t += 3) { const [i, j, k] = [b.index[t], b.index[t + 1], b.index[t + 2]]; if ([i, j, k].every((q) => up(q) === 12)) { const a = ((P[j * 3] - P[i * 3]) * -(P[k * 3 + 2] - P[i * 3 + 2]) + (P[j * 3 + 2] - P[i * 3 + 2]) * (P[k * 3] - P[i * 3])) / 2; assert.ok(a > 0, "the roof looks up"); roof += a; } }
+  assert.ok(Math.abs(roof - 105) < 0.01, `the whole L, not its box: ${roof}`);
+}
+{ // a drawn road in two pieces that join 0.49 m inside the square's edge has one end there, not two
+  const a = [4, 0, 900, 0, 999.51], b = [4, 0, 999.51, 0, 1000], c = [4, -400, 5, -999.6, 5]; // (c stops short of the edge: still its road's end)
+  assert.deepEqual(L.edgeEnds([a, b, c], 1000).map(([r, i]) => [r[i], r[i + 1]]), [[0, 1000], [-999.6, 5]]);
 }
 console.log("game tests ok");

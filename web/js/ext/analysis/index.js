@@ -20,7 +20,7 @@
 // almanac=<page> / pedia=<page> the sources tab. Opening pushes one history entry; changes inside replace it. Entry
 // points: the top bar's 📊 slot (#btn-data: the selected place's profile, else Toàn quốc), app.pedia.open(page) (the
 // advisors' source links, inside the hub's own flow), app.tableView.open(). (The panels' Charts / Compare tabs, the
-// legend's rankings link and the Share popover's data item were second openers: removed, Anh 2026-11-30.)
+// legend's rankings link and the Share popover's data item were second openers: removed, owner 2026-11-30.)
 import { t } from "../../i18n.js";
 import { esc, int, viOrder } from "../../format.js";
 import { norm } from "../../app/search.js";
@@ -671,7 +671,7 @@ export async function install(app) {
   });
 
   // No openers in the province / city panels or under the legend: 📊 Số liệu is the hub's one entry (it opens the
-  // selected province's profile; Xếp hạng follows the map's theme). One place opens each feature (Anh, 2026-11-30).
+  // selected province's profile; Xếp hạng follows the map's theme). One place opens each feature (owner, 2026-11-30).
   injectStyle();
   /** Download one lens per province (the table view's "Tải dữ liệu"): its latest values, in its frame. Same columns,
    *  sources, licence and attribution as the rank download. Resolves false when the lens has no per-province figures. */

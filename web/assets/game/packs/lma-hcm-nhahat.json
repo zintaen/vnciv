@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-nhahat.glb.gz",
-  "bytes": 365208,
-  "glb_bytes": 1672400,
+  "bytes": 256840,
+  "glb_bytes": 1256904,
   "assets": [
    "lma_nhahat"
   ]
@@ -26,7 +26,7 @@
      -11.1
     ],
     [
-     -28.9,
+     -29.1,
      -19.2
     ],
     [
@@ -39,7 +39,7 @@
     ],
     [
      -16.4,
-     -30.6
+     -30.8
     ],
     [
      -8.0,
@@ -78,8 +78,8 @@
      2.6
     ]
    ],
-   "verts": 34906,
-   "tris": 22244,
+   "verts": 35001,
+   "tris": 22297,
    "tint": [],
    "note": "Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house",
    "lod": 0,
@@ -177,33 +177,33 @@
     {
      "level": 0,
      "file": "lma-hcm-nhahat.glb.gz",
-     "tris": 22244,
-     "verts": 34906,
-     "bytes": 365208,
+     "tris": 22297,
+     "verts": 35001,
+     "bytes": 256840,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-nhahat-l1.glb.gz",
-     "tris": 11122,
-     "verts": 20121,
-     "bytes": 292795,
+     "tris": 11147,
+     "verts": 20192,
+     "bytes": 183890,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-nhahat-l2.glb.gz",
-     "tris": 2276,
-     "verts": 2988,
-     "bytes": 49715,
+     "tris": 2281,
+     "verts": 2997,
+     "bytes": 33249,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-nhahat-l3.glb.gz",
-     "tris": 1334,
-     "verts": 1895,
-     "bytes": 31398,
+     "tris": 1336,
+     "verts": 1913,
+     "bytes": 21309,
      "screen": 0
     }
    ]

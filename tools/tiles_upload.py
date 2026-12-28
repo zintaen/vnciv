@@ -13,6 +13,7 @@
                                                        # in web/data/game/country.json (pipeline/build/game_country.py)
     uv run --with boto3 python tools/tiles_upload.py --streets ...  # C14 street detail: web/dev/streets/<archive>, named in
                                                        # web/data/game/streets.json (pipeline/build/game_streets.py)
+    … --far ...   # the far city's blocks: web/dev/far/<archive>, named in web/data/game/far.json (game_fartiles.py)
 
 An archive over wrangler's single-put limit (300 MiB; the streets archive is ~420 MB) goes up by R2's S3-compatible
 multipart API instead (boto3: `uv run --with boto3 python tools/tiles_upload.py --streets`). Its keys come from the
@@ -54,6 +55,8 @@ ARCHIVES = {
                 "`uv run --group h3 python -m pipeline.build.game_country`"),
     "streets": ("web/data/game/streets.json", "web/dev/streets",
                 "`uv run --group h3 python -m pipeline.build.game_streets`"),
+    "far": ("web/data/game/far.json", "web/dev/far",
+            "`uv run --group h3 --with pillow python -m pipeline.build.game_fartiles`"),
 }
 
 
@@ -155,7 +158,7 @@ def run(cmd, dry):
 
 def main(args):
     dry = "--dry-run" in args
-    kind = "streets" if "--streets" in args else "country" if "--country" in args else "game" if "--game" in args else "h3"
+    kind = next((k for k in ("streets", "country", "game", "far") if f"--{k}" in args), "h3")
     manifest, folder, build = ARCHIVES[kind]
     man = json.loads((ROOT / manifest).read_text())
     pend = man.get("pending") if "--live" not in args else None  # (a built archive not live yet: upload, check, promote)
@@ -174,8 +177,11 @@ def main(args):
         if not range_ok(arc, path):
             sys.exit(f"{arc['url']} does not serve the pending archive yet: upload it first")
         promote(ROOT / manifest, pend)
+        if kind in ("streets", "country"):
+            from pipeline.street.level import follow
+            follow()
         print(f"{manifest}: archive {man['archive']['file']} -> {arc['file']}; web/data/data-licences.json rebuilt "
-              f"(its credits follow the new sources): commit both files and deploy")
+              f"(its credits follow the new sources), level.json counted anew: commit them and deploy")
         return
     if "--check" in args:
         ok = range_ok(arc, path)

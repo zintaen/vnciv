@@ -2,7 +2,7 @@
 // core_roads.py: OSM topology and tags, signs, street-name plates). Pure (no DOM); tested by roads.test.mjs.
 // Frame: local metres around the scene origin, x east, y north (the scenes' own frame).
 
-const F = { oneway: 1, reverse: 2, roundabout: 4, bridge: 8, tunnel: 16, unpaved: 32, no_moto: 64, no_car: 128, alley: 256, law_no_moto: 512 };
+const F = { oneway: 1, reverse: 2, roundabout: 4, bridge: 8, tunnel: 16, unpaved: 32, no_moto: 64, no_car: 128, alley: 256, law_no_moto: 512, walk: 1024, no_walk: 2048, concrete: 4096, covered: 8192 };
 export const FLAGS = F;
 export const CTRL = ["traffic_signals", "stop", "give_way", "crossing", "mini_roundabout"];
 
@@ -28,7 +28,7 @@ export function signInfo(raw) {
 
 /** The scene's road document → {nodes [{x, y, e: [edge ids], ctrl?, cross?}], edges [{id, a, b, pts (Float64Array flat),
  *  cum, len, cls (0–7), flags, oneway (+1 a→b only, −1 b→a only, 0 both), lanes, lanesF, lanesB, maxspeed (km/h or 0
- *  per direction: maxF, maxB), width (m, the OSM width tag, 0 = none), layer, name, ref, osm}], restr Map("from:node" → [{to, kind, scope}]), signs, plates,
+ *  per direction: maxF, maxB), width (m, the OSM width tag, 0 = none), layer, name, ref, osm, row (its index in the file), room (m between the houses where less than its width, tools/lane_room.mjs; 0 else)}], restr Map("from:node" → [{to, kind, scope}]), signs, plates,
  *  strings, doc}. `keep(cls, flags)` filters edges (default: all).
  * @param {(cls: number, flags: number) => boolean} [keep] */
 export function decodeRoads(doc, keep = () => true) {
@@ -50,10 +50,13 @@ export function decodeRoads(doc, keep = () => true) {
     const lanesF = lf || (lanes ? (oneway ? (oneway > 0 ? lanes : 0) : Math.max(1, Math.floor(lanes / 2))) : 0);
     const lanesB = lb || (lanes ? (oneway ? (oneway < 0 ? lanes : 0) : Math.max(1, Math.floor(lanes / 2))) : 0);
     const e = { id: edges.length, a, b, pts, cum, len: cum.at(-1), cls, flags: fl, oneway, lanesF, lanesB,
-      maxF: msf || ms, maxB: msb || ms, width: wdm > 0 ? wdm / 10 : 0, layer, name: str(name), ref: str(ref), osm };
+      maxF: msf || ms, maxB: msb || ms, width: wdm > 0 ? wdm / 10 : 0, layer: layer || (fl & F.tunnel ? -1 : fl & F.bridge ? 1 : 0) /* (untagged: a tunnel is under the street, a bridge over it) */, name: str(name), ref: str(ref), osm, busy: w[18] || 1, laneW: w[19] ? w[19] / 100 : 0, row: k, room: doc.room?.[k] ? doc.room[k] / 10 : 0, lineF: (doc.lines?.[k]?.[0] || 0) / 10, lineB: (doc.lines?.[k]?.[1] || 0) / 10 /* (m before b and before a: the painted stop lines, ext/game/world/heads.js linesBy) */ };
     map[k] = e.id;
     edges.push(e); nodes[a].e.push(e.id); if (b !== a) nodes[b].e.push(e.id);
   });
+  for (const e of edges) { const q = doc.only?.[e.row]; if (q) { e.onlyF = q[0]; e.onlyB = q[1]; } } // ([lanes there, bits of those that only turn off], as painted)
+  for (const e of edges) if (doc.straight?.includes(e.row)) e.straight = true;
+  for (const n in doc.near || {}) nodes[n].near = doc.near[n] / 10; // (m to the nearest house, tools/lane_room.mjs)
   for (const [n, kind, sub] of doc.ctrl) { nodes[n].ctrl = CTRL[kind]; if (sub != null) nodes[n].cross = sub; } // (a crossing's crossing=*: 1 marked, 2 unmarked, 3 signals, 0 untagged)
   const restr = new Map();
   for (const [f, n, t, kind, scope = null] of doc.restrictions) {

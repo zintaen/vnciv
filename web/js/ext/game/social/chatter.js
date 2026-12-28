@@ -4,7 +4,7 @@
 export const CHATTER = Object.freeze({
   bumped_mild: {
     north: ["Ối giời ơi, đi đứng kiểu gì thế?!", "Mắt để sau gáy à bác ơi?", "Úi chà, suýt bay đôi dép!"],
-    central: ["Răng đi đứng kỳ cục rứa!", "Trời ơi suýt đụng trúng tui rồi!", "Đi chậm chút mô mà vội dữ!"],
+    central: ["Răng đi đứng kỳ cục rứa!", "Trời ơi suýt đụng trúng tui rồi!", "Đi chậm chút, vội chi mà dữ rứa!"],
     south: ["Trời đất ơi né ra giùm cái!", "Đi đứng kiểu gì kỳ vậy cha nội?!", "Ủa alo, thắng xe giùm con cái!"],
   },
   hit_angry: {
@@ -22,50 +22,45 @@ export const CHATTER = Object.freeze({
     central: ["Chuyện chi mà ồn ào rứa?", "Lại coi thử có ai sao không!", "Chộ ôi đông vui dữ ta!"],
     south: ["Ủa vụ gì mà xôm tụ vậy bà con?", "Đứng né ra coi trực tiếp mới đã!", "Tới công chuyện nữa rồi kìa!"],
   },
-  carjack_scared: {
-    north: ["Cướp xe kìa bà con ơi!", "Trả xe cho tôi còn chạy grab!", "Ối giời ơi xe mới trả góp!"],
-    central: ["Cướp xe rồi bà con ơi!", "Giữ hắn lại giùm tui với!", "Trả chiếc xe lại cho tui đi làm ăn!"],
-    south: ["Cướp xe kìa bà con cô bác ơi!", "Xe còn trả góp mà lấy luôn hả trời!", "Gọi công an giùm tui đi!"],
-  },
-  carjack_angry: {
-    north: ["Xuống xe ngay thằng kia!", "Dám cướp xe của ông à?!", "Đứng lại lôi cổ xuống giờ!"],
-    central: ["Xuống xe mau lên!", "Mi dám lấy xe của tui hả?!", "Đứng lại đó không yên với tui mô!"],
-    south: ["Bước xuống xe liền cho tui!", "Gan to thiệt, dám giật xe luôn hả!", "Đuổi theo kéo xuống liền!"],
-  },
   traffic_jam_honk: {
     north: ["Bim bim! Gọn vào cho bà con đi với!", "Sao lại dừng giữa đường thế kia?!", "Kẹt cứng cả ngã tư rồi các bác ơi!"],
-    central: ["Né sang bên giùm đi mô!", "Đứng giữa đường chi mà kẹt rứa!", "Cho qua chút coi anh ơi!"],
+    central: ["Né sang bên giùm tui với!", "Đứng giữa đường chi mà kẹt rứa!", "Cho qua chút coi anh ơi!"],
     south: ["Bim bim! Tấp vô lề nói chuyện đi hai ơi!", "Kẹt nguyên dây rồi nè trời!", "Đi lẹ lẹ giùm đi bà con ơi!"],
   },
   fire_panic: {
     north: ["Cháy xe rồi, chạy mau nổ bây giờ!!", "Tránh xa ra, bình xăng sắp nổ!!", "Gọi cứu hỏa mau lên!!"],
     central: ["Xe cháy rồi chạy xa ra mau!!", "Nổ bây giờ đó bà con ơi!!", "Tránh ra lẹ lẹ lên!!"],
-    south: ["Xe bốc lửa rồi chạy lẹ bà con ơi!!", "Né xa ra không nổ banh xác bây giờ!!", "Cháy lớn rồi chạy mau!!"],
+    south: ["Xe bốc lửa rồi chạy lẹ bà con ơi!!", "Né xa ra kẻo nổ bây giờ!!", "Cháy lớn rồi chạy mau!!"],
   },
   explosion_shock: {
     north: ["Uỳnh! Rụng rời chân tay!", "Mặt mũi đen thui như bao công rồi!", "Nổ to như pháo Giao thừa!"],
     central: ["Trời đất ơi nổ rung cả xóm!", "Khét lẹt cả tóc tai rồi nè!", "Hết hồn chim én!"],
     south: ["Trời ơi muốn rớt tim ra ngoài!", "Đen thui hết trơn rồi nè trời!", "Ủa phim hành động đang quay hả?!"],
   },
-  police_shout: {
-    north: ["Đứng yên! Yêu cầu chấp hành ngay!", "Gọi tăng cường hỗ trợ khu vực!", "Đừng hòng chạy thoát vào hẻm!"],
-    central: ["Đứng lại kiểm tra hành chính ngay!", "Yêu cầu hợp tác, không được bỏ chạy!", "Gọi tổ tuần tra chặn ngã tư!"],
-    south: ["Đứng yên! Lực lượng chức năng đây!", "Tấp vô lề ngay lập tức!", "Tổ tuần tra đang tới rồi đó!"],
+  police_stop: {
+    north: ["Mời anh chị dừng xe sát lề giúp tôi!", "Chào anh chị, mời tấp vào lề một chút!"],
+    central: ["Mời anh chị dừng xe sát lề giúp tui hỉ!", "Chào anh chị, ghé vô lề một chút nghe!"],
+    south: ["Mời anh chị tấp xe vô lề giúp tôi nha!", "Chào anh chị, ghé vô lề một chút nghen!"],
   },
-  busted_joke: {
-    north: ["Mời về phường uống nước chè!", "Lên phường giải trình nhẹ nhàng nha!"],
-    central: ["Mời về trụ sở uống trà tâm sự!", "Lần sau đi đứng đàng hoàng nghe!"],
-    south: ["Mời về phường uống trà đá giải nhiệt!", "Nghỉ mệt chút trên phường rồi về nha!"],
+  police_remind: {
+    north: ["Anh chị đi đúng luật giúp nhé. Chúc thượng lộ bình an!", "Lần sau chú ý biển báo nhé. Mời anh chị đi tiếp!"],
+    central: ["Đi đúng luật cho an toàn nghe. Mời anh chị đi tiếp!", "Bữa sau để ý biển báo hỉ. Chúc đi đường bình an!"],
+    south: ["Đi đúng luật cho an toàn nha. Mời anh chị đi tiếp!", "Bữa sau để ý bảng báo nghen. Chúc đi đường bình an!"],
+  },
+  call_police: {
+    north: ["Để tôi gọi công an phường đến giúp!", "Alo, ở đây có va chạm ạ!"],
+    central: ["Để tui gọi công an tới giúp!", "Alo, ở đây có va chạm nghe!"],
+    south: ["Để tui gọi công an tới giúp nha!", "Alo, ở đây có đụng xe nè!"],
   },
   horn_startle: {
     north: ["Bấm còi giật hết cả mình!", "Từ từ thôi bác ơi, để em tránh!"],
-    central: ["Ui chao bấm chi mà to rứa!", "Từ từ chút mô, em nép vô liền!"],
+    central: ["Ui chao bấm chi mà to rứa!", "Từ từ chút nghe, em nép vô liền!"],
     south: ["Bấm còi hết hồn luôn trời ơi!", "Đi từ từ thôi bác tài ơi, em né nè!"],
   },
   rain_react: {
     north: ["Mưa bất chợt quá, bung ô thôi!", "Trú tạm mái hiên đã bà con ơi!"],
     central: ["Mưa rào tới rồi, kiếm chỗ núp thôi!", "Ướt hết cả áo dài rồi nè!"],
-    south: ["Mưa Sài Gòn tới bất ngờ ghê!", "Tấp vô hiên trú mưa chút đã!"],
+    south: ["Mưa tới bất ngờ ghê!", "Tấp vô hiên trú mưa chút đã!"],
   },
   greet_friendly: {
     north: ["Chào bác, nay đi đâu sớm thế!", "Chúc một ngày tốt lành nhé!"],
@@ -80,7 +75,7 @@ export const CHATTER = Object.freeze({
   food_heal: {
     north: ["Làm cốc trà đá tỉnh cả người!", "Bát phở nóng khỏe re như mới!"],
     central: ["Ổ bánh mì ngon bá cháy, đầy năng lượng!", "Uống ngụm nước mát khỏe liền!"],
-    south: ["Ly trà đá giải khát đã gì đâu!", "Ăn xong hồi máu 100% liền luôn!"],
+    south: ["Ly trà đá giải khát đã gì đâu!", "Ăn xong khỏe re liền luôn!"],
   },
   hospital_revive: {
     north: ["ĐI CẤP CỨU 115! Nghỉ tí lại khỏe ngay ấy mà!"],
@@ -93,9 +88,9 @@ export const CHATTER = Object.freeze({
     south: ["Tô phở tái nạm nóng hổi đây, ăn khỏe liền!", "Ly trà đá miễn phí mời bạn giải khát nè!"],
   },
   rain_shelter: {
-    north: ["Trời đổ mưa rồi, vô hiên trú tạm đi bác!", "Mưa rào bất chợt quá, đứng nép vào mái hiên nhé!"],
+    north: ["Trời đổ mưa rồi, vào hiên trú tạm đi bác!", "Mưa rào bất chợt quá, đứng nép vào mái hiên nhé!"],
     central: ["Mưa rồi bà con ơi, vô mái hiên núp chút cho khô!", "Trời trở mưa, chạy vô hiên đứng chung cho vui!"],
-    south: ["Mưa Sài Gòn tới rồi, tấp vô hiên trú chung nha!", "Đứng nép dưới mái hiên chút là tạnh liền à!"],
+    south: ["Mưa tới rồi, tấp vô hiên trú chung nha!", "Đứng nép dưới mái hiên chút là tạnh liền à!"],
   },
   friendly_ride: {
     north: ["Lên xe chú chở đi dạo một vòng nha!", "Bác đi đâu em chở miễn phí một cuốc cho vui!"],
@@ -105,12 +100,7 @@ export const CHATTER = Object.freeze({
   clinic_heal: {
     north: ["Nghỉ chút uống cốc nước đường là khỏe liền nha!", "Bác sĩ đo huyết áp ổn rồi, đi đứng cẩn thận nhé!"],
     central: ["Nằm nghỉ một lát cho lại sức rồi đi tiếp nghe!", "Trạm y tế luôn mở cửa đón bà con nghỉ chân!"],
-    south: ["Nghỉ xíu uống ly nước đường là hồi máu đầy bình nha!", "Bác sĩ dặn nhớ đội nón bảo hiểm cho an toàn nghe!"],
-  },
-  station_apology: {
-    north: ["Biết lỗi thế là tốt, làm chén trà đá rồi về nha!", "Lần sau chấp hành tốt nhé công dân gương mẫu!"],
-    central: ["Nhận lỗi đàng hoàng là đáng khen, uống trà rồi về đi!", "Rút kinh nghiệm lần sau đi đứng nhẹ nhàng nghe bạn!"],
-    south: ["Biết sửa sai là ngon lành, uống ly trà đá rồi về nha!", "Giải hòa vui vẻ, chúc bạn dạo phố an toàn!"],
+    south: ["Nghỉ xíu uống ly nước đường là khỏe lại liền nha!", "Bác sĩ dặn nhớ đội nón bảo hiểm cho an toàn nghe!"],
   },
   morning_exercise: {
     north: ["Một hai ba bốn! Tập thể dục sáng cho dẻo dai nào!", "Không khí buổi sớm trong lành quá bà con ơi!"],
@@ -129,8 +119,8 @@ export const CHATTER = Object.freeze({
   },
   coffee_barista: {
     north: ["Cà phê trứng, nâu đá phin truyền thống mới pha đây ạ!", "Mời bác ghé quán làm ly bạc xỉu thơm lừng buổi sáng!"],
-    central: ["Cà phê muối đậm đà mới ra lò đây cô bác ơi!", "Mời bạn ngồi ghế gỗ nhâm nhi ly cà phê sáng nghe!"],
-    south: ["Cà phê sữa đá Sài Gòn đậm vị, mang đi hay ngồi lại ạ?", "Trà đào cam sả mát lạnh mới pha xong luôn nè bạn ơi!"],
+    central: ["Cà phê muối đậm đà mới pha đây cô bác ơi!", "Mời bạn ngồi ghế gỗ nhâm nhi ly cà phê sáng nghe!"],
+    south: ["Cà phê sữa đá đậm vị, mang đi hay ngồi lại ạ?", "Trà đào cam sả mát lạnh mới pha xong luôn nè bạn ơi!"],
   },
   office_commute: {
     north: ["Sắp tới giờ chấm công rồi, đi nhanh kẻo lỡ họp đầu tuần!", "Tranh thủ mua hộp xôi rồi lên văn phòng đúng giờ nào!"],
@@ -138,9 +128,9 @@ export const CHATTER = Object.freeze({
     south: ["Mua ly cà phê mang theo rồi vô văn phòng chạy báo cáo liền!", "Sáng nay họp giao ban sớm, tranh thủ đi nhanh thôi bạn ơi!"],
   },
   tech_engineer: {
-    north: ["Lên công trường kiểm tra tiến độ sớm cho đỡ nắng!", "Code chạy thông rồi, ra làm cốc trà đá thư giãn tí thôi!"],
+    north: ["Lên công trường kiểm tra tiến độ sớm cho đỡ nắng!", "Chương trình chạy ngon rồi, ra làm cốc trà đá thư giãn tí thôi!"],
     central: ["Đo đạc xong bản vẽ kỹ thuật rồi mình ghé quán ăn trưa nghe!", "Sửa xong lỗi hệ thống là nhẹ cả người luôn anh em ơi!"],
-    south: ["Đội mũ bảo hộ vô công trình kiểm tra an toàn kỹ thuật nha!", "Xong bản thiết kế với deploy mượt mà rồi, đi ăn trưa thôi!"],
+    south: ["Đội mũ bảo hộ vô công trình kiểm tra an toàn kỹ thuật nha!", "Xong bản thiết kế rồi, chạy mượt mà luôn, đi ăn trưa thôi!"],
   },
   student_teacher: {
     north: ["Các em nhớ qua đường đúng vạch kẻ và đội mũ bảo hiểm nhé!", "Sắp vào tiết đầu rồi, tớ chạy nhanh sang giảng đường đây!"],
@@ -175,7 +165,7 @@ export const CHATTER = Object.freeze({
   shipper_delivery: {
     north: ["Alo anh ơi em giao đơn hỏa tốc tới trước cổng rồi ạ!", "Chạy nốt mấy đơn chiều rồi nghỉ tay uống cốc trà đá!"],
     central: ["Đơn hàng giao nhanh tới liền đây chị ơi, nhận giúp em nghe!", "Tranh thủ giao xong trước giờ kẹt xe cho kịp đánh giá năm sao!"],
-    south: ["Shiper tới giao hàng nóng hổi đây ạ, mở cửa giùm em nha!", "Chạy giao hàng khắp phường mà thuộc từng con hẻm luôn rồi!"],
+    south: ["Giao đồ ăn nóng hổi tới rồi đây ạ, mở cửa giùm em nha!", "Chạy giao hàng khắp phường mà thuộc từng con hẻm luôn rồi!"],
   },
 });
 

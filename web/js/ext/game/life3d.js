@@ -8,18 +8,20 @@
 // traffic or in another group (core/life planPlace). The weather (GFS via mode.js applyClock) changes who is out and
 // dresses people in ponchos; the hour follows the scene's clock (mode.setHour fixes it). Illustrative (labelled in the
 // dialogue and the Map panel notes like the atlas's).
-import { InstancedMesh, Matrix4, Quaternion, Vector3, BoxGeometry, CylinderGeometry, MeshLambertMaterial } from "../../vendor/three/three.module.js";
+import { Color, InstancedMesh, Matrix4, Quaternion, Vector3, BoxGeometry, CylinderGeometry, MeshLambertMaterial } from "../../vendor/three/three.module.js";
 import { loadCatalog, visualOf, archetype, pick, query, slotOf, seedOf } from "../../core/entities.js";
 import { dayOf, moodOf, regionOf, lifePlace, placeId, densityIndex, landcoverOf, planPlace, sceneAt, memberAt, memberSeed, memberKind, propsOf, ACT } from "../../core/life.js";
 import { charIds } from "./chars.js";
 import { freshWeather, VN_MS } from "../../core/clock.js";
-import { getAsset, needLevel } from "./assets.js";
+import { getAsset, needLevel, seedAt, varied } from "./assets.js";
+import { byMember } from "./world/cascades.js";
 
 const CHAR = { elder: ["elder"], child: ["child"], vendor: ["vendor", "farmer_f"], office: ["office", "office_f"], student: ["office", "office_f"],
   worker: ["worker"], fisher: ["farmer", "farmer_f"], adult: ["man", "woman", "farmer_f", "aodai"] };
 const PONCHO = ["#2e86c1", "#e6b422", "#c0392b", "#1e8449", "#7d3c98"], COAT = ["#3a3f48", "#5b4636", "#2c3a5a"];
-const SHIRT = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#d9667a", "#6d8f6a"], TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#6b5a45"];
-const _m = new Matrix4(), _q = new Quaternion(), _p = new Vector3(), _s = new Vector3(1, 1, 1), UP = new Vector3(0, 1, 0);
+const SHIRT = ["#f2efe6", "#26282d", "#2a3650", "#77797c", "#d8cfc0", "#5d7391", "#f5f0e6", "#a3b7c9", "#a9aaa6", "#b9a688", "#6d8f6a", "#c49298", "#7d2b33", "#6b5140", "#2f6db5", "#c0392b", "#3f5746"], TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#6b5a45"]; // (as live.js DEFAULT_PAIRS)
+const FREE = { x: 0, y: 0, n: 1, act: "measured", g: 0 }; // (a figure with a place of its own, in no group)
+const _c = new Color(), _m = new Matrix4(), _q = new Quaternion(), _p = new Vector3(), _s = new Vector3(1, 1, 1), UP = new Vector3(0, 1, 0);
 
 const polyArea = (r) => { let a = 0; for (let i = 0; i + 1 < r.length; i += 2) { const j = (i + 2) % r.length; a += r[i] * r[j + 1] - r[j] * r[i + 1]; } return Math.abs(a) / 2; };
 const polyMid = (r) => { let x = 0, y = 0; for (let i = 0; i + 1 < r.length; i += 2) { x += r[i]; y += r[i + 1]; } return [x / (r.length / 2), y / (r.length / 2)]; };
@@ -204,7 +206,7 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
     const g = a?.geometry || (id === "prop.street.stool_plastic" ? new CylinderGeometry(0.15, 0.17, 0.27, 8).translate(0, 0.135, 0) : id === "prop.street.table_plastic" ? new BoxGeometry(0.7, 0.45, 0.7).translate(0, 0.225, 0) : null);
     if (!g) return null;
     const mesh = new InstancedMesh(g, a?.material || plainMat, 96);
-    mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true;
+    mesh.count = 0; byMember(mesh); mesh.castShadow = true;
     world.scene.add(mesh);
     props.set(id, (pm = { mesh, n: 0, kit: !!a }));
     return pm;
@@ -213,6 +215,8 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
     const pm = propMesh(id);
     if (!pm || pm.n >= pm.mesh.instanceMatrix.count) return;
     _q.setFromAxisAngle(UP, yaw);
+    const c = varied(visualOf(id)?.model || "", seedAt(x, y));
+    if (c) pm.mesh.setColorAt(pm.n, _c.setRGB(...c)); // (copies set to differ)
     pm.mesh.setMatrixAt(pm.n++, _m.compose(_p.set(x, world.surface(x, y), -y), _q, _s));
   };
 
@@ -250,17 +254,22 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
         }
       }
     }
-    for (const pm of props.values()) if (pm) { pm.mesh.count = pm.n; pm.mesh.instanceMatrix.needsUpdate = true; }
+    for (const q of C.measured?.people || []) if (Math.hypot(q.x - px, q.y - py) < 75) want.set(`measured|${q.id}`, { p: { id: "measured", x: q.x, y: q.y }, q: FREE, g: FREE, a: { who: "adult", pose: q.pose }, j: 0, at: q }); // (who sits and stands before the shops of a street measured from photos: measured/semi.js)
+    for (const pm of props.values()) if (pm) { pm.mesh.count = pm.n; pm.mesh.instanceMatrix.needsUpdate = true; if (pm.mesh.instanceColor) pm.mesh.instanceColor.needsUpdate = true; }
     world.setObstacles?.(obst); // (the world's sidewalk walkers step round these groups)
     for (const k of struck) want.delete(k); // (knocked down by a vehicle: someone else now, features/living.js)
     for (const [k, s] of shown) if (!want.has(k)) { crowd.remove(s.m); shown.delete(k); }
     for (const [k, w] of want) {
       let s = shown.get(k);
       if (!s) {
-        const sd = memberSeed(w.pl, w.q, w.j), cs = CHAR[w.a.who] || CHAR.adult, ch = w.v?.chars || cs[Math.floor(sd * cs.length) % cs.length];
-        const r2 = (sd * 7.31) % 1, cover = w.a.wx === "cover" || w.a.wx === "trade", own = w.v?.paints?.length ? w.v.paints[Math.floor(sd * w.v.paints.length) % w.v.paints.length] : null;
-        const top = mood.rain > 0 && !cover && r2 < mood.raincoat ? PONCHO[Math.floor(r2 * 97) % PONCHO.length] : mood.cold && r2 < 0.7 ? COAT[Math.floor(r2 * 31) % COAT.length] : own?.[0] || SHIRT[Math.floor(sd * 53) % SHIRT.length];
-        s = { m: crowd.add({ char: ch, paints: [top, own?.[1] || TROU[Math.floor(r2 * 13) % TROU.length]], clip: w.a.pose === "walk" ? null : w.a.pose }), sd, baseClip: w.a.pose === "walk" ? null : w.a.pose, ...w };
+        let look; for (let n = 0; n < 9; n++) { // (nobody at one table looks like the next one: another body, else another shirt)
+          const sd = ((w.at?.sd ?? memberSeed(w.pl, w.q, w.j)) + n * 0.381) % 1, cs = CHAR[w.a.who] || CHAR.adult, ch = w.v?.chars || cs[Math.floor(sd * cs.length) % cs.length];
+          const r2 = (sd * 7.31) % 1, cover = w.a.wx === "cover" || w.a.wx === "trade", own = w.v?.paints?.length ? w.v.paints[Math.floor(sd * w.v.paints.length) % w.v.paints.length] : null;
+          const top = mood.rain > 0 && !cover && r2 < mood.raincoat ? PONCHO[Math.floor(r2 * 97) % PONCHO.length] : mood.cold && r2 < 0.7 ? COAT[Math.floor(r2 * 31) % COAT.length] : own?.[0] || SHIRT[Math.floor(sd * 53) % SHIRT.length];
+          look = { sd, ch, top, own, r2 }; if (!w.at || ![...shown.values()].some((o) => o.at && Math.hypot(o.at.x - w.at.x, o.at.y - w.at.y) < 5 && (o.top === top || (n < 5 && o.ch === ch)))) break;
+        }
+        const { sd, ch, top, own, r2 } = look;
+        s = { m: crowd.add({ char: ch, paints: [top, own?.[1] || TROU[Math.floor(r2 * 13) % TROU.length]], clip: w.a.pose === "walk" ? null : w.a.pose }), sd, ch, top, baseClip: w.a.pose === "walk" ? null : w.a.pose, ...w };
         shown.set(k, s);
       }
       Object.assign(s, w);
@@ -268,6 +277,7 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
   }
   const P = { x: 0, y: 0, face: 0, v: 0 };
   function place(s, ms) {
+    if (s.at) { const { x, y, face } = s.at, m = s.m; m.x = x; m.z = -y; m.y = world.surface(x, y); m.yaw = face + Math.PI / 2; m.speed = 0; return; }
     const { p, q, g, j, m } = s;
     memberAt(q, j, g.n, ms, P); // (core/life: strollers on their loop, the rest milling round their spot)
     const x = p.x + P.x, y = p.y + P.y;
@@ -294,6 +304,8 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
         rebuild(px, py, ms, moodOf(w));
       }
       for (const s of shown.values()) place(s, ms);
+      const L = [...shown.values()].filter((s) => !s.at), F = L.flatMap((s) => [s.m.x, -s.m.z]); world.stage?.clearOfCars?.(F, 0.22, (x, y) => !world.solidStill(x, y, 0.22)); // (beside a vehicle that stands or comes, not in it)
+      L.forEach(({ m }, i) => { if (F[2 * i] !== m.x || F[2 * i + 1] !== -m.z) { m.x = F[2 * i]; m.z = -F[2 * i + 1]; m.y = world.surface(m.x, -m.z); } });
     },
     dispose() {
       world.setObstacles?.(null);
@@ -317,11 +329,13 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
      *  body of (x, y) that a step from (fx, fy) comes closer to (world.js solid: the player never walks through one). */
     /** Where the strollers are now: [[x, y]] (scene metres; regress 210). */
     strollers: () => [...shown.values()].filter((s) => s.q.loop).map((s) => [s.m.x, -s.m.z]),
-    /** The strollers near(x, y) says a vehicle runs into (a standing group's ground is solid): taken out of their group → [{x, y, yaw, char, paints}]. */
+    /** Everybody shown: who strolls and who sits or stands (world.js bodies). */
+    figures: () => [...shown].map(([k, s]) => ({ cls: "person", id: `life:${k}`, on: s.q.loop ? null : `${s.p.id}|${s.q.act}|${s.q.g}`, x: s.m.x, y: -s.m.z, r: 0.22, z0: 0, z1: 1.7, alt: s.m.y, still: !s.q.loop })),
+    /** Those near(x, y, still: sits or stands) says a vehicle runs into: taken out of their group → [{x, y, yaw, char, paints}]. */
     strike(near) {
       const out = [];
       for (const [k, s] of shown) {
-        if (!s.q.loop || !near(s.m.x, -s.m.z)) continue;
+        if (!near(s.m.x, -s.m.z, !s.q.loop)) continue;
         out.push({ x: s.m.x, y: -s.m.z, yaw: s.m.yaw || 0, char: s.m.char, paints: s.m.paints });
         crowd.remove(s.m); shown.delete(k); struck.add(k);
       }
@@ -330,9 +344,8 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
     strollerAt(x, y, r, fx = x, fy = y) {
       const R = r + 0.3;
       for (const s of shown.values()) {
-        if (!s.q.loop) continue;
-        const mx = s.m.x, my = -s.m.z, d = Math.hypot(mx - x, my - y);
-        if (d < R && d < Math.hypot(mx - fx, my - fy) - 1e-6) return true;
+        const mx = s.m.x, my = -s.m.z, d = Math.hypot(mx - x, my - y); // (who sits: as near as shoulder to shoulder)
+        if (d < (s.q.loop ? R : r + 0.17) && d < Math.hypot(mx - fx, my - fy) - 1e-6) return true;
       }
       return false;
     },

@@ -4,7 +4,7 @@ vnciv is a living atlas of Vietnam built only from public, cited data, plus a ro
 data into a self-guided cultural trip across the country. Two products, one world:
 
 - **2D atlas** = the all-round atlas: breadth and accuracy of sourced data, alive at every zoom.
-- **Role-play (Nhập vai)** = 3D exploration & living-world simulation across Vietnam (`web/js/ext/game/`): walk, cycle, drive motorbikes/cars/boats, experience NPC routines, traffic, police pursuit, 115 emergency medical revival, combat/stun/knockdown, weather & co-op sync. Free-text chat for signed-in players only, with moderation (owner 2026-12-06; see Privacy). The older travel-leg/passport/quest/journal/sound/cloud-save extras from December 2026 were archived in git as tag `archive/game3d-extras-2026-12` before the living-world pillars (`#187`–`#193`) landed on `main`.
+- **Role-play (Nhập vai)** = 3D exploration & living-world simulation across Vietnam (`web/js/ext/game/`): walk, cycle, drive motorbikes/cars/boats, experience NPC routines, traffic, police pursuit, 115 emergency medical revival, combat/stun/knockdown, weather. Playing together (presence, co-op, tag, the leaderboard), chat and accounts ship switched off (owner 2026-12-26, Decree 147/2024): one switch, `ext/game/online.js`, for the page and the Worker; their code and checks stay (`?online=1` on localhost; regress 296). The older travel-leg/passport/quest/journal/sound/cloud-save extras from December 2026 were archived in git as tag `archive/game3d-extras-2026-12` before the living-world pillars (`#187`–`#193`) landed on `main`.
 
 Shapes of every file and API are in [DATA_CONTRACTS.md](DATA_CONTRACTS.md); this page is the map, not the reference.
 
@@ -44,11 +44,11 @@ Same place + same time ⇒ same roads, vehicles, people, weather, season, festiv
 |---|---|---|
 | `core/util` | rng, hash, projection (replaces 4 copies) | everything |
 | `core/roads` | one OSM road graph: true node topology, oneway, lanes, turn lanes, maxspeed, roundabouts, signals/stop/give-way, turn restrictions, bridges/tunnels/layers, names/refs, alleys in cities; QCVN 41 signs and street-name plates as data; tiled by scene | 2D streets/traffic drawing, 3D driving and traffic |
-| `core/sim` | one seeded entity sim (vehicles, people, boats, trains, animals), fixed steps in absolute-time windows, `transit.json` timetables, `vehmix.json` | 3D near the player (full agents), 2D sampled at street zoom |
+| `core/sim` | one seeded entity sim (vehicles, people, boats, trains, animals), fixed steps, one run per scene and page, `transit.json` timetables, `vehmix.json` | 3D near the player (full agents), 2D sampled at street zoom |
 | `core/clock` | Vietnam time, lunar calendar, seasons/rice stage, live weather, festivals, market days, worship calendar | 2D living/regions/flows/land/atmos, 3D sky/rain/events |
 | `core/places` | one place registry with stable ids (wonders, relics, POI, geo, wildlife, regions, culture, N1–N4), cross-linked by Wikidata id or same name within 2 km | 2D cards, 3D NPC topics, quests, passport, journal |
 | `catalog/*.json` | one entity catalog: every kind of person, vehicle, vessel, animal, plant, building, structure, prop and effect as an archetype (`domain.class.kind`) with its kit model / rigged figure, habitat, time, group and provenance (DATA_CONTRACTS "Entity catalog") | 2.5D layer, map life layers, role-play crowds and traffic, core/entities (divlife) |
-| `core/rules` | the placement invariants once for every view (one `RULES` list, one `check`: offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact, onSidewalk, natureKnown; per set: noBuildingOverlap, offRoad, overSea, mixFit …): pure, fed by each view's probe (3D street tiles: detail/tiles.js things) | tools/validate_world.mjs (3D: scenes' country layer life and sea), the 2D sweep |
+| `core/rules` | the placement invariants once for every view (one `RULES` list, one `check`: offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact, onSidewalk, natureKnown, solidShape; per set: **noPassThrough** (`rules/solid.js`: no entity in or through another, one table of all kinds against all kinds: blocks, pushes, bends aside, excepted), noBuildingOverlap, offRoad, overSea, mixFit …): pure, fed by each view's probe (3D street tiles: detail/tiles.js things) | tools/validate_world.mjs (3D: scenes' country layer life and sea), the 2D sweep |
 | `core/entities` + `core/life` | the catalog at run time (query / pick / visualOf) and daily life: `catalog/activities.json` (44 activities: hours, days, lunar calendar, region, weather; members by role → catalog ids) and `spawn.json`; same place + time ⇒ same groups, members and props | 2D ext/people life at places (life2d.js, lazy), ext/street regional v2 vehicles, ext/flows (wind), 3D ext/game/life3d.js |
 
 OSM objects reach both views through the entity catalog: `web/data/catalog/osm_map.json` maps every tag family to a
@@ -59,11 +59,11 @@ with an id; measured beats modelled beats illustrative, and every placed thing k
 Core modules (`web/js/core/`) are pure (no DOM, no three.js, no unseeded randomness, no game imports), node-tested, builders in `pipeline/build/core_*.py`. The world core (`util`, `roads`, `clock`, `sim`, `places`, `entities`, `life`, `rules`, `gamestate`) is merged on `main`, and `ext/game/` is split into focused modules under `systems/`, `features/`, `world/`, `social/`, `drive/`, `look/`, `mode/`.
 
 The intermediate 2.5D atlas is `ext/atlas25d` (a late extension): past the 2D map's old closest zoom (40 px per map unit)
-the map zooms on to 160 and tilts, over 40–100, into a plan-oblique view of the role-play's own world (the country
-stream and the street tiles, `game/stream.js`), drawn with twofive's renderer under the map's labels; one engine, two
+the map zooms on to 160 and tilts, over 40–100, into a plan-oblique view of the role-play's own street tiles
+(`game/stream.js`, flat, without its terrain) standing on the 2D map, whose land cover and relief run on under them
+(`ext/world/land.js`), drawn with twofive's renderer under the map's labels; one engine, two
 cameras (this one and A1's, whose flight starts at the matched pitch), shared module caches. The map's switches decide
-its parts; the catalog's buildings and plants step aside for the real ones; labels and icons stand on its ground through
-one helper (`app.lift`, read by render/map.js `toScreen` and main.js `hitLayer`). Without WebGL models nothing changes.
+its parts; the catalog's buildings and plants step aside for the real ones. Without WebGL models nothing changes.
 
 ## Seams: what a stream adds instead of editing a shared file
 
@@ -96,15 +96,19 @@ Every generated file is committed, marked `merge=ours` in `.gitattributes` (the 
 | H3 / tiles | nothing fetched before the first H3 zoom; vectors simplified & zoom-gated cleanly |
 | Static assets | Cloudflare Workers 25 MiB hard per-file limit (`tests/test_payload_budget.py`, `tests/test_repo_budget.py`); large binaries tracked via R2 CDN (`tools/store.py`) |
 | Role-play (3D) | desktop profile (`tools/perf_heap.py`: 1440×900, no CPU throttle; medians of 5, direct entry and from the 2D map): memory B ≤ 3 GB (3072 MB), B = the true JS peak (used heap before each GC, from the GC trace, inside long tasks too) + the ArrayBuffers held + the DOM side, and GPU buffers + textures ≤ 2 GB (2048 MB); churn (c), V8's full-GC trigger (ArrayBuffer bytes allocated since the last full GC, freed or not: not held memory), is a ratchet no worse than main's median + noise (CI: head vs main, both desktop); dynamic LOD coarser per level; 0 rAF unfocused |
+| Role-play (3D), first visit | downloads on a cold cache (`tools/perf_entry.py`, 10^6 bytes over the network): ≤ 80 MB from opening `/travel` until the first view is ready (the loading screen gone); ≤ 120 MB in all, through the flight and 60 s standing still after landing on a street |
 | 2.5D atlas | desktop profile (`tools/perf_heap.py --atlas25d`): no leaks or errors across 2D ↔ 2.5D ↔ A1 transitions |
 
 ## Privacy
+
+What this section says of accounts, presence and chat holds only when `ext/game/online.js` switches them on; as shipped the
+page asks none of their servers and the Worker answers none of their routes but an account's sign-out and delete.
 
 - Accounts are optional; guests can play. Server keeps only: email (lower-cased, for PIN reset only), display name,
   home province, avatar look code, game progress. Age and gender never leave the device (no generation is asked since 2026-11-30).
 - Login = email + a self-set 6-digit PIN: PBKDF2-SHA256 with per-user salt + server pepper, constant-time compare,
   lockout after 5 wrong PINs, per-IP and per-email rate limits, generic errors (no account enumeration), HttpOnly
-  session cookie, "delete my account" deletes the row. Consent at sign-up (Decree 13/2023/NĐ-CP). Never log emails or PINs.
+  session cookie, "delete my account" deletes the row. Consent at sign-up (Law 91/2025/QH15). Never log emails or PINs.
 - Presence is aggregated (counts per region, no identities on the atlas); in game only name + home province show.
 - Chat (owner 2026-12-06; `worker/chat.js`, `worker/wordfilter.js`, the panel `web/js/ext/game/chat.js`): free text
   for signed-in players only. Guests see presence but neither send nor receive lines. The Worker reads the account
@@ -149,11 +153,14 @@ Every generated file is committed, marked `merge=ours` in `.gitattributes` (the 
   data with citations and logs no PII.
 - Telemetry is anonymous. Sensitive species are generalised to region level. Personas never carry sensitive attributes.
 
-## Movement rule: no teleport
+## Movement rule: the start is chosen, then no teleport
 
-Players move only by walking and riding (the travel legs between scenes were cut on 2026-12-08 with the extras).
-New players start at their home province centre; `game=` links and "play it in Nhập vai" buttons never move the
-player.
+On a desktop, `/travel` opens high above the city (its far city: `data/game/far.json`):
+a click or the search picks a place, the camera flies down to it in one shot, and the player starts there on the
+nearest good footpath, or goes on where he was ("Tiếp tục chỗ cũ"). Looking around never touches the saved spot
+(`ext/game/flight.js`, owner 2026-12-24). In the street, players move only by walking and riding. Elsewhere, on phones and
+through `game=` links and "play it in Nhập vai" buttons they start where they last stood, new ones at their home province's
+centre.
 
 ## UI structure (hard rule; merges that break it are rejected)
 
@@ -166,5 +173,5 @@ player.
 - Every feature names its home: welcome card, 🎬, 📊 / place cards, 🔍, 🎮 (contextual, no menus),
   or the single personal entry "📔 Sổ tay của tôi" (in ⋯ and the game journal). Some features have no UI (they are the zoom, the data, the PWA).
 - Contextual reveal: things appear at the right place, time and zoom (a market on market morning, snow only when cold).
-- No teleport (`game=` / deep links resume the player where they last stood). Both `app.ui.addTopButton` and `ext/game` follow one-opener rules on the top bar.
+- `game=` / deep links resume the player where they last stood; only the city view that `/travel` opens with picks another start (see the movement rule). Both `app.ui.addTopButton` and `ext/game` follow one-opener rules on the top bar.
 - Effects off or reduced motion gives a still, fully informative state. Illustrative motion is labelled as such.

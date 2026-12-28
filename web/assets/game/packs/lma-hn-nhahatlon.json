@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-nhahatlon.glb.gz",
-  "bytes": 523578,
-  "glb_bytes": 2252628,
+  "bytes": 360759,
+  "glb_bytes": 1686596,
   "assets": [
    "lma_nhahatlon"
   ]
@@ -130,7 +130,7 @@
      -3.0
     ]
    ],
-   "verts": 47191,
+   "verts": 47199,
    "tris": 28853,
    "tint": [],
    "note": "Hanoi Opera House: domed front pavilions, giant Ionic columns, balustrades, pediment, slate mansards, stage-house gable",
@@ -242,32 +242,32 @@
      "level": 0,
      "file": "lma-hn-nhahatlon.glb.gz",
      "tris": 28853,
-     "verts": 47191,
-     "bytes": 523578,
+     "verts": 47199,
+     "bytes": 360759,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-nhahatlon-l1.glb.gz",
      "tris": 14425,
-     "verts": 26174,
-     "bytes": 407946,
+     "verts": 26146,
+     "bytes": 256388,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-nhahatlon-l2.glb.gz",
      "tris": 2882,
-     "verts": 4494,
-     "bytes": 71153,
+     "verts": 4470,
+     "bytes": 44377,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-nhahatlon-l3.glb.gz",
      "tris": 1273,
-     "verts": 1748,
-     "bytes": 29355,
+     "verts": 1731,
+     "bytes": 19660,
      "screen": 0
     }
    ]

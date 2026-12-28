@@ -41,13 +41,14 @@ import { farAmount, glowSprite } from "../flows/pulse.js";
 import { LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, weatherGrid, weatherAt, exerciseLevel } from "../street/mix.js";
 import { atlasReady, spriteQueue } from "../street/atlas.js";
 import { patternVariant } from "../twofive/kinds.js";
-import { atLen, P as AT, roadDrawn } from "../street/geom.js";
+import { atLen, P as AT, loadRoads, roadDrawn } from "../street/geom.js";
 import { roadWidths, onBridge } from "../../render/art/improvements.js";
 import { landAt, waterDrawnAt, riverHalfWidthAt } from "../../render/art/water.js";
 import { cityGroundAt } from "../../render/art/city.js";
 import { symbolPxPerM } from "../../core/scale.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
+const COUNTRY_RPX = 37.5; // the country tiles' life, from the province view on (s 1.5): further out its six tiles were a clump in the middle of several provinces, planned anew all along a pan
 const DETAIL_RPX = 18; // stalls, flags, sheaves, drying mats
 const SPRITE_RPX = 12; // from here people, riders, boats and animals are the rendered sprites (street/atlas.js) once loaded
 const LOOK_RPX = 48; // every part of a look (scarves, backpacks, bands): only from here are they bigger than a pixel
@@ -362,7 +363,7 @@ export function install(app) {
   // only) (loop 2D, owner 2026-12-03: people burning incense on the Hậu at Cần Thơ, figures on Vũng Tàu's houses)
   let bridgeAt = null;
   const ground = (x, y) => {
-    if (!landAt(w, x, y) || cityGroundAt(w, x, y, Rpx) === 2) return false;
+    if (!landAt(w, x, y) || w.lived?.(x, y) === false || cityGroundAt(w, x, y, Rpx) === 2) return false;
     if (!(riverHalfWidthAt(w, x, y, s, -px) > 0)) return true;
     if (!bridgeAt) { bridgeAt = () => false; app.loadData("infrastructure").then((d) => { bridgeAt = onBridge(w, d?.bridges); }).catch(() => {}); }
     return bridgeAt(x, y);
@@ -394,7 +395,7 @@ export function install(app) {
     if (doc !== wgDoc) { wgDoc = doc; wg = weatherGrid(doc, w.raw.width, w.raw.height, 100, mapToLonLat); }
     if (!still) {
       if (on.exercise && Rpx >= DETAIL_RPX) { ensureParks(); ensureL2(); if (L2) { L2.ensureLife(); if (L2.LP && parks) life(inV, tm); } }
-      if (on.exercise && spr && Rpx >= DETAIL_RPX) { ensureL2(); if (L2) { LV.ps = ps; LV.px = px; LV.spr = spr; LV.sprU = sprU; L2.country(v, inV); L2.street(v, inV); } } // (divworld: the country's regional life, the role-play's plan)
+      if (on.exercise && spr && Rpx >= DETAIL_RPX) { ensureL2(); if (L2) { LV.ps = ps; LV.px = px; LV.spr = spr; const near = smooth(COUNTRY_RPX, COUNTRY_RPX + 10, Rpx); LV.sprU = sprU * near; if (near > 0) L2.country(v, inV); LV.sprU = sprU; L2.street(v, inV); } } // (divworld: the country's regional life, the role-play's plan)
       if (on.fields && rice && T.field > 0.02) fields(inV, tm, lp);
       if ((on.markets && (T.market > 0.02 || T.floating > 0.02)) || (on.night && T.night > 0.02)) { ensureMarkets(); if (mk) markets(inV, tm, lp); }
       if (on.night && (T.food > 0.02 || T.walk > 0.02)) { if (T.walk > 0.02 && Rpx >= DETAIL_RPX) ensureParks(); nightLife(inV, tm, lp); }
@@ -468,14 +469,28 @@ export function install(app) {
     rect(x + ps * 0.8, y - ps * (down ? -0.15 : 0.55), ps * 0.5, ps * 0.45, DARK, a);
   }
   const PP = { p: 0, d: 1 }, FL = { leg: 0, p: 0, fly: false, alt: 0 }; // (written in place, no allocation per frame)
+  // where cell k's field group works: the mapped paddy nearest its cell's middle (the cells are 5 km wide, woods and
+  // water lie in them: at Quy Nhơn three groups in four stood on the hills); the middle while the land's tiles load
+  const spots = [];
+  function fieldAt(k) {
+    if (spots[k]) return spots[k];
+    const c = [rice.x[k], rice.y[k]];
+    for (let i = 0; i < 40; i++) {
+      const r = 0.5 * R * Math.sqrt(i / 40), a = i * 2.4 + rice.ph[k], x = c[0] + r * Math.cos(a), y = c[1] + r * Math.sin(a), p = w.paddy?.(x, y);
+      if (p === undefined) return c;
+      if (p && w.lived?.(x, y) !== false) return (spots[k] = [x, y]);
+    }
+    return (spots[k] = c);
+  }
   function fields(inV, tm, lp) {
     const dens = ramp(Rpx, 6, 18, 0.3, 1) * lp, per = ramp(Rpx, 6, 20, 1, 4), dA = smooth(DETAIL_RPX - 3, DETAIL_RPX, Rpx);
     const a0 = T.field;
     for (let k = 0; k < rice.n; k++) {
       const fr = fadeRank(rice.rank[k], dens, 0.08);
       if (fr <= 0) continue;
-      const x0 = rice.x[k], y0 = rice.y[k];
-      if (!inV(x0, y0)) continue;
+      if (!inV(rice.x[k], rice.y[k])) continue;
+      const [x0, y0] = fieldAt(k);
+      if (w.lived?.(x0, y0) === false) continue; // (no paddy mapped in its cell)
       const reg = rice.reg[k], work = WORK[T.stages[reg]] || "fallow", ph = rice.ph[k], af = a0 * fr;
       // between crops: duck herds on the southern stubble, buffalo on the northern dykes (and ploughing at planting)
       const herd = reg === 1 ? work === "fallow" || work === "harvest" : work === "fallow" || work === "planting";
@@ -527,10 +542,10 @@ export function install(app) {
           Math.cos(th) >= 0 ? 1 : -1, 0, 0.1 * R * swayDist(th), pose, workFrame(tm, hash(k, j + 50), work === "harvest" ? 1.6 : 1.1));
       }
       if (work === "harvest" && dA > 0) {
-        for (let j = 0; j < 3; j++) rect(x0 + (hash(k, j + 20) - 0.5) * 0.9 * R, y0 + (hash(j + 20, k) - 0.3) * 0.6 * R, Math.min(0.05 * R, 5 * px), Math.min(0.07 * R, 7 * px), GOLD, 0.95 * dA * fr); // sheaves (capped: at street zoom 0.07 R was a 70 px gold block)
+        for (let j = 0; j < 3; j++) rect(x0 + (hash(k, j + 20) - 0.5) * 0.9 * R, y0 + (hash(j + 20, k) - 0.3) * 0.6 * R, ps * 0.35, ps * 0.5, GOLD, 0.95 * dA * fr); // sheaves
         if (rice.rank[k] > 0.35) continue;
         const dx = x0 + (hash(k, 31) - 0.7) * 0.6 * R, dy = y0 + (hash(31, k) - 0.5) * 0.7 * R; // rice drying on a yard
-        rect(dx, dy, Math.min(0.4 * R, 26 * px), Math.min(0.12 * R, 8 * px), GOLD, 0.9 * dA * fr);
+        rect(dx, dy, ps * 1.8, ps * 0.7, GOLD, 0.8 * dA * fr); // (a mat by the figure beside it: at 26 px it was a bar over 1.7 km of the province view)
         person(dx + 0.2 * R + Math.sin(tm * 0.9 + ph) * 0.15 * R, dy - 0.02 * R, lookFor("field", hash(k, 33), hash(33, k), env(dx, dy, reg === 1)), hash(k, 34), af * dA, 0, k, false, Math.cos(tm * 0.9 + ph), 0, 0.15 * R * swayDist(tm * 0.9 + ph));
         // a carrier taking sheaves on a pole from the reapers to the yard, and walking back for more
         const cx0 = x0, cy0 = ry0, Lc = Math.hypot(dx - cx0, dy - cy0) || 1;
@@ -660,7 +675,7 @@ export function install(app) {
   function route() {
     if (routes || routing) return;
     routing = true;
-    Promise.all([app.loadData("infrastructure"), import("./commute.js"), import("../../render/art/improvements.js")]).then(([infra, m, imp]) => {
+    Promise.all([loadRoads(app), import("./commute.js"), import("../../render/art/improvements.js")]).then(([infra, m, imp]) => {
       rground = imp.roadGround(w, infra?.bridges);
       routes = m.commuteRoutes(grid, infra, cities, commuters);
       app.requestDraw();

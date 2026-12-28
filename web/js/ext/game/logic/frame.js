@@ -1,9 +1,9 @@
 // The role-play's frames (C14): a scene's local metres against the atlas map (logic.js re-exports them).
-import { lonLatToMap, EARTH_KM } from "../../../core/util.js";
+import { lonLatToMap, mPerDeg } from "../../../core/util.js";
 
 const FRAMES = new WeakMap();
 /** C14: a scene's frame against the atlas map. Scenes are cut in equirectangular metres about their origin (game_city.py:
- *  x east, y north); the map (the country layer, the street tiles, the travel legs) is Albers, turned from that by the
+ *  x east, y north; true ones where the file says so, mPerDeg); the map (the country layer, the street tiles, the travel legs) is Albers, turned from that by the
  *  grid convergence and scaled a little. → {a, b, c, d, tx, ty, toM(x, y) → map metres [(mx − map.x)·m, (map.y − my)·m],
  *  toL(X, Y) → local}: an affine fit over the square (central differences at ±half_m), exact at the origin, a few
  *  centimetres off at the edge; the plain scaling when the scene has no origin. */
@@ -13,7 +13,7 @@ export function frameOf(city) {
   const m = city.map.m_per_unit || 200, o = city.origin;
   let a = 1, b = 0, c = 0, d = 1, tx = 0, ty = 0;
   if (o && Number.isFinite(o.lon) && Number.isFinite(o.lat)) {
-    const ky = (EARTH_KM * 1000 * Math.PI) / 180, kx = ky * Math.cos((o.lat * Math.PI) / 180), h = city.half_m || 1000;
+    const [kx, ky] = mPerDeg(o), h = city.half_m || 1000;
     const P = (x, y) => { const [mx, my] = lonLatToMap(o.lon + x / kx, o.lat + y / ky); return [(mx - city.map.x) * m, (city.map.y - my) * m]; };
     const e = P(h, 0), w = P(-h, 0), n = P(0, h), s = P(0, -h);
     [tx, ty] = P(0, 0);
@@ -29,6 +29,13 @@ function affine(a, b, c, d, tx, ty, m) {
   return { a, b, c, d, tx, ty, m, angle: Math.atan2(c, a),
     toM: (x, y) => [a * x + b * y + tx, c * x + d * y + ty],
     toL: (X, Y) => { const u = X - tx, v = Y - ty; return [ia * u + ib * v, ic * u + id * v]; } };
+}
+/** A saved spot {x, y, yaw, m?} in this scene's metres now: one kept before the scene went over to true metres
+ *  (origin.m_deg, 2026-12) is in the sphere's, up to 8 m off at the edge. */
+export function savedSpot(city, p) {
+  if (p.m || !city.origin?.m_deg) return p;
+  const [ax, ay] = mPerDeg({ lat: city.origin.lat }), [kx, ky] = city.origin.m_deg;
+  return { ...p, x: (p.x * kx) / ax, y: (p.y * ky) / ay, m: 1 };
 }
 /** Local metres (x east, y north) → atlas map units, from the city's origin (map y grows southward); frameOf. */
 export function toMap(city, x, y) {

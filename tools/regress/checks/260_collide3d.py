@@ -23,7 +23,9 @@ _H = ("const G = __game, W = G.world, LV = G.live, T = (ms) => new Promise((ok) 
       "  let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (const [x, y] of A) { const d = x * nx + y * ny; a0 = Math.min(a0, d); a1 = Math.max(a1, d); } for (const [x, y] of B) { const d = x * nx + y * ny; b0 = Math.min(b0, d); b1 = Math.max(b1, d); } if (a1 <= b0 || b1 <= a0) return true; } return false; };"
       " const boxes = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.len + a.w + b.len + b.w) / 2 && !sep(corners(a), corners(b));"
       " const R = 120, nearP = (x, y) => Math.abs(x - G.px) < R && Math.abs(y - G.py) < R;"
-      " const cars = () => LV.sim.agents.filter((a) => a.alpha > 0.99 && nearP(a.x, a.y));"
+      # (as drawn: one the player struck has left the traffic and lies or slides there as a body of its own, live.js knock(); the
+      # sim's own copy of it, hidden, goes on in the sums and counted 52 frames of nothing)
+      " const cars = () => { const hit = new Map(LV.parked.filter((p) => p.id.startsWith('ai_')).map((p) => [p.id.slice(3), p])); return LV.sim.agents.filter((a) => a.alpha > 0.99).map((a) => { const p = hit.get(String(a.id)); return p ? { ...a, x: p.x, y: p.y, h: p.h, struck: true } : a; }).filter((a) => nearP(a.x, a.y)); };"
       " const people = () => [...W.walkers((now / 1000) % 86400).filter((p) => p.x < 9e4 && nearP(p.x, p.y)).map((p) => [p.x, p.y, W.life().crowd[p.i].legs ? 'vpZ' : 'vpW']), ...(LV.life?.strollers() || []).filter((p) => nearP(p[0], p[1])).map((p) => [p[0], p[1], 'vpL'])];"
       # the player's body: on foot a disc; on the bicycle its box (the catalog's bicycle, 1.7 × 0.6 m)
       " const me = () => LV.car ? { x: LV.car.st.x, y: LV.car.st.y, h: LV.car.st.h, len: 1.7, w: 0.6 } : null;"
@@ -58,7 +60,7 @@ _RUN = ("(async () => { " + _H +
         " out.bike = [n.meV, n.meP];"
         " return { ...out, seen, ms: Math.round(busy / ticks * 100) / 100, all: LV.sim.agents.length, at: [Math.round(G.px), Math.round(G.py)] }; })()")
 
-_INIT = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); " + RUN_CLOCK +
+_INIT = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn', pos: {city: 'hn', x: 151.2, y: 28.1, yaw: 3.927}})); " + RUN_CLOCK +
          " { const Wk = window.Worker; window.Worker = function (u, o) { if (String(u).includes('simworker')) throw new Error('regress: the sim in the page'); return new Wk(u, o); }; }")
 
 CHECKS = [

@@ -13,6 +13,7 @@
 // Drawing only, no UI (it is the map). Loaded once after the first frame (~16 kB gzipped); until then the map draws as
 // before (sand all along, rivers by class).
 import { LOD_MIN_RPX } from "../../render/art/lod.js";
+import { landCovers } from "../../render/art/terrain.js";
 
 const LAGOON = "#4a93a6", REED = "rgba(92,112,64,.55)", LAKES_RPX = LOD_MIN_RPX.mid; // (the lakes: from the region view, ./lakes.js)
 
@@ -69,7 +70,7 @@ export function install(app) {
     id: "lagoons", z: 45, snapshot: true,
     visible: () => !!lagoons?.length,
     draw(ctx, vp, _w, o) {
-      const s = vp.s;
+      const s = vp.s, real = landCovers(vp, o.Rpx); // (on the true land cover: a fine rim, and its water colour, ext/world/land.js COLOR)
       for (const L of lagoons) {
         const b = L.box;
         if (b[2] < vp.x0 || b[0] > vp.x1 || b[3] < vp.y0 || b[1] > vp.y1 || (b[2] - b[0]) * s < 2) continue;
@@ -77,10 +78,10 @@ export function install(app) {
         ctx.lineJoin = "round";
         if (!o.lens) {
           ctx.strokeStyle = REED;
-          ctx.lineWidth = Math.max(2.4 / s, 0.5);
+          ctx.lineWidth = Math.max(2.4 / s, real ? 0 : 0.5);
           ctx.stroke(L.outer);
         }
-        ctx.fillStyle = o.lens ? "rgba(120,170,210,.7)" : LAGOON;
+        ctx.fillStyle = o.lens ? "rgba(120,170,210,.7)" : real ? "#4692c8" : LAGOON;
         ctx.fill(L.P, "evenodd");
         ctx.strokeStyle = "rgba(225,240,240,.55)";
         ctx.lineWidth = 1 / s;

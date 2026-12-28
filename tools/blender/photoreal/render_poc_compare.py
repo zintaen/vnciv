@@ -263,6 +263,7 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch()
         ctx = browser.new_context(viewport={"width": 1600, "height": 1000}, device_scale_factor=1)
+        ctx.add_init_script("localStorage.setItem('vnciv-assets-tech', '1')")  # (the asset manager's technical view)
         pg = ctx.new_page()
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))

@@ -1,11 +1,9 @@
 // Tile improvements: roads, railroads, ports, airports and freight "trade routes", drawn in code as strategy-map art.
 //
 // Everything here is drawn into the CACHED static map (see ext/layers/, which registers the layers), never per frame:
-//   * Roads and rail come from infrastructure.json as links between neighbouring hex centres. prepareNetwork() turns
-//     them into Path2D pieces once (bucketed into ~300 km tiles so a draw only strokes what is on screen). Inside a hex
-//     a road with exactly two links of its class is a smooth quadratic curve through the centre, so a run of links
-//     reads as one winding road rather than a zigzag; junctions and dead ends are straight spokes. Rail sharing a link
-//     with a road is shifted to one side so the two read as parallel lines.
+//   * Roads and rail are the mapped lines (OpenStreetMap, road_lines.json; ext/street/geom.js loadRoads), so a road runs
+//     where it runs. prepareNetwork() turns them into Path2D pieces once (bucketed into ~60 km tiles so a draw only
+//     strokes what is on screen).
 //   * Ports and airports are small painted glyphs (sprites, sized in css px by zoom and by rank / hub class).
 //   * Trade routes are dashed caravan arcs between the two anchor cities (the ends of trade.json `path`), weighted by
 //     value and coloured by the dominant mode, with a cart / boat / barrel marker at the middle. Static: no animation.
@@ -24,10 +22,7 @@ import { landAt, riverBank } from "./water.js";
 import { segDist } from "../../core/util.js";
 import { roadGrowth } from "../../core/scale.js";
 
-const H = Math.sqrt(3) / 2; // edge-midpoint distance in hex radii
 const TILE_KM = 300;
-const DIR_COS = [0, 1, 2, 3, 4, 5].map((d) => Math.cos((d * Math.PI) / 3));
-const DIR_SIN = [0, 1, 2, 3, 4, 5].map((d) => Math.sin((d * Math.PI) / 3));
 
 export const ROAD_MIN_RPX = 10; // Expressways and main-line rail from the region view ("mid") in
 export const MAJOR_MIN_RPX = 18; // major highways and secondary rail once hexes are big enough to read them
@@ -42,8 +37,12 @@ const grounds = new WeakMap(); // bridges array → predicate
 export const BRIDGE_REACH = 0.12; // hex radii
 /** (x, y) on a real long bridge (infrastructure.json bridges), within BRIDGE_REACH of its span: a predicate. */
 export function onBridge(w, bridges) {
-  const r = BRIDGE_REACH * w.grid.R, B = bridges || [];
-  return (x, y) => B.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
+  const r = BRIDGE_REACH * w.grid.R, C = 40, at = new Map(); // (by cells of C map units)
+  for (const b of bridges || []) {
+    for (let i = Math.floor((Math.min(b[0], b[2]) - r) / C); i <= (Math.max(b[0], b[2]) + r) / C; i++)
+      for (let j = Math.floor((Math.min(b[1], b[3]) - r) / C); j <= (Math.max(b[1], b[3]) + r) / C; j++) { const k = i * 65536 + j; (at.get(k) || at.set(k, []).get(k)).push(b); }
+  }
+  return (x, y) => !!at.get(Math.floor(x / C) * 65536 + Math.floor(y / C))?.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
 }
 export function roadGround(w, bridges) {
   const key = bridges || grounds;
@@ -53,50 +52,6 @@ export function roadGround(w, bridges) {
     f = (x, y) => (landAt(w, x, y) && !(riverBankAt(w, x, y)?.wide)) || on(x, y);
     grounds.set(key, f);
   }
-  return f;
-}
-
-/** A road point moved onto the mapped bridge it runs along (infrastructure.json bridges): a hex link that crosses water
- *  is drawn where the real road crosses, not on the hex row beside it (loop 2D r6: Móng Cái's expressway ran 0.8 km south
- *  of its mapped spans, cut into pills on the estuary's sandbars). snap(x, y, dx, dy) → [x, y] onto the nearest span
- *  within SNAP_FULL hex radii whose direction is within 60° of (dx, dy), blended back to (x, y) by SNAP_REACH; null
- *  off every span. One rule for the drawing (buildPieces) and the movers (ext/street/geom.js chainRoads). */
-export const SNAP_FULL = 0.2, SNAP_REACH = 0.4; // hex radii
-const snaps = new WeakMap(); // bridges array → snap
-export function bridgeSnap(R, bridges) {
-  if (!bridges?.length) return null;
-  let f = snaps.get(bridges);
-  if (f) return f;
-  const C = 4 * R, cells = new Map(), full = SNAP_FULL * R, reach = SNAP_REACH * R;
-  // (only spans in a mapped crossing a hex or more long, its segments joined end to end: a short river bridge keeps the
-  // hex road, which crosses there anyway)
-  // (ends within 1.5 units joined: the mapped carriageways leave gaps of up to ~1 unit between spans; 237 bridges, once)
-  const up = bridges.map((_, i) => i), find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
-  bridges.forEach((b, i) => { for (let j = 0; j < i; j++) { const c = bridges[j]; if ([[b[0], b[1]], [b[2], b[3]]].some(([x, y]) => Math.hypot(x - c[0], y - c[1]) < 1.5 || Math.hypot(x - c[2], y - c[3]) < 1.5)) up[find(i)] = find(j); } });
-  const len = new Map(); bridges.forEach((b, i) => len.set(find(i), (len.get(find(i)) || 0) + Math.hypot(b[2] - b[0], b[3] - b[1]) / 2)); // (both carriageways: half)
-  const long = bridges.filter((_, i) => len.get(find(i)) >= R);
-  if (!long.length) return null;
-  for (const b of long) for (let gx = Math.floor((Math.min(b[0], b[2]) - reach) / C); gx <= Math.floor((Math.max(b[0], b[2]) + reach) / C); gx++)
-    for (let gy = Math.floor((Math.min(b[1], b[3]) - reach) / C); gy <= Math.floor((Math.max(b[1], b[3]) + reach) / C); gy++) {
-      const k = `${gx},${gy}`; (cells.get(k) || cells.set(k, []).get(k)).push(b);
-    }
-  f = (x, y, dx, dy) => {
-    const list = cells.get(`${Math.floor(x / C)},${Math.floor(y / C)}`);
-    if (!list) return null;
-    const dl = Math.hypot(dx, dy) || 1;
-    let best = null, bd = reach;
-    for (const b of list) {
-      const ux = b[2] - b[0], uy = b[3] - b[1], ul = Math.hypot(ux, uy) || 1;
-      if (Math.abs((ux * dx + uy * dy) / (ul * dl)) < 0.5) continue; // (a road beside a bridge, not along it: within 60°, a hex chord's slack)
-      const t = Math.max(0, Math.min(1, ((x - b[0]) * ux + (y - b[1]) * uy) / (ul * ul))), qx = b[0] + t * ux, qy = b[1] + t * uy, d = Math.hypot(x - qx, y - qy);
-      if (d < bd) { bd = d; best = [qx, qy]; }
-    }
-    if (!best) return null;
-    const a = bd <= full ? 1 : (reach - bd) / (reach - full);
-    return [x + (best[0] - x) * a, y + (best[1] - y) * a];
-  };
-  f.near = (x, y) => { const gx = Math.floor(x / C), gy = Math.floor(y / C); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (cells.has(`${gx + i},${gy + j}`)) return true; return false; }; // (a mapped bridge within a few hexes)
-  snaps.set(bridges, f);
   return f;
 }
 
@@ -115,147 +70,51 @@ export function riverBankAt(w, x, y) {
 
 // --- network geometry ----------------------------------------------------------------------------------------------
 
-/** Direction 0..5 from cell a to its neighbour b, or -1. */
-function dirTo(grid, a, b) {
-  for (let d = 0; d < 6; d++) if (grid.neighbour(a, d) === b) return d;
-  return -1;
-}
-
 /**
- * Build Path2D pieces for a list of links ([a, b, cls, ...]).
- * classes: the class values in drawing order; each tile gets one Path2D per class.
- * offsetOf(a, b) → km to shift the link sideways (0 = on the centre line). The shift goes to one fixed physical side
- * of the line (below it, leaning right), so it is the same seen from either end and a run of links never swaps sides.
+ * infrastructure.json with its mapped lines (infra.lines, ext/street/geom.js withLines) → {roads: tiles, rail: tiles}, each
+ * tile {x0, y0, x1, y1, paths: {class: Path2D}}. Road classes: 0 expressway (cao tốc), 1 national highway (quốc lộ);
+ * rail tiers: 0 main, 1 secondary. A line is cut where it leaves the ground (roadGround) and kept on its own bank of a
+ * river (riverBankAt). Without the lines nothing is drawn: a road is where it is mapped, or not on the map.
  */
-function buildPieces(w, links, classes, offsetOf = null, ground = null, bank = null, snap = null) {
-  const { grid } = w;
-  const R = grid.R;
-  // (a piece leaving the ground is sampled and cut there; one on a river is moved to its bank, bank(x, y) → {x, y} | null)
-  const N = 96, px = new Float64Array(N + 1), py = new Float64Array(N + 1);
-  const toBank = () => {
-    let moved = false;
-    if (bank) for (let k = 0; k <= N; k++) {
-      const b = bank(px[k], py[k]);
-      if (b) { px[k] = b.x; py[k] = b.y; moved = true; }
-    }
-    return moved;
-  };
-  // (onto a mapped bridge the piece runs along, bridgeSnap: then drawn as its samples, cut only where still off the ground)
-  const snapped = (dx, dy) => { // (dx, dy): the piece's chord, as street/geom.js chainRoads snaps it
-    let moved = false;
-    if (snap) for (let k = 0; k <= N; k++) {
-      const q = snap(px[k], py[k], dx, dy);
-      if (q) { px[k] = q[0]; py[k] = q[1]; moved = true; }
-    }
-    return moved;
-  };
-  const nearSpan = (dx, dy) => { if (snap) for (let k = 0; k <= N; k++) if (snap(px[k], py[k], dx, dy)) return true; return false; };
-  const cut = (p) => {
-    let pen = false;
-    for (let k = 0; k <= N; k++) {
-      if (!ground(px[k], py[k])) { pen = false; continue; }
-      if (pen && !ground((px[k - 1] + px[k]) / 2, (py[k - 1] + py[k]) / 2)) pen = false; // (a step from bank to bank over wide water)
-      if (pen) p.lineTo(px[k], py[k]); else { p.moveTo(px[k], py[k]); pen = true; }
-    }
-  };
-  // (every third sample first: most pieces are clear and keep their curve)
-  const clear = () => { for (let k = 0; k <= N; k += 3) if (!ground(px[k], py[k]) || bank?.(px[k], py[k])) return false; return true; };
-  const allOn = () => { for (let k = 0; k <= N; k++) if (!ground(px[k], py[k])) return false; return true; };
-  const byCell = new Map(); // cell → [{d, cls, vx, vy}]
-  const add = (i, d, cls, vx, vy) => {
-    let l = byCell.get(i);
-    if (!l) byCell.set(i, (l = []));
-    l.push({ d, cls, vx, vy });
-  };
-  for (const [a, b, cls] of links) {
-    const d = dirTo(grid, a, b);
-    if (d < 0) continue;
-    const off = offsetOf ? offsetOf(a, b) : 0;
-    let px = -DIR_SIN[d], py = DIR_COS[d];
-    if (py + 0.3 * px < 0) { px = -px; py = -py; }
-    add(a, d, cls, off * px, off * py);
-    add(b, (d + 3) % 6, cls, off * px, off * py);
-  }
-  const tiles = new Map(); // "tx,ty" → {x0, y0, x1, y1, paths: {cls: Path2D}}
-  for (const [i, list] of byCell) {
-    const cx = grid.cx(i), cy = grid.cy(i);
-    const key = `${Math.floor(cx / TILE_KM)},${Math.floor(cy / TILE_KM)}`;
-    let t = tiles.get(key);
-    if (!t) tiles.set(key, (t = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, paths: {} }));
-    t.x0 = Math.min(t.x0, cx - R); t.y0 = Math.min(t.y0, cy - R);
-    t.x1 = Math.max(t.x1, cx + R); t.y1 = Math.max(t.y1, cy + R);
-    for (const cls of classes) {
-      const mine = list.filter((p) => p.cls === cls);
-      if (!mine.length) continue;
-      const p = t.paths[cls] || (t.paths[cls] = new Path2D());
-      // end of a piece: the shared edge midpoint (+ the link's sideways shift); hub: the centre + the mean shift
-      const ends = mine.map((q) => [cx + R * H * DIR_COS[q.d] + q.vx, cy + R * H * DIR_SIN[q.d] + q.vy]);
-      let hx = 0, hy = 0;
-      for (const q of mine) { hx += q.vx; hy += q.vy; }
-      hx = cx + hx / mine.length; hy = cy + hy / mine.length;
-      if (mine.length === 2) {
-        // a through road: one smooth curve, tangent to both links where it crosses the hex edges
-        if (ground) for (let k = 0; k <= N; k++) { const u = k / N, a = 1 - u; px[k] = a * a * ends[0][0] + 2 * a * u * hx + u * u * ends[1][0]; py[k] = a * a * ends[0][1] + 2 * a * u * hy + u * u * ends[1][1]; }
-        const dx = ends[1][0] - ends[0][0], dy = ends[1][1] - ends[0][1];
-        if (ground && (!clear() || nearSpan(dx, dy)) && (snapped(dx, dy) | toBank() || !allOn())) cut(p);
-        else { p.moveTo(ends[0][0], ends[0][1]); p.quadraticCurveTo(hx, hy, ends[1][0], ends[1][1]); }
-      } else {
-        for (const e of ends) {
-          if (ground) for (let k = 0; k <= N; k++) { px[k] = hx + ((e[0] - hx) * k) / N; py[k] = hy + ((e[1] - hy) * k) / N; }
-          if (ground && (!clear() || nearSpan(e[0] - hx, e[1] - hy)) && (snapped(e[0] - hx, e[1] - hy) | toBank() || !allOn())) cut(p); // (cut, not left out: the movers run every link, street/geom chainRoads)
-          else { p.moveTo(hx, hy); p.lineTo(e[0], e[1]); }
-        }
+export function prepareNetwork(w, infra) { const g = networkSteps(w, infra); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** The same in steps (a generator: ext/layers/model.js runs it between frames; 100 ms in one go). */
+export function* networkSteps(w, infra) {
+  const B = infra?.bridges || [], ground = roadGround(w, B), on = onBridge(w, B);
+  const bank = (x, y) => { const b = riverBankAt(w, x, y); return b && !b.wide && !on(x, y) ? b : null; };
+  const pieces = function* (lines) {
+    const tiles = new Map();
+    for (const l of lines || []) {
+      yield;
+      const { xy, n, cls } = l;
+      let pen = false, lx = 0, ly = 0, P = null, T = null;
+      const put = (x, y) => {
+        const b = bank(x, y);
+        if (b) { x = b.x; y = b.y; }
+        if (!ground(x, y)) { pen = false; return; }
+        if (pen && !ground((lx + x) / 2, (ly + y) / 2)) pen = false; // (a step from bank to bank over wide water)
+        const key = `${Math.floor(x / TILE_KM)},${Math.floor(y / TILE_KM)}`;
+        if (!pen || T.key !== key) { // (a new piece, or on into the next tile: from the last point, so the two meet)
+          T = tiles.get(key);
+          if (!T) tiles.set(key, (T = { key, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, paths: {} }));
+          P = T.paths[cls] ||= new Path2D();
+          if (pen) { P.moveTo(lx, ly); P.lineTo(x, y); grow(T, lx, ly); } else P.moveTo(x, y);
+        } else P.lineTo(x, y);
+        grow(T, x, y);
+        pen = true; lx = x; ly = y;
+      };
+      put(xy[0], xy[1]);
+      for (let k = 1; k < n; k++) {
+        const x0 = xy[2 * k - 2], y0 = xy[2 * k - 1], dx = xy[2 * k] - x0, dy = xy[2 * k + 1] - y0;
+        const m = Math.max(1, Math.ceil(Math.hypot(dx, dy) / CUT_STEP));
+        for (let q = 1; q <= m; q++) put(x0 + (dx * q) / m, y0 + (dy * q) / m);
       }
     }
-  }
-  return [...tiles.values()];
-}
-
-/**
- * infrastructure.json → {roads: tiles, rail: tiles, roadLinks: Set, ports, airports, counts}.
- * Road classes: 0 expressway (cao tốc), 1 national highway (quốc lộ). Rail tiers: 0 main, 1 secondary.
- */
-export function prepareNetwork(w, infra) {
-  const roads = Array.isArray(infra?.roads) ? infra.roads : [];
-  const rail = Array.isArray(infra?.rail) ? infra.rail : [];
-  const roadLinks = new Map(); // "a,b" → class
-  for (const [a, b, cls] of roads) roadLinks.set(a < b ? `${a},${b}` : `${b},${a}`, cls);
-  const R = w.grid.R;
-  // Rail on a road link runs alongside it (a fifth of a hex to the side); elsewhere on the centre line.
-  const railOff = (a, b) => (roadLinks.has(a < b ? `${a},${b}` : `${b},${a}`) ? 0.2 * R : 0);
-  const ground = roadGround(w, infra?.bridges), reach = BRIDGE_REACH * R, B = infra?.bridges || [];
-  const bank = (x, y) => { const b = riverBankAt(w, x, y); return b && !b.wide && !B.some((q) => segDist(x, y, q[0], q[1], q[2], q[3]) <= reach) ? b : null; };
-  const roadTiles = buildPieces(w, roads, [1, 0], null, ground, bank, bridgeSnap(R, infra?.bridges));
-  bridgeSpans(w, roads, infra?.bridges || [], roadTiles);
-  return {
-    roads: roadTiles,
-    // (the rail on the same ground: its 5 km hex links ran out over the sea along the coast, Đà Nẵng's bay, Nha Trang,
-    // Quảng Ngãi, Nghệ An; owner, Đà Nẵng: a railway over the sea)
-    rail: buildPieces(w, rail, [1, 0], railOff, ground, bank),
-    roadLinks,
-    counts: { roads: roads.length, rail: rail.length },
+    return [...tiles.values()];
   };
+  return { roads: yield* pieces(infra?.lines?.roads), rail: yield* pieces(infra?.lines?.rail) };
 }
-
-// The real span of each long bridge a road link crosses water by (its midpoint within half a hex of the link): drawn
-// as that link's road, so a crossing stays connected now that a hex road over water is cut a short reach off the span
-// (roadGround). A bridge no drawn road reaches is left to the bridges layer (ext/poi).
-function bridgeSpans(w, links, bridges, tiles) {
-  if (!bridges.length || !links.length) return;
-  const g = w.grid, R = g.R, byKey = new Map(tiles.map((t) => [`${Math.floor((t.x0 + R) / TILE_KM)},${Math.floor((t.y0 + R) / TILE_KM)}`, t]));
-  for (const b of bridges) {
-    const mx = (b[0] + b[2]) / 2, my = (b[1] + b[3]) / 2;
-    let cls = -1, bd = 0.5 * R;
-    for (const [a, c, k] of links) { const d = segDist(mx, my, g.cx(a), g.cy(a), g.cx(c), g.cy(c)); if (d < bd) { bd = d; cls = k; } }
-    if (cls < 0) continue;
-    const key = `${Math.floor(mx / TILE_KM)},${Math.floor(my / TILE_KM)}`;
-    let t = byKey.get(key);
-    if (!t) { t = { x0: mx - R, y0: my - R, x1: mx + R, y1: my + R, paths: {} }; tiles.push(t); byKey.set(key, t); }
-    t.x0 = Math.min(t.x0, b[0], b[2]); t.y0 = Math.min(t.y0, b[1], b[3]); t.x1 = Math.max(t.x1, b[0], b[2]); t.y1 = Math.max(t.y1, b[1], b[3]);
-    const p = t.paths[cls] || (t.paths[cls] = new Path2D());
-    p.moveTo(b[0], b[1]); p.lineTo(b[2], b[3]);
-  }
-}
+const CUT_STEP = 0.8; // map units (160 m): how finely a line is tested against the water
+const grow = (t, x, y) => { t.x0 = Math.min(t.x0, x); t.y0 = Math.min(t.y0, y); t.x1 = Math.max(t.x1, x); t.y1 = Math.max(t.y1, y); };
 
 function visibleTiles(tiles, vp, pad) {
   const out = [];
@@ -274,24 +133,22 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Road widths in css px at a zoom (exported for the legend / gallery). */
 export function roadWidths(Rpx) {
-  const g = roadGrowth(Rpx);
-  return { inter: clamp(Rpx * 0.095, 1.7, 9) * g, major: clamp(Rpx * 0.06, 1.1, 5.5) * g };
+  const g = roadGrowth(Rpx), t = cityRoads(Rpx), one = clamp(Rpx * 0.022, 5, 10), mix = (v) => v + (one - v) * t;
+  return { inter: mix(clamp(Rpx * 0.095, 1.7, 9) * g), major: mix(clamp(Rpx * 0.06, 1.1, 5.5) * g) };
 }
+/** From the city view (s 6 to 7, with the real streets) the two classes are one road: one width, one paving, so a road
+ *  whose class changes on the way (a mapped motorway that goes on as a trunk road) runs through. */
+const cityRoads = (Rpx) => clamp((Rpx - 150) / 25, 0, 1);
+/** The zoom the 2.5D atlas's look has reached (ext/atlas25d: it goes over in its own time, behind a quick wheel). */
+export const SEEN = { s: Infinity };
+/** The main roads' paving at s css px per map unit: the map's pale stone, over 48 to 150 the street tiles' asphalt (the
+ *  2.5D streets come in there: ext/atlas25d groundOf), so a road that leaves a street tile goes on in one colour. */
+export const paving = (s) => { const u = clamp(Math.log(Math.min(s, SEEN.s) / 48) / Math.log(150 / 48), 0, 1), c = [[236, 220, 178], [94, 97, 99]]; return `rgb(${c[0].map((v, i) => Math.round(v + (c[1][i] - v) * u)).join(",")})`; };
 /** Lanes of a drawn road of class cls (the class default). */
 export const roadLanes = (cls) => (cls ? 2 : 4);
 
-/** Paved expressways (stone kerbs, pale paving, cobble joints when close) and dirt-track national highways. */
-export function drawRoads(ctx, net, vp, o) {
-  if (!net || o.Rpx < ROAD_MIN_RPX) return;
-  const s = vp.s, Rpx = o.Rpx;
-  const tiles = visibleTiles(net.roads, vp, 2 * (o.Rpx / s));
-  if (!tiles.length) return;
-  const { inter, major } = roadWidths(Rpx);
-  const fade = clamp((Rpx - ROAD_MIN_RPX) / 4, 0.55, 1); // softer while just switched on
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  const a0 = ctx.globalAlpha;
-  ctx.globalAlpha = a0 * fade;
+/** The country to province views' road signs: see drawRoads. */
+function mapStyle(ctx, tiles, s, Rpx, inter, major) {
   // Major highways: a packed-earth track with a darker rut edge.
   if (Rpx >= MAJOR_MIN_RPX) {
     ctx.strokeStyle = "rgba(74,56,34,.55)";
@@ -328,6 +185,34 @@ export function drawRoads(ctx, net, vp, o) {
     ctx.lineCap = "round";
     ctx.strokeStyle = "rgba(255,250,232,.55)";
     ctx.lineWidth = Math.max(0.6, inter * 0.16) / s;
+    strokeAll(ctx, tiles, 0);
+  }
+}
+
+/** Paved expressways (stone kerbs, pale paving, cobble joints when close) and dirt-track national highways. */
+export function drawRoads(ctx, net, vp, o, decks = null) {
+  if (!net || o.Rpx < ROAD_MIN_RPX) return;
+  const s = vp.s, Rpx = o.Rpx;
+  const tiles = visibleTiles(net.roads, vp, 2 * (o.Rpx / s));
+  if (!tiles.length) return;
+  const { inter, major } = roadWidths(Rpx);
+  const fade = clamp((Rpx - ROAD_MIN_RPX) / 4, 0.55, 1); // softer while just switched on
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * fade;
+  const city = cityRoads(Rpx);
+  if (city < 1) mapStyle(ctx, tiles, s, Rpx, inter, major);
+  if (city > 0) { // one road: kerbs first, then the paving, so that lines that meet are one
+    ctx.globalAlpha = a0 * city;
+    decks?.(ctx, vp, (g, add) => { g.lineWidth = (inter + 2) / s + add; strokeAll(g, tiles, 1); strokeAll(g, tiles, 0); }); // (a bridge where they cross water: ext/world)
+    for (const [col, d] of [["rgba(92,74,48,.75)", 2], [paving(s), 0]]) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = (inter + d) / s;
+      strokeAll(ctx, tiles, 1); strokeAll(ctx, tiles, 0);
+    }
+    ctx.strokeStyle = "rgba(255,250,232,.6)";
+    ctx.lineWidth = Math.max(0.6, inter * 0.14) / s;
     strokeAll(ctx, tiles, 0);
   }
   ctx.globalAlpha = a0;

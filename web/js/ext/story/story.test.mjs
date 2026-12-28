@@ -11,7 +11,7 @@ const D = { N: load("nation"), states: load("states"), raw, grid: makeGrid(raw.g
   cities: load("cities"), sealevel: load("sealevel"), geo: load("geo"), places: load("places"), ethnic: load("ethnic"),
   sources: load("sources"), living: load("living") };
 const ch = buildChapters(D);
-// present-day chapters only (the history chapters went with the year bar, Anh 2026-11-30)
+// present-day chapters only (the history chapters went with the year bar, owner 2026-11-30)
 const IDS = ["mekong", "sea", "highlands", "rice", "tet"];
 assert.deepEqual(ch.map((c) => c.id), IDS, "chapters");
 // every toggle a step switches on is a real map toggle (the ids app.ui.mapToggles() lists)

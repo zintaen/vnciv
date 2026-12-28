@@ -6,7 +6,12 @@ import {
   ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, Vector3,
 } from "../../../vendor/three/three.module.js";
 import { RAINU } from "./materials.js";
+import { shine, dark } from "./beams.js";
 
+/** The headlights at this hour: k 0 (day: the lamps are seen, not their light) … 1 (night); flat: no beams in the materials (WebGPU), pools on the ground instead. */
+const HOUR = { value: 0 };
+let flat = false;
+export function setBeamHour(k, gpu = false) { HOUR.value = k; flat = gpu; }
 let vehLtCache = null;
 const vehLayoutCache = new Map();
 
@@ -37,6 +42,9 @@ function makeCanvasTex(size, fillFn, srgb = true) {
   tex.userData = { shared: true };
   return tex;
 }
+
+/** onBeforeCompile of light laid on the ground: its depth counts 5 % nearer. (A flat patch on a cambered road lay half under it and ended in a hard line.) */
+export function nearer(s) { s.vertexShader = s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvec4 pz = projectionMatrix * vec4(mvPosition.xyz * 0.95, 1.0); gl_Position.z = pz.z / pz.w * gl_Position.w;"); }
 
 /** 256x256 smooth elliptical Gaussian-falloff headlight pool (dual-lobe for 4-wheelers, single-lobe for 2/3-wheelers). */
 function fillPoolData(data, size, dual) {
@@ -147,15 +155,15 @@ export function ensureVehLights() {
     toneMapped: false, depthWrite: false, side: DoubleSide,
   });
 
-  const mkPoolMat = (tex, opacity) => new MeshBasicMaterial({
+  const mkPoolMat = (tex, opacity) => Object.assign(new MeshBasicMaterial({
     map: tex, color: "#fff2ce", transparent: true, opacity,
     depthWrite: false, blending: AdditiveBlending, polygonOffset: true,
     polygonOffsetFactor: -3, polygonOffsetUnits: -10,
-  });
-  const poolMat1 = mkPoolMat(poolTex1, 0.44);
-  const poolMat2 = mkPoolMat(poolTex2, 0.46);
-  const poolMat1Player = mkPoolMat(poolTex1, 0.58);
-  const poolMat2Player = mkPoolMat(poolTex2, 0.60);
+  }), { onBeforeCompile: nearer });
+  const poolMat1 = mkPoolMat(poolTex1, 0.34);
+  const poolMat2 = mkPoolMat(poolTex2, 0.36);
+  const poolMat1Player = mkPoolMat(poolTex1, 0.46);
+  const poolMat2Player = mkPoolMat(poolTex2, 0.48);
 
   const coronaMatHl = new SpriteMaterial({
     map: coronaTex, color: "#fff2cc", transparent: true, opacity: 0.56,
@@ -171,8 +179,8 @@ export function ensureVehLights() {
   });
 
   const coneMat = new ShaderMaterial({
-    userData: { gm: { kind: "vfx_veh_cone", uRain: RAINU.uRain }, look: false },
-    uniforms: { uRain: RAINU.uRain },
+    userData: { gm: { kind: "vfx_veh_cone", uRain: RAINU.uRain, uHour: HOUR }, look: false },
+    uniforms: { uRain: RAINU.uRain, uHour: HOUR },
     vertexShader: `varying vec3 vVcN; varying vec3 vVcV; varying float vVcZ; varying float vVcD;
       void main() {
         vec4 wPos = modelMatrix * vec4(position, 1.0);
@@ -183,14 +191,14 @@ export function ensureVehLights() {
         vVcD = -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: `uniform float uRain;
+    fragmentShader: `uniform float uRain; uniform float uHour;
       varying vec3 vVcN; varying vec3 vVcV; varying float vVcZ; varying float vVcD;
       void main() {
         float nv = abs(dot(normalize(vVcN), normalize(vVcV)));
         float edge = pow(clamp(nv, 0.0, 1.0), 1.85);
         float zFade = smoothstep(0.0, 0.08, vVcZ) * (1.0 - smoothstep(0.32, 1.0, vVcZ));
         float distFade = 1.0 - smoothstep(38.0, 72.0, vVcD);
-        float a = edge * zFade * distFade * (0.11 + 0.07 * clamp(uRain, 0.0, 1.0));
+        float a = edge * zFade * distFade * (0.015 + 0.085 * clamp(uRain, 0.0, 1.0)) * uHour; // (a beam is seen in the rain it falls through)
         gl_FragColor = vec4(1.0, 0.91, 0.72, min(0.18, a));
       }`,
     transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false,
@@ -289,6 +297,7 @@ function resolveProfileKey(id, spec, isPoliceVar, isAmbVar) {
 function computeVehicleLayout(object, id, spec, bb, isPoliceVar, isAmbVar) {
   const profKey = resolveProfileKey(id, spec, isPoliceVar, isAmbVar);
   const P = CLASS_PROFILE[profKey];
+  if (spec?.lamps?.head && spec.lamps.tail) return drawnLampLayout(P, spec.lamps, bb);
   const minX = Number.isFinite(bb.min.x) ? bb.min.x : -0.5;
   const maxX = Number.isFinite(bb.max.x) ? bb.max.x : 0.5;
   const minY = Number.isFinite(bb.min.y) ? bb.min.y : 0;
@@ -317,12 +326,22 @@ function computeVehicleLayout(object, id, spec, bb, isPoliceVar, isAmbVar) {
   };
 }
 
+/** A catalog vehicle's lamps where its own paint draws them ([x, y, z, w, h] of the +x one; tools/blender/vehicles/fit.py). */
+function drawnLampLayout(P, { head, tail }, bb) {
+  const side = (l, dual, w) => (dual ? l[0] + Math.min(0.12, w * 0.4) : Math.max(0.09, w * 0.7));
+  return {
+    P: { ...P, dualHead: head[0] > 0, dualTail: tail[0] > 0, lw: head[3], lh: head[4], tw: tail[3], th: tail[4], tiltX: 0 },
+    minY: bb.min.y, fz: head[2], rz: tail[2], lyF: head[1], lyR: tail[1], lxF: head[0], lxR: tail[0],
+    sigFx: side(head, head[0] > 0, head[3]), sigRx: side(tail, tail[0] > 0, tail[3]), sigFz: head[2], sigRz: tail[2],
+  };
+}
+
 /**
  * Attach shared smooth headlights, ground light pool, lens-flare coronas, volumetric beam cones,
  * taillights, brake lights, and turn/hazard indicators to a drivable vehicle `object`.
  */
 export function attachVehLights(object, id, spec) {
-  if (spec?.watercraft || id === "bicycle") {
+  if (spec?.watercraft || (spec?.class || id) === "bicycle") { // (the makes of the catalog too)
     return () => {};
   }
   const lt = ensureVehLights();
@@ -434,6 +453,7 @@ export function attachVehLights(object, id, spec) {
   for (const m of [...hls, ...coronas, ...cones, ...tails, ...brks, ...sigL, ...sigR]) m.visible = false;
   object.add(grp);
 
+  const beam = { object, at: [0, lyF, fz + 0.05], half: P.dualHead ? lxF : 0, k: 1 };
   let out = null; // the lamps that broke: {fL, fR, rL, rR} (drive/dents.js)
   const works = (list, k, i) => !out || (list.length < 2 ? !(out[`${k}L`] || out[`${k}R`]) : !out[`${k}${i % 2 ? "R" : "L"}`]);
   let lastH = false, lastB = false, lastSL = false, lastSR = false, lastPlayer = false;
@@ -454,9 +474,11 @@ export function attachVehLights(object, id, spec) {
       lastH = h;
       const lit = (list) => list.forEach((m, i) => { m.visible = h && works(list, "f", i); });
       lit(hls); lit(coronas); lit(cones);
-      pool.visible = hls.some((m) => m.visible);
+      beam.k = hls.filter((m) => m.visible).length / hls.length; if (!h) dark(beam);
       tails.forEach((m, i) => { m.visible = h && !lastB && works(tails, "r", i); });
     }
+    if (h) shine(beam);
+    pool.visible = flat && h && beam.k > 0 && HOUR.value > 0.2;
     if (b !== lastB) {
       lastB = b;
       brks.forEach((m, i) => { m.visible = b && works(tails, "r", i); });

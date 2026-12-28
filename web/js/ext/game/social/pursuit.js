@@ -1,7 +1,6 @@
-// 3-4 Star Vietnamese Police Vehicle Pursuit: pure road-graph routing & unit lifecycle over core/roads + core/graph.
+// The traffic police motorbike called by repeated breaches (reminders.js): pure road-graph routing & unit lifecycle over core/graph.
 // Zero DOM / Three.js dependencies; consumed by social/bubble.js and rendered by live.js / chars.js.
 import { pointAt, laneOff, lanesOf, canGo, forbidden, limitOf, outHeading } from "../../../core/graph.js";
-import { desiredResponderPlan, pursuitVehicleCounts, VEHICLE_PURSUIT_MIN_STARS } from "./wanted.js";
 
 export const INTERCEPT_MIN_M = 8;
 export const INTERCEPT_MAX_M = 12;
@@ -42,8 +41,8 @@ export const PURSUIT_SPECS = Object.freeze({
 });
 
 const MAX_GRAPH_SPEED = 34; // m/s upper bound for admissible A* heuristic
-const RECYCLE_DIST_M = 115;
-const REENGAGE_DIST_M = 30;
+const RECYCLE_DIST_M = 400; // (the player rode away; a lawful way round one-way streets is not that)
+const REENGAGE_DIST_M = 30, LEAVE_M = 55; // (as far as people are kept: bubble.js DEMOTE_R)
 const tmpPt = [0, 0, 0];
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -102,11 +101,11 @@ export function computeBeaconState(nowMs = 0, active = true, unitOffset = 0) {
 /**
  * Compute spatial siren state for audio system (`audible` when `active && closestDist < 85`).
  */
-export function computeSirenState(units, playerPos = { x: 0, y: 0 }, stars = 0) {
+export function computeSirenState(units, playerPos = { x: 0, y: 0 }) {
   const px = playerPos?.x || 0;
   const py = playerPos?.y || 0;
   const list = units instanceof Map ? [...units.values()] : Array.isArray(units) ? units : [];
-  const active = (stars | 0) >= VEHICLE_PURSUIT_MIN_STARS && list.length > 0;
+  const active = list.length > 0;
   if (!active) {
     return {
       active: false,
@@ -319,107 +318,58 @@ function chooseBestEdgeTowardGoal(graph, nodeIdx, inEdgeId, group, goalPos) {
   return best;
 }
 
-function pickSpawnOnGraph(graph, playerPos, existingUnits, spec, seedIdx) {
-  if (!graph?.edges?.length) return null;
-  const goalNear = nearestRoadPoint(graph, playerPos.x, playerPos.y, 180);
-  const goalNode = goalNear
-    ? (Math.hypot(graph.nodes[goalNear.nodeA].x - playerPos.x, graph.nodes[goalNear.nodeA].y - playerPos.y)
-      <= Math.hypot(graph.nodes[goalNear.nodeB].x - playerPos.x, graph.nodes[goalNear.nodeB].y - playerPos.y)
-      ? goalNear.nodeA : goalNear.nodeB)
-    : null;
+/** Where the motorbike has to go for `pos`: the nearest road point, and from node `from` the shortest lawful way there, the
+ *  last street entered from an end it may be entered from. {near, route, m} or null. */
+function wayTo(graph, from, inEdge, group, pos) {
+  const near = nearestRoadPoint(graph, pos.x, pos.y, 180); if (!near) return null;
+  let best = null;
+  for (const dir of [1, -1]) {
+    if (!canGo(near.e, dir)) continue;
+    const at = startNode(near.e, dir), r = findPursuitRoute(graph, from, at, { group, fromEdgeId: inEdge }); if (!r) continue;
+    const m = r.reduce((q, k) => q + k.e.len, 0) + (dir > 0 ? near.s : near.e.len - near.s);
+    if (!best || m < best.m) best = { near, m, route: [...r, { e: near.e, dir, fromNode: at, toNode: endNode(near.e, dir) }] };
+  }
+  return best;
+}
 
+function pickSpawnOnGraph(graph, playerPos, spec) {
+  if (!graph?.edges?.length) return null;
   const candidates = [];
   for (const e of graph.edges) {
     if (!e || e.len < 4) continue;
-    const dirs = e.oneway ? [e.oneway] : [1, -1];
-    const fracs = e.len >= 40 ? [0.5, 0.25, 0.75, 0.14, 0.86] : e.len >= 16 ? [0.5, 0.25, 0.75] : [0.5];
-    for (const dir of dirs) {
+    for (const dir of [1, -1]) {
       if (!canGo(e, dir)) continue;
-      for (const frac of fracs) {
-        const s = e.len * frac;
-        const lane = lanesOf(e, dir) - 1;
-        const off = laneOff(e, dir, lane);
+      for (const frac of e.len >= 40 ? [0.5, 0.25, 0.75, 0.14, 0.86] : e.len >= 16 ? [0.5, 0.25, 0.75] : [0.5]) {
+        const lane = lanesOf(e, dir) - 1, off = laneOff(e, dir, lane), s = e.len * frac;
         pointAt(e, s, dir, off, tmpPt);
-        const x = tmpPt[0], y = tmpPt[1], h = tmpPt[2];
-        const d = Math.hypot(x - playerPos.x, y - playerPos.y);
-        if (d < 20 || d > 190) continue;
-
-        let tooClose = false;
-        for (const u of existingUnits) {
-          if (Math.hypot((u.x || 0) - x, (u.y || 0) - y) < 7.0) {
-            tooClose = true;
-            break;
-          }
-        }
-        if (tooClose) continue;
-
-        // Prefer ring 45..105 m
-        const ringScore = d >= 45 && d <= 105 ? Math.abs(d - 70) : Math.abs(d - 70) + 120;
-        candidates.push({ e, dir, s, lane, off, x, y, h, d, ringScore });
+        const [x, y, h] = tmpPt, d = Math.hypot(x - playerPos.x, y - playerPos.y);
+        if (d >= 20 && d <= 190) candidates.push({ e, dir, s, lane, off, x, y, h, d, score: Math.abs(d - 70) + (d >= 45 && d <= 105 ? 0 : 120) });
       }
     }
   }
-
-  candidates.sort((a, b) => a.ringScore - b.ringScore);
-  if (!candidates.length) return null;
-
-  const pickOffset = seedIdx % Math.min(4, candidates.length);
-  for (let pass = 0; pass < candidates.length; pass++) {
-    const c = candidates[(pass + pickOffset) % candidates.length];
-    if (goalNode == null) return c;
-    const route = findPursuitRoute(graph, endNode(c.e, c.dir), goalNode, { group: spec.group, fromEdgeId: c.e.id });
-    if (route !== null) return { ...c, initialRoute: route };
+  candidates.sort((a, b) => a.score - b.score);
+  // out of the player's sight, but by the streets not far: among one-way streets 70 m off can be a kilometre to drive
+  let best = null; const tried = new Set();
+  for (const c of candidates) {
+    const k = c.e.id * 2 + (c.dir > 0 ? 1 : 0); if (tried.has(k)) continue; tried.add(k);
+    const w = wayTo(graph, endNode(c.e, c.dir), c.e.id, spec.group, playerPos), m = w ? w.m + c.e.len - c.s : Infinity;
+    if (!best || m < best.m) best = { ...c, m, initialRoute: w?.route || [] };
+    if (best.m < 250 || (tried.size >= 24 && best.m < Infinity)) break;
   }
-  return candidates[0];
+  return best;
 }
 
 function planUnitRoute(unit, graph, targetPos) {
-  const goalNear = nearestRoadPoint(graph, targetPos.x, targetPos.y, 160);
-  if (!goalNear) return null;
-
-  if (goalNear.e.id === unit.e.id) {
-    const targetS = unit.dir > 0 ? goalNear.s : unit.e.len - goalNear.s;
-    if (targetS >= unit.s - 3.5) {
-      unit.route = [];
-      unit.routeGoalPos = { x: targetPos.x, y: targetPos.y };
-      return goalNear;
-    }
-    // Player is behind us on a two-way street: flip cleanly if far enough to turn around
-    if (unit.e.oneway === 0 && Math.hypot(targetPos.x - unit.x, targetPos.y - unit.y) > unit.interceptRadius + 4) {
-      unit.dir = -unit.dir;
-      unit.s = clamp(unit.e.len - unit.s, 0.5, unit.e.len - 0.5);
-      unit.v = Math.min(unit.v, 2.5);
-      unit.route = [];
-      unit.routeGoalPos = { x: targetPos.x, y: targetPos.y };
-      return goalNear;
+  const near = nearestRoadPoint(graph, targetPos.x, targetPos.y, 180); if (!near) return;
+  unit.routeGoalPos = { x: targetPos.x, y: targetPos.y }; unit.aim = { x: near.x, y: near.y };
+  if (near.e.id === unit.e.id) {
+    if ((unit.dir > 0 ? near.s : unit.e.len - near.s) >= unit.s - 3.5) { unit.route = []; return; }
+    // the player is behind on a two-way street: it turns round
+    if (!unit.e.oneway && Math.hypot(near.x - unit.x, near.y - unit.y) > unit.interceptRadius + 4) {
+      unit.dir = -unit.dir; unit.s = clamp(unit.e.len - unit.s, 0.5, unit.e.len - 0.5); unit.v = Math.min(unit.v, 2.5); unit.route = []; return;
     }
   }
-
-  const fromNode = endNode(unit.e, unit.dir);
-  const nA = graph.nodes[goalNear.nodeA];
-  const nB = graph.nodes[goalNear.nodeB];
-  const dA = Math.hypot(nA.x - unit.x, nA.y - unit.y);
-  const dB = Math.hypot(nB.x - unit.x, nB.y - unit.y);
-  const primaryGoal = dA <= dB ? goalNear.nodeA : goalNear.nodeB;
-  const secondaryGoal = primaryGoal === goalNear.nodeA ? goalNear.nodeB : goalNear.nodeA;
-
-  let route = findPursuitRoute(graph, fromNode, primaryGoal, { group: unit.group, fromEdgeId: unit.e.id });
-  if (!route) {
-    route = findPursuitRoute(graph, fromNode, secondaryGoal, { group: unit.group, fromEdgeId: unit.e.id });
-  }
-  if (route) {
-    // Append final goal edge if we routed to its entry node
-    const lastNode = route.length ? route[route.length - 1].toNode : fromNode;
-    if ((lastNode === goalNear.e.a || lastNode === goalNear.e.b) && (!route.length || route[route.length - 1].e.id !== goalNear.e.id)) {
-      const fDir = goalNear.e.a === lastNode ? 1 : -1;
-      if (canGo(goalNear.e, fDir)) {
-        route.push({ e: goalNear.e, dir: fDir, fromNode: lastNode, toNode: endNode(goalNear.e, fDir) });
-      }
-    }
-    unit.route = route;
-    unit.routeGoalPos = { x: targetPos.x, y: targetPos.y };
-  }
-  return goalNear;
+  const w = wayTo(graph, endNode(unit.e, unit.dir), unit.e.id, unit.group, targetPos); if (w) unit.route = w.route;
 }
 
 function buildDismountPositions(unit, crewCount, hit) {
@@ -490,15 +440,11 @@ function createUnit(id, role, spawn, now, unitIndex) {
   };
 }
 
-/**
- * Step 3-4 star police vehicle pursuit along the real DRIVEN road graph.
- * Consumes `wanted.js` `desiredResponderPlan(stars)` via `pursuitVehicleCounts(stars)`.
- */
+/** Steps the called motorbike along the DRIVEN road graph to the player; its officer gets off beside them. */
 export function stepPursuit(pursuitState, {
   graph = null,
-  stars = 0,
+  calling = false,
   playerPos = { x: 0, y: 0 },
-  lastSeenPos = null,
   vehicles = [],
   obstacles = [],
   hit = null,
@@ -507,68 +453,38 @@ export function stepPursuit(pursuitState, {
 } = {}) {
   const ps = pursuitState;
   const events = [];
-  const starLevel = Math.min(4, Math.max(0, stars | 0));
-  const counts = pursuitVehicleCounts(starLevel);
-  const targetPos = lastSeenPos || playerPos;
+  const targetPos = playerPos;
   const safeDt = clamp(dt || 0.016, 0.001, 0.1);
 
-  // Clear all pursuit vehicles when stars < 3
-  if (counts.total === 0 || !graph?.edges?.length) {
-    if (ps.units.size > 0) {
-      for (const u of ps.units.values()) {
-        events.push({ type: "pursuit_despawn", unitId: u.id, role: u.role });
-      }
-      ps.units.clear();
+  if (!calling || !graph?.edges?.length) {
+    for (const u of ps.units.values()) { // (done: the motorbike stands where its officer left it until the player is well away; it went before their eyes)
+      u.done = true; u.v = 0;
+      if (u.dismounted && Math.hypot(u.x - playerPos.x, u.y - playerPos.y) < LEAVE_M) continue;
+      ps.units.delete(u.id); events.push({ type: "pursuit_despawn", unitId: u.id, role: u.role });
     }
-    ps.siren = computeSirenState(ps.units, playerPos, starLevel);
+    ps.siren = computeSirenState([], playerPos);
     ps.beacon = computeBeaconState(now, false);
     return events;
   }
 
-  // Reconcile desired unit counts per role (`police_moto`, `police_truck`) using desiredResponderPlan(stars)
-  const plan = desiredResponderPlan(starLevel);
-  const wantByRole = { police_moto: plan.moto, police_truck: plan.patrol_car };
-
-  for (const role of ["police_moto", "police_truck"]) {
-    const activeRoleUnits = [...ps.units.values()].filter((u) => u.role === role);
-    const need = wantByRole[role] || 0;
-
-    // Remove excess if wanted level fell from 4 -> 3
-    while (activeRoleUnits.length > need) {
-      const drop = activeRoleUnits.pop();
-      ps.units.delete(drop.id);
-      events.push({ type: "pursuit_despawn", unitId: drop.id, role: drop.role });
-    }
-
-    // Spawn missing units on reachable DRIVEN road edges
-    for (let k = activeRoleUnits.length; k < need; k++) {
-      const spec = PURSUIT_SPECS[role];
-      const sp = pickSpawnOnGraph(graph, playerPos, [...ps.units.values()], spec, ps.nextSeq);
-      if (!sp) break;
-      const unitIndex = ps.nextSeq++;
-      const id = `pveh_${role}_${unitIndex}`;
-      const unit = createUnit(id, role, sp, now, unitIndex);
+  if (![...ps.units.values()].some((u) => !u.done)) {
+    const role = "police_moto", spec = PURSUIT_SPECS[role], sp = pickSpawnOnGraph(graph, playerPos, spec);
+    if (sp) {
+      const unitIndex = ps.nextSeq++, id = `pveh_${role}_${unitIndex}`, unit = createUnit(id, role, sp, now, unitIndex);
       ps.units.set(id, unit);
-      events.push({
-        type: "pursuit_spawn",
-        unitId: id,
-        role,
-        kind: spec.kind,
-        variant: spec.variant,
-        x: unit.x,
-        y: unit.y,
-        h: unit.h,
-      });
+      events.push({ type: "pursuit_spawn", unitId: id, role, kind: spec.kind, variant: spec.variant, x: unit.x, y: unit.y, h: unit.h });
     }
   }
 
   // Advance every active pursuit unit along the road graph
   for (const unit of ps.units.values()) {
-    const distToPlayer = Math.hypot((playerPos.x || 0) - unit.x, (playerPos.y || 0) - unit.y);
+    if (unit.done) { if (Math.hypot(unit.x - playerPos.x, unit.y - playerPos.y) >= LEAVE_M) ps.units.delete(unit.id); continue; }
+    // (to the player, or to the road beside them where they stand away from it: the officer walks the rest)
+    const off = () => Math.min(Math.hypot((playerPos.x || 0) - unit.x, (playerPos.y || 0) - unit.y), unit.aim ? Math.hypot(unit.aim.x - unit.x, unit.aim.y - unit.y) : Infinity), distToPlayer = off();
 
-    // Recycle units left > 115m behind an escaping player onto a fresh road ahead
+    // Left far behind an escaping player: onto a fresh road near them
     if (distToPlayer > RECYCLE_DIST_M) {
-      const sp = pickSpawnOnGraph(graph, playerPos, [...ps.units.values()].filter((o) => o.id !== unit.id), PURSUIT_SPECS[unit.role], unit.unitIndex);
+      const sp = pickSpawnOnGraph(graph, playerPos, PURSUIT_SPECS[unit.role]);
       if (sp) {
         unit.e = sp.e;
         unit.dir = sp.dir;
@@ -716,7 +632,7 @@ export function stepPursuit(pursuitState, {
     }
 
     // Check intercept completion -> stop at kerb/lane and dismount uniformed officers onto foot pursuit
-    const updatedDist = Math.hypot((playerPos.x || 0) - unit.x, (playerPos.y || 0) - unit.y);
+    const updatedDist = off();
     if (updatedDist <= unit.interceptRadius + 1.5 && (unit.v <= 0.65 || updatedDist <= unit.stopRadius + 0.5)) {
       unit.v = 0;
       unit.state = "intercepted";
@@ -734,9 +650,7 @@ export function stepPursuit(pursuitState, {
         const officers = spawnPositions.map((pos, idx) => ({
           id: `${unit.id}_off_${idx}`,
           unitId: unit.id,
-          char: "police",
-          paints: ["#6b7c4f", "#4f5e3a"],
-          hat: "hat_police",
+          char: "csgt",
           x: pos.x,
           y: pos.y,
           yaw: pos.yaw,
@@ -754,8 +668,9 @@ export function stepPursuit(pursuitState, {
     }
   }
 
-  ps.siren = computeSirenState(ps.units, playerPos, starLevel);
-  ps.beacon = computeBeaconState(now, ps.units.size > 0 && starLevel >= VEHICLE_PURSUIT_MIN_STARS);
+  const out = [...ps.units.values()].filter((u) => !u.done);
+  ps.siren = computeSirenState(out, playerPos);
+  ps.beacon = computeBeaconState(now, out.length > 0);
   return events;
 }
 
@@ -780,7 +695,7 @@ export function getPursuitRenderList(pursuitState, nowMs = 0) {
       lean: u.lean,
       state: u.state,
       dismounted: u.dismounted,
-      beacon: computeBeaconState(nowMs, true, u.unitIndex),
+      beacon: computeBeaconState(nowMs, !u.done, u.unitIndex),
     });
   }
   return out;

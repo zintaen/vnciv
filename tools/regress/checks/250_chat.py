@@ -1,6 +1,7 @@
 """tools/regress checks: the role-play's free-text chat panel (owner 2026-12-06; web/js/ext/game/chat.js, features/chat.js).
 The suite's server has no Worker (no presence rooms): the page is told it is online (__game.online) and the
 server's lines are handed to the mode's hook as net.js would. The server's side is worker/chat.test.mjs."""
+# (chat ships switched off: ?online=1 turns it on, on this machine only; web/js/ext/game/online.js, check 296)
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
 # (the page told it is online and signed in asks /api: answered here as an empty JSON, so no request reaches the static server)
@@ -30,10 +31,10 @@ def steps(open_step):
             ("js", f"{Q}('.gm-chat-form input').value = '/ chào'; {Q}('.gm-chat-form').requestSubmit(); __game.hooks('chatState', {{t: 'chatx', s: 'slow'}}); __game.room = null"),
             ("save", "sent", f"[JSON.stringify(__sent.filter((m) => m.t === 'chat')), !!{Q}('.gm-chat-st').textContent]"),
             # two lines: in the log (escaped), each a bubble over its sender
-            ("js", PEER), ("until", "__game.peers.get('zz')?.g.visible", 10000),
+            ("js", PEER), ("until", "__game.peers.get('zz')?.g.visible", 60000),
             # (the bubbles are counted as the lines come: each lives 6 s of wall time, and CI's software GL can draw a
             # heavy 3D frame in about a second, so a count after the log's wait could find them gone)
-            ("js", LINES + "; window.__bubbles = __game.bubbles.length"), ("until", f"document.querySelectorAll('.gm-chat-log li').length === 2", 10000),
+            ("js", LINES + "; window.__bubbles = __game.bubbles.length"), ("until", f"document.querySelectorAll('.gm-chat-log li').length === 2", 60000),
             ("save", "lines", "[__bubbles, !document.querySelector('.gm-chat-log b')?.children.length]"),
             # Esc closes the panel, not the game
             ("key", "Escape"), ("wait", 300),
@@ -46,5 +47,5 @@ EXPECT = ("S.hud.join() === '1,0' && S.guest.join() === 'true,true,true,0' && S.
           " && S.lines[0] >= 2 && S.lines[1] === true && S.esc.join() === 'true,true' || (console.log(JSON.stringify(S)), false)")
 CHECKS = [
     dict(name="chat: Enter opens the reference's compact panel; a guest sees \"sign in to chat\"; / sends to those nearby; lines and bubbles; Esc closes it; no notice, 13+ box, mute or tag button",
-         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps(("key", "Enter")), expect=EXPECT),
+         url="?online=1#game=hn", init=SAVE, ready="!!window.__app", steps=steps(("key", "Enter")), expect=EXPECT),
 ]

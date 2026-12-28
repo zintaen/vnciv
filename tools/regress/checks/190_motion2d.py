@@ -33,13 +33,20 @@ CHECKS = [
          # (at 10:00: the catalog's animals by the hour; at night only a still heron stands by the lake, the moving ones
          # sleep, and the check failed whenever the run fell at night: am 0)
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.live.crowd && __game.live.crowd.members.size > 4", 180000),
-                ("js", "__game.setHour(10)"), ("until", "__game.world.life().animals.filter((o) => o.pose && o.pose[3] > 0.1).length >= 3", 120000), ("wait", 1500),
+                ("js", "__game.setHour(10)"), ("wait", 1500),
                 ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 300),  # (no drawn frames: the probe steps the scene at 30 fps itself)
                 ("js", "fetch('assets/game/chars/chars.json').then((r) => r.json()).then((m) => { window.__cm = m; const T = [], A = [], G = __game, eye = G.world.camera.position, c0 = (Date.now() / 1000) % 86400;"
                        " for (let k = 0; k <= 120; k++) { const t = k / 30; G.world.tick(c0 + t); G.live.frame(1 / 30, c0 + t, eye);"
-                       " for (const h of G.live.crowd.members) T.push([h, t, h.x, h.z, h.ry, h.speed, h.ts, h.name, h.char, h.yaw]);"
-                       " for (const o of G.world.life().animals) if (o.pose) A.push([o, t, ...o.pose]); } window.__mt = { T, A }; })"),
-                ("until", "window.__mt", 20000),
+                       " for (const h of G.live.crowd.members) T.push([h, t, h.x, h.z, h.ry, h.speed, h.ts, h.name, h.char, h.yaw]); } window.__mt = { T, A }; })"),
+                ("until", "window.__mt", 60000),
+                # the animals where they are: at the start there may be one cat (the plan follows the houses and the water), so the
+                # life is planned round one place of the square after another till six that walk are there with their models
+                ("js", "(() => { const W = __game.world, H = __game.C.half_m - 150, P = [], c0 = performance.now() / 1000; for (let x = -H; x <= H; x += 260) for (let y = -H; y <= H; y += 260) P.push([x, y]); P.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));"
+                       " let i = 0, next = 0; window.__herd = () => { const now = performance.now(); if (now > next) { next = now + 4000; window.__hp = P[i++ % P.length]; } W.view(...__hp, 2); W.tick(c0 + now / 1000);"
+                       " return W.life().animals.filter((o) => o.pose && o.slot !== 'egret' && !/_lying$/.test(o.kind)).length >= 6; }; })()"),
+                ("until", "__herd()", 240000),
+                # (four seconds unmeasured first: the clock jumps to 10:00 here, and ducks set beside their round by it swim over to it sideways)
+                ("js", "(() => { const W = __game.world, c0 = 36000; W.tick(c0); for (let k = -120; k <= 240; k++) { const t = k / 30; W.tick(c0 + t); if (k > 0) for (const o of W.life().animals) if (o.pose) __mt.A.push([o, t, ...o.pose]); } })()"),
                 ("save", "r", "(() => { const D = 180 / Math.PI, ad = (a, b) => Math.abs(((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI) * D, by = new Map();"
                               " for (const r of __mt.T) (by.get(r[0]) || by.set(r[0], []).get(r[0])).push(r);"
                               " let mov = 0, bad = 0, tbad = 0, back = 0, worst = 0, sl = [];"
@@ -48,10 +55,10 @@ CHECKS = [
                               "  const hv = Math.atan2(dx, dz), d = ad(b[4], hv); worst = Math.max(worst, d); if (d > 30) bad++; if (ad(b[9], hv) > 20) tbad++; if (d > 90) back++;"
                               "  const c = __cm.clips[b[7]]; if (c && c.speed && ad(b[4], b[9]) < 30) sl.push((b[6] * c.speed * __cm.characters[b[8]].scale) / v); }"
                               " sl.sort((p, q) => p - q); const q = (f) => +(sl[Math.floor(f * (sl.length - 1))] || 0).toFixed(2);"
-                              " let am = 0, abad = 0; const ab = new Map(); for (const r of __mt.A) (ab.get(r[0]) || ab.set(r[0], []).get(r[0])).push(r);"
+                              " let am = 0, abad = 0; const who = new Map(), at = (r) => [r[1], ...r.slice(2, 5)].map((v) => +v.toFixed(2)), ab = new Map(); for (const r of __mt.A) (ab.get(r[0]) || ab.set(r[0], []).get(r[0])).push(r);"
                               " for (const rs of ab.values()) for (let i = 0, j = 0; i < rs.length; i++) { while (j < rs.length && rs[j][1] - rs[i][1] < 0.5) j++; if (j >= rs.length) break;"
-                              "  const a = rs[i], b = rs[j], dx = b[2] - a[2], dy = b[3] - a[3]; if (Math.hypot(dx, dy) / (b[1] - a[1]) < 0.1) continue; am++; if (ad(b[4], Math.atan2(dy, dx)) > 35) abad++; }"
-                              " return { members: by.size, mov, bad, back, worst: Math.round(worst), tbad, slide: [q(0.1), q(0.5), q(0.9)], animals: ab.size, am, abad }; })()"),
+                              "  const a = rs[i], b = rs[j], dx = b[2] - a[2], dy = b[3] - a[3]; if (Math.hypot(dx, dy) / (b[1] - a[1]) < 0.1) continue; am++; if (ad(b[4], Math.atan2(dy, dx)) > 35) { abad++; const w = who.get(a[0]) || { kind: a[0].kind, n: 0, from: at(a) }; w.n++; w.to = at(b); who.set(a[0], w); } }"  # (who: which animal, how many frames, from and to [s, x, y, heading])
+                              " return { members: by.size, mov, bad, back, worst: Math.round(worst), tbad, slide: [q(0.1), q(0.5), q(0.9)], animals: ab.size, am, abad, who: [...who.values()] }; })()"),
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.r.mov > 200 && S.r.tbad <= S.r.mov * 0.04 && S.r.bad <= S.r.mov * 0.04 && S.r.back <= S.r.mov * 0.01 && S.r.slide[0] > 0.9 && S.r.slide[2] < 1.1 && S.r.am > 50 && S.r.abad <= S.r.am * 0.02"
                 " && (console.log('motion3d', JSON.stringify(S.r)), true) || (console.log(JSON.stringify(S.r)), false)"),

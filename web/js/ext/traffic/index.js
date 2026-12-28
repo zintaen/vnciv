@@ -10,8 +10,8 @@
 // planes their navigation lights.
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
-import { atLen as atLenP, P, polyline, ramp } from "../street/geom.js";
-import { SPEED_TRAIN, railNet, railLine, seaLane, seaShips, shipAt } from "./routes.js";
+import { atLen as atLenP, P, loadRoads, ramp } from "../street/geom.js";
+import { SPEED_TRAIN, seaLane, seaShips, shipAt } from "./routes.js";
 import { glowSprite } from "../flows/pulse.js";
 import { waterDrawnAt } from "../../render/art/water.js";
 import { roadGround } from "../../render/art/improvements.js";
@@ -93,7 +93,7 @@ function bez(r, u) {
 export function install(app) {
   const M = app.motion;
   if (!M?.register) return;
-  let on = true; // on by default everywhere (Anh, 2026-11-28: no battery saving); a switch in the Map panel
+  let on = true; // on by default everywhere (owner, 2026-11-28: no battery saving); a switch in the Map panel
   let model = null, loading = false;
 
   // Live positions of the sprites drawn last frame, for hover: x, y, radius (world), kind index into `who`.
@@ -123,10 +123,9 @@ export function install(app) {
           label: s.seaport && s.seaport !== s.name ? `${s.seaport} · ${s.name}` : s.name }));
       }
     }
-    const net = railNet(grid, infra, 0);
     for (const r of d.rail || []) {
-      // on the drawn rail (its hex cells through the layer's curves); the hex centres smoothed if the network is missing
-      const pl = polyline(net.size && r.cells?.length > 1 ? railLine(grid, r.cells, net) : r.pts.flat());
+      const pl = infra?.lines?.trains[r.id]; // (the mapped rails, as the rail layer draws them)
+      if (!pl) continue;
       const n = r.kind === "main" ? 6 : 2, T = pl.len / SPEED_TRAIN;
       for (let j = 0; j < n; j++) {
         sprites.push({ kind: "train", r, pl, T, phase: (j / n) * 2, main: r.kind === "main",
@@ -145,7 +144,7 @@ export function install(app) {
   function ensure() {
     if (model || loading) return;
     loading = true;
-    Promise.all([app.loadData("motion_routes"), app.loadData("infrastructure").catch(() => null)]).then(([d, infra]) => {
+    Promise.all([app.loadData("motion_routes"), loadRoads(app).catch(() => null)]).then(([d, infra]) => {
       if (d?.air) { model = build(d, infra); app.requestDraw(); }
     }).catch((e) => console.error("traffic: motion_routes", e));
   }

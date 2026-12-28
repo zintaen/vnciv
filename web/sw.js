@@ -9,6 +9,7 @@
 //   * the live files (Supabase bucket vnciv-weather: now.json, quakes.json, fires.json, ...): network first, the last
 //     good copy (cache "vnciv-live", kept across builds) when offline; the page judges its age (core/clock feedState);
 //   * a page load: the shell's index.html, so the page and its cached scripts always come from the same build;
+//   * /travel (the role-play's own page): the network's; offline.html when there is none;
 //   * the Worker's API (api/...), range requests (the game's PMTiles, audio/video) and every other origin (tiles, Wikimedia, Supabase API, ...)
 //     and non-GET requests: not touched, never cached.
 // A new build installs beside the old one and waits; the page shows "Bản mới — tải lại" and posts "skip" on a click.
@@ -49,6 +50,7 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("message", (e) => {
   if (e.data === "skip") self.skipWaiting();
+  else if (e.data === "build") e.ports?.[0]?.postMessage(BUILD); // (app/fresh.js: is this worker of the page's own build?)
   // {cache: [url, ...]}: what the first visit loaded before this worker controlled it (app/pwa.js), so the next visit
   // also opens offline (else the core data, the extensions and, in the build, the dictionary were missing)
   else if (Array.isArray(e.data?.cache)) e.waitUntil(caches.open(CACHE).then((c) => Promise.all(e.data.cache.map(async (u) => {
@@ -75,6 +77,8 @@ self.addEventListener("fetch", (e) => {
   // the Worker's API (/api/auth/me, presence counts, progress): live answers, never from a cache
   if (url.origin !== location.origin || url.pathname.endsWith("/sw.js") || url.pathname.startsWith(API)) return;
   if (req.mode === "navigate") {
+    // /travel: always the network's (app/fresh.js keeps its build and this one's apart); offline: the page that says so, not the browser's
+    if (/\/travel(\.html|\/)?$/.test(url.pathname)) { e.respondWith(fetch(req).catch(async () => (await (await caches.open(CACHE)).match(OFFLINE)) || Response.error())); return; }
     if (url.pathname !== new URL(SHELL).pathname && !url.pathname.endsWith("/index.html")) return;
     e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(SHELL)) || fetch(req).catch(async () => (await c.match(OFFLINE)) || Response.error())));
     return;

@@ -5,6 +5,7 @@ from regress.common import *  # noqa: F401,F403
 
 ID = "animal.land.buffalo"
 CHAR_ID = "person.everyday.base"
+VEH_ID = "car_toyota_vios"
 CHECKS = [
     dict(name="asset manager: lists the catalog, opens a 3D viewer without console errors, saves an edit (sandbox round trip)",
          url="dev/assets.html?sandbox=1", ready="window.__ready === true",
@@ -25,4 +26,44 @@ CHECKS = [
                 ("js", f"location.hash = '{CHAR_ID}'"),
                 ("until", f"__assets.opened === '{CHAR_ID}' && !!document.querySelector('#anim-clip')", 60000)],
          expect="__assets.overview.packs.length > 50 && document.querySelector('#anim-clip').options.length >= 10 && document.documentElement.dataset.theme === 'dark'"),
+    dict(name="asset manager: a vehicle's plate moved by hand and a mark by eye are saved, listed in the history and taken back (sandbox)",
+         url=f"dev/assets.html?sandbox=1#veh={VEH_ID}", ready="window.__ready === true",
+         steps=[("until", "!!document.querySelector('#veh-edit [data-save]') && !!document.querySelector('#veh-review [data-mark=fix]')", 60000),
+                ("js", "window.__set = (v) => { const i = document.querySelector('#ed-plate_R-y'); window.__was = window.__was || i.value; i.value = v; i.oninput(); };"
+                       " __set('5'); window.__refused = document.querySelector('#veh-edit [data-save]').disabled;"
+                       " __set((Number(__was) + 0.02).toFixed(3)); document.querySelector('#veh-edit [data-save]').click()"),
+                ("until", "!!__assets.edited && !!document.querySelector('#veh-edit [data-undo=\"0\"]:not(:disabled)')", 60000),
+                ("js", "window.__moved = document.querySelector('#ed-plate_R-y').value; __assets.edited = null; document.querySelector('#veh-edit [data-undo=\"0\"]').click()"),
+                ("until", "!!__assets.edited && document.querySelector('#ed-plate_R-y')?.value === __was", 60000),
+                ("js", "document.querySelector('#veh-review [data-mark=fix]').click()"),
+                ("until", "document.querySelector('#veh-review [data-mark=fix]').getAttribute('aria-pressed') === 'true'")],
+         expect="__refused === true && Math.abs(__moved - __was - 0.02) < 0.002 && __assets.edited.sandbox === true"
+                " || (console.log(JSON.stringify([__refused, __moved, __was])), false)"),
+    dict(name="asset manager, plain view: pictures first, no technical word, search without diacritics, three pages by the address",
+         url="dev/assets.html?sandbox=1", ready="window.__ready === true",
+         steps=[("until", "document.querySelectorAll('.pl-home canvas[data-pic]').length > 3"),
+                ("js", "window.__bad = []; window.__words = (at) => { const t = document.querySelector('#plain').innerText + document.querySelector('.pl-top').innerText; const m = t.match(/\\b(PBR|LOD\\d*|rig|CDN|regen|pipeline|GLB|sprite|tris|manifest|JSON|sandbox|id)\\b/gi); if (m) __bad.push([at, ...m]); if (document.documentElement.scrollWidth > innerWidth) __bad.push([at, 'wide']); }; __words('home'); location.hash = 'kho'"),
+                ("until", "!!document.querySelector('#pl-q')"),
+                ("js", "__words('kho'); const q = document.querySelector('#pl-q'); q.value = 'cay dau rai'; q.oninput({ target: q })"),
+                ("until", "document.querySelectorAll('.pl-all .pl-card').length >= 1"),
+                ("js", f"window.__found = [...document.querySelectorAll('.pl-all b')].map((b) => b.textContent.toLowerCase()); location.hash = 'veh={VEH_ID}'"),
+                ("until", "!!document.querySelector('[data-try]')", 60000),
+                ("js", "__words('model'); location.hash = 'pho'"),
+                ("until", "!!document.querySelector('#plain #view-streets:not([hidden]) canvas')", 30000),
+                ("js", "document.querySelector('.pl-top [data-tech-switch]').click(); window.__tech = !!document.querySelector('#studio-main #view-streets:not([hidden])')?.offsetParent && !document.querySelector('.pl-top').offsetParent;"
+                       " document.querySelector('.studio-topbar [data-tech-switch]').click()")],
+         expect="__bad.length === 0 && __found.includes('cây dầu rái') && __tech && !!document.querySelector('.pl-top').offsetParent && !document.querySelector('.studio-topbar').offsetParent"
+                " || (console.log(JSON.stringify([__bad, __found, __tech])), false)"),
+    dict(name="asset manager, plain view: a spot is pointed at and saved on the model at rest; a builder's hands never make a yes (sandbox)",
+         url=f"dev/assets.html?sandbox=1#veh={VEH_ID}", ready="window.__ready === true",
+         steps=[("until", "!!document.querySelector('[data-try]')", 60000),
+                ("js", "document.querySelector('[data-do=fix]').click()"),
+                ("wait", 900, "one frame at rest: the parts that were open are shut"),
+                ("js", "document.querySelector('#view3d').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); const t = document.querySelector('[data-note]'); t.value = 'cửa lệch'; t.oninput(); document.querySelector('[data-do=save]').click()"),
+                ("until", f"!location.hash.includes('{VEH_ID}')", 30000),
+                ("js", f"const g = () => fetch('/dev-api/doc?name=review&sandbox=1').then((r) => r.json()).then((d) => d.marks['veh={VEH_ID}']);"
+                       f" g().then(async (m) => {{ window.__fix = m; await fetch('/dev-api/review?sandbox=1&as=builder', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }}, body: JSON.stringify({{ marks: {{ 'veh={VEH_ID}': {{ mark: 'ok' }} }} }}) }}); window.__built = await g(); }})"),
+                ("until", "!!window.__built", 30000)],
+         expect="__fix.mark === 'fix' && __fix.notes[0].text === 'cửa lệch' && __fix.notes[0].at.every((v) => Math.abs(v) < 3) && __built.mark === 'recheck' && __built.by === 'builder'"
+                " || (console.log(JSON.stringify([__fix, __built])), false)"),
 ]

@@ -78,6 +78,14 @@ class NoNullCityTile(unittest.TestCase):
             self.assertEqual(len(null), 0, f"{e['archive']['file']}: {len(null)} null tiles under city hexes, e.g. {null[:5]}")
 
 
+class Replaced(unittest.TestCase):
+    def test_removed_outlines(self):
+        from pipeline.build.game_streets import replaced
+        sq = lambda x, y, w: [(x, y), (x + w, y), (x + w, y + w), (x, y + w)]  # noqa: E731
+        got = replaced([(sq(0, 0, 40), {"@": 7, "@d": "2026-05"})], [("ms", sq(5, 5, 8)), ("google", sq(1, 0, 40)), ("ms", sq(90, 0, 8))])
+        self.assertEqual(got, [("ms", 9, 9, 64, 7, "2026-05", 1600)])  # (not the same house drawn twice, not a neighbour)
+
+
 @unittest.skipUnless(MAN.exists() and (ROOT / "web" / json.loads(MAN.read_text())["archive"]["dev_url"]).exists() if MAN.exists() else False,
                      "local street archive missing")
 class Archive(unittest.TestCase):
@@ -100,17 +108,27 @@ class Archive(unittest.TestCase):
                 self.assertTrue(nb <= len(t["buildings"]) and nm <= len(t["buildings_ms"]))
                 for row in t["roads"]:
                     self.assertIn(row[0], range(7))
-                    self.assertTrue(len(row) % 2 == 1 and len(row) >= 5 and all(isinstance(v, int) for v in row))
+                    self.assertTrue(len(row) % 2 == 1 and len(row) >= 5 and all(round(v, 1) == v for v in row))
                 inf = range(10, 10 + len(t.get("infer", [])))  # (osmfull: an inferred height, rule infer[src - 10])
                 for row in t["buildings"]:
-                    self.assertTrue(row[1] in (0, 1, 2, 3) or row[1] in inf); self.assertTrue(len(row) >= 8 and len(row) % 2 == 0)
+                    self.assertTrue(row[1] in (0, 1, 2, 3, 5) or row[1] in inf); self.assertTrue(len(row) >= 8 and len(row) % 2 == 0)
                 for row in t["buildings_ms"]:
-                    self.assertTrue(row[1] in (0, 3, 4) or row[1] in inf)
+                    self.assertTrue(row[1] in (0, 3, 4, 5) or row[1] in inf)
                 for a, x, y, *_ in t.get("things", {}).get("pts", []):  # (osmfull: things inside the tile, catalog ids)
                     self.assertTrue(-1 <= a < len(t["things"]["arch"]) and max(abs(x), abs(y)) <= gs.H + 0.1)
-                for row in t["buildings"][:nb] + t["buildings_ms"][:nm]:  # own: the vertex mean inside the tile
+                # own: the builder files a house by the mean of its source corners, which the tile does not keep (of 2.46 million
+                # rows, 108 have a simplified outline whose mean lies over 1 m past the edge, up to 42 m): every outline reaches
+                # its square, and none is in the next square too
+                own = lambda T: {tuple((round(a + T["x"] * 2 * gs.H, 1), round(b - T["y"] * 2 * gs.H, 1)) for a, b in zip(r[2::2], r[3::2]))  # noqa: E731
+                                       for r in T["buildings"][:T["ctx"][0]] + T["buildings_ms"][:T["ctx"][1]]}
+                mine = own(t)
+                for row in t["buildings"][:nb] + t["buildings_ms"][:nm]:
                     xs, ys = row[2::2], row[3::2]
-                    self.assertLessEqual(max(abs(sum(xs) / len(xs)), abs(sum(ys) / len(ys))), gs.H + 1)
+                    self.assertTrue(min(xs) <= gs.H + 1 and max(xs) >= -gs.H - 1 and min(ys) <= gs.H + 1 and max(ys) >= -gs.H - 1, row)
+                for u, v in ((t["x"] + 1, t["y"]), (t["x"], t["y"] + 1), (t["x"] + 1, t["y"] + 1), (t["x"] - 1, t["y"] + 1)):
+                    b = r.get(gs.Z, u, v)
+                    if b:
+                        self.assertEqual(mine & own(json.loads(gzip.decompress(b))), set(), (t["x"], t["y"], u, v))
                 if "core" in t:
                     self.assertEqual(set(t["core"]), {"strings", "nodes", "ways", "edges", "ctrl", "restrictions", "signs", "plates"})
             self.assertGreater(n, 3)

@@ -1,12 +1,15 @@
 // Lazy per-vehicle standalone catalog streamer (`assets/game/vehicles/manifest.json` v2 + `veh-<id>.glb.gz`).
 // Keeps startup / first-frame payloads at 0 bytes: never called from `chars.js:loadChars()`, only invoked lazily
 // after the first frame in gameplay. Enforces a strict ref-counted LRU cache (`<= 12` parsed templates in memory).
+import { refetch } from "../../app/refetch.js";
 import { BufferAttribute, MeshStandardMaterial, Vector3 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
 import { free } from "../../core/util.js";
-import { disposeTexCpu, releaseTexCpu } from "./world/ktx2.js";
+import { disposeTexCpu, onKtxRendererChange, releaseTexCpu, uploadInBands } from "./world/ktx2.js";
+import { shown } from "./shown.js";
 import { wear } from "./look/shade.js";
+import { loadPaint } from "./veh_paint.js";
 
 export const MAX_CATALOG_LRU = 12;
 export const DEFAULT_MAX_INFLIGHT = 2;
@@ -17,7 +20,7 @@ const SEAT_CLIP_MAP = { pedal: "ride" };
 const TEX_SLOTS = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap"];
 
 let env = null;
-const E = () => (env ??= { fetch: (...a) => globalThis.fetch(...a), base: globalThis.document?.baseURI || "http://localhost/" });
+const E = () => (env ??= { fetch: (...a) => refetch(...a), base: globalThis.document?.baseURI || "http://localhost/" });
 const assetUrl = (p) => new URL(`assets/game/vehicles/${p}`, E().base).href;
 
 let bridge = null;
@@ -53,7 +56,7 @@ async function ensureBridge() {
 
 function disposeEntryResources(entry) {
   if (!entry) return;
-  for (const mat of entry.materials) {
+  for (const mat of [...entry.materials, ...(entry.paint?.made.values() || [])]) {
     try { mat.dispose?.(); } catch {}
   }
   for (const tex of entry.textures) {
@@ -77,10 +80,15 @@ function disposeEntryResources(entry) {
 
 /** Reset manifest, queued streams, and dispose every cached catalog template (preserving test/host isolation). */
 export function configureCatalog(o = {}) {
-  env = { fetch: (...a) => globalThis.fetch(...a), base: globalThis.document?.baseURI || "http://localhost/", ...o };
-  gen++;
+  env = { fetch: (...a) => refetch(...a), base: globalThis.document?.baseURI || "http://localhost/", ...o };
   manP = null;
   manifestData = null;
+  forget();
+  statsCounter.hits = statsCounter.misses = statsCounter.evictions = statsCounter.failures = 0;
+}
+/** Every template and every download under way let go: their pictures live in one renderer only (their CPU copies are freed). */
+function forget() {
+  gen++;
   inFlight.clear();
   while (waitQueue.length) {
     const item = waitQueue.shift();
@@ -89,8 +97,8 @@ export function configureCatalog(o = {}) {
   activeDownloads = 0;
   for (const entry of lru.values()) disposeEntryResources(entry);
   lru.clear();
-  statsCounter.hits = statsCounter.misses = statsCounter.evictions = statsCounter.failures = 0;
 }
+onKtxRendererChange(forget);
 
 function touchLru(entry) {
   lru.delete(entry.id);
@@ -209,7 +217,7 @@ function normalizeSpec(id, raw, root = null) {
 export function loadCatalogManifest() {
   if (manifestData) return Promise.resolve(manifestData);
   const myGen = gen;
-  return (manP ??= Promise.resolve().then(() => E().fetch(assetUrl("manifest.json")))
+  return (manP ??= shown.then(() => E().fetch(assetUrl("manifest.json")))
     .then((r) => (r && r.ok ? r.json() : null))
     .catch(() => null)
     .then((m) => {
@@ -297,10 +305,7 @@ function collectMaterialTextures(mat, texSet) {
   }
   for (const slot of TEX_SLOTS) {
     const tex = mat[slot];
-    if (tex?.isTexture) {
-      texSet.add(tex);
-      if (globalThis.document) releaseTexCpu(tex, true);
-    }
+    if (tex?.isTexture) texSet.add(tex);
   }
 }
 
@@ -349,6 +354,8 @@ function prepareCatalogTree(id, rawSpec, gltf, br, parsedQuality = "real") {
 
   const spec = normalizeSpec(id, rawSpec, root);
   root.userData.spec = spec;
+  // (the seats where the shipped body has its saddle, tools/blender/vehicles/fit.py; the files keep the older body's)
+  if (rawSpec.fit) for (const k in spec.seats) if (spec.anchors[k]) root.getObjectByName(`${id}_${k}`)?.position.fromArray(spec.anchors[k]);
   root.userData.anchors = spec.anchors;
   return { id, root, spec, geometries, materials, textures, refCount: 0, lastUsed: ++clock, parsedQuality, staleClean: false };
 }
@@ -361,7 +368,7 @@ function drainQueue() {
     runCatalogDownload(job.id, job.entry, job.myGen)
       .then(job.resolve, () => job.resolve(null))
       .finally(() => {
-        activeDownloads--;
+        if (job.myGen === gen) activeDownloads--; // (forget() has counted the others out)
         drainQueue();
       });
   }
@@ -391,7 +398,13 @@ async function runCatalogDownload(id, rawSpec, myGen) {
 
     const gltf = await parseCatalogGlbRaw(raw, br, skipTex);
     raw = null;
+    // its pictures to the GPU one a turn (prepareCatalogTree uploads what is left at once: 90–150 ms for a car's set)
+    const pics = new Set();
+    if (!skipTex) gltf.scene.traverse((n) => { if (n.isMesh && !/_glass$/i.test(n.name) && n.userData?.part !== "glass" && br?.hasEmbeddedPbr?.(n.material)) for (const m of [n.material].flat()) for (const k of TEX_SLOTS) if (m[k]?.isTexture) pics.add(m[k]); });
+    for (const t of pics) { t.userData.shared = true; /* (the catalogue's, not a town's: world.js dispose took it off the GPU, and its picture is let go once it is there) */ await uploadInBands(releaseTexCpu(t)); await new Promise((r) => setTimeout(r, 30)); }
     const entry = prepareCatalogTree(id, rawSpec, gltf, br, quality);
+    entry.paint = skipTex ? null : await loadPaint(id, (f) => assetUrl(`paint/${f}`));
+    if (entry.paint?.mask) { entry.textures.add(entry.paint.mask); await uploadInBands(releaseTexCpu(entry.paint.mask)); }
     if (myGen !== gen || !ensureHeadroom(1, id)) {
       disposeEntryResources(entry);
       return null;
@@ -454,6 +467,7 @@ export function acquireCatalogVehicle(id) {
   return {
     object: entry.root,
     spec: entry.spec,
+    paint: entry.paint,
     release() {
       if (released) return;
       released = true;

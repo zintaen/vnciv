@@ -1,5 +1,5 @@
 // Spatial ambient & contextual audio (owner 2026-12-10: ../sound.js, fetched lazily on open / audio toggle).
-// Hooks registered: open, entered, frame, near, exit, exited (NOTE: uses frame, NOT move, so bicycles and fun mode
+// Hooks registered: open, entered, frame, near, exit, exited (NOTE: uses frame, NOT move, so bicycles and the jump
 // are always covered). Keybind "n" toggles sound (non-colliding with map "m" and 256_fun_keys); UI sits in ⚙️ Settings Audio tab.
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
@@ -154,40 +154,6 @@ export function readTelemetry(S) {
     }
   }
 
-  // Pursuit siren check (stars >= 3 && closest patrol/pursuit vehicle < 85 m)
-  const stars = ld?.world?.wanted?.stars ?? S.stars ?? 0;
-  let closestVehDist = Infinity;
-  if (stars >= 3) {
-    const scanPursuit = (col) => {
-      if (!col) return;
-      if (Array.isArray(col)) {
-        for (let i = 0; i < col.length; i++) {
-          const u = col[i];
-          if (!u) continue;
-          const d = Math.hypot((u.x ?? 0) - px, (u.y ?? 0) - py);
-          if (d < closestVehDist) closestVehDist = d;
-        }
-      } else if (typeof col.values === "function") {
-        for (const u of col.values()) {
-          if (!u) continue;
-          const d = Math.hypot((u.x ?? 0) - px, (u.y ?? 0) - py);
-          if (d < closestVehDist) closestVehDist = d;
-        }
-      }
-    };
-    scanPursuit(ld?.pursuit?.units);
-    scanPursuit(ld?.pursuitVehs);
-    if (closestVehDist >= 85 && ld?.world?.vehicles?.size) {
-      for (const v of ld.world.vehicles.values()) {
-        if (v && (v.isPolice || v.police || v.pursuit || /^pol/i.test(v.id))) {
-          const d = Math.hypot((v.x ?? 0) - px, (v.y ?? 0) - py);
-          if (d < closestVehDist) closestVehDist = d;
-        }
-      }
-    }
-    if (closestVehDist >= 85 && vn > 0) closestVehDist = nearVehScratch[0].dist;
-  }
-
   const waterH = w.water?.(px, py);
   stateScratch.C = S.C;
   stateScratch.x = px;
@@ -207,7 +173,6 @@ export function readTelemetry(S) {
   stateScratch.waterDist = waterH != null ? 0 : Infinity;
   stateScratch.jam = stoppedNear >= 4;
   stateScratch.nearPho = distToPho < 18;
-  stateScratch.pursuitSiren = stars >= 3 && closestVehDist < 85;
   stateScratch.emsSiren = !!S.livingData?.world?.ems?.siren?.audible;
   return stateScratch;
 }

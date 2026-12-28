@@ -7,6 +7,7 @@
 // core/graph.js and core/traffic.js stay out of the 2.5D atlas, which draws this world with no traffic sim.
 import { CircleGeometry, MeshBasicMaterial } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
+import { POST_R, rootedKey } from "../world/place.js";
 import { getAsset, kitInfo, loadPack, packOf } from "../assets.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, seeThrough } from "../world/materials.js";
 
@@ -29,10 +30,12 @@ register("scene", { id: "signals", order: 975, build(w) {
   w.setLightGraph = (g, heads) => { // (the scene's own: its nodes inside the square, off its drawn carriageways)
     const h = C.half_m;
     H = heads;
-    own = H.signalHeads(g, { keep: (n) => Math.abs(g.nodes[n].x) <= h && Math.abs(g.nodes[n].y) <= h, clear: w.sp ? (x, y) => w.sp.clear(x, y) : null });
+    own = H.signalHeads(g, { keep: (n) => Math.abs(g.nodes[n].x) <= h && Math.abs(g.nodes[n].y) <= h, clear: w.sp ? w.sp.posts || w.sp.clear : null });
     listAt = -1e9;
     polesDirty = true;
+    w.settleLights();
   };
+  w.settleLights = () => { if (!own.length || !w.sp?.occ) return; H.settleHeads(own, w.sp.posts || w.sp.clear, (x, y) => !!w.sp.occ.hit(x, y, POST_R, (k) => rootedKey(k) || k === "signs" || k === "statue", 0.05, true)); w.sp.occ.set("heads", own.map((q) => [q.x, q.y, POST_R])); /* (they hold their ground as a street tile's do: one walked, drove and flew through them) */ listAt = -1e9; near = []; polesDirty = true; }; // (again when the signs are in: systems/signs.js)
   w.lights = () => near; // (the heads drawn now: the regress checks read their phases)
   function list(t) {
     listAt = t;

@@ -4,16 +4,19 @@
 // animals). The kit houses and blocks are the houses system's (systems/houses.js kitHouse, kitBlock).
 import { BatchedMesh, BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, MeshStandardMaterial, Sphere, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
+import { kitPosts } from "../measured/rooted.js";
 import { lodBands, lodFade } from "../look/lod.js";
 import { track, wear } from "../look/shade.js";
-import { KIT_NIGHT, batchTexture, getAsset, lodEntry, lodFull, needLevel } from "../assets.js";
+import { KIT_NIGHT, batchTexture, getAsset, lodEntry, lodFull, needLevel, packed, seedAt, varied } from "../assets.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, instanced, FACADE_KIT, KITU, holed, seeThrough, tallProp } from "../world/materials.js";
-import { kitHouse, kitBlock, blockCost, hk, FRONT_P } from "./houses.js";
+import { kitHouse, kitBlock, blockCost, hk, kitDy, FRONT_P } from "./houses.js";
 import { frontProps, frontKey, frontOrder, FRONT_BODY } from "../world/place.js";
 import { POST, THINGS } from "../world/knock.js";
+import { ball, byView } from "../world/viewcull.js";
+import { byMember } from "../world/cascades.js";
 import { free } from "../../../core/util.js";
 
-const batchGeos = new WeakMap();
+const batchGeos = new WeakMap(), tmpB = new Sphere();
 let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Int8Array(0), lampSlab = new Float32Array(0);
 function defaultRm(n) {
   const need = n * 2;
@@ -150,7 +153,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     if (down.size && down.has(spot(name, x, z))) return;
     let o = kits.get(name);
     if (!o) { if (!getAsset(name)) return; kits.set(name, (o = { name, buf: [] })); }
-    o.see ??= !FACADE_KIT.test(name) && tallProp(getAsset(name).geometry); // (fades between the camera and the player: world/materials.js)
+    o.see ??= FACADE_KIT.test(name) || !tallProp(getAsset(name).geometry) ? false : /^sign(_|\|)/.test(name) ? 2 : 1; // (fades between the camera and the player: world/materials.js)
     o.buf.push(x, y, z, yaw, sx, sy, sz, a || null, b || null);
   };
   const WHITE = [1, 1, 1], NOFADE = [0, 0, 0, 0];
@@ -161,10 +164,11 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   const KB_STEP = 6, ORBIT_PAD = 16, kbAt = [Infinity, Infinity, 0];
   // the view's wedge on the ground (the camera's heading ± half the horizontal field + 45°): instances inside 70 m
   // are always kept across full 360° camera orbits; a turn of more than 4° rebuckets outer geometry
-  const wedge = { fx: 0, fz: -1, cos: -1 }, fwd = new Vector3();
+  const wedge = w.wedge = { fx: 0, fz: -1, cos: -1, half: Math.PI }, fwd = new Vector3();
   function wedgeNow() {
     camera.getWorldDirection(fwd); const L = Math.hypot(fwd.x, fwd.z) || 1;
     wedge.fx = fwd.x / L; wedge.fz = fwd.z / L;
+    wedge.half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect); // (of the view itself)
     const padDeg = w.lodTier === "clean" ? 28 : 45;
     const hh = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + (padDeg * Math.PI) / 180;
     wedge.cos = hh >= Math.PI ? -1 : Math.cos(hh);
@@ -184,6 +188,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
         tmpM.compose(tmpP.set(f[q], f[q + 1], f[q + 2]), tmpQ.setFromAxisAngle(UP, f[q + 3]), tmpS.set(f[q + 4], f[q + 5], f[q + 6]));
         tmpM.toArray(o.mx, i * 16); o.pa.set(f[q + 7] || WHITE, i * 3); o.pb.set(f[q + 8] || WHITE, i * 3);
       }
+      o.vary = varied(o.name, 0) && Float32Array.from({ length: n }, (_, i) => packed(varied(o.name, seedAt(f[i * 9], f[i * 9 + 2])))); // (copies set to differ)
       o.n = n; o.buf.length = 0;
     }
     kbAt[0] = Infinity; kbucket();
@@ -205,14 +210,15 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       const maxV = Math.max(baseV, Math.ceil(addV * 1.3) + 2048);
       const maxI = Math.max(baseI, Math.ceil(addI * 1.3) + 6144);
       const mesh = new BatchedMesh(maxInst, maxV, maxI, mat);
-      // perObjectFrustumCulled stays false because kbucket updates _matricesTexture directly and mutates geometry ids
+      // perObjectFrustumCulled stays false: each picture picks its own members, world/viewcull.js
       mesh.sortObjects = false; mesh.perObjectFrustumCulled = false; mesh.frustumCulled = false;
-      mesh.receiveShadow = true; mesh.userData.cast0 = !!s; mesh.castShadow = !!s && w.lodTier !== "clean";
+      mesh.receiveShadow = true; mesh.userData.cast0 = !!s; mesh.castShadow = !!s && w.casts; if (!gpu) byView(mesh);
       const bd = batchTexture(maxInst);
       mesh.userData.batchData = bd.tex; mesh.userData.uBatchData = bd.tex;
       w.markRefl?.(mesh);
       scene.add(mesh);
       b = { mesh, mat0, s, mKey, bd, cap: maxInst, instCount: 0, used: 0, geoIds: new Map() };
+      mesh.userData.geoIds = b.geoIds;
       batches.set(bKey, b);
     } else {
       if (b.mesh.unusedVertexCount < addV || b.mesh.unusedIndexCount < addI) {
@@ -244,7 +250,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     const ax = usePl ? w.pl[0] : cx, az = usePl ? -w.pl[1] : cz;
     if (Math.hypot(ax - kbAt[0], az - kbAt[1]) < KB_STEP && !turned(kbAt)) return;
     kbAt[0] = ax; kbAt[1] = az; kbAt[2] = wedgeNow();
-    const used = gpu ? new Set() : null, fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || renderer.domElement.height || 900;
+    const used = gpu ? new Set() : null, fovY = (camera.fov * Math.PI) / 180, viewH = w.viewH || renderer.domElement.clientHeight || renderer.domElement.height || 900;
     if (!gpu) for (const bucket of bPick.values()) { bucket.list.length = 0; bucket.need.clear(); }
     for (const o of kits.values()) {
       const n = o.n || 0, X = o.mx, e = lodEntry(o.name), cfg = { fovY, viewH, tier: w.lodTier, minD: LOD_MIN_D };
@@ -295,13 +301,13 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
             if (k.m) { scene.remove(k.m); k.m.geometry.dispose(); k.m.dispose(); }
             k.cap = Math.ceil(list.length * 1.4) + 8;
             const asset = getAsset(key0);
-            const mat = asset.geometry.userData?._mats?.length ? (o.see ? seeThrough(asset.material) : asset.material) : kmat;
+            const mat = asset.geometry.userData?._mats?.length ? (o.see ? seeThrough(asset.material, o.see > 1) : asset.material) : kmat;
             k.m = instanced(asset.geometry, mat, k.cap, !!s); k.m.userData.see = o.see;
             if (Array.isArray(k.m.material)) k.m.material = k.m.material.map((m) => gpu.nodeOf(m, k.m));
             else k.m.material = gpu.nodeOf(k.m.material, k.m);
             k.m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(k.cap * 4), 4));
             gpu.fixGeo(k.m.geometry, k.m);
-            k.m.receiveShadow = true; k.m.userData.cast0 = k.m.castShadow; k.m.castShadow &&= w.lodTier !== "clean";
+            k.m.receiveShadow = true; k.m.userData.cast0 = k.m.castShadow; k.m.castShadow &&= w.casts;
             if (FACADE_KIT.test(o.name)) w.markRefl?.(k.m);
             scene.add(k.m);
           }
@@ -326,16 +332,16 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
         continue;
       }
       const b = ensureBatch(bKey, bucket.s, bucket.mKey, bucket.gm, count, [...bucket.need.entries()]);
-      const m = b.mesh, mData = m._matricesTexture.image.data, dArr = b.bd.data;
+      const m = b.mesh, mData = m._matricesTexture.image.data, dArr = b.bd.data; if (!(m.userData.balls?.length >= 4 * count)) m.userData.balls = new Float32Array(4 * b.cap); m.userData.n = count;
       while (b.instCount < count) { m.addInstance(0); b.instCount++; }
       for (let j = 0; j < count; j++) {
         const q = j * 4, partKey = list[q], o = list[q + 1], i = list[q + 2], fade = list[q + 3], gid = b.geoIds.get(partKey);
         m.setGeometryIdAt(j, gid);
         m.setVisibleAt(j, true);
-        mData.set(o.mx.subarray(i * 16, i * 16 + 16), j * 16);
+        mData.set(o.mx.subarray(i * 16, i * 16 + 16), j * 16); ball(m.getBoundingSphereAt(gid, tmpB), o.mx, i * 16, m.userData.balls, q);
         const bo = j * 16;
-        dArr[bo] = o.pa[i * 3]; dArr[bo + 1] = o.pa[i * 3 + 1]; dArr[bo + 2] = o.pa[i * 3 + 2]; dArr[bo + 3] = o.see ? 1 : 0;
-        dArr[bo + 4] = o.pb[i * 3]; dArr[bo + 5] = o.pb[i * 3 + 1]; dArr[bo + 6] = o.pb[i * 3 + 2]; dArr[bo + 7] = 1;
+        dArr[bo] = o.pa[i * 3]; dArr[bo + 1] = o.pa[i * 3 + 1]; dArr[bo + 2] = o.pa[i * 3 + 2]; dArr[bo + 3] = +o.see;
+        dArr[bo + 4] = o.pb[i * 3]; dArr[bo + 5] = o.pb[i * 3 + 1]; dArr[bo + 6] = o.pb[i * 3 + 2]; dArr[bo + 7] = o.vary ? o.vary[i] : 1;
         dArr[bo + 8] = fade[0]; dArr[bo + 9] = fade[1]; dArr[bo + 10] = fade[2]; dArr[bo + 11] = fade[3];
       }
       for (let j = count; j < b.used; j++) m.setVisibleAt(j, false);
@@ -359,12 +365,13 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     const g = m.geometry, attrs = Object.entries(g.attributes).filter(([, a]) => a.isInstancedBufferAttribute).map(([k, a]) => [a, a.array.slice(0, m.count * a.itemSize)]);
     farSets.push({ m, k, n: m.count, mx: m.instanceMatrix.array.slice(0, m.count * 16), col: m.instanceColor?.array.slice(0, m.count * 3), attrs });
   }
+  const farAt = [0, 0]; /** Laid out anew where they are: m.userData.gone (a Set of rows) has changed. */ w.farAgain = () => farFill(...farAt);
   function farFill(x, y) {
-    for (const f of farSets) {
+    farAt[0] = x; farAt[1] = y; for (const f of farSets) {
       const { m, mx } = f;
       let j = 0;
       for (let i = 0; i < f.n; i++) {
-        if (Math.hypot(mx[i * 16 + 12] - x, mx[i * 16 + 14] + y) > w.FAR_R * f.k) continue;
+        if (Math.hypot(mx[i * 16 + 12] - x, mx[i * 16 + 14] + y) > w.FAR_R * f.k || m.userData.gone?.has(i)) continue;
         m.instanceMatrix.array.set(mx.subarray(i * 16, i * 16 + 16), j * 16);
         if (f.col) m.instanceColor.array.set(f.col.subarray(i * 3, i * 3 + 3), j * 3);
         for (const [a, src] of f.attrs) a.array.set(src.subarray(i * a.itemSize, (i + 1) * a.itemSize), j * a.itemSize);
@@ -468,19 +475,33 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       for (let k = 0; k < topLen; k++) poleSet.add(poleTopI[k]);
     }
     for (let i = 0; i < poles.length; i++) {
-      const p = poles[i], px = p[0], py = p[1], hd = p[2];
+      const p = poles[i], px = p[0], py = p[1], hd = p[2]; if (w.isDown("pole_transformer", px, py)) continue;
       if (poleSet.has(i)) { kput("pole_transformer", px, surface(px, py), -py, hd - Math.PI / 2, 1, 1, 1); continue; }
       if (Math.hypot(px - x, py - y) > FAR_R) continue;
       tmpM.compose(tmpP.set(px, surface(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
     }
     farFill(x, y);
     w.signs?.relay(x, y, kput, w.isDown);
+    for (const [name, px, py, h, yaw, k, paint] of w.measured?.props || []) if (Math.hypot(px - x, py - y) < FAR_R) kput(name, px, h + kitDy(name), -py, yaw, k, k, k, paint);
     if (poleFar) { poleFar.count = np; poleFar.instanceMatrix.needsUpdate = true; poleFar.computeBoundingSphere(); }
     let mods = 0;
     for (const o of kits.values()) mods += o.buf.length / 9;
     kflush(); clutter?.flush();
     Object.assign(kitStats, { houses: nh, blocks: nbk, modules: mods, r: Math.round(r), poles: poleSet.size });
   }
+  /** Instance i of kit thing `name` out of the street (post: it stands in the ground; its ground r m round it): what throwThing() needs of it, or null. */
+  function pull(name, o, i, post, r) {
+    const q = i * 16, x = o.mx[q + 12], z = o.mx[q + 14], a = getAsset(name); if (!a) return null;
+    const key = spot(name, x, z), held = w.sp?.occ?.take(x, -z, r, (k) => (post ? k === "signs" || k === "street" : k.startsWith("front:"))) || [], pa = [...o.pa.subarray(i * 3, i * 3 + 3)], pb = [...o.pb.subarray(i * 3, i * 3 + 3)];
+    down.add(key);
+    const e = { name, x, y: o.mx[q + 13], z, yaw: Math.atan2(o.mx[q + 8], o.mx[q]), pa, pb, g: a.geometry, faces: post ? w.signs?.takeFaces?.(x, -z) : null,
+      mesh: (g) => { const m = instanced(g, a.material, 1); m.setMatrixAt(0, tmpM.identity()); if (g.attributes.paintA) { g.attributes.paintA.setXYZ(0, ...pa); g.attributes.paintB.setXYZ(0, ...pb); } if (gpu) { m.material = Array.isArray(a.material) ? a.material.map((q2) => gpu.nodeOf(q2, m)) : gpu.nodeOf(a.material, m); gpu.fixGeo(g, m); } else track(m); return m; },
+      back: () => { down.delete(key); for (const d of held) w.sp.occ.add(d[3], [d]); w.kitAt = null; } };
+    o.mx[q] = o.mx[q + 5] = o.mx[q + 10] = o.mx[q + 2] = o.mx[q + 8] = 0; o.mx[q + 13] = -500; kbAt[0] = Infinity; // (gone now; the next relay leaves it out)
+    return e;
+  }
+  /** The road signs and the near power poles, which a hard blow bends or fells (world.js fixtures). */
+  w.kitPosts = kitPosts(w, { list: () => [...kits].filter(([k]) => /^(sign[_|]|pole_)/.test(k) && k !== "sign_frame_v"), pull, isDown: (n, x, z) => down.has(spot(n, x, z)) });
   /** The knockable things (world/knock.js) a body {x, y, h, L, W} moving at v m/s runs into, taken out of the street:
    *  what throwThing() needs of each (look: only where they are, nothing is taken). */
   function loosen(b, v, look = false) {
@@ -492,14 +513,8 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
         const q = i * 16, x = o.mx[q + 12], z = o.mx[q + 14], dx = x - b.x, dy = -z - b.y;
         if (Math.abs(dx) > b.L / 2 + 9 || Math.abs(dy) > b.L / 2 + 9 || down.has(spot(name, x, z))) continue;
         if (Math.abs(dx * c + dy * s) > b.L / 2 + r || Math.abs(-dx * s + dy * c) > b.W / 2 + r) continue;
-        if (look) { out.push({ name, x, y: -z }); continue; }
-        const key = spot(name, x, z), held = T.post ? [] : w.sp?.occ?.take(x, -z, Math.max(fw, fl) / 2, (k) => k.startsWith("front:")) || [], pa = [...o.pa.subarray(i * 3, i * 3 + 3)], pb = [...o.pb.subarray(i * 3, i * 3 + 3)], a = getAsset(name);
-        if (!a) continue;
-        down.add(key);
-        out.push({ name, x, y: o.mx[q + 13], z, yaw: Math.atan2(o.mx[q + 8], o.mx[q]), pa, pb, g: a.geometry, faces: T.post ? w.signs?.takeFaces?.(x, -z) : null,
-          mesh: (g) => { const m = instanced(g, a.material, 1); m.setMatrixAt(0, tmpM.identity()); if (g.attributes.paintA) { g.attributes.paintA.setXYZ(0, ...pa); g.attributes.paintB.setXYZ(0, ...pb); } if (gpu) { m.material = Array.isArray(a.material) ? a.material.map((q2) => gpu.nodeOf(q2, m)) : gpu.nodeOf(a.material, m); gpu.fixGeo(g, m); } else track(m); return m; },
-          back: () => { down.delete(key); for (const d of held) w.sp.occ.add(d[3], [d]); w.kitAt = null; } });
-        o.mx[q] = o.mx[q + 5] = o.mx[q + 10] = o.mx[q + 2] = o.mx[q + 8] = 0; o.mx[q + 13] = -500; kbAt[0] = Infinity; // (gone now; the next relay leaves it out)
+        if (look) { out.push({ name, x, y: -z, z: o.mx[q + 13], yaw: Math.atan2(o.mx[q + 8], o.mx[q]), see: o.see }); continue; }
+        const e = pull(name, o, i, !!T.post, T.post ? 0.3 : Math.max(fw, fl) / 2); if (e) out.push(e);
       }
     }
     return out;
@@ -509,8 +524,8 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     const m = instanced(g, mat, cap);
     m.userData.blob = blob;
     if (!gpu) track(m);
-    if (w.lodTier === "clean") { m.userData.cast0 = m.castShadow; m.castShadow = false; }
-    m.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(m); // (frustum-culled by the camera and the shadow pass: done() refits its sphere)
+    if (!w.casts) { m.userData.cast0 = m.castShadow; m.castShadow = false; }
+    m.instanceMatrix.setUsage(DynamicDrawUsage); byMember(m); scene.add(m);
     const A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB;
     let n = 0;
     return {
@@ -519,7 +534,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
         const dx = mx.elements[12] - camera.position.x, dz = mx.elements[14] - camera.position.z, d = Math.hypot(dx, dz);
         if (d > w.FAR_R * 0.6 || !inWedge(dx, dz, d)) return;
         m.setMatrixAt(n, mx); if (A && pa) { A.setXYZ(n, pa[0][0], pa[0][1], pa[0][2]); B.setXYZ(n, pa[1][0], pa[1][1], pa[1][2]); } n++; },
-      done() { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (A) A.needsUpdate = B.needsUpdate = true; if (n) m.computeBoundingSphere(); },
+      done() { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (A) A.needsUpdate = B.needsUpdate = true; },
     };
   }
   // the shops' front things take their ground (world/place.js occupancy) when something asks near them, drawn or not:
@@ -542,7 +557,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       ranges();
       kbAt[0] = Infinity;
       for (const b of batches.values()) {
-        b.mesh.castShadow = !!b.s && w.lodTier !== "clean";
+        b.mesh.castShadow = !!b.s && w.casts;
         if (!gpu) b.mesh.material = wear(b.mat0, w.lodTier !== "clean");
       }
     },

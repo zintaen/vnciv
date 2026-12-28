@@ -15,6 +15,7 @@
 - [ ] `python3 tools/i18n/gen.py` ends with "untranslated 0" and the regenerated dictionaries are committed
 - [ ] `node tools/i18n/check_dups.mjs` exits 0
 - [ ] UI structure kept: no new top-bar button or floating panel; overlays register with `app.layout`
+- [ ] Every commit is signed off (`git commit -s`): your own work or an allowed source, under this project's licences ("Your sign-off")
 - [ ] No personal data, keys or account ids in code, data or logs
 - [ ] Screenshots below: Vietnamese and English, desktop (1440×900), no console errors
 

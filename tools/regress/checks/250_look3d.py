@@ -1,7 +1,7 @@
 """tools/regress checks: the role-play's look and feel (feature stream "3D look & feel", owner 2026-12-06)."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
-_SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
+_SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn', pos: {city: 'hn', x: 151.2, y: 28.1, yaw: 3.927}}))"
 _LOADED = ("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000)
 # The camera rides close behind the player (logic.js CAM: 5 m back, 2.3 m up, FOV 55) at rest; holding W the player
 # reaches the walk pace (1.4 m/s, owner 2026-12-23: true to life; the velocity read, not time: CI draws a few frames a
@@ -10,24 +10,30 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 _REST = ("(() => { const G = __game, c = G.world.camera, g = G.world.surface(G.px, G.py);"
          " return [Math.round(Math.hypot(c.position.x - G.px, -c.position.z - G.py) * 100) / 100, Math.round((c.position.y - g) * 100) / 100, Math.round(c.fov * 10) / 10]; })()")
 _K = "window.__k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-_MOVE = (_K + " (() => { const G = __game; G.yaw = G.ph; dispatchEvent(new Event('blur')); let ts = performance.now() / 1000;"
-         " const stepTo = (f) => { let i = 0; for (; i < 300 && !f(); i++) G.update(1 / 30, (ts += 1 / 30)); return i / 30; };"
+# The run needs a free way: it takes the longest of 48 ways out from the spot. Whoever still comes into it (a walker, a vehicle) holds him up; then the
+# next way is taken, three at the most, and held says by name what stood there: the view widens with the way he really makes, so a runner held up says nothing of the camera.
+_MOVE = (_K + " (() => { const G = __game, W = G.world, p = [G.px, G.py]; dispatchEvent(new Event('blur')); let ts = performance.now() / 1000, slow = 0, stuck = ''; window.__held = [];"
+         " const free = (a) => { let d = 0; while (d < 60 && !W.solid(p[0] + Math.sin(a) * d, p[1] + Math.cos(a) * d, 0.6)) d += 0.5; return d; };"
+         " const ways = Array.from({ length: 48 }, (_, i) => (i * Math.PI) / 24).map((a) => [a, free(a)]).sort((u, v) => v[1] - u[1]);"
+         " const name = () => { const x = G.px + Math.sin(G.yaw) * 0.6, y = G.py + Math.cos(G.yaw) * 0.6, n = new Set(); W.sp?.occ?.hit(x, y, 0.6, (k) => { n.add(k); return false; }); if (W.block.hit(x, y, 0.6)) n.add('wall or water'); return `${[...n].join('+') || 'something without a name'} at ${x.toFixed(1)}, ${y.toFixed(1)}`; };"
+         " const stepTo = (f) => { let i = 0; for (; i < 300 && !f() && !stuck; i++) { const x = G.px, y = G.py; G.update(1 / 30, (ts += 1 / 30)); const v = Math.hypot(...G.vel); slow = v > 1 && Math.hypot(G.px - x, G.py - y) * 30 < v / 2 ? slow + 1 : 0; if (slow > 4) stuck = name(); } return i / 30; };"
+         " for (const [a, d] of ways.slice(0, 3)) { [G.px, G.py] = p; G.vel = [0, 0]; G.yaw = G.ph = a; slow = 0; stuck = '';"
          " __k('keydown', 'w'); stepTo(() => Math.hypot(...G.vel) > 1.38); window.__w = Math.round(Math.hypot(...G.vel) * 100) / 100;"
          " __k('keydown', 'Shift'); const t = stepTo(() => Math.hypot(...G.vel) > 4.95), v5 = Math.hypot(...G.vel); stepTo(() => Math.hypot(...G.vel) > 6.95 && G.world.camera.fov > 56.6);"
          " window.__rn = [Math.round(Math.hypot(...G.vel) * 100) / 100, Math.round(G.world.camera.fov * 10) / 10, Math.round(v5 * 100) / 100, Math.round(t * 10) / 10];"
-         " __k('keyup', 'w'); __k('keyup', 'Shift'); const p0 = [G.px, G.py]; stepTo(() => Math.hypot(...G.vel) === 0);"
-         " window.__st = Math.round(Math.hypot(G.px - p0[0], G.py - p0[1]) * 100) / 100; dispatchEvent(new Event('focus')); })()")
+         " const held = stuck; stuck = ''; slow = -1e9; __k('keyup', 'w'); __k('keyup', 'Shift'); const p0 = [G.px, G.py]; stepTo(() => Math.hypot(...G.vel) === 0);"
+         " window.__st = Math.round(Math.hypot(G.px - p0[0], G.py - p0[1]) * 100) / 100; window.__free = [d, Math.round(Math.hypot(G.px - p[0], G.py - p[1]))]; if (!held) { window.__held = []; break; } __held.push(held); } dispatchEvent(new Event('focus')); })()")
 CHECKS = [
     dict(name="look3d: the camera rides 5 m behind and 2.3 m up; walk 1.4 m/s, run 5 m/s, building up to a sprint of 7, with a wider view; a stop within 1 m; the 60 fps choice",
          url="#game=hn", ready="!!window.__app", init=_SAVE,
          steps=[_LOADED, ("wait", 2500, "the player's first view after the load"),
                 ("save", "rest", _REST),
                 ("js", _MOVE),
-                ("save", "walk", "__w"), ("save", "run", "__rn"), ("save", "stop", "__st"),
+                ("save", "walk", "__w"), ("save", "run", "__rn"), ("save", "stop", "__st"), ("save", "held", "__held"), ("save", "free", "__free"),
                 ("js", "__game.panel(true); __game.renderTab('display'); const b = document.querySelector('.gm-tabbody [name=fps]'); b.value = '60'; b.dispatchEvent(new Event('change')); __game.panel(false)"),
                 ("save", "fps", "[Math.round(__game.frameMs * 10) / 10, localStorage.getItem('vnciv-game-fps')]"),
                 ("js", "localStorage.removeItem('vnciv-game-fps'); __game.exit()"), ("wait", 800, TEARDOWN)],
-         expect="Math.abs(S.rest[0] - 5) < 0.6 && Math.abs(S.rest[1] - 2.3) < 0.4 && Math.abs(S.rest[2] - 55) < 0.5 && S.walk >= 1.38 && S.walk <= 1.41 && S.run[0] >= 6.95 && S.run[0] <= 7.01 && S.run[1] > 56.5 && S.run[2] >= 4.95 && S.run[2] < 5.2 && S.run[3] > 0.9 && S.run[3] < 2.5"
+         expect="!S.held.length && Math.abs(S.rest[0] - 5) < 0.6 && Math.abs(S.rest[1] - 2.3) < 0.4 && Math.abs(S.rest[2] - 55) < 0.5 && S.walk >= 1.38 && S.walk <= 1.41 && S.run[0] >= 6.95 && S.run[0] <= 7.01 && S.run[1] > 56.5 && S.run[2] >= 4.95 && S.run[2] < 5.2 && S.run[3] > 0.9 && S.run[3] < 2.5"
                 " && S.stop < 1 && S.fps[0] < 17 && S.fps[1] === '60' || (console.log(JSON.stringify(S)), false)"),
 ]
 # The one ⚙️ (owner 2026-12-06; the reference's since 2026-12-08: no chips, no welcome card, the credit one plain line
@@ -54,21 +60,21 @@ CHECKS.append(dict(name="look3d: one ⚙️ holds the tabs (a registered tab sho
                           ("save", "src", "(() => { const n = document.querySelector('.gm-note'), r = n.getBoundingClientRect(); return [r.height > 0 && r.bottom > innerHeight - 30 && r.right > innerWidth - 30, /OpenStreetMap/.test(n.textContent), !n.closest('.gm-set')]; })()"),
                           ("save", "pills", "[...document.querySelectorAll('.gm-setfoot .gm-btn')].map((b) => b.dataset.act || 'resetkeys').join()"), ("save", "r", _PANEL),
                           ("js", "localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view'); __game.exit()"), ("wait", 800, TEARDOWN)],
-                   expect="S.r.top <= 3 && S.r.emo === 0 && S.r.open && ['controls', 'display', 'online', 'fixture'].every((x) => S.r.tabs.split(',').includes(x)) && S.r.fx && S.r.cap === 'I' && S.r.byI > 1 && S.r.byW < 0.3"
-                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.src.join() === 'true,true,true' && S.pills === 'char,account,exit,resetkeys,settings' || (console.log(JSON.stringify(S)), false)"))
+                   expect="S.r.top <= 3 && S.r.emo === 0 && S.r.open && ['controls', 'display', 'fixture'].every((x) => S.r.tabs.split(',').includes(x)) && S.r.fx && S.r.cap === 'I' && S.r.byI > 1 && S.r.byW < 0.3"
+                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.src.join() === 'true,true,true' && S.pills === 'char,exit,resetkeys,settings' || (console.log(JSON.stringify(S)), false)"))
 # The HUD (owner 2026-12-06): a round minimap with pixels drawn (not one flat colour) and the N badge moving as the view
 # turns (heading-up), the street under the player in capitals and its ward ("Phường Hoàn Kiếm, Hà Nội": two-level, no
 # district), the clock at the fixed hour, a landmark's name in the middle on arrival, M the scene's map (a dialog with
 # its canvas; the player stays put), Y north-up.
-_HUD = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (key) => { dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true })); };"
-        " await G.hudP; await G.minimap.ready; G.setHour(9.5); G.px = 133; G.py = -77; G.yaw = 0;"
+_HUD = ("(async () => { const G = __game, W = (ms) => new Promise((ok) => setTimeout(ok, ms)), T = (ms) => { G.update(0.03, performance.now() / 1000); return W(ms); }, k = (key) => { dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true })); };"
+        " dispatchEvent(new Event('blur')); /* (steps the game without the street's pictures: the HUD is no part of them, and on a software-drawn runner each took seconds: 1200 s were not enough) */ const at = (s) => { (window.__at ??= []).push(`${s} ${Math.round(performance.now() / 1000)} s`); }; const ends = (p) => Promise.race([p, W(120000).then(() => { throw new Error('two minutes and no ' + __at.at(-1)); })]); at('hud.js'); await ends(G.hudP); at('hud/hn.json'); await ends(G.minimap.ready); at('street'); G.setHour(9.5); G.px = 133; G.py = -77; G.yaw = 0;"
         " const txt = (q) => document.querySelector(q).textContent; for (let i = 0; i < 50 && !(txt('.gm-street') && /Phường/.test(txt('.gm-ward')) && txt('.gm-clock b') === '09:30'); i++) await T(200); /* (the HUD's own state, not a fixed sleep) */"
-        " const cv = document.querySelector('.gm-mini canvas'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, cols = new Set(); for (let i = 0; i < d.length; i += 4 * 97) cols.add(d[i] >> 4 << 8 | d[i + 1] >> 4 << 4 | d[i + 2] >> 4);"
+        " at('turn'); const cv = document.querySelector('.gm-mini canvas'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, cols = new Set(); for (let i = 0; i < d.length; i += 4 * 97) cols.add(d[i] >> 4 << 8 | d[i + 1] >> 4 << 4 | d[i + 2] >> 4);"
         " const b0 = document.querySelector('.gm-nbadge').style.transform; G.yaw = 1.5; for (let i = 0; i < 25 && document.querySelector('.gm-nbadge').style.transform === b0; i++) await T(200); const b1 = document.querySelector('.gm-nbadge').style.transform;"
         " const street = document.querySelector('.gm-street').textContent, ward = document.querySelector('.gm-ward').textContent, clock = document.querySelector('.gm-clock b').textContent;"
-        " const p0 = [G.px, G.py]; k('m'); await T(300); const map = !!document.querySelector('.gm-dialog:not([hidden]) canvas.gm-bigmap'); await T(600); const stay = Math.hypot(G.px - p0[0], G.py - p0[1]) < 0.5; G.closeDialog(); /* (M on the street, standing still: the map never moves the player) */"
-        " /* (a landmark on land: one in a lake, like Tháp Rùa, puts the player ashore at once, out of its reach, before the near check runs on a slow page) */ let lm = null, lt = ''; for (const it of G.world.items.filter((i) => i.kind === 'landmark').sort((p, q) => Math.hypot(p.x - G.px, p.y - G.py) - Math.hypot(q.x - G.px, q.y - G.py)).slice(0, 8)) { G.px = it.x; G.py = it.y - Math.min(3, it.r / 2); for (let i = 0; i < 25 && document.querySelector('.gm-lmtitle').hidden; i++) await T(200); const title = document.querySelector('.gm-lmtitle'); if (!title.hidden) { lm = it.data; lt = title.textContent; break; } }"
-        " k('y'); await T(300); const nu = G.minimap.north; k('y'); /* (the ward in at most 2 lines, the longest kind: TP.HCM's; the weather and °C beside the clock when the file is fresh) */ const wd = document.querySelector('.gm-ward'); wd.textContent = 'Phường Sài Gòn, TP. Hồ Chí Minh'; const wl = Math.round(wd.getBoundingClientRect().height / parseFloat(getComputedStyle(wd).lineHeight || 15)); G.clock = { ...G.clock, weather: { stale: false, value: { t: 31.4, cloud: 80, mm: 0 } } }; for (let i = 0; i < 25 && !/°C/.test(txt('.gm-clock small')); i++) await T(200); const wx = txt('.gm-clock small');"
+        " at('map'); const p0 = [G.px, G.py]; k('m'); await T(300); const map = !!document.querySelector('.gm-dialog:not([hidden]) canvas.gm-bigmap'); await T(600); const stay = Math.hypot(G.px - p0[0], G.py - p0[1]) < 0.5; G.closeDialog(); /* (M on the street, standing still: the map never moves the player) */"
+        " /* (a landmark on land: one in a lake, like Tháp Rùa, puts the player ashore at once, out of its reach, before the near check runs on a slow page) */ let lm = null, lt = ''; for (const it of G.world.items.filter((i) => i.kind === 'landmark').sort((p, q) => Math.hypot(p.x - G.px, p.y - G.py) - Math.hypot(q.x - G.px, q.y - G.py)).slice(0, 8)) { at(it.data.name); G.px = it.x; G.py = it.y - Math.min(3, it.r / 2); for (let i = 0; i < 25 && document.querySelector('.gm-lmtitle').hidden; i++) await T(200); const title = document.querySelector('.gm-lmtitle'); if (!title.hidden) { lm = it.data; lt = title.textContent; break; } }"
+        " at('north-up'); k('y'); await T(300); const nu = G.minimap.north; k('y'); /* (the ward in at most 2 lines, the longest kind: TP.HCM's; the weather and °C beside the clock when the file is fresh) */ const wd = document.querySelector('.gm-ward'); wd.textContent = 'Phường Sài Gòn, TP. Hồ Chí Minh'; const wl = Math.round(wd.getBoundingClientRect().height / parseFloat(getComputedStyle(wd).lineHeight || 15)); at('the weather'); await ends(G.applyClock(Date.now())); G.applyClock = async () => {}; /* (the live one, that comes each minute, would wipe the one set here) */ G.clock = { ...G.clock, weather: { stale: false, value: { t: 31.4, cloud: 80, mm: 0 } } }; for (let i = 0; i < 25 && !/°C/.test(txt('.gm-clock small')); i++) await T(200); const wx = txt('.gm-clock small'); delete G.applyClock; dispatchEvent(new Event('focus'));"
         " return { cols: cols.size, turned: b0 !== b1, street, ward, clock, lt, lm: lm?.name, map, stay, nu, wl, wx }; })()")
 CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and ward, clock, landmark title on arrival, M map without moving, Y north-up",
                    url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-northup')",
@@ -84,26 +90,35 @@ CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and war
 # (a software-drawn runner draws ~2 frames a second and each frame's dt is capped at 0.1 s, so a wall-clock wait for the
 # speed ran past 90 s there); the highest speed of each part is kept, the caps themselves pinned in features.test.mjs.)
 _BIKE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-         " const seg = (() => { for (const r of G.C.roads) { if (r[0] > 3) continue; for (let i = 1; i + 3 < r.length; i += 2) { const [ax, ay, bx, by] = r.slice(i, i + 4); if (Math.hypot(bx - ax, by - ay) > 160 && Math.max(Math.abs(ax), Math.abs(ay)) < 600) return [ax, ay, bx, by]; } } return null; })();"
-         " if (seg) { const L = Math.hypot(seg[2] - seg[0], seg[3] - seg[1]), ux = (seg[2] - seg[0]) / L, uy = (seg[3] - seg[1]) / L; G.px = seg[0] + ux * 4 + uy * 3; G.py = seg[1] + uy * 4 - ux * 3; G.yaw = G.ph = Math.atan2(ux, uy); await T(1500); } /* (a straight street 160 m long: room for the pace and the boost) */"
+         # a straight street with room for the pace and the boost (110 m), and how far right of its middle: the whole line, the rider's and
+         # the bicycle's 1.3 m beside them, 1.5 m inside the carriageway (only its first point was asked: the street narrowed and the ride,
+         # which nobody steers, went along the pavement into walkers and trees)
+         " const seg = (() => { for (const r of G.C.roads) { if (r[0] > 3) continue; for (let i = 1; i + 3 < r.length; i += 2) { const [ax, ay, bx, by] = r.slice(i, i + 4), L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L; if (!(L > 125) || Math.max(Math.abs(ax), Math.abs(ay)) > 600) continue;"
+         " for (let o = 3; o >= 1; o -= 0.5) { const at = (d, q) => [ax + ux * d + uy * q, ay + uy * d - ux * q]; let ok = true; for (let d = 4; d < 120 && ok; d += 2) ok = [o, o + 1.3].every((q) => G.world.space.clear(...at(d, q)) < -1.5); if (ok) return [...at(4, o), Math.atan2(ux, uy)]; } } } return null; })();"
+         " if (seg) { [G.px, G.py] = seg; G.yaw = G.ph = seg[2]; await T(1500); }"
          " const offer = G.near?.kind === 'callbike' ? /B/.test(document.querySelector('.gm-prompt').textContent) : !!G.near; /* (something else near takes the prompt) */"
          " k('keydown', 'b'); k('keyup', 'b'); await T(400); const b = G.myBike(), d = b ? Math.round(Math.hypot(b.x - G.px, b.y - G.py) * 10) / 10 : null;"
-         " k('keydown', 'e'); k('keyup', 'e'); await T(600); const kind = G.live.car?.st.kind;"
-         " return { offer, d, kind }; })()")
+         " k('keydown', 'e'); k('keyup', 'e'); /* (he walks up and swings on: done on a drawn frame, so not a fixed time) */ for (let i = 0; i < 300 && !G.live.car; i++) await T(200); const kind = G.live.car?.st.kind; if (!kind) throw new Error('E, then a minute, and not on it: ' + JSON.stringify({ offer, d, near: G.near?.kind }));"
+         " return { offer, d, kind, seg }; })()")
 _SPD = "Math.round(Math.abs(__game.live.car.st.v) * 100) / 100"
-_RIDE = lambda keys: ("(() => { const G = __game, k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true })); dispatchEvent(new Event('blur'));"
-                      f" for (const key of {keys!r}) k('keydown', key); let ts = performance.now(), top = 0;"
-                      " for (let i = 0; i < 180; i++) { G.update(1 / 30, (ts += 1000 / 30)); top = Math.max(top, Math.abs(G.live.car.st.v)); }"
-                      " return { v: Math.round(Math.abs(G.live.car.st.v) * 100) / 100, top: Math.round(top * 100) / 100 }; })()")
+# Each part ends a second after it is near its cap (6 s at most): the shorter the ride, the fewer it can meet on the street. met: what the drive reported (a red says it).
+# Nobody steers, so the street is kept clear of traffic 40 m round the rider: behind a motorbike at 10 m/s he was held at 11.85, or thrown off (a ride through
+# the traffic is not what this asks: the pace is). Thrown all the same, he has the speed 0 and met says by whom.
+_RIDE = lambda keys, near: ("(() => { const G = __game, k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true })), drive = G.live.drive, met = [], v = () => Math.abs(G.live.car?.st.v ?? 0); dispatchEvent(new Event('blur'));"
+                      " const clear = () => { const A = G.live.nearAgents; for (let i = A.length; i--;) if (Math.hypot(A[i].x - G.px, A[i].y - G.py) < 40) A.splice(i, 1); };"
+                      " G.live.drive = (...a) => { clear(); const ev = drive(...a); for (const e of ev) if (met.length < 4) met.push([e.type, e.with ?? e.id ?? null, Math.round((e.speed || 0) * 10) / 10]); return ev; };"
+                      f" for (const key of {keys!r}) k('keydown', key); let ts = performance.now(), top = 0, n = 0;"
+                      f" for (let i = 0; i < 180 && n < 30 && G.live.car; i++) {{ clear(); G.update(1 / 30, (ts += 1000 / 30)); top = Math.max(top, v()); if (n || v() > {near}) n++; }}"
+                      " G.live.drive = drive; return { v: Math.round(v() * 100) / 100, top: Math.round(top * 100) / 100, met }; })()")
 CHECKS.append(dict(name="look3d: B calls the player's bicycle beside them, E gets on, 9.5 m/s pedalling and 12.7 boosted; the bottom and hair colour choices",
                    url="#game=hn", ready="!!window.__app", init=_SAVE,
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _BIKE),
-                          ("save", "pace", _RIDE(["w"])), ("save", "boost", _RIDE(["w", "Shift"])),
-                          ("js", _K + " __k('keyup', 'w'); __k('keyup', 'Shift'); dispatchEvent(new Event('focus')); __game.live.car.st.v = 0; __k('keydown', 'e'); __k('keyup', 'e')"), ("wait", 800, "off the bike"),
+                          ("save", "pace", _RIDE(["w"], 9.3)), ("save", "boost", _RIDE(["w", "Shift"], 12.4)),
+                          ("js", _K + " __k('keyup', 'w'); __k('keyup', 'Shift'); dispatchEvent(new Event('focus')); __game.live.car.st.v = 0; __k('keydown', 'e'); __k('keyup', 'e')"), ("until", "!__game.live.car", 60000),
                           ("save", "left", "!__game.live.car && !!__game.myBike()"),
                           ("save", "dlg", "(__game.charDialog(false), [!!document.querySelector('.gm-dialog [data-look=bottom]'), !!document.querySelector('.gm-dialog [data-look=hairc]')])"),
                           ("js", "__game.closeDialog(); __game.exit()"), ("wait", 800, TEARDOWN)],
-                   expect="S.r.offer && S.r.d !== null && S.r.d < 2.2 && S.r.kind === 'bicycle' && S.pace.v > 9.3 && S.pace.top <= 9.51 && S.boost.v > 12.4 && S.boost.top <= 12.71 && S.left && S.dlg[0] && S.dlg[1] || (console.log(JSON.stringify(S)), false)"))
+                   expect="S.r.seg && S.r.offer && S.r.d !== null && S.r.d < 2.2 && S.r.kind === 'bicycle' && S.pace.v > 9.3 && S.pace.top <= 9.51 && S.boost.v > 12.4 && S.boost.top <= 12.71 && S.left && S.dlg[0] && S.dlg[1] || (console.log(JSON.stringify(S)), false)"))
 # Statues and park grass (owner 2026-12-06): Hoàn Kiếm's "Tượng đài Lý Thái Tổ" (landmarks.json, tier C) stands on its
 # plinth (C.statues; the plinth is solid: no walking through it); a desktop grows grass blades on a city park's lawn
 # (cover.js inside the square: instances while the player stands in a park).
@@ -131,7 +146,7 @@ CHECKS.append(dict(name="look3d: auto frame cap: a desktop 60 fps while a key is
 # shore line and band are drawn only where open water lies within SHORE.m (world/materials.js SHORE, the same test as the
 # shader, on the ground bake's CPU copy); every pool and pond under 300 m² of the scene gets neither, and a lake keeps them.
 _WATER = ("(async () => { const G = __game, { SHORE, groundBake } = await import('./js/ext/game/world/materials.js'); let m = null; G.world.scene.traverse((o) => { if (!m && o.material?.userData?.gm?.kind === 'water') m = o.material; });"
-          " const im = m.uniforms.uGB.value.image, H = m.uniforms.uGHalf.value, W = im.width, Hh = im.height, gb = im.data ? null : groundBake(G.C, [], H, W), D = im.data || gb.image.data;"
+          " const im = m.uniforms.uGB.value.image, H = m.uniforms.uGHalf.value, W = im.width, Hh = im.height, gb = im.data ? null : ((g) => { let r; do r = g.next(); while (!r.done); return r.value; })(groundBake(G.C, [], H, W)), D = im.data || gb.image.data;"
           " const b = (x, y) => D[(Math.min(Hh - 1, Math.max(0, Math.floor((H + y) / (2 * H) * Hh))) * W + Math.min(W - 1, Math.max(0, Math.floor((x + H) / (2 * H) * W)))) * 4 + 2] / 255;"
           " const R = SHORE.m, [o0, o1] = SHORE.open, open = (x, y) => { const v = Math.min(b(x, y), b(x + R, y), b(x - R, y), b(x, y + R), b(x, y - R)), t = Math.min(1, Math.max(0, (v - o0) / (o1 - o0))); return t * t * (3 - 2 * t); };"
           " const rows = G.C.water.map((w) => { let a = 0, cx = 0, cy = 0; const n = w.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; a += w[2 * i] * w[2 * j + 1] - w[2 * j] * w[2 * i + 1]; cx += w[2 * i]; cy += w[2 * i + 1]; } return [Math.abs(a) / 2, open(cx / n, cy / n)]; });"

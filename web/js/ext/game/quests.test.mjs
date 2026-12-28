@@ -64,4 +64,20 @@ const lmAch = Object.fromEntries(QS.achievements(Q, lmSave, p3, P).map((a) => [a
 assert.equal(lmAch.landmarks_3.n, 3);
 assert.equal(lmAch.landmarks_3.done, true);
 assert.equal(lmAch.landmarks_all.n, 3);
+// only what can be done in this build is listed (no way to another scene); with a way again, everything is back
+for (const city of ["hcm", "hn", "hue", "thanh-hoa", "bac-lieu"]) for (let i = 0; i < 40; i++) {
+  const ms = now + i * 864e5, st = Q.scenes[city].state;
+  for (const home of [st, "XX"]) {
+    const f = QS.questsFor(Q, ms, city, home, false), all = [...f.daily, ...f.weekly];
+    assert.ok(all.every((q) => (q.kind === "home" ? home === st : q.scene === city)), `${city}: ${all.map((q) => q.id)}`);
+  }
+  const f = QS.questsFor(Q, ms, city, st, true);
+  assert.deepEqual([...f.daily, ...f.weekly], QS.questsAt(Q, ms));
+}
+const ids = (l) => l.map((a) => a.id), none = QS.achievements(Q, { stamps: {} }, { done: {}, trips: [] }, P);
+assert.deepEqual(ids(QS.possible(none, Q, "hcm", 9, false)), ["landmarks_3", "quests_10", "quests_50", "streak_7"]);
+assert.ok(ids(QS.possible(none, Q, "dn", 2, false)).includes("dusk") && !ids(QS.possible(none, Q, "dn", 2, false)).includes("landmarks_3"));
+assert.ok(ids(QS.possible(QS.achievements(Q, save, p3, P), Q, "hcm", 0, false)).includes("islands"), "done already: it stays");
+assert.equal(QS.possible(none, Q, "hcm", 9, true).length, none.length);
+
 console.log("quests tests ok");

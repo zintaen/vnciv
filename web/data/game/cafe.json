@@ -1,0 +1,24 @@
+{
+  "license": "Values and inferred menus original to this repository (MIT); the stools are the measured street's.",
+  "about": "Places on the 3D streets where one can sit down and be served (features/cafe.js). A place is a row of stools the measured street already sets out (measured/<street>.json furniture, t: chairs), open when that row is out. The menu names no brand and no price, and is not the menu of the shop beside it. Nothing is paid.",
+  "reach": {"v": 1.5, "unit": "m", "min": 0.8, "max": 3, "src": "chosen: how near a free stool one stands to sit on it"},
+  "wait": {"v": [5, 10], "unit": "s", "src": "chosen: from the order to the cup on the table, when the way is short"},
+  "enjoy": {"v": 24, "unit": "s", "min": 5, "max": 300, "src": "chosen: until the glass is empty"},
+  "glass": {"v": [7.4, 13], "unit": "cm", "src": "chosen: the plain tall glass for iced coffee, wide and high; the coffee stands on a saucer, a glass of iced tea comes with it as is the custom (inferred)"},
+  "places": [
+    {"street": "ton-that-thiep", "a": [108.48, 120.98], "o": -9.6, "menu": "pavement", "src": "chairs: read from the street photos; who serves there and what: inferred"}
+  ],
+  "menus": {
+    "pavement": {
+      "inferred": true,
+      "src": "inferred: what pavement cafes of the city ordinarily serve; no photo or public source read shows this place's own list",
+      "items": [
+        {"id": "ca_phe_sua", "name": "Iced Milk Coffee", "glass": "#6b3f22", "milk": "#d9b98c", "plate": true, "tea": "#c98f3c"},
+        {"id": "ca_phe_den", "name": "Iced Black Coffee", "glass": "#24140c", "plate": true, "tea": "#c98f3c"},
+        {"id": "tra_da", "name": "Iced Tea", "glass": "#c98f3c"},
+        {"id": "nuoc_chanh", "name": "Iced Lime Juice", "glass": "#dfe6b8"},
+        {"id": "banh_mi", "name": "Bánh mì", "loaf": "#c98a45", "tea": "#c98f3c"}
+      ]
+    }
+  }
+}

@@ -35,7 +35,7 @@ if (lang === "vi") merge(FILES, VI, from, CONFLICTS);
 // English keys looked up but not found while in Vietnamese (QA reads window.__i18nMissing); one found in the second
 // part when it lands is taken off again.
 const missing = new Set();
-if (typeof window !== "undefined") { window.__i18nMissing = missing; window.__i18nConflicts = CONFLICTS; }
+if (typeof window !== "undefined") Object.assign(window, { __i18nMissing: missing, __i18nConflicts: CONFLICTS });
 
 let more = null, moreIn = false;
 const moreFns = [];

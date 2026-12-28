@@ -30,11 +30,11 @@ const ROWS = [
   ]],
 ];
 // "What is where": one line per place in the layout; the selector is that feature's one opener (the line hides without
-// it). Text only: each feature has one visible place that opens it (Anh, 2026-11-30), so Help names the place, no button.
+// it). Text only: each feature has one visible place that opens it (owner, 2026-11-30), so Help names the place, no button.
 const FEATURES = [
   ["🔍", "Search", "places, themes, layers (/ or Ctrl K)", "#search-input"],
   ["🗺", "Map", "colour the country by a theme; switch layers and display settings", "#btn-lenses"],
-  ["🎮", "Role-play", "walk a city built from open data, travel by train, plane or ferry, collect stamps", "#btn-game"],
+  ["🎮", "Role-play", "walk, ride and fly like a superhero in a city built from open data, collect stamps", "#btn-game"],
   ["🎬", "Journeys", "short films over the map: flights, places, seasons and festivals", "#btn-journeys"],
   ["📊", "Data", "national figures, province charts, compare, rankings, downloads, sources", "#btn-data"],
   ["🔗", "Share & download", "a link, an image, a 15-second video, an embed", "#btn-share"],

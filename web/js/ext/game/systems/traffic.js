@@ -14,7 +14,7 @@ import { vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER } from "../world/me
 import { kitDy } from "./houses.js";
 
 register("scene", { id: "traffic", order: 800, pause: true, build(w) {
-  const { C, occ, start, pl, pool, surface, camera } = w;
+  const { C, occ, start, pl, pool, surface, surfaceOn = surface, camera } = w;
   const camDir = new Vector3();
   const tStats = w.trafficStats = { culled: 0, drawn: 0 };
   // --- things that move: positions = f(t, seed) ---------------------------------------------------------------------
@@ -59,10 +59,12 @@ register("scene", { id: "traffic", order: 800, pause: true, build(w) {
     return { id, list, paints, far: pool(vehicleGeo(id), vmat, list.length), near: null }; // (near: the kit's model, kitLife())
   }).filter(Boolean);
   /** A vehicle within 20 m of (x, y): the shared sim's near the player, or the f(t) ones (a buffalo waits for it). */
+  const carsP = []; let carsT = null;
   const carNear = (x, y, R = 20) => {
     if (w.ext?.agents.some((a) => Math.abs(a.x - x) < R && Math.abs(a.y - y) < R)) return true;
-    const tt = w.nowT, q = [0, 0, 0];
-    return vehicles.some((v) => { vehicleAt(v, tt, q); return Math.abs(q[0] - x) < R && Math.abs(q[1] - y) < R; });
+    if (carsT !== w.nowT || carsP.length !== 2 * vehicles.length) { carsT = w.nowT; carsP.length = 0; const q = [0, 0, 0]; for (const v of vehicles) { vehicleAt(v, carsT, q); carsP.push(q[0], q[1]); } } // (where they all are, once a tick: every crosser asks)
+    for (let i = 0; i < carsP.length; i += 2) if (Math.abs(carsP[i] - x) < R && Math.abs(carsP[i + 1] - y) < R) return true;
+    return false;
   };
   // G5d: the shared traffic sim (drive/traffic.js) owns the streets within `ext.r` of the player: its agents are drawn
   // here (scaled in and out with their alpha), and the planned f(t) vehicles shrink away inside that ring (no pop)
@@ -75,6 +77,7 @@ register("scene", { id: "traffic", order: 800, pause: true, build(w) {
   const tpaint = (a) => agentPaint(a.kind, a.id).map(hex3); // (street/mix.js: the 2.5D map layer paints the same agent alike)
   /** setTraffic(agents | null, r): agents [{id, kind, x, y, h, alpha}] each frame; r = the sim's radius (m). */
   function setTraffic(agents, r = 250) { w.ext = agents ? { agents, r } : null; if (!agents) for (const p of tpools.values()) { p.far.reset(); p.far.done(); p.near?.reset(); p.near?.done(); } }
+  w.carBodies = ((put) => { for (const a of w.ext?.agents || []) if (a.alpha > 0.99) { const K = VEH[a.kind]; put({ cls: "vehicle", id: `ai_${a.id}`, kind: K.id, way: a.way, get alt() { return surfaceOn(a.x, a.y, a.way); } /* (under or on a bridge) */, x: a.x, y: a.y, h: a.h, L: a.len || K.lenM, W: a.w || K.wM, v: a.v || 0, z0: 0, z1: K.cls === "bike" ? 1.6 : K.cls === "car" ? 1.5 : 3 }); } });
   /** Distance (m, 0 inside) from (x, y) to agent a's body (its catalog box, len × w, along its heading). */
   const boxD = (a, x, y) => {
     const K = VEH[a.kind], dx = x - a.x, dy = y - a.y, c = Math.cos(a.h), s = Math.sin(a.h);
@@ -87,7 +90,7 @@ register("scene", { id: "traffic", order: 800, pause: true, build(w) {
     for (const a of w.ext?.agents || []) {
       if (a.alpha < 0.5 || Math.abs(a.x - x) > 9 + r || Math.abs(a.y - y) > 9 + r) continue; // (9 m: past the longest body's half)
       const d = boxD(a, x, y);
-      if (d < r && d < boxD(a, fx, fy) - 1e-6) return true;
+      if (d < r && d < boxD(a, fx, fy) - 1e-6 && (w.here?.(a.x, a.y, a.way) ?? true)) return true;
     }
     return false;
   };
@@ -97,21 +100,22 @@ register("scene", { id: "traffic", order: 800, pause: true, build(w) {
    *  for the zebra crossers ahead of it, live.js obstacles). The vehicles binned in 10 m cells per call (no body is
    *  longer than 2 × 9 m). */
   const cells = new Map(), SIDES = [[0, 1], [0, -1], [1, 0], [-1, 0]], cand = [];
+  const trainsNear = () => { const T = []; for (const f of w.bodies || []) f((b) => { if (b.cls === "rail" && b.z0 < 1.5) for (const k of [-6, 0, 6]) T.push({ x: b.x + Math.cos(b.h) * k, y: b.y + Math.sin(b.h) * k, h: b.h, len: 6.2, w: b.W, alpha: 1 }); }); return T; }; // (in thirds: the cells are 10 m)
   w.clearOfCars = (P, r, ok) => {
     const A = w.ext?.agents || [];
-    if (!A.length && !w.ride) return;
+    const T = trainsNear(); if (!A.length && !w.ride && !T.length) return;
     cells.clear();
-    for (const a of w.ride ? [...A, w.ride] : A) { if (a.alpha < 0.5) continue; const k = Math.floor(a.x / 10) * 65536 + Math.floor(a.y / 10), l = cells.get(k); if (l) l.push(a); else cells.set(k, [a]); }
+    for (const a of w.ride || T.length ? [...A, ...(w.ride ? [w.ride] : []), ...T] : A) { if (a.alpha < 0.5) continue; const k = Math.floor(a.x / 10) * 65536 + Math.floor(a.y / 10), l = cells.get(k); if (l) l.push(a); else cells.set(k, [a]); }
     for (let i = 0; i + 1 < P.length; i += 2) {
       const x = P[i], y = P[i + 1], ci = Math.floor(x / 10), cj = Math.floor(y / 10);
       for (let u = ci - 1; u <= ci + 1; u++) for (let v = cj - 1; v <= cj + 1; v++) for (const a of cells.get(u * 65536 + v) || []) {
         const K = VEH[a.kind], L = (a.len || K.lenM) / 2 + r, W = (a.w || K.wM) / 2 + r, c = Math.cos(a.h), s = Math.sin(a.h);
         const dx = P[i] - a.x, dy = P[i + 1] - a.y, f = dx * c + dy * s, l = -dx * s + dy * c;
         if (Math.abs(f) >= L || Math.abs(l) >= W) continue;
-        cand.length = 0; // (the four sides, the nearest first)
-        for (const [sf, sl] of SIDES) { const nf = sf ? sf * L : f, nl = sl ? sl * W : l; cand.push([Math.abs(nf - f) + Math.abs(nl - l), a.x + nf * c - nl * s, a.y + nf * s + nl * c]); }
+        cand.length = 0; // (the four sides, the nearest first; a little farther out before anybody steps onto the carriageway)
+        for (const o of [0, 0.5, 1, 1.5]) for (const [sf, sl] of SIDES) { const nf = sf ? sf * (L + o) : f, nl = sl ? sl * (W + o) : l; cand.push([Math.abs(nf - f) + Math.abs(nl - l), a.x + nf * c - nl * s, a.y + nf * s + nl * c]); }
         cand.sort((p, q) => p[0] - q[0]);
-        const to = cand.find((q) => ok(q[1], q[2])) || cand[0];
+        const to = (ok && cand.find((q) => ok(q[1], q[2]))) || cand[0];
         P[i] = to[1]; P[i + 1] = to[2];
       }
     }
@@ -163,7 +167,7 @@ register("scene", { id: "traffic", order: 800, pause: true, build(w) {
           const use = p.near?.ok() && near(a.x, a.y, NEAR_V) ? p.near : p.far;
           const sy = (a._sid === a.id && a._sz != null && dCam > 120 && Math.hypot(a.x - a._sx, a.y - a._sy) < 1.5)
             ? a._sz
-            : (a._sid = a.id, a._sx = a.x, a._sy = a.y, a._sz = surface(a.x, a.y));
+            : (a._sid = a.id, a._sx = a.x, a._sy = a.y, a._sz = surfaceOn(a.x, a.y, a.way));
           tmpM.compose(tmpP.set(a.x, sy + (use === p.near ? p.dy : 0), -a.y), tmpQ, tmpS.set(1, 1, 1));
           if (use.ok()) { use.put(tmpM, tpaint(a)); tStats.drawn++; }
         }

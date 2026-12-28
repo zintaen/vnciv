@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hue-thienmu.glb.gz",
-  "bytes": 566721,
-  "glb_bytes": 2114604,
+  "bytes": 380939,
+  "glb_bytes": 1596676,
   "assets": [
    "lma_thienmu"
   ]
@@ -13,7 +13,7 @@
    "size": [
     55.67,
     27.97,
-    73.78
+    73.8
    ],
    "min": [
     -27.522,
@@ -291,22 +291,22 @@
    "pack": "lma-vn-hue-thienmu",
    "kind": "kit",
    "class": "landmark",
-   "radius": 41.7,
+   "radius": 41.708,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-hue-thienmu.glb.gz",
      "tris": 35396,
      "verts": 43161,
-     "bytes": 566721,
+     "bytes": 380939,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-hue-thienmu-l1.glb.gz",
-     "tris": 10084,
-     "verts": 12340,
-     "bytes": 206709,
+     "tris": 10240,
+     "verts": 12652,
+     "bytes": 130827,
      "screen": 0.1
     },
     {
@@ -314,7 +314,7 @@
      "file": "lod/lma-vn-hue-thienmu-l2.glb.gz",
      "tris": 2980,
      "verts": 3065,
-     "bytes": 54736,
+     "bytes": 35238,
      "screen": 0.04
     },
     {
@@ -322,7 +322,7 @@
      "file": "lod/lma-vn-hue-thienmu-l3.glb.gz",
      "tris": 632,
      "verts": 560,
-     "bytes": 12770,
+     "bytes": 8928,
      "screen": 0
     }
    ]

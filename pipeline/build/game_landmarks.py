@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 
 from ..fetch import RAW, ROOT, UA
-from ..geo import MapProjection, R_EARTH_KM
+from ..geo import MapProjection, R_EARTH_KM, scene_scale
 from .world import FRAME, MARGIN
 
 PBF = RAW / "big" / "h3_osm_vietnam" / "vietnam-261127.osm.pbf"
@@ -194,9 +194,9 @@ def scenes():
     m = json.loads((ROOT / "web/data/game/manifest.json").read_text())
     out = []
     for c in m["cities"]:
-        ky = R_M * math.pi / 180
+        kx, ky = scene_scale(c["id"], c["lat"])
         out.append(dict(id=c["id"], name=c["name"], lat=c["lat"], lon=c["lon"], half_m=c["half_m"],
-                        state=c["state_abbr"], ky=ky, kx=ky * math.cos(math.radians(c["lat"])), bounds=c["bounds"]))
+                        state=c["state_abbr"], ky=ky, kx=kx, bounds=c["bounds"]))
     return out
 
 

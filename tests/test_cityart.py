@@ -3,8 +3,6 @@ ext/layers/model.js) stay in step with the data."""
 import json
 import math
 import re
-import shutil
-import subprocess
 import unittest
 from pathlib import Path
 
@@ -21,13 +19,6 @@ def js_object_keys(src, name):
 
 
 class CityArt(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("node"), "node not installed")
-    def test_city_node(self):
-        """node render/art/city.test.mjs: the street-zoom lattice (one tile per lot, ground before buildings), no city art
-        left at partial alpha at rest, block variety between neighbouring tiles, and cityGroundAt."""
-        out = subprocess.run(["node", "web/js/render/art/city.test.mjs"], cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-
     def test_old_quarter_rule(self):
         """OLD_QUARTER's cities = those whose hex or a neighbouring hex holds a UNESCO cultural World Heritage site (their
         points: node render/art/city.test.mjs)."""
@@ -105,12 +96,10 @@ class CityArt(unittest.TestCase):
                 self.assertIn(f'"{w["id"]}"', MODEL, w["id"])
 
     def test_living_stamp_names_kept(self):
-        """ext/living/sway.js finds houses by these terrain.js stamp names; the suburb sprite must keep its name."""
+        """ext/living/sway.js finds houses by these terrain.js stamp names."""
         terrain = (WEB / "js/render/art/terrain.js").read_text(encoding="utf-8")
-        self.assertIn("suburbBuild: SUBURB_ART.build", terrain)
         for name in ("village", "stilt", "palm"):
             self.assertIn(f"{name}: {{ box:", terrain, name)
-        self.assertIn("suburbBuild: 4", (WEB / "js/ext/living/sway.js").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

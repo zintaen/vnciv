@@ -1,0 +1,33 @@
+{
+"version": 1,
+"license": "public legal document",
+"source": "Văn bản pháp luật của Nhà nước Việt Nam",
+"checked": "2026-12-26",
+"sources": [
+ {"id": "bca79", "title": "Thông tư số 79/2024/TT-BCA về cấp, thu hồi chứng nhận đăng ký xe, biển số xe cơ giới, xe máy chuyên dùng (Công báo số 1339 đến 1342, 14-12-2024)", "since": "2025-01-01", "read": "full", "note": "Đã đọc Điều 37 và các phụ lục 02, 03, 04. Thông tư 51/2025/TT-BCA thay bảng mã địa phương; Thông tư 37/2026/TT-BCA (từ 8-6-2026) sửa một số điều: chưa đọc được bản gốc của hai thông tư này."},
+ {"id": "bqp69", "title": "Thông tư số 69/2024/TT-BQP, đã sửa bởi Thông tư số 118/2026/TT-BQP, về xe quân sự (phụ lục II)", "since": "2026-10-10", "read": "full"}
+],
+"open": "Còn phải đọc: bản gốc Thông tư 51/2025/TT-BCA (bảng mã địa phương mới) và Thông tư 37/2026/TT-BCA (hiệu lực từ 8-6-2026).",
+"numbers": "Số trên biển là số bịa. Mã nước, mã tổ chức và mã đơn vị quân đội dùng trong game là mã chưa cấp cho ai trong phụ lục.",
+"sizes": {"car": "165 × 330 mm và 110 × 520 mm", "moto": "140 × 190 mm", "rm": "165 × 330 mm, một biển phía sau", "army": "110 × 400 mm và 200 × 280 mm"},
+"kinds": {
+ "private": {"name": "Xe trong nước", "colour": "Nền trắng, chữ và số đen", "size": "car", "src": "bca79:37.5c, 37.5d"},
+ "business": {"name": "Ô tô kinh doanh vận tải", "colour": "Nền vàng, chữ và số đen", "size": "car", "src": "bca79:37.5đ", "note": "Chỉ dành cho ô tô. Xe máy chở khách, giao hàng mang biển trắng."},
+ "gov": {"name": "Cơ quan Đảng, Nhà nước, Công an, đơn vị công lập", "colour": "Nền xanh, chữ và số trắng", "size": "car", "src": "bca79:37.5a, 37.5b"},
+ "army": {"name": "Xe quân sự", "colour": "Nền đỏ, chữ và số trắng", "size": "army", "src": "bqp69:PL.II"},
+ "kt": {"name": "Doanh nghiệp quân đội", "colour": "Nền trắng, chữ và số đen, ký hiệu KT", "size": "car", "src": "bca79:37.5e"},
+ "ng": {"name": "Cơ quan ngoại giao", "colour": "Nền trắng, NG đỏ, số đen; số 01 có gạch đỏ", "size": "car", "src": "bca79:37.6a"},
+ "qt": {"name": "Tổ chức quốc tế", "colour": "Nền trắng, QT đỏ, số đen", "size": "car", "src": "bca79:37.6b"},
+ "cv": {"name": "Nhân viên hành chính, kỹ thuật của cơ quan ngoại giao", "colour": "Nền trắng, chữ và số đen", "size": "car", "src": "bca79:37.6c"},
+ "nn": {"name": "Tổ chức, cá nhân nước ngoài khác", "colour": "Nền trắng, chữ và số đen", "size": "car", "src": "bca79:37.6d"},
+ "rm": {"name": "Rơ moóc, sơ mi rơ moóc", "colour": "Nền trắng, chữ và số đen, ký hiệu RM", "size": "rm", "src": "bca79:37.5e"},
+ "cd": {"name": "Xe máy chuyên dùng", "colour": "Nền trắng, chữ và số đen, ký hiệu CD", "size": "car", "src": "bca79:37.5e", "note": "Game chưa có xe loại này."},
+ "hc": {"name": "Xe chạy trong phạm vi hạn chế, xe bốn bánh gắn động cơ", "colour": "Nền trắng, chữ và số đen, ký hiệu HC", "size": "car", "src": "bca79:37.5e", "note": "Game chưa có xe loại này."},
+ "temp": {"name": "Đăng ký tạm thời", "colour": "Biển giấy, ký hiệu T", "size": "car", "src": "bca79:PL.04.6"},
+ "event": {"name": "Phục vụ chính trị, hội nghị, thể thao", "colour": "Nền xanh, chữ và số trắng, có biểu trưng của sự kiện", "size": "car", "src": "bca79:PL.04.9", "note": "Chỉ có khi có sự kiện; ô biểu trưng để trống."}
+},
+"stickers": {
+ "green": {"name": "Tem năng lượng sạch", "colour": "Tem tròn 30 mm màu xanh lá", "src": "bca79:37.5e, PL.04.8"},
+ "auction": {"name": "Tem biển trúng đấu giá", "colour": "Tem tròn 30 mm đỏ và vàng, chữ xanh", "src": "bca79:37.5e, PL.04.7"}
+}
+}

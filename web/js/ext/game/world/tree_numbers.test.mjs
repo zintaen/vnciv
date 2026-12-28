@@ -1,8 +1,9 @@
-// Unit tests for world/tree_numbers.js (numbered Vietnamese urban street trees: white-lime base collars + ID plates).
+// Unit tests for world/tree_numbers.js (Vietnamese urban street trees: which are whitewashed, their ID plates).
 import assert from "node:assert/strict";
 import { InstancedMesh, Matrix4, BufferGeometry, Quaternion, Scene, ShaderLib, ShaderChunk, Vector3 } from "../../../vendor/three/three.module.js";
 import { createSpace } from "../../../core/space.js";
-import { createTreeNumbers, extractStreetTrees, treePlateId, trunkMetrics, TREE_NUM_RANGE } from "./tree_numbers.js";
+import { lodPatch, windPatch } from "../assets.js";
+import { createTreeNumbers, extractStreetTrees, treePlateId, trunkRadius, TREE_NUM_RANGE } from "./tree_numbers.js";
 
 // 1. Deterministic plate ID & bounds 0..255
 {
@@ -14,9 +15,9 @@ import { createTreeNumbers, extractStreetTrees, treePlateId, trunkMetrics, TREE_
 
 // 2. Trunk radius table (kit vs procedural fallback)
 {
-  const proc = trunkMetrics("tree_bang", 0, false);
-  const kit = trunkMetrics("tree_bang", 0, true);
-  assert.ok(proc[1] > 0 && kit[1] > proc[1], "kit tree_bang trunk thicker than procedural fallback");
+  const proc = trunkRadius("tree_bang", 0, false);
+  const kit = trunkRadius("tree_bang", 0, true);
+  assert.ok(proc > 0 && kit > proc, "kit tree_bang trunk thicker than procedural fallback");
 }
 
 // 3. Extract street-side trees with road-facing yaw + fallback to k===0 without road space
@@ -44,6 +45,8 @@ import { createTreeNumbers, extractStreetTrees, treePlateId, trunkMetrics, TREE_
   // Tree at (0, -7.6) faces north (0, +1) toward road at y=0 -> yawFace = atan2(0, -1) = pi (facing north in three.js -z)
   const t0 = withRoad.find((t) => Math.abs(t.x) < 0.01 && Math.abs(t.y - (-7.6)) < 0.01);
   assert.ok(Math.abs(Math.abs(t0.yawFace) - Math.PI) < 1e-4, `south-side plaque faces north toward street (got ${t0.yawFace})`);
+
+  assert.deepEqual([[...tiles[0].lime], [...tiles[1].lime]], [[1, 1, 1], [1, 0]], "the same trees are marked for whitewash");
 
   const noRoad = extractStreetTrees({}, tiles);
   assert.equal(noRoad.length, 3, "without w.sp, extracts k===0 street trees");
@@ -73,22 +76,19 @@ import { createTreeNumbers, extractStreetTrees, treePlateId, trunkMetrics, TREE_
 
     const tn = createTreeNumbers({ scene, ground: () => 0, disposables }, [{ far: far0, k: 0 }]);
     assert.equal(tn.count, 2);
-    const collars = scene.getObjectByName("tree_lime_collars");
     const plaques = scene.getObjectByName("tree_id_plaques");
-    assert.ok(collars && plaques, "adds collar & plaque InstancedMeshes to scene");
+    assert.ok(plaques && scene.children.length === 1, "adds the plaques, and no mesh round the trunks");
     assert.ok(plaques.geometry.getAttribute("sgR") && plaques.geometry.getAttribute("aFace"), "WebGPU sign atlas attributes present");
-    assert.ok(collars.geometry.getAttribute("wind") && plaques.geometry.getAttribute("wind"), "zero-sway wind attributes present for sightline dissolve");
-    assert.ok(collars.material.userData.gm?.holed && collars.material.userData.gm?.wind, "collars carry holed + wind contract");
+    assert.ok(plaques.geometry.getAttribute("wind"), "zero-sway wind attributes present for sightline dissolve");
     assert.equal(plaques.material.userData.gm?.sign, true, "plaques match gpu.js sign shader contract");
     assert.ok(plaques.material.userData.gm?.holed && plaques.material.userData.gm?.wind, "plaques carry holed + wind contract");
-    assert.notEqual(collars.material.customProgramCacheKey(), plaques.material.customProgramCacheKey(), "distinct program cache keys");
 
     // WebGL ShaderLib expansion verifies holed + windPatch + sign atlas without missing declarations
     const expand = (s) => {
       for (let i = 0; i < 6 && s.includes("#include <"); i++) s = s.replace(/#include <([a-zA-Z0-9_]+)>/g, (_, k) => ShaderChunk[k] || "");
       return s;
     };
-    for (const [lbl, mat] of [["collar", collars.material], ["plaque", plaques.material]]) {
+    for (const [lbl, mat] of [["plaque", plaques.material]]) {
       const sh = { uniforms: {}, defines: { USE_MAP: "", USE_COLOR: "", USE_INSTANCING: "" }, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
       mat.onBeforeCompile(sh, {});
       const vs = expand(sh.vertexShader), fs = expand(sh.fragmentShader);
@@ -99,9 +99,8 @@ import { createTreeNumbers, extractStreetTrees, treePlateId, trunkMetrics, TREE_
 
     tn.update(0, 0);
     assert.equal(tn.stats.active, 1, `only tree within ${TREE_NUM_RANGE}m is active`);
-    assert.equal(collars.count, 1);
     assert.equal(plaques.count, 1);
-    assert.ok(collars.boundingSphere && plaques.boundingSphere, "computes bounding spheres");
+    assert.ok(plaques.boundingSphere, "computes bounding spheres");
 
     const sg = plaques.geometry.getAttribute("sgR").array;
     assert.ok(sg[0] >= 0 && sg[0] < 1 && sg[1] >= 0 && sg[1] < 1 && sg[2] > 0 && sg[3] > 0, "valid atlas UV rect");
@@ -113,9 +112,9 @@ import { createTreeNumbers, extractStreetTrees, treePlateId, trunkMetrics, TREE_
     assert.ok(py >= 1.35 && py <= 1.55, `plaque height ~1.45m (got ${py})`);
 
     // Throttling: tiny <4m player step skips rebuild
-    const v0 = collars.instanceMatrix.version;
+    const v0 = plaques.instanceMatrix.version;
     tn.update(1, 1);
-    assert.equal(collars.instanceMatrix.version, v0, "update throttled within 4m");
+    assert.equal(plaques.instanceMatrix.version, v0, "update throttled within 4m");
     // Moving near the second tree switches active instance
     tn.update(200, 200);
     assert.equal(tn.stats.active, 1);
@@ -147,4 +146,26 @@ import { createTreeNumbers, extractStreetTrees, treePlateId, trunkMetrics, TREE_
   }
 }
 
+// 6. The whitewash is paint in the plant's shader, only where its instances carry lodF (assets.js LIME)
+{
+  const sh = (lod) => { const s = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader }; if (lod) lodPatch(s); windPatch(s); return s; };
+  const a = sh(true), b = sh(false);
+  assert.ok(a.vertexShader.includes("lodF.x < 0.0") && a.vertexShader.includes("abs(lodF)"), "the flag is the sign of lodF.x, which the crossfade does not read");
+  assert.ok(a.fragmentShader.includes("vLime.w > 0.5") && a.fragmentShader.includes("#include <alphatest_fragment>"));
+  assert.ok(!b.vertexShader.includes("vLime") && !b.fragmentShader.includes("vLime"));
+}
+
 console.log("tree_numbers tests passed");
+
+{ // what one walks into is the wood as drawn: every tree and palm model has its trunk in the table, no thinner than its stem and no wider than the wood reaches from the foot (lean, roots), 5 cm either way
+  const { existsSync, readFileSync } = await import("node:fs"), { gunzipSync } = await import("node:zlib"), { parsePack } = await import("../assets.js"), { trunksOf } = await import("../../../core/rules/solid.js");
+  const A = new URL("../../../../assets/game/", import.meta.url), kit = JSON.parse(readFileSync(new URL("kit.json", A))), packs = {}, off = []; let n = 0;
+  for (const [name, a] of Object.entries(kit.assets)) {
+    if (!/^(tree|palm)_/.test(name) || !existsSync(new URL(`${a.pack}.glb.gz`, A))) continue;
+    if (!packs[a.pack]) { const r = gunzipSync(readFileSync(new URL(`${a.pack}.glb.gz`, A))); packs[a.pack] = await parsePack(r.buffer.slice(r.byteOffset, r.byteOffset + r.byteLength)); }
+    const o = packs[a.pack].get ? packs[a.pack].get(name) : packs[a.pack][name], g = o?.geometry || o; if (!g?.attributes) continue; n++;
+    const w = g.attributes.wind, wood = [0.3, 0.7, 1.2].map((h) => trunksOf(g.attributes.position, g.index, (i) => !w || w.getY(i) < 0.01, h)[0] || [0, 0, 0]), r = trunkRadius(name, 0, true);
+    if (r < Math.min(...wood.map((t) => t[2])) - 0.05 || r > Math.max(...wood.map((t) => Math.hypot(t[0], t[1]) + t[2])) + 0.05) off.push(`${name}: solid ${r}, wood ${wood.map((t) => t[2].toFixed(2))}`);
+  }
+  assert.deepEqual(off, []); console.log(n ? `ok trunks of ${n} tree models` : "trunks: skipped, the tree models are not here");
+}

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-baotangcachmang.glb.gz",
-  "bytes": 693532,
-  "glb_bytes": 3445316,
+  "bytes": 409029,
+  "glb_bytes": 2634972,
   "assets": [
    "lma_baotangcachmang"
   ]
@@ -46,8 +46,8 @@
      -51.3
     ],
     [
-     29.6,
-     -37.5
+     30.4,
+     -37.3
     ],
     [
      42.8,
@@ -66,7 +66,7 @@
      32.4
     ]
    ],
-   "verts": 67514,
+   "verts": 67508,
    "tris": 39300,
    "tint": [],
    "note": "Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance",
@@ -148,32 +148,32 @@
      "level": 0,
      "file": "lma-hn-baotangcachmang.glb.gz",
      "tris": 39300,
-     "verts": 67514,
-     "bytes": 693532,
+     "verts": 67508,
+     "bytes": 409029,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-baotangcachmang-l1.glb.gz",
      "tris": 19650,
-     "verts": 38755,
-     "bytes": 581954,
+     "verts": 38753,
+     "bytes": 350380,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-baotangcachmang-l2.glb.gz",
      "tris": 512,
-     "verts": 900,
-     "bytes": 14416,
+     "verts": 898,
+     "bytes": 9475,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-baotangcachmang-l3.glb.gz",
      "tris": 230,
-     "verts": 432,
-     "bytes": 6483,
+     "verts": 430,
+     "bytes": 4649,
      "screen": 0
     }
    ]

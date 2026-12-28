@@ -21,6 +21,11 @@ export async function frame(o) {
   if (o.x != null) { cam.x = o.x; cam.y = o.y; }
   app.requestDraw?.();
   await new Promise((r) => setTimeout(r, o.settle ?? 2500)); // (sheets, models and layers load; the sim catches up)
+  // (the map's clock goes on GAP for every frame drawn, however long that takes: on a slow machine frames came 0.3 to 0.8 s
+  // apart, a vehicle had gone as far as the next one of its kind was ahead, and was matched to that: "moves backwards")
+  const pn = performance.now, dn = Date.now, raf = window.requestAnimationFrame, real = () => pn.call(performance), p0 = real(), d0 = Date.now();
+  let gone = 0;
+  performance.now = () => p0 + gone; Date.now = () => d0 + gone; window.requestAnimationFrame = (cb) => raf(() => cb(p0 + gone));
   const frames = [];
   let cur = [];
   setProbe((sheet, ctx, id, v, dx, dy, x, y, unit, t) => {
@@ -29,16 +34,15 @@ export async function frame(o) {
       hx: T.a * dx + T.c * dy, hy: T.b * dx + T.d * dy, u: unit * k, t, at: performance.now() });
   });
   await new Promise((done) => {
-    const start = performance.now(), end = start + (o.ms ?? 2500);
+    const start = real();
     const tick = () => {
-      if (cur.length) { frames.push(cur); cur = []; }
-      const now = performance.now();
-      if (now < end || (frames.length < 4 && now < start + 8000)) requestAnimationFrame(tick);
+      if (cur.length) { frames.push(cur); cur = []; gone += GAP * 1000; app.requestDraw?.(); } else gone += 5; // (none drawn: the map waits for its next frame's time)
+      if (frames.length < (o.frames ?? 24) && real() < start + 20000) raf(tick);
       else done();
     };
-    requestAnimationFrame(tick);
+    raf(tick);
   });
-  setProbe(null);
+  setProbe(null); performance.now = pn; Date.now = dn; window.requestAnimationFrame = raf;
   const out = { cam: [cam.x, cam.y, cam.scale], frames: frames.length, pairs: 0, checked: 0, moving: 0, walkers: 0, bad: [], kinds: {} };
   // the nearest of the same kind and variant in the other frame, facing within 45° of it (the other lane's motorbike
   // faces the other way; a figure that turns more between the samples is left out, as a U-turn was): {m, d1, d2}
@@ -55,7 +59,7 @@ export async function frame(o) {
     return { m, d1, d2 };
   };
   for (let i = 0, j = 1; j < frames.length; i = j, j++) {
-    while (j < frames.length - 1 && (frames[j][0].at - frames[i][0].at) / 1000 < GAP) j++;
+    while (j < frames.length - 1 && (frames[j][0].at - frames[i][0].at) / 1000 < GAP - 1e-6) j++;
     const A = frames[i], B = frames[j], GA = group(A), GB = group(B);
     out.pairs++;
     for (const b of B) {

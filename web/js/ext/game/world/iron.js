@@ -1,0 +1,85 @@
+// What the drains leave on the road surface of ordinary streets: manhole covers and kerb inlets. Pure (no DOM, no three.js).
+// Real ones first: positions Mapillary found in its photos (web/data/game/road-surface/, positions only). Where nothing is
+// known they are worked out from the street, and say so (src 1):
+// - manholes: at junctions and along the sewer at the spacing of TCVN 7957:2023, 6.3.1 and table 16 (pipe 300 mm: 20 to 30 m,
+//   400 to 600: 40 m, 700 to 1000: 60 m). Which pipe lies under which class is an assumption (SEWER). They lie 1.4 m in from
+//   the kerb: the middle value of the real ones measured in the game's towns (tools/surface_measure.mjs). One kind of cover
+//   along a street (the same standard, 6.3.5 note 2).
+// - inlets: at most 30 m apart on a street under 30 m wide (TCVN 13592:2022, 16.5.3; the measured middle value is 26 m). At low
+//   points, before a junction on the side the water comes from, and between those.
+// Nothing is random: a street gives the same places on every visit. None on earth, on bridges, in tunnels, or where there is no kerb.
+import { FLAGS } from "../../../core/roads.js";
+import { hashStr } from "../../../core/util.js";
+
+const SEWER = [60, 60, 40, 40, 30], INLET = 30, IN = 1.4, APART = 12; // m by road class; m; m in from the kerb; no guess this near a real one of its kind
+/** Length along the street and width of each kind, m. */
+export const SIZE = { round: [0.72, 0.72], cover: [0.86, 0.86], slab: [0.7, 0.7], inlet: [0.9, 0.42] };
+/** The corners of q on the drawn street, [x, height, -y] each. Where the kerb draws in, an inlet's may lie past it: it moves towards the middle of the street (q.s: the
+ *  side it is on, 1 left) until all are at the height of the road a metre in; where it finds no room it is not drawn (all corners in one point). */
+export function corners(q, surface, lift = 0) {
+  const [l, b] = SIZE[q.k], c = Math.cos(q.h), s = Math.sin(q.h), at = (f, o) => { const u = q.x + c * f - s * o, v = q.y + s * f + c * o; return [u, surface(u, v), v]; };
+  for (let k = 0; k < 13; k++) {
+    const o0 = -(q.s || 0) * k * 0.08, P = [[1, -1], [1, 1], [-1, 1], [-1, -1]].map(([f, o]) => at((f * l) / 2, o0 + (o * b) / 2));
+    if (!q.s || P.every((p, i) => Math.abs(p[1] - at((i < 2 ? l : -l) / 2, o0 - q.s)[1]) < 0.05)) {
+      let up = 0; for (const f of [-1, -0.5, 0, 0.5, 1]) for (const o of [-1, 0, 1]) { const a = (1 - f) / 2, c = (1 - o) / 2; up = Math.max(up, at((f * l) / 2, o0 + (o * b) / 2)[1] - (P[0][1] * (1 - a) * c + P[1][1] * (1 - a) * (1 - c) + P[2][1] * a * (1 - c) + P[3][1] * a * c)); }
+      return P.flatMap(([u, h, v]) => [u, h + up + lift, -v]); // (up: where the road bends under it, no tip of asphalt comes through)
+    }
+  }
+  return Array(4).fill([q.x, surface(q.x, q.y), -q.y]).flat();
+}
+const OFF = FLAGS.bridge | FLAGS.tunnel | FLAGS.unpaved | FLAGS.covered, isInlet = (k) => k === "inlet";
+
+/** The covers and inlets of some streets. edges, nodes: core/roads.js decodeRoads; road: segGrid of the drawn carriageways (rows as
+ *  fitted: w, soft); level(x, y): the ground's height; real: [[0 cover | 1 inlet, x, y]]; keep(x, y): is it this square's to draw?
+ *  → [{k: SIZE's, x, y, h: the street's heading, src: 0 seen in photos | 1 worked out}]. */
+export function ironSpots(o) { const g = ironSteps(o); for (;;) { const q = g.next(); if (q.done) return q.value; } }
+/** The same a few ms at a time, between two frames. */
+export async function ironSoon(o) { const g = ironSteps(o); for (;;) { const t = performance.now(); let q; do q = g.next(); while (!q.done && performance.now() - t < 4); if (q.done) return q.value; await new Promise((r) => setTimeout(r, 8)); } }
+function* ironSteps({ edges, nodes, road, level = () => 0, real = [], keep = () => true }) {
+  const out = [], cells = new Map(), cell = (v) => Math.floor(v / APART);
+  const free = (k, x, y, r, src = null) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of cells.get(`${cell(x) + i},${cell(y) + j}`) || []) { const d = Math.hypot(q.x - x, q.y - y); if (d < 1.1 || ((src == null || q.src === src) && isInlet(q.k) === isInlet(k) && d < r)) return false; } return true; }; // (nor does a cover lie on a grating)
+  const put = (k, x, y, h, src, s) => { const q = { k, x, y, h, src, ...(s && { s }) }, c = `${cell(x)},${cell(y)}`; out.push(q); (cells.get(c) || cells.set(c, []).get(c)).push(q); };
+  const paved = (row) => row[0] <= 4 && !row.soft && row.top !== 2;
+  /** The drawn carriageway at (x, y): its middle there, direction, half width. */
+  const lane = (x, y, look = 1.5) => { const n = road.nearest(x, y, look); if (!n || !paved(n.row)) return null; const r = n.row, i = n.i, L = Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]) || 1, ux = (r[i + 2] - r[i]) / L, uy = (r[i + 3] - r[i + 1]) / L; return { x: r[i] + ux * L * n.t, y: r[i + 1] + uy * L * n.t, ux, uy, hw: n.hw, d: n.d, c: r[0] }; };
+  /** A grating against the kerb on side s (1: left) of the middle point m, or nothing where another street opens there. */
+  const inlet = (m, s, src) => {
+    const nx = -m.uy * s, ny = m.ux * s, o = m.hw - SIZE.inlet[1] / 2 - 0.03, x = m.x + nx * o, y = m.y + ny * o;
+    if (m.hw < 2 || !keep(x, y)) return;
+    for (const t of [-1.2, 0, 1.2]) if (road.clear(m.x + nx * (m.hw + 0.5) + m.ux * t, m.y + ny * (m.hw + 0.5) + m.uy * t, 4) < 0.2) return;
+    if (free("inlet", x, y, src ? APART : 2, src ? 0 : null) && free("inlet", x, y, 4)) put("inlet", x, y, Math.atan2(m.uy, m.ux), src, s);
+  };
+  const kind = (e, c) => { const v = hashStr(e?.name || `w${e?.osm}`) % 10; return c >= 4 ? "slab" : v < (c <= 2 ? 6 : 3) ? "round" : "cover"; };
+  const cover = (k, x, y, h, src) => { const m = keep(x, y) && lane(x, y, 9); if (m && m.hw - m.d > 0.5 && free(k, x, y, src ? APART : 1.5, src ? 0 : null) && free(k, x, y, src ? 8 : 1.5)) put(k, x, y, h, src); };
+
+  for (const [t, x, y] of real) { yield; // (a photo's place is a metre or two out: brought to the carriageway or the kerb it lies by, left out farther off)
+    const m = lane(x, y, 12); if (!m || m.d > m.hw + 1.5) continue;
+    const s = (x - m.x) * -m.uy + (y - m.y) * m.ux, side = s >= 0 ? 1 : -1;
+    if (t === 1 && m.hw - Math.abs(s) < 2.5) { inlet(m, side, 0); continue; }
+    const o = side * Math.min(Math.abs(s), m.hw - 0.6); if (m.hw < 1) continue;
+    cover(kind({ osm: Math.round(m.x / 200) * 1000 + Math.round(m.y / 200) }, m.c), m.x - m.uy * o, m.y + m.ux * o, Math.atan2(m.uy, m.ux), 0);
+  }
+  const wide = nodes.map(() => 0); // (half the widest street at each junction)
+  const at = (e, s) => { let i = 0; while (i < e.cum.length - 2 && e.cum[i + 1] < s) i++; const f = (s - e.cum[i]) / (e.cum[i + 1] - e.cum[i] || 1), p = e.pts; return [p[2 * i] + (p[2 * i + 2] - p[2 * i]) * f, p[2 * i + 1] + (p[2 * i + 3] - p[2 * i + 1]) * f]; };
+  const L = edges.filter((e) => e.cls <= 4 && !(e.flags & OFF) && e.len > 3), joins = nodes.map(() => 0);
+  for (const e of L) for (const [n, s] of [[e.a, Math.min(4, e.len / 2)], [e.b, Math.max(e.len - 4, e.len / 2)]]) { yield; joins[n]++; wide[n] = Math.max(wide[n], lane(...at(e, s))?.hw || 0); }
+  const done = new Set();
+  for (const e of L) {
+    yield;
+    for (const n of [e.a, e.b]) if (joins[n] >= 3 && !done.has(n)) { done.add(n); const { x, y } = nodes[n], m = lane(x, y); if (m) cover(kind(e, m.c), x + m.uy * 0.9 - m.ux * 0.7, y - m.ux * 0.9 - m.uy * 0.7, Math.atan2(m.uy, m.ux), 1); }
+    const S = SEWER[e.cls], n = Math.round(e.len / S), left = hashStr(`${e.name || e.osm}`) & 1 ? 1 : -1;
+    for (let i = 0; i < n; i++) { const m = lane(...at(e, ((i + 0.5) * e.len) / n)); if (!m) continue; const o = left * (m.hw < 2.6 ? 0 : m.hw - IN); cover(kind(e, m.c), m.x - m.uy * o, m.y + m.ux * o, Math.atan2(m.uy, m.ux), 1); }
+    if (e.cls > 3) continue; // (a lane drains through its own covers)
+    // the inlets: s from a; a street falls towards the lower end, a level one drains at both
+    const s0 = joins[e.a] >= 3 ? wide[e.a] + 4 : 0, s1 = e.len - (joins[e.b] >= 3 ? wide[e.b] + 4 : 0); if (s1 - s0 < 4) continue;
+    const z = (s) => level(...at(e, s)), fall = (z(s0) - z(s1)) / (s1 - s0), P = [];
+    if (joins[e.a] >= 3 && fall < 0.002) P.push(s0);
+    if (joins[e.b] >= 3 && fall > -0.002) P.push(s1);
+    for (let s = s0 + 20; s < s1 - 20; s += 10) if (z(s) < z(s - 20) - 0.04 && z(s) < z(s + 20) - 0.04 && z(s) <= z(s - 10) && z(s) < z(s + 10)) P.push(s); // (a sag)
+    P.sort((p, q) => p - q);
+    const all = [...P], ends = [s0 - INLET / 2, ...P, s1 + INLET / 2];
+    for (let i = 1; i < ends.length; i++) { const w = ends[i] - ends[i - 1], k = Math.ceil(w / INLET - 1e-6); for (let j = 1; j < k; j++) all.push(ends[i - 1] + (w * j) / k); }
+    for (const s of all) { const m = s >= 0 && s <= e.len && lane(...at(e, s)); if (m) for (const side of [1, -1]) inlet(m, side, 1); }
+  }
+  return out;
+}

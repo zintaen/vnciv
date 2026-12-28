@@ -64,7 +64,7 @@ def lma_nhathocuabac(A, L):
         F = frame(bearing, cx, cy)
         tri = [(-W / 2, eave), (W / 2, eave), (0.0, apex)]
         A.add(loft([[(x, y, -0.6) for x, y in tri], [(x, y, 0.0) for x, y in tri]]), ochre, F)
-        A.add(loft([[(x * 1.04, y + 0.3, -0.7) for x, y in tri], [(x * 1.04, y + 0.3, 0.15) for x, y in tri]]), ochre_d, F)
+        A.add(loft([[(x * 1.04, y + 0.3, -0.7) for x, y in tri], [(x * 1.04, y + 0.3, 0.04) for x, y in tri]]), ochre_d, F)  # (behind the arcade and the rose)
         cy0, r = eave - 1.0, W * 0.3  # the arch: its springing line and radius
         bay = [(r * cos(t), cy0 + r * sin(t)) for t in (pi * k / 16 for k in range(17))] + [(-r, base + 3.2), (r, base + 3.2)]
         A.add(loft([[(x, y, 0.0) for x, y in bay], [(x, y, 0.08) for x, y in bay]]), ochre_d, F)
@@ -102,7 +102,7 @@ def lma_nhathocuabac(A, L):
     # --- nave (west, x -25 … 0) with lean-to aisles; clerestory arcade -----------------------------------------------
     NX0, NX1, NH, NR = -25.0, 0.5, 13.0, 16.5
     A.add(box(NX1 - NX0, NH, 11.0), ochre, M((NX0 + NX1) / 2, NH / 2, 0.0), bev=0.1)
-    ridge(NX0, NX1, -5.5, 5.5, NH, NR, col=roof_old)
+    ridge(NX0 + 0.35, NX1, -5.5, 5.5, NH, NR, col=roof_old)  # (behind the gable front: its arcade and rose stay clear)
     for s, yo in ((1, 8.6), (-1, -8.6)):
         bx(NX1 - NX0 - 1.0, 6.0, 3.1, (NX0 + NX1) / 2 + 0.5, 0, s * 7.05, ochre)
         bx(NX1 - NX0 - 1.0, 0.9, 3.3, (NX0 + NX1) / 2 + 0.5, 0, s * 7.15, plinth)
@@ -122,7 +122,7 @@ def lma_nhathocuabac(A, L):
     # --- the transept arms: south (gable onto the courtyard) and north; the chancel and apse --------------------------
     A.add(box(14.4, NH - 1.0, 32.3), ochre, M(7.2, (NH - 1.0) / 2, -0.35), bev=0.1)  # the crossing block (x 0 … 14.4)
     bx(14.6, 0.9, 32.5, 7.2, 0, 0.35, plinth)
-    ridge(0.0, 14.4, -15.8, 16.5, NH - 1.0, 17.0, along_x=False)
+    ridge(0.0, 14.4, -15.45, 16.15, NH - 1.0, 17.0, along_x=False)
     front(pi, 7.2, -15.8, 14.4, NH - 1.0, 17.0)
     front(0.0, 7.2, 16.5, 14.4, NH - 1.0, 17.0)
     for s, y in ((-1, -15.8), (1, 16.5)):

@@ -12,6 +12,9 @@ import { esc } from "../../format.js";
 import { SYM } from "../../render/art/sprites.js";
 import { t, lang } from "../../i18n.js";
 
+// parks and ranges are drawn as rings round their 5 km cells: from the city view on such a ring reads as a true boundary, so it goes
+const AREA_MAX_RPX = 200;
+
 const inVp = (it, vp, padKm) => it.x > vp.x0 - padKm && it.x < vp.x1 + padKm && it.y > vp.y0 - padKm && it.y < vp.y1 + padKm;
 
 /** Draw a list of sites with their painter (world transform, sizes from css px). Each claims its box first (the
@@ -37,15 +40,15 @@ function drawSites(ctx, vp, o, list, paint, hidden) {
 const wdOf = (it) => /-(Q\d+)$/.exec(it.data.id)?.[1]; // (lm-Q2670019)
 const shown = (list, hidden) => (hidden.size ? list.filter((it) => !hidden.has(it)) : list);
 
-export function makeLayers(model, on, { tips = {}, app = null } = {}) {
+export function makeLayers(model, on, { tips = {}, app = null, wantLines = null } = {}) {
   const m = model;
   const ver = () => `v${m.version}`;
   const grid = () => m.w.grid;
   // While a lens colours the map, roads and rail fade so the data stays readable.
   const lensAlpha = (o) => (o.lens ? 0.55 : 1);
 
-  // From BORDER_CLIP_RPX the roads stop at the national border: a hex road runs between the centres of hexes the grid
-  // gives to Vietnam, and a border hex's centre can lie abroad (QL.22 drawn ~1.5 km into Cambodia, loop 2D L3). The clip:
+  // From BORDER_CLIP_RPX the roads stop at the national border (the lines are cut by hex, and a border hex lies partly
+  // abroad: QL.22 drawn ~1.5 km into Cambodia, loop 2D L3). The clip:
   // the provinces' real outlines (ext/basemap) and the water hexes (a causeway over a bay stays). Cached per outline set.
   const BORDER_CLIP_RPX = 30;
   let clipOf = null, clipPath = null;
@@ -62,7 +65,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
       const n = pts.length >> 1, at = (k) => (a >= 0 ? k : n - 1 - k);
       P.moveTo(pts[2 * at(0)], pts[2 * at(0) + 1]);
       for (let k = 1; k < n; k++) P.lineTo(pts[2 * at(k)], pts[2 * at(k) + 1]);
-      P.closePath();
+      // (no closePath: a clip closes its shapes, and over 100,000 rings Chromium's cost 3.4 s)
     };
     for (const L of A.loops.values()) for (const pts of L) ring(pts);
     const hex = g.corners.flat(), q = new Float64Array(12);
@@ -77,17 +80,17 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
   }
   const roads = {
     id: "roads", z: 55, minRpx: ROAD_MIN_RPX,
-    visible: () => !!on.roads && !!m.net,
+    visible: () => { if (on.roads) wantLines?.(); return !!on.roads && !!m.net; }, // (minRpx is checked first)
     sig: ver,
     draw(ctx, vp, w, o) {
       ctx.globalAlpha = lensAlpha(o);
       if (o.Rpx >= BORDER_CLIP_RPX) { const c = nationClip(w); if (c) ctx.clip(c); } // (the layer's own save/restore: map.js)
-      drawRoads(ctx, m.net, vp, o);
+      drawRoads(ctx, m.net, vp, o, w.bridgeDecks);
     },
   };
   const rail = {
     id: "rail", z: 56, minRpx: ROAD_MIN_RPX,
-    visible: () => !!on.rail && !!m.net,
+    visible: () => { if (on.rail) wantLines?.(); return !!on.rail && !!m.net; },
     sig: ver,
     draw(ctx, vp, w, o) {
       ctx.globalAlpha = lensAlpha(o);
@@ -99,11 +102,11 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     visible: () => !!on.wonders && m.parks.length > 0,
     sig: ver,
     draw(ctx, vp, w, o) {
-      if (o.lens) return; // a lens owns the hex colours
+      if (o.lens || o.Rpx >= AREA_MAX_RPX) return; // a lens owns the hex colours
       drawProtected(ctx, m.parks, vp, o);
     },
-    hit(x, y) {
-      if (app?.state?.lens) return null; // not drawn under a lens (draw above): no tooltip either
+    hit(x, y, Rpx) {
+      if (app?.state?.lens || Rpx >= AREA_MAX_RPX) return null; // not drawn (draw above): no tooltip either
       const cell = grid().cellAt(x, y);
       if (cell < 0) return null;
       for (const p of m.parks) if (p.cells.has(cell)) return { kind: "park", data: p.wonder };
@@ -116,9 +119,10 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     visible: () => !!on.military && m.ranges.length > 0,
     sig: ver,
     draw(ctx, vp, w, o) {
-      drawRestricted(ctx, m.ranges, vp, o);
+      if (o.Rpx < AREA_MAX_RPX) drawRestricted(ctx, m.ranges, vp, o);
     },
     hit(x, y, Rpx) {
+      if (Rpx >= AREA_MAX_RPX) return null;
       const cell = grid().cellAt(x, y);
       if (cell < 0) return null;
       // forts on top get their own hit first (higher z); here, the range whose hexes hold the pointer

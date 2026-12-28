@@ -76,13 +76,13 @@ export function createAmbient(app) {
   }
 
   function drawSurf(ctx, v, s, f) {
-    const pad = R, A = surfArcs(w), bb = A.bbox; // (cached; rebuilt once when the coast kinds arrive: ext/water2d)
+    const pad = R, A = surfArcs(w), bb = A.bbox, near = Math.min(1, (13 - s) / 5); // (cached; rebuilt once when the coast kinds arrive: ext/water2d)
     ctx.strokeStyle = "#f4fbff";
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     for (let gph = 0; gph < 4; gph++) {
       const p = (Math.sin(f.t * 0.9 + gph * 1.571) + 1) / 2; // 0 → 1 → 0, ~7 s a cycle
-      const d = Math.max(R * (0.02 + 0.06 * p), (0.6 + 1.6 * p) / s); // (a surf zone's reach, ~100-400 m, at least a few css px: in km it ran far out at close zoom)
+      const d = Math.max(0.1 + 0.5 * p, (0.6 + 1.6 * p) / s); // (a surf zone's reach, ~20-120 m, at least a few css px)
       ctx.beginPath();
       let any = false;
       for (let k = 0; k < A.n; k++) {
@@ -95,10 +95,10 @@ export function createAmbient(app) {
       }
       if (!any) continue;
       // soft: a wide faint halo, then the thin crest
-      ctx.globalAlpha = 0.1 * (1 - p) + 0.02;
+      ctx.globalAlpha = near * (0.1 * (1 - p) + 0.02);
       ctx.lineWidth = 3 / s;
       ctx.stroke();
-      ctx.globalAlpha = 0.26 * (1 - p) + 0.04;
+      ctx.globalAlpha = near * (0.26 * (1 - p) + 0.04);
       ctx.lineWidth = 1.1 / s;
       ctx.stroke();
     }
@@ -108,6 +108,8 @@ export function createAmbient(app) {
   function drawRivers(ctx, v, s, f) {
     const Rpx = R * s;
     const mouthPx = (rank) => Math.min(Math.max(0.8, (10 - rank) * 0.24 * Math.sqrt(s / 0.25)), Rpx * 0.3); // water.js
+    const calm = Math.min(1, (26 - s) / 12); // (close up, from s 14 to 26, the dashes go: on the water's true shape they read as a road's lane marks, and ran up the bank)
+    if (calm <= 0) return;
     const minStep = 2.5 / s; // drop points closer than 2.5 css px
     ctx.save();
     clipOutLakes(ctx, w); // (as the ribbon: not across a lake, Trị An's reservoir; render/map.js)
@@ -123,7 +125,7 @@ export function createAmbient(app) {
       const speed = (7 + rank * 1.6) / s;
       ctx.lineDashOffset = -((f.t * speed) % (dash + gap));
       ctx.lineWidth = Math.max(0.6, Wm * 0.32) / s;
-      ctx.globalAlpha = 0.5;
+      ctx.globalAlpha = 0.5 * calm;
       ctx.beginPath();
       for (const rv of rivers) {
         if (rv.rank !== rank || !visible(rv.bbox, v, Wm / s)) continue;
@@ -195,7 +197,7 @@ export function createAmbient(app) {
       const v = cam.view(), s = cam.scale;
       drawGlints(ctx, v, s, f);
       if (f.lowPower && f.moving) return; // over budget on this device: only the glints while a pan or zoom runs
-      if (R * s >= 6) drawSurf(ctx, v, s, f);
+      if (R * s >= 6 && s < 13) drawSurf(ctx, v, s, f); // (its line may stray 500 m off the coast: closer in, it ran over the open water of a bay)
       drawRivers(ctx, v, s, f);
       if (this.clouds) drawClouds(ctx, cam, v, f);
     },

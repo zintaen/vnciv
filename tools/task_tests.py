@@ -117,13 +117,13 @@ def tasks(L):
 
     def watch_story(r, palette):
         if palette:
-            return None  # search no longer opens features (one opener each, Anh 2026-11-30)
+            return None  # search no longer opens features (one opener each, owner 2026-11-30)
         journey(r, "tet")
         return r.js("__app.journeys?.current?.id === 'tet'")
 
     def compare(r, palette):
         if palette:
-            return None  # search no longer opens features (one opener each, Anh 2026-11-30)
+            return None  # search no longer opens features (one opener each, owner 2026-11-30)
         # 📊 Số liệu
         r.click(r.pg.locator("#btn-data"))
         r.click(r.pg.locator(".an-tabs [data-view=compare]")); r.click(r.pg.locator(".an-sub [data-view=pair]"))
@@ -135,13 +135,13 @@ def tasks(L):
 
     def fly_over(r, palette):
         if palette:
-            return None  # search no longer opens features (one opener each, Anh 2026-11-30)
+            return None  # search no longer opens features (one opener each, owner 2026-11-30)
         journey(r, "fly")
         return r.js("__app.journeys?.current?.id === 'fly' || !!__app.tour?.active")
 
     def fly_along(r, palette):
         if palette:
-            return None  # search no longer opens features (one opener each, Anh 2026-11-30)
+            return None  # search no longer opens features (one opener each, owner 2026-11-30)
         journey(r, "mekong")
         return r.js("__app.journeys?.current?.id === 'mekong' || __app.explore.flyer.active === 'mekong'")
 

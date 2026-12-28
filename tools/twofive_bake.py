@@ -4,8 +4,8 @@ Chromium: web/assets/twofive/sprites.webp + sprites.json, and the figures again 
 Rerun after changing a model, catalog archetype, or landmark (kit packs, chars.json, tools/lod.py). Needs a GPU-backed
 Chromium for the shadows (macOS: ANGLE Metal).
 
-    uv run --with playwright --with pillow python tools/twofive_bake.py
-    uv run --with playwright --with pillow python tools/twofive_bake.py --only buffalo
+    uv run --with playwright==1.66.0 --with pillow python tools/twofive_bake.py
+    uv run --with playwright==1.66.0 --with pillow python tools/twofive_bake.py --only buffalo
 """
 from __future__ import annotations
 

@@ -40,11 +40,11 @@ async function catalog() {
   return cat;
 }
 
-let hexRoads = null; // per class: [{xy}] the drawn hex-road curves (chainRoads samples the layer's own curves)
+let hexRoads = null; // per class: [{xy}] the drawn hex-road curves (street/geom.js roadLines: the mapped lines the layer draws)
 async function roadsAt(Rpx, s) {
   if (!hexRoads) {
-    const infra = await A.loadData("infrastructure");
-    hexRoads = [0, 1].map((c) => G.chainRoads(A.w.grid, infra.roads, c, infra.bridges).map((pl) => ({ xy: Array.from(pl.xy) })));
+    const infra = await G.loadRoads(A);
+    hexRoads = [0, 1].map((c) => G.roadLines(infra, c).map((pl) => ({ xy: Array.from(pl.xy) })));
   }
   const on = A.mapArt?.on?.roads !== false, { inter, major } = IMP.roadWidths(Rpx), out = [];
   if (on && Rpx >= IMP.ROAD_MIN_RPX) for (const r of hexRoads[0]) out.push({ ...r, hw: inter / 2 / s });
@@ -117,17 +117,24 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // (the figures and the ground they are judged on from one state of the land: the city art's layout follows the water and
   // the sites, render/art/city.js waterV, and the coast, the lakes and the sites arrive lazily; one arriving between the
   // frames and the reading put a figure that stood on a street onto a block, a different city each run)
-  const landV = () => `${!!w.riverWidths}${!!w.coastCells}${!!w.isletCells}${!!w.lakeAt}${w.sitesV || 0}|${w.coastV || 0}`;
+  // (and the mapped shores, ext/world w.shoreWater, a tile of 32 map units at a time: which of the view's are drawn yet)
+  const hw = cam.w / 2 / cam.scale, hh = cam.h / 2 / cam.scale;
+  const shoreV = () => { let v = ""; if (w.shoreWater) for (let i = Math.floor((x - hw) / 32); i <= (x + hw) / 32; i++) for (let j = Math.floor((y - hh) / 32); j <= (y + hh) / 32; j++) v += w.shoreWater(i * 32 + 16, j * 32 + 16) === undefined ? 0 : 1; return v; };
+  await roadsAt(Rpx, cam.scale); await A.loadData("infrastructure"); // (here once: below they answer at once, so the judging sees the state just drawn)
+  const landV = () => `${!!w.riverWidths}${!!w.coastCells}${!!w.isletCells}${!!w.lakeAt}${w.sitesV || 0}|${w.coastV || 0}${shoreV()}`;
   for (let i = 0; i < 600 && !A.mapCurrent(); i++) await sleep(50);
   let F, v0;
-  for (let k = 0; k < 5; k++) { v0 = landV(); F = await figures(ms, trace); if (landV() === v0) break; await settled(); }
+  const still = async () => { for (let k = 0; k < 5; k++) { v0 = landV(); F = await figures(ms, trace); if (landV() === v0) break; await settled(); } };
+  await still();
   // a finer sprite page loads the first time a figure needs it, and until it decodes its figures are drawn from a coarser
   // sheet, blown up: measure again until none is (up to 10 s), instead of trusting one fixed window (CI's slower runners)
-  for (const t0 = realNow(); blurred && realNow() - t0 < 10000; ) F = await figures(ms, trace);
+  for (const t0 = realNow(); blurred && realNow() - t0 < 10000; ) await still(); // (that second look too: the shore arriving in it put walkers on water, Vũng Tàu)
   // (the city art's ground judged now, from the state the figures were drawn in: the awaits below (the roads, the
   // bridges) let a lazy chunk (the sites, the lakes) move the blocks, and a walker drawn on a street read as on a block,
   // Hà Nội s 14 on CI's first view, a different figure each run)
   const blockAt = new Map(CA.cityGroundAt ? F.map((f) => [f, CA.cityGroundAt(w, f.x, f.y, Rpx)]) : []);
+  // (and the water likewise: a tile's mapped shore arriving meanwhile put walkers drawn on the land before it on water, Vũng Tàu)
+  const wetAt = new Set(F.filter((f) => land(f.x, f.y) && WT.waterDrawnAt(w, f.x, f.y, cam.scale, -1.5 / cam.scale)));
   // roads drawn at this zoom: the hex roads (not where a square's veil covers them) and the square's streets
   const hex = await roadsAt(Rpx, cam.scale), S = A.streets, va = WI.veilAlpha(Rpx);
   const scs = S ? [...S.scenes.values()].filter((sc) => Rpx >= 110 && sc.state === 2) : [];
@@ -149,7 +156,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // on a built block: people and land animals standing inside a city-art block (render/art/city.js cityGroundAt 2), not
   // on its streets, parks or squares (owner 2026-12-03: figures packed among and on Vũng Tàu's houses)
   const built = CA.cityGroundAt ? landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && blockAt.get(f) === 2) : [];
-  const river = landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && land(f.x, f.y) && WT.waterDrawnAt(w, f.x, f.y, cam.scale, -1.5 / cam.scale) && !onBridge(f.x, f.y));
+  const river = landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && wetAt.has(f) && !onBridge(f.x, f.y));
   // vessels on land (a catalog vessel, or a sheet's boat: models.js unit "len"; the ships, fishing boats and ferries of
   // ext/flows and ext/sacred are sheet stickers, no archetype): not over the sea, a lake's or the delta's water cells,
   // nor within a drawn river's half width + 3 css px of its line (world rivers, their measured widths: water2d; a sampan on the Hậu is on water)
@@ -158,8 +165,8 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   if (glyphs) { // the terrain stamps of one re-render (dev/sweep.js), at their ground point
     const SW = await import(new URL("dev/sweep.js", document.baseURI));
     const fr = await SW.frame({ x, y, s, keepRecs: true });
-    stamps = (fr.sprites || []).filter((q) => /^step:40:/.test(q.l) && !/:(pond|marsh|ice|cracks|coffee|meadow|pasture|suburbGround)$/.test(q.l))
-      .map((q) => { const [wx, wy] = cam.toWorld((q.b[0] + q.b[2]) / 2, q.b[1] + (/:suburbBuild$/.test(q.l) ? 0.5 : 0.84) * (q.b[3] - q.b[1])); return { l: q.l, x: wx, y: wy, e: Math.max(4, 0.2 * (q.b[2] - q.b[0])) / cam.scale }; }); // (blocks: drawn to fit their patch)
+    stamps = (fr.sprites || []).filter((q) => /^step:40:/.test(q.l) && !/:(pond|marsh|ice|cracks|coffee|meadow|pasture)$/.test(q.l))
+      .map((q) => { const [wx, wy] = cam.toWorld((q.b[0] + q.b[2]) / 2, q.b[1] + 0.84 * (q.b[3] - q.b[1])); return { l: q.l, x: wx, y: wy, e: Math.max(4, 0.2 * (q.b[2] - q.b[0])) / cam.scale }; }); // (blocks: drawn to fit their patch)
   }
   // (a stamp's ground point is estimated from its box, and art is not centred in it: within 4 css px or a fifth of its
   // width of land counts as land)
@@ -234,6 +241,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
     Rpx: +Rpx.toFixed(1),
     figures: F.length,
     vehicles: veh.length,
+    cars: F.filter((f) => f.a?.domain === "vehicle" && f.t === t0).length, // (in one frame, whatever the frame rate)
     offRoad: offRoad.length,
     offRoadAt: brief(offRoad),
     blurred,
@@ -308,7 +316,7 @@ export async function settled(maxMs = 20000) {
     H.setProbe((sh, ctx) => { if (ctx.canvas === cv) n++; });
     for (let j = 0; j < 2; j++) { A.requestDraw(); await fr(); }
     H.setProbe(null);
-    calm = !busy() && n > 0 && last >= 0 && Math.abs(n - last) <= Math.max(2, 0.02 * Math.max(n, last)) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
+    calm = !busy() && !A.people?.state.life?.planning && n > 0 && last >= 0 && Math.abs(n - last) <= Math.max(2, 0.02 * Math.max(n, last)) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
     if (calm >= 2) return true;
     zeroCalm = !busy() && n === 0 && A.mapCurrent() && realNow() - t0 >= 4000 ? zeroCalm + 1 : 0;
     if (zeroCalm >= 2) return true;
@@ -324,9 +332,11 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500, countKept =
   cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
   for (let k = 0; k < 2; k++) await frame();
   await settled();
+  for (let i = 0; i < 600 && !A.mapCurrent(); i++) await sleep(50); // (its symbols are the cached map's: on a slow machine that one was still without its last data, 18 of them for 70)
+  await settled();
   const Cat = await catalog(), dom = new Map();
   const domOf = (k) => { let d = dom.get(k); if (d === undefined) { const [sh, id, v] = k.split(":"), m = MD.modelFor(sh, id, +v || 0); dom.set(k, (d = (m && Cat.get(m.asset)?.domain) || "other")); } return d; };
-  const tally = (list) => { const o = {}; for (const q of list) if (q.k !== "sym") { const k = domOf(q.k); o[k] = (o[k] || 0) + 1; } return o; };
+  const tally = (list) => { const o = {}; for (const q of list) if (!q.k.startsWith("sym")) { const k = domOf(q.k); o[k] = (o[k] || 0) + 1; } return o; };
   // the same view at rest (cam at x, y, scale sc): each kind's figures a frame, over 4 frames
   const restAt = async (rx, ry, sc) => {
     cam.stop?.(); cam.scale = sc; cam.x = rx; cam.y = ry; A.requestDraw();
@@ -366,14 +376,15 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500, countKept =
   });
   // the cached map's art: its symbol-scale stamps drawn live (main.js drawSymbols: followed like the figures), and the
   // bitmap itself (its blit scale this frame: what the world-scale art shows through the gesture)
-  let symL = null, symCv = new Set(), nSym = 0;
+  globalThis.__mapDebug ??= {}; A.invalidate?.(); // (the stamps name their layer)
+  let symL = null, symCv = new Map(), nSym = 0;
   const Pr = CanvasRenderingContext2D.prototype, di = Pr.drawImage;
   Pr.drawImage = function (img, ...a) {
     if (this.canvas === cv && a.length === 4) {
-      if (A.mapSymbols() !== symL) { symL = A.mapSymbols(); symCv = new Set(symL.map((q) => q.spr.canvas)); nSym = Math.max(nSym, symL.length); }
-      if (symCv.has(img)) { // (one key for all: a re-render may draw a stamp from a sprite of another size bucket)
+      if (A.mapSymbols() !== symL) { symL = A.mapSymbols(); symCv = new Map(symL.map((q) => [q.spr.canvas, `sym:${q.tag}:${q.spr.x0},${q.spr.y0}`])); nSym = Math.max(nSym, symL.length); }
+      if (symCv.has(img)) { // (one key a picture, by its layer and its box, whatever the size bucket: a clump that fades in where a single tree stood, at a new level of the art, is no jump)
         const [ex, ey, ew, eh] = a, d = cv.width / cam.w, [wx, wy] = cam.toWorld((ex + ew / 2) / d, (ey + eh) / d);
-        (cur ||= { s: cam.scale, f: [] }).f.push({ k: "sym", x: wx, y: wy, u: eh / d });
+        (cur ||= { s: cam.scale, f: [] }).f.push({ k: symCv.get(img), x: wx, y: wy, u: eh / d });
       }
     }
     return di.call(this, img, ...a);
@@ -449,21 +460,21 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500, countKept =
     const A0 = frames[i - 1], B0 = frames[i], by = new Map(), byB = new Map();
     for (const f of A0.f) (by.get(f.k) || by.set(f.k, []).get(f.k)).push(f);
     for (const f of B0.f) (byB.get(f.k) || byB.set(f.k, []).get(f.k)).push(f);
-    const sz = {}, sa = {};
+    const sz = {}, sa = {}, at = {};
     B0.f.forEach((b, j) => {
       let best = null, d1 = Infinity, d2 = Infinity;
       for (const a of by.get(b.k) || []) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < d1) { d2 = d1; d1 = d; best = a; } else if (d < d2) d2 = d; }
-      const tol = ((b.k === "sym" ? 0.05 : 0.2) * b.u) / B0.s; // (icons stand close in a city: a tight match)
+      const tol = ((b.k.startsWith("sym") ? 0.05 : 0.2) * b.u) / B0.s; // (icons stand close in a city: a tight match)
       if (!best || d1 > tol || d2 < 3 * d1 + 1e-9 && d2 < 2 * tol) return;
       // both ways: b is also the nearest of its kind to best in this frame (a figure hidden by the declutter in one frame
       // left its neighbour of another scale passing for it: the country's far houses stand closer than a pixel)
       for (const c of byB.get(b.k)) if (c !== b && Math.hypot(c.x - best.x, c.y - best.y) < d1) return;
-      sa[j] = best.u; sz[j] = b.u; followed++;
+      sa[j] = best.u; sz[j] = b.u; at[j] = b; followed++;
     });
-    pairs.push({ s: A0.s, sizes: sa }, { s: B0.s, sizes: sz });
+    pairs.push({ s: A0.s, sizes: sa }, { s: B0.s, sizes: sz, at });
   }
   const bad = [];
-  for (let i = 0; i < pairs.length; i += 2) for (const v of Rl.scaleContinuity([pairs[i], pairs[i + 1]])) bad.push({ frame: (i >> 1) + 1, s: +pairs[i + 1].s.toFixed(3), why: v.why, from: +v.from.toFixed(2), to: +v.to.toFixed(2) });
+  for (let i = 0; i < pairs.length; i += 2) for (const v of Rl.scaleContinuity([pairs[i], pairs[i + 1]])) bad.push({ k: pairs[i + 1].at[v.id].k, x: +pairs[i + 1].at[v.id].x.toFixed(1), y: +pairs[i + 1].at[v.id].y.toFixed(1), frame: (i >> 1) + 1, s: +pairs[i + 1].s.toFixed(3), why: v.why, from: +v.from.toFixed(2), to: +v.to.toFixed(2) });
   return { frames: frames.length, s0: s, s1: +sEnd.toFixed(3), followed, symbols: nSym, nBad: bad.length, bad: bad.slice(0, 8),
     still: still.map((r) => [+r.s.toFixed(2), Math.round(Object.values(r.c).reduce((a, b) => a + b, 0))]),  nLost: kept.length, lostShare: +lostShare.toFixed(3), lost: kept.slice(0, 5), before,
     stillBy: still.map((r) => Object.fromEntries(Object.entries(r.c).map(([k, n]) => [k, Math.round(n)]))), duringBy: during.filter((_, i) => i % 6 === 0).map((f) => [+f.s.toFixed(2), f.c]) };
@@ -660,10 +671,15 @@ export async function borderSea({ x, y, s }) {
   // slow first render was grabbed half drawn, the sea dark, and read as 17 of 453 points the band changed)
   const current = async () => { await sleep(100); for (let i = 0; i < 600 && !A.mapCurrent(); i++) await sleep(50); await settled(8000); };
   await current();
+  // (the true land cover is part of what the band paints, and comes over the network: judged before it, the forest and rice the
+  // band laid over Móng Cái's sea and lakes went unseen; cover: it was there)
+  const TR = await import("../js/render/art/terrain.js"), covered = () => TR.landCovers(cam.view(), A.w.grid.R * s);
+  if (A.w.grid.R * s >= 200) for (let i = 0; i < 1200 && !covered(); i++) await sleep(50);
+  const cover = covered(); await current();
   // (one held clock for both grabs, the frames' too: what moves over the sea, the weather's rain streaks at Hà Tiên, the boats, stands
   // where it stood, so only the band can differ; CI's software GL read 3 of 125 streak points as the band's, #179)
-  const pn = performance.now, T = pn.call(performance), dn = Date.now, D = Date.now(), raf = window.requestAnimationFrame;
-  performance.now = () => T; Date.now = () => D; window.requestAnimationFrame = (cb) => raf((_) => cb(T)); // (the frame's own time too: app.motion steps by it)
+  const pn = performance.now, T = pn.call(performance), dn = Date.now, D = Date.now(), raf = window.requestAnimationFrame; let run = 0;
+  performance.now = () => T + run; Date.now = () => D + run; window.requestAnimationFrame = (cb) => raf((_) => cb(T + run)); // (the frame's own time too: app.motion steps by it)
   for (let i = 0; i < 3; i++) { A.requestDraw(); await new Promise((r) => raf(() => r())); } // (the last step to the held time lands before the first grab)
   const w = A.w, cv = document.getElementById("map"), k = cv.width / cam.w, pts = [];
   for (let sy = 60; sy < cam.h - 20; sy += 24) for (let sx = 12; sx < cam.w; sx += 24) {
@@ -672,11 +688,18 @@ export async function borderSea({ x, y, s }) {
   }
   const sc = Object.assign(document.createElement("canvas"), { width: cv.width, height: cv.height }).getContext("2d", { willReadFrequently: true }); // (read back from a copy: the map's own canvas warns on a second read)
   const grab = () => { sc.clearRect(0, 0, cv.width, cv.height); sc.drawImage(cv, 0, 0); const d = sc.getImageData(0, 0, cv.width, cv.height).data; return pts.map(([sx, sy]) => { const i = (Math.round(sy * k) * cv.width + Math.round(sx * k)) * 4; return [d[i], d[i + 1], d[i + 2]]; }); };
-  const on = grab(), L = A.staticLayers().find((l) => l.id === "border2d"), { draw, sig } = L;
-  L.draw = () => {}; L.sig = () => "off"; A.requestDraw(); for (let i = 0; i < 600 && !A.mapCurrent(); i++) await sleep(50); for (let i = 0; i < 2; i++) { A.requestDraw(); await new Promise((r) => raf(() => r())); }
-  const off = grab();
-  L.draw = draw; L.sig = sig; performance.now = pn; Date.now = dn; window.requestAnimationFrame = raf; A.requestDraw();
-  const at = [];
-  pts.forEach((p, j) => { if (Math.abs(on[j][0] - off[j][0]) + Math.abs(on[j][1] - off[j][1]) + Math.abs(on[j][2] - off[j][2]) > 30) at.push([...p, ...on[j], ...off[j]]); });
-  return { n: pts.length, notSea: at.length, at: at.slice(0, 8) };
+  const L = A.staticLayers().find((l) => l.id === "border2d"), { draw, sig } = L, differ = (p, q) => pts.map((_, j) => j).filter((j) => Math.abs(p[j][0] - q[j][0]) + Math.abs(p[j][1] - q[j][1]) + Math.abs(p[j][2] - q[j][2]) > 30);
+  // (the clock runs while the map draws itself anew, or its cross-fade would never end and the grab be of the middle of one; then back to the held time)
+  const drawn = async () => { A.requestDraw(); await new Promise((r) => raf(() => r())); for (let i = 0; i < 600 && !A.mapCurrent(); i++) { run += 50; A.requestDraw(); await sleep(50); } run = 0; for (let i = 0; i < 2; i++) { A.requestDraw(); await new Promise((r) => raf(() => r())); } return grab(); };
+  // (with the band, without it, with it again: what differs between the two with it came in meanwhile, a shoreline's square or
+  // a model on a slow machine, and says nothing of the band: once more till the map stands still, the few that never do left out)
+  let on = grab(), off, turns = 0, late;
+  do {
+    if (turns) { await sleep(1500); on = await drawn(); }
+    L.draw = () => {}; L.sig = () => `off${turns}`; off = await drawn(); // (a name a turn: the map keeps its last pictures by it)
+    L.draw = draw; L.sig = sig; const again = await drawn(); late = differ(on, again);
+  } while (late.length > 0.02 * pts.length && ++turns < 4);
+  performance.now = pn; Date.now = dn; window.requestAnimationFrame = raf; A.requestDraw();
+  const at = differ(on, off).filter((j) => !late.includes(j)).map((j) => [...pts[j], ...on[j], ...off[j]]);
+  return { n: pts.length - late.length, notSea: at.length, late: late.length, turns, cover, at: at.slice(0, 8) };
 }

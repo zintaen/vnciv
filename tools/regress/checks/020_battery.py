@@ -20,10 +20,10 @@ CHECKS = [
     idle("idle: a lens stops drawing when unfocused and wakes on focus", "#lens=density&layers=traffic"),
     idle("idle: wildlife (close, migrating flocks) stops drawing when unfocused and wakes on focus", "#layers=wildlife&at=4480,1940,3"),
     idle("idle: the streets' shared traffic (world core, Hà Nội close up) stops drawing when unfocused and wakes on focus", "#at=4131.5,1511,1000", live="__app.streets.shown > 1"),
-    dict(name="world core: inside a scene square at street zoom the city art fades under the veil (smoothly by zoom) and the real streets and shared traffic show",
+    dict(name="world core: inside a scene square at street zoom the country tiles' art fades under the veil (smoothly by zoom) and the real streets and shared traffic show",
          url="#at=4131.5,1511,1000",
          steps=[("until", "__app.streets?.scenes.get('hn')?.state === 2 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100"),  # (past the sim's catch-up, when one placeholder counts)
-                ("js", "import('./js/ext/world/index.js').then((m) => { window.__V = [100, 110, 140, 170, 1000].map(m.veilAlpha); })"), ("until", "!!window.__V")],
+                ("js", "import('./js/ext/world/index.js').then((m) => { window.__V = [175, 500, 563, 625, 1000].map(m.veilAlpha); })"), ("until", "!!window.__V")],
          expect="__app.staticLayers().find((l) => l.id === 'streets').z > 60 && __V[0] === 0 && __V[1] === 0 && __V[2] > 0 && __V[2] < 1 "
                 "&& __V[3] === 1 && __V[4] === 1 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),  # (the 2.5D layer, ext/twofive, draws the shared traffic where it runs)
     # the world's invariants (web/js/core/rules.js) through the 2D probe (web/dev/probe2d.js) at the sweep's zooms (tools/
@@ -47,22 +47,23 @@ CHECKS = [
     *[dict(name=f"rules 2D: figure sizes follow a {how} zoom continuously ({path})", url=url, vp=vp,
            steps=[DAY, ("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of {zs}) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}', countKept: false }})); window.__ZC = R; }})"),
                   ("until", "!!window.__ZC", 120000)],
-           expect=f"__ZC.every((r) => r.nBad === 0 && r.followed > 1000 && r.s1 > r.s0 * 1.3) && __ZC.at(-1).symbols >= {nsym} || (console.log(JSON.stringify(__ZC.map((r) => ({{ f: r.followed, sym: r.symbols, n: r.nBad, s: [r.s0, r.s1], bad: r.bad }})))), false)")
+           expect=f"__ZC.every((r) => r.nBad === 0 && r.followed > 1000 && r.s1 > r.s0 * 1.3) && __ZC[0].symbols >= {nsym} || (console.log(JSON.stringify(__ZC.map((r) => ({{ f: r.followed, sym: r.symbols, n: r.nBad, s: [r.s0, r.s1], bad: r.bad }})))), false)")
       for how, path, url, vp, zs, nsym in [("wheel", "baked sprites", "", (1440, 900), [0.9, 3], 0),
                                           ("wheel", "models", "?twofive=1", (1440, 900), [0.9, 3], 0),
                                           ("trackpad", "the cached map's icons and upright art", "", (1440, 900), [3, 10], 50)]],
-    # the wheel (owner 2026-12-06, the Google Maps way): a trackpad's two-finger scroll (small pixel deltas, sideways too)
-    # pans and keeps the zoom; a pinch (ctrlKey wheel) zooms; a mouse wheel (tens of px a notch, or lines) zooms
-    dict(name="wheel: a trackpad scroll pans, a pinch and a mouse wheel zoom (2D map)", url="#at=4131,1511,6",
+    # the wheel zooms, whatever sends it (owner 2026-12-25): a trackpad's two fingers up and down (small pixel deltas), a
+    # pinch (ctrlKey wheel), a mouse wheel (tens of px a notch, or lines); sideways only does nothing; from level 5: the five zooms end under the flat map's last scale of 40
+    dict(name="wheel: a trackpad scroll, a pinch and a mouse wheel zoom (2D map)", url="#at=4131,1511,5",
          steps=[("settle",), ("js", "(async () => { const cam = __app.cam, cv = document.getElementById('map'), r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
                        " const wh = (o) => cv.dispatchEvent(new WheelEvent('wheel', { deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true, ...o })); const at = () => [cam.x, cam.y, cam.scale]; const R = {};"
-                       " cam.stop?.(); let a = at(); for (let k = 0; k < 10; k++) { wh({ deltaX: 20, deltaY: 10 }); await T(16); } await T(400); let b = at(); R.scroll = [b[0] - a[0], b[1] - a[1], b[2] / a[2], a[2]];"
+                       " cam.stop?.(); let a = at(); for (let k = 0; k < 10; k++) { wh({ deltaX: 20 }); await T(16); } await T(400); let b = at(); R.side = [b[0] - a[0], b[1] - a[1], b[2] / a[2]];"
+                       " a = at(); for (let k = 0; k < 20; k++) { wh({ deltaX: 3, deltaY: -10 }); await T(16); } await T(400); b = at(); R.scroll = b[2] / a[2];"
                        " a = at(); for (let k = 0; k < 10; k++) { wh({ deltaY: -10, ctrlKey: true }); await T(16); } await T(400); b = at(); R.pinch = b[2] / a[2];"
                        " a = at(); for (let k = 0; k < 3; k++) { wh({ deltaY: -100 }); await T(40); } await T(400); b = at(); R.wheel = b[2] / a[2];"
                        " a = at(); for (let k = 0; k < 3; k++) { wh({ deltaY: -3, deltaMode: 1 }); await T(40); } await T(400); b = at(); R.lines = b[2] / a[2];"
                        " window.__WH = R; })()"),
                 ("until", "!!window.__WH", 20000)],
-         expect="Math.abs(__WH.scroll[0] * __WH.scroll[3] - 200) < 2 && Math.abs(__WH.scroll[1] * __WH.scroll[3] - 100) < 2 && __WH.scroll[2] === 1 && __WH.pinch > 1.1 && __WH.wheel > 1.3 && __WH.lines > 1.3 || (console.log(JSON.stringify(__WH)), false)"),
+         expect="__WH.side.join() === '0,0,1' && __WH.scroll > 1.3 && __WH.pinch > 1.1 && __WH.wheel > 1.3 && __WH.lines > 1.3 || (console.log(JSON.stringify(__WH)), false)"),
     # a Mac trackpad pinch (ctrlKey wheel events at ~60 Hz): every kind of figure stays drawn through it, as many as the
     # same view shows at rest (owner 2026-11-30: the buffalo vanished while pinching and came back on release; core/rules.js
     # countKept by catalog domain), and sizes stay continuous; the gesture and its views at rest under one held clock
@@ -92,7 +93,9 @@ CHECKS = [
           "F.every((f) => !f.error && f.seams.length === 0) && F.slice(1).every((f) => f.holes.flat < 6)"),
     sweep("the national view: no label on another label; the country zoom renders the static map well under a second",
           [dict(x=5921.4, y=4500, s=0.0907), dict(x=4056.6, y=3416.2, s=0.3)],
-          "F.every((f) => !f.error) && F[0].overlaps.labels.length === 0 && F[1].staticMs < 600"),
+          # (600 ms, or on a slow machine four times what the whole country just took it: GitHub's software canvas needed 211 and
+          # 620 ms on one runner, where the whole check took 10 s and not 7)
+          "F.every((f) => !f.error) && F[0].overlaps.labels.length === 0 && F[0].staticMs < 400 && F[1].staticMs < Math.max(600, 4 * F[0].staticMs)"),
     sweep("icons of different layers never sit on each other (the shared declutter, app/declutter.js)",
           [dict(x=4056.6, y=1248.8, s=0.3), dict(x=4131, y=1511, s=3.2), dict(x=4550, y=7199, s=3.2)],
           "F.every((f) => !f.error) && F.reduce((n, f) => n + f.overlaps.markers.length, 0) <= 6"),
@@ -103,7 +106,7 @@ CHECKS = [
     # round 20: the overlay states (all 0 frames unfocused then)
     idle("idle: a journey stops drawing when unfocused and wakes on focus", "#journey=tet&js=3"),
     idle("idle: the flight over Vietnam stops drawing when unfocused and wakes on focus", "#journey=fly"),
-    # phase J: old links open the journeys and are rewritten (story=… step=…, tour=1); the present (Anh 2026-11-30): a
+    # phase J: old links open the journeys and are rewritten (story=… step=…, tour=1); the present (owner 2026-11-30): a
     # removed history journey's link (story=, journey=), borders=… and year=… open the map at now, the key dropped, no error
     dict(name="journeys: old story / tour links open the journey and are rewritten; removed history links (story=, journey=, borders=, year=) open the map at now",
          url="#story=rice&step=2", steps=[("until", "__app.journeys?.current?.id==='rice' && !location.hash.includes('story=')", 20000),

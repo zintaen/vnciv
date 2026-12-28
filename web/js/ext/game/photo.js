@@ -2,6 +2,7 @@
 // Hides HUD chrome except minimal `.gm-photobar`, adjusts lens focal length (24mm–85mm) & time-of-day (0..24h),
 // supports a tethered aerial Drone camera (`drone.js`, maxRadius 180 m, altitude 1.5..120 m),
 // captures 480px JPEG snapshots into `journal.js` (MAX_PHOTOS = 24), and stamps `lm:<city>:<name>` in `gamestate.js`.
+import { keyName, keyOf } from "./keys.js";
 import "../../i18n/vi-drone.js";
 import { t } from "../../i18n.js";
 import { esc, int } from "../../format.js";
@@ -179,7 +180,7 @@ export function openPhotoAlbumDialog(S, { storage = globalThis.localStorage } = 
         <img src="${esc(p.src)}" alt="${esc(p.caption || p.place)}" loading="lazy">
         <figcaption><b>${esc(p.caption || p.place || p.city)}</b><small>${p.fov ? `${fovToMm(p.fov)}mm` : ""}${p.hour != null ? ` · ${fmtHour(p.hour)}` : ""}</small></figcaption>
       </figure>`).join("")}</div>`
-    : `<p class="gm-muted">${esc(t("Album is empty. Press P to enter Photo Mode and capture views."))}</p>`;
+    : `<p class="gm-muted">${esc(t("Album is empty. Press {k} to enter Photo Mode and capture views.", { k: keyName(keyOf("photomode")) }))}</p>`;
 
   S.dialog(`<h2>📸 ${esc(t("Landmark Passport Album"))}</h2>
     <p class="gm-muted">${esc(t("{photos}/{max} photos · {stamps} landmark stamps", { photos: int(j.photos.length), max: MAX_PHOTOS, stamps: int(stamps.length) }))}</p>
@@ -242,7 +243,7 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
       </div>
       <div class="gm-phdrone" data-ph-drone-hud hidden>
         <span class="gm-phstat" data-ph-val="drone-stat">${esc(t("ALT"))} 2m · 0m / ${DRONE_MAX_RADIUS}m</span>
-        <span class="gm-phhint">${esc(t("WASD fly · Space/Shift altitude · Drag look"))}</span>
+        <span class="gm-phhint">${esc(t("WASD to fly · Space up, Shift down · Drag to look"))}</span>
       </div>
       <div class="gm-phacts">
         <button type="button" class="gm-btn" data-ph="drone" aria-pressed="false" title="${esc(t("Toggle aerial drone camera"))}">🛸 ${esc(t("Drone"))}</button>
@@ -316,7 +317,7 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
         return Math.max(Number.isFinite(g) ? g : fallback, Number.isFinite(wl) ? wl : -Infinity);
       };
       const anchorZ = groundAt(ax, ay, 0);
-      const startZ = anchorZ + (S.funZ || 0) + 2.2;
+      const startZ = anchorZ + (S.feetZ || 0) + 2.2;
       droneState = createDroneState({
         anchorX: ax,
         anchorY: ay,
@@ -526,7 +527,7 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
 }
 
 export const CSS = `
-.gm.gm-photomode :is(.gm-top, .gm-hud, .gm-chatbtn, .gm-prompt, .gm-note, .gm-aim, .gm-jobpill, .gm-drivehud, .gm-set) { display: none !important; }
+.gm.gm-photomode :is(.gm-top, .gm-hud, .gm-chatbtn, .gm-prompt, .gm-note, .gm-jobpill, .gm-drivehud, .gm-set) { display: none !important; }
 .gm-photobar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 8; width: min(640px, calc(100% - 24px)); padding: 12px 16px; border-radius: 16px; background: var(--glass, rgba(8,12,22,.62)); border: 1px solid var(--glass-line, rgba(246,238,242,.22)); color: var(--hud-ink, #f6eef2); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); display: flex; flex-direction: column; gap: 10px; }
 .gm-photobar[hidden], .gm-photobar [hidden] { display: none; }
 .gm-phctrl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

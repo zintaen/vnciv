@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { touchOnly } from "./touch.js";
+const win = (touch, fine, w, h) => ({ navigator: { maxTouchPoints: touch }, matchMedia: () => ({ matches: fine }), screen: { width: w, height: h } });
+assert.equal(touchOnly(win(0, true, 1440, 900)), false, "a computer");
+assert.equal(touchOnly(win(0, false, 1280, 720)), false, "a computer without any pointer (a test machine)");
+assert.equal(touchOnly(win(10, true, 1536, 864)), false, "a laptop with a touch screen");
+assert.equal(touchOnly(win(5, false, 390, 844)), true, "a phone");
+assert.equal(touchOnly(win(5, true, 412, 915)), true, "a phone with a pen");
+assert.equal(touchOnly(win(5, false, 1024, 1366)), true, "a tablet");
+assert.equal(touchOnly(win(5, true, 1024, 1366)), false, "a tablet with a trackpad and keys");
+console.log("touch: ok");

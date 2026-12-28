@@ -1,6 +1,6 @@
 """tools/regress checks: seed parity, same place + same time ⇒ same entities in 2D and 3D (web/dev/parity.js).
 
-Core's shared traffic sim, rebuilt in the page from the scene's roads alone, is the reference. The atlas (sprites and
+A second viewer of the scene's one run of core's traffic sim is the reference (its time held, so nobody moves on between). The atlas (sprites and
 models mode) and the role-play each hold the same agents (same ids, kinds and places) and draw only a subset by their
 own rule (the map: showAt by zoom, in view, edge fade; the role-play: within DRAW_R of the player). The pure half is
 web/js/core/parity.test.mjs. A change in 3D that moves the 2D traffic (or the reverse) fails here.
@@ -8,7 +8,7 @@ web/js/core/parity.test.mjs. A change in 3D that moves the 2D traffic (or the re
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
 SCENES = ["hn", "hcm", "can-tho"]
-# 2026-06-15 07:30:20 and 17:45:50 Vietnam time (Unix s): mid-window (core/sim.js WINDOW 120 s, FADE 3 s)
+# 2026-06-15 07:30:20 and 17:45:50 Vietnam time (Unix s)
 TIMES = [1781483420, 1781520350]
 RUNS = ", ".join(f"['{s}', {t}]" for s in SCENES for t in TIMES)
 MAP2D = ("import('./dev/parity.js').then(async (m) => { const R = []; for (const [scene, t] of [" + RUNS + "]) "

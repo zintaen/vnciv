@@ -3,7 +3,7 @@
 import {
   Box3, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter,
   Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
-  Raycaster, RGBAFormat, SRGBColorSpace, Vector3,
+  RGBAFormat, SRGBColorSpace, Vector3,
 } from "../../../vendor/three/three.module.js";
 import { wear } from "../look/shade.js";
 
@@ -393,6 +393,29 @@ function drawLiveryDecalCanvas(canvas, key) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("CẢNH SÁT · CSGT", w * 0.5, h * 0.38, w * 0.88);
+  } else if (key === "procuracy_door" || key === "rescue_door") {
+    ctx.fillStyle = key === "rescue_door" ? "#f4f1e8" : "#164294";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = key === "rescue_door" ? "#a51f1c" : "#ffffff";
+    ctx.font = `900 ${Math.round(h * 0.5)}px Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(key === "rescue_door" ? "CỨU NẠN CỨU HỘ" : "KIỂM SÁT", w * 0.5, h * 0.52, w * 0.88);
+  } else if (key === "funeral_door") {
+    ctx.fillStyle = "#ecebe6";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#26282a";
+    ctx.font = `700 ${Math.round(h * 0.6)}px Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("XE TANG LỄ", w * 0.5, h * 0.54, w * 0.88);
+  } else if (key === "fire_door") {
+    ctx.fillStyle = "#cf3126"; ctx.fillRect(0, 0, w, h); // (the body's red)
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `900 ${Math.round(h * 0.74)}px Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("CHỮA CHÁY · 114", w * 0.5, h * 0.54, w * 0.94);
   } else if (key === "ambulance_door") {
     ctx.fillStyle = "#d92626";
     ctx.fillRect(0, 0, w, Math.round(h * 0.70));
@@ -492,11 +515,7 @@ const bodyLayoutCache = new Map();
 
 const _invWorld = new Matrix4();
 const _meshBox = new Box3();
-const _rayOrig = new Vector3();
-const _rayDir = new Vector3();
 const _hitLocal = new Vector3();
-const _hitNorm = new Vector3();
-const _raycaster = new Raycaster();
 
 function collectBodyMeshes(object) {
   object.updateMatrixWorld(true);
@@ -527,19 +546,35 @@ function collectBodyMeshes(object) {
   return { body, meshes };
 }
 
+const soups = new WeakMap(); // the meshes of a body → their triangles in the object's frame [9 numbers each], and which side of them is seen
+function soup(object, meshes) {
+  let s = soups.get(meshes); if (s) return s;
+  _invWorld.copy(object.matrixWorld).invert(); soups.set(meshes, (s = []));
+  for (const m of meshes) {
+    if (!m.geometry?.attributes.position) continue; // (an empty part)
+    const g = m.geometry, a = g.attributes.position, ix = g.index, r = g.drawRange, n0 = r.start, n1 = Math.min(ix ? ix.count : a.count, r.start + r.count), n = Math.max(0, n1 - n0), M = new Matrix4().multiplyMatrices(_invWorld, m.matrixWorld);
+    const V = new Float32Array(a.count * 3), out = new Float32Array(n * 3); for (let i = 0; i < a.count; i++) _hitLocal.fromBufferAttribute(a, i).applyMatrix4(M).toArray(V, i * 3);
+    for (let i = n0; i < n1; i++) { const j = (ix ? ix.getX(i) : i) * 3, k = (i - n0) * 3; out[k] = V[j]; out[k + 1] = V[j + 1]; out[k + 2] = V[j + 2]; }
+    s.push({ P: out, side: (Array.isArray(m.material) ? m.material[0] : m.material)?.side ?? 0, flip: M.determinant() < 0 ? -1 : 1 });
+  }
+  return s;
+}
+/** The first point of the body a ray along one axis of the object meets → {point, normal} | null. (Its own loop over plain
+ *  numbers: three's Raycaster took 60 ms for the dozen rays of one new vehicle, a pause the player saw.) */
 function rayHitLocal(object, meshes, ox, oy, oz, dx, dy, dz) {
   if (!meshes.length) return null;
-  _rayOrig.set(ox, oy, oz).applyMatrix4(object.matrixWorld);
-  _rayDir.set(dx, dy, dz).transformDirection(object.matrixWorld);
-  _raycaster.set(_rayOrig, _rayDir);
-  const hits = _raycaster.intersectObjects(meshes, false);
-  if (!hits.length) return null;
-  const h0 = hits[0];
-  let normal = null;
-  if (h0.face?.normal && h0.object?.matrixWorld) {
-    normal = _hitNorm.copy(h0.face.normal).transformDirection(h0.object.matrixWorld).transformDirection(_invWorld).normalize().clone();
+  const o = [ox, oy, oz], d = [dx, dy, dz], A = dx ? 0 : dy ? 1 : 2, B = (A + 1) % 3, C = (A + 2) % 3, oa = o[A], ob = o[B], oc = o[C], da = d[A]; let best = Infinity, bp = null, bi = 0, bf = 1;
+  for (const { P, side, flip } of soup(object, meshes)) for (let i = 0; i + 8 < P.length; i += 9) {
+    const b0 = P[i + B] - ob, b1 = P[i + 3 + B] - ob, b2 = P[i + 6 + B] - ob; if ((b0 > 0 && b1 > 0 && b2 > 0) || (b0 < 0 && b1 < 0 && b2 < 0)) continue;
+    const c0 = P[i + C] - oc, c1 = P[i + 3 + C] - oc, c2 = P[i + 6 + C] - oc; if ((c0 > 0 && c1 > 0 && c2 > 0) || (c0 < 0 && c1 < 0 && c2 < 0)) continue;
+    const u = b1 * c2 - b2 * c1, v = b2 * c0 - b0 * c2, w = b0 * c1 - b1 * c0, n = u + v + w; // (n: twice its area seen along the axis, + where it faces +A)
+    if (!n || (n > 0 ? u < 0 || v < 0 || w < 0 : u > 0 || v > 0 || w > 0)) continue;
+    if (side !== 2 && (n * da * flip < 0) !== (side === 0)) continue;
+    const t = ((u * P[i + A] + v * P[i + 3 + A] + w * P[i + 6 + A]) / n - oa) * da; if (t >= 0 && t < best) { best = t; bp = P; bi = i; bf = flip; }
   }
-  return { point: _hitLocal.copy(h0.point).applyMatrix4(_invWorld).clone(), normal };
+  if (!bp) return null;
+  const at = (k) => new Vector3().fromArray(bp, bi + k * 3), a = at(0), normal = at(1).sub(a).cross(at(2).sub(a)).normalize().multiplyScalar(bf);
+  return { point: new Vector3(ox, oy, oz).addScaledVector(new Vector3(dx, dy, dz), best), normal };
 }
 
 function pickVerticalFaceHit(object, meshes, yFracs, zStart, dz, minY, height, wantNZSign) {
@@ -667,6 +702,8 @@ export function fitBoard(object, id, layout, side, { w, h, y, z }) {
 }
 /** How far ahead (z) the body's front is at (x, y), or null: nothing there. */
 export const frontAt = (object, layout, x, y) => rayHitLocal(object, layout.meshes || [], x, y, layout.max.z + 0.5, 0, 0, -1)?.point.z ?? null;
+/** How high (y) the body is at (x, z), seen from above, or null. */
+export const roofAt = (object, layout, x, z) => rayHitLocal(object, layout.meshes || [], x, layout.max.y + 0.5, z, 0, -1, 0)?.point.y ?? null;
 
 const BADGE_SIZE = {
   sedan:     { F: [0.115, 0.082], R: [0.105, 0.075], role: "car" },

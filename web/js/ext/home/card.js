@@ -1,6 +1,7 @@
 // The card of "Hôm nay ở quê bạn" (P1; ext/home/index.js loads it on first need): the ask, today in the home province,
 // the two actions. createCard(app, {mem, save, home}) → {mount(host, opts)}.
 import { t, lang } from "../../i18n.js";
+import { opensIn } from "../../core/gamestate.js";
 import { esc, fixed, int, viOrder } from "../../format.js";
 import { vnTimeText, vnTimeLabel, loadClockDocs } from "../../core/clock.js";
 import { answer } from "../npc/lines.js";
@@ -64,11 +65,10 @@ export function createCard(app, { mem, save, home }) {
       if (f) li.push(["💡", `${esc(f.text)} <span class="hm-src">— ${link(f.src.url, f.src.label)}</span>`]);
     }
     const lunar = `${t("day {d} of lunar month {m}", { d: T.lunar.day, m: T.lunar.month })}${T.lunar.leap ? ` (${t("leap")})` : ""}`;
-    const sub = centre ? "" : " disabled";
     return { st, centre, html: `<p class="hm-date">${esc(date)}, ${esc(vnTimeLabel(lang))} · ${esc(lunar)}</p>
       <ul class="hm-list">${li.map(([i, h]) => `<li><span aria-hidden="true">${i}</span><span>${h}</span></li>`).join("")}</ul>
       <div class="hm-act"><button type="button" class="btn hm-fly">📍 ${esc(t("Show on the map"))}</button>
-        <button type="button" class="btn hm-game" title="${esc(t("Starts where you are (no teleport)"))}"${sub}>🎮 ${esc(t("See it in Role-play"))}</button></div>` };
+        ${centre && opensIn(centre.id) ? `<button type="button" class="btn hm-game" title="${esc(t("Role-play opens in {place}.", { place: (lang === "en" && centre.name_en) || centre.name }))}">🎮 ${esc(t("See it in Role-play"))}</button>` : ""}</div>` };
   }
 
   async function gameApi() {
@@ -120,7 +120,7 @@ export function createCard(app, { mem, save, home }) {
         b.disabled = false;
         if (!g) { b.title = t("The role-play mode is not available right now."); return; }
         opts.done?.();
-        g.open(centre ? { city: centre.id } : {});
+        g.open(centre ? { city: centre.id, start: centre.id } : {});
       }
     });
     return render();

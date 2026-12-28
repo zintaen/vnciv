@@ -14,6 +14,28 @@ def _rect(h_dm, src, x0, y0, w, h):
     return [h_dm, src, x0, y0, x0 + w, y0, x0 + w, y0 + h, x0, y0 + h]
 
 
+class RasterHeightTests(unittest.TestCase):
+    def test_median_over_the_footprint(self):
+        try:
+            import numpy as np
+            from rasterio.transform import from_origin
+        except ImportError:
+            self.skipTest("rasterio is in the h3 group")
+        from pipeline.build.game_heights import medians
+        g = np.zeros((40, 40), "uint16")
+        g[:20, :20] = 90    # a house of 9 m …
+        g[:4, :20] = 600    # … with a tower's edge over it
+        g[30:32, 30:32] = 50
+        sq = lambda x, y, w: [(x, -y), (x + w, -y), (x + w, -y - w), (x, -y - w)]
+        self.assertEqual(medians([sq(0, 0, 20), sq(20, 0, 10), sq(28, 28, 6)], g, from_origin(0, 0, 1, 1)), [90.0, None, None])
+        g[4:20, 4:16] = 900  # a tower on most of it: whichever comes first, each is measured on its own ground
+        for k in (1, -1):
+            self.assertEqual(medians([sq(0, 4, 20), sq(4, 4, 12)][::k], g[:, :], from_origin(0, 0, 1, 1)), [90.0, 900.0][::k])
+        g = np.zeros((80, 80), "uint16")
+        g[:60, :60], g[14:46, 14:46], g[20:40, 20:40] = 150, 500, 900  # (the tower's height runs out over the base round it)
+        self.assertEqual(medians([sq(0, 0, 60), sq(20, 20, 20)], g, from_origin(0, 0, 1, 1)), [150.0, 900.0])
+
+
 class GhslDebiasTests(unittest.TestCase):
     def test_unmapped_share_and_footprint_caps(self):
         rows = [
@@ -113,6 +135,16 @@ class PopAndReliefTests(unittest.TestCase):
                 self.assertTrue(all(isinstance(x, int) and isinstance(y, int) and n for x, y, n in rows))
         self.assertTrue(any("Việt Nam" in n for _, _, n in d["scenes"]["hn"]["clinic"]))
 
+    def test_crossings_json_contract(self):
+        raw = (ROOT / "web/data/game/crossings.json").read_bytes()
+        self.assertLess(len(raw), 250_000)
+        d = json.loads(raw)
+        self.assertIn(d["source"], sources.BY_ID)
+        self.assertEqual(licences.file_licence("game/crossings.json", d, licences.registry())["licence"], ["odbl"])
+        self.assertEqual(len(d["rows"]), d["totals"]["rows"])
+        for x, y, b, lamps, bell in d["rows"]:
+            self.assertTrue(102 < x < 110 and 8 < y < 23.5 and b in range(5) and lamps in range(3) and bell in range(3))
+
     def test_relief_json_contract(self):
         p = ROOT / "web/data/game/relief.json"
         self.assertTrue(p.exists())
@@ -153,10 +185,10 @@ class PopAndReliefTests(unittest.TestCase):
         game_city.terrain(sample)
         self.assertIn("game_cop_dem_30", sample[0]["terrain_sources"])
         self.assertEqual(sample[0]["terrain"]["n"], 31)
-        self.assertIn("game_cop_dem_90", sample[1]["terrain_sources"])
+        self.assertTrue({"game_cop_dem_30", "game_cop_dem_90"} & set(sample[1]["terrain_sources"]))  # (30 m where that file has been fetched)
         self.assertEqual(sample[1]["terrain"]["n"], 31)
         self.assertEqual(sample[2]["terrain_sources"], ["etopo"])
-        self.assertEqual(sample[3]["terrain_sources"], ["game_cop_dem_90", "etopo"])
+        self.assertIn(sample[3]["terrain_sources"], (["game_cop_dem_30", "etopo"], ["game_cop_dem_90", "etopo"]))
         self.assertEqual(len(sample[0]["terrain"]["z"]), 961)
 
 

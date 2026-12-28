@@ -30,4 +30,10 @@ const piece = (h, v = [3, 2, 0]) => ({ p: new Vector3(0, 1, 0), q: new Quaternio
   d.update(0.016, 0, 0, () => false); d.update(80, 0, 0, () => false); assert.ok(d.list.length === 0 && back === MAX + 9, `${back}`);
   d.dispose(); assert.equal(s.children.length, 0);
 }
+{ // a sign on its pole knocked at a house: neither its middle nor an end of it comes to lie in the wall
+  const wall = (x, z, r) => x + r > 1; let n = 0;
+  for (let k = 0; k < 24; k++) { const b = { p: new Vector3(0.4, 1.5, 0), q: new Quaternion(), v: new Vector3(3 + (k % 5), 2, (k % 7) - 3), w: new Vector3((k % 3) - 1, (k % 4) - 2, -2 - (k % 6)), h: [0.3, 1.5, 0.05], mu: 0.5 };
+    for (let i = 0; i < 600 && stepPiece(b, 1 / 60, () => 0, wall); i++); const e = new Vector3(0, 1.4, 0).applyQuaternion(b.q); if (Math.max(b.p.x, b.p.x + e.x, b.p.x - e.x) > 1.06) n++; }
+  assert.equal(n, 0, `${n} of 24 lie in the wall`);
+}
 console.log("debris ok");

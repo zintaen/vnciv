@@ -1,7 +1,7 @@
 """Integrate vetted TRELLIS.2 hero entity GLBs into scene packs and standalone entities.
 
     uv run --with pillow --with numpy python tools/blender/integrate_entities.py
-    uv run --with pillow --with numpy python tools/blender/integrate_entities.py --ids buffalo,cay_quat
+    uv run --with pillow --with numpy python tools/blender/integrate_entities.py --ids buffalo,dog
 
 For non-textured packs (animals, wild), bakes TRELLIS.2 BaseColor + Roughness/Metallic onto vertex
 attributes (COLOR_0 + BVH AO, _RM) to preserve !images && !textures. For textured pbrPack packs
@@ -187,17 +187,6 @@ HERO_SPECS = {
         "target_tris": 14000,
         "double_sided": True,
         "open_showcase": True,
-    },
-    "cay_quat": {
-        "src": "pot_kumquat.glb",
-        "pack": "culture-home",
-        "mode": "vcol",
-        "yaw_deg": 0.0,
-        "target_axis": "y",
-        "target_m": 1.40,
-        "wind": True,
-        "ground_y": 0.0,
-        "target_tris": 18000,
     },
 }
 
@@ -656,6 +645,9 @@ def _splice_packs(selected: dict, tmp_dir: Path):
                 "tint": meta["tint"],
                 "pbr": True,
             })
+            kit["assets"][name].pop("linear", None)
+            if spec["mode"] == "vcol":
+                kit["assets"][name]["linear"] = True  # COLOR_0 is light already (the kit's own models hold screen codes: assets.js converts those)
         comp = gz(merged_raw)
         pack_path.write_bytes(comp)
         kit["packs"][pack]["bytes"] = len(comp)

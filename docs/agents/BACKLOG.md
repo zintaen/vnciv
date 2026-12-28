@@ -292,7 +292,7 @@ Handoff 2026-12-01 (previous session):
 
 ## loop3d
 - All earlier 2026-12-01..2026-12-09 handoff items (free orbit, parking occupancy, winter bàng, street-tile water asymmetry, stepped game-time regress, known failures = 0, and desktop-only budgets `B <= 3072 MB`, `GPU <= 2048 MB`) are landed on `main` (PRs `#181`–`#193`).
-- Recent 3D features landed in `#187`–`#193`: Asset Studio (`web/dev/assets.html`), `social/*` + `features/living.js` (NPC routines/personas, GTA combat & 115 ambulance revival, police wanted/pursuit, vehicle damage/fire/explosion & staged carjacking, co-op multiplayer sync), default `"real"` quality + auto-60fps DRS, and opt-in `?gpu=webgpu` renderer (`post_webgpu.js`).
+- Recent 3D features landed in `#187`–`#193`: Asset Studio (`web/dev/assets.html`), `social/*` + `features/living.js` (NPC routines/personas, GTA combat & 115 ambulance revival, reminders of the traffic law, vehicle damage/fire/explosion, co-op multiplayer sync), default `"real"` quality + auto-60fps DRS, and opt-in `?gpu=webgpu` renderer (`post_webgpu.js`).
 - Notes to keep in mind when editing 3D:
   - `validate --no-sim` and full `validate_world` check all 65 scenes and `occupied === 0`.
   - `perf_heap.py --desktop` uses PMTiles byte-range serving (`pipeline serve` or regress runner server; plain `http.server` hangs `--from-map`).
@@ -300,7 +300,6 @@ Handoff 2026-12-01 (previous session):
     - Traffic 4-wheelers (`sedan`/`suv`/`bus`) & pursuit trucks/ambulances need seated 3D drivers.
     - Bicycle pedaling needs a real rotating crankset/pedals pivot and 2-bone analytical leg IK; walking legs need sagittal-plane pole IK without axial twist and realistic foot-lock speed caps.
     - Melee punches/kicks/block/hit-react need full-body athletic weight transfer and footwork.
-    - Hospital revival at `HP = 0` must clear wanted stars and active pursuit units.
     - Streets & signs: exact 1 m OSM geometry from `core/roads`, zero mid-block street-name plates, single-pole multi-board junctions, authentic QCVN 41:2019 sizes & red-white striped poles, clear Dinh Độc Lập front orientation.
     - Proportions & visuals: realistic car heights (~1.48 m sedan, ~1.74 m SUV), urban tree heights, building bays, soft volumetric-style clouds (`vfxClouds`), soft billboard smoke/flame sprites (`fx3d`), lush foliage/grass, and separated `/travel` 3D route.
 - Display audit (2026-12-23), open:
@@ -313,6 +312,30 @@ Handoff 2026-12-01 (previous session):
     (its bounding sphere is 357 m, its vertices span 51 m) and at least one more. Not the water, sky or post chain.
   - LOW: the vivid look still draws ~5M triangles a frame at the Hà Nội start: that, not pixels, now bounds its fps.
 
+
+- MED (2026-12-24, true positions): only TP.HCM (scene, core roads, street tiles) is in true metres with 0.3 m roads. To do,
+  with its cost: the other 64 scenes (add the id to `geo.TRUE_FRAME`, rebuild scene, look, hud, services, core roads; its rows of
+  landmarks.json and kit places scale by scene_scale / m_per_deg; hcm grew 227 → 237 kB, core roads 143 → 163 kB gzip) and the
+  other 62,702 street tiles (`game_streets relay all`: archive 440 → 478 MB, largest tile 117 kB of 150). Today off by: Hà Nội
+  +0.43 % N–S, −0.16 % E–W; Đà Nẵng +0.48 / −0.14 %, its tiles +0.87 / −0.52 % and up to 1° (an own projection fix, not only
+  the scene's scale). `population` and `relief` grids (90–100 m cells) are still laid on the sphere in every scene.
+- LOW (2026-12-24): squares (OSM highway=pedestrian + area=yes: 39 in the hcm scene, 1,499 in the country) are drawn nowhere as paved
+  surfaces. Until 2026-12-24 the scene drew their outlines as streets; wanted: a paved polygon.
+- MED (2026-12-24, hidden by the pinned start spot): at Hà Nội x 106.4, y −187.3, yaw 5.105 check 259's label fade fails (main
+  too). Reproduce: put that `pos` in the save of tools/regress/checks/259_*.py and run it.
+- MED (2026-12-24, hidden by the pinned start spot): at the same spot check 260_collide3d fails its fourth part:
+  the player's bicycle ridden at 6 m/s into the side of a passing vehicle stands inside it for 31 frames (`"bike": [31, 0]`).
+- The night's own piece (after 2026-12-26; the day's light is approved, the night is not). Goal: dark sky, strong contrast,
+  coloured light from signs and shops on road and people, the glow of streets from above, haze between near and far.
+  Found on the way, not mended:
+  - (2026-12-27, wt/light-2: darker sky and fill, lamps on the power poles, coloured shop light, wet mirrors, fewer lit windows; the owner has not seen it)
+    (second round, same day: headlights are light in the materials, world/beams.js; lit rain round the lamps, rain.js; red lamps from 45 m, world/redlamps.js; the haze meets the sky)
+    still to do: the headlights cast no shadow and pass through what stands in them; the far city's boxes (farcity.js) have no red lamps; WebGPU keeps the old flat pools; frame time on a weak card;
+  - kerbs cast no shadow; blotchy shade on plain blocks near 10.8385,106.6655; creepers too dark; white label bars over people;
+  - look at it again: the unlit street (light3d) is 60,54,64 of 255; its check now waits until nobody drives by (a headlight made it 102);
+  - chars.js: three pow() of a colour without max(…, 0); systems/vfx.js: shop signs by night that nothing uses.
+- Parked cars of the measured streets (assets/game/parked, tools/blender/parked.py) look crushed near by: 35–39 % of their edges
+  are open, 9 % in the full vehicle's body. Not damage: they have no such state.
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
@@ -347,4 +370,49 @@ Handoff 2026-12-01 (previous session):
 - LOW, parked (2026-12-07, 3D perf): the merged far-box mesh (#122) is never culled; split into 3×3-tile chunks (branch wt/far-chunks, 38beb7c0) it wins only on software GL (66.8 → 58.7 ms, floor 48.7) and not on a real GPU (Apple M5 Metal: desktop air 8.4 → 11.3 ms, run noise 1–5 ms; ~96 draw calls in place of 6).
 
 ## build (any role)
+- Streets (item 14), Đường số 25 (`hcm-68-78/duong-so-25`): `street check` says 15 points (2026-12-26). 5 photos colours were read from without a
+  gain (321652434048510 is too dark to take one; 607039255036361 and 9806114036081753 are not in the reconstruction: `known_eye.json`;
+  1052585419507109, 7110703722327680), 6 markings and 2 pavings whose colour lies outside their class, `claim.json` missing, and the built scene to be compared
+  again (`tools/street_scale.py --built`). Beside those: none of the 33 answers of its second reading fits its questions, so `street reread` anew.
 - FIXED (Wave 4D, 2026-12-14): `tools/build.py` `strip_glsl_comments` strips `//` single-line comments inside GLSL template literals during production build staging (checked by `tests/test_build_glsl.py`, `shader_contracts.test.mjs`, and `smoke_built.py`).
+
+## Data faults, unconfirmed (2026-12-26)
+
+Historic outlines lying wholly in mapped water with no islet mapped. Look at a photograph or go there, then correct OSM.
+
+- way 1554212831 "Nhà bia tưởng niệm Xã Đồng Châu" (building=temple, 419 m², 20.428815, 106.577769): drawn on the ground.
+- way 1220604739 (historic=yes, no name, 11 m², 10.800428, 106.661013): drawn on posts (shore_houses.POSTS).
+
+## Known limits, for the truth score per province (item 25)
+
+- Ground from Copernicus' surface (pipeline/ground.py): in blocks of roofs wider than 330 m with no open cell, about
+  2 to 4 m of roofs stay in the ground. Measured in Hà Nội's Old Quarter: streets where over 55 % round them is built
+  stand 3.9 m higher than where under 15 % is. A lidar ground model would settle it (none is free to use).
+- Slopes drawn on coarse triangles: in a hill town's square the ground has triangles of about 31 m and stands off its own heights. How far
+  under street level it lies (median, 95 %): Đà Lạt 0.25 m, 0.87 m; Cao Bằng 0.26 m, 1.17 m; Hạ Long 0.03 m, 0.93 m; Huế 0.08 m, 0.25 m. Over a
+  pavement's height on 9.0 %, 13.6 %, 8.6 % and 0.3 % of the places (node, 2026-12-27; flat towns: 0.05 m everywhere). Finer triangles, or better heights.
+- FIRST IN LINE: towns drawn level on purpose (delta, coast) are a wrong slope wherever a hill stands beside them: a step where their ground
+  ends, 560 m past the square. Greatest step in metres: cao-lanh 4.5, tuy-hoa 9.8, tam-ky 21.5, tra-vinh 6.6, ben-tre 10, ba-ria 36.3, phu-ly 8.6, nam-dinh 12.3, phan-thiet 9.3, phan-rang-thap-cham 6.6, hai-duong 11.7, thai-binh 11.4, vi-thanh 4.6, soc-trang 5.6, bac-lieu 3.1, long-xuyen 5.2, my-tho 4.8, bien-hoa 15.4, dn 8.6, vinh-long 4.5, tan-an 3.5, hcm 11.7, dong-hoi 12, quang-ngai 10.2, vinh 7.4, nha-trang 5.2, hai-phong 13.6, hung-yen 9.9, ha-tinh 4.2, can-tho 4.4, ca-mau 4.2, bac-giang 5.2, rach-gia 3.6. Cure: draw them with relief
+  as the hill towns, which have none (world/rim.test.mjs; `RIM=1 node` on it prints this list).
+- A road across a hillside is level over its whole width, verges too: beside it the drop to the slope is a wall, near Cao Bằng 2.8 m in the
+  middle, 6.9 m at most (of 210 places over 0.5 m within 600 m: 101 verges, 61 carriageways to 2.8 m, 3 a bridge to 9.05 m, 45 the outer rim
+  to 1.1 m). Real roads have cut and bank there.
+  Since 2026-12-27 a street on a hill is level at the height of its uphill side (core/space.js levelRoads), so the hill lies over none: before, on
+  246,159 of 2.5 million places along the streets of the 30 hill towns it did, now on 130, 0.3 m at most (world/level_roads.test.mjs). It is filled, not
+  cut: the drawn ground has cells of 25 to 44 m and cannot be cut for a road 8 m wide, so the low side stands higher than a real one. That side is an
+  earth bank, 1.5 or 2.5 m down a metre out, 8 m out at most (bankReach); a wall where a house is in the way or 8 m are not enough, and in towns.
+  Steps over 0.6 m along a street's middle: 64 places (52 before).
+  Raised at their middle by more than 1 m: 111 km of 2,533 km; 3 m: 14.7 km; 6 m: 2.2 km; 11.8 m at most (Hạ Long).
+  Where streets meet on a slope, or a square's street meets a street tile's, a strip of verge or kerb can lie across the road: the pieces overlap and
+  one's verge comes out higher than the other's road (Cao Bằng (1660,1850) and (2050,2088)). Cure with level junctions of one height for all streets there.
+- Rock islands in a town's square (Hạ Long) have the ground's cells of 44 m: plain slabs with straight edges, though no longer flat wedges out on the
+  sea. Real shapes need finer cells round shores, or models.
+- Plan for the level towns (not built). A: the square stays level, past its edge the country's heights take over (world.js raw0: groundWithRim
+  for them too). Code only, no data to build; about the 33 squares, Hồ Chí Minh City and Nha Trang among them, their ground is then drawn as the hill
+  towns' (carved mesh), so its cost and every ground check want a look; the hill then begins at the square's edge, over 100 m. B: true heights inside
+  too: relief.json with a lower threshold, but the source is a surface that keeps 2 to 4 m of roofs in dense blocks, streets would wave
+  and the measured streets move. A first; B only with better heights.
+- Tô Hạp: on the way down the picture stands still once for about 1 s, camera above the town (three trials alike, 2026-12-27). Cause not known.
+- A house on a slope stands on the lowest ground of its foot, so its uphill side is sunk by the slope's rise over its width. A real one stands on
+  a levelled step cut into the hill.
+- Round yards on open ground look paler than the soil about them from above. Look at it with the ground's colours.

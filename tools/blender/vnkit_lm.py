@@ -5,6 +5,7 @@ texture is copied: the models carry their own materials).
 
     blender -b --factory-startup -P tools/blender/vnkit_lm.py                     # every lm_*.py + lm/*.py module → packs + kit.json
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- hcm hn           # only these scenes
+    blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --only lma_ubnd  # this model, into its own pack
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR hcm  # renders only (scenes, packs or asset names)
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR --only lma_a,lma_b  # these models only
     then per pack: uv run --with pillow python tools/lod.py web/assets/game/lma-<x>.glb.gz --pack lma-<x> --class landmark
@@ -103,6 +104,7 @@ def mat_add(name, hexc, rough, metal, surf=None):
 
 from vnkit_lib import trim_glb_resources  # noqa: E402
 from vnkit_trim import resolve_band  # noqa: E402
+from mathutils import Vector  # noqa: E402
 
 
 class LmAsset(Asset):  # noqa: F821
@@ -143,7 +145,59 @@ class LmAsset(Asset):  # noqa: F821
         self.fmat.append(None)
         self.__dict__.setdefault("fm", []).append((len(self.F) - 1, len(self.F), col))
 
+    def settle(self, step=0.02, passes=12):
+        """Two parts with a face in one plane flicker against each other: the one added later (the detail on the wall) comes
+        `step` m forward there, until none are left. Returns how many pairs there were at first and are left."""
+        import numpy as np
+        from mathutils.geometry import tessellate_polygon
+        import surface_audit
+        surface_audit.GAP = GAP = 0.008  # (twice the audit's: the pack rounds the corners by some mm)
+        fights = surface_audit.fights
+        up = list(range(len(self.V)))  # (a part here: faces that hang together, a loft of six steps is six)
+
+        def top(x):
+            while up[x] != x:
+                up[x] = up[up[x]]
+                x = up[x]
+            return x
+        for f in self.F:
+            for i in f[1:]:
+                up[top(i)] = top(f[0])
+        order = {}
+        whole = np.array([order.setdefault(top(f[0]), len(order)) for f in self.F])
+        first = None
+        for _ in range(passes):
+            V = np.array(self.V, float)
+            T, face = [], []
+            for k, f in enumerate(self.F):
+                tri = [(0, 1, 2)] if len(f) == 3 else tessellate_polygon([[self.V[i] for i in f]])
+                n = np.array(sum((Vector(self.V[a]).cross(Vector(self.V[b])) for a, b in zip(f, f[1:] + f[:1])), Vector()))  # noqa: F821
+                for t in tri:
+                    t = [f[i] for i in t]
+                    if np.dot(np.cross(V[t[1]] - V[t[0]], V[t[2]] - V[t[0]]), n) < 0:
+                        t.reverse()
+                    T.append(t)
+                    face.append(k)
+            P, face = V[np.array(T)], np.array(face)
+            part = whole[face]
+            N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+            N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
+            seen = fights(P, part.tolist())[0]
+            first = len(seen) if first is None else first
+            if not seen:
+                break
+            move = {}  # (vertex -> its ways: a corner goes with each of its faces; a part's plane once a pass, however many it meets there)
+            for plane in {(int(part[max(i, j)]), *np.round(N[max(i, j)], 2), round(float(N[max(i, j)] @ P[max(i, j), 0]), 2)): max(i, j) for i, j, _, _ in seen}.values():
+                n, d = N[plane], N[plane] @ P[plane, 0]
+                for q in np.nonzero((part == part[plane]) & (N @ n > 0.9995) & (np.abs(P[:, 0] @ n - d) < GAP))[0]:
+                    for i in T[q]:
+                        move.setdefault(i, {})[tuple(np.round(n, 2))] = n
+            for i, ways in move.items():
+                self.V[i] = tuple(V[i] + sum(ways.values()) * step)
+        return first, len(seen)
+
     def build(self, collection):
+        print("  %s: %d pairs of faces in one plane, %d left" % (self.name, *self.settle()))
         r = super().build(collection)
         r["tint"] = []  # (no paint tints: the alpha is the surface class)
         # the body's footprint for the placement checks: the convex hull (map frame from the origin: x east, y north) of
@@ -433,9 +487,14 @@ def build():
         mods += [os.path.join(HERE, "lm", f) for f in sorted(os.listdir(os.path.join(HERE, "lm"))) if f.endswith(".py")]
     for f in mods:
         exec(compile(open(f).read(), os.path.basename(f), "exec"), globals())  # noqa: S102
-    if want:  # (asset names: renders only, a pack needs all its models)
-        if any(r[1] in want for r in LMREG) and not prev:
-            raise SystemExit("vnkit_lm: asset names (--only) only with --preview")
+    if want:
+        if only and not prev:  # (one model: into the pack of its own that tools/kit_split.py gave it)
+            had = json.load(open(os.path.join(OUT, "kit.json")))["assets"]  # noqa: F821
+            for r in LMREG:
+                if r[1] in only:
+                    r[4]["pack"] = had[r[1]]["pack"]
+        elif any(r[1] in want for r in LMREG) and not prev:
+            raise SystemExit("vnkit_lm: asset names need --only or --preview")
         LMREG[:] = [r for r in LMREG if r[2] in want or r[4]["pack"] in want or r[1] in want]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0

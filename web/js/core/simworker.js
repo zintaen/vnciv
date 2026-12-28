@@ -1,15 +1,18 @@
 // core/simworker: the shared traffic sim (core/sim.js) off the main thread. A module Web Worker (started by
 // core/simclient.js); handle(msg) is the whole protocol, so node tests run it in-thread. Messages:
-//   {type: "open", key, scene, tourist, doc?, roads?, half} → builds the drive graph exactly as the views did
+//   {type: "open", key, scene, tourist, doc?, roads?, half, frame?, tile?, id0?} → joins the scene's run (one for all who have it open), or starts it: builds the drive graph exactly as the views did
 //     (the core roads doc, classes 0–4; the scene rows when there is no doc) and createWorldSim;
-//   {type: "step", key, t, obstacles} → advance(t) to the end, reply {key, t, buf, strings}: buf a Float64Array of
-//     FIELDS per agent (id, kind, group, x, y, h, alpha, v; kind / group as indexes into strings), transferred;
+//   {type: "step", key, t, obstacles, view} → advance(t) to the end, reply {key, t, left, buf, strings}: buf a Float64Array of
+//     FIELDS per agent (id, kind, group, x, y, h, alpha, v, svc, urgent, way (its street's OSM way), vx, vy (its way for the next left s), on (its speed after that); kind / group / svc ("": none; core/priority.js) as indexes into strings), transferred; posts: the police who direct traffic there;
+//   {type: "signs", key, rows} → the standing signs (core/law.js lawRows) its traffic keeps to from now on (open: rows, the same);
+//   {type: "back", key, b: {id, kind}, x, y, h} → who was knocked off the road there drives on (core/traffic.js rejoin), in the square or the tile the place is in;
 //   {type: "close", key}.
-import { buildGraph } from "./graph.js";
+import { buildGraph, pointAt } from "./graph.js";
 import { decodeRoads, DRIVEN } from "./roads.js";
+import { bindLaw } from "./law.js";
 import { createWorldSim } from "./sim.js";
 
-export const FIELDS = 8;
+export const FIELDS = 14;
 const sims = new Map(), strings = [], sIdx = new Map();
 const si = (s) => { let i = sIdx.get(s); if (i === undefined) { i = strings.length; strings.push(s); sIdx.set(s, i); } return i; };
 
@@ -17,18 +20,84 @@ const si = (s) => { let i = sIdx.get(s); if (i === undefined) { i = strings.leng
  *  the scene's own rows. */
 export const graphFor = ({ doc = null, core = doc ? decodeRoads(doc, DRIVEN) : null, roads = [], half, at = null }) => buildGraph(roads, { half, core, at });
 
+/** One run per scene for all who have it open (the 2D map and the role-play on one page draw the same vehicles); the last to close it ends it. */
+const runs = new Map(), createRun = (m, id) => { const g = m.graph || graphFor(m), R = { g, id, seen: new Map() }, sim = createWorldSim(g, { scene: m.scene, tourist: !!m.tourist, id0: m.id0 || 1, seam: seamOf(R) }); return Object.assign(R, { sim, advance: sim.advance, agents: sim.agents }); };
+
+/** The square and the street tiles round it are one country: where the place of two runs on the map is known (m.frame: the affine {a, b, c, d, tx, ty} to common metres;
+ *  m.half; m.tile: what lies in the square is the square's), a vehicle drives over the border from the one into the other, the same one (its id), and those behind it see it there. */
+const EDGE = 30, turnOf = (f) => Math.atan2(f.c, f.a), into = (f, X, Y) => { const u = X - f.tx, v = Y - f.ty, k = f.a * f.d - f.b * f.c; return [(f.d * u - f.b * v) / k, (f.a * v - f.c * u) / k]; };
+const across = (A, B, x, y) => into(B.frame, A.frame.a * x + A.frame.b * y + A.frame.tx, A.frame.c * x + A.frame.d * y + A.frame.ty);
+const inBox = (R, x, y) => Math.abs(x) < R.half && Math.abs(y) < R.half;
+const inside = (R, x, y) => !R.frame || (inBox(R, x, y) && !(R.tile && [...runs.values()].some((q) => q.frame && !q.tile && inBox(q, ...across(R, q, x, y)))));
+function seamOf(R) {
+  return {
+    inside: (x, y) => inside(R, x, y),
+    share: () => { if (!R.frame) return 1; if (R.of !== runs.size) { R.of = runs.size; let own = 0, all = 0; for (const e of R.g.edges) { const n = Math.ceil(e.len / 40), l = (e.len * ((e.lanesF ?? e.lanes) + (e.lanesB ?? e.lanes))) / n; for (let k = 0; k < n; k++) { const [x, y] = pointAt(e, ((k + 0.5) * e.len) / n, 1, 0); all += l; if (inside(R, x, y)) own += l; } } R.share = all ? own / all : 1; } return R.share; },
+    pass(a, x, y, h) {
+      for (const q of runs.values()) {
+        if (q === R || !q.frame || !q.sim?.sim) continue;
+        const [u, v] = across(R, q, x, y); if (!inside(q, u, v)) continue;
+        const b = q.sim.sim.adopt(a, u, v, h + turnOf(R.frame) - turnOf(q.frame), q.sim.wall < R.sim.wall - 0.25 ? q.sim.next : undefined);
+        if (b && b !== "wait") { [b.px, b.py] = a.px === undefined ? [b.x, b.y] : across(R, q, a.px, a.py); return "gone"; }
+        return b;
+      }
+      return null;
+    },
+  };
+}
+/** Those of the runs next door just over the border, as things on the road (each its two ends). */
+function beyond(R) {
+  if (!R.frame) return [];
+  if (R.nb && R.nb.at === R.sim.wall) return R.nb.list;
+  const list = [];
+  for (const q of runs.values()) if (q !== R && q.frame && q.sim?.sim) for (const a of q.sim.sim.agents) {
+    if (a.leaving === "next") continue; const [x, y] = across(q, R, a.x, a.y);
+    if (Math.abs(x) > R.half + EDGE || Math.abs(y) > R.half + EDGE || inside(R, x, y) || ![[EDGE, 0], [-EDGE, 0], [0, EDGE], [0, -EDGE]].some(([u, v]) => inside(R, x + u, y + v))) continue;
+    const h = a.h + turnOf(q.frame) - turnOf(R.frame), d = (a.len - a.w) / 2; for (const k of d > 0.3 ? [d, -d] : [0]) list.push({ x: x + Math.cos(h) * k, y: y + Math.sin(h) * k, v: a.v, r: a.w / 2 });
+  }
+  R.nb = { at: R.sim.wall, list }; return list;
+}
+export function join(m, key) {
+  const id = `${m.scene}|${!!m.tourist}`; let R = runs.get(id);
+  if (!R) runs.set(id, (R = createRun(m, id)));
+  if (m.frame) Object.assign(R, { frame: m.frame, half: m.half, tile: !!m.tile, of: -1 }); // (the role-play joins the 2D map's run: from now on it has neighbours)
+  R.seen.set(key, null); return R;
+}
+/** b {id, kind} drives on from (x, y), heading h in R's frame. → as rejoin. */
+export function back(R, b, x, y, h) {
+  for (const q of R.frame ? runs.values() : [R]) {
+    if (!q.sim?.sim || (q !== R && !q.frame)) continue;
+    const [u, v] = q === R ? [x, y] : across(R, q, x, y); if (!inside(q, u, v)) continue;
+    const a = q.sim.sim.rejoin(b, u, v, q === R ? h : h + turnOf(R.frame) - turnOf(q.frame));
+    if (a && a !== "wait") for (const o of runs.values()) if (o !== q && o.frame && R.frame) o.sim?.sim?.drop(b.id); // (it had driven on into the next one meanwhile)
+    return a;
+  }
+  return null;
+}
+export function leave(R, key) { R.seen.delete(key); if (!R.seen.size) runs.delete(R.id); }
+/** One viewer's step: who stands in the way and who looks from where holds for the run until that viewer's next step (2 s). */
+export function look(R, key, t, budget, obstacles, view) {
+  R.seen.set(key, { t, obstacles, view }); const all = [...R.seen.values()].filter((v) => v && Math.abs(t - v.t) < 2), V = all.map((v) => v.view);
+  return R.advance(t, budget, [...(all.length > 1 ? all.flatMap((v) => v.obstacles) : obstacles), ...beyond(R)], V.length === 1 || !V.some(Boolean) ? V[0] : { x: 0, y: 0, r: Infinity, hour: V.find((v) => v?.hour != null)?.hour }); // (two looking at once: anywhere may be in sight; nobody says from where: as with one such viewer, or the police and the checks at the kerb never came)
+}
+
+/** The police who direct traffic in the run R now (core/police.js list), and those who stop offenders at the kerb (core/offence.js: sig "watch" | "wave" | "fine"). */
+export const postsOf = (R) => { const s = R.sim?.sim; return s?.police ? [...s.police.list(), ...s.checks.list()] : []; };
+
 export function handle(m) {
-  if (m.type === "open") { sims.set(m.key, createWorldSim(graphFor(m), { scene: m.scene, tourist: !!m.tourist })); return null; }
-  if (m.type === "close") { sims.delete(m.key); return null; }
+  if (m.type === "open") { const R = join(m, m.key); R.sim.ahead = true; if (m.rows) bindLaw(R.g, m.rows); sims.set(m.key, R); return null; }
   const sim = sims.get(m.key);
   if (!sim) return null;
-  sim.advance(m.t, Infinity, m.obstacles || []);
+  if (m.type === "close") { sims.delete(m.key); leave(sim, m.key); return null; }
+  if (m.type === "back") { back(sim, m.b, m.x, m.y, m.h); return null; }
+  if (m.type === "signs") { bindLaw(sim.g, m.rows); return null; }
+  look(sim, m.key, m.t, Infinity, m.obstacles || [], m.view || null);
   const A = sim.agents, buf = new Float64Array(A.length * FIELDS);
   for (let i = 0, o = 0; i < A.length; i++, o += FIELDS) {
     const a = A[i];
-    buf[o] = a.id; buf[o + 1] = si(a.kind); buf[o + 2] = si(a.group); buf[o + 3] = a.x; buf[o + 4] = a.y; buf[o + 5] = a.h; buf[o + 6] = a.alpha; buf[o + 7] = a.v;
+    buf[o] = a.id; buf[o + 1] = si(a.kind); buf[o + 2] = si(a.group); buf[o + 3] = a.x; buf[o + 4] = a.y; buf[o + 5] = a.h; buf[o + 6] = a.alpha; buf[o + 7] = a.v; buf[o + 8] = si(a.svc || ""); buf[o + 9] = a.urgent; buf[o + 10] = a.way; buf[o + 11] = a.vx; buf[o + 12] = a.vy; buf[o + 13] = a.on;
   }
-  return { key: m.key, t: m.t, buf, strings };
+  return { key: m.key, t: m.t, left: sim.sim.left, buf, strings, posts: postsOf(sim) };
 }
 
 if (globalThis.WorkerGlobalScope && globalThis instanceof globalThis.WorkerGlobalScope) {

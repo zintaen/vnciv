@@ -1,6 +1,7 @@
 """Tests for offline Blender expert skills, headless mesh/rig audit gate, and upgraded trees pack."""
 import ast
 import json
+import re
 import math
 import pathlib
 import random
@@ -81,7 +82,7 @@ class TreesBranchingTest(unittest.TestCase):
         self.assertLessEqual(bang["size"][1], 12.0)
 
         for name in kit["packs"]["trees"]["assets"]:
-            self.assertIn("life", pack_doc["assets"][name], f"missing life metadata on {name}")
+            self.assertIn("life", pack_doc["assets"][re.sub(r"_s\d$", "", name)], f"missing life metadata on {name}")
             self.assertIn(name, lod["assets"], f"missing lod entry on {name}")
             self.assertGreaterEqual(len(lod["assets"][name]["lods"]), 3)
             if name != "palm_royal":
@@ -127,10 +128,13 @@ class HeadlessBlenderAuditTest(unittest.TestCase):
             return json.loads(out_json.read_text(encoding="utf-8"))
 
     def test_blender_audit_trees_strict(self):
-        rep = self._run_audit("--pack", "trees")
-        self.assertTrue(rep["ok"])
-        self.assertEqual(len(rep["kit"]), 6)
-        for item in rep["kit"]:
+        kit = []
+        for pack, count in (("trees", 5), ("trees4", 6), ("trees5", 6), ("trees6", 6), ("trees7", 6), ("trees8", 9)):  # (a species and its shapes: one pack)
+            rep = self._run_audit("--pack", pack)
+            self.assertTrue(rep["ok"])
+            self.assertEqual(len(rep["kit"]), count)
+            kit += rep["kit"]
+        for item in kit:
             self.assertTrue(item["ok"], item)
             self.assertEqual(item["non_planar_ngons"], 0, item["name"])
             self.assertEqual(item["zero_area_faces"], 0, item["name"])

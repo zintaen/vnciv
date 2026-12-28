@@ -62,3 +62,12 @@ assert.ok(after.indexOf("signs") < after.indexOf("zz_fixture") && after.indexOf(
   assert.equal(sc.children.length, 0, "vfx.dispose() removes all added meshes");
 }
 console.log(`world systems ok: ${files.length} systems, ${walked.size} hooks walked`);
+{ // three hens of one house never walk into one another, at any second of the day (a hen is 0.6 m across)
+  const { flock } = await import("./systems/animals.js"), { STROLL, animalAt } = await import("./logic.js"), S = STROLL.chicken;
+  for (const rad of [0.5, 1.49]) for (const w of [0.2, -0.2]) { const F = flock(0, 0, rad, w, 1, 5); let d = Infinity; for (let t = 0; t < 86400; t += 0.73) { const p = F.map((o) => [...animalAt(o, t, ...S)]); for (const [i, j] of [[0, 1], [1, 2], [0, 2]]) d = Math.min(d, Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1])); } assert.ok(d > 1.1, `${rad} ${w}: ${d.toFixed(2)} m`); }
+}
+{ // the spot before a house, whichever way round its outline is written: on the street's side, off its carriageway
+  const { before } = await import("./systems/animals.js"), road = (x, y) => Math.abs(y + 10), sq = [40, 0, 0, 0, 8, 0, 8, 6, 0, 6], back = [40, 0, 0, 6, 8, 6, 8, 0, 0, 0];
+  for (const r of [sq, back]) assert.deepEqual(before(r, road), [4, -1.6]);
+  assert.equal(before(sq, () => 60), null, "no street near: none");
+}

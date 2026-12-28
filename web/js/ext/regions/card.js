@@ -1,7 +1,8 @@
 // The culture card of ext/regions: a click on a regional item opens what the data says about it (season, market day,
 // hours, meal), the quoted source sentence, the sources with their licences and a button "Đến đây trong Nhập vai" that
-// opens the role-play mode with a trip to the nearest scene suggested (app.game.open({city}): the game starts where the
+// opens the role-play mode with the nearest scene open (app.game.open({city}): the game starts where the
 // player is, never a teleport). One card at a time; app.layout places it (slot tl, a user card), Esc closes it.
+import { opensIn } from "../../core/gamestate.js";
 import { t, lang } from "../../i18n.js";
 import { addPhoto } from "../../app/photo.js";
 import { esc } from "../../format.js";
@@ -132,7 +133,7 @@ export function createCard(app) {
     go.disabled = false;
     if (!g) { card.querySelector(".rg-sub").textContent = t("The role-play mode is not available right now."); return; }
     close();
-    g.open(sc ? { city: sc.id } : {});
+    g.open(sc ? { city: sc.id, start: sc.id } : {});
   });
 
   return {
@@ -145,7 +146,9 @@ export function createCard(app) {
       card.querySelector(".rg-game")?.focus({ preventScroll: true });
       scene(it).then((sc) => {
         const sub = cur === it && card.querySelector(".rg-sub");
-        if (sub) sub.textContent = sc ? t("Starts where you are; a trip to {place} is suggested (no teleport)", { place: sc.name }) : t("Starts where you are (no teleport)");
+        if (!sub) return;
+        if (sc && opensIn(sc.id)) { sub.textContent = t("Role-play opens in {place}.", { place: sc.name }); return; }
+        const b = card.querySelector(".rg-game"), had = b === document.activeElement; b.hidden = true; if (had) card.querySelector(".rg-x")?.focus({ preventScroll: true }); // (it would open elsewhere: a kept place is never left for a link)
       });
     },
     close,

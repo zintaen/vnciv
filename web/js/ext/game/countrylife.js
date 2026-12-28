@@ -18,6 +18,7 @@ import { M_PER_UNIT as M } from "./country.js";
 export const RES = 8; // m: the blocked grid's cell
 export const BIT = { road: 1, water: 2, house: 4 };
 export const LIFE_R = 3000; // m around `near`: kit stands, regional houses and life (beyond: the plain layer; within the street tiles, detail/draw.js RANGE 1.2 km, theirs)
+const FIELDS = new Set([2, 3]); // the country's paddies and crops
 export const BUDGET = 18000; // (real3: denser forests and villages; the kit levels and impostors keep the far ones cheap) // kit instances a tile may add (stands; houses and life on top)
 const WATER_CLS = new Set([0, 1]);
 const PLACED = new Set(["flora", "building", "structure"]); // domains whose kinds without a landcover are placed by hand only
@@ -127,7 +128,7 @@ export function slotAt(env, mx, my, cls, k, r, { ms = Date.now(), elev = 0 } = {
   const region = vr === "north_mountains" && elev >= (R.mountains_m ?? 300) ? "mountains" : regionOf({ vr, elev });
   const lcs = (R.landcover[cls] || []).filter(([, , e]) => !e || (elev >= e[0] && elev < e[1])), seed = hash(Math.round(mx * 50), Math.round(my * 50), k, 97);
   const lc = choose(lcs.map(([id, w]) => ({ id, w })), seed);
-  const life = k % 4 === 3 ? R.life.filter((L) => L.classes?.includes(cls)) : [], rules = life.length ? life : R.stands.filter((s) => s.classes.includes(cls) && (!s.regions || s.regions.includes(vr)));
+  const life = k % 4 === 3 ? R.life.filter((L) => L.classes?.includes(cls) && !(cls === 4 && L.domain === "person")) : [], rules = life.length ? life : R.stands.filter((s) => s.classes.includes(cls) && (!s.regions || s.regions.includes(vr)));
   const key = (rule) => -Math.log(hash(k, rules.indexOf(rule), Math.round(mx * 10), 98) + 1e-9) / Math.min(rule.share ?? 1, 1.5); // (a draw weighted by the rule's share)
   for (const rule of rules.slice().sort((a, b) => key(a) - key(b))) {
     const id = choose(kinds(env, rule.domain, rule.prefixes, { region, landcover: rule.landcover || lc, elev, month: clk.month, h: clk.h, stage: clk.stage }), seed);
@@ -185,12 +186,32 @@ export function heightIn(t, x, y) {
   const a = h[j * P + i], b = h[j * P + i + 1], cc = h[(j + 1) * P + i], d = h[(j + 1) * P + i + 1];
   return (u + v <= 1 ? a + u * (b - a) + v * (cc - a) : d + (1 - u) * (cc - d) + (1 - v) * (b - d)) / 10;
 }
-/** Where a footprint of radius r stands on a slope: the lowest drawn ground under its centre and four points at r/2
- *  (sunk a little on the high side, never floating on the low side; core/rules.js groundContact). */
-export function standIn(t, x, y, r) {
-  const q = r / 2;
-  return Math.min(heightIn(t, x, y), heightIn(t, x + q, y), heightIn(t, x - q, y), heightIn(t, x, y + q), heightIn(t, x, y - q));
+/** The side (m) of the cells heightIn reads. */
+export const cellIn = (t) => (t.side * M) / (t.hf ? t.F : t.G);
+/** Stands of many stems, beds of a crop, beasts on their feet: they lie along the slope (level on it a stand hung metres in the air on its low side; a buffalo as low as its lowest foot stood up to 1 m in the ground). */
+export const leans = (id) => /^flora\.(forest|crop)\.|^flora\.tree\.(bamboo_grove|mangrove_clump)|^animal\.land\./.test(id);
+/** Where a foot of radius 1 asks a ground that is no grid (a street tile's): its rim and half way in. */
+const RINGS = [1, 0.5].flatMap((k) => Array.from({ length: 8 }, (_, a) => [k * Math.cos(a * Math.PI / 4), k * Math.sin(a * Math.PI / 4)]));
+/**
+ * How a thing (catalog id, footprint radius r) stands at (x, y) on the ground h: [its height, its rise per metre along x and y]: a stand
+ * along the slope, all else level; as low as the lowest ground round its foot asks (sunk a little on the high side, never floating on the
+ * low side; core/rules.js groundContact). A tree's foot is its trunk and roots, not its crown's width.
+ */
+export function seat(h, id, x, y, r, c = 0) {
+  const q = Math.max(1, r / 2), R = 0.9 * (id.startsWith("flora.tree.") && !leans(id) ? Math.min(r, 0.4 + r / 4) : r);
+  const gx = leans(id) ? (h(x + q, y) - h(x - q, y)) / (2 * q) : 0, gy = leans(id) ? (h(x, y + q) - h(x, y - q)) / (2 * q) : 0; let z = h(x, y);
+  const look = (u, v) => { z = Math.min(z, h(x + u, y + v) - gx * u - gy * v); };
+  if (!c) for (const [a, b] of RINGS) look(a * R, b * R); else { // (ground of flat triangles, cells of c m split from corner to corner: exactly its lowest place in the circle. That is a corner of them, where one of their edges meets the rim, or the rim's lowest point in one of them. Asked at 8 points of the rim, a fold between two of them left a stand up to 0.9 m in the air)
+    const i0 = Math.floor((x - R) / c), i1 = Math.floor((x + R) / c), j0 = Math.floor((y - R) / c), j1 = Math.floor((y + R) / c), k0 = Math.floor((x + y - R * Math.SQRT2) / c), k1 = Math.floor((x + y + R * Math.SQRT2) / c);
+    const cut = (nx, ny, d) => { const s = Math.sqrt(Math.max(0, R * R - d * d)); look(nx * d - ny * s, ny * d + nx * s); look(nx * d + ny * s, ny * d - nx * s); }; // (the line nx u + ny v = d)
+    for (let i = i0 + 1; i <= i1; i++) { cut(1, 0, i * c - x); for (let j = j0 + 1; j <= j1; j++) if (Math.hypot(i * c - x, j * c - y) <= R) look(i * c - x, j * c - y); }
+    for (let j = j0 + 1; j <= j1; j++) cut(0, 1, j * c - y); for (let k = k0 + 1; k <= k1; k++) cut(Math.SQRT1_2, Math.SQRT1_2, (k * c - x - y) * Math.SQRT1_2);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const f of [0.25, 0.75]) { const X = (i + f) * c, Y = (j + f) * c, e = c / 8, a = (h(X + e, Y) - h(X, Y)) / e - gx, b = (h(X, Y + e) - h(X, Y)) / e - gy, l = Math.hypot(a, b); if (l * R > 0.02) look((-a / l) * R, (-b / l) * R); }
+  }
+  return [id === "flora.tree.mangrove_clump" ? z - 0.04 * r : z, gx, gy]; // (the mangrove's model stands on a plate of mud 3 % of its radius high: under the ground with it)
 }
+/** An instance's matrix (three's elements) sheared along a slope, what is upright stays so: a rise per metre along its world x and z. */
+export function shear(e, sx, sz) { for (const c of [0, 4, 8]) e[c + 1] += sx * e[c] + sz * e[c + 2]; }
 const clsIn = (t, x, y) => { const cm = (t.side * M) / t.G; return t.cls[Math.min(t.G - 1, Math.max(0, Math.floor(y / cm))) * t.G + Math.min(t.G - 1, Math.max(0, Math.floor(x / cm)))]; };
 
 /** The clock context of a time: {month, h, stage (by the crop calendar of the tile's latitude half)}. */
@@ -221,7 +242,8 @@ export function planTile(t, env, { ms = Date.now(), near = null, radius = null }
     const sz = sizeOf(env, model), sc = s3 || [1, 1, 1], rad = r ?? Math.hypot(sz.w * sc[0], sz.l * sc[2]) / 2;
     const bad = under(B, x, y, rad);
     if (cat === "water" ? (bad & BIT.road) || (bad & BIT.house) || !(under(B, x, y, 0.1) & BIT.water) || !allWater(B, x, y, rad) : cat === "air" ? bad & (BIT.road | BIT.house) : cat === "road" ? bad & (BIT.house | BIT.water) : bad) return false;
-    items.push({ id, model, x, y, z: z ?? Math.max(/^(flora|structure|building)\./.test(id) ? standIn(t, x, y, rad) : heightIn(t, x, y), cat === "water" ? 0 : -Infinity), yaw, s: sc, cat, r: rad, ...more });
+    const [z1, ...lean] = z == null && /^(flora|structure|building|animal\.land)\./.test(id) ? seat((u, v) => heightIn(t, u, v), id, x, y, rad, cellIn(t)) : [z ?? heightIn(t, x, y), 0, 0];
+    items.push({ id, model, x, y, z: z ?? Math.max(z1, cat === "water" ? 0 : -Infinity), yaw, s: sc, cat, r: rad, ...(leans(id) && { lean }), ...more });
     return true;
   };
 
@@ -256,7 +278,7 @@ export function planTile(t, env, { ms = Date.now(), near = null, radius = null }
     // mapped building did; too small a footprint for the model keeps the plain box
     const model = visualOf(id).model, sz = sizeOf(env, model), d = Math.hypot(sz.w, sz.l) / 2, sc = Math.min(1.15, foot / d);
     if (sc < 0.55 || under(B, x, y, d * sc) & (BIT.road | BIT.water)) continue; // (a house mapped over water or by a road: its box, as mapped)
-    items.push({ id, model, x, y, z: standIn(t, x, y, d * sc), yaw: -(hs.angle[k] * Math.PI) / 256, s: [sc, sc, sc], cat: "land", r: d * sc, house: k, foot });
+    items.push({ id, model, x, y, z: seat((u, v) => heightIn(t, u, v), id, x, y, d * sc, cellIn(t))[0], yaw: -(hs.angle[k] * Math.PI) / 256, s: [sc, sc, sc], cat: "land", r: d * sc, house: k, foot });
   }
 
   // real3: village hedges (spawn.json hedge: lũy tre làng): along each side a cell of min_houses+ houses shares with a
@@ -292,6 +314,7 @@ export function planTile(t, env, { ms = Date.now(), near = null, radius = null }
   const perCell = cells.length ? budget / cells.length : 0;
   for (const c of cells) {
     const i = c % G, j = (c - i) / G, cls = t.cls[c], cx = (i + 0.5) * cm, cy = (j + 0.5) * cm, elev = heightIn(t, cx, cy);
+    if ((cls === 4 || cls === 5) && Math.hypot(heightIn(t, cx + 40, cy) - heightIn(t, cx - 40, cy), heightIn(t, cx, cy + 40) - heightIn(t, cx, cy - 40)) > 24) continue; // (a wooded slope: its closed canopy is systems/tile-hills.js')
     const lcs = (R.landcover[cls] || []).filter(([, , e]) => !e || (elev >= e[0] && elev < e[1]));
     const lcPick = choose(lcs.map(([id, w]) => ({ id, w })), hash(tz, c, 1, 3));
     // the cell's stand: an occasional one (share < 1) by its draw, else the first main one (share ≥ 1 first) with kinds here
@@ -332,11 +355,15 @@ export function planTile(t, env, { ms = Date.now(), near = null, radius = null }
   }
 
   // life: herds and herders, farmers by the rice stage, birds, ducks on the canals, yard animals, stalls, traffic, wildlife
+  // (nobody works in the woods but beside a field or a house: a hill town had most of its farmers in the forest. The atlas asks for a whole tile and moves them itself, people/life2d.js)
+  const homes = new Set(); for (const h of houseList) homes.add(Math.floor(h.y / cm) * G + Math.floor(h.x / cm));
+  const edge = (i, j) => { for (let q = 0; q < 9; q++) { const u = i + (q % 3) - 1, v = j + Math.floor(q / 3) - 1; if (u >= 0 && v >= 0 && u < G && v < G && (FIELDS.has(t.cls[v * G + u]) || homes.has(v * G + u))) return true; } return false; };
   for (const L of R.life) {
     const lr = R.life.indexOf(L) + 20;
     if (L.classes && L.per_km2) for (const c of cells) {
       if (!L.classes.includes(t.cls[c])) continue;
-      const i = c % G, j = (c - i) / G, mult = L.stage ? L.stage[clk.stage] ?? 1 : 1;
+      const i = c % G, j = (c - i) / G; if (!radius && L.domain === "person" && t.cls[c] === 4 && !edge(i, j)) continue;
+      const mult = L.stage ? L.stage[clk.stage] ?? 1 : 1;
       if (hash(tz, c, lr, 16) >= L.per_km2 * mult * (cm / 1000) ** 2) continue;
       const cx = (i + 0.3 + 0.4 * hash(tz, c, lr, 17)) * cm, cy = (j + 0.3 + 0.4 * hash(tz, c, lr, 18)) * cm, ctx = ctxAt(cx, cy, L.landcover);
       const list = kinds(env, L.domain, L.prefixes, ctx), n = 1 + Math.floor(hash(tz, c, lr, 19) * (L.group_max || 1));

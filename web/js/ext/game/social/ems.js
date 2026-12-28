@@ -84,18 +84,6 @@ export function dispatchAmbulance(state, { targetId = null, x = 0, y = 0, hospit
   return state.unit;
 }
 
-/** The player took the ambulance (now, ms) → its state, or null (none out). A patient still lying there gets help: the
- *  crew, put out beside the road, walk to them and treat them there; the next ambulance comes after that. */
-export function takeAmbulance(state, now = 0) {
-  const u = state?.unit;
-  if (!u) return null;
-  if (u.phase === "departing") { state.unit = null; state.cooldownUntil = now + 4000; resetSiren(state.siren); return u; }
-  const walk = Math.max(0, Math.hypot(u.targetPos.x - u.x, u.targetPos.y - u.y) - 1.5) / 1.8;
-  u.treatMsLeft = (u.phase === "treating" ? u.treatMsLeft : EMS_SPEC.treatMs) + Math.min(30, walk) * 1000;
-  u.phase = "treating"; u.taken = true;
-  return u;
-}
-
 function resetSiren(s) {
   s.active = false;
   s.audible = false;
@@ -181,7 +169,7 @@ export function stepEms(state, { graph = null, hospitalPos = null, npcs = [], pl
     u.treatMsLeft = Math.max(0, u.treatMsLeft - safeDt * 1000);
     if (u.treatMsLeft <= 0) {
       if (target && target.vitals) {
-        target.vitals.hp = Math.max(60, Math.round((target.vitals.maxHp || 100) * 0.65));
+        target.vitals.hp = Math.max(target.vitals.hp, 60, /* (nobody is worse for being treated) */ Math.round((target.vitals.maxHp || 100) * 0.65));
         target.vitals.state = "ok";
         target.vitals.stateMs = 0;
         target.vitals.dizzyMs = 0;
@@ -190,13 +178,6 @@ export function stepEms(state, { graph = null, hospitalPos = null, npcs = [], pl
       u.phase = "departing";
       u.departMsLeft = EMS_SPEC.departMs;
       ev.push({ type: "ems_revived", id: u.id, targetId: u.targetId, x: u.targetPos.x, y: u.targetPos.y });
-    }
-    if (u.taken && u.phase === "departing") { // (they have nothing to drive off in)
-      ev.push({ type: "ems_departed", id: u.id, targetId: u.targetId });
-      state.unit = null;
-      state.cooldownUntil = now + 4000;
-      resetSiren(state.siren);
-      return ev;
     }
   } else if (u.phase === "departing") {
     const dAway = steerDrive(u, u.hospitalPos.x, u.hospitalPos.y, 1.0, EMS_SPEC.maxSpeed, safeDt);
@@ -229,7 +210,7 @@ export function stepEms(state, { graph = null, hospitalPos = null, npcs = [], pl
 /** Return active 115 EMS ambulance descriptor array (0 or 1 item) for 3D vehicle rendering. */
 export function getEmsVehicles(world, nowMs = 0) {
   const u = world?.ems?.unit;
-  if (!u || u.taken) return [];
+  if (!u) return [];
   const halfPeriod = 220;
   const phase = ((Math.max(0, nowMs) % (halfPeriod * 2)) / (halfPeriod * 2));
   return [{

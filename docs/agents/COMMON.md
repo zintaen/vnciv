@@ -45,8 +45,8 @@ The heavy gates run on CI (`.github/workflows/gates.yml`) on every pull request 
 1. `git clone https://github.com/zintaen/vnciv && cd vnciv && git config merge.ours.driver true`
 2. `uv sync --all-groups` (Python deps; the h3 group has the pmtiles reader the archive tests use), Node 22,
    `uv run --with playwright playwright install chromium`.
-3. `python3 tools/store.py pull --web` (the lazy web binaries, ~11 MB). That is enough for the app and the regress
-   suite: `python -m pipeline serve` and the regress server relay a tile archive missing from web/dev/ from the tiles
+3. `python3 tools/store.py pull --web` (the large web binaries, ~800 MB). That is enough for the app and the regress
+   suite (which checks nothing while one of them is missing): `python -m pipeline serve` and the regress server relay a tile archive missing from web/dev/ from the tiles
    CDN, by range, as the live site reads it.
 4. Optional, for offline work and for the tests that read the archive files themselves (validate_world, the
    game_city/country/streets archive tests, which skip without them): `python3 tools/store.py pull --dev` puts the
@@ -64,12 +64,16 @@ sessions:
 `sh tools/heavy.sh <command…>`. Up to three run at a time (first come first served, a quarter of the memory free, nice -n 10). A measurement of time or fps runs alone: `HEAVY_ALONE=1 sh tools/heavy.sh <command…>` waits until nothing else runs or waits, and for load ≤ 12.
 Iterate on local regress checks with the GPU (the default); use `REGRESS_SW_GL=1` only for one final confirmation
 (software GL is 5–10x slower).
+`STUTTER=1` makes regress draw with the real graphics chip, also headless (superhero3d 50 s, 282 6 min). It may be used for checks of
+places, bodies and rules (282_physics3d, 285, superhero3d, 290, 291, 298), not where the picture is compared; the freeze still runs them without it.
 Ports: feature 8780–8784, loop2d 8785–8789, loop3d 8790–8794, temporary checks 8795–8799. Stop your servers when done.
 
 ## Runtime & platform limits (never relax without asking the owner)
 - 3D role-play & desktop performance: memory B ≤ 3 GB (3072 MB) and GPU ≤ 2 GB (2048 MB) on the desktop profile
   (`tools/perf_heap.py`: 1440×900, no throttle), medians of 5, direct entry and map→A1; V8's "global consumed"
   churn ratchet (no worse than main) on the desktop measurement.
+- 3D role-play downloads, first visit, cold cache (`tools/perf_entry.py`): ≤ 80 MB until the first view is ready, ≤ 120 MB
+  in all, 60 s after landing on a street (owner 2026-12-24).
 - Lazy loading & platform limits: role-play phases load in order (first/late/landmarks/levels/people); every static
   file under Cloudflare Workers' 25 MiB hard cap (`tests/test_payload_budget.py`, `tests/test_repo_budget.py`); no `.blend`
   files or symlinks tracked in git. Static size/polygon budget caps were retired in 2026-12-10 (`DECISIONS.md`) in favour of runtime budgets.
@@ -82,6 +86,12 @@ Ports: feature 8780–8784, loop2d 8785–8789, loop3d 8790–8794, temporary ch
   a regress check, which is then a gate for everyone.
 - Randomness is seeded, bounded and physically plausible. Sizes: true metres in 3D; in 2D the symbol size law with
   `|Δlog size| ≤ |Δlog scale|`. Buildings and structures are never drawn larger than their true size.
+- Nothing passes through anything (owner, 2026-12-25, hard rule). No entity passes through or stands inside another one:
+  people, animals, vehicles, trains, boats, buildings, trunks, street things, the hero in flight, the camera. Excepted are
+  fluids and the like (water, smoke, dust, rain, light); soft things (leaves, grass, cloth) bend aside. The table of all kinds
+  against all kinds, the shapes and the tolerances are `web/js/core/rules/solid.js`. A new kind gets its class there first
+  (`solid.test.mjs` fails without it), and stands on free ground (world/place.js occupancy). Things that recover by
+  running time back keep to it as well.
 - The player moves freely (owner, 2026-12-01). The character or vehicle the player controls may cross grass, parks
   and sidewalks, with no road-only limit. It must never pass through another entity or a solid. NPC traffic and
   people still follow the rules: vehicles on carriageways, people on walkable ground.

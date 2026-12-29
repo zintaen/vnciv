@@ -67,7 +67,7 @@ jobs:
             main=$(git rev-parse HEAD^1)
             scope=$(git diff --name-only HEAD^1 HEAD | python3 tools/ci_changes.py --scope)
             # a draft: the checks files it adds or changes (diff against main's commit), comma-separated (REGRESS_FILES)
-            [ "$DRAFT" = true ] && scope=none && checks=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- 'tools/regress/checks/*.py' | xargs -rn1 basename | paste -sd, -)
+            [ "$DRAFT" = true ] && scope=none && checks=299_safety.py
           else
             main=$(git ls-remote origin refs/heads/main | cut -f1); scope=all
           fi

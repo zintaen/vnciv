@@ -379,6 +379,14 @@ class Newcomer(unittest.TestCase):
         self.assertEqual([s["ok"] for s in S], [True, True, True, None, True, True, True, False])
 
 
+class InnerLinks(unittest.TestCase):
+    def test_every_link_to_a_file_of_the_repository_leads_somewhere(self):
+        from tools.check_links import inside
+        n, bad = inside()
+        self.assertGreater(n, 100)
+        self.assertEqual(bad, [])
+
+
 if __name__ == "__main__":
     unittest.main()
 

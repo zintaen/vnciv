@@ -14,7 +14,7 @@ SAY = {"claude.md", "claude.local.md", "agents.md", "agents.override.md", "gemin
 # What is taken from outside, file by file: the data of one area, or one new model recipe in a folder of its own (a file beside others could take the
 # place of a module they load). The owner's lists, the files the game reads and existing recipes are not among them.
 AREA = r"web/data/game/measured/([a-z]{2,5}-[0-9]{2,3}-[0-9]{2,3})/(?:[a-z0-9][a-z0-9-]{0,60}\.json|proof/[a-z0-9][a-z0-9-]{0,60}-plan\.svg)"
-RECIPE = r"tools/blender/recipes/([a-z][a-z0-9_]{2,40})/(?:recipe\.py|figures\.json)"
+RECIPE = r"tools/blender/recipes/([a-z][a-z0-9_]{2,63})/(?:recipe\.py|figures\.json)"
 MAY = re.compile(f"{AREA}|{RECIPE}")
 MOST = 200  # files in one pull request from outside
 LOOKED_AT = "# Working rules"  # CODEOWNERS: what stands above this line is only looked at before it goes in
@@ -92,7 +92,7 @@ def main(a):
     bad = sorted({b for w in W for b in (*refused([f for _, _, f in C], *w), *shapes(C, *w, there))}) if who else ["nobody named"]
     print("\n".join("  NO   " + clean(b) for b in bad[:50]) + (f"\n  and {len(bad) - 50} more" if len(bad) > 50 else "") or "every changed file is one this person may change")
     if any(f.startswith("tools/blender/recipes/") for _, _, f in C):
-        print("  note a recipe is code: a main developer reads it whole before anybody runs it")
+        print("  note a recipe is code: a main developer reads it whole before anybody runs it, in a sandbox; built anew, it is held against the old one: pipeline/model_compare.py, tools/model_pairs.py")
     return bool(bad)
 
 

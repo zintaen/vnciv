@@ -125,7 +125,11 @@ You found a work that changes streets? Write it into your pull request's text wi
 1. The models come first, 0.86 GB: **ask**, then `python3 tools/store.py pull --web`. Without them the page has no pictures and every model reads "Chưa có tệp mẫu trên máy này".
    Then `uv run python -m pipeline serve`, and show the person `http://127.0.0.1:8765/dev/assets.html`: the page lists what is missing and
    what is to be mended, with pictures. **Ask** which one. "Nhận làm" there marks it as taken **on this computer only**; so that
-   others see it, open a draft pull request named `[model] NAME` at once, and look first whether there is one.
+   others see it, claim it before you build: `python3 -m pipeline.model_claim NAME --vi "tên"` opens the draft pull request `[model] NAME` (ask first, it is public). The first
+   one holds it, for 7 days after the last push. It names what exists already under a like name.
+   **Better than one that exists?** `python3 -m pipeline.model_claim KEY --better "what"`, then wait: build only when a main developer has said yes on the draft (label
+   `rebuild-agreed`). The new one lies beside the old, which stays; a main developer compares both and switches over. Where real life varies (trees, houses, stalls) both
+   may stay as variants; of one certain thing (a vehicle type, a sign, a landmark) one stays.
    What models are made with, with licence and link: `uv run python -m pipeline.model_standard --makers`. Each model says its own (`made`,
    [MODEL_STANDARD.md](../MODEL_STANDARD.md), "What models are made with").
 2. Make it. `uv run python -m pipeline.model_standard KEY` (a file that is in no list yet: `--file FILE.glb thing`) says after each step what is still missing. Spots the owner pointed at

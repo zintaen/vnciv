@@ -1,5 +1,5 @@
 """The gate for street data, the same on your machine and in CI. Standard library only, no network, no secrets; it reads
-data files and runs nothing out of them. python -m pipeline street check [CLUSTER] | --ci BASE HEAD [--labels a,b]"""
+data files and runs nothing out of them. python -m pipeline street check [CLUSTER] | --ci BASE HEAD [LABELS a,b [DRAFT true [TITLE]]]"""
 import json
 import math
 import os
@@ -504,6 +504,13 @@ def _ci(base, head, labels, draft, title, cwd):
     C = changes(base, head, cwd)
     cid, E = paths([f for _, _, f in C], labels)
     if cid is None:
+        N = {m[1] for _, _, f in C if (m := re.match(r"tools/blender/recipes/([^/]+)/", f))}
+        if title is not None and any(not re.match(rf"\[model\] {re.escape(n)}\b", title) for n in N):
+            return report("recipe", [f"the title must begin with [model] {sorted(N)[0]}, so that everybody sees who holds it"], [])
+        if N:
+            from ..model_claim import agreed
+            E = [e for n in sorted(N) for e in agreed(n, labels)]
+            return report("recipe", E, []) if E else 0
         print("no street data in this PR: nothing to check here")
         return 0
     if title is not None and not re.match(rf"\[street\] {cid}\b", title):
@@ -548,8 +555,8 @@ def report(cid, E, W):
 
 def main(a):
     if a[:1] == ["--ci"]:
-        lab = a[a.index("--labels") + 1].split(",") if "--labels" in a else []
-        return ci(a[1], a[2], lab, "--draft" in a, a[a.index("--title") + 1] if "--title" in a else None)
+        labels, draft, title = (*a[3:6], *("", "", None)[len(a[3:6]):])  # (by their place: a title may hold any words)
+        return ci(a[1], a[2], labels.split(","), draft == "true", title)
     if a[:1] == ["--streets"]:  # BASE HEAD: the area of a pull request and its changed streets, for the pictures (names of the exact shape only)
         C = [M for _, s, f in changes(a[1], a[2]) if s != "D" and f.endswith(".json") and (M := OWN.fullmatch(f)) and Path(f).name not in NOTES + RESERVED]
         if len({m[1] for m in C}) != 1:

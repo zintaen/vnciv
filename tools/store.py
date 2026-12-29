@@ -678,7 +678,8 @@ def default_keep_refs(root: Path = ROOT) -> list[str]:
         return []
     r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "origin/main"],
                        cwd=root, capture_output=True, text=True)
-    return ["origin/main"] if r.returncode == 0 else []
+    tags = subprocess.run(["git", "tag", "-l", "v*", "--sort=-v:refname"], cwd=root, capture_output=True, text=True).stdout.split()[:2]  # (the way back to an older model: pipeline/model_switch.py)
+    return [*(["origin/main"] if r.returncode == 0 else []), *tags]
 
 
 def _cdn_head_size(url: str) -> int | None:

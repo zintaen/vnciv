@@ -149,3 +149,4 @@ Run audit → fix rounds after a development phase (currently paused, see DECISI
 - No style nits, no padding. Zero real bugs is a valid result.
 - Report: numbered bugs with severity (high/med/low), repro, root cause, fix, how verified; plus areas checked clean.
 - Stop rule: a round with no high/medium bugs and fewer than 5 low ones may end the loop.
+

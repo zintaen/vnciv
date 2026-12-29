@@ -12,6 +12,7 @@ import { NIGHT } from "./world/materials.js";
 import { kitInfo } from "./assets.js";
 import { footprint } from "./landmarks.js";
 import { SIX, areaIn, openBlock } from "./fararea.js";
+import { classesIn } from "./country.js";
 import { startArea } from "./detail/spawn.js"; // (none: laid out here, between the frames)
 
 const LIFT = 1; // m over the country layer, which itself lies 0.4 m under the scene (its water and lawns are covered until this dissolves)
@@ -22,9 +23,11 @@ const CARS = 9000; // vehicles in the area, on its wider streets
 const HASH = "float fcH(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }";
 // how far a point (root metres: x east, z south) has dissolved: its tile's, or the scene square's when it lies in it
 const GONE = `uniform mat4 uInv; uniform sampler2D uTiles; uniform vec4 uArea; uniform float uHalf; uniform float uBuilt; uniform float uSquare; uniform float uAll; uniform sampler2D uLand; varying float vGone;
-float fcLand(vec2 xz) { return texture2D(uLand, (xz - uArea.xy) / uArea.z).r; }
+float fcLa(ivec2 i) { return texelFetch(uLand, clamp(i, ivec2(0), textureSize(uLand, 0) - 1), 0).r; }
+float fcLand(vec2 xz) { vec2 q = (xz - uArea.xy) / uArea.z * float(textureSize(uLand, 0).x) - 0.5, f = fract(q); ivec2 i = ivec2(floor(q)); float b = fcLa(i + ivec2(1, 0)), c = fcLa(i + ivec2(0, 1));
+  if (f.x + f.y < 1.0) { float a = fcLa(i); return a + f.x * (b - a) + f.y * (c - a); } float d = fcLa(i + 1); return d + (1.0 - f.x) * (c - d) + (1.0 - f.y) * (b - d); }
 float fcGone(vec3 w) { vec3 r = (uInv * vec4(w, 1.0)).xyz; float g = texture2D(uTiles, (r.xz - uArea.xy) / uArea.z).r;
-  if (max(abs(w.x), abs(w.z)) < uHalf && length(w.xz) < uBuilt) g = uSquare; return max(g, uAll); }`; // (fcLand: root metres → how high the country's ground lies there)
+  if (max(abs(w.x), abs(w.z)) < uHalf && length(w.xz) < uBuilt) g = uSquare; return max(g, uAll); }`; // (fcLand: root metres → how high the ground lies there AS DRAWN, on the triangles of the "far ground" below, whose corners are the heights' own cells. On a net of its own it lay over 1 km of Hạ Long's bridges and an eighth of all streets on slopes)
 const DROP = "if (vGone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;";
 // the sun's shadow (4 smoothed taps), the sky seen in glass and water, a colour as the eye gives it (sRGB)
 const LOOK = `varying vec3 vW; uniform highp sampler2DShadow uShade; uniform mat4 uShadeM; uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSunD; uniform vec3 uSunC; uniform float uTime;
@@ -94,12 +97,12 @@ diffuseColor.rgb = fcX;`;
 const GROUND_F = `vec3 k = texture2D(uMask, vUvG).rgb; vec2 q = vPosG * 0.045; float n = fcN(q) * 0.55 + fcN(q * 3.7) * 0.3 + fcN(q * 11.0) * 0.15, big = fcN(q * 0.07);
 vec3 fcX = mix(fcC(0.47, 0.43, 0.37), fcC(0.36, 0.37, 0.29), n); fcX *= 0.85 + 0.3 * big;
 vec3 leaf = mix(mix(fcC(0.24, 0.31, 0.15), fcC(0.39, 0.42, 0.22), n), mix(fcC(0.33, 0.38, 0.18), fcC(0.43, 0.47, 0.25), n), smoothstep(0.35, 0.75, big));
-leaf *= 1.0 + 0.7 * uBlue * smoothstep(300.0, 800.0, distance(vW, cameraPosition)); // (on the way down from the map: as light as its woods at first, the true shade as the ground comes near)
+leaf *= uLeafT; // (on the way down from the map: the shade of its woods at first, the true one as the ground comes near: flight.js asMap)
 fcX = mix(fcX, mix(fcC(0.69, 0.69, 0.58), fcC(0.74, 0.73, 0.69), n), uBlue); // (from the map: the yards and open ground of the street squares, detail/groundpaint.js, till they stand there)
 fcX = mix(fcX, leaf, smoothstep(0.1, 0.6, k.g));
 fcX = mix(fcX, fcC(0.33, 0.33, 0.33), smoothstep(0.08, 0.7, k.r) * 0.75); float wet = smoothstep(0.35, 0.65, k.b), sand = wet * smoothstep(0.35, 0.65, k.g); wet -= sand; fcX = mix(fcX, fcC(0.86, 0.80, 0.65) * (0.92 + 0.16 * n), sand); // (sand: game_far.py)
 fcLit = uLamps * smoothstep(0.1, 0.7, k.r) * 0.16 * (1.0 - wet);
-fcWet = wet; diffuseColor.rgb = mix(fcX, mix(fcC(0.30, 0.32, 0.25), mix(fcC(0.26, 0.48, 0.51), fcC(0.27, 0.56, 0.78), uSea), uBlue), wet);`; // (uBlue: the map's river, in a flight from the map: its very blue at first)
+fcWet = wet; diffuseColor.rgb = mix(fcX, mix(fcC(0.30, 0.32, 0.25), mix(fcC(0.26, 0.48, 0.51), fcC(0.27, 0.56, 0.78), uSea) * uWaterT, uBlue), wet);`; // (uBlue: the map's river, in a flight from the map: its very blue at first)
 // water: the river's own brown green, the sky by the angle it is seen at, the sun on its ripples; it stays over
 // the game's turquoise water (world/materials.js WATER) until the whole layer goes
 const WATER_F = `if (fcWet > 0.01) { vec3 v = normalize(vW - cameraPosition); vec2 p = vPosG * 0.05 + uTime * vec2(0.05, 0.03); float far = clamp(distance(vW, cameraPosition) / 5000.0, 0.0, 1.0);
@@ -189,7 +192,7 @@ const inWorker = (q) => new Promise((ok, no) => {
 export function farFiles(x, y) {
   const key = areaOf(x, y).join();
   if (asked?.key === key) return asked.p;
-  const p = farBytes(x, y).then((q) => (startArea ? inWorker(q) : areaIn(q, () => new Promise((ok) => setTimeout(ok)))));
+  const p = farBytes(x, y).then(async (q) => ({ ...q, cls: await classesIn(q.bx * 16, q.by * 16, SIX * 16).catch(() => null), isles: await import("./detail/tiles.js").then((m) => m.coastIn(q.bx * 4 + SIX * 2 - 0.5, q.by * 4 + SIX * 2 - 0.5, SIX * 1600)).catch(() => []) })).then((q) => (startArea ? inWorker(q) : areaIn(q, () => new Promise((ok) => setTimeout(ok)))));
   p.catch(() => { if (asked?.p === p) asked = null; }); // (another try the next time)
   asked = { key, p }; return p;
 }
@@ -206,25 +209,17 @@ export async function farNames(x, y, C) {
   doc.places = doc.places.sort((a, b) => a[0] - b[0]).map((q) => q[1]); // ponytail: by their rank in their own block; the blocks' weights would order them truly
   return doc;
 }
-/** The picture's blocks that are not in the archive: open sea, or country nobody has built yet, which is no sea (trees stood on blue there):
- *  by the country's own cells, 800 m each. */
-async function landIn(pic, { map: [mx, my, span], none }, stream) {
-  if (!none.length) return pic;
-  const c = new OffscreenCanvas(pic.width, pic.height), ctx = c.getContext("2d"), k = pic.width / span, s = 4; ctx.drawImage(pic, 0, 0); pic.close(); ctx.fillStyle = "#070";
-  await Promise.all(none.flatMap((i) => Array.from({ length: 16 }, async (_, j) => { const x = (i % SIX) * 16 + (j % 4) * s, y = Math.floor(i / SIX) * 16 + (j >> 2) * s; if ((await stream.clsAt(mx + x + s / 2, my + y + s / 2)) > 1) ctx.fillRect(x * k, y * k, s * k, s * k); })));
-  return c.transferToImageBitmap();
-}
 /** The far city round map point (x, y) in `world` (three world of the scene C, its country stream's `root` matrix), ready to draw. */
 export async function createFarCity([x, y], { world, stream, C }) {
   const p = farFiles(x, y); asked = null; // (its picture is closed once it is on the GPU: the next city asks anew)
-  let [doc, bin, wayBin, , pic, plan] = await p;
+  const [doc, bin, wayBin, , pic, plan] = await p;
   const M = doc.m, S = doc.side * M, [mx, my, span] = doc.map, n = span / doc.side, x0 = (mx - C.map.x) * M, z0 = (my - C.map.y) * M; // (z south, as the map's y)
   const cells = new Uint8Array(n * n), tiles = new DataTexture(cells, n, n, RedFormat);
   tiles.minFilter = tiles.magFilter = NearestFilter; tiles.unpackAlignment = 1; tiles.needsUpdate = true;
   const LN = n * 4, land = new Uint16Array(LN * LN), landT = new DataTexture(land, LN, LN, RedFormat, HalfFloatType), high = doc.high.map((h) => Math.max(0, h) - world.base + 1); // (200 m cells: root metres; as built, till the country's own ground is in)
   for (let i = 0; i < high.length; i++) land[i] = DataUtils.toHalfFloat(high[i]);
-  landT.minFilter = landT.magFilter = LinearFilter; landT.needsUpdate = true;
-  const mask = new Texture((pic = await landIn(pic, doc, stream)));
+  landT.needsUpdate = true;
+  const mask = new Texture(pic);
   mask.flipY = false; mask.anisotropy = 8; mask.minFilter = LinearMipmapLinearFilter; mask.needsUpdate = true;
   mask.onUpdate = () => { pic.close(); mask.onUpdate = null; };
   const shade = new WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: new DepthTexture(SHADOW, SHADOW, UnsignedIntType) });
@@ -234,7 +229,7 @@ export async function createFarCity([x, y], { world, stream, C }) {
   while (sites.length < 12) sites.push(new Vector4(0, 0, -1, 0));
   const v = (value) => ({ value }), root = new Group();
   const U = { uInv: v(new Matrix4().copy(stream.root.matrix).invert()), uTiles: v(tiles), uLand: v(landT), uArea: v(new Vector4(x0, z0, n * S, 0)), uHalf: v(C.half_m), uBuilt: v(stream.built ?? 1e6), uSquare: v(0), uAll: v(0), uMask: v(mask), uLamps: NIGHT.uLamps, uWindows: NIGHT.uWindows, uSites: v(sites),
-    uShade: v(shade.depthTexture), uShadeM: v(new Matrix4()), uTexel: v(1), uTop: v(new Color()), uHor: v(new Color()), uSunD: v(new Vector3(0, 1, 0)), uSunC: v(new Color()), uTime: v(0), uGrow: v(1), uFilm: v(0), uBlue: v(0), uSea: v(1), uBig: v(1) };
+    uShade: v(shade.depthTexture), uShadeM: v(new Matrix4()), uTexel: v(1), uTop: v(new Color()), uHor: v(new Color()), uSunD: v(new Vector3(0, 1, 0)), uSunC: v(new Color()), uTime: v(0), uGrow: v(1), uFilm: v(0), uBlue: v(0), uSea: v(1), uWaterT: v(new Color(1, 1, 1)), uLeafT: v(new Color(1, 1, 1)), uBig: v(1) };
   root.name = "far city"; root.matrixAutoUpdate = false; root.matrix.copy(stream.root.matrix); root.matrixWorldNeedsUpdate = true;
   const mats = [];
   const material = (key, vp, normal, pos, fp, frag, { cast = false, perPixel = false, end = "", own = {} } = {}) => {
@@ -246,7 +241,7 @@ export async function createFarCity([x, y], { world, stream, C }) {
         .replace("#include <begin_vertex>", `${pos}\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz; vNormalW = mat3(modelMatrix) * objectNormal;${cast ? " if (vGone > 0.99) transformed.y = -1e4;" : ""}`);
       if (cast) { s.fragmentShader = "void main() { gl_FragColor = vec4(1.0); }"; return; }
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${perPixel ? GONE.replace("varying float vGone;", "") : "varying float vGone;"} uniform float uLamps; uniform float uWindows; uniform float uTexel; uniform float uFilm; varying vec3 vNormalW; ${HASH}\n${LOOK}\n${fp}`)
-        .replace("#include <map_fragment>", `${perPixel ? "float vGone = mix(fcGone(vW), uAll, smoothstep(0.35, 0.65, texture2D(uMask, vUvG).b) * smoothstep(0.65, 0.35, texture2D(uMask, vUvG).g));" : ""}${DROP}\nfloat fcLit = 0.0, fcWet = 0.0; vec3 fcTone = vec3(1.0, 0.72, 0.38);\n${frag}`)
+        .replace("#include <map_fragment>", `${perPixel ? "vec2 fcR = (uInv * vec4(vW, 1.0)).xz, fcQ = (fcR - uArea.xy) / uArea.z * float(textureSize(uLand, 0).x) - 0.5; ivec2 fcI = ivec2(floor(fcQ)); float fcUp = fcLand(fcR) - min(min(fcLa(fcI), fcLa(fcI + ivec2(1, 0))), min(fcLa(fcI + ivec2(0, 1)), fcLa(fcI + 1))); float vGone = mix(fcGone(vW), uAll, smoothstep(0.35, 0.65, texture2D(uMask, vUvG).b) * smoothstep(0.65, 0.35, texture2D(uMask, vUvG).g) * smoothstep(4.0, 3.0, fcUp));" /* (water stays to the last; where a 200 m cell beside a hill lifts it over 3 m off the cell's lowest corner it covered the real bridges, 12 m high: there it goes with the land. A small island's shore lifts it 2 m at most: by its slope alone the sea round Song Tử Tây went, and the tiles' green water lay there in squares) */ : ""}${DROP}\nfloat fcLit = 0.0, fcWet = 0.0; vec3 fcTone = vec3(1.0, 0.72, 0.38);\n${frag}`)
         .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += fcTone * fcLit;")
         .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nfloat fcSun = fcShade(vW + normalize(vNormalW) * uTexel * 1.6 + uSunD * uTexel); reflectedLight.directDiffuse *= fcSun * mix(vec3(1.0), vec3(2.45, 2.15, 1.75), uFilm); reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(0.95, 0.92, 0.90), uFilm);")
         .replace("#include <opaque_fragment>", `${end}\n#include <opaque_fragment>`);
@@ -260,14 +255,14 @@ export async function createFarCity([x, y], { world, stream, C }) {
   const leaves = material("leaf", LEAF_V, "vec3 objectNormal = normal;", LEAF_P, "varying vec3 vLeaf;", LEAF_F), leavesCast = material("leaf", LEAF_V, "vec3 objectNormal = normal;", LEAF_P, "", "", { cast: true });
   // (the dissolve of the ground is cut per pixel, not per corner)
   const ground = material("ground", "varying vec2 vUvG; varying vec2 vPosG;", UP, "vec3 transformed = position; transformed.y += fcLand((uInv * modelMatrix * vec4(position, 1.0)).xz); vUvG = uv; vPosG = position.xz; vGone = 0.0;",
-    `uniform sampler2D uMask; uniform float uBlue; uniform float uSea; varying vec2 vUvG; varying vec2 vPosG; ${NOISE}`, GROUND_F, { perPixel: true, end: WATER_F });
+    `uniform sampler2D uMask; uniform float uBlue; uniform float uSea; uniform vec3 uWaterT; uniform vec3 uLeafT; varying vec2 vUvG; varying vec2 vPosG; ${NOISE}`, GROUND_F, { perPixel: true, end: WATER_F });
   const strip = (uPave) => material("way", WAY_V, UP, WAY_P, "varying vec4 vWay; uniform float uPave;", WAY_F, { own: { uPave: v(uPave) } });
   const cars = material("car", CAR_V, CAR_N, CAR_P, "varying vec3 vCar;", CAR_F);
   const add = (geo, mat, x, z, name, order = 0) => { const m = new Mesh(geo, mat); m.position.set(x, LIFT, z); m.name = name; m.renderOrder = order; root.add(m); return m; };
   const inst = (attrs, index, count, per) => { const g = new InstancedBufferGeometry(); for (const k in attrs) g.setAttribute(k, attrs[k]); if (index) g.setIndex(index); g.instanceCount = count; for (const k in per) { g.setAttribute(k, per[k]); per[k].onUpload(function () { this.array = null; }); } return g; }; // (drawn, never read again)
   const mid = [x0 + (n * S) / 2, z0 + (n * S) / 2];
-  const plane = add(new PlaneGeometry(n * S, n * S, 100, 100).rotateX(-Math.PI / 2), ground, ...mid, "far ground");
-  { const uv = plane.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); } // (row 0 of the picture is the north edge)
+  const plane = add(new PlaneGeometry(n * S * (1 - 1 / LN), n * S * (1 - 1 / LN), LN - 1, LN - 1).rotateX(-Math.PI / 2), ground, ...mid, "far ground");
+  { const uv = plane.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * (1 - 1 / LN), 0.5 - (uv.getY(i) - 0.5) * (1 - 1 / LN)); } // (row 0 of the picture is the north edge)
   // the streets and the vehicles on them: one mesh each over the whole area
   const NW = doc.ways, W16 = new Int16Array(NW * 4), Z8 = new Uint8Array(NW * 4), dv = new DataView(wayBin);
   for (let i = 0; i < NW; i++) for (let k = 0; k < 4; k++) { W16[4 * i + k] = dv.getInt16(12 * i + 2 * k, true); Z8[4 * i + k] = dv.getUint8(12 * i + 8 + k); }

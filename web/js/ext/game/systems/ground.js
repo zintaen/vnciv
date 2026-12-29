@@ -3,16 +3,19 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, FloatType, RedFormat, HalfFloatType, LinearFilter, MeshLambertMaterial, Mesh, PerspectiveCamera, Plane, PlaneGeometry, Vector2, Vector3, WebGLRenderTarget } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { FILL } from "../detail/groundpaint.js";
-import { draped, polygons, polygonBorders, softPieces, softSlopes, ribbons, planMesh, cutBanks, zebraBands, markings, offsetRow, topOf } from "../geom.js";
+import { cutTiles } from "../detail/tilecut.js";
+import { draped, polygons, polygonBorders, softPieces, softSlopes, ribbons, planMesh, cutBanks, zebraBands, markings, offsetRow, topOf, footTop, footCopy, FEET_DRAWN } from "../geom.js";
 import { kitInfo } from "../assets.js";
 import { ROAD, GROUND, WATER, PARK, WALK, KERB, KERB_TOP, geo, noiseTex, groundBake, GB, grounded, CUT, byteTexture, cutAway, waterMat, RAINU } from "../world/materials.js";
 import { joined, KERB_M, PAVE, SIDEWALK, ROAD_W, lanesOn, polyGrid, segGrid } from "../../../core/space.js";
 import { free, reflectance as hex3 } from "../../../core/util.js";
+import { TREES, WOODS } from "../world/place.js";
 import { SURF, surfaced } from "../lmdraw.js";
+import { outsideSquare } from "../detail/mask.js";
 import { wear, track } from "../look/shade.js";
 import { isSoftwareGpu, rendererName } from "../look/tier.js";
 import { besideStreets, carvedOf, drop, UNDER } from "../world/carved.js";
-import { apron, apronGeo, bareEdges, edgesOf, strip } from "../world/apron.js";
+import { apron, apronGeo, bareEdges, edgesOf, goesOn, strip, underfoot } from "../world/apron.js";
 import { bars, medians } from "../world/medians.js";
 import { paved, planLift, streetAt, streetTop } from "../../../core/streetplan.js";
 import { bridgeStructures, BRIDGE_SIDEWALK, railWall } from "../world/bridges.js";
@@ -39,7 +42,7 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
   const level = w.lakes && { at: (x, y) => w.lakes.at(clamp(x), clamp(y)) };
   let gg, wallGeo = null;
   if (!sea && hasRelief) {
-    ({ gg, wallGeo, step: w.step, heightAt: w.plane, bankAt: w.bankAt } = w.carved || carvedOf({ C, half, relief, ground0: w.uncut || ground0, lakes: w.lakes, sp: w.sp0 })); w.carved = null;
+    ({ gg, wallGeo, step: w.step, heightAt: w.plane, bankAt: w.bankAt } = w.carved || (yield* carvedOf({ C, half, relief, ground0: w.uncut || ground0, lakes: w.lakes, sp: w.sp0 }))); w.carved = null;
     if (w.cut) { const plane = w.plane, { at } = w.cut; w.uncutPlane = plane; w.plane = (x, y) => Math.min(plane(x, y), at(x, y)); }
   } else {
     gg = new PlaneGeometry(size, size, 3, 3); // (the square, and a rim 0.3 m down under the street tiles round it)
@@ -52,8 +55,8 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
   }
   const gtex = keep(noiseTex(3, 236, 12)); gtex.anisotropy = aniso;
   yield;
-  const tb0 = performance.now();
-  GB.uGB.value = keep(yield* groundBake(C, allB, half, 1024)); GB.uGHalf.value = half;
+  const tb0 = performance.now(), cls = w.landCls, wooded = cls && ((x, y) => TREES[cls(x, y)] > 1); // (a wood's ground by the country's cells, as its trees: world/place.js landTrees)
+  GB.uGB.value = keep(yield* groundBake(C, allB, half, 1024, wooded)); GB.uGHalf.value = half;
   w.bakeMs = performance.now() - tb0;
   yield;
   if (w.cut) {
@@ -64,7 +67,7 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
     const g = cutBanks(banks, w.uncutPlane, GROUND, undefined, town); if (g.index.length) { const m = new Mesh(geo(g), surfaced(grounded(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 0.45), SURF.slab)); m.name = "banks"; m.receiveShadow = true; scene.add(m); }
     w.cut.banks = w.cut.lay = null; yield;
   }
-  const groundM = new Mesh(gg, surfaced(grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true), SURF.slab)); if (w.cut) cutAway(groundM.material); // (stone slabs, grass and bare soil: lmdraw.js)
+  const groundM = new Mesh(gg, surfaced(grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true), SURF.slab)); if (w.cut) cutAway(groundM.material); cutTiles(groundM.material); /* (its rim lies under the first street tiles) */ // (stone slabs, grass and bare soil: lmdraw.js)
   groundM.receiveShadow = true; scene.add(groundM);
   if (wallGeo) {
     const qMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
@@ -78,7 +81,7 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
     wallGeo = null;
   }
   if (w.osmBridges?.hasBridges && w.osmBridges.bridges) {
-    const sb = bridgeStructures(w.osmBridges.bridges, ground0, C.roads); if (sb.rails.length) w.rail = railWall(sb.rails);
+    const sb = bridgeStructures(w.osmBridges.bridges, ground0, C.roads, C.rail); if (sb.rails.length) w.rail = railWall(sb.rails);
     if (sb.index.length) {
       const bMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
       bMat.userData.pbr = { roughness: 0.86 };
@@ -104,11 +107,11 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
   const add = (g, m, recv = true) => { const x = new Mesh(g, m); x.receiveShadow = recv; scene.add(x); return x; };
   if (C.parks?.length) {
     const pb = w.step ? yield* draped(C.parks, PARK, 0.05, w.uncut || ground0, { step: w.step, half: size / 2, wet: w.lakes && ((x, y) => w.lakes.at(x, y) != null), near: w.lakes?.shore }) : polygons(C.parks, PARK, 0.05, ground0), up = topOf([pb]), cut = w.cut?.at; w.lawn = w.park = cut ? (x, y) => { const z = up(x, y); return z > cut(x, y) + 0.02 ? -Infinity : z; } : up; // (park: the parks alone, cover.js grass)
-    const pg = geo(pb), col = pg.attributes.color, xy = pg.attributes.uv;
-    for (let i = 0; i < col.count; i++) { const k = 0.99 + 0.07 * Math.sin(xy.getX(i) / 23) * Math.cos(xy.getY(i) / 31); // (a slow wave: by chance per point, the small triangles showed as facets)
-      col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
+    const woods = hex3(WOODS), pg = geo(pb), col = pg.attributes.color, xy = pg.attributes.uv;
+    for (let i = 0; i < col.count; i++) { const x = xy.getX(i), y = xy.getY(i), k = 0.99 + 0.07 * Math.sin(x / 23) * Math.cos(y / 31), q = !wooded ? 0 : [[-25, 0], [25, 0], [0, -25], [0, 25]].reduce((s, [a, b]) => s + (wooded(x + a, y + b) ? 0.25 : 0), 0); // (a slow wave: by chance per point, the small triangles showed as facets)
+      col.setXYZ(i, ...[col.getX(i), col.getY(i), col.getZ(i)].map((v, j) => (v + (woods[j] - v) * q) * k)); } // (a wood mapped as a park lay in bright lawn pieces with hard edges over the forest's hill)
     const gm = surfaced(flat(-1, {}, 0.45, 0.90), SURF.grass); if (w.cut) cutAway(gm); texUse.push([add(pg, gm).material, "grass", 1]);
-    add(geo(polygonBorders(C.parks, "#c8c0b0", "#989083", 0.06, -0.32, 0.28, w.uncut || ground0, 0.10, false, Infinity, w.step ? 8 : Infinity), false), surfaced(flat(-1, {}, 0.45, 0.86), SURF.slab));
+    add(geo(polygonBorders(wooded ? C.parks.filter((r) => { let n = 0; for (let i = 0; i < r.length; i += 2) if (wooded(r[i], r[i + 1])) n++; return n < r.length / 4; }) : C.parks, "#c8c0b0", "#989083", 0.06, -0.32, 0.28, w.uncut || ground0, 0.10, false, Infinity, w.step ? 8 : Infinity), false), surfaced(flat(-1, {}, 0.45, 0.86), SURF.slab));
   }
   if (past.length) { // (level with the square's own; the street tiles', laid on the ground, begins past it: detail/draw.js SQUARE. At the square's edge it hung metres over this one, and under its rim one saw a bar of sand across the river)
     w.pastWater = 600; // (as far as the ground here: `size`)
@@ -141,8 +144,10 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
   if (C.roads?.length) {
     const roads = trimRoads(C.roads, C.measured); // (a measured street draws its own: systems/street_measured.js)
     const toned = (hex, to, k) => (k ? `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + parseInt(to.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}` : hex); // (a side street leaves a measured one in the measured slabs' and asphalt's tone: frame.js joinRoads)
+    const own = { value: C.half_m }, inside = (m) => outsideSquare(m, own, true); // (a street ends at the square's edge by the pixel: its ribbon goes on 0.6 of its half-width, and there the tile's painted ground showed on it and the tile's street did not. Đà Lạt)
     const st = (c, row, f) => (ROAD[c] ? f({ ...ROAD[c], w: row.w ?? ROAD[c].w }, c) : null); // (row.w: the fitted width)
-    const pm = add(geo(ribbons(roads, (c, row) => st(c, row, (s) => (c === 5 ? { w: s.w, wBase: s.w, c: WALK, lift: PAVE.road(c), ground: rg(row), bridgeLift: brLift(row) } /* (a street for walkers alone, a promenade: paved from edge to edge) */ : c > 5 ? null : { w: s.w + (isBr(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)), wBase: s.w, in: s.w + 2 * KERB_M, c: toned(WALK, "#948f86", row.lead), lift: PAVE.walk, ground: rg(row), bridgeLift: brLift(row), sunk: w.sunk })), bg, w.plan)), surfaced(flat(-2, {}, 0.6, 0.85), SURF.paving)).material;
+    const feet = [], stood = (b) => { if (FEET_DRAWN && b.index.length) feet.push(footCopy(b)); return b; }; // (what a foot stands on: w.roadTop, below)
+    const pm = add(geo(stood(ribbons(roads, (c, row) => st(c, row, (s) => (c === 5 ? { w: s.w, wBase: s.w, c: WALK, lift: PAVE.road(c), ground: rg(row), bridgeLift: brLift(row) } /* (a street for walkers alone, a promenade: paved from edge to edge) */ : c > 5 ? null : { w: s.w + (isBr(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)), wBase: s.w, in: s.w + 2 * KERB_M, c: toned(WALK, "#948f86", row.lead), lift: PAVE.walk, ground: rg(row), bridgeLift: brLift(row), sunk: w.sunk })), bg, w.plan))), inside(surfaced(flat(-2, {}, 0.6, 0.85), SURF.paving))).material;
     texUse.push([pm, "paving", 1]); wetMats.push(pm);
     const kb = ribbons(roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 2 * KERB_M, wBase: s.w, in: s.w, liftIn: PAVE.road(c), c: KERB, lift: PAVE.walk, sides: { w: s.w + SIDEWALK(c), lift: PAVE.walk, d: 0.5, c: KERB_TOP, ground: bg }, ground: rg(row), bridgeLift: brLift(row), sunk: w.sunk })), bg, w.plan), parts = w.plan ? yield* planMesh(w.plan, { chunk: 384, ahead: w.planAhead, road: (row) => toned(ROAD[row[0]].c, "#5e5f61", row.lead), walk: WALK, kerb: KERB, sides: { lift: PAVE.walk, d: 0.5, c: KERB_TOP, ground: bg } }) : []; w.planAhead = null;
     // the plots behind the pavements begin at their height (world/apron.js), in the open ground's own look
@@ -150,16 +155,16 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
       const drawn = roads.filter((r) => ROAD[r[0]]), wide = (r) => (r.w ?? ROAD[r[0]].w) / 2, side = (r) => wide(r) + (isBr(r) || r[0] > 4 ? 0 : SIDEWALK(r[0]) / 2), street = streetAt(w.plan, segGrid(drawn, side), segGrid(drawn.filter(isBr), side));
       const lawn = w.lawn, plane = w.plane, floor = (x, y) => Math.max(plane(x, y), lawn ? lawn(x, y) : -Infinity), onBr = (row, ...c) => { const l = brLift(row); return !!l && (l(c[0], c[1]) > 0.05 || l(c[2], c[3]) > 0.05 || l((c[0] + c[2]) / 2, (c[1] + c[3]) / 2) > 0.05); };
       const bufs = [kb, ...parts.map((q) => q.side)], L = bufs.map(edgesOf); yield;
-      const A = yield* apron([...L.flat(), ...bareEdges(drawn, wide, PAVE.road, rg, (x, y, row, ...c) => !!w.plan?.shared(x, y) || onBr(row, ...c))], floor, street, (x, y) => w.lakes?.at(x, y) != null, streetTop(w.plan, segGrid(drawn, side), rg)); bufs.forEach((b, i) => strip(b, L[i])); yield;
+      const on = goesOn(drawn, side, (x, y) => Math.max(Math.abs(x), Math.abs(y)) > C.half_m - 0.05), A = yield* apron([...L.flat(), ...bareEdges(drawn, wide, PAVE.road, rg, (x, y, row, ...c) => !!w.plan?.shared(x, y) || onBr(row, ...c))].filter((e) => !on(e)), floor, street, (x, y) => w.lakes?.at(x, y) != null, streetTop(w.plan, segGrid(drawn, side), rg)); bufs.forEach((b, i) => strip(b, L[i])); yield;
       if (A.index.length) {
         w.aprons = A; const g = apronGeo(A, size, 40);
-        const top = topOf([A], 4); w.apron = top; w.lawn = (x, y) => Math.max(top(x, y), lawn ? lawn(x, y) : -Infinity); // (feet: world.js surface; apron(x, y): its height, -Infinity beside it)
+        const top = footTop(underfoot(A), 4); w.apron = top; w.lawn = (x, y) => Math.max(top(x, y), lawn ? lawn(x, y) : -Infinity); // (feet: world.js surface; apron(x, y): its height, -Infinity beside it)
         add(g, groundM.material).name = "aprons";
       }
       yield;
     }
-    const km = add(geo(kb), surfaced(flat(-3, {}, 0.45, 0.82), SURF.slab)).material;
-    const am = add(geo(ribbons(roads, (c, row) => st(c, row, (s) => (c === 5 ? null : { ...s, c: toned(s.c, "#5e5f61", row.lead), wBase: s.w, lift: PAVE.road(c), ground: rg(row), bridgeLift: brLift(row) })), bg, w.plan)), surfaced(flat(-4, {}, 0.45, 0.84), SURF.asphalt)).material;
+    const km = add(geo(stood(kb)), inside(surfaced(flat(-3, {}, 0.45, 0.82), SURF.slab))).material;
+    const am = add(geo(stood(ribbons(roads, (c, row) => st(c, row, (s) => (c === 5 ? null : { ...s, c: toned(s.c, "#5e5f61", row.lead), wBase: s.w, lift: PAVE.road(c), ground: rg(row), bridgeLift: brLift(row) })), bg, w.plan))), inside(surfaced(flat(-4, {}, 0.45, 0.84), SURF.asphalt))).material;
     texUse.push([am, "asphalt", 1]); wetMats.push(am);
     { // the strips between two carriageways, at a median's own height (world/medians.js)
       const one = (r) => C.edges?.get(r.src || r)?.oneway || 0, M = yield* medians(roads, { one, road: w.sp0.road, ground: rg, kerb: hex3(KERB), top: hex3(KERB_TOP), bar: bars(roads, { touch: w.sp0.hit, green: C.parks, wet: w.sp0.wet, rail: w.sp0.rail, zebras: w.zebras, skip: (x, y) => w.osmBridges?.lift?.(x, y) > 0.05 || !!C.measured?.inside(x, y, 1) }) });
@@ -169,10 +174,13 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
       const n = q.kerb.position.length / 3, k = q.kerb; for (const f of ["position", "color", "uv"]) if (k[f]) { const v = new k[f].constructor(k[f].length + q.side[f].length); v.set(k[f]); v.set(q.side[f], k[f].length); k[f] = v; }
       const i = new Uint32Array(k.index.length + q.side.index.length); i.set(k.index); q.side.index.forEach((v, j) => { i[k.index.length + j] = v + n; }); k.index = i; k.sides = true;
     }
-    for (const q of parts) for (const [k, m] of [["walk", pm], ["kerb", km], ["road", am]]) if (q[k].index.length) { const x = add(geo(q[k]), m); if (k === "kerb") { x.geometry.computeBoundingSphere(); kerbs.push([x, q.x, q.y, x.geometry.boundingSphere.center.y]); } } // (in parts: what is behind the camera is not drawn, and a kerb only near by)
+    for (const q of parts) for (const [k, m] of [["walk", pm], ["kerb", km], ["road", am]]) if (q[k].index.length) { const x = add(geo(stood(q[k])), m); if (k === "kerb") { x.geometry.computeBoundingSphere(); kerbs.push([x, q.x, q.y, x.geometry.boundingSphere.center.y]); } } // (in parts: what is behind the camera is not drawn, and a kerb only near by)
+    if (FEET_DRAWN) w.roadTop = footTop(feet); // (feet: world.js surface)
+    for (const m of scene.children) if (m.material === pm || m.material === km || m.material === am) m.name ||= "street"; // (what a foot stands on, by name)
     const low = (z) => !(w.osmBridges?.lift?.(z.x, z.y) > 0.4), across = (w.zebras || []).concat(w.laneMarks?.stops || []).filter(low);
-    add(geo(zebraBands(across, w.streetGround || bg)), flat(-6));
-    add(geo(markings(joined(trimRoads(C.roads, C.measured, true)).filter((r) => r[0] < 6), (row) => lanesOn(C.edges?.get(row.src), row[0], row.w ?? ROAD_W[row[0]]), bg, rg, across, (w.laneMarks?.arrows || []).filter(low), w.plan)), flat(-6));
+    const paintM = flat(-6); w.roadPaint = (b) => add(geo(b), paintM); // (more of it once the signs and the level crossings are in: systems/signs.js, crossings.js)
+    w.roadPaint(zebraBands(across, w.streetGround || bg));
+    w.roadPaint(markings(joined(trimRoads(C.roads, C.measured, true)).filter((r) => r[0] < 6), (row) => lanesOn(C.edges?.get(row.src), row[0], row.w ?? ROAD_W[row[0]]), bg, rg, across, (w.laneMarks?.arrows || []).filter(low), w.plan));
   }
   // a tier-A rail bridge model's deck (GLB extras "rail": [h, x0, y0, x1, y1…] from the row's x, y): rails and trains ride
   // on it, easing down to the ground over 40 m past its ends (Long Biên: the track leaves the deck at the station)

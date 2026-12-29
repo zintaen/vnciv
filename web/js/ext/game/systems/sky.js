@@ -9,7 +9,7 @@ import { setBeamHour } from "../world/veh_lights.js";
 import { blink } from "../world/redlamps.js";
 import { register } from "../registry.js";
 import { createRain } from "../rain.js";
-import { skyDome, HOLE, NIGHT, RAINU, SUNU } from "../world/materials.js";
+import { skyDome, lookFrom, NIGHT, RAINU, SUNU } from "../world/materials.js";
 import { KIT_NIGHT } from "../assets.js";
 import { byTurns } from "../world/cascades.js";
 import { AIR_GLSL, createClouds } from "../look/sky.js";
@@ -188,10 +188,11 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
     if (csm) sun.position.copy(sunDir); // (the cascaded sun is a direction; its cascades follow the camera)
     else sun.position.set(sx + sunDir.x * 600, z + sunDir.y * 600, sz + sunDir.z * 600);
   }
+  const foot = new Vector3();
   function follow(x, y, z) {
     aim(x, y, z);
     dome.position.copy(camera.position);
-    HOLE.uEye.value.copy(camera.position); HOLE.uFocus.value.set(x, z + 0.9, -y);
+    lookFrom(camera.position, foot.set(x, z + 0.9, -y));
   }
   // light by the hour in Vietnam (UTC+7): the sun's arc, a warm dusk, a blue night; windows, lamps and stars at night
   const C3 = (h) => new Color(h);
@@ -222,7 +223,7 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
     view(x, y, z) {
       aim(x, y, z);
       dome.position.copy(camera.position);
-      HOLE.uEye.value.copy(camera.position); HOLE.uFocus.value.set(x, z + 0.9, -y);
+      lookFrom(camera.position, foot.set(x, z + 0.9, -y));
     },
     update(t) {
       rain?.tick(t, w.nightLights?.spots); blink(t, NIGHT.uLamps.value);

@@ -98,4 +98,13 @@ console.log("motion release ok");
   assert.ok(at, "at once when nothing was freed");
   M.pause(false, "x"); off2();
 }
+// turn(): while the map is covered the pieces of its work come one a frame, whoever asks
+{
+  const { turn } = await import("./motion.js"), rafs = [], was = globalThis.requestAnimationFrame, out = [];
+  globalThis.requestAnimationFrame = (f) => rafs.push(f);
+  const tick = async () => { rafs.shift()?.(); await new Promise((ok) => setTimeout(ok, 5)); };
+  M.pause(true, "x"); for (const k of [1, 2, 3]) turn().then(() => out.push(k));
+  await tick(); assert.deepEqual(out, [1]); await tick(); assert.deepEqual(out, [1, 2]); await tick(); assert.deepEqual(out, [1, 2, 3]); assert.equal(rafs.length, 0);
+  M.pause(false, "x"); globalThis.requestAnimationFrame = was;
+}
 console.log("motion settled ok");

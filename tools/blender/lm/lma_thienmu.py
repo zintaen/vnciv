@@ -40,10 +40,15 @@ def lma_thienmu(A, L):
     open_c = mat_add("hue_dark_opening", "#2b2622", 0.95, 0.0, "plain")
 
     # the forecourt: stone slabs between the footways, a kerb, the steps down to the river in front
-    A.add(box(46.0, 0.25, 42.0), slab, F @ M(0, 0.12, 0.5))
-    A.add(box(46.6, 0.45, 0.6), step, F @ M(0, 0.22, 21.5))
+    # (its front corners end at the retaining walls, OSM way/1205452739 and 1205452740: a square corner lay in the road)
+    court = [(-23.0, -20.5), (23.0, -20.5), (23.0, 9.4), (17.2, 19.1), (8.6, 21.0), (-9.0, 21.0), (-13.5, 19.9), (-23.0, 7.1)]
+    A.add(prism(court, 0.25), slab, F)
+    for (x0, z0), (x1, z1) in zip(court[2:], court[3:]):
+        A.add(box(0.6, 0.45, hypot(x1 - x0, z1 - z0) + 0.4), step, F @ M((x0 + x1) / 2, 0.22, (z0 + z1) / 2, 0, atan2(x1 - x0, z1 - z0), 0))
     for k in range(18):  # 27 m of steps falling ~4 m, 4.6 m wide, between low parapets
         z = 22.5 + k * 1.5
+        if 28.0 < z < 35.5:  # (the road by the river crosses them here: OSM way/1322470471)
+            continue
         A.add(box(4.6, 0.25, 1.5), step, F @ M(-1.0, -0.22 * k, z))
         for sx in (1, -1):
             A.add(box(0.35, 0.6, 1.5), plinth, F @ M(-1.0 + sx * 2.45, -0.22 * k + 0.25, z))
@@ -164,6 +169,6 @@ def lma_thienmu(A, L):
     hue_roof(A, roofc, 3.0, 4.2, 1.4, G @ M(0, 6.6, 0, 0, pi / 2, 0), eave=0.7, lift=0.35, orn="dragons")
 
     # trees round the forecourt (pines on the river side, frangipani by the pavilions): places estimated
-    for x, z, h, k in ((-18, 16, 9, "pine"), (18, 16, 8, "pine"), (-21, -8, 7, "broad"), (21, -10, 6.5, "broad"),
+    for x, z, h, k in ((-16, 14, 9, "pine"), (18, 16, 8, "pine"), (-21, -8, 7, "broad"), (21, -10, 6.5, "broad"),
                        (-12, -16, 6, "broad"), (12, -16, 6, "broad")):
         hue_tree(A, x, z, h, F, k)

@@ -12,7 +12,7 @@ export async function openBlock(b) {
   return { ...head, parts: head.parts.map((k) => u.subarray(at, (at += k))) };
 }
 /** The area of the blocks → [doc, boxes, ways, trees, picture, by tile {xy, b: its houses, txy, tb, trees}]. rest(): awaited between its parts. */
-export async function areaIn({ man, bx, by, blocks }, rest = () => null) {
+export async function areaIn({ man, bx, by, blocks, cls, isles }, rest = () => null) {
   const got = await Promise.all(blocks.map((b) => (b ? openBlock(b) : null))), px = man.px, pic = new OffscreenCanvas(px * SIX, px * SIX), ctx = pic.getContext("2d", { willReadFrequently: true }), half = man.n * man.side * man.m / 2, high = new Float32Array((SIX * 16) ** 2);
   ctx.fillStyle = "#00f"; ctx.fillRect(0, 0, pic.width, pic.height); // (no block: open sea)
   got.forEach((g, i) => { if (!g) return; const u = g.parts[5], v = new DataView(u.buffer, u.byteOffset, u.byteLength); for (let k = 0; k < 256; k++) high[(Math.floor(i / SIX) * 16 + (k >> 4)) * SIX * 16 + (i % SIX) * 16 + (k & 15)] = v.getInt16(2 * k, true) / 10; });
@@ -29,6 +29,7 @@ export async function areaIn({ man, bx, by, blocks }, rest = () => null) {
     }
     ctx.restore(); await rest();
   }
+  if (cls) await landAndSea(ctx, cls, got.map((g) => !g), rest, isles);
   // (the widest streets first over the whole area, as in a block: the traffic and the drawing go by it)
   const rows = []; got.forEach((g, i) => { if (g) for (let k = 0; k < g.ways; k++) rows.push([g.parts[1][12 * k + 8], i, k]); }); rows.sort((a, b) => b[0] - a[0]);
   const ways = new Uint8Array(rows.length * 12), W = new DataView(ways.buffer);
@@ -38,9 +39,42 @@ export async function areaIn({ man, bx, by, blocks }, rest = () => null) {
     for (let e = 8; e < 12; e++) ways[12 * r + e] = q[12 * k + e];
   });
   const all = (n) => new Blob(got.filter(Boolean).map((g) => g.parts[n])).arrayBuffer(), tiles = got.flatMap((g) => g?.tiles || []);
-  const doc = { ...man, map: [bx * 16, by * 16, SIX * 16], none: got.flatMap((g, i) => (g ? [] : [i])), tiles, ways: rows.length, high }, bin = await all(0), leaf = await all(2);
+  const doc = { ...man, map: [bx * 16, by * 16, SIX * 16], tiles, ways: rows.length, high }, bin = await all(0), leaf = await all(2);
   const lots = await lotsOf(doc, bin, W, leaf, ctx, rest); // (before the picture leaves its canvas)
   return [doc, bin, ways.buffer, leaf, pic.transferToImageBitmap(), lots];
+}
+/** What the country's own land classes (cls, 100 m cells by rows) say over the picture. A block that is not in the archive (none, SIX a side) is open
+ *  sea or country nobody has built yet: its land comes from them. And the picture may be older than they are: a cell that is sea there and wholly land here is sea
+ *  (Song Tử Tây's reef stood as bare land with trees round the island). A cell with any water in it is the coast's own fine line: it stays.
+ *  isles: the islands' outlines (rings [x, y, …], m round the middle, north up): inside one nothing becomes sea, and in a cell one runs through all outside it is sea
+ *  (its cells stood as green squares of 100 m round the island), unless land that is no island's lies beside: the mainland's shore is not in them. */
+export async function landAndSea(ctx, cls, none, rest = () => null, isles = []) {
+  const n = Math.sqrt(cls.length), k = ctx.canvas.width / n, rings = isles.map((r) => Array.from(r, (c, i) => n / 2 + (i % 2 ? -c : c) / 100)), sea = shoreCells(cls, n, rings); // (rings: in cells, south down)
+  ctx.globalCompositeOperation = "source-over"; // (the blocks were laid with "copy": each rectangle would wipe all the rest)
+  for (let j = 0; j < n; j++) {
+    ctx.fillStyle = "#070"; for (let i = 0; i < n; i++) if (none[Math.floor((j / n) * SIX) * SIX + Math.floor((i / n) * SIX)] && cls[j * n + i] > 1 && cls[j * n + i] < 255) ctx.fillRect(i * k, j * k, k, k);
+    if (!cls.subarray(j * n, j * n + n).includes(0)) continue;
+    const { data } = ctx.getImageData(0, j * k, n * k, k);
+    for (let i = 0; i < n; i++) {
+      let dry = cls[j * n + i] === 0;
+      for (let v = 0; dry && v < k; v++) for (let u = 0; dry && u < k; u++) dry = data[4 * ((v * n + i) * k + u) + 2] < 60;
+      if (dry) sea.add(j * n + i);
+    }
+    if (j % 16 === 15) await rest();
+  }
+  if (!sea.size) return;
+  ctx.fillStyle = "#00f"; ctx.save(); ctx.beginPath(); for (const c of sea) ctx.rect((c % n) * k, Math.floor(c / n) * k, k, k); ctx.clip();
+  ctx.beginPath(); ctx.rect(0, 0, n * k, n * k); for (const r of rings) { for (let i = 0; i < r.length; i += 2) ctx[i ? "lineTo" : "moveTo"](r[i] * k, r[i + 1] * k); ctx.closePath(); } ctx.fill("evenodd"); ctx.restore();
+}
+/** The cells (n a side) an outline runs through, but those beside land that lies in none. */
+export function shoreCells(cls, n, rings) {
+  const on = new Set(), land = (x, y) => x >= 0 && y >= 0 && x < n && y < n && cls[y * n + x] > 1 && cls[y * n + x] < 255;
+  const inside = (x, y) => rings.some((r) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < ((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; });
+  for (const r of rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+    const dx = r[i] - r[j], dy = r[i + 1] - r[j + 1], m = Math.ceil(Math.hypot(dx, dy) * 4) || 1;
+    for (let q = 0; q <= m; q++) { const x = Math.floor(r[j] + (dx * q) / m), y = Math.floor(r[j + 1] + (dy * q) / m); if (x >= 0 && y >= 0 && x < n && y < n) on.add(y * n + x); }
+  }
+  return new Set([...on].filter((c) => { const x = c % n, y = Math.floor(c / n); return ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => land(x + u, y + v) && !on.has((y + v) * n + x + u) && !inside(x + u + 0.5, y + v + 0.5)); }));
 }
 /** By street tile: its houses, and its trees where the ground picture (ctx) leaves room for them. */
 async function lotsOf(doc, bin, wayV, leafBin, ctx, rest) {

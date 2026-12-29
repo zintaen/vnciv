@@ -5,16 +5,17 @@ import { Group, Vector3 } from "../../../vendor/three/three.module.js";
 import { playerLayer, npcLayer, meleeCurve } from "../pose.js";
 import { readFileSync } from "node:fs";
 import { createSpace } from "../../../core/space.js";
-import { inFirstView, resolveCityHubs, wallDiscs } from "./hubs3d.js";
+import { resolveCityHubs, wallDiscs } from "./hubs3d.js";
+import { hubSites } from "./hub_sites.js";
 import { createLive, charFor, lookOptsFor, paintsFor } from "../live.js";
 import { FACE_SETS } from "../chars.js";
 import { JOBS } from "../npc/persona.js";
 import { VEH } from "../../street/mix.js";
 import { createSound } from "../sound.js";
 import { KINDS, createVehicle, exit as exitParked, stepLivingVehicle } from "../drive/vehicle.js";
-import { canPlayerMountVehicle, doBorrowOrBail } from "../features/living.js";
+import { canPlayerMountVehicle, doBorrowOrBail, liesOn, ridesOn, roundIt } from "../features/living.js";
 import { registered } from "../registry.js";
-import { createSocialWorld } from "./bubble.js";
+import { createSocialWorld, stepSocialWorld, syncBubble } from "./bubble.js";
 import { createVitals, createRagdollBody } from "./combat.js";
 
 function makeRigCharacter() {
@@ -243,7 +244,7 @@ test("sound.js supports all 14 living-world procedural cues without allocating o
   const cues = [
     "punch", "kick", "block", "horn", "screech", "freewheel",
     "gear_shift", "paddle", "whistle", "siren", "fire", "explode", "ambulance", "eat",
-    "whiff", "bonk", "dizzy", "crash", 
+    "whiff", "bonk", "crash", 
   ];
   for (const c of cues) {
     assert.equal(s.cue(c), true, `cue('${c}') returned true`);
@@ -359,32 +360,10 @@ test("PR 0 3D rigs & hubs: npcLayer baton/hit/getup/footDown IK/hijack/actions, 
     undo();
   }
 
-  // none stands in the first view of whoever enters, though the street runs through it
-  { const C = { half_m: 500, roads: [[3, -400, 0, 400, 0]] }, start = { x: 0, y: -5, yaw: Math.PI / 2 }, no = () => false, H = Object.values(resolveCityHubs({ C: { ...C, start }, world: { start, block: { hit: no }, space: {} } }));
-    assert.ok(H.length === 6 && !H.some((h) => inFirstView(start, h.x, h.y))); assert.ok(inFirstView(start, 40, 0) && !inFirstView(start, -40, 0) && !inFirstView(start, 80, 0) && !inFirstView(null, 1, 1)); }
-  // 2. resolveCityHubs returns roadside hospital + station separated cleanly
-  const hubs = resolveCityHubs({
-    px: 0, py: 0,
-    C: { half_m: 220, start: { x: 0, y: 0 }, roads: [[2, -100, 10, 100, 10], [2, -80, -70, 80, -70]], landmarks: [] },
-    world: { block: { hit: () => false }, space: { wet: () => false } },
-  });
-  assert.ok(hubs.hospital && Number.isFinite(hubs.hospital.x) && Number.isFinite(hubs.hospital.y));
-  assert.ok(hubs.station && Number.isFinite(hubs.station.x) && Number.isFinite(hubs.station.y));
-  assert.ok(Math.hypot(hubs.hospital.x - hubs.station.x, hubs.hospital.y - hubs.station.y) >= 40);
-
-  // (on a real map: each beside a real site, its whole plot free, fronting a street; the ambulance's bay inside the plot)
-  for (const id of ["hn", "hcm", "dn"]) {
-    const read = (f) => JSON.parse(readFileSync(new URL(`../../../../data/game/${f}.json`, import.meta.url), "utf8"));
-    const C = Object.assign(read(id), { services: read("services").scenes[id] }), space = createSpace(C);
-    const h = resolveCityHubs({ px: 0, py: 0, C, world: { block: { hit: space.hit }, space } }), a = h.hospital.ambulance;
-    for (const [k, p] of Object.entries(h)) assert.ok(Math.hypot(p.x, p.y) >= 18, `${id}: ${k} leaves the start spot free`);
-    for (const [p, reach] of [[h.hospital, 6], [h.station, 4.5], [h.phoShop, 2.5]]) {
-      assert.ok(p.near, `${id}: beside a real site`);
-      assert.ok(!space.hit(p.x, p.y, reach) && space.clear(p.x, p.y) > 2 && space.clear(p.x, p.y) < 14, `${id}: free ground by a street`);
-    }
-    assert.ok(Number.isFinite(a.h) && !space.hit(a.x, a.y, 1.2) && space.clear(a.x, a.y) > 0, `${id}: the ambulance's bay is off the road`);
-    assert.ok(Math.abs(Math.hypot(a.x - h.hospital.x, a.y - h.hospital.y) - Math.hypot(4.5, 4.75)) < 0.01);
-  }
+  // 2. resolveCityHubs: the places of the scene as built (social/hub_sites.test.mjs asks where they stand), each with its name; the ambulance's bay and the eater's stool on their plots
+  { const C = { half_m: 220, roads: [[2, -200, 0, 200, 0]], buildings: [], buildings_ms: [-1, 1].flatMap((s) => Array.from({ length: 20 }, (_, i) => { const x = i * 20 - 200; return [90, 5, x, s * 8, x + 20, s * 8, x + 20, s * 24, x, s * 24]; })) } /* (rows of 20 m houses: none of over 400 m² takes a service place) */, H = hubSites(C, createSpace(C)).hubs, hubs = resolveCityHubs({ world: { hubs: H } }), a = hubs.hospital.ambulance;
+    assert.ok(Object.keys(hubs).length === 6 && Object.values(hubs).every((h) => h.name)); assert.ok(Math.hypot(hubs.hospital.x - hubs.station.x, hubs.hospital.y - hubs.station.y) >= 40);
+    assert.ok(Math.abs(Math.hypot(a.x - hubs.hospital.x, a.y - hubs.hospital.y) - Math.hypot(4.5, 4.75)) < 0.01 && Number.isFinite(a.h)); assert.deepEqual(resolveCityHubs({}), {}, "a scene with none"); }
   assert.ok(wallDiscs({ x: 0, y: 0, yaw: 0 }, [[-2, 0, 2, 0]]).every(([x], i, l) => !i || x - l[i - 1][0] < 0.28), "no gap in a wall");
 
   // 3. mapTrafficVehicle + parked exit preserve exact kind, paint and variant
@@ -473,7 +452,7 @@ test("living feature blocks vehicle mounting/prompts during knockdown/ko/getup/r
   assert.ok(mv && Number.isFinite(mv.z) && mv.z > 0.5, "ragdoll simulation advances cleanly instead of freezing");
 });
 
-test("living feature syncs player setHatVisible(!vitals.hatOff) on knockdown, getup recovery, and revive, and smoothly aligns mountSeq", () => {
+test("living feature keeps one hat a person through the fall, the way up and the pick-up, and smoothly aligns mountSeq", () => {
   const livingFeat = registered("feature").find((f) => f.id === "living");
   assert.ok(livingFeat);
   const hatStates = [];
@@ -518,19 +497,20 @@ test("living feature syncs player setHatVisible(!vitals.hatOff) on knockdown, ge
     },
   };
 
-  // Heavy crash launches hat (hatOff=true) -> worn hat hides cleanly without duplicate hat
-  S.livingData.vitals.state = "knockdown";
-  S.livingData.vitals.hatOff = true;
-  S.livingData.vitals.hatOffMs = 2800;
+  // A heavy crash takes the hat off: it lies in the street and the head is bare until it is picked up; a helmet stays on until the rider is up again
+  const c = S.me.userData.char, list = [], P = (x, y, z) => ({ x, y, z, set() {}, toArray() { return [this.x, this.y, this.z]; }, fromArray(a) { [this.x, this.y, this.z] = a; } }); let one = 0;
+  Object.assign(c, { hat: "hat_nonla", setHat(id) { this.hat = id; } }); S.live.debris = { list, gone: (b) => list.splice(list.indexOf(b), 1) };
+  S.live.dropHat = (id, x, y) => { const b = { id, p: P(x + 1.5, 0.08, -y), q: { slerp() {} }, v: P(0, 0, 0), w: P(0, 0, 0), still: true }; list.push(b); return b; };
+  S.livingData.vitals.state = "knockdown"; S.livingData.vitals.hatOff = true; S.livingData.vitals.hatOffMs = 2800;
   livingFeat.livingMove(S, 0.05);
-  assert.equal(charHatVisible, false, "player worn hat hides immediately while vitals.hatOff is active");
-
-  // Revive / recovery clears hatOff and restores worn hat visibility
-  S.livingData.vitals.hatOff = false;
-  S.livingData.vitals.hatOffMs = 0;
-  S.livingData.vitals.state = "ok";
-  livingFeat.livingMove(S, 0.05);
-  assert.equal(charHatVisible, true, "player worn hat restores once hatOff clears");
+  assert.equal(charHatVisible, false, "the head is bare from the moment it flies off"); assert.equal(list.length, 1);
+  Object.assign(S.livingData.vitals, { hatOff: false, hatOffMs: 0, state: "ok" }); livingFeat.livingMove(S, 0.05);
+  assert.equal(charHatVisible, false, "up again, and it still lies there: never two of them");
+  for (let k = 0; k < 200 && list.length; k++) { const m = livingFeat.livingMove(S, 0.05); if (m) { S.px = m.x; S.py = m.y; } one = Math.max(one, list.length + (charHatVisible ? 1 : 0)); }
+  livingFeat.livingMove(S, 0.05); assert.ok(!list.length && charHatVisible && one === 1 && S.px > 0.8, "he went to it and put it on"); for (let k = 0; k < 30; k++) livingFeat.livingMove(S, 0.05);
+  S.live.car = { st: { kind: "scooter", h: 0, x: 0, y: 0 } }; livingFeat.livingMove(S, 0.05); assert.equal(c.hat, "hat_helmet"); S.live.car = null; S.livingData.vitals.state = "knockdown"; S.livingData.vitals.hatOff = true;
+  livingFeat.livingMove(S, 0.05); assert.ok(c.hat === "hat_helmet" && charHatVisible && !list.length, "the strapped helmet stays on, and no hat flies"); S.livingData.vitals.state = "getup"; livingFeat.livingMove(S, 0.05); assert.equal(c.hat, "hat_helmet");
+  Object.assign(S.livingData.vitals, { hatOff: false, state: "ok" }); livingFeat.livingMove(S, 0.05); assert.ok(c.hat === "hat_nonla" && charHatVisible, "once up it is his own hat"); S.px = S.py = 0;
 
   // Scooter mountSeq walks cleanly beside saddle first (no mid-air leg swing) then enters mount_bike & aligns to targetYaw
   doBorrowOrBail(S, cand);
@@ -604,3 +584,22 @@ test("Round 3-v2: charFor, lookOptsFor, and paintsFor distribute across all VN p
   const ao2 = paintsFor({ look: 999999 }, "aodai");
   assert.ok(Array.isArray(ao1) && ao1.length === 2 && Array.isArray(ao2) && ao2.length === 2);
 });
+
+test("a rider on the far side of the lying bike walks round its end, never over it", () => {
+  for (const h of [0, 0.9, 4]) for (const u0 of [-1.2, 0, 0.7, 2.4]) for (const side of [1, -1]) {
+    const p = { x: 5, y: -3, h, fall: -1.4 * side }, c = Math.cos(h), s = Math.sin(h), put = (u, w) => ({ x: p.x + u * c - w * s, y: p.y + u * s + w * c }), n = put(u0, -1.6 * side), at = { ...put(0.2, 1.4 * side), p }; let k = 0;
+    for (; Math.hypot(at.x - n.x, at.y - n.y) > 0.05 && k < 400; k++) { const to = roundIt(n, at) || at, d = Math.hypot(to.x - n.x, to.y - n.y) || 1, m = Math.min(d, 0.05); n.x += ((to.x - n.x) / d) * m; n.y += ((to.y - n.y) / d) * m; const u = (n.x - p.x) * c + (n.y - p.y) * s, w = (n.y - p.y) * c - (n.x - p.x) * s; assert.ok(Math.abs(u) > 1.15 || Math.abs(w) > 0.4, `${h} ${u0} ${side}: over it at ${u.toFixed(2)}, ${w.toFixed(2)}`); }
+    assert.ok(k < 400, `${h} ${u0} ${side}: never there`);
+  }
+});
+test("nobody pulls a bike up while somebody lies on or in it", () => {
+  const p = { kind: "scooter", x: 10, y: 5, h: 0.4, fall: 1.4 };
+  assert.equal(liesOn([[10, 5, 0.11]], p), true); assert.equal(liesOn([[10, 7.5, 0.11]], p), false); assert.equal(liesOn([], p), false); assert.equal(liesOn([[10, 5, 0.11]], { ...p, fall: 0 }), false);
+});
+
+// who came on one motorbike lets it go together (one rode off alone, and he who had given up stood there and sat on it too); and nobody gives up while somebody still lies there
+{ const mk = (id, more) => [id, { id, rides: "ai_1", x: 0, y: 5, yaw: 0, vitals: { state: "ok" }, ...more }], S = { live: { rideOn: () => ({ x: 0, y: 0, h: 0, p: { id: "ai_1", kind: "underbone", x: 0, y: 0, h: 0, fall: 1.4 } }) } };
+  const w = { npcs: new Map([mk("a", { rides: null, left: "ai_1" }), mk("b"), mk("c", { rides: "ai_2" })]) }; ridesOn(S, w, 1000); assert.deepEqual([...w.npcs.values()].map((n) => n.rides), [null, null, "ai_2"]); assert.equal(w.npcs.get("a").left, null);
+  const go = (who) => { const w = createSocialWorld(), me = { id: "me", x: 30, y: 9, yaw: 0, speed: 0, vitals: createVitals() }; let now = 1000; syncBubble(w, me, [{ id: "a", x: 0, y: 0, yaw: 0, char: "worker", seed: 3 }, { id: "b", x: 3, y: 1.4, yaw: 0, char: "worker", seed: 4 }], [], now); const a = w.npcs.get("a"), b = w.npcs.get("b"); Object.assign(a, { rides: "ai_1", dynamic: true });
+    for (let k = 0; k < 60 * 20; k++) { now += 1000 / 60; if (a.rides) a.homing = { x: 3, y: 0 }; if (who) Object.assign(b.vitals, { state: "knockdown", stateMs: 5000, hard: 0.5, hitDir: "front" }); stepSocialWorld(w, me, 1 / 60, now, { ground: () => 0, solid: (x, y, r) => Math.hypot(x - 3, y) < 1 + r }); } return a.rides; };
+  assert.deepEqual([go(false), go(true)], [null, "ai_1"]); }

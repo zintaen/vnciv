@@ -336,6 +336,48 @@ class NewComputer(unittest.TestCase):
             self.assertTrue(all({"street", "date", "done", "next"} == set(n) for n in N))
 
 
+class Newcomer(unittest.TestCase):
+    """What a clean clone meets first (docs/BUILD_GUIDE.md)."""
+    def sh(self, *a, **k):
+        import sys
+        return subprocess.run([sys.executable, *a], cwd=check.ROOT, capture_output=True, text=True, timeout=60, **k)
+
+    def test_the_bare_command_downloads_nothing(self):
+        for a in ([], ["nonsense"]):
+            r = self.sh("-m", "pipeline", *a)
+            self.assertEqual((r.returncode, r.stdout), (1, ""))
+            self.assertIn("street start", r.stderr)
+
+    def test_the_maintainers_own_list_is_not_in_the_repository_nor_needed(self):
+        f = "pipeline/street/places.json"
+        self.assertEqual(subprocess.run(["git", "ls-files", f], cwd=check.ROOT, capture_output=True, text=True).stdout, "")
+        self.assertNotIn("places.json", (check.ROOT / "docs/BUILD_GUIDE.md").read_text())
+
+    def test_the_sizes_people_are_told_are_true(self):
+        import sys
+        sys.path.insert(0, str(check.ROOT / "tools"))
+        import store
+        from pipeline.street.machine import M
+        mb = lambda n: float(n.replace(".", "").replace(",", ""))
+        guide = (check.ROOT / "docs/BUILD_GUIDE.md").read_text()
+        web = sum(e["bytes"] for e in store.load_web()["files"].values()) / 1e6
+        for words, real in (("mẫu có sẵn của game, để xem và so", web), ("the game's own models, to look at and compare", web),
+                            ("máy nhận diện và đọc ảnh", sum(f["bytes"] for f in M["files"]) / 1e6), ("what finds and reads things in photos", sum(f["bytes"] for f in M["files"]) / 1e6),
+                            ("công cụ xử lý ảnh", M["packages_mb"]), ("tools that work on photos", M["packages_mb"])):
+            told = mb(re.search(re.escape(words) + r" \| ([\d.,]+) MB", guide)[1])
+            self.assertLess(abs(told - real), .15 * real, f"{words}: {told} MB told, {real:.0f} MB real")
+
+    def test_the_small_example_meets_the_check_and_a_wrong_one_does_not(self):
+        from pipeline import model_standard as m
+        f = check.ROOT / "data/interim/example/post.glb"
+        rec = lambda: m.steps(dict(cls="thing", name="post", file=f, node=None, rec={}, levels=[18], beside=f.parent))
+        for a, want in ((["--wrong"], False), ([], True)):  # (the right one last: it stays on the disk)
+            self.assertEqual(self.sh("tools/blender/example_post.py", *a).returncode, 0)
+            S = rec()
+            self.assertEqual(S[0]["ok"], want, S[0]["why"])
+        self.assertEqual([s["ok"] for s in S], [True, True, True, None, True, True, True, False])
+
+
 if __name__ == "__main__":
     unittest.main()
 

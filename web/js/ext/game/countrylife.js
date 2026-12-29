@@ -120,15 +120,15 @@ export function treeAt(env, mx, my, r, { lc = "village", ms = Date.now() } = {})
 
 /** A street tile's life slot (detail/tiles.js LIFE: a clear circle of radius r m at map point mx, my on a cell of
  *  land-use class cls, the cell's slot k): the country layer's stand (or, every fourth slot, its life rule) for that class,
- *  picked by the catalog for the region, month, rice stage and elevation. → {id, model, s (scale, fit to r)} or null. */
-export function slotAt(env, mx, my, cls, k, r, { ms = Date.now(), elev = 0 } = {}) {
+ *  picked by the catalog for the region, month, rice stage and elevation; lived: people live there. → {id, model, s (scale, fit to r)} or null. */
+export function slotAt(env, mx, my, cls, k, r, { ms = Date.now(), elev = 0, lived = false } = {}) {
   const R = env.rules;
   if (!R) return null;
   const vr = vehRegionAt(env.vehmix, mx, my), north = vr === "red_river" || vr === "north_mountains", clk = clockOf(env, ms, north);
   const region = vr === "north_mountains" && elev >= (R.mountains_m ?? 300) ? "mountains" : regionOf({ vr, elev });
   const lcs = (R.landcover[cls] || []).filter(([, , e]) => !e || (elev >= e[0] && elev < e[1])), seed = hash(Math.round(mx * 50), Math.round(my * 50), k, 97);
   const lc = choose(lcs.map(([id, w]) => ({ id, w })), seed);
-  const life = k % 4 === 3 ? R.life.filter((L) => L.classes?.includes(cls) && !(cls === 4 && L.domain === "person")) : [], rules = life.length ? life : R.stands.filter((s) => s.classes.includes(cls) && (!s.regions || s.regions.includes(vr)));
+  const life = k % 4 === 3 ? R.life.filter((L) => L.classes?.includes(cls) && !(cls === 4 && L.domain === "person")) : [], rules = life.length ? life : R.stands.filter((s) => s.classes.includes(cls) && (!s.regions || s.regions.includes(vr)) && !(lived && s.wild?.includes(vr)));
   const key = (rule) => -Math.log(hash(k, rules.indexOf(rule), Math.round(mx * 10), 98) + 1e-9) / Math.min(rule.share ?? 1, 1.5); // (a draw weighted by the rule's share)
   for (const rule of rules.slice().sort((a, b) => key(a) - key(b))) {
     const id = choose(kinds(env, rule.domain, rule.prefixes, { region, landcover: rule.landcover || lc, elev, month: clk.month, h: clk.h, stage: clk.stage }), seed);
@@ -210,6 +210,9 @@ export function seat(h, id, x, y, r, c = 0) {
   }
   return [id === "flora.tree.mangrove_clump" ? z - 0.04 * r : z, gx, gy]; // (the mangrove's model stands on a plate of mud 3 % of its radius high: under the ground with it)
 }
+const SINK = 1, HEAVY = /^animal\.land\.(buffalo|cow|horse|pig|elephant|gaur|saola)/;
+/** How deep (m) the ground lies over a stand's foot at most, at its middle and half way out. */
+const sunk = (t, x, y, r, z, [gx, gy]) => Math.max(heightIn(t, x, y) - z, ...RINGS.slice(8).map(([a, b]) => heightIn(t, x + a * r, y + b * r) - z - gx * a * r - gy * b * r));
 /** An instance's matrix (three's elements) sheared along a slope, what is upright stays so: a rise per metre along its world x and z. */
 export function shear(e, sx, sz) { for (const c of [0, 4, 8]) e[c + 1] += sx * e[c] + sz * e[c + 2]; }
 const clsIn = (t, x, y) => { const cm = (t.side * M) / t.G; return t.cls[Math.min(t.G - 1, Math.max(0, Math.floor(y / cm))) * t.G + Math.min(t.G - 1, Math.max(0, Math.floor(x / cm)))]; };
@@ -225,7 +228,9 @@ function clockOf(env, ms, north) {
  * LIFE_R of it). → {items, blocked (the grid, for tests), region}. Item cats: land (on free land), water (vessels:
  * on water only), air (water birds and flocks: anywhere off roads and houses), road (vehicles: on a carriageway).
  */
-export function planTile(t, env, { ms = Date.now(), near = null, radius = null } = {}) {
+export function planTile(...a) { const it = planSteps(...a); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+/** planTile in parts: it stops now and then, so that a square's landing holds no frame up (35 ms in one piece). */
+export function* planSteps(t, env, { ms = Date.now(), near = null, radius = null } = {}) {
   const R = env.rules, s = t.side, x0 = t.x * s, y0 = t.y * s, S = s * M, G = t.G, cm = S / G, items = [];
   if (!R) return { items, region: null };
   const B = blockGrid(t), lifeR = radius ?? LIFE_R; // (radius: the whole tile for the atlas, people/life2d.js)
@@ -243,6 +248,8 @@ export function planTile(t, env, { ms = Date.now(), near = null, radius = null }
     const bad = under(B, x, y, rad);
     if (cat === "water" ? (bad & BIT.road) || (bad & BIT.house) || !(under(B, x, y, 0.1) & BIT.water) || !allWater(B, x, y, rad) : cat === "air" ? bad & (BIT.road | BIT.house) : cat === "road" ? bad & (BIT.house | BIT.water) : bad) return false;
     const [z1, ...lean] = z == null && /^(flora|structure|building|animal\.land)\./.test(id) ? seat((u, v) => heightIn(t, u, v), id, x, y, rad, cellIn(t)) : [z ?? heightIn(t, x, y), 0, 0];
+    // (a stand is one stiff group: over a fold its middle sank up to 10.8 m; there the wood is the slopes' own canopy, systems/tile-hills.js. And no herd of heavy beasts on ground over 25 degrees)
+    if (z == null && (/^flora\.(forest|crop)\./.test(id) ? sunk(t, x, y, rad, z1, lean) > SINK : HEAVY.test(id) && Math.hypot(...lean) > 0.466)) return false;
     items.push({ id, model, x, y, z: z ?? Math.max(z1, cat === "water" ? 0 : -Infinity), yaw, s: sc, cat, r: rad, ...(leans(id) && { lean }), ...more });
     return true;
   };
@@ -268,9 +275,11 @@ export function planTile(t, env, { ms = Date.now(), near = null, radius = null }
   }
   const notCentre = (list) => (HC ? list.filter((k) => k.id !== HC.id) : list);
   if (HR && hs?.x?.length) for (let k = 0; k < hs.x.length; k++) {
+    if (!(k & 63)) yield;
     const x = hs.x[k] * q, y = hs.y[k] * q, foot = hs.size[k] * Math.SQRT1_2;
     if (!inLife(x, y)) continue;
-    const c = clsIn(t, x, y), lc = HR.town_classes.includes(c) ? "town" : heightIn(t, x, y) >= HR.highland_m ? "highland" : HR.landcover;
+    const c = clsIn(t, x, y); if (c === 0) continue; // (on the sea: its plain block on a deck, tile-houses.js)
+    const lc = HR.town_classes.includes(c) ? "town" : heightIn(t, x, y) >= HR.highland_m ? "highland" : HR.landcover;
     let id = centre.get(k) || choose(notCentre(kinds(env, HR.domain, HR.prefixes, ctxAt(x, y, lc))), hash(tz, k, 7, 1));
     if (!id && lc !== HR.landcover) id = choose(notCentre(kinds(env, HR.domain, HR.prefixes, ctxAt(x, y, HR.landcover))), hash(tz, k, 7, 2));
     if (!id) continue;
@@ -312,7 +321,9 @@ export function planTile(t, env, { ms = Date.now(), near = null, radius = null }
   const stands = R.stands.filter((r) => !r.regions || r.regions.includes(vr)); // (real3: a stand may keep to its regions, vehmix's)
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) if (inLife((i + 0.5) * cm, (j + 0.5) * cm) && stands.some((r) => r.classes.includes(t.cls[j * G + i]))) cells.push(j * G + i);
   const perCell = cells.length ? budget / cells.length : 0;
+  let nth = 0;
   for (const c of cells) {
+    if (!(nth++ & 7)) yield;
     const i = c % G, j = (c - i) / G, cls = t.cls[c], cx = (i + 0.5) * cm, cy = (j + 0.5) * cm, elev = heightIn(t, cx, cy);
     if ((cls === 4 || cls === 5) && Math.hypot(heightIn(t, cx + 40, cy) - heightIn(t, cx - 40, cy), heightIn(t, cx, cy + 40) - heightIn(t, cx, cy - 40)) > 24) continue; // (a wooded slope: its closed canopy is systems/tile-hills.js')
     const lcs = (R.landcover[cls] || []).filter(([, , e]) => !e || (elev >= e[0] && elev < e[1]));
@@ -359,6 +370,7 @@ export function planTile(t, env, { ms = Date.now(), near = null, radius = null }
   const homes = new Set(); for (const h of houseList) homes.add(Math.floor(h.y / cm) * G + Math.floor(h.x / cm));
   const edge = (i, j) => { for (let q = 0; q < 9; q++) { const u = i + (q % 3) - 1, v = j + Math.floor(q / 3) - 1; if (u >= 0 && v >= 0 && u < G && v < G && (FIELDS.has(t.cls[v * G + u]) || homes.has(v * G + u))) return true; } return false; };
   for (const L of R.life) {
+    yield;
     const lr = R.life.indexOf(L) + 20;
     if (L.classes && L.per_km2) for (const c of cells) {
       if (!L.classes.includes(t.cls[c])) continue;

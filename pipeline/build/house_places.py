@@ -324,6 +324,73 @@ def clear_middle(rings, streets):
     return out
 
 
+BIG, PART, THIN, FINER, BUILT = 200.0, 40.0, 1.5, 1 / 3, .5  # m²: a roof this large is cut in parts; the least part; m: half the width of a strip that is
+# no house; share of a part under houses of another source: those are the houses
+
+
+def split_streets(rings, streets, wide, seen=None, finer=(), reach=math.inf, solid=(), added=None):
+    """clear_middle, and no large roof goes for a street across it: the outlines a street's middle runs into, of BIG m² and more, are
+    cut along the street (wide: the same rows as streets, their width with the pavements, and the bridges': a deck is no roof) and every part of PART m² and more stays.
+    A smaller one that clear_middle leaves out stays where one part of it is half of it or more. What clear_middle keeps stays as it is.
+    seen(polygon): the share of it where the height raster shows a building, or None: no value (a new part needs BUILT of it: a wood
+    or a yard with a few sheds is often one outline). finer: rings of the other sources, known up to reach m from the middle; solid: rings that stand,
+    as this source's own untouched ones do: a new part gives way to them. added: a list that takes the parts that are new here, beyond what clear_middle keeps.
+    → ([the rings that take each one's place], [why nothing of it, or some large part of it, stays: (reason, m², x, y)])."""
+    from shapely import STRtree
+    from shapely.geometry import LineString, Polygon, box as sbox
+    from shapely.ops import unary_union
+    from .game_city import keyhole
+    old = clear_middle(rings, streets)
+    out, why = [[q] if q else [] for q in old], []
+    hit = [i for i, (r, q) in enumerate(zip(rings, old)) if r and q is not r and (q is None or area(r) >= BIG)]
+    if not hit:
+        return out, why
+    lines = [LineString(list(zip(r[1::2], r[2::2]))).buffer(r[0] / 2, cap_style="flat", join_style="mitre", mitre_limit=2) for r in wide]
+    tree = STRtree(lines)
+    small = [Polygon(r).buffer(0) for r in finer if r and len(r) > 2]
+    on, known = STRtree(small), sbox(-min(reach, 1e6), -min(reach, 1e6), min(reach, 1e6), min(reach, 1e6))
+    # without its strips narrower than 2 THIN; inside what it was: widened again, a sharp corner grows a spike, over the street too
+    broad = lambda p: p.buffer(-THIN, join_style="mitre").buffer(THIN, join_style="mitre").intersection(p)  # noqa: E731
+    say = lambda reason, m2, r: why.append((reason, round(m2), *(round(v) for v in mid_of(r))))  # noqa: E731
+    solid = [Polygon(r).buffer(0) for r in [*solid, *(q for r, q in zip(rings, old) if q)] if r and len(r) > 2]
+    stand, placed = STRtree(solid), []
+    for i in hit:
+        ring, size, was = rings[i], area(rings[i]), out[i]
+        whole = Polygon(ring).buffer(0)
+        left = broad(whole.difference(unary_union([lines[k] for k in tree.query(whole)] + [Polygon(q).buffer(0) for q in was])))
+        parts = [q for q in getattr(left, "geoms", [left]) if q.geom_type == "Polygon" and q.area >= max(LEAST, PART if size >= BIG else size / 2)]
+        if not parts and not was:
+            say("on a street: no part of a house's size beside it", size, ring)
+        for q in parts:
+            under, here = [small[k] for k in on.query(q)], q.intersection(known)
+            walls = [v for v in (solid[k] for k in stand.query(q)) if v.intersection(q).area > 1]
+            beside = walls + [s for s in under if 1 < s.intersection(q).area < s.area / 2]  # (a house it reaches into, not one it covers: both stay)
+            if under and unary_union(under).intersection(here).area > FINER * here.area:
+                reason = "houses of another source stand there"
+            elif walls and unary_union(walls).intersection(q).area > FINER * q.area or any(p.intersection(q).area > FINER * min(p.area, q.area) for p in placed):
+                reason = "the same roof twice"
+            elif size >= BIG and seen and (share := seen(q)) is not None and share < BUILT:
+                reason = "a street across it and the height raster shows no building on most of it"
+            else:
+                reason = None
+            if not reason and beside:
+                rest = broad(q.difference(unary_union(beside)))
+                rest = max((v for v in getattr(rest, "geoms", [rest]) if v.geom_type == "Polygon"), key=lambda v: v.area, default=Polygon())
+                if rest.area < max(LEAST, PART if size >= BIG else size / 2):
+                    reason = "houses of another source stand there"
+                else:
+                    q = rest
+            if reason:
+                say(reason, q.area, list(q.exterior.coords)[:-1])
+                continue
+            q = q.simplify(.3)
+            placed.append(q)
+            out[i] = out[i] + [part := keyhole([(round(a, 1), round(b, 1)) for a, b in q.exterior.coords[:-1]], [[(round(a, 1), round(b, 1)) for a, b in h.coords[:-1]] for h in q.interiors if Polygon(h).area > LEAST])]
+            if added is not None:
+                added.append(part)
+    return out, why
+
+
 def mid_of(ring):
     return sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
 

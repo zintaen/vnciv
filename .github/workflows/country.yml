@@ -1,0 +1,91 @@
+name: Country squares
+
+# The street squares outside the towns (tools/country_ci.py, pipeline/build/street_order.py), a part a machine, the most
+# visited land first. It starts on a push to the one branch ci/country-build, which only maintainers can push to;
+# .github/country-build.json there says which parts. No secret is used: the sources are public files checked by hash
+# (data/country-src.json), a finished part is an artifact of a few days. A part that failed: `gh run rerun RUN --failed`; after a new push the
+# parts that are there already (same pipeline/, same sources) are left out. Standard runners only (free for a public repository).
+on:
+  push:
+    branches: [ci/country-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: country-build
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'zintaen/vnciv'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read  # (the list of artifacts: which parts are done)
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+      digest: ${{ steps.p.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --frozen --group h3
+      - run: uv run --frozen --group h3 python tools/country_ci.py fetch store
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --frozen --group h3 python tools/country_ci.py plan
+      # the feature table made of the extract, once for all parts
+      - id: c
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            data/interim/osmfull/osm.sqlite
+            data/interim/osmfull/nodes_since_2023-07.npy
+          key: country-osm-${{ steps.p.outputs.digest }}
+      - run: uv run --frozen --group h3 python tools/country_ci.py store
+
+  part:
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8  # (of the plan's 20: the release checks need machines beside it)
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --frozen --group h3
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:  # (not there: the part makes it itself)
+          path: |
+            data/interim/osmfull/osm.sqlite
+            data/interim/osmfull/nodes_since_2023-07.npy
+          key: country-osm-${{ needs.plan.outputs.digest }}
+      - run: uv run --frozen --group h3 python tools/country_ci.py fetch "$PART"
+        env:
+          PART: ${{ matrix.part }}
+      - run: uv run --frozen --group h3 python tools/country_ci.py run "$PART"
+        env:
+          PART: ${{ matrix.part }}
+          STREETS_WORKERS: 4
+      - if: always()
+        run: df -h . ; free -g
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: street-${{ needs.plan.outputs.digest }}-${{ matrix.part }}
+          path: data/interim/osmfull/streets/parts/${{ matrix.part }}.*
+          compression-level: 0
+          retention-days: 5
+          overwrite: true
+          if-no-files-found: error

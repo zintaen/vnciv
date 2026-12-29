@@ -63,9 +63,9 @@ export function cleanEvent(b) {
 async function weekTotal(env, pid, week) {
   return (await env.DB.prepare("SELECT COALESCE(SUM(pts), 0) AS n FROM vnciv_score WHERE player_id = ?1 AND week = ?2").bind(pid, week).first())?.n ?? 0;
 }
-async function counts(env, pid, week) {
-  const r = await env.DB.prepare("SELECT SUM(kind LIKE 'trip-%') AS trips, SUM(kind = 'visit') AS provinces FROM vnciv_score WHERE player_id = ?1 AND week = ?2").bind(pid, week).first();
-  return { trips: r?.trips | 0, provinces: r?.provinces | 0 };
+async function counts(env, pid, week, home) {
+  const r = await env.DB.prepare("SELECT SUM(kind LIKE 'trip-%') AS trips, SUM(kind = 'visit') AS provinces, SUM(key = ?3) AS home FROM vnciv_score WHERE player_id = ?1 AND week = ?2").bind(pid, week, `visit:${home}`).first();
+  return { trips: r?.trips | 0, provinces: r?.provinces | 0, cameHome: (r?.home | 0) > 0 };
 }
 async function score(env, p, week, key, kind, pts, now) {
   const r = await env.DB.prepare("INSERT INTO vnciv_score (player_id, week, key, kind, pts, home, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT DO NOTHING")
@@ -137,7 +137,7 @@ export async function handleGame(req, env, ctx, action, now = Date.now()) {
     else reason = "repeat";
   } else {
     const q = questsAt(Q, now).find((x) => x.id === e.arg);
-    const c = q && (await counts(env, p.id, week));
+    const c = q && (await counts(env, p.id, week, p.home));
     if (!q) reason = "unknown";
     else if (!questMet(Q, q, { now, city: where.city, arrived: where.at || null, home: p.home, ...c })) reason = "not_met";
     else if (await score(env, p, week, `quest:${q.id}`, "quest", q.pts, now)) pts = q.pts;

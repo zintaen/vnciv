@@ -31,8 +31,11 @@ CHECKS = [
          steps=[_LOADED, ("until", "!!__game.phys", 120000), ("wait", 1500, "the first view after the load"),  # (the engine later than 20 s says so in a toast of its own: it fell into the bare state)
                 ("js", _FULL), ("wait", 600, "laid out (hud.js settle, next frame)"), ("save", "full", _FIT),
                 ("js", _BARE), ("wait", 600, "laid out"), ("save", "bare", _FIT),
+                # (the longest name of a street in the data, and the one the owner saw cut)
+                ("save", "names", "['Quốc lộ 1 - Đường tránh Thành phố Tân An', 'Công trường Quách Thị Trang'].map((n) => { const e = document.querySelector('.gm-street'); e.textContent = n.toLocaleUpperCase('vi'); return [Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), e.scrollWidth - e.clientWidth, getComputedStyle(e).textOverflow]; })"),
+                ("js", _FULL), ("wait", 600, "laid out"), ("save", "long", _FIT),
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-         expect="['full', 'bare'].every((k) => !S[k].hits.length && !S[k].out.length)"
+         expect="S.names.every(([lines, over, cut]) => lines <= 2 && over <= 0 && cut === 'clip') && ['full', 'bare', 'long'].every((k) => !S[k].hits.length && !S[k].out.length)"
                 " && ['gm-mini', 'gm-place', 'gm-clock', 'gm-toast', 'gm-gear'].every((n) => S.full.n.includes(n))"
                 " && !S.bare.n.includes('gm-toast') || (console.log(JSON.stringify(S)), false)")
     for w, h in [(1024, 640), (1440, 900), (1920, 1080)]

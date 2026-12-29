@@ -38,4 +38,8 @@ for (const c of gm.cities) {
 console.log(towns, "squares with water, asked at", n, "places of it, the ground over the surface before", before, "now", bad, "; on banks", slope, "; us a question, the slowest square", slow.toFixed(1));
 console.log("feet within 10 m of the water: asked", edge, "places, over 2 cm off what is drawn", off, "by up to", far.toFixed(2));
 assert.ok(n > 1000); assert.equal(off, 0, `feet off the drawn shore at ${off} places`); assert.equal(bad, 0, `ground over the water it lies under, by ${worst.toFixed(2)} m`);
+{ // round an island all is sea, also where the island has a pond of its own (Trường Sa: with it nobody swam in the sea)
+  const q = { half: 100, wet: () => true, roadD: () => 12, sp: { rivers: { clear: () => 1 }, walkway: { clear: () => 5 } }, lakes: { at: () => null }, ground0: () => 0, plane: () => -Infinity };
+  assert.equal(waterIn({ ...q, sea: true }).lake(10, 10), 0.12); assert.equal(waterIn(q).lake(10, 10), null);
+}
 console.log("ok water bed");

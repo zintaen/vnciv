@@ -30,6 +30,42 @@ class Streets(unittest.TestCase):
         self.assertAlmostEqual(min(y for _, y in res[2]), 4)
         self.assertEqual(res[3:], [clear, None])
 
+    def test_a_large_roof_is_cut_along_the_street_and_both_sides_stay(self):
+        street, wide = [[5.5, -200, 0, 200, 0]], [[10, -200, 0, 200, 0]]
+        hall, shed, on = box(0, -30, 40, 60), box(60, -30, 20, 31), box(100, -3)
+        (a, b, c), why = P.split_streets([hall, shed, on], street, wide)
+        self.assertEqual([round(P.area(q)) for q in a], [1000, 1000])
+        self.assertEqual([round(P.area(q)) for q in b], [545])  # (what stands today stays as it is)
+        self.assertEqual([len(v) for v in P.split_streets([hall, list(hall)], street, wide)[0]], [2, 0])  # (a roof the source has twice)
+        self.assertTrue(all(abs(y) >= 5 for q in a for _, y in q))
+        self.assertEqual((c, [w[1] for w in why]), ([], [36]))
+        self.assertEqual(P.split_streets([hall], street, wide, lambda q: .4)[0], [[]])  # (a yard: little is built)
+        self.assertEqual(len(P.split_streets([shed], street, wide, lambda q: 0)[0][0]), 1)  # (what stood stays)
+        homes = [box(x, y, 9, 9) for x in (0, 10, 20, 30) for y in (6, 16)]
+        (q,), why = P.split_streets([hall], street, wide, lambda q: 1, homes)
+        self.assertEqual((len(q), why[0][1]), (1, 1000))  # (a block of houses drawn as one)
+        (q,), _ = P.split_streets([hall], street, wide, lambda q: 1, [box(-12, 8, 20, 9)])
+        self.assertTrue(q and all(P.area(v) >= 40 for v in q) and not any(0 < x < 8 and 8 < y < 17 for v in q for x, y in v))  # (the neighbour it reaches into stays)
+        (q, _), _ = P.split_streets([hall, box(10, 10, 9, 9)], street, wide)
+        self.assertAlmostEqual(sum(P.area(v) for v in q), 2 * 40 * 25 - 81, delta=5)  # (nor over a house of its own source that stands)
+        tail = [(-3, 40), (3, 40), (1, -4), (20, -10), (20, -40), (-20, -40), (-20, -10), (-1, -4)]
+        (q,), _ = P.split_streets([tail], street, wide)
+        self.assertFalse(any(abs(y) < 2.7 for v in q for _, y in v))  # (a tail that tapers off at the street grows no spike over it)
+        round_ = [[2, 10, 10, 30, 10, 30, 20, 10, 20, 10, 10]]  # (a street that goes round inside)
+        (q,), _ = P.split_streets([box(0, 0, 40, 30)], round_, round_)
+        self.assertAlmostEqual(sum(P.area(v) for v in q), 1200 - 120, delta=5)
+
+    def test_a_house_that_stood_beside_a_roof_stays_and_a_new_part_takes_only_its_own_ground(self):
+        from pipeline.build.game_streets import google_new
+        roof, part = box(0, 0, 10, 10), box(50, 0, 10, 10)
+        house = [(6, 1), (16, 1), (16, 9), (6, 9)]  # (over 40 % of itself in the roof: both have always stood)
+        cand = [house, [(0, 0)], box(51, 1, 8, 8), box(57, 0, 12, 10)]
+        was = google_new([roof], [], cand[:1])
+        self.assertEqual(google_new([roof], [part], cand), was + [3])  # (one in the part goes, one 3 m into it stays)
+        added = []
+        P.split_streets([box(0, -30, 40, 60), box(60, -30, 20, 31)], [[5.5, -200, 0, 200, 0]], [[10, -200, 0, 200, 0]], added=added)
+        self.assertEqual([round(P.area(q)) for q in added], [1000, 1000])  # (the second roof is as clear_middle always left it: no new part)
+
     def test_a_house_mostly_on_the_street_steps_aside_and_goes_only_without_free_ground(self):
         on = box(0, -2)
         [to] = P.step_aside(None, 100, [on], [], [STREET])

@@ -26,6 +26,13 @@ let off = (() => { // (from the first line on, also where no createMotion runs: 
 })();
 export const reducedMotion = { get matches() { return off; } };
 
+let covered = () => false;
+const line = [];
+const nextTurn = () => (document.hidden ? setTimeout : requestAnimationFrame)(() => setTimeout(() => { line.shift()(); if (line.length) nextTurn(); }));
+/** → Promise: a task of its own for a piece of the map's work. While the map is covered these pieces, whoever's they are, come one a frame:
+ *  coming up from the street the map wakes, and three or four of 30 ms each in one frame held the flight up for 100 ms and more. */
+export const turn = () => new Promise((ok) => { if (!covered()) setTimeout(ok); else if (line.push(ok) === 1) nextTurn(); });
+
 export function createMotion({ requestDraw }) {
   const reduce = (() => {
     try { return matchMedia("(prefers-reduced-motion: reduce)"); } catch { return { matches: false }; }
@@ -234,10 +241,12 @@ export function createMotion({ requestDraw }) {
     const all = each((h) => h.restore?.()).filter((r) => r?.then);
     if (!all.length) go(); else Promise.race([Promise.allSettled(all), new Promise((r) => setTimeout(r, 2500))]).then(go);
   };
+  /** The cover is about to go: what the layers marked `early` let go comes back now (→ a promise), not in the first frames of the map; their restore() at the uncovering then finds it done. */
+  motion.soon = () => Promise.allSettled(each((h) => (h.early ? h.restore?.() : null)));
   motion.releasable = (h) => { covers.add(h); return () => covers.delete(h); };
   motion.settled = (w = freedAt && freedAt + 800 - performance.now()) => new Promise((r) => (w > 0 ? setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : r()), w) : r()));
   /** Is a view covering the map? (main.js draws nothing then: no frames, no stepped static render) */
-  motion.paused = () => paused;
+  covered = motion.paused = () => paused;
   motion._wants = () => {
     if (!enabled() || paused) return 0;
     if (tweens.size) return 1;

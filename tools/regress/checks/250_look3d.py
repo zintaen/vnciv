@@ -10,10 +10,11 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 _REST = ("(() => { const G = __game, c = G.world.camera, g = G.world.surface(G.px, G.py);"
          " return [Math.round(Math.hypot(c.position.x - G.px, -c.position.z - G.py) * 100) / 100, Math.round((c.position.y - g) * 100) / 100, Math.round(c.fov * 10) / 10]; })()")
 _K = "window.__k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-# The run needs a free way: it takes the longest of 48 ways out from the spot. Whoever still comes into it (a walker, a vehicle) holds him up; then the
+# The run needs a free way: it takes the longest of 48 ways out from the spot, asked as the game asks for his next step (what he stands beside is no wall to who walks away from it:
+# by Hồ Gươm he stands 0.3 m from a post, every way counted 0 m and he was sent into the post). Whoever still comes into it (a walker, a vehicle) holds him up; then the
 # next way is taken, three at the most, and held says by name what stood there: the view widens with the way he really makes, so a runner held up says nothing of the camera.
 _MOVE = (_K + " (() => { const G = __game, W = G.world, p = [G.px, G.py]; dispatchEvent(new Event('blur')); let ts = performance.now() / 1000, slow = 0, stuck = ''; window.__held = [];"
-         " const free = (a) => { let d = 0; while (d < 60 && !W.solid(p[0] + Math.sin(a) * d, p[1] + Math.cos(a) * d, 0.6)) d += 0.5; return d; };"
+         " const free = (a) => { let d = 0.25; while (d < 60 && !W.solid(p[0] + Math.sin(a) * d, p[1] + Math.cos(a) * d, 0.6, null, null, p[0], p[1], true)) d += 0.25; return d; };"
          " const ways = Array.from({ length: 48 }, (_, i) => (i * Math.PI) / 24).map((a) => [a, free(a)]).sort((u, v) => v[1] - u[1]);"
          " const name = () => { const x = G.px + Math.sin(G.yaw) * 0.6, y = G.py + Math.cos(G.yaw) * 0.6, n = new Set(); W.sp?.occ?.hit(x, y, 0.6, (k) => { n.add(k); return false; }); if (W.block.hit(x, y, 0.6)) n.add('wall or water'); return `${[...n].join('+') || 'something without a name'} at ${x.toFixed(1)}, ${y.toFixed(1)}`; };"
          " const stepTo = (f) => { let i = 0; for (; i < 300 && !f() && !stuck; i++) { const x = G.px, y = G.py; G.update(1 / 30, (ts += 1 / 30)); const v = Math.hypot(...G.vel); slow = v > 1 && Math.hypot(G.px - x, G.py - y) * 30 < v / 2 ? slow + 1 : 0; if (slow > 4) stuck = name(); } return i / 30; };"

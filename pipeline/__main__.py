@@ -1,4 +1,7 @@
-"""python -m pipeline fetch | build [builder ...] | all | serve [port] | package | refresh <source> | refresh --check | street <command>"""
+"""python -m pipeline fetch | build [builder ...] | all | serve [port] | package | refresh <source> | refresh --check | street <command> | hq <command> | start [FIX|FEAT|BUILD] | stop
+
+street start: what a new computer needs to build a street or a model (docs/agents/BUILD.md). serve: the site on this computer.
+fetch and all download every source of the atlas (more than 550 MB) and are for rebuilding its data only."""
 import sys
 
 from . import fetch, sources
@@ -31,6 +34,27 @@ def cmd_street(*args):
     sys.exit(main(list(args)))
 
 
+def cmd_start(*args):
+    """The first command of every session, whatever the agent (AGENTS.md)."""
+    from .progress import start
+    sys.exit(start(list(args)))
+
+
+def cmd_stop(*args):
+    """The last command of a session: hands over what is unfinished."""
+    from .progress import stop
+    sys.exit(stop(list(args)))
+
+
+def cmd_hq(*args):
+    """HQ, this computer's page (pipeline/progress.py, docs/agents/RULES.md)."""
+    from .progress import main
+    sys.exit(main(list(args)))
+
+
+cmd_progress = cmd_hq  # (its name until 2026-12-28)
+
+
 TILES_CDN = "https://tiles.atlasvn.online/"  # the public tile archives (web/data/h3.json, game/*.json: each "url")
 
 
@@ -52,7 +76,12 @@ def _range_handler():
                 rel = "/travel.html"
             path = self.translate_path(self.path)
             if rel.startswith("/dev/") and rel.endswith(".pmtiles") and not os.path.isfile(path):
-                return self.from_cdn(TILES_CDN + rel.rsplit("/", 1)[1])
+                from .slices import find, pieces
+                name = rel.rsplit("/", 1)[1]
+                arc = find(name)
+                if m and arc and arc.get("slice"):
+                    return self.from_slices(arc, pieces(arc, int(m[1]), min(int(m[2]) if m[2] else arc["bytes"] - 1, arc["bytes"] - 1)), int(m[1]))
+                return self.from_cdn(TILES_CDN + name)
             if not m or not os.path.isfile(path):
                 return super().send_head()
             f = open(path, "rb")
@@ -84,6 +113,26 @@ def _range_handler():
                 return self.send_error(405)
             from . import devapi
             devapi.handle(self)
+
+        def from_slices(self, arc, parts, a):
+            import io
+            import urllib.request
+            got = b""
+            try:
+                for f, x, y in parts:
+                    with urllib.request.urlopen(urllib.request.Request(TILES_CDN + f, headers={"User-Agent": "vnciv-dev", "Range": f"bytes={x}-{y}"}), timeout=60) as r:
+                        if r.status != 206:
+                            raise OSError(f"HTTP {r.status}")
+                        got += r.read()
+            except OSError:
+                self.send_error(502, "tiles CDN unreachable")
+                return None
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {a}-{a + len(got) - 1}/{arc['bytes']}")
+            self.send_header("Content-Length", str(len(got)))
+            self.end_headers()
+            self._left = len(got)
+            return io.BytesIO(got)
 
         def from_cdn(self, url):
             import urllib.error
@@ -172,7 +221,9 @@ def cmd_package(*_):
 
 
 if __name__ == "__main__":
-    cmd, *args = sys.argv[1:] or ["all"]
+    cmd, *args = sys.argv[1:] or [""]
+    if f"cmd_{cmd}" not in globals() and cmd != "all":  # (a bare `python -m pipeline` once began to download everything)
+        sys.exit(__doc__)
     if cmd == "all":
         cmd_fetch(); cmd_build()
     else:

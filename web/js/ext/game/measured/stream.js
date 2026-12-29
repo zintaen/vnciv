@@ -14,10 +14,10 @@ export function createStreets({ W, M, frame, F, half, lift }) {
   };
   return {
     /** The streets that shape the ground of the tile at (X, Y), H m to each side: those that reach into it or stand near it. */
-    async near(X, Y, H, key, Group) {
+    async near(X, Y, H, tile, Group) {
       const R = H + 60 + EASE, h = half(), names = await streetsAt((lon, lat, r) => { const [x, y] = at(lon, lat), [u, v] = here(lon, lat); return Math.abs(x - X) < R + r && Math.abs(y - Y) < R + r && !(Math.abs(u) < h && Math.abs(v) < h); }, base);
       const L = await Promise.all(names.map((n) => (all.get(n) || all.set(n, load(n, Group)).get(n)).catch((e) => { console.warn("game: a measured street", n, e); all.delete(n); return null; }))).then((q) => q.filter(Boolean));
-      for (const st of L) st.tiles.add(key); return L;
+      for (const st of L) st.tiles.add(tile); return L;
     },
     /** A tile's plan knows how deep the houses behind its fronts are: once every front has met its tile, the street is built. */
     planned(L, plan) {
@@ -29,8 +29,8 @@ export function createStreets({ W, M, frame, F, half, lift }) {
       try { st.job ??= W().addStreet(st); const t0 = performance.now(); if (st.job.next().done) { st.job = null; st.done = true; } st.ms = Math.max(st.ms || 0, performance.now() - t0); } catch (e) { console.warn("game: a measured street", st.doc.file, e); st.failed = true; }
       return !!(st.done || st.failed);
     },
-    /** Tile `key` is gone: a street of no tile goes too. */
-    left(L, key) { for (const st of L || []) { st.tiles.delete(key); if (!st.tiles.size) { all.delete(st.doc.file); if (st.job || st.done) W()?.dropStreet?.(st); } } },
+    /** `tile` is gone: a street of no tile goes too. */
+    left(L, tile) { for (const st of L || []) { st.tiles.delete(tile); if (!st.tiles.size) { all.delete(st.doc.file); if (st.job || st.done) W()?.dropStreet?.(st); } } },
   };
 }
 /** The ground between a measured street's ends and the map's streets that cross there → [{at, road, foot}]: its end and outlines in its own [a, o]: the

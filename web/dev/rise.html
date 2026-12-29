@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Ngồi dậy sau khi ngã (dev)</title><meta name="robots" content="noindex"><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#cfd6d8;font:14px system-ui,sans-serif}canvas{display:block}#t{position:fixed;left:8px;top:8px;background:#fffd;padding:4px 8px;border-radius:6px}</style></head>
+<body><div id="t"></div><canvas id="c"></canvas>
+<script type="module">
+// Getting up (rise.js) in the game's own crowd (chars.js Crowd): six ways of lying side by side, seen from in front (above) and from behind (below). tools/people/rise_film.py films it.
+// ?id=univ_student|child|elder|elder_m… &hard=0…1 (how hard the fall was) &land=flat|slope|kerb &t=s (that moment, still) &slow=4. They lie as pose.js lays them: the hand-over from the physics' body is seen only in the game.
+import * as THREE from "../js/vendor/three/three.module.js";
+import * as C from "../js/ext/game/chars.js";
+import { planRise, riseAt, riseReady } from "../js/ext/game/rise.js";
+import { dustOf, dusts, getupOf } from "../js/ext/game/social/combat.js";
+const P = new URLSearchParams(location.search), id = P.get("id") || "univ_student", hard = +(P.get("hard") || 0.5), land = P.get("land") || "flat", LIE = 0.6, DT = 1 / 60, GAP = 2.3;
+const WAYS = [[0, "a", "ngửa"], [0.9, "a", "nghiêng trái"], [-0.9, "a", "nghiêng phải"], [3.1, "a", "sấp"], [-2.7, "b", "sấp"], [3, "c", "sấp, ngồi xổm"]], top = { flat: () => 0, slope: (x, y) => 0.12 * y, kerb: (x, y) => (y > 0.35 ? 0.15 : 0) }[land];
+const R = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, preserveDrawingBuffer: true }); R.shadowMap.enabled = true; R.toneMapping = THREE.ACESFilmicToneMapping; R.setPixelRatio(1); R.autoClear = false;
+const S = new THREE.Scene(); S.background = new THREE.Color("#cfd6d8"); const sun = new THREE.DirectionalLight("#fff3e0", 2.6); sun.position.set(3, 8, 4); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 5, bottom: -5 }); S.add(new THREE.HemisphereLight("#e6eeff", "#9a8a70", 1.4), sun);
+{ const g = new THREE.PlaneGeometry(24, 12, 24, 600).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, top(p.getX(i), -p.getZ(i))); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: "#a8a59c" })); m.receiveShadow = true; S.add(m); if (land === "flat") { const l = new THREE.GridHelper(24, 48, "#888", "#999"); l.position.y = 0.002; S.add(l); } }
+C.configure({ base: new URL("../", location.href).href }); await C.loadChars(); await C.loadChar(id); while (!riseReady()) await new Promise((r) => setTimeout(r, 50));
+const cams = [7.4, -7.4].map((z) => { const c = new THREE.PerspectiveCamera(30, 2, 0.1, 60); c.position.set(0, 1.7, z); c.lookAt(0, 0.6, 0); return c; }), eye = new THREE.Vector3(0, 1.7, 4);
+let crowd, men, now;
+function begin() {
+  men?.forEach((q) => crowd.remove(q.h)); crowd ||= new C.Crowd(S, { near: 8, nearR: 40, farR: 60, renderer: R, impostors: false }); now = 0;
+  men = WAYS.map(([roll, k], i) => { const x0 = (i - (WAYS.length - 1) / 2) * GAP, yaw = Math.PI / 2 + (i % 2) * 0.5; return { roll, k, x0, yaw, v: { state: "knockdown" }, h: crowd.add({ char: id, x: x0, y: top(x0, 0), z: 0, yaw, clip: "idle", priority: true, living: { knockdown: true, ragdollRoll: roll, id: k }, phase: i * 0.13 }) }; });
+}
+/** One step of time; what social/bubble.js and features/living.js do for whoever fell. */
+function step() {
+  now += DT; for (const q of men) {
+    const { h, v } = q; if (v.state === "knockdown" && now > LIE) { v.rise = q.p = planRise({ x: q.x0, y: 0, yaw: q.yaw, roll: q.roll, id: q.k, hard, scale: C.charScale(id), ground: top }); v.state = "getup"; v.stateMs = v.getupMs = v.rise.ms; h.yaw = v.rise.yaw; }
+    else if (v.state === "getup" && (v.stateMs -= DT * 1000) <= 0) { v.state = "ok"; v.dustMs = 2600; v.rise = null; } else if (v.dustMs > 0) v.dustMs -= DT * 1000;
+    if (q.p) { const a = riseAt(q.p, v.rise ? getupOf(v) : 1); h.x = a.x; h.z = -a.y; h.y = top(a.x, a.y); }
+    h.clip = v.state === "ok" ? null : "idle"; h.living = v.state === "ok" && !(v.dustMs > 0) ? null : { knockdown: v.state === "knockdown", getupT: getupOf(v), rise: v.rise, ragdollRoll: q.roll, id: q.k, dustT: dustOf(v), npcAction: dusts(v) ? "dust" : null, speed: 0 };
+  }
+  crowd.update(DT, eye);
+}
+function draw() { const w = innerWidth, h = innerHeight; if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h); R.setScissorTest(false); R.clear(); R.setScissorTest(true); cams.forEach((c, i) => { c.aspect = w / (h / 2); c.updateProjectionMatrix(); R.setViewport(0, i ? 0 : h / 2, w, h / 2); R.setScissor(0, i ? 0 : h / 2, w, h / 2); R.render(S, c); }); document.getElementById("t").textContent = `${id} · ngã ${hard} · ${land} · ${now.toFixed(2)} s · ${WAYS.map((x) => x[2]).join(", ")}`; }
+const all = () => men.every((q) => q.h.c?.follow?.met); begin(); for (let i = 0; i < 300 && !all(); i++) { crowd.update(DT, eye); draw(); await new Promise((r) => setTimeout(r, 30)); } // (until the people one sees are read and drawn)
+window.__to = (t) => { while (now < t) step(); draw(); return all(); }; window.__ready = true; // __to(s): on to that moment; → whether all are the new people
+if (P.get("t")) __to(+P.get("t")); else if (!P.get("film")) { let last = 0; const k = +(P.get("slow") || 1); R.setAnimationLoop((ms) => { if (ms - last < (1000 / 60) * k - 2) return; last = ms; if (now > 11) begin(); step(); draw(); }); }
+</script></body></html>

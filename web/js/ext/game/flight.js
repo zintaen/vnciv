@@ -23,6 +23,7 @@ import "../../i18n/vi-flight.js";
 
 const TONE = [0.91, 0.45, 3.84, 0.9]; // the picture's light where the map hands over (the 2.5D layer is drawn darker), the share of the way it is gone by, and both again at night (the map's night is a light one: the eye gets used to the dark all the way down)
 const SAND = new Color("#a89a80"); // (the map's night is sand-coloured, the scene's blue)
+const SOON = 0.3, SLOW = 30; // from this share of the way back up on it rises at this pace (s for all of it) until the map's own houses stand: it goes on, and never stops over a still picture
 const SECS = 9; // the flight's length when nothing has to load
 const HIGH = 4200, LOW = 700, TOP = 8000; // m from the point looked at: the first view, and how near and far it can be moved
 const REAL = 1600, THROUGH = 800, SWAP = 560, HOLD = 900, NEARBY = 120, LEAVE = 110; // m: the real world is drawn below REAL (under the far city: its shaders take a second), its street tiles are shown through below THROUGH and its square below SWAP (as low as it reads well: the scene has a third of the far city's buildings); an unready place is waited for at HOLD, the last metres' own way (clear) at NEARBY; under LEAVE the last of the far city goes
@@ -38,6 +39,7 @@ const LOWSUN = [7.4, 16.5]; // Vietnam hours of the light from above
 const RISE = 0.7; // rad the first view looks down
 const CSS = `
 .gm.gm-aloft > :not(.gm-c, .gm-fly, .gm-loading, .gm-dialog, .gm-toast, .gm-set, .gm-top, .gm-note, .gm-srclist, style) { visibility: hidden !important; }
+.gm.gm-aloft:has(> .gm-fly.map) > .gm-toast { visibility: hidden !important; }
 .gm-fly { position: absolute; inset: 0; cursor: grab; touch-action: none; }
 .gm-fly.drag { cursor: grabbing; } .gm-fly.going { pointer-events: none; }
 .gm-fly.map .gm-flybox { display: none; } .gm-fly.map.going { pointer-events: auto; cursor: default; }
@@ -118,7 +120,7 @@ class Flight {
     const { el, input, S } = this;
     this.$("[data-fly=home]")?.addEventListener("click", () => this.fly({ ...home, exact: true }));
     this.$("[data-fly=skip]").addEventListener("click", () => this.skip());
-    input.addEventListener("focus", () => this.names(), { once: true });
+    if (!S.opts.under) input.addEventListener("focus", () => this.names(), { once: true }); // (from and to the map there is no search box: its index cost 0.13 s just as he set out)
     input.addEventListener("input", () => this.search());
     this.onKey = (e) => { // (on the window, as the mode's own listener, which lets no key through to the box)
       if (e.target !== input) return;
@@ -228,7 +230,7 @@ class Flight {
   rise(pose) {
     const { S } = this;
     this.over(pose); this.go = { x: S.px, y: S.py, t: 0, placed: true }; this.dir = -1; this.clock = { s: 1, v: 0 };
-    this.way = this.wayIn(S.px, S.py, S.yaw); this.lay = this.clear(this.way); this.cut = still();
+    this.way = this.wayIn(S.px, S.py, S.yaw); this.held = 1; this.lay = this.clear(this.way, true); this.lay.next(); this.cut = still(); // (held: how far he may rise before the rest of the way is laid)
     this.el.classList.add("going"); this.$("[data-fly=home]")?.remove(); this.$("[data-fly=skip]").hidden = this.cut;
     this.say(t("Back up to the map…"));
     S.kick();
@@ -264,7 +266,7 @@ class Flight {
       const edge = (x, y) => { if (inSq(x, y)) return W.space.clear(x, y); const p = D?.piece(x, y, 6); return p ? p.d - p.hw : Infinity; };
       const rows = [...(S.C.roads || []).filter((r) => r[0] <= 4 && r.length > 4), ...(inSq(go.x, go.y) && h - Math.max(Math.abs(go.x), Math.abs(go.y)) > 100 ? [] : D?.foot(go.x, go.y, 60).rows || [])];
       const still = (x, y, r) => W.block.hit(x, y, r) || !!W.space.occ?.hit(x, y, r, rootedKey) || (!inSq(x, y) && !!D?.solid(x, y, r)); // (walls, trunks and posts: not the stalls and the traffic of the hour, or the same place would land elsewhere by night)
-      const w = { edge, wet: (x, y) => !!W.space.wet?.(x, y) || W.water?.(x, y) != null, hit: still, busy: (x, y) => W.solid(x, y, 0.6), on: P.streetOf(rows, ...this.measured(go.x, go.y)), cost: ({ x, y, yaw }) => this.wayIn(x, y, yaw, 0).cost + (go.head == null ? 0 : 4 * Math.abs(Math.sin(yaw - (go.head * Math.PI) / 180))), rail: (x, y) => W.space.rail?.(x, y) ?? Infinity }, f = (go.sea && P.footpath(...go.sea, { ...w, on: null }, 150)) /* (pointed at in the water: the promenade beside it, not a slope 60 m inland) */ || (go.head == null && P.openSpot(go.x, go.y, w)) || P.footpath(go.x, go.y, w) || P.footpath(go.x, go.y, { ...w, on: null }); // (a street that was asked for: along that one, not the one that crosses it)
+      const w = { edge, wet: (x, y) => !!W.space.wet?.(x, y) || W.water?.(x, y) != null, hit: still, busy: (x, y) => W.solid(x, y, 0.6), on: P.streetOf(rows, ...this.measured(go.x, go.y)), cost: ({ x, y, yaw }) => this.wayIn(x, y, yaw, 0).cost + (go.head == null ? 0 : 4 * Math.abs(Math.sin(yaw - (go.head * Math.PI) / 180))), rail: (x, y) => W.space.rail?.(x, y) ?? Infinity, path: (x, y) => W.space.walkway?.clear(x, y, 6) ?? Infinity }, f = (go.sea && P.footpath(...go.sea, { ...w, on: null }, 150)) /* (pointed at in the water: the promenade beside it, not a slope 60 m inland) */ || (go.head == null && P.pointedSpot(go.x, go.y, w)) || P.footpath(go.x, go.y, w) || P.footpath(go.x, go.y, { ...w, on: null }); // (a street that was asked for: along that one, not the one that crosses it)
       if (f) {
         this.stand(f.x, f.y, f.yaw);
       } else if (!go.river && W.water?.(go.x, go.y) != null) { go.river = true; this.dry(true); return;
@@ -289,20 +291,20 @@ class Flight {
   /** Every crown near (x, y): the square's, the street tiles' and the measured streets' → [[x, z, y, r]]. */
   crowns(x, y, R) { return this.S.crowns(x, y, R); }
   /** Lay the last metres of `way` through free air, a slice at a time. */
-  * clear(way) {
+  * clear(way, up) {
     const { S } = this, W = S.world, z = S.me.position.y + L.CAM.aim, b = { ...this.rest(), x: S.px, y: S.py, z }, a = this.a;
-    const g = yield* P.glide((this.bad = this.around()), b, (d) => { const q = P.poseAt(a, b, P.shareAt(a, b, d), way); return [Math.atan2(Math.sin(q.yaw - b.yaw), Math.cos(q.yaw - b.yaw)), q.pitch - b.pitch]; });
+    const g = yield* P.glide((this.bad = this.around()), b, (d) => { const q = P.poseAt(a, b, P.shareAt(a, b, d), way); return [Math.atan2(Math.sin(q.yaw - b.yaw), Math.cos(q.yaw - b.yaw)), q.pitch - b.pitch]; }, 64, up && ((d) => { Object.assign(way, { from: 64, end: [b.yaw, b.pitch], path: () => [0, 0] }); this.held = P.shareAt(a, b, d); }));
     if (this.way === way) Object.assign(way, g); this.lay = null;
   }
   /** The way in to a player at (x, y) facing yaw: up to 35° off it where that stays clearer of the roofs and of the trees
    *  behind him (most: headings tried) → {yaw, over(m), cost}. */
   wayIn(x, y, yaw, most = 14) {
-    const { S } = this, trees = this.crowns(x, y, 45).map(([a, , b, r]) => [a, b, r]);
+    const { S } = this, G = S.world.ground, z0 = G(x, y), trees = this.crowns(x, y, 45).map(([a, , b, r]) => [a, b, r]);
     const rows = [...(S.world.space.inputs.b || []), ...(S.world.space.inputs.ms || [])].filter((q) => Math.hypot(q[2] - x, q[3] - y) < 200); // (within 120 m the scene's own houses, not the far city's boxes: they are where the camera meets them)
     const last = P.through(trees, x, y, yaw, 9); // (the last metres are straight behind him, whatever the heading)
     let best = null;
     for (let k = 0; k <= most; k++) {
-      const off = Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 0.087, over = P.roofs([...this.far.lane(x, y, yaw + off + Math.PI).filter(([q]) => !rows.length || q > 120), ...P.behind(rows, x, y, yaw + off)]), turn = Math.abs(Math.atan2(Math.sin(yaw + off - this.a.yaw), Math.cos(yaw + off - this.a.yaw)));
+      const off = Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 0.087, over = P.roofs(P.onGround([...this.far.lane(x, y, yaw + off + Math.PI).filter(([q]) => !rows.length || q > 120), ...P.behind(rows, x, y, yaw + off)], (m) => G(x - Math.sin(yaw + off) * m, y - Math.cos(yaw + off) * m) - z0)), turn = Math.abs(Math.atan2(Math.sin(yaw + off - this.a.yaw), Math.cos(yaw + off - this.a.yaw)));
       const cost = 2 * over(12) + over(25) + over(60) + over(150) + over(500) + Math.abs(off) * 0.4 + 0.3 * turn + P.through(trees, x, y, yaw + off) + last;
       if (!best || cost < best.cost) best = { yaw: yaw + off, over, cost };
     }
@@ -359,7 +361,8 @@ class Flight {
     for (const q of ["x", "y", "z"]) { c[q] = mix(c[q], b[q], k); to[q] = mix(c[q], b[q], u); }
     c.yaw += Math.atan2(Math.sin(b.yaw - c.yaw), Math.cos(b.yaw - c.yaw)) * k; to.yaw = c.yaw + Math.atan2(Math.sin(b.yaw - c.yaw), Math.cos(b.yaw - c.yaw)) * u;
     to.d = mix(c.d, b.d, u); to.pitch = mix(c.pitch, b.pitch, u);
-    const there = !(this.dir < 0 && this.lay) && P.advance(this.clock, dt, this.map ? 7 : SECS, go.placed && !this.lay ? 1 : P.shareAt(this.a, c, go.placed ? NEARBY : HOLD), this.dir);
+    const s0 = this.clock.s, there = P.advance(this.clock, dt, !this.map ? SECS : this.dir < 0 && this.clock.s < SOON && !S.app.seam.stands() ? SLOW : 7, go.placed && !this.lay ? 1 : P.shareAt(this.a, c, go.placed ? NEARBY : HOLD), this.dir);
+    if (this.dir < 0 && this.lay && this.clock.s < this.held) Object.assign(this.clock, { s: Math.min(s0, this.held), v: 0 });
     this.p = P.poseAt(this.a, to, this.clock.s, this.way);
     if (there && !(this.dir < 0)) return this.land();
     this.show(dt);
@@ -402,9 +405,10 @@ class Flight {
       height: go ? (X, Y) => { const [u, v] = F.toL(X, Y); const r = Math.max(Math.abs(u), Math.abs(v)) - S.C.half_m; return r < 0 ? S.world.ground(u, v) - 1 : r < 560 && !S.world.slopedGround ? -1 : S.stream.heightAt(u, v); } : null, at: go && { x: F.toM(S.px, S.py)[0], y: F.toM(S.px, S.py)[1] } }, sudden ? 1e-3 : undefined);
     if (!real) for (const o of W.scene.children) if (o.visible && o !== far.root && !o.isLight && o.name !== "sky" && !/^lm(a-|Batch|TrimBatch)/.test(o.name)) { o.visible = false; this.hidden.push(o); }
   }
-  /** The picture as the 2.5D map leaves it (k 0) to the world's own (1): lawns and roads by LIFT, all of it by S.asMap (ext/twofive/seam.js alike: light, contrast, saturation). */
+  /** The picture as the 2.5D map leaves it (k 0) to the world's own (1): lawns and roads by LIFT, the far water and green by S.asMap[3], [4] (ext/twofive/seam.js tints), all of it by S.asMap (alike: light, contrast, saturation). */
   asMap(k, dt) {
-    const { S } = this, q = S.asMap;
+    const { S } = this, q = S.asMap, { uWaterT, uLeafT } = this.far.U; for (const [u, t] of [[uWaterT, q?.[3]], [uLeafT, q?.[4]]]) u.value.setRGB(...(t || [1, 1, 1]).map((v) => mix(v, 1, k)));
+    BLUE.color.multiply(uWaterT.value); // (the scene's river with the far city's)
     if ((this.looked = (this.looked ?? 1) + dt) > 0.4 && k < 1) { this.looked = 0; S.world.scene.traverse((o) => { const m = o.isMesh && !Array.isArray(o.material) && o.material, c = LIFT[m?.userData?.surf]; if (c) { const g = original(m); if (!g.userData.asMap) g.userData.asMap = c; this.lawns.add(g); } }); }
     for (const g of this.lawns) if (g.userData.asMap) g.color.lerpColors(g.userData.asMap, WHITE, k);
     S.canvas.style.filter = q && k < 1 ? `saturate(${mix(q[2], 1, k).toFixed(3)}) contrast(${mix(q[1], 1, k).toFixed(3)}) brightness(${mix(q[0], 1, k).toFixed(3)})` : "";
@@ -432,7 +436,7 @@ class Flight {
     delete S.world.scene.userData.fogTarget; delete S.world.scene.userData.flying;
     this.light(true);
     this.dispose(this.map);
-    S.keepPos();
+    S.stands?.(); S.keepPos();
     let told = null; try { told = localStorage.getItem("vnciv-game-hint"); localStorage.setItem("vnciv-game-hint", "1"); } catch { /* private mode */ }
     const say = this.map ? t("WASD to walk · Esc or scroll out for the map") : told ? "" : t("WASD or the arrow keys to walk · drag to look around · {k} to get on a vehicle · {m} for the map · Esc for the menu", { k: keyName(keyOf("use")), m: keyName(keyOf("map")) });
     if (say) S.toast(say, told ? undefined : { label: t("Close"), run() {} }); // (the first time it stays 15 s)

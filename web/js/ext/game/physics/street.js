@@ -8,9 +8,10 @@ import { createBlow } from "./blow.js";
 import { createBreach } from "./breach.js";
 import { Quaternion, Vector3 } from "../../../vendor/three/three.module.js";
 import { createEngine, STEP } from "./engine.js";
-import { bikeParts, boxed, cover, footOf, leaned, thingParts } from "./shapes.js";
-import { BODY, boxContact, boxDist, RIDER_KG, TWO_WHEELS, TRAFFIC_KG } from "../drive/crash.js";
+import { bikeParts, boxed, cover, footOf, leaned, rideParts, thingParts } from "./shapes.js";
+import { BODY, boxContact, boxDist, lieUp, RIDER_KG, TWO_WHEELS, TRAFFIC_KG } from "../drive/crash.js";
 import { VEHICLE_SPECS, syncDriveVelocity } from "../drive/specs.js";
+import { HALF } from "../detail/fences.js";
 import { bodyDiscs, standsKey as rootedKey } from "../world/place.js";
 import { watchRide } from "./ride.js";
 import { watchStuck } from "./stuck.js";
@@ -19,7 +20,7 @@ import { createDoll } from "./doll.js";
 import { fixtures, kerb, kit } from "./around.js";
 import { createOthers } from "./others.js";
 import { applyDamage } from "../social/combat.js";
-import { createReturns } from "./returns.js";
+import { createReturns, meetsCar } from "./returns.js";
 import { createRewindFx } from "./rewindfx.js";
 import { t } from "../../../i18n.js";
 import { freeSpot } from "../logic.js";
@@ -62,8 +63,13 @@ export async function createStreetPhysics(S, level = "full") {
     sq.fixed.push(E.ground(x0, z0, N, CELL, H, W.weather().rain > 0.2 ? D.ground.wet : D.ground.friction));
     sq.low = low; yield* walled(sq, x0, z0);
     for (const [x, y, r] of rootedIn(x0, z0)) (sq.rods ||= []).push([x, y, E.fix(E.shape(`post ${r.toFixed(2)}`, [{ disc: [1.5, r * 0.8] }]), [x, surface(x, -y) + 1.5, -y])]);
+    sq.bars = barsIn(x0, z0); if (sq.bars.length) sq.fixed.push(E.fixBoxes(sq.bars.map(([x, y, yaw, l, h]) => { const g = [-1, 0, 1].map((k) => surface(x + Math.cos(yaw) * l * k, -(y + Math.sin(yaw) * l * k))), lo = Math.min(...g) - 0.5, hi = g[1] + h; return [[l, (hi - lo) / 2, HALF], [x - x0, (lo + hi) / 2, -y - z0], q0.setFromAxisAngle(Y, yaw).toArray()]; }), [x0, 0, z0])); // (one body a square: the fences of a whole town are no more bodies than its ground)
     return sq;
   }
+  /** What of the walls, fences and hedges lies in a square, 2 m at a time: [[x, y (its middle), direction, half its length, height]]. */
+  const barsIn = (x0, z0) => { const out = []; for (const [ax, ay, bx, by, h] of W.fences?.(x0 + SQ / 2, -(z0 + SQ / 2), SQ * 0.75) || []) {
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy); let t0 = 0, t1 = 1; for (const [p, d, lo] of [[ax, dx, x0], [ay, dy, -z0 - SQ]]) { if (Math.abs(d) < 1e-9) { if (p < lo || p >= lo + SQ) t1 = -1; continue; } const a = (lo - p) / d, b = (lo + SQ - p) / d; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+    const n = Math.ceil(((t1 - t0) * L) / 2 - 1e-6); if ((t1 - t0) * L > 0.05) for (let i = 0; i < n; i++) { const t = t0 + ((t1 - t0) * (i + 0.5)) / n; out.push([ax + dx * t, ay + dy * t, Math.atan2(dy, dx), ((t1 - t0) * L) / n / 2, h]); } } return out; };
   /** The trunks and posts of a square: [[x, y, r]]. */
   const rootedIn = (x0, z0) => { const cx = x0 + SQ / 2, cy = -(z0 + SQ / 2); return [...(occ?.near(cx, cy, SQ, rootedKey) || []), ...(W.posts?.(cx, cy, SQ, true) || [])].filter(([x, y]) => x >= x0 && x < x0 + SQ && -y >= z0 && -y < z0 + SQ); };
   /** One of them has come since its square was laid (a street tile's trees come last): without a rod, and no body either (bent, felled). */
@@ -73,7 +79,7 @@ export async function createStreetPhysics(S, level = "full") {
   function fresh1() {
     const Q = [...squares.values()]; for (let k = 0; k < 2 && Q.length; k++) {
       const q = Q[turn++ % Q.length], x0 = q.i * SQ, z0 = q.j * SQ; if (q.old) continue;
-      if (q.look.some((h, n) => Math.abs(surface(x0 + (n % 3) * 4, z0 + Math.floor(n / 3) * 4) - h) > 0.03) || Array.from({ length: 8 }, (_, n) => (n * 37 + turn * 13) % (WN * WN)).some((c) => { const x = x0 + ((c % WN) + 0.5) * WALL, y = -(z0 + (Math.floor(c / WN) + 0.5) * WALL); return Math.abs((tops(q, x, y) ?? -1e9) - q.tops[c]) > 0.3; }) || late(q, x0, z0)) q.old = true;
+      if (q.look.some((h, n) => Math.abs(surface(x0 + (n % 3) * 4, z0 + Math.floor(n / 3) * 4) - h) > 0.03) || Array.from({ length: 8 }, (_, n) => (n * 37 + turn * 13) % (WN * WN)).some((c) => { const x = x0 + ((c % WN) + 0.5) * WALL, y = -(z0 + (Math.floor(c / WN) + 0.5) * WALL); return Math.abs((tops(q, x, y) ?? -1e9) - q.tops[c]) > 0.3; }) || late(q, x0, z0) || barsIn(x0, z0).length !== q.bars.length) q.old = true;
     }
   }
   /** Something stands or lies on it (or reaches onto it): it stays until that is home and let go (scan). */
@@ -182,6 +188,8 @@ export async function createStreetPhysics(S, level = "full") {
   const inView = (p) => { P.set(p[0], p[1] + 0.4, p[2]).project(W.camera); return P.z < 1 && Math.abs(P.x) < 1.15 && Math.abs(P.y) < 1.3; };
 
   /** Has the thing of a measured row whose ground is [x, y, r] its body already? Until then it stands fast (a car that comes quicker than the bodies are made went through the row). */
+  /** The motorbikes of a measured street that stand within R m, at their whole length (on the ground each is one disc round its middle): who comes down there does so beside them. */
+  const standing = (x, y, R) => [...bikes.values()].filter((b) => b.src === park && !b.moved && b.K.kind === "motorbike" && Math.hypot(b.home.p[0] - x, b.home.p[2] + y) < R + 1.4).flatMap((b) => b.discs(b.home.p, b.home.q));
   const held = new Map(), HK = (x, y) => Math.round(x) * 65599 + Math.round(y);
   const bodied = ([x, y]) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const d of held.get(HK(x + i, y + j)) || []) if (Math.abs(d[0] - x) < 0.3 && Math.abs(d[1] - y) < 0.3) return true; return false; };
   /** Is disc [x, y] of the ground's things the place of something that lies elsewhere now? (Nobody steps out of an empty place.) */
@@ -249,11 +257,11 @@ export async function createStreetPhysics(S, level = "full") {
   const deeper = (x, z) => { for (const b of bikes.values()) if (!(man.step && step_(b)) && Math.abs(b.h.p[0] - x) < 3 && Math.abs(b.h.p[2] - z) < 3) for (const [X, Y, r] of b.discs(b.h.p, b.h.q)) { const d = Math.hypot(X - x, Y + z); if (d < r + (man.slim ? M.sideways : M.radius) - 0.02 && d < Math.hypot(X - man.at[0], Y + man.at[1])) return true; } return false; };
   /** After a step: did something hold the body up, or push it? */
   function walkMet(want, h) {
-    const v = E.velocity(man.h), dv = Math.hypot(v[0] - want[0], v[2] - want[2]), w = Math.hypot(want[0], want[2]); E.read(man.h);
+    const v = E.velocity(man.h), dv = Math.hypot(v[0] - want[0], v[2] - want[2]), w = Math.hypot(want[0], want[2]), first = !man.blocked && dv > 1.5; E.read(man.h); // (first: run into it this step: the solver lets a body in by up to a quarter of its radius, 6 cm, and takes it out again after)
     man.blocked = man.blocked ? dv > 0.12 : dv > 0.05; man.v = v; man.share += ((man.blocked && w > 0.1 ? Math.min(1, Math.hypot(v[0], v[2]) / w) : 1) - man.share) * Math.min(1, h * 10); if (!man.blocked) man.hands = null; man.tight = man.blocked && w > 0.3 ? man.tight + h : 0;
     if (Math.hypot(v[0], v[2]) > w + M.bump) man.hurt = v;
     const open = man.blocked && !W.solid(man.h.p[0], -man.h.p[2], 0.3, W.occupant(S.px, S.py, 0.3), null, S.px, S.py, true), on = deeper(man.at[0] + want[0] * h, man.at[1] + want[2] * h);
-    if (man.blocked && (on || open)) { man.met = true; if (open && !deeper(man.h.p[0], man.h.p[2])) man.at = [man.h.p[0], man.h.p[2]]; } // (neither way free: it stays where it is)
+    if (man.blocked && (on || open)) { man.met = true; if (open && !first && !deeper(man.h.p[0], man.h.p[2])) man.at = [man.h.p[0], man.h.p[2]]; } // (neither way free: it stays where it is)
     else { man.at = [man.at[0] + want[0] * h, man.at[1] + want[2] * h]; }
   }
   function walkOut(want, late) {
@@ -266,6 +274,15 @@ export async function createStreetPhysics(S, level = "full") {
     if (!man.met) { man.at = [S.px - want[0] * late, -S.py - want[2] * late]; if (!deeper(S.px, -S.py)) return; }
     const v = man.blocked ? man.v : want, k = deeper(man.at[0] + v[0] * late, man.at[1] + v[2] * late) ? 0 : late, x = man.at[0] + v[0] * k, y = -man.at[1] - v[2] * k;
     if (Math.hypot(x - S.px, y - S.py) < 0.002) return; S.px = x; S.py = y; S.me.position.set(x, S.me.position.y, -y);
+  }
+  /** The mirrors of the motorbikes that stand: their bodies leave them out in a row (they reach over the neighbour), and who walks or lands beside one stood in them (0.05 to 0.17 m). He is put
+   *  beside them, unless that is no free place either. */
+  function offBars() {
+    const need = 0.08 + (man.slim ? M.sideways : M.radius), M2 = []; for (const b of bikes.values()) if (b.K.kind === "motorbike" && !b.moved && Math.hypot(b.h.p[0] - S.px, b.h.p[2] + S.py) < 1) { P.set(0, 0, 1).applyQuaternion(q0.fromArray(b.h.q)); const n = Math.hypot(P.x, P.z) || 1, c = P.x / n, s = -P.z / n; for (const u of [0.36, -0.36]) M2.push([b.h.p[0] + c * 0.25 - s * u, -b.h.p[2] + s * 0.25 + c * u]); }
+    const deep = (x, y) => Math.max(0, ...M2.map((q) => need - Math.hypot(q[0] - x, q[1] - y))), d0 = deep(S.px, S.py); if (d0 < 0.02) return;
+    const q = M2.reduce((m, e) => (Math.hypot(e[0] - S.px, e[1] - S.py) < Math.hypot(m[0] - S.px, m[1] - S.py) ? e : m)), d = Math.hypot(S.px - q[0], S.py - q[1]) || 1e-6, x = q[0] + ((S.px - q[0]) / d) * need, y = q[1] + ((S.py - q[1]) / d) * need;
+    if (deep(x, y) > d0 - 0.01 || deeper(x, -y) || W.solid(x, y, 0.25, W.occupant(S.px, S.py, 0.3), null, S.px, S.py, true)) return;
+    S.px = x; S.py = y; man.at = [x, -y]; S.me.position.set(x, S.me.position.y, -y);
   }
   const trap = watchStuck();
   /** Is there a way out of here on foot: one step (0.7 m) free in some direction? */
@@ -282,7 +299,7 @@ export async function createStreetPhysics(S, level = "full") {
    *  and mass at its speed, st {kind, x, y, h, vx, vy}; what it hits takes speed from it (boxOut). */
   const boxes = new Map();
   function boxIn(key, st, dt, rider) {
-    const B = BODY[st.kind], x = st.x, z = -st.y, two = TWO_WHEELS.has(st.kind), down = !!st.fall && Math.abs(st.fall) > 0.7, H = down ? 0.5 : B[2] - 0.18, e = B[0] / 2 + 0.3, C = Math.cos(st.h), Sn = Math.sin(st.h), g = W.surface(x, st.y), at = (u, v) => W.surface(x + C * u - Sn * v, st.y + Sn * u + C * v), gf = at(e, 0), gb = at(-e, 0), up = down ? 0 : Math.max(-0.4, Math.min(0.4, Math.atan2(gf - gb, 2 * e))); // (up: on a slope it lies as the road does, or its nose goes over what is low)
+    const B = BODY[st.kind], x = st.x, z = -st.y, two = TWO_WHEELS.has(st.kind), down = !!st.fall && Math.abs(st.fall) > 0.7, H = down ? 0.5 : B[2] - 0.18, e = B[0] / 2 + 0.3, C = Math.cos(st.h), Sn = Math.sin(st.h), g = W.surface(x, st.y), at = (u, v) => W.surface(x + C * u - Sn * v, st.y + Sn * u + C * v), foot = (z) => (Math.abs(z - g) > e / 2 ? g : z) /* (over a ledge, a deck's side or a quay, that end hangs level: tipped down after what lies below, its nose stood in the deck and it was held there for good) */, gf = foot(at(e, 0)), gb = foot(at(-e, 0)), up = down ? 0 : Math.max(-0.4, Math.min(0.4, Math.atan2(gf - gb, 2 * e))); // (up: on a slope it lies as the road does, or its nose goes over what is low)
     let y = g; if (!down) for (const u of [-e, -e / 2, 0, e / 2, e]) for (const v of [-B[1] / 2, 0, B[1] / 2]) { const q = at(u, v) - u * Math.tan(up); if (q > y && q < g + 0.6) y = q; } /* (a step its wheels climb or run along, 0.44 m where a paved court begins, is no wall to its floor) */ y += (down ? 0.02 : 0.18) + H / 2;
     let b = boxes.get(key);
     if (!b || b.kind !== st.kind || b.down !== down) {
@@ -305,7 +322,7 @@ export async function createStreetPhysics(S, level = "full") {
     if (b.stay) { b.stay = false; b.met = true; return; } // (at the mirrors it has struck it waits one step)
     const v = E.velocity(b.h), dx = v[0] - b.want[0], dz = v[2] - b.want[2]; b.from = b.at; b.at = [b.at[0] + b.want[0] * h, b.at[1] + b.want[2] * h];
     if (b.rest > 0.3 && Math.hypot(v[0], v[2]) < 0.06 || Math.hypot(dx, dz) < 0.03) return; // (a heap leans on it and it stands)
-    E.read(b.h); b.met = true; { const x0 = b.at[0] - b.want[0] * h, z0 = b.at[1] - b.want[2] * h; b.at = into(b.st, b.h.p[0], -b.h.p[2], x0, -z0) ? [x0, z0] : [b.h.p[0], b.h.p[2]]; } // (it stops at what it hit; that goes as it was struck)
+    E.read(b.h); b.met = true; { const x0 = b.at[0] - b.want[0] * h, z0 = b.at[1] - b.want[2] * h; b.at = Math.hypot(dx, dz) > 4 || into(b.st, b.h.p[0], -b.h.p[2], x0, -z0) ? [x0, z0] : [b.h.p[0], b.h.p[2]]; } // (it stops at what it hit; that goes as it was struck; stopped hard, from its place before the step: the solver had let it 0.13 m into a motorbike jammed at a wall)
      b.want = [v[0], 0, v[2]]; b.d[0] += dx; b.d[1] -= dz; b.d[2] += E.spin(b.h)[1];
   }
   /** Is vehicle st at (x, y) deeper in a body than at (x0, y0)? The bodies are `late` s behind the picture: what it reaches in that time has not been pushed yet. */
@@ -377,21 +394,21 @@ export async function createStreetPhysics(S, level = "full") {
   // --- who is thrown falls with their joints (doll.js) ----------------------------------------------------------------
   const dolls = new Map(); // the game's body of someone thrown (social/combat.js) → its doll
   function fall(body, ch, { npc = null, seat = false } = {}) {
-    if (!body?.active || dolls.has(body) || !ch?.object || dolls.size > 5) return; const g = W.surface(body.x, body.y), k = Math.hypot(body.vx, body.vy), s = k > 0.1 ? Math.min(4, k * 0.4) / k : 0;
+    if (!body?.active || dolls.has(body) || !ch?.object || [...dolls.values()].filter((o) => !o.out).length > 5) return; const g = W.surface(body.x, body.y), k = Math.hypot(body.vx, body.vy), s = k > 0.1 ? Math.min(4, k * 0.4) / k : 0;
     const doll = createDoll(E, ch.object, [body.vx, Math.min(3.5, body.vz), -body.vy], body.lean ? [0, 0, 0] : [-body.vy * s, 0, -body.vx * s], g, seat ? g + Math.max(0.75, body.z) : null, body.lean && k > 0.1 ? [body.vx / k, -body.vy / k, body.lean] : null); if (!doll) return;
-    const o = { doll, ch, npc, body, k: 1, out: false }; ch.doll = (keep) => doll.apply(o.k, keep); dolls.set(body, o);
+    const o = { doll, ch, npc, body, k: 1, out: false }; ch.doll = (keep) => doll.apply(o.k * o.k * (3 - 2 * o.k), keep); dolls.set(body, o);
   }
   function fallen(dt) {
-    fall(S.livingData?.playerRagdoll, S.me?.userData?.char, { seat: true });
+    { const b = S.livingData?.playerRagdoll; fall(b, S.me?.userData?.char, { seat: !!b?.seat }); }
     for (const [b, o] of dolls) {
       const { doll, ch, npc } = o;
-      if (o.out) { o.k -= dt / 0.4; if (o.k <= 0) { if (ch.doll) ch.doll = null; dolls.delete(b); } continue; }
+      if (o.out) { const v = (npc || S.livingData)?.vitals, u = ch.layer?.s; if (o.pose && u?.doll === o.pose && u.getupW > 0 && u.plan) o.k = 0; /* (the rise itself begins from how they lie: pose.js) */ else if (!(v && /knockdown|ko/.test(v.state))) o.k -= dt / 0.5; /* (they lie as they fell until they get up) */ if (o.k <= 0 || npc && !S.livingData?.world?.npcs?.has(npc.id)) { if (ch.doll) ch.doll = null; doll.drop(); dolls.delete(b); } continue; }
       doll.step(dt); const [x, , z] = doll.hips, bad = !Number.isFinite(x + z) || Math.hypot(x - b.x, -z - b.y) > 4;
       if (doll.still || bad || npc && !S.livingData?.world?.npcs?.has(npc.id) || !b.active && !npc && S.livingData?.playerRagdoll !== b) { // it lies: the getting-up starts from there (pose.js)
-        const { yaw, roll } = doll.lie(), s = ch.layer?.s; if (s) { s.fallW = 1; s.fallPitchDir = -1; s.fallRoll = roll; }
+        const { yaw, roll } = doll.lie(), s = ch.layer?.s; if (s) { s.fallW = 1; s.fallPitchDir = -1; s.fallRoll = roll; s.doll = o.pose = () => doll.apply(1, () => {}); } { const v = npc ? npc.vitals : S.livingData?.vitals; if (v) { v.hitDir = "front"; v.across = bad ? null : doll.over(W.surface); } } /* (measured from its back now, whatever threw it: rise.js) */
         Object.assign(b, { x, y: -z, z: 0, vx: 0, vy: 0, vz: 0, spinRate: 0, roll, targetRoll: roll, groundTimer: 1 }); if (bad) Object.assign(b, { x: S.px, y: S.py });
         if (npc) { npc.x = b.x; npc.y = b.y; npc.yaw = yaw; npc.ragdollRoll = roll; } else { S.ph = S.face = Math.PI - yaw; if (S.livingData) S.livingData.settledRagdollRoll = roll; }
-        doll.drop(); o.out = true; continue;
+        if (bad) doll.drop(); else doll.rest(); o.out = true; continue; // (its limbs stay where they lie until it is up: who falls there falls on them, not into them)
       }
       const v = E.velocity(doll.L.hips); Object.assign(b, { vx: v[0], vy: -v[2], vz: 0, z: 0, x: x - v[0] * dt, y: -z + v[2] * dt, active: true, groundTimer: 0 }); if (npc) { npc.x = x; npc.y = -z; } // (the game steps it once more this frame)
     }
@@ -406,10 +423,10 @@ export async function createStreetPhysics(S, level = "full") {
     for (const a of returns.asked.values()) { const d = Math.hypot(a.x - a.fx, a.y - a.fy), u = d > 0.01 ? [(a.x - a.fx) / d, (a.y - a.fy) / d] : [1, 0]; T.push({ x: a.x - u[0], y: a.y - u[1], vx: u[0] * 1.5, vy: u[1] * 1.5, L: 0.4, W: a.r }); } // (where something goes back to: they make room)
     for (const b of boxes.values()) { const [L, w] = BODY[b.kind]; T.push({ x: b.st.x, y: b.st.y, vx: b.want[0], vy: -b.want[2], L: L / 2, W: w / 2 }); }
     for (const b of bikes.values()) if (b.awake && !b.heap) { const v = E.velocity(b.h), a = E.spin(b.h), k = Math.hypot(v[0], v[2]); if (k > 0.4 || Math.hypot(a[0], a[2]) > 0.8) T.push({ x: b.h.p[0], y: -b.h.p[2], vx: v[0], vy: -v[2], L: 0.9, W: 0.6 }); }
-    let self = null; const apart = (x, y) => { for (const [n, o] of folk) if (n !== self && o.at && Math.hypot(o.at[0] - x, o.at[1] - y) < (folk.get(self)?.st?.mode === "home" ? 0.35 : 0.7)) return false; return true; }, free = (x, y) => apart(x, y) && !W.solidStill(x, y, 0.28) && ![...bikes.values()].some((b) => Math.hypot(b.h.p[0] - x, b.h.p[2] + y) < (b.K.reach || 0.4) + 0.25) && !inCar(x, y);
+    let self = null; const apart = (x, y) => { if (!S.live?.car && (S.feetZ || 0) < 1.7 && Math.hypot(S.px - x, S.py - y) < 0.5) return false; /* (nor into the player on foot) */ for (const [n, o] of folk) if (n !== self && o.at && Math.hypot(o.at[0] - x, o.at[1] - y) < (folk.get(self)?.st?.mode === "home" ? 0.35 : 0.7)) return false; return true; }, free = (x, y) => apart(x, y) && !W.solidStill(x, y, 0.28) && ![...bikes.values()].some((b) => Math.hypot(b.h.p[0] - x, b.h.p[2] + y) < (b.K.reach || 0.4) + 0.25) && !inCar(x, y);
     const inCar = (x, y) => { let d = 0; for (const b of boxes.values()) if (Math.abs(b.st.x - x) < 8 && Math.abs(b.st.y - y) < 8) { const [L, w] = BODY[b.kind]; d = Math.max(d, depth({ x: b.st.x, y: b.st.y, h: b.st.h, L, W: w }, { x, y, r: 0.22 })); } return d; };
     for (const m of M) {
-      const d = Math.hypot(m.x - S.px, -m.z - S.py); if (d < 28 && m.living?.id && m.c) { const w = S.livingData?.world, b = w?.ragdolls.get(m.living.id); if (b) fall(b, m.c, { npc: w.npcs.get(m.living.id) }); }
+      const d = Math.hypot(m.x - S.px, -m.z - S.py); if (d < 28 && m.living?.id && m.c) { const w = S.livingData?.world, b = w?.ragdolls.get(m.living.id); if (b) { const npc = w.npcs.get(m.living.id); fall(b, m.c, { npc, seat: npc?.sat?.till > Date.now() - 1000 }); } }
       if (d < 28 && m.living?.id && !(m.warned > now)) { const q = threatOf(SHY.person, m.x, -m.z, T); if (q) { m.warned = now + 2; const v = Math.hypot(q.vx, q.vy), k = ((m.x - q.x) * q.vx + (-m.z - q.y) * q.vy) / v / v; S.livingData?.world?.bus?.emit({ type: "HORN", x: q.x + q.vx * k, y: q.y + q.vy * k, targetId: m.living.id, severity: 0.5 }, Date.now()); } } // (one of the living crowd steps aside by its own rules: away from the vehicle's path)
       if (d > 28 || m.living || m.priority) continue;
       let o = folk.get(m); if (!o) folk.set(m, o = { ph: (m.x * 7.3) % 6, st: null, h: null }); seen.add(m); self = m;
@@ -419,6 +436,21 @@ export async function createStreetPhysics(S, level = "full") {
       else if (o.b) { E.drop(o.b); o.b = null; }
     }
     for (const [m, o] of folk) if (!seen.has(m)) { E.drop(o.b); folk.delete(m); }
+    bystanders(M, dt);
+  }
+  /** Who stands or walks within reach of somebody falling is a body to them too, the player as well, and so is every vehicle there, theirs too, as it leans, falls or lies: they fall against them, not through them (one lay with his chest in the saddle of a scooter and got up out of it). */
+  const near = new Map();
+  function bystanders(M, dt) {
+    const down = [...dolls.values()].filter((o) => !o.out), w = S.livingData?.world, keep = new Set(), d = S.livingData;
+    const put = (m, x, y, z, small) => { if (!down.some((o) => Math.hypot(o.doll.hips[0] - x, o.doll.hips[2] - z) < 2.5)) return; keep.add(m); const p = [x, y + 0.85, z], h = near.get(m); if (!h) near.set(m, E.make({ shape: small ? childish : upright, p, kinematic: true, friction: 0.4 })); else E.carry(h, p, h.q, Math.max(dt, STEP)); };
+    if (down.length) { for (const m of M) { const n = m.living?.id && w?.npcs.get(m.living.id); if (!folk.get(m)?.b && !(n && (n.vitals.state !== "ok" || n.inVehicleId || w.ragdolls.has(n.id)))) put(m, m.x, m.y, m.z, m.char === "child"); } if (!S.live?.car && !d?.playerRagdoll?.active && d?.vitals?.state === "ok") put(S, S.px, W.surface(S.px, S.py), -S.py); }
+    for (const t of down.length && S.live?.struckBy?.(down[0].doll.hips[0], -down[0].doll.hips[2], 6) || []) { // (two that fall lie within a few metres; ponytail: level as the ground at its middle is, not along a slope)
+      const p = t.id.startsWith("t_") ? null : S.live.parked.find((q) => q.id === t.id), two = t.L < 2.3, fall = (two && p?.fall) || 0; if (p?.pose || p?.hand /* (a body already; somebody holds it) */ || !down.some((o) => Math.hypot(o.doll.hips[0] - t.x, -o.doll.hips[2] - t.y) < t.L / 2 + 2)) continue;
+      const m = p || t.id, was = near.get(m); if (!was && !two && down.some((o) => boxDist(t, o.doll.hips[0], -o.doll.hips[2]) < 0.05)) continue; /* (a car that ran into them: they go off it first) */ keep.add(m);
+      const kind = p?.kind || "", at = [t.x, W.surface(t.x, t.y) + (fall ? lieUp(kind, fall) : 0), -t.y], q = q0.setFromAxisAngle(P.set(0, 1, 0), t.h + Math.PI / 2).multiply(q1.setFromAxisAngle(P.set(0, 0, 1), fall)).toArray();
+      if (!was) near.set(m, E.make({ shape: E.shape(`met ${[t.L, t.W, t.H].map((v) => v.toFixed(2))}`, two ? rideParts(t.L, t.W, t.H, t.W < 0.6) : [{ box: [t.W / 2, t.H * 0.29, t.L / 2], at: [0, 0.2 + t.H * 0.29, 0] }, { box: [t.W * 0.42, t.H * 0.2, t.L * 0.3], at: [0, t.H * 0.8, -t.L * 0.05] }]), p: at, q, kinematic: true, vehicle: true, friction: 0.4 })); else if (Math.hypot(at[0] - was.p[0], at[2] - was.p[2]) > 2) E.place(was, at, q, [0, 0, 0]); else E.carry(was, at, q, Math.max(dt, STEP));
+    }
+    for (const [m, h] of near) if (!keep.has(m)) { E.drop(h); near.delete(m); }
   }
 
   /** What stands rooted at (x, y), struck by a = {kind, m} at v m/s along dir (around.js fixtures): → {own, keeps, bend, down} (blow.js meetRooted), or null: nothing there. */
@@ -450,19 +482,20 @@ export async function createStreetPhysics(S, level = "full") {
   // --- the rider's own two-wheeler: its grip --------------------------------------------------------------------------
   let watch = null, watched = null;
   /** After the vehicle's step (feature hook `drive`): when it goes from under its rider, the event the crash code acts on (features/living.js). */
+  const mu = () => (W.weather().rain > 0.2 ? D.ground.wet : D.ground.friction);
   function drive(ev, dt) {
     const c = S.live?.car, st = c?.st;
     if (!st || !TWO_WHEELS.has(st.kind) || !(dt > 0)) { watch = null; return; }
     if (!watch || watched !== c) { watch = watchRide(D.ride); watched = c; }
     if (ev.some((e) => e.bailOut)) return;
-    const why = watch.step(st, dt, W.weather().rain > 0.2 ? D.ground.wet : D.ground.friction, (x, y) => W.surface(x, y), VEHICLE_SPECS[st.kind]?.wb); if (!why) return;
+    const why = watch.step(st, dt, mu(), (x, y) => W.surface(x, y), VEHICLE_SPECS[st.kind]?.wb); if (!why) return;
     watch = null; syncDriveVelocity(st);
     ev.push({ type: "impact", vehDmg: 0, speed: Math.abs(st.v), msg: why === "kerb" ? t("The wheel caught the kerb!") : W.weather().rain > 0.2 ? t("The wheel slipped on the wet road!") : t("The wheel slipped: too sharp a turn!"),
       bailOut: { ejected: true, cause: why, vx: st.vx * 0.75, vy: st.vy * 0.75, vz: 0, lean: st.lean || (st.yawRate > 0 ? -0.3 : 0.3), spinRate: 2, riderDamage: D.ride.damage, hatOff: true, sandalOff: false } });
   }
 
   // --- each frame ---------------------------------------------------------------------------------------------------
-  let on = false, now = 0, laidT = 0, acc = 0, last = null; const R = D.rewind;
+  let on = false, whole = false /* every square round the player is laid */, now = 0, laidT = 0, acc = 0, last = null; const R = D.rewind;
   /** One step of 1/60 s, whatever the frame's length (few frames a second: more steps a frame; many: none in some): the same push ends the same way on every computer. */
   function tick(want) {
     if (want) walkStep(want, STEP); for (const b of boxes.values()) { mirrors(b, STEP); boxStep(b, STEP); } for (const b of bikes.values()) { fellStep(b, STEP); if (b.bend && !b.heap) bendStep(b, STEP); }
@@ -500,12 +533,12 @@ export async function createStreetPhysics(S, level = "full") {
   function step(dt) {
     if (!(dt > 0)) return;
     const t0 = performance.now(), px = S.px, pz = -S.py; dt = Math.min(dt, 0.1); // (a very long frame is not made up for)
-    lay(px, pz, Math.max(still > 0 ? 8 : 1, Math.min(30, (t0 - (laidT || t0)) * 0.05))); laidT = t0; const ridden = S.live?.car || null; if ((scanT -= dt) < 0 || still > 0 || anew || ridden !== rode) { rode = ridden; scanT = 0.25; scan(px, pz); } fresh1(); // (the ground: a twentieth of the time that passes, at least 1 ms a frame, so that few frames a second do not leave one without it)
-    const ready = laid(px, pz); if (ready !== on) { on = ready; W.setLoose(on ? { gone, under: flownOver, has: (k, d) => OWN.has(k) && (!d || !ROWS.has(k) || bodied(d)) } : null); }
+    whole = lay(px, pz, Math.max(still > 0 ? 8 : 1, Math.min(30, (t0 - (laidT || t0)) * 0.05))); laidT = t0; const ridden = S.live?.car || null; if ((scanT -= dt) < 0 || still > 0 || anew || ridden !== rode) { rode = ridden; scanT = 0.25; scan(px, pz); } fresh1(); // (the ground: a twentieth of the time that passes, at least 1 ms a frame, so that few frames a second do not leave one without it)
+    const ready = laid(px, pz); if (ready !== on) { on = ready; W.setLoose(on ? { gone, standing, under: flownOver, has: (k, d) => OWN.has(k) && (!d || !ROWS.has(k) || bodied(d)) } : null); }
     if (on) {
       const n = Math.floor((acc + dt) / STEP + 1e-6), late = Math.max(0, acc + dt - n * STEP), want = walkIn(W.surface(S.px, S.py), last ? (px - last[0]) / dt : 0, last ? (pz - last[1]) / dt : 0); ridesIn(dt, px, pz, late); settled = false; acc = late; // (late: s the bodies are behind the picture)
       for (let i = 0; i < n; i++) tick(want);
-      if (want) walkOut(want, late); for (const b of boxes.values()) boxOut(b, late); for (const b of boxes.values()) aside(b.st);
+      if (want) { walkOut(want, late); offBars(); } for (const b of boxes.values()) boxOut(b, late); for (const b of boxes.values()) aside(b.st);
       free(dt); fallen(dt); treads(dt); last = [S.px, -S.py];
       for (const b of bikes.values()) if (b.moved && !b.heap) {
         if (b.awake) { if (b.h.p[1] < surface(b.h.p[0], b.h.p[2]) - D.water.depth - 2) { home(b); continue; } b.sea = W.water?.(b.h.p[0], -b.h.p[2]) ?? null; } // (under the ground, however it got there)
@@ -522,7 +555,7 @@ export async function createStreetPhysics(S, level = "full") {
   const crew = { at: -1, list: [] }, OVER = 1.5; // who is about, asked once a step; m before somebody a thing begins to rise
   const returns = createReturns(R, (x, y, r, fx, fy, list) => {
     const near = (X, Y, d) => { const e = Math.hypot(X - x, Y - y); return e < d && e < Math.hypot(X - fx, Y - fy) - 1e-3; };
-    for (const c of boxes.values()) if (near(c.st.x, c.st.y, r + (BODY[c.kind]?.[0] || 2) / 2 + 0.3) && !list.some((b) => b.o === c.st)) return Math.hypot(c.want?.[0] || 0, c.want?.[2] || 0) > 0.3 ? "vehicle" : "person";
+    for (const c of boxes.values()) { const v = Math.hypot(c.want?.[0] || 0, c.want?.[2] || 0); if (!list.some((b) => b.o === c.st) && meetsCar(c.st, BODY[c.kind] || [2, 1], v, x, y, r, fx, fy)) return v > 0.3 ? "vehicle" : "person"; }
     // (the people of the street are bodies: nothing went through them on its way out, so only one who has come nearer since is in its way: the last cm count, not a berth; a vehicle at the kerb that nothing moved stood there on the way out too: only one the player left there since counts)
     return !S.live?.car && near(S.px, S.py, r + (lying() ? 1 : 0.5)) || W.bodyAt(x, y, r - 0.22, fx, fy, (b) => b.cls !== "parked" || b.mine && !list.some((e) => e.v && e.o.id === b.id)) ? "person" : null;
   }, unseen, (D, Y, from = OVER) => {
@@ -544,7 +577,7 @@ export async function createStreetPhysics(S, level = "full") {
   const mid = (b, p, out) => { if (b.v) { out[0] = p[0]; out[1] = W.surface(p[0], p[2]) + 0.6; out[2] = -p[2]; } else { out[0] = p[0]; out[1] = p[1] + (b.K?.kind === "motorbike" ? 0.55 : b.h ? 0.15 : 0); out[2] = p[2]; } return out; };
   const fx = W.camera && W.scene?.add && typeof document !== "undefined" && document.createElement ? createRewindFx(S, W, returns, mid, D.rewindfx, () => !!S.superhero || new URLSearchParams(location.search).get("rewind") === "full") : null;
   return {
-    fx, step, drive, people, ground: ground_, get breach() { return breach; }, waits, audit, afloat, meetPost, give, struck, blow: ((strike) => (o) => { if ((o?.by ?? "hero") === "hero") returns.hero(); const got = strike(o), wall = o?.dir && breach?.strike(o); return wall ? [...(got || []), wall] : got; })(createBlow(S, W, E, { bikes, near: (x, y, r) => rooted?.near(x, y, r) || [], meetPost, touch: returns.touch, now: () => Date.now() })), heard, stats, E, bikes, man, returns, loose, dolls, get hatOff() { for (const c of loose.values()) if (c.o.mine && c.o.mesh) return true; return false; }, data: D, spec, laid, home, sources, get lies() { return lying_(); }, get now() { return now; }, get squares() { return squares.size; }, get held() { return still > 0; }, /** The ground under the player stands: what is struck answers (ready: all the squares round him are laid too, which they never are on the move). */ get on() { return on; }, get ready() { return on && !making; }, get hands() { return man.hands; }, get share() { return man.h ? man.share : 1; },
-    dispose() { breach?.dispose(); W.setHoles?.(null); fx?.dispose(); for (const o of dolls.values()) { o.ch.doll = null; if (!o.out) o.doll.drop(); } dolls.clear(); for (const o of folk.values()) E.drop(o.b); folk.clear(); W.setLoose(null); occ?.set("physics", []); if (park) park.onMerge = null; if (small) small.onDrop = null; for (const b of [...bikes.values()]) release(b); boxes.clear(); E.dispose(); },
+    fx, step, drive, people, ground: ground_, get breach() { return breach; }, waits, audit, afloat, meetPost, give, struck, blow: ((strike) => (o) => { if ((o?.by ?? "hero") !== "fall") returns.hero(); /* (a bang, whoever made it, the hero or a tank that blows up: the street is calm R.hero s after the last one, as long as the people round it are afraid: social/stimulus.js; somebody who falls on a thing is no bang) */ const got = strike(o), wall = o?.dir && breach?.strike(o); return wall ? [...(got || []), wall] : got; })(createBlow(S, W, E, { bikes, near: (x, y, r) => rooted?.near(x, y, r) || [], meetPost, touch: returns.touch, now: () => Date.now() })), heard, stats, E, bikes, man, returns, loose, dolls, data: D, spec, laid, home, sources, get lies() { return lying_(); }, get now() { return now; }, /** The friction of the ground just now. */ get mu() { return mu(); }, get squares() { return squares.size; }, get held() { return still > 0; }, /** The ground under the player stands: what is struck answers (ready: all the squares round him are laid too, which they never are on the move). */ get on() { return on; }, get ready() { return on && whole; }, get hands() { return man.hands; }, get share() { return man.h ? man.share : 1; },
+    dispose() { breach?.dispose(); W.setHoles?.(null); fx?.dispose(); for (const o of dolls.values()) { o.ch.doll = null; o.doll.drop(); } dolls.clear(); for (const o of folk.values()) E.drop(o.b); folk.clear(); W.setLoose(null); occ?.set("physics", []); if (park) park.onMerge = null; if (small) small.onDrop = null; for (const b of [...bikes.values()]) release(b); boxes.clear(); E.dispose(); },
   };
 }

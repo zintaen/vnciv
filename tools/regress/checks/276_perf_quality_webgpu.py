@@ -20,7 +20,7 @@ _CHECK_JS = r"""(async () => {
   const { vehicle } = await import('./js/ext/game/chars.js');
   const { createVehicle, stepVehicle } = await import('./js/ext/game/drive/vehicle.js');
   const { footSlopeOffset, computeLookAtAngles } = await import('./js/ext/game/pose.js');
-  const { createEmsState, dispatchAmbulance, stepEms, getEmsVehicles, getEmsSirenState } = await import('./js/ext/game/social/ems.js');
+  const { createEmsState, stepEms, getEmsSirenState } = await import('./js/ext/game/social/ems.js');
   const { detectWebGpu, createGpuPostChain } = await import('./js/ext/game/gpu.js');
 
   dispatchEvent(new Event('blur'));
@@ -83,12 +83,9 @@ _CHECK_JS = r"""(async () => {
   const lookOk = Number.isFinite(lookAng.yaw) && Number.isFinite(lookAng.pitch) && Math.abs(lookAng.yaw) <= 0.65;
 
   const liveEmsPresent = !!G.livingData?.world?.ems;
-  const ems = createEmsState();
-  const unit = dispatchAmbulance(ems, { targetId: 'npc_test', x: 10, y: 15, now: 1000 });
-  const x0 = unit ? unit.x : 0, y0 = unit ? unit.y : 0;
-  for (let i = 0; i < 20; i++) stepEms(ems, { dt: 0.05, now: 1050 + i * 50, playerPos: { x: 10, y: 15 } });
-  const emsVehicles = getEmsVehicles({ ems }, 1500);
-  const emsMoved = !!unit && Math.hypot(unit.x - x0, unit.y - y0) > 0.1;
+  const ems = createEmsState(), asked = [], cars = { call: (c) => asked.push(c), home() {}, calls: () => asked.map((c) => ({ id: c.id, at: 'way', a: 1, x: 40 - asked.t, y: 15, h: 0, v: 10 })) }; // (the traffic, core/calls.js: its own node test)
+  for (asked.t = 0; asked.t < 20; asked.t++) stepEms(ems, { service: cars, npcs: [{ id: 'npc_test', x: 10, y: 15, vitals: { state: 'ko' } }], dt: 0.05, now: 1050 + asked.t * 50, playerPos: { x: 10, y: 15 } });
+  const unit = ems.unit, emsMoved = !!unit && unit.x < 25;
   const sirenSt = getEmsSirenState({ ems });
 
   // --- Group 4: WebGPU helper contracts (avoid Blink 'No available adapters.' warning under SwiftShader) ---
@@ -126,7 +123,7 @@ _CHECK_JS = r"""(async () => {
     lookOk,
     emsDispatched: !!unit,
     emsMoved,
-    emsVehicleCount: emsVehicles.length,
+    emsVehicleCount: asked.length,
     emsSirenActive: !!sirenSt?.active,
     gpuProbeOk,
     gpuPostChainFn,

@@ -15,7 +15,7 @@ import { laneOff, lanesOf, laneW, limitOf, NARROW_V, outHeading, pointAt } from 
 import { endLaw, mayEnter, mayTurn, safeGap, soundRows, vnHour, WHO } from "../web/js/core/law.js";
 import { graphFor } from "../web/js/core/simworker.js";
 import { createWorldSim, DT } from "../web/js/core/sim.js";
-import { fitsIn, merges, stopLine, waysOn } from "../web/js/core/traffic.js";
+import { fitsIn, merges, sideOf, stopLine, turnSum, waysOn } from "../web/js/core/traffic.js";
 import { VEH } from "../web/js/ext/street/mix.js";
 
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf(k); return i < 0 ? d : A.splice(i, 2)[1]; }, json = A.includes("--json") && A.splice(A.indexOf("--json"), 1), CASES = A.includes("--cases") && A.splice(A.indexOf("--cases"), 1);
@@ -26,6 +26,13 @@ export const RULES = ["keep_right", "one_way", "no_entry", "expressway", "turn_b
 /** Has the one coming on f to give way to the one on e: by the signs (R.122, W.208, I.401), else the smaller road? */
 const mustYield = (f, fd, e, ed) => { const lf = endLaw(f, fd), le = endLaw(e, ed); return lf.yield !== le.yield ? lf.yield : lf.main !== le.main ? le.main : f.cls > e.cls && !(f.flags & 4); };
 
+/** Is a's rear out of the junction behind it (sl(n): m from node n to its line; where ways only run together, 2)? A mere bend between is none: nobody crosses there, so the way over it counts on. (In Huế it was called in the
+ *  junction 12.7 m past the crossing, whose lines are 9.3 m from it, as its rear stood over the seam of two pieces of one road.) */
+export function rearOut(g, a, sl) {
+  let n = a.dir > 0 ? a.e.a : a.e.b, id = a.e.id, d = a.s - a.len / 2;
+  for (; g.nodes[n].e.length === 2 && !g.nodes[n].light && d < 60; n = g.edges[id].a === n ? g.edges[id].b : g.edges[id].a) d += g.edges[(id = g.nodes[n].e.find((q) => q !== id))].len;
+  return d >= (g.nodes[n].e.length > 2 && merges(g, n) ? 2 : sl(n));
+}
 /** Is there no room for a in the lane l beside it: somebody within 3 m ahead, or within a second behind? */
 const taken = (a, l) => !!l?.some((b) => Math.abs(b.s - a.s) - (b.len + a.len) / 2 < (b.s > a.s ? 3 : Math.max(3, b.v)));
 /** Does the body of a stand on the lanes of a road that crosses its own at node n (over 30° to it: a road that goes on or runs beside it is no crossing)? */
@@ -37,9 +44,17 @@ const onCrossing = (g, a, n) => g.nodes[n].e.some((id) => {
     return false; });
 });
 
+const NOBODY = { x: 1e6, y: 1e6, r: 1 }; // (somebody looks, far from here: a knot comes apart as it does where the player does not see it)
 const HEADS = 12, LONG = 120; // s: who stands longer is listed with what holds the first of its line
+/** Is it b that a brakes for: at a line it waits at, for b coming into its lane, or for b's body in its way? Not one behind somebody else in its own lane, with leave to go, on whom the last refusal is still noted
+ *  (Huế t 163: 1109 behind the slow 1258 in the turn, while 1641, who had once been in its way, was long out of the junction). */
+export function brakesFor(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, f = dx * Math.cos(a.h) + dy * Math.sin(a.h), l = Math.abs(dy * Math.cos(a.h) - dx * Math.sin(a.h));
+  return a.atLine || a.eases === b || a.stuckOn === b || (f > 0 && f - (a.len + b.len) / 2 < 15 && l < (a.w + b.w) / 2 + 0.3);
+}
 export function countScene(g, scene, minutes, t0 = T0, urgent = null, seed = 0) {
   const sim = createWorldSim(g, { scene, urgent, seed }), prio = { n: 0, v: 0, still: 0 }, out = Object.fromEntries(RULES.map((r) => [r, []])), last = new Map(), SL = new Map(), sl = (n) => SL.get(n) ?? SL.set(n, stopLine(g, n)).get(n);
+  const leads = ({ e, dir }, K, group, hour) => { const N = g.nodes[dir > 0 ? e.b : e.a]; return Math.max(Math.abs(N.x), Math.abs(N.y)) > g.half - 20 || waysOn(g, e, dir, K, group, hour).length > 0; };
   const told = (n, id, t) => sim.sim.light(n, id, t); // (an officer's signal before the light's: art. 11(2))
   // (an edge between two nodes of one signalled junction has no stop line of its own: inner)
   const only = Object.fromEntries(RULES.map((r) => [r, 0])); // (counted by the strict way alone)
@@ -49,13 +64,13 @@ export function countScene(g, scene, minutes, t0 = T0, urgent = null, seed = 0) 
   const planned = {}; // (those who do it on purpose, core/offence.js: vehicle → once per kind; only for what that kind is free from, all else of theirs counts)
   const hit = (r, a, t, more) => { if (r === "speed" && (a.bad === "speed" || a.bad === "race")) return; const L = last.get(a.id); if (L?.told?.[r] === `${a.e.id}`) return; (L.told ||= {})[r] = `${a.e.id}`; out[r].push({ t: +(t - t0).toFixed(1), x: Math.round(a.x), y: Math.round(a.y), id: a.id, kind: VEH[a.kind].id, ...more }); };
   for (let t = t0; t < t0 + minutes * 60; t += DT) {
-    NOW = t; { const c = performance.now(); sim.advance(t); ms[t - t0 < minutes * 30 ? 0 : 1] += performance.now() - c; } if (steps === minutes * 60) heap[0] = held(); const L = sim.sim.agents, hour = vnHour(t); steps++;
+    NOW = t; { const c = performance.now(); sim.advance(t, Infinity, [], NOBODY); ms[t - t0 < minutes * 30 ? 0 : 1] += performance.now() - c; } if (steps === minutes * 60) heap[0] = held(); const L = sim.sim.agents, hour = vnHour(t); steps++;
     const lanes = new Map(); for (const a of L) { const k = `${a.e.id}|${a.dir}|${a.lane}`; (lanes.get(k) || lanes.set(k, []).get(k)).push(a); }
     for (const l of lanes.values()) l.sort((p, q) => p.s - q.s).forEach((a, i) => { a.lead0 = l[i + 1]; });
     for (const a of L) {
       const p = last.get(a.id), K = VEH[a.kind].id, e = a.e, n = a.dir > 0 ? e.b : e.a, rem = e.len - a.s, d = Math.max(sl(n), (a.dir > 0 ? e.lineF : e.lineB) || 0), front = rem - a.len / 2, m0 = a.dir > 0 ? e.a : e.b, inner = g.nodes[n].light && g.nodes[m0].zone === g.nodes[n].zone, sig = inner ? null : told(n, e.id, t), deg = g.nodes[n].e.length;
       const q = { e, dir: a.dir, front, sig, v: a.v, lane: a.lane, h: a.h, still: a.v < 0.1 ? (p?.still || 0) + DT : 0, halt: p && (p.e === e || p.e.len < 20 || e.len < 20) ? Math.min(p.halt, a.v) : a.v, // (over the few metres inside one junction the stop at its line counts)
-        green: p?.e === e ? (p.front >= d - 0.05 && front < d - 0.05 ? sig === "green" : p.green) : false, told: p?.told, told2: p?.told2, from: p?.from, box: p?.box, bad: p?.bad, fil: a.fil, ring: e.len >= 40 ? false : p?.ring || (e.flags & 4) > 0, sinceLimit: 0 };
+        green: p?.e === e ? (p.front >= d - 0.05 && front < d - 0.05 ? sig === "green" : p.green) : p && front < d - 0.05 ? sig === "green" /* (a bus on a short link has its nose over the line before its middle is on it) */ : false, told: p?.told, told2: p?.told2, from: p?.from, box: p?.box, bad: p?.bad, fil: a.fil, ring: e.len >= 40 ? false : p?.ring || (e.flags & 4) > 0, sinceLimit: 0 };
       q.at = p?.at && Math.hypot(a.x - p.at[0], a.y - p.at[1]) < 5 ? p.at : [a.x, a.y, t]; if (t - q.at[2] > (longest?.s || 0)) longest = { s: t - q.at[2], id: a.id, kind: K, x: Math.round(a.x), y: Math.round(a.y), t: t - t0 }; /* (within 5 m of one place: creeping up is no going) */
       if (a.v < 0.3 && p?.at === q.at && t - q.at[2] > 5) { // (who stands first in its line, and what holds that one)
         let b = a; for (let k = 0; k < 60; k++) { const o = b.lead0 && b.lead0.v < 0.3 && b.lead0.e === b.e && b.lead0.s - b.s - (b.lead0.len + b.len) / 2 < 4 ? b.lead0 : b.next?.e && lanes.get(`${b.next.e.id}|${b.next.dir}|${Math.min(b.lane, lanesOf(b.next.e, b.next.dir) - 1)}`)?.[0]; if (!o || o === a || o === b || o.v >= 0.3 || (o.e !== b.e && b.e.len - b.s + o.s - (o.len + b.len) / 2 > 4)) break; b = o; }
@@ -91,8 +106,9 @@ export function countScene(g, scene, minutes, t0 = T0, urgent = null, seed = 0) 
           const inH = outHeading(p.e, m) + Math.PI, turn = Math.atan2(Math.sin(outHeading(e, m) - inH), Math.cos(outHeading(e, m) - inH)), nl = lanesOf(p.e, p.dir);
           if (forbidden(g.restr, p.e.id, m, e.id, a.group) || !mayTurn(p.e, p.dir, turn, K, hour)) hit("turn_ban", a, t);
           if (q.from && (q.from.d += p.e.len) > 60) q.from = null; // (that junction is behind it)
-          if (p.e.len >= 40 || (p.e.len >= 20 && p.halt < 0.3) /* (or one shorter where it stood at a line of its own: a road by itself) */) q.from = { short: nl > 1 && p.e.len < 40 /* (two lanes and more on a bit so short: nobody chose his lane there, strict count only) */, nl, lane: p.lane, inH, id: p.e.id, dir: p.dir, d: 0 }; // (a turn: from the way it came on to the way it leaves on, over a junction's short links)
-          if (e.len >= 40 && q.from) { const w = outHeading(e, m) - q.from.inH, T = Math.atan2(Math.sin(w), Math.cos(w)), F = q.from; if (F.nl > 1 && !p.ring && g.nodes[m].e.length > 2 && (Math.abs(T) > 0.7 || Math.abs(T) < 0.3) && !fitsIn(g.edges[F.id], F.dir, F.lane, T)) (waysOn(g, g.edges[F.id], F.dir, K, a.group, hour).some((w) => fitsIn(g.edges[F.id], F.dir, F.lane, w.turn)) && !F.short ? hit : strict)("turn_lane", a, t, { // (no way on suits that lane: all the lanes go the one way there is, side by side)
+          if (p.e.len >= 40 || (p.e.len >= 20 && p.halt < 0.3) /* (or one shorter where it stood at a line of its own: a road by itself) */) q.from = { short: nl > 1 && p.e.len < 40 /* (two lanes and more on a bit so short: nobody chose his lane there, strict count only) */, nl, lane: p.lane, inH, id: p.e.id, dir: p.dir, d: 0, f: 0 }; // (a turn: from the way it came on to the way it leaves on, over a junction's short links)
+          if (q.from && !sideOf(q.from.f)) q.from.f = turn; // (the first of its bends that is a turn)
+          if (e.len >= 40 && q.from) { const w = outHeading(e, m) - q.from.inH, F = q.from, T = turnSum(Math.atan2(Math.sin(w), Math.cos(w)), F.f); if (F.nl > 1 && !p.ring && g.nodes[m].e.length > 2 && (Math.abs(T) > 0.7 || Math.abs(T) < 0.3) && !fitsIn(g.edges[F.id], F.dir, F.lane, T)) (waysOn(g, g.edges[F.id], F.dir, K, a.group, hour).some((w) => fitsIn(g.edges[F.id], F.dir, F.lane, w.turn) && leads(w.path.at(-1), K, a.group, hour)) && !F.short ? hit : strict)("turn_lane", a, t, { // (no way on suits that lane: all the lanes go the one way there is, side by side; nor does a road that ends blind: nobody driving through has any use for it)
             lane: F.lane, of: F.nl, turn: +T.toFixed(1), from: F.id }); }
           if (endLaw(p.e, p.dir).stop && !told(m, p.e.id, t) && p.halt > 0.3) hit("stop_sign", a, t);
         }
@@ -107,12 +123,12 @@ export function countScene(g, scene, minutes, t0 = T0, urgent = null, seed = 0) 
         if (X?.e) { let full = true; for (let ln = 0; ln < lanesOf(X.e, X.dir) && full; ln++) { const b = lanes.get(`${X.e.id}|${X.dir}|${ln}`)?.[0]; if (!b || b.state === "out" || b.v > 0.5 || b.s - b.len / 2 > sl(X.dir > 0 ? X.e.a : X.e.b) + a.len) full = false; } if (full) q.box = { n, on: X.e.id, at: +(t - t0).toFixed(1) }; } // (whether it is a breach the outcome tells)
       }
       if (q.box) { // in the junction still: from the line it crossed until its rear is past the last one
-        const at = [n, m0].includes(q.box.n) || (g.nodes[q.box.n].zone >= 0 && [g.nodes[n].zone, g.nodes[m0].zone].includes(g.nodes[q.box.n].zone)), inside = at && (((deg > 2 || g.nodes[n].light) && rem - a.len / 2 < d - 0.1) /* (at the line it is not over it; a mere bend ahead has no line: nobody crosses there) */ || a.s - a.len / 2 < ((g.nodes[m0].e.length > 2 || g.nodes[m0].light) && !merges(g, m0) ? sl(m0) : 2) /* (a mere bend behind the junction, nobody crosses there: its rear past the bend, core/traffic.js boxOf) */);
+        const at = [n, m0].includes(q.box.n) || (g.nodes[q.box.n].zone >= 0 && [g.nodes[n].zone, g.nodes[m0].zone].includes(g.nodes[q.box.n].zone)), inside = at && (((deg > 2 || g.nodes[n].light) && rem - a.len / 2 < d - 0.1) /* (at the line it is not over it; a mere bend ahead has no line: nobody crosses there) */ || !rearOut(g, a, sl));
         if (!inside) q.box = null; else if (a.v >= 0.1) q.box.stood = 0; else { if (!q.box.stood) strict("block_box", a); if ((q.box.stood = (q.box.stood || 0) + DT) >= 2) { hit("block_box", a, t, { on: q.box.on, entered: q.box.at }); q.box = null; } }
       }
       if (deg > 2 && q.still > 5 && (rem < sl(n) - a.len / 2 || (a.s < Math.min(sl(m0), e.len / 2) + a.len / 2 && g.nodes[m0].e.length > 2))) { const nd = [deg > 2 && n, g.nodes[m0].e.length > 2 && m0].filter((k) => k !== false); if (nd.some((k) => onCrossing(g, a, k))) { strict("block_box", a); } }
       // made to brake hard (over 3 m/s²) before a junction by one in it that had to give way
-      if (p && p.e === e && deg > 2 && (p.v - a.v) / DT > 3 && front > d && front < d + 25 && sig !== "red" && sig !== "yellow" && a.why === "conf") for (const b of L) if (b.id === a.by && !b.urgent && b.e !== e && b.v > 0.5 && Math.hypot(b.x - g.nodes[n].x, b.y - g.nodes[n].y) < d && a.lead0 !== b) {
+      if (p && p.e === e && deg > 2 && (p.v - a.v) / DT > 3 && front > d && front < d + 25 && sig !== "red" && sig !== "yellow" && a.why === "conf") for (const b of L) if (b.id === a.by && !b.urgent && b.e !== e && b.v > 0.5 && Math.hypot(b.x - g.nodes[n].x, b.y - g.nodes[n].y) < d && brakesFor(a, b)) {
         const from = b.rs.find((r) => r.n === n); if (!from) continue;
         const f = g.edges[from.ik >> 5]; if (f === e) continue;
         if (sig) { const w = a.next?.e ? outHeading(a.next.e, n) - outHeading(e, n) - Math.PI : 0; if (Math.sin(w) < 0.48 && Math.cos(outHeading(f, n) - outHeading(e, n)) < -0.7 && [b.cv, b.cvN].find((c) => c?.inE === f)?.turn > 0.6) { if (p.v > 5) hit("left_yield", a, t); else strict("left_yield", a); } } else if (mustYield(f, from.ik >> 4 & 1 ? 1 : -1, e, a.dir)) if (p.v <= 5 || g.nodes[n].light) strict(p.v <= 7 / 3.6 && front - d < 1.1 ? "own_line" : "give_way", a); // (inside a junction with lights they say who goes, not the bigger road: Article 11)
@@ -123,7 +139,7 @@ export function countScene(g, scene, minutes, t0 = T0, urgent = null, seed = 0) 
   }
   heap[1] = held();
   for (const a of sim.sim.agents) { const q = last.get(a.id); if (q?.at && NOW - q.at[2] > LONG) longs.push({ id: a.id, kind: VEH[a.kind].id, s: NOW - q.at[2], t: q.at[2] - t0, x: Math.round(a.x), y: Math.round(a.y), first: q.first || 0, head: q.head, held: q.reasons || {}, end: true }); }
-  return { longs, planned, fined: sim.sim.fined, ms: ms.map((m) => m / (steps / 2)), heap, prio, out, only, steps, vehicles: last.size, kmh: (moved / seen) * 3.6, stuck: stuck / seen, longest };
+  return { knots: sim.sim.knots, longs, planned, fined: sim.sim.fined, ms: ms.map((m) => m / (steps / 2)), heap, prio, out, only, steps, vehicles: last.size, kmh: (moved / seen) * 3.6, stuck: stuck / seen, longest };
 }
 
 if (process.argv[1]?.endsWith("law_count.mjs")) {
@@ -132,7 +148,7 @@ if (process.argv[1]?.endsWith("law_count.mjs")) {
     const doc = JSON.parse(readFileSync(new URL(`../web/data/core/roads/${scene}.json`, import.meta.url), "utf8")), g = graphFor({ core: decodeRoads(doc, DRIVEN) }), f = SIGNS && `${SIGNS}/${scene}.json`;
     const S = f && existsSync(f) ? soundRows(g, JSON.parse(readFileSync(f, "utf8"))) : null, r = countScene(g, scene, MIN, T0, URGENT === null ? null : +URGENT, SEED), n = Object.fromEntries(Object.entries(r.out).map(([k, v]) => [k, v.length]));
     all.push({ scene, signs: S?.bound || 0, vehicles: r.vehicles, ...n, strict: r.only, first: r.out, ms: r.ms, heap: r.heap });
-    if (!json) { console.log(`${scene}: ${r.ms.map((m) => m.toFixed(1)).join(" then ")} ms a step, ${r.heap.map((m) => m.toFixed(0)).join(" then ")} MB${globalThis.gc ? "" : " (without --expose-gc: with what is not yet cleared)"}`); console.log(`${scene}: ${MIN} min, ${r.vehicles} vehicles, ${S?.bound || 0} signs, ${r.kmh.toFixed(1)} km/h on average, ${(r.stuck * 100).toFixed(2)} % standing over 45 s, the longest ${r.longest?.s.toFixed(0)} s (${r.longest?.kind} ${r.longest?.id} at ${r.longest?.x},${r.longest?.y}, t ${r.longest?.t.toFixed(0)})${r.prio.n ? `; on urgent tasks ${((r.prio.v / r.prio.n) * 3.6).toFixed(1)} km/h, ${((100 * r.prio.still) / r.prio.n).toFixed(0)} % standing` : ""}`); console.log(`  on purpose (core/offence.js), no fault of the rules: ${Object.entries(r.planned).map(([k, v]) => `${k} ${v}`).join(", ") || 0}; stopped and fined ${r.fined}`); for (const [k, v] of Object.entries(r.out)) if (v.length || r.only[k]) console.log(`  ${k}: law ${k === "let_in" ? 0 : v.length}, strict ${v.length + r.only[k]}  ${v.slice(0, 3).map((x) => JSON.stringify(x)).join(" ")}`); }
+    if (!json) { console.log(`${scene}: ${r.ms.map((m) => m.toFixed(1)).join(" then ")} ms a step, ${r.heap.map((m) => m.toFixed(0)).join(" then ")} MB${globalThis.gc ? "" : " (without --expose-gc: with what is not yet cleared)"}`); console.log(`${scene}: ${MIN} min, ${r.vehicles} vehicles, ${S?.bound || 0} signs, ${r.kmh.toFixed(1)} km/h on average, ${(r.stuck * 100).toFixed(2)} % standing over 45 s, ${r.knots} taken out of a knot, the longest ${r.longest?.s.toFixed(0)} s (${r.longest?.kind} ${r.longest?.id} at ${r.longest?.x},${r.longest?.y}, t ${r.longest?.t.toFixed(0)})${r.prio.n ? `; on urgent tasks ${((r.prio.v / r.prio.n) * 3.6).toFixed(1)} km/h, ${((100 * r.prio.still) / r.prio.n).toFixed(0)} % standing` : ""}`); console.log(`  on purpose (core/offence.js), no fault of the rules: ${Object.entries(r.planned).map(([k, v]) => `${k} ${v}`).join(", ") || 0}; stopped and fined ${r.fined}`); for (const [k, v] of Object.entries(r.out)) if (v.length || r.only[k]) console.log(`  ${k}: law ${k === "let_in" ? 0 : v.length}, strict ${v.length + r.only[k]}  ${v.slice(0, 3).map((x) => JSON.stringify(x)).join(" ")}`); }
     if (!json && r.longs.length) { const near = (o) => Math.abs(o.x) < 1500 && Math.abs(o.y) < 1500, say = (o) => { const T = Object.values(o.held).reduce((a, h) => a + h.n, 0) || 1; return Object.entries(o.held).sort((a, b) => b[1].n - a[1].n).slice(0, 3).map(([k, h]) => `${k} ${Math.round((100 * h.n) / T)} %`).join(", "); }, heads = r.longs.filter((o) => o.first > LONG).sort((a, b) => b.first - a.first);
       console.log(`  over ${LONG} s in one place: ${r.longs.length}, ${heads.length} of them first in their line all that time (${heads.filter(near).length} in the square), the others in a queue`); for (const o of heads.slice(0, HEADS)) console.log(`    ${o.kind} ${o.id} at ${o.x},${o.y} from ${o.t.toFixed(0)} s, ${o.first.toFixed(0)} s first of ${o.s.toFixed(0)}: ${say(o)}; ${r.longs.filter((u) => u.head === o.id && u !== o).length} long behind it${near(o) ? "" : " (outside the square)"}`); }
     total += Object.entries(n).reduce((a, [k, v]) => a + (k === "let_in" ? 0 : v), 0); loose += Object.values(r.only).reduce((a, b) => a + b, 0) + n.let_in;

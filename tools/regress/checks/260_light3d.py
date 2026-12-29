@@ -64,7 +64,9 @@ _MID = lambda hour: ("(async () => { " + _COMMON +
 # (the walls' own yellow gives 26 there: the check asks what the sun adds, 73 − 26; a sun turned white fails it with 0; a flame tree in
 # flower is orange under any sun and hides its colour: only surfaces with red − blue under 50 in white light count)
 _GOLD = ("(async () => { " + _COMMON + " const sun = w.look.sun, I = sun.intensity, C = sun.color.clone(), all = [], white = []; let share = 0;"
-         " for (const yaw of [0, 1.571, 3.142, 4.712]) { G.yaw = yaw; step(20); await T(200); step(2);"
+         " G.px = -105; G.py = 60; step(40); await T(400); /* (not where the shade was read: since 2026.12.7 the trees there leave 0.24 % of the picture as sunlit wall, live 0.23 %; here the sun reaches 5 %) */"
+         " for (const yaw of [0, 1.571, 3.142, 4.712]) { G.yaw = yaw; step(20); await T(200);"
+         "  w.scene.traverse((o) => { if (o.geometry?.attributes?.wind) o.layers.mask = 0; }); step(2); /* (without the near trees: they come in minutes after the opening or not yet, and a lit crown takes on less red than a wall: 20 with them, 31 without, on the same light) */"
          "  sun.intensity = 0; const off = grab(); sun.intensity = I; const on = grab(); sun.color.set('#ffffff'); const wh = grab(); sun.color.copy(C);"
          "  for (let i = 0; i < W * H * 4; i += 20) if (luma(on, i) - luma(off, i) > 12 && Math.abs(wh[i] - wh[i + 2]) < 50) { share += 20 / (W * H * 16); all.push(on[i] - on[i + 2]); white.push(wh[i] - wh[i + 2]); } }"
          " const mid = (a) => a.sort((x, y) => x - y)[a.length >> 1] ?? null; return { gold: mid(all), white: mid(white), share: Math.round(share * 1e4) / 1e4 }; })()")

@@ -4,7 +4,7 @@ import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { inRing, KERB_M, PAVE } from "../../core/space.js";
 import { MAKE } from "./detail/spawn.js";
 import { cutAtRamps, dropped } from "../../core/kerbs.js";
-import { kerbLift, readPlan, ringsOf, T, thin } from "../../core/streetplan.js";
+import { kerbLift, LAP, readPlan, ringsOf, T, thin } from "../../core/streetplan.js";
 
 export const KINDS = ["walk", "verge", "kerb", "road"], BLOCK = 64; // (m: triangles are saved within a block of squares)
 const area = (r) => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a; };
@@ -30,7 +30,7 @@ const fan = (A, P, r) => { const o = P.map(([x, y, l]) => A.put(x, y, l, r)); fo
 
 /** Triangles tri over the points p [x, y…] of heights h with the points left out that lie within NEAR of what the others span, and none of the outline moved by more than
  *  reach(v). tag: the class whose colour a point wears: only among its like. side(x, y): bits of the area's borders it is on: a point there goes only between two others of that border. */
-const NEAR = 0.015, NEXT = [[0, 0], [1e-6, 0], [0, 1e-6], [1e-6, 1e-6]]; // m (NEXT: a point on a square's side is the last one's too)
+const FREE = 1e9, NEAR = 0.015, NEXT = [[0, 0], [1e-6, 0], [0, 1e-6], [1e-6, 1e-6]]; // m (NEXT: a point on a square's side is the last one's too)
 function fewer(p, tri, h, tag, reach, side, ground) {
   const n = h.length, star = Array.from({ length: n }, () => new Set()), live = new Set(), X = (i) => p[i * 2], Y = (i) => p[i * 2 + 1]; for (const t of tri) { live.add(t); for (const v of t) star[v].add(t); }
   const turn = (a, b, c) => (X(b) - X(a)) * (Y(c) - Y(a)) - (Y(b) - Y(a)) * (X(c) - X(a)), under = Array.from({ length: n }, () => []); // (under: the points left out that a triangle of this one covers; asked again when it goes)
@@ -80,11 +80,11 @@ export function planShapes(squares, cls) {
     const line = new Map(), on1 = (e) => { const a = Math.floor(e / n), d = e % n; for (const m of [0, 1]) if (p[a * 2 + m] === p[d * 2 + m] && p[a * 2 + m] % 1 === 0) return [`${m} ${p[a * 2 + m]}`, p[a * 2 + 1 - m], p[d * 2 + 1 - m]]; return null; };
     for (const e of once) { const q = on1(e); if (q) (line.get(q[0]) || line.set(q[0], []).get(q[0])).push(q); }
     const inner = (e) => { const q = on1(e); return !!q && line.get(q[0]).some((r) => (r[2] - r[1]) * (q[2] - q[1]) < 0 && Math.min(Math.max(r[1], r[2]), Math.max(q[1], q[2])) - Math.max(Math.min(r[1], r[2]), Math.min(q[1], q[2])) > 0.01); };
-    for (const e of once) { // (the outer edge of a pavement, or of a carriageway that has none beside it: upright, down to the ground)
+    for (const e of once) { // (the outer edge of a pavement, or of a carriageway, a lane or a track that has none beside it: upright, down to the ground)
       if (inner(e)) continue;
       const a = Math.floor(e / n), d = e % n, ax = p[a * 2], ay = p[a * 2 + 1], dx = p[d * 2], dy = p[d * 2 + 1], x = (ax + dx) / 2, y = (ay + dy) / 2; if ((ax === dx && ax % T === 0) || (ay === dy && ay % T === 0)) continue;
       const t = at.get(Math.floor(x / T) * 100003 + Math.floor(y / T)); if (!t) continue;
-      const q = readPlan(t, x, y, o), vg = kind === "verge"; if (kind === "road" ? Math.abs(q[0]) > 0.35 || q[1] < -0.2 || q[5] < -0.1 : Math.abs(q[vg ? 5 : 1]) > 0.35 || q[0] < 0.2 || (vg && q[1] < 0.1)) continue; b.s.push(ax, ay, dx, dy);
+      const q = readPlan(t, x, y, o), vg = kind === "verge"; if (!vg && Math.abs(q[kind === "walk" ? 2 : 3]) < 0.35 && Math.min(q[0], q[1], q[5], kind === "walk" ? FREE : q[2]) > 0.2) { B.road.s.push(ax, ay, dx, dy); continue; } /* (a walkers' lane's, a track's: as low as a carriageway. Without it the ground beside them near a junction lay a step of 0.2 m lower) */ if (kind === "road" ? Math.abs(q[0]) > 0.35 || q[1] < -0.2 || q[5] < -0.1 : Math.abs(q[vg ? 5 : 1]) > 0.35 || q[0] < 0.2 || (vg && q[1] < 0.1)) continue; b.s.push(ax, ay, dx, dy);
     }
   };
   const blocks = new Map(); for (const q of squares) { const k = Math.floor((q.t.i * T) / BLOCK) * 100003 + Math.floor((q.t.j * T) / BLOCK); (blocks.get(k) || blocks.set(k, []).get(k)).push(q); }
@@ -147,15 +147,15 @@ export function planShapes(squares, cls) {
         }
       }
     };
-    if (least[0] < 0) lay("road", (k) => C[k] - 0.06, (c) => PAVE.road(c), true); // (a little under the kerb: a metre's step cuts corners)
-    if (least[2] < 0) lay("walk", (k) => Math.max(L[k], 0.1 - C[k]), PAVE.road(5));
-    if (least[3] < 0) lay("road", (k) => Math.max(K[k], 0.1 - C[k], 0.1 - L[k]), () => PAVE.road(7));
+    if (least[0] < 0) lay("road", (k) => C[k] - LAP, (c) => PAVE.road(c), true); // (a little under the kerb: a metre's step cuts corners)
+    if (least[2] < 0) lay("walk", (k) => Math.max(L[k], 0.1 - C[k]), PAVE.road(5)), (acc.walk.edge = true);
+    if (least[3] < 0) lay("road", (k) => Math.max(K[k], 0.1 - C[k], 0.1 - L[k]), () => PAVE.road(7), true);
     if (least[1] < 0) { band(); lay("walk", (k) => Math.max(W[k], KERB_M - 0.03 - C[k]), PAVE.walk, true); }
     if (least[4] < 0) lay("verge", (k) => Math.max(E[k], -1 - C[k], 0.05 - W[k], 0.05 - L[k]), PAVE.verge, true); // (from a metre under the carriageway: 0.7 m wide it fell between the points a metre apart, and a bend's edge was a row of teeth over the bank)
   }
   for (const k of KINDS) done(k, acc[k], at, zs, X0, Y0);
   }
-  const out = {}; for (const k of KINDS) { const b = B[k]; out[k] = b.l.length ? { p: Float32Array.from(b.p), l: Float32Array.from(b.l), r: Int32Array.from(b.r), i: Uint32Array.from(b.i), s: Float32Array.from(b.s) } : null; } return out;
+  const out = {}; for (const k of KINDS) { const b = B[k]; out[k] = b.l.length || b.s.length ? { p: Float32Array.from(b.p), l: Float32Array.from(b.l), r: Int32Array.from(b.r), i: Uint32Array.from(b.i), s: Float32Array.from(b.s) } : null; } return out;
 }
 
 let crew = [], no = 0; const asked = new Map(), LATE_MS = 20000;

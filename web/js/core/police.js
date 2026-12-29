@@ -22,6 +22,8 @@ export function createPolice(g, { agents, line, paths }) {
     J.ns.push(n);
   }
   const own = new Map(); for (const J of junctions.values()) for (const n of J.ns) own.set(n, J);
+  /** Is another junction so near J that no car can wait between, with lights or a man of its own? Two who say when do not direct one crossing (in Huế, 10 m past a light just passed on green, an officer's arm said red). */
+  const shared = (J) => (J.near ??= [...new Set(J.ns.flatMap((n) => g.nodes[n].e.map((id) => [g.edges[id], g.edges[id].a === n ? g.edges[id].b : g.edges[id].a, n]).filter(([e, m, n]) => own.has(m) && own.get(m) !== J && e.len < line(n) + line(m) + 5).map(([, m]) => own.get(m))))]).some((K) => posts.has(K.id) || K.ns.some((n) => g.nodes[n].light));
   const heading = (e, n) => { const p = e.pts, k = p.length, [x0, y0, x1, y1] = e.b === n ? [p[k - 4], p[k - 3], p[k - 2], p[k - 1]] : [p[2], p[3], p[0], p[1]]; return Math.atan2(y1 - y0, x1 - x0); };
   /** Which of the two streets of J the road e into n belongs to (0 | 1): the lights' own, else by its direction. */
   function axis(J, n, eid) {
@@ -64,7 +66,7 @@ export function createPolice(g, { agents, line, paths }) {
         continue;
       }
       if (!on || !(q?.long >= QUEUE) || posts.size >= POSTS || !(q.n[0] && q.n[1])) continue; // (one street alone jammed: the way out is full, nobody to direct)
-      const s = spot(J); if (!s || !hidden(s[0], s[1], view)) continue;
+      if (shared(J)) continue; const s = spot(J); if (!s || !hidden(s[0], s[1], view)) continue;
       const hs = [0, 0]; for (const n of J.ns) for (const eid of g.nodes[n].e) { const e = g.edges[eid]; if (e.b === n || !e.oneway) hs[axis(J, n, eid)] = heading(e, n); } J.h0 = hs;
       const ax = q.n[1] > q.n[0] ? 1 : 0; posts.set(id, { id, x: s[0], y: s[1], h: hs[ax], ax, sig: "clear", from: t, since: t });
       posts.get(id).ax = 1 - ax; // (first everybody stands, then the longer queue goes)

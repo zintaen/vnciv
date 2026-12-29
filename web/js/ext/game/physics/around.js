@@ -30,7 +30,7 @@ const twoWheels = (P, K, lean) => { const s = bikeParts(P, { foot: K.stand_foot,
  *  kind, {parts, com, key, kg}, p, q, id): street.js. */
 export function kerb(S, KIND, put, model) {
   const L = S.live, held = new Set(), api = {
-    rows: () => (L.car ? [] : L.parked.filter((p) => BODY[p.kind] && !KINDS[p.kind]?.watercraft && !p.loose && !S.phys?.loose.has(p) && L.drawn(p)).map((p) => [p, p.x, p.y])),
+    rows: () => (L.car ? [] : L.parked.filter((p) => BODY[p.kind] && !KINDS[p.kind]?.watercraft && !p.loose && !p.hand && !S.phys?.loose.has(p) && L.drawn(p)).map((p) => [p, p.x, p.y])),
     stand(p) {
       const o = L.drawn(p), B = BODY[p.kind], two = TWO_WHEELS.has(p.kind), K = KIND[two ? "motorbike" : "vehicle"], kg = VEHICLE_SPECS[p.kind]?.mass || TRAFFIC_KG[p.kind] || 1200; let S1;
       if (two) { const lean = -o.rotation.z, alone = !L.parked.some((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 1.6); /* (in a row the mirrors are left out: they reach over the neighbour) */
@@ -41,7 +41,7 @@ export function kerb(S, KIND, put, model) {
     body: () => new Object3D(), // (live.js draws the vehicle where this is)
     take() {}, moved(p, mesh) { p.pose = mesh; }, give(p) { p.pose = null; },
     let(p) { if (!held.delete(p)) return; p.body = false; p.pose = null; L.holdParked(); },
-    gone: (p, moved) => p.loose || !L.parked.includes(p) || !moved && (!!L.car || !L.drawn(p)),
+    gone: (p, moved) => p.loose || !!p.hand || !L.parked.includes(p) || !moved && (!!L.car || !L.drawn(p)),
   };
   return api;
 }
@@ -116,7 +116,7 @@ export function fixtures(S, KIND, put, model, R) {
       const o = q.o, s = spec(o); if (!s.K) return; if (put(q, api, { ...s.K, reach: s.reach, tall: o.cls === "thing" ? 0 : s.h }, { key: s.key, parts: s.parts, com: s.com, kg: s.kg }, s.p.toArray(), Q.copy(s.q).toArray(), at(o.cls, o.x, o.y))) { q.body = true; o.hold(true); }
     },
     body(q) { const g = new Object3D(); g.add(q.o.lift()); return g; }, take() {}, moved() {},
-    give(q) { q.o.back(); q.calm = 99; }, let(q) { if (!q.body) return; q.body = false; q.bent = 0; q.o.hold(false); q.o.rise(); },
+    give(q) { q.o.back(); q.calm = 99; }, let(q) { if (!q.body) return; q.body = false; q.bent = 0; if (!q.o.alive()) q.o.back(); /* (its street tile left while it lay there: the mesh of its own goes too) */ q.o.hold(false); q.o.rise(); },
     gone: (q, moved) => !q.o.alive() || !moved && q.o.cls !== "thing" && (q.calm = (q.calm || 0) + 1) > 12, // (up again, or never down: rooted as before)
     /** A blow of a = {kind, m} at v m/s at (x, y) on the rooted thing there, by what it holds (drive/blow.js): → {q, own, keeps, bend, down} or null.
      *  bend: it leans so far now (rad), a bent one bends on; down: a body of its own. */

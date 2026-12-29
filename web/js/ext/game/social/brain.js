@@ -1,7 +1,7 @@
 // NPC Utility AI brain and NPC-NPC traffic/peer interactions.
 // Pure JS (no DOM / three.js).
 import { STIMULI } from "./stimulus.js";
-import { desiredSchedule } from "./traits.js";
+import { desiredSchedule, isChild } from "./traits.js";
 import { pickChatter } from "./chatter.js";
 
 const COMMIT_MIN_MS = 1600;
@@ -63,14 +63,16 @@ export function evaluateNpcDecision(npc, ctx = {}) {
     }
 
     if (s.type === STIMULI.PUNCH || s.type === STIMULI.VEHICLE_IMPACT) {
-      if (isVictim) {
+      if (isChild(npc)) { // (they run and cry for help: never a blow, never a look from close by)
+        if (isVictim || s.dist < 16) push("flee", 1.9, s.actorId, awayPos(npc, s.x, s.y), "flee_scared", true);
+      } else if (npc.profile?.isSecurity && hpRatio >= 0.35) { // (a guard parts them, and strikes nobody)
+        push("part", 1.85, s.actorId, { x: s.x, y: s.y }, "part_people", true);
+      } else if (isVictim) {
         if (traits.bravery + traits.temper >= 1.05 && hpRatio >= 0.35) {
-          push("fight_back", 1.7 + traits.temper * 0.6, s.actorId, { x: s.x, y: s.y }, "hit_angry", true);
+          push("fight_back", 1.7 + traits.temper * 0.6, s.actorId, { x: s.x, y: s.y }, s.type === STIMULI.PUNCH ? "hit_angry" : "bumped_mild", true); // (a crash is no challenge to a fight)
         } else {
           push("flee", 1.65 + (1 - traits.bravery) * 0.6, s.actorId, awayPos(npc, s.x, s.y), "flee_scared", true);
         }
-      } else if (npc.profile?.isSecurity) {
-        push("fight_back", 1.85, s.actorId, { x: s.x, y: s.y }, "hit_angry", true);
       } else {
         // Bystander reaction: flee if timid, call police if lawful, gawk & film if curious (classic VN street scene!)
         if (traits.bravery < 0.4 && s.dist < 10) {
@@ -102,8 +104,11 @@ export function evaluateNpcDecision(npc, ctx = {}) {
 
   // Peaceful NPC-NPC interactions when calm
   const hadUrgent = scores.some((x) => x.urgent);
+  const talks = npc.intent?.action === "chat_peer"; // (a talk lasts 8 to 20 s, then they go their way for a minute; whoever is at a crossing looks at the road: groups at the kerb only grew, and nobody crossed)
+  if (talks) npc.talkSince ??= now; else npc.talkSince = null;
+  if (talks && now - npc.talkSince > 8000 + ((npc.seed || 0) % 13) * 1000) npc.quietUntil = now + 60000;
   if (!hadUrgent) {
-    for (const o of nearNpcs) {
+    if (!npc.crossing && !(now < npc.quietUntil)) for (const o of nearNpcs) {
       if (!o || o.id === npc.id) continue;
       const d = Math.hypot(o.x - npc.x, o.y - npc.y);
       if (d <= 3.2 && traits.friendliness >= 0.58) {
@@ -133,7 +138,7 @@ export function evaluateNpcDecision(npc, ctx = {}) {
   npc.intent = { ...best, activity: sched.activity, umbrella: sched.umbrella, raincoat: sched.raincoat, speedScale: sched.speedScale };
   npc.commitUntil = now + (best.urgent ? 800 : COMMIT_MIN_MS);
   if (changed && best.chatterKind) {
-    npc.pendingChatter = pickChatter(best.chatterKind, npc.profile, Math.floor(now) + (npc.seed || 0));
+    npc.pendingChatter = (ctx.say || pickChatter)(best.chatterKind, npc.profile, Math.floor(now) + (npc.seed || 0), ctx.say ? npc : false);
   }
   return npc.intent;
 }

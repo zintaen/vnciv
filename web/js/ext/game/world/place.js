@@ -1,41 +1,56 @@
 // Where the diorama's still things stand (no three.js; the validator runs it in node: tools/validate_world.mjs):
 // street trees, power poles and lamps along the streets, trees in the parks, and the things in front of the shops.
 // Rules: on the sidewalk side of a street, never on any carriageway (core/space.js clear: the drawn width of every
-// road, not only the street a thing is planted along), never in a building or in water (lamps may stand on bridges).
+// road, not only the street a thing is planted along), never in a building or in water (lamps may stand on bridges, trees and poles not: onDeck).
 import { pathOf, along, planCrowd, walkerAt, toLocal as toLocalL } from "../logic.js";
 import { rng, angDiff, turnTo } from "../../../core/util.js";
 import { scatter, inside } from "../geom.js";
 import { parkCrowdCount } from "../density.js";
 import { ringMetrics } from "../heights.js";
-import { joined, widthOf } from "../../../core/space.js";
+import { crossHalf, joined, SIDEWALK, widthOf } from "../../../core/space.js";
 
 /** Kerb-side spots every `every` m along the rows of classes `cls`, on sides `side` (+1 right), `gap` m off the
  *  carriageway edge, the first `cap`; each must keep `r` m clear of every carriageway. fn(x, y, heading, side). */
-export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.3, dry = true, half, town = false }, fn) { // (town: only along a paved footway, 2 m of it)
+export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.3, dry = true, half, town = false, corner = 0, slide = [] }, fn) { // (town: only along a paved footway, 2 m of it; every: m, or by the row; corner: m along the street to the next carriageway across; slide: m along it to try next where fn says false)
   let n = 0;
   const out = [0, 0, 0];
   for (const row of rows) {
     if (!cls.includes(row[0]) || (town && (row.soft || row.room < 2))) continue;
-    const p = pathOf(row, 1), w = widthOf(row) / 2;
-    for (let s = every / 2; s < p.len && n < cap; s += every) {
-      along(p, s, out);
-      for (const sd of side) {
+    const p = pathOf(row, 1), w = widthOf(row) / 2, step = every.call ? every(row) : every;
+    const sides = side.call ? side(row) : () => side;
+    for (let s = step / 2, k = 0; s < p.len && n < cap; s += step, k++) {
+      for (const sd of sides(k)) for (const d of [0, ...slide]) {
+        along(p, s + d, out);
         const x = out[0] + Math.sin(out[2]) * (w + gap) * sd, y = out[1] - Math.cos(out[2]) * (w + gap) * sd;
-        if (Math.abs(x) > half - 4 || Math.abs(y) > half - 4 || sp.hit(x, y, 1.2) || (sp.posts || sp.clear)(x, y) < r || (dry && !(sp.dry ? sp.dry(x, y, 1.5) : !sp.wet(x, y)))) continue;
-        fn(x, y, out[2], sd); n++;
+        if (Math.abs(x) > half - 4 || Math.abs(y) > half - 4 || sp.hit(x, y, 1.2) || (sp.posts || sp.clear)(x, y) < r || (dry && !(sp.dry ? sp.dry(x, y, 1.5) : !sp.wet(x, y)))) { if (d) continue; break; }
+        if (corner && [-corner, corner].some((q) => (sp.posts || sp.clear)(x + Math.cos(out[2]) * q, y + Math.sin(out[2]) * q) < 0)) break;
+        if (!d) n++; if (fn(x, y, out[2], sd, row) !== false) break;
       }
     }
   }
   return n;
 }
 
-/** Street furniture of a scene: {trees: [[x, y, kind 0 bàng | 1 sao | 2 dầu]], poles: [[x, y, heading]], lamps:
+/** Street furniture of a scene: {trees: [[x, y, kind 0 bàng | 1 sao | 2 dầu, of middle height only?]], poles: [[x, y, heading]], lamps:
  *  [[x, y, heading, side]]}. r: the scene's seeded rng (park trees first, then the street trees). */
 /** Illustrative street furniture: spacing rules (catalog/infer.json furniture: classes, every_m, sides, r); these are
  *  its values, the scenes' defaults. */
-export const FURNITURE = { trees: { classes: [1, 2, 3, 4, 5], every_m: 16, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2, 3, 4], every_m: 38, sides: [-1], r: 0.2 } }; // (lamps: every street to residential, owner 2026-12-08)
+export const FURNITURE = { trees: { classes: [1, 2, 3, 4, 5], every_m: 16, tall: { walk_m: 3, every_m: 14 }, middle: { classes: [2, 3], every_m: 12 }, corner_m: 5, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2, 3, 4], every_m: 25, sides: [-1], head_m: 7.3, r: 0.2 } }; // (lamps: every street to residential, owner 2026-12-08)
+/** The street trees by the pavement (Circular 20/2005/TT-BXD, QCVN 14:2026/BXD table 1: over 15 m tall 12 to 15 m apart, 10 to 15 m tall 8 to 12 m apart; none within 5 m of a corner). New trees
+ *  would ask 5 m of pavement, which no street of ours has: these stand for the old ones the rules let stay, the tall kinds only where the pavement is widest; a small street keeps its
+ *  16 m, since few of them are planted all along. → [m between two, tall?]. */
+export const treeRule = (T, row) => { const walk = Math.min(SIDEWALK(row[0]) / 2, row.walk ?? Infinity); return T.tall && walk >= T.tall.walk_m ? [T.tall.every_m, true] : [T.middle?.classes.includes(row[0]) ? T.middle.every_m : T.every_m, !T.tall]; };
+/** Which sides of a street its lamps stand on (TCVN 13608:2023, appendix A.1, head H over the road, carriageway L wide): one side up to L = H, turn and turn about on both up to
+ *  1.5 H, facing pairs on a wider one; two lamps at most 3.5 H apart, staggered ones 3.2 H (table A.1), hence 25 and 23 m for our 7.3 m. (The text prints L ≤ H for the staggered row too, as for one side: read here as up to 1.5 H, where the facing pairs begin.) → (k: the k-th place along the street) → sides. */
+export const lampSides = (L, row) => { const w = widthOf(row), H = L.head_m; return !H || w <= H ? () => L.sides : w <= 1.5 * H ? (k) => (k % 2 ? [1] : [-1]) : () => [-1, 1]; };
 /** m from the edge of a railway's bed no trunk or post stands (its trains are 3 m wide and lean out in a curve). */
 const RAIL_FREE = 0.8;
+/** m between a street lamp's post and the nearest trunk (our own number: a middle tree's crown is some 4 m wide to a side). */
+const LAMP_FREE = 5;
+/** Is (x, y) on, under or right beside a bridge, a flyover or the climb to one, where no tree and no power pole stands (a lamp may)? They are set on the highest thing drawn, so one planted below stood on the deck. lift(x, y): the bridges', m. */
+export const onDeck = (lift, x, y) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [5, 0], [-5, 0], [0, 5], [0, -5]].some(([a, b]) => lift(x + a, y + b) > 0.3); // (5 m round it: the pavement at a deck's rim is drawn as high as its middle)
+/** What a street tile planted before its bridges were known, less the trees and poles on or under them. pts: tiles.js plan things; isTree(shape). */
+export const offDecks = (pts, lift, isTree) => pts.filter((t) => !(isTree(t[0]) || /^pole/.test(t[0])) || !onDeck(lift, t[1], t[2]));
 export function furniture(C, rows, sp, r, F = FURNITURE) {
   const half = C.half_m, trees = [], poles = [], lamps = [], T = F.trees, P = F.poles, L = F.lamps;
   // nearest the scene's centre first: the caps cut the outskirts, not whichever streets the data listed first (by class:
@@ -43,13 +58,43 @@ export function furniture(C, rows, sp, r, F = FURNITURE) {
   const d0 = (row) => { let m = Infinity; for (let i = 1; i + 1 < row.length; i += 2) m = Math.min(m, Math.hypot(row[i], row[i + 1])); return m; };
   rows = joined(rows).map((row) => [d0(row), row]).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
   // (the trunks and posts are the first things on the ground, one apart from another: everything else stands round them)
-  const occ = (sp.occ ||= occupancy()), at = (list, x, y, rr, row, pad = -0.2) => { if (C.measured?.inside(x, y) || sp.rail?.(x, y) < RAIL_FREE || occ.hit(x, y, rr, null, pad)) return; occ.add("street", [[x, y, rr]]); list.push(row); };
+  const occ = (sp.occ ||= occupancy()), at = (list, x, y, rr, row, pad = -0.2) => { if (C.measured?.inside(x, y) || (list !== lamps && sp.deck?.(x, y)) || sp.rail?.(x, y) < RAIL_FREE || occ.hit(x, y, rr, null, pad)) return false; occ.add("street", [[x, y, rr]]); list.push(row); return true; };
   occ.set("street", []);
-  for (const [x, y] of scatter(C.parks || [], 180, 1400, r)) if ((sp.posts || sp.clear)(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
-  streetSpots(rows, sp, { cls: T.classes, every: T.every_m, side: T.sides, cap: 2400, r: T.r, half, town: true }, (x, y) => { const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2; at(trees, x, y, TRUNK_R, [x, y, k]); }); // (5: pedestrian streets too)
-  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: 1600, r: P.r, half }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h], -2.0));
-  streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: 2400, r: L.r, dry: false, half, town: true }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
+  // (the lamps first, at their standard's spacing; the trees stand LAMP_FREE clear of them: a lamp in a crown burnt its leaves white and lit nothing else)
+  streetSpots(rows, sp, { cls: L.classes, every: (row) => (L.head_m && widthOf(row) > L.head_m && widthOf(row) <= 1.5 * L.head_m ? Math.min(L.every_m, Math.floor(3.2 * L.head_m)) : L.every_m), side: (row) => lampSides(L, row), cap: 4000, r: L.r, dry: false, half, town: true }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
+  const lit = hangers(lamps.map((l) => [l[0], l[1], 0])), dark = (x, y) => !lit(x, y, LAMP_FREE).length;
+  for (const [x, y] of scatter(C.parks || [], 180, 1400, r)) if ((sp.posts || sp.clear)(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y) && dark(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
+  streetSpots(rows, sp, { cls: T.classes, every: (row) => treeRule(T, row)[0], side: T.sides, cap: 2400, r: T.r, half, town: true, corner: T.corner_m, slide: [3, -3, 5, -5] }, (x, y, h, sd, row) => { if (!dark(x, y)) return false; const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2, tall = treeRule(T, row)[1]; return at(trees, x, y, TRUNK_R, [x, y, tall ? k : 0, !tall]); }); // (5: pedestrian streets too)
+  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: 1600, r: P.r, half, slide: [2.5, -2.5, 4, -4, 6, -6] }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h], -2.0));
   return { trees, poles, lamps };
+}
+
+// trees per 100 m cell by the country layer's land-use class (country.js TREES_PER_CELL: procedural decoration, not
+// data); only where the ground plan leaves room (≥ 1.5 m off a carriageway and a track, out of buildings, 2 m off water)
+export const TREES = { 2: 0.15, 3: 0.5, 4: 26, 5: 5, 6: 0.3, 7: 0.6, 8: 0.2, 11: 0.4, 12: 26, 15: 0.2 }; // (a hectare; a forest's crowns nearly close: from above it was one, the far picture's 70, and thinned out to a park as the street's square came in)
+export const WOODS = "#4d6431"; // (the role-play's forest floor)
+/** m from the water a wood's trees stand, class c: their crowns are 8 to 11 m to a side from afar (meshes.js farCrown) and hung out over a lake as if they stood in it. Mangrove stands at the water. */
+export const BANK = (c) => (c === 12 ? 2 : 8);
+/** The cells of a scene's square, a wood going on over the hillside it stands on: a steep cell of the town beside it with no house near is a wood too (the
+ *  shaded side of the hill in the middle of Hạ Long is town to the satellite's 100 m). h(x, y): the ground, m; house(x, y, r): one within r. → cls(x, y) */
+export function hillWoods(cls, h, house) {
+  const wood = (c) => TREES[c] === TREES[4];
+  return (x, y) => {
+    const c = cls(x, y); if (c !== 7 && c !== 8 && c !== 15) return c;
+    if (!wood(cls(x + 100, y)) && !wood(cls(x - 100, y)) && !wood(cls(x, y + 100)) && !wood(cls(x, y - 100))) return c;
+    return Math.hypot(h(x + 10, y) - h(x - 10, y), h(x, y + 10) - h(x, y - 10)) > 20 * 0.3 && !house(x, y, 12) ? 4 : c;
+  };
+}
+/** A scene square's own woods: what the country's 100 m cells call forest, mangrove or shrubs bears trees as in the street squares round it (the 2D map
+ *  paints its woods from the same cells). cls(x, y): the cell's class; free(x, y, c): room for a trunk there; lean(x, y): how much more ground than on the
+ *  map a slope has there, 1 …: as many more trees (a steep face seen head-on was half bare) → [[x, y, kind]], the same at every visit. */
+export function landTrees(cls, half, free, seed = 1, lean = null) {
+  const out = [], r = rng(seed), CLOSE = 2, most = CLOSE * Math.max(...Object.values(TREES)), WOODED = 1; // (CLOSE: a street square has stands between its trees that close the wood, a scene none: twice the trees. WOODED, a hectare: the odd tree of a field or a yard is the furniture's and the parks')
+  for (let pass = 0; pass < (lean ? 2 : 1); pass++) for (let y = -half; y < half; y += 100) for (let x = -half; x < half; x += 100) for (let k = 0; k < most; k++) {
+    const u = x + r() * 100, v = y + r() * 100, q = r() * most, c = cls(u, v), d = CLOSE * (TREES[c] || 0) * (pass && TREES[c] >= WOODED ? lean(u, v) - 1 : 1);
+    if (d >= WOODED * CLOSE && q < d && Math.max(Math.abs(u), Math.abs(v)) < half - 1 && free(u, v, c)) out.push([u, v, c === 4 && k % 3 ? 1 : c === 5 && !(k % 3) ? 0 : 2]);
+  }
+  return out;
 }
 
 /** Drop underground metro/subway tunnels (kind === 1 connected components that pass through surface buildings)
@@ -378,15 +423,15 @@ export function sidewalkWalkers(rows, sp, x, y, seed, n, R = 260) {
 }
 
 /** Walkers who cross the street at a zebra (geom.js zebraSpots) within R m of (x, y): along one sidewalk to the kerb,
- *  a wait (WAIT_MIN…WAIT_MAX s: the gap or the light; illustrative, not read from the signals), across on the zebra,
+ *  a look at the road (WAIT_MIN…WAIT_MAX s, illustrative; then until the light or the gap lets them: stepWalker), across on the zebra,
  *  along the other sidewalk, back on that same sidewalk, a wait, across, back — a cycle. Each sidewalk stretch
  *  (10–30 m, straight along the street at the zebra) is clear of carriageways, buildings and water every metre. */
-export const WAIT_MIN = 6, WAIT_MAX = 25;
+export const WAIT_MIN = 1.5, WAIT_MAX = 5;
 export function crossingWalkers(spots, sp, x, y, seed, n, R = 260) {
   const rr = rng(seed), out = [];
   const near = spots.filter((z) => Math.abs(z.x - x) < R && Math.abs(z.y - y) < R);
   for (let k = 0; k < n * 3 && out.length < n && near.length; k++) {
-    const z = near[Math.floor(rr() * near.length)], nx = -z.uy, ny = z.ux, half = z.w / 2 + 0.3 + rr() * 0.6, j = (rr() - 0.5) * 2.4; // (j: where on the zebra's width)
+    const z = near[Math.floor(rr() * near.length)], nx = -z.uy, ny = z.ux, half = z.w / 2 + 0.3 + rr() * 0.6, j = (rr() - 0.5) * 2 * (crossHalf(z) - 0.4); // (j: where on the zebra's width)
     const kerb = (sd) => [z.x + nx * half * sd + z.ux * j, z.y + ny * half * sd + z.uy * j];
     const run = (sd, dir) => { const [kx, ky] = kerb(sd); let L = 0; while (L < 30 && [0.25, 0.5, 0.75, 1].every((f) => onFoot(sp, kx + z.ux * dir * (L + f), ky + z.uy * dir * (L + f)))) L++; /* (not at whole metres only: the corner of a house lay between two) */ return onFoot(sp, kx, ky) ? L : 0; };
     let best = null;
@@ -405,11 +450,11 @@ export function crossingWalkers(spots, sp, x, y, seed, n, R = 260) {
   }
   return out;
 }
-/** Is (x, y) on a zebra of `spots` (the stripes' band, 1.6 m either side of the crossing's line)? */
+/** Is (x, y) on a zebra of `spots` (the stripes' band)? */
 export function onZebra(spots, x, y) {
   for (const z of spots) {
     const dx = x - z.x, dy = y - z.y, a = dx * z.ux + dy * z.uy, b = -dx * z.uy + dy * z.ux;
-    if (Math.abs(a) <= 1.6 && Math.abs(b) <= z.w / 2 + 1.0) return true;
+    if (Math.abs(a) <= crossHalf(z) && Math.abs(b) <= z.w / 2 + 1.0) return true;
   }
   return false;
 }
@@ -423,10 +468,11 @@ export function onZebra(spots, x, y) {
 export const MIN_GAP = 0.55;
 export function separate(P, ok, passes = 12, V = null) { // (stops at the first pass that moves nobody: 12 for a crowd held at a kerb by the light)
   let moved = 0;
-  for (let k = 0; k < passes; k++) { const m = separate1(P, ok, V); moved += m; if (!m) break; }
+  for (let k = 0; k < passes; k++) { const m = separate1(P, ok, V, k > 7 ? 0.9 : 0); moved += m; if (!m) break; }
   return moved;
 }
-function separate1(P, ok, V) {
+/** turn: rad, the push goes that much aside: three in a line between two edges push the middle one to and fro for ever. */
+function separate1(P, ok, V, turn) {
   const n = P.length >> 1, grid = new Map(), key = (i, j) => i * 65599 + j;
   for (let k = 0; k < n; k++) { const q = key(Math.floor(P[2 * k] / 2), Math.floor(P[2 * k + 1] / 2)); const l = grid.get(q); if (l) l.push(k); else grid.set(q, [k]); }
   let moved = 0;
@@ -437,6 +483,7 @@ function separate1(P, ok, V) {
       let dx = P[2 * m] - P[2 * k], dy = P[2 * m + 1] - P[2 * k + 1], d = Math.hypot(dx, dy);
       if (d >= MIN_GAP) continue;
       if (d < 1e-6) { dx = Math.cos(k + m); dy = Math.sin(k + m); d = 1; } else { dx /= d; dy /= d; }
+      if (turn) [dx, dy] = [dx * Math.cos(turn) - dy * Math.sin(turn), dx * Math.sin(turn) + dy * Math.cos(turn)];
       const e = (MIN_GAP - Math.min(d, MIN_GAP)) / 2 + 1e-3;
       if (V && (V[k] < 0.1) !== (V[m] < 0.1)) { // (one standing: the walker steps aside, the whole overlap)
         const j = V[k] < 0.1 ? m : k, s = j === m ? 1 : -1, cx = P[2 * j] + s * dx * 2 * e, cy = P[2 * j + 1] + s * dy * 2 * e;
@@ -659,6 +706,18 @@ export function stepWalker(o, dt, canGo, out = [0, 0, 0], opts = null) {
   out[3] = o.v * (onZeb && !canGo(o.zebra) ? 1.45 : !onZeb && rain > 0.25 && o.age !== "elder" ? 1.35 : 1);
   return out;
 }
+/** Does vehicle a {x, y, h, v, len?, w?} keep people off zebra z: its body stands on the stripes, or it moves towards
+ *  them too near to stop (a second to react, then 2.5 m/s²: illustrative)? One that can stop has to give way (traffic law). */
+export function blocksZebra(z, a) {
+  const L = (a.len || 4) / 2, W = (a.w || 1.8) / 2 + 0.3, v = a.v || 0, to = L + (v > 0.3 ? v + (v * v) / 5 : 0), far = to + z.w / 2 + W + 3;
+  if (Math.abs(a.x - z.x) > far || Math.abs(a.y - z.y) > far) return false; // (nearly all of them: every one who waits asks about every vehicle)
+  const c = Math.cos(a.h), s = Math.sin(a.h);
+  for (let d = -L; ; d = Math.min(to, d + 0.8)) {
+    const dx = a.x + c * d - z.x, dy = a.y + s * d - z.y;
+    if (Math.abs(dx * z.ux + dy * z.uy) < crossHalf(z) + W && Math.abs(-dx * z.uy + dy * z.ux) < z.w / 2 + W) return true;
+    if (d >= to) return false;
+  }
+}
 /** On the carriageway: the crosser is on a crossing leg (between the kerbs). */
 export const crossing = (o) => o.legs && o.k != null && !o.legs[o.k].wait && (o.k === 2 || o.k === 6);
 
@@ -752,6 +811,7 @@ export function stepNpcCrowd(crowd, dt, ctx, WP, WH, WV) {
     // before a track that a train is announced on they stand till it has passed (ctx.hold(x, y): the track then)
     const hx = WP[2 * i], hy = WP[2 * i + 1], waits = ctx.hold && dt > 0 && hx < 9e4 && ctx.hold(hx + Math.cos(WH[i]) * 0.7, hy + Math.sin(WH[i]) * 0.7) && !ctx.hold(hx, hy);
     if (waits && (o.legs || o.p) && o.yaw != null) { WV[i] = 0; o.clip = "idle"; continue; }
+    if (o.held && o.yaw != null && hx < 9e4) { WV[i] = 0; o.clip = "idle"; continue; } // (its person is busy: talking, fled, on the ground (live.js): it does not walk on without them, nor over a crossing for drivers to brake for nobody)
     if (o.legs) {
       stepWalker(o, dt, canGo, _npcOut, { rain });
       o.yaw = o.yaw == null ? _npcOut[2] : turnTo(o.yaw, _npcOut[2], yawRate * dt);

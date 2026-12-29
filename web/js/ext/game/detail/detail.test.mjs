@@ -23,11 +23,25 @@ assert.equal(st.n, 1); assert.ok(st.max < 2);
 const end = [c2[0].at(-2), c2[0].at(-1)], back = [k * end[0] - q * end[1] - 200 * k, q * end[0] + k * end[1] - 200 * q];
 assert.ok(Math.hypot(back[0] + 100, back[1] + 0.5) < 1e-6, "the street's end is the scene road's end");
 assert.equal(clipRows([[4, -900, 0, -500, 0]], [-400, -400, 400, 400]).length, 0);
+{ // the earth under a straight road's edge, one of its points told twice: nowhere further in or out than the edge and its bank
+  const { fillBanks } = await import("../geom.js"), P = [0, 10, 10, 20].map((x) => ({ x, y: 0, c: 3, up: 0 })), segs = [0, 1, 2].map((i) => ({ a: P[i], b: P[i + 1], hw: 5, r: 0 })), q = fillBanks(segs, () => true, () => 0, () => 0, { c: "#ffffff", foot: "#000000" }), y = []; for (let i = 0; i < q.position.length; i += 3) if (q.position[i + 1] > 2.5) y.push(Math.abs(q.position[i + 2]));
+  assert.ok(y.length > 20 && Math.max(...y) < 5.1, `${Math.max(...y)}`);
+  const two = fillBanks([...segs, { a: { x: 0, y: 6, c: 3, up: 0 }, b: { x: 20, y: 6, c: 3, up: 0 }, hw: 5, r: 1 }], () => true, () => 0, () => 0, { c: "#ffffff", foot: "#000000" }), P2 = two.position; for (let i = 0; i < P2.length; i += 3) if (P2[i + 1] > 2.5) assert.ok(-P2[i + 2] < 0 || -P2[i + 2] > 6, `earth in the other road's lane at ${-P2[i + 2]}`); }
+{ // a road out of the square and back into it: each end has the width of the scene's road there, and between them no step over 0.5 m
+  const loop = [4, 0, 0, 200, 0, 200, 60, 0, 60]; loop.w = 4; loop.soft = true;
+  const q = clipRows([loop], [-400, -400, 400, 400], { h: 100, m: [1, 0, 0, 1, 0, 0], ends: [[100, 0, 4, 3], [100, 60, 4, 5.5]] }), w = q.map((r) => r.w), len = q.reduce((n, r) => { for (let i = 3; i < r.length; i += 2) n += Math.hypot(r[i] - r[i - 2], r[i + 1] - r[i - 1]); return n; }, 0);
+  assert.equal(w[0], 3); assert.equal(w.at(-1), 5.5); assert.ok(q.every((r, i) => r.soft && (!i || (Math.abs(r.w - w[i - 1]) <= 0.5 && r[1] === q[i - 1].at(-2) && r[2] === q[i - 1].at(-1))))); assert.ok(Math.abs(len - 260) < 0.01, `${len}`); }
 // a piece of 0.3 m left at the square's edge goes on straight at the square's width for 6 m, out of the narrower ones behind it (its round end lay across the square's road); not past a junction; from either end
 { const w = (r, v) => Object.assign(r, { w: v }), H = { h: 100, m: [1, 0, 0, 1, 0, 0], ends: [[100, 0, 4, 6]] }, box = [-400, -400, 400, 400];
   const go = (...more) => clipRows([w([4, 90, 0, 100.3, 0], 2), w([4, 102, 0.1, 100.3, 0], 2), w([4, 102, 0.1, 140, 0], 1.5), ...more], box, H).map((r) => [r.w, ...r.map((v) => +v.toFixed(1))].join(" "));
   assert.deepEqual(go(), ["6 4 100 0 106 0.1", "1.5 4 106 0.1 140 0"]); assert.deepEqual(go([5, 102, 0.1, 102, 30]).slice(0, 2), ["6 4 100 0 102 0.1", "1.5 4 102 0.1 140 0"]);
   assert.deepEqual(clipRows([w([4, 160, 0, 104, 1, 90, 0], 2)], box, H).map((r) => [r.w, ...r.map((v) => +v.toFixed(1))].join(" ")), ["6 4 160 0 105.9 1 100 0"]); }
+
+// out of the square and back into it, one row: each end keeps the square's width there (Ben Tre: the second end's 3 m was drawn at the first one's 5.5 m too), and between them no step over 0.24 m
+{ const H = { h: 100, m: [1, 0, 0, 1, 0, 0] }, box = [-400, -400, 400, 400], loop = () => Object.assign([4, 90, 0, 102, 0, 150, 0, 150, 60, 102, 60, 90, 60], { w: 3 });
+  for (const [a, b] of [[5.5, 3], [3, 5.5]]) { const o = clipRows([loop()], box, { ...H, ends: [[100, 0, 4, a], [100, 60, 4, b]] }), n = o.length - 1;
+    assert.deepEqual([o[0].w, o[0][1], o[0][2], o[n].w, o[n].at(-2), o[n].at(-1)], [a, 100, 0, b, 100, 60]);
+    let len = 0; o.forEach((r, k) => { for (let i = 1; i + 3 < r.length; i += 2) len += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); if (k) { assert.deepEqual(r.slice(1, 3), o[k - 1].slice(-2)); assert.ok(Math.abs(r.w - o[k - 1].w) < 0.24); } }); assert.ok(Math.abs(len - 160) < 1e-6, `${len}`); } }
 
 // plan: own buildings drawn, the context one only fitted; the one in the hole and the ML one on the road dropped
 const box = (x0, y0, x1, y1, h = 90) => [h, 1, x0, y0, x1, y0, x1, y1, x0, y1];
@@ -241,11 +255,11 @@ console.log("detail tests passed");
 // a tile read once is not asked of the archive again when it has left the parsed ones
 {
   const src = await import("node:fs").then((f) => f.readFileSync(new URL("./archive.js", import.meta.url), "utf8"));
-  const body = src.slice(src.indexOf("const KEEP"), src.indexOf("/** The tile x, y"));
+  const body = src.slice(src.indexOf("const KEEP"), src.indexOf("/** The tile x, y")).replaceAll("export const", "const");
   let asked = 0; const E = () => ({ fetch: async (u, o) => { asked++; const [a, b] = o.headers.Range.slice(6).split("-").map(Number); return { status: 206, arrayBuffer: async () => new ArrayBuffer(b - a + 1) }; } });
-  const read = new Function("E", "arcUrl", `${body}; return read;`)(E, "u");
-  await read(0, 1000); await read(0, 1000); assert.equal(asked, 1);
-  await read(5e6, 5e6); await read(1e7, 5e6); await read(0, 1000); assert.equal(asked, 4); // (over KEEP: the oldest went)
+  const read = new Function("E", `${body}; return read;`)(E);
+  await read("u", 0, 1000); await read("u", 0, 1000); assert.equal(asked, 1);
+  await read("u", 5e6, 5e6); await read("u", 1e7, 5e6); await read("u", 0, 1000); assert.equal(asked, 4); // (over KEEP: the oldest went)
 }
 { // a slow machine's rare slots are longer: a street tile of 400 steps stands within a minute though a slot comes only every 600 ms
   const { sliceOf, SLICE_MS } = await import("./draw.js"); assert.equal(sliceOf(16), SLICE_MS); assert.equal(sliceOf(600), 60); assert.equal(sliceOf(5000), 60); assert.ok(sliceOf(100, true) > 30); assert.equal(sliceOf(5, true), SLICE_MS);
@@ -256,9 +270,33 @@ console.log("detail tests passed");
   assert.ok(on.length > 40 && on.every(([x, y]) => x > -300 && x < -100 && Math.abs(y) < 100), on.length);
   assert.equal(plan({ ...T, land: [] }, { clsAt: (x) => (x > 200 ? 4 : 1) }).trees.filter(([x]) => x < 200).length, 0);
 }
+{ // a tree on the list of those in a house of the next square is left out, it alone, from the woods and from what is drawn
+  const T = { x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [] }, o = { clsAt: () => 4 }, all = plan(T, o), [u, v] = all.trees[7], at = [Math.round(u), Math.round(v)], hit = ([x, y]) => Math.round(x) === at[0] && Math.round(y) === at[1];
+  const less = plan({ ...T, bare: at }, o); assert.ok(all.things.pts.some((t) => hit(t.slice(1))) && !less.things.pts.some((t) => hit(t.slice(1))));
+  assert.deepEqual(less.trees, all.trees.filter((t) => !hit(t))); assert.ok(all.trees.length - less.trees.length >= 1);
+  const { readFileSync } = await import("node:fs"), D = (n) => JSON.parse(readFileSync(new URL(`../../../../data/game/${n}.json`, import.meta.url), "utf8"));
+  assert.equal(D("tree_gaps").archive, D("streets").archive.file, "a new streets archive: count the trees in houses again (tree_gaps.json)");
+}
+{ // a mapped wood in a town's cells bears trees, all of them in it
+  const t = plan({ x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [], cover: [[2, [-200, -200, 0, -200, 0, 0, -200, 0]]] }, { clsAt: () => 7 }).trees.filter((q) => q[2] === 2);
+  assert.ok(t.length > 60 && t.every(([x, y]) => x > -200 && x < 0 && y > -200 && y < 0), t.length);
+}
+{ // a square whole on a river island is land, one whole in a lake on that island is water
+  const { ownWater } = await import("./tiles.js"), F = [-440, -440, 440, -440, 440, 440, -440, 440], P = [0, 0, 50, 0, 50, 50, 0, 50], n = (w, l, rivers) => { const q = ownWater({ water: w, land: l, rivers }, 400); return [q.water.length, q.land.length]; };
+  assert.deepEqual(n([F, P], [F]), [1, 1]); assert.deepEqual(n([F], [F], [[8, 0, 0, 9, 9]]), [0, 0]); assert.deepEqual(n([F, F], [F]), [2, 1]); assert.deepEqual(n([F], [P]), [1, 1]); assert.deepEqual(n([F], []), [1, 0]);
+}
+{ // a square wholly on a river's island: the river and the island cut to it are the same ring, and it is land; one wholly in the lake on such an island is water
+  const Q = [-440, -440, 440, -440, 440, 440, -440, 440], T = { x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [], water: [Q, [-50, -50, 50, -50, 50, 50, -50, 50]], land: [Q] }, at = (t) => plan(t, { clsAt: () => 4 });
+  const p = at(T); assert.equal(p.water.length, 1); assert.equal(p.land.length, 1); assert.ok(!p.space.wet(200, 200) && p.space.wet(0, 0) && p.trees.length > 100);
+  assert.ok(at({ ...T, water: [Q, Q] }).space.wet(200, 200) && at({ ...T, land: [] }).space.wet(200, 200));
+}
 { // an island in the sea stands dry and planted by its outline (web/data/islands2d.json); a pond on it stays water
   const { islesOf } = await import("./draw.js"), T = { x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [], coast: [[-300, -300, -300, 300, 100, 300, 100, -300]], water: [[-50, -50, 50, -50, 50, 50, -50, 50]] };
   const p = packPlan(plan(T, { clsAt: (x) => (x < -300 ? 4 : 0) })), on = p.trees.filter(([x]) => x > -300);
   assert.ok(on.length > 100 && on.every(([x, y]) => x < 100 && Math.abs(y) < 300 && !(Math.abs(x) < 50 && Math.abs(y) < 50)), on.length);
   const I = islesOf(p); assert.equal(I.rings.length, 0); assert.equal(I(p.water[0]).length, 0); assert.equal(I.dry.length, 1);
+}
+{ // by the sea: the sea mapped as an area is left to the country's ground, a pond stays; no tree stands in it
+  const { ashore } = await import("./draw.js"), sq = (x, y, w) => [x, y, x + w, y, x + w, y + w, x, y + w], p = { half: 400, water: [sq(-50, -400, 450), sq(-300, 0, 100)], trees: [[-100, 0, 1], [100, 0, 1]], life: Float32Array.from([-100, 0, 4, 1, 5, 100, 0, 4, 1, 5]), things: { pts: [["lamp", 100, 0, 0, "measured"], ["lamp", 100, 0, 0, "illustrative"]] } };
+  ashore(p, (u) => u > 0); assert.deepEqual([p.inland.length, p.inland[0][0], p.trees.length, p.life.length, p.things.pts.length], [1, -300, 1, 5, 1]);
 }

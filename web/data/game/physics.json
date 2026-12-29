@@ -48,8 +48,9 @@
     "shortest": {"v": 0.7, "unit": "s", "min": 0.4, "max": 5, "src": "chosen: a single stool can still be followed; the stop before it not counted"},
     "hero": {"v": 10, "unit": "s", "min": 2, "max": 60, "src": "owner's rule, 2026-12-27: so long after the superhero's last blow everything goes back at once, before the player's eyes"},
     "leave": {"v": 4, "unit": "m", "min": 1, "max": 30, "src": "chosen: the player's own vehicle goes back once they have stepped this far away from it"},
-    "ride": {"v": 25, "unit": "m", "min": 0, "max": 200, "src": "chosen: ridden no farther than this it goes back all the way it came; farther, it stands up where it fell and is back at its place once nobody looks"},
-    "latest": {"v": 30, "unit": "s", "min": 5, "max": 600, "src": "chosen: so long after the last touch it goes back even if one of its things never quite comes to rest"},
+    "ride": {"v": 25, "unit": "m", "min": 0, "max": 200, "src": "chosen: the player's own bicycle, a wreck, is taken away once they are this far from it (live.js wreckGone)"},
+    "latest": {"v": 30, "unit": "s", "min": 5, "max": 600, "src": "chosen: so long after the last touch it goes back even if one of its things never quite comes to rest; and so long a vehicle whose people have not lifted it lies in a lane before it is stood up where it is (owner 2026-12-28: a stopgap until passers-by help)"},
+    "kerb": {"v": 90, "unit": "s", "min": 5, "max": 600, "src": "chosen: the same beside the lanes, where it is in nobody's way"},
     "wait": {"v": 4, "unit": "s", "min": 1, "max": 60, "src": "chosen: the player's own vehicle, upright again, stays where it is when others stand in its way for this long; it is at its place once nobody looks"},
     "rate": {"v": 15, "unit": "1/s", "min": 5, "max": 60, "src": "owner's order: 10-15 samples a second"},
     "samples": {"v": 180, "unit": "", "min": 30, "max": 600, "src": "32 B each, 6 kB a thing at most; beyond it every other one goes"}

@@ -19,7 +19,7 @@ export const DWELL_S = 60; // seconds in the scene before a visit quest counts
 export const RUN_MS = 14; // m/s: a city scooter (faster than anyone on foot, live.js; vehicles faster); a stamp claim needs the trip from the start at it
 export const REACH_M = 300; // slack for the start point (the nearest road to the centre) and the stamp's reach
 export const MARKET_H = [5, 10]; // the morning market (people/plan.js marketLevel ≥ 0.5 from about 5:00 to 9:45)
-export const TRIPS_N = 5, PROVINCES_N = 3;
+export const TRIPS_N = 5, PROVINCES_N = 3, JOBS_WEEK = 5;
 /** Can the player get to another scene in this build? The travel window went with the 3D cut; true once there is a way
  *  again: then every goal is listed again, with whatever progress the save kept. (The Worker still scores the full sets.) */
 export const TRAVEL = false;
@@ -55,7 +55,8 @@ export function harvests(Q, month) {
   return out;
 }
 
-/** The daily set (3 quests, the same for everyone) of the Vietnam day holding ms. */
+/** The daily set (3 quests, the same for everyone) of the Vietnam day holding ms. What the week's set already asks of the
+ *  same place (its harvest, its festival) is not asked again: one minute there was paid twice. */
 export function daily(Q, ms) {
   const day = vnDay(ms), d0 = dayStart(ms), r = rng(`d${day}`), month = +day.slice(5, 7);
   const ids = Object.keys(Q.scenes).sort(), pick = (a) => a[Math.floor(r() * a.length)];
@@ -75,7 +76,8 @@ export function daily(Q, ms) {
   }
   if (Q.stamps.length) { const [stamp, scene, , , src] = pick(Q.stamps); pool.push(mk("landmark", scene, d0, d0 + DAY, { stamp, src: [src] })); }
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  return [...fixed, ...pool].slice(0, 3);
+  const week = weekly(Q, ms);
+  return [...fixed, ...pool].filter((q) => !week.some((w) => w.kind === q.kind && w.scene === q.scene && w.festival === q.festival)).slice(0, 3);
 }
 
 /** The next Tết (mùng 1, 00:00 Vietnam time) still to come or under way (its first 3 days) at ms, or null. */
@@ -108,10 +110,18 @@ export function weekly(Q, ms) {
 
 /** Both sets for ms. */
 export const questsAt = (Q, ms) => [...daily(Q, ms), ...weekly(Q, ms)];
-/** The page's sets: only what a player in `city` with home province `home` can do in this build. */
-export function questsFor(Q, ms, city, home, travel = TRAVEL) {
-  const R = reach(Q, city, travel), near = travel || !Q.scenes[city] || Q.scenes[city].state === home;
-  return { daily: daily(R, ms), weekly: weekly(R, ms).filter((q) => q.kind !== "home" || near) };
+/** The quest of the week that street jobs fill, and of a day with nothing else to do in the city: jobs are open in every street, always. Their count is kept under these ids (jobs.js). */
+export const jobQuests = (ms) => [`d:${vnDay(ms)}:jobs`, `w:${weekKey(ms)}:jobs`];
+/** The page's sets: only what a player in `city` can do in this build. */
+export function questsFor(Q, ms, city, travel = TRAVEL) {
+  const R = reach(Q, city, travel);
+  const sets = { daily: daily(R, ms), weekly: weekly(R, ms).filter((q) => q.kind !== "home" || travel || !Q.scenes[city]) };
+  if (!travel && Q.scenes[city]) {
+    const [d, w] = jobQuests(ms), d0 = dayStart(ms), w0 = weekStart(ms);
+    if (!sets.daily.length) sets.daily.push({ id: d, set: "daily", kind: "jobs", n: 1, from: d0, to: d0 + DAY, pts: PTS.daily, src: [] });
+    sets.weekly.push({ id: w, set: "weekly", kind: "jobs", n: JOBS_WEEK, from: w0, to: w0 + WEEK, pts: PTS.weekly, src: [] });
+  }
+  return sets; // (home for Tết takes a journey)
 }
 /** achievements() without what this build has no way to: an achievement already done stays. `landmarks`: how many stand in the scene. */
 export function possible(list, Q, city, landmarks = 0, travel = TRAVEL) {
@@ -131,7 +141,7 @@ export const walkMs = (Q, stamp) => Math.max(0, (stampDist(Q, stamp) ?? 0) - REA
 
 /**
  * Is quest q done in situation ctx? ctx = {now, city (scene id), arrived (ms the player got there), home (abbr),
- * trips, provinces (counts this week), near?: what the player stands at ("market" or a stamp key; the page only —
+ * trips, provinces (counts this week), cameHome (travelled into the home province this week: living there is no journey), near?: what the player stands at ("market" or a stamp key; the page only —
  * the Worker passes no `near` and checks the walk time instead)}.
  */
 export function questMet(Q, q, ctx) {
@@ -146,7 +156,8 @@ export function questMet(Q, q, ctx) {
       return "nearLandmark" in ctx || "near" in ctx
         ? (ctx.nearLandmark === q.stamp || ctx.near === q.stamp)
         : now - ctx.arrived >= walkMs(Q, q.stamp);
-    case "home": return Q.scenes[ctx.city]?.state === ctx.home && ctx.arrived != null && now - ctx.arrived >= DWELL_S * 1000;
+    case "home": return !!ctx.cameHome && Q.scenes[ctx.city]?.state === ctx.home && ctx.arrived != null && now - ctx.arrived >= DWELL_S * 1000;
+    case "jobs": return (ctx.jobs?.[q.id] | 0) >= q.n;
     case "trips": return (ctx.trips | 0) >= q.n;
     case "provinces": return (ctx.provinces | 0) >= q.n;
     default: return false;
@@ -154,10 +165,10 @@ export function questMet(Q, q, ctx) {
 }
 
 // --- local progress: the GameState's done and trips (core/gamestate.js); the server keeps its own count for the leaderboard
-/** Trips and distinct provinces reached by travel this week (local log: [{at, mode, to, state}]). */
-export function weekCounts(play, ms) {
+/** Trips and distinct provinces reached by travel this week, and if `home` is one of them (local log: [{at, mode, to, state}]). */
+export function weekCounts(play, ms, home = null) {
   const w0 = weekStart(ms), list = play.trips.filter((x) => x.at >= w0);
-  return { trips: list.length, provinces: new Set(list.map((x) => x.state)).size };
+  return { trips: list.length, provinces: new Set(list.map((x) => x.state)).size, cameHome: !!home && list.some((x) => x.state === home) };
 }
 
 /** Numeric progress `{ n, of, pct }` for a daily or weekly quest in `ctx` / `save`. */
@@ -173,7 +184,7 @@ export function questProgressOf(Q, q, ctx = {}, save = null) {
     return { n, of: q.n || 1, pct: Math.round((n / Math.max(1, q.n || 1)) * 100) };
   }
   if (q.kind === "landmark" || q.kind === "market" || q.kind === "fish" || q.kind === "harvest" || q.kind === "festival" || q.kind === "home") {
-    const inTarget = q.kind === "home" ? Q?.scenes?.[ctx.city]?.state === ctx.home : ctx.city === q.scene;
+    const inTarget = q.kind === "home" ? !!ctx.cameHome && Q?.scenes?.[ctx.city]?.state === ctx.home : ctx.city === q.scene;
     if (!inTarget) return { n: 0, of: 1, pct: 0 };
     if (questMet(Q, q, ctx)) return { n: 1, of: 1, pct: 100 };
     const elapsed = ctx.arrived != null ? Math.max(0, (ctx.now || 0) - ctx.arrived) : 0;

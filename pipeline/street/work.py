@@ -97,7 +97,7 @@ def env(d=None):
 def ready():
     bad = [n for n, ok, *_ in look() if not ok and n not in ("gh, signed in", "swiftc", "text reader", "text reader built")]
     if bad:
-        print("Not ready: " + ", ".join(bad) + ". Run: python -m pipeline street setup")
+        print("Not ready: " + ", ".join(bad) + ". Run: python3 -m pipeline street setup")
     return not bad
 
 
@@ -199,12 +199,12 @@ def judge(a):
         return 2
     cid, s, d, _ = files(["", *b])
     if not (d / "street.json").exists():
-        print(f"{s} is not measured yet: python -m pipeline street measure {cid} {s}")
+        print(f"{s} is not measured yet: python3 -m pipeline street measure {cid} {s}")
         return 2
     if "--put" not in a:
         new = ["--newer"] if "--newer" in a else []
         r = (run("newest.py", d, "mark", "street.json") if new else 0) or run("judge.py", d, "ask", "street.json", "judge", *new)
-        print(f"Look at {d}/judge/sheet_*.jpg, write judge/answers.json, then: python -m pipeline street judge {cid} {s} --put")
+        print(f"Look at {d}/judge/sheet_*.jpg, write judge/answers.json, then: python3 -m pipeline street judge {cid} {s} --put")
         return r
     if not (d / "judge/answers.json").exists():
         print(f"{d}/judge/answers.json is missing")
@@ -261,7 +261,7 @@ def reread(a):
         (o / "questions.json").write_text(json.dumps(rr.sheet(D, S), ensure_ascii=False, indent=1))
         codes(o)
         (o / "README.txt").write_text(READER)
-        print(f"Give the folder {o} to ANOTHER agent (a new session that has not seen this street) with these words: 'Read README.txt in this folder and do what it says.'\nThen: python -m pipeline street reread score {cid} {s} {o}/questions.json")
+        print(f"Give the folder {o} to ANOTHER agent (a new session that has not seen this street) with these words: 'Read README.txt in this folder and do what it says.'\nThen: python3 -m pipeline street reread score {cid} {s} {o}/questions.json")
         return 0
     got = {q["q"]: str(q["answer"])[:120] for q in json.loads(Path(a[3]).read_text()) if str(q.get("answer", "")) != "" or "name" in q["ask"]}
     want = {q["q"] for q in rr.sample(D, now=old.get("now"))}
@@ -311,5 +311,5 @@ def entry(a):
     if run("entry.py", o, str(Path(__file__).with_name("entry.json")), str(o)):
         return 1
     codes(o)
-    print(f"Look at every picture in {o}, write 'answer' in {o}/questions.json. Search for nothing: no map, no data file of the repository, no web. Then: python -m pipeline street entry AREA {o}/questions.json")
+    print(f"Look at every picture in {o}, write 'answer' in {o}/questions.json. Search for nothing: no map, no data file of the repository, no web. Then: python3 -m pipeline street entry AREA {o}/questions.json")
     return 0

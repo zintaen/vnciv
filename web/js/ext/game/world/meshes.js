@@ -149,4 +149,6 @@ function lowTrees() {
   ];
 }
 
-export { VSIZE, box, wheel, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos, lowTrees };
+/** A wood's tree from afar: one crown of 20 triangles as wide as its neighbours are near, so that a hill reads as a closed wood. */
+const farCrown = () => shadeCrown(merge([[new IcosahedronGeometry(1, 0), "#47703a", M(0, 8, 0, 0, 0, 0, 7, 5.5, 7)]]), 3, 13.5, 6);
+export { VSIZE, box, wheel, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos, lowTrees, farCrown };

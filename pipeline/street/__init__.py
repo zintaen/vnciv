@@ -43,4 +43,14 @@ def main(a):
     else:
         print(__doc__)
         return 2
-    return f(a)
+    from .. import progress
+    held = progress.street(cmd, a)
+    if held:
+        print(held)
+        return 1
+    code = 1
+    try:
+        code = f(a)
+    finally:
+        progress.street(cmd, a, code or 0)
+    return code

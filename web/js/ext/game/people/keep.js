@@ -18,7 +18,7 @@ function tight(g, more = []) {
 export function pack({ body: B, mover: m, parts, hair }) {
   for (const c of ["idle", "walk", "run"]) m.room(m.M.clips[m.set[c]]);
   const long = parts.find((p) => p[1] === "aodai")?.[2];
-  const R = B.rig; return box(parts, { hang: long && new Panels(m.D, B, m, long, parts.find(([k]) => k === "wear")[2]).hang, spec: B.spec, H: B.H, sole: B.sole, J: Object.fromEntries(Object.entries(B.J).map(([k, v]) => [k, v.toArray()])), rig: { n: R.n, pos: list(R.pos), rot: list(R.rot), off: list(R.off) }, kept: { wide: m.wide, fold: m.fold, tips: m.feet.map((f) => f.tip.toArray()), rooms: m.rooms }, hair: hair && { part: hair.part, brow: hair.brow, roots: hair.roots } });
+  const R = B.rig; return box(parts, { hang: long && new Panels(m.D, B, m, long, parts.find(([k]) => k === "wear")[2]).hang, spec: B.spec, H: B.H, sole: B.sole, J: Object.fromEntries(Object.entries(B.J).map(([k, v]) => [k, v.toArray()])), rig: { n: R.n, pos: list(R.pos), rot: list(R.rot), off: list(R.off) }, kept: { wide: m.wide, fold: m.fold, line: m.line, tips: m.feet.map((f) => f.tip.toArray()), rooms: m.rooms }, hair: hair && { part: hair.part, brow: hair.brow, roots: hair.roots } });
 }
 /** Geometries [[kind, name, geometry]] and what else is to be known (head) → bytes. */
 export function box(parts, more) {

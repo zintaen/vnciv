@@ -227,6 +227,11 @@ const D = {
     "Đi qua {n} tỉnh thành khác nhau tuần này ({k}/{n}).",
   "Since the 2025 merger Vietnam has {n} provinces and centrally run cities.":
     "Sau đợt sáp nhập năm 2025, Việt Nam có {n} tỉnh và thành phố trực thuộc trung ương.",
+  "Busy in the street": "Chăm chỉ đường phố",
+  "Finish {n} street jobs this week ({k} of {n}). Press {key} to take one.":
+    "Hoàn thành {n} việc làm đường phố trong tuần này ({k}/{n}). Bấm {key} để nhận việc.",
+  "Finish {n} street job today ({k} of {n}). Press {key} to take one.":
+    "Hoàn thành {n} việc làm đường phố trong hôm nay ({k}/{n}). Bấm {key} để nhận việc.",
   "Home for Tết": "Về quê đón Tết",
   "Visit your home province, {province}, before Tết.": "Về thăm tỉnh quê hương {province} trước Tết.",
   "Mùng 1 Tết {year} falls on {date}.": "Mùng 1 Tết {year} rơi vào ngày {date}.",

@@ -40,6 +40,9 @@ ready.add("faulty"); const faulty = mesh("faulty"); kids.push(faulty); T += 2000
 const left = A.hold({}, null, 1); assert.equal(faulty.layers.mask, 0, "a program that failed to link draws nothing"); A.release();
 assert.ok(left === 0 && errors.length === 1 && faulty.layers.mask === 5, "… waits for nothing, said once");
 ready.add("lost"); const gone = mesh("lost"); kids.push(gone); gl.lost = true; T += 20000; A.hold({}, null, 1); A.release(); gl.lost = false; assert.equal(errors.length, 1, "a context lost just then answers null: no broken shader"); kids.pop();
+// a broken program that the driver is slow to build: let in after the limit like any other, then said and out again
+gl.getProgramParameter = (p) => p !== "faulty" && p !== "slow"; const slow = mesh("slow"); kids.push(slow); A.hold({}, null, 1); A.release(); T += 9000; A.hold({}, null, 1); assert.equal(slow.layers.mask, 5); A.release(); assert.equal(errors.length, 1);
+ready.add("slow"); for (const dt of [16, 9000]) { T += dt; A.hold({}, null, 1); assert.equal(slow.layers.mask, 0, "drew nothing, and nobody was told"); A.release(); assert.deepEqual(errors, ["faulty", "slow"]); } kids.pop();
 const body = mesh("body"), hair = mesh("a"); body.isSkinnedMesh = true; body.parent = { traverse: (f) => [body, hair].forEach(f) }; kids.push(hair, body);
 A.hold({}, null, 1); assert.ok(!body.layers.mask && !hair.layers.mask, "a figure's hair waits for its body"); A.release(); assert.ok(hair.layers.mask === 5 && body.layers.mask === 5);
 const whole = {}, dented = mesh("dented"), own = dented.geometry; dented.userData = { was: [whole, a.material] }; kids.push(dented);

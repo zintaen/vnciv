@@ -69,13 +69,19 @@ export const JOB_ROLE_MAP = Object.freeze({
   elder_f: ["cu_gia"],
 });
 
+/** The bodies of children and pupils (chars.js, people/faces.js: 10 and 16 years old). */
+export const CHILD_BODY = /^(child|school_boy|student_aodai)$/;
+/** Not grown up, by any sign there is: the body, the group, the age, else that they go to school. Nobody strikes one, and they never fight (owner's rule). */
+const childOf = (p, char, role) => CHILD_BODY.test(char || "") || p?.group === "child" || (Number.isFinite(p?.age) ? p.age < 18 : p?.job === "pupil" || !char && role === "hoc_sinh");
+export const isChild = (n) => !!n?.profile?.child || CHILD_BODY.test(n?.char || "");
+
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
 /**
  * Derive a deterministic Vietnamese social profile from an existing persona (or seed string).
  * Holds 5 personality axes (0..1): bravery, temper, curiosity, lawfulness, friendliness.
  */
-export function deriveSocialProfile(personaOrSeed, { region = "north", roleOverride = null } = {}) {
+export function deriveSocialProfile(personaOrSeed, { region = "north", roleOverride = null, char = null } = {}) {
   const isObj = personaOrSeed && typeof personaOrSeed === "object";
   const key = isObj ? (personaOrSeed.id || personaOrSeed.key || "anon") : String(personaOrSeed || "anon");
   const r = rngStr(`social:${key}`);
@@ -88,31 +94,29 @@ export function deriveSocialProfile(personaOrSeed, { region = "north", roleOverr
   }
   if (!role) role = CIVILIAN_ROLES[Math.floor(r() * CIVILIAN_ROLES.length)];
 
+  const child = childOf(isObj ? personaOrSeed : null, char, role);
+  if (child) role = "hoc_sinh"; // (a child at no trade, whatever the seed drew)
+
   let bravery = 0.2 + r() * 0.65;
   let temper = 0.15 + r() * 0.7;
   let curiosity = 0.25 + r() * 0.7;
   let lawfulness = 0.25 + r() * 0.65;
   let friendliness = 0.3 + r() * 0.6;
 
-  // Bias traits naturally by persona temperament and street role
+  // Bias traits by persona temperament and street role; who is hot-headed or bold is never a matter of the trade (owner's rule)
   if (OFFICER_ROLES.has(role) || role === "bao_ve" || role === "linh_cuu_hoa") {
-    bravery = clamp01(bravery + 0.35);
+    if (role !== "linh_cuu_hoa") bravery = clamp01(bravery + 0.35); // (they step in: brain.js)
     lawfulness = clamp01(lawfulness + 0.4);
-  } else if (role === "thanh_nien" || role === "xe_om" || role === "shipper" || role === "tai_xe" || role === "van_dong_vien") {
-    temper = clamp01(temper + 0.14);
-    bravery = clamp01(bravery + 0.16);
   } else if (role === "cu_gia") {
     temper = clamp01(temper - 0.18);
     curiosity = clamp01(curiosity + 0.22);
     lawfulness = clamp01(lawfulness + 0.18);
   } else if (role === "hoc_sinh" || role === "sinh_vien") {
-    bravery = clamp01(bravery - 0.15);
     curiosity = clamp01(curiosity + 0.25);
   } else if (role === "tra_da" || role === "hang_rong" || role === "pha_che" || role === "huong_dan_vien" || role === "dau_bep") {
     curiosity = clamp01(curiosity + 0.2);
     friendliness = clamp01(friendliness + 0.24);
   } else if (role === "y_te" || role === "giao_vien") {
-    temper = clamp01(temper - 0.15);
     lawfulness = clamp01(lawfulness + 0.22);
     friendliness = clamp01(friendliness + 0.18);
   } else if (role === "ky_su" || role === "cong_nghe" || role === "tai_chinh" || role === "lao_cong" || role === "tho_dien") {
@@ -137,6 +141,7 @@ export function deriveSocialProfile(personaOrSeed, { region = "north", roleOverr
     role,
     region: resolvedRegion,
     speech,
+    child,
     isOfficer: OFFICER_ROLES.has(role),
     isSecurity: role === "bao_ve",
     traits: {

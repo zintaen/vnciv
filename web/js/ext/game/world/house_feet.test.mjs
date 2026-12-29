@@ -9,6 +9,7 @@ import { buildings } from "../geom.js";
 import { heightAt, lookKey, lookTags, terrainOf } from "../logic.js";
 import { buildBuildings } from "../detail/worker.js";
 import { carvedOf } from "./carved.js";
+import { all as whole } from "./terrain_mesh.js";
 import { fitScene } from "./streets.js";
 import { fitStreets } from "./heights.js";
 import { dryGround, waterLevels } from "./terrain_mesh.js";
@@ -43,7 +44,7 @@ for (const c of gm.cities) {
   if ((ONLY && !ONLY.includes(c.id)) || (!built && !c.fallback)) continue;
   const C0 = await CT.loadCity(c.id, { prefer: built ? "archive" : "json" }), C = { ...C0, ...fitScene(C0) }, T = terrainOf(C, done(fitStreets(await CT.loadRelief(c.id), C0.roads))), half = C.half_m;
   const raw = T.hasRelief ? (x, y) => heightAt(T.ter, half, x, y) - T.base : () => 0, lakes = T.hasRelief && C.water?.length ? waterLevels(C.water, C.rivers, raw) : null, g = lakes ? dryGround(raw, lakes) : raw;
-  const plane = T.hasRelief ? carvedOf({ C, half, relief: T.relief, ground0: g, lakes, sp: createSpace(C, { roads: C.roads }) }).heightAt : null;
+  const plane = T.hasRelief ? whole(carvedOf({ C, half, relief: T.relief, ground0: g, lakes, sp: createSpace(C, { roads: C.roads }) })).heightAt : null;
   const land = plane || (() => -0.3); // (a bank and the bed under the water too: whatever is drawn)
   const tags = lookTags(C.look), q = { houses: 0, corners: 0, corner: 0, along: 0, none: 0, worst: 0 };
   for (const row of [...(C.buildings || []), ...(C.buildings_ms || [])]) { if (row.length < 8 || tags?.get(lookKey(row))?.min) continue; const b = buildings([row], g, { tags, detail: true, slopedGround: T.hasRelief, land: plane && land }); if (b.index.length) add(q, row, b.position, land, c.id); }

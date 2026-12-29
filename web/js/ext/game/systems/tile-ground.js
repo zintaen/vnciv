@@ -3,7 +3,9 @@
 import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial } from "../../../vendor/three/three.module.js";
 import * as K from "../country.js";
 import { groundAttrs, groundMaterial, loadGroundTextures, weightsAt } from "../ground.js";
+import { MATTE_DRY } from "../look/shade.js";
 import { register } from "../registry.js";
+import { cutTiles } from "../detail/tilecut.js";
 
 register("tile", {
   id: "ground", order: 10,
@@ -29,7 +31,8 @@ register("tile", {
       geo.setAttribute("lu", new BufferAttribute(a.lu, 4, true)); geo.setAttribute("gw0", new BufferAttribute(a.w0, 4, true)); geo.setAttribute("gw1", new BufferAttribute(a.w1, 4, true));
       if (t.z === 9 && !st.gtex) st.gtex = loadGroundTextures(gdoc).then(st.kick); // (the PBR layers: once a near tile is in)
     }
-    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows, false, tile.wild);
+    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows, false, tile.wild, t.shore, !t.hf); mat.defines = { ...mat.defines, ...MATTE_DRY };
+    if (t.z === 9) cutTiles(mat); // (the hill over a street tile's road)
     const terr = new Mesh(geo, mat); terr.receiveShadow = true; terr.layers.enable(2); g.add(terr); st.uploadOnce(geo, pos);
     mats.push(mat);
   },

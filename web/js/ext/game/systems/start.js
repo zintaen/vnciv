@@ -5,7 +5,7 @@ import { ROAD } from "../world/materials.js";
 import { joined } from "../../../core/space.js";
 
 register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: its crowns query)
-  const { C, half, roadD, block, wet, treeAt, poles, lamps, bgeo, ground, crowns: crownsAt } = w;
+  const hubs = Object.values(w.hubs || {}), { C, half, roadD, block, wet, treeAt, poles, lamps, bgeo, ground, crowns: crownsAt } = w;
   // --- G1.5: where the player starts: on a dry sidewalk of a main street near the scene's centre, facing the most open
   // view, with a landmark in sight when one is near (scored over 16 headings; never in water or inside a building)
   function pickStart(strict = true) {
@@ -71,9 +71,11 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
       if (tried >= (strict ? 2000 : 90) || (tried >= 90 && best?.see > seeHalf) || (tried >= 450 && best?.see > 0.5)) break; // (the 90 nearest dry sidewalk spots, then on until one free of looming crowns faces a central landmark: a scene centred on a bridge has hundreds of wet ones first, Đà Nẵng)
       const hd = Math.atan2(row[i + 3] - row[i + 1], row[i + 2] - row[i]), off = (row.w ?? ROAD[row[0]].w) / 2 + 1.8;
       let dry = false;
-      for (const sd of [1, -1]) {
-        const x = (row[i] + row[i + 2]) / 2 + Math.sin(hd) * off * sd, y = (row[i + 1] + row[i + 3]) / 2 - Math.cos(hd) * off * sd;
-        if (Math.abs(x) > half - 60 || Math.abs(y) > half - 60 || block.hit(x, y, 0.8) || wet(x, y) || roadD(x, y) < off - 0.4 || w.sp.clear(x, y) < 0.6 || w.sp.rail(x, y) < 2) continue; // (not on the other carriageway, nor on a drawn one wider than its class, nor on a railway track)
+      const L2 = Math.hypot(row[i + 2] - row[i], row[i + 3] - row[i + 1]) / 2 - 2;
+      for (const sd of [1, -1]) for (const t of [0, 4, -4, 8, -8]) { // (the middle of the piece, else a few metres along it, where no trunk or post stands near)
+        if (t && Math.abs(t) > L2) break;
+        const x = (row[i] + row[i + 2]) / 2 + Math.sin(hd) * off * sd + Math.cos(hd) * t, y = (row[i + 1] + row[i + 3]) / 2 - Math.cos(hd) * off * sd + Math.sin(hd) * t;
+        if (Math.abs(x) > half - 60 || Math.abs(y) > half - 60 || block.hit(x, y, 0.8) || hubs.some((h) => Math.hypot(h.x - x, h.y - y) < 14) || wet(x, y) || roadD(x, y) < off - 0.4 || w.sp.clear(x, y) < 0.6 || w.sp.rail(x, y) < 2) continue; // (not on the other carriageway, nor on a drawn one wider than its class, nor on a railway track)
         if (!dry) { dry = true; tried++; }
         const gz = w.surface ? w.surface(x, y) : ground(x, y), crowns = crownsAt(x, y, 40); // (around the spot and its cameras)
         if ([...near(treeG, x, y), ...near(clutterG, x, y)].some(([px, py]) => Math.abs(px - x) < 5 && Math.abs(py - y) < 5)) continue; // not against a pole or a trunk
@@ -106,12 +108,13 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
           // most 8 % of its view by the rays regress 210 casts (the disc estimate above runs under them on tree-lined streets)
           if ((!best || ((see > 0.5) === (best.see > 0.5) ? sc > best.sc : see > 0.5)) && !(strict && rayCover({ x, y, yaw, gz, crowns }, 0.08) > 0.08)) best = { x, y, yaw, sc, see };
         }
+        break;
       }
     }
     return best || (strict ? pickStart(false) : { x: 0, y: 0, yaw: 0, sc: 0 });
   }
   const t0 = performance.now(), start = pickStart();
   start.ms = Math.round(performance.now() - t0);
-  // (the local vehicles and sidewalk walkers are planned around here; view() re-plans them 250 m on: lifeAt, lifeN)
+  // (the local vehicles and sidewalk walkers are planned around here; view() re-plans them REPLAN m on: lifeAt, lifeN)
   Object.assign(w, { start, pl: [start.x, start.y], lifeAt: [start.x, start.y], lifeN: 0 });
 } });

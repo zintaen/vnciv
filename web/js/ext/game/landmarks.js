@@ -267,6 +267,19 @@ function roof(B, ring, y, shape, rh, col, T) {
   }
 }
 
+const HOUSE = new Set(["temple", "pagoda", "khmer", "colonial", "caodai", "church", "mosque"]);
+/** The plain block that stands where a modelled landmark goes until its file is in (never bare ground): the outline when that is a building, and the parts, each with a flat top at its
+ *  height: OSM's, else the type's (no higher than the lowest part tagged), Wikidata's where the whole is one part.
+ *  A building OSM gives no outline: its model's own (kit: the kit.json entry's foot). → a row for shapes(), or null: grounds, bridges, boats, a flagpole's terraces. */
+export function standIn(r, kit = null) {
+  const P = (r.parts || []).filter((p) => p.length >= 12), T = TEMPLATES[r.template] || TEMPLATES.civic, area = (q) => { let a = 0; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) a += q[j] * q[i + 1] - q[i] * q[j + 1]; return Math.abs(a / 2); };
+  const tagged = P.filter((p) => !p[1] && p[0]).map((p) => p[0]), h = tagged.length ? Math.min(...tagged, T.h) : (P.length < 2 && r.facts?.height_m?.[0]) || T.h;
+  const parts = P.map((p) => [p[0] || h, p[1], "flat", 0, p[4], p[5], ...p.slice(6)]);
+  if (r.ring?.length >= 6 && r.tags?.building && !P.some((p) => !p[1] && area(p.slice(6)) > 0.8 * area(r.ring))) parts.push([h, 0, "flat", 0, "", "", ...r.ring]);
+  if (!parts.length && kit?.foot && (r.tags?.building || HOUSE.has(r.template))) parts.push([h, 0, "flat", 0, "", "", ...kit.foot.flatMap(([x, y]) => [x + r.x, y + r.y])]);
+  return parts.length ? { ...r, asset: null, walls: null, lines: null, parts } : null;
+}
+
 /** Parametric geometry of the rows not drawn by a kit model (`modelled`: a Set of row ids). */
 export function shapes(rows, ground = () => 0, modelled = new Set()) {
   const B = builder();
@@ -285,7 +298,7 @@ export function shapes(rows, ground = () => 0, modelled = new Set()) {
       const o = obb(p.ring), tower = h >= 2 * o.W && o.L < 1.6 * o.W; // (a tower-like part: no untagged roof on it)
       const shape = roofShape(p.roof) || (tower && T.roof_shape !== "cham" ? "flat" : T.roof_shape);
       const wall = colour(p.col, T.wall), rc = colour(p.rcol, shape === "flat" && !p.roof ? FLAT_TOP : T.roof);
-      if (!p.min) band(B, p.ring, y0, 0.5, 0.25, T.trim); // plinth (not under a part raised on others)
+      if (!p.min) band(B, p.ring, y0, 0.5, 0.07, T.trim); // plinth (not under a part raised on others; as far out as the houses', geom.js: who walks along the wall goes by the wall itself, and at 0.25 m his leg was in it)
       walls(B, p.ring, y0, y1, wall);
       if (h > 6 && T.roof_shape !== "cham") band(B, p.ring, y1 - 0.5, 0.5, 0.3, T.trim); // cornice
       if (T.roof_shape === "cham" && !p.roof) { // tiers of a Cham kalan: two receding storeys and a pointed top

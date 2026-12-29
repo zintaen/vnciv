@@ -59,6 +59,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from pipeline.slices import slices  # noqa: E402  (standard library only: `pull` runs on a bare python3)
 MANIFEST = "data/MANIFEST.json"
 BUCKET = "vnciv-raw"
 WRANGLER = ["npx", "--yes", "wrangler@4.169.0"]  # same pin as tools/tiles_upload.py
@@ -613,7 +615,7 @@ def _pmtiles_files_from_doc(doc) -> set[str]:
     def walk_o(o):
         if isinstance(o, dict):
             if ({"url", "dev_url", "sha256"} <= o.keys() or ("sha256" in o and str(o.get("file", "")).endswith(".pmtiles"))) and o.get("file"):
-                out.add(str(o["file"]))
+                out.update(f for f, _, _ in slices(o)) if o.get("slice") else out.add(str(o["file"]))
             elif "url" in o and "sha256" in o and str(o["url"]).startswith(TILES_ORIGIN) and str(o["url"]).endswith(".pmtiles"):
                 out.add(str(o["url"]).removeprefix(TILES_ORIGIN))
             for v in o.values():
@@ -981,6 +983,8 @@ def web_pull(root: Path = ROOT, get=fetch) -> int:
             cached += 1
             continue
         todo.append((rel, e, p))
+    if todo:
+        print(f"pull --web: {len(todo)} files, {sum(e['bytes'] for _, e, _ in todo) / 1e6:.0f} MB to download (Ctrl-C stops; what has arrived is kept)", flush=True)
 
     def pull_one(item):
         rel, e, p = item
@@ -1026,6 +1030,9 @@ def dev_pull(root: Path = ROOT) -> int:
     """Put every tile archive at web/<dev_url> from the CDN (or VNCIV_STORE_CACHE); a matching file is left alone."""
     n = 0
     cached = 0
+    lack = sum(a.get("bytes", 0) for a in dev_archives(root) if not (root / "web" / a["dev_url"]).is_file())
+    if lack:
+        print(f"pull --dev: {lack / 1e6:.0f} MB to download or take from the cache (optional: without them the game reads the same maps over the net)", flush=True)
     for a in dev_archives(root):
         p = root / "web" / a["dev_url"]
         if p.is_file() and p.stat().st_size == a.get("bytes", p.stat().st_size) and sha256_file(p) == a["sha256"]:
@@ -1037,14 +1044,16 @@ def dev_pull(root: Path = ROOT) -> int:
             continue
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".part")
-        req = urllib.request.Request(a["url"], headers={"User-Agent": "vnciv-store"})
+        urls = [a["url"].replace(a["file"], f) for f, _, _ in slices(a)] if a.get("slice") else [a["url"]]
 
         def get():
             h = hashlib.sha256()
-            with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
-                while chunk := r.read(1 << 20):
-                    h.update(chunk)
-                    f.write(chunk)
+            with open(tmp, "wb") as f:
+                for u in urls:
+                    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "vnciv-store"}), timeout=60) as r:
+                        while chunk := r.read(1 << 20):
+                            h.update(chunk)
+                            f.write(chunk)
             return h
         h = retried(get)
         if h.hexdigest() != a["sha256"]:

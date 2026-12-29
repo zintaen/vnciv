@@ -2,7 +2,7 @@
 // shadows are drawn, the far one every second time (or when the view has moved 2 m or turned a degree since: world.js drawAll), and in the last two nothing that would be a speck. (The far one every
 // fourth time let the shadow of a fast scooter trail it by more than a metre.)
 // They lie side by side in one texture, near to far, so the first n are a rectangle: the scissor keeps the rest.
-import { Frustum, Matrix4, MeshBasicMaterial, Sphere, Vector3 } from "../../../vendor/three/three.module.js";
+import { DepthTexture, Frustum, LessEqualCompare, LinearFilter, Matrix4, MeshBasicMaterial, RedFormat, Sphere, UnsignedIntType, Vector3, WebGLRenderTarget } from "../../../vendor/three/three.module.js";
 
 /** What a cascade is for: the shade that lies in its slice of the view (camera: from near to far metres before it), nowhere lower than y0. As seen from the sun that slice is a flat
  *  convex outline; what stands outside it, or wholly behind all of it, throws no shade anyone sees. → (centre, radius) => can it? pad: metres the view may move before the next picture. Pure. */
@@ -50,6 +50,11 @@ export function byMember(mesh) {
 /** The frustum of each cascade's camera, with its rule for specks: who draws by lists of his own asks it (viewcull.js). */
 export const frustumOf = new WeakMap();
 const SPECK = [0, 3, 2.5], SLACK = [[0.5, 0.02], [0.5, 0.02], [2, 0.02]]; // SPECK: texels, a caster with a smaller radius is left out of the cascade. SLACK: how far (m, and per metre of depth) the view may go before the next picture
+/** The renderer's own map for shadows by comparison (PCF), but with the smallest picture beside the depths: a framebuffer has one, nobody reads it, and in RGBA it took as much as they do (48 MB of the sun's 96). */
+function thinMap(sh) {
+  const w = sh.mapSize.x * sh.getFrameExtents().x, h = sh.mapSize.y * sh.getFrameExtents().y, m = new WebGLRenderTarget(w, h, { format: RedFormat }), d = (m.depthTexture = new DepthTexture(w, h, UnsignedIntType));
+  d.name = "sun.shadowMap"; d.compareFunction = LessEqualCompare; d.minFilter = d.magFilter = LinearFilter; return m;
+}
 /** lowest(camera, metres): the lowest ground in that much of its view. */
 /** Makes sh draw by turns: → turn(all), to be called right before every shadow pass; all: every cascade now (the camera moved or was cut). → how many are drawn. */
 export function byTurns(sh, lowest = () => -Infinity) {
@@ -62,6 +67,7 @@ export function byTurns(sh, lowest = () => -Infinity) {
       joinParts(o); return true;
     };
     f.intersectsSphere = (s) => { const c = sh._cameras[i]; return s.radius > (SPECK[i] * (c.right - c.left)) / sh.mapSize.x && (!sees[i] || sees[i](s.center, s.radius)) && Frustum.prototype.intersectsSphere.call(f, s); }; });
+  const end = sh.dispose; sh.dispose = function () { for (const f of sh._frustums) { delete f.intersectsObject; delete f.intersectsSphere; } end.call(this); }; // (a renderer that is gone keeps the last frustum it drew with, and through these the whole world of this sun: 490 MB for each lost context)
   sh.getViewportCount = function () { return n < count ? n : view.call(this); };
   sh.updateMatrices = function (light, camera) { // (the renderer asks for the count, then for this; whoever asks later gets them all)
     if (!camera) return; const m = n; n = count; for (let i = m; i < count; i++) old[i].copy(M[i]);
@@ -69,8 +75,8 @@ export function byTurns(sh, lowest = () => -Infinity) {
     for (let i = m; i < count; i++) M[i].copy(old[i]); // (a cascade not drawn now keeps the place its picture was taken from)
   };
   return (all) => {
-    if (all || !sh.map) k = 0; n = k % 2 === 0 ? count : count - 1; k++;
-    if (sh.map) { sh.map.scissorTest = n < count; sh.map.scissor.set(0, 0, n * sh.mapSize.x, sh.mapSize.y); }
+    if (all || !sh.map) k = 0; sh.map ??= thinMap(sh); n = k % 2 === 0 ? count : count - 1; k++;
+    sh.map.scissorTest = n < count; sh.map.scissor.set(0, 0, n * sh.mapSize.x, sh.mapSize.y);
     return n;
   };
 }

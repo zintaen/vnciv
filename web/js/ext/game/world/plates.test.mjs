@@ -10,6 +10,7 @@ import {
   PLATE_CACHE_CAP,
   attachVehiclePlates,
   clearPlateTextureCache,
+  dropVehiclePlates,
   getPlateAssets,
   makePlateSpec,
   plateTextureCacheSize,
@@ -124,6 +125,13 @@ try {
     getPlateAssets(s, s.format === "moto" ? "moto" : "long");
   }
   assert.ok(plateTextureCacheSize() <= PLATE_CACHE_CAP && plateTextureCacheSize() === 96, `cache capped at 96 (got ${plateTextureCacheSize()})`);
+  // a plate on a vehicle that still stands is never let go: the oldest unworn one goes, the worn ones once their vehicle is gone
+  const { Object3D } = await import("../../../vendor/three/three.module.js"), gone = new Set(), fit = { plate_R: { size: [0.19, 0.14], pos: [0, 0.6, -0.9], rot: [0, 3.14] } }, num = (i) => makePlateSpec({ stateAbbr: "HN", kind: "scooter", seed: 5000 + i, id: `worn_${i}` });
+  const stands = Array.from({ length: 30 }, (_, i) => { const m = attachVehiclePlates(new Object3D(), "scooter", num(i), { fit }), t = m.mounts[0].entry.texture; t.addEventListener("dispose", () => gone.add(i)); return m; });
+  for (let i = 100; i < 300; i++) getPlateAssets(num(i), "moto");
+  assert.equal(gone.size, 0, `none of 30 standing vehicles' plates let go (${gone.size} were)`); assert.equal(plateTextureCacheSize(), PLATE_CACHE_CAP);
+  for (const m of stands) dropVehiclePlates(m.group); for (let i = 300; i < 420; i++) getPlateAssets(num(i), "moto");
+  assert.equal(gone.size, 30, `all let go after their vehicles went (${gone.size})`); assert.equal(plateTextureCacheSize(), PLATE_CACHE_CAP);
   assert.equal(draws.length > 150, true, "2D canvas rendered plate text");
 } finally {
   delete globalThis.document;

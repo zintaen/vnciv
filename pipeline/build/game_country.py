@@ -32,7 +32,7 @@ from ..geo import UNIT, MapProjection
 from .game_city import SHIFT, true_place
 from .game_ground import ground_of
 from ..hexgrid import HexGrid
-from .world import FRAME, MARGIN
+from .world import FRAME, MARGIN, OFFSHORE_LON
 
 BIG = RAW / "big"
 DEM_DIR = BIG / "game_cop_dem_90"
@@ -303,54 +303,269 @@ def fine(cells=None):
     print(f"    {name}: {len(data) / 1e6:.1f} MB, {len(out)} tiles over {len(cells)} cells")
 
 
-def shore_cells(d):
-    """A z9 tile's classes with the shore where OpenStreetMap's coastline has it: they come by hexagons, and off a beach fields and houses
-    grew up to 300 m out in the sea. A cell mostly at sea is sea; a sea cell on land takes the nearest land's class."""
-    from .game_fartiles import coast_sea
-    cls = d["cls"].copy()
-    q = [[coast_sea(d, i, j) for i in (0, 1)] for j in (0, 1)]
-    if q[0][0] is None:
-        return cls
-    sea = np.block(q).reshape(64, 20, 64, 20).mean((1, 3)) > 127
-    lost = ~sea & (cls == 0)
-    cls[sea] = 0
-    land = np.argwhere(cls > 0)
-    if len(land):
-        for r, c in np.argwhere(lost):
-            k = land[((land - (r, c)) ** 2).sum(1).argmin()]
-            cls[r, c] = cls[tuple(k)]
+NO_PADDY = [(109.117, 15.382, 6000)]  # (lon, lat, m) islands whose cropland is no paddy, though low: Lý Sơn (garlic and onions, 330 ha: tapchicongthuong.vn, baochinhphu.vn)
+
+
+def isle_cells(x, y, _at={}):
+    """The cells of z9 tile x, y that an island of the 2D map (islands2d.json) reaches into: 64 × 64 bool."""
+    from rasterio.features import rasterize
+    if not _at:
+        doc = json.loads((ROOT / "web/data/islands2d.json").read_text())
+        for i in doc["islands"]:
+            p = np.array(i["p"], float).reshape(-1, 2).cumsum(0) / doc["q"] / side(9)
+            for a in range(int(p[:, 0].min()), int(p[:, 0].max()) + 1):
+                for b in range(int(p[:, 1].min()), int(p[:, 1].max()) + 1):
+                    _at.setdefault((a, b), []).append(p)
+    rings = [dict(type="Polygon", coordinates=[((p - (x, y)) * G).tolist()]) for p in _at.get((x, y), [])]
+    return rasterize(rings, (G, G), all_touched=True) > 0 if rings else np.zeros((G, G), bool)
+
+
+def reach(seed, where):
+    """The cells of `where` that touch `seed`, or one another from there on (eight neighbours)."""
+    got = np.zeros_like(where)
+    while True:
+        p = np.pad(got | seed, 1)
+        new = where & np.any([p[1 + b:1 + b + G, 1 + a:1 + a + G] for a in (-1, 0, 1) for b in (-1, 0, 1)], 0)
+        if (new == got).all():
+            return got
+        got = new
+
+
+def our_sea(x, y):
+    """Are the points (map units) in the sea of Hoàng Sa and Trường Sa? No other country's land lies in that box of the tiles: a cell "abroad" there is a bank of ours."""
+    lon, lat = to_lonlat(x, y)
+    return (lon > OFFSHORE_LON) & (lat < 17.5)
+
+
+def at_border(x, y, _at={}):
+    """The cells of z9 tile x, y within 5 km of the national land border (border2d_10.json): 64 × 64 bool."""
+    if not _at:
+        doc = json.loads((ROOT / "web/data/border2d_10.json").read_text())
+        ring = np.array(doc["ring"], float).reshape(-1, 2).cumsum(0) / float(doc["q"]) / side(9) * G
+        for i, j in doc["land"]:
+            for a, b in zip(ring[i:j], ring[i + 1:j + 1]):
+                for c in a + (b - a) * np.linspace(0, 1, 2 + int(np.hypot(*(b - a))))[:, None]:
+                    for t in {(int(u // G), int(v // G)) for u in (c[0] - 50, c[0] + 50) for v in (c[1] - 50, c[1] + 50)}:
+                        _at.setdefault(t, set()).add((int(c[0]) - t[0] * G, int(c[1]) - t[1] * G))
+    q, w = np.meshgrid(np.arange(G), np.arange(G))
+    return np.any([(q - a) ** 2 + (w - b) ** 2 <= 2500 for a, b in _at.get((x, y), [])] or [np.zeros((G, G), bool)], 0)
+
+
+def not_abroad(d):
+    """A z9 tile's cells marked "abroad" (14: land outside the national outline) that are ours: all of them in the sea of Hoàng Sa and Trường Sa, and on
+    our coast and islands every spot of up to 64 cells (the outline is coarser than the shore there; the land behind the border comes in wide pieces; within 5 km of the land border nothing is
+    ours by that but the islands)
+    → (banks: no coastline, no island: sea; spots: land)."""
+    cls, isle = d["cls"], isle_cells(d["x"], d["y"])
+    coast, left = (d["kind"] == 5).any(), cls == 14
+    x, y = (v.ravel() for v in grid_points(d["z"], d["x"], d["y"], 1))
+    none = np.zeros((G, G), bool)
+    if not left.any() or not (coast or isle.any() or our_sea(x, y)[0] or np.isin(cls, (0, 1, 14, 15)).all() and (cls == 0).any()):
+        return none, none
+    if not coast:
+        return (left & ~isle, left & isle) if our_sea(x, y)[0] or np.isin(cls, (0, 1, 14, 15)).all() else (none, left & isle)
+    spots = none.copy()
+    while left.any():
+        one = none.copy()
+        one[tuple(np.argwhere(left)[0])] = True
+        one |= reach(one, left)
+        left = left & ~one
+        if one.sum() <= 64:
+            spots |= one
+    if spots.any():
+        spots &= ~at_border(d["x"], d["y"])
+    return none, spots | (cls == 14) & isle
+
+
+def nearest_land(cls, lost):
+    """Fills the cells `lost` with the nearest land's class (sand where the tile has none)."""
+    cls[lost] = 0
+    land = np.argwhere((cls > 1) & (cls != 14))
+    for r, c in np.argwhere(lost):
+        cls[r, c] = cls[tuple(land[((land - (r, c)) ** 2).sum(1).argmin()])] if len(land) else 13
     return cls
 
 
-def relevel():
+def drowned(d, cls):
+    """The other false banks of a z9 tile (relevel, release 2): sea cells of its new classes that still stand more than 0.5 m out of the water, in the sea of Hoàng Sa
+    and Trường Sa and the southern shelf, where no coastline is mapped and no island of the 2D map lies."""
+    x, y = (v.ravel() for v in grid_points(d["z"], d["x"], d["y"], 1))
+    if (d["kind"] == 5).any() or not our_sea(x, y)[0]:
+        return np.zeros((G, G), bool)
+    h = d["h"]
+    return (cls == 0) & (np.maximum.reduce([h[1:, 1:], h[1:, :-1], h[:-1, 1:], h[:-1, :-1]]) > 5) & ~isle_cells(d["x"], d["y"])
+
+
+def ours_only(d):
+    """Release 1's small mend: nothing but the class "abroad" where it is ours (not_abroad) is corrected."""
+    cls = d["cls"].copy()
+    banks, spots = not_abroad(d)
+    cls[banks] = 0
+    return nearest_land(cls, spots)
+
+
+def shore_cells(d):
+    """A z9 tile's classes with the shore where OpenStreetMap's coastline has it: they come by hexagons, and off a beach fields and houses
+    grew up to 300 m out in the sea. A cell mostly at sea is sea, but not one with a house on its dry part; a sea cell on land takes the nearest
+    land's class; an islet's rim is not a river. Where no coastline passes, water and nameless land off the coast are the sea, but for the islands of
+    the 2D map. No cell of ours is "abroad" (not_abroad)."""
+    from rasterio.features import rasterize
+    from .game_fartiles import coast_sea
+    cls = d["cls"].copy()
+    x, y = (v.ravel() for v in grid_points(d["z"], d["x"], d["y"], 1))
+    lon, lat = (float(v[0]) for v in to_lonlat(x, y))
+    for a, b, r in NO_PADDY:
+        if np.hypot((lon - a) * 111320 * np.cos(np.radians(b)), (lat - b) * 110574) < r:
+            cls[cls == 2] = 3
+    banks, lost = not_abroad(d)
+    cls[banks] = 0
+    q = [[coast_sea(d, i, j) for i in (0, 1)] for j in (0, 1)]
+    if q[0][0] is None:
+        if not (d["kind"] == 5).any() and (our_sea(x, y)[0] or (cls == 0).any() and np.isin(cls, (0, 1, 15)).all()):
+            bare = np.isin(cls, (1, 15))
+            lost = lost | bare & isle_cells(d["x"], d["y"])
+            cls[bare] = 0
+        return nearest_land(cls, lost)
+    wet = np.block(q) > 127
+    sea = np.block(q).reshape(64, 20, 64, 20).mean((1, 3)) > 127
+    hx, hy = (d[k].astype(float) / 65535 for k in ("hx", "hy"))
+    dry = ~wet[np.minimum(hy * 1280, 1279).astype(int), np.minimum(hx * 1280, 1279).astype(int)]
+    sea[np.minimum(hy[dry] * 64, 63).astype(int), np.minimum(hx[dry] * 64, 63).astype(int)] = False
+    lost = (lost | (cls == 0)) & ~sea
+    cls[sea] = 0
+    # an island's rim: water cells of a closed coastline that touch the sea
+    at = np.r_[0, d["end"]]
+    rings = [d["xy"][at[k]:at[k + 1]].astype(float) / 65535 * 64 for k in np.flatnonzero(d["kind"] == 5)]
+    rings = [dict(type="Polygon", coordinates=[r.tolist()]) for r in rings if len(r) > 3 and np.allclose(r[0], r[-1])]
+    if rings:
+        lost |= reach(cls == 0, (rasterize(rings, (64, 64), all_touched=True) > 0) & (cls == 1))
+    return nearest_land(cls, lost)
+
+
+def sea_houses():
+    """The houses of the live archive that lie in the sea by the coastline (country.js clearHouses draws none of them) → data/sea_houses.json: named one by one, in groups
+    (200 m from house to house), the largest first. Groups of a sheltered bay are most likely rafts and stilt houses, which have no model yet; those round 13.53 N, 109.27 E (Sông Cầu) are nearly half of all."""
+    from pmtiles.reader import MmapSource, all_tiles
+    P = []
+    for (z, x, y), b in all_tiles(MmapSource(open(OUT_DIR / json.loads(MANIFEST.read_text())["archive"]["file"], "rb"))):
+        d = decode_tile(gzip.decompress(b)) if z == 9 else None
+        if d and len(d["hx"]) and not d["cls"].all():
+            i, j = (np.minimum(d[k] / 65535 * G, G - 1).astype(int) for k in ("hx", "hy"))
+            P += [((x + a / 65535) * side(9), (y + b / 65535) * side(9), int(s)) for a, b, s in zip(*(d[k][d["cls"][j, i] == 0] for k in ("hx", "hy", "hsize")))]
+    P, left, groups = np.array(P), set(range(len(P))), []
+    while left:
+        g, todo = [], [left.pop()]
+        while todo:
+            i = todo.pop()
+            g.append(i)
+            near = [j for j in left if np.hypot(*(P[j, :2] - P[i, :2])) < 0.2 * UNIT]
+            left.difference_update(near)
+            todo += near
+        lon, lat = to_lonlat(P[g, 0], P[g, 1])
+        groups.append(dict(n=len(g), at=[round(float(lon.mean()), 5), round(float(lat.mean()), 5)], houses=[[round(float(a), 5), round(float(b), 5), int(s)] for a, b, s in zip(lon, lat, P[g, 2])]))
+    groups.sort(key=lambda q: (-q["n"], q["at"]))
+    (ROOT / "data/sea_houses.json").write_text(json.dumps(dict(rule=" ".join(sea_houses.__doc__.split()), n=len(P), groups=groups), ensure_ascii=False, separators=(",", ":")).replace('{"n"', '\n{"n"') + "\n")
+    print(len(P), "houses in", len(groups), "groups")
+
+
+def beaches():
+    """Where OpenStreetMap maps a beach or sand (natural=beach, sand, shoal) at the sea: the 100 m land cells of the live archive that such an area touches, or that lie beside a sea cell it touches, within
+    200 m of the sea → web/data/game/beaches.json {z9 tile: cells by rows, each as the step from the one before}. The game lays sand there whatever the cell's class is (web/js/ext/game/shore.js).
+    Where nothing is mapped the shore is inferred: `kinds` has the near tiles whose nearest coastal hex of water2d.json (ext_water2d.py) is sand or dune (sand), mangrove or mud (mud)."""
+    import sqlite3
+    from pmtiles.reader import MmapSource, all_tiles
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+    from scipy.ndimage import binary_dilation, distance_transform_edt
+    from .h3grid import to_map
+    from .osm_full import STORE, dec
+    db, C = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True), {k[1:]: decode_tile(gzip.decompress(b))["cls"] for k, b in all_tiles(MmapSource(open(OUT_DIR / json.loads(MANIFEST.read_text())["archive"]["file"], "rb"))) if k[0] == 9}
+    by, seen = {}, set()
+    for tags, geom in db.execute("SELECT tags, geom FROM feat WHERE kind IN ('a', 'm') AND (tags LIKE '%beach%' OR tags LIKE '%sand%' OR tags LIKE '%shoal%')"):
+        if json.loads(tags).get("natural") not in ("beach", "sand", "shoal") or geom in seen:
+            continue
+        seen.add(geom)
+        rings = [np.stack(to_map(q[:, 0], q[:, 1]), 1) for q in map(np.array, dec(geom)) if len(q) > 2]
+        if rings:
+            lo, hi = (np.floor(f([f(r, axis=0) for r in rings], axis=0) / side(9)).astype(int) for f in (np.min, np.max))
+            for x in range(lo[0], hi[0] + 1):
+                for y in range(lo[1], hi[1] + 1):
+                    by.setdefault((x, y), []).append({"type": "Polygon", "coordinates": [[(float(a), -float(b)) for a, b in np.vstack([r, r[:1]])] for r in rings]})
+    out, none = {}, np.zeros((G, G), np.uint8)
+    for (x, y), shapes in sorted(by.items()):
+        if (x, y) not in C:
+            continue
+        c = np.block([[C.get((x + i, y + j), none) for i in (-1, 0, 1)] for j in (-1, 0, 1)])[G - 3:2 * G + 3, G - 3:2 * G + 3]
+        t = rasterize([(q, 1) for q in shapes], (G + 6, G + 6), transform=from_origin(x * side(9) - 3 * side(9) / G, -(y * side(9) - 3 * side(9) / G), side(9) / G, side(9) / G), all_touched=True).astype(bool)
+        on = ((t | binary_dilation(t & (c == 0), np.ones((3, 3)))) & (c > 1) & (distance_transform_edt(c > 0) <= 2))[3:-3, 3:-3]
+        if on.any():
+            out[f"{x}/{y}"] = np.diff(np.flatnonzero(on), prepend=0).tolist()
+    from ..hexgrid import HexGrid
+    web = MANIFEST.parent.parent
+    grid, coast, kinds = HexGrid(**json.loads((web / "world.json").read_text())["grid"]), json.loads((web / "water2d.json").read_text())["coast"], dict(sand=[], mud=[])
+    at = np.array([grid.center(*grid.col_row(i)) for i in coast["cells"]])
+    for (x, y), c in sorted(C.items()):
+        d = np.hypot(*(at - (np.array([x, y]) + 0.5) * side(9)).T)
+        if (c == 0).any() and (c > 1).any() and d.min() < 3 * grid.radius and (k := coast["kind"][int(d.argmin())]) in (0, 1, 4, 5):
+            kinds["sand" if k < 2 else "mud"].append(f"{x}/{y}")
+    MANIFEST.with_name("beaches.json").write_text(json.dumps(dict(version=1, rule=" ".join(beaches.__doc__.split()), source="© OpenStreetMap contributors, ODbL 1.0 (natural=beach, sand, shoal)", sources=["h3_osm_vietnam", "worldcover", "gmw_v3"], tiles=out, kinds=kinds), ensure_ascii=False, separators=(",", ":")) + "\n")
+    print(len(seen), "areas,", sum(map(len, out.values())), "cells in", len(out), "tiles;", {k: len(v) for k, v in kinds.items()})
+
+
+def sink(h, bank, land):
+    """The heights (dm) of a tile with the false banks taken down to 2 m under the sea (the sea's sheet lies 0.6 m under 0): every corner of a
+    cell of `bank`, none that a cell of `land` touches. Both are (G + 2)²: with the neighbour tiles' cells, so that no crack opens between them."""
+    near = lambda c: c[1:, 1:] | c[1:, :-1] | c[:-1, 1:] | c[:-1, :-1]
+    return np.where(near(bank) & ~near(land), np.minimum(h, -20), h)
+
+
+def relevel(heights=True, mend=shore_cells):
     """The archive's heights sampled again from today's Dem and the shore's cells by the coastline (shore_cells), all else in the tiles as it is: after a change of the ground alone
-    (game_ground.py) minutes instead of build()'s half hour → a new archive beside the old one, named in country.json."""
+    (game_ground.py) minutes instead of build()'s half hour (heights=False, command "shore": the shore alone, no terrain files needed) → a new archive beside the old one, named in country.json."""
     from pmtiles.reader import MmapSource, Reader, all_tiles
     from pmtiles.tile import zxy_to_tileid
     from pmtiles.writer import Writer
-    man, dem, at = json.loads(MANIFEST.read_text()), Dem(), 32
+    man, dem, at = json.loads(MANIFEST.read_text()), Dem() if heights else None, 32
     src, n, out = MmapSource(open(OUT_DIR / man["archive"]["file"], "rb")), 2 * (G + 1) ** 2, []
     big = moved = 0
-    parts, near = {}, {}
+    parts, near, bank, ours, isle = {}, {}, {}, {}, {}  # (isle: inside an island's outline on the 2D map no ground goes down, its lagoon's edge neither)
     for (z, x, y), b in all_tiles(src):
         raw = gzip.decompress(b)
-        lon, lat = to_lonlat(*(v.ravel() for v in grid_points(z, x, y, G + 1, 0)))
-        h = np.clip(np.rint(dem.sample(lon, lat, DEM_POOL[z]) * 10), -32768, 32767).astype("<i2")
-        rest = raw[at + n:]
+        h, rest = raw[at:at + n], raw[at + n:]
+        if heights:
+            lon, lat = to_lonlat(*(v.ravel() for v in grid_points(z, x, y, G + 1, 0)))
+            h = np.clip(np.rint(dem.sample(lon, lat, DEM_POOL[z]) * 10), -32768, 32767).astype("<i2").tobytes()
         if z == 9:
-            c = near[(x, y)] = shore_cells(decode_tile(raw))
+            d = decode_tile(raw)
+            c = near[(z, x, y)] = mend(d)
+            isle[(z, x, y)] = isle_cells(x, y)
+            bank[(z, x, y)] = (np.frombuffer(rest[:G * G], np.uint8).reshape(G, G) == 14) & (c == 0)
+            ours[(z, x, y)] = (np.frombuffer(rest[:G * G], np.uint8).reshape(G, G) == 14) & (c != 14)
+            if mend is shore_cells:
+                bank[(z, x, y)] |= drowned(d, c)
             rest = c.tobytes() + rest[c.size:]
-        parts[(z, x, y)] = raw[:at] + h.tobytes(), rest
-    for (z, x, y), (head, rest) in parts.items():
-        if z == 7:  # (its classes are the modes of its children's, as build() makes them: the moved shore too)
-            c = np.frombuffer(rest[:G * G], np.uint8).reshape(G, G).copy()
-            q = G // 4
+        parts[(z, x, y)] = raw[:at] + h, rest
+    for (z, x, y), (head, rest) in sorted(parts.items(), key=lambda t: -t[0][0]):
+        if z < 9:  # (a z7 tile's classes are the modes of its children's, as build() makes them: the moved shore too; a cell "abroad" takes them in every tile)
+            c, q = np.frombuffer(rest[:G * G], np.uint8).reshape(G, G).copy(), G // 4
+            old, low = c.copy(), np.zeros((G, G), bool)
             for j in range(4):
                 for i in range(4):
-                    if (k := near.get((x * 4 + i, y * 4 + j))) is not None:
-                        c[j * q:(j + 1) * q, i * q:(i + 1) * q] = block_mode(k, 4)
-            moved += c.tobytes() != rest[:G * G]
-            rest = c.tobytes() + rest[G * G:]
+                    if (k := near.get((z + 2, x * 4 + i, y * 4 + j))) is not None:
+                        at7 = np.s_[j * q:(j + 1) * q, i * q:(i + 1) * q]
+                        now = block_mode(k, 4)
+                        low[at7] = bank[(z + 2, x * 4 + i, y * 4 + j)].reshape(q, 4, q, 4).any((1, 3)) & (mend is shore_cells)
+                        c[at7] = now if mend is shore_cells and z == 7 else np.where((c[at7] == 14) & ours[(z + 2, x * 4 + i, y * 4 + j)].reshape(q, 4, q, 4).any((1, 3)), now, c[at7])
+            c[our_sea(*(v.ravel() for v in grid_points(z, x, y, G))).reshape(G, G) & np.isin(c, (1, 14, 15) if mend is shore_cells else (14,))] = 0
+            near[(z, x, y)], bank[(z, x, y)] = c, ((old == 14) | low) & (c == 0)
+            ours[(z, x, y)] = (old == 14) & (c != 14)
+            moved += (c != old).any()
+            parts[(z, x, y)] = head, c.tobytes() + rest[G * G:]
+    around = lambda of, z, x, y, no: np.block([[of.get((z, x + i, y + j), no) for i in (-1, 0, 1)] for j in (-1, 0, 1)])[G - 1:2 * G + 1, G - 1:2 * G + 1]
+    for (z, x, y), (head, rest) in parts.items():
+        if (b := around(bank, z, x, y, np.zeros((G, G), bool))).any():
+            h = sink(np.frombuffer(head[at:], "<i2").reshape(G + 1, G + 1), b, (around(near, z, x, y, np.zeros((G, G), np.uint8)) > 1) | around(isle, z, x, y, np.zeros((G, G), bool)))
+            head = head[:at] + h.astype("<i2").tobytes()
         g = gzip.compress(head + rest, 9, mtime=0)
         big = max(big, len(g))
         out.append((zxy_to_tileid(z, x, y), g))
@@ -373,7 +588,7 @@ def relevel():
     MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
     from ..street.level import follow
     follow()  # (level.json counts the squares of the live archives)
-    print(f"    {name}: {a['bytes'] / 1e6:.1f} MB, {len(out)} tiles, {moved} of z7 changed, largest {big} (cap {MAX_TILE})")
+    print(f"    {name}: {a['bytes'] / 1e6:.1f} MB, {len(out)} tiles, {moved} of z5 and z7 changed, largest {big} (cap {MAX_TILE})")
 
 
 class Dem:
@@ -1214,4 +1429,4 @@ def colours():
 if __name__ == "__main__":
     import sys
     a = sys.argv[1:] or ["build"]
-    fine(a[1:]) if a[0] == "fine" else {"fetch": fetch, "build": build, "relevel": relevel, "colours": colours}[a[0]]()
+    fine(a[1:]) if a[0] == "fine" else {"fetch": fetch, "build": build, "relevel": relevel, "shore": lambda: relevel(False), "ours": lambda: relevel(False, ours_only), "seahouses": sea_houses, "beaches": beaches, "colours": colours}[a[0]]()

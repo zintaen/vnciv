@@ -388,7 +388,7 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
     ...input,
     offroad: !nr && !!env.graph && !K.free,
     speedScale: speedScaleOf(vh), hurt: handling(vh, st.kind),
-  }, clamp(dt, 0.001, 0.1), { now, water: env.water, hit: env.hit });
+  }, clamp(dt, 0.001, 0.1), { now, water: env.water, hit: env.hit, mu: env.mu });
   for (const de of dynEv) {
     ev.push(de);
     if (de.type === "bump" && de.with === "building") {

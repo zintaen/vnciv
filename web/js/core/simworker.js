@@ -6,6 +6,8 @@
 //     FIELDS per agent (id, kind, group, x, y, h, alpha, v, svc, urgent, way (its street's OSM way), vx, vy (its way for the next left s), on (its speed after that); kind / group / svc ("": none; core/priority.js) as indexes into strings), transferred; posts: the police who direct traffic there;
 //   {type: "signs", key, rows} → the standing signs (core/law.js lawRows) its traffic keeps to from now on (open: rows, the same);
 //   {type: "back", key, b: {id, kind}, x, y, h} → who was knocked off the road there drives on (core/traffic.js rejoin), in the square or the tile the place is in;
+//   {type: "call", key, c: {id, svc, x, y, from?}} → a vehicle of that service comes to (x, y) (core/calls.js), or the one called with that id goes there instead; the replies' calls [{id, at, a (its agent), x, y, h, v}] say how far it is;
+//   {type: "home", key, id, to?} → its work there is done: it drives to {x, y} if given, and on as anybody;
 //   {type: "close", key}.
 import { buildGraph, pointAt } from "./graph.js";
 import { decodeRoads, DRIVEN } from "./roads.js";
@@ -38,7 +40,7 @@ function seamOf(R) {
         if (q === R || !q.frame || !q.sim?.sim) continue;
         const [u, v] = across(R, q, x, y); if (!inside(q, u, v)) continue;
         const b = q.sim.sim.adopt(a, u, v, h + turnOf(R.frame) - turnOf(q.frame), q.sim.wall < R.sim.wall - 0.25 ? q.sim.next : undefined);
-        if (b && b !== "wait") { [b.px, b.py] = a.px === undefined ? [b.x, b.y] : across(R, q, a.px, a.py); return "gone"; }
+        if (b && b !== "wait") { if (a.call) { const c = a.call; q.sim.sim.take(b, c, ...(c.x === undefined ? [u, v] : across(R, q, c.x, c.y))); c.run = q; } [b.px, b.py] = a.px === undefined ? [b.x, b.y] : across(R, q, a.px, a.py); return "gone"; }
         return b;
       }
       return null;
@@ -74,6 +76,17 @@ export function back(R, b, x, y, h) {
   }
   return null;
 }
+/** c {id, svc, x, y, from {x, y} | null} in R's frame: a vehicle of that service is sent there, in the square or the tile the place is in. */
+export function call(R, c) {
+  const q = (R.frame && [...runs.values()].find((r) => r.frame && r.sim?.sim && inside(r, ...across(R, r, c.x, c.y)))) || R; if (!q.sim?.sim) return;
+  const there = (p) => { if (q === R) return p; const [x, y] = across(R, q, p.x, p.y); return { x, y }; };
+  const o = R.calls?.get(c.id); if (o) { const p = o.run === R ? c : (([x, y]) => ({ x, y }))(across(R, o.run, c.x, c.y)); o.run.sim.sim.move(o, p.x, p.y); return; } // (one on its way is told the new place)
+  (R.calls ||= new Map()).set(c.id, q.sim.sim.call({ svc: c.svc, ...there(c), from: c.from ? there(c.from) : null, run: q }));
+}
+/** The one called with this id is done there: it drives to {x, y} (R's frame) and on as anybody. */
+export function home(R, id, to = null) { const c = R.calls?.get(id); if (!c) return; R.calls.delete(id); if (to && c.run !== R) { const [x, y] = across(R, c.run, to.x, to.y); to = { x, y }; } c.run.sim.sim.home(c, to); }
+/** Those called and not done, in R's frame. */
+export const callsOf = (R) => (R.calls ? [...R.calls].map(([id, c]) => { const a = c.a; if (!a) return { id, at: c.at }; const q = c.run, [x, y] = q === R ? [a.x, a.y] : across(q, R, a.x, a.y); return { id, at: c.at, a: a.id, x, y, h: q === R ? a.h : a.h + turnOf(q.frame) - turnOf(R.frame), v: a.v }; }) : []);
 export function leave(R, key) { R.seen.delete(key); if (!R.seen.size) runs.delete(R.id); }
 /** One viewer's step: who stands in the way and who looks from where holds for the run until that viewer's next step (2 s). */
 export function look(R, key, t, budget, obstacles, view) {
@@ -90,6 +103,8 @@ export function handle(m) {
   if (!sim) return null;
   if (m.type === "close") { sims.delete(m.key); leave(sim, m.key); return null; }
   if (m.type === "back") { back(sim, m.b, m.x, m.y, m.h); return null; }
+  if (m.type === "call") { call(sim, m.c); return null; }
+  if (m.type === "home") { home(sim, m.id, m.to); return null; }
   if (m.type === "signs") { bindLaw(sim.g, m.rows); return null; }
   look(sim, m.key, m.t, Infinity, m.obstacles || [], m.view || null);
   const A = sim.agents, buf = new Float64Array(A.length * FIELDS);
@@ -97,7 +112,7 @@ export function handle(m) {
     const a = A[i];
     buf[o] = a.id; buf[o + 1] = si(a.kind); buf[o + 2] = si(a.group); buf[o + 3] = a.x; buf[o + 4] = a.y; buf[o + 5] = a.h; buf[o + 6] = a.alpha; buf[o + 7] = a.v; buf[o + 8] = si(a.svc || ""); buf[o + 9] = a.urgent; buf[o + 10] = a.way; buf[o + 11] = a.vx; buf[o + 12] = a.vy; buf[o + 13] = a.on;
   }
-  return { key: m.key, t: m.t, left: sim.sim.left, buf, strings, posts: postsOf(sim) };
+  return { key: m.key, t: m.t, left: sim.sim.left, buf, strings, posts: postsOf(sim), calls: callsOf(sim) };
 }
 
 if (globalThis.WorkerGlobalScope && globalThis instanceof globalThis.WorkerGlobalScope) {

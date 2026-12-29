@@ -1112,26 +1112,25 @@ phone layout's twins of a hidden top-bar control (`#btn-*-b`, `#btn-data-m`) cou
 two visible elements (desktop, phone, role-play) or when a removed second opener comes back (`GONE`). Keyboard
 shortcuts and hash links are not openers. Search finds places and data (themes, layers, presets, history events, a
 year), never a feature. In-feature navigation (a hub tab, a journey's end card to another journey) is not an opener.
-**Top bar (phase J).** Flag · search · four primary buttons, in this order: `#btn-game` "🎮 Nhập vai /
-Role-play" (accent colour; a badge with the live online count while `app.game.counts.total` > 0), `#btn-journeys` "🎬
+**Top bar (phase J).** Flag · search · three primary buttons, in this order: `#btn-journeys` "🎬
 Hành trình / Journeys", `#btn-data` "📊 Số liệu / Data", `#btn-more` "⋯" (a WAI-ARIA menu: Chia sẻ & tải về, Trợ giúp,
-Ngôn ngữ, Ủng hộ / Tác giả; on phones also Số liệu and the minimap). The three slots are static in index.html
+Ngôn ngữ, Ủng hộ / Tác giả; on phones also Số liệu and the minimap). The role-play has no button (owner 2026-12-24): the
+zoom leads into it (see "The way down"), and `#btn-resume` "Chơi tiếp / Go on playing" (`data-opens="game"`) stands in the ⋯
+menu, on computers only, while localStorage holds a character or a place; it opens where the player last was. The slots are static in index.html
 (`.tb-primary`, space reserved from the first paint: no layout shift); main.js gives them their icon and short label.
 The Map (layers) button stays in the bottom row. Phones: the top bar keeps the flag and the name (no national figures in the top bar since 2026-11-30: they are
 📊 Số liệu › Toàn quốc); the bottom row is
-`#btn-lenses` 🗺 Bản đồ · `#btn-search-b` 🔍 · `#btn-journeys-b` 🎬 · `#btn-game-b` 🎮 · `#btn-more-b` ⋯ (the two middle
-ones click their top-bar slot).
-**Claiming a slot.** `app.ui.addTopButton({id: "btn-game" | "btn-journeys" | "btn-data", onClick, title})` fills that slot
+`#btn-lenses` 🗺 Bản đồ · `#btn-search-b` 🔍 · `#btn-journeys-b` 🎬 · `#btn-more-b` ⋯ (`#btn-journeys-b` clicks its top-bar slot).
+**Claiming a slot.** `app.ui.addTopButton({id: "btn-journeys" | "btn-data", onClick, title})` fills that slot
 instead of adding a button (`menu`, `section`, `icon` and `label` are ignored: the bar keeps its own; `title` becomes
 the tooltip and the spoken name after the label) and returns the slot's button; a later call with the same id replaces
-the handler. A click on a slot before its extension has claimed it is held and replayed once it does (`btn-game`
-also hurries the late-loaded game module). `aria-pressed` set on a slot shows it as pressed. J1 (ext/story, "🎬 Hành
-trình") registers `btn-journeys` this way; ext/game registers `btn-game` (its `menu: true` is ignored); ext/analysis
+the handler. A click on a slot before its extension has claimed it is held and replayed once it does. `aria-pressed` set on a slot shows it as pressed. J1 (ext/story, "🎬 Hành
+trình") registers `btn-journeys` this way; ext/analysis
 registers `btn-data`.
 **Other top-bar buttons.** `app.ui.addTopButton({id, icon, label, onClick, title, menu?, section?}) → button` with any
 other id goes into the ⋯ menu (role=menuitem), at the end of its labelled section (`section`: "share" Chia sẻ, "data"
 Dữ liệu, "map" Trên bản đồ (default), "app" Khác; each a role=group, hidden while empty): the bar itself never grows
-past four buttons (`menu: false` is treated like `menu: true`). Ids, `click()` and `focus()` keep working; focusing an
+past three buttons (`menu: false` is treated like `menu: true`). Ids, `click()` and `focus()` keep working; focusing an
 item of the closed menu lands on `#btn-more`, and `aria-pressed` on an item becomes `menuitemcheckbox` / `aria-checked`.
 Default map layers and presets: see "Map toggles and items" above.
 
@@ -1265,7 +1264,9 @@ registered item's `active()` is true, and only while motion is enabled.
 * **Covered** (`app.motion.pause(true, who)`: the role-play, A1's street view): the map draws nothing. A layer that holds
   close-zoom memory registers `app.motion.releasable({id, release(), restore()})` once: `release()` runs as the first
   view covers the map, `restore()` as the last one leaves; the map draws again once every promise `restore()` returned
-  has settled (at most 2.5 s), its last frame held on the canvas meanwhile, so nothing pops in. `release(who)` gets the
+  has settled (at most 2.5 s), its last frame held on the canvas meanwhile, so nothing pops in. With `early: true` its
+  `restore()` is called sooner too, once the street's way back up has begun (`app.motion.soon()`, `app.paintAhead()`), and again
+  at the uncovering: the second call must find it done. `release(who)` gets the
   covering view's pause name and returns whether it freed anything; then `app.motion.settled()` (awaited by the
   role-play before its world build and by A1 before its city) resolves 800 ms later at an idle moment, so the collector
   takes the map's dead buffers first; at once otherwise. (ext/people life2d: the places and the country plans, ~25 MB on
@@ -2574,6 +2575,11 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
     uv run --group h3 python -m pipeline.build.game_streets   # ~7 min warm-up the first time (extract + footprints), ~6 min after
     uv run python tools/tiles_upload.py --streets             # → R2 (`--streets --dry-run`, `--streets --check`)
 
+An archive over 500 MB: `tools/tiles_upload.py --streets --slice` first. The CDN keeps no file over 512 MB at its edge (20 kB reads, median:
+194 ms at 591 MB against 95 ms at 440 MB, 2026-12-28), so the manifest's `archive.slice` (bytes, 256 MiB) says that the store holds
+`<name>.0.pmtiles`, `<name>.1.pmtiles`, …, the same bytes cut there; `file`, `bytes` and `sha256` stay the whole's, as does the local copy
+(`pipeline/slices.py`; the reader: `sliced` in `ext/h3/pmtiles.js`; tests/test_slices.py).
+
 * **Sources**: the OSM extract (`h3_osm_vietnam`), Microsoft Global ML Building Footprints (`h3_ms_buildings`),
   GHS-BUILT-H 2018 (`game_ghsl_height_100m`), the
   graph's law and sign rules (`law36_2024`, `core_qcvn41_2024`, as core/roads). A derived database of OSM (ODbL).
@@ -3055,8 +3061,8 @@ Contextual only (no button, no menu): everything is reached through the E prompt
   src}, thung | pottery: {kind, radius_m, places: [{name, map, …}], url, quote}}}`. Each `quote` is word for word from
   its Vietnamese Wikipedia article (the build checks it; `tests/test_playlife.py` again when the raw files exist).
 * **services.json** (`web/data/game/services.json`, ~15 kB, `uv run python -m pipeline.build.game_services`):
-  `{version, osm_date, sources, rules, scenes: {scene id: {clinic | police | pho: [[x, y, name] … ≤ 6]}}}`, scene metres.
-  The game stands its clinic, police post and phở shop on the nearest free roadside plot to a site (social/hubs3d.js).
+  `{version, osm_date, sources, rules, scenes: {scene id: {clinic | police | pho | repair | tailor: [[x, y, name] … ≤ 6]}}}`, scene metres.
+  The game stands its places in the rows of plain houses, facing their street, near such a site where there is one (the one rule: social/hub_sites.js; count: `ALL=1 node web/js/ext/game/social/hub_sites.test.mjs`).
 * **mapillary-signs/*.geojson.gz**, property `h`: the way the sign's face looks (compass degrees, Mapillary's
   `aligned_direction`; `python -m pipeline.build.mapillary_signs facing`). Checked on 77 signs against the photos they were found in:
   within 45° of the way to the camera in 74, never opposite. A sign without it: whom it faces is worked out (`world/mapillary.js`).
@@ -3068,6 +3074,12 @@ Contextual only (no button, no menu): everything is reached through the E prompt
   `{version, osm_date, source, rules, totals, rows: [[lon, lat, barrier, lamps, bell] …]}`, every level crossing of OSM.
   barrier: 0 not mapped, 1 none, 2 half, 3 two halves, 4 full; lamps, bell: 0 not mapped, 1 none, 2 there. Planned per scene by
   `world/crossings.js`, drawn and moved by the trains' timetable in `systems/crossings.js`.
+* **rail_decks.json** (`web/data/game/rail_decks.json`, ~55 kB gz, `node tools/rail_decks.mjs <streets archive> --part i/n -o part.json`,
+  then `--join`; again for every new street archive): `{version, source, archive, rules, tiles: {"x/y": [[bridge, 1 deck | 0 street, OSM
+  way | 0, x, y, h, dx, dy, dh, …] …]}}`: how high (cm over the ground) the streets' bridges over railways lie and the streets that climb to
+  them, worked out over the whole line across the tiles; x, y in dm of the tile's frame, each point less the one before. `detail/tiles.js
+  loadDecks` hands a tile its rows, `world/bridges.js` storedDecks draws them; a tile raises only bridges that are not in it. Count:
+  `node tools/rail_bridges.mjs <streets archive> [--old]`.
 * **C10 interiors** (`life/index.js`, `life/interior.js`): a door prompt at every scene landmark whose template has an
   interior (reach = the outline's farthest vertex + 6 m, 20 without one, ≤ 60) and at the listed places; inside, a room
   of its own (one style per type, kit culture packs + procedural textures, illustrative) drawn by the world's renderer
@@ -3682,7 +3694,20 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
   in, on every device, while a model's level loads. The old hand-made sheets (sprites, -v, -r, -n, -w) and their
   Blender scripts are deleted (divassets): street/atlas.js, atlas-v.js, regions/sprites.js, nature/sheet.js and
   wildlife/sprites.js keep their API (`*Ready` = true) and hand every call to the seam; false = not drawn yet.
-* **A1** (`street.js`): over a square at the closest zoom, a zoom-in worth 1.8× within 1.2 s (wheel, keys, pinch: the
+* **The way down** (`seam.js`, `step.js`, game/flight.js; on by default on computers, hook.js `goesDown`: not on a phone
+  (core/touch.js), in an embed or with `?seamless=0`, which tests use): one more step of the wheel or of `+` at the map's
+  last level (160) flies to the street under the pointer, into the role-play itself, whose session is built unseen under the
+  map while it rests over a city closer than the flat map goes (`NEAR` 41; `mode.js` `under`). Who only looks at the map
+  pays little: from the city level (2.8) to 40 at most 5 MB are fetched ahead (`quiet` first files of data/game/ahead.json, once a
+  visit), nothing farther out, nothing with data saver on or a slow line (there a step down starts it all, and
+  the line says so; whoever has waited 12 s after his step is told that it goes on by itself; tools/map_visit.py measures it); Esc, or the wheel past the farthest, leads back. Landed, the scene and
+  the place are the player's (`stands()`) and are saved, character or not. A step before the layer is loaded is kept
+  (`app.seamLater(x, y, link)` → `app.seamWish`) and loads it. Where it goes no farther the line `.seam-line` says why: no
+  graphics chip (`weak()`), too slow, `?twofive=0`, no scene within 120 km, the houses not in the live archive yet, or not
+  loaded (tried again). The refusal for missing houses has no switch: core/build_level.js `unbuilt` reads level.json, whose
+  `cells` pipeline/street/level.py `follow()` counts from the live archives' own lists, so an archive that holds every
+  square refuses nothing. **Making another archive live must call `follow()`** (the builds and tiles_upload --promote do).
+* **A1** (`street.js`; only where the way down is off: an embed, `?seamless=0`): over a square at the closest zoom, a zoom-in worth 1.8× within 1.2 s (wheel, keys, pinch: the
   camera's zoomBy / zoomAt) at an anchor at least 250 m inside the square opens the street view: world.js
   `buildWorld` into the layer's renderer and canvas (clean look, no post chain; the scene's data, kit and timetables as
   the mode loads them), the map's hour and live weather (core/clock), the same shared sim as traffic. The camera flies
@@ -3690,8 +3715,7 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
   overview (pitch 0.55 rad, 50°, 90 m), fading in over the map (empty land shows the map below; place names below
   320 m). A view only: drag pans, shift/right drag or two fingers turn, wheel/pinch zoom (12–900 m), arrows; past 900 m,
   ← Map or Esc it flies back and the map stands at the spot reached. The player's saved spot, stamps and progress are
-  never written (no teleport); 🎮 (top bar / phone row) from the view opens the role-play where the player last was with
-  `{city}` (mode.js linkNote offers the trip). No new button: the zoom is the opener.
+  never written (no teleport). No new button: the zoom is the opener.
 
 ## Everyday-life kit packs (stream divassets: tools/blender/vnkit_d*.py)
 

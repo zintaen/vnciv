@@ -4,6 +4,9 @@
     python -m pipeline.model_standard veh=car_audi_a1  one model: each step and what is missing
     python -m pipeline.model_standard --class plant    one class
     python -m pipeline.model_standard --makers         what models are made with: source, licence, link
+    python -m pipeline.model_standard --file X.glb thing   a file that is in no list yet (its pieces lie beside it)
+
+The checks read shapes with numpy, which `uv run python -m ...` brings along (about 32 MB, once).
 
 A key is the model's address in the asset manager: veh=<id>, char=<id>, or the catalog's id. `why` is shown there: plain
 Vietnamese. Nothing here is stored, so nothing can drift from the files."""
@@ -19,7 +22,10 @@ import sys
 import zlib
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # (--makers and --damage go without)
+    np = None
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = "web/assets/game"
@@ -402,7 +408,7 @@ def steps(m: dict, look: dict | None = None, root: Path = ROOT) -> list[dict]:
     if top.get("pieces") and (kept or cls in ("house", "person", "animal")):
         miss[6].append("loại này không được vỡ mà lại có mảnh vỡ")
     elif cls in MAX_PIECES and not kept:
-        miss[6] += _pieces(top, cls, root)
+        miss[6] += _pieces(top, cls, m.get("beside") or root / GAME)
 
     L = m["levels"]
     if (L[0] or TINY) > TINY and len(L) < 3 and cls != "effect":
@@ -433,11 +439,11 @@ def _under_joint(j, n):
     return any(i in q.get("children", ()) and (q.get("extras") or {}).get("joint") for q in j["nodes"])
 
 
-def _pieces(top, cls, root):
+def _pieces(top, cls, g):
     rel = top.get("pieces")
     if not isinstance(rel, str):
         return ["chưa có mảnh vỡ làm sẵn"]
-    g = (root / GAME).resolve()
+    g = g.resolve()
     f = (g / rel).resolve()
     if g not in f.parents or not f.is_file():
         return ["không thấy tệp mảnh vỡ"]
@@ -506,7 +512,16 @@ def main(argv):
         for w in makers()["makers"]:
             print(f"{w['name']} | {w['licence']} | {w['link']} | {w['why']}")
         return
-    M, marks = models(), looks()
+    if np is None:
+        raise SystemExit("numpy is missing here; this brings it along (about 32 MB, once): uv run python -m pipeline.model_standard " + " ".join(argv))
+    if argv[:1] == ["--file"]:
+        f, cls = Path(argv[1]) if argv[1:] else None, argv[2] if argv[2:] else ""
+        if cls not in ("thing", "plant", "house", "animal") or not f.is_file():  # (vehicles and people are judged with their line in the lists)
+            raise SystemExit("--file FILE.glb thing|plant|house|animal")
+        t = sum(j["accessors"][p["indices"]]["count"] // 3 for j in [head(f)] for q in j["meshes"] for p in q["primitives"] if "indices" in p)
+        M, marks, argv = {f.stem: dict(cls=cls, name=f.stem, file=f, node=None, rec={}, levels=[t], beside=f.parent)}, {}, [f.stem]
+    else:
+        M, marks = models(), looks()
     if argv and argv[0] != "--class":
         m = M.get(argv[0])
         if not m:

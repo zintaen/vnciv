@@ -317,6 +317,32 @@ export function roomsBy(core, H, open = []) {
   }
   return { room, near, straight };
 }
+/** The road file doc with its long two-way edges cut where the houses leave no room for two to pass: the strip (`shared`) is then that place and a little before
+ *  and after it, not the whole edge (a house 2.5 m from the middle of a trunk road held its 789 m to one vehicle at a time). core, H, room: as for roomsBy.
+ *  The first piece keeps its place in the file; a turn ban goes to the piece at its node, a sign to the piece nearest it. Not where nobody passes at all. */
+const BEFORE = 6, HOLD = 40; // m: the strip begins so far before the house; a piece shorter than HOLD between strips, or before one, stays with it: nobody could wait there
+export function cutNarrow(doc, core, H, room) {
+  const walls = polyGrid(H, 2), at = [0, 0, 0], need = LANE_MIN + WALL, out = { ...doc, nodes: doc.nodes.slice(), edges: doc.edges.slice() }, parts = new Map();
+  const tight = (x, y) => { let hit = false; walls.each(x - need, y - need, x + need, y + need, (k) => { hit ||= inRing(H[k], x, y, 2) || ringDist(H[k], x, y, 2) < need; }); return hit; };
+  for (const e of core.edges) {
+    const r = (room[e.row] || Infinity) / 10; if (e.oneway || e.cls > 4 || e.layer || e.flags & 24 || r < LEAST || r >= 2 * LANE_MIN || e.len < 2 * HOLD || edgeWidth(e) < 2 * LANE_MIN || e.laneW && e.laneW < LANE_MIN) continue; // (else one at a time all along anyway)
+    const S = []; for (let s = 0; s < e.len + 0.5; s += 0.5) { pointAt(e, s, 1, 0, at); if (!tight(at[0], at[1])) continue; const u = S.at(-1), a = s - BEFORE < HOLD ? 0 : s - BEFORE, b = e.len - s - BEFORE < HOLD ? e.len : s + BEFORE; if (u && a - u[1] < HOLD) u[1] = b; else S.push([a, b]); }
+    const cuts = S.flat().filter((s) => s > 0 && s < e.len); if (!cuts.length) continue;
+    const row = doc.edges[e.row], ps = []; let from = row[0], s0 = 0;
+    for (const s of [...cuts, e.len]) {
+      const q = [from, row[1], row[2]]; for (let i = 1; i < e.cum.length - 1; i++) if (e.cum[i] > s0 + 0.05 && e.cum[i] < s - 0.05) q.push(e.pts[2 * i], e.pts[2 * i + 1]);
+      if (s < e.len) { let i = 1; while (e.cum[i] < s) i++; const f = (s - e.cum[i - 1]) / (e.cum[i] - e.cum[i - 1]); q[1] = from = out.nodes.push(...[0, 1].map((k) => Math.round((e.pts[2 * i - 2 + k] * (1 - f) + e.pts[2 * i + k] * f) * 100) / 100)) / 2 - 1; }
+      ps.push(ps.length ? out.edges.push(q) - 1 : (out.edges[e.row] = q, e.row)); s0 = s;
+    }
+    parts.set(e.row, ps);
+  }
+  if (!parts.size) return doc;
+  const end = (k, n) => { const ps = parts.get(k); return ps && doc.edges[k][1] === n ? ps.at(-1) : k; };
+  out.restrictions = (doc.restrictions || []).map(([f, n, t, ...q]) => [end(f, n), n, end(t, n), ...q]);
+  const off = (k, x, y) => { const q = out.edges[k], p = [...q.slice(3), ...out.nodes.slice(2 * q[1], 2 * q[1] + 2)]; let d = Infinity; for (let i = 0, a = out.nodes[2 * q[0]], b = out.nodes[2 * q[0] + 1]; i < p.length; a = p[i++], b = p[i++]) { const u = p[i] - a, v = p[i + 1] - b, f = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(a + u * f - x, b + v * f - y)); } return d; };
+  out.signs = (doc.signs || []).map((q) => (parts.has(q[4]) ? q.with(4, parts.get(q[4]).reduce((m, k) => (off(k, q[1], q[2]) < off(m, q[1], q[2]) ? k : m))) : q));
+  return out;
+}
 /** The two carriageways of one road drawn nearer to each other than their lanes are wide together: lanes as narrow as the room between them
  *  asks, not under LANE_MIN (else vehicles of the two ways met head on in the inner lanes). Looked at every 4 m, not in the 12 m at
  *  an end, where the two may join. Where even LANE_MIN is too much, fewer lanes: the count in the data is wrong there, or the two lines are.

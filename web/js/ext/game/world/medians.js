@@ -1,7 +1,7 @@
 // The raised strip between a street's two carriageways: a kerb of its own 30 cm over the carriageways' edges (TCXDVN 104:2007, 8.8.3; a pavement's is 12.5 cm and more),
 // paved on top. It stands where the map has two one-way carriageways side by side and nothing else between them: no walkers' street, house, track or mapped green.
 // It ends before a crossing and where another road goes through. Drawn and stood on from the one buffer. Node-tested: medians.test.mjs.
-import { PAVE, polyGrid, segGrid, sideOf, widthOf } from "../../../core/space.js";
+import { crossHalf, PAVE, polyGrid, segGrid, sideOf, widthOf } from "../../../core/space.js";
 
 export const MEDIAN_M = 0.3, LEAST = 0.6, MOST = 12; const STEP = 2, FACE = 0.06; // m (LEAST, MOST: between the two carriageways; FACE: how far its side leans in)
 
@@ -10,7 +10,7 @@ export const MEDIAN_M = 0.3, LEAST = 0.6, MOST = 12; const STEP = 2, FACE = 0.06
 export function bars(rows, { touch, green = [], wet, rail = null, zebras = [], skip = () => false }) {
   const paths = segGrid(rows, (r) => (r[0] === 5 || r[0] > 6 ? widthOf(r) / 2 : 0)), lawns = polyGrid(green), Z = segGrid(zebras.map((z) => [0, z.x, z.y, z.x + 0.01, z.y]), () => 0.1);
   return (x, y, r) => { if (paths.clear(x, y, r + 1) < r || touch(x, y, r) || lawns.inside(x, y) >= 0 || wet(x, y) || rail?.(x, y) < r || skip(x, y)) return true;
-    let on = false; Z.visit(x, y, 22, (s) => { const z = zebras[s[5]], a = Math.abs((x - z.x) * z.ux + (y - z.y) * z.uy), b = Math.abs((y - z.y) * z.ux - (x - z.x) * z.uy); if (a < 3 && b < z.w / 2 + MOST) on = true; }); return on; };
+    let on = false; Z.visit(x, y, 22, (s) => { const z = zebras[s[5]], a = Math.abs((x - z.x) * z.ux + (y - z.y) * z.uy), b = Math.abs((y - z.y) * z.ux - (x - z.x) * z.uy); if (a < crossHalf(z) + 1.4 && b < z.w / 2 + MOST) on = true; }); return on; };
 }
 
 /** rows; one(row) → 1 (goes along the row), -1 (against it), 0 (both ways); road: core/space.js segGrid of every carriageway; ground(row) → (x, y) → m; bar(x, y, r): something else

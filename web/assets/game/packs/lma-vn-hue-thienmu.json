@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hue-thienmu.glb.gz",
-  "bytes": 380939,
-  "glb_bytes": 1596676,
+  "bytes": 380623,
+  "glb_bytes": 1587980,
   "assets": [
    "lma_thienmu"
   ]
@@ -11,7 +11,7 @@
   "lma_thienmu": {
    "pack": "lma-vn-hue-thienmu",
    "size": [
-    55.67,
+    52.51,
     27.97,
     73.8
    ],
@@ -34,16 +34,16 @@
      -5.9
     ],
     [
-     -15.8,
-     -20.2
+     -20.5,
+     -5.9
     ],
     [
-     -14.7,
-     -22.1
+     -14.3,
+     -17.8
     ],
     [
-     -12.6,
-     -22.5
+     -13.3,
+     -19.7
     ],
     [
      -2.4,
@@ -110,8 +110,8 @@
      22.2
     ]
    ],
-   "verts": 43161,
-   "tris": 35396,
+   "verts": 42911,
+   "tris": 35280,
    "tint": [],
    "note": "Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps",
    "lod": 0,
@@ -291,38 +291,38 @@
    "pack": "lma-vn-hue-thienmu",
    "kind": "kit",
    "class": "landmark",
-   "radius": 41.708,
+   "radius": 42.36,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-hue-thienmu.glb.gz",
-     "tris": 35396,
-     "verts": 43161,
-     "bytes": 380939,
+     "tris": 35280,
+     "verts": 42911,
+     "bytes": 380623,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-hue-thienmu-l1.glb.gz",
-     "tris": 10240,
-     "verts": 12652,
-     "bytes": 130827,
+     "tris": 11388,
+     "verts": 14843,
+     "bytes": 150821,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-hue-thienmu-l2.glb.gz",
-     "tris": 2980,
-     "verts": 3065,
-     "bytes": 35238,
+     "tris": 2984,
+     "verts": 3056,
+     "bytes": 35901,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-hue-thienmu-l3.glb.gz",
-     "tris": 632,
-     "verts": 560,
-     "bytes": 8928,
+     "tris": 712,
+     "verts": 678,
+     "bytes": 10237,
      "screen": 0
     }
    ]

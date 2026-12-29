@@ -1,6 +1,6 @@
 // node web/js/ext/game/flight.test.mjs — the city view's pure parts: the search, the way down, the spot it ends on.
 import assert from "node:assert/strict";
-import { crownRay, glide, inTheWay, advance, eyeOf, footpath, openSpot, poseAt, streetOf, roofs, shareAt, through, behind } from "./logic/flightpath.js";
+import { crownRay, glide, inTheWay, advance, eyeOf, footpath, openSpot, pointedSpot, poseAt, streetOf, roofs, onGround, shareAt, through, behind } from "./logic/flightpath.js";
 import { find, indexOf } from "./places.js";
 
 const I = indexOf({ wards: ["Phường Sài Gòn", "Phường Gia Định"], places: [["Tôn Thất Thiệp", "street", 10, 20, 0], ["Chợ Bà Chiểu", "marketplace", 5, 5, 1, ["Ba Chieu Market"]], ["Đường số 2", "street", 1, 1, 1], ["Tôn Thất Thuyết", "street", 9, 9, 0], ["Bình Triệu", "station", 3, 3, 1]],
@@ -15,6 +15,15 @@ assert.equal(names("chợ gia định")[0], "Chợ Bà Chiểu", "a word of the 
 assert.deepEqual([find(I, "66 ton that thiep")[0].kind, find(I, "12a đường tôn thất thiệp")[0].x], ["house", 12], "a house number");
 assert.equal(find(I, "999 ton that thiep")[0].missing, "999", "a number that is not on the map: the street, and it says so");
 assert.deepEqual([names("x"), names("zzzz"), names("  ")], [[], [], []]);
+
+// a hill behind the place (Hạ Long): the camera comes in over it, never through it, and a house up there counts from its own ground
+{
+  const hill = (m) => 45 * Math.exp(-(((m - 70) / 30) ** 2)), A = { x: 0, y: 0, z: 0, d: 1500, yaw: 0, pitch: 0.7 }, B = { x: 0, y: 0, z: 1.4, d: 5.1, yaw: 0, pitch: 0.18 };
+  const under = (way) => { let n = 0; for (let i = 0; i <= 2000; i++) { const e = eyeOf(poseAt(A, B, i / 2000, way)); n += e[2] < hill(-e[1]) + 1; } return n; };
+  assert.ok(under({ yaw: 0, over: roofs([]) }) > 0, "without the ground it goes through the hill");
+  assert.equal(under({ yaw: 0, over: roofs(onGround([], hill)) }), 0, "over the hill all the way");
+  assert.deepEqual(onGround([[40, 6]], () => NaN), [[40, 6]], "ground not known: the houses alone"); assert.equal(onGround([[70, 6]], hill)[0][1], 51);
+}
 
 // the way down: from high up to the pose behind the player, no jump in the eye's place or its look, never into a roof
 const a = { x: 350, y: 150, z: 0, d: 4200, yaw: 0.5, pitch: 0.7 }, b = { x: -40, y: 900, z: 1.4, d: 5.1, yaw: -2.9, pitch: 0.18 }, tower = [[40, 60], [120, 25], [400, 150]];
@@ -83,6 +92,9 @@ console.log("flight.test: ok");
 const o0 = openSpot(0, -40, w), o1 = openSpot(0, -40, { ...w, hit: (x, y, r) => w.hit(x, y, r) || Math.hypot(x - 0.9, y + 40) < r + 0.3 });
 assert.deepEqual([o0.x, o0.y], [0, -40]); assert.ok(Math.hypot(o1.x, o1.y + 40) <= 5);
 assert.equal(openSpot(0, 1, w), null); assert.equal(openSpot(0, 9, w), null); assert.equal(openSpot(0, -40, { ...w, wet: () => true }), null); assert.equal(openSpot(0, -40, { ...w, rail: () => 1 }), null);
+// (pointed at a meadow 35 m off the street: down beside the street, along it; on a walkers' way, or with no street within 60 m: where he pointed)
+const m0 = pointedSpot(0, -40, w), m1 = pointedSpot(0, -40, { ...w, path: () => 0 }), m2 = pointedSpot(0, -90, w);
+assert.ok(w.edge(m0.x, m0.y) <= 2.5 && Math.abs(Math.sin(m0.yaw)) > 0.95, "beside the street, looking along it"); assert.ok(Math.hypot(m1.x, m1.y + 40) < 1 && Math.hypot(m2.x, m2.y + 90) < 1, "where he pointed");
 
 // the last metres go through free air: down a street with crowns closed over the footpath, wires along it and houses behind
 {
@@ -100,6 +112,13 @@ assert.equal(openSpot(0, 1, w), null); assert.equal(openSpot(0, 9, w), null); as
   }
   assert.ok(old > 100, "the plain way goes through the crowns"); assert.equal(met, 0, "the laid one does not");
   assert.ok(turn < 0.01, `turns gently: ${turn}`); for (const k in b) assert.ok(Math.abs(last[k] - b[k]) < 1e-6, k);
+  // who leaves sets out at once: the first part leads straight back as far as that is free, said before the rest is laid; behind a wall at 8 m it ends before it
+  const open = (y0) => inTheWay({ wall: (x, y) => (y < y0 ? 12 : wall(x)), floor: () => 0 });
+  for (const [free, most] of [[bad, 6], [open(-1e9), 14], [open(-8), 8.6]]) {
+    let d0 = 0, at = -1, k = 0, r; for (const it = glide(free, b, off, 64, (d) => { d0 = d; at = k; }); !(r = it.next()).done; ) k++;
+    assert.equal(at, 0, "in the first slice"); assert.ok(d0 >= (most < 7 ? b.d : 6) && d0 < most, `free for ${d0} m`);
+    for (let d = b.d; d <= d0; d += 0.05) { const [y, l] = r.value.path(d); assert.ok(Math.abs(y) < 1e-9 && Math.abs(l) < 1e-9 && free(...eyeOf({ ...b, d })) <= 0.5, `straight and free at ${d}`); }
+  }
   console.log(`glide ${ms.toFixed(0)} ms in ${n} slices, longest ${long.toFixed(1)}, old way in a crown ${old} of 2000`);
 }
 

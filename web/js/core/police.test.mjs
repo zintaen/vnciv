@@ -10,6 +10,12 @@ const W = into(-200, 0), S = into(0, -200), way = [-20, 2, 20, 2, -20, -2, 20, -
 const stand = (e, k, idle) => Array.from({ length: k }, (_, i) => ({ e, dir: e.b === n ? 1 : -1, s: e.len - 15 - i * 6, v: 0, idle, why: "conf" }));
 const make = (agents, paths = () => [way, cross]) => createPolice(g, { agents, line: () => 10, paths });
 
+{ // another junction 12 m on, nowhere to wait between: with lights of its own (or a man), nobody is posted here; without them he is
+  const g2 = buildGraph([[2, -200, 0, 0, 0, 12, 0, 200, 0], [2, 0, -200, 0, 0, 0, 200], [2, 12, -200, 12, 0, 12, 200]]), [p, q] = [0, 12].map((x) => g2.nodes.findIndex((N) => N.e.length === 4 && Math.abs(N.x - x) < 1)); assert(p >= 0 && q >= 0);
+  const from = (k) => g2.edges.find((e) => g2.nodes[p].e.includes(e.id) && [e.a, e.b].some((m) => (k ? g2.nodes[m].y : g2.nodes[m].x) < -100)), st = (e, k) => Array.from({ length: k }, (_, i) => ({ e, dir: e.b === p ? 1 : -1, s: e.len - 15 - i * 6, v: 0, idle: LONG + 5, why: "conf" }));
+  const posted = () => { const P = createPolice(g2, { agents: [...st(from(0), 6), ...st(from(1), 3)], line: () => 10, paths: () => [way, cross] }); P.step(0, 17, null); return P.posts.size; };
+  assert.equal(posted(), 1, "two without lights: one man"); g2.nodes[q].light = { group: 1, axis: new Map() }; assert.equal(posted(), 0, "the other has lights");
+}
 { // comes only in the rush hours, only to a jam of both streets, and only unseen
   const jam = [...stand(W, 6, LONG + 5), ...stand(S, 3, 30)], P = make(jam);
   P.step(0, 12, null); assert.equal(P.posts.size, 0, "not at noon");

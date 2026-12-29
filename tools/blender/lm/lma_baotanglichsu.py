@@ -73,8 +73,10 @@ def lma_baotanglichsu(A, L):
             recessed_rect(A, F0 @ T, 0, y0, w, h, win, trim, d=0.18, fw=0.20, sill=True, mullion=True)
 
     # --- the plinth (1 m) under the main building
-    add(prism([(-38.2, 26.1), (-38.2, 36.5), (-22.1, 36.5), (-22.1, 51.1), (-11.7, 51.1), (-11.7, 36.5),
-                   (14.3, 36.5), (14.3, 25.3), (-8.0, 25.3), (-8.0, -50.5), (-27.5, -50.5), (-27.5, 26.1)], 1.0),
+    # (0.3 m outside OSM's outline, round the apse too: a square end stood 4 m out, in the lane behind the museum)
+    add(prism([(-37.9, 26.2), (-37.9, 36.2), (-21.9, 36.2), (-21.9, 50.7), (-11.8, 50.7), (-11.8, 36.2),
+                   (14.2, 36.2), (14.2, 25.4), (-8.3, 25.4), (-8.3, -46.3), (-11.5, -46.3), (-15.3, -50.1), (-20.2, -50.0),
+                   (-23.5, -46.6), (-27.2, -46.6), (-27.2, 26.2)], 1.0),
           plinth)
     for k in range(4):  # the entrance steps
         blk(-20.0, -13.8, 50.6, 51.4 + 0.5 * (3 - k), 0, 0.25 * (k + 1), "stone_light")
@@ -86,6 +88,12 @@ def lma_baotanglichsu(A, L):
         windows(-44.0, 12.0, x, 6.0, 2.6, 14, 1, s)
         blk(x - 0.25, x + 0.25, -46.3, 20.0, 5.2, 5.6, trim)
     roof2(-26.8, -8.6, -46.3, 16.0, 10.0, False)
+    # the canted apse at its end, under a low roof of its own
+    apse = [(-23.3, -46.2), (-11.8, -46.2), (-15.5, -49.7), (-20.1, -49.6)]
+    add(prism(apse, 7.8, 1.0), wall)
+    add(loft([[(-17.6 + (x + 17.6) * k, y, -46.2 + (z + 46.2) * k) for x, z in apse] for k, y in ((1.2, 8.8), (0.35, 9.9))]),
+        tile, flat=True)
+    windows(-19.6, -16.0, -49.65, 2.0, 3.0, 1, 0, -1)
     # --- the east and west arms
     blk(-6.3, 13.8, 25.8, 34.2, 1.0, 9.0, wall)
     blk(-37.7, -29.2, 26.6, 36.0, 1.0, 9.0, wall)
@@ -147,5 +155,8 @@ def lma_baotanglichsu(A, L):
     for z, s in ((-50.2, 1), (-66.1, -1)):
         windows(-4.0, 44.0, z, 1.2, 2.6, 12, 0, s)
         windows(-4.0, 44.0, z, 4.6, 2.4, 12, 0, s)
-    blk(-29.2, -8.6, -65.7, -54.5, 0.0, 7.5, wall)
-    roof2(-29.2, -8.6, -65.7, -54.5, 7.5, True)
+    # (the smaller one in two parts, as OSM's outline steps back 2 m from the lane on the gallery's side)
+    blk(-29.3, -8.7, -65.4, -56.5, 0.0, 7.5, wall)
+    roof2(-29.3, -8.7, -65.4, -56.5, 7.5, True)
+    blk(-31.8, -19.3, -62.7, -54.4, 0.0, 6.9, wall)
+    add(hip(13.7, 9.5, 2.4, 6.9), tile, M(-25.55, 0, -58.55), flat=True)

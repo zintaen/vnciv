@@ -9,10 +9,16 @@
 // The hero's events (hero(): a blow of his) have one clock, from his last blow on: R.hero s later all of them go back as one, whatever
 // still burns, rolls or lies near him, and nobody holds them: over(): what comes to somebody passes over their head, and what
 // belongs where somebody stands floats there and sinks as they step aside.
+import { depth } from "../../../core/rules/solid.js";
 import { playback } from "./rewind.js";
 
 const SIZES = ["small", "vehicle", "building"], big = (b) => Math.max(0, SIZES.indexOf(b.size)); // (a heap goes at the pace of its biggest)
 const NEAR = 2, ASK = 0.5; // m: so close to where one of an event's things lies or belongs, a thing that moves is part of it; s between two askings of who stands in the way
+/** Would a disc that goes from (fx, fy) to (x, y) come nearer to a vehicle {x, y, h} of L × W m than 0.3 m, or deeper into it? v m/s: as far before and behind it as it gets in the time looked ahead. (Its box,
+ *  not its middle: a motorbike knocked from behind its tail to beside its door is nearer to the middle there than at home, and went home through the corner, 0.64 m deep.) */
+export function meetsCar(st, [L, W], v, x, y, r, fx, fy) {
+  const at = (X, Y) => depth({ x: st.x, y: st.y, h: st.h, L: L + v * 0.7, W }, { x: X, y: Y, r: r + 0.3 }), d = at(x, y); return d > 0 && d > at(fx, fy) + 1e-3;
+}
 /** @param R data/game/physics.json rewind. someone(x, y, r, fx, fy, list): "person" | "vehicle" (it will not stop) | null: whom a disc
  *  that goes from (fx, fy) to (x, y) would come closer to than r, those of list apart. unseen(p): nobody looks there. over(discs, y, from?): m
  *  a thing on this ground (its height y in the scene, null: it stands on the road) must be raised to pass over whoever is there; it grows with nearness alone, so that things apart stay apart. */
@@ -66,7 +72,7 @@ export function createReturns(R, someone, unseen = () => false, over = () => 0) 
   }
   const settle = (b) => { if (!b.settle) return false; leave(b); b.settle(); return true; };
   const api = {
-    heaps, events, back: 0, prepare: null, /** thing → {x, y, r, fx, fy, till}: where somebody stands in its way; who can is to step aside. */ asked: new Map(),
+    heaps, events, back: 0, prepare: null, someone, /** thing → {x, y, r, fx, fy, till}: where somebody stands in its way; who can is to step aside. */ asked: new Map(),
     /** The hero strikes, now. */
     hero() { blow = now; for (const e of events) if (!e.heap) for (const b of e.list) if (b.fresh) e.hero = true; }, his,
     /** What lies about and what it waits for: {back: things gone home since the start, going: on their way, over: of these, those that float over somebody, waiting: [[thing, "fire" | "ridden" | "lies" | "moves"], …]}. */

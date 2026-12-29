@@ -93,10 +93,12 @@ export function makeLayers(model, on, { tips = {}, app = null, wantLines = null 
     visible: () => { if (on.rail) wantLines?.(); return !!on.rail && !!m.net; },
     sig: ver,
     draw(ctx, vp, w, o) {
+      w.offRivers?.(ctx, vp, o.Rpx); // (a street tile draws its own, true to the metre: this line is up to 34 m off, and lay under the tile's ground)
       ctx.globalAlpha = lensAlpha(o);
       drawRail(ctx, m.net, vp, o);
     },
   };
+  if (app?.w) app.w.tileRail = (ctx, vp, o, tiles) => { if (on.rail) drawRail(ctx, { rail: tiles }, vp, o); }; // (ext/world footprints)
   const protectedLand = {
     id: "protected", z: 57, minRpx: 3,
     visible: () => !!on.wonders && m.parks.length > 0,

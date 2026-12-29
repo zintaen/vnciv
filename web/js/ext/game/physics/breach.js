@@ -18,10 +18,11 @@ const far = (u, v) => (u ** 4 + v ** 4) ** 0.25, JAMB = -0.55, within = (H, t, z
 
 /** The wall's class by its house: {t: m thick, e: J a square metre costs}. Guessed: nobody measured a wall. */
 export const wallOf = (D, h, area) => (h <= D.low && area <= D.small ? { t: D.thin, e: D.thin_e } : { t: D.thick, e: D.thick_e });
-/** The hole a blow of J makes at (at m along the wall, z m up) in a wall L m long and h m high, joined with was (a hole there already); null: the wall holds. */
+/** The hole a blow of J makes at (at m along the wall, z m up) in a wall L m long and h m high, joined with was (a hole there already); null: the wall holds.
+ *  Near the wall's end it is narrower and higher, not moved aside: it opens where the fist lands (at least 1.5 m wide: he fits through). */
 export function holeOf(D, wall, J, at, z, L, h, was = null) {
   const A = J / wall.e; if (A < D.least && !was) return null;
-  const all = A + (was ? 3.2 * was.hw * was.hh : 0), top = Math.min(D.high / 2, (h - 0.3) / 2), wide = Math.min(D.wide / 2, L / 2 - 0.3); if (wide < 0.3 || top < 0.4) return null;
+  const all = A + (was ? 3.2 * was.hw * was.hh : 0), top = Math.min(D.high / 2, (h - 0.3) / 2), wide = Math.min(D.wide / 2, L / 2 - 0.3, Math.max(0.75, Math.min(at, L - at) - 0.3)); if (wide < 0.3 || top < 0.4) return null;
   let hh = Math.min(top, Math.sqrt(all / (3.2 * 0.8))), hw = Math.min(wide, all / (3.2 * hh)); hh = Math.min(top, Math.max(hh, all / (3.2 * hw)));
   let c = at, Z = z; if (was) { const k = A / all; c = was.c * (1 - k) + at * k; Z = was.z * (1 - k) + z * k; hw = Math.max(hw, was.hw); hh = Math.max(hh, was.hh); }
   c = Math.min(L - 0.3 - hw, Math.max(0.3 + hw, c)); if (Z - hh < 0.6) Z = hh * 0.75; // (so near the ground it goes down to it, at its full width)
@@ -224,7 +225,7 @@ export function createBreach({ W, E, D, S, put, returns, rewall }) {
       if ((look -= dt) < 0) { look = 2; ready(); } for (const s of [...probes]) if (s[0].userData.drawn ? ++s[1] > 3 : !s[0].parent?.parent) { if (!s[0].userData.drawn) seen.delete(s[0].material.userData.breach); s[0].removeFromParent(); s[0].instanceMatrix = null; probes.splice(probes.indexOf(s), 1); }
       if ((asked -= dt) < 0) { asked = 0.2; for (const H of list) { H.held = held(H); H.shut = !H.held && H.bits.some((q) => q.b.heap); const b = H.held && H.bits.find((q) => q.b.heap); if (b) returns.stop(b.b.heap); } } // (who came in while it closed: it opens again)
       for (const c of [...only]) { c.t += dt; run(c.m, Math.min(1, c.t / 0.15, Math.max(0, (10.5 - c.t) / 0.6))); if (c.t > 10.6) { away(c.m); only.splice(only.indexOf(c), 1); } }
-      for (const H of [...list]) { let left = 0; dress(H, dt); for (const q of H.bits) { if (!q.home) left++; if (q.mark ? q.b.awake || q.b.heap || !q.set : !q.set) { pose(H, H.mesh, q); q.set = !q.mark || !(q.b.awake || q.b.heap); } else if (!q.mark && q.home && !q.last) { pose(H, H.mesh, q); q.last = true; } } if (!left && !H.held && !(H.tau + H.tauO > 0)) close(H); }
+      for (const H of [...list]) { let left = 0; dress(H, dt); for (const q of H.bits) { if (!q.home && !q.b.moved && !E.active(q.b.h)) q.home = true; /* (jammed where it was: it never left, or the hole stayed open) */ if (!q.home) left++; if (q.mark ? q.b.awake || q.b.heap || !q.set : !q.set) { pose(H, H.mesh, q); q.set = !q.mark || !(q.b.awake || q.b.heap); } else if (!q.mark && q.home && !q.last) { pose(H, H.mesh, q); q.last = true; } } if (!left && !H.held && !(H.tau + H.tauO > 0)) close(H); }
     },
     dispose() { for (const H of [...list]) close(H); for (const [p] of probes) p.removeFromParent(); for (const c of only) away(c.m); if (bits) { away(bits); bits.dispose(); } },
   };

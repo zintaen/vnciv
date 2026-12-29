@@ -31,8 +31,11 @@ assert.equal(levelAt(110.5, 12).state, 0, "the open sea has no houses");
 // the way down of the zoom: open in the city and over the sea, shut in a village whose houses are not in the game; from there the nearest place is one
 assert.equal(unbuilt(...lonLatToMap(106.7033, 10.7731)), false);
 assert.equal(unbuilt(...lonLatToMap(110.5, 12)), false);
-assert.equal(unbuilt(4178, 1482), true);
-{ const to = nearestBuilt(4178, 1482); assert.ok(to && !unbuilt(...to) && Math.hypot(to[0] - 4178, to[1] - 1482) < 100, String(to)); }
+{ // (the place is looked for: the village named here before stands in the game since the street archive covers the country)
+  let q = null, n = 0; for (let i = 0; i < 4096; i++) for (let j = 0; j < 4096; j++) if (squareState(i, j) === 5) { n++; q ??= [i * 4 + 2, j * 4 + 2]; }
+  assert.ok(q, "no village left without houses: this part and the zoom's way out of it can go"); assert.equal(unbuilt(...q), true);
+  const to = nearestBuilt(...q); assert.ok(to && !unbuilt(...to), String(to)); if (process.env.SHOW) console.log(`${n} squares with outlines alone`, q, to);
+}
 // a made-up street, 10 m to its left and 5 m to its right, running east
 const row = { id: "t", name: "T", l: 3, r: [10, 5], miss: [], line: [[106.7, 10.77], [106.702, 10.77]] };
 await setLevels({ ...doc, streets: [row] });

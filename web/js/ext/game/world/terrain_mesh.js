@@ -92,11 +92,11 @@ export function waterLevels(rows, rivers, ground) {
  *  on dry ground and on a natural bank's slope, which runs out into the outline; bed(x, y): what lies there under or beside it, null elsewhere: the bed as drawn
  *  (plane), the slope (bankAt), or 1 m of water where the drawn ground has no bed (a pond smaller than its cells)}. One height for feet, wheels and what falls.
  *  dryGround stays above the surface, for what is planted: an islet without an outline, a house on posts. sp: core/space.js; lakes: waterLevels, null on level ground. */
-export function waterIn({ half, wet, roadD, paved = null, sp, land, lakes, ground0, plane, bankAt }) {
+export function waterIn({ half, wet, roadD, paved = null, sp, sea = false, land, lakes, ground0, plane, bankAt }) {
   const isle = land?.length ? polyGrid(land) : null, bank = bankAt || (() => -Infinity), street = (x, y) => (lakes && paved ? paved(x, y) : roadD(x, y) <= 9);
   const over = (x, y) => {
     if (!(Math.abs(x) <= half && Math.abs(y) <= half)) return null;
-    const z = lakes?.at(x, y); if (lakes && z == null && !(sp.rivers.clear(x, y, 1) < 0)) return null; // (most places, the cheap way)
+    const z = lakes?.at(x, y); if (lakes && !sea && z == null && !(sp.rivers.clear(x, y, 1) < 0)) return null; // (most places, the cheap way; an island's sea is no lake: with one pond on the island nobody swam in the sea round it, Trường Sa)
     return wet(x, y) && !street(x, y) && !(isle && isle.inside(x, y) >= 0) ? (z ?? ground0(x, y)) + 0.12 : null;
   };
   // (where the drawn ground stands out of the water inside the outline, or its bed goes on a hand past it, one stands on what is drawn: the edge is cut to 4 m)
@@ -120,8 +120,12 @@ export const dryGround = (ground, water) => (x, y) => {
  * Build a carved terrain grid + vertical stone quay walls along water boundaries.
  * Axes: three.js `(x = east, y = height, z = -north)`.
  * Ground UVs: tiled by `size / 40` across `[0, size/40]^2` matching `systems/ground.js`.
+ * terrainSteps: the same a slice at a time (0.8 s in one piece held up the map it is built under).
  */
-export function buildTerrainMesh({
+export const buildTerrainMesh = (o) => all(terrainSteps(o));
+/** A generator run to its end at once. */
+export function all(g) { for (;;) { const r = g.next(); if (r.done) return r.value; } }
+export function* terrainSteps({
   half = 1500,
   size = half * 2 + 1200,
   res = null,
@@ -162,6 +166,7 @@ export function buildTerrainMesh({
 
   for (let j = 0; j <= gridRes; j++) {
     const n = halfExtent - step * j;
+    yield;
     for (let i = 0; i <= gridRes; i++) {
       const e = -halfExtent + step * i;
       const h0 = ground0(e, n);
@@ -304,20 +309,22 @@ export function buildTerrainMesh({
   };
   for (let j = 0; j < gridRes; j++) for (let i = 0; i < gridRes; i++) {
     const a = j * w + i; if (!cut.has(a)) { cell(a, a + 1, a + w, a + w + 1, null); continue; }
+    yield;
     for (let q = 0; q < FINE; q++) for (let p = 0; p < FINE; p++) { const u = i * FINE + p, v = j * FINE + q; cell(fineVert(u, v), fineVert(u + 1, v), fineVert(u, v + 1), fineVert(u + 1, v + 1), v * FW + u); }
   }
   // (a natural bank: 1 down to 2.5 out to the waterline, never past 15 m (a rock island's 25 m stand as a cliff: 60 m out it lay on the sea as a flat wedge) or 45 % of the water ahead (the far bank has its own);
   // the land stays as it is, so nothing on it moves. Square to the shore, its reach evened out along it, never further than its own: a slope for one stretch alone is a tooth)
   if (natural) {
-    const all = [...crossings.values()];
-    for (const c of all) {
+    const shores = [...crossings.values()];
+    let k0 = 0; for (const c of shores) {
+      if (++k0 % 16 === 0) yield;
       const a = c.next[0], b = c.next[1]; if (a && b) { const u = b.e - a.e, v = b.n - a.n, L = Math.hypot(u, v); if (L > 1e-6) { const t = (v * c.out[0] - u * c.out[1]) / L < 0 ? -1 : 1; c.out = [(v / L) * t, (-u / L) * t]; } }
       c.run = 0; const up = c.hTop - c.wl, [dx, dy] = c.out; if (c.sea || !(up > 1.2) || !natural(c.e, c.n)) continue;
       let reach = 0; while (reach < 6 * up && effWaterAt(c.e + dx * (reach + 2), c.n + dy * (reach + 2))) reach += 2;
       const run = Math.min(2.5 * up, 15, 0.45 * reach); if (run > 0.5 && natural(c.e + dx * run, c.n + dy * run)) c.run = run;
     }
-    for (let k = 0; k < 2 * FINE; k++) { for (const c of all) c.to = c.run && Math.min(c.run, (c.run + c.next.reduce((a, o) => a + o.run, 0)) / (1 + c.next.length)); for (const c of all) c.run = c.to; }
-    for (const c of all) if (c.run > 0.5) c.foot = [c.e + c.out[0] * c.run, c.n + c.out[1] * c.run];
+    for (let k = 0; k < 2 * FINE; k++) { for (const c of shores) c.to = c.run && Math.min(c.run, (c.run + c.next.reduce((a, o) => a + o.run, 0)) / (1 + c.next.length)); for (const c of shores) c.run = c.to; }
+    for (const c of shores) if (c.run > 0.5) c.foot = [c.e + c.out[0] * c.run, c.n + c.out[1] * c.run];
   }
   for (const q of walls) wallQuad(...q);
 
@@ -348,7 +355,7 @@ export function buildTerrainMesh({
 
   const nVerts = pos.length / 3;
   const nWallVerts = wallPos.length / 3;
-  return {
+  const out = {
     terrain: {
       position: new Float32Array(pos),
       uv: new Float32Array(uv),
@@ -364,4 +371,6 @@ export function buildTerrainMesh({
     res: gridRes,
     heightAt,
   };
+  uv.length = 0; crossings.clear(); // (done with; heightAt shares their scope and would hold them for the whole visit)
+  return out;
 }

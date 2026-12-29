@@ -39,11 +39,12 @@ import { pointAt, laneOff, laneW, openLane, lanesOf, LANE_W, canGo, forbidden, L
 import { VEH, mixFor, pick } from "../ext/street/mix.js";
 import { rng } from "./util.js";
 import { segSeg } from "./space.js";
-import { createPass } from "./pass.js";
+import { createPass, project } from "./pass.js";
 import { CONVOY, createMakeWay, serviceOf, SERVICES, SHARE, URGENT } from "./priority.js";
 import { createPolice } from "./police.js";
 import { createChecks, faster, offenceOf } from "./offence.js";
-import { endLaw, gapSpeed, mayEnter, mayTurn, safeGap, vnHour, WHO } from "./law.js";
+import { createCalls } from "./calls.js";
+import { easyGap, endLaw, gapSpeed, mayEnter, mayTurn, safeGap, vnHour, WHO } from "./law.js";
 
 const ANY = { x: 0, y: 0, r: Infinity }; // (a view that sees all)
 export const FADE = 1; // s
@@ -59,13 +60,23 @@ export function layersMeet(g, e, f, x, y) {
   return false;
 }
 const TAIL_GAP = 0.5; // m: the least body gap to the out lane's tail a vehicle enters with
+const SET_OFF = [0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6]; // m along its lane: where a vehicle that sets off from rest looks for a gap, the nearest first (adopt)
 const GAP = 0.02; // m: how far each body may be entered, for rounding (0.1 let two stand 0.2 m inside each other: check 285)
 
 const WIDE = Object.fromEntries(VEH.map((k) => [k.id, k.wM + (k.cls === "big" ? 0.8 : k.cls === "car" ? 0.6 : 0.1)])); // (m between the houses it wants; a bus, a coach or a truck 0.4 m on either side, our estimate: with 0.1 they scraped the walls at bends and turns, 8 streets of 11,705; a car 0.3 m: cars waited ten minutes at the mouth of a round of alleys 2.4 m wide in Huế until all of it was free)
 const BIG = Object.fromEntries(VEH.filter((k) => k.cls === "big").map((k) => [k.id, k.wM + 0.4])); // (wider than many a lane: in the outer one its side has to stay off the houses too)
 /** May this kind take (e, dir), by the law and by its width: what the houses leave (e.room, m; a street with no room at all: 0.1, tools/lane_room.mjs)? */
 export const sideOff = (e, K) => (K.cls === "bike" ? Math.max(laneOff(e, 1, 0), laneW(e) - K.wM / 2 - 0.1) : Math.max(0, Math.min(laneOff(e, 1, 0), laneW(e) - K.wM / 2))); // (a bus in the middle: its side at the strip's edge at most; a wide tricycle too)
-export const may = (e, dir, id, hour) => !(e.room < WIDE[id] || (BIG[id] && !e.shared && e.room < BIG[id] + 2 * laneOff(e, dir, lanesOf(e, dir) - 1))) && mayEnter(e, dir, id, hour);
+export const may = (e, dir, id, hour) => !(e.room < WIDE[id] || (BIG[id] && !e.shared && e.room < BIG[id] + 2 * laneOff(e, dir, lanesOf(e, dir) - 1))) && winds(e, dir, id) && mayEnter(e, dir, id, hour);
+/** Does a long body stay in the room of the street in its bends too? Its middle keeps to the lane, its ends swing out (a bus 0.1 to 0.7 m into houses, in lanes 4 m wide). Worked out once for each street. */
+const LONG = Object.fromEntries(VEH.filter((k) => k.cls === "big").map((k) => [k.id, k]));
+function winds(e, dir, id) {
+  const K = LONG[id]; if (!K || !(e.room < Infinity) || e.pts.length < 5) return true;
+  const M = (e.winds ||= new Map()), key = id + dir; let ok = M.get(key); if (ok !== undefined) return ok;
+  const l = (K.lenM - K.wM) / 2, off = e.shared ? sideOff(e, K) : laneOff(e, dir, lanesOf(e, dir) - 1), far = e.room / 2 - K.wM / 2 + 0.15, q = [0, 0, 0], m = [0, 0, 0]; ok = true; // (0.15: of the 0.25 m the room leaves at the wall, graph.js WALL)
+  for (let s = l; ok && s <= e.len - l; s += 0.5) { pointAt(e, s, dir, off, q); for (const k of [-l, l]) { const x = q[0] + k * Math.cos(q[2]), y = q[1] + k * Math.sin(q[2]); let d = Infinity; for (let u = Math.max(0, s + k - 3); u <= Math.min(e.len, s + k + 3); u += 0.5) { pointAt(e, u, dir, 0, m); d = Math.min(d, Math.hypot(x - m[0], y - m[1])); } if (d > far) ok = false; } }
+  M.set(key, ok); return ok;
+}
 /** Do two oriented bodies {x, y, h (heading), len, w} overlap, each shrunk by tol (separating axis test)? */
 export function boxesOverlap(a, b, tol = 0.05) {
   const dx = b.x - a.x, dy = b.y - a.y, R = (a.len + a.w + b.len + b.w) / 2; // (half-diagonals ≤ (len + w) / 2)
@@ -88,13 +99,15 @@ const FILTER = -1.55; // m: a filtering motorbike's offset inside its lane (towa
 const RETRY = 1; // s: a vehicle refused the junction asks again after this long
 const REROUTE = 15; // s: waiting that long at a stop line for the junction, a vehicle picks another way on
 const PREP = 120; // m: a vehicle picks its way on this far before the node (and its lane for a turn)
+const SEEN = 11; // s: whoever has to give way sees one coming from this far, by time, or PREP (a slow one needs 8 s to cross, and a car at 70 km/h was not yet seen at 120 m; ours)
 const TURN = 0.5; // rad: a turn sharper than this is a left (+) or right (−) turn (lanes, giving way)
 const SURE = 12; // s: so far it may be out about when it gets to a light farther on (all a green or more for one 150 m on: no time ever suited)
 const MOUTH = 5; // m farther back a car waits before a narrow way: one that comes out has to swing round it (two held each other for ten minutes in Huế; our estimate)
-const PLEA = 20, LATE = 8; // s (LATE: so long it waits to be let into the lane for its turn where no way on suits the one it is in; then that lane goes the one way there is, as the others do)
+const PLEA = 20, LATE = 30; // s (LATE: so long it waits to be let into the lane for its turn where no way on suits the one it is in; then that lane goes the one way there is, as the others do)
 const REDS = 90; // s: so long in one place, reds and all, it asks too (refused for a second or two at each green it never came to PLEA: nine minutes at a light in TP.HCM; ours)
 const GRIP = { bike: [9, 6], car: [9, 6], big: [6.5, 5] }; // m/s²: the hardest braking on a dry road and in the rain (illustrative; lorries and buses take longer)
 const HARD = 7; // m/s²: braking for a red light that came sooner than thought
+const KNOT = 100, UNSEEN = 220; // s (a light goes round in 60), m from the player (as far as a called vehicle comes out unseen: calls.js HIDDEN)
 const JAM = 200, JAM_S = 45; // m, s: nobody is born this near to one that has stood longer than one red
 const EASE = 1.2; // m/s²: how a driver slows down for a lower limit ahead
 const LINK = 40; // m: a way shorter than this between two junctions is part of one: a turn is what it all adds up to
@@ -103,6 +116,7 @@ const BACK = 0.05; // how likely a turn right back is beside its heading and roa
 const RING_OFF = 2.5; // how much likelier a way off a roundabout is than its heading alone makes it (illustrative: most leave by the second or third way out, few go all the way round)
 const APART = 1.5; // s: between one out of a crossing and the next one there
 const LOOK = 3; // s: a vehicle asks for the junction this far (by time) before its stop line (+ 8 m)
+const asks = (v) => Math.max(v * LOOK, (v * v) / 3.6); // m: a fast one from where it can still stop at 1.8 m/s² (at 70 km/h it asked 58 m before the line, and braked at 4 m/s² for whoever had been let in)
 
 /** The stop line of node n (m before it): clear of the widest crossing carriageway (its outer lane's edge + 1 m; at a
  *  signalled junction + CROSS: the crossing and the 1.5 m before it, QCVN 41 marking 7.1), at least STOP. A vehicle waiting there never reaches into a lane of the cross street. */
@@ -136,19 +150,22 @@ export function legalOuts(g, e0, dir0, kind, group, hour) {
 /** Every way on past the junction e (dir) comes to, over its short links: [{path: [{e, dir}], turn (rad, + left)}]. */
 export function waysOn(g, e, dir, kind, group, hour) {
   const n = dir > 0 ? e.b : e.a, inH = outHeading(e, n) + Math.PI, out = [];
-  const go = (e0, d0, path) => {
+  const go = (e0, d0, path, f) => { // (f: the first of its bends that is a turn)
     for (const id of legalOuts(g, e0, d0, kind, group, hour)) {
       const x = g.edges[id], m = d0 > 0 ? e0.b : e0.a, d = x.a === m ? 1 : -1, p = [...path, { e: x, dir: d }];
       const to = d > 0 ? x.b : x.a; if (x === e || to === n || path.some((q) => q.e === x || (q.dir > 0 ? q.e.b : q.e.a) === to)) continue; // (nor back to a node it has crossed: a lap)
-      if (x.len < LINK && p.length < 9) { go(x, d, p); continue; }
+      const u = sideOf(f) ? f : wrap(outHeading(x, m) - outHeading(e0, m) - Math.PI); if (x.len < LINK && p.length < 9) { go(x, d, p, u); continue; }
       { const z = g.nodes[d > 0 ? x.b : x.a], o = g.nodes[n]; if (x.len < LINK && Math.hypot(z.x - o.x, z.y - o.y) < LINK) continue; } // (nine links on and still in the junction: a lap, no way out of it)
-      const w = outHeading(x, m) - inH; out.push({ path: p, turn: Math.atan2(Math.sin(w), Math.cos(w)) });
+      out.push({ path: p, turn: turnSum(wrap(outHeading(x, m) - inH), u) });
     }
   };
-  go(e, dir, []); return out;
+  go(e, dir, [], 0); return out;
 }
 /** A turn's side: 1 to the left (a U-turn too), −1 to the right, 0 on. */
 export const sideOf = (tv) => (tv > TURN || tv < -2.7 ? 1 : tv < -TURN ? -1 : 0);
+const wrap = (w) => Math.atan2(Math.sin(w), Math.cos(w));
+/** A turn of T in all over the links of a junction, whose first bend that is a turn is f: right about by way of right turns is a turn to the right, from the kerb lane (2.6: no hairpin, sideOf). */
+export const turnSum = (T, f) => (Math.abs(T) > 2 && sideOf(f) ? sideOf(f) * Math.min(Math.abs(T), 2.6) : T);
 /** From lane ln of nl: a left turn from the inner lane, a right one from the kerb lane (Law 36/2024/QH15 art. 15(2)). */
 export const laneFits = (ln, nl, tv) => nl < 2 || !sideOf(tv) || ln === (sideOf(tv) > 0 ? 0 : nl - 1);
 /** Does lane ln of e (dir) only turn off, by the arrow painted in it (QCVN 41:2024 marking 9.3; heads.js onlyBy)? Not where a street has fewer lanes here than are drawn, nor where no lane would be left to go straight on. */
@@ -171,7 +188,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   const tmp = [0, 0, 0], probe = { x: 0, y: 0, h: 0, len: 0, w: 0, e: null }, was = { x: 0, y: 0, h: 0, len: 0, w: 0 };
   let lights = 0; // (s the time of day is ahead of t: the views' clock may jump, this one's never)
   /** What node n shows to those who come on edge id at time t: the one place that says who may go (a signal today). */
-  let checks = null, fined = 0; // (who stops offenders at the kerb: offence.js)
+  let checks = null, fined = 0, knots = 0; // (who stops offenders at the kerb: offence.js)
   let police = null; // (who directs a jammed junction: his signals come before lights and signs, Law 36/2024/QH15 art. 11(2))
   const light = (n, id, t) => police?.phase(n, id) ?? lightAt(g, n, id, t + lights), lit = (n) => !!g.nodes[n].light || !!police?.at(n);
   const cells = new Map(), usedC = [], CELL = 10, REACH = Math.max(...VEH.map((k) => (k.lenM + k.wM) / 2)); // (REACH: the largest body's half-extent bound, a container truck's)
@@ -188,7 +205,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     for (let s = e.laneW ? 1 : Math.max(1, e.len - 60), z = e.len - LN(e, dir); s < z; s += 3) { pointAt(e, s, dir, 0, tmp); const h = wide(e), q = g.near(tmp[0], tmp[1], h + 8, (f) => f !== e); if (q && q.d < h + wide(q.e)) { v = s; break; } }
     beside.set(k, v); return v;
   };
-  const pass = createPass({ agents, LAT, CURVE }); let wrecks = false, prio = null; // (any in this step?)
+  const pass = createPass({ agents, LAT, CURVE }); let wrecks = false, prio = null, obst = []; // (any in this step?)
   /** Would agent a's body at probe overlap another's that it does not overlap already (cells: where everyone is now,
    *  kept as they move)? → the one in the way, or null. Bodies on other layers (a bridge) count only next to a shared node. */
   function blocked(a) {
@@ -246,9 +263,9 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     const rr = (a.len + a.w) / 2 + REACH; probe.len = a.len; probe.w = a.w;
     for (let i = Math.floor((probe.x - rr) / CELL), i1 = Math.floor((probe.x + rr) / CELL); i <= i1; i++) for (let j = Math.floor((probe.y - rr) / CELL), j1 = Math.floor((probe.y + rr) / CELL); j <= j1; j++) {
       const l = cells.get(i * 65536 + j);
-      if (l) for (const q of l) if (q.v < 1.5 && q.e !== a.e && q !== a && boxesOverlap(probe, q, GAP) && (meets(q.e, a.e, probe.x, probe.y) || meets(q.e, a.e, q.x, q.y))) return true;
+      if (l) for (const q of l) if (q.v < 1.5 && q.e !== a.e && q !== a && q.stuckOn !== a && !follows(q, a) /* (nor one behind it that waits for it to go on) */ && boxesOverlap(probe, q, GAP) && (meets(q.e, a.e, probe.x, probe.y) || meets(q.e, a.e, q.x, q.y))) return q;
     }
-    return false;
+    return null;
   }
   /** Clearance (m, < 0: inside) of body b (x, y, h, len) of width w from reservation q's path (half widths + 0.2 m). */
   function pathGap(b, w, q) {
@@ -266,7 +283,9 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     for (let i = 0; i < e.pts.length; i += 2) { b[0] = Math.min(b[0], e.pts[i]); b[1] = Math.min(b[1], e.pts[i + 1]); b[2] = Math.max(b[2], e.pts[i]); b[3] = Math.max(b[3], e.pts[i + 1]); }
     return b;
   });
-  const outLane = (a, nx) => openLane(nx.e, nx.dir, a.lane);
+  /** The lane of nx one comes into from lane `lane`: the same one, or the one it chose (nx.ln) for its turn soon after. */
+  const laneOnto = (nx, lane) => openLane(nx.e, nx.dir, nx.ln ?? lane);
+  const outLane = (a, nx) => laneOnto(nx, a.lane);
 
   // --- strips too narrow for two ways (graph.js shared): who cannot pass waits before it until the whole strip on its way is free (Law 36/2024/QH15 art. 13: keep right, give way where the road is narrow) ---
   const TWO = VEH.find((k) => k.id === "scooter"), claims = new Map(), turns = new Map(); // (TWO: the widest of the motorbikes people ride; claims: edge id → [[a, dir]]; turns: edge id → who has waited longest for it)
@@ -276,6 +295,8 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   const fileOff = (e, fil = 1) => (e.shared || laneW(e) < 2.4 ? 0 : fil * FILE);
   /** Do a and q ride one behind the other in a lane of e (not in its two files)? Who is there already: by where it rides (out of a turn it comes in the middle). */
   const inFile = (a, q, e) => !a.fil || !q.fil || !fileOff(e) || (q.e === e ? Math.abs(q.off - laneOff(e, q.dir, q.lane) - fileOff(e, a.fil)) < q.w + 0.2 : a.fil === q.fil);
+  /** In a's file, or on its way over into it: that room is taken (Đà Nẵng: one was let in where somebody had just begun to move over, and stood with its tail in the junction). */
+  const inOr = (a, q, e) => inFile(a, q, e) || a.fil === q.fil;
   /** Is the way from e on to f a turn? Motorbikes take it from the middle of their lane, one behind the other (side by side, the inner one had no way round). */
   const bends = (e, dir, f, fd) => { pointAt(e, e.len, dir, 0, mid); const h = mid[2]; pointAt(f, 0, fd, 0, mid); return Math.cos(mid[2] - h) < Math.cos(TURN); };
   /** Does it go straight on through what lies ahead within 40 m (a junction drawn in several pieces turns further in)? */
@@ -284,14 +305,22 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   /** Do the ways of two in one lane meet ahead? (Two motorbikes, each in its file, go straight on side by side.) */
   const meet = (a, q) => !a.next?.e || !straight(a) || !straight(q) || q.next?.e !== a.next.e || inFile(a, q, a.e) || inFile(a, q, a.next.e);
   const passes = (e, K, Q) => sideOff(e, K) + sideOff(e, Q) - (K.wM + Q.wM) / 2 >= 0.2;
-  /** How much likelier an alley is taken for where two motorbikes do not pass: those who live there, not those who drive through (our estimate; as any other lane, 260 m of 1.6 m in Hà Nội had a queue of ten at either end). */
-  const single = (e) => (e.shared && !passes(e, TWO, TWO) ? 0.1 : 1);
+  /** How much likelier a street is taken that only those who live there use (our estimate): one where two motorbikes do not pass (as any other lane, 260 m of 1.6 m in Hà Nội had a queue of ten at either end), and one
+   *  that leads nowhere but into such a one or back (a blind street of 120 m in Cần Thơ: thirty stood in it for half an hour, each to turn round at its end). */
+  let homes = null; const quiet = (e) => {
+    if (!homes) { // (without the narrow ones: whatever hangs on by one end alone, from the ends in)
+      homes = new Set(g.edges.filter((e) => e.shared && !passes(e, TWO, TWO)).map((e) => e.id));
+      const left = (n) => (g.mapped && atEdge(g.nodes[n]) ? [] : g.nodes[n].e.filter((id) => !homes.has(id))), Q = g.nodes.map((_, n) => n);
+      for (let n; (n = Q.pop()) !== undefined; ) { const l = left(n); if (l.length === 1) { const e = g.edges[l[0]]; homes.add(e.id); Q.push(e.a === n ? e.b : e.a); } }
+    }
+    return homes.has(e.id) ? 0.1 : 1;
+  };
   /** Can K wait on the strip e and let everybody by? A motorbike where two pass: a car is only where a motorbike passes it (shut). */
   const aside = (e, K) => e.shared && K.wM <= TWO.wM && passes(e, K, TWO);
   /** The strips on a's way from its next turn on, up to the first road two can pass on (or strip, for a motorbike: with a kilometre of alleys taken at once each held what the other wanted, ten minutes in Đà Nẵng), with room to wait there. */
   function stripsOf(a, ch) {
     const /** @type {any} */ out = [], K = VEH[a.kind]; let nx = a.next, lane = a.lane, from = a;
-    for (let k = 0; k < 30 && nx?.e && (k < ch.length - 1 || (nx.e.shared && (k < ch.length || !aside(from.e, K))) || noStand(a, startNode(nx.e, nx.dir), nx, undefined, from)); k++) { if (nx.e.shared) out.push(nx); from = nx; lane = openLane(nx.e, nx.dir, lane); nx = planAt(a, k, nx, lane); }
+    for (let k = 0; k < 30 && nx?.e && (k < ch.length - 1 || (nx.e.shared && (k < ch.length || !aside(from.e, K))) || noStand(a, startNode(nx.e, nx.dir), nx, undefined, from)); k++) { if (nx.e.shared) out.push(nx); from = nx; lane = laneOnto(nx, lane); nx = planAt(a, k, nx, lane); }
     out.past = nx; return out;
   }
   /** Is somebody on the strip e, or on its way through it, against dir, whom a (null: one not born yet) of kind K cannot pass? */
@@ -302,7 +331,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   function wayOut(a, S) {
     const z = S.at(-1), K = VEH[a.kind], x = S.past; if (!x?.e || x.e.shared || passes(z.e, K, TWO)) return true;
     const mine = ([q, d]) => q === a && d === z.dir, C = claims.get(z.e.id) || []; if (C.some(mine)) return true;
-    const tail = (lanes.get(lk(x.e, x.dir, 0)) || []).find((q) => q.v < 0.5 && q.idle > 2), on = C.filter(([, d]) => d === z.dir); if (!tail && !on.length) return true;
+    const tail = (lanes.get(lk(x.e, x.dir, 0)) || []).find((q) => q.v < 0.5 && q.idle > 2), on = C.filter(([q, d]) => d === z.dir && !(q.lk === a.lk && q.s < a.s) /* (one behind it in its own lane comes out after it: each waited for the other) */); if (!tail && !on.length) return true;
     return (tail ? tail.s - tail.len / 2 : x.e.len - SL(endNode(x.e, x.dir))) - SL(startNode(x.e, x.dir)) - on.reduce((m, [q]) => m + q.len + IDM[q.group].s0, 0) / (fileOff(x.e) ? 2 : 1) >= a.len + 1;
   }
   function stripsFree(a, S, t) {
@@ -325,6 +354,10 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     if (!a.claims.length) a.claims = null;
   };
 
+  const BUSY = [4, 3, 2, 1.5, 1]; // (by class)
+  const jams = new Map(); let now = 0; // (way → when it was last seen standing full: somebody stood there longer than one red, or the queue reached back to its beginning)
+  /** How much likelier a way is taken, by what one sees of it: into a standing queue goes only who has to (else more kept coming than ever got out, and it stood for good). */
+  const flows = (e, dir) => (now - (jams.get(e.id * 2 + +(dir > 0)) ?? -Infinity) < 15 ? 0.05 : 1);
   function candidates(f) { // edges near the focus, weighted by length × lanes × class (bigger roads busier)
     if (candAt && Math.hypot(candAt.x - f.x, candAt.y - f.y) < 50) return cand;
     candAt = { x: f.x, y: f.y };
@@ -333,7 +366,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     for (const e of g.edges) {
       const b = box[e.id];
       if (b[0] > f.x + R || b[2] < f.x - R || b[1] > f.y + R || b[3] < f.y - R) continue;
-      tot += e.len * e.lanes * [4, 3, 2, 1.5, 1][e.cls] * (e.busy || 1); // (busy: a street seen fuller than its class, ext/game/measured/frame.js)
+      tot += e.len * e.lanes * BUSY[e.cls] * (e.busy || 1); // (busy: a street seen fuller than its class, ext/game/measured/frame.js)
       list.push(e); w.push(tot);
     }
     cand = { list, w, tot };
@@ -347,11 +380,11 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     return { id: nextId, bad: offenceOf(nextId++, seed, hour ?? 12, group === "bike" && !WHO[VEH[kind].id]?.includes("nonmotor")), pull: null, kind, group, len: VEH[kind].lenM, w: VEH[kind].wM, e, dir, s, v, lane, off, fil, sub: 0, alpha, x: tmp[0], y: tmp[1], h: tmp[2],
       state: alpha < 1 ? "in" : "live", wait: 0, drv, next: null, rs: [], plan: null, go: null, lcT: 0, rnd: rng(seed * 7919 + nextId - id0 + 1),
       // (every field it can get, from the start: added later, in another order for each vehicle, they make all vehicles slow to read)
-      lk: undefined, li: undefined, ck: undefined, idle: 0, kept: 0, refN: null, refP: null, stuckOn: null, behind: null, hold: 0, fullT: -99, fullE: null, narE: null, narT: -99, narS: 0, cfrom: null, slip: 0, nose: false, ask: null, askT: -99, etaL: undefined, cv: undefined, cvN: undefined, cvFrom: undefined, cvOut: undefined, tryAt: undefined, halt: undefined, halted: undefined, long: undefined, lateT: undefined, from: undefined, ease: undefined,
-      over: undefined, dodge: undefined, claims: undefined, held: undefined, look: undefined, why: undefined, by: undefined, leaving: undefined, svc: undefined, urgent: undefined, lead: undefined, trail: undefined, led: undefined, px: undefined, py: undefined, ph: undefined, upTo: undefined };
+      eases: null, lk: undefined, li: undefined, ck: undefined, idle: 0, kx: NaN, ky: NaN, kt: 0, kept: 0, refN: null, refP: null, stuckOn: null, behind: null, hold: 0, gave: null, fullT: -99, fullE: null, narE: null, narT: -99, narS: 0, cfrom: null, slip: 0, nose: false, ask: null, askT: -99, etaL: undefined, cv: undefined, cvN: undefined, cvFrom: undefined, cvOut: undefined, tryAt: undefined, halt: undefined, halted: undefined, long: undefined, lateT: undefined, from: undefined, ease: undefined,
+      over: undefined, dodge: undefined, claims: undefined, held: undefined, packed: undefined, look: undefined, why: undefined, by: undefined, leaving: undefined, svc: undefined, urgent: undefined, lead: undefined, trail: undefined, led: undefined, call: undefined, px: undefined, py: undefined, ph: undefined, upTo: undefined };
   }
-  /** The ways in over the map's edge: [edge, dir]. */
-  let rim = null; const rimOf = () => (rim ||= g.mapped ? g.edges.flatMap((e) => (e.oneway ? [e.oneway] : [1, -1]).filter((d) => { const n = g.nodes[startNode(e, d)]; return n.e.length === 1 && atEdge(n); }).flatMap((d) => Array(lanesOf(e, d)).fill([e, d]))) : []);
+  /** The ways in over the map's edge: [edge, dir], bigger roads busier (each lane alike, an alley sent in as many as a trunk road's lane). */
+  let rim = null; const rimOf = () => (rim ||= g.mapped ? g.edges.flatMap((e) => (e.oneway ? [e.oneway] : [1, -1]).filter((d) => { const n = g.nodes[startNode(e, d)]; return n.e.length === 1 && atEdge(n); }).flatMap((d) => Array(Math.ceil(lanesOf(e, d) * BUSY[e.cls] * 10 * quiet(e))).fill([e, d]))) : []);
   /** One more vehicle, within radius of f and no nearer than inner. view (a run that goes on, radius ∞): it comes in over the map's edge or, now and then,
    *  out of a yard; both farther than view.r from who looks ({x, y, r}; r ∞: all may be in sight, and all come over the edge); null: anywhere (nobody has looked yet, or the ring round f hides it). */
   function spawn(f, inner, view = null) {
@@ -374,13 +407,13 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       if (e.len - s < LN(e, dir) + VEH[kind].lenM / 2 + 1 || (!over && s < SL(startNode(e, dir)) + VEH[kind].lenM)) continue; // (never inside a junction box)
       if (VEH[kind].major && e.cls > 0) continue; // (a coach, a container truck: born on a trunk road or expressway, catalog habitat: near highway)
       const apart = Math.max(12, safeGap(limitOf(e, group, dir, s, VEH[kind].id, hour)) + VEH[kind].lenM);
-      if (agents.some((a) => a.e === e && a.dir === dir && a.lane === lane && Math.abs(a.s - s) < apart)) continue;
+      if (agents.some((a) => a.e === e && a.dir === dir && a.lane === lane && Math.abs(a.s - s) < (a.s < s ? Math.max(apart, easyGap(a.v, a.v * 0.6) + VEH[kind].lenM) /* (it comes in slower than those behind it drive) */ : apart))) continue;
       probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2]; probe.len = VEH[kind].lenM; probe.w = VEH[kind].wM;
       if (agents.some((a) => boxesOverlap(probe, a, GAP)) || (wrecks && (pass.used(e) || pass.hit(probe)))) continue; // (never born inside another, nor on a wreck or where one is being passed)
       const drv = 0.85 + 0.15 * r();
       const a = make(kind, e, dir, s, Math.min(Math.sqrt(2 * EASE * Math.max(0, e.len - s - LN(e, dir) - VEH[kind].lenM / 2 - 1)), 0.8 * Math.min(fit(e, limitOf(e, group, dir, s, VEH[kind].id, hour)) * Math.min(1, VEH[kind].speed), VEH[kind].vmax) * drv), lane, 0, drv); // (never so fast that it could not stop at the junction ahead)
       if (nl > 1 && e.len - s < PREP) { // (near a junction it stands in the lane its way on asks for)
-        a.next = chooseNext(a); planOn(a); const tv = sideOf(turnOf(a)), ln = tv > 0 ? 0 : tv < 0 ? nl - 1 : lane;
+        a.next = chooseNext(a); planOn(a); const tv = sideOf(turnOf(a)) || sideAfter(a), ln = tv > 0 ? 0 : tv < 0 ? nl - 1 : lane;
         if (ln !== lane) { a.lane = ln; a.off = home(a, e, dir, ln); pointAt(e, s, dir, a.off, tmp); a.x = tmp[0]; a.y = tmp[1]; a.h = tmp[2]; if (agents.some((q) => boxesOverlap(a, q, GAP) || (q.e === e && q.dir === dir && q.lane === ln && Math.abs(q.s - s) < apart)) || (wrecks && pass.hit(a))) continue; }
       }
       a.v = Math.min(a.v, desired(a, e)); // (and a lower limit that begins ahead)
@@ -405,14 +438,14 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
    *  farther on, nor a stub: whoever went in there could only vanish. Worked out once per class of vehicle, whatever the hour. */
   const blind = (f, d) => { let L = f.len; for (let e = f, n = startNode(f, d); L < ROOM && g.nodes[n].e.length === 2; L += e.len) { e = g.edges[g.nodes[n].e.find((id) => id !== e.id)]; if (!e) break; n = e.a === n ? e.b : e.a; } return L; }, ROOM = 25; // (how long the blind street is that ends with f, up to the last junction before it; ROOM: m of it to turn round in)
   const atEdge = (n) => Math.max(Math.abs(n.x), Math.abs(n.y)) > g.half - 20; // (the map's)
-  const traps = new Map(), shut = (e, K) => e.shared && ((K.cls !== "bike" && !passes(e, K, TWO)) || Math.min(g.nodes[e.a].e.length, g.nodes[e.b].e.length) < 2 && !passes(e, K, K)); // (shut: no motorbike gets past it there, or a blind strip: it could not come out again past the next one)
+  const traps = new Map(), shut = (e, K) => e.shared && ((K.wM > TWO.wM && !passes(e, K, TWO)) || Math.min(g.nodes[e.a].e.length, g.nodes[e.b].e.length) < 2 && !passes(e, K, K)); // (shut: no motorbike gets past it there, or a blind strip: it could not come out again past the next one)
   const leadsOn = (e, dir, kind) => {
     const K = VEH[kind], id = K.id, group = K.cls, key = `${group} ${WHO[id]} ${K.wM}${group === "bike" ? "" : ` ${K.lenM}`}`, body = { kind, group, len: K.lenM, w: K.wM }; let T = traps.get(key);
     if (!T) {
       traps.set(key, (T = new Set())); const back = new Map(), left = new Map(), Q = []; // (T: the traps; back: way → those that lead into it; left: how many ways on it still has)
       for (const f of g.edges) for (const d of f.oneway ? [f.oneway] : [1, -1]) {
         const k = f.id * 2 + +(d > 0), n = g.nodes[endNode(f, d)]; if (!may(f, d, id) || shut(f, K)) { T.add(k); Q.push(k); continue; }
-        const O = legalOuts(g, f, d, id, group, null).filter((o) => (o !== f.id || blind(f, d) >= ROOM) && swings(body, f, d, g.edges[o], g.edges[o].a === endNode(f, d) ? 1 : -1) > 1e-3); if (atEdge(n) && (!O.length || n.e.length === 1)) continue; left.set(k, O.length); if (!O.length) { T.add(k); Q.push(k); }
+        const all = legalOuts(g, f, d, id, group, null), O = all.filter((o) => (o !== f.id || blind(f, d) >= ROOM) && swings(body, f, d, g.edges[o], g.edges[o].a === endNode(f, d) ? 1 : -1) > 1e-3); if (atEdge(n) && (!all.length || n.e.length === 1)) continue; /* (it leaves there: chooseFrom. Not where a way on is lawful but too tight for it: it took that one, a bus 0.7 m into a house) */ left.set(k, O.length); if (!O.length) { T.add(k); Q.push(k); }
         for (const o of O) { const x = g.edges[o], q = o * 2 + +(o === f.id ? d < 0 : x.a === endNode(f, d)); (back.get(q) || back.set(q, []).get(q)).push(k); }
       }
       while (Q.length) for (const k of back.get(Q.pop()) || []) if (!T.has(k)) { const m = left.get(k) - 1; left.set(k, m); if (!m) { T.add(k); Q.push(k); } }
@@ -449,7 +482,7 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
     let tot = 0;
     const w = opts.map((id) => {
       const e = g.edges[id], h = outHeading(e, n), c = Math.cos(h - inH); // 1 straight, −1 back
-      tot += (0.3 + Math.max(0, c) * 2) * [3, 2.5, 2, 1.5, 1][e.cls] * single(e) * (VEH[a.kind].major && e.cls > 0 ? 0.05 : 1) * (g.nodes[e.a === n ? e.b : e.a].e.length > 1 ? 1 : 0.15) * Math.min(4, e.busy || 1) * (e0.flags & 4 && !(e.flags & 4) ? RING_OFF : 1) * swings(a, e0, dir0, e, e.a === n ? 1 : -1);
+      tot += (0.3 + Math.max(0, c) * 2) * [3, 2.5, 2, 1.5, 1][e.cls] * quiet(e) * flows(e, e.a === n ? 1 : -1) * (VEH[a.kind].major && e.cls > 0 ? 0.05 : 1) * (g.nodes[e.a === n ? e.b : e.a].e.length > 1 ? 1 : 0.15) * Math.min(4, e.busy || 1) * (e0.flags & 4 && !(e.flags & 4) ? RING_OFF : 1) * swings(a, e0, dir0, e, e.a === n ? 1 : -1);
       return tot;
     });
     const u = a.rnd() * tot, e = g.edges[opts[w.findIndex((x) => x >= u)]];
@@ -460,12 +493,13 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
   function swings(a, e0, dir0, e, dir) {
     const bike = a.group === "bike", k = `${bike ? "" : a.kind}|${e0.id * dir0 + dir0}|${e.id}`; let v = swept.get(k); if (v !== undefined) return v;
     const c = curveFor({}, e0, dir0, 0, { e, dir }, a), h = Math.atan2(c.y1 - c.y0, c.x1 - c.x0), on = (c.x3 - c.x0) * Math.cos(h) + (c.y3 - c.y0) * Math.sin(h);
-    v = !bike && c.out > 0.1 ? 1e-4 : on < -1 && Math.abs(c.turn) < 2.6 ? 0.01 : 1; // (on: a turn that ends behind its start, back over the way it came: out of a slip road onto the far lane of a wide one. Two of them face to face stood for ten minutes)
+    let o = c.out; if (!bike && Math.abs(c.turn) < TURN) for (let l = lanesOf(e0, dir0) - 1; l > 0 && o <= 0.1; l--) o = curveFor({}, e0, dir0, l, { e, dir }, a).out; // (straight on from any lane: where two run into one, a container truck of 15 m swung 1.2 m into a house)
+    v = !bike && o > 0.1 ? 1e-4 : on < -1 && Math.abs(c.turn) < 2.6 ? 0.01 : 1; // (on: a turn that ends behind its start, back over the way it came: out of a slip road onto the far lane of a wide one. Two of them face to face stood for ten minutes)
     swept.set(k, v); return v;
   }
   /** a's next way on: the planned one (a junction cluster reserved ahead), else a new pick. */
   const chooseNext = (a) => (a.plan?.length ? a.plan.shift() : wayOn(a, a.e, a.dir, a.h));
-  const wayOn = (a, e, dir, inH) => { const w = wayFrom(a, e, dir); if (!w) return chooseFrom(a, e, dir, inH); a.plan = w.slice(1); return w[0]; };
+  const wayOn = (a, e, dir, inH) => { const c = calls.on(a, e, dir); if (c) { a.plan = []; return c; } const w = wayFrom(a, e, dir); if (!w) return chooseFrom(a, e, dir, inH); a.plan = w.slice(1); return w[0]; };
   /** Is there a moment in the cycle at which one may start at e0's end and find every other light on its way through green as it gets there? (Two lights of one large junction on different phases: whoever chose that way stood at the line for ever, all the others behind it.) */
   function goesThrough(e0, dir0, path) {
     const n = endNode(e0, dir0), ask = []; let m = 0, from = n;
@@ -485,13 +519,13 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       if (N.e.some((id) => id !== e0.id && g.edges[id].len < LINK) && !N.e.some((id) => g.edges[id].flags & 4)) for (const w of waysOn(g, e0, dir0, K.id, a.group, hour)) {
         const q = w.path[w.path.length - 1], m = w.path.reduce((x, y) => x + y.e.len, 0) - q.e.len + (goesThrough(e0, dir0, w.path) ? 0 : 1e5), o = best.get(q.e.id); if (o && o.m <= m) continue;
         if (g.mapped && !w.path.every((x) => leadsOn(x.e, x.dir, a.kind)) || w.path.some((x) => shut(x.e, K))) continue;
-        best.set(q.e.id, { path: w.path, m, w: (m > 1e4 ? 1e-6 : 1) * (0.3 + Math.max(0, Math.cos(w.turn)) * 2) * [3, 2.5, 2, 1.5, 1][q.e.cls] * single(q.e) * (Math.abs(w.turn) > HAIR || m > 2 * Math.hypot(N.x - g.nodes[startNode(q.e, q.dir)].x, N.y - g.nodes[startNode(q.e, q.dir)].y) + 20 /* (a lap round the box) */ ? BACK : 1) * (K.major && q.e.cls > 0 ? 0.05 : 1) * Math.min(4, q.e.busy || 1) * (g.mapped && !leadsOn(q.e, q.dir, a.kind) ? 1e-4 : 1) * w.path.reduce((x, p, i) => x * swings(a, i ? w.path[i - 1].e : e0, i ? w.path[i - 1].dir : dir0, p.e, p.dir), 1) });
+        best.set(q.e.id, { path: w.path, m, w: (m > 1e4 ? 1e-6 : 1) * (0.3 + Math.max(0, Math.cos(w.turn)) * 2) * [3, 2.5, 2, 1.5, 1][q.e.cls] * quiet(q.e) * (Math.abs(w.turn) > HAIR || m > 2 * Math.hypot(N.x - g.nodes[startNode(q.e, q.dir)].x, N.y - g.nodes[startNode(q.e, q.dir)].y) + 20 /* (a lap round the box) */ ? BACK : 1) * (K.major && q.e.cls > 0 ? 0.05 : 1) * Math.min(4, q.e.busy || 1) * (g.mapped && !leadsOn(q.e, q.dir, a.kind) ? 1e-4 : 1) * w.path.reduce((x, p, i) => x * swings(a, i ? w.path[i - 1].e : e0, i ? w.path[i - 1].dir : dir0, p.e, p.dir), 1) });
       }
       if (best.size) W = [...best.values()]; ways.set(k, W);
     }
     if (!W) return null;
     const been = passed(a, e0, dir0), ok = W.filter((w) => !w.path.some((x) => been.includes(endNode(x.e, x.dir)) || x.e === a.e || (e0 !== a.e && (x.e === a.next?.e || a.plan?.some((q) => q?.e === x.e))))); if (!ok.length) return null;
-    let u = a.rnd() * ok.reduce((x, w) => x + w.w, 0); return (ok.find((w) => (u -= w.w) <= 0) || ok[0]).path;
+    const W2 = ok.map((w) => w.w * w.path.reduce((x, q) => Math.min(x, flows(q.e, q.dir)), 1)); let u = a.rnd() * W2.reduce((x, w) => x + w, 0); return (ok.find((_, i) => (u -= W2[i]) <= 0) || ok[0]).path;
   }
 
   /** The change of heading from edge e (dir) to the next way q. */
@@ -499,17 +533,23 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
   /** Is e part of one junction for a: too short a way between two nodes to stand on? */
   const partOf = (a, e) => e.len < Math.max(LINK, SL(e.a) + SL(e.b) + a.len + 1);
   /** The change of heading (rad, + left) of a's way on as planned, over the short links of one junction. */
-  function turnOf(a, inH = outHeading(a.e, endNode(a.e, a.dir)) + Math.PI, nx = a.next, k = 0) { // (nx: on from there, a.plan[k] after it)
+  function turnOf(a, inH = outHeading(a.e, endNode(a.e, a.dir)) + Math.PI, nx = a.next, k = 0, first = 0) { // (nx: on from there, a.plan[k] after it; first: the bend it has made already since inH)
     if (nx?.e?.flags & 4 && !(a.e.flags & 4)) { // onto a roundabout: from any lane, but the kerb lane for the first way out (a whole way round is no left turn: all stood in the inner lane)
       for (let x = nx, j = k; x?.e; x = a.plan?.[j++]) { const u = a.plan?.[j]; if (!u?.e) return 0; if (!(u.e.flags & 4)) { const d = outHeading(u.e, startNode(u.e, u.dir)) - inH; return Math.min(0, Math.atan2(Math.sin(d), Math.cos(d))); } if (g.nodes[endNode(x.e, x.dir)].e.some((id) => !(g.edges[id].flags & 4) && canGo(g.edges[id], g.edges[id].a === endNode(x.e, x.dir) ? 1 : -1))) return 0; }
     }
-    while (nx?.e && partOf(a, nx.e) && a.plan?.[k]?.e) nx = a.plan[k++];
+    let f = first, was = inH; for (;;) { const m = nx?.e && startNode(nx.e, nx.dir); if (nx?.e && !sideOf(f)) f = wrap(outHeading(nx.e, m) - was); if (!(nx?.e && nx.e.len < LINK && a.plan?.[k]?.e)) break; was = outHeading(nx.e, endNode(nx.e, nx.dir)) + Math.PI; nx = a.plan[k++]; } // (LINK, not partOf: a way of 40 m or more is a road of its own, one turns onto it from the lane for that turn; what comes after it: sideAfter)
     if (!nx?.e) return 0;
-    const d = outHeading(nx.e, startNode(nx.e, nx.dir)) - inH; return Math.atan2(Math.sin(d), Math.cos(d));
+    return turnSum(wrap(outHeading(nx.e, startNode(nx.e, nx.dir)) - inH), f);
   }
-  /** Straight on here, but which way does it turn off the ways it holds in one go after this (too short to change lanes on once it is on them)? */
+  /** Straight on here, but which way does it turn off the ways it holds in one go after this, or within PREP (too short to change lanes on once it is on them)? */
   function sideAfter(a) {
-    for (let x = a.next, k = 0; x?.e && partOf(a, x.e) && a.plan?.[k]?.e; x = a.plan[k++]) { const s = x.e.len >= LINK ? sideOf(turnOf(a, outHeading(x.e, endNode(x.e, x.dir)) + Math.PI, a.plan[k], k + 1)) : 0; if (s) return s; }
+    for (let x = a.next, k = 0, d = a.e.len - a.s; x?.e && ((d += x.e.len) < PREP || partOf(a, x.e)) && a.plan?.[k]?.e; x = a.plan[k++]) { const s = x.e.len >= LINK ? sideOf(turnOf(a, outHeading(x.e, endNode(x.e, x.dir)) + Math.PI, a.plan[k], k + 1)) : 0; if (s) return s; }
+    return 0;
+  }
+  /** To which side a called one turns off next, or stops, within 250 m: it knows its way, and takes its lane before the short pieces of the junction, where there is no room to change (Hàng Giấy, Nguyễn Hữu Huân, Hà Nội). 0 where that lane leads off before. */
+  function sideCalled(a) {
+    const side = (s) => (s && !turnsOff(a.e, a.dir, s > 0 ? 0 : lanesOf(a.e, a.dir) - 1) ? s : 0);
+    for (let x = { e: a.e, dir: a.dir }, d = -a.s, k = 0; k < 40 && d < 250; k++) { d += x.e.len; const q = calls.on(a, x.e, x.dir); if (!q || calls.from(a, q) > calls.from(a, x)) return side(-1); if (g.nodes[endNode(x.e, x.dir)].e.length > 2) { const s = sideOf(turnIn(x.e, x.dir, q)); if (s) return side(s); } x = q; }
     return 0;
   }
   /** Must a stop at the line before it (R.122), for this junction or one a few metres on that it crosses in one go? */
@@ -521,16 +561,17 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
   /** Plans a's way on past nx, its k-th edge from here, on which it is in lane `lane`: on a way too short to change lanes on, one that suits it. */
   function planAt(a, k, nx, lane) {
     if (a.plan[k]) return a.plan[k];
-    const way = wayFrom(a, nx.e, nx.dir); if (way && (lanesOf(nx.e, nx.dir) < 2 || nx.e.len >= 60)) { a.plan.splice(k, Infinity, ...way); return a.plan[k]; } // (on a short way the lane it is in decides, below)
-    pointAt(nx.e, nx.e.len, nx.dir, 0, tmp); const q = a.plan[k] = chooseFrom(a, nx.e, nx.dir, tmp[2]), nl = lanesOf(nx.e, nx.dir), ln = openLane(nx.e, nx.dir, lane);
-    if (nl > 1 && nx.e.len < 60 && q.e && !(nx.e.flags & 4) /* (off a roundabout from any lane of it: those it crosses give it room, inTime; else all but the outer lane went round and round) */) { const been = passed(a, nx.e, nx.dir, k), W = waysOn(g, nx.e, nx.dir, VEH[a.kind].id, a.group, hour).filter((w) => !w.path.some((p) => been.includes(endNode(p.e, p.dir))) && fitsIn(nx.e, nx.dir, ln, w.turn) && (!g.mapped || w.path.every((q) => leadsOn(q.e, q.dir, a.kind))) && !w.path.some((p) => p.e === a.e || p.e === a.next?.e || a.plan.some((u, i) => i < k && u?.e === p.e))), w = W.find((w) => w.path[0].e === q.e) || W[0]; if (w) a.plan.splice(k, Infinity, ...w.path); }
+    const c = calls.on(a, nx.e, nx.dir); if (c) return (a.plan[k] = c);
+    const way = wayFrom(a, nx.e, nx.dir); if (way && (lanesOf(nx.e, nx.dir) < 2 || nx.e.len >= 90)) { a.plan.splice(k, Infinity, ...way); return a.plan[k]; } // (on a short way the lane it is in decides, below)
+    pointAt(nx.e, nx.e.len, nx.dir, 0, tmp); const q = a.plan[k] = chooseFrom(a, nx.e, nx.dir, tmp[2]), nl = lanesOf(nx.e, nx.dir), ln = laneOnto(nx, lane);
+    if (nl > 1 && nx.e.len < 90 && q.e && !(nx.e.flags & 4) /* (off a roundabout from any lane of it: those it crosses give it room, inTime; else all but the outer lane went round and round) */) { const been = passed(a, nx.e, nx.dir, k), W = waysOn(g, nx.e, nx.dir, VEH[a.kind].id, a.group, hour).filter((w) => !w.path.some((p) => been.includes(endNode(p.e, p.dir))) && fitsIn(nx.e, nx.dir, ln, w.turn) && (!g.mapped || w.path.every((q) => leadsOn(q.e, q.dir, a.kind))) && !w.path.some((p) => p.e === a.e || p.e === a.next?.e || a.plan.some((u, i) => i < k && u?.e === p.e))), w = W.find((w) => w.path[0].e === q.e) || W[0]; if (w) a.plan.splice(k, Infinity, ...w.path); }
     return a.plan[k];
   }
   /** Plans a's ways on until the junction it comes to is passed. */
   function planOn(a) {
     let nx = a.next; a.plan = a.plan || []; if (!nx?.e) return;
-    const t = sideOf(turnIn(a.e, a.dir, nx)); let lane = t > 0 ? 0 : t < 0 ? 9 : a.lane; // (the lane it will have taken for the first turn)
-    for (let k = 0; k < 6 && nx?.e && partOf(a, nx.e); k++) { lane = openLane(nx.e, nx.dir, lane); nx = planAt(a, k, nx, lane); }
+    const t = sideOf(turnIn(a.e, a.dir, nx)); let lane = t > 0 ? 0 : t < 0 ? lanesOf(a.e, a.dir) - 1 : a.lane; // (the lane it will have taken for the first turn)
+    for (let k = 0; k < 6 && nx?.e && partOf(a, nx.e); k++) { lane = laneOnto(nx, lane); nx = planAt(a, k, nx, lane); }
   }
 
   // --- turn paths: through node n a cubic from the in edge c m before it to the out edge c m after it (c = CURVE m,
@@ -539,12 +580,12 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
   function cornerOf(inE, inDir, nx, n, b) {
     const N = g.nodes[n], half = b.w / 2, long = Math.max(0, b.len / 2 - half), q = [0, 0, 0], arm = (e, dir, s) => { pointAt(e, s, dir, 0, q); const k = s ? -1 : 1; return [k * Math.cos(q[2]), k * Math.sin(q[2]), Math.min(e.room, (e.oneway ? 1 : 2) * lanesOf(e, e.oneway || 1) * laneW(e)) / 2 - half + 0.01]; };
     const A = [arm(inE, inDir, inE.len), arm(nx.e, nx.dir, 0)];
-    return (cv) => { let out = 0; for (let i = 0; i <= 8; i++) { bez(cv, i / 8, q); for (let l = -long; l <= long; l += long || 1) { const x = q[0] + l * Math.cos(q[2]) - N.x, y = q[1] + l * Math.sin(q[2]) - N.y; let o = Math.hypot(x, y) - N.near + half; for (const [u, v, r] of A) { const f = Math.max(0, x * u + y * v); o = Math.min(o, Math.hypot(x - f * u, y - f * v) - r); } out = Math.max(out, o); } } return out; };
+    return (cv) => { let out = 0; for (let i = 0; i <= 24; i++) { bez(cv, (1 - Math.cos(i * Math.PI / 24)) / 2, q); /* (closer together towards its ends: turning right round, the heading changes most there) */ for (let l = -long; l <= long; l += long || 1) { const x = q[0] + l * Math.cos(q[2]) - N.x, y = q[1] + l * Math.sin(q[2]) - N.y; let o = Math.hypot(x, y) - N.near + half; for (const [u, v, r] of A) { const f = Math.max(0, x * u + y * v); o = Math.min(o, Math.hypot(x - f * u, y - f * v) - r); } out = Math.max(out, o); } } return out; };
   }
   const fitted = new Map(); // (kind, streets, lane → the turn's {c, wide, o: m out of the room})
   /** The curve (and reservation path cv.P) from (inE, inDir, lane) through its end node onto nx. */
   function curveFor(cv, inE, inDir, lane, nx, b) {
-    const n = endNode(inE, inDir), ol = openLane(nx.e, nx.dir, lane); let c = Math.min(CURVE, SL(n), inE.len / 2, nx.e.len / 2);
+    const n = endNode(inE, inDir), ol = laneOnto(nx, lane); let c = Math.min(CURVE, SL(n), inE.len / 2, nx.e.len / 2);
     const mids = !!b.fil && bends(inE, inDir, nx.e, nx.dir);
     const key = g.nodes[n].near ? `${b.kind}|${inE.id * 2 + +(inDir > 0)}|${nx.e.id * 2 + +(nx.dir > 0)}|${lane}|${ol}|${b.fil || 0}` : "", c0 = c; let best = fitted.get(key), done = !key || !!best, wide = 1, roomy; if (best) ({ c, wide } = best); // (worked out once)
     for (;; c *= 0.75) { // (as wide as the houses at the corner let it)
@@ -552,7 +593,7 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
     pointAt(inE, inE.len - c, inDir, homeAt(b, inE, inDir, lane, mids), tmp); const x0 = tmp[0], y0 = tmp[1], h0 = tmp[2];
     pointAt(nx.e, c, nx.dir, homeAt(b, nx.e, nx.dir, ol, mids), tmp); const x3 = tmp[0], y3 = tmp[1], h3 = tmp[2];
     k *= Math.max(0.1, Math.cos(Math.atan2(Math.sin(h3 - h0), Math.cos(h3 - h0)) / 2) ** 2) * wide; // (shorter handles the sharper the turn: no swing wide of the road)
-    Object.assign(cv, { n, c, mids, inE, inDir, outE: nx.e, outDir: nx.dir, lane, turn: Math.atan2(Math.sin(h3 - h0), Math.cos(h3 - h0)), x0, y0, x1: x0 + Math.cos(h0) * k, y1: y0 + Math.sin(h0) * k, x2: x3 - Math.cos(h3) * k, y2: y3 - Math.sin(h3) * k, x3, y3 });
+    Object.assign(cv, { n, c, ol, mids, inE, inDir, outE: nx.e, outDir: nx.dir, lane, turn: Math.atan2(Math.sin(h3 - h0), Math.cos(h3 - h0)), x0, y0, x1: x0 + Math.cos(h0) * k, y1: y0 + Math.sin(h0) * k, x2: x3 - Math.cos(h3) * k, y2: y3 - Math.sin(h3) * k, x3, y3 });
     if (done) break; const o = (roomy ||= cornerOf(inE, inDir, nx, n, b))(cv); if (!best || o < best.o) best = { o, c, wide }; if (o <= 0) break; if (c < 0.7) { if (wide < 4 && Math.abs(cv.turn) > HAIR) { wide *= 2; c = c0 / 0.75; continue; } ({ c, wide } = best); c /= 0.75; done = true; } // (turning right round in a narrow street: a rounder way too)
     }
     if (key) fitted.set(key, best); cv.out = best?.o || 0;
@@ -570,7 +611,7 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
    *  last one's out part is still being driven. */
   function curveOf(a) {
     const nx = a.next;
-    for (const cv of [a.cv, a.cvN]) if (cv && cv.inE === a.e && cv.inDir === a.dir && cv.outE === nx.e && cv.outDir === nx.dir && cv.lane === a.lane) return cv;
+    for (const cv of [a.cv, a.cvN]) if (cv && cv.inE === a.e && cv.inDir === a.dir && cv.outE === nx.e && cv.outDir === nx.dir && cv.lane === a.lane && cv.ol === laneOnto(nx, a.lane)) return cv;
     const busy = (cv) => cv && a.cvOut && cv.outE === a.e && cv.outDir === a.dir;
     if (busy(a.cv)) return curveFor(a.cvN || (a.cvN = {}), a.e, a.dir, a.lane, nx, a);
     return curveFor(a.cv || (a.cv = {}), a.e, a.dir, a.lane, nx, a);
@@ -615,7 +656,7 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
   }
   /** Do a (by link k of its chain ch, its node far m ahead) and the holder of q come the same way, each in its lane or one well behind the other, so that a follows? */
   function goAlong(a, ch, k, q, kk, far) {
-    const it = ch[k]; if (Math.abs(it.cv.turn) > 2 || Math.abs(q.turn) > 2) return false; // (round a hairpin its body swings back across the way in)
+    const it = ch[k]; if (Math.abs(it.turn) > 2 || Math.abs(q.turn) > 2) return false; // (round a hairpin its body swings back across the way in)
     if (q.a.v > 1 && q.a.lk === kk && q.a.e === it.nx.e && far + q.a.s > (q.a.len + a.len) / 2 + 2) return true; // (it drives on ahead in the lane a goes to, wherever it came from: a follows)
     if (q.e !== it.e || q.out !== it.nx.e) return false;
     if (((a.group !== "big" && q.a.group !== "big") || Math.abs(it.cv.turn) < 0.2) && q.ik !== lk(it.e, it.dir, it.lane) && q.k !== kk && it.cv.c > 1 && Math.min(laneW(q.e), laneW(q.out)) >= (a.w + q.a.w) / 2 + 0.4) return true; // (lane by lane, where the lanes are wide enough for the two and the bend is no corner: a way of almost nothing has no curve)
@@ -721,9 +762,10 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       const n = endNode(e, dir), it = chainBuf[k] || (chainBuf[k] = { cv: {}, box: 0 });
       it.n = n; it.e = e; it.dir = dir; it.lane = lane; it.nx = nx;
       curveFor(it.cv, e, dir, lane, nx, a);
+      const p = out[k - 1]; it.turn = it.cv.turn; if (p && e.len < 5) p.turn = it.turn = p.turn + it.turn; // (two bends with hardly a body's length between them turn it back as one hairpin does: the second one came up beside the first)
       out.push(it);
       it.box = box = Math.max(box, boxOf(n)); if (!noStand(a, n, nx, box, { e, dir })) break; box -= nx.e.len;
-      lane = openLane(nx.e, nx.dir, lane);
+      lane = laneOnto(nx, lane);
       e = nx.e; dir = nx.dir; nx = planAt(a, k, nx, lane);
     }
     return out;
@@ -733,6 +775,25 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
     for (const n of ns) for (const i of g.nodes[n].e) for (const o of g.nodes[n].e) { const e = g.edges[i], f = g.edges[o], d = e.b === n ? 1 : -1, fd = f.a === n ? 1 : -1; if ((e.oneway && e.oneway !== d) || (f.oneway && f.oneway !== fd) || e === f) continue; for (let ln = lanesOf(e, d) - 1; ln >= 0; ln--) out.push(Array.from(curveFor({}, e, d, ln, { e: f, dir: fd }, b).P)); }
     return out;
   } }), checks = createChecks(g, { seed, line: SL, fits: (e, d) => laneW(e) >= 3.2 && lanesOf(e, d) < 3 /* (three and more: few motorbikes ride at the kerb) */, kerb: (e, d, s) => { pointAt(e, s, d, laneOff(e, d, lanesOf(e, d) - 1) + laneW(e) / 2 + 0.5, tmp); return [...tmp]; } }); // (only where the whole square runs: the 2D map and the role-play's square)
+  // the vehicles called to a place (calls.js)
+  let eyes = null; const outsOf = new Map(), CALLED = 6; // (m: the longest of them, the ambulance's body)
+  const kerbOff = (a) => laneOff(a.e, a.dir, a.lane) + laneW(a.e) / 2 - a.w / 2 - 0.1; // (where one stops)
+  const calls = createCalls(g, {
+    agents, view: () => eyes, at: (e, dir, s) => { pointAt(e, s, dir, 0, tmp); return [tmp[0], tmp[1]]; },
+    room: (e, dir) => { const lo = SL(startNode(e, dir)) + CALLED / 2 + 1, end = e.len - LN(e, dir) - CALLED / 2, hi = Math.max(Math.min(end - 1, lo), end - 10); return end - 1 < lo ? null : [lo, hi]; }, // (clear of both junctions; where there is room so far from the next one that it asks for no leave there)
+    kerb: (a) => a.lane === lanesOf(a.e, a.dir) - 1 && Math.abs(a.off - kerbOff(a)) < 0.3,
+    outs(kind) {
+      const K = VEH[kind]; let O = outsOf.get(kind); if (O) return O; outsOf.set(kind, (O = new Map())); O.back = new Map(); const body = { kind, group: K.cls, len: K.lenM, w: K.wM }, ok = (e, d) => may(e, d, K.id) && !shut(e, K) && leadsOn(e, d, kind);
+      for (const e of g.edges) for (const d of e.oneway ? [e.oneway] : [1, -1]) if (ok(e, d)) O.set(e.id * 2 + +(d > 0), []);
+      for (const [k, l] of O) { const e = g.edges[k >> 1], d = k & 1 ? 1 : -1, n = endNode(e, d); for (const id of legalOuts(g, e, d, K.id, K.cls, null)) { const f = g.edges[id], fd = f === e ? -d : f.a === n ? 1 : -1, q = id * 2 + +(fd > 0); if (!O.has(q) || (f === e && blind(e, d) < ROOM) || swings(body, e, d, f, fd) <= 1e-3) continue; l.push(q); (O.back.get(q) || O.back.set(q, []).get(q)).push(k); } }
+      return O;
+    },
+    fits(a, len) { Object.assign(probe, { x: a.x, y: a.y, h: a.h, len, w: a.w }); return !agents.some((q) => q !== a && boxesOverlap(probe, q, GAP)); },
+    free(kind, e, dir, s) { const K = VEH[kind], lane = openLane(e, dir, lanesOf(e, dir) - 1); pointAt(e, s, dir, home({ kind }, e, dir, lane), tmp); Object.assign(probe, { x: tmp[0], y: tmp[1], h: tmp[2], len: CALLED, w: K.wM }); return !agents.some((a) => boxesOverlap(probe, a, GAP) || (a.e === e && a.dir === dir && Math.abs(a.s - s) < 14)) && !(wrecks && (pass.used(e) || pass.hit(probe))) && (!seam || seam.inside(tmp[0], tmp[1])); },
+    put(kind, e, dir, s) { const a = make(kind, e, dir, s, 0, openLane(e, dir, lanesOf(e, dir) - 1), 0, 1); agents.push(a); return a; },
+  });
+  /** A vehicle of this service is wanted at (c.x, c.y), from the yard at c.from if that is near: → c, whose at says how far it is (calls.js start). */
+  function call(c) { const S = SERVICES[c.svc]; c.kind = VEH.findIndex((v) => v.id === S.veh); c.rank = S.rank; c.len = S.len; calls.start(c); return c; }
   const farCv = {}, chainBuf = [], plea = new Map(), wants = new Map(); // (wants: exit lane → {a, t, from}: who has waited longest, over PLEA s, for room there; as plea; plea: node → {a, P (its path there), t}: who has waited longest, over PLEA s, to be let through there; it stands while a asks anew, 15 s of every 30 (those on their way take half of that to clear): who has not gone by then cannot, and the others had stood a whole green for it)
   const pleaAt = (n, t) => { const p = plea.get(n); return p && t - p.t < 3 && (t - p.from) % 30 < 15 ? p : null; }
   /** s until a at speed v has gone D m, speeding up to V. */
@@ -744,25 +805,26 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
   const NOT = [-1, Infinity];
   function arrives(q) {
     const b = q.a; let d = b.e.len - b.s, x = b.next, k = 0; if (b.e !== q.e) for (;;) { if (!x?.e || k > 24) return NOT; d += x.e.len; if (x.e === q.e) break; x = b.plan?.[k++]; }
-    return [timeTo(b, Math.max(0, d - SL(q.n) - b.len / 2), 13), b.v > 1 ? timeTo(b, d + SL(q.n) + b.len / 2, 6) * 1.2 : Infinity];
+    return [timeTo(b, Math.max(0, d - SL(q.n) - b.len / 2), 13), b.v > 1 ? timeTo(b, d + SL(q.n) + b.len / 2, Math.min(6, VEH[b.kind].vmax * 0.7) /* (a bicycle is never that fast) */) * 1.2 : Infinity];
   }
   /** Reserve a's way through its next node (or node cluster): all or nothing (see the head). Refused because of others, a keeps where (refN) and its path there (refP). */
   function reserve(a, t) {
+    if (!a.rs.length && a.next?.e && lanesOf(a.e, a.dir) < 2) { const nl = lanesOf(a.next.e, a.next.dir), s = nl > 1 && sideAfter(a), ln = s ? (s > 0 ? 0 : nl - 1) : undefined; if (ln !== a.next.ln) a.next = { ...a.next, ln }; } // (out of a street of one lane it picks the lane its next turn asks for: there is no time to change it later)
     a.refN = null; const no = (n, P) => { a.refN = n; a.refP = a.long > PLEA - 2 || a.idle > REDS ? Float64Array.from(P) : null; return false; };
     const ch = chainOf(a), strips = a.next?.e ? stripsOf(a, ch) : []; if (strips.length && !stripsFree(a, strips, t)) { a.why = "narrow"; return false; }
-    const before = [], behind = []; let D = a.e.len - a.s + a.len / 2, clear = 0;
+    const before = [], behind = [], pace = Math.max(1.5, Math.min(8, desired(a, a.e))); let D = a.e.len - a.s + a.len / 2, clear = 0; // (pace: no faster than it may drive here: out of an alley at 4 m/s it was held to be through in half the time, and cars on the main road braked hard for it)
     /** Their ways cross at it.n, but not at the same time: a is out of there before q comes, or q is before a does (never the one here and the other there: each would wait for the other). */
     const inTime = (q, it, k) => {
       const d = D + (k ? it.e.len : 0), [t0, t1] = arrives(q), mixed = (l) => l.some((o) => o.a === q.a);
-      if (timeTo(a, d + SL(q.n), 8) + APART < t0 && !mixed(behind)) { before.push(q); return true; }
+      if (timeTo(a, d + SL(q.n), pace) + APART < t0 && !mixed(behind)) { before.push(q); return true; }
       if (t1 + APART < timeTo(a, Math.max(0, d - SL(q.n) - a.len), 13) && !mixed(before)) { behind.push(q); return true; }
       return false;
     }; // (clear: s until its rear is out of the box; whoever comes first by then goes first)
     for (let k = 0, far = a.e.len - a.s; k < ch.length; k++) { // (far: m to node n)
       const it = ch[k], n = it.n, P = it.cv.P, R = res.get(n); if (k) far += it.e.len;
-      const ol = openLane(it.nx.e, it.nx.dir, it.lane), kk = lk(it.nx.e, it.nx.dir, ol), l = lanes.get(kk);
+      const ol = laneOnto(it.nx, it.lane), kk = lk(it.nx.e, it.nx.dir, ol), l = lanes.get(kk);
       if (ch.length < 2 && g.nodes[n].e.length < 3 && !g.nodes[n].light && Math.abs(it.cv.turn) < TURN) continue; // a gentle bend, no junction: nobody crosses there; a queue behind it is followed, not waited for at a line
-      if (R) for (const q of R) if (q.a !== a && (q.ik !== lk(it.e, it.dir, it.lane) || Math.max(Math.abs(q.turn), Math.abs(it.cv.turn) /* (nor turns it back itself before one behind it that has leave: the two held each other for eight minutes in Hà Nội) */) > 2 /* (HAIR for motorbikes let one into the circle of another turning back at 2.55 rad: they stood nose to nose for nine minutes) */ || (k && it.cv.mids && q.a.fil && q.a.fil !== a.fil)) /* (one ahead in its own lane is followed; not round a hairpin, where its body swings back across, nor from the other file round a corner behind the first line, where both files run into one: two came up abreast there and held each other) */ && !(q.a.stuckOn === a && q.a.idle > 4) && !after(q.a, a) && !(q.a.e === q.out && q.a.idle > 4) /* (it stands there and cannot go on for a itself: only its body is in the way then, sweepClear) */ && pathsMeet(P, a, restOf(q), q.a) && !goAlong(a, ch, k, q, kk, far) && !inTime(q, it, k)) { a.why = "conf"; a.by = q.a.id; return no(n, P); }
+      if (R) for (const q of R) if (q.a !== a && (q.ik !== lk(it.e, it.dir, it.lane) || Math.max(Math.abs(q.turn), Math.abs(it.turn) /* (nor turns it back itself before one behind it that has leave: the two held each other for eight minutes in Hà Nội) */) > 2 /* (HAIR for motorbikes let one into the circle of another turning back at 2.55 rad: they stood nose to nose for nine minutes) */ || (k && it.cv.mids && q.a.fil && q.a.fil !== a.fil)) /* (one ahead in its own lane is followed; not round a hairpin, where its body swings back across, nor from the other file round a corner behind the first line, where both files run into one: two came up abreast there and held each other) */ && !(q.a.stuckOn === a && q.a.idle > 4) && !after(q.a, a) && !(q.a.e === q.out && q.a.idle > 4) /* (it stands there and cannot go on for a itself: only its body is in the way then, sweepClear) */ && pathsMeet(P, a, restOf(q), q.a) && !goAlong(a, ch, k, q, kk, far) && !inTime(q, it, k)) { a.why = "conf"; a.by = q.a.id; return no(n, P); }
       if (stuckAhead(a, n, kk, lk(it.e, it.dir, it.lane))) { a.why = "exit"; return false; }
       const w = wants.get(kk), ik = lk(it.e, it.dir, it.lane); if (w && w.a !== a && (w.a.lk === a.lk ? a.s + a.len / 2 < w.a.s + w.a.len / 2 + 0.5 /* (beside or behind it in its own lane: motorbikes rode past a car at the line and filled the room it waited for, five minutes long) */ : w.ik !== ik) && !(w.a.next?.e === a.e && w.a.next.dir === a.dir) /* (not to one behind it: it stood in that one's way itself) */ && t - w.t < 3 && (t - w.from) % 30 < (t - w.from > 120 ? 24 : 12) && w.a.idle > a.idle && a.v * a.v / 5 < D - SL(n) - (k ? it.e.len : 0)) { a.why = "lets"; return false; } // (it leaves the room there to one that has waited long for it: else those with a shorter body always fill it, or a link in the cluster is never empty)
       const want = () => { if (a.idle > PLEA && (!w || w.a === a || t - w.t >= 3 || w.a.idle < a.idle)) wants.set(kk, { a, t, ik, from: w?.a === a && t - w.t < 3 ? w.from : t }); };
@@ -772,17 +834,17 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       else {
         let f = it.nx.e, fd = it.nx.dir, off = 0, m = endNode(f, fd); const run = [[f, fd, 0]]; // (on over the bends of the road up to the next junction: only there somebody has to stop)
         while (off + f.len < 120) { const o2 = onward(f, fd); if (!o2 || noStand(a, m, { e: o2[0], dir: o2[1] }, 2, { e: f, dir: fd }) /* (too short to wait on: they stand before it) */) break; const [e2, d2] = o2; off += f.len; f = e2; fd = d2; m = endNode(f, fd); run.push([f, fd, off]); }
-        const goes = (q) => q === a || (q.v > 2 && holds(q, m)) || after(q, a), W = []; for (const [x, d, o] of run) for (const q of lanes.get(lk(x, d, openLane(x, d, ol))) || []) if (!goes(q)) W.push([q, o + q.s]); // (W: those there or on their way there who may have to stop at its end; not those with leave to drive on)
-        const end = off + f.len - SL(m), need = it.box + a.len + 1;
+        const goes = (q) => q === a || (q.v > 2 && !q.slows /* (it may come to stand there) */ && holds(q, m)) || after(q, a), W = []; for (const [x, d, o] of run) for (const q of lanes.get(lk(x, d, openLane(x, d, ol))) || []) if (!goes(q)) W.push([q, o + q.s]); // (W: those there or on their way there who may have to stop at its end; not those with leave to drive on)
+        const end = off + f.len - LN(f, fd) - 0.6 /* (where the first one stands: at the painted line, not at the junction's) */, need = it.box + a.len + 1;
         const free = { "-1": end, 1: end }; // (file → where the next one in it would come to stand: who fills both files, a car or a bike with goods, stands behind the last one of either)
-        for (let i = W.length - 1; i >= 0; i--) { const [q, at] = W[i], F = [-1, 1].filter((f) => inFile({ fil: f }, q, it.nx.e)), top = Math.min(...F.map((f) => free[f])); for (const f of F) free[f] = (q.v < 2 ? Math.min(top, at + q.len / 2) : top) - q.len - IDM[q.group].s0 - (q.v < 2 ? 0 : 0.6); /* (those on the move come to stand looser than that) */ }
+        for (let i = W.length - 1; i >= 0; i--) { const [q, at] = W[i], F = [-1, 1].filter((f) => inOr({ fil: f }, q, it.nx.e)), top = Math.min(...F.map((f) => free[f])); for (const f of F) free[f] = (q.v < 2 ? Math.min(top, at + q.len / 2) : top) - q.len - IDM[q.group].s0 - (q.v < 2 ? 0 : 0.6); /* (those on the move come to stand looser than that) */ }
         /** The room there in the file of a motorbike fil (a car needs it in both, and so does a motorbike out of a turn, in the middle). */
         const roomIn = (fil) => {
-          const me = { fil }, V = W.filter(([q]) => inFile(me, q, it.nx.e)); // (one behind the other)
+          const me = { fil }, V = W.filter(([q]) => inOr(me, q, it.nx.e)); // (one behind the other)
           let room = V.length ? Math.min(V[0][0].v > 2 ? Infinity : V[0][1] - V[0][0].len / 2, free[fil]) /* (who stands or creeps there may stay where it is) */ : Math.max(end, need);
-          const tail = l?.find((q) => q !== a && inFile(me, q, it.nx.e) && !after(q, a)); if (tail && tail.v < (lit(n) ? 2 : 3.5)) room = Math.min(room, tail.s - tail.len / 2); // (whoever stands or crawls right behind the junction is in the way, with leave to go on or without)
+          const tail = l?.find((q) => q !== a && inOr(me, q, it.nx.e) && !after(q, a)); if (tail && tail.v < (lit(n) ? 2 : 3.5)) room = Math.min(room, tail.s - tail.len / 2); // (whoever stands or crawls right behind the junction is in the way, with leave to go on or without)
           for (const o of [ol - 1, ol + 1]) for (const q of (o >= 0 && lanes.get(lk(it.nx.e, it.nx.dir, o))) || []) if (q.v < 2 && q.s < need + q.len && Math.abs(q.off - laneOff(it.nx.e, it.nx.dir, ol) - (a.fil ? fileOff(it.nx.e, fil) : 0)) < (q.w + a.w) / 2) room = Math.min(room, q.s - q.len / 2); // (on its way to the lane beside, its body still in this one)
-          if (R) for (const q of R) if (q.k === kk && inFile(me, q.a, it.nx.e) && !l?.includes(q.a) && !goes(q.a)) room -= q.a.len + IDM[q.a.group].s0; // (not in the list of that lane: on the way there, or in it since this very step)
+          if (R) for (const q of R) if (q.k === kk && inOr(me, q.a, it.nx.e) && !l?.includes(q.a) && !goes(q.a)) room -= q.a.len + IDM[q.a.group].s0; // (not in the list of that lane: on the way there, or in it since this very step)
           return room;
         };
         const room = a.fil && !it.cv.mids ? roomIn(a.fil) : Math.min(roomIn(-1), roomIn(1));
@@ -790,7 +852,7 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       }
       // another junction's light inside the cluster, with no room to wait before it: only when it lets a through as a gets there
       const own = g.nodes[n].light; if (k && !a.urgent && lit(n) /* (or an officer's) */ && !(own && own.group === g.nodes[startNode(it.e, it.dir)].zone)) { let m = a.e.len - a.s; for (let j = 1; j < k; j++) m += ch[j].e.len; const at = t + timeTo(a, m, Math.min(ch.some((c) => Math.abs(c.cv.turn) > TURN) ? 6 : 9, desired(a, a.e))) * 1.2 + 1; /* (no faster than it may drive here; between the soonest, speeding up to 16 m/s, and this it gets there) */ if (light(n, it.e.id, Math.min(at, Math.max(at - SURE, t + timeTo(a, Math.max(0, m - SL(n)), 16) * 0.8))) !== "green" || light(n, it.e.id, at + it.e.len / 6) === "red") { a.why = "light"; return false; } }
-      if (k) D += it.e.len; clear = timeTo(a, D + SL(n), 8);
+      if (k) D += it.e.len; clear = timeTo(a, D + SL(n), pace);
       // one that has waited long at a side road's line is let in by those who can stop for it at ease (their own choice: nobody is made to brake)
       // a priority vehicle on an urgent task coming to it goes first, lights or none (art. 27(2), (5)); of two, by their order
       if (prio) for (const q of prio.at.get(n) || []) {
@@ -802,7 +864,7 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       if (!lit(n)) for (const q of appr.get(n) || []) {
         const o = q.a;
         if (((pl === a || pl?.lk === a.lk) && (q.dist > o.v * o.v / 3.5 + 3 || (o.why === "lets" && o.v < 1))) || notComing(o, a, n)) continue; // (it lets a in, or the one beside a: also from its line, where it stands for that; a side street in Hà Nội waited eight minutes for those who had stopped for it)
-        if (o === a || (holds(o, n) && !q.far) || (q.e === it.e && q.dir === it.dir) || q.eta > clear + 3 || !q.nx?.e ) continue;
+        if (o === a || (holds(o, n) && !q.far) || (q.e === it.e && q.dir === it.dir) || q.eta > clear + Math.max(3, o.v / 4) /* (it is told that the way is free before it has to slow down for it: from 18 m/s that begins 74 m before the line) */ || !q.nx?.e) continue;
         if (yieldsTo(a, it.e, it.dir, o, q.e, q.dir, n) && (q.far || q.nx.e === it.nx.e || pathsMeet(P, a, wayOf(q).P, o) || (ch.length > 1 && ch.some((c) => c !== it && (appr.get(c.n) || []).some((u) => u.a === o && u.nx?.e && u.e !== c.e && pathsMeet(c.cv.P, a, wayOf(u).P, o)))))) { a.why = "yield"; a.by = o.id; return no(n, P); } // (a cluster is one junction: way owed at one of its nodes is given where the two meet, at another)
       }
       // turning left at a light: give way to the oncoming traffic going straight on or right (Law 36/2024/QH15 art. 15(3))
@@ -814,7 +876,7 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
     }
     if (strips.length) claim(a, strips);
     for (const it of ch) {
-      const n = it.n, R = res.get(n) || [], q = { a, P: Float64Array.from(it.cv.P), k: lk(it.nx.e, it.nx.dir, openLane(it.nx.e, it.nx.dir, it.lane)), ik: lk(it.e, it.dir, it.lane), let: pleaAt(it.n, t)?.a === a, n, e: it.e, out: it.nx.e, mids: it.cv.mids, turn: it.cv.turn /* (of this bend, not of the whole junction: back over a median is two corners, no hairpin) */, chain: it !== ch[0] };
+      const n = it.n, R = res.get(n) || [], q = { a, P: Float64Array.from(it.cv.P), k: lk(it.nx.e, it.nx.dir, laneOnto(it.nx, it.lane)), ik: lk(it.e, it.dir, it.lane), let: pleaAt(it.n, t)?.a === a, n, e: it.e, out: it.nx.e, mids: it.cv.mids, turn: it.turn /* (of this bend, not of the whole junction: back over a wide median is two corners, no hairpin) */, chain: it !== ch[0] };
       q.x0 = q.y0 = Infinity; q.x1 = q.y1 = -Infinity;
       for (let i = 0; i < 14; i += 2) { q.x0 = Math.min(q.x0, q.P[i]); q.x1 = Math.max(q.x1, q.P[i]); q.y0 = Math.min(q.y0, q.P[i + 1]); q.y1 = Math.max(q.y1, q.P[i + 1]); }
       R.push(q); res.set(n, R); resList.push(q); a.rs.push(q);
@@ -843,13 +905,17 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
   const stuckAhead = (a, n, k, ik) => !!res.get(n)?.some((q) => q.a !== a && q.k === k && q.ik === ik && (q.mids || inFile(a, q.a, q.out)) && q.a.v < 0.5 && q.a.idle > 1 && (q.a.e !== q.e || q.a.s + q.a.len / 2 > q.e.len - SL(n)) && !after(q.a, a));
   /** Is somebody on his way over the junction into the other file of a's lane? That room is promised: nobody moves over into it (one that stood there did, and a scooter was left with its tail in the junction). */
   const promised = (a) => resList.some((q) => q.k === a.lk && q.a.e !== a.e && q.a.fil !== a.fil);
+  /** Is b on a's way ahead, on its next edge or a few short ones on? */
+  const follows = (a, b) => [a.next, ...(a.plan || []).slice(0, 3)].some((x) => x?.e === b.e && x.dir === b.dir);
+  /** Before a junction it has no leave for yet. */
+  const noLeave = (q) => !q.rs.length && q.e.len - q.s < 45;
   /** Has the way out of the junction a holds filled up with standing vehicles? */
   const filledUp = (a) => a.rs.some((q) => {
     if (stuckAhead(a, q.n, q.k, q.ik)) return true;
     let f = q.out, fd = q.k & 16 ? 1 : -1, off = 0, l = null; // (on over the bends of the road, as reserve measured the room)
-    for (let o; !(l = lanes.get(lk(f, fd, openLane(f, fd, q.k & 15)))?.find((x) => q.mids || inFile(a, x, f))) && off < 40 && (o = onward(f, fd)); [f, fd] = o) off += f.len;
+    for (let o; !(l = lanes.get(lk(f, fd, openLane(f, fd, q.k & 15)))?.find((x) => q.mids || inOr(a, x, f))) && off < 40 && (o = onward(f, fd)); [f, fd] = o) off += f.len;
     if (!l || l === a || l.state === "out") return false;
-    const m = endNode(f, fd), rear = l.v < 0.5 ? l.s - l.len / 2 : isJunction(m) && !holds(l, m) ? f.len - LN(f, fd) - 0.6 - l.len /* (it has no leave to go on, or lost it: where it will stop) */ : Infinity;
+    const m = endNode(f, fd), rear = l.v < 1 || (l.slows && l.v < 5) ? l.s - l.len / 2 + l.v * l.v / 4 /* (where it comes to stand) */ : isJunction(m) && !holds(l, m) ? f.len - LN(f, fd) - 0.6 - l.len /* (it has no leave to go on, or lost it: where it will stop) */ : Infinity;
     let ahead = 0; if (rear < Infinity) for (const o of res.get(q.n) || []) if (o.a !== a && o.k === q.k && o.ik === q.ik && o.a.e === a.e && o.a.s > a.s && inFile(a, o.a, f)) ahead += o.a.len + IDM[o.a.group].s0; // (those before it in its own lane go in first and take of that room: a cargo bike in TP.HCM stood in the junction behind one that had got its leave after it)
     return off + rear - ahead < SL(q.n) + a.len + 1;
   });
@@ -860,13 +926,13 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
   }
   /** Is a's body clear of everyone along its turn (on the curve, then to the box exit), but those behind it in its lane? */
   function sweepClear(a, it) {
-    // a long body turning swings over the place where those coming out of that road will stop at their line: it lets them come up and out first
-    if (a.group === "big" && !it.nx.e.oneway) for (let ln = 0; ln < lanesOf(it.nx.e, -it.nx.dir); ln++) for (const q of lanes.get(lk(it.nx.e, -it.nx.dir, ln)) || []) {
-      const e = q.e, d = e.len - q.s - LN(e, q.dir) - q.len / 2; if (d < -0.5 || d > 40 || holds(q, it.n)) continue;
+    // a body turning swings over the place where those coming out of that road will stop at their line (a long one, or a car into a narrow street): it lets them come up and out first (a car takes only those as good as there: Cần Thơ, a motorbike rolled its last 0.4 m into the way of a car that had its leave, and both stood)
+    if (!a.fil && !it.nx.e.oneway && Math.abs(it.cv.turn) > 0.3) for (let ln = 0; ln < lanesOf(it.nx.e, -it.nx.dir); ln++) for (const q of lanes.get(lk(it.nx.e, -it.nx.dir, ln)) || []) {
+      const e = q.e, d = e.len - q.s - LN(e, q.dir) - q.len / 2; if (d < -0.5 || d > (a.group === "big" ? 40 : 2 + q.v * 2) || holds(q, it.n)) continue;
       pointAt(e, e.len - LN(e, q.dir) - q.len / 2, q.dir, q.off, tmp); const at = { x: tmp[0], y: tmp[1], h: tmp[2], len: q.len, w: q.w }, sw = { len: a.len, w: a.w };
       for (let i = 0; i <= 8; i++) { onCurve(it.cv, i / 8, tmp); sw.x = tmp[0]; sw.y = tmp[1]; sw.h = tmp[2]; if (boxesOverlap(sw, at, GAP)) { a.why = "swing"; return false; } }
     }
-    const cv = it.cv, d = SL(it.n), ol = openLane(cv.outE, cv.outDir, it.lane), sw = { x: 0, y: 0, h: 0, len: a.len, w: a.w }, rr = (a.len + a.w) / 2 + REACH, bent = Math.abs(cv.turn) > 2, ki = lk(it.e, it.dir, it.lane), ko = lk(cv.outE, cv.outDir, ol);
+    const cv = it.cv, d = SL(it.n), ol = laneOnto(it.nx, it.lane), sw = { x: 0, y: 0, h: 0, len: a.len, w: a.w }, rr = (a.len + a.w) / 2 + REACH, bent = Math.abs(cv.turn) > 2, ki = lk(it.e, it.dir, it.lane), ko = lk(cv.outE, cv.outDir, ol);
     for (let i = 0; i <= 10; i++) {
       if (i <= 8) onCurve(cv, i / 8, tmp); else pointAt(cv.outE, Math.min(cv.outE.len, cv.c + ((d + a.len / 2 - cv.c) * (i - 8)) / 2), cv.outDir, homeAt(a, cv.outE, cv.outDir, ol, cv.mids), tmp);
       sw.x = tmp[0]; sw.y = tmp[1]; sw.h = tmp[2];
@@ -907,6 +973,9 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
     return LEAD0;
   }
 
+  /** Rides somebody in lane ln so close that a, on its way over to offset to, comes up behind them (the other file of that lane: at `to` itself it is free)? */
+  const across = (a, ln, to) => [a.lane, ln].some((l) => lanes.get(lk(a.e, a.dir, l))?.some((q) => q !== a && q.s >= a.s && q.s - a.s - (q.len + a.len) / 2 < Math.max(1, a.v * 0.8) && Math.min(a.off, to) - (q.w + a.w) / 2 < q.off && q.off < Math.max(a.off, to) + (q.w + a.w) / 2));
+
   /** The last one that entered lane k of e this step before a, in its file: [its rear (s), its speed]. */
   const inAt = (a, k, e, mids) => { const L = entered.get(k * 2), R = entered.get(k * 2 + 1); return a.fil && !mids && fileOff(e) ? (a.fil > 0 ? R : L) : L && R ? (L[0] < R[0] ? L : R) : L || R; };
   const way = createMakeWay({ agents, lanes, lk, endNode });
@@ -914,7 +983,7 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
     const ev = [];
     if (dt <= 0) return ev;
     if (Math.abs(t - waysAt) > 60) { ways.clear(); waysAt = t; }
-    hour = view?.hour ?? vnHour(t + lights); police?.step(t, hour, view); checks?.step(t, hour, view); dt = Math.min(dt, maxDt); // ponytail: one clamp; a long hitch slows the traffic instead of tunnelling through
+    now = t; hour = view?.hour ?? vnHour(t + lights); police?.step(t, hour, view); checks?.step(t, hour, view); eyes = view; calls.step(dt); dt = Math.min(dt, maxDt); // ponytail: one clamp; a long hitch slows the traffic instead of tunnelling through
     // lanes: (edge, dir, lane) → agents sorted by s (the maps and their lists live across steps: emptied, not rebuilt)
     for (const l of used) l.length = 0;
     used.length = 0;
@@ -922,23 +991,23 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
     usedC.length = 0;
     for (const a of agents) cellOf(a);
     entered.clear();
-    wrecks = pass.begin(obstacles); const wet = obstacles.some((o) => o.wet);
+    wrecks = pass.begin(obstacles); obst = obstacles; const wet = obstacles.some((o) => o.wet);
     for (const a of agents) put(lanes, (a.lk = lk(a.e, a.dir, a.lane)), a);
     const nl = used.length;
     for (let j = 0; j < nl; j++) { const l = used[j]; if (l.length > 1) l.sort(byS); for (let i = 0; i < l.length; i++) l[i].li = i; }
     // who approaches which node (for giving way): eta to the stop line
     for (const a of agents) {
       const rem = a.e.len - a.s;
-      if (rem > PREP) continue;
+      const far = Math.max(PREP, a.v * (a.v > 14 ? 13 : SEEN)); /* (over 50 km/h from farther: a bicycle takes 8 s to get to the main road and over it) */ if (rem > far) continue;
       if (!a.next) a.next = chooseNext(a); // (known to those giving way)
       a.etaL = Math.max(0, rem - LN(a.e, a.dir)) / Math.max(a.v, 0.5);
       // on through the junctions within reach (its ways on are planned that far): a side road sees it come from beyond the last one
       let e = a.e, dir = a.dir, lane = a.lane, nx = a.next, d = rem;
       for (let k = 0; k < 6; k++) {
         const n = endNode(e, dir), l = LN(e, dir); put(appr, n, { a, e, dir, lane, nx, dist: d - l - a.len / 2, eta: k ? timeTo(a, Math.max(0, d - l), 13) : a.v < 0.5 ? a.etaL : timeTo(a, Math.max(0, d - l), 13), far: k > 0, cv: null });
-        if (!nx?.e || (d += nx.e.len) > PREP || (a.v < 1 && !a.rs.length)) break; // (one that waits for its turn at this junction is not yet on its way to the next)
+        if (!nx?.e || (d += nx.e.len) > far || (a.v < 1 && !a.rs.length)) break; // (one that waits for its turn at this junction is not yet on its way to the next)
         a.plan = a.plan || []; planAt(a, k, nx, lane);
-        lane = openLane(nx.e, nx.dir, lane); e = nx.e; dir = nx.dir; nx = a.plan[k];
+        lane = laneOnto(nx, lane); e = nx.e; dir = nx.dir; nx = a.plan[k];
       }
     }
     prio = way.begin(dt) ? way : null;
@@ -950,11 +1019,11 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
         if (a.lead.state === "out" || !a.lead.urgent || Math.hypot(a.lead.x - a.x, a.lead.y - a.y) > 200) { a.lead = undefined; a.ends = true; }
         else if (a.next?.e && !a.rs.length) { const w = ledTo(a, n); if (w && w.e !== a.next.e) a.next = a.plan = null; }
       }
-      if (a.ends && a.v <= limitOf(e, a.group, a.dir, a.s, VEH[a.kind].id, hour)) a.urgent = a.ends = undefined; // (first back within the limit)
-      if (!a.next && rem < PREP) a.next = chooseNext(a);
+      if (a.ends && a.v <= fit(e, limitOf(e, a.group, a.dir, a.s, VEH[a.kind].id, hour)) && (e.oneway || a.off >= 0)) a.urgent = a.ends = undefined; // (first back within the limit, and on its own side of the road)
+      const prep = Math.max(PREP, asks(a.v) + 45); if (!a.next && rem < prep) a.next = chooseNext(a);
       if (a.next?.e && rem < 60) curveOf(a);
       if (a.cvOut && a.s >= CURVE) a.cvOut = false; // (off the curve on the out edge)
-      const nlan = lanesOf(e, a.dir), W = prio && !a.urgent ? prio.way(a) : null; // (W: a priority vehicle on an urgent task comes: art. 27(5))
+      const nlan = lanesOf(e, a.dir), stay = a.call ? calls.stopOf(a) : null, W = prio && !a.urgent ? prio.way(a) : null; // (W: a priority vehicle on an urgent task comes: art. 27(5))
       let v0 = wrecks ? Math.min(desired(a, e), pass.steer(a, dt)) : desired(a, e);
       if (W) v0 = Math.min(v0, Math.max(a.v - 2.5 * dt, a.rs.length ? 8 : prio.speed(a, W, SL(startNode(e, a.dir)) + a.len / 2 + W.u.len + 2)));
       else if (a.urgent && a.off < laneOff(e, a.dir, a.lane) - 0.5) v0 = Math.min(v0, 9); // (past the others)
@@ -963,27 +1032,32 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       a.lcT += dt;
       // before a turn, lane by lane toward the lane nearest it (Law 36/2024/QH15 art. 15(2)): the inner lane (0) for a
       // left turn, the kerb lane for a right turn; when the gaps there are safe and the line is still far enough off
-      const near = nlan > 1 && a.next?.e && rem < PREP && (e.len >= LINK || !a.plan?.length), // (on a short link inside a junction the lane was chosen before it)
+      const near = nlan > 1 && a.next?.e && rem < prep && (e.len >= LINK || !a.plan?.length), // (on a short link inside a junction the lane was chosen before it)
          held = near && holds(a, n); if (near && !held) planOn(a);
       let tv = near ? turnOf(a) : 0;
       const back = Math.max(LN(e, a.dir) + a.len / 2 + 1.5, CURVE + 2 + (LANE_W / LAT[a.group]) * 1.5); // (m before the node: where it can still change lane from standing)
+      const fits = () => (e.len < LINK && a.from ? laneFits(a.from[1], a.from[2], turnOf(a, a.from[0], a.next, 0, a.from[3])) : fitsIn(e, a.dir, a.lane, tv)); // (on a short link inside a junction: the whole turn, from the lane it came in)
+      let back0 = false; // (this step it gave up the lane for its turn: it asks for the junction in the next one, by a way that suits the lane it is in; Hải Phòng: it turned right out of the left lane)
       let late = false; // (its turn asks for another lane than the one it is in: slowly, and not into the junction before it is there)
-      if (near && !held && rem < Math.max(LN(e, a.dir), SL(n)) + a.v * LOOK + 14 /* (before it asks for the junction, below: once it has leave it changes neither lane nor way) */ && !fitsIn(e, a.dir, a.lane, tv)) { // too late for that lane: on from the one it is in
+      if (near && !held && rem < Math.max(LN(e, a.dir), SL(n)) + asks(a.v) + 14 /* (before it asks for the junction, below: once it has leave it changes neither lane nor way) */ && !fits()) { // too late for that lane: on from the one it is in
         const was = [a.next, a.plan]; let ok = false;
-        for (let k = 0; k < 8 && !ok; k++) { a.plan = null; a.next = wayOn(a, e, a.dir, outHeading(e, n) + Math.PI); if (!a.next.e) break; planOn(a); tv = turnOf(a); ok = fitsIn(e, a.dir, a.lane, tv); }
+        for (let k = 0; k < 8 && !ok; k++) { a.plan = null; a.next = wayOn(a, e, a.dir, outHeading(e, n) + Math.PI); if (!a.next.e) break; planOn(a); tv = turnOf(a); ok = fits(); }
         if (!ok && a.next?.e) {
-          const way = waysOn(g, e, a.dir, VEH[a.kind].id, a.group, hour).find((w) => fitsIn(e, a.dir, a.lane, w.turn) && (!g.mapped || w.path.every((q) => leadsOn(q.e, q.dir, a.kind)))); // (every way there is, not only the likely ones)
+          const all = waysOn(g, e, a.dir, VEH[a.kind].id, a.group, hour).filter((w) => ([a.next, ...a.plan] = w.path, tv = w.turn, fits()) && (!g.mapped || w.path.every((q) => leadsOn(q.e, q.dir, a.kind)))), to = (w) => calls.from(a, w.path.at(-1)), way = a.call?.goal ? all.filter((w) => to(w) < Infinity).sort((x, y) => to(x) - to(y))[0] : all[0]; // (every way there is, not only the likely ones)
           if (way) { [a.next, ...a.plan] = way.path; tv = way.turn; ok = true; }
           else { [a.next, a.plan] = was; tv = turnOf(a); late = rem > back - 1 && (a.lateT || 0) < LATE; } // (no way on suits its lane: it moves over if a gap comes, else all the lanes go the one way there is)
         }
       }
-      a.lateT = late && a.v < 0.3 ? (a.lateT || 0) + dt : late || a.lateT > LATE ? a.lateT : 0; // (no gap came and no other way: it goes on from here, never stands for ever)
-      const slowK = a.group === "bike" && nlan > 1 && (WHO[VEH[a.kind].id]?.includes("nonmotor") || (nlan === 2 && leaderNear(a, home(a, e, a.dir, 1), 1).gap > 30)), sd = near ? sideOf(tv) || sideAfter(a) : 0, outer = (on) => { for (let l = nlan - 1; on && l > 0; l--) if (!turnsOff(e, a.dir, l)) return l; return nlan - 1; } /* (the lane nearest the kerb that leads its way: straight on past a lane for turning right only, it does not move into that and out again) */, onto = near && !sd && turnsOff(e, a.dir, a.lane) ? Array.from({ length: nlan }, (_, l) => l).filter((l) => !turnsOff(e, a.dir, l)).sort((p, q) => Math.abs(p - a.lane) - Math.abs(q - a.lane))[0] ?? -1 : -1, wish = W || a.pull || (!near && slowK && a.next?.e && rem < PREP && (sideOf(turnOf(a)) || sideAfter(a)) > 0) ? a.lane : sd > 0 ? 0 : sd < 0 ? nlan - 1 : onto >= 0 ? onto : a.urgent ? 0 : slowK ? outer(near && !sd) : -1, out = e.shut && openLane(e, a.dir, a.lane) !== a.lane, want = e.shut && (out || wish >= 0) ? openLane(e, a.dir, wish >= 0 ? wish : a.lane) : wish; // (out of a lane that is shut, anywhere on the way; bicycles keep to the kerb lane, art. 13(3), and motorbikes where there are two and it is free; where it is full they use both, else half the road stood empty beside the queue; of three or more they leave the inner one free)
+      const slowK = a.group === "bike" && nlan > 1 && (WHO[VEH[a.kind].id]?.includes("nonmotor") || (nlan === 2 && leaderNear(a, home(a, e, a.dir, 1), 1).gap > 30)), sd = (near ? sideOf(tv) || sideAfter(a) : 0) || (a.call && nlan > 1 ? sideCalled(a) : 0), outer = (on) => { for (let l = nlan - 1; on && l > 0; l--) if (!turnsOff(e, a.dir, l)) return l; return nlan - 1; } /* (the lane nearest the kerb that leads its way: straight on past a lane for turning right only, it does not move into that and out again) */, onto = near && !sd && turnsOff(e, a.dir, a.lane) ? Array.from({ length: nlan }, (_, l) => l).filter((l) => !turnsOff(e, a.dir, l)).sort((p, q) => Math.abs(p - a.lane) - Math.abs(q - a.lane))[0] ?? -1 : -1, wish = W || a.pull || (stay && a.lane === nlan - 1) || (!near && slowK && a.next?.e && rem < prep && (sideOf(turnOf(a)) || sideAfter(a)) > 0) ? a.lane : sd > 0 ? 0 : sd < 0 ? nlan - 1 : stay ? nlan - 1 : onto >= 0 ? onto : a.urgent ? 0 : slowK ? outer(near && !sd) : -1, out = e.shut && openLane(e, a.dir, a.lane) !== a.lane, want = e.shut && (out || wish >= 0) ? openLane(e, a.dir, wish >= 0 ? wish : a.lane) : wish; // (out of a lane that is shut, anywhere on the way; bicycles keep to the kerb lane, art. 13(3), and motorbikes where there are two and it is free; where it is full they use both, else half the road stood empty beside the queue; of three or more they leave the inner one free)
       const away = nlan > 1 && !e.shared && !a.dodge && !a.pull && !W && !a.urgent && !a.cvOut && !a.sub ? Math.abs(a.off - laneOff(e, a.dir, a.lane)) - laneW(e) / 2 : -1; // (> 0: not in the lane it changes to yet)
-      if (away > 0.1 && a.lcT > 2 && !a.rs.length) { let l = a.lane; for (let k = 0; k < nlan; k++) if (Math.abs(a.off - laneOff(e, a.dir, k)) < Math.abs(a.off - laneOff(e, a.dir, l))) l = k; a.lane = l; a.lcT = 0; } // (somebody rides beside it all the time: it stays in the lane it is in; else it took the junction from the other lane, right through that one)
+      if (away > 0.1 && a.lcT > 2 && !a.rs.length) { let l = a.lane; for (let k = 0; k < nlan; k++) if (Math.abs(a.off - laneOff(e, a.dir, k)) < Math.abs(a.off - laneOff(e, a.dir, l))) l = k; if (near && sd && want >= 0 && Math.abs(a.lane - want) < Math.abs(l - want) && (a.lateT || 0) < LATE) late = rem > back - 1; /* (its turn is from the lane it moves to: it waits for that one) */ else { a.lane = l; a.lcT = 0; back0 = near && !!sd && l !== want; } } // (somebody rides beside it all the time: it stays in the lane it is in; else it took the junction from the other lane, right through that one)
+      a.lateT = late && a.v < 0.3 ? (a.lateT || 0) + dt : late || a.lateT > LATE ? a.lateT : 0; // (no gap came and no other way: it goes on from here, never stands for ever)
       if (want >= 0 && !held && a.lane !== want && !a.dodge && rem > LN(e, a.dir) + a.len / 2 + 1 && rem - CURVE - 2 > (LANE_W / LAT[a.group]) * (a.v + 0.5) && a.s > Math.min(SL(startNode(e, a.dir)), 20) + a.len && a.lcT > 1.5 && !a.cvOut && Math.abs(a.off - home(a, e, a.dir, a.lane)) < 0.05) {
         const ln = a.lane + Math.sign(want - a.lane), to = home(a, e, a.dir, ln); let first = false; // (it is ahead of the one beside it: that one falls back)
-        const L = leaderNear(a, to, ln); if (L.gap > (L.v > a.v + 1 && a.v < 8 ? 1 : Math.max(3, a.v * 0.8, safeGap(a.v))) /* (one that has just come past pulls away) */) { const bk = leaderNear(a, to, ln, true); if (!bk.q || bk.gap > (sd && a.v < 1 && bk.v < 0.6 ? 0.8 /* (both stand, and that one lets it in) */ : Math.max(3, bk.v, safeGap(bk.v)))) { a.lane = ln; a.lcT = 0; } else if (slowK && !sd) { bk.q.ease = [t + 1, Math.max(1, a.v - 1.5)]; first = bk.q.s < a.s; } else if (sd && a.v < 1) bk.q.ease = [t + 1, 0.5]; /* (one that waits to get into the lane for its turn is let in) */ }
+        const L = { ...leaderNear(a, to, ln) }, free = L.gap > (L.v > a.v + 1 && a.v < 8 ? 1 : Math.max(3, a.v * 0.8, easyGap(a.v, L.v))) /* (one that has just come past pulls away) */ && !across(a, ln, to), bk = leaderNear(a, to, ln, true);
+        if (free && (!bk.q || bk.gap > (sd && a.v < 1 && bk.v < 0.6 ? 0.8 /* (both stand, and that one lets it in) */ : Math.max(3, bk.v, easyGap(bk.v, a.v))))) { a.lane = ln; a.lcT = 0; }
+        else if (slowK && !sd) { if (free) { bk.q.ease = [t + 1, Math.max(1, a.v - 1.5)]; first = bk.q.s < a.s; } }
+        else if (sd) { if (bk.q && bk.gap < Math.max(3, bk.v, easyGap(bk.v, a.v))) bk.q.ease = [t + 1, Math.max(0.5, a.v - 1.5)]; /* (one that asks into the lane for its turn is let in) */ if (!free && L.q) v0 = Math.min(v0, Math.max(L.v - 1.5, a.v - 1.5 * dt, 1)); } // (and falls back behind one that is ahead there or beside it: they rode abreast to the line)
         if (a.lane !== ln && a.s > SL(startNode(e, a.dir)) + 15 /* (not right behind a junction: those with leave to cross need the room) */ && L.q && L.v < 2.2 && L.gap < 6 && WHO[VEH[a.kind].id]?.includes("nonmotor")) v0 = Math.min(v0, Math.max(0.1, a.v - 2 * dt)); // (a bicycle does not ride past the queue in its lane: it stops beside it and joins it when it moves, art. 13(3))
         if (a.lane !== ln && slowK && !sd && !first) v0 = Math.min(v0, Math.max(2, a.v - dt)); // (abreast of one there: it falls back behind it, never rides beside it for long)
       }
@@ -991,11 +1065,11 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       if (want < 0 && !held && !slowK && nlan > 1 && !a.dodge && rem > 25 && rem - CURVE - 2 > (LANE_W / LAT[a.group]) * (a.v + 0.5) && a.s > Math.min(SL(startNode(e, a.dir)), 20) + a.len && a.lcT > 3 && a.v > 2 && Math.abs(a.off - home(a, e, a.dir, a.lane) - a.sub) < 0.05) {
         const own = leaderNear(a, a.off, a.lane).gap;
         if (own < 30) for (const ln of [a.lane - 1, a.lane + 1]) {
-          if (ln < (a.group === "bike" && nlan > 2 ? 1 : 0) || ln >= nlan || openLane(e, a.dir, ln) !== ln || (a.next?.e && rem < PREP && !fitsIn(e, a.dir, ln, tv || turnOf(a))) /* (not into one its way on does not suit) */) continue;
-          const to = home(a, e, a.dir, ln), ahead = leaderNear(a, to, ln).gap;
-          if (ahead < own + 8 || ahead < Math.max(4, a.v * 0.8, safeGap(a.v))) continue;
+          if (ln < (a.group === "bike" && nlan > 2 ? 1 : 0) || ln >= nlan || openLane(e, a.dir, ln) !== ln || (a.next?.e && rem < prep && !fitsIn(e, a.dir, ln, tv || turnOf(a))) /* (not into one its way on does not suit) */) continue;
+          const to = home(a, e, a.dir, ln), L = leaderNear(a, to, ln), ahead = L.gap;
+          if (ahead < own + 8 || ahead < Math.max(4, a.v * 0.8, easyGap(a.v, L.v)) || across(a, ln, to)) continue;
           const bk = leaderNear(a, to, ln, true);
-          if (bk.q && bk.gap < Math.max(3, bk.v, safeGap(bk.v))) continue;
+          if (bk.q && bk.gap < Math.max(3, bk.v, easyGap(bk.v, a.v))) continue;
           a.lane = ln; a.lcT = 0; break;
         }
       }
@@ -1005,6 +1079,7 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
         a.sub = L.q && L.q.group !== "bike" && L.q.v < 4 && L.gap < 15 && rem > 15 && !e.laneW ? FILTER - (a.fil ? fileOff(e, a.fil) : 0) : L.gap > 20 || !L.q ? 0 : a.sub;
       } else a.sub = 0;
       if (a.fil && a.next?.e === e && !a.cvOut && rem > CURVE + 2) { a.fil = 0; a.cv = a.cvN = undefined; } // (into a blind alley: one behind the other, they have to turn round in it)
+      if (a.group === "bike" && a.next?.e === e && !a.cvOut) for (const q of lanes.get(a.lk) || []) if (q !== a && q.group === "bike" && !q.cvOut && (q.s > a.s || (q.s === a.s && q.id < a.id)) && q.s - a.s < (q.len + a.len) / 2 + 0.6) v0 = Math.min(v0, Math.max(q.v * 0.5, a.v - 2.5 * dt)); // (two that came in abreast: the second falls back, else they turn into each other at its end and stand there for good)
       if (a.bad && !a.urgent && checks) { // (one who breaks the law on purpose: offence.js)
         if (a.pull && (a.pull.e !== e || !checks.holds(a, a.pull, t))) { a.pull = a.bad = null; fined++; }
         else if (!a.pull && a.group === "bike" && a.lane === nlan - 1 && !a.dodge) a.pull = checks.wave(a);
@@ -1026,18 +1101,19 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       if (a.claims) unclaim(a);
       let gap = Infinity, dv = 0;
       const lead = (gp, v2) => { if (gp < gap) { gap = gp; dv = a.v - v2; } };
-      let nose = a.nose = false, walk = false; /* (walk: past a body beside it at this step) */ { const L = leaderNear(a, a.off, a.lane); if (L.q) { const by = L.gap < -0.3 && Math.abs(L.q.off - a.off) >= (L.q.w + a.w) / 2 + 0.05; if (by && a.idle > 10) a.slip = t + 8; if (by && t < a.slip) walk = true; else lead(Math.min(L.gap, L.gap < 0 ? 0 : apart(a, L.q) - (L.q.len + a.len) / 2), L.v); /* (abreast for long: on past it, as near as the bodies fit) */ nose = a.nose = L.gap < 2.5 && L.q.e === e && !holds(L.q, n); if (L.gap <= 0) a.stuckOn = L.q; a.behind = L.gap < 4 ? L.q : null; if (walk) { const M = leaderNear(a, a.off, a.lane, false, 0.05); if (M.q) lead(M.gap, M.v); } /* (another one, whom it does not fit past) */ } else a.behind = null; const q = a.rs.length && lanes.get(a.lk)[a.li + 1]; if (q && q.e === e && holds(a, n) && holds(q, n) && meet(a, q)) { if (a.idle > 10 && (a.kept > 2 || rem < SL(n))) a.slip = t + 8; if (t < a.slip) walk = true; else { const gp = Math.min(q.s - a.s, apart(a, q)) - (q.len + a.len) / 2; if (gp < 0.3 && a.v > 2 && q.v > 2) v0 = Math.min(v0, Math.max(1.5, q.v * 0.7, a.v - P.b * dt)); /* (beside it still: it falls back gently) */ else lead(Math.max(0, gp), q.v); } } /* (two abreast in one lane: their ways meet in the turn, one behind the other; if that one cannot go, this one tries) */ } // (nose: right behind one, of the next lane too, that has no leave to go)
+      let nose = a.nose = false, walk = false; /* (walk: past a body beside it at this step) */ { const L = leaderNear(a, a.off, a.lane); if (L.q) { const by = L.gap < -0.3 && Math.abs(L.q.off - a.off) >= (L.q.w + a.w) / 2 + 0.05; if (by && a.idle > 5) a.slip = t + 8; if (by && t < a.slip) walk = true; else lead(Math.min(L.gap, L.gap < 0 ? 0 : apart(a, L.q) - (L.q.len + a.len) / 2), L.v); /* (abreast for long: on past it, as near as the bodies fit) */ nose = a.nose = L.gap < 2.5 && L.q.e === e && !holds(L.q, n); if (L.gap <= 0) a.stuckOn = L.q; a.behind = L.gap < 4 ? L.q : null; if (walk) { const M = leaderNear(a, a.off, a.lane, false, 0.05); if (M.q) lead(M.gap, M.v); } /* (another one, whom it does not fit past) */ } else a.behind = null; const q = a.rs.length && lanes.get(a.lk)[a.li + 1]; if (q && q.e === e && holds(a, n) && holds(q, n) && meet(a, q)) { if (a.idle > 10 && (a.kept > 2 || rem < SL(n))) a.slip = t + 8; if (t < a.slip) walk = true; else { const gp = Math.min(q.s - a.s, apart(a, q)) - (q.len + a.len) / 2; if (gp < 0.3 && a.v > 2 && q.v > 2) v0 = Math.min(v0, Math.max(1.5, q.v * 0.7, a.v - P.b * dt)); /* (beside it still: it falls back gently) */ else lead(Math.max(0, gp), q.v); } } /* (two abreast in one lane: their ways meet in the turn, one behind the other; if that one cannot go, this one tries) */ } // (nose: right behind one, of the next lane too, that has no leave to go)
       if (a.next?.e && gap > rem) { // the first one on the next edge; past short ones (a cluster's links: a.plan) on those after them
         for (let k = -1, far = rem, ln = a.lane, was = a; far < gap && far < 40; k++) {
-          const nx = k < 0 ? a.next : a.plan?.[k]; if (!nx?.e) break; const mids = !!a.fil && bends(was.e, was.dir, nx.e, nx.dir); was = nx; ln = openLane(nx.e, nx.dir, ln);
+          const nx = k < 0 ? a.next : a.plan?.[k]; if (!nx?.e) break; const mids = !!a.fil && bends(was.e, was.dir, nx.e, nx.dir); was = nx; ln = laneOnto(nx, ln);
           const ek = lk(nx.e, nx.dir, ln), q = lanes.get(ek)?.find((o) => mids || inFile(a, o, nx.e)), er = inAt(a, ek, nx.e, mids);
-          if (q) { const gp = far + q.s - (q.len + a.len) / 2; lead(gp, q.v); if (gp < 4 && !a.behind) a.behind = q; }
+          if (q) { let gp = far + q.s - (q.len + a.len) / 2; if (gp < 8) gp = Math.min(gp, Math.max(0, apart(a, q) - (q.len + a.len) / 2)); /* (round a short link the way along the streets is longer than the turn: it came up beside the one ahead, and both stood) */ lead(gp, q.v); if (gp < 4 && !a.behind) a.behind = q; }
           if (er) lead(far + er[0] - a.len / 2, er[1]); // (one that turned in ahead this step: its rear)
           far += nx.e.len;
         }
       }
       // one that comes through the junction into the same lane, nearer to it: it will be the one ahead (seen only once it was in, it was 1 m ahead at speed)
-      if (a.next?.e && rem < 40) { const R = res.get(n), k = R && lk(a.next.e, a.next.dir, outLane(a, a.next)); if (R) for (const { a: q } of R) if (q !== a && inFile(a, q, a.next.e) && (q.e !== e || q.lane !== a.lane) && q.next?.e === a.next.e && q.next.dir === a.next.dir && lk(q.next.e, q.next.dir, outLane(q, q.next)) === k) { const far = q.e.len - q.s; if (far < rem && rem - far - (q.len + a.len) / 2 < P.s0 + a.v * 0.6) v0 = Math.min(v0, Math.max(1.5, q.v * 0.8, a.v - P.b * dt)); } } // (it falls back gently)
+      a.eases = null; // (who comes into its lane before it, and it slows down for them)
+      if (a.next?.e && rem < 40) { const R = res.get(n), k = R && lk(a.next.e, a.next.dir, outLane(a, a.next)); if (R) for (const { a: q } of R) if (q !== a && inFile(a, q, a.next.e) && (q.e !== e || q.lane !== a.lane) && q.next?.e === a.next.e && q.next.dir === a.next.dir && lk(q.next.e, q.next.dir, outLane(q, q.next)) === k) { const far = q.e.len - q.s; if (far < rem && rem - far - (q.len + a.len) / 2 < P.s0 + a.v * 0.6) { const v = Math.max(1.5, q.v * 0.8, a.v - P.b * dt); if (v < v0) { v0 = v; a.eases = q; } } } } // (it falls back gently)
       if (wrecks) pass.lead(a, lead);
       if (a.urgent) prio?.ahead(a, lead);
       const onTrack = obstacles.some((o) => o.gate && Math.hypot(o.x - a.x, o.y - a.y) < 1.6 + a.len / 2);
@@ -1047,11 +1123,18 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
         if (o.h !== undefined && Math.cos(a.h - o.h) < 0.5) continue; // (a barrier: for those who come toward the track)
         if (o.gate && onTrack) continue; // (a level crossing it is on already: on and off it, never a stop on the track)
         if (o.halt) { if (a.halted === o.halt || f <= 0) continue; if (a.v < 0.15 && f < 5 + a.len / 2 && Math.abs(l) < 1.6) { a.halted = o.halt; continue; } } // (a crossing nobody guards: a full stop, a look, then on: art. 24(2))
-        if (f > 0 && f < 40 && Math.abs(l) < (o.r || 1) + 1.2) lead(f - (o.r || 1) - a.len / 2, o.v || 0);
+        if (f > 0 && f < 40 && Math.abs(l) < (o.r || 1) + (a.urgent && a.v < 1 ? a.w / 2 - (o.r < 1 ? 0.2 : 0) /* (their circle is wider than they are: 0.25 m from the middle to a shoulder) */ : f < a.len / 2 ? a.w / 2 + 0.12 : 1.2) /* (level with it already: as near as its side comes; an urgent one that had to stop goes on past them so near at a walk, where it cannot steer round: it stood 37 s with somebody beside its door) */) lead(f - (o.r || 1) - a.len / 2, o.v || 0);
+        else if (a.urgent && f > 0 && f < 40 && Math.abs(l) < (o.r || 1) + 2.8) v0 = Math.min(v0, Math.sqrt(16 + 2 * P.b * Math.max(0, f - (o.r || 1) - a.len / 2))); // (faster than the others: down to 4 m/s beside whoever is close to its way and may step into it; at 60 km/h it cannot stop in the 15 m that are left then. A speed, no vehicle ahead: beside one who stands there it would never go on)
+      }
+      // whoever is on a painted crossing ahead by the way it drives, round a turn too (along a.h it saw them only when the turn was over, and braked at 5 to 16 m/s²)
+      for (const o of obstacles) if (o.zebra && Math.hypot(o.x - a.x, o.y - a.y) < 45) for (let x = a, d = -a.s, ln = a.lane, k = -1; x?.e && d < 45; d += x.e.len, x = k < 0 ? a.next : a.plan?.[k], k++) {
+        if (x !== a) ln = laneOnto(x, ln);
+        const p = project(x.e, o.x, o.y, 0), f = p && d + (x.dir > 0 ? p.s : x.e.len - p.s); if (p && f > 0 && Math.abs(p.off * x.dir - laneOff(x.e, x.dir, ln)) < o.r + 1.2) { lead(f - o.r - a.len / 2, 0); break; }
       }
       // junction: the stop line d m before the node
       let stop = false, line = Infinity;
-      if (rem < LN(e, a.dir) + 60) {
+      const hz = Math.max(60, asks(a.v) + 8);
+      if (rem < LN(e, a.dir) + hz) {
         const d = lineAt(a, n, e, a.dir), ahead = rem > d - 1e-6, L0 = light(n, e.id, t), L = a.urgent && L0 !== "green" ? null : L0, room = rem - d - a.len / 2, canStop = a.v * a.v / (2 * P.b) <= room, within = L && g.nodes[n].zone >= 0 && g.nodes[n].zone === g.nodes[startNode(e, a.dir)].zone, waits = within && L !== "green" && canStop && room > -0.05 && e.len > SL(startNode(e, a.dir)) + d + a.len + 12 /* (between two lights of one junction, with room for a queue there: it stops at the second as at any) */, inner = within && !waits;
         // (room: from its front to the line. Once over it a vehicle clears the junction; between two nodes of one junction there is no line)
         const hard = Math.min(HARD, GRIP[a.group][+wet]);
@@ -1063,18 +1146,18 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
         else if (L === "green") a.go = null;
         if (!ahead && !a.rs.length && a.idle > 4 && deg > 2 && a.next?.e && t >= (a.tryAt || 0) && !reserve(a, t)) { a.tryAt = t + RETRY; if (a.idle > PLEA) pleads(a, t); } // (over the line without leave, held up there: it asks for it as well; else those who had it passed in front of it for ever)
         if (ahead) {
-          if (stop && !((L === "red" || (L === "yellow" && e.len > SL(startNode(e, a.dir)) + d + a.len + 1.4)) && !inner && canStop) && a.rs.some((q) => q.n === n && q.chain)) stop = false; // (inside a reserved cluster: it clears the junction; but held up on the way, it does not pass another junction's light that has turned red)
+          if (stop && !((L === "red" ? a.v * a.v / (2 * hard) <= room /* (it brakes harder than it likes to: held up on its way it came to a light just turned red at 5 m/s, 6 m before the line, and drove on) */ : L === "yellow" && canStop && e.len > SL(startNode(e, a.dir)) + d + a.len + 1.4) && !inner) && a.rs.some((q) => q.n === n && q.chain)) stop = false; // (inside a reserved cluster: it clears the junction; but held up on the way, it does not pass another junction's light that has turned red)
           if (stop) { const i0 = a.rs.findIndex((q) => q.n === n); if (i0 >= 0) { for (let i = a.rs.length - 1; i >= i0; i--) release(a, a.rs[i]); a.plan = null; } }
           else if (a.rs.length && a.rs.some((q) => q.n === n && !q.chain) /* (not in the middle of a large junction: on, out of it) */ && room > a.v * a.v / (2 * P.b) + 0.5 && filledUp(a)) { stop = true; for (let i = a.rs.length - 1; i >= 0; i--) release(a, a.rs[i]); } // (the way out has filled up meanwhile: it waits outside, art. 18(4)(h))
           else if (!L && !a.urgent && stopSign(a) && a.halt !== n && (!holds(a, n) || (e.len >= Math.min(18, LN(e, a.dir) + a.len + 2) && endLaw(e, a.dir).stop))) { stop = true; if (a.v < 0.1 && rem - d - a.len / 2 < 2.5) a.halt = n; } // (R.122: a full stop at the line, then its turn)
           else if (deg >= 2 && !holds(a, n) && a.next?.e && !(onward(e, a.dir)?.[0] === a.next.e && !noStand(a, n, a.next, 2, a)) /* (a mere bend of its road with room behind it: nobody crosses, it drives on after the one ahead) */) {
-            const first = !late && !(away > 0.1 && a.v > 0.3) && atHead(a, n) && !nose;
-            stop = !(rem - d <= a.v * LOOK + Math.max(8, a.len / 2 + 2) && first && t >= (a.tryAt || 0) && (!prio || a.dodge || a.wait > 15 || clearLane(a)) /* (moved over for a priority vehicle: its own lane beside it is free first, or stays taken: it goes on from where it is) */ && (reserve(a, t) || ((a.tryAt = t + RETRY), false)));
+            const first = !late && !back0 && !(sd && want >= 0 && a.lane !== want && rem > LN(e, a.dir) + a.len / 2 + 1 && a.wait < LATE) /* (first into the lane for its turn, while there is room for that) */ && !(away > 0.1 && a.v > 0.3) && atHead(a, n) && !nose;
+            stop = !(rem - d <= asks(a.v) + Math.max(8, a.len / 2 + 2) && first && t >= (a.tryAt || 0) && (!prio || a.dodge || a.urgent || a.wait > 15 || clearLane(a)) /* (moved over for a priority vehicle: its own lane beside it is free first, or stays taken: it goes on from where it is) */ && (reserve(a, t) || ((a.tryAt = t + RETRY), false)));
             // waited REROUTE s at the line with a light that is not red (its way out full, or crossed): another way on
             if (stop && first && a.v < 0.3) { a.long = (a.long || 0) + dt; if ((a.long > PLEA || a.idle > REDS) && a.refN !== null && a.refP && L !== "red" && !(t - a.fullT < 10) /* (its way out is free: else nobody is helped by letting it in) */) pleads(a, t); }
             if (stop && first && a.v < 1 && a.wait > REROUTE && L !== "red" && !a.claims) { // (standing only: others go by the way it shows as it comes)
               // (with claims it is on its way through a narrow street: that way it goes)
-              const full = t - a.fullT < 60 /* (not seen again while others cross) */ ? a.fullE : null; for (let k = 0; k < (full ? 8 : 3); k++) { const was = [a.next, a.plan]; a.plan = null; /* (what it had planned is no way it has been) */ const alt = wayOn(a, e, a.dir, a.h); if (!alt.e) { a.plan = was[1]; continue; } const same = (p, q) => p.length === q.length && p.every((x, i) => x?.e === q[i]?.e); a.next = alt; planOn(a); if (!(alt.e === was[0].e && same(a.plan || [], was[1] || [])) && !a.plan?.some((q) => q?.e === e) /* (not once round and back) */ && !(full && (alt.e === full || a.plan?.some((q) => q?.e === full))) /* (nor by the road that is full: two going round the same crossing each stood on the other's way out, nine minutes in Đà Nẵng) */ && (partOf(a, e) && a.from ? laneFits(a.from[1], a.from[2], turnOf(a, a.from[0])) : fitsIn(e, a.dir, a.lane, turnOf(a)))) break; [a.next, a.plan] = was; }
+              const full = t - a.fullT < 60 /* (not seen again while others cross) */ ? a.fullE : null; for (let k = 0; k < (full ? 8 : 3); k++) { const was = [a.next, a.plan]; a.plan = null; /* (what it had planned is no way it has been) */ const alt = wayOn(a, e, a.dir, a.h); if (!alt.e) { a.plan = was[1]; continue; } const same = (p, q) => p.length === q.length && p.every((x, i) => x?.e === q[i]?.e); a.next = alt; planOn(a); if (!(alt.e === was[0].e && same(a.plan || [], was[1] || [])) && !a.plan?.some((q) => q?.e === e) /* (not once round and back) */ && !(full && (alt.e === full || a.plan?.some((q) => q?.e === full))) /* (nor by the road that is full: two going round the same crossing each stood on the other's way out, nine minutes in Đà Nẵng) */ && (e.len < LINK && a.from ? laneFits(a.from[1], a.from[2], turnOf(a, a.from[0], a.next, 0, a.from[3])) : fitsIn(e, a.dir, a.lane, turnOf(a)))) break; [a.next, a.plan] = was; }
               a.wait = 0;
             }
           }
@@ -1089,22 +1172,24 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
         const to = d - LN(y.e, y.dir) - a.len / 2; if (to > -0.05 && a.v * a.v / 3 > to - 1.5) line = Math.min(line, to);
       }
       if (late) line = Math.min(line, rem - back);
+      if (a.call?.at === "there") line = 0; else if (stay && a.call.at !== "home") line = Math.min(line, Math.max(0, stay.s - a.s)); // (called: here it stops, calls.js; and where it stands, held up a little before, it stays while they work)
       if (a.pull) line = Math.min(line, Math.max(0, a.pull.s - a.s)); // (waved to the side: it stops by the officer)
+      if (t < a.hold && a.gave && Math.hypot(a.gave.x - a.x, a.gave.y - a.y) > (a.gave.len + a.len) / 2 + 1.5) a.hold = 0; // (that one is past)
       if (t < a.hold || (t < a.hold + 60 && t - a.askT < 1.5)) line = Math.min(line, 0); // (gave room: stays back while it is still asked)
       if (a.over && (Math.abs(a.off - home(a, e, a.dir, a.lane) - a.sub) < 0.1 || (a.idle > 4 && holds(a, n)))) a.over = false; // (or its place in the lane is taken: on from where it is)
       if (prio && a.over && !a.cvOut && !a.dodge && Math.abs(a.off - home(a, e, a.dir, a.lane) - a.sub) > 0.3 && rem > CURVE + 1) line = Math.min(line, Math.max(0, rem - CURVE - 1.2)); // (it moved over: back in its lane before the junction)
       // onto a short way to a line no faster than one can stop from there at ease (2.2 m/s²; for a light that may turn, 2.5)
-      if (a.next?.e && !a.urgent) for (let k = -1, x = a.next, d = rem; x?.e && d < 60; x = a.plan?.[++k]) { const m = endNode(x.e, x.dir), N = g.nodes[m]; d += x.e.len; const to = d - LN(x.e, x.dir) - a.len / 2; if ((N.light || N.e.length > 2 || noStand(a, m, a.plan?.[k + 1], undefined, x)) && (!holds(a, m) || (lit(m) && !(N.zone >= 0 && N.zone === g.nodes[startNode(x.e, x.dir)].zone) && light(m, x.e.id, t) !== "green" && to > a.v * a.v / 5)) /* (its turn there does not carry it past a light that is no longer green) */) { if (to < 60) v0 = Math.min(v0, Math.sqrt((N.light ? 5 : 4.4) * Math.max(0.5, to))); if (isJunction(m) && to > rem + 0.5 && (holds(a, n) || !isJunction(n))) line = Math.min(line, to); /* (it stands behind n there; else it asks for both before n) */ break; } } // (the first junction it has no leave for yet, past those it has; a bend close before one belongs to it: one waits before the bend)
+      if (a.next?.e && !a.urgent) for (let k = -1, x = a.next, d = rem; x?.e && d < hz; x = a.plan?.[++k]) { const m = endNode(x.e, x.dir), N = g.nodes[m]; d += x.e.len; const to = d - LN(x.e, x.dir) - a.len / 2; if ((N.light || N.e.length > 2 || noStand(a, m, a.plan?.[k + 1], undefined, x)) && (!holds(a, m) || (lit(m) && !(N.zone >= 0 && N.zone === g.nodes[startNode(x.e, x.dir)].zone) && light(m, x.e.id, t) !== "green" && to > a.v * a.v / 5)) /* (its turn there does not carry it past a light that is no longer green) */) { if (to < hz) v0 = Math.min(v0, Math.sqrt((N.light ? 5 : 4.4) * Math.max(0.5, to))); if (isJunction(m) && to > rem + 0.5 && (holds(a, n) || !isJunction(n))) line = Math.min(line, to); /* (it stands behind n there; else it asks for both before n) */ break; } } // (the first junction it has no leave for yet, past those it has; a bend close before one belongs to it: one waits before the bend)
       // the junctions after the next one: somebody already crossing there is seen from afar, and one eases off in time
       for (let k = 0, x = a.next, d = rem, y = a.plan?.[0], ln = a.lane; x?.e && y?.e; x = y, y = a.plan?.[++k]) {
-        const m = endNode(x.e, x.dir), R = res.get(m); ln = openLane(x.e, x.dir, ln); d += x.e.len;
+        const m = endNode(x.e, x.dir), R = res.get(m); ln = laneOnto(x, ln); d += x.e.len;
         if (d - LN(x.e, x.dir) > (a.v * a.v) / (2 * EASE) + 8) break;
         if (R?.length && !holds(a, m) && R.some((q) => q.a !== a && q.ik !== lk(x.e, x.dir, ln) && pathsMeet(curveFor(farCv, x.e, x.dir, ln, y, a).P, a, q.P, q.a))) { line = Math.min(line, Math.max(d - LN(x.e, x.dir) - a.len / 2, deg > 2 && !holds(a, n) ? rem - LN(e, a.dir) - a.len / 2 : -Infinity)); break; } // (it waits at its own line, not back in the junction it has just come through)
       }
       // a body standing half in its lane from beside (two carriageways drawn into one another run together): seen from as far as it takes to stop, where roads meet or are narrowed for each other
       const from = besideOf(e, a.dir);
       if (gap > 2 && from < Infinity) for (let f = Math.max(a.len / 4, from - a.s), D = Math.min(rem - SL(n), gap, (a.v * a.v) / 4 + a.v * dt + 3); f < D; f += a.len / 3) {
-        posAt(a, e, a.dir, a.s + f, a.off, tmp); probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2]; if (standing(a)) { if (t < a.slip) { walk = true; break; } if (a.idle > 10) { a.slip = t + 8; break; } line = Math.min(line, Math.max(0, f - a.len / 3 - 0.2)); break; }
+        posAt(a, e, a.dir, a.s + f, a.off, tmp); probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2]; const q = standing(a); if (q) { if (t < a.slip) { walk = true; break; } if (a.idle > (q.stuckOn === a || q.idle > 3 ? 2 : 10) /* (that one waits, for it or at its own line: past it at a walk, if there is room for the body) */) { a.slip = t + 8; break; } line = Math.min(line, Math.max(0, f - a.len / 3 - 0.2)); break; }
       }
       if (walk) v0 = Math.min(v0, 1.5); // (it stood long: on at a walk, as near as its body fits)
       // IDM
@@ -1114,21 +1199,23 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       // come down to the one ahead's speed behind it, and at least P.b; what is too near for that the two lines below see to.
       // The one ahead may have moved already this step: its way of one step is not room)
       if (gap < Infinity) acc = Math.max(acc, -Math.max(P.b, dv > 0 ? (0.6 * dv * dv) / Math.max(0.2, gap - (a.v - dv) * dt - P.s0) : 0));
-      if (gap - a.v * dt < 102) { const c = gapSpeed(gap - a.v * dt); /* (the one ahead has moved already this step) */ if (a.v > c) acc = Math.min(acc, -1.5); else acc = Math.min(acc, (c - a.v) / dt); } // (no faster than the distance to the one ahead allows)
+      if (gap - a.v * dt < 102) { const c = gapSpeed(gap - a.v * dt); /* (the one ahead has moved already this step) */ if (a.v > c) acc = Math.min(acc, -2.8); else if (a.v > 16.7 && gap - a.v * dt < easyGap(a.v, a.v - dv)) acc = Math.min(acc, -1.5); else acc = Math.min(acc, (c - a.v) / dt); } // (no faster than the distance to the one ahead allows)
       if (a.v > v0) acc = Math.min(acc, -Math.min(6, (a.v - v0) / dt)); // (down to a lower limit by where it begins)
+      const free = acc;
       if (line < Infinity) { const need = line > 0.6 ? (a.v * a.v) / (2 * (line - 0.5)) : 9; if (line > 0.3 && line < 1.5 && rem < line && a.v < 0.5) acc = Math.min(acc, (0.5 - a.v) / dt); /* (its line is past the bend it stands on: up to it, where it asks for its leave; it stood on the bend for ever) */ else if (need > EASE || line < 1.5) acc = Math.min(acc, -need); else acc = Math.min(acc, (Math.sqrt(2 * EASE * (line - 0.5)) - a.v) / dt); } // (to a line one brakes evenly, from where it takes a gentle braking)
+      a.slows = acc < -1 || line < 40; /* (or it has to stop there soon) */ a.atLine = acc < free || (line < Infinity && a.v * a.v / (2 * Math.max(0.1, line - 0.5)) > 3); // (it brakes for a line, or would have to as hard without the body before it: tools/law_count.mjs)
       acc = Math.max(acc, -GRIP[a.group][+wet]);
       a.v = Math.max(0, Math.min(a.v + acc * dt, Math.max(a.v, v0)));
       if (gap < Infinity) a.v = Math.min(a.v, Math.max(0, gap) / dt); // never through the one in front
       if (line < Infinity) a.v = Math.min(a.v, Math.max(0, line) / dt);
-      const idle = a.idle + dt; a.idle = a.v < 0.1 ? idle : 0;
+      const idle = a.idle + dt; a.idle = a.v < 0.1 ? idle : 0; if (!(Math.hypot(a.x - a.kx, a.y - a.ky) < 2.5)) { a.kx = a.x; a.ky = a.y; a.kt = t; } /* (since when it is on this spot, whatever inches it moved) */ if (idle > JAM_S || (idle > 2 && a.v < 0.1 && a.s < 20 && a.e.len >= 40)) jams.set(a.e.id * 2 + +(a.dir > 0), t);
       a.kept = a.v < 0.1 && a.rs.length && rem - a.len / 2 > SL(n) - 0.5 && a.rs.some((q) => q.n === n && !q.chain) ? a.kept + dt : 0;
       if (a.kept > 4) { a.kept = 0; for (let i = a.rs.length - 1; i >= 0; i--) if (a.rs[i].out !== e) release(a, a.rs[i]); a.tryAt = t + 3; } // (it has leave to go and cannot use it, somebody stands before it: others may)
       a.wait = a.v < 0.3 && stop ? a.wait + dt : stop ? a.wait : 0;
       // sideways toward the lane (+ a filtering bike's offset), unless that would touch someone
-      const tgt = a.pull ? laneOff(e, a.dir, a.lane) + laneW(e) / 2 - a.w / 2 - 0.1 : a.dodge ? a.dodge.off : W && !a.rs.length && rem > CURVE + 3 && (W.u.jam < 3 || a.wait > 1 || a.v < 0.1) ? ((a.over = true), prio.aside(a)) : a.urgent && prio && rem > CURVE + 8 ? prio.path(a) : home(a, e, a.dir, a.lane) + a.sub, offOld = a.off;
+      const tgt = a.pull || (stay && a.call.at !== "home" && a.lane === nlan - 1 && stay.s - a.s < 30) ? kerbOff(a) : a.dodge ? a.dodge.off : W && !a.rs.length && rem > CURVE + 3 && (W.u.jam < 3 || a.wait > 1 || a.v < 0.1) ? ((a.over = true), prio.aside(a)) : a.urgent && !a.ends && prio && rem > CURVE + 8 ? prio.path(a, obst) : home(a, e, a.dir, a.lane) + a.sub, offOld = a.off;
       if (a.off !== tgt && rem > CURVE + 1 && !a.cvOut) {
-        const st = (a.dodge ? pass.slide(a) : LAT[a.group]) * dt;
+        const st = (a.dodge ? pass.slide(a) : LAT[a.group] * (a.v < 0.5 && a.group !== "bike" ? 0.5 : 1)) * dt; // (a car nearly standing: half as quick, it slid sideways at 1 m/s. Not a motorbike: it could not get past whoever stood in its way, and Lào Cai stood still)
         a.off = Math.abs(tgt - a.off) <= st ? tgt : a.off + Math.sign(tgt - a.off) * st;
         posAt(a, e, a.dir, a.s, a.off, tmp); probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2];
         if (blocked(a) || cuts(a, offOld, dt, t)) a.off = offOld;
@@ -1152,14 +1239,14 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
         if (hit && !a.v) a.idle = idle; // (it tried, and stands)
       }
       // one held fast by another's body asks it for room, if that one stands behind it or beside it (of two abreast the one farther back): it steps back, a hand's breadth at a time, if it cannot go on itself
-      const still = a.idle > 12 && !a.v, b = a.stuckOn;
-      if (still && b && b !== a && !(b.lk === a.lk && (b.s - a.s || b.id - a.id) > 0) && !(a.next?.e === b.e && a.next.dir === b.dir) /* (it went before: asking each other, both stepped back and came on again without end) */ && (b.lk === a.lk /* (abreast: it is the one farther back) */ || b.next?.e === a.e && b.next.dir === a.dir /* (in a hairpin the follower's nose points anywhere) */ || (a.x - b.x) * Math.cos(b.h) + (a.y - b.y) * Math.sin(b.h) > 0)) { b.ask = a; b.askT = t; }
-      const fast = still && a.s > 0.5 && t - a.askT < 1.5 ? a.ask : null; const hold0 = a.hold; let step = 0;
-      if (fast && fast.idle > 12) { step = 0.25; a.hold = t + 15; a.stuckOn = a.ask = null; } // (and stays back for the other to pass, long enough to be asked once more)
+      const b = a.stuckOn, still = !a.v && a.idle > (a.hold > t && a.ask && a.ask === a.gave ? 0 /* (it has begun to make room for that one) */ : a.ask && t - a.askT < 1.5 && a.ask.stuckOn === a && follows(a, a.ask) ? 1 /* (it came too near to one that turns before it) */ : b && b !== a && ((b.idle > 1.5 && (b.stuckOn === a || follows(b, a))) || (b.gave === a && b.hold > t)) ? (b.gave === a && b.hold > t ? 0.4 : 1.5) : 12); // (two that hold each other wait for nobody else)
+      if (still && b && b !== a && !(b.lk === a.lk && (b.s - a.s || b.id - a.id) > 0) && !follows(a, b) /* (it went before, over a short link too: asking each other, both stepped back and came on again without end) */ && (b.lk === a.lk /* (abreast: it is the one farther back) */ || b.next?.e === a.e && b.next.dir === a.dir /* (in a hairpin the follower's nose points anywhere) */ || (a.x - b.x) * Math.cos(b.h) + (a.y - b.y) * Math.sin(b.h) > 0)) { b.ask = a; b.askT = t; }
+      const fast = still && a.s > 0.5 && t - a.askT < 1.5 && a.ask && !(a.ask.gave === a && a.ask.hold > t) /* (that one is making room for it) */ && !(noLeave(a.ask) && !noLeave(a) && !follows(a, a.ask)) /* (that one has to wait at its line anyway: it is the one that steps back) */ ? a.ask : null; const hold0 = a.hold; let step = 0;
+      if (fast && fast.idle > (a.gave === fast && a.hold > t ? 0.4 : 1.5)) { step = a.gave === fast && a.hold > t ? 0.5 /* (it was not enough: a scooter walked back 0.25 m a second kept the junction behind it shut for 29 s) */ : 0.25; a.gave = fast; a.hold = t + 15; a.stuckOn = a.ask = null; } // (and stays back for the other to pass, long enough to be asked once more)
       const sOld = a.s, was0 = [a.e, a.dir, a.lane, a.off, a.next, a.cvOut, a.cvFrom, a.sub, a.wait, a.go, a.fil];
       let shifted;
       a.s += a.v * dt - step; if (step && fast.e === e && fast.dir === a.dir && Math.abs(a.off - fast.off) < (a.w + fast.w) / 2 + 0.5) a.off += Math.sign(a.off - fast.off) * 0.1; // (and off to the side from one abreast)
-      if (a.next?.out && deg > 2 ? a.s > e.len - SL(n) - a.len / 2 - 0.6 : a.s >= (a.next?.out ? Math.max(a.e.len / 2, a.e.len - a.len / 2) : a.e.len) && (a.next || (a.next = chooseNext(a))).out) { a.s = Math.min(a.s, a.e.len - 0.01); a.v = 0; a.state = "out"; a.leaving = "map"; } // leaves the map (before a junction it may not cross: never in it)
+      if (a.next?.out && deg > 2 ? a.s > e.len - SL(n) - a.len / 2 - 0.6 : a.s >= (a.next?.out ? Math.max(a.e.len / 2, a.e.len - a.len / 2) : a.e.len) && (a.next || (a.next = chooseNext(a))).out) { a.s = Math.min(a.s, e.len - 0.01, Math.max(sOld, e.len - a.len / 2 - (deg > 2 ? SL(n) + 0.6 : 0))); a.v = 0; a.state = "out"; a.leaving = "map"; } /* (its nose at the end, however far the step would take it: a truck stood 3 m past the map's edge in a house) */ // leaves the map (before a junction it may not cross: never in it)
       if (a.s >= a.e.len) { // into the next edge, unless its lane's tail (or one that merged in this step) is too close
         const nx = a.next || chooseNext(a), nk = lk(nx.e, nx.dir, outLane(a, nx)), mids = !!a.fil && bends(e, a.dir, nx.e, nx.dir);
         const t0 = lanes.get(nk)?.find((o) => mids || inFile(a, o, nx.e)), er = inAt(a, nk, nx.e, mids), er2 = er?.[1] ?? t0?.v, s1 = a.s - a.e.len, rear = Math.min(t0 ? t0.s - t0.len / 2 : Infinity, er?.[0] ?? Infinity);
@@ -1168,7 +1255,7 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       }
       if (a.s >= a.e.len) {
         const nx = a.next || chooseNext(a);
-        if (!partOf(a, a.e)) a.from = [outHeading(a.e, startNode(nx.e, nx.dir)) + Math.PI, a.lane, lanesOf(a.e, a.dir)]; // (the way it comes to a junction on)
+        if (a.e.len >= LINK) a.from = [outHeading(a.e, startNode(nx.e, nx.dir)) + Math.PI, a.lane, lanesOf(a.e, a.dir), 0]; /* (the way it comes to a junction on, and the first turn it makes from there) */ if (a.from && !sideOf(a.from[3])) a.from[3] = turnIn(a.e, a.dir, nx);
         a.trail?.set(endNode(a.e, a.dir), nx.e.id); a.s -= a.e.len; a.lane = outLane(a, nx); a.e = nx.e; a.dir = nx.dir; a.next = a.plan?.length ? (shifted = a.plan.shift()) : null; a.wait = 0; a.go = null;
         if (!a.fil && a.e !== e) a.fil = fileOf(a.kind, a.id);
         a.halt = null; a.long = 0; a.lateT = 0; a.refN = null; a.off = homeAt(a, a.e, a.dir, a.lane, a.fil && bends(e, was0[1], a.e, a.dir)); a.sub = 0; a.dodge = null; a.cvOut = true; a.cvFrom = e; // (on the out part of the turn from e)
@@ -1213,6 +1300,9 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
       const a = agents[k]; letGo(a);
       ev.push({ type: "despawn", id: a.id }); agents.splice(k, 1);
     }
+    // a knot that nothing loosens (each stands in the other's way; the whole quarter behind them stood for the rest of the game): who has not left its spot for KNOT s (two that made room for each other in turn stood there for 27 minutes), longer than any light keeps it, is gone where nobody sees it, one a step, the longest first; in the distance (UNSEEN to view.r) only after three times as long
+    // ponytail: in sight of the player a knot stays until they go on; trace its cause (tools/law_count.mjs lists who stands long and why)
+    if (view && view.r < Infinity) { let w = null, over = 0; for (const a of agents) if (a.idle > 0 && Math.max(a.idle, t - a.kt) > KNOT && !a.pull && !a.call && !a.lead && !a.led) { const d = Math.hypot(a.x - view.x, a.y - view.y) - a.len, by = Math.max(a.idle, t - a.kt) - (d > view.r ? KNOT : d > UNSEEN ? 3 * KNOT : Infinity); if (by > over) { over = by; w = a; } } if (w) { w.leaving = "knot"; ev.push({ type: "despawn", id: w.id }); drop(w.id); knots++; } }
     // fewer wanted than there are (the evening comes, or the clock was set): some of those nobody can see are gone; those in sight drive on till they are not
     if (agents.length > max && view && view.r < Infinity) for (let k = agents.length - 1, left = Math.min(HURRY, agents.length - max); k >= 0 && left; k--) {
       const a = agents[k]; if (a.rs.length || a.claims || a.urgent || a.lead || a.led || a.svc || Math.hypot(a.x - view.x, a.y - view.y) < view.r + a.len) continue;
@@ -1221,26 +1311,35 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
     for (let k = 0; k < (agents.length < max * 0.95 ? HURRY : 2) && agents.length < max; k++) { const a = Number.isFinite(radius) ? spawn(focus, radius * 0.55) : spawn(focus, 0, view || ANY); if (a) ev.push({ type: "spawn", id: a.id }); }
     return ev;
   }
-  /** Take over b, who comes from the traffic next door at (x, y), heading h: → the agent, "wait" (no room there now) or null (no way there it may drive on). */
-  function adopt(b, x, y, h, upTo) {
-    const K = VEH[b.kind], wayOf = (e, dx, dy) => { const c = (dx * Math.cos(h) + dy * Math.sin(h)) / (Math.hypot(dx, dy) || 1); return Math.abs(c) > 0.85 ? Math.sign(c) : 0; };
-    const N = g.near(x, y, 6, (e, dx, dy) => { const d = wayOf(e, dx, dy); return d && (!e.oneway || Math.sign(e.oneway) === d) && may(e, d, K.id, hour) && !shut(e, K); });
-    const e = N?.e, dir = N && wayOf(e, e.pts[N.i + 2] - e.pts[N.i], e.pts[N.i + 3] - e.pts[N.i + 1]); let s = N && (dir > 0 ? N.s : e.len - N.s);
+  /** Take over b, who comes from the traffic next door at (x, y), heading h: → the agent, "wait" (no room there now) or null (no way there it may drive on).
+   *  rest: it was lifted where it fell and sets off from there (rejoin): whichever way it faces it takes the lane's, in the nearest gap along it (SET_OFF), not onto what else lies there, and next to those who stand it needs no more than not to touch them. */
+  function adopt(b, x, y, h, upTo, rest = false) {
+    const K = VEH[b.kind], wayOf = (e, dx, dy) => { const c = (dx * Math.cos(h) + dy * Math.sin(h)) / (Math.hypot(dx, dy) || 1); return Math.abs(c) > 0.85 ? Math.sign(c) : 0; }, ok = (e, d) => (!e.oneway || Math.sign(e.oneway) === d) && may(e, d, K.id, hour) && !shut(e, K);
+    const N = g.near(x, y, rest ? 8 : 6, (e, dx, dy) => { const d = rest ? 0 : wayOf(e, dx, dy); return rest ? ok(e, 1) || ok(e, -1) : d && ok(e, d); });
+    const e = N?.e; let dir = N && !rest && wayOf(e, e.pts[N.i + 2] - e.pts[N.i], e.pts[N.i + 3] - e.pts[N.i + 1]);
     if (!e) return null;
-    const lane = openLane(e, dir, b.lane); s = Math.max(0.1, Math.min(e.len - 0.1, s)); pointAt(e, s, dir, home(b, e, dir, lane), tmp);
-    const a = make(b.kind, e, dir, s, b.v, lane, 1, b.drv); nextId--; a.fil = b.fil; a.off = home(a, e, dir, lane); [a.x, a.y, a.h] = tmp;
-    for (const q of agents) if (boxesOverlap(a, q, GAP) || (q.e === e && q.dir === dir && Math.abs(q.off - a.off) < (q.w + a.w) / 2 + 0.25 && (q.s > s ? q.s - s - (q.len + a.len) / 2 < Math.max(1, ((a.v - q.v) * Math.max(a.v, 1)) / 3) : s - q.s - (q.len + a.len) / 2 < Math.max(1, ((q.v - a.v) * Math.max(q.v, 1)) / 3)))) return "wait";
-    a.id = b.id; a.svc = b.svc; a.urgent = b.urgent; a.upTo = upTo; a.ph = a.h; agents.push(a); return a;
+    if (rest) for (const d of [1, -1].filter((d) => ok(e, d)).map((d) => { pointAt(e, d > 0 ? N.s : e.len - N.s, d, home(b, e, d, openLane(e, d, b.lane)), tmp); return [Math.hypot(tmp[0] - x, tmp[1] - y), d]; }).sort((p, q) => q[0] - p[0])) dir = d[1]; // (the side of the road it stands on)
+    let s = dir > 0 ? N.s : e.len - N.s;
+    const lane = openLane(e, dir, b.lane), s0 = s, least = rest ? 0.3 : 1; let a = null;
+    for (const ds of rest ? SET_OFF : [0]) {
+      s = Math.max(0.1, Math.min(e.len - 0.1, s0 + ds)); pointAt(e, s, dir, home(b, e, dir, lane), tmp);
+      a = make(b.kind, e, dir, s, b.v, lane, 1, b.drv); nextId--; a.fil = b.fil; a.off = home(a, e, dir, lane); [a.x, a.y, a.h] = tmp; const c = Math.cos(a.h), n = Math.sin(a.h);
+      if (rest && obst.some((o) => Math.hypot(o.x - x, o.y - y) > a.len / 2 + 0.2 /* (not its own body, where it stands now) */ && Math.abs((o.x - a.x) * c + (o.y - a.y) * n) < a.len / 2 + o.r && Math.abs((o.y - a.y) * c - (o.x - a.x) * n) < a.w / 2 + o.r)) { a = null; continue; }
+      for (const q of agents) if (boxesOverlap(a, q, GAP) || (q.e === e && q.dir === dir && Math.abs(q.off - a.off) < (q.w + a.w) / 2 + 0.25 && (q.s > s ? q.s - s - (q.len + a.len) / 2 < Math.max(least, ((a.v - q.v) * Math.max(a.v, 1)) / 3) : s - q.s - (q.len + a.len) / 2 < Math.max(least, ((q.v - a.v) * Math.max(q.v, 1)) / 3)))) { a = null; break; }
+      if (a) break;
+    }
+    if (!a) return "wait";
+    a.id = b.id; a.svc = b.svc; a.len = b.len || a.len; a.urgent = b.urgent; a.upTo = upTo; a.ph = a.h; agents.push(a); return a;
   }
   /** It holds nothing any more: no junction, no strip, no place at the kerb. */
-  const letGo = (a) => { if (a.claims) unclaim(a, true); for (let i = a.rs.length - 1; i >= 0; i--) release(a, a.rs[i]); if (a.pull) checks.drop(a); };
+  const letGo = (a) => { if (a.claims) unclaim(a, true); for (let i = a.rs.length - 1; i >= 0; i--) release(a, a.rs[i]); if (a.pull) checks.drop(a); if (a.call?.a === a && a.call.at !== "home") a.call.at = "lost"; };
   /** Off the road for good, wherever it is. */
   function drop(id) { const k = agents.findIndex((a) => a.id === id); if (k >= 0) letGo(agents.splice(k, 1)[0]); }
   /** b {id, kind}, knocked off the road (the role-play), drives on from (x, y), heading h, from rest: → as adopt; till then it stays as it is. */
   function rejoin(b, x, y, h) {
     const k = agents.findIndex((a) => a.id === b.id), old = agents[k]; if (old?.lead || old?.led) return null; // (one of a convoy)
     if (old) agents.splice(k, 1); // (not in its own way)
-    const a = adopt({ id: b.id, kind: b.kind, svc: old?.svc, fil: old ? old.fil : fileOf(b.kind, b.id), drv: old?.drv ?? 1, lane: 9, v: 0 }, x, y, h);
+    const a = adopt({ id: b.id, kind: b.kind, svc: old?.svc, fil: old ? old.fil : fileOf(b.kind, b.id), drv: old?.drv ?? 1, lane: 9, v: 0 }, x, y, h, undefined, true);
     if (old) { if (a && a !== "wait") letGo(old); else agents.push(old); }
     return a;
   }
@@ -1274,5 +1373,5 @@ const fit = (e, v) => (e.shared ? Math.min(v, NARROW_V) : v); // (slower on a na
     }
     return false;
   }
-  return { agents, step, glide, populate, add, adopt, rejoin, drop, light, police, checks, get fined() { return fined; }, reservations: res, set lights(s) { lights = s; }, set more(m) { more = m; }, set max(m) { max = m; }, get max() { return max; } };
+  return { agents, leadsOn, step, glide, populate, add, adopt, rejoin, drop, call, move: calls.move, home: calls.home, take: calls.take, light, police, checks, get fined() { return fined; }, /** Taken out of a knot nothing loosened (KNOT), so far. */ get knots() { return knots; }, reservations: res, set lights(s) { lights = s; }, set more(m) { more = m; }, set max(m) { max = m; }, get max() { return max; } };
 }

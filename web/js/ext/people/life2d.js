@@ -9,6 +9,7 @@ import { waterDrawnAt } from "../../render/art/water.js";
 import { mapToLonLat } from "../daynight/sun.js";
 import { hash, workFrame, smooth, fadeCount, pingPong } from "./plan.js";
 import { gaitT } from "../../core/util.js";
+import { turn } from "../../app/motion.js";
 import { exaggeration, figureRep } from "../../core/scale.js";
 import { WILD, houseCells } from "../world/built.js";
 import { LOOK_IDS, lookFor } from "../street/mix.js";
@@ -199,8 +200,10 @@ export function createLife2D(H) {
       if (had) { plans.delete(key); return; } // (covered meanwhile)
       if (!t) { plans.set(key, []); return; }
       const s9 = CC.K.side(9), x0 = tx * s9, y0 = ty * s9, M = CC.K.M_PER_UNIT, ms = bucket * 6e5, items = [];
-      const P = CC.CL.planTile(t, CC.env, { ms, near: [x0 + s9 / 2, y0 + s9 / 2], radius: s9 * M });
-      await new Promise((ok) => setTimeout(ok)); // (the plan, then its sorting: two tasks)
+      const plan = CC.CL.planSteps(t, CC.env, { ms, near: [x0 + s9 / 2, y0 + s9 / 2], radius: s9 * M });
+      let P = plan.next(); // (some 6 ms a task, then its sorting)
+      for (let t0 = performance.now(); !P.done; P = plan.next()) if (performance.now() - t0 > 6) { await turn(); if (had) { plans.delete(key); return; } t0 = performance.now(); }
+      P = P.value; await turn();
       if (had) { plans.delete(key); return; }
       for (const it of P.items) {
         const mx = x0 + it.x / M, my = y0 + it.y / M; // (on a hex the map draws as a city: only kinds that live in a city, core/rules.js habitatOk)
@@ -395,7 +398,7 @@ export function createLife2D(H) {
   // (~25 MB on a phone at village zoom: the plans of 12 tiles); back, the places and the plans of the tiles that were in
   // view are made again before the map draws (its last frame held meanwhile)
   app.motion?.releasable?.({
-    id: "people-life",
+    id: "people-life", early: true,
     release() {
       had = { lp: !!LP, keys: [...plans.keys()].filter((k) => plans.get(k)).slice(-C_TILES).map((k) => k.split("/").map(Number)) }; // (the last view's tiles only)
       const freed = !!(LP || plans.size || CC || tilePts.size);

@@ -58,6 +58,7 @@ export const vehicleCue = (kind) => (kind === "bicycle" ? "bike_whirr" : "scoote
 
 export function readTelemetry(S) {
   const w = S.world;
+  if (S.below) return false; // (built under the map, nobody is in the street yet: ext/twofive/seam.js)
   if (!w || !S.C) return null;
   const px = S.px || 0, py = S.py || 0;
   const car = S.live?.car;
@@ -161,7 +162,7 @@ export function readTelemetry(S) {
   stateScratch.yaw = S.yaw || 0;
   stateScratch.pitch = S.pitch || 0;
   stateScratch.hour = S.fixedHour?.() ?? S.hour ?? vnHour(clockNow());
-  stateScratch.region = regionOf(S.C);
+  stateScratch.region = regionOf(S.province ? { state_abbr: S.province } : S.C);
   stateScratch.rain = rain;
   stateScratch.wind = wind;
   stateScratch.thunder = rain > 0.75;

@@ -3,7 +3,9 @@
  - the line was drawn or moved in OSM since then: the road is right, the house gives way (what the page does anyway);
  - a main road (tertiary and up): the road is right as well, a national road does not bend round an outline;
  - a house that keeps most of itself beside the way is only cut there, nothing moves;
- - an older small line: it goes only where the evidence shows its lane. ONE strip, 2 * HALF wide or more, free of every outline
+ - a house only one source shows, unless it is large and that source is sure (OpenStreetMap, or Google at SURE and up): the
+   road stays on its line and the house gives way. A road at its true place weighs more than a hut one machine saw;
+ - an older small line: it goes only where the evidence shows its lane, and never more than MOST. ONE strip, 2 * HALF wide or more, free of every outline
    within LOOK of the line and no second one; houses the raster shows on both sides of it for most of its length; the way back to
    the line free as well, the junctions where they are; and the raster itself shows the new way open and the old one built over
    (OPEN, BUILT). Then the line lies in the middle of that strip and the change is recorded
@@ -16,11 +18,13 @@ import numpy as np
 from .core_roads import UNPAVED
 from .core_space import ROAD_W
 
-HALF, MOST, RAMP, JOIN = 0.8, 5.0, 3.0, 6.0  # m: half the way kept free, the farthest step, its run-in, runs nearer than this are one
+BIG, SURE = 60.0, 0.8  # m2 and Google's confidence: under them a house one source alone shows moves no road
+HALF, MOST, RAMP, JOIN = 0.8, 6.0, 3.0, 6.0  # m: half the way kept free, the farthest step (the greatest move of 2026.12.6, 5.94 m: over it a road would wander), its run-in, runs nearer than this are one
 GLIDE, TURN = 25.0, math.radians(12)  # m before and after the house a lane may already leave the old line; the most it turns in a metre
 LOOK, WALLED, LINED = 8.0, 6.0, 0.7  # m each side searched for a second strip; a lane has houses within WALLED on each side for this share of it
 SOURCE, SEEN = "house outlines (OpenStreetMap, Microsoft, Google) and Google Open Buildings 2.5D", "2023-06"
 CELL = 16.0
+EDGE = 10.0  # m: a city scene draws its roads as OSM has them, so a line is not moved this near a scene's edge (they would not meet)
 OPEN, BUILT = 0.1, 0.5  # of the metres that move: at most so much under a building of the raster now, at least so much before
 WAY, LEFT = 1.5, 0.4  # m either side of the line a way takes; a house with more than this share left beside it is only cut
 SINCE = (2023, 7)
@@ -181,6 +185,15 @@ def _thin(X, tol=.08):
     return [0, len(X) - 1] if e[k] < tol else _thin(X[:k + 1], tol)[:-1] + [k + v for v in _thin(X[k:], tol)]
 
 
+def _near(E, Q, r):
+    """The walls E of the houses that reach within r of the points Q (their box): a long road's every wall against every point of
+    one stretch took over 16 GB and an hour."""
+    Q = np.array(Q, float)
+    _, h = np.unique(E[:, 4], return_inverse=True)
+    by = (E[:, 0] > Q[:, 0].min() - r, E[:, 0] < Q[:, 0].max() + r, E[:, 1] > Q[:, 1].min() - r, E[:, 1] < Q[:, 1].max() + r)
+    return E[np.all([np.bincount(h, v)[h] > 0 for v in by], axis=0)]
+
+
 def aside(P, fixed, hits, E):
     """The line P [(x, y)] laid in its lane at the stretches `hits` [(from, to) metres along it]; fixed: the points that may not move
     → (new line, index in P of each point or None, the stretches that stay)."""
@@ -203,7 +216,7 @@ def aside(P, fixed, hits, E):
         dx, dy = P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]
         L = math.hypot(dx, dy) or 1
         return -dy / L, dx / L
-    pts, none = [(s, p, i) for i, (s, p) in enumerate(zip(S, P))], []
+    pts, none, every = [(s, p, i) for i, (s, p) in enumerate(zip(S, P))], [], E
     for a, b in runs:
         a, b = a - 1, b + 1
         lo, hi = max(0, a - RAMP), min(S[-1], b + RAMP)
@@ -211,6 +224,7 @@ def aside(P, fixed, hits, E):
         if a - lo < 1 or hi - b < 1 or any(i in fixed for i in inner) or any(s != t and lo < s < hi for s, _, t in pts if t is None):
             none.append((a + 1, b - 1))
             continue
+        E = _near(every, [at(s)[1] for s in (max(0, a - GLIDE), a, b, min(S[-1], b + GLIDE))] + [p for s, p in zip(S, P) if a - GLIDE < s < b + GLIDE], 3 * LOOK)
         got, fits = None, {}
         for d in [k / 2 for k in range(-round(2 * LOOK), round(2 * LOOK) + 1)]:
             new = []
@@ -252,7 +266,8 @@ def near_roads(G, X, Y, m):
     k = (np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n)) / n[i]
     key = lambda x, y: np.floor(x / CELL).astype(np.int64) * 1_000_003 + np.floor(y / CELL).astype(np.int64)  # noqa: E731
     road = np.unique(key(X[i] + (X[i + 1] - X[i]) * k, Y[i] + (Y[i + 1] - Y[i]) * k))
-    houses, grid = [], {}
+    houses, grid, who = [], {}, []
+    G["near_who"] = who  # (of each house: the source and its number there)
     for name in ("bld", "ms", "gob"):
         L, hx, hy = G[name], G[name + "_x"] * m, G[name + "_y"] * m
         if len(L.off) < 2:
@@ -270,6 +285,7 @@ def near_roads(G, X, Y, m):
                 for cy in range(math.floor(y0[j] / CELL), math.floor(y1[j] / CELL) + 1):
                     grid.setdefault((cx, cy), []).append(len(houses))
             houses.append((hx[a[j]:L.off[j + 1]], hy[a[j]:L.off[j + 1]], bool(seen[j])))
+            who.append((name, j))
 
     def walls(P, r=LOOK + 2):
         x, y = zip(*P)
@@ -360,6 +376,18 @@ def _apart(P, Q):
     return out
 
 
+def _farthest(P, Q):
+    """The farthest the line P gets from the line Q (looked at each half metre)."""
+    A, B = np.array(Q[:-1]), np.array(Q[1:])
+    D, far = B - A, 0.0
+    for p, q in zip(P, P[1:]):
+        for k in range(max(2, math.ceil(math.dist(p, q) * 2)) + 1):
+            r = np.array(p) + (np.array(q) - p) * (k / max(2, math.ceil(math.dist(p, q) * 2)))
+            t = np.clip(((r - A) * D).sum(1) / np.maximum((D * D).sum(1), 1e-9), 0, 1)
+            far = max(far, float(np.hypot(*(A + D * t[:, None] - r).T).min()))
+    return far
+
+
 def _shown(pairs, seen):
     """[(old line, new line)] in metres → for each, whether the raster shows the new way open and the old one built over."""
     T = [(_apart(new, old), _apart(old, new)) for old, new in pairs]
@@ -372,10 +400,45 @@ def _shown(pairs, seen):
     return out
 
 
-def settle(G, small, skip, fresh, m, raster=None):
+def _at_edge(P, a, b, scenes):
+    """Whether the line P would change within EDGE of a scene square's edge if moved for a house a to b metres along it
+    (aside() may leave the old line GLIDE before and after)."""
+    S = np.concatenate([[0.0], np.cumsum([math.dist(p, q) for p, q in zip(P, P[1:])])])
+    at = np.arange(max(a - GLIDE, 0.0), min(b + GLIDE, S[-1]) + 1.0, 1.0)
+    x, y = (np.interp(at, S, v) for v in zip(*P))
+    return any((np.abs(np.maximum(np.abs(x - cx), np.abs(y - cy)) - half) <= EDGE).any() for cx, cy, half in scenes)
+
+
+def _holds(ring, x, y):
+    """Whether the point lies inside the ring (xs, ys)."""
+    xs, ys = ring
+    xn, yn = np.roll(xs, -1), np.roll(ys, -1)
+    on = (ys > y) != (yn > y)
+    return bool((x < xs[on] + (y - ys[on]) * (xn[on] - xs[on]) / (yn[on] - ys[on])).sum() % 2)
+
+
+def _firm(G, houses, walls, h):
+    """Whether house h weighs enough to move a road: another source has an outline on it, or it is over BIG and its source
+    sure. (Google's height raster is not counted a second source for Google's outline; GHSL's cells of 100 m show no one house.)"""
+    who = G["near_who"]
+    name, j = who[h]
+    hx, hy = houses[h][:2]
+    x, y = float(hx.mean()), float(hy.mean())
+    for k in walls([(hx.min(), hy.min()), (hx.max(), hy.max())], 0):
+        if who[k][0] != name:
+            kx, ky = houses[k][:2]
+            if _holds((kx, ky), x, y) or _holds((hx, hy), float(kx.mean()), float(ky.mean())):
+                return True
+    big = abs(float((hx * np.roll(hy, -1) - np.roll(hx, -1) * hy).sum())) / 2 > BIG
+    return big and (name == "bld" or name == "gob" and G["gob"].attr[j] >= SURE)
+
+
+def settle(G, small, skip, fresh, m, raster, scenes=()):
     """G: hw and the houses (bld, ms, gob) with their _x _y in map units (m metres each), _ras (a height: seen standing) and _gone.
-    small(tags): may this road's line move; raster(x, y in metres): does Google's picture show a building there; skip: way ids measured by us; fresh: new_nodes(). Moves G["hw_x"], G["hw_y"], G["hw"]
-    → [(x, y, m², way, "newer road" | "main road" | "no one lane" | "lane")] in map units, how many of each, and
+    small(tags): may this road's line move; raster(x, y in metres): does Google's picture show a building there (False too where none is on file: then nothing moves); skip: way ids measured by us; fresh: new_nodes(). Moves G["hw_x"], G["hw_y"], G["hw"]
+    scenes: city scene squares (x, y of the middle, half side) in metres.
+    → [(x, y, m², way, "newer road" | "main road" | "scene edge" | "weak evidence" | "no one lane" | "lane")] in map units,
+    how many of each, and
     the changes [(way, old line, new line)] in map units."""
     hw, X, Y = G["hw"], G["hw_x"] * m, G["hw_y"] * m
     W, joint = np.unique(np.concatenate([np.unique(a[2]) for a in hw.attr] or [np.zeros(0, np.int64)]), return_counts=True)
@@ -405,7 +468,9 @@ def settle(G, small, skip, fresh, m, raster=None):
                     i = np.searchsorted(fresh, refs[j:j + 2])
                     whose.append((h, j, bool((fresh[np.minimum(i, len(fresh) - 1)] == refs[j:j + 2]).any()) if len(fresh) else False))
             s += L
-        why = ["main road" if not small(tags) else "newer road" if new or wid in skip else None for _, _, new in whose]
+        edge = {h for (h, _, _), hit in zip(whose, hits) if _at_edge(P, *hit, scenes)}  # (a house stays whole: either side of a node too)
+        why = ["main road" if not small(tags) else "newer road" if new or wid in skip else "scene edge" if h in edge else
+               None if _firm(G, houses, walls, h) else "weak evidence" for h, _, new in whose]
         move = [h for h, w in zip(hits, why) if w is None]
         was = (P, refs)
         if move:
@@ -416,7 +481,8 @@ def settle(G, small, skip, fresh, m, raster=None):
             refs = [refs[j] if j is not None else -(wid * 1000 + 500 + n) for n, j in enumerate(idx)]
         ways.append((wid, tags, P, refs, was, whose, why))
     go = [k for k, v in enumerate(ways) if v[2] != v[4][0]]
-    no = {k for k, ok in zip(go, _shown([(ways[k][4][0], ways[k][2]) for k in go], raster)) if not ok} if raster else set()
+    no = {k for k, ok in zip(go, _shown([(ways[k][4][0], ways[k][2]) for k in go], raster)) if not ok}  # (no picture on file there shows no house: no move)
+    no |= {k for k in go if _farthest(ways[k][2], ways[k][4][0]) > MOST + .05}  # (a glide's end may reach past its middle's step)
     for k, (wid, tags, P, refs, was, whose, why) in enumerate(ways):
         if k in no:
             (P, refs), why = was, ["no one lane" if w == "lane" else w for w in why]

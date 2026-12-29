@@ -1,17 +1,17 @@
-// node web/js/ext/game/physics/others.test.mjs: a pot's shards, a dented vehicle with its lost mirror, the player's fallen bike go back by the one rule
+// node web/js/ext/game/physics/others.test.mjs: a pot's shards and nobody's vehicle go back by the one rule, as they were before the blow; whose people are there keeps its place and its damage
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { BoxGeometry, Mesh, Scene, Vector3 } from "../../../vendor/three/three.module.js";
 import { createDebris } from "../world/debris.js";
 import { setLoose, stepLoose } from "../drive/crash.js";
-import { createVehicleHealth } from "../drive/damage.js";
+import { createVehicleHealth, FIRE_COUNTDOWN_S, stepVehicleHealth } from "../drive/damage.js";
 import { addHit } from "../drive/dents.js";
 import { createReturns } from "./returns.js";
 import { createOthers } from "./others.js";
 const D = JSON.parse(fs.readFileSync(new URL("../../../../data/game/physics.json", import.meta.url))), R = { ...Object.fromEntries(Object.entries(D.rewind).filter(([, v]) => v.v != null).map(([k, v]) => [k, v.v])), far: 40 };
-let looked = true, uid = 0, queue = -1e9; const dt = 1 / 30, near = (a, b, e, m) => assert(Math.abs(a - b) < e, `${m}: ${a} ${b}`);
+let looked = true, uid = 0, queue = -1e9, lane = false, far = 0; const dt = 1 / 30, near = (a, b, e, m) => assert(Math.abs(a - b) < e, `${m}: ${a} ${b}`);
 const world = () => {
-  const W = { surface: () => 0 }, debris = createDebris(new Scene(), { ground: () => 0 }), S = { px: 20, py: 0, live: { parked: [], car: null, debris, uidOf: (h) => (h.uid ||= ++uid), holdParked() {} }, livingData: { vitals: { state: "ok" } } };
+  const W = { surface: () => 0, space: { clear: (x) => (far && x > far ? x - far : lane ? -1 : 1) } }, debris = createDebris(new Scene(), { ground: () => 0 }), S = { px: 20, py: 0, live: { parked: [], car: null, debris, uidOf: (h) => (h.uid ||= ++uid), holdParked() {} }, livingData: { vitals: { state: "ok" }, world: { npcs: new Map() } } };
   const returns = createReturns(R, (x) => (x < queue ? "person" : null)), O = createOthers(S, W, R, returns, () => !looked); let now = 0;
   const run = (s, f) => { for (let i = 0; i < s * 30; i++) { for (const p of S.live.parked) if (p.loose) stepLoose(p, dt); f?.(i * dt); now += dt; O.step(now, dt); returns.step(dt); debris.update(dt, S.px, -S.py, () => looked); } };
   return { S, O, debris, returns, run };
@@ -33,22 +33,40 @@ const world = () => {
 const ride = (far, away) => { // the player takes a bike, rides `far` m, falls off it, walks `away` m from it
   const w = world(), { S, run } = w, h = createVehicleHealth("scooter"), st = { kind: "scooter", x: 0, y: 0, h: 0, v: 0, health: h }; S.live.car = { id: "b", st }; run(0.2); run(far / 8, () => { st.x += 8 * dt; });
   const v = setLoose({ id: "b", kind: "scooter", x: st.x, y: st.y, h: 0, asRidden: "s", health: h }, 5, 0, 1, 5); addHit(h, v, { px: v.x + 1, py: 0, nx: -1, ny: 0, v: 5 }); S.live.car = null; S.live.parked.push(v); S.px = v.x; run(3); assert(Math.abs(v.fall) > 1.3); S.px = v.x + away; run(14); return { ...w, v }; };
-{ const { v, run, S } = ride(12, 2); assert(Math.abs(v.fall) > 1.3, "it waits while its rider stands by it"); S.px += 4; run(14); near(v.x, 0, 1e-6, "taken here"); assert.equal(v.fall, 0); assert(!v.health); }
-{ const { v, run } = ride(80, 6); assert(v.x > 75 && v.fall === 0 && !v.health, `it stands where it fell: ${v.x} ${v.fall}`); looked = false; run(0.2); near(v.x, 0, 1e-6, "back at its place unseen"); looked = true; }
-{ // others queue behind it: up again where it fell, it does not wait for them for ever
-  queue = 5; const { v, run } = ride(12, 6); run(6); assert(v.x >= 4.5 && v.fall === 0 && !v.health, `it stands in the queue: ${v.x} ${v.fall}`); looked = false; run(0.2); near(v.x, 0, 1e-6, "and is back unseen"); looked = true; queue = -1e9; }
-{ // one that drives on with a mark: it comes out by itself, in turn, the hero's once his clock has run
-  const { S, returns, run } = world(), e = { health: createVehicleHealth("sedan") }, v = { kind: "sedan", x: 0, y: 0, h: 0 }; let drawn = 0; S.live.heroes = new Map([[7, e]]); S.live.redress = () => drawn++;
-  addHit(e.health, v, { px: 0, py: -0.9, nx: 0, ny: 1, v: 4 }); run(1); addHit(e.health, v, { px: 2, py: 0, nx: -1, ny: 0, v: 4 }); run(R.after - 1); assert.equal(e.health.dents.hits.length, 2); run(3); assert(!e.health && drawn === 2, `${drawn}`);
-  e.health = createVehicleHealth("sedan"); returns.hero(); addHit(e.health, v, { px: 0, py: -0.9, nx: 0, ny: 1, v: 4 }); run(R.hero - 1); assert(e.health); run(3); assert(!e.health); }
-{ // one of the traffic, struck out of it, and the next one stands where it stood: whole again where it lies, not waiting for ever
+const hits = (v) => v.health?.dents?.hits.length || 0;
+{ // theirs: it lies where it fell, as it is, whether they stand by it or walk off; too long in a lane and it is stood up there, and the dent stays
+  lane = true; const { v, run, S, O } = ride(12, 2), x = v.x; assert(Math.abs(v.fall) > 1.3 && !O.loose.has(v), "time does not take it"); S.px += 40; run(R.latest - 20); assert(Math.abs(v.fall) > 1.3, "not before its time");
+  let jump = 0, was = v.fall; run(8, () => { jump = Math.max(jump, Math.abs(v.fall - was)); was = v.fall; }); assert(v.fall === 0 && jump < 0.15, `up where it lay: ${v.fall} ${jump}`); near(v.x, x, 1e-6, "it has not moved"); assert.equal(hits(v), 1); lane = false; }
+{ const { v, run } = ride(12, 6); run(R.latest); assert(Math.abs(v.fall) > 1.3, "beside the lanes it is in nobody's way"); run(R.kerb - R.latest); assert(v.fall === 0 && hits(v) === 1); }
+{ // ridden far and left: stood up where it fell, and back where it was taken once nobody looks, no better than it was left
+  lane = true; const { v, run } = ride(80, 6); run(R.latest); assert(v.x > 75 && v.fall === 0 && hits(v) === 1, `it stands where it fell: ${v.x} ${v.fall}`); looked = false; queue = 5; run(0.2); assert(v.x > 75, "not into those who stand at its place"); queue = -1e9; run(0.2); near(v.x, 0, 1e-6, "back at its place unseen"); assert.equal(hits(v), 1); looked = true; lane = false; }
+{ // one of the traffic, its rider knocked off and coming back: time leaves it to them, they lift it and it drives on dented; it burns out and they cannot: time takes it, whole as before the blow
+  const { S, O, run } = world(), v = { id: "ai_7", agent: { id: 7 }, kind: "scooter", x: 0, y: 0, h: 0, health: createVehicleHealth("scooter") }, n = { rides: "ai_7" }; S.livingData.world.npcs.set(1, n); S.live.parked.push(v); run(0.2);
+  addHit(v.health, v, { px: 1, py: 0, nx: -1, ny: 0, v: 6 }); setLoose(v, 7, 0, 1, 7); run(R.after + 6); const x = v.x; assert(x > 2 && Math.abs(v.fall) > 1.3 && hits(v) === 1 && !O.loose.has(v), `it waits for its rider: ${x} ${v.fall}`);
+  v.hand = {}; run(3); Object.assign(v, { fall: 0, hand: null }); run(20); near(v.x, x, 1e-6, "lifted where it lay"); assert.equal(hits(v), 1, "and no better for it");
+  Object.assign(v.health, { exploded: true, stage: 4, hp: 0 }); setLoose(v, 5, 0, 1, 5); run(20); assert(hits(v) === 1 && !v.health.exploded && v.health.hp > 0 && !v.fall && !O.loose.size, `the wreck is as it was before it blew up, dent and all: ${hits(v)} ${v.fall}`); near(v.x, x, 1e-6, "where it stood");
+  addHit(v.health, v, { px: 1, py: 0.2, nx: -1, ny: 0, v: 6 }); setLoose(v, 7, 0, 1, 7); run(1); n.rides = null; run(20); assert(hits(v) === 1 && !v.fall, "its rider has gone: nobody's, so time's"); near(v.x, x, 1e-6, "home"); }
+for (const kind of ["burns", "wreck", "smokes"]) { // its rider stands by it and may not lift one that burns or is a wreck: time gives it back within 60 s, whole; one that only smokes is theirs to lift, black smoke too
+  const { S, run } = world(), v = { id: "ai_7", agent: { id: 7 }, kind: "scooter", x: 0, y: 0, h: 0, health: createVehicleHealth("scooter") }; S.livingData.world.npcs.set(1, { rides: "ai_7" }); S.live.parked.push(v); run(0.2);
+  addHit(v.health, v, { px: 1, py: 0, nx: -1, ny: 0, v: 6 }); Object.assign(v.health, kind === "burns" ? { hp: v.health.maxHp * 0.1, stage: 3, burnTimer: FIRE_COUNTDOWN_S } : kind === "wreck" ? { hp: 0, stage: 4, exploded: true } : { hp: v.health.maxHp * 0.3, stage: 2 }); setLoose(v, 7, 0, 1, 7);
+  let t = 0, done = 0; run(60, () => { t += dt; if (v.health && !v.loose) stepVehicleHealth(v.health, dt); if (!done && !v.fall && !v.loose && !(v.health?.stage >= 3)) done = t; });
+  if (kind === "smokes") assert(!done && Math.abs(v.fall) > 1.3 && v.health.stage === 2, "left to its rider"); else assert(done > 0 && done < 60 && near(v.x, 0, 1e-6, "home") === undefined, `${kind}: back after ${done} s`); if (process.env.WHY) console.log(kind, done); }
+{ // thrown so far off the road that its rider cannot ride it on from there: time brings it home, as it was before the blow, and there they get on
+  const { S, O, run } = world(), v = { id: "ai_7", agent: { id: 7 }, kind: "scooter", x: 0, y: 0, h: 0, health: createVehicleHealth("scooter") }; S.livingData.world.npcs.set(1, { rides: "ai_7" }); S.live.parked.push(v); run(0.2); far = 3;
+  addHit(v.health, v, { px: 1, py: 0, nx: -1, ny: 0, v: 6 }); setLoose(v, 12, 0, 1, 12); run(1); assert(O.loose.has(v), "time has it"); run(R.after + 14); near(v.x, 0, 1e-6, "home"); assert(!v.fall && !v.health && !O.loose.size, `whole, as before: ${v.fall}`); far = 0; }
+{ // one of the traffic, struck out of it by nobody's fault, nobody comes, and the next one stands where it stood: whole again where it lies, not waiting for ever
   const { S, run } = world(), v = { id: "ai_7", agent: { id: 7 }, kind: "sedan", x: 0, y: 0, h: 0, health: createVehicleHealth("sedan") }; queue = 1; S.live.parked.push(v); run(0.2); addHit(v.health, v, { px: 1, py: -0.9, nx: 0, ny: 1, v: 6 }); setLoose(v, 7, 0, 0, 7);
   run(16); assert(v.x > 2 && !v.health && !v.fall, `it stands whole where it came to rest: ${v.x}`); queue = -1e9; }
-{ // shut in on all sides where it lies: it gets up there, slowly, and is back unseen
-  queue = 1e9; const { v, run, S } = ride(12, 2); S.px += 4; let jump = 0, was = v.fall; run(18, () => { jump = Math.max(jump, Math.abs(v.fall - was)); was = v.fall; }); assert(v.x > 12 && Math.abs(v.fall) < 1e-6 && jump < 0.15, `up where it lay: ${v.x} ${v.fall} ${jump}`); looked = false; run(0.2); near(v.x, 0, 1e-6, "and back unseen"); looked = true; queue = -1e9; }
-{ // parked by its rider with a dent: it stays there, the dent goes, the mirror comes to it
+{ // a dent in a vehicle that stands stays; knocked away later it comes home as it was before that blow: with the old dent, without the new one
+  const { S, O, run } = world(), v = { id: "p1", kind: "sedan", x: 0, y: 0, h: 0.3, health: createVehicleHealth("sedan") }; S.live.parked.push(v); run(1); addHit(v.health, v, { px: v.x, py: v.y - 0.9, nx: 0, ny: 1, v: 6 }); v.health.hp -= 10;
+  run(R.hero + 6); assert(hits(v) === 1 && !O.loose.size, "no healing in place"); addHit(v.health, v, { px: v.x + 2, py: v.y, nx: -1, ny: 0, v: 7 }); v.health.hp -= 10; setLoose(v, 0.5, 4, 0.8, 4); run(20);
+  near(v.x, 0, 1e-6, "x"); assert(hits(v) === 1 && v.health.hp === v.health.maxHp - 10 && !O.loose.size, `as before the blow: ${hits(v)} ${v.health.hp}`);
+  Object.assign(v.health, { exploded: true, stage: 4, hp: 0 }); S.py = 12; run(1); assert(O.loose.has(v), "a wreck that stands: time's"); run(12); assert(hits(v) === 1 && !v.health.exploded && v.health.hp === v.health.maxHp - 10, "and again no better than before"); }
+{ // one that drives on with a mark keeps it (it is whole again when it comes by the next time: live.js)
+  const { S, run } = world(), e = { health: createVehicleHealth("sedan") }, v = { kind: "sedan", x: 0, y: 0, h: 0 }; S.live.heroes = new Map([[7, e]]); addHit(e.health, v, { px: 0, py: -0.9, nx: 0, ny: 1, v: 4 }); run(R.hero + 6); assert.equal(e.health.dents.hits.length, 1); }
+{ // parked by the player with a dent: it stays there, the dent stays; the mirror lies in the street until nobody looks
   const { S, run, O } = world(), h = createVehicleHealth("sedan"), st = { kind: "sedan", x: 0, y: 0, h: 0, health: h }; S.live.car = { id: "c", st }; run(0.2); addHit(h, st, { px: 0, py: -0.9, nx: 0, ny: 1, v: 6 });
-  const m = S.live.debris.add({ mesh: new Mesh(new BoxGeometry(0.2, 0.1, 0.1)), of: S.live.uidOf(h), mount: [[0.9, 1, 0.5], [0, 0, 0, 1]], kind: "mirror", v: new Vector3(0, 1, 1), w: new Vector3(1, 0, 0) }); run(1.5, () => { st.x += 6 * dt; }); run(10); assert(S.live.debris.list.includes(m), "it waits as long as he rides");
-  const v = { id: "c", kind: "sedan", x: st.x, y: 0, h: 0, asRidden: "s", health: h }; S.live.car = null; S.live.parked.push(v); S.px = 0; S.py = 12; let p = null; run(16, () => { if (S.live.debris.list.includes(m)) p = m.p.clone(); });
-  assert(!v.health && !S.live.debris.list.length && !O.loose.size); near(v.x, st.x, 1e-6, "it stays"); assert(p.distanceTo(new Vector3(v.x + 0.5, 1, 0.9)) < 0.4 || p.distanceTo(new Vector3(v.x + 0.5, 1, -0.9)) < 0.4, `the mirror came to it: ${p.toArray()} ${v.x}`); }
-console.log("others: ok (a pot of 48 shards, dents in turn, the player's bike near and far, a dent in a parked car)");
+  const m = S.live.debris.add({ mesh: new Mesh(new BoxGeometry(0.2, 0.1, 0.1)), of: S.live.uidOf(h), mount: [[0.9, 1, 0.5], [0, 0, 0, 1]], kind: "mirror", v: new Vector3(0, 1, 1), w: new Vector3(1, 0, 0) }); run(1.5, () => { st.x += 6 * dt; }); run(10); assert(S.live.debris.list.includes(m), "it lies there while he rides on");
+  const v = { id: "c", kind: "sedan", x: st.x, y: 0, h: 0, asRidden: "s", health: h }; S.live.car = null; S.live.parked.push(v); S.px = 0; S.py = 12; run(R.kerb + 6); assert(v.health === h && hits(v) === 1 && S.live.debris.list.includes(m), "time never makes it better"); near(v.x, st.x, 1e-6, "it stays");
+  looked = false; run(0.2); looked = true; assert(!S.live.debris.list.includes(m) && !O.loose.size && hits(v) === 1, "the mirror is gone unseen, the dent is not"); }
+console.log("others: ok (a pot of 48 shards, dents in turn, theirs lies and keeps its damage, nobody's comes home as before the blow, a dent that stands stays)");

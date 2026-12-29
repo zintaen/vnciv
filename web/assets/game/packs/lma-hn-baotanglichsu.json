@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-baotanglichsu.glb.gz",
-  "bytes": 182146,
-  "glb_bytes": 1074428,
+  "bytes": 184161,
+  "glb_bytes": 1083740,
   "assets": [
    "lma_baotanglichsu"
   ]
@@ -35,7 +35,11 @@
     ],
     [
      51.1,
-     -54.6
+     -54.3
+    ],
+    [
+     50.6,
+     -49.9
     ],
     [
      30.2,
@@ -62,8 +66,8 @@
      29.5
     ]
    ],
-   "verts": 30564,
-   "tris": 15548,
+   "verts": 30828,
+   "tris": 15692,
    "tint": [],
    "note": "National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets",
    "lod": 0,
@@ -155,33 +159,33 @@
     {
      "level": 0,
      "file": "lma-hn-baotanglichsu.glb.gz",
-     "tris": 15548,
-     "verts": 30564,
-     "bytes": 182146,
+     "tris": 15692,
+     "verts": 30828,
+     "bytes": 184161,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-baotanglichsu-l1.glb.gz",
-     "tris": 7174,
-     "verts": 13883,
-     "bytes": 89607,
+     "tris": 7280,
+     "verts": 14075,
+     "bytes": 91410,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-baotanglichsu-l2.glb.gz",
-     "tris": 598,
-     "verts": 923,
-     "bytes": 9913,
+     "tris": 656,
+     "verts": 1019,
+     "bytes": 10875,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-baotanglichsu-l3.glb.gz",
-     "tris": 474,
-     "verts": 671,
-     "bytes": 7715,
+     "tris": 508,
+     "verts": 731,
+     "bytes": 8244,
      "screen": 0
     }
    ]

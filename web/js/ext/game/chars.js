@@ -17,6 +17,7 @@
 // (character.move sets timeScale = speed / (clip speed × scale), the gait's stride then matches the ground).
 // Seated clips put the root on a seat anchor: vehicles' `seat` / `seat2` nodes, or the top centre of the kit's
 // stool_plastic (clip "sit", 0.30 m) on the ground.
+import "./people/afar.js";
 import { refetch } from "../../app/refetch.js";
 import { newFlow, restJoints, stepFlow, strapAttr, swayAttr, swayPatch, writeFlow } from "./world/cloth.js";
 import { byLevel, figureLevels } from "./world/levels.js";
@@ -36,7 +37,7 @@ import { gunzip } from "../../app/worldbin.js";
 import { reducedMotion } from "../../app/motion.js";
 import { preserveGm } from "./detail/mask.js";
 import { angDiff, free, reflectance, turnTo } from "../../core/util.js";
-import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange, uploadSlowly } from "./world/ktx2.js";
+import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange, uploadSlowly, twinned } from "./world/ktx2.js";
 import { NIGHT } from "./world/materials.js";
 import { byMember } from "./world/cascades.js";
 import { track, wear } from "./look/shade.js";
@@ -45,8 +46,9 @@ import { nearest, paint as paintBody } from "./veh_paint.js";
 import { createVehicleDamage } from "./world/veh_damage.js";
 import { vehicleWhole } from "./world/veh_whole.js";
 import { npcLayer } from "./pose.js";
+import { loadRise } from "./rise.js";
 import { attachVehLights } from "./world/veh_lights.js";
-import { attachVehiclePlates } from "./world/plates.js";
+import { attachVehiclePlates, dropVehiclePlates } from "./world/plates.js";
 import { attachVehicleBadges, fitBoard, frontAt, getLiveryDecalMaterial, probeVehicleBodyLayout, roofAt } from "./world/veh_badges.js";
 import {
   acquireCatalogVehicle,
@@ -89,6 +91,7 @@ export function prunePaintedCache() {
   const used = new Set();
   for (const c of live) {
     for (const m of c.meshes) if (m?.geometry) used.add(m.geometry);
+    if (c.far?.whole) used.add(c.far.whole); // (what lies pressed under a hat comes back when the hat goes: people/hat.js)
     if (c.cards?.geometry) used.add(c.cards.geometry);
     if (c.faceMesh?.geometry) used.add(c.faceMesh.geometry);
     for (const o of c.propObjs.values()) if (o?.geometry) used.add(o.geometry);
@@ -750,7 +753,7 @@ function ingest(lb, p) {
   const kids = [...p.scene.children];
   for (const o of kids) {
     const u = o.userData;
-    if (u.kind === "prop") { prep(o.geometry); o.material = lb.plain; o.castShadow = true; lb.props.set(u.id, o); }
+    if (u.kind === "prop") { prep(o.geometry); o.material = /^hat_helmet/.test(u.id) ? lb.matt : lb.plain; o.castShadow = true; lb.props.set(u.id, o); }
     if (u.kind === "hair") { prep(o.geometry, true); lb.hair.set(u.id, o.geometry); }
     if (u.kind === "cards") { prep(o.geometry, true); lb.cards.set(u.id, o.geometry); }
   }
@@ -791,9 +794,10 @@ export function loadChars() {
     const mat = charMat(quality), plain = quality === "real"
       ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.08 })
       : new MeshLambertMaterial({ vertexColors: true });
-    plain.onBeforeCompile = (s) => { swayPatch(s); veiled(s); }; plain.customProgramCacheKey = () => "props-sway";
+    const matt = plain.clone(); if (quality === "real") matt.roughness = 0.95; // (a helmet's flat visor: at 0.48 all of it is the sun's glare at once, a white bar over the eyes)
+    for (const k of [plain, matt]) { k.onBeforeCompile = (s) => { swayPatch(s); veiled(s); }; k.customProgramCacheKey = () => "props-sway"; }
     const vm = vehMaterials(quality);
-    const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map(), partQuality: new Map(), charPbrMats: new Map() };
+    const lb = { m, mat, plain, matt, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map(), partQuality: new Map(), charPbrMats: new Map() };
     const loadOne = (k) => glb(m.files[k].file).then((g) => ({ ok: true, k, g }), (e) => ({ ok: false, k, e }));
     const CHUNK = 5;
     for (let i = 0; i < keys.length; i += CHUNK) {
@@ -825,6 +829,7 @@ export function loadChars() {
       }
     }
     lb.props.set("prop_baton", batonMesh(plain)); m.props.prop_baton = { bone: "hand_R" };
+    peopleFile("rise.bin.gz").then((r) => (r.ok ? loadRise(r) : null)).catch(() => {}); // (getting up; without it the plain way of pose.js)
     if (newPeople() && lb.quality !== "clean") await import("./people/street.js").then(async (s) => { await s.farFigures(lb, peopleFile); lb.Street = s.Street; }).catch((e) => { console.warn("game people:", e.message); lb.fits = null; });
     L = lb;
     if (wantQ && wantQ !== lb.quality) setCharQuality(wantQ);
@@ -862,7 +867,7 @@ export function loadPart(k) {
   if (!lb?.m.files[k]) return Promise.resolve(false);
   if (!lb.parts.has(k)) {
     const parseQ = isCleanQ() ? "clean" : "real";
-    lb.parts.set(k, glb(lb.m.files[k].file, parseQ === "clean").then(async (g) => {
+    lb.parts.set(k, twinned(lb.m.files[k].ktx, parseQ === "clean", (light) => glb(light ? `tex/${k}.glb.gz` : lb.m.files[k].file, parseQ === "clean"), (n) => url(`tex/${k}_${n}.ktx2`)).then(async (g) => {
       if (parseQ === "real") await uploadSlowly(g.scene);
       ingest(lb, g);
       lb.partQuality?.set(k, parseQ);
@@ -1127,7 +1132,7 @@ class Character {
   /** Repaint (paint A, paint B as #rrggbb; the skin tone stays unless given). */
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
-    const tplGeo = this.loose(this.tpl().get(this.id).mesh.geometry);
+    const tplGeo = this.loose((this.lod === 1 && this.astride && L.ride?.(this.id, this.astride)) || this.tpl().get(this.id).mesh.geometry);
     this.mesh.geometry = !(this.mesh.userData?._embeddedPbr && L.quality !== "clean") ? painted(tplGeo, a, b, skin)
       : this._crowd ? tplGeo : repainted(tplGeo, [...this.spec.paints, this.spec.skin], [a, b, skin]); // (the locals wear their baked clothes)
     if (this.propObjs) for (const [p, o] of this.propObjs) {
@@ -1344,10 +1349,13 @@ class Character {
    * pooled figure picks up its stride where its far stand-in was). */
   setPhase(p) { this.phase0 = p; if (this.mix) for (const a of this.mix) { const c = a.getClip(); if (L.m.clips[c.name].speed) a.time = p * c.duration; } }
 
+  /** Without the thing of this id: it lies in the street (social/load.js). */
+  without(id) { if ((this.lacks || null) !== id) { this.lacks = id; this.showProps(this.name); } }
+
   showProps(name) {
     const c = name ? L.m.clips[name] : {};
     const specProps = (this.spec.props || []).filter((p) => !isGlassesProp(p));
-    const want = new Set([...(c.props || []), ...(c.keepProps ? specProps : []), ...(this.forcedProps || [])]);
+    const want = new Set([...(c.props || []), ...specProps.filter((p) => c.keepProps || c.ground === "feet" && !c.seat && L.m.props[p]?.bone === "spine"), ...(this.forcedProps || [])]); want.delete(this.lacks); // (what hangs on the shoulder does not vanish when they stop to talk)
     if (this.hat) want.add(this.hat);
     if (this.glasses) want.add(this.glasses);
     const isHatProp = (id) => !!id && !isGlassesProp(id) && (id === this.hat || /^hat_|helmet/i.test(id));
@@ -1359,7 +1367,7 @@ class Character {
       if (!bone) continue;
       const strap = !this.lod && STRAP_Y[p] && this.mesh.skeleton, bi = strap ? strap.bones.indexOf(bone) : -1; // (a strap or ribbon that hangs moves in the wind: the hat skinned to the head bone)
       if (bi >= 0) strapAttr(t.geometry, bi, STRAP_Y[p] / t.scale.y, 0.035 / t.scale.y);
-      const o = bi >= 0 ? new SkinnedMesh(t.geometry, L.plain) : t.clone();
+      const o = bi >= 0 ? new SkinnedMesh(t.geometry, t.material) : t.clone();
       if (bi >= 0) { o.name = t.name; o.userData = { ...t.userData }; o.castShadow = true; bounded(o, this.object); o.position.copy(t.position); o.quaternion.copy(t.quaternion); o.scale.copy(t.scale); }
       o.geometry = this._propGeo(p, t.geometry, this.pa?.[0], this.pa?.[1], this.skin);
       if (L.m.props[p].bone === "head") { // hats and eyewear are made for the reference head: fit this body's height, width/depth & skull Z center
@@ -1394,7 +1402,9 @@ class Character {
     if (this.mix) this.gait(dt);
     if (this.dollUndo) { for (const [o, q, P] of this.dollUndo) { o.quaternion.copy(q); o.position.copy(P); } this.dollUndo = null; }
     if (this.panelUndo) { for (const [o, q] of this.panelUndo) o.quaternion.copy(q); this.panelUndo = null; }
-    if (this.undo) { for (const [o, q, y] of this.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } this.undo = null; }
+    if (this.undo) { for (const [o, q, y, p] of this.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; if (p) o.position.copy(p); } this.undo = null; }
+    { const on = L.m.clips[this.name]?.seat === "motorbike" ? (this.ahead ? 2 : 1) : 0; if (on !== (this.astride || 0)) { this.astride = on; if (this.lod === 1 && L.ride?.(this.id, on || 1)) this.paints(...(this.pa || [])); } } // (long clothes gathered round each leg, people/ride.js; 2: behind somebody)
+    if (this.lod === 1 && !this.follow) L.farHats?.(this); // (the far figure of a new person: its hats sit on that head, not on the older one)
     this.mixer.update(dt);
     if (this.flow && dt > 0) this.air(dt);
     this.layer?.(this, dt); // (a runtime layer over the clips: the player's figure, live.js; it lists what it changed in this.undo)
@@ -1443,7 +1453,7 @@ class Character {
       const seatKind = this.name ? L?.m?.clips?.[this.name]?.seat : null;
       const isAodai = this._panelIsAodai;
       const inCabin = !isAodai || seatKind === "car" || seatKind === "stool_plastic";
-      const onCycle = seatKind === "motorbike";
+      const onSeat = /motorbike|car|stool/.test(seatKind); // (she sits on the back panel)
       const sp = inCabin ? 0 : Math.min(spRaw, 12.0), fl = this.flow?.f || [0, 0, 0], fs = Math.hypot(...fl), push = inCabin ? 0 : fs / (fs * fs + 30); // (the air past it: world/cloth.js; back > 0 blows the panels back)
       const back = -fl[2] * push, across = fl[0] * push, gust = Math.min(1, fs * push);
       const tNow = this.mixer.time + (pos.x + pos.z) * 0.25;
@@ -1457,6 +1467,8 @@ class Character {
         _v.set(0, -1, 0).applyQuaternion(q.quaternion).applyQuaternion(t.quaternion); sh[k] = Math.atan2(_v.z, -_v.y);
       }
       const lt = Math.max(0, Math.min(1, (Math.min(th[0], th[1]) - 0.5) / 0.6)), lap = this.lap = lt * lt * (3 - 2 * lt); // (1: both thighs raised, she sits or squats)
+      // somebody sits before her: the front panel is gathered in her lap, short of his back (m ahead of her hips)
+      const o = isAodai && lap > 0.5 && this.ahead?.object?.getObjectByName("hips"); this.room = o ? Math.max(0.1, o.getWorldPosition(_v).distanceTo(this._panelRig.hips.getWorldPosition(new Vector3())) - 0.13) : this.astride ? 0.36 : null; // (alone at the bars it lies to near the knee: longer, it hung into the bike)
       this.panelUndo = [];
       for (let pi = 0; pi < this.panels.length; pi++) {
         const p = this.panels[pi], isFront = p.a.name === "flap_F", s = isFront ? 1 : -1;
@@ -1478,14 +1490,14 @@ class Character {
         const targetZ = inCabin ? 0 : Math.max(-0.10, Math.min(0.10, across * 0.16 + breeze * 0.4)); // (its left: toward +x)
         if (!inCabin) p.rz += (targetZ - p.rz) * Math.min(1, cdt * 8);
         for (const [k, hi, lo] of [[0, p.a, p.b], [1, p.c, p.d]]) { // the half over the other leg comes along half the way: it is one cloth
-          const over = !isFront && onCycle, sat = isAodai || isFront ? 0 : lap; let a = over ? 1.1 : Math.min(most, Math.max(th[k] * s, thigh * PANEL_TIE, plumb * s, 0)); // (behind a rider: over the saddle)
-          const leg = over ? 0.8 : Math.max(sh[k] * s, plumb * s, shin > 0 ? shin * PANEL_TIE : -9) - (isAodai ? 0 : 0.06 * (1 - lap));
+          const over = isAodai && !isFront && onSeat, sat = isAodai || isFront ? 0 : lap; let a = over ? -th[k] : Math.min(most, Math.max(th[k] * s, thigh * PANEL_TIE, plumb * s, 0)); // (she sits on it: forward under the thigh and what is left doubled back, nothing near the wheel)
+          const leg = Math.max(sh[k] * s, plumb * s, shin > 0 ? shin * PANEL_TIE : -9) - (isAodai ? 0 : 0.06 * (1 - lap));
           let low = Math.max(a - 2.1, Math.min(a + (isFront ? 0.2 : isAodai ? 0.65 : 0.7), leg + Math.max(0, p.x)));
-          a += (th[k] * s - a) * sat; low += (sh[k] * s - low) * sat; // (a skirt is sat on: the back of it goes with the thighs)
-          if (isAodai && isFront) { /* (silk lies on the leg, not in it: 1 cm clear at the hem) */ a += 0.018 * Math.min(1, a / 0.4); low += 0.018 * Math.min(1, a / 0.4); } fold(hi, p.a0, 0, 0, a * s);
+          if (over) low = a - 3.05; a += (th[k] * s - a) * sat; low += (sh[k] * s - low) * sat; // (a skirt is sat on: the back of it goes with the thighs)
+          if (isAodai && isFront) { /* (silk lies on the leg, not in it: 1 cm clear at the hem) */ a += 0.018 * Math.min(1, a / 0.4); low += 0.018 * Math.min(1, a / 0.4); } fold(hi, p.a0, 0, 0, a * s); if (!isFront) hi.scale.x = over ? 0.55 : 1; if (over) hi.position.y += 0.015; // (what is under her lies between the thighs)
           fold(lo, p.b0, KNEE_Y - p.a0.y, (isFront ? 0 : -PANEL_R * (1 - sat)) - p.a0.z, (low - a) * s);
           if (!isAodai && isFront) lo.position.z -= SKIRT_LIE * Math.min(1, a / 0.4) * (1 - lap); // (heavy cloth lies on the raised knee and falls straight from it; standing it hangs plumb from the belly)
-          lo.rotation.z = p.rz;
+          lo.rotation.z = over ? 0 : p.rz; this.onPanel = isAodai && onSeat;
         }
       }
     }
@@ -1557,6 +1569,8 @@ export const vehicleIds = () => (L ? [...L.vehicles.keys()] : []);
 export const clipNames = () => (L ? [...L.clips.keys()] : []);
 /** The rig's numbers (chars.json rig: leg and arm lengths, ankle and hip heights, reference size). */
 export const rig = () => L?.m.rig;
+/** How large a figure is beside the reference one (a child 0.81). */
+export const charScale = (id) => L?.m.characters[id]?.scale || 1;
 
 /**
  * A drivable vehicle: {object, spec, wheels: [{node, r, steer}], steer (bikes: raked fork pivot), steering (cars: the
@@ -1831,6 +1845,15 @@ export function attachVehicleVariant(object, id, variant, o = {}) {
   }
 }
 
+const PLAIN = new Set(["scooter", "escooter", "underbone", "sport", "cargo", "bicycle", "xichlo", "sedan", "hatch", "suv", "mpv", "pickup"]); // (the traffic's own names of what wears no livery)
+/** Whether a catalogue model is painted for o {variant, livery, paint}: a taxi, a bus or a police car keeps its own livery. */
+const repaints = (o) => !!SERVICES[o.variant]?.paint || ((!o.variant || PLAIN.has(o.variant)) && !o.livery && !!o.paint);
+const inPaint = (p, o) => SERVICES[o.variant]?.paint || (o.exactPaint ? o.paint : nearest(p.row.colours, o.paint));
+/** The colour the vehicle `id` shows when it is made with o (vehicle()): for what stands for it from afar. */
+export function bodyHex(id, o = {}) {
+  const h = L?.m.vehicles[id] ? null : acquireCatalogVehicle(id); if (!h) return o.paint || L?.m.vehicles[id]?.paint || null;
+  const hex = h.paint ? (repaints(o) ? inPaint(h.paint, o) : h.paint.row.colours[0]) : h.spec.paint; h.release(); return hex;
+}
 export function vehicle(id, o = {}) {
   if (!L) return null;
   let resolvedId = id;
@@ -1866,11 +1889,8 @@ export function vehicle(id, o = {}) {
     }
     n.material = isGlass ? gw : L.veh;
   });
-  const own1 = SERVICES[o.variant]?.paint, bodyPaint = (own1 || !o.variant && !o.livery) && catalogHandle?.paint; // (a taxi, a bus or a police car keeps its own livery)
-  if (bodyPaint && (own1 || o.paint)) {
-    const own = bodyPaint.row.colours[0], hex = own1 || (o.exactPaint ? o.paint : nearest(bodyPaint.row.colours, o.paint));
-    if (hex !== own) paintBody(object, bodyPaint, own, hex);
-  }
+  const bodyPaint = catalogHandle && repaints(o) && catalogHandle.paint;
+  if (bodyPaint) { const own = bodyPaint.row.colours[0], hex = inPaint(bodyPaint, o); if (hex !== own) paintBody(object, bodyPaint, own, hex); }
   attachVehicleVariant(object, resolvedId, o.variant, { ...o, baseClass, catalog: !!spec.isCatalog, extras: spec });
   const isPolice = !!SERVICES[o.variant]?.lamps;
   if (o.variant === "funeral") { // (its bright paint dulled: a sober vehicle)
@@ -2045,7 +2065,7 @@ export function vehicle(id, o = {}) {
     /** Draw what its crashes left (health: drive/damage.js, dents: drive/dents.js); null: whole. → the pieces that came off now. */
     setDamage(health) { if (health?.dents || health?.exploded) whole?.(false); return damage || health?.dents || health?.exploded ? (damage ||= createVehicleDamage(v, baseClass)).set(health, applyDoorProgress) : NO_PIECES; },
     get damaged() { return !!damage?.drawn; },
-    dispose() { damage?.dispose(); liveVehicles.delete(v); catalogHandle?.release?.(); for (const l of lamps) l?.mat.dispose(); object.removeFromParent(); },
+    dispose() { damage?.dispose(); if (plateInfo) dropVehiclePlates(plateInfo.group); plateInfo = null; liveVehicles.delete(v); catalogHandle?.release?.(); for (const l of lamps) l?.mat.dispose(); object.removeFromParent(); },
   };
   whole?.(true);
   liveVehicles.add(v);
@@ -2063,7 +2083,7 @@ export function mount(c, v, seat = "seat", fade = 0.2) {
 
 /** Take a character off (it keeps its world position under `parent`) and stand it up immediately on ground. */
 export function dismount(c, parent) {
-  if (c.undo) { for (const [o, q, y] of c.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } c.undo = null; }
+  if (c.undo) { for (const [o, q, y, p] of c.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; if (p) o.position.copy(p); } c.undo = null; }
   if (c.layer?.s) { c.layer.s.footDownW = 0; c.layer.s.pedalW = 0; c.layer.s.standW = 0; c.layer.s.steerA = 0; }
   parent.attach(c.object);
   _eTmp.setFromQuaternion(c.object.quaternion, "YXZ");
@@ -2204,7 +2224,7 @@ function poseOf(id, name, t = 0) {
   }
   const cSpec = name ? L.m.clips[name] : {};
   const specProps = (s.props || []).filter((p) => !isGlassesProp(p));
-  const want = new Set([...(cSpec?.props || []), ...(cSpec?.keepProps ? specProps : [])]);
+  const want = new Set([...(cSpec?.props || []), ...specProps.filter((p) => cSpec?.keepProps || cSpec?.ground === "feet" && !cSpec.seat && L.m.props[p]?.bone === "spine")]);
   if (s.hat) want.add(s.hat);
   const specGlasses = specGlassesOf(s);
   if (specGlasses) want.add(specGlasses);
@@ -2563,7 +2583,7 @@ export class Crowd {
     if (h.c.panels?.length) for (const p of h.c.panels) { p.x = p.v = p.rz = 0; p.prev = null; }
     h.c.lastPos = null;
     h.c.flow = h.c.flow && newFlow();
-    if (h.c.undo) { for (const [o, q, y] of h.c.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } h.c.undo = null; }
+    if (h.c.undo) { for (const [o, q, y, p] of h.c.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; if (p) o.position.copy(p); } h.c.undo = null; }
     h.c.layer = null;
     h.c.setForcedProp("prop_baton", false);
     h.c.object.rotation.set(0, 0, 0);
@@ -2616,7 +2636,7 @@ export class Crowd {
     }
     if (batch.n >= batch.cap) {
       const cap = Math.max(16, batch.cap * 2), old = batch.mesh;
-      const mesh = new InstancedMesh(batch.geo, L.plain, cap);
+      const mesh = new InstancedMesh(batch.geo, L.props.get(pid).material, cap);
       mesh.castShadow = this.o.shadows; byMember(mesh);
       if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); free(old.instanceMatrix?.array); old.removeFromParent(); old.dispose(); }
       this.parent.add(mesh);
@@ -2762,7 +2782,7 @@ export class Crowd {
         c.layer = h.living ? (c._npcLay ??= npcLayer(c, rig())) : null;
         if (c.layer) Object.assign(c.layer.st, { living: h.living, pose: h.pose || null, dt });
         c.setHatVisible(!h.living?.hatOff);
-        c.setForcedProp("prop_baton", !!h.baton);
+        c.setForcedProp("prop_baton", !!h.baton); c.without(h.living?.loadOff || null);
         if (h.clip) {
           const a = c.play(h.name, fresh ? 0 : 0.25);
           a.timeScale = h.ts;
@@ -2793,7 +2813,7 @@ export class Crowd {
           b.n++; if (h.mask && lod < 2 && pose.head) this.masks?.far(_m, pose.head, h.char, h.mask, L.m.characters[h.char].scale);
           for (let pi = 0; pi < pose.props.length; pi++) {
             const [pid, pm, skipLod2] = pose.props[pi];
-            if (lod > 1 && skipLod2) continue;
+            if (lod > 1 && skipLod2 || pid === h.living?.loadOff) continue;
             const isHat = !isGlassesProp(pid) && /^hat_|helmet/i.test(pid);
             const ha = (isHat && (h.hatCol || L.m.characters[h.char]?.hat_col)) || h.paints[0];
             const pbBatch = this.propBatch(pid, ha, h.paints[1], h.skin);

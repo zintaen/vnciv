@@ -68,7 +68,7 @@ export function react(o, slot, base, T, dt, free, wet = () => false, wall = () =
   q.v += Math.max(-S.a * dt, Math.min(S.a * dt, v - q.v));
   const step = q.v * dt, dir = S.fly ? q.h : want; // (on the ground it goes the way it means to, its body turning after)
   if (q.mode === "home" && home <= step + (S.fly ? 0.35 : 0.12) && q.z < 0.1) { o.st = null; o.hs = q.h; return base; }
-  if (S.fly || v || q.v > 0.05) { const nx = q.x + Math.cos(dir) * step, ny = q.y + Math.sin(dir) * step; if (S.fly ? !wall(base[0] + nx + Math.cos(dir) * 1.5, base[1] + ny + Math.sin(dir) * 1.5, q.z) || !(up = 2.8) : q.mode === "home" || (!S.swim && !free(base[0] + nx, base[1] + ny) && free(x, y)) ? q.mode === "home" : S.swim === wet(base[0] + nx, base[1] + ny) || (!S.swim && !wet(base[0] + nx, base[1] + ny))) { q.x = nx; q.y = ny; } }
+  if (S.fly || v || q.v > 0.05) { /* (home it looks no farther than its place: a tree or post behind that kept it up for good) */ const nx = q.x + Math.cos(dir) * step, ny = q.y + Math.sin(dir) * step; const see = q.mode === "home" ? Math.min(1.5, home) : 1.5; if (S.fly ? !wall(base[0] + nx + Math.cos(dir) * see, base[1] + ny + Math.sin(dir) * see, q.z) || !(up = 2.8) : q.mode === "home" || (!S.swim && !free(base[0] + nx, base[1] + ny) && free(x, y)) ? q.mode === "home" : S.swim === wet(base[0] + nx, base[1] + ny) || (!S.swim && !wet(base[0] + nx, base[1] + ny))) { q.x = nx; q.y = ny; } }
   q.z = Math.max(0, q.z + up * dt);
   const run = q.mode === "go", hop = S.fly ? q.z : run ? Math.abs(Math.sin(q.t * 13)) * (S.flap ? 0.16 : S.swim ? 0 : 0.07) : 0;
   return [base[0] + q.x, base[1] + q.y, q.h, q.v, hop, S.fly ? (q.z > 0.02 || run ? (up < -0.5 ? 0.45 : 1) : 0) : S.flap && run ? 1 : 0];

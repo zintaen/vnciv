@@ -1,11 +1,11 @@
 """Real sites of the places a player goes back to (web/data/game/services.json): per role-play scene the nearest mapped
-health stations / hospitals, ward police posts and phở shops, in the scene's metres (x east, y north of its origin).
+health stations / hospitals, ward police posts, phở shops, motorbike repairers and tailors, in the scene's metres (x east, y north of its origin).
 
     uv run python -m pipeline.build.game_services
 
 Read from the OpenStreetMap feature table (data/interim/osmfull/osm.sqlite, pipeline/build/osm_full.py). The game stands its
-clinic, police post and phở shop on the nearest free roadside plot to these points (web/js/ext/game/social/hubs3d.js);
-a scene with none mapped has no entry of that kind and the game picks a plot near the start.
+places in the rows of houses nearest these points (web/js/ext/game/social/hub_sites.js); a scene with none mapped has no
+entry of that kind and the game picks a row near the square's middle.
 """
 from __future__ import annotations
 
@@ -22,11 +22,13 @@ DB = ROOT / "data" / "interim" / "osmfull" / "osm.sqlite"
 MANIFEST = ROOT / "web" / "data" / "game" / "manifest.json"
 OUT = ROOT / "web" / "data" / "game" / "services.json"
 KEEP = 6  # sites kept per scene and kind
-# kind → [(amenity values, name pattern)…], the best match first: a commune health station before a hospital before a private clinic
+# kind → [(amenity or shop values, name pattern)…], the best match first: a commune health station before a hospital before a private clinic
 KINDS = {
     "clinic": [(("clinic", "hospital", "doctors"), r"trạm y tế|trung tâm y tế"), (("hospital",), r"."), (("clinic",), r"phòng khám đa khoa")],
     "police": [(("police",), r"công an (phường|xã|thị trấn|p\.)"), (("police",), r"công an|đồn")],
     "pho": [(("restaurant", "fast_food", "food_court"), r"^(quán |tiệm )?phở\b")],
+    "repair": [(("motorcycle_repair",), r"."), (("car_repair",), r"xe máy|honda|sửa xe")],
+    "tailor": [(("tailor",), r".")],
 }
 
 
@@ -34,7 +36,7 @@ def rank(kind: str, tags: dict) -> int | None:
     """How well an OSM feature stands for `kind` (0 = best), None when it does not."""
     name = unicodedata.normalize("NFC", tags.get("name") or "").strip().lower()
     for i, (amenities, rx) in enumerate(KINDS[kind]):
-        if name and tags.get("amenity") in amenities and re.search(rx, name):
+        if name and (tags.get("amenity") in amenities or tags.get("shop") in amenities) and re.search(rx, name):
             return i
     return None
 
@@ -42,7 +44,7 @@ def rank(kind: str, tags: dict) -> int | None:
 def build() -> dict:
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     want = sorted({a for rows in KINDS.values() for am, _ in rows for a in am})
-    rows = con.execute(f"select lon, lat, tags from feat where json_extract(tags, '$.amenity') in ({','.join('?' * len(want))})", want).fetchall()
+    rows = con.execute(f"select lon, lat, tags from feat where json_extract(tags, '$.amenity') in ({(q := ','.join('?' * len(want)))}) or json_extract(tags, '$.shop') in ({q})", want * 2).fetchall()
     scenes = {}
     for c in json.loads(MANIFEST.read_text())["cities"]:
         (kx, ky), lim, found = scene_scale(c["id"], c["lat"]), c["half_m"] - 60, {}

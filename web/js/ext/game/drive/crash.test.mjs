@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BODY, RIDER_KG, boxContact, boxDist, collide, flightFacing, pedThrow, riderThrow, setLoose, stepLoose, DOWN_MU } from "./crash.js";
+import { apart, groundOf, liftersOf, pull, stuckFor, BODY, RIDER_KG, boxContact, boxDist, collide, flightFacing, pedThrow, riderThrow, setLoose, stepLoose, DOWN_MU } from "./crash.js";
 import { boardPath, createVehicle, modelSteer, stepLivingVehicle, stepVehicle } from "./vehicle.js";
 import { VEHICLE_SPECS, createDriveState, stepDriveDynamics } from "./specs.js";
 import { throwBody, stepRagdollSlide } from "../social/combat.js";
@@ -155,4 +155,25 @@ test("the way to a vehicle's saddle goes round it, never through, at no more tha
     for (let u = 0; u <= 1; u += 0.02) { const [x, y] = p.at(u); assert.ok(boxDist(v, x, y) > 0, `${kind} from ${a.toFixed(1)}: ${u.toFixed(2)}`); }
     const [ex, ey] = p.at(1); near(Math.hypot(ex - sx, ey - sy), 0, 1e-6, "there");
   }
+});
+test("bikes that go down together: neither lies in another, and whoever lifts one has room", () => { // 200 double falls beside a third that stands, and a post
+  const run = (on) => { let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, r = (a, b) => a + R() * (b - a), out = { deep: 0, bad: 0, legs: 0, post: 0, jump: 0, late: 0 };
+    for (let n = 0; n < 200; n++) {
+      const bike = (x, y) => ({ kind: ["scooter", "underbone", "bicycle"][Math.floor(R() * 3)], x, y, h: Math.PI / 2 + r(-0.3, 0.3) }), a = bike(0, 0), b = bike(r(0.8, 1.6), r(-1, 1)), st = { ...bike(r(-0.4, 0.8), -2.8), h: Math.PI / 2 }, post = [r(-3, 3), r(1.5, 3)], all = [a, b, st];
+      const solid = (x, y, q) => Math.hypot(x - post[0], y - post[1]) < q + 0.06; for (const w of [a, b]) setLoose(w, r(-4, 4), r(-2, 4), r(-2, 2), 3); let t = 0;
+      for (; t < 8 && (a.loose || b.loose); t += 1 / 60) for (const w of [a, b]) if (w.loose) { const x = w.x, y = w.y, v = Math.hypot(w.vx, w.vy); stepLoose(w, 1 / 60, solid); if (on) apart(w, all.filter((q) => q !== w), 1 / 60, solid); out.jump = Math.max(out.jump, Math.hypot(w.x - x, w.y - y) - v / 60); }
+      const D = Math.max(...[[a, b], [a, st], [b, st]].map(([p, q]) => boxContact(groundOf(p), groundOf(q))?.depth || 0)), T = Math.max(boxContact(liftersOf(a), groundOf(b))?.depth || 0, boxContact(liftersOf(b), groundOf(a))?.depth || 0);
+      out.deep = Math.max(out.deep, D); out.bad += D > 0.03; out.legs += T > 0.03; out.post += [a, b].some((w) => solid(liftersOf(w).x, liftersOf(w).y, 0.36)); out.late = Math.max(out.late, t); }
+    return out; };
+  const was = run(false), is = run(true); if (process.env.WHY) console.log("before", was, "after", is);
+  assert.ok(was.bad > 50 && is.deep < 0.03 && is.legs === 0 && is.jump < 0.05 && is.late < 6, JSON.stringify(is));
+});
+test("a post stands where the bike is to be lifted: it is pulled clear, and nobody waits 20 s", () => { // 200 bikes that lie with a post in the lifter's place, the lifter kept 0.36 m from it
+  let seed = 3, worst = 0, far = 0; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 200; n++) {
+    const w = { kind: "scooter", x: 0, y: 0, h: R() * 6.28, fall: R() < 0.5 ? 1.4 : -1.4 }, place = () => { const q = liftersOf(w); return { x: q.x + 0.25 * Math.cos(q.h), y: q.y + 0.25 * Math.sin(q.h) }; }, a0 = place(), g = R() * 6.28, post = [a0.x + 0.2 * Math.cos(g), a0.y + 0.2 * Math.sin(g)], solid = (x, y, r) => Math.hypot(x - post[0], y - post[1]) < r + 0.06;
+    const out = Math.atan2(a0.y - w.y, a0.x - w.x), man = { x: post[0] + 0.6 * Math.cos(out), y: post[1] + 0.6 * Math.sin(out) }; let t = 0, at = a0;
+    for (; t < 20; t += 1 / 30) { at = place(); if (Math.hypot(at.x - man.x, at.y - man.y) < 0.5) break; const s = stuckFor(man, at, t * 1000), d = Math.hypot(man.x - at.x, man.y - at.y); if (s > 3) pull(w, ((man.x - at.x) / d) * 0.017, ((man.y - at.y) / d) * 0.017, [], solid); if (s > 10 && d < 1.3) break; }
+    worst = Math.max(worst, t); far = Math.max(far, Math.hypot(w.x, w.y)); }
+  if (process.env.WHY) console.log("longest wait", worst, "pulled at most", far); assert.ok(worst < 20 && far <= 0.9, `${worst} ${far}`);
 });

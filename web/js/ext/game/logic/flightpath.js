@@ -23,14 +23,16 @@ export function poseAt(a, b, s, way = null) {
 /** The last `from` metres of the way to the pose b so that the camera meets nothing: bad(x, y, z) → 0 in free air, more the
  *  deeper it is in a crown, a wall, a wire or the ground. The cheapest of all ways over a lattice of distance × heading × look
  *  down, near want(d) → [heading off b's, look down off b's] at its beginning → {from, path(d) → the same two, bad: what it
- *  still meets (0: nothing)}. A generator: a slice of a millisecond or two at a time. */
-export function* glide(bad, b, want, from = 64) {
+ *  still meets (0: nothing)}. A generator: a slice of a millisecond or two at a time. straight(d): called first, when asked for: up to d metres the way
+ *  leads straight back behind b, as far as that is free: who leaves can set out on it while the rest is laid. */
+export function* glide(bad, b, want, from = 64, straight = null) {
   const N = 24, Y = 15, L = 15, dy = 0.12, dl = Math.max(0.04, (1.36 - b.pitch) / (L - 1)), mid = Y >> 1, q = from / b.d, D = (i) => b.d * q ** (i / N);
   const seen = new Map(), at = (i, y, l) => { // (half-metre cells: asked once)
     const e = eyeOf({ x: b.x, y: b.y, z: b.z, d: D(i), yaw: b.yaw + y, pitch: b.pitch + l }), u = Math.round((e[0] - b.x) * 2), v = Math.round((e[1] - b.y) * 2), w = Math.round((e[2] - b.z) * 2), k = ((u + 512) * 1024 + v + 512) * 256 + w + 64;
     let r = seen.get(k); if (r === undefined) seen.set(k, (r = bad(b.x + u / 2, b.y + v / 2, b.z + w / 2))); return r;
   };
   const span = (i, y0, l0, y1, l1) => { const n = Math.ceil(D(i + 1) * Math.max(q ** (1 / N) - 1, Math.abs(y1 - y0), Math.abs(l1 - l0)) / 0.6); let c = 0; for (let k = 1; k <= n; k++) c += at(i + k / n, y0 + ((y1 - y0) * k) / n, l0 + ((l1 - l0) * k) / n) / n; return c; };
+  let hold = 0; if (straight) { const free = (i) => [0.25, 0.5, 0.75, 1].every((f) => at(i + f, 0, 0) <= 0.5); while (hold < 9 && free(hold)) hold++; straight(D(Math.max(0, hold - 1))); yield; } // (the curve bends a step before its corner)
   let cost = new Float64Array(Y * L).fill(Infinity); cost[mid * L] = 0;
   const back = []; let asked = 0;
   for (let i = 0; i < N; i++) {
@@ -38,6 +40,7 @@ export function* glide(bad, b, want, from = 64) {
     for (let y = 0; y < Y; y++) { if (y % 3 === 2) yield; for (let l = 0; l < L; l++) { if (seen.size > asked + 40) { asked = seen.size; yield; } // (a slice is so many questions, not so many rows)
       const c0 = cost[y * L + l]; if (c0 === Infinity) continue;
       for (let y1 = Math.max(0, y - 1); y1 <= Math.min(Y - 1, y + 1); y1++) for (let l1 = Math.max(0, l - 2); l1 <= Math.min(L - 1, l + 2); l1++) {
+        if (i < hold && (y1 !== mid || l1)) continue;
         const j = y1 * L + l1, c = c0 + 0.12 * (y1 - y) ** 2 + 0.06 * (l1 - l) ** 2 + 0.004 * ((y1 - mid) ** 2 + l1);
         if (c >= next[j]) continue;
         const k = c + 40 * span(i, (y - mid) * dy, l * dl, (y1 - mid) * dy, l1 * dl);
@@ -52,7 +55,7 @@ export function* glide(bad, b, want, from = 64) {
   const met = (w) => { let c = 0; for (let i = 0; i < N; i++) c += span(i, ...w[i], ...w[i + 1]); return c; };
   yield;
   for (let k = 0, now = met(line); k < 6; k++) { // (its corners rounded, as long as that meets no more)
-    const w = line.map((p, i) => (i && i < N ? [0, 1].map((m) => (line[i - 1][m] + 2 * p[m] + line[i + 1][m]) / 4) : p)), c = met(w);
+    const w = line.map((p, i) => (i > hold && i < N ? [0, 1].map((m) => (line[i - 1][m] + 2 * p[m] + line[i + 1][m]) / 4) : p)), c = met(w);
     if (c > now + 1e-9) break; line = w; now = c;
   }
   return { from, end: [b.yaw, b.pitch], bad: met(line), path(d) {
@@ -80,10 +83,11 @@ export function inTheWay({ crowns = [], wires = [], wall = () => -Infinity, floo
     const n = Math.ceil(Math.hypot(w[i + 3] - w[i], w[i + 4] - w[i + 1], w[i + 5] - w[i + 2]) / 0.4);
     for (let k = 0; k <= n; k++) { const f = k / n, x = w[i] + (w[i + 3] - w[i]) * f, z = w[i + 1] + (w[i + 4] - w[i + 1]) * f, y = -(w[i + 2] + (w[i + 5] - w[i + 2]) * f); for (const a of [-0.3, 0.3]) for (const b of [-0.3, 0.3]) for (const c of [-0.3, 0.3]) W.add(cell(x + a, y + b, z + c)); }
   }
+  const column = (f) => { const M = new Map(); return (x, y) => { const k = x * 65536 + y; let h = M.get(k); if (h === undefined) M.set(k, (h = f(x, y))); return h; }; }, ground = column(floor), top = column(wall); // (asked at many heights over one spot: once is enough)
   return (x, y, z) => {
-    let c = Math.max(0, floor(x, y) + 0.7 - z);
+    let c = Math.max(0, ground(x, y) + 0.7 - z);
     for (const [u, h, v, r, tall = r] of crowns) { const g = Math.hypot(x - u, y - v); if (g < r + 0.5) c = Math.max(c, r + 0.5 - Math.hypot(g, ((z - h) * r) / tall), z < h ? 0.8 - g : 0); }
-    if (z < wall(x, y) + 0.6) c = Math.max(c, 2);
+    if (z < top(x, y) + 0.6) c = Math.max(c, 2);
     return Math.max(c, W.has(cell(x, y, z)) ? 0.6 : 0);
   };
 }
@@ -92,6 +96,13 @@ export function inTheWay({ crowns = [], wires = [], wall = () => -Infinity, floo
 export function roofs(list, gap = 5) {
   const up = list.map(([q, h]) => { const r = Math.max(5.5, q); const top = h + gap + 0.1 * Math.max(0, r - 30); return [r, top, Math.atan2(top, r), Math.hypot(r, top)]; });
   return (m) => { let k = 0; for (const [r, h, a, l] of up) if (m > r * 0.4) k = Math.max(k, m > l ? Math.asin(h / m) : a * ease(clamp((m / r - 0.4) / 0.5))); return k; };
+}
+/** What stands behind the place on the ground's own shape: the list for roofs() again, each roof as much higher as the ground under it lies over the place's,
+ *  and the ground itself where it rises. rise(m) → how far the ground m metres back is above the place. (Behind a hill's foot the camera came down inside the hill.) */
+export function onGround(list, rise, far = 900) {
+  const up = (m) => Math.max(0, rise(m) || 0), out = list.map(([q, h]) => [q, h + up(q)]);
+  for (let m = 6; m < far; m += Math.max(6, m * 0.06)) { const h = up(m); if (h > 2) out.push([m, h]); }
+  return out;
 }
 /** What of the building rows [h_dm, src, x0, y0, …] stands in a strip of 2 × half m behind (x, y) facing yaw → roofs()' list. */
 export function behind(rows, x, y, yaw, half = 2, far = 120) {
@@ -156,8 +167,8 @@ const ROUND = 45; // m past the nearest footpath in which a better spot is looke
  *  something stands there (walls, water, things, traffic), cost?(spot) → how hard the camera's way in is}. Rings outward to
  *  R m; of the spots found within ROUND m of the first, the one with the least cost and way to go, with nothing between him
  *  and the camera where there is one. w.on(x, y)?: only there (streetOf). All of this follows from the place alone; what
- *  stands about at this hour, busy?(x, y), only moves it to the nearest free one of the spots, looking the same way. → {x, y, yaw (along the street)} or null. */
-export function footpath(x, y, w, R = 300) {
+ *  stands about at this hour, busy?(x, y), only moves it to the nearest free one of the spots, looking the same way. sure: only where there is room and a view. → {x, y, yaw (along the street)} or null. */
+export function footpath(x, y, w, R = 300, sure = false) {
   let got = [];
   for (let d = 0; d <= R && !(got.length && d > got[0].d + ROUND); d += Math.max(1, d * 0.05)) {
     const n = d ? Math.min(64, Math.max(8, Math.round(d * 4))) : 1;
@@ -169,7 +180,7 @@ export function footpath(x, y, w, R = 300) {
     }
   }
   // (one lands near where one points: a prettier spot counts only up to half as far again as the nearest one with room and a view, or 3 m)
-  const near = got.reduce((m, q) => (q.ok ? Math.min(m, q.d) : m), Infinity), far = Math.max(near * 1.5, near + 3); if (near < Infinity) got = got.filter((q) => q.d <= far);
+  const near = got.reduce((m, q) => (q.ok ? Math.min(m, q.d) : m), Infinity), far = Math.max(near * 1.5, near + 3); if (near < Infinity) got = got.filter((q) => q.d <= far); else if (sure) return null;
   const best = got.reduce((p, q) => (p && p.k <= q.k ? p : q), null);
   if (!best) return null;
   const free = w.busy ? got.filter((q) => Math.cos(q.yaw - best.yaw) > 0.8 && !w.busy(q.x, q.y)) : [], away = (q) => Math.hypot(q.x - best.x, q.y - best.y);
@@ -193,6 +204,12 @@ export function openSpot(x, y, w, R = 5) {
     if (best) return { x: best.x, y: best.y, yaw: best.yaw };
   }
   return null;
+}
+/** Where the one who points at (x, y) on the map comes down: right there on a road's edge, a pavement or a walkers' way (w.path?(x, y) → m off the nearest one);
+ *  from a slope, a meadow or a yard at the street within R m, looking along it; there too where no street is that near. → {x, y, yaw} or null (then: footpath). */
+export function pointedSpot(x, y, w, R = 60) {
+  const paved = w.edge(x, y) <= 4 || w.path?.(x, y) <= 0.5;
+  return (!paved && (footpath(x, y, w, R, true) || footpath(x, y, { ...w, on: null }, R, true))) || openSpot(x, y, w);
 }
 /** Nothing (a pole, a stall, a wall) between a player at (x, y) facing yaw and the camera behind him. */
 export function clearBehind(x, y, yaw, w, r = 0.7) {

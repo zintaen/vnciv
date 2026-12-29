@@ -16,8 +16,8 @@
 # - Crossings: the two primary roads (Trần Nhật Duật / Yên Phụ) cross under the first span at s 19.8 and 61.4.
 # Drawn, not measured: the rail level (8 m above the ground: the station is on the approach viaduct), the trusses'
 # low height mid-span (7 m) and the curve of the top chord between, the first span's flat 7.5 m truss (from photos:
-# the span over Trần Nhật Duật street has a flat top chord), panel length (~7.5 m), member sizes, the piers' plan
-# (5 × 15 m with cutwaters) and the railings. Inside the square only: the steel ends at the square's edge (s 711,
+# the span over Trần Nhật Duật street has a flat top chord), panel length (~7.5 m), member sizes, the piers' thickness
+# (5 m) and the railings. Inside the square only: the steel ends at the square's edge (s 711,
 # mid-span 10); the rest of the 1,682 m runs on outside the scene.
 # Reference (visual only): commons.wikimedia.org/wiki/File:Cầu_Long_Biên.jpg, File:Cầu_Long_Biên_28-2-2016.JPG,
 # File:Hanoi_-_Trần_Nhật_Duật_Street_and_Long_Bien_Bridge_at_dusk_-_1.jpg, Category:Long Bien Bridge.
@@ -140,7 +140,9 @@ def lma_longbien(A, L):
     for p in piers:
         if p > S_MAX:
             break
-        h, w = 2.5, 7.5
+        # OSM's outline: 15.3 m across at the river piers (s > 300), cutwaters and all; at the land piers no wider than
+        # the deck: OSM way/701347287, a service lane, runs beside them, its edge 6 m from the track
+        h, w = 2.5, 5.2 if p > 300 else 3.4
         plan = [(-h, -w), (-h * 0.2, -w - 2.4), (h * 0.2, -w - 2.4), (h, -w), (h, w), (h * 0.2, w + 2.4), (-h * 0.2, w + 2.4), (-h, w)]
         A.add_trim(prism(plan, py + 1.0, -1.0), pier_s, "stone", G @ M(p, 0, 0))
         base = [(x * 1.06, z * 1.02) for x, z in plan]

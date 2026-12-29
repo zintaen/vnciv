@@ -55,7 +55,7 @@ export const DRESS = {
 /** A cloth wound round the head: how thick it is wound (mm), how low it sits in front over the eyes and behind (mm), its colour, its border. */
 export const HEADCLOTH = { tay: [6, 56, -28, "#1a1b22"], cham: [5, 58, -32, "#e9e4da"], hmong: [16, 50, -8, "#a02c56"], dao: [20, 50, -10, "#b01522"], daom: [16, 50, -4, "#1b1c26"], thai: [9, 54, -14, "#1d2340"] };
 /** The same for the small figures of tools/people/far.js: a colour at x, y (metres from the neck, y down), front; null: the garment's own. */
-const ON = (x, y) => y > 0.6 || Math.abs(x) < 0.17, at = (v, rows) => rows.find(([a, b]) => v >= a && v < b)?.[2] || null; // (not on the hanging arms; rows: from, to, the paint's mean colour there)
+const ON = (x, y) => Math.abs(x) < (y > 0.35 ? 0.27 : 0.17), at = (v, rows) => rows.find(([a, b]) => v >= a && v < b)?.[2] || null; // (as the pattern lies: not on the arms held out; rows: from, to, the paint's mean colour there)
 export const FAR = { // (x, y, front, h: up from the hem, w: up from the waist)
   fire: (x, y) => (Math.abs(x) < 0.17 && (Math.abs(y - 0.27) < 0.025 || Math.abs(y - 0.37) < 0.025) ? "#b0b2b0" : null),
   thai: (x, y, f, h, w) => (!ON(x, y) ? null : f && Math.abs(x) < 0.016 && y > 0.03 && y < 0.27 ? "#8f93a0" : at(w, [[-0.026, 0.026, "#308254"], [-9, -0.026, "#1b1b20"]])),

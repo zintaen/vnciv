@@ -23,6 +23,12 @@ test("blasts within 0.8 s give one flare", () => {
   const most = run(3); assert.ok(flares > 2 && most <= 3, `${most} flares in one second`);
 });
 
+test("more smoke and flames than there are sprites for: none stays hanging when they are over", () => {
+  const scene = new Group(), fx = createLivingFx3d(scene);
+  for (let i = 0; i < 180; i++) { for (let v = 0; v < 40; v++) fx.updateVehicleFx(v, v, 0, 0, 3, 1 / 60, 2); fx.update(1 / 60, i * 1000 / 60); }
+  for (let i = 0; i < 180; i++) fx.update(1 / 60, 3000 + i * 1000 / 60); let left = 0; scene.traverse((o) => { if (o.isSprite && o.visible) left++; }); assert.equal(left, 0);
+});
+
 test("the police lamps change there and back less than three times a second", () => {
   const scene = new Group(), fx = createLivingFx3d(scene); fx.setOfficerBeacon("a", 0, 0, 0, true);
   const lamps = []; scene.traverse((o) => { if (o.children.length > 1 && o !== scene.children[0] && o !== scene) lamps.push(o); });

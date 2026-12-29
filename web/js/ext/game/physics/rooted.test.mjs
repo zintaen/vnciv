@@ -8,7 +8,7 @@ globalThis.document = { baseURI: web.href, documentElement: {} }; globalThis.fet
 const { createStreetPhysics } = await import("./street.js"), { occupancy } = await import("../world/place.js");
 const occ = occupancy(), box = (w, h) => new Box3(new Vector3(-w / 2, 0, -w / 2), new Vector3(w / 2, h, w / 2)); let out = 0;
 const F = [["thing", 4, 0, 1.2, 1.4], ["trunk", 0, 8, 5, 9], ["trunk", 9, 8, 6, 16], ["post", -8, 4, 0.4, 7]].map(([cls, x, y, w, h], i) => ({ key: `k${i}`, cls, name: `n${i}`, x, y, r: cls === "trunk" ? 0.35 : cls === "post" ? 0.2 : 0.6,
-  make: (o) => Object.assign(o, { alive: () => true, size: () => box(w, h), stands: () => [new Vector3(x, 0, -y), new Quaternion(), new Vector3(1, 1, 1)], hold() {}, fell() { o.down = true; }, rise() { o.down = false; }, lift: () => (out++, new Mesh()), back: () => out-- }) }));
+  make: (o) => Object.assign(o, { alive: () => true, size: () => box(w, h), stands: () => [new Vector3(x, 0, -y), new Quaternion(), new Vector3(1, 1, 1)], hold() {}, fell() { o.down = true; }, rise() { o.down = false; }, lift: () => (out++, o.own = new Mesh()), back: () => { if (o.own) out--; o.own = null; } }) }));
 const W = { surface: () => 0, water: () => null, block: { built: () => false, hit: () => false }, posts: () => F.filter((f) => f.cls !== "thing").map((f) => [f.x, f.y, f.r]), fixtures: () => F, weather: () => ({ rain: 0 }), solid: () => false, solidStill: () => false, bodyAt: () => false, occupant: () => null, setLoose() {}, scene: new Scene(), camera: new PerspectiveCamera(), space: { occ }, measured: null };
 const S = { world: W, px: 0, py: 0, ph: 0, vel: [0, 0], me: new Object3D(), foot: { v: 0 }, live: { parked: [], car: null, debris: { list: [] }, drawn: () => null, holdParked() {} } };
 const P = await createStreetPhysics(S), run = (s) => { for (let i = 0; i < s * 30; i++) P.step(1 / 30); }, all = () => [...P.bikes.values()], by = (k) => all().find((b) => b.K.kind === k); run(4);
@@ -39,4 +39,6 @@ run(25); assert.equal(all().filter((b) => b.moved).length, 0, "up again"); asser
   run(6); const n = P.stats.relaid, thrown = () => { const b = P.E.make({ shape: P.E.shape("ball", [{ ball: 0.15 }]), kg: 2, p: [-4, 0.8, -12], awake: true, solid: true, friction: 0.8 }); P.E.setVelocity(b, [-5, 0, 0]); run(0.6); P.E.read(b); const x = b.p[0]; P.E.drop(b); return x; };
   assert(thrown() < -5.5, "nothing there yet"); F.push({ ...F[3], key: "late", x: -5.4, y: 12 }); run(6); assert(thrown() > -5.4, "the late post holds"); const m = P.stats.relaid; assert.equal(m, n + 1); run(6); assert.equal(P.stats.relaid, m, "laid once");
 }
+{ // its street tile leaves while it lies about: what was made for it goes too
+  run(30); assert.equal(out, 0); P.struck({ kind: "stall", id: by("stall").id, p: [4, 0, 1], j: [by("stall").h.kg * 2.5, 0, 0], by: "hand" }); run(0.5); assert.equal(out, 1); F[0].alive = () => false; F.shift(); run(0.5); assert.equal(out, 0, "no mesh is left behind"); }
 P.dispose(); console.log(`rooted: ok (the tree keeps ${(keeps * 100).toFixed(0)} % of the car's speed going, leans ${lean.map((c) => Math.round(Math.acos(c) * 57.3)).join("°, ")}°)`);

@@ -61,8 +61,13 @@ def new_sea(T, was):
     return whole_sea(T) and (was is None or wet_share(was) < .5)
 
 
+# New squares wholly on inland water that the 2D map does not draw: no live square says it was water before. Looked up one by one: the outline of
+# OpenStreetMap (natural=water, ODbL) covers at least 99 % of each.
+INLAND = {(1030, 1916): "Sông Hậu", (1158, 1833): "Sông Nhà Bè", (1302, 1739): "Hồ Đa Mi", (1406, 1149): "the lagoon at Núi Thành", (1486, 1374): "Đầm Thị Nại"}
+
+
 def deep_sea(x, y, T, was, land):
-    return new_sea(T, was) and not SH.off_dry_land({(x, y)}, land)
+    return (x, y) not in INLAND and new_sea(T, was) and not SH.off_dry_land({(x, y)}, land)
 
 
 def why(wet, dry_map, ring, deep):

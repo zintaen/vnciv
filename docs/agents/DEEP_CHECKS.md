@@ -1,33 +1,7 @@
-# Role: `FIX`, faults and deep checks in spare time
+# Deep checks still owed
 
-A feature lands after ONE quick check that shows it, plus the unit tests. What that leaves unproven is a debt, and it is
-written here in the same commit. A spare hour or a second machine pays it off. Owner, 2026-12-27.
-
-## Rules for whoever builds
-- Quick check green, unit tests green, no fault a player sees at once: land it.
-- Add a row below for every longer check you skipped. No row, no landing.
-
-`FIX <a fault in words>` mends that fault: reproduce it, mend the cause, sweep for the same class, add a quick check.
-`FIX` alone pays off the list below.
-
-## A round (`FIX` alone, on any machine with a clone)
-1. Merge the newest main. Take the first row by level (R before A before B before C), oldest first. Put your machine and the date
-   in "Taken" and land that line first, so two machines never take the same row; a row taken over 24 h ago is free again.
-2. Run it through `sh tools/heavy.sh`. Frame times and slowed runs only when nothing else runs (`HEAVY_ALONE=1`).
-3. Green: write the commit and date in "Last green". Red: find the cause, mend it, sweep for the same class of fault, add a
-   quick check that would have caught it, land it, run the row again.
-4. Look for what no row covers: walk through the last ten features by hand and compare pictures with the version before.
-5. Stop when the owner needs the machine; a round leaves nothing running and no scratch behind.
-
-A release needs every R row done once on the commit released (owner, 2026-12-27: a playable version first, deep checks queue
-behind it). A red R row holds the release only for a crash, a lost save, a game that does not load, flashes, or a fault most
-players meet in their first minutes; every other red and all open A rows are named in the release report.
-
-## Levels
-- **R** once before the next release.
-- **A** breaks the game or a hard rule (things pass through things, traffic law, crash, memory, lost saves).
-- **B** seen by many now and then (stutter, jams, light).
-- **C** rare or cosmetic.
+A list, open to every role: whoever lands a thing after one quick check adds a row for each longer check skipped, in the same commit.
+`FIX` pays it off. How a round goes, what the levels mean and what a release needs: [FIX.md](FIX.md).
 
 ## Owed
 | Level | Check | How | About | Since | Taken | Last green |
@@ -145,3 +119,4 @@ players meet in their first minutes; every other red and all open A rows are nam
 | A | Every town's junctions (GitHub asks five towns) | `node web/js/ext/game/world/junctions.test.mjs` | 20 min | 2026-12-27 | | |
 | B | A computer without graphics acceleration: pictures of 8 to 25 s on leaving a town's square (shaders are built in the picture) | `perf_heap.py --desktop` in software graphics | 30 min | 2026-12-27 | | |
 | C | Cao Bằng (655, 19): a thin sheet of blue water slants up the river bank; at (256, -428) a boat to borrow lies on the bank's grass, not in the water | look there and along the river's edge in the hill towns, name the class | 1 h | 2026-12-27 | | |
+| B | A blow on a queue of vehicles: one picture of 217 to 380 ms. 305 of 404 ms build the damaged meshes of all struck vehicles in that one frame (live.js drawParked, shed, chars.js setDamage, world/veh_damage.js set, mesh: bend, crack material, web); the physics step is 18 ms | slice it: one vehicle's damage mesh a frame, or built ahead; then the smashed queue alone on a real chip, worst step of the blows | 2 h | 2026-12-28 | | |

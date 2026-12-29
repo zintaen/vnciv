@@ -329,3 +329,18 @@ test("locomotion fluidity adds counter-rotation and turn bank without mutating h
   const w = meleeCurve(0.10), hit = meleeCurve(0.28);
   assert.ok(w.windup > 0.7 && hit.impact > 0.9, `meleeCurve snappy windup (${w.windup.toFixed(2)}) & full impact (${hit.impact.toFixed(2)})`);
 });
+
+test("stooping for the hat: both feet stay where they stand, the hand reaches the ground before them and then the hat's rim at the head", () => {
+  const { root, rig, ch, undo } = makeRig(), layer = playerLayer({ object: root }, rig), at = (n, y = 0, z = 0) => { root.updateMatrixWorld(true); return root.getObjectByName(n).localToWorld(new Vector3(0, y, z)); }, f0 = ["foot_L", "foot_R"].map((n) => at(n)); let last = null, high = 0;
+  for (let i = 0; i <= 92; i++) { // (2.8 s: social/hats.js PICK_S)
+    const T = i / 84; layer.st.living = T < 1 ? { npcAction: "pick", pickT: T } : {}; layer(ch, 1 / 30); const h = at("hand_R", -0.09, 0.07);
+    ["foot_L", "foot_R"].forEach((n, k) => assert.ok(at(n).distanceTo(f0[k]) < 0.06, `${n} at ${T.toFixed(2)}: ${at(n).distanceTo(f0[k])}`)); if (last) assert.ok(h.distanceTo(last) < 0.16, `the hand jumps ${h.distanceTo(last)} at ${T.toFixed(2)}`); last = h;
+    if (process.env.SHOW && i % 6 === 0) console.log(T.toFixed(2), h.toArray().map((x) => x.toFixed(2)).join(" "), "hips", at("hips").y.toFixed(2), "head", at("head", 0.14).toArray().map((x) => x.toFixed(2)).join(" "), "elbow", at("forearm_R").toArray().map((x) => x.toFixed(2)).join(" "));
+    if (i === 32) assert.ok(h.y < 0.2 && h.z > 0.3, `down at the hat: ${h.toArray()}`); if (i === 61) high = h.y; if (i === 68) assert.ok(high - h.y > 0.12, `up over the head with it, then down: ${high} ${h.y}`); if (i === 66) { const p = root.getObjectByName("head").worldToLocal(h.clone()); assert.ok(Math.hypot(p.x, p.z) > 0.12 && Math.hypot(p.x, p.z) < 0.3 && p.y > 0 && p.y < 0.24, `at the hat's rim, beside the head and not over it: ${p.toArray()}`); } undo();
+  }
+});
+
+test("stooping for a shoulder pole: the hand goes to the ground by the right foot and straight up from there to the shoulder", () => {
+  const { root, rig, ch, undo } = makeRig(), layer = playerLayer({ object: root }, rig); let last = null;
+  for (let i = 0; i <= 67; i++) { const T = i / 84; layer.st.living = { npcAction: "pick", pickT: T, pickAs: "pole" }; layer(ch, 1 / 30); root.updateMatrixWorld(true); const h = root.getObjectByName("hand_R").localToWorld(new Vector3(0, -0.09, 0.07)); if (last) assert.ok(h.distanceTo(last) < 0.16, `the hand jumps at ${T}`); last = h; if (i === 35) assert.ok(h.y < 0.15 && h.x < -0.22 && h.x > -0.36, `at the pole: ${h.toArray()}`); if (i > 35) assert.ok(h.x < -0.15, `beside the body at ${T}: ${h.toArray()}`); if (i === 60) assert.ok(h.y > 1.35, `at the shoulder: ${h.toArray()}`); undo(); }
+});

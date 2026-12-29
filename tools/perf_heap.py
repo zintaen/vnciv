@@ -293,7 +293,7 @@ def main():
 def atlas(pg, heap):
     """--atlas25d: the map's 2D ↔ 2.5D ↔ A1 switches (?twofive=1: the models and the world even on software GL)."""
     at("atlas: open the 2D map")
-    pg.goto(BASE + "?twofive=1#at=4131.5,1511,1000")
+    pg.goto(BASE + "?twofive=1&seamless=0#at=4131.5,1511,1000")  # (seamless=0: the A1 view below is what the zoom opens without the way down)
     pg.wait_for_function("window.__app && __app.cam && __app.cam.scale >= 39", timeout=180000)
     pg.wait_for_timeout(6000)
     heap("2D at the old max (40)")

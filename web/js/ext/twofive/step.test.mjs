@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
 import { createStep } from "./step.js";
+import { goesDown } from "./hook.js";
+
+{ // who goes down: a computer by default, not with ?seamless=0, an embed or a phone
+  const pc = { navigator: { maxTouchPoints: 0 } }, phone = { navigator: { maxTouchPoints: 5 }, matchMedia: () => ({ matches: false }), screen: { width: 390, height: 844 } };
+  assert.deepEqual([goesDown("", pc), goesDown("?seamless=1", pc), goesDown("?seamless=0", pc), goesDown("?embed=1", pc), goesDown("", phone), goesDown("?seamless=1", phone)], [true, true, false, false, false, false]);
+}
 
 /** Feeds [[t, f, atEnd], …] → the times a step was taken. */
 const run = (o, l) => { const s = createStep(o); return l.filter((e) => s.feed(...e)).map((e) => e[0]); };
@@ -31,5 +37,8 @@ console.log("ok step");
 
 { // the flight's first picture made alike the map's last: mean, spread and saturation meet (seam.js)
   const { alike } = await import("./seam.js"), want = [140, 25, 12], is = [120, 32, 20], [b, c, s] = alike(want, is), f = (y) => b * ((y - 127.5) * c + 127.5);
+  const { tints } = await import("./seam.js"), pic = (sea, wood) => [...Array(20).fill([...sea, 255]), ...Array(20).fill([...wood, 255]), ...Array(20).fill([150, 145, 132, 255])].flat(), [w, g] = tints(pic([60, 120, 180], [95, 116, 72]), pic([60, 130, 160], [136, 145, 99]), [1, 1, 1]);
+  if (Math.abs(w[0] - 1) > 0.01 || w[1] > 0.9 || w[2] < 1.2 || g.some((v) => v > 0.7 || v < 0.4)) throw new Error(`tints ${w} | ${g}`); // (the water bluer, the woods darker; the houses are no part of it)
+  if (tints(pic([150, 145, 132], [150, 145, 132]), pic([60, 130, 160], [136, 145, 99]), [1, 1, 1]).flat().some((v) => v !== 1)) throw new Error("tints: nothing alike to compare");
   if (Math.abs(f(is[0]) - want[0]) > 0.01 || Math.abs(f(is[0] + is[1]) - f(is[0]) - want[1]) > 0.01 || Math.abs(s * is[2] * b * c - want[2]) > 0.01) throw new Error(`alike ${b} ${c} ${s}`);
 }

@@ -12,7 +12,7 @@ import { landmarkStamps, loadJ } from "./journal.js";
 import * as net from "./net.js";
 
 const TICK_MS = 1500;
-const ICON = { market: "🧺", fish: "🎣", harvest: "🌾", festival: "🏮", landmark: "🏛️", trips: "🚆", provinces: "🗺️", home: "🧧" };
+const ICON = { market: "🧺", fish: "🎣", harvest: "🌾", festival: "🏮", landmark: "🏛️", trips: "🚆", provinces: "🗺️", home: "🧧", jobs: "🛵" };
 const EV_ICON = { tet: "🧧", trungthu: "🏮", storm: "🌀" };
 const JMA = { label: "Japan Meteorological Agency (RSMC Tokyo)", url: "https://www.jma.go.jp/bosai/map.html#contents=typhoon" };
 const TZ = "Asia/Ho_Chi_Minh";
@@ -132,7 +132,7 @@ class Play {
     this.here = { city: id, at: now };
     const leg = via && this.Q?.legs.find((l) => l[0] === via);
     if (leg) this.s.gs.dispatch({ t: "trip", mode: leg[1], to: id, state: this.Q.scenes[id]?.state ?? null }, now);
-    if (this.key) this.send("arrive", id, via || "");
+    if (this.key && !this.s.away) this.send("arrive", id, via || "");
   }
 
   events(m) {
@@ -141,7 +141,7 @@ class Play {
 
   currentCtx(now = Date.now()) {
     const s = this.s;
-    const counts = QS.weekCounts(this.play, now);
+    const counts = QS.weekCounts(this.play, now, s.save?.char?.home);
     const nearMarket = !!s.nearCtx?.market || s.near?.kind === "market";
     const nearLandmark = s.nearCtx?.landmark || s.near?.data?.stamp?.stamp || null;
     const near = nearMarket ? "market" : nearLandmark;
@@ -150,6 +150,7 @@ class Play {
       city: s.cityId,
       arrived: this.here.city === s.cityId ? this.here.at : null,
       home: s.save?.char?.home,
+      jobs: s.save?.questProgress,
       near,
       nearMarket,
       nearLandmark,
@@ -158,7 +159,7 @@ class Play {
   }
 
   /** What can be done here in this build (quests.js TRAVEL). */
-  sets(now) { return QS.questsFor(this.Q, now, this.s.cityId, this.s.save?.char?.home); }
+  sets(now) { return QS.questsFor(this.Q, now, this.s.cityId); }
   quests(now) { const s = this.sets(now); return [...s.daily, ...s.weekly]; }
   achs() {
     const s = this.s, lm = new Set([...(s.world?.items || []).filter((i) => i?.kind === "landmark").map((i) => i.data), ...(s.C?.landmarks || []), ...(s.C?.lmRows || [])].map((x) => x?.name).filter(Boolean));
@@ -168,12 +169,14 @@ class Play {
   tick() {
     const s = this.s, Q = this.Q;
     if (this.dead || !Q || !s.world) return;
+    if (s.looking) { this.here.at = Date.now(); return; } // (a view of the city so far, or under the map: nobody has arrived, no quest is done)
     if (s.player && s.online && !this.key && !this.syncing) this.sync();
     if (!s.player && this.key) { this.key = null; this.total = null; }
     const now = Date.now();
     const ctx = this.currentCtx(now);
     const before = this.achDone();
-    for (const q of this.quests(now)) {
+    if (s.away) this.here.at = now; // (the scene only lends its world: nobody has arrived in its city: at Côn Đảo two harvests of Cần Thơ were done and paid)
+    else for (const q of this.quests(now)) {
       if (!this.play.done[q.id] && QS.questMet(Q, q, ctx)) this.complete(q);
     }
     for (const k of Object.keys(s.save?.stamps || {})) {
@@ -210,7 +213,7 @@ class Play {
   claim(q) {
     if (!this.Q || !q || this.play.done[q.id]) return false;
     const ctx = this.currentCtx(Date.now());
-    if (!QS.questMet(this.Q, q, ctx)) {
+    if (this.s.away || this.s.looking || !QS.questMet(this.Q, q, ctx)) {
       this.s.toast?.(t("Quest requirements are not met yet."));
       return false;
     }
@@ -228,7 +231,7 @@ class Play {
     this.skew = (r.body.now || Date.now()) - Date.now();
     if (this.s.cityId) {
       this.here = { city: this.s.cityId, at: Date.now() };
-      this.send("arrive", this.s.cityId, "");
+      if (!this.s.away) this.send("arrive", this.s.cityId, "");
     }
     for (const q of this.quests(Date.now())) if (this.play.done[q.id]) this.send("quest", q.id);
   }
@@ -308,6 +311,10 @@ class Play {
       title = t("Home for Tết");
       task = t("Visit your home province, {province}, before Tết.", { province: home ? s.provinceName(home) : "…" });
       facts.push({ text: t("Mùng 1 Tết {year} falls on {date}.", { year: q.year, date: dmy(q.tet) }), src: this.src("hnd_amlich") });
+    } else if (q.kind === "jobs") {
+      title = t("Busy in the street");
+      const o = { n: q.n, k: Math.min(this.s.save?.questProgress?.[q.id] | 0, q.n), key: keyName(keyOf("minijob")) };
+      task = q.set === "weekly" ? t("Finish {n} street jobs this week ({k} of {n}). Press {key} to take one.", o) : t("Finish {n} street job today ({k} of {n}). Press {key} to take one.", o);
     } else title = q.kind;
     return { title, task, facts };
   }

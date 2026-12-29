@@ -2,12 +2,14 @@
 
 Every street tile gets one key, written after everything that adds, drops or sorts its rows:
     "kept": {"b": [...], "ms": [...], "ground": [[x0, y0, …]]}
+(On the plateau of Đà Lạt also "glass_ms", greenhouses.py: which machine outlines are greenhouses.)
 b and ms are row numbers of the tile's own buildings and buildings_ms (plain, as posts and posts_ms); ground the outlines of kept
 sites (whole metres, the tile's frame), inside which everything is kept. All three are there where nothing is kept: a tile with no
 such key is one nobody looked at, and no house breaks there. Run it after any build of the archive: it writes a new one beside
 it and names it in web/data/game/streets.json. The names and sources stay in data/interim/game/kept-places.json.gz.
 
-    uv run --group h3 python -m pipeline.build.game_kept_country [--write]   # without --write: counts and sizes only
+    uv run --group h3 python -m pipeline.build.game_kept_country [FILE.pmtiles] [--write]   # without --write: counts and sizes only
+FILE: an archive in web/dev/streets that streets.json does not name yet (game_streets.join()'s); --write names the finished one.
 """
 from __future__ import annotations
 
@@ -25,11 +27,12 @@ from ..fetch import RAW, ROOT
 from . import game_city as G
 from . import game_kept as K
 from . import game_streets as S
+from . import greenhouses
 from .game_streets import H, M, SIDE
 from .h3grid import to_map
 
 PLACES = ROOT / "data" / "interim" / "game" / "kept-places.json.gz"
-FEATURES, BY_TILE = [], {}  # (filled before the pool forks)
+FEATURES, BY_TILE, OTHER = [], {}, []  # (filled before the pool forks)
 
 
 def in_scene(r):
@@ -141,6 +144,9 @@ def one(job):
         material += bool(ma)
     count = dict(tiles=1, houses=len(rings), kept=len(kept), unknown=len(rings) - known, material=material)
     T["kept"] = dict(b=sorted(n for n in kept if n < n_b), ms=sorted(n - n_b for n in kept if n >= n_b), ground=ground)
+    if greenhouses.on_plateau(tx, ty):
+        T["glass_ms"] = greenhouses.rows(T, tx, ty, OTHER)
+        count["greenhouses"] = len(T["glass_ms"])
     count["with_kept"] = bool(kept or ground)
     data = gzip.compress(json.dumps(T, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0)  # (as tile() encodes)
     count.update(bytes_before=len(blob), bytes=len(data), over_cap=len(data) > S.MAX_GZ)
@@ -158,11 +164,12 @@ def near_province(prov, tx, ty, reach=60):
 
 
 def main(args):
-    global FEATURES, BY_TILE
+    global FEATURES, BY_TILE, OTHER
     from pmtiles.reader import MmapSource, all_tiles
     FEATURES, loose = places()
     BY_TILE = by_tile(FEATURES)
-    streets = json.loads((ROOT / "web/data/game/streets.json").read_text())["archive"]["file"]
+    OTHER = greenhouses.grounds(S.INTERIM.parent / "osm.sqlite")
+    streets = next((a for a in args if a.endswith(".pmtiles")), None) or json.loads(S.MANIFEST.read_text())["archive"]["file"]
     print(f"{len(FEATURES):,} kept places; landmarks with no point and no namesake in the map: {len(loose)}", flush=True)
     total, out, prov = Counter(), {}, {}
     with open(S.OUT_DIR / streets, "rb") as f, get_context("fork").Pool(8) as pool:
@@ -197,7 +204,7 @@ def write(tiles):
     man = json.loads(S.MANIFEST.read_text())
     man["archive"].update(file=name, url=f"{S.TILES_ORIGIN}/{name}", dev_url=f"dev/streets/{name}", bytes=len(data), sha256=sha)
     sizes = [len(v) for v in tiles.values()]
-    man["totals"].update(bytes=len(data), tile_bytes=dict(max=max(sizes), mean=round(sum(sizes) / len(sizes))))
+    man["totals"].update(tiles=len(tiles), bytes=len(data), tile_bytes=dict(max=max(sizes), mean=round(sum(sizes) / len(sizes))))
     S.MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
     follow()
     print(name, f"{len(data):,} bytes")

@@ -68,7 +68,8 @@ v0.2.0, v0.3.0, v0.3.1 and v0.3.2.
 
 ## Release day, and the way back
 
-Files first, code last: a merge to main deploys by itself (`pages.yml`: test → build → Cloudflare, then GitHub Pages; about 10 minutes).
+Files first, code last: a merge to main deploys by itself (`pages.yml`: test → build → Cloudflare, then GitHub Pages; 25 to 35 minutes,
+an estimate of 2026-12-28: the unit tests alone take about 17. Put the measured time here after the release). Until Cloudflare's step ends, visitors have the old release whole.
 1. Release number set (above); every R row of [agents/DEEP_CHECKS.md](agents/DEEP_CHECKS.md) done on this commit.
 2. The public store holds every file the commit names. Owner: `uv run python tools/store.py web-push --dry-run` says "0 to upload" (else `web-push`),
    then `web-verify`. Archives: `uv run python tools/tiles_upload.py <kind> --check` ends in OK for `--game`, `--country`, `--streets`, `--far`
@@ -84,8 +85,9 @@ Files first, code last: a merge to main deploys by itself (`pages.yml`: test →
 Something players meet is broken: go back first, look for the cause after.
 - Fastest (a minute, owner): `npx wrangler@4.169.0 rollback <version id of step 3>`. It brings back the page and the Worker together. It
   does not undo a D1 migration, and Cloudflare refuses it across a Durable Object migration (`wrangler.jsonc` "migrations"): such a
-  release can only be mended forward. GitHub Pages, the spare host, keeps the new build.
-- Or build the last release anew (about 10 minutes): `gh workflow run pages.yml --ref v<last number>`. Cloudflare gets it; the spare host's job
+  release can only be mended forward. GitHub Pages, the spare host, keeps the new build. (It reads the vehicles' models
+  from the tile store, tools/spare_host.py: it stands in for the Worker, not for all of Cloudflare.)
+- Or build the last release anew (as long as step 4's run): `gh workflow run pages.yml --ref v<last number>`. Cloudflare gets it; the spare host's job
   refuses a tag (its environment takes main only), so the run ends red there.
 - Then `git revert -m 1 <merge>` through a PR, or the next merge to main puts the broken build back.
 - Check step 5 again: the old commit. Its worker file differs, so browsers take it as an update.

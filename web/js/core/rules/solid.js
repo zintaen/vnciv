@@ -46,6 +46,12 @@ export function depth(a, b) {
   if ((a.z0 ?? 0) + ua >= (b.z1 ?? 1e9) + ub || (b.z0 ?? 0) + ub >= (a.z1 ?? 1e9) + ua) return 0;
   return d;
 }
+/** How much of `to` (m sideways, + to its left) the box b {x, y, h, L, W} may be moved without coming into, or deeper into, one of `others`: to, or a part of it, or 0. */
+export function slideRoom(b, to, others) {
+  const near = others.map((q) => [q, depth(b, q)]);
+  for (const k of [1, 0.75, 0.5, 0.25]) { const at = { ...b, x: b.x - Math.sin(b.h) * to * k, y: b.y + Math.cos(b.h) * to * k }; if (near.every(([q, d]) => depth(at, q) <= d)) return to * k; }
+  return 0;
+}
 /** The same seen from above alone. */
 function flat(a, b) {
   if (a.r != null && b.r != null) return Math.max(0, a.r + b.r - Math.hypot(a.x - b.x, a.y - b.y));

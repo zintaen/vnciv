@@ -5,6 +5,7 @@ import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group,
 import { reflectance } from "../../../core/util.js";
 import { hgrid, tileHeight, vertexCls, M_PER_UNIT } from "../country.js";
 import { COVERED, masked } from "../detail/mask.js";
+import { MATTE } from "../look/shade.js";
 import { leafAtlas } from "../measured/trees.js";
 import { register } from "../registry.js";
 
@@ -83,14 +84,14 @@ float hlN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f)
 const LOOK = {
   wood: `float hd = length(vViewPosition), hf = 1.0 - smoothstep(120.0, 700.0, hd), hs = hlN(vHp / 34.0), hl = hlN(vHp * 1.7) * 0.6 + hlN(vHp * 4.1) * 0.4;
     diffuseColor.rgb *= uWood * 1.8 * mix(vec3(0.82, 0.9, 0.9), vec3(1.25, 1.12, 0.8), hs) * mix(1.0, 0.3 + 1.4 * hl, hf) * mix(1.0, 0.35 + 1.3 * smoothstep(0.25, 0.75, hlN(vHp * 0.75)), smoothstep(150.0, 450.0, hd) * (1.0 - smoothstep(1000.0, 2400.0, hd)));
-if (hd < 1.2 + 2.5 * hlN(vHp * 6.0)) discard;
-if (vLf.x > 0.001) { vec4 bough = texture2D(uLeaf, vLf); if (bough.a < mix(0.38, 0.16, smoothstep(30.0, 200.0, hd))) discard; diffuseColor.rgb *= bough.rgb * 1.9; }`, // (what is right before the eye gives way)
+if (hd < (vHp.y < cameraPosition.y + 1.5 ? 4.5 : 1.2) + 2.5 * hlN(vHp * 6.0)) discard;
+if (vLf.x > 0.001) { vec4 bough = texture2D(uLeaf, vLf); if (bough.a < mix(0.38, 0.16, smoothstep(30.0, 200.0, hd))) discard; diffuseColor.rgb *= bough.rgb * 1.9; }`, // (what is right before the eye gives way: the low boughs of shrubs and mangrove farther out, he stood in black leaves)
   rock: `float hd = length(vViewPosition), hv = hlN(vec3(vHp.x * 0.55, vHp.y * 0.045, vHp.z * 0.55)), hb = hlN(vHp / 7.0), hg = hlN(vHp / 3.1 + 9.0) * 0.45 + hlN(vHp * 0.9) * 0.3 + hlN(vHp * 5.0) * 0.25;
     vec3 stone = mix(vec3(0.20, 0.205, 0.20), vec3(0.50, 0.485, 0.45), smoothstep(0.25, 0.7, hv * 0.6 + hb * 0.4)) * (0.8 + 0.4 * hlN(vHp * 2.3)); stone = mix(stone, vec3(0.42, 0.31, 0.20), 0.35 * smoothstep(0.62, 0.8, hb));
-    vec3 hn = normalize(cross(dFdx(vHp), dFdy(vHp))); diffuseColor.rgb *= mix(stone, uWood * (0.6 + 0.8 * hg), 0.85 * smoothstep(0.50, 0.70, hg + 0.35 * abs(hn.y) - 0.05));`,
+    vec3 hn = normalize(cross(dFdx(vHp), dFdy(vHp)) + vec3(0.0, 1e-9, 0.0)); diffuseColor.rgb *= mix(stone, uWood * (0.6 + 0.8 * hg), 0.85 * smoothstep(0.50, 0.70, hg + 0.35 * abs(hn.y) - 0.05));`,
 };
 function material(kind, wood, leaf) {
-  const m = masked(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0, side: kind === "wood" ? DoubleSide : 0 }), kind === "wood" ? "wood" : "inst"), was = m.onBeforeCompile;
+  const m = masked(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0, side: kind === "wood" ? DoubleSide : 0 }), kind === "wood" ? "wood" : "inst"), was = m.onBeforeCompile; if (kind !== "rock") m.defines = { ...m.defines, ...MATTE };
   m.onBeforeCompile = (s) => {
     was.call(m, s); s.uniforms.uWood = { value: new Vector3(...reflectance(wood)) }; s.uniforms.uLeaf = { value: leaf };
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 lf; varying vec3 vHp; varying vec2 vLf;").replace("#include <project_vertex>", "#include <project_vertex>\nvLf = lf; vHp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;");
@@ -131,11 +132,11 @@ register("tile", {
       const r = rnd(i * 1.37 + j * 57.31 + t.x * 3 + t.y), x = (i + 0.5) * STEP, z = (j + 0.5) * STEP;
       // the bank: ground at a water's edge up to 2.5 m over it wears reeds
       const near = (d) => [[d, 0], [-d, 0], [0, d], [0, -d]].filter(([p, q]) => wet(i + p, j + q)), edge = [...near(1), ...near(2)];
-      if (edge.length && r < 0.85) { const low = Math.min(...edge.map(([p, q]) => h(x + p * STEP, z + q * STEP))), y = h(x, z) - low;
-        if (y > 0.25 && y < 2.6 && tile.open(x, -z)) for (let q = 0; q < 6; q++) { const a = rnd(r * 91 + q), b = rnd(r * 57 + q * 3), px = x + STEP * (a - 0.5), pz = z + STEP * (b - 0.5); for (const lv of [0, 1]) add(x, z, "reed", lv, [px, h(px, pz), pz, a * 6.283, 0.7 + 0.6 * b, 0, 0, 0, q]); } }
+      if (edge.length && r < 0.85 && c > 1 && c !== 9) { const low = Math.min(...edge.map(([p, q]) => h(x + p * STEP, z + q * STEP))), y = h(x, z) - low;
+        if (y > 0.25 && y < 2.6 && tile.open(x, -z) && tile.dry(x, -z)) for (let q = 0; q < 6; q++) { const a = rnd(r * 91 + q), b = rnd(r * 57 + q * 3), px = x + STEP * (a - 0.5), pz = z + STEP * (b - 0.5); for (const lv of [0, 1]) add(x, z, "reed", lv, [px, h(px, pz), pz, a * 6.283, 0.7 + 0.6 * b, 0, 0, 0, q]); } }
       if (c === 0 || c === 1 || c === 9) continue; // (water)
       const [s, dx, dz] = slope(h, x, z);
-      if ((!k && s < STEEP) || !tile.open(x, -z)) continue;
+      if ((!k && s < STEEP) || !(tile.open(x, -z) && tile.dry(x, -z))) continue;
       const y = h(x, z), wild = k || (s > 0.45 ? 0.6 : 0); // (a steep slope is wooded whatever its 100 m cell's most common class)
       if (wild && !lived[j * n + i] && s < SHEER * (0.7 + 0.5 * r)) {
         const put = (px, pz, lv, sc, q) => add(x, z, "wood", lv, [px, h(px, pz) - (0.6 + 1.6 * s) * sc, pz, q * 6.283, sc, 0, dx * s, dz * s, Math.floor(q * 97)]), k1 = wild * (0.65 + 0.7 * r);

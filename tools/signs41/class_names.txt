@@ -1,4 +1,4 @@
-general-directions=Bảng chỉ hướng đường
+general-directions=Bảng hoặc dải chữ (Mapillary gọi là bảng chỉ đường, phần lớn không phải)
 bicycles-crossing=Xe đạp cắt ngang
 no-bicycles-or-motorcycles=Cấm xe đạp và xe máy
 text=Biển viết bằng chữ

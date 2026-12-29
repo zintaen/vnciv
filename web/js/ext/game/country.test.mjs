@@ -74,6 +74,7 @@ assert.equal(b.mesh.positions[3 * P * P + 2], b.mesh.positions[2] - 40); // skir
 assert.equal(b.houses.length, 5); assert.equal(b.houses[3], 9); assert.ok(Math.abs(b.houses[4] - Math.PI / 4) < 1e-6);
 assert.ok(Math.abs(b.houses[0] - 256 * 200) < 1); assert.ok(Math.abs(b.houses[1] + 256 * 200) < 1);
 assert.equal(b.lines.length, 2); assert.equal(b.lines[0].pts.length, 6); assert.ok(Math.abs(b.lines[0].pts[2] - 0.6) < 1e-6); // road/rail lifted over the ground
+{ const q = 1 / C.M_PER_UNIT, d = C.dense([0, 0, 60, 80, 60, 90], q, 25); assert.deepEqual(d, [0, 0, 15, 20, 30, 40, 45, 60, 60, 80, 60, 90]); } // (a rail line has a height at least every 25 m: the strip follows the ground)
 assert.equal(b.points[0].name, "Thôn A"); assert.equal(Math.round(b.points[0].X), 51200);
 assert.equal(b.trees.length % 5, 0); assert.ok(b.trees.length > 0);
 assert.deepEqual([...C.buildTile(d, origin, { palette: PAL, trees: true }).trees], [...b.trees]); // deterministic
@@ -107,6 +108,10 @@ assert.equal(C.buildTile(d, origin, { palette: PAL }).trees.length, 0); // z5: n
   assert.deepEqual([...h.y], [30000, 60000]); // on the road, beside it within 4 + 6·√½ m (30 units ≈ 2.9 m), on the ride: gone
   assert.ok(30 * q < 4 + 6 * Math.SQRT1_2 && (60000 - 50000) * q > 2.5 + 10);
   assert.equal(C.clearHouses({ ...t9, lines: [] }).x.length, 5); // nothing drawn: all kept
+  const sea9 = { ...t9, lines: [], G: 1, cls: new Uint8Array([0]) };
+  assert.equal(C.clearHouses(sea9).x.length, 0); // no single house stands in the sea
+  assert.deepEqual([...C.clearHouses({ ...sea9, houses: { x: Uint16Array.from([0, 1500, 3000, 4500, 9000, 60000]), y: new Uint16Array(6), size: new Uint8Array(6).fill(9), angle: new Uint8Array(6) } }).x], [0, 1500, 3000, 4500]); // but a floating village does (four, under 200 m from one to the next)
+  assert.equal(C.clearHouses({ ...t9, lines: [], G: 1, cls: new Uint8Array([2]) }).x.length, 5);
   // a house by the tile's east edge and a road just across it, in the next tile (lines are cut at tile edges)
   const edge = { ...t9, lines: [], houses: { x: Uint16Array.from([65500, 30000]), y: Uint16Array.from([20000, 20000]), size: Uint8Array.from([10, 10]), angle: new Uint8Array(2) } };
   const across = [{ kind: 1, attr: 2, flags: 0, xy: [20, 0, 20, 65535] }]; // (x 20 units ≈ 2 m into the next tile)

@@ -60,10 +60,12 @@ register("scene", { id: "traffic", order: 800, pause: true, build(w) {
   }).filter(Boolean);
   /** A vehicle within 20 m of (x, y): the shared sim's near the player, or the f(t) ones (a buffalo waits for it). */
   const carsP = []; let carsT = null;
-  const carNear = (x, y, R = 20) => {
-    if (w.ext?.agents.some((a) => Math.abs(a.x - x) < R && Math.abs(a.y - y) < R)) return true;
+  const carNear = (x, y, R = 20) => !!w.ext?.agents.some((a) => Math.abs(a.x - x) < R && Math.abs(a.y - y) < R) || plannedNear(x, y, R);
+  /** An f(t) one as drawn (within the shared sim's ring they are hidden, update(): nobody waits for those). */
+  const plannedNear = (x, y, R = 20) => {
     if (carsT !== w.nowT || carsP.length !== 2 * vehicles.length) { carsT = w.nowT; carsP.length = 0; const q = [0, 0, 0]; for (const v of vehicles) { vehicleAt(v, carsT, q); carsP.push(q[0], q[1]); } } // (where they all are, once a tick: every crosser asks)
-    for (let i = 0; i < carsP.length; i += 2) if (Math.abs(carsP[i] - x) < R && Math.abs(carsP[i + 1] - y) < R) return true;
+    const hid = w.ext?.r || 0;
+    for (let i = 0; i < carsP.length; i += 2) if (Math.abs(carsP[i] - x) < R && Math.abs(carsP[i + 1] - y) < R && !(Math.hypot(carsP[i] - pl[0], carsP[i + 1] - pl[1]) < hid)) return true;
     return false;
   };
   // G5d: the shared traffic sim (drive/traffic.js) owns the streets within `ext.r` of the player: its agents are drawn
@@ -74,7 +76,7 @@ register("scene", { id: "traffic", order: 800, pause: true, build(w) {
     if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, 160), near: a ? pool(a.geometry, a.material, 48) : null, dy: kitDy(`veh_${id}`) }; tpools.set(k, p); }
     return p;
   };
-  const tpaint = (a) => agentPaint(a.kind, a.id).map(hex3); // (street/mix.js: the 2.5D map layer paints the same agent alike)
+  const tpaint = (a) => { const p = agentPaint(a.kind, a.id), own = w.bodyHex?.(a); if (own) p[0] = own; return p.map(hex3); }; // (street/mix.js: the 2.5D map layer paints the same agent alike; own: the colour of the body it has near by, live.js looks)
   /** setTraffic(agents | null, r): agents [{id, kind, x, y, h, alpha}] each frame; r = the sim's radius (m). */
   function setTraffic(agents, r = 250) { w.ext = agents ? { agents, r } : null; if (!agents) for (const p of tpools.values()) { p.far.reset(); p.far.done(); p.near?.reset(); p.near?.done(); } }
   w.carBodies = ((put) => { for (const a of w.ext?.agents || []) if (a.alpha > 0.99) { const K = VEH[a.kind]; put({ cls: "vehicle", id: `ai_${a.id}`, kind: K.id, way: a.way, get alt() { return surfaceOn(a.x, a.y, a.way); } /* (under or on a bridge) */, x: a.x, y: a.y, h: a.h, L: a.len || K.lenM, W: a.w || K.wM, v: a.v || 0, z0: 0, z1: K.cls === "bike" ? 1.6 : K.cls === "car" ? 1.5 : 3 }); } });
@@ -121,7 +123,7 @@ register("scene", { id: "traffic", order: 800, pause: true, build(w) {
     }
   };
   const setLiveTrafficIds = (ids) => { w.liveTrafficIds = ids || null; };
-  Object.assign(w, { vehicles, near, carNear, setTraffic, setLiveTrafficIds });
+  Object.assign(w, { vehicles, near, carNear, plannedNear, setTraffic, setLiveTrafficIds });
   return {
     update(t) {
       tStats.culled = 0; tStats.drawn = 0;

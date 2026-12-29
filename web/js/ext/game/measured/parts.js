@@ -2,6 +2,7 @@
 // fronts round its corners (side_fronts) and open lots behind a frame (yards). A kind this file does not know is a plain
 // box of its size and colour, so a new street needs no new code (docs/DATA_CONTRACTS.md).
 import { tag, Mesh3, seen as col, mul } from "./mesh.js";
+import { RATIO, RED, YELLOW, star } from "../../../core/flag.js";
 import { lin, sgn, sideLots } from "./frame.js";
 import { rng } from "../logic.js";
 import { cell } from "./art.js";
@@ -66,9 +67,11 @@ export function hang(f, x, rows, u, all = false) {
     else if (p.t === "parasol") parasol(f, m, mid, y0 < 3 ? 0 : y0 - 1.6, y0, Math.max(w * 0.25, d), w / 2, c, Math.max(0.2, h * 0.7)); else if (["plants", "pots", "planter", "junk"].includes(p.t)) { const n = p.n || Math.max(1, Math.round(w / 0.45)); if (p.t === "planter") f.box(m.mass, a, b, y0 - 0.3, y0, 0, d + 0.1, col("#8a8478"), S.plaster); else if (y0 > 0.5) f.box(m.fine, a, b, y0 - 0.05, y0, Math.max(0, d - 0.25), d + 0.15, col("#7a776f"), S.metal); for (let i = 0; i < n; i++) pot(f, x, a + ((i + 0.5) * w) / n, y0, d + 0.1, Math.min(Math.max(1.1, h), 0.5 + h * (0.4 + r() * 0.4)), p.col); } else if (p.t === "cloth" && h > 3) { const n = Math.round(w / 0.16), z = (i) => d + 0.07 * Math.sin(i * 1.3) + 0.05 * Math.sin(i * 0.41 + 1); for (let i = 0; i < n; i++) { const A = [a + (i * w) / n, z(i)], B = [a + ((i + 1) * w) / n, z(i + 1)], q = [f.p(A[0], y0, A[1]), f.p(B[0], y0, B[1]), f.p(B[0], y1, d + (B[1] - d) * 0.3), f.p(A[0], y1, d + (A[1] - d) * 0.3)]; m.mass.quad(...q, c, S.cloth); m.mass.quad(q[1], q[0], q[3], q[2], mul(c, 0.8), S.cloth); } } /* (a sheet over a scaffold, in folds) */ else if (["laundry", "cloth", "blind", "papers", "bunting"].includes(p.t)) for (let v = a, i = 0; v < b - 0.1; i++) { const g = p.t === "cloth" || p.t === "blind" ? w : Math.min(b - v, 0.25 + r() * 0.35), k = i % 3 ? col(["#8a9db0", "#b06a5a", "#d6d0c4", "#4f5d73"][(r() * 4) | 0]) : c, lo = y0 + (g < w ? r() * 0.3 * h : 0); f.rect(m.mass, v, v + g - 0.04, lo, y1, d + 0.03, k, 0); m.mass.quad(f.p(v + g - 0.04, lo, d + 0.02), f.p(v, lo, d + 0.02), f.p(v, y1, d + 0.02), f.p(v + g - 0.04, y1, d + 0.02), mul(k, 0.7)); v += g + 0.03; }
     else if (p.t === "flag") { // (hangs limp from its staff, in folds; the star on both its faces)
       f.box(m.fine, a, a + 0.025, y0 - h * 0.5, y1, d + 0.008, d + 0.032, col("#c9c6bd"), S.metal);
-      const W = Math.max(w, h * 0.5), X = 9, Y = 3, at = (s, t, o = 0) => f.p(a + 0.02 + s * W * (0.94 - 0.22 * t), y1 - 0.03 - t * h * (0.92 - 0.12 * s) - s * h * (0.12 + 0.1 * t), d + 0.02 + (0.03 + 0.05 * s) * Math.sin(s * 10 + t * 1.6 + p.a0) + o), kite = (s, t, u, v, o) => at(s + (u * h * 0.72) / W, t - v * 0.8, o);
-      for (let i = 0; i < X; i++) for (let j = 0; j < Y; j++) { const q = [at(i / X, (j + 1) / Y), at((i + 1) / X, (j + 1) / Y), at((i + 1) / X, j / Y), at(i / X, j / Y)], k = mul(c, 0.72 + 0.34 * Math.cos(((i + 0.5) / X) * 10 + ((j + 0.5) / Y) * 1.6 + p.a0) ** 2); m.fine.quad(...q, k, S.cloth); m.fine.quad(q[1], q[0], q[3], q[2], k, S.cloth); }
-      if (p.star !== false) for (const o of [0.016, -0.016]) for (let i = 0; i < 5; i++) { const R = 0.27, e = (n, g) => [Math.sin((n * Math.PI) / 5) * g, Math.cos((n * Math.PI) / 5) * g], q = [[0, 0], e(2 * i - 1, R * 0.38), e(2 * i, R), e(2 * i + 1, R * 0.38)].map(([u, v]) => kite(0.5, 0.47, u, v, o)); m.fine.quad(...(o > 0 ? q.reverse() : q), col("#e8c21c"), S.cloth); }
+      const own = p.star === false, k0 = own ? c : col(RED), { H, at } = limp(w, h), X = 24, Y = 3, put = (u, v, o = 0) => { const q = at(u, v, o); return f.p(a + 0.02 + q[0], y1 - 0.03 - q[1], d + 0.02 + q[2]); };
+      const both = (q, k) => { m.fine.quad(...q, k, S.cloth); m.fine.quad(q[1], q[0], q[3], q[2], k, S.cloth); };
+      for (let i = 0; i < X; i++) for (let j = 0; j < Y; j++) both([put(i / X, (j + 1) / Y), put((i + 1) / X, (j + 1) / Y), put((i + 1) / X, j / Y), put(i / X, j / Y)], mul(k0, 0.72 + 0.34 * Math.cos(((i + 0.5) / X) * 14) ** 2));
+      if (!own) { const L = H * RATIO, P = star(L), N = 4, y = col(YELLOW), mix = (A, B, t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]; // (five kites, each cut small enough to lie in the folds)
+        for (const o of [0.005, -0.005]) for (let i = 0; i < 10; i += 2) { const K = [[0, 0], P[(i + 9) % 10], P[i], P[i + 1]], e = (s, t) => { const q = mix(mix(K[0], K[1], s), mix(K[3], K[2], s), t); return put(0.5 + q[0] / L, 0.5 + q[1] / H, o); }; for (let s = 0; s < N; s++) for (let t = 0; t < N; t++) both([e(s / N, t / N), e((s + 1) / N, t / N), e((s + 1) / N, (t + 1) / N), e(s / N, (t + 1) / N)], y); } }
     }
     else if (p.t === "grillgate" && p.bars) { f.rect(m.mass, a, b, y0, y1, 0.02, mul(c, 0.25), S.metal); const g = 0.11, n = Math.max(2, Math.round(w / g)); for (let i = 0; i <= n; i++) f.box(m.fine, a + ((w - 0.03) * i) / n, a + ((w - 0.03) * i) / n + 0.03, y0, y1, 0.05, 0.08, c, S.metal, "tb"); for (const y of [y0, (y0 + y1) / 2, y1 - 0.06]) f.box(m.fine, a, b, y, y + 0.06, 0.05, 0.1, c, S.metal); }
     else if (p.t === "folded") { f.box(m.fine, mid - 0.02, mid + 0.02, 0, y1 + 0.08, d - 0.02, d + 0.02, col("#8d9193"), S.metal); cone(f, m.mass, mid, d, [[y0, 0.1], [y0 + h * 0.12, 0.19], [y0 + h * 0.55, 0.13], [y0 + h * 0.6, 0.1], [y0 + h * 0.8, 0.14], [y1, 0.03]], c, r); } // (a parasol tied up)
@@ -81,6 +84,15 @@ export function hang(f, x, rows, u, all = false) {
     else if (p.moves || ["pipe", "gutter", "band", "spot", "icon"].includes(p.t) || w * h < 0.3) box(Math.max(0, d - Math.min(w, 0.25)), Math.max(0.03, d), c, STONY.has(p.t) ? S.plaster : S.metal, w * h < 0.3 ? m.fine : m.mass);
     else if (p.mat) apart(m, p, Math.round(p.a0 * 13), () => box(d > 0.8 ? d - 0.5 : 0, Math.max(0.03, d))); else box(d > 0.8 ? d - 0.5 : 0, Math.max(0.03, d));
   }
+}
+
+/** A flag hanging limp within w by h metres: → {H (its height at the staff, m), at(u, v, o): the point u along the cloth and v down it, o m off its face, as
+ *  [from the staff, down, outwards]}. It falls in folds, so it reaches less far than it is long; along the cloth it is true: RATIO times as long as high. */
+export function limp(w, h) {
+  const W = Math.max(w, h * 0.5) * 0.94, D = h * 0.3, N = 96, p = (s) => [s * W, s * D, (0.03 + 0.05 * s) * Math.sin(s * 14)], arc = [0];
+  for (let i = 1; i <= N; i++) { const a = p((i - 1) / N), b = p(i / N); arc.push(arc[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
+  const L = arc[N], H = L / RATIO;
+  return { H, at(u, v, o = 0) { let i = 1; while (i < N && arc[i] < u * L) i++; const s = (i - 1 + (u * L - arc[i - 1]) / (arc[i] - arc[i - 1])) / N, q = p(s), n = p(s + 1e-3), x = n[0] - q[0], z = n[2] - q[2], l = Math.hypot(x, z); return [q[0] - (o * z) / l, q[1] + v * H, q[2] + (o * x) / l]; } };
 }
 
 /** A body of rings [height, radius] round an upright axis, uneven by r. */

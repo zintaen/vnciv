@@ -56,8 +56,9 @@ _RUN = r"""(async () => { const G = __game, w = G.world, d = G.livingData, T = (
 _AGE = r"""(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), A = await import('./js/ext/game/age.js'), e = document.querySelector('.gm-age'), r = e.getBoundingClientRect(), says = () => [...document.querySelectorAll('.gm-toast > div')].map((x) => x.textContent).join('|');
   const top = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).filter((x) => x !== G.el).slice(0, 2).map((x) => x.className), before = says();
   while (!A.warnDue(3000)); // (the play so far does not count)
-  let n = 0; while (n < 580) { A.warnDue(3000); n++; } await T(300); const early = says(); // (29 min; the minute left is the page's own frames: drawn in software one takes 3 s, and 6 s were over before the first look)
-  for (const t0 = performance.now(); performance.now() - t0 < 180000 && !/180/.test(says());) await T(200); /* (wall clock: the warning goes by the time played, counted by the page's own running frames) */
+  let n = 0; while (n < 580) { A.warnDue(3000); n++; } await T(300); const early = says(); // (29 min)
+  // the last minute: the HUD's own count, picture by picture, on a clock of 3 s a picture. (Left to the page's own pictures it never came where one takes over 5 s: such a gap is a page that stood hidden, age.js)
+  dispatchEvent(new Event('blur')); let t = performance.now(); performance.now = () => t; for (let k = 0; k < 30 && !/180/.test(says()); k++) { t += 3000; G.minimap.frame(); } delete performance.now; dispatchEvent(new Event('focus'));
   const warned = says(), box = document.querySelector('.gm-toast > div')?.getBoundingClientRect(), hit = [...document.querySelectorAll('.gm-mini, .gm-place, .gm-clock, .gm-gear')].filter((q) => { const b = q.getBoundingClientRect(); return box && b.width && Math.min(b.right, box.right) - Math.max(b.left, box.left) > 1 && Math.min(b.bottom, box.bottom) - Math.max(b.top, box.top) > 1; }).length;
   await T(6000); const still = says();
   return { text: e.textContent, px: [Math.round(r.width), Math.round(r.height)], seen: top.some((c) => /gm-age|gm-c\b/.test(c)), early, before, warned, still, hit, dialogs: document.querySelectorAll('.gm-dialog:not([hidden])').length }; })()"""
@@ -65,8 +66,10 @@ _SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: '
 _VI = "Chơi quá 180 phút một ngày sẽ ảnh hưởng xấu đến sức khỏe"
 CHECKS = [
     dict(name="safety: the age class is on the screen in the street, the health warning comes after 30 minutes of play", url="#game=hcm", ready="!!window.__app", vp=(1440, 900), init=_SAVE,
-         steps=[("until", GAME_READY, 240000), ("until", "!!document.querySelector('.gm-age') && __game.livingData?.world?.npcs?.size > 0", 60000), ("save", "r", _AGE), ("js", "__game.exit()"), ("wait", 800, "the game's teardown")],
-         expect=f"S.r.text === '18+' && S.r.px[0] >= 24 && S.r.px[1] >= 16 && !/180/.test(S.r.early) && S.r.warned.includes('{_VI}') && S.r.still.includes('{_VI}') && S.r.hit === 0 && S.r.dialogs === 0 || (console.log(JSON.stringify(S)), false)"),
+         steps=[("until", GAME_READY, 240000), ("save", "age", "!!document.querySelector('.gm-age')"),
+                # (the people come with the first picture, not before: drawn in software on four cores that is 17 to 27 s after the loading screen, on one core 60; then they are there at once)
+                ("until", "__game.frames > 0", 240000), ("until", "__game.livingData?.world?.npcs?.size > 0 || __game.frames > 3", 240000), ("save", "people", "__game.livingData?.world?.npcs?.size || 0"), ("save", "r", _AGE), ("js", "__game.exit()"), ("wait", 800, "the game's teardown")],
+         expect=f"S.age && S.people > 0 && S.r.text === '18+' && S.r.px[0] >= 24 && S.r.px[1] >= 16 && !/180/.test(S.r.early) && S.r.warned.includes('{_VI}') && S.r.still.includes('{_VI}') && S.r.hit === 0 && S.r.dialogs === 0 || (console.log(JSON.stringify(S)), false)"),
     dict(name="safety: nothing flashes more than three times a second over a large part of the picture (WCAG 2.3.1)", gpu=True, url="#game=hcm", ready="!!window.__app", vp=(1280, 720), init=_SAVE + _METER,
          steps=[("until", GAME_READY, 240000), ("wait", 8000, "the late models"), ("save", "r", _RUN), ("js", "__game.exit()"), ("wait", 800, "the game's teardown")],
          expect="Object.entries(S.r).filter(([k]) => !/^meter/.test(k)).every(([, q]) => q.flashes <= 3 && q.red <= 3) && Object.keys(S.r).length === 20"

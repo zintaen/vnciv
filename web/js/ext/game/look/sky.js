@@ -33,7 +33,7 @@ vec3 lookSky(vec3 d) {
   c = mix(c, mix(skHor * 1.02, vec3(0.95, 0.98, 1.05), smoothstep(0.5, 0.8, skHor.b)), smoothstep(0.60, 0.86, w) * smoothstep(0.10, 0.3, h) * 0.34);
   if (skOn > 0.5) { vec2 uv = vec2(atan(d.z, d.x) / 6.2831853 + 0.5 + skDrift, sqrt(h)); vec4 k = textureLod(skA, uv, 0.0); if (skMix > 0.0) k = mix(k, textureLod(skB, uv, 0.0), skMix); c = c * (1.0 - k.a) + k.rgb; }
   if (clear < 1.0) { vec2 g = d.xz / (h + 0.14) * 0.9 + skDrift * 90.0; float n = skN(g) * 0.5 + skN(g * 2.3 + 5.0) * 0.32 + skN(g * 5.1) * 0.18; c = mix(c, mix(skHor, skMid, 0.45) * mix(0.72, 1.12, n), (1.0 - clear) * 0.94); } // (the deck of a grey day)
-  return mix(skHor, c, max(1.0 - skNight, smoothstep(0.0, 0.09, d.y))); // (at night the haze over the land and the sky meet in one colour: seen from above, the clouds' dark feet drew a line there)
+  return mix(skHor, c, mix(1.0, smoothstep(0.0, 0.09, d.y), max(skNight, 1.0 - clear))); // (under a grey deck the far hills fade into the haze's colour, not into flat white shapes before a darker sky; at night the haze over the land and the sky meet in one colour: seen from above, the clouds' dark feet drew a line there)
 }
 `;
 

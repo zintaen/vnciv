@@ -81,7 +81,7 @@ _INTO = ("(async () => { const G = __game, W = G.world, T = (ms) => new Promise(
          " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const step = (n) => { for (let i = 0; i < n; i++) G.update(1 / 30, (ts += 1 / 30)); };"
          " const walkInto = (x, y) => { G.px = x; G.py = y - 3; G.yaw = G.ph = 0; step(12); keys(true); step(90); keys(false); step(6); return Math.round(Math.hypot(G.px - x, G.py - y) * 100) / 100; };"
          " const c = W.crowns(G.px, G.py, 60).map((k) => [Math.hypot(k[0] - G.px, k[2] - G.py), k]).sort((a, b) => a[0] - b[0])[0][1];"
-         " const sq = walkInto(c[0], c[2]);"
+         " const sq0 = walkInto(c[0], c[2]), trunk = Math.max(0, ...W.space.occ.near(c[0], c[2], 0.1, (k) => k === 'street').map((d) => d[2])), sq = trunk > 0.1 ? Math.round((sq0 - trunk) * 100) / 100 : null; /* (from the bark: the trunk is 0.35 m until its model is in, then its own, systems/flora.js footing) */"
          " const hs = G.C.half_m; G.px = hs + 160; G.py = 0;"
          " const findOff = () => { for (let dx = -300; dx <= 300; dx += 2) for (let dy = -300; dy <= 300; dy += 2) { const x = hs + 160 + dx, y = dy; if (!W.solid(x, y, 0.3) || W.block.hit(x, y, 0.6)) continue; let cc = null; for (let a = -0.4; a <= 0.4 && !cc; a += 0.1) for (let b = -0.4; b <= 0.4 && !cc; b += 0.1) if (W.solid(x + a, y + b, 0.02)) cc = [x + a, y + b]; if (cc && !W.solid(cc[0], cc[1] - 3, 0.6) && !W.block.hit(cc[0], cc[1] - 1.5, 0.6)) return cc; } return null; };"
          " let off = null; for (let i = 0, t0 = Date.now(); !(off = findOff()) && Date.now() - t0 < 60000; i++) { G.update(1 / 30, (ts += 1 / 30)); if (i % 3 === 2) await T(25); }"
@@ -90,13 +90,13 @@ _INTO = ("(async () => { const G = __game, W = G.world, T = (ms) => new Promise(
          " G.setHour(19); G.px = -757; G.py = -1385;"
          " let st = null; for (let i = 0, t0 = Date.now(); !(st = (G.live.life?.strollers?.() || [])[0]) && Date.now() - t0 < 20000; i++) { G.update(1 / 30, (ts += 1 / 30)); await T(25); }"
          " const sw = st ? [W.solid(st[0], st[1] - 0.5, 0.4, null, null, st[0], st[1] - 2), W.solid(st[0], st[1] - 0.6, 0.4, null, null, st[0], st[1] - 0.5)] : null;"
-         " dispatchEvent(new Event('focus')); return [sq, tile, wk, sw]; })()")
+         " dispatchEvent(new Event('focus')); return [sq, tile, wk, sw, sq0, trunk]; })()")
 CHECKS.append(dict(name="camera3d: the player stops at a street tree on the square and off it, and a step into a sidewalk walker or a group's stroller is blocked",
                    url="#game=hn", ready="!!window.__app",
                    init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
                    steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, FIRST_VIEW),
                           ("save", "r", _INTO), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-                   expect="S.r[0] >= 0.6 && S.r[1] !== null && S.r[1] >= 0.4 && S.r[2][0] === true && S.r[2][1] === false && S.r[3] && S.r[3][0] === true && S.r[3][1] === false || (console.log(JSON.stringify(S.r)), false)"))
+                   expect="S.r[0] !== null && S.r[0] >= 0.25 && S.r[1] !== null && S.r[1] >= 0.4 && S.r[2][0] === true && S.r[2][1] === false && S.r[3] && S.r[3][0] === true && S.r[3][1] === false || (console.log(JSON.stringify(S.r)), false)"))
 
 # Beside walls (owner 2026-12-23: the view stood nearly straight above the player there): at up to 12 spots 1 m off a wall,
 # all round, the camera is never inside a building, never steeper than 1 rad (it was 1.5) and the line to the player is clear.

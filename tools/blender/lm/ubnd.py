@@ -110,11 +110,15 @@ def lma_ubnd(A, L):
     vn_flag(A, B @ M(cx, 34.8, tz), 3.0)
     # ground context: the paved apron, the railing on stone posts with its five gates before the old building
     apron(A, B, out, 3.0)
-    gates = [-14.0, -7.0, 0.0, 7.0, 14.0]
-    edges = [-31.0] + [g + s * 1.8 for g in gates for s in (-1, 1)] + [31.0]
+    # (no source maps the railing; it must stand between the door's steps, OSM way 341504337, 1.3 m out, and the kerb of
+    # Lê Thánh Tôn, 2.9 m out: OSM's street axis is 7.8 m from the projection. At 7 m, as before, it stood in mid-street)
+    zr = zp + 1.7
+    gates = [(-21.5, 2.3), (-7.0, 1.8), (0.0, 1.8), (7.0, 1.8), (21.5, 2.3)]  # (place, half width; the outer ones for the
+    # driveway through the right wing, OSM way/1242943083 and its gate node/3486809796; the left one its mirror)
+    edges = [-31.0] + [g + s * w for g, w in gates for s in (-1, 1)] + [31.0]
     for k in range(0, len(edges), 2):
-        fence(A, B, [(cx + edges[k], zp + 7.0), (cx + edges[k + 1], zp + 7.0)], 1.8, 2.4)
-    for g in gates:
+        fence(A, B, [(cx + edges[k], zr), (cx + edges[k + 1], zr)], 1.8, 2.4)
+    for g, w in gates:
         for s in (-1, 1):
-            add(box(0.7, 3.0, 0.7), "stone_light", M(cx + g + s * 1.9, 1.5, zp + 7.0))
-            add(sphere(0.3, 16, 10), "lamp_globe", M(cx + g + s * 1.9, 3.3, zp + 7.0))
+            add(box(0.7, 3.0, 0.7), "stone_light", M(cx + g + s * (w + 0.1), 1.5, zr))
+            add(sphere(0.3, 16, 10), "lamp_globe", M(cx + g + s * (w + 0.1), 3.3, zr))

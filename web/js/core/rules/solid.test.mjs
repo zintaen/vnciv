@@ -23,3 +23,6 @@ prism(0, 0, 0.6); prism(3, -2, 0.1);
 for (const v of [[-4, 0, 1], [4, 0, 1], [0, 5, 1]]) { leaf.add(V.length); I.push(V.length); V.push(v); }
 const pos = { count: V.length, getX: (i) => V[i][0], getY: (i) => V[i][1], getZ: (i) => V[i][2] }, got = R.trunksOf(pos, { count: I.length, getX: (i) => I[i] }, (i) => !leaf.has(i));
 assert.deepEqual(got.map((d) => d.map((v) => +v.toFixed(3))), [[0, 0, 0.6], [3, -2, 0.1]]); }
+// a vehicle moved aside from a post: all the way, part of it, or not at all, by who stands beside it; out of one it is in already it may go
+{ const b = { x: 2, y: 1, h: 0.66, L: 4.47, W: 2 }, by = (l, W = 0.7) => ({ x: 2 - Math.sin(0.66) * l, y: 1 + Math.cos(0.66) * l, h: 0.66, L: 1.8, W });
+  assert.equal(R.slideRoom(b, -0.4, []), -0.4); assert.equal(R.slideRoom(b, -0.4, [by(1.5)]), -0.4, "who is on the other side is in nobody's way"); assert.equal(R.slideRoom(b, -0.4, [by(-1.6)]), -0.2); assert.equal(R.slideRoom(b, -0.4, [by(-1.4)]), 0); assert.equal(R.slideRoom(b, -0.4, [by(1.2)]), -0.4); }

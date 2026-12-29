@@ -243,3 +243,9 @@ test("syncWalkerPools and hasWalkerLevels terminate cleanly when a lazy pack fai
   // Once requested and asset remains null, levels() returns false (no infinite flushLevels loop)
   assert.equal(hasWalkerLevels(WK, wpool, req0, getAsset), false);
 });
+
+test("a walker whose person is busy waits for them, also before a crossing", () => {
+  const legs = [{ x0: 0, y0: 0, x1: 20, y1: 0, d: 20 }, { wait: true, x: 20, y: 0, h: 0, d: 2 }, { x0: 20, y0: 0, x1: 20, y1: 8, d: 8 }, { x0: 20, y0: 8, x1: 40, y1: 8, d: 20 }];
+  const o = { legs, T: 50, off: 1, v: 1, zebra: {}, state: "WALK" }, P = new Float64Array(2), H = new Float64Array(1), V = new Float64Array(1), go = (s) => { for (let i = 0; i < s * 10; i++) stepNpcCrowd([o], 0.1, { t: i, canGo: () => true }, P, H, V); };
+  go(1); const x = P[0]; o.held = true; go(60); assert.equal(P[0], x); assert.equal(V[0], 0); o.held = false; go(2); assert.ok(P[0] > x + 1);
+});

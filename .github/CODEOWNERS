@@ -1,6 +1,23 @@
 # Working rules: only the owner changes them (docs/agents/RULES.md). GitHub reads this file from main and asks for the owner's approval.
-/AGENTS.md @zintaen
-/CLAUDE.md @zintaen
+AGENTS.md @zintaen
+AGENTS.override.md @zintaen
+CLAUDE.md @zintaen
+CLAUDE.local.md @zintaen
+GEMINI.md @zintaen
+.cursorrules @zintaen
+.windsurfrules @zintaen
+.mcp.json @zintaen
+.claude/ @zintaen
+.codex/ @zintaen
+.agents/ @zintaen
+.cursor/ @zintaen
+.gemini/ @zintaen
+.windsurf/ @zintaen
+/pipeline/__init__.py @zintaen
+/pipeline/progress.py @zintaen
+/pipeline/progress.html @zintaen
+/pipeline/talk.py @zintaen
+/pipeline/rights.py @zintaen
 /docs/agents/ @zintaen
 /docs/STREET_RULES.md @zintaen
 /docs/STREET_COLOURS.md @zintaen

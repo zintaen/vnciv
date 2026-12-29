@@ -107,7 +107,7 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
     for (let i = 0; i < far.length; i++) addSpot(far[i]);
     stats.near = nearN; stats.tiles = far.length;
     if (nearN && !asked && !getAsset("sign_street")) { asked = true; const p = packOf("sign_street"); if (p) loadPack(p).then(() => again?.(), () => {}); }
-    if (signDoc()) { const want = new Set(); for (let i = 0; i < nearN; i++) for (const [c] of nearPool[i].s.codes || []) if (!signOf(c)?.w) { lost.add(c); stats.lost = [...lost]; } else if (!faceOf(c)) want.add(c); if (want.size) loadFaces(want).then(() => again?.(), () => {}); }
+    if (signDoc()) { const want = new Set(); for (let i = 0; i < nearN; i++) if (!nearPool[i].s.bare) for (const [c] of nearPool[i].s.codes || []) if (!signOf(c)?.w) { lost.add(c); stats.lost = [...lost]; } else if (!faceOf(c)) want.add(c); if (want.size) loadFaces(want).then(() => again?.(), () => {}); }
     const lay = (d, s, g, f, key) => { // the nearest maxFaces plates carry their figure
       if (d >= (quadMap.has(key) ? T.r + 6 : T.r)) return;
       if (faceN >= maxFaces && (d > topFaces[faceN - 1].d || (d === topFaces[faceN - 1].d && key >= topFaces[faceN - 1].key))) return;
@@ -120,10 +120,10 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
     for (let i = 0; i < nearN; i++) {
       const { d, s } = nearPool[i], baseG = surface(s.x, s.y);
       if (s.codes) {
-        if (!s.codes.every(([c]) => faceOf(c) || !signOf(c)?.w)) continue; // (the faces are on their way: no blank plate meanwhile)
+        if (!s.bare && !s.codes.every(([c]) => faceOf(c) || !signOf(c)?.w)) continue; // (the faces are on their way: no blank plate meanwhile)
         const m = signKit(s.codes, s.road, s.hung); if (!m || down?.(m.name, s.x, s.y)) continue;
         kput(m.name, s.x, baseG, -s.y, s.yaw, 1, 1, 1);
-        m.plates.forEach((q, i) => lay(d, s, baseG, q, `${spotKey(s)}|${i}`));
+        if (!s.bare) m.plates.forEach((q, i) => lay(d, s, baseG, q, `${spotKey(s)}|${i}`));
         continue;
       }
       if (down?.(s.model, s.x, s.y)) continue;

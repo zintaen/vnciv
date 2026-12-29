@@ -231,5 +231,7 @@ export const endLaw = (e, dir) => at(e, dir) || NONE;
 /** The least distance (m) to the one ahead at speed v (m/s): Circular 38/2024 art. 11 from 60 km/h on; slower, the driver's own care. */
 const GAPS = [[60, 35], [80, 55], [100, 70], [Infinity, 100]];
 export const safeGap = (v) => { const k = v * 3.6; return k < 59.5 ? 0 : GAPS.find(([to]) => k <= to + 0.5)[1]; };
+/** The least distance (m) at speed v to one ahead at vl that lets it come down in time, at 1.2 m/s², to the speed each lesser distance asks: 70 km/h behind somebody at 50 eases off before the 55 m are gone, not after. */
+export const easyGap = (v, vl = v) => { let need = safeGap(v); for (let i = 0; i < GAPS.length - 1; i++) { const c = GAPS[i][0] / 3.6; if (v > c) need = Math.max(need, GAPS[i + 1][1] + Math.max(0, (v + c) / 2 - vl) * (v - c) / 1.2); } return need; };
 /** The speed (m/s) up to which a distance of gap m is enough. */
 export const gapSpeed = (gap) => (gap >= 100 ? Infinity : gap >= 70 ? 100 : gap >= 55 ? 80 : gap >= 35 ? 60 : 59) / 3.6;

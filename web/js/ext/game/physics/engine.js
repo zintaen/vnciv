@@ -1,21 +1,22 @@
 // The rigid-body engine (Jolt Physics, web/js/vendor/jolt) behind a small face of plain arrays: no DOM, no three.js, no
 // game. Frame: the scene's (x east, y up, z south), metres, kilograms, seconds. Bodies are asleep until something
 // touches them, and a sleeping body costs nothing.
-const FIXED = 0, MOVING = 1, PERSON = 2, OWN = 3, LIMB = 4, HELD = 5, GROUND = 6; // (layers: the ground carries things and limbs; the player and the vehicles (OWN) are set on it by the game's own rule every frame, up and down any edge, so to them it is no wall, or the slab at their heels pushed them back; what never moves is not tested against its like; the people of the street against things alone: the player (OWN, with the vehicles) meets them by the game's own rules; the limbs of who falls (doll.js) against ground and things, not one another; what time carries back (hold()) against who may stand in its way alone: it goes where it came from, and pushes nothing)
+const FIXED = 0, MOVING = 1, PERSON = 2, OWN = 3, LIMB = 4, HELD = 5, GROUND = 6, VEHICLE = 7; // (layers: the ground carries things and limbs; the player and the vehicles (OWN) are set on it by the game's own rule every frame, up and down any edge, so to them it is no wall, or the slab at their heels pushed them back; what never moves is not tested against its like; the people of the street against things alone: the player (OWN, with the vehicles) meets them by the game's own rules; the limbs of who falls (doll.js) against ground and things and the limbs of others who fell, not their own; what time carries back (hold()) against who may stand in its way alone: it goes where it came from, and pushes nothing)
 export const STEP = 1 / 60;
 
 /** @param J the engine's module (await Jolt()); see make() for a body's shape. */
 export function createEngine(J, { gravity = 9.81, bodies = 1024 } = {}) {
-  const st = new J.JoltSettings(), pair = new J.ObjectLayerPairFilterTable(7), bp = new J.BroadPhaseLayerInterfaceTable(7, 2), L = [new J.BroadPhaseLayer(0), new J.BroadPhaseLayer(1)];
-  for (const [a, b] of [[FIXED, MOVING], [MOVING, MOVING], [FIXED, OWN], [MOVING, OWN], [OWN, OWN], [MOVING, PERSON], [FIXED, LIMB], [MOVING, LIMB], [HELD, OWN], [HELD, LIMB], [GROUND, MOVING], [GROUND, LIMB]]) pair.EnableCollision(a, b);
-  [FIXED, MOVING, PERSON, OWN, LIMB, HELD, GROUND].forEach((l) => bp.MapObjectToBroadPhaseLayer(l, L[l && l !== GROUND ? 1 : 0])); L.forEach((l) => J.destroy(l));
+  const st = new J.JoltSettings(), pair = new J.ObjectLayerPairFilterTable(8), bp = new J.BroadPhaseLayerInterfaceTable(8, 2), L = [new J.BroadPhaseLayer(0), new J.BroadPhaseLayer(1)];
+  for (const [a, b] of [[FIXED, MOVING], [MOVING, MOVING], [FIXED, OWN], [MOVING, OWN], [OWN, OWN], [MOVING, PERSON], [FIXED, LIMB], [MOVING, LIMB], [HELD, OWN], [HELD, LIMB], [GROUND, MOVING], [GROUND, LIMB], [LIMB, LIMB], [PERSON, LIMB], [VEHICLE, LIMB]]) pair.EnableCollision(a, b);
+  [FIXED, MOVING, PERSON, OWN, LIMB, HELD, GROUND, VEHICLE].forEach((l) => bp.MapObjectToBroadPhaseLayer(l, L[l && l !== GROUND ? 1 : 0])); L.forEach((l) => J.destroy(l));
   st.mMaxBodies = bodies; st.mMaxBodyPairs = Math.max(8192, bodies * 8); st.mMaxContactConstraints = Math.max(4096, bodies * 4); st.mObjectLayerPairFilter = pair; st.mBroadPhaseLayerInterface = bp;
-  st.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bp, 2, pair, 7);
+  st.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bp, 2, pair, 8);
   const jolt = new J.JoltInterface(st), sys = jolt.GetPhysicsSystem(), B = sys.GetBodyInterface(); J.destroy(st);
   const v = new J.Vec3(0, 0, 0), v2 = new J.Vec3(0, 0, 0), r = new J.RVec3(0, 0, 0), q = new J.Quat(0, 0, 0, 1);
   v.Set(0, -gravity, 0); sys.SetGravity(v);
   const V = (a, o = v) => (o.Set(a[0], a[1], a[2]), o), R = (a) => (r.Set(a[0], a[1], a[2]), r), Q = (a) => (a ? q.Set(a[0], a[1], a[2], a[3]) : q.Set(0, 0, 0, 1), q);
   const shapes = new Map(), all = new Set();
+  const folk = new J.GroupFilterTable(1); folk.AddRef(); // (the limbs of one person do not meet one another, those of two do)
   let over = false;
 
   /** A shape from a list of parts {box: [half x, y, z] | ball: r | rod: [half length (y), r] | disc: [half thickness (y), r] | hull: [[x, y, z], …], at: [x, y, z], q},
@@ -39,13 +40,14 @@ export function createEngine(J, { gravity = 9.81, bodies = 1024 } = {}) {
   }
 
   const wrap = (body, o) => { const h = { body, id: body.GetID(), p: [0, 0, 0], q: [0, 0, 0, 1], ...o }; all.add(h); return h; };
-  /** A thing that moves: {shape, kg, p, q, friction, restitution, awake, drag (1/s: air and joints), spin (1/s), upright: it stays upright and turns not (a person, a vehicle's body), solid: fast ones are swept, kinematic}. → its handle {p, q (after read())}. */
+  /** A thing that moves: {shape, kg, p, q, friction, restitution, awake, drag (1/s: air and joints), spin (1/s), upright: it stays upright and turns not (a person, a vehicle's body), solid: fast ones are swept, kinematic, vehicle: only who falls meets it (with things it has a body of its own)}. → its handle {p, q (after read())}. */
   function make(o) {
-    const c = new J.BodyCreationSettings(o.shape, R(o.p), Q(o.q), o.kinematic ? J.EMotionType_Kinematic : J.EMotionType_Dynamic, o.limb ? LIMB : o.kinematic ? PERSON : o.upright ? OWN : MOVING);
+    const c = new J.BodyCreationSettings(o.shape, R(o.p), Q(o.q), o.kinematic ? J.EMotionType_Kinematic : J.EMotionType_Dynamic, o.limb ? LIMB : o.vehicle ? VEHICLE : o.kinematic ? PERSON : o.upright ? OWN : MOVING);
     c.mFriction = o.friction ?? 0.6; c.mRestitution = o.restitution ?? 0.05; c.mLinearDamping = o.drag ?? 0.05; c.mAngularDamping = o.spin ?? 0.15;
     if (o.kg) { c.mOverrideMassProperties = J.EOverrideMassProperties_CalculateInertia; c.mMassPropertiesOverride.mMass = o.kg; }
     if (o.upright) { c.mAllowedDOFs = J.EAllowedDOFs_TranslationX | J.EAllowedDOFs_TranslationZ | (o.upright === "turns" ? J.EAllowedDOFs_RotationY : 0); c.mGravityFactor = 0; }
     if (o.solid) c.mMotionQuality = J.EMotionQuality_LinearCast;
+    if (o.limb) { const g = new J.CollisionGroup(folk, o.limb, 0); c.mCollisionGroup = g; J.destroy(g); }
     const b = B.CreateBody(c); J.destroy(c); if (!b || !J.getPointer(b)) return null;
     B.AddBody(b.GetID(), o.awake || o.upright ? J.EActivation_Activate : J.EActivation_DontActivate);
     return wrap(b, { kg: o.kg, shape: o.shape, p: [...o.p], q: o.q ? [...o.q] : [0, 0, 0, 1] });
@@ -56,9 +58,9 @@ export function createEngine(J, { gravity = 9.81, bodies = 1024 } = {}) {
     const c = new J.BodyCreationSettings(sh, R(p), Q(null), J.EMotionType_Static, layer); c.mFriction = friction;
     const b = B.CreateBody(c); J.destroy(c); if (!b || !J.getPointer(b)) return null; B.AddBody(b.GetID(), J.EActivation_DontActivate); return wrap(b, { fixed: true, shape: sh });
   }
-  /** Boxes [[half x, y, z], [x, y, z]] that never move, as one body at p: a square's houses, many when a roof goes in steps (a body each ran out of bodies beside a church). */
+  /** Boxes [[half x, y, z], [x, y, z], turned?] that never move, as one body at p: a square's houses, many when a roof goes in steps (a body each ran out of bodies beside a church). */
   function fixBoxes(list, p) {
-    const s = new J.StaticCompoundShapeSettings(); for (const [b, a] of list) s.AddShape(V(a, v2), Q(null), new J.BoxShapeSettings(V(b), 0.015), 0);
+    const s = new J.StaticCompoundShapeSettings(); for (const [b, a, t] of list) s.AddShape(V(a, v2), Q(t || null), new J.BoxShapeSettings(V(b), 0.015), 0);
     const res = s.Create(); if (res.HasError()) throw new Error(`boxes: ${res.GetError().c_str()}`); const h = fix(res.Get(), p); J.destroy(s); return h;
   }
   /** The ground as n × n heights, step m apart, from (x, z) on. */
@@ -98,6 +100,8 @@ export function createEngine(J, { gravity = 9.81, bodies = 1024 } = {}) {
     /** A force of f N for the next step, at its centre. */
     force(h, f) { h.body.AddForce(V(f)); },
     wake(h) { B.ActivateBody(h.id); }, sleep(h) { B.DeactivateBody(h.id); },
+    /** Set down for good: nothing moves it any more, what comes against it stops there. */
+    set(h) { B.SetLinearVelocity(h.id, V([0, 0, 0])); B.SetAngularVelocity(h.id, V([0, 0, 0])); B.SetMotionType(h.id, J.EMotionType_Kinematic, J.EActivation_DontActivate); },
     /** Carried (on): moved by carry() alone, it pushes and is not pushed; off: a thing with its weight again, asleep unless `wake`. */
     hold(h, on, wake = false) { B.SetObjectLayer(h.id, on ? HELD : MOVING); B.SetMotionType(h.id, on ? J.EMotionType_Kinematic : J.EMotionType_Dynamic, on || wake ? J.EActivation_Activate : J.EActivation_DontActivate); h.held = on; if (!on && !wake) { B.SetLinearVelocity(h.id, V([0, 0, 0])); B.SetAngularVelocity(h.id, V([0, 0, 0])); B.DeactivateBody(h.id); } },
     carry(h, p, rot, dt) { for (let i = 0; i < 3; i++) h.p[i] = p[i]; for (let i = 0; i < 4; i++) h.q[i] = rot[i]; B.MoveKinematic(h.id, R(p), Q(rot), dt); },
@@ -107,7 +111,7 @@ export function createEngine(J, { gravity = 9.81, bodies = 1024 } = {}) {
       return 0.5 * h.kg * (a[0] ** 2 + a[1] ** 2 + a[2] ** 2) + 0.5 * (u[0] * o[0] + u[1] * o[1] + u[2] * o[2]) + h.kg * gravity * (y - g0);
     },
     step(dt = STEP) { jolt.Step(dt, 1); },
-    dispose() { if (over) return; over = true; for (const h of [...all]) drop(h); for (const s of shapes.values()) s.Release(); shapes.clear(); for (const x of [v, v2, r, q]) J.destroy(x); J.destroy(jolt); },
+    dispose() { if (over) return; over = true; for (const h of [...all]) drop(h); for (const s of shapes.values()) s.Release(); shapes.clear(); folk.Release(); for (const x of [v, v2, r, q]) J.destroy(x); J.destroy(jolt); },
     /** It broke (out of memory, a trap): nothing is asked of it any more, whoever still holds its bodies can let them go. */
     kill() { over = true; all.clear(); for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(api))) if (typeof d.value === "function") api[k] = () => null; },
   };

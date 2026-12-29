@@ -2,6 +2,9 @@
 // call asks viaModel first; the layer (ext/twofive/index.js) answers true when it draws that figure as its role-play
 // model (queued for this frame's 3D pass, at the sticker's own size), so the sticker is left out.
 // t: the figure's clock (a walker's gait clock, core/util.js gaitT: it advances with the ground covered; NaN = standing).
+import { touchOnly } from "../../core/touch.js";
+/** Does the map's zoom go on down to the street (seam.js)? On a computer yes; phones and embeds stay on the map; ?seamless=0 turns it off (tests). */
+export const goesDown = (search = globalThis.location?.search, win = globalThis) => { const q = new URLSearchParams(search); return q.get("seamless") !== "0" && q.get("embed") !== "1" && !touchOnly(win); };
 let f = null, probe = null, aside = null, out = null, fit = null;
 /** The drawn width (css px) of the next figure's carrier (lane, river; 0: free): core/scale.js carrierFit. */
 export const CARRIER = { px: 0 };

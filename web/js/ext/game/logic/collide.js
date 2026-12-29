@@ -130,14 +130,24 @@ export function blocker(rows, half, cell = 10, tags = null, how = null) {
   }
   return { hit, ray, rayAt, top, roof, wall, house, count: N };
 }
-/** Move from (x0, y0) toward (x1, y1) without entering a building: the whole step, else slide along x or y, else stay.
+/** Move from (x0, y0) toward (x1, y1) without entering a building: the whole step, else slide along x or y, else along what is there, else stay.
  *  Who stands nearer to a wall than r already (shoved there) goes on with the berth they have: along it or away, never nearer than the next smaller one. */
 export function slide(x0, y0, x1, y1, hit, r = 0.4) {
   if (hit(x0, y0, r)) r = [0.3, 0.2, 0.1].find((q) => q < r && !hit(x0, y0, q)) ?? r;
   if (!hit(x1, y1, r)) return [x1, y1];
-  if (!hit(x1, y0, r)) return [x1, y0];
-  if (!hit(x0, y1, r)) return [x0, y1];
-  return [x0, y0];
+  const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy), axis = (least) => (Math.abs(dx) > least && !hit(x1, y0, r) ? [x1, y0] : Math.abs(dy) > least && !hit(x0, y1, r) ? [x0, y1] : null);
+  const p = axis(d / 4); if (p) return p;
+  // (neither gets on: along what stands askew or is round, the way that turns least; dead ahead of a post, aside at half the pace to where the way is
+  // open within 0.6 m. Due east at a post the walk stood still for good)
+  if (d < 1e-6 || d > 1) return axis(0) || [x0, y0];
+  for (let a = 0.2618; a < 1.4; a += 0.2618) for (const t of [a, -a]) {
+    const c = Math.cos(a) * Math.cos(t), n = Math.cos(a) * Math.sin(t), x = x0 + dx * c - dy * n, y = y0 + dy * c + dx * n; if (!hit(x, y, r)) return [x, y];
+  }
+  for (const s of [0.3, -0.3, 0.6, -0.6]) {
+    const ux = dx / d, uy = dy / d, a = x0 - uy * s, b = y0 + ux * s, k = (Math.sign(s) * Math.min(d, Math.abs(s))) / 2, x = x0 - uy * k, y = y0 + ux * k;
+    if (!hit(x, y, r) && !hit(a, b, r) && !hit(a + ux * 0.5, b + uy * 0.5, r)) return [x, y];
+  }
+  return axis(0) || [x0, y0];
 }
 /** The free point nearest (x, y) on a growing spiral (a start that falls inside a building), else (x, y). */
 export function freeSpot(x, y, hit, r = 0.5) {
@@ -147,6 +157,21 @@ export function freeSpot(x, y, hit, r = 0.5) {
     if (!hit(px, py, r)) return [px, py];
   }
   return [x, y];
+}
+
+/** Is who stands at (x, y) shut in: no way on foot to more than `most` cells of STEP m, and what stops him is, somewhere, an edge(x, y, r) (what a landmark's
+ *  model has beyond the map's outline: systems/landmarks.js lowEdges), not walls(x, y, r) alone (a yard among houses is a place to be)? */
+export function shutIn(x, y, walls, edge, r = 0.4, most = 1200) {
+  const STEP = 0.5, seen = new Set(["0,0"]), todo = [[0, 0]]; let ours = false;
+  while (todo.length) {
+    const [i, j] = todo.pop();
+    for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) {
+      const k = `${a},${b}`; if (seen.has(k)) continue; const u = x + a * STEP, v = y + b * STEP;
+      if (edge(u, v, r)) { ours = true; continue; } if (walls(u, v, r)) continue;
+      if (seen.size > most) return false; seen.add(k); todo.push([a, b]);
+    }
+  }
+  return ours;
 }
 
 /** Oriented box of a ring (flat [x0, y0, …]) by its longest edge: {cx, cy, ux, uy (long axis), L (long), W (short)}. */

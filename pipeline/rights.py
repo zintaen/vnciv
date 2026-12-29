@@ -14,7 +14,7 @@ SAY = {"claude.md", "claude.local.md", "agents.md", "agents.override.md", "gemin
 # What is taken from outside, file by file: the data of one area, or one new model recipe in a folder of its own (a file beside others could take the
 # place of a module they load). The owner's lists, the files the game reads and existing recipes are not among them.
 AREA = r"web/data/game/measured/([a-z]{2,5}-[0-9]{2,3}-[0-9]{2,3})/(?:[a-z0-9][a-z0-9-]{0,60}\.json|proof/[a-z0-9][a-z0-9-]{0,60}-plan\.svg)"
-RECIPE = r"tools/blender/recipes/([a-z][a-z0-9_]{2,40})/(?:recipe\.py|figures\.json)"
+RECIPE = r"tools/blender/recipes/([a-z][a-z0-9_]{2,63})/(?:recipe\.py|figures\.json)"
 MAY = re.compile(f"{AREA}|{RECIPE}")
 MOST = 200  # files in one pull request from outside
 LOOKED_AT = "# Working rules"  # CODEOWNERS: what stands above this line is only looked at before it goes in

@@ -1,6 +1,7 @@
 """list: what can be built. claim: take one cluster by a draft PR. submit: turn it into a PR for review."""
 import datetime as dt
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ from .check import DATA, ROOT
 
 HERE = Path(__file__).parent
 STALE = 3  # days without a push
+TITLE = r"\[street\] ([a-z]{2,5}-[0-9]{2,3}-[0-9]{2,3})\b.*"
 MIN_100M = 34  # machine minutes for 100 m with round photos (one street, shared Mac)
 
 
@@ -28,27 +30,30 @@ def gh(*a, check=True):
     return subprocess.run(["gh", *a], cwd=ROOT, capture_output=True, text=True, check=check).stdout
 
 
-def claims(L, now=None):
-    """open PRs [{number, title, isDraft, commits:[{committedDate}]}] -> {cluster: (number, days since the last push, stale)}; on a tie the lowest number wins"""
+def claims(L, now=None, title=TITLE, days=STALE):
+    """open PRs [{number, title, isDraft, commits:[{committedDate}]}] -> {cluster: (number, days since the last push, stale)}; on a tie the lowest number wins.
+    Models are claimed by the same rule (pipeline/model_claim.py): title says what is claimed, days how long it holds without a push."""
     now = now or dt.datetime.now(dt.timezone.utc)
     R = {}
     for p in sorted(L, key=lambda p: p["number"]):
-        m = re.fullmatch(r"\[street\] ([a-z]{2,5}-\d{2,3}-\d{2,3})\b.*", p["title"])
+        m = re.fullmatch(title, p["title"])
         if m and m[1] in R and R[m[1]][2]:
             del R[m[1]]  # the older one is stale: the next in line holds it
         if m and m[1] not in R:
-            d = max(dt.datetime.fromisoformat(c["committedDate"].replace("Z", "+00:00")) for c in p["commits"])
-            days = (now - d).total_seconds() / 86400
-            R[m[1]] = (p["number"], round(days, 1), bool(p["isDraft"]) and days > STALE)
+            D = [dt.datetime.fromisoformat(c["committedDate"].replace("Z", "+00:00")) for c in p["commits"]]
+            D = [d for d in D if d < now + dt.timedelta(hours=1)]  # (a day still to come would hold it for ever)
+            old = (now - max(D)).total_seconds() / 86400 if D else math.inf
+            R[m[1]] = (p["number"], round(old, 1), bool(p["isDraft"]) and old > days)
     return R
 
 
-def open_claims():
+def open_claims(title=TITLE, days=STALE, only=None):
+    """The open claims, or only that of one thing; None: nobody is signed in to GitHub."""
     if not shutil.which("gh"):
         return None
     try:
-        L = [p for p in json.loads(gh("pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,isDraft")) if p["title"].startswith("[street]")]
-        return claims([{**p, **json.loads(gh("pr", "view", str(p["number"]), "--json", "commits"))} for p in L])
+        L = [p for p in json.loads(gh("pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,isDraft")) if (m := re.fullmatch(title, p["title"])) and only in (None, m[1])]
+        return claims([{**p, **json.loads(gh("pr", "view", str(p["number"]), "--json", "commits"))} for p in L], title=title, days=days)
     except (subprocess.CalledProcessError, ValueError):
         return None
 

@@ -4,6 +4,7 @@ Nothing is downloaded or changed.
 
     python3 tools/check_links.py                  # print the table
     python3 tools/check_links.py --out links.md   # also write the issue body; prints the number of broken links
+    python3 tools/check_links.py --inside         # only the documents' links to files of the repository: nothing is asked on the network
 
 Polite: one request at a time per host with a pause between them (a few hosts in parallel), a plain User-Agent with
 no personal data, HEAD first (a ranged GET of 1 byte only where a server refuses HEAD). API queries and big downloads
@@ -17,6 +18,7 @@ import datetime as dt
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -53,6 +55,18 @@ def urls_in_data(data=DATA):
             continue
         walk(json.loads(p.read_text(encoding="utf-8")), p.relative_to(data).as_posix())
     return {u: sorted(fs) for u, fs in found.items() if not SKIP_PATH.search(urllib.parse.urlsplit(u).path) and "?" not in u}
+
+
+def inside(root=DATA.parent.parent):
+    """(number of links, [(document, link)] whose file is not there) of the documents git holds; code in them is left out"""
+    n, bad = 0, []
+    for f in subprocess.run(["git", "ls-files", "-z", "*.md"], cwd=root, capture_output=True, text=True, check=True).stdout.split("\0")[:-1]:
+        for u in re.findall(r"\]\(<?([^)\s>]+)", re.sub(r"```.*?```|`[^`\n]*`", "", (root / f).read_text(encoding="utf-8"), flags=re.S)):
+            if not re.match(r"[a-z]+:|#|//", u, re.I):
+                n, p = n + 1, urllib.parse.unquote(re.split("[?#]", u)[0])
+                if not (root / p[1:] if p[0] == "/" else (root / f).parent / p).exists():
+                    bad.append((f, u))
+    return n, bad
 
 
 def pick(urls, per_host, week):
@@ -104,7 +118,12 @@ def main():
     ap.add_argument("--hosts", type=int, default=8, help="hosts checked in parallel")
     ap.add_argument("--pause", type=float, default=1.0, help="seconds between two requests to one host")
     ap.add_argument("--timeout", type=float, default=20)
+    ap.add_argument("--inside", action="store_true", help="only links to files of the repository, off the network")
     a = ap.parse_args()
+    if a.inside:
+        n, bad = inside()
+        print(*(f"  NO {f}: {u}" for f, u in bad), f"{n} links inside, {len(bad)} broken", sep="\n")
+        return 1 if bad else 0
     urls = urls_in_data()
     week = "%d-%02d" % dt.date.today().isocalendar()[:2]
     hosts = pick(urls, a.per_host, week)

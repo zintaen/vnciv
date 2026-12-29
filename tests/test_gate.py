@@ -86,6 +86,7 @@ class Gate(unittest.TestCase):
         self.no("a name that goes on after the right one", {R + "aaa/recipe.py": b"1", R + "aaa/recipe.pyc": b"1"}, "only what BUILD makes", **T)
         self.no("a recipe that is there", {R + "old_one/recipe.py": b"2"}, "only new recipes", **T)
         self.no("a file more for a recipe that is there", {R + "old_one/figures.json": b"{}"}, "only new recipes", **T)
+        self.no("a recipe under another's title", {R + "aaa/recipe.py": b"1"}, "[model] aaa", title="[model] bbb")
         self.no("two recipes", {R + "aaa/recipe.py": b"1", R + "bbb/recipe.py": b"1"}, "one area or one recipe", **T)
         self.no("a workflow", {".github/workflows/x.yml": b"on: push"}, **T)
         self.no("a picture without a street", {A + "claim.json": b"{}", A + "proof/a-plan.svg": b"<svg><script>1</script></svg>"}, "of no street")
@@ -193,6 +194,11 @@ class Gate(unittest.TestCase):
         for m in re.findall(r"python3 (?:-I )?-m (pipeline\S*)", w):  # (a module that cannot be run says nothing and does nothing)
             f = ROOT / m.replace(".", "/")
             self.assertIn("__main__", (f / "__main__.py" if f.is_dir() else f.with_suffix(".py")).read_text(), m)
+
+    def test_a_title_is_only_a_title(self):
+        with unittest.mock.patch.object(check, "ci", lambda *a: a):
+            for a, want in ((["none,x", "false", "--draft"], (["none", "x"], False, "--draft")), (["none,", "true", "--title"], (["none", ""], True, "--title")), ([], ([""], False, None))):
+                self.assertEqual(check.main(["--ci", "A", "B", *a]), ("A", "B", *want))
 
     def test_which_streets_get_pictures(self):
         for files, want in (({A + "b.json": b"{}", A + "a.json": b"{}", A + "claim.json": b"{}"}, "hcm-01-02 a,b\n"), ({A + "claim.json": b"{}"}, ""), ({A + "a.json": b"{}", Z + "b.json": b"1"}, "")):

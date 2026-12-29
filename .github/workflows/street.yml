@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # who was first with this street or model; for one step only, before anything of the pull request is on the disk
 
 concurrency:
   group: street-${{ github.event.pull_request.number }}
@@ -27,6 +28,12 @@ jobs:
           ref: ${{ github.sha }} # main as it is now: the event's base.sha can be as old as the pull request, and with it the checker
           persist-credentials: false
           fetch-depth: 0
+      - name: who holds this street or model
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: python3 -m pipeline.model_claim --holder "$TITLE" > "$RUNNER_TEMP/holder"
       - name: check the PR's data with main's checker
         env:
           N: ${{ github.event.pull_request.number }}
@@ -40,10 +47,12 @@ jobs:
           SENDER: ${{ github.event.sender.login }}
           SENDER_IS: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'COLLABORATOR' || github.event.sender.login == github.event.pull_request.user.login && github.event.pull_request.author_association || 'NONE' }} # who may push to somebody's fork has not their rank
         run: |
+          HOLDER=$(cat "$RUNNER_TEMP/holder")
+          [ -z "$HOLDER" ] || [ "$HOLDER" = "$N" ] || { echo "  NO   #$HOLDER was first with this one: take another, or wait until it is free"; exit 1; }
           git fetch -q --no-tags "https://github.com/$REPO" "refs/pull/$N/head:refs/street/pr"
           [ "$(git rev-parse refs/street/pr)" = "$HEAD_SHA" ] || { echo "the pull request has moved on since: its newer run answers"; exit 1; }
           python3 -I pipeline/rights.py --ci HEAD refs/street/pr "$LOGIN" "$ASSOCIATION" "$SENDER" "$SENDER_IS"
-          python3 -m pipeline.street.check --ci HEAD refs/street/pr --labels "none,$LABELS" --title "$TITLE" $([ "$DRAFT" = true ] && echo --draft)
+          python3 -m pipeline.street.check --ci HEAD refs/street/pr "none,$LABELS" "$DRAFT" "$TITLE"
 
   # Main's game with main's street beside main's game with this pull request's: twelve pairs a street, for the eyes of the reviewer. Again main's code
   # only: the pull request gives its JSON and its proof picture, which the job above has passed for this very commit. No secret, no token on the disk, and
@@ -53,6 +62,8 @@ jobs:
     needs: street
     if: ${{ !github.event.pull_request.draft && startsWith(github.event.pull_request.title, '[street] ') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 75
     env:
       PW: playwright==1.65.2

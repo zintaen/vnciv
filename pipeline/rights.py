@@ -92,7 +92,7 @@ def main(a):
     bad = sorted({b for w in W for b in (*refused([f for _, _, f in C], *w), *shapes(C, *w, there))}) if who else ["nobody named"]
     print("\n".join("  NO   " + clean(b) for b in bad[:50]) + (f"\n  and {len(bad) - 50} more" if len(bad) > 50 else "") or "every changed file is one this person may change")
     if any(f.startswith("tools/blender/recipes/") for _, _, f in C):
-        print("  note a recipe is code: a main developer reads it whole before anybody runs it")
+        print("  note a recipe is code: a main developer reads it whole before anybody runs it, in a sandbox; built anew, it is held against the old one: pipeline/model_compare.py, tools/model_pairs.py")
     return bool(bad)
 
 

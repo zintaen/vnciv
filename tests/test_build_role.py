@@ -286,7 +286,8 @@ class Gate(unittest.TestCase):
     def test_proof_picture_is_only_a_drawing(self):
         F = {"claim.json": "{}", "proof/x-plan.svg": '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'}
         self.assertTrue(any("proof" in e for e in check.cluster(F)[0]))
-        self.assertFalse(any("proof" in e for e in check.cluster({"claim.json": "{}", "proof/x-plan.svg": proof.plan({**S, "name": "<script>"})})[0]))
+        self.assertNotIn("<script", proof.plan({**S, "name": "<script>"}))
+        self.assertFalse(any("proof" in e for e in check.cluster({"claim.json": "{}", "x.json": json.dumps(S), "proof/x-plan.svg": proof.plan(S)})[0]))
 
 
 class Claims(unittest.TestCase):

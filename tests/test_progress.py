@@ -174,7 +174,7 @@ class Progress(unittest.TestCase):
         self.assertEqual(said("friend", "COLLABORATOR"), [rule, "pipeline/rights.py"])
         for f in ("docs/Agents/rules.md", "claude.md", "web/CLAUDE.md", ".claude/rules/x.md", "pipeline/__init__.py", "pipeline/progress.html", "docs/agentſ/RULES.md", "web/.claude/x.json", ".agents/skills/a/SKILL.md", ".cursor/rules/x.mdc", ".mcp.json"):
             self.assertTrue(rights.kept(f), f)
-        with mock.patch("pipeline.rights.subprocess.run", return_value=mock.Mock(stdout=rule + "\0")), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch("pipeline.rights.changes", return_value=[("100644", "M", rule)]), contextlib.redirect_stdout(io.StringIO()):
             self.assertFalse(rights.main(["--ci", "a", "b", "zintaen", "OWNER", "zintaen", "OWNER"]))
             self.assertTrue(rights.main(["--ci", "a", "b", "zintaen", "OWNER", "friend", "COLLABORATOR"]))  # pushed to the owner's pull request
             self.assertTrue(rights.main(["--ci", "a", "b"]))

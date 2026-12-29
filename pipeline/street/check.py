@@ -2,12 +2,14 @@
 data files and runs nothing out of them. python -m pipeline street check [CLUSTER] | --ci BASE HEAD [--labels a,b]"""
 import json
 import math
+import os
 import re
 import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 
+from ..rights import AREA, changes, clean
 from . import dated, rules
 
 try:
@@ -15,27 +17,30 @@ try:
 except ImportError:
     colours = None  # nothing passes without it (tones)
 from .measure.metres import FRAME, scale
+from .proof import plan
 from .rules import KINDS, LIMITS
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = "web/data/game/measured/"
-CLUSTER = re.compile(r"[a-z]{2,5}-\d{2,3}-\d{2,3}")
-OWN = re.compile(rf"{DATA}({CLUSTER.pattern})/(claim|entry|reread|built|[a-z0-9][a-z0-9-]{{0,60}})\.json|{DATA}({CLUSTER.pattern})/proof/[a-z0-9-]+\.svg")
+CLUSTER = re.compile(r"[a-z]{2,5}-[0-9]{2,3}-[0-9]{2,3}")
+OWN = re.compile(AREA)
 ITEMS = ("fronts", "trees", "pits", "lamps", "signs", "marks", "covers", "bays", "furniture", "paving", "ramps")
 UNREAD = ("signs", "lamps", "covers", "furniture")  # the finder is wrong here too often to stand unread (docs/STREET_RULES.md, Changes)
 SRC = {"auto", "read", "measured", "inferred"}
 SOURCES = {"mapillary", "kartaview", "osm", "overture", "openbuildings", "web"}  # closed sources are not on the list, so they are refused
-PHOTO = re.compile(r"\d{13,20}|karta-\d{8,12}")  # Mapillary (longer than any phone number) or KartaView
-STRETCH = re.compile(r"\d{1,12}[-:/.\d]{0,60}")
-DATE = re.compile(r"20\d\d-[01]\d-[0-3]\d")
-OSM = re.compile(r"(node|way|relation)/\d{1,12}")
+PHOTO = re.compile(r"[0-9]{13,20}|karta-[0-9]{8,12}")  # Mapillary (longer than any phone number) or KartaView
+STRETCH = re.compile(r"[0-9]{1,12}[-:/.0-9]{0,60}")
+DATE = re.compile(r"20[0-9]{2}-[01][0-9]-[0-3][0-9]")
+OSM = re.compile(r"(node|way|relation)/[0-9]{1,12}")
+RESERVED = ("approved.json", "index.json", "classes.json")  # names of the owner's and the game's own lists
+BIG, MANY = 3_000_000, 5_000  # bytes in a file, things in a list
 NOTES = ("claim.json", "entry.json", "reread.json", "built.json")  # beside the streets
 KEYS = {"id", "asof", "name", "axis", "length", "day", "kerbs", "openings", "zebra", "tactile", "cables", "across", "life", "inferred", "sources", "rules", "frame", "complete", "stretches", "city", "place", "night",
         # ground, corners and houses in the side streets: the game's finer fields (docs/DATA_CONTRACTS.md, "Measured streets")
         "kerb_line", "kerb_form", "corners", "crosses", "section", "profile", "a0", "a1", "side_streets", "side_fronts", "centre", "footpath_line", "drains", "manholes",
         "looked", "changes", "gone", "tree_pits", "verges", "yards", "earth", "patches", "lights", "busy", "colours", *ITEMS}
 PHONE = re.compile(r"(?:\+?\d[ .()\-]*){8,}")
-ODD = re.compile(r"[<>\x00-\x08\x0b\x0c\x0e-\x1f\u200b-\u200f\u202a-\u202e\u2066-\u2069]|https?://|www\.", re.I)
+ODD = re.compile(r"[<>\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\ufff9-\ufffb\U000e0000-\U000e0fff]|https?://|www\.", re.I)
 
 
 def phone(s):
@@ -61,6 +66,20 @@ def strings(v):
     elif isinstance(v, list):
         for x in v:
             yield from strings(x)
+
+
+def read(t):
+    """A file's JSON as every reader takes it: no number that is none, no name twice (one reader would see the first, another the last)."""
+    def real(s):
+        if not math.isfinite(v := float(s)):
+            raise ValueError(f"{s[:20]} is no number")
+        return v
+
+    def once(P):
+        if len(d := dict(P)) < len(P):
+            raise ValueError("a name stands twice in one object")
+        return d
+    return json.loads(t, parse_constant=real, parse_float=real, object_pairs_hook=once)
 
 
 def kerb(D, a):
@@ -196,6 +215,9 @@ def street(D):
         E.append(f"fields nobody asked for: {sorted(set(D) - KEYS)}")
     if not (isinstance(D["axis"], list) and len(D["axis"]) > 1 and all(isinstance(p, list) and len(p) == 2 and num(p[0], 102, 110) and num(p[1], 8, 24) for p in D["axis"])):
         return ["axis must be [lon, lat] points in Vietnam"]
+    for k in ("axis", "kerbs", "openings", *ITEMS):
+        if isinstance(D.get(k), list) and len(D[k]) > MANY:
+            return [f"{k}: {len(D[k])} things, at most {MANY}"]
     if not num(D["length"], 5, 3000) or not D["kerbs"] or not all(isinstance(k, dict) and all(num(k.get(q), -200, 3200) for q in ("a0", "a1", "left", "right")) for k in D["kerbs"]):
         return ["length or kerbs are not usable"]
     if not isinstance(D["sources"], list) or set(map(str, D["sources"])) - SOURCES:
@@ -380,21 +402,20 @@ def paths(names, labels=()):
 
 def cluster(files, labels=None):
     """files: {path under the cluster's folder: text}. labels: None on your own machine."""
-    E, W, S = [], [], {}
+    E, W, S, proofs = [], [], {}, {}
     for f, t in files.items():
         n = Path(f).name
-        if len(t) > 3_000_000:
+        if len(t) > BIG:
             E.append(f"{n}: larger than 3 MB")
         elif f.endswith(".svg"):
-            if re.search(r"<\s*(script|image|foreignObject|use|a|style|iframe)\b|\bon\w+\s*=|href|url\(|<!", t, re.I):
-                E.append(f"{n}: a proof picture may hold only lines, shapes and text")
+            proofs[n] = t  # (drawn again below)
         else:
             try:
-                D = json.loads(t, parse_constant=lambda c: math.nan)
+                D = read(t)
                 if not isinstance(D, dict):
                     raise ValueError
-            except (ValueError, RecursionError):
-                E.append(f"{n}: not a JSON object")
+            except (ValueError, RecursionError) as x:
+                E.append(f"{n}: not a JSON object ({x})")
                 continue
             if n in NOTES:
                 if any(ODD.search(s) or len(s) > 300 or phone(s) for s in strings(D) if not re.fullmatch(r"\d{3}-[\da-f]{6}|20\d\d-\d\d-\d\d|(?=.*[a-fx])[\da-fx]{10}", s)):
@@ -431,12 +452,16 @@ def cluster(files, labels=None):
                 E += [f"{Path(f).name}: {x}" for x in scene(S.get("built.json", {}).get(Path(f).stem), files[f])]
             except (KeyError, TypeError, AttributeError, IndexError):
                 E.append(f"built.json: {Path(f).stem} is not usable")
-            if not any(p.endswith(f"{Path(f).stem}-plan.svg") for p in files):
+            p = proofs.pop(f"{Path(f).stem}-plan.svg", None)
+            if p is None:
                 E.append(f"{Path(f).name}: no proof picture")
+            elif not any(Path(f).name in e for e in E) and p != plan(D):  # (nothing in it but what these lines draw from the data)
+                E.append(f"{Path(f).name}: the proof picture is not the one this data gives: measure writes it anew")
         if labels is not None and "entry-passed" not in labels:
             E.append("the entry test of this builder is not graded yet (label entry-passed, set by a maintainer)")
         elif labels is None:
             W.append("the entry test is graded by a maintainer: without the label entry-passed CI stays red")
+    E += [f"{n}: a proof picture of no street here" for n in proofs]  # (also where there is no street at all)
     return E, W
 
 
@@ -453,43 +478,70 @@ def git(*a, cwd=ROOT):
     return subprocess.run(["git", *a], cwd=cwd, capture_output=True, text=True, check=True).stdout
 
 
+# The review of a street from outside (docs/agents/BUILD.md): what this check has looked at, and what only eyes can say, on the pictures before and after
+MACHINE = ("only files of its own area, plain ones, nothing taken away", "every commit signed off by who made it", "every kind of thing counted twice, or said to be missing", "every thing with its photo, day and source",
+           "read by a second reader", "nothing stands in the road or in another thing", "the built scene is the data", "colours within their range", "no phone number, link or hidden character", "the proof picture is drawn from this data")
+EYE = ("it lies where the map has it", "nothing passes through anything", "no real detail was left out", "by day and by night it looks like the streets beside it", "the sources and their licences are what they are said to be", "no private person, no number plate, no phone number to be read")
+
+
+def summary(cid, failed):
+    """The two lists on the run's own page, when GitHub gives one."""
+    if f := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(f, "a", encoding="utf-8") as o:
+            o.write(f"### {cid}\n\n" + ("**Not yet: the points are in the log of this check.**\n" if failed else "By machine, all met:\n\n" + "".join(f"- [x] {x}\n" for x in MACHINE) + "\nBy eye, on the pictures (job \"street pictures\"), before anybody says yes:\n\n" + "".join(f"- [ ] {x}\n" for x in EYE)
+                                               + "\nThen \"Squash and merge\": only what stands at the end was checked, not what earlier commits held.\n"))
+
+
 def ci(base, head, labels, draft=False, title=None, cwd=ROOT):
-    """Reads the PR as data (git show), runs only the code of the base branch."""
-    names = [f for f in git("diff", "--name-only", "--no-renames", "-z", f"{base}...{head}", cwd=cwd).split("\0") if f]
-    cid, E = paths(names, labels)
+    """Reads the PR as data (git show), runs only the code of the base branch. Whatever goes wrong in here is a no."""
+    try:
+        return _ci(base, head, labels, draft, title, cwd)
+    except Exception as x:  # (hostile data: say what kind of fault, not a page of it)
+        return report("the check", [f"this data cannot be read ({type(x).__name__}: {str(x)[:120]})"], [])
+
+
+def _ci(base, head, labels, draft, title, cwd):
+    C = changes(base, head, cwd)
+    cid, E = paths([f for _, _, f in C], labels)
     if cid is None:
-        print("no street data in this PR: nothing to check")
+        print("no street data in this PR: nothing to check here")
         return 0
     if title is not None and not re.match(rf"\[street\] {cid}\b", title):
         E.append(f"the title must begin with [street] {cid}, so that everybody sees who holds it")
-    modes = {l.split("\t")[1]: l.split()[0] for l in git("ls-tree", "-r", head, "--", DATA, cwd=cwd).splitlines()}
-    E += [f"{f}: only plain files" for f in modes if f.startswith(DATA + cid + "/") and modes[f] != "100644"]
-    if any(not l for l in git("log", "--no-merges", "--format=%(trailers:key=Signed-off-by,valueonly,separator=%x2C)", f"{base}..{head}", cwd=cwd).split("\n")[:-1]):
-        E.append("every commit needs the person's sign-off (git commit -s; what it confirms: docs/CONTRIBUTING.md, Your sign-off)")
+    pre = DATA + cid + "/"
+    L = [(*l.split("\t")[0].split(), l.split("\t")[1]) for l in git("ls-tree", "-r", "-l", "-z", head, "--", pre, cwd=cwd).split("\0") if l]  # (mode, kind, name of the content, bytes, path)
+    E += [f"{f}: only plain files" for m, _, _, _, f in L if m != "100644"]
+    E += [f"{f}: larger than {BIG // 1_000_000} MB" for _, _, _, n, f in L if n.isdigit() and int(n) > BIG]  # (asked before a byte of it is read)
+    E += [f"{f}: a name kept for the project's own lists" for *_, f in L if Path(f).name in RESERVED]
+    signed = git("log", "--no-merges", "--format=%ae%x1f%ce%x1f%(trailers:key=Signed-off-by,valueonly,separator=%x2C)", f"{base}..{head}", cwd=cwd).split("\n")
+    if any(not any(f"<{q}>" in s for q in (a, c) if q) for a, c, s in (l.split("\x1f", 2) for l in signed if l)):
+        E.append("every commit needs the sign-off of the person who made it (git commit -s; what it confirms: docs/CONTRIBUTING.md, Your sign-off)")
     if draft and not E:
-        print("a draft: only the files it touches are checked")
-    elif not E:
-        pre = DATA + cid + "/"
-        F = {f[len(pre):]: git("show", f"{head}:{f}", cwd=cwd) for f in modes if f.startswith(pre)}
-        e, _ = cluster(F, labels)
-        E += e
-        others = {}
-        for f in modes:
-            if OWN.fullmatch(f) and f.endswith(".json") and Path(f).name not in NOTES:
-                try:
-                    others[f] = json.loads(git("show", f"{head}:{f}", cwd=cwd))
-                except ValueError:
-                    pass
-        if not E:
-            E += [x for x in joins(others)]
+        print("a draft: only which files it touches was checked, nothing in them")
+        return 0
+    if not E:
+        F = {f[len(pre):]: git("show", f"{head}:{f}", cwd=cwd) for *_, f in L}
+        E += cluster(F, labels)[0]
+        if not E:  # the areas beside it as main has them
+            others = {pre + f: read(t) for f, t in F.items() if f.endswith(".json") and f not in NOTES}
+            for f in git("ls-tree", "-r", "-z", "--name-only", base, "--", DATA, cwd=cwd).split("\0"):
+                if OWN.fullmatch(f) and f.endswith(".json") and Path(f).name not in NOTES and not f.startswith(pre):
+                    others[f] = json.loads(git("show", f"{base}:{f}", cwd=cwd))
+            E += joins(others)
+    if any(s == "M" and Path(f).name not in NOTES and f.endswith(".json") for _, s, f in C):
+        print("  note this street is on main already: compare the pictures from before and after")
+    summary(cid, E)
     return report(cid, E, [])
 
 
 def report(cid, E, W):
-    for k, n in Counter(E).items():
-        print("  NO   " + re.sub(r"[^\x20-\x7e\u00a0-\u1eff]", "?", k) + (f"  (x{n})" if n > 1 else ""))
+    N = Counter(E)
+    for k, n in list(N.items())[:200]:
+        print("  NO   " + clean(k) + (f"  (x{n})" if n > 1 else ""))
+    if len(N) > 200:
+        print(f"  and {len(N) - 200} more")
     for w in W:
-        print("  note " + w)
+        print("  note " + clean(w))
     print(f"{cid}: " + (f"{len(E)} things to put right" if E else "passes"))
     return 1 if E else 0
 
@@ -498,6 +550,13 @@ def main(a):
     if a[:1] == ["--ci"]:
         lab = a[a.index("--labels") + 1].split(",") if "--labels" in a else []
         return ci(a[1], a[2], lab, "--draft" in a, a[a.index("--title") + 1] if "--title" in a else None)
+    if a[:1] == ["--streets"]:  # BASE HEAD: the area of a pull request and its changed streets, for the pictures (names of the exact shape only)
+        C = [M for _, s, f in changes(a[1], a[2]) if s != "D" and f.endswith(".json") and (M := OWN.fullmatch(f)) and Path(f).name not in NOTES + RESERVED]
+        if len({m[1] for m in C}) != 1:
+            print("no streets of one area", file=sys.stderr)
+            return 1
+        print(C[0][1], ",".join(sorted(Path(m[0]).stem for m in C)))
+        return 0
     ids = [x for x in a if CLUSTER.fullmatch(x)] or sorted(p.name for p in (ROOT / DATA).glob("*-*-*") if CLUSTER.fullmatch(p.name))
     if not ids:
         print("no cluster in web/data/game/measured yet")

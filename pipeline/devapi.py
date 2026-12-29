@@ -1228,7 +1228,7 @@ def thumb_path(key, root: Path) -> Path:
 
 def _pictured(root: Path) -> set[str]:
     have = {f.stem: f.stat().st_mtime for f in (root / THUMBS).glob("*.webp")}
-    return {k for k, m in M.models(root).items() if m["file"] and m["file"].exists() and have.get(k.replace("=", "-"), 0) >= m["file"].stat().st_mtime}
+    return {k for k, m in M.models(root).items() if m["file"] and m["file"].exists() and have.get(k.replace("=", "-"), -1) >= m["file"].stat().st_mtime}
 
 
 def _ref_sheet_path(

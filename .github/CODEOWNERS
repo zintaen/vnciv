@@ -1,3 +1,7 @@
+# What comes from outside or decides what goes into the game: looked at before it goes in, yet no working rule. It stays above the rules: the last line that fits counts.
+/web/data/game/measured/ @zintaen
+/tools/blender/recipes/ @zintaen
+/data/entity-review.json @zintaen
 # Working rules: only the owner changes them (docs/agents/RULES.md). GitHub reads this file from main and asks for the owner's approval.
 AGENTS.md @zintaen
 AGENTS.override.md @zintaen

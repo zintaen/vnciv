@@ -24,12 +24,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (main, not the PR)
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.sha }} # main as it is now: the event's base.sha can be as old as the pull request, and with it the checker
           persist-credentials: false
           fetch-depth: 0
       - name: check the PR's data with main's checker
         env:
           N: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           TITLE: ${{ github.event.pull_request.title }}
           DRAFT: ${{ github.event.pull_request.draft }}
@@ -37,8 +38,55 @@ jobs:
           LOGIN: ${{ github.event.pull_request.user.login }}
           ASSOCIATION: ${{ github.event.pull_request.author_association }}
           SENDER: ${{ github.event.sender.login }}
-          SENDER_IS: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'COLLABORATOR' || github.event.pull_request.author_association }}
+          SENDER_IS: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'COLLABORATOR' || github.event.sender.login == github.event.pull_request.user.login && github.event.pull_request.author_association || 'NONE' }} # who may push to somebody's fork has not their rank
         run: |
           git fetch -q --no-tags "https://github.com/$REPO" "refs/pull/$N/head:refs/street/pr"
+          [ "$(git rev-parse refs/street/pr)" = "$HEAD_SHA" ] || { echo "the pull request has moved on since: its newer run answers"; exit 1; }
           python3 -I pipeline/rights.py --ci HEAD refs/street/pr "$LOGIN" "$ASSOCIATION" "$SENDER" "$SENDER_IS"
           python3 -m pipeline.street.check --ci HEAD refs/street/pr --labels "none,$LABELS" --title "$TITLE" $([ "$DRAFT" = true ] && echo --draft)
+
+  # Main's game with main's street beside main's game with this pull request's: twelve pairs a street, for the eyes of the reviewer. Again main's code
+  # only: the pull request gives its JSON and its proof picture, which the job above has passed for this very commit. No secret, no token on the disk, and
+  # nothing is written into a cache that main's own runs read.
+  pictures:
+    name: street pictures
+    needs: street
+    if: ${{ !github.event.pull_request.draft && startsWith(github.event.pull_request.title, '[street] ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      PW: playwright==1.65.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (main, not the PR)
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: the checked data goes into main's files
+        env:
+          N: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          git fetch -q --no-tags "https://github.com/$REPO" "refs/pull/$N/head:refs/street/pr"
+          [ "$(git rev-parse refs/street/pr)" = "$HEAD_SHA" ] || { echo "the pull request has moved on since: its newer run answers"; exit 1; }
+          python3 -m pipeline.street.check --streets HEAD refs/street/pr > streets.txt
+          read -r AREA STREETS < streets.txt
+          git checkout -q refs/street/pr -- "web/data/game/measured/$AREA"
+          for s in $(echo "$STREETS" | tr , ' '); do python3 -m pipeline street game "$AREA" "$s"; done
+          echo "AREA=$AREA" >> "$GITHUB_ENV"; echo "STREETS=$STREETS" >> "$GITHUB_ENV"
+      - run: python3 tools/store.py pull --web
+      - run: python3 tools/store.py pull --dev
+      - run: sh tools/ci_browser.sh
+      - name: pictures before and after
+        run: uv run --no-project --with "$PW" --with pillow python tools/street_pictures.py "$AREA" pictures --streets "$STREETS" --minutes 45 --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: street-pictures
+          path: pictures
+          if-no-files-found: ignore
+          retention-days: 30

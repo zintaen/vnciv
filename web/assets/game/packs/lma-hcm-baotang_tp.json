@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-baotang_tp.glb.gz",
-  "bytes": 394614,
-  "glb_bytes": 1997704,
+  "bytes": 382173,
+  "glb_bytes": 1909456,
   "assets": [
    "lma_baotang_tp"
   ]
@@ -11,83 +11,99 @@
   "lma_baotang_tp": {
    "pack": "lma-hcm-baotang_tp",
    "size": [
-    77.39,
+    77.52,
     26.2,
-    79.46
+    79.1
    ],
    "min": [
-    -36.681,
+    -36.693,
     0.0,
-    -37.946
+    -37.734
    ],
    "foot": [
     [
-     -33.2,
-     -17.2
+     -32.9,
+     -16.2
     ],
     [
-     -33.0,
-     -17.4
+     -32.7,
+     -16.4
     ],
     [
-     -19.2,
-     -29.7
+     -18.4,
+     -28.9
     ],
     [
-     -7.1,
-     -40.0
+     -7.7,
+     -38.3
+    ],
+    [
+     -7.4,
+     -38.4
     ],
     [
      -6.5,
-     -39.3
+     -39.0
     ],
     [
-     -1.1,
-     -33.2
+     30.1,
+     2.2
     ],
     [
-     4.3,
-     -27.2
+     30.8,
+     2.9
     ],
     [
-     39.0,
-     12.4
+     33.2,
+     5.7
     ],
     [
-     38.2,
-     13.0
+     38.1,
+     11.3
     ],
     [
-     27.1,
-     22.6
+     37.7,
+     11.9
     ],
     [
-     12.7,
-     34.3
+     37.5,
+     12.2
     ],
     [
-     12.5,
-     34.5
+     26.7,
+     22.2
     ],
     [
-     -8.6,
-     16.2
+     26.7,
+     22.2
     ],
     [
-     -8.9,
-     16.0
+     13.1,
+     34.6
+    ],
+    [
+     12.9,
+     34.8
+    ],
+    [
+     -8.5,
+     16.1
+    ],
+    [
+     -8.7,
+     15.9
     ],
     [
      -16.9,
-     6.8
+     6.9
     ],
     [
      -17.1,
-     6.6
+     6.7
     ]
    ],
-   "verts": 56536,
-   "tris": 30910,
+   "verts": 54040,
+   "tris": 29514,
    "tint": [],
    "note": "Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre",
    "lod": 0,
@@ -156,38 +172,38 @@
    "pack": "lma-hcm-baotang_tp",
    "kind": "kit",
    "class": "landmark",
-   "radius": 43.299,
+   "radius": 43.302,
    "lods": [
     {
      "level": 0,
      "file": "lma-hcm-baotang_tp.glb.gz",
-     "tris": 30910,
-     "verts": 56536,
-     "bytes": 394614,
+     "tris": 29514,
+     "verts": 54040,
+     "bytes": 382173,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-baotang_tp-l1.glb.gz",
-     "tris": 15453,
-     "verts": 29199,
-     "bytes": 260525,
+     "tris": 14757,
+     "verts": 27614,
+     "bytes": 254285,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-baotang_tp-l2.glb.gz",
-     "tris": 2370,
-     "verts": 4134,
-     "bytes": 38262,
+     "tris": 2346,
+     "verts": 4110,
+     "bytes": 40025,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-baotang_tp-l3.glb.gz",
-     "tris": 854,
-     "verts": 1596,
-     "bytes": 16844,
+     "tris": 902,
+     "verts": 1668,
+     "bytes": 18523,
      "screen": 0
     }
    ]

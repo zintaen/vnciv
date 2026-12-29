@@ -1,7 +1,8 @@
 // Where a street leaves a junction (core/streetplan.js), for what is painted on it: no line, crossing, stop line or arrow out on the
 // shared carriageway. Pure: node-tested by mouths.test.mjs.
 const rank = (z) => (z.src === "inferred" ? 2 : z.src === "seen" ? 1 : 0);
-const HALF = 1.6, FREE = 0.5, BACK = 1.5; // m: half a crossing's length along the street; between it and the junction; from it to its stop line (QCVN 41:2024, 7.1: 1.5 to 3)
+import { crossHalf } from "../../../core/space.js";
+const FREE = 0.5, BACK = 1.5; // m: between a crossing and the junction; from it to its stop line (QCVN 41:2024, 7.1: 1.5 to 3)
 
 /** The places round (x, y) where a street begins: [{x, y, ux, uy (away from the junction), hw, d (m from there to its middle)}]. Only where a street of traffic
  *  meets it: past an alley's mouth the lines go on. */
@@ -28,7 +29,7 @@ export function inJunctions(plan, row) {
   }
   return out;
 }
-const on = (z, x, y, more) => Math.abs((x - z.x) * z.ux + (y - z.y) * z.uy) < HALF + more && Math.abs((x - z.x) * z.uy - (y - z.y) * z.ux) < z.w / 2;
+const on = (z, x, y, more) => Math.abs((x - z.x) * z.ux + (y - z.y) * z.uy) < crossHalf(z) + more && Math.abs((x - z.x) * z.uy - (y - z.y) * z.ux) < z.w / 2;
 /** Arrows of streets that run into one another do not lie on each other: the first stays. */
 function apart(L) {
   const out = [], cells = new Map();
@@ -44,21 +45,25 @@ export function offJunctions(plan, zebras, laneMarks) {
   const round = (x, y) => { const L = [], i = Math.floor(x / 24), j = Math.floor(y / 24); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) L.push(...(cells.get(`${i + a},${j + b}`) || [])); return L; };
   const into = (x, y, ux, uy, w, room) => { // (the mouth it lies in, and how far it has to go)
     let far = null; for (const m of mouthsNear(plan, x, y)) { const c = m.ux * ux + m.uy * uy, u = (x - m.x) * m.ux + (y - m.y) * m.uy, o = Math.abs((x - m.x) * m.uy - (y - m.y) * m.ux); if (Math.abs(c) > 0.8 && o < Math.max(1.5, w / 4) && u < room && u > -m.d - 1 && (!far || room - u > far.go)) far = { m, go: room - u }; } return far; };
-  const same = (p, q) => { // (a photo's place is some metres off: within 24 m on one street with no junction between, it is the crossing that is there already)
-    const dx = q.x - p.x, dy = q.y - p.y, D = Math.hypot(dx, dy); if (D > 24 || Math.abs(p.ux * q.ux + p.uy * q.uy) < 0.9 || Math.abs(dx * p.uy - dy * p.ux) > Math.min(p.w, q.w) / 2) return false;
+  const same = (p, q) => { // (a photo's place is some metres off: within 24 m, both as the sources have them and as they were moved, on one street with no junction between, it is the crossing that is there already)
+    const dx = q.x - p.x, dy = q.y - p.y, D = Math.hypot(dx, dy), P = p.of || [p.x, p.y], Q = q.of || [q.x, q.y]; if (Math.max(D, Math.hypot(Q[0] - P[0], Q[1] - P[1])) > 24 || !D || Math.abs(p.ux * q.ux + p.uy * q.uy) < 0.9 || Math.abs(dx * p.uy - dy * p.ux) > Math.min(p.w, q.w) / 2) return false;
     return !mouthsNear(plan, (p.x + q.x) / 2, (p.y + q.y) / 2).some((m) => { const x = m.x - m.ux * m.d - p.x, y = m.y - m.uy * m.d - p.y, u = (x * dx + y * dy) / D; return u > 0 && u < D && Math.abs(x * dy - y * dx) / D < 15; });
   };
-  for (const z of (zebras || []).slice().sort((a, b) => rank(a) - rank(b))) {
-    let q = z; const a = into(z.x, z.y, z.ux, z.uy, z.w, HALF + FREE);
-    if (a) { if (a.go > 16) continue; q = { ...z, x: z.x + a.m.ux * a.go, y: z.y + a.m.uy * a.go }; if (into(q.x, q.y, q.ux, q.uy, q.w, HALF + FREE - 0.01)) continue; }
-    const L = round(q.x, q.y); let hit = false;
-    for (let o = -q.w / 2 + 0.3; o <= q.w / 2 && !hit; o += 0.8) hit = L.some((p) => on(p, q.x - q.uy * o, q.y + q.ux * o, HALF + FREE));
-    if (hit || (q.src === "seen" && L.some((p) => same(p, q)))) continue; const k = key(q.x, q.y); (cells.get(k) || cells.set(k, []).get(k)).push(q); kept.push(q);
+  const fit = (z) => {
+    let q = z; const H = crossHalf(z) + FREE, a = into(z.x, z.y, z.ux, z.uy, z.w, H);
+    if (a) { if (a.go > 16) return null; q = { ...z, x: z.x + a.m.ux * a.go, y: z.y + a.m.uy * a.go }; if (into(q.x, q.y, q.ux, q.uy, q.w, H - 0.01)) return null; }
+    const L = round(q.x, q.y); for (let o = -q.w / 2 + 0.3; o <= q.w / 2; o += 0.8) if (L.some((p) => on(p, q.x - q.uy * o, q.y + q.ux * o, H))) return null;
+    return q.src === "seen" && L.some((p) => same(p, q)) ? null : q;
+  };
+  for (const z of (zebras || []).slice().sort((a, b) => rank(a) - rank(b))) { // (one the map or a photo has, with no room as wide as its street asks: the narrowest there is, 3 m)
+    const q = fit(z) || (z.src !== "inferred" && z.cls < 4 ? fit({ ...z, cls: 4 }) : null); if (!q) continue;
+    const k = key(q.x, q.y); (cells.get(k) || cells.set(k, []).get(k)).push(q); kept.push(q);
   }
-  const B = HALF + BACK + 0.1; // (a stop line that would lie on the next crossing or out in the next junction is not drawn)
-  for (const z of kept) if (z.stops?.length) z.stops = z.stops.filter((t) => { const x = z.x - t * z.ux * B, y = z.y - t * z.uy * B; return !into(x, y, z.ux, z.uy, z.w, 0.2) && !round(x, y).some((p) => p !== z && on(p, x, y, 1)); });
+  const back = (z) => crossHalf(z) + BACK + 0.1; // (a stop line that would lie on the next crossing or out in the next junction is not drawn)
+  for (const z of kept) if (z.stops?.length) z.stops = z.stops.filter((t) => { const B = back(z), x = z.x - t * z.ux * B, y = z.y - t * z.uy * B; return !into(x, y, z.ux, z.uy, z.w, 0.2) && !round(x, y).some((p) => p !== z && on(p, x, y, 1)); });
   const leaving = (x, y, ux, uy, w, room) => mouthsNear(plan, x, y).some((m) => { const u = (x - m.x) * m.ux + (y - m.y) * m.uy; return m.ux * ux + m.uy * uy > 0.8 && u > -m.d - 1 && u < room && Math.abs((x - m.x) * m.uy - (y - m.y) * m.ux) < Math.max(1.5, w / 4); }); // (nobody stops just after a junction)
-  for (const z of kept) if (z.stops?.length) z.stops = z.stops.filter((t) => !leaving(z.x - t * z.ux * B, z.y - t * z.uy * B, t * z.ux, t * z.uy, z.w, 8));
+  for (const z of kept) if (z.stops?.length) z.stops = z.stops.filter((t) => !leaving(z.x - t * z.ux * back(z), z.y - t * z.uy * back(z), t * z.ux, t * z.uy, z.w, 8));
   const clear = (a, w, half) => !into(a.x, a.y, a.ux, a.uy, w, half) && !round(a.x, a.y).some((p) => Math.abs(p.ux * a.ux + p.uy * a.uy) > 0.7 && on(p, a.x, a.y, half + BACK + 0.5));
-  return { zebras: kept, laneMarks: laneMarks && { stops: laneMarks.stops.filter((s) => clear(s, s.w, 0.5) && !leaving(s.x, s.y, s.ux, s.uy, s.w, 20)), arrows: apart(laneMarks.arrows.filter((a) => clear(a, 40, a.cls <= 1 ? 3 : 1.5))) } };
+  const lined = (s) => round(s.x, s.y).some((z) => z.stops?.some((t) => t * (z.ux * s.ux + z.uy * s.uy) > 0.8) && Math.abs((s.x - z.x) * z.ux + (s.y - z.y) * z.uy) < 9 && Math.abs((s.x - z.x) * z.uy - (s.y - z.y) * z.ux) < z.w / 2); // (lane_marks.js asked where the crossing stood before it was moved: one line, not two)
+  return { zebras: kept, laneMarks: laneMarks && { stops: laneMarks.stops.filter((s) => clear(s, s.w, 0.5) && !lined(s) && !leaving(s.x, s.y, s.ux, s.uy, s.w, 20)), arrows: apart(laneMarks.arrows.filter((a) => clear(a, 40, a.cls <= 1 ? 3 : 1.5))) } };
 }

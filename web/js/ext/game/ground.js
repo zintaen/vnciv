@@ -8,9 +8,10 @@
 // (Lambert) reads the albedo only: the same data, albedo-forward. Illustrative surface over the measured land use.
 import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { preserveGm } from "./detail/mask.js";
-import { Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "../../vendor/three/three.module.js";
+import { Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector2, Vector3 } from "../../vendor/three/three.module.js";
 import { reflectance, screenCode } from "../../core/util.js";
-import { SKYU, SKY_GLSL } from "./look/sky.js";
+import { W as SHORE_W } from "./shore.js";
+import { SKYU, SKY_GLSL, OPEN_WATER, skClock } from "./look/sky.js";
 
 const NL = 8; // layers in the arrays (ground.json layers, in order)
 export const GROUND = {
@@ -145,13 +146,15 @@ export function loadGroundTextures(G) {
   })().catch((e) => { console.warn("game: ground textures", e); return false; }));
 }
 
-const V = "attribute vec4 lu;\nattribute vec4 gw0;\nattribute vec4 gw1;\nvarying vec4 vLu;\nvarying vec4 vW0;\nvarying vec4 vW1;\nvarying vec3 vWP;\nvarying vec3 vWN;";
-const FR = `varying vec4 vLu;\nvarying vec4 vW0;\nvarying vec4 vW1;\nvarying vec3 vWP;\nvarying vec3 vWN;
+const V = "attribute vec4 lu;\nattribute vec4 gw0;\nattribute vec4 gw1;\nvarying vec4 vLu;\nvarying vec4 vW0;\nvarying vec4 vW1;\nvarying vec3 vWP;\nvarying vec3 vWN;\nvarying vec3 vEP; varying vec3 vTP;";
+const FR = `varying vec4 vLu;\nvarying vec4 vW0;\nvarying vec4 vW1;\nvarying vec3 vWP;\nvarying vec3 vWN;\nvarying vec3 vEP; varying vec3 vTP;
+uniform sampler2D uShore; uniform float uShoreOn;
 uniform float uMirror; uniform float uStubble; uniform float uTime; uniform float uTex; uniform float uCover;
 uniform highp sampler2DArray uGA; uniform highp sampler2DArray uGN; uniform vec2 uNear; uniform float uTile[${NL}];
-${SKY_GLSL}uniform float uNight;
-uniform float uRows; uniform vec3 uRowSoil; uniform float uGeo; uniform float uLand; uniform vec3 uWood;
-vec3 gN; float gR; vec3 gE; float gWet; float gMir = 0.0;
+${SKY_GLSL}${OPEN_WATER}
+uniform float uNight;
+uniform float uRows; uniform vec3 uRowSoil; uniform float uGeo; uniform float uLand; uniform vec3 uWood; const vec3 uSeaC = vec3(${reflectance("#3f7fa6").map((v) => v.toFixed(4)).join(", ")}); // (country.json's sea)
+vec3 gN; float gR; vec3 gE; float gWet; float gMir = 0.0; float gOpen = 0.0; float gShore = 0.0; float gBare = 0.0;
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(gh(i), gh(i + vec2(1.0, 0.0)), f.x), mix(gh(i + vec2(0.0, 1.0)), gh(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -167,14 +170,19 @@ void layer(int i, float w, vec2 p, vec2 gx, vec2 gy, float mixv, inout vec4 A, i
 #endif
 }
 vec3 paint(vec3 base) {
+  // the shore of the sea (shore.js): d m from its line, over it land. There the sea's cells colour no land and the land's no water (rivers and ponds keep their own rule)
+  float sd0 = 999.0, sandy = 0.0, muddy = 0.0;
+  if (uShoreOn > 0.5) { vec4 s = texture2D(uShore, (vTP.xz * 256.0 + 1.0) / 258.0); if (s.b < (s.r < 0.5 ? 0.5 : 0.01)) { /* (sea up to half way into a river: shore.js shoreAt) */ sd0 = s.r * 255.0 - 128.0; sandy = s.g; muddy = s.a; gShore = 1.0 - smoothstep(112.0, 124.0, sd0); /* (as far inland as a cell of sea tints the ground) */ } }
+  float seaW = gShore * smoothstep(1.5, -1.5, sd0) * (1.0 - smoothstep(uShoreOn > 1.5 ? 8.0 : 0.5, uShoreOn > 1.5 ? 10.0 : 1.0, vTP.y));
+  if (gShore > 0.0 && vLu.w > 0.01) base = mix(base, vLu.w < 0.9 ? clamp((base - uSeaC * vLu.w) / (1.0 - vLu.w), uWood * 0.6, vec3(0.6)) : uWood, gShore * (1.0 - seaW));
   gN = normalize(vWN); gR = 0.92; gE = vec3(0.0); gWet = 0.0;
   vec2 p = vWP.xz; float far = clamp(1.0 - length(fwidth(p)) / 3.0, 0.0, 1.0);
   float dist = length(cameraPosition - vWP);
   float near = uTex * (1.0 - smoothstep(uNear.x, uNear.y, dist));
-  if ((far <= 0.0 || vLu.x + vLu.y + vLu.z < 0.02) && near <= 0.0 && vLu.w < 0.02) return base;
+  if ((far <= 0.0 || vLu.x + vLu.y + vLu.z < 0.02) && near <= 0.0 && vLu.w < 0.02 && gShore <= 0.0) return base;
   float slope = 1.0 - clamp(vWN.y, 0.0, 1.0);
   // what is laid on as a picture (crowns, soil, grass) comes from the side where the ground is steeper than ~45°: from above it was drawn out into streaks down a cliff. (The change runs along a ragged line)
-  vec3 fN = abs(normalize(cross(dFdx(vWP), dFdy(vWP)))); // (the face's own: the smooth one is a slope's, not its cliff's)
+  vec3 fN = abs(normalize(cross(dFdx(vEP), dFdy(vEP)) + vec3(0.0, 0.0, 1e-12)) * mat3(viewMatrix)); // (the face's own: the smooth one is a slope's, not its cliff's; from the eye: 122 km from the origin a place in the world is known to 8 mm, two pixels had the same one and no normal: dark dots on Phú Quốc's sand)
   vec2 pc = fN.y < 0.7 + 0.12 * (gn((vWP.xz + vWP.y) / 2.0) - 0.5) ? vec2(fN.x > fN.z ? vWP.z : vWP.x, vWP.y) : p;
   vec2 blk = floor(p / 190.0); float a = gh(blk) * 1.57; mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a)); vec2 q = R * p;
   // flat fields: plots in blocks (each block turned its own way), bunds between them, a canal along each block's edge
@@ -236,6 +244,10 @@ vec3 paint(vec3 base) {
   // water: the class's (rivers, ponds) + flooded paddies + canals, near the camera (the far paint stands for it)
   float wet = clamp(vLu.w + vLu.x * max(flood, canal), 0.0, 1.0);
   wet = smoothstep(0.35, 0.6, wet) * (1.0 - smoothstep(0.012, 0.022, slope)); // (level, with a shore: the land data's 100 m cells of water ran up the hillsides)
+  gOpen = uLand > 0.5 ? smoothstep(0.35, 0.6, vLu.w) * (1.0 - smoothstep(0.012, 0.022, slope)) : 0.0; // (the class's own water is open water like the sheet and the rivers: two shades lay side by side)
+  if (gShore > 0.0) {
+    wet = mix(wet, max(seaW, smoothstep(0.35, 0.6, vLu.x * max(flood, canal)) * (1.0 - smoothstep(0.012, 0.022, slope))), gShore); gOpen = uLand > 0.5 ? mix(gOpen, seaW, gShore) : 0.0;
+  }
   if (near > 0.0) {
     vec2 gx = dFdx(pc), gy = dFdy(pc); vec4 A = vec4(0.0); vec3 N = vec3(0.0); float mv = smoothstep(0.3, 0.7, gn(pc / 9.0));
     layer(0, vW0.x, pc, gx, gy, mv, A, N); layer(1, vW0.y, pc, gx, gy, mv, A, N); layer(2, vW0.z, pc, gx, gy, mv, A, N); layer(3, vW0.w, pc, gx, gy, mv, A, N);
@@ -266,6 +278,15 @@ vec3 paint(vec3 base) {
       gR = mix(gR, A.a, near);
     }
   }
+  if (gShore > 0.0 && seaW < 1.0) { // sand or mud by what the shore is made of (shore.js), darker where the waves reach; rock where it is steep
+    float n1 = gn(p / 9.0), n2 = gn(p / 2.3), low = 1.0 - smoothstep(4.0, 7.0, vTP.y);
+    float strip = low * (1.0 - smoothstep(30.0, 44.0, sd0 + (n1 - 0.5) * 16.0)) * smoothstep(0.75, 0.9, fN.y), sandW = sandy * strip, mudW = muddy * strip, rockW = (1.0 - smoothstep(0.72, 0.86, fN.y)) * (1.0 - smoothstep(25.0, 45.0, sd0)) * (1.0 - smoothstep(12.0, 25.0, vTP.y));
+    vec3 grain = vec3(1.0); if (near > 0.0) { float ts = 1.0 / uTile[3]; grain = mix(grain, textureGrad(uGA, vec3(pc * ts, 3.0), dFdx(pc) * ts, dFdy(pc) * ts).rgb / max(textureLod(uGA, vec3(0.5, 0.5, 3.0), 20.0).rgb, vec3(0.02)), near); }
+    col = mix(col, vec3(0.52, 0.44, 0.30) * (0.9 + 0.12 * n1 + 0.08 * n2) * grain * mix(0.62, 1.0, smoothstep(1.0, 9.0, sd0 + (n2 - 0.5) * 3.0)), sandW);
+    col = mix(col, vec3(0.13, 0.11, 0.085) * (0.75 + 0.3 * n1 + 0.2 * n2) * mix(0.6, 1.0, smoothstep(1.0, 14.0, sd0)), mudW);
+    col = mix(col, vec3(0.17, 0.16, 0.14) * (0.6 + 0.5 * gn(pc / 1.7) + 0.3 * gn(pc / 6.0)), rockW);
+    gBare = max(max(sandW, mudW), rockW);
+  }
   if (wet > 0.01) {
     float fade = clamp(1.0 - dist / 260.0, 0.0, 1.0);
     float t = uTime;
@@ -286,12 +307,12 @@ vec3 paint(vec3 base) {
 const LAND = `
 if (uLand > 0.5) {
   vec2 p = vWP.xz + vWP.y * vec2(0.6, 0.35); float dist = length(cameraPosition - vWP), px = length(fwidth(p)), v = gn(p / 140.0) * 0.6 + gn(p / 47.0) * 0.4, up = 1.0 - clamp(vWN.y, 0.0, 1.0);
-  float dry = vLu.w * (1.0 - gWet), wood = clamp(vLu.z + dry * smoothstep(0.012, 0.03, up), 0.0, 1.0), k = clamp(vLu.x + vLu.y + wood, 0.0, 1.0) * smoothstep(20.0, 60.0, dist) * (1.0 - gWet);
+  float dry = vLu.w * (1.0 - gWet) * (1.0 - gShore), wood = clamp(vLu.z + dry * smoothstep(0.012, 0.03, up), 0.0, 1.0), k = clamp(vLu.x + vLu.y + wood, 0.0, 1.0) * smoothstep(20.0, 60.0, dist) * (1.0 - gWet) * (1.0 - gBare);
   vec3 land = mix(diffuseColor.rgb, uWood, dry);
   float cr = mix(0.5, gn(p / 11.0) * 0.6 + gn(p / 4.7) * 0.4, clamp(1.7 - px * 0.35, 0.0, 1.0)), st = gn(p / 38.0); // (crowns and stands, as long as a pixel can hold them)
   land *= mix(vec3(1.0), mix(vec3(0.76, 0.84, 0.92), vec3(1.24, 1.16, 1.08), v), k);
   land *= mix(1.0, mix(0.5, 1.5, smoothstep(0.2, 0.8, cr * 0.7 + st * 0.3)), wood * k);
-  float turf = max((vLu.z + vLu.y) * (1.0 - smoothstep(45.0, 75.0, dist)), wood) * (1.0 - gWet); // (between the blades: turf, not bare earth)
+  float turf = max((vLu.z + vLu.y) * (1.0 - smoothstep(45.0, 75.0, dist)), wood) * (1.0 - gWet) * (1.0 - gBare); // (between the blades: turf, not bare earth)
   diffuseColor.rgb = mix(land, uWood * (0.7 + 0.7 * gn(p * 1.7)) , 0.72 * turf * smoothstep(0.25, 0.6, gn(p / 3.1) * 0.5 + 0.35));
 }`;
 /** The land's colours in a region (vehmix's) this month (1 … 12): {class: "#rrggbb"}, linear shares as the vertex colours are, from the
@@ -312,19 +333,20 @@ export function landPalette(doc, region, month) {
 /** Patch a terrain material (MeshLambertMaterial with vertexColors) to paint the ground; geometry needs lu, gw0, gw1;
  *  rows: the region's tree-crop rows ({m, soil}, classWeights W.rows) or null; geo: the terraces are geometry here
  *  (cover.js), no painted bands; wood: the role-play's wooded slope, "#rrggbb" (landPalette), without it the 2.5D map's plain land. */
-export function groundMaterial(m, rows = null, geo = false, wood = null) {
+export function groundMaterial(m, rows = null, geo = false, wood = null, shore = null, coarse = false) {
+  let tex = null; if (shore) { const d = new Uint8Array(4 * SHORE_W * SHORE_W); for (let i = 0; i < SHORE_W * SHORE_W; i++) { d[4 * i] = shore.d[i]; d[4 * i + 1] = shore.sand[i]; d[4 * i + 2] = shore.river[i]; d[4 * i + 3] = shore.mud[i]; } tex = new DataTexture(d, SHORE_W, SHORE_W, RGBAFormat); tex.magFilter = tex.minFilter = LinearFilter; tex.needsUpdate = true; m.addEventListener("dispose", () => tex.dispose()); }
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, GROUND, SKYU, { uRows: { value: rows?.m || 0 }, uRowSoil: { value: new Color(rows?.soil || "#000000") }, uGeo: { value: geo ? 1 : 0 }, uLand: { value: wood ? 1 : 0 }, uWood: { value: new Vector3(...reflectance(wood || "#5a7147")) } }); // (rows: the tile's region's, classWeights)
+    Object.assign(s.uniforms, GROUND, SKYU, { skClock, uShore: { value: tex }, uShoreOn: { value: !tex ? 0 : coarse ? 2 : 1 /* (far off, in cells of 100 m, the ground rises from the line at once: the sea lies on it) */ }, uRows: { value: rows?.m || 0 }, uRowSoil: { value: new Color(rows?.soil || "#000000") }, uGeo: { value: geo ? 1 : 0 }, uLand: { value: wood ? 1 : 0 }, uWood: { value: new Vector3(...reflectance(wood || "#5a7147")) } }); // (rows: the tile's region's, classWeights)
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + V)
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvLu = lu; vW0 = gw0; vW1 = gw1; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);");
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvEP = mvPosition.xyz; vLu = lu; vW0 = gw0; vW1 = gw1; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal); vTP = vec3(transformed.x / 6400.0, transformed.y, transformed.z / 6400.0);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FR)
       .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = paint(diffuseColor.rgb);" + LAND)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = gR;")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += gE;");
-    s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.a *= 1.0 - gMir * skMask;"); // (post.js SSR: the water's mask)
+    s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", "if (gOpen > 0.0) { float m; vec3 e = vWP - cameraPosition; outgoingLight = mix(outgoingLight, openWater(vWP, normalize(e), length(e), m), gOpen); gMir = mix(gMir, m, gOpen); }\n#include <opaque_fragment>\ngl_FragColor.a *= 1.0 - gMir * skMask;"); // (post.js SSR: the water's mask)
   };
-  m.customProgramCacheKey = () => "ground2";
+  m.customProgramCacheKey = () => "ground5";
   m.userData.gm = { ...m.userData.gm, ground: { uni: GROUND, rows: rows?.m || 0, rowSoil: rows?.soil || "#000000", geo: !!geo } };
   return preserveGm(m);
 }

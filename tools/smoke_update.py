@@ -48,8 +48,16 @@ def serve(root):
 
         def do_GET(self):
             now["asked"].append(self.path.split("?")[0])
+            self.directory = now["root"]  # (asked now, not when the connection was opened: WebKit opens one ahead of its need, and the one from before the change brought the old page: red twice in eight runs)
             del self.headers["If-Modified-Since"]  # (this server knows only the date, and the old checkout's may be the newer one: "not changed" gave the old sw.js; the live site compares content)
             super().do_GET()
+
+        def translate_path(self, path):
+            f = super().translate_path(path)
+            if "/js/chunks/" in path and not Path(f).exists():  # (as deployed: the last build's chunks go along, tools/keep_chunks.py; the map still open asks for one as the server changes)
+                self.directory = str(root)
+                f = super().translate_path(path)
+            return f
 
         def end_headers(self):
             self.send_header("Cache-Control", "max-age=0, must-revalidate")
@@ -64,7 +72,7 @@ def serve(root):
     return f"http://localhost:{srv.server_address[1]}/", now, missing
 
 
-def until(pg, expr, timeout):
+def until(pg, expr, timeout, more=None):
     """(wait_for_function's own polling is an eval, which the built page's CSP refuses)"""
     t0 = time.time()
     while time.time() < t0 + timeout / 1000:
@@ -76,7 +84,11 @@ def until(pg, expr, timeout):
         except Exception:  # noqa: BLE001 (the page is being loaded again)
             pass
         pg.wait_for_timeout(250)
-    raise TimeoutError(f"{timeout / 1000:.0f} s waiting for {expr[:110]}")
+    try:  # (a red says what was there instead)
+        is_ = pg.evaluate("JSON.stringify([location.pathname, document.querySelector('meta[name=build]')?.content, !!window.__game, !!window.__game?.save, !!document.querySelector('.gm'), document.body?.innerText.slice(0, 120)])")
+    except Exception as e:  # noqa: BLE001
+        is_ = f"the page does not answer: {str(e)[:120]}"
+    raise TimeoutError(f"{timeout / 1000:.0f} s waiting for {expr[:110]}; there is {is_}{more() if more else ''}")
 
 
 def visit(browser, old, new, was, sha, travelled):
@@ -106,7 +118,7 @@ def visit(browser, old, new, was, sha, travelled):
     now["asked"].clear()
     loads.clear()
     pg.goto(base + "travel")
-    until(pg, f"document.querySelector('meta[name=build]')?.content === '{sha}' && {game}", 180000)
+    until(pg, f"document.querySelector('meta[name=build]')?.content === '{sha}' && {game}", 180000, lambda: f"; asked of the server: {now['asked'][:6]}; /travel loaded {len(loads)} times")
     pg.wait_for_timeout(5000)
     see(len(loads) <= 2, f"/travel loaded {len(loads)} times: {loads}")
     see("/js/travel.js" in now["asked"], "js/travel.js did not come from the new build")
@@ -117,7 +129,7 @@ def visit(browser, old, new, was, sha, travelled):
     until(pg, ACTIVE, WAIT)
     pg.wait_for_timeout(3000)
     pg.goto(base + "travel")  # (Chromium: a map page kept for Back has the old worker taken up again by the map)
-    until(pg, f"document.querySelector('meta[name=build]')?.content === '{sha}' && {game}", 180000)
+    until(pg, f"document.querySelector('meta[name=build]')?.content === '{sha}' && {game}", 180000, lambda: f"; asked of the server: {now['asked'][:6]}; /travel loaded {len(loads)} times")
     pg.wait_for_timeout(3000)
     see(now["asked"].count("/js/travel.js") >= 2, "back to the map and into the game again: js/travel.js did not come from the new build")
     see(pg.evaluate(OWN) in ("", sha), f"back to the map and into the game again: the worker of {pg.evaluate(OWN) or 'nobody'} answers")

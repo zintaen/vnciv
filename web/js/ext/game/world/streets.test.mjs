@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { fitScene, fitRoads, snapBuildings, GAP } from "./streets.js";
 import { isRealJunction, signSpots } from "./spots.js";
-import { furniture, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, runsWithin, scheduledAt, MIN_GAP, stepWalker, crossing, pedSignals, surfaceRail } from "./place.js";
+import { furniture, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, runsWithin, scheduledAt, MIN_GAP, stepWalker, crossing, blocksZebra, pedSignals, surfaceRail } from "./place.js";
 import { zebraSpots } from "../geom.js";
 import { joined, joints, ribbonCorners, surfaceOf, KERB_M, PAVE, SIDEWALK, createSpace, segPoly, inRing, ringDist } from "../../../core/space.js";
 import { ribbons, topOf } from "../geom.js";
@@ -152,7 +152,18 @@ assert.ok(onCarriage > 0, "they do cross");
   assert.equal(pedSignals(g, () => "green")(z, 0), false);
   assert.equal(pedSignals(g, () => "red")({ x: 500, y: 500, ux: 1, uy: 0 }, 0), null, "no signal near");
 }
+// who keeps people off a crossing: a vehicle on the stripes or too near to stop, not one standing at its line, driving off or far enough
+{
+  const z = { x: 0, y: 0, ux: 1, uy: 0, w: 8, cls: 3 }, car = (x, v, y = -2, h = 0) => blocksZebra(z, { x, y, h, v, len: 4.4, w: 1.8 });
+  assert.ok(car(0, 0), "stands on it"); assert.ok(car(-12, 8), "too near to stop");
+  assert.ok(!car(-7, 0), "waits at its line"); assert.ok(!car(-35, 8), "can stop"); assert.ok(!car(8, 8), "has driven over it");
+  assert.ok(!car(-8, 6, -8, Math.PI / 2), "drives along the cross street");
+}
 // separation: walkers closer than MIN_GAP are pushed apart where they stay on foot
+{ // (three in a line between a kerb and a house: the middle one was pushed to and fro and stood in the others)
+  const L = new Float64Array([0, 0, 0.4, 0, 0.7, 0]); separate(L, (x, y) => x >= 0 && x <= 0.7 && Math.abs(y) < 1);
+  for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) assert.ok(Math.hypot(L[2 * a] - L[2 * b], L[2 * a + 1] - L[2 * b + 1]) > 0.45, `${a} and ${b} apart: ${L}`);
+}
 const P = new Float64Array([10, 20, 10.1, 20, 10.05, 20.1]);
 separate(P, () => true);
 for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(Math.hypot(P[2 * i] - P[2 * j], P[2 * i + 1] - P[2 * j + 1]) >= MIN_GAP - 0.02);
@@ -212,7 +223,7 @@ assert.ok(scheduledAt(trs[0], 599, 0, [0, 0, 0]) && scheduledAt(trs[0], 640, 0, 
     poles: { classes: [3], every_m: 16, sides: [1], r: 0.25 },
     lamps: { classes: [], every_m: 38, sides: [-1], r: 0.2 },
   });
-  assert.ok(pf.trees.length > 0 && pf.poles.length === 0, "poles sharing tree spots are excluded when within 2.4 m");
+  assert.ok(pf.trees.length > 0 && pf.poles.length > 0 && pf.poles.every(([x, y]) => pf.trees.every(([a, b]) => Math.hypot(x - a, y - b) >= 2.4)), "a pole whose place a tree has stands aside, 2.4 m from the trunk");
   const pf2 = furniture(PS, PS.roads, psp, rng(11), {
     trees: { classes: [3], every_m: 32, sides: [1], r: 0.4 },
     poles: { classes: [3], every_m: 16, sides: [1], r: 0.25 },
@@ -284,4 +295,17 @@ console.log(`streets.test: ok (${roads.length} pieces, ${people.length} walkers,
   assert.deepEqual(p.ms.map(east).sort((a, b) => a - b), [3, 3, 30], "every house keeps its whole outline");
   const { buildings } = await import("../geom.js"), low = buildings(p.ms.filter((r) => r.posts), () => 0, { detail: false }), ys = Array.from(low.position).filter((_, i) => i % 3 === 1);
   assert.ok(Math.abs(Math.min(...ys) + 0.35) < 1e-6 && ys.some((y) => Math.abs(y - 1.2) < 1e-3), "its floor is up on posts, their feet under the land");
+}
+// the street trees by the street (place.js treeRule): spacing in the rules' ranges, the tall kinds only where the pavement is widest, none within 5 m of a corner
+{
+  const { treeRule, lampSides, FURNITURE: FN } = await import("./place.js"), T = FN.trees;
+  assert.deepEqual([[1], [1, 0, 0, 1, 0], [3], [4]].map((r) => treeRule(T, r)), [[14, true], [14, true], [12, false], [16, false]]); assert.deepEqual(treeRule(T, Object.assign([1], { walk: 1.5 })), [16, false]);
+  const on = (w) => [0, 1].map((k) => lampSides(FN.lamps, Object.assign([2], { w }))(k).join()); assert.deepEqual([6, 9, 13].map(on), [["-1", "-1"], ["-1", "1"], ["-1,1", "-1,1"]]); // (TCVN 13608:2023: one side, staggered, facing)
+  const C = { half_m: 300, roads: [[3, -200, 0, 0, 0], [3, 0, 0, 200, 0], [3, 0, 0, 0, 200], [3, 0, -200, 0, 0]] }, tsp = createSpace(C, { roads: C.roads }), L = furniture(C, C.roads, tsp, rng(5), { ...FN, poles: { ...FN.poles, classes: [] }, lamps: { ...FN.lamps, classes: [] } }).trees;
+  assert.ok(L.length > 40 && L.every(([x, y, k, middle]) => middle && k === 0)); for (const [x, y] of L) for (const d of [-4.9, 4.9]) assert.ok(tsp.clear(x + d, y) >= 0 || tsp.clear(x, y) > 5 || Math.abs(y) > Math.abs(x), `${[x, y]}`);
+}// trees 12 m apart take no power pole's place: a pole stands a little aside, 2.4 m from every trunk
+{
+  const C = { half_m: 600, roads: [[2, -500, 0, 500, 0]] }, sp = createSpace(C, { roads: C.roads }), F = furniture(C, C.roads, sp, rng(5));
+  assert.equal(F.poles.length, 31); assert.ok(F.poles.every(([x, y]) => F.trees.every(([a, b]) => Math.hypot(x - a, y - b) >= 2.4)));
+  assert.equal(F.lamps.length, 43, 'the lamps keep their 23 m'); assert.ok(F.trees.length > 140 && F.lamps.every(([x, y]) => F.trees.every(([a, b]) => Math.hypot(x - a, y - b) >= 5)), 'no trunk within 5 m of a lamp');
 }

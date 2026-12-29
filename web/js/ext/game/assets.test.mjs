@@ -141,7 +141,7 @@ for (const [name, m] of Object.entries(kit.assets)) {
   const groups = g.groups?.length || 0;
   if (groups > 1) assert.ok(pos.count === m.verts || pos.count === m.verts * groups, `${name} verts (${pos.count} vs ${m.verts} × ${groups})`);
   else assert.equal(pos.count, m.verts, `${name} verts`);
-  if (/^tree_/.test(name)) { // (its boughs over the street are cut: clearStem)
+  if (/^tree_/.test(name)) { // (no bough hangs into the street: clearStem; limbs.test.mjs: each whole)
     const W = g.attributes.wind, wood = (k) => !W || W.getY(k) < 0.01;
     const P = g.attributes.position, X = g.index.array, c = Math.min(4.5 / 0.85, 0.55 * g.boundingBox.max.y); assert.ok(X.length / 3 > 0.5 * m.tris && X.length / 3 <= m.tris, `${name} keeps its crown`);
     for (let i = 0; i < X.length; i += 3) { const v = [X[i], X[i + 1], X[i + 2]], low = Math.min(...v.map((k) => P.getY(k))); assert.ok(low >= c || wood(v[0]) && v.every((k) => P.getY(k) >= c - 0.7 || Math.hypot(P.getX(k), P.getZ(k)) < 1.4) || v.every((k) => Math.hypot(P.getX(k), P.getZ(k)) < (low < 0.3 ? 1.6 : 0.6 + 0.2 * low)), `${name}: a bough hangs into the street`); }
@@ -392,4 +392,7 @@ console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, $
   const now = layer(); await settle(100); assert.ok(now.drawn() >= 3, "the second one too, and nothing throws over the first");
   const kit = A.getAsset(model).geometry, all = kit.attributes.position.array.length; now.root.traverse((o) => { if (o.geometry) A.dropGeometry(o.geometry); }); // (world.js dispose: the scene is left)
   assert.ok(all > 0 && kit.attributes.position.array.length === all && kit.index.array.length > 0, "the next scene draws the same kit model: its shape is still there");
+  // left before its plants were laid, and no frame after it: nothing keeps them (the waiting list did, and with them the whole city)
+  const [v8, vm] = [await import("node:v8"), await import("node:vm")]; v8.setFlagsFromString("--expose-gc"); const gc = vm.runInNewContext("gc");
+  const left = (() => { const l = layer(); letGo(l.tile, new Set()); return new WeakRef(l.root); })(); await new Promise((ok) => setTimeout(ok, 50)); gc(); assert.equal(left.deref(), undefined, "the layer left is gone");
 }

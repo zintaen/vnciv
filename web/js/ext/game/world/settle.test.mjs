@@ -37,3 +37,10 @@ test("bones are worked out but not walked through by the drawing, save those som
   const twin = man.clone(); s.add(twin); settle(s); assert.equal(drawn().filter((o) => o.isBone).length, 4);
   const arm = new Bone(), bag = new Mesh(); arm.add(bag); hip.add(arm); assert.ok(drawn().includes(bag), "a limb that comes with something on it");
 });
+
+test("a bone worked out half way through a pose, then put as it was in the last picture, is drawn as it ends", () => {
+  const s = new Scene(), man = new Group(), hip = new Bone(), leg = new Bone(), bag = new Object3D(); s.add(man); man.add(hip); hip.add(leg); leg.add(bag); leg.position.y = 1; bag.position.y = 1;
+  const pose = () => { hip.rotation.x = 0.5; man.updateMatrixWorld(true); hip.rotation.x = 2; }, z = () => +bag.matrixWorld.elements[14].toFixed(6); // (pose.js, then physics/doll.js)
+  for (let i = 0; i < 3; i++) { pose(); settle(s); assert.equal(z(), +(2 * Math.sin(2)).toFixed(6), `picture ${i}`); }
+  let n = 0; const m = leg.updateMatrix; leg.updateMatrix = function () { n++; m.call(this); }; settle(s); settle(s); assert.equal(n, 0, "and rests again");
+});

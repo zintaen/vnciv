@@ -208,7 +208,7 @@ test("zero-asset sound starts lazily on gesture, updates listener + 6 pooled pan
       assert.equal(snd.cue("bike_whirr", { speed: 8 }), true);
       assert.equal(snd.cue("boat_swish"), true);
       assert.equal(snd.cue("landmark"), true);
-      for (const c of ["whiff", "bonk", "dizzy", "crash", "camera", "pho_clink", "horn_jam", "vendor_cry"]) assert.equal(snd.cue(c), true, `cue '${c}' plays cleanly`);
+      for (const c of ["whiff", "bonk", "crash", "camera", "pho_clink", "horn_jam", "vendor_cry"]) assert.equal(snd.cue(c), true, `cue '${c}' plays cleanly`);
 
       // Focus/visibility suspend & resume
       env.win.emit("blur");
@@ -323,6 +323,7 @@ test("vehicleCue distinguishes bicycle from motorbikes/cars and train telemetry 
     { id: "off", kind: "train", active: false, live: [0, 0, 0], p: { pts: [1, 1, 5, 5] } },
     { id: "se1", kind: "train", active: true, live: [10, 0, 0], p: { pts: [500, 500, 600, 600] } },
   ];
+  assert.equal(readTelemetry({ below: true, world: {}, C: {} }), false, "silent under the map");
   const st = readTelemetry({
     C: { roads: [] }, px: 0, py: 0, yaw: 0, pitch: 0, hour: 12,
     world: { weather: () => ({ rain: 0, cloud: 0 }), trains: () => trains },

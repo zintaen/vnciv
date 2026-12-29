@@ -10,6 +10,7 @@ import { free } from "../../../core/util.js";
 import { createRain } from "../rain.js";
 import { getAsset, kitMaterial, kitPatch, lodPatch, q8, rmBind, RMU, LODU, BATCHU } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { track, wear } from "../look/shade.js";
+import { WOODS } from "./place.js";
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 
@@ -690,6 +691,17 @@ const FACADE_KIT = /^(no|mr|tw|co)_/; // facade and roof modules: the building's
 
 // --- building materials: a see-through hole between the camera and the player (dithered) ----------------------------
 const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() }, uHole: { value: 0 }, uClear: { value: 0 } }; // (uClear: 0 … 1, a flight comes down through the crowns: they open wider round the eye, flight.js; uHole 0: off, the camera arm stops short of buildings instead: mode.js)
+// The eye (w: uClear), and what it looks at, some 50, 100 and 150 ms ago: a tall prop is whole or gone, and passes from one to the other as these
+// say so one after another. Fading by its distance alone, a post that happened to stand 0.9 m off the look stayed a column of dots for good.
+Object.assign(HOLE, { uPast: { value: [0, 1, 2].map(() => new Vector4()) }, uPastTo: { value: [0, 1, 2].map(() => new Vector3()) } });
+const PAST_MS = 50, eyes = []; // [ms, eye, to] of the last frames, the oldest first
+/** The look moves on to `eye` → `to`: what the last frame had is remembered. */
+function lookFrom(eye, to, now = performance.now()) {
+  const q = eyes.length > 40 ? eyes.shift() : [0, new Vector4(), new Vector3()];
+  q[0] = now; q[1].copy(HOLE.uEye.value); q[1].w = HOLE.uClear.value; q[2].copy(HOLE.uFocus.value); eyes.push(q);
+  for (let k = 0; k < 3; k++) { let i = eyes.length - 1; while (i > 0 && now - eyes[i][0] < PAST_MS * (k + 1) - 8) i--; HOLE.uPast.value[k].copy(eyes[i][1]); HOLE.uPastTo.value[k].copy(eyes[i][2]); }
+  HOLE.uEye.value.copy(eye); HOLE.uFocus.value.copy(to);
+}
 const SUNU = { uSunDir: { value: new Vector3(0.4, 0.8, 0.3) }, uSunColor: { value: new Color("#fff1d6") }, uSunUp: { value: 1 } };
 // G1.6: the box version of a kit house (vertices with kitc, geom.js) is dropped within uKit.z m of uKit.xy, where the
 // kit's modules draw it (the shadow pass keeps the boxes: the house's volume casts the shadow)
@@ -723,7 +735,7 @@ if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 2.6 
   // the player (a tight 1.8 m tube growing slightly toward the player, using non-inverted smoothstep + max(tp, 0) so
   // edge0 <= edge1 always holds in GLSL, keeping nearby sidewalk trees intact during 360 camera orbits)
   vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d); float tp0 = max(tp, 0.0);
-  float line = tp > 0.0 && tp < L - 1.0 ? (1.0 - smoothstep(1.8 + 0.06 * tp0, 2.8 + 0.08 * tp0, length(vWp - uEye - d * tp))) * (1.0 - smoothstep(L - 2.2, L - 1.0, tp)) : 0.0; // (a soft end: a bough across it is not cut through)
+  float line = tp > 0.0 && tp < L - 1.0 ? (1.0 - smoothstep(1.8 + 0.06 * tp0, 2.8 + 0.08 * tp0, length(vWp - uEye - d * tp))) * (1.0 - smoothstep(L - 2.2, L - 1.0, tp)) * (1.0 - uClear) : 0.0; // (a soft end: a bough across it is not cut through)
   // and a canopy directly over the camera eye (tight 3.2..4.8 m column above eye.y + 0.25..1.4 so nearby street canopies
   // never shimmer or dissolve horizontally while orbiting)
   float over = vWp.y > uEye.y + 0.25 ? (1.0 - smoothstep(3.2, 4.8, length(vWp.xz - uEye.xz))) * smoothstep(uEye.y + 0.25, uEye.y + 1.4, vWp.y) : 0.0;
@@ -758,20 +770,23 @@ if (vLeaf > 0.5 && uSunUp > 0.01) {
   reflectedLight.directSpecular *= 0.2; // (a leaf's wax glints, it is no mirror: at full strength a crown against the sun went white)
 }`;
 // --- tall props (trees with their whitewash, lamp and sign posts, poles, traffic lights, parasols, stalls): one that
-// stands between the camera and the player, or round the camera, fades whole (dithered) by the plan distance of its foot
+// stands between the camera and the player, or round the camera, fades whole (dithered, over 0.15 s: uPast) by the plan distance of its foot
 // to the sightline, so no base, collar or board is left hanging; not where the sightline passes well over it (an air
-// view) nor under its foot (a lamp on a bridge above), nor in the first person (gpu.js seeGone: its TSL version)
-const SEE = `float seeGone(vec3 o, vec4 r) { // (r: whole within r.x + r.y t m of the sightline, t m along it, nothing beyond r.z + r.w t)
-  vec2 ab = uFocus.xz - uEye.xz, p = o.xz - uEye.xz; float L = length(ab), tp = dot(p, ab / max(L, 0.001)), t = clamp(tp, 0.0, L);
-  float y = mix(uEye.y, uFocus.y, t / max(L, 0.001)) - o.y;
-  return (1.0 - smoothstep(r.x + r.y * t, r.z + r.w * t, length(p - ab / max(L, 0.001) * t))) * (1.0 - smoothstep(L - 0.9, L - 0.3, tp))
-    * smoothstep(-4.0, -2.5, y) * (1.0 - smoothstep(7.0, 10.0, y)) * smoothstep(1.0, 2.0, L);
-}`;
+// view) nor under its foot (a lamp on a bridge above), nor in the first person (gpu.js seeGone: its TSL version), nor from a flight 18 m
+// off and more (uClear, coming in from 6 m): at its speed a tree beside the way was gone and back within 0.1 s
+const SEE = `float seeAt(vec3 o, vec4 r, vec3 eye, vec3 to, float clear) { // (r: whole within r.x + r.y t m of the sightline, t m along it, nothing beyond r.z + r.w t)
+  vec2 ab = to.xz - eye.xz, p = o.xz - eye.xz; float L = length(ab), tp = dot(p, ab / max(L, 0.001)), t = clamp(tp, 0.0, L);
+  float y = mix(eye.y, to.y, t / max(L, 0.001)) - o.y;
+  return step(0.5, (1.0 - smoothstep(r.x + r.y * t, r.z + r.w * t, length(p - ab / max(L, 0.001) * t))) * (1.0 - smoothstep(L - 0.4, L - 0.25, tp))
+    * smoothstep(-4.0, -2.5, y) * (1.0 - smoothstep(7.0, 10.0, y)) * smoothstep(1.0, 2.0, L) * (1.0 - clear));
+}
+float seeGone(vec3 o, vec4 r) { float g = seeAt(o, r, uEye, uFocus, uClear); for (int k = 0; k < 3; k++) g += seeAt(o, r, uPast[k].xyz, uPastTo[k], uPast[k].w); return g * 0.25; }`;
 /** The same for whoever draws something that goes with such a prop (systems/blobs.js): 0 there … 1 gone, for a foot at x, y, z; r: seeOf. */
-const seeGone = (x, y, z, r, eye = HOLE.uEye.value, to = HOLE.uFocus.value) => {
+const seeGone = (x, y, z, r) => { let g = seeAt(x, y, z, r); for (let k = 0; k < 3; k++) g += seeAt(x, y, z, r, HOLE.uPast.value[k], HOLE.uPastTo.value[k], HOLE.uPast.value[k].w); return g / 4; };
+const seeAt = (x, y, z, r, eye = HOLE.uEye.value, to = HOLE.uFocus.value, clear = HOLE.uClear.value) => {
   const ss = (a, b, q) => { const t = Math.max(0, Math.min(1, (q - a) / (b - a))); return t * t * (3 - 2 * t); }, bx = to.x - eye.x, bz = to.z - eye.z, L = Math.hypot(bx, bz), k = Math.max(L, 0.001), px = x - eye.x, pz = z - eye.z, tp = (px * bx + pz * bz) / k, t = Math.max(0, Math.min(L, tp)), h = eye.y + ((to.y - eye.y) * t) / k - y;
-  const g = (1 - ss(r[0] + r[1] * t, r[2] + r[3] * t, Math.hypot(px - (bx / k) * t, pz - (bz / k) * t))) * (1 - ss(L - 0.9, L - 0.3, tp)) * ss(-4, -2.5, h) * (1 - ss(7, 10, h)) * ss(1, 2, L);
-  return Math.max(0, Math.min(1, (g - 0.12) / 0.76));
+  const g = (1 - ss(r[0] + r[1] * t, r[2] + r[3] * t, Math.hypot(px - (bx / k) * t, pz - (bz / k) * t))) * (1 - ss(L - 0.4, L - 0.25, tp)) * ss(-4, -2.5, h) * (1 - ss(7, 10, h)) * ss(1, 2, L) * (1 - clear);
+  return g >= 0.5 ? 1 : 0;
 };
 /** How near to the look things of material m fade, or null: they do not. */
 const seeOf = (m) => { const g = (Array.isArray(m) ? m[0] : m)?.userData?.gm; return g?.see ? (g.wind || g.leafy ? SEE_TREE : g.slim ? SEE_SLIM : SEE_R) : null; };
@@ -781,7 +796,7 @@ function seePatch(s, flag = false, r = SEE_R) {
   const glsl = (q) => q.map((x) => x.toFixed(2)).join(", ");
   if (s.vertexShader.includes("seeGone(")) return;
   Object.assign(s.uniforms, HOLE);
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec3 uEye;\nuniform vec3 uFocus;\nvarying float vGone;\n" + SEE)
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uClear;\nuniform vec4 uPast[3];\nuniform vec3 uPastTo[3];\nvarying float vGone;\n" + SEE)
     .replace("#include <project_vertex>", `#include <project_vertex>
 { vec4 so = vec4(0.0, 0.0, 0.0, 1.0), sr = vec4(${glsl(r)});
 #ifdef USE_BATCHING
@@ -791,7 +806,7 @@ if (sw > 1.5) sr = vec4(${glsl(SEE_SLIM)});` : ""}
 #elif defined(USE_INSTANCING)
 so = instanceMatrix * so;
 #endif
-vGone = clamp((seeGone((modelMatrix * so).xyz, sr) - 0.12) / 0.76, 0.0, 1.0); /* (nearly gone is gone: a pole that stood still at 95 % was a column of specks) */${flag ? `
+vGone = seeGone((modelMatrix * so).xyz, sr);${flag ? `
 #ifdef USE_BATCHING
 vGone *= min(sw, 1.0);
 #endif` : ""}
@@ -818,6 +833,14 @@ function seeThrough(m, slim = false) {
   m.addEventListener("dispose", () => t.dispose());
   had.set(m, t);
   return track(preserveGm(t));
+}
+/** A copy of material m that fades whole by the same dither as those props, as far as u.value says: 0 there … 1 gone (live.js: the player's wrecked bicycle is taken away). WebGL only: ?gpu=webgpu shows it whole to the end. */
+function fading(m, u) {
+  const t = preserveGm(m).clone();
+  t.onBeforeCompile = (s, r) => { m.onBeforeCompile?.(s, r); s.uniforms.uGone = u; s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uGone;").replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (uGone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;"); };
+  t.customProgramCacheKey = () => `${m.customProgramCacheKey?.() ?? ""}|gone`;
+  t.onBeforeRender = m.onBeforeRender;
+  return preserveGm(t);
 }
 /** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints; facade PBR + Interior Mapping). */
 function holed(m, tag = "", leafy = false, opts = {}) {
@@ -1070,7 +1093,7 @@ function blur(a, N, r) {
   }
 }
 /** In slices (world.js sliced): a generator that returns the texture. */
-function* groundBake(C, rows, half, N) {
+function* groundBake(C, rows, half, N, wooded = null) { // (wooded(x, y): is it a wood's ground: kept in A, turned round, soft over some 30 m)
   const m = (2 * half) / N, cv = document.createElement("canvas");
   cv.width = cv.height = N;
   const x = cv.getContext("2d", { willReadFrequently: true });
@@ -1113,14 +1136,15 @@ function* groundBake(C, rows, half, N) {
   blurLayer(1, Math.max(1, Math.round(9 / m)), true); yield;
   blurLayer(2, Math.max(1, Math.round(14 / m)), false, skipWater);
   free(d);
-  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  if (wooded) { const G = Math.round((2 * half) / 25), g = Uint16Array.from({ length: G * G }, (_, i) => (wooded((i % G + 0.5) * 25 - half, (Math.floor(i / G) + 0.5) * 25 - half) ? 65280 : 0)); for (let i = 0; i < o.length; i++) o[i] = g[Math.floor((Math.floor(i / N) * G) / N) * G + Math.floor(((i % N) * G) / N)]; blur(o, N, Math.max(1, Math.round(9 / m))); }
+  for (let i = 3; i < data.length; i += 4) data[i] = wooded ? 255 - (o[i >> 2] >> 8) : 255;
   free(o);
   cv.width = cv.height = 0;
   const tex = new DataTexture(data, N, N);
   tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
   return releaseTexCpu(tex);
 }
-const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#559234") } };
+const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#559234") }, uWoods: { value: new Color(WOODS) } };
 const CUT = { uCut: { value: null }, uUnder: { value: null }, uCutQ: { value: new Vector3(1, 1, 0) } }; // (the raster of core/space.js cutOf; [half its side in m, its points a side, uUnder's bytes a row])
 /** A long list of bytes as a texture any card takes: four to a texel, line after line of 2048 (as rows of its own it grew with the square: 1250 x 10000 at Đà Nẵng, and many cards end at 8192, some at 4096: none of it was there). In GLSL: byteAt(tex, i), BYTE_AT. */
 const byteTexture = (a) => { const h = Math.ceil(a.length / 8192), d = new Uint8Array(h * 8192); d.set(a); const t = new DataTexture(d, 2048, h); t.needsUpdate = true; return t; };
@@ -1148,7 +1172,7 @@ function grounded(m, ao = 0.55, grass = false) {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vGw;")
       .replace("#include <project_vertex>", "#include <project_vertex>\nvGw = (modelMatrix * vec4(transformed, 1.0)).xz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec2 vGw; uniform sampler2D uGB; uniform float uGHalf; uniform vec3 uGrass;
+varying vec2 vGw; uniform sampler2D uGB; uniform float uGHalf; uniform vec3 uGrass, uWoods;
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
@@ -1156,7 +1180,8 @@ float sfGr = 0.0, sfSea = 0.0; // (the grass patch's weight and the water's over
 { vec4 gb = texture2D(uGB, vec2(vGw.x + uGHalf, uGHalf - vGw.y) / (2.0 * uGHalf));
   diffuseColor.rgb *= 1.0 - ${ao.toFixed(2)} * (1.0 - gb.r);
   ${grass ? `float nz = gn(vGw * 0.045) * 0.65 + gn(vGw * 0.19) * 0.35, gr = smoothstep(0.35, 0.8, gb.g) * smoothstep(0.42, 0.6, nz) * gb.b;
-  diffuseColor.rgb = mix(diffuseColor.rgb, uGrass * (0.82 + 0.36 * gn(vGw * 1.3)) * (1.0 - 0.55 * (1.0 - gb.r)), gr); sfGr = gr; sfSea = 1.0 - smoothstep(0.42, 0.5, gb.b);` : ""} }`);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uGrass * (0.82 + 0.36 * gn(vGw * 1.3)) * (1.0 - 0.55 * (1.0 - gb.r)), gr);
+  float wd = (1.0 - gb.a) * smoothstep(0.1, 0.6, gb.g) * gb.b; diffuseColor.rgb = mix(diffuseColor.rgb, uWoods * (0.7 + 0.6 * nz) * (0.8 + 0.4 * gn(vGw * 1.3)), wd); sfGr = max(gr, wd); sfSea = 1.0 - smoothstep(0.42, 0.5, gb.b);` : ""} }`);
     if (grass) s.fragmentShader = "#define SF_GRASS\n" + s.fragmentShader;
   };
   m.customProgramCacheKey = () => `grounded${ao}${grass}${prev ? "h" : ""}`;
@@ -1428,4 +1453,4 @@ function wireMat(opts = {}) {
   return m;
 }
 
-export { ROAD, GROUND, WATER, PARK, WALK, KERB, KERB_TOP, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, freeGeoScratch, M, merge, NIGHT, tinted, instanced, seeThrough, tallProp, SEE_R, SEE_SLIM, SEE_TREE, seeGone, seeOf, paint, label, facade, cachedFacade, disposeFacadeCache, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, CUT, byteTexture, cutAway, TEX, WORLD_PBR, loadTextures, skyDome, waterMat, wireMat };
+export { ROAD, GROUND, WATER, PARK, WALK, KERB, KERB_TOP, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, freeGeoScratch, M, merge, NIGHT, tinted, instanced, seeThrough, fading, tallProp, SEE_R, SEE_SLIM, SEE_TREE, seeGone, seeAt, lookFrom, seeOf, paint, label, facade, cachedFacade, disposeFacadeCache, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, CUT, byteTexture, cutAway, TEX, WORLD_PBR, loadTextures, skyDome, waterMat, wireMat };

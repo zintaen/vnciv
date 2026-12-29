@@ -1,236 +1,58 @@
-// 115 Ambulance Responder state machine (pure JS, zero DOM / Three.js): dispatches 1 active ambulance to
-// KO'd civilian NPCs (`en_route` -> `treating` 4.5s -> `departing` -> despawn) with spatial siren telemetry.
+// The 115 ambulance for people knocked out: a vehicle of the traffic itself (core/calls.js: it drives by the streets and the law, the others make way), and its crew of two on foot.
+// "called" (it is on its way) → "out" (they walk to the patient) → "treating" (4.5 s) → "back" (they walk to its door) → it drives on, without siren, to its hospital. Pure: no DOM, no three.js.
+export const EMS_SPEC = Object.freeze({ role: "ambulance", kind: "ambulance", variant: "ambulance", paint: "#f7f8fa", treatMs: 4500, sirenRange: 85 });
+const WALK_MS = 45000, ALONE_MS = 20000, LATE_MS = 180000; // the longest they walk one way; the longest one waits for it (a jam); where no ambulance can come the patient comes round by themselves after so long
+const silent = () => ({ active: false, audible: false, closestDist: Infinity, closestUnitId: null, closestPos: null, gain: 0, emitters: [] });
 
-export const EMS_SPEC = Object.freeze({
-  role: "ambulance",
-  kind: "ambulance",
-  variant: "ambulance",
-  group: "car",
-  paint: "#f7f8fa",
-  maxSpeed: 16.5,
-  accel: 5.8,
-  brake: 9.5,
-  r: 2.9,
-  stopRadius: 5, // m from the patient to its middle: 2 m to the bumper
-  treatMs: 4500,
-  departMs: 5000,
-  sirenRange: 85,
-});
+/** One call at a time. */
+export const createEmsState = () => ({ unit: null, nextSeq: 1, cooldownUntil: 0, siren: silent() });
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-
-/** Create mutable 115 EMS responder state (capped at 1 active ambulance). */
-export function createEmsState() {
-  return {
-    unit: null,
-    nextSeq: 1,
-    cooldownUntil: 0,
-    siren: {
-      active: false,
-      audible: false,
-      closestDist: Infinity,
-      closestUnitId: null,
-      closestPos: null,
-      gain: 0,
-      emitters: [],
-    },
-  };
+function wake(v, now) {
+  v.hp = Math.max(v.hp, 60, /* (nobody is worse for being treated) */ Math.round((v.maxHp || 100) * 0.65));
+  v.state = "ok"; v.stateMs = 0; v.dizzyMs = 0; v.safeUntil = now + 4000;
 }
 
-/** Dispatch 115 ambulance toward a KO'd target if no ambulance is already active. */
-export function dispatchAmbulance(state, { targetId = null, x = 0, y = 0, hospitalPos = null, graph = null, now = 0 } = {}) {
-  if (!state || state.unit || now < (state.cooldownUntil || 0)) return state?.unit || null;
-  const hPos = hospitalPos || { x: x + 65, y: y + 25 };
-  const angToHosp = Math.atan2(hPos.y - y, hPos.x - x);
-  const spawnDist = 42;
-  let sx = x + Math.cos(angToHosp) * spawnDist;
-  let sy = y + Math.sin(angToHosp) * spawnDist;
-  let sh = wrapAngle(angToHosp + Math.PI);
-  if (graph?.edges?.length) {
-    let bestD = Infinity;
-    for (const e of graph.edges) {
-      if (!e?.pts?.length) continue;
-      const mx = (e.pts[0] + e.pts[e.pts.length - 2]) * 0.5;
-      const my = (e.pts[1] + e.pts[e.pts.length - 1]) * 0.5;
-      const dTarget = Math.hypot(mx - x, my - y);
-      if (dTarget >= 26 && dTarget <= 62 && dTarget < bestD) {
-        bestD = dTarget;
-        sx = mx;
-        sy = my;
-        sh = Math.atan2(y - my, x - mx);
-      }
-    }
-  }
-  state.unit = {
-    id: `ems_${state.nextSeq++}`,
-    role: EMS_SPEC.role,
-    kind: EMS_SPEC.kind,
-    variant: EMS_SPEC.variant,
-    paint: EMS_SPEC.paint,
-    targetId,
-    targetPos: { x, y },
-    hospitalPos: { x: hPos.x, y: hPos.y },
-    x: sx,
-    y: sy,
-    h: sh,
-    v: 0,
-    steer: 0,
-    phase: "en_route",
-    treatMsLeft: EMS_SPEC.treatMs,
-    departMsLeft: EMS_SPEC.departMs,
-    createdAt: now,
-  };
-  return state.unit;
-}
-
-function resetSiren(s) {
-  s.active = false;
-  s.audible = false;
-  s.closestDist = Infinity;
-  s.closestUnitId = null;
-  s.closestPos = null;
-  s.gain = 0;
-  s.emitters = [];
-}
-
-// (the speed it can still brake from within the way left: it used to come too fast and stopped on the patient)
-function steerDrive(u, destX, destY, stopR, maxSpeed, dt) {
-  const dx = destX - u.x, dy = destY - u.y, d = Math.hypot(dx, dy);
-  const tgtH = d > 0.2 ? Math.atan2(dy, dx) : u.h;
-  const dh = wrapAngle(tgtH - u.h);
-  u.steer = clamp(dh * 1.4, -0.55, 0.55);
-  u.h = wrapAngle(u.h + clamp(dh, -2.4 * dt, 2.4 * dt));
-  const wantV = d <= stopR ? 0 : clamp(Math.sqrt(2 * 0.7 * EMS_SPEC.brake * Math.max(0, d - stopR)), 2.5, maxSpeed) * Math.max(0.35, Math.cos(dh));
-  if (u.v < wantV) u.v = Math.min(wantV, u.v + EMS_SPEC.accel * dt);
-  else u.v = Math.max(wantV, u.v - EMS_SPEC.brake * dt);
-  u.x += Math.cos(u.h) * u.v * dt;
-  u.y += Math.sin(u.h) * u.v * dt;
-  return d;
-}
-
-/** Advance the 115 EMS responder unit; automatically dispatches for KO'd civilians, treats for 4.5 s, revives, and departs. */
-export function stepEms(state, { graph = null, hospitalPos = null, npcs = [], playerPos = null, dt = 0.016, now = 0 } = {}) {
-  const ev = [];
-  if (!state) return ev;
-  const safeDt = clamp(dt || 0.016, 0.001, 0.1);
-
-  if (!state.unit) {
-    let koNpc = null;
-    for (const n of npcs) {
-      if (n?.vitals?.state === "ko" && !n.profile?.isOfficer) {
-        koNpc = n;
-        break;
-      }
-    }
-    if (koNpc) {
-      const u = dispatchAmbulance(state, {
-        targetId: koNpc.id,
-        x: koNpc.x,
-        y: koNpc.y,
-        hospitalPos,
-        graph,
-        now,
-      });
-      if (u) ev.push({ type: "ems_dispatched", id: u.id, targetId: koNpc.id, x: u.x, y: u.y });
-    }
-  }
-
-  const u = state.unit;
+/** One step. service: the traffic's {call(c), calls() → [{id, at, a, x, y, h, v}], home(id, to)} (core/simclient.js), or null where there is none; npcs: everybody near, the crew too (n.crewOf: the unit's id, n.crewTo: where
+ *  each walks). → events: ems_dispatched; ems_arrived {id, x, y, h}: its crew gets off (bubble.js); ems_treating, ems_revived, ems_aboard {npcId}, ems_departed. */
+export function stepEms(state, { service = null, hospitalPos = null, npcs = [], playerPos = null, dt = 0.016, now = 0 } = {}) {
+  const ev = []; let u = state.unit;
   if (!u) {
-    resetSiren(state.siren);
-    return ev;
+    const n = now < state.cooldownUntil ? null : npcs.find((q) => q.vitals?.state === "ko" && !q.profile?.isOfficer);
+    if (!n) { state.siren = silent(); return ev; }
+    u = state.unit = { id: `ems_${state.nextSeq++}`, targetId: n.id, x: n.x, y: n.y, phase: "called", since: now, met: now, treatMsLeft: EMS_SPEC.treatMs };
+    if (service) { service.call({ id: u.id, svc: EMS_SPEC.role, x: n.x, y: n.y, from: hospitalPos && { x: hospitalPos.x, y: hospitalPos.y } }); ev.push({ type: "ems_dispatched", id: u.id, targetId: n.id }); } else u.phase = "alone";
   }
-
-  const target = u.targetId ? npcs.find((n) => n && n.id === u.targetId) : null;
-  if (u.phase === "en_route") {
-    if (target) {
-      u.targetPos.x = target.x;
-      u.targetPos.y = target.y;
-    }
-    if (target && target.vitals?.state === "ok") {
-      u.phase = "departing";
-      u.departMsLeft = EMS_SPEC.departMs;
-    } else {
-      const d = steerDrive(u, u.targetPos.x, u.targetPos.y, EMS_SPEC.stopRadius, EMS_SPEC.maxSpeed, safeDt);
-      const arrived = d <= EMS_SPEC.stopRadius + 1.0 && Math.abs(u.v) <= 1.4;
-      const timedOut = now - u.createdAt >= 18000;
-      if (arrived || timedOut) {
-        u.phase = "treating";
-        u.v = 0;
-        u.steer = 0;
-        u.treatMsLeft = EMS_SPEC.treatMs;
-        ev.push({ type: "ems_treating", id: u.id, targetId: u.targetId, x: u.x, y: u.y });
-      }
+  const k = service?.calls().find((c) => c.id === u.id), n = npcs.find((q) => q.id === u.targetId), crew = npcs.filter((q) => q.crewOf === u.id), go = (phase) => { u.phase = phase; u.since = now; };
+  if (k) { u.met = now; u.agent = k.a; if (k.a != null) Object.assign(u, { x: k.x, y: k.y, h: k.h, v: k.v }); }
+  const gone = k ? k.at === "lost" : now - u.met > 10000; // (taken by the player, knocked off the road; or the traffic started anew)
+  const end = () => { for (const c of crew) c.crewOf = c.crewTo = null; service?.home(u.id, hospitalPos && { x: hospitalPos.x, y: hospitalPos.y }); state.unit = null; state.cooldownUntil = now + 4000; state.siren = silent(); ev.push({ type: "ems_departed", id: u.id, targetId: u.targetId }); return ev; };
+  const revive = () => { if (n?.vitals) wake(n.vitals, now); ev.push({ type: "ems_revived", id: u.id, targetId: u.targetId, x: n?.x ?? u.x, y: n?.y ?? u.y }); };
+  if (u.phase === "called") {
+    if (!n || n.vitals.state !== "ko" || gone) return end();
+    if (k?.at === "none" || (now - u.since > LATE_MS && k?.at !== "there")) go("alone");
+    else if (k?.at === "there") { go("out"); ev.push({ type: "ems_arrived", id: u.id, x: k.x, y: k.y, h: k.h }); }
+  } else if (u.phase === "alone") {
+    if (!n || n.vitals.state !== "ko") return end();
+    if (k?.at === "there") { go("out"); ev.push({ type: "ems_arrived", id: u.id, x: k.x, y: k.y, h: k.h }); } // (late, but there)
+    else if (now - u.since > ALONE_MS) { revive(); return end(); }
+  } else if (u.phase === "out") {
+    if (!n || n.vitals.state !== "ko") go("back");
+    else {
+      crew.forEach((c, i) => { const h = (n.yaw || 0) + (i ? Math.PI : 0); c.crewTo = { x: n.x + Math.cos(h) * 0.95, y: n.y + Math.sin(h) * 0.95, at: n }; }); // (one on each side)
+      if (crew.some((c) => Math.hypot(c.x - n.x, c.y - n.y) < 1.5) || now - u.since > WALK_MS) { go("treating"); ev.push({ type: "ems_treating", id: u.id, targetId: u.targetId, x: u.x, y: u.y }); }
     }
   } else if (u.phase === "treating") {
-    u.v = 0;
-    u.steer = 0;
-    u.treatMsLeft = Math.max(0, u.treatMsLeft - safeDt * 1000);
-    if (u.treatMsLeft <= 0) {
-      if (target && target.vitals) {
-        target.vitals.hp = Math.max(target.vitals.hp, 60, /* (nobody is worse for being treated) */ Math.round((target.vitals.maxHp || 100) * 0.65));
-        target.vitals.state = "ok";
-        target.vitals.stateMs = 0;
-        target.vitals.dizzyMs = 0;
-        target.vitals.safeUntil = now + 4000;
-      }
-      u.phase = "departing";
-      u.departMsLeft = EMS_SPEC.departMs;
-      ev.push({ type: "ems_revived", id: u.id, targetId: u.targetId, x: u.targetPos.x, y: u.targetPos.y });
-    }
-  } else if (u.phase === "departing") {
-    const dAway = steerDrive(u, u.hospitalPos.x, u.hospitalPos.y, 1.0, EMS_SPEC.maxSpeed, safeDt);
-    u.departMsLeft -= safeDt * 1000;
-    const distP = playerPos ? Math.hypot(u.x - playerPos.x, u.y - playerPos.y) : dAway;
-    if (u.departMsLeft <= 0 || dAway <= 3.0 || distP > 80) {
-      ev.push({ type: "ems_departed", id: u.id, targetId: u.targetId });
-      state.unit = null;
-      state.cooldownUntil = now + 4000;
-      resetSiren(state.siren);
-      return ev;
-    }
+    u.treatMsLeft -= dt * 1000;
+    if (u.treatMsLeft <= 0) { if (n?.vitals.state === "ko") revive(); go("back"); }
+  } else {
+    if (gone) return end(); // (they stay as anybody)
+    for (const c of crew) { c.crewTo = { x: c.door.x, y: c.door.y }; if (Math.hypot(c.x - c.door.x, c.y - c.door.y) < 0.6) ev.push({ type: "ems_aboard", npcId: c.id }); }
+    if (!crew.length || now - u.since > WALK_MS) return end();
   }
-
-  const sirenOn = u.phase === "en_route" || u.phase === "departing";
-  const distP = playerPos ? Math.hypot(u.x - playerPos.x, u.y - playerPos.y) : 12;
-  const gain = sirenOn && distP < EMS_SPEC.sirenRange ? Math.max(0, Math.pow(1 - distP / EMS_SPEC.sirenRange, 1.5)) : 0;
-  state.siren = {
-    active: sirenOn,
-    audible: gain > 0.02,
-    closestDist: distP,
-    closestUnitId: u.id,
-    closestPos: { x: u.x, y: u.y },
-    gain,
-    emitters: sirenOn ? [{ id: u.id, x: u.x, y: u.y, v: u.v, h: u.h, gain }] : [],
-  };
+  const on = u.phase === "called" && u.agent != null, d = playerPos && on ? Math.hypot(u.x - playerPos.x, u.y - playerPos.y) : Infinity, gain = d < EMS_SPEC.sirenRange ? (1 - d / EMS_SPEC.sirenRange) ** 1.5 : 0;
+  state.siren = { ...silent(), active: on, audible: gain > 0.02, closestDist: d, closestUnitId: u.id, closestPos: { x: u.x, y: u.y }, gain, emitters: on ? [{ id: u.id, x: u.x, y: u.y, v: u.v, h: u.h, gain }] : [] };
   return ev;
 }
 
-/** Return active 115 EMS ambulance descriptor array (0 or 1 item) for 3D vehicle rendering. */
-export function getEmsVehicles(world, nowMs = 0) {
-  const u = world?.ems?.unit;
-  if (!u) return [];
-  const halfPeriod = 220;
-  const phase = ((Math.max(0, nowMs) % (halfPeriod * 2)) / (halfPeriod * 2));
-  return [{
-    id: u.id,
-    role: EMS_SPEC.role,
-    kind: EMS_SPEC.kind,
-    variant: EMS_SPEC.variant,
-    paint: EMS_SPEC.paint,
-    x: u.x,
-    y: u.y,
-    h: u.h,
-    v: u.v,
-    steer: u.steer,
-    lean: 0,
-    phase: u.phase,
-    beacon: { active: true, phase },
-  }];
-}
-
-/** Return active 115 ambulance siren state (`active`, `audible`, `gain`, `emitters`) for sound synthesis. */
-export function getEmsSirenState(world) {
-  return world?.ems?.siren || { active: false, audible: false, closestDist: Infinity, gain: 0, emitters: [] };
-}
+/** The siren now, for the sound. */
+export const getEmsSirenState = (world) => world?.ems?.siren || silent();

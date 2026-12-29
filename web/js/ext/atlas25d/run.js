@@ -33,7 +33,7 @@ const REACH = [14, 9];
 // thin line; the 2D map's roads are drawn up to 2× too, core/scale.js roadGrowth); its lanes carry vehicles that much bigger
 export const ROAD_K = 1.6;
 const DETAIL_WAIT_MS = 15000, LEAD_S = 2;
-const QUIET_MS = 2000, IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
+const EARLY_MS = 25000, QUIET_MS = 2000, IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
 const STREETS = "streets"; // the C14 street tiles (OSM buildings and streets)
 // the catalog's domains the world itself draws (its houses and structures): their map symbols step aside in
 // the band (the moving and living figures stay)
@@ -94,14 +94,14 @@ export function start(app) {
     const frame = { x: cam0.x, y: cam0.y };
     opts = streets(performance.now());
     const near = () => (cam0.link?.x === cam0.x && cam0.link.y === cam0.y ? Math.max(cam0.scale, Math.min(cam0.link.s, MAX_25)) : cam0.scale); // (a link that waits to go closer needs the closer view's tiles)
-    const stream = S.createStream({ scene: holder, look: { facadeMats: [facade] } }, { frame, base: 0, half: 0, kick, life: false, cover: false, flat: true, water: false, windows, detail: opts, roadK: ROAD_K, paint: true, hurry: () => !ready && cam0.scale >= 30,
+    const stream = S.createStream({ scene: holder, look: { facadeMats: [facade] } }, { frame, base: 0, half: 0, kick, life: false, cover: false, flat: true, water: false, windows, detail: opts, roadK: ROAD_K, paint: true, hurry: () => !ready && cam0.scale >= 30 && (!early || performance.now() > early - EARLY_MS + 800), /* (on the street's way up: once its camera has set out) */
       reach: () => { const rx = Math.min(REACH[0], cam0.w / near() / 2 + 1 + Math.abs(lead[0])), ry = Math.min(REACH[1], cam0.h / near() / 2 + 2 + Math.abs(lead[1])); return [rx, ry, Math.hypot(rx, ry)]; } });
     for (const c of stream.root.children) if (c.userData.part === "sea") c.visible = false; // (the map's own sea)
     W = { facade, scene, holder, camera, sun, hemi, stream, frame, A: [1 / M, 0, 0, -1 / M, frame.x, frame.y], mat: new Array(16) };
     app.twofive?.hold("atlas25d", true);
   }
   function drop(keepMax = false) {
-    if (W) { W.stream.dispose(); W.scene.clear(); W = null; }
+    if (W) { app.game?.mode?.keepPrograms?.(L?.renderer); /* (its shaders stay for the way back from the street: compiled again, the first picture stood 1.6 s) */ W.stream.dispose(); W.scene.clear(); W = null; making.list = []; }
     app.twofive?.hold("atlas25d", false);
     readyAt = 0; ready = 0; look = 0; SEEN.s = Infinity; times.length = 0; stats.mode = "off"; stats.q = 0; stats.tiles = stats.queued = stats.detail = 0;
     if (!keepMax) unmax(); // (A1 opening: the map stays at its zoom under the street view, and comes back there)
@@ -126,10 +126,41 @@ export function start(app) {
   // twofive's; A1 builds into it, then twofive releases it)
   // covered: the world goes at once, before the role-play or A1 builds; uncovered, it is built again only after a quiet
   // moment (QUIET_MS: the idle collector takes the other view's freed world first, so the two never add up)
-  let quietUntil = 0;
+  // under the street's way up: once its tiles are in, the world's shaders are made beside the frame, then its pictures go to the graphics one a turn
+  // (all in the first picture: 2.3 s at Tôn Thất Thiệp)
+  function warm() {
+    if (W.warm === true || W.asked < 10 || (opts && W.stream.detail?.waiting !== 0)) return;
+    const R = L.renderer, w = W;
+    if (!W.warm) {
+      const mats = new Set(); W.scene.traverse((o) => { for (const m of [o.material].flat()) if (m) mats.add(m); });
+      W.warm = { made: false, pics: [...new Set([...mats].flatMap((m) => Object.values(m).filter((x) => x?.isTexture && x.image && x.version)))] };
+      const ok = () => { if (w.warm) w.warm.made = true; };
+      L.own?.(); if (R.extensions.has("KHR_parallel_shader_compile")) R.compileAsync(W.scene, W.camera).then(ok, ok); else ok();
+    } else if (W.warm.made) { const pic = W.warm.pics.pop(); if (pic) R.initTexture(pic); else W.warm = true; }
+  }
+  // What the world adds is made ready out of sight before it shows: its shaders beside the frame, one picture a frame, then its shapes a few a
+  // frame (all in the first draw it held the map up for 100 to 700 ms at the tilt). Until then it lies on a layer the camera does not see.
+  const HID = 5, WARM_MS = 8;
+  const making = { list: [], pics: [], made: false, n: 4 }; // (n: how many shapes the next frame takes)
+  function readying(R, at_once) {
+    if (!making.list.length) {
+      W.scene.traverse((o) => { if (o.material && !o.userData.shown25) { o.userData.shown25 = 1; if (!at_once && o.layers.test(W.camera.layers)) { o.layers.disable(0); o.layers.enable(HID); making.list.push(o); } } });
+      if (!making.list.length) return false;
+      making.made = false; making.pics = [...new Set(making.list.flatMap((o) => [o.material].flat()).flatMap((m) => Object.values(m).filter((x) => x?.isTexture && x.image && x.version)))];
+      const w = W, ok = () => { if (W === w) { making.made = true; kick(); } };
+      // (without the extension nothing is made beside the frame: then each shape brings its shader when its turn comes)
+      if (R.extensions.has("KHR_parallel_shader_compile")) R.compileAsync(W.scene, W.camera).then(ok, ok); else making.made = true;
+    }
+    if (!making.made) return true;
+    const pic = making.pics.pop();
+    if (pic) { R.initTexture(pic); return true; }
+    for (const o of making.list.splice(0, making.n)) { o.layers.enable(0); o.layers.disable(HID); }
+    return making.list.length > 0;
+  }
+  let quietUntil = 0, early = 0; // (early: until when a world built under the street's way up stays though the map is covered, come())
   // (A1 opening, "twofive-street": the street-tile cache goes too, ~7 MB on the phone; the city loads its own, and back
   // at the band they come again from the archive; the country tiles stay, < 1 MB, the band's ground comes back from them)
-  Mo.releasable?.({ id: "atlas25d", release: (who) => { const had = !!W; drop(true); if (who === "twofive-street") import("../game/detail/tiles.js").then((m) => m.forget()); return had; }, restore() { quietUntil = performance.now() + QUIET_MS; setTimeout(() => app.requestDraw?.(), QUIET_MS + 20); } });
+  Mo.releasable?.({ id: "atlas25d", release: (who) => { const had = !!W; drop(true); if (who === "twofive-street") import("../game/detail/tiles.js").then((m) => m.forget()); return had; }, restore() { if (early) { app.requestDraw?.(); return; } quietUntil = performance.now() + QUIET_MS; setTimeout(() => app.requestDraw?.(), QUIET_MS + 20); } });
   let polled = performance.now();
   const poll = setInterval(() => {
     const tf = app.twofive;
@@ -137,7 +168,7 @@ export function start(app) {
     const idle = cam0.scale >= 30 && /building|ready/.test(app.seam?.state) ? 0 : now - usedAt; // (the street is built under this view: it stays, and with it a step down already asked for)
     if (!W) { if (cam0.scale < 30 && idle > 3000) unmax(); return; } // (let go by a switch and zoomed out before it was built again: the limit stayed at 160 with no world)
     const a1 = !!tf?.street || tf?.stats.a1 === "loading";
-    if (a1 || Mo.paused()) drop(true); // (covered: the map's last frame holds; back at this zoom, built again)
+    if (a1 || (Mo.paused() && now > early)) { early = 0; drop(true); } // (covered: the map's last frame holds; back at this zoom, built again)
     else if (idle > IDLE_MS || (cam0.scale < 30 && idle > 3000)) drop();
   }, 1000);
   void poll;
@@ -176,21 +207,24 @@ export function start(app) {
       stats.tiles = stats.detail = det?.count ?? 0; stats.queued = opts ? det?.waiting ?? 1 : 0; stats.drawn = det?.stats.drawn ?? 0;
       if (!readyAt) readyAt = tn;
       // first shown once its street tiles are in (the 2D map's streets and buildings meanwhile); then as they come
-      const v0 = cam.view(), want = !stats.queued || ready > 0.5 || det?.whole(v0.x0, v0.y0, v0.x1, v0.y1) || tn - readyAt > DETAIL_WAIT_MS ? 1 : 0;
+      L.own?.(); // (the shaders are made for this layer's light and colours)
+      const pend = readying(L.renderer, !!early); if (pend) kick(); // (early: built on the way up from the street, whose shaders are there: whole in the first picture)
+      const v0 = cam.view(), want = pend && ready < 0.5 ? 0 : !stats.queued || ready > 0.5 || det?.whole(v0.x0, v0.y0, v0.x1, v0.y1) || tn - readyAt > DETAIL_WAIT_MS ? 1 : 0;
+      const whole = !!early && !!want; early = 0; if (whole) { ready = 1; stats.ahead = true; } // (built on the way up: it stands in the first picture)
       ready += (want - ready) * Math.min(1, dt * 5); if (!want || Math.abs(want - ready) > 0.01) kick(); else ready = want;
       const l0 = look; look = !want && ready < 0.5 ? Math.min(cam.scale, OLD_MAX) : sudden || at0(cam) ? cam.scale : lookNext(look, cam.scale, (tn - lookT) / 1000); lookT = tn; if (look > OLD_MAX) sudden = false;
       if (look < cam.scale || l0 !== look) kick();
       SEEN.s = look; stats.look = look; det?.veil(groundOf(look)); det?.tone(toneOf(look));
       // no square under the middle: the flat map everywhere; else the world, and its rim fades into the map (rim.js)
       const U = 4, cx = Math.floor(cam.x / U), cy = Math.floor(cam.y / U), on = !opts || !det?.bare(cx, cy) ? 1 : 0;
-      mid = ready < 0.05 ? on : mid + Math.sign(on - mid) * Math.min(Math.abs(on - mid), dt * 2.5); if (mid !== on) kick();
+      mid = ready < 0.05 || whole ? on : mid + Math.sign(on - mid) * Math.min(Math.abs(on - mid), dt * 2.5); if (mid !== on) kick();
       let side = 0; if (opts && det) { const v = cam.view(); for (let y = Math.floor(v.y0 / U); y * U < v.y1; y++) for (let x = Math.floor(v.x0 / U); x * U < v.x1; x++) if (det.bare(x, y)) side = 1; }
-      edge = ready < 0.05 ? side : edge + Math.sign(side - edge) * Math.min(Math.abs(side - edge), dt * 1.5); if (edge !== side) kick();
+      edge = ready < 0.05 || whole ? side : edge + Math.sign(side - edge) * Math.min(Math.abs(side - edge), dt * 1.5); if (edge !== side) kick();
       const q = tiltOf(look), a = alphaOf(look) * ready * mid * mid * (3 - 2 * mid);
-      if (a <= 0.01) { if (stats.whole) { stats.whole = false; app.requestDraw?.(); } return; }
+      if (a <= 0.01 && !(pend && making.made)) { if (stats.whole) { stats.whole = false; app.requestDraw?.(); } return; }
       stats.q = q; stats.alpha = a;
       // the 2D map's own streets and houses stay under the view until all its squares stand (ext/world/index.js): never bare ground
-      { const v = cam.view(), was = stats.whole; stats.whole = on > 0 && (!opts || !!det?.whole(v.x0, v.y0, v.x1, v.y1)); if (was !== stats.whole) app.requestDraw?.(); }
+      { const v = cam.view(), was = stats.whole; stats.whole = a > 0.01 && on > 0 && (was || !pend) && (!opts || !!det?.whole(v.x0, v.y0, v.x1, v.y1)); if (was !== stats.whole) app.requestDraw?.(); }
       // the camera: the map's view, plan-oblique
       // (the eye: far up the view's ray over the centre, for the ground's shading: water, distance)
       const n = Math.hypot(1, q), ex = (cam.x - W.frame.x) * M, ey = EYE / n, ez = (cam.y - W.frame.y) * M + (EYE * q) / n;
@@ -213,8 +247,10 @@ export function start(app) {
       hr = ((now / 36e5 + 7) % 24 + 24) % 24;
       W.facade.emissiveIntensity = n0 * 1.5; // (the street tiles' windows, by the hour: detail/draw.js syncGlass)
       const t0 = performance.now();
-      L.own?.();
+      L.own?.(); W.stream.detail?.mask();
       L.renderer.render(W.scene, W.camera);
+      if (pend) making.n = performance.now() - t0 > WARM_MS ? Math.max(1, making.n >> 1) : Math.min(64, making.n + 2);
+      if (a <= 0.01) return; // (drawn out of sight: what is new is on the graphics chip now)
       if (q > 0.05) L.keepDepth?.((M * OBLIQUE) / q / H_SPAN); // (twofive's figures, next at z 95, hide behind its towers)
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -269,6 +305,17 @@ export function start(app) {
     get settled() { return !W || look >= cam0.scale - 0.01; },
     /** The next view is no zoom (the street's way up ends in it): its look at once. */
     settle() { sudden = true; },
+    /** Is the world for the way up built (or not to be waited for)? */
+    get built() { return !early || performance.now() > early || !L || W?.warm === true; },
+    /** The street's way up to the camera's place has begun: the world for it is built meanwhile, on the CPU (the renderer is the street's until the map draws). */
+    come() {
+      early = performance.now() + EARLY_MS; stats.ahead = false;
+      const step = () => {
+        if (!early || !Mo.paused() || performance.now() > early || !L) return;
+        if (W) { W.stream.update(cam0.x, cam0.y, "walk"); W.asked = (W.asked || 0) + 1; warm(); if (W.warm === true) app.paintAhead?.(); setTimeout(step, 30); } else { building ??= build(L).catch((e) => { early = 0; console.warn("atlas25d: world", e); }).finally(() => { building = null; }); building.then(step); }
+      };
+      step();
+    },
   };
 }
 const NIGHT = new Color(0.62, 0.7, 0.95);

@@ -18,7 +18,7 @@ const SOLID = 9; // m before a junction where a middle line is solid (ext/game/g
 const NEAR = 12; // m from the centre line: farther off it is not on this road
 
 /** The nearest place on edge e (from a) to (x, y): {s, off (m right of a → b)}, or null (past an end, or far off). */
-function project(e, x, y, r) {
+export function project(e, x, y, r) {
   let best = null, bd = NEAR;
   for (let i = 0, last = e.cum.length - 2; i <= last; i++) {
     const ax = e.pts[2 * i], ay = e.pts[2 * i + 1], l = e.cum[i + 1] - e.cum[i];

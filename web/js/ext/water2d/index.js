@@ -31,7 +31,7 @@ export function install(app) {
   // covered by the role-play or A1 (app.motion releasable): the lakes' index and paths go (~10 MB on a phone); back,
   // fetched again (the browser's cache) before the map draws, with the land mask they make
   app.motion?.releasable?.({
-    id: "lakes2d",
+    id: "lakes2d", early: true,
     release() {
       covered = true;
       const had = !!lakes;
@@ -92,7 +92,7 @@ export function install(app) {
 
   app.registerStaticLayer({
     id: "lakes2d", z: 45, snapshot: true,
-    visible: () => { if (!lakes && grid.R * app.cam.scale >= LAKES_RPX) loadLakes(); return !!lakes; },
+    visible: () => { if (!lakes && !covered && grid.R * app.cam.scale >= LAKES_RPX) loadLakes(); return !!lakes; },
     draw: (ctx, vp, _w, o) => lakes.draw(ctx, vp, o),
   });
 }

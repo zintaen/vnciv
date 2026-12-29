@@ -1,6 +1,7 @@
 // "Chia sẻ & tải về / Share & download" popover: copy a link to the current view, download a 1600×900 PNG of it with a
 // caption strip, embed it; ext/video adds the 15-second video (after the image). (The data's CSV / JSON downloads are
 // 📊 Số liệu › Tải về only: one place opens each feature, owner 2026-11-30.)
+import { RED, paintStar } from "../core/flag.js";
 import { drawIcon, hasIcon } from "../icons.js";
 import { icon } from "../ui/icon.js";
 import { t, lang } from "../i18n.js";
@@ -119,9 +120,9 @@ export function composeImage(info, { height = IMG_H } = {}) {
   ctx.fillRect(ex - fw / 2 - 3, cy - fh / 2 - 3, fw + 6, fh + 6);
   ctx.fillStyle = "#c9a45c";
   ctx.fillRect(ex - fw / 2 - 1.5, cy - fh / 2 - 1.5, fw + 3, fh + 3);
-  ctx.fillStyle = "#DA251D";
+  ctx.fillStyle = RED;
   ctx.fillRect(ex - fw / 2, cy - fh / 2, fw, fh);
-  star(ctx, ex, cy, fh * 0.3, fh * 0.3 * 0.382, "#FFFF00");
+  paintStar(ctx, fw, ex, cy);
 
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#ecd08e";
@@ -306,17 +307,6 @@ function fit(ctx, text, maxW) {
   return s + "…";
 }
 
-function star(ctx, x, y, R, r, color) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const rr = i % 2 ? r : R;
-    ctx[i ? "lineTo" : "moveTo"](x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-  }
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-}
 
 /**
  * opts: {button, getInfo() → composeImage info, fileName() → string, onToast(msg)}

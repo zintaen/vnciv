@@ -57,7 +57,7 @@ class Helpers(unittest.TestCase):
         cls = np.full((64, 64), 6, np.uint8)
         cls[:, 40:] = 0  # (800 m of grass out at sea)
         cls[:8, 28:] = 0  # (and a bite out of the land)
-        d = dict(cls=cls, kind=np.array([5]), end=np.array([2]), xy=np.array([[32768, 0], [32768, 65535]]))
+        d = dict(z=9, x=150, y=100, hx=np.zeros(0), hy=np.zeros(0), cls=cls, kind=np.array([5]), end=np.array([2]), xy=np.array([[32768, 0], [32768, 65535]]))
         for xy in (d["xy"], d["xy"][::-1]):
             c = gc.shore_cells({**d, "xy": xy})
             west = xy[0][1] > xy[1][1]  # (land on the left of the way: up the tile, it is the west)
@@ -238,6 +238,78 @@ class NodeSynthetic(unittest.TestCase):
         out = subprocess.run(["node", str(ROOT / "web/js/ext/game/country.test.mjs")], cwd=ROOT, capture_output=True,
                              text=True, timeout=120)
         self.assertEqual(out.returncode, 0, out.stderr + out.stdout)
+
+
+class Shore(unittest.TestCase):
+    """shore_cells: open water off the coast is the sea, an islet's rim is land, a house on dry ground keeps its cell, Lý Sơn has no paddy."""
+
+    def tile(self, x, y, cls, ring=None, houses=()):
+        p = np.array(ring if ring is not None else [], float).reshape(-1, 2) / 64 * 65535
+        h = np.array(houses, float).reshape(-1, 2) / 64 * 65535
+        return dict(z=9, x=x, y=y, cls=np.array(cls, np.uint8), xy=p.astype(np.uint16), end=np.array([len(p)] if len(p) else [], int),
+                    kind=np.array([5] if len(p) else [], int), hx=h[:, 0].astype(np.uint16), hy=h[:, 1].astype(np.uint16))
+
+    def test_reef_without_coast_is_sea(self):
+        c = np.zeros((64, 64)); c[10:20, 10:20] = 1; c[30, 30] = 4  # noqa: E702
+        s = gc.shore_cells(self.tile(274, 211, c))
+        self.assertEqual((int((s == 1).sum()), int(s[30, 30])), (0, 4))
+        self.assertTrue((gc.shore_cells(self.tile(120, 100, np.ones((64, 64)))) == 1).all())  # a lake inland stays
+
+    def test_islet(self):
+        c = np.zeros((64, 64)); c[20:30, 20:30] = 1  # noqa: E702
+        ring = [(20, 20), (20, 30), (30, 30), (30, 20), (20, 20)]  # (land on the left, y down)
+        s = gc.shore_cells(self.tile(272, 212, c, ring))
+        self.assertEqual(set(np.unique(s).tolist()), {0, 13})
+        self.assertEqual(int((s == 13).sum()), 100)
+        ring = [(20, 20), (20, 30), (30.3, 30), (30.3, 20), (20, 20)]
+        a, b = (gc.shore_cells(self.tile(272, 212, c, ring, h)) for h in ((), [(30.1, 25.5)]))
+        self.assertEqual((int(a[25, 30]), int(b[25, 30])), (0, 13))
+
+    def test_no_cell_of_ours_is_abroad(self):
+        c = np.zeros((64, 64)); c[10:40, 10:40] = 14  # noqa: E702
+        for mend in (gc.shore_cells, gc.ours_only):
+            self.assertFalse((mend(self.tile(210, 271, c)) == 14).any())  # a bank of Trường Sa, 8.1 N 110.6 E: sea
+            self.assertFalse(mend(self.tile(210, 271, c)).any())
+            c2 = np.where(c == 14, 14, 2)  # a wide piece behind the land border stays
+            self.assertEqual(int((mend(self.tile(115, 225, c2)) == 14).sum()), 900)
+            c3 = np.full((64, 64), 4); c3[:, 32:] = 0; c3[5:7, 31] = 14  # noqa: E702 (a spot on our coast)
+            self.assertFalse((mend(self.tile(149, 60, c3, [(32, 64), (32, 0)])) == 14).any())
+        s = gc.ours_only(self.tile(226, 125, np.full((64, 64), 14)))  # (Hoàng Sa: three islands there)
+        self.assertTrue((s > 0).any() and not (s == 14).any())
+        n = np.full((64, 64), 1); n[3, 3] = 0  # noqa: E702
+        self.assertTrue((gc.ours_only(self.tile(210, 271, n)) == n).all())  # nothing else is touched
+
+    def test_a_false_bank_goes_under_the_sea(self):
+        h, bank = np.full((65, 65), 740), np.zeros((66, 66), bool)
+        land = bank.copy(); bank[10:20, 10:20] = True; land[10:20, 20] = True  # noqa: E702
+        got = gc.sink(h, bank, land)
+        self.assertEqual((got == -20).sum(), 11 * 10)  # (its corners, but for those of the land beside it)
+        self.assertTrue((got[9:20, 19:21] == 740).all())
+
+    def test_other_false_banks_are_drowned_too(self):
+        d = self.tile(210, 271, np.zeros((64, 64))); d["h"] = np.full((65, 65), -90); d["h"][30:34, 30:34] = 12  # noqa: E702
+        self.assertEqual(int(gc.drowned(d, d["cls"]).sum()), 25)
+        for x, y, line in ((210, 271, [(32, 0), (32, 64)]), (149, 60, None)):  # (a mapped coastline; not that sea)
+            e = self.tile(x, y, np.zeros((64, 64)), *([line] if line else [])); e["h"] = d["h"]  # noqa: E702
+            self.assertFalse(gc.drowned(e, e["cls"]).any())
+
+    def test_the_live_archive_has_none(self):
+        """No cell "abroad" in Hoàng Sa and Trường Sa, in any zoom; at the finest nor on an island of the 2D map or in a spot on our coast."""
+        f = gc.OUT_DIR / json.loads(gc.MANIFEST.read_text())["archive"]["file"]
+        if not f.exists():
+            self.skipTest("the country archive is not here")
+        from pmtiles.reader import MmapSource, all_tiles
+        bad = []
+        for (z, x, y), b in all_tiles(MmapSource(open(f, "rb"))):
+            d = gc.decode_tile(gzip.decompress(b))
+            cls = d["cls"] == 14
+            if cls.any() and (cls & gc.our_sea(*(v.ravel() for v in gc.grid_points(z, x, y, 64))).reshape(64, 64)).any() or z == 9 and any(m.any() for m in gc.not_abroad(d)):
+                bad.append((z, x, y))
+        self.assertEqual(bad, [])
+
+    def test_ly_son_has_no_paddy(self):
+        self.assertTrue((gc.shore_cells(self.tile(183, 145, np.full((64, 64), 2))) == 3).all())
+        self.assertTrue((gc.shore_cells(self.tile(120, 200, np.full((64, 64), 2))) == 2).all())
 
 
 if __name__ == "__main__":

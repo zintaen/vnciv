@@ -4,6 +4,7 @@ import { t } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { rngStr } from "../../core/util.js";
 import { earnVnd, formatVnd } from "./economy.js";
+import { jobQuests } from "./quests.js";
 export { formatVnd };
 
 export const JOB_KINDS = Object.freeze(["xe_om", "food_delivery", "xichlo_tour"]);
@@ -285,6 +286,7 @@ export function createJobManager({ gs = null, onEvent = null, onUiChange = null 
       earnVnd(gs, job.rewardVnd, `job:${job.kind}`, now);
       gs.dispatch({ t: "questProgress", id: `job:${job.kind}`, delta: 1 }, now);
       gs.dispatch({ t: "questProgress", id: "jobs_done", delta: 1 }, now);
+      for (const id of jobQuests(now)) gs.dispatch({ t: "questProgress", id, delta: 1 }, now);
     }
     out.push(emit({ type: "job_done", job, rewardVnd: job.rewardVnd, quality: job.quality }));
     notifyUi();

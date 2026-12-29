@@ -8,6 +8,9 @@ const plain = Object3D.prototype.updateMatrixWorld, AT = Symbol("settled at"), Q
 const show = (b) => { for (; b?.isBone && !b.visible; b = b.parent) b.visible = true; };
 for (const k of ["add", "attach"]) { const was = Object3D.prototype[k]; Bone.prototype[k] = function (...a) { was.apply(this, a); if (a.some((o) => o && !(o.isBone && !o.visible))) { this.visible = false; show(this); } return this; }; }
 function quiet(b) { b[QUIET] = true; let any = false; for (const c of b.children) if (c.isBone ? quiet(c) : true) any = true; return (b.visible = any); }
+// (a pose works out its bones' matrices half way (pose.js: where a hand is), then turns them on: such a bone has to be worked out again though it ends as in
+// the last picture. Who lay still after a fall was drawn without how the fall left them, and sprang 40 cm into it as they began to get up)
+const matrix = Object3D.prototype.updateMatrix; Bone.prototype.updateMatrix = function () { matrix.call(this); if (this[AT]) this[AT].x = NaN; };
 /** Has o moved in its parent, or changed parents, since it was last asked? What stands still is not worked out again, nor what hangs on it.
  *  (Whoever writes an object's `matrix` himself, matrixAutoUpdate off, says so: matrixWorldNeedsUpdate = true.) */
 function moved(o) {
@@ -22,7 +25,7 @@ export function settle(o, force = false, over = null) {
   if (o.isBone) { if (!o[QUIET]) quiet(o); } else if (!o.visible) { if (force) o.matrixWorldNeedsUpdate = true; return; } // (what it hangs from has moved: remembered; a bone is hidden from the drawing only)
   if (over && o.layers.mask & 2) { over.push(o); over = null; } // (with all that hangs on it)
   if (o.updateMatrixWorld !== plain) { for (const c of o.children) if (c.isBone && !c[QUIET]) quiet(c); o.updateMatrixWorld(force); return; } // (skins, cameras, people/follow.js: their own way)
-  if (o.matrixAutoUpdate && moved(o)) o.updateMatrix();
+  if (o.matrixAutoUpdate && moved(o)) { o.updateMatrix(); o[AT].x = o.position.x; }
   if (o.matrixWorldNeedsUpdate || force) {
     if (o.matrixWorldAutoUpdate) { if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix); }
     o.matrixWorldNeedsUpdate = false; force = true;

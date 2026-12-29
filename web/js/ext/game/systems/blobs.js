@@ -19,11 +19,13 @@ const FIG = 0.17; // m: half a standing figure's footprint
 /** How dark (0…1) under a footprint of half extents hw × hl whose underside is `gap` m above the ground. */
 export const darkness = (hw, hl, gap) => (gap >= 0.6 ? 0 : (hw > 0.5 && hl > 0.5 ? 0.8 : 0.6) * Math.min(1, (0.6 - gap) / 0.45));
 
-/** What of a geometry's vertices stands on the ground, in its own frame: {low: [x, z middle, half x, half z], box, foot (y)}. */
+/** What of a geometry's vertices stands on the ground, in its own frame: {low: [x, z middle, half x, half z], foot (y), mid and half (its box), mass and spread (where most of it is: what a fallen thing shades. A fallen motorbike's box goes out to its mirrors: a black plate of 2.6 × 1.8 m)}. */
 export function footOf(parts) {
   const box = new Box3(), low = new Box3(), v = new Vector3(), each = (f) => { for (const [g, m] of parts) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (m) v.applyMatrix4(m); f(v); } } };
   each((q) => box.expandByPoint(q)); const top = box.min.y + LOW; each((q) => { if (q.y <= top) low.expandByPoint(q); });
-  const f = { low: [(low.min.x + low.max.x) / 2, (low.min.z + low.max.z) / 2, (low.max.x - low.min.x) / 2, (low.max.z - low.min.z) / 2], foot: box.min.y, mid: box.getCenter(new Vector3()).toArray(), half: box.getSize(new Vector3()).multiplyScalar(0.5).toArray() }; return f;
+  let N = 0; const c = new Vector3(), d = new Vector3(); each((q) => { c.add(q); N++; }); c.divideScalar(N || 1); each((q) => { d.x += (q.x - c.x) ** 2; d.y += (q.y - c.y) ** 2; d.z += (q.z - c.z) ** 2; });
+  const f = { low: [(low.min.x + low.max.x) / 2, (low.min.z + low.max.z) / 2, (low.max.x - low.min.x) / 2, (low.max.z - low.min.z) / 2], foot: box.min.y, mid: box.getCenter(new Vector3()).toArray(), half: box.getSize(new Vector3()).multiplyScalar(0.5).toArray(), mass: c.toArray() };
+  f.spread = d.toArray().map((q, i) => Math.min(f.half[i], 1.4 * Math.sqrt(q / (N || 1)))); return f; // (1.4 σ: nearly all of a wheel or a frame, not what sticks out of it)
 }
 
 /** The footprint of a thing with foot f at the matrix a[o…]: writes [x, z, its underside's y, ux, uz (its way, a unit), half along it, half across it] to out. */
@@ -33,11 +35,11 @@ export function footprint(f, a, o, out) {
     const [x, z, hx, hz] = f.low, k = Math.hypot(a[o], a[o + 2]) || 1;
     out[0] = a[o + 12] + a[o] * x + a[o + 8] * z; out[1] = a[o + 14] + a[o + 2] * x + a[o + 10] * z; out[2] = a[o + 13] + a[o + 5] * f.foot; out[3] = a[o] / k; out[4] = a[o + 2] / k; out[5] = hx * sx; out[6] = hz * sz; return out;
   }
-  const [mx, my, mz] = f.mid, h = f.half; // lying: its whole box, along its longest way on the ground
+  const h = f.spread || f.half, c = f.mass || f.mid; // lying: where most of it is, along its longest way on the ground
   let ux = 1, uz = 0, L = 0; for (let i = 0; i < 3; i++) { const l = Math.hypot(a[o + i * 4], a[o + i * 4 + 2]) * h[i]; if (l > L) { L = l; const k = Math.hypot(a[o + i * 4], a[o + i * 4 + 2]); ux = a[o + i * 4] / k; uz = a[o + i * 4 + 2] / k; } }
-  let along = 0, across = 0, up = 0; for (let i = 0; i < 3; i++) { const x = a[o + i * 4], y = a[o + i * 4 + 1], z = a[o + i * 4 + 2]; along += Math.abs(x * ux + z * uz) * h[i]; across += Math.abs(z * ux - x * uz) * h[i]; up += Math.abs(y) * h[i]; }
-  const at = (c) => a[o + c] * mx + a[o + 4 + c] * my + a[o + 8 + c] * mz + a[o + 12 + c];
-  out[0] = at(0); out[1] = at(2); out[2] = at(1) - up; out[3] = ux; out[4] = uz; out[5] = along; out[6] = across; return out;
+  let along = 0, across = 0, up = 0; for (let i = 0; i < 3; i++) { const x = a[o + i * 4], y = a[o + i * 4 + 1], z = a[o + i * 4 + 2]; along += Math.abs(x * ux + z * uz) * h[i]; across += Math.abs(z * ux - x * uz) * h[i]; up += Math.abs(y) * f.half[i]; }
+  const at = (i, [x, y, z]) => a[o + i] * x + a[o + 4 + i] * y + a[o + 8 + i] * z + a[o + 12 + i];
+  out[0] = at(0, c); out[1] = at(2, c); out[2] = at(1, f.mid) - up; out[3] = ux; out[4] = uz; out[5] = along; out[6] = across; return out;
 }
 
 /** How a thing that stands still fades between the camera and the player, or null: a street tile's (its mesh's material), a kit thing (see: systems/kit.js), a square's tree. */

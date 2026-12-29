@@ -48,7 +48,7 @@ You need [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/) (it in
 dependencies on first run). The built data (`web/data/`) is in the repository, so serving needs no downloads:
 
 ```bash
-git clone https://github.com/zintaen/vnciv.git && cd vnciv
+git clone --filter=blob:none https://github.com/zintaen/vnciv.git && cd vnciv   # about 70 MB; without the filter 420 MB
 uv run python -m pipeline serve                 # open http://127.0.0.1:8765
 ```
 
@@ -136,6 +136,9 @@ Reading the map honestly: a city stands for its whole former province; every fig
 measurements; selections (wonders, districts, badges) follow rules published in the data files.
 
 ## Contributing
+
+**Dựng một con phố, một khu hay một mẫu vật cùng trợ lý AI**, không cần biết lập trình: xem [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md)
+(tiếng Việt trước, English below). Build a street, an area or a model with an AI agent: clone, open the agent there, type `START`.
 
 Issues and pull requests are welcome. Read [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) first: every number must come
 from a downloaded, registered source, and new features live in their own files. The docs index is

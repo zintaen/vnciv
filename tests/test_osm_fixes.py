@@ -11,7 +11,7 @@ def test_fixes(monkeypatch):
     assert F.tags(5, {"name": "x", "surface": "concrete"}) == {"name": "Đường Thử", "noexit": "yes", "surface": "concrete"}
     assert F.tags(1, {"a": "b"}) == {"a": "b"}
     for i, f in [*F.FIX["tags"].items(), *F.FIX["ways"].items()]:
-        assert f["date"] and set(f["source"].split("; ")) <= {"field check", "photo", "survey"}
+        assert f["date"] and set(f["source"].split("; ")) <= {"photo", "survey", "own correction"}
     for i, w in F.FIX["ways"].items():
         assert int(i) < 0 and w["tags"]["highway"]
         assert tuple(w["line"][0]) in J, f"way {i} must start on a point of its neighbour"
@@ -33,7 +33,7 @@ def test_lines(monkeypatch):
 def test_the_corrected_lines_hold_together():
     seen = {}
     for i, f in F.FIX["lines"].items():
-        assert len(f["refs"]) == len(f["line"]) and f["date"] and set(f["source"].split("; ")) <= {"field check", "photo", "survey"}
+        assert len(f["refs"]) == len(f["line"]) and f["date"] and set(f["source"].split("; ")) <= {"photo", "survey", "own correction"}
         J = [j for j in f["refs"] if j is not None]
         assert J == sorted(set(J)) and J[0] == 0 and J[-1] == len(f["osm"]) - 1, f"way {i} must keep both its ends, in order"
         for k, j in enumerate(f["refs"]):

@@ -28,7 +28,7 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
   const programs = new Map(); // material, mesh kind and vertex layout → its program (null: it could not be asked for)
   const drawn = new Set(); // the pipelines drawn once
   const bad = new Map(); // program → whether it failed to link: it draws nothing but warnings, so its mesh stays out
-  const held = [], swapped = [], bare = [], list = [], worn = []; // this draw's: [mesh, layer mask] left out; the let-in ones, drawn wherever they are; the new ones
+  const held = [], swapped = [], bare = [], list = [], worn = [], owed = []; // (owed: let in after the limit before its program could be looked at) this draw's: [mesh, layer mask] left out; the let-in ones, drawn wherever they are; the new ones
   let fence = null, fenceT = 0, letIn = false; // the GPU's mark after the last draw that let something in: the next waits until it is past it
   const find = (o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material && !(o.isInstancedMesh && !o.count) && seen.get(o) !== o.material) list.push(o); };
   /** The program of m on o, asked for once; undefined while this frame's share of the work is used up. */
@@ -58,6 +58,7 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
     known: (o) => seen.has(o),
     hold(camera, target, many = 1) {
       list.length = 0;
+      for (const q of owed.splice(0)) { const p = renderer.properties.get(q[1]).currentProgram; if (!p?.isReady()) owed.push(q); else if (failed(p)) seen.delete(q[0]); } // (it failed: said now, and out again)
       scene.traverseVisible(find);
       if (!list.length) return 0;
       const rt = renderer.getRenderTarget(), t0 = now(), play = many < 2;
@@ -90,6 +91,7 @@ export function createAdmit(renderer, scene, now = () => performance.now()) {
           if (!ok && wore && (same(wore, o.material) || (!Array.isArray(wore) && o.material.userData?.stead))) { worn.push([o, o.material]); o.material = wore; continue; }
           held.push([o, o.layers.mask]); o.layers.mask = 0; continue;
         }
+        if (late) for (const m of [o.material].flat()) if (m) owed.push([o, m]);
         seen.set(o, o.material); since.delete(o); if (o.userData?.was) o.userData.was = null;
         if (!news.length) continue;
         many--; letIn = true;

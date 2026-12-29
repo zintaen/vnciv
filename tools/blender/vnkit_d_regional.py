@@ -986,7 +986,7 @@ _rg_life("house_hmong", "building", [NM], ["highland", "village"], None, share=0
 _rg_life("crop_cassava", "plant", [HL, SE, CC], ["field"], ["n", "cassava", 0], months=[3, 4, 5, 6, 7, 8, 9, 10, 11])
 _rg_life("crop_maize", "plant", [NM, HL, CC], ["field", "highland"], ["n", "maize", 0], months=[3, 4, 5, 6])
 _rg_life("crop_maize_ripe", "plant", [NM, HL, CC], ["field", "highland"], ["n", "maize", 1], months=[7, 8, 9, 10])
-_rg_life("crop_fruit_orchard", "plant", [MK, SE], ["field", "village"], ["n", "tropical_fruit", 0], months=[4, 5, 6, 7, 8])
+_rg_life("crop_fruit_orchard", "plant", [MK, SE], ["field", "village"], ["n", "tropical_fruit", 0])
 _rg_life("crop_fruit_orchard_red", "plant", [MK, SE, RR], ["field", "village"], ["n", "tropical_fruit", 1], months=[5, 6, 7])
 _rg_life("crop_fruit_orchard_yellow", "plant", [MK, SE], ["field", "village"], ["n", "tropical_fruit", 2], months=[3, 4, 5, 6])
 _rg_life("crop_dragonfruit", "plant", [SE, MK], ["field"], None, months=[5, 6, 7, 8, 9, 10])

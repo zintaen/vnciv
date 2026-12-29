@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { useCatalog, registerArchetypes } from "../../core/entities.js";
 import { check } from "../../core/rules.js";
-import { makeEnv, planTile, planSea, hullAfloat, BIT, under, slotAt } from "./countrylife.js";
+import { makeEnv, planTile, planSea, hullAfloat, BIT, under, slotAt, heightIn } from "./countrylife.js";
 import { M_PER_UNIT as M, side } from "./country.js";
 
 const D = new URL("../../../data/", import.meta.url), J = (p) => JSON.parse(readFileSync(new URL(p, D)));
@@ -55,4 +55,13 @@ const sl = [0, 1, 2, 3, 4, 5].map((k) => slotAt(env, 4300, 1842, 2, k, 8, { ms }
 assert.ok(sl.every((q) => !q || (q.s > 0 && q.s * Math.hypot(...[0, 2].map((i) => env.kit[q.model].size[i])) / 2 <= 8 + 1e-6)), JSON.stringify(sl));
 assert.ok(sl.some((q) => q === null), "a paddy slot is the painted ground");
 assert.deepEqual(sl, [0, 1, 2, 3, 4, 5].map((k) => slotAt(env, 4300, 1842, 2, k, 8, { ms })));
+{ // the delta's trees round its houses are gardens and orchards: no clump of cajuput there; where nobody lives it stands
+  const { lonLatToMap } = await import("../../core/util.js"), [mx, my] = lonLatToMap(106.043, 10.314), at = (lived) => Array.from({ length: 400 }, (_, k) => slotAt(env, mx + k, my, 4, k, 8, { ms, lived })?.id).filter(Boolean), tram = (l) => l.filter((id) => /tram$/.test(id)).length;
+  const L = at(true); assert.equal(tram(L), 0); assert.ok(L.length > 200 && L.some((id) => /orchard$/.test(id)), `${L.length} ${[...new Set(L)]}`); assert.ok(tram(at(false)) > 20);
+}
+// on folded ground no stand is left whose middle lies under it, and no heavy beast stands on more than 25 degrees
+{ const P = G + 1, up = [165.4 * s, 150.4 * s], flat = { ...t, x: 165, y: 150, cls: new Uint8Array(G * G).fill(4) }, folded = { ...flat, h: Int16Array.from({ length: P * P }, (_, k) => 900 + ((k % P) % 2 ? 0 : 300)) }, q = planTile(folded, env, { ms, near: up }).items, stand = (i) => /^flora\.(forest|crop)\./.test(i.id), st = q.filter(stand);
+  assert.ok(st.length < planTile(flat, env, { ms, near: up }).items.filter(stand).length, "stands on folds are left out");
+  for (const i of st) assert.ok(heightIn(folded, i.x, i.y) - i.z <= 1 + 1e-6, i.id + " sunk");
+  for (const i of q) if (/buffalo|cow|horse|pig/.test(i.id) && i.lean) assert.ok(Math.hypot(...i.lean) <= 0.466, i.id + " on a steep slope"); }
 console.log(`countrylife ok: ${a.items.length} items, ${new Set(a.items.map((i) => i.id)).size} kinds; sea ${sea.length}`);

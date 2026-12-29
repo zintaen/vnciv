@@ -8,7 +8,8 @@ import { heroLook } from "./hero.js";
 import { kept, unbox } from "./keep.js";
 import { loadBase } from "./street.js";
 
-const TONE = ["#dcb6a2", "#cba489", "#b0835f", "#8a5c40"], files = new Map(), here = new Map(); let base = null;
+// skin: lightness from pale to brown (ITA 60 to −17°), a* and b* no more than measured on people of South East Asia (Thai adults: a* 9, b* 16 to 17), the darker ones a fifth less, as the picture\'s curve gives that much back in the sun
+const TONE = ["#dab7a2", "#c9a58d", "#a48673", "#826757"], files = new Map(), here = new Map(); let base = null;
 const HERO = { m: ["#1f5355", "#1f5355"], f: ["#f3efe6", "#f3efe6"] };
 // the garments with colours of their own: [top, trousers]
 const OWN = { uniform: ["#f5f4ee", "#232f4f"], jacket: ["#2f8e4a", "#2b2f38"], coat: ["#f4f6f8", "#2d5a7b"], police: ["#6b7c4f", "#4f5e3a"] };

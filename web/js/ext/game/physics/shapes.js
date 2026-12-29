@@ -23,12 +23,18 @@ export function hullParts(P) {
 export function bikeParts(P, { foot, lean, bar }) {
   const cut = (f) => P.filter(f), z0 = Math.min(...P.map((p) => p[2])), z1 = Math.max(...P.map((p) => p[2])), top = Math.min(1.02, Math.max(...P.map((p) => p[1]))); // (the grips are about a metre up; the mirrors over them turn in at a touch and carry nothing)
   const low = P.filter((p) => p[1] < 0.03 && Math.abs(p[0]) < 0.1), mid = (z0 + z1) / 2, axle = (s) => { const w = low.filter((p) => (p[2] - mid) * s > 0.2).map((p) => p[2]); return w.length ? (Math.min(...w) + Math.max(...w)) / 2 : mid + s * 0.6; };
-  const parts = [1, -1].map((s) => ({ hull: outer(cut((p) => Math.abs(p[0]) < 0.07 && Math.abs(p[2] - axle(s)) < 0.32 && p[1] < 0.6 && Math.hypot(p[1] - 0.29, p[2] - axle(s)) < 0.32), 28) }));
+  const parts = [1, -1].map((s) => ({ hull: outer(cut((p) => Math.abs(p[0]) < 0.07 && Math.abs(p[2] - axle(s)) < 0.37 && p[1] < 0.6 && Math.hypot(p[1] - 0.29, p[2] - axle(s)) < (p[1] > 0.3 ? 0.37 : 0.32)), 28) })); // (with the mudguard over the tyre: without it one walked 5 cm into its front)
   parts.push({ hull: outer(cut((p) => p[1] > 0.12 && p[1] < 0.88 && Math.abs(p[0]) < 0.3 && p[2] < axle(1) - 0.1)) });
   parts.push({ hull: outer(cut((p) => p[1] > top - 0.32 && p[1] <= top && p[2] > 0).map(([x, y, z]) => [Math.max(-bar, Math.min(bar, x)), y, z]), 28) });
   const c = Math.cos(lean), s = Math.sin(lean), low0 = Math.min(...parts.slice(0, 2).flatMap((p) => p.hull.map(([x, y]) => y * c - x * s))); // (the tyres' lowest point as it leans)
   parts.push({ ball: 0.025, at: [foot, (low0 + 0.025 + foot * s) / c, 0.05] });
   return { parts: parts.filter((p) => !p.hull || p.hull.length > 3), up: -low0 };
+}
+/** A two-wheeler of the traffic as who falls meets it, L x W x H m (BODY), its wheels on the ground at 0, its front +z: wheels, engine and saddle, shield, bars; before the saddle its footwell or its frame, low (measured on the parked models). */
+export function rideParts(L, W, H, light = false) {
+  const l = L / 2, wheel = (s) => ({ box: [light ? 0.025 : 0.045, 0.29, 0.29], at: [0, 0.3, s * (l - 0.33)] }), bars = { box: [W / 2, 0.05, 0.05], at: [0, H - 0.05, 0.1 * L] };
+  if (light) return [wheel(1), wheel(-1), { box: [0.03, 0.2, 0.3], at: [0, 0.5, 0] }, { box: [0.07, 0.04, 0.12], at: [0, 0.82, -0.12 * L] }, bars];
+  return [wheel(1), wheel(-1), { box: [0.19, 0.12, 0.29 * L], at: [0, 0.32, -0.14 * L] }, { box: [0.13, 0.17, 0.22 * L], at: [0, 0.6, -0.24 * L] }, { box: [0.15, 0.32, 0.05 * L], at: [0, 0.6, 0.13 * L] }, bars];
 }
 /** The turn of a model about its own axis to the front that leans it `lean` rad to the left (+x), as a quaternion. */
 export const leaned = (lean) => [0, 0, Math.sin(-lean / 2), Math.cos(lean / 2)];

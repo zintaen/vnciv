@@ -7,25 +7,28 @@
 // water. What the tile sends as context (its neighbours' buildings near the edge, roads and water beyond it) takes
 // part in the fit and the checks, never in what is drawn.
 import { fitScene } from "../world/streets.js";
-import { noDecks } from "../world/bridges.js";
-import { furniture, FURNITURE } from "../world/place.js";
-import { createSpace, joined, polyGrid, widthOf, lanesOn, rowEdges } from "../../../core/space.js";
+import { noDecks, noTollRoofs } from "../world/bridges.js";
+import { BANK, furniture, FURNITURE, TREES } from "../world/place.js";
+import { ringArea, createSpace, joined, polyGrid, sideBridges, widthOf, lanesOn, rowEdges } from "../../../core/space.js";
+import { fences, fenceGrid } from "./fences.js";
 import { decodeRoads, DRIVEN, FLAGS } from "../../../core/roads.js";
-import { buildGraph, roomsBy } from "../../../core/graph.js";
+import { buildGraph, cutNarrow, roomsBy } from "../../../core/graph.js";
 import { signalHeads, crossingSpots, freeSpots, linesBy, onlyBy, roadAt } from "../world/heads.js";
 import { seenMarks } from "../world/lane_marks.js";
 import { seenInTile } from "../world/road_surface.js";
 import { rng, hashStr } from "../../../core/util.js";
 import { check, thingProbe } from "../../../core/rules.js";
 import { cutScene, measureRoads, trimRoads, isFront, loadStreet, streetsAt } from "../measured/frame.js";
+import { KINDS, VILLAGE, inRing } from "./groundpaint.js";
 import { lonLatToMap } from "../../../core/util.js";
+import { curved } from "../../../core/curve.js";
 import { trueWidths } from "../../../core/roadwidth.js";
 import { E, url, configure as configureArchive, M_PER_UNIT, TILE_UNITS, getTile } from "./archive.js";
 export { M_PER_UNIT, TILE_UNITS, loadManifest, archiveUrl, getTile, select, forget } from "./archive.js";
-let rulesP = null;
+let rulesP = null, decksP = null, bareP = null;
 
 /** Tests (or node tools) set {fetch, base, search, host} or {load(x, y) → tile json | null}. */
-export function configure(o) { configureArchive(o); rulesP = coastP = null; }
+export function configure(o) { configureArchive(o); rulesP = coastP = decksP = bareP = null; }
 
 /** → Promise<{infer, map}>: web/data/catalog/infer.json (the illustrative rules) and osm_map.json (archetype → stand-in
  *  shape), each null when absent (then the scenes' defaults: FURNITURE, the national roof picks, the 3 tree shapes). */
@@ -37,15 +40,34 @@ export function loadRules() {
 /** The islands in the sea that reach into tile x, y, as rings in its metres: OpenStreetMap's outlines that the 2D map draws (web/data/islands2d.json).
  *  The archive's tiles have the shores of rivers and lakes alone: of Song Tử Tây's own ground a part was sea, one swam there. [] when they cannot be read. */
 let coastP = null;
-export async function coastIn(x, y, H = 400) {
-  coastP ??= E().fetch(url("data/islands2d.json")).then((r) => { if (!r.ok) throw new Error(`islands2d.json: HTTP ${r.status}`); return r.json(); }).then((d) => d.islands.map(({ p }) => {
+export const isles = () => (coastP ??= E().fetch(url("data/islands2d.json")).then((r) => { if (!r.ok) throw new Error(`islands2d.json: HTTP ${r.status}`); return r.json(); }).then((d) => d.islands.map(({ p }) => {
     const r = new Float32Array(p.length), b = [Infinity, Infinity, -Infinity, -Infinity]; let u = 0, v = 0;
     for (let i = 0; i < p.length; i += 2) { r[i] = (u += p[i]) / d.q; r[i + 1] = (v += p[i + 1]) / d.q; b[0] = Math.min(b[0], r[i]); b[1] = Math.min(b[1], r[i + 1]); b[2] = Math.max(b[2], r[i]); b[3] = Math.max(b[3], r[i + 1]); }
     return { r, b };
-  })).catch((e) => { coastP = null; console.warn("game: islands' outlines", e); return []; });
-  const cx = (x + 0.5) * TILE_UNITS, cy = (y + 0.5) * TILE_UNITS, h = TILE_UNITS / 2;
-  return ownRings((await coastP).filter(({ b }) => b[0] < cx + h && b[2] > cx - h && b[1] < cy + h && b[3] > cy - h).map(({ r }) => Array.from(r, (c, i) => (i % 2 ? cy - c : c - cx) * M_PER_UNIT)), H);
+  })).catch((e) => { coastP = null; console.warn("game: islands' outlines", e); return []; }));
+export async function coastIn(x, y, H = 400) {
+  const cx = (x + 0.5) * TILE_UNITS, cy = (y + 0.5) * TILE_UNITS, h = H / M_PER_UNIT;
+  return ownRings((await isles()).filter(({ b }) => b[0] < cx + h && b[2] > cx - h && b[1] < cy + h && b[3] > cy - h).map(({ r }) => Array.from(r, (c, i) => (i % 2 ? cy - c : c - cx) * M_PER_UNIT)), H);
 }
+/** The 100 m cells of tile x, y (and `rim` round it, rows from the north) that an island's outline crosses: sea, with the land's class kept as −class for the trees on the island's part; the outline itself lays the island's ground there (groundpaint.js),
+ *  and past it no square of land stands in the water. Not one beside land that no outline reaches: that is the mainland's shore. */
+export async function shoreCells(cells, x, y, H = 400, rim = 2) {
+  const N = Math.round(Math.sqrt(cells.length)), s = TILE_UNITS / (N - 2 * rim), x0 = x * TILE_UNITS - rim * s, y0 = y * TILE_UNITS - rim * s, on = new Uint8Array(N * N), L = cells.some((c) => c === 0) ? await isles() : [];
+  for (const { r, b } of L) {
+    if (b[0] > x0 + N * s || b[2] < x0 || b[1] > y0 + N * s || b[3] < y0) continue;
+    const g = Array.from(r, (c, i) => (c - (i % 2 ? y0 : x0)) / s); // (in cells)
+    for (let j = 0; j < N * N; j++) if (!on[j] && inRing(g, (j % N) + 0.5, Math.floor(j / N) + 0.5)) on[j] = 1;
+    for (let i = 0, k = g.length - 2; i < g.length; k = i, i += 2) for (let m = 0, n = Math.ceil(Math.hypot(g[i] - g[k], g[i + 1] - g[k + 1]) * 20) + 1; m <= n; m++) {
+      const u = Math.floor(g[k] + ((g[i] - g[k]) * m) / n), v = Math.floor(g[k + 1] + ((g[i + 1] - g[k + 1]) * m) / n); if (u >= 0 && v >= 0 && u < N && v < N) on[v * N + u] = 2;
+    }
+  }
+  const main = (i) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = (i % N) + a, v = Math.floor(i / N) + b, j = v * N + u; if (u >= 0 && v >= 0 && u < N && v < N && !on[j] && cells[j] > 1) return true; } return false; };
+  return cells.map((c, i) => (on[i] === 2 && c > 0 && !main(i) ? -c : c));
+}
+/** → Promise<{"x/y": rows}>: the streets' bridges over railways, their heights worked out over the whole line (tools/rail_decks.mjs; the rows: world/bridges.js storedDecks); {} when absent: each tile raises its own piece. */
+export function loadDecks() { decksP ??= (E().fetch ? E().fetch(url("data/game/rail_decks.json")).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null)).catch(() => null).then((d) => d?.tiles || {}); return decksP; }
+/** → Promise<{"x/y": [x, y, …]}>: the trees (whole metres in the tile) that would stand in a large house of the next square, which this square's rows do not have (web/data/game/tree_gaps.json, tied to the archive); {} when absent. */
+export function loadBare() { bareP ??= (E().fetch ? E().fetch(url("data/game/tree_gaps.json")).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null)).catch(() => null).then((d) => d?.tiles || {}); return bareP; }
 const SI = new Map();
 /** The stand-in a catalog archetype is drawn with (osm_map.json stand_in: the longest id prefix) → {shape, group?, h?} | null. */
 export function standIn(map, id, table = "shapes") {
@@ -109,6 +131,19 @@ function hold(rows, r, i, keep) {
     const rest = on(N); if (!rest || rest.length < 2) rows.splice(rows.indexOf(n), 1); else put(n, rest, back); if (rest) return put(r, [e, rest[0]], i !== 1); p = N.at(-1);
   }
 }
+/** Row r with the width a where it begins and b where it ends: the one that differs more from its own width w for half of that and 3 m of pavement (at most a third of the way), drawn in to the other by
+ *  1 m a side in 10 m, 0.2 m at a time (core/space.js joints draws that as one even edge). */
+function drawnIn(r, a, b, w) {
+  const back = Math.abs(b - w) > Math.abs(a - w), [near, far] = back ? [b, a] : [a, b], P = []; for (let k = 1; k + 1 < r.length; k += 2) P.push([r[k], r[k + 1]]); if (back) P.reverse();
+  const at = [0]; for (let k = 1; k < P.length; k++) at.push(at[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+  const L = at.at(-1), hold = Math.min(near / 2 + 3, L / 3), n = Math.ceil(Math.abs(far - near) / 0.2 - 1e-9), run = Math.min(5 * Math.abs(far - near), L / 3), cuts = Array.from({ length: n + 1 }, (_, k) => hold + (run * k) / n);
+  const on = (m) => { let k = 1; while (k < P.length - 1 && at[k] < m) k++; const t = (m - at[k - 1]) / (at[k] - at[k - 1] || 1); return [P[k - 1][0] + (P[k][0] - P[k - 1][0]) * t, P[k - 1][1] + (P[k][1] - P[k - 1][1]) * t]; };
+  const out = [0, ...cuts].map((s, k) => {
+    const e = k > n ? L : cuts[k], pts = [s ? on(s) : P[0], ...P.filter((_, j) => at[j] > s + 0.01 && at[j] < e - 0.01), k > n ? P.at(-1) : on(e)]; if (back) pts.reverse();
+    const v = near + ((far - near) * k) / (n + 1), q = Object.assign([r[0], ...pts.flat()], { w: Math.round(v * 100) / 100, cut: r }); for (const f of ["ln", "soft", "top"]) if (r[f] != null) q[f] = r[f]; if (r.room != null) q.room = r.room; return q;
+  });
+  r.w = Math.max(a, b); return back ? out.reverse() : out;
+}
 export function clipRows(rows, box, hole = null, stitch = { n: 0, max: 0 }) {
   const out = [], H = hole && (hole.f ? hole : holeOf(hole));
   const seg = (ax, ay, bx, by, [x0, y0, x1, y1]) => {
@@ -149,31 +184,31 @@ export function clipRows(rows, box, hole = null, stitch = { n: 0, max: 0 }) {
     flush();
   }
   if (H?.ends.length) { // stitch the ends on the square's edge: pairs of the class, nearest first, each end once
-    const pairs = [];
-    for (const r of out) for (const i of [1, r.length - 2]) {
-      const [X, Y] = H.f(r[i], r[i + 1]);
+    const pairs = [], E = H.ends, at = (r, back) => (back ? r.length - 2 : 1);
+    for (const r of out) for (const back of [false, true]) {
+      const [X, Y] = H.f(r[at(r, back)], r[at(r, back) + 1]);
       if (Math.abs(Math.max(Math.abs(X), Math.abs(Y)) - H.h) > 0.01) continue;
-      H.ends.forEach((e, k) => { const dd = Math.hypot(e[0] - X, e[1] - Y); if (e[2] === r[0] && dd < STITCH) pairs.push([dd, r, i, k]); });
+      E.forEach((e, k) => { const dd = Math.hypot(e[0] - X, e[1] - Y); if (e[2] === r[0] && dd < STITCH) pairs.push([dd, r, back, k]); });
     }
-    pairs.sort((a, b) => a[0] - b[0]);
-    const usedE = new Set(), usedP = new Set();
-    for (const [dd, r, i, k] of pairs) {
-      const pk = `${out.indexOf(r)}:${i}`;
-      if (usedE.has(k) || usedP.has(pk)) continue;
-      usedE.add(k); usedP.add(pk);
-      [r[i], r[i + 1]] = H.g(H.ends[k][0], H.ends[k][1]);
-      if (H.ends[k][3] > 0) { r.w = H.ends[k][3]; hold(out, r, i, new Set(pairs.map((q) => q[1]))); } // (and its width: the square's drawn one, as far as its pavement reaches)
+    pairs.sort((p, q) => p[0] - q[0]);
+    const used = new Set(), took = new Map(), keep = new Set(pairs.map((q) => q[1]));
+    for (const [dd, r, back, k] of pairs) {
+      const t = took.get(r) || { w: r.w, by: [] };
+      if (used.has(k) || t.by[+back] != null) continue;
+      const w = E[k][3] > 0 ? E[k][3] : 0; used.add(k); t.by[+back] = w; took.set(r, t);
+      const i = at(r, back); [r[i], r[i + 1]] = H.g(E[k][0], E[k][1]);
+      if (w) { r.w = w; hold(out, r, i, keep); } // (and its width: the square's drawn one, as far as its pavement reaches)
       stitch.n++; stitch.max = Math.max(stitch.max, dd);
     }
+    for (const [r, { w, by: [a, b] }] of took) if (a && b && a !== b) out.splice(out.indexOf(r), 1, ...drawnIn(r, a, b, w ?? b)); // (out of the square and back into it: each end at its own width)
   }
   return out;
 }
 
 const mid = (r) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < r.length; i += 2) { x += r[i]; y += r[i + 1]; n++; } return [x / n, y / n]; };
 
-// trees per 100 m cell by the country layer's land-use class (country.js TREES_PER_CELL: procedural decoration, not
-// data); here only where the ground plan leaves room (≥ 1.5 m off a carriageway and a track, out of buildings, 2 m off water)
-export const TREES = { 2: 0.15, 3: 0.5, 4: 26, 5: 5, 6: 0.3, 7: 0.6, 8: 0.2, 11: 0.4, 12: 26, 15: 0.2 }; // (a hectare; a forest's crowns nearly close: from above it was one, the far picture's 70, and thinned out to a park as the street's square came in)
+/** Is the tile (z12 column) one of Hoàng Sa's or Trường Sa's: east of 111 E, where no land is but coral islands. */
+export const offshore = (x) => x > 1725;
 // divworld: the regional life's slots per 100 m cell by land-use class ([how many tries, radius m]: crop plots, forest
 // stands, ponds, herds; illustrative density): placed here with the tile's own checks, their kinds picked by the
 // catalog at draw time (countrydraw.js streetLife: the country layer's stand and life rules, the region, month, stage)
@@ -190,8 +225,9 @@ const h01 = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.
 // In a town the streets are lined with the shade trees its parks service plants, not with the village's palms, bamboo and
 // banyans (countrylife.js treeAt); one kind along a stretch, with a stray one here and there. Illustrative.
 const STREET_TREES = { north: ["tree_sau", "tree_bang", "tree_bang_lang", "tree_phuong"], south: ["tree_dau", "tree_sao", "tree_me", "tree_bang_lang", "tree_phuong"] };
-export function streetTree(region, x, y) {
-  const L = STREET_TREES[/^(red_river|north)/.test(region || "") ? "north" : "south"], r = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+const MIDDLE = /bang|me$|phuong/; // (10 to 15 m tall: catalog/flora.json; the others are taller)
+export function streetTree(region, x, y, middle = false) {
+  const all = STREET_TREES[/^(red_river|north)/.test(region || "") ? "north" : "south"], L = middle ? all.filter((id) => MIDDLE.test(id)) : all, r = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
   const near = r(Math.floor(x / 160), Math.floor(y / 160)), stray = r(x, y);
   return `flora.tree.${L[Math.floor((stray < 0.12 ? stray / 0.12 : near) * L.length)]}`;
 }
@@ -217,6 +253,15 @@ export function ownRings(rings, H) {
     if (P.length >= 3) out.push(P.flat());
   }
   return out;
+}
+
+/** A tile's own {water, land}. A square that lies whole on an island has the river round it and the island cut alike: which of
+ *  the two is on top their sizes no longer tell, their number does (river, island, lake on it, …). On land the water goes;
+ *  it lay over whole squares of the river islands of the Mekong, their houses and woods in it. The island's ring goes with it
+ *  where canals run, which it would call dry. */
+export function ownWater({ water, land, rivers }, H) {
+  const all = (r) => ringArea(r) > 0.999 * 4 * H * H, W = ownRings(water, H), L = ownRings(land, H), w = W.filter(all).length;
+  return w && L.filter(all).length >= w ? { water: W.filter((r) => !all(r)), land: rivers?.length ? L.filter((r) => !all(r)) : L } : { water: W, land: L };
 }
 
 /** What each road row wears where nothing was measured → Map(row → {soft: no footway but a verge, top: 1 concrete | 2 earth or gravel
@@ -252,25 +297,33 @@ export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {})
   const gx = (T.map?.x || 0) * M_PER_UNIT, gy = -(T.map?.y || 0) * M_PER_UNIT, gk = (r) => Math.round((r[3] + gy) * 10) * 1e9 + Math.round((r[2] + gx) * 10);
   // (what the archive says of a row by its number: put on the raw row, and on what a measured street cut out of it)
   const from = (r) => { while (r.src) r = r.src; return r.of ?? r; };
-  for (const [k, L, js] of [["gone", rawMs, T.unseen_ms], ["posts", rawMs, T.posts_ms], ["posts", raw.buildings || [], T.posts]]) for (const j of js || []) if (L[j]) L[j][k] = true; // (over the water: pipeline/build/shore_houses.py)
-  if (raw !== T) for (const r of [...ms0, ...(T.buildings || [])]) { const f = from(r); if (f !== r) for (const k of ["gone", "posts"]) if (f[k]) r[k] = true; }
-  const C = { half_m: H, roads: T.roads || [], buildings: T.buildings || [], buildings_ms: ms0.slice().sort((a, b) => gk(a) - gk(b)), water: T.water || [], land: T.land || [], holes: true, rivers: T.rivers || [], rail: T.rail || [], measured: M };
+  for (const [k, L, js] of [["gone", rawMs, T.unseen_ms], ["posts", rawMs, T.posts_ms], ["film", rawMs, T.glass_ms], ["posts", raw.buildings || [], T.posts]]) for (const j of js || []) if (L[j]) L[j][k] = true; // (over the water: pipeline/build/shore_houses.py)
+  if (raw !== T) for (const r of [...ms0, ...(T.buildings || [])]) { const f = from(r); if (f !== r) for (const k of ["gone", "posts", "film"]) if (f[k]) r[k] = true; }
+  const C = { half_m: H, roads: (T.roads || []).map((r, i) => (r[0] <= 3 && T.way?.[i] > 0 && T.way[i] & 1 ? curved(r) : r)) /* (country roads: core/curve.js; the town's bends are its houses') */, buildings: T.buildings || [], buildings_ms: ms0.slice().sort((a, b) => gk(a) - gk(b)), water: T.water || [], land: T.land || [], holes: true, rivers: T.rivers || [], rail: T.rail || [], measured: M };
   // lanes for the markings (geom.js markings) from the tile's own core edges; the widths stay the class's: a road's
   // context copy in the next tile has no edge there (or differs at the ±440 m slice midpoint), and both tiles must fit it alike
   let edges = null, core = null;
   if (T.core?.ways) try { core = decodeRoads(T.core); edges = rowEdges(C.roads, core.edges); } catch { /* an older tile: class rules */ }
   // (T.way, pipeline road_room.widths: each road's side, top and width, decided once for the whole of it; an older tile: as this tile sees it)
-  C.side = T.way ? new Map(C.roads.map((r, i) => [r, T.way[i]]).filter(([, w]) => w >= 0).map(([r, w]) => [r, { soft: !!(w & 1), top: (w >> 1) & 3, w: w >> 3 ? (w >> 3) / 10 : undefined, once: true }])) : sides(C, T.settlement, edges);
-  C.buildings = noDecks(C); const fit = fitScene(C);
+  C.side = T.way ? new Map(C.roads.map((r, i) => [r, T.way[i], T.arm?.[i]]).filter(([, w]) => w >= 0).map(([r, w, arm]) => [r, { arm, soft: !!(w & 1), top: (w >> 1) & 3, w: w >> 3 ? (w >> 3) / 10 : undefined, once: true }])) : sides(C, T.settlement, edges);
+  const houses = noDecks(C) || [], shut = new Set(noTollRoofs(houses, core?.edges || [])), tollRoofs = houses.filter((r) => !shut.has(r)); C.buildings = houses.filter((r) => shut.has(r)); const fit = fitScene(C);
   C.buildings.forEach((r, i) => { if (r.posts && fit.buildings[i]) fit.buildings[i].posts = true; });
   // (the fit keeps the pad's water: a footprint across the tile's edge into a neighbour's lake; what the tile plants and
   // draws is its own square's: ownRings)
-  C.water = ownRings(C.water, H); C.land = ownRings(C.land, H);
+  Object.assign(C, ownWater(C, H));
   if (fit.rail) C.rail = fit.rail;
   const keptMs = new Set(fit.buildings_ms.map(from)), own = new Set([...rawMs.slice(0, nm), ...(raw.buildings || []).slice(0, nb)]); // (a cut footprint's parts are its row's: world/streets.js keepMs)
   const spaceMs = [...fit.buildings_ms, ...ms0.filter((r) => !own.has(from(r)) && !keptMs.has(from(r)))];
   const space = createSpace({ ...C, buildings: fit.buildings, buildings_ms: spaceMs }, { roads: fit.roads });
-  const keep = (r) => { const [x, y] = mid(r); return Math.abs(x) <= H && Math.abs(y) <= H && !hole?.housed(x, y); };
+  // (a toll station's roof stands on pillars every 5 m or so along its edge, 0.8 m in, none on a lane or in a house)
+  const tolls = tollRoofs.map((r) => {
+    const n = (r.length - 2) / 2, at = (i) => [r[2 + 2 * (i % n)], r[3 + 2 * (i % n)]], c = [0, 1].map((k) => { let s = 0; for (let i = 0; i < n; i++) s += at(i)[k]; return s / n; }), posts = [];
+    for (let i = 0; i < n; i++) { const [a, b] = at(i), [u, v] = at(i + 1), m = Math.max(1, Math.round(Math.hypot(u - a, v - b) / 5)); for (let q = 0; q < m; q++) { const x = a + ((u - a) * q) / m, y = b + ((v - b) * q) / m, d = Math.hypot(c[0] - x, c[1] - y) || 1, X = x + ((c[0] - x) / d) * 0.8, Y = y + ((c[1] - y) / d) * 0.8; if (space.clear(X, Y) > 0.8 && !space.hit(X, Y, 0.5)) posts.push([X, Y]); } }
+    const out = r.slice(2); // (lanes from edge to edge under it, its islands between them not mapped: a corner goes out by at most 2 m to where its pillar has room)
+    if (posts.length < 2) for (let i = 0; i < n; i++) { const [a, b] = at(i), d = Math.hypot(a - c[0], b - c[1]) || 1, u = (a - c[0]) / d, v = (b - c[1]) / d; for (let q = 0; q <= 2; q += 0.25) if (space.clear(a + u * q, b + v * q) > 0.4 && !space.hit(a + u * q, b + v * q, 0.5)) { posts.push([a + u * q, b + v * q]); out[2 * i] = a + u * (q + 0.3); out[2 * i + 1] = b + v * (q + 0.3); break; } }
+    return { ring: out, posts };
+  }).filter((t) => t.posts.length > 1); // (one that has no room for a pillar beside the lanes drawn under it is left out: it would hang in the air)
+  const keep = (r) => { const [x, y] = mid(r); return (!!T.ctx || (Math.abs(x) <= H && Math.abs(y) <= H)) && !hole?.housed(x, y); }; // (ctx says which are the square's own: a roof cut along a street may have its middle past the edge)
   const buildings = fit.buildings.filter((r, i) => own.has(from(C.buildings[i])) && keep(r)), seen = (r) => r.every((v, i) => i < 2 || Math.abs(v) <= H + 40); // (the tile's streets are known 40 m past its edge: a part cut there may lie in one)
   const ms = fit.buildings_ms.filter((r) => own.has(from(r)) && keep(from(r)) && (!r.src || seen(r)));
   for (const r of fit.roads) if (r[0] <= 3) r.ln = lanesOn(edges?.get(r.src), r[0], widthOf(r), rules?.infer?.lanes || undefined);
@@ -289,7 +342,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {})
   const mark = (g, x, y) => { const m = near[g]; if (!m) return; const c = cell(x, y); (m.get(c) || m.set(c, []).get(c)).push(x, y); };
   const isNear = (g, x, y, d) => { const m = near[g]; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = m.get(`${Math.floor(x / 20) + i},${Math.floor(y / 20) + j}`); if (l) for (let k = 0; k < l.length; k += 2) if (Math.hypot(l[k] - x, l[k + 1] - y) < d) return true; } return false; };
   const yawOf = (hd) => Math.atan2(Math.cos(hd), -Math.sin(hd)); // (a stand-in faces +z: turn it to face heading hd)
-  const TH = T.things;
+  const TH = T.things, bars = []; // (bars: walls, fences, hedges)
   if (TH && MAP) {
     for (const [a, x, y, hd, n] of TH.pts) {
       if (Math.abs(x) > H || Math.abs(y) > H || inBox(hole, x, y)) continue;
@@ -317,13 +370,17 @@ export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {})
         }
         continue;
       }
-      if (xy.length >= 4 && !inBox(hole, xy[0], xy[1])) { things.lines.push([si.shape, si.h, xy]); nature.measured++; }
+      if (xy.length < 4) continue;
+      if (si.shape !== "wire") bars.push([si.shape, si.h, xy]); else if (!inBox(hole, xy[0], xy[1])) { things.lines.push([si.shape, si.h, xy]); nature.measured++; }
     }
   }
+  const stood = fences(bars, { space, half: H, rows: fit.buildings.concat(spaceMs), paths: T.paths || [], gates: things.pts.filter((t) => t[0] === "gate").map((t) => [t[1], t[2]]), keep: (x, y) => !inBox(hole, x, y) && !M?.inside(x, y, 1) });
+  things.lines.push(...stood); nature.measured += stood.length; const fence = stood.length ? fenceGrid(stood).hit : () => false;
   const nearM = (g) => FU[g]?.near_m || 0;
-  const fill = (g, list) => list.filter((p) => out(p) && !(nearM(g) && isNear(g, p[0], p[1], nearM(g))));
+  const fill = (g, list) => list.filter((p) => out(p) && !fence(p[0], p[1], 0.4) && !(nearM(g) && isNear(g, p[0], p[1], nearM(g))));
   const fur = { trees: fill("trees", fu.trees), poles: fill("poles", fu.poles), lamps: fill("lamps", fu.lamps) };
-  for (const [x, y, k] of fur.trees) { const [shape, sp] = tree(x, y, k); things.pts.push([shape, x, y, x * 7.1 + y, "illustrative", sp]); }
+  const town = T.settlement === "city" || T.settlement === "town";
+  for (const [x, y, k, middle] of fur.trees) { const [shape, sp0] = tree(x, y, k), sp = middle && town ? streetTree(T.region, x, y, true) : sp0; things.pts.push([shape, x, y, x * 7.1 + y, "illustrative", sp]); }
   for (const [x, y, hd] of fur.poles) things.pts.push(["pole", x, y, hd - Math.PI / 2, "illustrative", "prop.street.pole_transformer"]);
   for (const [x, y, hd, sd] of fur.lamps) things.pts.push(["lamp", x, y, Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd), "illustrative", "prop.street.street_lamp"]);
   nature.illustrative += fur.trees.length + fur.poles.length + fur.lamps.length;
@@ -332,20 +389,23 @@ export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {})
   const trees = [], life = [], coast = ownRings(T.coast, H), isles = C.land.concat(coast), isle = isles.length ? polyGrid(isles) : null;
   /** The land class nearest to a place that the country takes for water: that of an island's own dry part, or of the bank beside it. */
   const isleCls = (x, y) => { let c = null, d = Infinity; for (let v = 50 - H; v < H; v += 100) for (let u = 50 - H; u < H; u += 100) { const q = clsAt(u, v), m = Math.hypot(u - x, v - y); if (q > 1 && m < d) { d = m; c = q; } } return c; };
+  // (an island of Hoàng Sa or Trường Sa: "grass", or no land at all, by its 100 m cells; it bears low trees and shrubs)
+  const woodR = (T.cover || []).filter((q) => KINDS[q[0]] === "wood"), inWood = (x, y) => woodR.some(([, ...rs]) => rs.reduce((s, r) => s !== inRing(r, x, y), false)); // (a mapped wood is one whatever the 100 m cells say: it lay as a dark green sheet with no tree on it)
   if (clsAt) for (let j = 0; j < (2 * H) / 100; j++) for (let i = 0; i < (2 * H) / 100; i++) {
-    const x0 = -H + i * 100, y0 = H - (j + 1) * 100, own = clsAt(x0 + 50, y0 + 50), over = isle && own <= 1, c = over ? isleCls(x0 + 50, y0 + 50) : own, d = TREES[c] || 0; // (over: what stands of an island in a cell the country takes for water)
-    if (!d) continue;
-    const n = Math.floor(d) + (h01(T.x * 8 + i, T.y * 8 + j, 1) < d % 1 ? 1 : 0);
+    const x0 = -H + i * 100, y0 = H - (j + 1) * 100, own = clsAt(x0 + 50, y0 + 50), cay = isle && offshore(T.x), over = isle && (own <= 1 || cay), c0 = own < 0 ? -own : over ? isleCls(x0 + 50, y0 + 50) : own, c = cay && !(c0 > 6) ? 5 : c0, d = TREES[c] || 0; // (over: what stands of an island in a cell the country takes for water)
+    if (!d && !woodR.length) continue;
+    const own0 = Math.floor(d) + (h01(T.x * 8 + i, T.y * 8 + j, 1) < d % 1 ? 1 : 0), n = woodR.length ? Math.max(own0, TREES[4]) : own0;
     for (let k = 0; k < n; k++) {
       const x = x0 + h01(i, j, k * 2 + seed) * 100, y = y0 + h01(j, i, k * 2 + 1 + seed) * 100;
       // (by the seam more room from a road: the next tile fits its copy of the road its own way)
-      if ((over && isle.inside(x, y) < 0) || inBox(hole, x, y) || space.clear(x, y) < (Math.max(Math.abs(x), Math.abs(y)) > H - 10 ? 4 : 1.5) || space.hit(x, y, 1.5) || space.rail(x, y) < 1.5 || !space.dry(x, y, 2.5)) continue; // (off the water all round: a shore one tile clips a little differently from the next)
-      trees.push([x, y, c === 4 || c === 12 ? 2 : k % 3 === 0 ? 1 : 0]);
+      const wood = c === 4 || c === 12 || (woodR.length && inWood(x, y)); if (k >= own0 && !wood) continue;
+      if ((over && isle.inside(x, y) < 0) || inBox(hole, x, y) || fence(x, y, 0.6) || space.clear(x, y) < (Math.max(Math.abs(x), Math.abs(y)) > H - 10 ? 4 : 1.5) || space.hit(x, y, 1.5) || space.rail(x, y) < 1.5 || !space.dry(x, y, 2.5) || (wood && !space.dry(x, y, BANK(c)))) continue; // (off the water all round: a shore one tile clips a little differently from the next)
+      trees.push([x, y, wood ? 2 : k % 3 === 0 ? 1 : 0]);
     }
     const L = LIFE[c];
     if (L) for (let k = 0, n = L[0]; k < n; k++) { // (the regional life's slots: clear of everything by their radius)
       const r = L[1], x = x0 + r + h01(i, j, k * 2 + 77 + seed) * (100 - 2 * r), y = y0 + r + h01(j, i, k * 2 + 78 + seed) * (100 - 2 * r);
-      if ((over && isle.inside(x, y) < 0) || Math.max(Math.abs(x), Math.abs(y)) > H - r - 30 || inBox(hole, x, y) || space.clear(x, y) < r + 3.5 || space.hit(x, y, r + 1) || space.rail(x, y) < r + 3 || !space.dry(x, y, r + 2)) continue;
+      if ((over && isle.inside(x, y) < 0) || Math.max(Math.abs(x), Math.abs(y)) > H - r - 30 || inBox(hole, x, y) || fence(x, y, r + 0.3) || space.clear(x, y) < r + 3.5 || space.hit(x, y, r + 1) || space.rail(x, y) < r + 3 || !space.dry(x, y, r + 2)) continue;
       life.push(x, y, c, k, r); // (flat: x, y, class, slot, radius per slot)
     }
   }
@@ -356,15 +416,18 @@ export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {})
   const mine = (x, y) => Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y) && !M?.inside(x, y, 2);
   let heads = [], zebras = [], free = [], laneMarks = null, traffic = T.core || null;
   if (core) {
-    const own = decodeRoads(T.core, DRIVEN), g = buildGraph([], { core: own, at: [gx, gy] });
+    const walls = fit.buildings.concat(fit.buildings_ms), room = roomsBy(core, walls), doc = cutNarrow(T.core, core, walls, room.room), own = decodeRoads(doc, DRIVEN), g = buildGraph([], { core: own, at: [gx, gy] });
     heads = signalHeads(g, { keep: (n) => mine(g.nodes[n].x, g.nodes[n].y), clear: (x, y) => space.clear(x, y) }).map(({ x, y, h, sx, sy, off, ax }) => ({ x, y, h, sx, sy, off, ax }));
     zebras = crossingSpots(g, { keep: mine, road: roadAt(space.road), seen: (T.seen || []).filter((q) => q[0] === 2).map((q) => [q[1], q[2]]), photos: (T.seen || []).map((q) => [q[1], q[2]]), rule: IF?.zebra || undefined });
     laneMarks = seenMarks((T.seen || []).filter((q) => mine(q[1], q[2])), space.road, (r) => lanesOn(edges?.get(r.src), r[0], widthOf(r), rules?.infer?.lanes || undefined), zebras);
     free = freeSpots(g, zebras, { keep: mine, road: roadAt(space.road) });
     // (the traffic's lanes and turns keep off the houses, and it stops at the lines painted here, as in the squares: tools/lane_room.mjs)
-    traffic = { ...T.core, ...roomsBy(core, fit.buildings.concat(fit.buildings_ms)), lines: linesBy(g, own, zebras, laneMarks.stops), only: onlyBy(g, own, laneMarks.arrows) };
+    traffic = { ...doc, ...(doc === T.core ? room : roomsBy(decodeRoads(doc), walls)), lines: linesBy(g, own, zebras, laneMarks.stops), only: onlyBy(g, own, laneMarks.arrows) };
     if (zebras.some((z) => z.src === "inferred")) used[IF?.zebra?.rule || "z.signal_approach"] = zebras.filter((z) => z.src === "inferred").length;
   }
+  const bare = new Set(); for (let i = 0; i < (T.bare?.length || 0); i += 2) bare.add(`${T.bare[i]},${T.bare[i + 1]}`);
+  const housed = (x, y) => bare.size > 0 && bare.has(`${Math.round(x)},${Math.round(y)}`); // (in the next square's house: loadBare)
+  if (bare.size) { trees.splice(0, Infinity, ...trees.filter(([x, y]) => !housed(x, y))); things.pts = things.pts.filter((t) => t[4] === "measured" || !housed(t[1], t[2])); }
   for (const [x, y, k] of trees) things.pts.push([treeList[k % treeList.length], x, y, x * 7.1 + y, "illustrative", null]);
   nature.illustrative += trees.length;
   if (trees.length) used["f.landuse_trees"] = trees.length;
@@ -374,7 +437,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {})
   for (const r of [...buildings, ...ms]) if (r[1] >= 10) { const id = T.infer?.[r[1] - 10]; if (id) used[id] = (used[id] || 0) + 1; }
   // (the measured streets: which, and how deep the house behind each front is where that front lies in this tile)
   const streets = M?.streets.map((st) => ({ name: st.doc.file, depth: (st.doc.fronts || []).map((q) => { const [x, y] = st.f.at((q.a0 + q.a1) / 2, q.o ?? 0); return Math.abs(x) <= H && Math.abs(y) <= H ? q.depth ?? 0 : null; }) })) || [];
-  return { T, streets, drawn: M ? trimRoads(roads, M) : null, marked: joined(M ? trimRoads(roads, M, true) : roads), half: H, water: C.water, land: C.land, coast, roads, buildings, ms, space, heads, zebras, free, laneMarks, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: traffic,
+  return { T, streets, drawn: M ? trimRoads(roads, M) : null, marked: joined(M ? trimRoads(roads, M, true) : roads), half: H, water: C.water, land: C.land, coast, tolls, roads, buildings, ms, space, heads, zebras, free, laneMarks, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: traffic,
     stitch, stats: { nature, rules: used, dropped, roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length, lights: heads.length,
       zebras: { osm: zebras.filter((z) => z.src === "osm").length, seen: zebras.filter((z) => z.src === "seen").length, inferred: zebras.filter((z) => z.src === "inferred").length } } };
 }
@@ -396,20 +459,39 @@ const apart = (rows) => rows && { rows, w: rows.map((r) => r.w ?? null), ln: row
 const whole = (o) => o && o.rows.map((r, i) => { if (o.w[i] != null) r.w = o.w[i]; if (o.ln[i]) r.ln = o.ln[i]; if (o.lead[i] != null) r.lead = o.lead[i]; if (o.ws?.[i]) r.ws = o.ws[i]; soften(r, o.soft?.[i]); return r; });
 /** The outlines of what is never to be broken in raw tile T (its `kept`: numbers of its own rows, and grounds), its own metres; null: it has no such list. */
 export const keptOf = ({ kept: K, buildings, buildings_ms }) => K ? [[buildings, K.b], [buildings_ms, K.ms]].flatMap(([rows, js]) => (js || []).map((j) => rows?.[j]?.slice(2)).filter((r) => r?.length >= 6)).concat(K.ground || []) : null;
+/** The streets of a tile's context within PAST m past its sides (half: H): what its own are levelled with, so that both tiles of a side lay them alike (core/space.js levelRoads `past`). */
+const PAST = 30;
+export const pastSides = (rows, H, W = H + PAST) => (rows ? [[-W, H, W, W], [-W, -W, W, -H], [-W, -H, -H, H], [H, -H, W, H]].flatMap((box) => clipRows(rows, box)) : []);
 export function packPlan(p) {
-  return { streets: p.streets, drawn: apart(p.drawn), marked: apart(p.marked), T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map, region: p.T.region, province: p.T.province, settlement: p.T.settlement, cover: p.T.cover, paths: p.T.paths, kept: keptOf(p.T.uncut || p.T) }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null), soft: p.roads.map(softOf),
-    buildings: p.buildings, ms: p.ms, water: p.water || [], land: p.land || [], coast: p.coast || [], rivers: p.T.rivers || [], all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch,
+  return { past: apart(pastSides(p.fitted, p.half)), streets: p.streets, drawn: apart(p.drawn), marked: apart(p.marked), T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map, region: p.T.region, province: p.T.province, settlement: p.T.settlement, cover: p.T.cover, paths: p.T.paths, kept: keptOf(p.T.uncut || p.T), decks: p.T.decks, rail: p.T.rail }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null), soft: p.roads.map(softOf),
+    buildings: p.buildings, ms: p.ms, water: p.water || [], land: p.land || [], coast: p.coast || [], rivers: p.T.rivers || [], rail: p.T.rail || [], tolls: p.tolls || [], all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch,
     heads: p.heads, zebras: p.zebras, free: p.free, laneMarks: p.laneMarks, seen: p.T.seen };
+}
+/** What the ground of tile x, y needs of the 8 squares round it to be painted as they paint theirs at the seam (groundpaint.js paintSquare):
+ *  {vil: [few houses there? of the 9, rows from the north; null: no square], near: [their houses within SEAM m, in this tile's metres], over: [their bridges near its sides (core/space.js sideBridges)]}. */
+const SEAM = 45, SEAMS = 400, seams = new Map(); // m: a halo and its blur; squares kept, only what this needs of each
+function seamOf(x, y) {
+  const key = `${x}/${y}`; let p = seams.get(key); seams.delete(key);
+  p ??= getTile(x, y).then((T) => { if (!T) return null; const L = T.half_m - SEAM, all = (T.buildings || []).concat(T.buildings_ms || []); let br = []; if (T.core?.ways?.some((w) => w[2] & 8)) try { br = sideBridges(decodeRoads(T.core).edges, T.half_m); } catch { /* an older tile */ } return { br, few: all.length < VILLAGE, H: T.half_m, edge: all.filter((r) => { for (let i = 2; i < r.length; i += 2) if (Math.abs(r[i]) > L || Math.abs(r[i + 1]) > L) return true; return false; }) }; }).catch(() => { seams.delete(key); return null; }); // (a lost connection: no blend, asked again next time)
+  seams.set(key, p); if (seams.size > SEAMS) seams.delete(seams.keys().next().value);
+  return p;
+}
+export async function seamRound(x, y) {
+  const sq = await Promise.all(Array.from({ length: 9 }, (_, i) => seamOf(x + (i % 3) - 1, y + Math.floor(i / 3) - 1))), near = [], over = [];
+  sq.forEach((q, k) => { if (!q || k === 4) return; const dx = ((k % 3) - 1) * 2 * q.H, dy = (1 - Math.floor(k / 3)) * 2 * q.H, L = q.H + SEAM;
+    for (const b of q.br) over.push({ ...b, pts: b.pts.map((v, i) => v + (i % 2 ? dy : dx)) });
+    for (const r of q.edge) { const m = r.map((v, i) => (i < 2 ? v : v + (i % 2 ? dy : dx))); for (let i = 2; i < m.length; i += 2) if (Math.abs(m[i]) < L && Math.abs(m[i + 1]) < L) { near.push(m); break; } } });
+  return { vil: sq.map((q) => q && q.few), near, over };
 }
 /** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north)}
  *  → packPlan(…) or null (no tile there): the worker's job, or the main thread's when there is no worker. */
 export async function planTile(m) {
   const T0 = trueWidths(await getTile(m.x, m.y));
   if (!T0) return null;
-  if (m.raw) return { cover: T0.cover || [], near: (T0.buildings || []).concat(T0.buildings_ms || []), paths: T0.paths, water: ownRings(T0.water || [], T0.half_m), land: ownRings(T0.land || [], T0.half_m), rivers: T0.rivers || [] }; // (what its ground is painted from: draw.js floor)
-  const [T1, rules, seen, coast] = await Promise.all([m.streets ? cutStreets(T0, m.hole) : T0, loadRules(), seenInTile(T0), m.cls?.some((c) => !c) ? coastIn(m.x, m.y, T0.half_m) : []]), T = { ...T1, seen, coast };
+  if (m.raw) return { cover: T0.cover || [], near: (T0.buildings || []).concat(T0.buildings_ms || []), paths: T0.paths, ...ownWater(T0, T0.half_m), rivers: T0.rivers || [] }; // (what its ground is painted from: draw.js floor)
+  const [T1, rules, seen, coast, seam, decks, bare] = await Promise.all([m.streets ? cutStreets(T0, m.hole) : T0, loadRules(), seenInTile(T0), m.cls?.some((c) => !(c > 0)) ? coastIn(m.x, m.y, T0.half_m) : [], seamRound(m.x, m.y), loadDecks(), loadBare()]), T = { ...T1, bare: bare[`${m.x}/${m.y}`], seen, coast, decks: decks?.[`${m.x}/${m.y}`] };
   const H = T.half_m, N = (2 * H) / 100, cls = m.cls;
-  return packPlan(plan(T, { hole: m.hole, rules, clsAt: cls ? (x, y) => cls[Math.floor((H - y) / 100) * N + Math.floor((x + H) / 100)] ?? null : null }));
+  return Object.assign(packPlan(plan(T, { hole: m.hole, rules, clsAt: cls ? (x, y) => cls[Math.floor((H - y) / 100) * N + Math.floor((x + H) / 100)] ?? null : null })), { seam });
 }
 /** packPlan's inverse (no space: hitGrid makes the collision grid when it is first asked). */
-export function unpackPlan(o) { o.drawn = whole(o.drawn) || o.roads; o.marked = whole(o.marked) || o.roads; o.roads.forEach((r, i) => { if (o.w[i] != null) r.w = o.w[i]; if (o.ln?.[i]) r.ln = o.ln[i]; soften(r, o.soft?.[i]); }); return o; }
+export function unpackPlan(o) { o.past = whole(o.past) || []; o.drawn = whole(o.drawn) || o.roads; o.marked = whole(o.marked) || o.roads; o.roads.forEach((r, i) => { if (o.w[i] != null) r.w = o.w[i]; if (o.ln?.[i]) r.ln = o.ln[i]; soften(r, o.soft?.[i]); }); return o; }

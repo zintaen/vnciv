@@ -89,6 +89,12 @@ export function handling(health, kind) {
   out.steer = clamp(out.steer, -0.25, 0.25);
   return out;
 }
+/** Is it past riding: burning, burnt out, or so bent that it can only be pushed? */
+export const spent = (health, kind) => !!health && (!!health.exploded || health.stage >= 3 || handling(health, kind).stuck);
+/** The player's own bicycle, past riding (owner 2026-12-28: nobody repairs it, B brings a whole one): what becomes of the wreck → 1: it lies as
+ *  the physics left it, 0: it is taken away, between: it shrinks away (the last second). o: {moving: it still slides, is in somebody's hands or
+ *  its rider is being thrown off it, seen: the player looks at it, far: m from them, s: for how long it has lain so}; R m, T s. */
+export const wreckStays = (o, R = 25, T = 30) => (o.moving ? 1 : !o.seen || o.far > R ? 0 : Math.max(0, Math.min(1, T + 1 - o.s)));
 /** A kerb of h m met by a wheel at v m/s across it: → 0, 1 the rim is bent, 2 the tyre bursts. */
 export function kerbBlow(kind, h, v, square = true) {
   if (LIGHT(kind)) return square && h > 0.05 && v > 6 ? 1 : 0; // (tests of tyres of 10 cm and more have no word on it: the rim only)

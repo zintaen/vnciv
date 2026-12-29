@@ -2,7 +2,7 @@
 // A/B row of the three served scenes yields finite geometry within budget, the blocks it replaces are the ones under it.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { sceneRows, hidden, shapes, earcut, obb, deckH, deckLift, densify, colour, roofShape, nightSpec, sites, siteXY, cutter, footprint } from "./landmarks.js";
+import { sceneRows, hidden, shapes, earcut, obb, deckH, deckLift, densify, colour, roofShape, nightSpec, sites, siteXY, cutter, footprint, standIn } from "./landmarks.js";
 import { fadeMaterials } from "./stream.js";
 
 const WEB = new URL("../../../", import.meta.url);
@@ -146,4 +146,19 @@ assert.deepEqual(footprint({ x: 10, y: 20 }, { min: [-1, 0, -2], size: [2, 5, 4]
   assert.deepEqual([single.opacity, single.transparent, single.depthWrite], [0.75, true, true]);
 }
 
+{ // nothing at a man's height stands further out of the wall than a hand: the walls themselves are what a walker is kept from (a plinth 0.25 m out took his leg on Lê Thánh Tôn)
+  const g = shapes([{ id: "x", template: "civic", parts: [[12, 0, "flat", 0, null, null, 0, 0, 40, 0, 40, 30, 0, 30]] }]), P = g.position; let n = 0;
+  for (let i = 0; i < P.length; i += 3) if (P[i + 1] < 2) { n++; const x = P[i], y = Math.abs(P[i + 2]); assert.ok(x > -0.1 && x < 40.1 && y < 30.1, `${x}, ${y}`); }
+  assert.ok(n >= 8);
+}
+{ // until a landmark's file is in a plain block stands there: its outline and parts, flat tops, no block for bridges and grounds
+  const sq = (a, b) => [a, a, b, a, b, b, a, b], box = (r, k) => { const g = shapes([standIn(r, k)]).position, h = Math.max(...g.filter((_, i) => i % 3 === 1)); return h; }, base = { id: "x", template: "market", x: 0, y: 0 };
+  assert.equal(box({ ...base, tags: { building: "retail" }, ring: sq(-50, 50), parts: [[0, 0, "", 0, "", "", ...sq(20, 24)]] }), 8); // (Bến Thành: its hall is the outline, OSM tags no height: the type's)
+  assert.equal(standIn({ ...base, tags: { building: "yes" }, ring: sq(0, 10), parts: [[21, 0, "", 0, "", "", ...sq(0, 10)]] }).parts.length, 1); // (not twice over the same ground)
+  assert.deepEqual(standIn({ ...base, template: "pagoda", parts: [[21, 0, "", 0, "", "", ...sq(0, 5)], [0, 0, "", 0, "", "", ...sq(9, 20)]] }).parts.map((p) => p[0]), [21, 6]); // (a tower's height is not its halls')
+  assert.equal(box({ ...base, template: "palace", facts: { height_m: [26, "Q11573"] }, parts: [[0, 0, "", 0, "", "", ...sq(0, 40)]] }), 26);
+  assert.equal(box({ ...base, template: "church" }, { foot: [[0, 0], [9, 0], [9, 9]] }), 12);
+  assert.equal(standIn({ ...base, template: "bridge", lines: [sq(0, 9)] }, { foot: [[0, 0], [9, 0], [9, 9]] }), null);
+  assert.equal(standIn({ ...base, template: "hindu", ring: sq(0, 90) }), null); // (grounds, no building)
+}
 console.log("landmarks.test.mjs ok");

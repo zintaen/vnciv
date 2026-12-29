@@ -4,6 +4,9 @@
 // vi-chat: mode.js imports them). Keys are the exact English strings passed to t().
 export default {
   "The 3D mode is for computers: it needs a keyboard and a mouse. The map works here as before.": "Chế độ 3D dành cho máy tính: cần bàn phím và chuột. Bản đồ vẫn dùng như thường.",
+  "Go on playing": "Chơi tiếp",
+  "Go on playing: back to where you last were in the street": "Chơi tiếp: về lại chỗ bạn đứng lần trước trên phố",
+  "The street view could not load. Check the connection and try again.": "Không tải được khung cảnh đường phố. Hãy kiểm tra kết nối rồi thử lại.",
   "Role-play (game)": "Nhập vai (trò chơi)",
   "Nhập vai: walk a 3D city built from open data (Esc leaves)": "Nhập vai: dạo một thành phố 3D dựng từ dữ liệu mở (Esc để thoát)",
   "Nhập vai: walk a 3D city built from open data, meet other explorers (Esc leaves)": "Nhập vai: dạo một thành phố 3D dựng từ dữ liệu mở, gặp những người khám phá khác (Esc để thoát)",

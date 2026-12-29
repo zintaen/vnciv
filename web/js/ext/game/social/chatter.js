@@ -12,6 +12,11 @@ export const CHATTER = Object.freeze({
     central: ["Tới số mi rồi đó nghe!", "Chộ ôi, dám đụng vô người ta hả!", "Đứng lại nói chuyện phải quấy coi!"],
     south: ["Ngon nhào vô đây!", "Chơi kiểu gì kỳ cục vậy bạn?!", "Tới bến luôn nè bạn ơi!"],
   },
+  part_people: {
+    north: ["Thôi thôi, có gì từ từ nói!", "Dừng tay lại, ở đây không đánh nhau!", "Hai bên lùi ra giúp tôi nào!"],
+    central: ["Thôi nghe, có chi từ từ nói!", "Dừng tay lại, ở đây không đánh nhau nghe!", "Hai bên lùi ra giùm tui!"],
+    south: ["Thôi thôi, có gì từ từ nói nha!", "Dừng tay lại, ở đây không đánh nhau nghen!", "Hai bên lùi ra giùm tui đi!"],
+  },
   flee_scared: {
     north: ["Ối làng nước ơi cứu tôi với!", "Chạy thôi bà con ơi!", "Khiếp quá, né gấp né gấp!"],
     central: ["Chạy mau bà con ơi!", "Mô Phật, dữ quá chạy lẹ!", "Ối cha mẹ ơi cứu tui với!"],
@@ -33,9 +38,20 @@ export const CHATTER = Object.freeze({
     south: ["Xe bốc lửa rồi chạy lẹ bà con ơi!!", "Né xa ra kẻo nổ bây giờ!!", "Cháy lớn rồi chạy mau!!"],
   },
   explosion_shock: {
-    north: ["Uỳnh! Rụng rời chân tay!", "Mặt mũi đen thui như bao công rồi!", "Nổ to như pháo Giao thừa!"],
-    central: ["Trời đất ơi nổ rung cả xóm!", "Khét lẹt cả tóc tai rồi nè!", "Hết hồn chim én!"],
-    south: ["Trời ơi muốn rớt tim ra ngoài!", "Đen thui hết trơn rồi nè trời!", "Ủa phim hành động đang quay hả?!"],
+    north: ["Uỳnh! Rụng rời chân tay!", "Khói mù mịt, lùi ra xa bà con ơi!", "Nổ to quá, có ai bị thương không?"],
+    central: ["Trời đất ơi nổ rung cả xóm!", "Khét lẹt, lùi ra xa bà con ơi!", "Hết hồn chim én!"],
+    south: ["Trời ơi muốn rớt tim ra ngoài!", "Khói quá, lùi ra xa bà con ơi!", "Nổ lớn quá, có ai bị thương không?"],
+  },
+  // (somebody lies there or is getting up: asked after by whoever is near, and the traffic is warned)
+  care: {
+    north: ["Có sao không bác ơi?", "Từ từ thôi, để tôi đỡ một tay!", "Có đau ở đâu không? Ngồi nghỉ tí đã!"],
+    central: ["Có răng không rứa?", "Từ từ thôi nghe, để tui đỡ một tay!", "Có đau chỗ mô không? Ngồi nghỉ chút đã!"],
+    south: ["Trời ơi, có sao không bạn?", "Từ từ thôi, để tui đỡ một tay nha!", "Có đau chỗ nào không? Ngồi nghỉ chút đi!"],
+  },
+  warn: {
+    north: ["Đi chậm lại giúp với, có người ngã ở đây!", "Tránh sang bên nhé, có người bị ngã!"],
+    central: ["Đi chậm chậm nghe, có người té đây nè!", "Né sang bên giùm, có người bị té!"],
+    south: ["Chạy chậm lại giùm, có người té nè!", "Né qua bên giùm, có người bị té!"],
   },
   police_stop: {
     north: ["Mời anh chị dừng xe sát lề giúp tôi!", "Chào anh chị, mời tấp vào lề một chút!"],
@@ -198,13 +214,29 @@ export function roleChatterKey(role) {
   return ROLE_CHATTER_MAP[role] || "greet_friendly";
 }
 
-/** Pick a fitting Vietnamese chatter string by situation key, profile region, and seed integer. */
-export function pickChatter(kind, profile = {}, seed = 0) {
+// Which kinds of line fit while something is wrong near the speaker. Whatever is not named here is everyday talk (greetings,
+// trades, food, rides) and waits, new kinds too.
+const GRAVE = ["care", "warn", "call_police", "flee_scared", "fire_panic", "explosion_shock", "bumped_mild", "horn_startle", "police_stop", "police_remind", "clinic_heal", "hospital_revive"];
+const WATCH = [...GRAVE, "hit_angry", "part_people", "gawk_curious", "traffic_jam_honk", "rain_react", "rain_shelter"];
+/** What is wrong there → [m within which it counts, the kinds that fit]. hurt: somebody lies, is hurt or gets up; damage: a vehicle knocked over, smoking or on its way back in time, or a fight; police: they have stopped somebody. */
+export const TROUBLE = Object.freeze({ fire: [30, GRAVE], hurt: [20, GRAVE], damage: [15, WATCH], police: [15, WATCH] });
+const CARE_M = 8, SUNNY = /nắng|trời đẹp|trời mát|trong lành|mát rười|giải nhiệt/i;
+
+/** The kind of line that whoever stands at (x, y) may say instead of `kind`, or null: it waits. troubles: [{kind: of TROUBLE, x, y, id}]; id: the speaker's. */
+export function fitting(kind, troubles, x, y, id = null) {
+  const near = (troubles || []).filter((q) => Math.hypot(q.x - x, q.y - y) <= TROUBLE[q.kind][0]); if (near.every((q) => TROUBLE[q.kind][1].includes(kind))) return kind;
+  const down = near.filter((q) => q.kind === "hurt"); if (near.some((q) => q.kind === "fire") || down.some((q) => q.id != null && q.id === id) || !down.some((q) => Math.hypot(q.x - x, q.y - y) <= CARE_M)) return null; // (before a fire, or hurt themselves, or too far to be heard: no more than what fits)
+  return kind === "traffic_jam_honk" ? "warn" : "care";
+}
+/** The lines of a list that fit the weather: nobody speaks of the sun in the rain. */
+export const inWeather = (lines, wet) => (wet ? lines.filter((l) => !SUNNY.test(l)) : lines);
+
+/** Pick a fitting Vietnamese chatter string by situation key, profile region, and seed integer. wet: it rains. */
+export function pickChatter(kind, profile = {}, seed = 0, wet = false) {
   const resolvedKind = kind === "ambient_role" ? roleChatterKey(profile?.role) : kind;
   const bucket = CHATTER[resolvedKind] || CHATTER[kind];
   if (!bucket) return "";
   const reg = profile?.region && bucket[profile.region] ? profile.region : "north";
-  const lines = bucket[reg];
-  const idx = Math.abs(seed | 0) % lines.length;
-  return lines[idx];
+  const lines = inWeather(bucket[reg], wet);
+  return lines[Math.abs(seed | 0) % lines.length] || "";
 }

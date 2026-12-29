@@ -424,12 +424,13 @@ function gearCurve(spec, v) {
 /**
  * Advance vehicle dynamics by dt (seconds).
  * input: { throttle, brake, steer, handbrake, boost, pedalTap, slope, offroad, speedScale, hurt (blow.js handling) }
- * env: { hit(x,y,r), water(x,y), now }
+ * env: { hit(x,y,r), water(x,y), now, mu (the ground's friction: who rides on two wheels asks no more of the tyres than they give, in bends and braking together;
+ *   the handbrake locks the wheel whatever the ground: physics/ride.js) }
  * Returns events: [{ type: "wheel_lift"|"bump"|"stall"|"gear_shift", ... }]
  */
 export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
   const baseK = specOf(st.kind);
-  const K = st.modelSpec ? { ...baseK, vmax: st.modelSpec.vmax ?? baseK.vmax, accel: st.modelSpec.accel ?? baseK.accel } : baseK;
+  let K = st.modelSpec ? { ...baseK, vmax: st.modelSpec.vmax ?? baseK.vmax, accel: st.modelSpec.accel ?? baseK.accel } : baseK;
   const ev = [];
   dt = clamp(dt, 0.001, 0.1);
   const now = env.now ?? 0;
@@ -474,6 +475,8 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
     st.exhausted = false;
   }
 
+  const hold = K.bike && env.mu ? 0.9 * env.mu * 9.81 : Infinity, ease = Math.sqrt(Math.max(0.1, 1 - Math.min(1, Math.abs((st.v || 0) * (st.yawRate || 0)) / hold) ** 2)); // (m/s² the tyres hold; the share of it a bend leaves for brake and throttle)
+  if (K.alat > hold * 0.9) K = { ...K, alat: hold * 0.9 };
   // Acceleration / braking / slope deltas along current heading
   syncDriveVelocity(st);
   const vCur = st.vx * Math.cos(st.h) + st.vy * Math.sin(st.h);
@@ -524,6 +527,8 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
     else if (cap > 0) accelDelta += Math.max(-K.rev - vCur, -K.accel * 0.65 * brk * dt);
   }
   if (thr > 0 && vCur < -0.2) accelDelta += Math.min(-vCur, K.brake * thr * dt);
+
+  accelDelta = clamp(accelDelta, -hold * ease * dt, hold * ease * dt);
 
   const { yaw, latAccel } = integrateVelocityAndYaw(st, K, {
     steerCmd: (input.steer || 0) + hurt.steer + hurt.wobble * Math.min(1.5, Math.abs(vCur) / 10) * Math.sin(st.spin),

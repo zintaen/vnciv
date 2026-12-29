@@ -19,6 +19,11 @@ export function strikeBeast({ h = 0, four = true, fall = null }, vx, vy, vz = 0)
   const down = Math.max(fall ? fall.down - fall.t : 0, downMs(Math.max(3, step), dv) / 1000);
   return { step, fall: { vx, vy, vz: Math.max(vz, fall?.vz || 0), z: fall?.z || 0, t: 0, down, roll: fall?.roll || 0, side: fall?.side || (Math.sin(h) * vx - Math.cos(h) * vy >= 0 ? 1 : -1) } };
 }
+/** Out of the way of a vehicle b {x, y, h, L, W} for a small animal a {x, y, h, L, W}: out to b's nearer side, then to the other: [[dx, dy], …]. */
+export function asides(b, a) {
+  const c = Math.cos(b.h), s = Math.sin(b.h), l = -(a.x - b.x) * s + (a.y - b.y) * c, t = (a.h || 0) - b.h, half = (b.W + Math.abs(a.L * Math.sin(t)) + Math.abs(a.W * Math.cos(t))) / 2 + 0.03, k = l < 0 ? -1 : 1;
+  return [k * half - l, -k * half - l].map((d) => [-s * d, c * d]);
+}
 /** One step of a thrown animal at q [x, y] (moved); can(x, y): there is room; tip: s it takes to go over (a big one stumbles longer). → true while it is not on its feet yet. */
 export function stepBeast(f, q, dt, can, tip = 0.3) {
   f.t += dt; const v = Math.hypot(f.vx, f.vy);

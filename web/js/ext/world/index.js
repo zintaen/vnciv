@@ -237,7 +237,7 @@ export async function install(app) {
   // go; back, the ones that were in are fetched again (the browser's cache) before the map draws
   let had = null;
   app.motion?.releasable?.({
-    id: "streets",
+    id: "streets", early: true,
     release(who) { // (A1's own square stays: its view reads it)
       had = [];
       for (const sc of scenes.values()) if (sc.state === 2 && !(who === "twofive-street" && app.twofive?.owns?.(sc))) { had.push(sc); sc.sim?.close?.(); sc.sim = null; sc.doc = null; sc.art = null; sc.state = 0; }
@@ -270,7 +270,18 @@ export async function install(app) {
     const cam = app.cam, z = cam.zoomTarget, S = z ? Math.min(z.scale, cam.scale) : cam.scale, m = 200 / S, far = (app.w?.grid?.R ?? 25) * (z?.scale ?? cam.scale) < MIN_RPX;
     const v = cam.view();
     if (z) { const [ax, ay] = cam.toWorld(z.sx, z.sy), k = cam.scale / S; v.x0 = ax + (v.x0 - ax) * k; v.x1 = ax + (v.x1 - ax) * k; v.y0 = ay + (v.y0 - ay) * k; v.y1 = ay + (v.y1 - ay) * k; }
-    const out = (b) => far || b[2] < v.x0 - m || b[0] > v.x1 + m || b[3] < v.y0 - m || b[1] > v.y1 + m;
+    // the view a wheel or a flight goes to, if that is close up: its street tiles are asked for at once (before, only where it had come to
+    // rest), and the module with the archive's head a little earlier still (25 kB)
+    const f = cam.flight, R = app.w?.grid?.R ?? 25, s1 = z?.scale ?? f?.s1 ?? 0;
+    let goal = null;
+    if (on && bldOn && !had && s1 * R >= FP_RPX0) {
+      const [ax, ay] = z ? cam.toWorld(z.sx, z.sy) : [f.x1, f.y1], x0 = ax - (z ? z.sx : cam.w / 2) / s1, y0 = ay - (z ? z.sy : cam.h / 2) / s1, u = 4;
+      goal = [x0, y0, x0 + cam.w / s1, y0 + cam.h / s1];
+      if (s1 <= cam.scale || (cam.w / s1 + 2 * u) * (cam.h / s1 + 2 * u) > BLD_VIEW * u * u) goal = null;
+    }
+    const past = (b) => !goal || b[2] < goal[0] || b[0] > goal[2] || b[3] < goal[1] || b[1] > goal[3];
+    if (goal) bldOf(goal); else if (!FP && on && bldOn && !had && cam.scale * R >= FP_RPX0 / 3) bldOf([0, 0, -1, -1]);
+    const out = (b) => past(b) && (far || b[2] < v.x0 - m || b[0] > v.x1 + m || b[3] < v.y0 - m || b[1] > v.y1 + m);
     for (const sc of scenes.values()) if (sc.state === 1 && out(sc.box)) sc.ac?.abort();
     if (!inflight.size || !fpIn()) return;
     const U = FP.TILE_UNITS;
@@ -278,7 +289,7 @@ export async function install(app) {
   });
   // the square's footprints: the street tiles over its box, each derived once (bldTiles) and redrawn from the cache
   let turn = Promise.resolve(), turnT0 = 0; // (the arrived tiles' work in turn, a frame's after 8 ms: 40 ms a tile in a big city, and four in one frame stopped a zoom)
-  const frameOff = () => new Promise((ok) => (document.hidden ? setTimeout(ok) : requestAnimationFrame(() => setTimeout(ok))));
+  const frameOff = () => new Promise((ok) => { setTimeout(ok, document.hidden ? 0 : 60); if (!document.hidden) requestAnimationFrame(() => setTimeout(ok)); }); // (60 ms at most: where the graphics are slow a frame came every 4 s, and the tiles that were in waited minutes)
   const paced = (work) => { const p = turn.then(async () => { if (performance.now() - turnT0 > 8) { await frameOff(); turnT0 = performance.now(); } return work(); }); turn = p.catch(() => {}); return p; };
   let shoreN = 0; // the shore files and coasts read so far: a tile of footprints knows how many it was derived with
   // a tile the network did not give: not asked for again at once (each asking hides the view's streets and houses, gate below:
@@ -286,9 +297,12 @@ export async function install(app) {
   const failed = new Map(); // "x/y" → when
   globalThis.addEventListener?.("online", () => { if (!failed.size) return; failed.clear(); ver++; app.requestDraw?.(); });
   let bldDrawn = 0; // (regress 250_zoom2d)
+  const due = new Set(); // the tiles being read or derived: the view is painted anew once, when its last one is in (each one's own call stopped the picture under way)
+  const settled = (k) => { due.delete(k); if (gate.keys.includes(k) || gate.more.includes(k)) { if (![...gate.keys, ...gate.more].some((q) => due.has(q))) { ver++; app.requestDraw?.(); } } };
+  const boxKeys = (b, U) => { const out = []; for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) out.push(`${x}/${y}`); return out; };
   function bldOf(b) {
     if (had) return [];
-    if (!FP) { FP = import("./footprints.js").then((m) => { FP = m; ver++; app.requestDraw?.(); }) /* (ver: the layers' sig moves, so the cache draws them; without it a view that settled before the module came had none) */.catch(() => { FP = null; }); return []; }
+    if (!FP) { FP = import("./footprints.js").then((m) => { FP = m; m.warm(); ver++; app.requestDraw?.(); }) /* (ver: the layers' sig moves, so the cache draws them; without it a view that settled before the module came had none) */.catch(() => { FP = null; }); return []; }
     if (FP instanceof Promise) return [];
     const U = FP.TILE_UNITS, out = [];
     for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) {
@@ -297,29 +311,31 @@ export async function install(app) {
       if (!known && performance.now() - failed.get(k) < 10000) continue; // (what is there shows without it)
       bldTiles.delete(k); bldTiles.set(k, had0 ?? null); // (most recent last)
       if (had0) out.push(had0);
-      if (known && (!had0 || had0.v === shoreN)) continue;
+      if (known && (!had0 || had0.v === shoreN || gate.part)) continue; // (made anew only once the screen has all its tiles: they waited behind, up to 6 s)
       if (had0) had0.v = shoreN; // (new shores since: derived once more, this one drawn till then)
       while (bldTiles.size > BLD_KEEP) bldTiles.delete(bldTiles.keys().next().value);
       const ac = new AbortController();
-      inflight.set(k, ac);
+      inflight.set(k, ac); due.add(k);
       FP.getTile(x, y, ac.signal).finally(() => inflight.delete(k)).then(async (T) => {
         let v; const gone = () => !bldTiles.has(k) || had, e = await paced(() => { v = shoreN; return !gone() && FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40) && !built?.wetAt(px, py)); });
-        if (e && app.cam.scale > 18) await paced(() => { bandMs = 0; if (!gone()) bandsOf(e, upNow); });
-        if (e && !gone()) { e.v = v; bldTiles.set(k, e); ver++; app.requestDraw?.(); }
+        const s1 = app.cam.zoomTarget?.scale ?? app.cam.flight?.s1 ?? app.cam.scale; // (where the camera is going)
+        if (e && s1 > 18) await paced(() => { bandMs = 0; if (!gone()) bandsOf(e, upAt(s1 * app.w.grid.R)); });
+        if (e && !gone()) { e.v = v; bldTiles.set(k, e); }
+        settled(k); // (one of the view the camera is still on its way to changes no picture yet)
       },
-        () => { if (!ac.signal.aborted) failed.set(k, performance.now()); bldTiles.delete(k); app.requestDraw?.(); });
+        () => { bldTiles.delete(k); if (ac.signal.aborted) due.delete(k); else { failed.set(k, performance.now()); settled(k); } app.requestDraw?.(); });
     }
     return out;
   }
   // the footprints in view: flat (a darker copy one css px down-right first as a shadow), or from s 25 extruded to `up`
   // of their height, at alpha a
-  function fillBld(ctx, list, vp, o, a, up = 0) {
+  function* fillBld(ctx, list, vp, o, a, up = 0) {
     const B = list.filter((e) => e.n && e.box[2] > vp.x0 && e.box[0] < vp.x1 && e.box[3] > vp.y0 && e.box[1] < vp.y1);
     if (!B.length) return;
     bldDrawn += B.length;
     ctx.save();
     ctx.globalAlpha = a;
-    if (up > 0) { blocks(ctx, B, vp, o, up); ctx.restore(); return; }
+    if (up > 0) { yield* blocks(ctx, B, vp, o, up); ctx.restore(); return; }
     const d = 1 / vp.s;
     ctx.translate(d, d);
     ctx.fillStyle = SHADOW;
@@ -335,11 +351,12 @@ export async function install(app) {
   // (within a band all walls, then all roofs: an overlap inside one band can draw a little out of order); a wall only
   // where it faces the viewer (down the screen), lit facing west, shaded facing east; the roof at its height, with the
   // thin edge. A tile's paths are kept while it is in view, so a pan's renders only fill them.
-  let late = false, upNow = 1 / 5;
+  let upNow = 0;
   const BAND_MS = 24, UPS = 5; // (the heights they rise through, s 25–30)
+  const upAt = (Rpx) => Math.max(1, Math.round(builtFade(Rpx) * UPS)) / UPS;
   let bandMs = 0; // (this draw's: over BAND_MS a tile keeps the last height's until the next draw)
   function bandsOf(e, up) {
-    if (e.blk && (e.blk.up === up || bandMs > BAND_MS)) { late ||= e.blk.up !== up; return e.blk.bands; }
+    if (e.blk && (e.blk.up === up || bandMs > BAND_MS)) return e.blk.bands;
     const t0 = performance.now();
     const all = e.B.slice().sort((p, q) => p.y - q.y), bands = [];
     for (let i = 0; i < all.length; i += BAND) {
@@ -363,19 +380,28 @@ export async function install(app) {
     bandMs += performance.now() - t0;
     return bands;
   }
-  function blocks(ctx, B, vp, o, u) {
-    const up = (upNow = Math.max(1, Math.round(u * UPS)) / UPS), nc = FP.ROOFS.length;
-    bandMs = 0; late = false;
+  // Tiles drawn at another zoom's height get this one's beside the frames, and the map is painted once more when all have it (each 24 ms of
+  // them called for a new picture, which stopped the one under way: seven begun and thrown away, 5 to 9 s, before the buildings stood)
+  let raising = 0, raised = 0; // (raised: how often a picture had to wait for that; regress 250_zoom2d)
+  function raise(B, up) {
+    if (raising === up) return;
+    raising = up; raised++;
+    Promise.all(B.map((e) => paced(() => { if (raising === up && e.blk && e.blk.up !== up) { bandMs = 0; bandsOf(e, up); } })))
+      .finally(() => { if (raising !== up) return; raising = 0; if (upNow === up) { ver++; app.requestDraw?.(); } });
+  }
+  function* blocks(ctx, B, vp, o, u) {
+    const up = (upNow = upAt(o.Rpx)), nc = FP.ROOFS.length;
+    bandMs = 0;
     ctx.strokeStyle = EDGE;
     ctx.lineWidth = 0.6 / vp.s;
-    for (const e of B.slice().sort((p, q) => p.box[1] - q.box[1] || p.box[0] - q.box[0])) for (const { lit, dark, roof } of bandsOf(e, up)) {
+    for (const e of B.slice().sort((p, q) => p.box[1] - q.box[1] || p.box[0] - q.box[0])) { yield; for (const { lit, dark, roof } of bandsOf(e, up)) {
       for (let c = 0; c < nc; c++) {
         if (lit[c]) { ctx.fillStyle = o.lens ? LENS_ROOF : FP.WALLS[c][0]; ctx.fill(lit[c]); }
         if (dark[c]) { ctx.fillStyle = o.lens ? LENS_ROOF : FP.WALLS[c][1]; ctx.fill(dark[c]); }
       }
       for (let c = 0; c < nc; c++) if (roof[c]) { ctx.fillStyle = o.lens ? LENS_ROOF : FP.ROOFS[c]; ctx.fill(roof[c]); ctx.stroke(roof[c]); }
-    }
-    if (late) setTimeout(() => { ver++; app.requestDraw?.(); });
+    } }
+    if (B.some((e) => e.blk && e.blk.up !== up)) raise(B, up);
   }
   // does a loaded street tile hold footprints at (x, y)? (render/art/terrain.js: its home symbols step aside there)
   const builtAt = (x, y, Rpx) => {
@@ -401,11 +427,22 @@ export async function install(app) {
 
   // All or nothing (owner 2026-12-06: no frame mixes two zooms' styles): a view's street data (squares' road docs,
   // footprints) draws once all of it has landed; till then the sig stays put, so one re-render (main.js cross-fades it)
-  const gate = { ok: false, wait: false, keys: [], sq: [] };
+  const gate = { ok: false, wait: false, keys: [], sq: [], part: false, scr: [], more: [] }; // part: the tiles of the screen (scr) come first, then those of the margin round it (more)
   let bldCoastV = -1;
   const fpIn = () => !!FP && !(FP instanceof Promise);
-  const gateOk = () => (!gate.wait || fpIn()) && gate.sq.every((sc) => sc.state >= 2) && gate.keys.every((k) => bldTiles.get(k) || !bldTiles.has(k)); // (a failed tile: not waited for)
-  const gateSig = () => `${gateOk() ? ver : "p"}|${app.atlas25d?.world ? 1 : 0}${app.atlas25d?.stats.whole ? 1 : 0}|${SEEN.s < 160 ? Math.floor(4 * Math.log2(SEEN.s)) : ""}|${app.w?.coastV || 0}|${app.w?.lakePaths ? 1 : 0}`;
+  const gateOk = () => !gate.part && (!gate.wait || fpIn()) && gate.sq.every((sc) => sc.state >= 2) && gate.keys.every((k) => bldTiles.get(k) || !bldTiles.has(k)); // (a failed tile: not waited for)
+  const inYet = (k) => !!bldTiles.get(k) || (!bldTiles.has(k) && failed.has(k));
+  /** The screen v's street tiles are all in, those of the margin m round it not yet: asks for them and gives the whole tiles' box, all of
+   *  which can be painted (main.js staticVp); null: paint the margin too. */
+  app.leanBox = (v, b) => {
+    if (!on || !bldOn || had || !fpIn() || v.s * (app.w?.grid?.R ?? 25) < FP_RPX0) return null;
+    const U = FP.TILE_UNITS, all = boxKeys(b, U), scr = boxKeys([v.x0, v.y0, v.x1, v.y1], U);
+    if (all.length > BLD_VIEW || !scr.every(inYet) || all.every(inYet)) return null;
+    gate.more = all;
+    bldOf(b);
+    return [Math.floor(v.x0 / U) * U, Math.floor(v.y0 / U) * U, (Math.floor(v.x1 / U) + 1) * U - 1e-6, (Math.floor(v.y1 / U) + 1) * U - 1e-6];
+  };
+  const gateSig = () => `${gate.part ? (gate.scr.every(inYet) ? "s" : "p") : gateOk() ? ver : "p"}|${app.atlas25d?.world ? 1 : 0}${app.atlas25d?.stats.whole ? 1 : 0}|${SEEN.s < 160 ? Math.floor(4 * Math.log2(SEEN.s)) : ""}|${app.w?.coastV || 0}|${app.w?.lakePaths ? 1 : 0}`;
   app.registerStaticLayer({
     id: "streets-gate", z: 0, minRpx: MIN_RPX,
     visible: () => on && !had,
@@ -424,11 +461,15 @@ export async function install(app) {
       }
       const U = fpIn() ? FP.TILE_UNITS : 4, nView = (Math.floor(v[2] / U) - Math.floor(v[0] / U) + 1) * (Math.floor(v[3] / U) - Math.floor(v[1] / U) + 1);
       if (bldOn && o.Rpx >= FP_RPX0 && nView <= BLD_VIEW) boxes.push(v);
-      const keys = new Set();
+      const keys = new Set(), sv = app.cam.view();
+      gate.part = false;
       for (const b of boxes) {
-        bldOf(b);
-        if (fpIn()) for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) keys.add(`${x}/${y}`);
+        const K = fpIn() ? boxKeys(b, U) : [];
+        for (const k of K) keys.add(k);
+        const near = [Math.max(b[0], sv.x0), Math.max(b[1], sv.y0), Math.min(b[2], sv.x1), Math.min(b[3], sv.y1)];
+        if (b === v && K.length && !K.every(inYet) && near[0] < near[2] && near[1] < near[3]) { gate.part = true; gate.scr = boxKeys(near, U); bldOf(near); } else bldOf(b);
       }
+      gate.more = gate.more.filter((k) => due.has(k));
       const was = gate.ok ? gate.keys.join() : null;
       gate.keys = [...keys];
       gate.wait = boxes.length > 0 && !fpIn();
@@ -523,7 +564,7 @@ export async function install(app) {
     id: "footprints", z: 60.5, minRpx: FP_RPX0,
     visible: () => on && bldOn && !had,
     sig: gateSig,
-    draw(ctx, vp, w, o) {
+    *draw(ctx, vp, w, o) { // (in parts: 40 ms at once at s 30)
       if (!gate.ok) return;
       const U = FP && !(FP instanceof Promise) ? FP.TILE_UNITS : 4, b = [vp.x0, vp.y0, vp.x1, vp.y1];
       if ((Math.floor(b[2] / U) - Math.floor(b[0] / U) + 1) * (Math.floor(b[3] / U) - Math.floor(b[1] / U) + 1) > BLD_VIEW) return;
@@ -536,18 +577,22 @@ export async function install(app) {
       ctx.globalAlpha = u; ctx.fillStyle = WATER_C; // (under the 2.5D world too: one water, one blue)
       for (const e of list) { const P = w.isletCells?.[w.grid.cellAt((e.box[0] + e.box[2]) / 2, (e.box[1] + e.box[3]) / 2)] === 2 ? e.ponds : e.water; if (!P) continue; if (!e.sea) { ctx.fill(P); continue; } ctx.save(); ctx.clip(e.sea, "evenodd"); ctx.fill(P); ctx.restore(); }
       ctx.restore();
+      yield;
       // (past the last square its roads run on a little: they fade there, they do not stop. On a sheet of their own then)
       const stands = (x, y) => { const e = bldTiles.get(`${x}/${y}`); return !e || e.n || Object.keys(e.roads || {}).length ? 1 : 0; }, bx = b.map((v) => Math.floor(v / U)), m = ctx.getTransform();
       let g = ctx, edge = false; for (let y = bx[1]; y <= bx[3]; y++) for (let x = bx[0]; x <= bx[2]; x++) edge ||= !stands(x, y);
       if (edge && list.length) { g = new OffscreenCanvas(ctx.canvas.width, ctx.canvas.height).getContext("2d"); g.setTransform(m); }
       g.globalAlpha = u; g.lineCap = "round"; g.lineJoin = "round";
-      built?.decks(g, vp, (g, add) => { for (const c of ORDER) if (c <= 6) { g.lineWidth = Math.max(0.8, STYLE[c].w * k + 1.4) / vp.s + add; for (const e of list) if (e.roads[c]) g.stroke(e.roads[c]); } });
+      built?.decks(g, vp, (g, add) => { for (const c of ORDER) if (c <= 6) { g.lineWidth = Math.max(0.8, STYLE[c].w * k + 1.4) / vp.s + add; for (const e of list) if (e.roads[c]) g.stroke(e.roads[c]); } }, list);
+      yield;
       for (const c of ORDER) if (c <= 5 || o.Rpx >= FP_RPX) for (const casing of [true, false]) {
         const w = Math.max(0.8, STYLE[c].w * k);
         if (casing && (w < 2 || !STYLE[c].edge)) continue;
         g.strokeStyle = casing ? STYLE[c].edge : STYLE[c].fill; g.lineWidth = (casing ? w + 1.4 : w) / vp.s;
         for (const e of list) if (e.roads[c]) g.stroke(e.roads[c]);
+        yield;
       }
+      w.tileRail?.(g, vp, o, list.filter((e) => e.n && e.rail).map((e) => e.rail));
       if (g !== ctx) {
         const k = (stub ??= createRim(stubAt))(...bx, stands).canvas, px = U / N; g.globalAlpha = 1; g.globalCompositeOperation = "destination-in"; g.drawImage(k, bx[0] * U, bx[1] * U, k.width * px, k.height * px);
         ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(g.canvas, 0, 0); ctx.setTransform(m); g.canvas.width = 0;
@@ -555,8 +600,8 @@ export async function install(app) {
       ctx.restore();
       // (a square whose 2.5D picture fades into the map at its rim keeps its flat houses under it)
       const rims = a < u ? list.filter((e) => app.atlas25d.rims((e.box[0] + e.box[2]) / 2 / U | 0, (e.box[1] + e.box[3]) / 2 / U | 0)) : [];
-      if (rims.length) fillBld(ctx, rims, vp, o, u, u);
-      if (a > 0) fillBld(ctx, rims.length ? list.filter((e) => !rims.includes(e)) : list, vp, o, a, u);
+      if (rims.length) yield* fillBld(ctx, rims, vp, o, u, u);
+      if (a > 0) yield* fillBld(ctx, rims.length ? list.filter((e) => !rims.includes(e)) : list, vp, o, a, u);
     },
   });
   app.registerStaticLayer({
@@ -596,7 +641,7 @@ export async function install(app) {
         // share (its own buildings, models mode past zoom 40); a darker copy one css px down-right first, as a shadow
         const fa = veilAlpha(o.Rpx) * underWorld(s);
         if (vc && fa > 0 && bldOn && sqBld(o.Rpx)) {
-          fillBld(ctx, bldOf([Math.max(b[0], vp.x0), Math.max(b[1], vp.y0), Math.min(b[2], vp.x1), Math.min(b[3], vp.y1)]), vp, o, fa, builtFade(o.Rpx)); // (what is in view: the whole square was 230 tiles, 12 MB)
+          for (const _ of fillBld(ctx, bldOf([Math.max(b[0], vp.x0), Math.max(b[1], vp.y0), Math.min(b[2], vp.x1), Math.min(b[3], vp.y1)]), vp, o, fa, builtFade(o.Rpx))); // (what is in view: the whole square was 230 tiles, 12 MB)
         }
         // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
         // (a chain ends on the centre of the street it meets, which covers it) and rasterise far faster
@@ -793,7 +838,7 @@ export async function install(app) {
   // (ext/twofive draws the same agents as 3D models: the scene in view, its shared sim, the same sample and edge fade)
   app.streets = { ready, scenes, get index() { return index; }, get shown() { return shown; }, sim: () => simSc?.sim ?? null,
     get on() { return on; }, inView, simFor, bldOf, bldTiles,
-    gate, get bldDrawn() { return bldDrawn; }, get bld() { return bldOn; }, set bld(v) { bldOn = !!v; ver++; app.requestDraw?.(); }, // (the footprints; off only for web/dev/squares2d.js's before/after)
+    gate, get bldDrawn() { return bldDrawn; }, get raised() { return raised; }, get bld() { return bldOn; }, set bld(v) { bldOn = !!v; ver++; app.requestDraw?.(); }, // (the footprints; off only for web/dev/squares2d.js's before/after)
     keepAt, showAt, edgeFade, SIM_RPX, FULL_RPX, SIZE,
     // how much a square's veil covers (x, y) at this zoom, 0..1: the hex roads under it are hidden by that much (the
     // ambient traffic on them steps aside, ext/street; the 2D probe's veiled test is this > 0.5)

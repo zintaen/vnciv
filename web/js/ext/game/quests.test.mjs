@@ -9,7 +9,8 @@ const now = Date.parse("2026-11-29T03:00:00Z");
 
 // this week's counts: only trips since Monday 00:00 Vietnam time
 const p2 = { done: {}, trips: [{ at: now, mode: "rail", to: "hn", state: "HN" }, { at: now - 1, mode: "air", to: "dn", state: "DNA" }, { at: QS.weekStart(now) - 1, mode: "road", to: "hue", state: "HUE" }] };
-assert.deepEqual(QS.weekCounts(p2, now), { trips: 2, provinces: 2 });
+assert.deepEqual(QS.weekCounts(p2, now), { trips: 2, provinces: 2, cameHome: false });
+assert.ok(QS.weekCounts(p2, now, "DNA").cameHome && !QS.weekCounts(p2, now, "HUE").cameHome, "home: only by this week's travel");
 
 // achievements: stamps, trips, quests, streaks
 const save = { stamps: { "city:hn": now, "city:hoang-sa": now, "city:truong-sa": now, "ps:relic:dinh-doc-lap": now } };
@@ -32,8 +33,9 @@ assert.ok(!QS.questMet(Q, mq, { ...ctx, near: null }), "the page: not at a marke
 assert.ok(QS.questMet(Q, mq, { ...ctx, near: "market" }));
 assert.ok(!QS.questMet(Q, mq, { ...ctx, near: "market", arrived: ctx.now - 1000 }), "a minute there first");
 const home = QS.weekly(Q, now).find((q) => q.kind === "home");
-assert.ok(QS.questMet(Q, home, { ...ctx, now, city: "hn", arrived: now - 61e3 }));
-assert.ok(!QS.questMet(Q, home, { ...ctx, now, city: "hcm", arrived: now - 61e3 }));
+assert.ok(QS.questMet(Q, home, { ...ctx, now, city: "hn", arrived: now - 61e3, cameHome: true }));
+assert.ok(!QS.questMet(Q, home, { ...ctx, now, city: "hn", arrived: now - 61e3 }), "living there is no journey");
+assert.ok(!QS.questMet(Q, home, { ...ctx, now, cameHome: true, city: "hcm", arrived: now - 61e3 }));
 
 // Overlapping nearMarket + nearLandmark in the same ctx + lm: photo stamps counting toward landmarks_3
 const lq = [...Array(30)].map((_, i) => QS.daily(Q, now + i * 864e5).find((q) => q.kind === "landmark")).find(Boolean);
@@ -66,12 +68,15 @@ assert.equal(lmAch.landmarks_3.done, true);
 assert.equal(lmAch.landmarks_all.n, 3);
 // only what can be done in this build is listed (no way to another scene); with a way again, everything is back
 for (const city of ["hcm", "hn", "hue", "thanh-hoa", "bac-lieu"]) for (let i = 0; i < 40; i++) {
-  const ms = now + i * 864e5, st = Q.scenes[city].state;
-  for (const home of [st, "XX"]) {
-    const f = QS.questsFor(Q, ms, city, home, false), all = [...f.daily, ...f.weekly];
-    assert.ok(all.every((q) => (q.kind === "home" ? home === st : q.scene === city)), `${city}: ${all.map((q) => q.id)}`);
+  const ms = now + i * 9 * 864e5; // (a year: every crop's harvest)
+  {
+    const f = QS.questsFor(Q, ms, city, false), all = [...f.daily, ...f.weekly];
+    assert.ok(f.daily.length && f.weekly.length, `${city}: something to do every day and every week`);
+    assert.ok(all.every((q) => q.kind === "jobs" || q.scene === city), `${city}: ${all.map((q) => q.id)}`);
+    const what = all.map((q) => `${q.kind}:${q.scene}:${q.festival || ""}`); assert.equal(new Set(what).size, what.length - +(f.daily[0].kind === "jobs"), `paid twice: ${what}`);
+    const j = f.weekly.at(-1); assert.ok(QS.jobQuests(ms).includes(j.id) && !QS.questMet(Q, j, { now: ms, jobs: { [j.id]: j.n - 1 } }) && QS.questMet(Q, j, { now: ms, jobs: { [j.id]: j.n } }));
   }
-  const f = QS.questsFor(Q, ms, city, st, true);
+  const f = QS.questsFor(Q, ms, city, true);
   assert.deepEqual([...f.daily, ...f.weekly], QS.questsAt(Q, ms));
 }
 const ids = (l) => l.map((a) => a.id), none = QS.achievements(Q, { stamps: {} }, { done: {}, trips: [] }, P);

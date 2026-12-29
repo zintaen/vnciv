@@ -5915,38 +5915,38 @@
    "pack": "lma-hcm-baotang_tp",
    "kind": "kit",
    "class": "landmark",
-   "radius": 43.299,
+   "radius": 43.302,
    "lods": [
     {
      "level": 0,
      "file": "lma-hcm-baotang_tp.glb.gz",
-     "tris": 30910,
-     "verts": 56536,
-     "bytes": 394614,
+     "tris": 29514,
+     "verts": 54040,
+     "bytes": 382173,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-baotang_tp-l1.glb.gz",
-     "tris": 15453,
-     "verts": 29199,
-     "bytes": 260525,
+     "tris": 14757,
+     "verts": 27614,
+     "bytes": 254285,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-baotang_tp-l2.glb.gz",
-     "tris": 2370,
-     "verts": 4134,
-     "bytes": 38262,
+     "tris": 2346,
+     "verts": 4110,
+     "bytes": 40025,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-baotang_tp-l3.glb.gz",
-     "tris": 854,
-     "verts": 1596,
-     "bytes": 16844,
+     "tris": 902,
+     "verts": 1668,
+     "bytes": 18523,
      "screen": 0
     }
    ]
@@ -6000,33 +6000,33 @@
     {
      "level": 0,
      "file": "lma-hn-baotanglichsu.glb.gz",
-     "tris": 15548,
-     "verts": 30564,
-     "bytes": 182146,
+     "tris": 15692,
+     "verts": 30828,
+     "bytes": 184161,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-baotanglichsu-l1.glb.gz",
-     "tris": 7174,
-     "verts": 13883,
-     "bytes": 89607,
+     "tris": 7280,
+     "verts": 14075,
+     "bytes": 91410,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-baotanglichsu-l2.glb.gz",
-     "tris": 598,
-     "verts": 923,
-     "bytes": 9913,
+     "tris": 656,
+     "verts": 1019,
+     "bytes": 10875,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-baotanglichsu-l3.glb.gz",
-     "tris": 474,
-     "verts": 671,
-     "bytes": 7715,
+     "tris": 508,
+     "verts": 731,
+     "bytes": 8244,
      "screen": 0
     }
    ]
@@ -6635,38 +6635,38 @@
    "pack": "lma-hn-dongxuan",
    "kind": "kit",
    "class": "landmark",
-   "radius": 90.864,
+   "radius": 91.167,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-dongxuan.glb.gz",
-     "tris": 4720,
-     "verts": 8262,
-     "bytes": 55356,
+     "tris": 4572,
+     "verts": 7988,
+     "bytes": 52786,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-dongxuan-l1.glb.gz",
-     "tris": 2360,
-     "verts": 3888,
-     "bytes": 28479,
+     "tris": 2140,
+     "verts": 3464,
+     "bytes": 25661,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-dongxuan-l2.glb.gz",
-     "tris": 944,
-     "verts": 1500,
-     "bytes": 14975,
+     "tris": 844,
+     "verts": 1202,
+     "bytes": 11125,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-dongxuan-l3.glb.gz",
-     "tris": 282,
-     "verts": 434,
-     "bytes": 4948,
+     "tris": 272,
+     "verts": 418,
+     "bytes": 4714,
      "screen": 0
     }
    ]
@@ -6931,22 +6931,22 @@
    "pack": "lma-hn-longbien",
    "kind": "kit",
    "class": "landmark",
-   "radius": 357.105,
+   "radius": 356.756,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-longbien.glb.gz",
      "tris": 8794,
      "verts": 15756,
-     "bytes": 99847,
+     "bytes": 100002,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-longbien-l1.glb.gz",
-     "tris": 3088,
-     "verts": 4299,
-     "bytes": 33135,
+     "tris": 2752,
+     "verts": 3723,
+     "bytes": 29533,
      "screen": 0.1
     },
     {
@@ -6954,15 +6954,15 @@
      "file": "lod/lma-hn-longbien-l2.glb.gz",
      "tris": 1744,
      "verts": 1899,
-     "bytes": 16033,
+     "bytes": 16122,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-longbien-l3.glb.gz",
      "tris": 526,
-     "verts": 956,
-     "bytes": 9410,
+     "verts": 944,
+     "bytes": 9185,
      "screen": 0
     }
    ]
@@ -7731,38 +7731,38 @@
    "pack": "lma-vn-hue-thienmu",
    "kind": "kit",
    "class": "landmark",
-   "radius": 41.708,
+   "radius": 42.36,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-hue-thienmu.glb.gz",
-     "tris": 35396,
-     "verts": 43161,
-     "bytes": 380939,
+     "tris": 35280,
+     "verts": 42911,
+     "bytes": 380623,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-hue-thienmu-l1.glb.gz",
-     "tris": 10240,
-     "verts": 12652,
-     "bytes": 130827,
+     "tris": 11388,
+     "verts": 14843,
+     "bytes": 150821,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-hue-thienmu-l2.glb.gz",
-     "tris": 2980,
-     "verts": 3065,
-     "bytes": 35238,
+     "tris": 2984,
+     "verts": 3056,
+     "bytes": 35901,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-hue-thienmu-l3.glb.gz",
-     "tris": 632,
-     "verts": 560,
-     "bytes": 8928,
+     "tris": 712,
+     "verts": 678,
+     "bytes": 10237,
      "screen": 0
     }
    ]
@@ -7843,38 +7843,38 @@
    "pack": "lma-hcm-ubnd",
    "kind": "kit",
    "class": "landmark",
-   "radius": 105.354,
+   "radius": 105.036,
    "lods": [
     {
      "level": 0,
      "file": "lma-hcm-ubnd.glb.gz",
-     "tris": 23695,
-     "verts": 38448,
-     "bytes": 275551,
+     "tris": 23887,
+     "verts": 38830,
+     "bytes": 279946,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-ubnd-l1.glb.gz",
-     "tris": 6051,
-     "verts": 10278,
-     "bytes": 93351,
+     "tris": 6123,
+     "verts": 10419,
+     "bytes": 95313,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-ubnd-l2.glb.gz",
-     "tris": 1121,
-     "verts": 1746,
-     "bytes": 16205,
+     "tris": 1049,
+     "verts": 1599,
+     "bytes": 15386,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-ubnd-l3.glb.gz",
      "tris": 925,
-     "verts": 1434,
-     "bytes": 13463,
+     "verts": 1431,
+     "bytes": 13484,
      "screen": 0
     }
    ]

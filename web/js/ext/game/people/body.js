@@ -12,7 +12,14 @@ export const DEF = { sex: "f", age: 24, height: null, build: 0, muscle: 0, shoul
 // a build's kg/m²; what a body has at each kg/m² is fitted to measured people (tools/people/build.py grow)
 const BMI = { f: [[-2, 13.8], [-1, 16.3], [0, 19], [0.5, 25], [1, 31], [1.3, 34]], m: [[-2, 15], [-1, 18], [0, 21.5], [0.5, 26], [1, 31.5], [1.3, 34]] };
 // the levels were fitted at the mean height and age 25; what other heights and ages need to weigh what is asked (fitted over 145–185 cm, 20–80 years; within 1.5 kg/m²)
-const OFF = { f: [1.028, 0.047, -0.011, -0.026, 0.005, 0.002, 0.069], m: [1.009, 0.017, 0.003, -0.018, 0.014, 0.003, 0.014] }, off = (c, x, h, a) => c[0] + c[1] * x + c[2] * x * x + c[3] * h + c[4] * h * x + c[5] * a + c[6] * a * x;
+const OFF = { f: [1.043, 0.059, -0.025, -0.029, 0.01, -0.007, 0.054], m: [1.034, 0.055, -0.01, -0.025, 0.016, -0.007, 0.001] }, off = (c, x, h, a) => c[0] + c[1] * x + c[2] * x * x + c[3] * h + c[4] * h * x + c[5] * a + c[6] * a * x;
+// upper arm, forearm and hand (wrist to the middle finger's last joint) of an adult, joint to joint, as shares of the height. Forearm: the ulna of adults in Viet Nam (height = 85.61 + 3.16 ulna in men, 85.80 + 2.97 ulna in women, cm: hospital
+// study in Ha Noi, 21-64 years) less 1 cm from the elbow's tip to its joint; upper arm: 26.5 cm of 158.4 and 24.0 of 147.1 in older people of Viet Nam (Tran Chau Quyen's thesis, 2023) less 0.7 from the bone's head to the joint.
+// (The arm once fitted to a tailor's tape, from over the shoulder round a bent elbow to the wrist's bone, was 3 to 4 cm too long.)
+const ARM = { f: [0.159, 0.148, 0.095], m: [0.163, 0.15, 0.095] };
+// from one shoulder joint to the other, as a share of the height: the breadth over the acromions of adults in East Asia (0.224 of the height in both sexes: GB 10000-88, China; 365 and 350 mm in Hong Kong) less 1.5 cm on each side.
+// (Men had been fitted to a tailor's tape laid over the shoulders: 5 cm too broad.) Over the upper arms (bideltoid) the same tables have 0.257 in men, 0.253 in women.
+const BROAD = { f: 0.205, m: 0.206 };
 const CHILD = [[2, 15.8], [5, 15.3], [9, 16.1], [14, 19.5], [18, 21.3]]; // (kg/m² of a middling child: WHO growth reference, rounded)
 const AGE = [[1, 0], [11, 0.1875], [18, 0.47], [25, 0.5], [85, 1]], clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerpT = (T, x) => { let i = 0; while (i < T.length - 2 && x > T[i + 1][0]) i++; const [a, b] = [T[i], T[i + 1]]; return a[1] + (b[1] - a[1]) * clamp((x - a[0]) / (b[0] - a[0]), 0, 1); };
@@ -51,8 +58,16 @@ export function shape(D, spec) {
   if (!D.ends) { let a = 0, b = 0; for (let i = 0; i < D.nb; i++) { if (D.mean[i * 3 + 1] < D.mean[a * 3 + 1]) a = i; if (D.mean[i * 3 + 1] > D.mean[b * 3 + 1]) b = i; } D.ends = [a, b]; } // sole and crown
   const tall = (h) => { const c = mix(D, { ...macro, height: h }); return point(c, D.ends[1] * 3 + 1) - point(c, D.ends[0] * 3 + 1); }; let H = s.height / 100;
   if (s.height) { let a = 0, b = 1; for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (tall(m) < H) a = m; else b = m; } macro.height = 0.5 + ((a + b) / 2 - 0.5) * Math.max(grown, 0.15); } // (a child of any height keeps its age's proportions)
-  const c = mix(D, macro), X = new Float32Array(D.mean); for (let j = 0; j < D.k; j++) { const f = c[j] * D.bscale[j]; for (let i = 0, o = j * N; i < N; i++) X[i] += f * D.basis[o + i]; } for (const [r, v] of L) { const f = v * D.lscale[r]; for (let i = 0, o = r * N; i < N; i++) X[i] += f * D.local[o + i]; } for (const [o, v] of FL) for (let h = 0; h < nf; h++) for (let k = 0; k < 3; k++) X[D.faceat[h] * 3 + k] += v * D.face[o + h * 3 + k];
+  const c = mix(D, macro);
+  if (grown) { // (a child's arms are its age's; an old man's hands do not get smaller)
+    const I = ["upperarm", "forearm", "hand", "middle_3"].map((n) => D.nb + D.ne + D.heads.indexOf(`${n}_L`)), far = (j) => { const [p, q] = [I[j], I[j + 1]].map((i) => [0, 1, 2].map((k) => point(c, i * 3 + k))); return Math.hypot(...p.map((v, k) => v - q[k])); }, h = tall(macro.height);
+    const set = (k, v) => { const i = D.locals.indexOf(k), a = L.findIndex(([r]) => r >> 1 === i), e = [2 * i + (v < 0 ? 1 : 0), Math.abs(v)]; if (a < 0) L.push(e); else L[a] = e; loc[k] = v; }, own = [0, 1, 2].map(far);
+    const wide = () => 2 * point(c, I[0] * 3), w0 = wide(); for (let n = 0; n < 3; n++) { const v = loc.shoulder || 0, l = wide(); set("shoulder", v + 0.1); const d = (wide() - l) / 0.1; set("shoulder", clamp(v + (w0 + (h * BROAD[s.sex] * (1 + 0.05 * s.shoulder) - w0) * grown - l) / d, -2, 1.5)); }
+    for (let n = 0; n < 3; n++) ["upperarm", "lowerarm", "hand"].forEach((k, j) => { const v = loc[k] || 0, l = far(j); set(k, v + 0.1); const d = (far(j) - l) / 0.1; set(k, clamp(v + (own[j] + (h * ARM[s.sex][j] - own[j]) * grown - l) / d, -2, 1.5)); });
+  }
+  const X = new Float32Array(D.mean); for (let j = 0; j < D.k; j++) { const f = c[j] * D.bscale[j]; for (let i = 0, o = j * N; i < N; i++) X[i] += f * D.basis[o + i]; } for (const [r, v] of L) { const f = v * D.lscale[r]; for (let i = 0, o = r * N; i < N; i++) X[i] += f * D.local[o + i]; } for (const [o, v] of FL) for (let h = 0; h < nf; h++) for (let k = 0; k < 3; k++) X[D.faceat[h] * 3 + k] += v * D.face[o + h * 3 + k];
   for (const [o, v] of SC) for (let h = 0; h < D.scan.at.length; h++) for (let k = 0; k < 3; k++) X[D.scan.at[h] * 3 + k] += v * D.scan.form[o + h * 3 + k];
+  if (!M && grown) { const b = D.bone.head, o = (D.nb + D.ne + D.heads.indexOf("head")) * 3, at = [X[o], X[o + 1], X[o + 2]]; for (let i = 0; i < D.nb + D.ne; i++) { let w = i < D.nb ? 0 : 1; if (i < D.nb) for (let j = 0; j < 4; j++) if (D.ji[i * 4 + j] === b) w += D.jw[i * 4 + j] / 255; if (w) for (let j = 0; j < 3; j++) X[i * 3 + j] -= (X[i * 3 + j] - at[j]) * 0.04 * grown * w; } } // (a woman's head: 216 mm of 1570 in the same tables, this one was 226 of 1560)
   let lo = 9, hi = -9; for (let i = 0; i < D.nb; i++) { const y = X[i * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; } const k = H ? H / (hi - lo) : 1; H = (hi - lo) * k; for (let i = 0; i < N; i++) X[i] *= k; for (let i = 1; i < N; i += 3) X[i] -= lo * k;
   const J = {}; D.heads.forEach((n, i) => { J[n] = new Vector3().fromArray(X, (D.nb + D.ne + i) * 3); });
   const R = rig(D, J), leg = (D.legs ||= Array.from({ length: D.nb }, (_, i) => { const m = D.bones[D.ji[i * 4]][0].match(/^(?:hip|thigh|thigh_twist|knee|shin)_([LR])$/); return m ? (m[1] === "L" ? 1 : -1) : 0; }));

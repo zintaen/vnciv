@@ -541,10 +541,6 @@ export function createSound({
       tone("sine", 240, 420, t0 + 0.04, 0.09, 0.11, 0.005);
       return true;
     }
-    if (kind === "dizzy") {
-      [1046.5, 880, 1318.5].forEach((f, i) => tone("sine", f, f * 0.98, t0 + i * 0.08, 0.12, 0.055, 0.006));
-      return true;
-    }
     if (kind === "crash") {
       tone("sawtooth", 145, 38, t0, 0.22, 0.26, 0.004);
       noiseBurst("bandpass", 1850, 1.4, t0, 0.18, 0.18, false);
@@ -616,6 +612,7 @@ export function createSound({
     if (suspendTimer) { clearTimeout(suspendTimer); suspendTimer = 0; }
     safeResume();
     const s = state();
+    if (s === false) setParam(master?.gain, 0, now, FADE); // (the map lies over the scene: features/sound.js)
     if (!s?.C) return;
     if (fkey !== s.C) { fkey = s.C; fcache = features(s.C); }
     const p = plan({ f: fcache, ...s, ...weather }, scratchEmitters);

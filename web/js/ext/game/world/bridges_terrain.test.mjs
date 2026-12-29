@@ -2,7 +2,7 @@
 // marching-squares riverbank carving, fine DEM relief, world/ground/detail integration.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { detectOsmBridges, bridgeStructures, noDecks } from "./bridges.js";
+import { detectOsmBridges, bridgeStructures, noDecks, noTollRoofs } from "./bridges.js";
 import { buildTerrainMesh } from "./terrain_mesh.js";
 import { densify, deckLift, sceneRows } from "../landmarks.js";
 import { decodeRoads } from "../../../core/roads.js";
@@ -18,6 +18,14 @@ const readJSON = (p) => JSON.parse(readFileSync(new URL(p, WEB)));
 const whole = (g) => { let r; do r = g.next(); while (!r.done); return r.value; }; // (a build in slices, world.js)
 const scene = (id) => { const d = readJSON(`data/game/${id}.json`); return { ...d, buildings_ms: unpackRows(d.buildings_ms) }; };
 const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ ${b}`);
+
+// A bridge mapped in pieces of 0.48 m (a lane that ends on it) between two long ones is one bridge: one height all along, also where the last piece is that short
+for (const tail of [40, 0]) {
+  const xs = [-60, 0]; for (let i = 0; i < 12; i++) xs.push(xs.at(-1) + 0.48); if (tail) xs.push(xs.at(-1) + tail);
+  const rows = xs.slice(1).map((x, i) => [1, xs[i], 0, x, 0]), res = detectOsmBridges({ roads: rows, edges: new Map(rows.map((r, id) => [r, { id, cls: 1, flags: 8 }])) }, () => 0, null, { wet: () => false });
+  assert.equal(res.bridges.length, 1, `${res.bridges.length} bridges`); let w = 0; rows.slice(1).forEach((r, i) => { w = Math.max(w, Math.abs(res.liftFor(r)(r[1], 0) - res.liftFor(rows[i])(r[1], 0))); }); assert.ok(w < 0.05, `${w} m between two pieces`);
+  assert.ok(res.lift(xs.at(-1), 0) < 0.05 && res.lift(-60, 0) < 0.05, "down on the ground at both ends");
+}
 
 // 1. OSM flag bridge detection, arch clearance formula, and 20-30 m Hermite approach ramps
 {
@@ -119,6 +127,14 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
     { wet: () => true },
   );
   assert.equal(resExcl.hasBridges, false, "Tier-A lifted bridges and tunnels are excluded");
+}
+
+// 4a. A street that climbs to a bridge stands on earth down to the ground, open over a railway
+{
+  const ramp = { kind: "ramp", seg: { ax: 0, ay: 0, bx: 60, by: 0, len: 60, fullHw: 4 }, ha: 6, hb: 0 }, B = [{ id: 0, segments: [], ramps: [ramp] }];
+  const low = (m, x) => { let z = 1e9; for (let i = 0; i < m.position.length; i += 3) if (Math.abs(m.position[i] - x) < 1.6) z = Math.min(z, m.position[i + 1]); return z; };
+  const solid = bridgeStructures(B, () => 10), open = bridgeStructures(B, () => 10, null, [[0, 15, -50, 15, 50]]);
+  assert.ok(low(solid, 15) < 10 && low(solid, 45) < 10, "earth to under the ground"); assert.ok(low(open, 15) > 13.5 && low(open, 45) < 10, "over the track only a slab");
 }
 
 // 4. bridgeStructures emits geo(b, false)-compatible geometry with slab, parapets, and piers (> 24 m)
@@ -387,6 +403,11 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   assert.ok(worldKarst.ground(60, 0) > worldKarst.ground(-60, 0), "karst slopes ground0 along x");
   worldKarst.dispose(true);
 
+  // An empty scene for a landing in the open country (cities.js openRow) is built like any other
+  const K = await import("../cities.js"), worldOpen = await buildWorld(K.openDoc(K.openRow({ cities: [{ map: { x: 0, y: 0 }, province: "P" }] }, "open-5335-6005")), { renderer: fakeRenderer, relief: null, lodTier: "clean" });
+  assert.equal(worldOpen.ground(0, 0), 0); assert.equal(worldOpen.block.hit(0, 0, 1), false);
+  worldOpen.dispose(true);
+
   // Test detail/draw.js elevates C14 bridge tile roads & builds/disposes bridgeStructures cleanly
   const { createDetail } = await import("../detail/draw.js");
   const { configure: cfgTiles } = await import("../detail/tiles.js");
@@ -637,17 +658,51 @@ console.log("bridges_terrain.test.mjs ok");
 { // the bridge's own outline is no house; a house on the bank is one
   const C = { roads: [[5, 0, -40, 0, 0, 0, 40]], water: [[-90, -20, 90, -20, 90, 20, -90, 20]], buildings: [[32, 3, -4, -18, 4, -18, 4, 18, -4, 18], [32, 3, 10, 25, 20, 25, 20, 35, 10, 35]] };
   assert.equal(noDecks(C).length, 1);
+  const box = (x, w) => [90, 10, x, -9, x + w, -9, x + w, 9, x, 9], road = (flags) => [{ flags, layer: 0, len: 300, pts: Float64Array.of(0, 0, 300, 0), cum: Float64Array.of(0, 300) }]; // (a toll station's roof over an expressway; a house whose corner touches its line)
+  assert.deepEqual(noTollRoofs([box(100, 20), box(200, 2), [90, 10, 50, 12, 60, 12, 60, 20]], road(577)).map((b) => b[2]), [200, 50]);
+  assert.equal(noTollRoofs([box(100, 20)], road(1)).length, 1);
 }
 { // a street over water that begins at the scene square (own there alone) begins at the square's height and climbs from it, no 1.9 m wall
   const road = [4, 0, 0, 200, 0], pin = (x) => (x < 1 ? 0.2 : null), z = (own) => { const b = detectOsmBridges({ roads: [road] }, () => 0, null, { wet: () => true }, own); return (x) => b.lift(x, 0); };
   assert.ok(z(null)(0) > 1, "without it: a wall"); assert.ok(Math.abs(z(pin)(0) - 0.2) < 0.01 && z(pin)(100) > 2, `${z(pin)(0)} ${z(pin)(100)}`); for (let x = 0; x < 200; x++) assert.ok(Math.abs(z(pin)(x + 1) - z(pin)(x)) < 0.3);
 }
-{ // a street's bridge over a railway stands clear of the trains (3.85 m) under its slab, with true heights at both ends and without; one that meets the track at its end keeps its arch
-  const road = [1, -125, 0, 125, 0], src = road, C = (x) => ({ roads: [road], rail: [[0, x, -200, x, 200]], edges: new Map([[src, { flags: 8, cls: 1, pts: road.slice(1), layer: 1 }]]) });
-  for (const own of [null, () => 0]) {
-    const z = (x, X) => detectOsmBridges(C(X), () => 0, null, null, own).lift(x, 0);
-    assert.ok(z(14, 14) >= 4.5, `over the track ${z(14, 14)}`); assert.ok(Math.abs(z(-125, 14)) < 0.1 && Math.abs(z(125, 14)) < 0.1, "its ends lie on the ground");
-    assert.ok(z(0, 100) < 4.5, "a track near its end changes nothing");
-    let worst = 0; for (let x = -125; x < 125; x += 5) worst = Math.max(worst, Math.abs(z(x + 5, 14) - z(x, 14)) / 5); assert.ok(worst < 0.11, `slope ${worst}`);
+{ // a bridge that the square's edge cuts: its deck stays up there (it dipped to the road's height at the edge), and the tile's goes on from it, 300 m on down to its own bank
+  const E = (row) => new Map([[row, { flags: 8 }]]), A = [0, -200, 0, 100, 0], B = [0, 100, 0, 400, 0], sq = detectOsmBridges({ roads: [A], edges: E(A), half_m: 100 }, () => 1, null, { wet: (x) => x > -150 }, () => 2);
+  const at = 1 + sq.lift(100, 0), ti = detectOsmBridges({ roads: [B], edges: E(B), half_m: 900, square: true }, () => 1, null, { wet: (x) => x < 350 }, (x) => (x < 101 ? at : null));
+  assert.ok(Math.abs(at - 6.2) < 0.01 && Math.abs(1 + ti.lift(100, 0) - at) < 0.01, `${at} ${1 + ti.lift(100, 0)}`); assert.ok(ti.lift(400, 0) < 2.5 && Math.abs(sq.lift(-200, 0) - 1) < 0.01);
+  for (let x = -200; x < 399; x++) { const f = (x) => (x <= 100 ? sq : ti).lift(x, 0); assert.ok(Math.abs(f(x + 1) - f(x)) < 0.17, `${x}`); }
+}
+{ // of 30 m of a bridge the square holds 10: no wall of 4.2 m in them, and the tile's part goes on from the edge
+  const E = (row) => new Map([[row, { flags: 8 }]]), a = [2, 90, 0, 100, 0], B = [2, 100, 0, 120, 0], sq = detectOsmBridges({ roads: [[2, 0, 0, 90, 0], a], edges: E(a), half_m: 100 }, () => 1, null, null, null);
+  const at = 1 + sq.lift(100, 0), ti = detectOsmBridges({ roads: [B, [2, 120, 0, 200, 0]], edges: E(B), half_m: 900, square: true }, () => 1, null, null, (x) => (x < 101 ? at : null)), f = (x) => (x <= 100 ? sq : ti).lift(x, 0);
+  assert.ok(at > 1.8 && at < 2.5, `${at}`); for (let x = 60; x < 180; x++) assert.ok(Math.abs(f(x + 1) - f(x)) < 0.45, `${x}: ${f(x)} ${f(x + 1)}`);
+}
+{ // a street's bridge over a railway: 5.3 m free above the rail over the whole width of a train, no steeper than its class, with true heights at both ends and without; where the track lies near its end the
+  // streets before it climb too, the side street that leaves them with them, and all of it runs out on the ground
+  const road = [1, -125, 0, 125, 0], west = [1, -400, 0, -160, 0, -125, 0], east = [1, 125, 0, 150, 0, 420, 0], side = [3, 150, 0, 150, 200], roads = [road, west, east, side], C = (x) => ({ roads, rail: [[0, x, -200, x, 200]], edges: new Map([[road, { flags: 8, cls: 1, pts: road.slice(1), layer: 1 }]]) });
+  for (const own of [null, () => 0]) for (const X of [14, 100, 118]) {
+    const B = detectOsmBridges(C(X), () => 0, null, null, own), z = (x, y = 0) => B.lift(x, y); for (const o of [-1.5, 0, 1.5]) assert.ok(z(X + o) > 6.24, `over the track at ${X}: ${z(X + o)}`);
+    let worst = 0; for (let x = -390; x < 410; x += 2) worst = Math.max(worst, Math.abs(z(x + 2) - z(x)) / 2); for (let y = 0; y < 190; y += 2) worst = Math.max(worst, Math.abs(z(150, y + 2) - z(150, y)) / 2);
+    assert.ok(worst < 0.062, `slope ${worst} at ${X}`); assert.ok(z(-390) === 0 && z(400) === 0 && z(150, 190) === 0, "on the ground again");
   }
+  // on a street tile: the heights as they were stored for it (web/data/game/rail_decks.json: dm and cm, each point less the one before), on the way they belong to, and the bridge not raised a second time by the tile itself
+  const D = C(14); for (const [r, e] of [[west, { osm: 2, flags: 0 }], [road, { osm: 1, flags: 8 }], [east, { osm: 3, flags: 0 }]]) D.edges.set(r, { cls: 1, ...e });
+  const T = detectOsmBridges({ ...D, rail: undefined, decks: [[7, 1, 1, -1250, 0, 100, 1110, 0, 500, 1390, 0, -400], [7, 0, 2, -1250, 0, 100, -1000, 0, -100]] }, () => 2);
+  assert.equal(T.bridges.length, 1); assert.ok(Math.abs(T.lift(-14, 0) - 6) < 1e-6 && Math.abs(T.lift(-175, 0) - 0.5) < 1e-6 && T.lift(300, 0) === 0 && T.lift(150, 90) === 0); assert.ok(T.isBridgeRow(road) && !T.isBridgeRow(west) && T.liftFor(west)(-175, 0) > 0.4 && !T.liftFor(side));
+  assert.ok(T.bridges[0].segments.every((s) => s.len <= 8.01 && s.za > 2.9), "the deck's mesh lies on the ground's height and its own");
+  { const G = detectOsmBridges({ ...D, rail: undefined, decks: [[7, 1, 1, -1250, 0, 0, 2500, 0, 0]] }, () => 2); assert.ok(G.lift(-14, 0) === 0 && !G.isBridgeRow(road) && !G.bridges[0].segments.length, "stored on the ground (too short to climb over the trains): a crossing, no deck"); }
+  // what is stored: inside its tile and the 40 m round it, never under the ground or over 9 m, nowhere steeper than the least street may be
+  const { readFileSync } = await import("node:fs"); for (const [k, rows] of Object.entries(JSON.parse(readFileSync(new URL("../../../../data/game/rail_decks.json", import.meta.url))).tiles)) for (const [, , way, ...p] of rows) {
+    for (let i = 3; i < p.length; i++) p[i] += p[i - 3];
+    for (let i = 0; i < p.length; i += 3) { assert.ok(Math.max(Math.abs(p[i]), Math.abs(p[i + 1])) <= 4405 && p[i + 2] >= 0 && p[i + 2] < 900, `${k} ${way}`); if (i) { const L = Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]) / 10; assert.ok(L < 4 || Math.abs(p[i + 2] - p[i - 1]) / 100 / L < 0.1, `${k} ${way}: ${p[i + 2] - p[i - 1]} cm in ${L} m`); } }
+  }
+}
+{ // how far a bridge goes on past a tile's side at x = 400: 6 m inside, 30 + 20 outside, in two pieces, one drawn the other way round
+  const { deckLeft } = await import("./bridges.js"), [a, b] = deckLeft(400, 0, [[394, 0, 430, 0], [430, 20, 430, 0], [0, 0, 9, 0]]);
+  if (Math.abs(a - 6) > 0.01 || Math.abs(b - 50) > 0.01 || deckLeft(100, 100, [[0, 0, 9, 0]])) throw new Error(`deckLeft ${a} ${b}`);
+}
+{ // a street tile's bridge of 8 m over a ditch is no hump; one over a street still lets it through
+  const { detectOsmBridges } = await import("./bridges.js"), up = (rows) => { const b = rows[1]; return detectOsmBridges({ roads: rows, edges: new Map([[b, { cls: 4, flags: 8, osm: 1, pts: b.slice(1) }]]), half_m: 400, square: true }).lift(0, 0); };
+  const line = [[4, -60, 0, -4, 0], [4, -4, 0, 4, 0], [4, 4, 0, 60, 0]], a = up(line), b = up([...line, [4, 1, -40, 1, 40]]);
+  if (!(a < 1 && b > 2)) throw new Error(`a small bridge ${a}, over a street ${b}`);
 }

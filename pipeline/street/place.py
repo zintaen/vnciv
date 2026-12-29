@@ -306,7 +306,7 @@ def main(a):
         else:
             X.append("whether the whole survey is shifted is not tested: give --photos")
     if cid and not places:
-        X.append("no list of notable places is agreed for this area (places.json)")
+        X.append("no list of notable places is agreed for this area: the notable buildings are looked at by eye, against the map")
     if not tr:
         X.append("no second source: give --tracks")
     print("\n".join(f"OPEN {x}" for x in X) or "everything stands in its place")

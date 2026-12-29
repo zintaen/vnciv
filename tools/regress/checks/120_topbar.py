@@ -4,10 +4,9 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 CHECKS = [
     # --- phase G: one "Đo & phạm vi" tool, grouped More menu, fly-alongs in their stories ---
     # --- phase J: the four-button top bar, 📊 Số liệu, measure / 3D gone ---
-    dict(name="top bar: four buttons in order (Role-play accent, Journeys, Data, ⋯); the ⋯ menu holds share, help, language, the author",
+    dict(name="top bar: three buttons in order (Journeys, Data, ⋯); the ⋯ menu holds share, help, language, the author",
          url="?lang=en", steps=[("settle",), ("click", "#btn-more"), ("wait", 200)],
-         expect="[...document.querySelectorAll('#topbar .tb-primary > button, #topbar .tb-primary > .tb-menu > button')].map((b) => b.id).join()==='btn-game,btn-journeys,btn-data,btn-more' "
-                "&& getComputedStyle(document.getElementById('btn-game')).backgroundImage.includes('gradient') && document.getElementById('btn-game').getAttribute('aria-label').startsWith('Role-play') "
+         expect="[...document.querySelectorAll('#topbar .tb-primary > button, #topbar .tb-primary > .tb-menu > button')].map((b) => b.id).join()==='btn-journeys,btn-data,btn-more' "
                 "&& ['btn-share','btn-help','btn-lang','btn-coffee'].every((id) => document.getElementById(id)?.closest('#tb-menu-list') && document.getElementById(id).getClientRects().length) "
                 "&& [...document.querySelectorAll('#tb-menu-list .tbm-g:not([hidden])')].map((g) => g.dataset.section).join()==='share,app' "
                 "&& !document.querySelector('#btn-pedia, #btn-measure, #btn-view3d, #btn-analysis, #pedia, #yield-report') && !document.querySelector('#topbar .tb-primary .btn-ext')"),

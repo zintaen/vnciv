@@ -4,7 +4,7 @@
 // keeps the sea's vessels (planSea) around the player, squid boats lit at night. Pack not in yet: the item is left to
 // the layer's plain shapes and the tile is built again once the pack lands (onPack).
 import { InstancedMesh, Matrix4, Quaternion, Vector3, Group, MeshLambertMaterial, MeshBasicMaterial, InstancedBufferAttribute, Box3, SphereGeometry, PlaneGeometry, ShaderMaterial, AdditiveBlending } from "../../vendor/three/three.module.js";
-import { getAsset, packOf, later, loadPack, kitPatch, dress, farShapes, shapeName, spread, varyCopies } from "./assets.js";
+import { getAsset, onLevels, packOf, later, loadPack, kitPatch, dress, farShapes, shapeName, spread, varyCopies } from "./assets.js";
 import { masked } from "./detail/mask.js";
 import { seeThrough, tallProp } from "./world/materials.js";
 import * as CL from "./countrylife.js";
@@ -34,25 +34,26 @@ export function createLifeDraw(o) {
     return a.geometry;
   };
   const kitMat = () => { const m = masked(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), "inst"), mb = m.onBeforeCompile; m.onBeforeCompile = (s) => { mb(s); kitPatch(s); }; m.customProgramCacheKey = () => "det-inst-kit"; return m; };
-  const lifeR = CL.LIFE_R;
+  const lifeR = CL.LIFE_R, lost = new Set(), offLevels = onLevels((again) => { if (again) for (const k of [...lost]) { lost.delete(k); o.onPack(k); } });
 
   /** Draw tile t's life into group g (tile-local three space: x east, z south from its corner). free(X, Y north) =
-   *  outside the scene square and the landmark sites. → {skipHouse (Set of the layer's house indices drawn as models),
+   *  outside the scene square and the landmark sites; dry(X, Y) = on land by the shore's line. → {skipHouse (Set of the layer's house indices drawn as models),
    *  zone ([x, y, r] where the plain trees step aside) or null, movers, mats, cells ([{kit, lv, x0, y0, side}] map units: stream.js relevels each)}. */
-  function tile(g, t, key, near, x0, y0, free) {
-    const plan = CL.planTile(t, env, { ms: o.nowMs(), near }), groups = new Map(), need = new Set(), skipHouse = new Set(), movers = [], mats = [], cells = new Map();
+  function* tile(g, t, key, near, x0, y0, free, dry) { // (in parts, stream.js finishBuild)
+    const plan = yield* CL.planSteps(t, env, { ms: o.nowMs(), near }), groups = new Map(), need = new Map(), skipHouse = new Set(), movers = [], mats = [], cells = new Map();
     for (const it of plan.items) {
-      if (!free(it.x, -it.y)) continue;
-      if (!geoOf(it.model)) { const p = packOf(it.model); if (p) need.add(p); continue; }
+      if (!free(it.x, -it.y) || (it.cat === "land" && /^(flora|animal)\./.test(it.id) && !dry(it.x, -it.y))) continue; // (by 100 m cells they stood out over the shore: an island of mangrove was a square block)
+      if (!geoOf(it.model)) { const p = packOf(it.model); if (p) need.set(it.model, p); continue; }
       const c = it.cat === "road" ? "road" : `${Math.floor(it.x / CELL)},${Math.floor(it.y / CELL)}`, gk = `${shapeName(it.model, it.x, it.y)}|${c}`; // (a model's instances per cell: their level follows the camera cell by cell)
       if (!groups.has(gk)) groups.set(gk, []);
       groups.get(gk).push(it);
       if (it.house != null) skipHouse.add(it.house);
     }
-    if (need.size) Promise.all([...need].map(later)).then(() => o.onPack(key));
+    if (need.size) Promise.all([...new Set(need.values())].map(later)).then(() => { if ([...need.keys()].some((k) => getAsset(k))) o.onPack(key); else lost.add(key); }); // (a pack that did not come: built again only once it is in after all, or the square was built anew without end)
     if (groups.size) {
       const km = kitMat(); mats.push(km);
       for (const [gk, list] of groups) {
+        yield;
         const [model, c] = gk.split("|"), im = new InstancedMesh(painted(model, list.map((it) => [it.id, CL.hash(Math.round(it.x), Math.round(it.y), 5, 0)])), km, list.length);
         { dress(im); if (im.geometry.attributes.wind && tallProp(im.geometry)) im.material = seeThrough(im.material); if (!mats.includes(im.material)) mats.push(im.material); } // (a plant: its wind / leaf-card variant fades with the tile, a tree out of the sightline too)
         im.castShadow = list.length < 400;
@@ -66,7 +67,7 @@ export function createLifeDraw(o) {
         if (!cells.has(c)) { const [i, j] = c === "road" ? [0, 0] : c.split(",").map(Number); cells.set(c, { road: c === "road", kit: [], lv: -1, x0: x0 + (i * CELL) / M, y0: y0 + (j * CELL) / M, side: (c === "road" ? 6400 : CELL) / M, g: new Group(), box: new Box3() }), g.add(cells.get(c).g); } // (the traffic moves: its cell is the tile)
         cells.get(c).kit.push(im); cells.get(c).g.add(im); if (c !== "road") { im.computeBoundingBox(); cells.get(c).box.union(im.boundingBox); } // (stream.js relevels each cell by its distance: assets.js relevel)
       }
-      for (const { kit, g } of cells.values()) { // (a species' shapes past the first ring: one draw, assets.js farShapes)
+      for (const { kit, g } of cells.values()) { yield; // (a species' shapes past the first ring: one draw, assets.js farShapes)
         const kinds = new Map(); for (const im of kit) { const s = im.userData.model.replace(/_s\d$/, ""); if (/^(tree|palm)_/.test(s)) (kinds.get(s) || kinds.set(s, []).get(s)).push(im); }
         for (const L of kinds.values()) { const far = farShapes(L); if (!far) continue; dress(far); far.material = L[0].material; far.userData.model = far.geometry.name; varyCopies(far, far.geometry.name); far.computeBoundingSphere(); g.add(far); kit.push(far); }
       }
@@ -161,6 +162,7 @@ export function createLifeDraw(o) {
     o.stats.vessels = list.length;
   }
   function dispose() {
+    offLevels();
     seaG.removeFromParent();
     lamps.geometry.dispose(); lamps.material.dispose(); glows.geometry.dispose(); poolM.dispose(); seaMat.dispose();
     ready.clear(); // (the kit's buffers are the asset cache's)
@@ -197,11 +199,11 @@ export function createLifeDraw(o) {
   const seat = (id, model, e, sf, x, y, s) => { const k = env.kit[model]?.size || [2, 2, 2], [z, gx, gy] = CL.seat(sf, id, x, y, (Math.hypot(k[0], k[2]) / 2) * s); e[13] = z; if (gx || gy) CL.shear(e, gx, -gy); };
   /** A street tile's life slots (detail/tiles.js LIFE: a Float32Array of x, y, cls, k, r per slot, frame metres) as the region's kinds →
    *  {groups: [{geo, list: [[x, y, yaw, s]]}], mat} (a model not in yet: its pack starts loading, the slot stays empty). */
-  function streetLife(slots, F) {
+  function streetLife(slots, F, lived = false) {
     const by = new Map(), ms = o.nowMs();
     for (let i = 0; i + 4 < (slots?.length || 0); i += 5) {
       const x = slots[i], y = slots[i + 1], c = slots[i + 2], k = slots[i + 3], r = slots[i + 4];
-      const mx = F.x + x / M, my = F.y - y / M, q = CL.slotAt(env, mx, my, c, k, r, { ms, elev: o.elevAt?.(mx, my) ?? 0 }), g = q && geoOf(q.model);
+      const mx = F.x + x / M, my = F.y - y / M, q = CL.slotAt(env, mx, my, c, k, r, { ms, elev: o.elevAt?.(mx, my) ?? 0, lived }), g = q && geoOf(q.model);
       if (!g) { if (q && packOf(q.model)) later(packOf(q.model)); continue; }
       if (!by.has(q.model)) by.set(q.model, { list: [], ids: [], feet: feetOf(q.model, q.id), cls: classOf(q.id) });
       by.get(q.model).list.push([x, y, CL.hash(Math.round(x), Math.round(y), k, 99) * 6.283, q.s]); by.get(q.model).ids.push([q.id, CL.hash(Math.round(x), Math.round(y), 5, 0)]);

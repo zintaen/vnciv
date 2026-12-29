@@ -11,11 +11,11 @@ import { isSoftwareGpu, rendererName } from "../look/tier.js";
 
 const wanted = (S) => S.opts.under || S.opts.standalone && !hashCity(location.hash) && !/[?&]gpu=/.test(location.search) && matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-// The way back up (?seamless=1, ext/twofive/seam.js): Esc, the menu's exit, or the wheel past the street camera's farthest.
+// The way back up (ext/twofive/seam.js): Esc, the menu's exit, or the wheel past the street camera's farthest.
 function rise(S) {
   if (S.rising) return true;
-  if (!S.app.seam || S.opts.standalone || S.flight || !S.world || isSoftwareGpu(rendererName(S.world.renderer))) return undefined;
-  S.rising = true; S.keepPos(); S.toast(t("Back up to the map…"));
+  if (!S.app.seam?.able() || S.opts.standalone || S.flight || !S.world || isSoftwareGpu(rendererName(S.world.renderer))) return undefined;
+  S.rising = true; S.keepPos(); S.app.seam.back(S); S.toast(t("Back up to the map…"));
   import("../flight.js").then((F) => F.openRise(S)).catch((e) => { console.warn("game: no way up", e); if (current(S)) S.exit(); });
   return true;
 }
@@ -41,7 +41,7 @@ register("feature", {
   back: (S) => S.flight?.back(),
   leave: rise,
   farther(S, f) {
-    if (!S.app.seam || S.flight || Math.hypot(...(S.vel || [0, 0])) > 3) return;
+    if (!S.app.seam?.able() || S.flight || Math.hypot(...(S.vel || [0, 0])) > 3) return;
     S.upStep ||= createStep({ rest: 300, within: 1200, gain: 1.8 });
     if (S.upStep.feed(performance.now(), f, true)) rise(S);
     else if (!S.upSaid) { S.upSaid = true; S.toast(t("Scroll on to go back up to the map")); }

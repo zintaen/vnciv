@@ -476,7 +476,7 @@ export function createPhotoMode(S, { storage = globalThis.localStorage } = {}) {
       storage,
       gs: S.gs,
       cityId: S.cityId || "",
-      cityName: S.cityName?.() || "",
+      cityName: (S.away && S.provinceName?.(S.province)) || S.cityName?.() || "",
       C: S.C,
       world: S.world,
       px: S.px || 0,

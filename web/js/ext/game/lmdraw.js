@@ -10,7 +10,7 @@ import { NIGHT, RAINU, WORLD_PBR } from "./world/materials.js";
 import { SKYU } from "./look/sky.js";
 import { packOf, getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU, RMU, rmBind } from "./assets.js";
 import { preserveGm } from "./detail/mask.js";
-import { SHADE, track } from "./look/shade.js";
+import { SHADE, original, track } from "./look/shade.js";
 import { isSoftwareGpu, rendererName } from "./look/tier.js";
 
 /** Night 0..1, set by world.setDay from the day–night clock: every landmark material and the accent lights read it. */
@@ -708,10 +708,13 @@ export function shapeMesh(rows, ground, modelled, o = {}) {
   return m;
 }
 
+/** How much of a plain block (landmarks.js standIn) is still there, 0..1: its material and what that was made from (look/shade.js copies the one's opacity over the other's). */
+export const fadeBlock = (m, f) => { m.material.opacity = original(m.material).opacity = f; };
+
 /** Remove a landmark mesh and free what it owns. */
 export function dropMesh(m) {
   m.removeFromParent(); ACC.delete(m); m.userData.dropped = true;
-  for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat?.dispose?.();
+  for (const mat of Array.isArray(m.material) ? m.material : [m.material]) { original(mat)?.dispose?.(); mat?.dispose?.(); } // (the light's twin and what it was made from: look/shade.js)
   if (!m.userData.shared) m.geometry.dispose();
 }
 

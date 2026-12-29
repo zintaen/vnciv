@@ -89,7 +89,39 @@ export function decodeTile(buf) {
   const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, p, nj)));
   const lines = [];
   for (let i = 0, s = 0; i < nl; s = end[i++]) lines.push({ kind: kind[i], attr: attr[i], flags: flags[i], xy: xy.subarray(2 * s, 2 * end[i]) });
+  if (z === 9) dryShore(cls, G);
+  if (z === 9) underHouses(cls, G, houses, lines);
+  noBed(h, cls, G);
   return { z, x, y, G, side: side(z), h, cls, lines, houses, meta };
+}
+/** A house stands on land: a cell of "water" with a mapped house in it is what most land round it is, else built (the land cover saw shadow, wet ground or ponds: 447,000 of 15.8 million houses stood in water, whole villages in Quảng Ninh). In place.
+ *  Not where a mapped river or canal runs through the cell: it would be cut; nor in the sea (floating villages: tile-houses.js). */
+export function underHouses(cls, G, houses, lines) {
+  const n = houses.x.length, to = new Map(); if (!n || !cls.includes(1)) return;
+  const at = (x, y) => Math.min(G - 1, Math.floor((y / 65535) * G)) * G + Math.min(G - 1, Math.floor((x / 65535) * G)), runs = new Set();
+  for (const { kind, xy } of lines) if (kind === 3 || kind === 4) for (let i = 2; i + 1 < xy.length; i += 2) for (let q = 0, m = Math.ceil((Math.hypot(xy[i] - xy[i - 2], xy[i + 1] - xy[i - 1]) / 65535) * G * 3) + 1; q <= m; q++) runs.add(at(xy[i - 2] + ((xy[i] - xy[i - 2]) * q) / m, xy[i - 1] + ((xy[i + 1] - xy[i - 1]) * q) / m));
+  for (let k = 0; k < n; k++) { const c = at(houses.x[k], houses.y[k]); if (cls[c] !== 1 || to.has(c) || runs.has(c)) continue;
+    const N = new Uint8Array(256), i = c % G, j = (c - i) / G; let best = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (i + a >= 0 && j + b >= 0 && i + a < G && j + b < G) { const o = cls[c + b * G + a]; if (o > 1 && o !== 9 && ++N[o] > N[best]) best = o; }
+    to.set(c, best || 7); }
+  for (const [c, o] of to) cls[c] = o;
+}
+/** The sea's surface is level at 0 m: the file has its bed there (-915 m by Trường Sa, -10 m by Quy Nhơn), and ground, swimmer and boat went down to it. In place: no corner of a cell of sea lies under 0.
+ *  ponytail: a corner on the tile's edge by this tile's cells alone; the skirt covers the step to a neighbour of land under 0. */
+export function noBed(h, cls, G) {
+  const P = G + 1;
+  for (let k = 0; k < G * G; k++) if (cls[k] === 0) { const q = Math.floor(k / G) * P + (k % G); for (const c of [q, q + 1, q + P, q + P + 1]) if (h[c] < 0) h[c] = 0; }
+}
+const PUDDLE = 6;
+/** Up to PUDDLE cells of "water" between the sea and the land are the beach (the land cover saw wet sand, the coastline has them on land; houses stand there): each takes the class of most land cells round it, in place. More of them are a
+ *  river's mouth or a lagoon and stay. ponytail: by the tile's own cells; a puddle over its edge is judged by its part here. */
+export function dryShore(cls, G) {
+  const seen = new Uint8Array(G * G), round = (k, f) => { const i = k % G, j = (k - i) / G; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && i + a >= 0 && j + b >= 0 && i + a < G && j + b < G) f(k + b * G + a); };
+  for (let s = 0; s < G * G; s++) if (cls[s] === 1 && !seen[s]) {
+    const L = [s]; let sea = false; seen[s] = 1; for (let q = 0; q < L.length; q++) round(L[q], (k) => { if (cls[k] === 0) sea = true; else if (cls[k] === 1 && !seen[k]) { seen[k] = 1; L.push(k); } });
+    if (!sea || L.length > PUDDLE) continue;
+    const to = L.map((k) => { const n = new Uint8Array(256); let best = 0; round(k, (o) => { if (cls[o] > 1 && ++n[cls[o]] > n[best]) best = cls[o]; }); return best; });
+    L.forEach((k, q) => { cls[k] = to[q] || 13; });
+  }
 }
 
 /** A missing tile cut from its parent's grid (no lines, houses or points): abroad or at sea, far from Vietnam. */
@@ -120,6 +152,18 @@ export function getTile(z, x, y) {
   cache.set(key, p);
   while (cache.size > MAX_TILES) cache.delete(cache.keys().next().value);
   return p;
+}
+
+/** The land classes (100 m cells) of the square of `span` map units from (x, y), without the tiles' houses → Uint8Array by rows; 0 sea, 255 not known (no answer). */
+export async function classesIn(x, y, span, coast = null) { // (coast: an array that takes the coastlines of the tiles read, in cells from (x, y))
+  const s9 = side(9), n = span * 2, out = new Uint8Array(n * n).fill(255);
+  for (let ty = Math.floor(y / s9); ty * s9 < y + span; ty++) for (let tx = Math.floor(x / s9); tx * s9 < x + span; tx++) {
+    let cls, lines; try { const g = await rawTile(9, tx, ty); ({ cls, lines } = (g ? decodeTile(await gunzip(g)) : await getTile(9, tx, ty)) || {}); } catch { continue; } // (no tile here nor above it: open sea)
+    const G = s9 * 2, q = cls ? Math.sqrt(cls.length) / G : 1 /* (a tile cut from its parent has cells of 400 m) */, u = (tx * s9 - x) * 2, v = (ty * s9 - y) * 2;
+    if (coast && lines) for (const l of lines) if (l.kind === 5) coast.push(Array.from(l.xy, (c, i) => (c / 65535) * G + (i % 2 ? v : u)));
+    for (let j = Math.max(0, -v); j < G && v + j < n; j++) for (let i = Math.max(0, -u); i < G && u + i < n; i++) out[(v + j) * n + u + i] = cls ? cls[Math.floor(j * q) * G * q + Math.floor(i * q)] : 0;
+  }
+  return out;
 }
 
 // real3: the finer heights near the player (Copernicus GLO-30 at a 25 m grid, game_country.py fine; country.json
@@ -157,13 +201,13 @@ export function fineHeights(x, y) {
 }
 /** Tile t with finer heights (fineHeights' {F, h}) as {...t, F, hf}: F grid cells a side, taken down to `cells` (a
  *  power-of-two step), blended to t's own heights over its outer `edge` m (the neighbour tiles keep theirs: no seam),
- *  and t's where both are at or below sea level (GLO-30 is 0 over the sea, t carries the sea floor). Pure. */
+ *  or t's own drawn finer (no f.h: a shore's), and t's where both are at or below sea level (GLO-30 is 0 over the sea, t carries the sea floor). Pure. */
 export function withFine(t, f, cells = f.F, edge = 200) {
   const k = f.F / cells, F = cells, P = F + 1, Pf = f.F + 1, hf = new Int16Array(P * P), G = t.G, Pc = G + 1, ce = (edge * F) / (t.side * M_PER_UNIT);
   for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) {
     const fx = (i * G) / F, fy = (j * G) / F, i0 = Math.min(G - 1, Math.floor(fx)), j0 = Math.min(G - 1, Math.floor(fy)), u = fx - i0, w = fy - j0;
     const c = t.h[j0 * Pc + i0] * (1 - u) * (1 - w) + t.h[j0 * Pc + i0 + 1] * u * (1 - w) + t.h[(j0 + 1) * Pc + i0] * (1 - u) * w + t.h[(j0 + 1) * Pc + i0 + 1] * u * w;
-    const v = f.h[j * k * Pf + i * k], e = Math.min(1, Math.min(i, j, F - i, F - j) / ce), s = e * e * (3 - 2 * e);
+    const v = f.h ? f.h[j * k * Pf + i * k] : c, e = Math.min(1, Math.min(i, j, F - i, F - j) / ce), s = e * e * (3 - 2 * e);
     hf[j * P + i] = v <= 0 && c <= 0 ? c : c + (v - c) * s;
   }
   return { ...t, F, hf };
@@ -175,6 +219,11 @@ export async function rimHeights(toMap, half, reach = 700) {
   for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) keys.add(toMap((i * r) / 4, (j * r) / 4).map((v) => Math.floor(v / s)).join("/"));
   await Promise.all([...keys].map(async (k) => { const [x, y] = k.split("/").map(Number), t = await getTile(9, x, y), f = t && await fineHeights(x, y).catch(() => null); if (t) at.set(k, f ? withFine(t, f) : t); }));
   return (x, y) => { const [mx, my] = toMap(x, y), t = at.get(`${Math.floor(mx / s)}/${Math.floor(my / s)}`); return t ? tileHeight(t, mx, my) : null; };
+}
+/** The land classes in a scene square, by scene metres → Promise<(x, y) → class>. */
+export async function landRound(toMap, half) {
+  const at = [-half, half].flatMap((x) => [-half, half].map((y) => toMap(x, y))), lo = [0, 1].map((k) => Math.floor(Math.min(...at.map((p) => p[k])))), n = Math.ceil(Math.max(...[0, 1].map((k) => Math.max(...at.map((p) => p[k])) - lo[k]))), c = await classesIn(...lo, n);
+  return (x, y) => { const [mx, my] = toMap(x, y); return c[Math.floor((my - lo[1]) * 2) * n * 2 + Math.floor((mx - lo[0]) * 2)]; };
 }
 /** A tile's drawn height grid: [heights (dm), cells a side] (the finer one when stream.js gave it one). */
 export const hgrid = (t) => (t.hf ? [t.hf, t.F] : [t.h, t.G]);
@@ -251,6 +300,21 @@ export function rideWays() {
   return rides;
 }
 
+/** m above the sea: the floor of the houses that stand on it (rafts and stilt houses, systems/tile-houses.js puts a plain deck under each). */
+export const DECK = 0.5;
+const inSea = (t, x, y) => t.cls?.[Math.min(t.G - 1, Math.floor((y * t.G) / 65535)) * t.G + Math.min(t.G - 1, Math.floor((x * t.G) / 65535))] === 0;
+/** Houses in the sea by the coastline: those of a group of four or more, 200 m from one to the next, are a floating or stilt village; the
+ *  others are not drawn (every one is on the list data/sea_houses.json). ks: their numbers, X, Y: m → the numbers left out. */
+function strays(ks, X, Y) {
+  const left = new Set(ks), out = [];
+  for (const a of ks) if (left.delete(a)) {
+    const g = [a];
+    for (const i of g) for (const j of left) if (Math.hypot(X[i] - X[j], Y[i] - Y[j]) < 200) { left.delete(j); g.push(j); }
+    if (g.length < 4) out.push(...g);
+  }
+  return out;
+}
+
 /** A z9 tile's houses less those whose footprint (a circle of size·√½ m) touches a drawn way: the tile's roads
  *  ([14, 10, 8] m by attr, systems/tile-lines.js LINE) and rails (4.5 m), tunnels excepted, and the ride ways `ways`
  *  ([half-width m, path map units…]). Houses are one OSM / Microsoft building per 25 m square; the drawn ways are wider
@@ -269,6 +333,7 @@ export function clearHouses(t, ways = [], nbrs = []) {
   for (let c = 0; c < G * G; c++) at[c + 1] += at[c];
   { const fill = at.slice(0, G * G); for (let k = 0; k < n; k++) order[fill[cell(Y[k]) * G + cell(X[k])]++] = k; free(fill); }
   let dropped = 0;
+  if (t.cls) { const wet = []; for (let k = 0; k < n; k++) if (inSea(t, h.x[k], h.y[k])) wet.push(k); for (const k of strays(wet, X, Y)) { drop[k] = 1; dropped++; } } // (a cell with a house on its dry part is land, game_country.py shore_cells)
   const seg = (hw, ax, ay, bx, by) => { // a house goes when its circle reaches into the buffered segment
     const e = hw + maxR, i0 = cell(Math.min(ax, bx) - e), i1 = cell(Math.max(ax, bx) + e), j0 = cell(Math.min(ay, by) - e), j1 = cell(Math.max(ay, by) + e);
     if (Math.max(ax, bx) + e < 0 || Math.min(ax, bx) - e > S || Math.max(ay, by) + e < 0 || Math.min(ay, by) - e > S) return;
@@ -379,9 +444,15 @@ function place(t, hs, x0, y0, q, ox, oy) {
   const M = M_PER_UNIT, nh = hs.x.length, houses = new Float32Array(nh * 5);
   for (let k = 0; k < nh; k++) {
     const mx = x0 + hs.x[k] * q, my = y0 + hs.y[k] * q;
-    houses[5 * k] = ((mx) - ox) * M; houses[5 * k + 1] = (oy - (my)) * M; houses[5 * k + 2] = tileHeight(t, mx, my); houses[5 * k + 3] = hs.size[k]; houses[5 * k + 4] = (hs.angle[k] * Math.PI) / 256;
+    houses[5 * k] = ((mx) - ox) * M; houses[5 * k + 1] = (oy - (my)) * M; houses[5 * k + 2] = inSea(t, hs.x[k], hs.y[k]) ? DECK : tileHeight(t, mx, my); houses[5 * k + 3] = hs.size[k]; houses[5 * k + 4] = (hs.angle[k] * Math.PI) / 256;
   }
   return houses;
+}
+/** A line of a tile (0..65535 a side, q map units each) with a point at least every `step` metres: a strip on it then follows the ground. */
+export function dense(xy, q, step) {
+  const o = [xy[0], xy[1]];
+  for (let i = 2; i + 1 < xy.length; i += 2) { const dx = xy[i] - xy[i - 2], dy = xy[i + 1] - xy[i - 1], n = Math.ceil((Math.hypot(dx, dy) * q * M_PER_UNIT) / step - 1e-6) || 1; for (let k = 1; k <= n; k++) o.push(xy[i - 2] + (dx * k) / n, xy[i - 1] + (dy * k) / n); }
+  return o;
 }
 function drape(t, xy, x0, y0, q, ox, oy, lift) {
   const M = M_PER_UNIT, n = xy.length / 2, pts = new Float32Array(3 * n);
@@ -433,7 +504,7 @@ export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, h
   const q = s / 65535;
   const treesOut = trees ? plant(t, t.G, x0, y0, s / t.G, ox, oy, treeDensity) : new Float32Array(0);
   const hs = t.houses, houses = withHouses ? place(t, hs, x0, y0, q, ox, oy) : new Float32Array(0);
-  const lines = t.lines.map((l) => ({ kind: l.kind, attr: l.attr, flags: l.flags, pts: drape(t, l.xy, x0, y0, q, ox, oy, l.kind === 1 || l.kind === 2 ? roadLift : 0) }));
+  const lines = t.lines.map((l) => ({ kind: l.kind, attr: l.attr, flags: l.flags, pts: drape(t, l.kind === 2 && t.z === 9 ? dense(l.xy, q, 25) : l.xy, x0, y0, q, ox, oy, l.kind === 1 || l.kind === 2 ? roadLift : 0) }));
   const points = (t.meta.points || []).map(([kind, name, mx, my]) => ({ kind, name, X: ((mx) - ox) * M, Y: (oy - (my)) * M, Z: tileHeight(t, mx, my) }));
   return { key: `${t.z}/${t.x}/${t.y}`, z: t.z, x: t.x, y: t.y, cls: t.cls, mesh: { positions, normals, colors, indices: idx },
     trees: treesOut, houses, lines, points };

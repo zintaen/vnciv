@@ -10,7 +10,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMes
 import { countryRules, loadCatalog, loadDomain, visualOf } from "../../core/entities.js";
 import { getAsset, levelsOf, loadPack, needLevel, WIND, windPatch } from "./assets.js";
 import { GROUND, groundAttrs, groundMaterial } from "./ground.js";
-import { SHADE, track, wear } from "./look/shade.js";
+import { MATTE, MATTE_DRY, SHADE, track, wear } from "./look/shade.js";
 import { free } from "../../core/util.js";
 import { BACKLIT, SKYU } from "./look/sky.js";
 
@@ -124,13 +124,15 @@ function pushBlossom(verts, bx, by, bz, rad, petals, petalCol, ctrCol, tiltX = 0
   }
 }
 
-// Blossom heads ONLY (stems & leaves live in non-flower-tinted makeFlowerStemGeo() so pink/coral tints never dye foliage)
+// Blossom heads ONLY, 7 to 9 cm wide (stems & leaves live in non-flower-tinted makeFlowerStemGeo() so pink/coral tints never dye foliage)
 const WILDFLOWER_STEMS = [
-  [0.00, 0.00, 0.00, 0.40, 0.05, 0.092, 0.22, 0.2],
-  [-0.08, 0.04, 1.8, 0.33, 0.05, 0.082, -0.28, 1.9],
-  [0.07, -0.05, 3.7, 0.27, 0.04, 0.074, 0.30, 3.8],
-  [-0.04, -0.08, 5.1, 0.36, 0.05, 0.080, 0.24, 5.2],
+  [0.00, 0.00, 0.00, 0.40, 0.05, 0.045, 0.22, 0.2],
+  [-0.08, 0.04, 1.8, 0.33, 0.05, 0.041, -0.28, 1.9],
+  [0.07, -0.05, 3.7, 0.27, 0.04, 0.036, 0.30, 3.8],
+  [-0.04, -0.08, 5.1, 0.36, 0.05, 0.040, 0.24, 5.2],
 ];
+
+const SUN_STEM = [1.15, 1.68]; // a wild sunflower's stem against a meadow flower's: wider, higher
 
 function makeWildflowerGeo() {
   const verts = [];
@@ -146,7 +148,7 @@ function makeFlowerStemGeo() {
   const verts = [];
   const cs0 = [0.16, 0.42, 0.11], cs1 = [0.34, 0.68, 0.19];
   for (const [ox, oz, ang, h, lean, , , tiltYaw] of WILDFLOWER_STEMS) {
-    const ca = Math.cos(ang), sa = Math.sin(ang), w = 0.015;
+    const ca = Math.cos(ang), sa = Math.sin(ang), w = 0.007;
     const tipX = ox + Math.cos(tiltYaw) * lean, tipZ = oz + Math.sin(tiltYaw) * lean;
     const p = (u, y, bx, bz, c, wx, wy) => [bx + ca * u, y, bz - sa * u, sa * 0.3, 0.92, ca * 0.3, c[0], c[1], c[2], wx, wy];
     const a = p(-w, 0, ox, oz, cs0, 0, 0), b = p(w, 0, ox, oz, cs0, 0, 0);
@@ -174,12 +176,8 @@ function makeFlowerStemGeo() {
 
 function makeSunflowerGeo() {
   const verts = [];
-  // Primary sunlit bloom (0.68m) + secondary side blooms (0.50m, 0.56m); green stalks & leaves sit in makeFlowerStemGeo()
-  const stalks = [
-    [0.00, 0.00, 0.68, 0.04, 0.06, 0.165, 0.62, 0.25],
-    [-0.08, 0.06, 0.50, -0.05, 0.04, 0.125, 0.54, 2.35],
-    [0.07, -0.05, 0.56, 0.04, -0.04, 0.105, 0.58, 4.45],
-  ];
+  // wild sunflowers (dã quỳ, 9 to 14 cm wide), each on the tip of a stem of makeFlowerStemGeo() as buildMeadowChunk scales it for them
+  const stalks = WILDFLOWER_STEMS.map(([ox, oz, , h, lean, , , yaw], i) => [(ox + Math.cos(yaw) * lean) * SUN_STEM[0], (oz + Math.sin(yaw) * lean) * SUN_STEM[0], h * SUN_STEM[1], 0, 0, [0.07, 0.058, 0.046, 0.054][i], 0.62 - i * 0.04, yaw]);
   for (const [ox, oz, h, lx, lz, rad, tiltX, tiltYaw] of stalks) {
     // Tilted 12-petal golden sunflower head with deep chocolate seed disk
     const bx = ox + lx, by = h, bz = oz + lz;
@@ -292,7 +290,7 @@ const FEET_N = 12, FEET = { uFeet: { value: Array.from({ length: FEET_N }, () =>
 const WHITE = new Color("#ffffff");
 function makeMeadowMat(key, rough = 0.85) {
   const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
-  m.userData.pbr = { roughness: rough, metalness: 0, env: 0.42 };
+  m.userData.pbr = { roughness: rough, metalness: 0, env: 0.42 }; m.defines = { ...MATTE };
   m.userData.gm = { wind: WIND };
   m.onBeforeCompile = (s) => { windPatch(s); Object.assign(s.uniforms, { skSun: SKYU.skSun, skNight: SKYU.skNight }); s.uniforms.uBlades = SHADE.uBlades;
     s.fragmentShader = "uniform float uBlades;\n" + BACKLIT(s.fragmentShader).replace("#include <aomap_fragment>", "#include <aomap_fragment>\n#ifdef SHEEN\nreflectedLight.directDiffuse *= uBlades; reflectedLight.indirectDiffuse *= uBlades;\n#endif");
@@ -465,7 +463,10 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     if (!all) return false; // (its tiles are not in yet)
     towns.set(k, n / all >= 0.4); return towns.get(k);
   };
-  probe.grass = (x, y) => (inSq(x, y) ? "lawn" : grassOn(stream.detail?.ground?.(x, y) ?? null, probe.cls(x, y), inTown(x, y)));
+  /** The sea's shore: nothing grows in it nor on its sand, and within 60 m of it no meadow flowers. */
+  const byTheSea = (x, y) => { const s = stream.seaAt?.(mX(x, y), mY(x, y)); return !s || s.d >= 60 ? "" : s.d < 3 || (s.sand + s.mud > 0.5 && s.d < 40) ? "bare" : "short"; };
+  probe.grass = (x, y) => { if (inSq(x, y)) return "lawn"; const g = grassAt(x, y), s = g && byTheSea(x, y); return s === "bare" ? null : s === "short" ? "lawn" : g; };
+  const grassAt = (x, y) => (grassOn(stream.detail?.ground?.(x, y) ?? null, probe.cls(x, y), inTown(x, y)));
   /** Room for a clump that reaches r m on a lawn: nothing of it hangs over paving, a house or a thing. */
   const lawnRoom = (x, y, r) => {
     if (inSq(x, y)) return !(world.block?.hit?.(x, y, r) || world.space?.occ?.hit?.(x, y, r, null, 0.05, true) || (world.space?.clear?.(x, y) ?? 9) < r);
@@ -483,7 +484,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     m = new InstancedMesh(a.geometry, a.material, Math.max(64, Math.ceil(n * 1.3)));
     if (a.depth) m.customDepthMaterial = a.depth;
     m.setColorAt(0, WHITE); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.count = 0; m.name = name;
-    meshes.set(name, m); root.add(m);
+    meshes.set(name, m); root.add(track(m));
     return m;
   }
 
@@ -707,8 +708,8 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     geo.setAttribute("gw0", new BufferAttribute(gw0, 4, true));
     geo.setAttribute("gw1", new BufferAttribute(gw1, 4, true));
     geo.setIndex(idx);
-    tmat ??= groundMaterial(new MeshLambertMaterial({ vertexColors: true }), paint.W.rows, true, paint.color(4));
-    const m = new Mesh(geo, tmat); m.receiveShadow = true; m.name = "terraces"; root.add(m);
+    tmat ??= groundMaterial(new MeshLambertMaterial({ vertexColors: true }), paint.W.rows, true, paint.color(4)); tmat.defines = { ...tmat.defines, ...MATTE_DRY };
+    const m = new Mesh(geo, tmat); m.receiveShadow = true; m.name = "terraces"; root.add(track(m));
     ch.mesh = m;
   }
 
@@ -868,7 +869,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
           const sc = 0.86 + h2(i, j, 45) * 0.34;
           const ci = Math.floor(h2(i, j, 46) * SUNFLOWER_TINTS.length);
           pushItem(2, x, y, z, yaw, sc, sc, ci);
-          pushItem(5, x, y, z, yaw, sc * 1.15, sc * 1.68, stemCi);
+          pushItem(5, x, y, z, yaw, sc * SUN_STEM[0], sc * SUN_STEM[1], stemCi);
         } else if (u > 0.34 && h2(i, j, 38) < 0.74) {
           const sc = 0.86 + h2(i, j, 39) * 0.42;
           const ci = Math.floor(h2(Math.floor(x / 8), Math.floor(y / 8), 40) * FLOWER_PALETTE.length * 0.85 + h2(i, j, 41) * FLOWER_PALETTE.length * 0.35) % FLOWER_PALETTE.length;
@@ -898,7 +899,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
         } else if (u >= 0.76 && u < 0.86 && (cls === 6 || cls === 14 || cls === 15) && h2(Math.floor(x / 9), Math.floor(y / 9), 47) > 0.48) {
           const sc = 0.85 + h2(i, j, 45) * 0.34;
           pushItem(2, x, y, z, yaw, sc, sc, Math.floor(h2(i, j, 46) * SUNFLOWER_TINTS.length));
-          pushItem(5, x, y, z, yaw, sc * 1.15, sc * 1.68, stemCi);
+          pushItem(5, x, y, z, yaw, sc * SUN_STEM[0], sc * SUN_STEM[1], stemCi);
         }
       }
     }
@@ -983,9 +984,9 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     const ims = Array.from({ length: nk }, (_, k) => ensureMeadowMesh(k, caps[k]));
     const ci0 = Math.floor((px - Rm) / MEADOW_CHUNK), ci1 = Math.floor((px + Rm) / MEADOW_CHUNK);
     const cj0 = Math.floor((py - Rm) / MEADOW_CHUNK), cj1 = Math.floor((py + Rm) / MEADOW_CHUNK);
-    for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
-      const ch = meadowChunks.get(`${ci},${cj}`);
-      if (!ch || ch.dirty || !ch.bins) continue;
+    const near = []; for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) { const ch = meadowChunks.get(`${ci},${cj}`); if (ch && !ch.dirty && ch.bins) near.push([((ci + 0.5) * MEADOW_CHUNK - px) ** 2 + ((cj + 0.5) * MEADOW_CHUNK - py) ** 2, ch]); }
+    near.sort((a, b) => a[0] - b[0]); // (the nearest first: from a corner on, the caps were full before the player's feet, and the flowers there floated without stems)
+    for (const [, ch] of near) {
       for (let k = 0; k < MEADOW_KINDS; k++) {
         const buf = ch.bins[k];
         if (!buf) continue;
@@ -994,7 +995,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
           const x = buf[q], y = buf[q + 1], z = buf[q + 2], yaw = buf[q + 3], sx = buf[q + 4], sy0 = buf[q + 5], cIdx = buf[q + 6] | 0;
           const r2 = (x - px) ** 2 + (y - py) ** 2;
           if (r2 > Rm2 || r2 < EYE.clear * EYE.clear) continue;
-          const r = Math.sqrt(r2), lawn = k0 === 0 && sy0 * BLADE_M[1] <= LAWN_M[1] + 1e-6, k = lawn ? LAWN : k0 === 0 && r > NEAR_G[tier] ? GRASS_FAR : k0; if (lawn && r > LAWN_R) continue; if (counts[k] >= caps[k]) continue;
+          const r = Math.sqrt(r2), lawn = k0 === 0 && sy0 * BLADE_M[1] <= LAWN_M[1] + 1e-6, k = lawn ? LAWN : k0 === 0 && r > NEAR_G[tier] ? GRASS_FAR : k0; if (lawn && r > LAWN_R) continue; if (counts[k] >= caps[k] || ((k === 1 || k === 2) && counts[5] >= caps[5])) continue; // (no head without its stem)
           const mArr = ims[k].instanceMatrix.array, cArr = ims[k].instanceColor.array;
           const nearFade = r < 3.2 ? 0.55 + 0.45 * ((r - EYE.clear) / (3.2 - EYE.clear)) : 1.0;
           const farFade = lawn ? Math.min(1, 0.3 + (LAWN_R - r) / 8) : r > Rm * 0.72 ? Math.max(0.35, (Rm - r) / (Rm * 0.28)) : 1.0;
@@ -1112,8 +1113,9 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
       kick?.();
     },
     /** A new scene (another frame): clear cached chunks and re-plan incrementally on the next update. */
-    reset() {
-      memo.clear(); towns.clear(); lastEmit = null; tAt = null; emitDirty = true;
+    /** Everything anew, in the world w (stream.js attach; null: the one left is let go, no other yet): its houses, water and people are asked from now on. */
+    reset(w = null) {
+      world = w || {}; memo.clear(); towns.clear(); lastEmit = null; tAt = null; emitDirty = true;
       for (const ch of coverChunks.values()) if (ch.data) { free(ch.data); ch.data = null; }
       coverChunks.clear();
       for (const ch of meadowChunks.values()) freeBins(ch);

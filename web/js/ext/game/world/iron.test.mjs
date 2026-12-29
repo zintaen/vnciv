@@ -29,6 +29,16 @@ test("an inlet stands before the junction where the water arrives, and in a sag"
   assert.ok(near(ironSpots({ ...street(), level: (x) => 0.01 * Math.abs(x - 100) }), 100));
 });
 test("none on earth, a bridge, in a tunnel or without a kerb", () => { for (const o of [{ flags: 32 }, { flags: 8 }, { flags: 16 }, { soft: true }]) assert.equal(ironSpots(street(o)).length, 0); });
+test("nothing on a deck or the climb to it, whatever OSM calls the piece; the street under it keeps its own", () => {
+  const S = street(), up = S.edges[0].pts, high = (row, x) => (row[1] === up[0] && row[2] === up[1] && x > 60 && x < 150 ? 4 : 0), real = [[0, 100, 2], [1, 100, 5.8], [0, 30, 2]];
+  const L = ironSpots({ ...S, real, lift: high }), on = L.filter((q) => Math.abs(q.y) < 5 && q.x > 60 && q.x < 150); assert.deepEqual(on, []);
+  assert.ok(L.some((q) => q.src === 0 && Math.round(q.x) === 30)); assert.ok(L.filter((q) => q.x < 60).length > 3);
+  // a photo's cover and a side street's are brought to the nearest carriageway: on a piece marked as a bridge there is none either
+  const B = street(); B.edges[0].flags = 8; assert.deepEqual(ironSpots({ ...B, real }).filter((q) => Math.abs(q.y) < 5 && q.x < 194), []);
+  assert.deepEqual(ironSpots({ ...S, real, wet: (x, y) => x > 60 && x < 150 }).filter((q) => q.x > 60 && q.x < 150), []); // (over a stream without a bridge on the map)
+  // a street under a flyover is asked by its own row, not by what lies over it
+  const main = (L) => L.filter((q) => Math.abs(q.y) < 5 && q.x < 180), all = main(ironSpots(S)), under = ironSpots({ ...S, lift: (row) => (row[1] === 200 ? 9 : 0) }); assert.deepEqual(main(under), all); assert.ok(!under.some((q) => Math.abs(q.y) > 10));
+});
 test("no guess within 12 m of a real one of its kind; a real one is brought to the road or left out", () => {
   const L = ironSpots({ ...street(), real: [[0, 100, 2], [1, 60, 5.8], [0, 100, 30]] }), real = L.filter((q) => q.src === 0);
   assert.deepEqual(real.map((q) => [q.k === "inlet", Math.round(q.x)]), [[false, 100], [true, 60]]);
@@ -43,4 +53,10 @@ test("iron lies over the paint, and no asphalt comes through it where the road b
   const { PAVE } = await import("../../../core/space.js"), { readFileSync } = await import("node:fs"), LIFT = +/LIFT = ([\d.]+)/.exec(readFileSync(new URL("../systems/iron.js", import.meta.url), "utf8"))[1];
   for (const c of [0, 1, 2, 3]) assert.ok(PAVE.road(c) + LIFT > PAVE.mark, `class ${c}`);
   const hump = (x) => 0.05 - Math.abs(x) * 0.1, P = corners({ k: "inlet", x: 0, y: 0, h: 0, s: 1 }, hump, 0.02); assert.ok(P[1] >= hump(0) + 0.019);
+});
+test("no tree and no power pole on or under a deck; a lamp stays (world/place.js)", async () => {
+  const { furniture, offDecks } = await import("./place.js"), { createSpace } = await import("../../../core/space.js"), row = Object.assign([2, -190, 0, 190, 0], { w: 10, walk: 3 }), up = (x) => (Math.abs(x) < 60 ? 5 : 0);
+  const make = (deck) => furniture({ half_m: 200 }, [row], Object.assign(createSpace({ roads: [row] }), { deck }), () => 0.5), F = make((x) => up(x) > 0.5), on = (L) => L.filter(([x]) => up(x) > 0.5).length;
+  assert.ok(on(make().trees) > 3 && on(make().poles) > 1); assert.deepEqual([on(F.trees), on(F.poles)], [0, 0]); assert.ok(on(F.lamps) > 2 && F.trees.length > 5);
+  assert.deepEqual(offDecks([["oak", 0, 0], ["oak", 80, 0], ["pole", 1, 0], ["lamp", 2, 0]], up, (s) => s === "oak").map((t) => t[1]), [80, 2]);
 });

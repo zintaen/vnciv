@@ -19,4 +19,7 @@ const A = [0, -200, 0, 0, 0], B = [0, 0, 0, 200, 0], how = (w) => ({ soft: true,
 const at = (R, x) => R.find((r) => r[1] <= x && r.at(-2) >= x).w, two = fit([A, B]); let drop = 0; for (let x = 0; x < 199; x += 0.5) drop = Math.max(drop, at(two, x) - at(two, x + 0.75));
 assert.equal(at(two, -1), 16); assert.ok(at(two, 0.1) > 15.4, "it starts as wide as the other"); assert.equal(at(two, 60), 9); assert.ok(drop < 0.31, `no step (${drop})`);
 assert.equal(at(fit([A, B, [0, 0, 0, 0, 200]]), 1), 9, "a fork: the change stands");
+// two arms nearer each other than their width end in the middle between them; the same way round (a slip road) they do not
+const C = [0, 0, 0, 200, 0], D = [0, 200, 10, 0, 10], S = [0, 0, 10, 200, 10], arm = (Q) => fitRoads([C, Q], [], null, [], new Map([C, Q].map((r) => [r, { ...how(11), arm: 2 }]))).roads.map((r) => r.w);
+assert.deepEqual(arm(D), [10, 10]); assert.deepEqual(arm(S), [11, 11]); assert.deepEqual(arm([0, 200, 5, 0, 5]), [6.5, 6.5], "never narrower than its lanes");
 console.log("roadwidth tests passed");

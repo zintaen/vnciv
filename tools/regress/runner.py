@@ -20,6 +20,7 @@ A check is a dict: name, url (query + hash after the base), vp (w, h), optional 
 ready (the load condition, default READY), steps, and expect (a JS expression that must be truthy at the end). Steps:
 ("wait", ms) ("js", expr) ("key", key) ("click", selector) ("focus", selector) ("until", expr) ("settle",) ("goto", url) ("reload",)
 ("save", name, expr) (expect reads it as S.name) ("fast",) (stop slowing) ("resize", w, h) ("mouse", x, y)
+("gc",) (the page's memory is collected: what a WeakRef still finds after it is held by something)
 ("download", selector) (file name in window.__dl). Or name, cmd ([script, args…]): a tool run as `python script BASE
 args…` that fails the check with a non-zero exit (the phone heap budget, tools/perf_heap.py).
 """
@@ -315,6 +316,9 @@ def run(browser, c):
             elif kind == "save":  # ("save", name, expr): keep a value across reloads; expect sees it as S.name
                 # (never an endless wait: a page that stands still, waiting for what does not come, is a red with that reason)
                 saved[arg] = pg.evaluate(f"(() => Promise.race([({step[2].strip().rstrip(';')}\n), new Promise((_, no) => setTimeout(() => no(new Error('no end of \"{arg}\" after {SAVE_S} s: the page stands still or is far too slow' + (window.__at ? '; it was at: ' + window.__at.slice(-6).join(', ') : ''))), {SAVE_S * 1000}))]))()")
+            elif kind == "gc":  # what nothing holds is let go now (a WeakRef then tells what is still held)
+                for _ in range(3):
+                    pg.request_gc(); pg.wait_for_timeout(500)
             elif kind == "fast":  # stop slowing the extension files (for a reference load)
                 SlowHandler.SLOW = {}
             elif kind == "reload":

@@ -1,10 +1,10 @@
 {
- "about": "Our own corrections to OpenStreetMap where its data is wrong or lacks a way. Read by every builder through pipeline/osm_fixes.py: scenes, tiles, core roads, the 2D map and `street place`. Source is one of: field check, photo, survey. No person is named and no house is marked. Added ways carry negative ids. A correction goes when OpenStreetMap itself is right; do not copy anything here from sources whose licence forbids it.",
+ "about": "Our own corrections to OpenStreetMap where its data is wrong or lacks a way. Read by every builder through pipeline/osm_fixes.py: scenes, tiles, core roads, the 2D map and `street place`. Source is one of: photo, survey, own correction. No person is named and no house is marked. Added ways carry negative ids. A correction goes when OpenStreetMap itself is right; do not copy anything here from sources whose licence forbids it.",
  "tags": {
-  "897990899": {"set": {"name": "Đường 2A", "noexit": "yes"}, "dead_ends": [[106.726354, 10.8294604]], "source": "field check", "date": "2026-12-24", "why": "named Đường số 9 in OpenStreetMap; Đường số 9 is the way on the other side of Đường số 2"}
+  "897990899": {"set": {"name": "Đường 2A", "noexit": "yes"}, "dead_ends": [[106.726354, 10.8294604]], "source": "own correction", "date": "2026-12-24", "why": "named Đường số 9 in OpenStreetMap; Đường số 9 is the way on the other side of Đường số 2"}
  },
  "ways": {
-  "-1": {"tags": {"highway": "residential", "name": "Đường 2A", "noexit": "yes"}, "line": [[106.7265022, 10.829713], [106.7266124, 10.8299115]], "joins": [897990899], "dead_ends": [[106.7266124, 10.8299115]], "width_m": 6, "err_m": {"across": 1, "end": 2, "width": 0.7}, "source": "field check; photo", "photos": ["717927270257165", "853504679805778", "771923554678675"], "photo_date": "2023-11-26", "date": "2026-12-24", "why": "the right-hand branch of the T, a dead end 25 m long, about 6 m wide; missing in OpenStreetMap"}
+  "-1": {"tags": {"highway": "residential", "name": "Đường 2A", "noexit": "yes"}, "line": [[106.7265022, 10.829713], [106.7266124, 10.8299115]], "joins": [897990899], "dead_ends": [[106.7266124, 10.8299115]], "width_m": 6, "err_m": {"across": 1, "end": 2, "width": 0.7}, "source": "photo", "photos": ["717927270257165", "853504679805778", "771923554678675"], "photo_date": "2023-11-26", "date": "2026-12-24", "why": "the right-hand branch of the T, a dead end 25 m long, about 6 m wide; missing in OpenStreetMap"}
  },
   "towers": {
     "849263196": {"levels": 15, "name": "Hotel du Parc Hanoi", "source": "wikidata:Q111862754"},

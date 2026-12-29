@@ -5,15 +5,17 @@ import { BatchedMesh, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeo
 import { register } from "../registry.js";
 import { lodBands, lodFade, lodLevel } from "../look/lod.js";
 import { wear } from "../look/shade.js";
-import { deckLift, footprint, LM_PREFETCH } from "../landmarks.js";
+import { deckLift, footprint, standIn, LM_PREFETCH } from "../landmarks.js";
 import { nightSpec } from "../landmarks.js";
-import { LM_NIGHT, NIGHT_LM, lmMaterial, lmTrimMaterial, modelMesh, modelExtras, shapeMesh, lightTick } from "../lmdraw.js";
+import { LM_NIGHT, NIGHT_LM, lmMaterial, lmTrimMaterial, modelMesh, modelExtras, shapeMesh, dropMesh, fadeBlock, lightTick } from "../lmdraw.js";
 import { getAsset, assetInfo, kitPlaces, lodEntry, lodFull, packOf, loadPack, needLevel, levelDone, levelsOf, kitInfo, dress, waiting } from "../assets.js";
 import { M, merge } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { topOf } from "../geom.js";
+import { memorialParts } from "../world/memorials.js";
 import { piece } from "../world/shaped.js";
 import { free } from "../../../core/util.js";
+import { segGrid } from "../../../core/space.js";
 
 const lmGeos = new WeakMap();
 let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Int8Array(0);
@@ -96,17 +98,34 @@ function lmBatchParts(src) {
   lmGeos.set(key, parts);
   return parts;
 }
-/** What of a model at {x, y, g} one can step on to from the ground: its faces that look up, no smaller than half a sheet of a pavement and at most STEP_UP over its foot, or over
+/** What of a model at {x, y, g} one can step on to from the ground: its faces that look up, no smaller than half a sheet of a pavement and at most STEP_UP over its foot or the ground(x, y) there, or over
  *  its deck's height where it is a bridge (lift: landmarks.js deckLift): the paving round a market, the first steps, the walk along the middle of Cầu Rồng. → geom.js topOf's {position, index}. */
 const STEP_UP = 0.6;
-export function lowTops(g, { x, y, g: z }, lift = null) {
+export function lowTops(g, { x, y, g: z }, lift = null, ground = null) {
   const p = g.attributes.position, I = g.index, n = I ? I.count : p.count, position = [], at = (i, k) => (k === 0 ? p.getX(i) : k === 1 ? p.getY(i) : p.getZ(i));
   for (let t = 0; t + 2 < n; t += 3) {
     const q = [0, 1, 2].map((k) => { const i = I ? I.getX(t + k) : t + k; return [at(i, 0), at(i, 1), at(i, 2)]; }), [a, b, c] = q;
-    const h = lift ? lift((a[0] + b[0] + c[0]) / 3 + x, y - (a[2] + b[2] + c[2]) / 3) : 0; if (h ? Math.abs((a[1] + b[1] + c[1]) / 3 - h - 0.15) > 0.45 : q.some((v) => v[1] > STEP_UP || v[1] < -0.3)) continue; const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]); // (twice its area seen from above)
+    const h = lift ? lift((a[0] + b[0] + c[0]) / 3 + x, y - (a[2] + b[2] + c[2]) / 3) : 0; if (h ? Math.abs((a[1] + b[1] + c[1]) / 3 - h - 0.15) > 0.45 : q.some((v) => v[1] < -0.3) || Math.max(a[1], b[1], c[1]) > STEP_UP + rise(q, ground, x, y, z)) continue; const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]); // (twice its area seen from above)
     if (up > 0.25 && up > 0.8 * Math.hypot(up, (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))) for (const v of q) position.push(v[0] + x, v[1] + z, v[2] - y);
   }
   return { position, index: position.length ? Array.from({ length: position.length / 3 }, (_, i) => i) : [] };
+}
+/** How far the ground comes up over the foot z of a model at (x, y) along the triangle q (its own frame), at most: the model stands on the lowest ground under it. */
+const rise = ([a, b, c], ground, x, y, z) => { if (!ground || Math.max(a[1], b[1], c[1]) <= STEP_UP || Math.min(a[1], b[1], c[1]) > 3) return 0; let h = 0; for (const [i, j, k] of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [1 / 3, 1 / 3, 1 / 3]]) h = Math.max(h, ground(x + a[0] * i + b[0] * j + c[0] * k, y - a[2] * i - b[2] * j - c[2] * k) - z); return h; };
+/** What of a model at {x, y, g} stands in a walker's way at the foot of its walls, too high to be stepped on (lowTops): a podium, a pillar, a stair's side, up to HEAD m over the ground surface(x, y)
+ *  there. near(x, y): only there (beside walls that are solid already: a court inside a gate stays open). → [[0, x0, y0, x1, y1]…], seen from above. */
+const HEAD = 1.7;
+export function lowEdges(g, { x, y, g: z }, surface, near = () => true, ground = surface) {
+  const p = g.attributes.position, I = g.index, n = I ? I.count : p.count, out = [], known = new Set();
+  const cut = (P, h, up) => { const q = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], da = (a[1] - h) * up, db = (b[1] - h) * up; if (da >= 0) q.push(a); if (da >= 0 !== db >= 0) { const t = da / (da - db); q.push([a[0] + (b[0] - a[0]) * t, h, a[2] + (b[2] - a[2]) * t]); } } return q; };
+  for (let t = 0; t + 2 < n; t += 3) {
+    const q = [0, 1, 2].map((k) => { const i = I ? I.getX(t + k) : t + k; return [p.getX(i) + x, p.getY(i) + z, p.getZ(i) - y]; }), [a, b, c] = q, top = Math.max(a[1], b[1], c[1]); if (top <= z + STEP_UP) continue;
+    const mx = (a[0] + b[0] + c[0]) / 3, my = -(a[2] + b[2] + c[2]) / 3, s = surface(mx, my); if (top <= ground(mx, my) + STEP_UP || top < s + 0.1 || Math.min(a[1], b[1], c[1]) > s + HEAD || !near(mx, my)) continue;
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], ny = u[2] * v[0] - u[0] * v[2]; if (Math.abs(ny) > 0.7 * Math.hypot(u[1] * v[2] - u[2] * v[1], ny, u[0] * v[1] - u[1] * v[0])) continue; // (a floor, a ceiling)
+    const P = cut(cut(q, s + 0.1, 1), s + HEAD, -1); let L = 0, e = null; for (let i = 0; i < P.length; i++) for (let j = 0; j < i; j++) { const d = Math.hypot(P[i][0] - P[j][0], P[i][2] - P[j][2]); if (d > L) { L = d; e = [P[i], P[j]]; } } if (L < 0.05) continue;
+    const m = Math.ceil(L / 15), [A, B] = e; for (let i = 0; i < m; i++) { const f = i / m, h = (i + 1) / m, r = [0, A[0] + (B[0] - A[0]) * f, -(A[2] + (B[2] - A[2]) * f), A[0] + (B[0] - A[0]) * h, -(A[2] + (B[2] - A[2]) * h)], k = r.map((w) => Math.round(w * 20)).join(); if (!known.has(k)) { known.add(k); out.push(r); } }
+  }
+  return out;
 }
 function freeBatch(mesh, bd) {
   if (mesh) {
@@ -129,7 +148,7 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
   const lmFades = [], LM_FADE = 0.6, LM_WAIT = 3;
   let lmBusy = 0;
   const lmGeo = landmarkModels(C, gnd);
-  w.statueDiscs = (C.statues || []).map((r) => [r.x, r.y, 2.6]); // (systems/placement.js: the plinths hold their ground)
+  w.statueDiscs = (C.statues || []).map((r) => [r.x, r.y, 2.6]); // (systems/placement.js: the plinths hold their ground; a memorial's foot is a house's, solid to its own height)
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; w.markRefl?.(lm); scene.add(lm); }
   // Consolidated BatchedMeshes for all tier-A surf landmarks sharing lmMaterial + arch_trim primitives
   let lmBatch = null;
@@ -224,7 +243,8 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
     // OSM parts with a type template (flat-shaded, both sides)
     const modelled = new Set();
     // (each a Group of the accents/trees; its LOD geometry sits in lmBatch)
-    const lmAt = (name, x, y, g, r) => { const grp = new Group(); grp.name = name; grp.position.set(x, g, -y); modelExtras(grp, name); w.markRefl?.(grp); scene.add(grp); const s = { name, x, y, g, r, grp, parts: new Map(), key: "", want: new Set(), seen: false }; lms.push(s); if (getAsset(name)) lmPart(s, 0); };
+    const lmAt = (name, x, y, g, r) => { const grp = new Group(); grp.name = name; grp.position.set(x, g, -y); modelExtras(grp, name); w.markRefl?.(grp); scene.add(grp); const s = { name, x, y, g, r, grp, parts: new Map(), key: "", want: new Set(), seen: false }; lms.push(s); if (getAsset(name)) lmPart(s, 0);
+      const row = !s.parts.size && r && standIn(r, kitInfo(name)); if (row && (s.stand = shapeMesh([row], gnd, undefined, { alphaHash: true }))) { s.stand.name = "landmark block"; w.markRefl?.(s.stand); scene.add(s.stand); s.roof = w.shapes.add(piece(s.stand.geometry)); } }; // (a plain block till its file is in, as solid as the rows under it are; alphaHash: it goes without a second shader)
     for (const r of lmRows) {
       if (!r.asset || !kitInfo(r.asset)) continue;
       lmAt(r.asset, r.x, r.y, Math.min(...footprint(r, kitInfo(r.asset)).map(([x, y]) => ground0(x, y))), r); // (the unlifted ground: a bridge stands on the river bed)
@@ -248,7 +268,7 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
       lmBusy--;
       if (w.disposed) return;
       lmPart(s, l);
-      if (!l && !getAsset(s.name) && !s.parts.size && s.r && !s.shape) { s.shape = shapeMesh([s.r], gnd); if (s.shape) { w.markRefl?.(s.shape); scene.add(s.shape); w.shapes.add(piece(s.shape.geometry)); } } // (no model after all: its parametric form)
+      if (!l && !getAsset(s.name) && !s.parts.size && s.r && !s.shape && !s.stand) { s.shape = shapeMesh([s.r], gnd); if (s.shape) { w.markRefl?.(s.shape); scene.add(s.shape); w.shapes.add(piece(s.shape.geometry)); } } // (no model after all: its parametric form)
     };
     return (l ? levelDone(s.name, l) : loadPack(packOf(s.name), prio ? { priority: prio } : undefined)).then(done, done);
   }
@@ -269,7 +289,7 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
       const lazy = s.d > 120 && waiting() && levelsOf(s.name).includes(1);
       for (const l of new Set([lv(s.d), lv(s.near ? s.d / LM_PREFETCH : s.d)].map((q) => (lazy ? q || 1 : q)))) {
         if (s.parts.has(l) || s.want.has(l) || lmBusy >= 2) continue;
-        lmGet(s, l);
+        lmGet(s, l, s.d < 300 ? 4 : 0); // (near by: before the late packs. Two far down that queue held both places here, and in software the market in front of the player stayed away for minutes)
       }
     }
     let lmDirty = false;
@@ -340,11 +360,13 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
       } else if (it.mat) {
         it.mat.opacity = f;
       }
+      if (it.s?.stand) { fadeBlock(it.s.stand, 1 - f); if (f >= 1) unstand(it.s); }
       if (f >= 1) lmFades.splice(i, 1);
     }
     if (lmDirty && lmBatch) lmBatch.lmBd.tex.needsUpdate = true;
     for (const tb of trimBatches.values()) if (tb.dirty) { tb.lmBd.tex.needsUpdate = true; tb.dirty = false; }
   }
+  function unstand(s) { if (s.stand) { dropMesh(s.stand); s.stand = null; } }
   /** A loaded level of a tier-A place joins lmBatch + trimBatches (or its group on WebGPU). */
   async function lmPart(s, l) {
     const assetName = l ? `${s.name}@${l}` : s.name;
@@ -353,7 +375,8 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
     const first = !s.seen;
     if (!(s.fine <= l)) { s.fine = l; w.shapes.drop(s.roof); s.roof = w.shapes.add(piece(a.geometry, s)); } // (what stands on its roofs: the finest level that is in)
     if (!s.low) { // (its own paving, steps and deck: feet stand on them, world.js surface; a deck also where a street runs over it)
-      const lift = deckLift([{ asset: s.name, x: s.x, y: s.y }], kitInfo), low = (s.low = topOf([lowTops(a.geometry, s, lift)], 4)), key = lift ? "deck" : "lawn", was = w[key]; w[key] = (x, y) => Math.max(low(x, y), was ? was(x, y) : -Infinity);
+      const lift = deckLift([{ asset: s.name, x: s.x, y: s.y }], kitInfo), own = w.lawn, ground = lift || !w.surface ? null : (x, y) => { const now = w.lawn; w.lawn = own; const h = w.surface(x, y); w.lawn = now; return h; } /* (without what this model brings) */, low = (s.low = topOf([lowTops(a.geometry, s, lift, ground)], 4)), key = lift ? "deck" : "lawn", was = w[key]; w[key] = (x, y) => Math.max(low(x, y), was ? was(x, y) : -Infinity);
+      if (!lift && w.surface) { const E = lowEdges(a.geometry, s, w.surface, (x, y) => w.block.hit(x, y, 2.5), ground), G = segGrid(E, () => 0.01), had = w.edges; if (E.length) w.edges = (x, y, r) => G.clear(x, y, r) < r || !!had?.(x, y, r); }
     }
     if (!w.gpu && a.geometry.attributes.surf) {
       const parts = lmBatchParts(a.geometry), info = assetInfo(assetName) || {}, spec = nightSpec(info.night);
@@ -398,7 +421,7 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
       }
       const part = { level: l, instIds, trims, vis: false, fade, band: null };
       s.parts.set(l, part); s.seen = true; s.key = "";
-      if (first && w.levelsOn) lmFades.push({ part, t0: performance.now() / 1000 });
+      if (first && w.levelsOn) lmFades.push({ part, s, t0: performance.now() / 1000 }); else unstand(s);
       return;
     }
     const m = modelMesh(assetName, { lod: true, bare: true, ...(first ? { transparent: true, opacity: 0 } : {}) }), mat = m.material;
@@ -413,7 +436,7 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
     if (w.disposed) return;
     w.markRefl?.(m);
     s.grp.add(m);
-    if (first) { if (w.levelsOn) lmFades.push({ mats, t0: performance.now() / 1000 }); else for (const mt of mats) { mt.opacity = 1; mt.transparent = false; } }
+    if (first) { if (w.levelsOn) lmFades.push({ mats, s, t0: performance.now() / 1000 }); else unstand(s); if (!w.levelsOn) for (const mt of mats) { mt.opacity = 1; mt.transparent = false; } }
   }
   const lodCfg = { fovY: 0, viewH: 0, tier: "", key: "" };
   function cfgNow() {
@@ -510,6 +533,7 @@ function landmarkModels(C, ground) {
     const hd = new Vector3(head.x, ground(head.x, head.y) + 14, -head.y), dir = Math.atan2(head.x - tail.x, -(head.y - tail.y));
     parts.push([new SphereGeometry(3.2, 12, 10), "#d9a521", M(hd.x, hd.y, hd.z, 0, dir, 0, 1, 0.8, 1.5)], [new ConeGeometry(0.8, 3, 6), "#b3801a", M(hd.x, hd.y + 3, hd.z, -0.5, dir)]);
   }
+  for (const r of C.memorials || []) at(r, memorialParts(r));
   for (const r of C.statues || []) at(r, statue(r)); // (owner 2026-12-06: Lý Thái Tổ, Trần Hưng Đạo, … on their plinths)
   return parts.length ? merge(parts) : null;
 }

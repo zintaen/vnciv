@@ -165,8 +165,8 @@
   },
   "lma-hcm-baotang_tp": {
    "file": "lma-hcm-baotang_tp.glb.gz",
-   "bytes": 394614,
-   "glb_bytes": 1997704,
+   "bytes": 382173,
+   "glb_bytes": 1909456,
    "assets": [
     "lma_baotang_tp"
    ]
@@ -229,8 +229,8 @@
   },
   "lma-hcm-ubnd": {
    "file": "lma-hcm-ubnd.glb.gz",
-   "bytes": 275551,
-   "glb_bytes": 1375584,
+   "bytes": 279946,
+   "glb_bytes": 1388956,
    "assets": [
     "lma_ubnd"
    ]
@@ -253,8 +253,8 @@
   },
   "lma-hn-baotanglichsu": {
    "file": "lma-hn-baotanglichsu.glb.gz",
-   "bytes": 182146,
-   "glb_bytes": 1074428,
+   "bytes": 184161,
+   "glb_bytes": 1083740,
    "assets": [
     "lma_baotanglichsu"
    ]
@@ -277,8 +277,8 @@
   },
   "lma-hn-dongxuan": {
    "file": "lma-hn-dongxuan.glb.gz",
-   "bytes": 55356,
-   "glb_bytes": 295812,
+   "bytes": 52786,
+   "glb_bytes": 286156,
    "assets": [
     "lma_dongxuan"
    ]
@@ -293,8 +293,8 @@
   },
   "lma-hn-longbien": {
    "file": "lma-hn-longbien.glb.gz",
-   "bytes": 99847,
-   "glb_bytes": 560112,
+   "bytes": 100002,
+   "glb_bytes": 560108,
    "assets": [
     "lma_longbien"
    ]
@@ -485,8 +485,8 @@
   },
   "lma-vn-hue-thienmu": {
    "file": "lma-vn-hue-thienmu.glb.gz",
-   "bytes": 380939,
-   "glb_bytes": 1596676,
+   "bytes": 380623,
+   "glb_bytes": 1587980,
    "assets": [
     "lma_thienmu"
    ]
@@ -5232,13 +5232,6 @@
      "field",
      "village"
     ],
-    "months": [
-     4,
-     5,
-     6,
-     7,
-     8
-    ],
     "hours": null,
     "weather": null,
     "group": null,
@@ -8134,83 +8127,99 @@
   "lma_baotang_tp": {
    "pack": "lma-hcm-baotang_tp",
    "size": [
-    77.39,
+    77.52,
     26.2,
-    79.46
+    79.1
    ],
    "min": [
-    -36.681,
+    -36.693,
     0.0,
-    -37.946
+    -37.734
    ],
    "foot": [
     [
-     -33.2,
-     -17.2
+     -32.9,
+     -16.2
     ],
     [
-     -33.0,
-     -17.4
+     -32.7,
+     -16.4
     ],
     [
-     -19.2,
-     -29.7
+     -18.4,
+     -28.9
     ],
     [
-     -7.1,
-     -40.0
+     -7.7,
+     -38.3
+    ],
+    [
+     -7.4,
+     -38.4
     ],
     [
      -6.5,
-     -39.3
+     -39.0
     ],
     [
-     -1.1,
-     -33.2
+     30.1,
+     2.2
     ],
     [
-     4.3,
-     -27.2
+     30.8,
+     2.9
     ],
     [
-     39.0,
-     12.4
+     33.2,
+     5.7
     ],
     [
-     38.2,
-     13.0
+     38.1,
+     11.3
     ],
     [
-     27.1,
-     22.6
+     37.7,
+     11.9
     ],
     [
-     12.7,
-     34.3
+     37.5,
+     12.2
     ],
     [
-     12.5,
-     34.5
+     26.7,
+     22.2
     ],
     [
-     -8.6,
-     16.2
+     26.7,
+     22.2
     ],
     [
-     -8.9,
-     16.0
+     13.1,
+     34.6
+    ],
+    [
+     12.9,
+     34.8
+    ],
+    [
+     -8.5,
+     16.1
+    ],
+    [
+     -8.7,
+     15.9
     ],
     [
      -16.9,
-     6.8
+     6.9
     ],
     [
      -17.1,
-     6.6
+     6.7
     ]
    ],
-   "verts": 56536,
-   "tris": 30910,
+   "verts": 54040,
+   "tris": 29514,
    "tint": [],
    "note": "Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre",
    "lod": 0,
@@ -8436,7 +8445,11 @@
     ],
     [
      51.1,
-     -54.6
+     -54.3
+    ],
+    [
+     50.6,
+     -49.9
     ],
     [
      30.2,
@@ -8463,8 +8476,8 @@
      29.5
     ]
    ],
-   "verts": 30564,
-   "tris": 15548,
+   "verts": 30828,
+   "tris": 15692,
    "tint": [],
    "note": "National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets",
    "lod": 0,
@@ -11084,67 +11097,51 @@
   "lma_dongxuan": {
    "pack": "lma-hn-dongxuan",
    "size": [
-    179.7,
+    180.0,
     18.05,
-    141.02
+    137.8
    ],
    "min": [
-    -88.3,
+    -88.5,
     0,
-    -71.4
+    -71.2
    ],
    "foot": [
     [
-     -88.3,
+     -88.5,
      8.7
     ],
     [
-     -87.8,
-     5.7
+     -86.5,
+     4.3
     ],
     [
-     -86.9,
-     3.5
+     -53.1,
+     -62.5
     ],
     [
-     -61.8,
-     -52.8
+     -40.9,
+     -66.6
     ],
     [
-     -60.8,
-     -55.0
+     91.5,
+     -9.1
     ],
     [
-     -54.3,
-     -69.6
+     89.4,
+     -1.7
     ],
     [
-     -40.8,
-     -67.0
-    ],
-    [
-     91.4,
-     -9.2
-    ],
-    [
-     89.3,
-     -1.8
-    ],
-    [
-     73.2,
-     27.5
-    ],
-    [
-     49.3,
-     60.4
+     73.3,
+     27.4
     ],
     [
      41.3,
-     71.4
+     71.2
     ]
    ],
-   "verts": 8262,
-   "tris": 4720,
+   "verts": 7988,
+   "tris": 4572,
    "tint": [],
    "note": "Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign",
    "lod": 0,
@@ -11153,7 +11150,7 @@
     "scene": "hn",
     "key": "Q1094375",
     "id": "hn:q1094375",
-    "front": 4.2938
+    "front": 4.2909
    },
    "materials": {
     "dark_opening": [
@@ -12311,43 +12308,43 @@
   "lma_longbien": {
    "pack": "lma-hn-longbien",
    "size": [
-    661.98,
+    660.33,
     22.7,
-    290.14
+    286.39
    ],
    "min": [
-    -5.371,
+    -3.719,
     -1.0,
     -284.269
    ],
    "foot": [
     [
-     -5.4,
-     9.9
+     -3.7,
+     6.0
     ],
     [
-     0.7,
-     -4.4
+     -1.0,
+     -0.5
     ],
     [
-     3.7,
-     -5.9
+     2.2,
+     -2.1
     ],
     [
-     4.7,
-     -5.4
+     311.5,
+     126.0
     ],
     [
-     313.5,
-     124.2
+     312.6,
+     126.5
     ],
     [
-     646.6,
-     264.2
+     645.7,
+     266.4
     ],
     [
-     647.6,
-     264.6
+     646.7,
+     266.8
     ],
     [
      656.6,
@@ -12374,20 +12371,24 @@
      284.3
     ],
     [
-     639.7,
-     283.6
+     640.6,
+     281.4
     ],
     [
-     570.5,
-     254.5
+     571.4,
+     252.3
     ],
     [
-     68.3,
-     43.6
+     305.4,
+     140.6
     ],
     [
-     -4.3,
-     13.1
+     4.8,
+     12.7
+    ],
+    [
+     -2.6,
+     9.4
     ]
    ],
    "verts": 15756,
@@ -16349,7 +16350,7 @@
   "lma_thienmu": {
    "pack": "lma-vn-hue-thienmu",
    "size": [
-    55.67,
+    52.51,
     27.97,
     73.8
    ],
@@ -16372,16 +16373,16 @@
      -5.9
     ],
     [
-     -15.8,
-     -20.2
+     -20.5,
+     -5.9
     ],
     [
-     -14.7,
-     -22.1
+     -14.3,
+     -17.8
     ],
     [
-     -12.6,
-     -22.5
+     -13.3,
+     -19.7
     ],
     [
      -2.4,
@@ -16448,8 +16449,8 @@
      22.2
     ]
    ],
-   "verts": 43161,
-   "tris": 35396,
+   "verts": 42911,
+   "tris": 35280,
    "tint": [],
    "note": "Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps",
    "lod": 0,
@@ -16934,35 +16935,35 @@
   "lma_ubnd": {
    "pack": "lma-hcm-ubnd",
    "size": [
-    149.75,
+    149.95,
     36.0,
-    172.29
+    171.37
    ],
    "min": [
-    -75.609,
+    -75.713,
     0.0,
-    -86.823
+    -86.409
    ],
    "foot": [
     [
-     -71.7,
-     -49.5
+     -71.8,
+     -49.2
     ],
     [
-     -59.1,
-     -79.7
+     -59.2,
+     -79.2
     ],
     [
      -57.9,
-     -81.1
+     -80.6
     ],
     [
-     -55.4,
-     -82.1
+     -55.5,
+     -81.6
     ],
     [
      -53.1,
-     -81.8
+     -81.3
     ],
     [
      1.3,
@@ -16973,28 +16974,28 @@
      -6.7
     ],
     [
-     70.6,
-     62.6
+     70.7,
+     62.3
     ],
     [
-     70.8,
-     69.5
+     70.9,
+     69.2
     ],
     [
-     57.4,
-     82.1
+     57.5,
+     81.7
     ],
     [
      -21.6,
      18.3
     ],
     [
-     -24.3,
+     -24.4,
      15.1
     ]
    ],
-   "verts": 38448,
-   "tris": 23695,
+   "verts": 38830,
+   "tris": 23887,
    "tint": [],
    "note": "Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions",
    "lod": 0,
@@ -21461,29 +21462,29 @@
      ],
      [
       -2.3,
-      0.55,
+      1.05,
       -0.5,
-      0.15
+      0.65
      ],
      [
       0.25,
-      0.53,
+      1.03,
       2.05,
-      0.23
+      0.73
      ]
     ],
     "ride": [
      [
       "trike_xichlo",
       -1.4,
-      0.35,
+      0.85,
       1.35,
       0.0
      ],
      [
       "trike_xichlo",
       1.15,
-      0.38,
+      0.88,
       1.4,
       0.0
      ]
@@ -33138,6 +33139,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 30770187,
+ "total_bytes": 30761425,
  "lod": "lod.json"
 }

@@ -54,20 +54,11 @@ def towns():
 def islands(squares):
     """Those of the squares that lie in one of the 13 special zones, which are islands (Phú Quốc, Cát Hải, Côn Đảo …): whole, not only
     round their seat. (An island that is a commune of a mainland province has its seat in SEATS.)"""
-    from ..street.level import rings
+    from . import wards  # (not street.level: the machines that build the country carry none of the street tools)
+    zones = [u for u, c in zip(wards.load(), _json("communes.json")["communes"]) if c["k"] == 2]
     q, out = np.array(sorted(squares)), set()
-    for w, R in rings():
-        if w["k"] != 2:
-            continue
-        for u, v in ((.5, .5), (.05, .05), (.95, .05), (.05, .95), (.95, .95)):
-            x, y = ((q + (u, v)) * GS.SIDE).T
-            n = np.zeros(len(q), int)
-            for r in R:
-                b = np.roll(r, -1, axis=0)
-                for (x0, y0), (x1, y1) in zip(r, b):
-                    if y0 != y1:
-                        n += ((y0 > y) != (y1 > y)) & (x < (x1 - x0) * (y - y0) / (y1 - y0) + x0)
-            out |= set(map(tuple, q[n % 2 == 1].tolist()))
+    for at in ((.5, .5), (.05, .05), (.95, .05), (.05, .95), (.95, .95)):
+        out |= set(map(tuple, q[wards.ward_of(*((q + at) * GS.SIDE).T, zones) >= 0].tolist()))
     return out
 
 

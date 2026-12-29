@@ -1,4 +1,6 @@
-# Role: continuous 3D audit loop (`loop3d`)
+# `FIX`: the 3D loop
+
+When it starts: [FIX.md](FIX.md).
 
 Goal (owner): the entities living in the role-play world are consistent and plausible. Randomness follows basic
 physics and maths. The system stays easy to extend, and no entity is designed twice. The loop runs continuously and
@@ -38,7 +40,7 @@ Worktree `.worktrees/loop3d`, branch `wt/loop3d`, ports 8790–8794. You land yo
 
 ## Current baseline & focus (post PR #193)
 - **Resolved items**: camera free orbit, parking occupancy & sidewalk separation, bare winter bàng branching, W2–W6 art waves, `known_failures.txt` cleared (`0` entries), living-world 3D hubs/combat/vehicle physics/EMS/pursuit/WebGPU opt-in (`#187`–`#193`), legacy `'s'` low-res character texture tier retired.
-- **Active focus**: only start `loop3d` rounds when explicitly requested by the owner (`AGENTS.md`); current manual owner priorities are entity/world realism (car drivers, true bicycle pedaling IK, natural walking/combat animations, wanted clearing on hospital revive, exact 1 m OSM streets + QCVN 41:2019 signs, real-world vehicle/tree/building proportions, and volumetric-style clouds/smoke/foliage).
+- **Active focus**: when rounds start is said in [FIX.md](FIX.md); the owner's priorities are entity/world realism (car drivers, true bicycle pedaling IK, natural walking/combat animations, wanted clearing on hospital revive, exact 1 m OSM streets + QCVN 41:2019 signs, real-world vehicle/tree/building proportions, and volumetric-style clouds/smoke/foliage).
 
 ## Handoff from the previous loop session
 See the "loop3d" section of [BACKLOG.md](BACKLOG.md).

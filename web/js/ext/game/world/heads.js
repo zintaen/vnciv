@@ -12,12 +12,12 @@
 //   line and the cross street.
 import { pointAt, lanesOf, LANE_W, phaseAt } from "../../../core/graph.js";
 import { sideOf, stopLine, waysOn } from "../../../core/traffic.js";
-import { segGrid, segDist } from "../../../core/space.js";
+import { crossHalf, segGrid, segDist } from "../../../core/space.js";
 import { aside } from "../../../core/streetplan.js";
 
 export const KERB_OFF = 0.9; // m past the carriageway's edge
 /** The inferred zebras' numbers (catalog/infer.json "zebra", rule z.signal_approach; these defaults are its values). */
-export const ZEBRA = { rule: "z.signal_approach", mapped_m: 20, back_m: 3.4, clear_m: 1.8 };
+export const ZEBRA = { rule: "z.signal_approach", mapped_m: 20, back_m: 1.8, clear_m: 0.2 };
 const hwOf = (e) => (e.oneway ? (lanesOf(e, e.oneway) * LANE_W) / 2 : Math.max(lanesOf(e, 1), lanesOf(e, -1)) * LANE_W);
 
 /**
@@ -63,44 +63,46 @@ export const headYaw = (h) => Math.atan2(-Math.cos(h), Math.sin(h));
 /**
  * crossingSpots(g, {keep(x, y) → bool, road(x, y) → {hw (m), ux, uy} | null: the drawn carriageway there (null: no
  * zebra; across another street: the lanes' width, the graph's line; no road(): the lanes' width), seen [[x, y]] (crossings in photos), photos [[x, y]] (all that photos show on the roads)}) → [{x, y (the crossing's middle), ux, uy (the street's
- * direction, towards the junction it stands before, if any), w (m, the carriageway's width), src "osm" | "seen" | "inferred", stops (the
+ * direction, towards the junction it stands before, if any), w (m, the carriageway's width), cls (the street's class: core/space.js crossHalf; 4 where only the least width finds room), of [x, y] (where the map or the photo has it), src "osm" | "seen" | "inferred", stops (the
  * ways along (ux, uy) that have a stop line before it: 1, -1), full (one-way: that line from kerb to kerb), e (g's edge), s (m along it from its a), at (it stands before a junction)}]; rule: infer.json "zebra". The shape world/place.js crossingWalkers and geom.js zebraBands read.
  */
 export function crossingSpots(g, { keep = () => true, road = null, rule = ZEBRA, seen = [], photos = [] } = {}) {
   const out = [];
   const end = (n, e, d) => { for (let N = g.nodes[n]; d < 25; N = g.nodes[n]) { if (N.e.length > 2) return d; const f = g.edges[N.e.find((i) => i !== e.id)]; if (!f || f === e) break; n = f.a === n ? f.b : f.a; d += f.len; e = f; } return Infinity; }; // (m on to a junction, through the nodes between)
-  const put = (e, s, to, src) => { // (s: m from the edge's a; to: 1 = it stands before the junction at b, -1 at a, null = as the streets lie)
+  const put = (e, s, to, src, s0 = s) => { // (s: m from the edge's a; to: 1 = it stands before the junction at b, -1 at a, null = as the streets lie)
     if (to == null) { const a = end(e.a, e, s), b = end(e.b, e, e.len - s); to = a === b || Math.abs(a - b) < 5 ? 0 : a < b ? -1 : 1; }
-    const dir = to || 1, one = e.oneway, way = (s) => pointAt(e, dir > 0 ? s : e.len - s, dir);
+    let cls = e.cls; const dir = to || 1, one = e.oneway, way = (s) => pointAt(e, dir > 0 ? s : e.len - s, dir);
     if (road?.across) { // (never out on the carriageway of a street across, as wide as it is drawn: back along its own street until it is clear)
-      const clear = (s) => { if (s < 0 || s > e.len) return false; const p = way(s); return road.across(p[0], p[1], Math.cos(p[2]), Math.sin(p[2])) >= rule.clear_m; };
-      let d = 0; while (d <= 14 && !clear(s - d * dir) && (to || !clear(s + d * dir))) d++;
-      if (d > 14) return; s = clear(s - d * dir) ? s - d * dir : s + d * dir;
+      const clear = (s) => { if (s < 0 || s > e.len) return false; const p = way(s); return road.across(p[0], p[1], Math.cos(p[2]), Math.sin(p[2])) >= rule.clear_m + crossHalf({ cls }); };
+      let d = 0; const go = () => { for (d = 0; d <= 14 && !clear(s - d * dir) && (to || !clear(s + d * dir)); d++); return d <= 14; };
+      if (!go()) { if (src === "inferred") return false; cls = 4; if (!go()) return false; } // (one the map or a photo has: with no room as wide as its street asks, the narrowest there is)
+      s = clear(s - d * dir) ? s - d * dir : s + d * dir;
     }
-    const p = way(s); if (out.some((z) => { const ax = z.x - p[0], ay = z.y - p[1], c = Math.cos(p[2]), n = Math.sin(p[2]), d = Math.hypot(ax, ay); return d < 5 || (d < 16 && Math.abs(z.ux * c + z.uy * n) > 0.8 && !(z.at && to && z.ux * c + z.uy * n < 0) && Math.abs(ax * n - ay * c) < 4); })) return; // (one there already; those on two sides of one junction are two)
+    const p = way(s), o = way(s0); if (out.some((z) => { const ax = z.of[0] - o[0], ay = z.of[1] - o[1], c = Math.cos(p[2]), n = Math.sin(p[2]), d = Math.hypot(z.x - p[0], z.y - p[1]); return d < 5 || (Math.max(d, Math.hypot(ax, ay)) < 16 && Math.abs(z.ux * c + z.uy * n) > 0.8 && !(z.at && to && z.ux * c + z.uy * n < 0) && Math.abs(ax * n - ay * c) < 4); })) return true; // (one there already; those on two sides of one junction are two, and so are the two of a corner)
     const stops = (one ? [one] : [1, -1]).filter((t) => !to || t === to).map((t) => t * dir);
     let ux = Math.cos(p[2]), uy = Math.sin(p[2]), w = 2 * hwOf(e);
     const r = road?.(p[0], p[1]);
-    if (road && !r) return; // (no carriageway drawn there: the fit dropped it under a building)
+    if (road && !r) return false; // (no carriageway drawn there: the fit dropped it under a building)
     if (r && Math.abs(r.ux * ux + r.uy * uy) > 0.8) { const k = Math.sign(r.ux * ux + r.uy * uy); w = 2 * r.hw; ux = k * r.ux; uy = k * r.uy; }
-    if (keep(p[0], p[1])) out.push({ x: p[0], y: p[1], ux, uy, w, src, stops, full: !!one, e: e.id, s, at: !!to });
+    if (keep(p[0], p[1])) out.push({ x: p[0], y: p[1], ux, uy, w, cls, src, stops, full: !!one, e: e.id, s, at: !!to, of: [o[0], o[1]] });
+    return true;
   };
   g.nodes.forEach((N, n) => { // mapped: a crossing node, a signal between junctions
     if (!(N.ctrl === "crossing" && N.cross !== 2) && !(N.ctrl === "traffic_signals" && N.e.length === 2)) return;
     const e = g.edges[N.e[0]];
     if (e) put(e, e.a === n ? 0 : e.len, null, "osm");
   });
-  const crossW = (n, e) => (g.nodes[n].e.length < 3 ? 0 : Math.max(0, ...g.nodes[n].e.filter((j) => j !== e.id).map((j) => { const f = g.edges[j], p = pointAt(e, e.a === n ? 0 : e.len, 1), q = pointAt(f, f.a === n ? 0 : f.len, 1); return Math.abs(Math.cos(p[2] - q[2])) > 0.8 ? 0 : hwOf(f); })) + rule.clear_m);
+  const crossW = (n, e, half) => (g.nodes[n].e.length < 3 ? 0 : Math.max(0, ...g.nodes[n].e.filter((j) => j !== e.id).map((j) => { const f = g.edges[j], p = pointAt(e, e.a === n ? 0 : e.len, 1), q = pointAt(f, f.a === n ? 0 : f.len, 1); return Math.abs(Math.cos(p[2] - q[2])) > 0.8 ? 0 : hwOf(f); })) + rule.clear_m + half);
   const grid = seen.length ? segGrid(g.edges.map((e) => Object.assign([e.cls, ...e.pts], { e })), (r) => (r[0] <= 4 ? hwOf(r.e) : 0)) : null;
-  for (const [x, y] of seen) { // seen in photos: a point somewhere on the stripes, often off by a few metres: on the street that takes it with the least move, clear of the junction
+  for (const [x, y] of seen) for (const least of [false, true]) { // seen in photos: a point somewhere on the stripes, often off by a few metres: on the street that takes it with the least move, clear of the junction; with no room there, once more as narrow as may be
     let best = null, cost = 7;
     grid.visit(x, y, 6, ([ax, ay, bx, by, hw, ri, i]) => {
       const e = g.edges[ri], L = Math.hypot(bx - ax, by - ay) || 1, t = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L, o = Math.abs((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / L;
       if (o > hw + 2) return;
-      const s0 = e.cum[(i - 1) / 2] + Math.max(0, Math.min(L, t)), lo = crossW(e.a, e), hi = e.len - crossW(e.b, e); if (lo > hi) return;
-      const s = Math.max(lo, Math.min(hi, s0)), c = Math.abs(s - s0) + Math.abs(t - Math.max(0, Math.min(L, t))) + 0.3 * o; if (c < cost) { cost = c; best = [e, s]; }
+      const s0 = e.cum[(i - 1) / 2] + Math.max(0, Math.min(L, t)), h = crossHalf(least ? { cls: 4 } : e), lo = crossW(e.a, e, h), hi = e.len - crossW(e.b, e, h); if (lo > hi) return;
+      const s = Math.max(lo, Math.min(hi, s0)), c = Math.abs(s - s0) + Math.abs(t - Math.max(0, Math.min(L, t))) + 0.3 * o; if (c < cost) { cost = c; best = [e, s, s0]; }
     });
-    if (best) put(best[0], best[1], null, "seen");
+    if (best && put(best[0], best[1], null, "seen", best[2])) break;
   }
   const mapped = out.slice();
   g.nodes.forEach((N, n) => { // inferred: each approach of a signalled junction
@@ -111,7 +113,7 @@ export function crossingSpots(g, { keep = () => true, road = null, rule = ZEBRA,
       if (e.a === e.b || g.nodes[m].light?.group === N.light.group) continue; // (inside the junction: between its nodes)
       let cross = 0;
       for (const j of N.e) if (j !== id) cross = Math.max(cross, hwOf(g.edges[j]));
-      const c = Math.max(d - rule.back_m, cross + rule.clear_m), dir = e.b === n ? 1 : -1;
+      const c = Math.max(d - rule.back_m - crossHalf(e), cross + rule.clear_m + crossHalf(e)), dir = e.b === n ? 1 : -1;
       if (e.len < c + 4) continue;
       const p = pointAt(e, e.len - c, dir);
       const ux = Math.cos(p[2]), uy = Math.sin(p[2]); // (a mapped crossing on this arm, not across the junction: near, along its line, across it)
@@ -152,7 +154,7 @@ export function linesBy(g, core, zebras, stops = []) {
   };
   const way = (e, s, z, t) => { const h = pointAt(e, s, 1)[2]; return Math.sign((Math.cos(h) * z.ux + Math.sin(h) * z.uy) * t); };
   const along = (e, x, y) => { let s = 0, D = Infinity; for (let i = 0, p = e.pts; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], L = Math.hypot(dx, dy) || 1, u = Math.max(0, Math.min(L, ((x - p[i]) * dx + (y - p[i + 1]) * dy) / L)), d = Math.hypot(x - p[i] - (dx * u) / L, y - p[i + 1] - (dy * u) / L); if (d < D) { D = d; s = e.cum[i / 2] + u; } } return s; }; // (mouths.js may have moved it along its street)
-  for (const z of zebras) if (z.w >= 5) { const e = g.edges[z.e], s = along(e, z.x, z.y); for (const t of z.stops) put(e, s, way(e, s, z, t), 3.3); } // (geom.js zebraBands: 1.5 m before the stripes, themselves 3.2 m long, the line 0.2 m)
+  for (const z of zebras) if (z.w >= 5) { const e = g.edges[z.e], s = along(e, z.x, z.y); for (const t of z.stops) put(e, s, way(e, s, z, t), crossHalf(z) + 1.8); } // (geom.js zebraBands: 1.5 m before the stripes, the line 0.2 or 0.3 m)
   for (const z of stops) { const q = g.near(z.x, z.y, 6, (e, dx, dy) => Math.abs(dx * z.ux + dy * z.uy) > 0.8 * Math.hypot(dx, dy)); if (q) put(q.e, q.s, way(q.e, q.s, z, 1), 0.1); }
   return out;
 }

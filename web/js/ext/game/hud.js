@@ -216,6 +216,7 @@ export function attach(S) {
     <div class="gm-living" aria-live="off" data-hp="ok">
       <div class="gm-lrow"><span class="gm-llab gm-lheart" role="img" aria-label="${esc(t("Health"))}">${SVG_HEART}</span><div class="gm-lbar"><i class="gm-hpfill"></i></div><b class="gm-hpval">100</b><span class="gm-shield" hidden role="img" aria-label="${esc(t("Shield"))}">${SVG_SHIELD}</span></div>
       <div class="gm-lrow"><span class="gm-llab gm-lbolt" role="img" aria-label="${esc(t("Stamina"))}">${SVG_BOLT}</span><div class="gm-lbar"><i class="gm-stfill"></i></div><b class="gm-stval">100</b></div>
+      <div class="gm-down" role="status"></div>
       <div class="gm-vehinfo" hidden></div>
     </div>
     <div class="gm-lbanner" aria-live="assertive" hidden></div>`;
@@ -250,7 +251,7 @@ export function attach(S) {
   cv.width = cv.height = Math.round(px * dpr); cv.style.width = cv.style.height = `${px}px`;
   let grid = null, hud = null, C = null, drawT = 0, playT = 0, placeT = 0, at = null, lastLm = null, lmT = 0, banT = 0, loaded = Promise.resolve();
   const livingEl = el.querySelector(".gm-living");
-  const hpFill = el.querySelector(".gm-hpfill"), hpVal = el.querySelector(".gm-hpval"), shEl = el.querySelector(".gm-shield");
+  const hpFill = el.querySelector(".gm-hpfill"), hpVal = el.querySelector(".gm-hpval"), shEl = el.querySelector(".gm-shield"), downEl = el.querySelector(".gm-down");
   const stFill = el.querySelector(".gm-stfill"), stVal = el.querySelector(".gm-stval");
   const vehEl = el.querySelector(".gm-vehinfo"), banEl = el.querySelector(".gm-lbanner");
   const driveHud = createDriveHud(S.el);
@@ -259,7 +260,7 @@ export function attach(S) {
   const R = 130; // m from the centre to the minimap's rim
   function entered() {
     C = S.C; grid = C ? index(C) : null; hud = null; at = null;
-    loaded = fetch(new URL(`data/game/hud/${S.cityId}.json`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).then((d) => { if (C === S.C) { hud = d; at = null; place(); } }).catch(() => {});
+    loaded = C?.open ? Promise.resolve() : fetch(new URL(`data/game/hud/${S.cityId}.json`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).then((d) => { if (C === S.C) { hud = d; at = null; place(); } }).catch(() => {});
   }
   function draw() {
     if (!grid) return;
@@ -350,6 +351,7 @@ export function attach(S) {
     }
     if (!street) street = levelAtMap(...L.toMap(C, x, y))?.street?.name || ""; // (outside the squares' own names: a street of level.json)
     const [mx, my] = L.toMap(C, x, y), [ward, prov] = placeOf(lands, hud, mx, my);
+    S.province = prov || ""; // (where one is: the vehicles' plates, the voices' region, the sound; "": not known yet)
     if (!ward && !lands) { at = null; asked ||= S.app.loadData("admin_geo").then((d) => { if (d) lands = landsOf(d, S.app.data.states); }).catch(() => { asked = null; }); } // (asked again; till then none: never the lending scene's, Côn Đảo was Cần Thơ by it)
     el.querySelector(".gm-street").textContent = street.toLocaleUpperCase("vi");
     el.querySelector(".gm-ward").textContent = [ward, prov && S.provinceName(prov)].filter(Boolean).join(", ");
@@ -393,7 +395,7 @@ export function attach(S) {
       hpFill.style.width = `${hp}%`; hpVal.textContent = String(hp);
       livingEl.dataset.hp = hp <= 25 ? "crit" : hp <= 50 ? "low" : "ok";
       stFill.style.width = `${st}%`; stVal.textContent = String(st);
-      shEl.hidden = !snap.shield;
+      shEl.hidden = !snap.shield; if (downEl.textContent !== (snap.down || "")) downEl.textContent = snap.down || ""; // (why the keys do nothing just now)
       lastVehSnap = snap.veh || null;
       const car = S.live?.car || null;
       const plate = snap.veh?.plate ?? car?.st?.plate ?? null;
@@ -470,8 +472,9 @@ export const CSS = `
 .gm-mini canvas { display: block; border-radius: 50%; }
 .gm-mini-compass { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 .gm-nbadge { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: rgba(24, 32, 44, 0.92); border: 1.5px solid rgba(255, 250, 236, 0.9); color: #f6d58e; font: 700 10px/15px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); z-index: 2; }
-.gm-place { position: absolute; left: 4px; top: 186px; width: 188px; box-sizing: border-box; padding: 5px 10px 6px; border-radius: 12px; background: rgba(12, 18, 28, 0.34); border: 1px solid rgba(255, 250, 240, 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); text-wrap: balance; text-align: center; color: #fffaf2; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); pointer-events: none; display: flex; flex-direction: column; gap: 1px; }
-.gm-street { font: 600 10.5px/15px var(--sans, system-ui); letter-spacing: .12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-place { position: absolute; left: 4px; top: 186px; width: max-content; min-width: 188px; max-width: 250px; box-sizing: border-box; padding: 5px 10px 6px; border-radius: 12px; background: rgba(12, 18, 28, 0.34); border: 1px solid rgba(255, 250, 240, 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); text-wrap: balance; text-align: center; color: #fffaf2; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); pointer-events: none; display: flex; flex-direction: column; gap: 1px; }
+.gm-street { font: 600 10.5px/15px var(--sans, system-ui); letter-spacing: .12em; } /* (in two lines at most, never cut: the longest name of a street in the data, 40 letters, fits the card's full width) */
+.gm-place > :not(.gm-street) { width: 0; min-width: 100%; } /* (only a long street makes the card wider) */
 .gm-ward { font-style: normal; font-size: 10.5px; line-height: 14px; color: rgba(246, 238, 242, 0.84); }
 .gm-clock { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 5px 16px 6px; border-radius: 999px; background: rgba(12, 18, 28, 0.34); border: 1px solid rgba(255, 250, 240, 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); text-align: center; color: #fffaf2; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); pointer-events: none; white-space: nowrap; }
 .gm-clock b { display: inline-block; font: 500 17px/1.15 var(--sans, system-ui); letter-spacing: .1em; font-variant-numeric: tabular-nums; }
@@ -499,7 +502,8 @@ export const CSS = `
 .gm-stfill { background: linear-gradient(90deg, #1ea878, #5ee0aa); width: 100%; }
 .gm-hpval, .gm-stval { width: 24px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11px; color: #fffaf2; }
 .gm-shield { display: inline-grid; place-items: center; color: #72c8ff; filter: drop-shadow(0 0 4px rgba(114, 200, 255, 0.5)); }
-.gm-shield[hidden] { display: none; }
+.gm-shield[hidden], .gm-down:empty { display: none; }
+.gm-down { font-size: 12px; line-height: 1.35; padding-top: 4px; color: #fffaf2; }
 .gm-vehinfo[hidden], .gm-lbanner[hidden] { display: none; }
 .gm-vehinfo { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; opacity: .95; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gm-vplate { padding: 1px 5px; border-radius: 3px; background: #f8f6ee; color: #151820; border: 1px solid #2f3540; font: 700 9.5px/1.2 ui-monospace, monospace; letter-spacing: .04em; }

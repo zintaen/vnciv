@@ -4,13 +4,14 @@ import { topOf } from "../geom.js";
 import { polyGrid, riverGrid } from "../../../core/space.js";
 import { free } from "../../../core/util.js";
 import { geo } from "./materials.js";
-import { buildTerrainMesh } from "./terrain_mesh.js";
+import { all, terrainSteps } from "./terrain_mesh.js";
 
 export const UNDER = 0.05; // m: how far under street level the bare ground lies
 export function drop() { free(this.array); this.array = null; }
 
 /** Build carved terrain + quay wall geometries in an isolated scope so spatial water/ramp grids do not outlive build(). */
-export function buildCarvedGround(C, half, size, relief, ground0, hasWater, hasRelief, lakes, natural) {
+export const buildCarvedGround = (...a) => all(carvedGroundSteps(...a));
+function* carvedGroundSteps(C, half, size, relief, ground0, hasWater, hasRelief, lakes, natural) {
   let waterAt = null;
   if (hasWater) {
     const wPoly = polyGrid(C.water || []);
@@ -29,7 +30,7 @@ export function buildCarvedGround(C, half, size, relief, ground0, hasWater, hasR
   const res = Math.max(hasWater ? 96 : 48, hasRelief ? Math.round(size / 30) : 0); // (30 m: the heights' own grid. Of 44 m the drawn ground stood up to 3 m off the one that feet and the cut beside streets go by)
   // the bare ground lies UNDER street level by a hair, on a slope by as much as its own triangles stand off it (30 m of them; 0.3 m at most, as all of it did: a pavement stood 0.4 m over the yards beside it)
   const c = size / res, low = (e, n) => { let d = 0; const g = ground0(e, n); for (const [i, j] of [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]]) d = Math.max(d, (g + ground0(e + i * c, n + j * c)) / 2 - ground0(e + (i * c) / 2, n + (j * c) / 2)); return Math.min(0.3, UNDER + 1.3 * d); };
-  const tm = buildTerrainMesh({
+  const tm = yield* terrainSteps({
     half,
     size,
     res,
@@ -68,10 +69,10 @@ export function besideStreets(banks, inside) {
   return banks;
 }
 
-/** A scene's ground on relief, before anything is cut out of it (world.js: the cut is measured on the ground as drawn; build below puts it in the scene). */
-export function carvedOf({ C, half, relief, ground0, lakes, sp }) {
+/** A scene's ground on relief, before anything is cut out of it (world.js: the cut is measured on the ground as drawn; build below puts it in the scene). A generator: a slice at a time. */
+export function* carvedOf({ C, half, relief, ground0, lakes, sp }) {
   const past = C.water_out || [], clamp = (v) => Math.max(0.5 - half, Math.min(half - 0.5, v)), level = lakes && { at: (x, y) => lakes.at(clamp(x), clamp(y)) };
   // (no street, track or house within 5 m: core/space.js grids of the scene)
   const natural = (x, y) => sp.road.clear(x, y, 8) > 5 && sp.walkway.clear(x, y, 8) > 5 && sp.rail(x, y) > 5 && !sp.buildings.touch(x, y, 5);
-  return buildCarvedGround({ ...C, water: (C.water || []).concat(past) }, half, half * 2 + 1200, relief, ground0, !!(C.water?.length || C.rivers?.length), true, level, natural);
+  return yield* carvedGroundSteps({ ...C, water: (C.water || []).concat(past) }, half, half * 2 + 1200, relief, ground0, !!(C.water?.length || C.rivers?.length), true, level, natural);
 }

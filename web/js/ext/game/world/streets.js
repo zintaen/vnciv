@@ -13,13 +13,13 @@
 //   joined houses is often one shape) are cut where they reach more than TOL into a fitted carriageway with its footpath,
 //   an alley, a track bed, a mapped building or an earlier kept ML footprint: the parts beside it stay when a house still
 //   fits them (PIECE_M2, PIECE_W). In water, nothing. The mapped data wins.
-import { ROAD_W, SIDEWALK, sideOf, createSpace, polyGrid, segPoly, inRing, ringDist, rowEdges, edgeWidth } from "../../../core/space.js";
+import { ROAD_W, LANE_W, segGrid, SIDEWALK, sideOf, createSpace, polyGrid, segPoly, inRing, ringDist, rowEdges, edgeWidth } from "../../../core/space.js";
 import { surfaceRail } from "./place.js";
 import { isFront } from "../measured/frame.js";
 import { obb } from "../logic/collide.js";
 
 export const GAP = 0.4, TOL = 0.3, STEP = 10;
-const FLUSH = 0.03; // m: what two walls, or a wall and a road's edge, may still share
+export const FLUSH = 0.03; // m: what two walls, or a wall and a road's edge, may still share
 /** The narrowest piece drawn (m): a hẻm between houses; where even that does not fit, the piece is not drawn. */
 export const MIN_W = 1;
 const REACH = 12; // m (the neighbour knows the houses 20 m past its edge: pipeline CTX_M)
@@ -63,6 +63,13 @@ export function fitRoads(rows, buildings, widths = null, seen = [], side = null)
   const ends = new Map(), wide = (r) => widths?.get(r) ?? side?.get(r)?.w ?? ROAD_W[r[0]];
   for (const r of rows) if (r[0] <= 2 && r.length > 4 && side?.get(r)?.once) for (const i of [1, r.length - 2]) { const k = spot(r[i], r[i + 1]); (ends.get(k) || ends.set(k, []).get(k)).push(r); }
   const onIn = (r, i) => { const l = ends.get(spot(r[i], r[i + 1])); return l?.length === 2 && l[0] !== l[1] && l.includes(r) ? wide(l[0] === r ? l[1] : l[0]) / 2 : 0; };
+  // (the two arms of a road out of town whose axes lie nearer each other than their width: each ends in the middle between them, as far as its lanes fit)
+  const arms = rows.filter((r) => side?.get(r)?.arm), ag = arms.length > 1 ? segGrid(arms, () => 0.01) : null;
+  const apart = (row, half) => {
+    let v = Infinity; const x = (seg[0] + seg[2]) / 2, y = (seg[1] + seg[3]) / 2, dx = seg[2] - seg[0], dy = seg[3] - seg[1], l = Math.hypot(dx, dy) || 1;
+    ag.visit(x, y, 2 * half, (s) => { const X = s[2] - s[0], Y = s[3] - s[1], L = Math.hypot(X, Y) || 1, u = ((x - s[0]) * X + (y - s[1]) * Y) / L; if (arms[s[5]] !== row && u >= 0 && u <= L && X * dx + Y * dy < -0.95 * L * l) v = Math.min(v, Math.abs((x - s[0]) * Y - (y - s[1]) * X) / L); });
+    return Math.max(v / 2, (side.get(row).arm * LANE_W) / 2);
+  };
   for (const row of rows) {
     const c = row[0];
     if (!(c <= 4 || c === 6)) { const w = widths?.get(row); if (w != null && w !== ROAD_W[c]) { const q = row.slice(); q.w = w; q.src = row; out.push(q); } else out.push(row); continue; } // (pedestrian streets, footways: their OSM width, not fitted)
@@ -92,7 +99,7 @@ export function fitRoads(rows, buildings, widths = null, seen = [], side = null)
         seg[0] = ax + ((bx - ax) * k) / n; seg[1] = ay + ((by - ay) * k) / n; seg[2] = ax + ((bx - ax) * (k + 1)) / n; seg[3] = ay + ((by - ay) * (k + 1)) / n;
         let d = hw + GAP + 2.5; // (2.5: enough to tell a sidewalk's room)
         bg.each(Math.min(seg[0], seg[2]) - d, Math.min(seg[1], seg[3]) - d, Math.max(seg[0], seg[2]) + d, Math.max(seg[1], seg[3]) + d, (b) => { d = Math.min(d, segPoly(seg, buildings[b], 2)); });
-        const w = Math.min(Math.min(hw, Math.floor((d - GAP) * 4) / 4) * 2, tight); // (0.25 m steps)
+        const w = Math.min(ag && how?.arm ? Math.floor(apart(row, hw) * 4) / 2 : Infinity, Math.min(hw, Math.floor((d - GAP) * 4) / 4) * 2, tight); // (0.25 m steps)
         if (w < MIN_W) { if (piece) out.push(piece); piece = null; narrow.set(row, 0); continue; } // (under or against a mapped building: a passage, or the data's)
         narrow.set(row, Math.min(narrow.get(row) ?? Infinity, w));
         if (!piece || piece.w !== w) {
@@ -191,7 +198,7 @@ function halfPlane(r, nx, ny, c) {
 }
 /** Ring row r less the rectangle q = [cx, cy, ux, uy (its long axis), half length, half width]: the parts beyond each side;
  *  r itself when it reaches no more than tol into it. */
-function lessRect(r, [cx, cy, ux, uy, L, W, tol = TOL]) {
+export function lessRect(r, [cx, cy, ux, uy, L, W, tol = TOL]) {
   const sides = [[-uy, ux, W], [uy, -ux, W], [ux, uy, L], [-ux, -uy, L]], out = []; // (beside it first: the long parts whole)
   let rest = [r];
   for (const [nx, ny, h] of sides) { rest = rest.flatMap((p) => halfPlane(p, -nx, -ny, -(nx * cx + ny * cy + h - tol))); if (!rest.length) return [r]; }
@@ -236,6 +243,8 @@ function shrunk(r, bad) {
   for (let f = 1; f > 0.3; f -= 0.1) { const q = r.map((v, i) => (i < 2 ? v : i & 1 ? cy + (v - cy) * f : cx + (v - cx) * f)); if (Math.abs(ringArea(q)) < PIECE_M2) return null; if (!bad(q)) { q.src = r.src ?? r; return q; } }
   return null;
 }
+/** Is a cut row still a house? */
+export const whole = (p) => { if (Math.abs(ringArea(p)) < PIECE_M2) return false; const o = obb(p.slice(2)); return Math.min(o.L, o.W) >= PIECE_W; };
 /** The rectangle round ring row B by its longest edge, for lessRect. */
 const rectOf = (B) => { const o = obb(B.slice(2)); return [o.cx, o.cy, o.ux, o.uy, o.L / 2, o.W / 2]; };
 
@@ -254,7 +263,6 @@ export function* keepMs(C, sp) {
     let q = [p]; for (const w of ws) q = q.flatMap((r) => lessRect(r, w));
     return cut(q.filter(whole), rects, left - 1);
   });
-  const whole = (p) => { if (Math.abs(ringArea(p)) < PIECE_M2) return false; const o = obb(p.slice(2)); return Math.min(o.L, o.W) >= PIECE_W; };
   const ways = (kerb) => (r) => {
     const [x0, y0, x1, y1] = bbox(r, 2), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rad = Math.hypot(x1 - x0, y1 - y0) / 2, out = [];
     for (const g of [sp.road, sp.walkway, sp.railGrid]) g.visit(cx, cy, rad + g.reach + 3.5, (s) => {
@@ -287,7 +295,7 @@ export function* keepMs(C, sp) {
       let bad = false; // (a house over water stays, whole: the builders say which stand on posts and which were never there, pipeline/build/shore_houses.py)
       for (let i = 2, j = p.length - 2; i + 1 < p.length && !bad; j = i, i += 2) bad = !!C.measured && (C.measured.inside(p[i], p[i + 1]) || C.measured.inside((p[i] + p[j]) / 2, (p[i + 1] + p[j + 1]) / 2)); // (a measured street has its own fronts)
       if (bad) continue;
-      if (p !== r) { p.src = r; if (r.posts) p.posts = true; }
+      if (p !== r) { p.src = r; if (r.posts) p.posts = true; if (r.film) p.film = true; }
       const [x0, y0, x1, y1] = bbox(p, 2), k = kept.push(p) - 1;
       if (k >= seen.length) { const s = new Uint32Array(seen.length * 2); s.set(seen); seen = s; }
       for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let b = Math.floor(y0 / cell); b <= Math.floor(y1 / cell); b++) (grid.get(key(a, b)) || grid.set(key(a, b), []).get(key(a, b))).push(k);

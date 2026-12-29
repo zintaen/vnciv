@@ -16,7 +16,7 @@ import { fallingWires } from "../world/wirefall.js";
 // during daytime (keeping light counts constant in shaders: zero shader recompilation hitch at dusk or dawn).
 // Cost at night in a lit street (an M5, 1440×900): about +2.8 ms at DPR 1 and +3.8 ms at DPR 1.75; a second shadowed
 // lamp adds about +0.6 ms (each shadowed light adds a map lookup per lit pixel).
-export const NIGHT_LIGHTS = { lamps: 3, shadowed: 1, shops: 2, lamp: 95, shop: 14, open: 0.6, every: 10 };
+export const NIGHT_LIGHTS = { lamps: 3, shadowed: 1, shops: 2, lamp: 78, shop: 14, open: 0.6, every: 10 };
 const GLOW_R = 4.5; // m: the lit rain round a lamp
 /** What a shop's front and its sign throw on the pavement (illustrative, by the shop's place alone): mostly warm rooms, then white tubes, a red, a green, a blue sign. */
 const SHOP_TINTS = ["#ffb56e", "#ffb56e", "#ffcf9a", "#dfeaff", "#dfeaff", "#ff6a4a", "#63e0a0", "#6fa8ff"], tmpC = new Color();
@@ -233,7 +233,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   }
   Object.assign(w, { poles, lamps: lamps.slice(0, posts), poleFar, lampM, lampShade, nightLights: { spots, fronts, cones } });
   // (a beam is seen in the rain it falls through; in clear air a lamp lights the ground and the walls, as in the photos)
-  const syncCones = () => { if (cones) cones.visible = lit > 0.05 && RAINU.uRain.value > 0.02 && w.casts && w.lampConesOn !== false; };
+  const syncCones = () => { if (cones) cones.visible = lit > 0.05 && RAINU.uRain.value > 0.02 && w.lodTier !== "clean" && w.lampConesOn !== false; };
   return {
     draw() {
       falls?.step();
@@ -252,7 +252,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
       syncCones();
       if (lampHeadM) lampHeadM.material.color.set(night > 0.3 ? "#ffe2a8" : "#d8d4c8");
       if (glow) glow.material.opacity = night * (w.chain ? 0.4 : 1); // (the bloom adds its own halo)
-      if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.55; }
+      if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.34; }
       if (shopPools) { shopPools.visible = night > 0.05; shopPools.material.opacity = night * 0.5; }
       light(night > 0.05);
       const scale = on ? lit : 0;

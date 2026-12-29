@@ -34,6 +34,11 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
           DRAFT: ${{ github.event.pull_request.draft }}
           REPO: ${{ github.repository }}
+          LOGIN: ${{ github.event.pull_request.user.login }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          SENDER: ${{ github.event.sender.login }}
+          SENDER_IS: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'COLLABORATOR' || github.event.pull_request.author_association }}
         run: |
           git fetch -q --no-tags "https://github.com/$REPO" "refs/pull/$N/head:refs/street/pr"
+          python3 -I pipeline/rights.py --ci HEAD refs/street/pr "$LOGIN" "$ASSOCIATION" "$SENDER" "$SENDER_IS"
           python3 -m pipeline.street.check --ci HEAD refs/street/pr --labels "none,$LABELS" --title "$TITLE" $([ "$DRAFT" = true ] && echo --draft)

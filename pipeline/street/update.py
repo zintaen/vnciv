@@ -184,7 +184,7 @@ def place(a, ask=2):
     from . import work
     cid, s, d, f = work.files(["", *a[:ask]]) if len(a) >= ask else (None,) * 4
     if d and not (d / "street.json").exists():
-        raise SystemExit(f"{d}/street.json is not on this computer: python -m pipeline street measure {cid} {s}")
+        raise SystemExit(f"{d}/street.json is not on this computer: python3 -m pipeline street measure {cid} {s}")
     return cid, s, d, f
 
 
@@ -206,7 +206,7 @@ def change(a):
         return 2
     D.setdefault("changes", []).append(c)
     save(d, D)
-    print(f"entered; now: python -m pipeline street update {cid} {s}")
+    print(f"entered; now: python3 -m pipeline street update {cid} {s}")
     return 0
 
 
@@ -236,13 +236,13 @@ def update(a):
     if "looked" not in D and f.exists():
         D["looked"] = json.loads(f.read_text()).get("looked") or {k: str(dt.date.fromtimestamp((d / n).stat().st_mtime)) for k, n in (("photos", "street_meta.json"), ("osm", "o.json"))}
         save(d, D)
-    again = f"then again: python -m pipeline street update {cid} {s}"
+    again = f"then again: python3 -m pipeline street update {cid} {s}"
     if "listed" not in U:
         today, since, R, L = str(dt.date.today()), D["looked"], news.big(D), []
         if "--no-net" not in a:
             for name, g in (("Mapillary", news.mapillary), ("KartaView", news.kartaview)):
                 if name == "Mapillary" and not KEY.exists():
-                    raise SystemExit("the Mapillary key is missing: python -m pipeline street setup --key")
+                    raise SystemExit("the Mapillary key is missing: python3 -m pipeline street setup --key")
                 L += g(D, "2023-01-01" if name == "Mapillary" else since["photos"])  # (all of them: a photo taken long ago may have come since)
             old, now = news.osm(D, since["osm"])
             (d / "map_now.json").write_text(json.dumps(now))
@@ -267,7 +267,7 @@ def update(a):
     if M and "--map-seen" not in a and not U.get("map_seen"):
         for r in M:
             print(f"  {r['a0']} to {r['a1']} m {r.get('side', '')}: {r['text']} ({r['osm']})")
-        print(f"Has the street really changed there, since when? python -m pipeline street change {cid} {s} A0 A1 left|right|both DAY osm {M[0]['osm']} \"what\"; none (more) of them: street update {cid} {s} --map-seen")
+        print(f"Has the street really changed there, since when? python3 -m pipeline street change {cid} {s} A0 A1 left|right|both DAY osm {M[0]['osm']} \"what\"; none (more) of them: street update {cid} {s} --map-seen")
         return 3
     keep(map_seen=True)
     if "asked" not in U:

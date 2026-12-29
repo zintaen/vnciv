@@ -1,6 +1,6 @@
 // core/space: the surface agents stand on (surfaceOf) and the drawn street width rule (edgeWidth, rowWidths).
 import assert from "node:assert/strict";
-import { riverGrid, surfaceOf, edgeWidth, rowEdges, lanesOn, PAVE, SIDEWALK, LANE_W, ROAD_W, KERB_M, createSpace } from "./space.js";
+import { riverGrid, surfaceOf, edgeWidth, rowEdges, lanesOn, PAVE, SIDEWALK, LANE_W, ROAD_W, KERB_M, createSpace, sideBridges, tileRowEdges } from "./space.js";
 import { polyGrid as grid, inRing as within } from "./space.js";
 { // a long outline, asked by bands of its edges: the same answer as the walk round all of it, on its corners' heights too
   const r = []; for (let i = 0; i < 900; i++) { const a = (i / 900) * 6.283185, q = 300 * (0.6 + 0.4 * Math.sin(i * 1.7) * Math.cos(i * 0.31)); r.push(Math.round(Math.cos(a) * q * 10) / 10, Math.round(Math.sin(a) * q * 10) / 10); }
@@ -46,8 +46,17 @@ assert.equal(edgeWidth({ cls: 4, width: 0, oneway: 0, lanesF: 0, lanesB: 0 }), R
 assert.ok(edgeWidth({ cls: 1, width: 0, oneway: 1, lanesF: 0, lanesB: 0 }) < ROAD_W[1], "one carriageway of a dual road is narrower");
 const e3 = { cls: 3, pts: [0, 0, 100, 0], width: 0, oneway: 1, lanesF: 3, lanesB: 0 }, E = rowEdges(rows, [e3]);
 assert.equal(E.get(rows[0]), e3); assert.equal(E.has(rows[1]), false);
+{ // a street along two tiles' common side is drawn by both: the one whose core lacks it takes the neighbour's bridge (4.2 m between the two at tile 1024/366)
+  const row = [2, 405, 100, 401, -100], half = [3, 390, 0, 430, 0], br = { cls: 2, flags: 8, osm: 7, pts: [-395, 100, -399, -100] }, beside = sideBridges([br, { ...br, flags: 0 }, { ...br, pts: [0, 0, 9, 9] }], 400).map((b) => ({ ...b, pts: b.pts.map((v, i) => v + (i % 2 ? 0 : 800)) }));
+  assert.equal(beside.length, 1); assert.equal(rowEdges([row], []).size, 0); assert.equal(tileRowEdges([row], [], beside).get(row).osm, 7);
+  const own = { cls: 3, flags: 0, osm: 1, pts: [390, 0, 400, 0] }; assert.equal(tileRowEdges([half], [own], beside).size, 0, "a quarter of it says nothing of the rest");
+}
 assert.deepEqual(lanesOn(e3, 3, 9.75), [3, 0, 1]); assert.deepEqual(lanesOn(e3, 3, 6), [2, 0, 1], "trimmed to ≥ 2.5 m lanes");
 assert.deepEqual(lanesOn(null, 1, 16), [2, 2, 0]); assert.equal(lanesOn(null, 3, 4).slice(0, 2).reduce((a, b) => a + b), 1, "a narrow two-way street: one lane, no line");
+{ // a pond on an island in a river is water, the island round it dry
+  const sq = (r) => [-r, -r, r, -r, r, r, -r, r], w = createSpace({ water: [sq(90), sq(10)], land: [sq(50)], holes: true }, { roads: [] }).wet;
+  assert.deepEqual([0, 30, 70, 95].map((x) => w(x, 0)), [true, false, true, false]);
+}
 // a bank under a street dries a river's strip as it does a water polygon (street tiles: holes)
 const ground = createSpace({ rivers: [[20, 0, 0, 100, 0]], land: [[40, -8, 60, -8, 60, 8, 40, 8]], holes: true }, { roads: [] });
 assert.equal(ground.wet(10, 5), true); assert.equal(ground.wet(50, 5), false);

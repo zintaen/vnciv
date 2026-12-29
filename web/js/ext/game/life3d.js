@@ -330,7 +330,7 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
     /** Where the strollers are now: [[x, y]] (scene metres; regress 210). */
     strollers: () => [...shown.values()].filter((s) => s.q.loop).map((s) => [s.m.x, -s.m.z]),
     /** Everybody shown: who strolls and who sits or stands (world.js bodies). */
-    figures: () => [...shown].map(([k, s]) => ({ cls: "person", id: `life:${k}`, on: s.q.loop ? null : `${s.p.id}|${s.q.act}|${s.q.g}`, x: s.m.x, y: -s.m.z, r: 0.22, z0: 0, z1: 1.7, alt: s.m.y, still: !s.q.loop })),
+    figures: () => [...shown].map(([k, s]) => ({ cls: "person", id: `life:${k}`, char: s.m.char, on: s.q.loop ? null : `${s.p.id}|${s.q.act}|${s.q.g}`, x: s.m.x, y: -s.m.z, r: 0.22, z0: 0, z1: 1.7, alt: s.m.y, still: !s.q.loop })),
     /** Those near(x, y, still: sits or stands) says a vehicle runs into: taken out of their group → [{x, y, yaw, char, paints}]. */
     strike(near) {
       const out = [];

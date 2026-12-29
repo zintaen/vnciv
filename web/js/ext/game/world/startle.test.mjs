@@ -34,4 +34,8 @@ const dt = 1 / 30, open = () => true, run = (slot, T, n, o = { ph: 1 }, free = o
 { const deep = (me) => (x, y, h) => depth({ x, y, h, L: 2.6, W: 0.9 }, me), me = { x: 1, y: 0.8, r: 0.3 };
   assert(deep(me)(0, 0, 0.6) > 0.2); assert.deepEqual(keepClear([0, 0, 0, 1], [0, 0, 0.6], deep(me)), [0, 0, 0]); assert.deepEqual(keepClear([0, 0, 0], [0, 0, -0.6], deep(me)), [0, 0, -0.6]);
   assert.deepEqual(keepClear([0, 0, 0], [0, -0.1, 0.6], deep(me)), [0, -0.1, 0], "the step without the turn"); assert.deepEqual(keepClear([0, 0, 0], [0, 0, 0.6], deep({ x: 9, y: 9, r: 0.3 })), [0, 0, 0.6]); }
+// a bird whose place is right beside a tree or post comes down again, whichever side it comes from
+for (let ph = 0; ph < 6; ph += 0.5) for (let k = 0; k < 8; k++) { const o = { ph }, a = (k * Math.PI) / 4, post = (x, y, z) => Math.hypot(x - 1.4 * Math.cos(a), y - 1.4 * Math.sin(a)) < 0.55 && z < 5.5; let t = 0;
+  for (; t < 60 && (t < 2 || o.st); t += 1 / 30) react(o, "egret", [0, 0, 0, 0], t < 2 ? [{ x: 3, y: 0, vx: -1.4, vy: 0, L: 0, W: 0 }] : [], 1 / 30, () => true, () => false, post);
+  assert(!o.st, `ph ${ph}, post ${k}: still in the air`); }
 console.log("startle ok");

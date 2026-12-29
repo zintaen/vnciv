@@ -2,10 +2,10 @@
 // meshes crossfaded by the camera's distance; the rooftop water tanks; the collision and camera rays (logic.js
 // blocker). And the kit houses and blocks the kit relay lays near the player (systems/kit.js relay): kitHouse,
 // kitBlock.
-import { BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
+import { BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid, createBuildScratch, freeBuildScratch, createFarAccum, finishFarAccum, freeFarAccum, roofLevel } from "../geom.js";
-import { hidden } from "../landmarks.js";
+import { hidden, standIn } from "../landmarks.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { getAsset, kitPlaces, kitInfo } from "../assets.js";
 import { heightOf, lookTags, blocker } from "../logic.js";
@@ -14,6 +14,7 @@ import { debiasGhslRows } from "../heights.js";
 import { wear } from "../look/shade.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, geo, freeGeoScratch, M, merge, instanced, cachedFacade, prewarmPbr, COLONIAL_WIKI, holed, farWindows, NIGHT } from "../world/materials.js";
 import { box } from "../world/meshes.js";
+import { deckMat, decksGeo, decksOf } from "../world/decks.js";
 import { frontProps } from "../world/place.js";
 import { isFront } from "../measured/frame.js";
 import { free } from "../../../core/util.js";
@@ -31,7 +32,7 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
   // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
   const lmRows = C.lmRows || [], lmHide = hidden(lmRows);
   // a kit "place" model (a fountain lake: Hồ Con Rùa) clears the blocks whose middle falls within its footprint's circle
-  const clear = kitPlaces(C.id).map(([, a]) => [a.place.x, a.place.y, Math.max(a.size[0], a.size[2]) / 2]).concat((C.statues || []).map((r) => [r.x, r.y, 6])); // (a statue's own small OSM block: its plinth, drawn by systems/landmarks.js)
+  const clear = kitPlaces(C.id).map(([, a]) => [a.place.x, a.place.y, Math.max(a.size[0], a.size[2]) / 2]).concat((C.statues || []).map((r) => [r.x, r.y, 6]), (C.memorials || []).map((r) => [r.x, r.y, 0.5])); // (a statue's own small OSM block: its plinth, drawn by systems/landmarks.js)
   // a tier-A model also drops the blocks whose middle lies under its low parts (below 8 m: an islet, a bridge deck, a
   // pier, a tower's base), on a 2 m grid; for places OSM gives as a line or a point (no outline to drop by)
   const under = new Set();
@@ -198,7 +199,13 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
   }
   if (occ) { bgeo.kit.length = 0; bgeo.blocks.length = 0; bgeo.tanks.length = 0; }
   w.aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
-  const block = blocker(debiasedB, half, 10, tags, { level: (r) => roofLevel(r, gnd, tags, bopt.slopedGround), base: gnd, shape: (x, y) => w.shapes.at(x, y), shaped: (r) => isFront(r) || lmHide(r) || (under.size && under.has(mid(r))) || hideAt(r) });
+  // (a modelled landmark's parts that no building row covers are as solid as the rest of it: a wing of the Museum of the Revolution was walked through)
+  const ringOf = (b) => { const q = []; for (let i = 2; i + 1 < b.length; i += 2) q.push([b[i], b[i + 1]]); return q; }, under_ = lmRows.length ? debiasedB.filter(lmHide).map(ringOf) : [];
+  const bare = (p) => { const q = ringOf(p), X = q.map((v) => v[0]), Y = q.map((v) => v[1]), x0 = Math.min(...X), y0 = Math.min(...Y), u = (Math.max(...X) - x0) / 12, v = (Math.max(...Y) - y0) / 12; let n = 0, c = 0; for (let i = 0.5; i < 12; i++) for (let j = 0.5; j < 12; j++) if (inR(q, x0 + i * u, y0 + j * v)) { n++; if (under_.some((r) => inR(r, x0 + i * u, y0 + j * v))) c++; } return c < n * 0.9; };
+  const wings = lmRows.flatMap((r) => (r.asset && standIn(r, kitInfo(r.asset))?.parts || []).filter((p) => !p[1]).map((p) => [p[0] * 10, 0, ...p.slice(6)])).filter(bare);
+  const decks = decksOf([...tiles.values()].flat(), w.sp0.wet, gnd); if (decks.length) { const m = new Mesh(keep(decksGeo(decks)), deckMat()); m.name = "decks"; m.castShadow = w.casts; m.receiveShadow = true; scene.add(m); }
+  const planks = decks.map((d) => [4, 0, ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([u, v]) => [d.x + u * d.l * d.c - v * d.w * d.s, d.y + u * d.l * d.s + v * d.w * d.c])]); // (as solid as a house 0.4 m high)
+  const block = blocker(debiasedB.concat(wings, planks), half, 10, tags, { level: (r) => roofLevel(r, gnd, tags, bopt.slopedGround), base: gnd, shape: (x, y) => w.shapes.at(x, y), shaped: (r) => isFront(r) || lmHide(r) || (under.size && under.has(mid(r))) || hideAt(r) });
   // rooftop water tanks (stainless, on a small stand)
   const nt = bgeo.tanks.length / 5, TK = bgeo.tanks;
   let tankM = null;

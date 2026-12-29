@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import "./mode.js"; // (registers features/*.js, as the mode does)
 import { registered } from "./registry.js";
 import { WALK, RUN, SPRINT } from "./live.js";
-import { footPace, stepDown, fitArm, armShare, ARM, glide, CAM } from "./logic.js";
+import { footPace, stepDown, fitArm, armShare, armGlide, ARM, glide, CAM } from "./logic.js";
 
 // owner 2026-12-08 + R4 spatial audio + living world + Release 5 Pillars: registered role-play features
 assert.deepEqual(registered("feature").map((f) => f.id).sort(), ["bike", "build_level", "cafe", "cafe-near", "flight", "hud", "jobs", "jump", "living", "photo", "physics", "play", "sound", "superhero"]);
@@ -40,6 +40,10 @@ assert.deepEqual(fitArm(() => 9, 0.18, 5), [0, 0], "nothing behind: the player's
   }
   let p = null; for (let i = 0; i < 60; i++) { p = stepDown(p, i * 0.08, 0, -i * 0.04, 1 / 60); if (p.z !== -i * 0.04) throw new Error("a slope is followed"); }
   if (stepDown(p, 90, 0, -30, 1 / 60).z !== -30 || stepDown(p, p.x, 0, p.z + 0.5, 1 / 60).z !== p.z + 0.5) throw new Error("a teleport, a step up");
+}
+{ // the camera glides past a body between it and him, is never left in one, and a wall takes it in at once
+  const o = [0, 0, 1.4], e = [5, 0, 0.5], b = { x: 1, y: 0, h: 0, L: 0.6, W: 2, z0: 0, z1: 3, wall: true }, to = armShare(o, e, 1, [b], 0.12, 1); assert(to < 0.2);
+  assert.equal(armGlide(1, to, 0.05, o, e, [b], 1), 0.95, "a step in, no cut"); assert.equal(armGlide(0.5, 1, 0.05, o, e, [], 1), 0.55, "and out"); assert(armGlide(0.3, to, 0.05, o, e, [b], 1) <= 0.12, "not in the body"); assert.equal(armGlide(1, 1, 0.05, o, e, [], 0.3), 0.3, "a wall: at once");
 }
 // it builds up (logic.js footPace): the walk within 0.5 s, the run in 1–2 s, the sprint only after the run is held; a wall
 // or a turn back takes it away; the run key let go eases to the walk
@@ -114,5 +118,18 @@ assert.ok(Math.abs(CAM.dist * Math.cos(CAM.pitch) - 5) < 1e-9 && Math.abs(CAM.ai
   const { readFileSync } = await import("node:fs");
   const src = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
   for (const m of src("./mode.js").matchAll(/^.*\bW\.avatar\(.*$/gm)) assert.ok(/\|\| this\.W\.avatar\(/.test(m[0]), `mode.js: the procedural avatar outside a rigged figure's fallback: ${m[0].trim().slice(0, 90)}`);
+}
+// down from the map (?seamless=1): the scene is the player's from the landing on, not while it is only looked at (mode.js stands)
+{
+  const { readFileSync } = await import("node:fs"), src = readFileSync(new URL("./mode.js", import.meta.url), "utf8");
+  const stands = new Function(`return function ${src.match(/^ {2}(stands\(\) \{[\s\S]*?^ {2}\})/m)[1]}`)(), said = [];
+  const S = { looking: true, below: true, cityId: "hcm", save: { city: "hn" }, gs: { dispatch: (e) => said.push(e) }, connect() {} };
+  stands.call(S); assert.ok(S.looking && !said.length, "still under the map"); S.below = false;
+  stands.call(S); assert.ok(!S.looking); assert.deepEqual(said, [{ t: "city", id: "hcm" }]); stands.call(S); assert.equal(said.length, 1);
+}
+{ // no quest is done, and nobody has arrived, in a city only looked at (play.js tick)
+  const { readFileSync } = await import("node:fs"), src = readFileSync(new URL("./play.js", import.meta.url), "utf8");
+  const head = src.match(/^ {2}tick\(\) \{[\s\S]*?const now = Date\.now\(\);/m)[0].trim(), tick = new Function(`return function ${head} return "goes on"; }`)();
+  const P = (looking) => ({ s: { world: {}, looking }, Q: {}, here: { at: 0 } }), a = P(true); assert.equal(tick.call(a), undefined); assert.ok(a.here.at > 0); assert.equal(tick.call(P(false)), "goes on");
 }
 console.log("features ok");

@@ -16,7 +16,9 @@ export const BATON_MOVE = Object.freeze({
 
 export const REVIVE_SAFE_MS = 5000;
 export const HOSPITAL_DELAY_MS = 3000;
-export const GETUP_MS = 1150;
+export const GETUP_MS = 1150, DUST_MS = 2600; // (dust: how long they brush their clothes once up)
+/** How far into getting up, 0.01–0.99, or 0; and whether they brush themselves now. */
+export const getupOf = (v) => (v.state === "getup" ? clamp(1 - (v.stateMs || 0) / (v.getupMs || GETUP_MS), 0.001, 0.99) : 0), dusts = (v) => v.state === "ok" && v.dustMs > 0 && v.dustMs < DUST_MS - 400, dustOf = (v) => clamp(1 - (v.dustMs || 0) / DUST_MS, 0, 1);
 export const COMBO_WINDOW_MS = 1250;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -91,11 +93,11 @@ export function applyDamage(vitals, hit = {}, now = 0) {
   vitals.hp = clamp(vitals.hp - finalDmg, 0, vitals.maxHp);
   if (finalDmg > 0 || knockback >= 1.5) {
     vitals.lastHitAt = now;
-    vitals.hitDir = hit.dir || "front";
+    vitals.hitDir = hit.dir || "front"; vitals.across = null;
   }
 
   if (hit.sootMs > 0) vitals.sootMs = Math.max(vitals.sootMs, hit.sootMs);
-  if (hit.hatOff || step > 3 || knockback >= 6.0 || hit.forceKnockdown) {
+  if (!vitals.helmet && (hit.hatOff || step > 3 || knockback >= 6.0 || hit.forceKnockdown)) { // (a helmet is strapped on)
     vitals.hatOff = true;
     vitals.hatOffMs = Math.max(vitals.hatOffMs || 0, 2800);
   }
@@ -108,7 +110,7 @@ export function applyDamage(vitals, hit = {}, now = 0) {
     vitals.hospitalMs = HOSPITAL_DELAY_MS;
     vitals.dizzyMs = HOSPITAL_DELAY_MS;
   } else if ((step > 2 || hit.dv == null && (hit.forceKnockdown || knockback >= 5.0)) && !(vitals.blockActive && !fromFall && !isBlast)) {
-    vitals.state = "knockdown";
+    vitals.state = "knockdown"; vitals.hard = clamp(Math.max(step / 5, dmgIn / 60), 0.2, 1);
     vitals.stateMs = step > 2 ? downMs(step, hit.dv) : 1300;
     if (step > 3) { vitals.limpMs = LIMP_MS; dizzyMs = Math.max(dizzyMs, vitals.stateMs); }
     dizzyMs = Math.max(dizzyMs, 2200);
@@ -175,6 +177,7 @@ export function stepVitals(vitals, dt = 0.016, opts = {}) {
   vitals.dizzyMs = Math.max(0, vitals.dizzyMs - ms);
   vitals.sootMs = Math.max(0, vitals.sootMs - ms);
   if (vitals.state === "ok" && vitals.limpMs > 0) vitals.limpMs -= ms; // (once up again)
+  if (vitals.dustMs > 0) vitals.dustMs -= ms;
   if ((vitals.hatOffMs || 0) > 0) vitals.hatOffMs = Math.max(0, vitals.hatOffMs - ms);
 
   if (vitals.state === "stagger" || vitals.state === "getup") {
@@ -184,6 +187,7 @@ export function stepVitals(vitals, dt = 0.016, opts = {}) {
         vitals.hatOff = false;
         vitals.hatOffMs = 0;
         vitals.sandalOff = false;
+        if (vitals.rise) { vitals.rise = null; vitals.dustMs = DUST_MS; }
       }
       vitals.state = "ok";
     }
@@ -194,8 +198,9 @@ export function stepVitals(vitals, dt = 0.016, opts = {}) {
     } else {
       vitals.stateMs = Math.max(0, vitals.stateMs - ms);
       if (vitals.stateMs <= 0) {
-        vitals.state = "getup";
-        vitals.stateMs = GETUP_MS;
+        const way = opts.rise?.() || null; if (way?.over > 0.06 && (way.busy ? (vitals.lieAll || 0) < 25000 : (vitals.lieMs || 0) < way.wait)) { vitals.stateMs = 300; vitals.lieAll = (vitals.lieAll || 0) + 300; if (!way.busy) vitals.lieMs = (vitals.lieMs || 0) + 300; return { needsHospitalRevive: false }; } // (the way out leads over somebody who lies there: they let them get clear first; when nobody is on the way up, one of them begins)
+        vitals.state = "getup"; vitals.lieMs = vitals.lieAll = 0; vitals.over = null;
+        vitals.rise = way; vitals.stateMs = vitals.getupMs = vitals.rise?.ms || GETUP_MS; // (as long as the way they get up takes: rise.js)
       }
     }
   } else if (vitals.state === "ko") {

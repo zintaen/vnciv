@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-longbien.glb.gz",
-  "bytes": 99847,
-  "glb_bytes": 560112,
+  "bytes": 100002,
+  "glb_bytes": 560108,
   "assets": [
    "lma_longbien"
   ]
@@ -11,43 +11,43 @@
   "lma_longbien": {
    "pack": "lma-hn-longbien",
    "size": [
-    661.98,
+    660.33,
     22.7,
-    290.14
+    286.39
    ],
    "min": [
-    -5.371,
+    -3.719,
     -1.0,
     -284.269
    ],
    "foot": [
     [
-     -5.4,
-     9.9
+     -3.7,
+     6.0
     ],
     [
-     0.7,
-     -4.4
+     -1.0,
+     -0.5
     ],
     [
-     3.7,
-     -5.9
+     2.2,
+     -2.1
     ],
     [
-     4.7,
-     -5.4
+     311.5,
+     126.0
     ],
     [
-     313.5,
-     124.2
+     312.6,
+     126.5
     ],
     [
-     646.6,
-     264.2
+     645.7,
+     266.4
     ],
     [
-     647.6,
-     264.6
+     646.7,
+     266.8
     ],
     [
      656.6,
@@ -74,20 +74,24 @@
      284.3
     ],
     [
-     639.7,
-     283.6
+     640.6,
+     281.4
     ],
     [
-     570.5,
-     254.5
+     571.4,
+     252.3
     ],
     [
-     68.3,
-     43.6
+     305.4,
+     140.6
     ],
     [
-     -4.3,
-     13.1
+     4.8,
+     12.7
+    ],
+    [
+     -2.6,
+     9.4
     ]
    ],
    "verts": 15756,
@@ -164,22 +168,22 @@
    "pack": "lma-hn-longbien",
    "kind": "kit",
    "class": "landmark",
-   "radius": 357.105,
+   "radius": 356.756,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-longbien.glb.gz",
      "tris": 8794,
      "verts": 15756,
-     "bytes": 99847,
+     "bytes": 100002,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-longbien-l1.glb.gz",
-     "tris": 3088,
-     "verts": 4299,
-     "bytes": 33135,
+     "tris": 2752,
+     "verts": 3723,
+     "bytes": 29533,
      "screen": 0.1
     },
     {
@@ -187,15 +191,15 @@
      "file": "lod/lma-hn-longbien-l2.glb.gz",
      "tris": 1744,
      "verts": 1899,
-     "bytes": 16033,
+     "bytes": 16122,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-longbien-l3.glb.gz",
      "tris": 526,
-     "verts": 956,
-     "bytes": 9410,
+     "verts": 944,
+     "bytes": 9185,
      "screen": 0
     }
    ]

@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 import * as A from "../assets.js";
 import { topOf } from "../geom.js";
 import { deckLift } from "../landmarks.js";
-import { largest, lowTops } from "./landmarks.js";
+import { segGrid } from "../../../core/space.js";
+import { shutIn } from "../logic/collide.js";
+import { largest, lowEdges, lowTops } from "./landmarks.js";
 
 const WEB = new URL("../../../../", import.meta.url), file = (u) => readFileSync(fileURLToPath(u));
 A.configure({ base: WEB.href, fetch: async (u) => { try { const b = file(u); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; } catch { return { ok: false, status: 404 }; } } });
@@ -19,5 +21,14 @@ for (const [name, a] of Object.entries(kit.assets)) {
 }
 // what comes before the first picture: in view, the largest first, three at most, nothing tiny
 assert.deepEqual(largest([["far", 5, 0, 400], ["near", 5, 10, 60], ["behind", 50, 0, -90], ["big", 60, 0, 300], ["under", 40, 0, -5]], 0, 1).map((o) => o[0]), ["under", "big", "near"]); assert.equal(largest(Array.from({ length: 9 }, (_, i) => [i, 9, 0, 50 + i]), 0, 1).length, 3); assert.equal(largest(Array.from({ length: 9 }, (_, i) => [i, 9, 0, 50 + i]), 0, 1, (i) => i < 2).length, 5);
+// what is too high to step on stops a walker at its own edge (Bến Thành's podium, 0.9 m: his leg was in it); not where the ground reaches its top, nor overhead
+{ const { BoxGeometry } = await import("../../../vendor/three/three.core.js"), box = (y) => { const g = new BoxGeometry(20, 0.9, 10); g.translate(0, y + 0.45, 0); return g; }, at = { x: 100, y: 50, g: 6 };
+  const E = lowEdges(box(0), at, () => 6.25), side = (x, y) => Math.abs(Math.abs(x - 100) - 10) < 0.01 || Math.abs(Math.abs(y - 50) - 5) < 0.01; assert.ok(E.length >= 4 && E.every((r) => side((r[1] + r[3]) / 2, (r[2] + r[4]) / 2)), JSON.stringify(E));
+  assert.equal(lowEdges(box(0), at, () => 6.85).length, 0); assert.equal(lowEdges(box(2), at, () => 6).length, 0); assert.equal(lowEdges(box(0), at, () => 6, () => false).length, 0);
+  // (0.45 m under its top the ground is near enough to step on to it: one stands on it there, and nothing stops him; from a ground 0.8 m under it neither)
+  { const h = (y) => topOf([lowTops(box(0), at, null, () => y)], 4)(100, 50), n = (y) => lowEdges(box(0), at, () => y).length; assert.ok(Math.abs(h(6.45) - 6.9) < 1e-6 && n(6.45) === 0); assert.ok(h(6.1) === -Infinity && n(6.1) > 0); }
+  // set down in there, between its edge and the walls of the map: shut in; beside it, and in a yard of plain walls: not
+  const G = segGrid(E, () => 0.01), edge = (x, y, r) => G.clear(x, y, r) < r, walls = (x, y, r) => Math.abs(x - 100) < 8 + r && Math.abs(y - 50) < 3 + r, yard = (x, y, r) => Math.max(Math.abs(x - 100), Math.abs(y - 50)) > 12 - r;
+  assert.ok(shutIn(91, 50, walls, edge)); assert.ok(!shutIn(89, 50, walls, edge)); assert.ok(!shutIn(89, 50, yard, () => false)); }
 assert.ok(models > 5 && on > 500, `${models} models, ${on} places`); assert.ok(off < 0.02 * on, `${off} of ${on} places over 2 cm off`);
 console.log(`landmark floors ok: ${models} models, ${on} places on their own paving, ${off} over 2 cm off`);

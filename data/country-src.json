@@ -1,0 +1,627 @@
+{
+"data/raw/big/h3_ms_buildings/vn_132032221.csv.gz": [
+"583ce58a5bf5f92b8bd54d0c5251c9c946854f6713de8ea13b0b2ba48abc30cf",
+70009,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032221/part-00012-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032223.csv.gz": [
+"8b6c4c7ccdcc97dc63df4e289b75988f3138f57873ae5f1077bbe2f2d69d1d2b",
+3211,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032223/part-00173-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032230.csv.gz": [
+"91929d0b32f4d1cdb083bdbb79538ca875082e0949df817b909f64171246b4ce",
+541972,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032230/part-00081-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032231.csv.gz": [
+"aaca37701dc304a67f0c1d336f93bc1f2ce2942fb67a07ee343167343c9a3995",
+526524,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032231/part-00173-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032232.csv.gz": [
+"52b1901bb56f82290dd5c446285ef232a5a5fb9ab117e5e163a672deb2d6c14e",
+564371,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032232/part-00186-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032233.csv.gz": [
+"f259a5d4e7b7eba16ba4cc2c4a126e5bc55c41c59212a1f6560b0be9d79ea1e3",
+3344091,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032233/part-00164-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032303.csv.gz": [
+"0ba4e180bb359f3da1ae0c9de022798f22d812b629c58f47377325f876b41ef3",
+720668,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032303/part-00049-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032312.csv.gz": [
+"407fc50ecfa50df80b073e3f7ceb14aa34f5457818688679851122c727c3baad",
+11553,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032312/part-00180-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032320.csv.gz": [
+"3b3e30228d364621addd9d6b1e3cecdd9d1c70c4b25a8b3c4c66dce81e0cc497",
+1146553,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032320/part-00098-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032321.csv.gz": [
+"552bf0cafedf1df6782be7d1dd3f3784c2e7e053d7b1789875930b02b4dcb9bf",
+1425763,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032321/part-00115-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032322.csv.gz": [
+"24621fcc004d1e82b823d3faef0331c3690018ca36e8fc012afbef96d4596271",
+12551,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032322/part-00172-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032323.csv.gz": [
+"5486e37e0eb7ec5f624cdca927a45b7c3bfd5a08f67e3f96b2e35a66b130c895",
+3524510,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032323/part-00156-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032330.csv.gz": [
+"21f352c5ede2163706fd2902709dd9e03fa91cea5941dd4e671ba633ac7d164f",
+2345563,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032330/part-00195-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032331.csv.gz": [
+"93fdc6b7f58b53a3c5e3405f8606c1b0ea2df461cbb3d71c79826f97a7a94f70",
+4859410,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032331/part-00161-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032332.csv.gz": [
+"8e0226f4a2f76259ad4c0700c99689d4cc1a335288d2de295557ae88aa328086",
+2445456,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032332/part-00188-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132032333.csv.gz": [
+"0c9055eff5cd3de5f14ed74d8935ee838bbe969609da4abae94a3ef7d5431202",
+544438,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132032333/part-00128-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132033222.csv.gz": [
+"e8146289c9639605766ed293eb4f18b256493571d20594c94008a7fe41ba1f53",
+6452,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132033222/part-00091-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210010.csv.gz": [
+"6e3d21dc3655ae58f6168f538e87eb33521f7ae3ef9d1d9ddcd3c5b1a354e679",
+1649129,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210010/part-00073-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210012.csv.gz": [
+"d3e5e9b4f1af75e9a7d7efcc9be93acf776eb21bfa71678454063bc146790100",
+361619,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210012/part-00018-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210013.csv.gz": [
+"38edd7634e2ecc9824d147a258c6eef4c398a7cdab8a7cf188d95a870819191c",
+1317300,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210013/part-00175-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210033.csv.gz": [
+"946a857b41cac5dfeb262fd83822d24d070197752184020e63bae9fc0a99cfd6",
+49597,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210033/part-00158-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210101.csv.gz": [
+"77f634caa0adf7eba13a2d65e0f9502075739cb4da6c1cf5b6ffe15f130e7058",
+19817584,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210101/part-00155-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210102.csv.gz": [
+"2371b3bf94b525693b8931943d8089f01e7023cd28a582ea8577ce3d937ac9b1",
+1827354,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210102/part-00022-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210103.csv.gz": [
+"e03754fdf138fa9ff9075c601c4f1a4ebf91f4a143e011fb57ae9175028a74d3",
+10462246,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210103/part-00095-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210110.csv.gz": [
+"da7d4a90969c6ddb1fb4973fc166826b5e984531952f39885b2ea8ac2fa3e3f3",
+27718657,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210110/part-00143-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210111.csv.gz": [
+"74a6914705739fab0921eecb907a8ac13e5a4fb0655d7d59cec1ea8a87524781",
+27445156,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210111/part-00193-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210112.csv.gz": [
+"a8e53b6b340327f1526e80b0a415803c948e0f1bceba71c289be57ab43dde833",
+126452960,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210112/part-00139-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210113.csv.gz": [
+"1088aa6879bceb49530fb9066819cc982bd274e56ed40659612f1c7d021d0baf",
+111738898,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210113/part-00111-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210120.csv.gz": [
+"fb969f489463199cdf9a8f80b081a41647fa62e31c940a5a6f6f1cee4d9dcf9e",
+786883,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210120/part-00108-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210121.csv.gz": [
+"e486da3b68584efc8b158ddd4f7fe7572476f059a3f001e4e31f65397b48a644",
+9764948,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210121/part-00132-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210122.csv.gz": [
+"e2567cde8459caf4cd4a943c3bd17ef8312aa3de973ecae197e0a91e5a3ca91d",
+548949,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210122/part-00068-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210123.csv.gz": [
+"753a9c6dd9d63c0f66d5c2c710d3fda5b56699a083653d2d5e1ef83c0570a522",
+2392204,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210123/part-00073-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210130.csv.gz": [
+"4bdbbd26f93d62280e249b46d06ffd698d1e5a5fa749c4999d82cb336ccaf74f",
+97287034,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210130/part-00177-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210131.csv.gz": [
+"93fa8d11af4e3010ad88b5b6c9fe2d17c5a4183161f418688707fbe012ca0814",
+68571891,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210131/part-00142-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210132.csv.gz": [
+"39e009433b5c2f77b5c6daff0ad48c397dfe5a70a5d542c9a862499e6566a1d0",
+54395588,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210132/part-00122-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210133.csv.gz": [
+"c08cf2bdb8db740f7893a4c507f09403289a77e61f82331af4979407d4e5cc27",
+213,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210133/part-00018-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210211.csv.gz": [
+"6584e57c25c3837779d54d64bbf9e7423bc5ca8d32fdec661f35d703101f2174",
+42739,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210211/part-00124-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210300.csv.gz": [
+"85a1669e601aa5a57849db6445f8516e1d84ff87c8c8ba08048ede3acb0d3c87",
+894857,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210300/part-00197-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210301.csv.gz": [
+"a410b358a2ec5f1b74ddb847bc6bf9eb188b49a6ce9f987e113251a57154b53b",
+14023108,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210301/part-00129-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210303.csv.gz": [
+"cd22f814f1699d2b255407876bec957b8edce48c71d9e272ede7cd09178f0c78",
+3365524,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210303/part-00148-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210310.csv.gz": [
+"8914c0aceb1dbf4b801aca051dbc8ff1c5bd4895a6d3e09826b870aa1664bf34",
+8236627,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210310/part-00015-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210312.csv.gz": [
+"b7bdbf2a6f58f50b3c412a0ebffd4280dbd414437969ba9f684f2bfc3cc63327",
+7480494,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210312/part-00037-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210313.csv.gz": [
+"487b60523cc70c9b4e61766075b638fa0927645b65a2502029036d83a5d98ba0",
+4088216,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210313/part-00185-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210330.csv.gz": [
+"389684dce26adc3bd0f9d6a40f03dc56089b925eaf89d10ecbddbf5254c13abf",
+2200469,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210330/part-00176-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210331.csv.gz": [
+"7cc3427d8c01ad906bc612c937335dad76ca9b60ae095b6cd009e665ff6232ce",
+6885519,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210331/part-00093-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132210333.csv.gz": [
+"975a3bb5cdd6a719ee6c8ba7ee0ea1c8964b64ce9d5091d250ce26b2091ca778",
+1835177,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132210333/part-00172-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132211000.csv.gz": [
+"6026c7c0db06320ad0729c2c0f1b76f66c29fc01f895e42db63762e0d092ae62",
+2942717,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132211000/part-00033-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132211001.csv.gz": [
+"652cf4c6429b8a41e34bf2e6e96455991d4bb63dcf92a4a4eb4658ecbe0cfaa0",
+1778883,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132211001/part-00056-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132211002.csv.gz": [
+"7d45a7af68259aa372993861c52181aac7107295eae86eb02794902aa7100755",
+12173064,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132211002/part-00171-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132211003.csv.gz": [
+"374bb8ad56cb6203d630ea8e14575d34b244f491f02abd65e71979c9e89d529c",
+151023,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132211003/part-00109-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132211222.csv.gz": [
+"05ee36343e2e7ead6eeb33f4997d9bc8393fb759996c402bb90b1207cfb23d74",
+15010580,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132211222/part-00085-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132212111.csv.gz": [
+"8d04490056c0114ae93b120866bd7c5ebeddb6e09aa66be8e0f81eb5d733c42d",
+1419418,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132212111/part-00141-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132212331.csv.gz": [
+"c8ba4954bfab4aaca1bb21d49abf6bd6e2986b12a1a5351ab4bd7038dcfdc505",
+3707214,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132212331/part-00082-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132212332.csv.gz": [
+"1af74d1b210f00c80f7196f7811e548e7170dd6c8caf378b898749987fb78ef5",
+19401310,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132212332/part-00008-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132212333.csv.gz": [
+"d0d533c50efa73c9e3a17a9be23b01e14b6153f3b42fd7053415017a7e2693e3",
+27927981,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132212333/part-00179-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213000.csv.gz": [
+"a119ee876b8fe238128c11122312652591d8fc1819276bd3b60c775ef5778d14",
+4363858,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213000/part-00140-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213001.csv.gz": [
+"e77056b297ce45cedc2c4c9360df36256dd61ce9e2ea8adfb99ca04b228a5d17",
+34403066,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213001/part-00049-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213002.csv.gz": [
+"2452249b67b0a495b5f7522f3e4b0f25248d42289c236dc64c89d5314a92f606",
+669945,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213002/part-00117-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213003.csv.gz": [
+"6ad84706d14ee100b06174667fd8c7df6983040e3f5c73c1ec714e6e0b0e3470",
+18339718,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213003/part-00194-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213010.csv.gz": [
+"1ef59a2e4f3d20e44a9dc3d97728c68f43d374969540cf4e1d6e400dc31dece4",
+48882,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213010/part-00053-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213012.csv.gz": [
+"c27766528074e659360bfaa1ead19383df9837bd66603b48cc43a2dc5038f7af",
+15353266,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213012/part-00065-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213020.csv.gz": [
+"869478675898a25c560ce8722a9a057176b5095364e652f99051815c4fabd32f",
+61974,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213020/part-00011-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213021.csv.gz": [
+"67ab0ffc30052291774d54796c4c72553293a200a35adf2ac403a283beff890b",
+4519517,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213021/part-00124-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213022.csv.gz": [
+"e254cdc67869315e22b9437940f9deb1548dab808f0edb23bfdbf44e83cf45a9",
+405587,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213022/part-00147-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213023.csv.gz": [
+"535a2c6950d7f6f305f91605dfdedd4e3c764a3a11e6fe051e2d6c0cdf5ebf29",
+21963376,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213023/part-00104-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213030.csv.gz": [
+"aa4d21f7f0855664055b3a7ba230cfd9fa27cf7ed7eed6f4de372f498322d16c",
+28862014,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213030/part-00021-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213031.csv.gz": [
+"359358a59e742dc5c638a3482fbce32a62c25b390d61c97adf6a538888a1fbbc",
+1695719,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213031/part-00186-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213032.csv.gz": [
+"510279b4f7bb43981ed2afadb9b4107934d01a1813315e4d684579aa39029a50",
+12879181,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213032/part-00115-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213033.csv.gz": [
+"fbd907a84eed7be55604161fe380b1bfd94dbbaa157d7f3cc63e44a2a3f12c78",
+20123176,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213033/part-00025-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213200.csv.gz": [
+"826a3b7d0a04ace39c7b5a7b4a5f5d25f7d974ec6035fbfc36d5c3fb7a2ce351",
+120401,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213200/part-00133-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213201.csv.gz": [
+"80c5f899002fb76ae07bdaee4ee436dcdcaf74c2e7c014a8539ce7f5606ea1b1",
+15330180,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213201/part-00062-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213202.csv.gz": [
+"b4da7f3f13151ecde24b93ee7970812a1951c6d6c0611f46f4b2ca464300dc4c",
+13125,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213202/part-00168-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213203.csv.gz": [
+"c4770401afff5d6219de53d6a648bd4cf0650b925f7d3aaea89426f90556e5ba",
+33530157,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213203/part-00109-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213210.csv.gz": [
+"6a23f4a58fdab1ce5a587f4eb7481620b71cd4ace2974bda17e10f581df9d259",
+9090407,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213210/part-00047-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213211.csv.gz": [
+"b8c1310498f776f144d01591814d28f5b96f228fef8ce5af017f3c5e2d133226",
+24521400,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213211/part-00164-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213212.csv.gz": [
+"24e075a40e3ceb26d73896c741a787d0b26742b73f9d98a202ae2393dfe2b49c",
+22546680,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213212/part-00136-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213213.csv.gz": [
+"6b46ed9140e107b47c7aff8ca0f99bae03e5c3882babb679adfcc0ac59741a41",
+24436940,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213213/part-00167-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213220.csv.gz": [
+"ed0e6266c7b300c6b37cb186b0dee42b6a03396c35e40249a4efc62bb8531d67",
+8261755,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213220/part-00131-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213221.csv.gz": [
+"72aed502571d2387fc06d3ce2a225725e94bcf3139b388c16f2e7c5d3d70112b",
+17744180,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213221/part-00090-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213222.csv.gz": [
+"3353e0f510ef08ae27f293105610199e4873093e467005e96dbc00f1b2939996",
+23312301,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213222/part-00058-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213223.csv.gz": [
+"962655fbaec30b152ac593ff7addc9a426624dec6a1890530331dfc27aa156e6",
+24645075,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213223/part-00189-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213230.csv.gz": [
+"9d9a745300bcfb05bd1444f131301812de6a694f1fee6785ddac8aa98b9349dd",
+11298221,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213230/part-00006-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213231.csv.gz": [
+"a8c6ad13d11c91cb3272782bf4ee006f4abd4b89f23a1e8ced89b27196c76364",
+28108013,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213231/part-00070-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213232.csv.gz": [
+"154539c4dce6d513504ede1ea7096933502b544e08bfcfe1c9e3eec1cc49e16f",
+28093989,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213232/part-00172-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132213233.csv.gz": [
+"a2997c6af74f86af3708ca8df7f6722c752e308330297121c8c8ab8ef749a003",
+8298147,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132213233/part-00005-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230013.csv.gz": [
+"c9d0525f413c51ca332c86501bfe5519a476ca6e912b20fa0647a46f9d098a6e",
+3186236,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230013/part-00168-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230031.csv.gz": [
+"99493bc59e1a582feeebcbc2655da5b9ece7eb3bc0d2cc399f0ec3704577443f",
+21508,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230031/part-00043-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230100.csv.gz": [
+"56e5379069d38cc912f52b494893a74b0cd0706ebbe98571c45529fb7c6e5ce3",
+312825,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230100/part-00137-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230101.csv.gz": [
+"d1ba964ca89421f19fdb49f7c632ca45d502dc5dd53bf7015972223cb452ceae",
+32803291,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230101/part-00174-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230102.csv.gz": [
+"cccbeb90ee87e0c95f938f52aaf6724faa6e1e2af74eeab7acccb85518fbc381",
+3903603,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230102/part-00057-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230103.csv.gz": [
+"931f8ac8a516b1934945795f26bcbb69e688e6d73396c1957d5e9b27cb649c4a",
+43400553,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230103/part-00108-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230110.csv.gz": [
+"e7a814926826505505f9e6c8c53a64e4cd194759cd687f721fae6b11bb351493",
+20591963,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230110/part-00015-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230111.csv.gz": [
+"33ab5718a4a0c8f9815927869032e2ef8a130e0ebcdc472b396046e5f712c4f8",
+190077904,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230111/part-00184-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230112.csv.gz": [
+"03d8f3043eefd4c09807d4d3c69376dc09bfdfbec68ee6cfa9d456585d461410",
+113877998,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230112/part-00041-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230113.csv.gz": [
+"728c9ea6880ec22bb8508b1870cb145783b41540f324475e074c38650ae0f30b",
+96218809,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230113/part-00153-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230120.csv.gz": [
+"c9a693c9e4a1c459186fa47f3cabdee82574eb1a7d4edbab01f1ed0d975eba5f",
+38322,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230120/part-00052-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230121.csv.gz": [
+"06de251f78226d932e23251aca9906169518891a2c4ec6c39339f09ade54fbde",
+33466660,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230121/part-00085-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230122.csv.gz": [
+"46212dceb9e4f93d7b0050e4399e721f3cc3c08247e4f5e9c539d4df7b204ddf",
+112798,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230122/part-00062-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230123.csv.gz": [
+"da125f70184ff395c8a700d6ee1ab0eb197362bc140cfe2c9e575b384cf28e43",
+13323931,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230123/part-00083-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230130.csv.gz": [
+"85f72874283fc5feb7c1856f73394166919ef6daa09f016c828befa1b6c46f8b",
+43209581,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230130/part-00050-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230131.csv.gz": [
+"7827c1172517dcb7dbc018680c9df62b6bef0f99f4db9ce3d6b9777f0831e02a",
+10570310,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230131/part-00118-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230132.csv.gz": [
+"7981560ad740ff213cfcc16bb4e84c0920f59fdf248e18a96ce2611c2811599d",
+45920,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230132/part-00118-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132230133.csv.gz": [
+"fcbe4b378ade2ff947014d8f5d6255dce97b4eef9b4e534e58b9379a44c08d0b",
+186781,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132230133/part-00068-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132231000.csv.gz": [
+"8e54a225418af9343013699b3318ab00ee15970b5b21ad8b284add993841c2ac",
+79369692,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132231000/part-00083-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132231001.csv.gz": [
+"e389a6e4c2ec1db035ede84b6ee1e9a21241dda337031e5f3025ea9a7f8fd0d9",
+22365189,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132231001/part-00171-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132231002.csv.gz": [
+"4eb9c68990dd5c4f4b539c0aeab5eef7f60788863b018bcb08eb4a383c90c49b",
+12515867,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132231002/part-00164-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_ms_buildings/vn_132231010.csv.gz": [
+"4cfdbc02740ae42d7c80fc6ecf895e836c60cbfbca19264c7080d889b679952c",
+1867098,
+"https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=Vietnam/quadkey=132231010/part-00038-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz"
+],
+"data/raw/big/h3_osm_vietnam/vietnam-261127.osm.pbf": [
+"7e3039f4e5ff749738fafccdf39baf694fea7cb9d851d3d3822cef1a9e330b38",
+334653206,
+"https://tiles.atlasvn.online/country-src/7e3039f4e5ff749738fafccdf39baf694fea7cb9d851d3d3822cef1a9e330b38"
+],
+"data/raw/hdx_cod_ab_vnm/vnm_admin_boundaries.shp.zip": [
+"91542f9f90f35b1eeac5e8d5e48b7570bae7f66ae7eb6e98a3a1fd010405bd7c",
+36852707,
+"https://tiles.atlasvn.online/country-src/91542f9f90f35b1eeac5e8d5e48b7570bae7f66ae7eb6e98a3a1fd010405bd7c"
+],
+"data/interim/streets/ms/points3/outline_shift_checked.json.gz": [
+"8fdd820945421a273c50034d36c6abf907723eaa3c74ee1a9f976e9b06c09ca9",
+2500375,
+"https://tiles.atlasvn.online/country-src/8fdd820945421a273c50034d36c6abf907723eaa3c74ee1a9f976e9b06c09ca9"
+],
+"data/interim/streets/none/traced.csv.gz": [
+"a1725eba5da871a444463a82888ce1cef0d02f85e25718231fa9a52b753fc64d",
+954283,
+"https://tiles.atlasvn.online/country-src/a1725eba5da871a444463a82888ce1cef0d02f85e25718231fa9a52b753fc64d"
+],
+"data/raw/big/game_google_buildings/vn_311.csv.gz": [
+"06d43b3eb8840bdb21fc9921bfa52eab208c1311516b5e239cc1ab83e537da62",
+513062387,
+"https://tiles.atlasvn.online/country-src/06d43b3eb8840bdb21fc9921bfa52eab208c1311516b5e239cc1ab83e537da62"
+],
+"data/raw/big/game_google_buildings/vn_313.csv.gz": [
+"07fd13cc4692281470b529b0828680bc923cb5224b1d9b85811834ab6f066cc0",
+1956283743,
+"https://tiles.atlasvn.online/country-src/07fd13cc4692281470b529b0828680bc923cb5224b1d9b85811834ab6f066cc0"
+],
+"data/raw/big/game_google_buildings/vn_315.csv.gz": [
+"636ca5994ff4e962a141e9657f6e145faebe828132733e5706a6fdacb80e2fa2",
+459453211,
+"https://tiles.atlasvn.online/country-src/636ca5994ff4e962a141e9657f6e145faebe828132733e5706a6fdacb80e2fa2"
+],
+"data/raw/big/game_google_buildings/vn_317.csv.gz": [
+"6f1b58446bac79ce475727fdde6f73348f22ea71d3514b53ec5e817135b3549c",
+1574868210,
+"https://tiles.atlasvn.online/country-src/6f1b58446bac79ce475727fdde6f73348f22ea71d3514b53ec5e817135b3549c"
+],
+"data/raw/big/game_google_buildings/vn_319.csv.gz": [
+"16cedf2eda3835f8ee6f0278797a455b846669c651f2acd82e9dd2c72ca2bdb7",
+21727800,
+"https://tiles.atlasvn.online/country-src/16cedf2eda3835f8ee6f0278797a455b846669c651f2acd82e9dd2c72ca2bdb7"
+],
+"data/raw/big/game_google_buildings/vn_31b.csv.gz": [
+"3c25e5aebc3f9e3aec452dab15912ee3fb873651a8b73375ffcf270c01809129",
+469739356,
+"https://tiles.atlasvn.online/country-src/3c25e5aebc3f9e3aec452dab15912ee3fb873651a8b73375ffcf270c01809129"
+],
+"data/raw/big/game_google_buildings/vn_36b.csv.gz": [
+"4479411b0dc79368ec556aa2abff56251a65844d8d298e15119e886a73577ef3",
+17763351,
+"https://tiles.atlasvn.online/country-src/4479411b0dc79368ec556aa2abff56251a65844d8d298e15119e886a73577ef3"
+],
+"data/raw/big/game_google_buildings/vn_36d.csv.gz": [
+"be4a9a48bc4939f2b33b5a767337f7673b24c83c76806db6715c35294b9ff0c4",
+139688644,
+"https://tiles.atlasvn.online/country-src/be4a9a48bc4939f2b33b5a767337f7673b24c83c76806db6715c35294b9ff0c4"
+],
+"data/raw/big/game_ghsl_height_100m/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R7_C28.zip": [
+"74ce8a9f07e8032e683636391d7113c5467be3ed101a1ba7375c34344914a7be",
+8341870,
+"https://tiles.atlasvn.online/country-src/74ce8a9f07e8032e683636391d7113c5467be3ed101a1ba7375c34344914a7be"
+],
+"data/raw/big/game_ghsl_height_100m/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R7_C29.zip": [
+"2a295552156b27ec1e06014437809b33524d4b69dd7359e99f32e0e62f606ea8",
+20667752,
+"https://tiles.atlasvn.online/country-src/2a295552156b27ec1e06014437809b33524d4b69dd7359e99f32e0e62f606ea8"
+],
+"data/raw/big/game_ghsl_height_100m/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R7_C30.zip": [
+"3f79c0bfcbc0f341b65a2c6a996849fcbe562be59b0906c4735f05d84f0109f7",
+6401310,
+"https://tiles.atlasvn.online/country-src/3f79c0bfcbc0f341b65a2c6a996849fcbe562be59b0906c4735f05d84f0109f7"
+],
+"data/raw/big/game_ghsl_height_100m/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R8_C29.zip": [
+"508b102e14a29ad71a5a576d9ec46f4a802baae533a1d83c7b6458db359cf200",
+12358565,
+"https://tiles.atlasvn.online/country-src/508b102e14a29ad71a5a576d9ec46f4a802baae533a1d83c7b6458db359cf200"
+],
+"data/raw/big/game_ghsl_height_100m/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R8_C30.zip": [
+"48d9c6ed2d71918c043728d13c6b1c9f86984c4fcfae27c22a4a6f04097779d4",
+3642319,
+"https://tiles.atlasvn.online/country-src/48d9c6ed2d71918c043728d13c6b1c9f86984c4fcfae27c22a4a6f04097779d4"
+],
+"data/raw/big/game_ghsl_height_100m/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R9_C30.zip": [
+"dcca174a18cf4afd8305e4f6e32c95abfe97cb3a7f84bb3472d77a2bebd260b3",
+3343080,
+"https://tiles.atlasvn.online/country-src/dcca174a18cf4afd8305e4f6e32c95abfe97cb3a7f84bb3472d77a2bebd260b3"
+]
+}

@@ -16,6 +16,19 @@ export function riderFor(id, courier = false, taken = null) {
   for (let k = 0; k < 60; k++) { let r = h(id, k) % sum; const c = all.find(([, w]) => (r -= w) < 0)[0]; first ??= c; if (!taken?.has(c)) return c; }
   return RIDERS.find(([c]) => !taken.has(c))?.[0] || first;
 }
+/** Whether somebody sits behind the rider of agent id: on about a third of the motorbikes (by eye as well). */
+export const twoUp = (id) => h(id, 106) % 3 === 0;
+/** Whether a child sits between the two (one pair in six, by eye; two and a child under 12 are allowed, Law 36/2024 Article 33), helmet on. */
+export const withChild = (id) => twoUp(id) && h(id, 107) % 6 === 0;
+/** Whether the one behind is a child alone, on the way to or from school (one pair in eight, by eye). */
+export const pupilOf = (id) => twoUp(id) && !withChild(id) && h(id, 108) % 8 === 0;
+/** Getting on, el s after they set out from {x, y}: a step to the saddle's side, the leg over, down on it. to: live.js rideOn's {x, y, h, on}. → {x, y, z, yaw, speed, swing (0–1: the leg), clip: once they sit, done}. */
+export function boardAt(from, to, el) {
+  const V = 1.3, OVER = 0.65, d = Math.hypot(to.x - from.x, to.y - from.y), T = d / V, h = to.h + Math.PI / 2, k = Math.min(1, el / (T || 1));
+  if (el < T) return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, z: 0, yaw: d > 0.15 ? Math.atan2(to.y - from.y, to.x - from.x) + Math.PI / 2 : h, speed: V, swing: 0, clip: null, done: false };
+  const p = Math.min(1, (el - T) / OVER), q = Math.max(0, (p - 0.18) / 0.82), e = q * q * (3 - 2 * q), sit = Math.min(1, Math.max(0, (el - T - OVER) / 0.25));
+  return { x: to.x + (to.on.x - to.x) * e, y: to.y + (to.on.y - to.y) * e, z: to.on.z * sit, yaw: h, speed: 0, swing: p < 1 ? Math.max(0.01, p) : 0, clip: p < 1 ? null : to.on.clip, done: sit === 1 };
+}
 /** What else agent id wears: { legs, hat, hatCol }; helmet: the firm's colour. A helmet's colour has nothing to do with the shirt's. */
 export const wearFor = (id, helmet = null) => ({ legs: LEGS[h(id, 101) % LEGS.length], hat: h(id, 102) % 4 ? "hat_helmet" : "hat_helmet_34", hatCol: helmet || SHELL[h(id, 103) % SHELL.length] });
 /** The mask agent or walker id wears, or null: [colour, 1 pleated paper | 0 cloth]. share: of a hundred riders about forty-five (dust and sun). */

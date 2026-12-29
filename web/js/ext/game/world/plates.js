@@ -541,7 +541,7 @@ export function drawPlateToCanvas(canvas, spec, layout) {
   return true;
 }
 
-/** Return (or render + LRU cache up to PLATE_CACHE_CAP) a shared { texture, material } for a plate spec + layout. */
+/** Return (or render + LRU cache up to PLATE_CACHE_CAP, those on vehicles beyond it) a shared { texture, material } for a plate spec + layout. */
 export function getPlateAssets(spec, layout = "long") {
   const lines = layout === "long" ? [spec.text] : (spec.linesShort || spec.lines);
   const cacheKey = `${spec.scheme}|${layout}|${lines.join("/")}|${spec.sticker || ""}`;
@@ -576,16 +576,14 @@ export function getPlateAssets(spec, layout = "long") {
     name: `_veh_plate_${spec.scheme}_${layout}`,
   });
 
-  if (plateCache.size >= PLATE_CACHE_CAP) {
-    const oldestKey = plateCache.keys().next().value;
-    const oldest = plateCache.get(oldestKey);
-    if (oldest) {
-      if (oldest.texture && oldest.texture !== fallbackTex) oldest.texture.dispose?.();
-      oldest.material?.dispose?.();
-    }
-    plateCache.delete(oldestKey);
+  for (const [k, old] of plateCache) { // the oldest that no vehicle wears; a worn one stays, over the cap too (let go while drawn, it would be uploaded again for good)
+    if (plateCache.size < PLATE_CACHE_CAP) break;
+    if (old.worn) continue;
+    if (old.texture !== fallbackTex) old.texture.dispose?.();
+    old.material.dispose?.();
+    plateCache.delete(k);
   }
-  const entry = { texture, material };
+  const entry = { texture, material, worn: 0 };
   plateCache.set(cacheKey, entry);
   return entry;
 }
@@ -712,7 +710,7 @@ function getPlateGeos() {
 /** `back` (m): how far the dark holder behind the plate reaches, to the body it stands off from. */
 function buildPlateMeshPair(name, spec, w, h, layout, back = 0) {
   const { plane, rim } = getPlateGeos();
-  const { material } = getPlateAssets(spec, layout);
+  const entry = getPlateAssets(spec, layout), { material } = entry; entry.worn++;
   if (spec.scheme === "red" && layout !== "moto") w = Math.min(w, h * (layout === "long" ? 400 / 110 : 280 / 200)); // (the army's boards are shorter)
 
   const holder = new Group();
@@ -733,7 +731,7 @@ function buildPlateMeshPair(name, spec, w, h, layout, back = 0) {
   backing.castShadow = false;
   holder.add(backing);
 
-  return { holder, face };
+  return { holder, face, entry };
 }
 
 /** The strut from the plate to the tail: a to b are [y, outward z] in the vehicle's frame. */
@@ -748,6 +746,11 @@ function plateArm(name, side, [a, b]) {
   return arm;
 }
 
+/** The vehicle wears this group (attachVehiclePlates) no longer: its plates may be let go. */
+export function dropVehiclePlates(group) {
+  group.removeFromParent(); for (const e of group.userData.worn || []) e.worn--; group.userData.worn = null;
+}
+
 /**
  * Mount crisp 3D front & rear VN license plate meshes (`_veh_plate_F`, `_veh_plate_R`)
  * onto `<id>_plate_F` / `<id>_plate_R` GLB anchors when available, or accurate Box3 +
@@ -758,7 +761,7 @@ function plateArm(name, side, [a, b]) {
 export function attachVehiclePlates(object, id, spec, opts = {}) {
   if (!object) return null;
   const prev = object.getObjectByName("_veh_plates");
-  if (prev) prev.removeFromParent();
+  if (prev) dropVehiclePlates(prev);
 
   const k = String(id || "sedan").toLowerCase(), of = (side) => (side === "R" && spec.rear) || spec;
   if (!spec || !spec.text || NO_PLATE_KINDS.has(k) || opts.scheme === "none") return null;
@@ -779,15 +782,15 @@ export function attachVehiclePlates(object, id, spec, opts = {}) {
       if (!f) continue;
       const meshName = `_veh_plate_${side}`, [w, h] = f.size;
       const layout = spec.format === "moto" ? "moto" : (w / h < 2.8 ? "short" : "long");
-      const { holder, face } = buildPlateMeshPair(meshName, of(side), w, h, layout, f.back || 0);
+      const { holder, face, entry } = buildPlateMeshPair(meshName, of(side), w, h, layout, f.back || 0);
       holder.rotation.set(f.rot[0], f.rot[1], 0, "YXZ");
       holder.position.set(...f.pos).add(_fwdCheck.set(0, 0, 0.004).applyQuaternion(holder.quaternion));
       group.add(holder);
       if (f.arm) group.add(plateArm(meshName, side, f.arm));
-      mounts.push({ side, name: meshName, mesh: face, layout, fromAnchor: true });
+      mounts.push({ side, name: meshName, mesh: face, entry, layout, fromAnchor: true });
     }
     if (!mounts.length) return null;
-    object.add(group);
+    group.userData.worn = mounts.map((m) => m.entry); object.add(group);
     return { group, mounts, spec };
   }
 
@@ -821,11 +824,11 @@ export function attachVehiclePlates(object, id, spec, opts = {}) {
       }
       posLocal.addScaledVector(_fwdCheck, 0.005);
 
-      const { holder, face } = buildPlateMeshPair(meshName, of(side), pw, ph, layout);
+      const { holder, face, entry } = buildPlateMeshPair(meshName, of(side), pw, ph, layout);
       holder.position.copy(posLocal);
       holder.quaternion.copy(qLocal);
       group.add(holder);
-      mounts.push({ side, name: meshName, mesh: face, layout, fromAnchor: true });
+      mounts.push({ side, name: meshName, mesh: face, entry, layout, fromAnchor: true });
     }
   } else {
     const profile = FALLBACK_MOUNTS[k] || FALLBACK_MOUNTS.sedan;
@@ -854,16 +857,16 @@ export function attachVehiclePlates(object, id, spec, opts = {}) {
     }
 
     for (const cm of cachedMounts) {
-      const { holder, face } = buildPlateMeshPair(cm.meshName, spec, cm.w, cm.h, cm.layout);
+      const { holder, face, entry } = buildPlateMeshPair(cm.meshName, spec, cm.w, cm.h, cm.layout);
       holder.position.set(0, cm.ty, cm.pz);
       _euler.set(cm.tiltX, cm.isFront ? 0 : Math.PI, 0, "YXZ");
       holder.quaternion.setFromEuler(_euler);
       group.add(holder);
-      mounts.push({ side: cm.side, name: cm.meshName, mesh: face, layout: cm.layout, fromAnchor: false });
+      mounts.push({ side: cm.side, name: cm.meshName, mesh: face, entry, layout: cm.layout, fromAnchor: false });
     }
   }
 
   if (!mounts.length) return null;
-  object.add(group);
+  group.userData.worn = mounts.map((m) => m.entry); object.add(group);
   return { group, mounts, spec };
 }

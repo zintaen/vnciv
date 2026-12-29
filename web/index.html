@@ -95,6 +95,8 @@
   <link rel="modulepreload" href="js/app/photo.js">
   <link rel="modulepreload" href="js/ext/game/age.js">
   <link rel="modulepreload" href="js/ext/game/online.js">
+  <link rel="modulepreload" href="js/core/flag.js">
+  <link rel="modulepreload" href="js/core/touch.js">
   <link rel="modulepreload" href="js/app/contact.js">
   <link rel="modulepreload" href="js/i18n/vi-core.js">
   <link rel="modulepreload" href="js/core/moon.js">
@@ -124,11 +126,10 @@
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search places, themes, layers… (/ or Ctrl K)">
       <kbd class="search-kbd" aria-hidden="true">/</kbd>
     </div>
-    <!-- The four primary buttons (phase J, docs/DATA_CONTRACTS.md "Top bar"): Nhập vai, Hành trình, Số liệu (slots the
+    <!-- The three primary buttons (docs/DATA_CONTRACTS.md "Top bar"; the way into the 3D world is the zoom): Hành trình, Số liệu (slots the
          extensions claim with app.ui.addTopButton; main.js / app/api.js give them their icon and label) and the ⋯ menu
          (Share & download, Help, Language, the author; other extensions' items). -->
     <div class="tb-primary">
-      <button id="btn-game" data-opens="game" class="btn tb-slot tb-game" type="button"></button>
       <button id="btn-journeys" data-opens="journeys" class="btn tb-slot" type="button"></button>
       <button id="btn-data" data-opens="data" class="btn tb-slot" type="button"></button>
       <div class="tb-menu">

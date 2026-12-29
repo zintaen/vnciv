@@ -85,7 +85,10 @@ _CLOTH = "(async () => {" + _LIB + r"""
   // standing in a wind from the north: the flow is the street's wind, turned into the figure's frame
   wind(36, 0); await run(90); out.stand = local(); out.want = A.WIND.street; G.render(); out.dir = [A.WIND.uWindDir.value.x, A.WIND.uWindDir.value.y]; out.same = Math.hypot(...last().map((v, i) => v - local()[i])) < 0.02;
   // running in a calm: the flow comes from ahead
-  wind(0, 0); await run(60); out.calm = Math.hypot(...local()); G.yaw = 0; key('keydown'); for (let i = 0; i < 90; i++) { tick(); if (i % 10 === 9) await T(5); } out.run = local(); key('keyup');
+  wind(0, 0); await run(60); out.calm = Math.hypot(...local()); { // (a way with 8 m free ahead: a street lamp stood half a metre off, and he ran on the spot)
+    const free = (a) => { let m = 0.6; while (m < 8 && !W.solidStill(G.px + Math.sin(a) * m, G.py + Math.cos(a) * m, 0.35)) m += 0.2; return m; }, ways = [...Array(16)].map((_, k) => (k / 8) * Math.PI);
+    G.yaw = ways.find((a) => free(a) >= 8) ?? ways.sort((a, b) => free(b) - free(a))[0]; }
+  const p0 = [G.px, G.py]; key('keydown'); for (let i = 0; i < 90; i++) { tick(); if (i % 10 === 9) await T(5); } out.run = local(); out.ran = +Math.hypot(G.px - p0[0], G.py - p0[1]).toFixed(1); key('keyup');
   // the flags, the trees and the clothes share one wind
   const V = await import('/js/ext/game/systems/vfx.js'), f = V.flagCloth([{ x: G.px, y: G.py, kind: 0, h: 4, yaw: 0 }], W.surface);
   out.one = f.im.material.uniforms.uWindDir === A.WIND.uWindDir && f.im.material.uniforms.uWindStrength === A.WIND.uWindStrength; f.geos.forEach((g) => g.dispose()); f.mats.forEach((m) => m.dispose());
@@ -100,8 +103,8 @@ _ANIMALS = "(async () => {" + _LIB + r"""
   const meet = async (slot, car) => {
     // (one with 7 m of free way to come from, round the start or, where none lives there, two streets on)
     const free = ([x, y]) => { for (let j = 0; j < 16; j++) { const a = j / 2.55; let ok = true; for (let r = 0.5; r < 7 && ok; r += 0.5) ok = !W.solidStill(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.4); if (ok) return a; } return null; };
-    let o = null, a = 0; for (const [u, v] of [[G.px, G.py], [106, -187], [300, 200], [-300, 200]]) { W.view(u, v, 0, true); for (let i = 0; i < 60; i++) { adv(); if (i % 10 === 9) await T(100); }
-      for (const q of A().filter((q) => q.slot === slot && q.pose && !q.st && !q.p && !/^cat/.test(q.kind) && free(q.pose) != null).sort((a, b) => Math.hypot(a.x - u, a.y - v) - Math.hypot(b.x - u, b.y - v))) { a = free(q.pose); W.setRide(null); W.view(q.pose[0] + Math.cos(a) * 40, q.pose[1] + Math.sin(a) * 40, 0, true); adv(); if (A().includes(q)) { o = q; break; } } if (o) break; } // (the animals are planned anew where one looks from: one that is still among them)
+    let o = null, a = 0; for (const [u, v] of [[G.px, G.py], [106, -187], [300, 200], [-300, 200]]) { W.view(u, v, 0, true); let at = [u, v]; for (let i = 0; i < 60; i++) { adv(); if (i % 10 === 9) await T(100); }
+      for (const q of A().filter((q) => q.slot === slot && q.pose && !q.st && !q.p && !/^cat/.test(q.kind) && free(q.pose) != null).sort((a, b) => Math.hypot(a.x - u, a.y - v) - Math.hypot(b.x - u, b.y - v))) { a = free(q.pose); W.setRide(null); const to = [q.pose[0] + Math.cos(a) * 40, q.pose[1] + Math.sin(a) * 40], n = Math.ceil(Math.hypot(to[0] - at[0], to[1] - at[1]) / 25) || 1; for (let k = 1; k <= n; k++) W.view(at[0] + ((to[0] - at[0]) * k) / n, at[1] + ((to[1] - at[1]) * k) / n, 0, k === n); at = to; /* (as one who comes there: over 50 m at once is a set-down, and all are planned anew) */ adv(); if (A().includes(q)) { o = q; break; } } if (o) break; } // (the animals are planned anew where one looks from: one that is still among them)
     if (!o) return null; const [x, y] = o.pose;
     const c = Math.cos(a), s = Math.sin(a); let far = 0, up = 0, near = 99, went = false; const N = car ? 150 : 210;
     for (let i = 0; i < N; i++) {
@@ -109,8 +112,8 @@ _ANIMALS = "(async () => {" + _LIB + r"""
       const X = o.pose[0], Y = o.pose[1]; far = Math.max(far, Math.hypot(X - x, Y - y)); up = Math.max(up, o.st?.z || 0); went ||= o.st?.mode === "go";
       if (car) near = Math.min(near, Math.hypot(Math.max(0, Math.abs((X - px) * c + (Y - py) * s) - 2.2), Math.max(0, Math.abs(-(X - px) * s + (Y - py) * c) - 0.9))); if (i % 30 === 29) await T(5);
     }
-    W.setRide(null); W.view(x + c * 90, y + s * 90, 0); for (let i = 0; i < 2400 && o.st; i++) { adv(); if (i % 200 === 199) await T(5); }
-    return { kind: o.kind, far, up, near, went, back: !o.st, calm: A().filter((q) => q.st).length };
+    W.setRide(null); W.view(x + c * 40, y + s * 40, 0); /* (no farther than it was looked at from: 250 m from where the animals were planned they are planned anew, and one that is no longer among them never comes back) */ for (let i = 0; i < 2400 && o.st; i++) { adv(); if (i % 200 === 199) await T(5); }
+    return { kind: o.kind, far, up, near, went, back: !o.st, there: A().includes(o), calm: A().filter((q) => q.st).length };
   };
   out.bird = await meet('egret', false); out.dog = await meet('dog', true); out.hen = await meet('chicken', true); W.view(G.px, G.py, 0, true);
   return out;

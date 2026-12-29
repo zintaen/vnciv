@@ -151,13 +151,28 @@ export function disposeTexCpu(t) {
   t.dispose?.();
 }
 
+/** A loaded model's three sheets in their compressed twins (tools/ktx2_twins.py; its manifest's "ktx"): a quarter of the GPU memory. url(name) → where one is. → worn? (one that does not come: none is). */
+async function wearTwins(scene, url) {
+  const T = await Promise.all(["albedo", "orm", "normal"].map((n) => loadKTX2(url(n)).catch(() => null)));
+  if (!T.every(Boolean)) { T.forEach(disposeTexCpu); return false; }
+  const [a, o, n] = T, of = { map: a, normalMap: n, roughnessMap: o, metalnessMap: o, aoMap: o }, old = new Set();
+  scene.traverse((q) => { for (const m of [q.material].flat()) for (const k in of) { const w = m?.[k], t = of[k]; if (!w?.isTexture || w === t) continue; Object.assign(t, { name: w.name, wrapS: w.wrapS, wrapT: w.wrapT, channel: w.channel, anisotropy: w.anisotropy, colorSpace: w.colorSpace }); m[k] = t; old.add(w); } });
+  old.forEach(disposeTexCpu); return true;
+}
+/** A model whose sheets have twins ("ktx"): its light file (the shapes, specks for pictures) and the twins; without them, or where no twin can be read, the whole file.
+ *  get(light) → its glTF; bare: no pictures are wanted. */
+export async function twinned(ktx, bare, get, url) {
+  if (ktx && (bare || ktxOK())) try { const g = await get(true); if (bare || await wearTwins(g.scene, url)) return g; } catch { /* the whole file */ }
+  return get(false);
+}
+
 function ensureLoader() {
   return (ld ??= import("../../../vendor/three/addons/loaders/KTX2Loader.js").then(({ KTX2Loader }) =>
     new KTX2Loader().setTranscoderPath(new URL("assets/game/basis/", document.baseURI).href).setWorkerLimit(2).detectSupport(R)));
 }
 
 function scheduleIdleDispose() {
-  if (!--busy) idle = setTimeout(() => { if (!busy && ld) { ld.then((l) => l.dispose()); ld = null; } }, 3000);
+  if (!--busy) idle = setTimeout(() => { if (!busy && ld) { ld.then((l) => l.dispose(), () => {}); ld = null; /* (the game closed while it loaded: there was no renderer to ask) */ } }, 3000);
 }
 
 /** Pre-initialize KTX2 transcoder WASM in parallel during city load so first compressed texture arrives without startup stall. */

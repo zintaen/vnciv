@@ -3,6 +3,7 @@
 // for every layer through w.lakeAt (render/art/water.js landAt) and w.lakePaths (clipLand, fillWater, the city tiles).
 import { LAKE_RGB } from "../../render/art/water.js";
 import { gunzip } from "../../app/worldbin.js";
+import { turn } from "../../app/motion.js";
 
 const LAKES_URL = "assets/map/lakes2d.json.gz";
 const LAKE = `rgb(${LAKE_RGB.join(",")})`, LAKE_RIM = "rgba(214,206,160,.42)", G = 4; // G: the lake index's bucket (map units, 800 m)
@@ -91,7 +92,9 @@ export async function loadLakes() {
   const b = r.ok ? await gunzip(await r.arrayBuffer()) : null;
   const d = b && JSON.parse(new TextDecoder().decode(b));
   if (!d?.lakes) return null;
-  const lakes = d.lakes.map((o) => decode(o, d.q || 20));
+  const lakes = [];
+  let t0 = performance.now();
+  for (const o of d.lakes) { if (performance.now() - t0 > 6) { await turn(); t0 = performance.now(); } lakes.push(decode(o, d.q || 20)); }
   // the lakes in view of ctx's (world) transform, at least a device pixel across: {lakes: their Path2D, out: the view's
   // rectangle with them cut out, even-odd} (render/art/water.js clipLand, fillWater); null when none
   let last = null;
@@ -108,6 +111,7 @@ export async function loadLakes() {
     return (last = { k, lakes: all, out, x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad });
   }
 
+  await turn(); // (the paths and the index: two tasks of 40 to 90 ms, not one)
   const lakeAt = lakeIndex(lakes);
   for (const L of lakes) L.rings = null; // (the index has its own copy; drawing needs only the paths)
   return {

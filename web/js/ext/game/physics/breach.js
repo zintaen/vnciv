@@ -5,11 +5,13 @@
 // The house keeps its shadow. Frame: x east, y north, z m above the ground at the wall's foot (scene: x, up, -y).
 // ponytail: plain blocks only; a measured front, a glass tower, a house on posts and what is kept hold every blow; a storey's floor inside a tall hole is not drawn.
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3, Vector4 } from "../../../vendor/three/three.module.js";
+import { STOREY_M } from "../../../core/space.js";
+import { through } from "../../../core/rules/material.js";
 import { paintOf } from "../geom.js";
 import { wear } from "../look/shade.js";
 
 export const SLOTS = 8;
-const FRONT = 9; /* (measured/frame.js BUILT) */ const N = 56, STOREY = 3.3, TAU = Math.PI * 2;
+const FRONT = 9; /* (measured/frame.js BUILT) */ const N = 56, STOREY = STOREY_M, TAU = Math.PI * 2;
 const hash = (a, b, c = 0) => { let h = Math.imul(Math.round(a * 50) ^ 0x5bd1, 374761393) ^ Math.imul(Math.round(b * 50), 668265263) ^ Math.imul(c + 7, 2147483629 | 1); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const tri = (x) => Math.abs((x - Math.floor(x)) * 2 - 1);
 /** The jagged outline: how far it goes at angle a, as a share of the hole's half width and height (the shader's EDGE is the same). */
@@ -17,7 +19,7 @@ export const edge = (a, seed) => 0.84 + 0.08 * tri((a * 5) / TAU + seed) + 0.08 
 const far = (u, v) => (u ** 4 + v ** 4) ** 0.25, JAMB = -0.55, within = (H, t, z, k = 1) => { const u = (t - H.c) / H.hw, v = H.foot ? Math.max(JAMB, (z - H.z) / H.hh) : (z - H.z) / H.hh; return far(u, v) < k * edge(Math.atan2(v, u), H.seed); };
 
 /** The wall's class by its house: {t: m thick, e: J a square metre costs}. Guessed: nobody measured a wall. */
-export const wallOf = (D, h, area) => (h <= D.low && area <= D.small ? { t: D.thin, e: D.thin_e } : { t: D.thick, e: D.thick_e });
+export const wallOf = (D, brick, h, area) => { const t = h <= D.low && area <= D.small ? D.thin : D.thick; return { t, e: through(brick, t) }; };
 /** The hole a blow of J makes at (at m along the wall, z m up) in a wall L m long and h m high, joined with was (a hole there already); null: the wall holds.
  *  Near the wall's end it is narrower and higher, not moved aside: it opens where the fist lands (at least 1.5 m wide: he fits through). */
 export function holeOf(D, wall, J, at, z, L, h, was = null) {
@@ -26,6 +28,7 @@ export function holeOf(D, wall, J, at, z, L, h, was = null) {
   let hh = Math.min(top, Math.sqrt(all / (3.2 * 0.8))), hw = Math.min(wide, all / (3.2 * hh)); hh = Math.min(top, Math.max(hh, all / (3.2 * hw)));
   let c = at, Z = z; if (was) { const k = A / all; c = was.c * (1 - k) + at * k; Z = was.z * (1 - k) + z * k; hw = Math.max(hw, was.hw); hh = Math.max(hh, was.hh); }
   c = Math.min(L - 0.3 - hw, Math.max(0.3 + hw, c)); if (Z - hh < 0.6) Z = hh * 0.75; // (so near the ground it goes down to it, at its full width)
+  const f = Math.floor((Z - 0.6) / STOREY) * STOREY; if (f > 0 && Z - hh > f - 1.2 && Z - hh * 0.92 < f + 0.6) { const to = Math.min(Z + hh, h - 0.3); hh = (to - f - 0.02) / 2; Z = to - hh; } // (upstairs too: a blow at the height of who stands on that floor opens it down to the floor, no stub under the knee is left that he cannot step over, none of the storey below is opened)
   return { c, z: Math.min(Z, h - 0.3 - hh), hw, hh };
 }
 /** A hole that reaches the ground goes straight down to it from JAMB on: how far out, as a share of its half width, on side s. */
@@ -71,8 +74,8 @@ for (int i = 0; i < ${SLOTS}; i++) { vec4 a = brAt[i], b = brTo[i]; if (a.w <= 0
 const isWall = (m) => m?.isMaterial && m.userData.wall, walled = (o) => o.isMesh && Array.isArray(o.material) && o.material.some(isWall);
 
 const BRICK = [[0.36, 0.13, 0.07], [0.42, 0.17, 0.09], [0.31, 0.11, 0.06]], PLASTER = [0.34, 0.31, 0.27];
-/** @param env {W, E, D: physics.json breach, S, put(q, src, key, parts, p, rot) → the body's record, returns, rewall(x0, y0, x1, y1): the walls' bodies there anew} */
-export function createBreach({ W, E, D, S, put, returns, rewall }) {
+/** @param env {W, E, D: physics.json breach, brick: its material, S, put(q, src, key, parts, p, rot) → the body's record, returns, rewall(x0, y0, x1, y1): the walls' bodies there anew, shops(): the measured streets' broken shop fronts (measured/shopfront.js), whose ways are holes too} */
+export function createBreach({ W, E, D, brick, S, put, returns, rewall, shops = () => null }) {
   const list = [], v3 = new Vector3(), q4 = new Quaternion(), out = [0, 0, 0]; let ids = 0, look = 0, asked = 0;
   const local = (H, x, y) => { const dx = x - H.a[0], dy = y - H.a[1]; return [dx * H.t[0] + dy * H.t[1], dx * H.n[0] + dy * H.n[1]]; }, scene = (H, t, n, z) => [H.a[0] + H.t[0] * t + H.n[0] * n, H.g + z, -(H.a[1] + H.t[1] * t + H.n[1] * n)];
   /** The hole a body of radius r, tall m high, with its feet z m over the surface has room in at (x, y): {floor (over the surface too), H}, else null. */
@@ -83,12 +86,12 @@ export function createBreach({ W, E, D, S, put, returns, rewall }) {
       if (n <= -(H.wall.t + r) && n >= -H.R.depth + r && t >= H.R.t0 + r && t <= H.R.t1 - r && z >= up(H.R.z0) - 0.35 && z + tall <= H.R.z1 - e) return { floor: up(H.R.z0), H };
       const w = H.hw * 0.92 - r, lo = up(H.z - H.hh * 0.92); if (n > -(H.wall.t + r) && Math.abs(t - H.c) <= w && z >= lo - 0.35 && z + tall <= H.z + H.hh * 0.92 - e) return { floor: lo, H };
     }
-    return null;
+    return shops()?.open(W.surface, x, y, r, z, tall, view) || null;
   }
-  const flr = (x, y) => W.floor?.(x, y) ?? 0;
+  const flr = (x, y) => W.floor?.(x, y) ?? 0, rooms = () => { const L = shops()?.ways; return L?.length ? [...list, ...L] : list; };
   /** A line of the camera or of a blow that met a wall at the share f of its way: does it go on through a hole? */
   function ray([ax, ay, az, bx, by, bz, , r0 = 0, r1 = r0], f) {
-    if (!list.some((H) => { const [x, , y] = scene(H, H.c, 0, 0), L = Math.hypot(bx - ax, by - ay) || 1, k = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (-y - ay) * (by - ay)) / (L * L))); return Math.hypot(ax + (bx - ax) * k - x, ay + (by - ay) * k + y) < H.hw + H.R.depth + 1; })) return f;
+    if (!rooms().some((H) => { const [x, , y] = scene(H, H.c, 0, 0), L = Math.hypot(bx - ax, by - ay) || 1, k = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (-y - ay) * (by - ay)) / (L * L))); return Math.hypot(ax + (bx - ax) * k - x, ay + (by - ay) * k + y) < H.hw + H.R.depth + 1; })) return f;
     const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay, bz - az) / 0.15)), za = az + flr(ax, ay), zb = bz + flr(bx, by);
     for (let i = Math.max(1, Math.floor(f * n)); i <= n; i++) { const k = i / n, x = ax + (bx - ax) * k, y = ay + (by - ay) * k, z = za + (zb - za) * k, r = Math.max(0.02, r0 + (r1 - r0) * k); if (W.block.roof(x, y, r) > z && !open(x, y, r, z - W.surface(x, y), 0.3 /* (the view does not cut the ceiling open) */, true)) return (i - 1) / n; }
     return 1;
@@ -201,7 +204,7 @@ export function createBreach({ W, E, D, S, put, returns, rewall }) {
     const at = (x - a[0]) * t[0] + (y - a[1]) * t[1], g = W.ground?.(x, y) ?? W.surface(x, y), id = `${hit.k}|${a.map((v) => v.toFixed(1))}`, say = (state, H) => ({ kind: "wall", id, state, p: [a[0] + t[0] * at, a[1] + t[1] * at, z], n: [hit.nx, hit.ny], w: H ? 2 * H.hw : 0, h: H ? 2 * H.hh : 0 });
     const look = paintOf(hit.own || hit.ring, hit.tags, hit.h); if (!W.kept || W.kept.knows?.(x, y) === false || W.kept(x, y) || W.kept(a[0] + (t[0] * Lw) / 2, a[1] + (t[1] * Lw) / 2) || hit.src === FRONT || hit.src < 0 || look.glass) return say("kept");
     let A = 0; for (let i = 0, j = hit.ring.length - 2; i < hit.ring.length; j = i, i += 2) A += (hit.ring[j] * hit.ring[i + 1] - hit.ring[i] * hit.ring[j + 1]) / 2;
-    const wall = wallOf(D, hit.h, Math.abs(A)), was = list.find((H) => H.wid === id && Math.abs(at - H.c) < H.hw + 1.5 && Math.abs(z - g - H.z) < H.hh + 1.5), size = holeOf(D, wall, J * share, at, z - g, Lw, hit.h, was); const F = { a, t, n: [hit.nx, hit.ny], g, L: Lw, h: hit.h, low: W.surface(x, y) - g + 0.02 }, crack = () => { const q = Math.sqrt((J * share) / wall.e); if (q > 0.12) { if (only.length > 7) away(only.shift().m); only.push({ m: cracks(F, () => [at, z - g], Math.min(2.5, Math.max(0.35, 1.3 * q)), Math.round(at * 10 + z * 10)), t: 0 }); } return say("cracked"); }; if (!size) return crack();
+    const wall = wallOf(D, brick, hit.h, Math.abs(A)), was = list.find((H) => H.wid === id && Math.abs(at - H.c) < H.hw + 1.5 && Math.abs(z - g - H.z) < H.hh + 1.5), size = holeOf(D, wall, J * share, at, z - g, Lw, hit.h, was); const F = { a, t, n: [hit.nx, hit.ny], g, L: Lw, h: hit.h, low: W.surface(x, y) - g + 0.02 }, crack = () => { const q = Math.sqrt((J * share) / wall.e); if (q > 0.12) { if (only.length > 7) away(only.shift().m); only.push({ m: cracks(F, () => [at, z - g], Math.min(2.5, Math.max(0.35, 1.3 * q)), Math.round(at * 10 + z * 10)), t: 0 }); } return say("cracked"); }; if (!size) return crack();
     let H = was; if (!H) { const s = [...Array(SLOTS).keys()].find((k) => !list.some((K) => K.slot === k)); if (s == null) return crack(); H = { id: ++ids, wid: id, hit, slot: s, a, t, n: [hit.nx, hit.ny], L: Lw, h: hit.h, g, wall, paint: look.paint, seed: 0, bits: [], tau: 0, tauO: 0, split: 0, yaw: Math.atan2(hit.nx, -hit.ny), old: null }; }
     const before = was ? { c: H.c, z: H.z, hw: H.hw, hh: H.hh, seed: H.seed, R: H.R } : null; Object.assign(H, size, { old: before, seed: 0.01 + hash(at, z, H.id) }); const R = space(H, hit.ring); if (!R) { if (before) Object.assign(H, before); return say("cracked"); } H.R = R; const G1 = [-1, 0, 1].map((k) => { const q = scene(H, H.c + k * H.hw, 0, 0); return W.surface(q[0], -q[2]) - g; }); H.foot = !R.z0 && H.z + JAMB * H.hh < 1; H.low = Math.min(...G1); // (g: where the house is drawn from; its ground may lie lower)
     const free = D.most - list.reduce((s, K) => s + K.bits.length, 0) - 12 * (SLOTS - list.length - (was ? 0 : 1)), C = free < 6 ? [] : cells(H, D.piece, Math.min(D.each, free)); if (!was && !C.length) return crack(); if (!was) list.push(H);
@@ -217,8 +220,8 @@ export function createBreach({ W, E, D, S, put, returns, rewall }) {
   }
   function close(H) { list.splice(list.indexOf(H), 1); slot(H, false); wearHoles(H, false); away(H.room); away(H.mesh); away(H.cracks); sweep(H); for (const h of H.fixed) E.drop(h); const c = scene(H, H.c, 0, 0), e = H.hw + H.R.depth + 1; rewall(c[0] - e, c[2] - e, c[0] + e, c[2] + e); }
   const api = {
-    list, open, ray, strike, probes, /** From where to where (m in the scene) is a cell of the walls' bodies there open for a hole or its room? null: not at all. (Half a cell wider: they are coarser than the wall.) */
-    gap(x, y) { let q = null; for (const H of list) { const [t, n] = local(H, x, y); if (!(n < 0.4 && n > -H.R.depth - 0.1 && (n > -0.4 ? Math.abs(t - H.c) < H.hw + 0.4 : t > H.R.t0 - 0.2 && t < H.R.t1 + 0.2))) continue; const wall = n > -0.4, lo = H.foot || !(wall ? 1 : H.R.z0) ? -Infinity : H.g + (wall ? H.z - H.hh : H.R.z0) - 0.1, hi = H.g + (wall ? H.z + H.hh : H.R.z1) + 0.1; q = q ? [Math.min(q[0], lo), Math.max(q[1], hi)] : [lo, hi]; } return q; },
+    list, rooms, floor: (x, y) => { const s = shops(); return s?.ways.length ? s.floor(x, y) : null; }, open, ray, held, strike, probes, /** From where to where (m in the scene) is a cell of the walls' bodies there open for a hole or its room? null: not at all. (Half a cell wider: they are coarser than the wall.) */
+    gap(x, y) { let q = null; for (const H of list) { const [t, n] = local(H, x, y); if (!(n < 0.4 && n > -H.R.depth - 0.1 && (n > -0.4 ? Math.abs(t - H.c) < H.hw + 0.4 : t > H.R.t0 - 0.2 && t < H.R.t1 + 0.2))) continue; const wall = n > -0.4, lo = H.foot || !(wall ? 1 : H.R.z0) ? -Infinity : H.g + (wall ? H.z - H.hh : H.R.z0) - 0.1, hi = H.g + (wall ? H.z + H.hh : H.R.z1) + 0.1; q = q ? [Math.min(q[0], lo), Math.max(q[1], hi)] : [lo, hi]; } return q || shops()?.gap(x, y) || null; },
     /** What the bodies ask of what they are pieces of (street.js put src). */
     body: (q) => (q.mark = new Group()), take() {}, give(q) { q.mark = null; q.home = true; E.hold(q.b.h, true); }, gone: (q, moved) => q.home && !moved, let(q) { q.home = q.off = true; }, rows: () => list.flatMap((H) => H.bits.filter((q) => !q.off).map((q) => [q, q.p[0], -q.p[2]])), stand() {},
     step(dt) {

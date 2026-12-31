@@ -1,6 +1,7 @@
 # What comes from outside or decides what goes into the game: looked at before it goes in, yet no working rule. It stays above the rules: the last line that fits counts.
-/web/data/game/measured/ @zintaen
-/tools/blender/recipes/ @zintaen
+# Main developers (people with write access) accept contributions beside the owner, in these two folders only. One more: put the name at the end of both lines.
+/web/data/game/measured/ @zintaen @quoc-cuongnguyen-stack
+/tools/blender/recipes/ @zintaen @quoc-cuongnguyen-stack
 /data/entity-review.json @zintaen
 # Working rules: only the owner changes them (docs/agents/RULES.md). GitHub reads this file from main and asks for the owner's approval.
 AGENTS.md @zintaen

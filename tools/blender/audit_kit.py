@@ -72,7 +72,9 @@ def _load_script(fname, tail):
 
 
 def _tri_cap(name, pack):
-    if pack in ("trees", "cover", "props"):
+    if pack == "trees":
+        return 4200  # (bent sprays instead of big crossed cards)
+    if pack in ("cover", "props"):
         return 3000
     if name == "cay_da":
         return 12000

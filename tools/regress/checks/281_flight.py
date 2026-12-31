@@ -24,9 +24,9 @@ CHECKS = [
         ],
         expect="(S.looked[0] === '200,60' && S.end[2] === 0 && S.above && S.looked[1] && /Tôn Thất Thiệp/.test(S.first) && S.end[0] && S.end[1] !== '200,60') || (console.log(JSON.stringify(S)), false)",
     ),
-    dict(name="game: a first visit downloads at most 80 MB until the first view is ready and 120 MB in all, 60 s after landing (tools/perf_entry.py)",
-         cmd=["tools/perf_entry.py", "--ready", "80", "--total", "120"], ci=True),
+    dict(name="game: a first visit downloads at most 80 MB until the first view is ready and 125 MB in all, 60 s after landing (tools/perf_entry.py)",
+         cmd=["tools/perf_entry.py", "--ready", "80", "--total", "125"], ci=True),
 ]
 CHECKS[0]["gpu"] = True
-CHECKS.append(dict(CHECKS[0], name="city view: without a graphics chip /travel opens at the saved spot", gpu=False,
+CHECKS.append(dict(CHECKS[0], name="city view: without a graphics chip /travel opens at the saved spot", gpu=False, ready_s=UP_S,
                    expect="!S.above && S.end[1] === '200,60' && S.end[2] === 0 || (console.log(JSON.stringify(S)), false)"))

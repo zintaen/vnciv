@@ -49,6 +49,16 @@ class Compare(unittest.TestCase):
                 with self.subTest(left):
                     self.assertEqual(any("mất bộ phận head" in t for t in self.no(n, left_out=left)), gone)
 
+    def test_a_state_is_not_lost_and_the_wanted_ones_are_there(self):
+        n = mc.new_one(self.old, self.f["right"], {})
+        s = lambda i, ok, must=False: dict(id=i, vi=i.upper(), ok=ok, must=must)  # noqa: E731
+        for new, left, word in (([s("door", True), s("sit", True, True)], {}, None), ([s("door", False), s("sit", True, True)], {}, "mất chế độ door"), ([s("sit", True, True)], {}, "mất chế độ door"),
+                                ([s("sit", True, True)], {"door": dict(why="none on this type", source="the maker's sheet")}, None), ([s("door", True), s("sit", False, True)], {}, "chưa có chế độ phải có: SIT (sit)")):
+            with self.subTest(new=new, left=left), mock.patch.object(mc.model_states, "gaps", lambda *a: {}), mock.patch.object(mc.model_states, "states", lambda m: new if m is n else [s("door", True), s("sit", False, True)]):
+                L = [t for t in self.no(n, left_out=left) if "chế độ" in t]
+                self.assertEqual(len(L), int(bool(word)), L)
+                self.assertTrue(not word or word in L[0], L)
+
     def test_heavier_only_with_a_reason(self):
         n = {**mc.new_one(self.old, self.f["right"], {}), "levels": [4000, 900, 100]}
         self.assertTrue(any("4.000 tam giác, mẫu cũ 18" in t for t in self.no(n)))
@@ -156,7 +166,7 @@ class Pictures(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             self.assertEqual(mp.outlines(png(50, 150), png(44, 160), 50, Path(t) / "o.png"), ((200, 120), (232, 120), 20, 0))
             self.assertEqual(mp.outlines(png(50, 150), png(0, 0), 50, Path(t) / "o.png")[1], (0, 0))
-        g = {"nodes": [dict(name="a-0"), dict(name="a-1", extras=dict(ref=[dict(photo="https://x.org/1", licence="CC BY 4.0", gen="2018"), dict(photo="https://google.com/x")]))]}
+        g = {"nodes": [dict(name="a-0"), dict(name="a-1", extras=dict(ref=[dict(photo="https://x.org/1", licence="CC BY 4.0", gen="2018"), dict(photo="https://lh5.googleusercontent.com/x")]))]}
         with mock.patch.object(mp.ms, "head", lambda f: g):
             self.assertEqual(mp.photos("f", "a-1"), [("https://x.org/1", "2018, giấy phép: CC BY 4.0")])
         h = mp.page("x", [(True, "bằng mẫu cũ"), (False, "kém hơn")], [("https://x.org/1", "<b>", "mẫu cũ"), ("javascript:alert(1)", "", "mẫu mới")], [], [])
@@ -164,6 +174,15 @@ class Pictures(unittest.TestCase):
         self.assertNotIn('href="javascript', h)
         self.assertIn("&lt;b&gt;", h)
         self.assertLess(h.index("kém hơn"), h.index("bằng mẫu cũ"))
+
+
+class Alone(unittest.TestCase):
+    def test_the_heaviest_is_only_known_where_all_models_are(self):
+        new = dict(cls="house", levels=[900])
+        for file, n, want in ((Path(__file__), 1000, True), (Path(__file__), 100, False), (Path("not-fetched.glb"), 100, True)):
+            M = {"a": dict(cls="house", levels=[n], file=Path(__file__)), "b": dict(cls="house", levels=[], file=file)}
+            with mock.patch.object(mc.ms, "models", return_value=M), mock.patch.object(mc.ms, "steps", return_value=[]), mock.patch.object(mc.model_states, "without", return_value=()):
+                self.assertEqual([ok for ok, _ in mc.alone(new)], [want])
 
 
 if __name__ == "__main__":

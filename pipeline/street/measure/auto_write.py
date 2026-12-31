@@ -32,7 +32,7 @@ def main():
         if s<.03: doubt("kerb",g[0][0],None,"no clear step seen here on one side")
     # heights: the photos where most columns agree, else Google's Open Buildings 2023 (CC BY 4.0) where it covers the street
     try:
-        from pyproj import Transformer; import shapely; T=Transformer.from_crs(4326,32648,always_xy=True); Z=np.load("joint/ob.npz"); B,t=Z["a"],Z["t"]
+        from pyproj import Transformer; import shapely; Z=np.load("joint/ob.npz"); T=Transformer.from_crs(4326,int(Z["zone"]) if "zone" in Z else 32648,always_xy=True); B,t=Z["a"],Z["t"]
         def ob(side,a0,a1,o):
             s=1 if side=="left" else -1; p=[T.transform(q[0]/KX+X0,q[1]/KY+Y0) for q in (xy(a,o+s*d)[0] for a,d in((a0,1.5),(a1,1.5),(a1,11),(a0,11)))]; q=shapely.Polygon(p).buffer(0); x0,y0,x1,y1=q.bounds; c0,c1=int((x0-t[2])/t[0]),int((x1-t[2])/t[0])+1; r0,r1=int((y1-t[5])/t[4]),int((y0-t[5])/t[4])+1
             if min(r0,c0)<0 or r1>B.shape[1] or c1>B.shape[2]: return None

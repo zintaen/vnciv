@@ -148,7 +148,7 @@ function detail() {
   const { s } = sel, l = s ? s.l : sel.l, ward = s ? s.ward : sel.ward, where = ward ? `${ward.full}, ${provName.get(ward.p)}` : "";
   const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
   return `<h3 class="cs-card-title">${esc(s ? s.name : sel.name || `Ô 800 m ở ${ward.full}`)}</h3><p class="cs-caption">${esc(where)}</p>
-    <p class="lv-level">${chip(l)}<b>Mức ${STATES[l].id}</b> ${esc(nameOf(l))}</p>
+    <p class="lv-level">${chip(l)}<b>${esc(nameOf(l))}</b></p>
     <dl class="lv-dl">${row("Dài", s && `${s.m.toLocaleString("vi")} m`)}${row(s?.src?.length && s.sha ? "Ảnh chụp ngày" : "Ghi nhận ngày", s && day(s.seen))}${row("Số liệu đổi ngày", s && day(s.changed))}${row("Duyệt ngày", s && day(s.day))}
     ${row("Còn thiếu", s ? (s.miss.length ? `<ul>${s.miss.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : l === 4 ? "không" : "chỉ còn chờ duyệt") : l === 5 ? "Có đường nét nhà từ bản đồ mở, nhưng ô này chưa được dựng vào game." : l ? esc(NONE) : "Nguồn mở chưa có nhà nào ở ô này. Nếu ngoài đời có nhà thì đây là chỗ dữ liệu còn trống.")}
     ${row("Nguồn", s ? esc((s.src || []).join(", ")) : l ? "OpenStreetMap, Microsoft Building Footprints" : "OpenStreetMap, Microsoft Building Footprints (đều không có nhà)")}</dl>
@@ -157,15 +157,15 @@ function detail() {
 }
 function side() {
   const all = total(W), sum = all.reduce((a, b) => a + b, 0);
-  host.querySelector(".lv-filter").innerHTML = SHOWN.map((l) => `<button type="button" class="lv-chip" data-l="${l}" aria-pressed="${on.has(l)}" title="${esc(nameOf(l))}">${chip(l)}<span><b>${STATES[l].id} · ${esc(shortOf(l))}</b><small>${km(all[l])} km · ${pct(all[l] / sum)}</small></span></button>`).join("");
+  host.querySelector(".lv-filter").innerHTML = SHOWN.map((l) => `<button type="button" class="lv-chip" data-l="${l}" aria-pressed="${on.has(l)}" title="${esc(nameOf(l))}">${chip(l)}<span><b>${esc(shortOf(l))}</b><small>${km(all[l])} km · ${pct(all[l] / sum)}</small></span></button>`).join("");
   host.querySelector(".lv-detail").innerHTML = detail();
   const list = levels().doc.streets.filter((s) => on.has(s.l));
-  host.querySelector(".lv-streets:not(.lv-news)").innerHTML = `<h3 class="cs-card-title">Đường đang làm và đã dựng (${list.length})</h3>${list.length ? `<ul>${list.map((s) => `<li><button type="button" data-s="${esc(s.id)}"${sel?.s?.id === s.id ? ' aria-current="true"' : ""}>${chip(s.l)}<span>${esc(s.name)}<small>${s.l} · ${esc(shortOf(s.l))}${s.ward ? ` · ${esc(s.ward.n)}` : ""} · ${s.m} m</small></span></button></li>`).join("")}</ul>` : `<p class="cs-caption">Không có đường nào ở các mức đang chọn.</p>`}`;
+  host.querySelector(".lv-streets:not(.lv-news)").innerHTML = `<h3 class="cs-card-title">Đường đang làm và đã dựng (${list.length})</h3>${list.length ? `<ul>${list.map((s) => `<li><button type="button" data-s="${esc(s.id)}"${sel?.s?.id === s.id ? ' aria-current="true"' : ""}>${chip(s.l)}<span>${esc(s.name)}<small>${esc(shortOf(s.l))}${s.ward ? ` · ${esc(s.ward.n)}` : ""} · ${s.m} m</small></span></button></li>`).join("")}</ul>` : `<p class="cs-caption">Không có đường nào ở các mức đang chọn.</p>`}`;
   const P = open?.p ? W.filter((w) => w.c.p === open.p) : [...provName].map(([p, n]) => ({ p, n, m: total(W.filter((w) => w.c.p === p)) }));
   const key = (w) => { const t = w.m.reduce((a, b) => a + b, 0) || 1; return -(w.m[4] * 4 + w.m[3] * 3 + w.m[2] * 2) * 1e3 - w.m[1] / t; };
   const rows = P.filter((w) => w.m.some((v, l) => v && on.has(l))).sort((a, b) => key(a) - key(b) || (a.n || a.c.n).localeCompare(b.n || b.c.n, "vi"));
   host.querySelector(".lv-shares").innerHTML = `<h3 class="cs-card-title">${open?.p ? `<button type="button" class="cs-link" data-back>Cả nước</button> › ${esc(provName.get(open.p))}` : "Tỉ lệ theo tỉnh, thành"}</h3><p class="cs-caption">Phần đường (tính theo km) ở mỗi mức; bấm để ${open?.p ? "tới phường, xã" : "xem từng phường, xã"}.</p>
-    <ul>${rows.map((w) => { const t = w.m.reduce((a, b) => a + b, 0) || 1; return `<li><button type="button" ${w.p ? `data-p="${w.p}"` : `data-w="${w.c.id}"`}${open?.c && w.c === open.c ? ' aria-current="true"' : ""}><span>${esc(w.n || w.c.full)}<small>${w.m[2] + w.m[3] + w.m[4] ? `đo và dựng ${pct((w.m[2] + w.m[3] + w.m[4]) / t)} · ` : ""}khối tạm trong game ${pct(w.m[1] / t)}${w.m[5] ? `, chưa vào game ${pct(w.m[5] / t)}` : ""}</small></span>${bar(w.m)}</button></li>`; }).join("")}</ul>`;
+    <ul>${rows.map((w) => { const t = w.m.reduce((a, b) => a + b, 0) || 1; return `<li><button type="button" ${w.p ? `data-p="${w.p}"` : `data-w="${w.c.id}"`}${open?.c && w.c === open.c ? ' aria-current="true"' : ""}><span>${esc(w.n || w.c.full)}<small>${w.m[2] + w.m[3] + w.m[4] ? `đang và đã dựng ${pct((w.m[2] + w.m[3] + w.m[4]) / t)} · ` : ""}khối tạm trong game ${pct(w.m[1] / t)}${w.m[5] ? `, chưa vào game ${pct(w.m[5] / t)}` : ""}</small></span>${bar(w.m)}</button></li>`; }).join("")}</ul>`;
 }
 /** What came since each street was last looked at (python -m pipeline street news, on this computer only): one plain list. */
 async function news() {
@@ -208,6 +208,8 @@ function wire() {
     else if (q.s) { const o = levels().S.find((r) => r.s.id === q.s); sel = { s: o.s }; side(); fit(o.box, 0.4); }
   });
 }
+/** To a place of the map, as if it had been clicked there. */
+export function spot(x, y) { fit([x - 2, y - 2, x + 2, y + 2]); pick(canvas().clientWidth / 2, canvas().clientHeight / 2); }
 export async function renderStreets(el) {
   if (host) { el.hidden = false; draw(); return; }
   host = el;

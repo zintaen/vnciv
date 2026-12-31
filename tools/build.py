@@ -28,6 +28,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from pipeline import catalogue  # noqa: E402
 from pipeline.licences import NOT_SHIPPED  # noqa: E402  (data files left out of the site)
 
 ESBUILD = ["npx", "--yes", "esbuild@0.28.2"]
@@ -328,7 +329,7 @@ def bundle(out, js_out="js"):
         shutil.copytree(WEB / "js", src, ignore=shutil.ignore_patterns("*.test.mjs", "*.test.js"))
         exts, workers = stage(src, js_out=js_out)
         dest = (out / js_out).resolve()
-        entries = ["main.js", "app/fresh.js", "travel.js", "i18n/vi-core.js", "i18n/vi-more.js", *exts]
+        entries = ["main.js", "app/fresh.js", "travel.js", "i18n/vi-core.js", "i18n/vi-more.js", *(["danh-muc.js"] if catalogue.PUBLIC else []), *exts]
         esbuild(src, *entries, "--bundle", "--splitting", "--format=esm", f"--outdir={dest}", "--outbase=.",
                 "--entry-names=[dir]/[name]", "--chunk-names=chunks/[name]-[hash]", f"--metafile={tmp}/meta.json",
                 "--external:node:module")  # (jolt-physics.js asks for it under node only)
@@ -354,15 +355,22 @@ def bundle(out, js_out="js"):
     return meta
 
 
+def left_out(d, names):
+    """What of a folder of web/ is not copied. packs/: kit.json's source files. The shared catalogue: only once the owner has opened BUILD."""
+    d = Path(d).relative_to(WEB).as_posix()
+    page = {} if catalogue.PUBLIC else {n for f in catalogue.PAGE for at, _, n in [f.rpartition("/")] if (at or ".") == d}
+    return ({".": {"js", "dev"}, "data": NOT_SHIPPED, "assets/game": {"packs"}}.get(d, set()) | set(page)) & set(names)
+
+
 def build(out):
     out = Path(out)
     if out.exists():
         shutil.rmtree(out)
-    shutil.copytree(WEB, out, ignore=lambda d, names: {"js", "dev"} & set(names) if Path(d) == WEB else
-                    (NOT_SHIPPED & set(names) if Path(d) == WEB / "data" else
-                     ({"packs"} & set(names) if Path(d) == WEB / "assets/game" else set())))  # packs/: kit.json's source files
+    shutil.copytree(WEB, out, ignore=left_out)
+    if catalogue.PUBLIC:
+        (out / catalogue.OUT.removeprefix("web/") / "state.json").write_bytes(catalogue.state_now())
     meta = bundle(out)
-    esbuild(out / "css", *[p.name for p in (WEB / "css").glob("*.css")], f"--outdir={out / 'css'}", "--allow-overwrite")
+    esbuild(out / "css", *[p.name for p in (out / "css").glob("*.css")], f"--outdir={out / 'css'}", "--allow-overwrite")
     html = (out / "index.html").read_text()
     for name in INLINE_CSS:
         css = (out / "css" / f"{name}.css").read_text().strip()

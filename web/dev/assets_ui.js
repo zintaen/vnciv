@@ -429,7 +429,7 @@ export function cdnBadge(status) {
   return badge("Trong Git", { tone: "primary", icon: ICONS.info });
 }
 
-export function showToast({ title, description = "", tone = "info", actionLabel = "", onAction = null, timeout = 6500 }) {
+export function showToast({ title, description = "", tone = "info", actionLabel = "", onAction = null, timeout = actionLabel ? 12000 : 6500 }) {
   const root = document.getElementById("toast-root");
   if (!root) return;
   const el = document.createElement("div");
@@ -452,7 +452,8 @@ export function showToast({ title, description = "", tone = "info", actionLabel 
     el.querySelector(".cs-toast-action button").onclick = () => { remove(); onAction(); };
   }
   root.append(el);
-  if (timeout > 0) setTimeout(remove, timeout);
+  const end = () => (el.matches(":hover, :focus-within") ? setTimeout(end, 2000) : remove()); // (nothing goes away under the hand)
+  if (timeout > 0) setTimeout(end, timeout);
 }
 
 export function showConfirmDialog({ title, description, confirmLabel = "Xác nhận", cancelLabel = "Hủy", tone = "danger", onConfirm }) {

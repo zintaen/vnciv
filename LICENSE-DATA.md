@@ -19,7 +19,7 @@ source's licence into one of these classes:
 | `odbl` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): anything derived from OpenStreetMap | "© OpenStreetMap contributors"; a derived database stays ODbL (share-alike) |
 | `by-sa` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): anything containing Wikipedia text | Credit; adaptations stay CC BY-SA (share-alike) |
 | `nc` | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (e.g. Global Fishing Watch) | Credit; **non-commercial use only** |
-| `nc-sa` | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): FABDEM (the true heights inside the towns, `web/data/game/heights/`) | Credit; **non-commercial use only**; adaptations stay CC BY-NC-SA. Kept in files of its own, never inside the OpenStreetMap-derived ones |
+| `nc-sa` | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): FABDEM (the true heights inside the towns, `web/data/game/heights/`; the country's fine ground and the roads' heights, the tile archives `vnciv_fine_<sha>.pmtiles` and `vnciv_road_heights_<sha>.pmtiles`, listed under `archives`) | Credit; **non-commercial use only**; adaptations stay CC BY-NC-SA. Kept in files of its own, never inside the OpenStreetMap-derived ones |
 
 The rule: **the strongest obligation wins.** A file carries every share-alike or non-commercial licence among its
 sources; if it has none, the strongest of the rest (attribution over public domain).

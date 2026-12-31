@@ -9,7 +9,7 @@ import { eraOf } from "../people/plan.js";
 import { setMix } from "./mix.js";
 import { MOTO_M as MOTO_LEN } from "../twofive/kinds.js";
 import { spriteQueue } from "./atlas.js";
-import { freshDoc, weatherAt as wxAt, freshWeather, vnParts } from "../../core/clock.js";
+import { freshDoc, weatherAt as wxAt, freshWeather, rainLevel, vnParts } from "../../core/clock.js";
 import { mapToLonLat } from "../../core/util.js";
 import { roadWidths, roadGround, roadLanes } from "../../render/art/improvements.js";
 import { symbolPxPerM } from "../../core/scale.js";
@@ -124,7 +124,7 @@ export function install(app) {
     const k = `${c.region}|${c.landcover}|${c.place}|${c.lane}`;
     let q = cums.get(k);
     if (q) return q;
-    const rain = WX.rain >= 0.5 ? 1 : 0;
+    const rain = rainLevel(WX.rain) > 0 ? 1 : 0;
     const ks = calibrate(E.query("vehicle", { ...c, month: WX.month, h: WX.h, day: WX.day, mood: { rain, raincoat: rain ? 0.6 : 0 } })
       .map((r) => ({ a: E.archetype(r.id), w: r.w })).filter((r) => r.a), null);
     let s = 0;
@@ -250,7 +250,7 @@ export function install(app) {
     WX.month = p.m; WX.h = vnHour(ms); WX.day = day; WX.rain = freshWeather(wxAt(freshDoc(app.atmos?.doc, ms), lon, lat, ms))?.mm ?? 0;
     level = roadLevel(WX.h, day);
     night = app.daynight?.on ? 1 - app.daynight.daylight(cam.x, cam.y) : 0;
-    const key = `${Math.floor(WX.h)}|${p.m}|${day.tet}|${day.tetRun}|${WX.rain >= 0.5}`;
+    const key = `${Math.floor(WX.h)}|${p.m}|${day.tet}|${day.tetRun}|${rainLevel(WX.rain) > 0}`;
     if (key !== mixKey) { mixKey = key; cums = new Map(); }
   }
   // Head- and tail-lights (a warm cone ahead, a red dot behind) and boat lamps, three fills for all, added light.

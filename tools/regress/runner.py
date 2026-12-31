@@ -122,6 +122,7 @@ CHECK_SCOPE = {
     "279_resize3d.py": "3d",
     "277_travel_route.py": "3d",
     "300_shell3d.py": "3d",
+    "306_twin_roads.py": "3d",
 }
 
 
@@ -283,7 +284,7 @@ def run(browser, c):
             # (a link into the role-play loads the map's extensions, READY, only once the mode is left (main.js mapShown): there
             # the game's own signal, its scene built and the loading screen gone)
             game = "ready" not in c and re.search(r"[#&]game=", u)
-            pg.wait_for_function(GAME_READY if game else c.get("ready", READY), timeout=180000 if game else 60000)
+            pg.wait_for_function(GAME_READY if game else c.get("ready", READY), timeout=180000 if game else c.get("ready_s", 60) * 1000)  # (ready_s: a check's own wait, its reason beside it)
             pg.wait_for_timeout(1500)
 
         goto(c.get("url", ""))
@@ -341,7 +342,7 @@ def run(browser, c):
         if isinstance(ok, str) and ok.startswith("NOT RUN"):  # (it says itself that it met too little to judge)
             return ok
         if not ok:
-            return f"expect false: {c['expect'][:160]}" + (f"\n     saved: {saved}" if saved else "") + "".join(f"\n     log: {x}" for x in logs[-3:])
+            return f"expect false: {c['expect'][:160]}" + (f"\n     saved: {saved}" if saved else "") + "".join(f"\n     log: {x}" for x in logs[-3:]) + "".join(f"\n     page error: {x}" for x in errs[:3])
         if took := [x for x in logs if x.startswith("TOOK ")]:  # (a check that waits long says how long it took, passed or not: a slowdown shows)
             print(*took, sep="\n", flush=True)
         if os.environ.get("STUTTER"):  # (a measurement: its values are wanted when it passes too)
@@ -418,15 +419,19 @@ def main():
                 err = f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
             print(f"{'NOT RUN' if err and err.startswith('NOT RUN') else 'FAIL' if err else 'PASS'} {c['name']} ({time.time() - t:.1f}s)" + (f"\n     {err}" if err else "") + (f"\n     {c['note']}" if c.get("note") else ""), flush=True)
             return err
+        told = []  # tells="why": the check runs and prints its figures, a red one decides nothing (and is never counted as passed); for one release, the reason in its file
         first = {}  # every first-try failure: name → its error (the values the expect logged)
         for c in todo:
             if err := one(c):
                 if err.startswith("NOT RUN"):
                     unseen.append(c)
                     continue
+                if c.get("tells"):
+                    told.append(c)
+                    continue
                 fails.append(c)
                 first[c["name"]] = err
-        todo = [c for c in todo if c not in unseen]  # (never counted as passed)
+        todo = [c for c in todo if c not in unseen and c not in told]  # (never counted as passed)
         if fails and os.environ.get("REGRESS_RETRY"):  # CI: a failed check runs once more; it fails the run only if it
             print("\nretrying the failed checks once")  # fails twice (passing then: FLAKY, reported, not blocking)
             flaky = [c["name"] for c in fails if not one(c)]
@@ -440,7 +445,7 @@ def main():
     # run and are reported, but fail no gate; the fix takes the line off (a listed check that passes is printed as such)
     known = known_failures()
     fails, excused, stale = verdict({c["name"] for c in todo}, fails, known)
-    print(f"\n{len(todo) - len(fails) - len(excused)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; NOT RUN here: {len(unseen)}" if unseen else "") + (f"; failed: {', '.join(fails)}" if fails else "")
+    print(f"\n{len(todo) - len(fails) - len(excused)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; NOT RUN here: {len(unseen)}" if unseen else "") + (f"; RED, decides nothing here: {', '.join(c['name'] + ' (' + c['tells'] + ')' for c in told)}" if told else "") + (f"; failed: {', '.join(fails)}" if fails else "")
           + (f"; FLAKY (failed, then passed on retry): {', '.join(flaky)}" if flaky else "")
           + (f"; KNOWN failures (tools/regress/known_failures.txt): {', '.join(excused)}" if excused else "")
           + (f"; PASSING but listed as known failures (take them off once fixed): {', '.join(stale)}" if stale else ""))
@@ -452,13 +457,14 @@ def main():
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write(f"### Regress {os.environ.get('REGRESS_SHARD', '')}: {len(todo) - len(fails) - len(excused)}/{len(todo)} passed\n\n"
                     + "".join(f"- NOT RUN {c['name']}\n" for c in unseen)
+                    + "".join(f"- RED, decides nothing here: {c['name']} ({c['tells']})\n" for c in told)
                     + "".join(f"- FAIL {x}\n" for x in fails)
                     + "".join(f"- FLAKY (failed, then passed on retry; harden it) {x}: `{first[x][:300]}`\n" for x in flaky)
                     + "".join(f"- {'RED, REAL BUG' if known[x].startswith('REAL BUG') else 'KNOWN'} (non-blocking) {x}: {known[x]}\n" for x in excused)
                     + "".join(f"- PASSING but listed as known {x}\n" for x in stale)
                     + f"\nknown_failures.txt lists {len(known)} checks\n")
     # (none to run fails, unless files were named whose checks all run in their own jobs: memory, accuracy)
-    sys.exit(1 if fails or not (todo or os.environ.get("REGRESS_FILES")) else 0)
+    sys.exit(1 if fails or not (todo or told or os.environ.get("REGRESS_FILES")) else 0)
 
 
 if __name__ == "__main__":

@@ -43,6 +43,21 @@ export const CHATTER = Object.freeze({
     south: ["Trời ơi muốn rớt tim ra ngoài!", "Khói quá, lùi ra xa bà con ơi!", "Nổ lớn quá, có ai bị thương không?"],
   },
   // (somebody lies there or is getting up: asked after by whoever is near, and the traffic is warned)
+  sorry_crash: {
+    north: ["Cháu xin lỗi, cháu không để ý ạ!", "Xin lỗi, tôi phanh không kịp!", "Lỗi của tôi, có sao không ạ?"],
+    central: ["Tui xin lỗi nghe, tui thắng không kịp!", "Xin lỗi hỉ, tui không để ý!", "Lỗi tui, có răng không?"],
+    south: ["Xin lỗi nha, tui thắng không kịp!", "Lỗi tui, có sao không?", "Xin lỗi, nãy tui lơ đễnh quá!"],
+  },
+  never_mind: {
+    north: ["Thôi không sao, lần sau để ý nhé!", "Không sao, đi cẩn thận vào nhé!"],
+    central: ["Thôi không can chi, đi cẩn thận nghe!", "Không răng mô, bữa sau để ý hỉ!"],
+    south: ["Thôi không sao, chạy cẩn thận nha!", "Hổng sao đâu, lần sau để ý giùm!"],
+  },
+  argue_crash: {
+    north: ["Đi đứng phải nhìn đường chứ!", "Tôi đi đúng làn của tôi mà!", "Anh phanh gấp thế ai mà kịp!", "Thế giờ tính sao đây?"],
+    central: ["Chạy xe phải ngó đường chớ!", "Tui đi đúng đường tui mà!", "Thắng gấp rứa ai mà kịp!", "Chừ tính răng đây?"],
+    south: ["Chạy xe phải nhìn đường chớ!", "Tui chạy đúng làn tui mà!", "Thắng gấp vậy ai mà kịp!", "Giờ tính sao đây?"],
+  },
   care: {
     north: ["Có sao không bác ơi?", "Từ từ thôi, để tôi đỡ một tay!", "Có đau ở đâu không? Ngồi nghỉ tí đã!"],
     central: ["Có răng không rứa?", "Từ từ thôi nghe, để tui đỡ một tay!", "Có đau chỗ mô không? Ngồi nghỉ chút đã!"],
@@ -216,7 +231,7 @@ export function roleChatterKey(role) {
 
 // Which kinds of line fit while something is wrong near the speaker. Whatever is not named here is everyday talk (greetings,
 // trades, food, rides) and waits, new kinds too.
-const GRAVE = ["care", "warn", "call_police", "flee_scared", "fire_panic", "explosion_shock", "bumped_mild", "horn_startle", "police_stop", "police_remind", "clinic_heal", "hospital_revive"];
+const GRAVE = ["care", "warn", "sorry_crash", "never_mind", "argue_crash", "call_police", "flee_scared", "fire_panic", "explosion_shock", "bumped_mild", "horn_startle", "police_stop", "police_remind", "clinic_heal", "hospital_revive"];
 const WATCH = [...GRAVE, "hit_angry", "part_people", "gawk_curious", "traffic_jam_honk", "rain_react", "rain_shelter"];
 /** What is wrong there → [m within which it counts, the kinds that fit]. hurt: somebody lies, is hurt or gets up; damage: a vehicle knocked over, smoking or on its way back in time, or a fight; police: they have stopped somebody. */
 export const TROUBLE = Object.freeze({ fire: [30, GRAVE], hurt: [20, GRAVE], damage: [15, WATCH], police: [15, WATCH] });

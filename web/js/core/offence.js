@@ -1,19 +1,20 @@
 // The few who break the law on purpose, and the traffic police who stop some of them at the kerb. No DOM; used by core/traffic.js.
 // - Who does is chance alone: a hash of the vehicle's number and the run's seed. Never by region, job, kind of person or model. (The motorbikes alone weave: a car has no room for it.)
-// - "weave": from one side of its lane to the other and back between the others (Law 36/2024/QH15 art. 9(5)); "speed": SPEED times the limit (art. 12); "race": late at night, RACE times it (art. 9(5)).
+// - "weave": from one side of its lane to the other and back between the others (Law 36/2024/QH15 art. 9(5)); "speed": SPEED times the limit (art. 12); "race": late at night, RACE times it (art. 9(5));
+//   "early": away EARLY s before the light turns green, once the way is free (art. 11); "phone": a phone in the hand (art. 9(5)): it looks away more often (rules/driver.js), with whoever is there to see it.
 //   They keep their distance, stop at lights and touch nobody, like everybody else: that is all they are free from.
 // - Checks: by day CHECKS officers stand at the kerb of a big street, POST_H hours in one place, and wave an offender who comes by in the kerb lane to the side (art. 65, 66): it stands FINE s beside
 //   him, and goes on by the rules. One at a time, so some get through. He comes and goes only while nobody can see it.
 // All these numbers are ours: no count was found.
 // ponytail: only motorbikes are stopped (a car at the kerb would shut its lane); a lay-by per check when cars shall be too. Riding on the pavement in a jam isn't done: the traffic knows no bodies there.
-export const SHARE = 0.03, SPEED = 1.35, RACE = 1.6, CHECKS = 3, POST_H = 3, FINE = 30, SEE = 45;
+export const SHARE = 0.08 /* (the owner's, 28 Dec 2026) */, EARLY = 1.5, SPEED = 1.35, RACE = 1.6, CHECKS = 3, POST_H = 3, FINE = 30, SEE = 45;
 
 const mix = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 export const late = (h) => h >= 23 || h < 4;
-/** What the vehicle with this number does against the law on purpose at this hour: "weave" | "speed" | "race" | null. motorbike: it has two files to weave between. */
+/** What the vehicle with this number does against the law on purpose at this hour: "weave" | "speed" | "race" | "early" | "phone" | null. motorbike: it has two files to weave between. */
 export function offenceOf(id, seed, hour, motorbike) {
   const u = mix(id, seed) / SHARE; if (u >= 1) return null;
-  return u < 0.5 ? (motorbike ? "weave" : null) : late(hour) && motorbike && u > 0.75 ? "race" : "speed";
+  return u < 0.3 ? (motorbike ? "weave" : "speed") : u < 0.6 ? (late(hour) && motorbike && u > 0.45 ? "race" : "speed") : u < 0.8 ? "early" : "phone";
 }
 export const faster = (a) => (a.bad === "speed" ? SPEED : a.bad === "race" ? RACE : 1);
 

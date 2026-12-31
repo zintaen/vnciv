@@ -1,6 +1,6 @@
 // Life at places on the atlas (ext/people's "Life at places" switch), loaded on first need (not at startup): the groups
 // of core/life.js drawn with ext/people's own figure, rect and glow helpers (H). See index.js for the drawing rules.
-import { freshDoc, weatherAt as wxAt, freshWeather } from "../../core/clock.js";
+import { freshDoc, weatherAt as wxAt, freshWeather, rainLevel } from "../../core/clock.js";
 import { dayOf, moodOf, lifePlace, densityIndex, planPlace, sceneAt, memberAt, memberSeed, memberKind, propsOf, ACT, ACTS } from "../../core/life.js";
 import { loadCatalog, loadDomain, archetype, visualOf } from "../../core/entities.js";
 import { noStacked, habitatOk } from "../../core/rules.js";
@@ -83,9 +83,9 @@ export function createLife2D(H) {
     const e = env(x, y, o.lat < SOUTH_LAT, o.place.region === "highlands", o.kind === "street");
     if (who === "child") return lookFor("commute", r1 * 0.3, r2, e); // (a school look, or a raincoat)
     if (who === "elder") return lookFor("exercise", r1, r2, e);
-    if (who === "office" || who === "student") return e.rain >= 0.5 && r2 < 0.85 ? LOOK_IDS.indexOf("rain") : LOOK_IDS.indexOf(r1 < 0.2 && T.day?.tet ? "aodai" : "office");
+    if (who === "office" || who === "student") return rainLevel(e.rain) > 0 && r2 < 0.85 ? LOOK_IDS.indexOf("rain") : LOOK_IDS.indexOf(r1 < 0.2 && T.day?.tet ? "aodai" : "office");
     if (who === "worker") return LOOK_IDS.indexOf("worker");
-    if (T.day?.tet && r1 < 0.35 && !(e.rain >= 0.5)) return AODAI; // (áo dài on the first days of Tết, illustrative)
+    if (T.day?.tet && r1 < 0.35 && !(rainLevel(e.rain) > 0)) return AODAI; // (áo dài on the first days of Tết, illustrative)
     return lookFor(who === "adult" && o.kind !== "market" ? "commute" : "market", who === "adult" ? 0.4 + r1 * 0.6 : r1, r2, e);
   }
   function life(inV, tm) {

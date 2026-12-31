@@ -39,6 +39,12 @@ def build(pbf=None):
                rules=["Map data © OpenStreetMap contributors, ODbL 1.0. rows: [lon, lat, barrier, lamps, bell] of each node "
                       "railway=level_crossing. barrier: 0 not mapped, 1 none, 2 half, 3 two halves, 4 full; lamps and bell: "
                       "0 not mapped, 1 no, 2 yes. What is not mapped is inferred in the game from the road and said to be so."],
+               assumed={"note": "Not measured: what the map does not say, and the rule the game fills it in by. Each crossing of the plan names its own in c.assumed.",
+                        "kind": "mapped barrier 3 or 4 (whole road shut): moved by hand by a guard; 2 (half) or not mapped: automatic",
+                        "barrier": "not mapped: a whole barrier where a street for cars crosses, none at a lane",
+                        "lamps": "not mapped: where there is a barrier",
+                        "bell": "not mapped: where there are lamps",
+                        "house": "only beside a barrier moved by hand, where there is room"},
                totals=dict(rows=len(rows), barrier={str(k): n[k] for k in sorted(n)}, lamps=sum(r[3] == 2 for r in rows), bell=sum(r[4] == 2 for r in rows)),
                rows=rows)
     head = json.dumps({k: v for k, v in doc.items() if k != "rows"}, ensure_ascii=False)[:-1]

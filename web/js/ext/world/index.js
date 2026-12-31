@@ -690,14 +690,14 @@ export async function install(app) {
   const Rpx = (cam) => (app.w?.grid?.R ?? 25) * cam.scale;
   // core/simclient.js is loaded at the first scene shown at street zoom, not at startup (the startup budget); the shared
   // traffic sim runs in a module worker (an entry module starts it: tools/build.py gives entries worker URLs)
-  let SC = null;
+  let SC = null, regionAt = null; // (regionAt: which of the survey's regions a place is in, as the role-play asks: more or fewer cars)
   function simFor(sc) {
-    if (!SC) SC = import("../../core/simclient.js").then((m) => { m.setSimWorker(() => new Worker(new URL("../../core/simworker.js", import.meta.url), { type: "module" })); SC = m; }).catch((e) => console.warn("streets: no traffic sim", e));
+    if (!SC) SC = Promise.all([import("../../core/simclient.js"), import("../../core/life.js"), app.loadData("vehmix").catch(() => null)]).then(([m, L, v]) => { regionAt = (x, y) => L.vehRegionAt(v, x, y); m.setSimWorker(() => new Worker(new URL("../../core/simworker.js", import.meta.url), { type: "module" })); SC = m; }).catch((e) => console.warn("streets: no traffic sim", e));
     if (SC instanceof Promise) return null;
     if (simSc !== sc) {
       simSc = sc;
       // the role-play's drive graph: classes 0–4, no country lines (game/live.js)
-      sc.sim ??= SC.createSharedSim({ scene: sc.id, tourist: sc.id === "hn", doc: sc.doc, half: sc.doc.half_m }); // (a Web Worker when it can)
+      sc.sim ??= SC.createSharedSim({ scene: sc.id, tourist: sc.id === "hn", region: regionAt(sc.disc[0], sc.disc[1]), doc: sc.doc, half: sc.doc.half_m }); // (a Web Worker when it can)
     }
     return sc.sim;
   }

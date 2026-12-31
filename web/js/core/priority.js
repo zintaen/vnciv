@@ -27,7 +27,7 @@ export function createMakeWay({ agents, lanes, lk, endNode }) {
       out.clear(); at.clear(); any = false;
       for (const u of agents) if (u.urgent && u.state !== "out") {
         any = true; u.jam = u.v < 0.5 ? (u.jam || 0) + dt : 0; u.packed = u.jam >= JAM || (!!u.packed && u.v < FREE); // (packed: they fill the road before it; they drive on till it has got past. Asked by its speed alone they stood again at its first step: 190 m of Hoàng Diệu, Hà Nội, in four minutes)
-        const crossed = u.why === "conf" && !(lanes.get(lk(u.e, u.dir, u.lane)) || []).some((q) => q !== u && q.s > u.s); // (first at its line, held up only by those who cross: nobody new goes before it, however long it has stood; Huế: 25 s at a big junction)
+        const crossed = (u.why === "conf" || u.why === "sweep") && !(lanes.get(lk(u.e, u.dir, u.lane)) || []).some((q) => q !== u && q.s > u.s && Math.abs(q.off - u.off) < (q.w + u.w) / 2 /* (a motorbike beside it is not before it) */); // (first at its line, held up only by those who cross: nobody new goes before it, however long it has stood; Huế: 25 s at a big junction)
         let e = u.e, dir = u.dir, lane = u.lane, nx = u.next, d0 = -u.s; // (d0: from u to where e begins)
         for (let k = 0; ; k++) {
           const see = (q, d) => { if (!q.urgent && d < SEEN && d > -1 - q.len - u.len && !(out.get(q)?.d < d)) out.set(q, { d, u, e }); };

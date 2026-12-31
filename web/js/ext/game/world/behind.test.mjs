@@ -12,8 +12,10 @@ for (let i = 0; i < MISSES; i++) assert.ok(picture(), `gone after ${i}`); assert
 seen = 1; assert.ok(picture(), "one point brings it back"); seen = 0; assert.ok(!picture(12));
 ready = false; assert.ok(!picture(12), "no answer yet: as it was"); ready = true;
 face(-1000); assert.ok(!picture(12) && !m.visible, "out of the picture: not walked through, not asked"); face(1000); assert.ok(picture(), "a turn of the head: there at once"); assert.ok(!picture(12));
-for (let i = 0; i < 5; i++) { cam.position.y += 0.1; assert.ok(picture(), "climbing: all is drawn"); } assert.ok(!picture(12));
+for (let i = 0; i < 8; i++) { cam.position.y += 0.11; assert.equal(picture(), i > 2, "climbing: all is drawn"); } assert.ok(!picture(20));
+for (const s of [0.2, -0.2]) { cam.position.y += s; assert.ok(!picture(), "a kerb is no climb"); assert.ok(!picture(12)); }
 for (let i = 0; i < 5; i++) { cam.position.x += 0.1; assert.ok(!picture(), "at a run it stays hidden"); }
+cam.position.x += 2; assert.ok(picture(), "a leap: all is drawn"); assert.ok(picture()); assert.ok(!picture(3), "and hidden again soon, not after all the misses"); cam.position.x -= 2; assert.ok(!picture(12));
 sun = 0.02; assert.ok(picture(), "a low sun: its shadow may fall here"); face(-1000); assert.ok(picture(), "and behind one's back too"); face(1000); sun = 1; assert.ok(!picture(12));
 cam.position.set(1000 - 50 - PAD - FAR + 1, 1, 0); assert.ok(picture(12) && !m.visible, "near: always drawn, nothing asked"); on = false; assert.ok(!picture(), "its owner has it off"); on = true;
 cam.position.set(0, 1, 0); mine = null; assert.ok(picture(12), "not the player's own picture: all is drawn");

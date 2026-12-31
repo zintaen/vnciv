@@ -2,9 +2,9 @@
 // vehicles, straight on, in a bend and braking: the hands lie on what they hold, and no arm or leg is in the one in front, in the own body or in the bike's body. (ALL=1: every motorbike; PART=3/20: a twentieth of them.)
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { Triangle, Vector3 } from "../../../vendor/three/three.module.js";
+import { Ray, Triangle, Vector3 } from "../../../vendor/three/three.module.js";
 import * as C from "../chars.js";
-import { npcLayer } from "../pose.js";
+import { HOLD, npcLayer } from "../pose.js";
 import { catalogManifest, loadCatalogManifest, loadCatalogVehicle } from "../vehicles_catalog.js";
 import { HOLDS, holdFor, leave, PACE, railOf, relation, SHARES, sitBehind, surface } from "./pillion.js";
 
@@ -40,15 +40,16 @@ export function inside(T, p) {
 /** How deep one helmet is in the other: as long, wide and high as they are (30, 22 and 24 cm). */
 function heads(f, p) { const H = [f, p].map((c) => c.object.getObjectByName("head").matrixWorld), un = H[0].clone().invert().multiply(H[1]), v = V(); let k = 9; for (let i = 0; i < 400; i++) { const y = 1 - (2 * i + 1) / 400, r = Math.sqrt(1 - y * y), a = i * 2.39996; v.set(0.11 * r * Math.sin(a), 0.11 + 0.12 * y, 0.02 + 0.15 * r * Math.cos(a)).applyMatrix4(un); k = Math.min(k, Math.hypot(v.x / 0.11, (v.y - 0.11) / 0.12, (v.z - 0.02) / 0.15)); } return (1 - k) * 0.12; }
 /** What these two may have: arms round only a couple. */
-const holdsOf = (fr, bk) => { const s = (x) => ({ ...JSON.parse(readFileSync(at("chars/chars.json"))).characters[x], id: x }), pair = [...Array(60).keys()].some((i) => relation(s(bk), s(fr), i) === "couple"); return Object.keys(HOLDS).filter((k) => k !== "round" || pair); };
+let folk = null; const holdsOf = (fr, bk) => { folk ??= JSON.parse(readFileSync(at("chars/chars.json"))).characters; const s = (x) => ({ ...folk[x], id: x }), pair = [...Array(60).keys()].some((i) => relation(s(bk), s(fr), i) === "couple"); return Object.keys(HOLDS).filter((k) => k !== "round" || pair); };
 const seg = (a, b, c, d) => { let m = 9; for (let i = 0; i <= 10; i++) { const p = a.clone().lerp(b, i / 10), e = d.clone().sub(c), s = Math.max(0, Math.min(1, p.clone().sub(c).dot(e) / e.lengthSq())); m = Math.min(m, p.distanceTo(c.clone().addScaledVector(e, s))); } return m; };
 /** How far (m) p is from the surface of the triangles T. */
 function off(T, p) { let m = 9; const q = V(), t = new Triangle(); for (let i = 0; i < T.length; i += 3) m = Math.min(m, t.set(T[i], T[i + 1], T[i + 2]).closestPointToPoint(p, q).distanceTo(p)); return m; }
 
 const SIDES = ["L", "R"], worst = {}, over = {}, most = (k, x, s) => { if (x > LIMIT[k]) { const j = `${k} | ${s.split(" on ")[0]}`; over[j] = Math.max(over[j] || 0, x); } if (!(worst[k]?.[0] >= x)) worst[k] = [x, s]; }, bad = {}, rig = C.rig();
 const hugs = [0, 0]; let none = 0;
-const LIMIT = { "skin in cloth cm": 1.6, "skin off cloth cm": 0.5, "wrist bent deg": 45, "hand off cm": 2, "palm off cm": 4.5, "arm in front cm": 1.5, "arm in own cm": 2.5, "leg in front cm": 2.5, "arm in arm cm": 1.5, "shin in bike cm": 1.5, "head in head cm": 0, "bone turns deg": 14, "trunk in trunk cm": 1.5, "near trunk in trunk cm": 2, "elbow over shoulder": 2, "near hand off cm": 2, "near arm in cm": 1.5, "near arm in arm": 1, "near finger in cm": 1 };
+const LIMIT = { "skin in cloth cm": 1.6, "skin off cloth cm": 1, "far skin off cloth cm": 2, /* (the palm is at its place, but the wrist turns only as far as a wrist goes, so the hand lies up to 24 degrees off flat. Worst seen: near 0.7, univ_student behind rider; far, seen from beyond 8.5 m, 1.7, elder_f behind office_f; both on moto_kawasaki_ninja. Agreed 29 Dec; not to be loosened further without asking) */ "wrist bent deg": 45, "hand off cm": 2, "palm off cm": 4.5, "arm in front cm": 1.5, "arm in own cm": 2.5, "leg in front cm": 2.5, "arm in arm cm": 1.5, "shin in bike cm": 1.5, "head in head cm": 0, "bone turns deg": 14, "trunk in trunk cm": 1.5, "near trunk in trunk cm": 2, "elbow over shoulder": 2, "near hand off cm": 2, "near arm in cm": 1.5, "near arm in arm": 1, "near finger in cm": 1 };
 let count = 0, asked = 0, fell = 0;
+PACE.ms = 0; // (when the hands are measured must not hang on how fast this machine is)
 for (const id of BIKES) {
   if (!C.manifest()?.vehicles?.[id]) await loadCatalogVehicle(id); const v = C.vehicle(id); assert.ok(v?.seats.seat2, id); v.object.rotation.order = "YXZ"; const kind = v.spec.class || "scooter";
   for (const [fr, bk, dz = 0, fdz = 0] of PAIRS) {
@@ -64,7 +65,7 @@ for (const id of BIKES) {
         const up = v.object.matrixWorld, un = up.clone().invert(), flat = (T) => T.map((x) => x.applyMatrix4(un)), P = (c, n) => w(c, n).applyMatrix4(un), front = flat(skinned(f, /^(hips|spine)/)), own = flat(skinned(p, /^(hips|spine)/)), legs = flat(skinned(f, /^(hips|thigh)/)), I = L.info(); // (all in the vehicle's frame)
         SIDES.forEach((s, k) => {
           const T = L.tgt[k], what = `${name} ${s} at ${i}`, A = P(p, `upperarm_${s}`), E = P(p, `forearm_${s}`), H = P(p, `hand_${s}`), K = P(p, `shin_${s}`), G = P(p, `thigh_${s}`), N = P(p, `foot_${s}`), tip = p.object.getObjectByName(`middle_1_${s}`) ? P(p, `middle_1_${s}`) : null;
-          const d = w(p, `hand_${s}`).distanceTo(T.p) * 100; most("hand off cm", d, what); if (d > 2) (bad[name] ||= []).push(d.toFixed(1));
+          const hb = p.object.getObjectByName(`hand_${s}`), d = V(0, -HOLD[1] * hb.parent.getWorldScale(V()).y, 0).applyQuaternion(hb.getWorldQuaternion(p.object.quaternion.clone())).add(w(p, `hand_${s}`)).distanceTo(T.want) * 100; /* (the palm holds: the wrist lies where its ends let it) */ most("hand off cm", d, what); if (d > 2) (bad[name] ||= []).push(d.toFixed(1));
           const held = HOLDS[I.kind].hands[(I.swap && HOLDS[I.kind].swap) ? 1 - k : k]; if (/rail|edge/.test(held) && tip) most("wrist bent deg", tip.clone().sub(H).angleTo(H.clone().sub(E)) * 57.3, what); if (held === "waist" || held === "round" || held === "shoulder") most(held === "round" ? "palm off cm" : `palm off ${held}`, off(held === "shoulder" ? flat(skinned(f, /^(spine|upperarm)/)) : front, T.on.clone().applyMatrix4(un)) * 100, what);
           for (let u = 0; u <= 1; u += 0.125) { const x = A.clone().lerp(E, u), y = E.clone().lerp(H, u); most("arm in front cm", (inside(front, x) + 0.03) * 100, what); most("arm in front cm", (inside(front, y) + 0.025) * 100, what); if (u > 0.4) most("arm in own cm", (inside(own, x) + 0.03) * 100, what); most("arm in own cm", (inside(own, y) + 0.025) * 100, what); if (u > 0.3) { most("leg in front cm", (inside(legs, G.clone().lerp(K, u)) + 0.05) * 100, what); } }
           for (const s2 of SIDES) for (const [x, y, r] of [["upperarm", "forearm", 0.075], ["forearm", "hand", 0.065]]) most("arm in arm cm", (r - Math.min(seg(A, E, P(f, `${x}_${s2}`), P(f, `${y}_${s2}`)), seg(E, H, P(f, `${x}_${s2}`), P(f, `${y}_${s2}`)))) * 100, `${what} his ${x}_${s2}`);
@@ -80,15 +81,17 @@ for (const id of BIKES) {
   v.dispose();
 }
 /** How far each of the points Q is from the cloth T (corners of triangles), nearest first; − behind it. */
-function skinOff(T, Q) {
-  const F = Array.from({ length: T.length / 3 }, (_, i) => { const t = new Triangle(T[i * 3], T[i * 3 + 1], T[i * 3 + 2]); return [t, t.getMidpoint(V()), t.getNormal(V())]; }), a = V(), b = V();
-  return Q.map((p) => { let m = 9, s = 1; for (const [t, c, n] of F) { if (c.distanceTo(p) > m + 0.06) continue; t.closestPointToPoint(p, a); const d = a.distanceTo(p); if (d < m - 1e-6) { m = d; s = b.copy(p).sub(a).dot(n) < 0 ? -1 : 1; } } return m * s; }).sort((x, y) => x - y);
+function skinOff(T, Q, out) {
+  const F = Array.from({ length: T.length / 3 }, (_, i) => { const t = new Triangle(T[i * 3], T[i * 3 + 1], T[i * 3 + 2]); return [t, t.getMidpoint(V()), t.getNormal(V())]; }), a = V(), b = V(), R = new Ray();
+  return Q.map((p) => { let m = 9, s = 1, w = 0; for (const [t, c, n] of F) { if (c.distanceTo(p) > m + 0.06) continue; t.closestPointToPoint(p, a); const d = a.distanceTo(p), u = b.copy(p).sub(a).dot(n); if (d < m - 1e-6 || (d < m + 1e-6 && Math.abs(u) > w)) { m = Math.min(m, d); w = Math.abs(u); s = u < 0 ? -1 : 1; } /* (nearest to an edge of two: the one that faces it more knows the side) */ } if (s < 0) { R.set(p, out); if (!F.some(([t]) => { const h = R.intersectTriangle(t.a, t.b, t.c, false, a); return h && h.distanceTo(p) < 0.15; })) s = 1; } /* (in it only with cloth over it: at a collar's open edge the nearest triangle does not know) */ return m * s; }).sort((x, y) => x - y);
 }
-PACE.ms = 0;
 // near: the whole figures of the same people stand on the older bones (people/follow.js), with arms of their own length: their hands lie at the same places, their arms are in nobody
 if (existsSync(at("people/street-m29.gz")) && !process.env.ALL) {
-  const [{ STREET }, { dress }, { Follow }, { kept }, { loadBase }] = await Promise.all(["faces", "figure", "follow", "keep", "street"].map((x) => import(`../people/${x}.js`))), file = async (p) => new Response(readFileSync(at(`people/${p}`))), D = await loadBase(file), id = BIKES[0];
-  if (!C.manifest()?.vehicles?.[id]) await loadCatalogVehicle(id); const v = C.vehicle(id), I = D.D.bone;
+  const [{ STREET }, { dress }, { Follow }, { kept }, { loadBase }] = await Promise.all(["faces", "figure", "follow", "keep", "street"].map((x) => import(`../people/${x}.js`))), file = async (p) => new Response(readFileSync(at(`people/${p}`))), D = await loadBase(file), I = D.D.bone, first = {};
+  // one motorbike of every shape: its kind, how far behind the rider the pillion sits (7 cm steps) and how much higher or lower (6 cm steps)
+  for (const [k, x] of Object.entries(catalogManifest().vehicles)) if (x.seats?.seat2 === "pillion") { const { seat: a, seat2: b } = x.anchors; first[[x.chassis === "scooter" || x.class === "scooter", Math.floor((a[2] - b[2]) / 0.07), Math.floor((b[1] - a[1]) / 0.06)]] ??= k; }
+  for (const id of named.length ? BIKES : [BIKES[0], ...Object.values(first)]) {
+  if (!C.manifest()?.vehicles?.[id]) await loadCatalogVehicle(id); const v = C.vehicle(id);
   for (const [fr, bk] of PAIRS.slice(0, 7)) for (const hold of bk === "child" ? ["waist"] : holdsOf(fr, bk)) {
     const make = async (x, seat) => { const s = STREET.find((q) => q.as.includes(x)), c = C.character(x, { lod: 1, hat: null }); C.mount(c, v, seat); return Object.assign(new Follow(c, dress(D.D, D.M, await kept(await file(`street-${s.id}.gz`)))), { c }); };
     const f = await make(fr, "seat"), p = await make(bk, "seat2"); f.c.layer = npcLayer(f.c, rig); Object.assign(f.c.layer.st, { pose: "seat", dt: 1 / 30, living: { vehKind: v.spec.class || "scooter", vehSteer: 0, vehSpeed: 8 } }); const L = sitBehind(p.c, v, f.c, { id: 11, hold }), name = `near, ${hold}: ${bk} behind ${fr} on ${id}`; f.c.trunk(); p.c.trunk();
@@ -99,10 +102,11 @@ if (existsSync(at("people/street-m29.gz")) && !process.env.ALL) {
     SIDES.forEach((s) => { const P = (q, n) => q.m.P[I[`${n}_${s}`]]; for (const s2 of SIDES) for (const [x, y] of [["upperarm", "forearm"], ["forearm", "hand"]]) for (const [u, w] of [["upperarm", "forearm"], ["forearm", "hand"]]) most("near arm in arm", (0.07 - seg(P(p, u), P(p, w), f.m.P[I[`${x}_${s2}`]], f.m.P[I[`${y}_${s2}`]])) * 100, `${name} ${s} his ${x}_${s2}`); });
     for (const near of [true, false]) { // the hand's own skin, near and then as the far figures: it lies on the cloth it holds, nine tenths of it not in it
       const kind = L.info().kind; if (!near) { for (const x of [f, p]) x.dispose(); for (let i = 0; i < 20; i++) { f.c.update(1 / 30); Object.assign(L.st, { dt: 1 / 30, bank: 0, brake: 0 }); p.c.update(1 / 30); v.object.updateMatrixWorld(true); } } if (/rail|edge|phone/.test(HOLDS[kind].hands)) continue; const on = surface((HOLDS[kind].hands[0] === "thigh" ? p : f).c);
-      for (const s of SIDES) { const d = skinOff(on, surface(p.c, s)), what = `${near ? "near" : "far"} ${kind}: ${bk} behind ${fr} ${s}`; most("skin in cloth cm", -d[Math.floor(d.length / 10)] * 100, what); if (kind !== "round") most("skin off cloth cm", d[0] * 100, what); }
+      for (const s of SIDES) { const d = skinOff(on, surface(p.c, s), L.tgt[SIDES.indexOf(s)].out), what = `${near ? "near" : "far"} ${kind}: ${bk} behind ${fr} on ${id} ${s}`; most("skin in cloth cm", -d[Math.floor(d.length / 10)] * 100, what); if (kind !== "round") most(near ? "skin off cloth cm" : "far skin off cloth cm", d[0] * 100, what); }
     }
     leave(p.c); for (const x of [f, p]) x.c.dispose();
   }
+  v.dispose(); }
 }
 for (const k in worst) console.log(k.padEnd(18), worst[k][0].toFixed(1).padStart(6), worst[k][0] > LIMIT[k] ? "BAD" : "ok ", worst[k][1]);
 if (say) for (const [k, x] of Object.entries(over)) console.log("  over", k, x.toFixed(1)); // (each hold of each pair that is over a limit)

@@ -137,6 +137,16 @@ def data_files(web=WEB):
         yield rel, p
 
 
+def archives(web=WEB) -> dict:
+    """The tile archives that carry another licence than the manifest that names them (its "made_from")."""
+    out = {}
+    for f in ("country", "streets"):
+        p = web / f"game/{f}.json"
+        for a in (v for v in (json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}).values() if isinstance(v, dict) and "made_from" in v):
+            out[a["file"]] = {"licence": [classify(a["licence"])], "sources": [a["made_from"]], "attribution": a["attribution"]}
+    return out
+
+
 def build(web=WEB) -> dict:
     reg = registry()
     files = {}
@@ -156,6 +166,7 @@ def build(web=WEB) -> dict:
         "licences": {k: {x: v[x] for x in ("name", "url", "share_alike", "non_commercial") if x in v} for k, v in CLASSES.items()},
         "sources": {k: classify(s.get("license", "")) for k, s in reg.items()},
         "files": files,
+        "archives": archives(web),
     }
 
 

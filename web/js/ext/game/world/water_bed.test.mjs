@@ -23,7 +23,7 @@ for (const c of gm.cities) {
   const raw = T.hasRelief ? (x, y) => heightAt(T.ter, half, x, y) - T.base : () => 0, lakes = T.hasRelief ? waterLevels(C.water, C.rivers, raw) : null, ground0 = lakes ? dryGround(raw, lakes) : raw, sp = createSpace(C, { roads: C.roads });
   const natural = (x, y) => sp.road.clear(x, y, 8) > 5 && sp.walkway.clear(x, y, 8) > 5 && sp.rail(x, y) > 5 && !sp.buildings.touch(x, y, 5), roadD = (x, y) => sp.road.clear(x, y, 12);
   const g = T.hasRelief ? buildCarvedGround(C, half, half * 2 + 1200, T.relief, ground0, true, true, lakes, natural) : { heightAt: () => -0.04 };
-  const { lake, bed } = waterIn({ half, wet: sp.wet, roadD, paved: (x, y) => sp.road.clear(x, y, 6) < 4, sp, land: C.land, lakes, ground0, plane: g.heightAt, bankAt: g.bankAt }); let was = 0, now = 0, k = 0, most = 0;
+  const { lake, bed } = waterIn({ half, wet: sp.wet, roadD, paved: (x, y) => sp.road.clear(x, y, 6) < 4, sp, land: C.holes ? null : C.land, lakes, ground0, plane: g.heightAt, bankAt: g.bankAt }); let was = 0, now = 0, k = 0, most = 0;
   const at = (x, y) => {
     const z = lake(x, y); if (z == null) { const b = T.hasRelief ? bed(x, y) : null; if (b != null) slope++; return; }
     const over = (T.hasRelief ? bed(x, y) ?? -Infinity : -0.04) - z; k++; was += ground0(x, y) > z; if (over > 0) { now++; most = Math.max(most, over); }

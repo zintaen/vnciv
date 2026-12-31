@@ -24,6 +24,10 @@ Never part of the site: tools/build.py leaves web/dev out, and nothing here is r
   POST /dev-api/take[?sandbox=1]                                 {id, do: take|drop|send}: begin a model, give it up, hand it to the owner
   POST /dev-api/approve-street[?sandbox=1]                       {id, sha, yes}: the owner approves a built street (level 4), or takes
                                                                  it back: measured/approved.json, then level.json anew
+  GET  /dev-api/contributions[?fresh=1]                          pull requests from outside, as GitHub said last (fresh: asked now); pipeline/review.py
+  GET  /dev-api/contribution?n=N                                 one of them: table, pictures, what only eyes can say (slow)
+  GET  /dev-api/contribution-pic?n=N&sha=S&f=F                   a picture of it
+  POST /dev-api/contribution                                     {n, sha, do: accept|changes|pictures|agree|undo, words, eye}: only the owner and members, never the sandbox
   POST /dev-api/file?path=<rel>[&sandbox=1]                      replace one existing asset file (GLB, texture, sprite sheet)
   POST /dev-api/replace-model?id=<name>[&...][&sandbox=1]        normalize & splice a single GLB into its kit pack + regen
   POST /dev-api/restore[?sandbox=1]                              restore a local backup snapshot by id + regen
@@ -37,6 +41,7 @@ from __future__ import annotations
 
 import atexit
 import datetime as dt
+import functools
 import gzip
 import hashlib
 import importlib.util
@@ -50,6 +55,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import uuid
 import zlib
 from collections import deque
@@ -57,8 +63,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import edits as E
-from . import glb_merge
-from . import model_standard as M
+from . import glb_merge, issues, review, rights
+from . import kept, model_gate, model_standard as M, model_states
 from .street import level as L
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -71,6 +77,8 @@ PACKS = f"{GAME}/packs"
 CHARS = f"{GAME}/chars/chars.json"
 VEHICLES_MANIFEST = f"{GAME}/vehicles/manifest.json"
 REVIEW = "data/entity-review.json"
+THUMBS = "data/interim/model_pictures"
+FOR_ALL = ("/dev-api/review", "/dev-api/take", "/dev-api/thumb", "/dev-api/validate-model", "/dev-api/report")  # what BUILD needs, and the text of a fault report; every other write is for the owner and members
 DOCS = {"vehicles": VEHICLES_MANIFEST, "vehicle-edits": E.VEHICLES, "edits": E.EDITS, "chars": CHARS, "review": REVIEW, "levels": L.FILE, "approved": L.APPROVED}
 MARKS = ("ok", "fix", "recheck")  # by eye: good, to be mended, look again; without a mark: not looked at
 REFS_6VIEW_REL = Path("data/interim/photoreal_3d/refs_6view")
@@ -258,6 +266,12 @@ def _backup_dir(sand: bool, out: Path) -> Path:
 
 
 def _sha256_file(path: Path) -> str:
+    s = path.stat()
+    return _sha_at(path, s.st_size, s.st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=8192)
+def _sha_at(path: Path, size: int, mtime: int) -> str:  # (a gigabyte of models: read again only what has changed)
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -512,7 +526,21 @@ def review_ids(root: Path, out: Path) -> set[str]:
 def role(sand: bool, q: dict) -> str:
     """Whose computer this is: "owner" where the project's upload keys lie, else "builder" (docs/MODEL_STANDARD.md "Whose yes counts": against
     mistakes, not against cheats). The sandbox writes nothing real: it is the owner's unless asked with as=builder."""
-    return "builder" if (q.get("as") == "builder" if sand else not OWNER_KEY.exists()) else "owner"
+    return "owner" if level(sand, q) == "owner" else "builder"
+
+
+_level = [0.0, None]
+
+
+def level(sand: bool, q: dict) -> str:
+    """owner, member or outside (docs/agents/RULES.md "Who may do what"), as GitHub knows who is logged in here, asked again every ten
+    minutes; where GitHub cannot be asked, the owner's computer is the one with the upload keys. The sandbox plays whom it is told (as=)."""
+    if sand:
+        return {"builder": "outside", "outside": "outside", "member": "member"}.get(q.get("as"), "owner")
+    if time.monotonic() > _level[0]:
+        who = rights.level()
+        _level[:] = [time.monotonic() + (600 if who else 60), who or ("owner" if OWNER_KEY.exists() else "outside")]
+    return _level[1]
 
 
 def _model(key: str, root: Path) -> dict | None:
@@ -552,7 +580,9 @@ def _review_doc(root: Path, out: Path) -> dict:
 
 def save_review(j: dict, root: Path, out: Path, who: str = "owner") -> dict:
     """{marks: {id: {mark, fault, notes, turned: eighths of a turn looked at} or null}, keep: true = only where there is no mark yet (what a
-    browser held before)}. A builder's "ok" is saved as "recheck": only the owner's is a yes; nor does a builder take an owner's mark away."""
+    browser held before)}. Only the owner's "ok" is a yes: another's is saved as "recheck". Nobody writes over or takes away a mark of somebody
+    above them (owner, main developer, contributor): what they say is kept in it, under `beside`, by their level."""
+    rank = {"owner": 2, "member": 1}  # (a mark without `by` is the owner's)
     known, day = review_ids(root, out), dt.date.today().isoformat()
     doc = _review_doc(root, out)
     marks, n = doc["marks"], 0
@@ -564,32 +594,43 @@ def save_review(j: dict, root: Path, out: Path, who: str = "owner") -> dict:
         if j.get("keep") and key in marks:
             continue
         n += 1
+        above = key in marks and rank.get(marks[key].get("by", "owner"), 0) > rank.get(who, 0)
         if m is None:
-            if who != "owner" and marks.get(key, {}).get("by") != "builder" and key in marks:
-                raise Bad("chỉ chủ dự án bỏ được dấu của mình")
-            marks.pop(key, None)
+            if above and not marks[key].get("beside", {}).pop(who, None):
+                raise Bad("chỉ chủ dự án bỏ được dấu của mình" if marks[key].get("by", "owner") == "owner" else "dấu này của người phát triển chính")
+            if not above:
+                old = marks.pop(key, {})
+                if who != "owner" and "before" in old:  # (the owner's mark on what was there before comes back)
+                    marks[key] = old["before"]
             continue
         mark, fault, turned = m.get("mark"), m.get("fault") or "", m.get("turned")
         if mark not in MARKS or not isinstance(fault, str) or len(fault) > 2000 or not fault.replace("\n", "").isprintable():
             raise Bad(f"{key}: mark là một trong {MARKS}; fault là chữ, không quá 2000 ký tự")
         notes = _notes(m.get("notes") or [], key)
         f = (_model(key, root) or {}).get("file")
-        marks[key] = {"mark": "recheck" if who != "owner" and mark == "ok" else mark, "date": day, **({"by": who} if who != "owner" else {}),
+        new = {"mark": "recheck" if who != "owner" and mark == "ok" else mark, "date": day, **({"by": who} if who != "owner" else {}),
                       **({"sha": M.sha(f)} if f and f.exists() else {}), **({"turned": turned} if type(turned) is int and 0 < turned <= 8 else {}),
                       **({"fault": fault.strip()} if fault.strip() else {}), **({"notes": notes} if notes else {})}
+        if above:
+            marks[key].setdefault("beside", {})[who] = new
+            continue
+        old = marks.get(key, {})
+        marks[key] = {**new, **{k: old[k] for k in ("beside", *(("before",) if who != "owner" else ())) if old.get(k)}}
         if mark == "ok":
             doc.get("doing", {}).pop(key, None)
     _write_review(doc, out / REVIEW)
     return {"ok": True, "saved": n, "marks": doc["marks"]}
 
 
-def take(j: dict, root: Path, out: Path) -> dict:
+def take(j: dict, root: Path, out: Path, who: str = "outside") -> dict:
     """{id, do: "take" | "drop" | "send"}: somebody begins a model, gives it up, or hands it to the owner. It is handed over only when every step a
     machine can check (1 to 7) is met."""
     key, do, day = j.get("id"), j.get("do"), dt.date.today().isoformat()
     m = _model(key, root) if isinstance(key, str) else None
     if not m or do not in ("take", "drop", "send"):
         raise Bad("id: một mẫu có trong kho; do: take, drop hoặc send")
+    if who not in ("owner", "member") and do != "drop" and (no := model_gate.shut(m["cls"])):
+        raise Bad(no)
     doc = _review_doc(root, out)
     doing = doc.setdefault("doing", {})
     if do == "take":
@@ -601,18 +642,40 @@ def take(j: dict, root: Path, out: Path) -> dict:
         if open_:
             raise Bad(f"chưa gửi được, còn {len(open_)} bước: {', '.join(open_)}")
         doing.pop(key, None)
-        doc["marks"][key] = {"mark": "recheck", "date": day, "by": "builder", "sent": True, "sha": M.sha(m["file"])}
+        old = doc["marks"].get(key)  # (the model is another one now and waits for a new look; what the owner had said about the old one stays readable)
+        doc["marks"][key] = {"mark": "recheck", "date": day, "by": who, "sent": True, "sha": M.sha(m["file"]), **({"before": old if old.get("by", "owner") == "owner" else old["before"]} if old and (old.get("by", "owner") == "owner" or "before" in old) else {})}
     _write_review(doc, out / REVIEW)
     return {"ok": True, "doing": doing, "marks": doc["marks"]}
 
 
 def standard(root: Path, out: Path, who: str) -> dict:
     """What the page shows of docs/MODEL_STANDARD.md: the steps' names, every model's steps, who is at work on what, what nobody has made."""
+    marks, files = _review_doc(root, out), None
+    d = kept.kept(("standard", str(root)), lambda: _standard(root), lambda: kept.stamp(*(root / p for p in STANDARD_READS), thumbs(root)), M.KEEP.with_name("standard_kept.json") if root == ROOT else None,
+                  (__file__, M.__file__, model_states.__file__)).get()
+    models = dict(d["models"])
+    for k, look in marks["marks"].items():  # (what was said about a model is always as it stands now)
+        if (m := models.get(k)) and (f := d["files"].get(k)) and (f := root / f).exists():
+            models[k] = m | {"steps": [*m["steps"][:7], M.looked(sum(s["ok"] is False for s in m["steps"][:7]), look, f)], "stale": bool(look.get("sha") and look["sha"] != M.sha(f))}
+    M._keep()
+    return {"role": who, **{k: v for k, v in d.items() if k != "files"}, "models": models, "doing": marks.get("doing", {})}
+
+
+STANDARD_READS = (GAME, "web/data/catalog", "web/data/game", "web/js/ext/game", "web/js/ext/street/fleet.js", "data/web-assets.json", M.MAKERS, model_states.BEFORE)
+
+
+def _standard(root: Path) -> dict:
+    """All of it that does not hang on what people said; a few seconds of work, so pipeline/kept.py keeps it."""
+    if M.np is None:
+        raise Bad("Máy này thiếu thư viện numpy nên chưa mở được kho mẫu. Nhắn trợ lý: “cài numpy cho python3”. Cài xong trang tự mở.")
     f = root / "web/data/game/measured/needs.json"
-    pics, models = _pictured(root), M.table(root, out if (out / REVIEW).exists() else root)
+    pics, models = _pictured(root), M.table(root)
+    files, rows = M.models(root), {}  # (rows: a line of states once, however many models have it)
     for k, m in models.items():
         m["pic"] = k in pics
-    return {"role": who, "steps": M.STEPS, "classes": M.CLASSES, "makers": M.makers(root)["makers"], "models": models, "doing": _review_doc(root, out).get("doing", {}),
+        m["states"] = [rows.setdefault(json.dumps(s, ensure_ascii=False), len(rows)) for s in (model_states.states(files[k], root) if k in files else [])]
+    lack = [e["bytes"] for rel, e in _load_web_assets(root).items() if not (root / rel).exists()]  # (what is not here counts as not made: the page says so)
+    return {"files": {k: str(m["file"].relative_to(root)) for k, m in files.items() if m["file"]}, "lack": [len(lack), round(sum(lack) / 1e6)], "steps": M.STEPS, "classes": M.CLASSES, "makers": M.makers(root)["makers"], "models": models, "states": [json.loads(s) for s in rows],
             "needs": [n for n in (json.loads(f.read_text()) if f.exists() else []) if not n.get("done")]}
 
 
@@ -1216,19 +1279,35 @@ def _covered(p: Path, wiki: Path) -> Path | None:
     return c if c.is_file() and not c.is_symlink() else None
 
 
-THUMBS = "data/interim/model_pictures"
+
+
+@functools.lru_cache(maxsize=64)
+def thumbs(root: Path) -> Path:
+    """Where the models' pictures lie: with the repository's main folder, one place for all its worktrees (each had its own once, so HQ served from a new
+    worktree had none)."""
+    r = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True)
+    return (Path(r.stdout.strip()).parent if r.returncode == 0 else root) / THUMBS
+
+
+def _thumb(key: str, m: dict, root: Path, listed: dict) -> str | None:
+    """The name of its picture: whose it is and of which bytes, so another version of the model has another picture, whatever the files' times say. A
+    model that is not on this computer yet goes by the list of what lies online."""
+    f = m["file"]
+    s = M.sha(f) if f and f.exists() else listed.get(str(f.relative_to(root)), {}).get("sha256", "")[:16] if f else ""
+    return f"{key.replace('=', '-')}.{s}.webp" if s else None
 
 
 def thumb_path(key, root: Path) -> Path:
-    """The picture of a model on the page, made from the model itself; older than the model's file = made again."""
-    if key not in M.models(root):
+    """The picture of a model on the page, made from the model itself."""
+    m = M.models(root).get(key)
+    if not m or not (n := _thumb(key, m, root, _load_web_assets(root))):
         raise Bad(f"không có mẫu {key!r}")
-    return root / THUMBS / f"{key.replace('=', '-')}.webp"
+    return thumbs(root) / n
 
 
 def _pictured(root: Path) -> set[str]:
-    have = {f.stem: f.stat().st_mtime for f in (root / THUMBS).glob("*.webp")}
-    return {k for k, m in M.models(root).items() if m["file"] and m["file"].exists() and have.get(k.replace("=", "-"), -1) >= m["file"].stat().st_mtime}
+    have, listed = {f.name for f in thumbs(root).glob("*.webp")}, _load_web_assets(root)
+    return {k for k, m in M.models(root).items() if _thumb(k, m, root, listed) in have}
 
 
 def _ref_sheet_path(
@@ -1512,6 +1591,7 @@ def start_job(action: str, pack: str | None = None, root: Path = ROOT, model: st
                 with _JOBS_STATE_LOCK:
                     job["log"].append(f"LỖI: {exc}")
             finally:
+                kept.old()
                 with _JOBS_STATE_LOCK:
                     job["exit_code"] = code
                     job["status"] = "done" if code == 0 else "error"
@@ -1584,6 +1664,11 @@ def _parse_transform_opts(q: dict) -> dict:
     }
 
 
+def busy() -> bool:
+    """is a job at work? (HQ does not start itself anew under it)"""
+    return _JOB_LOCK.locked()
+
+
 def handle(h, root: Path = ROOT):
     """GET or POST /dev-api/… on a http.server handler h."""
     u = urlsplit(h.path)
@@ -1592,9 +1677,9 @@ def handle(h, root: Path = ROOT):
     if f"http://{h.headers.get('Host', '')}" not in {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}:
         return reply(h, 403, {"error": "Host"})
     sand = q.get("sandbox") == "1"
-    out = sandbox() if sand else root
-    bdir = _backup_dir(sand, out)
     try:
+        out = sandbox() if sand else root
+        bdir = _backup_dir(sand, out)
         if h.command == "GET":
             if u.path == "/dev-api/source":
                 return reply(h, 200, {"record": source(q.get("kind"), q.get("id"), out), "sandbox": sand})
@@ -1604,10 +1689,12 @@ def handle(h, root: Path = ROOT):
                 return reply(h, 200, json.loads(_read_out_or_root(DOCS[q["name"]], root, out).read_text()))
             if u.path == "/dev-api/history":
                 return reply(h, 200, {"rows": E.history(out, q.get("id", ""))})
+            if u.path == "/dev-api/names":  # (at once and without numpy: a task names its models before the library is read)
+                return reply(h, 200, {k: m["name"] for k, m in M.models(root).items()})
             if u.path == "/dev-api/standard":
-                return reply(h, 200, standard(root, out, role(sand, q)) | {"sandbox": sand})
+                return reply(h, 200, standard(root, out, role(sand, q)) | {"sandbox": sand, "level": (who := level(sand, q)), "shut": "" if who in ("owner", "member") else model_gate.shut(), "release": issues.release()})
             if u.path == "/dev-api/overview":
-                return reply(h, 200, overview(root, out, bdir) | {"sandbox": sand})
+                return reply(h, 200, kept.kept(("overview", str(root), str(out)), lambda: overview(root, out, bdir)).get() | {"sandbox": sand})
             if u.path == "/dev-api/export-model":
                 data, fname = export_model(q.get("kind"), q.get("id"), root, out)
                 return reply_binary(h, data, fname)
@@ -1637,6 +1724,21 @@ def handle(h, root: Path = ROOT):
                 if not ref_path:
                     return reply(h, 404, {"error": "reference sheet not found"})
                 return reply_image(h, ref_path)
+            if u.path == "/dev-api/issues":
+                return reply(h, 200, issues.seen("outside" if sand else level(sand, q)))
+            if u.path == "/dev-api/issue-shot":
+                b = issues.shot(q.get("n"), "outside" if sand else level(sand, q))
+                h.send_response(200)
+                for k, v in (("Content-Type", "image/jpeg"), ("X-Content-Type-Options", "nosniff"), ("Content-Length", str(len(b))), ("Cache-Control", "private, max-age=600")):
+                    h.send_header(k, v)
+                h.end_headers()
+                return h.wfile.write(b)
+            if u.path == "/dev-api/contributions":
+                return reply(h, 200, review.contributions(q.get("fresh") == "1") | {"may": not sand and level(sand, q) != "outside"})
+            if u.path == "/dev-api/contribution":
+                return reply(h, 200, review.contribution(q.get("n")) | {"may": not sand and level(sand, q) != "outside"})
+            if u.path == "/dev-api/contribution-pic" and (p := review.picture(q.get("n"), q.get("sha"), q.get("f"))):
+                return reply_image(h, p)
             return reply(h, 404, {"error": "no such endpoint"})
 
         if h.command != "POST" or u.path not in (
@@ -1646,6 +1748,9 @@ def handle(h, root: Path = ROOT):
             "/dev-api/take",
             "/dev-api/thumb",
             "/dev-api/approve-street",
+            "/dev-api/contribution",
+            "/dev-api/report",
+            "/dev-api/issue",
             "/dev-api/file",
             "/dev-api/validate-model",
             "/dev-api/replace-model",
@@ -1655,6 +1760,8 @@ def handle(h, root: Path = ROOT):
             return reply(h, 404, {"error": "no such endpoint"})
         if not origin_ok(h.headers.get("Origin"), h.headers.get("Host"), port):
             return reply(h, 403, {"error": "Origin: only this server's own pages may save"})
+        if u.path not in FOR_ALL and level(sand, q) == "outside":
+            return reply(h, 403, {"error": "Sửa thẳng vào dự án là việc của chủ dự án và người phát triển chính. Bạn góp bằng BUILD: dựng mẫu hoặc đường phố rồi gửi yêu cầu trên GitHub."})
         cap = MAX_MODEL_UPLOAD if u.path in ("/dev-api/replace-model", "/dev-api/validate-model") else MAX_BYTES
         n = int(h.headers.get("Content-Length") or -1)
         if not 0 < n <= cap:
@@ -1667,6 +1774,20 @@ def handle(h, root: Path = ROOT):
             j = json.loads(body)
             job = start_job(j.get("action"), j.get("pack"), root, model=j.get("model"))
             return reply(h, 202, {"ok": True, "job": job})
+
+        if u.path == "/dev-api/report":  # (writes nothing, here or on GitHub)
+            return reply(h, 200, issues.report(json.loads(body)))
+        if u.path == "/dev-api/issue":
+            if sand:
+                return reply(h, 403, {"error": "Chế độ thử không nhận việc."})
+            j = json.loads(body)
+            if j.get("do") == "drop":
+                return reply(h, 200, issues.shot(j["n"], level(sand, q), drop=True))
+            return reply(h, 200, issues.say(j["n"], j.get("do", "take"), level(sand, q), j.get("to")))
+        if u.path == "/dev-api/contribution":
+            if sand:
+                return reply(h, 403, {"error": "Chế độ thử không duyệt bài gửi."})
+            return reply(h, 200, review.act(json.loads(body), level(sand, q)))
 
         if u.path == "/dev-api/validate-model":
             opts = _parse_transform_opts(q)
@@ -1688,9 +1809,9 @@ def handle(h, root: Path = ROOT):
                 save_entity(j.get("kind"), j.get("id"), j.get("record"), out)
                 res = {"ok": True, "saved": j.get("id")}
             elif u.path == "/dev-api/review":
-                return reply(h, 200, save_review(json.loads(body), root, out, role(sand, q)) | {"sandbox": sand})
+                return reply(h, 200, save_review(json.loads(body), root, out, level(sand, q)) | {"sandbox": sand})
             elif u.path == "/dev-api/take":
-                return reply(h, 200, take(json.loads(body), root, out) | {"sandbox": sand})
+                return reply(h, 200, take(json.loads(body), root, out, level(sand, q)) | {"sandbox": sand})
             elif u.path == "/dev-api/approve-street":
                 if role(sand, q) != "owner":
                     return reply(h, 403, {"error": "chỉ chủ dự án duyệt được một con đường"})
@@ -1699,6 +1820,7 @@ def handle(h, root: Path = ROOT):
                 j = json.loads(body)
                 res = save_edit(j, root, out)
                 if j["section"] in ("vehicles", "kinds"):  # (not a source of the generated files)
+                    kept.old()
                     return reply(h, 200, res | {"sandbox": sand})
             elif u.path == "/dev-api/file":
                 bid = save_file(q.get("path"), body, root, out, backup_dir=bdir)
@@ -1711,7 +1833,10 @@ def handle(h, root: Path = ROOT):
                 res = restore_backup(j.get("backup_id"), root, out, backup_dir=bdir)
             if not sand and (root / "tools/regen.py").exists():
                 res |= regen(root)
+            kept.old()
         return reply(h, 200, res | {"sandbox": sand})
+    except review.No as e:  # (a sentence for the person)
+        return reply(h, 400, {"error": str(e)})
     except (Bad, json.JSONDecodeError, KeyError, TypeError, AttributeError) as e:
         return reply(h, 400, {"error": f"{type(e).__name__}: {e}"})
     except Exception as e:  # (an answer, not a dropped connection)

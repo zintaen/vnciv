@@ -32,7 +32,7 @@
     3,
     5
    ],
-   "level_m": 3.3,
+   "level_m": 3.2,
    "note": "nhà ống on city streets: 3–5 floors"
   },
   {
@@ -51,7 +51,7 @@
     2,
     4
    ],
-   "level_m": 3.3
+   "level_m": 3.2
   },
   {
    "id": "h.house_rural",
@@ -104,7 +104,7 @@
     3,
     6
    ],
-   "level_m": 3.4
+   "level_m": 3.2
   },
   {
    "id": "h.hall",
@@ -133,7 +133,11 @@
    "level_m": 3.2
   }
  ],
- "height_unsettled": {"id": "h.base", "nature": "illustrative", "note": "a base whose roof the height raster does not show apart from the towers on it: drawn at the lowest of its roof, listed beside the province's part for a photograph"},
+ "height_unsettled": {
+  "id": "h.base",
+  "nature": "illustrative",
+  "note": "a base whose roof the height raster does not show apart from the towers on it: drawn at the lowest of its roof, listed beside the province's part for a photograph"
+ },
  "height_by_tag": {
   "note": "OSM building=* values that set the floors when a building has no height, levels or GHSL value (before the footprint rules).",
   "rule": "h.by_tag",
@@ -301,8 +305,17 @@
     4
    ],
    "every_m": 16,
-   "tall": { "walk_m": 3, "every_m": 14 },
-   "middle": { "classes": [2, 3], "every_m": 12 },
+   "tall": {
+    "walk_m": 3,
+    "every_m": 14
+   },
+   "middle": {
+    "classes": [
+     2,
+     3
+    ],
+    "every_m": 12
+   },
    "corner_m": 5,
    "every_m_phone": 24,
    "sides": [
@@ -325,7 +338,9 @@
    ],
    "r": 0.25,
    "near_m": 20,
-   "note": "low-voltage distribution poles, about 30–40 m apart along streets"
+   "kerb_m": 0.5,
+   "transformer_m": 300,
+   "note": "low-voltage distribution poles, about 30–40 m apart along streets; none where the lines are proven to lie underground (world/underground.js); a transformer on one pole in transformer_m of wired street: an estimate (the one figure found: a low-voltage line reaches at most 500 m from its station in a town, grid plan of Phú Thọ, Sở Công Thương)"
   },
   "lamps": {
    "rule": "f.lamps",
@@ -348,15 +363,14 @@
  },
  "lanes": {
   "rule": "l.class_width",
-  "note": "Lanes when OSM has no lanes tag: 2 a direction on classes 0–1, else 1; a one-way's all forward; trimmed so a lane is ≥ 2.5 m wide (core/space.js lanesOn reads these numbers).",
+  "note": "Lanes when OSM has no lanes tag: 2 a direction on classes 0–1, else 1; a one-way's all forward; trimmed so a lane is not under core/space.js LANE_MIN (lanesOn reads these numbers).",
   "per_direction": {
    "0": 2,
    "1": 2,
    "2": 1,
    "3": 1,
    "4": 1
-  },
-  "min_lane_m": 2.5
+  }
  },
  "zebra": {
   "rule": "z.signal_approach",
@@ -364,5 +378,22 @@
   "mapped_m": 20,
   "back_m": 1.8,
   "clear_m": 0.2
+ },
+ "typical": {
+  "rule": "typical.front",
+  "note": "The front of a house nobody has measured (web/js/ext/game/world/typical.js): true place, outline, height and floors; its doors, shutters, windows, balcony and roof only typical of the kind of house, never a name, number or sign. A measured street replaces it. Kept plain: OSM building types civic (schools are among them), religious. The mark stays: one small hatched plate low beside the door (a house walled in on every side has none: no wall of it is seen).",
+  "sources": {
+   "town": "Own measurements, 60 fronts of two TP.HCM streets (web/data/game/measured): width 4.3 m, ground storey 4.2, upper 3.3, window 2.8 x 1.9; above: balcony 10, window 9, glass 8, blank 6; street level: glass 30, open 25, shutter 20, door 6. TCVN 9411:2012 row houses: plot at least 4.5 m wide (5 m in projects), ground storey at least 3.6 m clear, 2.7 under a mezzanine; doors and windows only in a wall 2.0 m or more from the neighbour's bound",
+   "village": "Three to five bays (gian), the door in the middle one: the plan 'ba gian hai chai' of the Red River delta (Tap chi Khoa hoc Cong nghe Xay dung, vjol.info.vn 249466, fig. 1); bay 2.9 m: one builder's figures 2.82 and 3.02 m, not measured by us",
+   "village_roof": "illustrative: 85 % pitched, in the region's own mix (roof above). No published share: the volume of the 2019 census (nso.gov.vn, 842 pages) gives how solid a dwelling is, not its roof",
+   "bare_sides": "illustrative: side walls of town houses 35 % bare brick, 35 % bare cement, 30 % painted, the same share in every region; from four floors up no two brick ones within 15 m of each other. An estimate: no published share found",
+   "flats": "illustrative",
+   "works": "illustrative",
+   "office": "illustrative",
+   "school": "illustrative; not reached until the archive tells schools from other civic buildings",
+   "hut": "illustrative",
+   "stilt": "not drawn: no open data tells which houses stand on stilts, apart from those over water"
+  },
+  "clear_m": 1.4
  }
 }

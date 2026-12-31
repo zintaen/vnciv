@@ -86,20 +86,21 @@ export function street(doc, origin, ends = [6, 6]) {
     mouth[side] = (doc.side_streets || []).filter((m) => m.side === side).map((m) => ({ r: Math.min(3.5, (m.a1 - m.a0) / 4), ...m })).sort((p, q) => p.a0 - q.a0);
     // where the ground ends: the fronts, their forecourts, straight on over the mouths
     const F = (doc.fronts || []).filter((q) => q.side === side).map((q) => ({ ...q, e: (q.o ?? K((q.a0 + q.a1) / 2) + s * FOOT) + s * (q.set || 0) })).sort((p, q) => p.a0 - q.a0);
-    edge[side] = F.length ? F.flatMap((q) => (q.line ? q.line.map(([a, o]) => [Math.max(q.a0, Math.min(q.a1, a)), o + s * (q.set || 0)]) : [[q.a0, q.e], [q.a1, q.e]])) : base[side].map(([a, o]) => [a, o + s * FOOT]);
+    edge[side] = F.length ? F.flatMap((q) => (q.line ? q.line.map(([a, o]) => [Math.max(q.a0, Math.min(q.a1, a)), o + s * (q.set || 0)]) : [[q.a0, q.e], [q.a1, q.e]])) : doc.section?.foot?.[side] || base[side].map(([a, o]) => [a, o + s * FOOT]);
     // the kerb's face, along a: quarter circles of radius r round into the streets at the ends and into each mouth
     const out = [], R = Math.min(5, (a1 - a0) / 8);
     const arc = (c, da, r, away) => { for (let i = 0; i <= 6; i++) { const t = ((away ? i : 6 - i) / 6) * (Math.PI / 2); out.push([c + da * r * Math.sin(t), K(c) + s * r * (1 - Math.cos(t))]); } };
     const straight = (p, q) => { for (const v of base[side]) if (v[0] > p + 0.1 && v[0] < q - 0.1) out.push(v); };
+    const far = (m) => s * Math.max(Math.abs(lin(edge[side], m.a0)), Math.abs(lin(edge[side], m.a1))), gap0 = mouth[side].find((m) => m.a0 <= a0 && m.a1 > a0), gap1 = mouth[side].find((m) => m.a1 >= a1 && m.a0 < a1); // (gap0, gap1: a mouth the street itself begins or ends in)
     const bent = doc.kerb_ends?.[side]; let at = bent?.lo.length ? base[side][0][0] : a0 + R; // (its bends at the ends as they were measured)
-    if (bent?.lo.length) out.push([a0, lin([...bent.lo, base[side][0]], a0)], ...bent.lo.filter(([a]) => a > a0 + 0.1), base[side][0]); else arc(at, -1, R, false);
+    if (gap0) out.push([a0, far(gap0)]); else if (bent?.lo.length) out.push([a0, lin([...bent.lo, base[side][0]], a0)], ...bent.lo.filter(([a]) => a > a0 + 0.1), base[side][0]); else arc(at, -1, R, false);
     for (const m of mouth[side]) {
-      const far = s * Math.max(Math.abs(lin(edge[side], m.a0)), Math.abs(lin(edge[side], m.a1)));
-      straight(at, m.a0);
-      arc(m.a0, 1, m.r, true); out.push([m.a0 + m.r, far], [m.a1 - m.r, far]); arc(m.a1, -1, m.r, false);
+      if (m !== gap0) { straight(at, m.a0); arc(m.a0, 1, m.r, true); out.push([m.a0 + m.r, far(m)]); }
+      if (m === gap1) break;
+      out.push([m.a1 - m.r, far(m)]); arc(m.a1, -1, m.r, false);
       at = m.a1;
     }
-    const last = base[side].at(-1); if (bent?.hi.length) { straight(at, last[0]); out.push(last, ...bent.hi.filter(([a]) => a < a1 - 0.1), [a1, lin([last, ...bent.hi], a1)]); }
+    const last = base[side].at(-1); if (gap1) out.push([a1, far(gap1)]); else if (bent?.hi.length) { straight(at, last[0]); out.push(last, ...bent.hi.filter(([a]) => a < a1 - 0.1), [a1, lin([last, ...bent.hi], a1)]); }
     else { straight(at, a1 - R); arc(a1 - R, 1, R, true); }
     kerb[side] = out;
     drops[side] = [
@@ -195,7 +196,7 @@ export function levelled(streets, g) {
  *  and their fronts dropped, the fronts themselves added as rows (collisions, shadows on the ground, the map).
  *  C.measured (without a street too: the street tiles' ones join it, systems/street_measured.js): {streets, inside(x, y), height(x, y) → m or null}. */
 export function cutScene(C, docs) {
-  const out = { ...C, roads: (C.roads || []).slice() }, streets = [];
+  const out = { ...C, roads: (C.roads || []).slice(), filed: C.filed || C.roads }, streets = []; // (filed: as the file has them, for the heights told by row: world/heights.js)
   for (const d of docs) {
     const { st, near, own, mid, moved } = onAxis(d, C.origin, C.coreRoads?.doc.measured?.[d.id]), L = st.f.length; // (no road file: street()'s own ends)
     streets.push(st);
@@ -384,6 +385,12 @@ export async function loadStreet(name, base) {
   const [a, b, c] = await Promise.all([get(`${base}${name}.json`), get(`${base}${name}.fronts.json`), get(`${base}classes.json`)]); setClasses(c);
   return form(structuredClone({ ...a, ...b, file: name }));
 }
+/** The same to be drawn: with its signs' faces, which go into the street's atlas (art.js plate). On the page, not in a worker: they need its fonts. */
+export async function drawnStreet(name, base) {
+  const d = await loadStreet(name, base);
+  if (d.signs?.length) await loadSigns().then(() => loadFaces(d.signs.map((s) => noted(s)?.[0]).filter(Boolean))).catch((e) => console.warn("game: the signs' faces", e));
+  return d;
+}
 /** The measured streets whose middle ([lon, lat], reach m) `near` accepts (index.json) → [name]; none when there is no list. */
 export async function streetsAt(near, base) {
   try { return Object.entries((await get(`${base}index.json`)).streets).filter(([, p]) => near(...p)).map(([n]) => n); } catch (e) { console.warn("game: no measured streets", e); return []; }
@@ -392,8 +399,6 @@ export async function streetsAt(near, base) {
 export async function loadMeasured(c, base) {
   const [kx, ky] = mPerDeg(c), names = await streetsAt((lon, lat) => Math.max(Math.abs(lon - c.lon) * kx, Math.abs(lat - c.lat) * ky) < c.half_m, base);
   try {
-    const all = await Promise.all(names.map((n) => loadStreet(n, base)));
-    if (all.some((d) => d?.signs?.length)) await loadSigns().then(() => loadFaces(all.flatMap((d) => (d.signs || []).map((s) => noted(s)?.[0]).filter(Boolean)))).catch((e) => console.warn("game: the signs' faces", e)); // (drawn into the street's atlas: art.js plate)
-    return all;
+    return await Promise.all(names.map((n) => drawnStreet(n, base)));
   } catch (e) { console.warn("game: a measured street", e); return []; }
 }

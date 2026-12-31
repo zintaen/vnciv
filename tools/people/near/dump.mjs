@@ -1,0 +1,11 @@
+// dump.mjs ROOT OUT.json [clip steps speed]: the near woman in her ao dai as she stands, all parts skinned, for quick.py
+import { readFileSync, writeFileSync } from "node:fs";
+const root = process.argv[2], q = (n) => import(`${root}/web/js/ext/game/people/${n}.js`), file = (n) => new Response(readFileSync(`${root}/web/assets/game/people/${n}`));
+const [{ loadBody, BODY }, { kept }, { Mover, loadMoves }, { Panels }] = await Promise.all([q("body"), q("keep"), q("move"), q("panels")]);
+const D = await loadBody(BODY.map(file)), W = await loadMoves(file("moves.bin.gz")), tu = await kept(file("near-tunic.gz")), geo = tu.parts.find(([, n]) => n === "tunic")[2], si = (await kept(file("near-silk.gz"))).parts.find(([, n]) => n === "silk")[2], main = await kept(file("near-w24.gz"));
+const m = new Mover(D, W, tu.body, { bones: null, phase: 0.3 }), p = new Panels(D, tu.body, m, geo, si); for (let i = 0; i < (+process.argv[4] || 90); i++) { m.update(1 / 60, +process.argv[5] || 0); p.step(1 / 60); }
+const fix = (A) => A.fixj && [Int16Array.from({ length: A.position.count * 12 }, (_, k) => A[`fix${((k % 12) / 4) | 0}`].array[((k / 12) | 0) * 4 + (k % 4)]), Uint8Array.from({ length: A.position.count }, (_, i) => A.fixj.array[i * 4] | (A.fixj.array[i * 4 + 1] << 2)), Uint8Array.from({ length: A.position.count }, (_, i) => A.fixj.array[i * 4 + 2])];
+const out = [], add = (n, P, I) => out.push({ n, P: Array.from(P, (x) => +x.toFixed(5)), I: Array.from(I) }), pose = (g) => { const A = g.attributes; return m.skin(A.position.array, A.skinIndex.array, A.skinWeight.array, null, undefined, fix(A)); };
+add("tunic", pose(geo), geo.index.array); add("silk", pose(si), si.index.array); add("panels", p.geo.attributes.position.array, p.geo.index.array);
+for (const [k, n, g] of main.parts) if (k === "skin" && !n || k === "skin") { const u = g.attributes.under?.array, I = g.index.array, o = []; for (let t = 0; t < I.length; t += 3) if (!u || ![0, 1, 2].every((j) => u[I[t + j]] & (4 | 64))) o.push(I[t], I[t + 1], I[t + 2]); add("skin" + (n || ""), pose(g), o); }
+writeFileSync(process.argv[3], JSON.stringify(out)); console.log(out.map((x) => x.n + " " + x.I.length / 3).join(", "), "yaw", m.yaw, "pos", m.pos.x, m.pos.y, m.pos.z);

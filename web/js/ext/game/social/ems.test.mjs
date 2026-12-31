@@ -38,6 +38,13 @@ test("footWay goes round a wall, straight where nothing stands, and as near as i
   assert.equal(footWay(0, 0, 4, 1, wall).length, 1);
   const box = (x, y) => { const d = Math.max(Math.abs(x), Math.abs(y - 10)); return d > 2 && d < 3; }, N = footWay(0, 0, 0, 10, box); assert.ok(N.length && Math.hypot(N.at(-1).x, N.at(-1).y - 10) < 5);
 });
+test("one whose goal changes all the time, so that he begins anew in every frame, does not keep the others from their way", () => {
+  const P = planner(), box = (x, y) => Math.max(Math.abs(x), Math.abs(y)) > 5, one = { search: footSearch(0, 0, 9, 9, 900) }, who = {}, hog = {}; let got = 0;
+  for (let f = 1; f < 400 && !got; f++) { P.begin(); P.ask(hog, { search: footSearch(0, 0, 9, f % 9, 900) }, box); if (P.ask(who, one, () => false)) got = f; } assert.ok(got && got < 60, `found after ${got} frames`);
+});
+test("round a motorbike to its other side, to a spot too close to it to stand on", () => {
+  const bike = (x, y) => Math.abs(x) < 0.75 && Math.abs(y) < 1.3; for (const x0 of [0.8, 0.9, 1.05, 1.2]) for (const y0 of [-0.8, 0, 0.4]) { const W = footWay(x0, y0, -0.7, 0.1, bike, 900); assert.ok(W.length && Math.hypot(W.at(-1).x + 0.7, W.at(-1).y - 0.1) < 0.5, `from ${x0}, ${y0}: ${JSON.stringify(W.at(-1))}`); }
+});
 test("who looks for a way asks the world a bounded number of times a frame, all of them together, and finds the same way", () => {
   const wall = (x, y) => Math.abs(x) < 8 && Math.abs(y - 3) < 0.5, box = (x, y) => { const d = Math.max(Math.abs(x), Math.abs(y - 10)); return d > 2 && d < 3; }; let all = 0; footWay(0, 0, 0, 10, (x, y) => (all++, box(x, y)), 900); assert.ok(all < 9500, `${all} for a shut way`);
   const P = planner(), who = Array.from({ length: 12 }, (_, i) => ({ way: { search: footSearch(i * 0.1, 0, 0, i % 3 ? 6 : 10, 900) }, on: i % 3 ? wall : box, i })); let most = 0, k = 0;

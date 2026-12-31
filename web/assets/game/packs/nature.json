@@ -153,7 +153,8 @@
    "tint": [],
    "note": "cây đa: a huge banyan (Ficus benghalensis) with a buttressed trunk, a skirt of aerial roots and a wide dark crown, ~12 m tall, 11 m across",
    "pbr": true,
-   "standalone_file": "entities/banyan_landmark.glb.gz"
+   "standalone_file": "entities/banyan_landmark.glb.gz",
+   "reach": 6.34
   },
   "basket_pile": {
    "pack": "nature",
@@ -193,7 +194,8 @@
    ],
    "note": "hoa: spreading flowering tree (đào, mai, phượng, bằng lăng…) with gnarled branches & dense blossom; ~6 m; paint A = blossom",
    "pbr": true,
-   "standalone_file": "entities/blossom_tree.glb.gz"
+   "standalone_file": "entities/blossom_tree.glb.gz",
+   "reach": 3.32
   },
   "caodai_temple": {
    "pack": "nature",
@@ -961,7 +963,8 @@
      800
     ]
    },
-   "standalone_file": "entities/rubber_tree_row.glb.gz"
+   "standalone_file": "entities/rubber_tree_row.glb.gz",
+   "reach": 7.28
   },
   "salt_heap": {
    "pack": "nature",

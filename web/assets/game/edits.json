@@ -139,6 +139,7 @@
   "palm_royal": {"text": {"label_vi": "cây cau vua"}},
   "pig_black": {"text": {"label_vi": "lợn đen"}},
   "planter_box": {"text": {"label_vi": "bồn cây"}},
+  "pole_power": {"text": {"label_vi": "cột điện"}},
   "pole_transformer": {"text": {"label_vi": "cột điện có máy biến áp"}},
   "pot_plant": {"text": {"label_vi": "chậu cây"}},
   "pot_tall": {"text": {"label_vi": "chậu cây cao"}},

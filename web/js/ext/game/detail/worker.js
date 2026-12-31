@@ -66,6 +66,12 @@ export const gridHeight = (hv, H, N) => (x, y) => {
   return u + w <= 1 ? hv[k] + u * (hv[k + 1] - hv[k]) + w * (hv[k + P1] - hv[k]) : hv[k + P1 + 1] + (1 - u) * (hv[k + P1] - hv[k + P1 + 1]) + (1 - w) * (hv[k + 1] - hv[k + P1 + 1]);
 };
 
+/** (x, y, k) → what v holds for the corner (x, y) of row k (a value for each corner, row after row), else what mid says. */
+const corners = (rows, v, mid) => {
+  const at = []; let n = 0; for (const r of rows) { at.push(n); n += (r.length - 2) >> 1; }
+  return (x, y, k) => { const r = rows[k]; for (let j = 2; j + 1 < r.length; j += 2) if (Math.abs(r[j] - x) < 0.01 && Math.abs(r[j + 1] - y) < 0.01) return v[at[k] + ((j - 2) >> 1)]; return mid(x, y, k); };
+};
+
 export function buildBuildings(m) {
   if (!m?.rows?.length) return null;
   let gr, rows = m.rows;
@@ -83,25 +89,22 @@ export function buildBuildings(m) {
       rows = m.rows.filter((r) => ((r.length - 2) >> 1) >= 3);
       gr = (_x, _y, idx) => rg[idx] ?? 0;
     }
-    if (m.cornerGround) { // (each row's corners in turn, on a hill: the walls go down to the ground at each)
-      const mid = gr, at = []; let n = 0; for (const r of rows) { at.push(n); n += (r.length - 2) >> 1; }
-      gr = (x, y, idx) => { const r = rows[idx]; for (let j = 2; j + 1 < r.length; j += 2) if (Math.abs(r[j] - x) < 0.01 && Math.abs(r[j + 1] - y) < 0.01) return m.cornerGround[at[idx] + ((j - 2) >> 1)]; return mid(x, y, idx); };
-    }
+    if (m.cornerGround) gr = corners(rows, m.cornerGround, gr); // (on a hill: the walls go down to the ground at each)
   } else if (m.hv && m.H && m.N) {
     gr = gridHeight(m.hv, m.H, m.N);
   } else {
     gr = () => 0;
   }
   if (!rows.length) return null;
-  const b = geomBuildings(rows, gr, { slopedGround: !!(m.hv || m.cornerGround), tags: lookTags(m.look), roadD: roadIndex(m.roads), detail: true, blocks: false, roofs: m.roofs });
+  const b = geomBuildings(rows, gr, { slopedGround: !!(m.hv || m.cornerGround), land: m.cornerLand && corners(rows, m.cornerLand, () => undefined), tags: lookTags(m.look), roadD: roadIndex(m.roads), detail: true, blocks: false, roofs: m.roofs, region: m.region, origin: m.origin, lift: m.lift });
   free(b.kitc);
   delete b.kitc;
   if (!b.index.length) {
-    free(b.position, b.color, b.uv, b.index);
+    free(b.position, b.color, b.uv, b.front, b.index);
     return null;
   }
   b.normal = computeNormalsQ8(b.position, b.index);
-  return { position: b.position, color: b.color, normal: b.normal, uv: b.uv, index: b.index, groups: b.groups };
+  return { position: b.position, color: b.color, normal: b.normal, uv: b.uv, front: b.front, index: b.index, groups: b.groups };
 }
 
 if (globalThis.WorkerGlobalScope && globalThis instanceof globalThis.WorkerGlobalScope) {
@@ -111,7 +114,7 @@ if (globalThis.WorkerGlobalScope && globalThis instanceof globalThis.WorkerGloba
     try {
       if (m.type === "buildings") {
         const geom = buildBuildings(m);
-        const xfer = geom ? [...new Set([geom.position.buffer, geom.color.buffer, geom.normal.buffer, geom.uv.buffer, geom.index.buffer].filter(Boolean))] : [];
+        const xfer = geom ? [...new Set([geom.position.buffer, geom.color.buffer, geom.normal.buffer, geom.uv.buffer, geom.front.buffer, geom.index.buffer].filter(Boolean))] : [];
         /** @type {any} */ (globalThis).postMessage({ id: m.id, geom }, xfer);
         return;
       }

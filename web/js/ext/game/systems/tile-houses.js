@@ -9,7 +9,7 @@ import { pick, put, tM, tQ, tS, tP, UP } from "./tile-trees.js";
 register("tile", {
   id: "houses", order: 50,
   init(st) {
-    st.houseG = merge([[new BoxGeometry(1, 1, 1), "#efe3cc", new Matrix4().makeTranslation(0, 0.5, 0)], [new ConeGeometry(0.78, 0.45, 4), "#b4502e", new Matrix4().makeTranslation(0, 1.2, 0, 0)]]);
+    st.houseG = merge([[new BoxGeometry(1, 2, 1), "#efe3cc", new Matrix4()] /* (as deep in the ground as it stands over it: on a slope its lower side hung in the air) */, [new ConeGeometry(0.78, 0.45, 4), "#b4502e", new Matrix4().makeTranslation(0, 1.2, 0, 0)]]);
     st.deckG = merge([[new BoxGeometry(1, 1, 1), "#8d7a5f", new Matrix4().makeTranslation(0, -0.5, 0)]]); // (a raft or a stilt house, not told which: a plain deck)
     st.keep.add(st.houseG); st.keep.add(st.deckG);
   },

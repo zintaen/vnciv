@@ -19,7 +19,7 @@ inside is made before the skin.
 | 3 | Shape (Hình dáng) | true proportions, stands on 0 | true size, wheels touch 0 | trunk leaves the ground at 0, no pot, no plate | true size, stands on 0 | true outline and height |
 | 4 | Soft tissue and cloth (Cơ và vải) | helper bones at shoulder, elbow, hip, knee; corrective shapes for the bends; bones for hanging cloth | not needed | not needed (wind: `_WIND` on the leaves) | not needed | not needed |
 | 5 | Materials (Chất liệu) | skin, hair, cloth: colour, relief, roughness | paint, rubber, metal, glass apart | bark and leaf | what it is made of | walls, roof, wood, metal |
-| 6 | Weight and breaking (Cân nặng, va chạm, vỡ) | weight; collision comes with the skeleton; a person never breaks | weight, collision shapes, pieces | weight, trunk and boughs as collision, pieces (boughs, trunk lengths) | weight, collision shapes, pieces | collision only; houses do not break yet |
+| 6 | Weight and breaking (Cân nặng, va chạm, vỡ) | weight; collision comes with the skeleton; a person never breaks | weight, collision shapes, pieces | weight, trunk and boughs as collision, pieces (boughs, trunk lengths) | weight, collision shapes, pieces | collision only: a blow makes a hole in a plain block's wall (physics/breach.js) without anything from the model; a house does not fall yet |
 | 7 | Distance (Nhìn từ xa) | 2 simpler copies | 2 simpler copies | 2, the last one cheap enough for a forest | 2, none if it is tiny | 2 |
 | 8 | Look round and check (Soi quanh, kiểm máy) | all sides, and walking, sitting, arms up | all sides, everything opened once | all sides, day and evening | all sides, struck once | all sides, day and night |
 
@@ -63,6 +63,12 @@ As deep as people use it or a crash shows it, no deeper. Nobody takes a machine 
 | **One closed block** | engine, frame and all under the panels: plain, seen only when a panel is off | engine, floor, seats, dashboard |
 
 What a model really has not is named in its top node: `without: ["centre_stand"]`.
+- **Every lamp and the horn is a part by its own name**, at its true place: a node (`part`, its origin where it is fastened) with the bowl and the bulb in it and the glass as a second mesh
+  (`<part>_glass`, `lens`: clear, red or amber). A motorbike or motor tricycle: `headlamp`, `tail_lamp`, `signal_fl`, `signal_fr`, `signal_rl`, `signal_rr`, `horn`; a car, bus or lorry:
+  `lamp_fl`, `lamp_fr`, `lamp_rl`, `lamp_rr`, the same four signals and `horn`; besides what that vehicle has: `position_lamp`, `plate_lamp`, `reverse`, `fog`, `brake_top`, `meter`. A bicycle: `bell`, `reflector_r`.
+  Its line in the manifest says what each does: `lights: [{part, does: [low, high, tail, brake, plate, signal, reverse, fog, position, meter], at, lens, always}]` (`at` +x left, y up, +z front, the middle of its glass;
+  `always`: it burns whenever the engine runs). Mirrors, grips and levers are parts too, left and right apart, on the part that is steered (`mirror_L`, `grip_L`, `lever_R`). The checker asks this of models by our own recipe
+  (step 5); an older model keeps its two or four corners until it is built anew. Where the horn sits is looked up for each vehicle: behind the front cover on most motorbikes, at the radiator on most cars.
 - **Dents are not pieces.** Where it was struck, the panel's corners are pushed in by the force of the blow, on the near copy only. For that no edge of a
   painted panel is longer than 0.2 m (`dent` in the file says what it was made to; the recipe halves longer edges, `even`).
 - **Burns are not a second model**: soot and scorched paint are a number per corner, made when something burns. Nothing of it is in the file.
@@ -98,6 +104,7 @@ A thing is dented first, then hangs loose, then comes off; it smokes or burns on
 | `dent` | from this speed it is pushed in, cracked or bent | 4 (14 km/h) |
 | `loose` | from this speed it hangs, swings open or shakes | 8 (29 km/h) |
 | `off` | from this speed it falls away; `null`: never | 16 (58 km/h) |
+| `dead` | a lamp stays dark, a horn is silent (without it: from `loose` on); with `then: hoarse` a horn croaks from `dent` on | none; its headlamp 4 (14 km/h) |
 | `on` | what it is fixed to | `block` |
 | `then` | what the driver feels: `pull`, `shake`, `stuck`, `slow`, `opens` | `opens` |
 
@@ -116,7 +123,7 @@ for all doors. A model writes `hurt` on a piece only where it differs. What a mo
 
 ### Everything else in the game
 The same file has a row for every class (`classes`). `python3 -m pipeline.model_standard --damage` prints them all, `--damage house` one; a model's own
-report ends with its row. Materials are named as in `web/data/game/physics.json` (brick, concrete, steel, glass, wood, ceramic, plastic, painted_plastic).
+report ends with its row. Materials are named as in `web/data/game/physics.json` (`materials`: solid, soft, granular, liquid and gas; `core/rules/material.js` reads how each gives way).
 
 | Class | How it gives way | What decides | What it must carry | Used |
 |---|---|---|---|---|
@@ -209,7 +216,7 @@ In the model file (glTF), so that they travel with it and no list can drift from
 
 | Where | Key | Value |
 |---|---|---|
-| top node, `extras` | `ref` | `[{"photo": address or licence id, "date": "2025-08-21"}]`; closed sources (Google) are refused. A vehicle's photo also has `gen`, the generation it shows, e.g. `"2023"` |
+| top node, `extras` | `ref` | `[{"photo": address or licence id, "date": "2025-08-21"}]`; a look at Google Maps, Street View or Earth is given by its page address and date, never by an address of the picture file. A vehicle's photo also has `gen`, the generation it shows, e.g. `"2023"` |
 | | `made` | `{"by": "recipe", "licence": "MIT", "link": "LICENSE"}`: one of `data/model-makers.json`, see above |
 | | `gen` | vehicle: the generation this model is; a photo of another one is a missing reference, not a met one |
 | | `measured` | `{"size": [width, height, length] in m, "src": where from}`; `0` for a side nobody measured; a vehicle's without its mirrors (parts `mirror…`), as makers give it |
@@ -232,13 +239,39 @@ In the model file (glTF), so that they travel with it and no list can drift from
 
 Distance levels stay where they are: `lod.json` for kit models, `chars.json` for people, `parked/` for vehicles.
 
+## States
+What a model must be able to do besides standing there: a dog stands, walks, sits, lies and sleeps; a car opens its doors. The table is `web/data/game/model-states.json`: every
+state once, and for each of 37 kinds which ones it must have and which would be good. Nobody ticks a state: the check reads it from the file (a motion by its name, a
+part, a pivot, a mark to hold on to).
+
+    python -m pipeline.model_states --kind dog      # what a model of this kind needs
+    python -m pipeline.model_states KEY             # what one model has
+
+- **A new model and one built anew has every state its kind must have.** A missing one counts in the step it belongs to: motions, pivots, exchangeable parts and marks in 2,
+  lamps and surfaces in 5, pieces in 6, far copies in 7. There is no ninth step.
+- What older models lacked on 29 December 2026 stands in `data/model-states-before.json`. The page shows it grey; the list only gets shorter (`--before`). What an older model
+  has it may not lose.
+- The real thing has no such state (a bus without a boot, a tricycle without lamps)? The top node says so: `without: ["boot"]`, and `note` says why.
+- **A state is never a second model**: no "cat lying down", no "motorbike with flowers". Make the cat; make the load as a part of its own.
+- One skeleton for each kind of body. Its motions lie once in a shared file, so a new animal with the right bones has them all.
+- **Four legs** (`plans.four`): 37 bones, motions in `web/assets/game/animals/four.glb.gz` (idle, walk, trot, run, sit, lie, sleep, rise, struck, limp, sniff, scratch, bark,
+  pant, pee, pee_squat, poo, scrape).
+  In the model every bone stands unturned at its joint, the animal looks to +z on y = 0, the mouth is built open by 22 degrees and the lids are open; the top node says `plan: "four"`
+  and `kg`. A dog of the yellow dog's height and leg lengths plays the file as it is. **Another build (a cat, a buffalo) does not**: its paws would slide or hang. It keeps the
+  bones and gets a motion file of its own (its top node says `moves: "NAME"`, the file is `animals/NAME.glb.gz`) from the same recipe, `tools/blender/animals/`: its joints, gaits and poses go into a file like `dog_numbers.py`, `four.py` works out the
+  motions, `rig.py` writes the files (`herd.py` when the skin is a scan coloured by corner: cattle, goats, pigs, `herd_numbers.py`), and `measure.py MODEL.glb four.glb --in` says how deep it goes into the ground, how far a standing paw slides and what goes through what.
+- **Each species does its own things and goes its own way.** `never` of a kind names what the real animal does not do, and why (a cow does not sit, a goat does not lift a leg): a model
+  that brings such a motion has another species' file and fails step 2. `gaits.py` holds one table per species (share of the step on the ground, order of the feet, length and time of a stride,
+  how head, back and hips move) with the study each number comes from; what nobody measured says so. A gait is never one species' motion stretched over another.
+- What an animal leaves behind dries and is gone in 100 s; never on people, vehicles, heritage, flags or graves.
+- No state says of a kind of person that they break the law, are ill or believe something. What is sacred has no state of damage.
+
 ## The check
     python -m pipeline.model_standard                  # every model: how many meet each step
     python -m pipeline.model_standard veh=moto_wave    # one model: each step, and what is missing
     python -m pipeline.model_standard --class plant    # one class
 
-A key is the model's address on the page: `veh=…`, `char=…` or the catalog id. The page (`python -m pipeline serve`, then
-`/dev/assets.html`) shows the same eight steps as a bar. Its library shows
+A key is the model's address on the page: `veh=…`, `char=…` or the catalog id. The page (HQ, part Tài nguyên: `python3 -m pipeline start`) shows the same eight steps as a bar. Its library shows
 pictures made from the models themselves: `tools/model_pictures.py` makes them all, and opening a model makes its own.
 
 What a machine cannot see is left to the eye, and the check says so rather than guess: whether a photo shows the thing it is

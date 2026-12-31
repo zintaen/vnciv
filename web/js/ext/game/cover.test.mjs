@@ -131,3 +131,9 @@ console.log("eye ok");
 assert.deepEqual([["park", 7, true], ["park", 6, false], ["grass", 7, true], ["grass", 6, false], [null, 6, true], [null, 6, false], [null, 11, true], ["paved", 6, false], ["court", 7, true], ["cemetery", 6, false]].map((a) => grassOn(...a)),
   ["lawn", "lawn", "lawn", "wild", "lawn", "wild", "wild", null, null, "lawn"]);
 console.log("lawns ok");
+{ // a tile's edge is the mean of both sides (rim), an unknown neighbour has no say; ponds and plots have their own shares
+  const cls = new Uint8Array(16).fill(2); for (const k of [3, 7, 11, 15]) cls[k] = 9; for (const k of [0, 4, 8, 12]) cls[k] = 255;
+  const e = groundAttrs(cls, 2, 0, Wd, [0, 1, 9], 1); assert.deepEqual([0, 1, 2].map((i) => [e.lu[4 * i], e.pd[2 * i]]), [[255, 0], [255, 0], [128, 128]]); assert.equal(a.pd[8], 0);
+  const f = groundAttrs(new Uint8Array([3, 3, 6, 13]), 2, 0, Wd); assert.deepEqual([0, 6].map((i) => [f.lu[4 * i + 1], f.pd[2 * i + 1]]), [[255, 255], [255, 0]]); // (crops are plots; grass and bare ground are open land without a grid)
+}
+process.exit(0); // (all is said. The layer's own pack is not in this test's kit: it is asked for again and again for 155 s more, app/refetch.js askAgain, and nobody here looks at that)

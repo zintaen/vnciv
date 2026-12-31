@@ -57,7 +57,11 @@ def mix():
     _need("icct_e2w_vietnam", "icct_2022_e2w-market-growth-vietnam.txt", "2.9% in 2018", "5.4% of the 2W market in 2019", "8.5% in 2020", "10% in 2021")
     _need("e2w_share_press", "znews_honda-tut-hau_ev-share.txt", "tăng vọt lên 22%, từ mức 10% của năm 2024")
     _need("e2w_share_press", "vov_xe-may-dien-28pct.txt", "27,7%")
-    ebike = [[2018, 0.029], [2019, 0.054], [2020, 0.085], [2021, 0.10], [2024, 0.10], [2025, 0.22], [2026, 0.277]]
+    sold = {2018: 0.029, 2019: 0.054, 2020: 0.085, 2021: 0.10, 2022: 0.10, 2023: 0.10, 2024: 0.10, 2025: 0.22, 2026: 0.277}
+    # on the road: the mean of the sales' shares over the years a motorbike runs. Counted for 2026: 3 to 4.1 million among 78 to 84 million
+    # registered, of which many run no more (diendandoanhnghiep.vn 10183865, vov.vn post1327209): 4 to 5 % at least
+    LIFE = 14
+    ebike = [[y, round(sum(sold.get(k, 0) for k in range(y - LIFE + 1, y + 1)) / LIFE, 4)] for y in sold]
     _need("jetro_vn_car_bodytypes", "jetro_2025_vn-auto-2024-bodytype.txt", "83,002", "52,723", "47,521", "28,923", "23,163")
     suv, mpv, sedan, cross, pickup = 83_002, 52_723, 47_521, 28_923, 23_163
     tot = suv + mpv + sedan + cross + pickup
@@ -112,8 +116,8 @@ def build():
                    f"{m['car_share'] * 100:.1f}%. Earlier years: that share scaled by the VHLSS cars per 100 households "
                    "relative to 2022 (NSO; 2004–2022, held at the 2004 value before it). Scooters vs underbones: ICCT 2020 "
                    "sales (automatic 45.9%, manual 45.1%; a tenth of manual drawn as sport bikes, illustrative). Electric "
-                   "scooters: their share of two-wheeler sales (ICCT 2018–2021, Nikkei via Znews 2024–2025, MotorcyclesData "
-                   "via VOV Jan–Jul 2026), none before 2018; sales run ahead of the road, so this overstates them a little. "
+                   "scooters: the mean of their shares of two-wheeler sales (ICCT 2018–2021, Nikkei via Znews 2024–2025, MotorcyclesData "
+                   "via VOV Jan–Jul 2026) over the 14 years a motorbike runs, none before 2018. "
                    "Car bodies: VAMA members' 2024 sales by body type (JETRO; crossovers counted as SUVs). Illustrative, "
                    "no data found: hatchbacks and taxis (20% of cars), buses, coaches and trucks (3% of motor vehicles) and "
                    "their split, delivery and goods-laden motorbikes, bicycles by year, cyclos in the old quarters (Hà Nội, "
@@ -123,7 +127,7 @@ def build():
                       "no earlier than 10:30, afternoon ends 16:00–17:00), used for the whole country (no national rule found).",
             "parks": "OpenStreetMap features in Vietnam tagged leisure=park with a name, their centres; older people exercise "
                      "there at first light (illustrative). Coverage follows the mappers.",
-            "people": "Who wears what is illustrative (no survey): raincoats where the GFS model has at least 0.5 mm/h of "
+            "people": "Who wears what is illustrative (no survey): raincoats where the GFS model has at least 0.2 mm/h of "
                       "rain, warm clothes where its 2 m temperature is under 18 °C, patterned clothing at markets in the "
                       "northern highlands drawn generically, with no group named.",
         },

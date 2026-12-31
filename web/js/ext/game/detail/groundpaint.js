@@ -4,15 +4,15 @@
 // Out of town nothing is painted: the land under it (the 2D map's picture, the country's 100 m cells) knows forest, field and paddy.
 import { dice } from "../fartrees.js";
 import { TREES, WOODS } from "../world/place.js";
-import { polyGrid } from "../../../core/space.js";
-export const KINDS = ["park", "grass", "wood", "pitch", "court", "track", "cemetery", "farm", "paved", "bare", "sand"]; // (ground_cover.py's)
-export const FILL = { park: "#8fa968", grass: "#9bb072", wood: "#78965a", pitch: "#7fa858", court: "#6f8f86", track: "#b0705a", cemetery: "#a4ad86", farm: "#a9b06f", paved: "#bdbbb5", bare: "#c4ae88", sand: "#dccba6" };
+import { polyGrid, segGrid } from "../../../core/space.js";
+export const KINDS = ["park", "grass", "wood", "pitch", "court", "track", "cemetery", "farm", "paved", "bare", "sand", "scrub"]; // (ground_cover.py's)
+export const FILL = { park: "#8fa968", grass: "#9bb072", wood: "#78965a", pitch: "#7fa858", court: "#6f8f86", track: "#b0705a", cemetery: "#a4ad86", farm: "#a9b06f", paved: "#bdbbb5", bare: "#c4ae88", sand: "#dccba6", scrub: "#87985c" };
 export const YARD = "#bcb9b1", OPEN = "#a7ad8c", PATH = "#cfccc4", WET = "#7f9a98"; // (the rivers of the delta: green-grey, brown from close by)
-export const VILLAGE = 250; const EARTH = "#aea98c", LAWN = "#8c9a6c"; // houses in and round a street square: fewer is a village
+export const VILLAGE = 250; const EARTH = "#aea98c", LAWN = "#8c9a6c", BED = "#8d8262", RIM = "#9b8c74"; /* (a reservoir's: ground.js) */ // houses in and round a street square: fewer is a village
 export const OPEN_M = 24; const TOWN = new Set([7, 8, 15]), EDGE = 35; // the country's cells that are town, works, or land of no known kind; m round a house that are its village's, not the forest's (with its blur under the 40 m a tile knows past its edge)
 export const YARD_M = 14; const GRID = 9; // m: how far a house's yard reaches; a tree is tried every GRID in a park
 const BEACH = 14; // m
-const SHARE = { park: 0.55, wood: 0.85, cemetery: 0.12 };
+const SHARE = { park: 0.55, wood: 0.85, cemetery: 0.12 }, SHRUB = 5; // (the country's class of shrub)
 
 /** The sides [x, y, u, v] of islands' outlines that are shore: not those where the outline is cut at the square's edge (tiles.js ownRings), for there the island goes on: with sand along them a white band 28 m wide ran straight across Song Tử Tây. */
 export function shoreLines(rings, H) {
@@ -21,7 +21,7 @@ export function shoreLines(rings, H) {
   return out;
 }
 /** Paints the tile's ground on `ctx` (n × n px over 2H × 2H metres, north up). p: {cover, near: all houses' rows, woods: (no cells) the classes with 2 more on every side, for its forests, cells: the country's classes of its 100 m cells and of `rim` more on every side (so that two squares paint the ground at their seam alike), rows from the north; none: a town all over; village: few houses, VILLAGE}. isles: draw.js islesOf, the islands by the water they lie in (an island's first point can lie just outside it). The water's areas are left out: its own surface, or the 2D map's, shows there (painted, the floor, which is see-through and drawn last, lay over the sea); a stream known by its line alone has no surface: painted, or (hollow) left out too, for the 2D map's own. */
-export function paintGround(ctx, n, H, { cover = [], near = [], paths = [], water = [], land = [], rivers = [], cells = null, woods = null, rim = 0, isles = null, sea = null, sandy = false, hollow = false, at = null, village = near.length < VILLAGE }) {
+export function paintGround(ctx, n, H, { cover = [], near = [], paths = [], water = [], land = [], rivers = [], beds = [], shore = [], open = null, cells = null, woods = null, rim = 0, isles = null, sea = null, sandy = false, hollow = false, own = [], at = null, village = near.length < VILLAGE }) {
   const k = n / (2 * H), poly = (r, i0 = 0, g = ctx) => { for (let i = i0; i + 1 < r.length; i += 2) g[i === i0 ? "moveTo" : "lineTo"]((r[i] + H) * k, (H - r[i + 1]) * k); g.closePath(); };
   // all the houses as one shape, put together from small ones: closePath measures the whole path so far, so a town's houses in one took 100 ms, a held frame at the tilt
   const swims = cells ? near.filter((r) => afloat(cells, H, r, rim)) : [], on = swims.length ? near.filter((r) => !swims.includes(r)) : near; const [rows, lone] = apart(on), done = new Map();
@@ -37,17 +37,31 @@ export function paintGround(ctx, n, H, { cover = [], near = [], paths = [], wate
     if (woods?.some((c) => TREES[c] > 1)) { // (a scene's square: a forest's floor under its trees, world/place.js landTrees, where the town's dull green lay)
       const N = Math.round(Math.sqrt(woods.length)), a = n / (N - 4); ctx.filter = `blur(${(9 * k).toFixed(1)}px)`; ctx.fillStyle = WOODS; ctx.beginPath(); woods.forEach((c, i) => { if (!(TREES[c] > 1)) return; const x = (i % N - 2) * a, y = (Math.floor(i / N) - 2) * a; if (at) wavy(ctx, x, y, x + a + 0.5, y + a + 0.5, a / 8, at[0] * n, at[1] * n, k); else ctx.rect(x, y, a + 0.5, a + 0.5); }); ctx.fill(); ctx.filter = "none"; ctx.fillStyle = OPEN;
     }
+    for (const r of own) { // (an island in a scene's river: town only round its houses, else its own earth and grass, systems/ground.js `wild`: pale town ground on the one half, green fields past the square's edge, Tuyên Quang)
+      ctx.save(); ctx.beginPath(); poly(r); ctx.clip(); ctx.clearRect(0, 0, n, n); ctx.filter = `blur(${(9 * k).toFixed(1)}px)`; ctx.lineWidth = 2 * OPEN_M * k; houses(rows); ctx.restore();
+    }
   }
   else { // (soft: no edge of a cell or of a halo shows)
     const N = Math.round(Math.sqrt(cells.length)), a = n / (N - 2 * rim); ctx.filter = `blur(${(9 * k).toFixed(1)}px)`;
-    if (isles?.dry.length && cells.some((c) => c <= 1)) { // (an island the 100 m cells take for water, or no cell at all, is grass, EDGE m over the cells' edge, where their water still shows: one walked over water there)
-      ctx.save(); ctx.beginPath(); for (const r of isles.dry) poly(r); ctx.clip(); ctx.fillStyle = ctx.strokeStyle = LAWN; ctx.lineWidth = 2 * EDGE * k; ctx.beginPath();
-      cells.forEach((c, i) => { if (c <= 1) ctx.rect((i % N - rim) * a, (Math.floor(i / N) - rim) * a, a, a); }); ctx.stroke(); ctx.fill(); ctx.restore();
+    if (isles?.dry.length && (sea?.raw || cells.some((c) => c <= 1))) { // (an island the 100 m cells take for water, or no cell at all, is grass, EDGE m over the cells' edge, where their water still shows: one walked over water there)
+      const dry = hollow && !sandy ? landCells(cells) : null; // (on the map, whose crowns stand on it: a forest's floor where the island's land is forest)
+      ctx.save(); ctx.beginPath(); for (const r of isles.dry) poly(r); ctx.clip(); ctx.lineWidth = 2 * EDGE * k;
+      for (const wood of dry ? [false, true] : [false]) {
+        ctx.fillStyle = ctx.strokeStyle = wood ? FILL.wood : LAWN; ctx.beginPath(); cells.forEach((c, i) => { if (c <= 1 && (dry ? (TREES[dry[i]] === TREES[4]) === wood : hollow || TREES[-c] !== TREES[4])) ctx.rect((i % N - rim) * a, (Math.floor(i / N) - rim) * a, a, a); }); // (in the game not where its land is a wood, tiles.js shoreCells: the country's own forest floor lies there; the lawn was a pale strip along the shore of Cồn Ngang)
+        // (and one that the country's shore line cuts out of its ground, whatever its cells say: a river's island below the tide's reach, as at Huế, was a rim round open water)
+        if (sea?.raw) for (let y = 0; y < n; y += 8) for (let x = 0; x < n; x += 8) if ((!dry || (TREES[dry[(Math.floor(y / a) + rim) * N + Math.floor(x / a) + rim]] === TREES[4]) === wood) && sea.raw((x + 4) / k - H, H - (y + 4) / k) === true) ctx.rect(x, y, 8.5, 8.5);
+        ctx.stroke(); ctx.fill();
+      } ctx.restore();
+    }
+    const lit = hollow ? cover.filter((c) => KINDS[c[0]] === "wood").flatMap((c) => c.slice(1)) : []; // (the map, round a mapped wood: besideWood's crowns stand on that wood's floor; on the map's own dark picture of a forest they were a black patch beside the hill at Hạ Long)
+    if (lit.length && cells.some((c) => TREES[c] === TREES[4])) {
+      ctx.save(); ctx.beginPath(); cells.forEach((c, i) => { if (TREES[c] === TREES[4]) ctx.rect((i % N - rim) * a - 1, (Math.floor(i / N) - rim) * a - 1, a + 2, a + 2); }); ctx.clip();
+      ctx.filter = `blur(${(((FAR - NIGH) / 4) * k).toFixed(1)}px)`; ctx.fillStyle = ctx.strokeStyle = FILL.wood; ctx.lineWidth = (FAR + NIGH) * k; ctx.beginPath(); for (const r of lit) poly(r); ctx.stroke(); ctx.fill(); ctx.restore();
     }
     ctx.beginPath();
     const lay = ([x0, y0, x1, y1]) => (at ? wavy(ctx, x0, y0, x1, y1, a / 8, at[0] * n, at[1] * n, k) : ctx.rect(x0, y0, x1 - x0, y1 - y0));
     townCells(cells, N, rim, n).forEach(lay); ctx.fill();
-    ctx.lineWidth = 2 * OPEN_M * k; ctx.fillStyle = ctx.strokeStyle = village ? LAWN : OPEN; houses(rows); ctx.filter = "none";
+    if (!village) { ctx.lineJoin = "miter"; ctx.miterLimit = 2; ctx.lineWidth = 2 * OPEN_M * k; houses(rows); ctx.lineJoin = "round"; } ctx.filter = "none"; // (a village's houses stand in the country's own ground with their yards alone: a lawn round them was a pale ring; a town's green follows the walls)
     const sheet = at ? waterCells(cells, N, rim, n) : []; if (sheet.length) { // (what is soft on land has an edge at the water: the town's colour ran out over the bay like a stain)
       ctx.save(); for (const r of isles?.dry || []) { ctx.beginPath(); ctx.rect(-n, -n, 3 * n, 3 * n); poly(r); ctx.clip("evenodd"); } // (one by one: an island with two outlines, its own and the sea's, was water again)
       ctx.globalCompositeOperation = "destination-out"; ctx.filter = "blur(1px)"; ctx.beginPath();
@@ -69,6 +83,11 @@ export function paintGround(ctx, n, H, { cover = [], near = [], paths = [], wate
   }
   ctx.lineCap = "round"; ctx.strokeStyle = PATH; // (footways and lanes of a park, as light as its paving)
   for (const [w, ...r] of paths) line(r, w);
+  if (shore.length) ctx.strokeStyle = RIM; for (const [w, a] of shore.length ? [[18, 0.45], [12, 0.6]] : []) { ctx.globalAlpha = a; ctx.lineWidth = w * k; ctx.beginPath(); for (const [, x, y, u, v] of shore) { ctx.moveTo((x + H) * k, (H - y) * k); ctx.lineTo((u + H) * k, (H - v) * k); } ctx.stroke(); ctx.globalAlpha = 1; } // (one path: laid over each other its pieces were beads)
+  ctx.lineCap = "butt"; ctx.strokeStyle = BED; for (const [w, ...r] of beds) line(r, w); ctx.lineCap = "round"; // (a small stream's bed and banks, dug: streams.js)
+  if (open && beds.length) { // (open(x, y): the sea or a lagoon that only the country's ground draws. The picture stays clear over it at a bed's ends: brown earth lay 0.3 m over the water)
+    ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "#000"; ctx.beginPath(); for (const [w, ...r] of beds) for (const i of [0, r.length - 2]) for (let v = Math.floor((H - r[i + 1] - w - 4) * k), b = v + (2 * w + 8) * k; v <= b; v++) for (let u = Math.floor((r[i] + H - w - 4) * k), a = u + (2 * w + 8) * k; u <= a; u++) if (u >= 0 && v >= 0 && u < n && v < n && open((u + 0.5) / k - H, H - (v + 0.5) / k)) ctx.rect(u, v, 1, 1);
+    ctx.fill(); ctx.globalCompositeOperation = "source-over"; }
   ctx.strokeStyle = WET; if (hollow) ctx.globalCompositeOperation = "destination-out";
   for (const [w, ...r] of rivers) if (w > 0) line(r, Math.min(w, 400));
   ctx.globalCompositeOperation = "destination-out"; // (an island is a ring in its water)
@@ -88,13 +107,13 @@ function wavy(ctx, x0, y0, x1, y1, d, X, Y, k) {
   const side = (ax, ay, bx, by) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / d)); for (let i = 0; i < n; i++) go(ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n); };
   side(x0, y0, x1, y0); side(x1, y0, x1, y1); side(x1, y1, x0, y1); side(x0, y1, x0, y0); ctx.closePath();
 }
-/** Houses (rows) that stand together, and those by themselves: fewer than 3 others within GAP m. → [[…], […]] */
+/** Houses (rows) that stand together, and those by themselves: fewer than 3 others within GAP m (one given twice, by its own square and by the next, counts once: at the edge the two squares told a farm apart differently). → [[…], […]] */
 export const LONE_M = 4; const GAP = 14;
 export function apart(rows) {
-  const B = rows.map((r) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 2; i + 1 < r.length; i += 2) { a = Math.min(a, r[i]); c = Math.max(c, r[i]); b = Math.min(b, r[i + 1]); d = Math.max(d, r[i + 1]); } return [a, b, c, d]; }), C = 40, grid = new Map(), out = [[], []];
+  const B = rows.map((r) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 2; i + 1 < r.length; i += 2) { a = Math.min(a, r[i]); c = Math.max(c, r[i]); b = Math.min(b, r[i + 1]); d = Math.max(d, r[i + 1]); } return [a, b, c, d]; }), C = 40, grid = new Map(), out = [[], []], same = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) + Math.abs(p[3] - q[3]) < 4;
   const cells = ([a, b, c, d], m, f) => { for (let i = Math.floor((a - m) / C); i <= Math.floor((c + m) / C); i++) for (let j = Math.floor((b - m) / C); j <= Math.floor((d + m) / C); j++) f(i * 4099 + j); };
   B.forEach((q, i) => cells(q, 0, (k) => (grid.get(k) || grid.set(k, []).get(k)).push(i)));
-  B.forEach((q, i) => { const by = new Set(); cells(q, GAP, (k) => { if (by.size < 3) for (const o of grid.get(k) || []) { const p = B[o]; if (o !== i && Math.max(p[0] - q[2], q[0] - p[2], p[1] - q[3], q[1] - p[3]) < GAP) by.add(o); } }); out[by.size < 3 ? 1 : 0].push(rows[i]); });
+  B.forEach((q, i) => { const by = new Set(); cells(q, GAP, (k) => { if (by.size < 3) for (const o of grid.get(k) || []) { const p = B[o]; if (o !== i && !same(p, q) && Math.max(p[0] - q[2], q[0] - p[2], p[1] - q[3], q[1] - p[3]) < GAP && ![...by].some((b) => b !== o && same(B[b], p))) by.add(o); } }); out[by.size < 3 ? 1 : 0].push(rows[i]); });
   return out;
 }
 
@@ -131,9 +150,10 @@ function outlines(cells, H, rim, at) {
   const N = Math.round(Math.sqrt(cells.length)), n = 2 * H, a = n / (N - 2 * rim), ring = (q) => { const r = [], put = (x, y) => r.push(x - H, H - y); wavy({ moveTo: put, lineTo: put, closePath() {} }, ...q, a / 8, at[0] * n, at[1] * n, 1); return r; };
   bent.set(cells, (o = { town: polyGrid(townCells(cells, N, rim, n).map(ring)), sheet: polyGrid(waterCells(cells, N, rim, n).map(ring)) })); return o;
 }
-/** Is (x, y) where the painter took the ground off the water again: nothing painted before it is left there, a house's wide halo neither (OPEN_M; its yard comes after: yardOf). */
+/** Is (x, y) where the painter took the ground off the water again: nothing painted before it is left there, a house's wide halo neither (OPEN_M). */
 export const bare = (cells, H, x, y, rim, at) => !!at && outlines(cells, H, rim, at).sheet.inside(x, y) >= 0;
-export const yardOf = (near) => (near.length < VILLAGE ? 6 : YARD_M);
+/** How far the painted ground reaches round a house: a village's yard; a town's green too, but not where `bare`. */
+export const yardOf = (near, bare) => (near.length < VILLAGE ? 6 : bare ? YARD_M : OPEN_M);
 /** Does the house of row r stand in open water? */
 export const afloat = (cells, H, r, rim = 0) => { if (!cells?.includes(OPEN_WATER)) return false; let x = 0, y = 0; for (let i = 2; i + 1 < r.length; i += 2) { x += r[i]; y += r[i + 1]; } const n = (r.length - 2) / 2, N = Math.round(Math.sqrt(cells.length)); x /= n; y /= n; return Math.abs(x) < H && Math.abs(y) < H && cells[(Math.floor(((H - y) / (2 * H)) * (N - 2 * rim)) + rim) * N + Math.floor(((x + H) / (2 * H)) * (N - 2 * rim)) + rim] === OPEN_WATER && cellWet(cells, H, x, y, rim); };
 /** Is the ground at (x, y) of a tile (its own metres, side 2H) shown as water by the country's cells: a cell of sea or water not beside a town's (paintGround lays land over those)? rim: as there; at: the tile's place, with which the painter's edges are wavy: up to 18 m off the cells' own, and the feet
@@ -162,14 +182,49 @@ export function kindAt(cover, x, y) {
   for (let i = cover.length - 1; i >= 0; i--) { let c = false; for (let k = 1; k < cover[i].length; k++) if (inRing(cover[i][k], x, y)) c = !c; if (c) return KINDS[cover[i][0]]; }
   return null;
 }
+/** The trees of a tile's plan that were mapped one by one → [[x, y]…]: without those the plan has sown by the ground's kind (p.trees). */
+export function knownTrees(p, kinds) {
+  const sown = new Set(p.trees.map(([x, y]) => `${x},${y}`));
+  return p.things.pts.filter((t) => kinds.includes(t[0]) && !sown.has(`${t[1]},${t[2]}`)).map((t) => [t[1], t[2]]);
+}
+/** The forest of the country's 100 m cells beside a mapped wood is that wood too: (x, y) → the share of trees there, a wood's own up to NIGH m from it and none at FAR m, so that no line shows where the
+ *  map's own picture of the forest goes on. Without trees that picture, much enlarged, lay as a dark blurred patch beside the hill at Hạ Long. p: what the ground is painted from (draw.js paintOf). */
+const NIGH = 150, FAR = 250;
+export function besideWood({ cover, cells, rim = 0, isles = null }, H) {
+  const dry = isles?.dry || [], rings = cover.filter((c) => KINDS[c[0]] === "wood").flatMap((c) => c.slice(1)).concat(dry).map((r) => [0, ...r, r[0], r[1]]), N = Math.round(Math.sqrt(cells?.length || 0));
+  if (!rings.length || !N) return null;
+  const to = segGrid(rings, () => 0.01, 100), at = landAt({ cells, rim, isles }, H); // (an island's shore as well: its crowns cannot end where the cells begin that know it for land)
+  return (x, y) => (TREES[at(x, y)] === TREES[4] ? SHARE.wood * Math.max(0, Math.min(1, (FAR - to.clear(x, y, FAR)) / (FAR - NIGH))) : 0);
+}
+/** The country's cells with, for each of water, the class of the nearest of land (shrub where there is none: a rock in the bay): what an island's land is there. */
+export function landCells(cells) {
+  const N = Math.round(Math.sqrt(cells.length)), L = []; cells.forEach((c, i) => { if (c > 1) L.push(i); });
+  return Array.from(cells, (c, i) => { if (c > 1) return c; if (c < -1) return -c; let best = SHRUB, d = Infinity; for (const j of L) { const m = Math.hypot((j % N) - (i % N), Math.floor(j / N) - Math.floor(i / N)); if (m < d) { d = m; best = cells[j]; } } return best; });
+}
+/** (x, y) → the class of the land there, on an island too; the water's own off it. p: what the ground is painted from (draw.js paintOf). */
+export function landAt({ cells, rim = 0, isles = null }, H) {
+  const N = Math.round(Math.sqrt(cells?.length || 0)), a = (2 * H) / (N - 2 * rim), dry = isles?.dry.length && N ? landCells(cells) : cells, on = polyGrid(isles?.dry || []);
+  return (x, y) => { const i = (Math.floor((H - y) / a) + rim) * N + Math.floor((x + H) / a) + rim, c = cells?.[i]; return c > 1 || on.inside(x, y) < 0 ? c : dry[i]; };
+}
+/** The low bushes of a tile's shrubland, mapped or the country's, on the 2.5D map → [[x, y, radius m]…]: thickets that close with gaps of grass between, the same at every visit. */
+export function bushes(p, H, seed, free) {
+  const out = []; if (!p.cover.some((c) => KINDS[c[0]] === "scrub") && !p.cells?.includes(SHRUB) && !p.isles?.dry.length) return out;
+  const at = landAt(p, H), rnd = dice(seed);
+  for (let y = -H + 4; y < H; y += 8) for (let x = -H + 4; x < H; x += 8) {
+    const X = x + (rnd() - 0.5) * 7, Y = y + (rnd() - 0.5) * 7, u = rnd(), s = 2.2 + rnd() * 2.6; if (Math.abs(X) >= H - s || Math.abs(Y) >= H - s) continue;
+    const kind = kindAt(p.cover, X, Y), thick = Math.sin(X / 31 + 2 * Math.sin(Y / 47)) + Math.sin(Y / 27 + 2 * Math.sin(X / 39)); // (-2 … 2, by the place)
+    if ((kind ? kind === "scrub" : at(X, Y) === SHRUB) && u < 0.75 + thick * 0.3 && free(X, Y, s)) out.push([X, Y, s]);
+  }
+  return out;
+}
 /** Trees of the parks and woods the map has no single trees for → [[x, y]…], the same at every visit; free(x, y): no house, street, water there. */
-export function parkTrees(cover, H, seed, free, known = []) {
+export function parkTrees(cover, H, seed, free, known = [], beside = null) {
   const rnd = dice(seed), out = [], has = new Set(known.map(([x, y]) => `${Math.floor(x / 25)},${Math.floor(y / 25)}`));
-  if (!cover.some((c) => SHARE[KINDS[c[0]]])) return out;
+  if (!beside && !cover.some((c) => SHARE[KINDS[c[0]]])) return out;
   for (let y = -H + GRID / 2; y < H; y += GRID) for (let x = -H + GRID / 2; x < H; x += GRID) {
     const X = x + (rnd() - 0.5) * 7, Y = y + (rnd() - 0.5) * 7, u = rnd();
     if (Math.abs(X) >= H || Math.abs(Y) >= H || has.has(`${Math.floor(X / 25)},${Math.floor(Y / 25)}`)) continue; // (single trees mapped here: these are the true ones)
-    if (u < (SHARE[kindAt(cover, X, Y)] || 0) && free(X, Y)) out.push([X, Y]);
+    const kind = kindAt(cover, X, Y); if (u < (kind ? SHARE[kind] || 0 : beside?.(X, Y) || 0) && free(X, Y)) out.push([X, Y]);
   }
   return out;
 }

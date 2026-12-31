@@ -7,7 +7,7 @@
 // The entry modules start the worker (setSimWorker): the build gives a worker URL only to entries (tools/build.py).
 import { bindLaw } from "./law.js";
 import { AHEAD } from "./sim.js";
-import { FIELDS, back, call, callsOf, home, join, leave, look, postsOf } from "./simworker.js";
+import { FIELDS, back, call, callsOf, crashesOf, home, join, leave, look, postsOf } from "./simworker.js";
 import { free } from "./util.js";
 
 let spawn = null, worker = null, seq = 0, crashes = 0;
@@ -34,19 +34,19 @@ function getWorker() {
   return worker || null;
 }
 
-const inThread = (o, rows = null) => { const k = {}, R = join(o, k), signs = (r) => { if (R.g !== o.graph) bindLaw(R.g, r); }; if (rows) signs(rows); return { agents: R.agents, signs, advance: (t, budget, obstacles = [], view = null) => look(R, k, t, budget, obstacles, view), posts: () => postsOf(R), back: (b, x, y, h) => back(R, b, x, y, h), call: (c) => call(R, c), home: (id, to) => home(R, id, to), calls: () => callsOf(R), close: () => leave(R, k) }; }; // (a graph of the caller's is bound by the caller)
-/** {scene, tourist, doc (core roads doc) | roads (scene rows), half, at (core/graph.js buildGraph's), frame, tile, id0 (its neighbours: core/simworker.js), graph (in-thread: reuse a built one)}. */
+const inThread = (o, rows = null) => { let seen = null; const k = {}, R = join(o, k), signs = (r) => { if (R.g !== o.graph) bindLaw(R.g, r); }; if (rows) signs(rows); return { agents: R.agents, signs, advance: (t, budget, obstacles = [], view = null) => look(R, k, t, budget, obstacles, (seen = view)), crashes: () => crashesOf(R, seen), posts: () => postsOf(R), back: (b, x, y, h) => back(R, b, x, y, h), call: (c) => call(R, c), home: (id, to) => home(R, id, to), calls: () => callsOf(R), close: () => leave(R, k) }; }; // (a graph of the caller's is bound by the caller)
+/** {scene, tourist, region (street/mix.js mixFor), doc (core roads doc) | roads (scene rows), half, at (core/graph.js buildGraph's), frame, tile, id0 (its neighbours: core/simworker.js), graph (in-thread: reuse a built one)}. */
 export function createSharedSim(o) {
   if (o.frame) { const { a, b, c, d, tx, ty } = o.frame; o = { ...o, frame: { a, b, c, d, tx, ty } }; } // (its numbers only: a function does not go to a worker)
   const w = getWorker();
-  if (!w) { const sim = inThread(o); return { advance: sim.advance, agents: sim.agents, at: () => null, signs: sim.signs, posts: sim.posts, back: sim.back, call: sim.call, home: sim.home, calls: sim.calls, close: sim.close, worker: false }; }
+  if (!w) { const sim = inThread(o); return { advance: sim.advance, agents: sim.agents, at: () => null, signs: sim.signs, posts: sim.posts, crashes: sim.crashes, back: sim.back, call: sim.call, home: sim.home, calls: sim.calls, close: sim.close, worker: false }; }
   const key = ++seq, agents = [], pool = [];
   let local = null; // (the worker gave up: in-thread from here)
-  let snap = null, pending = false;
+  let snap = null, pending = false; const met = [];
   // (null: the worker restarted, ask again; the last reply's buffer goes at once: a step's buffer every frame was the
   // phone's steady heap growth between collections, ~1 MB/s)
-  replies.set(key, (r) => { pending = false; if (r) { if (snap) free(snap.buf); snap = r; } });
-  const open = { type: "open", key, scene: o.scene, tourist: !!o.tourist, doc: o.doc || null, roads: o.doc ? [] : o.roads || [], half: o.half, at: o.at || null, frame: o.frame || null, tile: !!o.tile, id0: o.id0 || 1 };
+  replies.set(key, (r) => { pending = false; if (r) { if (snap) free(snap.buf); snap = r; if (r.crashes?.length) met.push(...r.crashes); } });
+  const open = { type: "open", key, scene: o.scene, tourist: !!o.tourist, region: o.region || null, doc: o.doc || null, roads: o.doc ? [] : o.roads || [], half: o.half, at: o.at || null, frame: o.frame || null, tile: !!o.tile, id0: o.id0 || 1 };
   opens.set(key, open); w.postMessage(open);
   function advance(t, budgetMs, obstacles = [], view = null) {
     if (worker === false) {
@@ -61,7 +61,7 @@ export function createSharedSim(o) {
     agents.length = 0;
     for (let i = 0, o = 0; o < B.length; i++, o += FIELDS) {
       const a = pool[i] || (pool[i] = {});
-      a.id = B[o]; a.kind = S[B[o + 1]]; a.group = S[B[o + 2]]; a.h = B[o + 5]; a.alpha = B[o + 6]; a.v = B[o + 7]; a.svc = S[B[o + 8]] || null; a.urgent = B[o + 9]; a.way = B[o + 10];
+      a.id = B[o]; a.kind = S[B[o + 1]]; a.group = S[B[o + 2]]; a.h = B[o + 5]; a.alpha = B[o + 6]; a.v = B[o + 7]; a.svc = S[B[o + 8]] || null; a.urgent = B[o + 9]; a.way = B[o + 10]; a.len = B[o + 14]; a.w = B[o + 15];
       a.x = B[o + 3] + B[o + 11] * d1 + Math.cos(a.h) * B[o + 13] * d2; a.y = B[o + 4] + B[o + 12] * d1 + Math.sin(a.h) * B[o + 13] * d2;
       agents.push(a);
     }
@@ -77,5 +77,5 @@ export function createSharedSim(o) {
   const ask = (b, x, y, h) => { if (local) local.back(b, x, y, h); else worker?.postMessage({ type: "back", key, b, x, y, h }); };
   /** c {id, svc, x, y, from}: a vehicle of that service is sent there (core/simworker.js call); calls(): [{id, at, a, x, y, h, v}]; home(id, to): it is done there. */
   const send = (c) => { if (local) local.call(c); else worker?.postMessage({ type: "call", key, c }); }, done = (id, to = null) => { if (local) local.home(id, to); else worker?.postMessage({ type: "home", key, id, to }); };
-  return { signs, posts, call: send, home: done, calls: () => (local ? local.calls() : snap?.calls || []), back: ask, advance, agents, at: () => (local ? null : snap ? snap.t : null), close() { local?.close(); replies.delete(key); opens.delete(key); if (worker) worker.postMessage({ type: "close", key }); }, worker: true };
+  return { signs, posts, /** Who ran into each other since the last call (core/traffic.js crashes). */ crashes: () => (local ? local.crashes() : met.splice(0)), call: send, home: done, calls: () => (local ? local.calls() : snap?.calls || []), back: ask, advance, agents, at: () => (local ? null : snap ? snap.t : null), close() { local?.close(); replies.delete(key); opens.delete(key); if (worker) worker.postMessage({ type: "close", key }); }, worker: true };
 }

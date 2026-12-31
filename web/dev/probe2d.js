@@ -40,6 +40,8 @@ async function catalog() {
   return cat;
 }
 
+const archOf = (C, m) => (m && C.get(m.fleet ? `veh_${m.fleet.replace("_ev", "")}` : m.asset)) || null; // (a vehicle of the street's own list, ext/street/fleet.js, by its kind)
+
 let hexRoads = null; // per class: [{xy}] the drawn hex-road curves (street/geom.js roadLines: the mapped lines the layer draws)
 async function roadsAt(Rpx, s) {
   if (!hexRoads) {
@@ -75,7 +77,7 @@ async function figures(ms, trace) {
     const [wx, wy] = cam.toWorld(px, py), m = MD.modelFor(sheet, id, v);
     const src = trace ? (new Error().stack.split("\n").slice(2).map((l) => { const m = l.match(/at (?:Object\.)?([\w$.]+) .*ext\/([a-z0-9]+\/[a-z0-9-]+)\.js/); return m && `${m[2]}:${m[1]}`; })
       .filter((f) => f && !/twofive\/hook|street\/atlas|people\/index:(qp|flush)/.test(f)).slice(0, 2).join("<") || "?") : undefined;
-    out.push({ sheet, id, x: wx, y: wy, a: (m && C.get(m.asset)) || null, src, t: frameN, u: (unit * Math.hypot(T.a, T.b)) / dpr, unitKind: m?.unit });
+    out.push({ sheet, id, x: wx, y: wy, a: archOf(C, m), src, t: frameN, u: (unit * Math.hypot(T.a, T.b)) / dpr, unitKind: m?.unit });
   });
   // (baked figures: css px per cell px of every 9-argument drawImage from a big composite sheet, the 2.5D layer's
   // baked atlas or a figures' finer sheet (sprites-<ppm>.webp, picked by drawn size); past ~1.9 a cell reads as a
@@ -207,7 +209,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
     }
     lifeTall = 0; lifeTallAt = null; // (what the hook was handed is the 2D law; the layer draws its own size)
     const C = await catalog();
-    for (const e of tr || []) if (e[6] === "m" && !(e[3] > 0)) { const d = C.get(MD.modelFor(e[0], e[1], 0)?.asset)?.domain; if ((d === "person" || d === "animal") && e[2] * 1.7 > lifeTall) { lifeTall = e[2] * 1.7; lifeTallAt = `${e[0]}:${e[1]}`; } } // (a 1.7 m person at the px per metre it is drawn at: an umbrella or a hat above the head is not the figure's size)
+    for (const e of tr || []) if (e[6] === "m" && !(e[3] > 0)) { const d = archOf(C, MD.modelFor(e[0], e[1], 0))?.domain; if ((d === "person" || d === "animal") && e[2] * 1.7 > lifeTall) { lifeTall = e[2] * 1.7; lifeTallAt = `${e[0]}:${e[1]}`; } } // (a 1.7 m person at the px per metre it is drawn at: an umbrella or a hat above the head is not the figure's size)
   }
   const tilt = (A.atlas25d?.stats?.q || 0) * cam.scale / 200;
   const swarm = Math.max(0, ...pc.values()), peopleDens = +((people * 1e5) / (cam.w * cam.h)).toFixed(1);
@@ -335,7 +337,7 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500, countKept =
   for (let i = 0; i < 600 && !A.mapCurrent(); i++) await sleep(50); // (its symbols are the cached map's: on a slow machine that one was still without its last data, 18 of them for 70)
   await settled();
   const Cat = await catalog(), dom = new Map();
-  const domOf = (k) => { let d = dom.get(k); if (d === undefined) { const [sh, id, v] = k.split(":"), m = MD.modelFor(sh, id, +v || 0); dom.set(k, (d = (m && Cat.get(m.asset)?.domain) || "other")); } return d; };
+  const domOf = (k) => { let d = dom.get(k); if (d === undefined) { const [sh, id, v] = k.split(":"), m = MD.modelFor(sh, id, +v || 0); dom.set(k, (d = archOf(Cat, m)?.domain || "other")); } return d; };
   const tally = (list) => { const o = {}; for (const q of list) if (!q.k.startsWith("sym")) { const k = domOf(q.k); o[k] = (o[k] || 0) + 1; } return o; };
   // the same view at rest (cam at x, y, scale sc): each kind's figures a frame, over 4 frames
   const restAt = async (rx, ry, sc) => {

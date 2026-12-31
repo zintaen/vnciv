@@ -1460,6 +1460,10 @@
     "shape": "pole_tx",
     "group": "poles"
    },
+   "prop.street.pole_power": {
+    "shape": "pole",
+    "group": "poles"
+   },
    "prop.power.pole": {
     "shape": "pole",
     "group": "poles"

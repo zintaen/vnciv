@@ -1,0 +1,10 @@
+// through.mjs ROOT OUT [garments,…]: the clothes, the skin and the hair as they stand at moments of standing, walking and running
+import { readFileSync, writeFileSync } from "node:fs";
+const [root, out, on = "jeans,tee,trainers"] = process.argv.slice(2), q = (n) => import(`${root}/web/js/ext/game/people/${n}.js`), A = `${root}/web/assets/game/people/`;
+const [{ loadBody, BODY }, { kept }, { Mover, loadMoves }] = await Promise.all([q("body"), q("keep"), q("move")]);
+const D = await loadBody(BODY.map((n) => new Response(readFileSync(A + n)))), W = await loadMoves(new Response(readFileSync(A + "moves.bin.gz"))), files = await Promise.all(["w24", ...on.split(",")].map((n) => kept(new Response(readFileSync(`${A}near-${n}.gz`))))), { worn } = await q("near"), made = { ...files[0], parts: worn(files.flatMap((x) => x.parts)) };
+const m = new Mover(D, W, made.body, { bones: null, phase: 0.3 }), J = { parts: {}, frames: [] };
+for (const [k, n, g] of made.parts) if (/skin|cloth|head/.test(k)) J.parts[k + n] = [...g.index.array];
+{ const f = { v: -1 }; for (const [k, n, g] of made.parts) if (/skin|cloth|head/.test(k)) f[k + n] = [...g.attributes.position.array]; J.frames.push(f); }
+for (const [v, n] of [[0, 4], [1.35, 12], [3.4, 12]]) for (let i = 0; i < n; i++) { for (let t = 0; t < (i ? 5 : 90); t++) m.update(1 / 60, v); const f = {}; for (const [k, n, g] of made.parts) if (/skin|cloth|head/.test(k)) { const a = g.attributes, N = a.position.count, fix = new Int16Array(N * 12); for (let h = 0; h < 3; h++) for (let j = 0; j < N; j++) for (let c = 0; c < 4; c++) fix[j * 12 + h * 4 + c] = a["fix" + h].array[j * 4 + c]; const F = Uint8Array.from({ length: N }, (_, j) => a.fixj.array[j * 4] | (a.fixj.array[j * 4 + 1] << 2)), B = Uint8Array.from({ length: N }, (_, j) => a.fixj.array[j * 4 + 2]); f[k + n] = [...m.skin(a.position.array, a.skinIndex.array, a.skinWeight.array, null, undefined, [fix, F, B])].map((x) => +x.toFixed(5)); } f.v = v; J.frames.push(f); }
+writeFileSync(out, JSON.stringify(J));

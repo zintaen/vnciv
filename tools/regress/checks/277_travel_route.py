@@ -8,7 +8,7 @@ CHECKS = [
     dict(
         name="travel route: /travel#game=hcm loads 3D role-play without #map and exit() navigates back to /#at=...",
         url="travel#game=hcm",
-        ready=_TRAVEL_READY,
+        ready=_TRAVEL_READY, ready_s=UP_S,
         init=_SAVE,
         steps=[
             ("save", "on_travel", "[location.pathname === '/travel', !document.getElementById('map'), !!document.querySelector('.gm canvas.gm-c'), __game.cityId === 'hcm']"),
@@ -21,7 +21,7 @@ CHECKS = [
     dict(
         name="travel route: Esc on /travel opens the menu and never leaves by itself; Main menu leads to the atlas",
         url="travel#game=hcm",
-        ready=_TRAVEL_READY,
+        ready=_TRAVEL_READY, ready_s=UP_S,
         init=_SAVE,
         steps=[
             ("key", "Escape"), # (first out of the city view, where there is one: down to the street)

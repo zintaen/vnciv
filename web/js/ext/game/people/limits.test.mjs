@@ -1,0 +1,36 @@
+// node limits.test.mjs: no joint of the street's people goes past its end (limits.js), in every frame of every clip; what is within keeps its pose; no jump where the end begins. COUNT=1: only how many frames of the bare clips are past it, and by how much.
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { Bone, Quaternion, Vector3 } from "../../../vendor/three/three.module.js";
+import { character, configure, countJoints, loadChar, loadChars, loadPart, setCharQuality } from "../chars.js";
+import { bend, byPalm, LIMITS, limitsAt, within } from "./limits.js";
+
+let seed = 7; const random = Math.random; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // (the same poses every time)
+const q = (x, y, z, a) => new Quaternion().setFromAxisAngle(new Vector3(x, y, z), (a * Math.PI) / 180), near = (a, b, e = 1e-6) => a.forEach((x, i) => assert(Math.abs(x - b[i]) < e, `${a} not ${b}`)), one = (k, s, r) => { const b = { quaternion: r.clone() }; within([[b, k, k, s]], []); return b.quaternion; };
+{ // the words: a leg swung forward is fore, an arm lifted sideways is out on both sides
+  near(bend(q(1, 0, 0, -90), false, 1), [90, 0, 0]); near(bend(q(0, 0, 1, 90), false, 1), [0, 90, 0]); near(bend(q(0, 0, 1, -90), false, -1), [0, 90, 0]); near(bend(q(1, 0, 0, 40), true, 1), [40, 0, 0]);
+  for (const [k, L] of Object.entries(LIMITS)) for (const s of [1, -1]) for (let i = 0; i < 300; i++) { // any turn at all: comes out within, on the same side; one well within stays what it was
+    const r = new Quaternion().random(), a = bend(r, L.up, s), b = bend(one(k, s, r), L.up, s); if (k === "hand") byPalm(b, b[2]); assert((L.high && Math.hypot(b[0], b[1]) > 90) || (b[0] < L.fore + 12.01 && b[0] > -L.back - 12.01 && b[1] < L.out + 12.01 && b[1] > -L.in - 12.01), `${k} ${a} -> ${b}`);
+    const c = r.clone().slerp(new Quaternion(), 0.97), d = one(k, s, c); if (k !== "shin" && k !== "forearm") assert(d.angleTo(c) < 1e-6, `${k} moved, though within`); }
+  for (const s of [1, -1]) for (let i = 0; i < 400; i++) { // the shoulder: once within it stays there; a small step of the arm is a small step after it too, but for poses far beyond any arm (there a side has to be chosen)
+    const r = new Quaternion().random(), a = one("upperarm", s, r); let gap = 0; within([[{ quaternion: a.clone() }, "upperarm", "upperarm", s]], [], (j, p, t) => j && (gap = p + t)); assert(gap < 0.02, `still ${gap} past`);
+    let deep = 0; within([[{ quaternion: r.clone() }, "upperarm", "upperarm", s]], [], (j, p) => j && (deep = p)); const v = (q) => new Vector3(0, -1, 0).applyQuaternion(q), b = one("upperarm", s, r.clone().slerp(new Quaternion().random(), 0.002)); if (deep < 20) assert((v(a).angleTo(v(b)) * 180) / Math.PI < 6, `the arm jumps by ${(v(a).angleTo(v(b)) * 180) / Math.PI}`); }
+  { // a pair of joints: an elbow bent across the chest is the upper arm turned in, and natural; a knee so bent is not. Each side is asked with its own.
+    const set = (o) => Object.entries(o).map(([n, r]) => [{ quaternion: r }, n, n.split("_")[0], n.endsWith("L") ? 1 : -1]), count = (o) => { const l = []; within(set(o), [], (n, p, t) => n && l.push([n, Math.round(p + t)])); return l; }, I = () => new Quaternion(), aside = (z) => { const u = q(0, 1, 0, z); return u.clone().multiply(q(1, 0, 0, -100)).multiply(u.invert()); };
+    assert.deepEqual(count({ upperarm_L: I(), forearm_L: aside(-80), hand_L: I() }), []); assert.deepEqual(count({ upperarm_R: I(), forearm_R: aside(80), hand_R: I() }), []); assert(count({ thigh_L: I(), shin_L: aside(90) }).length, "a knee bent sideways passes");
+    assert.deepEqual(count({ upperarm_L: I(), upperarm_R: I(), forearm_L: I(), forearm_R: q(0, 1, 0, -80), hand_L: q(0, 1, 0, 60), hand_R: I() }), [], "a hand is asked with the other side's forearm");
+    const b = set({ thigh_L: I(), shin_L: aside(90) }); within(b, []); const l = []; within(b, [], (n, p, t) => n && p + t > 0.5 && l.push([n, p, t])); assert.deepEqual(l, []); }
+  let was = null; for (let a = 0; a < 90; a += 0.5) { const b = bend(one("shin", 1, q(1, 0, 0, a - 30)), false, 1)[0]; if (was != null) assert(Math.abs(b - was) < 0.75, `the knee jumps at ${a - 30}`); was = b; } assert(bend(one("shin", 1, q(1, 0, 0, -60)), false, 1)[0] < 2.01, "a knee bends forward");
+}
+{ // an old hip and knee go less far, a child's further; nothing less than nought
+  const [c, a, o] = [8, 30, 72].map(limitsAt); assert(a === LIMITS && c.thigh.fore > a.thigh.fore && o.thigh.fore < a.thigh.fore && o.neck.twist[1] < a.neck.twist[1] && c.shin.back > o.shin.back); for (const L of [c, o]) for (const l of Object.values(L)) for (const w of ["fore", "back", "out", "in"]) assert(l[w] > 0, w); }
+for (const [up, low] of [["thigh", "shin"], ["upperarm", "forearm"]]) for (let i = 0; i < 4000; i++) { // two limbs that hang on each other, turned anyhow: both within after one call, and put back as they were
+  const a = new Bone(), b = new Bone(), any = () => new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(); for (const x of [a, b]) x.quaternion.setFromAxisAngle(any(), Math.random() * 2.6);
+  const J = [[a, up + "_L", up, 1], [b, low + "_L", low, 1]], was = J.map(([x]) => x.quaternion.clone()), undo = []; within(J, undo); within(J, [], (n, p, y) => n && assert(p + y < 0.05, `${n} ${p + y} past its end`)); for (const [x, q] of undo) x.quaternion.copy(q); J.forEach(([x], k) => assert(x.quaternion.angleTo(was[k]) < 1e-6)); }
+Math.random = random; const at = (p) => new URL(`../../../../assets/game/${p}`, import.meta.url); if (!existsSync(at("chars/people-base.glb.gz"))) { console.log("limits: no people here, only the table checked"); process.exit(0); }
+configure({ base: new URL("../../../../", import.meta.url).href, fetch: async (u) => new Response(readFileSync(new URL(u))) }); setCharQuality("real"); const L = await loadChars(); await loadPart("people-air"); await loadChar("man");
+const T = {}, c = character("man", { lod: 1 }); let frames = 0, over = 0, n = "", bad = false; const tell = (j, a, t, x) => { if (!j) return; const r = (T[`${n} ${j}`] ??= { frames: 0, swing: 0, twist: 0, x: "" }); r.frames++; if (a + t > r.swing + r.twist) r.x = x.map((v) => v.toFixed(0)).join("/"); r.swing = Math.max(r.swing, a); r.twist = Math.max(r.twist, t); bad = true; };
+if (process.env.COUNT) countJoints(tell); const clips = Object.entries(L.m.clips).filter(([k]) => L.clips.has(k)); assert(clips.length > 15);
+for (const [k, info] of clips) { n = k; c.layer = null; c.play(n, 0); for (let i = 0; i < info.duration * 30; i++) { c.update(i ? 1 / 30 : 0); if (!process.env.COUNT) { const u = c.jointUndo; within(c.J, [], (j, a, t, x) => j && a + t > 0.02 && tell(j, a, t, x)); assert(u); } frames++; over += bad; bad = false; } }
+for (const [k, r] of Object.entries(T).sort((a, b) => b[1].swing + b[1].twist - a[1].swing - a[1].twist)) console.log(k.padEnd(24), `${r.frames} frames`.padStart(11), `swing +${r.swing.toFixed(0)}`.padStart(11), `twist +${r.twist.toFixed(0)}`.padStart(11), ` ${r.x}`);
+console.log(`limits: ${over} of ${frames} frames past an end, ${clips.length} clips`); if (!process.env.COUNT) assert.equal(over, 0);

@@ -14,7 +14,8 @@ import { createStep } from "./step.js";
 import { touchOnly } from "../../core/touch.js";
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
 import { azimuthAt, unitsPerM, localOf, OBLIQUE } from "./proj.js";
-import { VEH, VI, agentPaint } from "../street/mix.js";
+import { VEH } from "../street/mix.js";
+import { lookOf } from "../street/fleet.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf, figScale, syncPersonScales } from "./models.js";
 import { goesDown, setModelDraw, setAside, setOut, setFit, CARRIER } from "./hook.js";
 import { archetypesOf, buildingHeight, loadDomain } from "../../core/entities.js";
@@ -183,6 +184,13 @@ export function start(app) {
     if (now - trueAt > 2000) { trueAt = now; trueSet = new Map(); for (const d of ["building", "structure", "prop"]) for (const a of archetypesOf(d)) if (TRUE_RE.test(a.id) || a.visual?.scale?.unit === "h" || pole(a)) for (const n of [a.visual?.model].flat()) if (n) trueSet.set(n, a.domain === "prop"); }
     return trueSet.has(asset);
   };
+  // what a vehicle of the traffic looks like (street/fleet.js), kept by kind, number and service; on a weak device by what its sprites were baked in
+  const looks = new Map(), rowOf = (n) => { if (L?.tableIn) return L.info(n); const p = atlas?.index.models[n]?.paints; return p && { colours: p }; };
+  const lookAt = (kind, n, svc = null) => {
+    const key = `${kind}|${n}|${svc}|${L?.tableIn ? 1 : 0}`; let l = looks.get(key);
+    if (!l) { if (looks.size > 5000) looks.clear(); looks.set(key, (l = lookOf(kind, n, rowOf, svc))); }
+    return l;
+  };
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
     const m0 = modelFor(sheet, id, v);
     if (!m0) return false;
@@ -197,7 +205,7 @@ export function start(app) {
       if (hpx < TRUE_MIN_PX) { if (!(trueSet.get(m.asset) && Rpx(app.cam) >= FLOOR_RPX)) { stats.trace?.push([sheet, id, 0, 0, 0, 0, "true", 0]); return true; } tup = FLOOR_PX / hpx; }
     }
     const a = ctx.globalAlpha, lk = figScale(m);
-    const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null) || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
+    const look = m.fleet && lookAt(m.fleet, v), paint = look?.paints || m.paints || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
     if (frame.on && L?.tableIn && L.info(m.asset)) {
       const lv = levelOf(m.asset);
       if (L.need(m.asset, lv)) {
@@ -207,7 +215,7 @@ export function start(app) {
         if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, (size * s) / lk, CARRIER.px, ts?.[0] ?? 0, Math.max(ts?.[0] ?? 0, ts?.[2] ?? 0), m.unit, ts?.[1] ?? 0]);
         const k = a < 1 ? a * a * (3 - 2 * a) : 1;
         cueOf(m, id, t, CUE);
-        L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint, false, CUE[0], CUE[1], CUE[2]);
+        L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint, false, CUE[0], CUE[1], CUE[2], look?.adds);
         stats.queued++;
         return true;
       }
@@ -305,7 +313,7 @@ export function start(app) {
     if (!sc) { ready = null; return; }
     usedAt = performance.now(); scheduleFree();
     // (weak devices: ext/world's flat vehicles stay, the cheapest; a stamp per vehicle cost the phone ~10 % a pan step)
-    const vehOk = gl && VEH.every((k) => L.need(`veh_${k.id}`, 3));
+    const vehOk = gl && L.need("add_box", 3); // (one file holds every vehicle's far copy)
     if (!gl && why) needAtlas();
     ready = vehOk ? sc : null;
     const A = sc.art.aff, k = unitsPerM(A), pxPerM = k * cam.scale;
@@ -342,17 +350,17 @@ export function start(app) {
       if (fade <= 0.02) continue;
       // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit;
       // the 2.5D world's are drawn roadK wider)
-      const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(lawAt(rpx), vk.wM, laneM * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
+      const vk = VEH[a.kind], len = a.len, m = carrierFit(lawAt(rpx), a.w, laneM * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) { if (stats.trace) stats.declined++; continue; } // (stats.declined, while tracing: given up to a label or icon, the shared declutter; the trace holds drawn figures only)
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
-      if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, laneM * trueScale(rpx), vk.wM, len]);
+      if (stats.trace) stats.trace.push(["sim", vk.id, m * pxPerM, laneM * trueScale(rpx), a.w, len]);
       const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
-      const asset = `veh_${VEH[a.kind].id}`, paint = agentPaint(a.kind, a.id);
-      if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, paint);
-      else { const cl = cellOf(asset, dx, dy, paint[0]); if (!cl) continue; stamp(ctx, cl.c, x, y, (k * sc3) / cl.ppm, cl.img); }
+      const look = lookAt(vk.id, a.id, a.svc), asset = `st_${look.model}`;
+      if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, look.paints, false, 0, 0, 0, look.adds);
+      else { const cl = cellOf(asset, dx, dy, look.hex); if (!cl) continue; stamp(ctx, cl.c, x, y, (k * sc3) / cl.ppm, cl.img); }
       // (lamps only on a vehicle drawn at least LAMP_MIN_PX long: at s 12 the square's true-size traffic is a tenth of a pixel
       // and its lamps' glows, each held at 1.2 css px, piled into a white speckle cloud over District 1 at night, loop 2D)
-      if (2 * hl * (sc3 / m) * cam.scale >= LAMP_MIN_PX) lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
+      if (2 * hl * (sc3 / m) * cam.scale >= LAMP_MIN_PX) lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), vk.cls === "bike" ? 0 : 1);
       shown++;
     }
   }

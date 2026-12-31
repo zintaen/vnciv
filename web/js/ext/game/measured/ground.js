@@ -16,7 +16,7 @@ const STEP = 1.2; // m between two columns of the mesh
 export function groundMeshes(...a) { const g = groundSteps(...a); for (;;) { const q = g.next(); if (q.done) return q.value; } }
 /** The same in slices. */
 export function* groundSteps(st, base, day = 0) {
-  const { f, a0, a1, kerb, edge, doc, sec, KW } = st, r = rng(Math.round(f.length * 100)), M = { road: new Mesh3(), foot: new Mesh3(), stone: new Mesh3(), decal: new Mesh3(), shade: new Mesh3() };
+  const { f, a0, a1, kerb, edge, doc, sec, KW } = st, r = rng(Math.round(f.length * 100)), M = { road: new Mesh3(), foot: new Mesh3(), stone: new Mesh3(), earth: new Mesh3(), decal: new Mesh3(), shade: new Mesh3() };
   /** The world point at (a, o), lift m over the ground; foot: st.height's. */
   const P = (a, o, lift = 0, foot = null) => { const [x, y] = f.at(a, o); return [x, y, base(x, y) + st.height(a, o, foot) + lift]; };
   const N = (a, o, foot) => { const e = 0.15, [ux, uy] = f.dir(a), da = (st.height(a + e, o, foot) - st.height(a - e, o, foot)) / (2 * e), dn = (st.height(a, o + e, foot) - st.height(a, o - e, foot)) / (2 * e), L = Math.hypot(da, dn, 1); return [(-da * ux + dn * uy) / L, (-da * uy - dn * ux) / L, 1 / L]; };
@@ -58,7 +58,7 @@ export function* groundSteps(st, base, day = 0) {
   for (const side of SIDES) {
     const s = sgn(side), K0 = L(kerb[side]), K = (a, h) => K0(a, h) + s * KW * 0.85, E = L(edge[side]), out = (a, h) => (s > 0 ? Math.max(K(a, h), E(a, h)) : Math.min(K(a, h), E(a, h)));
     sheet(M.foot, s > 0 ? K : out, s > 0 ? out : K, s > 0 ? [0, 0.04, 0.12, 0.22, 0.36, 0.6, 0.85, 1] : [0, 0.15, 0.4, 0.64, 0.78, 0.88, 0.96, 1], true,
-      (a, o) => mul(walks.find((p) => p.side === side && a >= p.a0 && a < p.a1)?.c || slab, (0.9 + 0.2 * n1(a * 0.17 + 40, o * 0.4)) * (0.94 + 0.12 * n2(a * 0.7, o)) * (Math.abs(o - E(a)) < 0.5 ? 0.82 : 1)), (a, o) => [a, o]);
+      (a, o) => mul(walks.find((p) => p.side === side && a >= p.a0 && a < p.a1 && !(o < p.o0 || o > p.o1))?.c || slab, (0.9 + 0.2 * n1(a * 0.17 + 40, o * 0.4)) * (0.94 + 0.12 * n2(a * 0.7, o)) * (Math.abs(o - E(a)) < 0.5 ? 0.82 : 1)), (a, o) => [a, o]);
     // its outer rim, down to the bare ground
     for (const [p, q] of cols) { const A0 = P(p, out(p, true), 0, true), B0 = P(q, out(q, false), 0, true), d = (v) => [v[0], v[1], v[2] - 0.7]; s > 0 ? M.stone.quad(d(B0), d(A0), A0, B0, slab, SURF.slab) : M.stone.quad(d(A0), d(B0), B0, A0, slab, SURF.slab); }
     yield; kerbs(side); yield;
@@ -68,6 +68,8 @@ export function* groundSteps(st, base, day = 0) {
     const A = lin(line, p, true) - s * d, B = lin(line, q, false) - s * d; if (Math.abs(A - B) > (q - p) * 1.5 || !st.contains((p + q) / 2, (A + B) / 2 - s * 0.05)) continue;
     const e = [P(p, A, 0.004, foot), P(q, B, 0.004, foot), P(q, B - s * w, 0.004, foot), P(p, A - s * w, 0.004, foot)], c = [[k, k, k], [k, k, k], [1, 1, 1], [1, 1, 1]]; s > 0 ? M.shade.quad(e[3], e[2], e[1], e[0], [c[3], c[2], c[1], c[0]], 0, null, [0, 0, 1]) : M.shade.quad(...e, c, 0, null, [0, 0, 1]);
   } }
+  /** A kerb painted red and white at a: the length of a bar, or nothing. */
+  function barred(side, a) { return (doc.kerb_form || []).find((k) => k.side === side && k.bar && a > k.a0 && a < k.a1)?.bar; }
   /** The kerb stones: a bevelled profile swept along the kerb's face, one tint for each stone of about 1 m. */
   function kerbs(side) {
     const s = sgn(side), far = kerb[side], stone = mul(white(sec.kerb_col || C.kerb), 0.8);
@@ -78,7 +80,7 @@ export function* groundSteps(st, base, day = 0) {
       run.push(f.at(a, o));
       if (!q) break;
       if (Math.abs(o - q[1]) < 1e-9 && st.mouth[side].some((m) => Math.abs(a - m.a0 - m.r) < 1e-6 && Math.abs(q[0] - m.a1 + m.r) < 1e-6)) { flush(); continue; } // (straight over a mouth: no kerb)
-      const len = Math.hypot(q[0] - a, q[1] - o), n = Math.ceil(len); for (let k = 1; k < n; k++) run.push(f.at(a + ((q[0] - a) * k) / n, o + ((q[1] - o) * k) / n));
+      const len = Math.hypot(q[0] - a, q[1] - o), n = Math.ceil(len / (barred(side, (a + q[0]) / 2) || 1)); for (let k = 1; k < n; k++) run.push(f.at(a + ((q[0] - a) * k) / n, o + ((q[1] - o) * k) / n));
     }
     flush();
     function sweep(p) {
@@ -88,7 +90,7 @@ export function* groundSteps(st, base, day = 0) {
         return (bevel ? [[0, low], [0, low + (top - low) * 0.55], [KW * 0.6, top - 0.006], [KW, top + 0.001], [KW, top - 0.04]] : [[0, low], [0, top - c], [c, top], [KW, top + 0.001], [KW, top - 0.04]]).map(([d, h]) => [x + nx * d, y + ny * d, h]);
       });
       for (let i = 0; i + 1 < p.length; i++) {
-        const c = mul(stone, 0.62 + r() * 0.24), R = ring[i], Q = ring[i + 1], dark = mul(c, 0.55), joint = mul(stone, 0.28), e = 0.01 / (Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) || 1);
+        const bar = barred(side, f.inv(...p[i])[0]), c = mul(bar ? col(i & 1 ? "#a8322c" : "#dedbd2") : stone, 0.62 + r() * 0.24), R = ring[i], Q = ring[i + 1], dark = mul(c, 0.55), joint = mul(stone, 0.28), e = 0.01 / (Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) || 1);
         for (let k = 0; k < 4; k++) {
           const tint = k ? c : [dark, dark, c, c], q = s > 0 ? [R[k], Q[k], Q[k + 1], R[k + 1]] : [Q[k], R[k], R[k + 1], Q[k + 1]];
           M.stone.quad(...q, tint, 5);
@@ -109,7 +111,7 @@ export function* groundSteps(st, base, day = 0) {
     const e = (z || 1.4) / 2, d = (w || z || 1.4) / 2; bed(a - e, a + e, o - d, o + d, 0.09, p?.t === "planted" ? 0.12 : 0.035, p?.t === "moss" ? "#4c5a34" : C.soil);
     if (p?.fence > 0) for (const [u0, v0, u1, v1] of [[-e, -d, e, -d], [e, -d, e, d], [e, d, -e, d], [-e, d, -e, -d]]) for (const [y0, y1, n] of [[p.fence - 0.03, p.fence, 0], [0, p.fence, 5]]) for (let i = 0; i <= n; i++) { const g = n ? 0.012 / Math.hypot(u1 - u0, v1 - v0) : 0.5, t = n ? Math.min(1 - g, Math.max(g, i / n)) : 0.5, Q = (k, h) => P(a + u0 + (u1 - u0) * k, o + v0 + (v1 - v0) * k, h, true), q = [Q(t - g, y0), Q(t + g, y0), Q(t + g, y1), Q(t - g, y1)]; M.stone.quad(...q, col("#2c2f2e"), 9); M.stone.quad(q[1], q[0], q[3], q[2], col("#2c2f2e"), 9); }
   }
-  for (const p of doc.earth || []) { const n = Math.ceil(p.a1 - p.a0); for (let i = 0; i < n; i++) { const a = p.a0 + i, b = Math.min(p.a1, a + 1); M.stone.quad(P(a, p.o0, 0.008, true), P(b, p.o0, 0.008, true), P(b, p.o1, 0.008, true), P(a, p.o1, 0.008, true), mul(col(p.col || C.soil), 0.85 + r() * 0.25), SURF.soil); } }
+  for (const p of doc.earth || []) { const n = Math.ceil(p.a1 - p.a0), g = col(p.col || C.soil), kind = g[1] > g[0] ? SURF.grass : SURF.soil; for (let i = 0; i < n; i++) { const a = p.a0 + i, b = Math.min(p.a1, a + 1); M.earth.quad(P(a, p.o0, 0.008, true), P(b, p.o0, 0.008, true), P(b, p.o1, 0.008, true), P(a, p.o1, 0.008, true), mul(g, 0.85 + r() * 0.25), kind); } }
   for (const v of doc.verges || []) { const s = sgn(v.side), m = (v.a0 + v.a1) / 2, k = lin(kerb[v.side], m) + s * (KW + 0.02), e = v.o1 ?? k + s * (v.width || 1.1); bed(v.a0, v.a1, Math.min(v.o0 ?? k, e), Math.max(v.o0 ?? k, e), 0.1, 0.12); }
 
   yield;
@@ -162,7 +164,13 @@ export function* groundSteps(st, base, day = 0) {
     const over = q.over ?? (q.a1 - q.a0 > q.o1 - q.o0 && (q.a1 - q.a0 > 4.5)), bar = q.bar || 0.45, n = q.n || Math.max(2, Math.round(((over ? q.a1 - q.a0 : q.o1 - q.o0) + (q.gap || 0.45)) / (bar + (q.gap || 0.45))));
     for (let i = 0; i < n; i++) { const t = ((over ? q.a1 - q.a0 : q.o1 - q.o0) - bar) * (i / (n - 1)); over ? stripe(q.a0 + t, q.a0 + t + bar, q.o0, q.o1, paint(q.colour)) : stripe(q.a0, q.a1, q.o0 + t, q.o0 + t + bar, paint(q.colour)); }
   }
-  for (const m of doc.marks || []) if (m.line) { // (from point to point, in pieces that follow the ground)
+  /** A lane arrow from its tail to its tip, dir: the way it points (1: a grows); to: straight, left, right of who drives by it, or several. */
+  const arrow = (m) => {
+    const d = m.dir || 1, L = m.a1 - m.a0, tip = d > 0 ? m.a1 : m.a0, w = (m.w || 0.16) / 2, c = paint(m.col), Q = (...v) => quad4(v.map(([l, s]) => [tip - d * l, m.o0 + d * s]), c), to = m.to || "straight", st = /straight/.test(to);
+    Q([st ? 1 : L * 0.45, -w], [L, -w], [L, w], [st ? 1 : L * 0.45, w]); if (st) Q([0, 0], [1.1, -0.27], [1.1, 0], [1.1, 0.27]);
+    for (const [k, s] of [["left", 1], ["right", -1]]) if (to.includes(k)) { const b = st ? L * 0.8 : L * 0.45 + 0.1; Q([b, 0], [b - 0.3, s * 0.4], [b - 0.1, s * 0.5], [b + 0.2, 0]); Q([b - 0.75, s * 0.75], [b - 0.45, s * 0.2], [b - 0.2, s * 0.45], [b + 0.05, s * 0.75]); }
+  };
+  for (const m of doc.marks || []) if (m.t === "arrow") arrow(m); else if (m.line) { // (from point to point, in pieces that follow the ground)
     const w = (m.w || (m.t === "stop" ? 0.3 : 0.12)) / 2; for (let i = 0; i + 1 < m.line.length; i++) { const [A, B] = [m.line[i], m.line[i + 1]], L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.round(L / 1.6)), x = (-(B[1] - A[1]) / L) * w, y = ((B[0] - A[0]) / L) * w, Q = (t, k) => [A[0] + (B[0] - A[0]) * t + x * k, A[1] + (B[1] - A[1]) * t + y * k]; for (let j = 0; j < n; j++) quad4([Q(j / n, -1), Q((j + 1) / n, -1), Q((j + 1) / n, 1), Q(j / n, 1)], paint(m.col)); }
   } else if (m.a1 != null && m.o0 != null) { const w = (m.w || 0.12) / 2, o1 = m.o1 ?? m.o0; Math.abs(o1 - m.o0) < 0.05 ? stripe(m.a0, m.a1, m.o0 - w, m.o0 + w, paint(m.col)) : m.a1 - m.a0 < 0.05 ? lay("paint", m.a0 - w, m.a0 + w, Math.min(m.o0, o1), Math.max(m.o0, o1), paint(m.col)) : lay("paint", m.a0, m.a1, Math.min(m.o0, o1), Math.max(m.o0, o1), paint(m.col)); }
   yield;

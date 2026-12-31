@@ -7,6 +7,7 @@ const D = {
   "Block attack (Hold RMB)": "Đỡ đòn (Giữ chuột phải)",
   "Vehicle horn": "Còi xe",
   "Leave the ride": "Xuống xe",
+  "Let go of it": "Thôi, không lên nữa",
   "Borrow {veh}": "Mượn {veh}",
   "You are over the speed limit here.": "Bạn đang chạy quá tốc độ cho phép ở đoạn này.",
   "This is a one-way street: you are going against it.": "Đường một chiều, bạn đang đi ngược chiều.",

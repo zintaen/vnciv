@@ -1,0 +1,7489 @@
+{
+ "pack": {
+  "file": "fleet.glb.gz",
+  "bytes": 4539819,
+  "glb_bytes": 9142340,
+  "assets": [
+   "st_car_mitsu_attrage",
+   "st_car_hyundai_santafe",
+   "st_car_vinfast_vf6",
+   "st_car_chevy_aveo",
+   "st_truck_hyundai_porter",
+   "st_car_toyota_veloz",
+   "st_moto_vinfast_klara_s",
+   "st_truck_thaco_ollin",
+   "st_car_merc_e_class",
+   "st_honda_wave_alpha",
+   "add_box",
+   "st_bus_hyundai_universe",
+   "pk_moto_vinfast_klara_s",
+   "st_car_omoda_c5",
+   "pk_moto_vinfast_feliz_s",
+   "pk_yamaha_aerox",
+   "st_car_mazda_3",
+   "st_car_toyota_camry",
+   "st_honda_sh",
+   "st_moto_sym_attila",
+   "st_car_mazda_2",
+   "st_car_honda_city",
+   "st_car_kia_carnival",
+   "st_car_suzuki_swift",
+   "st_bike_thong_nhat_new",
+   "pk_honda_winner",
+   "st_car_hyundai_tucson",
+   "st_honda_wave_s",
+   "pk_moto_vespa_sprint",
+   "st_car_mazda_cx8",
+   "st_car_kia_k3",
+   "st_car_vinfast_vfe34",
+   "st_car_vinfast_vf7",
+   "st_yamaha_janus",
+   "st_honda_vision",
+   "st_car_toyota_prado",
+   "st_car_vinfast_vf5",
+   "pk_yamaha_sirius",
+   "st_yamaha_sirius",
+   "st_honda_lead",
+   "st_car_kia_carens",
+   "st_moto_piaggio_liberty",
+   "st_bus_isuzu_samco",
+   "pk_honda_vario",
+   "pk_honda_lead",
+   "st_car_mazda_cx3",
+   "pk_honda_future",
+   "st_car_hyundai_creta",
+   "st_car_hyundai_stargazer",
+   "st_bus_thaco_city",
+   "st_car_hyundai_accent",
+   "st_bus_vinfast_eb10",
+   "pk_honda_wave_s",
+   "add_goods",
+   "st_honda_dream_ii",
+   "pk_bike_thong_nhat_new",
+   "pk_yamaha_janus",
+   "st_honda_winner",
+   "st_truck_hino_300",
+   "st_honda_blade",
+   "st_car_ford_transit_ambulance",
+   "pk_yamaha_nvx",
+   "pk_yamaha_grande",
+   "st_car_ford_territory",
+   "pk_moto_piaggio_liberty",
+   "st_truck_kia_frontier",
+   "st_car_hyundai_kona",
+   "st_bike_thong_nhat_ld",
+   "st_car_toyota_wigo",
+   "st_truck_isuzu_qkr",
+   "st_moto_vinfast_evo200",
+   "st_car_toyota_innova",
+   "st_truck_hino_fire",
+   "pk_honda_wave_rs",
+   "pk_honda_blade",
+   "st_car_peugeot_2008",
+   "st_car_honda_crv",
+   "st_car_merc_glc",
+   "st_car_daewoo_matiz",
+   "st_car_toyota_fortuner",
+   "st_car_suzuki_ertiga",
+   "pk_yamaha_nouvo",
+   "st_car_mazda_cx5",
+   "pk_yamaha_jupiter",
+   "pk_honda_sh",
+   "st_car_kia_sonet",
+   "pk_honda_vision",
+   "st_car_suzuki_super_carry",
+   "st_truck_hyundai_mighty",
+   "st_truck_hino_500",
+   "pk_yamaha_exciter",
+   "st_car_toyota_vios",
+   "st_car_mitsu_xpander",
+   "pk_bike_trinx",
+   "st_car_peugeot_3008",
+   "st_car_vinfast_minio_green",
+   "st_moto_vinfast_feliz_s",
+   "st_car_chevy_spark",
+   "pk_honda_airblade",
+   "st_car_ford_everest",
+   "st_car_merc_s_class",
+   "st_yamaha_nvx",
+   "st_car_honda_civic",
+   "st_trike_xichlo",
+   "st_car_daewoo_lanos",
+   "st_honda_airblade",
+   "st_car_vinfast_vf8",
+   "st_bike_trinx",
+   "pk_honda_wave_alpha",
+   "st_yamaha_grande",
+   "st_car_kia_morning",
+   "st_car_ford_ranger",
+   "st_car_toyota_hilux",
+   "pk_honda_dream_ii",
+   "st_truck_howo_container40",
+   "st_yamaha_jupiter",
+   "st_car_mg_zs",
+   "st_suzuki_sport",
+   "pk_suzuki_sport",
+   "st_car_uaz_hunter",
+   "st_car_mg_5",
+   "pk_moto_vinfast_evo200",
+   "st_car_merc_c_class",
+   "st_honda_vario",
+   "st_car_kia_seltos",
+   "st_yamaha_aerox",
+   "pk_moto_sym_attila",
+   "st_car_kia_cerato",
+   "st_car_vinfast_limo_green",
+   "st_moto_vespa_sprint",
+   "st_car_kia_sorento",
+   "st_car_bmw_3",
+   "st_honda_future",
+   "st_yamaha_nouvo",
+   "pk_bike_thong_nhat_ld",
+   "st_car_vinfast_vf3",
+   "st_car_hyundai_i10",
+   "st_car_vinfast_fadil",
+   "st_trike_ba_gac",
+   "st_car_toyota_corolla_cross",
+   "st_yamaha_exciter",
+   "st_honda_wave_rs",
+   "st_car_toyota_avanza"
+  ]
+ },
+ "assets": {
+  "add_box": {
+   "pack": "fleet",
+   "note": "put on a far vehicle (street/fleet.js)",
+   "size": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "min": [
+    -0.5,
+    -0.5,
+    -0.5
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [],
+   "verts": 24,
+   "tris": 12
+  },
+  "add_goods": {
+   "pack": "fleet",
+   "note": "put on a far vehicle (street/fleet.js)",
+   "size": [
+    1.06,
+    0.8,
+    0.6
+   ],
+   "min": [
+    -0.53,
+    -0.282,
+    -0.383
+   ],
+   "tint": [],
+   "ref": [],
+   "verts": 980,
+   "tris": 528
+  },
+  "pk_bike_thong_nhat_ld": {
+   "pack": "fleet",
+   "note": "the model bike_thong_nhat_ld as it is seen from afar, on its stand",
+   "colours": [
+    "#1e5e46",
+    "#253e6b",
+    "#9e2b2b",
+    "#d8d6ce"
+   ],
+   "size": [
+    0.6,
+    1.09,
+    1.77
+   ],
+   "min": [
+    -0.174,
+    -0.025,
+    -0.896
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "bike_thong_nhat_ld"
+   ],
+   "verts": 2316,
+   "tris": 1919
+  },
+  "pk_bike_thong_nhat_new": {
+   "pack": "fleet",
+   "note": "the model bike_thong_nhat_new as it is seen from afar, on its stand",
+   "colours": [
+    "#e8e4da",
+    "#2b6fa0",
+    "#d45548",
+    "#2d6a58"
+   ],
+   "size": [
+    0.59,
+    1.07,
+    1.75
+   ],
+   "min": [
+    -0.174,
+    -0.025,
+    -0.886
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "bike_thong_nhat_new"
+   ],
+   "verts": 2612,
+   "tris": 1908
+  },
+  "pk_bike_trinx": {
+   "pack": "fleet",
+   "note": "the model bike_trinx as it is seen from afar, on its stand",
+   "size": [
+    0.63,
+    1.06,
+    1.73
+   ],
+   "min": [
+    -0.179,
+    -0.025,
+    -0.877
+   ],
+   "tint": [],
+   "ref": [
+    "bike_trinx"
+   ],
+   "verts": 2403,
+   "tris": 1905
+  },
+  "pk_honda_airblade": {
+   "pack": "fleet",
+   "note": "the model honda_airblade as it is seen from afar, on its stand",
+   "size": [
+    0.73,
+    1.2,
+    1.86
+   ],
+   "min": [
+    -0.207,
+    -0.023,
+    -0.969
+   ],
+   "tint": [],
+   "ref": [
+    "honda_airblade"
+   ],
+   "verts": 1676,
+   "tris": 1530
+  },
+  "pk_honda_blade": {
+   "pack": "fleet",
+   "note": "the model honda_blade as it is seen from afar, on its stand",
+   "colours": [
+    "#c82e28",
+    "#1f242c",
+    "#245494"
+   ],
+   "size": [
+    0.73,
+    1.18,
+    1.85
+   ],
+   "min": [
+    -0.213,
+    -0.024,
+    -0.948
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_blade"
+   ],
+   "verts": 1934,
+   "tris": 1525
+  },
+  "pk_honda_dream_ii": {
+   "pack": "fleet",
+   "note": "the model honda_dream_ii as it is seen from afar, on its stand",
+   "colours": [
+    "#4a2322",
+    "#1e2126",
+    "#eae4d8"
+   ],
+   "size": [
+    0.72,
+    1.2,
+    1.86
+   ],
+   "min": [
+    -0.209,
+    -0.023,
+    -0.968
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_dream_ii"
+   ],
+   "verts": 1862,
+   "tris": 1518
+  },
+  "pk_honda_future": {
+   "pack": "fleet",
+   "note": "the model honda_future as it is seen from afar, on its stand",
+   "colours": [
+    "#1f3a60",
+    "#8e1f24",
+    "#eae6dc",
+    "#23262e"
+   ],
+   "size": [
+    0.75,
+    1.2,
+    1.87
+   ],
+   "min": [
+    -0.221,
+    -0.024,
+    -0.956
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_future"
+   ],
+   "verts": 1888,
+   "tris": 1517
+  },
+  "pk_honda_lead": {
+   "pack": "fleet",
+   "note": "the model honda_lead as it is seen from afar, on its stand",
+   "colours": [
+    "#f2efe8",
+    "#9a2228",
+    "#1f3a60",
+    "#22262e"
+   ],
+   "size": [
+    0.72,
+    1.19,
+    1.9
+   ],
+   "min": [
+    -0.203,
+    -0.022,
+    -1.027
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_lead"
+   ],
+   "verts": 1809,
+   "tris": 1533
+  },
+  "pk_honda_sh": {
+   "pack": "fleet",
+   "note": "the model honda_sh as it is seen from afar, on its stand",
+   "colours": [
+    "#f5f4ef",
+    "#1e2026",
+    "#9a1d24",
+    "#464c54"
+   ],
+   "size": [
+    0.77,
+    1.22,
+    2.04
+   ],
+   "min": [
+    -0.226,
+    -0.024,
+    -1.087
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_sh"
+   ],
+   "verts": 1783,
+   "tris": 1528
+  },
+  "pk_honda_vario": {
+   "pack": "fleet",
+   "note": "the model honda_vario as it is seen from afar, on its stand",
+   "size": [
+    0.72,
+    1.17,
+    1.89
+   ],
+   "min": [
+    -0.207,
+    -0.023,
+    -1.003
+   ],
+   "tint": [],
+   "ref": [
+    "honda_vario"
+   ],
+   "verts": 1828,
+   "tris": 1531
+  },
+  "pk_honda_vision": {
+   "pack": "fleet",
+   "note": "the model honda_vision as it is seen from afar, on its stand",
+   "colours": [
+    "#f2efe6",
+    "#232730",
+    "#1e3a6d",
+    "#8d1d24",
+    "#d6ccb8"
+   ],
+   "size": [
+    0.72,
+    1.19,
+    1.86
+   ],
+   "min": [
+    -0.207,
+    -0.023,
+    -0.991
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_vision"
+   ],
+   "verts": 1834,
+   "tris": 1532
+  },
+  "pk_honda_wave_alpha": {
+   "pack": "fleet",
+   "note": "the model honda_wave_alpha as it is seen from afar, on its stand",
+   "size": [
+    0.78,
+    1.18,
+    1.88
+   ],
+   "min": [
+    -0.263,
+    -0.024,
+    -0.977
+   ],
+   "tint": [],
+   "ref": [
+    "honda_wave_alpha"
+   ],
+   "verts": 1901,
+   "tris": 1519
+  },
+  "pk_honda_wave_rs": {
+   "pack": "fleet",
+   "note": "the model honda_wave_rs as it is seen from afar, on its stand",
+   "colours": [
+    "#c62b28",
+    "#2d6ea8",
+    "#f0efe8",
+    "#1e2026",
+    "#c2c8cf"
+   ],
+   "size": [
+    0.74,
+    1.2,
+    1.87
+   ],
+   "min": [
+    -0.216,
+    -0.024,
+    -0.972
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_wave_rs"
+   ],
+   "verts": 1874,
+   "tris": 1524
+  },
+  "pk_honda_wave_s": {
+   "pack": "fleet",
+   "note": "the model honda_wave_s as it is seen from afar, on its stand",
+   "colours": [
+    "#9a2428",
+    "#1f242c",
+    "#2d588a"
+   ],
+   "size": [
+    0.73,
+    1.18,
+    1.83
+   ],
+   "min": [
+    -0.213,
+    -0.024,
+    -0.933
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_wave_s"
+   ],
+   "verts": 1916,
+   "tris": 1526
+  },
+  "pk_honda_winner": {
+   "pack": "fleet",
+   "note": "the model honda_winner as it is seen from afar, on its stand",
+   "colours": [
+    "#c82626",
+    "#1d2026",
+    "#f0efe8",
+    "#c2c8cf"
+   ],
+   "size": [
+    0.75,
+    1.22,
+    1.93
+   ],
+   "min": [
+    -0.214,
+    -0.024,
+    -1.004
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_winner"
+   ],
+   "verts": 1867,
+   "tris": 1526
+  },
+  "pk_moto_piaggio_liberty": {
+   "pack": "fleet",
+   "note": "the model moto_piaggio_liberty as it is seen from afar, on its stand",
+   "colours": [
+    "#f2f0e8",
+    "#1d222a",
+    "#264e82",
+    "#8e2428"
+   ],
+   "size": [
+    0.73,
+    1.22,
+    1.97
+   ],
+   "min": [
+    -0.204,
+    -0.024,
+    -1.031
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "moto_piaggio_liberty"
+   ],
+   "verts": 1808,
+   "tris": 1527
+  },
+  "pk_moto_sym_attila": {
+   "pack": "fleet",
+   "note": "the model moto_sym_attila as it is seen from afar, on its stand",
+   "colours": [
+    "#f2efe6",
+    "#9a222a",
+    "#d4b48a",
+    "#1e2228"
+   ],
+   "size": [
+    0.71,
+    1.19,
+    1.8
+   ],
+   "min": [
+    -0.199,
+    -0.022,
+    -0.937
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "moto_sym_attila"
+   ],
+   "verts": 1841,
+   "tris": 1533
+  },
+  "pk_moto_vespa_sprint": {
+   "pack": "fleet",
+   "note": "the model moto_vespa_sprint as it is seen from afar, on its stand",
+   "colours": [
+    "#e6a82e",
+    "#e8e6de",
+    "#2d323a",
+    "#c8322a",
+    "#3f7a72"
+   ],
+   "size": [
+    0.72,
+    1.24,
+    1.88
+   ],
+   "min": [
+    -0.206,
+    -0.022,
+    -0.971
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "moto_vespa_sprint"
+   ],
+   "verts": 1768,
+   "tris": 1527
+  },
+  "pk_moto_vinfast_evo200": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_evo200 as it is seen from afar, on its stand",
+   "colours": [
+    "#f4f2ea",
+    "#e8c838",
+    "#1d2228",
+    "#2a6e9e"
+   ],
+   "size": [
+    0.71,
+    1.18,
+    1.81
+   ],
+   "min": [
+    -0.206,
+    -0.021,
+    -0.954
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "moto_vinfast_evo200"
+   ],
+   "verts": 1821,
+   "tris": 1533
+  },
+  "pk_moto_vinfast_feliz_s": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_feliz_s as it is seen from afar, on its stand",
+   "colours": [
+    "#f4f2ea",
+    "#2b5c42",
+    "#1d2228",
+    "#b42828"
+   ],
+   "size": [
+    0.71,
+    1.2,
+    1.92
+   ],
+   "min": [
+    -0.199,
+    -0.023,
+    -1.015
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "moto_vinfast_feliz_s"
+   ],
+   "verts": 1782,
+   "tris": 1529
+  },
+  "pk_moto_vinfast_klara_s": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_klara_s as it is seen from afar, on its stand",
+   "size": [
+    0.72,
+    1.19,
+    1.87
+   ],
+   "min": [
+    -0.206,
+    -0.022,
+    -0.978
+   ],
+   "tint": [],
+   "ref": [
+    "moto_vinfast_klara_s"
+   ],
+   "verts": 1819,
+   "tris": 1533
+  },
+  "pk_suzuki_sport": {
+   "pack": "fleet",
+   "note": "the model suzuki_sport as it is seen from afar, on its stand",
+   "colours": [
+    "#1f58a8",
+    "#c82d2d",
+    "#1e2026",
+    "#f4f3ee",
+    "#4b515c",
+    "#5c4a3e"
+   ],
+   "size": [
+    0.71,
+    1.14,
+    1.91
+   ],
+   "min": [
+    -0.208,
+    -0.024,
+    -0.988
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "suzuki_sport"
+   ],
+   "verts": 1865,
+   "tris": 1527
+  },
+  "pk_yamaha_aerox": {
+   "pack": "fleet",
+   "note": "the model yamaha_aerox as it is seen from afar, on its stand",
+   "colours": [
+    "#1e4ca3",
+    "#e8c42a",
+    "#1e2026"
+   ],
+   "size": [
+    0.76,
+    1.22,
+    1.9
+   ],
+   "min": [
+    -0.232,
+    -0.023,
+    -0.962
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_aerox"
+   ],
+   "verts": 1784,
+   "tris": 1533
+  },
+  "pk_yamaha_exciter": {
+   "pack": "fleet",
+   "note": "the model yamaha_exciter as it is seen from afar, on its stand",
+   "colours": [
+    "#1e4ca3",
+    "#1d2026",
+    "#c42b2b",
+    "#f0efe8",
+    "#c2c8cf",
+    "#4b515c",
+    "#d86828",
+    "#e8c42a",
+    "#5c4a3e"
+   ],
+   "size": [
+    0.7,
+    1.2,
+    1.96
+   ],
+   "min": [
+    -0.196,
+    -0.024,
+    -1.025
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_exciter"
+   ],
+   "verts": 1831,
+   "tris": 1524
+  },
+  "pk_yamaha_grande": {
+   "pack": "fleet",
+   "note": "the model yamaha_grande as it is seen from afar, on its stand",
+   "colours": [
+    "#f4f2ea",
+    "#9a1d24",
+    "#234a84",
+    "#c8b89a"
+   ],
+   "size": [
+    0.72,
+    1.22,
+    1.85
+   ],
+   "min": [
+    -0.2,
+    -0.022,
+    -0.98
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_grande"
+   ],
+   "verts": 1845,
+   "tris": 1532
+  },
+  "pk_yamaha_janus": {
+   "pack": "fleet",
+   "note": "the model yamaha_janus as it is seen from afar, on its stand",
+   "colours": [
+    "#f2efe8",
+    "#1e2228",
+    "#8e2d28",
+    "#4e7c96"
+   ],
+   "size": [
+    0.73,
+    1.22,
+    1.8
+   ],
+   "min": [
+    -0.21,
+    -0.022,
+    -0.939
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_janus"
+   ],
+   "verts": 1857,
+   "tris": 1534
+  },
+  "pk_yamaha_jupiter": {
+   "pack": "fleet",
+   "note": "the model yamaha_jupiter as it is seen from afar, on its stand",
+   "size": [
+    0.72,
+    1.18,
+    1.84
+   ],
+   "min": [
+    -0.205,
+    -0.024,
+    -0.936
+   ],
+   "tint": [],
+   "ref": [
+    "yamaha_jupiter"
+   ],
+   "verts": 1895,
+   "tris": 1525
+  },
+  "pk_yamaha_nouvo": {
+   "pack": "fleet",
+   "note": "the model yamaha_nouvo as it is seen from afar, on its stand",
+   "size": [
+    0.73,
+    1.17,
+    1.85
+   ],
+   "min": [
+    -0.216,
+    -0.024,
+    -0.935
+   ],
+   "tint": [],
+   "ref": [
+    "yamaha_nouvo"
+   ],
+   "verts": 1802,
+   "tris": 1526
+  },
+  "pk_yamaha_nvx": {
+   "pack": "fleet",
+   "note": "the model yamaha_nvx as it is seen from afar, on its stand",
+   "colours": [
+    "#1e4ca3",
+    "#1d2026",
+    "#c42b2b",
+    "#f4f3ee",
+    "#c2c8cf",
+    "#4b515c",
+    "#e8c42a"
+   ],
+   "size": [
+    0.74,
+    1.22,
+    1.9
+   ],
+   "min": [
+    -0.21,
+    -0.023,
+    -0.962
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_nvx"
+   ],
+   "verts": 1864,
+   "tris": 1525
+  },
+  "pk_yamaha_sirius": {
+   "pack": "fleet",
+   "note": "the model yamaha_sirius as it is seen from afar, on its stand",
+   "colours": [
+    "#c6332c",
+    "#20232a",
+    "#d9d8d2",
+    "#265699"
+   ],
+   "size": [
+    0.73,
+    1.15,
+    1.8
+   ],
+   "min": [
+    -0.224,
+    -0.023,
+    -0.906
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_sirius"
+   ],
+   "verts": 1923,
+   "tris": 1522
+  },
+  "st_bike_thong_nhat_ld": {
+   "pack": "fleet",
+   "note": "the model bike_thong_nhat_ld as it is seen from afar",
+   "colours": [
+    "#1e5e46",
+    "#253e6b",
+    "#9e2b2b",
+    "#d8d6ce"
+   ],
+   "size": [
+    0.58,
+    1.79,
+    1.77
+   ],
+   "min": [
+    -0.291,
+    0.005,
+    -0.896
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "bike_thong_nhat_ld",
+    "woman"
+   ],
+   "verts": 2590,
+   "tris": 2500
+  },
+  "st_bike_thong_nhat_new": {
+   "pack": "fleet",
+   "note": "the model bike_thong_nhat_new as it is seen from afar",
+   "colours": [
+    "#e8e4da",
+    "#2b6fa0",
+    "#d45548",
+    "#2d6a58"
+   ],
+   "size": [
+    0.59,
+    1.79,
+    1.75
+   ],
+   "min": [
+    -0.295,
+    0.005,
+    -0.886
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "bike_thong_nhat_new",
+    "man"
+   ],
+   "verts": 2919,
+   "tris": 2496
+  },
+  "st_bike_trinx": {
+   "pack": "fleet",
+   "note": "the model bike_trinx as it is seen from afar",
+   "size": [
+    0.61,
+    1.79,
+    1.73
+   ],
+   "min": [
+    -0.307,
+    0.009,
+    -0.877
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "bike_trinx",
+    "office_f"
+   ],
+   "verts": 2658,
+   "tris": 2492
+  },
+  "st_bus_hyundai_universe": {
+   "pack": "fleet",
+   "note": "the model bus_hyundai_universe as it is seen from afar",
+   "size": [
+    2.48,
+    3.55,
+    11.98
+   ],
+   "min": [
+    -1.238,
+    0.013,
+    -6.015
+   ],
+   "tint": [],
+   "ref": [
+    "bus_hyundai_universe"
+   ],
+   "verts": 4110,
+   "tris": 2891
+  },
+  "st_bus_isuzu_samco": {
+   "pack": "fleet",
+   "note": "the model bus_isuzu_samco as it is seen from afar",
+   "size": [
+    2.66,
+    3.1,
+    8.58
+   ],
+   "min": [
+    -1.331,
+    0.011,
+    -4.285
+   ],
+   "tint": [],
+   "ref": [
+    "bus_isuzu_samco"
+   ],
+   "verts": 3248,
+   "tris": 2391
+  },
+  "st_bus_thaco_city": {
+   "pack": "fleet",
+   "note": "the model bus_thaco_city as it is seen from afar",
+   "size": [
+    2.4,
+    3.16,
+    9.48
+   ],
+   "min": [
+    -1.205,
+    0.012,
+    -4.73
+   ],
+   "tint": [],
+   "ref": [
+    "bus_thaco_city"
+   ],
+   "verts": 3766,
+   "tris": 2892
+  },
+  "st_bus_vinfast_eb10": {
+   "pack": "fleet",
+   "note": "the model bus_vinfast_eb10 as it is seen from afar",
+   "size": [
+    2.47,
+    3.23,
+    10.72
+   ],
+   "min": [
+    -1.239,
+    0.013,
+    -5.326
+   ],
+   "tint": [],
+   "ref": [
+    "bus_vinfast_eb10"
+   ],
+   "verts": 3557,
+   "tris": 2892
+  },
+  "st_car_bmw_3": {
+   "pack": "fleet",
+   "note": "the model car_bmw_3 as it is seen from afar",
+   "colours": [
+    "#f4f3ee",
+    "#1d2026",
+    "#234a84",
+    "#4b515c",
+    "#9a2228"
+   ],
+   "size": [
+    2.12,
+    1.43,
+    4.7
+   ],
+   "min": [
+    -1.055,
+    0.008,
+    -2.424
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_bmw_3"
+   ],
+   "verts": 2710,
+   "tris": 1992
+  },
+  "st_car_chevy_aveo": {
+   "pack": "fleet",
+   "note": "the model car_chevy_aveo as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#c6cbd2",
+    "#b82424",
+    "#1d2026"
+   ],
+   "size": [
+    2.08,
+    1.48,
+    4.3
+   ],
+   "min": [
+    -1.037,
+    0.007,
+    -2.171
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_chevy_aveo"
+   ],
+   "verts": 2373,
+   "tris": 1991
+  },
+  "st_car_chevy_spark": {
+   "pack": "fleet",
+   "note": "the model car_chevy_spark as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#2e8e5a",
+    "#c82d2d",
+    "#26589c"
+   ],
+   "size": [
+    1.8,
+    1.51,
+    3.63
+   ],
+   "min": [
+    -0.904,
+    0.007,
+    -1.734
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_chevy_spark"
+   ],
+   "verts": 2544,
+   "tris": 1991
+  },
+  "st_car_daewoo_lanos": {
+   "pack": "fleet",
+   "note": "the model car_daewoo_lanos as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#c6cbd2",
+    "#285080"
+   ],
+   "size": [
+    2.01,
+    1.42,
+    4.21
+   ],
+   "min": [
+    -1.0,
+    0.007,
+    -2.1
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_daewoo_lanos"
+   ],
+   "verts": 2490,
+   "tris": 1990
+  },
+  "st_car_daewoo_matiz": {
+   "pack": "fleet",
+   "note": "the model car_daewoo_matiz as it is seen from afar",
+   "colours": [
+    "#3a8c58",
+    "#c82d2d",
+    "#e8c42a",
+    "#f2f2ee"
+   ],
+   "size": [
+    1.8,
+    1.46,
+    3.49
+   ],
+   "min": [
+    -0.898,
+    0.006,
+    -1.664
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_daewoo_matiz"
+   ],
+   "verts": 2436,
+   "tris": 1991
+  },
+  "st_car_ford_everest": {
+   "pack": "fleet",
+   "note": "the model car_ford_everest as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#1d2026",
+    "#274a7a",
+    "#b84428"
+   ],
+   "size": [
+    2.31,
+    1.8,
+    4.89
+   ],
+   "min": [
+    -1.161,
+    0.01,
+    -2.51
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_ford_everest"
+   ],
+   "verts": 3029,
+   "tris": 1992
+  },
+  "st_car_ford_ranger": {
+   "pack": "fleet",
+   "note": "the model car_ford_ranger as it is seen from afar",
+   "colours": [
+    "#d46624",
+    "#274a7a",
+    "#f4f3ed",
+    "#464c54",
+    "#1d2026"
+   ],
+   "size": [
+    2.11,
+    1.83,
+    5.27
+   ],
+   "min": [
+    -1.052,
+    0.01,
+    -2.563
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_ford_ranger"
+   ],
+   "verts": 3682,
+   "tris": 2390
+  },
+  "st_car_ford_territory": {
+   "pack": "fleet",
+   "note": "the model car_ford_territory as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#1d2026",
+    "#8e2428",
+    "#c87e58"
+   ],
+   "size": [
+    2.27,
+    1.69,
+    4.61
+   ],
+   "min": [
+    -1.136,
+    0.009,
+    -2.272
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_ford_territory"
+   ],
+   "verts": 2677,
+   "tris": 1988
+  },
+  "st_car_ford_transit_ambulance": {
+   "pack": "fleet",
+   "note": "the model car_ford_transit_ambulance as it is seen from afar",
+   "size": [
+    2.06,
+    2.62,
+    5.97
+   ],
+   "min": [
+    -1.028,
+    0.009,
+    -2.91
+   ],
+   "tint": [],
+   "ref": [
+    "car_ford_transit_ambulance"
+   ],
+   "verts": 3516,
+   "tris": 2640
+  },
+  "st_car_honda_city": {
+   "pack": "fleet",
+   "note": "the model car_honda_city as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#c4cbd3",
+    "#1d2026",
+    "#9a2428"
+   ],
+   "size": [
+    2.03,
+    1.45,
+    4.57
+   ],
+   "min": [
+    -1.019,
+    0.008,
+    -2.281
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_honda_city"
+   ],
+   "verts": 2434,
+   "tris": 1992
+  },
+  "st_car_honda_civic": {
+   "pack": "fleet",
+   "note": "the model car_honda_civic as it is seen from afar",
+   "colours": [
+    "#b82424",
+    "#f4f3ee",
+    "#1d2026",
+    "#234a84",
+    "#4b515c"
+   ],
+   "size": [
+    2.03,
+    1.4,
+    4.67
+   ],
+   "min": [
+    -1.018,
+    0.008,
+    -2.308
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_honda_civic"
+   ],
+   "verts": 2605,
+   "tris": 1991
+  },
+  "st_car_honda_crv": {
+   "pack": "fleet",
+   "note": "the model car_honda_crv as it is seen from afar",
+   "colours": [
+    "#f4f3ee",
+    "#1d2026",
+    "#284c7a",
+    "#9a2428"
+   ],
+   "size": [
+    2.13,
+    1.64,
+    4.69
+   ],
+   "min": [
+    -1.059,
+    0.009,
+    -2.302
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_honda_crv"
+   ],
+   "verts": 2579,
+   "tris": 1991
+  },
+  "st_car_hyundai_accent": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_accent as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#c6cbd2",
+    "#b82c2c",
+    "#1d2026"
+   ],
+   "size": [
+    2.04,
+    1.38,
+    4.52
+   ],
+   "min": [
+    -1.015,
+    0.008,
+    -2.264
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_hyundai_accent"
+   ],
+   "verts": 2374,
+   "tris": 1992
+  },
+  "st_car_hyundai_creta": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_creta as it is seen from afar",
+   "colours": [
+    "#b82c2c",
+    "#f2f2ee",
+    "#1d2026",
+    "#4b515c",
+    "#c2c8cf",
+    "#26589c"
+   ],
+   "size": [
+    2.09,
+    1.63,
+    4.28
+   ],
+   "min": [
+    -1.04,
+    0.008,
+    -2.096
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_hyundai_creta"
+   ],
+   "verts": 2577,
+   "tris": 1990
+  },
+  "st_car_hyundai_i10": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_i10 as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#c6cbd2",
+    "#b82c2c",
+    "#1d2026"
+   ],
+   "size": [
+    1.97,
+    1.51,
+    3.79
+   ],
+   "min": [
+    -0.992,
+    0.007,
+    -1.871
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_hyundai_i10"
+   ],
+   "verts": 2662,
+   "tris": 1992
+  },
+  "st_car_hyundai_kona": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_kona as it is seen from afar",
+   "colours": [
+    "#d86828",
+    "#e8c42a",
+    "#f2f2ee",
+    "#1d2026",
+    "#c2c8cf",
+    "#b82424",
+    "#26589c"
+   ],
+   "size": [
+    2.15,
+    1.55,
+    4.14
+   ],
+   "min": [
+    -1.072,
+    0.008,
+    -2.028
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_hyundai_kona"
+   ],
+   "verts": 2685,
+   "tris": 1991
+  },
+  "st_car_hyundai_santafe": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_santafe as it is seen from afar",
+   "size": [
+    2.26,
+    1.75,
+    4.82
+   ],
+   "min": [
+    -1.135,
+    0.009,
+    -2.462
+   ],
+   "tint": [],
+   "ref": [
+    "car_hyundai_santafe"
+   ],
+   "verts": 2615,
+   "tris": 1991
+  },
+  "st_car_hyundai_stargazer": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_stargazer as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#1d2026",
+    "#b82c2c"
+   ],
+   "size": [
+    2.15,
+    1.67,
+    4.45
+   ],
+   "min": [
+    -1.079,
+    0.008,
+    -2.226
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_hyundai_stargazer"
+   ],
+   "verts": 2642,
+   "tris": 1992
+  },
+  "st_car_hyundai_tucson": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_tucson as it is seen from afar",
+   "size": [
+    2.26,
+    1.65,
+    4.6
+   ],
+   "min": [
+    -1.134,
+    0.009,
+    -2.282
+   ],
+   "tint": [],
+   "ref": [
+    "car_hyundai_tucson"
+   ],
+   "verts": 2502,
+   "tris": 1992
+  },
+  "st_car_kia_carens": {
+   "pack": "fleet",
+   "note": "the model car_kia_carens as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#c6cbd2",
+    "#265699",
+    "#9a2228"
+   ],
+   "size": [
+    2.12,
+    1.66,
+    4.51
+   ],
+   "min": [
+    -1.057,
+    0.008,
+    -2.271
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_carens"
+   ],
+   "verts": 2457,
+   "tris": 1991
+  },
+  "st_car_kia_carnival": {
+   "pack": "fleet",
+   "note": "the model car_kia_carnival as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#1d2026",
+    "#2c4c7a",
+    "#464c54"
+   ],
+   "size": [
+    2.23,
+    1.75,
+    5.13
+   ],
+   "min": [
+    -1.113,
+    0.009,
+    -2.581
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_carnival"
+   ],
+   "verts": 2528,
+   "tris": 1991
+  },
+  "st_car_kia_cerato": {
+   "pack": "fleet",
+   "note": "the model car_kia_cerato as it is seen from afar",
+   "colours": [
+    "#b82424",
+    "#f2f2ee",
+    "#234e8c",
+    "#1d2026",
+    "#c2c8cf",
+    "#4b515c"
+   ],
+   "size": [
+    2.06,
+    1.44,
+    4.62
+   ],
+   "min": [
+    -1.035,
+    0.008,
+    -2.345
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_cerato"
+   ],
+   "verts": 2704,
+   "tris": 1992
+  },
+  "st_car_kia_k3": {
+   "pack": "fleet",
+   "note": "the model car_kia_k3 as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#1d2026",
+    "#b82424",
+    "#464c54"
+   ],
+   "size": [
+    2.0,
+    1.44,
+    4.63
+   ],
+   "min": [
+    -0.999,
+    0.008,
+    -2.328
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_k3"
+   ],
+   "verts": 2515,
+   "tris": 1991
+  },
+  "st_car_kia_morning": {
+   "pack": "fleet",
+   "note": "the model car_kia_morning as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#e8b82e",
+    "#2d7e52",
+    "#c82d2d"
+   ],
+   "size": [
+    1.88,
+    1.48,
+    3.58
+   ],
+   "min": [
+    -0.941,
+    0.007,
+    -1.712
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_morning"
+   ],
+   "verts": 2449,
+   "tris": 1992
+  },
+  "st_car_kia_seltos": {
+   "pack": "fleet",
+   "note": "the model car_kia_seltos as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#e87828",
+    "#b82424",
+    "#1d2026"
+   ],
+   "size": [
+    2.18,
+    1.62,
+    4.35
+   ],
+   "min": [
+    -1.084,
+    0.008,
+    -2.138
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_seltos"
+   ],
+   "verts": 2584,
+   "tris": 1991
+  },
+  "st_car_kia_sonet": {
+   "pack": "fleet",
+   "note": "the model car_kia_sonet as it is seen from afar",
+   "colours": [
+    "#e8c42a",
+    "#b82424",
+    "#f2f2ee",
+    "#265699"
+   ],
+   "size": [
+    2.03,
+    1.6,
+    4.1
+   ],
+   "min": [
+    -1.016,
+    0.008,
+    -2.017
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_sonet"
+   ],
+   "verts": 2710,
+   "tris": 1991
+  },
+  "st_car_kia_sorento": {
+   "pack": "fleet",
+   "note": "the model car_kia_sorento as it is seen from afar",
+   "size": [
+    2.22,
+    1.68,
+    4.79
+   ],
+   "min": [
+    -1.11,
+    0.009,
+    -2.413
+   ],
+   "tint": [],
+   "ref": [
+    "car_kia_sorento"
+   ],
+   "verts": 2663,
+   "tris": 1990
+  },
+  "st_car_mazda_2": {
+   "pack": "fleet",
+   "note": "the model car_mazda_2 as it is seen from afar",
+   "colours": [
+    "#9e1820",
+    "#f4f3ee",
+    "#1c1f26",
+    "#c2c8cf"
+   ],
+   "size": [
+    1.89,
+    1.46,
+    4.34
+   ],
+   "min": [
+    -0.94,
+    0.007,
+    -2.197
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mazda_2"
+   ],
+   "verts": 2484,
+   "tris": 1991
+  },
+  "st_car_mazda_3": {
+   "pack": "fleet",
+   "note": "the model car_mazda_3 as it is seen from afar",
+   "colours": [
+    "#9e1820",
+    "#f4f3ee",
+    "#4b515c",
+    "#1c1f26"
+   ],
+   "size": [
+    1.99,
+    1.43,
+    4.64
+   ],
+   "min": [
+    -0.992,
+    0.008,
+    -2.327
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mazda_3"
+   ],
+   "verts": 2672,
+   "tris": 1989
+  },
+  "st_car_mazda_cx3": {
+   "pack": "fleet",
+   "note": "the model car_mazda_cx3 as it is seen from afar",
+   "colours": [
+    "#9e1820",
+    "#f4f3ee",
+    "#4b515c"
+   ],
+   "size": [
+    2.07,
+    1.51,
+    4.25
+   ],
+   "min": [
+    -1.04,
+    0.008,
+    -2.066
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mazda_cx3"
+   ],
+   "verts": 2759,
+   "tris": 1992
+  },
+  "st_car_mazda_cx5": {
+   "pack": "fleet",
+   "note": "the model car_mazda_cx5 as it is seen from afar",
+   "colours": [
+    "#9e1820",
+    "#f4f3ee",
+    "#234a7c",
+    "#1c1f26"
+   ],
+   "size": [
+    2.17,
+    1.65,
+    4.58
+   ],
+   "min": [
+    -1.092,
+    0.009,
+    -2.255
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mazda_cx5"
+   ],
+   "verts": 2550,
+   "tris": 1989
+  },
+  "st_car_mazda_cx8": {
+   "pack": "fleet",
+   "note": "the model car_mazda_cx8 as it is seen from afar",
+   "colours": [
+    "#9e1820",
+    "#f4f3ee",
+    "#1c1f26",
+    "#2e4868"
+   ],
+   "size": [
+    2.08,
+    1.71,
+    4.89
+   ],
+   "min": [
+    -1.036,
+    0.009,
+    -2.451
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mazda_cx8"
+   ],
+   "verts": 2510,
+   "tris": 1992
+  },
+  "st_car_merc_c_class": {
+   "pack": "fleet",
+   "note": "the model car_merc_c_class as it is seen from afar",
+   "size": [
+    2.11,
+    1.41,
+    4.74
+   ],
+   "min": [
+    -1.059,
+    0.008,
+    -2.425
+   ],
+   "tint": [],
+   "ref": [
+    "car_merc_c_class"
+   ],
+   "verts": 2692,
+   "tris": 1991
+  },
+  "st_car_merc_e_class": {
+   "pack": "fleet",
+   "note": "the model car_merc_e_class as it is seen from afar",
+   "size": [
+    2.07,
+    1.43,
+    4.92
+   ],
+   "min": [
+    -1.039,
+    0.009,
+    -2.518
+   ],
+   "tint": [],
+   "ref": [
+    "car_merc_e_class"
+   ],
+   "verts": 2674,
+   "tris": 1991
+  },
+  "st_car_merc_glc": {
+   "pack": "fleet",
+   "note": "the model car_merc_glc as it is seen from afar",
+   "size": [
+    2.16,
+    1.63,
+    4.7
+   ],
+   "min": [
+    -1.063,
+    0.009,
+    -2.328
+   ],
+   "tint": [],
+   "ref": [
+    "car_merc_glc"
+   ],
+   "verts": 2716,
+   "tris": 1991
+  },
+  "st_car_merc_s_class": {
+   "pack": "fleet",
+   "note": "the model car_merc_s_class as it is seen from afar",
+   "size": [
+    2.19,
+    1.49,
+    5.28
+   ],
+   "min": [
+    -1.093,
+    0.009,
+    -2.69
+   ],
+   "tint": [],
+   "ref": [
+    "car_merc_s_class"
+   ],
+   "verts": 2970,
+   "tris": 2392
+  },
+  "st_car_mg_5": {
+   "pack": "fleet",
+   "note": "the model car_mg_5 as it is seen from afar",
+   "colours": [
+    "#e8c42a",
+    "#b82424",
+    "#f4f3ee",
+    "#1d2026"
+   ],
+   "size": [
+    2.13,
+    1.46,
+    4.66
+   ],
+   "min": [
+    -1.061,
+    0.008,
+    -2.341
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mg_5"
+   ],
+   "verts": 2720,
+   "tris": 1991
+  },
+  "st_car_mg_zs": {
+   "pack": "fleet",
+   "note": "the model car_mg_zs as it is seen from afar",
+   "colours": [
+    "#b82424",
+    "#f4f3ee",
+    "#1d2026",
+    "#c2c8cf"
+   ],
+   "size": [
+    2.07,
+    1.62,
+    4.32
+   ],
+   "min": [
+    -1.039,
+    0.009,
+    -2.125
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mg_zs"
+   ],
+   "verts": 2725,
+   "tris": 1992
+  },
+  "st_car_mitsu_attrage": {
+   "pack": "fleet",
+   "note": "the model car_mitsu_attrage as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#464c54",
+    "#9a2428"
+   ],
+   "size": [
+    2.01,
+    1.5,
+    4.29
+   ],
+   "min": [
+    -1.007,
+    0.007,
+    -2.161
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mitsu_attrage"
+   ],
+   "verts": 2567,
+   "tris": 1987
+  },
+  "st_car_mitsu_xpander": {
+   "pack": "fleet",
+   "note": "the model car_mitsu_xpander as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#c6cbd2",
+    "#20232a",
+    "#5f4c42"
+   ],
+   "size": [
+    2.13,
+    1.71,
+    4.45
+   ],
+   "min": [
+    -1.069,
+    0.008,
+    -2.194
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mitsu_xpander"
+   ],
+   "verts": 2584,
+   "tris": 1992
+  },
+  "st_car_omoda_c5": {
+   "pack": "fleet",
+   "note": "the model car_omoda_c5 as it is seen from afar",
+   "colours": [
+    "#f4f3ee",
+    "#1d2026",
+    "#b82424",
+    "#4b515c"
+   ],
+   "size": [
+    2.15,
+    1.56,
+    4.38
+   ],
+   "min": [
+    -1.073,
+    0.009,
+    -2.159
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_omoda_c5"
+   ],
+   "verts": 2456,
+   "tris": 1992
+  },
+  "st_car_peugeot_2008": {
+   "pack": "fleet",
+   "note": "the model car_peugeot_2008 as it is seen from afar",
+   "colours": [
+    "#d85828",
+    "#f4f3ee",
+    "#234e8c",
+    "#4b515c",
+    "#1d2026",
+    "#b82424"
+   ],
+   "size": [
+    2.1,
+    1.53,
+    4.29
+   ],
+   "min": [
+    -1.052,
+    0.008,
+    -2.1
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_peugeot_2008"
+   ],
+   "verts": 2806,
+   "tris": 1991
+  },
+  "st_car_peugeot_3008": {
+   "pack": "fleet",
+   "note": "the model car_peugeot_3008 as it is seen from afar",
+   "colours": [
+    "#d85828",
+    "#f4f3ee",
+    "#234e8c",
+    "#4b515c",
+    "#1d2026"
+   ],
+   "size": [
+    2.17,
+    1.65,
+    4.5
+   ],
+   "min": [
+    -1.09,
+    0.009,
+    -2.17
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_peugeot_3008"
+   ],
+   "verts": 2591,
+   "tris": 1990
+  },
+  "st_car_suzuki_ertiga": {
+   "pack": "fleet",
+   "note": "the model car_suzuki_ertiga as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#9a2428",
+    "#20232a",
+    "#4b515c"
+   ],
+   "size": [
+    2.06,
+    1.67,
+    4.39
+   ],
+   "min": [
+    -1.025,
+    0.008,
+    -2.179
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_suzuki_ertiga"
+   ],
+   "verts": 2534,
+   "tris": 1988
+  },
+  "st_car_suzuki_super_carry": {
+   "pack": "fleet",
+   "note": "the model car_suzuki_super_carry as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#234a8c",
+    "#2d6a46"
+   ],
+   "size": [
+    1.69,
+    1.75,
+    3.23
+   ],
+   "min": [
+    -0.849,
+    0.006,
+    -1.534
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_suzuki_super_carry"
+   ],
+   "verts": 3647,
+   "tris": 1988
+  },
+  "st_car_suzuki_swift": {
+   "pack": "fleet",
+   "note": "the model car_suzuki_swift as it is seen from afar",
+   "colours": [
+    "#1f58a8",
+    "#c82d2d",
+    "#f4f3ed",
+    "#c2c8cf"
+   ],
+   "size": [
+    1.9,
+    1.48,
+    3.83
+   ],
+   "min": [
+    -0.951,
+    0.007,
+    -1.859
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_suzuki_swift"
+   ],
+   "verts": 2598,
+   "tris": 1992
+  },
+  "st_car_toyota_avanza": {
+   "pack": "fleet",
+   "note": "the model car_toyota_avanza as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#c4cbd3",
+    "#1d2026",
+    "#9a2428"
+   ],
+   "size": [
+    1.99,
+    1.68,
+    4.38
+   ],
+   "min": [
+    -0.98,
+    0.008,
+    -2.185
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_avanza"
+   ],
+   "verts": 2530,
+   "tris": 1991
+  },
+  "st_car_toyota_camry": {
+   "pack": "fleet",
+   "note": "the model car_toyota_camry as it is seen from afar",
+   "size": [
+    2.14,
+    1.43,
+    4.87
+   ],
+   "min": [
+    -1.072,
+    0.008,
+    -2.441
+   ],
+   "tint": [],
+   "ref": [
+    "car_toyota_camry"
+   ],
+   "verts": 2476,
+   "tris": 1991
+  },
+  "st_car_toyota_corolla_cross": {
+   "pack": "fleet",
+   "note": "the model car_toyota_corolla_cross as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#1e4a7a",
+    "#9a2428",
+    "#1d2026"
+   ],
+   "size": [
+    2.19,
+    1.6,
+    4.42
+   ],
+   "min": [
+    -1.086,
+    0.008,
+    -2.147
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_corolla_cross"
+   ],
+   "verts": 2864,
+   "tris": 1990
+  },
+  "st_car_toyota_fortuner": {
+   "pack": "fleet",
+   "note": "the model car_toyota_fortuner as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#1d2026",
+    "#c2c8cf",
+    "#5c5348"
+   ],
+   "size": [
+    2.18,
+    1.78,
+    4.74
+   ],
+   "min": [
+    -1.084,
+    0.009,
+    -2.369
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_fortuner"
+   ],
+   "verts": 2939,
+   "tris": 1989
+  },
+  "st_car_toyota_hilux": {
+   "pack": "fleet",
+   "note": "the model car_toyota_hilux as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#1d2026",
+    "#c45a28",
+    "#c2c8cf"
+   ],
+   "size": [
+    2.22,
+    1.8,
+    5.31
+   ],
+   "min": [
+    -1.108,
+    0.01,
+    -2.572
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_hilux"
+   ],
+   "verts": 3899,
+   "tris": 2392
+  },
+  "st_car_toyota_innova": {
+   "pack": "fleet",
+   "note": "the model car_toyota_innova as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#c4cbd3",
+    "#1d2026",
+    "#9a2428"
+   ],
+   "size": [
+    2.22,
+    1.72,
+    4.71
+   ],
+   "min": [
+    -1.104,
+    0.009,
+    -2.32
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_innova"
+   ],
+   "verts": 2687,
+   "tris": 1991
+  },
+  "st_car_toyota_prado": {
+   "pack": "fleet",
+   "note": "the model car_toyota_prado as it is seen from afar",
+   "size": [
+    2.23,
+    1.82,
+    4.81
+   ],
+   "min": [
+    -1.118,
+    0.01,
+    -2.401
+   ],
+   "tint": [],
+   "ref": [
+    "car_toyota_prado"
+   ],
+   "verts": 2956,
+   "tris": 1992
+  },
+  "st_car_toyota_veloz": {
+   "pack": "fleet",
+   "note": "the model car_toyota_veloz as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#9a2428",
+    "#2d3c52"
+   ],
+   "size": [
+    1.99,
+    1.69,
+    4.46
+   ],
+   "min": [
+    -0.999,
+    0.008,
+    -2.235
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_veloz"
+   ],
+   "verts": 2629,
+   "tris": 1992
+  },
+  "st_car_toyota_vios": {
+   "pack": "fleet",
+   "note": "the model car_toyota_vios as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#c4cbd3",
+    "#1d2026",
+    "#9a2428",
+    "#d4a848"
+   ],
+   "size": [
+    2.0,
+    1.46,
+    4.41
+   ],
+   "min": [
+    -1.005,
+    0.008,
+    -2.184
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_vios"
+   ],
+   "verts": 2744,
+   "tris": 1989
+  },
+  "st_car_toyota_wigo": {
+   "pack": "fleet",
+   "note": "the model car_toyota_wigo as it is seen from afar",
+   "colours": [
+    "#d86828",
+    "#c82d2d",
+    "#f5f4ef",
+    "#c2c8cf"
+   ],
+   "size": [
+    2.02,
+    1.5,
+    3.75
+   ],
+   "min": [
+    -1.02,
+    0.007,
+    -1.807
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_wigo"
+   ],
+   "verts": 2584,
+   "tris": 1992
+  },
+  "st_car_uaz_hunter": {
+   "pack": "fleet",
+   "note": "the model car_uaz_hunter as it is seen from afar",
+   "size": [
+    2.12,
+    1.91,
+    4.08
+   ],
+   "min": [
+    -1.058,
+    0.009,
+    -2.116
+   ],
+   "tint": [],
+   "ref": [
+    "car_uaz_hunter"
+   ],
+   "verts": 3083,
+   "tris": 1992
+  },
+  "st_car_vinfast_fadil": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_fadil as it is seen from afar",
+   "colours": [
+    "#b82428",
+    "#eae8e2",
+    "#e87828",
+    "#c2c8cf",
+    "#4b515c",
+    "#26589c",
+    "#2d6a4e"
+   ],
+   "size": [
+    1.95,
+    1.48,
+    3.66
+   ],
+   "min": [
+    -0.981,
+    0.007,
+    -1.751
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_fadil"
+   ],
+   "verts": 2671,
+   "tris": 1990
+  },
+  "st_car_vinfast_limo_green": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_limo_green as it is seen from afar",
+   "size": [
+    2.19,
+    1.71,
+    4.73
+   ],
+   "min": [
+    -1.1,
+    0.009,
+    -2.391
+   ],
+   "tint": [],
+   "ref": [
+    "car_vinfast_limo_green"
+   ],
+   "verts": 2659,
+   "tris": 1991
+  },
+  "st_car_vinfast_minio_green": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_minio_green as it is seen from afar",
+   "size": [
+    1.64,
+    1.61,
+    3.08
+   ],
+   "min": [
+    -0.825,
+    0.006,
+    -1.526
+   ],
+   "tint": [],
+   "ref": [
+    "car_vinfast_minio_green"
+   ],
+   "verts": 2489,
+   "tris": 1990
+  },
+  "st_car_vinfast_vf3": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vf3 as it is seen from afar",
+   "colours": [
+    "#e6bf32",
+    "#4aa69d",
+    "#e39ca6",
+    "#f2f0e8",
+    "#3d557a",
+    "#1d2026",
+    "#4b515c",
+    "#b82424",
+    "#2d6a4e"
+   ],
+   "size": [
+    1.84,
+    1.64,
+    3.18
+   ],
+   "min": [
+    -0.916,
+    0.007,
+    -1.579
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vf3"
+   ],
+   "verts": 2831,
+   "tris": 1992
+  },
+  "st_car_vinfast_vf5": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vf5 as it is seen from afar",
+   "colours": [
+    "#d86828",
+    "#f4f2ec",
+    "#1f6fb2",
+    "#c82d2d",
+    "#4b515c",
+    "#e8c42a",
+    "#2d6a4e",
+    "#e39ca6"
+   ],
+   "size": [
+    2.02,
+    1.55,
+    3.94
+   ],
+   "min": [
+    -1.01,
+    0.008,
+    -1.886
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vf5"
+   ],
+   "verts": 2608,
+   "tris": 1991
+  },
+  "st_car_vinfast_vf6": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vf6 as it is seen from afar",
+   "colours": [
+    "#f4f2ec",
+    "#1d222a",
+    "#00a89c",
+    "#23426c",
+    "#961e26"
+   ],
+   "size": [
+    2.14,
+    1.58,
+    4.21
+   ],
+   "min": [
+    -1.071,
+    0.008,
+    -2.085
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vf6"
+   ],
+   "verts": 2542,
+   "tris": 1988
+  },
+  "st_car_vinfast_vf7": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vf7 as it is seen from afar",
+   "colours": [
+    "#46585c",
+    "#1d222a",
+    "#f4f2ec",
+    "#961e26",
+    "#c2c8cf",
+    "#26589c"
+   ],
+   "size": [
+    2.22,
+    1.62,
+    4.52
+   ],
+   "min": [
+    -1.112,
+    0.009,
+    -2.241
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vf7"
+   ],
+   "verts": 2784,
+   "tris": 1990
+  },
+  "st_car_vinfast_vf8": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vf8 as it is seen from afar",
+   "colours": [
+    "#f4f2ec",
+    "#1d222a",
+    "#00a89c",
+    "#23426c",
+    "#961e26"
+   ],
+   "size": [
+    2.28,
+    1.64,
+    4.74
+   ],
+   "min": [
+    -1.141,
+    0.009,
+    -2.352
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vf8"
+   ],
+   "verts": 2533,
+   "tris": 1990
+  },
+  "st_car_vinfast_vfe34": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vfe34 as it is seen from afar",
+   "colours": [
+    "#f4f2ec",
+    "#1d222a",
+    "#00a89c",
+    "#23426c",
+    "#961e26"
+   ],
+   "size": [
+    2.07,
+    1.57,
+    4.27
+   ],
+   "min": [
+    -1.043,
+    0.008,
+    -2.086
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vfe34"
+   ],
+   "verts": 2542,
+   "tris": 1992
+  },
+  "st_honda_airblade": {
+   "pack": "fleet",
+   "note": "the model honda_airblade as it is seen from afar",
+   "seat2": [
+    0.814,
+    -0.626
+   ],
+   "size": [
+    0.73,
+    1.69,
+    1.86
+   ],
+   "min": [
+    -0.366,
+    0.015,
+    -0.969
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "honda_airblade",
+    "office"
+   ],
+   "verts": 1997,
+   "tris": 2165
+  },
+  "st_honda_blade": {
+   "pack": "fleet",
+   "note": "the model honda_blade as it is seen from afar",
+   "colours": [
+    "#c82e28",
+    "#1f242c",
+    "#245494"
+   ],
+   "seat2": [
+    0.81,
+    -0.62
+   ],
+   "size": [
+    0.73,
+    1.72,
+    1.85
+   ],
+   "min": [
+    -0.37,
+    0.0,
+    -0.948
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_blade",
+    "univ_student"
+   ],
+   "verts": 2258,
+   "tris": 2163
+  },
+  "st_honda_dream_ii": {
+   "pack": "fleet",
+   "note": "the model honda_dream_ii as it is seen from afar",
+   "colours": [
+    "#4a2322",
+    "#1e2126",
+    "#eae4d8"
+   ],
+   "seat2": [
+    0.74,
+    -0.617
+   ],
+   "size": [
+    0.71,
+    1.63,
+    1.86
+   ],
+   "min": [
+    -0.351,
+    0.024,
+    -0.968
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_dream_ii",
+    "rider"
+   ],
+   "verts": 2187,
+   "tris": 2160
+  },
+  "st_honda_future": {
+   "pack": "fleet",
+   "note": "the model honda_future as it is seen from afar",
+   "colours": [
+    "#1f3a60",
+    "#8e1f24",
+    "#eae6dc",
+    "#23262e"
+   ],
+   "seat2": [
+    0.794,
+    -0.623
+   ],
+   "size": [
+    0.74,
+    1.57,
+    1.87
+   ],
+   "min": [
+    -0.374,
+    0.016,
+    -0.956
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_future",
+    "sunjacket_f"
+   ],
+   "verts": 2196,
+   "tris": 2165
+  },
+  "st_honda_lead": {
+   "pack": "fleet",
+   "note": "the model honda_lead as it is seen from afar",
+   "colours": [
+    "#f2efe8",
+    "#9a2228",
+    "#1f3a60",
+    "#22262e"
+   ],
+   "seat2": [
+    0.813,
+    -0.623
+   ],
+   "size": [
+    0.72,
+    1.7,
+    1.9
+   ],
+   "min": [
+    -0.362,
+    0.015,
+    -1.027
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_lead",
+    "shorts_m"
+   ],
+   "verts": 2094,
+   "tris": 2161
+  },
+  "st_honda_sh": {
+   "pack": "fleet",
+   "note": "the model honda_sh as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#1e2026",
+    "#9a1d24",
+    "#464c54"
+   ],
+   "seat2": [
+    0.831,
+    -0.636
+   ],
+   "size": [
+    0.76,
+    1.62,
+    2.03
+   ],
+   "min": [
+    -0.38,
+    0.016,
+    -1.073
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_sh",
+    "woman"
+   ],
+   "verts": 2209,
+   "tris": 2165
+  },
+  "st_honda_vario": {
+   "pack": "fleet",
+   "note": "the model honda_vario as it is seen from afar",
+   "seat2": [
+    0.787,
+    -0.625
+   ],
+   "size": [
+    0.72,
+    1.63,
+    1.89
+   ],
+   "min": [
+    -0.362,
+    0.015,
+    -1.003
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "honda_vario",
+    "man"
+   ],
+   "verts": 2175,
+   "tris": 2164
+  },
+  "st_honda_vision": {
+   "pack": "fleet",
+   "note": "the model honda_vision as it is seen from afar",
+   "colours": [
+    "#f2efe6",
+    "#232730",
+    "#1e3a6d",
+    "#8d1d24",
+    "#d6ccb8"
+   ],
+   "seat2": [
+    0.803,
+    -0.621
+   ],
+   "size": [
+    0.72,
+    1.6,
+    1.86
+   ],
+   "min": [
+    -0.358,
+    0.015,
+    -0.991
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_vision",
+    "office_f"
+   ],
+   "verts": 2141,
+   "tris": 2162
+  },
+  "st_honda_wave_alpha": {
+   "pack": "fleet",
+   "note": "the model honda_wave_alpha as it is seen from afar",
+   "seat2": [
+    0.79,
+    -0.62
+   ],
+   "size": [
+    0.73,
+    1.69,
+    1.88
+   ],
+   "min": [
+    -0.37,
+    0.003,
+    -0.977
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "honda_wave_alpha",
+    "office"
+   ],
+   "verts": 2218,
+   "tris": 2157
+  },
+  "st_honda_wave_rs": {
+   "pack": "fleet",
+   "note": "the model honda_wave_rs as it is seen from afar",
+   "colours": [
+    "#c62b28",
+    "#2d6ea8",
+    "#f0efe8",
+    "#1e2026",
+    "#c2c8cf"
+   ],
+   "seat2": [
+    0.804,
+    -0.621
+   ],
+   "size": [
+    0.74,
+    1.71,
+    1.87
+   ],
+   "min": [
+    -0.374,
+    0.0,
+    -0.972
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_wave_rs",
+    "univ_student"
+   ],
+   "verts": 2208,
+   "tris": 2163
+  },
+  "st_honda_wave_s": {
+   "pack": "fleet",
+   "note": "the model honda_wave_s as it is seen from afar",
+   "colours": [
+    "#9a2428",
+    "#1f242c",
+    "#2d588a"
+   ],
+   "seat2": [
+    0.789,
+    -0.62
+   ],
+   "size": [
+    0.73,
+    1.68,
+    1.83
+   ],
+   "min": [
+    -0.37,
+    0.0,
+    -0.933
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_wave_s",
+    "rider"
+   ],
+   "verts": 2218,
+   "tris": 2164
+  },
+  "st_honda_winner": {
+   "pack": "fleet",
+   "note": "the model honda_winner as it is seen from afar",
+   "colours": [
+    "#c82626",
+    "#1d2026",
+    "#f0efe8",
+    "#c2c8cf"
+   ],
+   "seat2": [
+    0.849,
+    -0.627
+   ],
+   "size": [
+    0.75,
+    1.63,
+    1.93
+   ],
+   "min": [
+    -0.376,
+    0.016,
+    -1.004
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_winner",
+    "sunjacket_f"
+   ],
+   "verts": 2217,
+   "tris": 2165
+  },
+  "st_moto_piaggio_liberty": {
+   "pack": "fleet",
+   "note": "the model moto_piaggio_liberty as it is seen from afar",
+   "colours": [
+    "#f2f0e8",
+    "#1d222a",
+    "#264e82",
+    "#8e2428"
+   ],
+   "seat2": [
+    0.814,
+    -0.634
+   ],
+   "size": [
+    0.73,
+    1.71,
+    1.97
+   ],
+   "min": [
+    -0.366,
+    0.016,
+    -1.031
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "moto_piaggio_liberty",
+    "shorts_m"
+   ],
+   "verts": 2119,
+   "tris": 2161
+  },
+  "st_moto_sym_attila": {
+   "pack": "fleet",
+   "note": "the model moto_sym_attila as it is seen from afar",
+   "colours": [
+    "#f2efe6",
+    "#9a222a",
+    "#d4b48a",
+    "#1e2228"
+   ],
+   "seat2": [
+    0.797,
+    -0.62
+   ],
+   "size": [
+    0.71,
+    1.63,
+    1.8
+   ],
+   "min": [
+    -0.357,
+    0.015,
+    -0.937
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "moto_sym_attila",
+    "woman"
+   ],
+   "verts": 2130,
+   "tris": 2166
+  },
+  "st_moto_vespa_sprint": {
+   "pack": "fleet",
+   "note": "the model moto_vespa_sprint as it is seen from afar",
+   "colours": [
+    "#e6a82e",
+    "#e8e6de",
+    "#2d323a",
+    "#c8322a",
+    "#3f7a72"
+   ],
+   "seat2": [
+    0.77,
+    -0.634
+   ],
+   "size": [
+    0.71,
+    1.67,
+    1.88
+   ],
+   "min": [
+    -0.354,
+    0.015,
+    -0.971
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "moto_vespa_sprint",
+    "man"
+   ],
+   "verts": 2107,
+   "tris": 2163
+  },
+  "st_moto_vinfast_evo200": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_evo200 as it is seen from afar",
+   "colours": [
+    "#f4f2ea",
+    "#e8c838",
+    "#1d2228",
+    "#2a6e9e"
+   ],
+   "seat2": [
+    0.738,
+    -0.623
+   ],
+   "size": [
+    0.7,
+    1.56,
+    1.81
+   ],
+   "min": [
+    -0.347,
+    0.014,
+    -0.954
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "moto_vinfast_evo200",
+    "office_f"
+   ],
+   "verts": 2078,
+   "tris": 2165
+  },
+  "st_moto_vinfast_feliz_s": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_feliz_s as it is seen from afar",
+   "colours": [
+    "#f4f2ea",
+    "#2b5c42",
+    "#1d2228",
+    "#b42828"
+   ],
+   "seat2": [
+    0.81,
+    -0.631
+   ],
+   "size": [
+    0.7,
+    1.7,
+    1.9
+   ],
+   "min": [
+    -0.351,
+    0.015,
+    -0.995
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "moto_vinfast_feliz_s",
+    "office"
+   ],
+   "verts": 2105,
+   "tris": 2164
+  },
+  "st_moto_vinfast_klara_s": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_klara_s as it is seen from afar",
+   "seat2": [
+    0.786,
+    -0.631
+   ],
+   "size": [
+    0.72,
+    1.69,
+    1.87
+   ],
+   "min": [
+    -0.363,
+    0.015,
+    -0.978
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "moto_vinfast_klara_s",
+    "univ_student"
+   ],
+   "verts": 2133,
+   "tris": 2164
+  },
+  "st_suzuki_sport": {
+   "pack": "fleet",
+   "note": "the model suzuki_sport as it is seen from afar",
+   "colours": [
+    "#1f58a8",
+    "#c82d2d",
+    "#1e2026",
+    "#f4f3ee",
+    "#4b515c",
+    "#5c4a3e"
+   ],
+   "seat2": [
+    0.802,
+    -0.628
+   ],
+   "size": [
+    0.71,
+    1.67,
+    1.91
+   ],
+   "min": [
+    -0.357,
+    0.016,
+    -0.988
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "suzuki_sport",
+    "rider"
+   ],
+   "verts": 2188,
+   "tris": 2166
+  },
+  "st_trike_ba_gac": {
+   "pack": "fleet",
+   "note": "the model trike_ba_gac as it is seen from afar",
+   "colours": [
+    "#1e5fa8",
+    "#b42e28",
+    "#355c3c"
+   ],
+   "size": [
+    1.23,
+    1.72,
+    3.02
+   ],
+   "min": [
+    -0.606,
+    0.008,
+    -1.476
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "trike_ba_gac",
+    "rider"
+   ],
+   "verts": 2458,
+   "tris": 2699
+  },
+  "st_trike_xichlo": {
+   "pack": "fleet",
+   "note": "the model trike_xichlo as it is seen from afar",
+   "colours": [
+    "#265c42",
+    "#8e2d28",
+    "#2d4c7a"
+   ],
+   "size": [
+    0.92,
+    1.71,
+    2.26
+   ],
+   "min": [
+    -0.458,
+    0.004,
+    -1.153
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "trike_xichlo",
+    "cyclo_driver"
+   ],
+   "verts": 2933,
+   "tris": 2944
+  },
+  "st_truck_hino_300": {
+   "pack": "fleet",
+   "note": "the model truck_hino_300 as it is seen from afar",
+   "size": [
+    1.94,
+    2.85,
+    6.09
+   ],
+   "min": [
+    -0.968,
+    0.01,
+    -3.046
+   ],
+   "tint": [],
+   "ref": [
+    "truck_hino_300"
+   ],
+   "verts": 4207,
+   "tris": 2392
+  },
+  "st_truck_hino_500": {
+   "pack": "fleet",
+   "note": "the model truck_hino_500 as it is seen from afar",
+   "size": [
+    2.37,
+    3.33,
+    8.3
+   ],
+   "min": [
+    -1.187,
+    0.012,
+    -4.205
+   ],
+   "tint": [],
+   "ref": [
+    "truck_hino_500"
+   ],
+   "verts": 4374,
+   "tris": 2391
+  },
+  "st_truck_hino_fire": {
+   "pack": "fleet",
+   "note": "the model truck_hino_fire as it is seen from afar",
+   "size": [
+    2.41,
+    3.05,
+    8.32
+   ],
+   "min": [
+    -1.207,
+    0.012,
+    -4.196
+   ],
+   "tint": [],
+   "ref": [
+    "truck_hino_fire"
+   ],
+   "verts": 4316,
+   "tris": 2641
+  },
+  "st_truck_howo_container40": {
+   "pack": "fleet",
+   "note": "the model truck_howo_container40 as it is seen from afar",
+   "colours": [
+    "#c8302a",
+    "#26589c",
+    "#e8e4da",
+    "#2a5a44"
+   ],
+   "size": [
+    2.44,
+    3.84,
+    15.01
+   ],
+   "min": [
+    -1.219,
+    0.013,
+    -7.596
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "truck_howo_container40"
+   ],
+   "verts": 5655,
+   "tris": 3675
+  },
+  "st_truck_hyundai_mighty": {
+   "pack": "fleet",
+   "note": "the model truck_hyundai_mighty as it is seen from afar",
+   "size": [
+    2.04,
+    2.96,
+    6.61
+   ],
+   "min": [
+    -1.027,
+    0.011,
+    -3.301
+   ],
+   "tint": [],
+   "ref": [
+    "truck_hyundai_mighty"
+   ],
+   "verts": 4257,
+   "tris": 2392
+  },
+  "st_truck_hyundai_porter": {
+   "pack": "fleet",
+   "note": "the model truck_hyundai_porter as it is seen from afar",
+   "size": [
+    1.73,
+    2.6,
+    5.15
+   ],
+   "min": [
+    -0.864,
+    0.009,
+    -2.584
+   ],
+   "tint": [],
+   "ref": [
+    "truck_hyundai_porter"
+   ],
+   "verts": 3288,
+   "tris": 1991
+  },
+  "st_truck_isuzu_qkr": {
+   "pack": "fleet",
+   "note": "the model truck_isuzu_qkr as it is seen from afar",
+   "size": [
+    1.84,
+    2.74,
+    5.88
+   ],
+   "min": [
+    -0.919,
+    0.009,
+    -2.939
+   ],
+   "tint": [],
+   "ref": [
+    "truck_isuzu_qkr"
+   ],
+   "verts": 4481,
+   "tris": 2391
+  },
+  "st_truck_kia_frontier": {
+   "pack": "fleet",
+   "note": "the model truck_kia_frontier as it is seen from afar",
+   "size": [
+    1.73,
+    2.53,
+    5.26
+   ],
+   "min": [
+    -0.864,
+    0.009,
+    -2.636
+   ],
+   "tint": [],
+   "ref": [
+    "truck_kia_frontier"
+   ],
+   "verts": 4222,
+   "tris": 2391
+  },
+  "st_truck_thaco_ollin": {
+   "pack": "fleet",
+   "note": "the model truck_thaco_ollin as it is seen from afar",
+   "colours": [
+    "#22559c",
+    "#f2f3f0",
+    "#2d6a46"
+   ],
+   "size": [
+    2.09,
+    3.03,
+    6.93
+   ],
+   "min": [
+    -1.05,
+    0.011,
+    -3.47
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "truck_thaco_ollin"
+   ],
+   "verts": 4455,
+   "tris": 2391
+  },
+  "st_yamaha_aerox": {
+   "pack": "fleet",
+   "note": "the model yamaha_aerox as it is seen from afar",
+   "colours": [
+    "#1e4ca3",
+    "#e8c42a",
+    "#1e2026"
+   ],
+   "seat2": [
+    0.895,
+    -0.636
+   ],
+   "size": [
+    0.73,
+    1.65,
+    1.9
+   ],
+   "min": [
+    -0.37,
+    0.015,
+    -0.962
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_aerox",
+    "sunjacket_f"
+   ],
+   "verts": 2107,
+   "tris": 2165
+  },
+  "st_yamaha_exciter": {
+   "pack": "fleet",
+   "note": "the model yamaha_exciter as it is seen from afar",
+   "colours": [
+    "#1e4ca3",
+    "#1d2026",
+    "#c42b2b",
+    "#f0efe8",
+    "#c2c8cf",
+    "#4b515c",
+    "#d86828",
+    "#e8c42a",
+    "#5c4a3e"
+   ],
+   "seat2": [
+    0.864,
+    -0.629
+   ],
+   "size": [
+    0.7,
+    1.73,
+    1.96
+   ],
+   "min": [
+    -0.355,
+    0.016,
+    -1.025
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_exciter",
+    "shorts_m"
+   ],
+   "verts": 2142,
+   "tris": 2161
+  },
+  "st_yamaha_grande": {
+   "pack": "fleet",
+   "note": "the model yamaha_grande as it is seen from afar",
+   "colours": [
+    "#f4f2ea",
+    "#9a1d24",
+    "#234a84",
+    "#c8b89a"
+   ],
+   "seat2": [
+    0.81,
+    -0.625
+   ],
+   "size": [
+    0.72,
+    1.65,
+    1.85
+   ],
+   "min": [
+    -0.362,
+    0.015,
+    -0.975
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_grande",
+    "woman"
+   ],
+   "verts": 2152,
+   "tris": 2164
+  },
+  "st_yamaha_janus": {
+   "pack": "fleet",
+   "note": "the model yamaha_janus as it is seen from afar",
+   "colours": [
+    "#f2efe8",
+    "#1e2228",
+    "#8e2d28",
+    "#4e7c96"
+   ],
+   "seat2": [
+    0.788,
+    -0.622
+   ],
+   "size": [
+    0.72,
+    1.67,
+    1.81
+   ],
+   "min": [
+    -0.356,
+    0.015,
+    -0.949
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_janus",
+    "man"
+   ],
+   "verts": 2173,
+   "tris": 2164
+  },
+  "st_yamaha_jupiter": {
+   "pack": "fleet",
+   "note": "the model yamaha_jupiter as it is seen from afar",
+   "seat2": [
+    0.81,
+    -0.621
+   ],
+   "size": [
+    0.72,
+    1.6,
+    1.84
+   ],
+   "min": [
+    -0.362,
+    0.0,
+    -0.936
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "yamaha_jupiter",
+    "office_f"
+   ],
+   "verts": 2225,
+   "tris": 2164
+  },
+  "st_yamaha_nouvo": {
+   "pack": "fleet",
+   "note": "the model yamaha_nouvo as it is seen from afar",
+   "seat2": [
+    0.798,
+    -0.626
+   ],
+   "size": [
+    0.73,
+    1.69,
+    1.85
+   ],
+   "min": [
+    -0.37,
+    0.016,
+    -0.935
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "yamaha_nouvo",
+    "office"
+   ],
+   "verts": 2124,
+   "tris": 2158
+  },
+  "st_yamaha_nvx": {
+   "pack": "fleet",
+   "note": "the model yamaha_nvx as it is seen from afar",
+   "colours": [
+    "#1e4ca3",
+    "#1d2026",
+    "#c42b2b",
+    "#f4f3ee",
+    "#c2c8cf",
+    "#4b515c",
+    "#e8c42a"
+   ],
+   "seat2": [
+    0.881,
+    -0.636
+   ],
+   "size": [
+    0.73,
+    1.74,
+    1.9
+   ],
+   "min": [
+    -0.37,
+    0.015,
+    -0.962
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_nvx",
+    "univ_student"
+   ],
+   "verts": 2185,
+   "tris": 2149
+  },
+  "st_yamaha_sirius": {
+   "pack": "fleet",
+   "note": "the model yamaha_sirius as it is seen from afar",
+   "colours": [
+    "#c6332c",
+    "#20232a",
+    "#d9d8d2",
+    "#265699"
+   ],
+   "seat2": [
+    0.774,
+    -0.62
+   ],
+   "size": [
+    0.7,
+    1.65,
+    1.8
+   ],
+   "min": [
+    -0.355,
+    0.016,
+    -0.906
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_sirius",
+    "rider"
+   ],
+   "verts": 2260,
+   "tris": 2166
+  }
+ },
+ "lod": {
+  "add_box": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.866,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 24,
+     "tris": 12,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 20,
+     "tris": 10,
+     "bytes": 674401
+    }
+   ]
+  },
+  "add_goods": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.62,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 980,
+     "tris": 528,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 284,
+     "tris": 148,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_bike_thong_nhat_ld": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.925,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2316,
+     "tris": 1919,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 464,
+     "tris": 386,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_bike_thong_nhat_new": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.909,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2612,
+     "tris": 1908,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 453,
+     "tris": 389,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_bike_trinx": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.899,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2403,
+     "tris": 1905,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 418,
+     "tris": 386,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_airblade": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.989,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1676,
+     "tris": 1530,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 242,
+     "tris": 265,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_blade": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.972,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1934,
+     "tris": 1525,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 302,
+     "tris": 268,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_dream_ii": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.975,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1862,
+     "tris": 1518,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 298,
+     "tris": 263,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_future": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.983,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1888,
+     "tris": 1517,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 303,
+     "tris": 268,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_lead": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.007,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1809,
+     "tris": 1533,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 236,
+     "tris": 264,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_sh": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.063,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1783,
+     "tris": 1528,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 274,
+     "tris": 267,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_vario": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.995,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1828,
+     "tris": 1531,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 278,
+     "tris": 263,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_vision": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.988,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1834,
+     "tris": 1532,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 250,
+     "tris": 271,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_wave_alpha": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.986,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1901,
+     "tris": 1519,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 293,
+     "tris": 264,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_wave_rs": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.987,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1874,
+     "tris": 1524,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 305,
+     "tris": 269,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_wave_s": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.968,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1916,
+     "tris": 1526,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 301,
+     "tris": 267,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_honda_winner": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.016,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1867,
+     "tris": 1526,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 295,
+     "tris": 269,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_moto_piaggio_liberty": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.034,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1808,
+     "tris": 1527,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 279,
+     "tris": 269,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_moto_sym_attila": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.975,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1841,
+     "tris": 1533,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 266,
+     "tris": 265,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_moto_vespa_sprint": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.007,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1768,
+     "tris": 1527,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 285,
+     "tris": 262,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_moto_vinfast_evo200": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.971,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1821,
+     "tris": 1533,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 275,
+     "tris": 267,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_moto_vinfast_feliz_s": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.015,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1782,
+     "tris": 1529,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 289,
+     "tris": 266,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_moto_vinfast_klara_s": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.996,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1819,
+     "tris": 1533,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 306,
+     "tris": 269,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_suzuki_sport": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.992,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1865,
+     "tris": 1527,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 268,
+     "tris": 264,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_yamaha_aerox": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.029,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1784,
+     "tris": 1533,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 252,
+     "tris": 259,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_yamaha_exciter": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.018,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1831,
+     "tris": 1524,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 262,
+     "tris": 269,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_yamaha_grande": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.994,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1845,
+     "tris": 1532,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 269,
+     "tris": 259,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_yamaha_janus": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.972,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1857,
+     "tris": 1534,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 269,
+     "tris": 264,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_yamaha_jupiter": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.97,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1895,
+     "tris": 1525,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 304,
+     "tris": 264,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_yamaha_nouvo": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.995,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1802,
+     "tris": 1526,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 287,
+     "tris": 269,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_yamaha_nvx": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.03,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1864,
+     "tris": 1525,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 270,
+     "tris": 262,
+     "bytes": 674401
+    }
+   ]
+  },
+  "pk_yamaha_sirius": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 0.954,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1923,
+     "tris": 1522,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 303,
+     "tris": 268,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_bike_thong_nhat_ld": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.122,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2590,
+     "tris": 2500,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 441,
+     "tris": 397,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_bike_thong_nhat_new": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.115,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2919,
+     "tris": 2496,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 442,
+     "tris": 398,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_bike_trinx": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.11,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2658,
+     "tris": 2492,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 400,
+     "tris": 397,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_bus_hyundai_universe": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 6.211,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 4110,
+     "tris": 2891,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 629,
+     "tris": 396,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_bus_isuzu_samco": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 4.571,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 3248,
+     "tris": 2391,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 538,
+     "tris": 336,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_bus_thaco_city": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 4.98,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 3766,
+     "tris": 2892,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 618,
+     "tris": 395,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_bus_vinfast_eb10": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 5.475,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 3557,
+     "tris": 2892,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 576,
+     "tris": 396,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_bmw_3": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.414,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2710,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 440,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_chevy_aveo": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.231,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2373,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 412,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_chevy_spark": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.925,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2544,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 451,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_daewoo_lanos": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.177,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2490,
+     "tris": 1990,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 450,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_daewoo_matiz": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.799,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2436,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 459,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_ford_everest": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.495,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 3029,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 463,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_ford_ranger": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.69,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 3682,
+     "tris": 2390,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 570,
+     "tris": 336,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_ford_territory": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.378,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2677,
+     "tris": 1988,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 451,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_ford_transit_ambulance": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 3.157,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 3516,
+     "tris": 2640,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 616,
+     "tris": 366,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_honda_city": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.353,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2434,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 419,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_honda_civic": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.391,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2605,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 448,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_honda_crv": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.395,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2579,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 445,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_hyundai_accent": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.313,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2374,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 452,
+     "tris": 286,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_hyundai_creta": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.21,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2577,
+     "tris": 1990,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 458,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_hyundai_i10": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.959,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2662,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 464,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_hyundai_kona": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.148,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2685,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 472,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_hyundai_santafe": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.492,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2615,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 447,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_hyundai_stargazer": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.283,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2642,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 487,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_hyundai_tucson": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.371,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2502,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 448,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_kia_carens": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.341,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2457,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 425,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_kia_carnival": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.631,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2528,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 431,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_kia_cerato": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.408,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2704,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 455,
+     "tris": 286,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_kia_k3": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.377,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2515,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 452,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_kia_morning": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.905,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2449,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 456,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_kia_seltos": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.247,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2584,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 455,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_kia_sonet": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.136,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2710,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 460,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_kia_sorento": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.447,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2663,
+     "tris": 1990,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 435,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_mazda_2": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.228,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2484,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 436,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_mazda_3": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.376,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2672,
+     "tris": 1989,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 476,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_mazda_cx3": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.178,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2759,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 487,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_mazda_cx5": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.349,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2550,
+     "tris": 1989,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 461,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_mazda_cx8": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.493,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2510,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 438,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_merc_c_class": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.439,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2692,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 478,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_merc_e_class": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.526,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2674,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 464,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_merc_glc": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.431,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2716,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 451,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_merc_s_class": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.7,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2970,
+     "tris": 2392,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 522,
+     "tris": 336,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_mg_5": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.38,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2720,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 485,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_mg_zs": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.218,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2725,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 444,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_mitsu_attrage": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.199,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2567,
+     "tris": 1987,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 427,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_mitsu_xpander": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.286,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2584,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 457,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_omoda_c5": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.225,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2456,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 422,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_peugeot_2008": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.192,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2806,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 463,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_peugeot_3008": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.311,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2591,
+     "tris": 1990,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 465,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_suzuki_ertiga": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.279,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2534,
+     "tris": 1988,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 423,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_suzuki_super_carry": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.752,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 3647,
+     "tris": 1988,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 520,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_suzuki_swift": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.983,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2598,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 451,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_toyota_avanza": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.273,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2530,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 435,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_toyota_camry": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.5,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2476,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 442,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_toyota_corolla_cross": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.308,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2864,
+     "tris": 1990,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 470,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_toyota_fortuner": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.403,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2939,
+     "tris": 1989,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 484,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_toyota_hilux": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.733,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 3899,
+     "tris": 2392,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 610,
+     "tris": 336,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_toyota_innova": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.464,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2687,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 403,
+     "tris": 285,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_toyota_prado": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.491,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2956,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 456,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_toyota_veloz": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.3,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2629,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 433,
+     "tris": 286,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_toyota_vios": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.258,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2744,
+     "tris": 1989,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 425,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_toyota_wigo": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.969,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2584,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 418,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_uaz_hunter": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.174,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 3083,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 475,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_vinfast_fadil": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.911,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2671,
+     "tris": 1990,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 454,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_vinfast_limo_green": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.441,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2659,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 432,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_vinfast_minio_green": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.656,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2489,
+     "tris": 1990,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 484,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_vinfast_vf3": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.71,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2831,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 503,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_vinfast_vf5": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.052,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2608,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 453,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_vinfast_vf6": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.172,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2542,
+     "tris": 1988,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 467,
+     "tris": 287,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_vinfast_vf7": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.315,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2784,
+     "tris": 1990,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 482,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_vinfast_vf8": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.439,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2533,
+     "tris": 1990,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 434,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_car_vinfast_vfe34": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.211,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2542,
+     "tris": 1992,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 454,
+     "tris": 288,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_airblade": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.135,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 1997,
+     "tris": 2165,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 251,
+     "tris": 335,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_blade": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.122,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2258,
+     "tris": 2163,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 343,
+     "tris": 335,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_dream_ii": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.125,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2187,
+     "tris": 2160,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 331,
+     "tris": 339,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_future": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.09,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2196,
+     "tris": 2165,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 329,
+     "tris": 339,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_lead": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.156,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2094,
+     "tris": 2161,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 289,
+     "tris": 340,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_sh": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.163,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2209,
+     "tris": 2165,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 308,
+     "tris": 333,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_vario": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.125,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2175,
+     "tris": 2164,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 302,
+     "tris": 328,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_vision": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.105,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2141,
+     "tris": 2162,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 286,
+     "tris": 334,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_wave_alpha": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.132,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2218,
+     "tris": 2157,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 301,
+     "tris": 338,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_wave_rs": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.127,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2208,
+     "tris": 2163,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 347,
+     "tris": 340,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_wave_s": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.112,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2218,
+     "tris": 2164,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 336,
+     "tris": 340,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_honda_winner": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.131,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2217,
+     "tris": 2165,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 318,
+     "tris": 339,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_moto_piaggio_liberty": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.171,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2119,
+     "tris": 2161,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 317,
+     "tris": 335,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_moto_sym_attila": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.095,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2130,
+     "tris": 2166,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 316,
+     "tris": 331,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_moto_vespa_sprint": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.137,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2107,
+     "tris": 2163,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 326,
+     "tris": 336,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_moto_vinfast_evo200": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.081,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2078,
+     "tris": 2165,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 311,
+     "tris": 334,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_moto_vinfast_feliz_s": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.151,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2105,
+     "tris": 2164,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 306,
+     "tris": 333,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_moto_vinfast_klara_s": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.144,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2133,
+     "tris": 2164,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 327,
+     "tris": 338,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_suzuki_sport": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.14,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2188,
+     "tris": 2166,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 312,
+     "tris": 333,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_trike_ba_gac": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.668,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2458,
+     "tris": 2699,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 364,
+     "tris": 402,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_trike_xichlo": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.247,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2933,
+     "tris": 2944,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 393,
+     "tris": 414,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_truck_hino_300": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 3.434,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 4207,
+     "tris": 2392,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 569,
+     "tris": 334,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_truck_hino_500": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 4.539,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 4374,
+     "tris": 2391,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 620,
+     "tris": 335,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_truck_hino_fire": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 4.46,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 4316,
+     "tris": 2641,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 630,
+     "tris": 364,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_truck_howo_container40": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 7.596,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 5655,
+     "tris": 3675,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 532,
+     "tris": 399,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_truck_hyundai_mighty": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 3.702,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 4257,
+     "tris": 2392,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 623,
+     "tris": 335,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_truck_hyundai_porter": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.959,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 3288,
+     "tris": 1991,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 482,
+     "tris": 286,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_truck_isuzu_qkr": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 3.327,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 4481,
+     "tris": 2391,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 594,
+     "tris": 334,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_truck_kia_frontier": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.727,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 4222,
+     "tris": 2391,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 612,
+     "tris": 336,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_truck_thaco_ollin": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 3.889,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 4455,
+     "tris": 2391,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 622,
+     "tris": 336,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_yamaha_aerox": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.152,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2107,
+     "tris": 2165,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 280,
+     "tris": 332,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_yamaha_exciter": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.172,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2142,
+     "tris": 2161,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 320,
+     "tris": 335,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_yamaha_grande": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.122,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2152,
+     "tris": 2164,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 306,
+     "tris": 323,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_yamaha_janus": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.115,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2173,
+     "tris": 2164,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 315,
+     "tris": 335,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_yamaha_jupiter": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.087,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2225,
+     "tris": 2164,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 344,
+     "tris": 333,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_yamaha_nouvo": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.142,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2124,
+     "tris": 2158,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 291,
+     "tris": 334,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_yamaha_nvx": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.179,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2185,
+     "tris": 2149,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 294,
+     "tris": 330,
+     "bytes": 674401
+    }
+   ]
+  },
+  "st_yamaha_sirius": {
+   "pack": "fleet",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.104,
+   "lods": [
+    {
+     "level": 0,
+     "file": "fleet.glb.gz",
+     "screen": 0.25,
+     "verts": 2260,
+     "tris": 2166,
+     "bytes": 4539819
+    },
+    {
+     "level": 3,
+     "file": "lod/fleet-l3.glb.gz",
+     "screen": 0,
+     "verts": 343,
+     "tris": 336,
+     "bytes": 674401
+    }
+   ]
+  }
+ }
+}

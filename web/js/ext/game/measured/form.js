@@ -13,10 +13,10 @@ export function lines(text, w, h) {
 const GLOW = { letters: "front", front: "front", box: "box", neon: "neon", halo: "halo", on: "box", spot: "spot" };
 
 /** The lists of a file that are drawn, and those that only say where the rest came from. A list of another name is reported, not passed over. */
-const LISTS = new Set("axis kerbs kerb_line kerb_ends openings fronts side_fronts side_streets trees tree_pits pits verges lamps signs lights furniture cables across yards ways life centre zebra marks covers manholes drains patches paving ramps tactile earth footpath_line section profile place unread photos sources complete stretches inferred frame rules colours changes looked gone".split(" "));
+const LISTS = new Set("axis kerbs kerb_line kerb_ends kerb_form openings fronts side_fronts side_streets trees tree_pits pits verges lamps signs lights furniture cables across yards ways life centre zebra marks covers manholes drains patches paving ramps tactile earth footpath_line section profile place unread photos sources complete stretches inferred frame rules colours changes looked gone".split(" "));
 
 export function form(doc) {
-  if (!doc.rules && !doc.fronts?.some((q) => q.shops?.some((s) => s.sign && "lit" in s.sign))) return doc; // (written for the game by hand: the first street)
+  if (!doc.rules && !doc.asof && !doc.fronts?.some((q) => q.shops?.some((s) => s.sign && "lit" in s.sign))) return doc; // (written for the game by hand: the first street)
   const lost = (doc.unread = {}), miss = (k) => { lost[k] = (lost[k] || 0) + 1; }, mid = (a) => { const c = (doc.kerbs || []).find((k) => a >= k.a0 && a < k.a1) || doc.kerbs?.[0]; return c ? (c.left + c.right) / 2 : 0; };
   /** What a sign or a board says and how it shines. */
   const say = (s, w, h) => {
@@ -27,7 +27,7 @@ export function form(doc) {
   for (const q of doc.fronts || []) { if (q.waiting) continue; front(q); // (waiting: a plain block, fronts.js)
     if (/not readable|unknown/i.test(q.no || "")) { delete q.no; miss("house number not readable"); }
     // (streaks on sound paint are stains; render worn to its body is what "peeling" says. A free side that no photo shows: its paint, no window, no pipe)
-    if (q.age === "worn" && !(q.stains || []).some((s) => /flak|mould|bare|crack/.test(s))) q.age = "stained"; q.flank ??= { mat: q.mat, age: q.age, plain: true }; }
+    if (q.age === "worn" && !(q.stains || []).some((s) => /flak|mould|bare|crack/.test(s))) q.age = "stained"; if (!["fence", "hoarding"].includes(q.kind)) q.flank ??= { mat: q.mat, age: q.age, plain: true }; }
   function front(q) {
     const T = q.top, floors = [], cross = (p, s) => Math.min(p.a1, s.a1) - Math.max(p.a0, s.a0) > 0.4 * Math.min(p.a1 - p.a0, s.a1 - s.a0) && Math.min(p.y1, s.y1) - Math.max(p.y0, s.y0) > 0.4 * Math.min(p.y1 - p.y0, s.y1 - s.y0);
     // an open steel or concrete frame: on the roof what stands there, under it a floor without a wall
@@ -101,13 +101,14 @@ export function form(doc) {
   // the kerbs' bends at the ends, apart from the line between them; a slanted crossing bar by bar
   if (doc.kerb_line && !doc.kerb_ends) for (const side of ["left", "right"]) {
     const L = doc.kerb_line[side]; if (!L) continue; const s = side === "left" ? 1 : -1, off = L.map(([, o]) => o * s).sort((p, q) => p - q)[L.length >> 2], i = L.findIndex(([, o]) => o * s < off + 0.4), j = L.length - 1 - [...L].reverse().findIndex(([, o]) => o * s < off + 0.4);
-    (doc.kerb_ends ||= {})[side] = { lo: L.slice(0, i), hi: L.slice(j + 1) }; doc.kerb_line[side] = L.slice(i, j + 1);
+    const lo = !i && doc.a0 != null && L[0][0] <= doc.a0 ? 1 : i, hi = j === L.length - 1 && doc.a1 != null && L[j][0] >= doc.a1 ? j - 1 : j; // (read right to an end that lies in the middle of its street: it runs on there, no corner)
+    (doc.kerb_ends ||= {})[side] = { lo: L.slice(0, lo), hi: L.slice(hi + 1) }; doc.kerb_line[side] = L.slice(lo, hi + 1);
   }
   for (const m of doc.marks || []) if (!m.line) { m.o0 ??= m.o; if (m.a1 == null || m.o0 == null) miss(`mark: ${m.t} without its two ends`); }
   for (const [k, v] of Object.entries(doc)) if (!LISTS.has(k) && v && typeof v === "object" && Object.keys(v).length) miss(`list: ${k}`);
   for (const z of doc.zebra || []) if (z.quad) { const [A, B, C, D] = z.quad, n = z.n || 10, W = Math.abs(z.o1 - z.o0), P = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; z.bars = Array.from({ length: n }, (_, k) => { const b = (z.bar || 0.45) / W, t = (k * (1 - b)) / (n - 1); return [P(A, B, t), P(D, C, t), P(D, C, t + b), P(A, B, t + b)]; }); }
   // the lanes that open into it: their middle and width, out to where the houses stand
-  doc.side_streets ||= (doc.openings || []).map((o) => ({ side: o.side, a0: o.a0, a1: o.a1, way: o.way, lane: true, col: o.what && /concrete/.test(o.what) ? "#8d8a84" : undefined, road: [o.a0, o.a1], o1: (o.side === "left" ? 1 : -1) * 9.5, r: 0.4 }));
+  doc.side_streets ||= (doc.openings || []).map((o) => ({ side: o.side, a0: o.a0, a1: o.a1, way: o.way, lane: true, col: o.what && /concrete/.test(o.what) ? "#8d8a84" : undefined, road: [o.a0, o.a1], o1: o.o1 ?? (o.side === "left" ? 1 : -1) * 9.5, r: o.r ?? 0.4 }));
   // signs on posts: one post for those on one spot, none where a lamp or a pole carries them; who drives on the right reads those on his right
   const posts = [...(doc.lamps || []), ...(doc.furniture || []).filter((t) => t.t === "pole")], S = doc.signs || [];
   S.forEach((s, i) => { const own = S.filter((p) => Math.hypot(p.a - s.a, p.o - s.o) < 0.3); s.face ??= s.o < mid(s.a) ? 1 : -1; if (s.on === "pole" && !s.pole && own[0] === s && !near(posts, s.a, s.o, 0.75)) s.pole = Math.max(...own.map((p) => p.pole_y || p.y + (p.h || p.d || 0.6) / 2 + 0.05));
@@ -125,4 +126,4 @@ export function form(doc) {
 }
 const contrast = (c) => { const v = /^#(..)(..)(..)/.exec(c || "")?.slice(1).map((x) => parseInt(x, 16)); return v && v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11 > 140 ? "#8a2424" : "#f2eee2"; };
 /** The kinds of furniture that have a shape (things.js, semi.js, life.js), and the trees (trees.js). */
-export const DRAWN = new Set(["motorbikes", "cars", "chairs", "parasol", "folded", "billboard", "planter", "aboard", "bollard", "bin", "transformer", "lattice", "board", "bush", "stand", "bench", "hydrant", "pole", "cabinet", "cart", "cooler", "rack", "ramp"]), TREES = new Set(["tamarind", "dipterocarp", "khaya", "terminalia", "bush", "ficus", "breadfruit", "barringtonia", "mango"]);
+export const DRAWN = new Set(["motorbikes", "cars", "chairs", "parasol", "folded", "billboard", "planter", "aboard", "bollard", "bin", "transformer", "lattice", "board", "bush", "stand", "bench", "hydrant", "pole", "cabinet", "cart", "cooler", "rack", "ramp"]), TREES = new Set(["tamarind", "dipterocarp", "khaya", "terminalia", "bush", "ficus", "breadfruit", "barringtonia", "mango", "casuarina", "bougainvillea", "clipped", "coconut", "fanpalm", "youngpalm", "bottlebrush"]);

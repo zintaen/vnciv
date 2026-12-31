@@ -148,7 +148,7 @@ def compare(W, C, places=(), tracks=(), data=None):
     for k, w in W.items():
         if k in mine:
             continue
-        D = [(RD.near(p) or [(99, None, p)])[0] + (p,) for p in walk(w["m"]) if max(map(abs, p)) < half]
+        D = [(RD.near(p) or [(99, None, p)])[0] + (p,) for p in walk(w["m"]) if max(map(abs, p)) < half and not (data and (AX.near(p) or [(9,)])[0][0] < 3)]  # (along the measured street the survey says where, also for a way that runs on beyond it)
         if not D:
             continue
         gone = sum(d[0] > 5 for d in D)
@@ -289,11 +289,17 @@ def main(a):
         print("no such area")
         return 2
     f = Path(opt.get("--scene") or ROOT / "web/data/game" / f"{(cid or 'hcm').split('-')[0]}.json")
+    if not f.exists():
+        print(f"{f.name} is not a file of its own: this town lies in the game's tiles. tools/street_scale.py ... --built writes the town as the game holds it to OUT/city.json; then: street place {a[0]} --scene OUT/city.json")
+        return 2
     C = json.loads(f.read_text())
     places = [p for p in json.loads((HERE / "places.json").read_text())["places"] if cid and p["cluster"] == cid] if (HERE / "places.json").exists() else []
     tr = json.loads(Path(opt["--tracks"]).read_text()) if "--tracks" in opt else []
     if "--data" in opt:
         data = json.loads(Path(opt["--data"]).read_text())
+    elif cid and "--scene" in opt:  # ponytail: an area with several measured streets names one by --data
+        own = [d for g in sorted((ROOT / "web/data/game/measured" / cid).glob("*.json")) if "axis" in (d := json.loads(g.read_text()))]
+        data = own[0] if len(own) == 1 else None
     X, F = compare(ways(S), C, places, tr, data)
     for k, v in F:
         print(f"  {k}: {v}")

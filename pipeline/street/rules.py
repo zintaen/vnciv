@@ -30,6 +30,15 @@ def version(ref=None, cwd=ROOT):
     return None if None in T else _hash(T)
 
 
+NO_NEW_DEMAND = {"a5ff21667cc7": ("d3e11f4f5d2c",)}  # {the version here: older ones a street may still have been checked by, as the change asked nothing new of it}; void by itself after the next change
+
+
+def stands(v, here=None):
+    """Is a file checked by version v still good?"""
+    here = here or version()
+    return v == here or v in NO_NEW_DEMAND.get(here, ())
+
+
 def history(ref, cwd=ROOT):
     """[(commit, version)] of the rules, newest first."""
     return [(c, version(c, cwd)) for c in (_git("log", "--format=%H", ref, "--", *FILES, cwd=cwd) or b"").decode().split()]

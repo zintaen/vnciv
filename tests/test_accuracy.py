@@ -31,6 +31,13 @@ class Measures(unittest.TestCase):
         brute = np.minimum(np.hypot(*(a + d * t[..., None] - P[:, None]).transpose(2, 0, 1)).min(1), A.REACH)
         self.assertTrue(np.allclose(A.nearest(P, S), brute))
 
+    def test_tower_middle(self):
+        """A great bridge's model is measured against the middle of its two towers, when they stand in its own outline: 40 m off is 40 m."""
+        ring, same = rect(1000, 20), lambda q: q
+        self.assertEqual(A.tower_middle(ring, [[-60, 0, 140, 0, 200], [-100, 900, 100, 900, 200]], same), (40, 0))
+        self.assertIsNone(A.tower_middle(ring, [[-100, 900, 100, 900, 200]], same))
+        self.assertTrue(A.lm_fails(dict(anchor_m=40)))
+
     def test_compare(self):
         """A body on its footprint passes; shifted 3 m or turned 7° it fails; a model larger than its footprint (a
         terrace) is not 'off' as long as it covers it."""
@@ -75,6 +82,19 @@ class Measures(unittest.TestCase):
         self.assertEqual(A.road_stats(line(-2.0), osm, 100, listed)["max"], 2.0)  # (moved, but not where the list says)
         far = [np.array([[-100.0, 6.5], [100.0, 6.5]])]
         self.assertEqual(A.road_stats(line(6.5), osm, 100, far)["max"], 6.5)  # (listed, but over what the builder may do)
+
+    def test_a_step_aside(self):
+        """The archive's column `aside` lets its row off by what it says, in a proven province alone, and never over STEP_MAX_M; the junctions go along and must still join."""
+        ll = [np.array([[0.0, 0.0], [0.001, 0.0]]), np.array([[0.0, 0.0], [0.0, 0.001]])]
+        osm = [np.array([[0.0, 0.0], [90.0, 0.0]]), np.array([[0.0, 0.0], [0.0, 90.0]])]
+        T = lambda dm, off=1.2, prov="HCM", why=1, cls=4: dict(province=prov, roads=[[cls, 0, -off, 90, -off], [cls, 0, -off, 0, 90]], aside=[0, 7, dm, why, 1, 8, dm, why])  # noqa: E731
+        run = lambda t: (A.road_stats(t["roads"], osm, 100, (), a := A.stepped(t, {"HCM"}))["max"] <= A.ROAD_MAX_M, sum(A.joint_stats(t["roads"], ll, osm, 100, a)[k] for k in ("missing", "loose", "extra")))  # noqa: E731
+        self.assertEqual(run(T(12)), (True, 0))
+        for bad in (T(12, prov="HN"), T(12, why=2), T(12, cls=2), T(16, off=1.6), T(4, off=1.2)):
+            self.assertFalse(run(bad)[0], bad)
+        apart = T(12)
+        apart["roads"][1][2] = 0  # (the other street stayed behind: no junction any more)
+        self.assertGreater(run(apart)[1], 0)
 
     def test_seam_named_for_one_archive(self):
         self.assertEqual(A.seam_named("vnciv_streets_c3088b016d.pmtiles")["dong-xoai east"], 2.08)

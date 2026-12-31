@@ -52,7 +52,21 @@ git clone --filter=blob:none https://github.com/zintaen/vnciv.git && cd vnciv   
 uv run python -m pipeline serve                 # open http://127.0.0.1:8765
 ```
 
-The same server runs the local Asset Studio dashboard at http://127.0.0.1:8765/dev/assets.html: every entity of the catalog with
+## HQ: one page for the people and agents who make it
+
+`python3 -m pipeline start` opens HQ, a page on this computer only, with three parts: **Công việc** (tasks, questions, talk with the agent),
+**Tài nguyên** (every model and street: look, mark, try, change) and **Quy luật** (the game's rules and numbers, read from its files each
+time: `pipeline/wiki.py`). One server (`pipeline/talk.py`), one address; `#12`, `#m/veh=honda_vision` and `#q/walk-speed` lead to one thing.
+
+Who may write (docs/agents/RULES.md), as GitHub knows who is logged in, checked by the server at every request (`pipeline/devapi.py` `level`,
+`tests/test_hq_parts.py`): the owner everything; main developers (write access on GitHub) everything
+but four things that stay the owner's: the mark "Đạt" on a model, the yes to a measured street in Tài nguyên, the working rules, and releases. In
+"Bài gửi" main developers accept contributions beside the owner (the owner's decision, HQ 255), of two folders only: `web/data/game/measured/` and
+`tools/blender/recipes/`; what is accepted goes public with the owner's next release. Everybody
+else looks at everything and writes only what BUILD needs (take a model, point at faults, hand in), then sends a pull request. This keeps
+people from mistakes on their own computer. The lock against strangers is GitHub: branch protection, CODEOWNERS and `pipeline/rights.py` in CI.
+
+The part Tài nguyên is the Asset Studio, also at `/dev/assets.html` of `pipeline serve`: every entity of the catalog with
 its 2D sprite and 3D model, previewable and editable (`pipeline/devapi.py`). What is set by hand there
 goes into files of its own (`web/assets/game/edits.json`, `web/assets/game/vehicles/edits.json`), wins over the generated values and
 is never overwritten by a rebuild; marks by eye are in `data/entity-review.json`. Add `?sandbox=1` to try without saving. It is a
@@ -139,6 +153,7 @@ measurements; selections (wonders, districts, badges) follow rules published in 
 
 **Dựng một con phố, một khu hay một mẫu vật cùng trợ lý AI**, không cần biết lập trình: xem [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md)
 (tiếng Việt trước, English below). Build a street, an area or a model with an AI agent: clone, open the agent there, type `START`.
+Main developers (người phát triển chính): [docs/MAINTAINER_GUIDE.md](docs/MAINTAINER_GUIDE.md).
 
 Issues and pull requests are welcome. Read [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) first: every number must come
 from a downloaded, registered source, and new features live in their own files. The docs index is

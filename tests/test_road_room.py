@@ -7,7 +7,7 @@ import numpy as np
 
 from pipeline.build.game_streets import Lines
 from pipeline.build import road_room
-from pipeline.build.road_room import HALF, _free, settle, widths
+from pipeline.build.road_room import HALF, SLIP, _free, nudge, settle, widths
 
 
 def lines(items):
@@ -87,6 +87,65 @@ class Room(unittest.TestCase):
             self.G = None
             self.run_one(rows)
             self.assertEqual(widths(self.G, 1.0, lambda t: 4, dense, dense)[0], want)
+
+    def test_the_step_and_the_width_with_two_sources(self):
+        self.run_one([box(30, 1, 45, 9)], ms=[box(30, 1, 45, 9), box(60, 3, 70, 9)])
+        self.G["ms_gone"][:] = True  # (the second source's houses not seen by the raster: drawn, so counted)
+        nudge(self.G, 1.0, 1e9, lambda t: True, set(), np.array([], np.int64))
+        self.assertIn(0, widths(self.G, 1.0, lambda t: 4, 1, 1))
+
+    def step(self, houses, fresh=(), skip=(), scenes=(), highway="residential", here=lambda x, y: np.ones(len(x), bool)):
+        self.run_one(houses, highway=highway)
+        moved = nudge(self.G, 1.0, 1e9, lambda t: t["highway"] != "primary", set(skip), np.array(sorted(fresh), np.int64), scenes, here)
+        L = self.G["hw"]
+        return [[(p, r) for p, r in zip(zip(self.G["hw_x"][a:b].tolist(), self.G["hw_y"][a:b].tolist()), at[2])] for a, b, at in zip(L.off, L.off[1:], L.attr)], moved
+
+    def test_the_least_step_out_of_a_house(self):
+        (P, Q), moved = self.step([box(30, 1, 45, 9)])  # (0.75 m in a carriageway 3.5 m wide, nothing across the road)
+        near = [p[1] for p, _ in P if 30 <= p[0] <= 45]
+        self.assertTrue(all(-1.4 < y < -.9 for y in near), near)  # (half of 3.5 m and SPACE, less the metre there is)
+        self.assertLess(abs(P[0][0][1]), .2)
+        self.assertEqual((P[0][1], P[-1][1], sorted(moved)), (1, 3, [0]))
+        self.assertEqual(P[-1], Q[0])  # (where they meet they meet still)
+        (P, _), _ = self.step([box(30, 1, 45, 9), box(30, -11, 45, -1.6)])  # (a house on either side: the middle between them)
+        self.assertTrue(all(-.45 < p[1] < -.15 for p, _ in P if 32 <= p[0] <= 43), P)
+        (P, Q), _ = self.step([box(60, .2, 99, 9)])  # (as far as the corner, which goes along; never over SLIP)
+        self.assertEqual(P[-1], Q[0])
+        self.assertLess(P[-1][0][1], -.7)
+        self.assertLessEqual(max(math.hypot(p[1], max(0, p[0] - 100)) for p, _ in P), SLIP + 1e-6)
+
+    def test_what_stays_where_it_is(self):
+        for kw in (dict(fresh=[2]), dict(skip=[7]), dict(highway="primary"), dict(scenes=[(1037, 0, 1000)]), dict(here=lambda x, y: x > 1e9)):
+            (P, _), moved = self.step([box(30, 1, 45, 9)], **kw)
+            self.assertLess(max(abs(p[1]) for p, _ in P), .1, kw)
+            self.assertEqual(moved, {}, kw)
+        for y in (3, 1.8):  # (no house in the way; one 5 cm from the kerb)
+            (P, _), _ = self.step([box(30, y, 45, 9)])
+            self.assertEqual([p for p, _ in P], [(0, 0), (50, 0), (100, 0)])
+
+    def test_never_onto_another_house(self):
+        (P, _), moved = self.step([box(30, 1, 45, 9), box(47, -9, 60, -.8)])  # (out of the first it would run along the second's wall)
+        self.assertTrue(all(p[1] > -.8 for p, _ in P if 46 <= p[0] <= 61), P)
+        (P, _), moved = self.step([box(30, 1, 45, 9), box(36, -9, 39, -.35), box(45.5, -9, 50, -.35)])
+        self.assertTrue(all(p[1] > -.35 for p, _ in P if 45 <= p[0] <= 51), P)
+
+    def test_a_width_that_is_said(self):
+        for tags, want in ((dict(width="3.2"), 32), (dict(lanes="1"), 35), ({}, 0)):
+            self.run_one([])
+            self.G["hw"].attr = [(w, {**t, **tags}, r) for w, t, r in self.G["hw"].attr]
+            self.assertEqual(widths(self.G, 1.0, lambda t: 4, 0, 0)[0] >> 3, want, tags)
+        self.run_one([box(x, y, x + 9, y + 8) for x in range(0, 100, 10) for y in (2, -10)])  # (told 6.5 m where the houses leave 4: up to them, not over them)
+        self.G["hw"].attr = [(w, {**t, "width": "6.5"}, r) for w, t, r in self.G["hw"].attr]
+        self.assertEqual(widths(self.G, 1.0, lambda t: 4, 0, 0)[0] >> 3, 40)
+        self.assertIn("told 6.5 m wide, the houses leave 4.0 m", [r[-1] for r in self.G["onroad"]])
+        for unseen in (False, True):  # (as narrow as before, and said where only a house not confirmed makes it so)
+            self.run_one([box(x, y, x + 9, y + 8) for x in range(0, 100, 10) for y in (2, -10)])
+            self.G["bld_gone"][:] = unseen
+            self.G["onroad"] = []
+            self.assertEqual(widths(self.G, 1.0, lambda t: 4, 1, 1)[0] >> 3, 30)
+            self.assertEqual(any("not confirmed" in r[-1] for r in self.G["onroad"]), unseen)
+        self.run_one([], highway="trunk")
+        self.assertEqual(widths(self.G, 1.0, lambda t: 0, 1e9, 1e9)[0], 1 | 90 << 3)  # (out of town: two lanes and the shoulders, roadwidth.js outWidth)
 
 
 if __name__ == "__main__":

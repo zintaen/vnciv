@@ -1,4 +1,5 @@
 """The role-play country layer (pipeline/build/game_country.py, web/data/game/country.json, web/js/ext/game/country.js)."""
+import importlib.util
 import gzip
 import json
 import math
@@ -207,6 +208,15 @@ class Archive(unittest.TestCase):
         self.assertEqual(hashlib.sha256(data).hexdigest(), self.m["archive"]["sha256"])
         self.assertEqual(len(data), self.m["archive"]["bytes"])
 
+    def test_lakes(self):
+        """Mapped lakes younger than the satellite's classes and heights are water, and level: five of them, round a point well inside (3 × 3 cells)."""
+        from pipeline.build.h3grid import to_map
+        for name, lon, lat in (("Sông Cái", 108.774, 11.8968), ("Kẻ Gỗ", 105.9193, 18.1911), ("Hoà Bình", 105.1476, 20.7656), ("Cửa Đạt", 105.2685, 19.8969), ("Trị An", 107.1344, 11.1393)):
+            x, y = (float(v[0]) / gc.side(9) for v in to_map(np.array([lon]), np.array([lat])))
+            t, i, j = self.tile(9, int(x), int(y)), int(x % 1 * gc.G), int(y % 1 * gc.G)
+            self.assertTrue((t["cls"][j - 1:j + 2, i - 1:i + 2] == 1).all(), name)
+            self.assertEqual(int(np.ptp(t["h"][j - 1:j + 3, i - 1:i + 3])), 0, name)
+
     def test_scenes_and_aggregation(self):
         """Each scene's z9 tile exists; a z7 tile's classes are the 4 × 4 modes of its 16 children's samples."""
         scenes = json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"]
@@ -254,6 +264,54 @@ class Shore(unittest.TestCase):
         s = gc.shore_cells(self.tile(274, 211, c))
         self.assertEqual((int((s == 1).sum()), int(s[30, 30])), (0, 4))
         self.assertTrue((gc.shore_cells(self.tile(120, 100, np.ones((64, 64)))) == 1).all())  # a lake inland stays
+
+    @unittest.skipUnless(importlib.util.find_spec("scipy"), "needs scipy")
+    def test_banks(self):  # a lake's shore is a line with the land on its left (y down), an island's too; none at the sea, none for a pond of 1 ha; and it goes into a tile's bytes and out again
+        S, m = gc.side(9), gc.UNIT / 1000
+        x, y = 120 * S + 10, 100 * S + 10
+        def box(u, v, w, h, *holes):
+            r = lambda u, v, w, h: [(x + u * m, -(y + v * m)), (x + (u + w) * m, -(y + v * m)), (x + (u + w) * m, -(y + (v + h) * m)), (x + u * m, -(y + (v + h) * m)), (x + u * m, -(y + v * m))]  # noqa: E731
+            return {"type": "Polygon", "coordinates": [r(u, v, w, h), *(r(*q) for q in holes)]}
+        far = lambda p: np.zeros(len(p), bool)  # noqa: E731
+        got = gc.banks([box(0, 0, 500, 500, (200, 200, 100, 100)), box(500, 0, 400, 500), box(2000, 0, 100, 100), box(0, 1000, 2000, 50)], far, {(120, 100)})[120, 100]
+        P = [q.astype(float) / 65535 * S + (120 * S, 100 * S) - (x, y) for q in got]
+        area = sorted(round(float(((p[:-1, 0] * p[1:, 1]) - (p[1:, 0] * p[:-1, 1])).sum() / 2 / m / m / 10000)) for p in P)
+        self.assertEqual(area, [-1, 45])  # (clockwise round the water: > 0 with y down; the island the other way)
+        half = gc.banks([box(0, 0, 500, 500)], lambda p: p[:, 0] > x + 500 * m, {(120, 100)})[120, 100]
+        self.assertAlmostEqual(sum(float(np.hypot(*np.diff(q.astype(float) / 65535 * S / m, axis=0).T).sum()) for q in half), 1435, delta=25)  # (three sides of 500 m, two corners rounded)
+        cls, line = np.zeros((gc.G, gc.G), np.uint8), (1, 2, 0, np.array([[1, 2], [3, 4]], np.uint16))
+        raw = gc.encode_tile(9, 120, 100, np.zeros((gc.G + 1, gc.G + 1), np.int16), cls, [line], None, {})
+        at = 32 + 2 * (gc.G + 1) ** 2
+        for k in range(2):  # (twice: the old banks go)
+            head, rest = gc.with_banks(raw[:32], raw[at:], got[:1])
+            raw = head + raw[32:at] + rest
+            d = gc.decode_tile(raw)
+            self.assertEqual((d["kind"].tolist(), d["attr"].tolist(), d["xy"][:2].tolist(), d["xy"][2:].tolist(), d["meta"] is not None), ([1, 6], [2, 0], [[1, 2], [3, 4]], got[0].tolist(), True))
+
+    @unittest.skipUnless(importlib.util.find_spec("scipy"), "needs scipy")
+    def test_shrimp(self):  # fields amid ponds are ponds; a few ponds in rice country leave it as it is
+        G = gc.G; c = np.full((G, G), 9, np.uint8); c[20:40, 20:40] = 2; r = np.full((G, G), 2, np.uint8); r[30:34, 30:34] = 9  # noqa: E702
+        for m, want in ((c, 9), (r, 2)):
+            self.assertEqual(int(gc.shrimp({(5, 5): m})({"x": 5, "y": 5, "cls": m})[25, 25]), want)
+
+    def test_ponds(self):  # water on low ground is ponds: not a mapped river or lake, not at the sea, not a reservoir up a valley
+        c = np.full((64, 64), 1); c[:, 60:] = 0; c[50:, :10] = 2  # noqa: E702
+        S, h = gc.side(9), np.full((65, 65), 20); h[:9, :9] = 900  # noqa: E702
+        x0, x1, y0, y1 = 120 * S + S * 20 / 64, 120 * S + S * 30 / 64, -100 * S, -101 * S
+        lake = {"type": "Polygon", "coordinates": [[(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]]}
+        d = {**self.tile(120, 100, c, [(40.5, 0), (40.5, 63.9)]), "h": h}
+        d["kind"][:] = 3
+        c[30:40, 44:56] = 2; c[35, 50] = 1  # noqa: E702  (a flooded field)
+        d["cls"] = np.array(c, np.uint8)
+        s = gc.ponds({(120, 100): [lake]})(d)
+        self.assertEqual(int(s[35, 50]), 2)
+        self.assertEqual([int(s[j, i]) for j, i in ((30, 15), (30, 25), (30, 40), (10, 50), (30, 59), (30, 61), (4, 4), (55, 5))], [9, 1, 1, 9, 1, 0, 1, 2])
+        c = np.full((64, 64), 1); c[20:23, 20:23] = 2; c[21, 21] = 1  # noqa: E702  (houses on water: land by its land; over a mapped river and a canal's line it stays; amid ponds a pond's bank)
+        d = {**self.tile(120, 100, c, [(40.5, 0), (40.5, 63.9)], [(21.5, 21.5), (25.5, 21.5), (40.5, 21.5), (50.5, 21.5)]), "h": h}
+        d["kind"][:] = 4
+        x0, x1 = 120 * S + S * 25.4 / 64, 120 * S + S * 30 / 64
+        s = gc.ponds({(120, 100): [{"type": "Polygon", "coordinates": [[(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]]}]})(d)
+        self.assertEqual([int(s[21, i]) for i in (21, 25, 40, 50)], [2, 1, 9, 9])
 
     def test_islet(self):
         c = np.zeros((64, 64)); c[20:30, 20:30] = 1  # noqa: E702

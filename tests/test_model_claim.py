@@ -1,11 +1,13 @@
 import contextlib
 import datetime as dt
 import io
+import os
 import re
 import unittest
 from unittest import mock
 
 from pipeline import model_claim as mc
+from pipeline import model_gate as mg
 from pipeline import rights
 from pipeline.model_standard import models
 from pipeline.street import plan
@@ -15,6 +17,32 @@ PR = lambda n, day, title="[model] a_thing", draft=True: dict(number=n, title=ti
 
 
 class ModelClaim(unittest.TestCase):
+    def setUp(self):  # (the English words; the Vietnamese ones: test_the_yes_is_asked_for_in_vietnamese)
+        for p in (mock.patch.dict(os.environ, {"VNCIV_LANG": "en"}), mock.patch.multiple(mg, WAIT={}, OPEN=(*mg.WAIT, *mg.OPEN))):  # (as when models are open; closed: test_while_models_are_closed)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_while_models_are_closed(self):
+        """Nobody from outside is shown a kind or takes one; a main developer goes on. One kind opened: that one, and no other."""
+        new = lambda kind: ("fire_hydrant", "--vi", "Trụ nước chữa cháy", "--kind", kind)  # noqa: E731
+        ALL = mg.OPEN
+        for who, shut in (("outside", True), (None, True), ("member", False), ("owner", False)):
+            with mock.patch.multiple(mg, WAIT=dict.fromkeys(ALL, "Chưa mở"), OPEN=()), mock.patch.object(rights, "level", return_value=who):
+                for a in ([], new("sign"), ["thing.post", "--better", "rounder"]):
+                    code, said = self.run_it(*a, claims={})[:2]
+                    self.assertEqual((said == "Chưa mở\n", code == 2) if shut else ("Chưa mở" in said,), (True, True) if shut else (False,), (who, a, said))
+        with mock.patch.multiple(mg, WAIT=dict.fromkeys([k for k in ALL if k != "thing"], "Chưa mở"), OPEN=("thing",)), mock.patch.object(rights, "level", return_value="outside"):
+            self.assertEqual(self.run_it(*new("sign"), claims={})[0], 3)
+            self.assertEqual(self.run_it(*new("moto"), claims={})[:2], (2, "Chưa mở\n"))
+
+    def test_the_yes_is_asked_for_in_vietnamese(self):
+        with mock.patch.dict(os.environ, {"VNCIV_LANG": ""}):
+            code, said = self.run_it("post_2", "--vi", "Cọc tiêu", "--different", "--kind", "sign", claims={})[:2]
+        self.assertEqual(code, 3)
+        for w in ("ai cũng xem được", "Chưa có gì được gửi", "đồng ý", "--person-agreed", "phải có"):
+            self.assertIn(w, said)
+        self.assertNotIn("Ask the person", said)
+
     def test_one_thing_one_holder(self):
         c = lambda *L: {k: v[0] for k, v in plan.claims(list(L), NOW, mc.TITLE, mc.DAYS).items()}
         self.assertEqual(c(PR(9, 23), PR(7, 22)), {"a_thing": 7})
@@ -43,19 +71,30 @@ class ModelClaim(unittest.TestCase):
 
     def run_it(self, *a, claims=None):
         M = {"thing.post": dict(name="Cọc tiêu", file="x"), "thing.stall": dict(name="Quầy", file=None)}
-        with mock.patch("pipeline.model_standard.models", return_value=M), mock.patch.object(plan, "open_claims", return_value=claims) as q, mock.patch.object(plan, "run", side_effect=AssertionError("published")), \
+        with mock.patch("pipeline.model_standard.models", return_value=M), mock.patch.object(plan, "open_claims", return_value=claims) as q, mock.patch("pipeline.catalogue.closed", return_value=""), mock.patch.object(plan, "run", side_effect=AssertionError("published")), \
                 contextlib.redirect_stdout(io.StringIO()) as o, contextlib.redirect_stderr(io.StringIO()):
             return mc.main(list(a)), o.getvalue(), q
 
     def test_nothing_is_published_without_a_yes(self):
         for a, code, word in ((["thing.post"], 1, "--better"), (["thing.post", "--better", "rounder"], 3, "Ask the person"), (["new_thing"], 2, "--vi"), (["post_2", "--vi", "Cọc tiêu"], 3, "thing.post"),
-                              (["post_2", "--vi", "Cọc tiêu", "--different"], 3, "Ask the person"), (["9"], 2, "small letters"), ([], 2, "Take one model")):
+                              (["post_2", "--vi", "Cọc tiêu", "--different"], 2, "--kind"), (["post_2", "--vi", "Cọc tiêu", "--different", "--kind", "sign"], 3, "Ask the person"), (["post_2", "--vi", "Cọc tiêu", "--different", "--kind", "sign"], 3, "must  bent"), (["9"], 2, "small letters"), ([], 2, "Take one model")):
             with self.subTest(a):
                 got = self.run_it(*a, claims={})
                 self.assertEqual(got[0], code, got[1])
                 self.assertIn(word, got[1])
-        self.assertIn("held by #7", self.run_it("thing.stall", "--better", "x", claims={"thing_stall": (7, 1, False)})[1])
+        for own, code, word in ((False, 1, "held by #7"), (True, 0, "gh pr checkout 7")):  # (one's own, typed again after the line broke, is no stranger's)
+            with mock.patch.object(plan, "mine", return_value=own):
+                got = self.run_it("thing.stall", "--better", "x", claims={"thing_stall": (7, 1, False)})
+            self.assertEqual((got[0], word in got[1]), (code, True), got[1])
         self.assertIn("gh auth login", self.run_it("thing.stall", "--better", "x")[1])
+
+    def test_a_claim_that_stopped_half_way_goes_on(self):
+        """Its own folder and branch are there already: that is no model of the game, and a rebuilt one keeps its number."""
+        with mock.patch.object(mc, "FOLDER", "tools/blender/"), mock.patch.object(mc, "begun", lambda n: True):  # (tools/blender/vehicles stands for the folder)
+            code, said = self.run_it("vehicles", "--vi", "Cái thử", "--different", "--kind", "sign", claims={})[:2]
+        self.assertEqual(code, 3, said)  # (asks for the yes again, not for --better)
+        with mock.patch.object(mc, "FOLDER", "tools/blender/"), mock.patch.object(mc, "begun", lambda n: False):
+            self.assertIn("--better", self.run_it("vehicles", "--vi", "Cái thử", "--different", "--kind", "sign", claims={})[1])
 
     def test_built_anew_only_after_a_yes(self):
         k = mc.folder(next(iter(models())))

@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createVehicle, stepVehicle, stepSuspension } from "./vehicle.js";
+import { createVehicle, stepLivingVehicle, stepSuspension } from "./vehicle.js";
 
 test("vehicle suspension squats under acceleration, dives under braking, and settles via damper", () => {
   const car = createVehicle("sedan", 0, 0, 0);
   // Hard throttle acceleration up to cruising speed
-  for (let i = 0; i < 60; i++) stepVehicle(car, { throttle: 1, brake: 0, steer: 0 }, 1 / 60, {});
+  for (let i = 0; i < 60; i++) stepLivingVehicle(car, { throttle: 1, brake: 0, steer: 0 }, 1 / 60, {});
   assert.ok(car.suspPitch > 0, `expected squat > 0 on throttle, got ${car.suspPitch}`);
   assert.ok(Math.abs(car.suspPitch) <= 0.14);
   assert.equal(car.braking, false);
 
   // Hard braking -> dive nose down + braking flag
-  for (let i = 0; i < 14; i++) stepVehicle(car, { throttle: 0, brake: 1, steer: 0 }, 1 / 60, {});
+  for (let i = 0; i < 14; i++) stepLivingVehicle(car, { throttle: 0, brake: 1, steer: 0 }, 1 / 60, {});
   assert.ok(car.suspPitch < 0, `expected dive < 0 on brake, got ${car.suspPitch}`);
   assert.equal(car.braking, true);
 

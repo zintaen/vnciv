@@ -1,6 +1,7 @@
 // Who rides the two-wheelers of the traffic and in what: the walkers' own figures (people/faces.js STREET), one of a kind among those near, by
 // weight and by chance. The shirt's colour is the traffic's own (street/mix.js agentPaint), so that far and near it is the same rider.
 // ponytail: how often each is seen is judged by eye, not counted (colours, garments, helmets, the shares of masks: 45 % of riders, 13 % of walkers); count riders in street photos when there is a detector for it.
+import { chance as h } from "../../../core/rules/driver.js";
 
 /** [older figure, weight]: each another person with another garment and hair. */
 export const RIDERS = [["sunjacket_f", 14], ["rider", 12], ["man", 10], ["woman", 9], ["office", 9], ["office_f", 8], ["shorts_m", 8], ["univ_student", 7], ["mechanic", 6], ["pyjama_f", 4], ["worker", 3], ["artist_photographer", 3], ["vendor", 3],
@@ -8,7 +9,6 @@ export const RIDERS = [["sunjacket_f", 14], ["rider", 12], ["man", 10], ["woman"
 export const COURIERS = ["rider", "man", "univ_student", "sunjacket_f", "mechanic", "shorts_m", "woman"]; // (in the firm's colour)
 const LEGS = ["#22242a", "#22242a", "#2b3648", "#2b3648", "#3a4c68", "#4d6283", "#55585c", "#8b8069", "#5a4c40"]; // black, dark and faded denim, grey, khaki, brown
 /* (the day's light lifts them: deep here, plain there) */ const SHELL = ["#1f2023", "#1f2023", "#1f2023", "#1f2023", "#1f2023", "#e9e8e3", "#e9e8e3", "#e9e8e3", "#e9e8e3", "#55595f", "#55595f", "#55595f", "#26344f", "#26344f", "#26344f", "#8b8f94", "#8b8f94", "#5e1a1d", "#5e1a1d", "#8a5f69", "#2f5273", "#80662a", "#4a3a2e", "#2b4639"];
-const h = (id, k) => { let x = Math.imul((id | 0) + 0x9e37 * (k + 1), 0x9e3779b1); x = Math.imul(x ^ (x >>> 15), 0x85ebca6b); return (x ^ (x >>> 13)) >>> 0; };
 
 /** The figure of agent id: the first of its own row of chances that nobody in `taken` has. */
 export function riderFor(id, courier = false, taken = null) {
@@ -16,12 +16,7 @@ export function riderFor(id, courier = false, taken = null) {
   for (let k = 0; k < 60; k++) { let r = h(id, k) % sum; const c = all.find(([, w]) => (r -= w) < 0)[0]; first ??= c; if (!taken?.has(c)) return c; }
   return RIDERS.find(([c]) => !taken.has(c))?.[0] || first;
 }
-/** Whether somebody sits behind the rider of agent id: on about a third of the motorbikes (by eye as well). */
-export const twoUp = (id) => h(id, 106) % 3 === 0;
-/** Whether a child sits between the two (one pair in six, by eye; two and a child under 12 are allowed, Law 36/2024 Article 33), helmet on. */
-export const withChild = (id) => twoUp(id) && h(id, 107) % 6 === 0;
-/** Whether the one behind is a child alone, on the way to or from school (one pair in eight, by eye). */
-export const pupilOf = (id) => twoUp(id) && !withChild(id) && h(id, 108) % 8 === 0;
+export { pupilOf, twoUp, withChild } from "../../../core/rules/driver.js"; // (who sits behind: no child is ever in a crash, so the traffic has to know)
 /** Getting on, el s after they set out from {x, y}: a step to the saddle's side, the leg over, down on it. to: live.js rideOn's {x, y, h, on}. → {x, y, z, yaw, speed, swing (0–1: the leg), clip: once they sit, done}. */
 export function boardAt(from, to, el) {
   const V = 1.3, OVER = 0.65, d = Math.hypot(to.x - from.x, to.y - from.y), T = d / V, h = to.h + Math.PI / 2, k = Math.min(1, el / (T || 1));

@@ -478,8 +478,9 @@ export function createSound({
       return true;
     }
     if (kind === "horn") {
-      tone("square", 440, 435, t0, 0.12, 0.08, 0.01);
-      tone("square", 554, 550, t0 + 0.16, 0.14, 0.08, 0.01);
+      const [k, v] = opts.hoarse ? [0.72, 0.045] : [1, 0.08]; // (hoarse after a blow: the same tones, lower, weaker and sagging)
+      tone("square", 440 * k, 435 * k * k ** 0.2, t0, 0.12, v, 0.01);
+      tone("square", 554 * k, 550 * k * k ** 0.2, t0 + 0.16, 0.14, v, 0.01);
       return true;
     }
     if (kind === "screech") {

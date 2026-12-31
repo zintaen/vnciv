@@ -7,7 +7,7 @@ import { createSpace } from "../../../core/space.js";
 import { slide } from "../logic.js";
 import { bodyDiscs } from "../world/place.js";
 import { BODY } from "../drive/crash.js";
-import { createVehicle, stepVehicle } from "../drive/vehicle.js";
+import { createVehicle, stepLivingVehicle } from "../drive/vehicle.js";
 import { fenceGrid, fences } from "./fences.js";
 import * as D from "./tiles.js";
 
@@ -35,7 +35,7 @@ for (const [shape, h] of [["wall", 2.2], ["fence", 1.6], ["hedge", 1.3]]) {
   const g = fenceGrid([[shape, h, [-50, 10, 50, 10]]]); let p = [0, 5]; for (let i = 0; i < 200; i++) p = slide(...p, p[0] + 0.01, p[1] + 0.35, (x, y, r) => g.hit(x, y, r)); assert(p[1] < 9.7 && p[0] > 1, `${shape}: a runner stops and goes along it (${p})`);
   assert(g.hit(0, 10, 0.3, h - 0.5) && !g.hit(0, 10, 0.3, h), `${shape}: over it from its own height on`);
   for (const kind of ["sedan", "scooter"]) for (const dt of [1 / 60, 0.05]) { const st = createVehicle(kind, 0, -60, Math.PI / 2), [L, W] = BODY[kind], E = Math.max(0, (L - W) / 2); let top = 0, far = -1e9;
-    for (let i = 0; i < 12 / dt; i++) { stepVehicle(st, { throttle: 1 }, dt, { hit: (x, y) => bodyDiscs(x, y, st.h, W, L, true).some(([u, v, r]) => g.hit(u, v, r)) }); top = Math.max(top, st.v); far = Math.max(far, st.y + E); } assert(top > 8 && far < 10.05, `${shape}: ${kind} at ${top.toFixed(1)} m/s got to ${far.toFixed(2)}`); }
+    for (let i = 0; i < 12 / dt; i++) { stepLivingVehicle(st, { throttle: 1 }, dt, { hit: (x, y) => bodyDiscs(x, y, st.h, W, L, true).some(([u, v, r]) => g.hit(u, v, r)) }); top = Math.max(top, st.v); far = Math.max(far, st.y + E); } assert(top > 8 && far < 10.05, `${shape}: ${kind} at ${top.toFixed(1)} m/s got to ${far.toFixed(2)}`); }
 }
 
 const W = fileURLToPath(new URL("../../../../", import.meta.url)), A = JSON.parse(readFileSync(W + "data/game/streets.json")).archive;

@@ -8,16 +8,32 @@ import { COVERED, masked } from "../detail/mask.js";
 import { MATTE } from "../look/shade.js";
 import { leafAtlas } from "../measured/trees.js";
 import { register } from "../registry.js";
+import { stoneTop } from "../shore.js";
+import { wander, woodEdge } from "../woodedge.js";
 
 const STEP = 25, CELL = 6400 / 12, PART = CELL / 3, NEAR = [0, 240, 900, 4200]; // m: a patch of canopy; a drawing cell; its ninth, by which the two near levels are drawn and left out under street squares; where each level starts and the last ends (the second past half a cell's diagonal: where one stands is always the first)
 const STEEP = 0.72, SHEER = 1.5; // rise over run between grid points 25 m apart: rock shows from STEEP on, no trees past SHEER
 const WOOD = { 4: 1, 12: 0.55, 5: 0.42 }; // the land classes with a canopy, and its height (forest, mangrove, shrubs)
 const rnd = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+/** Where the patch (i, j) of a wild wood stands, m from the middle of its square (counted over the whole country, so that a wood goes on over a tile's edge):
+ *  anywhere in the square, and drawn together or apart in stretches of some 120 m: dense stands and thin ones, the same number of trees. Pure. */
+export function stray(i, j) {
+  const R = (a, b, k) => rnd((a % 4096) * 1.37 + (b % 4096) * 57.31 + k), f = (t) => t * t * (3 - 2 * t), a = i / 4.7, b = j / 4.7, p = Math.floor(a), q = Math.floor(b), u = f(a - p), v = f(b - q);
+  const soft = (k) => (R(p, q, k) * (1 - u) + R(p + 1, q, k) * u) * (1 - v) + (R(p, q + 1, k) * (1 - u) + R(p + 1, q + 1, k) * u) * v - 0.5;
+  return [STEP * (0.95 * (R(i, j, 5) - 0.5) + 3 * soft(11)), STEP * (0.95 * (R(i, j, 7) - 0.5) + 3 * soft(13))];
+}
 /** Steepness of the ground at (i, j) of the 25 m grid: [rise over run, downhill x, downhill z]; h(x, z) in m. Pure. */
 export function slope(h, x, z) {
   const gx = (h(x + STEP / 2, z) - h(x - STEP / 2, z)) / STEP, gz = (h(x, z + STEP / 2) - h(x, z - STEP / 2)) / STEP, s = Math.hypot(gx, gz);
   return [s, s ? -gx / s : 0, s ? -gz / s : 1];
 }
+/** The plane a clump of crowns stands on, by the ground at nine places under it: [its height at (x, z), its rise per metre along x and z]. On a fold it lies as high as the ground stands out of it: the trunks go on under their feet (ROOT), none is buried. Pure. */
+export function plane(h, x, z, r = STEP * 0.36) {
+  let m = 0, gx = 0, gz = 0, up = 0; const V = NINE; for (let b = -1, k = 0; b <= 1; b++) for (let a = -1; a <= 1; a++, k++) { const v = (V[k] = h(x + a * r, z + b * r)); m += v / 9; gx += (a * v) / 6; gz += (b * v) / 6; }
+  for (let b = -1, k = 0; b <= 1; b++) for (let a = -1; a <= 1; a++, k++) up = Math.max(up, V[k] - m - a * gx - b * gz);
+  return [m + up, gx / r, gz / r];
+}
+const NINE = new Float64Array(9), ROOT = 6; // m a trunk goes on under its foot: where the ground falls away under a clump no cut end hangs in the air
 function crown(x, z, r, y, detail, tint) {
   const g = new IcosahedronGeometry(1, detail), p = g.attributes.position, n = g.attributes.normal, v = new Vector3(), c = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
@@ -37,7 +53,7 @@ function leafy(x, z, r, y, tint) {
     for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { v.set(e * w, f * w, 0).applyQuaternion(q); p.push(x + d.x * r * k + v.x, y + d.y * r * 0.72 * k + v.y, z + d.z * r * k + v.z); n.push(d.x, d.y * 1.2 + 0.25, d.z); c.push(l * hue, l, l * (0.75 + 0.4 * rnd(z))); lf.push(u0 + 0.006 + 0.1605 * (e + 1), 0.01 + 0.49 * (f + 1)); }
   }
   for (let i = 0; i < 4; i++) { const t = r * 0.055 + 0.06, P = (k, w, h) => [x + Math.cos(k * 1.571) * w, h, z + Math.sin(k * 1.571) * w], b = tint * 0.55; // (its trunk)
-    for (const [k, w, h] of [[i, t * 1.4, -1.5], [i + 1, t, y], [i, t, y], [i, t * 1.4, -1.5], [i + 1, t * 1.4, -1.5], [i + 1, t, y]]) { p.push(...P(k, w, h)); n.push(Math.cos((i + 0.5) * 1.571), 0.2, Math.sin((i + 0.5) * 1.571)); c.push(b * 1.7, b * 1.05, b * 1.35); lf.push(0, 0); } }
+    for (const [k, w, h] of [[i, t * 1.4, -ROOT], [i + 1, t, y], [i, t, y], [i, t * 1.4, -ROOT], [i + 1, t * 1.4, -ROOT], [i + 1, t, y]]) { p.push(...P(k, w, h)); n.push(Math.cos((i + 0.5) * 1.571), 0.2, Math.sin((i + 0.5) * 1.571)); c.push(b * 1.7, b * 1.05, b * 1.35); lf.push(0, 0); } }
   const g = new BufferGeometry(); for (const [key, a, m] of [["position", p, 3], ["normal", n, 3], ["color", c, 3], ["lf", lf, 2]]) g.setAttribute(key, new BufferAttribute(new Float32Array(a), m));
   core.setAttribute("lf", new BufferAttribute(new Float32Array(core.attributes.position.count * 2), 2)); g.normalizeNormals(); return join([core, g]);
 }
@@ -90,25 +106,31 @@ if (vLf.x > 0.001) { vec4 bough = texture2D(uLeaf, vLf); if (bough.a < mix(0.38,
     vec3 stone = mix(vec3(0.20, 0.205, 0.20), vec3(0.50, 0.485, 0.45), smoothstep(0.25, 0.7, hv * 0.6 + hb * 0.4)) * (0.8 + 0.4 * hlN(vHp * 2.3)); stone = mix(stone, vec3(0.42, 0.31, 0.20), 0.35 * smoothstep(0.62, 0.8, hb));
     vec3 hn = normalize(cross(dFdx(vHp), dFdy(vHp)) + vec3(0.0, 1e-9, 0.0)); diffuseColor.rgb *= mix(stone, uWood * (0.6 + 0.8 * hg), 0.85 * smoothstep(0.50, 0.70, hg + 0.35 * abs(hn.y) - 0.05));`,
 };
-function material(kind, wood, leaf) {
-  const m = masked(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0, side: kind === "wood" ? DoubleSide : 0 }), kind === "wood" ? "wood" : "inst"), was = m.onBeforeCompile; if (kind !== "rock") m.defines = { ...m.defines, ...MATTE };
+function material(kind, wood, leaf, all = false) { // (all: it stands in the street squares too)
+  const raw = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0, side: kind === "wood" ? DoubleSide : 0 }), m = all ? raw : masked(raw, kind === "wood" ? "wood" : "inst"), was = m.onBeforeCompile; if (kind !== "rock") m.defines = { ...m.defines, ...MATTE };
   m.onBeforeCompile = (s) => {
     was.call(m, s); s.uniforms.uWood = { value: new Vector3(...reflectance(wood)) }; s.uniforms.uLeaf = { value: leaf };
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 lf; varying vec3 vHp; varying vec2 vLf;").replace("#include <project_vertex>", "#include <project_vertex>\nvLf = lf; vHp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + NOISE).replace("#include <color_fragment>", "#include <color_fragment>\n{ " + LOOK[kind] + " }");
     if (kind === "wood") s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);"); // (a card is lit as its crown is round, from both sides)
   };
-  m.customProgramCacheKey = () => `hills-${kind}`; return m;
+  m.customProgramCacheKey = () => `hills-${kind}${all ? "-all" : ""}`; return m;
+}
+/** A rock in the sea as its ground is (shore.js stoneTop): cells of 2 to 4 m, darker where the waves reach. */
+function boulders({ b, S }) {
+  const p = [], c = [], x0 = b[0] - 14, z0 = b[1] - 14, W = b[2] - b[0] + 28, D = b[3] - b[1] + 28, s = Math.max(2, Math.max(W, D) / 32), at = (i, j) => { const x = x0 + i * s, z = z0 + j * s, y = stoneTop(S, x, z); return [x, y || -1.5, z]; };
+  for (let j = 0; j * s < D; j++) for (let i = 0; i * s < W; i++) { const q = [at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j + 1)]; if (q.every((v) => v[1] < 0)) continue; for (const k of [0, 1, 2, 2, 1, 3]) { p.push(...q[k]); const l = 0.45 + 0.75 * Math.min(1, Math.max(0, q[k][1]) / 1.6); c.push(l, l, l); } }
+  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3)); g.setAttribute("color", new BufferAttribute(new Float32Array(c), 3)); g.computeVertexNormals(); return g;
 }
 /** The canopy's shadow: leafy where its boughs are. */
 function shadow(leaf) {
-  const m = masked(new MeshDepthMaterial(), "inst"), cut = m.onBeforeCompile; // (no shadow of a wood that a street's square has replaced)
+  const m = masked(new MeshDepthMaterial(), "shade"), cut = m.onBeforeCompile; // (no shadow of a wood that a street's square has replaced)
   m.onBeforeCompile = (s) => { cut(s); s.uniforms.uLeaf = { value: leaf };
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 lf; varying vec2 vLf;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLf = lf;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vLf; uniform sampler2D uLeaf;").replace("#include <map_fragment>", "if (vLf.x > 0.001 && texture2D(uLeaf, vLf).a < 0.38) discard;"); };
   m.customProgramCacheKey = () => "hills-shadow"; return m;
 }
-const M4 = new Matrix4(), Q = new Quaternion(), S = new Vector3(), P = new Vector3(), UP = new Vector3(0, 1, 0), Zp = new Vector3(0, 0, 1), D = new Vector3(), PALE = new Color(1.4, 1.38, 1.32), PLAIN = new Color(1, 1, 1);
+const M4 = new Matrix4(), Q = new Quaternion(), S = new Vector3(), P = new Vector3(), UP = new Vector3(0, 1, 0), Zp = new Vector3(0, 0, 1), D = new Vector3(), PALE = new Color(1.4, 1.38, 1.32), PLAIN = new Color(1, 1, 1), TINT = new Color();
 
 register("tile", {
   id: "hills", order: 45,
@@ -122,13 +144,15 @@ register("tile", {
     for (const l of [...st.wood, ...st.rock, ...st.reed, ...st.fern]) for (const g of l) st.keep.add(g);
   },
   *build(tile, st) { // (in slices: stream.js finishBuild)
-    const { t, g, mats, x0, y0 } = tile; if (t.z !== 9 || !tile.opts.trees || !tile.wild) return;
+    const { t, g, mats, x0, y0 } = tile; const rocks = t.z === 9 && t.rocks?.filter(({ b }) => b[0] + b[2] >= 0 && b[1] + b[3] >= 0 && b[0] + b[2] < 12800 && b[1] + b[3] < 12800); // (each in the tile that has its middle)
+    if (rocks?.length) { const gs = rocks.map(boulders).filter((q) => q.attributes.position.count); if (gs.length) { const geo = join(gs), m = material("rock", tile.wild || "#526449", st.leaf, true), im = new InstancedMesh(geo, m, 1); im.setMatrixAt(0, M4.identity()); im.computeBoundingSphere(); im.name = "rocks"; im.castShadow = im.receiveShadow = true; geo.userData.own = true; mats.push(m); g.add(im); } yield; }
+    if (t.z !== 9 || !tile.opts.trees || !tile.wild) return;
     const n = Math.round(6400 / STEP), cls = vertexCls(t), CG = hgrid(t)[1], h = (x, z) => tileHeight(t, x0 + x / M_PER_UNIT, y0 + z / M_PER_UNIT), cells = new Map(), at = (i, j) => (i < 0 || j < 0 || i >= n || j >= n ? -1 : cls[Math.floor((j * CG) / n) * CG + Math.floor((i * CG) / n)]), wet = (i, j) => { const c = at(i, j); return c === 1 || c === 9; }; let mw = null, mr = null;
     const lived = new Uint8Array(n * n), H = t.houses; for (let k = 0; k < (H?.x.length || 0); k++) lived[Math.min(n - 1, Math.floor((H.y[k] / 65535) * n)) * n + Math.min(n - 1, Math.floor((H.x[k] / 65535) * n))] = 1; // (no roof under the crowns)
     const add = (x, z, kind, lv, v) => { const c = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`; if (!cells.has(c)) cells.set(c, { wood: [[], [], []], rock: [[], [], []], reed: [[], [], []], fern: [[], [], []] }); cells.get(c)[kind][lv].push(v); };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       if (!i && !(j & 7)) yield;
-      const c = cls[Math.floor((j * CG) / n) * CG + Math.floor((i * CG) / n)], k = WOOD[c];
+      const own = cls[Math.floor((j * CG) / n) * CG + Math.floor((i * CG) / n)], [ex, ez] = wander((t.x * n + i + 0.5) * STEP, (t.y * n + j + 0.5) * STEP), hold = (v) => Math.max(0, Math.min(n - 1, v)), c = CG === n ? own : woodEdge(own, at(hold(i + Math.round(ex / STEP)), hold(j + Math.round(ez / STEP)))), k = WOOD[c];
       const r = rnd(i * 1.37 + j * 57.31 + t.x * 3 + t.y), x = (i + 0.5) * STEP, z = (j + 0.5) * STEP;
       // the bank: ground at a water's edge up to 2.5 m over it wears reeds
       const near = (d) => [[d, 0], [-d, 0], [0, d], [0, -d]].filter(([p, q]) => wet(i + p, j + q)), edge = [...near(1), ...near(2)];
@@ -139,10 +163,13 @@ register("tile", {
       if ((!k && s < STEEP) || !(tile.open(x, -z) && tile.dry(x, -z))) continue;
       const y = h(x, z), wild = k || (s > 0.45 ? 0.6 : 0); // (a steep slope is wooded whatever its 100 m cell's most common class)
       if (wild && !lived[j * n + i] && s < SHEER * (0.7 + 0.5 * r)) {
-        const put = (px, pz, lv, sc, q) => add(x, z, "wood", lv, [px, h(px, pz) - (0.6 + 1.6 * s) * sc, pz, q * 6.283, sc, 0, dx * s, dz * s, Math.floor(q * 97)]), k1 = wild * (0.65 + 0.7 * r);
-        for (const lv of [0, 1]) if (wild > 0.7) put(x + 8 * (r - 0.5), z, lv, k1, r); else for (let q = 0; q < 4; q++) put(x + (q & 1 ? 6 : -6) + 4 * (r - 0.5), z + (q & 2 ? 6 : -6), lv, k1, (r * 7.3 + q * 0.37) % 1); // (shrubs: the same crowns, small and four to a patch)
-        if (s < 0.5) for (let q = 0; q < 4; q++) { const px = x + (q & 1 ? 6 : -6), pz = z + (q & 2 ? 6 : -6); add(x, z, "fern", 0, [px, h(px, pz) - 0.1, pz, (r * 9.1 + q * 1.7) % 6.283, 0.9 + 0.35 * r, 0, dx * s, dz * s, q]); }
-        if (!(i & 1) && !(j & 1)) add(x, z, "wood", 2, [x + STEP / 2, y - 2 - 4 * s, z + STEP / 2, r * 6.283, 1, wild, dx * s, dz * s, 0]);
+        // (not on the 25 m squares themselves: seen from above every wood was an orchard. It stays in its row only where the place beside is none for it)
+        let [X, Z] = stray(t.x * n + i, t.y * n + j), W = [s, dx, dz]; X += x; Z += z; const sq = (v) => Math.max(0, Math.min(n - 1, Math.floor(v / STEP))), I = sq(X), J = sq(Z), c1 = at(I, J);
+        if ((WOOD[c1] || c1 === c || c1 === own || c1 === 6 || c1 === 15) && !lived[J * n + I] && tile.open(X, -Z) && tile.dry(X, -Z)) W = slope(h, X, Z); else { X = x + 8 * (r - 0.5); Z = z; }
+        const [w] = W, [, sx, sz] = plane(h, X, Z), lean = [-sx, -sz], put = (px, pz, sc, q) => { if (!tile.dry(px, -pz, c === 12 ? 0 : 4 + 14 * sc)) return; /* (a clump's outer trunks stand 14 m from its middle: they stood in the lakes. Mangrove may) */ const [y0, ax, az] = plane(h, px, pz, STEP * 0.4 * sc); for (const lv of [0, 1]) add((I + 0.5) * STEP, (J + 0.5) * STEP, "wood", lv, [px, y0, pz, q * 6.283, sc, 0, -ax, -az, Math.floor(q * 97)]); }, k1 = wild * (0.65 + 0.7 * r);
+        if (wild > 0.7) put(X, Z, k1, r); else for (let q = 0; q < 4; q++) put(X + (q & 1 ? 6 : -6), Z + (q & 2 ? 6 : -6), k1, (r * 7.3 + q * 0.37) % 1); // (shrubs: the same crowns, small and four to a patch)
+        if (w < 0.5) for (let q = 0; q < 4; q++) { const px = X + (q & 1 ? 6 : -6), pz = Z + (q & 2 ? 6 : -6); if (tile.dry(px, -pz)) add((I + 0.5) * STEP, (J + 0.5) * STEP, "fern", 0, [px, h(px, pz) - 0.1, pz, (r * 9.1 + q * 1.7) % 6.283, 0.9 + 0.35 * r, 0, ...lean, q]); }
+        if (!(i & 1) && !(j & 1)) { const u = X + STEP / 2, v = Z + STEP / 2; add((I + 0.5) * STEP, (J + 0.5) * STEP, "wood", 2, [u, plane(h, u, v, STEP * 0.7)[0] - 2 - 4 * w, v, r * 6.283, 1, wild, ...lean, 0]); }
       }
       if (s > STEEP * (0.85 + 0.35 * r)) { const sea = wet(i + Math.round(3 * dx), j + Math.round(3 * dz)) || wet(i + Math.round(5 * dx), j + Math.round(5 * dz)), H = Math.min(60, STEP * s * (0.75 + 0.5 * r) + 5) * (sea ? 1.35 : 1), v = [x + dx * 2, y + 1.5, z + dz * 2, Math.atan2(dx, dz) + 0.5 * (r - 0.5), STEP * (1.05 + 0.35 * r), H, 0, sea ? 1 : 0, Math.floor(r * 97)]; for (let l = 0; l < 3; l++) add(x, z, "rock", l, v); }
     }
@@ -156,11 +183,12 @@ register("tile", {
           const mat = kind !== "rock" ? (mw ||= material("wood", tile.wild, st.leaf)) : (mr ||= material("rock", tile.wild, st.leaf));
           geos.forEach((geo, gi) => {
             const list = all.filter((v) => v[8] % geos.length === gi); if (!list.length) return;
-            const im = new InstancedMesh(geo, mat, list.length);
+            const im = new InstancedMesh(geo, mat, list.length), W = kind !== "rock" && tile.woods?.map((w) => reflectance(w)), of = W && reflectance(tile.wild);
             list.forEach((v, q) => {
               P.set(v[0] - cx - ox, v[1] - cy, v[2] - cz - oz);
               if (kind !== "rock") { Q.setFromAxisAngle(UP, v[3]); M4.compose(P, Q, S.set(v[4], v[5] || v[4], v[4])); const e = M4.elements; for (const o of [0, 8]) e[o + 1] -= v[6] * e[o] + v[7] * e[o + 2]; } // (sheared to lie along the slope: the trunks stay upright)
               else { D.set(Math.sin(v[3]), 0.12, Math.cos(v[3])).normalize(); Q.setFromUnitVectors(Zp, D); Q.setFromAxisAngle(UP, v[3]); M4.compose(P, Q, S.set(v[4], v[5], 11)); }
+              if (W) { const u = Math.min(1, Math.max(0, v[0] / 6400)), k = Math.min(1, Math.max(0, v[2] / 6400)); im.setColorAt(q, TINT.setRGB(...of.map((c, i) => ((W[0][i] * (1 - u) + W[1][i] * u) * (1 - k) + (W[2][i] * (1 - u) + W[3][i] * u) * k) / c))); } // (between two regions: from the one's green to the other's, as the ground)
               im.setMatrixAt(q, M4); if (kind === "rock") im.setColorAt(q, v[7] ? PALE : PLAIN); // (a wall that falls into the water is washed pale)
             });
             im.computeBoundingSphere(); im.instanceMatrix.onUpload(st.gone); im.castShadow = l === 0 && kind !== "fern"; if (kind !== "rock") im.customDepthMaterial = st.shadow; im.receiveShadow = l === 0; im.userData.part = "trees"; G.add(im);

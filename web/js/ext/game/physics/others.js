@@ -6,12 +6,12 @@
 // only one that lies too long (R.latest s in a lane, R.kerb s beside it) is stood up where it is. What time does take
 // back comes home as it was before the blow, never better; a dent in a vehicle that stands stays.
 import { Quaternion, Vector3 } from "../../../vendor/three/three.module.js";
-import { BODY } from "../drive/crash.js";
+import { BODY, hullOf } from "../drive/crash.js";
 import { bodyDiscs } from "../world/place.js";
 import { playable, track } from "./rewind.js";
 
 const Y = new Vector3(0, 1, 0), OFF = 2 /* m beyond the carriageway's edge */, HEAL = 1.5; // s: a parked vehicle's dents come out one after the other
-/** @param R data/game/physics.json rewind; returns: createReturns(); unseen(p [x, y, z]): nobody looks there. → {loose: Map (piece | splinter | vehicle → its record), step(now, dt)}: before returns.step(). */
+/** @param R data/game/physics.json rewind; returns: createReturns(); unseen(p [x, y, z]): nobody looks there. → {loose: Map (piece | splinter | vehicle → its record), owned(v), unable(v), step(now, dt)}: before returns.step(). */
 export function createOthers(S, W, R, returns, unseen) {
   const loose = new Map(), logs = new Map(), rides = new Map(), stood = new WeakMap(), tow = [], rise = [], lies = new Map(), going = new Set(), to = new Vector3(), q1 = new Quaternion(), Q4 = [0, 0, 0, 1]; let cur = null, now = 0;
   const pose = (v) => { Q4[1] = Math.sin(v.h / 2); Q4[3] = Math.cos(v.h / 2); return [[v.x, v.fall || 0, v.y], Q4]; };
@@ -31,6 +31,8 @@ export function createOthers(S, W, R, returns, unseen) {
 
   /** Does somebody come back to v and lift it (features/living.js ridesOn)? */
   const lifted = (v) => { for (const n of S.livingData?.world?.npcs?.values?.() || []) if (n.rides === v.id) return true; return false; };
+  /** They cannot lift v now: one of them lies there or gets up, or has it by the wheel and pulls it clear (each way once), or the bike beside it is in somebody's hands. The time they have (R.latest, R.kerb) runs from the moment they can. */
+  const unable = (v) => !!S.live.beside?.(v) || [...S.livingData?.world?.npcs?.values?.() || []].some((n) => n.rides === v.id && (n.within || n.vitals?.state !== "ok" || !!n.drag?.m && !n.drag.spent));
   /** Is v somebody's who is there for it: the player rode it (theirs whatever its state), or its own people come back to one that still runs? */
   const owned = (v) => !!(v.asRidden || v.mine) || !dead(v.health) && !off(v) && lifted(v);
   const inLane = (v) => (W.space?.clear?.(v.x, v.y) ?? 1) < -0.1, off = (v) => (W.space?.clear?.(v.x, v.y) ?? 0) > OFF; // (features/living.js road; off: thrown so far from the road that nobody rides it on from there, core/traffic.js rejoin: time's)
@@ -53,7 +55,7 @@ export function createOthers(S, W, R, returns, unseen) {
   /** v: nobody's vehicle (or one its people cannot use any more), knocked away; still: a wreck that stands where it is, only its damage goes. */
   function vehicle(L, v, still) {
     const h = v.health, was = stood.get(v) || { x: v.x, y: v.y, h: v.h }, uid = h ? L.uidOf(h) : null;
-    const c = { o: v, v: true, size: "vehicle", of: uid, still_: still, log: null, shown: -1, base: 0, born: now, way: still ? playable(now - HEAL, now, ...pose(v)) : track(now - 1 / 30, ...pose({ ...was, fall: 0 }), R.rate, R.samples), discs: (p, q) => (still ? [] : bodyDiscs(p[0], p[2], 2 * Math.atan2(q[1], q[3]), BODY[v.kind][1], BODY[v.kind][0])), still: () => !v.loose, at: () => pose(v) };
+    const c = { o: v, v: true, size: "vehicle", of: uid, still_: still, log: null, shown: -1, base: 0, born: now, way: still ? playable(now - HEAL, now, ...pose(v)) : track(now - 1 / 30, ...pose({ ...was, fall: 0 }), R.rate, R.samples), discs: (p, q) => (still ? [] : bodyDiscs(p[0], p[2], 2 * Math.atan2(q[1], q[3]), hullOf(v)[1], hullOf(v)[0])), still: () => !v.loose, at: () => pose(v) };
     c.home = still ? null : was;
     c.start = () => { c.log = logs.get(uid) || null; c.shown = c.log ? c.log.states.length - 1 : 0; c.base = c.log ? Math.max(0, c.log.states.findLastIndex(([t]) => t < c.born - R.hero)) : 0; };
     c.carry = (p, q, d, left) => {
@@ -73,7 +75,7 @@ export function createOthers(S, W, R, returns, unseen) {
     const L = S.live;
     if (c.aside()) return false; // (he rides on in it: what it lost waits)
     if (c.still_ && left(c, [...loose.values()].filter((e) => e !== c && e.of === c.of)) === false) return false;
-    return !c.v || !burning(c.o.health) && (!c.still_ || Math.hypot(c.o.x - S.px, c.o.y - S.py) > R.leave);
+    return !c.v || !S.live.inside?.has(c.o.id) && !burning(c.o.health) && (!c.still_ || Math.hypot(c.o.x - S.px, c.o.y - S.py) > R.leave);
   }
 
   /** An event starts back: what the damage of its vehicles was from moment to moment, and what else belongs to those that only stand there with their dents. */
@@ -85,7 +87,7 @@ export function createOthers(S, W, R, returns, unseen) {
     }
   };
   return {
-    loose,
+    loose, owned, unable,
     step(t, dt) {
       for (let i = rise.length; i--;) { const r = rise[i], k = Math.min(1, (r[2] += dt / HEAL)); r[0].fall = r[0].loose ? r[0].fall : r[1] * (1 - k * k * (3 - 2 * k)); if (k === 1 || r[0].loose) rise.splice(i, 1); }
       now = t; const L = S.live, list = L?.debris?.list || [], parked = L?.parked || [];
@@ -95,15 +97,15 @@ export function createOthers(S, W, R, returns, unseen) {
       for (const o of list) if (!loose.has(o) && !o.whose /* (its owner picks it up: social/hats.js) */ && (o.back || o.mount || o.kind)) piece(L, o);
       for (const q of L?.debris?.splinters || []) if (q.t > 0 && loose.get(q)?.there() !== true) { const c = loose.get(q); if (c) { q.held = null; returns.leave(c); loose.delete(q); } splinter(L, q); }
       for (const v of parked) if (BODY[v.kind]) {
-        if (!v.loose) { const s = stood.get(v); if (!s || s.x !== v.x || s.y !== v.y || s.h !== v.h) if (!loose.has(v)) stood.set(v, { x: v.x, y: v.y, h: v.h }); }
+        if (!v.loose && !v.pose) { const s = stood.get(v); if (!s || s.x !== v.x || s.y !== v.y || s.h !== v.h) if (!loose.has(v)) stood.set(v, { x: v.x, y: v.y, h: v.h }); }
         if (v.health) watch(v.health); if (loose.has(v) || v.hand) continue;
         const down = !v.loose && Math.abs(v.fall || 0) > 0.02 && !rise.some((r) => r[0] === v), own = owned(v); if (!down || !own) lies.delete(v);
         if (own) { // (theirs: time leaves it alone; the net: one that lies too long is stood up where it is, as it is, and a borrowed one is back at its place once nobody looks)
-          if (down) { if (!lies.has(v)) lies.set(v, now); if (now - lies.get(v) > (inLane(v) ? R.latest : R.kerb)) { lies.delete(v); rise.push([v, v.fall, 0]); const r = !v.mine && v.health?.uid && rides.get(v.health.uid); if (r && !tow.some((e) => e[0] === v)) tow.push([v, r.home]); } }
+          if (down) { if (!lies.has(v) || unable(v)) lies.set(v, now); if (now - lies.get(v) > (inLane(v) ? R.latest : R.kerb)) { lies.delete(v); rise.push([v, v.fall, 0]); const r = !v.mine && v.health?.uid && rides.get(v.health.uid); if (r && !tow.some((e) => e[0] === v)) tow.push([v, r.home]); } }
           else if (!v.loose && v.health?.uid && rides.has(v.health.uid) && !tow.some((e) => e[0] === v)) rides.delete(v.health.uid); // (parked by its rider: here it belongs now)
         } else if (v.loose) vehicle(L, v, false); else if (dead(v.health) && (!burning(v.health) || returns.his())) vehicle(L, v, true); else if (down) rise.push([v, v.fall, 0]); // (nobody comes for it any more)
       }
-      for (let i = tow.length; i--;) { const [v, h] = tow[i]; if (!parked.includes(v)) tow.splice(i, 1); else if (unseen([v.x, 0, -v.y]) && unseen([h.x, 0, -h.y]) && !bodyDiscs(h.x, h.y, h.h, BODY[v.kind][1], BODY[v.kind][0]).some(([x, y, r]) => returns.someone(x, y, r, 1e9, 1e9, [v]))) { Object.assign(v, h); L.holdParked?.(); tow.splice(i, 1); } } // (ridden far: it stood up again where it fell, and is back at its place once nobody looks, nor stands there)
+      for (let i = tow.length; i--;) { const [v, h] = tow[i]; if (!parked.includes(v)) tow.splice(i, 1); else if (unseen([v.x, 0, -v.y]) && unseen([h.x, 0, -h.y]) && !bodyDiscs(h.x, h.y, h.h, hullOf(v)[1], hullOf(v)[0]).some(([x, y, r]) => returns.someone(x, y, r, 1e9, 1e9, [v]))) { Object.assign(v, h); L.holdParked?.(); tow.splice(i, 1); } } // (ridden far: it stood up again where it fell, and is back at its place once nobody looks, nor stands there)
       going.clear(); for (const c of loose.values()) if (c.v) going.add(c.of);
       for (const [o, c] of loose) {
         if (c.there ? !c.there() : o.mesh ? !list.includes(o) : o.hand || !parked.includes(o)) { drop(c); continue; } // (gone, or someone rides it: it is theirs)

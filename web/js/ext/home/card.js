@@ -3,7 +3,7 @@
 import { t, lang } from "../../i18n.js";
 import { opensIn } from "../../core/gamestate.js";
 import { esc, fixed, int, viOrder } from "../../format.js";
-import { vnTimeText, vnTimeLabel, loadClockDocs } from "../../core/clock.js";
+import { rainLevel, vnTimeText, vnTimeLabel, loadClockDocs } from "../../core/clock.js";
 import { answer } from "../npc/lines.js";
 import { today } from "./today.js";
 
@@ -51,7 +51,7 @@ export function createCard(app, { mem, save, home }) {
     const li = [];
     li.push(["🌕", `${esc(t("Rằm (15th)"))}: ${esc(when(T.moon.ram))} · ${esc(t("Mùng 1"))}: ${esc(when(T.moon.mung1))}`]);
     const w = T.weather;
-    li.push([w ? (w.mm >= 0.2 ? "🌧" : w.cloud >= 70 ? "☁️" : "🌤") : "🌤", w ? `${esc(t("{t} °C, cloud {c} %", { t: fixed(w.t), c: int(w.cloud) }))}${w.mm >= 0.2 ? `, ${esc(t("rain {mm} mm/h", { mm: fixed(w.mm, 1) }))}` : ""}`
+    li.push([w ? (rainLevel(w.mm) > 0 ? "🌧" : w.cloud >= 70 ? "☁️" : "🌤") : "🌤", w ? `${esc(t("{t} °C, cloud {c} %", { t: fixed(w.t), c: int(w.cloud) }))}${rainLevel(w.mm) > 0 ? `, ${esc(t("rain {mm} mm/h", { mm: fixed(w.mm, 1) }))}` : ""}`
       + ` <span class="hm-src">— ${srcLink("noaa_gfs", "GFS (NOAA)")}, ${esc(vnTimeText(w.validAt, lang))}</span>` : `<span class="muted">${esc(t("No fresh weather reading right now."))}</span>`]);
     if (T.rice) li.push(["🌾", `${esc(t("Rice: {stage} ({region} calendar)", { stage: t(STAGE[T.rice.stage]), region: t(D.living.crop_calendar.regions[T.rice.region].name) }))} <span class="hm-src">— ${srcLink("usda_ipad_cropcal", "USDA FAS")}</span>`]);
     if (T.season.length) li.push(["🌸", `${esc(t("In season"))}: ${T.season.slice(0, compact ? 1 : 3).map((s) => link(s.url, name(s))).join(", ")}`]);

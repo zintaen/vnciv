@@ -16,9 +16,13 @@ for (const y of [1990, 1995, 2005, 2012, 2017, 2018, 2022, 2026]) {
 const cars = (y) => ["sedan", "hatch", "suv", "mpv", "pickup", "taxi"].reduce((a, id) => a + share(mixFor(y), id), 0);
 assert.ok(cars(2005) < 0.005 && cars(2010) < 0.02 && cars(2026) > 0.06, "fewer cars before 2010");
 assert.equal(share(mixFor(2017), "escooter"), 0, "no electric scooters before 2018");
-assert.ok(share(mixFor(2026), "escooter") > 0.15);
+assert.ok(share(mixFor(2026), "escooter") > 0.05 && share(mixFor(2026), "escooter") < 0.09, "electric scooters by those on the road, not by the sales");
 assert.ok(share(mixFor(1995), "bicycle") > 0.5 && share(mixFor(2026), "bicycle") < 0.1);
 assert.ok(share(mixFor(2026, { tourist: true }), "xichlo") > 0);
+{ // the regions own as many cars as the household survey says, all else in its measure
+  const V = JSON.parse(readFileSync(new URL("../../../data/vehmix.json", import.meta.url))).regions, f = (r) => ["sedan", "hatch", "suv", "mpv", "pickup", "taxi"].reduce((a, id) => a + share(mixFor(2026, { region: r }), id), 0);
+  for (const [r, v] of Object.entries(V)) { assert.equal(MIX.cars_by_region[r], v.vhlss_2022_per_100_households.cars, r); assert.ok(Math.abs(f(r) / f(null) - v.vhlss_2022_per_100_households.cars / MIX.cars_by_region.all) < 0.01, r); }
+}
 assert.equal(share(mixFor(2026, { big: false }), "container"), 0);
 assert.equal(pick(mixFor(2026), 0), 0);
 assert.equal(pick(mixFor(2026), 0.99999), VEH.length - 1 - (mixFor(2026)[VEH.length - 2] === 1 ? 1 : 0));

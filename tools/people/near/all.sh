@@ -1,0 +1,1 @@
+cd $(dirname $0); R=$(pwd)/../../..; [ -n "$HAIR" ] && blender -b -P hair.py -- g/hair.npz 2>&1 | grep "tris\|Error\|line"; uv run -q --offline --no-project --with numpy python parts.py >/dev/null && node pack.mjs $R g/parts $R/web/assets/game/people/near-w24.gz ; timeout 170 sh pw.sh shot.py "$@" 2>&1 | grep -v "^$" | grep -i "error" | cut -c1-300 | head

@@ -12,9 +12,10 @@ def main(out,rnd=False):
             aa,oo=wallline(q["side"]); g=np.isfinite(oo); FR=[f for f in json.load(open("street.json"))["fronts"] if f["side"]==q["side"]] if Path("street.json").exists() else []; m=(q["a"]+q.get("a1",q["a"]))/2; o=lambda a:min(FR,key=lambda f:max(f["a0"]-a,a-f["a1"]))["o"] if FR else put(*xy(a,float(np.interp(a,aa[g],oo[g])))[0])[1]; m_,o_=m,o(m); E=[(a,o(a)) for a in(q["a"],*([q["a1"]] if "a1" in q else []))]
         else: m_,o_=q["a"],q["o"]; E=[(m_,o_)]
         z=lambda p:float(ground_z(*(np.array([v]) for v in own(p)))[0]); p=world(m_,o_); X=np.r_[p,z(p)+(q.get("y") or UP.get(k,2.6 if k=="code" else 0.))]
+        face=next((s.get("face") for s in json.load(open("street.json")).get("signs",[]) if s.get("code") and abs(s["a"]-q["a"])+abs(s["o"]-q["o"])<.1),None) if k=="code" and Path("street.json").exists() else None  # (1: read by who goes the way of a, -1: against it; from abeam or behind nobody can)
         for c in C:
             r=float(np.linalg.norm(c.C-X)); ok=c.px(X[None])[2]
-            if ok[0] and (5 if wide else 2.)<r<(18 if wide else 12) and c.light>60 and (c.pano or not rnd): L.append((c.date>="2025",-abs(r-(9 if wide else 5)),c.name,c,r))
+            if ok[0] and (5 if wide else 2.)<r<18 and (not face or (m_-own(c.C)[0])*face>.5*r) and c.light>60 and (c.pano or not rnd): L.append((c.date>="2025",-abs(r-(9 if wide else 5)),c.name,c,r))
         L.sort(key=lambda t:t[:3],reverse=True); days=[]; I=Image.new("RGB",(1400,700)); V[q["q"]]=[]
         for *_,c,r in L:
             if c.date in days: continue

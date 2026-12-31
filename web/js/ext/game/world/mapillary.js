@@ -170,7 +170,8 @@ export async function ensureMapillaryForScene(layer, C) {
   return counts.reduce((sum, n) => sum + n, 0);
 }
 
-/** Lazy-fetch overlapping spatial .geojson.gz shards for z12 street tile -> number of newly added features. */
+/** Lazy-fetch overlapping spatial .geojson.gz shards for z12 street tile -> number of the tile's features that were not in when this was asked (0 when its files had
+ *  come before: the files' own numbers were answered each time, so detail/draw.js laid the signs of every square near the player again each second). */
 export async function ensureMapillaryForTile(layer, tile) {
   if (!layer?.shards?.length || !tile) return 0;
   const box = [
@@ -181,8 +182,9 @@ export async function ensureMapillaryForTile(layer, tile) {
   ];
   const want = layer.shards.filter((s) => !Array.isArray(s.mapBounds) || boxesOverlap(s.mapBounds, box));
   if (!want.length) return 0;
-  const counts = await Promise.all(want.map((s) => loadShard(layer, s)));
-  return counts.reduce((sum, n) => sum + n, 0);
+  const known = () => layer.byTile.get(`${tile.x}/${tile.y}`)?.length || 0, had = known();
+  await Promise.all(want.map((s) => loadShard(layer, s)));
+  return known() - had;
 }
 
 const gridKey = (x, y) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
@@ -321,7 +323,7 @@ export function placeSigns(candidates, sp, existingSpots = [], {
       const walk = (x, y) => drawn(x, y) && alone(x, y) && (pass(x, y) || (loose ||= [x, y], false));
       at = kerb(NEAR, [...offsets(half), ...out], walk);
       if (!at) { let p = null, D = 12; gridAny(spotGrid, fx, fy, 24, (q) => { const d = room(q) ? side(q.x, q.y, 12) : D; if (d < D) { D = d; p = q; } return false; }); if (p) { join(p); continue; } }
-      if (!at && half < 0.8) { let D = 12; for (const [x, y, R] of sp.hang?.(fx, fy, 24) || []) { const d = side(x, y, 12), X = x + Math.sin(yaw) * R, Y = y - Math.cos(yaw) * R; if (d < D && alone(X, Y) && !sp.occ?.near(X, Y, 1.2).some((q) => Math.hypot(q[0] - x, q[1] - y) > 0.05) /* (no trunk's limbs before its face) */ && off(X, Y) >= Math.min(0.3, half)) { D = d; at = [X, Y]; hung = true; } } }
+      if (!at && half < 0.8) { let D = 12; for (const [x, y, R] of sp.hang?.(fx, fy, 24) || []) { const d = side(x, y, 12), X = x + Math.sin(yaw) * R, Y = y - Math.cos(yaw) * R; if (d < D && on((X - fx) * dx + (Y - fy) * dy) && alone(X, Y) && !sp.occ?.near(X, Y, 1.2).some((q) => Math.hypot(q[0] - x, q[1] - y) > 0.05) /* (no trunk's limbs before its face) */ && off(X, Y) >= Math.min(0.3, half)) { D = d; at = [X, Y]; hung = true; } } }
       const LONG = [10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30].flatMap((b) => [-b, b]), ks = [...offsets(half), ...out], beside = (x, y) => drawn(x, y) && alone(x, y);
       if (!at && loose) at = kerb(LONG.filter((b) => Math.abs(b) <= 12.5), ks, walk) || loose;
       if (!at) at = kerb(LONG, ks, walk) || loose;

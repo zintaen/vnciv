@@ -28,12 +28,12 @@ export function shareBlow(E, a, b) {
 }
 
 // --- what stands rooted ---------------------------------------------------------------------------------------------------
-const STEEL = 235e6, WOOD = 40e6, UP = 0.5; // Pa (yield; bending), m: how high a bumper meets it
-/** A steel tube d m thick with a wall of t m: → {hold: N, turn: J a radian (its plastic moment), flat: J to lie}. */
-export const tube = (d, t) => { const M = STEEL * t * d * d; return { hold: M / UP, turn: M, flat: (M * Math.PI) / 2, w: d }; };
+const UP = 0.5; // m: how high a bumper meets it. MPa: steel's yield, wood's strength (data/game/physics.json materials)
+/** A steel tube d m thick with a wall of t m, that yields at Y MPa: → {hold: N, turn: J a radian (its plastic moment), flat: J to lie}. */
+export const tube = (d, t, Y) => { const M = Y * 1e6 * t * d * d; return { hold: M / UP, turn: M, flat: (M * Math.PI) / 2, w: d }; };
 export const CONCRETE = { hold: 1.2e5, flat: 5e3, w: 0.25 };
-/** A trunk d m thick: it leans, then breaks. */
-export const trunk = (d) => ({ hold: (WOOD * Math.PI * (d / 2) ** 3) / 4 / UP, flat: 2e4 * d, w: d, lean: d <= 0.15 ? 5 : 0, wood: true });
+/** A trunk d m thick, of wood that holds S MPa: it leans, then breaks. */
+export const trunk = (d, S) => ({ hold: (S * 1e6 * Math.PI * (d / 2) ** 3) / 4 / UP, flat: 2e4 * d, w: d, lean: d <= 0.15 ? 5 : 0, wood: true });
 /** A blow of a vehicle {kind, m, k: N/m, its own} at v m/s against what stands rooted (tube(), CONCRETE, trunk()): the force stops at what it holds,
  *  what is over bends it (steel) or breaks it. → {own: the vehicle's, keeps: the share of its speed it goes on with, bend: rad
  *  it stays bent or leaning, down}. */
@@ -52,19 +52,22 @@ export function meetRooted(a, thing, v) {
 let HURT = null;
 /** data/game/hurt.json, once at the start (live.js). */
 export const setHurt = (json) => { HURT = json; };
+const standsOf = (kind, part) => { const T = HURT?.[LIGHT(kind) ? "moto" : "car"]; return T?.[part] || T?.[part.replace(/_[frm]?[lr]?$/, "")]; };
+/** Whether a lamp is dark, a horn silent after a blow of u m/s. */
+export const deadBy = (kind, part, u) => { const p = standsOf(kind, part); return u >= (p?.dead ?? p?.loose ?? 3); };
 /** The step a part is at after a blow of u m/s: 0 whole, 1 dented or cracked, 2 loose, 3 off. */
 export function stepOf(kind, part, u) {
-  const T = HURT?.[LIGHT(kind) ? "moto" : "car"], n = part.replace(/_(f|r)?(l|r)?$/, ""), p = T?.[part] || T?.[n];
+  const p = standsOf(kind, part);
   return !p ? 0 : p.off != null && u >= p.off ? 3 : p.loose != null && u >= p.loose ? 2 : p.dent != null && u >= p.dent ? 1 : 0;
 }
-/** The parts a blow reaches: side F B L R; u, w: −1..1 along the vehicle (front +) and across it (left +). */
+/** The parts a blow reaches (its lamps: dents.js lampsHit): side F B L R; u, w: −1..1 along the vehicle (front +) and across it (left +). */
 export function partsAt(kind, side, u, w, narrow = false) {
   const end = side === "F" || side === "B", s = w > 0 ? "l" : "r", x = end ? (side === "F" ? "f" : "r") : u > 0 ? "f" : "r";
-  if (LIGHT(kind)) return side === "F" ? ["headlamp", "apron", "fender_f", "handlebar", "fork", "wheel_f"] : side === "B" ? ["tail_lamp", "plate_holder", "rail", "wheel_r"] : ["panel", `mirror_${s}`, "stand", s === "r" ? "muffler" : "centre_stand", ...(Math.abs(u) > 0.55 ? [`wheel_${x}`] : [])];
+  if (LIGHT(kind)) return side === "F" ? ["apron", "fender_f", "handlebar", "fork", "wheel_f"] : side === "B" ? ["plate_holder", "rail", "wheel_r"] : ["panel", `mirror_${s}`, "stand", s === "r" ? "muffler" : "centre_stand", ...(Math.abs(u) > 0.55 ? [`wheel_${x}`] : [])];
   if (!end) return [...(u > 0.35 ? ["wing_" + s] : u > -0.12 ? ["door_f" + s] : u > -0.5 ? ["door_r" + s] : []), ...(u > 0.1 ? ["mirror_" + s] : []), ...(Math.abs(Math.abs(u) - 0.62) < 0.2 ? [`wheel_${x}${s}`] : [])];
   const mid = Math.abs(w) < 0.35, L = side === "F" ? ["bumper_f", "bonnet", "windscreen"] : ["bumper_r", "trunk", "back_glass"];
-  if (narrow && mid) return L; // (a post in the middle: between the lamps)
-  for (const q of mid ? ["l", "r"] : [s]) L.push(`lamp_${x}${q}`, ...(side === "F" ? ["wing_" + q] : []));
+  if (narrow && mid) return L;
+  if (side === "F") for (const q of mid ? ["l", "r"] : [s]) L.push("wing_" + q);
   if (!mid) L.push(`wheel_${x}${s}`); // (a corner: the wheel behind it)
   return L;
 }

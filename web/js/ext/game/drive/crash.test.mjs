@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apart, groundOf, liftersOf, pull, stuckFor, BODY, RIDER_KG, boxContact, boxDist, collide, flightFacing, pedThrow, riderThrow, setLoose, stepLoose, DOWN_MU } from "./crash.js";
-import { boardPath, createVehicle, modelSteer, stepLivingVehicle, stepVehicle } from "./vehicle.js";
+import { apart, closePairs, groundOf, liftersOf, pull, stuckFor, BODY, RIDER_KG, boxContact, boxDist, collide, flightFacing, pedThrow, riderThrow, setLoose, stepLoose, DOWN_MU } from "./crash.js";
+import { boardPath, createVehicle, modelSteer, stepLivingVehicle } from "./vehicle.js";
 import { VEHICLE_SPECS, createDriveState, stepDriveDynamics } from "./specs.js";
 import { throwBody, stepRagdollSlide } from "../social/combat.js";
 import { createSocialWorld, stepSocialWorld, stepThrown, syncBubble } from "../social/bubble.js";
@@ -99,7 +99,7 @@ test("a struck vehicle slides to rest, a wall stops it, and a slow touch of a tr
   while (stepLoose(w, 1 / 60, (x) => x > 3) && n++ < 900);
   assert.ok(n < 600 && w.x < 3.01 && w.v === 0, `${n} ${w.x}`);
   const st = createVehicle("sedan", 0, 0, 0); st.v = 1;
-  const ev = stepVehicle(st, {}, 0.05, { others: [other("sedan", 4.45, 0, 0, { minHit: 2.5 })] });
+  const ev = stepLivingVehicle(st, {}, 0.05, { others: [other("sedan", 4.45, 0, 0, { minHit: 2.5 })] });
   assert.ok(!ev.some((e) => e.type === "struck") && st.x < 0.01);
 });
 
@@ -176,4 +176,10 @@ test("a post stands where the bike is to be lifted: it is pulled clear, and nobo
     for (; t < 20; t += 1 / 30) { at = place(); if (Math.hypot(at.x - man.x, at.y - man.y) < 0.5) break; const s = stuckFor(man, at, t * 1000), d = Math.hypot(man.x - at.x, man.y - at.y); if (s > 3) pull(w, ((man.x - at.x) / d) * 0.017, ((man.y - at.y) / d) * 0.017, [], solid); if (s > 10 && d < 1.3) break; }
     worst = Math.max(worst, t); far = Math.max(far, Math.hypot(w.x, w.y)); }
   if (process.env.WHY) console.log("longest wait", worst, "pulled at most", far); assert.ok(worst < 20 && far <= 0.9, `${worst} ${far}`);
+});
+
+test("the pairs of vehicles that can touch: the same as each compared with each, in the same order, and few in a jam of hundreds", () => {
+  let u = 7; const r = () => (u = (u * 16807) % 2147483647) / 2147483647, A = Array.from({ length: 900 }, () => ({ x: r() * 400 - 200, y: r() * 60, len: r() < 0.1 ? 10 : 1.9 })), P = closePairs(A, (a) => a.len), all = [];
+  for (let i = 0; i < A.length; i++) for (let k = i + 1; k < A.length; k++) if (Math.hypot(A[i].x - A[k].x, A[i].y - A[k].y) < (A[i].len + A[k].len) / 2 + 4) all.push([i, k]);
+  assert.deepEqual(P, all); assert.ok(P.length < 900 * 899 / 2 / 20, `${P.length} pairs`); assert.deepEqual(closePairs([], () => 0), []);
 });

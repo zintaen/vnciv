@@ -161,4 +161,8 @@ assert.deepEqual(footprint({ x: 10, y: 20 }, { min: [-1, 0, -2], size: [2, 5, 4]
   assert.equal(standIn({ ...base, template: "bridge", lines: [sq(0, 9)] }, { foot: [[0, 0], [9, 0], [9, 9]] }), null);
   assert.equal(standIn({ ...base, template: "hindu", ring: sq(0, 90) }), null); // (grounds, no building)
 }
+{ // a modelled place without a registry row (Hồ Con Rùa) is a block of its model's foot and height, at its true place
+  const { placeRow } = await import("./landmarks.js"), foot = [[-4, -4], [4, -4], [4, 4], [-4, 4]], q = standIn(placeRow("lma_x", { size: [50, 21.7, 50], foot, place: { x: 100, y: 200 } }));
+  assert.equal(q.parts.length, 1); assert.equal(q.parts[0][0], 21.7); assert.deepEqual(q.parts[0].slice(6, 10), [96, 196, 104, 196]);
+}
 console.log("landmarks.test.mjs ok");

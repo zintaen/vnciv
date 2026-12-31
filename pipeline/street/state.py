@@ -11,7 +11,7 @@ def one(text, ok, version):
     D = json.loads(text)
     T = [t for k in ITEMS for t in D.get(k, [])]
     sha = dated.seal(text)
-    st = "inferred" if D.get("inferred", 0) > .5 else "again" if D.get("rules") != version else "approved" if sha in ok else "measured"
+    st = "inferred" if D.get("inferred", 0) > .5 else "again" if not rules.stands(D.get("rules"), version) else "approved" if sha in ok else "measured"
     return dict(state=st, street=D["id"], inferred=D.get("inferred", 0), newest=max((t["date"] for t in T if t.get("date")), default=None), items=len(T), sha=sha), D.get("stretches", [])
 
 

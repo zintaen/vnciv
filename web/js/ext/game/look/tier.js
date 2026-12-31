@@ -29,13 +29,15 @@ const STRONG = /apple m\d|geforce|\brtx\b|quadro|radeon(\(tm\))? (rx|pro)(?! veg
 export const isSoftwareGpu = (gpu = "") => SOFT.test(gpu);
 
 /** Read the active WebGL/WebGPU renderer name string safely. */
+const names = new WeakMap(); // (the driver answers only once all it was given is done: asked again for every program built, it cost the loading 1 s)
 export function rendererName(r) {
   try {
     const gl = r?.getContext?.();
     if (!gl) return "";
+    const known = names.get(gl); if (known) return known;
     const ext = gl.getExtension?.("WEBGL_debug_renderer_info");
     const name = String(gl.getParameter?.(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
-    return name === "Apple GPU" && gl.getExtension?.("WEBGL_compressed_texture_astc") ? "Apple M1 or later (Safari)" : name; // (Safari hides the name on every Mac; only the M chips read ASTC)
+    const said = name === "Apple GPU" && gl.getExtension?.("WEBGL_compressed_texture_astc") ? "Apple M1 or later (Safari)" : name; names.set(gl, said); return said; // (Safari hides the name on every Mac; only the M chips read ASTC)
   } catch {
     return "";
   }

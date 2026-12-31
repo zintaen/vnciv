@@ -69,7 +69,10 @@ assert.ok(ids("animal", { region: "north", h: 23 }).includes("animal.air.bat") &
 assert.deepEqual(visualOf("flora.tree.mai_tet"), { model: "cay_mai", sprite: "mai" });
 assert.equal(visualOf("prop.street.stool_plastic").model, "stool_plastic", "spawn.json's interim stub");
 assert.ok(ids("prop", { region: "south", day: dayOf(at("2026-02-10T09:00:00")) }).includes("flora.tree.mai_tet") && !ids("prop", { region: "north", day: dayOf(at("2026-02-10T09:00:00")) }).includes("flora.tree.mai_tet"));
-assert.ok(share("prop", { region: "south", day: dayOf(at("2026-02-10T09:00:00")) }, "flora.tree.mai_tet") > 0.1);
+// its weight at Tết beside what the game draws by lot (activities.json: "?prefix|prefix"), not beside every prop there is: a new drain or crossing sign takes nothing from it
+const LOT = [...new Set(ACTS.flatMap((a) => a.props).filter((p) => p[0] === "?").flatMap((p) => p.slice(1).split("|")))];
+assert.ok(LOT.includes("prop.stall") && LOT.includes("prop.street_trade"), `what is drawn by lot: ${LOT}`);
+assert.ok(share("prop", { region: "south", day: dayOf(at("2026-02-10T09:00:00")), prefixes: [...LOT, "flora.tree.mai_tet"] }, "flora.tree.mai_tet") > 0.1);
 let seen = new Set();
 for (let i = 0; i < 200; i++) seen.add(pickKind("vessel", { region: "coast" }, (i + 0.5) / 200));
 assert.ok(seen.size >= 3, "a mix, not one kind");

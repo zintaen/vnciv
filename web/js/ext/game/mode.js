@@ -52,6 +52,7 @@ import { due, isSoftwareGpu, rendererName } from "./look/tier.js";
 import { mapillaryCreditHtml } from "./world/mapillary.js";
 import { creditLines } from "./credits.js";
 import { createDrs } from "./drs.js";
+import { quayAhead, wade } from "./social/swim.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
 /** A restored context answers every delete of what went with the lost one with an error, and geometries that outlive a world
  *  (the kit's, the people's) ask for it long after: from here on only what was made since is deleted. */
@@ -82,9 +83,9 @@ const VEHICLE_PROMPT = {
 // swimming (the reference's, measured on its own player state): the feet 1.25 m under the water's surface; the body eases
 // in and out with this time constant (s); the stroke's speed follows the keys with this one (s: the water's drag, its ~1 s
 // from a standstill to 1.5 m/s)
-const SWIM_D = 1.25, SWIM_EASE = 0.2, SWIM_TAU = 0.35, SWIM_CAM = 0.86; // (SWIM_CAM: the boom in the water, as the reference's 4.8 m to the head against 5.6 on land)
+const SWIM_D = L.SWIM_D, SWIM_EASE = 0.2, SWIM_TAU = 0.35, SWIM_CAM = 0.86; // (SWIM_CAM: the boom in the water, as the reference's 4.8 m to the head against 5.6 on land)
 const LABEL_A = 0.72, LABEL_FADE = 0.15; // the places' labels: their opacity, and the fade (s) while one lies on a HUD box (clearTop)
-const HUD_BOXES = ".gm-mini, .gm-place, .gm-clock, .gm-gear, .gm-chatbtn, .gm-chat, .gm-set, .gm-prompt, .gm-toast > div, .gm-note";
+const HUD_BOXES = ".gm-mini, .gm-place, .gm-clock, .gm-gear, .gm-bug, .gm-chatbtn, .gm-chat, .gm-set, .gm-prompt, .gm-toast > div, .gm-note";
 const TOP = 1.55, GAP_M = 0.2; // the procedural avatar's head top (m; a rigged figure has its own: userData.top) and the gap over it to a name plate or bubble
 /** A turn of the event loop in idle time (≤ 250 ms away): between build stages V8 gets to collect the last
  *  stage's garbage. */
@@ -157,6 +158,7 @@ export const ICON = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill
 function alertBox(msg) { const d = document.createElement("div"); d.className = "gm-alert"; d.setAttribute("role", "alert"); d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 5000); }
 
 class Session {
+  swimD() { return SWIM_D * (this.me?.userData.char?.spec?.scale || 1); }
   constructor(app, opts) {
     this.app = app; this.opts = opts; this.t0 = performance.now(); this.firstMs = null;
     this.gs = GS.store(store()); // the GameState (core/gamestate.js): read through this.save, changed only by this.gs.dispatch
@@ -165,7 +167,7 @@ class Session {
     this.yaw = 0; this.pitch = L.CAM.pitch; this.dist = L.CAM.dist; this.fov = L.CAM.fov; this.vel = [0, 0]; // close behind the player, a little above (logic.js CAM); wheel or pinch to move out
     this.px = 0; this.py = 0; this.ph = 0;
     this.peers = new Map(); this.bubbles = [];
-    this.raf = 0; this._kickT = 0; this.last = 0; this.frames = 0; this.cost = 0; this.costU = 0; this.costN = 0; this.looked = true;
+    this.raf = 0; this._kickT = 0; this.held = false; this.last = 0; this.frames = 0; this.cost = 0; this.costU = 0; this.costN = 0; this.looked = true;
     this.online = null; this.player = null; this.room = null; this.inRoom = 0;
     this.lastSent = 0; this.lastPos = ""; this.near = null; this.nearT = 0; this._stepDt = null;
     this.hitStopMs = 0; this.shakeT = 0; this.shakeDur = 0; this.shakeMag = 0; this.shakePhase = 0;
@@ -491,14 +493,14 @@ class Session {
     const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { onStep: (u) => P.set("build", u), lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], relief, rim: () => import("./country.js").then((m) => m.rimHeights((x, y) => L.toMap(C, x, y), C.half_m)), land: () => import("./country.js").then((m) => m.landRound((x, y) => L.toMap(C, x, y), C.half_m)), pop, pause: this.below ? underTurn : screenTurn, lodTier: initTier, onMapillary: this.onMapillary.bind(this) });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
-    Promise.all([lmReg, import("./landmarks.js")]).then(([reg, LM]) => { built.kept = LM.keeper(reg, id, C.map, C, built.keptFar); });
+    Promise.all([lmReg, import("./landmarks.js"), K.loadPhysics().catch(() => null)]).then(([reg, LM, D]) => { if (D) LM.setKept(D); built.kept = LM.keeper(reg, id, C.map, C, built.keptFar); });
     const soft = isSoft || (!gpu && isSoftwareGpu(rendererName(this.world.renderer)));
     this._rekind = lifeMod ? (ms) => { if (this.world && this.C) this.world.setLifeKinds?.(lifeMod.kindsFor(this.C, lifeVm, ms ?? Date.now())); } : null;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
     this.look = this.LK.attachLook(this.world, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
     this._syncDrs();
-    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this), onMapillary: this.onMapillary.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this), onMapillary: this.onMapillary.bind(this), first: this.alone.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
     else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
     if (this.below && this.opts.under?.at && Math.max(Math.abs(this.opts.under.at[0] - C.map.x), Math.abs(this.opts.under.at[1] - C.map.y)) * 200 < C.half_m) kitA.then((A) => A.holdLate((async () => { while (S === this && this.C === C && (this.below || this.flight)) await new Promise((r) => setTimeout(r, 250)); })()));
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; this._syncDrs(); }
@@ -509,6 +511,7 @@ class Session {
     const at = this.again || this.save.pos, st = at?.city === id ? L.savedSpot(C, at) : this.world.start;
     [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.camT = null; this.vel = [0, 0]; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
     this.yaw = st.yaw; this.ph = this.face = this.yaw;
+    await this.world.arrive?.(this.px, this.py, this.below ? underTurn : screenTurn); if (S !== this || this.C !== C) return false;
     await idleTurn();
     if (S !== this || this.C !== C) return false;
     this.live.onWorld(this.world, C);
@@ -597,6 +600,7 @@ class Session {
         this.stream.update(...L.toMap(C, this.px, this.py), "walk"); await new Promise((r) => setTimeout(r, 50));
         if (S !== this || this.C !== C) return false;
       }
+      if (!soft || this.world.admits) await (await kitA).layAll(this.world.camera.position, this.below ? underTurn : screenTurn); // (lamps, rails, signs: they stand in the first picture; without a graphics chip they come in the pictures after it: laying them kept the figure waiting 12 s)
     } finally { this.entering = false; }
     P.set("round", 1);
     if (S !== this || this.C !== C) return false;
@@ -607,8 +611,11 @@ class Session {
     requestAnimationFrame(() => this.el.classList.remove("gm-xfade"));
     this.room?.close(); this.room = null;
     if (!this.looking) this.connect();
+    let stood = null;
     if (soft) {
-      if (!this._kickT) this._kickT = setTimeout(() => { this._kickT = 0; this.kick(); }, 0);
+      // The browser's next turn comes once the picture painted above stands on the screen; asked for at once, the second one kept both back. And a tenth
+      // of a second for what waits there (a key, a click): a second picture takes ten seconds and more, and nothing is answered meanwhile.
+      this.held = true; stood = new Promise((r) => requestAnimationFrame(() => setTimeout(r, 100))); stood.then(() => { this.held = false; this.kick(); });
     } else {
       this.kick();
     }
@@ -617,7 +624,7 @@ class Session {
       ? new Promise((r) => setTimeout(r, 16))
       : new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     const stop = () => this.world !== w || S !== this;
-    afterFrame().then(async () => {
+    (stood || afterFrame()).then(async () => {
       while (!stop() && this.below && !this.near) await new Promise((r) => setTimeout(r, 100)); // (under the map: the way down first, ext/twofive/seam.js)
       if (stop()) return;
       let A = null, packs = [], anP = null;
@@ -672,6 +679,8 @@ class Session {
     });
     return true;
   }
+  /** Is the player still without the figure, or the street without people? */
+  alone() { return !(this.me?.userData.char && this.live?.crowd); }
   /** What is still loading round the player, on the one sign (ext/loadsign.js). */
   signLoad() {
     const now = performance.now(); if (this.below || now - (this.signT || 0) < 300) return;
@@ -709,7 +718,7 @@ class Session {
       else this.answer("act", a); // (a feature's button: features/*.js act)
     });
     this.onKey = (e) => {
-      if (S !== this || this.below) return;
+      if (S !== this || this.below || this.onHold) return;
       // (a capture listener: the atlas's own shortcuts, "/", "?", WASD panning, L, never see a key; Esc goes on to its stack)
       if (e.key !== "Escape") e.stopPropagation();
       if (e.metaKey && e.type === "keydown" && e.key !== "Meta") return; // (⌘P, ⌘F, ⌘M: the browser's; and macOS never tells when such a key is let go)
@@ -826,7 +835,7 @@ class Session {
   // --- the loop: ≤ 30 fps, nothing while unfocused or hidden -------------------------------------------------------------
   kick() {
     if (this._kickT) { clearTimeout(this._kickT); this._kickT = 0; }
-    if (S !== this || this.below || this.broken || this.raf || !(this.world || this.pv) || document.hidden || !this.looked || (this.entering && this.world && !this.pv)) return;
+    if (S !== this || this.below || this.onHold || this.held || this.broken || this.raf || !(this.world || this.pv) || document.hidden || !this.looked || (this.entering && this.world && !this.pv)) return;
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
   stop() {
@@ -886,7 +895,8 @@ class Session {
     this.shakeDur = Math.max(this.shakeDur || 0, d);
     this.shakeT = Math.max(this.shakeT || 0, d);
   }
-  update(dt, ts) {
+  update(dt, ts) { const w = this.world; w?.asks?.(true); try { return this.reckon(dt, ts); } finally { w?.asks?.(false); } } // (world.js surface)
+  reckon(dt, ts) {
     if (this.answer("aloft", dt)) return; // (features/flight.js: the city view, before a place is chosen)
     const rawDt = dt;
     if (rawDt > 0) this._stepDt = rawDt;
@@ -942,7 +952,7 @@ class Session {
       this.vel[0] = this.vel[1] = 0;
       g = this.world.surface(this.px, this.py);
       const wl = this.world.water?.(this.px, this.py) ?? null;
-      if (wl != null && this.sink) g += (wl - SWIM_D - g) * this.sink;
+      if (wl != null && this.sink) g += Math.max(0, wl - this.swimD() - g) * this.sink;
     } else if (car && !lm) { // G5d: riding any vehicle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
       const di = this.answer("driveInput") || {};
       const gpGas = !uiOpen && gp ? Math.max(gp.throttle || 0, Math.max(0, gp.moveY || 0)) : 0;
@@ -960,9 +970,9 @@ class Session {
       if (this.live.car) {
         this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
         if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
-        g = (VKINDS[car.st.kind]?.watercraft ? (this.world.water?.(this.px, this.py) ?? this.world.surface(this.px, this.py)) : this.world.surface(this.px, this.py)) + (car.st.bob || 0);
+        g = (VKINDS[car.st.kind]?.watercraft ? (this.world.water?.(this.px, this.py) ?? this.world.surface(this.px, this.py)) : this.world.surface(this.px, this.py) + this.live.offGround()) + (car.st.bob || 0);
       } else {
-        g = this.world.surface(this.px, this.py);
+        g = this.world.surface(this.px, this.py) + (this.leap?.b.air ? this.leap.b.z : 0); // (thrown off over a river: the view stays up with him)
       }
     } else if (lm) {
       this.vel[0] = this.vel[1] = 0;
@@ -978,6 +988,8 @@ class Session {
         const d = L.step(0, 0, [ix, iy], this.yaw, 1, 1, Infinity) || [0, 0], n = Math.hypot(d[0], d[1]), r = this.foot ||= { v: 0, t: 0 };
         sp = n ? L.footPace(r, pace, run, Math.min(this.made || 0, (this.vel[0] * d[0] + this.vel[1] * d[1]) / n), dt) : (r.v = r.t = 0, sp);
       }
+      if (this.brace != null) sp = Math.min(sp, this.brace); // (features/superhero.js: winding up a blow, dealing one, down on one knee)
+      if (this.wade) sp *= 1 - 0.55 * this.wade;
       // a stop (no key, still moving): the deceleration ends in step with the feet (live.js stopTau: the body comes to rest
       // as the gait reaches its next feet-under-the-body phase), not mid-stride with a foot to slide back under it
       const v0 = Math.hypot(this.vel[0], this.vel[1]);
@@ -989,7 +1001,7 @@ class Session {
       else if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         const W = this.world, own = W.occupant?.(this.px, this.py, 0.4); // (never through a thing; out of one it stands in)
         const fx = this.px, fy = this.py;
-        [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], W.solid ? (x, y, r) => W.solid(x, y, r, own, null, fx, fy, true) : W.block.hit); // (water is no wall: the player swims)
+        [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], W.solid ? (x, y, r) => W.solid(x, y, r, own, null, fx, fy, true) || (this.swim && quayAhead(fx, fy, x, y, W.water, W.surface)) : W.block.hit); // (water is no wall: the player swims; a quay too high for him is one)
         this.ph = s[2]; this.fresh = false;
       } else if ((this.inT = (this.inT || 0) + dt) > 0.5) { // standing still: inside a footprint, or a spawn the street tiles drew walls around? out to the nearest free spot
         this.inT = 0;
@@ -1008,30 +1020,31 @@ class Session {
       if (wl != null) this.wl = wl;
       this.swim = wl != null;
       this.sink = (this.sink || 0) + ((this.swim ? 1 : 0) - (this.sink || 0)) * (1 - Math.exp(-dt / SWIM_EASE));
-      if (this.sink < 1e-3) this.sink = 0; else g += (this.wl - SWIM_D - g) * this.sink;
+      if (this.sink < 1e-3) this.sink = 0; else g = wade(this.me.position.y, g, this.wl, this.swimD(), this.swim, !!this.fall, dt); // (social/swim.js)
+      let bed; this.wade = fg === undefined && wl == null && this.stream?.pondAt && g - (bed = this.stream.heightAt(this.px, this.py) ?? g) < 0.4 ? this.stream.pondAt(this.px, this.py) : 0; if (this.wade) g = bed - this.wade; /* (a street square's surface is laid 0.3 m over the country's ground) */ // (a pond or a ditch is waded through on its bed, not walked over; off a road or a bridge over it)
       this.fall = fg === undefined ? L.stepDown(this.fall, this.px, this.py, g, dt) : null; // (off a quay or a kerb: down as a body falls)
       if (this.fall) g = this.fall.z;
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
       this.made = moved;
       moved *= this.phys?.share ?? 1; // (against a thing that gives way only slowly: physics/street.js)
-      if (this.swim && !this._wasSwim) { this.world?.splash?.(this.px, this.py, 1.35); this._swimRipT = 0; }
+      const under = this.swim && g <= this.wl; // (off a quay he splashes where he meets the water, not at the edge)
+      if (under && !this._wasSwim) { this.world?.splash?.(this.px, this.py, 1.35 + Math.max(0, (this.fall?.v || 0) - 2) / 3); this._swimRipT = 0; }
       else if (!this.swim && this._wasSwim) { this.world?.splash?.(this.px, this.py, 0.85); this._swimRipT = 0; }
-      this._wasSwim = this.swim;
+      this._wasSwim = under;
       this.world.setSwimmer?.(this.sink > 0 ? this.me : null); // (the water shows their body: systems/ground.js)
       if (this.swim) {
         this._swimRipT = (this._swimRipT || 0) + dt;
         if (moved > 0.35 && this._swimRipT >= 0.42) { this.world?.splash?.(this.px, this.py, 0.72); this._swimRipT = 0; }
         else if (this._swimRipT >= 1.15) { this.world?.splash?.(this.px, this.py, 0.35); this._swimRipT = 0; }
       }
-      this.me.position.set(this.px, g, -this.py);
       this.face = L.turnFace(this.face ?? this.ph, this.ph, pace[run ? 1 : 0], dt); // (the figure turns toward the heading at a capped rate)
-      this.me.rotation.y = Math.PI - this.face;
+      if (!this.live?.car) { this.me.position.set(this.px, g, -this.py); this.me.rotation.y = Math.PI - this.face; } // (got in just now, in livingMove: he hangs on the seat, a place in the street would be hundreds of metres beside it for one picture)
     }
-    const pose = car ? null : lm?.clip || (this.sink > 0.5 ? "swim" : this.pose || null); // (the air's poses: features/jump.js; the swim; pillion seat)
+    const pose = car ? null : lm?.clip || (this.sink > 0.5 && this.me.position.y < this.wl - 0.6 ? "swim" : this.pose || null); // (the air's poses: features/jump.js; the swim; pillion seat)
     // (the gait strides at the speed along the figure's facing, backwards while it still faces away in a 180° turn: the
     // stance foot stays planted; striding on at the body's speed slid it 1.85 m over a walking 180°)
     this.world.stand?.(this.px, this.py, g); // (on a bridge or under it: what the next step stands on)
-    const footGround = (!car && !this.swim && this.world?.surface) ? (wx, wz) => (this.feetZ ? this.me.position.y : this.world.surface(wx, -wz)) : null; // (on a roof that is his ground: with the street's the figure stood down inside the house)
+    const footGround = (!car && !this.swim && this.world?.surface) ? (wx, wz) => (this.feetZ || this.wade ? this.me.position.y : this.world.surface(wx, -wz)) : null; // (on a roof that is his ground: with the street's the figure stood down inside the house; wading, the pond's bed: the feet were planted on the water)
     const nearLook = (!car && this.near?.x != null && Math.hypot(this.near.x - this.px, this.near.y - this.py) < 6)
       ? { x: this.near.x, y: (this.world?.surface?.(this.near.x, this.near.y) ?? g) + 1.15, z: -this.near.y }
       : null;
@@ -1040,6 +1053,7 @@ class Session {
     if (!this.live?.car && !drone && Math.hypot(this.px - hx, this.py - hy) > 1) { this.fall = null; g = this.world.surface(this.px, this.py) + (this.feetZ || 0); this.me.position.set(this.px, g, -this.py); } // (set down elsewhere by a feature, the clinic's door: on the ground of there, the view too)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     try { this.live.frame(dt, clock, this.world.camera.position); } catch (e) { fault("live", e); } // (syncs liveTrafficIds before world.tick draws traffic)
+    if (this.air && this.feetZ) { const to = this.world.shove?.({ x: this.px, y: this.py, r: 0.3, z0: this.feetZ, z1: this.feetZ + 1.7 }, (x, y) => !this.world.block.built(x, y, 0.3), null); if (to) { this.px += to[0]; this.py += to[1]; } } // (who comes down does so beside what has just driven under him: the jump looked at where it was a frame ago)
     this.world.tick(clock);
     const [mx, my] = L.toMap(this.C, this.px, this.py); // G5d: the country layer streams around the player, everywhere
     if (!this.entering) try { this.stream.update(mx, my, "walk"); } catch (e) { fault("stream", e); }
@@ -1129,17 +1143,21 @@ class Session {
         const g00 = this.world.floor(this.px, this.py); let ex = 0, ey = 0, ez = 0, len = want;
         if (!this.trees || !(Math.hypot(this.trees.x - tx, this.trees.y - py) < 3) || this.trees.n++ > 60 || this.trees.r < want) this.trees = { x: tx, y: py, r: want, n: 0, at: this.crowns(tx, py, want + 12) }; // (asked again after 3 m or a second)
         const trees = this.trees.at, about = lying(this.phys, tx, py, this.world.surface(tx, py), want + 2); if (this.superhero) for (const b of this.live?.struckBy?.(tx, py, want) || []) if (b.L > 2.5) about.push({ ...b, z0: 0, z1: b.H, wall: true, moves: true }); if (this.superhero) for (const c of this.world.measured?.parked?.list() || []) if (c.kind === "sedan" && Math.hypot(c.x - tx, c.y - py) < want + 3) about.push({ x: c.x, y: c.y, h: c.h, L: 4.5, W: 1.8, z0: 0, z1: 1.5, wall: true, moves: true }); // (the measured street's parked cars are in no other list) // (what was thrown about: the arm goes over it or round it)
-        const under = (x, y) => Math.max(this.world.land(x, y), this.world.water?.(x, y) ?? -Infinity); // (a hill or a lake's face, no bridge's deck)
+        const low = (x, y) => { const s = this.world.surface(x, y), l = this.world.land(x, y); return s > l && s - l < 1.5 ? s : l; }; // (a street graded into a slope lies over the land: the camera sank 0.46 m into one in Lai Châu; more than 1.5 m over it is a deck, the camera may be under that)
+        const under = (x, y) => Math.max(low(x, y), this.world.water?.(x, y) ?? -Infinity); // (a hill or a lake's face, no bridge's deck)
+        const falls = car ? this.live.falls() : this.leap?.b.air ? -this.leap.b.vz : this.fall?.v || 0; // (m/s down)
         /** The arm at pitch p, swung w round the player → the metres of it clear of the buildings (m metres past its end and round it). */
+        const row = []; // (the ground under the arm as it is taken: asked for once, for its narrow and for its wide cone)
         const cast = (p, w, m = 0.3, step = 0.25, s = 0) => { // (s: as the player will be in s seconds)
           const ax = tx + mv[0] * s, ay = py + mv[1] * s; if (s && B.ray(tx, py, L.CAM.aim + hz, ax, ay, L.CAM.aim + hz, 0.05, 0.1, 0.1) < 1) return Infinity; // (a wall is in between: they will not be there)
+          const dz = s ? Math.min(0, Math.max(under(ax, ay) - g, -(falls + 4.9 * s) * s)) : 0, z0 = L.CAM.aim + hz + dz + g00 - this.world.floor(ax, ay); // (off a ledge or a quay he will be lower, with its wall behind him)
           const c = Math.cos(p) * want;
           ex = lx - Math.sin(this.yaw + w) * c; ey = ly - Math.cos(this.yaw + w) * c; ez = lz + Math.sin(p) * want; len = Math.hypot(ex, ey, ez);
           const tip = m < 0.3 ? m : 0.8, near = B.wall(ax, ay, tip), m1 = near ? Math.max(0, near.d - 0.03) : tip; // (who stands or rides beside a wall: it is beside the arm, not across it)
-          const q = 1 + m / len, r = B.ray(ax, ay, L.CAM.aim + hz, ax + ex * q, ay + ey * q, L.CAM.aim + hz + ez * q + g00 - this.world.floor(ax + ex * q, ay + ey * q), /* (heights are over the ground of the place: on a slope the houses behind stand higher or lower) */ step, Math.min(m, m1), m1); // (a cone, 0.8 m wide of the tip: a corner that comes in from the side is seen before it is there)
+          const q = 1 + m / len, r = B.ray(ax, ay, z0, ax + ex * q, ay + ey * q, L.CAM.aim + hz + dz + ez * q + g00 - this.world.floor(ax + ex * q, ay + ey * q), /* (heights are over the ground of the place: on a slope the houses behind stand higher or lower) */ step, Math.min(m, m1), m1); // (a cone, 0.8 m wide of the tip: a corner that comes in from the side is seen before it is there)
           // (nor in a tree beside or behind him: the arm goes past its crown as past a wall's corner)
-          const c1 = trees.length && m >= 0.3 ? crownRay(trees, ax, ay, ty, ex, ey, ez, 0.3) : 1; // (at once only for a wall, m 0.1: leaves and a trunk he passes are come in for over a quarter of a second)
-          const c2 = L.hillRay(under, ax, ay, L.CAM.aim + hz + g00 - under(ax, ay), ex, ey, ez, m < 0.3 ? 0.1 : 0.6); // (nor in the hill behind him: going down a slope it hung under the ground and saw the grass from below)
+          const c1 = trees.length && m >= 0.3 ? crownRay(trees, ax, ay, ty + dz, ex, ey, ez, 0.3) : 1; // (at once only for a wall, m 0.1: leaves and a trunk he passes are come in for over a quarter of a second)
+          let i = 0; const c2 = L.hillRay(step < 0.1 && !s ? (x, y) => (row[i] !== undefined ? row[i++] : (row[i++] = under(x, y))) : under, ax, ay, L.CAM.aim + hz + dz + g00 - under(ax, ay), ex, ey, ez, m < 0.3 ? 0.1 : 0.6, step < 0.1 ? 20 : 6 /* (the arm as it is taken: every 0.3 m; a step in the ground between two places a metre apart let the camera into it) */, Math.min(1, r < 1 ? Math.max(0, r * (len + m) - m) / len : 1, c1)); // (nor in the hill behind him: going down a slope it hung under the ground and saw the grass from below)
           return Math.min(r < 1 ? Math.max(0, r * (len + m) - m) : Infinity, c1 < 1 ? Math.max(0, c1 * len) : Infinity, c2 < 1 ? Math.max(0, c2 * len) : Infinity);
         };
         /** … and clear of what was thrown about, seen from his head and from his hips: only to choose the way round (the arm is not cut short by it while it moves). */
@@ -1151,21 +1169,21 @@ class Session {
         const ke = snap ? 1 : 1 - Math.exp(-dt * 8), soft = (a, b, k) => a + (b - a) * k;
         const g0 = snap ? to[0] : soft(cur[2], to[0], ke), g1 = snap ? to[1] : soft(cur[3], to[1], ke);
         this.camArm = snap ? [...to, ...to] : [soft(cur[0], g0, ke), soft(cur[1], g1, ke), g0, g1];
-        const [au, aw] = this.camArm, share = (m, s = 0) => { const c = cast(this.pitch + au, aw, m, 0.05, s); return c < len ? Math.max(0.05, c) / len : 1; }, quick = Math.hypot(...mv) > 4, f = Math.min(share(0.3), quick ? share(0.3, 0.2) : 1, quick ? share(0.3, 0.4) : 1); // (the share of the arm left clear of the walls)
+        const [au, aw] = this.camArm, had = new Map(), share = (m, s = 0) => { let f = s ? undefined : had.get(m); if (f === undefined) { const c = cast(this.pitch + au, aw, m, 0.05, s); f = c < len ? Math.max(0.05, c) / len : 1; if (!s) had.set(m, f); } return f; }, quick = Math.hypot(...mv) > 4, f = Math.min(share(0.3), quick ? share(0.3, 0.2) : 1, quick ? share(0.3, 0.4) : 1, quick && under(tx + mv[0] * 0.6, py + mv[1] * 0.6) < g - 1 ? share(0.3, 0.6) : 1 /* (a ledge ahead: a car's long arm needs longer) */); // (the share of the arm left clear of the walls)
         const F = snap || this.camF === undefined ? [f, f] : [soft(this.camFg ?? f, f, 1 - Math.exp(-dt * (f < this.camF ? 25 : 5)))]; this.camFg = F[0]; // (in fast, out gently)
         this.camF = F[1] ?? Math.min(share(0.1), Math.max(this.camF - dt * 2.5, soft(this.camF, F[0], 1 - Math.exp(-dt * (F[0] < this.camF ? 25 : 5))))); // (seen 0.4 s ahead: the whole arm comes in over those 0.4 s, not two metres of it in the first frame; a wall that is there, at once)
         // and out of what stands or comes (logic.js armShare): eased within 0.6 m of it, never nearer than 0.12 m
         const B2 = [...(this.world.aloft?.(tx, py, Math.hypot(ex, ey) + 2) || []), ...about.filter((b) => !b.moves)]; // (as far as the arm reaches: it trails)
         { const o = [tx, py, L.CAM.aim + hz - sg], e = [ex, ey, ez], far = share(0.1), at = L.armShare(o, e, this.camF, B2, 0.6, far) - this.camF; const b0 = this.camB || 0, k = (dt * 15) / len; this.camB = snap ? at : Math.max(b0 - k, Math.min(b0 + k, soft(b0, at, 1 - Math.exp(-dt * 14)))); /* (what comes to rest beside the arm, or into its way or out of it, moves it at 15 m/s at most, not over two metres in a frame) */ const to = L.armShare(o, e, Math.min(far, this.camF + this.camB), B2, 0.12, far); this.camS = snap || this.camS === undefined ? to : L.armGlide(this.camS, to, k, o, e, B2, far); }
         this.me.visible = len * this.camS > 0.65; // (closer, the figure would fill the view)
-        this.camD = len * this.camS;
-        const vx = tx + ex * this.camS, vy = py + ey * this.camS, vz = Math.max(ty + ez * this.camS, this.world.land(vx, vy) + 0.3);
+        this.camD = len * this.camS; this.camE = [ex, ey, ez]; // (the arm as wanted, whole: dev/probe3d.js)
+        const vx = tx + ex * this.camS, vy = py + ey * this.camS, vz = Math.max(ty + ez * this.camS, low(vx, vy) + 0.3);
         this.world.camera.position.set(vx, vz, -vy); // (over a hillside that rises behind)
         this.world.camera.lookAt(tx, ty, tz);
       }
       if (this.shakeT > 0) {
         this.shakeT = Math.max(0, this.shakeT - rawDt);
-        this.shakePhase += rawDt * 58;
+        this.shakePhase += rawDt * 18; // (up and down 4.9 times a second, under three times in the longest jolt; at 58 a night's lamps and windows crossed the same spot over and over: 4 flashes in a second over 40 % of the window, 299_safety.py)
         const sk = this.shakeDur > 0 ? (this.shakeT / this.shakeDur) ** 2 : 0;
         const amp = this.shakeMag * sk * 0.24;
         if (amp > 1e-4) {
@@ -1661,6 +1679,11 @@ class Session {
   /** Out to the atlas: up in one shot where a feature has a way (features/flight.js), else at once. */
   leave() { if (this.answer("leave") === undefined) this.exit(); }
   focus() { this.canvas?.focus({ preventScroll: true }); }
+  /** Stands still while a window of the page itself is up (app/report.js): no frame, no key, no sound. */
+  hold(on) {
+    this.onHold = on;
+    if (on) { this.keys.clear(); this.stop(); this.sound?.suspend?.(); } else if (S === this) { this.sound?.resume?.(); this.focus(); this.kick(); }
+  }
 
   // --- features (features/*.js register("feature", {id, order, …hooks}); each hook gets this session first) ---------------
   // open (start, before the locals) · live (start, after them) · entered(id) · frame(dt) (each drawn frame) ·

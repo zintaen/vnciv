@@ -6,9 +6,11 @@ import json
 import os
 import shutil
 import struct
+import subprocess
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import numpy as np
@@ -46,10 +48,31 @@ def glb(path, nodes, wide=None):
 
 class Pictures(unittest.TestCase):
     def test_only_a_known_model_has_one(self):
-        self.assertEqual(D.thumb_path("veh=honda_vision", D.ROOT).name, "veh-honda_vision.webp")
+        self.assertRegex(D.thumb_path("veh=honda_vision", D.ROOT).name, r"^veh-honda_vision\.[0-9a-f]{16}\.webp$")
         for bad in (None, "", "../../x", "veh=../x"):
             with self.assertRaises(D.Bad):
                 D.thumb_path(bad, D.ROOT)
+
+    def test_the_pictures_hold_for_every_worktree_until_the_model_changes(self):
+        main = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, main)
+        git = lambda d, *a: subprocess.run(["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@example.org", *a], check=True, capture_output=True)
+        (main / "a.glb").write_bytes(b"one")
+        git(main, "init", "-q"), git(main, "add", "-A"), git(main, "commit", "-qm", "x"), git(main, "worktree", "add", "-q", main / "w/t")
+        tree = (main / "w/t").resolve()
+        self.assertEqual(D.thumbs(tree), D.thumbs(main))
+        m = {"veh=a": {"file": main / "a.glb"}, "veh=far": {"file": main / "far.glb"}, "none": {"file": None}}
+        with mock.patch.object(D.M, "models", side_effect=lambda r: {k: {"file": v["file"] and r / v["file"].name} for k, v in m.items()}), mock.patch.object(D, "_load_web_assets", return_value={"far.glb": {"sha256": "f" * 64}}):
+            for k in ("veh=a", "veh=far"):  # (far: the model itself lies online only, its picture is known all the same)
+                p = D.thumb_path(k, main)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"RIFF")
+            os.utime(tree / "a.glb", (time.time() + 99,) * 2)  # (a new worktree: its files are younger than the pictures)
+            self.assertEqual(D._pictured(tree), {"veh=a", "veh=far"})
+            (tree / "a.glb").write_bytes(b"another")
+            self.assertEqual((D._pictured(tree), D._pictured(main)), ({"veh=far"}, {"veh=a", "veh=far"}))
+            with self.assertRaises(D.Bad):
+                D.thumb_path("none", main)
 
     def test_a_photo_is_served_covered(self):
         root = Path(tempfile.mkdtemp())
@@ -87,7 +110,7 @@ class Standard(unittest.TestCase):
         self.assertIsNone(M.steps(self.m, seen, self.root)[3]["ok"], "a sign has no muscles")
         self.assertEqual(self.open(), [8], "nobody looked")
         self.assertEqual(self.open({**seen, "turned": 3}), [8])
-        for top, drop, n in [({}, "ref", 1), ({"ref": [{"photo": "https://maps.google.com/x"}]}, None, 1), ({"measured": {"size": [1, 2, 1], "src": "x"}}, None, 1),
+        for top, drop, n in [({}, "ref", 1), ({"ref": [{"photo": "https://lh5.googleusercontent.com/p/x"}]}, None, 1), ({"measured": {"size": [1, 2, 1], "src": "x"}}, None, 1),
                              ({}, "kg", 6), ({}, "pieces", 6), ({"kg": 90}, None, 6), ({"pieces": "../../../../etc/hosts"}, None, 6), ({"heritage": True}, None, 6)]:
             self.make(top, drop)
             self.assertEqual(self.open(), [n, 8], (top, drop))
@@ -159,11 +182,24 @@ class Standard(unittest.TestCase):
         for how in (dict(drop="burn_tank"), dict(drop="bend_head"), dict(rimless=True), dict(pieces=[{}]), dict(pieces=[{"part": "block"}, {"part": "nose"}]), dict(pieces=[{"part": "fork"}]), dict(pieces=[{"part": "block", "hurt": {"loose": 2}}])):
             self.assertEqual(list(lack(**how)), [6], how)
 
+    def test_lamps_and_horn_are_parts(self):
+        """Every lamp, the horn, mirrors, grips and lever by their own names, each lamp with its glass, and what they do; what is truly not there is named."""
+        N = [({}, {"part": p}) for p in M.LAMPS["moto"]] + [({}, {"part": f"{p}_glass", "lens": "clear"}) for p in M.LAMPS["moto"] if "lamp" in p or "signal" in p]
+        L = [{"part": "headlamp", "does": ["low", "high"]}, {"part": "tail_lamp", "does": ["tail", "brake", "plate"]}, *({"part": f"signal_{s}", "does": ["signal"]} for s in ("fl", "fr", "rl", "rr")), {"part": "horn", "does": []}]
+        says = lambda N=N, L=L, tier="recipe", **top: M.lamps({"rec": {"category": "moto", "tier": tier, "lights": L}}, top, N)  # noqa: E731
+        self.assertEqual(says(), [])
+        self.assertEqual(says(N[1:], tier="ai_mv"), [], "an older model is not asked")
+        for k in ("horn", "signal_rl", "mirror_l"):
+            some = [x for x in N if not x[1]["part"].startswith(k)]
+            self.assertTrue(says(some), k)
+            self.assertEqual(says(some, [x for x in L if x["part"] != k], without=[k]), [], k)
+        self.assertEqual([len(says(L=L[1:])), len(says([x for x in N if x[1]["part"] != "signal_fl_glass"])), len(says(L=[*L, {"part": "fog", "does": ["fog"]}]))], [1, 1, 1])
+
     def test_every_class_says_how_it_gives_way(self):
-        """hurt.json has a row for each class of model and for what a street is made of, with a material physics.json knows or one named as missing there."""
+        """hurt.json has a row for each class of model and for what a street is made of, with a material physics.json knows."""
         T = json.loads((M.ROOT / M.HURT).read_text())["classes"]
         self.assertLessEqual({*M.CLASSES, "wall", "road", "paving", "ground", "water"}, {*T})
-        known = {*json.loads((M.ROOT / "web/data/game/physics.json").read_text())["materials"], "asphalt", "soil", "water", None}
+        known = {*json.loads((M.ROOT / "web/data/game/physics.json").read_text())["materials"], None}
         for k in set(T) - {"read me"}:
             self.assertTrue(T[k]["material"] in known or T[k]["material"].endswith("physics.json"), k)
             self.assertIn(k, " ".join([k, M.hurts(k)]))
@@ -172,7 +208,8 @@ class Standard(unittest.TestCase):
     def test_what_is_met_most_comes_first(self):
         r = M.seen()
         self.assertEqual(set(r), set(M.models()))
-        self.assertLess(r["veh=honda_vision"], r["veh=car_audi_a1"])  # (the lists of live.js and parked.js are still read)
+        self.assertLess(r["veh=honda_vision"], r["veh=car_audi_a1"])  # (the lists of live.js and street/fleet.js are still read)
+        self.assertLess(r["veh=honda_vision"], r["veh=yamaha_nvx"])
         self.assertLess(r["char=man"], 20)
 
     def test_a_turned_part_is_measured_by_its_points(self):
@@ -189,13 +226,20 @@ class Standard(unittest.TestCase):
         self.assertAlmostEqual(M.box(self.f, "sign")[1][0], 2.5, 4)
         self.assertAlmostEqual(M.box(self.f, "sign", bare=True)[1][0], .5, 4)
 
+    def test_built_anew_until_the_new_one_is_in(self):
+        S = [{"n": i, "ok": None if i == 4 else True} for i in range(1, 9)]
+        self.assertFalse(M.anew("vehicle", S))
+        self.assertTrue(M.anew("vehicle", [{**S[0], "ok": False}, *S[1:]]))
+        self.assertFalse(M.anew("vehicle", [*S[:7], {"n": 8, "ok": False}]), "the look round is the owner's: the model waits for it")
+        self.assertFalse(M.anew("plant", [{**S[0], "ok": False}]))
+
     def test_every_model_of_the_page_has_its_steps(self):
         self.assertEqual(set(M.models()), D.review_ids(D.ROOT, D.ROOT))
         doc = (M.ROOT / "docs/MODEL_STANDARD.md").read_text()
         for s in M.STEPS:
             self.assertIn(f"({s})", doc)
         for v in M.looks().values():
-            self.assertFalse(v["mark"] == "ok" and v.get("by") == "builder")
+            self.assertFalse(v["mark"] == "ok" and v.get("by", "owner") != "owner")
 
 
 class WhoSaysYes(unittest.TestCase):
@@ -208,15 +252,36 @@ class WhoSaysYes(unittest.TestCase):
         return D.save_review({"marks": {"char=man": m}}, D.ROOT, self.out, who)["marks"].get("char=man")
 
     def test_only_the_owner(self):
-        self.assertEqual(self.save({"mark": "ok"}, "builder"), {**self.save({"mark": "recheck"}, "builder"), "by": "builder"})
+        for who in ("outside", "member"):
+            self.assertEqual(self.save({"mark": "ok"}, who), {**self.save({"mark": "recheck"}, who), "by": who})
+        self.assertEqual(self.save({"mark": "fix", "fault": "x"}, "outside")["beside"]["outside"]["fault"], "x")  # (the main developer's mark stays)
         self.assertEqual(self.save({"mark": "ok", "turned": 8})["mark"], "ok")
+        for who in ("outside", "member"):
+            m = self.save({"mark": "fix", "fault": "cửa lệch"}, who)
+            self.assertEqual((m["mark"], m.get("by"), m["turned"], m["beside"][who]["mark"], m["beside"][who]["fault"]), ("ok", None, 8, "fix", "cửa lệch"))
+        self.assertEqual(set(self.save(None, "outside")["beside"]), {"member"})  # (their own remark, and nothing else)
         with self.assertRaises(D.Bad):
-            self.save(None, "builder")
+            self.save(None, "outside")
+        self.assertEqual(self.save({"mark": "fix"})["beside"]["member"]["fault"], "cửa lệch")  # (the owner's next look loses nobody's words)
         was, D.OWNER_KEY = D.OWNER_KEY, self.out / "nokey"
         self.addCleanup(setattr, D, "OWNER_KEY", was)
+        D._level[0] = 0
+        silent = mock.patch("pipeline.rights.level", return_value=None)  # (GitHub cannot be asked: the key alone says whose computer it is)
+        silent.start()
+        self.addCleanup(silent.stop)
+        self.addCleanup(D._level.__setitem__, 0, 0)
         self.assertEqual((D.role(False, {}), D.role(False, {"as": "owner"}), D.role(True, {}), D.role(True, {"as": "builder"})), ("builder", "builder", "owner", "builder"))
         D.OWNER_KEY.touch()
+        D._level[0] = 0
         self.assertEqual(D.role(False, {}), "owner")
+
+    def test_handed_in_anew_loses_nothing_of_the_owners(self):
+        self.save({"mark": "fix", "fault": "cửa lệch"})
+        with mock.patch.object(D.M, "steps", return_value=[]):
+            m = D.take({"id": "char=man", "do": "send"}, D.ROOT, self.out, "member")["marks"]["char=man"]
+        self.assertEqual((m["mark"], m["by"], m["before"]["fault"]), ("recheck", "member", "cửa lệch"))
+        self.assertEqual(self.save({"mark": "fix"}, "member")["before"]["fault"], "cửa lệch")
+        self.assertEqual(self.save(None, "member")["fault"], "cửa lệch")
 
     def test_spots(self):
         n = {"text": " tay ngắn ", "at": [0.1, 1.23456, 0], "part": "forearm_L"}
@@ -226,7 +291,18 @@ class WhoSaysYes(unittest.TestCase):
                 self.save({"mark": "fix", "notes": [{**n, **bad}]})
 
     def test_take_and_send(self):
-        go = lambda do, key="char=man": D.take({"id": key, "do": do}, D.ROOT, self.out)  # noqa: E731
+        from pipeline import model_gate as G
+        go = lambda do, key="char=man", who="outside": D.take({"id": key, "do": do}, D.ROOT, self.out, who)  # noqa: E731
+        ALL = (*G.WAIT, *G.OPEN)
+        with mock.patch.multiple(G, WAIT=dict.fromkeys(ALL, "Chưa mở"), OPEN=()):  # (models closed: nobody from outside begins one)
+            for do in ("take", "send"):
+                with self.assertRaisesRegex(D.Bad, "Chưa mở"):
+                    go(do)
+            self.assertIn("char=man", go("take", who="member")["doing"])
+            self.assertEqual(go("drop")["doing"], {})
+        p = mock.patch.multiple(G, WAIT={}, OPEN=ALL)
+        p.start()
+        self.addCleanup(p.stop)
         self.assertIn("char=man", go("take")["doing"])
         with self.assertRaisesRegex(D.Bad, "bước"):
             go("send")  # (its steps are not all met)

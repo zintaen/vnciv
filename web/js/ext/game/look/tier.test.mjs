@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { classify, fromProbe, readPref, median, Adapt, due, isSoftwareGpu } from "./tier.js";
 import { lodLevel, lodBands, lodFade } from "./lod.js";
-import { initialTier, wear, sync } from "./shade.js";
+import { initialTier, wear, sync, track } from "./shade.js";
 import { plantMat } from "../assets.js";
 import { BufferAttribute, BufferGeometry, DoubleSide, MeshLambertMaterial, MeshStandardMaterial, Texture } from "../../../vendor/three/three.module.js";
 import { readFileSync } from "node:fs";
@@ -135,5 +135,11 @@ for (const hz of [60, 75, 90, 100, 120, 144, 165, 180, 240]) {
   const a = new Adapt({ tier: "real" }); let last = 0, n = 0;
   for (let k = 1; k < 60 * hz; k++) { const ts = (k * 1000) / hz; if (ts - last < due(1000 / 30)) continue; assert.equal(a.frame(ts - last, 5), null, `${hz} Hz`); last = ts; n++; }
   assert.ok(n / 60 > 28 && n / 60 < 39, `${hz} Hz: ${n / 60} frames a second`);
+}
+{ // a material that nobody disposed of is let go, and what its shader hook holds with it (one face mask left in the register kept its whole city)
+  const [v8, vm] = [await import("node:v8"), await import("node:vm")]; v8.setFlagsFromString("--expose-gc"); const gc = vm.runInNewContext("gc");
+  const left = [1, 2, 3].map(() => { const city = { m: 1 }, m = new MeshStandardMaterial(); m.customProgramCacheKey = () => `${city.m}`; track(m); return new WeakRef(city); });
+  await new Promise((ok) => setTimeout(ok, 0)); gc();
+  assert.equal(left.filter((r) => r.deref()).length, 0, "cities held by materials seen");
 }
 console.log("tier.test.mjs ok");

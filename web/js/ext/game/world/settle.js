@@ -20,15 +20,17 @@ function moved(o) {
   a.x = p.x; a.y = p.y; a.z = p.z; a.a = q.x; a.b = q.y; a.c = q.z; a.d = q.w; a.u = s.x; a.v = s.y; a.w = s.z; a.up = o.parent; return true;
 }
 /** As o.updateMatrixWorld(force), but what is hidden is left as it is and caught up with the first time it is shown. over: takes what
- *  layer 1 shows (the labels, and the lights: post.js draws them last), so that nobody looks through the whole scene for them again. */
-export function settle(o, force = false, over = null) {
+ *  layer 1 shows (the labels, and the lights: post.js draws them last), so that nobody looks through the whole scene for them again.
+ *  each: told of everything that is shown (as traverseVisible(each) would be: admit.js asks what is new). */
+export function settle(o, force = false, over = null, each = null) {
   if (o.isBone) { if (!o[QUIET]) quiet(o); } else if (!o.visible) { if (force) o.matrixWorldNeedsUpdate = true; return; } // (what it hangs from has moved: remembered; a bone is hidden from the drawing only)
+  if (each && o.visible) each(o);
   if (over && o.layers.mask & 2) { over.push(o); over = null; } // (with all that hangs on it)
-  if (o.updateMatrixWorld !== plain) { for (const c of o.children) if (c.isBone && !c[QUIET]) quiet(c); o.updateMatrixWorld(force); return; } // (skins, cameras, people/follow.js: their own way)
+  if (o.updateMatrixWorld !== plain) { for (const c of o.children) if (c.isBone && !c[QUIET]) quiet(c); o.updateMatrixWorld(force); if (each && o.visible) for (const c of o.children) c.traverseVisible(each); return; } // (skins, cameras, people/follow.js: their own way)
   if (o.matrixAutoUpdate && moved(o)) { o.updateMatrix(); o[AT].x = o.position.x; }
   if (o.matrixWorldNeedsUpdate || force) {
     if (o.matrixWorldAutoUpdate) { if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix); }
     o.matrixWorldNeedsUpdate = false; force = true;
   }
-  const c = o.children; for (let i = 0; i < c.length; i++) settle(c[i], force, over);
+  const c = o.children; for (let i = 0; i < c.length; i++) settle(c[i], force, over, each);
 }

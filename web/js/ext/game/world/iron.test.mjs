@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { corners, ironSpots } from "./iron.js";
+import { corners, ironSpots, modelAt, mouthAt } from "./iron.js";
 import { segGrid } from "../../../core/space.js";
 
 /** A street 200 m long along x, one across it at x = 200, both 10 m wide. */
@@ -59,4 +59,22 @@ test("no tree and no power pole on or under a deck; a lamp stays (world/place.js
   const make = (deck) => furniture({ half_m: 200 }, [row], Object.assign(createSpace({ roads: [row] }), { deck }), () => 0.5), F = make((x) => up(x) > 0.5), on = (L) => L.filter(([x]) => up(x) > 0.5).length;
   assert.ok(on(make().trees) > 3 && on(make().poles) > 1); assert.deepEqual([on(F.trees), on(F.poles)], [0, 0]); assert.ok(on(F.lamps) > 2 && F.trees.length > 5);
   assert.deepEqual(offDecks([["oak", 0, 0], ["oak", 80, 0], ["pole", 1, 0], ["lamp", 2, 0]], up, (s) => s === "oak").map((t) => t[1]), [80, 2]);
+});
+test("a lane's channel runs along one side, inside it, and not over a side street's mouth; its models follow each other", () => {
+  const S = street({ cls: 4 }), D = Array.from({ length: 9 }, (_, i) => { for (const e of S.edges) e.name = `lane ${i}`; return ironSpots(S).filter((q) => q.k === "ditch" && Math.abs(q.y) < 5 && q.x < 190); }).filter((l) => l.length);
+  assert.ok(D.length > 0 && D.length < 9); const l = D[0].sort((a, b) => a.x - b.x); assert.ok(l.length > 150); assert.equal(new Set(l.map((q) => Math.sign(q.y))).size, 1);
+  for (let i = 1; i < l.length; i++) assert.ok(Math.abs(l[i].x - l[i - 1].x - 1) < 0.01); for (const q of l) assert.ok(5 - Math.abs(q.y) > 0.35 && Math.abs(q.y) > 4.4);
+  const q = { ...l[0], h: 0 }, sg = Math.sign(q.y), kerb = (x, y) => (sg * y > 5 ? 2.14 : 2); q.at = corners(q, kerb); const o = modelAt(q); assert.ok(Math.abs(Math.abs(o.m[12] - q.x) - 0.5) < 1e-9 && Math.abs(o.m[13] - 2) < 1e-9 && o.m[5] > 0.999);
+  assert.equal(modelAt({ ...q, at: corners(q, () => 2) }), null, "no kerb beside it: it ends");
+});
+test("no cover lies on a lane's channel", () => {
+  let n = 0; for (let i = 0; i < 9; i++) { const S = street({ cls: 4 }); for (const e of S.edges) e.name = `lane ${i}`; S.real = [60, 90, 130].flatMap((x) => [[0, x, 4.5], [0, x, -4.5]]); const L = ironSpots(S), D = L.filter((q) => q.k === "ditch"); if (!D.length) continue; n++;
+    for (const c of L) if (c.k !== "ditch") for (const d of D) assert.ok(Math.abs(c.x - d.x) > 0.8 || Math.abs(c.y - d.y) > 0.7, `${c.k} ${c.x} ${c.y}`); }
+  assert.ok(n);
+});
+test("a grating's model looks to its kerb, a tilted road tilts it", () => {
+  for (const s of [1, -1]) { const q = { k: "inlet", x: 0, y: s * 4.76, h: 0, s }; q.at = corners(q, (x) => 0.1 * x); const { n, m } = modelAt(q); assert.equal(n, "mh_inlet"); assert.ok(-m[10] * s > 0.99); assert.ok(m[5] > 0.99 && Math.abs(m[4] + 0.0995) < 1e-3); }
+});
+test("a gully's mouth stands where the kerb is drawn, and nowhere without one", () => {
+  for (const s of [1, -1]) { const top = (x, y) => 0.14 * Math.min(1, Math.max(0, (s * y - 5) / 0.25)), q = { k: "inlet", x: 0, y: s * 4.76, h: 0, s }; q.at = corners(q, top); const g = mouthAt(modelAt(q), top); assert.equal(g.n, "mh_mouth"); assert.ok(Math.abs(-g.m[14] * s - 5) < 0.025, `${g.m[14]}`); assert.equal(mouthAt(modelAt(q), () => 0), null); }
 });

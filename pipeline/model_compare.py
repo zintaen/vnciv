@@ -4,7 +4,8 @@
 
 KEY: the model in the game. NEW.glb: what the new recipe has built (its far copies NEW_lod1.glb, NEW_lod2.glb, of a vehicle that has parked copies those too, NEW_parked.glb.gz and
 NEW_parked-close.glb.gz from tools/blender/parked.py, and pieces/ beside it), in a sandbox, after a main developer has read the recipe. A step of the standard that the old one meets the new one meets too; no part, moving joint or stop of the old one is gone unless figures.json says
-why and where that is known from (`left_out`: {part: {"why": "...", "source": "..."}}); more than half as heavy again only with a reason (`heavier`). Every far and parked copy is held against its own full model: no hole, wrong picture or dent that the old
+why and where that is known from (`left_out`: {part: {"why": "...", "source": "..."}}); more than half as heavy again only with a reason (`heavier`).
+It has every state its kind must have (pipeline/model_states.py), and none that the old one had is gone: a door that opened still opens. Every far and parked copy is held against its own full model: no hole, wrong picture or dent that the old
 copy has not (pipeline/model_gaps.py)."""
 import gzip
 import json
@@ -13,6 +14,7 @@ from pathlib import Path
 
 from . import model_gaps
 from . import model_standard as ms
+from . import model_states
 
 MORE = 1.5  # times the triangles or bytes of the old one
 PARKED = {"parked-close": "bản đỗ nhìn sát", "parked-0": "bản đỗ nhìn gần", "parked-1": "bản đỗ nhìn xa"}
@@ -68,7 +70,7 @@ def faults(old, new):
 
 def new_one(old, f, F):
     L = [f, *(p for i in (1, 2) if (p := f.with_name(f"{f.stem}_lod{i}.glb")).exists())]
-    return {**old, "file": f, "node": None, "levels": [triangles(p) for p in L] + [None] * sum(f.with_name(f"{f.stem}_parked{x}.glb.gz").exists() for x in ("-close", "")), "beside": f.parent, "made": F.get("made"),
+    return {**old, "new": True, "file": f, "node": None, "levels": [triangles(p) for p in L] + [None] * sum(f.with_name(f"{f.stem}_parked{x}.glb.gz").exists() for x in ("-close", "")), "beside": f.parent, "made": F.get("made"),
             "rec": {k: v for k, v in old["rec"].items() if k not in ("made", "bytes", "tris")}}
 
 
@@ -88,7 +90,12 @@ def compare(old, new, F):
     R += faults(old, new)
     left = F.get("left_out") or {}
     P, Q = of(old), of(new)
-    for k, word in (("part", "bộ phận"), ("joint", "khớp"), ("anchor", "chỗ bám")):
+    A, B = ({s["id"]: s for s in model_states.states(m)} for m in (old, new))
+    for i, s in B.items():
+        if s["must"] and s["ok"] is False:
+            say(False, f"kém hơn: chưa có chế độ phải có: {s['vi']} ({i})")
+    P["state"], Q["state"] = {i for i, s in A.items() if s["ok"]}, {i for i, s in B.items() if s["ok"] or s["must"]}  # (one that must be there and is not has its line above)
+    for k, word in (("state", "chế độ"), ("part", "bộ phận"), ("joint", "khớp"), ("anchor", "chỗ bám")):
         for w in sorted(P[k] - Q[k]):
             r = left.get(w) if isinstance(left.get(w), dict) else {}
             ok = str(r.get("why", "")).strip() and str(r.get("source", "")).strip()
@@ -100,6 +107,27 @@ def compare(old, new, F):
             say(y <= MORE * x or why, ("bằng mẫu cũ" if y <= MORE * x or why else "kém hơn") + f": {vn(y)} {word}, mẫu cũ {vn(x)}" + (f": {why}" if why and y > MORE * x else ""))
     say(str(F.get("better", "")).strip(), f"tốt hơn, theo người làm: {F['better']}" if str(F.get("better", "")).strip() else "kém hơn: người làm chưa nói tốt hơn ở đâu")
     return R
+
+
+def fresh(f, F):
+    """A thing the game does not have yet, as model_standard.models() would give it: F figures.json, beside it a vehicle's line of the manifest (row.json)"""
+    row = f.with_name("row.json")
+    k = model_states.by_id(F.get("kind"))
+    return new_one(dict(cls=model_states.cls_of(k), kind=k["id"], name=str(F.get("vi") or f.stem), node=None, rec={"category": "", **(json.loads(row.read_text(encoding="utf-8")) if row.exists() else {})}, levels=[]), f, F)
+
+
+def alone(new):
+    """[(ok, sentence)] of a new thing, beside which there is no old one: the standard's steps, and no heavier than anything of its kind"""
+    R = [(s["ok"], f"{s['n']} {ms.STEPS[s['n'] - 1]}: {s['why']}") for s in ms.steps(new)[:7] if s["ok"] is not None]
+    same = [m for m in ms.models().values() if m["cls"] == new["cls"]]
+    most, n = max((m["levels"][0] or 0 for m in same if m["levels"]), default=0), new["levels"][0]
+    away = sum(bool(m["file"]) and not m["file"].exists() for m in same)  # (a fresh clone has few of the game's models: the heaviest may not be among them)
+    if W := model_states.without(new):
+        T = model_states.table()["states"]
+        R.append((True, "Người làm khai vật thật không có: " + ", ".join(sorted(T[w]["vi"].lower() if w in T else str(w) for w in W)) + ". Hãy nhìn xem có đúng không."))
+    if n > most and away:
+        return R + [(True, f"{vn(n)} tam giác. Chưa so được với mẫu nặng nhất cùng loại: {vn(away)} mẫu của game chưa có trên máy này. Người duyệt sẽ so.")]
+    return R + [(n <= most, f"{vn(n)} tam giác, mẫu nặng nhất cùng loại trong game {vn(most)}")]
 
 
 def main(a):

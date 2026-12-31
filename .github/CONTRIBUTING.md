@@ -5,6 +5,7 @@ Thank you for helping. The rules live in one place: **[docs/CONTRIBUTING.md](../
 architecture and the data contracts.
 
 Want to build a street, an area or a model with an AI agent, without knowing how to program? [docs/BUILD_GUIDE.md](../docs/BUILD_GUIDE.md)
+(from an empty computer to handing in). With write access: [docs/MAINTAINER_GUIDE.md](../docs/MAINTAINER_GUIDE.md).
 (Tiếng Việt, English).
 
 In short:

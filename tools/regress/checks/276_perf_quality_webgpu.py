@@ -18,7 +18,7 @@ _END = [("js", "dispatchEvent(new Event('focus')); __game.exit()"), ("wait", 800
 _CHECK_JS = r"""(async () => {
   const G = __game, W = G.world, S = W.scene;
   const { vehicle } = await import('./js/ext/game/chars.js');
-  const { createVehicle, stepVehicle } = await import('./js/ext/game/drive/vehicle.js');
+  const { createVehicle, stepLivingVehicle } = await import('./js/ext/game/drive/vehicle.js');
   const { footSlopeOffset, computeLookAtAngles } = await import('./js/ext/game/pose.js');
   const { createEmsState, stepEms, getEmsSirenState } = await import('./js/ext/game/social/ems.js');
   const { detectWebGpu, createGpuPostChain } = await import('./js/ext/game/gpu.js');
@@ -73,8 +73,8 @@ _CHECK_JS = r"""(async () => {
 
   // --- Group 3: Suspension, Flat-ground Foot IK zero-op / Look-At, & 115 EMS Responder ---
   const st = createVehicle('sedan', 0, 0, 0);
-  for (let i = 0; i < 30; i++) stepVehicle(st, { throttle: 1, brake: 0, steer: 0 }, 1 / 30);
-  for (let i = 0; i < 10; i++) stepVehicle(st, { throttle: 0, brake: 1, steer: 0.35 }, 1 / 30);
+  for (let i = 0; i < 30; i++) stepLivingVehicle(st, { throttle: 1, brake: 0, steer: 0 }, 1 / 30);
+  for (let i = 0; i < 10; i++) stepLivingVehicle(st, { throttle: 0, brake: 1, steer: 0.35 }, 1 / 30);
   const suspOk = Number.isFinite(st.suspPitch) && Math.abs(st.suspPitch) > 1e-4 && st.braking === true;
 
   const ikFlat = footSlopeOffset(0, 0, 0);

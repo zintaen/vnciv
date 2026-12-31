@@ -2,6 +2,7 @@
 // footprints of a C14 street tile (game/detail/archive.js, the reader people/life2d.js shares; tile frame: metres from the
 // tile's centre, y north) as Path2D in map units, one per roof colour, and per building its ring and height for the
 // extruded blocks of the closest zooms.
+import { STOREY_M } from "../../core/space.js";
 import { M_PER_UNIT } from "../game/detail/archive.js";
 import { simplify, SIMPLIFY_M } from "./index.js";
 import { streetNames } from "./names.js";
@@ -23,7 +24,7 @@ export const WALLS = ROOFS.map((c) => [shade(c, 0.68), shade(c, 0.44)]); // (str
 export function heightM(hdm, src, area, seed) {
   if (src > 0 && hdm > 0) return hdm / 10;
   const n = area < 150 ? 2 + (seed % 3) : area < 600 ? 3 + (seed % 4) : 4 + (seed % 5);
-  return n * 3.2;
+  return n * STOREY_M;
 }
 /** A street tile's own footprints (not its neighbours' context rows) → {box, paths, n} in map units, each ring
  *  simplified at SIMPLIFY_M (the streets' rule) and filled in one of ROOFS by a stable hash of its first vertex; one whose

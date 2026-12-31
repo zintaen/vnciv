@@ -142,8 +142,9 @@ class PayloadBudget(unittest.TestCase):
     def test_lenses_split(self):
         """lenses.json stays out of the site: the build skips it, no page code asks for it, per-lens split files exist."""
         p = payload()
-        self.assertIn("NOT_SHIPPED & set(names)", (ROOT / "tools/build.py").read_text())
         from pipeline.licences import NOT_SHIPPED
+        from tools.build import left_out
+        self.assertEqual(left_out(WEB / "data", [*NOT_SHIPPED, "x.json"]), set(NOT_SHIPPED))
 
         self.assertIn("lenses.json", NOT_SHIPPED)
         for f in (WEB / "js").rglob("*.js"):

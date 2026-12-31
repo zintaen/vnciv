@@ -1,13 +1,13 @@
 {
  "pack": {
   "file": "trees7.glb.gz",
-  "bytes": 104325,
-  "glb_bytes": 313160,
+  "bytes": 103889,
+  "glb_bytes": 313156,
   "assets": [
    "palm_areca",
-   "palm_coconut",
    "palm_areca_s3",
    "palm_areca_s2",
+   "palm_coconut",
    "palm_coconut_s3",
    "palm_coconut_s2"
   ]
@@ -43,7 +43,8 @@
     "share": 0.2,
     "sticker": null
    },
-   "standalone_file": "entities/palm_areca.glb.gz"
+   "standalone_file": "entities/palm_areca.glb.gz",
+   "reach": 2.19
   },
   "palm_areca_s2": {
    "pack": "trees7",
@@ -61,7 +62,8 @@
    "tris": 1370,
    "tint": [],
    "note": "cau, second shape: old, tall; ~14 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 2.35
   },
   "palm_areca_s3": {
    "pack": "trees7",
@@ -79,7 +81,8 @@
    "tris": 978,
    "tint": [],
    "note": "cau, third shape: young, a full crown; ~8 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 2.15
   },
   "palm_coconut": {
    "pack": "trees7",
@@ -98,6 +101,7 @@
    "tint": [],
    "note": "dừa (Cocos nucifera): curved ringed trunk ~0.35 m across, 24 pinnate fronds 4-5 m long from upright to hanging, two dead brown ones, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m)",
    "pbr": true,
+   "reach": 6.22,
    "life": {
     "cls": "plant",
     "regions": [
@@ -137,7 +141,8 @@
    "tris": 2624,
    "tint": [],
    "note": "dừa, second shape: old, tall and leaning; ~14 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 7.07
   },
   "palm_coconut_s3": {
    "pack": "trees7",
@@ -155,7 +160,8 @@
    "tris": 1672,
    "tint": [],
    "note": "dừa, third shape: young, a straight thick stem; ~7 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 5.06
   }
  },
  "lod": {
@@ -170,7 +176,7 @@
      "file": "trees7.glb.gz",
      "tris": 1246,
      "verts": 1398,
-     "bytes": 104325,
+     "bytes": 103889,
      "screen": 0.25
     },
     {
@@ -178,7 +184,7 @@
      "file": "lod/trees7-l1.glb.gz",
      "tris": 712,
      "verts": 787,
-     "bytes": 75747,
+     "bytes": 73937,
      "screen": 0.1
     },
     {
@@ -186,7 +192,7 @@
      "file": "lod/trees7-l2.glb.gz",
      "tris": 392,
      "verts": 453,
-     "bytes": 54181,
+     "bytes": 53025,
      "screen": 0.04
     },
     {
@@ -194,14 +200,14 @@
      "file": "lod/trees7-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2188,
+     "bytes": 2179,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees7-imp.webp",
-    "bytes": 20846
+    "bytes": 20800
    }
   },
   "palm_areca_s2": {
@@ -215,7 +221,7 @@
      "file": "trees7.glb.gz",
      "tris": 1370,
      "verts": 1518,
-     "bytes": 104325,
+     "bytes": 103889,
      "screen": 0.25
     },
     {
@@ -223,7 +229,7 @@
      "file": "lod/trees7-l1.glb.gz",
      "tris": 764,
      "verts": 833,
-     "bytes": 75747,
+     "bytes": 73937,
      "screen": 0.1
     },
     {
@@ -231,7 +237,7 @@
      "file": "lod/trees7-l2.glb.gz",
      "tris": 402,
      "verts": 463,
-     "bytes": 54181,
+     "bytes": 53025,
      "screen": 0.04
     },
     {
@@ -239,14 +245,14 @@
      "file": "lod/trees7-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2188,
+     "bytes": 2179,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees7-imp.webp",
-    "bytes": 20846
+    "bytes": 20800
    }
   },
   "palm_areca_s3": {
@@ -260,7 +266,7 @@
      "file": "trees7.glb.gz",
      "tris": 978,
      "verts": 1134,
-     "bytes": 104325,
+     "bytes": 103889,
      "screen": 0.25
     },
     {
@@ -268,7 +274,7 @@
      "file": "lod/trees7-l1.glb.gz",
      "tris": 588,
      "verts": 661,
-     "bytes": 75747,
+     "bytes": 73937,
      "screen": 0.1
     },
     {
@@ -276,7 +282,7 @@
      "file": "lod/trees7-l2.glb.gz",
      "tris": 354,
      "verts": 422,
-     "bytes": 54181,
+     "bytes": 53025,
      "screen": 0.04
     },
     {
@@ -284,14 +290,14 @@
      "file": "lod/trees7-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2188,
+     "bytes": 2179,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees7-imp.webp",
-    "bytes": 20846
+    "bytes": 20800
    }
   },
   "palm_coconut": {
@@ -305,15 +311,15 @@
      "file": "trees7.glb.gz",
      "tris": 2192,
      "verts": 1581,
-     "bytes": 104325,
+     "bytes": 103889,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/trees7-l1.glb.gz",
      "tris": 1360,
-     "verts": 1225,
-     "bytes": 75747,
+     "verts": 1207,
+     "bytes": 73937,
      "screen": 0.1
     },
     {
@@ -321,7 +327,7 @@
      "file": "lod/trees7-l2.glb.gz",
      "tris": 888,
      "verts": 877,
-     "bytes": 54181,
+     "bytes": 53025,
      "screen": 0.04
     },
     {
@@ -329,14 +335,14 @@
      "file": "lod/trees7-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2188,
+     "bytes": 2179,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees7-imp.webp",
-    "bytes": 20846
+    "bytes": 20800
    }
   },
   "palm_coconut_s2": {
@@ -350,15 +356,15 @@
      "file": "trees7.glb.gz",
      "tris": 2624,
      "verts": 1785,
-     "bytes": 104325,
+     "bytes": 103889,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/trees7-l1.glb.gz",
      "tris": 1540,
-     "verts": 1347,
-     "bytes": 75747,
+     "verts": 1300,
+     "bytes": 73937,
      "screen": 0.1
     },
     {
@@ -366,7 +372,7 @@
      "file": "lod/trees7-l2.glb.gz",
      "tris": 932,
      "verts": 872,
-     "bytes": 54181,
+     "bytes": 53025,
      "screen": 0.04
     },
     {
@@ -374,14 +380,14 @@
      "file": "lod/trees7-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2188,
+     "bytes": 2179,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees7-imp.webp",
-    "bytes": 20846
+    "bytes": 20800
    }
   },
   "palm_coconut_s3": {
@@ -395,23 +401,23 @@
      "file": "trees7.glb.gz",
      "tris": 1672,
      "verts": 1237,
-     "bytes": 104325,
+     "bytes": 103889,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/trees7-l1.glb.gz",
      "tris": 1088,
-     "verts": 1009,
-     "bytes": 75747,
+     "verts": 1047,
+     "bytes": 73937,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees7-l2.glb.gz",
      "tris": 712,
-     "verts": 909,
-     "bytes": 54181,
+     "verts": 896,
+     "bytes": 53025,
      "screen": 0.04
     },
     {
@@ -419,14 +425,14 @@
      "file": "lod/trees7-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2188,
+     "bytes": 2179,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees7-imp.webp",
-    "bytes": 20846
+    "bytes": 20800
    }
   }
  }

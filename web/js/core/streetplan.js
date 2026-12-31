@@ -36,7 +36,7 @@ export function* streetPlan(rows, { walk = /** @type {Function} */ (() => 0), sk
     const row = rows[r], hw = widthOf(row) / 2, wk = hw + walk(row) / 2, sf = !!soft(row); let D = 0;
     for (let i = 1; i + 3 < row.length; i += 2) {
       const x = row[i], y = row[i + 1], dx = row[i + 2] - x, dy = row[i + 3] - y, L = Math.hypot(dx, dy); if (L < 0.01) continue;
-      const s = { x, y, tx: dx / L, ty: dy / L, L, hw, wk, sf, c: row[0], r, at: D, open0: true, open1: true }; D += L; if (skip(row, x, y, row[i + 2], row[i + 3])) continue;
+      const s = { x, y, tx: dx / L, ty: dy / L, L, hw, wk, sf, c: row[0], r, at: D, open0: true, open1: true, k0: "", k1: "", in0: null, in1: null }; /* (all of one make from the start: readPlan asks them some million times) */ D += L; if (skip(row, x, y, row[i + 2], row[i + 3])) continue;
       S.push(s);
       for (const [end, X, Y, d] of [[0, x, y, [s.tx, s.ty]], [1, row[i + 2], row[i + 3], [-s.tx, -s.ty]]]) { const k = key(X, Y); let n = nodes.get(k); if (!n) nodes.set(k, (n = { x: X, y: Y, legs: [] })); n.legs.push({ s, end, d }); s[end ? "k1" : "k0"] = k; }
     }
@@ -45,29 +45,35 @@ export function* streetPlan(rows, { walk = /** @type {Function} */ (() => 0), sk
   if (edge) { const cut = typeof edge === "function" ? edge : (x, y) => Math.max(Math.abs(x), Math.abs(y)) > edge - 0.05; for (const s of S) { if (cut(s.x + s.tx * s.L, s.y + s.ty * s.L)) s.L += s.wk; if (cut(s.x, s.y)) { s.x -= s.tx * s.wk; s.y -= s.ty * s.wk; s.L += s.wk; s.at -= s.wk; } } }
   yield;
   // a rounded kerb where two legs meet at an angle; a round join where a street bends: discs [x, y, half width, the same with pavement or 0, that is a verge]
-  const meets = [], wide = [], box = (what, kind, x, y, m) => { for (let i = Math.floor((x - m) / T); i <= Math.floor((x + m) / T); i++) for (let j = Math.floor((y - m) / T); j <= Math.floor((y + m) / T); j++) tile(i, j)[kind].push(what); };
+  const meets = [], box = (what, kind, x, y, m) => { for (let i = Math.floor((x - m) / T); i <= Math.floor((x + m) / T); i++) for (let j = Math.floor((y - m) / T); j <= Math.floor((y + m) / T); j++) tile(i, j)[kind].push(what); };
   // (m along leg q from its node to the next junction: between two near ones the corners leave room for a crossing, 5 m, its stop line and some room)
   const onward = (q) => { let m = 0, { s, end } = q; for (let k = 0; k < 20 && m < 70; k++) { m += s.L; const N = nodes.get(end ? s.k0 : s.k1), o = N?.legs.filter((p) => p.s !== s && (p.s.c < 5 || p.s.c === 6)); if (!o?.length) return Infinity; if (o.length > 1) return m; ({ s, end } = o[0]); } return Infinity; };
+  // (leg q as it goes on, piece by piece, to the next junction or past 45 m: [piece, at which of its ends it begins, m from the node]. A curve is many pieces, and a fitted street has one every half metre: a round kerb and a widening told of the first alone bent and jumped where that ended)
+  const arm = (q) => { const out = [[q.s, q.end, 0]]; let at = q, m = q.s.L; while (m < 45 && out.length < 90) { let o = null, more = false; for (const p of nodes.get(at.end ? at.s.k0 : at.s.k1)?.legs || []) if (p.s !== at.s && (p.s.c < 5 || p.s.c === 6)) { more = !!o; o = p; if (more) break; } if (!o || more || turn(at.d, o.d) > 40) break; let been = false; for (const p of out) if (p[0] === o.s) been = true; if (been) break; at = o; out.push([o.s, o.end, m]); m += o.s.L; } return out; };
+  const heads = (q, n) => { if (q.s.L >= 12 || q.arm.length < 2) return q.d; const [s, end, m] = q.arm.filter((p) => p[2] < 12).at(-1), u = Math.min(s.L, 12 - m), v = end ? s.L - u : u, x = s.x + s.tx * v - n.x, y = s.y + s.ty * v - n.y, L = Math.hypot(x, y) || 1; return [x / L, y / L]; }; // (where it goes, over 12 m)
   for (const n of nodes.values()) {
     const l = n.legs; if (l.length < 2) continue; for (const q of l) q.s[q.end ? "open1" : "open0"] = false;
     const road = l.filter((q) => q.s.c < 5 || q.s.c === 6);
     // (a street that goes straight on into a wider one widens to it over some metres: the kerb jumped sideways by a lane's half width there)
-    for (const q of road) { const d = Math.max(...road.map((p) => (p !== q && p.s.sf === q.s.sf && turn(p.d, q.d) > 150 ? p.s.hw : 0))) - q.s.hw; q.more = 0; if (d > 0.1) { const l = Math.min(TAPER * d, q.s.L); q.more = d; q.s[q.end ? "in1" : "in0"] = [d, l]; box("in", "rough", n.x, n.y, Math.max(l, q.s.wk + d) + 1); } }
+    for (const q of road) { const d = Math.max(...road.map((p) => (p !== q && p.s.sf === q.s.sf && turn(p.d, q.d) > 150 ? p.s.hw : 0))) - q.s.hw; q.more = 0; if (d > 0.1) { q.arm ??= arm(q); const l = Math.min(TAPER * d, q.arm.at(-1)[2] + q.arm.at(-1)[0].L); q.more = d; for (const [s, end, m] of q.arm) if (m < l) { const k = end ? "in1" : "in0", g = d * (1 - m / l); if (!(s[k]?.[0] > g)) s[k] = [g, l - m]; } box("in", "rough", n.x, n.y, Math.max(l, q.s.wk + d) + 1); } }
     const second = (f) => road.map((q) => f(q.s) && f(q.s) + q.more).sort((a, b) => b - a)[1]; if (road.length < 2) continue;
     if (road.length === 2 && l.length === 2 && !road[0].more && !road[1].more && road[0].s.hw === road[1].s.hw && road[0].s.wk === road[1].s.wk && road[0].s.sf === road[1].s.sf && turn(road[0].d, road[1].d) > 179.5) continue; // (straight on at the same width: nothing to fill, and near a square's edge the round join reached into the next square's street)
     const hw = second((s) => s.hw), wk = second((s) => (s.wk > s.hw ? s.wk : 0)), sf = road.every((q) => q.s.sf); box([n.x, n.y, hw, wk, sf], "discs", n.x, n.y, Math.max(hw, wk) + 1);
     { const w = road.map((q) => q.s.hw), d = Math.max(...w) - Math.min(...w); if (d > 0.4) box(true, "rough", n.x, n.y, 4); }
-    for (let a = 0; a < road.length; a++) for (let b = a + 1; b < road.length; b++) {
-      const A = road[a].s, B = road[b].s, phi = turn(road[a].d, road[b].d), da = road[a].d, db = road[b].d, m = phi / 114.59156;
-      const at = (R) => (0.2929 * R) / (1 - Math.sin(m)), r0 = at(least(A, B)), sin = Math.sin(2 * m); let r = phi > 150 || phi < 15 ? 0 : Math.max(r0, Math.min(20, at(round(A, B)))); // (as deep into the pavement at every angle: a wider corner has the wider arc)
+    const bent = road.length > 2 || turn(road[0].d, road[1].d) <= 150; // (two pieces of one curve have no corner between them: nine nodes in ten of a fitted street)
+    if (bent) for (const q of road) { q.arm ??= arm(q); q.to = heads(q, n); }
+    for (let a = bent ? 0 : road.length; a < road.length; a++) for (let b = a + 1; b < road.length; b++) {
+      const A = road[a].s, B = road[b].s, da = road[a].to, db = road[b].to, phi = turn(da, db), m = phi / 114.59156;
+      const at = (R) => (0.2929 * R) / (1 - Math.sin(m)), r0 = at(least(A, B)), sin = Math.sin(2 * m); let r = phi > 150 || phi < 15 || turn(road[a].d, road[b].d) > 150 /* (a curve mapped in short pieces, as a roundabout's: it is its own round kerb. By where its legs lead it was a corner at every point of the ring, a step where one arc met the next) */ ? 0 : Math.max(r0, Math.min(20, at(round(A, B)))); // (as deep into the pavement at every angle: a wider corner has the wider arc)
       const kept = (r) => { // (a metre behind the arc, about its middle: is it free of houses?)
         const u = (A.hw + r) / sin, v = (B.hw + r) / sin, cx = n.x + da[0] * v + db[0] * u, cy = n.y + da[1] * v + db[1] * u, l = Math.hypot(da[0] + db[0], da[1] + db[1]), h = Math.atan2(-(da[1] + db[1]) / l, -(da[0] + db[0]) / l);
         for (let k = -2; k <= 2; k++) { const w = h + ((Math.PI / 2 - m) * k) / 2.5; if (built(cx + Math.cos(w) * (r - 1), cy + Math.sin(w) * (r - 1))) return false; } return true; };
       if (r > r0) for (const [q, o] of [[road[a], B], [road[b], A]]) r = Math.max(r0, Math.min(r, ((q.on ??= onward(q)) / 2 - o.hw / sin - 5) / (2 * Math.cos(m) ** 2)));
       if (built) while (r > r0 && !kept(r)) r = Math.max(r0, r - 0.5 - r / 8);
-      if (r > 0.3) { const reach = 2 * r * Math.cos(m) ** 2; (road[a].arcs ||= new Map()).set(B, reach); (road[b].arcs ||= new Map()).set(A, reach); if (r > r0) wide.push([A, B, n.x, n.y, (A.wk + B.wk) / sin + r / Math.tan(m)]); box([A, B, r, -Math.cos(phi / 57.29578), Math.sign(A.tx * db[1] - A.ty * db[0]), Math.sign(B.tx * da[1] - B.ty * da[0])] /* (and on which side of each the other lies: the corner is there) */, "pairs", n.x, n.y, A.wk + B.wk + 2 * r); }
+      if (r > 0.3) { const reach = 2 * r * Math.cos(m) ** 2; (road[a].arcs ||= new Map()).set(B, reach); (road[b].arcs ||= new Map()).set(A, reach); const far = (A.wk + B.wk) / sin + r / Math.tan(m), w = Math.sign(da[0] * db[1] - da[1] * db[0]), all = (q, w) => q.arm.filter((p) => p[2] < far).map(([s, end]) => [s, end ? -w : w]), on = (q, w) => road.reduce((l, p) => (p !== q && turn(p.to, q.to) > 150 ? l.concat(all(p, -w)) : l), all(q, w)), join = (q) => { const p = road.find((p) => p !== q && turn(p.to, q.to) > 150); return p ? [n.x, n.y, Math.min(q.s.hw + (q.more || 0), p.s.hw + (p.more || 0))] : null; }, /* (and the leg that goes straight on from it, with the round join of the two: past the node the corner leans on that one's edge, not on this one's square end) */ I = on(road[a], w), J = on(road[b], -w); const t = r / Math.tan(m), u = B.hw + (road[b].more || 0), v = A.hw + (road[a].more || 0), px = n.x + (da[0] * u + db[0] * v) / sin, py = n.y + (da[1] * u + db[1] * v) / sin, mx = px + ((da[0] + db[0]) * t) / 2, my = py + ((da[1] + db[1]) * t) / 2, end = Math.max(Math.hypot(mx - px, my - py), t * Math.sin(m)); /* (where the two edges cross, the arc's two ends, the middle of the three) */ box([I, J, r, -Math.cos(phi / 57.29578), join(road[a]), join(road[b]), mx, my, (end + 7) ** 2, end + 3] /* (I, J: the pieces of the two legs, and on which side of each the other leg lies: the corner is there) */, "pairs", mx, my, end + 7); } // (every square the arc reaches: one that did not know it cut the kerb off straight at its border)
     }
     if (road.length > 2 || turn(road[0].d, road[1].d) < 120) meets.push({ x: n.x, y: n.y, legs: road });
+    for (const q of road) q.arm = null; // (up to 90 pieces for each leg of each bend of a fitted street: kept till the plan stood, they outlived the engine's quick sweep)
     if (++did > 40) { did = 0; yield; }
   }
   for (const s of S) { // (the squares each piece touches; a long slanting one: along its way, not its whole box)
@@ -80,7 +86,7 @@ export function* streetPlan(rows, { walk = /** @type {Function} */ (() => 0), sk
   }
   nodes.clear(); // (what this returns shares its scope with onward above, which held them for the whole visit: 15 MB in Hà Nội)
   // (a wide arc reaches past the squares its two streets touch: these know both all the same)
-  for (const [A, B, x, y, m] of wide) for (let i = Math.floor((x - m) / T); i <= Math.floor((x + m) / T); i++) for (let j = Math.floor((y - m) / T); j <= Math.floor((y + m) / T); j++) { const l = tiles.get(tileKey(i, j))?.segs, a = l?.includes(A), b = l?.includes(B); if (a && !b) l.push(B); if (b && !a) l.push(A); }
+  const both = (l, I, J) => { const a = I.some(([q]) => l.includes(q)), b = J.some(([q]) => l.includes(q)); if (a || b) for (const [q] of [...I, ...J]) if (!l.includes(q)) l.push(q); };
   if (ground) for (const s of S) {
     const n = Math.max(1, Math.ceil(s.L / 4)), h = (u, v) => ground(s.x + s.tx * u - s.ty * v, s.y + s.ty * u + s.tx * v);
     for (let k = 0; k <= n; k++) { const u = (k / n) * s.L, m = h(u, 0), a = h(u, -s.hw), b = h(u, s.hw), c = h(u, -s.wk), d = h(u, s.wk); if (Math.abs(a + b - 2 * m) > 0.06 || Math.abs(c + d - 2 * m) > 0.06 || Math.abs((d - c) * s.hw - (b - a) * s.wk) > 0.06 * s.wk) for (const v of [-s.wk, -s.wk / 2, 0, s.wk / 2, s.wk]) tile(Math.floor((s.x + s.tx * u - s.ty * v) / T), Math.floor((s.y + s.ty * u + s.tx * v) / T)).shared = true; }
@@ -99,7 +105,7 @@ export function* streetPlan(rows, { walk = /** @type {Function} */ (() => 0), sk
   };
   yield;
   for (const t of tiles.values()) {
-    const l = t.segs; t.pairs = t.pairs.map(([a, b, ...q]) => [l.indexOf(a), l.indexOf(b), ...q]).filter(([i, j]) => i >= 0 && j >= 0); out: for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) if (!goesOn(l[a], l[b])) { const A = l[a], B = l[b], g = gap(A, B), w = g - A.hw - B.hw; if (g < A.wk + B.wk + 2) t.shared = true; if (w > 0.8 && w < 3.5 && Math.abs(A.tx * B.tx + A.ty * B.ty) > 0.8) { t.fine = true; break out; } }
+    const l = t.segs; for (const [I, J] of t.pairs) both(l, I, J); t.pairs = t.pairs.map(([I, J, ...q]) => [...[I, J].map((P) => P.map(([a, w]) => [l.indexOf(a), w]).filter(([a]) => a >= 0)), ...q]).filter(([I, J]) => I.length && J.length); out: for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) if (!goesOn(l[a], l[b])) { const A = l[a], B = l[b], g = gap(A, B), w = g - A.hw - B.hw; if (g < A.wk + B.wk + 2) t.shared = true; if (w > 0.8 && w < 3.5 && Math.abs(A.tx * B.tx + A.ty * B.ty) > 0.8) { t.fine = true; break out; } }
     if (t.rough.includes("in")) t.shared = true; if (t.shared && (t.rough.length || t.pairs.length || l.some((s) => (s.c < 5 || s.c === 6) && (s.hw < 0.9 || s.open0 || s.open1)))) t.fine = true; // (a round corner, a step in the width, a lane a metre wide, a street's square end) // (fine: a narrow strip between two carriageways, read every half metre)
     if ((did += l.length ** 2) > 2000) { did = 0; yield; }
   }
@@ -124,7 +130,7 @@ let D = new Float64Array(64); const B = new Float64Array(24); // (B: carriageway
 export function readPlan(t, x, y, out) {
   let C = FAR, W = FAR, F = FAR, K = FAR, V = FAR, row = -1, near = FAR, n = 0; const l = t.segs; if (l.length > D.length) D = new Float64Array(l.length * 2);
   for (let i = 0; i < l.length; i++) {
-    const s = l[i], px = x - s.x, py = y - s.y, u = px * s.tx + py * s.ty, v0 = Math.abs(py * s.tx - px * s.ty), o = u < 0 ? -u : u > s.L ? u - s.L : 0, a = s.in0, b = s.in1, v = a || b ? v0 - Math.max(a ? a[0] * (1 - Math.max(0, u) / a[1]) : 0, b ? b[0] * (1 - Math.max(0, s.L - u) / b[1]) : 0, 0) : v0, q = v - s.hw;
+    const s = l[i], px = x - s.x, py = y - s.y, u = px * s.tx + py * s.ty, v0 = Math.abs(py * s.tx - px * s.ty), o = u < -1e-6 ? -u : u > s.L + 1e-6 ? u - s.L : 0, a = s.in0, b = s.in1, v = a || b ? v0 - Math.max(a ? a[0] * (1 - Math.max(0, u) / a[1]) : 0, b ? b[0] * (1 - Math.max(0, s.L - u) / b[1]) : 0, 0) : v0, q = v - s.hw;
     if (o > 12 || q > 12) { D[i] = FAR; continue; } // (nothing here hangs on what is farther)
     const e = s.open0 || s.open1 ? Math.max(s.open0 ? -u : -FAR, s.open1 ? u - s.L : -FAR) : -FAR, open = o && e > 0, c = o && !open ? (q > 0 ? Math.sqrt(o * o + q * q) : o) : Math.max(q, e), m = c > 0 ? c : (v / s.hw - 1) * 0.01 + o; D[i] = c;
     if (s.c === 5) { if (c < F) F = c; } else if (s.c > 6) { if (c < K) K = c; } else { if (c < C) C = c; if (!o && c > 0 && c < NARROW && n < 8) { const g = py * s.tx - px * s.ty > 0 ? 1 : -1; B[n * 3] = c; B[n * 3 + 1] = -s.ty * g; B[n * 3 + 2] = s.tx * g; n++; } }
@@ -132,7 +138,7 @@ export function readPlan(t, x, y, out) {
     if (s.wk > s.hw) { const w = o && !open ? Math.hypot(o, Math.max(0, v - s.wk)) : Math.max(v - s.wk, e); if (s.sf) { if (w < V) V = w; } else if (w < W) W = w; }
   }
   for (const q of t.discs) { const r = Math.hypot(x - q[0], y - q[1]); if (r - q[2] < C) C = r - q[2]; if (q[3]) { if (q[4]) V = Math.min(V, r - q[3]); else W = Math.min(W, r - q[3]); } }
-  if (C > -1) for (const [i, j, r, k, si, sj] of t.pairs) { const p = r - D[i], q = r - D[j]; if (p > q * k && q > p * k && p + q > 0) { const c = r - Math.sqrt((p * p + q * q - 2 * p * q * k) / (1 - k * k)); if (c < C && side(l[i], x, y) * si >= 0 && side(l[j], x, y) * sj >= 0) C = c; } } // (a true arc between the two edges, k: how their outward ways lie to each other; behind a narrow fork, where both edges run on side by side, it is none: it pushed the kerb out by a metre there, in teeth)
+  if (C > -1) for (const [I, J, r, k, u, v, X, Y, R2, end] of t.pairs) { if ((x - X) * (x - X) + (y - Y) * (y - Y) > R2) continue; let [i, si] = I[0], [j, sj] = J[0]; for (let h = 1; h < I.length; h++) if (D[I[h][0]] < D[i]) [i, si] = I[h]; for (let h = 1; h < J.length; h++) if (D[J[h][0]] < D[j]) [j, sj] = J[h]; const p = r - (u ? Math.min(D[i], Math.hypot(x - u[0], y - u[1]) - u[2]) : D[i]), q = r - (v ? Math.min(D[j], Math.hypot(x - v[0], y - v[1]) - v[2]) : D[j]); if (p > q * k && q > p * k && p + q > 0) { const e = Math.hypot(x - X, y - Y) - end, c = r - Math.sqrt((p * p + q * q - 2 * p * q * k) / (1 - k * k)) + (e > 0 ? e : 0) /* (past the last place of a straight leg it fades: beside a leg that bends it was cut off across the pavement) */; if (c < C && side(l[i], x, y) * si >= 0 && side(l[j], x, y) * sj >= 0) C = c; } } // (a true arc between the two edges, k: how their outward ways lie to each other; behind a narrow fork, where both edges run on side by side, it is none: it pushed the kerb out by a metre there, in teeth)
   if (C > 0) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (B[i * 3 + 1] * B[j * 3 + 1] + B[i * 3 + 2] * B[j * 3 + 2] < -0.3) C = Math.min(C, 2 * (B[i * 3] + B[j * 3] - NARROW)); // (a strip little wider than that: soon a kerb of its own; its edge lay flat over half a metre of width and frayed)
   out[0] = C; out[1] = W; out[2] = F; out[3] = K; out[4] = row; out[5] = V; return out;
 }
@@ -147,8 +153,17 @@ export function drawnClear(road, plan, drawn = null) {
 /** (x, y) → is there a street or its pavement, as drawn? band: segGrid of the rows' own bands; over: the bridges' alone. In a shared square only the plan (and a bridge) draws:
  *  a row's band goes on there where a corner is cut or a measured street begins, and nothing lies in it. */
 export const paved = (t, x, y) => { readPlan(closeBy(t, x, y), x, y, O); return O[0] <= 0 || O[1] <= 0 || O[2] <= 0 || O[3] <= 0 || O[5] <= 0; }; // (does the plan draw anything there? planLift's null, without its height)
-/** The square t with only what lies within 4 m of the 2 m cell round (x, y), for the two questions below, which look no farther (a third of its pieces, and most of the time went into them); t itself where corners are rounded. */
-const closeBy = (t, x, y) => { if (t.pairs.length || t.segs.length < 4) return t; const i = Math.floor(x / 2), j = Math.floor(y / 2), k = (j & 7) * 8 + (i & 7), l = (t.cells ||= []); return (l[k] ||= { segs: t.segs.filter((s) => segDist(2 * i + 1, 2 * j + 1, s.x, s.y, s.x + s.tx * s.L, s.y + s.ty * s.L) - Math.max(s.hw, s.wk) - Math.max(s.in0?.[0] || 0, s.in1?.[0] || 0, 0) < 5.8), discs: t.discs, pairs: t.pairs }); };
+/** The square t with only what lies within 4 m of the 2 m cell round (x, y), for the questions below, which look no farther (a third of its pieces, and most of the time went into them), and with the round corners in reach. */
+const lately = []; let slot = 0;
+/** The cells of the squares asked last are kept, no others: all of them, for as long as their tiles stood, were 345 MB in a big town. */
+const near = (t) => { const was = lately[slot]; if (was) was.cells = null; lately[slot] = t; slot = (slot + 1) % 256; return (t.cells = []); };
+export const closeBy = (t, x, y) => {
+  if (t.segs.length < 4) return t; const i = Math.floor(x / 2), j = Math.floor(y / 2), k = (j & 7) * 8 + (i & 7), l = t.cells || near(t); if (l[k]) return l[k];
+  const X = 2 * i + 1, Y = 2 * j + 1, away = t.segs.map((s) => segDist(X, Y, s.x, s.y, s.x + s.tx * s.L, s.y + s.ty * s.L) - Math.max(s.in0?.[0] || 0, s.in1?.[0] || 0, 0)), at = new Map(), pairs = [];
+  for (const [I, J, r, ...q] of t.pairs) { if (Math.hypot(X - q[3], Y - q[4]) > Math.sqrt(q[5]) + 1.5) continue; const [A, B] = [I, J].map((P) => { const l = P.filter(([n]) => away[n] - t.segs[n].hw < 2 * r + 1.5); return l.length ? l : [P[0]]; }); pairs.push([A, B, r, ...q]); for (const [n] of [...A, ...B]) at.set(n, 0); } // (an arc ends less than two radii from either edge)
+  let m = 0; const segs = t.segs.filter((s, n) => { if (!at.has(n) && away[n] - Math.max(s.hw, s.wk) > 5.8) return false; at.set(n, m++); return true; });
+  return (l[k] = { segs, discs: t.discs.filter((q) => Math.hypot(X - q[0], Y - q[1]) - Math.max(q[2], q[3] || 0) < 5.8), pairs: pairs.map(([I, J, ...q]) => [I.map(([n, w]) => [at.get(n), w]), J.map(([n, w]) => [at.get(n), w]), ...q]) });
+};
 const edge = (v) => { const q = v / T - Math.floor(v / T); return T * Math.min(q, 1 - q); };
 export const streetAt = (plan, band, over = null) => Object.assign((x, y) => { const t = plan?.shared(x, y); return t ? paved(t, x, y) || !!over && over.clear(x, y, 1) < -0.02 : band.clear(x, y, 1) < -0.02; }, {
   /** m round (x, y), up to 2, in which there is surely none: whoever goes along a line need not ask again so soon. (Where narrow strips or round corners may lie, half of what the plan says: they come nearer faster than one goes.) */
@@ -193,8 +208,9 @@ export function ringsOf(f, n, x0, y0, step) {
   const N = n + 3, v = (i, j) => (i < 1 || j < 1 || i > n + 1 || j > n + 1 ? 1 : f[(j - 1) * (n + 1) + i - 1]), px = (i) => x0 + Math.min(n, Math.max(0, i - 1)) * step, py = (j) => y0 + Math.min(n, Math.max(0, j - 1)) * step;
   const next = new Map(), P = new Map(); // an edge of the grid → the edge the line goes to; the crossing on it
   const edge = (i, j, up) => { const k = (j * N + i) * 2 + up; if (!P.has(k)) { const i1 = up ? i : i + 1, j1 = up ? j + 1 : j, a = v(i, j), t = a / (a - v(i1, j1)); P.set(k, [px(i) + (px(i1) - px(i)) * t, py(j) + (py(j1) - py(j)) * t]); } return k; };
+  const on = new Uint8Array(N * N); for (let j = 0, k = 0; j <= n; j++) for (let i = 0; i <= n; i++) if (f[k++] < 0) on[(j + 1) * N + i + 1] = 1; // (inside or not, once for each point: most cells are neither here nor there)
   for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
-    const m = (v(i, j) < 0 ? 1 : 0) + (v(i + 1, j) < 0 ? 2 : 0) + (v(i + 1, j + 1) < 0 ? 4 : 0) + (v(i, j + 1) < 0 ? 8 : 0); if (!m || m === 15) continue;
+    const c = j * N + i, m = on[c] + 2 * on[c + 1] + 4 * on[c + N + 1] + 8 * on[c + N]; if (!m || m === 15) continue;
     const S = edge.bind(null, i, j, 0), E = edge.bind(null, i + 1, j, 1), U = edge.bind(null, i, j + 1, 0), W = edge.bind(null, i, j, 1), go = (p, q) => next.set(p(), q()); // (the inside on the left)
     if (m === 5 || m === 10) { const full = v(i, j) + v(i + 1, j) + v(i + 1, j + 1) + v(i, j + 1) < 0; if (m === 5) { if (full) { go(S, E); go(U, W); } else { go(S, W); go(U, E); } } else if (full) { go(W, S); go(E, U); } else { go(E, S); go(W, U); } continue; }
     go(...{ 1: [S, W], 2: [E, S], 3: [E, W], 4: [U, E], 6: [U, S], 7: [U, W], 8: [W, U], 9: [S, U], 11: [E, U], 12: [W, E], 13: [S, E], 14: [W, S] }[m]);

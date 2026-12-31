@@ -17,6 +17,8 @@ export const VARIANT_ASSET = { moto_tet: ["veh_moto_kumquat", "veh_moto_peach"] 
 const V_MORE = { bagac: ["veh_bagac_furniture", "veh_bagac"], courier: ["veh_courier", "veh_courier", "veh_moto_boxes"] };
 
 import { PATTERN_NORTH, PATTERN_HIGH, R_MODELS } from "./kinds.js";
+import { FLEET, modelFor as fleetModel } from "../street/fleet.js";
+import { VEH, VI } from "../street/mix.js";
 export { patternVariant } from "./kinds.js";
 import { archetypesOf } from "../../core/entities.js";
 
@@ -36,11 +38,8 @@ export const MODELS = {
     rain: P("walker_raincoat"), winter: P("walker_winter"),
     pattern: P([...PATTERN_NORTH, ...PATTERN_HIGH]), // (highland market dress, chars/CHARS.md sources; variant: patternVariant)
     plant: P("walker_nonla"), reap: P("walker_nonla"), carry: P("walker_nonla"),
-    scooter: V("veh_scooter"), underbone: V("veh_underbone"), sport: V("veh_sport"), escooter: V("veh_escooter"), delivery: V("veh_delivery"),
-    cargo: V("veh_cargo"), bicycle: V("veh_bicycle"), xichlo: V("veh_xichlo"), sedan: V("veh_sedan"), hatch: V("veh_hatch"), suv: V("veh_suv"),
-    mpv: V("veh_mpv"), pickup: V("veh_pickup"), taxi: V("veh_taxi"), bus: V("veh_bus"), coach: V("veh_coach"), boxtruck: V("veh_boxtruck"),
-    container: V("veh_container"),
-    thung: B("boat_thung"), sampan: B("boat_sampan"), ghe: B("boat_ghe"), trawler: B("boat_trawler"), barge: B("boat_barge"), sandbarge: B("boat_barge_loaded"),
+    ...Object.fromEntries(Object.entries(FLEET).map(([k, m]) => [k, { ...V(Object.keys(m).map((id) => `st_${id}`)), fleet: k }])), // (the traffic's kinds: the street's own list)
+    thung: B("boat_thung"), sampan: B("boat_sampan"), ghe: B("boat_ghe"), trawler: B("boat_trawler"), barge: B("boat_barge"), sandbarge: B(["boat_barge_64", "boat_barge_loaded"]),
     buffalo: P("buffalo"), buffalo_graze: P("buffalo_graze"), egret: P("egret"), egret_stand: P("egret"), ducks: P("duck_flock"),
     stall: P(["market_stall", "stall_fruit", "stall_che"]), vendor: P("vendor_ganh_fruit"),
     motorboat: B("boat_motor"), container_ship: B("ship_container"), tanker: B("ship_tanker"), bulk: B("ship_bulk"),
@@ -92,6 +91,7 @@ export function modelFor(sheet, kind, v = 0) {
   if (sheet === "char") return { asset: `char_${kind}`, unit: "m", chars: kind }; // (a rigged chars.json figure without a kit far LOD: baked sprite)
   const m = MODELS[sheet]?.[kind];
   if (!m) return null;
+  if (m.fleet) return { ...m, asset: `st_${fleetModel(kind, v)}` }; // (v: its number in the traffic)
   return Array.isArray(m.asset) ? { ...m, asset: m.asset[((v % m.asset.length) + m.asset.length) % m.asset.length] } : m;
 }
 
@@ -156,7 +156,7 @@ export function cueOf(m, id, t, out = [0, 0, 0]) {
   }
   if (m.unit === "len") { out[0] = 0.12 * (1 + Math.sin(1.3 * t)); out[1] = 0.03 * Math.sin(0.9 * t + 1); out[2] = 0.06 * Math.sin(1.3 * t + 2); return out; } // (afloat)
   if (/^cable_/.test(a)) { out[2] = 0.05 * Math.sin(1.1 * t); return out; } // (a cabin swings on its grip)
-  if (TWO.test(a)) { out[2] = 0.06 * Math.sin(0.9 * t) + 0.02 * Math.sin(2.3 * t); return out; } // (a rider's lean, balancing)
+  if (TWO.test(a) || VEH[VI[m.fleet]]?.cls === "bike") { out[2] = 0.06 * Math.sin(0.9 * t) + 0.02 * Math.sin(2.3 * t); return out; } // (a rider's lean, balancing)
   out[0] = 0.02 * Math.abs(Math.sin(2.1 * t)); out[1] = 0.012 * Math.sin(2.1 * t); // (a car's or bus's springs on the road)
   return out;
 }

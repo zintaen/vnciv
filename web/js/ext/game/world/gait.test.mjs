@@ -1,8 +1,9 @@
 // node web/js/ext/game/world/gait.test.mjs
 import assert from "node:assert/strict";
-import { BoxGeometry } from "../../../vendor/three/three.module.js";
+import { BoxGeometry, ShaderLib } from "../../../vendor/three/three.module.js";
 import { mergeGeometries } from "../../../vendor/three/addons/utils/BufferGeometryUtils.js";
-import { legsOf, stepGait } from "./gait.js";
+import { kitPatch } from "../assets.js";
+import { gaitPatch, legsOf, stepGait } from "./gait.js";
 
 const box = (w, h, d, x, y, z) => new BoxGeometry(w, h, d, 2, 6, 2).translate(x, y, z);
 const leg = (x, z) => box(0.08, 0.6, 0.08, x, 0.3, z), body = box(0.4, 0.5, 1.2, 0, 0.8, 0), head = box(0.2, 0.25, 0.4, 0, 1.1, 0.8);
@@ -19,5 +20,11 @@ assert.ok(legsOf(mergeGeometries([leg(0.15, -0.5), leg(-0.15, -0.5), leg(0.15, 0
   const q = [0, 0, 0]; for (let i = 0; i < 200; i++) stepGait(q, 0.5, 0.7, 0.5, 1 / 60);
   const was = q[0]; stepGait(q, 0.5, 0.7, 0.5, 1 / 600); assert.ok(Math.abs((q[0] - was) * 600 * q[1] * 0.7 - 0.5) < 0.02);
   for (let i = 0; i < 300; i++) stepGait(q, 0, 0.7, 0.5, 1 / 60); assert.ok(q[1] < 0.01 && q[2] > 0.45, "standing: legs still, head down");
+}
+{ // a walking kit model's corners take no more attributes than a chip gives (16; with 17 the program does not link and nothing is drawn)
+  const s = { uniforms: {}, defines: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader }; kitPatch(s); gaitPatch(s);
+  const own = [...s.vertexShader.matchAll(/^\s*attribute \w+ ([^;]+);/gm)].flatMap((m) => m[1].split(",").map((x) => x.trim()));
+  assert.ok(own.includes("aGait") && own.includes("paintB")); // (three's: position, normal, color, uv, instanceColor, and instanceMatrix, which counts four)
+  assert.ok(own.length + 5 + 4 <= 16, `${own.length + 9} attributes: ${own.join(" ")}`);
 }
 console.log("gait ok");

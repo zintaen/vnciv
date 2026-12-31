@@ -29,6 +29,14 @@ test("more smoke and flames than there are sprites for: none stays hanging when 
   for (let i = 0; i < 180; i++) fx.update(1 / 60, 3000 + i * 1000 / 60); let left = 0; scene.traverse((o) => { if (o.isSprite && o.visible) left++; }); assert.equal(left, 0);
 });
 
+test("smoke stays before a wall and goes in where it is open", () => {
+  for (const open of [false, true]) {
+    const scene = new Group(), fx = createLivingFx3d(scene, (x, y, z) => !open && x > 0.6); let far = -9;
+    for (let i = 0; i < 240; i++) { if (i < 60) fx.spawnExplosion(0, 0, 0); fx.update(1 / 60, i * 1000 / 60); scene.traverse((o) => { if (o.isSprite && o.visible) far = Math.max(far, o.position.x); }); }
+    assert.equal(far > 0.6, open, `${open}: ${far}`);
+  }
+});
+
 test("the police lamps change there and back less than three times a second", () => {
   const scene = new Group(), fx = createLivingFx3d(scene); fx.setOfficerBeacon("a", 0, 0, 0, true);
   const lamps = []; scene.traverse((o) => { if (o.children.length > 1 && o !== scene.children[0] && o !== scene) lamps.push(o); });
@@ -44,6 +52,12 @@ test("blow upon blow jolts the picture once a second", () => {
   let now = 5000; const G = new Function("reducedMotion", "performance", `return ({${m[0]}})`)({ matches: false }, { now: () => now });
   const most = flashes(3, (i) => { now += 1000 / 60; G.shakeT = Math.max(0, (G.shakeT || 0) - 1 / 60); if (i % 6 === 0) G.shake(0.45, 200); }, () => G.shakeAt || 0);
   assert.ok(most > 0 && most <= 3, `${most} jolts in one second`);
+});
+
+test("within one jolt the picture goes up and down three times at most", () => {
+  const f = src("../mode.js"), rate = /shakePhase \+= rawDt \* ([\d.]+)/.exec(f), axes = [...f.matchAll(/shakePhase \* ([\d.]+)/g)].map((m) => +m[1]), longest = /Math\.min\(([\d.]+), \(\+durMs/.exec(f);
+  assert.ok(rate && axes.length === 2 && longest, "mode.js: the shake");
+  assert.ok((+rate[1] * Math.max(...axes) * +longest[1]) / (2 * Math.PI) <= 3);
 });
 
 test("a speech bubble's letters grow no larger than 20 px of a picture 720 high, however near", () => {

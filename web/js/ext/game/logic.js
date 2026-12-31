@@ -4,6 +4,7 @@
 import { rng, haversineKm, stroll, strolling, angDiff } from "../../core/util.js";
 export { rng };
 
+export const SWIM_D = 1.25; // m: a swimmer's feet under the water's surface (the player: mode.js; the street's people: social/swim.js)
 export const CITIES = ["hcm", "hn", "dn"]; // the scenes served with the site (G2's manifest lists all 65)
 import { cityId } from "../../core/gamestate.js";
 export { cityId }; // (the save is core/gamestate.js: one versioned GameState)
@@ -167,10 +168,10 @@ export function walkerAt(o, t, out = [0, 0, 0, 0]) {
  *  stands P − W s (grazing, pecking), then walks W s at v m/s along the circle (radius ≥ 1 m), never
  *  back. → out [x, y, heading (along the way it walks), speed (v walking, else 0)]. */
 /** How each animal strolls (animalAt): [cycle P s, walking W s of it, pace m/s]: a buffalo grazes 12 s then ambles 4 s;
- *  a dog pads about; hens peck, then a few steps; ducks paddle on; an egret mostly stands. */
-export const STROLL = { buffalo: [16, 4, 0.5], dog: [8, 3, 0.7], chicken: [5, 1.5, 0.4], duck: [1, 1, 0.3], egret: [14, 2, 0.3] };
+ *  a dog pads about, two in five rest a minute long (sit, lie, sleep: world/boned.js); hens peck, then a few steps; ducks paddle on; an egret mostly stands. */
+export const STROLL = { buffalo: [16, 4, 0.5], dog: [8, 3, 0.7], chicken: [5, 1.5, 0.4], duck: [1, 1, 0.3], egret: [14, 2, 0.3], rest: [64, 3, 0.7], herd: [80, 4, 0.5] };
 /** The stroll of animal o ({slot, kind}): one modelled lying down stays where it lies (a sleeping cat slid along the wall). */
-export const strollOf = (o) => (lies(o) ? [1, 0, 0] : STROLL[o.slot] || STROLL.dog), lies = (o) => /_lying$/.test(o.kind || "");
+export const strollOf = (o) => (lies(o) ? [1, 0, 0] : o.slot === "dog" && o.ph % 1 < 0.4 ? STROLL.rest : o.slot === "buffalo" && o.ph % 1 < 0.4 ? STROLL.herd : STROLL[o.slot] || STROLL.dog), lies = (o) => /_lying$/.test(o.kind || "");
 export function animalAt(o, t, P, W, v, out = [0, 0, 0, 0]) {
   const R = Math.max(1, o.rad), dir = o.w < 0 ? -1 : 1, u = t + o.ph * P, a = o.a + (dir * v * stroll(u, P, W)) / R;
   out[0] = o.x + Math.cos(a) * R; out[1] = o.y + Math.sin(a) * R; out[2] = a + (dir * Math.PI) / 2;
@@ -232,7 +233,7 @@ export function armShare(o, e, f, bodies, m, far = 1, tip = false) {
     const c = Math.cos(b.h), s = Math.sin(b.h); return cut(x * c + y * s, e[0] * c + e[1] * s, -b.L / 2 - m, b.L / 2 + m, I) && cut(-x * s + y * c, -e[0] * s + e[1] * c, -b.W / 2 - m, b.W / 2 + m, I) ? I : null;
   };
   for (let again = 0, was = -1; again < 6 && f !== was; again++) { was = f; for (const b of bodies) {
-    let I = within(b, m); if (I && I[0] <= 0 && b.wall) I = within(b, 0.02); if (!I) continue; // (he stands right beside what lies there: by its own faces then)
+    let I = within(b, m); if (I && I[0] <= 0 && (b.wall || b.r == null)) I = within(b, 0.02); if (!I) continue; // (he stands right beside what lies there, or a lorry: by its own faces then; left out, the camera ended in it)
     for (let i = 0; i < 4 && I && b.wall && I[0] > 0; i++) { const k = 0.02 + 0.15 * I[0] * len; if (k >= m) break; I = within(b, k); } if (!I) continue; // (a cone: what he rides past, a step beside him, is beside the arm and not across it)
     if (I[0] <= 0 || I[0] >= f) continue; const wall = !tip && (b.wall || b.r == null && (b.z1 ?? 8) > 2.2); if (!wall && I[1] <= f) continue;
     f = !wall && again < 1 && (I[1] - f) * len < (f - I[0]) * len && I[1] <= far ? I[1] : I[0]; // (out of one and into the next, two posts side by side: from then on only nearer)
@@ -308,9 +309,9 @@ export function heightAt(ter, half, x, y) {
   return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
 }
 /** How much of a camera's arm (ex, ey, ez from (x, y), z m over the ground there) is clear of the rising ground by up to m metres (a cone, 0.1 m at the head: a bank right behind him is beside the arm until it is in it), 0 … 1: hills only, level ground never counts. */
-export function hillRay(ground, x, y, z, ex, ey, ez, m = 0.6, n = 6) {
-  const g0 = ground(x, y), len = Math.hypot(ex, ey, ez); let was = Math.max(0, z - 0.1);
-  for (let i = 1; i <= n; i++) { const t = i / n, rise = ground(x + ex * t, y + ey * t) - g0, c = z + ez * t - rise - Math.min(m, 0.1 + 0.15 * t * len); if (rise > 0.3 && c < 0) return (i - 1 + was / (was - c)) / n; was = Math.max(c, 0); }
+export function hillRay(ground, x, y, z, ex, ey, ez, m = 0.6, n = 6, upto = 1) { // (upto: what else cuts the arm off there: no farther is looked)
+  const g0 = ground(x, y) + Math.max(0, z - CAM.aim), /* (from his feet: over the water beside a quay the land he had just left was a hill 0.7 m high, and took the arm in at once) */ low = z - Math.max(0, z - CAM.aim), len = Math.hypot(ex, ey, ez); let was = Math.max(0, z - 0.1);
+  for (let i = 1; i <= n && i - 1 <= upto * n; i++) { const t = i / n, rise = ground(x + ex * t, y + ey * t) - g0, c = low + ez * t - rise - Math.min(m, 0.1 + 0.15 * t * len); if (rise > 0.3 && c < 0) return (i - 1 + was / (was - c)) / n; was = Math.max(c, 0); }
   return 1;
 }
 /** Which height grid a scene stands on: Copernicus' (data/game/relief.json) only when the bare-earth C.terrain confirms > 15 m of relief, its own is
@@ -453,7 +454,7 @@ export function withGame(hash, id) {
   return s ? `#${s}` : "";
 }
 
-export { blocker, slide, freeSpot, shutIn, obb } from "./logic/collide.js";
+export { blocker, slide, freeSpot, shutIn, obb, overHim } from "./logic/collide.js";
 
 // --- G1: building styles (drawn from footprint and height only: OSM here has no use, roof or facade tags) ------------
 /**

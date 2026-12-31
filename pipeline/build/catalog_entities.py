@@ -32,6 +32,7 @@ TAXONOMY = [
     (r"^(no|mr|tw|co)_", None, None, None),  # facade modules: parts of buildings
     (r"^(?:tree|palm)_.+_s\d$", None, None, None),  # another shape of a species (assets.js shapeName): the same archetype
     (r"^moto_park_", None, None, None),  # art's parked bikes at shop fronts (world/clutter.js places them): parts, not spawned kinds
+    (r"^(st|pk|add)_", None, None, None),  # the catalogue's models as they are seen from afar, and what is put on them (street/fleet.js): each kind's archetype is the kind's
     (r"^artisan_(.+)$", "person", "artisan", "{0}"),
     (r"^picker_(.+)$", "person", "farm_work", "picker_{0}"),
     (r"^walker_(monk.*)$", "person", "religious", "{0}"),
@@ -80,6 +81,11 @@ TAXONOMY = [
     (r"^(pho_stall|market_stall|tra_da|ganh_hang_rong)$", "prop", "stall", "{0}"),
     (r"^(cart_.+|stand_.+|barber_.+|shoeshine_.+|speaker_.+|moto_parking_row|repair_.+|fish_traps|rap_cuoi|san_phoi_lua)$", "prop", "street_trade", "{0}"),
     (r"^sign_(.+)$", "prop", "sign", "{0}"),
+    (r"^lx_(house|hut)$", "building", "service", "crossing_{0}"),  # a level crossing's parts (pack "railway")
+    (r"^lx_(.+)$", "prop", "street", "crossing_{0}"),
+    (r"^rw_(.+)$", "prop", "street", "railworks_{0}"),  # truss bridge and tunnel mouths (pack "railworks")
+    (r"^mh_(.+)$", "prop", "street", "drain_{0}"),  # covers, gratings and the covered channel (pack "streetiron")
+    (r"^cv_(.+)$", "prop", "street", "culvert_{0}"),  # the heads of culverts (pack "drains")
     (r"^(traffic_light)$", "prop", "street", "{0}"),
     (r"^(workbench|basket_pile|drying_rack|incense_fan|jar_row|kiln|loom|salt_heap|still|stone_block|anvil)$", "prop", "craft", "{0}"),
     (r"^(quat|long_den|cau_doi|ban_tho|co|non_la|chum_vai|lua_phoi|rom_ra|hang_rao_tre|gieng_lang|ben_nuoc)$", "prop", "culture", "{0}"),
@@ -227,7 +233,7 @@ def archetype(name, a, lod, stickers, wild):
                    "chars": None, "sprite": name, "stickers": stickers.get(name, []),
                    "scale": {"true_m": a["size"], **({"unit": stickers.get(name + "#unit")} if stickers.get(name + "#unit") else {})},
                    "paints": life.get("paints") or [], "tint": a.get("tint", []), "tris": a.get("tris", 0),
-                   **({"made_of": a["ref"]} if a.get("ref") else {})},
+                   **({"made_of": a["ref"]} if a.get("ref") else {}), **({"rig": a["rig"]} if a.get("rig") else {})},
         "motion": {"mover": mover, **({"speed_mps": speed} if speed else {}), **({"lanes": lanes} if lanes else {})},
         "habitat": {"regions": life.get("regions"), "landcover": [w for w in life.get("where") or [] if w in LANDCOVER],
                     "near": [w for w in life.get("where") or [] if w in NEAR],
@@ -287,8 +293,8 @@ def build():
     wl = json.loads((WEB / "data/wildlife.json").read_text())
     wild = {s["id"]: s for s in wl["species"]}
     wild["_links"] = wl["links"]
-    stickers = {}
-    for sheet, kinds in _node_models().items():
+    stickers, sheets = {}, _node_models()
+    for sheet, kinds in sheets.items():
         for k, m in kinds.items():
             for v, n in enumerate([m["asset"]] if isinstance(m["asset"], str) else m["asset"]):
                 vs = [v] if not isinstance(m["asset"], str) else [0]
@@ -299,6 +305,8 @@ def build():
         s = (a.get("life") or {}).get("sticker")
         if s and s not in stickers.setdefault(n, []):
             stickers[n].append(list(s))
+        if s and (m := sheets.get(s[0], {}).get(s[1])) and m.get("fleet"):  # (a traffic kind's own entry: the map draws the street's list there, street/fleet.js)
+            stickers.setdefault(n + "#unit", m["unit"])
     recs = [r for n, a in sorted(kit["assets"].items()) if (r := archetype(n, a, lod, stickers, wild))]
     by_model = {r["visual"]["model"]: r for r in recs}
     for cid, c in chars.items():  # rigged figures: on their map model's archetype, else their own

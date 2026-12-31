@@ -27,8 +27,8 @@ OWN = re.compile(AREA)
 ITEMS = ("fronts", "trees", "pits", "lamps", "signs", "marks", "covers", "bays", "furniture", "paving", "ramps")
 UNREAD = ("signs", "lamps", "covers", "furniture")  # the finder is wrong here too often to stand unread (docs/STREET_RULES.md, Changes)
 SRC = {"auto", "read", "measured", "inferred"}
-SOURCES = {"mapillary", "kartaview", "osm", "overture", "openbuildings", "web"}  # closed sources are not on the list, so they are refused
-PHOTO = re.compile(r"[0-9]{13,20}|karta-[0-9]{8,12}")  # Mapillary (longer than any phone number) or KartaView
+SOURCES = {"mapillary", "kartaview", "osm", "overture", "openbuildings", "web", "google_look"}  # a source that is not on the list is refused; google_look: seen in Google Maps, Street View or Earth and measured by oneself
+PHOTO = re.compile(r"[0-9]{13,20}|karta-[0-9]{8,12}|google_look")  # Mapillary (longer than any phone number), KartaView, or no file: only looked at
 STRETCH = re.compile(r"[0-9]{1,12}[-:/.0-9]{0,60}")
 DATE = re.compile(r"20[0-9]{2}-[01][0-9]-[0-3][0-9]")
 OSM = re.compile(r"(node|way|relation)/[0-9]{1,12}")
@@ -205,6 +205,11 @@ def made(D):
     return E
 
 
+def looked_at(D):
+    """{kind: how many things only Google Maps, Street View or Earth shows}: the second reader has no picture of them"""
+    return {k: n for k in ITEMS if (n := sum(t.get("photo") == "google_look" for t in D.get(k, [])))}
+
+
 def street(D):
     """Everything wrong with one street's data, as sentences."""
     E = []
@@ -222,7 +227,7 @@ def street(D):
         return ["length or kerbs are not usable"]
     if not isinstance(D["sources"], list) or set(map(str, D["sources"])) - SOURCES:
         E.append(f"sources must come from the fixed list {sorted(SOURCES)}")
-    if D.get("rules") != rules.version():
+    if not rules.stands(D.get("rules")):
         E.append(f"checked by the rules {D.get('rules')}, the newest are {rules.version()}; since then: " + "; ".join(rules.changed(D.get("rules"))))
     if D.get("frame") != FRAME:
         E.append(f"`frame` must say {FRAME!r}: metres of another earth are off by half a per cent")
@@ -446,6 +451,7 @@ def cluster(files, labels=None):
                     E.append(f"reread.json: {Path(f).stem} is not usable")
             try:
                 W += [f"{Path(f).name}: {x}" for x in alike(D)]
+                W += [f"{Path(f).name}: seen on Google only, no second reader, not confirmed: {n} {k}" for k, n in looked_at(D).items()]
             except (KeyError, TypeError, AttributeError):
                 pass  # (said above)
             try:
@@ -500,6 +506,9 @@ def ci(base, head, labels, draft=False, title=None, cwd=ROOT):
         return report("the check", [f"this data cannot be read ({type(x).__name__}: {str(x)[:120]})"], [])
 
 
+SIGN = "every commit needs the sign-off of the person who made it (git commit -s; what it confirms: docs/CONTRIBUTING.md, Your sign-off)"
+
+
 def _ci(base, head, labels, draft, title, cwd):
     C = changes(base, head, cwd)
     cid, E = paths([f for _, _, f in C], labels)
@@ -508,8 +517,14 @@ def _ci(base, head, labels, draft, title, cwd):
         if title is not None and any(not re.match(rf"\[model\] {re.escape(n)}\b", title) for n in N):
             return report("recipe", [f"the title must begin with [model] {sorted(N)[0]}, so that everybody sees who holds it"], [])
         if N:
+            from .. import model_gate, review
             from ..model_claim import agreed
             E = [e for n in sorted(N) for e in agreed(n, labels)]
+            if not review.signed(base, head, cwd):
+                E.append(SIGN)
+            if not draft:  # (a claim holds an empty recipe)
+                for n in sorted({f.split("/")[3] for _, s, f in C if s != "D" and f.startswith(model_gate.FOLDER)}):
+                    E += model_gate.problems({f: b for f, most in model_gate.MOST.items() if (b := review.blob(head, f"{model_gate.FOLDER}{n}/{f}", most, cwd)) is not None})
             return report("recipe", E, []) if E else 0
         print("no street data in this PR: nothing to check here")
         return 0
@@ -520,15 +535,15 @@ def _ci(base, head, labels, draft, title, cwd):
     E += [f"{f}: only plain files" for m, _, _, _, f in L if m != "100644"]
     E += [f"{f}: larger than {BIG // 1_000_000} MB" for _, _, _, n, f in L if n.isdigit() and int(n) > BIG]  # (asked before a byte of it is read)
     E += [f"{f}: a name kept for the project's own lists" for *_, f in L if Path(f).name in RESERVED]
-    signed = git("log", "--no-merges", "--format=%ae%x1f%ce%x1f%(trailers:key=Signed-off-by,valueonly,separator=%x2C)", f"{base}..{head}", cwd=cwd).split("\n")
-    if any(not any(f"<{q}>" in s for q in (a, c) if q) for a, c, s in (l.split("\x1f", 2) for l in signed if l)):
-        E.append("every commit needs the sign-off of the person who made it (git commit -s; what it confirms: docs/CONTRIBUTING.md, Your sign-off)")
+    from .. import review
+    if not review.signed(base, head, cwd):
+        E.append(SIGN)
     if draft and not E:
         print("a draft: only which files it touches was checked, nothing in them")
         return 0
     if not E:
         F = {f[len(pre):]: git("show", f"{head}:{f}", cwd=cwd) for *_, f in L}
-        E += cluster(F, labels)[0]
+        E += cluster(F, labels)[0] + [f"not at its place: {e}" for e in review.places(base, head, cwd)]
         if not E:  # the areas beside it as main has them
             others = {pre + f: read(t) for f, t in F.items() if f.endswith(".json") and f not in NOTES}
             for f in git("ls-tree", "-r", "-z", "--name-only", base, "--", DATA, cwd=cwd).split("\0"):

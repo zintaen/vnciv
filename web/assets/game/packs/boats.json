@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "boats.glb.gz",
-  "bytes": 247652,
-  "glb_bytes": 812652,
+  "bytes": 281714,
+  "glb_bytes": 927504,
   "assets": [
    "boat_thung",
    "boat_ghe",
@@ -15,21 +15,21 @@
   "boat_barge": {
    "pack": "boats",
    "size": [
-    6.28,
-    6.22,
-    26.0
+    9.52,
+    10.46,
+    60.6
    ],
    "min": [
-    -3.14,
-    0.0,
-    -13.0
+    -4.76,
+    -0.8,
+    -30.285
    ],
-   "verts": 961,
-   "tris": 862,
+   "verts": 5736,
+   "tris": 4862,
    "tint": [
     1
    ],
-   "note": "sà lan: river sand barge with a stern wheelhouse; paint A = hull",
+   "note": "sà lan tự hành miền Bắc, chạy không: a 60.5 x 8.9 m self-propelled river barge riding high and empty, its open hold in bays, deck house and wheelhouse at the stern; paint A = hull",
    "pbr": true,
    "life": {
     "cls": "boat",
@@ -245,38 +245,38 @@
    "pack": "boats",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 13.563,
+   "radius": 30.713,
    "lods": [
     {
      "level": 0,
      "file": "boats.glb.gz",
-     "tris": 862,
-     "verts": 961,
-     "bytes": 247652,
+     "tris": 4862,
+     "verts": 5736,
+     "bytes": 281714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/boats-l1.glb.gz",
-     "tris": 430,
-     "verts": 693,
-     "bytes": 174894,
+     "tris": 2038,
+     "verts": 2258,
+     "bytes": 183669,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/boats-l2.glb.gz",
-     "tris": 172,
-     "verts": 230,
-     "bytes": 84899,
+     "tris": 930,
+     "verts": 1204,
+     "bytes": 91054,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/boats-l3.glb.gz",
-     "tris": 132,
-     "verts": 198,
-     "bytes": 37542,
+     "tris": 300,
+     "verts": 482,
+     "bytes": 38321,
      "screen": 0
     }
    ]
@@ -292,7 +292,7 @@
      "file": "boats.glb.gz",
      "tris": 4220,
      "verts": 3661,
-     "bytes": 247652,
+     "bytes": 281714,
      "screen": 0.25
     },
     {
@@ -300,7 +300,7 @@
      "file": "lod/boats-l1.glb.gz",
      "tris": 2110,
      "verts": 2099,
-     "bytes": 174894,
+     "bytes": 183669,
      "screen": 0.1
     },
     {
@@ -308,7 +308,7 @@
      "file": "lod/boats-l2.glb.gz",
      "tris": 844,
      "verts": 1130,
-     "bytes": 84899,
+     "bytes": 91054,
      "screen": 0.04
     },
     {
@@ -316,7 +316,7 @@
      "file": "lod/boats-l3.glb.gz",
      "tris": 252,
      "verts": 435,
-     "bytes": 37542,
+     "bytes": 38321,
      "screen": 0
     }
    ]
@@ -332,7 +332,7 @@
      "file": "boats.glb.gz",
      "tris": 1932,
      "verts": 2241,
-     "bytes": 247652,
+     "bytes": 281714,
      "screen": 0.25
     },
     {
@@ -340,7 +340,7 @@
      "file": "lod/boats-l1.glb.gz",
      "tris": 966,
      "verts": 1376,
-     "bytes": 174894,
+     "bytes": 183669,
      "screen": 0.1
     },
     {
@@ -348,7 +348,7 @@
      "file": "lod/boats-l2.glb.gz",
      "tris": 386,
      "verts": 705,
-     "bytes": 84899,
+     "bytes": 91054,
      "screen": 0.04
     },
     {
@@ -356,7 +356,7 @@
      "file": "lod/boats-l3.glb.gz",
      "tris": 192,
      "verts": 418,
-     "bytes": 37542,
+     "bytes": 38321,
      "screen": 0
     }
    ]
@@ -372,7 +372,7 @@
      "file": "boats.glb.gz",
      "tris": 2126,
      "verts": 2572,
-     "bytes": 247652,
+     "bytes": 281714,
      "screen": 0.25
     },
     {
@@ -380,7 +380,7 @@
      "file": "lod/boats-l1.glb.gz",
      "tris": 1062,
      "verts": 1469,
-     "bytes": 174894,
+     "bytes": 183669,
      "screen": 0.1
     },
     {
@@ -388,7 +388,7 @@
      "file": "lod/boats-l2.glb.gz",
      "tris": 424,
      "verts": 664,
-     "bytes": 84899,
+     "bytes": 91054,
      "screen": 0.04
     },
     {
@@ -396,7 +396,7 @@
      "file": "lod/boats-l3.glb.gz",
      "tris": 126,
      "verts": 250,
-     "bytes": 37542,
+     "bytes": 38321,
      "screen": 0
     }
    ]
@@ -412,7 +412,7 @@
      "file": "boats.glb.gz",
      "tris": 4992,
      "verts": 6137,
-     "bytes": 247652,
+     "bytes": 281714,
      "screen": 0.25
     },
     {
@@ -420,7 +420,7 @@
      "file": "lod/boats-l1.glb.gz",
      "tris": 2496,
      "verts": 3199,
-     "bytes": 174894,
+     "bytes": 183669,
      "screen": 0.1
     },
     {
@@ -428,7 +428,7 @@
      "file": "lod/boats-l2.glb.gz",
      "tris": 998,
      "verts": 1334,
-     "bytes": 84899,
+     "bytes": 91054,
      "screen": 0.04
     },
     {
@@ -436,7 +436,7 @@
      "file": "lod/boats-l3.glb.gz",
      "tris": 298,
      "verts": 532,
-     "bytes": 37542,
+     "bytes": 38321,
      "screen": 0
     }
    ]

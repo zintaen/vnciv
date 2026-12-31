@@ -4,19 +4,22 @@
     python -m pipeline.model_standard veh=car_audi_a1  one model: each step and what is missing
     python -m pipeline.model_standard --class plant    one class
     python -m pipeline.model_standard --makers         what models are made with: source, licence, link
-    python -m pipeline.model_standard --file X.glb thing   a file that is in no list yet (its pieces lie beside it)
+    python -m pipeline.model_standard --file X.glb thing --kind stall   a file that is in no list yet (its pieces lie beside it), and what it is (model_states.py)
 
 The checks read shapes with numpy, which `uv run python -m ...` brings along (about 32 MB, once).
 
 A key is the model's address in the asset manager: veh=<id>, char=<id>, or the catalog's id. `why` is shown there: plain
-Vietnamese. Nothing here is stored, so nothing can drift from the files."""
+Vietnamese. What was read is kept by the file's time and size
+(data/interim/model_reads.json, may be deleted), so nothing can drift from the files."""
 from __future__ import annotations
 
 import collections
+import contextlib
 import functools
 import gzip
 import hashlib
 import json
+import os
 import re
 import sys
 import zlib
@@ -26,6 +29,8 @@ try:
     import numpy as np
 except ImportError:  # (--makers and --damage go without)
     np = None
+
+from .say import say
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = "web/assets/game"
@@ -40,12 +45,48 @@ PART_VI = {"trunk": "thân", "crown": "tán", "walls": "tường", "roof": "mái
 WHEELS = {"bicycle": (2, "steer"), "ebike": (2, "steer"), "moto": (2, "steer"), "trike": (3, "steer"), "car": (4, "steering"), "bus": (4, "steering"), "truck": (4, "steering")}
 HURT = "web/data/game/hurt.json"  # how hard a blow each part stands, by name
 OPENS = {"moto": {"seat_lid": "yên", "fuel_cap": "nắp xăng", "centre_stand": "chân chống đứng"}, "car": {"door": "bốn cửa", "bonnet": "nắp máy", "trunk": "cốp", "fuel_flap": "nắp đổ xăng"}}  # what moves on top of wheels, steering and side stand; `without` in the file names what this model really has not
+# lamps, horn and what a hand holds: each a part by its own name (a blow puts out the one it meets, hurt.json), asked of vehicles by our own recipe; the older models get theirs when they are built anew
+_ENDS = {"headlamp": "đèn trước", "tail_lamp": "đèn sau"}, {"lamp_fl": "đèn trước trái", "lamp_fr": "đèn trước phải", "lamp_rl": "đèn sau trái", "lamp_rr": "đèn sau phải"}
+_SIGNS = {"signal_fl": "xi nhan trước trái", "signal_fr": "xi nhan trước phải", "signal_rl": "xi nhan sau trái", "signal_rr": "xi nhan sau phải", "horn": "còi"}
+_HANDS = {"mirror_l": "gương trái", "mirror_r": "gương phải", "grip_l": "tay nắm trái", "grip_r": "tay nắm phải", "lever_r": "tay phanh"}
+LAMPS = {"moto": {**_ENDS[0], **_SIGNS, **_HANDS}, "trike": {**_ENDS[0], **_SIGNS}, **{k: {**_ENDS[1], **_SIGNS} for k in ("car", "bus", "truck")}, "bicycle": {"bell": "chuông", "reflector_r": "tấm phản quang sau"}}
+SHINES = {"low": "chiếu gần", "high": "chiếu xa", "tail": "đèn sau", "brake": "đèn phanh", "signal": "xi nhan", "plate": "soi biển số"}  # what the lamps of a motor vehicle do (its `lights` in the manifest)
 DENT = 0.2  # m: no edge of an outer panel longer than this, so a blow pushes corners in where it lands
+KEEP, KEPT, KEPT_NEW = ROOT / "data/interim/model_reads.json", {}, set()
 SHAPES = ("box", "ball", "rod", "disc", "hull")
 MAX_PIECES = {"thing": 12, "vehicle": 24, "plant": 24}
 TINY = 500  # triangles below which a model needs no simpler copy
 FREE = re.compile(r"(animal\.(air|water)|vessel|vehicle\.cable)\.")
-CLOSED = re.compile(r"google|street ?view|gstatic|ggpht", re.I)
+CLOSED = re.compile(r"gstatic|ggpht|googleusercontent|streetviewpixels|(khms?\d*|tile|maps|streetviewpublish)\.google(apis)?\.com/(kh|v1/3dtiles|maps/api|v1/photo|vt)", re.I)  # Google's own pictures and meshes; a page looked at is a source like others
+
+
+def _kept(fn):
+    """What reading a whole file gave, kept for the next start too (table() writes it): a name holds the file's time and size, so a changed file is read again."""
+    @functools.lru_cache(maxsize=4096)
+    def get(*a):
+        if not KEPT:
+            code = zlib.crc32(Path(__file__).read_bytes())  # (other rules: everything is read again)
+            with contextlib.suppress(OSError, ValueError, AttributeError):
+                old = json.loads(KEEP.read_text())
+                KEPT.update(old if old.get("code") == code else {})
+            KEPT["code"] = code
+        k = json.dumps([fn.__name__, *a])
+        if k not in KEPT:
+            KEPT[k] = fn(*a)
+            KEPT_NEW.add(k)
+        return KEPT[k]
+    return get
+
+
+def _keep():
+    if not KEPT_NEW or not KEEP.parent.is_dir():
+        return
+    gone = lambda k: k != "code" and not ((p := Path(json.loads(k)[1])).exists() and [p.stat().st_mtime_ns, p.stat().st_size] == json.loads(k)[2])  # noqa: E731
+    with contextlib.suppress(OSError):  # (a full disk: the next start reads the models again)
+        tmp = KEEP.with_suffix(f".{os.getpid()}")
+        tmp.write_text(json.dumps({k: v for k, v in list(KEPT.items()) if not gone(k)}))
+        tmp.replace(KEEP)
+        KEPT_NEW.clear()
 
 
 # --- the file --------------------------------------------------------------------------------------------------------------
@@ -73,7 +114,7 @@ def head(path: Path) -> dict:
     return _head(str(path), (s.st_mtime_ns, s.st_size))
 
 
-@functools.lru_cache(maxsize=4096)
+@_kept
 def _sha(path: str, stamp: tuple) -> str:
     with open(path, "rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()[:16]
@@ -112,14 +153,14 @@ def tree(j: dict, name: str | None = None):
 
     for i in top:
         m = _local(nodes[i])
-        if not nodes[i].get("children"):  # (a mesh by itself: its place is part of its shape)
+        if "mesh" in nodes[i] or not nodes[i].get("children"):  # (a mesh by itself, or with its body's empty nodes under it: its place is part of its shape)
             walk(i, m)
         else:
             walk(i, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
     return out
 
 
-@functools.lru_cache(maxsize=4096)
+@_kept
 def _box(path: str, stamp: tuple, node: str | None, bare: bool):
     """(lowest, highest) corner of the model at rest, m. The corners a file states are enough while nothing is turned; else its points are read."""
     j = _head(path, stamp)
@@ -156,7 +197,7 @@ def _box(path: str, stamp: tuple, node: str | None, bare: bool):
     return lo.tolist(), hi.tolist()
 
 
-@functools.lru_cache(maxsize=512)
+@_kept
 def _panels(path: str, stamp: tuple) -> float:
     """The longest edge of the painted triangles (COLOR_0's fourth number says painted), m."""
     j, raw = _head(path, stamp), Path(path).read_bytes()
@@ -214,7 +255,8 @@ def depth(m: dict, top: dict, N: list, root: Path) -> dict[int, list]:
     if not F or not all(room(x, 3) for x in F):
         out[6].append("chưa có điểm lắp phụ kiện" if not F else "có điểm lắp phụ kiện chưa ghi đủ kích thước")
     table = _json(ROOT / HURT)[cat]
-    P = [x for n in head(root / GAME / top["pieces"]).get("nodes", []) for x in [n.get("extras") or {}] if "piece" in x] if isinstance(top.get("pieces"), str) and (root / GAME / top["pieces"]).is_file() else []
+    g = m.get("beside") or root / GAME  # (a model handed in brings its own)
+    P = [x for n in head(g / top["pieces"]).get("nodes", []) for x in [n.get("extras") or {}] if "piece" in x] if isinstance(top.get("pieces"), str) and (g / top["pieces"]).is_file() else []
     own = {x.get("part") for x in P}
     out[6] += hurt(P, table) if own - {None} else ["mảnh vỡ chưa ghi là bộ phận nào nên chưa biết chịu va mạnh đến đâu"]
     if not {"engine", "tank"} <= {x.get("burn") for _, x in N}:
@@ -230,6 +272,23 @@ def depth(m: dict, top: dict, N: list, root: Path) -> dict[int, list]:
     for f in (root / GAME / "parked").glob(f"{top.get('id') or '-'}*.glb.gz"):
         if any(n.get("extras") for n in head(f).get("nodes", [])):
             out[7].append("bản nhìn từ xa mang theo chỗ dán hay điểm lắp")
+    return out
+
+
+def lamps(m: dict, top: dict, N: list) -> list[str]:
+    """What a vehicle by our own recipe lacks of its lamps, its horn and what a hand holds; `without` in its top node names what it truly has not."""
+    kind, no = m["rec"].get("category"), {str(w).lower() for w in top.get("without") or ()}
+    if m["rec"].get("tier") != "recipe" or kind not in LAMPS:
+        return []
+    have, L, out = {str(x["part"]).lower() for _, x in N if x.get("part")}, m["rec"].get("lights") or [], []
+    if lack := [w for p, w in LAMPS[kind].items() if p not in have | no]:
+        out.append("chưa có bộ phận riêng: " + ", ".join(lack))
+    if kind != "bicycle" and (dark := [w for d, w in SHINES.items() if d not in {d for x in L for d in x.get("does", ())} | no]):
+        out.append("chưa ghi đèn nào làm việc: " + ", ".join(dark))
+    if lost := [x["part"] for x in L if str(x["part"]).lower() not in have]:
+        out.append("đèn ghi trong danh sách mà mẫu không có: " + ", ".join(lost))
+    if blind := [x["part"] for x in L if x.get("does") and x["part"] in {y.get("part") for _, y in N} and x["part"] != "meter" and not any(y.get("part") == f"{x['part']}_glass" and y.get("lens") for _, y in N)]:
+        out.append("đèn chưa có mặt kính riêng: " + ", ".join(blind))
     return out
 
 
@@ -262,9 +321,11 @@ def models(root: Path = ROOT) -> dict[str, dict]:
                 continue
             m = a["visual"].get("model")
             r = kit["assets"].get(m)
-            f = r and g / (r.get("standalone_file") or kit["packs"][r["pack"]]["file"])
-            out[a["id"]] = dict(cls=CLASS_OF.get(a["domain"], "vehicle"), name=a["name"]["vi"], file=f, node=m, rec=r or {}, free=bool(FREE.match(a["id"])),
+            f = r and g / (r.get("rig") or r.get("standalone_file") or kit["packs"][r["pack"]]["file"])
+            out[a["id"]] = dict(cls=CLASS_OF.get(a["domain"], "vehicle"), name=a["name"]["vi"], file=f, node=None if r and r.get("rig") else m, rec=r or {}, free=bool(FREE.match(a["id"])),
                                 levels=[x["tris"] for x in lod.get(m, {}).get("lods", []) if (g / x["file"]).exists()])
+    for k, m in out.items():
+        m["key"] = k
     doc = makers(root)
     for by, keys in doc["before"].items():
         w = next(x for x in doc["makers"] if x["id"] == by)
@@ -322,7 +383,7 @@ def steps(m: dict, look: dict | None = None, root: Path = ROOT) -> list[dict]:
     if not ref:
         miss[1].append("chưa ghi ảnh thật nào")
     elif any(CLOSED.search(str(r["photo"])) for r in ref):
-        miss[1].append("có ảnh từ nguồn không được phép (Google)")
+        miss[1].append("có địa chỉ dẫn thẳng tới hình hay khối 3D của Google: ghi địa chỉ trang đã xem và ngày của hình")
     elif cls == "vehicle" and not (top.get("gen") and any(str(r.get("gen")) == str(top["gen"]) for r in ref)):  # (the same name on another body is another car)
         miss[1].append(f"chưa có ảnh đúng đời {top['gen']} của mẫu" if top.get("gen") else "chưa ghi mẫu là đời xe nào nên chưa biết ảnh có đúng đời không")
     if not any(want.get("size") or ()) or not want.get("src"):
@@ -345,8 +406,13 @@ def steps(m: dict, look: dict | None = None, root: Path = ROOT) -> list[dict]:
         elif own - bones:
             miss[2].append(f"thiếu {len(own - bones)} xương của khung chung")
     elif cls == "animal":
+        from . import model_states
+        k = model_states.kind(m)
+        own = model_states.shared(k["plan"], root)[1] if k and k.get("plan") else set()
         if len(bones) < 8:
             miss[2].append("chưa có khung xương")
+        elif own - bones:
+            miss[2].append(f"thiếu {len(own - bones)} xương của khung chung")
     else:
         bare = sum("mesh" in n and not x.get("part") and not x.get("joint") and not _under_joint(j, n) for n, x in N)
         if bare:
@@ -382,6 +448,7 @@ def steps(m: dict, look: dict | None = None, root: Path = ROOT) -> list[dict]:
     if cls == "vehicle":
         for n, w in depth(m, top, N, root).items():
             miss[n] += w
+        miss[5] += lamps(m, top, N)
 
     helpers = [b for b in bones if str(b).startswith("hlp_")]
     fixes = {t for q in j.get("meshes", []) for t in (q.get("extras") or {}).get("targetNames", []) if t.startswith("fix_")}
@@ -416,17 +483,25 @@ def steps(m: dict, look: dict | None = None, root: Path = ROOT) -> list[dict]:
     if any(a and b and b >= a for a, b in zip(L, L[1:])):
         miss[7].append("bản nhìn từ xa không nhẹ hơn bản gần")
 
+    from . import model_states  # (it reads files with this module)
+    for i, w in model_states.gaps(m, root).items():
+        miss[i].append("chưa có chế độ phải có: " + ", ".join(w))
+
     open_ = [i for i in range(1, 8) if miss[i] and i not in skip]
-    if open_:
-        miss[8].append(f"còn {len(open_)} bước trước chưa xong")
-    if not look or look.get("sha") != sha(m["file"]):
-        miss[8].append("mẫu đã đổi sau lần xem trước" if look and look.get("sha") else "chưa ai xem đúng bản này")
-    elif look.get("mark") == "fix":
-        miss[8].append("đang cần sửa")
-    elif look.get("turned", 0) < 8:
-        miss[8].append("chưa xoay xem đủ các phía")
     say = lambda w: "; ".join(w)[:1].upper() + "; ".join(w)[1:] + "." if w else "Đạt."  # noqa: E731
-    return [dict(n=i, ok=None, why="Loại này không cần.") if i in skip else dict(n=i, ok=not miss[i], why=say(miss[i])) for i in range(1, 9)]
+    return [dict(n=i, ok=None, why="Loại này không cần.") if i in skip else dict(n=i, ok=not miss[i], why=say(miss[i])) for i in range(1, 8)] + [looked(len(open_), look, m["file"])]
+
+
+def looked(open_: int, look: dict | None, file: Path) -> dict:
+    """Step 8 of steps(): open_ of the first seven stand open; look: the model's line of entity-review.json."""
+    w = [f"còn {open_} bước trước chưa xong"] if open_ else []
+    if not look or look.get("sha") != sha(file):
+        w.append("mẫu đã đổi sau lần xem trước" if look and look.get("sha") else "chưa ai xem đúng bản này")
+    elif look.get("mark") == "fix":
+        w.append("đang cần sửa")
+    elif look.get("turned", 0) < 8:
+        w.append("chưa xoay xem đủ các phía")
+    return dict(n=8, ok=not w, why="; ".join(w)[:1].upper() + "; ".join(w)[1:] + "." if w else "Đạt.")
 
 
 def _pos(v):
@@ -460,16 +535,16 @@ def looks(root: Path = ROOT) -> dict:
 
 def seen(root: Path = ROOT) -> dict[str, int]:
     """{key: how high it stands in its class, 0 = met most often near by in the game}: people and vehicles by the lists the
-    streets are filled from (live.js, measured/parked.js), then every kind by its share in the catalog. ponytail: read out of
-    the code's own lists, no count of a real walk; count one if the order ever looks wrong."""
+    streets are filled from (live.js; street/fleet.js, a kind of the traffic by its share), then every kind by its share in the
+    catalog. ponytail: read out of the code's own lists, no count of a real walk; count one if the order ever looks wrong."""
     def text(p):
-        f = root / "web/js/ext/game" / p
+        f = root / "web/js/ext" / p
         return f.read_text(encoding="utf-8") if f.exists() else ""
-    live, w = text("live.js"), collections.Counter()
-    for i in re.findall(r'"(\w+)"', "".join(re.findall(r"const MODELS = \{.*?\};", text("measured/parked.js"), re.S) + re.findall(r"const VN_CATALOG_CORE = \[.*?\];", live, re.S))):
-        w[f"veh={i}"] += 100
-    for i in re.findall(r'"(\w+)"', "".join(re.findall(r"const VN_CATALOG_ROSTER = \{.*?\n\};", live, re.S))):
-        w[f"veh={i}"] += 10
+    live, w, share = text("game/live.js"), collections.Counter(), {a["id"].split(".")[-1]: a.get("share") or 0 for a in _json(root / "web/data/catalog/vehicle.json").get("archetypes", [])}
+    for kind, rows in re.findall(r"^  (\w+): \{(.*?)\},?$", text("street/fleet.js"), re.S | re.M):
+        L = [(i, int(n)) for i, n in re.findall(r"(\w+): \[(\d+), ", rows)]
+        for i, n in L:
+            w[f"veh={i}"] += 1000 * share.get(kind, 0.001) * n / sum(n for _, n in L)
     for i, n in re.findall(r'\["(\w+)", (\d+)\]', live):
         w[f"char={i}"] += int(n)
     for f in sorted((root / "web/data/catalog").glob("*.json")):
@@ -482,12 +557,18 @@ def seen(root: Path = ROOT) -> dict[str, int]:
     return {k: n for L in by.values() for n, k in enumerate(sorted(L, key=lambda k: -w[k]))}
 
 
-def table(root: Path = ROOT, review: Path | None = None) -> dict[str, dict]:
-    """{key: {cls, name, steps, seen, stale: marked, and changed since}} of every model."""
-    marks, out, rank = looks(review or root), {}, seen(root)
+def anew(kind: str, S: list) -> bool:
+    """The owner's word of 29 Dec 2026: every vehicle and person is built anew. The new one is in as soon as the first seven steps hold."""
+    return kind in ("vehicle", "person") and any(s["ok"] is False for s in S[:7])
+
+
+def table(root: Path = ROOT) -> dict[str, dict]:
+    """{key: {cls, name, steps, seen, stale, redo: to be built anew}} of every model as if nobody had looked at it yet (devapi.standard puts in who has)."""
+    out, rank = {}, seen(root)
     for k, m in models(root).items():
-        k1 = marks.get(k)
-        out[k] = dict(cls=m["cls"], name=m["name"], steps=steps(m, k1, root), seen=rank[k], stale=bool(k1 and k1.get("sha") and m["file"] and m["file"].exists() and k1["sha"] != sha(m["file"])))
+        out[k] = dict(cls=m["cls"], name=m["name"], steps=steps(m, None, root), seen=rank[k], stale=False)
+        out[k]["redo"] = anew(m["cls"], out[k]["steps"])
+    _keep()
     return out
 
 
@@ -517,19 +598,29 @@ def main(argv):
     if argv[:1] == ["--file"]:
         f, cls = Path(argv[1]) if argv[1:] else None, argv[2] if argv[2:] else ""
         if cls not in ("thing", "plant", "house", "animal") or not f.is_file():  # (vehicles and people are judged with their line in the lists)
-            raise SystemExit("--file FILE.glb thing|plant|house|animal")
+            raise SystemExit("--file FILE.glb thing|plant|house|animal --kind KIND")
+        from . import model_states
+        kind = argv[argv.index("--kind") + 1] if "--kind" in argv[:-1] else None
+        if kind or "--kind" in argv:
+            model_states.by_id(kind)  # (stops at a kind that is not there)
+        else:
+            print(say("Mẫu tập thì cứ như vậy. Mẫu của chính bạn thì thêm --kind để máy kiểm cả những gì nó phải làm được; loại là một trong: ", "Right for the practice piece. For a model of your own add --kind, so that what it must be able to do is checked too; one of: ") + model_states.kinds(cls))
         t = sum(j["accessors"][p["indices"]]["count"] // 3 for j in [head(f)] for q in j["meshes"] for p in q["primitives"] if "indices" in p)
-        M, marks, argv = {f.stem: dict(cls=cls, name=f.stem, file=f, node=None, rec={}, levels=[t], beside=f.parent)}, {}, [f.stem]
+        M, marks, argv = {f.stem: dict(cls=cls, name=f.stem, file=f, node=None, rec={}, levels=[t], beside=f.parent, kind=kind)}, {}, [f.stem]
     else:
         M, marks = models(), looks()
     if argv and argv[0] != "--class":
         m = M.get(argv[0])
         if not m:
             raise SystemExit(f"no model {argv[0]!r}: veh=<id>, char=<id> or the catalog's id")
-        print(f"{m['name']} ({CLASSES[m['cls']]})")
-        for s in steps(m, marks.get(argv[0])):
+        print(f"{m['name']} (" + say(CLASSES[m["cls"]], m["cls"]) + ")")
+        for s in (S := steps(m, marks.get(argv[0]))):
             print(f"  {'--' if s['ok'] is None else 'ok' if s['ok'] else 'NO'} {s['n']} {STEPS[s['n'] - 1]}: {s['why']}")
-        print("  " + hurts(m["cls"]))
+        bad = [s["n"] for s in S if s["ok"] is False]
+        print(say("Chỉ còn bước 8, và phần của bạn đã xong: máy không thể nói thay rằng đã có người nhìn. Người phát triển chính xem rồi đóng bước này." if bad == [8] else "NO là chỗ còn phải sửa; -- là loại này không cần." if bad else "Đủ các bước.",
+                  "Only step 8 is left, and your part is done: a machine cannot say that somebody has looked. A main developer looks and closes it." if bad == [8] else "NO: still to be put right; --: not needed for this class. (The reasons are in Vietnamese.)" if bad else "All steps passed."))
+        if 6 in bad:
+            print("  " + hurts(m["cls"]))
         return
     if argv and argv[1:2] and argv[1] not in CLASSES:
         raise SystemExit(f"--class: one of {', '.join(CLASSES)}")

@@ -4,6 +4,7 @@ these files. It then says what of the file the game cannot draw yet (measured/fo
 import copy
 import json
 import math
+import shutil
 import subprocess
 
 from ..geo import m_per_deg
@@ -74,5 +75,8 @@ def main(a):
         print(f"{cid} {p.stem}: {write(cid, p.stem, p.read_text()) / 1000:.0f} kB")
     print(f"{len(J)} streets for the game" + ("" if a == ["--approved"] else "; for your own look, not for the pull request"), flush=True)
     if a != ["--approved"]:  # does all of it get drawn? What has no drawing is named, by kind and number
+        if not shutil.which("node"):
+            print("(node is not on this computer: the drawing code's own test is left out here, GitHub runs it)")
+            return 0
         return subprocess.run(["node", str(ROOT / "web/js/ext/game/measured/form.test.mjs")]).returncode
     return 0

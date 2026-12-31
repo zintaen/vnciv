@@ -30,7 +30,7 @@ export function* fitStreets(relief, rows, own = streetHeights(rows, relief?.doc)
 /** The streets' heights at a place on their lines: (x, y) → m above the sea, null off them or on a bridge or in a tunnel; .bridges: the rows on bridges. rows: the scene's roads as its file has
  *  them; doc.streets: per row, leg by leg between its points, a height at each of max(1, ⌈leg / 15⌉) equal parts, and one at its end. null if the file was made
  *  for other rows. (By place, not by row: the drawn rows are pieces of these, core rows among them: world/streets.js.) */
-export function streetHeights(rows, doc) {
+export function streetHeights(drawn, doc, rows = drawn) { // (rows: as the file has them, where a measured street has moved some of the drawn ones: one more point in one row and all TP.HCM was without its streets' heights)
   if (!rows || !doc?.streets || doc.roads_of?.[0] !== rows.length || doc.roads_of[1] !== rows.reduce((n, r) => n + ((r.length - 1) >> 1), 0)) return null;
   const off = new Set([...(doc.bridges || []), ...(doc.tunnels || [])]), segs = [];
   for (let k = 0; k < rows.length; k++) {
@@ -46,5 +46,5 @@ export function streetHeights(rows, doc) {
     let best = null, near = 0.6;
     grid.visit(x, y, 0, (s) => { const dx = s[2] - s[0], dy = s[3] - s[1], t = Math.min(1, Math.max(0, ((x - s[0]) * dx + (y - s[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(x - s[0] - t * dx, y - s[1] - t * dy); if (d < near) { near = d; const q = segs[s[5]]; best = q.a + (q.b - q.a) * t; } });
     return best;
-  }, { bridges: new Set((doc.bridges || []).map((k) => rows[k])) });
+  }, { bridges: new Set((doc.bridges || []).map((k) => drawn[k])) });
 }

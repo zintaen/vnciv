@@ -1,7 +1,6 @@
 // Pure JS WorldPop 2025 population density helpers for traffic, walkers, and park crowds. No DOM / WebGL.
 import { ringMetrics } from "./heights.js";
-
-const FLOOR_M = 3.2;
+import { STOREY_M as FLOOR_M } from "../../core/space.js";
 
 /**
  * Scene-wide effective crowd density (people/km^2):

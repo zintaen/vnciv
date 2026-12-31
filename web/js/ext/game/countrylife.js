@@ -13,7 +13,8 @@ import { query, archetype, visualOf, countryRules, slotOf, loadCatalog, loadDoma
 import { regionOf, vehRegionAt } from "../../core/life.js";
 import { riceStage, vnParts } from "../../core/clock.js";
 import { segDist } from "../../core/space.js";
-import { M_PER_UNIT as M } from "./country.js";
+import { M_PER_UNIT as M, tileHeight } from "./country.js";
+import { bankAt } from "./shore.js";
 
 export const RES = 8; // m: the blocked grid's cell
 export const BIT = { road: 1, water: 2, house: 4 };
@@ -162,6 +163,8 @@ export function blockGrid(t) {
     const i0 = Math.floor((ci * cm) / RES), i1 = Math.min(N - 1, Math.floor(((ci + 1) * cm) / RES)), j0 = Math.floor((cj * cm) / RES), j1 = Math.min(N - 1, Math.floor(((cj + 1) * cm) / RES));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) g[j * N + i] |= BIT.water;
   }
+  if (t.shore) { const { d } = t.shore, W = Math.sqrt(d.length), w = S / (W - 2); for (let j = 1; j < W - 1; j++) for (let i = 1; i < W - 1; i++) if (d[j * W + i] < 128) for (let v = Math.floor(((j - 1) * w) / RES); v < (j * w) / RES && v < N; v++) for (let u = Math.floor(((i - 1) * w) / RES); u < (i * w) / RES && u < N; u++) g[v * N + u] |= BIT.water; } // (the sea by its line: a coast's cell of 100 m is half in it, and salt fields and fish traps lay on the open water)
+  if (t.bank) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (bankAt(t.bank, (i + 0.5) / N, (j + 0.5) / N) < 0) g[j * N + i] |= BIT.water; // (a lake too, by its line)
   return { g, N, stamp, S };
 }
 export const EDGE = 12; // m: nothing reaches this near the tile's edge (a neighbour tile's road may run just over it)
@@ -180,25 +183,23 @@ const markCircle = (B, x, y, r, bit) => {
 
 /** Height (m) of a tile at tile-local metres: on the drawn terrain's own triangles (country.js buildTile: each 100 m
  *  cell split along its north-east / south-west diagonal), so a thing set at it touches the ground the player sees. */
-export function heightIn(t, x, y) {
-  const h = t.hf || t.h, G = t.hf ? t.F : t.G, c = G / (t.side * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6); // (the finer grid when in)
-  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1;
-  const a = h[j * P + i], b = h[j * P + i + 1], cc = h[(j + 1) * P + i], d = h[(j + 1) * P + i + 1];
-  return (u + v <= 1 ? a + u * (b - a) + v * (cc - a) : d + (1 - u) * (cc - d) + (1 - v) * (b - d)) / 10;
-}
+export const heightIn = (t, x, y) => tileHeight(t, t.x * t.side + x / M, t.y * t.side + y / M);
 /** The side (m) of the cells heightIn reads. */
 export const cellIn = (t) => (t.side * M) / (t.hf ? t.F : t.G);
 /** Stands of many stems, beds of a crop, beasts on their feet: they lie along the slope (level on it a stand hung metres in the air on its low side; a buffalo as low as its lowest foot stood up to 1 m in the ground). */
-export const leans = (id) => /^flora\.(forest|crop)\.|^flora\.tree\.(bamboo_grove|mangrove_clump)|^animal\.land\./.test(id);
+export const leans = (id) => /^flora\.(forest|crop)\.|^flora\.tree\.(bamboo_grove|mangrove_clump)|^animal\.land\.|^person\./.test(id);
 /** Where a foot of radius 1 asks a ground that is no grid (a street tile's): its rim and half way in. */
 const RINGS = [1, 0.5].flatMap((k) => Array.from({ length: 8 }, (_, a) => [k * Math.cos(a * Math.PI / 4), k * Math.sin(a * Math.PI / 4)]));
+/** How far a thing's foot reaches, of its footprint's radius (half the diagonal of its model's box, crown and all): its trunks as the models have them (measured 29 Dec 2026). By the crown's width a tree stood up to 4 m deep in a slope. */
+const FEET = [[/^flora\.forest\.|bamboo_grove/, 0.7], [/cay_da$|banyan/, 0.5], [/cay_quat|cay_dao/, 0.4], [/tree_evergreen_tall|tree_gao|tree_dau|bamboo_clump/, 0.2], [/mangrove_clump/, 0.9], [/^flora\.tree\./, 0.1]];
+export const footOf = (id) => FEET.find(([q]) => q.test(id))?.[1] ?? 0.9;
 /**
  * How a thing (catalog id, footprint radius r) stands at (x, y) on the ground h: [its height, its rise per metre along x and y]: a stand
  * along the slope, all else level; as low as the lowest ground round its foot asks (sunk a little on the high side, never floating on the
- * low side; core/rules.js groundContact). A tree's foot is its trunk and roots, not its crown's width.
+ * low side; core/rules.js groundContact).
  */
 export function seat(h, id, x, y, r, c = 0) {
-  const q = Math.max(1, r / 2), R = 0.9 * (id.startsWith("flora.tree.") && !leans(id) ? Math.min(r, 0.4 + r / 4) : r);
+  const q = Math.max(1, r / 2), R = r * footOf(id);
   const gx = leans(id) ? (h(x + q, y) - h(x - q, y)) / (2 * q) : 0, gy = leans(id) ? (h(x, y + q) - h(x, y - q)) / (2 * q) : 0; let z = h(x, y);
   const look = (u, v) => { z = Math.min(z, h(x + u, y + v) - gx * u - gy * v); };
   if (!c) for (const [a, b] of RINGS) look(a * R, b * R); else { // (ground of flat triangles, cells of c m split from corner to corner: exactly its lowest place in the circle. That is a corner of them, where one of their edges meets the rim, or the rim's lowest point in one of them. Asked at 8 points of the rim, a fold between two of them left a stand up to 0.9 m in the air)
@@ -247,7 +248,7 @@ export function* planSteps(t, env, { ms = Date.now(), near = null, radius = null
     const sz = sizeOf(env, model), sc = s3 || [1, 1, 1], rad = r ?? Math.hypot(sz.w * sc[0], sz.l * sc[2]) / 2;
     const bad = under(B, x, y, rad);
     if (cat === "water" ? (bad & BIT.road) || (bad & BIT.house) || !(under(B, x, y, 0.1) & BIT.water) || !allWater(B, x, y, rad) : cat === "air" ? bad & (BIT.road | BIT.house) : cat === "road" ? bad & (BIT.house | BIT.water) : bad) return false;
-    const [z1, ...lean] = z == null && /^(flora|structure|building|animal\.land)\./.test(id) ? seat((u, v) => heightIn(t, u, v), id, x, y, rad, cellIn(t)) : [z ?? heightIn(t, x, y), 0, 0];
+    const [z1, ...lean] = z == null && /^(flora|structure|building|animal\.land|person)\./.test(id) ? seat((u, v) => heightIn(t, u, v), id, x, y, rad, cellIn(t)) : [z ?? heightIn(t, x, y), 0, 0];
     // (a stand is one stiff group: over a fold its middle sank up to 10.8 m; there the wood is the slopes' own canopy, systems/tile-hills.js. And no herd of heavy beasts on ground over 25 degrees)
     if (z == null && (/^flora\.(forest|crop)\./.test(id) ? sunk(t, x, y, rad, z1, lean) > SINK : HEAVY.test(id) && Math.hypot(...lean) > 0.466)) return false;
     items.push({ id, model, x, y, z: z ?? Math.max(z1, cat === "water" ? 0 : -Infinity), yaw, s: sc, cat, r: rad, ...(leans(id) && { lean }), ...more });

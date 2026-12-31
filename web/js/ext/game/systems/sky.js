@@ -31,8 +31,9 @@ export const FAIR = 30; // % cloud when no fresh weather is known: a fair day's 
 const LOW_SUN = 4, LOW_MOON = 55; // (a low moon would leave a street between houses black)
 
 /** three's light loops (lights_fragment_begin) without the work for lights that do not reach the pixel. */
-export const skipDark = (glsl) => glsl.replaceAll("RE_Direct( directLight,", "if ( directLight.visible ) RE_Direct( directLight,")
-  .replace("( directLight.visible && receiveShadow ) ? getSunShadow(", "( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getSunShadow(");
+// (DARK_SIDE: skin takes light a little beyond the edge, people/skin.js; without the shadow there it wore orange lines in the shade of a house)
+export const skipDark = (glsl) => "#ifndef DARK_SIDE\n#define DARK_SIDE 0.0\n#endif\n" + glsl.replaceAll("RE_Direct( directLight,", "if ( directLight.visible ) RE_Direct( directLight,")
+  .replace("( directLight.visible && receiveShadow ) ? getSunShadow(", "( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > DARK_SIDE ) ? getSunShadow(");
 
 /** three's soft shadow (5 taps on a disk turned by a per-pixel noise, meant for a temporal filter this chain does not
  * have: the penumbra came out as grain, and ten sines a pixel) as 4 fixed taps of the same radius, each the hardware's own 2 × 2 blend. */

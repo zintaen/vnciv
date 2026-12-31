@@ -2,11 +2,11 @@
 // small made-up scene: no road drawn into a building, ML footprints that clash dropped, shallow overlaps snapped,
 // walkers on sidewalks only, boats on water only.
 import assert from "node:assert/strict";
-import { fitScene, fitRoads, snapBuildings, GAP } from "./streets.js";
+import { fitScene, noStripsUnder, fitRoads, snapBuildings, GAP } from "./streets.js";
 import { isRealJunction, signSpots } from "./spots.js";
-import { furniture, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, runsWithin, scheduledAt, MIN_GAP, stepWalker, crossing, blocksZebra, pedSignals, surfaceRail } from "./place.js";
+import { furniture, poleLamp, lampReach, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, boatFits, scheduled, runsWithin, scheduledAt, MIN_GAP, stepWalker, crossing, blocksZebra, pedSignals, surfaceRail } from "./place.js";
 import { zebraSpots } from "../geom.js";
-import { joined, joints, ribbonCorners, surfaceOf, KERB_M, PAVE, SIDEWALK, createSpace, segPoly, inRing, ringDist } from "../../../core/space.js";
+import { holds, joined, joints, ribbonCorners, surfaceOf, KERB_M, PAVE, SIDEWALK, createSpace, segPoly, inRing, ringDist } from "../../../core/space.js";
 import { ribbons, topOf } from "../geom.js";
 import { vehicleAt, walkerAt } from "../logic.js";
 import { rng } from "../../../core/util.js";
@@ -42,6 +42,7 @@ for (const b of C.buildings) for (const r of roads) for (let i = 1; i + 3 < r.le
 { // who needs a length more than the kerb gets the piece it was cut from, with the width drawn at each point (core/space.js joined)
   const J = joined(roads), len = (R) => R.reduce((n, r) => { for (let i = 1; i + 3 < r.length; i += 2) n += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return n; }, 0);
   assert.ok(J.length < roads.length / 2 && Math.abs(len(J) - len(roads)) < 1e-6 && J.every((r) => !r.ws || (r.ws.length === (r.length - 1) / 2 && Math.max(...r.ws) <= r.w)), `${roads.length} pieces, ${J.length} joined`);
+  const cut = J.filter((r) => !roads.includes(r)); assert.ok(cut.length && cut.every((m) => roads.some((r) => holds(m, r))) && !holds([3, 0, 0, 9, 9], [3, 0, 0, 5, 5]), "a joined line knows the pieces it was made from: its paint goes up on a bridge with them");
 }
 { // drawn and walked on are the same ground, over bends and where the kerb draws in; and the pavement's outer edge has no tooth where two pieces meet
   const R = fitRoads([[3, 0, 0, 40, 0, 62, 12, 80, 40, 80, 90]], [box(38, 5, 46, 14), box(66, 50, 74.5, 62)]).roads.filter((r) => r[0] === 3), top = topOf([ribbons(R, (c, r) => ({ w: r.w + SIDEWALK(c), in: r.w + 2 * KERB_M, c: "#888888", lift: PAVE.walk })), ribbons(R, (c, r) => ({ w: r.w + 2 * KERB_M, in: r.w, liftIn: PAVE.road(c), c: "#888888", lift: PAVE.walk })), ribbons(R, (c, r) => ({ w: r.w, c: "#888888", lift: PAVE.road(c) }))]), walk = surfaceOf(R, () => 0);
@@ -104,6 +105,8 @@ const S = { ...C, ...F }, sp = createSpace(S, { roads: S.roads });
   for (let k = 0; k < 200; k++) { const x = (k * 37) % 300 - 150, y = (k * 53) % 300 - 150; assert.deepEqual([re.clear(x, y), re.hit(x, y, 1), re.wet(x, y), re.rail(x, y)], [fresh.clear(x, y), fresh.hit(x, y, 1), fresh.wet(x, y), fresh.rail(x, y)]); }
 }
 const f = furniture(S, S.roads, sp, rng(7));
+// a lamp's head hangs nearer the road than its post, on a power pole too (the poles were turned, their lamps not: they lit the houses, not the road)
+{ const L = [...f.lamps, ...f.poles.map(poleLamp)]; assert.ok(f.poles.length && f.lamps.length); for (const l of L) { const [rx, ry] = lampReach(l); assert.ok(sp.clear(l[0] + rx, l[1] + ry) < sp.clear(l[0], l[1]) - 1, `a lamp turned away from its road at ${l}`); } }
 for (const [x, y] of [...f.trees, ...f.poles]) assert.ok(sp.clear(x, y) >= 0.25 && !sp.hit(x, y, 0.2) && !sp.wet(x, y));
 const o3 = [0, 0, 0];
 const people = [...crowds(S, sp), ...sidewalkWalkers(S.roads, sp, 0, 0, 29, 40)];
@@ -115,6 +118,11 @@ for (const o of people) for (let t = 0; t < 120; t += 5) {
 const boats = boatPlan(S, sp);
 assert.ok(boats.length > 0, "boats on the 30 m river");
 for (const b of boats) for (let t = 0; t < 120; t += 5) { vehicleAt(b, t, o3); assert.ok(sp.wet(o3[0], o3[1]), "a boat on dry land"); assert.ok(o3[1] < 0, "none on the 0-width stream"); }
+{ // a house on stilts on the outer bank of a bend: no hull swings its bow into it
+  const T = { ...S, rivers: [[40, -400, 0, 0, 0, 145, 373]] }, B = boatPlan(T, { wet: () => true, hit: (x, y, r) => Math.hypot(x - 7, y + 7) < 2 + r }), q = [0, 0, 0]; assert.ok(B.length > 0, "boats beside the house");
+  for (const b of B) for (let t = 0; t < 1500; t += 0.5) { if (!vehicleAt(b, t, q)) continue; const c = Math.cos(q[2]), s = Math.sin(q[2]); for (let f = -5.5; f <= 5.5; f += 0.5) for (const o of [-1.3, 1.3]) assert.ok(Math.hypot(q[0] + c * f - s * o - 7, q[1] + s * f + c * o + 7) > 2, "a bow in the house"); }
+  { const wall = { wet: () => true, hit: (x, y, r) => x + r > 15 && Math.abs(y) < 20 }, open = { wet: () => true, hit: () => false }, [b] = boatPlan({ ...S, rivers: [[40, 0, -300, 0, 300]] }, wall); assert.equal(b.lane, 12, "3 m off its lane the planned hull goes by"); assert.ok(boatFits(b, wall, 11, 2.6) && !boatFits(b, wall, 26, 6.3) && boatFits(b, open, 26, 6.3), "a barge only where it has room"); }
+}
 { // where two rivers meet: no two boats by each other's way
   const T = { ...S, rivers: [[40, -400, 0, 400, 0], [40, 0, -400, 0, 400]] }, B = boatPlan(T, { wet: () => true, hit: () => false }), a = [0, 0, 0], b = [0, 0, 0]; assert.ok(B.length >= 3);
   for (let t = 0; t < 1500; t += 1) for (let i = 0; i < B.length; i++) for (let j = 0; j < i; j++) { vehicleAt(B[i], t, a); vehicleAt(B[j], t, b); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 7.5, `two boats ${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(1)} m apart`); }
@@ -308,4 +316,19 @@ console.log(`streets.test: ok (${roads.length} pieces, ${people.length} walkers,
   const C = { half_m: 600, roads: [[2, -500, 0, 500, 0]] }, sp = createSpace(C, { roads: C.roads }), F = furniture(C, C.roads, sp, rng(5));
   assert.equal(F.poles.length, 31); assert.ok(F.poles.every(([x, y]) => F.trees.every(([a, b]) => Math.hypot(x - a, y - b) >= 2.4)));
   assert.equal(F.lamps.length, 43, 'the lamps keep their 23 m'); assert.ok(F.trees.length > 140 && F.lamps.every(([x, y]) => F.trees.every(([a, b]) => Math.hypot(x - a, y - b) >= 5)), 'no trunk within 5 m of a lamp');
+}
+{ // a bridge: its lamps stand on its footway (1.2 m wide), over land they keep 1.6 m from the carriageway
+  const C = { half_m: 300, roads: [[2, -250, 0, 250, 0]], water: [[-60, -100, 60, -100, 60, 100, -60, 100]] }, sp = createSpace(C, { roads: C.roads }), L = furniture(C, C.roads, sp, rng(5)).lamps, w = sp.road.clear(0, 0) * -1;
+  const off = (over) => L.filter(([x]) => Math.abs(x) < 60 === over).map(([, y]) => Math.abs(y) - w); assert.ok(off(true).length > 2 && off(true).every((d) => d > 0.5 && d < 1.2), `${off(true)}`); assert.ok(off(false).every((d) => d > 1.5), `${off(false)}`);
+}
+{ // a strip of land under a street on a level over the water goes (Huế's Trường Tiền); a causeway's stays, and so does one that both use, and an island
+  const box = (x) => [x, 0, x + 10, 0, x + 10, 100, x, 100], e = (x, layer) => ({ layer, flags: 0, pts: [x + 5, -20, x + 5, 120] }), land = [box(0), box(50), box(100), box(150)], isles = [land[3]];
+  const left = noStripsUnder({ land, isles, coreRoads: { edges: [e(0, 2), e(50, 0), e(100, 1), e(100, 0), e(150, 1)] } });
+  assert.deepEqual(left, [land[1], land[2], land[3]]);
+}
+// no pole where the power lines are proven to lie underground (Lê Lợi in the former Quận 1, round Hồ Gươm); elsewhere one transformer in some 300 m of wired street
+{
+  const { buried } = await import("./underground.js"); assert.ok(buried(4587.83, 7226.69) && buried(4130.341, 1512.695) && !buried(4587.83, 7300) && !buried(4129.91, 1530));
+  const at = (map) => { const C = { half_m: 900, map: { ...map, m_per_unit: 200 }, roads: [[2, -850, 0, 850, 0], [3, -850, 200, 850, 200], [3, -850, -200, 850, -200]] }; return furniture(C, C.roads, createSpace(C, { roads: C.roads }), rng(5)).poles; };
+  assert.equal(at({ x: 4587.83, y: 7226.69 }).length, 0); const P = at({ x: 4587.83, y: 7400 }), n = P.filter((p) => p[3]).length; assert.ok(P.length > 130 && Math.abs(n - (P.length * 32) / 300) < 2.5, `${n} transformers on ${P.length} poles`);
 }

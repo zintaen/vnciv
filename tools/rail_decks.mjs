@@ -3,24 +3,27 @@
 // (Each tile raises its own piece of a bridge by itself and cannot know where the bridge ends or, past its 40 m, that a track lies under it: at 4.2 m the trains went through the decks.)
 // For each: the tiles round it, and those its deck runs on into, are put together into one scene; world/bridges.js raises it there by the rule of the town squares; it is let down from the legal 5.3 m over the rail
 // step by step until nothing is steeper than its class allows and nothing ends in a step. What cannot even keep the height the tiles gave it is left as it was and listed.
+//   --streets: the same for the bridges with less than 4.5 m over a street that passes under them: 4.5 m free wanted (what TCVN 4054:2005 asks over the smaller roads), 2.2 m at least → web/data/game/street_decks.json (--join --streets …)
 //   node tools/rail_decks.mjs <streets archive.pmtiles> [--part i/n] [--only x/y,…] [--list] -o out.json          then: node tools/rail_decks.mjs --join out.0.json out.1.json …
 import { readFileSync, writeFileSync } from "node:fs";
 import { decodeRoads } from "../web/js/core/roads.js";
 import { rowEdges } from "../web/js/core/space.js";
 import { detectOsmBridges, gradeOf, rampAt } from "../web/js/ext/game/world/bridges.js";
 import { lonLatToMap } from "../web/js/core/util.js";
-import { crossingsOf, openStreets } from "./street_tiles.mjs";
+import { crossingsOf, openStreets, thin } from "./street_tiles.mjs";
 
-const A = process.argv.slice(2), arg = (k) => (A.includes(k) ? A[A.indexOf(k) + 1] : null), H = 400, S = 2 * H, SLAB = 0.65, RAILTOP = 0.3, WANT = 5.3, HALFPT = 0.005, STEP = 0.1, LOW = 4, STEEPER = 0.03, OUT = "web/data/game/rail_decks.json", LIST = A.includes("--list");
+const A = process.argv.slice(2), arg = (k) => (A.includes(k) ? A[A.indexOf(k) + 1] : null), H = 400, S = 2 * H, SLAB = 0.65, RAILTOP = 0.3, STREETS = A.includes("--streets"), WANT = STREETS ? 4.5 : 5.3, LEAST = STREETS ? 2.2 : 1.3, ROOM = 4.45, HALFPT = 0.005, STEP = 0.1, LOW = 4, STEEPER = 0.03, OUT = `web/data/game/${STREETS ? "street" : "rail"}_decks.json`, LIST = A.includes("--list");
 const RULES = ["Heights over the ground of the streets' bridges over railways and of the streets that climb to them, by street tile \"x/y\": rows [bridge, 1 deck | 0 street, OSM way (0: not known), x, y in dm of the tile's frame, height in cm, then each point less the one before, …].",
-  "Wanted: 5.3 m free above the rail (Decree 16/2026/ND-CP art. 13(2)(c)); slopes at most 5/6/6/7/8 % by class (TCVN 4054:2005 table 15, the grade of a class assumed), up to 3 % more, at most 9 %, where under 4 m would be free. Illustrative: the real decks' heights are not in OpenStreetMap.",
+  STREETS ? "These are the bridges over other streets, not over rails. Wanted: 4.5 m free over the street that passes under (what TCVN 4054:2005 asks over the smaller roads), at least 2.2 m; slopes as for the bridges over rails. Illustrative: the real decks' heights are not in OpenStreetMap." : "Wanted: 5.3 m free above the rail (Decree 16/2026/ND-CP art. 13(2)(c)); slopes at most 5/6/6/7/8 % by class (TCVN 4054:2005 table 15, the grade of a class assumed), up to 3 % more, at most 9 %, where under 4 m would be free. Illustrative: the real decks' heights are not in OpenStreetMap.",
   "Map data © OpenStreetMap contributors, ODbL 1.0; this file is a derived database under the ODbL."];
+/** A stored row [tile, kind, way, x, y, cm, then each point less the one before] that rises 1 m in 10 or more somewhere (over 4 m at least): left out, the tile keeps its own. */
+const tooSteep = ([, , , ...p]) => { for (let i = 3; i < p.length; i += 3) { const L = Math.hypot(p[i], p[i + 1]) / 10; if (L >= 4 && Math.abs(p[i + 2]) / 100 / L >= 0.1) return true; } return false; };
 if (A[0] === "--join") {
   const tiles = {}, left = [], sum = {}; let from = null; const seen = new Set();
-  for (const f of A.slice(1)) { const d = JSON.parse(readFileSync(f)); from ??= d.archive; if (from !== d.archive) throw new Error("parts of different archives");
-    for (const b of d.bridges) { if (seen.has(b.key)) continue; seen.add(b.key); if (!b.rows) { left.push(...b.left); continue; } const n = seen.size; left.push(...b.left); for (const [t, ...row] of b.rows) (tiles[t] ||= []).push([n, ...row]); } }
+  for (const f of A.slice(1).filter((q) => q !== "--streets")) { const d = JSON.parse(readFileSync(f)); from ??= d.archive; if (from !== d.archive) throw new Error("parts of different archives");
+    for (const b of d.bridges) { if (seen.has(b.key)) continue; seen.add(b.key); if (!b.rows || b.rows.some(tooSteep)) { left.push(...b.left.map((q) => (b.rows ? { ...q, why: "steeper than 1 in 10" } : q))); continue; } const n = seen.size + (STREETS ? 1e5 : 0); /* (its own numbers: the game reads both files as one) */ left.push(...b.left); for (const [t, ...row] of b.rows) (tiles[t] ||= []).push([n, ...row]); } }
   const doc = { version: 1, source: "h3_osm_vietnam", archive: from, rules: RULES, tiles: Object.fromEntries(Object.entries(tiles).sort(([a], [b]) => (a < b ? -1 : 1))) }; writeFileSync(OUT, JSON.stringify(doc));
-  console.log(OUT, `${(JSON.stringify(doc).length / 1000).toFixed(0)} kB, ${Object.keys(tiles).length} tiles, ${seen.size} bridges; under 5.3 m: ${left.length}`); for (const l of left.sort((a, b) => a.clear - b.clear)) console.log(" ", JSON.stringify(l)); process.exit(0);
+  console.log(OUT, `${(JSON.stringify(doc).length / 1000).toFixed(0)} kB, ${Object.keys(tiles).length} tiles, ${seen.size} bridges; under ${WANT} m: ${left.length}`); for (const l of left.sort((a, b) => a.clear - b.clear)) console.log(" ", JSON.stringify(l)); process.exit(0);
 }
 
 const { tiles, getTile } = openStreets(A[0]), held = new Set(tiles.map(([x, y]) => `${x}/${y}`)), memo = new Map();
@@ -31,7 +34,19 @@ async function piece(x, y) {
   if (T?.roads && T.core) { const all = decodeRoads(T.core).edges, E = rowEdges(T.roads, all);
     for (const r of T.roads) if (r[0] <= 6) { let e = E.get(r); if (!e) { const parts = []; for (let i = 1; i + 3 < r.length; i += 2) parts.push([r[0], ...r.slice(i, i + 4)]); const m = rowEdges(parts, all).values().next().value; if (m) e = { ...m, osm: 0 }; } /* (its middle lies on no edge: the tile does not know its way, 0 there too) */ for (const q of cut(r)) out.rows.push([q, e]); } }
   for (const r of T?.rail || []) if (r[0] === 0) for (const q of cut(r)) out.rails.push(q);
+  if (STREETS) { out.real = out.rails; out.rails = under(out.rows); }
   memo.set(k, out); return out;
+}
+/** The streets that pass under a bridge (a road's or a lane's, meeting it nowhere there), each as 8 m of "track" across it: world/bridges.js then lifts the deck over them as it does over a railway. */
+function under(rows) {
+  const out = [], up = rows.filter(([r, e]) => e && e.flags & 8 && !(e.flags & 16) && r[0] !== 5), low = rows.filter(([, e]) => !((e?.flags ?? 0) & 24));
+  for (const [u] of up) for (let i = 1; i + 3 < u.length; i += 2) for (const [l] of low) for (let j = 1; j + 3 < l.length; j += 2) {
+    const [ax, ay, bx, by] = u.slice(i, i + 4), [cx, cy, dx, dy] = l.slice(j, j + 4); if (Math.max(ax, bx) < Math.min(cx, dx) || Math.max(cx, dx) < Math.min(ax, bx) || Math.max(ay, by) < Math.min(cy, dy) || Math.max(cy, dy) < Math.min(ay, by)) continue;
+    const ux = bx - ax, uy = by - ay, vx = dx - cx, vy = dy - cy, k = ux * vy - uy * vx, L = Math.hypot(vx, vy); if (Math.abs(k) < 1e-6) continue; const t = ((cx - ax) * vy - (cy - ay) * vx) / k, q = ((cx - ax) * uy - (cy - ay) * ux) / k; if (t <= 0 || t >= 1 || q <= 0 || q >= 1) continue;
+    const x = ax + ux * t, y = ay + uy * t, close = (r) => { for (let n = 1; n + 1 < r.length; n += 2) if (Math.hypot(r[n] - x, r[n + 1] - y) < 1) return true; return false; }; if (close(u) && close(l)) continue; // (they meet)
+    out.push([0, x - (vx / L) * 4, y - (vy / L) * 4, x + (vx / L) * 4, y + (vy / L) * 4]);
+  }
+  return out;
 }
 /** The pieces of a row inside the tile's own box. */
 function cut(row) {
@@ -45,9 +60,9 @@ function cut(row) {
   return out.filter((q) => q.length > 4);
 }
 async function sceneOf(set, cx, cy) {
-  const roads = [], rail = [], edges = new Map();
-  for (const k of set) { const [x, y] = k.split("/").map(Number), p = await piece(x, y), ox = (x - cx) * S, oy = -(y - cy) * S, mv = (r) => r.map((v, i) => (i === 0 ? v : i % 2 ? v + ox : v + oy)); for (const [r, e] of p.rows) { const q = mv(r); roads.push(q); if (e) edges.set(q, e); } for (const r of p.rails) rail.push(mv(r)); }
-  return { roads, rail, edges };
+  const roads = [], rail = [], real = [], edges = new Map();
+  for (const k of set) { const [x, y] = k.split("/").map(Number), p = await piece(x, y), ox = (x - cx) * S, oy = -(y - cy) * S, mv = (r) => r.map((v, i) => (i === 0 ? v : i % 2 ? v + ox : v + oy)); for (const [r, e] of p.rows) { const q = mv(r); roads.push(q); if (e) edges.set(q, e); } for (const r of p.rails) rail.push(mv(r)); for (const r of p.real || []) real.push(mv(r)); }
+  return { roads, rail, real, edges };
 }
 const node = (x, y) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
 const at = (x, y) => `${Math.round(x * 2)},${Math.round(y * 2)}`;
@@ -94,12 +109,6 @@ function over(g, X, Y) {
   let d = 9, h = 0; for (const l of g.lines) if (l.deck) for (let i = 1; i < l.p.length; i++) { const [ax, ay, ha] = l.p[i - 1], [bx, by, hb] = l.p[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy || 1))), e = Math.hypot(ax + dx * t - X, ay + dy * t - Y); if (e < d - 1e-6) { d = e; h = ha + (hb - ha) * t; } }
   return h;
 }
-/** A line with only the points it needs: 0.15 m in place, 0.03 m in height. */
-function thin(p) {
-  if (p.length < 3) return p; const [a, b] = [p[0], p.at(-1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let w = 0, m = 0;
-  p.forEach((q, i) => { const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / (L * L))), e = Math.max(Math.hypot(a[0] + (b[0] - a[0]) * t - q[0], a[1] + (b[1] - a[1]) * t - q[1]) / 0.15, Math.abs(a[2] + (b[2] - a[2]) * t - q[2]) / 0.03); if (e > w) { w = e; m = i; } });
-  return w <= 1 ? [a, b] : [...thin(p.slice(0, m + 1)), ...thin(p.slice(m)).slice(1)];
-}
 
 const [pi, pn] = (arg("--part") || "0/1").split("/").map(Number), only = arg("--only")?.split(",").map((s) => s.split("/").map(Number)), bridges = [], done = new Set(), T0 = performance.now();
 for (const [x, y] of only || tiles.slice(Math.floor((tiles.length * pi) / pn), Math.floor((tiles.length * (pi + 1)) / pn))) {
@@ -107,7 +116,7 @@ for (const [x, y] of only || tiles.slice(Math.floor((tiles.length * pi) / pn), M
   const here = p0.rows.filter(([r, e]) => e && e.flags & 8 && !(e.flags & 16)).flatMap(([r]) => crossingsOf(r, p0.rails)); if (!here.length) continue;
   const set = new Set(); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) set.add(`${x + i}/${y + j}`);
   let C, br; for (let turn = 0; turn < 40; turn++) { // (on along the decks until they end)
-    C = await sceneOf(set, x, y); br = detectOsmBridges({ ...C }, () => 0); let more = false;
+    C = await sceneOf(set, x, y); br = detectOsmBridges({ ...C, ...(STREETS && { rail_top: WANT + RAILTOP + SLAB }) }, () => 0); let more = false;
     for (const b of br.bridges) if (b.overRail.length) for (const s of [...b.segments, ...b.ramps.map((r) => r.seg)]) for (const [px, py] of [[s.ax, s.ay], [s.bx, s.by]]) for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) { const k = `${x + Math.round((px + dx) / S)}/${y - Math.round((py + dy) / S)}`; if (!set.has(k) && held.has(k)) { set.add(k); more = true; } }
     if (!more) break;
   }
@@ -116,15 +125,16 @@ for (const [x, y] of only || tiles.slice(Math.floor((tiles.length * pi) / pn), M
   const gl = (X, Y) => `${Math.round(x * S + X)},${Math.round(-y * S + Y)}`;
   for (const g0 of G0) {
     const key = g0.cross.map(([X, Y]) => gl(X, Y)).sort()[0]; if (done.has(key)) continue; done.add(key);
+    if (STREETS && (g0.cross.every(([X, Y]) => was.lift(X, Y) - SLAB >= ROOM) || g0.lines.some((l) => l.deck && crossingsOf([0, ...l.p.flatMap(([X, Y]) => [X, Y])], C.real).length))) continue; // (room enough as it is; or one over a railway, which has its rows already)
     let best = null, tried = null;
     for (const more of [0, STEEPER]) { if (more && !(best && Math.min(...best.g.cross.map(([X, Y]) => over(best.g, X, Y))) - SLAB - RAILTOP < LOW)) break; // (a train of 3.8 m would not fit: up to 3 % steeper then, at most 9 %)
-    for (let w = WANT; w >= 1.3; w -= 0.25) {
+    for (let w = WANT; w >= LEAST; w -= 0.25) {
       const b2 = w === WANT && !more ? br : detectOsmBridges({ ...C, steeper: more, rail_top: w + RAILTOP + SLAB }, () => 0), g = w === WANT && !more ? g0 : groupsOf(C, b2).find((q) => q.cross.some(([X, Y]) => gl(X, Y) === key)); if (!g) continue;
       const f = faults(g, C, x, y, more); tried ??= f; if (f.steep <= HALFPT + 1e-6 && f.step <= STEP) { if (g.cross.every(([X, Y]) => low(X, Y, over(g, X, Y)))) best = { g, w, f }; break; } // (lower than the tiles had it: left as it was)
     } }
-    const clears = g0.cross.map(([X, Y]) => ({ at: gl(X, Y), tile: `${x + Math.round(X / S)}/${y - Math.round(Y / S)}`, clear: best ? +(over(best.g, X, Y) - SLAB - RAILTOP).toFixed(2) : null, ways: [...new Set(g0.lines.filter((l) => l.deck).map((l) => l.osm))].slice(0, 4), cls: Math.min(...g0.lines.filter((l) => l.deck).map((l) => l.cls)), ...(tried && (tried.steep > HALFPT || tried.step > STEP) && { why: `at 5.3 m: ${(tried.max * 100).toFixed(1)} %, step ${tried.step.toFixed(2)} m` }) }));
+    const clears = g0.cross.map(([X, Y]) => ({ at: gl(X, Y), tile: `${x + Math.round(X / S)}/${y - Math.round(Y / S)}`, clear: best ? +(over(best.g, X, Y) - SLAB - RAILTOP).toFixed(2) : null, ways: [...new Set(g0.lines.filter((l) => l.deck).map((l) => l.osm))].slice(0, 4), cls: Math.min(...g0.lines.filter((l) => l.deck).map((l) => l.cls)), ...(tried && (tried.steep > HALFPT || tried.step > STEP) && { why: `at ${WANT} m: ${(tried.max * 100).toFixed(1)} %, step ${tried.step.toFixed(2)} m` }) }));
     // (a few metres with nothing to climb on, which the tiles would lay in the trains' way: on the ground, a crossing. 998/289: a track of 11 m, 1.1 m up)
-    const flat = !best && g0.cross.every(([X, Y]) => was.lift(X, Y) - SLAB - RAILTOP < 3.55) && g0.lines.filter((l) => l.deck).every((l) => l.p.reduce((m, q, i) => (i ? m + Math.hypot(q[0] - l.p[i - 1][0], q[1] - l.p[i - 1][1]) : 0), 0) < 40);
+    const flat = !STREETS && !best && g0.cross.every(([X, Y]) => was.lift(X, Y) - SLAB - RAILTOP < 3.55) && g0.lines.filter((l) => l.deck).every((l) => l.p.reduce((m, q, i) => (i ? m + Math.hypot(q[0] - l.p[i - 1][0], q[1] - l.p[i - 1][1]) : 0), 0) < 40);
     if (flat) best = { g: { ...g0, lines: g0.lines.filter((l) => l.deck).map((l) => ({ ...l, p: l.p.map(([X, Y]) => [X, Y, 0]) })), cross: g0.cross }, w: 0, f: { max: 0, step: 0 } };
     const rows = !best ? null : best.g.lines.flatMap((l) => { const out = []; // (each tile's own part and 40 m more, as it holds its streets)
       const T = new Set(l.p.flatMap(([X, Y]) => [-40, 40].flatMap((a) => [-40, 40].map((b) => `${x + Math.round((X + a) / S)}/${y - Math.round((Y + b) / S)}`)))); for (const t of T) { if (!held.has(t)) continue; const [tx, ty] = t.split("/").map(Number), ox = (tx - x) * S, oy = -(ty - y) * S;

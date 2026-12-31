@@ -5,7 +5,7 @@ import { BatchedMesh, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeo
 import { register } from "../registry.js";
 import { lodBands, lodFade, lodLevel } from "../look/lod.js";
 import { wear } from "../look/shade.js";
-import { deckLift, footprint, standIn, LM_PREFETCH } from "../landmarks.js";
+import { deckLift, footprint, placeRow, standIn, LM_PREFETCH } from "../landmarks.js";
 import { nightSpec } from "../landmarks.js";
 import { LM_NIGHT, NIGHT_LM, lmMaterial, lmTrimMaterial, modelMesh, modelExtras, shapeMesh, dropMesh, fadeBlock, lightTick } from "../lmdraw.js";
 import { getAsset, assetInfo, kitPlaces, lodEntry, lodFull, packOf, loadPack, needLevel, levelDone, levelsOf, kitInfo, dress, waiting } from "../assets.js";
@@ -13,6 +13,7 @@ import { M, merge } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { topOf } from "../geom.js";
 import { memorialParts } from "../world/memorials.js";
+import { railWall } from "../world/bridges.js";
 import { piece } from "../world/shaped.js";
 import { free } from "../../../core/util.js";
 import { segGrid } from "../../../core/space.js";
@@ -120,12 +121,19 @@ export function lowEdges(g, { x, y, g: z }, surface, near = () => true, ground =
   const cut = (P, h, up) => { const q = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], da = (a[1] - h) * up, db = (b[1] - h) * up; if (da >= 0) q.push(a); if (da >= 0 !== db >= 0) { const t = da / (da - db); q.push([a[0] + (b[0] - a[0]) * t, h, a[2] + (b[2] - a[2]) * t]); } } return q; };
   for (let t = 0; t + 2 < n; t += 3) {
     const q = [0, 1, 2].map((k) => { const i = I ? I.getX(t + k) : t + k; return [p.getX(i) + x, p.getY(i) + z, p.getZ(i) - y]; }), [a, b, c] = q, top = Math.max(a[1], b[1], c[1]); if (top <= z + STEP_UP) continue;
-    const mx = (a[0] + b[0] + c[0]) / 3, my = -(a[2] + b[2] + c[2]) / 3, s = surface(mx, my); if (top <= ground(mx, my) + STEP_UP || top < s + 0.1 || Math.min(a[1], b[1], c[1]) > s + HEAD || !near(mx, my)) continue;
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], ny = u[2] * v[0] - u[0] * v[2]; if (Math.abs(ny) > 0.7 * Math.hypot(u[1] * v[2] - u[2] * v[1], ny, u[0] * v[1] - u[1] * v[0])) continue; // (a floor, a ceiling)
+    const mx = (a[0] + b[0] + c[0]) / 3, my = -(a[2] + b[2] + c[2]) / 3, s = surface(mx, my); if (top <= ground(mx, my) + STEP_UP || top < s + 0.1 || Math.min(a[1], b[1], c[1]) > s + HEAD || !near(mx, my)) continue;
     const P = cut(cut(q, s + 0.1, 1), s + HEAD, -1); let L = 0, e = null; for (let i = 0; i < P.length; i++) for (let j = 0; j < i; j++) { const d = Math.hypot(P[i][0] - P[j][0], P[i][2] - P[j][2]); if (d > L) { L = d; e = [P[i], P[j]]; } } if (L < 0.05) continue;
     const m = Math.ceil(L / 15), [A, B] = e; for (let i = 0; i < m; i++) { const f = i / m, h = (i + 1) / m, r = [0, A[0] + (B[0] - A[0]) * f, -(A[2] + (B[2] - A[2]) * f), A[0] + (B[0] - A[0]) * h, -(A[2] + (B[2] - A[2]) * h)], k = r.map((w) => Math.round(w * 20)).join(); if (!known.has(k)) { known.add(k); out.push(r); } }
   }
   return out;
+}
+/** The walls of a bridge's model that stand in the way of who walks on its deck: its parapets, pylons and trusses. surface(x, y): what one stands on there. → world/bridges.js railWall's rows [x0, y0, z, x1, y1, z] (z: the
+ *  height they are solid at: who walks under the bridge goes on). A parapet stands on the deck's very edge, where the surface may be the river's bed already: the highest within 1.5 m counts. */
+export function bridgeEdges(g, at, surface) {
+  const M = new Map(), cell = (i, j) => { const k = i * 100003 + j; let z = M.get(k); if (z === undefined) M.set(k, (z = surface(i * 1.5, j * 1.5))); return z; };
+  const up = (x, y) => { const i = Math.round(x / 1.5), j = Math.round(y / 1.5); return Math.max(cell(i, j), cell(i - 1, j), cell(i + 1, j), cell(i, j - 1), cell(i, j + 1)); };
+  return lowEdges(g, at, up).map(([, x0, y0, x1, y1]) => [x0, y0, up(x0, y0), x1, y1, up(x1, y1)]);
 }
 function freeBatch(mesh, bd) {
   if (mesh) {
@@ -250,7 +258,9 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
       lmAt(r.asset, r.x, r.y, Math.min(...footprint(r, kitInfo(r.asset)).map(([x, y]) => ground0(x, y))), r); // (the unlifted ground: a bridge stands on the river bed)
       modelled.add(r.id);
     }
-    for (const [n, a] of kitPlaces(C.id)) lmAt(n, a.place.x, a.place.y, ground0(a.place.x, a.place.y), null); // tier-A models of places with no registry row (kit.json "place": Hồ Con Rùa)
+    for (const [n, a] of kitPlaces(C.id)) lmAt(n, a.place.x, a.place.y, ground0(a.place.x, a.place.y), placeRow(n, a)); // tier-A models of places with no registry row (kit.json "place": Hồ Con Rùa)
+    // (a bridge without a model whose streets have their deck and parapets already, world/bridges.js: its plain girders stood 1.2 m high, 5 m beside its line, on the lanes of Ba Son, Chương Dương and Trần Thị Lý)
+    for (const r of lmRows) if (!modelled.has(r.id) && r.lines && !r.parts?.length && r.lines.some((l) => l.some((_, i) => i % 2 === 0 && i + 3 < l.length && [0, 0.25, 0.5, 0.75].some((t) => w.osmBridges.lift(l[i] + (l[i + 2] - l[i]) * t, l[i + 1] + (l[i + 3] - l[i + 1]) * t) > 0.5)))) modelled.add(r.id);
     const lm = shapeMesh(lmRows, gnd, modelled);
     if (lm) { w.markRefl?.(lm); scene.add(lm); w.shapes.add(piece(lm.geometry)); }
   }
@@ -376,7 +386,10 @@ register("scene", { id: "landmarks", order: 300, pause: true, build(w) {
     if (!(s.fine <= l)) { s.fine = l; w.shapes.drop(s.roof); s.roof = w.shapes.add(piece(a.geometry, s)); } // (what stands on its roofs: the finest level that is in)
     if (!s.low) { // (its own paving, steps and deck: feet stand on them, world.js surface; a deck also where a street runs over it)
       const lift = deckLift([{ asset: s.name, x: s.x, y: s.y }], kitInfo), own = w.lawn, ground = lift || !w.surface ? null : (x, y) => { const now = w.lawn; w.lawn = own; const h = w.surface(x, y); w.lawn = now; return h; } /* (without what this model brings) */, low = (s.low = topOf([lowTops(a.geometry, s, lift, ground)], 4)), key = lift ? "deck" : "lawn", was = w[key]; w[key] = (x, y) => Math.max(low(x, y), was ? was(x, y) : -Infinity);
-      if (!lift && w.surface) { const E = lowEdges(a.geometry, s, w.surface, (x, y) => w.block.hit(x, y, 2.5), ground), G = segGrid(E, () => 0.01), had = w.edges; if (E.length) w.edges = (x, y, r) => G.clear(x, y, r) < r || !!had?.(x, y, r); }
+      if (s.r?.template === "bridge") { // (worked out when the player comes near, from the finest level that is in by then)
+        const [x0, x1, y0, y1] = footprint(s.r, kitInfo(s.name)).reduce((b, [x, y]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], y), Math.max(b[3], y)], [Infinity, -Infinity, Infinity, -Infinity]), had = w.rail; let R = null;
+        w.rail = (x, y, r, me) => !!had?.(x, y, r, me) || (x > x0 - 9 && x < x1 + 9 && y > y0 - 9 && y < y1 + 9 && !!w.surface && (R ??= railWall(bridgeEdges((getAsset(s.fine ? `${s.name}@${s.fine}` : s.name) || a).geometry, s, w.surface)))(x, y, r, me));
+      } else if (!lift && w.surface) { const E = lowEdges(a.geometry, s, w.surface, (x, y) => w.block.hit(x, y, 2.5), ground), G = segGrid(E, () => 0.01), had = w.edges; if (E.length) w.edges = (x, y, r) => G.clear(x, y, r) < r || !!had?.(x, y, r); }
     }
     if (!w.gpu && a.geometry.attributes.surf) {
       const parts = lmBatchParts(a.geometry), info = assetInfo(assetName) || {}, spec = nightSpec(info.night);

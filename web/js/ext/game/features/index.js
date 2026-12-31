@@ -12,6 +12,7 @@ import "./living.js";
 import "./photo.js";
 import "./physics.js";
 import "./play.js";
+import "./report.js";
 import "./sound.js";
 import "./superhero.js";
 import "./tag.js";

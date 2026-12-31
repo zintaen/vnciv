@@ -25,3 +25,9 @@ export function crossingsOf(row, rails, h = Infinity) {
   }
   return out;
 }
+/** A line with only the points it needs: 0.15 m in place, 0.03 m in height. */
+export function thin(p) {
+  if (p.length < 3) return p; const [a, b] = [p[0], p.at(-1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let w = 0, m = 0;
+  p.forEach((q, i) => { const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / (L * L))), e = Math.max(Math.hypot(a[0] + (b[0] - a[0]) * t - q[0], a[1] + (b[1] - a[1]) * t - q[1]) / 0.15, Math.abs(a[2] + (b[2] - a[2]) * t - q[2]) / 0.03); if (e > w) { w = e; m = i; } });
+  return w <= 1 ? [a, b] : [...thin(p.slice(0, m + 1)), ...thin(p.slice(m)).slice(1)];
+}

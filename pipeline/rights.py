@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "zintaen/vnciv"
-SAY = {"claude.md", "claude.local.md", "agents.md", "agents.override.md", "gemini.md", ".cursorrules", ".windsurfrules", ".mcp.json",
+SAY = {"claude.md", "claude.local.md", "agents.md", "agents.override.md", "gemini.md", ".cursorrules", ".windsurfrules", ".aider.conf.yml", "copilot-instructions.md", ".mcp.json",
        ".claude", ".codex", ".agents", ".cursor", ".gemini", ".windsurf"}  # files and folders that agents obey, wherever they lie
 # What is taken from outside, file by file: the data of one area, or one new model recipe in a folder of its own (a file beside others could take the
 # place of a module they load). The owner's lists, the files the game reads and existing recipes are not among them.
@@ -82,6 +82,11 @@ def level():
         return None
     login, may = r.stdout.split()
     return "owner" if login.lower() in owners() else "member" if may in ("ADMIN", "MAINTAIN", "WRITE") else "outside"
+
+
+def decides(who):
+    """may this person answer a question that waits for a decision? (HQ on somebody else's computer: it is the owner's to decide, or a member's)"""
+    return who != "outside"
 
 
 def main(a):

@@ -58,6 +58,7 @@ WC_URL = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA
 COP_URL = "https://copernicus-dem-90m.s3.amazonaws.com/{0}/{0}.tif"
 COP30_URL = "https://copernicus-dem-30m.s3.amazonaws.com/{0}/{0}.tif"
 FINE_DIR = BIG / "game_cop_dem_30"
+BARE_DIR = BIG / "game_fabdem_30"  # (CC BY-NC-SA: into the fine archive, which holds heights and nothing else, never into the country's, which holds OpenStreetMap's lines)
 FINE_G = 256             # fine grid cells per z9 tile side (25 m): (FINE_G+1)² heights
 FINE_CELLS = ["N22E103", "N22E104", "N21E103", "N21E104",  # 1° cells read by default: Sa Pa, Lào Cai, Mù Cang Chải, Yên Bái
               "N20E105", "N20E106", "N20E107", "N22E105", "N22E106", "N17E105", "N17E106"]  # the limestone: Ninh Bình, Hạ Long, Cao Bằng, Quảng Bình
@@ -99,7 +100,7 @@ OSM_AREA = {"industrial": 8, "salt_pond": 10, "aquaculture": 9}  # burnt in this
 KEEP = (1, 8, 9, 10)  # a cell whose most common class is one of these keeps it (before the urban rule)
 
 # lines: kind ids and what each level carries
-LINE_KINDS = {1: "road", 2: "rail", 3: "river", 4: "canal", 5: "coast"}
+LINE_KINDS = {1: "road", 2: "rail", 3: "river", 4: "canal", 5: "coast", 6: "bank"}  # (bank: a lake's or wide river's shore, land on the left as the coast's: lakes() lays it in z9 alone)
 ROAD_CLS = {"motorway": 0, "trunk": 1, "primary": 2}
 LEVEL_LINES = {5: {"road": (0, 1), "rail": True, "river": "world", "canal": False, "coast": True},
                7: {"road": (0, 1, 2), "rail": True, "river": "osm", "canal": False, "coast": True},
@@ -247,11 +248,22 @@ def fine(cells=None):
     from pmtiles.tile import Compression, TileType, zxy_to_tileid
     from pmtiles.writer import Writer
     from .. import fetch as F
-    from ..sources_game_country import COP30_NOTICE
-    cells = cells or FINE_CELLS
-    arrs = {}
+    from ..sources_game_country import COP30_NOTICE, FABDEM_NOTICE
+    want = cop_cells([(9, x, y) for x, y in tileset()[9]])
+    listed = set((DEM_DIR / "tileList.txt").read_text().split())
+    land = {c for c in want if cop_name(*c) in listed}
+    bare = []
+    arrs = {c: (np.zeros((2, 2), np.float32), c[1], c[0] + 1, 0.5) for c in want - land}  # (no tile there: the open sea)
+    cells = [f"N{a:02d}E{b:03d}" for a, b in sorted(land)] if cells == ["all"] else cells or FINE_CELLS
     for c in cells:
         lat, lon = int(c[1:3]) * (1 if c[0] == "N" else -1), int(c[4:7]) * (1 if c[3] == "E" else -1)
+        if (q := BARE_DIR / f"{c}.tif").exists():  # (forests and houses off: under a wood a road lay in a trench as deep as its trees are high)
+            with rasterio.open(q) as r:
+                a, tr = r.read(1).astype(np.float32), r.transform
+            a[a < -500] = 0
+            arrs[(lat, lon)] = (a, tr.c, tr.f, tr.a)
+            bare.append(c)
+            continue
         n = cop_name(lat, lon).replace("_COG_30_", "_COG_10_")
         p = F.download(f"big/{FINE_DIR.name}", COP30_URL.format(n), f"{n}.tif")
         with rasterio.open(ground_of(p)) as r:
@@ -259,6 +271,7 @@ def fine(cells=None):
             tr = r.transform
         a[~np.isfinite(a)] = 0
         arrs[(lat, lon)] = (a, tr.c, tr.f, tr.a)
+    print(f"    {len(bare)} cells of FABDEM, without it: {sorted(set(cells) - set(bare))}, {len(want - land)} of open sea", flush=True)
     out = []
     for x, y in tileset()[9]:
         if not cop_cells([(9, x, y)]) <= set(arrs):
@@ -272,10 +285,13 @@ def fine(cells=None):
             m = key == k
             h[m] = bilinear(a, (lon[m] - west) / px - 0.5, (north - lat[m]) / px - 0.5)
         dm = np.clip(np.rint(h * 10), -32768, 32767).astype(np.int16).reshape(FINE_G + 1, FINE_G + 1)
+        if not dm.any():
+            continue  # (the open sea)
         d = np.diff(dm, axis=1, prepend=np.zeros((FINE_G + 1, 1), np.int16)).astype(np.int16)  # (wraps like the client)
         out.append((zxy_to_tileid(9, x, y), gzip.compress(struct.pack("<4sBBHII", b"VCF\x01", 9, 0, FINE_G, x, y)
                                                           + d.tobytes(), 9)))
     out.sort()
+    note = (FABDEM_NOTICE + " " if bare else "") + COP30_NOTICE
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     tmp = OUT_DIR / "fine.pmtiles.part"
     with open(tmp, "wb") as f:
@@ -285,7 +301,7 @@ def fine(cells=None):
         w.finalize({"tile_type": TileType.UNKNOWN, "tile_compression": Compression.GZIP, "min_lon_e7": int(102.1e7),
                     "min_lat_e7": int(6.9e7), "max_lon_e7": int(117.9e7), "max_lat_e7": int(23.4e7), "min_zoom": 9,
                     "max_zoom": 9, "center_zoom": 9, "center_lon_e7": int(106e7), "center_lat_e7": int(16e7)},
-                   {"name": "vnciv role-play fine terrain", "format": "vcf", "attribution": COP30_NOTICE})
+                   {"name": "vnciv role-play fine terrain", "format": "vcf", "attribution": note})
     data = tmp.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
     name = f"vnciv_fine_{sha[:10]}.pmtiles"
@@ -293,10 +309,10 @@ def fine(cells=None):
     man = json.loads(MANIFEST.read_text())
     man["fine"] = {"file": name, "url": f"{TILES_ORIGIN}/{name}", "dev_url": f"dev/country/{name}", "bytes": len(data),
                    "sha256": sha, "z": 9, "grid": FINE_G, "cells": sorted(cells), "tiles": len(out),
-                   "source": "game_cop_dem_30", "attribution": COP30_NOTICE,
+                   **({"made_from": BARE_DIR.name, "licence": "CC BY-NC-SA 4.0"} if bare else {"source": FINE_DIR.name}), "attribution": note,
                    "layout": fine.__doc__.split("A tile is ")[1].split(" The client")[0].replace("\n    ", " ")}
-    if "game_cop_dem_30" not in man["sources"]:
-        man["sources"].append("game_cop_dem_30")
+    if not bare and FINE_DIR.name not in man["sources"]:  # (FABDEM's own licence goes with its archive, not with this manifest: "made_from")
+        man["sources"].append(FINE_DIR.name)
     MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
     from ..street.level import follow
     follow()  # (level.json counts the squares of the live archives)
@@ -468,10 +484,99 @@ def sea_houses():
     print(len(P), "houses in", len(groups), "groups")
 
 
+ROCK_KM2, ROCK_M = 0.005, 4  # an islet no larger, whose ground is no higher and bears no house, is a rock in the sea: rocks()
+
+
+def rocks(T):
+    """The islets of islands2d.json (by their number) that are bare rocks: up to ROCK_KM2, no house, no ground of the archive over ROCK_M there (T: {z9 tile: decode_tile}). On cells of 100 m and heights of 25 m each was
+    a flat plate of six sides; the game stands boulders there instead (web/js/ext/game/shore.js)."""
+    doc, out = json.loads((ROOT / "web/data/islands2d.json").read_text()), []
+    for n, i in enumerate(doc["islands"]):
+        if i["a"] > ROCK_KM2:
+            continue
+        p = np.array(i["p"], float).reshape(-1, 2).cumsum(0) / doc["q"] / side(9)
+        (a, b), (c, d) = p.min(0), p.max(0)
+        t = T.get((int((a + c) / 2), int((b + d) / 2)))
+        if t is not None:
+            u, v = (np.array([a, c]) - t["x"]) * G, (np.array([b, d]) - t["y"]) * G
+            box = t["h"][max(0, int(v[0])):int(v[1]) + 2, max(0, int(u[0])):int(u[1]) + 2]
+            hx, hy = t["hx"] / 65535 * G, t["hy"] / 65535 * G
+            if (box.size and box.max() > 10 * ROCK_M) or ((hx >= u[0]) & (hx <= u[1]) & (hy >= v[0]) & (hy <= v[1])).any():
+                continue
+        out.append(n)
+    return out
+
+
+def isle_mend(C, up, extra, bare=()):
+    """The islands' outlines (islands2d.json, and `extra` rings in map units with their class) against the 100 m cells C {z9 tile: 64 × 64} (up(x, y): the cells of a tile that has none of its own, cut from its
+    parent, or None): an island's cells that the archive takes for sea or "abroad" get what WorldCover (74 m) sees there, or near by, else shrubs, bare ground offshore; and land that sticks to an island outside its
+    outline, no more than twice its size, is sea: squares of 100 m stood round it in the water. C is mended in place → {tile: {class: cells}}. Cambodia's islands north of Phú Quốc stay "abroad". The islets `bare` (rocks) are sea: what stands there is no land."""
+    from rasterio.features import rasterize
+    doc, tiles, on, out, F = json.loads((ROOT / "web/data/islands2d.json").read_text()), {}, {}, {}, 4 * G
+    rings = [(np.array(i["p"], float).reshape(-1, 2).cumsum(0) / doc["q"], None) for i in [doc["islands"][n] for n in bare] + [i for n, i in enumerate(doc["islands"]) if n not in set(bare)]] + extra  # (the rocks first: a cell one shares with an island is the island's, whose number is higher)
+    for n, (p, _) in enumerate(rings):
+        for a in range(int(p[:, 0].min() // side(9)), int(p[:, 0].max() // side(9)) + 1):
+            for b in range(int(p[:, 1].min() // side(9)), int(p[:, 1].max() // side(9)) + 1):
+                tiles.setdefault((a, b), []).append(n)
+    def cells(x, y):
+        if (x, y) not in C and (c := up(x, y)) is not None:
+            C[x, y] = c
+        return C.get((x, y))
+    size = np.zeros(len(rings) + 1, int)
+    for (x, y), L in tiles.items():  # (which island has a cell: any of its 16 texels of 25 m, as shore.js counts them)
+        fine = rasterize([(dict(type="Polygon", coordinates=[((rings[n][0] / side(9) - (x, y)) * F).tolist()]), n + 1) for n in L], (F, F), dtype="int32")
+        on[x, y] = fine.reshape(G, 4, G, 4).max((1, 3)); size += np.bincount(on[x, y].ravel(), minlength=len(size))
+    def put(x, y, k, c):
+        C[x, y].flat[k] = c; out.setdefault(f"{x}/{y}", {}).setdefault(int(c), []).append(int(k))
+    seen, main = set(), set()  # (main: what a search gave up on, too large for an island's: whoever comes upon it later is of it)
+    for (x, y), o in on.items():
+        if cells(x, y) is None:
+            continue
+        for k in np.flatnonzero(o):  # land beside it that no outline has
+            i, j, gang = x * G + k % G, y * G + k // G, []
+            stack, most = [(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)], 2 * size[o.flat[k]] + 10
+            while stack and len(gang) <= most:
+                q = stack.pop(); t = (q[0] // G, q[1] // G); m = q[1] % G * G + q[0] % G
+                if q in main:
+                    most = -1
+                if q in seen or (t in on and on[t].flat[m]) or cells(*t) is None or C[t].flat[m] < 2:
+                    continue
+                seen.add(q); gang.append((*t, m)); stack += [(q[0] + a, q[1] + b) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+            if len(gang) > most:
+                main |= {(a * G + m % G, b * G + m // G) for a, b, m in gang}
+            else:
+                for q in gang:
+                    put(*q, 0)
+    foreign = {n for (x, y), o in on.items() if (x, y) in C for n in np.unique(o[(C[x, y] == 14) & (o > 0)]).tolist() if (q := to_lonlat(*rings[n - 1][0][:1].T)) and q[0][0] < 104.5 and q[1][0] > 10.3}
+    wc = {(lon, lat): a for _, lon, lat, a in wc_tiles()}
+    for (x, y), o in on.items():
+        if (x, y) not in C:
+            continue
+        for k in np.flatnonzero((o > 0) & (o <= len(bare)) & ~np.isin(o, list(foreign)) & (C[x, y] > 0)):
+            i, j = x * G + k % G, y * G + k // G
+            if not any((i + a, j + b) in main for a in (-1, 0, 1) for b in (-1, 0, 1)):
+                put(x, y, k, 0)
+        for k in np.flatnonzero((o > len(bare)) & np.isin(C[x, y], (0, 14))):
+            mx, my = (x + (k % G + .5) / G) * side(9), (y + (k // G + .5) / G) * side(9); (lon,), (lat,) = to_lonlat(np.array([mx]), np.array([my]))
+            if o.flat[k] in foreign:
+                continue
+            c, a = rings[o.flat[k] - 1][1], wc.get((int(lon // 3 * 3), int(lat // 3 * 3)))
+            if c is None:
+                c, v, u = 13 if lon > 110.5 else 5, *((int((lat // 3 * 3 + 3 - lat) / 3 * WC_PX), int((lon % 3) / 3 * WC_PX)) if a is not None else (0, 0))
+                for e in (0, 1, 3) if a is not None else ():
+                    near = [WC_TO_CLASS[w] for w in a[max(0, v - e):v + e + 1, max(0, u - e):u + e + 1].ravel().tolist() if w not in (0, 50, 80)]
+                    if near:
+                        c = max(set(near), key=near.count); break
+            put(x, y, k, c)
+    return out
+
+
 def beaches():
     """Where OpenStreetMap maps a beach or sand (natural=beach, sand, shoal) at the sea: the 100 m land cells of the live archive that such an area touches, or that lie beside a sea cell it touches, within
     200 m of the sea → web/data/game/beaches.json {z9 tile: cells by rows, each as the step from the one before}. The game lays sand there whatever the cell's class is (web/js/ext/game/shore.js).
-    Where nothing is mapped the shore is inferred: `kinds` has the near tiles whose nearest coastal hex of water2d.json (ext_water2d.py) is sand or dune (sand), mangrove or mud (mud)."""
+    Where nothing is mapped the shore is inferred: `kinds` has the corners (tile x/y: its north-west one) of the near tiles by what their nearest coastal hex of water2d.json (ext_water2d.py) is made of: sand, dune
+    or pebble (sand), mangrove or mud (mud), rock; neighbours share their corners, so no shore changes at a tile's edge. `cells`: {tile: {class: cells, stepped}} where the archive is wrong
+    about an island (isle_mend); `rings`: the outline (map units) and class of the one islands2d.json lacks; `rocks`: the numbers there of the islets that are bare rocks."""
     import sqlite3
     from pmtiles.reader import MmapSource, all_tiles
     from rasterio.features import rasterize
@@ -479,7 +584,23 @@ def beaches():
     from scipy.ndimage import binary_dilation, distance_transform_edt
     from .h3grid import to_map
     from .osm_full import STORE, dec
-    db, C = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True), {k[1:]: decode_tile(gzip.decompress(b))["cls"] for k, b in all_tiles(MmapSource(open(OUT_DIR / json.loads(MANIFEST.read_text())["archive"]["file"], "rb"))) if k[0] == 9}
+    db, C = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True), {k[1:]: decode_tile(gzip.decompress(b)) for k, b in all_tiles(MmapSource(open(OUT_DIR / json.loads(MANIFEST.read_text())["archive"]["file"], "rb"))) if k[0] == 9}
+    bare = rocks(C); C = {k: t["cls"].copy() for k, t in C.items()}
+    far = {k: decode_tile(gzip.decompress(b))["cls"] for k, b in all_tiles(MmapSource(open(OUT_DIR / json.loads(MANIFEST.read_text())["archive"]["file"], "rb"))) if k[0] in (5, 7)}
+    def up(x, y):  # (as country.js childOf cuts it)
+        for z, f in ((7, 4), (5, 16)):
+            if (c := far.get((z, x // f, y // f))) is not None:
+                n = G // f; return c[y % f * n:(y % f + 1) * n, x % f * n:(x % f + 1) * n].repeat(f, 0).repeat(f, 1)
+    ring = next(np.stack(to_map(*np.array(dec(g)[0]).T), 1) for (g,) in db.execute("SELECT geom FROM feat WHERE kind IN ('a', 'm') AND tags LIKE '%Cồn Ngang%' AND tags LIKE '%mangrove%'"))
+    mend, wild = isle_mend(C, up, [(ring, 12)], bare), no_fields()
+    for k, m in mend.items():
+        on = wild.get(tuple(map(int, k.split("/"))), np.zeros((G, G), bool)).ravel()
+        for c in (2, 3):
+            if grass := [i for i in m.get(c, ()) if on[i]]:
+                m[c] = [i for i in m[c] if not on[i]]
+                m[6] = m.get(6, []) + grass
+                if not m[c]:
+                    del m[c]
     by, seen = {}, set()
     for tags, geom in db.execute("SELECT tags, geom FROM feat WHERE kind IN ('a', 'm') AND (tags LIKE '%beach%' OR tags LIKE '%sand%' OR tags LIKE '%shoal%')"):
         if json.loads(tags).get("natural") not in ("beach", "sand", "shoal") or geom in seen:
@@ -502,14 +623,280 @@ def beaches():
             out[f"{x}/{y}"] = np.diff(np.flatnonzero(on), prepend=0).tolist()
     from ..hexgrid import HexGrid
     web = MANIFEST.parent.parent
-    grid, coast, kinds = HexGrid(**json.loads((web / "world.json").read_text())["grid"]), json.loads((web / "water2d.json").read_text())["coast"], dict(sand=[], mud=[])
+    grid, coast, kinds, near = HexGrid(**json.loads((web / "world.json").read_text())["grid"]), json.loads((web / "water2d.json").read_text())["coast"], dict(sand=[], mud=[], rock=[]), set()
     at = np.array([grid.center(*grid.col_row(i)) for i in coast["cells"]])
-    for (x, y), c in sorted(C.items()):
-        d = np.hypot(*(at - (np.array([x, y]) + 0.5) * side(9)).T)
-        if (c == 0).any() and (c > 1).any() and d.min() < 3 * grid.radius and (k := coast["kind"][int(d.argmin())]) in (0, 1, 4, 5):
-            kinds["sand" if k < 2 else "mud"].append(f"{x}/{y}")
-    MANIFEST.with_name("beaches.json").write_text(json.dumps(dict(version=1, rule=" ".join(beaches.__doc__.split()), source="© OpenStreetMap contributors, ODbL 1.0 (natural=beach, sand, shoal)", sources=["h3_osm_vietnam", "worldcover", "gmw_v3"], tiles=out, kinds=kinds), ensure_ascii=False, separators=(",", ":")) + "\n")
-    print(len(seen), "areas,", sum(map(len, out.values())), "cells in", len(out), "tiles;", {k: len(v) for k, v in kinds.items()})
+    for (x, y), c in C.items():
+        if (c == 0).any() and (c > 1).any():
+            near |= {(x + i, y + j) for i in (0, 1) for j in (0, 1)}
+    for x, y in sorted(near):
+        d = np.hypot(*(at - np.array([x, y]) * side(9)).T)
+        if d.min() < 3 * grid.radius and (k := coast["kind"][int(d.argmin())]) < 6:
+            kinds["sand" if k < 3 else "rock" if k == 3 else "mud"].append(f"{x}/{y}")
+    MANIFEST.with_name("beaches.json").write_text(json.dumps(dict(version=1, rule=" ".join(beaches.__doc__.split()), source="© OpenStreetMap contributors, ODbL 1.0 (natural=beach, sand, shoal)", sources=["h3_osm_vietnam", "worldcover", "gmw_v3"], tiles=out, kinds=kinds, cells={k: {c: np.diff(np.sort(v), prepend=0).tolist() for c, v in m.items()} for k, m in sorted(mend.items())}, rings=[dict(c=12, r=ring.round(3).ravel().tolist())], rocks=bare), ensure_ascii=False, separators=(",", ":")) + "\n")
+    print(len(bare), "rocks,", len(seen), "areas,", sum(map(len, out.values())), "cells in", len(out), "tiles;", {k: len(v) for k, v in kinds.items()}, "islands: cells to sea", sum(len(m.get(0, [])) for m in mend.values()), "to land", sum(len(v) for m in mend.values() for c, v in m.items() if c), "in", len(mend), "tiles")
+
+
+POND_DM, POND_KM = 60, 0.4  # ponds lie on low ground (dm); a water area with no kind given is a pond up to this size
+POND_KINDS = {"pond", "fish_pond", "fishpond", "aquaculture", "basin", "wastewater", "pool", "salt_pool"}
+
+
+def mapped_water(tags=False):
+    """OpenStreetMap's rivers, lakes, reservoirs and lagoons (areas: natural=water, waterway=riverbank; no ponds, but those named Hồ, a lake) by the z9 tile they touch → {(x, y): [polygon, y negated]}; its rice fields under (x, y, "rice"); tags: [(polygon, its tags)]."""
+    import sqlite3
+    from .h3grid import to_map
+    from .osm_full import STORE, dec
+    by, seen = {}, set()
+    for told, geom in sqlite3.connect(f"file:{STORE}?mode=ro", uri=True).execute("SELECT tags, geom FROM feat WHERE kind IN ('a', 'm') AND (tags LIKE '%water%' OR tags LIKE '%riverbank%' OR tags LIKE '%rice%')"):
+        t = json.loads(told)
+        rice, lake = t.get("crop") == "rice", str(t.get("name", "")).startswith("Hồ ")
+        if geom in seen or not (rice or t.get("natural") == "water" or t.get("waterway") == "riverbank") or (t.get("water") in POND_KINDS and not lake) or t.get("landuse") in OSM_AREA:
+            continue
+        seen.add(geom)
+        rings = [np.stack(to_map(q[:, 0], q[:, 1]), 1) for q in map(np.array, dec(geom)) if len(q) > 2]
+        if not rings or (not t.get("water") and not lake and t.get("natural") == "water" and np.ptp(np.vstack(rings), 0).max() / UNIT < POND_KM):
+            continue
+        lo, hi = (np.floor(f(np.vstack(rings), axis=0) / side(9)).astype(int) for f in (np.min, np.max))
+        q = {"type": "Polygon", "coordinates": [[(float(a), -float(b)) for a, b in np.vstack([r, r[:1]])] for r in rings]}
+        for x in range(lo[0], hi[0] + 1):
+            for y in range(lo[1], hi[1] + 1):
+                by.setdefault((x, y, "rice") if rice else (x, y), []).append((q, t) if tags else q)
+    return by
+
+
+def ponds(water=None):
+    """→ mend(d): a z9 tile's classes with the shrimp and fish ponds as such (9). WorldCover sees only water in them, and whole districts of the deltas lay under a lake (class 1). A cell of water on ground up to POND_DM
+    that no mapped river, lake or lagoon touches, that no mapped river's line runs through and that does not lie at the sea is ponds; where the map has rice, or amid more rice than water, a flooded field: rice.
+    Before that a cell of water with a house in it, less than half of it mapped water and no river's or canal's line through it, is what most land round it is (none: ponds, else 7). A house on a mapped river stands over water."""
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+    water = mapped_water() if water is None else water
+
+    def mend(d):
+        c, w = d["cls"].copy(), d["cls"] == 1
+        if not w.any():
+            return c
+        wet, most, runs, s, S = np.zeros((G, G), bool), np.zeros((G, G), bool), np.zeros((G, G), int), 0, side(9)
+        rice = np.zeros((G, G), bool)
+        on = lambda n, L, **k: rasterize([(q, 1) for q in L], (n, n), transform=from_origin(d["x"] * S, -d["y"] * S, S / n, S / n), **k)
+        if L := water.get((d["x"], d["y"])):
+            wet |= on(G, L, all_touched=True).astype(bool)
+            most |= on(5 * G, L).reshape(G, 5, G, 5).sum((1, 3)) >= 12.5
+        if L := water.get((d["x"], d["y"], "rice")):
+            rice |= on(G, L).astype(bool)
+        about = lambda m: np.lib.stride_tricks.sliding_window_view(np.pad(m, 3, mode="edge"), (7, 7)).sum((2, 3))
+        rice |= about(d["cls"] == 2) > about(w | (d["cls"] == 9))
+        for k, e in zip(d["kind"], d["end"]):
+            if k in (3, 4):
+                p = d["xy"][s:e].astype(float) / 65535 * G
+                for a, b in zip(p[:-1], p[1:]):
+                    q = np.minimum(np.linspace(a, b, int(np.abs(b - a).max() * 3) + 2), G - 1).astype(int)
+                    runs[q[:, 1], q[:, 0]] |= int(k)
+            s = e
+        low = np.maximum.reduce([d["h"][1:, 1:], d["h"][1:, :-1], d["h"][:-1, 1:], d["h"][:-1, :-1]]) <= POND_DM
+        q = np.pad(d["cls"] == 0, 1)
+        sea = np.any([q[1 + j:G + 1 + j, 1 + i:G + 1 + i] for j in (-1, 0, 1) for i in (-1, 0, 1)], 0)
+        q = w & low & ~wet & (runs & 3 != 3) & ~sea
+        c[q] = np.where(rice, 2, 9)[q]
+        for i, j in {(int(x) * G // 65535, int(y) * G // 65535) for x, y in zip(d["hx"], d["hy"])}:
+            if i < G and j < G and w[j, i] and not most[j, i] and not runs[j, i]:
+                n = np.bincount(d["cls"][max(j - 1, 0):j + 2, max(i - 1, 0):i + 2].ravel(), minlength=16) * ~np.isin(np.arange(16), (0, 1, 9, 14))
+                c[j, i] = n.argmax() if n.any() else max(c[j, i], 7)
+        return c
+    return mend
+
+
+def shrimp(cls=None):
+    """→ mend(d): amid ponds the land cover's fields are ponds too (9): where within 2 km ponds are SHRIMP and more of ponds and fields together. Measured in Sentinel-2's colours on 61 tiles (130,000 cells): from there on
+    those "fields" look as the ponds beside them do (green 12 over grey, light 70), real rice country does not (green 17); between, they are of both kinds."""
+    from scipy.ndimage import uniform_filter
+    if cls is None:
+        from pmtiles.reader import MmapSource, all_tiles
+        with open(OUT_DIR / json.loads(MANIFEST.read_text())["archive"]["file"], "rb") as f:
+            cls = {(x, y): decode_tile(gzip.decompress(b))["cls"] for (z, x, y), b in all_tiles(MmapSource(f)) if z == 9}
+    none = np.zeros((G, G), np.uint8)
+
+    def mend(d):
+        c = d["cls"].copy()
+        if (c == 2).any():
+            big = np.block([[cls.get((d["x"] + i, d["y"] + j), none) for i in (-1, 0, 1)] for j in (-1, 0, 1)])
+            p, r = (uniform_filter(np.isin(big, w).astype(float), 41)[G:2 * G, G:2 * G] for w in ((9, 11), (2, 3)))
+            c[(c == 2) & (p > 1e-3) & (p >= SHRIMP * (p + r))] = 9
+        return c
+    return mend
+
+
+SHRIMP = 0.4
+ISLE_KM2 = 5  # an island up to this size has fields only where OpenStreetMap maps farmland on it
+FARMLAND = {"farmland", "farm", "orchard", "plant_nursery", "greenhouse_horticulture"}
+
+
+def no_fields():
+    """The cells of the small islands (islands2d.json, up to ISLE_KM2) that no mapped farmland touches → {z9 tile: 64 × 64 bool}: the satellite's rice and crops there are dry grass seen between rocks."""
+    import sqlite3
+    from rasterio.features import rasterize
+    from .h3grid import to_map
+    from .osm_full import STORE, dec
+    farms = []
+    for told, geom in sqlite3.connect(f"file:{STORE}?mode=ro", uri=True).execute("SELECT tags, geom FROM feat WHERE kind IN ('a', 'm') AND (tags LIKE '%farm%' OR tags LIKE '%orchard%' OR tags LIKE '%nursery%' OR tags LIKE '%horticulture%')"):
+        if json.loads(told).get("landuse") in FARMLAND:
+            q = np.vstack([np.array(r) for r in dec(geom)])
+            m = np.stack(to_map(q[:, 0], q[:, 1]), 1)
+            farms.append((*m.min(0), *m.max(0)))
+    farms, doc, by = np.array(farms), json.loads((ROOT / "web/data/islands2d.json").read_text()), {}
+    for i in doc["islands"]:
+        p = np.array(i["p"], float).reshape(-1, 2).cumsum(0) / doc["q"]
+        (x, y), (u, v), q = p.min(0), p.max(0), np.roll(p, -1, 0)
+        if abs((p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]).sum()) / 2 > ISLE_KM2 * UNIT ** 2 or ((farms[:, 0] < u) & (farms[:, 2] > x) & (farms[:, 1] < v) & (farms[:, 3] > y)).any():
+            continue
+        for a in range(int(x // side(9)), int(u // side(9)) + 1):
+            for b in range(int(y // side(9)), int(v // side(9)) + 1):
+                by.setdefault((a, b), []).append(dict(type="Polygon", coordinates=[((p / side(9) - (a, b)) * G).tolist()]))
+    return {k: rasterize(L, (G, G), all_touched=True) > 0 for k, L in by.items()}
+
+
+BANK_KM2, BANK_W, BANK_EPS = 0.05, 80, 4  # shore lines for water from 5 ha up and at least so wide (m), true to so many m
+
+
+def banks(waters, sea, want):
+    """The shore of the lakes and wide rivers `waters` (polygons, y negated) as lines with the land on their left → {z9 tile of `want`: [n × 2 uint16]}. What touches is one water (a river is mapped in pieces), and
+    where it meets the sea (sea(points) → bool, 60 m outside the line) it has no shore. Tile by tile: the country's rivers in one piece have 640,000 corners."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from shapely import STRtree, area, box, clip_by_rect, make_valid
+    from shapely.geometry import shape
+    from shapely.ops import unary_union
+    m, S, whole = UNIT / 1000, side(9), lambda g: make_valid(g).buffer(0)
+    A = np.array([whole(shape(q)) for q in waters], object)
+    i, k = STRtree(A).query(A, "intersects")
+    who = connected_components(coo_matrix((np.ones(len(i)), (i, k)), (len(A), len(A))))[1]
+    A = A[np.bincount(who, area(A))[who] >= BANK_KM2 * UNIT ** 2]
+    tree, out = STRtree(A), {}
+    for x, y in want:
+        b = (x * S - 1, -(y + 1) * S - 1, (x + 1) * S + 1, -y * S + 1)
+        if not len(near := tree.query(box(*b))):
+            continue
+        u = whole(unary_union([whole(clip_by_rect(a, *b)) for a in A[near]]).simplify(0.5 * m).buffer(1 * m, quad_segs=2))
+        u = whole(u.buffer(-(BANK_W / 2) * m, quad_segs=2).buffer((BANK_W / 2 + 6) * m, quad_segs=2)).intersection(whole(u.buffer(-1 * m, quad_segs=2)), grid_size=0.2 * m).simplify(BANK_EPS * m)
+        lines, inner = [], box(*b).buffer(-m)
+        for g in getattr(u, "geoms", [u]):
+            if g.geom_type != "Polygon" or g.area < BANK_KM2 * UNIT ** 2 and g.within(inner):
+                continue
+            for ring, turn in [(g.exterior, False), *((r, True) for r in g.interiors)]:
+                q = np.array(ring.coords)
+                q = (q if ring.is_ccw == turn else q[::-1]) * (1, -1)  # (the water on the right: an outline runs clockwise on the map, an island's the other way)
+                if abs(((q[:-1, 0] * q[1:, 1]) - (q[1:, 0] * q[:-1, 1])).sum()) / 2 < 0.002 * UNIT ** 2:
+                    continue
+                p, d = (q[:-1] + q[1:]) / 2, np.diff(q, axis=0)
+                d /= np.maximum(np.hypot(*d.T), 1e-9)[:, None]
+                dry = ~sea(p + np.stack([d[:, 1], -d[:, 0]], 1) * 60 * m)
+                lines += [(6, 0, 0, q[r[0]:r[-1] + 2]) for r in np.split(np.arange(len(p)), np.flatnonzero(np.diff(dry)) + 1) if dry[r[0]]]
+        if L := tile_lines(9, lines, {(x, y)}).get((x, y)):
+            out[x, y] = [q for *_, q in L]
+    return out
+
+
+def with_banks(head, rest, lines):
+    """A tile's bytes (head: its 32 bytes; rest: from the classes on) with the banks [n × 2 uint16] in place of those it had."""
+    z, g, o, x, y, nl, npt, nh, nj = struct.unpack_from("<BBHIIIIII", head, 4)
+    p, n = g * g, 3 * nl
+    k, end = np.frombuffer(rest, "u1", n, p).reshape(3, nl), np.frombuffer(rest, "<u4", nl, p + n)
+    xy = np.frombuffer(rest, "<u2", 2 * npt, p + n + 4 * nl).reshape(-1, 2)
+    old = [(k[:, i], xy[a:b]) for i, (a, b) in enumerate(zip([0, *end[:-1]], end)) if k[0, i] != 6] + [(np.array([6, 0, 0], "u1"), q) for q in lines]
+    pts = np.concatenate([q for _, q in old]) if old else np.zeros((0, 2), "<u2")
+    return (head[:4] + struct.pack("<BBHIIIIII", z, g, o, x, y, len(old), len(pts), nh, nj),
+            rest[:p] + b"".join(bytes(int(c[i]) for c, _ in old) for i in range(3)) + np.cumsum([len(q) for _, q in old], dtype=np.int64).astype("<u4").tobytes()
+            + pts.astype("<u2").tobytes() + rest[p + n + 4 * nl + 4 * npt:])
+
+
+LAKES, RUNNING = {"reservoir", "lake", "oxbow", "moat", "lake;pond"}, ("sông", "suối", "kênh", "kinh", "rạch", "khe", "ngòi", "mương", "cửa")
+DRY = ("intermittent", "seasonal", "disused", "abandoned", "proposed", "planned", "construction")
+
+
+def lake_level(shore):
+    """The water's height (dm) of a lake by the ground's along its shore, and how far that ground spreads (the middle 60 %). A dam younger than the heights leaves a valley inside the outline: the shore alone knows the level."""
+    a, b, c = np.percentile(shore, (20, 50, 80))
+    return int(round(b)), c - a
+
+
+def lakes():
+    """→ (mend(d), bed(d), shores {z9 tile: [n × 2 uint16]}): what OpenStreetMap maps as water wins over the satellite's class, for many a reservoir is younger (Hồ Sông Cái was wood and grass): a cell at least half in it is water (1), sea, ponds, salt and foreign land
+    excepted, and a lake's bed is level at its shore's height, so that no lake lies on a slope: every corner of its cells and every corner in its outline. Rivers, lagoons, what the tide moves and what has no kind and no level shore keep their
+    ground and are water only where a cell is level (2 m). Left out: what dries up, is planned or gone (DRY), ponds and basins (mapped_water); a lake's islands are holes in it. And fields on small islands become grass (no_fields). shores: banks(), for the 100 m cells alone made every shore a stair."""
+    from pmtiles.reader import MmapSource, all_tiles
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+    S, by, seen, of, wild = side(9), {}, {}, mapped_water(tags=True), no_fields()
+    T = {(x, y): decode_tile(gzip.decompress(b)) for (z, x, y), b in all_tiles(MmapSource(open(OUT_DIR / json.loads(MANIFEST.read_text())["archive"]["file"], "rb"))) if z == 9}
+    H = {k: t["h"] for k, t in T.items()}
+    out = dict(lake=0, river=0, dry=0, sloping=0)
+    for k, L in of.items():
+        if len(k) > 2:
+            continue
+        for q, t in L:
+            if id(q) not in seen:
+                n = str(t.get("name", "")).lower()
+                if any(t.get(d, "no") != "no" for d in DRY):
+                    seen[id(q)] = None
+                    out["dry"] += 1
+                    continue
+                level, kind = None, t.get("water")
+                if t.get("tidal", "no") == "no" and (kind in LAKES or not kind and t.get("natural") == "water" and not n.startswith(RUNNING)):
+                    pts = np.vstack([densify((np.array(r) * (1, -1)).ravel().tolist(), 0.5) for r in q["coordinates"]])
+                    z = [bilinear(H[c], *((pts[m] / S - c) * G).T) for c in map(tuple, np.unique(np.floor(pts / S).astype(int), axis=0)) if c in H and (m := (np.floor(pts / S).astype(int) == c).all(1)).any()]
+                    if z and (z := np.concatenate(z)).size > 7:
+                        level, spread = lake_level(z)
+                        if level < 5 or (kind not in LAKES and not n.startswith("hồ ") and spread > 60):
+                            level, out["sloping"] = None, out["sloping"] + 1
+                out["lake" if level is not None else "river"] += 1
+                seen[id(q)] = (len(seen) + 1, q, level)
+            if seen[id(q)]:
+                by.setdefault(k, []).append(seen[id(q)])
+    print("mapped waters:", out)
+
+    def at_sea(p):
+        c, on = np.floor(p / S * G).astype(int), np.zeros(len(p), bool)
+        for k in map(tuple, np.unique(c // G, axis=0)):
+            m = (c // G == k).all(1)
+            on[m] = T[k]["cls"][c[m, 1] % G, c[m, 0] % G] == 0 if k in T else True
+        return on
+    shores = banks([v[1] for v in seen.values() if v], at_sea, T)
+    print("shore lines:", sum(map(len, shores.values())), "pieces,", sum(len(q) for L in shores.values() for q in L), "points in", len(shores), "tiles")
+
+    def about(d):  # (with one cell of the neighbours, so that both sides of a tile's edge get the same corners)
+        L = {i: (q, v) for a in (-1, 0, 1) for b in (-1, 0, 1) for i, q, v in by.get((d["x"] + a, d["y"] + b), ())}
+        if not L:
+            return None
+        N, u, w0, n0 = G + 2, S / G, d["x"] * S - S / G, -d["y"] * S + S / G
+        r = rasterize([(q, i) for i, (q, v) in L.items()], (5 * N, 5 * N), transform=from_origin(w0, n0, u / 5, u / 5), dtype="int32").reshape(N, 5, N, 5).transpose(0, 2, 1, 3).reshape(N, N, 25)
+        who = np.sort(r, 2)[:, :, 12]  # (the middle one of 25 points: 0, or the lake that half the cell lies in)
+        who = np.where((r > 0).sum(2) >= 13, np.where(who > 0, who, r.max(2)), 0)
+        v = np.full(max(L) + 1, -1)
+        for i, (_, h) in L.items():
+            v[i] = -1 if h is None else h
+        corner = rasterize([(q, i) for i, (q, h) in L.items() if h is not None] or [({"type": "Point", "coordinates": (w0 - 9, n0 + 9)}, 1)], (G + 1, G + 1), transform=from_origin(w0 + u / 2, n0 - u / 2, u, u), dtype="int32")
+        return who, v, corner, (r > 0).sum(2)
+
+    def mend(d):
+        c = d["cls"].copy()
+        if a := about(d):
+            who, v, _, share = a
+            q, h = who[1:-1, 1:-1], d["h"]
+            k = np.stack([h[1:, 1:], h[1:, :-1], h[:-1, 1:], h[:-1, :-1]])
+            home = np.zeros((G, G), bool)
+            home[np.minimum(d["hy"].astype(int) * G // 65535, G - 1), np.minimum(d["hx"].astype(int) * G // 65535, G - 1)] = True
+            c[(q > 0) & ((v[q] >= 0) | (np.ptp(k, 0) <= 20)) & ~np.isin(c, (0, 9, 10, 14)) & ~(home & (share[1:-1, 1:-1] < 23))] = 1  # (a house on the shore keeps its cell; one in the middle of a lake was there before the dam)
+        if (m := wild.get((d["x"], d["y"]))) is not None:
+            c[m & np.isin(c, (2, 3))] = 6
+        return c
+
+    def bed(d):
+        if not (a := about(d)):
+            return None
+        who, v, corner, _ = a
+        q = np.where(who > 0, v[who], -1)
+        b = np.maximum.reduce([q[1:, 1:], q[1:, :-1], q[:-1, 1:], q[:-1, :-1]])
+        return np.where(b >= 0, b, np.where(corner > 0, v[corner], -1))
+    return mend, bed, shores
 
 
 def sink(h, bank, land):
@@ -519,7 +906,7 @@ def sink(h, bank, land):
     return np.where(near(bank) & ~near(land), np.minimum(h, -20), h)
 
 
-def relevel(heights=True, mend=shore_cells):
+def relevel(heights=True, mend=shore_cells, bed=None, shores=None):
     """The archive's heights sampled again from today's Dem and the shore's cells by the coastline (shore_cells), all else in the tiles as it is: after a change of the ground alone
     (game_ground.py) minutes instead of build()'s half hour (heights=False, command "shore": the shore alone, no terrain files needed) → a new archive beside the old one, named in country.json."""
     from pmtiles.reader import MmapSource, Reader, all_tiles
@@ -528,7 +915,7 @@ def relevel(heights=True, mend=shore_cells):
     man, dem, at = json.loads(MANIFEST.read_text()), Dem() if heights else None, 32
     src, n, out = MmapSource(open(OUT_DIR / man["archive"]["file"], "rb")), 2 * (G + 1) ** 2, []
     big = moved = 0
-    parts, near, bank, ours, isle = {}, {}, {}, {}, {}  # (isle: inside an island's outline on the 2D map no ground goes down, its lagoon's edge neither)
+    parts, near, bank, ours, isle, turned, beds = {}, {}, {}, {}, {}, {}, {}  # (isle: inside an island's outline on the 2D map no ground goes down, its lagoon's edge neither)
     for (z, x, y), b in all_tiles(src):
         raw = gzip.decompress(b)
         h, rest = raw[at:at + n], raw[at + n:]
@@ -539,11 +926,17 @@ def relevel(heights=True, mend=shore_cells):
             d = decode_tile(raw)
             c = near[(z, x, y)] = mend(d)
             isle[(z, x, y)] = isle_cells(x, y)
+            turned[(z, x, y)] = c != d["cls"]
+            if bed and (b := bed(d)) is not None:
+                beds[(z, x, y)], h = b, np.where(b >= 0, b, np.frombuffer(h, "<i2").reshape(G + 1, G + 1)).astype("<i2").tobytes()
             bank[(z, x, y)] = (np.frombuffer(rest[:G * G], np.uint8).reshape(G, G) == 14) & (c == 0)
             ours[(z, x, y)] = (np.frombuffer(rest[:G * G], np.uint8).reshape(G, G) == 14) & (c != 14)
             if mend is shore_cells:
                 bank[(z, x, y)] |= drowned(d, c)
             rest = c.tobytes() + rest[c.size:]
+            if shores is not None:
+                first, rest = with_banks(raw[:at], rest, shores.get((x, y), []))
+                raw = first + raw[at:]
         parts[(z, x, y)] = raw[:at] + h, rest
     for (z, x, y), (head, rest) in sorted(parts.items(), key=lambda t: -t[0][0]):
         if z < 9:  # (a z7 tile's classes are the modes of its children's, as build() makes them: the moved shore too; a cell "abroad" takes them in every tile)
@@ -555,10 +948,16 @@ def relevel(heights=True, mend=shore_cells):
                         at7 = np.s_[j * q:(j + 1) * q, i * q:(i + 1) * q]
                         now = block_mode(k, 4)
                         low[at7] = bank[(z + 2, x * 4 + i, y * 4 + j)].reshape(q, 4, q, 4).any((1, 3)) & (mend is shore_cells)
-                        c[at7] = now if mend is shore_cells and z == 7 else np.where((c[at7] == 14) & ours[(z + 2, x * 4 + i, y * 4 + j)].reshape(q, 4, q, 4).any((1, 3)), now, c[at7])
+                        c[at7] = now if mend is shore_cells and z == 7 else np.where(((c[at7] == 14) & ours[(z + 2, x * 4 + i, y * 4 + j)].reshape(q, 4, q, 4).any((1, 3))) | turned[(z + 2, x * 4 + i, y * 4 + j)].reshape(q, 4, q, 4).any((1, 3)), now, c[at7])
             c[our_sea(*(v.ravel() for v in grid_points(z, x, y, G))).reshape(G, G) & np.isin(c, (1, 14, 15) if mend is shore_cells else (14,))] = 0
+            if kids := [(i, j, b) for j in range(4) for i in range(4) if (b := beds.get((z + 2, x * 4 + i, y * 4 + j))) is not None]:  # (a far level's corner is a near one's)
+                b = beds[(z, x, y)] = np.full((G + 1, G + 1), -1)
+                for i, j, k in kids:
+                    b[j * q:(j + 1) * q + 1, i * q:(i + 1) * q + 1] = np.maximum(b[j * q:(j + 1) * q + 1, i * q:(i + 1) * q + 1], k[::4, ::4])
+                head = head[:at] + np.where(b >= 0, b, np.frombuffer(head[at:], "<i2").reshape(G + 1, G + 1)).astype("<i2").tobytes()
             near[(z, x, y)], bank[(z, x, y)] = c, ((old == 14) | low) & (c == 0)
             ours[(z, x, y)] = (old == 14) & (c != 14)
+            turned[(z, x, y)] = c != old
             moved += (c != old).any()
             parts[(z, x, y)] = head, c.tobytes() + rest[G * G:]
     around = lambda of, z, x, y, no: np.block([[of.get((z, x + i, y + j), no) for i in (-1, 0, 1)] for j in (-1, 0, 1)])[G - 1:2 * G + 1, G - 1:2 * G + 1]
@@ -1429,4 +1828,4 @@ def colours():
 if __name__ == "__main__":
     import sys
     a = sys.argv[1:] or ["build"]
-    fine(a[1:]) if a[0] == "fine" else {"fetch": fetch, "build": build, "relevel": relevel, "shore": lambda: relevel(False), "ours": lambda: relevel(False, ours_only), "seahouses": sea_houses, "beaches": beaches, "colours": colours}[a[0]]()
+    fine(a[1:]) if a[0] == "fine" else {"fetch": fetch, "build": build, "relevel": relevel, "shore": lambda: relevel(False), "ours": lambda: relevel(False, ours_only), "ponds": lambda: relevel(False, ponds()), "lakes": lambda: relevel(False, *lakes()), "shrimp": lambda: relevel(False, shrimp()), "seahouses": sea_houses, "beaches": beaches, "colours": colours}[a[0]]()

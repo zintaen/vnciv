@@ -148,6 +148,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     trimMats.set(mKey, m);
     return m;
   }
+  const altars = []; // (the drawn ones at the shops' doors: world/clutter.js)
   const down = new Set(), spot = (name, x, z) => `${name}|${Math.round(x * 20)}|${Math.round(z * 20)}`; // (things knocked over: not in the street till they are put back)
   const kput = (name, x, y, z, yaw, sx, sy, sz, a, b) => {
     if (down.size && down.has(spot(name, x, z))) return;
@@ -417,7 +418,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       }
       if (j === 0 && !tall && !getAsset("ban_tho_ong_dia") && (h >>> 6) % 100 < 38) {
         const alx = X + ax * side * (wBay * 0.34) + fx * 0.24, alz = Z + az * side * (wBay * 0.34) + fz * 0.24;
-        if (sp.clear(alx, -alz) >= 0.3 && !sp.hit(alx, -alz, 0.25)) clutter.altar(alx, surface(alx, -alz), alz, o.yaw);
+        if (sp.clear(alx, -alz) >= 0.3 && !sp.hit(alx, -alz, 0.25)) clutter.altar(alx, surface(alx, -alz), alz, o.yaw), altars.push([alx, -alz]);
       }
       if (nf > 0 && (h >>> 9) % 100 < 28) {
         const bx = X + ax * -side * (wBay * 0.26) + fx * 0.14, bz = Z + az * -side * (wBay * 0.26) + fz * 0.14;
@@ -437,7 +438,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     }
   }
   function relay(x, y) {
-    const { clutter, fillTanks, poleFar, FAR_R } = w;
+    const { clutter, fillTanks, poleFar, poleBox, FAR_R } = w;
     if (w.kitAt && Math.hypot(x - w.kitAt[0], y - w.kitAt[1]) < 40) return;
     w.kitAt = [x, y];
     const hc = fillNear(hBuf, kitHouses, KIT_R, x, y), bc = fillNear(bBuf, kitBlocks, BLOCK_R, x, y);
@@ -447,15 +448,15 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     while (nb < bc && bBuf.d2[bBuf.ord[nb]] < br2 && cost + blockCost(kitBlocks[bBuf.ord[nb]]) <= BLOCK_COST) cost += blockCost(kitBlocks[bBuf.ord[nb++]]);
     const r = !getAsset("no_shop") && bgeo.kit.length ? 0 : Math.max(0, Math.min(cutDist(hBuf, hc, n, KIT_R), cutDist(bBuf, bc, nb, BLOCK_R))), r2 = r * r; // (one drop radius: every kit house and block inside it is drawn)
     let nh = 0, nbk = 0;
-    clutter?.reset();
+    clutter?.reset(); altars.length = 0;
     for (let q = 0; q < n && hBuf.d2[hBuf.ord[q]] < r2; q++, nh++) { const ho = kitHouses[hBuf.ord[q]]; kitHouse(w, ho); houseClutter(w, ho); }
     for (let q = 0; q < nb && bBuf.d2[bBuf.ord[q]] < r2; q++, nbk++) kitBlock(w, kitBlocks[bBuf.ord[q]]);
     KITU.uKit.value.set(x, y, r);
     fillTanks(x, y, r, FAR_R * 0.45);
     // poles: the kit's model for the nearest ones, the light one for the rest
-    let np = 0, topLen = 0;
+    let np = 0, nTx = 0, topLen = 0;
     poleSet.clear();
-    if (getAsset("pole_transformer") && POLE_CAP > 0) {
+    if (getAsset("pole_transformer") && getAsset("pole_power") && POLE_CAP > 0) {
       if (poleTopI.length < POLE_CAP) { poleTopI = new Int32Array(POLE_CAP); poleTopD = new Float64Array(POLE_CAP); }
       const pr2 = POLE_R * POLE_R;
       for (let i = 0; i < poles.length; i++) {
@@ -475,15 +476,15 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       for (let k = 0; k < topLen; k++) poleSet.add(poleTopI[k]);
     }
     for (let i = 0; i < poles.length; i++) {
-      const p = poles[i], px = p[0], py = p[1], hd = p[2]; if (w.isDown("pole_transformer", px, py)) continue;
-      if (poleSet.has(i)) { kput("pole_transformer", px, surface(px, py), -py, hd - Math.PI / 2, 1, 1, 1); continue; }
+      const p = poles[i], px = p[0], py = p[1], hd = p[2], name = p[3] ? "pole_transformer" : "pole_power"; if (w.isDown(name, px, py)) continue;
+      if (poleSet.has(i)) { kput(name, px, surface(px, py), -py, hd - Math.PI / 2, 1, 1, 1); continue; }
       if (Math.hypot(px - x, py - y) > FAR_R) continue;
-      tmpM.compose(tmpP.set(px, surface(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
+      tmpM.compose(tmpP.set(px, surface(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM); if (p[3]) poleBox.setMatrixAt(nTx++, tmpM);
     }
     farFill(x, y);
     w.signs?.relay(x, y, kput, w.isDown);
     for (const [name, px, py, h, yaw, k, paint] of w.measured?.props || []) if (Math.hypot(px - x, py - y) < FAR_R) kput(name, px, h + kitDy(name), -py, yaw, k, k, k, paint);
-    if (poleFar) { poleFar.count = np; poleFar.instanceMatrix.needsUpdate = true; poleFar.computeBoundingSphere(); }
+    if (poleFar) for (const [m, n] of [[poleFar, np], [poleBox, nTx]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); }
     let mods = 0;
     for (const o of kits.values()) mods += o.buf.length / 9;
     kflush(); clutter?.flush();
@@ -500,6 +501,8 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     o.mx[q] = o.mx[q + 5] = o.mx[q + 10] = o.mx[q + 2] = o.mx[q + 8] = 0; o.mx[q + 13] = -500; kbAt[0] = Infinity; // (gone now; the next relay leaves it out)
     return e;
   }
+  /** Does a thing of the kit whose name fits stand within r m of (x, y)? */
+  w.kitNear = (x, y, r, names) => { for (const [k, o] of kits) if (names.test(k)) for (let i = 0; i + 15 < (o.mx?.length || 0); i += 16) if (o.mx[i + 13] > -400 && Math.hypot(o.mx[i + 12] - x, -o.mx[i + 14] - y) < r) return true; return altars.some(([a, b]) => Math.hypot(a - x, b - y) < r); };
   /** The road signs and the near power poles, which a hard blow bends or fells (world.js fixtures). */
   w.kitPosts = kitPosts(w, { list: () => [...kits].filter(([k]) => /^(sign[_|]|pole_)/.test(k) && k !== "sign_frame_v"), pull, isDown: (n, x, z) => down.has(spot(n, x, z)) });
   /** The knockable things (world/knock.js) a body {x, y, h, L, W} moving at v m/s runs into, taken out of the street:
@@ -537,6 +540,35 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       done() { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (A) A.needsUpdate = B.needsUpdate = true; },
     };
   }
+  /** pool() for many shapes on one sheet (the streets' vehicles from afar): one draw for them all. room: {verts, index} of all the shapes there are. */
+  const mixes = [];
+  function mixPool(cap, room) {
+    if (gpu) { // (the WebGPU trial: a pool a shape)
+      const P = new Map(), all = (f) => { for (const p of P.values()) p[f](); };
+      return { reset: () => all("reset"), done: () => all("done"), put(a, mx, pa) { let p = P.get(a); if (!p) P.set(a, (p = pool(a.geometry, a.material, 40))); if (p.ok()) p.put(mx, pa); } };
+    }
+    let m = null, D = null, n = 0, held = 0; const ids = new Map();
+    const make = (mat) => {
+      m = new BatchedMesh(cap, room.verts, room.index, mat); D = batchTexture(cap); mixes.push([m, D]);
+      m.sortObjects = false; m.perObjectFrustumCulled = false; m.frustumCulled = false; byView(m);
+      Object.assign(m.userData, { blob: true, batchData: D.tex, uBatchData: D.tex, balls: new Float32Array(4 * cap), n: 0, cast0: true }); m.castShadow = w.casts; m.receiveShadow = true;
+      track(m); scene.add(m);
+    };
+    return {
+      get mesh() { return m; }, reset() { n = 0; },
+      /** Asset a (getAsset) at the matrix mx, its paints pa [body, rider] (linear r, g, b); none that is out of sight. */
+      put(a, mx, pa) {
+        const e = mx.elements, dx = e[12] - camera.position.x, dz = e[14] - camera.position.z, d = Math.hypot(dx, dz);
+        if (n >= cap || d > w.FAR_R * 0.65 || !inWedge(dx, dz, d)) return;
+        if (!m) make(a.material);
+        let g = ids.get(a); if (g === undefined) ids.set(a, (g = m.addGeometry(a.geometry)));
+        if (n >= held) { m.addInstance(g); held++; }
+        m.setGeometryIdAt(n, g); m.setVisibleAt(n, true); m._matricesTexture.image.data.set(e, n * 16); ball(m.getBoundingSphereAt(g, tmpB), e, 0, m.userData.balls, n * 4);
+        D.data.set(pa[0], n * 16); D.data.set(pa[1], n * 16 + 4); D.data[n * 16 + 7] = 1; n++;
+      },
+      done() { if (!m) return; for (let i = n; i < held; i++) m.setVisibleAt(i, false); m.userData.n = n; m.visible = n > 0; m._matricesTexture.needsUpdate = D.tex.needsUpdate = true; },
+    };
+  }
   // the shops' front things take their ground (world/place.js occupancy) when something asks near them, drawn or not:
   // a parked vehicle or a life group never stands in a row of the shop's bikes beyond the relay's reach
   const fronts = new Map(), FC = 16;
@@ -545,7 +577,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   /** House o's front things on the ground, its earlier neighbours' first (world/place.js frontProps keeps off those). */
   const fill = (o) => { if (w.sp.occ.has(frontKey(o))) return; near(o.x, o.y, 30, (q) => { if (frontOrder(q, o) < 0 && Math.hypot(q.x - o.x, q.y - o.y) < 30) fill(q); }); frontProps(o, w.sp, hk, FRONT_P); };
   if (w.sp?.occ) { w.sp.occ.need = (x, y, R) => near(x, y, R + 14, fill); w.fillFront = fill; }
-  Object.assign(w, { loosen, hasMid, kitHouses, kitBlocks, kput, wedgeNow, inShadow, inWedge, turned, farSet, pool, kitStats });
+  Object.assign(w, { loosen, hasMid, kitHouses, kitBlocks, kput, wedgeNow, inShadow, inWedge, turned, farSet, pool, mixPool, kitStats });
   return {
     draw: kbucket,
     view: (x, y) => relay(x, y),
@@ -564,6 +596,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     dispose() {
       for (const b of batches.values()) { scene.remove(b.mesh); b.mesh.dispose(); b.bd.tex.dispose(); freeBatch(b.mesh, b.bd); }
       batches.clear();
+      for (const [m, D] of mixes) { scene.remove(m); m.dispose(); D.tex.dispose(); freeBatch(m, D); }
       kmat0.dispose();
       for (const m of trimMats.values()) m.dispose();
       trimMats.clear();

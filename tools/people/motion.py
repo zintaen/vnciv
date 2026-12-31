@@ -179,6 +179,7 @@ def clip(name, file, a, b, kind, steps=2):
     L = {j: qm(qi(W0(Q, PARENT[j])), arms(j, Q[j])) if PARENT[j] in Q else arms(j, Q[j]) for j in JOINTS}
     seq = np.stack([L[j] for j in JOINTS], 1)
     for i in range(1, N): seq[i] = np.where((seq[i] * seq[i - 1]).sum(-1, keepdims=True) < 0, -seq[i], seq[i])
+    seq = calm(seq, kind, speed)
     raw = {k: W[k][max(0, t0 - 4):t1 + 4] for k in W}; raw = np.stack([qm(qi(W0(raw, PARENT[j])), arms(j, raw[j])) if PARENT[j] in raw else arms(j, raw[j]) for j in JOINTS], 1); a_, b_ = hands(np.concatenate([seq, seq[:8]])), hands(raw)
     print(f"  jerk of the hands, loop against recording: {[round(float(x / y), 2) for x, y in zip(a_, b_)]}"); assert (a_ < 1.25 * b_).all(), "the loop's seam shows"
     H[:, 1] -= ank
@@ -217,6 +218,17 @@ def hands(seq):
         for b, l in (("upperarm", 0.29), ("forearm", 0.24), ("hand", 0.09)): q = qm(q, seq[:, JOINTS.index(f"{b}_{s}")]); p = p + rot(q, np.array([0, -l, 0]))
         o.append(np.linalg.norm(np.diff(p, 3, axis=0), axis=1).max() * 216000)
     return np.array(o)
+
+
+def calm(seq, kind, speed):
+    """The markers' tremble out of the trunk and arms: what goes faster than 6 times a second (running 10), out of all their bones alike
+    (one bone's alone made it worse: collar bone and upper arm tremble against each other). The clip is a loop, so nothing lags and no seam shows. Legs stay: the feet hold the ground."""
+    if kind != "gait": return seq
+    o, N = seq.copy(), len(seq); f = np.fft.rfftfreq(2 * N, 1 / 60); keep = 1 / (1 + (f / (10 if speed > 3 else 6)) ** 12)
+    for j, n in enumerate(JOINTS):
+        if n.startswith(("thigh", "shin", "foot", "toes", "hips")): continue
+        q = seq[:, j]; s = np.sign((q[0] * q[-1]).sum()) or 1; two = np.concatenate([q, q * s]); o[:, j] = qn(np.fft.irfft(np.fft.rfft(two, axis=0) * keep[:, None], 2 * N, axis=0))[:N]  # (twice round: a turn may come back with its sign changed)
+    return o
 
 
 def tidy(m, g=5):

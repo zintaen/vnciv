@@ -103,7 +103,9 @@ def fabdem(lon, lat):
     key = np.floor(lat).astype(int) * 1000 + np.floor(lon).astype(int)
     for k in np.unique(key):
         la, lo = divmod(int(k), 1000)
-        with rasterio.open(SRC / f"N{la:02d}E{lo:03d}.tif") as t:
+        if not (f := SRC / f"N{la:02d}E{lo:03d}.tif").exists():
+            continue  # (abroad, or open sea: nan)
+        with rasterio.open(f) as t:
             m = key == k
             x, y = (lon[m] - t.transform.c) / t.transform.a - 0.5, (lat[m] - t.transform.f) / t.transform.e - 0.5
             x0, y0 = max(0, int(x.min()) - 1), max(0, int(y.min()) - 1)

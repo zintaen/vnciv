@@ -71,7 +71,8 @@
    ],
    "note": "cây đào Tết: a peach-blossom branch tree ~1.8 m in a glazed pot, bare dark branches with pink blossom clusters (paint A, so bích đào / phai / bạch are paints) and a few young leaves",
    "pbr": true,
-   "standalone_file": "entities/cay_dao.glb.gz"
+   "standalone_file": "entities/cay_dao.glb.gz",
+   "reach": 0.57
   },
   "cay_quat": {
    "pack": "culture-home",
@@ -90,7 +91,8 @@
    "tint": [],
    "note": "cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit and a few red envelopes (blank) on the branches",
    "pbr": true,
-   "standalone_file": "entities/cay_quat.glb.gz"
+   "standalone_file": "entities/cay_quat.glb.gz",
+   "reach": 0.56
   },
   "co": {
    "pack": "culture-home",

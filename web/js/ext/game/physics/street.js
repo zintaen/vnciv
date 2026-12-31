@@ -9,7 +9,7 @@ import { createBreach } from "./breach.js";
 import { Quaternion, Vector3 } from "../../../vendor/three/three.module.js";
 import { createEngine, STEP } from "./engine.js";
 import { bikeParts, boxed, cover, footOf, leaned, rideParts, thingParts } from "./shapes.js";
-import { BODY, boxContact, boxDist, lieUp, RIDER_KG, TWO_WHEELS, TRAFFIC_KG } from "../drive/crash.js";
+import { BODY, boxContact, boxDist, lieUp, lyingBike, RIDER_KG, TWO_WHEELS, TRAFFIC_KG, hullOf } from "../drive/crash.js";
 import { VEHICLE_SPECS, syncDriveVelocity } from "../drive/specs.js";
 import { HALF } from "../detail/fences.js";
 import { bodyDiscs, standsKey as rootedKey } from "../world/place.js";
@@ -17,6 +17,7 @@ import { watchRide } from "./ride.js";
 import { watchStuck } from "./stuck.js";
 import { track } from "./rewind.js";
 import { createDoll } from "./doll.js";
+import { tried } from "./tried.js";
 import { fixtures, kerb, kit } from "./around.js";
 import { createOthers } from "./others.js";
 import { applyDamage } from "../social/combat.js";
@@ -36,6 +37,7 @@ export async function createStreetPhysics(S, level = "full") {
   const W = S.world, base = document.baseURI, [Jolt, spec] = await Promise.all([import("../../../vendor/jolt/jolt-physics.js"), fetch(new URL("data/game/physics.json", base)).then((r) => r.json())]);
   const J = await Jolt.default({ locateFile: () => new URL("assets/game/jolt/jolt-physics.wasm", base).href });
   if (!W || S.world !== W) return null; // (the scene went while this loaded, a second lost picture: the next one has asked for its own)
+  const [, trying] = tried(spec); if (trying) S.toast?.(t("Trying {n} numbers from HQ, on this computer only", { n: trying }));
   const D = val(spec), LV = D.levels[level] || D.levels.full, E = createEngine(J, { bodies: LV.bodies + 1500 });
   const squares = new Map(), bikes = new Map(), stats = { steps: 0, ms: 0, squares: 0, maxMs: 0, freed: 0, bumped: 0, relaid: 0 }, occ = W.space?.occ, OWN = new Set(["street-bikes", "street-parked", "street-loose", "physics", "parked-bodies", "kit-bodies"]), ROWS = new Set(["street-bikes", "street-parked", "street-loose"]);
   const surface = (x, z) => W.surface(x, -z);
@@ -49,6 +51,15 @@ export async function createStreetPhysics(S, level = "full") {
     const steps = new Set(at).size > 8; for (let c = 0; c < at.length; c++) if (at[c] > -1e9) {
       const top = steps ? Math.round(at[c] * 4) / 4 : at[c], q = breach?.gap(x0 + ((c % WN) + 0.5) * WALL, -(z0 + (Math.floor(c / WN) + 0.5) * WALL)), key = q ? `${top}|${q}` : top;
       if (!keys.has(key)) { if (kinds.length < 255) kinds.push(q ? [[sq.low - 1, Math.min(top, q[0])], [q[1], top]] : [[Math.min(sq.low, top) - 1, top]]); keys.set(key, kinds.length - 1); } on[c] = keys.get(key); }
+    // the walls themselves, on their own lines: the cells are 0.5 m, a slanted wall as drawn stood up to 0.35 m before them, and who was thrown at it came to lie in it; or as far behind them
+    const seen = new Set(), over = [];
+    for (let b = 0; W.block.house && b < WN; b++) { for (let a = 0; a < WN; a++) { const own = !!on[b * WN + a], edge = (a, b) => a < 0 || b < 0 || a >= WN || b >= WN || !!on[b * WN + a] !== own; if (!(edge(a - 1, b) || edge(a + 1, b) || edge(a, b - 1) || edge(a, b + 1))) continue;
+      const cx = x0 + (a + 0.5) * WALL, cy = -(z0 + (b + 0.5) * WALL), h = W.block.house(cx, cy, 0.36), key = h && [...h.a, ...h.b].map((v) => v.toFixed(2)).join(); if (!h) continue; if (own && (cx - h.a[0]) * h.nx + (cy - h.a[1]) * h.ny < 0.03 && h.d < (Math.abs(h.nx) + Math.abs(h.ny)) * WALL / 2) over.push(b * WN + a); if (seen.has(key)) continue; seen.add(key);
+      const L = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]), ux = (h.b[0] - h.a[0]) / L, uy = (h.b[1] - h.a[1]) / L, yaw = q0.setFromAxisAngle(Y, Math.atan2(uy, ux)).toArray(), n = Math.max(1, Math.round(L / WALL)), l = L / n; let run = null;
+      for (let i = 0; i <= n; i++) { const x = h.a[0] + ux * (i + 0.5) * l, y = h.a[1] + uy * (i + 0.5) * l, near = i < n && x >= x0 - WALL && x < x0 + SQ + WALL && -y >= z0 - WALL && -y < z0 + SQ + WALL, top = near ? tops(sq, x - h.nx * 0.12, y - h.ny * 0.12) : null, q = top == null ? null : breach?.gap(x, y), k = top == null ? null : `${Math.round(top * 4)}|${q}`;
+        if (run && run.k !== k) { const len = (i - run.i) * l, s = run.i * l + len / 2; for (const [lo, hi] of run.q ? [[sq.low - 1, Math.min(run.top, run.q[0])], [run.q[1], run.top]] : [[Math.min(sq.low, run.top) - 1, run.top]]) if (hi - lo > 0.1) B.push([[len / 2, (hi - lo) / 2, 0.18], [h.a[0] + ux * s - h.nx * 0.18 - x0, (lo + hi) / 2, -(h.a[1] + uy * s - h.ny * 0.18) - z0], yaw]); run = null; }
+        if (k != null) run ||= { k, i, top, q }; } } yield; }
+    for (const c of over) on[c] = 0;
     for (const [a, b, c, d] of cover(WN, on)) for (const [lo, hi] of kinds[on[b * WN + a]]) if (hi - lo > 0.1) B.push([[(c - a) * WALL * 0.5, (hi - lo) / 2, (d - b) * WALL * 0.5], [(a + c) * WALL * 0.5, (lo + hi) / 2, (b + d) * WALL * 0.5]]);
     for (const h of sq.boxes || []) E.drop(h); sq.boxes = B.length ? [E.fixBoxes(B, [x0, 0, z0])] : []; sq.tops = at;
   }
@@ -127,20 +138,20 @@ export async function createStreetPhysics(S, level = "full") {
   }
   function put(q, src, k, h, p, id) {
     if (!h) return;
-    const b = { q, h, src, K: k, id, size: h.kg >= 60 ? "vehicle" : "small", mesh: null, t: 0, moved: false, way: null, heap: null, ev: null, after: k.back, stir: -1, still: () => !!b.heap || !b.awake || now - b.stir > 0.2, at: () => [h.p, h.q], discs: k.kind === "motorbike" ? discs : k.kind === "vehicle" ? (p, r) => { P.set(0, 0, 1).applyQuaternion(q0.fromArray(r)); if (src === park) return [-1.4, 0, 1.4].map((e) => [p[0] + P.x * e, -p[2] - P.z * e, 0.9]); /* (as systems/street_measured.js puts it on the ground) */ return bodyDiscs(p[0], -p[2], Math.atan2(-P.z, P.x), BODY[q.kind][1], BODY[q.kind][0]); } : k.tall ? (p, r) => { P.set(0, 1, 0).applyQuaternion(q0.fromArray(r)); return P.y > 0.9 ? [[p[0], -p[2], k.reach]] : Array.from({ length: Math.ceil(k.tall * 0.8) }, (_, i) => [p[0] + P.x * i, -p[2] - P.z * i, k.reach + 0.05]); } : k.mid ? (p, r) => { P.set(k.mid[0], 0, k.mid[1]).applyQuaternion(q0.fromArray(r)); return [[p[0] + P.x, -p[2] - P.z, k.reach]]; } : (p) => [[p[0], -p[2], k.reach]], home: { p, q: q0.toArray() } };
+    const b = { q, h, src, K: k, id, size: h.kg >= 60 ? "vehicle" : "small", mesh: null, t: 0, moved: false, way: null, heap: null, ev: null, after: k.back, stir: -1, still: () => !!b.heap || !b.awake || now - b.stir > 0.2, at: () => [h.p, h.q], discs: k.kind === "motorbike" ? (p, r) => discs(p, r, q.kind) : k.kind === "vehicle" ? (p, r) => { P.set(0, 0, 1).applyQuaternion(q0.fromArray(r)); if (src === park) return [-1.4, 0, 1.4].map((e) => [p[0] + P.x * e, -p[2] - P.z * e, 0.9]); /* (as systems/street_measured.js puts it on the ground) */ return bodyDiscs(p[0], -p[2], Math.atan2(-P.z, P.x), hullOf(q)[1], hullOf(q)[0]); } : k.tall ? (p, r) => { P.set(0, 1, 0).applyQuaternion(q0.fromArray(r)); return P.y > 0.9 ? [[p[0], -p[2], k.reach]] : Array.from({ length: Math.ceil(k.tall * 0.8) }, (_, i) => [p[0] + P.x * i, -p[2] - P.z * i, k.reach + 0.05]); } : k.mid ? (p, r) => { P.set(k.mid[0], 0, k.mid[1]).applyQuaternion(q0.fromArray(r)); return [[p[0] + P.x, -p[2] - P.z, k.reach]]; } : (p) => [[p[0], -p[2], k.reach]], home: { p, q: q0.toArray() } };
     b.carry = (p, q, dt) => { if (!h.held) E.hold(h, true); E.carry(h, p, q, Math.max(dt, STEP)); b.mesh.position.fromArray(p); b.mesh.quaternion.fromArray(q); };
     b.free = () => { b.t = 0; b.stir = now; b.awake = true; E.hold(h, false, true); E.setVelocity(h, [0, 0, 0]); }; b.back = () => home(b); bikes.set(q, b); hold(b, true);
   }
   const own = (b) => { if (b.src === small && !b.q.kit) b.body?.traverse((x) => x.geometry.dispose()); b.body = null; }; // (its geometry was cut out for it)
-  function release(b, mesh = true) { if (b.K.tall) { const q = squares.get(`${Math.floor(b.home.p[0] / SQ)}|${Math.floor(b.home.p[2] / SQ)}`); if (q) q.old = true; } returns.leave(b); if (b.mesh) { b.mesh.removeFromParent(); b.mesh = null; if (mesh) b.src.give(b.q); own(b); } unhinge(b); E.drop(b.h); bikes.delete(b.q); hold(b, false); b.src.let?.(b.q); }
+  function release(b, mesh = true) { if (b.K.tall) { const q = squares.get(`${Math.floor(b.home.p[0] / SQ)}|${Math.floor(b.home.p[2] / SQ)}`); if (q) q.old = true; } returns.leave(b); if (b.mesh) { b.mesh.removeFromParent(); b.mesh = null; if (mesh) b.src.give(b.q); own(b); } unhinge(b); E.drop(b.h); bikes.delete(b.q); hold(b, false); b.src.let?.(b.q); if (b.moved) ground(); } // (its place is free again at once: a bike that was lifted and ridden off left its spots there, and its own rider stood in them and never got away)
   /** Home again: as if nothing had been. */
   function home(b) {
-    returns.leave(b); unhinge(b); if (b.h.held) E.hold(b.h, false); E.place(b.h, b.home.p, b.home.q, [0, 0, 0], [0, 0, 0], false); if (b.mesh) { b.mesh.removeFromParent(); b.mesh = null; b.src.give(b.q); own(b); }
+    returns.leave(b); unhinge(b); if (b.h.held) E.hold(b.h, false); E.place(b.h, b.home.p, b.home.q, [0, 0, 0], [0, 0, 0], false); if (b.h.first) E.reshape(b.h, null); if (b.mesh) { b.mesh.removeFromParent(); b.mesh = null; b.src.give(b.q); own(b); }
     b.moved = b.awake = b.far = false; b.bend = null; b.q.bent = 0; b.tell = null; b.t = 0; b.way = null; ground();
   }
   /** A shape's parts, once each, one new one a scan (its hulls: a few ms). */
-  const shapes = new Map(), model = (key, f) => { if (!shapes.has(key)) { if (fresh) return null; fresh = true; shapes.set(key, { key, ...f() }); } return shapes.get(key); };
-  const seat = (q, src, k, s, p, r, id) => { const h = E.make({ shape: E.shape(s.key, s.parts, s.com), kg: s.kg, p, q: r, friction: k.friction, restitution: k.restitution, solid: true }); q0.fromArray(r); put(q, src, k, h, p, id); return !!h; };
+  const shapes = new Map(), model = (key, f, now = false) => { if (!shapes.has(key)) { if (fresh && !now) return null; fresh = true; shapes.set(key, { key, ...f() }); } return shapes.get(key); };
+  const seat = (q, src, k, s, p, r, id) => { const h = E.make({ shape: E.shape(s.key, s.parts, s.com), kg: s.kg, p, q: r, friction: k.friction, restitution: k.restitution, solid: true }); q0.fromArray(r); put(q, src, k, h, p, id); if (h && s.parts.length === 1 && s.parts[0].box) bikes.get(q).box = s.parts[0]; return !!h; };
   let rooted = null; const sources = [
     { rows: () => (park ? park.rows() : []).map((q) => [q, q[1], q[2]]), stand }, { rows: () => (small ? small.rows() : []).filter((q) => !q.sat && !small.gone?.(q)).map((q) => [q, q.x, q.y]), stand: setDown },
     S.live?.drawn && kerb(S, KIND, seat, model), W.loosen && kit(S, KIND, seat, model, LV.radius, (e) => !!small?.rows().some((q) => q.kit && Math.hypot(q.x - e.x, q.y - e.y) < 0.2)),
@@ -181,10 +192,11 @@ export async function createStreetPhysics(S, level = "full") {
   }
   meet();
   /** Where the moved ones lie, for those who walk round them (world/place.js occupancy). */
-  const ground = () => occ?.set("physics", [...bikes.values()].filter((b) => b.moved && b.h.p).flatMap((b) => b.discs(b.h.p, b.h.q)));
+  const ground = () => occ?.set("physics", [...bikes.values()].filter((b) => b.moved && b.h.p).flatMap((b) => { const D = b.discs(b.h.p, b.h.q); return b.size === "vehicle" && !b.src?.kerb ? D.map(([x, y, r]) => [x, y, r, , b]) : D; })); // (a vehicle of the rows is tagged with its body: nobody walks through it, world.js solidFolk; the others step over small things. The edge's own: features/living.js bikesDown)
   /** What lies or rolls about at the height of a vehicle, for the traffic, four times a second: [[x, y, r, does it lie still], …]. */
   let lies = [], liesAt = -1; const lying_ = () => { if (now - liesAt < 0.25 && now >= liesAt) return lies; liesAt = now; return (lies = [...bikes.values()].filter((b) => b.moved && b.h.p && !b.up).flatMap((b) => { const g = surface(b.h.p[0], b.h.p[2]) + 1.5, k = b.K.tall ? P.set(0, 1, 0).applyQuaternion(q0.fromArray(b.h.q)).y : 0, still = b.still() && !b.heap; return b.discs(b.h.p, b.h.q).filter((_, i) => b.h.p[1] + k * i < g).map(([x, y, r]) => [x, y, r, still]); })); }; // (a trunk may have its crown on the road and its foot in the air)
-  const discs = (p, q) => { P.set(0, 0, 1).applyQuaternion(q0.fromArray(q)); return bodyDiscs(p[0], -p[2], Math.atan2(-P.z, P.x), 0.7, 2); }; // (2 m: the longest scooter, tail to front wheel)
+  /** The ground a two-wheeler covers; on its side the bars and the saddle too, a metre from the wheels (the traffic knew the strip at the wheels alone, and rode through the rest). */
+  const discs = (p, q, kind) => { q0.fromArray(q); P.set(0, 1, 0).applyQuaternion(q0); const u = [P.x, P.y, P.z]; P.set(0, 0, 1).applyQuaternion(q0); const x = p[0], y = -p[2], h = Math.atan2(-P.z, P.x); return u[1] > 0.7 ? bodyDiscs(x, y, h, 0.7, 2) /* (2 m: the longest scooter, tail to front wheel) */ : lyingBike({ kind: BODY[kind] ? kind : "underbone", x, y, h, fall: Math.sign(P.x * u[2] - P.z * u[0]) || 1 }); };
   const inView = (p) => { P.set(p[0], p[1] + 0.4, p[2]).project(W.camera); return P.z < 1 && Math.abs(P.x) < 1.15 && Math.abs(P.y) < 1.3; };
 
   /** Has the thing of a measured row whose ground is [x, y, r] its body already? Until then it stands fast (a car that comes quicker than the bodies are made went through the row). */
@@ -207,7 +219,7 @@ export async function createStreetPhysics(S, level = "full") {
     returns.touch(b); if (e.far) b.far = true; E.hit(b.h, [e.j[0], e.j[2], -e.j[1]], [e.p[0], e.p[2], -e.p[1]]); return true;
   }
   const TELL = 0.3; // s after it was set moving: by then the push is in it
-  const cause = (b) => { const c = boxes.get("own"), p = b.home.p; return b.far ? "contact" : b.hand ? "hand" : c && Math.hypot(c.st.x - p[0], -c.st.y - p[2]) < (BODY[c.kind]?.[1] || 4) / 2 + 1.2 ? "vehicle" : !S.live?.car && Math.hypot(S.px - p[0], -S.py - p[2]) < 1.1 ? "body" : "contact"; };
+  const cause = (b) => { const c = boxes.get("own"), p = b.home.p; return b.far ? "contact" : b.hand ? "hand" : c && Math.hypot(c.st.x - p[0], -c.st.y - p[2]) < (hullOf(c.st)?.[1] || 4) / 2 + 1.2 ? "vehicle" : !S.live?.car && Math.hypot(S.px - p[0], -S.py - p[2]) < 1.1 ? "body" : "contact"; };
   /** What it was given: its mass at the speed of a point near its top, so that the same blow there tips it as it tips here. */
   function tell(b) {
     const over = P.set(0, 1, 0).applyQuaternion(q0.fromArray(b.h.q)).y < 0.93; if (b.tell.told && !over) return; // (still up since it was told: once more if it goes over after all)
@@ -286,12 +298,12 @@ export async function createStreetPhysics(S, level = "full") {
   }
   const trap = watchStuck();
   /** Is there a way out of here on foot: one step (0.7 m) free in some direction? */
-  const wayOut = () => { const N = [...bikes.values()].filter((b) => Math.hypot(b.h.p[0] - S.px, b.h.p[2] + S.py) < 2.5).flatMap((b) => b.discs(b.h.p, b.h.q)), at = (x, y) => Math.min(...N.map(([X, Y, r]) => Math.hypot(X - x, Y - y) - r), 1), here = Math.min(M.radius + 0.02, at(S.px, S.py)); for (let k = 0; k < 16; k++) { const c = Math.cos(k * 0.3927), s = Math.sin(k * 0.3927); if ([0.35, 0.7].every((d) => at(S.px + c * d, S.py + s * d) >= here && !W.solid(S.px + c * d, S.py + s * d, 0.25))) return true; } return false; };
+  const wayOut = () => { const N = [...bikes.values()].filter((b) => Math.hypot(b.h.p[0] - S.px, b.h.p[2] + S.py) < 2.5).flatMap((b) => b.discs(b.h.p, b.h.q)), at = (x, y) => Math.min(...N.map(([X, Y, r]) => Math.hypot(X - x, Y - y) - r), 1), here = Math.min(M.radius + 0.02, at(S.px, S.py)); for (let k = 0; k < 16; k++) { const c = Math.cos(k * 0.3927), s = Math.sin(k * 0.3927); if ([0.35, 0.7].every((d) => at(S.px + c * d, S.py + s * d) >= here && !W.solid(S.px + c * d, S.py + s * d, 0.25, null, null, S.px + c * d, S.py + s * d, true))) return true; } return false; }; // (true: water is no wall. The map's water reaches up its bank, and who stood there dry was put up on the quay after 2.5 s)
   /** On foot and held on all sides (stuck.js): set down on the nearest ground free of solids and of motorbikes. */
   function free(dt) {
     const slim = man.slim ? trap.held > 0 || now < man.till || [...bikes.values()].some((b) => Math.hypot(b.h.p[0] - S.px, b.h.p[2] + S.py) < 2 && b.discs(b.h.p, b.h.q).some(([x, y, r]) => Math.hypot(x - S.px, y - S.py) < r + M.radius)) : trap.held > M.stuck_after * 0.8 || trap.held > M.stuck_after * 0.4 && !wayOut(); if (trap.held > 0) man.till = now + 1.5; if (slim !== man.slim) { man.slim = slim; if (man.h) { E.drop(man.h); man.h = null; } } // (held between things with no way out, or for 2 s though one seems open: sideways one gets through where one's shoulders do not, and one steps over what is no higher than the knee or lies)
     if (S.live?.car || S.air || S.swim || S.feetZ > 0.05 || lying()) { trap.rest(); return; } // (feetZ: he stands on a roof, over the house and not in it: hero or not, as long as he likes)
-    if (!trap.step(S.px, S.py, S.foot?.v > 0 ? S.ph : null, S.foot?.v || 0, !!W.solid(S.px, S.py, 0.1), dt, M.stuck_after, wayOut)) return;
+    if (!trap.step(S.px, S.py, S.foot?.v > 0 ? S.ph : null, S.foot?.v || 0, !!W.solid(S.px, S.py, 0.1, null, null, S.px, S.py, true), dt, M.stuck_after, wayOut)) return;
     const x0 = S.px, y0 = S.py, [x, y] = freeSpot(x0, y0, (x, y, r) => Math.hypot(x - x0, y - y0) < trap.away || W.solid(x, y, r) || [...bikes.values()].some((b) => Math.hypot(b.h.p[0] - x, b.h.p[2] + y) < (b.moved ? 1.1 : 0.7)), 0.45);
     if (man.h) { E.drop(man.h); man.h = null; } man.at = null; man.blocked = false; man.tight = 0; man.hands = null; S.px = x; S.py = y; S.vel[0] = S.vel[1] = 0; trap.moved(x, y); stats.freed++; stats.last = { x: x0, y: y0, held: trap.why, solid: W.occupant(x0, y0, 0.3), wall: !!W.block.hit(x0, y0, 0.3), body: W.bodyAt(x0, y0, 0.35, 1e9), near: [...bikes.values()].filter((b) => Math.hypot(b.h.p[0] - x0, b.h.p[2] + y0) < 1.2).map((b) => [b.K.kind, b.id, b.moved, +(1 - 2 * (b.h.q[0] ** 2 + b.h.q[2] ** 2)).toFixed(2), +Math.hypot(b.h.p[0] - x0, b.h.p[2] + y0).toFixed(2)]) };
   }
@@ -299,13 +311,13 @@ export async function createStreetPhysics(S, level = "full") {
    *  and mass at its speed, st {kind, x, y, h, vx, vy}; what it hits takes speed from it (boxOut). */
   const boxes = new Map();
   function boxIn(key, st, dt, rider) {
-    const B = BODY[st.kind], x = st.x, z = -st.y, two = TWO_WHEELS.has(st.kind), down = !!st.fall && Math.abs(st.fall) > 0.7, H = down ? 0.5 : B[2] - 0.18, e = B[0] / 2 + 0.3, C = Math.cos(st.h), Sn = Math.sin(st.h), g = W.surface(x, st.y), at = (u, v) => W.surface(x + C * u - Sn * v, st.y + Sn * u + C * v), foot = (z) => (Math.abs(z - g) > e / 2 ? g : z) /* (over a ledge, a deck's side or a quay, that end hangs level: tipped down after what lies below, its nose stood in the deck and it was held there for good) */, gf = foot(at(e, 0)), gb = foot(at(-e, 0)), up = down ? 0 : Math.max(-0.4, Math.min(0.4, Math.atan2(gf - gb, 2 * e))); // (up: on a slope it lies as the road does, or its nose goes over what is low)
+    const B = hullOf(st), x = st.x, z = -st.y, two = TWO_WHEELS.has(st.kind), down = !!st.fall && Math.abs(st.fall) > 0.7, H = down ? 0.5 : B[2] - 0.18, e = B[0] / 2 + 0.3, C = Math.cos(st.h), Sn = Math.sin(st.h), g = W.surface(x, st.y), at = (u, v) => W.surface(x + C * u - Sn * v, st.y + Sn * u + C * v), foot = (z) => (Math.abs(z - g) > e / 2 ? g : z) /* (over a ledge, a deck's side or a quay, that end hangs level: tipped down after what lies below, its nose stood in the deck and it was held there for good) */, gf = foot(at(e, 0)), gb = foot(at(-e, 0)), up = down ? 0 : Math.max(-0.4, Math.min(0.4, Math.atan2(gf - gb, 2 * e))); // (up: on a slope it lies as the road does, or its nose goes over what is low)
     let y = g; if (!down) for (const u of [-e, -e / 2, 0, e / 2, e]) for (const v of [-B[1] / 2, 0, B[1] / 2]) { const q = at(u, v) - u * Math.tan(up); if (q > y && q < g + 0.6) y = q; } /* (a step its wheels climb or run along, 0.44 m where a paved court begins, is no wall to its floor) */ y += (down ? 0.02 : 0.18) + H / 2;
     let b = boxes.get(key);
     if (!b || b.kind !== st.kind || b.down !== down) {
       if (b) E.drop(b.h);
       const kg = (VEHICLE_SPECS[st.kind]?.mass || TRAFFIC_KG[st.kind] || 1200) + (rider && two && st.kind !== "bicycle" ? RIDER_KG : 0);
-      b = { kind: st.kind, down, at: [x, z], h: E.make({ shape: E.shape(`box ${st.kind} ${down}`, [{ box: [B[0] / 2, H / 2, (down ? 0.9 : two ? B[1] - 0.06 : B[1]) / 2] }]), kg, p: [x, y, z], upright: "turns", friction: 0.25, solid: true }) }; boxes.set(key, b);
+      b = { kind: st.kind, down, at: [x, z], h: E.make({ shape: E.shape(`box ${st.kind} ${down} ${!!rider}`, [{ box: [B[0] / 2, H / 2, (down ? 0.9 : two && !rider ? B[1] - 0.06 : B[1]) / 2 /* (the one that is ridden at its full width: 3 cm less let what lay beside it 17 cm into it) */] }]), kg, p: [x, y, z], upright: "turns", friction: 0.25, solid: true }) }; boxes.set(key, b);
     }
     const other = b.st !== st; b.st = st; b.seen = true; b.y = y; { const s = Math.sin(st.h / 2), c = Math.cos(st.h / 2), sp = Math.sin(up / 2), cp = Math.cos(up / 2); b.q = [s * sp, s * cp, c * sp, c * cp]; }
     b.want = b.last ? [(x - b.last[0]) / dt, 0, (z - b.last[1]) / dt] : [0, 0, 0]; if (other || Math.hypot(b.want[0], b.want[2]) > Math.hypot(st.vx || 0, st.vy || 0) + 8 || !b.last) { b.want = [0, 0, 0]; b.at = [x, z]; b.rest = 0; } /* (another vehicle, or set down elsewhere, farther than its speed takes it: its body goes there too, also one that had come to rest) */ b.d = [0, 0, 0]; b.met = false; b.from = null; b.rest ||= 0;
@@ -313,7 +325,7 @@ export async function createStreetPhysics(S, level = "full") {
   const boxStep = (b, h) => { b.rest = Math.hypot(b.want[0], b.want[2]) < 0.06 ? b.rest + h : 0; if (b.rest < 0.3) E.place(b.h, [b.at[0], b.y, b.at[1]], b.q, b.stay ? [0, 0, 0] : b.want, [0, 0, 0]); };
   /** The bars of the motorbikes of a row are left out of their shapes (they stand over one another): a vehicle that comes to one's mirrors takes it along from there. */
   function mirrors(b, h) {
-    if (b.down || Math.hypot(b.want[0], b.want[2]) < 0.5) return; const B = BODY[b.kind], box = { x: b.at[0] + b.want[0] * h, y: -b.at[1] - b.want[2] * h, h: b.st.h, L: B[0], W: B[1] };
+    if (b.down || Math.hypot(b.want[0], b.want[2]) < 0.5) return; const B = hullOf(b.st), box = { x: b.at[0] + b.want[0] * h, y: -b.at[1] - b.want[2] * h, h: b.st.h, L: B[0], W: B[1] };
     for (const o of bikes.values()) { if (o.K.kind !== "motorbike" || o.moved || now - o.mir < 0.5 || Math.abs(o.h.p[0] - box.x) > 4 || Math.abs(o.h.p[2] + box.y) > 4) continue;
       for (const s of [-0.5, 0.5]) { P.set(s, 1, 0.25).applyQuaternion(q0.fromArray(o.h.q)); const x = o.h.p[0] + P.x, y = -o.h.p[2] - P.z; if (P.y < 0.6 || boxDist(box, x, y) > 0.05) continue;
         const m = o.h.kg, M = b.h.kg, k = m / (m + M), u = b.want[0], v = b.want[2]; E.hit(o.h, [u * m * (1 - k) * 1.1, 0, v * m * (1 - k) * 1.1], [x, o.h.p[1] + 0.35, -y]); b.d[0] -= u * k; b.d[1] += v * k; b.want = [u * (1 - k), 0, v * (1 - k)]; b.stay = true; o.mir = now; break; } }
@@ -326,12 +338,12 @@ export async function createStreetPhysics(S, level = "full") {
      b.want = [v[0], 0, v[2]]; b.d[0] += dx; b.d[1] -= dz; b.d[2] += E.spin(b.h)[1];
   }
   /** Is vehicle st at (x, y) deeper in a body than at (x0, y0)? The bodies are `late` s behind the picture: what it reaches in that time has not been pushed yet. */
-  const into = (st, x, y, x0, y0) => { const B = BODY[st.kind], at = (X, Y) => ({ x: X, y: Y, h: st.h, L: B[0], W: B[1] }), P1 = at(x, y), P0 = at(x0, y0); for (const o of bikes.values()) if (Math.abs(o.h.p[0] - x) < B[0] / 2 + 2 && Math.abs(o.h.p[2] + y) < B[0] / 2 + 2) for (const [X, Y, r] of o.discs(o.h.p, o.h.q)) { const d = boxDist(P1, X, Y); if (d < r - 0.02 && d < boxDist(P0, X, Y) - 1e-3) return true; } return false; };
+  const into = (st, x, y, x0, y0) => { const B = hullOf(st), at = (X, Y) => ({ x: X, y: Y, h: st.h, L: B[0], W: B[1] }), P1 = at(x, y), P0 = at(x0, y0); for (const o of bikes.values()) if (Math.abs(o.h.p[0] - x) < B[0] / 2 + 2 && Math.abs(o.h.p[2] + y) < B[0] / 2 + 2) for (const [X, Y, r] of o.discs(o.h.p, o.h.q)) { const d = boxDist(P1, X, Y); if (d < r - 0.02 && d < boxDist(P0, X, Y) - 1e-3) return true; } return false; };
   /** The ground a thing or a parked car covers where it belongs, as solid.js bodies: a crate as its box (its disc is wider than it is: who comes slowly would stop before they touch it, and never push it). null: a motorbike's narrow wheels and wide bar, a post (vehicle.js meets it). */
   const ground_ = (o) => { const { p, q } = o.home, F = o.K.foot; if (!F) return o.K.kind === "vehicle" ? o.discs(p, q).map(([x, y, r]) => ({ x, y, r })) : null; q0.fromArray(q); P.set(F[0], 0, F[1]).applyQuaternion(q0); const x = p[0] + P.x, y = -p[2] - P.z; P.set(1, 0, 0).applyQuaternion(q0); return [{ x, y, h: Math.atan2(-P.z, P.x), L: 2 * F[2], W: 2 * F[3] }]; };
   /** Whatever brought it there (its turn, a blow, the last cm before a thing gives way): it ends no frame deeper in what still stands in its place than it was, but as far on its way as it may. */
   function keepOut(b, st) {
-    const B = BODY[st.kind], near = [...bikes.values()].filter((o) => !o.moved && Math.hypot(o.h.p[0] - st.x, o.h.p[2] + st.y) < B[0] / 2 + 3).flatMap((o) => ground_(o) || []), deep = (q) => Math.max(0, ...near.map((o) => depth({ x: q[0], y: q[1], h: q[2], L: B[0], W: B[1] }, o))), to = [st.x, st.y, st.h], from = b.pose;
+    const B = hullOf(st), near = [...bikes.values()].filter((o) => !o.moved && Math.hypot(o.h.p[0] - st.x, o.h.p[2] + st.y) < B[0] / 2 + 3).flatMap((o) => ground_(o) || []), deep = (q) => Math.max(0, ...near.map((o) => depth({ x: q[0], y: q[1], h: q[2], L: B[0], W: B[1] }, o))), to = [st.x, st.y, st.h], from = b.pose;
     if (near.length && from && Math.hypot(to[0] - from[0], to[1] - from[1]) < 2) { const turn = Math.atan2(Math.sin(to[2] - from[2]), Math.cos(to[2] - from[2])), may = Math.max(0.03, deep(from) + 1e-6), k = [1, 0.75, 0.5, 0.25, 0].find((q) => deep([from[0] + (to[0] - from[0]) * q, from[1] + (to[1] - from[1]) * q, from[2] + turn * q]) <= may) ?? 0;
       if (k < 1) { st.x = from[0] + (to[0] - from[0]) * k; st.y = from[1] + (to[1] - from[1]) * k; st.h = from[2] + turn * k; b.at = [st.x, -st.y]; } }
     b.pose = [st.x, st.y, st.h];
@@ -349,8 +361,8 @@ export async function createStreetPhysics(S, level = "full") {
   }
   /** One that slides without its rider never ends a frame in the player's (the last cm, drawn ahead of the step). */
   function aside(st) {
-    const c = S.live?.car?.st, box = (q) => ({ x: q.x, y: q.y, h: q.h, L: BODY[q.kind][0], W: BODY[q.kind][1] }), k = c && c !== st && BODY[c.kind] && boxContact(box(st), box(c)); if (!(k?.depth > 0.02)) return;
-    const w = BODY[c.kind][1], C = Math.cos(c.h), D = Math.sin(c.h), at = (st.x - c.x) * -D + (st.y - c.y) * C, over = (Math.hypot(...BODY[st.kind].slice(0, 2)) + w) / 2, side = (e) => [-D * (e * over - at), C * (e * over - at)];
+    const c = S.live?.car?.st, box = (q) => ({ x: q.x, y: q.y, h: q.h, L: hullOf(q)[0], W: hullOf(q)[1] }), k = c && c !== st && BODY[c.kind] && boxContact(box(st), box(c)); if (!(k?.depth > 0.02)) return;
+    const w = hullOf(c)[1], C = Math.cos(c.h), D = Math.sin(c.h), at = (st.x - c.x) * -D + (st.y - c.y) * C, over = (Math.hypot(...hullOf(st).slice(0, 2)) + w) / 2, side = (e) => [-D * (e * over - at), C * (e * over - at)];
     for (const [x, y] of [[k.nx * k.depth, k.ny * k.depth], side(at < 0 ? -1 : 1), side(at < 0 ? 1 : -1)]) if (!W.solidStill(st.x + x, st.y + y, 0.3)) { st.x += x; st.y += y; return; }
     const x = c.x - k.nx * k.depth, y = c.y - k.ny * k.depth; if (!S.live.car.deep?.(x, y, c.h)) { c.x = x; c.y = y; c.v = c.vx = c.vy = c._syncV = 0; } // (it cannot give way: the vehicle stands)
   }
@@ -358,7 +370,7 @@ export async function createStreetPhysics(S, level = "full") {
   function ridesIn(dt, px, pz, late) {
     for (const b of boxes.values()) b.seen = false;
     const c = S.live?.car; if (c && wheels(c.st.kind)) boxIn("own", c.st, dt, true);
-    for (const p of S.live?.parked || []) if (p.loose && wheels(p.kind) && Math.hypot(p.x - px, -p.y - pz) < LV.radius) boxIn(p, p, dt, false);
+    for (const p of S.live?.parked || []) if (p.loose && wheels(p.kind) && Math.hypot(p.x - px, -p.y - pz) < LV.radius && !seize(p)) boxIn(p, p, dt, false);
     for (const [k, b] of boxes) if (!b.seen) { E.drop(b.h); boxes.delete(k); }
     passers(dt, px, pz, late);
   }
@@ -385,32 +397,34 @@ export async function createStreetPhysics(S, level = "full") {
     if (calmT > 1) { for (const b of [...M, ...own]) E.sleep(b.h); calmT = 0; }
   }
 
-  /** What lies in water is carried by it (its weight against that of the water it takes the place of) and slowed; where it hardly moves it rests. */
+  /** (A closed vehicle floats until it is full.) What lies in water is carried by it (its weight against that of the water it takes the place of) and slowed; where it hardly moves it rests. */
   function afloat(b, dt) {
-    const l = b.sea; if (l == null || b.h.p[1] > l) return; const k = Math.min(1, (l - b.h.p[1]) / 0.3), v = E.velocity(b.h), f = Math.exp(-D.water.drag * k * dt);
-    E.setVelocity(b.h, [v[0] * f, v[1] * f + 9.81 * Math.min(1.6, 1000 / b.K.density) * k * dt, v[2] * f]); const w = E.spin(b.h); E.setSpin(b.h, w.map((c) => c * f)); b.wet = Math.hypot(...v) < 0.2 ? (b.wet || 0) + dt : 0; if (b.wet > 2) { b.wet = 0; E.sleep(b.h); }
+    const l = b.sea; if (l == null || b.h.p[1] > l) { b.dry = true; return; } if (b.dry) { b.dry = false; const u = Math.abs(E.velocity(b.h)[1]); if (u > 1) W.splash?.(b.h.p[0], -b.h.p[2], (u / 3) * (b.h.kg > 400 ? 2 : 1)); } const shut = b.K.kind === "vehicle", k = Math.min(1, (l - b.h.p[1]) / (shut ? D.water.deep : 0.3)), full = shut ? (b.full = Math.min(1, (b.full || 0) + (k * dt) / D.water.fill)) : 1, v = E.velocity(b.h), f = Math.exp(-D.water.drag * k * dt);
+    E.setVelocity(b.h, [v[0] * f, v[1] * f + 9.81 * (1.6 + (Math.min(1.6, 1000 / b.K.density) - 1.6) * full) * k * dt, v[2] * f]); const w = E.spin(b.h); E.setSpin(b.h, w.map((c) => c * f)); if (full < 1) { b.stir = now; E.wake(b.h); } /* (it is filling: not at rest yet) */ b.wet = full === 1 && Math.hypot(...v) < 0.2 ? (b.wet || 0) + dt : 0; if (b.wet > 2) { b.wet = 0; E.sleep(b.h); }
   }
 
   // --- who is thrown falls with their joints (doll.js) ----------------------------------------------------------------
   const dolls = new Map(); // the game's body of someone thrown (social/combat.js) → its doll
   function fall(body, ch, { npc = null, seat = false } = {}) {
-    if (!body?.active || dolls.has(body) || !ch?.object || [...dolls.values()].filter((o) => !o.out).length > 5) return; const g = W.surface(body.x, body.y), k = Math.hypot(body.vx, body.vy), s = k > 0.1 ? Math.min(4, k * 0.4) / k : 0;
-    const doll = createDoll(E, ch.object, [body.vx, Math.min(3.5, body.vz), -body.vy], body.lean ? [0, 0, 0] : [-body.vy * s, 0, -body.vx * s], g, seat ? g + Math.max(0.75, body.z) : null, body.lean && k > 0.1 ? [body.vx / k, -body.vy / k, body.lean] : null); if (!doll) return;
-    const o = { doll, ch, npc, body, k: 1, out: false }; ch.doll = (keep) => doll.apply(o.k * o.k * (3 - 2 * o.k), keep); dolls.set(body, o);
+    if (!body?.active || dolls.has(body) || !ch?.object || [...dolls.values()].filter((o) => !o.out).length > 5) return; const g = W.surface(body.x, body.y), k = Math.hypot(body.vx, body.vy), s = k > 0.1 ? (body.over ?? Math.min(4, k * 0.4)) / k : 0;
+    // who sat behind: held up by the back before him he dropped as he sat, bolt upright; he goes over on a side of his own, clear of the rider, with loose arms and legs
+    const sd = npc?.sits?.i > 0 && k > 0.1 && !body.lean ? (npc.sits.i % 2 ? 1 : -1) / k : 0, [X, Z] = [body.vx * sd, -body.vy * sd];
+    const doll = createDoll(E, ch.object, [body.vx - Z * 1.2, Math.min(3.5, body.vz), -body.vy + X * 1.2], body.lean ? [0, 0, 0] : [-body.vy * s + X * 5, 0, -body.vx * s + Z * 5], g, !seat ? null : npc?.sat && ch.name === npc.sat.clip ? true /* (as he sits there: a guessed seat was 0.1 m lower, in his own bike) */ : g + Math.max(0.75, body.z), body.lean && k > 0.1 ? [body.vx / k, -body.vy / k, body.lean] : null, sd ? 3 : 0); if (!doll) return;
+    const o = { doll, ch, npc, body, k: 1, out: false }; ch.doll = o.play = (keep) => doll.apply(o.k * o.k * (3 - 2 * o.k), keep); dolls.set(body, o);
   }
   function fallen(dt) {
     { const b = S.livingData?.playerRagdoll; fall(b, S.me?.userData?.char, { seat: !!b?.seat }); }
     for (const [b, o] of dolls) {
       const { doll, ch, npc } = o;
-      if (o.out) { const v = (npc || S.livingData)?.vitals, u = ch.layer?.s; if (o.pose && u?.doll === o.pose && u.getupW > 0 && u.plan) o.k = 0; /* (the rise itself begins from how they lie: pose.js) */ else if (!(v && /knockdown|ko/.test(v.state))) o.k -= dt / 0.5; /* (they lie as they fell until they get up) */ if (o.k <= 0 || npc && !S.livingData?.world?.npcs?.has(npc.id)) { if (ch.doll) ch.doll = null; doll.drop(); dolls.delete(b); } continue; }
-      doll.step(dt); const [x, , z] = doll.hips, bad = !Number.isFinite(x + z) || Math.hypot(x - b.x, -z - b.y) > 4;
-      if (doll.still || bad || npc && !S.livingData?.world?.npcs?.has(npc.id) || !b.active && !npc && S.livingData?.playerRagdoll !== b) { // it lies: the getting-up starts from there (pose.js)
-        const { yaw, roll } = doll.lie(), s = ch.layer?.s; if (s) { s.fallW = 1; s.fallPitchDir = -1; s.fallRoll = roll; s.doll = o.pose = () => doll.apply(1, () => {}); } { const v = npc ? npc.vitals : S.livingData?.vitals; if (v) { v.hitDir = "front"; v.across = bad ? null : doll.over(W.surface); } } /* (measured from its back now, whatever threw it: rise.js) */
-        Object.assign(b, { x, y: -z, z: 0, vx: 0, vy: 0, vz: 0, spinRate: 0, roll, targetRoll: roll, groundTimer: 1 }); if (bad) Object.assign(b, { x: S.px, y: S.py });
+      if (o.out) { const v = (npc || S.livingData)?.vitals, u = ch.layer?.s; if (o.pose && u?.doll === o.pose && u.getupW > 0 && u.plan) o.k = 0; /* (the rise itself begins from how they lie: pose.js) */ else if (!(v && /knockdown|ko/.test(v.state))) o.k -= dt / 0.5; /* (they lie as they fell until they get up) */ if (o.k <= 0 || npc && !S.livingData?.world?.npcs?.has(npc.id)) { if (ch.doll === o.play) ch.doll = null; /* (the figure may be another's by now: chars.js release) */ doll.drop(); dolls.delete(b); } continue; }
+      doll.step(dt); doll.off(W.block, dt); const [x, hy, z] = doll.hips, bad = !Number.isFinite(x + z) || Math.hypot(x - b.x, -z - b.y) > 4;
+      if (doll.still || bad || npc && !S.livingData?.world?.npcs?.has(npc.id) || npc?.swims || !b.active && !npc && S.livingData?.playerRagdoll !== b) { // it lies: the getting-up starts from there (pose.js)
+        const { yaw, roll } = doll.lie(), s = ch.doll === o.play && ch.layer?.s; if (s) { s.fallW = 1; s.fallPitchDir = -1; s.fallRoll = roll; s.doll = o.pose = () => doll.apply(1, () => {}); } { const v = npc ? npc.vitals : S.livingData?.vitals; if (v) { v.hitDir = "front"; v.across = bad ? null : doll.over(W.surface); } } /* (measured from its back now, whatever threw it: rise.js) */
+        Object.assign(b, { x, y: -z, z: 0, vx: 0, vy: 0, vz: 0, spinRate: 0, roll, targetRoll: roll, groundTimer: 1 }); if (bad) Object.assign(b, npc ? { x: npc.x, y: npc.y } : { x: S.px, y: S.py }); /* (each where they were: one of the street was set down in the player) */
         if (npc) { npc.x = b.x; npc.y = b.y; npc.yaw = yaw; npc.ragdollRoll = roll; } else { S.ph = S.face = Math.PI - yaw; if (S.livingData) S.livingData.settledRagdollRoll = roll; }
         if (bad) doll.drop(); else doll.rest(); o.out = true; continue; // (its limbs stay where they lie until it is up: who falls there falls on them, not into them)
       }
-      const v = E.velocity(doll.L.hips); Object.assign(b, { vx: v[0], vy: -v[2], vz: 0, z: 0, x: x - v[0] * dt, y: -z + v[2] * dt, active: true, groundTimer: 0 }); if (npc) { npc.x = x; npc.y = -z; } // (the game steps it once more this frame)
+      const v = W.block.built(x, -z, 0.45) ? [0, 0, 0] : E.velocity(doll.L.hips) /* (at a wall that step would be refused, and he be left the step back, in it) */; Object.assign(b, { vx: v[0], vy: -v[2], vz: 0, z: 0, x: x - v[0] * dt, y: -z + v[2] * dt, active: true, groundTimer: 0 }); if (npc) { npc.x = x; npc.y = -z; } b.low = hy - 0.15; b.z = Math.max(0, b.low - 0.6 - W.surface(x, -z)); /* (low: how high he truly is; z: he, and the view, stay up while he falls off a quay) */ // (the game steps it once more this frame)
     }
   }
 
@@ -421,12 +435,12 @@ export async function createStreetPhysics(S, level = "full") {
   function people(M, dt) {
     if (!on || !(dt > 0)) return; const T = [], seen = new Set(), stirs = [...bikes.values()].filter((b) => b.moved && b.awake); stats.fled ||= 0;
     for (const a of returns.asked.values()) { const d = Math.hypot(a.x - a.fx, a.y - a.fy), u = d > 0.01 ? [(a.x - a.fx) / d, (a.y - a.fy) / d] : [1, 0]; T.push({ x: a.x - u[0], y: a.y - u[1], vx: u[0] * 1.5, vy: u[1] * 1.5, L: 0.4, W: a.r }); } // (where something goes back to: they make room)
-    for (const b of boxes.values()) { const [L, w] = BODY[b.kind]; T.push({ x: b.st.x, y: b.st.y, vx: b.want[0], vy: -b.want[2], L: L / 2, W: w / 2 }); }
+    for (const b of boxes.values()) { const [L, w] = hullOf(b.st); T.push({ x: b.st.x, y: b.st.y, vx: b.want[0], vy: -b.want[2], L: L / 2, W: w / 2 }); }
     for (const b of bikes.values()) if (b.awake && !b.heap) { const v = E.velocity(b.h), a = E.spin(b.h), k = Math.hypot(v[0], v[2]); if (k > 0.4 || Math.hypot(a[0], a[2]) > 0.8) T.push({ x: b.h.p[0], y: -b.h.p[2], vx: v[0], vy: -v[2], L: 0.9, W: 0.6 }); }
     let self = null; const apart = (x, y) => { if (!S.live?.car && (S.feetZ || 0) < 1.7 && Math.hypot(S.px - x, S.py - y) < 0.5) return false; /* (nor into the player on foot) */ for (const [n, o] of folk) if (n !== self && o.at && Math.hypot(o.at[0] - x, o.at[1] - y) < (folk.get(self)?.st?.mode === "home" ? 0.35 : 0.7)) return false; return true; }, free = (x, y) => apart(x, y) && !W.solidStill(x, y, 0.28) && ![...bikes.values()].some((b) => Math.hypot(b.h.p[0] - x, b.h.p[2] + y) < (b.K.reach || 0.4) + 0.25) && !inCar(x, y);
-    const inCar = (x, y) => { let d = 0; for (const b of boxes.values()) if (Math.abs(b.st.x - x) < 8 && Math.abs(b.st.y - y) < 8) { const [L, w] = BODY[b.kind]; d = Math.max(d, depth({ x: b.st.x, y: b.st.y, h: b.st.h, L, W: w }, { x, y, r: 0.22 })); } return d; };
+    const inCar = (x, y) => { let d = 0; for (const b of boxes.values()) if (Math.abs(b.st.x - x) < 8 && Math.abs(b.st.y - y) < 8) { const [L, w] = hullOf(b.st); d = Math.max(d, depth({ x: b.st.x, y: b.st.y, h: b.st.h, L, W: w }, { x, y, r: 0.22 })); } return d; };
     for (const m of M) {
-      const d = Math.hypot(m.x - S.px, -m.z - S.py); if (d < 28 && m.living?.id && m.c) { const w = S.livingData?.world, b = w?.ragdolls.get(m.living.id); if (b) { const npc = w.npcs.get(m.living.id); fall(b, m.c, { npc, seat: npc?.sat?.till > Date.now() - 1000 }); } }
+      const d = Math.hypot(m.x - S.px, -m.z - S.py); if (d < 28 && m.living?.id && m.c) { const w = S.livingData?.world, b = w?.ragdolls.get(m.living.id); if (b) { const npc = w.npcs.get(m.living.id); fall(b, m.c, { npc, seat: npc?.sat?.left > -1 }); } }
       if (d < 28 && m.living?.id && !(m.warned > now)) { const q = threatOf(SHY.person, m.x, -m.z, T); if (q) { m.warned = now + 2; const v = Math.hypot(q.vx, q.vy), k = ((m.x - q.x) * q.vx + (-m.z - q.y) * q.vy) / v / v; S.livingData?.world?.bus?.emit({ type: "HORN", x: q.x + q.vx * k, y: q.y + q.vy * k, targetId: m.living.id, severity: 0.5 }, Date.now()); } } // (one of the living crowd steps aside by its own rules: away from the vehicle's path)
       if (d > 28 || m.living || m.priority) continue;
       let o = folk.get(m); if (!o) folk.set(m, o = { ph: (m.x * 7.3) % 6, st: null, h: null }); seen.add(m); self = m;
@@ -474,9 +488,10 @@ export async function createStreetPhysics(S, level = "full") {
     E.carry(b.h, b.home.p, q0.setFromAxisAngle(P.fromArray(B.axis), B.now).multiply(q1.fromArray(b.home.q)).toArray(), h);
   }
   /** What the driven vehicle st meets that stands rooted, before its speed is settled (drive/vehicle.js give): e, the bump. */
+  const wall = (o) => W.measured?.shops?.strike(o, D.materials, { kept: W.kept, surface: W.surface }) || breach?.strike(o);
   function give(st, e) {
-    const L = (BODY[st.kind]?.[0] || 2) / 2, m = (VEHICLE_SPECS[st.kind]?.mass || TRAFFIC_KG[st.kind] || 1200) + (TWO_WHEELS.has(st.kind) ? RIDER_KG : 0), dir = [-e.wnx, -e.wny], v = e.normalSpeed, r = meetPost(st.x - e.wnx * L, st.y - e.wny * L, { kind: st.kind, m }, v, dir);
-    if (!r && !st.z) breach?.strike({ p: [st.x, st.y, W.surface(st.x, st.y) + 0.7], dir: [...dir, 0], J: (m * v * v) / 2, r: L + 1.5, share: D.breach.car }); return r; // (a wall: the vehicle stops at it all the same)
+    const L = (hullOf(st)?.[0] || 2) / 2, m = (VEHICLE_SPECS[st.kind]?.mass || TRAFFIC_KG[st.kind] || 1200) + (TWO_WHEELS.has(st.kind) ? RIDER_KG : 0), dir = [-e.wnx, -e.wny], v = e.normalSpeed, r = meetPost(st.x - e.wnx * L, st.y - e.wny * L, { kind: st.kind, m }, v, dir);
+    if (!r && !st.z) wall({ wide: 0.8, p: [st.x, st.y, W.surface(st.x, st.y) + 0.7], dir: [...dir, 0], J: (m * v * v) / 2, r: L + 1.5, share: D.breach.car }); return r; // (a wall: the vehicle stops at it all the same)
   }
 
   // --- the rider's own two-wheeler: its grip --------------------------------------------------------------------------
@@ -491,14 +506,14 @@ export async function createStreetPhysics(S, level = "full") {
     const why = watch.step(st, dt, mu(), (x, y) => W.surface(x, y), VEHICLE_SPECS[st.kind]?.wb); if (!why) return;
     watch = null; syncDriveVelocity(st);
     ev.push({ type: "impact", vehDmg: 0, speed: Math.abs(st.v), msg: why === "kerb" ? t("The wheel caught the kerb!") : W.weather().rain > 0.2 ? t("The wheel slipped on the wet road!") : t("The wheel slipped: too sharp a turn!"),
-      bailOut: { ejected: true, cause: why, vx: st.vx * 0.75, vy: st.vy * 0.75, vz: 0, lean: st.lean || (st.yawRate > 0 ? -0.3 : 0.3), spinRate: 2, riderDamage: D.ride.damage, hatOff: true, sandalOff: false } });
+      bailOut: { ejected: true, cause: why, vx: st.vx * 0.75, vy: st.vy * 0.75, vz: 0, lean: st.lean || (st.yawRate > 0 ? -0.3 : 0.3), spinRate: 2, riderDamage: D.ride.damage, hatOff: true } });
   }
 
   // --- each frame ---------------------------------------------------------------------------------------------------
   let on = false, whole = false /* every square round the player is laid */, now = 0, laidT = 0, acc = 0, last = null; const R = D.rewind;
   /** One step of 1/60 s, whatever the frame's length (few frames a second: more steps a frame; many: none in some): the same push ends the same way on every computer. */
   function tick(want) {
-    if (want) walkStep(want, STEP); for (const b of boxes.values()) { mirrors(b, STEP); boxStep(b, STEP); } for (const b of bikes.values()) { fellStep(b, STEP); if (b.bend && !b.heap) bendStep(b, STEP); }
+    if (want) walkStep(want, STEP); for (const b of boxes.values()) { mirrors(b, STEP); boxStep(b, STEP); } for (const b of bikes.values()) { fellStep(b, STEP); tugStep(b); if (b.bend && !b.heap) bendStep(b, STEP); }
     E.step(STEP); now += STEP; stats.steps++; calm(STEP);
     if (want) walkMet(want, STEP); for (const b of boxes.values()) boxMet(b, STEP);
     for (const b of bikes.values()) {
@@ -508,9 +523,42 @@ export async function createStreetPhysics(S, level = "full") {
         if (b.awake) { b.awake = false; b.show = settled = true; b.way?.add(now, b.h.p, b.h.q, true); } continue;
       }
       E.read(b.h); afloat(b, STEP); const p = b.h.p, H = b.home, off = Math.hypot(p[0] - H.p[0], p[1] - H.p[1], p[2] - H.p[2]), turn = 1 - Math.abs(b.h.q.reduce((s, v, i) => s + v * H.q[i], 0));
-      b.jog = !b.moved; if (!b.moved && (off > 0.015 || turn > 4e-5)) { b.moved = true; b.way = track(now - STEP, H.p, H.q, R.rate, R.samples); b.body = b.mesh = b.src.body(b.q); if (!b.mesh) { release(b, false); continue; } b.mesh.userData.body = true; W.scene.add(b.mesh); b.src.take(b.q); b.src.moved?.(b.q, b.mesh); returns.join(b); b.stir = now; if (heard.size) b.tell = { at: now + TELL, by: cause(b) }; b.hand = null; }
-      if (!b.moved) continue; b.way.add(now, p, b.h.q); if (Math.hypot(...E.velocity(b.h)) > 0.2 || Math.hypot(...E.spin(b.h)) > 0.6) b.stir = now; b.show = b.awake = true;
+      b.jog = !b.moved; if (!b.moved && (off > 0.015 || turn > 4e-5)) { if (!sets(b)) continue; if (heard.size) b.tell = { at: now + TELL, by: cause(b) }; b.hand = null; }
+      if (!b.moved) continue; if (b.src.tipped && !b.q.felled && 1 - 2 * (b.h.q[0] ** 2 + b.h.q[2] ** 2) < 0.9) { const s = b.src.tipped(b.q); if (s) E.reshape(b.h, E.shape(s.key, s.parts, s.com)); }
+      b.way.add(now, p, b.h.q); if (Math.hypot(...E.velocity(b.h)) > 0.2 || Math.hypot(...E.spin(b.h)) > 0.6) b.stir = now; b.show = b.awake = true;
     }
+  }
+  /** A body leaves its place: from now on it is drawn where it is. → false: nothing to draw. */
+  function sets(b) {
+    b.moved = true; b.way = track(now - STEP, b.home.p, b.home.q, R.rate, R.samples); b.body = b.mesh = b.src.body(b.q); if (!b.mesh) { release(b, false); return false; }
+    b.mesh.userData.body = true; b.mesh.position.fromArray(b.h.p); b.mesh.quaternion.fromArray(b.h.q); W.scene.add(b.mesh); b.src.take(b.q); b.src.moved?.(b.q, b.mesh); returns.join(b); b.stir = now; return true;
+  }
+  /** A two-wheeler that was knocked over (live.js setLoose) falls as what it is, wheels, body and bars, on whatever lies there. As a flat box that tips over it lay in the other one (clip 64). → true: it is a body now */
+  function seize(p) {
+    const L = S.live, src = sources.find((s) => s.kerb); if (!src || !TWO_WHEELS.has(p.kind) || !laid(p.x, -p.y) || !L.drawn?.(p)) return false; const old = bikes.get(p); if (old) release(old, false);
+    fresh = false; src.stand(p); const b = bikes.get(p); if (!b) return false;
+    const c = Math.cos(p.h), s = Math.sin(p.h), r = Math.sign(p.fallTo || 0) * Math.max(1.8, Math.abs(p.fallV || 0)), v = 0.5 * r; // (rad/s it tips at, and what that gives its middle)
+    E.setVelocity(b.h, [(p.vx || 0) + s * v, 0, -(p.vy || 0) + c * v]); E.setSpin(b.h, [c * r, p.w || 0, -s * r]); E.wake(b.h);
+    if (!sets(b)) return false; b.born = now; b.awake = b.show = true; b.ready = () => { if (!owned(p)) return true; if (unable(p)) b.born = now; return now - b.born > R.latest; }; // (its people lift it: time leaves it alone)
+    Object.assign(p, { felled: true, loose: false, fall: 0, fallTo: 0, fallV: 0, vx: 0, vy: 0, w: 0 }); return true;
+  }
+  /** The vehicle p (a row of live.parked, standing where it left the edge) goes on through the air as a body, two wheels or four: v [m/s, scene axes, y up], z m over the surface there; at [x, y]: it is already that far on. → true: it has its body, false: nothing was changed. */
+  function launch(p, { v = [0, 0, 0], spin = [0, 0, 0], z = 0, at = null } = {}) {
+    const src = sources.find((s) => s.kerb); if (!src || !laid(p.x, -p.y) || !S.live.drawn?.(p) || !BODY[p.kind]) return false; const was = p.loose, old = bikes.get(p); if (old) release(old, false);
+    fresh = false; p.loose = TWO_WHEELS.has(p.kind); src.stand(p); const b = bikes.get(p); if (!b) { p.loose = was; return false; }
+    E.place(b.h, [b.h.p[0] + (at ? at[0] - p.x : 0), b.h.p[1] + z, b.h.p[2] - (at ? at[1] - p.y : 0)], b.h.q, v, spin, true); Object.assign(p, { loose: false, fall: 0, fallTo: 0, fallV: 0, vx: 0, vy: 0, w: 0 }); if (!sets(b)) return false;
+    b.q.felled = TWO_WHEELS.has(p.kind); b.born = now; b.awake = b.show = true; return true;
+  }
+  /** Whoever lifts p pulls it (dx, dy: which way, unit) off what it lies on, 0.6 m/s; null: they let go. → is it at rest? */
+  function tug(p, d, to = null) {
+    const b = bikes.get(p); if (!b || b.heap) return false; if (!d) { if (b.tug) { b.tug = null; E.setVelocity(b.h, [0, 0, 0]); } return !b.awake; }
+    b.tug = { d, to, till: now + 0.15, from: b.tug?.from || [...b.h.p], low: Math.min(b.tug?.low ?? Infinity, b.h.p[1]), t: b.tug?.t ?? now, turn: b.tug?.turn || 0 }; b.stir = now; b.awake = true; E.wake(b.h); return false;
+  }
+  /** The pull, in every step (once a picture, a slow computer pulled less). Hooked on something, not 15 cm on in a second: they try another way, first straight to themselves (to), where it is free. */
+  function tugStep(b) {
+    const g = b.tug, p = b.h.p; if (!g || b.heap || now > g.till) return;
+    if (now - g.t > 1) { if (Math.hypot(p[0] - g.from[0], p[2] - g.from[2]) < 0.15) g.turn++; g.from = [...p]; g.t = now; }
+    const i = g.turn % 5, d = (i & 1 && g.to) || g.d, a = [0, 0, 1, 0, -1][i], c = Math.cos(a), s = Math.sin(a); E.setVelocity(b.h, [(d[0] * c - d[1] * s) * 0.6, p[1] < g.low + 0.15 ? Math.max(E.velocity(b.h)[1], 0.25) : Math.min(E.velocity(b.h)[1], 0) /* (a hand's breadth clear of what it lies on: hooked for three seconds it had floated 0.5 m up, and over whoever pulled it) */, -(d[0] * s + d[1] * c) * 0.6]);
   }
   /** What falls or flies into the traffic strikes it (what stands parked is a body of its own): the energy of the one against the other goes into the vehicle by the one table (live.js struckBy, drive/dents.js), and it leaves the traffic. */
   function strikes(dt) {
@@ -536,7 +584,7 @@ export async function createStreetPhysics(S, level = "full") {
     whole = lay(px, pz, Math.max(still > 0 ? 8 : 1, Math.min(30, (t0 - (laidT || t0)) * 0.05))); laidT = t0; const ridden = S.live?.car || null; if ((scanT -= dt) < 0 || still > 0 || anew || ridden !== rode) { rode = ridden; scanT = 0.25; scan(px, pz); } fresh1(); // (the ground: a twentieth of the time that passes, at least 1 ms a frame, so that few frames a second do not leave one without it)
     const ready = laid(px, pz); if (ready !== on) { on = ready; W.setLoose(on ? { gone, standing, under: flownOver, has: (k, d) => OWN.has(k) && (!d || !ROWS.has(k) || bodied(d)) } : null); }
     if (on) {
-      const n = Math.floor((acc + dt) / STEP + 1e-6), late = Math.max(0, acc + dt - n * STEP), want = walkIn(W.surface(S.px, S.py), last ? (px - last[0]) / dt : 0, last ? (pz - last[1]) / dt : 0); ridesIn(dt, px, pz, late); settled = false; acc = late; // (late: s the bodies are behind the picture)
+      const n = Math.floor((acc + dt) / STEP + 1e-6), late = Math.max(0, acc + dt - n * STEP), want = walkIn(W.surface(S.px, S.py) + (S.feetZ < 0.5 ? S.feetZ : 0) /* (up on a sill) */, last ? (px - last[0]) / dt : 0, last ? (pz - last[1]) / dt : 0); ridesIn(dt, px, pz, late); settled = false; acc = late; // (late: s the bodies are behind the picture)
       for (let i = 0; i < n; i++) tick(want);
       if (want) { walkOut(want, late); offBars(); } for (const b of boxes.values()) boxOut(b, late); for (const b of boxes.values()) aside(b.st);
       free(dt); fallen(dt); treads(dt); last = [S.px, -S.py];
@@ -545,8 +593,8 @@ export async function createStreetPhysics(S, level = "full") {
         b.t = b.still() ? b.t + dt : 0; if (b.tell && (now >= b.tell.at || !b.awake)) tell(b); if (!b.show) continue; b.show = false; b.mesh.position.fromArray(b.h.p); b.mesh.quaternion.fromArray(b.h.q);
         if (b.awake && late > 1e-4) { const v = E.velocity(b.h), w = E.spin(b.h); P.fromArray(v); b.mesh.position.addScaledVector(P, late); const a = Math.hypot(...w); if (a > 0.01) b.mesh.quaternion.premultiply(turned.setFromAxisAngle(P.set(w[0] / a, w[1] / a, w[2] / a), a * late)); b.show = true; } // (drawn as far as it has got by now)
       }
-      if (settled) ground(); strikes(dt); breach?.step(dt);
-      others(now, dt); returns.step(dt, now); fx?.step(dt);
+      if (settled) ground(); strikes(dt); breach?.step(dt); const shops = W.measured?.shops; if (shops?.broken.size) shops.step(dt, D.rewind.after, !returns.his(), inShop); if (breach && (shops?.ways.length || rooms.size)) shopRooms(shops?.ways || []);
+      others(now, dt); returns.step(dt, now); for (const b of bikes.values()) if (b.mesh && b.moved) b.src.follow?.(b.q, b.mesh); fx?.step(dt);
     } else { last = null; for (const b of boxes.values()) b.last = null; } // (no speed is made of the way it went meanwhile)
     const ms = performance.now() - t0; stats.ms += (ms - stats.ms) * 0.05; stats.maxMs = Math.max(stats.maxMs, ms); stats.squares = squares.size;
   }
@@ -555,29 +603,39 @@ export async function createStreetPhysics(S, level = "full") {
   const crew = { at: -1, list: [] }, OVER = 1.5; // who is about, asked once a step; m before somebody a thing begins to rise
   const returns = createReturns(R, (x, y, r, fx, fy, list) => {
     const near = (X, Y, d) => { const e = Math.hypot(X - x, Y - y); return e < d && e < Math.hypot(X - fx, Y - fy) - 1e-3; };
-    for (const c of boxes.values()) { const v = Math.hypot(c.want?.[0] || 0, c.want?.[2] || 0); if (!list.some((b) => b.o === c.st) && meetsCar(c.st, BODY[c.kind] || [2, 1], v, x, y, r, fx, fy)) return v > 0.3 ? "vehicle" : "person"; }
+    for (const c of boxes.values()) { const v = Math.hypot(c.want?.[0] || 0, c.want?.[2] || 0); if (!list.some((b) => b.o === c.st) && meetsCar(c.st, hullOf(c.st) || [2, 1], v, x, y, r, fx, fy)) return v > 0.3 ? "vehicle" : "person"; }
     // (the people of the street are bodies: nothing went through them on its way out, so only one who has come nearer since is in its way: the last cm count, not a berth; a vehicle at the kerb that nothing moved stood there on the way out too: only one the player left there since counts)
     return !S.live?.car && near(S.px, S.py, r + (lying() ? 1 : 0.5)) || W.bodyAt(x, y, r - 0.22, fx, fy, (b) => b.cls !== "parked" || b.mine && !list.some((e) => e.v && e.o.id === b.id)) ? "person" : null;
   }, unseen, (D, Y, from = OVER) => {
-    if (crew.at !== now) { crew.at = now; const c = S.live?.car?.st, B = c && BODY[c.kind]; crew.list = (W.bodies?.(S.px, S.py, 60) || []).filter((b) => b.cls !== "barrier" && (b.cls !== "parked" || b.mine && ![...bikes.values()].some((o) => o.moved && o.q.id === b.id))); crew.list.push(B ? { x: c.x, y: c.y, h: c.h, L: B[0], W: B[1], z1: Math.max(1.9, B[2] || 0) } : { x: S.px, y: S.py, r: lying() ? 0.9 : 0.35, z0: S.feetZ || 0, z1: (S.feetZ || 0) + 1.8 }); }
+    if (crew.at !== now) { crew.at = now; const c = S.live?.car?.st, B = c && hullOf(c); crew.list = (W.bodies?.(S.px, S.py, 60) || []).filter((b) => b.cls !== "barrier" && (b.cls !== "parked" || b.mine && ![...bikes.values()].some((o) => o.moved && o.q.id === b.id))); crew.list.push(B ? { x: c.x, y: c.y, h: c.h, L: B[0], W: B[1], z1: Math.max(1.9, B[2] || 0) } : { x: S.px, y: S.py, r: lying() ? 0.9 : 0.35, z0: S.feetZ || 0, z1: (S.feetZ || 0) + 1.8 }); }
     let u = 0; for (const b of crew.list) for (const [x, y, r] of D) {
       const dx = x - b.x, dy = y - b.y; if (Math.abs(dx) > 14 || Math.abs(dy) > 14) continue; const c = Math.cos(b.h || 0), s = Math.sin(b.h || 0);
       const gap = (b.r != null ? Math.hypot(dx, dy) - b.r : Math.hypot(Math.max(0, Math.abs(dx * c + dy * s) - b.L / 2), Math.max(0, Math.abs(dy * c - dx * s) - b.W / 2))) - r, k = Math.min(1, Math.max(0, 1 - gap / from)); if (!k) continue;
       const h = Y == null || !(b.z0 > 1) ? 0 : Y - surface(D[0][0], -D[0][1]), up = b.z0 > 1 ? Math.max(0, b.z1 + 0.15 - h) * Math.min(1, Math.max(0, h - b.z0 + 2.5)) : (b.z1 ?? 2) + 0.15; u = Math.max(u, up * k * k * (3 - 2 * k)); } // (z0 over 1 m: they fly or hang there: what goes along the ground passes under them, what is as high as they are goes over them)
     return u; // ponytail: what hangs over the street (an awning, a wire) is not asked for
   });
+  const rewall = (x0, z0, x1, z1) => { if (making) making.old = true; /* (it may have asked before the hole was there: once more) */ for (const q of squares.values()) if ((q.i + 1) * SQ > x0 && q.i * SQ < x1 && (q.j + 1) * SQ > z0 && q.j * SQ < z1) for (const _ of walled(q, q.i * SQ, q.j * SQ)); };
   if (W.block?.house) {
-    breach = createBreach({ W, E, D: D.breach, S, returns,
+    breach = createBreach({ W, E, D: D.breach, brick: D.materials.brick, S, returns, shops: () => W.measured?.shops,
       put: (q, src, key, parts, kg, reach) => seat(q, src, { ...KIND.rubble, reach }, { key, parts, com: [0, 0, 0], kg }, q.p, q.rot, `bit ${q.H.id} ${q.i}`) && bikes.get(q),
-      rewall: (x0, z0, x1, z1) => { if (making) making.old = true; /* (it may have asked before the hole was there: once more) */ for (const q of squares.values()) if ((q.i + 1) * SQ > x0 && q.i * SQ < x1 && (q.j + 1) * SQ > z0 && q.j * SQ < z1) for (const _ of walled(q, q.i * SQ, q.j * SQ)); } });
+      rewall });
     sources.push(breach); W.setHoles?.(breach);
   }
-  const { loose, step: others } = createOthers(S, W, { ...R, far: K.back_far }, returns, unseen);
+  // the shops whose panes are broken (measured/shopfront.js): their rooms as bodies, the houses' walls open there
+  const rooms = new Map(), inShop = (H) => breach?.held(H) || [...bikes.values()].some((b) => { if (!b.moved) return false; const x = b.h.p[0] - H.a[0], y = -b.h.p[2] - H.a[1], u = x * H.t[0] + y * H.t[1], n = x * H.n[0] + y * H.n[1]; return u > H.R.t0 - 0.3 && u < H.R.t1 + 0.3 && n < 0.3 && n > -H.R.depth - 0.3; });
+  function shopRooms(ways) {
+    for (const H of new Set([...rooms.keys(), ...ways])) {
+      const on = ways.includes(H), was = rooms.get(H); if (on && was?.turn === H.turn) continue;
+      if (!was) { const f = H.q.f, q = q0.setFromAxisAngle(Y, H.yaw).toArray(), O = f.p(H.c, 0, 0); rooms.set(H, { turn: H.turn, h: E.fixBoxes(W.measured.shops.boxes(H).map(([s, [u, y, d]]) => { const p = f.p(u, y, d); return [s, [p[0] - O[0], p[2] - O[2], O[1] - p[1]], q]; }), [O[0], O[2], -O[1]]) }); } else if (on) was.turn = H.turn; else { E.drop(was.h); rooms.delete(H); }
+      const e = H.hw + H.R.depth + 1, x = H.a[0] + H.t[0] * H.c, y = H.a[1] + H.t[1] * H.c; rewall(x - e, -y - e, x + e, -y + e);
+    }
+  }
+  const { loose, owned, unable, step: others } = createOthers(S, W, { ...R, far: K.back_far }, returns, unseen);
   /** A thing's middle: a body's own; a vehicle's track is kept in map metres, on the ground. */
   const mid = (b, p, out) => { if (b.v) { out[0] = p[0]; out[1] = W.surface(p[0], p[2]) + 0.6; out[2] = -p[2]; } else { out[0] = p[0]; out[1] = p[1] + (b.K?.kind === "motorbike" ? 0.55 : b.h ? 0.15 : 0); out[2] = p[2]; } return out; };
   const fx = W.camera && W.scene?.add && typeof document !== "undefined" && document.createElement ? createRewindFx(S, W, returns, mid, D.rewindfx, () => !!S.superhero || new URLSearchParams(location.search).get("rewind") === "full") : null;
   return {
-    fx, step, drive, people, ground: ground_, get breach() { return breach; }, waits, audit, afloat, meetPost, give, struck, blow: ((strike) => (o) => { if ((o?.by ?? "hero") !== "fall") returns.hero(); /* (a bang, whoever made it, the hero or a tank that blows up: the street is calm R.hero s after the last one, as long as the people round it are afraid: social/stimulus.js; somebody who falls on a thing is no bang) */ const got = strike(o), wall = o?.dir && breach?.strike(o); return wall ? [...(got || []), wall] : got; })(createBlow(S, W, E, { bikes, near: (x, y, r) => rooted?.near(x, y, r) || [], meetPost, touch: returns.touch, now: () => Date.now() })), heard, stats, E, bikes, man, returns, loose, dolls, data: D, spec, laid, home, sources, get lies() { return lying_(); }, get now() { return now; }, /** The friction of the ground just now. */ get mu() { return mu(); }, get squares() { return squares.size; }, get held() { return still > 0; }, /** The ground under the player stands: what is struck answers (ready: all the squares round him are laid too, which they never are on the move). */ get on() { return on; }, get ready() { return on && whole; }, get hands() { return man.hands; }, get share() { return man.h ? man.share : 1; },
+    fx, step, tug, drive, people, ground: ground_, get breach() { return breach; }, waits, audit, launch, afloat, meetPost, give, struck, blow: ((strike) => (o) => { if ((o?.by ?? "hero") !== "fall") returns.hero(); /* (a bang, whoever made it, the hero or a tank that blows up: the street is calm R.hero s after the last one, as long as the people round it are afraid: social/stimulus.js; somebody who falls on a thing is no bang) */ const got = strike(o), met = o?.dir && wall(o); return met ? [...(got || []), met] : got; })(createBlow(S, W, E, { bikes, near: (x, y, r) => rooted?.near(x, y, r) || [], meetPost, touch: returns.touch, now: () => Date.now() })), heard, stats, E, bikes, man, returns, loose, dolls, data: D, spec, laid, home, sources, get lies() { return lying_(); }, get now() { return now; }, /** The friction of the ground just now. */ get mu() { return mu(); }, get squares() { return squares.size; }, get held() { return still > 0; }, /** The ground under the player stands: what is struck answers (ready: all the squares round him are laid too, which they never are on the move). */ get on() { return on; }, get ready() { return on && whole; }, get hands() { return man.hands; }, get share() { return man.h ? man.share : 1; },
     dispose() { breach?.dispose(); W.setHoles?.(null); fx?.dispose(); for (const o of dolls.values()) { o.ch.doll = null; o.doll.drop(); } dolls.clear(); for (const o of folk.values()) E.drop(o.b); folk.clear(); W.setLoose(null); occ?.set("physics", []); if (park) park.onMerge = null; if (small) small.onDrop = null; for (const b of [...bikes.values()]) release(b); boxes.clear(); E.dispose(); },
   };
 }

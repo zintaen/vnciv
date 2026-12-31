@@ -86,7 +86,7 @@ if (existsSync(WEB + man.archive.dev_url)) {
   // Compared as text first: assert's own diff of two scenes of 60,000 rows ran node out of memory)
   const a = await loadCity("dn");
   assert.match(a.services.police[0][2], /Công an/); // (data/game/services.json: the real sites, social/hubs3d.js)
-  assert.ok(!log.some((l) => l.startsWith("data/game/") && l.endsWith(".json") && !/manifest|services/.test(l)), "all from the archive");
+  assert.ok(!log.some((l) => l.startsWith("data/game/") && l.endsWith(".json") && !/manifest|services|isles/.test(l)), "all from the archive");
   const j = await loadCity("dn", { prefer: "json" }), marks = (d) => JSON.stringify([d, [...d.buildings, ...d.buildings_ms].map((r) => [!!r.posts, !!r.gone])]);
   assert.ok(marks(a) === marks(j), "data/game/dn.json and the archive's dn differ");
   console.log(`cities.test: ${man.cities.length} scenes read from ${man.archive.file}, ${sizes.reduce((s, v) => s + v, 0)} bytes`);

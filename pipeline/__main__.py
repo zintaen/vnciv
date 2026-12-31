@@ -1,13 +1,17 @@
-"""python -m pipeline fetch | build [builder ...] | all | serve [port] | package | refresh <source> | refresh --check | street <command> | hq <command> | start [FIX|FEAT|BUILD] | stop
+"""python -m pipeline fetch | build [builder ...] | all | serve [port] | package | refresh <source> | refresh --check | catalogue [--base] | street <command> | hq <command> | start [FIX|FEAT|BUILD] | stop
 
 street start: what a new computer needs to build a street or a model (docs/agents/BUILD.md). serve: the site on this computer.
 fetch and all download every source of the atlas (more than 550 MB) and are for rebuilding its data only."""
 import sys
 
-from . import fetch, sources
+if __name__ == "__main__":
+    from .progress import begin
+    begin()
+from . import fetch
 
 
 def cmd_fetch():
+    from . import sources  # (here: START needs none of them, and one of them does not load on Windows)
     for s in sources.SOURCES:
         print(s["id"])
         for url, name in s["files"]:
@@ -25,6 +29,12 @@ def cmd_build(*_):
 def cmd_refresh(*args):
     """One periodic source update: download, diff, rebuild, test (pipeline/refresh.py, docs/DATA_REFRESH.md)."""
     from .refresh import main
+    sys.exit(main(list(args)))
+
+
+def cmd_catalogue(*args):
+    """Every street and model with how far it is, for HQ and the public page (pipeline/catalogue.py)."""
+    from .catalogue import main
     sys.exit(main(list(args)))
 
 
@@ -209,12 +219,13 @@ def cmd_serve(port="8765"):
 def cmd_package(*_):
     """vnciv.zip (web/ without the dev pages, ready to upload). The source lives on GitHub."""
     import zipfile
-    root = fetch.ROOT
+    from . import catalogue
+    root, out = fetch.ROOT, () if catalogue.PUBLIC else catalogue.PAGE
     site = root / "vnciv.zip"
     with zipfile.ZipFile(site, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted((root / "web").rglob("*")):
             rel = p.relative_to(root / "web")
-            if p.is_dir() or rel.parts[0] == "dev" or p.name == ".DS_Store":
+            if p.is_dir() or rel.parts[0] == "dev" or rel.as_posix().startswith(out) or p.name == ".DS_Store":
                 continue
             z.write(p, "vnciv/" + str(rel))
     print(f"{site.name} {site.stat().st_size / 1e6:.1f} MB")

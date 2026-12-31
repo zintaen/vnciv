@@ -8,7 +8,7 @@ import { WALK, RUN, SPRINT } from "./live.js";
 import { footPace, stepDown, fitArm, armShare, armGlide, ARM, glide, CAM } from "./logic.js";
 
 // owner 2026-12-08 + R4 spatial audio + living world + Release 5 Pillars: registered role-play features
-assert.deepEqual(registered("feature").map((f) => f.id).sort(), ["bike", "build_level", "cafe", "cafe-near", "flight", "hud", "jobs", "jump", "living", "photo", "physics", "play", "sound", "superhero"]);
+assert.deepEqual(registered("feature").map((f) => f.id).sort(), ["bike", "build_level", "cafe", "cafe-near", "flight", "hud", "jobs", "jump", "living", "photo", "physics", "play", "report", "sound", "superhero"]);
 // playing together is off (online.js): no key, tab or hook of it; on with ?online=1 on this machine only
 assert.deepEqual(registered("key").filter((e) => ["chat", "bubble", "tag", "emote"].includes(e.action) || ["enter", "/", "t", "o"].includes(e.default)), []);
 assert.ok(!registered("tab").some((x) => x.id === "online"));
@@ -90,10 +90,10 @@ for (const fps of [10, 30, 60]) {
 }
 // the default view: 5 m behind, 2.3 m up, ~10° down, FOV 55
 assert.ok(Math.abs(CAM.dist * Math.cos(CAM.pitch) - 5) < 1e-9 && Math.abs(CAM.aim + CAM.dist * Math.sin(CAM.pitch) - 2.3) < 1e-9 && Math.abs(CAM.pitch * 180 / Math.PI - 10.2) < 0.1 && CAM.fov === 55);
-// the player's bicycle (owner 2026-12-06): 9.5 m/s pedalling, 12.7 with Shift, the same off any road
+// the player's bicycle (owner 2026-12-06): 9.5 m/s pedalling, 12.7 with Shift until he tires, the same off any road
 {
-  const { createVehicle, stepVehicle } = await import("./drive/vehicle.js");
-  const ride = (boost, graph) => { const st = createVehicle("bicycle"); for (let i = 0; i < 600; i++) stepVehicle(st, { throttle: 1, boost }, 1 / 30, { graph }); return Math.round(st.v * 10) / 10; };
+  const { createVehicle, stepLivingVehicle } = await import("./drive/vehicle.js");
+  const ride = (boost, graph) => { const st = createVehicle("bicycle"); let top = 0; for (let i = 0; i < 600; i++) { stepLivingVehicle(st, { throttle: 1, boost }, 1 / 30, { graph }); top = Math.max(top, st.v); } return Math.round(top * 10) / 10; };
   const off = { near: () => null };
   assert.deepEqual([ride(false), ride(true), ride(false, off), ride(true, off)], [9.5, 12.7, 9.5, 12.7]);
 }

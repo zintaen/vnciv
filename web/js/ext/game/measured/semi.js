@@ -3,6 +3,7 @@
 import { KIT } from "./matter.js";
 import { Mesh3, seen as col, mul } from "./mesh.js";
 import { Face, S, smear, parasol } from "./fronts.js";
+import { slats } from "./shopfront.js";
 import { lin, sgn } from "./frame.js";
 import { kept, openAt } from "./life.js";
 import { rng } from "../logic.js";
@@ -20,7 +21,7 @@ export function semi(st, base, doors, day, h, off) {
   /** What draw() draws at (u, d) of a face can be pushed over (loose.js): a kind of data/game/physics.json, w × h × depth m. */
   const loose = (kind, id, f, u, d, size, draw) => { const P = f.p(u, 0, d); for (const k of [m.soft, m.mass, m.shade, m.names]) k.tag(id); draw(); for (const k of [m.soft, m.mass, m.shade, m.names]) k.tag("street"); m.things.push({ kind, id, x: P[0], y: P[1], z: P[2], yaw: Math.atan2(f.e[1], f.e[0]), w: size[0], h: size[1], d: size[2] }); };
   doors.forEach((q, i) => {
-    const { f, h: g, p } = q, r = rng(300 + i * 7919), d = rng(300 + i + day * 977), open = openAt(p, h, off);
+    const { f, h: g, p } = q, r = rng(300 + i * 7919), d = rng(300 + i + day * 977), open = openAt(p, h, off); q.shut = null; // (what stands before it now, for shopfront.js: a shutter's tag; false: leaves of wood)
     if (open) {
       f.rect(m.sill, g.u0, g.u1, g.y0, g.y0 + 0.1, -g.r - 0.02, col("#55534f"), S.metal); // (the threshold line of an open front: shown only with "mức độ dựng", look/level_line.js)
       const g0 = (q.tint[0] + q.tint[1] + q.tint[2]) / 3, t = q.tint.map((v) => 0.2 * v + 0.8 * g0), A = [t[0] * 0.5, t[1] * 0.41, t[2] * 0.31], uv = (u, z) => q.uv(f.p(u, 0, z)), Z = [0, 0, 0], on = (u, d) => down(f.p(u, 0, d)); // (a coloured room colours the slabs only a little: white lamps under the canopies are part of it)
@@ -28,12 +29,12 @@ export function semi(st, base, doors, day, h, off) {
       for (const [u, v, l, k] of [[g.u0 - 0.9, g.u0 + 0.2, 0, 1], [g.u0 + 0.2, g.u1 - 0.2, 1, 1], [g.u1 - 0.2, g.u1 + 0.9, 1, 0]]) for (const [d0, d1, g0, g1] of [[0, 0.65, 1, 0.75], [0.65, 1.3, 0.75, 0.5], [1.3, 2.1, 0.5, 0.34], [2.1, 2.9, 0.34, 0.18], [2.9, 3.8, 0.18, 0]]) m.spill.quad(on(u, d1), on(v, d1), on(v, d0), on(u, d0), [l ? mul(A, g1) : Z, k ? mul(A, g1) : Z, k ? mul(A, g0) : Z, l ? mul(A, g0) : Z], 0, [uv(u, d1), uv(v, d1), uv(v, d0), uv(u, d0)]);
       if (!q.bars && FOLK.test(p.trade) && (h > 16.5 || h < 2) && d() < 0.75) { const P = f.p(g.u0 + (g.u1 - g.u0) * (0.2 + d() * 0.6), 0, 0.7 + d() * 0.9); if (!kept(st, ...st.f.inv(P[0], P[1]))) m.people.push({ id: `door${i}`, x: P[0], y: P[1], face: Math.atan2(f.n[1], f.n[0]) + (d() - 0.5) * 1.6, pose: d() < 0.6 ? "idle" : "talk", sd: d() }); } // (who asks the passers-by in; INVENTED one by one, their number as in the counts of the evening)
       if (!q.bars && d() < 0.3) { const c = col(RED[(d() * 5) | 0]), u = g.u0 + (g.u1 - g.u0) * d() * 0.7, n = 1 + ((d() * 3) | 0), z = 0.2 + d() * 0.3; for (let k = 0; k < n; k++) { const s = mul(c, 0.85 + d() * 0.2); loose("crate", `crate${i}|${k}`, f, u + 0.25, z + 0.18, [0.5, 0.25, 0.36], () => f.box(m.soft, u, u + 0.5, k * 0.27, k * 0.27 + 0.25, z, z + 0.36, s, 0, "K")); m.things.at(-1).z += k * 0.27; } }
-    } else if (p.leaf) { // (two leaves of wood, each of three panels)
+    } else if (p.leaf) { q.shut = false; // (two leaves of wood, each of three panels)
       const c = col(p.leaf), z = 0.04 - g.r, mid = (g.u0 + g.u1) / 2; for (const [a, b] of [[g.u0, mid - 0.01], [mid + 0.01, g.u1]]) { f.rect(m.mass, a, b, g.y0, g.y1, z, mul(c, 0.55), S.wood); for (const [y0, y1] of [[0.1, 0.42], [0.46, 0.66], [0.7, 0.96]]) f.box(m.mass, a + 0.1, b - 0.1, g.y0 + (g.y1 - g.y0) * y0, g.y0 + (g.y1 - g.y0) * y1, z, z + 0.03, c, S.wood); }
     } else if (!q.bars && !p.columns) {
-      const c = col(q.col || ["#8b8d86", "#7d7a70", "#9a9890", "#6f7a78"][(r() * 4) | 0]), z = 0.03 - g.r; f.rect(m.mass, g.u0, g.u1, g.y0, g.y1, z - 0.03, mul(c, 0.4), S.metal);
-      for (let y = g.y0; y < g.y1 - 0.01; y += 0.09) { const y2 = Math.min(g.y1, y + 0.09); m.mass.quad(f.p(g.u0, y, z), f.p(g.u1, y, z), f.p(g.u1, y2, z + 0.025), f.p(g.u0, y2, z + 0.025), [mul(c, 0.62), mul(c, 0.62), c, c], S.metal); }
-      const x = { m, r }; smear(f, x, "damp", g.u0, g.u1, g.y0, 1.2, z + 0.03); { const k = r(), w = 0.7 + r() * 0.5, u = g.u0 + 0.1 + r() * Math.max(0, g.u1 - g.u0 - w - 0.2), y = 0.5 + r() * 0.7; if (k < 0.3) smear(f, x, k < 0.17 ? "tag" : "stencil", u, u + w, y, y + w * 0.9, z + 0.04); } // (most are clean)
+      const c = col(q.col || ["#8b8d86", "#7d7a70", "#9a9890", "#6f7a78"][(r() * 4) | 0]), z = 0.03 - g.r; q.paint = c; for (const k of [m.mass, m.grime]) k.tag(q.shut = `shut${i}`); f.rect(m.mass, g.u0, g.u1, g.y0, g.y1, z - 0.03, mul(c, 0.4), S.metal);
+      slats(f, m.mass, g, z, c);
+      const x = { m, r }; smear(f, x, "damp", g.u0, g.u1, g.y0, 1.2, z + 0.03); { const k = r(), w = 0.7 + r() * 0.5, u = g.u0 + 0.1 + r() * Math.max(0, g.u1 - g.u0 - w - 0.2), y = 0.5 + r() * 0.7; if (k < 0.3) smear(f, x, k < 0.17 ? "tag" : "stencil", u, u + w, y, y + w * 0.9, z + 0.04); } for (const k of [m.mass, m.grime]) k.tag("street"); // (most are clean)
     }
   });
   // stools round low tables, and parasols: out while the shop behind them is open (nobody behind: at meal times, by day)

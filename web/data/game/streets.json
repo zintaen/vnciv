@@ -4,14 +4,26 @@
  "build_s": 4683,
  "osm_date": "2026-11-27",
  "archive": {
-  "file": "vnciv_streets_ac2ca22342.pmtiles",
-  "url": "https://tiles.atlasvn.online/vnciv_streets_ac2ca22342.pmtiles",
-  "dev_url": "dev/streets/vnciv_streets_ac2ca22342.pmtiles",
-  "bytes": 1396599587,
-  "sha256": "ac2ca223426de3a0a632ebdffdc971b5c7b83346cb3dfe68d54181baf5959d02",
+  "file": "vnciv_streets_0768c4bcfa.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_streets_0768c4bcfa.pmtiles",
+  "dev_url": "dev/streets/vnciv_streets_0768c4bcfa.pmtiles",
+  "bytes": 1393686249,
+  "sha256": "0768c4bcfaa2bd4fecc0d69ea67a11bb7a6665e23196f52a0710b36170c9f8a0",
   "tile_compression": "gzip",
   "internal_compression": "gzip",
   "slice": 268435456
+ },
+ "heights": {
+  "file": "vnciv_road_heights_4f624f6ce0.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_road_heights_4f624f6ce0.pmtiles",
+  "dev_url": "dev/streets/vnciv_road_heights_4f624f6ce0.pmtiles",
+  "bytes": 25206434,
+  "sha256": "4f624f6ce0d97b7b6c2875110c159ee5d463e53cafd9e1e735fc01e533fa2bcd",
+  "of": "vnciv_streets_0768c4bcfa.pmtiles",
+  "made_from": "game_fabdem_30",
+  "licence": "CC BY-NC-SA 4.0",
+  "attribution": "FABDEM V1-2, © University of Bristol (Hawker et al. 2022), CC BY-NC-SA 4.0: these heights may be shared and changed for non-commercial use under the same licence.",
+  "assumed": "Railways: metre gauge, 1.2 % (1.8 % in hills, 2.5 % on passes) and 6 m free under a road bridge are assumptions; no source for the real figures was found yet. The free heights under bridges, and with them the figures on the signs before low ones (P.117), are inferred from the terrain and the mapped ramps, not measured."
  },
  "tiling": {
   "scheme": "quadtree z/x/y over the atlas map units (as the country layer: world.json 5 per km, origin top-left, y down); NOT web mercator",
@@ -69,7 +81,7 @@
   "map": "data/catalog/osm_map.json"
  },
  "totals": {
-  "tiles": 253759,
+  "tiles": 254797,
   "tiles_selected": 253239,
   "city_tiles": 13728,
   "city_empty": [
@@ -174,6 +186,10 @@
     174
    ],
    [
+    799,
+    179
+   ],
+   [
     801,
     172
    ],
@@ -235,6 +251,10 @@
    ],
    [
     917,
+    136
+   ],
+   [
+    919,
     136
    ],
    [
@@ -306,6 +326,18 @@
     134
    ],
    [
+    926,
+    1918
+   ],
+   [
+    932,
+    1908
+   ],
+   [
+    936,
+    1908
+   ],
+   [
     951,
     257
    ],
@@ -346,6 +378,10 @@
     265
    ],
    [
+    963,
+    399
+   ],
+   [
     966,
     351
    ],
@@ -384,6 +420,10 @@
    [
     969,
     406
+   ],
+   [
+    970,
+    339
    ],
    [
     970,
@@ -452,6 +492,14 @@
    [
     975,
     406
+   ],
+   [
+    978,
+    342
+   ],
+   [
+    978,
+    343
    ],
    [
     980,
@@ -526,6 +574,10 @@
     230
    ],
    [
+    1030,
+    369
+   ],
+   [
     1031,
     230
    ],
@@ -567,6 +619,10 @@
    ],
    [
     1033,
+    225
+   ],
+   [
+    1033,
     230
    ],
    [
@@ -576,6 +632,10 @@
    [
     1034,
     230
+   ],
+   [
+    1034,
+    456
    ],
    [
     1035,
@@ -618,6 +678,14 @@
     559
    ],
    [
+    1047,
+    1869
+   ],
+   [
+    1052,
+    1877
+   ],
+   [
     1052,
     1962
    ],
@@ -626,8 +694,28 @@
     1965
    ],
    [
+    1053,
+    1877
+   ],
+   [
+    1055,
+    1878
+   ],
+   [
+    1056,
+    1872
+   ],
+   [
+    1056,
+    1878
+   ],
+   [
     1060,
     370
+   ],
+   [
+    1066,
+    434
    ],
    [
     1067,
@@ -802,6 +890,10 @@
     871
    ],
    [
+    1136,
+    872
+   ],
+   [
     1137,
     865
    ],
@@ -839,6 +931,10 @@
    ],
    [
     1141,
+    258
+   ],
+   [
+    1141,
     265
    ],
    [
@@ -856,6 +952,14 @@
    [
     1151,
     388
+   ],
+   [
+    1151,
+    389
+   ],
+   [
+    1151,
+    393
    ],
    [
     1151,
@@ -903,6 +1007,10 @@
    ],
    [
     1189,
+    385
+   ],
+   [
+    1189,
     389
    ],
    [
@@ -927,6 +1035,10 @@
    ],
    [
     1192,
+    389
+   ],
+   [
+    1192,
     390
    ],
    [
@@ -939,11 +1051,19 @@
    ],
    [
     1193,
+    389
+   ],
+   [
+    1193,
     390
    ],
    [
     1193,
     970
+   ],
+   [
+    1194,
+    390
    ],
    [
     1194,
@@ -955,11 +1075,19 @@
    ],
    [
     1195,
+    390
+   ],
+   [
+    1195,
     970
    ],
    [
     1196,
     970
+   ],
+   [
+    1198,
+    378
    ],
    [
     1199,
@@ -979,7 +1107,15 @@
    ],
    [
     1271,
+    1006
+   ],
+   [
+    1271,
     1007
+   ],
+   [
+    1272,
+    1006
    ],
    [
     1321,
@@ -1027,6 +1163,10 @@
    ],
    [
     1339,
+    1064
+   ],
+   [
+    1339,
     1786
    ],
    [
@@ -1068,6 +1208,10 @@
    [
     1341,
     1064
+   ],
+   [
+    1341,
+    1065
    ],
    [
     1341,
@@ -1318,6 +1462,10 @@
     1388
    ],
    [
+    1467,
+    1393
+   ],
+   [
     1468,
     1393
    ],
@@ -1340,6 +1488,10 @@
    [
     1475,
     1393
+   ],
+   [
+    1477,
+    1589
    ],
    [
     1478,
@@ -1387,6 +1539,10 @@
    ],
    [
     1485,
+    1388
+   ],
+   [
+    1485,
     1389
    ],
    [
@@ -1412,6 +1568,18 @@
    [
     1486,
     1381
+   ],
+   [
+    1486,
+    1382
+   ],
+   [
+    1486,
+    1383
+   ],
+   [
+    1486,
+    1387
    ],
    [
     1486,
@@ -1464,6 +1632,10 @@
    [
     1487,
     1381
+   ],
+   [
+    1487,
+    1382
    ],
    [
     1487,
@@ -1726,63 +1898,263 @@
     1478
    ]
   ],
-  "bytes": 1396599587,
+  "bytes": 1393686249,
   "tile_bytes": {
-   "max": 143050,
-   "mean": 5501
+   "max": 141316,
+   "mean": 5468
   },
   "km_by_class": {
-   "0": 25726.6,
-   "1": 14898.5,
-   "2": 26478.1,
-   "3": 45874.8,
-   "4": 372368.1,
+   "0": 26233.3,
+   "1": 15401.1,
+   "2": 26539.1,
+   "3": 46025.9,
+   "4": 374573.4,
    "5": 128.2,
-   "6": 62170.9
+   "6": 62333.2
   },
-  "km_streets": 507020.1,
-  "km_all": 547645.2,
+  "km_streets": 509599.8,
+  "km_all": 551234.1,
   "buildings_osm": 1277055,
   "buildings_osm_height": 35622,
-  "buildings_ms": 22032145,
+  "buildings_ms": 22048834,
   "buildings_ms_height": 0,
-  "buildings_osm_ghsl": 118140,
-  "buildings_ms_ghsl": 2175287,
+  "buildings_osm_ghsl": 118139,
+  "buildings_ms_ghsl": 2180036,
   "ms_thinned": 0,
   "tiles_thinned": 0,
-  "buildings_gob": 21858895,
-  "buildings_gob_ghsl": 3495299,
+  "buildings_gob": 22131264,
+  "buildings_gob_ghsl": 3524017,
   "gob_thinned": 0,
   "building_parts": 2954,
   "parts_parents_dropped": 990,
-  "buildings_inferred": 972987,
+  "buildings_inferred": 977549,
   "things": {
-   "amenity": 28329,
-   "barrier": 39606,
+   "amenity": 28372,
+   "barrier": 39618,
    "bench": 1087,
    "bin": 315,
-   "bus_stop": 17488,
-   "food": 25142,
+   "bus_stop": 17500,
+   "food": 25155,
    "heritage": 615,
    "hydrant": 190,
    "lamp": 988,
    "man_made": 1278,
-   "market": 1868,
-   "power_line": 23896,
-   "power_pole": 94324,
+   "market": 1871,
+   "power_line": 24095,
+   "power_pole": 94934,
    "power_site": 1967,
-   "shelter": 679,
-   "shop": 27123,
-   "sign": 859,
-   "signal": 11193,
+   "shelter": 680,
+   "shop": 27138,
+   "sign": 860,
+   "signal": 11217,
    "tree": 30424,
    "tree_row": 3583,
-   "worship": 7364
+   "worship": 7367
   },
   "settlement": {
-   "city": 8232,
-   "town": 44320,
-   "rural": 201207
+   "city": 8283,
+   "town": 44627,
+   "rural": 201887
+  }
+ },
+ "streams": {
+  "file": "vnciv_streams_c1ca24a3ec.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_streams_c1ca24a3ec.pmtiles",
+  "dev_url": "dev/streets/vnciv_streams_c1ca24a3ec.pmtiles",
+  "bytes": 956312,
+  "sha256": "c1ca24a3ec7126dc6030f0c6fe64ebf2d44d458fd202bfc87c5c418936fc93dc",
+  "attribution": "© OpenStreetMap contributors, ODbL 1.0",
+  "row": "[class (classes), width dm, 0 unknown | 1 water | 2 dry, source (sources), x, y, dx, dy, …] dm from the tile's middle, x east, y north",
+  "classes": [
+   "river",
+   "canal",
+   "stream",
+   "ditch",
+   "drain"
+  ],
+  "sources": [
+   "tag",
+   "bridge",
+   "class"
+  ],
+  "km": {
+   "river": {
+    "tag": 0,
+    "bridge": 1030,
+    "class": 385
+   },
+   "canal": {
+    "tag": 0,
+    "bridge": 1389,
+    "class": 280
+   },
+   "stream": {
+    "tag": 0,
+    "bridge": 852,
+    "class": 1015
+   },
+   "ditch": {
+    "tag": 14,
+    "bridge": 83,
+    "class": 69
+   },
+   "drain": {
+    "tag": 4,
+    "bridge": 79,
+    "class": 22
+   }
+  },
+  "widths": {
+   "river centre": {
+    "bridged_lines": 400,
+    "used": 16.3,
+    "p10": 11.5,
+    "p90": 59.8
+   },
+   "river coast": {
+    "bridged_lines": 541,
+    "used": 15.4,
+    "p10": 9.9,
+    "p90": 61.5
+   },
+   "river mekong": {
+    "bridged_lines": 736,
+    "used": 13.1,
+    "p10": 9.3,
+    "p90": 54.6
+   },
+   "river north": {
+    "bridged_lines": 1475,
+    "used": 14.0,
+    "p10": 9.2,
+    "p90": 56.1
+   },
+   "river south": {
+    "bridged_lines": 179,
+    "used": 15.4,
+    "p10": 10.7,
+    "p90": 69.6
+   },
+   "canal centre": {
+    "bridged_lines": 152,
+    "used": 3.5,
+    "p10": 2.8,
+    "p90": 10.3
+   },
+   "canal coast": {
+    "bridged_lines": 334,
+    "used": 5.9,
+    "p10": 4.3,
+    "p90": 21.4
+   },
+   "canal mekong": {
+    "bridged_lines": 4688,
+    "used": 9.9,
+    "p10": 7.6,
+    "p90": 26.6
+   },
+   "canal north": {
+    "bridged_lines": 1114,
+    "used": 6.6,
+    "p10": 4.7,
+    "p90": 17.6
+   },
+   "canal south": {
+    "bridged_lines": 195,
+    "used": 7.3,
+    "p10": 5.5,
+    "p90": 20.6
+   },
+   "stream centre": {
+    "bridged_lines": 853,
+    "used": 6.3,
+    "p10": 4.6,
+    "p90": 25.7
+   },
+   "stream coast": {
+    "bridged_lines": 731,
+    "used": 5.6,
+    "p10": 4.9,
+    "p90": 26.5
+   },
+   "stream mekong": {
+    "bridged_lines": 1411,
+    "used": 7.0,
+    "p10": 5.1,
+    "p90": 23.0
+   },
+   "stream north": {
+    "bridged_lines": 1178,
+    "used": 6.3,
+    "p10": 4.9,
+    "p90": 23.0
+   },
+   "stream south": {
+    "bridged_lines": 555,
+    "used": 5.4,
+    "p10": 4.3,
+    "p90": 23.7
+   },
+   "ditch centre": {
+    "bridged_lines": 93,
+    "used": 4.1,
+    "p10": 3.1,
+    "p90": 16.9
+   },
+   "ditch coast": {
+    "bridged_lines": 187,
+    "used": 3.9,
+    "p10": 3.2,
+    "p90": 14.5
+   },
+   "ditch mekong": {
+    "bridged_lines": 708,
+    "used": 6.8,
+    "p10": 4.2,
+    "p90": 21.0
+   },
+   "ditch north": {
+    "bridged_lines": 486,
+    "used": 3.5,
+    "p10": 3.1,
+    "p90": 13.1
+   },
+   "ditch south": {
+    "bridged_lines": 67,
+    "used": 3.6,
+    "p10": 2.9,
+    "p90": 10.2
+   },
+   "drain centre": {
+    "bridged_lines": 13,
+    "used": 5.1,
+    "p10": 4.3,
+    "p90": 20.3
+   },
+   "drain coast": {
+    "bridged_lines": 30,
+    "used": 3.7,
+    "p10": 3.2,
+    "p90": 9.8
+   },
+   "drain mekong": {
+    "bridged_lines": 381,
+    "used": 7.0,
+    "p10": 4.8,
+    "p90": 21.2
+   },
+   "drain north": {
+    "bridged_lines": 92,
+    "used": 3.9,
+    "p10": 3.3,
+    "p90": 15.1
+   },
+   "drain south": {
+    "bridged_lines": 29,
+    "used": 6.5,
+    "p10": 3.8,
+    "p90": 18.1
+   }
   }
  }
 }

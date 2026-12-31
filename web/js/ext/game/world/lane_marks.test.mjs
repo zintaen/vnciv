@@ -18,3 +18,8 @@ test("the same arrow seen twice is one; a stop line at a crossing is the crossin
   assert.equal(seenMarks([[3, 50, -3]], grid, two, [{ x: 54, y: 0, ux: 1, uy: 0 }]).stops.length, 0);
   assert.equal(seenMarks([[3, 50, 30]], grid, two).stops.length, 0);
 });
+test("an arrow never lies on a crossing: it goes to the nearer side of it, clear of the stop line", () => {
+  const z = { x: 50, y: 0, ux: 1, uy: 0, cls: 1, w: 14 }, at = (x) => seenMarks([[5, x, -1]], grid, two, [z]).arrows[0].x;
+  for (const x of [44, 47, 50, 53, 56, 58]) { const a = at(x); assert.ok(a <= 50 - 2.5 - 3 - 2 || a >= 50 + 2.5 + 3 + 0.4, `${x} -> ${a}`); }
+  for (const x of [30, 57]) assert.ok(Math.abs(at(x) - x) < 1e-6); assert.ok(at(47) < 47 && at(55) > 55);
+});

@@ -7,6 +7,7 @@ import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge, instanced, seeThrough, wireMat, R
 import { box } from "../world/meshes.js";
 import { instancedPosts } from "../measured/rooted.js";
 import { SHADOW_ONLY, seesShadows } from "../shown.js";
+import { onWire, poleLamp, lampReach } from "../world/place.js";
 import { fallingWires } from "../world/wirefall.js";
 
 // Night light (owner 2026-12-08: "no shadow when standing under a lamp"; pools of lamp light, dark streets between):
@@ -31,26 +32,12 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   // power poles with sagging wires (one side of secondary/tertiary/residential streets) and street lamps (main roads)
   // G1.6: the poles are the kit's concrete pole (two crossarms at 9.4 and 8.6 m, a transformer) near the player and a
   // matching cheap one farther; the wires hang from the crossarms' insulators (lateral offset, height, sag)
-  const poles = [], wires = [], lamps = [], WIRE = [[0.95, 9.55, 0.55], [-0.95, 9.55, 0.6], [0.75, 8.75, 0.75], [-0.75, 8.75, 0.8],
-    // the telecom bundle under them (Hà Nội, Sài Gòn: a dozen cables per span, each its own sag)
-    [0.35, 7.9, 0.9], [0.4, 7.7, 1.15], [0.3, 7.6, 0.75], [0.45, 7.4, 1.3], [0.25, 7.3, 1.0], [0.5, 7.15, 1.45], [0.38, 6.9, 1.2], [-0.3, 7.5, 1.05]];
-  const spans = []; // (what falls when its pole does: {at: its first number in wires, a, b: its poles (b -1: a house), A, B: its ends, ga, gb: the ground there})
-  let prev = null, falls = null;
-  for (const [x, y, hd] of F.poles) {
-    poles.push([x, y, hd]);
-    if (prev && Math.hypot(prev[0] - x, prev[1] - y) < 45) { // the next pole on (most likely) the same street
-      const g0 = gnd(prev[0], prev[1]), g1 = gnd(x, y);
-      for (const [o, hgt, sag] of WIRE) {
-        const ax = prev[0] + Math.sin(prev[2]) * o, ay = prev[1] - Math.cos(prev[2]) * o, bx = x + Math.sin(hd) * o, by = y - Math.cos(hd) * o;
-        spans.push({ at: wires.length, a: poles.length - 2, b: poles.length - 1, A: [ax, hgt + g0, -ay], B: [bx, hgt + g1, -by], ga: g0, gb: g1 });
-        for (let k = 0; k < 4; k++) {
-          const f0 = k / 4, f1 = (k + 1) / 4, z = (f) => hgt + g0 + (g1 - g0) * f - sag * 4 * f * (1 - f);
-          wires.push(ax + (bx - ax) * f0, z(f0), -(ay + (by - ay) * f0), ax + (bx - ax) * f1, z(f1), -(ay + (by - ay) * f1));
-        }
-      }
-    }
-    prev = [x, y, hd];
-  }
+  const poles = F.poles.map(([x, y, hd, tx]) => [x, y, hd, tx]), wires = [], lamps = [];
+  const spans = []; // (what falls when its pole does: {at: its first number in wires, a, b: its poles (b -1: a house), A, B: its ends, sag, ga, gb: the ground there})
+  const hang = (s) => { s.at = wires.length; spans.push(s); for (let k = 0; k < 4; k++) wires.push(...onWire(s, k / 4), ...onWire(s, (k + 1) / 4)); };
+  let falls = null;
+  for (const s of w.spans) hang(s);
+  w.spans = null;
   // service drops: from each pole a few cables sag to the nearest house fronts (the tangle of an old street), up to
   // four per pole within 22 m, bucketed in 25 m cells
   const fr = new Map(), cell = (x, y) => `${Math.floor(x / 25)},${Math.floor(y / 25)}`;
@@ -60,14 +47,12 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const f of fr.get(`${cx + i},${cy + j}`) || []) { const d = Math.hypot(f[0] - x, f[1] - y); if (d < 22 && d > 2) near.push([d, f]); }
     near.sort((a, b) => a[0] - b[0]);
     const g0 = gnd(x, y);
-    near.slice(0, 4).forEach(([d, [fx, fy, fg, fh]], i) => {
-      const h0 = g0 + 7.1 + (i % 3) * 0.3, h1 = fg + Math.min(fh - 0.4, 5.2 + (i % 2) * 0.8), sag = 0.25 + d * 0.035;
-      spans.push({ at: wires.length, a: pole, b: -1, A: [x, h0, -y], B: [fx, h1, -fy], ga: g0, gb: fg });
-      for (let k = 0; k < 4; k++) {
-        const f0 = k / 4, f1 = (k + 1) / 4, z = (f) => h0 + (h1 - h0) * f - sag * 4 * f * (1 - f);
-        wires.push(x + (fx - x) * f0, z(f0), -(y + (fy - y) * f0), x + (fx - x) * f1, z(f1), -(y + (fy - y) * f1));
-      }
-    });
+    let n = 0;
+    for (const [d, [fx, fy, fg, fh]] of near) {
+      const s = { a: pole, b: -1, A: [x, g0 + 7.1 + (n % 3) * 0.3, -y], B: [fx, fg + Math.min(fh - 0.4, 5.2 + (n % 2) * 0.8), -fy], sag: 0.25 + d * 0.035, ga: g0, gb: fg };
+      let free = true; for (let u = 0; u <= 1 && free; u += 0.5 / d) { const q = onWire(s, u); free = !w.inCrown?.(q[0], -q[2], q[1]) && !w.measured?.inCrown?.(q[0], -q[2], q[1]); } // (a cable goes to a house no crown stands before)
+      if (free) { hang(s); if (++n === 4) break; }
+    }
   });
   lamps.push(...F.lamps);
   // a street too narrow for a lamp post has its lamp on the power pole (Hà Nội's old quarter, most small streets): on every pole
@@ -75,12 +60,13 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   const posts = lamps.length, atCell = (x, y) => `${Math.floor(x / 25)},${Math.floor(y / 25)}`, byCell = new Map();
   for (const l of lamps) { const k = atCell(l[0], l[1]); (byCell.get(k) || byCell.set(k, []).get(k)).push(l); }
   const lamped = (x, y) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const l of byCell.get(atCell(x + i * 25, y + j * 25)) || []) if (Math.hypot(l[0] - x, l[1] - y) < 25) return true; return false; };
-  for (const [x, y, hd] of F.poles) if (!lamped(x, y)) lamps.push([x, y, hd, 1, 0.85]);
+  for (const p of F.poles) if (!lamped(p[0], p[1])) lamps.push(poleLamp(p));
   w.F = null; // (the furniture plan: the trees, poles and lamps are placed)
-  let poleFar = null;
+  let poleFar = null, poleBox = null; // (poleBox: the transformer of the poles that have one)
   if (poles.length) {
-    poleFar = instanced(merge([[new CylinderGeometry(0.11, 0.18, 10, 6), "#b9b4aa", M(0, 5, 0)], [box(2.2, 0.12, 0.12), "#8f8a80", M(0, 9.4, 0)], [box(1.8, 0.12, 0.12), "#8f8a80", M(0, 8.6, 0)], [box(0.9, 0.7, 0.6), "#8a8d8f", M(0, 6.9, 0.35)]]), seeThrough(new MeshLambertMaterial({ vertexColors: true })), poles.length);
-    scene.add(poleFar);
+    poleFar = instanced(merge([[new CylinderGeometry(0.11, 0.18, 10, 6), "#b9b4aa", M(0, 5, 0)], [box(2.25, 0.12, 0.12), "#8f8a80", M(0.875, 9.4, 0)], [box(1.95, 0.12, 0.12), "#8f8a80", M(0.725, 8.6, 0)]]), seeThrough(new MeshLambertMaterial({ vertexColors: true })), poles.length);
+    poleBox = instanced(merge([[box(1.5, 1.0, 0.7), "#8a8d8f", M(0, 6.1, 0.45)]]), seeThrough(new MeshLambertMaterial({ vertexColors: true })), Math.max(1, poles.filter((p) => p[3]).length)); poleBox.count = 0;
+    scene.add(poleFar, poleBox);
     if (wires.length) { w.wires = () => [wires]; const wg = new BufferGeometry(); wg.setAttribute("position", new BufferAttribute(new Float32Array(wires), 3)); scene.add(new LineSegments(wg, wireMat({ color: "#2a2622" }))); falls = fallingWires(wires, spans, wg.attributes.position); w.poleDown = (x, y, on) => falls.set(poles.findIndex((p) => Math.hypot(p[0] - x, p[1] - y) < 0.3), on); }
   }
   const lampHeads = [], lampK = [], tall = (i) => tmpS.setScalar(lampK[i]), foot = (i) => lampHeads[i * 3 + 1] - 7.1 * lampK[i]; // (a lamp's size, the ground under its head)
@@ -92,11 +78,11 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
     lampM = kl ? instanced(kl.geometry, seeThrough(kl.material), posts) : instanced(merge([[new CylinderGeometry(0.07, 0.11, 7.5, 6), "#5f666b", M(0, 3.75, 0)], [box(0.08, 0.08, 2), "#5f666b", M(0, 7.4, 1)]]), seeThrough(new MeshLambertMaterial({ vertexColors: true })), posts);
     const arms = lamps.length > posts && instanced(merge([[box(0.06, 0.06, 1.9), "#5f666b", M(0, 7.36, 0.95)]]), seeThrough(new MeshLambertMaterial({ vertexColors: true })), lamps.length - posts, false); if (arms) scene.add(arms);
     lampHeadM = new InstancedMesh(box(0.35, 0.14, 0.7).translate(0, 7.3, 1.9), seeThrough(new MeshBasicMaterial({ color: "#d8d4c8" })), lamps.length);
-    lamps.forEach(([x, y, hd, sd, k = 1], i) => { // (k: a taller one, measured/things.js)
-      const yaw = Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd), g0 = lampG(x, y); // the arm reaches over the road
+    lamps.forEach((l, i) => { const [x, y, , , k = 1] = l, [rx, ry] = lampReach(l); // (k: a taller one, measured/things.js)
+      const yaw = Math.atan2(rx, -ry), g0 = lampG(x, y); // the arm reaches over the road
       tmpQ.setFromAxisAngle(UP, yaw);
       tmpM.compose(tmpP.set(x, g0, -y), tmpQ, tmpS.set(k, k, k)); (i < posts ? lampM.setMatrixAt(i, tmpM) : arms.setMatrixAt(i - posts, tmpM)); lampHeadM.setMatrixAt(i, tmpM); // (the head at the pole's foot too: both fade as one)
-      const hx = x + Math.sin(yaw) * 1.9 * k, hz = -y + Math.cos(yaw) * 1.9 * k;
+      const hx = x + rx * k, hz = -y - ry * k;
       lampHeads.push(hx, g0 + 7.1 * k, hz); lampK.push(k);
     });
     scene.add(lampM, lampHeadM);
@@ -183,7 +169,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   const spotSize = w.lodTier === "clean" ? 512 : 1024;
   const spots = [...Array(lamps.length ? N.lamps : 0)].map((_, i) => {
     const s = new SpotLight("#ffc983", 0, 36, 0.98, 1, 2);
-    if (i < N.shadowed) { s.castShadow = true; seesShadows(s); s.shadow.autoUpdate = false; s.shadow.needsUpdate = false; s.shadow.mapSize.set(spotSize, spotSize); s.shadow.camera.near = 0.5; s.shadow.camera.far = 30; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; s.shadow.radius = 4; s.shadow.intensity = 0.75; } // (a pool about 10 m across the ground from the foot that fades to its rim; wider, stronger and hard-shadowed it read as a low orange sun)
+    if (i < N.shadowed) { s.castShadow = true; seesShadows(s); s.shadow.autoUpdate = false; s.shadow.needsUpdate = false; s.shadow.mapSize.set(spotSize, spotSize); s.shadow.camera.near = 0.5; s.shadow.camera.far = 30; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.08; /* (its shade is 10 cm soft: at 0.02 a car's door shaded itself, a fifth darker and finely striped) */ s.shadow.radius = 4; s.shadow.intensity = 0.75; } // (a pool about 10 m across the ground from the foot that fades to its rim; wider, stronger and hard-shadowed it read as a low orange sun)
     scene.add(s, s.target);
     return s;
   });
@@ -231,7 +217,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
       for (const p of fronts) p.intensity = 0;
     }
   }
-  Object.assign(w, { poles, lamps: lamps.slice(0, posts), poleFar, lampM, lampShade, nightLights: { spots, fronts, cones } });
+  Object.assign(w, { poles, lamps: lamps.slice(0, posts), poleFar, poleBox, lampM, lampShade, nightLights: { spots, fronts, cones } });
   // (a beam is seen in the rain it falls through; in clear air a lamp lights the ground and the walls, as in the photos)
   const syncCones = () => { if (cones) cones.visible = lit > 0.05 && RAINU.uRain.value > 0.02 && w.lodTier !== "clean" && w.lampConesOn !== false; };
   return {

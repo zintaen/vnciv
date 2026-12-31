@@ -9,10 +9,12 @@ export const BODY = {
   bicycle: [1.74, 0.57, 0.95], scooter: [2.04, 0.71, 1.0], underbone: [2.02, 0.68, 1.0], xichlo: [2.51, 1.02, 1.1], bagac: [2.6, 1.15, 1.2],
   sedan: [4.5, 1.8, 1.4], suv: [4.69, 1.92, 1.7], ambulance: [5.98, 2.06, 2.49], bus: [10.86, 2.55, 3.1], xuong: [4.2, 1.1, 0.5], boat_motor: [5.6, 1.7, 0.9],
 };
+/** … of one vehicle {kind, dims}: its own model's where it has one (live.js dimsOf), else its kind's. */
+export const hullOf = (v) => v.dims || BODY[v.kind];
 export const TWO_WHEELS = new Set(["bicycle", "scooter", "underbone"]);
 /** The ground a two-wheeler {x, y, h, kind, fall} covers on its side, [[x, y, r], …]: wheels and frame, and across from them the bars and what is behind the saddle (rack, box); between those two is a free pocket. */
 const ON_SIDE = [[0.33, 0.3, 0.3], [0, 0.34, 0.34], [-0.32, 0.32, 0.32], [-0.33, 0.84, 0.28], [0.22, 0.88, 0.16]]; // of its length, of its height, m
-export const lyingBike = (p) => { const [L, , H] = BODY[p.kind], c = Math.cos(p.h), s = Math.sin(p.h), g = -Math.sign(p.fall) * H; return ON_SIDE.map(([f, l, r]) => [p.x + c * f * L - s * l * g, p.y + s * f * L + c * l * g, r]); };
+export const lyingBike = (p) => { const [L, , H] = hullOf(p), c = Math.cos(p.h), s = Math.sin(p.h), g = -Math.sign(p.fall) * H; return ON_SIDE.map(([f, l, r]) => [p.x + c * f * L - s * l * g, p.y + s * f * L + c * l * g, r]); };
 export const RIDER_KG = Math.round(kgOf(1.72)), PED_KG = Math.round(kgOf());
 /** m/s: a vehicle slower than this pushes up against a person and stops; faster it knocks them down. */
 export const PUSH_V = 2.2;
@@ -36,11 +38,10 @@ const nearest = (b, x, y) => {
 export function boxContact(a, b) {
   const dx = a.x - b.x, dy = a.y - b.y;
   if (Math.hypot(dx, dy) > (a.L + a.W + b.L + b.W) / 2) return null;
-  let best = null;
-  for (const h of [a.h, a.h + Math.PI / 2, b.h, b.h + Math.PI / 2]) {
-    const ux = Math.cos(h), uy = Math.sin(h), d = dx * ux + dy * uy;
-    const half = (q) => (Math.abs(Math.cos(q.h) * ux + Math.sin(q.h) * uy) * q.L + Math.abs(-Math.sin(q.h) * ux + Math.cos(q.h) * uy) * q.W) / 2;
-    const depth = half(a) + half(b) - Math.abs(d);
+  const ca = Math.cos(a.h), sa = Math.sin(a.h), cb = Math.cos(b.h), sb = Math.sin(b.h), c = Math.abs(ca * cb + sa * sb), s = Math.abs(sa * cb - ca * sb); let best = null; // (c, s: of the angle between them; a rush hour asks this for a thousand pairs a picture)
+  for (let k = 0; k < 4; k++) {
+    const ux = k === 0 ? ca : k === 1 ? -sa : k === 2 ? cb : -sb, uy = k === 0 ? sa : k === 1 ? ca : k === 2 ? sb : cb, d = dx * ux + dy * uy;
+    const depth = (k === 0 ? a.L + c * b.L + s * b.W : k === 1 ? a.W + s * b.L + c * b.W : k === 2 ? b.L + c * a.L + s * a.W : b.W + s * a.L + c * a.W) / 2 - Math.abs(d);
     if (depth <= 0) return null;
     if (!best || depth < best.depth - 1e-9) { const g = d < 0 ? -1 : 1; best = { nx: ux * g, ny: uy * g, depth }; }
   }
@@ -49,6 +50,12 @@ export function boxContact(a, b) {
   return best;
 }
 
+/** The pairs of A (vehicles at x, y; len(a): its length in m) near enough to touch, with `room` m for what moves them before the last look: sought along x, not each with each. → [[i, k], …], i < k, as they stand in the list. */
+export function closePairs(A, len, room = 4) {
+  const X = A.map((_, i) => i).sort((i, k) => A[i].x - A[k].x), l = A.map(len), most = Math.max(0, ...l) + room, x = X.map((i) => A[i].x), y = X.map((i) => A[i].y), P = [];
+  for (let u = 0; u < X.length; u++) for (let v = u + 1; v < X.length && x[v] - x[u] < most; v++) { const dy = y[v] - y[u]; if (dy > most || dy < -most) continue; const i = X[u], k = X[v], dx = x[v] - x[u], r = (l[i] + l[k]) / 2 + room; if (dx * dx + dy * dy < r * r) P.push(i < k ? [i, k] : [k, i]); }
+  return P.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+}
 /** The impulse at contact c between bodies a and b {x, y, vx, vy, w (rad/s), m (kg, Infinity: fixed), L, W}: both
  *  velocities and spins change, total momentum is kept. → the closing speed at the contact (m/s; ≤ 0: parting, nothing done). */
 export function collide(a, b, c, e = RESTITUTION, mu = SCRUB) {
@@ -106,7 +113,7 @@ export function stepLoose(w, dt, hit = null) {
   const drag = (v, mu) => v - Math.sign(v) * Math.min(Math.abs(v), mu * G * dt);
   if (down) { const v = Math.hypot(f, l), k = v ? drag(v, DOWN_MU) / v : 0; f *= k; l *= k; } else { f = drag(f, 0.3); l = drag(l, 0.75); }
   w.vx = f * c - l * s; w.vy = f * s + l * c;
-  const [L, W] = BODY[w.kind] || BODY.sedan;
+  const [L, W] = hullOf(w) || BODY.sedan;
   w.w -= Math.sign(w.w) * Math.min(Math.abs(w.w), ((down ? DOWN_MU : 0.7) * G * 3 * dt) / L);
   w.h = Math.atan2(Math.sin(w.h + w.w * dt), Math.cos(w.h + w.w * dt));
   w.v = Math.hypot(w.vx, w.vy); w.mh = Math.atan2(w.vy, w.vx); w._syncV = w.v; w._syncMh = w.mh;
@@ -121,7 +128,7 @@ export function stepLoose(w, dt, hit = null) {
 export const lieUp = (kind, fall) => Math.max(0, 0.49 * Math.abs(Math.sin(fall)) - 0.57 * Math.cos(fall)) * (BODY[kind]?.[1] || 0.7);
 /** The ground a vehicle {kind, x, y, h, fall} takes as it is now: a two-wheeler that falls covers it to the side it goes down on (its wheels stay at x, y). → a box {x, y, h, L, W} */
 export function groundOf(w) {
-  const [L, W, H] = BODY[w.kind] || BODY.sedan, k = Math.abs(w.fall || 0); if (!TWO_WHEELS.has(w.kind) || k < 0.05) return { x: w.x, y: w.y, h: w.h, L, W };
+  const [L, W, H] = hullOf(w) || BODY.sedan, k = Math.abs(w.fall || 0); if (!TWO_WHEELS.has(w.kind) || k < 0.05) return { x: w.x, y: w.y, h: w.h, L, W };
   const in_ = (W / 2) * Math.cos(k), out = (H + 0.05) * Math.sin(k) + in_; return beside(w, 0, (out - in_) / 2, L, out + in_);
 }
 /** A box of L x W on the side w fell to, its middle `far` m off the wheels' line and f m forward. */
@@ -151,9 +158,9 @@ export function pull(w, dx, dy, others, solid = null) {
   if (others.some((o) => { const B = o.L ? o : groundOf(o); return (boxContact(G1, B)?.depth || 0) > (boxContact(G0, B)?.depth || 0) + 1e-6; }) || solid && [-0.6, 0, 0.6].some((f) => solid(G1.x + f * c, G1.y + f * s, 0.4) && !solid(G0.x + f * c, G0.y + f * s, 0.4))) return false;
   w.x = to.x; w.y = to.y; w.pulled = (w.pulled || 0) + d; return true;
 }
-/** How long (s) n stands short of their place `at` and comes no nearer, within 2 m of it. */
+/** How long (s) n stands short of their place `at` and comes no nearer, within 2.6 m of it (as near as they pull it clear from: live.js rideOn). */
 export function stuckFor(n, at, now) {
-  const d = Math.hypot(at.x - n.x, at.y - n.y), k = n.short; if (d > 2 || d < 0.5) { n.short = null; return 0; } if (!k || d < k.d - 0.05) { n.short = { d, at: now }; return 0; } return (now - k.at) / 1000;
+  const d = Math.hypot(at.x - n.x, at.y - n.y), k = n.short; if (d > 2.6 || d < 0.5) { n.short = null; return 0; } const s = k ? (now - k.at) / 1000 : 0; if (!k || d < k.d - 0.05 && s < 3) { n.short = { d, at: now }; return 0; } return s; // (from 3 s on they pull it to them: what that brings is not their own walking, and each 5 cm began the wait anew)
 }
 
 /** A person hit by (or thrown off) something: the velocity they leave with. v0 = theirs before; dv = the change of what
@@ -164,10 +171,14 @@ export function riderThrow(v0x, v0y, dvx, dvy) {
   return [v0x * 0.9 + dvx * 0.6, v0y * 0.9 + dvy * 0.6];
 }
 /** A pedestrian struck by a body of M kg moving at (vx, vy), n (unit) from it to them: carried along with it, pushed off
- *  its side at the contact, lifted a little by its nose (0.4 m at 50 km/h: along and over the bonnet, not up). → {vx, vy, vz}. */
+ *  its side at the contact, lifted a little by its nose (0.4 m at 50 km/h: along and over the bonnet, not up). Where it takes
+ *  them, under or over their middle, turns them: a car or a two-wheeler at the shins, the legs go with it and the trunk comes
+ *  down on its bonnet's edge; the flat front of a lorry or a bus at the chest, they go down forwards. → {vx, vy, vz, over (rad/s, + forwards)}. */
+export const noseOf = (M) => (M > 5000 ? 1.2 : 0.45); // m over the road (ponytail: the weight tells the flat fronts from the bonnets)
 export function pedThrow(vx, vy, M, nx, ny, kg = PED_KG) {
-  const v = Math.hypot(vx, vy), k = (1.15 * M) / (M + kg), side = Math.min(2.5, v * 0.2);
-  return { vx: vx * k + nx * side, vy: vy * k + ny * side, vz: clamp(v * 0.2, 0.6, 2.8) * clamp(1.5 - kg / M, 0, 1) };
+  const v = Math.hypot(vx, vy), k = (1.15 * M) / (M + kg), on = v ? (nx * vx + ny * vy) / (v * v) : 0, side = Math.min(2.5, v * 0.2); // (off its side only: forwards nobody flies faster than what struck them bounces them)
+  const arm = noseOf(M) - 0.94 * Math.cbrt(kg / PED_KG); // (from their middle; a child's is lower)
+  return { vx: vx * k + (nx - on * vx) * side, vy: vy * k + (ny - on * vy) * side, vz: clamp(v * 0.2, 0.6, 2.8) * clamp(1.5 - kg / M, 0, 1) * (arm > 0 ? 0.4 : 1), over: clamp(v * arm * 1.6, -6, 4) };
 }
 /** A flying body turns to lie along its flight: → {h: the heading it faces, dir: "back" (thrown forwards, face down) |
  *  "front" (backwards, on its back)} from the heading it had. */

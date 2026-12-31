@@ -7,7 +7,7 @@ import { postChain } from "../post.js";
 import { createRain } from "../rain.js";
 import { getAsset, kitMaterial, kitPatch } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
-import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
+import { VEH } from "../../street/mix.js";
 import { tmpP, M, merge } from "./materials.js";
 
 // --- vehicles: generic shapes from street/mix.js kinds, real sizes (m), facing +z; paintA = body, paintB = rider ------
@@ -68,8 +68,6 @@ function vehicleGeo(id) {
   }
   return merge(p);
 }
-const CAR_PAINT = [1, 1, 1, 2, 2, 5, 3, 4, 6, 7].map((i) => PAL[i]), BIKE_PAINT = [2, 14, 3, 16, 4, 5].map((i) => PAL[i]);
-const SHIRT = SHIRTS.map((i) => PAL[i]), CONTAINER = [22, 23, 24].map((i) => PAL[i]);
 
 // --- trees (G1.5: real street-tree sizes, crowns of several soft blobs in varied greens, shaded darker underneath and
 // inside: a baked ambient occlusion in the vertex colours). bàng: wide tiers ~7 m; sao/dầu: a tall straight trunk and a
@@ -151,4 +149,4 @@ function lowTrees() {
 
 /** A wood's tree from afar: one crown of 20 triangles as wide as its neighbours are near, so that a hill reads as a closed wood. */
 const farCrown = () => shadeCrown(merge([[new IcosahedronGeometry(1, 0), "#47703a", M(0, 8, 0, 0, 0, 0, 7, 5.5, 7)]]), 3, 13.5, 6);
-export { VSIZE, box, wheel, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos, lowTrees, farCrown };
+export { VSIZE, box, wheel, vehicleGeo, blob, shadeCrown, treeGeos, lowTrees, farCrown };

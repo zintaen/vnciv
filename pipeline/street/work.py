@@ -20,8 +20,6 @@ from .machine import KEY, M, MODELS, WORK, key_state, look
 from .plan import clusters, known
 
 STEPS = Path(__file__).with_name("measure")
-KX, KY = scale(10.78)
-dist = lambda p, q: math.hypot((p[0] - q[0]) * KX, (p[1] - q[1]) * KY)
 
 
 def slug(s):
@@ -31,6 +29,8 @@ def slug(s):
 
 def pieces(c, least=30):
     """The stretches of an area joined to streets: same name, end to end, as straight as it goes on (two carriageways stay two pieces)."""
+    KX, KY = scale(c["stretches"][0]["ends"][0][1])
+    dist = lambda p, q: math.hypot((p[0] - q[0]) * KX, (p[1] - q[1]) * KY)
     S = {x["id"]: [tuple(p) for p in (x["ends"][0], *x["via"], x["ends"][1])] for x in c["stretches"]}
     name = {x["id"]: x["name"] for x in c["stretches"]}
     turn = lambda p, q, r: abs((math.degrees(math.atan2((r[1] - q[1]) * KY, (r[0] - q[0]) * KX) - math.atan2((q[1] - p[1]) * KY, (q[0] - p[0]) * KX)) + 180) % 360 - 180)
@@ -247,6 +247,9 @@ def reread(a):
         print(rr.__doc__)
         return 2
     cid, s, d, f = files(a)
+    if not f.exists():
+        print(f"{DATA}{cid}/{f.name} is not there yet: measure the street first (street measure {cid}).")
+        return 2
     D = json.loads(f.read_text())
     g = ROOT / DATA / cid / "reread.json"
     R = json.loads(g.read_text()) if g.exists() else {}
@@ -274,7 +277,11 @@ def reread(a):
 
 
 def codes(o):
-    (o / "codes.json").write_text((Path(__file__).with_name("codes.json")).read_text())
+    """What a reader may answer: every sign of QCVN 41 with its shape, colours and name, the commonest in other words as well."""
+    Q = json.loads((ROOT / "web/data/signs/qcvn41.json").read_text(encoding="utf-8"))["signs"]
+    C = {k: ", ".join(filter(None, (v.get("shape"), re.sub(r"^chữ: | \(trang.*", "", v.get("colour") or ""), v["name"]))) for k, v in Q.items() if not v.get("of")}
+    C |= {k: f"{v} ({C[k]})" if k in C else v for k, v in json.loads(Path(__file__).with_name("codes.json").read_text(encoding="utf-8")).items()}
+    (o / "codes.json").write_text(json.dumps(dict(sorted(C.items())), ensure_ascii=False, indent=0), encoding="utf-8")
 
 
 def entry(a):

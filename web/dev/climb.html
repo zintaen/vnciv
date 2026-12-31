@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Leo từ nước lên bờ (dev)</title><meta name="robots" content="noindex"><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#cfd6d8;font:14px system-ui,sans-serif}canvas{display:block}#t{position:fixed;left:8px;top:8px;background:#fffd;padding:4px 8px;border-radius:6px}</style></head>
+<body><div id="t"></div><canvas id="c"></canvas>
+<script type="module">
+// Out of the water over an edge (climb.js, then rise.js) in the game's own crowd (chars.js Crowd): from the side and three quarters from behind. tools/people/climb_film.py films it.
+// ?id=univ_student|child|elder_m… &land=flat|coping|slope &over=m (the edge over the water; higher than 0.6: up a ladder) &t=s (that moment, still)
+import * as THREE from "../js/vendor/three/three.module.js";
+import * as C from "../js/ext/game/chars.js";
+import { FROM, placeAt, planClimb } from "../js/ext/game/climb.js";
+import { ironOf } from "../js/ext/game/social/quay_ladders.js";
+import { SWIM_D } from "../js/ext/game/logic.js";
+import { riseAt, riseReady } from "../js/ext/game/rise.js";
+import { getupOf } from "../js/ext/game/social/combat.js";
+import { upFrom } from "../js/ext/game/social/swim.js";
+const P = new URLSearchParams(location.search), id = P.get("id") || "univ_student", land = P.get("land") || "flat", over = +(P.get("over") || 0.4), SWIM = 0.6, DT = 1 / 60, top = (x) => (x < 0 ? -3 : land === "coping" && x > 0.55 ? -0.2 : land === "slope" ? 0.1 * x : 0);
+const R = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, preserveDrawingBuffer: true }); R.shadowMap.enabled = true; R.toneMapping = THREE.ACESFilmicToneMapping; R.setPixelRatio(1); R.autoClear = false;
+const S = new THREE.Scene(); S.background = new THREE.Color("#cfd6d8"); const sun = new THREE.DirectionalLight("#fff3e0", 2.6); sun.position.set(-2, 5, 4); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); S.add(new THREE.HemisphereLight("#e6eeff", "#9a8a70", 1.4), sun);
+{ const put = (x0, x1, y0, y1, color, rot = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, 3.45), new THREE.MeshLambertMaterial({ color })); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, -1.275); m.receiveShadow = true; S.add(m); return m; };
+  if (land === "coping") { put(0, 0.55, -3, 0, "#b3afa4"); put(0.55, 6, -3, -0.2, "#a8a59c"); } else if (land === "slope") { const m = put(0, 6, -3, 0, "#a8a59c"), p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, 1.5 + top(p.getX(i) + 3)); m.geometry.computeVertexNormals(); } else put(0, 6, -3, 0, "#a8a59c");
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.45).rotateX(-Math.PI / 2).translate(-4, -over, -1.275), new THREE.MeshStandardMaterial({ color: "#4d7f86", transparent: true, opacity: 0.45, roughness: 0.2, depthWrite: false })); S.add(w);
+  if (over > 0.6) { const g = new THREE.CylinderGeometry(1, 1, 1, 8), k = new THREE.MeshLambertMaterial({ color: "#7c7871" }); for (const m of ironOf({ x: 0, y: 0, z: 0, wl: -over, yaw: Math.PI / 2 })) { const o = new THREE.Mesh(g, k); o.matrixAutoUpdate = false; o.matrix.copy(m); o.castShadow = true; S.add(o); } } }
+C.configure({ base: new URL("../", location.href).href }); await C.loadChars(); await C.loadChar(id); await C.loadPart("people-air"); while (!riseReady()) await new Promise((r) => setTimeout(r, 50));
+const OFF = { loadOff: "prop_cane" } /* (what they carried is gone since they fell in: load.js) */, K = C.charScale(id), low = over > 0.6 ? over / 2 : 0, cams = [[0.15, 0.5 - low, 5.2 + 1.6 * low, 0.15, 0.25 - low, 0], [-3.4 - low, 1.7, 3.4 + low, 0.2, 0.25 - low, 0]].map(([x, y, z, a, b, c]) => { const k = new THREE.PerspectiveCamera(28, 1, 0.1, 60); k.position.set(x, y, z); k.lookAt(a, b, c); return k; }), eye = new THREE.Vector3(0, 1.2, 4);
+const crowd = new C.Crowd(S, { near: 8, nearR: 40, farR: 60, renderer: R, impostors: false }), from = -over - SWIM_D * K, plan = planClimb({ x: 0, y: 0, z: 0, yaw: Math.PI / 2, from, scale: K, slow: /elder/.test(id) ? 1.35 : 1, ground: top, ladder: over > 0.6 }), v = { state: "ok" }, h = crowd.add({ char: id, x: -FROM * K, y: from, z: 0, yaw: plan.yaw, clip: "swim", priority: true, living: OFF }); let now = 0, end = null;
+function step() {
+  now += DT; const t = now - SWIM; if (t < 0) { h.x = -FROM * K - SWIM + now; h.clip = "swim"; } else if (t < plan.T) { const a = placeAt(plan, t); h.x = a.x; h.y = a.f; h.clip = "idle"; h.living = { ...OFF, climb: { plan, t } }; } else {
+    if (!end) { upFrom(v, plan); end = v.rise; } else if (v.state === "getup" && (v.stateMs -= DT * 1000) <= 0) { v.state = "ok"; v.rise = null; }
+    const a = riseAt(end, v.rise ? getupOf(v) : 1); h.x = a.x; h.z = -a.y; h.y = top(a.x); h.yaw = end.yaw; h.clip = v.rise ? "idle" : null; h.living = v.rise ? { ...OFF, getupT: getupOf(v), rise: v.rise, speed: 0 } : OFF; }
+  crowd.update(DT, eye);
+}
+function draw() { const w = innerWidth, H = innerHeight; if (R.domElement.width !== w || R.domElement.height !== H) R.setSize(w, H); R.setScissorTest(false); R.clear(); R.setScissorTest(true); cams.forEach((c, i) => { c.aspect = w / 2 / H; c.updateProjectionMatrix(); R.setViewport((i * w) / 2, 0, w / 2, H); R.setScissor((i * w) / 2, 0, w / 2, H); R.render(S, c); }); document.getElementById("t").textContent = `${id} · ${land} · mép cao hơn nước ${over} m · ${now.toFixed(2)} s`; }
+const all = () => h.c?.follow?.met; for (let i = 0; i < 300 && !all(); i++) { crowd.update(DT, eye); draw(); await new Promise((r) => setTimeout(r, 30)); }
+window.__to = (t) => { while (now < t) step(); draw(); return !!all(); }; window.__ready = true; window.__h = h;
+if (P.get("t")) __to(+P.get("t")); else if (!P.get("film")) R.setAnimationLoop(() => { step(); draw(); });
+</script></body></html>

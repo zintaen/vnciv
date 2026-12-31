@@ -17,6 +17,7 @@ const D = {
   "Take group photo": "Chụp ảnh chung",
   "Wait a moment before taking another photo.": "Chờ một chút trước khi chụp tấm nữa.",
   "Group photo snapped!": "Đã chụp ảnh chung!",
+  "Trying {n} numbers from HQ, on this computer only": "Đang dùng {n} số thử từ HQ, chỉ trên máy này",
   "{name} took a group photo!": "{name} đã chụp ảnh chung!",
   "Checkpoint race": "Đua qua mốc",
   "Checkpoint {n}": "Mốc {n}",

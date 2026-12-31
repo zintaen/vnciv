@@ -39,7 +39,7 @@ export function armMotion(D, M, spec, gait, k) {
     const m = new Mover(D, M, B, { clips: spec.clips }), v = m.natural(gait) * k, inv = m.W[0].clone(), P = []; if (bare) for (const f of ["arms", "open", "rhythm"]) m[f] = () => {}; for (let i = 0; i < 90; i++) m.update(1 / 60, v);
     for (let i = 0; i < 240; i++) { m.update(1 / 60, v); inv.copy(m.W[I.spine3]).invert(); P.push(J.map((b) => m.P[b].clone().sub(m.P[I.spine3]).applyQuaternion(inv))); }
     return J.map((_, j) => { let fast = 0, jerk = 0; for (let i = 2; i < P.length - 2; i++) { const p = (n) => P[i + n][j], q = Math.hypot(...["x", "y", "z"].map((a) => (p(2)[a] - 2 * p(1)[a] + 2 * p(-1)[a] - p(-2)[a]) * 108000)); fast = Math.max(fast, p(1).distanceTo(p(-1)) * 30); jerk = Math.max(jerk, q); } return { fast, jerk }; }); };
-  const a = go(false), b = go(true), o = { jerk: 0, fast: 0 }; a.forEach((x, j) => { o.jerk = Math.max(o.jerk, x.jerk / b[j].jerk); o.fast = Math.max(o.fast, x.fast / b[j].fast); }); return o;
+  const a = go(false), b = go(true), o = { jerk: 0, fast: 0 }; a.forEach((x, j) => { o.jerk = Math.max(o.jerk, x.jerk / Math.max(b[j].jerk, 150)); /* (m/s³: the recording is calm since motion.py calm(), three to five times less than it was; a share of next to nothing says nothing) */ o.fast = Math.max(o.fast, x.fast / b[j].fast); }); return o;
 }
 
 /** kg/m² of a body: its volume at 1010 kg/m³. */

@@ -70,4 +70,8 @@ console.log(`world systems ok: ${files.length} systems, ${walked.size} hooks wal
   const { before } = await import("./systems/animals.js"), road = (x, y) => Math.abs(y + 10), sq = [40, 0, 0, 0, 8, 0, 8, 6, 0, 6], back = [40, 0, 0, 6, 8, 6, 8, 0, 0, 0];
   for (const r of [sq, back]) assert.deepEqual(before(r, road), [4, -1.6]);
   assert.equal(before(sq, () => 60), null, "no street near: none");
+{ // a boat tied up stops at the house that stands over the water, not in it (Rạch Giá)
+  const { planMoored } = await import("./systems/vessels.js"), { pathOf } = await import("./logic.js"), wet = (x) => Math.abs(x) < 20, hit = (x, y, r) => x + r > 10, out = planMoored([{ p: pathOf([0, 0, 0, 0, 300], 1) }], wet, hit);
+  assert.ok(out.length && out.every((b) => !hit(b.x, b.y, 0.8) && wet(b.x)), JSON.stringify(out)); assert.ok(planMoored([{ p: pathOf([0, 0, 0, 0, 300], 1) }], wet).some((b) => hit(b.x, b.y, 0.8)), "without the houses it lay in one");
+}
 }

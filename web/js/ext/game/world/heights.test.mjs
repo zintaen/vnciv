@@ -14,6 +14,7 @@ const doc = { n, step_m: step, unit: 0.1, z, roads_of: [3, 7], streets: [along(r
 const relief = reliefOf(doc), T = terrainOf({}, relief), uncut = (x, y) => heightAt(T.ter, H, x, y) - T.base, own = streetHeights(rows, doc);
 assert.ok(T.hasRelief && Math.abs(own(-95, 0) - road(-95)) < 0.06 && own(-95, 5) === null && own(0, -150) === null, "by place on the line, not beside it, no bridge");
 assert.equal(streetHeights(rows.slice(1), doc), null, "a file for other rows is not used");
+{ const moved = [[3, -200, 3, 0, 3.2, 10, 3, 200, 0], ...rows.slice(1)], at = streetHeights(moved, doc, rows); assert.ok(streetHeights(moved, doc) === null && Math.abs(at(10, 60) - own(10, 60)) < 1e-9 && at.bridges.has(moved[2]), "one street moved by its measure: the others keep their heights"); }
 const half = () => 7, V = run(levelRoads(rows, uncut, half, (r) => r === rows[2], (x, y) => { const h = own(x, y); return h == null ? null : h - T.base; })), K = run(cutOf(V.segs, uncut, H)), ground = (x, y) => Math.min(uncut(x, y), K.at(x, y));
 const top = surfaceOf(V.rows, () => -1e9, { width: () => 9.5, groundFor: () => V.ground, walkOf: () => 4.5 }); let most = 0, over = -Infinity, cut = 0;
 for (let x = -190; x <= 190; x += 3) if (Math.abs(x - 10) > 25) for (const y of [-4, 0, 4]) { most = Math.max(most, Math.abs(top(x, y) - (road(x) - T.base) - PAVE.road(3))); over = Math.max(over, ground(x, y) - top(x, y)); cut = Math.max(cut, uncut(x, y) - ground(x, y)); }

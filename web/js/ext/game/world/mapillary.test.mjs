@@ -9,6 +9,7 @@ import {
   loadMapillarySigns,
   ensureMapillaryForScene,
   ensureMapillaryForTile,
+  indexLayer,
   mapillarySceneSpots,
   mapillaryTileSpots,
   mapillaryCreditHtml,
@@ -187,6 +188,12 @@ const toLonLat = (x, y) => [ORIGIN.lon + x / KX, ORIGIN.lat + y / KY];
   assert.equal(nHcm, 1);
   assert.equal(layer.features.length, 2);
   assert.equal(fetched[2], "https://example.test/app/data/game/mapillary-signs/q1.geojson.gz");
+  assert.equal(await ensureMapillaryForTile(layer, hcmTile), 0, "nothing new: its signs are not laid again");
+  { // a tile in two files, asked twice before they are in: each asker is told of both files' signs, once
+    const two = indexLayer({ shards: [{ id: "a", file: "mapillary-signs/q1.geojson.gz" }, { id: "b", file: "mapillary-signs/q1.geojson.gz?b" }] });
+    const get = () => ({ ok: true, status: 200, arrayBuffer: async () => gzipSync(Buffer.from(JSON.stringify(s1))) }); configure({ base: "https://example.test/", fetch: async (u) => { if (u.endsWith("?b")) await new Promise((r) => setTimeout(r, 20)); return get(); } });
+    assert.deepEqual(await Promise.all([ensureMapillaryForTile(two, hcmTile), ensureMapillaryForTile(two, hcmTile)]), [2, 2]); assert.equal(await ensureMapillaryForTile(two, hcmTile), 0);
+  }
   reset();
 }
 

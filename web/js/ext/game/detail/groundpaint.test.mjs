@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { kindAt, paintGround, parkTrees, shoreLines, KINDS } from "./groundpaint.js";
-import { ownRings } from "./tiles.js";
+import { FILL, kindAt, paintGround, parkTrees, shoreLines, KINDS } from "./groundpaint.js";
+import { ownRings, shoreline } from "./tiles.js";
 const sq = (x, y, w) => [x, y, x + w, y, x + w, y + w, x, y + w], park = KINDS.indexOf("park"), pitch = KINDS.indexOf("pitch");
 const cover = [[park, sq(-200, -200, 300), sq(-20, -20, 40)], [pitch, sq(-180, -180, 60)]];
 assert.equal(kindAt(cover, -100, 0), "park"); assert.equal(kindAt(cover, 0, 0), null); assert.equal(kindAt(cover, -150, -150), "pitch"); assert.equal(kindAt(cover, 300, 300), null);
@@ -34,6 +34,11 @@ assert.deepEqual(painted(null), [1, 0]); assert.deepEqual(painted([4, 4, 7, 4]),
   const isle = [-100, 300, 100, 300, 100, 500, -100, 500], cut = (dy) => ownRings([isle.map((v, i) => (i % 2 ? v - dy : v))], 400), long = (dy) => shoreLines(cut(dy), 400).reduce((n, [x, y, u, v]) => n + Math.hypot(u - x, v - y), 0);
   assert.equal(long(0), 400); assert.equal(long(800), 400); assert.equal(shoreLines([isle], 800).length, 4);
 }
+{ // a lake's outline over two squares, each knowing 40 m past their edge: its corners go, and both draw the same shore up to the seam
+  const lake = [-300, 100, -190, 330, -150, 407, -60, 640, 210, 610, 260, 428, 300, 150], of = (dy) => shoreline(ownRings([lake.map((v, i) => (i % 2 ? v - dy : v))], 440), 400, 0, dy, () => false).flatMap((r) => ownRings([r], 400))[0];
+  const seam = (r, y) => r.filter((v, i) => i % 2 === 0 && Math.abs(r[i + 1] - y) < 1e-6).sort((a, b) => a - b), a = seam(of(0), 400), b = seam(of(800), -400); assert.equal(a.length, 2); a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 0.01, `${a} ${b}`));
+  assert.ok(!of(0).some((v, i, r) => i % 2 === 0 && Math.hypot(v + 300, r[i + 1] - 100) < 2)); assert.deepEqual(shoreline([lake], 1000, 0, 0, () => true), [lake]);
+}
 { // the island that is left in the water is the one the drawn water has: its first point may lie outside the water's ring
   let n = 0; const ctx = { save() {}, restore() {}, clip() {}, rect() {}, beginPath() { n = 0; }, moveTo() { n++; }, lineTo() {}, closePath() {}, stroke() {}, fill() { ctx.n = n; }, fillRect() {} }, isle = [-401, 0, ...sq(-300, 0, 100)];
   paintGround(ctx, 64, 400, { cover, water: [sq(-400, -400, 500)], land: [isle], isles: Object.assign(() => [isle], { dry: [isle] }) }); assert.equal(ctx.n, 2);
@@ -64,6 +69,11 @@ assert.ok(al.length >= 4 && al.length <= 6 && al.every(([x, y]) => Math.abs(y) <
 { // a house by itself is told from those that stand together, however far across the tile it lies
   const { apart } = await import("./groundpaint.js"), h = (x, y) => [5, 0, ...sq(x, y, 8)], town = [0, 15, 30, 45].map((x) => h(x % 30, x > 15 ? 15 : 0)), farm = [h(300, -300), h(315, -300)];
   assert.deepEqual(apart([...farm, ...town]), [town, farm]);
+  assert.deepEqual(apart([...farm, ...farm]), [[], [...farm, ...farm]]);
+}
+{ // a river's island that the country's shore line takes for sea is grass, though no cell of it is water (Huế: a rim round open water)
+  const laid = (sea) => { let n = 0; const ctx = { save() {}, restore() {}, clip() {}, rect() { n++; }, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {} }; paintGround(ctx, 64, 400, { cells: [3, 3, 3, 3], isles: Object.assign(() => [], { dry: [sq(0, 0, 200)] }), sea }); return n; }, dry = () => false;
+  assert.equal(laid(Object.assign(() => false, { raw: () => true })) - laid(Object.assign(() => false, { raw: dry })), 64);
 }
 { // under a scene's square the forest's cells have the forest's floor, not the town's dull green
   const R = [], ctx = { rect: () => R.push(ctx.fillStyle), fillRect: () => R.push("all"), beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {} }, w = new Array(64).fill(7); w[27] = 4;
@@ -75,7 +85,11 @@ assert.ok(al.length >= 4 && al.length <= 6 && al.every(([x, y]) => Math.abs(y) <
   paintGround({ rect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill(P) { if (P?.sum) drawn.push(P.sum); }, stroke() {} }, 64, 400, { cells: [8, 8, 8, 8], near: Array.from({ length: 1000 }, (_, i) => [50, 0, ...sq(i % 90, i % 70, 9)]) });
   assert.ok(most <= 32); assert.equal(all, 1000); assert.deepEqual(drawn, [1000, 1000]); delete globalThis.Path2D;
 }
-{ // a mapped wood half on the country's forest: in the world it gives way to the forest's floor there, on the 2.5D map (hollow) it is painted whole, not cut along the cells
-  const clips = (hollow) => { let n = 0; paintGround({ save() {}, restore() {}, clip: () => n++, rect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {} }, 64, 400, { cells: [4, 8, 8, 4], cover: [[2, [-300, -300, 300, -300, 300, 300, -300, 300]]], hollow }); return n; };
-  assert.deepEqual([clips(false), clips(true)], [1, 0]);
+{ // a mapped wood half on the country's forest: in the world it gives way to the forest's floor there, on the 2.5D map (hollow) it is painted whole, not cut along the cells; round it the forest gets its floor, inside the forest's cells alone
+  const cut = (hollow) => { let in_ = 0, wood = null, fringe = 0; const c = { save() {}, restore: () => (in_ = 0), clip: () => (in_ = 1), rect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill: (rule) => { if (rule) wood = in_; }, stroke: () => { if (in_ && c.strokeStyle === FILL.wood) fringe++; } }; paintGround(c, 64, 400, { cells: [4, 8, 8, 4], cover: [[2, [-300, -300, 300, -300, 300, 300, -300, 300]]], hollow }); return [wood, fringe]; };
+  assert.deepEqual([cut(false), cut(true)], [[1, 0], [0, 1]]);
+}
+{ // an island in a scene's river is left to its own ground: the town's paint is taken off it, once; a tile's own picture (cells) and a square without islands keep theirs
+  const cleared = (o) => { let n = 0; paintGround({ save() {}, restore() {}, clip() {}, clearRect: () => n++, fillRect() {}, rect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {} }, 64, 400, { hollow: true, own: [[-90, -90, 90, -90, 90, 90, -90, 90]], ...o }); return n; };
+  assert.deepEqual([cleared({ woods: [8] }), cleared({ woods: [8], own: [] }), cleared({ cells: [8] })], [1, 0, 0]);
 }

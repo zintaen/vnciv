@@ -878,12 +878,12 @@ def retried(do, tries: int = 4):
             time.sleep(5 * 3 ** i)
 
 
-def fetch(url: str) -> bytes | None:
+def fetch(url: str, tries: int = 4) -> bytes | None:
     def get():
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "vnciv-store"}), timeout=60) as r:
             return r.read()
     try:
-        return retried(get)
+        return retried(get, tries)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
@@ -967,6 +967,23 @@ def web_key(root: Path = ROOT) -> str:
     man = load_web(root).get("files", {})
     raw = "\n".join(f"{rel}:{man[rel]['sha256']}" for rel in sorted(man))
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+def web_one(rel: str, root: Path = ROOT, get=fetch) -> bool:
+    """One listed web binary that is not here yet: from the CDN to its place (HQ shows a model the moment it is asked for)."""
+    man = load_web(root)
+    e = man.get("files", {}).get(rel)
+    if not e or (root / rel).exists():
+        return False
+    b = get(man["cdn"] + e["name"], 1)
+    if b is None or hashlib.sha256(b).hexdigest() != e["sha256"]:
+        return False
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f"{p.name}.part.{os.getpid()}.{threading.get_ident()}")
+    tmp.write_bytes(b)
+    tmp.replace(p)
+    return True
 
 
 def web_pull(root: Path = ROOT, get=fetch) -> int:

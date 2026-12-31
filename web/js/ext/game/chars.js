@@ -21,9 +21,9 @@ import "./people/afar.js";
 import { refetch } from "../../app/refetch.js";
 import { newFlow, restJoints, stepFlow, strapAttr, swayAttr, swayPatch, writeFlow } from "./world/cloth.js";
 import { byLevel, figureLevels } from "./world/levels.js";
-import { WIND, waiting } from "./assets.js";
+import { WIND, getAsset, perMesh, waiting } from "./assets.js";
 import { veiled } from "./measured/veil.js";
-import { Sphere,
+import { Box3, Sphere,
   AnimationMixer, Bone, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Euler, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
   Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, Skeleton, SkinnedMesh, Texture, Vector3, DoubleSide, TextureLoader,
   RepeatWrapping, SRGBColorSpace, WebGLRenderTarget, OrthographicCamera, Scene, Mesh, MeshBasicMaterial,
@@ -42,10 +42,13 @@ import { NIGHT } from "./world/materials.js";
 import { byMember } from "./world/cascades.js";
 import { track, wear } from "./look/shade.js";
 import { SERVICES } from "../../core/priority.js";
-import { nearest, paint as paintBody } from "./veh_paint.js";
+import { paint as paintBody } from "./veh_paint.js";
+import { bodyHex } from "../street/fleet.js";
 import { createVehicleDamage } from "./world/veh_damage.js";
 import { vehicleWhole } from "./world/veh_whole.js";
 import { npcLayer } from "./pose.js";
+import { joints, limitsAt, within } from "./people/limits.js";
+const YEARS = { child: 8, elderly: 72 }, aged = (c) => { c.object.userData.limits = limitsAt(YEARS[c.spec?.role]); return c.object; };
 import { loadRise } from "./rise.js";
 import { attachVehLights } from "./world/veh_lights.js";
 import { attachVehiclePlates, dropVehiclePlates } from "./world/plates.js";
@@ -63,13 +66,13 @@ import {
   isCatalogVehicleReady,
   loadCatalogManifest,
   loadCatalogVehicle,
-  prefetchCatalogVehicles,
   registerPoolPruner,
   trimCatalogLru,
   trueNormals,
 } from "./vehicles_catalog.js";
 
 import { newPeople } from "./people/switch.js";
+import { fault } from "./registry.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => refetch(...a), base: document.baseURI });
@@ -83,6 +86,9 @@ const hexCache = new Map(), hex3 = (h) => hexCache.get(h) || hexCache.set(h, ref
 /** A file of the new people (people/*.js). */
 export const peopleFile = (f) => E().fetch(new URL(`assets/game/people/${f}`, E().base));
 
+let told = null;
+/** Only count the poses that go past a joint's end, moving nothing (f.after: with the limits on, what is still past) (people/limits.js; the count of tests). */
+export const countJoints = (f) => { told = f; };
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
 export function configure(o) { env = { fetch: (...a) => refetch(...a), base: globalThis.document?.baseURI, ...o }; configureCatalog(o); man = null; lib = null; L = null; wantQ = null; inFlightChars = 0; inFlightCards = 0; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; texHasNorm = false; texPendingKtx = false; texPendingNorm = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; ft._hasNorm = false; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); bodyPoseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
 export const paintedCount = () => paintedCache.size;
@@ -131,10 +137,10 @@ export async function parseGlbRaw(raw, skipTex = !globalThis.document || isClean
   if (!buf) throw new Error("no DecompressionStream");
   const loader = new GLTFLoader();
   if (!globalThis.document || skipTex) {
-    loader.register(() => ({ name: "SkipTex", loadTexture: () => Promise.resolve(null) }));
+    loader.register(() => ({ name: "EXT_texture_webp", loadTexture: () => Promise.resolve(null) })); // (that name: in the place of the loader's own, which is asked first and makes a blob: address)
   } else if (typeof createImageBitmap === "function") {
     loader.register((parser) => ({
-      name: "BufferViewImageBitmap",
+      name: "EXT_texture_webp", // (as above)
       loadTexture(textureIndex) {
         const json = parser.json;
         const texDef = json.textures?.[textureIndex];
@@ -165,10 +171,9 @@ export async function parseGlbRaw(raw, skipTex = !globalThis.document || isClean
   return gltf;
 }
 
-async function glb(file, skipTex = !globalThis.document || isCleanQ()) {
-  const r = await E().fetch(url(file));
-  if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
-  let raw = await r.arrayBuffer();
+const bytes = async (file) => { const r = await E().fetch(url(file)); if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`); return r.arrayBuffer(); };
+async function glb(file, skipTex = !globalThis.document || isCleanQ(), asked = bytes(file)) {
+  let raw = await asked;
   const gltf = await parseGlbRaw(raw, skipTex);
   raw = null;
   return gltf;
@@ -603,28 +608,24 @@ const crowds = new Set(); // live Crowd instances (update batch materials on set
 const NO_PIECES = Object.freeze([]);
 const liveVehicles = new Set(); // spawned vehicles alive (their materials follow setCharQuality)
 const isVarMesh = (n) => /^_var_/.test(n.name) || /^_var_/.test(n.parent?.name || "");
-export const VEH_RMU = { uHasRm: { value: 0 }, uHasLamp: { value: 0 }, uLamps: NIGHT.uDrive, uPoliceBeacon: { value: 0 } };
+export const VEH_RMU = { uHasRm: { value: 0 }, uHasLamp: { value: 0 }, uLamps: NIGHT.uDrive, uPoliceBeacon: { value: 0 }, uWear: { value: 0.5 } };
 let lastVehEnv = null;
 /** Current vehicle glass PBR material (MeshStandardMaterial tracked via shade.js), or null before loadChars(). */
 export const glassMaterial = () => L?.glass || null;
 /** Sync vehicle glass PBR envMap with the post system's PMREM environment texture. */
 export function setVehicleEnv(tex) {
   lastVehEnv = tex || null;
-  if (L?.glass && L.glass.envMap !== lastVehEnv) {
-    L.glass.envMap = lastVehEnv;
-    L.glass.needsUpdate = true;
-  }
+  for (const g of [L?.glass, ...Object.values(L?.lens || {})]) if (g && g.envMap !== lastVehEnv) { g.envMap = lastVehEnv; g.needsUpdate = true; }
 }
 /** Set shared fallback police beacon phase (-1 blue .. 0 off .. +1 red). */
 export function setPoliceBeacon(phase = 0) { VEH_RMU.uPoliceBeacon.value = phase; }
 
-function vehMaterials(q, reuseGlass = null) {
-  let glass = reuseGlass;
-  if (!glass) {
-    glass = new MeshStandardMaterial({
-      color: 0x9fb4c4,
+function vehMaterials(q, reuse = null) {
+  const pane = (color, opacity) => {
+    const glass = new MeshStandardMaterial({
+      color,
       transparent: true,
-      opacity: 0.48,
+      opacity,
       depthWrite: false,
       roughness: 0.05,
       metalness: 0.08,
@@ -634,7 +635,9 @@ function vehMaterials(q, reuseGlass = null) {
     if (lastVehEnv) glass.envMap = lastVehEnv;
     preserveGm(glass);
     track(glass);
-  }
+    return glass;
+  };
+  const glass = reuse?.glass || pane(0x2a3238, 0.66), lens = reuse?.lens || { clear: pane(0xe8eef2, 0.14), red: pane(0x9c0d10, 0.82), amber: pane(0xc85a08, 0.82) }; // (windows: dark film, as nearly every car here wears it, the far copies' panes have the same tone; a lamp's glass: `lens` in its node's extras)
   const patchLamp = (mat, isReal) => {
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, VEH_RMU);
@@ -653,6 +656,7 @@ function vehMaterials(q, reuseGlass = null) {
         !s.fragmentShader.includes("varying float vLampSide;") && "varying float vLampSide;",
         !s.fragmentShader.includes("uniform float uLamps;") && "uniform float uLamps;",
         !s.fragmentShader.includes("uniform float uPoliceBeacon;") && "uniform float uPoliceBeacon;",
+        !s.fragmentShader.includes("uniform float uWear;") && "uniform float uWear;",
       ].filter(Boolean).join("\n");
       s.vertexShader = s.vertexShader
         .replace("#include <common>", `#include <common>${vDecl ? "\n" + vDecl : ""}\n`)
@@ -673,6 +677,12 @@ if (vLamp > 0.5) {
 #ifdef STANDARD
 roughnessFactor = clamp(vRm.x, 0.14, 1.0);
 metalnessFactor = clamp(vRm.y, 0.0, 1.0);
+#ifdef USE_AOMAP
+vec3 vFine = texture2D(aoMap, vAoMapUv).rgb; // (tools/blender/bake.py: how open the place is, how rough, dust or wear)
+float vDust = max(0.0, vFine.b * 2.0 - 1.0) * uWear, vWorn = max(0.0, 1.0 - vFine.b * 2.0) * uWear;
+diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.45, 1.0, vFine.r) * (1.0 + 0.5 * vWorn), vec3(0.26, 0.23, 0.19), vDust * 0.55);
+roughnessFactor = clamp(mix(roughnessFactor * (0.5 + vFine.g), 0.88, max(vDust, vWorn * 0.6)), 0.14, 1.0);
+#endif
 #endif`);
     };
     mat.customProgramCacheKey = () => "chars-veh";
@@ -681,7 +691,8 @@ metalnessFactor = clamp(vRm.y, 0.0, 1.0);
       VEH_RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0;
       VEH_RMU.uHasLamp.value = g?.attributes?.lamp ? 1 : 0;
       VEH_RMU.uPoliceBeacon.value = o?.userData?.policeBeacon ?? 0;
-      prev?.call(this, r, sc, c, g, o, grp);
+      VEH_RMU.uWear.value = o?.userData?.wear ?? 0.5;
+      prev?.call(this, r, sc, c, g, o, grp); perMesh(r, this, VEH_RMU);
     };
     mat.userData.gm = { rm: VEH_RMU, lamp: VEH_RMU };
     preserveGm(mat);
@@ -692,10 +703,18 @@ metalnessFactor = clamp(vRm.y, 0.0, 1.0);
     return {
       veh: patchLamp(new MeshLambertMaterial({ vertexColors: true }), false),
       glass,
+      lens,
     };
   }
   const veh = patchLamp(new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.0 }), true);
-  return { veh, glass };
+  return { veh, glass, lens };
+}
+/** The body paint of a vehicle by our own recipe with its fine maps over it: seams, treads, cast grain, rounded edges. The shapes and their colours stay as they are, so a dent, a scratch, fire and rewound time work on them as on any other; no tangents are stored: three takes them from the moved shape. */
+function fineMaterial(normalMap, aoMap) {
+  const m = vehMaterials("real", L || {}).veh;
+  Object.assign(m, { normalMap, aoMap }); m.normalScale.set(1, -1); // (as its glTF loader does without tangents)
+  m.userData.fine = true;
+  return m;
 }
 
 function cloneTpl(entry) {
@@ -733,7 +752,7 @@ function wrapEmbeddedPbr(m, g) {
   embeddedCharMats.set(m, std);
   return std;
 }
-bindCatalogBridge({ parseGlbRaw, prep, hasEmbeddedPbr, wrapEmbeddedPbr, prunePaintedCache, getLib: () => L, getWantQ: () => wantQ || autoQuality() });
+bindCatalogBridge({ fineMaterial, parseGlbRaw, prep, hasEmbeddedPbr, wrapEmbeddedPbr, prunePaintedCache, getLib: () => L, getWantQ: () => wantQ || autoQuality() });
 export {
   catalogManifest,
   catalogSpec,
@@ -743,7 +762,6 @@ export {
   isCatalogVehicleReady,
   loadCatalogManifest,
   loadCatalogVehicle,
-  prefetchCatalogVehicles,
   registerPoolPruner,
   trimCatalogLru,
 };
@@ -797,8 +815,10 @@ export function loadChars() {
     const matt = plain.clone(); if (quality === "real") matt.roughness = 0.95; // (a helmet's flat visor: at 0.48 all of it is the sun's glare at once, a white bar over the eyes)
     for (const k of [plain, matt]) { k.onBeforeCompile = (s) => { swayPatch(s); veiled(s); }; k.customProgramCacheKey = () => "props-sway"; }
     const vm = vehMaterials(quality);
-    const lb = { m, mat, plain, matt, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map(), partQuality: new Map(), charPbrMats: new Map() };
-    const loadOne = (k) => glb(m.files[k].file).then((g) => ({ ok: true, k, g }), (e) => ({ ok: false, k, e }));
+    const lb = { m, mat, plain, matt, veh: vm.veh, glass: vm.glass, lens: vm.lens, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map(), partQuality: new Map(), charPbrMats: new Map() };
+    const riders = newPeople() && quality === "clean" ? import("./people/street.js").then((s) => { const files = s.farFiles(peopleFile); files.catch(() => {}); return [s, files]; }) : null; riders?.catch(() => {}); // (beside the library's own files: after them they kept everybody's figures back, five waits in a row)
+    const asked = new Map(keys.map((k) => [k, bytes(m.files[k].file)])); for (const p of asked.values()) p.catch(() => {}); // (all 3 MB at once, read five at a time: a round that waited for the one before cost a computer without a graphics chip whole pictures)
+    const loadOne = (k) => glb(m.files[k].file, undefined, asked.get(k)).then((g) => ({ ok: true, k, g }), (e) => ({ ok: false, k, e }));
     const CHUNK = 5;
     for (let i = 0; i < keys.length; i += CHUNK) {
       const batch = await Promise.all(keys.slice(i, i + CHUNK).map(loadOne));
@@ -819,7 +839,7 @@ export function loadChars() {
               } else {
                 n.material = isGlass ? wear(vm.glass, (wantQ || quality) === "real") : vm.veh;
               }
-              n.castShadow = !isGlass;
+              n.castShadow = !isGlass; n.receiveShadow = true; // (in the shade of a house or a tree a near vehicle shone as in the sun, its far copy did not)
             });
             lb.vehicles.set(o.userData.id, o);
           }
@@ -830,7 +850,10 @@ export function loadChars() {
     }
     lb.props.set("prop_baton", batonMesh(plain)); m.props.prop_baton = { bone: "hand_R" };
     peopleFile("rise.bin.gz").then((r) => (r.ok ? loadRise(r) : null)).catch(() => {}); // (getting up; without it the plain way of pose.js)
-    if (newPeople() && lb.quality !== "clean") await import("./people/street.js").then(async (s) => { await s.farFigures(lb, peopleFile); lb.Street = s.Street; }).catch((e) => { console.warn("game people:", e.message); lb.fits = null; });
+    if (newPeople()) await import("./people/street.js").then(async (s) => {
+      if (lb.quality !== "clean") { await s.farFigures(lb, peopleFile); lb.Street = s.Street; return; }
+      const own = (m) => new Map([...m].map(([id, t]) => [id, { root: t.root, mesh: t.mesh.clone() }])), K = { lod1: own(lb.lod1), lod2: own(lb.lod2) }; await s.farFigures(K, peopleFile, false, (await riders)[1]); lb.rode = K;
+    }).catch((e) => { console.warn("game people:", e.message); lb.fits = null; }); // (rode: on a weak computer only who rides, or rode, is a new person, as in the baked copies farther off: the older light figures' sleeves are webbed to the hip)
     L = lb;
     if (wantQ && wantQ !== lb.quality) setCharQuality(wantQ);
     else loadTex("m");
@@ -893,7 +916,7 @@ export function setCharQuality(q) {
   if (!L || q === L.quality) return;
   const old = L.mat, oldV = L.veh, oldC = crowdMat, oldCS = crowdSkinMat;
   L.mat = charMat(q); L.quality = q;
-  const vm = vehMaterials(q, L.glass); L.veh = vm.veh; L.glass = vm.glass;
+  L.veh = vehMaterials(q, L).veh;
   crowdMat = crowdSkinMat = null;
   L.matHide?.dispose(); if (L.matFaces) for (const m of Object.values(L.matFaces)) m.dispose(); L.matHide = L.matFaces = null;
   loadTex("m");
@@ -909,7 +932,7 @@ export function setCharQuality(q) {
   // (only what wore the shared body paint gets the new one: lamp cones, light pools and plates have their own materials,
   // and a cone in body paint is a black slab on the road)
   const body = [oldV, wear(oldV, true), wear(oldV, false)];
-  for (const v of liveVehicles) v.object.traverse((n) => { if (n.isMesh) n.material = body.includes(n.material) ? L.veh : wear(n.material, q === "real"); });
+  for (const v of liveVehicles) v.object.traverse((n) => { if (n.isMesh) n.material = body.includes(n.material) || n.material.userData?.fine ? L.veh : wear(n.material, q === "real"); });
   for (const cr of crowds) { cr.setShadows?.(q !== "clean"); const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }
   // (nobody is gone while the new ones' programs are built: admit.js draws them in what they wore, 8 s at most)
   for (const m of [L.mat, L.veh, crowdMat, crowdSkinMat]) if (m) m.userData.stead = true;
@@ -1062,7 +1085,8 @@ class Character {
   /** o: {paints: [A, B], skin: "#hex", hair: style (player bodies), hairColor: "#hex" | null, hat: prop id | null, glasses: prop id | null, faceId: id | null, faceSet: set | null, build: 0..2, lod: 0 | 1} */
   constructor(id, o = {}) {
     const s = L.m.characters[id];
-    this.id = id; this.spec = s; this.lod = o.lod || 0;
+    this.id = id; this.spec = s; this.lod = o.lod || 0; this.kin = (o.rode && L.rode) || L; // (kin: whose light figure, fits and hats)
+    if (this.lod === 1) this.kin.first?.(id);
     this.object = cloneTpl(this.tpl().get(id));
     this.object.scale.setScalar(s.scale);
     this.build = o.build ?? null;
@@ -1096,7 +1120,7 @@ class Character {
     live.add(this);
   }
 
-  tpl() { return [L.chars, L.lod1, L.lod2][this.lod]; }
+  tpl() { return [L.chars, this.kin.lod1, this.kin.lod2][this.lod]; }
 
   _propGeo(p, g, a, b, skin) {
     const m = g.userData._tintMask || 0;
@@ -1132,7 +1156,7 @@ class Character {
   /** Repaint (paint A, paint B as #rrggbb; the skin tone stays unless given). */
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
-    const tplGeo = this.loose((this.lod === 1 && this.astride && L.ride?.(this.id, this.astride)) || this.tpl().get(this.id).mesh.geometry);
+    const tplGeo = this.loose((this.lod === 1 && this.astride && this.kin.ride?.(this.id, this.astride)) || this.tpl().get(this.id).mesh.geometry);
     this.mesh.geometry = !(this.mesh.userData?._embeddedPbr && L.quality !== "clean") ? painted(tplGeo, a, b, skin)
       : this._crowd ? tplGeo : repainted(tplGeo, [...this.spec.paints, this.spec.skin], [a, b, skin]); // (the locals wear their baked clothes)
     if (this.propObjs) for (const [p, o] of this.propObjs) {
@@ -1301,7 +1325,7 @@ class Character {
 
   /** Who sits is drawn at size 1 for the seat's sake, up to 9 cm too small: where a new person's far figure is seen, all above the hips has its true size and place (lift: how much higher the hips of that figure stand). */
   trunk(own = this.sits && (!this.follow || this.follow.off)) {
-    const s = (this._spine ??= this.mesh.skeleton.bones.find((b) => b.name === "spine")), fit = L.fits?.get(this.id); if (!s || !fit) return;
+    const s = (this._spine ??= this.mesh.skeleton.bones.find((b) => b.name === "spine")), fit = this.kin.fits?.get(this.id); if (!s || !fit) return;
     const o = (s.userData.rest ??= s.position.clone()), k = own ? this.spec.scale : 1; s.scale.setScalar(k); s.position.copy(o).multiplyScalar(k); if (own) s.position.y -= fit.lift || 0;
   }
 
@@ -1400,15 +1424,17 @@ class Character {
    * and the áo dài panels' lower halves (a damped spring that lags the hinge and leans back with speed). */
   update(dt) {
     if (this.mix) this.gait(dt);
+    if (this.jointUndo) { for (const [o, q] of this.jointUndo) o.quaternion.copy(q); this.jointUndo = null; }
     if (this.dollUndo) { for (const [o, q, P] of this.dollUndo) { o.quaternion.copy(q); o.position.copy(P); } this.dollUndo = null; }
     if (this.panelUndo) { for (const [o, q] of this.panelUndo) o.quaternion.copy(q); this.panelUndo = null; }
     if (this.undo) { for (const [o, q, y, p] of this.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; if (p) o.position.copy(p); } this.undo = null; }
-    { const on = L.m.clips[this.name]?.seat === "motorbike" ? (this.ahead ? 2 : 1) : 0; if (on !== (this.astride || 0)) { this.astride = on; if (this.lod === 1 && L.ride?.(this.id, on || 1)) this.paints(...(this.pa || [])); } } // (long clothes gathered round each leg, people/ride.js; 2: behind somebody)
-    if (this.lod === 1 && !this.follow) L.farHats?.(this); // (the far figure of a new person: its hats sit on that head, not on the older one)
+    { const on = L.m.clips[this.name]?.seat === "motorbike" ? (this.ahead ? 2 : 1) : 0; if (on !== (this.astride || 0)) { this.astride = on; if (this.lod === 1 && this.kin.ride?.(this.id, on || 1)) this.paints(...(this.pa || [])); } } // (long clothes gathered round each leg, people/ride.js; 2: behind somebody)
+    if (this.lod === 1 && !this.follow) this.kin.farHats?.(this); // (the far figure of a new person: its hats sit on that head, not on the older one)
     this.mixer.update(dt);
     if (this.flow && dt > 0) this.air(dt);
     this.layer?.(this, dt); // (a runtime layer over the clips: the player's figure, live.js; it lists what it changed in this.undo)
     if (this.doll) { const U = (this.dollUndo = []); this.doll((b) => U.push([b, b.quaternion.clone(), b.position.clone()])); } // (who falls: physics/doll.js)
+    within(this.J ??= joints(aged(this)), (this.jointUndo = []), told?.after ? undefined : told, undefined, dt); if (told?.after) within(this.J, [], told); // (no joint past its end, whatever put it there)
     const m = this.mesh, d = m.morphTargetDictionary;
     if (d && m.morphTargetInfluences) {
       const I = m.morphTargetInfluences;
@@ -1674,20 +1700,21 @@ function applyVehJointSpin(node, restQ, axis, angle) {
   node.quaternion.copy(restQ).multiply(_qVehTmp.setFromAxisAngle(axis, angle));
 }
 
+const DOOR = 1.15; // rad, 66°: as far as a car's side door opens (the models say 53°, too narrow to get in by; a design rule for one names 80 to 90 at most: Politecnico di Torino, thesis 16384, p. 103)
 function collectDoors(object, id) {
   const prefix = `${id}_`;
   const doors = new Map();
   object.traverse((n) => {
     const j = n.userData?.joint;
     if (j !== "door" && j !== "trunk" && !/_bonnet$/.test(n.name)) return;
-    const key = n.name?.startsWith(prefix) ? n.name.slice(prefix.length) : (n.name || j);
+    const key = n.name?.startsWith(prefix) ? n.name.slice(prefix.length) : (n.name || j), slide = Array.isArray(n.userData.slideDir) ? n.userData.slideDir : null, angle = n.userData.openAngle;
     doors.set(key, {
       key,
       node: n,
       joint: j,
       openAxis: n.userData.openAxis || "y",
-      openAngle: Number.isFinite(n.userData.openAngle) ? n.userData.openAngle : (j === "trunk" ? 0.9 : -0.9),
-      slideDir: Array.isArray(n.userData.slideDir) ? n.userData.slideDir : null,
+      openAngle: slide && !angle ? 0.75 : Number.isFinite(angle) ? (j === "door" && !slide && (n.userData.openAxis || "y") === "y" ? Math.sign(angle) * Math.max(Math.abs(angle), DOOR) : angle) : (j === "trunk" ? 0.9 : -0.9), // (a slide: metres)
+      slideDir: slide,
       restPos: n.position.clone(),
       restQuat: n.quaternion.clone(),
       open: 0,
@@ -1695,6 +1722,20 @@ function collectDoors(object, id) {
     });
   });
   return doors;
+}
+
+/** How deep a leaf is under its window, inwards from the hinge (m); its frame leans in over that. */
+function under(node, inv, box, side) {
+  const v = new Vector3(), m4 = new Matrix4(), top = box.min.y + 0.62 * (box.max.y - box.min.y); let d = 0;
+  node.traverse((m) => { const P = m.isMesh && m.geometry.attributes.position; if (!P) return; m4.multiplyMatrices(inv, m.matrixWorld); for (let i = 0; i < P.count; i++) if (v.fromBufferAttribute(P, i).applyMatrix4(m4).y < top) d = Math.max(d, -v.x * side); }); return d;
+}
+
+/** A door as drive/doors.js reads it: its hinge in the vehicle's frame, how far it reaches behind it, how it opens. */
+function leafOf(d, object) {
+  const inv = d.node.matrixWorld.clone().invert(), box = new Box3(), at = object.worldToLocal(new Vector3().setFromMatrixPosition(d.node.matrixWorld)), k = Math.max(d.open, d.ajar || 0) * d.openAngle;
+  d.node.traverse((m) => { if (m.isMesh) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld.clone().premultiply(inv))); } });
+  if (d.slideDir) at.addScaledVector(_vVehAxX, -d.slideDir[0] * k).addScaledVector(_vVehAxZ, -d.slideDir[2] * k);
+  return { key: d.key, x: at.x, z: at.z, len: -box.min.z > box.max.z ? -box.min.z : -box.max.z, y0: at.y + box.min.y, y1: at.y + box.max.y, thick: at.x > 0 ? -box.min.x : box.max.x, low: (d.low ??= under(d.node, inv, box, Math.sign(at.x) || 1)), ...(d.slideDir ? { slide: [d.slideDir[0], d.slideDir[2]], way: d.openAngle } : { a: d.openAngle }) };
 }
 
 function applyDoorProgress(d) {
@@ -1794,6 +1835,9 @@ export function attachVehicleVariant(object, id, variant, o = {}) {
       box.add(sd);
     }
     object.add(box);
+  } else if (variant === "cargo") { // (the goods it carries when it is seen from afar: street/fleet.js addsOf)
+    const a = getAsset("add_goods"), seat2 = findVehNode(object, id, "seat2");
+    if (a && seat2) { const goods = new Mesh(a.geometry, a.material); goods.name = "_var_cargo"; goods.position.copy(seat2.position); goods.castShadow = goods.receiveShadow = true; object.add(goods); }
   } else if (["police", "procuracy", "army", "rescue", "fire"].includes(variant)) {
     const z0 = variant === "fire" ? 3.1 : 0.12, y = ((fit && roofAt(object, layout, 0, z0)) ?? layout.roofY) + 0.045; // (over a lorry's cab)
     const g = new Group(); g.name = "_var_police";
@@ -1845,15 +1889,6 @@ export function attachVehicleVariant(object, id, variant, o = {}) {
   }
 }
 
-const PLAIN = new Set(["scooter", "escooter", "underbone", "sport", "cargo", "bicycle", "xichlo", "sedan", "hatch", "suv", "mpv", "pickup"]); // (the traffic's own names of what wears no livery)
-/** Whether a catalogue model is painted for o {variant, livery, paint}: a taxi, a bus or a police car keeps its own livery. */
-const repaints = (o) => !!SERVICES[o.variant]?.paint || ((!o.variant || PLAIN.has(o.variant)) && !o.livery && !!o.paint);
-const inPaint = (p, o) => SERVICES[o.variant]?.paint || (o.exactPaint ? o.paint : nearest(p.row.colours, o.paint));
-/** The colour the vehicle `id` shows when it is made with o (vehicle()): for what stands for it from afar. */
-export function bodyHex(id, o = {}) {
-  const h = L?.m.vehicles[id] ? null : acquireCatalogVehicle(id); if (!h) return o.paint || L?.m.vehicles[id]?.paint || null;
-  const hex = h.paint ? (repaints(o) ? inPaint(h.paint, o) : h.paint.row.colours[0]) : h.spec.paint; h.release(); return hex;
-}
 export function vehicle(id, o = {}) {
   if (!L) return null;
   let resolvedId = id;
@@ -1861,7 +1896,7 @@ export function vehicle(id, o = {}) {
   let tpl = spec ? L.vehicles.get(resolvedId) : null;
   let catalogHandle = null;
   if (!tpl) {
-    catalogHandle = acquireCatalogVehicle(resolvedId);
+    catalogHandle = acquireCatalogVehicle(resolvedId, !!o.light); // (light: as it is seen from a few steps off)
     if (catalogHandle) {
       tpl = catalogHandle.object;
       spec = catalogHandle.spec;
@@ -1872,11 +1907,10 @@ export function vehicle(id, o = {}) {
     }
   }
   if (!spec || !tpl) return null;
-  const object = tpl.clone(true);
+  const object = tpl.clone(true); object.userData.vehicle = true; // (admit.js: it comes into the picture whole)
   const baseClass = spec.class || resolvedId;
   const paint = o.paint || spec.paint;
   const qReal = L.quality === "real";
-  const gw = wear(L.glass, qReal);
   object.traverse((n) => {
     if (!n.isMesh) return;
     if (n.userData?._embeddedPbr) {
@@ -1887,10 +1921,10 @@ export function vehicle(id, o = {}) {
     if (!isGlass && (n.userData?.tint?.includes(1) || (!n.userData?.tint && (n.geometry?.userData?._tintMask & 2)))) {
       n.geometry = painted(n.geometry, paint, null);
     }
-    n.material = isGlass ? gw : L.veh;
+    n.material = isGlass ? wear(L.lens[n.userData.lens] || L.glass, qReal) : catalogHandle?.fine && qReal && n.geometry.attributes.uv ? catalogHandle.fine : L.veh;
   });
-  const bodyPaint = catalogHandle && repaints(o) && catalogHandle.paint;
-  if (bodyPaint) { const own = bodyPaint.row.colours[0], hex = inPaint(bodyPaint, o); if (hex !== own) paintBody(object, bodyPaint, own, hex); }
+  const bodyPaint = catalogHandle?.paint, own = bodyPaint?.row.colours[0], hex = bodyPaint ? bodyHex(bodyPaint.row.colours, o) : null;
+  if (hex !== own && bodyPaint) paintBody(object, bodyPaint, own, hex);
   attachVehicleVariant(object, resolvedId, o.variant, { ...o, baseClass, catalog: !!spec.isCatalog, extras: spec });
   const isPolice = !!SERVICES[o.variant]?.lamps;
   if (o.variant === "funeral") { // (its bright paint dulled: a sober vehicle)
@@ -1935,7 +1969,7 @@ export function vehicle(id, o = {}) {
   const crankRestQ = crank ? crank.quaternion.clone() : null;
   const pedalLRestQ = pedalL ? pedalL.quaternion.clone() : null;
   const pedalRRestQ = pedalR ? pedalR.quaternion.clone() : null;
-  const kickRestQ = kickstand ? kickstand.quaternion.clone() : null;
+  const kickRestQ = kickstand ? (kickstand.userData.folded = kickstand.quaternion.clone()) : null; // (physics/around.js: a fallen one's shape has it folded)
   const kickDeployedQ = kickstand ? resolveDeployedQuat(kickstand, kickstand.userData) : null;
   const kickLeanRz = Number.isFinite(kickstand?.userData?.leanRz) ? kickstand.userData.leanRz
     : (Number.isFinite(spec.kickstand?.lean_rz) ? spec.kickstand.lean_rz : -0.145);
@@ -1944,6 +1978,7 @@ export function vehicle(id, o = {}) {
   const doors = collectDoors(object, resolvedId);
 
   object.userData.anchors = spec.anchors || object.userData.anchors || {};
+  if (/^(underbone|scooter|bicycle)$/.test(resolvedId) && !object.userData.anchors.grip_l) object.userData.anchors = { ...object.userData.anchors, grip_l: [0.31, 1.06, 0.2], grip_r: [-0.31, 1.06, 0.2] }; // (the light models: one bar for all three, measured; without it a hand hung beside the grip as soon as the body leaned)
   object.userData.pedals = crank && pedalL && pedalR ? { crank, L: pedalL, R: pedalR } : null;
   object.userData.controls = {
     steer: steer || null,
@@ -1975,7 +2010,7 @@ export function vehicle(id, o = {}) {
     object, spec, wheels, steer, steering, crank, pedalL, pedalR, kickstand, doors, seats,
     watercraft: !!spec.watercraft,
     isCatalog: !!spec.isCatalog,
-    catalogId: spec.isCatalog ? resolvedId : null,
+    catalogId: spec.isCatalog ? resolvedId : null, light: !!catalogHandle?.light, hex, // (hex: the colour its body shows; null: as it was photographed)
     get kickstandLean() { return kickstand && kickBlend > 0 ? kickLeanRz * kickBlend : 0; },
     setKickstand(deployed = true, immediate = false) {
       if (!kickstand || !kickRestQ || !kickDeployedQ) return 0;
@@ -1997,6 +2032,9 @@ export function vehicle(id, o = {}) {
       if (immediate) { d.open = d.target; applyDoorProgress(d); }
       return true;
     },
+    /** Its doors for somebody who gets in or out (drive/doors.js): those that are still on it. (Not `doors`: those are the parts themselves, the damage bends them.) */
+    get leaves() { object.updateWorldMatrix(true, true); return [...doors.values()].filter((d) => d.joint === "door" && d.node.visible && (d.slideDir || d.openAxis === "y")).map((d) => leafOf(d, object)).filter((d) => Number.isFinite(d.len)); /* (29 models, every bus among them, name a door that has no leaf of its own: nothing opens there) */ },
+    get shut() { return [...doors.values()].every((d) => !d.open && !d.target); },
     setBeacon(on = true, t = null) {
       beaconActive = !!on;
       if (t != null) beaconTime = reducedMotion.matches ? t / 2 : t;
@@ -2562,7 +2600,7 @@ export class Crowd {
     this.members = new Set(); this.pool = new Map(); this.batches = new Map(); this.propBatches = new Map();
     this.live = 0; this.street = null; // (the new people: people/street.js, a switch)
     if (L.fits) this.street = new L.Street(L.fits, peopleFile);
-    this.masks = L.masks && L.fits ? new L.Masks(L.masks, L.fits, parent) : null; this.riders = []; this.sees = null; // (live.js, each picture: who rides, {char, c, clip, paints, phase, x, y, z}; whether a place is in the picture)
+    { const K = L.rode || L; this.masks = K.masks && K.fits ? new K.Masks(K.masks, K.fits, parent) : null; } this.riders = []; this.sees = null; // (live.js, each picture: who rides, {char, c, clip, paints, phase, x, y, z}; whether a place is in the picture)
     crowds.add(this);
   }
 
@@ -2579,6 +2617,10 @@ export class Crowd {
 
   release(h) {
     if (!h.c) return;
+    h.c.doll = h.c._npcLay = null; // (nor how they fell or got up:
+    // the next to wear this figure was drawn lying where the last one lay, 100 m from his own bicycle)
+    if (h.c.jointUndo) { for (const [o, q] of h.c.jointUndo) o.quaternion.copy(q); h.c.jointUndo = null; }
+    if (h.c.dollUndo) { for (const [o, q, P] of h.c.dollUndo) { o.quaternion.copy(q); o.position.copy(P); } h.c.dollUndo = null; }
     if (h.c.panelUndo) { for (const [o, q] of h.c.panelUndo) o.quaternion.copy(q); h.c.panelUndo = null; }
     if (h.c.panels?.length) for (const p of h.c.panels) { p.x = p.v = p.rz = 0; p.prev = null; }
     h.c.lastPos = null;
@@ -2599,7 +2641,7 @@ export class Crowd {
     if (sp.swap_hair && !h.c.lod) h.c.setHair(sp.hair);
     h.c.face(false);
     h.c.object.removeFromParent();
-    (this.pool.get(h.char) || this.pool.set(h.char, []).get(h.char)).push(h.c);
+    { const k = h.char + (h.c.kin !== L ? "|rode" : ""); (this.pool.get(k) || this.pool.set(k, []).get(k)).push(h.c); }
     h.c = null;
   }
 
@@ -2709,8 +2751,9 @@ export class Crowd {
     // (a member's LOD0 streams in on approach, loadChar: until it is in, the member stays a LOD1 batch)
     const prio = (x) => (x.priority || x.living ? -100 : 0);
     for (const h of this.riders) h.dEye = Math.hypot(h.x - eye.x, h.y - eye.y, h.z - eye.z);
+    this.street?.cast([...this.riders, ...list]);
     const sat = new Set((this.street ? [...this.riders, ...list.filter((h) => h.clip === "sit")] : []).filter((h) => h.dEye < SEATED * (h.sat ? 1.1 : 1) && this.street.has(h.char) && (!this.sees || this.sees(h))).sort((a, b) => a.dEye - (a.sat ? 1 : 0) - b.dEye + (b.sat ? 1 : 0)).slice(0, this.o.seats ?? SEATS));
-    for (const h of this.riders) { h.sat = sat.has(h); if (h.sat && this.street.ready(h.char)) this.street.step(h.c, h, dt); else if (h.c.follow) this.street.rest(h.c, h); }
+    for (const h of this.riders) try { h.sat = sat.has(h); if (h.sat && this.street.ready(h)) this.street.step(h.c, h, dt); else if (h.c.follow) this.street.rest(h.c, h); } catch (e) { fault(`person ${h.char}`, e); }
     this.masks?.begin(); for (const h of this.riders) if (h.mask && h.dEye < this.o.lod2R) this.masks?.on(h.c, h.mask);
     this.riders.length = 0;
     const inRange = list
@@ -2721,25 +2764,25 @@ export class Crowd {
       for (const h of topNear) {
         if (inFlightChars >= 2) break;
         if (waiting() && h.d > 10) continue; // (on the way down: who stands beside the landing)
-        if (this.street?.has(h.char)) this.street.ready(h.char);
-        else if (!L.chars.has(h.char) && !L.parts.has(`people-${h.char}`)) {
+        if (this.street?.has(h.char)) this.street.ready(h);
+        else if (!(h.rode && L.rode) && !L.chars.has(h.char) && !L.parts.has(`people-${h.char}`)) {
           inFlightChars++;
           loadChar(h.char).finally(() => { inFlightChars = Math.max(0, inFlightChars - 1); });
         }
       }
     }
-    const nearSet = new Set(inRange.filter((h) => (this.street?.has(h.char) ? this.street.ready(h.char) : L.chars.has(h.char))).slice(0, near));
+    const nearSet = new Set(inRange.filter((h) => (this.street?.has(h.char) ? this.street.ready(h) || h.priority /* (thrown, or about something of their own: in the far figure on bones of their own until the near one is read; as a stand-in that rider stood there stiff for a second before he fell) */ : (h.rode && L.rode) || L.chars.has(h.char) || h.priority)).slice(0, near));
     for (const h of list) if (h.c && !nearSet.has(h)) this.release(h);
     this.live = 0; this.impostors = 0;
     if (this.o.impostors !== false && this.o.renderer && !this.imp) { this.imp = new Impostors(this.o.renderer, { cell: this.o.cell }); this.parent.add(this.imp.mesh); }
     this.imp?.begin();
     for (const b of this.batches.values()) b.n = 0;
     for (const pb of this.propBatches.values()) pb.n = 0;
-    for (const h of list) {
+    for (const h of list) try { // (whoever cannot be drawn is left out, the others go on)
       if (nearSet.has(h)) {
         let fresh = false;
         if (!h.c) {
-          const pooled = this.pool.get(h.char)?.pop() || null;
+          const rode = !!(h.rode && L.rode), P = this.pool.get(h.char + (rode ? "|rode" : "")) || [], pooled = P.splice(P.findIndex((c) => c.follow?.face === h.face), 1)[0] || null; // (one with this face first, else the last)
           const sp = L.m.characters[h.char];
           const specGlasses = specGlassesOf(sp);
           const opt = {
@@ -2754,7 +2797,7 @@ export class Crowd {
             build: h.build,
             cards: h.dEye < 14,
             crowd: true,
-            lod: this.street?.has(h.char) ? 1 : 0, // (a new person's older figure is not seen: the lightest does)
+            rode, lod: rode || this.street?.has(h.char) || !L.chars.has(h.char) ? 1 : 0, // (a new person's older figure is not seen: the lightest does)
           };
           if (pooled) {
             h.c = pooled;
@@ -2792,8 +2835,8 @@ export class Crowd {
           if (fresh) c.setPhase(h.phase);
         }
         c.update(dt);
-        if (c.lod) this.street.step(c, h, dt);
-        if (h.mask) this.masks?.on(c, h.mask);
+        if (c.lod && this.street?.has(h.char)) { if (this.street.ready(h)) this.street.step(c, h, dt); else if (c.follow) this.street.rest(c, h); }
+        if (h.mask && (L.fits || c.kin !== L)) this.masks?.on(c, h.mask);
         this.live++;
       } else if (h.d < farR && h.dEye > this.o.lod2R && this.imp && this.imp.add(h.char, h.x, h.y, h.z, h.ry, 1,
         L.m.clips[h.name].speed ? Math.floor(h.phase * IFR) % IFR : IFR, h.paints[0], h.paints[1], h.skin, eye)) {
@@ -2810,7 +2853,7 @@ export class Crowd {
           b.geo.attributes.aPaintPose.setXYZW(b.n, pa[0], pa[1], pa[2], pose.row);
           b.geo.attributes.paintB.setXYZ(b.n, pb[0], pb[1], pb[2]);
           b.geo.attributes.paintC.setXYZ(b.n, pc[0], pc[1], pc[2]);
-          b.n++; if (h.mask && lod < 2 && pose.head) this.masks?.far(_m, pose.head, h.char, h.mask, L.m.characters[h.char].scale);
+          b.n++; if (h.mask && lod < 2 && pose.head && L.fits) this.masks?.far(_m, pose.head, h.char, h.mask, L.m.characters[h.char].scale);
           for (let pi = 0; pi < pose.props.length; pi++) {
             const [pid, pm, skipLod2] = pose.props[pi];
             if (lod > 1 && skipLod2 || pid === h.living?.loadOff) continue;
@@ -2828,7 +2871,7 @@ export class Crowd {
           b.n++;
         }
       }
-    }
+    } catch (e) { fault(`person ${h.char}`, e); }
     this.masks?.end();
     if (this.imp) { this.imp.end(); if (!this.imp.mesh.parent) this.parent.add(this.imp.mesh); }
     for (const b of this.batches.values()) {

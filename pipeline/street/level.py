@@ -15,7 +15,7 @@ import subprocess
 from pathlib import Path
 
 from . import dated, rules
-from .check import DATA, NOTES, ROOT, scene
+from .check import DATA, NOTES, ROOT, looked_at, scene
 from .check import street as faults
 from .game import small
 
@@ -26,7 +26,7 @@ Z, W, H = 12, 4096, 4096  # the squares of 800 m over the map (the street tiles'
 REACH = 25  # m to each side of a street that is only being measured
 BEHIND = 7  # m behind the farthest measured front: the houses it stands for
 ROADS = ("motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "service", "pedestrian", "road")
-SEEN = {"mapillary": "ảnh Mapillary", "kartaview": "ảnh KartaView", "osm": "OpenStreetMap", "overture": "Overture", "openbuildings": "Open Buildings", "web": "ảnh trên mạng"}
+SEEN = {"mapillary": "ảnh Mapillary", "kartaview": "ảnh KartaView", "osm": "OpenStreetMap", "overture": "Overture", "openbuildings": "Open Buildings", "web": "ảnh trên mạng", "google_look": "nhìn và đo từ Google Maps"}
 KIND = {"fronts": "mặt tiền", "numbers": "số nhà", "boards": "biển hiệu", "blades": "biển vẫy", "trees": "cây", "pits": "ô trồng cây", "signs": "biển báo", "lamps": "đèn", "furniture": "đồ trên vỉa hè",
         "kerbs": "bó vỉa", "openings": "lối vào hẻm", "ramps": "dốc lên lề", "paving": "gạch lát", "tactile": "gạch dẫn hướng", "covers": "nắp cống", "crossings": "vạch qua đường", "marks": "vạch kẻ đường",
         "bays": "ô đỗ xe", "cables": "dây điện", "ends": "hai đầu đường", "parking": "xe đỗ", "traffic": "xe chạy", "people": "người"}
@@ -123,6 +123,8 @@ def built(sid, D, F, text, ok, listed, root):
     unseen = [KIND.get(k, k) for k, c in (D.get("complete") or {}).items() if c.get("state") == "not visible"]
     if unseen:
         miss.append("ảnh không cho thấy: " + ", ".join(unseen))
+    if L := looked_at(D):
+        miss.append("chỉ thấy trên Google, chưa có người đọc thứ hai: " + ", ".join(f"{n} {KIND.get(k, k)}" for k, n in L.items()))
     if D.get("inferred"):
         miss.append(f"{D['inferred']:.0%} là suy đoán")
     O = {s: max([abs(f.get("o", 0)) for f in F if f.get("side") == s] or [REACH - BEHIND]) + BEHIND for s in ("left", "right")}

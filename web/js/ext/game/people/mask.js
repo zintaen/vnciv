@@ -32,7 +32,7 @@ if (vWorn.z > 0.5 && vWorn.x < 1.5 && vWorn.y > 0.2 && vWorn.y < 0.8) normal = n
   begin() { this.n = 0; this.near.length = 0; }
   put([c, pleated]) { const i = this.n++; this.mesh.setColorAt(i, col.set(c)); this.pleat.setX(i, pleated); return i; }
   /** On an older Character (chars.js) with or without its new figure. */
-  on(c, mask) { const w = this.n < MOST && this.way(c.id, c.spec.scale); if (w) this.near.push([c, w, this.put(mask)]); }
+  on(c, mask) { let w = this.n < MOST && this.way(c.id, c.spec.scale); const d = w && this.data.who[c.follow?.face]; if (d) w = [wayTo(d), w[1]]; /* (another's face: other.js) */ if (w) this.near.push([c, w, this.put(mask)]); }
   /** On one that is only an instance: at its place, head where its pose has it. */
   far(at, head, id, mask, k) { const w = this.n < MOST && this.way(id, k); if (w) this.mesh.setMatrixAt(this.put(mask), one.multiplyMatrices(at, head).multiply(w[1])); }
   end() { const m = this.mesh; m.count = this.n; m.visible = this.n > 0; if (!this.n) return; if (this.all.children.at(-1) !== m) this.all.add(m); /* (last: after whoever's bones it reads) */ m.instanceColor.needsUpdate = this.pleat.needsUpdate = m.instanceMatrix.needsUpdate = true; }

@@ -108,7 +108,6 @@ export function deriveSocialProfile(personaOrSeed, { region = "north", roleOverr
     if (role !== "linh_cuu_hoa") bravery = clamp01(bravery + 0.35); // (they step in: brain.js)
     lawfulness = clamp01(lawfulness + 0.4);
   } else if (role === "cu_gia") {
-    temper = clamp01(temper - 0.18);
     curiosity = clamp01(curiosity + 0.22);
     lawfulness = clamp01(lawfulness + 0.18);
   } else if (role === "hoc_sinh" || role === "sinh_vien") {

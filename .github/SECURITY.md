@@ -32,4 +32,4 @@ browser, missing security headers without a working attack, and rate-limit tunin
 
 ## Supported versions
 
-Only the current `main` branch, which is what https://atlasvn.online serves, receives fixes.
+Only the current `main` branch receives fixes; https://atlasvn.online serves the last version (the newest tag `v*`) and gets them with the next one.

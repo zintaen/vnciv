@@ -3,7 +3,7 @@ name: Gates
 # The landing gates (docs/agents/COMMON.md "Landing on main") on every pull request to main, as parallel jobs. Branch
 # protection requires the single job "gates" at the end, which fails unless every gate passed: shards can be added or
 # moved without touching the repository settings. A PR lands by auto-merge once "gates" is green and the branch is up
-# to date with main. Deploy stays in pages.yml (push to main).
+# to date with main. Deploy stays in pages.yml (a version's tag).
 # Data: the large web binaries (tools/store.py pull --web). The browser jobs read the tile archives through the test
 # server, which relays them from the tiles CDN when web/dev/ has no copy; the jobs that read the archive files
 # themselves (unit/node tests with data, validate_world) and main's tree in the memory job fetch them (pull --dev,

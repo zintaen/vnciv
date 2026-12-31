@@ -8,7 +8,8 @@ import { topOf } from "../geom.js";
 import { deckLift } from "../landmarks.js";
 import { segGrid } from "../../../core/space.js";
 import { shutIn } from "../logic/collide.js";
-import { largest, lowEdges, lowTops } from "./landmarks.js";
+import { railWall } from "../world/bridges.js";
+import { bridgeEdges, largest, lowEdges, lowTops } from "./landmarks.js";
 
 const WEB = new URL("../../../../", import.meta.url), file = (u) => readFileSync(fileURLToPath(u));
 A.configure({ base: WEB.href, fetch: async (u) => { try { const b = file(u); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; } catch { return { ok: false, status: 404 }; } } });
@@ -30,5 +31,9 @@ assert.deepEqual(largest([["far", 5, 0, 400], ["near", 5, 10, 60], ["behind", 50
   // set down in there, between its edge and the walls of the map: shut in; beside it, and in a yard of plain walls: not
   const G = segGrid(E, () => 0.01), edge = (x, y, r) => G.clear(x, y, r) < r, walls = (x, y, r) => Math.abs(x - 100) < 8 + r && Math.abs(y - 50) < 3 + r, yard = (x, y, r) => Math.max(Math.abs(x - 100), Math.abs(y - 50)) > 12 - r;
   assert.ok(shutIn(91, 50, walls, edge)); assert.ok(!shutIn(89, 50, walls, edge)); assert.ok(!shutIn(89, 50, yard, () => false)); }
+// a modelled bridge's parapet, 1.1 m high on the edge of a deck 6 m up, stops who walks on the deck and not who walks under it (Cầu Rồng's stopped nobody)
+{ const { BoxGeometry } = await import("../../../vendor/three/three.core.js"), g = new BoxGeometry(40, 1.1, 0.3); g.translate(0, 6.55, 5);
+  const R = bridgeEdges(g, { x: 0, y: 0, g: 0 }, (x, y) => (Math.abs(y) < 5 ? 6 : 0)), hit = railWall(R); assert.ok(R.length && R.every((q) => q[2] === 6 && q[5] === 6), JSON.stringify(R));
+  assert.ok(hit(3, -4.8, 0.3, [3, -4, 6])); assert.ok(!hit(3, -4.8, 0.3, [3, -4, 0])); assert.ok(!hit(3, -3, 0.3, [3, -2.5, 6])); }
 assert.ok(models > 5 && on > 500, `${models} models, ${on} places`); assert.ok(off < 0.02 * on, `${off} of ${on} places over 2 cm off`);
 console.log(`landmark floors ok: ${models} models, ${on} places on their own paving, ${off} over 2 cm off`);

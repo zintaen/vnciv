@@ -1,6 +1,6 @@
 """Makes the picture of every model that has none yet, or whose file has changed, for the asset manager's library: from the
 model itself, front corner, in the page's own viewer (web/dev/assets_viewer.js portrait). They lie in
-data/interim/model_pictures, local, in no commit. A model that is opened on the page
+data/interim/model_pictures of the main folder, for all worktrees, in no commit. A model that is opened on the page
 gets its picture anyway. --all: every one again.
 
     python -m pipeline serve 8795 &
@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 
 base, every = ([a for a in sys.argv[1:] if a != "--all"] or ["http://127.0.0.1:8765/"])[0], "--all" in sys.argv
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--use-angle=metal", "--enable-gpu"] if sys.platform == "darwin" else [])
+    b = p.chromium.launch(channel="chromium", args=["--use-angle=metal"]) if sys.platform == "darwin" else p.chromium.launch()
     todo, done, bad = None, 0, []
     while todo is None or todo:
         page = b.new_page(viewport={"width": 1280, "height": 800})  # (a new page every 60: what a page has loaded stays in it)

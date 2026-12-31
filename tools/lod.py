@@ -26,6 +26,7 @@ from kitpacks import gather, write  # noqa: E402
 OUT = ROOT / "web/assets/game"
 BLENDER = shutil.which("blender") or "/opt/homebrew/bin/blender"
 CLASSES = ("building", "human", "landmark", "prop", "vehicle")
+TREE_SCREEN = 0.4  # a tree's LOD0 (its own bent leaves) only within some 45 m: a street of old trees had them all at LOD0, 70 m away
 BUDGETS = {
     # share: the level's triangles / LOD0's; screen: the level is used while the asset's bounding-sphere diameter
     # covers at least this fraction of the view height (at refViewH pixels or more; lower views scale it down);
@@ -44,7 +45,7 @@ RULES = (
     "extent, never under 12 triangles per part left, since forcing a box below that makes spikes; a level that does not drop below the level before is "
     "left out, in triangles or, for a kit pack, in gzip bytes). Levels are fetched one file per pack and level, when "
     "an instance first falls in that level's band (assets.js needLevel), never all up front. Levels switch by the asset's projected size: LOD0 while its bounding-sphere diameter covers >= 25 % of "
-    "the view height, LOD1 >= 10 %, LOD2 >= 4 %, LOD3 below (fractions at a 1080 px tall view). At 4 % of a 1080 px view an asset is ~43 px tall, where "
+    "the view height (a tree: 40 %), LOD1 >= 10 %, LOD2 >= 4 %, LOD3 below (fractions at a 1080 px tall view). At 4 % of a 1080 px view an asset is ~43 px tall, where "
     "6 % of its triangles still keep the silhouette. Tier 'real' (near-photoreal PBR, desktop, <= 8 ms/frame) uses the "
     "levels as they are and textures up to 2048 px; tier 'clean' (weak desktop / integrated GPU, <= 16 ms/frame) shifts "
     "every asset one level coarser (lodBias 1) and caps textures at 1024 px. "
@@ -146,6 +147,7 @@ def main():
     ap.add_argument("--kind", choices=["kit", "textured"], default="kit")
     ap.add_argument("--class", dest="cls", choices=CLASSES, default="prop")
     ap.add_argument("--tiers", default="1,2,3")
+    ap.add_argument("--letters", action="store_true", help="LOD1 keeps written words whole: a pack with signs (railway)")
     ap.add_argument("--encoder")
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--manifest")
@@ -173,7 +175,7 @@ def main():
         cmd = [BLENDER, "-b", "--factory-startup", "-P", str(ROOT / "tools/blender/lod.py"), "--",
                "--src", str(tmp / "src.glb"), "--kind", a.kind, "--pack", a.pack, "--out", str(tmp),
                "--stats", str(tmp / "stats.json"), "--levels", ",".join(map(str, levels)), "--shares", per("share"), "--cull", per("cull"),
-               "--min-tris", str(BUDGETS["minTris"]), "--bake-size", str(size)] + (["--atlas", a.atlas] if a.kind == "kit" and Path(a.atlas).exists() else [])
+               "--min-tris", str(BUDGETS["minTris"]), "--bake-size", str(size)] + (["--letters"] if a.letters else []) + (["--atlas", a.atlas] if a.kind == "kit" and Path(a.atlas).exists() else [])
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode or not (tmp / "stats.json").exists():
             fail(f"Blender failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}")
@@ -207,7 +209,7 @@ def main():
         assets = {}
         for name, st in stats.items():
             lods = [{"level": int(lv), "file": files[int(lv)][0], "tris": v["tris"], "verts": v["verts"],
-                     "bytes": files[int(lv)][1], "screen": BUDGETS["lod"][int(lv)]["screen"]}
+                     "bytes": files[int(lv)][1], "screen": TREE_SCREEN if lv in (0, "0") and name.startswith("tree_") else BUDGETS["lod"][int(lv)]["screen"]}
                     for lv, v in sorted(st["lods"].items(), key=lambda x: int(x[0])) if int(lv) in files]
             e = {"pack": a.pack, "kind": a.kind, "class": a.cls, "radius": st["radius"], "lods": lods}
             if st.get("impostor"):  # (its last level: crossed cards textured from this render atlas)

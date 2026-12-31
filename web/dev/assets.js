@@ -8,7 +8,7 @@ import { createViewer } from "./assets_viewer.js";
 import { initVehiclesStudio } from "./assets_vehicles.js";
 import { initPeopleStudio } from "./assets_people.js";
 import { initPlain } from "./assets_plain.js";
-import { getDoc, loadReview, reviewGeneral, markOf, faultOf, dateOf, reviewCard, editPanel, markPill, markMatches, markOptions } from "./assets_edit.js";
+import { SB, getDoc, loadReview, reviewGeneral, markOf, faultOf, dateOf, reviewCard, editPanel, markPill, markMatches, markOptions } from "./assets_edit.js";
 import {
   DOM_VI,
   DOM_TONE,
@@ -39,7 +39,6 @@ import {
 
 const P = new URLSearchParams(location.search);
 const SAND = P.get("sandbox") === "1";
-const SB = SAND ? "&sandbox=1" : "";
 const $ = (s, root = document) => root.querySelector(s);
 
 const getJ = async (u) => {
@@ -1469,7 +1468,7 @@ addEventListener("keydown", (e) => {
   if (e.isComposing || e.keyCode === 229) return;
   const tag = document.activeElement?.tagName;
   const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-  if (e.key === "/" && !typing) {
+  if (e.key === "/" && !typing && $("#global-q").offsetParent) {
     e.preventDefault();
     $("#global-q").focus();
   } else if (e.key === "Escape" && $("#modal-root").innerHTML) {
@@ -1483,10 +1482,15 @@ addEventListener("keydown", (e) => {
 });
 
 /** The page of a hash: a vehicle, a person, what the game's picker found by its model, or a catalog id. */
-const PAGES = { home: "overview", kho: "entities", pho: "streets" }; // the plain view's pages, and their like in the technical one
+const PAGES = { home: "overview", kho: "entities", pho: "streets", danhmuc: "entities" }; // the plain view's pages, and their like in the technical one
+let known = false; // the library is read
 async function openHash(raw) {
+  if (!known) return; // (whatever stands in the address by then is opened)
   let id = raw;
-  if (!raw || PAGES[raw]) { if (plain.on()) plain.page(raw || "home"); else if (raw) setView(PAGES[raw]); return; }
+  const page = raw.split("/")[0]; // ("danhmuc/p=HCM": the catalogue keeps its place there)
+  const root = document.documentElement; // in HQ the switch belongs to a model: the catalogue is for everybody (a grid of file names says nothing about streets)
+  if (root.hasAttribute("data-hq") && (page === "danhmuc" || raw && !PAGES[page])) root.toggleAttribute("data-tech", page !== "danhmuc" && localStorage.getItem("vnciv-assets-tech") === "1");
+  if (!raw || PAGES[page]) { if (plain.on()) plain.page(page || "home"); else if (raw) setView(PAGES[page]); return; }
   if (raw.startsWith("model=")) {
     id = archetypeOfModel(raw.slice(6).split(","), S.all);
     if (fromGame()) showPicked(!!id);
@@ -1507,7 +1511,9 @@ addEventListener("storage", (e) => { if (e.key === HIT && fromGame()) setTimeout
 const plain = initPlain({ S, viewer, vehiclesStudio, peopleStudio, spriteOf, drawSprite, refs: refSheetsStore, setTheme,
   toTech: () => { if (hashNow()) openHash(hashNow()); else setView("overview"); }, toPlain: () => openHash(hashNow()) });
 window.__assets.plain = plain;
-await Promise.all([loadData(true), plain.load()]);
+const first = Promise.all([loadData(true), plain.load()]);
+if (hashNow().split("/")[0] === "danhmuc" && (plain.on() || document.documentElement.hasAttribute("data-hq"))) { document.documentElement.removeAttribute("data-tech"); plain.page("danhmuc"); window.__ready = true; } // (the catalogue has files of its own: it waits for no library)
+await first; known = true;
 populateFilters();
 renderList();
 

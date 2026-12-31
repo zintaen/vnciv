@@ -1,4 +1,4 @@
-// NPC Utility AI brain and NPC-NPC traffic/peer interactions.
+// NPC Utility AI brain.
 // Pure JS (no DOM / three.js).
 import { STIMULI } from "./stimulus.js";
 import { desiredSchedule, isChild } from "./traits.js";
@@ -68,17 +68,22 @@ export function evaluateNpcDecision(npc, ctx = {}) {
       } else if (npc.profile?.isSecurity && hpRatio >= 0.35) { // (a guard parts them, and strikes nobody)
         push("part", 1.85, s.actorId, { x: s.x, y: s.y }, "part_people", true);
       } else if (isVictim) {
-        if (traits.bravery + traits.temper >= 1.05 && hpRatio >= 0.35) {
-          push("fight_back", 1.7 + traits.temper * 0.6, s.actorId, { x: s.x, y: s.y }, s.type === STIMULI.PUNCH ? "hit_angry" : "bumped_mild", true); // (a crash is no challenge to a fight)
+        const crash = s.type === STIMULI.VEHICLE_IMPACT; // (a crash is no challenge to a fight: fewer than one in thirty; the others stand and look what happened, one in four with a word)
+        if (crash && (s.mild || !(traits.temper > 0.8 && traits.bravery > 0.75))) {
+          push("gawk_crowd", 1.7, s.actorId, { x: npc.x, y: npc.y, lookAt: { x: s.x, y: s.y } }, !s.mild && traits.temper > 0.67 ? "bumped_mild" : null, true);
+        } else if (traits.bravery + traits.temper >= 1.05 && hpRatio >= 0.35) {
+          push("fight_back", 1.7 + traits.temper * 0.6, s.actorId, { x: s.x, y: s.y }, s.type === STIMULI.PUNCH ? "hit_angry" : "bumped_mild", true);
         } else {
           push("flee", 1.65 + (1 - traits.bravery) * 0.6, s.actorId, awayPos(npc, s.x, s.y), "flee_scared", true);
         }
       } else {
         // Bystander reaction: flee if timid, call police if lawful, gawk & film if curious (classic VN street scene!)
-        if (traits.bravery < 0.4 && s.dist < 10) {
+        if (s.type === STIMULI.VEHICLE_IMPACT && s.dist < 14 && traits.friendliness >= 0.4 && nearNpcs.filter((o) => o.id !== npc.id && o.intent?.action === "help" && o.intent.targetId === s.targetId).length < 2) { // (whoever has fallen is helped: the nearest two)
+          push("help", 1.6, s.targetId, { x: s.x, y: s.y }, "care", true);
+        } else if (traits.bravery < 0.4 && s.dist < 10 && s.type === STIMULI.PUNCH) {
           push("flee", 1.25 + (0.45 - traits.bravery), s.actorId, awayPos(npc, s.x, s.y), "flee_scared", true);
         }
-        if (traits.lawfulness >= 0.6 && s.severity >= 0.55) {
+        if (traits.lawfulness >= 0.6 && s.severity >= 0.55 && !s.mild) {
           push("call_police", 1.05 + traits.lawfulness * 0.45, s.actorId, { x: s.x, y: s.y }, "call_police", false);
         }
         if (traits.curiosity >= 0.52 && traits.bravery >= 0.32 && s.dist >= 3.5 && s.dist <= 16) {
@@ -141,36 +146,4 @@ export function evaluateNpcDecision(npc, ctx = {}) {
     npc.pendingChatter = (ctx.say || pickChatter)(best.chatterKind, npc.profile, Math.floor(now) + (npc.seed || 0), ctx.say ? npc : false);
   }
   return npc.intent;
-}
-
-/**
- * Detect close NPC-NPC vehicle fender-benders so AI drivers stop briefly to argue and cause honking traffic jams.
- */
-export function detectAiTrafficFenderBenders(vehicles, npcMap, bus, now = 0) {
-  const incidents = [];
-  for (let i = 0; i < vehicles.length; i++) {
-    const a = vehicles[i];
-    if (a.controller !== "ai" || a.arguingUntil > now) continue;
-    for (let j = i + 1; j < vehicles.length; j++) {
-      const b = vehicles[j];
-      if (b.controller !== "ai" || b.arguingUntil > now) continue;
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
-      const minD = (a.r || 1.2) + (b.r || 1.2);
-      const speedDiff = Math.abs((a.drive?.v ?? 0) - (b.drive?.v ?? 0));
-      if (d < minD && speedDiff > 1.5) {
-        a.arguingUntil = now + 4500;
-        b.arguingUntil = now + 4500;
-        if (a.drive) a.drive.v = 0;
-        if (b.drive) b.drive.v = 0;
-        const da = npcMap?.get(a.driverId);
-        if (da) da.pendingChatter = pickChatter("traffic_jam_honk", da.profile, Math.floor(now));
-        if (bus) {
-          bus.emit({ type: STIMULI.TRAFFIC_JAM, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, actorId: a.id, severity: 0.6 }, now);
-          bus.emit({ type: STIMULI.HORN, x: b.x, y: b.y, actorId: b.id, severity: 0.5 }, now);
-        }
-        incidents.push({ a: a.id, b: b.id, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-      }
-    }
-  }
-  return incidents;
 }

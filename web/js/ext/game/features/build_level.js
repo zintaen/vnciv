@@ -17,7 +17,7 @@ export function show(S, v) {
   on = v; last = 0;
   try { localStorage.setItem(KEY, v ? "on" : "off"); } catch { /* this session only */ }
   if (!v) T?.off();
-  S.el?.querySelector(".gm-levels")?.toggleAttribute("hidden", !v);
+  if (S.el) { if (v) legend(S); S.el.querySelector(".gm-levels")?.toggleAttribute("hidden", !v); }
   S.kick?.();
 }
 /** The stand-in block the player stands before: its height in m, or 0. What is measured or has a model of its own is none. */
@@ -48,12 +48,17 @@ function boxes(S) {
     e.innerHTML = `<i style="width:10px;height:10px;border-radius:3px;flex:none"></i><b style="font-weight:600"></b>`;
     const w = document.createElement("small"); w.className = "gm-block"; w.style.cssText = "display:block;font:400 10.5px/14px var(--sans, system-ui);opacity:.85;text-wrap:balance";
     place.append(e, w);
-    const k = document.createElement("div"); k.className = "gm-levels"; k.hidden = !on; k.setAttribute("role", "note");
-    k.style.cssText = "position:absolute;right:8px;top:60px;padding:7px 10px;border-radius:12px;background:rgba(12,18,28,.62);color:#fff;font:500 11px/17px var(--sans, system-ui);pointer-events:none;max-width:290px";
-    k.innerHTML = `<b>${t("How far it is built")}</b>${SHOWN.map((l) => `<div style="display:flex;gap:6px;align-items:center"><i style="width:14px;height:14px;border-radius:3px;flex:none;background:url(${swatch(l).toDataURL()})"></i>${STATES[l].id} · ${nameOf(l)}</div>`).join("")}`;
-    S.el.append(k);
+    if (on) legend(S);
   }
   return [e, place.querySelector(".gm-block")];
+}
+/** What the levels' colours say; made when first shown: its pictures took 0.7 s of every loading on a slow machine. */
+function legend(S) {
+  if (S.el.querySelector(".gm-levels")) return;
+  const k = document.createElement("div"); k.className = "gm-levels"; k.setAttribute("role", "note");
+  k.style.cssText = "position:absolute;right:8px;top:60px;padding:7px 10px;border-radius:12px;background:rgba(12,18,28,.62);color:#fff;font:500 11px/17px var(--sans, system-ui);pointer-events:none;max-width:290px";
+  k.innerHTML = `<b>${t("How far it is built")}</b>${SHOWN.map((l) => `<div style="display:flex;gap:6px;align-items:center"><i style="width:14px;height:14px;border-radius:3px;flex:none;background:url(${swatch(l).toDataURL()})"></i>${STATES[l].id} · ${nameOf(l)}</div>`).join("")}`;
+  S.el.append(k);
 }
 function look(S) {
   const a = levelAtMap(...toMap(S.C, S.px, S.py)), B = a && boxes(S);

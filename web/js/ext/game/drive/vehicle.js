@@ -1,34 +1,18 @@
 // Role-play driving (G5c): the player's vehicle (arcade handling), its controls, parked vehicles to borrow, enter/exit
 // and bumps. Pure, no DOM, no three.js. Frame: local metres, x east, y north; heading h = atan2 (0 = east, counter-
 // clockwise), as roads.js. Handling numbers are game tuning (illustrative), not vehicle data; fuel-free; a collision
-// is a bump (the vehicle bounces and slows, nothing breaks, nobody is hurt).
+// is a bump here (the vehicle bounces and slows); what it dents, breaks and throws is worked out in blow.js and crash.js.
 import { pointAt, laneOffset, limitOf, LANE_W } from "./roads.js";
 import { WHO, parkBan } from "../../../core/law.js";
 import { now as clockNow, vnHour } from "../../../core/clock.js";
 import { bodyDiscs as bodyAt } from "../world/place.js";
-import { VEHICLE_SPECS, createDriveState, stepDriveDynamics, syncDriveVelocity, resolveWallImpact, integrateVelocityAndYaw } from "./specs.js";
+import { VEHICLE_SPECS, createDriveState, stepDriveDynamics, syncDriveVelocity } from "./specs.js";
 import { createVehicleHealth, speedScaleOf, resolveVehicleImpact, stepVehicleHealth, MAX_HP_BY_KIND } from "./damage.js";
 import { handling, lostEnergy, shareBlow } from "./blow.js";
-import { BODY, TWO_WHEELS, RIDER_KG, boxContact, collide, offBumper, riderThrow } from "./crash.js";
+import { BODY, TWO_WHEELS, RIDER_KG, boxContact, collide, offBumper, riderThrow, hullOf } from "./crash.js";
 
-/** Drivable kinds (G5a draws scooter, underbone, sedan, SUV, bus with wheels as separate nodes + 4 extended VN classes). */
-export const KINDS = {
-  scooter: { alat: 6, group: "bike", vmax: 22, rev: 2, accel: 3.2, brake: 7, wb: 1.3, steer: 0.6, grip: 9, r: 0.9, bike: true },
-  underbone: { alat: 6, group: "bike", vmax: 24, rev: 2, accel: 3, brake: 7, wb: 1.25, steer: 0.6, grip: 9, r: 0.9, bike: true },
-  sedan: { alat: 7, group: "car", vmax: 42, rev: 5, accel: 3.4, brake: 8, wb: 2.7, steer: 0.55, grip: 6, r: 2.2 },
-  suv: { alat: 6.5, group: "car", vmax: 40, rev: 5, accel: 3.1, brake: 8, wb: 2.8, steer: 0.52, grip: 5.5, r: 2.3 },
-  // the player's own xe đạp (B, owner 2026-12-06: 9.5 m/s pedalling, 12.7 with Shift): pace = the pedalling cap; free =
-  // no off-road slowdown (the player rides on grass and sidewalks as they walk there)
-  bicycle: { alat: 5, group: "bike", vmax: 12.7, pace: 9.5, rev: 1, accel: 4.5, brake: 6, wb: 1.16, steer: 0.6, grip: 9, r: 0.6, bike: true, free: true },
-  ambulance: { alat: 5.6, group: "car", vmax: 42, rev: 4.5, accel: 2.6, brake: 7.6, wb: 3.75, steer: 0.6, grip: 5.2, r: 2.9 },
-  bus: { alat: 3.5, group: "big", vmax: 27, rev: 3, accel: 1.4, brake: 5, wb: 6, steer: 0.6, grip: 4, r: 4.5 },
-  xichlo: { alat: 4.5, group: "bike", vmax: 7.5, pace: 5.8, rev: 1.2, accel: 2.6, brake: 5, wb: 1.5, steer: 0.65, grip: 8, r: 1.0, free: true },
-  bagac: { alat: 4.8, group: "bike", vmax: 16, pace: 13.5, rev: 2.5, accel: 2.8, brake: 6, wb: 1.62, steer: 0.6, grip: 7, r: 1.15 },
-  xuong: { alat: 3.0, group: "boat", vmax: 11, pace: 8.5, rev: 2.5, accel: 2.2, brake: 3.5, wb: 2.4, steer: 0.55, grip: 3.2, r: 1.4, watercraft: true, free: true },
-  boat_motor: { alat: 4.2, group: "boat", vmax: 18, pace: 14, rev: 3.5, accel: 3.2, brake: 4.5, wb: 3.0, steer: 0.52, grip: 3.8, r: 1.8, watercraft: true, free: true },
-};
-const OFFROAD = 0.45; // top speed share away from any road (pavements, grass): arcade
-const BIKE_PACE = 0.85; // a motorbike's pace on the gas: this share of the limit (city 50 / 60 → 43 / 51 km/h; game tuning)
+/** Drivable kinds: the one table (specs.js). */
+export const KINDS = VEHICLE_SPECS;
 const ROAD_D = 9; // m from a centre line still "on the road"
 
 /** The steering of the drawn model and its rider's hands (chars.js vehicle(), pose.js): + left there, st.steer + right. */
@@ -93,7 +77,7 @@ function applyCrashJolt(st, impactSpeed, sideSign = 0) {
 function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving = false, vh = null, input = null, now = 0, joltTarget = st } = {}) {
   if (!others?.length) return;
   syncDriveVelocity(st);
-  const [L, W] = BODY[st.kind] || [selfRadius * 2, selfRadius * 2], m = selfMass + (TWO_WHEELS.has(st.kind) && st.kind !== "bicycle" ? RIDER_KG : 0);
+  const [L, W] = hullOf(st) || [selfRadius * 2, selfRadius * 2], m = selfMass + (TWO_WHEELS.has(st.kind) && st.kind !== "bicycle" ? RIDER_KG : 0);
   for (const o of others) {
     const oMass = o.mass ?? (VEHICLE_SPECS[o.kind]?.mass || ((o.r || 1) >= 3.5 ? 8000 : 1200));
     let c;
@@ -146,86 +130,15 @@ function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving =
     st._syncV = st.v;
     st._syncMh = st.mh;
   }
+  clearOf(st, others, L, W);
+}
+
+/** Room between st (its box L x W) and others after a blow or a shove: what is movable gives way, else st does. */
+export function clearOf(st, others, L, W) {
   for (let k = 0; k < 3; k++) { // (a round bumper turns the push, one pushed out may stand in the next: until all are apart)
     let on = false; for (const o of others) { const c = o.L && boxContact({ x: st.x, y: st.y, h: st.h, L, W }, { x: o.x, y: o.y, h: o.h || 0, L: o.L, W: o.W }); if (!(c?.depth > 0.02)) continue; on = true; if (o.movable && !o.a) { /* (one of the traffic is where its sim has it) */ o.x -= c.nx * c.depth; o.y -= c.ny * c.depth; } else { st.x += c.nx * c.depth; st.y += c.ny * c.depth; } }
     if (!on) break;
   }
-}
-
-/** The speed the gas holds on a road: its limit (a motorbike BIKE_PACE of it), never over the kind's top speed; with
- * boost (Shift) or off any road graph, the top speed (the speed chip then warns when over the limit). */
-export function cruiseCap(st, boost = false, vmax = KINDS[st.kind].vmax) {
-  const K = KINDS[st.kind];
-  if (K.pace) return boost ? vmax : Math.min(vmax, K.pace); // (a bicycle: the rider's own pace, any road)
-  return boost || !st.limit ? vmax : Math.min(vmax, st.limit * (K.bike ? BIKE_PACE : 1));
-}
-
-/**
- * One step. input {throttle 0..1, brake 0..1, steer −1 (left)..1 (right), handbrake bool, honk bool, boost bool}; env {graph
- * (roads.buildGraph), hit(x, y, r) (logic.blocker's), others [{x, y, r, id}] (traffic agents, parked vehicles)}.
- * → events [{type: "bump", with: "building"|id, speed}, {type: "honk"}]. Updates st: x, y, h (nose), mh (motion
- * heading: drift-lite lag), v (m/s, < 0 reversing), steer (rad), lean (rad, bikes; + leans right), spin (wheel angle,
- * rad), limit (m/s or null), onRoad, hint {dx, dy, dh} (lane-keeping: the right-lane centre and its heading error).
- */
-export function stepVehicle(st, input, dt, env = {}) {
-  const K = KINDS[st.kind], S = VEHICLE_SPECS[st.kind] || K, ev = [];
-  dt = Math.min(dt, 0.1);
-  const prevV = st.v, prevH = st.h;
-  const thr = clamp(input.throttle || 0, 0, 1), brk = clamp(input.brake || 0, 0, 1);
-  const nr = K.watercraft ? null : (env.graph?.near(st.x, st.y, ROAD_D) || null);
-  st.onRoad = !!nr; roadOf(st, nr);
-  const vmax = K.vmax * (K.watercraft || nr || !env.graph || K.free ? 1 : OFFROAD);
-  const cap = cruiseCap(st, input.boost, vmax);
-
-  syncDriveVelocity(st);
-  const vCur = st.vx * Math.cos(st.h) + st.vy * Math.sin(st.h);
-  let accelDelta = 0;
-  if (thr > 0 && vCur >= -0.2) accelDelta += K.accel * thr * Math.max(0, 1 - (Math.max(0, vCur) / cap) ** 3) * dt;
-  if (thr > 0 && vCur > cap) accelDelta -= Math.min(vCur - cap, K.brake * 0.3 * dt);
-  if (brk > 0) {
-    if (vCur > 0.3) accelDelta -= Math.min(vCur, K.brake * brk * dt);
-    else accelDelta += Math.max(-K.rev - vCur, -K.accel * 0.6 * brk * dt);
-  }
-  if (thr > 0 && vCur < -0.2) accelDelta += Math.min(-vCur, K.brake * thr * dt);
-
-  const { yaw } = integrateVelocityAndYaw(st, S, {
-    steerCmd: input.steer || 0,
-    handbrake: !!input.handbrake,
-    waterSteerBoost: K.watercraft && (thr > 0 || brk > 0),
-    accelDelta,
-    noThrottleCoast: !thr && !brk,
-    cap: vmax,
-    dt,
-  });
-
-  if (K.bike) st.lean += (clamp(Math.atan((st.v * -yaw) / 9.81), -0.6, 0.6) - st.lean) * Math.min(1, 5 * dt);
-  if (K.watercraft) {
-    st.wake = clamp(Math.abs(st.v) / K.vmax, 0, 1);
-    st.roll += (clamp(-yaw * 0.35, -0.25, 0.25) - st.roll) * Math.min(1, 4 * dt);
-    st.bob = Math.sin(st.spin * 1.4) * 0.035 + st.wake * 0.03;
-  }
-  st.spin = (st.spin + (st.v * dt) / 0.3) % (2 * Math.PI);
-
-  if (K.watercraft && env.water) {
-    const shore = resolveWallImpact(st, env.water, K.r * 0.6, dt, { restitution: 0.20, scrub: 0.25, isWater: true });
-    if (shore) ev.push({ type: "bump", with: "shore", ...shore });
-  } else if (env.hit) {
-    const wall = resolveWallImpact(st, env.hit, K.r * 0.6, dt, { restitution: 0.25, scrub: 0.20 });
-    if (wall) {
-      ev.push({ type: "bump", with: "building", ...wall });
-      applyCrashJolt(st, wall.normalSpeed, 0);
-    }
-  } else {
-    st.x += st.vx * dt;
-    st.y += st.vy * dt;
-  }
-
-  resolveOtherVehicles(st, env.others, K.r * 0.6, S.mass || 500, ev, { isLiving: false, joltTarget: st });
-
-  st.honk = Math.max(0, st.honk - dt);
-  if (input.honk && st.honk <= 0) { st.honk = 1.2; ev.push({ type: "honk" }); }
-  stepSuspension(st, dt, prevV, prevH, input);
-  return ev;
 }
 
 /** The limit where st drives (the sign standing there first, as the traffic reads it: core/law.js) and the lane-keeping hint. */
@@ -286,7 +199,7 @@ export function planParked(g, seed = 1, { every = 45, cap = 400, near = null, ra
         if (near && Math.hypot(tmp[0] - near.x, tmp[1] - near.y) > radius) continue;
         let discs = null, body = null;
         if (space) { // the body's inner side 0.3 m behind the drawn kerb (the graph's lanes and the drawn width may differ)
-          const [W, L] = body = size?.(kind) || [KINDS[kind].bike ? 0.7 : 1.9, KINDS[kind].bike ? 2 : 4.6];
+          const [W, L] = body = size?.(kind, out.length) || [KINDS[kind].bike ? 0.7 : 1.9, KINDS[kind].bike ? 2 : 4.6];
           pointAt(e, s, dir, off0, tmp);
           const c0 = space.clear(tmp[0], tmp[1], 12);
           if (!(c0 > -12 && c0 < 12)) continue; // (no drawn carriageway there: the graph's road is not drawn)
@@ -294,7 +207,7 @@ export function planParked(g, seed = 1, { every = 45, cap = 400, near = null, ra
           const car = !KINDS[kind].bike; if (car && -c0 < W + 1.3) continue;
           pointAt(e, s, dir, off0 - c0 + (car ? -W / 2 - 0.2 : W / 2 + 0.3), tmp);
           if (car ? space.clear(tmp[0], tmp[1]) > -W / 2 : space.clear(tmp[0], tmp[1]) < W / 2 + 0.2) continue; // (another carriageway close by)
-          discs = bodyAt(tmp[0], tmp[1], tmp[2], W, L);
+          discs = bodyAt(tmp[0], tmp[1], tmp[2], W, L, true); // (its corners too: a tail's corner stood 12 cm in a post, Cao Bằng)
           if (discs.some(([x, y, rr]) => space.hit(x, y, rr) || space.wet(x, y) || space.rail?.(x, y) < 0.8) || occ?.hits(discs, (k) => k !== "parked") || taken.some((d) => discs.some((q) => Math.hypot(d[0] - q[0], d[1] - q[1]) < d[2] + q[2]))) continue;
         } else {
           const nr = g.near(tmp[0], tmp[1], 10);
@@ -327,7 +240,7 @@ export const BOARD_V = 5; // m/s: the way to the saddle or the door is run
 /** The way of someone on foot at (x0, y0) to (sx, sy) at the left side of the vehicle v {kind, x, y, h}: straight, or from
  *  its right side round its nearer end, never through it. → {pts, len}; at(u 0..1) → [x, y, dx, dy (the way it goes)]. */
 export function boardPath(x0, y0, sx, sy, v) {
-  const c = Math.cos(v.h), s = Math.sin(v.h), [L, W] = BODY[v.kind] || BODY.sedan, f = (x0 - v.x) * c + (y0 - v.y) * s, l = -(x0 - v.x) * s + (y0 - v.y) * c;
+  const c = Math.cos(v.h), s = Math.sin(v.h), [L, W] = hullOf(v) || BODY.sedan, f = (x0 - v.x) * c + (y0 - v.y) * s, l = -(x0 - v.x) * s + (y0 - v.y) * c;
   const pts = [[x0, y0]], end = (Math.sign(f) || -1) * (L / 2 + 0.4), put = (a, b) => pts.push([v.x + a * c - b * s, v.y + a * s + b * c]);
   if (l < 0 && Math.abs(f) < L / 2) put(end, Math.min(l, -W / 2 - 0.2));
   if (l < 0 || (Math.abs(f) > L / 2 && l < W / 2 + 0.2)) put(end, W / 2 + 0.2);
@@ -350,7 +263,7 @@ export function exit(list, st, ...hits) {
   if (Math.abs(st.v) >= 1) return null;
   list.push({ id: `x${++exits}`, kind: st.kind, x: st.x, y: st.y, h: st.h, ...(st.health ? { health: st.health } : {}) });
   const w = KINDS[st.kind].r * 0.6 + 0.8;
-  for (const hit of hits.length ? hits : [null]) for (const [ox, oy] of [[0, w], [0, -w], [-(BODY[st.kind]?.[0] || 4) / 2 - 0.6, 0]]) { // in the vehicle frame: +y left; behind it, past its tail
+  for (const hit of hits.length ? hits : [null]) for (const [ox, oy] of [[0, w], [0, -w], [-(hullOf(st)?.[0] || 4) / 2 - 0.6, 0]]) { // in the vehicle frame: +y left; behind it, past its tail
     const x = st.x + Math.cos(st.h) * ox - Math.sin(st.h) * oy, y = st.y + Math.sin(st.h) * ox + Math.cos(st.h) * oy;
     if (!hit || !hit(x, y, 0.4)) return { x, y, yaw: toYaw(st.h) };
   }
@@ -386,7 +299,7 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
   const v0x = st.vx, v0y = st.vy; // (a rider thrown by a wall flies on with it)
   const dynEv = stepDriveDynamics(dyn, {
     ...input,
-    offroad: !nr && !!env.graph && !K.free,
+    offroad: !nr && !!env.graph && !K.free, limit: st.limit,
     speedScale: speedScaleOf(vh), hurt: handling(vh, st.kind),
   }, clamp(dt, 0.001, 0.1), { now, water: env.water, hit: env.hit, mu: env.mu });
   for (const de of dynEv) {

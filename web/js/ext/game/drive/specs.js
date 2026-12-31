@@ -346,7 +346,7 @@ export function resolveWallImpact(st, hitFn, r, dt, { restitution = 0.25, scrub 
 
 /**
  * Step 2D vehicle velocity vector, yaw inertia, lateral grip/drift, and rolling drag for one step.
- * Shared by both `stepDriveDynamics` and `stepVehicle`.
+ * Used by `stepDriveDynamics`.
  */
 export function integrateVelocityAndYaw(st, K, { steerCmd = 0, handbrake = false, waterSteerBoost = false, accelDelta = 0, noThrottleCoast = false, cap = Infinity, slope = 0, grip = 1, dt = 0.016 } = {}) {
   syncDriveVelocity(st);
@@ -421,9 +421,11 @@ function gearCurve(spec, v) {
   return { gear: 1, mult: 1, rpm: 0.2 };
 }
 
+/** On a road the gas alone holds a vehicle at what is allowed there, a motorbike at this share of it (city 50 / 60 → 43 / 51 km/h; game tuning); faster only on purpose, with boost (Shift). */
+export const BIKE_PACE = 0.85;
 /**
  * Advance vehicle dynamics by dt (seconds).
- * input: { throttle, brake, steer, handbrake, boost, pedalTap, slope, offroad, speedScale, hurt (blow.js handling) }
+ * input: { throttle, brake, steer, handbrake, boost, pedalTap, slope, offroad, limit (m/s allowed where it drives, or null), speedScale, hurt (blow.js handling) }
  * env: { hit(x,y,r), water(x,y), now, mu (the ground's friction: who rides on two wheels asks no more of the tyres than they give, in bends and braking together;
  *   the handbrake locks the wheel whatever the ground: physics/ride.js) }
  * Returns events: [{ type: "wheel_lift"|"bump"|"stall"|"gear_shift", ... }]
@@ -450,6 +452,8 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
   const baseCap = K.pace && !boost ? Math.min(K.vmax, K.pace) : K.vmax;
   const hurt = input.hurt || SOUND; // (blow.js handling: what its broken parts leave)
   let cap = hurt.power > 0 ? Math.min(baseCap * terrainMult * scale * hurt.power, hurt.cap) : 0;
+
+  const held = !K.pace && !boost && input.limit > 0 ? Math.min(cap, input.limit * (K.bike ? BIKE_PACE : 1)) : cap; // (the gas goes no further; who was faster is slowed gently, and only while on the gas)
 
   // Human-powered fatigue and recovery (bicycle, xichlo, xuong)
   if (isHumanPowered(st.kind)) {
@@ -506,8 +510,9 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
       accelGain *= (st.exhausted ? 0.58 : boost ? 1.32 : 1.0) * pulse;
     }
 
-    const headroom = Math.max(0, 1 - (Math.max(0, vCur) / Math.max(0.5, cap)) ** 3);
+    const headroom = Math.max(0, 1 - (Math.max(0, vCur) / Math.max(0.5, Math.min(held, cap))) ** 3);
     accelDelta += accelGain * driveInput * headroom * dt;
+    if (held < cap && vCur > held) accelDelta -= Math.min(vCur - held, K.brake * 0.3 * dt);
   } else if (K.propulsion === "geared" && K.gears) {
     const g = gearCurve(K, vCur);
     st.gear = g.gear;

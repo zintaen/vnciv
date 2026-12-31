@@ -1,19 +1,27 @@
 // Street things a vehicle (or a runner) knocks over: what each weighs, how it falls apart, and the model cut into the
 // pieces that fly (world/debris.js moves them). The kit (systems/kit.js loosen) takes the thing out of the street and
 // puts it back when its last piece is gone and nobody looks.
+import { fail } from "../../../core/rules/material.js";
 import { BufferAttribute, BufferGeometry, Color, Group, Vector3 } from "../../../vendor/three/three.module.js";
 
-/** kg (typical, filled); v: m/s from which it gives way (a runner, 65 kg, moves what is light); clay: breaks into shards
- *  of its colour, the plant falls out; bike: a parked motorbike, which falls as the vehicle it is. */
+/** kg (typical, filled); v: m/s from which it gives way (a runner, 65 kg, moves what is light); clay: [m² of its wall, m thick]
+ *  (estimated from the models' size): it breaks into shards of its colour, the plant falls out; bike: a parked motorbike, which falls as the vehicle it is. */
 export const THINGS = {
   stool_plastic: { kg: 1.2, v: 1.2 }, stools_set: { kg: 9, v: 1.6 }, table_plastic: { kg: 5, v: 1.4 }, tra_da: { kg: 14, v: 2 }, sign_frame_v: { kg: 9, v: 1.8 },
-  ban_tho_ong_dia: { kg: 7, v: 1.8 }, o_du_via_he: { kg: 22, v: 2.5 }, pot_plant: { kg: 14, v: 2.2, clay: true }, pot_tall: { kg: 28, v: 3, clay: true }, planter_box: { kg: 60, v: 3.5, clay: true },
+  ban_tho_ong_dia: { kg: 7, v: 1.8 }, o_du_via_he: { kg: 22, v: 2.5 }, pot_plant: { kg: 14, v: 2.2, clay: [0.45, 0.015] }, pot_tall: { kg: 28, v: 3, clay: [0.7, 0.02] }, planter_box: { kg: 60, v: 3.5, clay: [1.1, 0.025] },
   stall_cart: { kg: 85, v: 2.5 }, stall_banhmi: { kg: 75, v: 2.5 }, stall_coffee: { kg: 65, v: 2.5 }, stall_nuocmia: { kg: 95, v: 2.5 },
   sign_street: { kg: 30, v: 4, post: true },
   moto_park_scooter: { kg: 115, v: 1, bike: "scooter" }, moto_park_underbone: { kg: 105, v: 1, bike: "underbone" },
 };
 /** Half extents (m) of a sign's post on the ground (the other things: world/place.js FRONT_BODY). */
 export const POST = 0.08;
+let CLAY = null;
+/** data/game/physics.json, once at the start (live.js): what clay stands. Without it pots only fall over. */
+export const setClay = ({ materials: { ceramic: m } }) => { CLAY = { state: m.state, fails: m.fails, thick: m.thick.v, holds: m.holds.v, through: m.through.v }; };
+/** Whether thing `name` breaks when its own weight at v m/s goes into its wall. */
+export const shatters = (name, v) => { const { kg, clay } = THINGS[name] || {}; return !!(clay && CLAY) && fail(CLAY, 0.5 * kg * v * v, ...clay).degree > 0; };
+/** Kit thing `name` at (x, y) out of the street, whatever else stands on the spot stays: what throwThing() needs of it, or null. */
+export function pullOne(W, name, x, y) { const all = W.loosen?.({ x, y, h: 0, L: 0.02, W: 0.02 }, 99) || [], t = all.find((e) => e.name === name && Math.hypot(e.x - x, -e.z - y) < 0.1); for (const e of all) if (e !== t) e.back(); return t || null; }
 
 /** The triangles idx (vertex triples of g; groups: [start, count, material] over them) as a geometry of its own. */
 export function cutOut(g, idx, groups = null) {
@@ -86,7 +94,7 @@ const cache = new Map();
 export function throwThing(debris, t, vx, vy) {
   const spec = THINGS[t.name], v = Math.hypot(vx, vy), c = Math.cos(t.yaw), s = Math.sin(t.yaw);
   let parts = cache.get(t.name); if (!parts) cache.set(t.name, (parts = pieces(t.name, t.g)));
-  const smash = spec.clay && v > 4.5, home = new Vector3(t.x, t.y + 0.4, t.z), left = { n: 0 }, gone = () => { if (--left.n <= 0) t.back?.(); };
+  const smash = shatters(t.name, v), home = new Vector3(t.x, t.y + 0.4, t.z), left = { n: 0 }, gone = () => { if (--left.n <= 0) t.back?.(); };
   parts.forEach((q, i) => {
     if (q.clay && smash) {
       const hex = `#${new Color(...(t.pa || [0.45, 0.2, 0.12])).getHexString()}`;

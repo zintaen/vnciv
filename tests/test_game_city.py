@@ -5,6 +5,7 @@ import json
 import re
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pipeline import sources
 from pipeline.build import game_city as G
@@ -274,6 +275,9 @@ class Helpers(unittest.TestCase):
             self.assertAlmostEqual((q[2][1] - r[2][1]) * 110613, -12, delta=0.1)
             self.assertIsNone(G.true_place(far, "ms"))
             self.assertIsNotNone(G.true_place(far, "google"))
+            x, y = (sum(p[i] for p in far) / len(far) for i in (0, 1))
+            with mock.patch.object(G, "houses_alone", lambda: [["ms", x, y, 1, 1]]):  # (named one by one: nothing speaks against it)
+                self.assertEqual(G.true_place(far, "ms"), far)
         finally:
             G._SHIFT = was
         for wid, t, ll in osm_fixes.ways():  # (an added way hangs on OSM's own node of the way it joins)

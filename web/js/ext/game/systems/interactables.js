@@ -23,6 +23,7 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
     items.push({ kind: "landmark", data: l, x: l.x, y: l.y, r: 45, lab, mk, up: h + 4, own: fig ? 6 : 45 }); // (up, own: mode.js clearTop, a wall in front of the name)
   }
   const crowd = occ ? [] : crowds(C, sp, w.popRec), stalls = occ ? [] : marketStalls(C, sp); // (world/place.js: off carriageways, buildings and water; occupier_built: none)
+  (w.heed ||= []).push(...stalls); // (world/boned.js heeded)
   for (const m of C.markets || []) {
     const lab = known(m) ? label(m.name, null, { plain: true }) : null; if (lab) { lab.position.set(m.x, gnd(m.x, m.y) + 8, -m.y); scene.add(lab); }
     items.push({ kind: "market", data: m, x: m.x, y: m.y, r: 16, lab, up: 8, own: 25 });

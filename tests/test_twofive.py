@@ -57,7 +57,9 @@ class TwoFive(unittest.TestCase):
         chars = json.loads((WEB / "assets/game/chars/chars.json").read_text())["characters"]
         char_models = {f"char_{cid}" for cid in chars}
 
-        expected = {f"veh_{k}" for k in kinds} | mapped | lma_models | place_models | cat_models | char_models
+        # (three are out of the traffic until they are built anew, web/js/ext/street/fleet.js: the map meets them nowhere, so the bake has no picture of them)
+        streets = {n for n in kit["assets"] if n.startswith("st_")} - {"st_car_mazda_2", "st_car_hyundai_kona", "st_moto_piaggio_liberty"}  # (street/fleet.js: what the traffic is)
+        expected = {f"veh_{k}" for k in kinds} | streets | mapped | lma_models | place_models | cat_models | char_models
         missing = sorted(expected - set(idx["models"].keys()))
         self.assertEqual(missing, [], f"missing models in sprites.json (rerun tools/twofive_bake.py): {missing}")
 

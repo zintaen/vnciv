@@ -25,11 +25,6 @@ export function parseGfs(doc) {
   return pts;
 }
 
-/** 0 = no streaks (under 0.5 mm/h: drizzle is left out), else rain strength 0.3 / 0.65 / 1: under 1, under 4, more. */
-export function rainLevel(mm) {
-  return !(mm >= 0.5) ? 0 : mm < 1 ? 0.3 : mm < 4 ? 0.65 : 1;
-}
-
 /** u, v (m/s, towards east / north) at lon / lat, bilinear between the four GFS points around it; NaN outside the box.
  *  out: a reused [u, v]. */
 export function windAt(doc, lon, lat, out) {

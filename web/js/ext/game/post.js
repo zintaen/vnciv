@@ -206,7 +206,8 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     }
     float d0 = texture2D(tDepth, vUv).x;
     float z = viewZ(d0);
-    if (useAO > 0.5) { vec2 a = aoAt(z); c *= mix(1.0, a.r, useAO) * a.g; } else if (z < far * 0.9) c *= flatAO;${SSR}
+    if (useAO > 0.5) { vec2 a = aoAt(z); c *= mix(1.0, a.r, useAO) * a.g; } else if (z < far * 0.9) c *= flatAO;
+    float flagW = c.r > 1e-4 ? clamp(-2.0 * c.b / c.r, 0.0, 1.0) : 0.0, flagY = smoothstep(0.2, 0.75, c.g / max(c.r, 1e-4)), flagL = c.r / mix(0.7011, 1.0, flagY); // (hero/cape.js marks the flag by a blue below zero)${SSR}
     // tilt-shift: blur by distance from the focus (the player) in depth, and toward the top and bottom of the view
     float coc = max(smoothstep(max(focus * 2.5, 90.0), max(focus * 9.0, 420.0), z), smoothstep(focus * 0.3, focus * 0.1, z) * 0.3);
     coc = max(coc, (smoothstep(0.66, 1.0, vUv.y) * 0.8 + smoothstep(0.08, 0.0, vUv.y) * 0.35) * tilt) * dof;
@@ -258,6 +259,7 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     g = mix(g, g * g * (3.0 - 2.0 * g), 0.85 * con);
     float top = max(g.r, max(g.g, g.b)), chroma = 1.0 - min(g.r, min(g.g, g.b)) / max(top, 0.02); // (by its own brightness: a leaf in the shade is as green as one in the sun, and lost all its blue)
     gl_FragColor.rgb = clamp(mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 1.0 + 0.25 * punch * (1.0 - chroma)), 0.0, 1.0);
+    if (flagW > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(mix(vec3(0.7011, 0.0185, 0.0123), vec3(1.0, 1.0, 0.0), flagY) * min(1.0, 1.08 * (1.0 - exp(-0.68 * flagL * toneMappingExposure - 0.03))), 1.0)).rgb, flagW); // (its own red #DA251D and yellow #FFFF00 in full sun, darker in the shade, never another hue)
   }`;
 
 /** The scene is never drawn at fewer device pixels per CSS pixel than this (or than the look's own ratio when that is

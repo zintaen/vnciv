@@ -1,13 +1,14 @@
 // node web/js/ext/game/assets.test.mjs — loads every pack of the asset kit headless through assets.js (GLTFLoader +
 // gunzip) and checks it against kit.json: names, vertex/triangle counts, sizes, tint codes, and GLB headers.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3, LinearSRGBColorSpace, SRGBColorSpace } from "../../vendor/three/three.module.js";
+import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Vector3, LinearSRGBColorSpace, SRGBColorSpace } from "../../vendor/three/three.module.js";
 import * as A from "./assets.js";
 import { disposeTexCpu } from "./world/ktx2.js";
 import { registered } from "./registry.js";
+import { crownAt, treeForm } from "./world/treeform.js";
 import "./systems/traffic.js";
 
 const WEB = new URL("../../../", import.meta.url);
@@ -40,7 +41,7 @@ for (const [p, v] of Object.entries(kit.packs)) {
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
   const pbrPack = p === "nhaong" || p === "midrise" || p.startsWith("lma-")
-    || /^(props|nature|regional|service|trees.*|cover|signals|vehicles.*|boats.*|ships|street2|work2|people2?|animals2|culture.*)$/.test(p);
+    || /^(props|nature|regional|service|trees.*|cover|signals|fleet|vehicles.*|boats.*|ships|street2|work2|people2?|animals2|culture.*)$/.test(p);
   if (!pbrPack) {
     assert.ok(!json.images && !json.textures, `${p}: no textures expected`);
   } else {
@@ -76,49 +77,32 @@ assert.ok(kit.scenes.hcm.includes("lma-hcm-benthanh") && kit.scenes.hcm.includes
 }
 assert.deepEqual(await A.packsFor("vinh"), kit.core);
 
-// tpools sim traffic created before the vehicles pack lands upgrades to kit assets on kitLife()
-const tPoolsCalls = [];
-const tW = { C: { id: "hn", drive: [] }, occ: false, start: { x: 0, y: 0 }, pl: [0, 0], nowT: 0, surface: () => 0, pool: (g, m, cap) => { tPoolsCalls.push({ g, cap }); return { ok: () => true, reset() {}, put() {}, done() {} }; } };
+// the traffic from afar (systems/traffic.js): the simple shape of the kind until its pack is in, then each its own model, all in one pool, with what it carries; near the coarse shape is not used
+const puts = [], mixPuts = [];
+const tW = { C: { id: "hn", drive: [] }, occ: false, start: { x: 0, y: 0 }, pl: [0, 0], nowT: 0, surface: () => 0, pool: (g) => ({ ok: () => true, reset() {}, put() { puts.push(g); }, done() {} }),
+  mixPool: (cap, room) => ({ cap, room, reset() { mixPuts.length = 0; }, put(a, m, pa) { mixPuts.push([a.geometry.name, m.clone(), pa]); }, done() {} }) };
 const tH = registered("scene").find((s) => s.id === "traffic").build(tW);
-tW.setTraffic([{ id: 1, kind: 0, x: 0, y: 0, h: 0, alpha: 1 }]);
+const { VI, VEH } = await import("../street/mix.js"), { modelFor, SERVICE_FLEET } = await import("../street/fleet.js");
+const drive = [{ id: 1, kind: VI.scooter }, { id: 2, kind: VI.taxi }, { id: 3, kind: VI.delivery }, { id: 4, kind: VI.cargo }, { id: 5, kind: VI.suv, svc: "police" }, { id: 6, kind: VI.container }].map((a, i) => ({ ...a, x: 5 * i, y: 0, h: 0, alpha: 1 }));
+tW.setTraffic(drive);
 tH.update(0);
-assert.equal(tPoolsCalls.length, 1, "before kit load: only procedural far pool for tpools");
+assert.ok(puts.length === 6 && !mixPuts.length, "before its pack is in: the simple shapes");
 
 // every pack loads; every asset matches the manifest
 const n = await A.loadKit(Object.keys(kit.packs));
 assert.equal(n, Object.keys(kit.assets).length);
-tH.kitLife();
-assert.equal(tPoolsCalls.length, 2, "kitLife upgrades existing tpools entries once vehicles pack loads");
-assert.ok(tPoolsCalls[1].g.attributes.position.count > 0 && tPoolsCalls[1].cap === 48);
-// < 35 m agents claim p.near GLB pool ahead of > 48 distant agents at 45 m
-{
-  const nearX = [], farX = [];
-  const pW = {
-    C: { id: "hn", drive: [] }, occ: false, start: { x: 0, y: 0 }, pl: [0, 0], nowT: 0, surface: () => 0,
-    pool: (g, m, cap) => {
-      const target = cap === 48 ? nearX : farX;
-      let left = cap;
-      return {
-        ok: () => left > 0,
-        reset() { left = cap; target.length = 0; },
-        put(mat) { left--; target.push(Math.round(mat.elements[12])); },
-        done() {},
-      };
-    },
-  };
-  const pH = registered("scene").find((s) => s.id === "traffic").build(pW);
-  const agents = [];
-  for (let i = 0; i < 50; i++) agents.push({ id: i + 10, kind: 0, x: 45, y: 0, h: 0, alpha: 1 });
-  agents.push({ id: 999, kind: 0, x: 10, y: 0, h: 0, alpha: 1 }); // last in array, but < 35 m from player
-  pW.setTraffic(agents);
-  pH.update(0);
-  assert.equal(nearX.length, 48);
-  assert.equal(nearX[0], 10, "< 35 m agent takes first p.near GLB slot ahead of 45 m agents");
-  assert.equal(farX.length, 3, "only excess distant agents spill to procedural far pool");
-  const { VEH } = await import("../street/mix.js");
-  const { VSIZE } = await import("./world/meshes.js");
-  for (const v of VEH) assert.deepEqual(VSIZE[v.id], [v.lenM, v.wM], `VSIZE[${v.id}] matches VEH catalog`);
+puts.length = 0; tH.update(0);
+assert.equal(puts.length, 0);
+for (const a of drive) {
+  const at = mixPuts.filter(([, m]) => Math.abs(m.elements[12] - a.x) < 4 && Math.abs(m.elements[14]) < 1), name = `st_${modelFor(VEH[a.kind].id, a.id, a.svc)}`, own = mixPuts.find(([x]) => x === name);
+  assert.ok(own && own[1].elements[12] === a.x && at.length, `${VEH[a.kind].id} ${a.id} is drawn as ${name}`);
 }
+assert.ok(SERVICE_FLEET.police.suv.includes(modelFor("suv", 5, "police")), "the police drive their own");
+assert.equal(mixPuts.filter(([x]) => x === "add_goods").length, 1, "the goods of one"); assert.ok(mixPuts.filter(([x]) => x === "add_box").length >= 3, "a taxi's sign, a courier's box, the police's lamps");
+tW.stills.push({ name: "pk_honda_vision", m: new Matrix4().makeTranslation(300, 0, 0), pa: [[1, 1, 1], [1, 1, 1]], adds: [] }); tH.update(0);
+assert.ok(mixPuts.some(([x, m]) => x === "pk_honda_vision" && m.elements[12] === 300), "a parked one that is not near stands there too");
+await A.levelsIdle(); tH.update(0); assert.ok(mixPuts.some(([x]) => x === "pk_honda_vision@3") && mixPuts.some(([x]) => x === "add_goods"), "so far off in its coarse shape, once that is in; those near keep theirs");
+{ const { VSIZE } = await import("./world/meshes.js"); for (const v of VEH) assert.deepEqual(VSIZE[v.id], [v.lenM, v.wM], `VSIZE[${v.id}] matches VEH catalog`); }
 // every colour becomes light once: each model without a picture against the codes in its own file (kit.json "linear": light already, the scanned animals)
 const { reflectance } = await import("../../core/util.js");
 const light = Array.from({ length: 256 }, (_, i) => Math.round(255 * reflectance("#" + i.toString(16).padStart(2, "0").repeat(3))[0]));
@@ -145,6 +129,8 @@ for (const [name, m] of Object.entries(kit.assets)) {
     const W = g.attributes.wind, wood = (k) => !W || W.getY(k) < 0.01;
     const P = g.attributes.position, X = g.index.array, c = Math.min(4.5 / 0.85, 0.55 * g.boundingBox.max.y); assert.ok(X.length / 3 > 0.5 * m.tris && X.length / 3 <= m.tris, `${name} keeps its crown`);
     for (let i = 0; i < X.length; i += 3) { const v = [X[i], X[i + 1], X[i + 2]], low = Math.min(...v.map((k) => P.getY(k))); assert.ok(low >= c || wood(v[0]) && v.every((k) => P.getY(k) >= c - 0.7 || Math.hypot(P.getX(k), P.getZ(k)) < 1.4) || v.every((k) => Math.hypot(P.getX(k), P.getZ(k)) < (low < 0.3 ? 1.6 : 0.6 + 0.2 * low)), `${name}: a bough hangs into the street`); }
+    if (m.size[1] > 8) for (const s of [0.77, 0.85, 0.9, 1, 1.2]) { const k = A.tallerBy(name, s); assert.ok(k >= 1 && c * s * k >= 4.75 - 0.03 && (k === 1 || c * s < 4.75), `${name} at ${s}: a lorry passes under it on a main road (${(c * s * k).toFixed(2)} m)`); }
+    { const f = { ...treeForm(7, 9) }, h = 0.6, q = A.slimBy(name, f, 1, h, 1.6); let R = 0; for (let a = 0; a < 6.28; a += 0.4) R = Math.max(R, crownAt(f, m, a)); assert.ok(q * R <= 1.8 + 1e-6, `${name}, half grown by a main road: its crown ends over the kerb`); }
     // and its crown is carried: at every height from the foot into the crown some wood is drawn
     const spans = []; for (let i = 0; i < X.length; i += 3) if (wood(X[i])) { const y = [0, 1, 2].map((k) => P.getY(X[i + k])); spans.push([Math.min(...y), Math.max(...y)]); }
     for (let y = 0.2; y < c + 0.5; y += 0.1) assert.ok(spans.some(([a, b]) => a <= y && b >= y), `${name}: a stem that ends at ${y.toFixed(1)} m under a crown in the air`);
@@ -203,6 +189,7 @@ assert.equal(A.getAsset("no_such_asset"), null);
 const fb = A.getAsset("no_such_asset", () => fake);
 assert.equal(fb.kit, false); assert.equal(fb.geometry, fake);
 assert.equal(fb.material, A.kitMaterial(), "one shared material");
+for (const s of ["fleet", "folk", "models"]) assert.ok(existsSync(new URL(`../../../assets/game/tex/${s}_albedo-s.webp`, import.meta.url)), `${s}: the phones' small sheet (tools/compose/fleet.py)`);
 { const m = A.getAsset("veh_sedan").material; assert.ok(m.userData.paintMap && m.userData.gm.paintMap && m.map.userData.uri === "tex/fleet_albedo.webp", "the everyday vehicles wear their sheet, painted by its alpha");
   assert.equal(m, A.getAsset("veh_bus").material, "one sheet, one material"); }
 assert.ok(Array.isArray(A.getAsset("veh_brt").material) && A.getAsset("veh_brt").material.length >= 2, "veh_brt multi-material trim");
@@ -384,7 +371,7 @@ console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, $
   const layer = () => { // root > tile > plants, as stream.js
     const a = A.getAsset(model), im = new InstancedMesh(a.geometry, a.material, 3), root = new Group(), tile = new Group(); im.userData.model = model;
     for (let i = 0; i < 3; i++) im.setMatrixAt(i, new Matrix4().makeTranslation(i * 9, 0, -20)); a.geometry.setAttribute("paintA", new InstancedBufferAttribute(new Float32Array(9), 3)); a.geometry.userData = { ...a.geometry.userData, own: true, painted: true };
-    assert.ok(A.spread(im)); root.add(tile); tile.add(im); return { root, tile, im, drawn: () => im.children.reduce((s, c) => s + c.count, 0) };
+    assert.ok(A.spread(im)); assert.equal(im.layers.mask, 0, "it draws nothing itself"); root.add(tile); tile.add(im); return { root, tile, im, drawn: () => im.children.reduce((s, c) => s + c.count, 0) };
   };
   const settle = async (x) => { for (let i = 0; i < 9; i++) { eye.x = x + i * 6; A.nearest(eye); await A.levelsIdle(); } };
   const old = layer(); await settle(0); assert.ok(old.drawn() >= 3, "the first layer is laid");
@@ -392,7 +379,16 @@ console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, $
   const now = layer(); await settle(100); assert.ok(now.drawn() >= 3, "the second one too, and nothing throws over the first");
   const kit = A.getAsset(model).geometry, all = kit.attributes.position.array.length; now.root.traverse((o) => { if (o.geometry) A.dropGeometry(o.geometry); }); // (world.js dispose: the scene is left)
   assert.ok(all > 0 && kit.attributes.position.array.length === all && kit.index.array.length > 0, "the next scene draws the same kit model: its shape is still there");
+  { const first = layer(); for (let i = 0; i < 300; i++) layer(); await A.layAll(eye, () => null); assert.ok(first.drawn() >= 3, "behind the loading screen all are laid, the first of them too"); } // (one had its turn a frame: the lamps came after the first picture, check 278)
   // left before its plants were laid, and no frame after it: nothing keeps them (the waiting list did, and with them the whole city)
   const [v8, vm] = [await import("node:v8"), await import("node:vm")]; v8.setFlagsFromString("--expose-gc"); const gc = vm.runInNewContext("gc");
   const left = (() => { const l = layer(); letGo(l.tile, new Set()); return new WeakRef(l.root); })(); await new Promise((ok) => setTimeout(ok, 50)); gc(); assert.equal(left.deref(), undefined, "the layer left is gone");
+}
+{ // a train's windows: the kit's glass (#2a3a46) lit before z 5, dark behind it, its white body and its paint left alone
+  const g = new BufferGeometry(), a = (l, n) => new BufferAttribute(new Float32Array(l), n); g.setAttribute("position", a([0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0], 3)); g.setAttribute("color", a([0.023, 0.042, 0.061, 0.023, 0.042, 0.061, 0.8, 0.8, 0.8, 0.023, 0.042, 0.061], 3)); g.setAttribute("tint", a([0, 0, 0, 1], 1));
+  assert.deepEqual([...A.steadyWindows(g, (z) => z < 5).attributes.lamp.array], [6, 7, 0, 0]); assert.ok(!g.attributes.lamp); }
+{ // a far tree's card is not drawn before its picture is in (a white board stood on the horizon), and then with it
+  const was = globalThis.document, img = {}; globalThis.document = { createElementNS: () => Object.assign(img, { on: {}, addEventListener(k, f) { this.on[k] = f; }, removeEventListener() {}, width: 4, height: 4 }) };
+  const g = new BufferGeometry(); for (const [k, n] of [["position", 3], ["uv", 2], ["wind", 4]]) g.setAttribute(k, new BufferAttribute(new Float32Array(3 * n), n)); g.userData.impostor = "lod/none-imp.webp";
+  const m = A.plantMat(g, new MeshLambertMaterial()); assert.ok(!m.visible && !m.map); await new Promise((ok) => setTimeout(ok, 20)); img.on.load.call(img); await A.plantsReady(); assert.ok(m.visible && m.map); globalThis.document = was;
 }

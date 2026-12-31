@@ -16,7 +16,7 @@ export function createEngine(J, { gravity = 9.81, bodies = 1024 } = {}) {
   v.Set(0, -gravity, 0); sys.SetGravity(v);
   const V = (a, o = v) => (o.Set(a[0], a[1], a[2]), o), R = (a) => (r.Set(a[0], a[1], a[2]), r), Q = (a) => (a ? q.Set(a[0], a[1], a[2], a[3]) : q.Set(0, 0, 0, 1), q);
   const shapes = new Map(), all = new Set();
-  const folk = new J.GroupFilterTable(1); folk.AddRef(); // (the limbs of one person do not meet one another, those of two do)
+  const folk = new J.GroupFilterTable(3); folk.AddRef(); folk.DisableCollision(0, 1); folk.DisableCollision(0, 2); // (the limbs of one person do not meet one another, but a forearm (1) meets the trunk (2): he lay with his arm in his belly and a hand out of his chest; those of two do all)
   let over = false;
 
   /** A shape from a list of parts {box: [half x, y, z] | ball: r | rod: [half length (y), r] | disc: [half thickness (y), r] | hull: [[x, y, z], …], at: [x, y, z], q},
@@ -47,7 +47,7 @@ export function createEngine(J, { gravity = 9.81, bodies = 1024 } = {}) {
     if (o.kg) { c.mOverrideMassProperties = J.EOverrideMassProperties_CalculateInertia; c.mMassPropertiesOverride.mMass = o.kg; }
     if (o.upright) { c.mAllowedDOFs = J.EAllowedDOFs_TranslationX | J.EAllowedDOFs_TranslationZ | (o.upright === "turns" ? J.EAllowedDOFs_RotationY : 0); c.mGravityFactor = 0; }
     if (o.solid) c.mMotionQuality = J.EMotionQuality_LinearCast;
-    if (o.limb) { const g = new J.CollisionGroup(folk, o.limb, 0); c.mCollisionGroup = g; J.destroy(g); }
+    if (o.limb) { const g = new J.CollisionGroup(folk, o.limb, o.own || 0); c.mCollisionGroup = g; J.destroy(g); }
     const b = B.CreateBody(c); J.destroy(c); if (!b || !J.getPointer(b)) return null;
     B.AddBody(b.GetID(), o.awake || o.upright ? J.EActivation_Activate : J.EActivation_DontActivate);
     return wrap(b, { kg: o.kg, shape: o.shape, p: [...o.p], q: o.q ? [...o.q] : [0, 0, 0, 1] });
@@ -71,13 +71,13 @@ export function createEngine(J, { gravity = 9.81, bodies = 1024 } = {}) {
     const h = fix(res.Get(), [x, 0, z], friction, GROUND); J.destroy(s); return h;
   }
   /** Joins b to a at pa, pb (each in its own frame, from its origin). hinge: [min, max] rad about x; else it swings to `cone` [about z, about x] rad round
-   *  the direction `out` of a (b's own is -y; up: +y) and twists ± twist. tone: N·m a muscle holds against it. → what drop() of either takes along. */
-  function joint(a, b, { pa, pb, hinge, cone, out = [0, -1, 0], up = false, twist = 0.3, tone = 2 }) {
+   *  the direction `out` of a (b's own is -y; up: +y) and twists ± twist. tone: N·m a muscle holds against it; steps: of the solver for its speed and its place, if the engine's own 10 and 2 are too few. → what drop() of either takes along. */
+  function joint(a, b, { pa, pb, hinge, cone, out = [0, -1, 0], up = false, twist = 0.3, tone = 2, steps = null }) {
     const com = (h, p) => { const c = h.shape.GetCenterOfMass(); return [p[0] - c.GetX(), p[1] - c.GetY(), p[2] - c.GetZ()]; }, P = new J.RVec3(0, 0, 0), s = hinge ? new J.HingeConstraintSettings() : new J.SwingTwistConstraintSettings(), at = (k, h, p) => { P.Set(...com(h, p)); s[k] = P; };
     s.mSpace = J.EConstraintSpace_LocalToBodyCOM; at(hinge ? "mPoint1" : "mPosition1", a, pa); at(hinge ? "mPoint2" : "mPosition2", b, pb);
     if (hinge) { s.mHingeAxis1 = V([1, 0, 0]); s.mHingeAxis2 = V([1, 0, 0]); s.mNormalAxis1 = V([0, -1, 0]); s.mNormalAxis2 = V([0, -1, 0]); s.mLimitsMin = hinge[0]; s.mLimitsMax = hinge[1]; s.mMaxFrictionTorque = tone; }
     else { s.mTwistAxis1 = V(out); s.mTwistAxis2 = V([0, up ? 1 : -1, 0]); s.mPlaneAxis1 = V([1, 0, 0]); s.mPlaneAxis2 = V([1, 0, 0]); s.mNormalHalfConeAngle = cone[0]; s.mPlaneHalfConeAngle = cone[1]; s.mTwistMinAngle = -twist; s.mTwistMaxAngle = twist; s.mMaxFrictionTorque = tone; }
-    const c = s.Create(a.body, b.body); sys.AddConstraint(c); J.destroy(s); J.destroy(P); const j = { c, a, b }; (a.joints ||= new Set()).add(j); (b.joints ||= new Set()).add(j); return j;
+    const c = s.Create(a.body, b.body); if (steps) { c.SetNumVelocityStepsOverride(steps[0]); c.SetNumPositionStepsOverride(steps[1]); } /* (a person's limbs, 14 and 3: at the engine's own 10 and 2 a foot of 1 kg under a body of 70 went 0.3 to 0.5 rad past its end as it struck the road, in 1 of 14 falls; so in 1 of 60, no worse than at 20 and 4, for less than half of their price: 0.06 ms a step for each who falls) */ sys.AddConstraint(c); J.destroy(s); J.destroy(P); const j = { c, a, b }; (a.joints ||= new Set()).add(j); (b.joints ||= new Set()).add(j); return j;
   }
   function drop(h) { if (!h || !all.delete(h)) return; for (const j of h.joints || []) { sys.RemoveConstraint(j.c); j.a.joints.delete(j); j.b.joints.delete(j); } B.RemoveBody(h.id); B.DestroyBody(h.id); h.gone = true; }
 
@@ -99,6 +99,8 @@ export function createEngine(J, { gravity = 9.81, bodies = 1024 } = {}) {
     hit(h, j, p = null) { if (p) B.AddImpulse(h.id, V(j), R(p)); else B.AddImpulse(h.id, V(j)); },
     /** A force of f N for the next step, at its centre. */
     force(h, f) { h.body.AddForce(V(f)); },
+    /** Another shape for the same body, its weight as it was; null: the one it began with. */
+    reshape(h, sh) { h.first ||= h.shape; h.shape = sh || h.first; B.SetShape(h.id, h.shape, false, sh ? J.EActivation_Activate : J.EActivation_DontActivate); },
     wake(h) { B.ActivateBody(h.id); }, sleep(h) { B.DeactivateBody(h.id); },
     /** Set down for good: nothing moves it any more, what comes against it stops there. */
     set(h) { B.SetLinearVelocity(h.id, V([0, 0, 0])); B.SetAngularVelocity(h.id, V([0, 0, 0])); B.SetMotionType(h.id, J.EMotionType_Kinematic, J.EActivation_DontActivate); },

@@ -90,7 +90,7 @@ def main(a):
     save(OUT / "post.glb", R, [dict(part="body"), dict(part="head")], top,
          [dict(name="solid", translation=[0, h / 2, 0], extras=dict(collide="box", half=[W / 2, h / 2, W / 2]))])
     picture(OUT / "post.svg", R)
-    print(f"{SRC}\n{sum(len(r['tris']) for r in R)} triangles, {top['kg']} kg\nLook at {OUT}/post.svg, then:\n  uv run python -m pipeline.model_standard --file data/interim/example/post.glb thing")
+    print(f"{SRC}\n{sum(len(r['tris']) for r in R)} tam giác, {top['kg']} kg\nMở {OUT}/post.svg mà xem, rồi gõ:\n  uv run python -m pipeline.model_standard --file data/interim/example/post.glb thing")
 
 
 if __name__ == "__main__":

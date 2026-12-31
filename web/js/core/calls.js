@@ -42,7 +42,7 @@ export function createCalls(g, T) {
     return best === null ? null : { e: g.edges[best >> 1], dir: best & 1 ? 1 : -1 };
   }
   const left = (a, G) => { const w = G.ways.find((q) => q.e === a.e && q.dir === a.dir && a.s < q.s + 1); if (w) return w.s - a.s; let m = Infinity; for (const k of T.outs(a.kind).get(keyOf(a.e, a.dir)) || []) m = Math.min(m, G.to[k]); return m + a.e.len - a.s; };
-  function send(a, c) { a.call = c; c.best = Infinity; c.still = 0; if (c.len) a.len = c.len; c.a = a; a.svc = c.svc; a.urgent = c.rank; a.ends = undefined; a.bad = null; if (!a.rs.length) a.next = a.plan = null; c.at = "way"; }
+  function send(a, c) { a.call = c; c.best = Infinity; c.still = 0; c.a = a; T.serve(a, c.svc); a.urgent = c.rank; a.ends = undefined; a.bad = null; if (!a.rs.length) a.next = a.plan = null; c.at = "way"; }
   /** less: only one with fewer m to go than that. */
   function place(c, less = Infinity) {
     const V = T.view() || { x: 1e9, y: 1e9 }, seen = (x, y) => Math.hypot(x - V.x, y - V.y); let best = null, m = Math.min(NEAR, less);

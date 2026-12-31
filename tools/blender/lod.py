@@ -23,6 +23,7 @@ without its images as DIR/<pack>-l0.glb.
 
 Writes the per-asset counts to --stats: {name: {radius, lods: {level: {tris, verts}}, baked: {level: png}}}."""
 import argparse
+import collections
 import json
 import math
 import os
@@ -51,6 +52,7 @@ def args():
     ap.add_argument("--min-tris", type=int, default=12)  # per part
     ap.add_argument("--bake-size", type=int, default=1024)
     ap.add_argument("--atlas")  # the foliage atlas (web/assets/game/tex/foliage-2048.webp): leaf cards, impostor renders
+    ap.add_argument("--letters", action="store_true")  # LOD1 keeps written words whole (a weak machine shows it from near)
     ap.add_argument("--impostor-min", type=float, default=3.0)  # plants at least this tall (m) end in an impostor
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     a.levels = [int(x) for x in a.levels.split(",")]
@@ -97,31 +99,130 @@ def extent(faces):
     return math.dist([min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)])
 
 
-def reduced(ob, tris0, share, cull, floor):
+def joined(parts):
+    """{i: the part through which parts[i] joins what stands on the ground (None: it stands there itself)}; parts that cut
+    each other are joined; a part in the air is not in it."""
+    from mathutils.bvhtree import BVHTree
+    tree, box = [], []
+    for p in parts:
+        ix, vs, fs = {}, [], []
+        for f in p:
+            for v in f.verts:
+                if v not in ix:
+                    ix[v] = len(vs)
+                    vs.append(v.co.copy())
+            fs.append([ix[v] for v in f.verts])
+        tree.append(BVHTree.FromPolygons(vs, fs, epsilon=0.001))
+        box.append([(min(v[k] for v in vs), max(v[k] for v in vs)) for k in range(3)])
+    todo = [i for i, b in enumerate(box) if b[1][0] < 0.3]  # (y is up)
+    up = {i: None for i in todo}
+    for i in todo:  # (breadth first, over the whole model)
+        if sum(len({tuple(round(c, 2) for c in v.co) for v in f.verts}) > 2 for f in parts[i]) <= 3 or extent(parts[i]) <= 0.25:
+            continue  # (a chip carries nothing, nor does a limb collapsed to a line or a sliver under 1 cm, which the rounding of the file closes: limbs.test.mjs)
+        for j in range(len(parts)):
+            if j not in up and all(a[0] <= b[1] and b[0] <= a[1] for a, b in zip(box[i], box[j])) and tree[i].overlap(tree[j]):
+                up[j] = i
+                todo.append(j)
+    return up
+
+
+def carriers(parts, small):
+    """The small parts to keep all the same: the limbs through which a kept part joins the stem. Dropped by its own size
+    alone, a short bough left its longer twigs in the air."""
+    up, gone, keep = joined(parts), {id(p) for p in small}, set()
+    for i in (i for i, p in enumerate(parts) if id(p) not in gone):
+        while i is not None and i not in keep:
+            keep.add(i)
+            i = up.get(i)
+    return [p for i, p in enumerate(parts) if id(p) in gone and i in keep]
+
+
+def flat(faces):
+    """A sheet without thickness: a letter, a mark over it, a painted line."""
+    n = faces[0].normal
+    return all(f.normal.dot(n) > 0.9999 for f in faces) and any(e.is_boundary for f in faces for e in f.edges)
+
+
+def reduced(ob, tris0, share, cull, floor, wood=False, letters=False):
     """A new mesh from ob's: parts smaller than cull × the whole's extent dropped (unseen at that distance), then a
     collapse Decimate to share × tris0 triangles but at least floor per part left (a box needs 12; forcing parts
-    below that turns them into spikes); smooth, with sharp edges by angle."""
+    below that turns them into spikes); smooth, with sharp edges by angle. wood (a plant's): what carries a kept limb
+    stays, and a part of no more than floor triangles is left as it is (the collapse pinched such twigs to a point)."""
     bm = bmesh.new()
     bm.from_mesh(ob.data)
-    parts, whole = islands(bm), extent(bm.faces)
+    parts, whole, kept = islands(bm), extent(bm.faces), None
+    if letters:
+        words = [p for p in parts if flat(p)]
+        if words and len(words) < len(parts):
+            keep = {f for p in words for f in p}
+            two = bm.copy()
+            two.faces.ensure_lookup_table()
+            gone = [two.faces[f.index] for f in bm.faces if f not in keep]
+            bmesh.ops.delete(two, geom=gone, context="FACES")
+            kept = bpy.data.meshes.new(ob.name + "_words")
+            two.to_mesh(kept)
+            two.free()
+            tris0 = max(1, tris0 - round(sum(len(f.verts) - 2 for f in keep) / share))
+            bmesh.ops.delete(bm, geom=list(keep), context="FACES")
+            parts = islands(bm)
     small = [p for p in parts if extent(p) < cull * whole]
     if len(small) == len(parts):
         small = sorted(parts, key=extent)[:-1]
-    bmesh.ops.delete(bm, geom=[f for p in small for f in p], context="FACES")
-    left = sum(len(f.verts) - 2 for f in bm.faces)
-    me = bpy.data.meshes.new(ob.name + "_lod")
-    bm.to_mesh(me)
+    if wood and small:
+        carry = {id(p) for p in carriers(parts, small)}
+        small = [p for p in small if id(p) not in carry]
+    away = {f.index for p in small for f in p}
+    thin = {f.index for p in parts for f in p if wood and sum(len(g.verts) - 2 for g in p) <= floor} - away
+    thick = sum(p[0].index not in away and p[0].index not in thin for p in parts)
     bm.free()
+
+    def part_of(keep):
+        q = bmesh.new()
+        q.from_mesh(ob.data)
+        bmesh.ops.delete(q, geom=[f for f in q.faces if not keep(f.index)], context="FACES")
+        me = bpy.data.meshes.new(ob.name + "_lod")
+        q.to_mesh(me)
+        q.free()
+        return me
+    me = part_of(lambda i: i not in away and i not in thin)
+    left = sum(len(f.vertices) - 2 for f in me.polygons)
     for mat in ob.data.materials:
         me.materials.append(mat)
     tmp = bpy.data.objects.new(me.name, me)
     bpy.context.scene.collection.objects.link(tmp)
     m = tmp.modifiers.new("lod", "DECIMATE")
     m.decimate_type, m.use_collapse_triangulate = "COLLAPSE", True
-    m.ratio = min(1.0, max(share * tris0, floor * (len(parts) - len(small))) / max(left, 1))
-    out = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    m.ratio = min(1.0, max(share * (left if thin else tris0), floor * thick) / max(left, 1))
+    for _ in range(6 if wood else 1):  # (a thick limb that the collapse drew off its stem: less of it, once more)
+        out = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        loose = []
+        if wood:
+            q = bmesh.new()
+            q.from_mesh(out)
+            if thin:
+                twigs = part_of(thin.__contains__)
+                q.from_mesh(twigs)
+                bpy.data.meshes.remove(twigs)
+            q.faces.index_update()
+            ps = islands(q)
+            up = joined(ps)
+            loose = [p for i, p in enumerate(ps) if i not in up and len(p) > floor]
+            # (a twig whose limb the collapse drew away goes with it)
+            bmesh.ops.delete(q, geom=[f for i, p in enumerate(ps) if i not in up and len(p) <= floor for f in p], context="FACES")
+            q.to_mesh(out)
+            q.free()
+        if not loose or m.ratio >= 1:
+            break
+        m.ratio = min(1.0, 1.15 * m.ratio)
     bpy.data.objects.remove(tmp)
     bpy.data.meshes.remove(me)
+    if kept:
+        bm = bmesh.new()
+        bm.from_mesh(out)
+        bm.from_mesh(kept)
+        bm.to_mesh(out)
+        bm.free()
+        bpy.data.meshes.remove(kept)
     if "custom_normal" in out.attributes:  # imported split normals no longer fit the new surface
         out.attributes.remove(out.attributes["custom_normal"])
     out.polygons.foreach_set("use_smooth", [True] * len(out.polygons))
@@ -332,15 +433,58 @@ def card_units(rec):
     return [(c, us) for c, us in sorted(sets.items())]
 
 
-def thin_cards(rec, sets, share):
+def standing(rec, tl, rnd):
+    """A spray bent in the middle (two quads that share two corners) as one flat card about the same middle, as wide as it was: → ([corner indices of its
+    two triangles], {corner: its new place}, its normal); None: no such spray. The card stands at a slant of its own, any way round but more up and out of
+    the crown: laid flat from end to end they were all nearly level, seen from the street a stack of thin dark layers with sky between them."""
+    tris = [rec["idx"][3 * t:3 * t + 3] for t in tl]
+    if len(tl) != 4:
+        return None
+    key = lambda i: tuple(round(v, 4) for v in rec["pos"][i])  # noqa: E731
+    dist = lambda p, q: sum((x - y) ** 2 for x, y in zip(p, q)) ** 0.5  # noqa: E731
+    unit = lambda v: [x / (sum(y * y for y in v) ** 0.5 or 1.0) for x in v]  # noqa: E731
+    cross = lambda u, v: [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]  # noqa: E731
+    outer = lambda ts: [e for e, n in collections.Counter(frozenset((key(t[k]), key(t[k - 1]))) for t in ts for k in range(3)).items() if n == 1]  # noqa: E731
+    for near, far in ((h, [q for q in tris if q not in h]) for h in ([tris[0], q] for q in tris[1:])):
+        N, F = ({key(i) for t in half for i in t} for half in (near, far))
+        mid = N & F
+        if len(N) != 4 or len(F) != 4 or len(mid) != 2:
+            continue
+        over = {m: next((next(iter(e - {m})) for e in outer(far) if m in e and e != mid), None) for m in mid}  # (the end above each middle corner)
+        foot = {m: next((next(iter(e - {m})) for e in outer(near) if m in e and e != mid), None) for m in mid}  # (and the root below it)
+        if None in over.values() or None in foot.values():
+            continue
+        m1, m2 = sorted(mid)
+        c = [sum(v) / 6 for v in zip(*(N | F))]
+        o = unit([c[0], 0.0, c[2]])
+        d = unit([rnd.gauss(0, 1) + 0.7 * o[0], rnd.gauss(0, 1) + 0.5, rnd.gauss(0, 1) + 0.7 * o[2]])  # (y is up)
+        a = rnd.uniform(0, 6.283)
+        s = unit(cross(d, (math.sin(a), 0.3, math.cos(a))))
+        h = 0.5 * dist(m1, m2)
+        to = {key(i): i for t in far for i in t}
+        place, tri = {}, [[to[over[key(i)]] if key(i) in mid else i for i in t] for t in near]
+        for m, q in ((m1, h), (m2, -h)):
+            for k, e in ((foot[m], -h), (over[m], h)):
+                place[k] = tuple(c[x] + q * s[x] + e * d[x] for x in range(3))
+        nrm = tuple(unit([sum(v) for v in zip(*(rec["nrm"][i] for t in tris for i in t))]))
+        return tri, {i: place[key(i)] for t in tri for i in t}, nrm
+    return None
+
+
+def thin_cards(rec, sets, share, crown=(1, 1, 1)):
     """Loops of the cards a level keeps: crossed partners go first (one card per set left), then whole sets by a seeded
-    hash, the kept ones grown about their centre so the crown keeps its cover (×1.5 at most; blades ×1.25)."""
+    hash, the kept ones grown about their centre so the crown keeps its cover (×1.5 at most; blades ×1.25).
+    crown: a tree's own (size, light, nearness to the crown's middle) at this level, over that (crowns.json; vnkit_d.py dress_crown)."""
     import random
     rnd = random.Random(len(rec["idx"]))
     picked, qs = [], []
-    for blades in (False, True):  # leaf blades (fronds, banana leaves: units of more than one quad) keep 30 % at least:
-        sh = max(share, 0.3) if blades else share  # below it a palm keeps a handful of fronds and reads as a bare pole
-        mine = [(c, us) for c, us in sets if any(len(t) > 2 for t in us) == blades]
+    # leaf blades (fronds, banana leaves: units of more than two quads) keep 30 % at least: below it a palm keeps a handful of
+    # fronds and reads as a bare pole. A tree's bent sprays (two quads) come three or four to a twig: from afar a fifth fewer do, each one standing card: two triangles for four.
+    # (Grown ×1.2 at most in the middle level: at ×1.5 it had half as much leaf again to paint as before, and a street of old trees took 8 % longer a frame.)
+    kind = lambda us: (lambda n: 2 if n > 4 else 1 if n > 2 else 0)(max(len(t) for t in us))  # noqa: E731
+    for blades in (0, 1, 2):
+        sh = (share, 0.8 * share, max(share, 0.3))[blades]
+        mine = [(c, us) for c, us in sets if kind(us) == blades]
         total = sum(len(t) for _, us in mine for t in us)
         pk = [(c, us[:max(1, int(len(us) * sh)) if len(us) > 1 else 1]) for c, us in mine]
         kept = sum(len(t) for _, us in pk for t in us)
@@ -350,19 +494,30 @@ def thin_cards(rec, sets, share):
     names = list(rec["attrs"])
     out_attrs = {n: [] for n in names}
     drop = [rnd.random() < q for q in qs]
+    # (a tree's sprays evenly in the order they were set, three or four to a twig: by chance some boughs lost all of theirs and stood bare)
+    due = 0.5
+    for i in sorted((i for i, (_, us) in enumerate(picked) if kind(us) == 1), key=lambda i: min(t for tl in picked[i][1] for t in tl)):
+        due += 1 - qs[i]
+        drop[i] = due < 1
+        due -= not drop[i]
     if all(drop) and drop:  # (never none: the biggest set stays)
         drop[max(range(len(picked)), key=lambda i: sum(len(t) for t in picked[i][1]))] = False
+    left = [c for (c, _), dr in zip(picked, drop) if not dr]
+    mid = [sum(x) / len(x) for x in zip(*left)]
     for (c, us), dr, q in zip(picked, drop, qs):
         if dr:
             continue
+        to = [mid[k] + crown[2] * (c[k] - mid[k]) for k in range(3)]
         for tl in us:
-            g = min(1.25 if len(tl) > 2 else 1.5, (1 / (1 - q)) ** 0.5) if q else 1.0
-            for t in tl:
+            g = min(1.25 if len(tl) > 4 else 1.2 if len(tl) == 4 and share > 0.3 else 1.5, (1 / (1 - q)) ** 0.5) if q else 1.0
+            g *= crown[0]
+            card = standing(rec, tl, rnd)
+            for t in card[0] if card else [rec["idx"][3 * t:3 * t + 3] for t in tl]:
                 tri = []
-                for i in rec["idx"][3 * t:3 * t + 3]:
-                    p = rec["pos"][i]
+                for i in t:
+                    p, nn = (card[1][i], card[2]) if card else (rec["pos"][i], rec["nrm"][i])
                     r, gg, b, al = rec["rgba"][i]
-                    loops.append((tuple(c[k] + (p[k] - c[k]) * g for k in range(3)), rec["nrm"][i], (r, gg, b, round(al * 2) / 2)))
+                    loops.append((tuple(to[k] + (p[k] - c[k]) * g for k in range(3)), nn, (*(min(1.0, crown[1] * v) for v in (r, gg, b)), round(al * 2) / 2)))
                     for n in names:
                         out_attrs[n].append(rec["attrs"][n]["values"][i])
                     tri.append(len(loops) - 1)
@@ -510,6 +665,8 @@ def run_kit(a):
     src_js, src_bin = read_glb(raw_src)
     recs = read_kit(raw_src)
     none_slot = len(src_js.get("materials", []))
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "crowns.json"), encoding="utf-8") as f:
+        crowns = json.load(f)
     stats, packs = {}, {lv: [] for lv in a.levels}
     imp = []
     for rec in recs:
@@ -525,9 +682,9 @@ def run_kit(a):
                 imp.append((rec, lv))
                 break
             rt = len(rest["idx"]) // 3
-            r = kit_record(rest, reduced(ob, rt, a.shares[lv], a.cull[lv], a.min_tris), 15 if a.pack.startswith("lma-") else 2, none_slot=none_slot) if ob else None
+            r = kit_record(rest, reduced(ob, rt, a.shares[lv], a.cull[lv], a.min_tris, wood=bool(sets), letters=a.letters and lv == 1), 15 if a.pack.startswith("lma-") else 2, none_slot=none_slot) if ob else None
             if sets:
-                r = merged(rec, r, thin_cards(rec, sets, a.shares[lv]))
+                r = merged(rec, r, thin_cards(rec, sets, a.shares[lv], crowns.get(rec["name"], {}).get(str(lv), (1, 1, 1))))
             if len(r["tris"]) >= prev:  # no gain: stop this asset's chain
                 break
             packs[lv].append(r)

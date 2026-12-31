@@ -13,10 +13,7 @@ class PeopleTest(unittest.TestCase):
         out = subprocess.run(["node", "web/js/ext/people/people.test.mjs"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
-    @unittest.skipUnless((ROOT / "web/assets/game/people/body.0.gz").exists(), "the body data is on the CDN, not in git")
-    def test_bodies(self):  # one stout figure through every gait: feet, arms, thighs, knees, clothes (all twelve: run the script without a name)
-        out = subprocess.run(["node", "web/js/ext/game/people/people.test.mjs", "nữ thấp mập"], cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+    # (one stout figure through every gait: test_node.py test_bodies, beside the other node tests)
 
     @unittest.skipUnless((ROOT / "web/assets/game/people/body.0.gz").exists(), "the body data is on the CDN, not in git")
     def test_raised_arms(self):  # arms go up without wringing the skin (all fourteen: run the script without a name)

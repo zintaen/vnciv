@@ -34,7 +34,6 @@ TEX_DIR = GAME / "tex"
 # (z0, z1, y0, y1: where the bend fades in; pivot x, y, z; turn left, nod down in degrees). Each stage starts from the last one's pose.
 _BUFFALO_AHEAD = [(.20, .32, -.12, .0, (0, .16, .25), -22, 0), (.06, .22, -.14, -.02, (0, .08, .13), -16, 0)]
 POSES = {
-    "buffalo": [_BUFFALO_AHEAD],
     "graze": [_BUFFALO_AHEAD, [(.20, .30, -.14, -.02, (0, .15, .24), 0, 24), (.02, .24, -.14, -.02, (0, .05, .10), 0, 50)]],
     "dog": [[(.27, .36, .0, .1, (0, .2, .27), 26, 0), (.12, .3, .0, .12, (0, .1, .2), 10, 0)]],
 }
@@ -70,16 +69,6 @@ def _dog_tail(P, C):
     return C + t[:, None] * (np.median(C[back], axis=0) - C)
 
 
-def _dog_socks(P, C):
-    """The yellow dog's white: chest, belly line, feet, tail tip."""
-    import numpy as np
-    C = _dog_tail(P, C)
-    ramp = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1)  # noqa: E731
-    w = np.maximum.reduce([ramp(-.27, -.33, P[:, 1]), ramp(.06, .03, np.abs(P[:, 0])) * ramp(.20, .26, P[:, 2]) * ramp(.10, .04, P[:, 1]),
-                           ramp(.04, .02, np.abs(P[:, 0])) * ramp(-.02, -.06, P[:, 1]), ramp(.36, .40, P[:, 1]) * ramp(-.36, -.40, P[:, 2])])
-    return C + (w * .9)[:, None] * (np.array([.72, .66, .56]) - C)
-
-
 def _langur(kind):
     """One shape, its relatives' coats (after photos): the douc sheet's grey body and the Cat Ba langur's crest are shared.
     P: raw units, the body centred (2 long with the tail, head to +z); C: linear rgb."""
@@ -109,13 +98,12 @@ def _langur(kind):
 
 HERO_SPECS = {
     "buffalo": {
-        "src": "buffalo_skin.glb", "sheet": True,
-        "pose": "buffalo",
+        "src": "buffalo_still.glb", "sheet": True,  # (the boned buffalo, standing: animals/herd.py)
         "pack": "animals",
         "mode": "vcol",
         "yaw_deg": 0.0,
         "target_axis": "z",
-        "target_m": 2.75,
+        "target_m": 2.45,
         "ground_y": 0.0,
         "target_tris": 12000,
     },
@@ -123,9 +111,9 @@ HERO_SPECS = {
         "src": "buffalo_skin.glb", "sheet": True, "pack": "animals2", "mode": "vcol", "yaw_deg": 0.0, "target_axis": "z", "target_m": 2.75,
         "ground_y": 0.0, "target_tris": 9000, "pose": "graze", "gain": (.60, .60, .62),
     },
-    "dog_yellow": {
-        "src": "dog_skin.glb", "sheet": True, "pack": "animals2", "mode": "vcol", "yaw_deg": 0.0, "target_axis": "z", "target_m": 0.80,
-        "ground_y": 0.0, "target_tris": 8000, "pose": "dog", "gain": (.62, .44, .30), "coat": _dog_socks,
+    "dog_yellow": {  # (the boned dog, standing: tools/blender/animals/rig.py writes it)
+        "src": "dog_still.glb", "sheet": True, "pack": "animals2", "mode": "vcol", "yaw_deg": 0.0, "target_axis": "z", "target_m": 0.756,
+        "ground_y": 0.0, "target_tris": 8000,
     },
     "dog_black": {
         "src": "dog_skin.glb", "sheet": True, "pack": "animals2", "mode": "vcol", "yaw_deg": 0.0, "target_axis": "z", "target_m": 0.82,
@@ -219,11 +207,11 @@ def _read_glb_textures(glb_path: Path):
 # From six-view sheets (sheets_nb/<id>.png): crop_6view.py → run_hy3d_mv.py → sheet_color.py → hero_entities/<id>.glb.
 # id: (pack, the measured axis, metres, triangles)
 SHEETS = {  # (another source file and further keys may follow)
-    "cow_yellow": ("animals2", "z", 1.85, 8000),
+    "cow_yellow": ("animals2", "z", 1.85, 8000, "cow_yellow_still"),  # (…_still: the boned animal, standing: tools/blender/animals/herd.py writes it)
     "cow_calf": ("animals2", "z", 1.05, 7000),
     "buffalo_calf": ("animals2", "z", 1.36, 7000),
-    "goat": ("animals2", "z", 1.02, 6000),
-    "pig": ("animals2", "z", 1.15, 7000),
+    "goat": ("animals2", "z", 1.02, 6000, "goat_still"),
+    "pig": ("animals2", "z", 1.15, 7000, "pig_still"),
     "pig_black": ("animals2", "z", 0.92, 7000),
     "cat": ("animals2", "y", 0.40, 9000),
     "cat_lying": ("animals2", "z", 0.72, 9000),

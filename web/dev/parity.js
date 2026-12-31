@@ -15,10 +15,10 @@ const raf = () => new Promise((r) => requestAnimationFrame(r));
 
 const refs = new Map(); // scene → a second viewer of its run
 export async function ref(scene, t) {
-  const SC = await imp("core/simclient.js"), doc = await fetch(new URL(`data/core/roads/${scene}.json`, document.baseURI)).then((r) => r.json());
-  const sim = refs.get(scene) || refs.set(scene, SC.createSharedSim({ scene, doc, half: doc.half_m, tourist: scene === "hn" })).get(scene);
+  const [SC, L, U] = await Promise.all(["core/simclient.js", "core/life.js", "core/util.js"].map(imp)), [doc, vehmix] = await Promise.all([`core/roads/${scene}`, "vehmix"].map((n) => fetch(new URL(`data/${n}.json`, document.baseURI)).then((r) => r.json())));
+  const sim = refs.get(scene) || refs.set(scene, SC.createSharedSim({ scene, doc, half: doc.half_m, tourist: scene === "hn", region: L.vehRegionAt(vehmix, ...U.lonLatToMap(doc.origin.lon, doc.origin.lat)) })).get(scene);
   while (!(sim.advance(t) && [null, t].includes(sim.at()))) await sleep(50);
-  return sim.agents.map((a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y, alpha: a.alpha }));
+  return sim.agents.map((a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y, alpha: a.alpha, svc: a.svc }));
 }
 
 /** View agents against reference agents (scene metres), matched by id. */
@@ -72,12 +72,12 @@ export async function map2d({ scene, t, rpx = 420 }) {
     Object.assign(out, { flat: S.shown, shown: flat });
   }
   // one frame's draws of the 2.5D layer: the sim kinds it traced, and (models) the place of each vehicle model put
-  const st = A.twofive?.stats, L = A.twofive?.layer, VEH = (await imp("ext/street/mix.js")).VEH, puts = [];
+  const st = A.twofive?.stats, L = A.twofive?.layer, VEH = (await imp("ext/street/mix.js")).VEH, { modelFor } = await imp("ext/street/fleet.js"), named = (a) => `st_${modelFor(VEH[a.kind].id, a.id, a.svc)}`, puts = [];
   if (st && out.owns) {
     const put = L?.put;
     // one frame (traffic animates every frame: two rafs could hold two draws), and only the square sim's models (a put
-    // right after its "sim" trace entry: run.js's other figures, the hex roads' vehicles, use veh_ models too)
-    if (put) L.put = function (asset, lvl, x, y, ...rest) { const e = st.trace?.at(-1); if (lvl === 3 && /^veh_/.test(asset) && e?.[0] === "sim" && !e.put) { e.put = 1; puts.push({ asset, x, y }); } return put.call(this, asset, lvl, x, y, ...rest); };
+    // right after its "sim" trace entry: run.js's other figures, the hex roads' vehicles, use st_ models too)
+    if (put) L.put = function (asset, lvl, x, y, ...rest) { const e = st.trace?.at(-1); if (lvl === 3 && /^st_/.test(asset) && e?.[0] === "sim" && !e.put) { e.put = 1; puts.push({ asset, x, y }); } return put.call(this, asset, lvl, x, y, ...rest); };
     let tr = null, dec = 0;
     for (let k = 0; k < 20 && !(tr && tr.some((e) => e[0] === "sim")); k++) { await raf(); st.trace = []; st.declined = 0; puts.length = 0; A.requestDraw(); await raf(); tr = st.trace; dec = st.declined; }
     st.trace = null;
@@ -85,13 +85,13 @@ export async function map2d({ scene, t, rpx = 420 }) {
     const drawn = tally((tr || []).filter((e) => e[0] === "sim").map((e) => e[1])), exp = tally(want.map((a) => VEH[a.kind].id));
     out.drawn = Object.values(drawn).reduce((p, q) => p + q, 0); out.shown = want.length; out.declined = dec;
     out.overKind = Object.entries(drawn).filter(([k, n]) => n > (exp[k] || 0)).map(([k, n]) => [k, n, exp[k] || 0]);
-    if (puts.length) { // each model at a shown agent of the same kind (map units: within 0.5 m)
+    if (puts.length) { // each model at a shown agent that has this very model in the street list (map units: within 0.5 m)
       const tol = 0.5 * Math.hypot(Af[0], Af[2]);
       out.models = puts.length;
-      const off = puts.filter((p) => !want.some((a) => `veh_${VEH[a.kind].id}` === p.asset && Math.hypot(a.mx - p.x, a.my - p.y) < tol));
+      const off = puts.filter((p) => !want.some((a) => named(a) === p.asset && Math.hypot(a.mx - p.x, a.my - p.y) < tol));
       out.modelsOff = off.length;
       const m = Math.hypot(Af[0], Af[2]); // (map units per metre)
-      out.offAt = off.slice(0, 4).map((p) => { let d1 = Infinity, d2 = Infinity, k2 = null; for (const a of R) { const x = Af[0] * a.x + Af[1] * a.y + Af[4], y = Af[2] * a.x + Af[3] * a.y + Af[5], d = Math.hypot(x - p.x, y - p.y) / m; if (`veh_${VEH[a.kind].id}` === p.asset) d1 = Math.min(d1, d); if (d < d2) { d2 = d; k2 = VEH[a.kind].id; } } return [p.asset, +d1.toFixed(2), k2, +d2.toFixed(2)]; });
+      out.offAt = off.slice(0, 4).map((p) => { let d1 = Infinity, d2 = Infinity, k2 = null; for (const a of R) { const x = Af[0] * a.x + Af[1] * a.y + Af[4], y = Af[2] * a.x + Af[3] * a.y + Af[5], d = Math.hypot(x - p.x, y - p.y) / m; if (named(a) === p.asset) d1 = Math.min(d1, d); if (d < d2) { d2 = d; k2 = VEH[a.kind].id; } } return [p.asset, +d1.toFixed(2), k2, +d2.toFixed(2)]; });
     }
   }
   return out;

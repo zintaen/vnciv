@@ -19,7 +19,7 @@ import {
   Vector3,
 } from "../../../vendor/three/three.module.js";
 import { getAsset, shapeName, windPatch, WIND } from "../assets.js";
-import { stemAt, treeForm } from "./treeform.js";
+import { shapeOf, stemAt, treeForm } from "./treeform.js";
 import { holed } from "./materials.js";
 import { preserveGm } from "../detail/mask.js";
 import { free } from "../../../core/util.js";
@@ -94,8 +94,6 @@ export function extractStreetTrees(w, treeTiles) {
       const x = X[o + 12];
       const gTree = X[o + 13];
       const y = -X[o + 14];
-      const s = Math.hypot(X[o], X[o + 2]) || 1;
-      const sy = X[o + 5] || s;
       let roadAdj = false;
       let yawFace = ((treePlateId(x, y) % 8) / 8) * Math.PI * 2;
       if (hasRoads) {
@@ -118,18 +116,37 @@ export function extractStreetTrees(w, treeTiles) {
         y,
         z: -y,
         gTree,
-        s,
-        sy,
         k,
         tile: tt,
+        i,
         yawFace,
         idIdx,
-        turn: [X[o], X[o + 2], X[o + 8], X[o + 10]],
         leanR: !tt.model && k === 0 ? 0.05 : 0,
       });
     }
   }
   return out;
+}
+
+/** How far out of its stem's middle, along (nx, nz), the wood of a tree drawn from `g` stands behind a plate whose middle is `up` m over the foot: [m, middle x, middle z] in the world's axes (X, o: its instance matrix), or null without wood there. */
+export function barkAt(g, f, X, o, up, nx, nz, hw = 0.09, hh = 0.048) {
+  const P = g?.attributes?.position, W = g?.attributes?.wind, ix = g?.index?.array; if (!P?.array?.length || !ix?.length) return null;
+  const c = stemAt(f, up / X[o + 5] / f.tall), mx = X[o] * c[0] + X[o + 8] * c[1], mz = X[o + 2] * c[0] + X[o + 10] * c[1]; let out = -Infinity;
+  for (const h of [up - hh, up, up + hh]) {
+    const y = h / X[o + 5] / f.tall;
+    for (let t = 0; t + 2 < ix.length; t += 3) {
+      const ya = P.getY(ix[t]), yb = P.getY(ix[t + 1]), yc = P.getY(ix[t + 2]); if ((ya < y && yb < y && yc < y) || (ya >= y && yb >= y && yc >= y) || (W && W.getY(ix[t]) > 0.01)) continue;
+      const q = []; for (const [i, j, a, b] of [[ix[t], ix[t + 1], ya, yb], [ix[t + 1], ix[t + 2], yb, yc], [ix[t + 2], ix[t], yc, ya]]) {
+        if ((a < y) === (b < y)) continue;
+        const k = (y - a) / (b - a), v = shapeOf(f, [P.getX(i) + (P.getX(j) - P.getX(i)) * k, y, P.getZ(i) + (P.getZ(j) - P.getZ(i)) * k]), x = X[o] * v[0] + X[o + 8] * v[2] - mx, z = X[o + 2] * v[0] + X[o + 10] * v[2] - mz;
+        q.push([x * nz - z * nx, x * nx + z * nz]); // (across the plate, out through it)
+      }
+      const [a, b] = q[0][0] < q[1][0] ? q : [q[1], q[0]]; if (b[0] < -hw || a[0] > hw || Math.min(a[1], b[1]) > 1.2) continue;
+      const at = (u) => (b[0] - a[0] < 1e-6 ? Math.max(a[1], b[1]) : a[1] + ((b[1] - a[1]) * (u - a[0])) / (b[0] - a[0]));
+      out = Math.max(out, at(Math.max(-hw, a[0])), at(Math.min(hw, b[0])));
+    }
+  }
+  return out > -Infinity ? [out, mx, mz] : null;
 }
 
 function makeFallbackTex() {
@@ -301,9 +318,10 @@ export function createTreeNumbers(w, treeTiles) {
     return sig;
   };
 
-  function update(px, py) {
+  /** `redraw`: the trees may have changed their model or size where they stand. */
+  function update(px, py, redraw = false) {
     const ks = kitSig();
-    if (ks === lastKitSig && Math.hypot(px - lastX, py - lastY) < 4) return;
+    if (!redraw && ks === lastKitSig && Math.hypot(px - lastX, py - lastY) < 4) return;
     lastX = px;
     lastY = py;
     lastKitSig = ks;
@@ -337,14 +355,17 @@ export function createTreeNumbers(w, treeTiles) {
       const e = entries[nearIdx[j][1]];
       const model = e.tile?.model || null;
       const kitLoaded = !!(e.tile?.has0 || (model ? getAsset(model) : getAsset(e.k === 1 ? "tree_sao" : e.k === 2 ? "tree_dau" : "tree_bang")));
-      const own = kitLoaded && model ? shapeName(model, e.x, -e.y) : model, form = kitLoaded ? treeForm(e.x, -e.y) : null, tagY0 = 1.45 / (form?.tall ?? 1);
-      const rTag = trunkRadius(own, e.k, kitLoaded) * (form?.girth ?? 1), [ax, az] = form ? stemAt(form, tagY0) : [0, 0], [c0, c1, c2, c3] = e.turn; // (the plate on this copy's own stem: thicker, leaning)
-      // Numeric ID plate at ~1.45 m facing the street/sidewalk, offset by `r + 0.02` (zero z-fighting)
-      const rOff = rTag * e.s + 0.02 + (kitLoaded ? 0 : e.leanR);
-      const nx = Math.sin(e.yawFace), nz = Math.cos(e.yawFace);
-      const tagY = e.gTree + 1.45 * Math.min(1.08, Math.max(0.88, e.sy));
+      const X = e.tile.far.instanceMatrix.array, o = e.i * 16, sc = Math.hypot(X[o], X[o + 2]) || 1, sy = X[o + 5] || sc; // (as it stands now: a tree under a wire is made small after entry, systems/flora.js fit)
+      const own = kitLoaded && model ? shapeName(model, e.x, -e.y) : model, up = 1.45 * Math.min(1.08, Math.max(0.88, sy)), nx = Math.sin(e.yawFace), nz = Math.cos(e.yawFace);
+      // Numeric ID plate at ~1.45 m facing the street/sidewalk, its back on the wood of this copy as it is drawn
+      const geo = kitLoaded ? getAsset(own)?.geometry : null, key = `${own}|${sy}|${geo?.id}`;
+      if (e.key !== key) {
+        const form = kitLoaded ? treeForm(e.x, -e.y) : null, [ax, az] = form ? stemAt(form, up / sy / form.tall) : [0, 0];
+        const [out, mx, mz] = (geo && barkAt(geo, form, X, o, up, nx, nz)) || [trunkRadius(own, e.k, kitLoaded) * (form?.girth ?? 1) * sc + (kitLoaded ? 0 : e.leanR), X[o] * ax + X[o + 8] * az, X[o + 2] * ax + X[o + 10] * az];
+        e.key = key; e.at = [mx + nx * (out + 0.02), mz + nz * (out + 0.02)];
+      }
       m4.compose(
-        p3.set(e.x + c0 * ax + c2 * az + nx * rOff, tagY, e.z + c1 * ax + c3 * az + nz * rOff),
+        p3.set(e.x + e.at[0], e.gTree + up, e.z + e.at[1]),
         q4.setFromAxisAngle(UP, e.yawFace),
         s3.set(1, 1, 1),
       );

@@ -2,46 +2,46 @@
  "packs": {
   "animals": {
    "file": "animals.glb.gz",
-   "bytes": 410726,
-   "glb_bytes": 647792,
+   "bytes": 398412,
+   "glb_bytes": 648736,
    "assets": [
     "egret",
-    "buffalo",
     "dog",
     "chicken",
-    "duck"
+    "duck",
+    "buffalo"
    ]
   },
   "animals2": {
    "file": "animals2.glb.gz",
-   "bytes": 1437371,
-   "glb_bytes": 2346644,
+   "bytes": 1417078,
+   "glb_bytes": 2352356,
    "assets": [
     "piglets",
     "duck_herder",
     "horse",
     "horse_rider",
-    "dog_yellow",
     "dog_black",
     "buffalo_calf",
     "buffalo_graze",
     "cow_calf",
-    "pig",
-    "cow_yellow",
-    "goat",
     "cat",
     "cat_lying",
     "buffalo_rider",
     "pig_black",
-    "goat_herd",
     "chicken_flock",
-    "duck_flock"
+    "duck_flock",
+    "cow_yellow",
+    "goat",
+    "pig",
+    "goat_herd",
+    "dog_yellow"
    ]
   },
   "boats": {
    "file": "boats.glb.gz",
-   "bytes": 247652,
-   "glb_bytes": 812652,
+   "bytes": 281714,
+   "glb_bytes": 927504,
    "assets": [
     "boat_thung",
     "boat_ghe",
@@ -52,18 +52,19 @@
   },
   "boats2": {
    "file": "boats2.glb.gz",
-   "bytes": 624687,
-   "glb_bytes": 1425280,
+   "bytes": 717554,
+   "glb_bytes": 1686828,
    "assets": [
     "boat_motor",
     "boat_net_raft",
-    "boat_barge_loaded",
     "boat_barge_rice",
     "boat_tourist_river",
     "boat_trang_an",
     "boat_kayak",
     "boat_do_ngang",
-    "boat_xuong"
+    "boat_xuong",
+    "boat_barge_loaded",
+    "boat_barge_64"
    ]
   },
   "cover": {
@@ -137,6 +138,200 @@
    "assets": [
     "boat_junk",
     "ben_nuoc"
+   ]
+  },
+  "drains": {
+   "file": "drains.glb.gz",
+   "bytes": 271855,
+   "glb_bytes": 790204,
+   "assets": [
+    "cv_pipe_06",
+    "cv_pipe_06_s",
+    "cv_pipe_06_run",
+    "cv_pipe_10",
+    "cv_pipe_10_s",
+    "cv_pipe_10_run",
+    "cv_pipe_15",
+    "cv_pipe_15_s",
+    "cv_pipe_15_run",
+    "cv_box_16",
+    "cv_box_16_run",
+    "cv_box_20",
+    "cv_box_20_run",
+    "cv_box_25",
+    "cv_box_25_run",
+    "cv_box_30",
+    "cv_box_30_run",
+    "cv_slab_15",
+    "cv_slab_15_run",
+    "cv_slab_20",
+    "cv_slab_20_run",
+    "cv_slab_30",
+    "cv_slab_30_run",
+    "cv_slab_40",
+    "cv_slab_40_run",
+    "cv_wall",
+    "cv_wing1",
+    "cv_wing2",
+    "cv_floor",
+    "cv_wall_s",
+    "cv_wing1_s",
+    "cv_wing2_s",
+    "cv_floor_s",
+    "cv_coping",
+    "cv_guard",
+    "cv_guard_end",
+    "cv_grate"
+   ]
+  },
+  "fleet": {
+   "file": "fleet.glb.gz",
+   "bytes": 4539819,
+   "glb_bytes": 9142340,
+   "assets": [
+    "st_car_mitsu_attrage",
+    "st_car_hyundai_santafe",
+    "st_car_vinfast_vf6",
+    "st_car_chevy_aveo",
+    "st_truck_hyundai_porter",
+    "st_car_toyota_veloz",
+    "st_moto_vinfast_klara_s",
+    "st_truck_thaco_ollin",
+    "st_car_merc_e_class",
+    "st_honda_wave_alpha",
+    "add_box",
+    "st_bus_hyundai_universe",
+    "pk_moto_vinfast_klara_s",
+    "st_car_omoda_c5",
+    "pk_moto_vinfast_feliz_s",
+    "pk_yamaha_aerox",
+    "st_car_mazda_3",
+    "st_car_toyota_camry",
+    "st_honda_sh",
+    "st_moto_sym_attila",
+    "st_car_mazda_2",
+    "st_car_honda_city",
+    "st_car_kia_carnival",
+    "st_car_suzuki_swift",
+    "st_bike_thong_nhat_new",
+    "pk_honda_winner",
+    "st_car_hyundai_tucson",
+    "st_honda_wave_s",
+    "pk_moto_vespa_sprint",
+    "st_car_mazda_cx8",
+    "st_car_kia_k3",
+    "st_car_vinfast_vfe34",
+    "st_car_vinfast_vf7",
+    "st_yamaha_janus",
+    "st_honda_vision",
+    "st_car_toyota_prado",
+    "st_car_vinfast_vf5",
+    "pk_yamaha_sirius",
+    "st_yamaha_sirius",
+    "st_honda_lead",
+    "st_car_kia_carens",
+    "st_moto_piaggio_liberty",
+    "st_bus_isuzu_samco",
+    "pk_honda_vario",
+    "pk_honda_lead",
+    "st_car_mazda_cx3",
+    "pk_honda_future",
+    "st_car_hyundai_creta",
+    "st_car_hyundai_stargazer",
+    "st_bus_thaco_city",
+    "st_car_hyundai_accent",
+    "st_bus_vinfast_eb10",
+    "pk_honda_wave_s",
+    "add_goods",
+    "st_honda_dream_ii",
+    "pk_bike_thong_nhat_new",
+    "pk_yamaha_janus",
+    "st_honda_winner",
+    "st_truck_hino_300",
+    "st_honda_blade",
+    "st_car_ford_transit_ambulance",
+    "pk_yamaha_nvx",
+    "pk_yamaha_grande",
+    "st_car_ford_territory",
+    "pk_moto_piaggio_liberty",
+    "st_truck_kia_frontier",
+    "st_car_hyundai_kona",
+    "st_bike_thong_nhat_ld",
+    "st_car_toyota_wigo",
+    "st_truck_isuzu_qkr",
+    "st_moto_vinfast_evo200",
+    "st_car_toyota_innova",
+    "st_truck_hino_fire",
+    "pk_honda_wave_rs",
+    "pk_honda_blade",
+    "st_car_peugeot_2008",
+    "st_car_honda_crv",
+    "st_car_merc_glc",
+    "st_car_daewoo_matiz",
+    "st_car_toyota_fortuner",
+    "st_car_suzuki_ertiga",
+    "pk_yamaha_nouvo",
+    "st_car_mazda_cx5",
+    "pk_yamaha_jupiter",
+    "pk_honda_sh",
+    "st_car_kia_sonet",
+    "pk_honda_vision",
+    "st_car_suzuki_super_carry",
+    "st_truck_hyundai_mighty",
+    "st_truck_hino_500",
+    "pk_yamaha_exciter",
+    "st_car_toyota_vios",
+    "st_car_mitsu_xpander",
+    "pk_bike_trinx",
+    "st_car_peugeot_3008",
+    "st_car_vinfast_minio_green",
+    "st_moto_vinfast_feliz_s",
+    "st_car_chevy_spark",
+    "pk_honda_airblade",
+    "st_car_ford_everest",
+    "st_car_merc_s_class",
+    "st_yamaha_nvx",
+    "st_car_honda_civic",
+    "st_trike_xichlo",
+    "st_car_daewoo_lanos",
+    "st_honda_airblade",
+    "st_car_vinfast_vf8",
+    "st_bike_trinx",
+    "pk_honda_wave_alpha",
+    "st_yamaha_grande",
+    "st_car_kia_morning",
+    "st_car_ford_ranger",
+    "st_car_toyota_hilux",
+    "pk_honda_dream_ii",
+    "st_truck_howo_container40",
+    "st_yamaha_jupiter",
+    "st_car_mg_zs",
+    "st_suzuki_sport",
+    "pk_suzuki_sport",
+    "st_car_uaz_hunter",
+    "st_car_mg_5",
+    "pk_moto_vinfast_evo200",
+    "st_car_merc_c_class",
+    "st_honda_vario",
+    "st_car_kia_seltos",
+    "st_yamaha_aerox",
+    "pk_moto_sym_attila",
+    "st_car_kia_cerato",
+    "st_car_vinfast_limo_green",
+    "st_moto_vespa_sprint",
+    "st_car_kia_sorento",
+    "st_car_bmw_3",
+    "st_honda_future",
+    "st_yamaha_nouvo",
+    "pk_bike_thong_nhat_ld",
+    "st_car_vinfast_vf3",
+    "st_car_hyundai_i10",
+    "st_car_vinfast_fadil",
+    "st_trike_ba_gac",
+    "st_car_toyota_corolla_cross",
+    "st_yamaha_exciter",
+    "st_honda_wave_rs",
+    "st_car_toyota_avanza"
    ]
   },
   "lma-dn-caurong": {
@@ -397,8 +592,8 @@
   },
   "lma-vn-cantho": {
    "file": "lma-vn-cantho.glb.gz",
-   "bytes": 126945,
-   "glb_bytes": 617636,
+   "bytes": 41175,
+   "glb_bytes": 176344,
    "assets": [
     "lma_caucantho"
    ]
@@ -729,12 +924,11 @@
   },
   "props": {
    "file": "props.glb.gz",
-   "bytes": 266008,
-   "glb_bytes": 687048,
+   "bytes": 289455,
+   "glb_bytes": 746420,
    "assets": [
     "moto_park_scooter",
     "moto_park_underbone",
-    "pole_transformer",
     "street_lamp",
     "stall_cart",
     "stool_plastic",
@@ -748,7 +942,66 @@
     "water_tank_h",
     "water_tank_v",
     "antenna_tv",
-    "antenna_dish"
+    "antenna_dish",
+    "pole_transformer",
+    "pole_power"
+   ]
+  },
+  "railway": {
+   "file": "railway.glb.gz",
+   "bytes": 856270,
+   "glb_bytes": 2989304,
+   "assets": [
+    "lx_arm_auto_mid",
+    "lx_arm_auto_tip",
+    "lx_arm_hand_mid",
+    "lx_arm_hand_tip",
+    "lx_arm_auto",
+    "lx_post_auto",
+    "lx_arm_hand",
+    "lx_wire",
+    "lx_drop",
+    "lx_droprail",
+    "lx_post_hand",
+    "lx_rest",
+    "lx_armlamp",
+    "lx_deck",
+    "lx_isle",
+    "lx_isle_s",
+    "lx_lens",
+    "lx_cross",
+    "lx_mast2",
+    "lx_mast2_tall",
+    "lx_mast3",
+    "lx_mast3_tall",
+    "lx_boom",
+    "lx_head2",
+    "lx_head3",
+    "lx_gate",
+    "lx_gate_stop",
+    "lx_gate_end",
+    "lx_wheel",
+    "lx_house",
+    "lx_door",
+    "lx_hut",
+    "train_loco"
+   ]
+  },
+  "railworks": {
+   "file": "railworks.glb.gz",
+   "bytes": 281458,
+   "glb_bytes": 922240,
+   "assets": [
+    "rw_bay",
+    "rw_end",
+    "rw_deck",
+    "rw_walk",
+    "rw_cap",
+    "rw_pier",
+    "rw_mouth_s",
+    "rw_mouth",
+    "rw_bore",
+    "rw_niche"
    ]
   },
   "regional": {
@@ -857,24 +1110,38 @@
     "stall_coffee"
    ]
   },
+  "streetiron": {
+   "file": "streetiron.glb.gz",
+   "bytes": 80680,
+   "glb_bytes": 307560,
+   "assets": [
+    "mh_round",
+    "mh_cover",
+    "mh_inlet",
+    "mh_mouth",
+    "mh_slab",
+    "mh_ditch",
+    "mh_ditch_old",
+    "mh_ditch_grate"
+   ]
+  },
   "trees": {
    "file": "trees.glb.gz",
-   "bytes": 168991,
-   "glb_bytes": 492584,
+   "bytes": 227121,
+   "glb_bytes": 602620,
    "assets": [
     "palm_royal",
+    "bamboo_clump",
     "tree_bang",
     "tree_bang_s3",
-    "tree_bang_s2",
-    "bamboo_clump"
+    "tree_bang_s2"
    ]
   },
   "trees2": {
    "file": "trees2.glb.gz",
-   "bytes": 444748,
-   "glb_bytes": 1247372,
+   "bytes": 499549,
+   "glb_bytes": 1415200,
    "assets": [
-    "tree_evergreen_tall",
     "karst_tower",
     "karst_cluster",
     "terrace_slope",
@@ -884,11 +1151,12 @@
     "lotus_pond",
     "water_hyacinth",
     "lagoon_stakes",
-    "tree_keo",
-    "tree_bach_dan",
     "tree_gao",
     "tree_su",
-    "tree_ban"
+    "tree_keo",
+    "tree_bach_dan",
+    "tree_ban",
+    "tree_evergreen_tall"
    ]
   },
   "trees3": {
@@ -906,8 +1174,8 @@
   },
   "trees4": {
    "file": "trees4.glb.gz",
-   "bytes": 196868,
-   "glb_bytes": 516272,
+   "bytes": 378618,
+   "glb_bytes": 945008,
    "assets": [
     "tree_sao",
     "tree_dau",
@@ -919,8 +1187,8 @@
   },
   "trees5": {
    "file": "trees5.glb.gz",
-   "bytes": 175611,
-   "glb_bytes": 440316,
+   "bytes": 363498,
+   "glb_bytes": 903748,
    "assets": [
     "tree_phuong",
     "tree_bang_lang",
@@ -932,8 +1200,8 @@
   },
   "trees6": {
    "file": "trees6.glb.gz",
-   "bytes": 199674,
-   "glb_bytes": 514428,
+   "bytes": 412969,
+   "glb_bytes": 1030176,
    "assets": [
     "tree_sau",
     "tree_me",
@@ -945,37 +1213,37 @@
   },
   "trees7": {
    "file": "trees7.glb.gz",
-   "bytes": 104325,
-   "glb_bytes": 313160,
+   "bytes": 103889,
+   "glb_bytes": 313156,
    "assets": [
     "palm_areca",
-    "palm_coconut",
     "palm_areca_s3",
     "palm_areca_s2",
+    "palm_coconut",
     "palm_coconut_s3",
     "palm_coconut_s2"
    ]
   },
   "trees8": {
    "file": "trees8.glb.gz",
-   "bytes": 170840,
-   "glb_bytes": 458348,
+   "bytes": 240288,
+   "glb_bytes": 610692,
    "assets": [
     "tree_thong",
+    "tree_thong_s3",
+    "tree_thong_s2",
     "tree_tram",
     "tree_dipterocarp",
     "tree_dipterocarp_s3",
     "tree_dipterocarp_s2",
     "tree_tram_s3",
-    "tree_tram_s2",
-    "tree_thong_s3",
-    "tree_thong_s2"
+    "tree_tram_s2"
    ]
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
-   "bytes": 1101009,
-   "glb_bytes": 2211496,
+   "bytes": 990838,
+   "glb_bytes": 2027800,
    "assets": [
     "veh_scooter",
     "veh_underbone",
@@ -999,8 +1267,8 @@
   },
   "vehicles2": {
    "file": "vehicles2.glb.gz",
-   "bytes": 1617459,
-   "glb_bytes": 3283784,
+   "bytes": 1498205,
+   "glb_bytes": 3089144,
    "assets": [
     "veh_congnong",
     "veh_bagac",
@@ -1025,8 +1293,8 @@
   },
   "vehicles3": {
    "file": "vehicles3.glb.gz",
-   "bytes": 895917,
-   "glb_bytes": 1847256,
+   "bytes": 777633,
+   "glb_bytes": 1653128,
    "assets": [
     "veh_scooter_big",
     "veh_scooter_lead",
@@ -1042,8 +1310,8 @@
   },
   "vehicles4": {
    "file": "vehicles4.glb.gz",
-   "bytes": 762158,
-   "glb_bytes": 1701916,
+   "bytes": 722294,
+   "glb_bytes": 1647344,
    "assets": [
     "veh_bagac_sand",
     "veh_bagac_scrap",
@@ -1128,6 +1396,44 @@
   }
  },
  "assets": {
+  "add_box": {
+   "pack": "fleet",
+   "note": "put on a far vehicle (street/fleet.js)",
+   "size": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "min": [
+    -0.5,
+    -0.5,
+    -0.5
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [],
+   "verts": 24,
+   "tris": 12
+  },
+  "add_goods": {
+   "pack": "fleet",
+   "note": "put on a far vehicle (street/fleet.js)",
+   "size": [
+    1.06,
+    0.8,
+    0.6
+   ],
+   "min": [
+    -0.53,
+    -0.282,
+    -0.383
+   ],
+   "tint": [],
+   "ref": [],
+   "verts": 980,
+   "tris": 528
+  },
   "antenna_dish": {
    "pack": "props",
    "size": [
@@ -1958,7 +2264,8 @@
    "tint": [],
    "note": "cây đa: a huge banyan (Ficus benghalensis) with a buttressed trunk, a skirt of aerial roots and a wide dark crown, ~12 m tall, 11 m across",
    "pbr": true,
-   "standalone_file": "entities/banyan_landmark.glb.gz"
+   "standalone_file": "entities/banyan_landmark.glb.gz",
+   "reach": 6.34
   },
   "barber_sidewalk": {
    "pack": "street2",
@@ -2145,6 +2452,7 @@
    "note": "hoa: spreading flowering tree (đào, mai, phượng, bằng lăng…) with gnarled branches & dense blossom; ~6 m; paint A = blossom",
    "pbr": true,
    "standalone_file": "entities/blossom_tree.glb.gz",
+   "reach": 3.32,
    "label_vi": "cây hoa",
    "base": {
     "text.label_vi": []
@@ -2153,21 +2461,21 @@
   "boat_barge": {
    "pack": "boats",
    "size": [
-    6.28,
-    6.22,
-    26.0
+    9.52,
+    10.46,
+    60.6
    ],
    "min": [
-    -3.14,
-    0.0,
-    -13.0
+    -4.76,
+    -0.8,
+    -30.285
    ],
-   "verts": 961,
-   "tris": 862,
+   "verts": 5736,
+   "tris": 4862,
    "tint": [
     1
    ],
-   "note": "sà lan: river sand barge with a stern wheelhouse; paint A = hull",
+   "note": "sà lan tự hành miền Bắc, chạy không: a 60.5 x 8.9 m self-propelled river barge riding high and empty, its open hold in bays, deck house and wheelhouse at the stern; paint A = hull",
    "pbr": true,
    "life": {
     "cls": "boat",
@@ -2196,31 +2504,103 @@
    },
    "standalone_file": "entities/boat_barge.glb.gz"
   },
-  "boat_barge_loaded": {
+  "boat_barge_64": {
    "pack": "boats2",
    "size": [
-    6.79,
-    5.3,
-    30.0
+    12.4,
+    10.76,
+    64.36
    ],
    "min": [
-    -3.395,
-    -1.4,
-    -15.0
+    -6.2,
+    -3.1,
+    -32.163
    ],
-   "verts": 825,
-   "tris": 750,
+   "verts": 6384,
+   "tris": 5938,
    "tint": [
     1
    ],
-   "note": "sà lan chở cát: a 30 m steel sand barge laden low in the water, damp waterline band, rubber tyre fenders, a coaming, heaped sand mound and a stern wheelhouse; paint A = hull",
+   "note": "sà lan tự hành chở cát: a 64.2 x 11.8 m self-propelled barge, the size met most on the Tiền, Hậu and Đồng Nai rivers, laden to half a metre of freeboard with three heaps of sand, two-storey house at the stern; paint A = hull",
    "pbr": true,
    "lights": {
     "head": [
      [
       0,
-      3.4,
-      -13.0
+      7.5,
+      -23.4
+     ]
+    ],
+    "tail": [],
+    "left": [],
+    "right": []
+   },
+   "life": {
+    "cls": "boat",
+    "regions": [
+     "red_river",
+     "mekong",
+     "south_east"
+    ],
+    "where": [
+     "river",
+     "port"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.5,
+    "paints": [
+     [
+      "#2f5f9a",
+      "#000000"
+     ],
+     [
+      "#a8322a",
+      "#000000"
+     ],
+     [
+      "#8d9499",
+      "#000000"
+     ]
+    ]
+   },
+   "standalone_file": "entities/boat_barge_64.glb.gz",
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "boat_barge_loaded": {
+   "pack": "boats2",
+   "size": [
+    6.76,
+    8.55,
+    29.39
+   ],
+   "min": [
+    -3.38,
+    -1.85,
+    -14.675
+   ],
+   "verts": 3814,
+   "tris": 3450,
+   "tint": [
+    1
+   ],
+   "note": "sà lan nhỏ miền Nam chở cát: a 29.3 x 6.2 m self-propelled barge laden low in the water, one heap of sand, damp waterline band, truck tyres, coaming and a small stern house; paint A = hull",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      5.6,
+      -8.9
      ]
     ],
     "tail": [],
@@ -2253,15 +2633,15 @@
     ],
     "paints": [
      [
-      "#3a3f48",
+      "#2f5f9a",
       "#000000"
      ],
      [
-      "#5a4a3a",
+      "#6e3b2a",
       "#000000"
      ],
      [
-      "#2f4f6a",
+      "#8d9499",
       "#000000"
      ]
     ]
@@ -3747,16 +4127,16 @@
   "buffalo": {
    "pack": "animals",
    "size": [
-    1.14,
-    1.67,
-    2.83
+    1.05,
+    1.44,
+    2.45
    ],
    "min": [
-    -0.568,
-    0.001,
-    -1.416
+    -0.525,
+    0.0,
+    -1.225
    ],
-   "verts": 5985,
+   "verts": 6034,
    "tris": 11999,
    "tint": [],
    "note": "con trâu: grey water buffalo with swept-back horns, ~2.6 m",
@@ -3795,7 +4175,8 @@
     ]
    },
    "standalone_file": "entities/buffalo.glb.gz",
-   "linear": true
+   "linear": true,
+   "rig": "animals/buffalo.glb.gz"
   },
   "buffalo_calf": {
    "pack": "animals2",
@@ -4233,7 +4614,8 @@
     "share": 0.03,
     "sticker": null
    },
-   "standalone_file": "entities/cay_da.glb.gz"
+   "standalone_file": "entities/cay_da.glb.gz",
+   "reach": 9.29
   },
   "cay_dao": {
    "pack": "culture-home",
@@ -4254,7 +4636,8 @@
    ],
    "note": "cây đào Tết: a peach-blossom branch tree ~1.8 m in a glazed pot, bare dark branches with pink blossom clusters (paint A, so bích đào / phai / bạch are paints) and a few young leaves",
    "pbr": true,
-   "standalone_file": "entities/cay_dao.glb.gz"
+   "standalone_file": "entities/cay_dao.glb.gz",
+   "reach": 0.57
   },
   "cay_quat": {
    "pack": "culture-home",
@@ -4273,7 +4656,8 @@
    "tint": [],
    "note": "cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit and a few red envelopes (blank) on the branches",
    "pbr": true,
-   "standalone_file": "entities/cay_quat.glb.gz"
+   "standalone_file": "entities/cay_quat.glb.gz",
+   "reach": 0.56
   },
   "cham_tower": {
    "pack": "nature",
@@ -5013,13 +5397,13 @@
    "pack": "animals2",
    "size": [
     0.53,
-    1.23,
+    1.24,
     1.85
    ],
    "min": [
-    -0.265,
+    -0.264,
     -0.0,
-    -0.926
+    -0.925
    ],
    "verts": 4002,
    "tris": 7999,
@@ -5054,7 +5438,8 @@
     "share": 0.4
    },
    "standalone_file": "entities/cow_yellow.glb.gz",
-   "linear": true
+   "linear": true,
+   "rig": "animals/cow_yellow.glb.gz"
   },
   "crop_cassava": {
    "pack": "regional",
@@ -5521,6 +5906,1486 @@
     "text.label_vi": []
    }
   },
+  "cv_box_16": {
+   "pack": "drains",
+   "size": [
+    1.92,
+    2.26,
+    0.32
+   ],
+   "min": [
+    -0.96,
+    -0.5,
+    -0.3
+   ],
+   "verts": 332,
+   "tris": 224,
+   "tint": [],
+   "note": "cống hộp 1.6 x 1.6 m: The mouth of a concrete box culvert 1.6 m square with walls of 160 mm, haunches in its corners; 1.92 m of wall; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_16_run": {
+   "pack": "drains",
+   "size": [
+    1.95,
+    1.92,
+    1.2
+   ],
+   "min": [
+    -0.975,
+    -0.16,
+    -1.5
+   ],
+   "verts": 201,
+   "tris": 128,
+   "tint": [],
+   "note": "lòng cống hộp 1.6 m, một đốt: One piece of the box culvert behind its mouth, 1.6 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_20": {
+   "pack": "drains",
+   "size": [
+    2.4,
+    2.7,
+    0.32
+   ],
+   "min": [
+    -1.2,
+    -0.5,
+    -0.3
+   ],
+   "verts": 372,
+   "tris": 252,
+   "tint": [],
+   "note": "cống hộp 2 x 2 m: The mouth of a concrete box culvert 2 m square with walls of 200 mm, haunches in its corners; 2.4 m of wall; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_20_run": {
+   "pack": "drains",
+   "size": [
+    2.43,
+    2.4,
+    1.2
+   ],
+   "min": [
+    -1.215,
+    -0.2,
+    -1.5
+   ],
+   "verts": 202,
+   "tris": 128,
+   "tint": [],
+   "note": "lòng cống hộp 2 m, một đốt: One piece of the box culvert behind its mouth, 2 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_25": {
+   "pack": "drains",
+   "size": [
+    3.0,
+    3.25,
+    0.32
+   ],
+   "min": [
+    -1.5,
+    -0.5,
+    -0.3
+   ],
+   "verts": 436,
+   "tris": 316,
+   "tint": [],
+   "note": "cống hộp 2.5 x 2.5 m: The mouth of a concrete box culvert 2.5 m square with walls of 250 mm, haunches in its corners; 3 m of wall; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_25_run": {
+   "pack": "drains",
+   "size": [
+    3.03,
+    3.0,
+    1.2
+   ],
+   "min": [
+    -1.515,
+    -0.25,
+    -1.5
+   ],
+   "verts": 201,
+   "tris": 128,
+   "tint": [],
+   "note": "lòng cống hộp 2.5 m, một đốt: One piece of the box culvert behind its mouth, 2.5 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_30": {
+   "pack": "drains",
+   "size": [
+    3.6,
+    3.8,
+    0.32
+   ],
+   "min": [
+    -1.8,
+    -0.5,
+    -0.3
+   ],
+   "verts": 492,
+   "tris": 360,
+   "tint": [],
+   "note": "cống hộp 3 x 3 m: The mouth of a concrete box culvert 3 m square with walls of 300 mm, haunches in its corners; 3.6 m of wall; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_30_run": {
+   "pack": "drains",
+   "size": [
+    3.63,
+    3.6,
+    1.2
+   ],
+   "min": [
+    -1.815,
+    -0.3,
+    -1.5
+   ],
+   "verts": 200,
+   "tris": 128,
+   "tint": [],
+   "note": "lòng cống hộp 3 m, một đốt: One piece of the box culvert behind its mouth, 3 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_coping": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.1,
+    0.38
+   ],
+   "min": [
+    0.0,
+    0.0,
+    -0.34
+   ],
+   "verts": 36,
+   "tris": 32,
+   "tint": [],
+   "note": "mũ tường đầu cống, một mét: 1 m of the concrete coping on the head's wall, 0.38 x 0.1 m; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_floor": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.2,
+    1.0
+   ],
+   "min": [
+    0.0,
+    -0.2,
+    0.0
+   ],
+   "verts": 66,
+   "tris": 44,
+   "tint": [],
+   "note": "sân cống bê tông, một mét vuông: 1 m2 of the paved floor before the mouth, concrete, its top at 0.0, z from 0 to 1; laid side by side",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_floor_s": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.23,
+    1.0
+   ],
+   "min": [
+    0.0,
+    -0.2,
+    0.0
+   ],
+   "verts": 484,
+   "tris": 304,
+   "tint": [],
+   "note": "sân cống đá xây, một mét vuông: 1 m2 of the paved floor before the mouth, stones in mortar, its top at 0.0, z from 0 to 1; laid side by side",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_grate": {
+   "pack": "drains",
+   "size": [
+    0.5,
+    0.97,
+    0.36
+   ],
+   "min": [
+    0.0,
+    -0.007,
+    0.079
+   ],
+   "verts": 192,
+   "tris": 96,
+   "tint": [],
+   "note": "lưới chắn rác miệng cống, nửa mét: Half a metre of the screen before a mouth in town: flat bars 0.1 m apart on two rails, 1 m high (stretched to fit), leaning back; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_guard": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.51,
+    0.31
+   ],
+   "min": [
+    0.0,
+    0.0,
+    -0.305
+   ],
+   "verts": 112,
+   "tris": 64,
+   "tint": [],
+   "note": "tường hộ lan đầu cống, một mét: 1 m of the low wall over the head on the road's edge, 0.25 m thick, 0.5 m over the shoulder, whitewashed; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_guard_end": {
+   "pack": "drains",
+   "size": [
+    0.41,
+    0.51,
+    0.32
+   ],
+   "min": [
+    0.0,
+    0.0,
+    -0.308
+   ],
+   "verts": 156,
+   "tris": 128,
+   "tint": [],
+   "note": "đầu tường hộ lan cống, sơn đỏ, tiêu phản quang: The end of the low wall, 0.4 m along x, rounded, with its red band and two reflectors toward the traffic (+x); TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_06": {
+   "pack": "drains",
+   "size": [
+    1.3,
+    1.35,
+    0.42
+   ],
+   "min": [
+    -0.65,
+    -0.5,
+    -0.35
+   ],
+   "verts": 805,
+   "tris": 756,
+   "tint": [],
+   "note": "cống tròn D600, mặt bê tông: The mouth of a round concrete culvert, 0.6 m wide inside, in a wall of concrete, 1.3 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_06_run": {
+   "pack": "drains",
+   "size": [
+    0.72,
+    0.73,
+    1.2
+   ],
+   "min": [
+    -0.36,
+    -0.06,
+    -1.5
+   ],
+   "verts": 472,
+   "tris": 456,
+   "tint": [],
+   "note": "lòng cống tròn D600, một đốt: One piece of a round culvert behind its mouth, 0.6 m wide, 1.2 m long from z = -0.3; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_06_s": {
+   "pack": "drains",
+   "size": [
+    1.3,
+    1.35,
+    0.42
+   ],
+   "min": [
+    -0.65,
+    -0.5,
+    -0.35
+   ],
+   "verts": 1711,
+   "tris": 1316,
+   "tint": [],
+   "note": "cống tròn D600, mặt đá xây: The mouth of a round concrete culvert, 0.6 m wide inside, in a wall of stones in mortar, 1.3 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_10": {
+   "pack": "drains",
+   "size": [
+    1.7,
+    1.75,
+    0.42
+   ],
+   "min": [
+    -0.85,
+    -0.5,
+    -0.35
+   ],
+   "verts": 805,
+   "tris": 756,
+   "tint": [],
+   "note": "cống tròn D1000, mặt bê tông: The mouth of a round concrete culvert, 1 m wide inside, in a wall of concrete, 1.7 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_10_run": {
+   "pack": "drains",
+   "size": [
+    1.2,
+    1.21,
+    1.2
+   ],
+   "min": [
+    -0.6,
+    -0.1,
+    -1.5
+   ],
+   "verts": 472,
+   "tris": 456,
+   "tint": [],
+   "note": "lòng cống tròn D1000, một đốt: One piece of a round culvert behind its mouth, 1 m wide, 1.2 m long from z = -0.3; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_10_s": {
+   "pack": "drains",
+   "size": [
+    1.7,
+    1.75,
+    0.42
+   ],
+   "min": [
+    -0.85,
+    -0.5,
+    -0.35
+   ],
+   "verts": 1997,
+   "tris": 1492,
+   "tint": [],
+   "note": "cống tròn D1000, mặt đá xây: The mouth of a round concrete culvert, 1 m wide inside, in a wall of stones in mortar, 1.7 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_15": {
+   "pack": "drains",
+   "size": [
+    2.2,
+    2.25,
+    0.42
+   ],
+   "min": [
+    -1.1,
+    -0.5,
+    -0.35
+   ],
+   "verts": 805,
+   "tris": 756,
+   "tint": [],
+   "note": "cống tròn D1500, mặt bê tông: The mouth of a round concrete culvert, 1.5 m wide inside, in a wall of concrete, 2.2 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_15_run": {
+   "pack": "drains",
+   "size": [
+    1.8,
+    1.81,
+    1.2
+   ],
+   "min": [
+    -0.9,
+    -0.15,
+    -1.5
+   ],
+   "verts": 472,
+   "tris": 456,
+   "tint": [],
+   "note": "lòng cống tròn D1500, một đốt: One piece of a round culvert behind its mouth, 1.5 m wide, 1.2 m long from z = -0.3; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_15_s": {
+   "pack": "drains",
+   "size": [
+    2.2,
+    2.25,
+    0.42
+   ],
+   "min": [
+    -1.1,
+    -0.5,
+    -0.35
+   ],
+   "verts": 2480,
+   "tris": 1796,
+   "tint": [],
+   "note": "cống tròn D1500, mặt đá xây: The mouth of a round concrete culvert, 1.5 m wide inside, in a wall of stones in mortar, 2.2 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_15": {
+   "pack": "drains",
+   "size": [
+    2.36,
+    2.2,
+    0.38
+   ],
+   "min": [
+    -1.18,
+    -0.5,
+    -0.31
+   ],
+   "verts": 1866,
+   "tris": 1228,
+   "tint": [],
+   "note": "cống bản 1.5 m, vách đá xây: The mouth of a slab culvert 1.5 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 200 mm on them; 2.3 m of wall; its sizes are chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_15_run": {
+   "pack": "drains",
+   "size": [
+    2.3,
+    1.9,
+    1.2
+   ],
+   "min": [
+    -1.15,
+    -0.2,
+    -1.5
+   ],
+   "verts": 274,
+   "tris": 272,
+   "tint": [],
+   "note": "lòng cống bản 1.5 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 1.5 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_20": {
+   "pack": "drains",
+   "size": [
+    2.86,
+    2.24,
+    0.38
+   ],
+   "min": [
+    -1.43,
+    -0.5,
+    -0.31
+   ],
+   "verts": 1880,
+   "tris": 1244,
+   "tint": [],
+   "note": "cống bản 2 m, vách đá xây: The mouth of a slab culvert 2 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 240 mm on them; 2.8 m of wall; its sizes are chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_20_run": {
+   "pack": "drains",
+   "size": [
+    2.8,
+    1.94,
+    1.2
+   ],
+   "min": [
+    -1.4,
+    -0.2,
+    -1.5
+   ],
+   "verts": 300,
+   "tris": 304,
+   "tint": [],
+   "note": "lòng cống bản 2 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 2 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_30": {
+   "pack": "drains",
+   "size": [
+    3.86,
+    2.3,
+    0.38
+   ],
+   "min": [
+    -1.93,
+    -0.5,
+    -0.31
+   ],
+   "verts": 1922,
+   "tris": 1284,
+   "tint": [],
+   "note": "cống bản 3 m, vách đá xây: The mouth of a slab culvert 3 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 300 mm on them; 3.8 m of wall; its sizes are chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_30_run": {
+   "pack": "drains",
+   "size": [
+    3.8,
+    2.0,
+    1.2
+   ],
+   "min": [
+    -1.9,
+    -0.2,
+    -1.5
+   ],
+   "verts": 360,
+   "tris": 384,
+   "tint": [],
+   "note": "lòng cống bản 3 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 3 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_40": {
+   "pack": "drains",
+   "size": [
+    4.86,
+    2.36,
+    0.38
+   ],
+   "min": [
+    -2.43,
+    -0.5,
+    -0.31
+   ],
+   "verts": 1966,
+   "tris": 1324,
+   "tint": [],
+   "note": "cống bản 4 m, vách đá xây: The mouth of a slab culvert 4 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 360 mm on them; 4.8 m of wall; its sizes are chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_40_run": {
+   "pack": "drains",
+   "size": [
+    4.8,
+    2.06,
+    1.2
+   ],
+   "min": [
+    -2.4,
+    -0.2,
+    -1.5
+   ],
+   "verts": 418,
+   "tris": 464,
+   "tint": [],
+   "note": "lòng cống bản 4 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 4 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wall": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.5,
+    0.3
+   ],
+   "min": [
+    0.0,
+    0.0,
+    -0.3
+   ],
+   "verts": 56,
+   "tris": 32,
+   "tint": [],
+   "note": "tường đầu cống bê tông, một mét: 1 m of the head's wall of concrete, 0.5 m high (stretched up to a quarter), 0.3 m thick; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wall_s": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.5,
+    0.33
+   ],
+   "min": [
+    0.0,
+    0.0,
+    -0.3
+   ],
+   "verts": 370,
+   "tris": 228,
+   "tint": [],
+   "note": "tường đầu cống đá xây, một mét: 1 m of the head's wall of stones in mortar, 0.5 m high (stretched up to a quarter), 0.3 m thick; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wing1": {
+   "pack": "drains",
+   "size": [
+    1.03,
+    2.06,
+    0.39
+   ],
+   "min": [
+    0.0,
+    -0.5,
+    -0.347
+   ],
+   "verts": 254,
+   "tris": 228,
+   "tint": [],
+   "note": "tường cánh cống bê tông, dài 1 m: A wing of the head, concrete, 1 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wing1_s": {
+   "pack": "drains",
+   "size": [
+    1.03,
+    2.06,
+    0.39
+   ],
+   "min": [
+    0.0,
+    -0.5,
+    -0.347
+   ],
+   "verts": 2091,
+   "tris": 1364,
+   "tint": [],
+   "note": "tường cánh cống đá xây, dài 1 m: A wing of the head, stones in mortar, 1 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wing2": {
+   "pack": "drains",
+   "size": [
+    2.03,
+    2.07,
+    0.39
+   ],
+   "min": [
+    0.0,
+    -0.5,
+    -0.347
+   ],
+   "verts": 448,
+   "tris": 404,
+   "tint": [],
+   "note": "tường cánh cống bê tông, dài 2 m: A wing of the head, concrete, 2 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wing2_s": {
+   "pack": "drains",
+   "size": [
+    2.03,
+    2.07,
+    0.39
+   ],
+   "min": [
+    0.0,
+    -0.5,
+    -0.347
+   ],
+   "verts": 3373,
+   "tris": 2228,
+   "tint": [],
+   "note": "tường cánh cống đá xây, dài 2 m: A wing of the head, stones in mortar, 2 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
   "dinh_hall": {
    "pack": "nature",
    "size": [
@@ -5618,17 +7483,17 @@
   "dog_yellow": {
    "pack": "animals2",
    "size": [
-    0.25,
-    0.71,
-    0.82
+    0.21,
+    0.68,
+    0.76
    ],
    "min": [
-    -0.126,
-    -0.0,
-    -0.412
+    -0.106,
+    0.0,
+    -0.378
    ],
-   "verts": 3945,
-   "tris": 7999,
+   "verts": 4255,
+   "tris": 8000,
    "tint": [],
    "note": "chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m",
    "pbr": true,
@@ -5648,6 +7513,7 @@
     ],
     "share": 0.5
    },
+   "rig": "animals/dog_yellow.glb.gz",
    "standalone_file": "entities/dog_yellow.glb.gz",
    "linear": true
   },
@@ -6483,9 +8349,9 @@
    "min": [
     -0.146,
     -0.0,
-    -0.508
+    -0.51
    ],
-   "verts": 3000,
+   "verts": 2999,
    "tris": 6000,
    "tint": [],
    "note": "dê cỏ: a brown goat with a black back stripe and beard, ~0.6 m at the withers",
@@ -6516,7 +8382,8 @@
     "share": 0.3
    },
    "standalone_file": "entities/goat.glb.gz",
-   "linear": true
+   "linear": true,
+   "rig": "animals/goat.glb.gz"
   },
   "goat_herd": {
    "pack": "animals2",
@@ -6528,10 +8395,10 @@
    "min": [
     -0.869,
     -0.001,
-    -1.306
+    -1.307
    ],
-   "verts": 4400,
-   "tris": 8800,
+   "verts": 4390,
+   "tris": 8795,
    "tint": [],
    "note": "đàn dê cỏ: four goats and a kid in brown, black and pale coats",
    "pbr": true,
@@ -9300,95 +11167,105 @@
   "lma_caucantho": {
    "pack": "lma-vn-cantho",
    "size": [
-    788.56,
+    692.64,
     181.85,
-    649.36
+    571.45
    ],
    "min": [
-    -394.282,
+    -346.322,
     -4.0,
-    -324.682
+    -285.727
    ],
    "foot": [
     [
-     -392.6,
-     -306.7
+     -346.3,
+     -260.5
     ],
     [
-     -379.4,
-     -323.0
+     -346.2,
+     -260.7
     ],
     [
-     -376.3,
-     -321.8
+     -326.0,
+     -285.6
     ],
     [
-     -199.7,
-     -191.4
+     -325.8,
+     -285.7
     ],
     [
-     -198.6,
-     -190.5
+     -325.7,
+     -285.7
     ],
     [
-     227.6,
-     157.1
+     -196.9,
+     -194.9
     ],
     [
-     390.9,
-     303.9
+     -195.8,
+     -194.0
     ],
     [
-     392.6,
-     306.7
+     231.1,
+     152.8
     ],
     [
-     379.4,
-     323.0
+     346.3,
+     260.4
     ],
     [
-     376.3,
-     321.8
+     346.3,
+     260.5
     ],
     [
-     199.7,
-     191.4
+     346.2,
+     260.7
     ],
     [
-     198.6,
-     190.5
+     326.0,
+     285.6
     ],
     [
-     -227.6,
-     -157.1
+     325.8,
+     285.7
     ],
     [
-     -390.9,
-     -303.9
+     325.7,
+     285.7
+    ],
+    [
+     196.9,
+     194.9
+    ],
+    [
+     195.8,
+     194.0
+    ],
+    [
+     -231.1,
+     -152.8
+    ],
+    [
+     -346.3,
+     -260.4
     ]
    ],
-   "verts": 17295,
-   "tris": 9708,
+   "verts": 4836,
+   "tris": 2776,
    "tint": [],
-   "note": "Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 144 fan stays",
+   "note": "Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 128 fan stays",
    "lod": 0,
    "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Cầu Cần Thơ",
     "id": "vn:cau-can-tho",
-    "front": 0.8866,
+    "front": 0.8884,
     "osm": "way/908825458",
-    "lon": 105.8101598,
-    "lat": 10.0328288
+    "lon": 105.8127082,
+    "lat": 10.0348847
    },
    "materials": {
-    "cct_asphalt": [
-     "#4d5156",
-     0.88,
-     0.0,
-     "paving"
-    ],
     "cct_beacon": [
      "#ff4a3a",
      0.25,
@@ -9401,47 +11278,17 @@
      0.0,
      "stone"
     ],
-    "cct_girder": [
-     "#6e7c8a",
-     0.42,
-     0.65,
-     "metal"
-    ],
-    "cct_lamp": [
-     "#ffe6b0",
-     0.25,
-     0.0,
-     "glass"
-    ],
-    "cct_mark": [
-     "#e8c456",
-     0.65,
-     0.0,
-     "paving"
-    ],
     "cct_pier_moss": [
      "#d5d3c6",
      0.88,
      0.0,
      "moss"
     ],
-    "cct_rail": [
-     "#d6dade",
-     0.42,
-     0.85,
-     "metal"
-    ],
     "cct_steel": [
      "#dde2e6",
      0.28,
      0.88,
      "metal"
-    ],
-    "cct_walk": [
-     "#ded8ce",
-     0.65,
-     0.0,
-     "paving"
     ]
    },
    "night": "flood",
@@ -17569,6 +19416,1285 @@
    "pbr": true,
    "standalone_file": "entities/lua_phoi.glb.gz"
   },
+  "lx_arm_auto": {
+   "pack": "railway",
+   "size": [
+    1.44,
+    0.25,
+    0.13
+   ],
+   "min": [
+    -0.78,
+    -0.12,
+    -0.065
+   ],
+   "verts": 730,
+   "tris": 588,
+   "tint": [],
+   "note": "cần chắn tự động, đoạn gốc: Automatic barrier: the arm's root with its clamp and cast counterweights; it turns about the origin; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_arm_auto_mid": {
+   "pack": "railway",
+   "size": [
+    0.72,
+    0.12,
+    0.05
+   ],
+   "min": [
+    -0.06,
+    -0.06,
+    -0.025
+   ],
+   "verts": 48,
+   "tris": 24,
+   "tint": [],
+   "note": "cần chắn tự động, đoạn giữa: Automatic barrier, 0.6 m of the arm, red and white bands of 0.3 m at 45 degrees; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_arm_auto_tip": {
+   "pack": "railway",
+   "size": [
+    0.37,
+    0.13,
+    0.06
+   ],
+   "min": [
+    -0.06,
+    -0.063,
+    -0.028
+   ],
+   "verts": 48,
+   "tris": 24,
+   "tint": [],
+   "note": "cần chắn tự động, đầu mút: Automatic barrier, the arm's tip, one upright red band of 0.3 m; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_arm_hand": {
+   "pack": "railway",
+   "size": [
+    1.53,
+    0.64,
+    0.27
+   ],
+   "min": [
+    -0.907,
+    -0.16,
+    -0.135
+   ],
+   "verts": 394,
+   "tris": 364,
+   "tint": [],
+   "note": "cần chắn đẩy tay, đoạn gốc: Hand-moved barrier: the arm's root with the stays' mast, the red box of weights and the rope's eye; it turns about the origin; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_arm_hand_mid": {
+   "pack": "railway",
+   "size": [
+    0.64,
+    0.07,
+    0.08
+   ],
+   "min": [
+    -0.018,
+    -0.036,
+    -0.038
+   ],
+   "verts": 80,
+   "tris": 72,
+   "tint": [],
+   "note": "cần chắn đẩy tay, đoạn giữa: Hand-moved barrier, 0.6 m of the arm, red and white bands of 0.3 m at 45 degrees; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_arm_hand_tip": {
+   "pack": "railway",
+   "size": [
+    0.36,
+    0.07,
+    0.08
+   ],
+   "min": [
+    -0.018,
+    -0.036,
+    -0.038
+   ],
+   "verts": 92,
+   "tris": 136,
+   "tint": [],
+   "note": "cần chắn đẩy tay, đầu mút: Hand-moved barrier, the arm's tip, one upright red band of 0.3 m; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_armlamp": {
+   "pack": "railway",
+   "size": [
+    0.12,
+    0.15,
+    0.12
+   ],
+   "min": [
+    -0.062,
+    0.057,
+    -0.06
+   ],
+   "verts": 280,
+   "tris": 236,
+   "tint": [],
+   "note": "đèn trên cần chắn: The lamp on an automatic arm, open to both sides for a lens each: red to the road (+z), white to the rails; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_boom": {
+   "pack": "railway",
+   "size": [
+    4.58,
+    0.63,
+    0.22
+   ],
+   "min": [
+    0.048,
+    5.282,
+    -0.11
+   ],
+   "verts": 424,
+   "tris": 312,
+   "tint": [],
+   "note": "tay vươn cột đèn đường ngang: The arm of a tall lamp mast over a road of four lanes or more, 4.6 m along x, 5.8 m up; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_cross": {
+   "pack": "railway",
+   "size": [
+    0.7,
+    0.53,
+    0.18
+   ],
+   "min": [
+    -0.352,
+    -0.263,
+    -0.077
+   ],
+   "verts": 408,
+   "tris": 304,
+   "tint": [],
+   "note": "biển chéo đường sắt W.242a: The cross of W.242a with its clamps, 0.59 m over the lamps of a mast (origin: its middle, on the pole's axis); Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_deck": {
+   "pack": "railway",
+   "size": [
+    1.0,
+    0.12,
+    3.1
+   ],
+   "min": [
+    -0.5,
+    -0.12,
+    -1.55
+   ],
+   "verts": 646,
+   "tris": 436,
+   "tint": [],
+   "note": "tấm đan mặt đường ngang, một mét đường ray: 1 m of track (along x) in the roadway: the two rails of a metre gauge, their heads flush with concrete slabs between and beside them, steel-edged, the wheel's groove inside each; y = 0 the rails' heads; form by photographs, the slabs' sizes chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_door": {
+   "pack": "railway",
+   "size": [
+    0.89,
+    2.1,
+    0.14
+   ],
+   "min": [
+    -0.012,
+    0.01,
+    -0.069
+   ],
+   "verts": 696,
+   "tris": 556,
+   "tint": [],
+   "note": "cửa nhà gác đường ngang: The steel door of the guard's house, 0.88 x 2.12 m, glass in its upper half; its hinges at the origin, the leaf along +x, +z outside; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_drop": {
+   "pack": "railway",
+   "size": [
+    0.03,
+    0.61,
+    0.1
+   ],
+   "min": [
+    -0.013,
+    -0.564,
+    -0.049
+   ],
+   "verts": 166,
+   "tris": 180,
+   "tint": [],
+   "note": "thanh treo dưới cần chắn: Hand-moved barrier: one hanging rod of the net with its ring; it always hangs straight down; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_droprail": {
+   "pack": "railway",
+   "size": [
+    0.6,
+    0.02,
+    0.02
+   ],
+   "min": [
+    0.0,
+    -0.012,
+    -0.012
+   ],
+   "verts": 64,
+   "tris": 56,
+   "tint": [],
+   "note": "thanh dưới của lưới chắn: Hand-moved barrier: the hanging net's lower rail, 0.6 m, red and white; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_gate": {
+   "pack": "railway",
+   "size": [
+    3.0,
+    1.2,
+    0.89
+   ],
+   "min": [
+    0.0,
+    0.075,
+    -0.447
+   ],
+   "verts": 7774,
+   "tris": 4616,
+   "tint": [],
+   "note": "giàn chắn đẩy, một đoạn: Rolled gate: 3 m of it, three-cornered section, tubes with bands of 0.3 m, mesh panels, a lamp on the top bar; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_gate_end": {
+   "pack": "railway",
+   "size": [
+    0.31,
+    1.02,
+    0.88
+   ],
+   "min": [
+    -0.02,
+    0.12,
+    -0.439
+   ],
+   "verts": 364,
+   "tris": 372,
+   "tint": [],
+   "note": "đầu giàn chắn đẩy: Rolled gate: its end with the drive's box, the pushing handle and the rubber bumper, 0.3 m along x; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_gate_stop": {
+   "pack": "railway",
+   "size": [
+    3.0,
+    1.2,
+    0.89
+   ],
+   "min": [
+    0.0,
+    0.075,
+    -0.447
+   ],
+   "verts": 8103,
+   "tris": 4929,
+   "tint": [],
+   "note": "giàn chắn đẩy có biển STOP: Rolled gate: 3 m of it with the STOP board on the road's side (+z); Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_head2": {
+   "pack": "railway",
+   "size": [
+    1.05,
+    0.45,
+    0.41
+   ],
+   "min": [
+    -0.525,
+    -0.225,
+    -0.058
+   ],
+   "verts": 1346,
+   "tris": 1232,
+   "tint": [],
+   "note": "cụm hai đèn đỏ đường ngang: Two red lamps 0.6 m apart for the arm over the road; origin between them; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_head3": {
+   "pack": "railway",
+   "size": [
+    0.74,
+    0.64,
+    0.44
+   ],
+   "min": [
+    -0.369,
+    -0.469,
+    -0.058
+   ],
+   "verts": 1176,
+   "tris": 1248,
+   "tint": [],
+   "note": "cụm hai đèn đỏ, một đèn vàng: Two red lamps and a yellow one for the arm over the road; origin between the red ones; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_house": {
+   "pack": "railway",
+   "size": [
+    6.4,
+    5.07,
+    5.04
+   ],
+   "min": [
+    -3.2,
+    -0.35,
+    -2.431
+   ],
+   "verts": 20417,
+   "tris": 18935,
+   "tint": [],
+   "note": "nhà gác đường ngang: The guard's house of a level crossing, 5.6 x 3.8 m: 12.6 m2 to work in with desk, phone, control panel and clock, a WC, glazed windows on three sides, light at night; the door is lx_door at (0.2, 0.15, 1.86); Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "building",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_hut": {
+   "pack": "railway",
+   "size": [
+    3.32,
+    2.96,
+    2.78
+   ],
+   "min": [
+    -1.658,
+    -0.28,
+    -1.658
+   ],
+   "verts": 3610,
+   "tris": 2544,
+   "tint": [],
+   "note": "chòi gác đường ngang bằng gỗ: The guard's small wooden hut where there is no room for a house, 1.7 x 1.7 m, green tin roof, stool, desk, lamp; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "building",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_isle": {
+   "pack": "railway",
+   "size": [
+    1.9,
+    0.27,
+    1.3
+   ],
+   "min": [
+    -0.95,
+    -0.12,
+    -0.65
+   ],
+   "verts": 824,
+   "tris": 524,
+   "tint": [],
+   "note": "đảo bó vỉa cho cột đèn và trụ chắn: A kerbed island 1.9 m along the road (x) and 1.3 m across, 0.15 m high, for a barrier's post and its lamp mast where the pavement is cut back; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_isle_s": {
+   "pack": "railway",
+   "size": [
+    0.6,
+    0.27,
+    0.6
+   ],
+   "min": [
+    -0.3,
+    -0.12,
+    -0.3
+   ],
+   "verts": 600,
+   "tris": 396,
+   "tint": [],
+   "note": "đảo bó vỉa nhỏ cho trụ đỡ cần chắn: A small one, 0.6 m, for the post that the arm's tip comes to lie on; size chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_lens": {
+   "pack": "railway",
+   "size": [
+    0.2,
+    0.2,
+    0.04
+   ],
+   "min": [
+    -0.1,
+    -0.1,
+    -0.004
+   ],
+   "verts": 1225,
+   "tris": 910,
+   "tint": [],
+   "note": "mặt kính đèn đường ngang: A lamp's lens, radius 0.1 m, facing +z, its glass pressed in small squares; the crossing's program gives it its colour and lights it",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_mast2": {
+   "pack": "railway",
+   "size": [
+    1.05,
+    3.76,
+    0.69
+   ],
+   "min": [
+    -0.525,
+    -0.22,
+    -0.275
+   ],
+   "verts": 3654,
+   "tris": 3468,
+   "tint": [],
+   "note": "cột đèn đường ngang có người gác: The lamp mast of a guarded crossing, two red lamps that flash in turn, the plate, bell box and loudspeaker; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_mast2_tall": {
+   "pack": "railway",
+   "size": [
+    1.05,
+    6.31,
+    0.71
+   ],
+   "min": [
+    -0.525,
+    -0.22,
+    -0.275
+   ],
+   "verts": 3798,
+   "tris": 3756,
+   "tint": [],
+   "note": "cột đèn đường ngang có người gác, loại cao: The lamp mast of a guarded crossing, two red lamps that flash in turn, the plate, bell box and loudspeaker, its pole goes on up for the arm over the road; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_mast3": {
+   "pack": "railway",
+   "size": [
+    0.74,
+    3.76,
+    0.69
+   ],
+   "min": [
+    -0.369,
+    -0.22,
+    -0.275
+   ],
+   "verts": 4465,
+   "tris": 4429,
+   "tint": [],
+   "note": "cột đèn đường ngang không có người gác: The lamp mast of a crossing without a guard, two red lamps and a yellow one, the plate, bell box and loudspeaker; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_mast3_tall": {
+   "pack": "railway",
+   "size": [
+    0.74,
+    6.31,
+    0.71
+   ],
+   "min": [
+    -0.369,
+    -0.22,
+    -0.275
+   ],
+   "verts": 4609,
+   "tris": 4717,
+   "tint": [],
+   "note": "cột đèn đường ngang không có người gác, loại cao: The lamp mast of a crossing without a guard, two red lamps and a yellow one, the plate, bell box and loudspeaker, its pole goes on up for the arm over the road; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_post_auto": {
+   "pack": "railway",
+   "size": [
+    0.62,
+    1.7,
+    0.62
+   ],
+   "min": [
+    -0.31,
+    -0.23,
+    0.01
+   ],
+   "verts": 2464,
+   "tris": 2212,
+   "tint": [],
+   "note": "máy chắn tàu tự động: Automatic barrier: the machine on its pipe (motor and gear in a grey steel case, door with two locks, hand crank hole, cable hose), the arm turns in front of it, 1.1 m up; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_post_hand": {
+   "pack": "railway",
+   "size": [
+    0.5,
+    1.52,
+    0.66
+   ],
+   "min": [
+    -0.25,
+    -0.24,
+    -0.33
+   ],
+   "verts": 1076,
+   "tris": 652,
+   "tint": [],
+   "note": "trụ cần chắn đẩy tay: Hand-moved barrier: two uprights with bands of 0.2 m, axle, latch with its chain; the arm turns between them, 1.1 m up; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_rest": {
+   "pack": "railway",
+   "size": [
+    0.3,
+    1.42,
+    0.3
+   ],
+   "min": [
+    -0.15,
+    -0.25,
+    -0.15
+   ],
+   "verts": 388,
+   "tris": 352,
+   "tint": [],
+   "note": "cọc đỡ đầu cần chắn: Hand-moved barrier: the forked post its tip lies in, bands of 0.2 m; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_wheel": {
+   "pack": "railway",
+   "size": [
+    0.22,
+    0.22,
+    0.06
+   ],
+   "min": [
+    -0.11,
+    -0.11,
+    -0.03
+   ],
+   "verts": 404,
+   "tris": 432,
+   "tint": [],
+   "note": "bánh xe giàn chắn: Rolled gate: a wheel with its rubber tyre, radius 0.11 m; it turns about z; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_wire": {
+   "pack": "railway",
+   "size": [
+    1.0,
+    0.01,
+    0.01
+   ],
+   "min": [
+    0.0,
+    -0.004,
+    -0.003
+   ],
+   "verts": 30,
+   "tris": 16,
+   "tint": [],
+   "note": "dây văng cần chắn: A stay wire of the hand-moved barrier, 1 m along x; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
   "mangrove_clump": {
    "pack": "nature",
    "size": [
@@ -17678,6 +20804,321 @@
    "label_vi": "toa metro",
    "base": {
     "text.label_vi": []
+   }
+  },
+  "mh_cover": {
+   "pack": "streetiron",
+   "size": [
+    1.0,
+    0.07,
+    1.0
+   ],
+   "min": [
+    -0.5,
+    -0.05,
+    -0.5
+   ],
+   "verts": 4639,
+   "tris": 3101,
+   "tint": [],
+   "note": "nắp hố ga khung vuông nắp tròn: The same lid in a square frame, 860 mm; TCVN 10333-3; the frame's size chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_ditch": {
+   "pack": "streetiron",
+   "size": [
+    1.0,
+    0.09,
+    0.84
+   ],
+   "min": [
+    0.0,
+    -0.086,
+    -0.42
+   ],
+   "verts": 368,
+   "tris": 360,
+   "tint": [],
+   "note": "rãnh thoát nước có tấm đan, một mét: 1 m of the covered channel along a pavement: two concrete edges, two slabs 0.49 x 0.5 m with finger holes; 0.71 m wide; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_ditch_grate": {
+   "pack": "streetiron",
+   "size": [
+    1.0,
+    0.09,
+    0.84
+   ],
+   "min": [
+    0.0,
+    -0.086,
+    -0.42
+   ],
+   "verts": 856,
+   "tris": 440,
+   "tint": [],
+   "note": "rãnh có tấm song thép, một mét: 1 m of the channel under a steel grating of flat bars, where water runs in; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_ditch_old": {
+   "pack": "streetiron",
+   "size": [
+    1.0,
+    0.16,
+    0.84
+   ],
+   "min": [
+    0.0,
+    -0.086,
+    -0.42
+   ],
+   "verts": 863,
+   "tris": 604,
+   "tint": [],
+   "note": "rãnh có tấm đan cũ, sứt góc: The same metre grown old: a slab with a broken corner, one rocking a finger's breadth out of line, grass in the joint; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_inlet": {
+   "pack": "streetiron",
+   "size": [
+    1.02,
+    0.07,
+    0.52
+   ],
+   "min": [
+    -0.51,
+    -0.05,
+    -0.26
+   ],
+   "verts": 784,
+   "tris": 428,
+   "tint": [],
+   "note": "song chắn rác gang ở mép đường: The gully's grating against the kerb, 800 x 300 mm in a frame 900 x 400 mm, two rows of slots 25 mm wide; TCVN 10333-3, table 2; a photograph from Hanoi",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_mouth": {
+   "pack": "streetiron",
+   "size": [
+    1.0,
+    0.19,
+    0.28
+   ],
+   "min": [
+    -0.5,
+    -0.026,
+    -0.015
+   ],
+   "verts": 208,
+   "tris": 144,
+   "tint": [],
+   "note": "miệng thu nước hàm ếch ở bó vỉa: The gully's mouth in the kerb, a concrete surround 1 m long lying in the sloping face of the kerb (0.14 m up over 0.25 m), with a dark opening of 0.7 x 0.17 m behind three bars; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_round": {
+   "pack": "streetiron",
+   "size": [
+    0.84,
+    0.07,
+    0.84
+   ],
+   "min": [
+    -0.422,
+    -0.05,
+    -0.422
+   ],
+   "verts": 4079,
+   "tris": 2821,
+   "tint": [],
+   "note": "nắp hố ga tròn bằng gang: A round cast-iron manhole cover, 705 mm over its frame, lid 643 mm with studs, vents and lettering, in a mortar bed; TCVN 10333-3",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_slab": {
+   "pack": "streetiron",
+   "size": [
+    0.84,
+    0.08,
+    0.84
+   ],
+   "min": [
+    -0.42,
+    -0.05,
+    -0.42
+   ],
+   "verts": 464,
+   "tris": 316,
+   "tint": [],
+   "note": "tấm đan bê tông khung thép trên hố ga: A concrete slab 0.7 m square in a steel angle frame, with two lifting eyes; the size the game's own, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
    }
   },
   "mosque_small": {
@@ -18243,6 +21684,7 @@
     "sticker": null
    },
    "standalone_file": "entities/palm_areca.glb.gz",
+   "reach": 2.19,
    "label_vi": "cây cau",
    "base": {
     "text.label_vi": []
@@ -18264,7 +21706,8 @@
    "tris": 1370,
    "tint": [],
    "note": "cau, second shape: old, tall; ~14 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 2.35
   },
   "palm_areca_s3": {
    "pack": "trees7",
@@ -18282,7 +21725,8 @@
    "tris": 978,
    "tint": [],
    "note": "cau, third shape: young, a full crown; ~8 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 2.15
   },
   "palm_coconut": {
    "pack": "trees7",
@@ -18301,6 +21745,7 @@
    "tint": [],
    "note": "dừa (Cocos nucifera): curved ringed trunk ~0.35 m across, 24 pinnate fronds 4-5 m long from upright to hanging, two dead brown ones, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m)",
    "pbr": true,
+   "reach": 6.22,
    "life": {
     "cls": "plant",
     "regions": [
@@ -18344,7 +21789,8 @@
    "tris": 2624,
    "tint": [],
    "note": "dừa, second shape: old, tall and leaning; ~14 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 7.07
   },
   "palm_coconut_s3": {
    "pack": "trees7",
@@ -18362,7 +21808,8 @@
    "tris": 1672,
    "tint": [],
    "note": "dừa, third shape: young, a straight thick stem; ~7 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 5.06
   },
   "palm_royal": {
    "pack": "trees",
@@ -18399,6 +21846,7 @@
     "sticker": null
    },
    "standalone_file": "entities/palm_royal.glb.gz",
+   "reach": 3.95,
    "label_vi": "cây cau vua",
    "base": {
     "text.label_vi": []
@@ -18582,7 +22030,7 @@
     -0.0,
     -0.575
    ],
-   "verts": 3500,
+   "verts": 3498,
    "tris": 7000,
    "tint": [],
    "note": "lợn trắng: a pink-white farm pig, 1.15 m long",
@@ -18613,7 +22061,8 @@
     "share": 0.4
    },
    "standalone_file": "entities/pig.glb.gz",
-   "linear": true
+   "linear": true,
+   "rig": "animals/pig.glb.gz"
   },
   "pig_black": {
    "pack": "animals2",
@@ -18706,6 +22155,799 @@
    },
    "standalone_file": "entities/piglets.glb.gz"
   },
+  "pk_bike_thong_nhat_ld": {
+   "pack": "fleet",
+   "note": "the model bike_thong_nhat_ld as it is seen from afar, on its stand",
+   "colours": [
+    "#1e5e46",
+    "#253e6b",
+    "#9e2b2b",
+    "#d8d6ce"
+   ],
+   "size": [
+    0.6,
+    1.09,
+    1.77
+   ],
+   "min": [
+    -0.174,
+    -0.025,
+    -0.896
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "bike_thong_nhat_ld"
+   ],
+   "verts": 2316,
+   "tris": 1919
+  },
+  "pk_bike_thong_nhat_new": {
+   "pack": "fleet",
+   "note": "the model bike_thong_nhat_new as it is seen from afar, on its stand",
+   "colours": [
+    "#e8e4da",
+    "#2b6fa0",
+    "#d45548",
+    "#2d6a58"
+   ],
+   "size": [
+    0.59,
+    1.07,
+    1.75
+   ],
+   "min": [
+    -0.174,
+    -0.025,
+    -0.886
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "bike_thong_nhat_new"
+   ],
+   "verts": 2612,
+   "tris": 1908
+  },
+  "pk_bike_trinx": {
+   "pack": "fleet",
+   "note": "the model bike_trinx as it is seen from afar, on its stand",
+   "size": [
+    0.63,
+    1.06,
+    1.73
+   ],
+   "min": [
+    -0.179,
+    -0.025,
+    -0.877
+   ],
+   "tint": [],
+   "ref": [
+    "bike_trinx"
+   ],
+   "verts": 2403,
+   "tris": 1905
+  },
+  "pk_honda_airblade": {
+   "pack": "fleet",
+   "note": "the model honda_airblade as it is seen from afar, on its stand",
+   "size": [
+    0.73,
+    1.2,
+    1.86
+   ],
+   "min": [
+    -0.207,
+    -0.023,
+    -0.969
+   ],
+   "tint": [],
+   "ref": [
+    "honda_airblade"
+   ],
+   "verts": 1676,
+   "tris": 1530
+  },
+  "pk_honda_blade": {
+   "pack": "fleet",
+   "note": "the model honda_blade as it is seen from afar, on its stand",
+   "colours": [
+    "#c82e28",
+    "#1f242c",
+    "#245494"
+   ],
+   "size": [
+    0.73,
+    1.18,
+    1.85
+   ],
+   "min": [
+    -0.213,
+    -0.024,
+    -0.948
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_blade"
+   ],
+   "verts": 1934,
+   "tris": 1525
+  },
+  "pk_honda_dream_ii": {
+   "pack": "fleet",
+   "note": "the model honda_dream_ii as it is seen from afar, on its stand",
+   "colours": [
+    "#4a2322",
+    "#1e2126",
+    "#eae4d8"
+   ],
+   "size": [
+    0.72,
+    1.2,
+    1.86
+   ],
+   "min": [
+    -0.209,
+    -0.023,
+    -0.968
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_dream_ii"
+   ],
+   "verts": 1862,
+   "tris": 1518
+  },
+  "pk_honda_future": {
+   "pack": "fleet",
+   "note": "the model honda_future as it is seen from afar, on its stand",
+   "colours": [
+    "#1f3a60",
+    "#8e1f24",
+    "#eae6dc",
+    "#23262e"
+   ],
+   "size": [
+    0.75,
+    1.2,
+    1.87
+   ],
+   "min": [
+    -0.221,
+    -0.024,
+    -0.956
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_future"
+   ],
+   "verts": 1888,
+   "tris": 1517
+  },
+  "pk_honda_lead": {
+   "pack": "fleet",
+   "note": "the model honda_lead as it is seen from afar, on its stand",
+   "colours": [
+    "#f2efe8",
+    "#9a2228",
+    "#1f3a60",
+    "#22262e"
+   ],
+   "size": [
+    0.72,
+    1.19,
+    1.9
+   ],
+   "min": [
+    -0.203,
+    -0.022,
+    -1.027
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_lead"
+   ],
+   "verts": 1809,
+   "tris": 1533
+  },
+  "pk_honda_sh": {
+   "pack": "fleet",
+   "note": "the model honda_sh as it is seen from afar, on its stand",
+   "colours": [
+    "#f5f4ef",
+    "#1e2026",
+    "#9a1d24",
+    "#464c54"
+   ],
+   "size": [
+    0.77,
+    1.22,
+    2.04
+   ],
+   "min": [
+    -0.226,
+    -0.024,
+    -1.087
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_sh"
+   ],
+   "verts": 1783,
+   "tris": 1528
+  },
+  "pk_honda_vario": {
+   "pack": "fleet",
+   "note": "the model honda_vario as it is seen from afar, on its stand",
+   "size": [
+    0.72,
+    1.17,
+    1.89
+   ],
+   "min": [
+    -0.207,
+    -0.023,
+    -1.003
+   ],
+   "tint": [],
+   "ref": [
+    "honda_vario"
+   ],
+   "verts": 1828,
+   "tris": 1531
+  },
+  "pk_honda_vision": {
+   "pack": "fleet",
+   "note": "the model honda_vision as it is seen from afar, on its stand",
+   "colours": [
+    "#f2efe6",
+    "#232730",
+    "#1e3a6d",
+    "#8d1d24",
+    "#d6ccb8"
+   ],
+   "size": [
+    0.72,
+    1.19,
+    1.86
+   ],
+   "min": [
+    -0.207,
+    -0.023,
+    -0.991
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_vision"
+   ],
+   "verts": 1834,
+   "tris": 1532
+  },
+  "pk_honda_wave_alpha": {
+   "pack": "fleet",
+   "note": "the model honda_wave_alpha as it is seen from afar, on its stand",
+   "size": [
+    0.78,
+    1.18,
+    1.88
+   ],
+   "min": [
+    -0.263,
+    -0.024,
+    -0.977
+   ],
+   "tint": [],
+   "ref": [
+    "honda_wave_alpha"
+   ],
+   "verts": 1901,
+   "tris": 1519
+  },
+  "pk_honda_wave_rs": {
+   "pack": "fleet",
+   "note": "the model honda_wave_rs as it is seen from afar, on its stand",
+   "colours": [
+    "#c62b28",
+    "#2d6ea8",
+    "#f0efe8",
+    "#1e2026",
+    "#c2c8cf"
+   ],
+   "size": [
+    0.74,
+    1.2,
+    1.87
+   ],
+   "min": [
+    -0.216,
+    -0.024,
+    -0.972
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_wave_rs"
+   ],
+   "verts": 1874,
+   "tris": 1524
+  },
+  "pk_honda_wave_s": {
+   "pack": "fleet",
+   "note": "the model honda_wave_s as it is seen from afar, on its stand",
+   "colours": [
+    "#9a2428",
+    "#1f242c",
+    "#2d588a"
+   ],
+   "size": [
+    0.73,
+    1.18,
+    1.83
+   ],
+   "min": [
+    -0.213,
+    -0.024,
+    -0.933
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_wave_s"
+   ],
+   "verts": 1916,
+   "tris": 1526
+  },
+  "pk_honda_winner": {
+   "pack": "fleet",
+   "note": "the model honda_winner as it is seen from afar, on its stand",
+   "colours": [
+    "#c82626",
+    "#1d2026",
+    "#f0efe8",
+    "#c2c8cf"
+   ],
+   "size": [
+    0.75,
+    1.22,
+    1.93
+   ],
+   "min": [
+    -0.214,
+    -0.024,
+    -1.004
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "honda_winner"
+   ],
+   "verts": 1867,
+   "tris": 1526
+  },
+  "pk_moto_piaggio_liberty": {
+   "pack": "fleet",
+   "note": "the model moto_piaggio_liberty as it is seen from afar, on its stand",
+   "colours": [
+    "#f2f0e8",
+    "#1d222a",
+    "#264e82",
+    "#8e2428"
+   ],
+   "size": [
+    0.73,
+    1.22,
+    1.97
+   ],
+   "min": [
+    -0.204,
+    -0.024,
+    -1.031
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "moto_piaggio_liberty"
+   ],
+   "verts": 1808,
+   "tris": 1527
+  },
+  "pk_moto_sym_attila": {
+   "pack": "fleet",
+   "note": "the model moto_sym_attila as it is seen from afar, on its stand",
+   "colours": [
+    "#f2efe6",
+    "#9a222a",
+    "#d4b48a",
+    "#1e2228"
+   ],
+   "size": [
+    0.71,
+    1.19,
+    1.8
+   ],
+   "min": [
+    -0.199,
+    -0.022,
+    -0.937
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "moto_sym_attila"
+   ],
+   "verts": 1841,
+   "tris": 1533
+  },
+  "pk_moto_vespa_sprint": {
+   "pack": "fleet",
+   "note": "the model moto_vespa_sprint as it is seen from afar, on its stand",
+   "colours": [
+    "#e6a82e",
+    "#e8e6de",
+    "#2d323a",
+    "#c8322a",
+    "#3f7a72"
+   ],
+   "size": [
+    0.72,
+    1.24,
+    1.88
+   ],
+   "min": [
+    -0.206,
+    -0.022,
+    -0.971
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "moto_vespa_sprint"
+   ],
+   "verts": 1768,
+   "tris": 1527
+  },
+  "pk_moto_vinfast_evo200": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_evo200 as it is seen from afar, on its stand",
+   "colours": [
+    "#f4f2ea",
+    "#e8c838",
+    "#1d2228",
+    "#2a6e9e"
+   ],
+   "size": [
+    0.71,
+    1.18,
+    1.81
+   ],
+   "min": [
+    -0.206,
+    -0.021,
+    -0.954
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "moto_vinfast_evo200"
+   ],
+   "verts": 1821,
+   "tris": 1533
+  },
+  "pk_moto_vinfast_feliz_s": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_feliz_s as it is seen from afar, on its stand",
+   "colours": [
+    "#f4f2ea",
+    "#2b5c42",
+    "#1d2228",
+    "#b42828"
+   ],
+   "size": [
+    0.71,
+    1.2,
+    1.92
+   ],
+   "min": [
+    -0.199,
+    -0.023,
+    -1.015
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "moto_vinfast_feliz_s"
+   ],
+   "verts": 1782,
+   "tris": 1529
+  },
+  "pk_moto_vinfast_klara_s": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_klara_s as it is seen from afar, on its stand",
+   "size": [
+    0.72,
+    1.19,
+    1.87
+   ],
+   "min": [
+    -0.206,
+    -0.022,
+    -0.978
+   ],
+   "tint": [],
+   "ref": [
+    "moto_vinfast_klara_s"
+   ],
+   "verts": 1819,
+   "tris": 1533
+  },
+  "pk_suzuki_sport": {
+   "pack": "fleet",
+   "note": "the model suzuki_sport as it is seen from afar, on its stand",
+   "colours": [
+    "#1f58a8",
+    "#c82d2d",
+    "#1e2026",
+    "#f4f3ee",
+    "#4b515c",
+    "#5c4a3e"
+   ],
+   "size": [
+    0.71,
+    1.14,
+    1.91
+   ],
+   "min": [
+    -0.208,
+    -0.024,
+    -0.988
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "suzuki_sport"
+   ],
+   "verts": 1865,
+   "tris": 1527
+  },
+  "pk_yamaha_aerox": {
+   "pack": "fleet",
+   "note": "the model yamaha_aerox as it is seen from afar, on its stand",
+   "colours": [
+    "#1e4ca3",
+    "#e8c42a",
+    "#1e2026"
+   ],
+   "size": [
+    0.76,
+    1.22,
+    1.9
+   ],
+   "min": [
+    -0.232,
+    -0.023,
+    -0.962
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_aerox"
+   ],
+   "verts": 1784,
+   "tris": 1533
+  },
+  "pk_yamaha_exciter": {
+   "pack": "fleet",
+   "note": "the model yamaha_exciter as it is seen from afar, on its stand",
+   "colours": [
+    "#1e4ca3",
+    "#1d2026",
+    "#c42b2b",
+    "#f0efe8",
+    "#c2c8cf",
+    "#4b515c",
+    "#d86828",
+    "#e8c42a",
+    "#5c4a3e"
+   ],
+   "size": [
+    0.7,
+    1.2,
+    1.96
+   ],
+   "min": [
+    -0.196,
+    -0.024,
+    -1.025
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_exciter"
+   ],
+   "verts": 1831,
+   "tris": 1524
+  },
+  "pk_yamaha_grande": {
+   "pack": "fleet",
+   "note": "the model yamaha_grande as it is seen from afar, on its stand",
+   "colours": [
+    "#f4f2ea",
+    "#9a1d24",
+    "#234a84",
+    "#c8b89a"
+   ],
+   "size": [
+    0.72,
+    1.22,
+    1.85
+   ],
+   "min": [
+    -0.2,
+    -0.022,
+    -0.98
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_grande"
+   ],
+   "verts": 1845,
+   "tris": 1532
+  },
+  "pk_yamaha_janus": {
+   "pack": "fleet",
+   "note": "the model yamaha_janus as it is seen from afar, on its stand",
+   "colours": [
+    "#f2efe8",
+    "#1e2228",
+    "#8e2d28",
+    "#4e7c96"
+   ],
+   "size": [
+    0.73,
+    1.22,
+    1.8
+   ],
+   "min": [
+    -0.21,
+    -0.022,
+    -0.939
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_janus"
+   ],
+   "verts": 1857,
+   "tris": 1534
+  },
+  "pk_yamaha_jupiter": {
+   "pack": "fleet",
+   "note": "the model yamaha_jupiter as it is seen from afar, on its stand",
+   "size": [
+    0.72,
+    1.18,
+    1.84
+   ],
+   "min": [
+    -0.205,
+    -0.024,
+    -0.936
+   ],
+   "tint": [],
+   "ref": [
+    "yamaha_jupiter"
+   ],
+   "verts": 1895,
+   "tris": 1525
+  },
+  "pk_yamaha_nouvo": {
+   "pack": "fleet",
+   "note": "the model yamaha_nouvo as it is seen from afar, on its stand",
+   "size": [
+    0.73,
+    1.17,
+    1.85
+   ],
+   "min": [
+    -0.216,
+    -0.024,
+    -0.935
+   ],
+   "tint": [],
+   "ref": [
+    "yamaha_nouvo"
+   ],
+   "verts": 1802,
+   "tris": 1526
+  },
+  "pk_yamaha_nvx": {
+   "pack": "fleet",
+   "note": "the model yamaha_nvx as it is seen from afar, on its stand",
+   "colours": [
+    "#1e4ca3",
+    "#1d2026",
+    "#c42b2b",
+    "#f4f3ee",
+    "#c2c8cf",
+    "#4b515c",
+    "#e8c42a"
+   ],
+   "size": [
+    0.74,
+    1.22,
+    1.9
+   ],
+   "min": [
+    -0.21,
+    -0.023,
+    -0.962
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_nvx"
+   ],
+   "verts": 1864,
+   "tris": 1525
+  },
+  "pk_yamaha_sirius": {
+   "pack": "fleet",
+   "note": "the model yamaha_sirius as it is seen from afar, on its stand",
+   "colours": [
+    "#c6332c",
+    "#20232a",
+    "#d9d8d2",
+    "#265699"
+   ],
+   "size": [
+    0.73,
+    1.15,
+    1.8
+   ],
+   "min": [
+    -0.224,
+    -0.023,
+    -0.906
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "yamaha_sirius"
+   ],
+   "verts": 1923,
+   "tris": 1522
+  },
   "plantation_acacia": {
    "pack": "trees3",
    "size": [
@@ -18767,22 +23009,66 @@
     "text.label_vi": []
    }
   },
+  "pole_power": {
+   "pack": "props",
+   "size": [
+    2.26,
+    10.0,
+    0.6
+   ],
+   "min": [
+    -0.26,
+    0.0,
+    -0.26
+   ],
+   "verts": 1402,
+   "tris": 1212,
+   "tint": [],
+   "note": "concrete power pole with galvanized crossarms, ceramic insulators & meter box",
+   "pbr": true,
+   "life": {
+    "cls": "street",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0,
+    "sticker": null
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   },
+   "label_vi": "cột điện",
+   "base": {
+    "text.label_vi": []
+   }
+  },
   "pole_transformer": {
    "pack": "props",
    "size": [
-    2.2,
+    2.8,
     10.0,
-    1.13
+    1.12
    ],
    "min": [
-    -1.1,
+    -0.8,
     0.0,
-    -0.3
+    -0.29
    ],
-   "verts": 2436,
-   "tris": 2292,
+   "verts": 3348,
+   "tris": 3044,
    "tint": [],
-   "note": "concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, cable coils & meter box",
+   "note": "concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, a coil of spare cable & meter box",
    "pbr": true,
    "standalone_file": "entities/pole_transformer.glb.gz",
    "label_vi": "cột điện có máy biến áp",
@@ -19296,9 +23582,410 @@
     ]
    },
    "standalone_file": "entities/rubber_tree_row.glb.gz",
+   "reach": 7.28,
    "label_vi": "hàng cây cao su",
    "base": {
     "text.label_vi": []
+   }
+  },
+  "rw_bay": {
+   "pack": "railworks",
+   "size": [
+    5.4,
+    7.56,
+    6.2
+   ],
+   "min": [
+    -2.698,
+    -1.19,
+    -0.15
+   ],
+   "verts": 4960,
+   "tris": 2944,
+   "tint": [],
+   "note": "nhịp dàn thép đường sắt, một khoang: One bay (6 m) of a steel truss bridge for the 1000 mm gauge: chords, slanting bars, gussets with their bolts, cross girder, stringers, bracing above and below; free space 4.4 x 4.95 m; QCVN 08:2018/BGTVT and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_bore": {
+   "pack": "railworks",
+   "size": [
+    5.1,
+    5.89,
+    3.0
+   ],
+   "min": [
+    -2.55,
+    -0.545,
+    -3.006
+   ],
+   "verts": 876,
+   "tris": 656,
+   "tint": [],
+   "note": "vỏ hầm đường sắt, ba mét: 3 m of a railway tunnel's lining behind its mouth, from z = 0 back to -3: walls and vault blackened by smoke, gutters, a cable on its hooks; QCVN 08:2018/BGTVT, figure A.4",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_cap": {
+   "pack": "railworks",
+   "size": [
+    6.5,
+    0.86,
+    2.1
+   ],
+   "min": [
+    -3.25,
+    -2.07,
+    -1.05
+   ],
+   "verts": 390,
+   "tris": 588,
+   "tint": [],
+   "note": "mũ trụ cầu đường sắt: The head of a pier under two truss ends: bearing blocks and a concrete cap, its top 1.3 m under the rails; sizes chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_deck": {
+   "pack": "railworks",
+   "size": [
+    2.23,
+    0.32,
+    6.0
+   ],
+   "min": [
+    -1.117,
+    -0.346,
+    0.0
+   ],
+   "verts": 2064,
+   "tris": 1696,
+   "tint": [],
+   "note": "tà vẹt gỗ trên cầu, sáu mét: 6 m of the open deck of a railway bridge: wooden sleepers on the stringers with their hook bolts, guard rails, the footboards between; the running rails are not in it; QCVN 08:2018/BGTVT and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_end": {
+   "pack": "railworks",
+   "size": [
+    5.5,
+    7.58,
+    6.4
+   ],
+   "min": [
+    -2.75,
+    -1.21,
+    -0.35
+   ],
+   "verts": 6724,
+   "tris": 4060,
+   "tint": [],
+   "note": "đầu nhịp dàn thép đường sắt, có cổng vòm: The end bay (6 m) of the steel truss bridge: slanted end posts, the arched plate of the portal, the ladder on a post, the builder's plates, bearings; QCVN 08:2018/BGTVT and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_mouth": {
+   "pack": "railworks",
+   "size": [
+    9.3,
+    7.88,
+    1.08
+   ],
+   "min": [
+    -4.65,
+    -0.5,
+    -0.88
+   ],
+   "verts": 2273,
+   "tris": 2167,
+   "tint": [],
+   "note": "cửa hầm đường sắt, bê tông: The mouth of a single-track railway tunnel for the 1000 mm gauge: headwall 9 x 7.3 m of concrete, coping, number plate (made up), gutter; free space by QCVN 08:2018/BGTVT, figure A.4; headwall chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_mouth_s": {
+   "pack": "railworks",
+   "size": [
+    9.3,
+    7.88,
+    1.08
+   ],
+   "min": [
+    -4.65,
+    -0.5,
+    -0.88
+   ],
+   "verts": 11136,
+   "tris": 9007,
+   "tint": [],
+   "note": "cửa hầm đường sắt, đá xây: The mouth of a single-track railway tunnel for the 1000 mm gauge: headwall 9 x 7.3 m of stones in mortar, a ring of cut stones, coping, number plate (made up), gutter; free space by QCVN 08:2018/BGTVT, figure A.4; headwall chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_niche": {
+   "pack": "railworks",
+   "size": [
+    1.89,
+    2.44,
+    0.13
+   ],
+   "min": [
+    -0.944,
+    -0.3,
+    -0.1
+   ],
+   "verts": 168,
+   "tris": 148,
+   "tint": [],
+   "note": "hốc tránh tàu trong hầm: A refuge in a tunnel's wall, where who walks in it stands while a train goes by: 1.6 m wide, 2 m high, 0.7 m deep, whitewashed at its edge; sizes chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_pier": {
+   "pack": "railworks",
+   "size": [
+    5.8,
+    1.0,
+    1.5
+   ],
+   "min": [
+    -2.9,
+    -1.0,
+    -0.75
+   ],
+   "verts": 90,
+   "tris": 104,
+   "tint": [],
+   "note": "thân trụ cầu đường sắt, một mét: 1 m of a pier's shaft, 5.8 x 1.5 m with round ends, stretched down to the ground or the bed; sizes chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_walk": {
+   "pack": "railworks",
+   "size": [
+    0.82,
+    1.55,
+    6.0
+   ],
+   "min": [
+    2.678,
+    -1.127,
+    0.0
+   ],
+   "verts": 8466,
+   "tris": 4416,
+   "tint": [],
+   "note": "đường bộ hành ngoài dàn cầu, sáu mét: 6 m of the footway outside the truss: brackets, chequered plates, a railing of three pipes 1.0 m high; sizes chosen after the photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
    }
   },
   "salt_field": {
@@ -20113,6 +24800,3076 @@
     ]
    },
    "standalone_file": "entities/speaker_karaoke.glb.gz"
+  },
+  "st_bike_thong_nhat_ld": {
+   "pack": "fleet",
+   "note": "the model bike_thong_nhat_ld as it is seen from afar",
+   "colours": [
+    "#1e5e46",
+    "#253e6b",
+    "#9e2b2b",
+    "#d8d6ce"
+   ],
+   "size": [
+    0.58,
+    1.79,
+    1.77
+   ],
+   "min": [
+    -0.291,
+    0.005,
+    -0.896
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "bike_thong_nhat_ld",
+    "woman"
+   ],
+   "verts": 2590,
+   "tris": 2500
+  },
+  "st_bike_thong_nhat_new": {
+   "pack": "fleet",
+   "note": "the model bike_thong_nhat_new as it is seen from afar",
+   "colours": [
+    "#e8e4da",
+    "#2b6fa0",
+    "#d45548",
+    "#2d6a58"
+   ],
+   "size": [
+    0.59,
+    1.79,
+    1.75
+   ],
+   "min": [
+    -0.295,
+    0.005,
+    -0.886
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "bike_thong_nhat_new",
+    "man"
+   ],
+   "verts": 2919,
+   "tris": 2496
+  },
+  "st_bike_trinx": {
+   "pack": "fleet",
+   "note": "the model bike_trinx as it is seen from afar",
+   "size": [
+    0.61,
+    1.79,
+    1.73
+   ],
+   "min": [
+    -0.307,
+    0.009,
+    -0.877
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "bike_trinx",
+    "office_f"
+   ],
+   "verts": 2658,
+   "tris": 2492
+  },
+  "st_bus_hyundai_universe": {
+   "pack": "fleet",
+   "note": "the model bus_hyundai_universe as it is seen from afar",
+   "size": [
+    2.48,
+    3.55,
+    11.98
+   ],
+   "min": [
+    -1.238,
+    0.013,
+    -6.015
+   ],
+   "tint": [],
+   "ref": [
+    "bus_hyundai_universe"
+   ],
+   "verts": 4110,
+   "tris": 2891
+  },
+  "st_bus_isuzu_samco": {
+   "pack": "fleet",
+   "note": "the model bus_isuzu_samco as it is seen from afar",
+   "size": [
+    2.66,
+    3.1,
+    8.58
+   ],
+   "min": [
+    -1.331,
+    0.011,
+    -4.285
+   ],
+   "tint": [],
+   "ref": [
+    "bus_isuzu_samco"
+   ],
+   "verts": 3248,
+   "tris": 2391
+  },
+  "st_bus_thaco_city": {
+   "pack": "fleet",
+   "note": "the model bus_thaco_city as it is seen from afar",
+   "size": [
+    2.4,
+    3.16,
+    9.48
+   ],
+   "min": [
+    -1.205,
+    0.012,
+    -4.73
+   ],
+   "tint": [],
+   "ref": [
+    "bus_thaco_city"
+   ],
+   "verts": 3766,
+   "tris": 2892
+  },
+  "st_bus_vinfast_eb10": {
+   "pack": "fleet",
+   "note": "the model bus_vinfast_eb10 as it is seen from afar",
+   "size": [
+    2.47,
+    3.23,
+    10.72
+   ],
+   "min": [
+    -1.239,
+    0.013,
+    -5.326
+   ],
+   "tint": [],
+   "ref": [
+    "bus_vinfast_eb10"
+   ],
+   "verts": 3557,
+   "tris": 2892
+  },
+  "st_car_bmw_3": {
+   "pack": "fleet",
+   "note": "the model car_bmw_3 as it is seen from afar",
+   "colours": [
+    "#f4f3ee",
+    "#1d2026",
+    "#234a84",
+    "#4b515c",
+    "#9a2228"
+   ],
+   "size": [
+    2.12,
+    1.43,
+    4.7
+   ],
+   "min": [
+    -1.055,
+    0.008,
+    -2.424
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_bmw_3"
+   ],
+   "verts": 2710,
+   "tris": 1992
+  },
+  "st_car_chevy_aveo": {
+   "pack": "fleet",
+   "note": "the model car_chevy_aveo as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#c6cbd2",
+    "#b82424",
+    "#1d2026"
+   ],
+   "size": [
+    2.08,
+    1.48,
+    4.3
+   ],
+   "min": [
+    -1.037,
+    0.007,
+    -2.171
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_chevy_aveo"
+   ],
+   "verts": 2373,
+   "tris": 1991
+  },
+  "st_car_chevy_spark": {
+   "pack": "fleet",
+   "note": "the model car_chevy_spark as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#2e8e5a",
+    "#c82d2d",
+    "#26589c"
+   ],
+   "size": [
+    1.8,
+    1.51,
+    3.63
+   ],
+   "min": [
+    -0.904,
+    0.007,
+    -1.734
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_chevy_spark"
+   ],
+   "verts": 2544,
+   "tris": 1991
+  },
+  "st_car_daewoo_lanos": {
+   "pack": "fleet",
+   "note": "the model car_daewoo_lanos as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#c6cbd2",
+    "#285080"
+   ],
+   "size": [
+    2.01,
+    1.42,
+    4.21
+   ],
+   "min": [
+    -1.0,
+    0.007,
+    -2.1
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_daewoo_lanos"
+   ],
+   "verts": 2490,
+   "tris": 1990
+  },
+  "st_car_daewoo_matiz": {
+   "pack": "fleet",
+   "note": "the model car_daewoo_matiz as it is seen from afar",
+   "colours": [
+    "#3a8c58",
+    "#c82d2d",
+    "#e8c42a",
+    "#f2f2ee"
+   ],
+   "size": [
+    1.8,
+    1.46,
+    3.49
+   ],
+   "min": [
+    -0.898,
+    0.006,
+    -1.664
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_daewoo_matiz"
+   ],
+   "verts": 2436,
+   "tris": 1991
+  },
+  "st_car_ford_everest": {
+   "pack": "fleet",
+   "note": "the model car_ford_everest as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#1d2026",
+    "#274a7a",
+    "#b84428"
+   ],
+   "size": [
+    2.31,
+    1.8,
+    4.89
+   ],
+   "min": [
+    -1.161,
+    0.01,
+    -2.51
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_ford_everest"
+   ],
+   "verts": 3029,
+   "tris": 1992
+  },
+  "st_car_ford_ranger": {
+   "pack": "fleet",
+   "note": "the model car_ford_ranger as it is seen from afar",
+   "colours": [
+    "#d46624",
+    "#274a7a",
+    "#f4f3ed",
+    "#464c54",
+    "#1d2026"
+   ],
+   "size": [
+    2.11,
+    1.83,
+    5.27
+   ],
+   "min": [
+    -1.052,
+    0.01,
+    -2.563
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_ford_ranger"
+   ],
+   "verts": 3682,
+   "tris": 2390
+  },
+  "st_car_ford_territory": {
+   "pack": "fleet",
+   "note": "the model car_ford_territory as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#1d2026",
+    "#8e2428",
+    "#c87e58"
+   ],
+   "size": [
+    2.27,
+    1.69,
+    4.61
+   ],
+   "min": [
+    -1.136,
+    0.009,
+    -2.272
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_ford_territory"
+   ],
+   "verts": 2677,
+   "tris": 1988
+  },
+  "st_car_ford_transit_ambulance": {
+   "pack": "fleet",
+   "note": "the model car_ford_transit_ambulance as it is seen from afar",
+   "size": [
+    2.06,
+    2.62,
+    5.97
+   ],
+   "min": [
+    -1.028,
+    0.009,
+    -2.91
+   ],
+   "tint": [],
+   "ref": [
+    "car_ford_transit_ambulance"
+   ],
+   "verts": 3516,
+   "tris": 2640
+  },
+  "st_car_honda_city": {
+   "pack": "fleet",
+   "note": "the model car_honda_city as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#c4cbd3",
+    "#1d2026",
+    "#9a2428"
+   ],
+   "size": [
+    2.03,
+    1.45,
+    4.57
+   ],
+   "min": [
+    -1.019,
+    0.008,
+    -2.281
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_honda_city"
+   ],
+   "verts": 2434,
+   "tris": 1992
+  },
+  "st_car_honda_civic": {
+   "pack": "fleet",
+   "note": "the model car_honda_civic as it is seen from afar",
+   "colours": [
+    "#b82424",
+    "#f4f3ee",
+    "#1d2026",
+    "#234a84",
+    "#4b515c"
+   ],
+   "size": [
+    2.03,
+    1.4,
+    4.67
+   ],
+   "min": [
+    -1.018,
+    0.008,
+    -2.308
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_honda_civic"
+   ],
+   "verts": 2605,
+   "tris": 1991
+  },
+  "st_car_honda_crv": {
+   "pack": "fleet",
+   "note": "the model car_honda_crv as it is seen from afar",
+   "colours": [
+    "#f4f3ee",
+    "#1d2026",
+    "#284c7a",
+    "#9a2428"
+   ],
+   "size": [
+    2.13,
+    1.64,
+    4.69
+   ],
+   "min": [
+    -1.059,
+    0.009,
+    -2.302
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_honda_crv"
+   ],
+   "verts": 2579,
+   "tris": 1991
+  },
+  "st_car_hyundai_accent": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_accent as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#c6cbd2",
+    "#b82c2c",
+    "#1d2026"
+   ],
+   "size": [
+    2.04,
+    1.38,
+    4.52
+   ],
+   "min": [
+    -1.015,
+    0.008,
+    -2.264
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_hyundai_accent"
+   ],
+   "verts": 2374,
+   "tris": 1992
+  },
+  "st_car_hyundai_creta": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_creta as it is seen from afar",
+   "colours": [
+    "#b82c2c",
+    "#f2f2ee",
+    "#1d2026",
+    "#4b515c",
+    "#c2c8cf",
+    "#26589c"
+   ],
+   "size": [
+    2.09,
+    1.63,
+    4.28
+   ],
+   "min": [
+    -1.04,
+    0.008,
+    -2.096
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_hyundai_creta"
+   ],
+   "verts": 2577,
+   "tris": 1990
+  },
+  "st_car_hyundai_i10": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_i10 as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#c6cbd2",
+    "#b82c2c",
+    "#1d2026"
+   ],
+   "size": [
+    1.97,
+    1.51,
+    3.79
+   ],
+   "min": [
+    -0.992,
+    0.007,
+    -1.871
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_hyundai_i10"
+   ],
+   "verts": 2662,
+   "tris": 1992
+  },
+  "st_car_hyundai_kona": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_kona as it is seen from afar",
+   "colours": [
+    "#d86828",
+    "#e8c42a",
+    "#f2f2ee",
+    "#1d2026",
+    "#c2c8cf",
+    "#b82424",
+    "#26589c"
+   ],
+   "size": [
+    2.15,
+    1.55,
+    4.14
+   ],
+   "min": [
+    -1.072,
+    0.008,
+    -2.028
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_hyundai_kona"
+   ],
+   "verts": 2685,
+   "tris": 1991
+  },
+  "st_car_hyundai_santafe": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_santafe as it is seen from afar",
+   "size": [
+    2.26,
+    1.75,
+    4.82
+   ],
+   "min": [
+    -1.135,
+    0.009,
+    -2.462
+   ],
+   "tint": [],
+   "ref": [
+    "car_hyundai_santafe"
+   ],
+   "verts": 2615,
+   "tris": 1991
+  },
+  "st_car_hyundai_stargazer": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_stargazer as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#1d2026",
+    "#b82c2c"
+   ],
+   "size": [
+    2.15,
+    1.67,
+    4.45
+   ],
+   "min": [
+    -1.079,
+    0.008,
+    -2.226
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_hyundai_stargazer"
+   ],
+   "verts": 2642,
+   "tris": 1992
+  },
+  "st_car_hyundai_tucson": {
+   "pack": "fleet",
+   "note": "the model car_hyundai_tucson as it is seen from afar",
+   "size": [
+    2.26,
+    1.65,
+    4.6
+   ],
+   "min": [
+    -1.134,
+    0.009,
+    -2.282
+   ],
+   "tint": [],
+   "ref": [
+    "car_hyundai_tucson"
+   ],
+   "verts": 2502,
+   "tris": 1992
+  },
+  "st_car_kia_carens": {
+   "pack": "fleet",
+   "note": "the model car_kia_carens as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#c6cbd2",
+    "#265699",
+    "#9a2228"
+   ],
+   "size": [
+    2.12,
+    1.66,
+    4.51
+   ],
+   "min": [
+    -1.057,
+    0.008,
+    -2.271
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_carens"
+   ],
+   "verts": 2457,
+   "tris": 1991
+  },
+  "st_car_kia_carnival": {
+   "pack": "fleet",
+   "note": "the model car_kia_carnival as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#1d2026",
+    "#2c4c7a",
+    "#464c54"
+   ],
+   "size": [
+    2.23,
+    1.75,
+    5.13
+   ],
+   "min": [
+    -1.113,
+    0.009,
+    -2.581
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_carnival"
+   ],
+   "verts": 2528,
+   "tris": 1991
+  },
+  "st_car_kia_cerato": {
+   "pack": "fleet",
+   "note": "the model car_kia_cerato as it is seen from afar",
+   "colours": [
+    "#b82424",
+    "#f2f2ee",
+    "#234e8c",
+    "#1d2026",
+    "#c2c8cf",
+    "#4b515c"
+   ],
+   "size": [
+    2.06,
+    1.44,
+    4.62
+   ],
+   "min": [
+    -1.035,
+    0.008,
+    -2.345
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_cerato"
+   ],
+   "verts": 2704,
+   "tris": 1992
+  },
+  "st_car_kia_k3": {
+   "pack": "fleet",
+   "note": "the model car_kia_k3 as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#1d2026",
+    "#b82424",
+    "#464c54"
+   ],
+   "size": [
+    2.0,
+    1.44,
+    4.63
+   ],
+   "min": [
+    -0.999,
+    0.008,
+    -2.328
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_k3"
+   ],
+   "verts": 2515,
+   "tris": 1991
+  },
+  "st_car_kia_morning": {
+   "pack": "fleet",
+   "note": "the model car_kia_morning as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#e8b82e",
+    "#2d7e52",
+    "#c82d2d"
+   ],
+   "size": [
+    1.88,
+    1.48,
+    3.58
+   ],
+   "min": [
+    -0.941,
+    0.007,
+    -1.712
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_morning"
+   ],
+   "verts": 2449,
+   "tris": 1992
+  },
+  "st_car_kia_seltos": {
+   "pack": "fleet",
+   "note": "the model car_kia_seltos as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#e87828",
+    "#b82424",
+    "#1d2026"
+   ],
+   "size": [
+    2.18,
+    1.62,
+    4.35
+   ],
+   "min": [
+    -1.084,
+    0.008,
+    -2.138
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_seltos"
+   ],
+   "verts": 2584,
+   "tris": 1991
+  },
+  "st_car_kia_sonet": {
+   "pack": "fleet",
+   "note": "the model car_kia_sonet as it is seen from afar",
+   "colours": [
+    "#e8c42a",
+    "#b82424",
+    "#f2f2ee",
+    "#265699"
+   ],
+   "size": [
+    2.03,
+    1.6,
+    4.1
+   ],
+   "min": [
+    -1.016,
+    0.008,
+    -2.017
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_kia_sonet"
+   ],
+   "verts": 2710,
+   "tris": 1991
+  },
+  "st_car_kia_sorento": {
+   "pack": "fleet",
+   "note": "the model car_kia_sorento as it is seen from afar",
+   "size": [
+    2.22,
+    1.68,
+    4.79
+   ],
+   "min": [
+    -1.11,
+    0.009,
+    -2.413
+   ],
+   "tint": [],
+   "ref": [
+    "car_kia_sorento"
+   ],
+   "verts": 2663,
+   "tris": 1990
+  },
+  "st_car_mazda_2": {
+   "pack": "fleet",
+   "note": "the model car_mazda_2 as it is seen from afar",
+   "colours": [
+    "#9e1820",
+    "#f4f3ee",
+    "#1c1f26",
+    "#c2c8cf"
+   ],
+   "size": [
+    1.89,
+    1.46,
+    4.34
+   ],
+   "min": [
+    -0.94,
+    0.007,
+    -2.197
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mazda_2"
+   ],
+   "verts": 2484,
+   "tris": 1991
+  },
+  "st_car_mazda_3": {
+   "pack": "fleet",
+   "note": "the model car_mazda_3 as it is seen from afar",
+   "colours": [
+    "#9e1820",
+    "#f4f3ee",
+    "#4b515c",
+    "#1c1f26"
+   ],
+   "size": [
+    1.99,
+    1.43,
+    4.64
+   ],
+   "min": [
+    -0.992,
+    0.008,
+    -2.327
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mazda_3"
+   ],
+   "verts": 2672,
+   "tris": 1989
+  },
+  "st_car_mazda_cx3": {
+   "pack": "fleet",
+   "note": "the model car_mazda_cx3 as it is seen from afar",
+   "colours": [
+    "#9e1820",
+    "#f4f3ee",
+    "#4b515c"
+   ],
+   "size": [
+    2.07,
+    1.51,
+    4.25
+   ],
+   "min": [
+    -1.04,
+    0.008,
+    -2.066
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mazda_cx3"
+   ],
+   "verts": 2759,
+   "tris": 1992
+  },
+  "st_car_mazda_cx5": {
+   "pack": "fleet",
+   "note": "the model car_mazda_cx5 as it is seen from afar",
+   "colours": [
+    "#9e1820",
+    "#f4f3ee",
+    "#234a7c",
+    "#1c1f26"
+   ],
+   "size": [
+    2.17,
+    1.65,
+    4.58
+   ],
+   "min": [
+    -1.092,
+    0.009,
+    -2.255
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mazda_cx5"
+   ],
+   "verts": 2550,
+   "tris": 1989
+  },
+  "st_car_mazda_cx8": {
+   "pack": "fleet",
+   "note": "the model car_mazda_cx8 as it is seen from afar",
+   "colours": [
+    "#9e1820",
+    "#f4f3ee",
+    "#1c1f26",
+    "#2e4868"
+   ],
+   "size": [
+    2.08,
+    1.71,
+    4.89
+   ],
+   "min": [
+    -1.036,
+    0.009,
+    -2.451
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mazda_cx8"
+   ],
+   "verts": 2510,
+   "tris": 1992
+  },
+  "st_car_merc_c_class": {
+   "pack": "fleet",
+   "note": "the model car_merc_c_class as it is seen from afar",
+   "size": [
+    2.11,
+    1.41,
+    4.74
+   ],
+   "min": [
+    -1.059,
+    0.008,
+    -2.425
+   ],
+   "tint": [],
+   "ref": [
+    "car_merc_c_class"
+   ],
+   "verts": 2692,
+   "tris": 1991
+  },
+  "st_car_merc_e_class": {
+   "pack": "fleet",
+   "note": "the model car_merc_e_class as it is seen from afar",
+   "size": [
+    2.07,
+    1.43,
+    4.92
+   ],
+   "min": [
+    -1.039,
+    0.009,
+    -2.518
+   ],
+   "tint": [],
+   "ref": [
+    "car_merc_e_class"
+   ],
+   "verts": 2674,
+   "tris": 1991
+  },
+  "st_car_merc_glc": {
+   "pack": "fleet",
+   "note": "the model car_merc_glc as it is seen from afar",
+   "size": [
+    2.16,
+    1.63,
+    4.7
+   ],
+   "min": [
+    -1.063,
+    0.009,
+    -2.328
+   ],
+   "tint": [],
+   "ref": [
+    "car_merc_glc"
+   ],
+   "verts": 2716,
+   "tris": 1991
+  },
+  "st_car_merc_s_class": {
+   "pack": "fleet",
+   "note": "the model car_merc_s_class as it is seen from afar",
+   "size": [
+    2.19,
+    1.49,
+    5.28
+   ],
+   "min": [
+    -1.093,
+    0.009,
+    -2.69
+   ],
+   "tint": [],
+   "ref": [
+    "car_merc_s_class"
+   ],
+   "verts": 2970,
+   "tris": 2392
+  },
+  "st_car_mg_5": {
+   "pack": "fleet",
+   "note": "the model car_mg_5 as it is seen from afar",
+   "colours": [
+    "#e8c42a",
+    "#b82424",
+    "#f4f3ee",
+    "#1d2026"
+   ],
+   "size": [
+    2.13,
+    1.46,
+    4.66
+   ],
+   "min": [
+    -1.061,
+    0.008,
+    -2.341
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mg_5"
+   ],
+   "verts": 2720,
+   "tris": 1991
+  },
+  "st_car_mg_zs": {
+   "pack": "fleet",
+   "note": "the model car_mg_zs as it is seen from afar",
+   "colours": [
+    "#b82424",
+    "#f4f3ee",
+    "#1d2026",
+    "#c2c8cf"
+   ],
+   "size": [
+    2.07,
+    1.62,
+    4.32
+   ],
+   "min": [
+    -1.039,
+    0.009,
+    -2.125
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mg_zs"
+   ],
+   "verts": 2725,
+   "tris": 1992
+  },
+  "st_car_mitsu_attrage": {
+   "pack": "fleet",
+   "note": "the model car_mitsu_attrage as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#464c54",
+    "#9a2428"
+   ],
+   "size": [
+    2.01,
+    1.5,
+    4.29
+   ],
+   "min": [
+    -1.007,
+    0.007,
+    -2.161
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mitsu_attrage"
+   ],
+   "verts": 2567,
+   "tris": 1987
+  },
+  "st_car_mitsu_xpander": {
+   "pack": "fleet",
+   "note": "the model car_mitsu_xpander as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#c6cbd2",
+    "#20232a",
+    "#5f4c42"
+   ],
+   "size": [
+    2.13,
+    1.71,
+    4.45
+   ],
+   "min": [
+    -1.069,
+    0.008,
+    -2.194
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_mitsu_xpander"
+   ],
+   "verts": 2584,
+   "tris": 1992
+  },
+  "st_car_omoda_c5": {
+   "pack": "fleet",
+   "note": "the model car_omoda_c5 as it is seen from afar",
+   "colours": [
+    "#f4f3ee",
+    "#1d2026",
+    "#b82424",
+    "#4b515c"
+   ],
+   "size": [
+    2.15,
+    1.56,
+    4.38
+   ],
+   "min": [
+    -1.073,
+    0.009,
+    -2.159
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_omoda_c5"
+   ],
+   "verts": 2456,
+   "tris": 1992
+  },
+  "st_car_peugeot_2008": {
+   "pack": "fleet",
+   "note": "the model car_peugeot_2008 as it is seen from afar",
+   "colours": [
+    "#d85828",
+    "#f4f3ee",
+    "#234e8c",
+    "#4b515c",
+    "#1d2026",
+    "#b82424"
+   ],
+   "size": [
+    2.1,
+    1.53,
+    4.29
+   ],
+   "min": [
+    -1.052,
+    0.008,
+    -2.1
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_peugeot_2008"
+   ],
+   "verts": 2806,
+   "tris": 1991
+  },
+  "st_car_peugeot_3008": {
+   "pack": "fleet",
+   "note": "the model car_peugeot_3008 as it is seen from afar",
+   "colours": [
+    "#d85828",
+    "#f4f3ee",
+    "#234e8c",
+    "#4b515c",
+    "#1d2026"
+   ],
+   "size": [
+    2.17,
+    1.65,
+    4.5
+   ],
+   "min": [
+    -1.09,
+    0.009,
+    -2.17
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_peugeot_3008"
+   ],
+   "verts": 2591,
+   "tris": 1990
+  },
+  "st_car_suzuki_ertiga": {
+   "pack": "fleet",
+   "note": "the model car_suzuki_ertiga as it is seen from afar",
+   "colours": [
+    "#f4f3ed",
+    "#9a2428",
+    "#20232a",
+    "#4b515c"
+   ],
+   "size": [
+    2.06,
+    1.67,
+    4.39
+   ],
+   "min": [
+    -1.025,
+    0.008,
+    -2.179
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_suzuki_ertiga"
+   ],
+   "verts": 2534,
+   "tris": 1988
+  },
+  "st_car_suzuki_super_carry": {
+   "pack": "fleet",
+   "note": "the model car_suzuki_super_carry as it is seen from afar",
+   "colours": [
+    "#f2f2ee",
+    "#234a8c",
+    "#2d6a46"
+   ],
+   "size": [
+    1.69,
+    1.75,
+    3.23
+   ],
+   "min": [
+    -0.849,
+    0.006,
+    -1.534
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_suzuki_super_carry"
+   ],
+   "verts": 3647,
+   "tris": 1988
+  },
+  "st_car_suzuki_swift": {
+   "pack": "fleet",
+   "note": "the model car_suzuki_swift as it is seen from afar",
+   "colours": [
+    "#1f58a8",
+    "#c82d2d",
+    "#f4f3ed",
+    "#c2c8cf"
+   ],
+   "size": [
+    1.9,
+    1.48,
+    3.83
+   ],
+   "min": [
+    -0.951,
+    0.007,
+    -1.859
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_suzuki_swift"
+   ],
+   "verts": 2598,
+   "tris": 1992
+  },
+  "st_car_toyota_avanza": {
+   "pack": "fleet",
+   "note": "the model car_toyota_avanza as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#c4cbd3",
+    "#1d2026",
+    "#9a2428"
+   ],
+   "size": [
+    1.99,
+    1.68,
+    4.38
+   ],
+   "min": [
+    -0.98,
+    0.008,
+    -2.185
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_avanza"
+   ],
+   "verts": 2530,
+   "tris": 1991
+  },
+  "st_car_toyota_camry": {
+   "pack": "fleet",
+   "note": "the model car_toyota_camry as it is seen from afar",
+   "size": [
+    2.14,
+    1.43,
+    4.87
+   ],
+   "min": [
+    -1.072,
+    0.008,
+    -2.441
+   ],
+   "tint": [],
+   "ref": [
+    "car_toyota_camry"
+   ],
+   "verts": 2476,
+   "tris": 1991
+  },
+  "st_car_toyota_corolla_cross": {
+   "pack": "fleet",
+   "note": "the model car_toyota_corolla_cross as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#1e4a7a",
+    "#9a2428",
+    "#1d2026"
+   ],
+   "size": [
+    2.19,
+    1.6,
+    4.42
+   ],
+   "min": [
+    -1.086,
+    0.008,
+    -2.147
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_corolla_cross"
+   ],
+   "verts": 2864,
+   "tris": 1990
+  },
+  "st_car_toyota_fortuner": {
+   "pack": "fleet",
+   "note": "the model car_toyota_fortuner as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#1d2026",
+    "#c2c8cf",
+    "#5c5348"
+   ],
+   "size": [
+    2.18,
+    1.78,
+    4.74
+   ],
+   "min": [
+    -1.084,
+    0.009,
+    -2.369
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_fortuner"
+   ],
+   "verts": 2939,
+   "tris": 1989
+  },
+  "st_car_toyota_hilux": {
+   "pack": "fleet",
+   "note": "the model car_toyota_hilux as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#1d2026",
+    "#c45a28",
+    "#c2c8cf"
+   ],
+   "size": [
+    2.22,
+    1.8,
+    5.31
+   ],
+   "min": [
+    -1.108,
+    0.01,
+    -2.572
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_hilux"
+   ],
+   "verts": 3899,
+   "tris": 2392
+  },
+  "st_car_toyota_innova": {
+   "pack": "fleet",
+   "note": "the model car_toyota_innova as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#c4cbd3",
+    "#1d2026",
+    "#9a2428"
+   ],
+   "size": [
+    2.22,
+    1.72,
+    4.71
+   ],
+   "min": [
+    -1.104,
+    0.009,
+    -2.32
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_innova"
+   ],
+   "verts": 2687,
+   "tris": 1991
+  },
+  "st_car_toyota_prado": {
+   "pack": "fleet",
+   "note": "the model car_toyota_prado as it is seen from afar",
+   "size": [
+    2.23,
+    1.82,
+    4.81
+   ],
+   "min": [
+    -1.118,
+    0.01,
+    -2.401
+   ],
+   "tint": [],
+   "ref": [
+    "car_toyota_prado"
+   ],
+   "verts": 2956,
+   "tris": 1992
+  },
+  "st_car_toyota_veloz": {
+   "pack": "fleet",
+   "note": "the model car_toyota_veloz as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#9a2428",
+    "#2d3c52"
+   ],
+   "size": [
+    1.99,
+    1.69,
+    4.46
+   ],
+   "min": [
+    -0.999,
+    0.008,
+    -2.235
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_veloz"
+   ],
+   "verts": 2629,
+   "tris": 1992
+  },
+  "st_car_toyota_vios": {
+   "pack": "fleet",
+   "note": "the model car_toyota_vios as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#c4cbd3",
+    "#1d2026",
+    "#9a2428",
+    "#d4a848"
+   ],
+   "size": [
+    2.0,
+    1.46,
+    4.41
+   ],
+   "min": [
+    -1.005,
+    0.008,
+    -2.184
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_vios"
+   ],
+   "verts": 2744,
+   "tris": 1989
+  },
+  "st_car_toyota_wigo": {
+   "pack": "fleet",
+   "note": "the model car_toyota_wigo as it is seen from afar",
+   "colours": [
+    "#d86828",
+    "#c82d2d",
+    "#f5f4ef",
+    "#c2c8cf"
+   ],
+   "size": [
+    2.02,
+    1.5,
+    3.75
+   ],
+   "min": [
+    -1.02,
+    0.007,
+    -1.807
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_toyota_wigo"
+   ],
+   "verts": 2584,
+   "tris": 1992
+  },
+  "st_car_uaz_hunter": {
+   "pack": "fleet",
+   "note": "the model car_uaz_hunter as it is seen from afar",
+   "size": [
+    2.12,
+    1.91,
+    4.08
+   ],
+   "min": [
+    -1.058,
+    0.009,
+    -2.116
+   ],
+   "tint": [],
+   "ref": [
+    "car_uaz_hunter"
+   ],
+   "verts": 3083,
+   "tris": 1992
+  },
+  "st_car_vinfast_fadil": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_fadil as it is seen from afar",
+   "colours": [
+    "#b82428",
+    "#eae8e2",
+    "#e87828",
+    "#c2c8cf",
+    "#4b515c",
+    "#26589c",
+    "#2d6a4e"
+   ],
+   "size": [
+    1.95,
+    1.48,
+    3.66
+   ],
+   "min": [
+    -0.981,
+    0.007,
+    -1.751
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_fadil"
+   ],
+   "verts": 2671,
+   "tris": 1990
+  },
+  "st_car_vinfast_limo_green": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_limo_green as it is seen from afar",
+   "size": [
+    2.19,
+    1.71,
+    4.73
+   ],
+   "min": [
+    -1.1,
+    0.009,
+    -2.391
+   ],
+   "tint": [],
+   "ref": [
+    "car_vinfast_limo_green"
+   ],
+   "verts": 2659,
+   "tris": 1991
+  },
+  "st_car_vinfast_minio_green": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_minio_green as it is seen from afar",
+   "size": [
+    1.64,
+    1.61,
+    3.08
+   ],
+   "min": [
+    -0.825,
+    0.006,
+    -1.526
+   ],
+   "tint": [],
+   "ref": [
+    "car_vinfast_minio_green"
+   ],
+   "verts": 2489,
+   "tris": 1990
+  },
+  "st_car_vinfast_vf3": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vf3 as it is seen from afar",
+   "colours": [
+    "#e6bf32",
+    "#4aa69d",
+    "#e39ca6",
+    "#f2f0e8",
+    "#3d557a",
+    "#1d2026",
+    "#4b515c",
+    "#b82424",
+    "#2d6a4e"
+   ],
+   "size": [
+    1.84,
+    1.64,
+    3.18
+   ],
+   "min": [
+    -0.916,
+    0.007,
+    -1.579
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vf3"
+   ],
+   "verts": 2831,
+   "tris": 1992
+  },
+  "st_car_vinfast_vf5": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vf5 as it is seen from afar",
+   "colours": [
+    "#d86828",
+    "#f4f2ec",
+    "#1f6fb2",
+    "#c82d2d",
+    "#4b515c",
+    "#e8c42a",
+    "#2d6a4e",
+    "#e39ca6"
+   ],
+   "size": [
+    2.02,
+    1.55,
+    3.94
+   ],
+   "min": [
+    -1.01,
+    0.008,
+    -1.886
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vf5"
+   ],
+   "verts": 2608,
+   "tris": 1991
+  },
+  "st_car_vinfast_vf6": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vf6 as it is seen from afar",
+   "colours": [
+    "#f4f2ec",
+    "#1d222a",
+    "#00a89c",
+    "#23426c",
+    "#961e26"
+   ],
+   "size": [
+    2.14,
+    1.58,
+    4.21
+   ],
+   "min": [
+    -1.071,
+    0.008,
+    -2.085
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vf6"
+   ],
+   "verts": 2542,
+   "tris": 1988
+  },
+  "st_car_vinfast_vf7": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vf7 as it is seen from afar",
+   "colours": [
+    "#46585c",
+    "#1d222a",
+    "#f4f2ec",
+    "#961e26",
+    "#c2c8cf",
+    "#26589c"
+   ],
+   "size": [
+    2.22,
+    1.62,
+    4.52
+   ],
+   "min": [
+    -1.112,
+    0.009,
+    -2.241
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vf7"
+   ],
+   "verts": 2784,
+   "tris": 1990
+  },
+  "st_car_vinfast_vf8": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vf8 as it is seen from afar",
+   "colours": [
+    "#f4f2ec",
+    "#1d222a",
+    "#00a89c",
+    "#23426c",
+    "#961e26"
+   ],
+   "size": [
+    2.28,
+    1.64,
+    4.74
+   ],
+   "min": [
+    -1.141,
+    0.009,
+    -2.352
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vf8"
+   ],
+   "verts": 2533,
+   "tris": 1990
+  },
+  "st_car_vinfast_vfe34": {
+   "pack": "fleet",
+   "note": "the model car_vinfast_vfe34 as it is seen from afar",
+   "colours": [
+    "#f4f2ec",
+    "#1d222a",
+    "#00a89c",
+    "#23426c",
+    "#961e26"
+   ],
+   "size": [
+    2.07,
+    1.57,
+    4.27
+   ],
+   "min": [
+    -1.043,
+    0.008,
+    -2.086
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "car_vinfast_vfe34"
+   ],
+   "verts": 2542,
+   "tris": 1992
+  },
+  "st_honda_airblade": {
+   "pack": "fleet",
+   "note": "the model honda_airblade as it is seen from afar",
+   "seat2": [
+    0.814,
+    -0.626
+   ],
+   "size": [
+    0.73,
+    1.69,
+    1.86
+   ],
+   "min": [
+    -0.366,
+    0.015,
+    -0.969
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "honda_airblade",
+    "office"
+   ],
+   "verts": 1997,
+   "tris": 2165
+  },
+  "st_honda_blade": {
+   "pack": "fleet",
+   "note": "the model honda_blade as it is seen from afar",
+   "colours": [
+    "#c82e28",
+    "#1f242c",
+    "#245494"
+   ],
+   "seat2": [
+    0.81,
+    -0.62
+   ],
+   "size": [
+    0.73,
+    1.72,
+    1.85
+   ],
+   "min": [
+    -0.37,
+    0.0,
+    -0.948
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_blade",
+    "univ_student"
+   ],
+   "verts": 2258,
+   "tris": 2163
+  },
+  "st_honda_dream_ii": {
+   "pack": "fleet",
+   "note": "the model honda_dream_ii as it is seen from afar",
+   "colours": [
+    "#4a2322",
+    "#1e2126",
+    "#eae4d8"
+   ],
+   "seat2": [
+    0.74,
+    -0.617
+   ],
+   "size": [
+    0.71,
+    1.63,
+    1.86
+   ],
+   "min": [
+    -0.351,
+    0.024,
+    -0.968
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_dream_ii",
+    "rider"
+   ],
+   "verts": 2187,
+   "tris": 2160
+  },
+  "st_honda_future": {
+   "pack": "fleet",
+   "note": "the model honda_future as it is seen from afar",
+   "colours": [
+    "#1f3a60",
+    "#8e1f24",
+    "#eae6dc",
+    "#23262e"
+   ],
+   "seat2": [
+    0.794,
+    -0.623
+   ],
+   "size": [
+    0.74,
+    1.57,
+    1.87
+   ],
+   "min": [
+    -0.374,
+    0.016,
+    -0.956
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_future",
+    "sunjacket_f"
+   ],
+   "verts": 2196,
+   "tris": 2165
+  },
+  "st_honda_lead": {
+   "pack": "fleet",
+   "note": "the model honda_lead as it is seen from afar",
+   "colours": [
+    "#f2efe8",
+    "#9a2228",
+    "#1f3a60",
+    "#22262e"
+   ],
+   "seat2": [
+    0.813,
+    -0.623
+   ],
+   "size": [
+    0.72,
+    1.7,
+    1.9
+   ],
+   "min": [
+    -0.362,
+    0.015,
+    -1.027
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_lead",
+    "shorts_m"
+   ],
+   "verts": 2094,
+   "tris": 2161
+  },
+  "st_honda_sh": {
+   "pack": "fleet",
+   "note": "the model honda_sh as it is seen from afar",
+   "colours": [
+    "#f5f4ef",
+    "#1e2026",
+    "#9a1d24",
+    "#464c54"
+   ],
+   "seat2": [
+    0.831,
+    -0.636
+   ],
+   "size": [
+    0.76,
+    1.62,
+    2.03
+   ],
+   "min": [
+    -0.38,
+    0.016,
+    -1.073
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_sh",
+    "woman"
+   ],
+   "verts": 2209,
+   "tris": 2165
+  },
+  "st_honda_vario": {
+   "pack": "fleet",
+   "note": "the model honda_vario as it is seen from afar",
+   "seat2": [
+    0.787,
+    -0.625
+   ],
+   "size": [
+    0.72,
+    1.63,
+    1.89
+   ],
+   "min": [
+    -0.362,
+    0.015,
+    -1.003
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "honda_vario",
+    "man"
+   ],
+   "verts": 2175,
+   "tris": 2164
+  },
+  "st_honda_vision": {
+   "pack": "fleet",
+   "note": "the model honda_vision as it is seen from afar",
+   "colours": [
+    "#f2efe6",
+    "#232730",
+    "#1e3a6d",
+    "#8d1d24",
+    "#d6ccb8"
+   ],
+   "seat2": [
+    0.803,
+    -0.621
+   ],
+   "size": [
+    0.72,
+    1.6,
+    1.86
+   ],
+   "min": [
+    -0.358,
+    0.015,
+    -0.991
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_vision",
+    "office_f"
+   ],
+   "verts": 2141,
+   "tris": 2162
+  },
+  "st_honda_wave_alpha": {
+   "pack": "fleet",
+   "note": "the model honda_wave_alpha as it is seen from afar",
+   "seat2": [
+    0.79,
+    -0.62
+   ],
+   "size": [
+    0.73,
+    1.69,
+    1.88
+   ],
+   "min": [
+    -0.37,
+    0.003,
+    -0.977
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "honda_wave_alpha",
+    "office"
+   ],
+   "verts": 2218,
+   "tris": 2157
+  },
+  "st_honda_wave_rs": {
+   "pack": "fleet",
+   "note": "the model honda_wave_rs as it is seen from afar",
+   "colours": [
+    "#c62b28",
+    "#2d6ea8",
+    "#f0efe8",
+    "#1e2026",
+    "#c2c8cf"
+   ],
+   "seat2": [
+    0.804,
+    -0.621
+   ],
+   "size": [
+    0.74,
+    1.71,
+    1.87
+   ],
+   "min": [
+    -0.374,
+    0.0,
+    -0.972
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_wave_rs",
+    "univ_student"
+   ],
+   "verts": 2208,
+   "tris": 2163
+  },
+  "st_honda_wave_s": {
+   "pack": "fleet",
+   "note": "the model honda_wave_s as it is seen from afar",
+   "colours": [
+    "#9a2428",
+    "#1f242c",
+    "#2d588a"
+   ],
+   "seat2": [
+    0.789,
+    -0.62
+   ],
+   "size": [
+    0.73,
+    1.68,
+    1.83
+   ],
+   "min": [
+    -0.37,
+    0.0,
+    -0.933
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_wave_s",
+    "rider"
+   ],
+   "verts": 2218,
+   "tris": 2164
+  },
+  "st_honda_winner": {
+   "pack": "fleet",
+   "note": "the model honda_winner as it is seen from afar",
+   "colours": [
+    "#c82626",
+    "#1d2026",
+    "#f0efe8",
+    "#c2c8cf"
+   ],
+   "seat2": [
+    0.849,
+    -0.627
+   ],
+   "size": [
+    0.75,
+    1.63,
+    1.93
+   ],
+   "min": [
+    -0.376,
+    0.016,
+    -1.004
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "honda_winner",
+    "sunjacket_f"
+   ],
+   "verts": 2217,
+   "tris": 2165
+  },
+  "st_moto_piaggio_liberty": {
+   "pack": "fleet",
+   "note": "the model moto_piaggio_liberty as it is seen from afar",
+   "colours": [
+    "#f2f0e8",
+    "#1d222a",
+    "#264e82",
+    "#8e2428"
+   ],
+   "seat2": [
+    0.814,
+    -0.634
+   ],
+   "size": [
+    0.73,
+    1.71,
+    1.97
+   ],
+   "min": [
+    -0.366,
+    0.016,
+    -1.031
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "moto_piaggio_liberty",
+    "shorts_m"
+   ],
+   "verts": 2119,
+   "tris": 2161
+  },
+  "st_moto_sym_attila": {
+   "pack": "fleet",
+   "note": "the model moto_sym_attila as it is seen from afar",
+   "colours": [
+    "#f2efe6",
+    "#9a222a",
+    "#d4b48a",
+    "#1e2228"
+   ],
+   "seat2": [
+    0.797,
+    -0.62
+   ],
+   "size": [
+    0.71,
+    1.63,
+    1.8
+   ],
+   "min": [
+    -0.357,
+    0.015,
+    -0.937
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "moto_sym_attila",
+    "woman"
+   ],
+   "verts": 2130,
+   "tris": 2166
+  },
+  "st_moto_vespa_sprint": {
+   "pack": "fleet",
+   "note": "the model moto_vespa_sprint as it is seen from afar",
+   "colours": [
+    "#e6a82e",
+    "#e8e6de",
+    "#2d323a",
+    "#c8322a",
+    "#3f7a72"
+   ],
+   "seat2": [
+    0.77,
+    -0.634
+   ],
+   "size": [
+    0.71,
+    1.67,
+    1.88
+   ],
+   "min": [
+    -0.354,
+    0.015,
+    -0.971
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "moto_vespa_sprint",
+    "man"
+   ],
+   "verts": 2107,
+   "tris": 2163
+  },
+  "st_moto_vinfast_evo200": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_evo200 as it is seen from afar",
+   "colours": [
+    "#f4f2ea",
+    "#e8c838",
+    "#1d2228",
+    "#2a6e9e"
+   ],
+   "seat2": [
+    0.738,
+    -0.623
+   ],
+   "size": [
+    0.7,
+    1.56,
+    1.81
+   ],
+   "min": [
+    -0.347,
+    0.014,
+    -0.954
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "moto_vinfast_evo200",
+    "office_f"
+   ],
+   "verts": 2078,
+   "tris": 2165
+  },
+  "st_moto_vinfast_feliz_s": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_feliz_s as it is seen from afar",
+   "colours": [
+    "#f4f2ea",
+    "#2b5c42",
+    "#1d2228",
+    "#b42828"
+   ],
+   "seat2": [
+    0.81,
+    -0.631
+   ],
+   "size": [
+    0.7,
+    1.7,
+    1.9
+   ],
+   "min": [
+    -0.351,
+    0.015,
+    -0.995
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "moto_vinfast_feliz_s",
+    "office"
+   ],
+   "verts": 2105,
+   "tris": 2164
+  },
+  "st_moto_vinfast_klara_s": {
+   "pack": "fleet",
+   "note": "the model moto_vinfast_klara_s as it is seen from afar",
+   "seat2": [
+    0.786,
+    -0.631
+   ],
+   "size": [
+    0.72,
+    1.69,
+    1.87
+   ],
+   "min": [
+    -0.363,
+    0.015,
+    -0.978
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "moto_vinfast_klara_s",
+    "univ_student"
+   ],
+   "verts": 2133,
+   "tris": 2164
+  },
+  "st_suzuki_sport": {
+   "pack": "fleet",
+   "note": "the model suzuki_sport as it is seen from afar",
+   "colours": [
+    "#1f58a8",
+    "#c82d2d",
+    "#1e2026",
+    "#f4f3ee",
+    "#4b515c",
+    "#5c4a3e"
+   ],
+   "seat2": [
+    0.802,
+    -0.628
+   ],
+   "size": [
+    0.71,
+    1.67,
+    1.91
+   ],
+   "min": [
+    -0.357,
+    0.016,
+    -0.988
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "suzuki_sport",
+    "rider"
+   ],
+   "verts": 2188,
+   "tris": 2166
+  },
+  "st_trike_ba_gac": {
+   "pack": "fleet",
+   "note": "the model trike_ba_gac as it is seen from afar",
+   "colours": [
+    "#1e5fa8",
+    "#b42e28",
+    "#355c3c"
+   ],
+   "size": [
+    1.23,
+    1.72,
+    3.02
+   ],
+   "min": [
+    -0.606,
+    0.008,
+    -1.476
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "trike_ba_gac",
+    "rider"
+   ],
+   "verts": 2458,
+   "tris": 2699
+  },
+  "st_trike_xichlo": {
+   "pack": "fleet",
+   "note": "the model trike_xichlo as it is seen from afar",
+   "colours": [
+    "#265c42",
+    "#8e2d28",
+    "#2d4c7a"
+   ],
+   "size": [
+    0.92,
+    1.71,
+    2.26
+   ],
+   "min": [
+    -0.458,
+    0.004,
+    -1.153
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "trike_xichlo",
+    "cyclo_driver"
+   ],
+   "verts": 2933,
+   "tris": 2944
+  },
+  "st_truck_hino_300": {
+   "pack": "fleet",
+   "note": "the model truck_hino_300 as it is seen from afar",
+   "size": [
+    1.94,
+    2.85,
+    6.09
+   ],
+   "min": [
+    -0.968,
+    0.01,
+    -3.046
+   ],
+   "tint": [],
+   "ref": [
+    "truck_hino_300"
+   ],
+   "verts": 4207,
+   "tris": 2392
+  },
+  "st_truck_hino_500": {
+   "pack": "fleet",
+   "note": "the model truck_hino_500 as it is seen from afar",
+   "size": [
+    2.37,
+    3.33,
+    8.3
+   ],
+   "min": [
+    -1.187,
+    0.012,
+    -4.205
+   ],
+   "tint": [],
+   "ref": [
+    "truck_hino_500"
+   ],
+   "verts": 4374,
+   "tris": 2391
+  },
+  "st_truck_hino_fire": {
+   "pack": "fleet",
+   "note": "the model truck_hino_fire as it is seen from afar",
+   "size": [
+    2.41,
+    3.05,
+    8.32
+   ],
+   "min": [
+    -1.207,
+    0.012,
+    -4.196
+   ],
+   "tint": [],
+   "ref": [
+    "truck_hino_fire"
+   ],
+   "verts": 4316,
+   "tris": 2641
+  },
+  "st_truck_howo_container40": {
+   "pack": "fleet",
+   "note": "the model truck_howo_container40 as it is seen from afar",
+   "colours": [
+    "#c8302a",
+    "#26589c",
+    "#e8e4da",
+    "#2a5a44"
+   ],
+   "size": [
+    2.44,
+    3.84,
+    15.01
+   ],
+   "min": [
+    -1.219,
+    0.013,
+    -7.596
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "truck_howo_container40"
+   ],
+   "verts": 5655,
+   "tris": 3675
+  },
+  "st_truck_hyundai_mighty": {
+   "pack": "fleet",
+   "note": "the model truck_hyundai_mighty as it is seen from afar",
+   "size": [
+    2.04,
+    2.96,
+    6.61
+   ],
+   "min": [
+    -1.027,
+    0.011,
+    -3.301
+   ],
+   "tint": [],
+   "ref": [
+    "truck_hyundai_mighty"
+   ],
+   "verts": 4257,
+   "tris": 2392
+  },
+  "st_truck_hyundai_porter": {
+   "pack": "fleet",
+   "note": "the model truck_hyundai_porter as it is seen from afar",
+   "size": [
+    1.73,
+    2.6,
+    5.15
+   ],
+   "min": [
+    -0.864,
+    0.009,
+    -2.584
+   ],
+   "tint": [],
+   "ref": [
+    "truck_hyundai_porter"
+   ],
+   "verts": 3288,
+   "tris": 1991
+  },
+  "st_truck_isuzu_qkr": {
+   "pack": "fleet",
+   "note": "the model truck_isuzu_qkr as it is seen from afar",
+   "size": [
+    1.84,
+    2.74,
+    5.88
+   ],
+   "min": [
+    -0.919,
+    0.009,
+    -2.939
+   ],
+   "tint": [],
+   "ref": [
+    "truck_isuzu_qkr"
+   ],
+   "verts": 4481,
+   "tris": 2391
+  },
+  "st_truck_kia_frontier": {
+   "pack": "fleet",
+   "note": "the model truck_kia_frontier as it is seen from afar",
+   "size": [
+    1.73,
+    2.53,
+    5.26
+   ],
+   "min": [
+    -0.864,
+    0.009,
+    -2.636
+   ],
+   "tint": [],
+   "ref": [
+    "truck_kia_frontier"
+   ],
+   "verts": 4222,
+   "tris": 2391
+  },
+  "st_truck_thaco_ollin": {
+   "pack": "fleet",
+   "note": "the model truck_thaco_ollin as it is seen from afar",
+   "colours": [
+    "#22559c",
+    "#f2f3f0",
+    "#2d6a46"
+   ],
+   "size": [
+    2.09,
+    3.03,
+    6.93
+   ],
+   "min": [
+    -1.05,
+    0.011,
+    -3.47
+   ],
+   "tint": [
+    1
+   ],
+   "ref": [
+    "truck_thaco_ollin"
+   ],
+   "verts": 4455,
+   "tris": 2391
+  },
+  "st_yamaha_aerox": {
+   "pack": "fleet",
+   "note": "the model yamaha_aerox as it is seen from afar",
+   "colours": [
+    "#1e4ca3",
+    "#e8c42a",
+    "#1e2026"
+   ],
+   "seat2": [
+    0.895,
+    -0.636
+   ],
+   "size": [
+    0.73,
+    1.65,
+    1.9
+   ],
+   "min": [
+    -0.37,
+    0.015,
+    -0.962
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_aerox",
+    "sunjacket_f"
+   ],
+   "verts": 2107,
+   "tris": 2165
+  },
+  "st_yamaha_exciter": {
+   "pack": "fleet",
+   "note": "the model yamaha_exciter as it is seen from afar",
+   "colours": [
+    "#1e4ca3",
+    "#1d2026",
+    "#c42b2b",
+    "#f0efe8",
+    "#c2c8cf",
+    "#4b515c",
+    "#d86828",
+    "#e8c42a",
+    "#5c4a3e"
+   ],
+   "seat2": [
+    0.864,
+    -0.629
+   ],
+   "size": [
+    0.7,
+    1.73,
+    1.96
+   ],
+   "min": [
+    -0.355,
+    0.016,
+    -1.025
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_exciter",
+    "shorts_m"
+   ],
+   "verts": 2142,
+   "tris": 2161
+  },
+  "st_yamaha_grande": {
+   "pack": "fleet",
+   "note": "the model yamaha_grande as it is seen from afar",
+   "colours": [
+    "#f4f2ea",
+    "#9a1d24",
+    "#234a84",
+    "#c8b89a"
+   ],
+   "seat2": [
+    0.81,
+    -0.625
+   ],
+   "size": [
+    0.72,
+    1.65,
+    1.85
+   ],
+   "min": [
+    -0.362,
+    0.015,
+    -0.975
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_grande",
+    "woman"
+   ],
+   "verts": 2152,
+   "tris": 2164
+  },
+  "st_yamaha_janus": {
+   "pack": "fleet",
+   "note": "the model yamaha_janus as it is seen from afar",
+   "colours": [
+    "#f2efe8",
+    "#1e2228",
+    "#8e2d28",
+    "#4e7c96"
+   ],
+   "seat2": [
+    0.788,
+    -0.622
+   ],
+   "size": [
+    0.72,
+    1.67,
+    1.81
+   ],
+   "min": [
+    -0.356,
+    0.015,
+    -0.949
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_janus",
+    "man"
+   ],
+   "verts": 2173,
+   "tris": 2164
+  },
+  "st_yamaha_jupiter": {
+   "pack": "fleet",
+   "note": "the model yamaha_jupiter as it is seen from afar",
+   "seat2": [
+    0.81,
+    -0.621
+   ],
+   "size": [
+    0.72,
+    1.6,
+    1.84
+   ],
+   "min": [
+    -0.362,
+    0.0,
+    -0.936
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "yamaha_jupiter",
+    "office_f"
+   ],
+   "verts": 2225,
+   "tris": 2164
+  },
+  "st_yamaha_nouvo": {
+   "pack": "fleet",
+   "note": "the model yamaha_nouvo as it is seen from afar",
+   "seat2": [
+    0.798,
+    -0.626
+   ],
+   "size": [
+    0.73,
+    1.69,
+    1.85
+   ],
+   "min": [
+    -0.37,
+    0.016,
+    -0.935
+   ],
+   "tint": [
+    2
+   ],
+   "ref": [
+    "yamaha_nouvo",
+    "office"
+   ],
+   "verts": 2124,
+   "tris": 2158
+  },
+  "st_yamaha_nvx": {
+   "pack": "fleet",
+   "note": "the model yamaha_nvx as it is seen from afar",
+   "colours": [
+    "#1e4ca3",
+    "#1d2026",
+    "#c42b2b",
+    "#f4f3ee",
+    "#c2c8cf",
+    "#4b515c",
+    "#e8c42a"
+   ],
+   "seat2": [
+    0.881,
+    -0.636
+   ],
+   "size": [
+    0.73,
+    1.74,
+    1.9
+   ],
+   "min": [
+    -0.37,
+    0.015,
+    -0.962
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_nvx",
+    "univ_student"
+   ],
+   "verts": 2185,
+   "tris": 2149
+  },
+  "st_yamaha_sirius": {
+   "pack": "fleet",
+   "note": "the model yamaha_sirius as it is seen from afar",
+   "colours": [
+    "#c6332c",
+    "#20232a",
+    "#d9d8d2",
+    "#265699"
+   ],
+   "seat2": [
+    0.774,
+    -0.62
+   ],
+   "size": [
+    0.7,
+    1.65,
+    1.8
+   ],
+   "min": [
+    -0.355,
+    0.016,
+    -0.906
+   ],
+   "tint": [
+    1,
+    2
+   ],
+   "ref": [
+    "yamaha_sirius",
+    "rider"
+   ],
+   "verts": 2260,
+   "tris": 2166
   },
   "stall_banhmi": {
    "pack": "street2",
@@ -22468,6 +30225,46 @@
    },
    "standalone_file": "entities/traffic_light.glb.gz"
   },
+  "train_loco": {
+   "pack": "railway",
+   "size": [
+    3.05,
+    3.92,
+    16.89
+   ],
+   "min": [
+    -1.526,
+    -0.027,
+    -8.445
+   ],
+   "verts": 35958,
+   "tris": 32586,
+   "tint": [],
+   "note": "đầu máy diesel khổ một mét kéo tàu khách: a six-axle diesel locomotive for metre gauge after class D19E (first, angular body): 16.892 m over the couplers, 2.9 m wide, 3.9 m high, wheels of 1 m (Wikipedia); a cab at either end; blue, white and red; the class and number painted on it are made up; the axles' distance and what hangs under the floor read off photographs; origin on the rail's head, front toward +z",
+   "pbr": true,
+   "life": {
+    "cls": "vehicle",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
   "train_se": {
    "pack": "culture-rail",
    "size": [
@@ -22505,11 +30302,12 @@
     -0.006,
     -6.956
    ],
-   "verts": 1732,
-   "tris": 936,
+   "verts": 2056,
+   "tris": 1044,
    "tint": [],
    "note": "bạch đàn (Eucalyptus camaldulensis): tall pale peeling trunk, multi-order limbs, sparse open grey-green drooping crown, ~22 m",
    "pbr": true,
+   "reach": 7.15,
    "life": {
     "cls": "plant",
     "regions": [
@@ -22539,22 +30337,23 @@
   "tree_ban": {
    "pack": "trees2",
    "size": [
-    7.46,
-    8.2,
-    7.92
+    7.4,
+    7.63,
+    7.83
    ],
    "min": [
-    -3.781,
+    -3.555,
     -0.028,
-    -4.064
+    -3.737
    ],
-   "verts": 2294,
-   "tris": 1236,
+   "verts": 5126,
+   "tris": 2848,
    "tint": [
     1
    ],
    "note": "hoa ban (Bauhinia variegata, Tây Bắc): low spreading tree, sparse leaves, crown covered in blossom, ~8 m; paint A = blossom (white default Feb-Mar, pink-purple variety)",
    "pbr": true,
+   "reach": 4.12,
    "life": {
     "cls": "plant",
     "regions": [
@@ -22602,20 +30401,21 @@
   "tree_bang": {
    "pack": "trees",
    "size": [
-    10.59,
-    11.92,
-    11.21
+    10.28,
+    11.62,
+    10.85
    ],
    "min": [
-    -5.863,
+    -4.895,
     0.0,
-    -5.496
+    -5.168
    ],
-   "verts": 4969,
-   "tris": 2792,
+   "verts": 6281,
+   "tris": 3836,
    "tint": [],
    "note": "cây bàng (Terminalia catappa), a street's grown tree: storeys of level boughs from ~5.4 m, 1-2 m apart, with layered large leaves; ~11 m (the species reaches 15-25 m)",
    "pbr": true,
+   "reach": 5.84,
    "life": {
     "cls": "plant",
     "regions": null,
@@ -22644,22 +30444,23 @@
   "tree_bang_lang": {
    "pack": "trees5",
    "size": [
-    9.62,
-    12.09,
-    8.99
+    9.61,
+    12.1,
+    9.73
    ],
    "min": [
-    -4.615,
+    -4.794,
     0.0,
-    -4.126
+    -4.613
    ],
-   "verts": 2318,
-   "tris": 1400,
+   "verts": 4908,
+   "tris": 2800,
    "tint": [
     1
    ],
    "note": "bằng lăng (Lagerstroemia speciosa), a street's grown tree: slim pale flaking stem, rounded crown with upright flower panicles; ~11 m; paint A = panicles (purple May-Jul, green otherwise)",
    "pbr": true,
+   "reach": 5.53,
    "life": {
     "cls": "plant",
     "regions": [
@@ -22706,96 +30507,101 @@
   "tree_bang_lang_s2": {
    "pack": "trees5",
    "size": [
-    10.75,
-    13.53,
-    11.03
+    11.11,
+    13.38,
+    11.09
    ],
    "min": [
-    -5.28,
+    -5.52,
     0.0,
-    -5.432
+    -5.317
    ],
-   "verts": 2949,
-   "tris": 1736,
+   "verts": 6395,
+   "tris": 3608,
    "tint": [
     1
    ],
    "note": "bằng lăng, second shape: old, a wide crown; ~13 m; paint A = panicles",
-   "pbr": true
+   "pbr": true,
+   "reach": 5.89
   },
   "tree_bang_lang_s3": {
    "pack": "trees5",
    "size": [
-    7.06,
-    9.28,
-    7.43
+    6.7,
+    9.6,
+    6.88
    ],
    "min": [
-    -3.813,
+    -3.523,
     0.0,
-    -3.579
+    -3.362
    ],
-   "verts": 1778,
-   "tris": 1120,
+   "verts": 3404,
+   "tris": 2012,
    "tint": [
     1
    ],
    "note": "bằng lăng, third shape: young, a narrow crown; ~8 m; paint A = panicles",
-   "pbr": true
+   "pbr": true,
+   "reach": 3.62
   },
   "tree_bang_s2": {
    "pack": "trees",
    "size": [
-    12.52,
-    15.37,
-    12.15
+    12.96,
+    15.12,
+    12.39
    ],
    "min": [
-    -6.596,
+    -6.575,
     0.0,
-    -6.203
+    -6.516
    ],
-   "verts": 5343,
-   "tris": 2994,
+   "verts": 6821,
+   "tris": 4154,
    "tint": [],
    "note": "cây bàng, second shape: old, wide storeys; ~14 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 6.81
   },
   "tree_bang_s3": {
    "pack": "trees",
    "size": [
-    7.55,
-    9.75,
-    7.59
+    6.99,
+    9.33,
+    7.41
    ],
    "min": [
-    -3.676,
+    -3.459,
     0.0,
-    -3.67
+    -3.44
    ],
-   "verts": 2485,
-   "tris": 1510,
+   "verts": 3055,
+   "tris": 1966,
    "tint": [],
    "note": "cây bàng, third shape: young, three clear storeys; ~8 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 4.09
   },
   "tree_dau": {
    "pack": "trees4",
    "size": [
-    11.78,
-    24.09,
-    11.78
+    11.39,
+    23.83,
+    11.97
    ],
    "min": [
-    -6.943,
+    -6.276,
     0.0,
-    -5.76
+    -6.111
    ],
-   "verts": 2474,
-   "tris": 1508,
+   "verts": 4514,
+   "tris": 2748,
    "tint": [],
    "note": "cây dầu rái (Dipterocarpus alatus), a street's grown tree: straight pale bole ~0.8 m through, a small swelling at the foot, high crown of large leaves; ~24 m (emergents reach 30-50 m)",
    "pbr": true,
+   "reach": 6.91,
    "life": {
     "cls": "plant",
     "regions": [
@@ -22827,58 +30633,61 @@
   "tree_dau_s2": {
    "pack": "trees4",
    "size": [
-    15.28,
-    24.03,
-    13.88
+    14.86,
+    24.33,
+    13.31
    ],
    "min": [
-    -6.822,
+    -6.65,
     0.0,
-    -7.768
+    -6.933
    ],
-   "verts": 2842,
-   "tris": 1712,
+   "verts": 5284,
+   "tris": 3156,
    "tint": [],
    "note": "cây dầu rái, second shape: older, a wider crown on heavy boughs from ~12 m; ~25 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 8.45
   },
   "tree_dau_s3": {
    "pack": "trees4",
    "size": [
-    8.54,
-    19.19,
-    9.76
+    9.43,
+    18.98,
+    9.7
    ],
    "min": [
-    -4.423,
+    -4.713,
     0.0,
-    -4.81
+    -4.743
    ],
-   "verts": 2314,
-   "tris": 1428,
+   "verts": 4190,
+   "tris": 2520,
    "tint": [],
    "note": "cây dầu rái, third shape: young, a slim bole and a narrow pointed crown; ~20 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 5.34
   },
   "tree_dipterocarp": {
    "pack": "trees8",
    "size": [
-    12.51,
-    14.64,
-    12.67
+    14.25,
+    14.25,
+    12.22
    ],
    "min": [
-    -6.222,
+    -6.412,
     -0.015,
-    -6.605
+    -6.438
    ],
-   "verts": 1701,
-   "tris": 914,
+   "verts": 2529,
+   "tris": 1470,
    "tint": [
     1
    ],
    "note": "cây dầu/ cẩm liên rừng khộp (Đắk Lắk dry dipterocarp): crooked dark trunk, sparse clusters of big leaves, ~14 m; paint A = leaves (green May-Nov, rust-brown in the dry season)",
    "pbr": true,
+   "reach": 7.98,
    "life": {
     "cls": "plant",
     "regions": [
@@ -22918,42 +30727,44 @@
   "tree_dipterocarp_s2": {
    "pack": "trees8",
    "size": [
-    16.8,
-    16.94,
-    13.94
+    16.48,
+    16.36,
+    16.26
    ],
    "min": [
-    -8.235,
+    -8.217,
     -0.03,
-    -6.929
+    -9.089
    ],
-   "verts": 1701,
-   "tris": 914,
+   "verts": 2529,
+   "tris": 1470,
    "tint": [
     1
    ],
    "note": "cẩm liên, second shape: old, a wide head on a bent bole; ~16 m; paint A = leaves",
-   "pbr": true
+   "pbr": true,
+   "reach": 9.12
   },
   "tree_dipterocarp_s3": {
    "pack": "trees8",
    "size": [
-    7.97,
-    10.32,
-    8.16
+    7.27,
+    10.33,
+    9.25
    ],
    "min": [
-    -3.887,
+    -3.734,
     -0.006,
-    -4.15
+    -4.733
    ],
-   "verts": 1701,
-   "tris": 914,
+   "verts": 2517,
+   "tris": 1466,
    "tint": [
     1
    ],
    "note": "cẩm liên, third shape: young, slim; ~10 m; paint A = leaves",
-   "pbr": true
+   "pbr": true,
+   "reach": 4.76
   },
   "tree_evergreen_tall": {
    "pack": "trees2",
@@ -22967,11 +30778,12 @@
     -0.024,
     -9.753
    ],
-   "verts": 2700,
-   "tris": 1484,
+   "verts": 4068,
+   "tris": 1940,
    "tint": [],
    "note": "rainforest emergent (dầu rái/ sao, Cát Tiên): buttress roots, clean pale bole, broad cauliflower crown ~16 m wide above the canopy, ~38 m",
    "pbr": true,
+   "reach": 10.11,
    "life": {
     "cls": "plant",
     "regions": [
@@ -23048,6 +30860,7 @@
     ]
    },
    "standalone_file": "entities/tree_gao.glb.gz",
+   "reach": 7.26,
    "label_vi": "cây gạo",
    "base": {
     "text.label_vi": []
@@ -23065,11 +30878,12 @@
     -0.002,
     -2.957
    ],
-   "verts": 1408,
-   "tris": 796,
+   "verts": 2344,
+   "tris": 1108,
    "tint": [],
    "note": "keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest)",
    "pbr": true,
+   "reach": 3.01,
    "life": {
     "cls": "plant",
     "regions": [
@@ -23099,20 +30913,21 @@
   "tree_me": {
    "pack": "trees6",
    "size": [
-    9.06,
-    11.32,
-    9.09
+    10.19,
+    11.66,
+    10.09
    ],
    "min": [
-    -4.736,
+    -5.159,
     0.0,
-    -4.304
+    -5.115
    ],
-   "verts": 2306,
-   "tris": 1404,
+   "verts": 4746,
+   "tris": 2824,
    "tint": [],
    "note": "me (Tamarindus indica), a street's grown tree: a stem that parts at ~5 m, a rounded crown of fine feathery light-green leaves ~7 m across; ~11 m, the middle one of 33 measured in Tôn Thất Thiệp (the species reaches 30 m)",
    "pbr": true,
+   "reach": 5.65,
    "life": {
     "cls": "plant",
     "regions": [
@@ -23141,58 +30956,61 @@
   "tree_me_s2": {
    "pack": "trees6",
    "size": [
-    13.1,
-    14.06,
-    12.68
+    13.19,
+    13.66,
+    13.41
    ],
    "min": [
-    -6.666,
+    -6.686,
     0.0,
-    -6.447
+    -6.382
    ],
-   "verts": 3318,
-   "tris": 1940,
+   "verts": 7038,
+   "tris": 4160,
    "tint": [],
    "note": "me, second shape: old, a broad dome ~10 m across; ~13.5 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 7.46
   },
   "tree_me_s3": {
    "pack": "trees6",
    "size": [
-    7.61,
-    9.56,
-    7.61
+    8.48,
+    9.4,
+    6.74
    ],
    "min": [
-    -4.099,
+    -4.378,
     0.0,
-    -4.115
+    -3.68
    ],
-   "verts": 1658,
-   "tris": 1060,
+   "verts": 3130,
+   "tris": 1924,
    "tint": [],
    "note": "me, third shape: young; ~8.5 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 4.6
   },
   "tree_phuong": {
    "pack": "trees5",
    "size": [
-    12.82,
-    10.71,
-    12.74
+    12.64,
+    10.38,
+    13.16
    ],
    "min": [
-    -6.737,
+    -6.733,
     0.0,
-    -5.765
+    -6.212
    ],
-   "verts": 2250,
-   "tris": 1346,
+   "verts": 4622,
+   "tris": 2930,
    "tint": [
     1
    ],
    "note": "phượng vĩ (Delonix regia), a street's grown tree: a stem that parts at ~5 m into long level boughs, a flat umbrella crown of fine bipinnate leaves ~12 m across; ~10 m; paint A = crown (green most of the year, flame red May-Jul)",
    "pbr": true,
+   "reach": 7.09,
    "life": {
     "cls": "plant",
     "regions": null,
@@ -23240,60 +31058,63 @@
   "tree_phuong_s2": {
    "pack": "trees5",
    "size": [
-    16.59,
-    12.6,
-    17.02
+    17.07,
+    12.56,
+    16.49
    ],
    "min": [
-    -8.42,
+    -8.669,
     0.0,
-    -8.335
+    -7.966
    ],
-   "verts": 2717,
-   "tris": 1592,
+   "verts": 5813,
+   "tris": 3604,
    "tint": [
     1
    ],
    "note": "phượng vĩ, second shape: old, an umbrella ~15 m across; ~12 m; paint A = crown",
-   "pbr": true
+   "pbr": true,
+   "reach": 8.72
   },
   "tree_phuong_s3": {
    "pack": "trees5",
    "size": [
-    9.1,
-    8.99,
-    10.49
+    9.29,
+    9.0,
+    10.66
    ],
    "min": [
-    -5.247,
+    -4.996,
     0.0,
-    -4.925
+    -5.179
    ],
-   "verts": 1582,
-   "tris": 1000,
+   "verts": 3124,
+   "tris": 2004,
    "tint": [
     1
    ],
    "note": "phượng vĩ, third shape: young; ~8 m; paint A = crown",
-   "pbr": true
+   "pbr": true,
+   "reach": 5.63
   },
   "tree_sao": {
    "pack": "trees4",
    "size": [
-    10.79,
-    20.39,
-    10.38
+    11.2,
+    20.13,
+    9.56
    ],
    "min": [
-    -5.369,
+    -5.705,
     0.0,
-    -5.381
+    -4.435
    ],
-   "verts": 2842,
-   "tris": 1712,
+   "verts": 5248,
+   "tris": 3144,
    "tint": [],
    "note": "cây sao đen (Hopea odorata), a street's grown tree: tall straight dark furrowed stem, a long crown of medium glossy leaves; ~20 m (the species reaches 45 m)",
    "pbr": true,
+   "reach": 5.81,
    "life": {
     "cls": "plant",
     "regions": [
@@ -23325,56 +31146,59 @@
   "tree_sao_s2": {
    "pack": "trees4",
    "size": [
-    11.56,
-    24.61,
-    12.69
+    11.89,
+    24.01,
+    12.45
    ],
    "min": [
-    -5.502,
+    -6.079,
     0.0,
-    -6.151
+    -6.585
    ],
-   "verts": 3166,
-   "tris": 1884,
+   "verts": 5978,
+   "tris": 3568,
    "tint": [],
    "note": "cây sao đen, second shape: old, a wide crown; ~24 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 6.65
   },
   "tree_sao_s3": {
    "pack": "trees4",
    "size": [
-    7.99,
-    16.46,
-    8.91
+    8.63,
+    16.3,
+    8.76
    ],
    "min": [
-    -4.218,
+    -4.389,
     0.0,
-    -4.679
+    -4.247
    ],
-   "verts": 2353,
-   "tris": 1448,
+   "verts": 4363,
+   "tris": 2608,
    "tint": [],
    "note": "cây sao đen, third shape: young, a narrow crown; ~16 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 4.84
   },
   "tree_sau": {
    "pack": "trees6",
    "size": [
-    12.22,
-    17.03,
-    12.23
+    12.95,
+    16.68,
+    13.22
    ],
    "min": [
-    -6.158,
+    -6.494,
     0.0,
-    -5.717
+    -6.55
    ],
-   "verts": 2958,
-   "tris": 1760,
+   "verts": 6000,
+   "tris": 3544,
    "tint": [],
    "note": "sấu (Dracontomelon duperreanum, Hà Nội's street tree), grown: straight pale stem, its foot swelling a little, a dense dark-green rounded crown of pinnate leaves; ~16 m (to 25 m)",
    "pbr": true,
+   "reach": 6.78,
    "life": {
     "cls": "plant",
     "regions": [
@@ -23400,38 +31224,40 @@
   "tree_sau_s2": {
    "pack": "trees6",
    "size": [
-    14.16,
-    20.34,
-    15.05
+    14.49,
+    19.17,
+    14.64
    ],
    "min": [
-    -7.405,
+    -7.488,
     0.0,
-    -7.086
+    -6.727
    ],
-   "verts": 3526,
-   "tris": 2064,
+   "verts": 7100,
+   "tris": 4212,
    "tint": [],
    "note": "sấu, second shape: old, a wide crown; ~19 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 8.2
   },
   "tree_sau_s3": {
    "pack": "trees6",
    "size": [
-    9.25,
-    12.96,
-    10.1
+    9.49,
+    12.75,
+    8.89
    ],
    "min": [
-    -4.416,
+    -4.601,
     0.0,
-    -4.973
+    -3.898
    ],
-   "verts": 2187,
-   "tris": 1344,
+   "verts": 4285,
+   "tris": 2580,
    "tint": [],
    "note": "sấu, third shape: young; ~12 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 5.2
   },
   "tree_su": {
    "pack": "trees2",
@@ -23482,6 +31308,7 @@
     ]
    },
    "standalone_file": "entities/tree_su.glb.gz",
+   "reach": 2.66,
    "label_vi": "cây sứ (đại)",
    "base": {
     "text.label_vi": []
@@ -23522,6 +31349,7 @@
     "sticker": null
    },
    "standalone_file": "entities/tree_thong.glb.gz",
+   "reach": 4.84,
    "label_vi": "cây thông ba lá",
    "base": {
     "text.label_vi": []
@@ -23543,7 +31371,8 @@
    "tris": 1174,
    "tint": [],
    "note": "thông ba lá, second shape: old, a bare bole and a wide flat head; ~27 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 5.7
   },
   "tree_thong_s3": {
    "pack": "trees8",
@@ -23561,25 +31390,27 @@
    "tris": 724,
    "tint": [],
    "note": "thông ba lá, third shape: young, branches from lower down; ~16 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 3.5
   },
   "tree_tram": {
    "pack": "trees8",
    "size": [
-    3.99,
-    13.99,
-    4.76
+    4.88,
+    13.55,
+    4.99
    ],
    "min": [
-    -2.007,
+    -2.43,
     -0.002,
-    -2.409
+    -2.54
    ],
-   "verts": 1154,
-   "tris": 660,
+   "verts": 1878,
+   "tris": 1144,
    "tint": [],
    "note": "tràm (Melaleuca cajuputi, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m",
    "pbr": true,
+   "reach": 2.56,
    "life": {
     "cls": "plant",
     "regions": [
@@ -23605,38 +31436,40 @@
   "tree_tram_s2": {
    "pack": "trees8",
    "size": [
-    5.82,
-    16.98,
-    5.7
+    5.71,
+    16.83,
+    5.93
    ],
    "min": [
-    -3.133,
+    -3.129,
     -0.001,
-    -2.873
+    -3.124
    ],
-   "verts": 1154,
-   "tris": 660,
+   "verts": 1986,
+   "tris": 1180,
    "tint": [],
    "note": "tràm, second shape: old, a fuller crown; ~16 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 3.23
   },
   "tree_tram_s3": {
    "pack": "trees8",
    "size": [
-    4.04,
-    11.19,
-    4.24
+    4.67,
+    10.71,
+    4.46
    ],
    "min": [
-    -2.132,
+    -2.39,
     -0.002,
-    -2.026
+    -2.208
    ],
-   "verts": 1154,
-   "tris": 660,
+   "verts": 1890,
+   "tris": 1148,
    "tint": [],
    "note": "tràm, third shape: young, slim; ~10 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 2.7
   },
   "tw_crown": {
    "pack": "midrise",
@@ -23730,8 +31563,8 @@
     0.008,
     -1.496
    ],
-   "verts": 7299,
-   "tris": 7947,
+   "verts": 6395,
+   "tris": 7920,
    "tint": [
     1,
     2
@@ -23821,8 +31654,8 @@
     0.008,
     -1.496
    ],
-   "verts": 6003,
-   "tris": 5395,
+   "verts": 5099,
+   "tris": 5368,
    "tint": [
     1,
     2
@@ -23939,8 +31772,8 @@
     0.008,
     -1.496
    ],
-   "verts": 5796,
-   "tris": 5243,
+   "verts": 4828,
+   "tris": 5240,
    "tint": [
     1,
     2
@@ -24037,7 +31870,7 @@
    "pack": "vehicles4",
    "size": [
     1.24,
-    1.65,
+    1.66,
     3.04
    ],
    "min": [
@@ -24045,8 +31878,8 @@
     0.008,
     -1.496
    ],
-   "verts": 6156,
-   "tris": 5657,
+   "verts": 5434,
+   "tris": 5597,
    "tint": [
     1,
     2
@@ -24056,43 +31889,43 @@
     "head": [
      [
       -0.013,
-      0.868,
+      0.873,
       1.115
      ]
     ],
     "tail": [
      [
       0.472,
-      0.549,
+      0.552,
       -1.485
      ],
      [
       -0.498,
-      0.549,
+      0.552,
       -1.485
      ]
     ],
     "left": [
      [
       0.526,
-      0.868,
+      0.873,
       1.115
      ],
      [
       0.526,
-      0.549,
+      0.552,
       -1.485
      ]
     ],
     "right": [
      [
       -0.552,
-      0.868,
+      0.873,
       1.115
      ],
      [
       -0.552,
-      0.549,
+      0.552,
       -1.485
      ]
     ]
@@ -24145,17 +31978,17 @@
   "veh_bicycle": {
    "pack": "vehicles",
    "size": [
-    0.58,
-    1.66,
+    0.56,
+    1.74,
     1.75
    ],
    "min": [
-    -0.294,
+    -0.276,
     0.005,
     -0.886
    ],
-   "verts": 6327,
-   "tris": 5136,
+   "verts": 5614,
+   "tris": 5018,
    "tint": [
     1,
     2
@@ -24193,7 +32026,7 @@
    "pack": "vehicles3",
    "size": [
     1.11,
-    1.67,
+    1.79,
     1.77
    ],
    "min": [
@@ -24201,8 +32034,8 @@
     0.005,
     -0.896
    ],
-   "verts": 8343,
-   "tris": 8037,
+   "verts": 7427,
+   "tris": 7934,
    "tint": [
     1,
     2
@@ -24260,17 +32093,17 @@
   "veh_boxtruck": {
    "pack": "vehicles",
    "size": [
-    2.1,
-    3.04,
+    2.09,
+    3.03,
     6.93
    ],
    "min": [
     -1.05,
-    0.0,
+    0.011,
     -3.47
    ],
-   "verts": 3701,
-   "tris": 3124,
+   "verts": 4509,
+   "tris": 2391,
    "tint": [
     1
    ],
@@ -24410,17 +32243,17 @@
   "veh_bus": {
    "pack": "vehicles",
    "size": [
-    2.41,
-    3.18,
+    2.38,
+    3.16,
     9.48
    ],
    "min": [
-    -1.201,
-    0.0,
-    -4.727
+    -1.194,
+    0.012,
+    -4.73
    ],
-   "verts": 3217,
-   "tris": 3127,
+   "verts": 3282,
+   "tris": 2392,
    "tint": [
     1
    ],
@@ -24464,7 +32297,7 @@
    "pack": "vehicles",
    "size": [
     1.06,
-    1.62,
+    1.57,
     1.89
    ],
    "min": [
@@ -24472,8 +32305,8 @@
     0.003,
     -1.0
    ],
-   "verts": 6549,
-   "tris": 5453,
+   "verts": 5646,
+   "tris": 5423,
    "tint": [
     1,
     2
@@ -24530,8 +32363,8 @@
     0.008,
     -1.496
    ],
-   "verts": 7815,
-   "tris": 7081,
+   "verts": 6847,
+   "tris": 7078,
    "tint": [
     1,
     2
@@ -24628,17 +32461,17 @@
   "veh_coach": {
    "pack": "vehicles",
    "size": [
-    2.49,
-    3.65,
-    12.14
+    2.68,
+    3.66,
+    12.13
    ],
    "min": [
-    -1.245,
-    0.018,
-    -6.088
+    -1.335,
+    0.013,
+    -6.071
    ],
-   "verts": 3780,
-   "tris": 3364,
+   "verts": 3722,
+   "tris": 2639,
    "tint": [
     1
    ],
@@ -24675,16 +32508,16 @@
    "pack": "vehicles4",
    "size": [
     2.47,
-    3.56,
+    3.55,
     11.98
    ],
    "min": [
-    -1.233,
-    0.0,
+    -1.238,
+    0.013,
     -6.015
    ],
-   "verts": 3368,
-   "tris": 3122,
+   "verts": 3386,
+   "tris": 2389,
    "tint": [
     1
    ],
@@ -24692,49 +32525,49 @@
    "lights": {
     "head": [
      [
-      0.76,
-      0.742,
+      0.755,
+      0.753,
       5.608
      ],
      [
-      -0.752,
-      0.742,
+      -0.757,
+      0.753,
       5.608
      ]
     ],
     "tail": [
      [
-      0.885,
-      1.029,
+      0.88,
+      1.039,
       -6.005
      ],
      [
-      -0.878,
-      1.029,
+      -0.883,
+      1.039,
       -6.005
      ]
     ],
     "left": [
      [
-      1.054,
-      0.742,
+      1.048,
+      0.753,
       5.608
      ],
      [
-      1.054,
-      1.029,
+      1.048,
+      1.039,
       -6.005
      ]
     ],
     "right": [
      [
-      -1.047,
-      0.742,
+      -1.053,
+      0.753,
       5.608
      ],
      [
-      -1.047,
-      1.029,
+      -1.053,
+      1.039,
       -6.005
      ]
     ]
@@ -24878,17 +32711,17 @@
   "veh_container": {
    "pack": "vehicles",
    "size": [
-    2.45,
-    3.85,
+    2.44,
+    3.83,
     15.0
    ],
    "min": [
-    -1.238,
-    0.0,
+    -1.219,
+    0.013,
     -7.596
    ],
-   "verts": 4892,
-   "tris": 4362,
+   "verts": 4667,
+   "tris": 3175,
    "tint": [
     1,
     2
@@ -25036,17 +32869,17 @@
   "veh_container_40": {
    "pack": "vehicles4",
    "size": [
-    2.45,
-    3.85,
+    2.44,
+    3.83,
     15.0
    ],
    "min": [
-    -1.238,
-    0.0,
+    -1.219,
+    0.013,
     -7.596
    ],
-   "verts": 4892,
-   "tris": 4362,
+   "verts": 4667,
+   "tris": 3175,
    "tint": [
     1,
     2
@@ -25055,49 +32888,49 @@
    "lights": {
     "head": [
      [
-      0.784,
-      0.909,
+      0.795,
+      0.917,
       7.0
      ],
      [
-      -0.81,
-      0.909,
+      -0.793,
+      0.917,
       7.0
      ]
     ],
     "tail": [
      [
-      0.91,
-      1.008,
+      0.92,
+      1.016,
       -7.578
      ],
      [
-      -0.936,
-      1.008,
+      -0.918,
+      1.016,
       -7.578
      ]
     ],
     "left": [
      [
-      1.036,
-      0.909,
+      1.046,
+      0.917,
       7.0
      ],
      [
-      1.036,
-      1.008,
+      1.046,
+      1.016,
       -7.578
      ]
     ],
     "right": [
      [
-      -1.062,
-      0.909,
+      -1.044,
+      0.917,
       7.0
      ],
      [
-      -1.062,
-      1.008,
+      -1.044,
+      1.016,
       -7.578
      ]
     ]
@@ -25148,7 +32981,7 @@
    "pack": "vehicles2",
    "size": [
     0.72,
-    1.62,
+    1.61,
     1.86
    ],
    "min": [
@@ -25156,8 +32989,8 @@
     0.0,
     -0.991
    ],
-   "verts": 5922,
-   "tris": 5076,
+   "verts": 5065,
+   "tris": 5054,
    "tint": [
     1,
     2
@@ -25167,38 +33000,38 @@
     "head": [
      [
       0.001,
-      0.824,
+      0.819,
       0.65
      ]
     ],
     "tail": [
      [
       0.001,
-      0.611,
+      0.607,
       -0.955
      ]
     ],
     "left": [
      [
       0.205,
-      0.824,
+      0.819,
       0.65
      ],
      [
       0.205,
-      0.611,
+      0.607,
       -0.955
      ]
     ],
     "right": [
      [
       -0.202,
-      0.824,
+      0.819,
       0.65
      ],
      [
       -0.202,
-      0.611,
+      0.607,
       -0.955
      ]
     ]
@@ -25242,7 +33075,7 @@
    "pack": "vehicles",
    "size": [
     0.7,
-    1.64,
+    1.58,
     1.82
    ],
    "min": [
@@ -25250,8 +33083,8 @@
     0.0,
     -0.93
    ],
-   "verts": 6201,
-   "tris": 5077,
+   "verts": 5337,
+   "tris": 5031,
    "tint": [
     1,
     2
@@ -25297,7 +33130,7 @@
    "pack": "vehicles",
    "size": [
     0.72,
-    1.63,
+    1.6,
     1.88
    ],
    "min": [
@@ -25305,8 +33138,8 @@
     0.0,
     -0.984
    ],
-   "verts": 5407,
-   "tris": 5078,
+   "verts": 4511,
+   "tris": 5062,
    "tint": [
     1,
     2
@@ -25341,17 +33174,17 @@
   "veh_garbage": {
    "pack": "vehicles4",
    "size": [
-    2.19,
-    2.86,
+    2.42,
+    2.85,
     6.75
    ],
    "min": [
-    -1.095,
-    0.0,
+    -1.211,
+    0.011,
     -3.382
    ],
-   "verts": 3781,
-   "tris": 3112,
+   "verts": 4329,
+   "tris": 2387,
    "tint": [
     1,
     2
@@ -25360,49 +33193,49 @@
    "lights": {
     "head": [
      [
-      0.62,
-      0.894,
+      0.684,
+      0.902,
       3.323
      ],
      [
-      -0.62,
-      0.894,
+      -0.686,
+      0.902,
       3.323
      ]
     ],
     "tail": [
      [
-      0.75,
-      1.787,
+      0.827,
+      1.792,
       -3.326
      ],
      [
-      -0.75,
-      1.787,
+      -0.829,
+      1.792,
       -3.326
      ]
     ],
     "left": [
      [
-      0.886,
-      0.894,
+      0.978,
+      0.902,
       3.323
      ],
      [
-      0.886,
-      1.787,
+      0.978,
+      1.792,
       -3.326
      ]
     ],
     "right": [
      [
-      -0.886,
-      0.894,
+      -0.98,
+      0.902,
       3.323
      ],
      [
-      -0.886,
-      1.787,
+      -0.98,
+      1.792,
       -3.326
      ]
     ]
@@ -25513,17 +33346,17 @@
   "veh_hatch": {
    "pack": "vehicles",
    "size": [
-    1.65,
-    1.37,
+    1.98,
+    1.51,
     3.79
    ],
    "min": [
-    -0.826,
-    0.0,
+    -0.992,
+    0.007,
     -1.871
    ],
-   "verts": 3390,
-   "tris": 3130,
+   "verts": 3174,
+   "tris": 2391,
    "tint": [
     1
    ],
@@ -25561,16 +33394,16 @@
    "pack": "vehicles4",
    "size": [
     2.02,
-    2.47,
+    2.46,
     5.96
    ],
    "min": [
-    -0.997,
-    0.0,
-    -2.906
+    -1.016,
+    0.009,
+    -2.907
    ],
-   "verts": 3054,
-   "tris": 3121,
+   "verts": 3041,
+   "tris": 2392,
    "tint": [
     1
    ],
@@ -25578,50 +33411,50 @@
    "lights": {
     "head": [
      [
-      0.585,
-      0.953,
-      3.023
+      0.566,
+      0.958,
+      3.022
      ],
      [
-      -0.559,
-      0.953,
-      3.023
+      -0.578,
+      0.958,
+      3.022
      ]
     ],
     "tail": [
      [
-      0.754,
-      1.249,
-      -2.906
+      0.735,
+      1.253,
+      -2.907
      ],
      [
-      -0.728,
-      1.249,
-      -2.906
+      -0.747,
+      1.253,
+      -2.907
      ]
     ],
     "left": [
      [
-      0.838,
-      0.953,
-      3.023
+      0.819,
+      0.958,
+      3.022
      ],
      [
-      0.838,
-      1.249,
-      -2.906
+      0.819,
+      1.253,
+      -2.907
      ]
     ],
     "right": [
      [
-      -0.812,
-      0.953,
-      3.023
+      -0.831,
+      0.958,
+      3.022
      ],
      [
-      -0.812,
-      1.249,
-      -2.906
+      -0.831,
+      1.253,
+      -2.907
      ]
     ]
    },
@@ -25680,8 +33513,8 @@
     0.0,
     -1.0
    ],
-   "verts": 6685,
-   "tris": 5436,
+   "verts": 5795,
+   "tris": 5409,
    "tint": [
     1,
     2
@@ -25782,7 +33615,7 @@
    "pack": "vehicles2",
    "size": [
     1.47,
-    1.62,
+    1.57,
     1.89
    ],
    "min": [
@@ -25790,8 +33623,8 @@
     0.003,
     -1.0
    ],
-   "verts": 8291,
-   "tris": 7183,
+   "verts": 7442,
+   "tris": 7180,
    "tint": [
     1,
     2
@@ -25801,38 +33634,38 @@
     "head": [
      [
       0.0,
-      0.853,
+      0.827,
       0.55
      ]
     ],
     "tail": [
      [
       0.0,
-      0.748,
+      0.725,
       -0.862
      ]
     ],
     "left": [
      [
       0.204,
-      0.853,
+      0.827,
       0.55
      ],
      [
       0.204,
-      0.748,
+      0.725,
       -0.862
      ]
     ],
     "right": [
      [
       -0.204,
-      0.853,
+      0.827,
       0.55
      ],
      [
       -0.204,
-      0.748,
+      0.725,
       -0.862
      ]
     ]
@@ -25878,7 +33711,7 @@
    "pack": "vehicles3",
    "size": [
     0.73,
-    1.67,
+    1.65,
     1.88
    ],
    "min": [
@@ -25886,8 +33719,8 @@
     0.003,
     -0.982
    ],
-   "verts": 9511,
-   "tris": 8463,
+   "verts": 6953,
+   "tris": 8412,
    "tint": [
     2
    ],
@@ -25896,38 +33729,38 @@
     "head": [
      [
       -0.003,
-      0.948,
+      0.937,
       0.547
      ]
     ],
     "tail": [
      [
       -0.003,
-      0.754,
+      0.745,
       -0.972
      ]
     ],
     "left": [
      [
       0.137,
-      0.948,
+      0.937,
       0.547
      ],
      [
       0.137,
-      0.754,
+      0.745,
       -0.972
      ]
     ],
     "right": [
      [
       -0.142,
-      0.948,
+      0.937,
       0.547
      ],
      [
       -0.142,
-      0.754,
+      0.745,
       -0.972
      ]
     ]
@@ -25984,7 +33817,7 @@
    "pack": "vehicles3",
    "size": [
     0.9,
-    1.66,
+    1.79,
     1.94
    ],
    "min": [
@@ -25992,8 +33825,8 @@
     0.005,
     -1.032
    ],
-   "verts": 11129,
-   "tris": 7553,
+   "verts": 10307,
+   "tris": 7461,
    "tint": [
     1,
     2
@@ -26060,8 +33893,8 @@
     0.0,
     -1.0
    ],
-   "verts": 6638,
-   "tris": 5566,
+   "verts": 5737,
+   "tris": 5555,
    "tint": [
     1,
     2
@@ -26148,7 +33981,7 @@
    "pack": "vehicles3",
    "size": [
     1.05,
-    1.66,
+    1.55,
     2.04
    ],
    "min": [
@@ -26156,8 +33989,8 @@
     0.002,
     -1.117
    ],
-   "verts": 7143,
-   "tris": 6202,
+   "verts": 6265,
+   "tris": 6151,
    "tint": [
     2
    ],
@@ -26166,38 +33999,38 @@
     "head": [
      [
       0.022,
-      0.895,
+      0.836,
       0.559
      ]
     ],
     "tail": [
      [
       0.022,
-      0.719,
+      0.671,
       -1.033
      ]
     ],
     "left": [
      [
       0.119,
-      0.895,
+      0.836,
       0.559
      ],
      [
       0.119,
-      0.719,
+      0.671,
       -1.033
      ]
     ],
     "right": [
      [
       -0.076,
-      0.895,
+      0.836,
       0.559
      ],
      [
       -0.076,
-      0.719,
+      0.671,
       -1.033
      ]
     ]
@@ -26265,8 +34098,8 @@
     0.003,
     -1.178
    ],
-   "verts": 9790,
-   "tris": 7737,
+   "verts": 8926,
+   "tris": 7719,
    "tint": [
     2
    ],
@@ -26358,8 +34191,8 @@
     0.003,
     -1.337
    ],
-   "verts": 11191,
-   "tris": 7632,
+   "verts": 10302,
+   "tris": 7629,
    "tint": [
     1,
     2
@@ -26445,7 +34278,7 @@
    "pack": "vehicles3",
    "size": [
     0.98,
-    1.62,
+    1.57,
     1.86
    ],
    "min": [
@@ -26453,8 +34286,8 @@
     0.003,
     -0.969
    ],
-   "verts": 6635,
-   "tris": 6023,
+   "verts": 5786,
+   "tris": 6020,
    "tint": [
     1,
     2
@@ -26464,38 +34297,38 @@
     "head": [
      [
       0.0,
-      0.92,
+      0.892,
       0.543
      ]
     ],
     "tail": [
      [
       0.0,
-      0.732,
+      0.709,
       -0.96
      ]
     ],
     "left": [
      [
       0.133,
-      0.92,
+      0.892,
       0.543
      ],
      [
       0.133,
-      0.732,
+      0.709,
       -0.96
      ]
     ],
     "right": [
      [
       -0.133,
-      0.92,
+      0.892,
       0.543
      ],
      [
       -0.133,
-      0.732,
+      0.709,
       -0.96
      ]
     ]
@@ -26548,17 +34381,17 @@
   "veh_mpv": {
    "pack": "vehicles",
    "size": [
-    2.0,
-    1.72,
+    2.13,
+    1.71,
     4.47
    ],
    "min": [
-    -0.998,
-    0.0,
+    -1.069,
+    0.008,
     -2.201
    ],
-   "verts": 3327,
-   "tris": 3128,
+   "verts": 3079,
+   "tris": 2392,
    "tint": [
     1
    ],
@@ -26596,17 +34429,17 @@
   "veh_pickup": {
    "pack": "vehicles",
    "size": [
-    2.15,
-    1.84,
-    5.26
+    2.11,
+    1.83,
+    5.27
    ],
    "min": [
-    -1.077,
-    0.006,
-    -2.56
+    -1.052,
+    0.01,
+    -2.563
    ],
-   "verts": 3504,
-   "tris": 3104,
+   "verts": 3716,
+   "tris": 2390,
    "tint": [
     1
    ],
@@ -26653,8 +34486,8 @@
     0.0,
     -0.991
    ],
-   "verts": 6276,
-   "tris": 5671,
+   "verts": 5395,
+   "tris": 5651,
    "tint": [
     1,
     2
@@ -26740,12 +34573,12 @@
     1.86
    ],
    "min": [
-    -0.363,
+    -0.358,
     0.0,
     -0.991
    ],
-   "verts": 7716,
-   "tris": 6777,
+   "verts": 5951,
+   "tris": 6728,
    "tint": [
     1,
     2
@@ -26754,38 +34587,38 @@
    "lights": {
     "head": [
      [
-      -0.004,
+      0.001,
       0.854,
       0.645
      ]
     ],
     "tail": [
      [
-      -0.004,
+      0.001,
       0.634,
       -0.979
      ]
     ],
     "left": [
      [
-      0.2,
+      0.205,
       0.854,
       0.645
      ],
      [
-      0.2,
+      0.205,
       0.634,
       -0.979
      ]
     ],
     "right": [
      [
-      -0.207,
+      -0.202,
       0.854,
       0.645
      ],
      [
-      -0.207,
+      -0.202,
       0.634,
       -0.979
      ]
@@ -26824,17 +34657,17 @@
   "veh_schoolbus": {
    "pack": "vehicles2",
    "size": [
-    2.34,
-    3.17,
-    8.6
+    2.66,
+    3.16,
+    8.58
    ],
    "min": [
-    -1.17,
-    0.0,
-    -4.3
+    -1.331,
+    0.011,
+    -4.285
    ],
-   "verts": 3229,
-   "tris": 3192,
+   "verts": 3413,
+   "tris": 2453,
    "tint": [
     1
    ],
@@ -26842,50 +34675,50 @@
    "lights": {
     "head": [
      [
-      0.731,
-      0.809,
-      4.095
+      0.83,
+      0.817,
+      4.09
      ],
      [
-      -0.731,
-      0.809,
-      4.095
+      -0.832,
+      0.817,
+      4.09
      ]
     ],
     "tail": [
      [
-      0.817,
-      0.97,
-      -4.218
+      0.928,
+      0.978,
+      -4.203
      ],
      [
-      -0.817,
-      0.97,
-      -4.218
+      -0.93,
+      0.978,
+      -4.203
      ]
     ],
     "left": [
      [
-      0.946,
-      0.809,
-      4.095
+      1.074,
+      0.817,
+      4.09
      ],
      [
-      0.946,
-      0.97,
-      -4.218
+      1.074,
+      0.978,
+      -4.203
      ]
     ],
     "right": [
      [
-      -0.946,
-      0.809,
-      4.095
+      -1.076,
+      0.817,
+      4.09
      ],
      [
-      -0.946,
-      0.97,
-      -4.218
+      -1.076,
+      0.978,
+      -4.203
      ]
     ]
    },
@@ -26943,7 +34776,7 @@
    "pack": "vehicles",
    "size": [
     0.72,
-    1.63,
+    1.61,
     1.86
    ],
    "min": [
@@ -26951,8 +34784,8 @@
     0.0,
     -0.991
    ],
-   "verts": 5776,
-   "tris": 5055,
+   "verts": 4927,
+   "tris": 4950,
    "tint": [
     1,
     2
@@ -26993,7 +34826,7 @@
    "pack": "vehicles3",
    "size": [
     0.73,
-    1.63,
+    1.61,
     1.87
    ],
    "min": [
@@ -27001,7 +34834,7 @@
     0.0,
     -0.976
    ],
-   "verts": 5966,
+   "verts": 5062,
    "tris": 5079,
    "tint": [
     2
@@ -27011,43 +34844,43 @@
     "head": [
      [
       0.1,
-      0.747,
+      0.738,
       0.64
      ],
      [
       -0.106,
-      0.747,
+      0.738,
       0.64
      ]
     ],
     "tail": [
      [
       -0.003,
-      0.766,
+      0.757,
       -0.961
      ]
     ],
     "left": [
      [
       0.171,
-      0.747,
+      0.738,
       0.64
      ],
      [
       0.171,
-      0.766,
+      0.757,
       -0.961
      ]
     ],
     "right": [
      [
       -0.178,
-      0.747,
+      0.738,
       0.64
      ],
      [
       -0.178,
-      0.766,
+      0.757,
       -0.961
      ]
     ]
@@ -27100,7 +34933,7 @@
    "pack": "vehicles3",
    "size": [
     0.72,
-    1.63,
+    1.62,
     1.9
    ],
    "min": [
@@ -27108,8 +34941,8 @@
     0.0,
     -1.031
    ],
-   "verts": 5947,
-   "tris": 5066,
+   "verts": 5047,
+   "tris": 5037,
    "tint": [
     1,
     2
@@ -27119,38 +34952,38 @@
     "head": [
      [
       -0.004,
-      0.687,
+      0.683,
       0.602
      ]
     ],
     "tail": [
      [
       -0.004,
-      0.636,
+      0.632,
       -1.031
      ]
     ],
     "left": [
      [
       0.179,
-      0.687,
+      0.683,
       0.602
      ],
      [
       0.179,
-      0.636,
+      0.632,
       -1.031
      ]
     ],
     "right": [
      [
       -0.187,
-      0.687,
+      0.683,
       0.602
      ],
      [
       -0.187,
-      0.636,
+      0.632,
       -1.031
      ]
     ]
@@ -27208,17 +35041,17 @@
   "veh_sedan": {
    "pack": "vehicles",
    "size": [
-    1.78,
+    1.99,
     1.43,
     4.64
    ],
    "min": [
-    -0.882,
-    0.0,
+    -0.992,
+    0.008,
     -2.328
    ],
-   "verts": 3295,
-   "tris": 3128,
+   "verts": 3307,
+   "tris": 2388,
    "tint": [
     1
    ],
@@ -27257,7 +35090,7 @@
    "pack": "vehicles",
    "size": [
     0.7,
-    1.66,
+    1.65,
     1.96
    ],
    "min": [
@@ -27265,8 +35098,8 @@
     0.0,
     -1.025
    ],
-   "verts": 6184,
-   "tris": 5076,
+   "verts": 5304,
+   "tris": 5028,
    "tint": [
     1,
     2
@@ -27306,17 +35139,17 @@
   "veh_suv": {
    "pack": "vehicles",
    "size": [
-    2.06,
-    1.67,
+    2.18,
+    1.65,
     4.58
    ],
    "min": [
-    -1.036,
-    0.0,
+    -1.099,
+    0.009,
     -2.255
    ],
-   "verts": 3213,
-   "tris": 3128,
+   "verts": 3039,
+   "tris": 2390,
    "tint": [
     1
    ],
@@ -27354,17 +35187,17 @@
   "veh_taxi": {
    "pack": "vehicles",
    "size": [
-    1.72,
+    2.02,
     1.57,
     4.42
    ],
    "min": [
-    -0.852,
-    0.0,
+    -1.005,
+    0.008,
     -2.189
    ],
-   "verts": 3423,
-   "tris": 3157,
+   "verts": 3381,
+   "tris": 2417,
    "tint": [
     1
    ],
@@ -27551,16 +35384,16 @@
    "pack": "vehicles4",
    "size": [
     2.46,
-    3.37,
+    3.36,
     8.86
    ],
    "min": [
     -1.229,
-    0.0,
+    0.013,
     -4.427
    ],
-   "verts": 5699,
-   "tris": 4581,
+   "verts": 6916,
+   "tris": 3784,
    "tint": [
     1,
     2
@@ -27570,48 +35403,48 @@
     "head": [
      [
       0.728,
-      1.231,
+      1.24,
       4.392
      ],
      [
       -0.726,
-      1.231,
+      1.24,
       4.392
      ]
     ],
     "tail": [
      [
       0.915,
-      1.106,
+      1.116,
       -4.406
      ],
      [
       -0.913,
-      1.106,
+      1.116,
       -4.406
      ]
     ],
     "left": [
      [
       1.04,
-      1.231,
+      1.24,
       4.392
      ],
      [
       1.04,
-      1.106,
+      1.116,
       -4.406
      ]
     ],
     "right": [
      [
       -1.038,
-      1.231,
+      1.24,
       4.392
      ],
      [
       -1.038,
-      1.106,
+      1.116,
       -4.406
      ]
     ]
@@ -27763,16 +35596,16 @@
    "pack": "vehicles4",
    "size": [
     1.73,
-    2.54,
+    2.53,
     5.26
    ],
    "min": [
     -0.864,
-    0.0,
+    0.009,
     -2.636
    ],
-   "verts": 3545,
-   "tris": 3111,
+   "verts": 4328,
+   "tris": 2391,
    "tint": [
     1
    ],
@@ -27781,48 +35614,48 @@
     "head": [
      [
       0.48,
-      0.78,
+      0.786,
       2.584
      ],
      [
       -0.478,
-      0.78,
+      0.786,
       2.584
      ]
     ],
     "tail": [
      [
       0.567,
-      1.006,
+      1.011,
       -2.616
      ],
      [
       -0.565,
-      1.006,
+      1.011,
       -2.616
      ]
     ],
     "left": [
      [
       0.685,
-      0.78,
+      0.786,
       2.584
      ],
      [
       0.685,
-      1.006,
+      1.011,
       -2.616
      ]
     ],
     "right": [
      [
       -0.683,
-      0.78,
+      0.786,
       2.584
      ],
      [
       -0.683,
-      1.006,
+      1.011,
       -2.616
      ]
     ]
@@ -27979,7 +35812,7 @@
    "pack": "vehicles",
    "size": [
     0.7,
-    1.63,
+    1.58,
     1.82
    ],
    "min": [
@@ -27987,8 +35820,8 @@
     0.0,
     -0.93
    ],
-   "verts": 6091,
-   "tris": 5079,
+   "verts": 5193,
+   "tris": 5038,
    "tint": [
     1,
     2
@@ -28031,7 +35864,7 @@
    "pack": "vehicles3",
    "size": [
     0.72,
-    1.6,
+    1.57,
     1.79
    ],
    "min": [
@@ -28039,8 +35872,8 @@
     0.003,
     -0.921
    ],
-   "verts": 5907,
-   "tris": 5079,
+   "verts": 5035,
+   "tris": 5044,
    "tint": [
     2
    ],
@@ -28049,38 +35882,38 @@
     "head": [
      [
       0.0,
-      0.821,
+      0.806,
       0.535
      ]
     ],
     "tail": [
      [
       0.0,
-      0.653,
+      0.641,
       -0.912
      ]
     ],
     "left": [
      [
       0.138,
-      0.821,
+      0.806,
       0.535
      ],
      [
       0.138,
-      0.653,
+      0.641,
       -0.912
      ]
     ],
     "right": [
      [
       -0.137,
-      0.821,
+      0.806,
       0.535
      ],
      [
       -0.137,
-      0.653,
+      0.641,
       -0.912
      ]
     ]
@@ -28296,16 +36129,16 @@
    "pack": "vehicles2",
    "size": [
     0.71,
-    1.65,
+    1.61,
     1.86
    ],
    "min": [
-    -0.355,
+    -0.351,
     0.003,
     -0.969
    ],
-   "verts": 7606,
-   "tris": 6767,
+   "verts": 5891,
+   "tris": 6690,
    "tint": [
     1,
     2
@@ -28314,39 +36147,39 @@
    "lights": {
     "head": [
      [
-      0.002,
-      0.943,
+      0.006,
+      0.92,
       0.538
      ]
     ],
     "tail": [
      [
-      0.002,
-      0.75,
+      0.006,
+      0.732,
       -0.944
      ]
     ],
     "left": [
      [
-      0.138,
-      0.943,
+      0.142,
+      0.92,
       0.538
      ],
      [
-      0.138,
-      0.75,
+      0.142,
+      0.732,
       -0.944
      ]
     ],
     "right": [
      [
-      -0.133,
-      0.943,
+      -0.129,
+      0.92,
       0.538
      ],
      [
-      -0.133,
-      0.75,
+      -0.129,
+      0.732,
       -0.944
      ]
     ]
@@ -28390,8 +36223,8 @@
     0.004,
     -1.153
    ],
-   "verts": 8374,
-   "tris": 6985,
+   "verts": 7537,
+   "tris": 6895,
    "tint": [
     1,
     2
@@ -33131,14 +40964,14 @@
   ]
  },
  "core": [
+  "fleet",
   "trees",
-  "vehicles",
   "people",
   "props",
   "nhaong",
   "boats",
   "animals"
  ],
- "total_bytes": 30761425,
+ "total_bytes": 37200808,
  "lod": "lod.json"
 }

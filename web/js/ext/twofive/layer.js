@@ -98,6 +98,15 @@ export function createLayer({ shadows = true, strong = false } = {}) {
     return out;
   }
 
+  const tmpA = new Matrix4(), tmpB = new Matrix4();
+  /** One more of a pool, at tmpM. */
+  function lay(p, paints) {
+    if (p.n >= p.cap) grow(p, p.cap * 2);
+    p.mesh.setMatrixAt(p.n, tmpM);
+    if (paints) { const a = rgb(paints[0]), b = rgb(paints[1]); p.A.setXYZ(p.n, a[0], a[1], a[2]); p.B.setXYZ(p.n, b[0], b[1], b[2]); }
+    else { p.A.setXYZ(p.n, 1, 1, 1); p.B.setXYZ(p.n, 1, 1, 1); }
+    p.n++; drawn++;
+  }
   const pools = new Map(); // "asset@level[|lit]" → {mesh, cap, n, A, B}
   let landed = 0;
   const offLevels = onLevels(() => { landed++; });
@@ -201,18 +210,18 @@ export function createLayer({ shadows = true, strong = false } = {}) {
     },
     /** One instance of asset `name` (its level `lv`; 0 = the pack) at map (x, y), yaw (rad, three's: 0 faces the
      *  viewer), uniform scale (map units per model metre); paints [hexA, hexB] for the kit's tinted parts; lit = a
-     *  lit landmark at night; lift (model m), pitch, roll (rad): models.js cueOf, a figure's gait or sway. → false when
-     *  the asset is not in. */
-    put(name, lv, x, y, yaw, scale, paints = null, lit = false, lift = 0, pitch = 0, roll = 0) {
+     *  lit landmark at night; lift (model m), pitch, roll (rad): models.js cueOf, a figure's gait or sway; adds: what a vehicle
+     *  carries (street/fleet.js addsOf). → false when the asset is not in. */
+    put(name, lv, x, y, yaw, scale, paints = null, lit = false, lift = 0, pitch = 0, roll = 0, adds = null) {
       const an = lv ? `${name}@${lv}` : name, key = lit ? `${an}|lit` : an, p = pool(key, an, lit);
       if (!p) return false;
-      if (p.n >= p.cap) grow(p, p.cap * 2);
       if (pitch || roll) tmpQ.setFromEuler(tmpE.set(pitch, yaw, roll)); else tmpQ.setFromAxisAngle(UP, yaw);
       tmpM.compose(tmpP.set(x, lift * scale, y), tmpQ, tmpS.set(scale, scale, scale));
-      p.mesh.setMatrixAt(p.n, tmpM);
-      if (paints) { const a = rgb(paints[0]), b = rgb(paints[1]); p.A.setXYZ(p.n, a[0], a[1], a[2]); p.B.setXYZ(p.n, b[0], b[1], b[2]); }
-      else { p.A.setXYZ(p.n, 1, 1, 1); p.B.setXYZ(p.n, 1, 1, 1); }
-      p.n++; drawn++;
+      lay(p, paints);
+      if (adds?.length) {
+        tmpB.copy(tmpM);
+        for (const [n, ax, ay, az, sx, sy, sz, hex] of adds) { const q = pool(`${n}@${lv}`, `${n}@${lv}`); if (q) { tmpM.multiplyMatrices(tmpB, tmpA.makeScale(sx, sy, sz).setPosition(ax, ay, az)); lay(q, [hex, "#ffffff"]); } }
+      }
       return true;
     },
     /** ext/atlas25d, right after it drew its world into this canvas: the frame's figures test against the world's depth

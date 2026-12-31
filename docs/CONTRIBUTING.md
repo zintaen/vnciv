@@ -11,8 +11,8 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and the relevant parts of [DATA_CONTRACT
   used_for, files=[(url, filename)]`. It then appears in 📊 Số liệu › Nguồn.
 - Publish every selection rule as text in the data file. Every lens/layer states its year, unit and caveats.
 - Licences: CC BY / ODbL need attribution ("© OpenStreetMap contributors"; ODbL-derived data stays ODbL);
-  CC BY-NC is labelled non-commercial; nothing whose licence forbids reuse (IUCN range polygons, AIS, Street View,
-  eBird). Photos: CC0, PD, CC BY, CC BY-SA only, author + licence shown.
+  CC BY-NC is labelled non-commercial; nothing whose licence forbids reuse (IUCN range polygons, AIS,
+  eBird). Google Maps, Street View and Earth may be looked at, not copied: [STREET_RULES.md](STREET_RULES.md) part 7. Photos: CC0, PD, CC BY, CC BY-SA only, author + licence shown.
 - Illustrative motion or estimates are labelled as illustrative (legend, tooltip, Map panel).
 - Culture: respectful, sourced descriptions; no caricature, no stereotypes, no ethnic labels on a person, no
   sensitive attributes on personas. Sensitive species only at region level.
@@ -20,6 +20,8 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and the relevant parts of [DATA_CONTRACT
 - Live feeds needing a key: write the fetch script and report the steps; the owner registers keys.
 
 ## Your sign-off
+
+Once BUILD is open to people from outside the project (`python3 -m pipeline catalogue --open`, on the owner's word), only measured streets are taken from them at first; models open later, kind by kind, when the owner has approved the sample models (a kind is taken out of `WAIT` in `pipeline/model_gate.py`).
 
 No contract to sign: end every commit with `Signed-off-by: Name <e-mail>` (`git commit -s` writes it). An agent adds it only
 after the person it works for has read this and said yes. The name may be the one you use on GitHub, the address its private
@@ -30,7 +32,7 @@ one; both stay public in the history. With it you confirm the [Developer Certifi
 2. it goes out under the licence of what it joins: code, models, textures, sounds and texts MIT ([LICENSE](../LICENSE)); data
    the licence `web/data/data-licences.json` names for the file ([LICENSE-DATA.md](../LICENSE-DATA.md)): measured streets and
    everything else derived from OpenStreetMap ODbL 1.0, and what is yours in them also under CC BY-SA 4.0;
-3. no photo or cut of one, nothing from Google Maps, Street View or Earth, not even looked at to fill a gap;
+3. no photo or cut of one, no picture, cut or 3D mesh of Google's; what you saw in Google Maps, Street View or Earth you measured and built yourself, and the data names it (`google_look`, with the picture's date);
 4. no private person can be recognised in it: no face, number plate, name, phone number or address of one.
 
 ## Isolation
@@ -68,28 +70,28 @@ v0.2.0, v0.3.0, v0.3.1 and v0.3.2.
 
 ## Release day, and the way back
 
-Files first, code last: a merge to main deploys by itself (`pages.yml`: test → build → Cloudflare, then GitHub Pages; 25 to 35 minutes,
+Files first, code last. A merge to main is tested and built and puts nothing online: main collects for the next version. The version's tag deploys (`pages.yml`: test → build → Cloudflare, then GitHub Pages; 25 to 35 minutes,
 an estimate of 2026-12-28: the unit tests alone take about 17. Put the measured time here after the release). Until Cloudflare's step ends, visitors have the old release whole.
-1. Release number set (above); every R row of [agents/DEEP_CHECKS.md](agents/DEEP_CHECKS.md) done on this commit.
+1. Release number set (above) and `docs/releases/<number>.md` written: what is new, what to know, for players, in plain Vietnamese; every R row of [agents/DEEP_CHECKS.md](agents/DEEP_CHECKS.md) done on this commit.
 2. The public store holds every file the commit names. Owner: `uv run python tools/store.py web-push --dry-run` says "0 to upload" (else `web-push`),
    then `web-verify`. Archives: `uv run python tools/tiles_upload.py <kind> --check` ends in OK for `--game`, `--country`, `--streets`, `--far`
    and none (h3). Just after an upload the store may answer a range with the whole file: wait a minute, check again.
    An archive over 512 MB is never kept at the edge (measured 2026-12-28 on streets, 591 MB: `cf-cache-status: BYPASS`), so there it can come back at any time.
 3. Note what is live, for the way back: `npx wrangler@4.169.0 deployments list` (the newest version id) and the last release's tag.
-4. Mark the PR ready, let the job `gates` go green, merge. `gh run watch` the run "Deploy to GitHub Pages" to its end.
+4. Mark the PR ready, let the job `gates` go green, merge. Then the owner tags the merge commit `v<number>` and pushes the tag: that is the release. `gh run watch` the tag's run "Deploy to GitHub Pages" to its end.
 5. `curl -s https://atlasvn.online/sw.js | grep "const BUILD"` shows the merge commit's first 7 characters.
-6. Look as a new visitor (private window) at `/` and `/travel`, then as an old one (a browser that had the last release open): `/travel`
+6. Publish the notes: `gh release create v<number> --verify-tag --latest --title <number> --notes-file docs/releases/<number>.md`.
+7. Look as a new visitor (private window) at `/` and `/travel`, then as an old one (a browser that had the last release open): `/travel`
    loads itself once more and runs; the map offers "Bản mới — tải lại".
-7. Tag the merge commit `v<number>` and push the tag.
 
 Something players meet is broken: go back first, look for the cause after.
 - Fastest (a minute, owner): `npx wrangler@4.169.0 rollback <version id of step 3>`. It brings back the page and the Worker together. It
   does not undo a D1 migration, and Cloudflare refuses it across a Durable Object migration (`wrangler.jsonc` "migrations"): such a
   release can only be mended forward. GitHub Pages, the spare host, keeps the new build. (It reads the vehicles' models
   from the tile store, tools/spare_host.py: it stands in for the Worker, not for all of Cloudflare.)
-- Or build the last release anew (as long as step 4's run): `gh workflow run pages.yml --ref v<last number>`. Cloudflare gets it; the spare host's job
-  refuses a tag (its environment takes main only), so the run ends red there.
-- Then `git revert -m 1 <merge>` through a PR, or the next merge to main puts the broken build back.
+- Or build the last release anew (as long as step 4's run): `gh workflow run pages.yml --ref v<last number>`. Both hosts get it. (Tags up to
+  v2026.12.7 carry the old workflow, which does the same.)
+- Then `git revert -m 1 <merge>` through a PR, or the next version has the fault again.
 - Check step 5 again: the old commit. Its worker file differs, so browsers take it as an update.
 
 Until a week after a release: no `tools/store.py cdn-gc --apply` or `cdn-delete` without `--keep-ref v<last number>`: the way back, tabs still open and
@@ -107,7 +109,7 @@ old workers' copies read the last release's files.
    with no `data/raw` or `data/interim`, so tests that need raw data must skip there. Main merges the PR when the job
    `gates` is green and the branch is up to date (`gh pr update-branch` when behind).
 4. Commit the regenerated `vi-data.js`.
-5. After the merge, watch the pages run on main (test → build → deploy) to green.
+5. After the merge, watch the pages run on main (test → build) to green.
 
 Ops rules (seams): each stream merges `origin/main` at least daily; its brief declares the modules it owns; the merge
 queue rejects an edit to a core file (world loop, systems registry, rules index, `ext/index.js`, `tools/regen.py`)

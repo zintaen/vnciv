@@ -14,8 +14,8 @@ a person at all is the contact message you send and, from the time before 26 Dec
 counts carry nothing we could find you by. The atlas asks nobody's age and is not made to collect data from children.
 
 The services behind the site are run by companies abroad: Cloudflare (pages, map files, the Worker and its database),
-Supabase (errors, counts, contact messages, live weather files) and Resend (mail). Sending the contact form sends your
-data to them.
+Supabase (errors, counts, contact messages, live weather files), Resend (mail) and GitHub (fault reports, public). Sending the
+contact form or a fault report sends your data to them.
 
 ## The atlas (no account)
 
@@ -41,6 +41,23 @@ data to them.
   message to CyberSkill through Resend. At most 5 messages per hour per IP hash. It is used only to answer you and to stop abuse. It is
   deleted from the database after 12 months (`supabase/migrations/20261227000000_contact_retention.sql`); the copy in the
   mailbox stays until you ask for its deletion.
+- **Fault reports** (the red bug, or U; `web/js/app/report.js`, `web/js/app/reportpanel.js` → `worker/report.js`): what you
+  write and the picture **become public on GitHub at once**, for everybody to see; nobody looks at them first. Your words
+  appear as you wrote them (a phone number or an e-mail address in them too), so put nothing private in. The words become an
+  issue of `github.com/zintaen/vnciv`, written there by a bot; the picture is a file of `github.com/zintaen/vnciv-reports`.
+  Nothing is sent before you press Send.
+  - The picture holds the map or the 3D view as it stood when you pressed. You see it first, can black out parts (blacked out
+    before it leaves your device) or leave it out.
+  - By itself goes along, and is shown in the window before you send: the version, the language, a link to the place, the
+    position on the map or in the game, the time and weather there, the graphics level, the browser's family and the system
+    (no versions), the screen size and the page's last few error messages. Never your character's name, your saved game, an
+    account or your IP address.
+  - The Worker keeps no copy. It counts reports per keyed hash (HMAC) of the IP address, at most 5 an hour, and all reports per
+    day, and keeps for up to a week a keyed hash of the words with the issue's number, so that a report sent twice becomes one;
+    these rows go in the daily purge.
+  - A picture is deleted for good at the latest about 7 months after it was sent, with its whole month, or sooner by a
+    maintainer. The words stay as long as the issue does. To have either removed sooner, write through the contact form with the report's number.
+  - GitHub (a company in the USA) stores both under its own policies; people may have copied what was public.
 - **Other requests from your browser**: map tiles from `tiles.atlasvn.online`, live weather files and the endpoints above
   on Supabase, and photos and facts from Wikimedia Commons and Wikidata. These services receive your IP address as part
   of the request, under their own policies; the site sends them no identifier.

@@ -1,6 +1,6 @@
 // core/space: the surface agents stand on (surfaceOf) and the drawn street width rule (edgeWidth, rowWidths).
 import assert from "node:assert/strict";
-import { riverGrid, surfaceOf, edgeWidth, rowEdges, lanesOn, PAVE, SIDEWALK, LANE_W, ROAD_W, KERB_M, createSpace, sideBridges, tileRowEdges } from "./space.js";
+import { bridgeRibbonCorners, joints, riverGrid, surfaceOf, edgeWidth, rowEdges, lanesOn, PAVE, SIDEWALK, LANE_W, ROAD_W, KERB_M, createSpace, sideBridges, tileRowEdges, deepWays, mouthFade } from "./space.js";
 import { polyGrid as grid, inRing as within } from "./space.js";
 { // a long outline, asked by bands of its edges: the same answer as the walk round all of it, on its corners' heights too
   const r = []; for (let i = 0; i < 900; i++) { const a = (i / 900) * 6.283185, q = 300 * (0.6 + 0.4 * Math.sin(i * 1.7) * Math.cos(i * 0.31)); r.push(Math.round(Math.cos(a) * q * 10) / 10, Math.round(Math.sin(a) * q * 10) / 10); }
@@ -65,3 +65,10 @@ assert.equal(ground.wet(10, 5), true); assert.equal(ground.wet(50, 5), false);
   assert.deepEqual([wet(-7, 0), wet(-0.1, 10), wet(1, 14), wet(1, 16), wet(104, -13), wet(100, -14), wet(50, -50)], [false, false, true, false, true, true, false]);
 }
 console.log("core/space ok");
+// a tunnel no road is drawn of: its cars are not drawn either; a short one keeps its road and its cars; a street that crosses over is not its road
+{ const t = (osm, cls, pts, flags = 16) => ({ osm, cls, flags, pts }), E = [t(1, 1, [0, 0, 400, 0, 800, 0]), t(2, 2, [0, 50, 100, 50]), t(3, 2, [100, 50, 300, 50], 0), t(4, 1, [-300, 0, 0, 0], 0)];
+  const D = deepWays(E, [[2, 0, 50, 300, 50], [4, 200, -90, 200, 90], [1, -300, 0, 0, 0]]);
+  assert.deepEqual([...D], [[1, [0, 0]]]); assert.equal(mouthFade(D.get(1), 0, 0), 1); assert.equal(mouthFade(D.get(1), 6, 0), 0.5); assert.equal(mouthFade(D.get(1), 800, 0), 0); assert.equal(deepWays([E[2]], []).size, 0); }
+{ // a deck over a crest: each piece ends where the next begins (it reached 1.2 m on, over the next one's paint); its free ends still reach
+  const row = [2, 0, 0, 20, 0, 40, 0], J = joints([row])[0], h = (x) => 5 - Math.abs(x - 20) * 0.05, a = bridgeRibbonCorners(0, 0, 20, 0, 5, 1.2, h, J, 0), b = bridgeRibbonCorners(20, 0, 40, 0, 5, 1.2, h, J, 1);
+  assert.deepEqual([a[0], a[6], a[8], b[0], b[2], b[6]], [-1.2, 20, 5, 20, 5, 41.2]); }

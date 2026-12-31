@@ -39,13 +39,48 @@ vec3 treeShape(vec3 p, vec2 q) {
   float bow = up * up * exp(2.0 - up / 5.0) / 100.0;
   return vec3(p.x * k + tf_leanX(q) * up + tf_bendX(q) * bow, y, p.z * k + tf_leanZ(q) * up + tf_bendZ(q) * bow);
 }
+vec3 treeCut(vec3 p, vec3 c) {
+  if (c.x <= 1.5) return vec3(-1.0, -1.0, -1.0);
+  float a = fract(c.z) * 6.2831853, b = fract(c.y) * 6.2831853;
+  return vec3(p.y - c.x, floor(c.z) / 16.0 - 32.0 - p.x * cos(a) - p.z * sin(a), c.y > 0.0 ? p.x * cos(b) + p.z * sin(b) - floor(c.y) / 16.0 : -1.0);
+}
 vec3 treeLeaf(vec2 q) { float l = tf_light(q), w = tf_warm(q); return l * vec3(1.0 + w, 1.0, 1.0 - w); }`;
 
+/* A grown tree by a power line is pruned round the wires, as the power company does it in a town (Circular 07/2001/TT-BCN, II.5a: tall trees in a city are only pruned to
+ * keep the distance; an old text, taken for the practice). Nothing is bent or shrunk for it: what stands in the wires' room is taken away, leaf and bough, to the very line of
+ * the cut (the fragments are left out: CUT_F), and the rest is the tree as it grew. The room is all that is higher than T, but for SLOPE m up a metre on the side
+ * that is turned away from the line; and all beyond the nearest pole. The cut travels as the instance's paintB, which no tree's own paints use
+ * (materials have no attribute left for one more; anything else puts [1, 1, 1] there: no cut). All in the model's own metres and directions.
+ * [T, m of the pole's side ×16 + its direction, (m of the wires' side + 32) ×16 + its direction]. */
+export const SLOPE = 12;
+const TAU = 2 * Math.PI, turn = (a) => { const f = (((a / TAU) % 1) + 1) % 1; return Math.min(0.9995, f); }, fract = (v) => v - Math.floor(v);
+/** GLSL: a fragment of a pruned tree that the cut took. vCut = treeCut(): above T, beside the line, beyond the pole; all linear, so it is exact on a face. */
+export const CUT_F = `if (vCut.z > 0.0 || vCut.x > ${g(SLOPE)} * max(0.0, vCut.y)) discard;`;
+/** Where the saw went one looks at the inside of the bough (its far wall): that is the cut face, in the colour of end grain. vCut.w: a leaf. */
+export const GRAIN_F = "if (!gl_FrontFacing && vCut.w < 0.5 && abs(vCut.y + 1.0) > 0.001) diffuseColor.rgb = vec3(0.42, 0.30, 0.18);";
+export const cutCode = (T, { wire, pole = null } = {}) => [T, pole ? Math.floor(pole[0] * 16) + turn(pole[1]) : 0, Math.floor((wire[0] + 32) * 16) + turn(wire[1])];
+/** How high the crown may be at (x, z) from the foot. */
+export function cutTop(c, x, z) { const a = fract(c[2]) * TAU; return c[0] + SLOPE * Math.max(0, Math.floor(c[2]) / 16 - 32 - x * Math.cos(a) - z * Math.sin(a)); }
+/** Did the cut take the point [x, y, z]? */
+export function cutOff(c, [x, y, z]) {
+  if (!c || c[0] <= 1.5) return false;
+  if (c[1] > 0) { const a = fract(c[1]) * TAU; if (x * Math.cos(a) + z * Math.sin(a) > Math.floor(c[1]) / 16) return true; }
+  return y > cutTop(c, x, z);
+}
 /** A tree's geometry `g` (a new one over the model's buffers) made the copy that stands at (x, z): for a mesh of its own, whose place is its owner's. */
-export function ownShape(g, x, z) {
+export function ownShape(g, x, z, cut = null) {
   const f = treeForm(x, z), P = g.attributes.position, C = g.attributes.color, W = g.attributes.wind, p = P.clone(), c = C.clone(), leaf = [f.light * (1 + f.warm), f.light, f.light * (1 - f.warm)];
   for (let i = 0; i < P.count; i++) { p.setXYZ(i, ...shapeOf(f, [P.getX(i), P.getY(i), P.getZ(i)])); if (W?.getY(i) > 0.01) for (let k = 0; k < 3; k++) c.setComponent(i, k, Math.min(1, C.getComponent(i, k) * leaf[k])); }
+  if (cut && cut[0] > 1.5 && g.index) { // (pruned: without the faces whose middle the cut took; a face stays in its material's group)
+    const I = g.index.array, G = g.groups.length ? g.groups : [{ start: 0, count: I.length }], out = [], at = (i) => [p.getX(i), p.getY(i), p.getZ(i)];
+    const gs = G.map((q) => { const s0 = out.length; for (let i = q.start; i < q.start + q.count; i += 3) { const [a, b, d] = [at(I[i]), at(I[i + 1]), at(I[i + 2])]; if (!cutOff(cut, a.map((v, k) => (v + b[k] + d[k]) / 3))) out.push(I[i], I[i + 1], I[i + 2]); } return { ...q, start: s0, count: out.length - s0 }; });
+    g.setIndex(out); if (g.groups.length) g.groups = gs;
+  }
   g.setAttribute("position", p); g.setAttribute("color", c); return g;
+}
+/** How far the crown of a model (its kit.json entry) reaches from its foot towards the model's angle `a`, m (tree f: treeForm); its lean counts whole. */
+export function crownAt(f, { size, reach = Math.hypot(size[0], size[2]) / 2 }, a) {
+  const [dx, dz] = stemAt(f, 0.85 * size[1]); return reach * Math.max(f.girth, f.spread * (1 + f.oval * Math.cos(2 * a + f.ovalAt) + f.lobe * Math.sin(3 * a + f.lobeAt))) + Math.hypot(dx, dz);
 }
 const step = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** treeShape for one point [x, y, z] (tree f: treeForm), for a tree that leaves its place: felled, it keeps the shape it had. */

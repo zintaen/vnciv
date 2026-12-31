@@ -6,14 +6,14 @@ import sqlite3
 
 import numpy as np
 
-KINDS = ["park", "grass", "wood", "pitch", "court", "track", "cemetery", "farm", "paved", "bare", "sand"]
+KINDS = ["park", "grass", "wood", "pitch", "court", "track", "cemetery", "farm", "paved", "bare", "sand", "scrub"]
 HARD = {"tennis", "basketball", "volleyball", "badminton", "skateboard", "skating", "pickleball", "futsal", "handball", "multi", "table_tennis", "netball"}
 _BY = {("leisure", k): v for k, v in dict(park="park", garden="park", dog_park="park", nature_reserve="wood", golf_course="grass", track="track",
                                           playground="paved", sports_centre="paved", stadium="paved", swimming_pool=None).items()}
 _BY |= {("landuse", k): v for k, v in dict(grass="grass", recreation_ground="grass", village_green="grass", flowerbed="grass", meadow="grass", greenfield="grass",
                                            forest="wood", orchard="wood", cemetery="cemetery", farmland="farm", farmyard="paved", construction="bare", brownfield="bare",
                                            landfill="bare", quarry="bare", industrial="paved", commercial="paved", retail="paved", garages="paved").items()}
-_BY |= {("natural", k): v for k, v in dict(grassland="grass", heath="grass", scrub="wood", wood="wood", sand="sand", beach="sand", shoal="sand", bare_rock="bare").items()}
+_BY |= {("natural", k): v for k, v in dict(grassland="grass", heath="scrub", scrub="scrub", wood="wood", sand="sand", beach="sand", shoal="sand", bare_rock="bare").items()}
 _BY |= {("amenity", k): v for k, v in dict(grave_yard="cemetery", parking="paved", motorcycle_parking="paved", fuel="paved", marketplace="paved", school="paved",
                                            kindergarten="paved", bus_station="paved").items()}
 _BY |= {("place", "square"): "paved"}
@@ -32,7 +32,7 @@ def kind_of(tags, m2=1e9):
     return None
 
 
-GREENS = {KINDS.index(k) for k in ("park", "grass", "wood", "cemetery")}
+GREENS = {KINDS.index(k) for k in ("park", "grass", "wood", "cemetery", "scrub")}
 PATHS = dict(footway=2.5, path=2, pedestrian=5, cycleway=2.5, steps=2.5)  # m
 
 
@@ -114,6 +114,6 @@ def tile_rows(cover, key, local, clip, simplify, H):
 
 if __name__ == "__main__":
     for t, m2, k in (({"leisure": "pitch", "sport": "soccer"}, 6000, "pitch"), ({"leisure": "pitch", "sport": "tennis"}, 250, "court"), ({"leisure": "park", "landuse": "retail"}, 9e4, "park"),
-                     ({"landuse": "residential"}, 9e4, None), ({"natural": "beach"}, 900, "sand")):
+                     ({"landuse": "residential"}, 9e4, None), ({"natural": "beach"}, 900, "sand"), ({"natural": "scrub"}, 900, "scrub"), ({"natural": "heath"}, 900, "scrub")):
         assert kind_of(t, m2) == k, (t, kind_of(t, m2))
     print("ok", json.dumps(KINDS))

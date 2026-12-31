@@ -157,7 +157,9 @@ def cdn_cors(root):
     import urllib.request
     c = json.loads(Path(root, "data/game/country.json").read_text())
     ok = True
-    for a in (c["archive"], c["fine"]):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from pipeline.slices import slices
+    for a in [{"file": f, "url": arc["url"].replace(arc["file"], f)} for arc in (c["archive"], c["fine"]) for f, _, _ in slices(arc)]:
         req = urllib.request.Request(a["url"], headers={"Origin": "https://atlasvn.online", "Range": "bytes=0-127", "User-Agent": "vnciv-smoke"})
         try:
             with urllib.request.urlopen(req, timeout=30) as r:

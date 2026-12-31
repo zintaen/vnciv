@@ -74,12 +74,23 @@ assert.equal(b.mesh.positions[3 * P * P + 2], b.mesh.positions[2] - 40); // skir
 assert.equal(b.houses.length, 5); assert.equal(b.houses[3], 9); assert.ok(Math.abs(b.houses[4] - Math.PI / 4) < 1e-6);
 assert.ok(Math.abs(b.houses[0] - 256 * 200) < 1); assert.ok(Math.abs(b.houses[1] + 256 * 200) < 1);
 assert.equal(b.lines.length, 2); assert.equal(b.lines[0].pts.length, 6); assert.ok(Math.abs(b.lines[0].pts[2] - 0.6) < 1e-6); // road/rail lifted over the ground
-{ const q = 1 / C.M_PER_UNIT, d = C.dense([0, 0, 60, 80, 60, 90], q, 25); assert.deepEqual(d, [0, 0, 15, 20, 30, 40, 45, 60, 60, 80, 60, 90]); } // (a rail line has a height at least every 25 m: the strip follows the ground)
+{ // a line lies on the drawn ground between its points too, and what asks the ground's height gets the mesh's own triangles
+  const n = 8, sd = C.side(9), tt = { z: 9, x: 3, y: 5, G: n, side: sd, h: Int16Array.from({ length: 81 }, (_, k) => (k * 7919) % 900), cls: new Uint8Array(64).fill(2), lines: [{ kind: 1, attr: 0, flags: 0, xy: Uint16Array.of(900, 1200, 64000, 50000, 3000, 61000) }], houses: { x: [], y: [], size: [], angle: [] }, meta: {} };
+  const b = C.buildTile(tt, { x: 3 * sd, y: 5 * sd }, { trees: false }), at = (X, Y) => C.tileHeight(tt, 3 * sd + X / C.M_PER_UNIT, 5 * sd - Y / C.M_PER_UNIT), P = b.mesh.positions, I = b.mesh.indices, L = b.lines[0].pts;
+  for (let q = 0; q < 6 * n * n; q += 3) { const m = [0, 1, 2].map((c) => (P[3 * I[q] + c] + P[3 * I[q + 1] + c] + P[3 * I[q + 2] + c]) / 3); assert.ok(Math.abs(at(m[0], m[1]) - m[2]) < 0.01, "in the middle of a triangle"); }
+  for (let i = 0; i + 5 < L.length; i += 3) assert.ok(Math.abs(at((L[i] + L[i + 3]) / 2, (L[i + 1] + L[i + 4]) / 2) + 0.6 - (L[i + 2] + L[i + 5]) / 2) < 0.05, "a road over a fold");
+}
 assert.equal(b.points[0].name, "Thôn A"); assert.equal(Math.round(b.points[0].X), 51200);
 assert.equal(b.trees.length % 5, 0); assert.ok(b.trees.length > 0);
 assert.deepEqual([...C.buildTile(d, origin, { palette: PAL, trees: true }).trees], [...b.trees]); // deterministic
 for (let k = 0; k < b.trees.length; k += 5) assert.ok([0, 1, 2, 3].includes(b.trees[k + 4]));
 assert.equal(C.buildTile(d, origin, { palette: PAL }).trees.length, 0); // z5: no trees by default
+{ // two tiles side by side, the regions on their outer corners differ: no change of colour on the edge between them, and from corner to corner it goes little by little
+  const flat = (x) => ({ z: 9, x, y: 200, G: 8, side: 32, h: new Int16Array(81), cls: new Uint8Array(64).fill(4), lines: [], houses: { x: [], y: [], size: [], angle: [] }, meta: {} }), A = { ...PAL, 4: "#204020" }, B = { ...PAL, 4: "#a0a060" };
+  const [w, e] = [[A, B, A, B], [B, B, B, A]].map((corners, q) => C.buildTile(flat(q), origin, { palette: corners[0], corners }).mesh.colors), at = (m, i, j) => [...m.slice(3 * (j * 9 + i), 3 * (j * 9 + i) + 3)];
+  for (let j = 0; j < 9; j++) assert.deepEqual(at(w, 8, j), at(e, 0, j));
+  let most = 0; for (let i = 0; i < 8; i++) most = Math.max(most, Math.abs(at(w, i + 1, 0)[0] - at(w, i, 0)[0])); assert.ok(most > 0 && most < 0.15 * Math.abs(at(w, 8, 0)[0] - at(w, 0, 0)[0]) + 1e-6);
+}
 
 // --- withFine (real3): finer heights, blended to the tile's own at its edges; the mesh and heights read them ---------
 {
@@ -89,6 +100,7 @@ assert.equal(C.buildTile(d, origin, { palette: PAL }).trees.length, 0); // z5: n
   assert.equal(t.hf[0], d.h[0]); assert.equal(t.hf[80], d.h[24]); // edges: the tile's own (no seam with a neighbour)
   assert.equal(t.hf[4 * 9 + 4], 5000); // the middle: GLO-30
   assert.equal(C.tileHeight(t, d.x * d.side + d.side / 2, d.y * d.side + d.side / 2), 500);
+  { const w = { ...d, cls: d.cls.map(() => 1), h: d.h.map(() => 300) }; assert.ok(C.withFine(w, { F, h: fh }, 8, 0.25 * d.side * 200).hf.every((v) => v === 300)); } // (a lake lies level, whatever stood there before the dam)
   assert.equal(C.vertexCls(t).length, 64); assert.equal(C.vertexCls(t)[9], d.cls[0]); assert.equal(C.vertexCls(d), d.cls);
   const bf = C.buildTile(t, origin, { palette: PAL, trees: true });
   assert.equal(bf.mesh.positions.length, (81 + 32) * 3); assert.equal(bf.mesh.positions[3 * 40 + 2], 500);
@@ -171,6 +183,7 @@ if (ARC && existsSync(ARC)) {
   C.configure({ base: BASE, host: "127.0.0.1", search: "", fetch: async (u, opt = {}) => {
     const p = new URL(u).pathname.slice(1);
     if (p === "data/game/country.json") return new Response(readFileSync(MAN));
+    if (p === "data/game/filled.json") return new Response(readFileSync(WEB + p));
     const m = /bytes=(\d+)-(\d+)/.exec(opt.headers?.Range || "");
     assert.ok(m && p === man.archive.dev_url, `range read of the archive only: ${p}`);
     bytes += +m[2] - +m[1] + 1;
@@ -212,6 +225,11 @@ if (ARC && existsSync(ARC)) {
   for (let j = 0; j <= F; j++) for (let i = 0; i <= F; i++) hf[j * 17 + i] = 20 + Math.max(0, i - 10) * 60; // (dm: a lake at 2 m, a slope of 6 m a cell from the tenth on)
   const v = vertexCls({ G, F, h, hf, cls });
   assert.equal(v[0], 1); assert.equal(v[9], 1); assert.equal(v[15], 5);
+}
+{ // a lake keeps its level up to its edge: over the valley from before the dam it goes no deeper, its middle beside a deeper river stays water, and the hill beside it is the finer heights'
+  const { vertexCls, withFine } = await import("./country.js"), G = 4, F = 16, h = new Int16Array(25).fill(300), cls = new Uint8Array(16).fill(1); for (let j = 0; j < 5; j++) h[j * 5 + 4] = 900; for (let j = 0; j < 4; j++) cls[j * 4 + 3] = j < 2 ? 1 : 4;
+  const t = withFine({ G, h, cls, side: 32 }, { F, h: new Int16Array(17 * 17).fill(50) }, 16, 1); for (let j = 0; j <= F; j++) for (let i = 0; i <= 12; i++) assert.equal(t.hf[j * 17 + i], 300); assert.ok(t.hf[4 * 17 + 14] >= 300 && t.hf[13 * 17 + 14] === 50);
+  t.hf.fill(100, 0, 9); assert.ok([...vertexCls(t)].filter((_, k) => k % 16 < 12 && k > 64).every((c) => c === 1));
 }
 { // the land's colours: greener than red in the wet months, and every region has them
   const { landPalette } = await import("./ground.js"), { readFileSync } = await import("node:fs"), doc = JSON.parse(readFileSync(new URL("../../../data/game/ground.json", import.meta.url)));

@@ -1,0 +1,5 @@
+// node --import ./tools/people/joint_count.mjs web/js/ext/game/people/mount.test.mjs: any test of the street's people, and at its end how many of its figure frames stood past a joint's end (nothing is moved: chars.js countJoints; AFTER=1: with the limits on, what is left).
+import { countJoints } from "../../web/js/ext/game/chars.js";
+const T = {}; let frames = 0, over = 0, was = 0;
+const f = (j, a, t, x) => { if (!j) return void frames++; if (a + t < 0.05) return; const r = (T[j.replace(/_[LR]$/, "")] ??= { n: 0, a: 0, t: 0, x: "" }); r.n++; if (a + t > r.a + r.t) { r.x = x.map((v) => v.toFixed(0)).join("/"); r.a = a; r.t = t; } if (was !== frames) { over++; was = frames; } }; f.after = !!process.env.AFTER; countJoints(f);
+process.on("exit", () => { console.log(`JOINTS ${process.argv[1].split("/").pop()}: ${over} of ${frames} frames past an end`); for (const [j, r] of Object.entries(T).sort((a, b) => b[1].n - a[1].n)) console.log(`JOINTS   ${j.padEnd(9)} ${r.n} times, worst +${r.a.toFixed(0)} swing +${r.t.toFixed(0)} twist (${r.x})`); });

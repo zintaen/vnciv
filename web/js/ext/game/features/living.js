@@ -1,31 +1,40 @@
 // Central living-world feature plugin: connects 40m NPC social bubble, borrowing parked vehicles,
 // 10-vehicle physics & fire/explosion damage, comedic melee combat, "115" hospital revival, reminders of the traffic law,
-// 3D FX (speech bubbles, flung sandals, blast fireballs), Web Audio cues, and Multiplayer sync.
+// 3D FX (speech bubbles, blast fireballs), Web Audio cues, and Multiplayer sync.
+import { VEH } from "../../street/mix.js";
 import { Vector3 } from "../../../vendor/three/three.module.js";
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
 import { regionOf } from "./sound.js"; // (one table of the provinces' regions: here Đà Nẵng was the South and Đồng Nai the North)
 import { addKey, keyOf, keyName } from "../keys.js";
 import { decodeLook, encodeLook, toLocal } from "../logic.js";
+import { WALK_V } from "../../../core/util.js";
 import { vnHour, freshWeather, rainLevel, now as clockNow } from "../../../core/clock.js";
 import { VEHICLE_SPECS, isHumanPowered, resolveVehicleModel } from "../drive/specs.js";
 import { DMG_STAGE, flamesOf, stepVehicleHealth } from "../drive/damage.js";
+import { hornOf } from "../drive/dents.js";
 import { handling } from "../drive/blow.js";
-import { BODY } from "../drive/crash.js";
+import { BODY, hullOf, TWO_WHEELS } from "../drive/crash.js";
 import { bodyDiscs } from "../world/place.js";
 import { isTwoWheeler } from "../jobs.js";
+import { ageOf, PACE, paceFor } from "../people/pace.js";
 import { BOARD_V, boardPath, modelSteer } from "../drive/vehicle.js";
 import { applyDamage, startMelee, createVitals, createRagdollBody, reviveAtHospital, throwBody, getupOf, dusts, dustOf } from "../social/combat.js";
 import { charScale, charSpec } from "../chars.js";
+import { placeAt } from "../climb.js";
+import { Ladders } from "../social/quay_ladders.js";
+import { climbAhead, drip, level, upFrom } from "../social/swim.js";
 import { createLivingFx3d } from "../social/fx3d.js";
 import { fetching, hatSpot, loseHat, stepHat, strapped } from "../social/hats.js";
 import { UMBRELLA, dropLoad, heldBy, letGo, liftLoad, pushAside, spotOf, poleHeading } from "../social/load.js";
+import { vehiclesBy } from "../social/traffic.js";
 import { createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, stepThrown, registerEjectedDriver, downDiscs } from "../social/bubble.js";
 import { nearestRoadPoint } from "../social/pursuit.js";
 import { lyingBike, stuckFor } from "../drive/crash.js";
 import { resolveCityHubs, createCityHubs3d } from "../social/hubs3d.js";
 import { openFoodShopDialog, openRepairShopDialog, openTailorShopDialog } from "../economy.js";
 import { recordSocialAction } from "../social/reputation.js";
+import { meet, talkItOver } from "../social/aftermath.js";
 import { evaluateNpcDecision } from "../social/brain.js";
 import { STIMULI } from "../social/stimulus.js";
 import { breach, holdsUp, playerBreaches, walkerBreaches } from "../social/reminders.js";
@@ -55,10 +64,16 @@ const VEH_LABELS = {
 
 const UMBRELLA_COLORS = ["#2b6f9e", "#c84b31", "#3a8c5c", "#d49b2a", "#7b4e8d", "#334e68"];
 
+/** The two-wheeler p as it lies, also while it is a body of the physics (then it has no `fall` of its own): live.js. */
+const asIs = (S, p) => S.live?.asLies?.(p) || p;
 /** What lies about (x, y), as discs: whoever gets up there gets clear of it first (rise.js). A two-wheeler on its side: crash.js lyingBike. */
-export const fallenAbout = (S, x, y) => [...(S.phys?.lies || []), ...(S.live?.loads?.() || []), ...(S.live?.parked || []).filter((p) => Math.abs(p.fall || 0) > 0.7 && BODY[p.kind] && Math.hypot(p.x - x, p.y - y) < 4).flatMap(lyingBike)];
+export const fallenAbout = (S, x, y) => [...(S.phys?.lies || []), ...(S.live?.loads?.() || []), ...(S.live?.parked || []).map((p) => asIs(S, p)).filter((p) => Math.abs(p.fall || 0) > 0.7 && BODY[p.kind] && Math.hypot(p.x - x, p.y - y) < 4).flatMap(lyingBike)];
 /** The same of every two-wheeler that lies there now, with whose it is: who walks goes round it, only its own people know their way about it (roundIt). The street holds a parked one as if it stood, half a metre beside where it lies. → [[x, y, r, 0, id], …] (social/bubble.js downDiscs) */
-const bikesDown = (S) => (S.live?.parked || []).filter((p) => Math.abs(p.fall || 0) > 0.7 && BODY[p.kind]).flatMap((p) => lyingBike(p).map((d) => [...d, 0, p.id]));
+const bikesDown = (S) => (S.live?.parked || []).map((p) => [asIs(S, p), p.id]).filter(([p]) => Math.abs(p.fall || 0) > 0.7 && BODY[p.kind]).flatMap(([p, id]) => lyingBike(p).map((d) => [...d, 0, id, true]));
+/** Is npc somewhere the street's own walkers would not be: does the traffic have to be told of them? Also after they are up again: while one brushed her clothes the car that had struck her drove off and into her once more. on: they stand on the carriageway (whoever was thrown off there and has given up their vehicle, or lost it, stays there with nothing to do: one of the traffic drove 30 cm into him). */
+export const offWay = (n, on = false) => (on && !!n.dynamic) || n.vitals.state !== "ok" || n.vitals.dustMs > 0 || !!(n.homing || n.rides || n.crewOf || (n.intent?.urgent && n.intent.action !== "flee"));
+/** The traffic, the player and the player's vehicle about those who go back to their two-wheeler, their hat or their load, the ambulance's crew and the police on foot, as ground they do not step on to: one ran through a scooter that had braked for her, and through the two on it. → [[x, y, r], …] */
+export const trafficBy = (S, npcs) => { const go = [...npcs].filter((n) => (n.rides || n.fetch || n.homing || n.crewOf || n.dispatchedOfficer) && !n.inVehicleId), car = S.live?.car?.st; return !go.length ? [] : [...(car ? [] : [[S.px, S.py, 0.12]]), ...[...(S.live?.nearAgents || []), ...(car ? [car] : [])].filter((a) => go.some((n) => Math.hypot(a.x - n.x, a.y - n.y) < 15) && (S.live.onLevel?.(a) ?? true) /* (the level last: it asks for the ground's height, and nearly none is this close) */).flatMap((a) => { const [l, w] = BODY[a.kind] || [a.len || VEH[a.kind].lenM, a.w || VEH[a.kind].wM]; return bodyDiscs(a.x, a.y, a.h, w, l); })]; };
 function buildShelters(hubs, world) {
   const out = [];
   if (hubs?.hospital) out.push({ x: hubs.hospital.x, y: hubs.hospital.y, r: 3.2 });
@@ -114,7 +129,7 @@ function doEatPho(S, stallPos = null, isHub = false) {
 }
 
 function syncPlayerHat(S, d) {
-  const c = S.me?.userData?.char, st = S.live?.car?.st, down = c?.helmetOver && (d?.vitals?.state !== "ok" || !!d.playerRagdoll?.active || d.vitals.dustMs > 0), bike = isTwoWheeler(st ? st.kind : d?.mountSeq?.hand?.sat && d.mountSeq.item.kind) || !!down; // (on a motorbike everyone wears a helmet, from when they sit: Law 36/2024 Article 33.2; it is strapped on: whoever fell takes it off once up again)
+  const c = S.me?.userData?.char, st = S.live?.car?.st, rides = isTwoWheeler(st ? st.kind : d?.mountSeq?.hand?.sat && d.mountSeq.item.kind), thrown = c?.helmetOver && !rides && (c.helmetStays ||= d?.vitals?.state !== "ok" || !!d.playerRagdoll?.active || d.vitals.dustMs > 0 || S.air || S.swim), bike = rides || !!thrown; if (rides && c) c.helmetStays = false; // (on a motorbike everyone wears a helmet, from when they sit: Law 36/2024 Article 33.2; it is strapped on: whoever was thrown off keeps it on until they have ridden again and got off as one does, where their own hat is with the bike; it changed by itself seconds after they were up)
   if (d?.vitals?.hatOff && c && c.hatVisible !== false && S.live?.dropHat) { const b = d.playerRagdoll; if (loseHat(d, c.hat, () => S.live.dropHat(c.hat, S.px, S.py, 1.5, b?.vx || 1, b?.vy || 0, "me", null, c.propObjs?.get(c.hat)))) d.hatGo = true; }
   if (d && st && !d.hatPiece) d.bare = false; // (what was left far behind is not missed for ever)
   if (c?.setHat && bike !== !!c.helmetOver) { if (bike) { c.helmetOver = [c.hat]; c.setHat("hat_helmet"); } else { c.setHat(c.helmetOver[0]); c.helmetOver = null; } }
@@ -129,7 +144,7 @@ const onRoad = (S, x, y) => (S.world?.space?.clear(x, y) ?? 1) < -0.1;
 const LOOK_S = 6;
 function comes(S, x, y) {
   if (!onRoad(S, x, y)) return null; const L = S.live, car = L.car?.st, all = car ? [...L.nearAgents, { x: car.x, y: car.y, h: car.h, v: Math.hypot(car.vx || 0, car.vy || 0), kind: car.kind }] : L.nearAgents;
-  for (const a of all) { if (!(Math.abs(a.v) > 0.5)) continue; const [l, w] = BODY[a.kind] || [2, 1], c = Math.cos(a.h), s = Math.sin(a.h), on = ((x - a.x) * c + (y - a.y) * s) * Math.sign(a.v), off = Math.abs(-(x - a.x) * s + (y - a.y) * c); if (on > -l / 2 && on < Math.abs(a.v) * LOOK_S + l / 2 && off < w / 2 + 1.6) return a; }
+  for (const a of all) { if (!(Math.abs(a.v) > 0.5)) continue; const V = VEH[a.kind], [l, w] = V ? [a.len || V.lenM, a.w || V.wM] : hullOf(a) || [2, 1], c = Math.cos(a.h), s = Math.sin(a.h), on = ((x - a.x) * c + (y - a.y) * s) * Math.sign(a.v), off = Math.abs(-(x - a.x) * s + (y - a.y) * c); if (on > -l / 2 && on < Math.abs(a.v) * LOOK_S + l / 2 && off < w / 2 + 1.6) return a; }
   return true;
 }
 /** What the fallen lie on now, limb by limb: [x, y, r]. */
@@ -167,9 +182,9 @@ function playerHat(S, d, dt) {
   const r = stepHat(d, S.px, S.py, dt, { free, list, done: (b) => L.debris.gone(b), hand: () => handOf(c), head: () => headOf(c), reach: d.hatGo ? 8 : 1.2, spot: d.hatPiece && Math.hypot(d.hatPiece.p.x - S.px, d.hatPiece.p.z + S.py) < 0.42 ? hatSpot(d, S.px, S.py, room(S)) : null /* (they stand in it: a step back) */, look: (x, y) => { const a = comes(S, x, y); return a?.v ? false : a; } }); if (was && !d.fetch) d.hatGo = false; if (!r) return null;
   if (r.wait) return { x: S.px, y: S.py, yaw: S.ph, speed: 0 };
   if (r.k != null) return { x: S.px, y: S.py, yaw: Math.atan2(...r.dir), speed: 0 };
-  const D = Math.hypot(r.x - S.px, r.y - S.py), k = Math.min(1, (1.4 * dt) / D), x = S.px + (r.x - S.px) * k, y = S.py + (r.y - S.py) * k;
+  const D = Math.hypot(r.x - S.px, r.y - S.py), k = Math.min(1, (WALK_V * dt) / D), x = S.px + (r.x - S.px) * k, y = S.py + (r.y - S.py) * k;
   if (L.bodySolid?.(x, y, 0.2) || fallenAbout(S, x, y).some(([a, e, q]) => Math.hypot(a - x, e - y) < Math.min(q + 0.15, Math.hypot(a - S.px, e - S.py)))) { d.hatGo = false; d.fetch = null; return null; } // (something is in the way: it stays there, theirs to walk round to)
-  return { x, y, yaw: Math.atan2(r.x - S.px, r.y - S.py), speed: 1.4 };
+  return { x, y, yaw: Math.atan2(r.x - S.px, r.y - S.py), speed: WALK_V };
 }
 
 /** What the traffic law says to the player (data/law/traffic.json, in a driver's words). */
@@ -197,7 +212,6 @@ function doClinicHeal(S) {
   d.vitals.sootMs = 0;
   d.vitals.hatOff = false;
   d.vitals.hatOffMs = 0;
-  d.vitals.sandalOff = false;
   syncPlayerHat(S, d);
   recordSocialAction(d.world.reputation, "clinic_heal", now);
   S.sound?.cue?.("eat");
@@ -328,12 +342,12 @@ function doHorn(S) {
   const d = S.livingData;
   if (!d || !S.world) return;
   if (S.live?.toggleSiren?.() != null) { d.lastOwnSirenAt = 0; return; } // (an ambulance or a police vehicle: this key is its siren)
-  const now = Date.now();
+  const now = Date.now(), worn = hornOf(S.live?.car?.st?.health); if (worn > 1) return; // (broken in a crash: nobody hears it)
   d.world.bus.emit({ type: STIMULI.HORN, x: S.px, y: S.py, actorId: S.myId || "me", severity: 0.7 }, now);
   if (S.live?.car?.st?.kind === "bicycle" || S.live?.car?.st?.kind === "xichlo") {
     S.sound?.cue?.("bike_bell");
   } else {
-    S.sound?.cue?.("horn");
+    S.sound?.cue?.("horn", { hoarse: worn === 1 });
   }
 }
 
@@ -375,7 +389,7 @@ function doPunch(S) {
 
   let hitAny = res.hits.length > 0;
   if (res.hits.length) {
-    const hardHit = res.hits.some((h) => h.knockdown || h.ko || h.hatOff || h.sandalOff);
+    const hardHit = res.hits.some((h) => h.knockdown || h.ko || h.hatOff);
     S.sound?.cue?.(hardHit ? "bonk" : res.move.step === 2 ? "kick" : "punch");
     S.hitStop?.(res.move.step >= 2 ? 55 : 38);
     S.shake?.(res.move.step >= 2 ? 0.20 : 0.10, res.move.step >= 2 ? 240 : 160);
@@ -384,7 +398,6 @@ function doPunch(S) {
       if (npc) {
         const ng = S.world.surface(npc.x, npc.y);
         d.fx?.spawnHitSpark?.(npc.x, ng, -npc.y, res.move.step >= 2);
-        if (h.sandalOff) d.fx?.spawnFling("sandal", npc.x, ng, -npc.y, Math.cos(S.ph) * 2.8, 3.6, Math.sin(S.ph) * 2.8);
       }
     }
   }
@@ -432,26 +445,43 @@ function doBailOut(S, bailOut, causeMsg) {
     d.lingeringVehs.set(ej.parkedEntry.id, { st: ej.st, entry: ej.parkedEntry });
   }
   { const s = S.me?.userData?.char?.layer?.s; if (s) { s.fallW = 0.6; s.fallPitchDir = -1; } } // (off the seat he is on his way down already, never upright on it)
-  if (bailOut?.lean) { const c = Math.cos(ej.st.h), s = Math.sin(ej.st.h), k = Math.sign(bailOut.lean) * 0.2; S.px = ej.st.x - s * k - c * 0.35; S.py = ej.st.y + c * k - s * 0.35; S.me?.position.set(S.px, S.world.surface(S.px, S.py), -S.py); } // (it goes from under him: he is a little behind, not beside it)
+  if (!bailOut?.lean && !TWO_WHEELS.has(ej.st.kind)) { S.px = ej.x; S.py = ej.y; } else { const c = Math.cos(ej.st.h), s = Math.sin(ej.st.h), k = Math.sign(bailOut?.lean || 0) * 0.2; S.px = ej.st.x - s * k - c * 0.35; S.py = ej.st.y + c * k - s * 0.35; S.me?.position.set(S.px, S.world.surface(S.px, S.py), -S.py); } // (off a saddle he flies from where he sat, a little behind the middle: thrown off against a wall he stood 1.6 m behind the bicycle in one frame, Hải Phong)
   const fly = throwPlayer(S, bailOut?.vx ?? Math.sin(S.ph) * 6, bailOut?.vy ?? Math.cos(S.ph) * 6, bailOut?.vz ?? 2.6, 0.75);
-  fly.body.lean = bailOut?.lean || 0; fly.body.seat = true; // (he falls as he sat; on foot as he stood)
-  const res = applyDamage(d.vitals, {
+  fly.body.lean = bailOut?.lean || 0; fly.body.seat = true; fly.body.off = ej.parkedEntry?.id; // (he falls as he sat; on foot as he stood)
+  applyDamage(d.vitals, {
     dir: fly.dir,
     dmg: bailOut?.riderDamage ?? 14,
-    knockback: bailOut?.lean ? 5 : 6.5, // (a slide leaves the sandals on)
+    knockback: bailOut?.lean ? 5 : 6.5,
     dizzyMs: 2200,
     forceKnockdown: true,
     fromFall: true,
     hatOff: bailOut?.hatOff !== false,
-    sandalOff: !!bailOut?.sandalOff,
   }, Date.now());
 
-  const g = S.world.surface(S.px, S.py);
-  if (res.sandalOff) d.fx?.spawnFling("sandal", S.px, g, -S.py, -(bailOut?.vy || 2) * 0.4, 3.8, (bailOut?.vx || 2) * 0.4);
   syncPlayerHat(S, d);
 
   if (bailOut?.helmetReduced) S.toast(t("Helmet absorbed 50% of the fall!"));
   else if (causeMsg) S.toast(causeMsg);
+}
+
+const FARE = "fare"; // (the passenger of a job who fell into the river with the player, until he drives again and they sit behind him)
+/** Ridden off a quay or a bank into deep water (live.js drive): the vehicle goes on as a body and sinks, its rider beside it through the air (jump.js) into the water, unhurt, and swims. e {x, y: where its middle was a frame ago, dry {x, y, h}: where it last stood dry, time puts it back there}. */
+function intoWater(S, { x, y, dry }) {
+  const d = S.livingData, st = S.live.car.st, W = S.world, c = Math.cos(st.h), s = Math.sin(st.h), at = W.surface(x, y), bike = isTwoWheeler(st.kind), vx = st.vx ?? c * st.v, vy = st.vy ?? s * st.v, turn = st.yawRate || 0;
+  cancelPendingSequences(S, d);
+  { const [L, w] = BODY[st.kind] || [4, 1.8], v = Math.hypot(vx, vy) || 1, stands = (q) => [-1, 0, 1].every((i) => [-1, 1].every((j) => W.water(q.x + c * i * L / 2 - s * j * w / 2, q.y + s * i * L / 2 + c * j * w / 2) == null)); let q = dry; for (let m = 0; m < 5 && !stands(q); m += 0.25) q = { ...dry, x: dry.x - (vx / v) * m, y: dry.y - (vy / v) * m }; if (stands(q)) dry = q; } // (time puts it back with all its wheels on the quay: its middle was dry last with the front wheel out over the water)
+  Object.assign(st, dry, { v: 0, vx: 0, vy: 0, yawRate: 0 }); const fare = S.live.fare?.(), ej = S.live.eject(S.me); if (!ej) return;
+  S.phys?.launch?.(ej.parkedEntry, { v: [vx, 0, -vy], spin: [0, turn, 0], z: at - W.surface(dry.x, dry.y), at: [x, y] }); // (no physics, no body: it stops at the edge, and only who rode it goes in)
+  const w = bike ? 0 : (BODY[st.kind]?.[1] || 1.8) / 2 + 0.45 /* (just clear of its door: 2.2 m from its middle in one frame was a jump) */, k = [1, -1].find((q) => !W.block.built(x - s * w * q, y + c * w * q, 0.4)) || 1, back = bike ? 0.35 : 0;
+  const px = x - s * w * k - c * back, py = y + c * w * k - s * back, on = bike ? 0.6 : 1, off = bike ? 2.3 : 1.5; /* m/s aside: his arms are 0.8 m clear of the scooter when they meet the water */ // (off a saddle he comes away behind and to a side, out of a car beside it)
+  S.px = px; S.py = py; S.ph = S.face = ej.yaw; S.near = null; S.checkNear?.(0);
+  S.leap = { t: 0, peak: 0, press: false, b: { x: px, y: py, z: Math.max(0, at - W.surface(px, py) + (bike ? 0.3 : 0)), vx: vx * on - s * k * off, vy: vy * on + c * k * off, vz: bike ? 3.5 : 1, air: true } };
+  S.me?.position.set(px, W.surface(px, py) + S.leap.b.z, -py);
+  if (fare) { // (whom he carried falls in on the other side, or behind him, and swims ashore: social/swim.js)
+    const o = bike ? 0 : w, fx = x + s * o * k - c * (bike ? 1 : 0), fy = y - c * o * k - s * (bike ? 1 : 0);
+    registerEjectedDriver(d.world, { id: FARE, x: fx, y: fy, yaw: ej.yaw, char: fare.char, paints: fare.paints, hat: fare.hat, now: Date.now(), reaction: "routine", thrown: { vx: vx * on + s * k * off, vy: vy * on - c * k * off, vz: bike ? 3 : 1, z: Math.max(0.3, at - W.surface(fx, fy)), dmg: 0, off: ej.parkedEntry?.id } });
+  }
+  d.world.bus.emit({ type: STIMULI.VEHICLE_IMPACT, x, y, actorId: S.myId || "me", severity: 0.9 }, Date.now());
 }
 
 export function canPlayerMountVehicle(d) {
@@ -468,11 +498,14 @@ function cancelPendingSequences(S, d) {
   d.activeHijack = null;
 }
 
+/** The way they take to it, and getting on it, is broken off (E again, or backward): not at once after E, and not once the leg goes over (then they sit, and E gets them off). */
+const breaksOff = (S, d) => { const h = d.mountSeq.hand; if (!(h && !h.bike.down && h.phase === "board" && h.t > 1.1)) cancelPendingSequences(S, d); };
+
 export function doBorrowOrBail(S, explicitCand = null) {
   const d = S.livingData;
   if (!d || !S.world) return;
   if (!canPlayerMountVehicle(d)) return;
-  if (d.mountSeq) return;
+  if (d.mountSeq) { if (Date.now() - d.mountSeq.startedAt > 250) breaksOff(S, d); /* (not by the same press) */ return; }
   const now = Date.now();
 
   // If currently riding as online passenger, dismount cleanly
@@ -530,9 +563,9 @@ export function doBorrowOrBail(S, explicitCand = null) {
     const sideDist = isBike ? 0.58 : 0.95;
     const path = boardPath(S.px, S.py, cand.x - Math.sin(vh) * sideDist, cand.y + Math.cos(vh) * sideDist, { ...cand.item, kind: cand.vehKind });
     const appMs = Math.max(210, (path.len / BOARD_V) * 1000); // (no quicker than a run)
-    const hand = S.live.handsOn?.(cand.item, { from: { x: S.px, y: S.py }, k: S.me?.userData.char?.object?.scale.y || 1 }), to = hand?.at(hand.start); if (hand) { // (two wheels: lifted if it lies, then the leg over)
+    const hand = S.live.handsOn?.(cand.item, { from: { x: S.px, y: S.py }, quick: true, k: S.me?.userData.char?.object?.scale.y || 1 }), to = hand?.at(hand.start); if (hand) { // (two wheels: lifted if it lies, then the leg over)
       const way = boardPath(S.px, S.py, to.x, -to.z, { ...cand.item, kind: cand.vehKind, h: vh + (hand.side < 0 ? Math.PI : 0) }); // (from its right it is as from its left, the other way round)
-      d.mountSeq = { path: way, appMs: Math.max(150, (way.len / 2.6) * 1000), item: cand.item, vehKind: cand.vehKind, isBike, sx: to.x, sy: -to.z, x: cand.x, y: cand.y, x0: S.px, y0: S.py, startedAt: now, durMs: 3e4, by: hand.k, moving: true }; return;
+      const v = Math.min(4, Math.max(2.6, 1.6 + 0.7 * way.len)); /* m/s: a step beside it, or run there */ d.mountSeq = { path: way, appMs: (way.len / v) * 1000, till: Math.max(0, way.len - 0.45) / v * 1000 /* (the last step is the first of getting on) */, side: hand.side, item: cand.item, vehKind: cand.vehKind, isBike, sx: to.x, sy: -to.z, x: cand.x, y: cand.y, x0: S.px, y0: S.py, startedAt: now, durMs: 3e4, by: hand.k, back: true }; return;
     }
     d.mountSeq = {
       path,
@@ -549,6 +582,7 @@ export function doBorrowOrBail(S, explicitCand = null) {
       targetYaw: Math.PI / 2 - vh,
       startedAt: now,
       durMs: appMs + (isBike ? 350 : 500),
+      back: true,
     };
     return;
   }
@@ -605,13 +639,14 @@ function onEntered(S) {
 
     const look = decodeLook(S.lookCode());
     const vitals = createVitals({ maxHp: 100, maxStamina: 100, helmet: look.hat === 2 });
-    const fx = S.world?.scene ? createLivingFx3d(S.world.scene) : null;
+    const fx = S.world?.scene ? createLivingFx3d(S.world.scene, S.world.shut) : null;
+    const ladders = S.world?.scene ? (S.world.ladders = new Ladders(S.world.scene)) : null; // (on quays too high to climb out at: social/quay_ladders.js)
     const hubs3d = S.world?.scene ? createCityHubs3d(S.world.scene, S.world, hubs, () => (S.below && S.opts.under?.at ? toLocal(S.C, ...S.opts.under.at) : [S.px, S.py])) : null;
 
     S.livingData = {
       get region() { return regionOf(S.province ? { state_abbr: S.province } : C); }, // (the province one is in, not the scene's that lends the world)
       hubs,
-      hubs3d,
+      ladders, hubs3d,
       shelters: buildShelters(hubs, S.world),
       world,
       vitals,
@@ -661,8 +696,8 @@ function onEntered(S) {
       if (!ld) return [];
       const out = [];
       for (const npc of ld.world.npcs.values()) {
-        if (npc.vitals.state !== "ok" || npc.rides || npc.crewOf || (npc.intent?.urgent && npc.intent.action !== "flee")) {
-          out.push({ x: npc.x, y: npc.y, v: 0, r: 0.75, ...(npc.vitals.state === "ko" && { pass: true }) }); // (one lying there is gone round)
+        if (offWay(npc, onRoad(S, npc.x, npc.y))) {
+          out.push({ x: npc.x, y: npc.y, v: 0, r: 0.75, ...((npc.vitals.state !== "ok" || !((npc.actualSpeed || 0) > 0.3)) && { pass: true }), ...((npc.vitals.state !== "ok" || npc.vitals.dustMs > 0) && { hurt: true, by: +String(npc.struckBy).slice(2) }) }); // (by: who struck them, "t_" and its number in the traffic: that one stays until they are off the road) // (who lies or stands there is gone round, like the vehicles beside them: a whole street waited behind two who picked up their bikes; for one who walks they stop)
         }
       }
       return out;
@@ -713,22 +748,28 @@ function onDriveInput(S) {
 /** Someone the player's vehicle knocked off theirs (or over, on foot), or the driver of a car it ran into: a person of
  *  the street from now on, thrown the way the blow went, or getting out on the left. */
 function onKnocked(S, ev, now) {
-  const d = S.livingData, v = Math.hypot(ev.vx, ev.vy), side = VEHICLE_SPECS[ev.kind]?.r ? 1.5 : 0, me = S.myId || "me";
+  const d = S.livingData, v = Math.hypot(ev.vx, ev.vy), side = VEHICLE_SPECS[ev.kind]?.r ? 1.5 : 0, me = ev.crash?.with || S.myId || "me"; // (crash: the traffic did it among itself, live.js ranInto: nobody blames the player)
   const sat = ev.isBike && ev.sat, at = sat ? { x: sat.p.x, y: -sat.p.z } : ev.isBike ? ev : { x: ev.x - Math.sin(ev.h) * side, y: ev.y + Math.cos(ev.h) * side };
   const who = registerEjectedDriver(d.world, {
     id: `drv_${ev.agentId}`, x: at.x, y: at.y, yaw: ev.h + Math.PI / 2, char: ev.char, paints: ev.paints, hat: ev.hat, now,
     reaction: ev.isBike ? "call_police" : "gawk_crowd",
-    thrown: ev.isBike ? { vx: ev.vx, vy: ev.vy, vz: ev.vz ?? Math.min(2.8, 0.6 + v * 0.2), z: ev.person ? 0.3 : 0.7, dmg: Math.min(70, Math.round(ev.speed * 3.5)) } : {},
+    thrown: ev.isBike ? { vx: ev.vx, vy: ev.vy, vz: ev.vz ?? Math.min(2.8, 0.6 + v * 0.2), z: ev.person ? 0.3 : 0.7, over: ev.over, dmg: Math.min(70, Math.round(ev.speed * 3.5)), off: ev.id } : {},
   });
-  if (who) { who.hatCol = ev.hatCol; who.mask = ev.mask; } // (all they wore)
-  if (who && sat) who.sat = { yaw: ev.h + Math.PI / 2, z: sat.p.y - S.world.surface(at.x, at.y), clip: sat.clip, till: now + 250 }; // (as he sat, until his fall begins from there: physics/doll.js)
+  if (who) { who.hatCol = ev.hatCol; who.mask = ev.mask; who.face = ev.face; } // (all they wore)
+  if (who && sat) who.sat = { yaw: ev.h + Math.PI / 2, z: sat.p.y - S.world.surface(at.x, at.y), clip: sat.clip, left: 0.25 }; // (as he sat, until his fall begins from there: physics/doll.js; s of the game's own time: by the clock one slow picture used it up and he stood on the saddle)
+  if (who && ev.inside) { who.within = who.inVehicleId = ev.id; who.x = ev.x; who.y = ev.y; } // (getsOut)
   if (who && !ev.person) { who.rides = ev.id; who.sits = ev.sits; } // (they go back to it once it stands whole again: ridesOn)
-  d.world.bus.emit({ type: STIMULI.VEHICLE_IMPACT, x: ev.x, y: ev.y, actorId: me, targetId: `drv_${ev.agentId}`, severity: 0.9 }, now);
-  if (ev.isBike && !ev.pillion && !S.superhero) { // (one fault for the two on one motorbike)
+  d.world.bus.emit({ type: STIMULI.VEHICLE_IMPACT, x: ev.x, y: ev.y, actorId: me, targetId: `drv_${ev.agentId}`, severity: ev.crash ? 0.5 : 0.9, ...(ev.crash && { mild: true }) }, now);
+  if (ev.isBike && !ev.pillion && !S.superhero && !ev.crash) { // (one fault for the two on one motorbike)
     brokeRule(S, "ped_yield", now);
     recordSocialAction(d.world.reputation, "assault", now);
   }
-  S.sound?.cue?.("kick");
+  if (!ev.crash) S.sound?.cue?.("kick");
+}
+/** Those of the traffic who ran into each other: on the street now, and the two drivers have something to say to each other (social/aftermath.js). */
+function onAccidents(S, now) {
+  const evs = S.live?.accidents?.() || [], N = S.livingData.world; onBlown(S, evs);
+  for (const ev of evs) if (ev.crash && ev.crash.fault === `drv_${ev.agentId}`) { S.sound?.cue?.("kick"); meet(N, N.npcs.get(ev.crash.fault), N.npcs.get(ev.crash.with), now); }
 }
 
 /** Who comes to a lying bike from its other side goes round its nearer end, not over it. n {x, y}, at: rideOn's place → the corner to walk to first, null: the way is free. */
@@ -739,22 +780,57 @@ export function roundIt(n, { x, y, p }) {
 
 /** Whether somebody still lies on, in or under the bike p that lies there (limbs: limbsDown): nobody pulls it up with them. */
 export const liesOn = (limbs, p) => limbs.length > 0 && Math.abs(p.fall || 0) > 0.7 && !!BODY[p.kind] && lyingBike(p).some(([x, y, r]) => limbs.some(([a, b, q]) => Math.hypot(a - x, b - y) < r + q));
+/** Whoever cannot lift their two-wheeler p as it lies (it is hooked in another, or something stands where they would) goes to one end of it, bends down, takes the tyre in both hands and pulls it clear (live.js dragFrom, people/mount.js Drag). → true: they are at it */
+export function dragsOn(S, n, id, p, now) {
+  const L = S.live, D = n.drag, m = D?.m;
+  if (m) {
+    const dt = Math.min(0.1, (now - m.now) / 1000), up = n.vitals.state === "ok"; m.now = now; if (m.phase === "drag") { const r = p && up ? L.dragged(p, m, n.to, dt) : false; if (!r) { m.let(); if (r === false) D.tried.add(D.to.key); else D.clear = true; } }
+    m.step(dt); const h = m.at(m.P.hips); n.x = h.x; n.y = -h.z; n.yaw = m.th + m.P.yaw; if (!m.done && up) return true;
+    n.board = n.inVehicleId = n.short = D.m = D.to = null; if (D.clear) n.drag = null; return up;
+  }
+  if (!p || n.board || !L.dragFrom) return false; const lies = p.pose ? !!p.hook && Math.hypot(n.to.x - n.x, n.to.y - n.y) < 4 : Math.abs(p.fall || 0) > 0.3 && !n.to.wait && (D || stuckFor(n, n.to, now) >= 3); if (!lies) { n.drag = null; return false; }
+  const d = (n.drag ||= { tried: new Set(), to: null, at: 0 }); if (d.none > now || liesOn(limbsDown(S), asIs(S, p))) return false;
+  if (d.to && now - d.at > 5000) { d.tried.add(d.to.key); d.to = null; }
+  if (!d.to) { d.to = L.dragFrom(p, n, d.tried); d.at = now; if (!d.to) { d.tried.clear(); d.spent = (d.looks = (d.looks || 0) + 1) > 2; d.none = now + 4000; return false; /* (three looks, 4 s apart: the others in the way ride off meanwhile; it was given over to time after the first, with its two riders beside it) */ } n.shuts = 0; n.way = null; }
+  n.homing = { x: d.to.x, y: d.to.y }; if (Math.hypot(d.to.x - n.x, d.to.y - n.y) > 0.3) return true;
+  const by = L.dragBy(p, d.to, n, L.tall?.(n) || 1); if (!by) { n.drag = null; return false; } /* (it went out of the drawing while they walked to it: no wheel to take) */ d.m = n.board = by; by.now = now; n.inVehicleId = id; return true;
+}
+/** Who of those who rode together (list, the rider first, the vehicle stands ready) finds no way to their seat for LATE ms: it goes on without them, they walk (a bike stood in the road for minutes). A child is never left alone: an adult who does not sit yet stays with it; is there none, all wait. → who stays */
+const LATE = 15000;
+export function leftBehind(list, now) {
+  const free = list.slice(1).filter((n) => !n.board), late = free.filter((n) => now - (n.lateAt ||= now) > LATE), kid = (n) => ageOf(n) === "child"; for (const n of list) if (n.board) n.lateAt = 0;
+  if (late.some(kid)) { const o = free.find((n) => !kid(n)); if (!o) return late.filter((n) => !kid(n)); if (!late.includes(o)) late.push(o); } return late;
+}
 /** Whoever was knocked off a vehicle of the traffic walks back to it once it stands whole again, gets on and drives on. */
-const LIFTERS = 4; // (owner's ladder, 2026-12-28: so many lift their vehicles at once, the others stand by theirs and wait their turn; each is a whole body's worth of arms and legs to solve)
+const LIFTERS = 16; // (everybody rights their own at once: owner, 30 Dec 2026; it was 4, the others stood by theirs. Each is a whole body's worth of arms and legs to solve: this many only in a heap)
+/** Whoever sat in a cab when it was struck sits through it and gets out once it has come to rest: by its door, or through a window when it lies (live.js letsOut). dt: s */
+export function getsOut(S, world, dt) {
+  const L = S.live;
+  for (const n of world.npcs.values()) if (n.within) {
+    const id = n.within, p = L.parked.find((q) => q.id === id); let m = n.board;
+    if (!p && !m) { world.npcs.delete(n.id); L.isOut(id); continue; } // (gone with the vehicle: towed off, or it drove on with him in it)
+    if (!m) { n.x = p.x; n.y = p.y; m = L.letsOut(id, L.tall?.(n) || 1, paceFor(n).walk / PACE.adult.walk); if (m) { n.board = m; L.inside.get(id).who = n.id; } else if (m === false) { L.isOut(id); n.within = n.inVehicleId = null; n.x -= Math.sin(p.h) * 1.5; n.y += Math.cos(p.h) * 1.5; } else if (m === 0) L.rideOn(id, true); /* (no door opens for him: he stays in, and drives on if it runs) */ if (!m) continue; }
+    if (!L.inside.has(id)) m.step(dt); if (m.key) { m.left = Math.min(1, m.el / 0.5); L.leaf(id, m.key, m.done ? 0 : m.s, m.share); } // (the first picture: just as they sat, the two figures change places in it)
+    const h = m.at(m.P.hips); n.x = h.x; n.y = -h.z; n.yaw = m.th + m.P.yaw * m.side; if (m.done) { n.board = n.within = n.inVehicleId = null; }
+  }
+}
 export function ridesOn(S, world, now) {
-  const crews = new Map(), L = S.live; let lifting = 0; for (const n of world.npcs.values()) { if (n.rides) crews.set(n.rides, [...(crews.get(n.rides) || []), n]); if (n.board && !n.board.done) lifting++; }
+  const crews = new Map(), L = S.live; let lifting = 0; for (const n of world.npcs.values()) { if (n.within) continue; if (n.rides) crews.set(n.rides, [...(crews.get(n.rides) || []), n]); if (n.board && !n.board.done) lifting++; }
   for (const n of world.npcs.values()) if (n.left) { for (const q of crews.get(n.left) || []) if (!q.board) q.rides = q.homing = q.to = null; if (!crews.get(n.left)?.some((q) => q.board)) crews.delete(n.left); n.left = null; } // (who came together lets it go together: one rode off alone, and beside the one who stayed there he sat on it again)
   for (const [id, list] of crews) { // (two rode it: they lift it and get on together, the rider first, and drive on when both sit)
-    list.sort((a, b) => (a.sits?.i || 0) - (b.sits?.i || 0)); for (const n of list) n.to = L.rideOn?.(id, false, n.sits, list[0]) ?? null; const [lead] = list, p = lead.to?.p;
-    const can = list.every((n) => n.to && n.to !== true && !n.to.wait && n.vitals.state === "ok" && !(n.vitals.dustMs > 0) && !n.fetch /* (first the hat) */), hold = (n, o) => L.handsOn(p, { from: { x: n.x, y: n.y, yaw: n.yaw }, k: L.tall?.(n) || 1, ...o }), there = (n) => Math.hypot(n.to.x - n.x, n.to.y - n.y) < 0.5 || L.blocked?.(p, n, n.to, stuckFor(n, n.to, now), 1 / 30), near = can && list.map(there).every(Boolean);
-    if (!can) { const b = list.find((n) => n.board)?.board; if (b) { L.handled(b.p, null); /* (also when a blow has just sent it sliding out of their hands) */ for (const n of list) n.board = n.inVehicleId = null; } }
-    else if (!lead.board && near && !liesOn(limbsDown(S), p) && (!lead.to.on ? (p.fall = 0) : (!lifting || lifting + list.length <= LIFTERS) && (lead.board = hold(lead)))) { lifting += list.length; lead.board.now = now; lead.board.waits = list.length > 1; for (const n of list) n.inVehicleId = id; if (list[1] && lead.board.bike.down) list[1].board = hold(list[1], { rider: lead.board, dz: list[1].sits?.dz }); }
+    list.sort((a, b) => (a.sits?.i || 0) - (b.sits?.i || 0)); for (const n of list) n.to = L.rideOn?.(id, false, n.sits, list[0]) ?? null; const [lead] = list, p = lead.to?.p, up_ = lead.board && !/reach|lift|hold/.test(lead.board.phase);
+    if (up_ && lead.met && !lead.board.bike?.stand && !lead.met.till) lead.met = null; /* (nothing to stand it on: they ride on without a word) */ for (const n of list) n.rights = !!p && isTwoWheeler(p.kind) && p.kind !== "bicycle" && (!!lead.board && !up_ || !!p.pose || Math.abs(p.fall || 0) > 0.3); // (a motorbike that lies is set up first; then they talk, then they get on)
+    if ((lead.drag?.m || p && lead.vitals.state === "ok" && !(lead.vitals.dustMs > 0) && !lead.fetch) && dragsOn(S, lead, id, p, now)) { for (const n of list.slice(1)) n.homing = { x: n.x, y: n.y }; continue; }
+    const can = list.every((n) => n.to && n.to !== true && !n.to.wait && !n.swims && (!n.met || n.rights) /* (first they have it out) */ && n.vitals.state === "ok" && !(n.vitals.dustMs > 0) && !n.fetch /* (first the hat) */), hold = (n, o) => L.handsOn(p, { from: { x: n.x, y: n.y, yaw: n.yaw }, k: L.tall?.(n) || 1, rate: paceFor(n).hands, ...o }) || !isTwoWheeler(p.kind) && L.getsIn?.(p, n, L.tall?.(n) || 1, paceFor(n).walk / PACE.adult.walk) || null, there = (n) => Math.hypot(n.to.x - n.x, n.to.y - n.y) < 0.5 || L.blocked?.(p, n, n.to, stuckFor(n, n.to, now)), near = can && there(lead) && (Math.abs(p.fall || 0) > 0.3 || list.every(there)); /* (the rider lifts one that lies alone, if the other cannot get to their side of it yet: both waited there for time to do it) */
+    if (!can) { for (const n of list) n.lateAt = 0; const b = list.find((n) => n.board)?.board; if (b) { L.handled(b.p, null); /* (also when a blow has just sent it sliding out of their hands) */ for (const n of list) n.board = n.inVehicleId = null; } }
+    else if (!lead.board && near && !liesOn(limbsDown(S), asIs(S, p)) && !(Math.abs(p.fall || 0) > 0.3 && L.inStand?.(p, list)) && (!lead.to.on ? (p.fall = 0) : (!lifting || lifting + list.length <= LIFTERS) && ((lead.board = hold(lead)) || !isTwoWheeler(p.kind) && (lead.shut ||= now))) && lead.board) { lifting += list.length; lead.board.now = now; lead.board.waits = list.length > 1; lead.inVehicleId = id; if (list[1] && lead.board.bike.down && there(list[1])) list[1].inVehicleId = (list[1].board = hold(list[1], { rider: lead.board, dz: list[1].sits?.dz })) && id; } // (only who has hold of it: marked all together, one still on the way here never took another step, and it stood in the road for minutes)
     if (lead.board) { // (a third waits until the second sits, or has stepped back for it)
-      const m = lead.board, dt = Math.min(0.1, (now - m.now) / 1000); m.now = now; for (const [i, n] of list.entries()) { const inFront = (q) => q !== lead && (q.sits?.dz || 0) > (n.sits?.dz || 0) && !q.board?.done; if (i && !n.board && !m.bike.down && (i === 1 || list[i - 1].board?.done || list[i - 1].board?.away === 1)) n.board = hold(n, { rider: m, dz: n.sits?.dz }); const b = n.board; if (!b) continue; if (i) b.lets = list.some(inFront); /* (a child sits between the two: it gets on first) */ b.step(dt); if ((b.sat || b.done) && isTwoWheeler(p.kind) && !/helmet/.test(n.hat || "")) { n.hat = "hat_helmet"; n.bare = false; } /* (as the player: syncPlayerHat) */ const h = b.done && n.to.on /* (none: the vehicle is not drawn now) */ ? { x: n.to.on.x, z: -n.to.on.y } : b.at(b.P.hips); n.x = h.x; n.y = -h.z; n.yaw = b.th + (b.done ? 0 : b.P.yaw * b.side); }
-      m.waits = !list.every((n, i) => !i || n.board?.done); L.handled(p, m, dt);
+      const m = lead.board, dt = Math.min(0.1, (now - m.now) / 1000); m.now = now; for (const [i, n] of list.entries()) { const inFront = (q) => q !== lead && (q.sits?.dz || 0) > (n.sits?.dz || 0) && !q.board?.done; if (i && !n.board && !m.bike.down && there(n) && (i === 1 || list[i - 1].board?.done || list[i - 1].board?.away === 1)) n.inVehicleId = (n.board = hold(n, { rider: m, dz: n.sits?.dz })) && id; const b = n.board; if (!b) continue; if (i) b.lets = list.some(inFront); /* (a child sits between the two: it gets on first) */ b.step(dt); if ((b.sat || b.done) && isTwoWheeler(p.kind) && !/helmet/.test(n.hat || "")) { n.hat = "hat_helmet"; n.bare = false; } /* (as the player: syncPlayerHat) */ const h = b.done && n.to.on /* (none: the vehicle is not drawn now) */ ? { x: n.to.on.x, z: -n.to.on.y } : b.at(b.P.hips); n.x = h.x; n.y = -h.z; n.yaw = b.th + (b.done ? 0 : b.P.yaw * b.side); }
+      m.waits = !list.every((n, i) => !i || n.board?.done); if (m.key) L.leaf(id, m.key, m.done ? 0 : m.s, m.share); else L.handled(p, m, dt);
     }
-    if (list.some((n) => n.to === true) || ((lead.board ? list.every((n) => n.board?.done) : near && !lead.to.on) && L.rideOn(id, true) === true)) { for (const n of list) world.npcs.delete(n.id); continue; }
-    for (const n of list) { const at = n.to; n.homing = at || null; if (at === false) n.rides = null; else if (at && !at.wait && !n.board && Math.hypot(at.x - n.x, at.y - n.y) < 0.4) { n.homing = { x: n.x, y: n.y }; n.yaw = at.h + Math.PI / 2; } else if (at && !n.board) n.homing = roundIt(n, at) || at; } // (beside it they stand and wait for the other)
+    if (can && list[1] && (lead.board || there(lead)) && !(Math.abs(p.fall || 0) > 0.3)) { const off = leftBehind(list, now); for (const n of off) { L.staysBehind?.(id, n.sits?.dz); n.rides = n.homing = n.to = n.inVehicleId = null; list.splice(list.indexOf(n), 1); } }
+    if (list.some((n) => n.to === true) || ((lead.board ? list.every((n) => n.board?.done) : near && (!lead.to.on || lead.shut && now - lead.shut > 8000 /* (no door opens for them: they are in it all the same, as before) */)) && L.rideOn(id, true) === true)) { for (const n of list) world.npcs.delete(n.id); continue; }
+    for (const n of list) { const at = n.to; n.homing = at || null; if (at === false) n.rides = null; else if (at && !at.wait && !n.board && Math.hypot(at.x - n.x, at.y - n.y) < 0.4) { n.homing = { x: n.x, y: n.y }; n.yaw = at.h + Math.PI / 2; } else if (at && !n.board) n.homing = roundIt(n, { ...at, p: asIs(S, at.p) }) || at; } // (beside it they stand and wait for the other)
   }
   // what goes back to its place asks whoever stands in its way to step aside, off the line it comes along (physics/returns.js; the strollers: physics/street.js people)
   const A = S.phys ? [...S.phys.returns.asked.values()].filter((a) => a.till > S.phys.now) : [];
@@ -770,7 +846,7 @@ export function ridesOn(S, world, now) {
 const aside = (S, d) => [...[...d.lingeringVehs.values()].map(({ st }) => ({ kind: st.health?.stage >= DMG_STAGE.FIRE ? "fire" : "damage", x: st.x, y: st.y })), ...[...(S.phys?.returns?.events || [])].flatMap((e) => [...e.list]).filter((b) => b.size && b.size !== "small").map((b) => { const p = b.at()[0]; return { kind: "damage", x: p[0], y: b.v ? p[2] : -p[2] }; })];
 /** The smoke and the flames of a hurt vehicle, from its engine (a car's is ahead, a two-wheeler's under the seat). */
 function smoke(S, id, st, dt) {
-  const f = VEHICLE_SPECS[st.kind]?.openCabin ? 0 : (BODY[st.kind]?.[0] || 4) * 0.36;
+  const f = VEHICLE_SPECS[st.kind]?.openCabin ? 0 : (hullOf(st)?.[0] || 4) * 0.36;
   S.livingData.fx?.updateVehicleFx(id, st.x + Math.cos(st.h) * f, vehSurfaceY(S, st), -(st.y + Math.sin(st.h) * f), st.health.stage, dt, flamesOf(st.health));
 }
 
@@ -784,7 +860,7 @@ function onBlown(S, evs) {
 function onDrive(S, driveEv, dt = 1 / 60) {
     const d = S.livingData, car = S.live?.car;
     if (!d || !car || !Array.isArray(driveEv)) return;
-    const now = Date.now(), st = car.st, vh = st.health;
+    const now = Date.now(), st = car.st, vh = st.health, wet = driveEv.find((e) => e.type === "river"); if (wet) return intoWater(S, wet);
 
     for (const ev of driveEv) if (ev.type === "knocked") onKnocked(S, ev, now); else if (ev.type === "smoking") d.lingeringVehs.set(ev.entry.id, { st: ev.entry, entry: ev.entry });
     if (!VEHICLE_SPECS[st.kind]?.watercraft) for (const id of playerBreaches(st, (d.lawMem ||= {}), { g: S.live.graph, t: now / 1000, hour: vnHour(clockNow()), dt, posts: S.live.posts?.() })) brokeRule(S, id, now);
@@ -840,7 +916,7 @@ function onDrive(S, driveEv, dt = 1 / 60) {
           d.explodeSent.add(car.id);
           S.room.send(net.netVehExplode(car.id));
         }
-        doBailOut(S, { vx: -Math.sin(st.h) * 5, vy: Math.cos(st.h) * 5, vz: 4.5, riderDamage: 55, hatOff: true, sandalOff: true }, null);
+        doBailOut(S, { vx: -Math.sin(st.h) * 5, vy: Math.cos(st.h) * 5, vz: 4.5, riderDamage: 55, hatOff: true }, null);
       }
     }
 
@@ -852,6 +928,7 @@ function onDrive(S, driveEv, dt = 1 / 60) {
     else if (st.dyn?.coasting && Math.random() < 0.03) S.sound?.cue?.("freewheel");
 }
 
+const swimEnv = (S) => ({ water: S.world.water, solid: (x, y, r) => !!S.world.solid(x, y, r, null, null, x, y, true), splash: S.world.splash, ladders: (x, y, r) => S.world.ladders?.near(x, y, r) || [] });
 function onLivingMove(S, dt) {
     const d = S.livingData;
     if (!d) return undefined;
@@ -860,22 +937,36 @@ function onLivingMove(S, dt) {
     if (!canPlayerMountVehicle(d)) cancelPendingSequences(S, d);
     if (d.playerRagdoll?.active && Math.hypot(d.playerRagdoll.x - S.px, d.playerRagdoll.y - S.py) > 3) d.playerRagdoll = null; // (set down elsewhere meanwhile, by the map: they do not go back to where they lay)
     if (d.playerRagdoll?.active) {
-      const b = d.playerRagdoll;
-      const alive = stepThrown(d.world, b, S.myId || "me", dt, S.live?.bodySolid || S.world?.block?.hit || null, now);
+      const b = d.playerRagdoll, W = S.world, g0 = W?.surface?.(b.x, b.y) ?? 0;
+      let alive = stepThrown(d.world, b, S.myId || "me", dt, S.live?.bodySolid || S.world?.block?.hit || null, now);
+      const g1 = W?.surface?.(b.x, b.y) ?? 0, wl = W?.water?.(b.x, b.y) ?? null; const doll = b.low != null; if (!doll && g0 - g1 > 0.3) { b.z = (b.z || 0) + g0 - g1; alive = b.active = true; } // (off a quay or a kerb: down as a body falls, not with the ground)
+      const low = doll ? b.low : g1 + (b.z || 0); if (wl != null && low <= wl && d.vitals.state !== "ko") { // (thrown into the water: it takes the blow, he swims at once: mode.js)
+        d.playerRagdoll = null; d.vitals.state = "ok"; d.vitals.stateMs = d.vitals.dustMs = 0; d.settledRagdollRoll = 0; S.px = b.x; S.py = b.y; S.vel[0] = b.vx; S.vel[1] = b.vy; S.leap = null;
+        S.fall = { x: b.x, y: b.y, z: low, v: Math.max(0, -b.vz) }; return undefined;
+      }
       d.settledRagdollRoll = b.roll;
       const rx = b.x, ry = b.y, rz = b.z || 0;
       if (!alive) d.playerRagdoll = null;
       return { x: rx, y: ry, z: rz, yaw: S.ph, speed: 0 };
     }
+    // out of the water over a quay's edge, as the people of the street do it (social/swim.js), once he swims up to it
+    if (S.world?.water && !S.flying) S.world.ladders?.step(S.px, S.py, { ground: S.world.surface, swim: swimEnv(S) }, dt);
+    if (!d.climb && S.swim && !S.live?.car && !S.flying && d.vitals.state === "ok" && S.world?.water && Math.hypot(...S.vel) > 0.3) { const plan = climbAhead(S.px, S.py, ...S.vel, S.me.position.y, { ground: S.world.surface, swim: swimEnv(S) }, S.me.userData.char?.spec?.scale || 1); if (plan?.up) plan.up.on = { swims: d, vitals: d.vitals }; if (plan) d.climb = { plan, t: 0, x: S.px, y: S.py, ph: S.ph }; }
+    if (d.climb) { level(d.climb, S.world.surface); const { plan, x, y, ph } = d.climb, was = placeAt(plan, d.climb.t), near = (q) => { const k = Math.min(1, d.climb.t / 0.4); return [x + (q.x - x) * k, y + (q.y - y) * k]; }, at = near(was); if (d.vitals.state !== "ok" || S.live?.car || S.flying || Math.hypot(at[0] - S.px, at[1] - S.py) > 0.6) d.climb = null; // (struck, or taken elsewhere)
+      else { d.climb.t += dt; drip(d.climb, dt, S.world.splash); const q = placeAt(plan, d.climb.t), [px, py] = near(q), k = Math.min(1, d.climb.t / 0.4); if (d.climb.t >= plan.T) { d.climb = null; S.swim = S._wasSwim = false; S.sink = 0; S.world.setSwimmer?.(null); upFrom(d.vitals, plan); d.settledRagdollRoll = 0; } return { x: px, y: py, z: q.f - S.world.surface(px, py), yaw: ph + wrapYaw(Math.PI - plan.yaw - ph) * k, speed: 0 }; } }
+    if (/knockdown|getup/.test(d.vitals.state) && !S.live?.car && (S.world?.water?.(S.px, S.py) ?? -Infinity) - S.world.surface(S.px, S.py) >= 0.4) { // (come to rest over a quay's edge, or moved over it as he gets up: he falls in; he stood on the river's bed in one frame, Cần Thơ)
+      d.vitals.state = "ok"; d.vitals.stateMs = d.vitals.dustMs = 0; d.settledRagdollRoll = 0; S.leap = null; S.fall = { x: S.px, y: S.py, z: S.me.position.y, v: 0 }; return undefined;
+    }
     if (d.vitals.state === "knockdown" || d.vitals.state === "ko" || d.vitals.state === "getup") {
       return { x: S.px, y: S.py, z: 0, yaw: S.ph, speed: 0 };
     }
     if (d.mountSeq) {
-      const m = d.mountSeq, el = now - m.startedAt, go = !!(S.input?.[0] || S.input?.[1] || ["f", "b", "l", "r"].some((k) => S.keys?.has?.(k)));
-      if (m.by) { // (moving breaks it off; the keys still down from the way there do not)
-        m.moving &&= go; if (go && !m.moving || (!S.live.parked.includes(m.item))) { S.live.handled(m.item, null); d.mountSeq = null; return undefined; }
-        if (el >= m.appMs && !m.hand && !(m.hand = S.live.handsOn(m.item, { from: { x: S.px, y: S.py, yaw: Math.PI - S.ph }, k: m.by, rate: 1.5 }))) { d.mountSeq = null; return undefined; }
-        if (m.hand && !m.hand.done) { const h = m.hand; h.step(dt); S.live.handled(m.item, h, dt); const p = h.at(h.P.hips); return { x: p.x, y: -p.z, yaw: Math.PI - h.th - h.P.yaw * h.side, speed: 0 }; }
+      const m = d.mountSeq, el = now - m.startedAt, back = (S.input?.[1] || 0) < -0.3 || !!S.keys?.has?.("b");
+      m.back &&= back; if (back && !m.back) { m.back = true; breaksOff(S, d); if (!d.mountSeq) return undefined; } // (backward breaks it off, if it was not down from the way there; forward and the sides mean: go, as soon as they sit)
+      if (m.by) {
+        if (!S.live.parked.includes(m.item)) { cancelPendingSequences(S, d); return undefined; }
+        if (el >= m.till && !m.hand && !(m.hand = S.live.handsOn(m.item, { from: { x: S.px, y: S.py, yaw: Math.PI - S.ph }, k: m.by, side: m.side, rate: 2.4, quick: true }))) { d.mountSeq = null; return undefined; }
+        if (m.hand && !m.hand.rides) { const h = m.hand; h.step(dt); S.live.handled(m.item, h, dt); const p = h.at(h.P.hips); return { x: p.x, y: -p.z, yaw: Math.PI - h.th - h.P.yaw * h.side, speed: 0 }; }
       }
       if (el < m.durMs && !m.hand) {
         const sx = m.sx ?? m.x, sy = m.sy ?? m.y;
@@ -895,7 +986,7 @@ function onLivingMove(S, dt) {
         const yaw = sideYaw + wrapYaw(targetYaw - sideYaw) * slideSm;
         return { x: px, y: py, yaw, speed: 0 };
       }
-      S.live.getOn(m.item, S.me, { living: true, mountFade: m.isBike ? 0.14 : 0.16 });
+      S.live.getOn(m.item, S.me, { living: true, tail: m.hand });
       sirenHint(S);
       if (S.live.car) {
         S.px = S.live.car.st.x; S.py = S.live.car.st.y;
@@ -942,14 +1033,7 @@ function onFrame(S, dt) {
       const m = S.live.members?.get(w.i); if (S.live.members && !m) continue; // (no body yet: from the next picture on, and who they are is known then)
       railNpcs.push({ id: `npc_${w.i}`, char: m?.char, slotIdx: w.i, seed: w.i, x: w.x, y: w.y, yaw: w.h + Math.PI / 2, crossing: w.state === "WAIT_CROSS" || w.state === "CROSSING" });
     }
-    const near = (l) => (l || []).filter((q) => Math.abs(q.x - S.px) < 60 && Math.abs(q.y - S.py) < 60); // (all of them: the first 40 of the list missed most of the traffic round the player)
-    const railVehs = [
-      ...near(S.live?.parked).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, controller: "empty", v: p.loose ? p.v : 0, mh: p.loose ? p.mh : null, moved: true, health: p.health })),
-      ...near(S.live?.nearAgents).filter((a) => S.live.onLevel?.(a) ?? true).map((a) => ({
-        id: `ai_${a.id}`, kind: S.live?.mapTrafficKind ? S.live.mapTrafficKind(a.kind) : "scooter",
-        x: a.x, y: a.y, h: a.h, v: a.v, controller: "ai",
-      })),
-    ];
+    const railVehs = vehiclesBy(S);
     syncBubble(d.world, { id: S.myId || "me", x: S.px, y: S.py }, railNpcs, railVehs, now);
 
     // Sync player's actively driven vehicle into social bubble so pedestrian collisions & blasts see it
@@ -1031,8 +1115,8 @@ function onFrame(S, dt) {
     }
     const playerAttacking = !!(d.punchActive || d.punchUntil > now);
     const roadNear = d.world.roadGraph ? (x, y, maxD) => nearestRoadPoint(d.world.roadGraph, x, y, maxD) : null;
-    ridesOn(S, d.world, now); hats(S, d, dt);
-    const bikes = bikesDown(S); S.world?.setLying?.([...downDiscs(d.world, { x: S.px, y: S.py, yaw: S.ph, vitals: d.vitals, lies: { yaw: Math.PI - S.ph } }), ...bikes]); // (the walkers on their way go round whoever and whatever lies there)
+    onAccidents(S, now); getsOut(S, d.world, dt); ridesOn(S, d.world, now); talkItOver(d.world, now); hats(S, d, dt);
+    const bikes = bikesDown(S);
     const simEv = stepSocialWorld(d.world, {
       id: S.myId || "me", x: S.px, y: S.py, yaw: S.ph, speed, vitals: d.vitals, scale: S.me?.userData.char?.spec?.scale, lies: { yaw: Math.PI - S.ph, roll: d.settledRagdollRoll || 0, to(p) { S.px = p.x; S.py = p.y; S.ph = S.face = Math.PI - p.yaw; } },
       ragdollActive: !!(d.playerRagdoll?.active),
@@ -1040,7 +1124,8 @@ function onFrame(S, dt) {
       vehicleKind: car?.st?.kind || null,
       vehicleEnclosed: !!(car && (car.st.kind === "sedan" || car.st.kind === "suv" || car.st.kind === "ambulance" || car.st.kind === "bus")),
       vehicleYaw: car?.st?.h ?? S.ph,
-    }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, scaleOf: charScale, ground: S.world?.surface, hit: S.world?.block?.hit, parapet: S.world?.parapet, body: S.live?.bodySolid, solid: S.world?.solid, troubles: aside(S, d), service: S.live?.graph?.edges.length ? S.live.service : null, lies: (x, y) => fallenAbout(S, x, y), bikes, roadNear, road: (x, y) => (S.world?.space?.clear(x, y) ?? 1) < -0.1 });
+    }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, scaleOf: charScale, ground: S.world?.surface, hit: S.world?.block?.hit, parapet: S.world?.parapet, swim: S.world?.water && swimEnv(S), body: S.live?.bodySolid, solid: S.world?.solidFolk, troubles: aside(S, d), service: S.live?.graph?.edges.length ? S.live.service : null, lies: (x, y) => fallenAbout(S, x, y), bikes: [...bikes, ...trafficBy(S, d.world.npcs.values())], roadNear, road: (x, y) => (S.world?.space?.clear(x, y) ?? 1) < -0.1 });
+    S.world?.setLying?.([...downDiscs(d.world, { x: S.px, y: S.py, yaw: S.ph, vitals: d.vitals, lies: { yaw: Math.PI - S.ph } }), ...bikes, ...(S.live?.ajar?.() || [])]); // (and round a door that stands open; the walkers on their way go round whoever and whatever lies there; after the step: who has just got up was led off his own place for a picture, as if he still lay on it)
     d.switchedVehicle = false;
     if (!car && !S.air && !S.swim && !S.superhero) for (const id of walkerBreaches(S.px, S.py, (d.lawMem ||= {}), { g: S.live?.graph, dt })) brokeRule(S, id, now);
     if (!canPlayerMountVehicle(d)) {
@@ -1074,7 +1159,6 @@ function onFrame(S, dt) {
           d.fx?.spawnChatter(ev.npcId, ev.x, S.world.surface(ev.x, ev.y), -ev.y, ev.text);
         }
       } else if (ev.type === "ped_struck") {
-        if (ev.sandalOff) d.fx?.spawnFling("sandal", ev.x, S.world.surface(ev.x, ev.y), -ev.y, (ev.vx || 1) * 0.4, 3.8, -(ev.vy || 0) * 0.4);
         if (ev.byPlayer) S.live?.hitPerson?.();
         if (ev.speed >= 4.5) S.sound?.cue?.("kick");
       } else if (ev.type === "player_hurt") {
@@ -1083,8 +1167,6 @@ function onFrame(S, dt) {
         if ((ev.kx || ev.ky || ev.kz) && ev.applied) {
           d.vitals.hitDir = throwPlayer(S, ev.kx || 0, ev.ky || 0, ev.kz || 2.5, 0.3).dir; if (rode && d.playerRagdoll) d.playerRagdoll.seat = true;
         }
-        const pg0 = S.world.surface(S.px, S.py);
-        if (ev.sandalOff) d.fx?.spawnFling("sandal", S.px, pg0, -S.py, -(ev.ky || 2) * 0.4, 3.5, (ev.kx || 2) * 0.4);
         syncPlayerHat(S, d);
         S.hitStop?.(48);
         S.shake?.(0.24, 280);
@@ -1107,8 +1189,8 @@ function onFrame(S, dt) {
           const out = S.live.eject(S.me);
           const vehH = out?.st?.h ?? S.ph;
           const lx = -Math.sin(vehH), ly = Math.cos(vehH);
-          const dx = (out?.st?.x ?? S.px) + lx * 1.45, dy = (out?.st?.y ?? S.py) + ly * 1.45;
-          if (!S.world.block.hit?.(dx, dy, 0.35)) { S.px = dx; S.py = dy; }
+          const at = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9].map((k) => [(out?.st?.x ?? S.px) + lx * 1.45 + ly * k, (out?.st?.y ?? S.py) + ly * 1.45 - lx * k]).find(([x, y]) => !S.world.block.hit?.(x, y, 0.35) && !S.world.bodyAt?.(x, y, 0.3) && Math.hypot(x - ev.x, y - ev.y) > 0.6); // (beside who pulls, not in them)
+          if (at) { S.px = at[0]; S.py = at[1]; }
           else if (out) { S.px = out.x; S.py = out.y; }
           S.ph = S.face = Math.atan2(ev.y - S.py, ev.x - S.px) + Math.PI / 2;
         }
@@ -1170,10 +1252,12 @@ function onFrame(S, dt) {
     }
 
     // 5. Sync promoted & dynamic NPCs to Crowd (true actualSpeed, full skeletal combat/hit/getup overlays, police uniforms + baton)
+    if (S.live?.fare?.()) d.world.npcs.delete(FARE);
     d.npcOverrides.clear();
     const seenDyn = new Set();
     const seenUmb = new Set();
     for (const npc of d.world.npcs.values()) {
+      if (npc.within && !npc.board) continue; // (still drawn in the seat: live.js inside)
       const surfY = S.world.surface(npc.x, npc.y);
       const isDown = npc.vitals.state === "knockdown" || npc.vitals.state === "ko";
       const isGetup = npc.vitals.state === "getup";
@@ -1216,11 +1300,12 @@ function onFrame(S, dt) {
         chatPhase: npc.chatPhase || 0,
         speed: spd,
       };
-      const m = npc.board, on = m?.done ? npc.to.on : null, sat = npc.sat?.till > now && !S.phys?.dolls?.has(d.world.ragdolls.get(npc.id)) ? npc.sat : null;
+      const m = npc.board, on = m?.done ? npc.to?.on : null, sat = npc.sat && (npc.sat.left -= dt) > 0 && !S.phys?.dolls?.has(d.world.ragdolls.get(npc.id)) ? npc.sat : null;
       if (m && !m.done) living.mount = m; if (sat) living.knockdown = false;
-      const clip = sat ? sat.clip : on ? on.clip : m || isDown || isGetup ? "idle" : (act === "chat_peer" && spd < 0.15) ? "talk" : null;
+      if (npc.swims?.climb) living.climb = npc.swims.climb;
+      const clip = npc.swims && !npc.swims.climb && npc.swims.f < npc.swims.wl - 0.6 ? "swim" : sat ? sat.clip : on ? on.clip : m || isDown || isGetup ? "idle" : (act === "chat_peer" && spd < 0.15) ? "talk" : null;
       const baton = !!(npc.dispatchedOfficer);
-      const ragZ = d.world.ragdolls.get(npc.id)?.z || 0;
+      const ragZ = npc.swims ? npc.swims.f - surfY : d.world.ragdolls.get(npc.id)?.z || 0;
 
       let yaw = npc.yaw; if (npc.load?.bare) npc.poleYaw = yaw; else if (/ganh/.test(npc.char || S.live?.members.get(+npc.id.slice(4))?.char || "")) { // (a pole on the shoulder reaches 1 m before them and behind them: they talk standing side-on, and turn round so that it goes through nobody and no trunk)
         const near = [], from = npc.poleYaw ?? yaw, off = Math.atan2(Math.sin(yaw - from), Math.cos(yaw - from)); if (spd >= 0.2 || npc.vitals.state !== "ok" || npc.fetch) npc.poleYaw = from + Math.max(-8 * dt, Math.min(8 * dt, off));
@@ -1233,7 +1318,7 @@ function onFrame(S, dt) {
         S.live?.upsertDynamicNpc?.(npc.id, { asRode: !!npc.sits,
           char: npc.char || "man",
           paints: npc.paints,
-          hat: npc.hat, hatCol: npc.hatCol, mask: npc.mask,
+          hat: npc.hat, hatCol: npc.hatCol, mask: npc.mask, face: npc.face,
           x: npc.x,
           y: npc.y,
           z: sat ? sat.z : on ? on.z : ragZ,
@@ -1244,11 +1329,11 @@ function onFrame(S, dt) {
           living,
         });
       } else {
-        const activeOverride = npc.vitals.state !== "ok" || npc.vitals.dustMs > 0 || !!npc.homing || npc.vitals.limpMs > 0 || !!npc.bare || !!npc.load?.bare || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0 || wantUmb || npc.poleTurn;
+        const activeOverride = npc.swims || npc.vitals.state !== "ok" || npc.vitals.dustMs > 0 || !!npc.homing || npc.vitals.limpMs > 0 || !!npc.bare || !!npc.load?.bare || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0 || wantUmb || npc.poleTurn;
         if (activeOverride) {
           d.npcOverrides.set(npc.id, {
             x: npc.x, y: npc.y, z: ragZ, yaw, speed: spd, clip, priority: true, baton, living,
-            held: npc.vitals.state !== "ok" || npc.vitals.dustMs > 0 || !!npc.homing || !!npc.attack || !!(act && act !== "routine"), // (not where they are drawn along their way: an umbrella, a limp)
+            held: !!npc.swims || npc.vitals.state !== "ok" || npc.vitals.dustMs > 0 || !!npc.homing || !!npc.attack || !!(act && act !== "routine"), // (not where they are drawn along their way: an umbrella, a limp)
           });
         }
       }
@@ -1324,7 +1409,8 @@ function onFrame(S, dt) {
       vehKind,
       vehSpeed,
       vehSteer,
-      mount: d.mountSeq?.hand || null,
+      mount: d.mountSeq?.hand || (car?.tail && !car.tail.after ? car.tail : null),
+      climb: d.climb || null,
       hijackPhase: d.activeHijack?.phase || null,
       hijackT: d.activeHijack?.t || 0,
       punchT,
@@ -1385,6 +1471,7 @@ function onNear(S, best) {
       return { kind: "rideleave", key: "use", prompt: t("Leave the ride"), use: () => doRideJoin(S) };
     }
     if (!canPlayerMountVehicle(d)) return null;
+    if (d.mountSeq) return { kind: "borrow", p: d.mountSeq.item, key: "use", prompt: t("Let go of it"), use: () => doBorrowOrBail(S) };
     if (S.live?.car) {
       const fast = Math.abs(S.live.car.st.v || 0) > 1.2;
       const rs = d.hubs?.repairShop;
@@ -1492,7 +1579,7 @@ function onHurt(S, m) {
       if (m.state === "ko") d.vitals.state = "ko";
       if ((m.kx || m.ky) && res.applied) {
         const seat = !!(S.live?.car && (m.blast || m.ram)); if (seat) S.live.eject(S.me);
-        d.playerRagdoll = Object.assign(createRagdollBody({ x: S.px, y: S.py, z: 0.4, vx: m.kx || 0, vy: m.ky || 0, vz: m.blast ? 4.5 : 2.5 }), { seat });
+        d.playerRagdoll = Object.assign(createRagdollBody({ x: S.px, y: S.py, z: 0.4, vx: m.kx || 0, vy: m.ky || 0, vz: m.blast ? 4.5 : 2.5, over: m.over }), { seat });
       }
       if (!canPlayerMountVehicle(d)) cancelPendingSequences(S, d);
       syncPlayerHat(S, d);
@@ -1534,6 +1621,7 @@ function onExit(S) {
   d.activeDynIds?.clear();
   d.umbrellaIds?.clear();
   d.hubs3d?.dispose();
+  d.ladders?.dispose();
   d.fx?.dispose();
   S.live?.setNpcOverrides?.(null);
   S.live?.setExtraObstacles?.(null);

@@ -50,9 +50,12 @@ export function things(st, base, boards = []) {
   for (const l of doc.lamps || []) { const id = mark("lamp", l.a); for (const m of [mesh, lit]) m.tag(id);
     if (st.root && (l.kind || "street") === "street") { // (a tapered steel mast, its arm curving out over the road, a flat head of LEDs; in the scene square: systems/lamps.js)
       const F = face(l.a, l.o), H = l.h || 9, arm = l.arm ?? 1.9, [x, y] = f.at(l.a, l.o), c = col(l.col || "#8f9596"), h = H - 0.9; out.solids.push([x, y, 0.2]); rooted(id, x, y, 0.1, "lamp"); F.box(mesh, -0.18, 0.18, 0, 0.03, -0.18, 0.18, mul(c, 0.7), 9); tube(F, 0.1, 0.05, 0, h, c); F.box(mesh, -0.06, 0.06, 0.6, 1.0, 0.08, 0.1, mul(c, 0.7), 9);
-      const B = Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [h + 0.85 * Math.sin((t * Math.PI) / 2), arm * t ** 1.6]; }); for (let i = 0; i < 6; i++) { const [y0, d0] = B[i], [y1, d1] = B[i + 1]; for (const e of [-0.03, 0.03]) mesh.quad(...(e > 0 ? [F.p(e, y0 - 0.03, d0), F.p(e, y1 - 0.03, d1), F.p(e, y1 + 0.03, d1), F.p(e, y0 + 0.03, d0)] : [F.p(e, y1 - 0.03, d1), F.p(e, y0 - 0.03, d0), F.p(e, y0 + 0.03, d0), F.p(e, y1 + 0.03, d1)]), c, 9); for (const [k, q] of [[0.03, 1], [-0.03, -1]]) mesh.quad(F.p(-0.03 * q, y0 + k, d0), F.p(0.03 * q, y0 + k, d0), F.p(0.03 * q, y1 + k, d1), F.p(-0.03 * q, y1 + k, d1), c, 9); }
-      F.box(mesh, -0.14, 0.14, H - 0.1, H, arm - 0.1, arm + 0.55, mul(c, 0.8), 9); const q = [F.p(0.11, H - 0.105, arm), F.p(-0.11, H - 0.105, arm), F.p(-0.11, H - 0.105, arm + 0.5), F.p(0.11, H - 0.105, arm + 0.5)]; for (const Q of [q, [...q].reverse()]) lit.quad(...Q, col("#ffe9c4"), 0, null, [0, 0, -1]);
-      const s = l.o > st.mid(l.a) ? -1 : 1; heads.push([l.a, l.o + s * (arm + 0.25), H]); continue;
+      const B = Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [h + 0.85 * Math.sin((t * Math.PI) / 2), arm * t ** 1.6]; });
+      for (const A of l.n === 2 ? [F, new Face(F.p(0, 0, 0), F.e.map((v) => -v), F.n.map((v) => -v))] : [F]) { // (n 2: one over each roadway)
+        for (let i = 0; i < 6; i++) { const [y0, d0] = B[i], [y1, d1] = B[i + 1]; for (const e of [-0.03, 0.03]) mesh.quad(...(e > 0 ? [A.p(e, y0 - 0.03, d0), A.p(e, y1 - 0.03, d1), A.p(e, y1 + 0.03, d1), A.p(e, y0 + 0.03, d0)] : [A.p(e, y1 - 0.03, d1), A.p(e, y0 - 0.03, d0), A.p(e, y0 + 0.03, d0), A.p(e, y1 + 0.03, d1)]), c, 9); for (const [k, q] of [[0.03, 1], [-0.03, -1]]) mesh.quad(A.p(-0.03 * q, y0 + k, d0), A.p(0.03 * q, y0 + k, d0), A.p(0.03 * q, y1 + k, d1), A.p(-0.03 * q, y1 + k, d1), c, 9); }
+        A.box(mesh, -0.14, 0.14, H - 0.1, H, arm - 0.1, arm + 0.55, mul(c, 0.8), 9); const q = [A.p(0.11, H - 0.105, arm), A.p(-0.11, H - 0.105, arm), A.p(-0.11, H - 0.105, arm + 0.5), A.p(0.11, H - 0.105, arm + 0.5)]; for (const Q of [q, [...q].reverse()]) lit.quad(...Q, col("#ffe9c4"), 0, null, [0, 0, -1]);
+      }
+      const s = l.o > st.mid(l.a) ? -1 : 1; for (const k of l.n === 2 ? [1, -1] : [1]) heads.push([l.a, l.o + k * s * (arm + 0.25), H]); continue;
     }
     const [x, y] = f.at(l.a, l.o), h = l.h || 5, c = col(l.col || "#dfe2e0"), kind = l.kind || "street"; out.solids.push([x, y, 0.2]);
     { const v = l.along || [0, l.o > st.mid(l.a) ? -1 : 1], e = l.arm ?? 0.8; heads.push([l.a + v[0] * e, l.o + v[1] * e, Math.min(h, 9)]); }
@@ -146,7 +149,8 @@ export function things(st, base, boards = []) {
       else if (t.t === "pole") { tube(F, (t.w || 0.24) * 0.6, (t.w || 0.24) * 0.4, 0, t.h || 7, col(t.col || "#b3aea4"), 5, { cap: true }); R = 0.15; }
       else { // (a cabinet of the power or the telephone company: a plinth, doors, vents, a lock)
         const w = t.w || 0.8, H = t.h || 1.4, D = (t.dp || 0.4) / 2, n = t.doors || Math.max(1, Math.round(w / 0.55)), low = t.foot?.h || t.plinth || 0.12, c = col(t.col || "#9ea6a2"), dark = mul(c, 0.35); R = Math.min(w, 2 * D + 0.4) / 2;
-        F.box(mesh, -w / 2, w / 2, low, H, -D, D, c, 9, "b"); F.box(mesh, -w / 2 - 0.05, w / 2 + 0.05, H - 0.02, H + (t.lid?.h || 0.03), -D - 0.05, D + 0.05, t.lid ? col(t.lid.col) : mul(c, 0.85), 9); F.box(mesh, -w / 2 - 0.03, w / 2 + 0.03, 0, low, -D - 0.03, D + 0.03, col(t.foot?.col || "#7d7970"), 5, "b"); for (let u = R; u < w / 2; u += R) for (const e of [-1, 1]) out.solids.push([x + F.e[0] * e * u, y + F.e[1] * e * u, R]);
+        F.box(mesh, -w / 2, w / 2, low, H, -D, D, c, 9, "b"); F.box(mesh, -w / 2 - 0.05, w / 2 + 0.05, H - 0.02, H + (t.lid?.h || 0.03), -D - 0.05, D + 0.05, t.lid ? col(t.lid.col) : mul(c, 0.85), 9); F.box(mesh, -w / 2 - 0.03, w / 2 + 0.03, 0, low, -D - 0.03, D + 0.03, col(t.foot?.col || "#7d7970"), 5, "b"); for (let u = R; u < w / 2; u += R) for (const e of [-1, 1]) out.solids.push([x + F.e[0] * e * u, y + F.e[1] * e * u, R, null, `${doc.id}:${x},${y}`]); // (one cabinet, a row of discs)
+
         for (let k = 0; k < n; k++) { const u = -w / 2 + (k * w) / n, v = u + w / n; F.rect(mesh, u + 0.02, u + 0.028, low + 0.05, H - 0.08, D + 0.003, dark); F.rect(mesh, u + 0.02, v - 0.02, H - 0.09, H - 0.082, D + 0.003, dark); F.rect(mesh, v - 0.09, v - 0.06, H * 0.55, H * 0.55 + 0.12, D + 0.004, dark); for (let z = low + 0.12; z < low + 0.34; z += 0.045) { F.rect(mesh, u + 0.12, v - 0.12, z, z + 0.018, D + 0.003, dark); F.box(mesh, u + 0.12, v - 0.12, z + 0.018, z + 0.03, D, D + 0.018, mul(c, 1.05), 9, "lr"); }
           F.box(mesh, u + 0.05, v - 0.05, low + 0.42, H - 0.14, D, D + 0.012, mul(c, 0.96 + r() * 0.08), 9); F.box(mesh, v - 0.1, v - 0.06, H * 0.55, H * 0.55 + 0.14, D + 0.012, D + 0.04, dark, 9); for (const z of [low + 0.5, H - 0.24]) F.box(mesh, u + 0.012, u + 0.045, z, z + 0.09, D, D + 0.02, dark, 9);
           if (k === 0 && !t.tags) F.rect(mesh, u + w / n / 2 - 0.08, u + w / n / 2 + 0.08, H * 0.7, H * 0.7 + 0.15, D + 0.016, col("#e2b21c")); }
@@ -158,7 +162,7 @@ export function things(st, base, boards = []) {
         const e = t.t === "board" ? facing(t.a, t.o, (Math.atan2(...f.dir(t.a).map((v) => -v)) * 180) / Math.PI).e : F.e, w = t.w || 0.5;
         out.loose.push({ kind: t.t, id: `${t.t}@${t.a}`, x, y, z: h, yaw: Math.atan2(e[1], e[0]), w, h: t.t === "board" ? (t.z0 || 0.4) + (t.h || 1.2) : t.h || 0.95, d: t.t === "board" ? 0.52 : t.t === "aboard" ? 0.48 : w, z0: t.z0, r: HELD[t.t], ...(kit && { kit: kit[0], k: kit[5], yaw: kit[4] }) });
       }
-      else { out.solids.push([x, y, R]); const id = `${t.t}@${t.a}${n > 1 ? `/${i}` : ""}`; if (["bollard", "hydrant", "pole", "lattice"].includes(t.t)) rooted(id, x, y, R, t.t); else if (!["bush", "planter"].includes(t.t) && !t.z0) rooted(id, x, y, R, t.t === "transformer" ? "concrete transformer" : t.t, { cls: "box", yaw: Math.atan2(F.e[1], F.e[0]), kg: { transformer: 6000, cooler: 80, rack: 60, cart: 90, stand: 60, bench: 90 }[t.t] || Math.max(30, 250 * (t.w || 0.8) * (t.h || 1.4) * (t.dp || 0.4)) }); } // (what is not a post is a box; kg: chosen, a street cabinet by its size)
+      else { out.solids.push([x, y, R, null, `${doc.id}:${x},${y}`]); const id = `${t.t}@${t.a}${n > 1 ? `/${i}` : ""}`; if (["bollard", "hydrant", "pole", "lattice"].includes(t.t)) rooted(id, x, y, R, t.t); else if (!["bush", "planter"].includes(t.t) && !t.z0) rooted(id, x, y, R, t.t === "transformer" ? "concrete transformer" : t.t, { cls: "box", yaw: Math.atan2(F.e[1], F.e[0]), kg: { transformer: 6000, cooler: 80, rack: 60, cart: 90, stand: 60, bench: 90 }[t.t] || Math.max(30, 250 * (t.w || 0.8) * (t.h || 1.4) * (t.dp || 0.4)) }); } // (what is not a post is a box; kg: chosen, a street cabinet by its size)
     }
   }
   for (const [i, y] of (doc.yards || []).entries()) { for (const m of [mesh, grime, plates]) m.tag(`yard@${i}`); yard(y, at, mesh, { lit }, plate, (a, o) => face(a, o), (kind, id, F, [w, h, d], draw) => { mesh.tag(id); draw(); mesh.tag(`yard@${i}`); out.loose.push({ kind, id, x: F.O[0], y: F.O[1], z: F.O[2], yaw: Math.atan2(F.e[1], F.e[0]), w, h, d }); }); } for (const m of [mesh, grime, plates]) m.tag("street");
@@ -173,13 +177,15 @@ export function things(st, base, boards = []) {
   // verges: clumps of strap leaves, knee-high
   for (const v of doc.verges || []) {
     const s = sgn(v.side), green = [["#1f3d18", "#3f6a2a"], ["#29491c", "#557f36"]];
-    for (let a = v.a0 + 0.2; a < v.a1 - 0.15; a += 0.25) for (let d = KW + 0.25; d < (v.width || 1.1) + KW - 0.1; d += 0.25) {
-      const o = lin(st.kerb[v.side], a) + s * d; if ((doc.furniture || []).some((t) => t.t === "board" && Math.hypot(t.a - a, t.o - o) < 1.4)) continue; // (trodden down before a board)
+    const wide = v.o0 != null && v.o1 != null, lo = wide ? 0.15 : KW + 0.25, hi = wide ? Math.abs(v.o1 - v.o0) - 0.1 : (v.width || 1.1) + KW - 0.1, near = wide && (s > 0 ? Math.min(v.o0, v.o1) : Math.max(v.o0, v.o1)); // (o0, o1: a bed that lies away from the kerb)
+    for (let a = v.a0 + 0.2; a < v.a1 - 0.15; a += 0.25) for (let d = lo; d < hi; d += 0.25) {
+      const o = (wide ? near : lin(st.kerb[v.side], a)) + s * d; if ((doc.furniture || []).some((t) => t.t === "board" && Math.hypot(t.a - a, t.o - o) < 1.4)) continue; // (trodden down before a board)
       const [x, y, h] = at(a + (r() - 0.5) * 0.15, o + (r() - 0.5) * 0.12), H = (v.h || 0.55) * (0.7 + r() * 0.6), [g0, g1] = green[(r() * 2) | 0].map(col);
       for (let i = 0; i < 7; i++) { // (a blade: three bends, narrowing to its tip)
         const w = r() * 6.283, cx = Math.cos(w), cy = Math.sin(w), l = H * (0.25 + r() * 0.75), t = 0.017 + r() * 0.012, up = H * (0.75 + r() * 0.35), P = (u, z, q) => [x + cx * u - cy * q, y + cy * u + cx * q, h + 0.05 + z], B = [[0, 0, 0.7], [0.22, 0.62, 1], [0.58, 0.95, 0.8], [1, 0.86, 0]];
         for (let k = 0; k < 3; k++) { const [a0, z0, w0] = B[k], [a1, z1, w1] = B[k + 1], c0 = mix(g0, g1, z0), c1 = mix(g0, g1, z1); plants.quad(P(a0 * l, z0 * up, -w0 * t), P(a0 * l, z0 * up, w0 * t), P(a1 * l, z1 * up, w1 * t), P(a1 * l, z1 * up, -w1 * t), [c0, c0, c1, c1], 0, null, [cx * 0.35, cy * 0.35, 0.85]); }
       }
+      if (v.flower && r() < 0.6) { const u = (r() - 0.5) * 0.3, q = (r() - 0.5) * 0.3, z = h + H * (0.8 + r() * 0.3), k = 0.03 + r() * 0.02, c = col(v.flower); plants.quad([x + u - k, y + q, z], [x + u, y + q - k, z + 0.01], [x + u + k, y + q, z], [x + u, y + q + k, z - 0.01], [c, c, c, c], 0, null, [0, 0, 1]); }
     }
   }
   return out;

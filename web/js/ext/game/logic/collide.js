@@ -192,3 +192,9 @@ export function obb(ring) {
   if (W > L) { [L, W] = [W, L]; [ux, uy] = [-uy, ux]; }
   return { cx, cy, ux, uy, L, W };
 }
+/** Does what stands on a roof (a tower on its podium: one shape, which top() knows at the very point alone) reach over the height z in the scene within r of (x, y)? roof(x, y) → m in
+ *  the scene. From (fx, fy), where it is nearer than r already (set down beside it), one goes along it and away. */
+export function overHim(roof, x, y, r, z, fx = x, fy = y) {
+  const n = (px, py) => { let c = 0; for (let i = 0; i < 8; i++) c += roof(px + r * Math.cos((i * Math.PI) / 4), py + r * Math.sin((i * Math.PI) / 4)) > z; return c; }, c = n(x, y);
+  return c > 0 && ((fx === x && fy === y) || c > n(fx, fy));
+}

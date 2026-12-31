@@ -1,40 +1,41 @@
 {
  "pack": {
   "file": "trees8.glb.gz",
-  "bytes": 170840,
-  "glb_bytes": 458348,
+  "bytes": 240288,
+  "glb_bytes": 610692,
   "assets": [
    "tree_thong",
+   "tree_thong_s3",
+   "tree_thong_s2",
    "tree_tram",
    "tree_dipterocarp",
    "tree_dipterocarp_s3",
    "tree_dipterocarp_s2",
    "tree_tram_s3",
-   "tree_tram_s2",
-   "tree_thong_s3",
-   "tree_thong_s2"
+   "tree_tram_s2"
   ]
  },
  "assets": {
   "tree_dipterocarp": {
    "pack": "trees8",
    "size": [
-    12.51,
-    14.64,
-    12.67
+    14.25,
+    14.25,
+    12.22
    ],
    "min": [
-    -6.222,
+    -6.412,
     -0.015,
-    -6.605
+    -6.438
    ],
-   "verts": 1701,
-   "tris": 914,
+   "verts": 2529,
+   "tris": 1470,
    "tint": [
     1
    ],
    "note": "cây dầu/ cẩm liên rừng khộp (Đắk Lắk dry dipterocarp): crooked dark trunk, sparse clusters of big leaves, ~14 m; paint A = leaves (green May-Nov, rust-brown in the dry season)",
    "pbr": true,
+   "reach": 7.98,
    "life": {
     "cls": "plant",
     "regions": [
@@ -70,42 +71,44 @@
   "tree_dipterocarp_s2": {
    "pack": "trees8",
    "size": [
-    16.8,
-    16.94,
-    13.94
+    16.48,
+    16.36,
+    16.26
    ],
    "min": [
-    -8.235,
+    -8.217,
     -0.03,
-    -6.929
+    -9.089
    ],
-   "verts": 1701,
-   "tris": 914,
+   "verts": 2529,
+   "tris": 1470,
    "tint": [
     1
    ],
    "note": "cẩm liên, second shape: old, a wide head on a bent bole; ~16 m; paint A = leaves",
-   "pbr": true
+   "pbr": true,
+   "reach": 9.12
   },
   "tree_dipterocarp_s3": {
    "pack": "trees8",
    "size": [
-    7.97,
-    10.32,
-    8.16
+    7.27,
+    10.33,
+    9.25
    ],
    "min": [
-    -3.887,
+    -3.734,
     -0.006,
-    -4.15
+    -4.733
    ],
-   "verts": 1701,
-   "tris": 914,
+   "verts": 2517,
+   "tris": 1466,
    "tint": [
     1
    ],
    "note": "cẩm liên, third shape: young, slim; ~10 m; paint A = leaves",
-   "pbr": true
+   "pbr": true,
+   "reach": 4.76
   },
   "tree_thong": {
    "pack": "trees8",
@@ -141,7 +144,8 @@
     "share": 0.4,
     "sticker": null
    },
-   "standalone_file": "entities/tree_thong.glb.gz"
+   "standalone_file": "entities/tree_thong.glb.gz",
+   "reach": 4.84
   },
   "tree_thong_s2": {
    "pack": "trees8",
@@ -159,7 +163,8 @@
    "tris": 1174,
    "tint": [],
    "note": "thông ba lá, second shape: old, a bare bole and a wide flat head; ~27 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 5.7
   },
   "tree_thong_s3": {
    "pack": "trees8",
@@ -177,25 +182,27 @@
    "tris": 724,
    "tint": [],
    "note": "thông ba lá, third shape: young, branches from lower down; ~16 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 3.5
   },
   "tree_tram": {
    "pack": "trees8",
    "size": [
-    3.99,
-    13.99,
-    4.76
+    4.88,
+    13.55,
+    4.99
    ],
    "min": [
-    -2.007,
+    -2.43,
     -0.002,
-    -2.409
+    -2.54
    ],
-   "verts": 1154,
-   "tris": 660,
+   "verts": 1878,
+   "tris": 1144,
    "tint": [],
    "note": "tràm (Melaleuca cajuputi, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m",
    "pbr": true,
+   "reach": 2.56,
    "life": {
     "cls": "plant",
     "regions": [
@@ -217,38 +224,40 @@
   "tree_tram_s2": {
    "pack": "trees8",
    "size": [
-    5.82,
-    16.98,
-    5.7
+    5.71,
+    16.83,
+    5.93
    ],
    "min": [
-    -3.133,
+    -3.129,
     -0.001,
-    -2.873
+    -3.124
    ],
-   "verts": 1154,
-   "tris": 660,
+   "verts": 1986,
+   "tris": 1180,
    "tint": [],
    "note": "tràm, second shape: old, a fuller crown; ~16 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 3.23
   },
   "tree_tram_s3": {
    "pack": "trees8",
    "size": [
-    4.04,
-    11.19,
-    4.24
+    4.67,
+    10.71,
+    4.46
    ],
    "min": [
-    -2.132,
+    -2.39,
     -0.002,
-    -2.026
+    -2.208
    ],
-   "verts": 1154,
-   "tris": 660,
+   "verts": 1890,
+   "tris": 1148,
    "tint": [],
    "note": "tràm, third shape: young, slim; ~10 m",
-   "pbr": true
+   "pbr": true,
+   "reach": 2.7
   }
  },
  "lod": {
@@ -256,30 +265,30 @@
    "pack": "trees8",
    "kind": "kit",
    "class": "prop",
-   "radius": 9.122,
+   "radius": 10.042,
    "lods": [
     {
      "level": 0,
      "file": "trees8.glb.gz",
-     "tris": 914,
-     "verts": 1701,
-     "bytes": 170840,
-     "screen": 0.25
+     "tris": 1470,
+     "verts": 2529,
+     "bytes": 240288,
+     "screen": 0.4
     },
     {
      "level": 1,
      "file": "lod/trees8-l1.glb.gz",
-     "tris": 758,
-     "verts": 1385,
-     "bytes": 114387,
+     "tris": 704,
+     "verts": 1458,
+     "bytes": 122672,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees8-l2.glb.gz",
-     "tris": 278,
-     "verts": 464,
-     "bytes": 64251,
+     "tris": 334,
+     "verts": 620,
+     "bytes": 71782,
      "screen": 0.04
     },
     {
@@ -287,44 +296,44 @@
      "file": "lod/trees8-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2945,
+     "bytes": 2930,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees8-imp.webp",
-    "bytes": 48090
+    "bytes": 49666
    }
   },
   "tree_dipterocarp_s2": {
    "pack": "trees8",
    "kind": "kit",
    "class": "prop",
-   "radius": 10.834,
+   "radius": 11.207,
    "lods": [
     {
      "level": 0,
      "file": "trees8.glb.gz",
-     "tris": 914,
-     "verts": 1701,
-     "bytes": 170840,
-     "screen": 0.25
+     "tris": 1470,
+     "verts": 2529,
+     "bytes": 240288,
+     "screen": 0.4
     },
     {
      "level": 1,
      "file": "lod/trees8-l1.glb.gz",
-     "tris": 780,
-     "verts": 1433,
-     "bytes": 114387,
+     "tris": 704,
+     "verts": 1457,
+     "bytes": 122672,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees8-l2.glb.gz",
-     "tris": 276,
-     "verts": 469,
-     "bytes": 64251,
+     "tris": 342,
+     "verts": 637,
+     "bytes": 71782,
      "screen": 0.04
     },
     {
@@ -332,44 +341,44 @@
      "file": "lod/trees8-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2945,
+     "bytes": 2930,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees8-imp.webp",
-    "bytes": 48090
+    "bytes": 49666
    }
   },
   "tree_dipterocarp_s3": {
    "pack": "trees8",
    "kind": "kit",
    "class": "prop",
-   "radius": 6.15,
+   "radius": 6.665,
    "lods": [
     {
      "level": 0,
      "file": "trees8.glb.gz",
-     "tris": 914,
-     "verts": 1701,
-     "bytes": 170840,
-     "screen": 0.25
+     "tris": 1466,
+     "verts": 2517,
+     "bytes": 240288,
+     "screen": 0.4
     },
     {
      "level": 1,
      "file": "lod/trees8-l1.glb.gz",
-     "tris": 768,
-     "verts": 1407,
-     "bytes": 114387,
+     "tris": 732,
+     "verts": 1526,
+     "bytes": 122672,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees8-l2.glb.gz",
-     "tris": 420,
-     "verts": 679,
-     "bytes": 64251,
+     "tris": 426,
+     "verts": 838,
+     "bytes": 71782,
      "screen": 0.04
     },
     {
@@ -377,14 +386,14 @@
      "file": "lod/trees8-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2945,
+     "bytes": 2930,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees8-imp.webp",
-    "bytes": 48090
+    "bytes": 49666
    }
   },
   "tree_thong": {
@@ -398,23 +407,23 @@
      "file": "trees8.glb.gz",
      "tris": 1084,
      "verts": 2047,
-     "bytes": 170840,
-     "screen": 0.25
+     "bytes": 240288,
+     "screen": 0.4
     },
     {
      "level": 1,
      "file": "lod/trees8-l1.glb.gz",
-     "tris": 610,
-     "verts": 1174,
-     "bytes": 114387,
+     "tris": 642,
+     "verts": 1236,
+     "bytes": 122672,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees8-l2.glb.gz",
-     "tris": 512,
-     "verts": 978,
-     "bytes": 64251,
+     "tris": 516,
+     "verts": 1026,
+     "bytes": 71782,
      "screen": 0.04
     },
     {
@@ -422,14 +431,14 @@
      "file": "lod/trees8-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2945,
+     "bytes": 2930,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees8-imp.webp",
-    "bytes": 48090
+    "bytes": 49666
    }
   },
   "tree_thong_s2": {
@@ -443,23 +452,23 @@
      "file": "trees8.glb.gz",
      "tris": 1174,
      "verts": 2227,
-     "bytes": 170840,
-     "screen": 0.25
+     "bytes": 240288,
+     "screen": 0.4
     },
     {
      "level": 1,
      "file": "lod/trees8-l1.glb.gz",
-     "tris": 666,
-     "verts": 1290,
-     "bytes": 114387,
+     "tris": 698,
+     "verts": 1346,
+     "bytes": 122672,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees8-l2.glb.gz",
-     "tris": 580,
-     "verts": 1118,
-     "bytes": 64251,
+     "tris": 584,
+     "verts": 1163,
+     "bytes": 71782,
      "screen": 0.04
     },
     {
@@ -467,14 +476,14 @@
      "file": "lod/trees8-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2945,
+     "bytes": 2930,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees8-imp.webp",
-    "bytes": 48090
+    "bytes": 49666
    }
   },
   "tree_thong_s3": {
@@ -488,23 +497,23 @@
      "file": "trees8.glb.gz",
      "tris": 724,
      "verts": 1327,
-     "bytes": 170840,
-     "screen": 0.25
+     "bytes": 240288,
+     "screen": 0.4
     },
     {
      "level": 1,
      "file": "lod/trees8-l1.glb.gz",
-     "tris": 398,
-     "verts": 757,
-     "bytes": 114387,
+     "tris": 430,
+     "verts": 810,
+     "bytes": 122672,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees8-l2.glb.gz",
-     "tris": 334,
-     "verts": 629,
-     "bytes": 64251,
+     "tris": 338,
+     "verts": 668,
+     "bytes": 71782,
      "screen": 0.04
     },
     {
@@ -512,44 +521,44 @@
      "file": "lod/trees8-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2945,
+     "bytes": 2930,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees8-imp.webp",
-    "bytes": 48090
+    "bytes": 49666
    }
   },
   "tree_tram": {
    "pack": "trees8",
    "kind": "kit",
    "class": "prop",
-   "radius": 7.129,
+   "radius": 6.879,
    "lods": [
     {
      "level": 0,
      "file": "trees8.glb.gz",
-     "tris": 660,
-     "verts": 1154,
-     "bytes": 170840,
-     "screen": 0.25
+     "tris": 1144,
+     "verts": 1878,
+     "bytes": 240288,
+     "screen": 0.4
     },
     {
      "level": 1,
      "file": "lod/trees8-l1.glb.gz",
-     "tris": 476,
-     "verts": 827,
-     "bytes": 114387,
+     "tris": 508,
+     "verts": 1003,
+     "bytes": 122672,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees8-l2.glb.gz",
-     "tris": 240,
-     "verts": 391,
-     "bytes": 64251,
+     "tris": 314,
+     "verts": 565,
+     "bytes": 71782,
      "screen": 0.04
     },
     {
@@ -557,44 +566,44 @@
      "file": "lod/trees8-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2945,
+     "bytes": 2930,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees8-imp.webp",
-    "bytes": 48090
+    "bytes": 49666
    }
   },
   "tree_tram_s2": {
    "pack": "trees8",
    "kind": "kit",
    "class": "prop",
-   "radius": 8.7,
+   "radius": 8.825,
    "lods": [
     {
      "level": 0,
      "file": "trees8.glb.gz",
-     "tris": 660,
-     "verts": 1154,
-     "bytes": 170840,
-     "screen": 0.25
+     "tris": 1180,
+     "verts": 1986,
+     "bytes": 240288,
+     "screen": 0.4
     },
     {
      "level": 1,
      "file": "lod/trees8-l1.glb.gz",
-     "tris": 476,
-     "verts": 825,
-     "bytes": 114387,
+     "tris": 548,
+     "verts": 1121,
+     "bytes": 122672,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees8-l2.glb.gz",
-     "tris": 228,
-     "verts": 369,
-     "bytes": 64251,
+     "tris": 286,
+     "verts": 534,
+     "bytes": 71782,
      "screen": 0.04
     },
     {
@@ -602,44 +611,44 @@
      "file": "lod/trees8-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2945,
+     "bytes": 2930,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees8-imp.webp",
-    "bytes": 48090
+    "bytes": 49666
    }
   },
   "tree_tram_s3": {
    "pack": "trees8",
    "kind": "kit",
    "class": "prop",
-   "radius": 5.734,
+   "radius": 5.576,
    "lods": [
     {
      "level": 0,
      "file": "trees8.glb.gz",
-     "tris": 660,
-     "verts": 1154,
-     "bytes": 170840,
-     "screen": 0.25
+     "tris": 1148,
+     "verts": 1890,
+     "bytes": 240288,
+     "screen": 0.4
     },
     {
      "level": 1,
      "file": "lod/trees8-l1.glb.gz",
-     "tris": 476,
-     "verts": 836,
-     "bytes": 114387,
+     "tris": 516,
+     "verts": 1027,
+     "bytes": 122672,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees8-l2.glb.gz",
-     "tris": 312,
-     "verts": 530,
-     "bytes": 64251,
+     "tris": 334,
+     "verts": 625,
+     "bytes": 71782,
      "screen": 0.04
     },
     {
@@ -647,14 +656,14 @@
      "file": "lod/trees8-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 2945,
+     "bytes": 2930,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/trees8-imp.webp",
-    "bytes": 48090
+    "bytes": 49666
    }
   }
  }

@@ -390,7 +390,7 @@ def main(vid):
         if lv == 0: first = parts
     shift = lambda R, o=0: (R[0] + back - o, *R[1:])
     # the model: a named node a part, each on its pivot
-    print("evened for dents: +", dents, "triangles"); top = {**({"crumple": S["crumple"]} if "crumple" in S else {}), "zones": ZONES, "dent": S["dent"], "kind": "vehicle", "id": vid, "category": S["category"], "gen": S["gen"], "made": {"by": "recipe", "licence": "MIT", "link": "LICENSE"}, "measured": {"size": [PUBLISHED[vid][k] for k in ("width", "height", "length")], "src": S["src"]}, "kg": S["kg"], "pieces": f"pieces/{vid}.glb.gz"}
+    print("evened for dents: +", dents, "triangles"); top = {**({"crumple": S["crumple"]} if "crumple" in S else {}), "zones": ZONES, "dent": S["dent"], "kind": "vehicle", "id": vid, "category": S["category"], "gen": S["gen"], "made": {"by": "recipe", "licence": "MIT", "link": "LICENSE"}, **({"ref": S["ref"]} if S.get("ref") else {}), "measured": {"size": [PUBLISHED[vid][k] for k in ("width", "height", "length")], "src": S["src"]}, "kg": S["kg"], "pieces": f"pieces/{vid}.glb.gz"}
     F, joints = File(), []; r0 = F.node(vid, extras=top); M = made[0]; tris = verts = 0; at = {"": (r0, A3([0, 0, 0.]), np.eye(3))}
     def put(name, up, R, part):
         nonlocal tris, verts; i, t, u = F.mesh(name, up, R, {"part": part, "tint": [1] if R[2][:, 3].max() > .4 else []}); tris += t; verts += u; return i
